@@ -114,3 +114,10 @@ CRC8 and CRC16 are now leaf-component implementation migrations behind their ups
 - Built Linux 7.3.7 x86_64 build #21 successfully with `CONFIG_RUST=y`, `CONFIG_CRC7=y`, and `CONFIG_RUST_CRC7_ABI=y`.
 - Link evidence: `crc7_be` disassembles to a direct call to `rust_crc7_be`.
 - QEMU target-environment evidence: the pre-existing upstream `crc7_be_test` passed through the public C ABI, alongside the migrated CRC8/CRC16/CRC-CCITT/CRC-ITU-T tests; total `crc: pass:13 fail:0 skip:8 total:21`. The idiomatic Rust integration suite separately passed `rust_crc7: pass:3 fail:0 skip:0 total:3`. Evidence is preserved in `data/validation/crc7/rust-abi.txt`.
+
+## 2026-12-04 — repeatable CRC migration regression automation
+
+- Implemented and executed `scripts/verify_crc_migrations.sh`.
+- The script extracts the relevant pristine Linux 7.3.7 files from the pinned tarball and verifies that the ordered migration patch series applies cleanly.
+- It rebuilds the kernel, checks that public C ABI symbols `crc7_be`, `crc8`, `crc8_populate_msb`, `crc8_populate_lsb`, `crc16`, `crc_ccitt`, and `crc_itu_t` directly call their Rust implementations, boots QEMU, parses the structured KUnit result, requires all migrated CRC public-ABI tests plus the comparative benchmark case, and requires comparative benchmark output lines.
+- End-to-end result: `verify_crc_migrations=pass`, with `kunit_crc=pass:13 fail:0 skip:8 total:21`, `crc_abi_delegation=pass`, and `crc_comparative_benchmarks=present`.

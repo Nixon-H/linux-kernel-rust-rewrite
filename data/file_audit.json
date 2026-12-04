@@ -1,5 +1,5 @@
 {
-  "file_count": 102,
+  "file_count": 103,
   "files": [
     {
       "bytes": 286,
@@ -72,16 +72,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 41954,
+      "bytes": 43080,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 163,
+      "lines": 166,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "COMPLETION_MATRIX.md",
-      "sha256": "41424c3d4a8f8cf781055b9f735cb9f9ce510b3c724945587b6593b106074762",
+      "sha256": "5021c2e5e7d1ef8a7749b0a045128009105bcadd301f72edf8d885e894a7c0f0",
       "status": "IN_PROGRESS",
       "todo_markers": 1
     },
@@ -128,16 +128,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 14101,
+      "bytes": 14933,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 116,
+      "lines": 123,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "IMPLEMENTATION_LOG.md",
-      "sha256": "32e6595999714fd7e01012a9b68f2cb27e75ef70543fdb75632f13114591e3cc",
+      "sha256": "109ea7a86a8c5078dab7c1801827cdb6d38dd571175ee0b443944ce4ae55df94",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -240,16 +240,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 1383,
+      "bytes": 1934,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 25,
+      "lines": 30,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "TESTING_STRATEGY.md",
-      "sha256": "4baa22acfeb8ba23a625c704bf8af53a8431e1e2fb3772fcfc96ef10a0d49508",
+      "sha256": "7b159e674980239fa5fdd56d64996fc1c7b996ac17b4fb3eed03a4c9a6662a2f",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -436,16 +436,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 77796,
+      "bytes": 79976,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
       "kind": "machine_readable_data",
-      "lines": 1590,
+      "lines": 1632,
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "data/file_audit.json",
-      "sha256": "54868f3781c99957aef37f28ea97aba4de10bd81a5083f103c6edf3625e7a9d1",
+      "sha256": "5ab2b3e97cb373571f2568e8b8852779d782b1a8590cd652f8dbceb19350146a",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -1094,16 +1094,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 38229,
+      "bytes": 38894,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
       "kind": "python_script",
-      "lines": 594,
+      "lines": 600,
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "scripts/audit_repository.py",
-      "sha256": "8b7354fbe06a6c675c51a1ddb01de4c8152f9dc33545808e54f8b99a11d551f1",
+      "sha256": "a4e6f567952bd4e778b9573dbdc6f0d0c15c2fa3ce1a0d4633cc84f6f7950be5",
       "status": "IN_PROGRESS",
       "todo_markers": 7
     },
@@ -1402,6 +1402,20 @@
       "todo_markers": 0
     },
     {
+      "bytes": 3380,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Completed end-to-end: pristine patch-series rehearsal, kernel rebuild, ABI delegation checks, QEMU KUnit validation pass:13 fail:0, and benchmark-output checks.",
+      "exists": true,
+      "kind": "shell_script",
+      "lines": 91,
+      "next_action": "Keep as the local CRC regression gate and extend as additional migrations land.",
+      "outstanding": "Covers current CRC leaf migrations only; not yet integrated into CI because kernel toolchain/cache setup is heavy.",
+      "path": "scripts/verify_crc_migrations.sh",
+      "sha256": "f7ae6a9b25addbbd3f3fd4cd24874ee9f52fbea011b978b3e220a01d9603918e",
+      "status": "VERIFIED",
+      "todo_markers": 2
+    },
+    {
       "bytes": 3248,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Encodes the same patched/unpatched positive-control sequence that was manually validated in QEMU.",
@@ -1430,9 +1444,9 @@
       "todo_markers": 0
     }
   ],
-  "generated_at": "2026-12-04T13:59:49.358930+00:00",
+  "generated_at": "2026-12-04T14:04:47.266842+00:00",
   "git_branch": "devin/1796383883-completion-implementation",
-  "git_head": "622918627a7ad13161dbd7d686bb01aaa5fa1489",
+  "git_head": "10bc8b5ba0e325eb8c2e31e29ac50580f99a9ac9",
   "input_validation": {
     "data/actionable_syzbot_candidates.json": "json-ok",
     "data/bug_inventory.jsonl.gz": "gzip-jsonl-ok",
@@ -1606,9 +1620,9 @@
       "status": "NOT_STARTED"
     },
     {
-      "evidence": "Free host-side CI passes",
-      "next_action": "Kernel/QEMU/fuzzing/benchmark jobs",
-      "outstanding": "Kernel/QEMU/fuzzing/benchmark jobs",
+      "evidence": "Free host-side CI passes; local verify_crc_migrations.sh end-to-end gate passes patch rehearsal, kernel build, ABI delegation, QEMU KUnit, and benchmark checks",
+      "next_action": "CI does not yet run kernel/QEMU/fuzzing/benchmark jobs",
+      "outstanding": "CI does not yet run kernel/QEMU/fuzzing/benchmark jobs",
       "requirement": "Continuous regression infrastructure",
       "status": "IN_PROGRESS"
     },

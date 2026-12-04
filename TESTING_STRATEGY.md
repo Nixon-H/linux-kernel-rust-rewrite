@@ -23,3 +23,8 @@ For each confirmed applicable defect: reproduce, identify root cause, design cor
 ## Compatibility gates
 
 System-call ABI, userspace ABI, filesystem formats, network protocols, driver interfaces, device-tree behaviour, ACPI behaviour, module interfaces, boot integration, and configuration compatibility must be explicitly evaluated for integration changes.
+
+
+## Implemented CRC migration regression gate
+
+`scripts/verify_crc_migrations.sh` is an executable target-environment regression gate for the current CRC migrations. It verifies the patch series against pristine Linux 7.3.7 files, rebuilds the kernel, checks public-C-ABI-to-Rust symbol delegation, boots QEMU, parses structured KUnit results, requires the migrated CRC tests and comparative benchmark case, and fails on missing/failing evidence. First end-to-end result: `verify_crc_migrations=pass` with `kunit_crc=pass:13 fail:0 skip:8 total:21`.

@@ -329,6 +329,12 @@ ANNOTATIONS = {
         "outstanding": "Test-only fixture; it must never be applied by normal kernel builds.",
         "next_action": "Keep isolated under kernel-integration/test-fixtures and use only from verification scripts.",
     },
+    "scripts/verify_crc_migrations.sh": {
+        "status": "VERIFIED",
+        "evidence": "Completed end-to-end: pristine patch-series rehearsal, kernel rebuild, ABI delegation checks, QEMU KUnit validation pass:13 fail:0, and benchmark-output checks.",
+        "outstanding": "Covers current CRC leaf migrations only; not yet integrated into CI because kernel toolchain/cache setup is heavy.",
+        "next_action": "Keep as the local CRC regression gate and extend as additional migrations land.",
+    },
     "scripts/verify_media_fix.sh": {
         "status": "TESTING",
         "evidence": "Encodes the same patched/unpatched positive-control sequence that was manually validated in QEMU.",
@@ -495,7 +501,7 @@ def requirement_rows() -> list[dict]:
         ("Static analysis/sanitizers/fuzzing", "NOT_STARTED", "Rust clippy host checks only", "Kernel sanitizer/fuzzer infrastructure"),
         ("Performance benchmarking", "TESTING", "In-kernel comparative microbenchmarks for four migrated CRC leaf ABIs passed and recorded throughput in two QEMU runs", "Only leaf microbenchmarks; no subsystem/workload/storage/network/scheduling benchmarks or separate pre-migration kernel comparison"),
         ("ABI/userspace compatibility validation", "NOT_STARTED", "Compatibility matrix framework only", "Evidence"),
-        ("Continuous regression infrastructure", "IN_PROGRESS", "Free host-side CI passes", "Kernel/QEMU/fuzzing/benchmark jobs"),
+        ("Continuous regression infrastructure", "IN_PROGRESS", "Free host-side CI passes; local verify_crc_migrations.sh end-to-end gate passes patch rehearsal, kernel build, ABI delegation, QEMU KUnit, and benchmark checks", "CI does not yet run kernel/QEMU/fuzzing/benchmark jobs"),
         ("Unsafe-code audit", "IN_PROGRESS", "Repository crate forbids unsafe; upstream lexical indicator recorded", "Semantic audit of upstream unsafe blocks and future FFI"),
     ]
     return [
