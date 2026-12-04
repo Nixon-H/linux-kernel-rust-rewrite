@@ -1,0 +1,41 @@
+linux=7.3.7 build=#29 x86_64 qemu=true
+CONFIG_RUST_GCD_KUNIT_TEST=y
+CONFIG_RUST_GCD_ABI=y
+CONFIG_GCD_KUNIT_TEST=y
+ffffffff81c6c9e0 T gcd
+ffffffff81c17960 T rust_gcd
+gcd_delegation:
+ffffffff81c6c9e9:	e8 72 af fa ff       	call   ffffffff81c17960 <rust_gcd>
+verification:
+[1/3] building kernel
+[2/3] checking C ABI delegation to Rust
+[3/3] booting QEMU and validating gcd KUnit results
+gcd_test=pass:11 fail:0
+rust_gcd=pass:3 fail:0
+gcd_abi_delegation=pass
+verify_gcd_migration=pass
+qemu:
+qemu_exit=0
+qemu_boot=pass
+kunit_summary:
+{
+  "generated_at": "2026-12-04T15:19:01.645589+00:00",
+  "source_log": "/home/ubuntu/repos/linux-kernel-rust-rewrite/.cache/qemu-kunit.log",
+  "suite_count": 2,
+  "suites": [
+    {
+      "fail": 0,
+      "name": "gcd_test",
+      "pass": 11,
+      "skip": 0,
+      "total": 11
+    },
+    {
+      "fail": 0,
+      "name": "rust_gcd",
+      "pass": 3,
+      "skip": 0,
+      "total": 3
+    }
+  ]
+}

@@ -48,6 +48,8 @@ fi
     --enable RUST_CRC_ITU_T_ABI \
     --enable RUST_CRC_CCITT_ABI \
     --enable RUST_CRC7_ABI \
+    --enable RUST_GCD_ABI \
+    --enable GCD_KUNIT_TEST \
     --disable DEBUG_INFO_BTF \
     --disable MODVERSIONS \
     --disable RANDSTRUCT \

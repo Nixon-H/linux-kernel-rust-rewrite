@@ -146,3 +146,11 @@ CRC4, CRC7, CRC8, CRC16, CRC-CCITT, and CRC ITU-T are now leaf-component impleme
 - Implemented `kernel-integration/fixes/0005-kasan-strscpy-first-byte-check.patch`, explicitly checking only the first byte of each word-at-a-time source chunk. This deliberately does not check whole words because `strscpy()` is allowed to overread poisoned memory after a valid first byte.
 - Build/disassembly evidence: patched `sized_strscpy` contains a direct `__kasan_check_read` call.
 - QEMU target-environment evidence: KASAN suite improved from the recorded pre-fix `62 pass, 13 skip, 1 fail` to `63 pass, 13 skip, 0 fail`; `qemu_exit=0`. Evidence is preserved in `data/validation/kasan/strscpy-fix.txt`.
+
+## 2026-12-04 — gcd C ABI implementation migration validation
+
+- Implemented `kernel-integration/rust/kernel/gcd.rs`, a safe Rust binary-GCD implementation preserving upstream zero/identity/max-value semantics and using efficient trailing-zero operations rather than division-based Euclidean fallback logic.
+- Implemented `kernel-integration/migrations/0008-gcd-c-abi-rust.patch`, preserving the exported `gcd()` C ABI and `efficient_ffs_key` data ABI while delegating the algorithmic implementation to safe Rust when `CONFIG_RUST_GCD_ABI=y`.
+- Implemented `scripts/verify_gcd_migration.sh`; end-to-end result: `verify_gcd_migration=pass`, direct `gcd -> rust_gcd` delegation, upstream public-C-ABI `gcd_test` passed 11/11 parameterized cases, and idiomatic `rust_gcd` KUnit passed 3/3 under QEMU. Evidence is preserved in `data/validation/gcd/rust-abi.txt`.
+
+This expands migration beyond CRC leaf routines, but remains a leaf-component migration rather than complete `lib/math` or subsystem migration; performance benchmarking and exhaustive consumer validation remain outstanding.

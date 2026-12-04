@@ -26,6 +26,8 @@ for file in \
     lib/crc/crc-ccitt.c \
     lib/crc/crc-itu-t.c \
     lib/crc/tests/crc_kunit.c \
+    lib/math/Kconfig \
+    lib/math/gcd.c \
     rust/bindings/bindings_helper.h
 do
     mkdir -p "$TMP/$(dirname "$file")"
@@ -62,7 +64,7 @@ check_delegation crc_ccitt rust_crc_ccitt
 check_delegation crc_itu_t rust_crc_itu_t
 
 echo "[4/4] booting QEMU and validating public-C-ABI KUnit results"
-KUNIT_FILTER='crc.crc*' "$ROOT/scripts/run_qemu_kunit.sh" "$KOUT" >"$CACHE/verify-crc-qemu.log" 2>&1
+KUNIT_FILTER='crc.crc*' QEMU_TIMEOUT=45 "$ROOT/scripts/run_qemu_kunit.sh" "$KOUT" >"$CACHE/verify-crc-qemu.log" 2>&1
 python3 - "$LOG" "$RESULTS" <<'PY'
 import json
 import re
