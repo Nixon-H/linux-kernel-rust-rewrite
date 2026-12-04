@@ -138,3 +138,7 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-05 random32/debug_locks raw ABI
 
 `kernel-rust/lib/random32.c.rs` confines unsafe code to the externally supplied state object, caller output buffer, per-CPU pointer translation, fixed boot-time cpumask read, and kernel randomness FFI. The recurrence, byte ordering, seed adjustment, and traversal logic are Rust. Relaxed atomic word accesses preserve upstream per-word atomicity without serializing complete generator invocations. `kernel-rust/lib/debug_locks.c.rs` uses Rust atomics for the exported control words while preserving their four-byte C ABI layout. No C fallback implementation or export shim exists.
+
+## 2026-12-05 ratelimit raw-state ABI
+
+`kernel-rust/lib/ratelimit.c.rs` confines unsafe code to the caller-owned ratelimit state, exact kernel atomic/raw-spinlock/jiffies FFI, and diagnostic primitive FFI. Locking decisions, state transitions, jiffies arithmetic, and burst/missed accounting are implemented in Rust. Relaxed atomic accesses represent upstream single-copy fields shared with sysctl writers and lockless readers. No C fallback implementation of the ratelimit state machine or export shim exists.

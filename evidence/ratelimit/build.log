@@ -1,0 +1,122 @@
+make: Entering directory '/home/ubuntu/linux-rust-continuation/.cache/linux-7.3.7'
+make[1]: Entering directory '/home/ubuntu/linux-rust-continuation/.cache/build-cloud'
+  DESCEND objtool
+  CC      rust/helpers/helpers.o
+  BINDGEN rust/bindings/bindings_helpers_generated.rs
+  BINDGEN rust/bindings/bindings_generated.rs
+  EXPORTS rust/exports_helpers_generated.h
+  RUSTC L rust/bindings.o
+  EXPORTS rust/exports_bindings_generated.h
+  RUSTC L rust/kernel.o
+  EXPORTS rust/exports_kernel_generated.h
+  CC      rust/exports.o
+  RUSTC     lib/argv_split_rust.o
+  RUSTC     lib/cmdline_rust.o
+  RUSTC     lib/ctype_rust.o
+  RUSTC     lib/dec_and_lock_rust.o
+  AR      rust/built-in.a
+  RUSTC     lib/is_single_threaded_rust.o
+  RUSTC     lib/memcat_p_rust.o
+  RUSTC     lib/plist_rust.o
+  RUSTC     lib/rbtree_rust.o
+  RUSTC     lib/seq_buf_rust.o
+  RUSTC     lib/siphash_rust.o
+  RUSTC     lib/timerqueue_rust.o
+  RUSTC     lib/win_minmax_rust.o
+  RUSTC     lib/ratelimit_rust.o
+  RUSTC     lib/bcd_rust.o
+  RUSTC     lib/parser_rust.o
+  RUSTC     lib/debug_locks_rust.o
+  RUSTC     lib/random32_rust.o
+  RUSTC     lib/bust_spinlocks_rust.o
+  RUSTC     lib/sort_rust.o
+  RUSTC     lib/uuid_rust.o
+  RUSTC     lib/clz_ctz_rust.o
+  RUSTC     lib/bsearch_rust.o
+  RUSTC     lib/llist_rust.o
+  RUSTC     lib/memweight_rust.o
+  RUSTC     lib/base64_rust.o
+  RUSTC     lib/list_sort_rust.o
+  RUSTC     lib/errseq_rust.o
+  RUSTC     lib/hexdump_rust.o
+  RUSTC     lib/kstrtox_rust.o
+  RUSTC     lib/math/gcd_rust.o
+  RUSTC [M] lib/crc/crc4_rust.o
+  RUSTC     lib/math/lcm_rust.o
+  RUSTC     lib/math/int_log_rust.o
+  RUSTC [M] lib/crc/crc7_rust.o
+  RUSTC     lib/math/int_pow_rust.o
+  RUSTC [M] lib/crc/crc8_rust.o
+  RUSTC     lib/math/int_sqrt_rust.o
+  RUSTC [M] lib/crc/crc16_rust.o
+  RUSTC     lib/math/reciprocal_div_rust.o
+  RUSTC     lib/bitrev_rust.o
+  RUSTC     lib/packing_rust.o
+  RUSTC [M] lib/crc/crc_ccitt_rust.o
+  RUSTC [M] lib/crc/crc_itu_t_rust.o
+  RUSTC [M] lib/math/polynomial_rust.o
+  RUSTC [M] lib/math/cordic_rust.o
+  RUSTC [M] lib/math/rational_rust.o
+  AR      lib/math/built-in.a
+  LD [M]  lib/crc/crc4.o
+  LD [M]  lib/crc/crc7.o
+  RUSTC     lib/glob_rust.o
+  LD [M]  lib/crc/crc8.o
+  LD [M]  lib/crc/crc16.o
+  LD [M]  lib/math/cordic.o
+  LD [M]  lib/crc/crc-ccitt.o
+  LD [M]  lib/crc/crc-itu-t.o
+  LD [M]  lib/math/polynomial.o
+  AR      lib/lib.a
+  LD [M]  lib/math/rational.o
+  AR      lib/built-in.a
+  AR      built-in.a
+  AR      built-in-fixup.a
+  COPY    vmlinux.a
+  LD      vmlinux.o
+  MODPOST Module.symvers
+  CC      .vmlinux.export.o
+  LD [M]  lib/math/cordic.ko
+  LD [M]  lib/math/polynomial.ko
+  LD [M]  lib/math/rational.ko
+  LD [M]  lib/crc/crc4.ko
+  LD [M]  lib/crc/crc7.ko
+  LD [M]  lib/crc/crc8.ko
+  LD [M]  lib/crc/crc16.ko
+  LD [M]  lib/crc/crc-ccitt.ko
+  LD [M]  lib/crc/crc-itu-t.ko
+  UPD     include/generated/utsversion.h
+  CC      init/version-timestamp.o
+  KSYMS   .tmp_vmlinux0.kallsyms.S
+  AS      .tmp_vmlinux0.kallsyms.o
+  LD      .tmp_vmlinux1
+  NM      .tmp_vmlinux1.syms
+  KSYMS   .tmp_vmlinux1.kallsyms.S
+  AS      .tmp_vmlinux1.kallsyms.o
+  LD      .tmp_vmlinux2
+  NM      .tmp_vmlinux2.syms
+  KSYMS   .tmp_vmlinux2.kallsyms.S
+  AS      .tmp_vmlinux2.kallsyms.o
+  LD      vmlinux.unstripped
+  NM      System.map
+  SORTTAB vmlinux.unstripped
+  OBJCOPY vmlinux
+  GEN     modules.builtin.modinfo
+  GEN     modules.builtin
+  CC      arch/x86/boot/version.o
+  VOFFSET arch/x86/boot/compressed/../voffset.h
+  OBJCOPY arch/x86/boot/compressed/vmlinux.bin
+  XZKERN  arch/x86/boot/compressed/vmlinux.bin.xz
+  CC      arch/x86/boot/compressed/misc.o
+  MKPIGGY arch/x86/boot/compressed/piggy.S
+  AS      arch/x86/boot/compressed/piggy.o
+  LD      arch/x86/boot/compressed/vmlinux
+  ZOFFSET arch/x86/boot/zoffset.h
+  OBJCOPY arch/x86/boot/vmlinux.bin
+  AS      arch/x86/boot/header.o
+  LD      arch/x86/boot/setup.elf
+  OBJCOPY arch/x86/boot/setup.bin
+  BUILD   arch/x86/boot/bzImage
+Kernel: arch/x86/boot/bzImage is ready  (#51)
+make[1]: Leaving directory '/home/ubuntu/linux-rust-continuation/.cache/build-cloud'
+make: Leaving directory '/home/ubuntu/linux-rust-continuation/.cache/linux-7.3.7'
