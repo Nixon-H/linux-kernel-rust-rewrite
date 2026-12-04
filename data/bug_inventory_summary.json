@@ -1,0 +1,71 @@
+{
+  "by_category": {
+    "buffer_overflow": 162,
+    "data_race": 552,
+    "deadlock": 771,
+    "denial_of_service": 2767,
+    "information_disclosure": 9,
+    "integer_overflow": 112,
+    "kernel_panic": 107,
+    "locking": 554,
+    "memory_corruption": 628,
+    "memory_leak": 961,
+    "networking": 3,
+    "null_dereference": 89,
+    "other": 9454,
+    "out_of_bounds": 1733,
+    "privilege_escalation": 11,
+    "reference_counting": 699,
+    "resource_exhaustion": 1,
+    "uncategorised": 653,
+    "uninitialised_memory": 569,
+    "use_after_free": 2353
+  },
+  "by_inventory": {
+    "historical_defect": 20629,
+    "outstanding_defect": 1559
+  },
+  "by_status": {
+    "reported-open": 1559,
+    "upstream-fixed-published": 20629
+  },
+  "by_subsystem": {
+    "Documentation": 53,
+    "I": 1,
+    "MAINTAINERS": 1,
+    "Makefile": 1,
+    "arch": 1058,
+    "block": 164,
+    "crypto": 64,
+    "drivers": 10532,
+    "ec168_ctrl_msg": 1,
+    "fs": 3113,
+    "include": 564,
+    "init": 5,
+    "io_uring": 97,
+    "ipc": 11,
+    "kernel": 1175,
+    "lib": 68,
+    "mm": 652,
+    "net": 3043,
+    "port100_send_cmd_async": 1,
+    "rust": 6,
+    "samples": 8,
+    "scripts": 2,
+    "security": 152,
+    "service_outstanding_interrupt": 1,
+    "sound": 545,
+    "tools": 26,
+    "trace_suspend_resume": 1,
+    "ttusb_start_feed": 1,
+    "unknown": 816,
+    "virt": 18
+  },
+  "generated_at": "2026-12-04T09:59:19.286973+00:00",
+  "machine_readable_inventory": "data/bug_inventory.jsonl.gz",
+  "notes": [
+    "Published kernel CVEs are historical upstream-fixed defects unless independently proven otherwise.",
+    "Syzbot records are reported-open defects and require reproduction/triage before remediation."
+  ],
+  "record_count": 22188
+}

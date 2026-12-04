@@ -1,0 +1,352 @@
+{
+  "candidate_count": 13,
+  "candidates": [
+    {
+      "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=10946465580000",
+      "category": "kernel_panic",
+      "cause_commit": {
+        "date": "2023-05-08T09:39:45Z",
+        "hash": "7832e123490ac39f85ab5befc2ceee7b25b03acb",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=7832e123490ac39f85ab5befc2ceee7b25b03acb",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "fs/ntfs3: Add support /proc/fs/ntfs3/<dev>/volinfo and /proc/fs/ntfs3/<dev>/label"
+      },
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=11dd89d9580000",
+      "first_crash": "2026-11-23T14:30:10.461775Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fbd0fc734eea62ed",
+      "kernel_source_commits": [
+        "799dd936553182df5770dde7f38d94c8337df75a",
+        "b6a9fa34ce4187cb69d3c588a4bbffc31ce5db8f",
+        "ebb7a8dc1e74c705daffe11c2faf38ec2628f838"
+      ],
+      "last_crash": "2026-12-02T23:28:48.399211Z",
+      "status": "upstream: reported C repro on 2026/11/26 10:13",
+      "subsystem": "fs",
+      "syz_reproducer": null,
+      "title": "WARNING: proc registration bug in ntfs_put_super",
+      "triage_priority": "high",
+      "url": "https://syzkaller.appspot.com/bug?extid=d7aeb9ab7b1cc022914e",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    },
+    {
+      "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=101e88cd580000",
+      "category": "null_dereference",
+      "cause_commit": {
+        "date": "2016-01-27T09:07:24Z",
+        "hash": "37ecc7b1278f4184a6869504f7074b4a54f112c5",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=37ecc7b1278f4184a6869504f7074b4a54f112c5",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "[media] em28xx: add media controller support"
+      },
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=12433465580000",
+      "first_crash": "2026-11-24T23:48:03.917699Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=8979a1c07b42ca5b",
+      "kernel_source_commits": [
+        "25faec9ce61c01fb45abf812a222c5b43c3cd5c5",
+        "4dce97c6c265544342e716e62fd24bbb232590c5",
+        "693c2e04e3f1d4c59af236e1211b7b8cb165a790",
+        "822ba3a89c7896b26e4beb70e2ebffb881924dfe",
+        "8d7fe9885c62fc9a95bf55d9db244d9672a8aadc"
+      ],
+      "last_crash": "2026-12-02T12:00:51.64886Z",
+      "status": "upstream: reported C repro on 2026/11/26 19:02",
+      "subsystem": "unknown",
+      "syz_reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=139dd903580000",
+      "title": "general protection fault in __media_device_register",
+      "triage_priority": "high",
+      "url": "https://syzkaller.appspot.com/bug?extid=8769efb8c3d52870334c",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    },
+    {
+      "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=14ee707e580000",
+      "category": "null_dereference",
+      "cause_commit": {
+        "date": "2025-09-17T03:22:49Z",
+        "hash": "04a91570ac67760301e5458d65eaf1342ecca314",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=04a91570ac67760301e5458d65eaf1342ecca314",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "ext4: implemet new ioctls to set and get superblock parameters"
+      },
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=157278cd580000",
+      "first_crash": "2026-11-30T00:56:28.3279Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fc1834b4a2e3ba54",
+      "kernel_source_commits": [
+        "4f069ab1ec243e6b60dc438772905855c60774e8"
+      ],
+      "last_crash": "2026-11-30T02:39:05.110721Z",
+      "status": "upstream: reported C repro on 2026/11/30 02:39",
+      "subsystem": "unknown",
+      "syz_reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=1626c3bd580000",
+      "title": "general protection fault in utf8nlookup (2)",
+      "triage_priority": "high",
+      "url": "https://syzkaller.appspot.com/bug?extid=68178aa1e39c8606392e",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    },
+    {
+      "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=14581e73580000",
+      "category": "memory_leak",
+      "cause_commit": {
+        "date": "2021-07-12T12:55:28Z",
+        "hash": "eaf6cbe0992052a46d93047dc122fad5126aa3bd",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=eaf6cbe0992052a46d93047dc122fad5126aa3bd",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "usb: gadget: f_uac2: add volume and mute support"
+      },
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=177c82ff980000",
+      "first_crash": "2026-12-03T08:43:07.514846Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=a4bc392f8c76896d",
+      "kernel_source_commits": [
+        "3f963696da4447986959d4a25c2ed69433ca3665"
+      ],
+      "last_crash": "2026-12-03T08:43:07.558462Z",
+      "status": "upstream: reported C repro on 2026/12/03 09:16",
+      "subsystem": "unknown",
+      "syz_reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=152ea9d5580000",
+      "title": "memory leak in build_fu_desc",
+      "triage_priority": "high",
+      "url": "https://syzkaller.appspot.com/bug?extid=da5ce3f4a00c8cbe0d4e",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    },
+    {
+      "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=170406bd580000",
+      "category": "memory_leak",
+      "cause_commit": {
+        "date": "2018-02-27T17:52:43Z",
+        "hash": "401910db4cd425899832a093539222b6174f92a2",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=401910db4cd425899832a093539222b6174f92a2",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "rds: deliver zerocopy completion notification with data"
+      },
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=122bc1d9580000",
+      "first_crash": "2026-11-28T21:47:51.736669Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=8025cb9d600652c3",
+      "kernel_source_commits": [
+        "7cd8495c0f16275c4f9abe1cef09a7b5fcd6d046"
+      ],
+      "last_crash": "2026-11-28T21:47:51.785545Z",
+      "status": "upstream: reported C repro on 2026/11/29 23:17",
+      "subsystem": "unknown",
+      "syz_reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=162bc1d9580000",
+      "title": "memory leak in rds_sendmsg",
+      "triage_priority": "high",
+      "url": "https://syzkaller.appspot.com/bug?extid=b3f058b8e3b0d80d5bfb",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    },
+    {
+      "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=1326c1d9580000",
+      "category": "deadlock",
+      "cause_commit": {
+        "date": "2026-10-30T04:48:56Z",
+        "hash": "f277230d002d03ed98b814b735f9d3d01b42020a",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=f277230d002d03ed98b814b735f9d3d01b42020a",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "ocfs2: serialize inode journal access with shutdown"
+      },
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1526c1d9580000",
+      "first_crash": "2026-11-25T20:08:18.728908Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fbd0fc734eea62ed",
+      "kernel_source_commits": [
+        "4dce97c6c265544342e716e62fd24bbb232590c5",
+        "693c2e04e3f1d4c59af236e1211b7b8cb165a790",
+        "822ba3a89c7896b26e4beb70e2ebffb881924dfe"
+      ],
+      "last_crash": "2026-12-02T06:15:24.184867Z",
+      "status": "upstream: reported C repro on 2026/11/26 20:09",
+      "subsystem": "fs",
+      "syz_reproducer": null,
+      "title": "possible deadlock in ocfs2_evict_inode (3)",
+      "triage_priority": "high",
+      "url": "https://syzkaller.appspot.com/bug?extid=00969d07ff718daa64c0",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    },
+    {
+      "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=139039bd580000",
+      "category": "deadlock",
+      "cause_commit": {
+        "date": "2016-07-15T07:46:31Z",
+        "hash": "362899b8725b35e32802882c67f99cbf42bce2af",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/commit/?id=362899b8725b35e32802882c67f99cbf42bce2af",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git",
+        "title": "macvtap: switch to use skb array"
+      },
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=111a5c6d580000",
+      "first_crash": "2026-11-24T03:30:07.084201Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=a611ef07a8650579",
+      "kernel_source_commits": [
+        "18817028301de963a3a25f6d7d652d1d3b79f570",
+        "a041bdbe1f3a8efa8a527a89c84d3771232b4942"
+      ],
+      "last_crash": "2026-11-27T09:51:04.179904Z",
+      "status": "upstream: reported C repro on 2026/11/28 03:43",
+      "subsystem": "net",
+      "syz_reproducer": null,
+      "title": "possible deadlock in wg_socket_clear_peer_endpoint_src",
+      "triage_priority": "high",
+      "url": "https://syzkaller.appspot.com/bug?extid=fc3b1b923a16043b9d3c",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    },
+    {
+      "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=152808cd580000",
+      "category": "uncategorised",
+      "cause_commit": {
+        "date": "2023-02-28T05:13:19Z",
+        "hash": "3f079114bf522f27f3680238b6429f3dd45535b6",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=3f079114bf522f27f3680238b6429f3dd45535b6",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "ext4: Convert data=journal writeback to use ext4_writepages()"
+      },
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=108d5903580000",
+      "first_crash": "2026-11-17T06:09:43.304812Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=be66ed143fccf867",
+      "kernel_source_commits": [
+        "141b164bbe186423e295b139e40e8e2d11cf1341",
+        "3fdeb5ad9354455794a2d024207affaa2f4eb790"
+      ],
+      "last_crash": "2026-11-30T13:58:14.858207Z",
+      "status": "upstream: reported C repro on 2026/11/30 14:04",
+      "subsystem": "unknown",
+      "syz_reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=112808cd580000",
+      "title": "INFO: task hung in jbd2_log_do_checkpoint",
+      "triage_priority": "medium",
+      "url": "https://syzkaller.appspot.com/bug?extid=2cc28770f99213896a7c",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    },
+    {
+      "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=112662bd580000",
+      "category": "uncategorised",
+      "cause_commit": {
+        "date": "2025-12-26T13:45:19Z",
+        "hash": "099ef9ab9203dff327f2d61e44773f9acbc01f13",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=099ef9ab9203dff327f2d61e44773f9acbc01f13",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "fs/ntfs3: implement iomap-based file operations"
+      },
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=162662bd580000",
+      "first_crash": "2026-11-22T18:55:31.503579Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fbd0fc734eea62ed",
+      "kernel_source_commits": [
+        "4843f6873f7c4835e62f2c73ba0fd538e57a2f22",
+        "4dce97c6c265544342e716e62fd24bbb232590c5"
+      ],
+      "last_crash": "2026-11-25T09:51:44.461073Z",
+      "status": "upstream: reported C repro on 2026/11/23 18:56",
+      "subsystem": "unknown",
+      "syz_reproducer": null,
+      "title": "WARNING in iomap_release_folio",
+      "triage_priority": "medium",
+      "url": "https://syzkaller.appspot.com/bug?extid=daa4cd155cd8696efe4f",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    },
+    {
+      "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=14622dbd580000",
+      "category": "uncategorised",
+      "cause_commit": {
+        "date": "2021-01-22T02:33:08Z",
+        "hash": "c548e62bcf6adc7066ff201e9ecc88e536dd8890",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=c548e62bcf6adc7066ff201e9ecc88e536dd8890",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "scsi: sbitmap: Move allocation hint into sbitmap"
+      },
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=15df8103580000",
+      "first_crash": "2026-11-28T14:41:17.557276Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=284ed4d28353a6ff",
+      "kernel_source_commits": [
+        "822ba3a89c7896b26e4beb70e2ebffb881924dfe"
+      ],
+      "last_crash": "2026-11-28T14:41:17.598208Z",
+      "status": "upstream: reported C repro on 2026/11/29 23:07",
+      "subsystem": "unknown",
+      "syz_reproducer": null,
+      "title": "WARNING in scsi_device_dev_release",
+      "triage_priority": "medium",
+      "url": "https://syzkaller.appspot.com/bug?extid=01c4f5314d8c18f22177",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    },
+    {
+      "c_reproducer": null,
+      "category": "kernel_panic",
+      "cause_commit": {
+        "date": "2024-11-27T13:51:30Z",
+        "hash": "f6661b1d0525f3764596a1b65eeed9e75aecafa7",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=f6661b1d0525f3764596a1b65eeed9e75aecafa7",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "block: track queue dying state automatically for modeling queue freeze lockdep"
+      },
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=138a2a6d580000",
+      "first_crash": "2026-10-04T15:45:37.387419Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=284ed4d28353a6ff",
+      "kernel_source_commits": [
+        "6addb4f385570ebc11c4eb499a4f1c149f313e84",
+        "7cd8495c0f16275c4f9abe1cef09a7b5fcd6d046",
+        "822ba3a89c7896b26e4beb70e2ebffb881924dfe"
+      ],
+      "last_crash": "2026-11-28T18:43:52.901743Z",
+      "status": "upstream: reported syz repro on 2026/11/27 21:57",
+      "subsystem": "unknown",
+      "syz_reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=113c81bd580000",
+      "title": "WARNING: lock held when returning to user space in blk_mq_freeze_queue_nomemsave",
+      "triage_priority": "medium",
+      "url": "https://syzkaller.appspot.com/bug?extid=0c1cc7a4dd90af186bc8",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    },
+    {
+      "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=17f858cd580000",
+      "category": "uncategorised",
+      "cause_commit": {
+        "date": "2017-11-14T01:46:38Z",
+        "hash": "2c8a4a28233482ad697db92d86da10fcb498eaf7",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=2c8a4a28233482ad697db92d86da10fcb498eaf7",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "f2fs: expose quota information in debugfs"
+      },
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=15f858cd580000",
+      "first_crash": "2026-11-28T07:02:38.894458Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fc1834b4a2e3ba54",
+      "kernel_source_commits": [
+        "4f069ab1ec243e6b60dc438772905855c60774e8",
+        "7cd8495c0f16275c4f9abe1cef09a7b5fcd6d046",
+        "822ba3a89c7896b26e4beb70e2ebffb881924dfe",
+        "946d9ed1aa021d572467a1cdcdc2991f89b788a1",
+        "fe6ff8d5d675c01793b9f051d16055dd4aa75244"
+      ],
+      "last_crash": "2026-11-30T12:38:46.001001Z",
+      "status": "upstream: reported C repro on 2026/11/29 07:03",
+      "subsystem": "kernel",
+      "syz_reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=13f858cd580000",
+      "title": "kernel BUG in f2fs_put_super (6)",
+      "triage_priority": "medium",
+      "url": "https://syzkaller.appspot.com/bug?extid=467d56faa7809a907f05",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    },
+    {
+      "c_reproducer": null,
+      "category": "memory_leak",
+      "cause_commit": {
+        "date": "2014-01-06T20:58:19Z",
+        "hash": "f26e30cc6b50ba81e30ca3016c29ad4b48b93eaa",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=f26e30cc6b50ba81e30ca3016c29ad4b48b93eaa",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "NFC: nfcmrvl: Initial commit for Marvell NFC driver"
+      },
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=16abf01d580000",
+      "first_crash": "2026-12-02T00:02:12.874185Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=a4bc392f8c76896d",
+      "kernel_source_commits": [
+        "19cc08c1a6a650f8e54c0461ff198be6448f425d"
+      ],
+      "last_crash": "2026-12-02T00:02:12.936489Z",
+      "status": "upstream: reported syz repro on 2026/12/03 00:02",
+      "subsystem": "net",
+      "syz_reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=14d5c5d9580000",
+      "title": "memory leak in napi_get_frags (2)",
+      "triage_priority": "medium",
+      "url": "https://syzkaller.appspot.com/bug?extid=6ff33f5523299c56d363",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    }
+  ],
+  "generated_at": "2026-12-04T10:05:13.376899+00:00",
+  "input_complete": null,
+  "input_enriched_records": 30,
+  "input_rate_limited": null,
+  "input_requested_records": 1559
+}

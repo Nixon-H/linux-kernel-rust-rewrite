@@ -1,0 +1,17 @@
+[workspace]
+members = ["crates/kernel-core"]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+license = "GPL-2.0-only"
+rust-version = "1.85"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
