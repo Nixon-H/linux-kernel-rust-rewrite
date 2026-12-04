@@ -1,0 +1,27 @@
+{
+  "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=1326c1d9580000",
+  "category": "deadlock",
+  "cause_commit": {
+    "date": "2026-10-30T04:48:56Z",
+    "hash": "f277230d002d03ed98b814b735f9d3d01b42020a",
+    "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=f277230d002d03ed98b814b735f9d3d01b42020a",
+    "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+    "title": "ocfs2: serialize inode journal access with shutdown"
+  },
+  "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1526c1d9580000",
+  "first_crash": "2026-11-25T20:08:18.728908Z",
+  "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fbd0fc734eea62ed",
+  "kernel_source_commits": [
+    "4dce97c6c265544342e716e62fd24bbb232590c5",
+    "693c2e04e3f1d4c59af236e1211b7b8cb165a790",
+    "822ba3a89c7896b26e4beb70e2ebffb881924dfe"
+  ],
+  "last_crash": "2026-12-02T06:15:24.184867Z",
+  "status": "upstream: reported C repro on 2026/11/26 20:09",
+  "subsystem": "fs",
+  "syz_reproducer": null,
+  "title": "possible deadlock in ocfs2_evict_inode (3)",
+  "triage_priority": "high",
+  "url": "https://syzkaller.appspot.com/bug?extid=00969d07ff718daa64c0",
+  "verification_state": "reported-open; not yet reproduced by this project"
+}

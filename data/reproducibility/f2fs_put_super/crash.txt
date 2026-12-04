@@ -1,0 +1,56 @@
+F2FS-fs (loop3): detect filesystem reference count leak during umount, type: 2, count: -1, err: -5, cp_err: 1
+------------[ cut here ]------------
+kernel BUG at fs/f2fs/super.c:2084!
+Oops: invalid opcode: 0000 [#1] SMP KASAN PTI
+CPU: 1 UID: 0 PID: 5626 Comm: syz-executor204 Not tainted syzkaller #0 PREEMPT_{RT,(full)} 
+Hardware name: Google Google Compute Engine/Google Compute Engine, BIOS Google 11/06/2026
+RIP: 0010:f2fs_put_super+0x145a/0x1460 fs/f2fs/super.c:2084
+Code: c1 e8 03 83 e0 01 48 8b 7c 24 18 31 f6 48 c7 c2 60 54 df 8b 44 89 f9 4d 89 f0 44 8b 4c 24 28 50 e8 fb 21 fd ff 48 83 c4 08 90 <0f> 0b 0f 1f 40 00 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90
+RSP: 0018:ffffc90004ce7800 EFLAGS: 00010296
+RAX: 4b622689e1bfa200 RBX: dffffc0000000000 RCX: 4b622689e1bfa200
+RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000000
+RBP: ffffc90004ce7a78 R08: 0000000000000000 R09: 0000000000000000
+R10: dffffc0000000000 R11: fffff5200099ce89 R12: ffff88803621c084
+R13: ffff88803621c087 R14: ffffffffffffffff R15: 0000000000000002
+FS:  000055558cad3400(0000) GS:ffff8881247fa000(0000) knlGS:0000000000000000
+CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+CR2: 00007ffd8e1178fc CR3: 000000004635a000 CR4: 00000000003526f0
+Call Trace:
+ <TASK>
+ generic_shutdown_super+0x140/0x2d0 fs/super.c:723
+ kill_block_super+0x44/0xa0 fs/super.c:1852
+ kill_f2fs_super+0x3b5/0x700 fs/f2fs/super.c:5788
+ deactivate_locked_super+0xbe/0x110 fs/super.c:558
+ cleanup_mnt+0x204/0x2a0 fs/namespace.c:1396
+ task_work_run+0x1d9/0x260 kernel/task_work.c:233
+ ptrace_notify+0x258/0x290 kernel/signal.c:2598
+ ptrace_report_syscall include/linux/ptrace.h:416 [inline]
+ ptrace_report_syscall_exit+0x2d/0x50 include/linux/ptrace.h:477
+ arch_ptrace_report_syscall_exit include/linux/entry-common.h:240 [inline]
+ syscall_exit_work include/linux/entry-common.h:273 [inline]
+ syscall_exit_to_user_mode_work include/linux/entry-common.h:304 [inline]
+ syscall_exit_to_user_mode include/linux/entry-common.h:341 [inline]
+ do_syscall_64+0x4c4/0x540 arch/x86/entry/syscall_64.c:107
+ entry_SYSCALL_64_after_hwframe+0x77/0x7f
+RIP: 0033:0x7f13496c5717
+Code: bf 41 4d 56 53 b8 9d 00 00 00 0f 05 83 f8 ea 75 a2 c7 05 b8 a3 0a 00 00 00 00 00 eb 96 e8 31 06 00 00 90 b8 a6 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 01 c3 48 c7 c2 d0 ff ff ff f7 d8 64 89 02 b8
+RSP: 002b:00007ffd8e1178e8 EFLAGS: 00000206 ORIG_RAX: 00000000000000a6
+RAX: 0000000000000000 RBX: 0000000000018830 RCX: 00007f13496c5717
+RDX: 0000000000000000 RSI: 0000000000000009 RDI: 00007ffd8e1179a0
+RBP: 00007ffd8e1179a0 R08: 00007ffd8e1189a0 R09: 00000000ffffffff
+R10: 0000000000000000 R11: 0000000000000206 R12: 00007ffd8e118a50
+R13: 000055558cad4760 R14: 431bde82d7b634db R15: 00007ffd8e1189f4
+ </TASK>
+Modules linked in:
+---[ end trace 0000000000000000 ]---
+RIP: 0010:f2fs_put_super+0x145a/0x1460 fs/f2fs/super.c:2084
+Code: c1 e8 03 83 e0 01 48 8b 7c 24 18 31 f6 48 c7 c2 60 54 df 8b 44 89 f9 4d 89 f0 44 8b 4c 24 28 50 e8 fb 21 fd ff 48 83 c4 08 90 <0f> 0b 0f 1f 40 00 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90
+RSP: 0018:ffffc90004ce7800 EFLAGS: 00010296
+RAX: 4b622689e1bfa200 RBX: dffffc0000000000 RCX: 4b622689e1bfa200
+RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000000
+RBP: ffffc90004ce7a78 R08: 0000000000000000 R09: 0000000000000000
+R10: dffffc0000000000 R11: fffff5200099ce89 R12: ffff88803621c084
+R13: ffff88803621c087 R14: ffffffffffffffff R15: 0000000000000002
+FS:  000055558cad3400(0000) GS:ffff8881246fa000(0000) knlGS:0000000000000000
+CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+CR2: 000055558cadc798 CR3: 000000004635a000 CR4: 00000000003526f0
