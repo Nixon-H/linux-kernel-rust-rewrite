@@ -169,3 +169,7 @@ No upstream kernel component is claimed migrated in this checkpoint.
 - Enabled `CONFIG_SMP=y` for this validation configuration so the locking migration is no longer evaluated only in a uniprocessor kernel. Corrected the Rust-for-Linux helper regeneration ordering by rebuilding the bindings/kernel crates after changing helper definitions.
 - Warning-free SMP build #27 produced `bzImage`. QEMU with two vCPUs reached `INITRAMFS_TESTS_COMPLETE`; `argv_split_rust` passed 3/3 and `dec_and_lock_rust` passed 4/4; regression modules loaded; final log had zero WARNING/BUG/Oops/panic reports.
 - Generated `0014-argv-dec-and-lock-rust.patch`; reconstruction against the validated thirteen-patch state is exact. Inventory: 29 implementation files verified in the narrow recorded scope; 65,911 remain `NOT_STARTED`.
+
+## 2026-12-04 — base64 migration
+
+Implemented `lib/base64.c` in pure Rust. Warning-free SMP build #28; embedded Rust KUnit 2/2; upstream base64 KUnit 4/4 covering encode/decode/variants/performance smoke; regression boot reached completion with zero WARNING/BUG/Oops/panic. Patch 0015 reconstruction exact. Inventory: 30 verified implementation files; 65,910 NOT_STARTED.

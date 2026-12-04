@@ -87,3 +87,7 @@ Twenty-seven upstream implementation files now have verified in-kernel Rust coun
 ## 2026-12-04 argv/dec_and_lock verification update
 
 Twenty-nine upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified files: `lib/argv_split.c` and `lib/dec_and_lock.c`. The inventory records 29 `VERIFIED` rows and 65,911 implementation files remaining `NOT_STARTED` (approximately 0.044% verified coverage). This remains library/primitive coverage only, not subsystem migration.
+
+## 2026-12-04 base64 verification update
+
+`lib/base64.c` is now verified in the narrow x86-64 SMP QEMU/KUnit scope. Verified implementation files: 30; remaining NOT_STARTED: 65,910 (about 0.046%).

@@ -97,3 +97,7 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-04 argv allocation and dec_and_lock synchronization boundaries
 
 `kernel-rust/lib/argv_split.c.rs` uses unsafe code for C-string scanning, kmalloc allocation, in-place tokenisation, and the hidden pre-vector ownership layout required by `argv_free`. The implementation copies the input before mutation, checks allocation-size arithmetic, and preserves NULL termination. `kernel-rust/lib/dec_and_lock.c.rs` uses unsafe code at raw atomic/spinlock FFI boundaries; the two-phase zero-transition protocol is unchanged. irqsave/raw locking operations are exposed through small Rust-for-Linux helper wrappers because they are C macros/inline functions. Neither migrated file has a C fallback implementation or export shim. Dedicated contention stress remains a validation gap.
+
+## 2026-12-04 base64 buffer ABI
+
+`kernel-rust/lib/base64.c.rs` confines unsafe code to raw input/output buffer access required by the C ABI. Encode/decode bit manipulation and variant validation are implemented in Rust; malformed input remains deterministic. No C fallback or export shim exists.
