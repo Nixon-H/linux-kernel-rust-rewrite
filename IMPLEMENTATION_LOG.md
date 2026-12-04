@@ -99,3 +99,10 @@ CRC8 and CRC16 are now leaf-component implementation migrations behind their ups
 - Built Linux 7.3.7 x86_64 build #19 successfully with `CONFIG_RUST=y`, `CONFIG_CRC_CCITT=y`, and `CONFIG_RUST_CRC_CCITT_ABI=y`.
 - Link evidence: `crc_ccitt` disassembles to a direct call to `rust_crc_ccitt`.
 - QEMU target-environment evidence: the public-C-ABI CRC suite passed `crc8_msb_test`, `crc8_lsb_test`, `crc16_test`, `crc_ccitt_test`, and `crc_itu_t_test`; total `crc: pass:11 fail:0 skip:0 total:11`. The idiomatic Rust integration suite separately passed `rust_crc_ccitt: pass:3 fail:0 skip:0 total:3`. Evidence is preserved in `data/validation/crc-ccitt/rust-abi.txt`.
+
+## 2026-12-04 — comparative CRC migration microbenchmarks
+
+- Implemented `kernel-integration/migrations/0005-crc-migration-benchmarks.patch`, adding an in-kernel KUnit microbenchmark comparing the Rust-backed public CRC ABIs with `noinline` exact C reference implementations of the upstream table-driven algorithms.
+- Built Linux 7.3.7 x86_64 build #20 and booted it in QEMU twice. Both runs reported `crc: pass:12 fail:0 skip:7 total:19`; the 7 skips are pre-existing optional upstream benchmark cases disabled by `CONFIG_CRC_BENCHMARK`, not failures.
+- Result summary: for 1024-byte and 16384-byte buffers, Rust-backed ABI throughput was within approximately 3% of the C reference across CRC8-MSB, CRC16, CRC-CCITT, and CRC ITU-T, often at parity. For 64-byte buffers, the Rust-backed ABI path was approximately 5-9% slower by time, consistent with fixed compatibility-shim/call overhead dominating short calls.
+- Full measurements and methodological boundaries are preserved in `data/validation/crc-benchmarks/comparative.txt`.

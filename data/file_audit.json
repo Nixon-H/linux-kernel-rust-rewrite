@@ -1,5 +1,5 @@
 {
-  "file_count": 97,
+  "file_count": 99,
   "files": [
     {
       "bytes": 286,
@@ -30,16 +30,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 1120,
+      "bytes": 2146,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 19,
+      "lines": 31,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "BENCHMARKS.md",
-      "sha256": "aed6922ea4edda9c1ce4f85af954c90281bebecd6ecdcbaead0bded1b30ded2e",
+      "sha256": "c5ed9f81dfb84bbd6a1f1a6e2d2ff657839c2f23e80dfba25b283c00d87b6c34",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -72,16 +72,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 39656,
+      "bytes": 40881,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 158,
+      "lines": 161,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "COMPLETION_MATRIX.md",
-      "sha256": "e32185556926bc08e302af6548fe160359c64fc62abcd1a109294aa2ba37ca80",
+      "sha256": "8b0d9bf270eefea934899c5cf580075bba03ac07e4fa17263ce2da0362262098",
       "status": "IN_PROGRESS",
       "todo_markers": 1
     },
@@ -128,16 +128,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 11885,
+      "bytes": 12919,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 101,
+      "lines": 108,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "IMPLEMENTATION_LOG.md",
-      "sha256": "2b9d957169e6947630989ac45edff8ef3ddf0d99393a5128ab7e3c1711247865",
+      "sha256": "3fa1fac34e57ad604f5631b4a0c59abe7fe60a9d8e79b088903bbbaebb10fddb",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -436,16 +436,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 73646,
+      "bytes": 75927,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
       "kind": "machine_readable_data",
-      "lines": 1520,
+      "lines": 1562,
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "data/file_audit.json",
-      "sha256": "83802892cfe25b3f662f40ec5bf0ba967fe5c89d2736dd550473f759f93e1f62",
+      "sha256": "fd8e1d85a65014e89dc89220552648d98ab3d297c98a7a55c9acf022750bd3a3",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -670,6 +670,20 @@
       "outstanding": "Snapshot represents collection time and must be refreshed; it is inventory evidence, not defect remediation.",
       "path": "data/syzbot_upstream.json",
       "sha256": "9f4265da25550c60d0dee5e600fbdef7a16c96f8a60fd81cb0709350b109d8a7",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 2792,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Records two QEMU runs with pass:12 fail:0 and length-specific C-vs-Rust-backed ABI throughput for CRC8, CRC16, CRC-CCITT, and CRC ITU-T.",
+      "exists": true,
+      "kind": "other",
+      "lines": 44,
+      "next_action": "Repeat in regression automation and preserve raw serial logs for future benchmark comparisons.",
+      "outstanding": "Two runs only; QEMU microbenchmark variability and lack of separate pre-migration kernel remain documented limitations.",
+      "path": "data/validation/crc-benchmarks/comparative.txt",
+      "sha256": "8fb8af532ee46903269b28615df47880203fac2f9c5c4812606bb23803240feb",
       "status": "VERIFIED",
       "todo_markers": 0
     },
@@ -912,6 +926,20 @@
       "todo_markers": 0
     },
     {
+      "bytes": 5933,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Linux 7.3.7 build #20 booted twice in QEMU; crc suite passed 12/12 with comparative throughput recorded for four migrated CRC ABIs.",
+      "exists": true,
+      "kind": "other",
+      "lines": 192,
+      "next_action": "Add repeatable benchmark automation and broaden performance coverage as migrations expand.",
+      "outstanding": "Same-kernel in-harness C reference rather than separate pre-migration kernel; leaf microbenchmarks only, no workload performance validation.",
+      "path": "kernel-integration/migrations/0005-crc-migration-benchmarks.patch",
+      "sha256": "d09b804e962487f24092c107bcf8afe029072d677731dc1eab52a28511579f54",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
       "bytes": 2875,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Compiled into Linux 7.3.7 rust/kernel.o and QEMU boot executed `rust_crc16` KUnit: pass:3 fail:0 skip:0 total:3.",
@@ -1024,16 +1052,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 35606,
+      "bytes": 36851,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
       "kind": "python_script",
-      "lines": 564,
+      "lines": 576,
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "scripts/audit_repository.py",
-      "sha256": "5b065c3b9db9aa932042f66dae4b52320060fa7c3a245402a583417bac8974e5",
+      "sha256": "0813c763acc0cab46d11abd7af3ab60d0d9c0a5067b16e00dedf08c3526e68d3",
       "status": "IN_PROGRESS",
       "todo_markers": 7
     },
@@ -1360,9 +1388,9 @@
       "todo_markers": 0
     }
   ],
-  "generated_at": "2026-12-04T13:46:38.092707+00:00",
+  "generated_at": "2026-12-04T13:55:34.300213+00:00",
   "git_branch": "devin/1796383883-completion-implementation",
-  "git_head": "d70b538bdcde7cdbf38577a2929886c79af47c85",
+  "git_head": "bdd5715b327376c8b03269ef49b2d100f7096a7b",
   "input_validation": {
     "data/actionable_syzbot_candidates.json": "json-ok",
     "data/bug_inventory.jsonl.gz": "gzip-jsonl-ok",
@@ -1522,11 +1550,11 @@
       "status": "NOT_STARTED"
     },
     {
-      "evidence": "Benchmark policy documented only",
-      "next_action": "Baseline and comparative measurements",
-      "outstanding": "Baseline and comparative measurements",
+      "evidence": "In-kernel comparative microbenchmarks for four migrated CRC leaf ABIs passed and recorded throughput in two QEMU runs",
+      "next_action": "Only leaf microbenchmarks; no subsystem/workload/storage/network/scheduling benchmarks or separate pre-migration kernel comparison",
+      "outstanding": "Only leaf microbenchmarks; no subsystem/workload/storage/network/scheduling benchmarks or separate pre-migration kernel comparison",
       "requirement": "Performance benchmarking",
-      "status": "NOT_STARTED"
+      "status": "TESTING"
     },
     {
       "evidence": "Compatibility matrix framework only",

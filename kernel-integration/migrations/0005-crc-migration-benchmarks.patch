@@ -1,0 +1,192 @@
+--- a/lib/crc/tests/crc_kunit.c
++++ b/lib/crc/tests/crc_kunit.c
+@@ -33,6 +33,12 @@
+ static u8 crc8_lsb_table[CRC8_TABLE_SIZE];
+ #endif
+ 
++#if IS_REACHABLE(CONFIG_CRC8) && IS_REACHABLE(CONFIG_CRC16) && IS_REACHABLE(CONFIG_CRC_CCITT) && IS_REACHABLE(CONFIG_CRC_ITU_T)
++static u16 crc16_reference_table[256];
++static u16 crc_ccitt_reference_table[256];
++static u16 crc_itu_t_reference_table[256];
++#endif
++
+ /**
+  * struct crc_variant - describes a CRC variant
+  * @bits: Number of bits in the CRC, 1 <= @bits <= 64.
+@@ -95,6 +101,41 @@
+ 	return crc;
+ }
+ 
++#if IS_REACHABLE(CONFIG_CRC8) && IS_REACHABLE(CONFIG_CRC16) && IS_REACHABLE(CONFIG_CRC_CCITT) && IS_REACHABLE(CONFIG_CRC_ITU_T)
++static void generate_crc16_reference_table(void)
++{
++	for (int byte = 0; byte < 256; byte++) {
++		u16 crc = byte;
++
++		for (int bit = 0; bit < 8; bit++)
++			crc = crc & 1 ? (crc >> 1) ^ 0xa001 : crc >> 1;
++		crc16_reference_table[byte] = crc;
++	}
++}
++
++static void generate_crc_ccitt_reference_table(void)
++{
++	for (int byte = 0; byte < 256; byte++) {
++		u16 crc = byte;
++
++		for (int bit = 0; bit < 8; bit++)
++			crc = crc & 1 ? (crc >> 1) ^ 0x8408 : crc >> 1;
++		crc_ccitt_reference_table[byte] = crc;
++	}
++}
++
++static void generate_crc_itu_t_reference_table(void)
++{
++	for (int byte = 0; byte < 256; byte++) {
++		u16 crc = byte << 8;
++
++		for (int bit = 0; bit < 8; bit++)
++			crc = crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1;
++		crc_itu_t_reference_table[byte] = crc;
++	}
++}
++#endif
++
+ static int crc_suite_init(struct kunit_suite *suite)
+ {
+ 	/*
+@@ -111,6 +152,11 @@
+ 	crc8_populate_msb(crc8_msb_table, 0xd5);
+ 	crc8_populate_lsb(crc8_lsb_table, 0xab);
+ #endif
++#if IS_REACHABLE(CONFIG_CRC8) && IS_REACHABLE(CONFIG_CRC16) && IS_REACHABLE(CONFIG_CRC_CCITT) && IS_REACHABLE(CONFIG_CRC_ITU_T)
++	generate_crc16_reference_table();
++	generate_crc_ccitt_reference_table();
++	generate_crc_itu_t_reference_table();
++#endif
+ 	prandom_seed_state(&rng, CRC_KUNIT_SEED);
+ 	prandom_bytes_state(&rng, test_buffer, test_buflen);
+ 	return 0;
+@@ -242,6 +288,112 @@
+ 	crc_interrupt_context_test(test, v);
+ }
+ 
++#if IS_REACHABLE(CONFIG_CRC8) && IS_REACHABLE(CONFIG_CRC16) && IS_REACHABLE(CONFIG_CRC_CCITT) && IS_REACHABLE(CONFIG_CRC_ITU_T)
++static noinline u8 crc8_c_reference(const u8 table[CRC8_TABLE_SIZE], const u8 *p,
++				    size_t len, u8 crc)
++{
++	while (len--)
++		crc = table[(crc ^ *p++) & 0xff];
++	return crc;
++}
++
++static noinline u16 crc16_c_reference(u16 crc, const u8 *p, size_t len)
++{
++	while (len--)
++		crc = (crc >> 8) ^ crc16_reference_table[(crc ^ *p++) & 0xff];
++	return crc;
++}
++
++static noinline u16 crc_ccitt_c_reference(u16 crc, const u8 *p, size_t len)
++{
++	while (len--)
++		crc = (crc >> 8) ^ crc_ccitt_reference_table[(crc ^ *p++) & 0xff];
++	return crc;
++}
++
++static noinline u16 crc_itu_t_c_reference(u16 crc, const u8 *p, size_t len)
++{
++	while (len--)
++		crc = (crc << 8) ^ crc_itu_t_reference_table[((crc >> 8) ^ *p++) & 0xff];
++	return crc;
++}
++
++static u64 crc8_c_reference_wrapper(u64 crc, const u8 *p, size_t len)
++{
++	return crc8_c_reference(crc8_msb_table, p, len, crc);
++}
++
++static u64 crc16_c_reference_wrapper(u64 crc, const u8 *p, size_t len)
++{
++	return crc16_c_reference(crc, p, len);
++}
++
++static u64 crc_ccitt_c_reference_wrapper(u64 crc, const u8 *p, size_t len)
++{
++	return crc_ccitt_c_reference(crc, p, len);
++}
++
++static u64 crc_itu_t_c_reference_wrapper(u64 crc, const u8 *p, size_t len)
++{
++	return crc_itu_t_c_reference(crc, p, len);
++}
++
++static u64 crc8_msb_wrapper(u64 crc, const u8 *p, size_t len);
++static u64 crc16_wrapper(u64 crc, const u8 *p, size_t len);
++static u64 crc_ccitt_wrapper(u64 crc, const u8 *p, size_t len);
++static u64 crc_itu_t_wrapper(u64 crc, const u8 *p, size_t len);
++
++struct crc_migration_benchmark_pair {
++	const char *name;
++	u64 (*abi_func)(u64 crc, const u8 *p, size_t len);
++	u64 (*c_func)(u64 crc, const u8 *p, size_t len);
++};
++
++static u64 crc_migration_measure(u64 (*func)(u64 crc, const u8 *p, size_t len),
++				 size_t len, size_t iterations)
++{
++	volatile u64 crc = 0;
++	u64 start, end;
++
++	for (size_t i = 0; i < 32; i++)
++		crc = func(crc, test_buffer, len);
++
++	start = ktime_get_ns();
++	for (size_t i = 0; i < iterations; i++)
++		crc = func(crc, test_buffer, len);
++	end = ktime_get_ns();
++	return end - start;
++}
++
++static void crc_migration_benchmark(struct kunit *test)
++{
++	static const struct crc_migration_benchmark_pair pairs[] = {
++		{ "crc8-msb", crc8_msb_wrapper, crc8_c_reference_wrapper },
++		{ "crc16", crc16_wrapper, crc16_c_reference_wrapper },
++		{ "crc-ccitt", crc_ccitt_wrapper, crc_ccitt_c_reference_wrapper },
++		{ "crc-itu-t", crc_itu_t_wrapper, crc_itu_t_c_reference_wrapper },
++	};
++	static const size_t lens[] = { 64, 1024, 16384 };
++
++	for (size_t p = 0; p < ARRAY_SIZE(pairs); p++) {
++		for (size_t l = 0; l < ARRAY_SIZE(lens); l++) {
++			size_t len = lens[l];
++			size_t iterations = max_t(size_t, 32, 8388608 / len);
++			u64 bytes = (u64)len * iterations;
++			u64 c_ns = crc_migration_measure(pairs[p].c_func, len, iterations);
++			u64 abi_ns = crc_migration_measure(pairs[p].abi_func, len, iterations);
++			u64 c_mbps = div64_u64(bytes * 1000, c_ns);
++			u64 abi_mbps = div64_u64(bytes * 1000, abi_ns);
++			u64 abi_time_percent = div64_u64(abi_ns * 100, c_ns);
++
++			kunit_info(test,
++				   "%s len=%zu c=%lluMB/s abi=%lluMB/s abi_time=%llu%%\n",
++				   pairs[p].name, len, c_mbps, abi_mbps, abi_time_percent);
++		}
++	}
++}
++#endif
++
+ static __always_inline void
+ crc_benchmark(struct kunit *test,
+ 	      u64 (*crc_func)(u64 crc, const u8 *p, size_t len))
+@@ -575,6 +727,9 @@
+ #if IS_REACHABLE(CONFIG_CRC_ITU_T)
+ 	KUNIT_CASE(crc_itu_t_test),
+ #endif
++#if IS_REACHABLE(CONFIG_CRC8) && IS_REACHABLE(CONFIG_CRC16) && IS_REACHABLE(CONFIG_CRC_CCITT) && IS_REACHABLE(CONFIG_CRC_ITU_T)
++	KUNIT_CASE(crc_migration_benchmark),
++#endif
+ #if IS_REACHABLE(CONFIG_CRC_T10DIF)
+ 	KUNIT_CASE(crc_t10dif_test),
+ 	KUNIT_CASE(crc_t10dif_benchmark),

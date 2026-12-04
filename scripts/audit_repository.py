@@ -143,6 +143,18 @@ ANNOTATIONS = {
         "outstanding": "Evidence extract is concise; full serial log and performance measurements are not included.",
         "next_action": "Preserve with future benchmark and regression-boot evidence.",
     },
+    "kernel-integration/migrations/0005-crc-migration-benchmarks.patch": {
+        "status": "VERIFIED",
+        "evidence": "Linux 7.3.7 build #20 booted twice in QEMU; crc suite passed 12/12 with comparative throughput recorded for four migrated CRC ABIs.",
+        "outstanding": "Same-kernel in-harness C reference rather than separate pre-migration kernel; leaf microbenchmarks only, no workload performance validation.",
+        "next_action": "Add repeatable benchmark automation and broaden performance coverage as migrations expand.",
+    },
+    "data/validation/crc-benchmarks/comparative.txt": {
+        "status": "VERIFIED",
+        "evidence": "Records two QEMU runs with pass:12 fail:0 and length-specific C-vs-Rust-backed ABI throughput for CRC8, CRC16, CRC-CCITT, and CRC ITU-T.",
+        "outstanding": "Two runs only; QEMU microbenchmark variability and lack of separate pre-migration kernel remain documented limitations.",
+        "next_action": "Repeat in regression automation and preserve raw serial logs for future benchmark comparisons.",
+    },
     "scripts/apply_kernel_migrations.sh": {
         "status": "VERIFIED",
         "evidence": "Applied the CRC8 migration patch idempotently in the build used for Linux 7.3.7 build #16 and QEMU CRC8 ABI validation.",
@@ -463,7 +475,7 @@ def requirement_rows() -> list[dict]:
         ("QEMU boot/integration testing", "TESTING", "Local QEMU boot reached initramfs and executed rust_crc8/rust_crc16 KUnit suites plus CRC8 public-C-ABI MSB/LSB KUnit tests with zero failures", "Broader boot matrix, structured parsing, regression automation"),
         ("Syzbot reproduction/remediation", "IN_PROGRESS", "Three initial high-priority candidates root-caused; ntfs/utf8 reproduction-verified and em28xx targeted-control validated; 13 seed candidates identified", "Exact em28xx nth=22 reproduction inconclusive; broader applicability analysis, additional defects, upstream tracking and regression automation remain"),
         ("Static analysis/sanitizers/fuzzing", "NOT_STARTED", "Rust clippy host checks only", "Kernel sanitizer/fuzzer infrastructure"),
-        ("Performance benchmarking", "NOT_STARTED", "Benchmark policy documented only", "Baseline and comparative measurements"),
+        ("Performance benchmarking", "TESTING", "In-kernel comparative microbenchmarks for four migrated CRC leaf ABIs passed and recorded throughput in two QEMU runs", "Only leaf microbenchmarks; no subsystem/workload/storage/network/scheduling benchmarks or separate pre-migration kernel comparison"),
         ("ABI/userspace compatibility validation", "NOT_STARTED", "Compatibility matrix framework only", "Evidence"),
         ("Continuous regression infrastructure", "IN_PROGRESS", "Free host-side CI passes", "Kernel/QEMU/fuzzing/benchmark jobs"),
         ("Unsafe-code audit", "IN_PROGRESS", "Repository crate forbids unsafe; upstream lexical indicator recorded", "Semantic audit of upstream unsafe blocks and future FFI"),
