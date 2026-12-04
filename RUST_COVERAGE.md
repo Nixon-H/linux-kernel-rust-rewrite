@@ -55,3 +55,7 @@ Ten upstream leaf-library files now have genuine in-kernel Rust counterparts ver
 ## 2026-12-04 fixed-point/rational/reciprocal math verification update
 
 Thirteen upstream leaf-library files now have genuine in-kernel Rust counterparts verified in the narrow recorded scope: the six CRC leaf files plus `lib/math/gcd.c`, `lib/math/lcm.c`, `lib/math/int_pow.c`, `lib/math/int_sqrt.c`, `lib/math/int_log.c`, `lib/math/rational.c`, and `lib/math/reciprocal_div.c`. The migration inventory now records 13 `VERIFIED` rows and 65,927 C/header/assembly implementation files remaining `NOT_STARTED`. This is still leaf-library coverage only; no kernel subsystem migration is claimed.
+
+## 2026-12-04 generic sorting verification update
+
+Fifteen upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. `lib/sort.c` and `lib/list_sort.c` are additionally the first migrations in the continuation that use no C fallback implementation and no C export shim; their historical exports are emitted directly from Rust-generated `.export_symbol` sections. The inventory records 15 `VERIFIED` rows and 65,925 C/header/assembly implementation files remaining `NOT_STARTED`. This remains very small leaf/library coverage, not subsystem completion.

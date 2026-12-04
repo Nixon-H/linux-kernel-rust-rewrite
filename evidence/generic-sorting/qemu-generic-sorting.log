@@ -1,0 +1,379 @@
+qemu-system-x86_64: warning: host doesn't support requested feature: CPUID.80000001H:ECX.svm [bit 2]
+Linux version 7.3.7 (ubuntu@devin-box) (ClangBuiltLinux clang version 23.1.7 (https://github.com/llvm/llvm-project.git 6532c21545b74e8dbc62183785d397da73e2442e), ClangBuiltLinux LLD 23.1.7 (https://github.com/llvm/llvm-project.git 6532c21545b74e8dbc62183785d397da73e2442e)) #8 PREEMPT Fri Dec  4 15:53:36 UTC 2026
+Command line: console=ttyS0 panic=-1
+x86/CPU: Model not found in latest microcode list
+BIOS-provided physical RAM map:
+BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff]  System RAM
+BIOS-e820: [mem 0x000000000009fc00-0x000000000009ffff]  device reserved
+BIOS-e820: [gap 0x00000000000a0000-0x00000000000cffff]
+BIOS-e820: [mem 0x00000000000d0000-0x00000000000effff]  ACPI NVS
+BIOS-e820: [mem 0x00000000000f0000-0x00000000000fffff]  device reserved
+BIOS-e820: [mem 0x0000000000100000-0x000000000fffffff]  System RAM
+BIOS-e820: [gap 0x0000000010000000-0x00000000feffbfff]
+BIOS-e820: [mem 0x00000000feffc000-0x00000000feffffff]  device reserved
+NX (Execute Disable) protection: active
+APIC: Static calls initialized
+tsc: Fast TSC calibration failed
+last_pfn = 0x10000 max_arch_pfn = 0x400000000
+x86/PAT: PAT support disabled because CONFIG_X86_PAT is disabled in the kernel.
+x86/PAT: Configuration [0-7]: WB  WT  UC- UC  WB  WT  UC- UC  
+found SMP MP-table at [mem 0x0009fc00-0x0009fc0f]
+RAMDISK: [mem 0x0fef5000-0x0fffffff]
+Intel MultiProcessor Specification v1.4
+MPTABLE: OEM ID: QBOOT   
+MPTABLE: Product ID: 000000000000
+MPTABLE: APIC at: 0xFEE00000
+Intel MultiProcessor Specification v1.4
+MPTABLE: OEM ID: QBOOT   
+MPTABLE: Product ID: 000000000000
+MPTABLE: APIC at: 0xFEE00000
+Processor #0 (Bootup-CPU)
+IOAPIC[0]: apic_id 2, version 32, address 0xfec00000, GSI 0-23
+Processors: 1
+CPU topo: Max. logical packages:   1
+CPU topo: Max. logical nodes:      1
+CPU topo: Num. nodes per package:  1
+CPU topo: Max. logical dies:       1
+CPU topo: Max. dies per package:   1
+CPU topo: Max. threads per core:   1
+CPU topo: Num. cores per package:     1
+CPU topo: Num. threads per package:   1
+CPU topo: Allowing 1 present CPUs plus 0 hotplug CPUs
+[gap 0x10000000-0xfeffbfff] available for PCI devices
+clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645519600211568 ns
+Zone ranges:
+  DMA32    [mem 0x0000000000001000-0x000000000fffffff]
+  Normal   empty
+Movable zone start for each node
+Early memory node ranges
+  node   0: [mem 0x0000000000001000-0x000000000009efff]
+  node   0: [mem 0x0000000000100000-0x000000000fffffff]
+Initmem setup node 0 [mem 0x0000000000001000-0x000000000fffffff]
+On node 0, zone DMA32: 1 pages in unavailable ranges
+On node 0, zone DMA32: 97 pages in unavailable ranges
+Kernel command line: console=ttyS0 panic=-1
+printk: log buffer data + meta data: 131072 + 458752 = 589824 bytes
+Dentry cache hash table entries: 32768 (order: 6, 262144 bytes, linear)
+Inode-cache hash table entries: 16384 (order: 5, 131072 bytes, linear)
+Built 1 zonelists, mobility grouping on.  Total pages: 65438
+mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1
+NR_IRQS: 4352, nr_irqs: 48, preallocated irqs: 16
+Unable to read current time from RTC
+clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645041785100000 ns
+Console: colour *CGA 80x25
+printk: console [ttyS0] enabled
+APIC: Switch to symmetric I/O mode setup
+..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+tsc: Unable to calibrate against PIT
+tsc: No reference (HPET/PMTIMER) available
+tsc: Marking TSC unstable due to could not calculate TSC khz
+Calibrating delay loop... 6230.01 BogoMIPS (lpj=12460032)
+Last level iTLB entries: 4KB 0, 2MB 0, 4MB 0
+Last level dTLB entries: 4KB 0, 2MB 0, 4MB 0, 1GB 0
+CPU: Intel QEMU Virtual CPU version 2.5+ (family: 0xf, model: 0x6b, stepping: 0x1)
+mitigations: Enabled attack vectors: SMT mitigations: off
+Speculative Store Bypass: Vulnerable
+Spectre V2 : Vulnerable
+ITS: Vulnerable
+MDS: Vulnerable
+Spectre V1 : Vulnerable: __user pointer sanitization and usercopy barriers only; no swapgs barriers
+x86/fpu: x87 FPU will use FXSAVE
+pid_max: default: 32768 minimum: 301
+Mount-cache hash table entries: 512 (order: 0, 4096 bytes, linear)
+Mountpoint-cache hash table entries: 512 (order: 0, 4096 bytes, linear)
+VFS: Finished mounting rootfs on nullfs
+Performance Events: unsupported Netburst CPU model 107 no PMU driver, software events only.
+signal: max sigframe size: 1040
+Memory: 248848K/261752K available (2020K kernel code, 762K rwdata, 820K rodata, 604K init, 220K bss, 11972K reserved, 0K cma-reserved)
+clocksource: Switched to clocksource refined-jiffies
+platform rtc_cmos: registered fallback platform RTC device
+Unpacking initramfs...
+workingset: timestamp_bits=62 (anon: 57) max_order=16 bucket_order=0 (anon: 0)
+Serial: 8250/16550 driver, 4 ports, IRQ sharing disabled
+serial8250: ttyS0 I/O:0x3f8 (irq = 4, base_baud = 115200) is a 16550A
+i8042: No controller found
+KTAP version 1
+1..16
+    KTAP version 1
+    # Subtest: rust_kernel_fmt
+    # speed: normal
+    1..1
+    # test_ptr_formatting.speed: normal
+    ok 1 test_ptr_formatting
+ok 1 rust_kernel_fmt
+    KTAP version 1
+    # Subtest: rust_spinlock_irq_condvar
+    # speed: normal
+    1..1
+    # spinlock_irq_condvar.speed: normal
+    ok 1 spinlock_irq_condvar
+ok 2 rust_spinlock_irq_condvar
+    KTAP version 1
+    # Subtest: sort_rust
+    # speed: normal
+    1..4
+    # legacy_sort_orders_pseudorandom_i32_values.speed: normal
+    ok 1 legacy_sort_orders_pseudorandom_i32_values
+    # sort_r_receives_private_data_and_sorts_reverse_input.speed: normal
+    ok 2 sort_r_receives_private_data_and_sorts_reverse_input
+    # legacy_custom_swap_callback_is_used.speed: normal
+    ok 3 legacy_custom_swap_callback_is_used
+    # empty_singleton_and_zero_size_inputs_are_noops.speed: normal
+    ok 4 empty_singleton_and_zero_size_inputs_are_noops
+# sort_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 3 sort_rust
+    KTAP version 1
+    # Subtest: list_sort_rust
+    # speed: normal
+    1..2
+    # small_list_is_sorted_stably_and_circularly.speed: normal
+    ok 1 small_list_is_sorted_stably_and_circularly
+    # empty_and_singleton_lists_are_unchanged.speed: normal
+    ok 2 empty_and_singleton_lists_are_unchanged
+# list_sort_rust: pass:2 fail:0 skip:0 total:2
+# Totals: pass:2 fail:0 skip:0 total:2
+ok 4 list_sort_rust
+    KTAP version 1
+    # Subtest: gcd_rust
+    # speed: normal
+    1..3
+    # matches_linux_reference_vectors.speed: normal
+    ok 1 matches_linux_reference_vectors
+    # handles_zero_and_identity_cases.speed: normal
+    ok 2 handles_zero_and_identity_cases
+    # handles_large_values.speed: normal
+    ok 3 handles_large_values
+# gcd_rust: pass:3 fail:0 skip:0 total:3
+# Totals: pass:3 fail:0 skip:0 total:3
+ok 5 gcd_rust
+    KTAP version 1
+    # Subtest: lcm_rust
+    # speed: normal
+    1..2
+    # matches_reference_vectors.speed: normal
+    ok 1 matches_reference_vectors
+    # handles_zero_cases.speed: normal
+    ok 2 handles_zero_cases
+# lcm_rust: pass:2 fail:0 skip:0 total:2
+# Totals: pass:2 fail:0 skip:0 total:2
+ok 6 lcm_rust
+    KTAP version 1
+    # Subtest: int_log_rust
+    # speed: normal
+    1..4
+    # intlog2_matches_upstream_vectors.speed: normal
+    ok 1 intlog2_matches_upstream_vectors
+    # intlog10_matches_upstream_vectors.speed: normal
+    ok 2 intlog10_matches_upstream_vectors
+    # powers_of_two_are_exact_in_log2.speed: normal
+    ok 3 powers_of_two_are_exact_in_log2
+    # table_has_expected_reference_entries.speed: normal
+    ok 4 table_has_expected_reference_entries
+# int_log_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 7 int_log_rust
+    KTAP version 1
+    # Subtest: int_pow_rust
+    # speed: normal
+    1..2
+    # matches_linux_reference_vectors.speed: normal
+    ok 1 matches_linux_reference_vectors
+    # overflow_is_wrapping_like_c.speed: normal
+    ok 2 overflow_is_wrapping_like_c
+# int_pow_rust: pass:2 fail:0 skip:0 total:2
+# Totals: pass:2 fail:0 skip:0 total:2
+ok 8 int_pow_rust
+    KTAP version 1
+    # Subtest: int_sqrt_rust
+    # speed: normal
+    1..2
+    # matches_linux_reference_vectors.speed: normal
+    ok 1 matches_linux_reference_vectors
+    # handles_64_bit_max_on_64_bit_long.speed: normal
+    ok 2 handles_64_bit_max_on_64_bit_long
+# int_sqrt_rust: pass:2 fail:0 skip:0 total:2
+# Totals: pass:2 fail:0 skip:0 total:2
+ok 9 int_sqrt_rust
+    KTAP version 1
+    # Subtest: reciprocal_div_rust
+    # speed: normal
+    1..4
+    # basic_reciprocal_matches_division_for_small_divisors.speed: normal
+    ok 1 basic_reciprocal_matches_division_for_small_divisors
+    # basic_reciprocal_reference_values.speed: normal
+    ok 2 basic_reciprocal_reference_values
+    # advanced_reciprocal_reference_values.speed: normal
+    ok 3 advanced_reciprocal_reference_values
+    # invalid_inputs_are_deterministic.speed: normal
+    ok 4 invalid_inputs_are_deterministic
+# reciprocal_div_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 10 reciprocal_div_rust
+    KTAP version 1
+    # Subtest: math-gcd
+    # module: gcd_kunit
+    1..1
+        KTAP version 1
+        # Subtest: gcd_test
+        ok 1 GCD of 48 and 18
+        ok 2 GCD of 18 and 48
+        ok 3 GCD of 56 and 98
+        ok 4 Coprime numbers
+        ok 5 Coprime numbers
+        ok 6 GCD of 270 and 192
+        ok 7 GCD with zero
+        ok 8 GCD with zero reversed
+        ok 9 GCD of identical numbers
+        ok 10 GCD of max ulong and 1
+        ok 11 GCD of max ulong values
+    # gcd_test: pass:11 fail:0 skip:0 total:11
+    ok 1 gcd_test
+# Totals: pass:11 fail:0 skip:0 total:11
+ok 11 math-gcd
+    KTAP version 1
+    # Subtest: math-int_log
+    # module: int_log_kunit
+    1..2
+        KTAP version 1
+        # Subtest: intlog2_test
+        ok 1 Log base 2 of 0
+        ok 2 Log base 2 of 1
+        ok 3 Log base 2 of 2
+        ok 4 Log base 2 of 3
+        ok 5 Log base 2 of 4
+        ok 6 Log base 2 of 8
+        ok 7 Log base 2 of 16
+        ok 8 Log base 2 of 32
+        ok 9 Log base 2 of MAX
+    # intlog2_test: pass:9 fail:0 skip:0 total:9
+    ok 1 intlog2_test
+        KTAP version 1
+        # Subtest: intlog10_test
+        ok 1 Log base 10 of 0
+        ok 2 Log base 10 of 1
+        ok 3 Log base 10 of 6
+        ok 4 Log base 10 of 10
+        ok 5 Log base 10 of 100
+        ok 6 Log base 10 of 1000
+        ok 7 Log base 10 of 10000
+        ok 8 Log base 10 of MAX
+    # intlog10_test: pass:8 fail:0 skip:0 total:8
+    ok 2 intlog10_test
+# math-int_log: pass:2 fail:0 skip:0 total:2
+# Totals: pass:17 fail:0 skip:0 total:17
+ok 12 math-int_log
+    KTAP version 1
+    # Subtest: math-int_pow
+    # module: int_pow_kunit
+    1..1
+        KTAP version 1
+        # Subtest: int_pow_test
+        ok 1 Power of zero
+        ok 2 Power of one
+        ok 3 Base zero
+        ok 4 Base one
+        ok 5 Two squared
+        ok 6 Two cubed
+        ok 7 Five raised to the fifth power
+        ok 8 Max base
+        ok 9 Large result
+    # int_pow_test: pass:9 fail:0 skip:0 total:9
+    ok 1 int_pow_test
+# Totals: pass:9 fail:0 skip:0 total:9
+ok 13 math-int_pow
+    KTAP version 1
+    # Subtest: math-int_sqrt
+    # module: int_sqrt_kunit
+    1..1
+        KTAP version 1
+        # Subtest: int_sqrt_test
+        ok 1 edge case: square root of 0
+        ok 2 perfect square: square root of 1
+        ok 3 non-perfect square: square root of 2
+        ok 4 non-perfect square: square root of 3
+        ok 5 perfect square: square root of 4
+        ok 6 non-perfect square: square root of 5
+        ok 7 non-perfect square: square root of 6
+        ok 8 non-perfect square: square root of 7
+        ok 9 non-perfect square: square root of 8
+        ok 10 perfect square: square root of 9
+        ok 11 non-perfect square: square root of 15 (N-1 from 16)
+        ok 12 perfect square: square root of 16
+        ok 13 non-perfect square: square root of 17 (N+1 from 16)
+        ok 14 non-perfect square: square root of 80 (N-1 from 81)
+        ok 15 perfect square: square root of 81
+        ok 16 non-perfect square: square root of 82 (N+1 from 81)
+        ok 17 non-perfect square: square root of 255 (N-1 from 256)
+        ok 18 perfect square: square root of 256
+        ok 19 non-perfect square: square root of 257 (N+1 from 256)
+        ok 20 large input: square root of 2147483648
+        ok 21 edge case: ULONG_MAX for 32-bit
+    # int_sqrt_test: pass:21 fail:0 skip:0 total:21
+    ok 1 int_sqrt_test
+# Totals: pass:21 fail:0 skip:0 total:21
+ok 14 math-int_sqrt
+    KTAP version 1
+    # Subtest: list_sort
+    # module: test_list_sort
+    1..1
+    ok 1 list_sort_test
+ok 15 list_sort
+    KTAP version 1
+    # Subtest: lib_sort
+    # module: test_sort
+    1..1
+    ok 1 test_sort
+ok 16 lib_sort
+Freeing initrd memory: 1068K
+INITRAMFS_ALIVE
+Linux (none) 7.3.7 #8 PREEMPT Fri Dec  4 15:53:36 UTC 2026 x86_64 GNU/LinuxFreeing unused kernel image (initmem) memory: 604K
+Write protecting the kernel read-only data: 4096k
+Freeing unused kernel image (text/rodata gap) memory: 24K
+Freeing unused kernel image (rodata/data gap) memory: 1228K
+Run /init as init process
+
+MODULE_LOAD_OK rationalKTAP version 1
+1..1
+    KTAP version 1
+    # Subtest: rational_rust
+    # speed: normal
+    1..4
+    # matches_upstream_kunit_vectors.speed: normal
+    ok 1 matches_upstream_kunit_vectors
+    # exact_representable_ratio_is_preserved.speed: normal
+    ok 2 exact_representable_ratio_is_preserved
+    # zero_denominator_matches_c_control_flow.speed: normal
+    ok 3 zero_denominator_matches_c_control_flow
+    # pi_approximation_matches_documented_example_shape.speed: normal
+    ok 4 pi_approximation_matches_documented_example_shape
+# rational_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 1 rational_rust
+
+KTAP version 1
+1..1
+    KTAP version 1
+    # Subtest: rational
+    # module: rational_kunit
+    1..1
+        KTAP version 1
+        # Subtest: rational_test
+        ok 1 Exceeds bounds, semi-convergent term > 1/2 last term
+        ok 2 Exceeds bounds, semi-convergent term < 1/2 last term
+        ok 3 Closest to zero
+MODULE_LOAD_OK rational_kunit
+        ok 4 Closest to smallest non-zero
+        ok 5 Use convergent
+        ok 6 Exact answer
+        ok 7 Semiconvergent, numerator limit
+        ok 8 Semiconvergent, denominator limit
+    # rational_test: pass:8 fail:0 skip:0 total:8
+    ok 1 rational_test
+# Totals: pass:8 fail:0 skip:0 total:8
+ok 1 rational
+MODULE_LOAD_OK imx
+INITRAMFS_TESTS_COMPLETE
+reboot: Power off not available: System halted instead
+qemu-system-x86_64: terminating on signal 15 from pid 558872 (timeout)

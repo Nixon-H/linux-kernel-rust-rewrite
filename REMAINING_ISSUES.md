@@ -2,12 +2,13 @@
 
 ## Current verified scope
 
-Only six CRC leaf-library files and seven math leaf-library files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is extremely small relative to the full kernel.
+Only six CRC leaf-library files, seven math leaf-library files, and two generic sorting files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is extremely small relative to the full kernel.
 
 ## Not yet complete
 
-- 65,927 upstream C/header/assembly implementation files still have no project Rust implementation.
+- 65,925 upstream C/header/assembly implementation files still have no project Rust implementation.
 - No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated.
+- Earlier CRC/math migrations still contain transitional C fallback implementations and C export shims; the pure-Rust sorting export mechanism must be retrofitted or each remaining artifact explicitly justified.
 - CRC verification is limited to x86-64 and a tiny configuration; other architectures, broad distro configurations, and production workloads remain untested.
 - Direct out-of-module consumers of the inline `crc_ccitt_byte`/`crc_itu_t_byte` table helpers have not been separately runtime-tested, although the data exports and table contents are verified.
 - Performance measurements are smoke evidence only. CRC16 was slightly lower in one repeated built-in comparison with nearby/overlapping ranges; stronger controlled measurements are needed.
@@ -30,4 +31,4 @@ Only six CRC leaf-library files and seven math leaf-library files have verified 
 
 ## Current local checkpoint
 
-The cloud working branch is `devin/local-continuation-kernel-integration`. Thirteen leaf files are verified in the narrow x86-64 scope after the fixed-point/rational/reciprocal slice. Nothing has been pushed in this continuation; pushing or updating PR #1 still requires explicit user confirmation.
+The cloud working branch is `devin/local-continuation-kernel-integration`. Fifteen leaf/library files are verified in the narrow x86-64 scope after the fixed-point/rational/reciprocal slice. Nothing has been pushed in this continuation; pushing or updating PR #1 still requires explicit user confirmation.

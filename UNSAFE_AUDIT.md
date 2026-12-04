@@ -45,3 +45,11 @@ The small `*_export.c` files are export-metadata shims only: they do not impleme
 `kernel-rust/lib/math/reciprocal_div.c.rs` exposes two value/struct-return C ABI functions using the exact bindgen-generated structure types. Arithmetic is safe Rust. There is no pointer dereference. Invalid zero divisors and unsupported advanced-division inputs return zero-initialized control values deterministically rather than causing divide/shift faults; valid-caller behavior is unchanged.
 
 `kernel-rust/lib/math/rational.c.rs` keeps unsafe code confined to two writes through caller-provided output pointers. The continued-fraction algorithm itself is safe Rust. The safety comment records the inherited validity and non-aliasing requirements. Null output pointers are invalid callers and are treated as a no-op instead of being dereferenced. Arithmetic that can overflow in C uses explicit wrapping operations so behavior does not depend on `CONFIG_RUST_OVERFLOW_CHECKS`.
+
+## 2026-12-04 generic sorting FFI boundaries
+
+`kernel-rust/lib/sort.c.rs` necessarily uses unsafe code for type-erased element memory, raw pointer arithmetic, and C comparison/swap callbacks. The heapsort control flow and index calculations are explicit Rust; word/byte swapping and callback invocation are isolated in small unsafe operations. The caller must provide valid contiguous element storage and ordering-consistent callbacks. Null comparison callbacks are invalid callers and are deterministic no-ops. Custom callbacks retain their C ABI contracts.
+
+`kernel-rust/lib/list_sort.c.rs` necessarily uses unsafe raw-pointer operations because Linux intrusive lists are circular doubly-linked raw `list_head` structures. The caller must provide a valid sentinel, live nodes, ordering-consistent comparison behavior, and external synchronization. The merge and final relinking logic is implemented in Rust; no part of the sorting algorithm remains in C.
+
+Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/kernel/export.rs`. There is no C fallback or C export shim for these migrations.
