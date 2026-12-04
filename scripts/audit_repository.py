@@ -125,6 +125,24 @@ ANNOTATIONS = {
         "outstanding": "Evidence extract is concise; full serial log and performance measurements are not included.",
         "next_action": "Preserve with future benchmark and regression-boot evidence.",
     },
+    "kernel-integration/migrations/0004-crc-ccitt-c-abi-rust.patch": {
+        "status": "VERIFIED",
+        "evidence": "Applies after prior CRC migrations to pristine Linux 7.3.7 file copies; resulting kernel build #19 passed crc_ccitt_test through the public C ABI in QEMU.",
+        "outstanding": "The exported crc_ccitt_table remains a C data ABI object; thin shim, consumer validation, and performance work remain.",
+        "next_action": "Benchmark and continue migrating remaining CRC leaf components.",
+    },
+    "kernel-integration/rust/kernel/crc_ccitt.rs": {
+        "status": "VERIFIED",
+        "evidence": "Compiled into Linux 7.3.7 rust/kernel.o; rust_crc_ccitt KUnit passed 3/3 and public-C-ABI crc_ccitt_test passed in QEMU.",
+        "outstanding": "Leaf-component implementation migration only; exported data table and consumers are not fully migrated/validated.",
+        "next_action": "Use as evidence for the CRC migration pattern and benchmark before broader claims.",
+    },
+    "data/validation/crc-ccitt/rust-abi.txt": {
+        "status": "VERIFIED",
+        "evidence": "Records configuration, symbol/disassembly delegation evidence, QEMU exit status, crc_ccitt_test passage, and rust_crc_ccitt pass:3 fail:0 evidence.",
+        "outstanding": "Evidence extract is concise; full serial log and performance measurements are not included.",
+        "next_action": "Preserve with future benchmark and regression-boot evidence.",
+    },
     "scripts/apply_kernel_migrations.sh": {
         "status": "VERIFIED",
         "evidence": "Applied the CRC8 migration patch idempotently in the build used for Linux 7.3.7 build #16 and QEMU CRC8 ABI validation.",
@@ -429,7 +447,7 @@ def requirement_rows() -> list[dict]:
         ("Complete upstream source reconnaissance", "TESTING", "Kernel inventory and include dependency inventory generated for Linux 7.3.7", "Symbol-level, configuration-aware call graph missing"),
         ("Exhaustive bug/vulnerability discovery", "IN_PROGRESS", "20,629 published kernel CVEs and 1,560 syzbot records indexed", "Applicability, deduplication, reproduction, root-cause and full detail enrichment missing"),
         ("Separate historical/outstanding/new defect inventories", "IMPLEMENTED", "Historical CVEs and outstanding syzbot records separated in generated inventory", "Newly discovered defect inventory empty; continuous pipeline missing"),
-        ("Rust-first kernel migration", "IN_PROGRESS", "CRC8, CRC16, and CRC ITU-T algorithm implementations now sit behind their upstream C function ABIs and passed in-kernel C ABI KUnit validation; idiomatic Rust leaf integrations also passed QEMU KUnit", "No complete subsystem migration; thin C ABI shims/data table remain and consumers/performance are not exhaustively validated"),
+        ("Rust-first kernel migration", "IN_PROGRESS", "CRC8, CRC16, CRC ITU-T, and CRC-CCITT algorithm implementations now sit behind their upstream C function ABIs and passed in-kernel C ABI KUnit validation; idiomatic Rust leaf integrations also passed QEMU KUnit", "No complete subsystem migration; thin C ABI shims/data tables remain and consumers/performance are not exhaustively validated"),
         ("Core kernel migration", "NOT_STARTED", "No implementation", "Everything"),
         ("Memory-management migration", "NOT_STARTED", "No implementation", "Everything"),
         ("Block/storage migration", "NOT_STARTED", "No implementation", "Everything"),

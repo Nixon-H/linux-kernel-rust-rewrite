@@ -90,3 +90,12 @@ CRC8 and CRC16 are now leaf-component implementation migrations behind their ups
 - Built Linux 7.3.7 x86_64 build #18 successfully with `CONFIG_RUST=y`, `CONFIG_CRC_ITU_T=y`, and `CONFIG_RUST_CRC_ITU_T_ABI=y`.
 - Link evidence: `crc_itu_t` disassembles to a direct call to `rust_crc_itu_t`.
 - QEMU target-environment evidence: the public-C-ABI CRC suite passed `crc8_msb_test`, `crc8_lsb_test`, `crc16_test`, and `crc_itu_t_test`; total `crc: pass:10 fail:0 skip:0 total:10`. The idiomatic Rust integration suite separately passed `rust_crc_itu_t: pass:3 fail:0 skip:0 total:3`. Evidence is preserved in `data/validation/crc-itu-t/rust-abi.txt`.
+
+## 2026-12-04 — CRC-CCITT C ABI implementation migration validation
+
+- Implemented `kernel-integration/rust/kernel/crc_ccitt.rs` with a compile-time generated reflected-polynomial table, safe slice-based logic, compile-time-checked FFI entry point, and three idiomatic Rust KUnit tests.
+- Implemented `kernel-integration/migrations/0004-crc-ccitt-c-abi-rust.patch`, preserving the exported `crc_ccitt()` C ABI while delegating its algorithmic implementation to safe Rust when `CONFIG_RUST_CRC_CCITT_ABI=y`. The exported `crc_ccitt_table` intentionally remains a C data ABI object because inline C callers use it directly.
+- Extended upstream CRC KUnit coverage with `crc_ccitt_test`, exercising the public C ABI against the generic bitwise reference implementation.
+- Built Linux 7.3.7 x86_64 build #19 successfully with `CONFIG_RUST=y`, `CONFIG_CRC_CCITT=y`, and `CONFIG_RUST_CRC_CCITT_ABI=y`.
+- Link evidence: `crc_ccitt` disassembles to a direct call to `rust_crc_ccitt`.
+- QEMU target-environment evidence: the public-C-ABI CRC suite passed `crc8_msb_test`, `crc8_lsb_test`, `crc16_test`, `crc_ccitt_test`, and `crc_itu_t_test`; total `crc: pass:11 fail:0 skip:0 total:11`. The idiomatic Rust integration suite separately passed `rust_crc_ccitt: pass:3 fail:0 skip:0 total:3`. Evidence is preserved in `data/validation/crc-ccitt/rust-abi.txt`.
