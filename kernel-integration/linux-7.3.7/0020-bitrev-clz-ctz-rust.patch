@@ -1,0 +1,457 @@
+diff -ruN --no-dereference a/lib/Makefile b/lib/Makefile
+--- a/lib/Makefile	2026-12-04 21:50:34.920206670 +0000
++++ b/lib/Makefile	2026-12-04 21:52:46.139595250 +0000
+@@ -58,7 +58,7 @@
+ 
+ obj-y += bcd_rust.o parser.o debug_locks.o random32.o \
+ 	 bust_spinlocks.o kasprintf.o bitmap.o scatterlist.o sort.o \
+-	 uuid.o iov_iter.o clz_ctz.o \
++	 uuid.o iov_iter.o clz_ctz_rust.o \
+ 	 bsearch_rust.o find_bit.o llist.o lwq.o memweight_rust.o kfifo.o \
+ 	 percpu-refcount.o rhashtable.o base64_rust.o list_sort.o \
+ 	 once.o refcount.o rcuref.o usercopy.o errseq.o bucket_locks.o \
+@@ -150,7 +150,7 @@
+ obj-$(CONFIG_LIST_HARDENED) += list_debug.o
+ obj-$(CONFIG_DEBUG_OBJECTS) += debugobjects.o
+ 
+-obj-$(CONFIG_GENERIC_BITREVERSE) += bitrev.o
++obj-$(CONFIG_GENERIC_BITREVERSE) += bitrev_rust.o
+ obj-$(CONFIG_LINEAR_RANGES) += linear_ranges.o
+ obj-$(CONFIG_PACKING)	+= packing.o
+ obj-$(CONFIG_PACKING_KUNIT_TEST) += packing_test.o
+diff -ruN --no-dereference a/lib/bitrev.c b/lib/bitrev.c
+--- a/lib/bitrev.c	2026-11-30 11:56:47.000000000 +0000
++++ b/lib/bitrev.c	1970-01-01 00:00:00.000000000 +0000
+@@ -1,44 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-#include <linux/types.h>
+-#include <linux/module.h>
+-#include <linux/bitrev.h>
+-
+-MODULE_AUTHOR("Akinobu Mita <akinobu.mita@gmail.com>");
+-MODULE_DESCRIPTION("Bit ordering reversal functions");
+-MODULE_LICENSE("GPL");
+-
+-const u8 byte_rev_table[256] = {
+-	0x00, 0x80, 0x40, 0xc0, 0x20, 0xa0, 0x60, 0xe0,
+-	0x10, 0x90, 0x50, 0xd0, 0x30, 0xb0, 0x70, 0xf0,
+-	0x08, 0x88, 0x48, 0xc8, 0x28, 0xa8, 0x68, 0xe8,
+-	0x18, 0x98, 0x58, 0xd8, 0x38, 0xb8, 0x78, 0xf8,
+-	0x04, 0x84, 0x44, 0xc4, 0x24, 0xa4, 0x64, 0xe4,
+-	0x14, 0x94, 0x54, 0xd4, 0x34, 0xb4, 0x74, 0xf4,
+-	0x0c, 0x8c, 0x4c, 0xcc, 0x2c, 0xac, 0x6c, 0xec,
+-	0x1c, 0x9c, 0x5c, 0xdc, 0x3c, 0xbc, 0x7c, 0xfc,
+-	0x02, 0x82, 0x42, 0xc2, 0x22, 0xa2, 0x62, 0xe2,
+-	0x12, 0x92, 0x52, 0xd2, 0x32, 0xb2, 0x72, 0xf2,
+-	0x0a, 0x8a, 0x4a, 0xca, 0x2a, 0xaa, 0x6a, 0xea,
+-	0x1a, 0x9a, 0x5a, 0xda, 0x3a, 0xba, 0x7a, 0xfa,
+-	0x06, 0x86, 0x46, 0xc6, 0x26, 0xa6, 0x66, 0xe6,
+-	0x16, 0x96, 0x56, 0xd6, 0x36, 0xb6, 0x76, 0xf6,
+-	0x0e, 0x8e, 0x4e, 0xce, 0x2e, 0xae, 0x6e, 0xee,
+-	0x1e, 0x9e, 0x5e, 0xde, 0x3e, 0xbe, 0x7e, 0xfe,
+-	0x01, 0x81, 0x41, 0xc1, 0x21, 0xa1, 0x61, 0xe1,
+-	0x11, 0x91, 0x51, 0xd1, 0x31, 0xb1, 0x71, 0xf1,
+-	0x09, 0x89, 0x49, 0xc9, 0x29, 0xa9, 0x69, 0xe9,
+-	0x19, 0x99, 0x59, 0xd9, 0x39, 0xb9, 0x79, 0xf9,
+-	0x05, 0x85, 0x45, 0xc5, 0x25, 0xa5, 0x65, 0xe5,
+-	0x15, 0x95, 0x55, 0xd5, 0x35, 0xb5, 0x75, 0xf5,
+-	0x0d, 0x8d, 0x4d, 0xcd, 0x2d, 0xad, 0x6d, 0xed,
+-	0x1d, 0x9d, 0x5d, 0xdd, 0x3d, 0xbd, 0x7d, 0xfd,
+-	0x03, 0x83, 0x43, 0xc3, 0x23, 0xa3, 0x63, 0xe3,
+-	0x13, 0x93, 0x53, 0xd3, 0x33, 0xb3, 0x73, 0xf3,
+-	0x0b, 0x8b, 0x4b, 0xcb, 0x2b, 0xab, 0x6b, 0xeb,
+-	0x1b, 0x9b, 0x5b, 0xdb, 0x3b, 0xbb, 0x7b, 0xfb,
+-	0x07, 0x87, 0x47, 0xc7, 0x27, 0xa7, 0x67, 0xe7,
+-	0x17, 0x97, 0x57, 0xd7, 0x37, 0xb7, 0x77, 0xf7,
+-	0x0f, 0x8f, 0x4f, 0xcf, 0x2f, 0xaf, 0x6f, 0xef,
+-	0x1f, 0x9f, 0x5f, 0xdf, 0x3f, 0xbf, 0x7f, 0xff,
+-};
+-EXPORT_SYMBOL_GPL(byte_rev_table);
+diff -ruN --no-dereference a/lib/bitrev_rust.rs b/lib/bitrev_rust.rs
+--- a/lib/bitrev_rust.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/lib/bitrev_rust.rs	2026-12-04 21:52:46.134595235 +0000
+@@ -0,0 +1,86 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++//! Rust implementation of Linux's generic bit-reversal lookup table.
++//!
++//! The table is immutable shared read-only data and therefore has no pointer, ownership, or
++//! concurrency hazards. It is exported under the exact C data symbol because the generic inline
++//! bit-reversal helpers index this object directly. No C fallback implementation or export shim is
++//! used.
++
++use kernel::prelude::*;
++
++const BYTE_REV_TABLE_SIZE: usize = 256;
++
++const fn reverse_byte(mut x: u8) -> u8 {
++    x = (x >> 4) | (x << 4);
++    x = ((x & 0xcc) >> 2) | ((x & 0x33) << 2);
++    ((x & 0xaa) >> 1) | ((x & 0x55) << 1)
++}
++
++const fn generate_byte_rev_table() -> [u8; BYTE_REV_TABLE_SIZE] {
++    let mut table = [0u8; BYTE_REV_TABLE_SIZE];
++    let mut i = 0;
++    while i < BYTE_REV_TABLE_SIZE {
++        table[i] = reverse_byte(i as u8);
++        i += 1;
++    }
++    table
++}
++
++/// Lookup table mapping each byte to the byte with its bits reversed.
++#[allow(non_upper_case_globals)]
++#[no_mangle]
++pub static byte_rev_table: [u8; BYTE_REV_TABLE_SIZE] = generate_byte_rev_table();
++
++kernel::export_c_symbol_gpl!(byte_rev_table);
++
++struct BitrevModule;
++
++impl kernel::Module for BitrevModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: BitrevModule,
++    name: "bitrev",
++    authors: ["Akinobu Mita <akinobu.mita@gmail.com>", "Linux Rust migration contributors"],
++    description: "Bit ordering reversal functions implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(bitrev_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn table_matches_linux_reference_entries() {
++        assert_eq!(byte_rev_table[0x00], 0x00);
++        assert_eq!(byte_rev_table[0x01], 0x80);
++        assert_eq!(byte_rev_table[0x02], 0x40);
++        assert_eq!(byte_rev_table[0x03], 0xc0);
++        assert_eq!(byte_rev_table[0x0f], 0xf0);
++        assert_eq!(byte_rev_table[0x12], 0x48);
++        assert_eq!(byte_rev_table[0x80], 0x01);
++        assert_eq!(byte_rev_table[0xff], 0xff);
++    }
++
++    #[test]
++    fn every_entry_is_an_involution() {
++        for i in 0..BYTE_REV_TABLE_SIZE {
++            let reversed = byte_rev_table[i] as usize;
++            assert_eq!(byte_rev_table[reversed] as usize, i);
++        }
++    }
++
++    #[test]
++    fn table_has_no_duplicate_entries() {
++        let mut seen = [false; BYTE_REV_TABLE_SIZE];
++        for entry in byte_rev_table {
++            assert!(!seen[entry as usize]);
++            seen[entry as usize] = true;
++        }
++    }
++}
+diff -ruN --no-dereference a/lib/clz_ctz.c b/lib/clz_ctz.c
+--- a/lib/clz_ctz.c	2026-11-30 11:56:47.000000000 +0000
++++ b/lib/clz_ctz.c	1970-01-01 00:00:00.000000000 +0000
+@@ -1,43 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-/*
+- * lib/clz_ctz.c
+- *
+- * Copyright (C) 2013 Chanho Min <chanho.min@lge.com>
+- *
+- * The functions in this file aren't called directly, but are required by
+- * GCC builtins such as __builtin_ctz, and therefore they can't be removed
+- * despite appearing unreferenced in kernel source.
+- *
+- * __c[lt]z[sd]i2 can be overridden by linking arch-specific versions.
+- */
+-
+-#include <linux/export.h>
+-#include <linux/kernel.h>
+-
+-int __weak __ctzsi2(int val);
+-int __weak __attribute_const__ __ctzsi2(int val)
+-{
+-	return __ffs(val);
+-}
+-EXPORT_SYMBOL(__ctzsi2);
+-
+-int __weak __clzsi2(int val);
+-int __weak __attribute_const__ __clzsi2(int val)
+-{
+-	return 32 - fls(val);
+-}
+-EXPORT_SYMBOL(__clzsi2);
+-
+-int __weak __clzdi2(u64 val);
+-int __weak __attribute_const__ __clzdi2(u64 val)
+-{
+-	return 64 - fls64(val);
+-}
+-EXPORT_SYMBOL(__clzdi2);
+-
+-int __weak __ctzdi2(u64 val);
+-int __weak __attribute_const__ __ctzdi2(u64 val)
+-{
+-	return __ffs64(val);
+-}
+-EXPORT_SYMBOL(__ctzdi2);
+diff -ruN --no-dereference a/lib/clz_ctz_rust.rs b/lib/clz_ctz_rust.rs
+--- a/lib/clz_ctz_rust.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/lib/clz_ctz_rust.rs	2026-12-04 21:52:46.136595241 +0000
+@@ -0,0 +1,247 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++//! Rust implementation of Linux's count-leading/count-trailing-zero compiler-support helpers.
++//!
++//! Upstream exports these symbols with ELF weak linkage so that an architecture-specific strong
++//! definition can replace the generic implementation at link time. Rust stable linkage cannot
++//! express a weak function definition, and the kernel's `-Zallow-features` list does not permit the
++//! unstable `linkage` feature. The implementation therefore uses hidden unmangled Rust functions
++//! plus declarative `global_asm!` ELF metadata (`.weak`/`.set`) that creates the exact weak alias
++//! symbols. The metadata contains no executable assembly, no C fallback implementation, and no C
++//! export shim.
++//!
++//! The bit algorithms deliberately avoid Rust's `leading_zeros()` and `trailing_zeros()` methods:
++//! on targets without native instructions those intrinsics may be lowered as calls to these very
++//! compiler-support symbols, which would make the generic definitions self-recursive.
++
++use kernel::prelude::*;
++
++/// Return the zero-based index of a single set bit in a 32-bit power of two.
++///
++/// This uses only masks and conditional selects. In particular, it does not lower to a `cttz`
++/// intrinsic that could recursively depend on `__ctzsi2` on targets with no native instruction.
++fn bit_index32(bit: u32) -> u32 {
++    let mut index = 0;
++    index |= if bit & 0xffff_0000 != 0 { 16 } else { 0 };
++    index |= if bit & 0xff00_ff00 != 0 { 8 } else { 0 };
++    index |= if bit & 0xf0f0_f0f0 != 0 { 4 } else { 0 };
++    index |= if bit & 0xcccc_cccc != 0 { 2 } else { 0 };
++    index |= if bit & 0xaaaa_aaaa != 0 { 1 } else { 0 };
++    index
++}
++
++/// Return the zero-based index of a single set bit in a 64-bit power of two.
++fn bit_index64(bit: u64) -> u32 {
++    let mut index = 0;
++    index |= if bit & 0xffff_ffff_0000_0000 != 0 {
++        32
++    } else {
++        0
++    };
++    index |= if bit & 0xffff_0000_ffff_0000 != 0 {
++        16
++    } else {
++        0
++    };
++    index |= if bit & 0xff00_ff00_ff00_ff00 != 0 {
++        8
++    } else {
++        0
++    };
++    index |= if bit & 0xf0f0_f0f0_f0f0_f0f0 != 0 {
++        4
++    } else {
++        0
++    };
++    index |= if bit & 0xcccc_cccc_cccc_cccc != 0 {
++        2
++    } else {
++        0
++    };
++    index |= if bit & 0xaaaa_aaaa_aaaa_aaaa != 0 {
++        1
++    } else {
++        0
++    };
++    index
++}
++
++fn ctz32_impl(val: i32) -> i32 {
++    let x = val as u32;
++    if x == 0 {
++        // A zero input is outside the defined upstream `__ffs()`/compiler-builtin domain. Keep a
++        // deterministic result rather than depending on undefined behavior.
++        return 32;
++    }
++    let lowest = x & x.wrapping_neg();
++    bit_index32(lowest) as i32
++}
++
++fn clz32_impl(val: i32) -> i32 {
++    let mut x = val as u32;
++    if x == 0 {
++        return 32;
++    }
++
++    x |= x >> 1;
++    x |= x >> 2;
++    x |= x >> 4;
++    x |= x >> 8;
++    x |= x >> 16;
++    let highest = x ^ (x >> 1);
++    (31 - bit_index32(highest)) as i32
++}
++
++fn ctz64_impl(val: u64) -> i32 {
++    if val == 0 {
++        // As in the 32-bit helper, zero is outside the defined upstream input domain.
++        return 64;
++    }
++    let lowest = val & val.wrapping_neg();
++    bit_index64(lowest) as i32
++}
++
++fn clz64_impl(val: u64) -> i32 {
++    let mut x = val;
++    if x == 0 {
++        return 64;
++    }
++
++    x |= x >> 1;
++    x |= x >> 2;
++    x |= x >> 4;
++    x |= x >> 8;
++    x |= x >> 16;
++    x |= x >> 32;
++    let highest = x ^ (x >> 1);
++    (63 - bit_index64(highest)) as i32
++}
++
++/// Hidden Rust implementation backing the weak `__ctzsi2` alias.
++///
++/// This function has no pointer, lifetime, aliasing, or concurrency requirements.
++#[no_mangle]
++pub unsafe extern "C" fn rust_ctzsi2_impl(val: i32) -> i32 {
++    ctz32_impl(val)
++}
++
++/// Hidden Rust implementation backing the weak `__clzsi2` alias.
++///
++/// This function has no pointer, lifetime, aliasing, or concurrency requirements.
++#[no_mangle]
++pub unsafe extern "C" fn rust_clzsi2_impl(val: i32) -> i32 {
++    clz32_impl(val)
++}
++
++/// Hidden Rust implementation backing the weak `__clzdi2` alias.
++///
++/// This function has no pointer, lifetime, aliasing, or concurrency requirements.
++#[no_mangle]
++pub unsafe extern "C" fn rust_clzdi2_impl(val: u64) -> i32 {
++    clz64_impl(val)
++}
++
++/// Hidden Rust implementation backing the weak `__ctzdi2` alias.
++///
++/// This function has no pointer, lifetime, aliasing, or concurrency requirements.
++#[no_mangle]
++pub unsafe extern "C" fn rust_ctzdi2_impl(val: u64) -> i32 {
++    ctz64_impl(val)
++}
++
++// Emit ELF linkage metadata equivalent to upstream's `__weak` function definitions. The aliases
++// have the same section, value, size, and type as their Rust implementations. If an architecture
++// object supplies a strong definition, normal ELF link resolution selects that strong definition;
++// the export entries below contain relocations against the public weak names and therefore follow
++// the same override behavior as upstream C.
++core::arch::global_asm!(
++    ".hidden rust_ctzsi2_impl",
++    ".weak __ctzsi2",
++    ".set __ctzsi2, rust_ctzsi2_impl",
++    ".hidden rust_clzsi2_impl",
++    ".weak __clzsi2",
++    ".set __clzsi2, rust_clzsi2_impl",
++    ".hidden rust_clzdi2_impl",
++    ".weak __clzdi2",
++    ".set __clzdi2, rust_clzdi2_impl",
++    ".hidden rust_ctzdi2_impl",
++    ".weak __ctzdi2",
++    ".set __ctzdi2, rust_ctzdi2_impl",
++);
++
++kernel::export_c_symbol!(__ctzsi2);
++kernel::export_c_symbol!(__clzsi2);
++kernel::export_c_symbol!(__clzdi2);
++kernel::export_c_symbol!(__ctzdi2);
++
++struct ClzCtzModule;
++
++impl kernel::Module for ClzCtzModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: ClzCtzModule,
++    name: "clz_ctz",
++    authors: ["Chanho Min <chanho.min@lge.com>", "Linux Rust migration contributors"],
++    description: "Count leading/trailing zeros compiler helpers implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(clz_ctz_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn ctz32_matches_reference_vectors() {
++        assert_eq!(ctz32_impl(1), 0);
++        assert_eq!(ctz32_impl(2), 1);
++        assert_eq!(ctz32_impl(0x8000), 15);
++        assert_eq!(ctz32_impl(0x0001_0000), 16);
++        assert_eq!(ctz32_impl(i32::MIN), 31);
++        assert_eq!(ctz32_impl(-2), 1);
++        assert_eq!(ctz32_impl(-1), 0);
++    }
++
++    #[test]
++    fn clz32_matches_reference_vectors() {
++        assert_eq!(clz32_impl(0), 32);
++        assert_eq!(clz32_impl(1), 31);
++        assert_eq!(clz32_impl(2), 30);
++        assert_eq!(clz32_impl(0x7fff_ffff), 1);
++        assert_eq!(clz32_impl(i32::MIN), 0);
++        assert_eq!(clz32_impl(-1), 0);
++    }
++
++    #[test]
++    fn ctz64_matches_reference_vectors() {
++        assert_eq!(ctz64_impl(1), 0);
++        assert_eq!(ctz64_impl(2), 1);
++        assert_eq!(ctz64_impl(0x0000_0001_0000_0000), 32);
++        assert_eq!(ctz64_impl(0x8000_0000_0000_0000), 63);
++        assert_eq!(ctz64_impl(u64::MAX), 0);
++    }
++
++    #[test]
++    fn clz64_matches_reference_vectors() {
++        assert_eq!(clz64_impl(0), 64);
++        assert_eq!(clz64_impl(1), 63);
++        assert_eq!(clz64_impl(2), 62);
++        assert_eq!(clz64_impl(0x0000_0001_0000_0000), 31);
++        assert_eq!(clz64_impl(0x8000_0000_0000_0000), 0);
++        assert_eq!(clz64_impl(u64::MAX), 0);
++    }
++
++    #[test]
++    fn bit_index_helpers_cover_every_bit() {
++        for bit in 0..32 {
++            assert_eq!(bit_index32(1u32 << bit), bit);
++        }
++        for bit in 0..64 {
++            assert_eq!(bit_index64(1u64 << bit), bit);
++        }
++    }
++}

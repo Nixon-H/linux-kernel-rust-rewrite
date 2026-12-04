@@ -1,0 +1,1 @@
+bitrev/clz_ctz Rust migrations: warning-free SMP build #36; bitrev KUnit 3/3; clz_ctz KUnit 5/5; weak ELF symbols/export data validated; regression boot completion with zero WARNING/BUG/Oops/panic; exact reconstruction. x86-64 tiny scope only.

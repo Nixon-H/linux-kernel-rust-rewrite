@@ -189,3 +189,11 @@ Migrated `lib/memweight.c` to pure Rust (`lib/memweight_rust.rs`) preserving the
 ## 2026-12-05 — seq_buf migration
 
 `lib/seq_buf.c` is a verified pure-Rust migration. Warning-free SMP build #35; embedded Rust KUnit 15/15; upstream seq_buf KUnit 13/13; regression boot completed with zero WARNING/BUG/Oops/panic; exact reconstruction through patch 0019. Inventory: 35 verified implementation files; 65,905 NOT_STARTED.
+
+## 2026-12-05 — seq_buf migration
+
+Integrated the independently reviewed pure-Rust migration of `lib/seq_buf.c` covering print_seq, vprintf/printf (portable core::ffi::VaList forwarding), do_printk line splitting, puts/putc/putmem/putmem_hex (endian-exact), path (d_path/seq_mangle protocol), to_user (exact signed/unsigned conversion corners), and hex_dump. No C fallback or export shim; exactly the five upstream GPL exports preserved. Bindings integration: concrete struct seq_buf via bindings_helper.h include. Warning-free build #35. Upstream seq_buf KUnit (enabled builtin) passed 13/13; embedded seq_buf_rust KUnit passed 15/15; QEMU regression boot completed with zero WARNING/BUG/Oops/panic. Patch 0019 reconstruction exact full-tree (zero diff). Inventory: 34 implementation files verified in the narrow recorded scope; 65,906 remain NOT_STARTED.
+
+## 2026-12-05 — bitrev and clz_ctz migrations
+
+`lib/bitrev.c` and `lib/clz_ctz.c` are verified pure-Rust migrations. Warning-free SMP build #36; bitrev KUnit 3/3; clz_ctz KUnit 5/5; GPL table/compiler-helper exports present; clz/ctz symbols are weak ELF FUNC definitions with correct sizes; regression boot completed with zero WARNING/BUG/Oops/panic; exact reconstruction through patch 0020. Inventory: 37 verified implementation files; 65,903 NOT_STARTED.
