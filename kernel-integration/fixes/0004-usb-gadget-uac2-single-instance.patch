@@ -1,0 +1,116 @@
+--- a/drivers/usb/gadget/function/f_uac2.c
++++ b/drivers/usb/gadget/function/f_uac2.c
+@@ -237,6 +237,14 @@
+ static struct uac2_feature_unit_descriptor *in_feature_unit_desc;
+ static struct uac2_feature_unit_descriptor *out_feature_unit_desc;
+ 
++/*
++ * The descriptors and string tables above are shared mutable state.  Until the
++ * function is made instance-safe, permit only one bound UAC2 function at a time;
++ * otherwise a second instance overwrites these pointers and leaks or corrupts the
++ * first instance's dynamically allocated feature-unit descriptors.
++ */
++static atomic_t uac2_active_instance = ATOMIC_INIT(0);
++
+ static struct uac2_ac_header_descriptor ac_hdr_desc = {
+ 	.bLength = sizeof ac_hdr_desc,
+ 	.bDescriptorType = USB_DT_CS_INTERFACE,
+@@ -1035,6 +1043,11 @@
+ 	if (ret)
+ 		return ret;
+ 
++	if (atomic_cmpxchg(&uac2_active_instance, 0, 1) != 0) {
++		dev_err(dev, "only one UAC2 function instance can be bound at a time\n");
++		return -EBUSY;
++	}
++
+ 	strings_fn[STR_ASSOC].s = uac2_opts->function_name;
+ 	strings_fn[STR_IF_CTRL].s = uac2_opts->if_ctrl_name;
+ 	strings_fn[STR_CLKSRC_IN].s = uac2_opts->clksrc_in_name;
+@@ -1055,13 +1068,17 @@
+ 	strings_fn[STR_AS_IN_ALT1].s = "Capture Active";
+ 
+ 	us = usb_gstrings_attach(cdev, fn_strings, ARRAY_SIZE(strings_fn));
+-	if (IS_ERR(us))
+-		return PTR_ERR(us);
++	if (IS_ERR(us)) {
++		ret = PTR_ERR(us);
++		goto err_free_fu;
++	}
+ 
+ 	if (FUOUT_EN(uac2_opts)) {
+ 		out_feature_unit_desc = build_fu_desc(uac2_opts->c_chmask);
+-		if (!out_feature_unit_desc)
+-			return -ENOMEM;
++		if (!out_feature_unit_desc) {
++			ret = -ENOMEM;
++			goto err_free_fu;
++		}
+ 	}
+ 	if (FUIN_EN(uac2_opts)) {
+ 		in_feature_unit_desc = build_fu_desc(uac2_opts->p_chmask);
+@@ -1207,42 +1224,42 @@
+ 					USB_SPEED_FULL, true);
+ 	if (ret < 0) {
+ 		dev_err(dev, "%s:%d Error!\n", __func__, __LINE__);
+-		return ret;
++		goto err_free_fu;
+ 	}
+ 
+ 	ret = set_ep_max_packet_size_bint(dev, uac2_opts, &fs_epout_desc,
+ 					USB_SPEED_FULL, false);
+ 	if (ret < 0) {
+ 		dev_err(dev, "%s:%d Error!\n", __func__, __LINE__);
+-		return ret;
++		goto err_free_fu;
+ 	}
+ 
+ 	ret = set_ep_max_packet_size_bint(dev, uac2_opts, &hs_epin_desc,
+ 					USB_SPEED_HIGH, true);
+ 	if (ret < 0) {
+ 		dev_err(dev, "%s:%d Error!\n", __func__, __LINE__);
+-		return ret;
++		goto err_free_fu;
+ 	}
+ 
+ 	ret = set_ep_max_packet_size_bint(dev, uac2_opts, &hs_epout_desc,
+ 					USB_SPEED_HIGH, false);
+ 	if (ret < 0) {
+ 		dev_err(dev, "%s:%d Error!\n", __func__, __LINE__);
+-		return ret;
++		goto err_free_fu;
+ 	}
+ 
+ 	ret = set_ep_max_packet_size_bint(dev, uac2_opts, &ss_epin_desc,
+ 					USB_SPEED_SUPER, true);
+ 	if (ret < 0) {
+ 		dev_err(dev, "%s:%d Error!\n", __func__, __LINE__);
+-		return ret;
++		goto err_free_fu;
+ 	}
+ 
+ 	ret = set_ep_max_packet_size_bint(dev, uac2_opts, &ss_epout_desc,
+ 					USB_SPEED_SUPER, false);
+ 	if (ret < 0) {
+ 		dev_err(dev, "%s:%d Error!\n", __func__, __LINE__);
+-		return ret;
++		goto err_free_fu;
+ 	}
+ 
+ 	if (EPOUT_EN(uac2_opts)) {
+@@ -1351,6 +1368,7 @@
+ 	out_feature_unit_desc = NULL;
+ 	kfree(in_feature_unit_desc);
+ 	in_feature_unit_desc = NULL;
++	atomic_set(&uac2_active_instance, 0);
+ 	return ret;
+ }
+ 
+@@ -2276,6 +2294,7 @@
+ 	out_feature_unit_desc = NULL;
+ 	kfree(in_feature_unit_desc);
+ 	in_feature_unit_desc = NULL;
++	atomic_set(&uac2_active_instance, 0);
+ }
+ 
+ static struct usb_function *afunc_alloc(struct usb_function_instance *fi)

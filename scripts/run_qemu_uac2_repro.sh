@@ -5,7 +5,7 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 CACHE="$ROOT/.cache"
 KOUT="${1:-$CACHE/kernel-build}"
-BZIMAGE="$KOUT/arch/x86/boot/bzImage"
+BZIMAGE="${BZIMAGE:-$KOUT/arch/x86/boot/bzImage}"
 QEMU="$CACHE/qemu-local/usr/bin/qemu-system-x86_64"
 INITRAMFS_DIR="$CACHE/uac2-repro-initramfs"
 INITRAMFS="$CACHE/uac2-repro-initramfs.cpio.gz"
@@ -61,7 +61,7 @@ qemu_rc=$?
 set -e
 
 printf 'qemu_exit=%s\n' "$qemu_rc"
-if grep -qa 'BUG: memory leak' "$LOG" && grep -qa 'build_fu_desc' "$LOG"; then
+if grep -qa 'BUG: memory leak' "$LOG" && grep -qa 'afunc_bind' "$LOG"; then
     echo "uac2_repro=memory-leak-observed"
     exit 10
 fi

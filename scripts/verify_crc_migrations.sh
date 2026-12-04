@@ -16,8 +16,10 @@ RESULTS="$CACHE/kunit-results.json"
 echo "[1/4] checking migration patch series against pristine Linux 7.3.7 files"
 TMP=$(mktemp -d "$CACHE/crc-patch-rehearsal.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
+TAR_FILES=""
 for file in \
     lib/crc/Kconfig \
+    lib/crc/crc4.c \
     lib/crc/crc7.c \
     lib/crc/crc8.c \
     lib/crc/crc16.c \
@@ -27,8 +29,11 @@ for file in \
     rust/bindings/bindings_helper.h
 do
     mkdir -p "$TMP/$(dirname "$file")"
-    tar -xJf "$TARBALL" -C "$TMP" --strip-components=1 "linux-7.3.7/$file"
+    TAR_FILES="$TAR_FILES linux-7.3.7/$file"
 done
+# Extract in one tar pass; scanning the compressed kernel archive once per file is needlessly slow.
+# shellcheck disable=SC2086
+tar -xJf "$TARBALL" -C "$TMP" --strip-components=1 $TAR_FILES
 for patch_file in "$ROOT"/kernel-integration/migrations/*.patch; do
     patch -d "$TMP" -p1 <"$patch_file" >/dev/null
 done
@@ -47,6 +52,7 @@ check_delegation() {
         exit 1
     }
 }
+check_delegation crc4 rust_crc4
 check_delegation crc7_be rust_crc7_be
 check_delegation crc8 rust_crc8
 check_delegation crc8_populate_msb rust_crc8_populate_msb
@@ -66,6 +72,7 @@ from pathlib import Path
 log = Path(sys.argv[1]).read_text(errors="replace")
 results = json.loads(Path(sys.argv[2]).read_text())
 required_cases = [
+    "crc4_test",
     "crc7_be_test",
     "crc8_msb_test",
     "crc8_lsb_test",

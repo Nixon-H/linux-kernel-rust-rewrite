@@ -121,3 +121,21 @@ CRC8 and CRC16 are now leaf-component implementation migrations behind their ups
 - The script extracts the relevant pristine Linux 7.3.7 files from the pinned tarball and verifies that the ordered migration patch series applies cleanly.
 - It rebuilds the kernel, checks that public C ABI symbols `crc7_be`, `crc8`, `crc8_populate_msb`, `crc8_populate_lsb`, `crc16`, `crc_ccitt`, and `crc_itu_t` directly call their Rust implementations, boots QEMU, parses the structured KUnit result, requires all migrated CRC public-ABI tests plus the comparative benchmark case, and requires comparative benchmark output lines.
 - End-to-end result: `verify_crc_migrations=pass`, with `kunit_crc=pass:13 fail:0 skip:8 total:21`, `crc_abi_delegation=pass`, and `crc_comparative_benchmarks=present`.
+
+## 2026-12-04 — UAC2 memory-leak root-cause fix validation
+
+- Implemented `kernel-integration/fixes/0004-usb-gadget-uac2-single-instance.patch`, conservatively rejecting concurrent binding of multiple UAC2 function instances because `f_uac2` uses shared mutable descriptor/string state and is not multi-instance safe.
+- Added `scripts/run_qemu_uac2_multi_instance.sh` as a deterministic targeted regression control. It creates two linked UAC2 instances, attempts binding, unbinds repeatedly, scans kmemleak, and then verifies that a fresh single-instance gadget still binds/unbinds.
+- Unpatched positive-control evidence: two linked UAC2 instances were accepted and repeated bind/unbind cycles completed (`data/validation/uac2/unpatched-multi-instance.log`). The global-pointer overwrite follows from source inspection; kmemleak did not deterministically report the orphaned objects, so exact syzbot kmemleak reproduction remains inconclusive.
+- Patched negative-control evidence: the second instance was rejected with `EBUSY` and the explicit single-instance diagnostic; a fresh single-instance gadget then bound and unbound successfully (`data/validation/uac2/patched-multi-instance.txt`).
+
+This is a targeted conservative fix with regression evidence, not complete multi-instance support and not an upstream-reviewed fix.
+
+## 2026-12-04 — CRC4 C ABI implementation migration validation
+
+- Implemented `kernel-integration/rust/kernel/crc4.rs` with the upstream fixed nibble table, width masking, bounded/clamped shift handling for out-of-domain widths, a compile-time-checked `#[export]` FFI entry point, and idiomatic Rust KUnit vectors.
+- Implemented `kernel-integration/migrations/0007-crc4-c-abi-rust.patch`, preserving the exported `crc4()` C ABI while delegating its algorithmic implementation to safe Rust when `CONFIG_RUST_CRC4_ABI=y` and compiling out the private C table in the migration configuration.
+- Extended the upstream CRC KUnit harness with public-C-ABI `crc4_test` coverage.
+- End-to-end evidence: `scripts/verify_crc_migrations.sh` rehearsed the ordered patch series against pristine Linux 7.3.7 files, rebuilt kernel build #26, verified `crc4` directly calls `rust_crc4`, booted QEMU successfully, and reported `crc: pass:14 fail:0 skip:8 total:22` with `verify_crc_migrations=pass`. Evidence is preserved in `data/validation/crc4/rust-abi.txt`.
+
+CRC4, CRC7, CRC8, CRC16, CRC-CCITT, and CRC ITU-T are now leaf-component implementation migrations behind their upstream C ABIs. This remains short of complete `lib/crc` subsystem migration.

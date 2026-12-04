@@ -67,3 +67,11 @@ The ntfs and utf8 candidates remain artifact-collected/root-cause-not-establishe
 ## 2026-12-04 — utf8nlookup disposition
 
 `syzbot-68178aa1e39c8606392e` was reproduced in QEMU on Linux 7.3.7. Root cause: runtime tune-superblock ioctl can enable ext4 CASEFOLD without initializing `sb->s_encoding`; later casefolded lookup passes NULL into `utf8_casefold()`/`utf8nlookup()`. `kernel-integration/fixes/0003-ext4-reject-runtime-casefold.patch` rejects runtime CASEFOLD enablement, matching the public linux-fsdevel v4 design. Positive and patched negative controls are under `data/validation/utf8/`.
+
+## 2026-12-04 — UAC2 build_fu_desc disposition
+
+`syzbot-da5ce3f4a00c8cbe0d4e` (`memory leak in build_fu_desc`) has an established root-cause mechanism in Linux 7.3.7: `f_uac2` uses shared mutable static descriptor/string state, configfs permits multiple UAC2 function instances, and a second successful bind overwrites global feature-unit descriptor pointers while the first instance remains active. Reverse-order unbind can therefore orphan the first instance allocations. kmemleak reporting of the resulting objects is conservative and nondeterministic in this QEMU environment, so exact syzbot kmemleak reproduction remains inconclusive and is not claimed as reliable.
+
+Project patch: `kernel-integration/fixes/0004-usb-gadget-uac2-single-instance.patch`. This is a conservative singleton guard rather than a complete per-instance refactor.
+
+Positive-control evidence: the unpatched kernel accepted two linked UAC2 instances and completed repeated bind/unbind cycles (`data/validation/uac2/unpatched-multi-instance.log`); static source analysis establishes the resulting global-pointer overwrite. Patched negative-control evidence: the second UAC2 instance was rejected with `EBUSY`, while a fresh single-instance gadget still bound and unbound successfully (`data/validation/uac2/patched-multi-instance.txt`). Detailed status is in `data/defect_dispositions.json`.

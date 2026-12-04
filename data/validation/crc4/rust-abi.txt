@@ -1,0 +1,22 @@
+linux=7.3.7 build=#26 x86_64 qemu=true
+CONFIG_RUST_CRC4_KUNIT_TEST=y
+CONFIG_CRC4=y
+CONFIG_RUST_CRC4_ABI=y
+ffffffff81c6dc00 T crc4
+ffffffff81c16de0 T rust_crc4
+crc4_delegation:
+ffffffff81c6dc09:	e8 d2 91 fa ff       	call   ffffffff81c16de0 <rust_crc4>
+verification:
+[1/4] checking migration patch series against pristine Linux 7.3.7 files
+[2/4] building kernel
+[3/4] checking C ABI delegation to Rust symbols
+[4/4] booting QEMU and validating public-C-ABI KUnit results
+kunit_crc=pass:14 fail:0 skip:8 total:22
+crc_abi_delegation=pass
+crc_comparative_benchmarks=present
+verify_crc_migrations=pass
+qemu:
+qemu_exit=0
+qemu_boot=pass
+kunit_summary:
+{'fail': 0, 'name': 'crc', 'pass': 14, 'skip': 8, 'total': 22}

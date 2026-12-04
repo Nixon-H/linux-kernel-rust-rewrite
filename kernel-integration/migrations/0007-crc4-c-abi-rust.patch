@@ -1,0 +1,114 @@
+--- a/lib/crc/Kconfig
++++ b/lib/crc/Kconfig
+@@ -8,6 +8,15 @@
+ 	  The CRC4 library functions.  Select this if your module uses any of
+ 	  the functions from <linux/crc4.h>.
+ 
++config RUST_CRC4_ABI
++	bool "Implement the CRC4 C ABI through Rust"
++	depends on RUST
++	select CRC4
++	help
++	  Use the safe Rust CRC4 implementation for the crc4() logic while preserving
++	  the existing exported C ABI through a thin compatibility shim.
++	  If unsure, say N.
++
+ config CRC7
+ 	tristate
+ 	help
+--- a/lib/crc/crc4.c
++++ b/lib/crc/crc4.c
+@@ -6,11 +6,14 @@
+ #include <linux/crc4.h>
+ #include <linux/export.h>
+ #include <linux/module.h>
++#include <linux/rust_crc4.h>
+ 
++#if !IS_ENABLED(CONFIG_RUST_CRC4_ABI)
+ static const uint8_t crc4_tab[] = {
+ 	0x0, 0x7, 0xe, 0x9, 0xb, 0xc, 0x5, 0x2,
+ 	0x1, 0x6, 0xf, 0x8, 0xa, 0xd, 0x4, 0x3,
+ };
++#endif /* !CONFIG_RUST_CRC4_ABI */
+ 
+ /**
+  * crc4 - calculate the 4-bit crc of a value.
+@@ -25,6 +28,9 @@
+  */
+ uint8_t crc4(uint8_t c, uint64_t x, int bits)
+ {
++#if IS_ENABLED(CONFIG_RUST_CRC4_ABI)
++	return rust_crc4(c, x, bits);
++#else
+ 	int i;
+ 
+ 	/* mask off anything above the top bit */
+@@ -38,6 +44,7 @@
+ 		c = crc4_tab[c ^ ((x >> i) & 0xf)];
+ 
+ 	return c;
++#endif
+ }
+ EXPORT_SYMBOL_GPL(crc4);
+ 
+--- a/rust/bindings/bindings_helper.h
++++ b/rust/bindings/bindings_helper.h
+@@ -84,6 +84,7 @@
+ #include <linux/random.h>
+ #include <linux/refcount.h>
+ #include <linux/regulator/consumer.h>
++#include <linux/rust_crc4.h>
+ #include <linux/rust_crc7.h>
+ #include <linux/rust_crc8.h>
+ #include <linux/rust_crc_ccitt.h>
+--- a/lib/crc/tests/crc_kunit.c
++++ b/lib/crc/tests/crc_kunit.c
+@@ -8,6 +8,7 @@
+  */
+ #include <kunit/run-in-irq-context.h>
+ #include <kunit/test.h>
++#include <linux/crc4.h>
+ #include <linux/crc7.h>
+ #include <linux/crc8.h>
+ #include <linux/crc16.h>
+@@ -432,6 +433,18 @@
+ 	}
+ }
+ 
++#if IS_REACHABLE(CONFIG_CRC4)
++static void crc4_test(struct kunit *test)
++{
++	KUNIT_EXPECT_EQ(test, 0x0, crc4(0, 0, 0));
++	KUNIT_EXPECT_EQ(test, 0x7, crc4(0, 1, 1));
++	KUNIT_EXPECT_EQ(test, 0xe, crc4(0, 0x12345678, 32));
++	KUNIT_EXPECT_EQ(test, 0x2, crc4(5, 0x12345678, 32));
++	KUNIT_EXPECT_EQ(test, 0x6, crc4(0, 0x9, 4));
++	KUNIT_EXPECT_EQ(test, 0x3, crc4(0, 0x123, 9));
++}
++#endif /* CONFIG_CRC4 */
++
+ #if IS_REACHABLE(CONFIG_CRC7)
+ static u64 crc7_be_wrapper(u64 crc, const u8 *p, size_t len)
+ {
+@@ -709,6 +722,9 @@
+ #endif /* CONFIG_CRC64 */
+ 
+ static struct kunit_case crc_test_cases[] = {
++#if IS_REACHABLE(CONFIG_CRC4)
++	KUNIT_CASE(crc4_test),
++#endif
+ #if IS_REACHABLE(CONFIG_CRC7)
+ 	KUNIT_CASE(crc7_be_test),
+ 	KUNIT_CASE(crc7_be_benchmark),
+--- /dev/null
++++ b/include/linux/rust_crc4.h
+@@ -0,0 +1,9 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef __RUST_CRC4_H_
++#define __RUST_CRC4_H_
++
++#include <linux/types.h>
++
++u8 rust_crc4(u8 crc, u64 x, int bits);
++
++#endif /* __RUST_CRC4_H_ */
