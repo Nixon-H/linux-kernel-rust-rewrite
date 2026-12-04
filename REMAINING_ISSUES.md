@@ -21,13 +21,12 @@ Only six CRC leaf-library files and seven math leaf-library files have verified 
 
 ## Exact next actions
 
-1. Validate `CONFIG_RATIONAL=m` module packaging separately, because current validation used built-in mode through `COMMON_CLK`.
-2. Benchmark the math helpers or document why arithmetic microbenchmarks are not yet meaningful in the current harness.
-3. Add direct module-consumer tests for exported CRC table inline helpers if feasible.
-4. Improve benchmark methodology with controlled repeated built-in vs module comparisons.
-5. Resume syzbot detail enrichment and reproduce the highest-priority candidates in `data/actionable_syzbot_candidates.json`.
-6. Generate configuration-specific `compile_commands.json` and symbol-level call graphs for the next migration candidates.
-7. Keep large source/build/test artifacts in the cloud VM and avoid re-expanding local storage use.
+1. Benchmark the math helpers or document why arithmetic microbenchmarks are not yet meaningful in the current harness.
+2. Add direct module-consumer tests for exported CRC table inline helpers if feasible.
+3. Improve benchmark methodology with controlled repeated built-in vs module comparisons.
+4. Resume syzbot detail enrichment and reproduce the highest-priority candidates in `data/actionable_syzbot_candidates.json`.
+5. Generate configuration-specific `compile_commands.json` and symbol-level call graphs for the next migration candidates.
+6. Keep large source/build/test artifacts in the cloud VM and avoid re-expanding local storage use.
 
 ## Current local checkpoint
 

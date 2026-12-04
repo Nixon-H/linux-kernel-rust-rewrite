@@ -45,3 +45,9 @@ The first QEMU run failed one newly added embedded test because the test author 
 ## Limitations
 
 No controlled performance comparison, non-x86 validation, production workload, sanitizer/fuzzing evidence, or broad-config validation has been performed for this slice. `rational` is validated in built-in mode through the real `COMMON_CLK` selection path; module-mode packaging for `CONFIG_RATIONAL=m` remains untested.
+
+## Follow-up module-mode validation
+
+`CONFIG_RATIONAL=m` was validated by disabling `COMMON_CLK`, enabling `COMPILE_TEST`, and using the real `SERIAL_IMX=m` consumer selection path. Build evidence shows no compiler warnings/errors and produced `lib/math/rational.ko`, `lib/math/tests/rational_kunit.ko`, and the real consumer module `drivers/tty/serial/imx.ko`. `Module.symvers` records `rational_best_approximation` as `EXPORT_SYMBOL` from `lib/math/rational`.
+
+QEMU module evidence in `qemu-rational-module.log` records `MODULE_LOAD_OK rational`, `MODULE_LOAD_OK rational_kunit`, and `MODULE_LOAD_OK imx`. Loading `rational.ko` executes the embedded `rational_rust` suite 4/4; loading `rational_kunit.ko` executes upstream `rational_test` 8/8. The iMX serial consumer module loads after the Rust rational module. QEMU timeout status remains a shutdown-path artifact after test completion.

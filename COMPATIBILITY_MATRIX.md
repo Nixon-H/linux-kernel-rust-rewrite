@@ -30,3 +30,5 @@ The host has `aarch64-linux-gnu-gcc` and the `aarch64-unknown-linux-gnu` Rust ta
 ## Math fixed-point/rational/reciprocal ABI evidence, 2026-12-04
 
 `intlog2`, `intlog10`, `rational_best_approximation`, `reciprocal_value`, and `reciprocal_value_adv` are present in `Module.symvers` with their historical export types in the recorded x86-64 configuration. `CONFIG_COMMON_CLK=y` selects `RATIONAL` through a real consumer path. Upstream int_log and rational KUnit tests pass against the Rust implementations. This remains narrow built-in x86-64 evidence; `CONFIG_RATIONAL=m` module packaging and downstream consumer stress testing remain untested.
+
+Module-mode follow-up: `CONFIG_RATIONAL=m` also built and loaded successfully. `rational_best_approximation` is exported, embedded Rust tests pass 4/4, upstream rational tests pass 8/8, and the real `imx` serial consumer module loads after `rational.ko`.

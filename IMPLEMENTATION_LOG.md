@@ -81,3 +81,9 @@ No upstream kernel component is claimed migrated in this checkpoint.
 - Cloud QEMU/KUnit evidence: int_log_rust 4/4, reciprocal_div_rust 4/4, rational_rust 4/4; upstream math-int_log parameterized expectations pass; upstream rational_test 8/8 passes; prior math and CRC suites continue passing, including the C ABI CRC suite 26/26.
 - Generated `0005-math-fixedpoint-reciprocal-rust.patch`. After correcting patch-generation path/context mistakes, the five-patch series applies to pristine Linux 7.3.7 and reconstructs the tested tree with zero `diff -qr` differences.
 - Updated the migration inventory: thirteen files are verified within narrow recorded scope; 65,927 C/header/assembly implementation files remain `NOT_STARTED`.
+
+## 2026-12-04 — rational module-mode follow-up
+
+- Reconfigured the cloud kernel with `CONFIG_RATIONAL=m` using the real `SERIAL_IMX=m` consumer selection path rather than a synthetic force.
+- Built `rational.ko`, `rational_kunit.ko`, and `imx.ko` without warnings; `rational_best_approximation` is present in `Module.symvers`.
+- QEMU initramfs loaded all three modules successfully. Embedded `rational_rust` passed 4/4 and upstream `rational_test` passed 8/8 in module mode.
