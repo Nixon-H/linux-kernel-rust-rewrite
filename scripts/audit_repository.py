@@ -385,8 +385,8 @@ ANNOTATIONS = {
     },
     "data/defect_dispositions.json": {
         "status": "IN_PROGRESS",
-        "evidence": "Tracks three reproducer-backed candidates; em28xx has a root cause, project patch, targeted positive/negative-control evidence, and an honest exact-reproduction caveat.",
-        "outstanding": "ntfs and utf8 remain root-cause-not-established; broader syzbot enrichment and applicability analysis remain.",
+        "evidence": "Tracks nine defect records with explicit evidence-backed dispositions, including verified positive/negative controls for the WireGuard/macvtap lock inversion and a source-inspection non-applicability disposition for the OCFS2 report.",
+        "outstanding": "Most syzbot records remain unenriched or undispositioned; exact reproduction limitations and upstream-review status are tracked per record.",
         "next_action": "Triage the next reproducer-backed candidates and keep dispositions evidence-backed.",
     },
     "data/validation/em28xx/unpatched-positive-control.txt": {
@@ -457,9 +457,45 @@ ANNOTATIONS = {
     },
     "data/actionable_syzbot_candidates.json": {
         "status": "IN_PROGRESS",
-        "evidence": "Contains 13 reproducer-backed candidates derived from the 30-record detail seed.",
-        "outstanding": "Not globally representative; one em28xx candidate is root-caused and targeted-control validated, while exact nth=22 syzbot reproduction remains inconclusive.",
-        "next_action": "Continue reproduction/root-cause work for ntfs and utf8 candidates and broaden detail enrichment.",
+        "evidence": "Contains reproducer-backed candidates derived from the bounded detail seed; several have now been reproduced/dispositioned, while the seed itself is not globally representative.",
+        "outstanding": "Detail enrichment remains incomplete, so the queue is not a complete global prioritisation of all syzbot records.",
+        "next_action": "Continue reproduction/root-cause work for the next candidates and broaden detail enrichment.",
+    },
+    "kernel-integration/fixes/0008-tap-destruct-lockless.patch": {
+        "status": "VERIFIED",
+        "evidence": "Upstream fix b0d3ff0f5a22f6cbe8816815809b2ac6ceac00a1 applied to Linux 7.3.7; unpatched QEMU build #48 reproduced the WireGuard/macvtap lock-order warning and patched build #49 completed the same reproducer without it.",
+        "outstanding": "Positive control demonstrates a lockdep warning rather than a full hang; broader tap/vhost-net regression tests and independent upstream submission are absent.",
+        "next_action": "Track upstream integration status and broaden tap/macvtap regression coverage.",
+    },
+    "scripts/run_qemu_wg_lockdep_repro.sh": {
+        "status": "VERIFIED",
+        "evidence": "Built the static public reproducer, booted it in QEMU, classified unpatched rc=10 lock-order-warning-observed and patched rc=0 no-lock-order-warning-observed runs.",
+        "outstanding": "Bounded reproduction harness focused on the lockdep ordering path; it is not a general WireGuard or macvtap test suite.",
+        "next_action": "Keep as regression control and integrate into repeatable defect validation.",
+    },
+    "data/reproducibility/wg_socket_clear_peer_endpoint_src/repro.c": {
+        "status": "VERIFIED",
+        "evidence": "Compiled statically and executed in QEMU; unpatched kernel emitted the target lock-order warning and patched kernel completed without it.",
+        "outstanding": "The reproducer validates the lock-order hazard, not an actual deadlock/hang.",
+        "next_action": "Preserve with positive and negative control logs.",
+    },
+    "data/validation/wg-lockdep/unpatched-positive-control.txt": {
+        "status": "VERIFIED",
+        "evidence": "Records Linux 7.3.7 build #48, SOFTIRQ-safe to SOFTIRQ-unsafe lock-order warning, tap_sock_destruct consumer_lock acquisition, and peer->endpoint_lock held by wg_socket_send_skb_to_peer.",
+        "outstanding": "Demonstrates lock-order inversion rather than a complete hang.",
+        "next_action": "Preserve as positive control for regression comparisons.",
+    },
+    "data/validation/wg-lockdep/patched-negative-control.txt": {
+        "status": "VERIFIED",
+        "evidence": "Records Linux 7.3.7 build #49 completing the same reproducer with qemu_exit=0 and no lock-order warning after the lockless tap destructor fix.",
+        "outstanding": "Bounded run; broader tap/vhost-net and WireGuard regression coverage remains.",
+        "next_action": "Preserve as negative control and extend networking regression tests.",
+    },
+    "data/reproducibility/ocfs2_evict_inode/crash.txt": {
+        "status": "NOT_APPLICABLE",
+        "evidence": "Report chain requires osb->journal_shutdown_sem from cause commit f277230d002d03ed98b814b735f9d3d01b42020a, which is absent from pinned Linux 7.3.7.",
+        "outstanding": "This does not disposition the older journal-shutdown race that the absent commit was designed to solve.",
+        "next_action": "Retain as non-applicable upstream evidence while triaging applicable reports.",
     },
 }
 

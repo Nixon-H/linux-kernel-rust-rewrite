@@ -21,3 +21,6 @@ A complete Linux rewrite and remediation programme is a multi-year operating-sys
 3. Resume polite incremental syzbot detail enrichment with `scripts/enrich_syzbot.py`, then reproduce the highest-priority candidates in `data/actionable_syzbot_candidates.json`.
 4. Extend comparative performance benchmarking beyond CRC leaf microbenchmarks, including gcd and broader kernel workloads where feasible, and extend differential testing from deterministic vectors to generated corpora.
 5. Integrate kernel/QEMU regression gates into free CI where feasible, investigate Rust sanitizer instrumentation semantics, and expand fuzzing/kselftest/ABI-validation coverage.
+
+### WireGuard/macvtap lock inversion validation limitation
+The QEMU positive control reproduces the lockdep lock-order warning for `syzbot-fc3b1b923a16043b9d3c`, not a full system hang. The upstream destructor fix is validated by negative control, but broader tap/vhost-net regression tests and independent upstream review are not yet performed.

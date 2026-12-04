@@ -1,5 +1,5 @@
 {
-  "file_count": 142,
+  "file_count": 154,
   "files": [
     {
       "bytes": 286,
@@ -44,16 +44,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 9194,
+      "bytes": 10931,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 91,
+      "lines": 99,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "BUG_DATABASE.md",
-      "sha256": "c909494ff862c42c22136d12d069d2d2216ad3d01699097caf4b7efa039fa001",
+      "sha256": "3150e928c27fc5aa764ba48ff73234ff069745ee2701d90c986612a0f72656be",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -72,16 +72,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 54876,
+      "bytes": 59748,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 202,
+      "lines": 218,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "COMPLETION_MATRIX.md",
-      "sha256": "70fb2fce8d9f1fa55d5d5373757cf408578ec2fe49afc7fff1f78bf805d59e71",
+      "sha256": "48cb2782b4db4cab7348a87432d52b6c41204c4150d55b4393ab30a86f2c6b35",
       "status": "IN_PROGRESS",
       "todo_markers": 1
     },
@@ -128,16 +128,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 22578,
+      "bytes": 23443,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 176,
+      "lines": 184,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "IMPLEMENTATION_LOG.md",
-      "sha256": "d8e0c923f9bf99041d303c2bd8fe4b51aae72824d592fb5dc37b6b159eaaad67",
+      "sha256": "b41e8a773483bbdf23d9bf27a097e4048f410f995c3e5cede861faeb162fb8c5",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -184,16 +184,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 3025,
+      "bytes": 3372,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 23,
+      "lines": 26,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "REMAINING_ISSUES.md",
-      "sha256": "1caa50002ea0683f9eb1234e48756afc58ae471f166c36d0a92f6e896a16f6dd",
+      "sha256": "86e3b3a6689f7a27c4dbd283f280d07a8a923545c619b45891e01723413c46e7",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -368,12 +368,12 @@
     {
       "bytes": 27783,
       "dependencies": "None beyond repository/free system tools",
-      "evidence": "Contains 13 reproducer-backed candidates derived from the 30-record detail seed.",
+      "evidence": "Contains reproducer-backed candidates derived from the bounded detail seed; several have now been reproduced/dispositioned, while the seed itself is not globally representative.",
       "exists": true,
       "kind": "machine_readable_data",
       "lines": 524,
-      "next_action": "Continue reproduction/root-cause work for ntfs and utf8 candidates and broaden detail enrichment.",
-      "outstanding": "Not globally representative; one em28xx candidate is root-caused and targeted-control validated, while exact nth=22 syzbot reproduction remains inconclusive.",
+      "next_action": "Continue reproduction/root-cause work for the next candidates and broaden detail enrichment.",
+      "outstanding": "Detail enrichment remains incomplete, so the queue is not a complete global prioritisation of all syzbot records.",
       "path": "data/actionable_syzbot_candidates.json",
       "sha256": "beebab54b8835553b555b8147c0cc3b1f652260259cb011e296cf669d56317ae",
       "status": "IN_PROGRESS",
@@ -408,16 +408,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 16940,
+      "bytes": 21879,
       "dependencies": "None beyond repository/free system tools",
-      "evidence": "Tracks three reproducer-backed candidates; em28xx has a root cause, project patch, targeted positive/negative-control evidence, and an honest exact-reproduction caveat.",
+      "evidence": "Tracks nine defect records with explicit evidence-backed dispositions, including verified positive/negative controls for the WireGuard/macvtap lock inversion and a source-inspection non-applicability disposition for the OCFS2 report.",
       "exists": true,
       "kind": "machine_readable_data",
-      "lines": 244,
+      "lines": 304,
       "next_action": "Triage the next reproducer-backed candidates and keep dispositions evidence-backed.",
-      "outstanding": "ntfs and utf8 remain root-cause-not-established; broader syzbot enrichment and applicability analysis remain.",
+      "outstanding": "Most syzbot records remain unenriched or undispositioned; exact reproduction limitations and upstream-review status are tracked per record.",
       "path": "data/defect_dispositions.json",
-      "sha256": "99dd154d2c4e194c7560423a1a7bfb28fb7f2c6efdecefc1eb82c9a0fb3f30e5",
+      "sha256": "ba63d74d1a8cf93fc100f789d8ced9830371caa5d0db7d7ad690cee218504e93",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -436,16 +436,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 104515,
+      "bytes": 115011,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
       "kind": "machine_readable_data",
-      "lines": 2136,
+      "lines": 2360,
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "data/file_audit.json",
-      "sha256": "3865cbd417493af0e9e53421ac09af4d0b408162ffe7ea5d7fa1fd2c187f1761",
+      "sha256": "2f745e32443aee4e65f7fb48285433b7815a5835123b024270b5c2c63823d061",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -702,6 +702,62 @@
       "todo_markers": 0
     },
     {
+      "bytes": 1310,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "exists": true,
+      "kind": "machine_readable_data",
+      "lines": 27,
+      "next_action": "Audit and test in the appropriate target environment.",
+      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "path": "data/reproducibility/ocfs2_evict_inode/candidate.json",
+      "sha256": "defaa494d9d010aa2e602472f56164d4f1114c084bf5542b35f21a6be59553dd",
+      "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 7230,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Report chain requires osb->journal_shutdown_sem from cause commit f277230d002d03ed98b814b735f9d3d01b42020a, which is absent from pinned Linux 7.3.7.",
+      "exists": true,
+      "kind": "other",
+      "lines": 148,
+      "next_action": "Retain as non-applicable upstream evidence while triaging applicable reports.",
+      "outstanding": "This does not disposition the older journal-shutdown race that the absent commit was designed to solve.",
+      "path": "data/reproducibility/ocfs2_evict_inode/crash.txt",
+      "sha256": "e92b86ffe487c4644fd1286725acc4ad08bfb2e76741e436f905d8fdb49848c8",
+      "status": "NOT_APPLICABLE",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 286248,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "exists": true,
+      "kind": "other",
+      "lines": 10654,
+      "next_action": "Audit and test in the appropriate target environment.",
+      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "path": "data/reproducibility/ocfs2_evict_inode/kernel.config",
+      "sha256": "d7471f92227fcdb63a31dc1f2efbc24ef98f428c0746032ab92509e347c9f634",
+      "status": "IN_PROGRESS",
+      "todo_markers": 29
+    },
+    {
+      "bytes": 29432,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "exists": true,
+      "kind": "c_source",
+      "lines": 815,
+      "next_action": "Audit and test in the appropriate target environment.",
+      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "path": "data/reproducibility/ocfs2_evict_inode/repro.c",
+      "sha256": "9fd5a811947f3f07b4fb765c7cc497e8c5d602a5e8d7969fda7520661d305364",
+      "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
       "bytes": 1272,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
@@ -923,6 +979,62 @@
       "path": "data/reproducibility/utf8nlookup/repro.syz",
       "sha256": "b4adb9f98bc6d013c8c4bfa2d575615875cc1d65cb934b82d560b1d90ab8f351",
       "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 1250,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "exists": true,
+      "kind": "machine_readable_data",
+      "lines": 26,
+      "next_action": "Audit and test in the appropriate target environment.",
+      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "path": "data/reproducibility/wg_socket_clear_peer_endpoint_src/candidate.json",
+      "sha256": "388ac433dd1e14ff847386d77aa7e3c8c3c74efdcc93ce68e92016de592fec8d",
+      "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 26213,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "exists": true,
+      "kind": "other",
+      "lines": 418,
+      "next_action": "Audit and test in the appropriate target environment.",
+      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "path": "data/reproducibility/wg_socket_clear_peer_endpoint_src/crash.txt",
+      "sha256": "922c1c8b679a93510f1d480000e598432f86d462ccca3faa104f5889948e3c70",
+      "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 265281,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "exists": true,
+      "kind": "other",
+      "lines": 10092,
+      "next_action": "Audit and test in the appropriate target environment.",
+      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "path": "data/reproducibility/wg_socket_clear_peer_endpoint_src/kernel.config",
+      "sha256": "a6d86f2c63e436f6294e8d9fcd7e62905b4fd317cbbcb288200962197205ad5a",
+      "status": "IN_PROGRESS",
+      "todo_markers": 26
+    },
+    {
+      "bytes": 33382,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Compiled statically and executed in QEMU; unpatched kernel emitted the target lock-order warning and patched kernel completed without it.",
+      "exists": true,
+      "kind": "c_source",
+      "lines": 969,
+      "next_action": "Preserve with positive and negative control logs.",
+      "outstanding": "The reproducer validates the lock-order hazard, not an actual deadlock/hang.",
+      "path": "data/reproducibility/wg_socket_clear_peer_endpoint_src/repro.c",
+      "sha256": "417d60d614910be8dff0b9c69083b1d03c4c3de0c041bf9e2ef474ef75513a8f",
+      "status": "VERIFIED",
       "todo_markers": 0
     },
     {
@@ -1318,6 +1430,34 @@
       "todo_markers": 0
     },
     {
+      "bytes": 31557,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Records Linux 7.3.7 build #49 completing the same reproducer with qemu_exit=0 and no lock-order warning after the lockless tap destructor fix.",
+      "exists": true,
+      "kind": "other",
+      "lines": 486,
+      "next_action": "Preserve as negative control and extend networking regression tests.",
+      "outstanding": "Bounded run; broader tap/vhost-net and WireGuard regression coverage remains.",
+      "path": "data/validation/wg-lockdep/patched-negative-control.txt",
+      "sha256": "e2d95c939fddc439504450c9a342ff10ca458530552fae88073cdb9db1d40e16",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 47045,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Records Linux 7.3.7 build #48, SOFTIRQ-safe to SOFTIRQ-unsafe lock-order warning, tap_sock_destruct consumer_lock acquisition, and peer->endpoint_lock held by wg_socket_send_skb_to_peer.",
+      "exists": true,
+      "kind": "other",
+      "lines": 770,
+      "next_action": "Preserve as positive control for regression comparisons.",
+      "outstanding": "Demonstrates lock-order inversion rather than a complete hang.",
+      "path": "data/validation/wg-lockdep/unpatched-positive-control.txt",
+      "sha256": "c57efeda94a9a0791609ae27218cf5ce0bd0e5bd6a002c4054d54d4c6318bf2c",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
       "bytes": 1468,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Targeted positive/negative-control QEMU validation passed: unpatched forced-failure kernel oopsed in __media_device_register; patched kernel survived identical fault injection.",
@@ -1399,6 +1539,20 @@
       "path": "kernel-integration/fixes/0006-jfs-validate-agfree.patch",
       "sha256": "dbe262bf90492e2147fbe94112ba3afd1587e7c08884501ceebf36d01ad113e5",
       "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 1053,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Upstream fix b0d3ff0f5a22f6cbe8816815809b2ac6ceac00a1 applied to Linux 7.3.7; unpatched QEMU build #48 reproduced the WireGuard/macvtap lock-order warning and patched build #49 completed the same reproducer without it.",
+      "exists": true,
+      "kind": "other",
+      "lines": 26,
+      "next_action": "Track upstream integration status and broaden tap/macvtap regression coverage.",
+      "outstanding": "Positive control demonstrates a lockdep warning rather than a full hang; broader tap/vhost-net regression tests and independent upstream submission are absent.",
+      "path": "kernel-integration/fixes/0008-tap-destruct-lockless.patch",
+      "sha256": "fbabfd9be905dfbfeb54573e590981a85ca84690e02a760dd87d18b07eaba0f3",
+      "status": "VERIFIED",
       "todo_markers": 0
     },
     {
@@ -1570,16 +1724,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 46794,
+      "bytes": 50001,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
       "kind": "python_script",
-      "lines": 693,
+      "lines": 729,
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "scripts/audit_repository.py",
-      "sha256": "edfd854ad4d380011bbdc3675b2790c203d22d3a107ae304767971dcb088ec4a",
+      "sha256": "7f96736d1eb31b792464094ff1c824793daef3e78887149e6751d8a092001949",
       "status": "IN_PROGRESS",
       "todo_markers": 7
     },
@@ -1598,16 +1752,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 3273,
+      "bytes": 3599,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Built Linux 7.3.7 x86_64 bzImage with LLVM 23.1.7/Rust 1.100.1, CONFIG_RUST=y, and the CRC8 integration; QEMU boot passed.",
       "exists": true,
       "kind": "shell_script",
-      "lines": 97,
+      "lines": 108,
       "next_action": "Run clean-cache rebuild rehearsal and hash/pin mutable distro packages where practical.",
       "outstanding": "One successful build is not yet a clean-cache reproducibility proof.",
       "path": "scripts/build_kernel.sh",
-      "sha256": "45c592389248fef464ee5e691824fdf7b363675ec6d14edfe1c1b6512ea17171",
+      "sha256": "79a13726a846d06c16f49a6ccef15b02b7f0a2e4886fa230bc73e0084dbfb744",
       "status": "VERIFIED",
       "todo_markers": 0
     },
@@ -1906,6 +2060,20 @@
       "todo_markers": 0
     },
     {
+      "bytes": 2786,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Built the static public reproducer, booted it in QEMU, classified unpatched rc=10 lock-order-warning-observed and patched rc=0 no-lock-order-warning-observed runs.",
+      "exists": true,
+      "kind": "shell_script",
+      "lines": 70,
+      "next_action": "Keep as regression control and integrate into repeatable defect validation.",
+      "outstanding": "Bounded reproduction harness focused on the lockdep ordering path; it is not a general WireGuard or macvtap test suite.",
+      "path": "scripts/run_qemu_wg_lockdep_repro.sh",
+      "sha256": "255b36f93be1ae647a57192cdbd57d09e2f6c7aa2b6dbc4e6238e51630b53381",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
       "bytes": 2530,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Produced data/actionable_syzbot_candidates.json from the detail seed.",
@@ -1990,9 +2158,9 @@
       "todo_markers": 0
     }
   ],
-  "generated_at": "2026-12-04T16:06:07.955106+00:00",
-  "git_branch": "devin/1796394852-continuation-implementation",
-  "git_head": "0c3c7dbe6963042e0d343de16f8694be284fdb2e",
+  "generated_at": "2026-12-04T18:14:30.982161+00:00",
+  "git_branch": "devin/1796407125-ocfs2-deadlock",
+  "git_head": "6f1b99c24240a68da02233d10a8242dc45f10d9d",
   "input_validation": {
     "data/actionable_syzbot_candidates.json": "json-ok",
     "data/bug_inventory.jsonl.gz": "gzip-jsonl-ok",

@@ -239,6 +239,66 @@
         "No upstream submission or maintainer review is claimed.",
         "The fix validates active allocation-group free counts at mount; it is not a complete audit of all JFS on-disk metadata invariants."
       ]
+    },
+    {
+      "id": "syzbot-00969d07ff718daa64c0",
+      "title": "possible deadlock in ocfs2_evict_inode (3)",
+      "source": "syzbot",
+      "url": "https://syzkaller.appspot.com/bug?extid=00969d07ff718daa64c0",
+      "category": "deadlock",
+      "artifacts": {
+        "crash_report": "data/reproducibility/ocfs2_evict_inode/crash.txt",
+        "c_reproducer": "data/reproducibility/ocfs2_evict_inode/repro.c",
+        "kernel_config": "data/reproducibility/ocfs2_evict_inode/kernel.config"
+      },
+      "affected_baseline_assessment": "not-applicable-to-linux-7.3.7-cause-commit-absent",
+      "root_cause": "The reported lockdep chain requires osb->journal_shutdown_sem, introduced by cause commit f277230d002d03ed98b814b735f9d3d01b42020a (ocfs2: serialize inode journal access with shutdown). The pinned Linux 7.3.7 source does not contain journal_shutdown_sem or the corresponding ocfs2_clear_inode down_read critical section, so the reported deadlock ordering cannot occur in this baseline.",
+      "project_disposition": "not-applicable-cause-commit-absent-no-fix-implemented",
+      "regression_validation": {
+        "status": "source-inspection-verified-not-applicable",
+        "result": "grep/source inspection of .cache/linux-7.3.7/fs/ocfs2 found no journal_shutdown_sem; ocfs2_clear_inode uses the pre-cause-commit direct osb->journal check/release path"
+      },
+      "limitations": [
+        "This does not disposition the older journal-shutdown race that the absent cause commit was designed to solve.",
+        "No QEMU reproduction was attempted because the lock object in the reported chain is absent from the pinned baseline."
+      ]
+    },
+    {
+      "id": "syzbot-fc3b1b923a16043b9d3c",
+      "title": "possible deadlock in wg_socket_clear_peer_endpoint_src",
+      "source": "syzbot",
+      "url": "https://syzkaller.appspot.com/bug?extid=fc3b1b923a16043b9d3c",
+      "category": "deadlock",
+      "artifacts": {
+        "crash_report": "data/reproducibility/wg_socket_clear_peer_endpoint_src/crash.txt",
+        "c_reproducer": "data/reproducibility/wg_socket_clear_peer_endpoint_src/repro.c",
+        "kernel_config": "data/reproducibility/wg_socket_clear_peer_endpoint_src/kernel.config",
+        "positive_control": "data/validation/wg-lockdep/unpatched-positive-control.txt",
+        "patched_negative_control": "data/validation/wg-lockdep/patched-negative-control.txt"
+      },
+      "reproduction": {
+        "status": "reproduced-positive-control",
+        "environment": "QEMU x86_64, Linux 7.3.7 build #48 with PROVE_LOCKING/LOCKDEP, built-in WireGuard/macvlan/macvtap/TAP/veth and traffic-control actions; static public C reproducer",
+        "result": "unpatched kernel emitted WARNING: SOFTIRQ-safe -> SOFTIRQ-unsafe lock order detected while trying to acquire tap ptr_ring consumer_lock in tap_sock_destruct() with peer->endpoint_lock already held in wg_socket_send_skb_to_peer()"
+      },
+      "root_cause": "tap_sock_destruct() drains the queue ring through ptr_ring_cleanup(..., destroy), which uses ptr_ring_consume() and takes consumer_lock with plain spin_lock(). The destructor can run either in process context or in softirq context when the final transmitted skb is freed. After WireGuard endpoint_lock has been used in softirq, taking the tap consumer_lock while endpoint_lock is held creates a SOFTIRQ-safe to SOFTIRQ-unsafe lock-order inversion. At destruction time the queue has been unlinked and no other ring user remains, so the consumer lock is unnecessary.",
+      "fix": {
+        "patch": "kernel-integration/fixes/0008-tap-destruct-lockless.patch",
+        "upstream_commit": "b0d3ff0f5a22f6cbe8816815809b2ac6ceac00a1",
+        "upstream_title": "tap: do not take consumer_lock in tap_sock_destruct()",
+        "mechanism": "Drain remaining skb ring entries with __ptr_ring_consume() in tap_sock_destruct(), free them with kfree_skb(), then call ptr_ring_cleanup(&q->ring, NULL) only to free the array without taking consumer_lock."
+      },
+      "project_disposition": "fix-implemented-reproduction-verified",
+      "regression_validation": {
+        "status": "qemu-negative-control-passed",
+        "kernel": "Linux 7.3.7 build #49 with exact patch applied",
+        "result": "the same reproducer completed with qemu_exit=0 and no SOFTIRQ-safe -> SOFTIRQ-unsafe lock-order warning; harness classification wg_lockdep_repro=no-lock-order-warning-observed"
+      },
+      "limitations": [
+        "The positive control reproduces the lock-order warning, not an actual system hang.",
+        "This is an upstream-authored fix cherry-picked into the pinned baseline; no independent upstream review or submission by this project is claimed.",
+        "The original syzbot report ID fc3b1b923a16043b9d3c differs from upstream commit reporter a2220efe757ca2a7358d, but both involve the same tap destructor consumer_lock pattern and cause commit 362899b8725b."
+      ]
     }
   ]
 }

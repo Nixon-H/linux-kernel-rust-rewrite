@@ -174,3 +174,11 @@ This satisfies the no-C-fallback requirement for migrated routines, but it remai
 - Established the root cause as missing validation of on-disk `dn_agfree` allocation-group free counts: a crafted `-1` value makes `max_ranges + 1` wrap to zero, causing a zero-sized trim-range allocation and a write through `ZERO_SIZE_PTR`.
 - Implemented `kernel-integration/fixes/0006-jfs-validate-agfree.patch`; patched kernel build #39 rejects the corrupted filesystem with `EINVAL` at mount and completes the reproducer environment without an oops (`data/validation/jfs-dbdiscard/patched-negative-control.txt`).
 
+
+## 2026-12-04 — WireGuard/macvtap lock inversion reproduction/fix validation
+
+- Built a lockdep-enabled Linux 7.3.7 QEMU kernel with WireGuard, macvlan/macvtap, TAP, veth, clsact/matchall/mirred and PROVE_LOCKING built in.
+- Positive control build #48 reproduced the syzbot lock-order inversion using the public C reproducer: `tap_sock_destruct()` acquired `consumer_lock` while WireGuard held `peer->endpoint_lock`.
+- Identified upstream fix commit `b0d3ff0f5a22f6cbe8816815809b2ac6ceac00a1` and imported its exact destructor change as `kernel-integration/fixes/0008-tap-destruct-lockless.patch`.
+- Patched build #49 completed the same reproducer with `qemu_exit=0` and no lock-order warning.
+- Dispositioned OCFS2 `syzbot-00969d07ff718daa64c0` as not applicable to Linux 7.3.7 because the causal `journal_shutdown_sem` commit is absent from the pinned source.
