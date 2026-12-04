@@ -1,0 +1,51 @@
+BUG: memory leak
+unreferenced object 0xffff88812a3e1880 (size 64):
+  comm "syz.5.22", pid 5979, jiffies 4294947590
+  hex dump (first 32 bytes):
+    d8 2c fa 09 81 88 ff ff d8 2c fa 09 81 88 ff ff  .,.......,......
+    01 00 00 00 42 00 00 00 00 00 00 00 00 00 00 00  ....B...........
+  backtrace (crc cc362ab):
+    kmemleak_alloc_recursive include/linux/kmemleak.h:44 [inline]
+    slab_post_alloc_hook mm/slub.c:4733 [inline]
+    slab_alloc_node mm/slub.c:5033 [inline]
+    __kmalloc_cache_noprof+0x35f/0x3f0 mm/slub.c:5676
+    _kmalloc_noprof include/linux/slab.h:991 [inline]
+    _kzalloc_noprof include/linux/slab.h:1312 [inline]
+    rds_message_zcopy_from_user net/rds/message.c:456 [inline]
+    rds_message_copy_from_user+0x219/0x4d0 net/rds/message.c:513
+    rds_sendmsg+0x1486/0x1d00 net/rds/send.c:1338
+    sock_sendmsg_nosec net/socket.c:800 [inline]
+    __sock_sendmsg net/socket.c:818 [inline]
+    ____sys_sendmsg+0x54a/0x580 net/socket.c:2713
+    ___sys_sendmsg+0x12c/0x160 net/socket.c:2770
+    __sys_sendmsg+0xcd/0x140 net/socket.c:2802
+    do_syscall_x64 arch/x86/entry/syscall_64.c:61 [inline]
+    do_syscall_64+0xe9/0x540 arch/x86/entry/syscall_64.c:89
+    entry_SYSCALL_64_after_hwframe+0x77/0x7f
+
+BUG: memory leak
+unreferenced object 0xffff8881274f96c0 (size 64):
+  comm "syz.2.19", pid 6180, jiffies 4294947912
+  hex dump (first 32 bytes):
+    d8 1a 5b 03 81 88 ff ff d8 1a 5b 03 81 88 ff ff  ..[.......[.....
+    01 00 00 00 42 00 00 00 00 00 00 00 00 00 00 00  ....B...........
+  backtrace (crc fce564):
+    kmemleak_alloc_recursive include/linux/kmemleak.h:44 [inline]
+    slab_post_alloc_hook mm/slub.c:4733 [inline]
+    slab_alloc_node mm/slub.c:5033 [inline]
+    __kmalloc_cache_noprof+0x35f/0x3f0 mm/slub.c:5676
+    _kmalloc_noprof include/linux/slab.h:991 [inline]
+    _kzalloc_noprof include/linux/slab.h:1312 [inline]
+    rds_message_zcopy_from_user net/rds/message.c:456 [inline]
+    rds_message_copy_from_user+0x219/0x4d0 net/rds/message.c:513
+    rds_sendmsg+0x1486/0x1d00 net/rds/send.c:1338
+    sock_sendmsg_nosec net/socket.c:800 [inline]
+    __sock_sendmsg net/socket.c:818 [inline]
+    ____sys_sendmsg+0x54a/0x580 net/socket.c:2713
+    ___sys_sendmsg+0x12c/0x160 net/socket.c:2770
+    __sys_sendmsg+0xcd/0x140 net/socket.c:2802
+    do_syscall_x64 arch/x86/entry/syscall_64.c:61 [inline]
+    do_syscall_64+0xe9/0x540 arch/x86/entry/syscall_64.c:89
+    entry_SYSCALL_64_after_hwframe+0x77/0x7f
+
+connection error: failed to recv *flatrpc.ExecutorMessageRawT: EOF

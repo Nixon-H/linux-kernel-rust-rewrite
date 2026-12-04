@@ -1,0 +1,791 @@
+
+
+<!doctype html>
+<html>
+<head>
+	
+	
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	
+	<script src="/static/bootstrap.bundle.min.js" defer></script>
+	<link rel="stylesheet" href="/static/style.css"/>
+	<link rel="stylesheet" href="/static/dashboard.css"/>
+	<script src="/static/common.js"></script>
+	
+	
+		<script async src="https://www.googletagmanager.com/gtag/js?id=UA-116117799-1"></script>
+		<script>
+			window.dataLayer = window.dataLayer || [];
+			function gtag() { dataLayer.push(arguments); }
+			gtag('js', new Date());
+			gtag('config', 'UA-116117799-1');
+		</script>
+	
+
+	<title>BUG: workqueue lockup in update_super_work</title>
+</head>
+<body>
+	
+	<nav id="topbar" class="navbar navbar-light">
+		<div class="container-fluid d-flex align-items-center justify-content-between p-0">
+			<div class="d-flex align-items-center">
+				<a class="navbar-brand" href="/upstream">syzbot</a>
+				<select class="namespace" onchange="window.location.href = '/' + this.value + '';">
+					
+						<option value="android-5-10" >Android 5.10</option>
+						<option value="android-5-15" >Android 5.15</option>
+						<option value="android-54" >Android 5.4</option>
+						<option value="android-6-1" >Android 6.1</option>
+						<option value="android-6-12" >Android 6.12</option>
+						<option value="freebsd" >FreeBSD</option>
+						<option value="upstream" selected="1">Linux</option>
+						<option value="linux-5.15" >Linux 5.15</option>
+						<option value="linux-6.1" >Linux 6.1</option>
+						<option value="linux-6.6" >Linux 6.6</option>
+						<option value="netbsd" >NetBSD</option>
+						<option value="openbsd" >OpenBSD</option>
+						<option value="gvisor" >gVisor</option></select>
+			</div>
+
+			<div class="topbar-links">
+				
+				
+					<a href="https://syzkaller.appspot.com/_ah/conflogin?continue=https://syzkaller.appspot.com/bug%3Fextid%3D97fde463a8ffb9e839d2">sign-in</a> |
+				
+				<a href="https://groups.google.com/forum/#!forum/syzkaller" target="_blank">mailing list</a> |
+				<a href="https://github.com/google/syzkaller" target="_blank">source</a> |
+				<a href="https://github.com/google/syzkaller/blob/master/docs/syzbot.md" target="_blank">docs</a>
+				
+					| <a href="/upstream/syz-dungeon" title="Syzkaller Dungeon">🏰</a>
+				
+		</div>
+
+
+	
+	<div class="sub-nav">
+		<ul class="nav nav-pills">
+			<li class="nav-item">
+				<a class="nav-link " href="/upstream">
+					<span style="color:DeepPink;">🐞 Open [1554]</span>
+				</a>
+			</li>
+			
+			<li class="nav-item">
+				<a class="nav-link " href="/upstream/subsystems">
+					<span style="color:DeepPink;">≡</span> Subsystems
+				</a>
+			</li>
+			
+			<li class="nav-item">
+				<a class="nav-link " href="/upstream/fixed">
+					<span style="color:ForestGreen;">🐞 Fixed [7738]</span>
+				</a>
+			</li>
+			<li class="nav-item">
+				<a class="nav-link " href="/upstream/invalid">
+					<span style="color:RoyalBlue;">🐞 Invalid [20219]</span>
+				</a>
+			</li>
+			
+			<li class="nav-item">
+				<a class="nav-link " href="/upstream/backports">
+					<span style="color:ForestGreen;">⬇</span> Missing Backports [217]
+				</a>
+			</li>
+			
+			<li class="nav-item">
+				<a class="nav-link " href="/upstream/graph/crashes">
+					<span style="color:ForestGreen;">≡</span> Crashes
+				</a>
+			</li>
+			
+			<li class="nav-item dropdown">
+				<a class="nav-link dropdown-toggle " data-bs-toggle="dropdown" href="#" role="button" aria-expanded="false">
+					<span style="color:DarkOrange;">📈</span>Graphs
+				</a>
+				<ul class="dropdown-menu">
+					<li><a class="dropdown-item " href="/upstream/graph/bugs">Kernel Health</a></li>
+					<li><a class="dropdown-item " href="/upstream/graph/found-bugs">Bugs/Month</a></li>
+					<li><a class="dropdown-item " href="/upstream/graph/lifetimes">Bug Lifetimes</a></li>
+					<li><a class="dropdown-item " href="/upstream/graph/resolution">Bug Resolution Rate</a></li>
+					<li><a class="dropdown-item " href="/upstream/graph/fuzzing">Fuzzing</a></li>
+					
+				</ul>
+			</li>
+
+			
+			<li class="nav-item dropdown">
+				<a class="nav-link dropdown-toggle " data-bs-toggle="dropdown" href="#" role="button" aria-expanded="false">
+					<span style="color:DarkOrange;">📈</span>Coverage
+				</a>
+				<ul class="dropdown-menu">
+					<li><a class="dropdown-item " href="/upstream/graph/coverage?period=quarter">Total</a></li>
+					<li><a class="dropdown-item " href="/upstream/coverage?period=month">Repo Heatmap</a></li>
+					
+						<li><a class="dropdown-item " href="/upstream/coverage/subsystems?period=month">Subsystems Heatmap</a></li>
+					
+				</ul>
+			</li>
+			
+
+			
+			<li class="nav-item">
+				<a class="nav-link " href="/upstream/ai">✨ AI</a>
+			</li>
+			
+
+			
+			<li class="nav-item ms-auto">
+				<a class="nav-link" href="mailto:syzkaller@googlegroups.com"><span style="color:ForestGreen;">💬</span> Send us feedback</a>
+			</li>
+			
+		</ul>
+	</div>
+	
+</nav>
+	
+
+
+	<b>BUG: workqueue lockup in update_super_work</b><br><br>
+	Status: <a href="https://groups.google.com/d/msgid/syzkaller-bugs/6b0576ba.a481e175.27cf24.0027.GAE@google.com">upstream: reported C repro on 2026/11/24 11:36</a><br>
+	
+		
+			Subsystems: 
+				<span class="bug-label"><a href="/upstream/s/ext4">ext4</a></span>
+		<br>
+		
+			Labels: 
+				<span class="bug-label"><a href="/upstream?label=prio%3Alow">prio:low</a></span>
+		<br>
+		
+	<a href="https://github.com/google/syzkaller/blob/master/docs/syzbot.md#labels">[Documentation on labels]</a><br>
+	
+	
+	Reported-by: syzbot&#43;97fde463a8ffb9e839d2@syzkaller.appspotmail.com<br>
+	
+	First crash: 12d, last: 10d<br>
+	
+	<div>
+		<div class="bug-bisection-info">
+
+	
+	
+	
+	
+	
+	
+		
+			<b>✨ AI cause bisection: inconclusive</b>
+		
+		<b>(<a href="/ai_job?id=94e048a4-2535-4fca-b507-5ea50fd826c1">AI job</a>)</b><br>
+	
+	
+
+	
+	
+
+
+
+</div>
+		
+		<div class="bug-bisection-stop"></div>
+	</div>
+	
+		<div class="ai-root-cause-block" id="ai-root-cause">
+			<b>✨ AI-generated root cause summary:</b>
+			<div class="ai-root-cause ai-markdown"><p>The workqueue watchdog detected a 35-second lockup on CPU 0's per-CPU worker pool (<code>pool 2</code>), where all four busy workers (<code>update_super_work</code>, <code>smc_ib_port_event_work</code>, <code>srcu_invoke_callbacks</code>, and <code>wg_packet_tx_worker</code>) are in <code>TASK_RUNNING</code> (<code>state:R</code>) and switched out at <code>__switch_to</code>, unable to be scheduled onto CPU 0 while CPU 1 (<code>pool 6</code>) continues running normally. Because <code>srcu_invoke_callbacks</code> and <code>smc_ib_port_event_work</code> (which blocked on <code>rtnl_lock</code>) cannot resume on CPU 0, the stall cascades to <code>fsnotify_mark_destroy_workfn</code> (<code>synchronize_srcu</code>), <code>cfg80211_wiphy_work</code>, <code>reg_todo</code>, and <code>batadv_tt_purge</code>. The exact code currently monopolizing CPU 0 cannot be conclusively determined from this report because <code>show_cpu_pool_busy_workers()</code> checks <code>task_is_running()</code> rather than whether a worker is actively executing on the CPU, and therefore skipped <code>trigger_single_cpu_backtrace(0)</code>.</p>
+</div>
+			<div class="collapsible collapsible-hide">
+				<div class="head">
+					<span class="show-icon">&#9654;</span>
+					<span class="hide-icon">&#9660;</span>
+					<span>✨ Full AI root cause analysis</span>
+				</div>
+				<div class="content">
+					
+						<div class="ai-root-cause">Based on kernel commit <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/commit/?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942">a041bdbe1f3a</a>:</div>
+					
+					<div class="ai-root-cause ai-markdown"><h3>Verified Crash Mechanism</h3>
+<p>The workqueue watchdog (<code>wq_watchdog_timer_fn()</code> in <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/workqueue.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n0"><code>kernel/workqueue.c</code></a>) reported a 35-second stall on <code>pool 2</code> (<code>cpus=0 node=0 flags=0x0 nice=0</code>), indicating that <code>pool 2</code> had pending items on <code>pool-&gt;worklist</code> while neither <code>pool-&gt;last_progress_ts</code> nor <code>per_cpu(wq_watchdog_touched_cpu, 0)</code> advanced for 35 seconds. Meanwhile, CPU 1's per-CPU pool (<code>pool 6</code>, <code>cpus=1</code>) remained healthy (<code>hung=0s</code>).</p>
+<p>Inspecting the four busy workers in <code>pool 2</code> shows that <strong>all four are pinned to CPU 0 (<code>cpus=0</code>), are in <code>TASK_RUNNING</code> (<code>state:R</code>) state, and are switched out at <code>__switch_to()</code></strong>:</p>
+<ol>
+<li><code>kworker/0:3</code> (<code>pid:1166</code>, <code>update_super_work</code> -&gt; <code>ext4_commit_super()</code> -&gt; <code>wait_on_buffer()</code> -&gt; <code>io_schedule()</code>): slept in <code>TASK_UNINTERRUPTIBLE</code> (calling <code>wq_worker_sleeping()</code>), was subsequently woken up into <code>TASK_RUNNING</code>, and has been waiting on CPU 0's runqueue without resuming past <code>schedule()</code>/<code>wq_worker_running()</code>.</li>
+<li><code>kworker/0:2</code> (<code>pid:1102</code>, <code>smc_ib_port_event_work</code> -&gt; <code>ib_query_port()</code> -&gt; <code>rxe_query_port()</code> -&gt; <code>ib_get_eth_speed()</code> -&gt; <code>rtnl_lock()</code>): similarly slept in <code>__mutex_lock_common()</code>, was woken into <code>TASK_RUNNING</code> (potentially receiving <code>rtnl_lock</code> ownership via <code>__mutex_handoff()</code> in <code>__mutex_unlock_slowpath()</code>), and is waiting on CPU 0's runqueue.</li>
+<li><code>kworker/0:6</code> (<code>pid:4854</code>, <code>wg_packet_tx_worker</code> -&gt; <code>wg_packet_create_data_done()</code> -&gt; <code>wg_timers_any_authenticated_packet_traversal()</code> -&gt; <code>mod_peer_timer()</code> -&gt; <code>rcu_read_unlock_bh()</code> -&gt; <code>local_bh_enable()</code>): was preempted via <code>__local_bh_enable_ip()</code> -&gt; <code>preempt_check_resched()</code> -&gt; <code>preempt_schedule()</code> -&gt; <code>__schedule()</code>.</li>
+<li><code>kworker/0:1</code> (<code>pid:10</code>, <code>srcu_invoke_callbacks()</code> -&gt; <code>local_bh_enable()</code>): was likewise preempted at <code>__local_bh_enable_ip()</code> -&gt; <code>preempt_check_resched()</code> -&gt; <code>preempt_schedule()</code> -&gt; <code>__schedule()</code>.</li>
+</ol>
+<p>Because <code>pid:4854</code> and <code>pid:10</code> were preempted while <code>task_is_running(tsk)</code> was true, <code>schedule()</code> (<a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n7472"><code>kernel/sched/core.c:7472</code></a>) did not call <code>sched_submit_work()</code> / <code>wq_worker_sleeping()</code>. Consequently, <code>pool 2-&gt;nr_running</code> remained non-zero, so <code>need_more_worker(pool)</code> (<a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/workqueue.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n989"><code>kernel/workqueue.c:989</code></a>) returned <code>false</code> and <code>pool 2</code>'s three idle workers (<code>9</code>, <code>4823</code>, <code>4816</code>) were not woken—though even if woken, they are also <code>SCHED_NORMAL</code> (<code>nice=0</code>) threads bound to CPU 0.</p>
+<h3>Cascading Stalls</h3>
+<p>Because CPU 0 has not scheduled any of these <code>TASK_RUNNING</code> workers since <code>t - 35s</code>:</p>
+<ul>
+<li><code>pid:10</code> (<code>srcu_invoke_callbacks</code>, in-flight 35s) cannot finish on CPU 0, stalling <code>fsnotify_mark_destroy_workfn</code> (<a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/fs/notify/mark.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n1187"><code>fs/notify/mark.c:1187</code></a>, <code>synchronize_srcu(&amp;fsnotify_mark_srcu)</code>, in-flight 35s on <code>pool 8</code>) and its <code>flush_work</code> waiter <code>BAR(5280)</code>.</li>
+<li><code>pid:1102</code> (<code>smc_ib_port_event_work</code> in <code>rtnl_lock()</code>) cannot resume on CPU 0, stalling <code>rtnl_lock</code>-dependent work in <code>pool 8</code> and <code>pool 6</code> (<code>cfg80211_wiphy_work</code>, <code>reg_todo</code>, and <code>batadv_tt_purge</code>, which triggered <code>MAYDAY</code> on <code>bat_events</code>).</li>
+</ul>
+<h3>What Remains Inconclusive</h3>
+<p>The four backtraced workers are victims sitting on CPU 0's runqueue rather than the code currently executing on CPU 0. Under <code>CONFIG_PREEMPT=y</code>, four runnable <code>SCHED_NORMAL</code> kworkers cannot be starved for 35+ seconds unless CPU 0 is stuck in non-preemptible kernel context (such as a softirq/hardirq loop, spinlock deadlock, or <code>local_bh_disable()</code>/<code>preempt_disable()</code> loop), monopolized by a higher scheduling class (<code>SCHED_FIFO</code>/<code>SCHED_RR</code>/<code>SCHED_DEADLINE</code>), or stalled externally.</p>
+<p>The exact task or interrupt/softirq context executing on CPU 0 could not be determined from this report because <code>show_cpu_pool_busy_workers()</code> (<a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/workqueue.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n8054"><code>kernel/workqueue.c:8054</code></a>) checks <code>task_is_running(worker-&gt;task)</code> (true for any <code>TASK_RUNNING</code> task on the runqueue, not only the task actively running on the CPU) to set <code>found_running = true</code>, and therefore skipped calling <code>trigger_single_cpu_backtrace(0)</code> at <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/workqueue.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n8101"><code>kernel/workqueue.c:8101</code></a>. Notice also that <code>CONFIG_CMDLINE</code> configures <code>watchdog_thresh=55</code> (110s softlockup threshold) and <code>CONFIG_RCU_CPU_STALL_TIMEOUT=100</code> (100s RCU stall threshold), so the 30s default <code>wq_watchdog_thresh</code> fired at 35s before a softlockup or RCU CPU stall dump could capture CPU 0's active stack.</p>
+</div>
+				</div>
+			</div>
+		</div>
+	
+	
+	
+	
+	
+		<div class="collapsible collapsible-hide">
+			<div class="head">
+				<span class="show-icon">&#9654;</span>
+				<span class="hide-icon">&#9660;</span>
+				<span>✨ AI Jobs (4)</span>
+			</div>
+			<div class="content">
+				
+<table class="list_table">
+	<thead><tr>
+		<th><a onclick="return sortTable(this, 'ID', textSort)" href="#">ID</a></th>
+		<th><a onclick="return sortTable(this, 'Workflow', textSort)" href="#">Workflow</a></th>
+		<th><a onclick="return sortTable(this, 'Result', textSort)" href="#">Result</a></th>
+		<th><a onclick="return sortTable(this, 'Correct', textSort)" href="#">Correct</a></th>
+		<th><a onclick="return sortTable(this, 'Bug', textSort)" href="#">Bug</a></th>
+		<th><a onclick="return sortTable(this, 'Created', textSort)" href="#">Created</a></th>
+		<th><a onclick="return sortTable(this, 'Started', textSort)" href="#">Started</a></th>
+		<th><a onclick="return sortTable(this, 'Finished', textSort)" href="#">Finished</a></th>
+		<th><a onclick="return sortTable(this, 'Revision', textSort)" href="#">Revision</a></th>
+		
+	</tr></thead>
+	<tbody>
+	
+	<tr >
+		<td class="stat"><a href="/ai_job?id=029ece9c-9925-4a4f-b6bd-cb05040c2295">029ece9c</a></td>
+		<td>repro-c</td>
+		<td class="ai_result">
+			
+				
+					<span>Reproduced: ✅</span>
+				
+			
+				
+			
+				
+			
+				
+			
+				
+			
+				
+			
+			
+		</td>
+		<td class="ai_correct" title="Not yet reviewed">❓</td>
+		<td class="title"><a href="/bug?id=85ac29f6b0b5e6075422c40dd0b207e11393f300">BUG: workqueue lockup in update_super_work</a></td>
+		<td>2026/11/24 00:07</td>
+		<td>2026/11/24 00:07</td>
+		<td>2026/11/24 04:50</td>
+		<td class="stat"><a href="https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9">fab64d89</a></td>
+		
+	</tr>
+	
+	<tr >
+		<td class="stat"><a href="/ai_job?id=94e048a4-2535-4fca-b507-5ea50fd826c1">94e048a4</a></td>
+		<td>bisect-cause</td>
+		<td class="ai_result">
+			
+				
+					<span>IsRelease: ❌</span>
+				
+			
+				
+			
+				
+			
+				
+			
+			
+		</td>
+		<td class="ai_correct" title="Not yet reviewed">❓</td>
+		<td class="title"><a href="/bug?id=85ac29f6b0b5e6075422c40dd0b207e11393f300">BUG: workqueue lockup in update_super_work</a></td>
+		<td>2026/11/23 00:32</td>
+		<td>2026/11/23 00:32</td>
+		<td>2026/11/23 00:44</td>
+		<td class="stat"><a href="https://github.com/google/syzkaller/commits/b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8">b2c69459</a></td>
+		
+	</tr>
+	
+	<tr >
+		<td class="stat"><a href="/ai_job?id=a95daf5d-63ec-4a89-8832-19a9f8b62fd6">a95daf5d</a></td>
+		<td>bisect-cause</td>
+		<td class="ai_result">
+			
+			
+		</td>
+		<td class="ai_correct" title="Job failed with an error">💥</td>
+		<td class="title"><a href="/bug?id=85ac29f6b0b5e6075422c40dd0b207e11393f300">BUG: workqueue lockup in update_super_work</a></td>
+		<td>2026/11/21 16:48</td>
+		<td>2026/11/21 16:48</td>
+		<td>2026/11/21 18:25</td>
+		<td class="stat"><a href="https://github.com/google/syzkaller/commits/b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8">b2c69459</a></td>
+		
+	</tr>
+	
+	<tr >
+		<td class="stat"><a href="/ai_job?id=d2abe826-cb21-47ba-b2f3-3ee853d439ac">d2abe826</a></td>
+		<td>assessment-security</td>
+		<td class="ai_result">
+			
+				
+					<span>DenialOfService: ✅</span>
+				
+			
+				
+					<span>Exploitable: ❌</span>
+				
+			
+				
+					<span>FilesystemTrigger: ❌</span>
+				
+			
+				
+					<span>FuzzingArtifact: ❌</span>
+				
+			
+				
+					<span>MemoryCorruption: ❌</span>
+				
+			
+				
+					<span>NetworkNeedsSetup: ❌</span>
+				
+			
+				
+					<span>NetworkTrigger: ❌</span>
+				
+			
+				
+					<span>PeripheralTrigger: ❌</span>
+				
+			
+				
+					<span>RemoteTrigger: ❌</span>
+				
+			
+				
+					<span>Unprivileged: ❌</span>
+				
+			
+				
+					<span>UserNamespace: ❌</span>
+				
+			
+				
+					<span>VMGuestTrigger: ❌</span>
+				
+			
+				
+					<span>VMHostTrigger: ❌</span>
+				
+			
+				
+			
+				
+			
+				
+			
+				
+			
+				
+			
+				
+			
+			
+		</td>
+		<td class="ai_correct" title="Not yet reviewed">❓</td>
+		<td class="title"><a href="/bug?id=85ac29f6b0b5e6075422c40dd0b207e11393f300">BUG: workqueue lockup in update_super_work</a></td>
+		<td>2026/11/21 16:44</td>
+		<td>2026/11/21 16:44</td>
+		<td>2026/11/21 17:40</td>
+		<td class="stat"><a href="https://github.com/google/syzkaller/commits/b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8">b2c69459</a></td>
+		
+	</tr>
+	
+	</tbody>
+</table>
+
+			</div>
+		</div>
+	
+
+	
+	<div class="collapsible collapsible-show">
+		<div class="head">
+			<span class="show-icon">&#9654;</span>
+			<span class="hide-icon">&#9660;</span>
+			<span>Discussions (2)</span>
+		</div>
+		<div class="content">
+			
+			
+			
+
+<table class="list_table">
+	<thead>
+	<tr>
+		<th>Title</th>
+		<th>Replies (including bot)</th>
+		<th>Last reply</th>
+	</tr>
+	</thead>
+	<tbody>
+	
+		<tr>
+			<td><a href="https://lore.kernel.org/all/20261126102530.37205-1-eadavis@sina.com/T/">[PATCH] workqueue: Avoid noise generated by real-time tasks</a></td>
+			<td class="stat">6 (6)</td>
+			<td class="stat">2026/11/30 01:01</td>
+		</tr>
+	
+		<tr>
+			<td><a href="https://lore.kernel.org/all/6b0576ba.a481e175.27cf24.0027.GAE@google.com/T/">[syzbot] [ext4?] BUG: workqueue lockup in update_super_work</a></td>
+			<td class="stat">1 (2)</td>
+			<td class="stat">2026/11/25 00:53</td>
+		</tr>
+	
+	</tbody>
+</table>
+
+
+			
+			
+		</div>
+	</div>
+	
+	<div class="collapsible collapsible-hide">
+		<div class="head">
+			<span class="show-icon">&#9654;</span>
+			<span class="hide-icon">&#9660;</span>
+			<span>Last patch testing requests (1)</span>
+		</div>
+		<div class="content">
+			
+			
+
+	<table class="list_table">
+		<caption id="jobs"><a class="plain" href="#jobs"></a></caption>
+		<thead>
+		<tr>
+			
+			<th>Created</th>
+			<th>Duration</th>
+			<th>User</th>
+			<th>Patch</th>
+			<th>Repo</th>
+			
+			<th>Result</th>
+		</tr>
+		</thead>
+		<tbody>
+		
+			<tr>
+				
+				<td class="time">2026/11/24 11:20</td>
+				<td class="time" title="started: 2026/11/24 11:20&#013;finished: 2026/11/24 11:35">
+					14m
+				</td>
+				<td>
+					
+						retest repro
+					
+				</td>
+				<td></td>
+				<td class="kernel" title="git://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git a041bdbe1f3a8efa8a527a89c84d3771232b4942"><a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/commit/?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942">git://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git a041bdbe1f3a8efa8a527a89c84d3771232b4942</a></td>
+				
+				<td class="result">
+					
+						<a href="https://syzkaller.appspot.com/x/report.txt?x=11e47fed580000">report</a>
+					
+					
+						<a href="https://syzkaller.appspot.com/x/bisect.txt?x=12e47fed580000">job log</a>
+					
+					
+						<a href="https://syzkaller.appspot.com/x/log.txt?x=16e47fed580000">log</a>
+					
+					
+					
+				</td>
+			</tr>
+		
+		</tbody>
+	</table>
+
+
+			
+			
+			
+		</div>
+	</div>
+	
+
+	
+	<br><b>Sample crash report:</b><br>
+	<div id="crash_div"><pre>BUG: workqueue lockup - pool cpus=0 node=0 flags=0x0 nice=0 stuck for 5s!
+Showing busy workqueues and worker pools:
+workqueue events: flags=0x100
+  pwq 2: cpus=0 node=0 flags=0x0 nice=0 active=6 refcnt=8
+    in-flight: 4867:update_super_work for 6s
+    pending: refresh_vm_stats BAR(5070), vmstat_shepherd, 2*nsim_dev_hwstats_traffic_work, free_obj_work
+  pwq 6: cpus=1 node=0 flags=0x0 nice=0 active=1 refcnt=2
+    in-flight: 24:request_firmware_work_func for 42s
+workqueue mm_percpu_wq: flags=0x108
+  pwq 2: cpus=0 node=0 flags=0x0 nice=0 active=1 refcnt=2
+    pending: vmstat_update
+workqueue kblockd: flags=0x118
+  pwq 3: cpus=0 node=0 flags=0x0 nice=-20 active=2 refcnt=3
+    pending: 2*blk_mq_timeout_work
+pool 2: cpus=0 node=0 flags=0x0 nice=0 hung=5s workers=5 idle: 1171 10 1104 9
+pool 6: cpus=1 node=0 flags=0x0 nice=0 hung=0s workers=6 idle: 26 4849 876 4848 4769
+Showing backtraces of busy workers in stalled worker pools:
+pool 2:
+task:kworker/0:4     state:R  running task     stack:0     pid:4867  tgid:4867  ppid:2      task_flags:0x4208060 flags:0x00000010
+Workqueue: events update_super_work
+Call trace:
+ __switch_to+0x2b4/0x6e4 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/arch/arm64/kernel/process.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n792">arch/arm64/kernel/process.c:792</a> (T)
+ context_switch <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n5583">kernel/sched/core.c:5583</a> [inline]
+ __schedule+0x1368/0x2b50 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n7382">kernel/sched/core.c:7382</a>
+ __schedule_loop <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n7459">kernel/sched/core.c:7459</a> [inline]
+ schedule+0x13c/0x20c <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n7474">kernel/sched/core.c:7474</a>
+ io_schedule+0x1c/0xe0 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n8146">kernel/sched/core.c:8146</a>
+ bit_wait_io+0x1c/0xe8 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/wait_bit.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n258">kernel/sched/wait_bit.c:258</a>
+ __wait_on_bit+0xb8/0x178 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/wait_bit.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n52">kernel/sched/wait_bit.c:52</a>
+ out_of_line_wait_on_bit+0x130/0x184 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/wait_bit.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n67">kernel/sched/wait_bit.c:67</a>
+ wait_on_bit_io <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/include/linux/wait_bit.h?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n106">include/linux/wait_bit.h:106</a> [inline]
+ __wait_on_buffer+0x6c/0x7c <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/fs/buffer.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n118">fs/buffer.c:118</a>
+ wait_on_buffer <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/include/linux/buffer_head.h?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n476">include/linux/buffer_head.h:476</a> [inline]
+ ext4_commit_super+0x2b4/0x458 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/fs/ext4/super.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n6417">fs/ext4/super.c:6417</a>
+ update_super_work+0x2dc/0x384 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/fs/ext4/super.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n817">fs/ext4/super.c:817</a>
+ process_one_work <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/workqueue.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n3495">kernel/workqueue.c:3495</a> [inline]
+ process_scheduled_works+0x91c/0x1250 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/workqueue.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n3578">kernel/workqueue.c:3578</a>
+ worker_thread+0x798/0xbd0 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/workqueue.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n3659">kernel/workqueue.c:3659</a>
+ kthread+0x304/0x3d4 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/kthread.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n436">kernel/kthread.c:436</a>
+ ret_from_fork+0x10/0x20 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/arch/arm64/kernel/entry.S?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n854">arch/arm64/kernel/entry.S:854</a>
+BUG: workqueue lockup - pool cpus=0 node=0 flags=0x0 nice=0 stuck for 8s!
+BUG: workqueue lockup - pool cpus=0 node=0 flags=0x0 nice=-20 stuck for 3s!
+Showing busy workqueues and worker pools:
+workqueue events: flags=0x100
+  pwq 2: cpus=0 node=0 flags=0x0 nice=0 active=7 refcnt=9
+    in-flight: 4867:update_super_work for 9s
+    pending: refresh_vm_stats BAR(5070), vmstat_shepherd, 2*nsim_dev_hwstats_traffic_work, free_obj_work, psi_avgs_work
+  pwq 6: cpus=1 node=0 flags=0x0 nice=0 active=1 refcnt=2
+    in-flight: 24:request_firmware_work_func for 45s
+workqueue events_dfl_long: flags=0x2
+  pwq 8: cpus=0-1 flags=0x4 nice=0 active=1 refcnt=2
+    pending: defense_work_handler
+workqueue mm_percpu_wq: flags=0x108
+  pwq 2: cpus=0 node=0 flags=0x0 nice=0 active=1 refcnt=2
+    pending: vmstat_update
+workqueue kblockd: flags=0x118
+  pwq 3: cpus=0 node=0 flags=0x0 nice=-20 active=2 refcnt=3
+    pending: 2*blk_mq_timeout_work
+pool 2: cpus=0 node=0 flags=0x0 nice=0 hung=8s workers=5 idle: 1171 10 1104 9
+pool 6: cpus=1 node=0 flags=0x0 nice=0 hung=0s workers=6 idle: 4849 26 876 4848 4769
+Showing backtraces of busy workers in stalled worker pools:
+pool 2:
+task:kworker/0:4     state:R  running task     stack:0     pid:4867  tgid:4867  ppid:2      task_flags:0x4208060 flags:0x00000010
+Workqueue: events update_super_work
+Call trace:
+ __switch_to+0x2b4/0x6e4 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/arch/arm64/kernel/process.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n792">arch/arm64/kernel/process.c:792</a> (T)
+ context_switch <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n5583">kernel/sched/core.c:5583</a> [inline]
+ __schedule+0x1368/0x2b50 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n7382">kernel/sched/core.c:7382</a>
+ __schedule_loop <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n7459">kernel/sched/core.c:7459</a> [inline]
+ schedule+0x13c/0x20c <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n7474">kernel/sched/core.c:7474</a>
+ io_schedule+0x1c/0xe0 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n8146">kernel/sched/core.c:8146</a>
+ bit_wait_io+0x1c/0xe8 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/wait_bit.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n258">kernel/sched/wait_bit.c:258</a>
+ __wait_on_bit+0xb8/0x178 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/wait_bit.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n52">kernel/sched/wait_bit.c:52</a>
+ out_of_line_wait_on_bit+0x130/0x184 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/wait_bit.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n67">kernel/sched/wait_bit.c:67</a>
+ wait_on_bit_io <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/include/linux/wait_bit.h?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n106">include/linux/wait_bit.h:106</a> [inline]
+ __wait_on_buffer+0x6c/0x7c <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/fs/buffer.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n118">fs/buffer.c:118</a>
+ wait_on_buffer <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/include/linux/buffer_head.h?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n476">include/linux/buffer_head.h:476</a> [inline]
+ ext4_commit_super+0x2b4/0x458 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/fs/ext4/super.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n6417">fs/ext4/super.c:6417</a>
+ update_super_work+0x2dc/0x384 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/fs/ext4/super.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n817">fs/ext4/super.c:817</a>
+ process_one_work <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/workqueue.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n3495">kernel/workqueue.c:3495</a> [inline]
+ process_scheduled_works+0x91c/0x1250 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/workqueue.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n3578">kernel/workqueue.c:3578</a>
+ worker_thread+0x798/0xbd0 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/workqueue.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n3659">kernel/workqueue.c:3659</a>
+ kthread+0x304/0x3d4 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/kthread.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n436">kernel/kthread.c:436</a>
+ ret_from_fork+0x10/0x20 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/arch/arm64/kernel/entry.S?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n854">arch/arm64/kernel/entry.S:854</a>
+pool 3: no worker in running state, cpu=0 is busy (nr_workers=2 nr_idle=2)
+The pool might have trouble waking an idle worker.
+Backtrace of last woken worker:
+task:kworker/0:1H    state:R  running task     stack:0     pid:4368  tgid:4368  ppid:2      task_flags:0x4208060 flags:0x00000010
+Workqueue:  0x0 (kblockd)
+Call trace:
+ __switch_to+0x2b4/0x6e4 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/arch/arm64/kernel/process.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n792">arch/arm64/kernel/process.c:792</a> (T)
+ context_switch <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n5583">kernel/sched/core.c:5583</a> [inline]
+ __schedule+0x1368/0x2b50 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n7382">kernel/sched/core.c:7382</a>
+ __schedule_loop <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n7459">kernel/sched/core.c:7459</a> [inline]
+ schedule+0x13c/0x20c <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n7474">kernel/sched/core.c:7474</a>
+ worker_thread+0x924/0xbd0 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/workqueue.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n3674">kernel/workqueue.c:3674</a>
+ kthread+0x304/0x3d4 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/kthread.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n436">kernel/kthread.c:436</a>
+ ret_from_fork+0x10/0x20 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/arch/arm64/kernel/entry.S?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n854">arch/arm64/kernel/entry.S:854</a>
+Sending NMI from CPU 1 to CPUs 0:
+NMI backtrace for cpu 0
+CPU: 0 UID: 0 PID: 5064 Comm: syz-executor298 Not tainted syzkaller #0 PREEMPT 
+Hardware name: Google Google Compute Engine/Google Compute Engine, BIOS Google 11/06/2026
+pstate: 00001000 (nzcv daif -PAN -UAO -TCO -DIT +SSBS BTYPE=--)
+pc : 0000ffff92d12354
+lr : 0000ffff92c64e84
+sp : 0000ffffd134ccf0
+x29: 0000ffffd134ccf0 x28: 0000ffff92cb3000 x27: 0000ffff92cb3000
+x26: 0000ffff92cb3000 x25: 0000ffff92cb3000 x24: 0000000000000004
+x23: 0000ffffd134cdd0 x22: 0000000000000001 x21: 0000ffff92d00000
+x20: 0000ffffd134ce90 x19: 0000ffff92d01000 x18: 0000000001503538
+x17: 0000000ca3baf921 x16: 0000000000000017 x15: 0000000000800000
+x14: 0000000ca3c7df44 x13: 0000000000002490 x12: 000000007fffffff
+x11: 0000000000000001 x10: 0000000000000001 x9 : 0000ffff92d0e010
+x8 : 0000ffff92d0e000 x7 : 0000000000000000 x6 : 0000000000000000
+x5 : 0000000000000000 x4 : 0000000000002490 x3 : 0012c684c0000000
+x2 : 0000ffff92d12310 x1 : 0000ffffd134ce90 x0 : 0000000000000001
+BUG: workqueue lockup - pool cpus=0 node=0 flags=0x0 nice=0 stuck for 11s!
+BUG: workqueue lockup - pool cpus=0 node=0 flags=0x0 nice=-20 stuck for 6s!
+Showing busy workqueues and worker pools:
+workqueue events: flags=0x100
+  pwq 2: cpus=0 node=0 flags=0x0 nice=0 active=7 refcnt=9
+    in-flight: 4867:update_super_work for 12s
+    pending: refresh_vm_stats BAR(5070), vmstat_shepherd, 2*nsim_dev_hwstats_traffic_work, free_obj_work, psi_avgs_work
+  pwq 6: cpus=1 node=0 flags=0x0 nice=0 active=1 refcnt=2
+    in-flight: 24:request_firmware_work_func for 48s
+workqueue events_unbound: flags=0x2
+  pwq 8: cpus=0-1 flags=0x4 nice=0 active=3 refcnt=4
+    pending: nsim_dev_trap_report_work, toggle_allocation_gate, nsim_dev_trap_report_work
+workqueue mm_percpu_wq: flags=0x108
+  pwq 2: cpus=0 node=0 flags=0x0 nice=0 active=1 refcnt=2
+    pending: vmstat_update
+workqueue kblockd: flags=0x118
+  pwq 3: cpus=0 node=0 flags=0x0 nice=-20 active=2 refcnt=3
+    pending: 2*blk_mq_timeout_work
+pool 2: cpus=0 node=0 flags=0x0 nice=0 hung=11s workers=5 idle: 1171 10 1104 9
+pool 6: cpus=1 node=0 flags=0x0 nice=0 hung=0s workers=6 idle: 4849 26 876 4848 4769
+Showing backtraces of busy workers in stalled worker pools:
+pool 2:
+task:kworker/0:4     state:R  running task     stack:0     pid:4867  tgid:4867  ppid:2      task_flags:0x4208060 flags:0x00000010
+Workqueue: events update_super_work
+Call trace:
+ __switch_to+0x2b4/0x6e4 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/arch/arm64/kernel/process.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n792">arch/arm64/kernel/process.c:792</a> (T)
+ context_switch <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n5583">kernel/sched/core.c:5583</a> [inline]
+ __schedule+0x1368/0x2b50 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n7382">kernel/sched/core.c:7382</a>
+ __schedule_loop <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n7459">kernel/sched/core.c:7459</a> [inline]
+ schedule+0x13c/0x20c <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n7474">kernel/sched/core.c:7474</a>
+ io_schedule+0x1c/0xe0 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n8146">kernel/sched/core.c:8146</a>
+ bit_wait_io+0x1c/0xe8 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/wait_bit.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n258">kernel/sched/wait_bit.c:258</a>
+ __wait_on_bit+0xb8/0x178 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/wait_bit.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n52">kernel/sched/wait_bit.c:52</a>
+ out_of_line_wait_on_bit+0x130/0x184 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/wait_bit.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n67">kernel/sched/wait_bit.c:67</a>
+ wait_on_bit_io <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/include/linux/wait_bit.h?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n106">include/linux/wait_bit.h:106</a> [inline]
+ __wait_on_buffer+0x6c/0x7c <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/fs/buffer.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n118">fs/buffer.c:118</a>
+ wait_on_buffer <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/include/linux/buffer_head.h?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n476">include/linux/buffer_head.h:476</a> [inline]
+ ext4_commit_super+0x2b4/0x458 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/fs/ext4/super.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n6417">fs/ext4/super.c:6417</a>
+ update_super_work+0x2dc/0x384 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/fs/ext4/super.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n817">fs/ext4/super.c:817</a>
+ process_one_work <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/workqueue.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n3495">kernel/workqueue.c:3495</a> [inline]
+ process_scheduled_works+0x91c/0x1250 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/workqueue.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n3578">kernel/workqueue.c:3578</a>
+ worker_thread+0x798/0xbd0 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/workqueue.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n3659">kernel/workqueue.c:3659</a>
+ kthread+0x304/0x3d4 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/kthread.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n436">kernel/kthread.c:436</a>
+ ret_from_fork+0x10/0x20 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/arch/arm64/kernel/entry.S?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n854">arch/arm64/kernel/entry.S:854</a>
+pool 3: no worker in running state, cpu=0 is busy (nr_workers=2 nr_idle=2)
+The pool might have trouble waking an idle worker.
+Backtrace of last woken worker:
+task:kworker/0:1H    state:R  running task     stack:0     pid:4368  tgid:4368  ppid:2      task_flags:0x4208060 flags:0x00000010
+Workqueue:  0x0 (kblockd)
+Call trace:
+ __switch_to+0x2b4/0x6e4 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/arch/arm64/kernel/process.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n792">arch/arm64/kernel/process.c:792</a> (T)
+ context_switch <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n5583">kernel/sched/core.c:5583</a> [inline]
+ __schedule+0x1368/0x2b50 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n7382">kernel/sched/core.c:7382</a>
+ __schedule_loop <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n7459">kernel/sched/core.c:7459</a> [inline]
+ schedule+0x13c/0x20c <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/sched/core.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n7474">kernel/sched/core.c:7474</a>
+ worker_thread+0x924/0xbd0 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/workqueue.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n3674">kernel/workqueue.c:3674</a>
+ kthread+0x304/0x3d4 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/kernel/kthread.c?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n436">kernel/kthread.c:436</a>
+ ret_from_fork+0x10/0x20 <a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/tree/arch/arm64/kernel/entry.S?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942#n854">arch/arm64/kernel/entry.S:854</a>
+Sending NMI from CPU 1 to CPUs 0:
+NMI backtrace for cpu 0
+CPU: 0 UID: 0 PID: 5064 Comm: syz-executor298 Not tainted syzkaller #0 PREEMPT 
+Hardware name: Google Google Compute Engine/Google Compute Engine, BIOS Google 11/06/2026
+pstate: 00001000 (nzcv daif -PAN -UAO -TCO -DIT +SSBS BTYPE=--)
+pc : 0000ffff92d12364
+lr : 0000ffff92c64e84
+sp : 0000ffffd134ccf0
+x29: 0000ffffd134ccf0 x28: 0000ffff92cb3000 x27: 0000ffff92cb3000
+x26: 0000ffff92cb3000 x25: 0000ffff92cb3000 x24: 0000000000000004
+x23: 0000ffffd134cdd0 x22: 0000000000000001 x21: 0000ffff92d00000
+x20: 0000ffffd134ce90 x19: 0000ffff92d01000 x18: 0000000001503538
+x17: 0000000d5ab774a1 x16: 0000000000000017 x15: 0000000000800000
+x14: 0000000d5ac496d8 x13: 00000000000026f6 x12: 000000007fffffff
+x11: 0000000000000001 x10: 0000ffffd134ccf0 x9 : 0000ffff92d0e010
+x8 : 0000ffff92d0e000 x7 : 0000000000000000 x6 : 0000000000000000
+x5 : 0000000000000000 x4 : 00000000000026f6 x3 : 0014dc9380000000
+x2 : 0000ffff92d12310 x1 : 0000ffffd134ce90 x0 : 0000000000000001
+</pre></div><br>
+	
+
+	
+
+<table class="list_table">
+	<caption>Crashes (2):</caption>
+		<thead>
+		<tr>
+			<th><a onclick="return sortTable(this, 'Time', textSort, true)" href="#">Time</a></th>
+			<th><a onclick="return sortTable(this, 'Kernel', textSort)" href="#">Kernel</a></th>
+			<th><a onclick="return sortTable(this, 'Commit', textSort)" href="#">Commit</a></th>
+			<th><a onclick="return sortTable(this, 'Syzkaller', textSort)" href="#">Syzkaller</a></th>
+			<th><a onclick="return sortTable(this, 'Config', textSort)" href="#">Config</a></th>
+			<th><a onclick="return sortTable(this, 'Log', textSort)" href="#">Log</a></th>
+			<th><a onclick="return sortTable(this, 'Report', textSort)" href="#">Report</a></th>
+			<th><a onclick="return sortTable(this, 'Syz repro', textSort)" href="#">Syz repro</a></th>
+			<th><a onclick="return sortTable(this, 'C repro', textSort)" href="#">C repro</a></th>
+			<th><a onclick="return sortTable(this, 'VM info', textSort)" href="#">VM info</a></th>
+			<th><a onclick="return sortTable(this, 'Assets', textSort)" href="#">Assets</a> (<a href="https://github.com/google/syzkaller/blob/master/docs/syzbot_assets.md">help?</a>)</th>
+			<th><a onclick="return sortTable(this, 'Manager', textSort)" href="#">Manager</a></th>
+			<th><a onclick="return sortTable(this, 'Title', textSort)" href="#">Title</a></th>
+		</tr>
+		</thead>
+		<tbody>
+		
+		<tr>
+			<td class="time">2026/11/24 11:35</td>
+			<td class="kernel" title="git://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git">git://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git</td>
+			<td class="tag" title="a041bdbe1f3a8efa8a527a89c84d3771232b4942 2026/11/19 00:10"><a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/log/?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942">a041bdbe1f3a</a></td>
+			<td class="tag"><a href="https://github.com/google/syzkaller/commits/b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8">b2c69459</a></td>
+			<td class="config"><a href="/text?tag=KernelConfig&amp;x=4e8e6c1701ad8af2">.config</a></td>
+			<td class="repro"><a href="/text?tag=CrashLog&amp;x=1410c1d9580000">console log</a></td>
+			<td class="repro"><a href="/text?tag=CrashReport&amp;x=15e47fed580000">report</a></td>
+			<td class="repro"></td>
+			<td class="repro"><a href="/text?tag=ReproC&amp;x=17576985580000">C</a></td>
+			<td class="repro"></td>
+			<td class="assets"></td>
+			<td class="manager">ci-upstream-gce-arm64</td>
+			<td class="manager">BUG: workqueue lockup in update_super_work</td>
+		</tr>
+		
+		<tr>
+			<td class="time">2026/11/21 16:22</td>
+			<td class="kernel" title="git://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git for-kernelci">git://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git for-kernelci</td>
+			<td class="tag" title="a041bdbe1f3a8efa8a527a89c84d3771232b4942 2026/11/19 00:10"><a href="https://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git/log/?id=a041bdbe1f3a8efa8a527a89c84d3771232b4942">a041bdbe1f3a</a></td>
+			<td class="tag"><a href="https://github.com/google/syzkaller/commits/b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8">b2c69459</a></td>
+			<td class="config"><a href="/text?tag=KernelConfig&amp;x=4e8e6c1701ad8af2">.config</a></td>
+			<td class="repro"><a href="/text?tag=CrashLog&amp;x=149a22bd580000">console log</a></td>
+			<td class="repro"><a href="/text?tag=CrashReport&amp;x=1339b363580000">report</a></td>
+			<td class="repro"></td>
+			<td class="repro"></td>
+			<td class="repro"><a href="/text?tag=MachineInfo&amp;x=18c414192972135c">info</a></td>
+			<td class="assets">
+				<span class="no-break">[<a href="https://storage.googleapis.com/syzbot-assets/ed0e5cdd75d2/disk-a041bdbe.raw.xz">disk image</a>]</span>
+			
+				<span class="no-break">[<a href="https://storage.googleapis.com/syzbot-assets/219ccd252cd7/vmlinux-a041bdbe.xz">vmlinux</a>]</span>
+			
+				<span class="no-break">[<a href="https://storage.googleapis.com/syzbot-assets/adb21ff27181/Image-a041bdbe.gz.xz">kernel image</a>]</span>
+			</td>
+			<td class="manager">ci-upstream-gce-arm64</td>
+			<td class="manager">BUG: workqueue lockup in update_super_work</td>
+		</tr>
+		
+		</tbody>
+</table>
+<i>* <s>Struck through</s> repros no longer work on HEAD.</i>
+
+
+</body>
+</html>

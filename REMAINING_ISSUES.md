@@ -2,10 +2,10 @@
 
 ## Not yet complete
 
-- No complete Linux subsystem has been migrated; CRC8 is only a leaf-library implementation migration, not a subsystem migration.
-- The upstream CRC8 C ABI now dispatches to safe Rust when `CONFIG_RUST_CRC8_ABI=y` and passed in-kernel C ABI KUnit validation under QEMU, but a thin C compatibility shim remains and C consumers are not exhaustively validated.
-- No kselftest or fuzzing result exists yet. KASAN infrastructure now builds and boots, but the KUnit suite is not clean: `kasan_strings` failed while 62/76 cases passed and 13 were skipped; root-cause investigation remains open. CRC comparative microbenchmark evidence exists, but broader performance validation does not.
-- Syzbot reports are indexed; 40 detail records have been enriched without rate limiting. One em28xx candidate is root-caused and targeted-control validated, but exact syzbot nth=22 reproduction remains inconclusive; all three initially collected high-priority candidates have documented dispositions; a fourth UAC2 `build_fu_desc` memory-leak candidate is under active reproduction/fix validation; broader syzbot enrichment remains incomplete.
+- No complete Linux subsystem has been migrated; CRC4/CRC7/CRC8/CRC16/CRC-ITU-T/CRC-CCITT/gcd are leaf-library implementation migrations, not subsystem migrations.
+- The upstream CRC, CRC byte-helper, and gcd C ABIs now unconditionally dispatch to safe Rust with no config-selected C fallback implementation and passed in-kernel C ABI KUnit validation under QEMU, but thin C compatibility shims/exported CRC data-table ABI objects remain and C consumers are not exhaustively validated.
+- No kselftest or fuzzing result exists yet. KASAN infrastructure now builds and boots, and the x86_64 generic-outline KUnit suite is clean after the project `sized_strscpy()` first-byte instrumentation fix (`63 pass, 13 skip, 0 fail`). CRC comparative microbenchmark evidence exists, but broader performance validation does not.
+- Syzbot reports are indexed; 50 detail records have been enriched without rate limiting. One em28xx candidate is root-caused and targeted-control validated, but exact syzbot nth=22 reproduction remains inconclusive; all three initially collected high-priority candidates have documented dispositions; the UAC2 `build_fu_desc` candidate now has a targeted conservative fix and patched regression validation, but exact syzbot kmemleak reproduction remains nondeterministic/inconclusive and full per-instance refactoring remains open; broader syzbot enrichment remains incomplete.
 - Kernel CVE records are indexed but applicability to the exact baseline requires commit-range analysis.
 - Include-level dependency extraction is implemented, but symbol-level call graphs and configuration-dependent reachability are not yet implemented.
 - Architecture-specific migration constraints are not yet analysed.
@@ -19,5 +19,5 @@ A complete Linux rewrite and remediation programme is a multi-year operating-sys
 1. Generate configuration-specific `compile_commands.json` and symbol-level call graphs for `lib/`, `mm/`, `kernel/`, and `fs/` using free tooling.
 2. Perform a clean-cache reproducibility rehearsal of `scripts/prepare_kernel_toolchain.sh`, `scripts/prepare_qemu.sh`, `scripts/build_kernel.sh`, and `scripts/run_qemu_kunit.sh`.
 3. Resume polite incremental syzbot detail enrichment with `scripts/enrich_syzbot.py`, then reproduce the highest-priority candidates in `data/actionable_syzbot_candidates.json`.
-4. Benchmark migrated CRC8 against the pre-migration C implementation and extend differential testing from deterministic vectors to generated corpora.
-5. Broaden syzbot detail enrichment and select the next dependency-graph leaf migration using the validated C-ABI migration pattern.
+4. Extend comparative performance benchmarking beyond CRC leaf microbenchmarks, including gcd and broader kernel workloads where feasible, and extend differential testing from deterministic vectors to generated corpora.
+5. Integrate kernel/QEMU regression gates into free CI where feasible, investigate Rust sanitizer instrumentation semantics, and expand fuzzing/kselftest/ABI-validation coverage.

@@ -1,0 +1,12 @@
+JFS dbDiscardAG patched negative-control validation (2026-12-04)
+Runner: JFS_REPRO_SECONDS=25 scripts/run_qemu_jfs_dbdiscard_repro.sh .cache/kernel-build
+Kernel build: #39 with kernel-integration/fixes/0006-jfs-validate-agfree.patch applied
+Result: qemu_exit=0; jfs_dbdiscard_repro=no-crash-observed; runner exit 0
+
+Key serialized evidence:
+  JFS_REPRO_START
+  [+] Starting JFS dbDiscardAG reproducer...
+  [-] Failed to mount /dev/loop0 on /mnt/jfs_repro: Invalid argument
+  JFS_REPRO_COMPLETE
+
+Interpretation: the patched kernel rejects the corrupted filesystem during mount with EINVAL before FITRIM can reach dbDiscardAG; no oops or dbDiscardAG fault occurs.

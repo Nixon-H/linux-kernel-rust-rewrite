@@ -4,8 +4,8 @@
 //!
 //! Behavioural reference: upstream `lib/crc/crc7.c`. The CRC value is left-aligned in a byte,
 //! matching the upstream ABI. This module does not itself export the upstream C symbol name;
-//! when the migration option is enabled, the upstream C compatibility shim delegates that
-//! symbol to the Rust implementation.
+//! the upstream C compatibility shim unconditionally delegates that symbol to the Rust
+//! implementation.
 
 use macros::{export, kunit_tests};
 

@@ -1,0 +1,26 @@
+update_super_work reproduction validation (2026-12-04)
+
+Runner: UPDATE_SUPER_REPRO_SECONDS=35 scripts/run_qemu_update_super_repro.sh .cache/kernel-build
+Kernel: Linux 7.3.7 x86_64 QEMU, project Rust-only migration build tree
+Observed runner result: qemu_exit=0; update_super_repro=workqueue-lockup-observed (runner exit 10 is the intentional positive-reproduction signal)
+
+Key serialized evidence:
+  UPDATE_SUPER_REPRO_START
+  [   10.934434] BUG: workqueue lockup - pool cpus=0 node=0 flags=0x0 nice=0 stuck for 6s!
+  [   10.934748] BUG: workqueue lockup - pool cpus=0 node=0 flags=0x0 nice=-20 stuck for 3s!
+  [   10.935085]     in-flight: 10:update_super_work for 7s
+  [   10.937240] Workqueue: events update_super_work
+  [   10.938002]  update_super_work+0x107/0x140
+  [   14.286308] BUG: workqueue lockup - pool cpus=0 node=0 flags=0x0 nice=0 stuck for 9s!
+  [   14.286403] BUG: workqueue lockup - pool cpus=0 node=0 flags=0x0 nice=-20 stuck for 6s!
+  [   14.286490]     in-flight: 10:update_super_work for 10s
+  [   14.286917] Workqueue: events update_super_work
+  [   14.287148]  update_super_work+0x107/0x140
+  [   17.486299] BUG: workqueue lockup - pool cpus=0 node=0 flags=0x0 nice=0 stuck for 13s!
+  [   17.486404] BUG: workqueue lockup - pool cpus=0 node=0 flags=0x0 nice=-20 stuck for 9s!
+  [   17.486489]     in-flight: 10:update_super_work for 13s
+  [   17.486912] Workqueue: events update_super_work
+  [   17.487138]  update_super_work+0x107/0x140
+
+Disposition basis: the reproducer intentionally pins a SCHED_FIFO task to CPU0 while update_super_work waits on frozen ext4 buffer I/O; workqueue lockup diagnostics correctly report CPU0 worker starvation. Public upstream maintainer response to the proposed suppression patch states: "Workqueue did lock up tho? This is one of the conditions that the mechanism is intended to warn about."
+Project disposition: reproduced; no project fix implemented because the warning is intended watchdog behavior for the induced starvation condition, not an established kernel defect.

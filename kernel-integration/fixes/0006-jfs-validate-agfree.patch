@@ -1,0 +1,30 @@
+--- a/fs/jfs/jfs_dmap.c
++++ b/fs/jfs/jfs_dmap.c
+@@ -282,7 +282,8 @@ int dbMount(struct inode *ipbmap)
+ 	bmp->db_agl2size = le32_to_cpu(dbmp_le->dn_agl2size);
+ 
+ 	if ((bmp->db_l2nbperpage > L2PSIZE - L2MINBLOCKSIZE) ||
+-	    (bmp->db_l2nbperpage < 0) ||
++	    (bmp->db_l2nbperpage < 0) ||
++	    (bmp->db_numag < 0) ||
+ 	    !bmp->db_numag || (bmp->db_numag > MAXAG) ||
+ 	    (bmp->db_maxag >= MAXAG) || (bmp->db_maxag < 0) ||
+ 	    (bmp->db_agpref >= MAXAG) || (bmp->db_agpref < 0) ||
+@@ -302,6 +303,17 @@ int dbMount(struct inode *ipbmap)
+ 		bmp->db_agfree[i] = le64_to_cpu(dbmp_le->dn_agfree[i]);
+ 	bmp->db_agsize = le64_to_cpu(dbmp_le->dn_agsize);
+ 	bmp->db_maxfreebud = dbmp_le->dn_maxfreebud;
++
++	if (bmp->db_agsize <= 0) {
++		err = -EINVAL;
++		goto err_release_metapage;
++	}
++	for (i = 0; i < bmp->db_numag; i++) {
++		if (bmp->db_agfree[i] < 0 || bmp->db_agfree[i] > bmp->db_agsize) {
++			err = -EINVAL;
++			goto err_release_metapage;
++		}
++	}
+ 
+ 	/* release the buffer. */
+ 	release_metapage(mp);

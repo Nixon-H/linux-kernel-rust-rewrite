@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T12:55:00Z",
+  "generated_at": "2026-12-04T16:55:00Z",
   "schema_version": 1,
   "inventory_relations": {
     "historical_inventory": "data/bug_inventory.jsonl.gz",
@@ -105,6 +105,140 @@
       "root_cause": "EXT4_IOC_SET_TUNE_SB_PARAM can enable EXT4_FEATURE_INCOMPAT_CASEFOLD on a mounted filesystem without initializing sb->s_encoding; enabling FS_CASEFOLD_FL on a directory then makes ext4_fname_setup_ci_filename() pass NULL to utf8_casefold(), dereferenced in utf8nlookup(). Runtime feature/encoding/dcache state cannot be ordered safely for lockless readers, so runtime enablement is rejected; casefold must be enabled offline and loaded at mount time.",
       "upstream_status_observed": "linux-fsdevel public PATCH v4 on 2026-12-04 independently recommends rejecting runtime casefold enablement; torvalds/master still contained the vulnerable enablement pattern when checked earlier the same day",
       "fix_patch": "kernel-integration/fixes/0003-ext4-reject-runtime-casefold.patch"
+    },
+    {
+      "id": "syzbot-da5ce3f4a00c8cbe0d4e",
+      "title": "memory leak in build_fu_desc",
+      "source": "syzbot",
+      "url": "https://syzkaller.appspot.com/bug?extid=da5ce3f4a00c8cbe0d4e",
+      "category": "memory_leak",
+      "artifacts": {
+        "crash_report": "data/reproducibility/build_fu_desc/crash.txt",
+        "c_reproducer": "data/reproducibility/build_fu_desc/repro.c",
+        "syz_reproducer": "data/reproducibility/build_fu_desc/repro.syz",
+        "kernel_config": "data/reproducibility/build_fu_desc/kernel.config"
+      },
+      "affected_baseline_assessment": "applicable-code-path-present-and-multi-instance-trigger-identified-in-linux-7.3.7",
+      "root_cause": "f_uac2 uses shared mutable static descriptor and string state. Configfs permits multiple uac2 function instances. When a second instance binds, afunc_bind() allocates new feature-unit descriptors and overwrites the global in_feature_unit_desc/out_feature_unit_desc pointers while the first instance is still using them. Reverse-order unbind then frees only the most recent allocations, orphaning the first instance allocations reported by kmemleak. The driver is therefore not multi-instance safe.",
+      "upstream_status_observed": "torvalds/linux master fetched on 2026-12-04 still used shared mutable UAC2 descriptor state and had no multi-instance binding exclusion",
+      "project_disposition": "fix-implemented-targeted-regression-verified-exact-syzbot-kmemleak-reproduction-inconclusive",
+      "fix_patch": "kernel-integration/fixes/0004-usb-gadget-uac2-single-instance.patch",
+      "regression_validation": {
+        "status": "targeted_behavioral_verified",
+        "positive_control": {
+          "status": "root-cause-trigger-confirmed-kmemleak-nondeterministic",
+          "evidence": "data/validation/uac2/unpatched-multi-instance.log",
+          "result": "the unpatched kernel accepted a gadget containing two linked UAC2 function instances; because the implementation stores dynamically allocated feature-unit descriptors in shared global pointers, the second successful bind necessarily overwrote the first instance pointers. kmemleak is conservative and did not deterministically report the orphaned objects in every run, so exact syzbot kmemleak reproduction remains inconclusive."
+        },
+        "patched_negative_control": {
+          "status": "passed",
+          "evidence": "data/validation/uac2/patched-multi-instance.txt and data/validation/uac2/patched-multi-instance.log",
+          "result": "patched kernel rejected binding two UAC2 instances with EBUSY and emitted the explicit single-instance diagnostic; a fresh gadget containing one UAC2 instance then bound and unbound successfully; runner rc=0"
+        },
+        "runner": "scripts/run_qemu_uac2_multi_instance.sh",
+        "supporting_reproducer_runner": "scripts/run_qemu_uac2_repro.sh"
+      },
+      "limitations": [
+        "This is a conservative singleton guard, not a complete per-instance refactor of all mutable UAC2 global descriptor state.",
+        "No upstream submission or maintainer review is claimed.",
+        "The exact public syzbot reproducer remains nondeterministic in this QEMU environment because kmemleak uses conservative scanning."
+      ]
+    },
+    {
+      "id": "local-kasan-strscpy-instrumentation-gap",
+      "title": "KASAN kasan_strings failure: sized_strscpy misses invalid first byte on x86 word-at-a-time path",
+      "source": "newly-discovered-through-project-sanitizer-testing",
+      "category": "sanitizer_instrumentation_gap",
+      "affected_baseline_assessment": "reproduced-in-linux-7.3.7-kasan-qemu",
+      "root_cause": "x86 load_unaligned_zeropad() uses inline assembly, so compiler KASAN instrumentation cannot observe the word-sized source load in sized_strscpy(). The initial upstream KASAN KUnit expectation that strscpy() reports when the first source byte is unreadable therefore failed. Checking the whole word would be wrong because strscpy intentionally overreads into poisoned memory; the missing semantic check is only for the first byte consumed at the start of each word chunk.",
+      "project_disposition": "fix-implemented-reproduction-verified",
+      "fix_patch": "kernel-integration/fixes/0005-kasan-strscpy-first-byte-check.patch",
+      "regression_validation": {
+        "status": "verified",
+        "positive_control": {
+          "status": "passed",
+          "evidence": "data/validation/kasan/kunit.json initial record and .cache/qemu-kasan.log",
+          "result": "before the patch, kasan_strings failed: KASAN failure expected in strscpy(...), but none occurred; suite result was 62 pass, 13 skip, 1 fail"
+        },
+        "patched_negative_control": {
+          "status": "passed",
+          "evidence": "data/validation/kasan/strscpy-fix.txt",
+          "result": "patched KASAN kernel contained a direct __kasan_check_read call in sized_strscpy; QEMU KUnit reported kasan pass:63 fail:0 skip:13 total:76"
+        },
+        "runner": "KUNIT_FILTER=kasan* QEMU_TIMEOUT=90 scripts/run_qemu_kunit.sh .cache/kernel-build-kasan"
+      },
+      "limitations": [
+        "Validated only on x86_64 QEMU with generic outline KASAN.",
+        "No upstream submission or maintainer review is claimed.",
+        "The fix checks the first byte of each word-at-a-time chunk while preserving intentional overread tolerance."
+      ]
+    },
+    {
+      "id": "syzbot-97fde463a8ffb9e839d2",
+      "title": "BUG: workqueue lockup in update_super_work",
+      "source": "syzbot",
+      "url": "https://syzkaller.appspot.com/bug?extid=97fde463a8ffb9e839d2",
+      "category": "deadlock/workqueue-lockup",
+      "artifacts": {
+        "crash_report": "data/reproducibility/update_super_work/crash.txt",
+        "c_reproducer": "data/reproducibility/update_super_work/repro.c",
+        "kernel_config": "data/reproducibility/update_super_work/kernel.config",
+        "proposed_upstream_patch": "data/reproducibility/update_super_work/upstream-workqueue-rt-noise.patch",
+        "upstream_discussion_snapshot": "data/reproducibility/update_super_work/upstream-workqueue-thread.html"
+      },
+      "affected_baseline_assessment": "reproduced-in-linux-7.3.7-qemu",
+      "root_cause": "The reproducer deliberately creates a CPU starvation condition: it pins a long-running SCHED_FIFO userspace thread to CPU0, freezes ext4 backing I/O, triggers update_super_work, lowers the workqueue watchdog threshold, and thaws/stat-refreshes while the realtime thread prevents normal CPU0 kworkers from running. update_super_work is then observed in-flight waiting in ext4_commit_super().__wait_on_buffer(), and the workqueue watchdog reports the true CPU0 pool stall.",
+      "upstream_status_observed": "A public patch proposed suppressing reports while a FIFO/RR task occupies the CPU, but the workqueue maintainer objected: \"Workqueue did lock up tho? This is one of the conditions that the mechanism is intended to warn about.\" A v2 also attracted sparse warnings in the public thread.",
+      "project_disposition": "reproduced-no-fix-intended-watchdog-warning",
+      "regression_validation": {
+        "status": "reproduced",
+        "positive_control": {
+          "status": "passed",
+          "evidence": "data/validation/update-super/reproduced.txt",
+          "result": "QEMU run emitted repeated BUG: workqueue lockup diagnostics with update_super_work in flight; runner reported update_super_repro=workqueue-lockup-observed with intentional positive-control exit 10"
+        },
+        "runner": "scripts/run_qemu_update_super_repro.sh"
+      },
+      "limitations": [
+        "This does not prove an ext4 or workqueue implementation defect; it validates the public reproducer and the intended watchdog warning behavior.",
+        "No suppression patch is implemented because upstream feedback identifies the warning as intended and the proposed patch is not accepted.",
+        "The reproduction uses a bounded 2-vCPU x86_64 QEMU environment rather than the original arm64 syzbot environment."
+      ]
+    },
+    {
+      "id": "syzbot-29eda1328acf6cf2dbfb",
+      "title": "general protection fault in dbDiscardAG (2)",
+      "source": "syzbot",
+      "url": "https://syzkaller.appspot.com/bug?extid=29eda1328acf6cf2dbfb",
+      "category": "null_dereference/invalid-filesystem-metadata",
+      "artifacts": {
+        "crash_report": "data/reproducibility/jfs_dbdiscardaag/crash.txt",
+        "c_reproducer": "data/reproducibility/jfs_dbdiscardaag/repro.c",
+        "kernel_config": "data/reproducibility/jfs_dbdiscardaag/kernel.config"
+      },
+      "affected_baseline_assessment": "reproduced-in-linux-7.3.7-qemu",
+      "root_cause": "JFS dbMount() copied on-disk dn_agfree values without validating that active allocation-group free counts are nonnegative and no larger than dn_agsize. The crafted image sets dn_agfree[0] to 0xffffffffffffffff. In dbDiscardAG(), this becomes max_ranges=UINT64_MAX; max_ranges + 1 wraps to zero, range_cnt becomes zero, kmalloc_objs(..., 0) returns ZERO_SIZE_PTR, and the trailing tt->nblocks write faults at ZERO_SIZE_PTR + 8.",
+      "project_disposition": "fix-implemented-reproduction-verified",
+      "fix_patch": "kernel-integration/fixes/0006-jfs-validate-agfree.patch",
+      "regression_validation": {
+        "status": "verified",
+        "positive_control": {
+          "status": "passed",
+          "evidence": "data/validation/jfs-dbdiscard/unpatched-positive-control.txt",
+          "result": "unpatched kernel faulted in dbDiscardAG after FITRIM; runner rc=10"
+        },
+        "patched_negative_control": {
+          "status": "passed",
+          "evidence": "data/validation/jfs-dbdiscard/patched-negative-control.txt",
+          "result": "patched kernel rejected the corrupted filesystem at mount with EINVAL and completed without an oops; runner rc=0"
+        },
+        "runner": "scripts/run_qemu_jfs_dbdiscard_repro.sh"
+      },
+      "limitations": [
+        "Validated on x86_64 QEMU rather than the original syzbot environment.",
+        "No upstream submission or maintainer review is claimed.",
+        "The fix validates active allocation-group free counts at mount; it is not a complete audit of all JFS on-disk metadata invariants."
+      ]
     }
   ]
 }

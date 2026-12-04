@@ -121,3 +121,56 @@ CRC8 and CRC16 are now leaf-component implementation migrations behind their ups
 - The script extracts the relevant pristine Linux 7.3.7 files from the pinned tarball and verifies that the ordered migration patch series applies cleanly.
 - It rebuilds the kernel, checks that public C ABI symbols `crc7_be`, `crc8`, `crc8_populate_msb`, `crc8_populate_lsb`, `crc16`, `crc_ccitt`, and `crc_itu_t` directly call their Rust implementations, boots QEMU, parses the structured KUnit result, requires all migrated CRC public-ABI tests plus the comparative benchmark case, and requires comparative benchmark output lines.
 - End-to-end result: `verify_crc_migrations=pass`, with `kunit_crc=pass:13 fail:0 skip:8 total:21`, `crc_abi_delegation=pass`, and `crc_comparative_benchmarks=present`.
+
+## 2026-12-04 — UAC2 memory-leak root-cause fix validation
+
+- Implemented `kernel-integration/fixes/0004-usb-gadget-uac2-single-instance.patch`, conservatively rejecting concurrent binding of multiple UAC2 function instances because `f_uac2` uses shared mutable descriptor/string state and is not multi-instance safe.
+- Added `scripts/run_qemu_uac2_multi_instance.sh` as a deterministic targeted regression control. It creates two linked UAC2 instances, attempts binding, unbinds repeatedly, scans kmemleak, and then verifies that a fresh single-instance gadget still binds/unbinds.
+- Unpatched positive-control evidence: two linked UAC2 instances were accepted and repeated bind/unbind cycles completed (`data/validation/uac2/unpatched-multi-instance.log`). The global-pointer overwrite follows from source inspection; kmemleak did not deterministically report the orphaned objects, so exact syzbot kmemleak reproduction remains inconclusive.
+- Patched negative-control evidence: the second instance was rejected with `EBUSY` and the explicit single-instance diagnostic; a fresh single-instance gadget then bound and unbound successfully (`data/validation/uac2/patched-multi-instance.txt`).
+
+This is a targeted conservative fix with regression evidence, not complete multi-instance support and not an upstream-reviewed fix.
+
+## 2026-12-04 — CRC4 C ABI implementation migration validation
+
+- Implemented `kernel-integration/rust/kernel/crc4.rs` with the upstream fixed nibble table, width masking, bounded/clamped shift handling for out-of-domain widths, a compile-time-checked `#[export]` FFI entry point, and idiomatic Rust KUnit vectors.
+- Implemented `kernel-integration/migrations/0007-crc4-c-abi-rust.patch`, preserving the exported `crc4()` C ABI while delegating its algorithmic implementation to safe Rust when `CONFIG_RUST_CRC4_ABI=y` and compiling out the private C table in the migration configuration.
+- Extended the upstream CRC KUnit harness with public-C-ABI `crc4_test` coverage.
+- End-to-end evidence: `scripts/verify_crc_migrations.sh` rehearsed the ordered patch series against pristine Linux 7.3.7 files, rebuilt kernel build #26, verified `crc4` directly calls `rust_crc4`, booted QEMU successfully, and reported `crc: pass:14 fail:0 skip:8 total:22` with `verify_crc_migrations=pass`. Evidence is preserved in `data/validation/crc4/rust-abi.txt`.
+
+CRC4, CRC7, CRC8, CRC16, CRC-CCITT, and CRC ITU-T are now leaf-component implementation migrations behind their upstream C ABIs. This remains short of complete `lib/crc` subsystem migration.
+
+## 2026-12-04 — KASAN sized_strscpy instrumentation fix validation
+
+- Root-caused the previously failing `kasan_strings` case: on x86, `load_unaligned_zeropad()` is implemented in inline assembly and is invisible to compiler KASAN instrumentation, so `sized_strscpy()` missed an unreadable first source byte even though the upstream KUnit test expects detection.
+- Implemented `kernel-integration/fixes/0005-kasan-strscpy-first-byte-check.patch`, explicitly checking only the first byte of each word-at-a-time source chunk. This deliberately does not check whole words because `strscpy()` is allowed to overread poisoned memory after a valid first byte.
+- Build/disassembly evidence: patched `sized_strscpy` contains a direct `__kasan_check_read` call.
+- QEMU target-environment evidence: KASAN suite improved from the recorded pre-fix `62 pass, 13 skip, 1 fail` to `63 pass, 13 skip, 0 fail`; `qemu_exit=0`. Evidence is preserved in `data/validation/kasan/strscpy-fix.txt`.
+
+## 2026-12-04 — gcd C ABI implementation migration validation
+
+- Implemented `kernel-integration/rust/kernel/gcd.rs`, a safe Rust binary-GCD implementation preserving upstream zero/identity/max-value semantics and using efficient trailing-zero operations rather than division-based Euclidean fallback logic.
+- Implemented `kernel-integration/migrations/0008-gcd-c-abi-rust.patch`, preserving the exported `gcd()` C ABI and `efficient_ffs_key` data ABI while delegating the algorithmic implementation to safe Rust when `CONFIG_RUST_GCD_ABI=y`.
+- Implemented `scripts/verify_gcd_migration.sh`; end-to-end result: `verify_gcd_migration=pass`, direct `gcd -> rust_gcd` delegation, upstream public-C-ABI `gcd_test` passed 11/11 parameterized cases, and idiomatic `rust_gcd` KUnit passed 3/3 under QEMU. Evidence is preserved in `data/validation/gcd/rust-abi.txt`.
+
+This expands migration beyond CRC leaf routines, but remains a leaf-component migration rather than complete `lib/math` or subsystem migration; performance benchmarking and exhaustive consumer validation remain outstanding.
+## 2026-12-04 — Rust-only CRC/gcd migration consolidation
+
+- Replaced the optional per-component migration patch series with `kernel-integration/migrations/0001-rust-only-crc-gcd-migration.patch`.
+- Removed every config-selected C fallback implementation for migrated CRC4, CRC7, CRC8, CRC16, CRC ITU-T, CRC-CCITT, and gcd routines. The remaining C functions are thin exported ABI shims that unconditionally call Rust; exported CRC-CCITT/ITU-T tables remain only as C data ABI objects.
+- Converted the formerly inline C `crc_ccitt_byte()` and `crc_itu_t_byte()` helper implementations into exported ABI shims delegating to new Rust `rust_crc_ccitt_byte()` and `rust_crc_itu_t_byte()` implementations.
+- Added non-optional `RUST_CRC_IMPLEMENTATION` selection so migrated CRC libraries build into the Rust-enabled kernel without presenting a C/Rust implementation choice.
+- End-to-end evidence: Linux 7.3.7 build #36 passed `verify_crc_migrations=pass` with `kunit_crc=pass:14 fail:0 skip:8 total:22`, direct public-ABI-to-Rust delegation checks including both byte helpers, and comparative benchmark presence. Consolidated evidence is in `data/validation/rust-only-migration.txt`.
+
+This satisfies the no-C-fallback requirement for migrated routines, but it remains leaf-component migration rather than complete subsystem migration.
+## 2026-12-04 — update_super_work reproduction and disposition
+
+- Collected the public syzbot reproducer and upstream workqueue discussion for `syzbot-97fde463a8ffb9e839d2` under `data/reproducibility/update_super_work/`.
+- Implemented `scripts/run_qemu_update_super_repro.sh` and reproduced the report in bounded x86_64 QEMU: repeated `BUG: workqueue lockup` diagnostics appeared with `update_super_work` in flight. Evidence is in `data/validation/update-super/reproduced.txt`.
+- Established disposition `reproduced-no-fix-intended-watchdog-warning`: the reproducer intentionally starves CPU0 using a pinned `SCHED_FIFO` userspace thread while ext4 work waits on buffer I/O. The public upstream maintainer response identifies this as exactly the condition the watchdog is intended to warn about, so no suppression patch is implemented.
+## 2026-12-04 — JFS dbDiscardAG reproduction and fix validation
+
+- Implemented `scripts/run_qemu_jfs_dbdiscard_repro.sh` and reproduced `syzbot-29eda1328acf6cf2dbfb` on Linux 7.3.7 x86_64 QEMU: the unpatched kernel faulted in `dbDiscardAG` after `FITRIM` (`data/validation/jfs-dbdiscard/unpatched-positive-control.txt`).
+- Established the root cause as missing validation of on-disk `dn_agfree` allocation-group free counts: a crafted `-1` value makes `max_ranges + 1` wrap to zero, causing a zero-sized trim-range allocation and a write through `ZERO_SIZE_PTR`.
+- Implemented `kernel-integration/fixes/0006-jfs-validate-agfree.patch`; patched kernel build #39 rejects the corrupted filesystem with `EINVAL` at mount and completes the reproducer environment without an oops (`data/validation/jfs-dbdiscard/patched-negative-control.txt`).
+

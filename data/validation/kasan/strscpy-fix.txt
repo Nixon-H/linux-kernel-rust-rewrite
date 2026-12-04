@@ -1,0 +1,25 @@
+linux=7.3.7 kasan-build=#2 x86_64 qemu=true
+patch=kernel-integration/fixes/0005-kasan-strscpy-first-byte-check.patch
+instrumentation_evidence:
+ffffffff82edfb96:	e8 85 ed 7b fe       	call   ffffffff8169e920 <__kasan_check_read>
+ffffffff82edfbfd:	e8 8e da 7b fe       	call   ffffffff8169d690 <__asan_load1>
+qemu:
+qemu_exit=0
+qemu_boot=pass
+kunit_result:
+{
+  "generated_at": "2026-12-04T15:07:57.462855+00:00",
+  "source_log": "/home/ubuntu/repos/linux-kernel-rust-rewrite/.cache/qemu-kunit.log",
+  "suite_count": 1,
+  "suites": [
+    {
+      "fail": 0,
+      "name": "kasan",
+      "pass": 63,
+      "skip": 13,
+      "total": 76
+    }
+  ]
+}
+suite_line:
+[   46.017145] # kasan: pass:63 fail:0 skip:13 total:76

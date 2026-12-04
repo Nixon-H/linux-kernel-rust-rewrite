@@ -20,7 +20,7 @@ Components are ranked by security impact, memory-safety benefit, dependency comp
 - Add host-side unit tests before kernel integration.
 - Prepare Rust-for-Linux integration experiments.
 
-Current foundation implemented: `kernel-core` CRC8 candidate logic, bitmap, ring buffer, and typed kernel errors. CRC8 is host-tested implementation logic only; it is not counted as migrated upstream kernel coverage until integrated and validated in a kernel build.
+Current implementation evidence: CRC4, CRC7, CRC8, CRC16, CRC ITU-T, CRC-CCITT, CRC single-byte helpers, and gcd leaf implementations are unconditionally implemented in Rust behind upstream C ABIs and validated in QEMU/KUnit. Optional C fallback implementations have been removed for these routines. These remain leaf-component migrations, not complete subsystem migrations; thin C ABI shims and exported CRC data-table ABI objects remain.
 
 ## Phase 3 — leaf-component migration
 

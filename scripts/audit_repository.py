@@ -89,6 +89,12 @@ ANNOTATIONS = {
         "outstanding": "Leaf-component implementation migration only; a thin C ABI shim remains and consumers/performance are not exhaustively validated.",
         "next_action": "Benchmark against the C implementation and migrate the next dependency-graph leaf component.",
     },
+    "kernel-integration/migrations/0001-rust-only-crc-gcd-migration.patch": {
+        "status": "VERIFIED",
+        "evidence": "Pristine-file patch rehearsal, kernel builds #36/#37, direct ABI-to-Rust delegation checks, QEMU CRC KUnit 14/14 with zero failures, gcd KUnit 11/11 plus rust_gcd 3/3, and host verification passed; no CONFIG_RUST_*_ABI fallback symbols remain.",
+        "outstanding": "Validated only as leaf functions behind thin ABI shims; exported CRC data tables remain C ABI objects and consumers/workloads are not exhaustively validated.",
+        "next_action": "Continue leaf-component migration without reintroducing C fallback implementations and expand consumer/performance validation.",
+    },
     "kernel-integration/migrations/0001-crc8-c-abi-rust.patch": {
         "status": "VERIFIED",
         "evidence": "Applies cleanly to pristine Linux 7.3.7 file copies; resulting kernel build #16 passed crc8_msb_test and crc8_lsb_test through the public C ABI in QEMU.",
@@ -172,6 +178,84 @@ ANNOTATIONS = {
         "evidence": "Records configuration, symbol/disassembly delegation evidence, QEMU exit status, crc7_be_test passage, and rust_crc7 pass:3 fail:0 evidence.",
         "outstanding": "Evidence extract is concise; full serial log is not included.",
         "next_action": "Preserve with future regression-boot evidence.",
+    },
+    "kernel-integration/migrations/0007-crc4-c-abi-rust.patch": {
+        "status": "VERIFIED",
+        "evidence": "Applies after prior CRC migrations to pristine Linux 7.3.7 file copies; verify_crc_migrations.sh passed the resulting kernel build, direct rust_crc4 delegation check, and QEMU crc4_test validation.",
+        "outstanding": "Thin shim, consumer validation, and CRC4-specific performance work remain.",
+        "next_action": "Continue migrating remaining CRC leaf components and extend benchmarks if CRC4 is performance-sensitive.",
+    },
+    "kernel-integration/rust/kernel/crc4.rs": {
+        "status": "VERIFIED",
+        "evidence": "Compiled into Linux 7.3.7 rust/kernel.o; public C ABI crc4_test passed through rust_crc4 in the end-to-end QEMU regression run.",
+        "outstanding": "Leaf-component implementation migration only; consumers are not exhaustively validated.",
+        "next_action": "Use as evidence for the CRC migration pattern and preserve future regression evidence.",
+    },
+    "data/validation/crc4/rust-abi.txt": {
+        "status": "VERIFIED",
+        "evidence": "Records the final end-to-end verify_crc_migrations result including crc4_test, pass:14 fail:0 skip:8 total:22, ABI delegation, and benchmark-output requirements.",
+        "outstanding": "Evidence extract is concise; full serial log is not included.",
+        "next_action": "Preserve with future regression-boot evidence.",
+    },
+    "kernel-integration/fixes/0004-usb-gadget-uac2-single-instance.patch": {
+        "status": "TESTING",
+        "evidence": "Patched QEMU regression rejected concurrent UAC2 instances with EBUSY and verified that a fresh single-instance gadget still bound and unbound successfully.",
+        "outstanding": "Exact syzbot kmemleak reproduction is nondeterministic/inconclusive; patch is a singleton guard, not complete multi-instance refactoring or upstream-reviewed work.",
+        "next_action": "Track upstream design/review and evaluate a full per-instance descriptor-state refactor.",
+    },
+    "scripts/run_qemu_uac2_multi_instance.sh": {
+        "status": "VERIFIED",
+        "evidence": "Targeted runner produced patched rc=0 evidence and unpatched positive-control evidence that two linked UAC2 instances were accepted.",
+        "outstanding": "Kmemleak remains conservative/nondeterministic, so the runner cannot alone prove absence or presence of the exact leak in every run.",
+        "next_action": "Keep as regression control alongside more deterministic allocation tracking if available.",
+    },
+    "data/validation/uac2/patched-multi-instance.txt": {
+        "status": "VERIFIED",
+        "evidence": "Records rc=0 patched validation: second UAC2 instance rejected with the explicit diagnostic and fresh single-instance bind/unbind passed.",
+        "outstanding": "Behavioral regression only; no upstream review or complete multi-instance support.",
+        "next_action": "Repeat after future UAC2 changes.",
+    },
+    "data/validation/uac2/unpatched-multi-instance.log": {
+        "status": "VERIFIED",
+        "evidence": "Records the unpatched kernel accepting two linked UAC2 instances and repeated bind/unbind cycles; kmemleak stayed silent in this run.",
+        "outstanding": "This is positive control for the multi-instance trigger, not deterministic kmemleak reproduction.",
+        "next_action": "Use together with static source root-cause analysis; do not overclaim exact syzbot reproduction.",
+    },
+    "kernel-integration/fixes/0005-kasan-strscpy-first-byte-check.patch": {
+        "status": "VERIFIED",
+        "evidence": "Patched KASAN kernel build #2 contained a direct __kasan_check_read call in sized_strscpy and QEMU KUnit reported kasan pass:63 fail:0 skip:13 total:76.",
+        "outstanding": "x86_64 generic-outline validation only; upstream review/submission and other sanitizer modes remain.",
+        "next_action": "Track upstream feasibility and continue broader sanitizer/fuzzing infrastructure.",
+    },
+    "data/validation/kasan/strscpy-fix.txt": {
+        "status": "VERIFIED",
+        "evidence": "Records disassembly evidence for __kasan_check_read, qemu_exit=0, qemu_boot=pass, and kasan pass:63 fail:0 skip:13 total:76.",
+        "outstanding": "Evidence extract is concise; full serial log is generated and not committed.",
+        "next_action": "Repeat after kernel or sanitizer configuration changes.",
+    },
+    "kernel-integration/migrations/0008-gcd-c-abi-rust.patch": {
+        "status": "VERIFIED",
+        "evidence": "Applies after prior migrations; verify_gcd_migration.sh passed the resulting kernel build, direct rust_gcd delegation check, upstream gcd_test 11/11, and rust_gcd 3/3 QEMU validation.",
+        "outstanding": "Thin shim/static-key compatibility remains; performance and exhaustive consumer validation remain.",
+        "next_action": "Continue migrating additional leaf math/library components and add performance comparisons where meaningful.",
+    },
+    "kernel-integration/rust/kernel/gcd.rs": {
+        "status": "VERIFIED",
+        "evidence": "Compiled into Linux 7.3.7 rust/kernel.o; public C ABI gcd_test passed 11/11 through rust_gcd and idiomatic rust_gcd KUnit passed 3/3 in QEMU.",
+        "outstanding": "Leaf-component implementation migration only; consumers are not exhaustively validated.",
+        "next_action": "Use as evidence for non-CRC leaf migration and preserve future regression evidence.",
+    },
+    "data/validation/gcd/rust-abi.txt": {
+        "status": "VERIFIED",
+        "evidence": "Records CONFIG_RUST_GCD_ABI=y, direct gcd->rust_gcd disassembly, verify_gcd_migration=pass, gcd_test 11/11, rust_gcd 3/3, qemu_exit=0, and qemu_boot=pass.",
+        "outstanding": "Evidence extract is concise; full serial log is not committed.",
+        "next_action": "Preserve with future regression-boot evidence.",
+    },
+    "scripts/verify_gcd_migration.sh": {
+        "status": "VERIFIED",
+        "evidence": "Completed end-to-end with verify_gcd_migration=pass, including build, direct ABI delegation, QEMU boot, and parsed gcd/rust_gcd KUnit requirements.",
+        "outstanding": "Does not yet perform a pristine-file patch rehearsal comparable to the CRC verifier.",
+        "next_action": "Generalise migration regression automation and integrate into CI where feasible.",
     },
     "scripts/apply_kernel_migrations.sh": {
         "status": "VERIFIED",
@@ -444,13 +528,14 @@ def default_annotation(path: Path, kind: str) -> dict:
 def scan_file(root: Path, rel: str) -> dict:
     path = root / rel
     kind = classify(Path(rel))
-    blob = path.read_bytes()
+    exists = path.exists()
+    blob = path.read_bytes() if exists else b""
     text = blob.decode("utf-8", errors="replace")
     annotation = dict(ANNOTATIONS.get(rel, default_annotation(Path(rel), kind)))
     annotation.setdefault("dependencies", "None beyond repository/free system tools")
-    return {
+    row = {
         "path": rel,
-        "exists": path.exists(),
+        "exists": exists,
         "kind": kind,
         "bytes": len(blob),
         "lines": text.count("\n") + bool(text and not text.endswith("\n")),
@@ -458,6 +543,14 @@ def scan_file(root: Path, rel: str) -> dict:
         "todo_markers": sum(text.count(marker) for marker in ("TODO", "FIXME", "XXX", "HACK", "placeholder", "stub")) if kind not in {"machine_readable_data", "compressed_machine_readable_data"} else 0,
         **annotation,
     }
+    if not exists:
+        row.update({
+            "status": "NOT_APPLICABLE",
+            "evidence": "Tracked deletion is pending in the working tree; no current file exists to audit.",
+            "outstanding": "Stage the deletion or restore the file before final repository-state validation.",
+            "next_action": "Commit the intended deletion or restore the file.",
+        })
+    return row
 
 
 def validate_inputs(root: Path) -> dict:
@@ -483,7 +576,7 @@ def requirement_rows() -> list[dict]:
         ("Complete upstream source reconnaissance", "TESTING", "Kernel inventory and include dependency inventory generated for Linux 7.3.7", "Symbol-level, configuration-aware call graph missing"),
         ("Exhaustive bug/vulnerability discovery", "IN_PROGRESS", "20,629 published kernel CVEs and 1,560 syzbot records indexed", "Applicability, deduplication, reproduction, root-cause and full detail enrichment missing"),
         ("Separate historical/outstanding/new defect inventories", "IMPLEMENTED", "Historical CVEs and outstanding syzbot records separated in generated inventory", "Newly discovered defect inventory empty; continuous pipeline missing"),
-        ("Rust-first kernel migration", "IN_PROGRESS", "CRC7, CRC8, CRC16, CRC ITU-T, and CRC-CCITT algorithm implementations now sit behind their upstream C function ABIs and passed in-kernel C ABI KUnit validation; idiomatic Rust leaf integrations also passed QEMU KUnit", "No complete subsystem migration; thin C ABI shims/data tables remain and consumers/performance are not exhaustively validated"),
+        ("Rust-first kernel migration", "IN_PROGRESS", "CRC4, CRC7, CRC8, CRC16, CRC ITU-T, CRC-CCITT, and gcd algorithm implementations now sit behind their upstream C function ABIs and passed in-kernel C ABI KUnit validation; idiomatic Rust leaf integrations also passed QEMU KUnit", "No complete subsystem migration; thin C ABI shims/data tables remain and consumers/performance are not exhaustively validated"),
         ("Core kernel migration", "NOT_STARTED", "No implementation", "Everything"),
         ("Memory-management migration", "NOT_STARTED", "No implementation", "Everything"),
         ("Block/storage migration", "NOT_STARTED", "No implementation", "Everything"),
@@ -496,9 +589,9 @@ def requirement_rows() -> list[dict]:
         ("Architecture-support migration", "NOT_STARTED", "Architecture inventory only", "Per-architecture implementation analysis and migration"),
         ("C interoperability", "TESTING", "Differential host C/Rust CRC8 vectors match; compile-time checked Rust FFI entry points behind the C ABI passed randomized/interrupt-context in-kernel C KUnit validation", "Additional FFI boundaries, ABI compatibility checks, and broader C consumer validation"),
         ("Reproducible kernel build with Rust support", "TESTING", "Linux 7.3.7 x86_64 bzImage built with CONFIG_RUST=y using pinned kernel.org LLVM/Rust and local free tooling", "Clean-cache reproducibility rehearsal and package hash pinning"),
-        ("QEMU boot/integration testing", "TESTING", "Local QEMU boot reached initramfs and executed rust_crc8/rust_crc16 KUnit suites plus CRC8 public-C-ABI MSB/LSB KUnit tests with zero failures", "Broader boot matrix, structured parsing, regression automation"),
-        ("Syzbot reproduction/remediation", "IN_PROGRESS", "Three initial high-priority candidates root-caused; ntfs/utf8 reproduction-verified and em28xx targeted-control validated; 13 seed candidates identified", "Exact em28xx nth=22 reproduction inconclusive; broader applicability analysis, additional defects, upstream tracking and regression automation remain"),
-        ("Static analysis/sanitizers/fuzzing", "NOT_STARTED", "Rust clippy host checks only", "Kernel sanitizer/fuzzer infrastructure"),
+        ("QEMU boot/integration testing", "TESTING", "End-to-end migration regression boots validated crc4/crc7/crc8/crc16/crc-ccitt/crc-itu-t public-C-ABI KUnit cases with pass:14 fail:0 skip:8 total:22 and gcd_test 11/11 plus rust_gcd 3/3, with direct ABI delegation", "Broader boot matrix, structured parsing, regression automation"),
+        ("Syzbot reproduction/remediation", "IN_PROGRESS", "Six high-priority candidates dispositioned; ntfs/utf8/JFS reproduction-verified fixes, em28xx targeted-control validated fix, UAC2 singleton regression validated fix, and update_super_work reproduced with no-fix intended-watchdog disposition; 20 bounded-enrichment candidates identified", "Exact em28xx nth=22 and UAC2 kmemleak reproduction remain inconclusive; broader applicability analysis, additional defects, upstream tracking and regression automation remain"),
+        ("Static analysis/sanitizers/fuzzing", "IN_PROGRESS", "KASAN kernel infrastructure builds and boots in QEMU with 63 passes/13 skips/0 failures after the sized_strscpy instrumentation fix", "Rust instrumentation semantics, broader sanitizers and fuzzing infrastructure"),
         ("Performance benchmarking", "TESTING", "In-kernel comparative microbenchmarks for four migrated CRC leaf ABIs passed and recorded throughput in two QEMU runs", "Only leaf microbenchmarks; no subsystem/workload/storage/network/scheduling benchmarks or separate pre-migration kernel comparison"),
         ("ABI/userspace compatibility validation", "NOT_STARTED", "Compatibility matrix framework only", "Evidence"),
         ("Continuous regression infrastructure", "IN_PROGRESS", "Free host-side CI passes; local verify_crc_migrations.sh end-to-end gate passes patch rehearsal, kernel build, ABI delegation, QEMU KUnit, and benchmark checks", "CI does not yet run kernel/QEMU/fuzzing/benchmark jobs"),

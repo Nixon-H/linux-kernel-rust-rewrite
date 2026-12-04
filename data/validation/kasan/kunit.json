@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T14:15:37.500680Z",
+  "generated_at": "2026-12-04T15:08:30Z",
   "kernel": "linux-7.3.7",
   "build_output": ".cache/kernel-build-kasan",
   "config": [
@@ -13,20 +13,22 @@
   "qemu_command": "KUNIT_FILTER=kasan* QEMU_TIMEOUT=90 scripts/run_qemu_kunit.sh .cache/kernel-build-kasan",
   "qemu_exit": 0,
   "kunit_result": {
-    "fail": 1,
+    "fail": 0,
     "name": "kasan",
-    "pass": 62,
+    "pass": 63,
     "skip": 13,
     "total": 76
   },
-  "evidence_log": ".cache/qemu-kasan.log (captured run; not committed because generated)",
-  "status": "instrumentation-active-with-one-upstream-test-failure",
-  "failing_case": "kasan_strings",
-  "interpretation": "KASAN generic instrumentation is active and detects intentional invalid accesses in the KUnit suite. The suite is not fully clean: 62 passed, 13 skipped, and kasan_strings failed. This is recorded as a testing-infrastructure defect/incompatibility requiring investigation, not as a pass.",
+  "evidence_log": "data/validation/kasan/strscpy-fix.txt",
+  "status": "instrumentation-active-and-kunit-suite-clean-after-project-fix",
+  "interpretation": "KASAN generic instrumentation is active and detects intentional invalid accesses in the KUnit suite. The initial run failed kasan_strings because x86 load_unaligned_zeropad() uses inline assembly invisible to compiler KASAN instrumentation; after the project added an explicit first-byte KASAN check in sized_strscpy(), the same QEMU suite passed 63/63 executable cases with 13 upstream/config skips and zero failures.",
   "limitations": [
     "x86_64 QEMU only",
     "generic outline instrumentation only",
     "does not establish that Rust kernel code is KASAN-instrumented",
-    "intentional KASAN-failure tests produce expected BUG/WARNING reports in the boot log"
-  ]
+    "intentional KASAN-failure tests produce expected BUG/WARNING reports in the boot log",
+    "13 skips remain configuration/upstream skips rather than executed cases"
+  ],
+  "fixed_case": "kasan_strings",
+  "fix_patch": "kernel-integration/fixes/0005-kasan-strscpy-first-byte-check.patch"
 }

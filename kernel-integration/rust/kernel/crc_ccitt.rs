@@ -4,8 +4,8 @@
 //!
 //! Behavioural reference: upstream `lib/crc/crc-ccitt.c`. The Rust API accepts slices,
 //! eliminating the raw pointer/length mismatch class present in the C interface. This module
-//! does not itself export the upstream C symbol name; when the migration option is enabled,
-//! the upstream C compatibility shim delegates that symbol to the Rust implementation.
+//! does not itself export the upstream C symbol name; the upstream C compatibility shim
+//! unconditionally delegates that symbol to the Rust implementation.
 
 use macros::{export, kunit_tests};
 
@@ -44,6 +44,20 @@ pub fn crc_ccitt(mut crc: u16, data: &[u8]) -> u16 {
         crc = (crc >> 8) ^ CRC_CCITT_TABLE[((crc as u8) ^ byte) as usize];
     }
     crc
+}
+
+/// Calculate a CRC-CCITT byte step.
+pub fn crc_ccitt_byte(crc: u16, byte: u8) -> u16 {
+    (crc >> 8) ^ CRC_CCITT_TABLE[((crc as u8) ^ byte) as usize]
+}
+
+/// Calculate a CRC-CCITT byte step through the C ABI migration boundary.
+///
+/// This function has no pointer inputs and therefore no additional memory-safety contract
+/// beyond the upstream C ABI.
+#[export]
+pub extern "C" fn rust_crc_ccitt_byte(crc: u16, data: u8) -> u16 {
+    crc_ccitt_byte(crc, data)
 }
 
 /// Calculate or continue a CRC-CCITT through the C ABI migration boundary.

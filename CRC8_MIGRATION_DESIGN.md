@@ -60,4 +60,4 @@ Retain the upstream C implementation until the Rust implementation passes the va
 
 ## Implementation status update
 
-The compatibility-shim design is now implemented by `kernel-integration/migrations/0001-crc8-c-abi-rust.patch`. With `CONFIG_RUST_CRC8_ABI=y`, upstream C ABI symbols dispatch to safe Rust implementations. QEMU/KUnit validation passed both MSB and LSB CRC8 tests through the public C ABI; see `data/validation/crc8/rust-abi.txt`. Remaining gates are performance benchmarking, broader consumer validation, clean-cache reproducibility, and eventual subsystem expansion.
+The compatibility-shim design is implemented by `kernel-integration/migrations/0001-rust-only-crc-gcd-migration.patch`. Upstream C ABI symbols unconditionally dispatch to safe Rust implementations; there is no config-selected C fallback for migrated routines. QEMU/KUnit validation passed all migrated public-C-ABI CRC cases in the consolidated end-to-end gate; see `data/validation/rust-only-migration.txt`. Remaining gates are broader consumer validation, clean-cache reproducibility, and eventual subsystem expansion.

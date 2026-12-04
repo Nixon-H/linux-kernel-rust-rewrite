@@ -2626,16 +2626,1328 @@
       "title": "WARNING in jfs_rmdir (2)",
       "triage_priority": "medium",
       "url": "https://syzkaller.appspot.com/bug?extid=9c3df8acb6283d0cf12d"
+    },
+    {
+      "category": "null_dereference",
+      "cause_commit": {
+        "date": "2012-09-17T16:58:19Z",
+        "hash": "b40c2e665cd552eae5fbdbb878bc29a34357668e",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=b40c2e665cd552eae5fbdbb878bc29a34357668e",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "fs/jfs: TRIM support for JFS Filesystem"
+      },
+      "crashes": [
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=178024ff980000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=17519ebd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=d16c0eae9c338e3c",
+          "kernel-source-commit": "c44104f3642da720164042623e4832836aefdd8e",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "625aa117f7f2912f70c980e0bdcb8e049694fa58",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/625aa117f7f2912f70c980e0bdcb8e049694fa58",
+          "title": "general protection fault in dbDiscardAG"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1717bcd5580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=d16c0eae9c338e3c",
+          "kernel-source-commit": "65e4fd942f72a9dba0e4e257290c4fa1aa756854",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "625aa117f7f2912f70c980e0bdcb8e049694fa58",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/625aa117f7f2912f70c980e0bdcb8e049694fa58",
+          "title": "general protection fault in dbDiscardAG"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1474025e580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=718e346eb0b8f38",
+          "kernel-source-commit": "aa98230e410f0ed212b6788c46b1e4d49e0ff7ca",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "f281d9d2a0a73c5fd2e5433a7fe82d32390a12d4",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/f281d9d2a0a73c5fd2e5433a7fe82d32390a12d4",
+          "title": "general protection fault in dbDiscardAG"
+        }
+      ],
+      "dashboard_id": "ed17357d47ec51a74eeed2b49cc6f2ad1f70b5af",
+      "dashboard_status": "upstream: reported C repro on 2026/11/21 15:20",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6b01b6cc.44b41460.34b83f.000e.GAE@google.com"
+      ],
+      "first_crash": "2026-09-26T01:31:28.6531Z",
+      "fix_commits": [],
+      "has_c_reproducer": true,
+      "has_syz_reproducer": false,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "65e4fd942f72a9dba0e4e257290c4fa1aa756854",
+        "aa98230e410f0ed212b6788c46b1e4d49e0ff7ca",
+        "c44104f3642da720164042623e4832836aefdd8e"
+      ],
+      "last_crash": "2026-11-21T15:20:20.585236Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "unknown",
+      "title": "general protection fault in dbDiscardAG (2)",
+      "triage_priority": "high",
+      "url": "https://syzkaller.appspot.com/bug?extid=29eda1328acf6cf2dbfb"
+    },
+    {
+      "category": "data_race",
+      "cause_commit": {
+        "date": "2019-12-08T23:27:34Z",
+        "hash": "e7096c131e5161fa3b8e52a650d7719d2857adfd",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=e7096c131e5161fa3b8e52a650d7719d2857adfd",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "net: WireGuard secure network tunnel"
+      },
+      "crashes": [
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=16ebed03580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=12de098a40e11adc",
+          "kernel-source-commit": "d06ce6f1eb5eeffd4ebcfde345dc34a98131d106",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "84897ebe8b91d8e255be884ec22a10962ea8e90d",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/84897ebe8b91d8e255be884ec22a10962ea8e90d",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=110ee553580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=12de098a40e11adc",
+          "kernel-source-commit": "d06ce6f1eb5eeffd4ebcfde345dc34a98131d106",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "685b099a1a9ca9e91c1d395d4e04286df9d19d4b",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/685b099a1a9ca9e91c1d395d4e04286df9d19d4b",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=13774553580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=12de098a40e11adc",
+          "kernel-source-commit": "d06ce6f1eb5eeffd4ebcfde345dc34a98131d106",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "685b099a1a9ca9e91c1d395d4e04286df9d19d4b",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/685b099a1a9ca9e91c1d395d4e04286df9d19d4b",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=10399611580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=12de098a40e11adc",
+          "kernel-source-commit": "0810bd27d7bbccb4f579f1fbb1afc98687c4c7c3",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "35891725866465c876dd39433a3a1c518ad44109",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/35891725866465c876dd39433a3a1c518ad44109",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=110dc5d9580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=12de098a40e11adc",
+          "kernel-source-commit": "693c2e04e3f1d4c59af236e1211b7b8cb165a790",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "35891725866465c876dd39433a3a1c518ad44109",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/35891725866465c876dd39433a3a1c518ad44109",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=13f323bd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=12de098a40e11adc",
+          "kernel-source-commit": "19cc08c1a6a650f8e54c0461ff198be6448f425d",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "a6d1ba3a12a51d37ade6525bb78d6a3706df3c63",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/a6d1ba3a12a51d37ade6525bb78d6a3706df3c63",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=13b223bd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=12de098a40e11adc",
+          "kernel-source-commit": "fe6ff8d5d675c01793b9f051d16055dd4aa75244",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "ba8e13b2d266e8bce0eff779c6ad687382c577d2",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/ba8e13b2d266e8bce0eff779c6ad687382c577d2",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=163d33bd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=12de098a40e11adc",
+          "kernel-source-commit": "fe6ff8d5d675c01793b9f051d16055dd4aa75244",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=115d98cd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=12de098a40e11adc",
+          "kernel-source-commit": "ca20d5a011d35fc25e328fe31ac47f7aae557c5a",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=14c14d4d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=12de098a40e11adc",
+          "kernel-source-commit": "946d9ed1aa021d572467a1cdcdc2991f89b788a1",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=173f48e9580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=12de098a40e11adc",
+          "kernel-source-commit": "946d9ed1aa021d572467a1cdcdc2991f89b788a1",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=121b49d9580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=278394473cec0807",
+          "kernel-source-commit": "7cd8495c0f16275c4f9abe1cef09a7b5fcd6d046",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=148ea903580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=278394473cec0807",
+          "kernel-source-commit": "7cd8495c0f16275c4f9abe1cef09a7b5fcd6d046",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=123661bd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=dc99102739636b09",
+          "kernel-source-commit": "822ba3a89c7896b26e4beb70e2ebffb881924dfe",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=143e8d4d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=dc99102739636b09",
+          "kernel-source-commit": "822ba3a89c7896b26e4beb70e2ebffb881924dfe",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=139a7fed580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=dc99102739636b09",
+          "kernel-source-commit": "822ba3a89c7896b26e4beb70e2ebffb881924dfe",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "bff1a522a0cd7dc24f814e754828a040486db5cf",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/bff1a522a0cd7dc24f814e754828a040486db5cf",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=16fdd985580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=dc99102739636b09",
+          "kernel-source-commit": "822ba3a89c7896b26e4beb70e2ebffb881924dfe",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "bff1a522a0cd7dc24f814e754828a040486db5cf",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/bff1a522a0cd7dc24f814e754828a040486db5cf",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=112abe03580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=dc99102739636b09",
+          "kernel-source-commit": "9437ee8b6cf607e883b36e44bd755968daaebd48",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "bff1a522a0cd7dc24f814e754828a040486db5cf",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/bff1a522a0cd7dc24f814e754828a040486db5cf",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1684be03580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=dc99102739636b09",
+          "kernel-source-commit": "9437ee8b6cf607e883b36e44bd755968daaebd48",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "f1f6b8bfc3c45aa07a459fb69b443fd18b6472ad",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/f1f6b8bfc3c45aa07a459fb69b443fd18b6472ad",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=17607865580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=dc99102739636b09",
+          "kernel-source-commit": "25faec9ce61c01fb45abf812a222c5b43c3cd5c5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "1c78e8c08626ff6600cbf5cde3e88942b565543d",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/1c78e8c08626ff6600cbf5cde3e88942b565543d",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=16c411bd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=dc99102739636b09",
+          "kernel-source-commit": "ebb7a8dc1e74c705daffe11c2faf38ec2628f838",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "9a575fe511f5d38ab3d9b6977ffabb567c3927f0",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/9a575fe511f5d38ab3d9b6977ffabb567c3927f0",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=128c9b09580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=dc99102739636b09",
+          "kernel-source-commit": "4dce97c6c265544342e716e62fd24bbb232590c5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "01ff072a602c88b4dacfd533bb78d0649b4cf739",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/01ff072a602c88b4dacfd533bb78d0649b4cf739",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=103bf363580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=dc99102739636b09",
+          "kernel-source-commit": "4dce97c6c265544342e716e62fd24bbb232590c5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "01ff072a602c88b4dacfd533bb78d0649b4cf739",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/01ff072a602c88b4dacfd533bb78d0649b4cf739",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1013434d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "8d7fe9885c62fc9a95bf55d9db244d9672a8aadc",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "bda6e3c6bae1fb483bfe2bb515d3d2b70b5bfd63",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/bda6e3c6bae1fb483bfe2bb515d3d2b70b5bfd63",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1485a153580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "8d7fe9885c62fc9a95bf55d9db244d9672a8aadc",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "50451a16c81bc3a8eb76d5eac2368edcc134705e",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/50451a16c81bc3a8eb76d5eac2368edcc134705e",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=15657ebd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "8d7fe9885c62fc9a95bf55d9db244d9672a8aadc",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "50451a16c81bc3a8eb76d5eac2368edcc134705e",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/50451a16c81bc3a8eb76d5eac2368edcc134705e",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=11149c03580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "8d7fe9885c62fc9a95bf55d9db244d9672a8aadc",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1437eb09580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "8d7fe9885c62fc9a95bf55d9db244d9672a8aadc",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=142314ff980000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "b6a9fa34ce4187cb69d3c588a4bbffc31ce5db8f",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=127efcd5580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "b6a9fa34ce4187cb69d3c588a4bbffc31ce5db8f",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=13b258e9580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "b6a9fa34ce4187cb69d3c588a4bbffc31ce5db8f",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=12b07363580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "4843f6873f7c4835e62f2c73ba0fd538e57a2f22",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=161e9cd5580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "f802b6558eb81bd5888d761a0cdc8afe5fd8c941",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=17bf834d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "c44104f3642da720164042623e4832836aefdd8e",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=126b1bbe580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "c44104f3642da720164042623e4832836aefdd8e",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=17584b63580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "d0f871bfb831705d9f55479f5b2b40f636ea7b16",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=161281d9580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "65e4fd942f72a9dba0e4e257290c4fa1aa756854",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "625aa117f7f2912f70c980e0bdcb8e049694fa58",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/625aa117f7f2912f70c980e0bdcb8e049694fa58",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1763e86d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "8dac6df92a2e66e2098bbc69061964cfe7e8375b",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "229865fb1c9c77bd0264d42ed951c6309a0a9af0",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/229865fb1c9c77bd0264d42ed951c6309a0a9af0",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=15e3c2bd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "8dac6df92a2e66e2098bbc69061964cfe7e8375b",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "229865fb1c9c77bd0264d42ed951c6309a0a9af0",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/229865fb1c9c77bd0264d42ed951c6309a0a9af0",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=12b99cb5580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "4405c18c95d2d0f99f6c581ef0ee8591a1aa6ccd",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "f138241c5abfcc609aa5e21b23ab14c80d3019e4",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/f138241c5abfcc609aa5e21b23ab14c80d3019e4",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=128d38bd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "4405c18c95d2d0f99f6c581ef0ee8591a1aa6ccd",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "f138241c5abfcc609aa5e21b23ab14c80d3019e4",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/f138241c5abfcc609aa5e21b23ab14c80d3019e4",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=111c5e85580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "4405c18c95d2d0f99f6c581ef0ee8591a1aa6ccd",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "2006bdcccf565ba62831cd5ed157109e10f843a5",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/2006bdcccf565ba62831cd5ed157109e10f843a5",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=16345e85580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=1c70adb69e647dcc",
+          "kernel-source-commit": "20eef29b7c8465ac98d7dd6d6f2ac07a8d8056ca",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "2006bdcccf565ba62831cd5ed157109e10f843a5",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/2006bdcccf565ba62831cd5ed157109e10f843a5",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=12345e85580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=1c70adb69e647dcc",
+          "kernel-source-commit": "20eef29b7c8465ac98d7dd6d6f2ac07a8d8056ca",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "2006bdcccf565ba62831cd5ed157109e10f843a5",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/2006bdcccf565ba62831cd5ed157109e10f843a5",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1192e803580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=1c70adb69e647dcc",
+          "kernel-source-commit": "20eef29b7c8465ac98d7dd6d6f2ac07a8d8056ca",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "eb4895d7006a051d169550ad00eabea960f60a1a",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/eb4895d7006a051d169550ad00eabea960f60a1a",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1496be4d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=1c70adb69e647dcc",
+          "kernel-source-commit": "63fdb511c27afcebce797e3db580b3534ddfa639",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "122f94d568bbfc505975d065965457fe64c6e942",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/122f94d568bbfc505975d065965457fe64c6e942",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=12e56803580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=b949a9d3c1d44ceb",
+          "kernel-source-commit": "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "122f94d568bbfc505975d065965457fe64c6e942",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/122f94d568bbfc505975d065965457fe64c6e942",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1228373d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=b949a9d3c1d44ceb",
+          "kernel-source-commit": "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "122f94d568bbfc505975d065965457fe64c6e942",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/122f94d568bbfc505975d065965457fe64c6e942",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1174ddbe580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=b949a9d3c1d44ceb",
+          "kernel-source-commit": "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "43af6cac2363bf3ac96810913aa1db88141acfe7",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/43af6cac2363bf3ac96810913aa1db88141acfe7",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=177b0411580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=b949a9d3c1d44ceb",
+          "kernel-source-commit": "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "a3e64cfc0d091fba81397847a5ab9790a4a944ca",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/a3e64cfc0d091fba81397847a5ab9790a4a944ca",
+          "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker"
+        }
+      ],
+      "dashboard_id": "14187383f0af259661f4d6de76960401ba2982f1",
+      "dashboard_status": "upstream: reported on 2026/11/21 14:48",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6b01af50.44b41460.34b83f.000c.GAE@google.com"
+      ],
+      "first_crash": "2026-11-17T02:18:40.744817Z",
+      "fix_commits": [],
+      "has_c_reproducer": false,
+      "has_syz_reproducer": false,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "0810bd27d7bbccb4f579f1fbb1afc98687c4c7c3",
+        "19cc08c1a6a650f8e54c0461ff198be6448f425d",
+        "20eef29b7c8465ac98d7dd6d6f2ac07a8d8056ca",
+        "25faec9ce61c01fb45abf812a222c5b43c3cd5c5",
+        "4405c18c95d2d0f99f6c581ef0ee8591a1aa6ccd",
+        "4843f6873f7c4835e62f2c73ba0fd538e57a2f22",
+        "4dce97c6c265544342e716e62fd24bbb232590c5",
+        "63fdb511c27afcebce797e3db580b3534ddfa639",
+        "65e4fd942f72a9dba0e4e257290c4fa1aa756854",
+        "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+        "693c2e04e3f1d4c59af236e1211b7b8cb165a790",
+        "7cd8495c0f16275c4f9abe1cef09a7b5fcd6d046",
+        "822ba3a89c7896b26e4beb70e2ebffb881924dfe",
+        "8d7fe9885c62fc9a95bf55d9db244d9672a8aadc",
+        "8dac6df92a2e66e2098bbc69061964cfe7e8375b",
+        "9437ee8b6cf607e883b36e44bd755968daaebd48",
+        "946d9ed1aa021d572467a1cdcdc2991f89b788a1",
+        "b6a9fa34ce4187cb69d3c588a4bbffc31ce5db8f",
+        "c44104f3642da720164042623e4832836aefdd8e",
+        "ca20d5a011d35fc25e328fe31ac47f7aae557c5a",
+        "d06ce6f1eb5eeffd4ebcfde345dc34a98131d106",
+        "d0f871bfb831705d9f55479f5b2b40f636ea7b16",
+        "ebb7a8dc1e74c705daffe11c2faf38ec2628f838",
+        "f802b6558eb81bd5888d761a0cdc8afe5fd8c941",
+        "fe6ff8d5d675c01793b9f051d16055dd4aa75244"
+      ],
+      "last_crash": "2026-12-03T17:31:38.890556Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "unknown",
+      "title": "KCSAN: data-race in wg_index_hashtable_lookup / wg_packet_decrypt_worker",
+      "triage_priority": "low",
+      "url": "https://syzkaller.appspot.com/bug?extid=434045ea68296f3f0219"
+    },
+    {
+      "category": "uncategorised",
+      "cause_commit": {
+        "date": "2018-07-10T09:27:20Z",
+        "hash": "8fcc4b5923af5de58b80b53a069453b135693304",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=8fcc4b5923af5de58b80b53a069453b135693304",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "kvm: nVMX: Introduce KVM_CAP_NESTED_STATE"
+      },
+      "crashes": [
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=17839409580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=16372a4e580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=1cf189394a856f11",
+          "kernel-source-commit": "7475ea8b58616b33c04afb976cf0fbaad9dd63fb",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "repro-opts": "{\"procs\":1,\"slowdown\":1,\"sandbox\":\"\",\"sandbox_arg\":0,\"close_fds\":false,\"callcomments\":true}",
+          "syz-reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=1360d4d9580000",
+          "syzkaller-commit": "bf7e170594b9158d7bccc99bccc383b3f23f2bbf",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/bf7e170594b9158d7bccc99bccc383b3f23f2bbf",
+          "title": "WARNING in __nested_vmx_vmexit"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=12b998cd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=d101084bd46d029c",
+          "kernel-source-commit": "4f069ab1ec243e6b60dc438772905855c60774e8",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "title": "WARNING in __nested_vmx_vmexit"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=142cbbbe580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=d101084bd46d029c",
+          "kernel-source-commit": "4f069ab1ec243e6b60dc438772905855c60774e8",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "title": "WARNING in __nested_vmx_vmexit"
+        }
+      ],
+      "dashboard_id": "c90d4404405322428b11a2f51b02f6efffe2fa1f",
+      "dashboard_status": "upstream: reported C repro on 2026/11/19 22:07",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6aff732e.d9dac7f4.1ece0.0000.GAE@google.com"
+      ],
+      "first_crash": "2026-11-09T21:16:01.553098Z",
+      "fix_commits": [],
+      "has_c_reproducer": true,
+      "has_syz_reproducer": true,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "4f069ab1ec243e6b60dc438772905855c60774e8",
+        "7475ea8b58616b33c04afb976cf0fbaad9dd63fb"
+      ],
+      "last_crash": "2026-11-29T16:48:25.829961Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "unknown",
+      "title": "WARNING in __nested_vmx_vmexit",
+      "triage_priority": "medium",
+      "url": "https://syzkaller.appspot.com/bug?extid=483ee9b97423483ca602"
+    },
+    {
+      "category": "data_race",
+      "cause_commit": null,
+      "crashes": [
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1089e44d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=b949a9d3c1d44ceb",
+          "kernel-source-commit": "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "a3e64cfc0d091fba81397847a5ab9790a4a944ca",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/a3e64cfc0d091fba81397847a5ab9790a4a944ca",
+          "title": "KCSAN: data-race in fpu_flush_thread / skb_copy_bits"
+        }
+      ],
+      "dashboard_id": "d99dd08d8c38d4ab39071bfde44c4c44f433d361",
+      "dashboard_status": "upstream: reported on 2026/11/19 20:26",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6aff5b8e.4ea6388a.d0c9.0001.GAE@google.com"
+      ],
+      "first_crash": "2026-11-17T06:24:21.225399Z",
+      "fix_commits": [],
+      "has_c_reproducer": false,
+      "has_syz_reproducer": false,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4"
+      ],
+      "last_crash": "2026-11-17T06:24:21.273497Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "unknown",
+      "title": "KCSAN: data-race in fpu_flush_thread / skb_copy_bits",
+      "triage_priority": "low",
+      "url": "https://syzkaller.appspot.com/bug?extid=b07ec23d35be305855be"
+    },
+    {
+      "category": "data_race",
+      "cause_commit": null,
+      "crashes": [
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=16c6c909580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=b949a9d3c1d44ceb",
+          "kernel-source-commit": "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "122f94d568bbfc505975d065965457fe64c6e942",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/122f94d568bbfc505975d065965457fe64c6e942",
+          "title": "KCSAN: data-race in __perf_event_overflow / perf_pending_task"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1455e44d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=b949a9d3c1d44ceb",
+          "kernel-source-commit": "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "43af6cac2363bf3ac96810913aa1db88141acfe7",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/43af6cac2363bf3ac96810913aa1db88141acfe7",
+          "title": "KCSAN: data-race in __perf_event_overflow / perf_pending_task"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=128c38bc580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=b949a9d3c1d44ceb",
+          "kernel-source-commit": "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "a3e64cfc0d091fba81397847a5ab9790a4a944ca",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/a3e64cfc0d091fba81397847a5ab9790a4a944ca",
+          "title": "KCSAN: data-race in __perf_event_overflow / perf_pending_task"
+        }
+      ],
+      "dashboard_id": "84d4531f55fa865c0295c9d7102b33fe3cda643e",
+      "dashboard_status": "upstream: reported on 2026/11/19 10:54",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6afed56c.c909bf2b.1e1a73.0000.GAE@google.com"
+      ],
+      "first_crash": "2026-11-17T02:05:34.44053Z",
+      "fix_commits": [],
+      "has_c_reproducer": false,
+      "has_syz_reproducer": false,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4"
+      ],
+      "last_crash": "2026-11-17T17:23:23.992934Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "unknown",
+      "title": "KCSAN: data-race in __perf_event_overflow / perf_pending_task",
+      "triage_priority": "low",
+      "url": "https://syzkaller.appspot.com/bug?extid=a480b581a0bf5f5e8b0d"
+    },
+    {
+      "category": "data_race",
+      "cause_commit": null,
+      "crashes": [
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1124fad9580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=b949a9d3c1d44ceb",
+          "kernel-source-commit": "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "122f94d568bbfc505975d065965457fe64c6e942",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/122f94d568bbfc505975d065965457fe64c6e942",
+          "title": "KCSAN: data-race in 0x0 / fpu_flush_thread"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=14a30f3d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=b949a9d3c1d44ceb",
+          "kernel-source-commit": "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "43af6cac2363bf3ac96810913aa1db88141acfe7",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/43af6cac2363bf3ac96810913aa1db88141acfe7",
+          "title": "KCSAN: data-race in 0x0 / fpu_flush_thread"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=11e95755580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=b949a9d3c1d44ceb",
+          "kernel-source-commit": "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "43af6cac2363bf3ac96810913aa1db88141acfe7",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/43af6cac2363bf3ac96810913aa1db88141acfe7",
+          "title": "KCSAN: data-race in 0x0 / fpu_flush_thread"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1017bbed580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=b949a9d3c1d44ceb",
+          "kernel-source-commit": "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "43af6cac2363bf3ac96810913aa1db88141acfe7",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/43af6cac2363bf3ac96810913aa1db88141acfe7",
+          "title": "KCSAN: data-race in 0x0 / fpu_flush_thread"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=162bd73d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=b949a9d3c1d44ceb",
+          "kernel-source-commit": "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "43af6cac2363bf3ac96810913aa1db88141acfe7",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/43af6cac2363bf3ac96810913aa1db88141acfe7",
+          "title": "KCSAN: data-race in 0x0 / fpu_flush_thread"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=17e435a1580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=b949a9d3c1d44ceb",
+          "kernel-source-commit": "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "43af6cac2363bf3ac96810913aa1db88141acfe7",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/43af6cac2363bf3ac96810913aa1db88141acfe7",
+          "title": "KCSAN: data-race in 0x0 / fpu_flush_thread"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=14681755580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=b949a9d3c1d44ceb",
+          "kernel-source-commit": "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "a3e64cfc0d091fba81397847a5ab9790a4a944ca",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/a3e64cfc0d091fba81397847a5ab9790a4a944ca",
+          "title": "KCSAN: data-race in 0x0 / fpu_flush_thread"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=142fdbfd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=b949a9d3c1d44ceb",
+          "kernel-source-commit": "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "a3e64cfc0d091fba81397847a5ab9790a4a944ca",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/a3e64cfc0d091fba81397847a5ab9790a4a944ca",
+          "title": "KCSAN: data-race in 0x0 / fpu_flush_thread"
+        }
+      ],
+      "dashboard_id": "78d13f789ffd356ee3aa858714042351e1c580e7",
+      "dashboard_status": "upstream: reported on 2026/11/19 03:42",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6afe7022.48d76eb4.4b11.0000.GAE@google.com"
+      ],
+      "first_crash": "2026-11-17T03:22:42.586296Z",
+      "fix_commits": [],
+      "has_c_reproducer": false,
+      "has_syz_reproducer": false,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4"
+      ],
+      "last_crash": "2026-11-17T20:52:21.950247Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "unknown",
+      "title": "KCSAN: data-race in 0x0 / fpu_flush_thread",
+      "triage_priority": "low",
+      "url": "https://syzkaller.appspot.com/bug?extid=58cbd7974a103b8b8916"
+    },
+    {
+      "category": "data_race",
+      "cause_commit": null,
+      "crashes": [
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=129c4f69580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=b949a9d3c1d44ceb",
+          "kernel-source-commit": "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "a3e64cfc0d091fba81397847a5ab9790a4a944ca",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/a3e64cfc0d091fba81397847a5ab9790a4a944ca",
+          "title": "KCSAN: data-race in __seccomp_filter / bpf_sk_storage_free"
+        }
+      ],
+      "dashboard_id": "72a1d1dd9e35c5b793dd8adbd3445821d6d9e276",
+      "dashboard_status": "upstream: reported on 2026/11/19 02:53",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6afe64b1.92f98041.20636d.0000.GAE@google.com"
+      ],
+      "first_crash": "2026-11-17T02:13:07.143761Z",
+      "fix_commits": [],
+      "has_c_reproducer": false,
+      "has_syz_reproducer": false,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4"
+      ],
+      "last_crash": "2026-11-17T02:13:07.188014Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "security",
+      "title": "KCSAN: data-race in __seccomp_filter / bpf_sk_storage_free",
+      "triage_priority": "low",
+      "url": "https://syzkaller.appspot.com/bug?extid=dbe9d09c93ae0bb86ae1"
+    },
+    {
+      "category": "deadlock",
+      "cause_commit": null,
+      "crashes": [
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1460c3a1580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=8fbc480f13a2deb8",
+          "kernel-source-commit": "6ff4c5942a301675eb12e5b49d53a81e604624a1",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/davem/net-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "122f94d568bbfc505975d065965457fe64c6e942",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/122f94d568bbfc505975d065965457fe64c6e942",
+          "title": "possible deadlock in dump_user_range"
+        }
+      ],
+      "dashboard_id": "0d1130ea119b881ebb74925a3ad753aeb28584ac",
+      "dashboard_status": "upstream: reported on 2026/11/19 01:53",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6afe56aa.a11fe2ad.1b4426.0013.GAE@google.com"
+      ],
+      "first_crash": "2026-11-18T01:52:57.472247Z",
+      "fix_commits": [],
+      "has_c_reproducer": false,
+      "has_syz_reproducer": false,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "6ff4c5942a301675eb12e5b49d53a81e604624a1"
+      ],
+      "last_crash": "2026-11-18T01:52:57.532266Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "unknown",
+      "title": "possible deadlock in dump_user_range (2)",
+      "triage_priority": "low",
+      "url": "https://syzkaller.appspot.com/bug?extid=2c7890e1b866abfd5b29"
+    },
+    {
+      "category": "data_race",
+      "cause_commit": null,
+      "crashes": [
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=16be594d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=b949a9d3c1d44ceb",
+          "kernel-source-commit": "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "122f94d568bbfc505975d065965457fe64c6e942",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/122f94d568bbfc505975d065965457fe64c6e942",
+          "title": "KCSAN: data-race in bpf_map_update_value / bpf_sk_storage_free"
+        }
+      ],
+      "dashboard_id": "6bd2e2392079c10d17ff13bdb3bf04fb016bb1bf",
+      "dashboard_status": "upstream: reported on 2026/11/19 01:15",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6afe4dbf.a11fe2ad.1b4426.0011.GAE@google.com"
+      ],
+      "first_crash": "2026-11-17T17:20:00.960766Z",
+      "fix_commits": [],
+      "has_c_reproducer": false,
+      "has_syz_reproducer": false,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4"
+      ],
+      "last_crash": "2026-11-17T17:20:01.019436Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "unknown",
+      "title": "KCSAN: data-race in bpf_map_update_value / bpf_sk_storage_free",
+      "triage_priority": "low",
+      "url": "https://syzkaller.appspot.com/bug?extid=30dc80192107a6515bb5"
+    },
+    {
+      "category": "deadlock",
+      "cause_commit": {
+        "date": "2024-11-07T11:47:04Z",
+        "hash": "8a5b38c3fd709e8acd2bfdedf66c25e6af759576",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/gregkh/usb.git/commit/?id=8a5b38c3fd709e8acd2bfdedf66c25e6af759576",
+        "repo": "https://git.kernel.org/pub/scm/linux/kernel/git/gregkh/usb.git",
+        "title": "HID: hid-sensor-hub: don't use stale platform-data on remove"
+      },
+      "crashes": [
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=12ea7c65580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=10ea7c65580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=d07b2352498f5906",
+          "kernel-source-commit": "d06ce6f1eb5eeffd4ebcfde345dc34a98131d106",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "repro-opts": "{\"threaded\":true,\"procs\":1,\"slowdown\":1,\"sandbox\":\"none\",\"sandbox_arg\":0,\"close_fds\":false,\"wifi\":true,\"sysctl\":true,\"segv\":true,\"callcomments\":true}",
+          "syz-reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=14ea7c65580000",
+          "syzkaller-commit": "84897ebe8b91d8e255be884ec22a10962ea8e90d",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/84897ebe8b91d8e255be884ec22a10962ea8e90d",
+          "title": "possible deadlock in sensor_hub_raw_event"
+        },
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=115f76b5580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=13c62c65580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=d07b2352498f5906",
+          "kernel-source-commit": "693c2e04e3f1d4c59af236e1211b7b8cb165a790",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "repro-opts": "{\"threaded\":true,\"procs\":1,\"slowdown\":1,\"sandbox\":\"none\",\"sandbox_arg\":0,\"close_fds\":true,\"wifi\":true,\"sysctl\":true,\"callcomments\":true}",
+          "syz-reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=12866bbd580000",
+          "syzkaller-commit": "35891725866465c876dd39433a3a1c518ad44109",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/35891725866465c876dd39433a3a1c518ad44109",
+          "title": "possible deadlock in sensor_hub_raw_event"
+        },
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=116a38cd580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=166a38cd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=d07b2352498f5906",
+          "kernel-source-commit": "693c2e04e3f1d4c59af236e1211b7b8cb165a790",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "repro-opts": "{\"threaded\":true,\"procs\":1,\"slowdown\":1,\"sandbox\":\"none\",\"sandbox_arg\":0,\"close_fds\":false,\"usb\":true,\"wifi\":true,\"ieee802154\":true,\"sysctl\":true,\"swap\":true,\"segv\":true,\"callcomments\":true}",
+          "syz-reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=15261ce9580000",
+          "syzkaller-commit": "35891725866465c876dd39433a3a1c518ad44109",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/35891725866465c876dd39433a3a1c518ad44109",
+          "title": "possible deadlock in sensor_hub_raw_event"
+        },
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=109a04cd580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1026087e580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=d07b2352498f5906",
+          "kernel-source-commit": "693c2e04e3f1d4c59af236e1211b7b8cb165a790",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "repro-opts": "{\"threaded\":true,\"procs\":1,\"slowdown\":1,\"sandbox\":\"none\",\"sandbox_arg\":0,\"close_fds\":false,\"usb\":true,\"wifi\":true,\"ieee802154\":true,\"sysctl\":true,\"tmpdir\":true,\"callcomments\":true}",
+          "syz-reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=15f21ce9580000",
+          "syzkaller-commit": "35891725866465c876dd39433a3a1c518ad44109",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/35891725866465c876dd39433a3a1c518ad44109",
+          "title": "possible deadlock in sensor_hub_raw_event"
+        },
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=14de3bbe580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=144348e9580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=7c4abd1b7420330",
+          "kernel-source-commit": "7cd8495c0f16275c4f9abe1cef09a7b5fcd6d046",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "repro-opts": "{\"threaded\":true,\"procs\":1,\"slowdown\":1,\"sandbox\":\"\",\"sandbox_arg\":0,\"close_fds\":false,\"callcomments\":true}",
+          "syz-reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=10de3bbe580000",
+          "syzkaller-commit": "e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "title": "possible deadlock in sensor_hub_raw_event"
+        },
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=16911153580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=125e81bd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=7c4abd1b7420330",
+          "kernel-source-commit": "7cd8495c0f16275c4f9abe1cef09a7b5fcd6d046",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "repro-opts": "{\"threaded\":true,\"procs\":1,\"slowdown\":1,\"sandbox\":\"\",\"sandbox_arg\":0,\"close_fds\":false,\"callcomments\":true}",
+          "syz-reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=14c39ab5580000",
+          "syzkaller-commit": "e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "title": "possible deadlock in sensor_hub_raw_event"
+        },
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=17c04d4d580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=103e1b4d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=284ed4d28353a6ff",
+          "kernel-source-commit": "822ba3a89c7896b26e4beb70e2ebffb881924dfe",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "repro-opts": "{\"threaded\":true,\"procs\":1,\"slowdown\":1,\"sandbox\":\"\",\"sandbox_arg\":0,\"close_fds\":false,\"callcomments\":true}",
+          "syz-reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=143e1b4d580000",
+          "syzkaller-commit": "e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "title": "possible deadlock in sensor_hub_raw_event"
+        },
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=16f0f865580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=16b99ab5580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=284ed4d28353a6ff",
+          "kernel-source-commit": "822ba3a89c7896b26e4beb70e2ebffb881924dfe",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "repro-opts": "{\"threaded\":true,\"procs\":1,\"slowdown\":1,\"sandbox\":\"\",\"sandbox_arg\":0,\"close_fds\":false,\"callcomments\":true}",
+          "syz-reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=119ddb09580000",
+          "syzkaller-commit": "e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "title": "possible deadlock in sensor_hub_raw_event"
+        },
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=10fd8d4d580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=17bc1b4d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=284ed4d28353a6ff",
+          "kernel-source-commit": "822ba3a89c7896b26e4beb70e2ebffb881924dfe",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "repro-opts": "{\"threaded\":true,\"procs\":1,\"slowdown\":1,\"sandbox\":\"\",\"sandbox_arg\":0,\"close_fds\":false,\"callcomments\":true}",
+          "syz-reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=1467dbbe580000",
+          "syzkaller-commit": "e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "title": "possible deadlock in sensor_hub_raw_event"
+        },
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=175834d9580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=13be293d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=f9bf69220d319004",
+          "kernel-source-commit": "6628e7d4c6b25c8d18f1345e3a20d21829aae7e4",
+          "kernel-source-git": "https://git.kernel.org/pub/scm/linux/kernel/git/gregkh/usb.git",
+          "repro-opts": "{\"threaded\":true,\"repeat\":true,\"procs\":1,\"slowdown\":1,\"sandbox\":\"\",\"sandbox_arg\":0,\"close_fds\":false,\"callcomments\":true}",
+          "syz-reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=17b1ef35580000",
+          "syzkaller-commit": "819ebe34df0f1cb61a2c97ced41d03285824b6c1",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/819ebe34df0f1cb61a2c97ced41d03285824b6c1",
+          "title": "possible deadlock in sensor_hub_raw_event"
+        },
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=1649c5be580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1147b769580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=f9bf69220d319004",
+          "kernel-source-commit": "6628e7d4c6b25c8d18f1345e3a20d21829aae7e4",
+          "kernel-source-git": "https://git.kernel.org/pub/scm/linux/kernel/git/gregkh/usb.git",
+          "repro-opts": "{\"threaded\":true,\"repeat\":true,\"procs\":1,\"slowdown\":1,\"sandbox\":\"\",\"sandbox_arg\":0,\"close_fds\":false,\"callcomments\":true}",
+          "syz-reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=109d0411580000",
+          "syzkaller-commit": "819ebe34df0f1cb61a2c97ced41d03285824b6c1",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/819ebe34df0f1cb61a2c97ced41d03285824b6c1",
+          "title": "possible deadlock in sensor_hub_raw_event"
+        },
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=1665564d580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=11d41bfd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=f9bf69220d319004",
+          "kernel-source-commit": "6628e7d4c6b25c8d18f1345e3a20d21829aae7e4",
+          "kernel-source-git": "https://git.kernel.org/pub/scm/linux/kernel/git/gregkh/usb.git",
+          "repro-opts": "{\"threaded\":true,\"repeat\":true,\"procs\":1,\"slowdown\":1,\"sandbox\":\"\",\"sandbox_arg\":0,\"close_fds\":false,\"callcomments\":true}",
+          "syz-reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=15d2a9ad580000",
+          "syzkaller-commit": "819ebe34df0f1cb61a2c97ced41d03285824b6c1",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/819ebe34df0f1cb61a2c97ced41d03285824b6c1",
+          "title": "possible deadlock in sensor_hub_raw_event"
+        },
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=15d0e755580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1727ebfd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=f9bf69220d319004",
+          "kernel-source-commit": "6628e7d4c6b25c8d18f1345e3a20d21829aae7e4",
+          "kernel-source-git": "https://git.kernel.org/pub/scm/linux/kernel/git/gregkh/usb.git",
+          "repro-opts": "{\"threaded\":true,\"repeat\":true,\"procs\":1,\"slowdown\":1,\"sandbox\":\"\",\"sandbox_arg\":0,\"close_fds\":false,\"callcomments\":true}",
+          "syz-reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=14544d3d580000",
+          "syzkaller-commit": "819ebe34df0f1cb61a2c97ced41d03285824b6c1",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/819ebe34df0f1cb61a2c97ced41d03285824b6c1",
+          "title": "possible deadlock in sensor_hub_raw_event"
+        },
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=10027da1580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=14b2d5a1580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=f9bf69220d319004",
+          "kernel-source-commit": "6628e7d4c6b25c8d18f1345e3a20d21829aae7e4",
+          "kernel-source-git": "https://git.kernel.org/pub/scm/linux/kernel/git/gregkh/usb.git",
+          "repro-opts": "{\"threaded\":true,\"repeat\":true,\"procs\":1,\"slowdown\":1,\"sandbox\":\"\",\"sandbox_arg\":0,\"close_fds\":false,\"callcomments\":true}",
+          "syz-reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=1636b769580000",
+          "syzkaller-commit": "819ebe34df0f1cb61a2c97ced41d03285824b6c1",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/819ebe34df0f1cb61a2c97ced41d03285824b6c1",
+          "title": "possible deadlock in sensor_hub_raw_event"
+        },
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=15236755580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=16b1ebfd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=f9bf69220d319004",
+          "kernel-source-commit": "6628e7d4c6b25c8d18f1345e3a20d21829aae7e4",
+          "kernel-source-git": "https://git.kernel.org/pub/scm/linux/kernel/git/gregkh/usb.git",
+          "repro-opts": "{\"threaded\":true,\"repeat\":true,\"procs\":1,\"slowdown\":1,\"sandbox\":\"\",\"sandbox_arg\":0,\"close_fds\":false,\"callcomments\":true}",
+          "syz-reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=13ea5bed580000",
+          "syzkaller-commit": "819ebe34df0f1cb61a2c97ced41d03285824b6c1",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/819ebe34df0f1cb61a2c97ced41d03285824b6c1",
+          "title": "possible deadlock in sensor_hub_raw_event"
+        },
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=16caebfd580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=14caebfd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=f9bf69220d319004",
+          "kernel-source-commit": "6628e7d4c6b25c8d18f1345e3a20d21829aae7e4",
+          "kernel-source-git": "https://git.kernel.org/pub/scm/linux/kernel/git/gregkh/usb.git",
+          "repro-opts": "{\"threaded\":true,\"repeat\":true,\"procs\":1,\"slowdown\":1,\"sandbox\":\"\",\"sandbox_arg\":0,\"close_fds\":false,\"callcomments\":true}",
+          "syz-reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=12caebfd580000",
+          "syzkaller-commit": "819ebe34df0f1cb61a2c97ced41d03285824b6c1",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/819ebe34df0f1cb61a2c97ced41d03285824b6c1",
+          "title": "possible deadlock in sensor_hub_raw_event"
+        },
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=16bc6755580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=12bb964d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=f9bf69220d319004",
+          "kernel-source-commit": "6628e7d4c6b25c8d18f1345e3a20d21829aae7e4",
+          "kernel-source-git": "https://git.kernel.org/pub/scm/linux/kernel/git/gregkh/usb.git",
+          "repro-opts": "{\"threaded\":true,\"repeat\":true,\"procs\":1,\"slowdown\":1,\"sandbox\":\"\",\"sandbox_arg\":0,\"close_fds\":false,\"callcomments\":true}",
+          "syz-reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=16e0ebfd580000",
+          "syzkaller-commit": "819ebe34df0f1cb61a2c97ced41d03285824b6c1",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/819ebe34df0f1cb61a2c97ced41d03285824b6c1",
+          "title": "possible deadlock in sensor_hub_raw_event"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=13e06755580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=f9bf69220d319004",
+          "kernel-source-commit": "6628e7d4c6b25c8d18f1345e3a20d21829aae7e4",
+          "kernel-source-git": "https://git.kernel.org/pub/scm/linux/kernel/git/gregkh/usb.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "819ebe34df0f1cb61a2c97ced41d03285824b6c1",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/819ebe34df0f1cb61a2c97ced41d03285824b6c1",
+          "title": "possible deadlock in sensor_hub_raw_event"
+        }
+      ],
+      "dashboard_id": "c7c429f6851638ece81338f90c5b29ac9c0dea1f",
+      "dashboard_status": "upstream: reported C repro on 2026/11/18 17:23",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6afddf21.a11fe2ad.1b4426.0003.GAE@google.com"
+      ],
+      "first_crash": "2026-11-14T16:42:48.741117Z",
+      "fix_commits": [],
+      "has_c_reproducer": true,
+      "has_syz_reproducer": true,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "6628e7d4c6b25c8d18f1345e3a20d21829aae7e4",
+        "693c2e04e3f1d4c59af236e1211b7b8cb165a790",
+        "7cd8495c0f16275c4f9abe1cef09a7b5fcd6d046",
+        "822ba3a89c7896b26e4beb70e2ebffb881924dfe",
+        "d06ce6f1eb5eeffd4ebcfde345dc34a98131d106"
+      ],
+      "last_crash": "2026-12-04T02:00:31.25578Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "unknown",
+      "title": "possible deadlock in sensor_hub_raw_event",
+      "triage_priority": "high",
+      "url": "https://syzkaller.appspot.com/bug?extid=fb951970a334aaff00ba"
     }
   ],
   "complete": false,
-  "enriched_records": 40,
+  "enriched_records": 50,
   "errors": 0,
-  "generated_at": "2026-12-04T14:06:10.143083+00:00",
+  "generated_at": "2026-12-04T15:26:58.232372+00:00",
   "new_detail_requests": 10,
   "rate_limited": false,
-  "requested_records": 80,
+  "requested_records": 1559,
   "source": "https://syzkaller.appspot.com/upstream?json=1",
-  "with_c_reproducer": 14,
-  "with_syz_reproducer": 9
+  "with_c_reproducer": 17,
+  "with_syz_reproducer": 11
 }

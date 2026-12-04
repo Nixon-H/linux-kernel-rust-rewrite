@@ -1,0 +1,13 @@
+JFS dbDiscardAG unpatched positive-control validation (2026-12-04)
+Runner: JFS_REPRO_SECONDS=25 scripts/run_qemu_jfs_dbdiscard_repro.sh .cache/kernel-build
+Result: qemu_exit=0; jfs_dbdiscard_repro=crash-observed; runner exit 10 is the intentional positive-reproduction signal
+
+Key serialized evidence:
+  JFS_REPRO_START
+  [+] Starting JFS dbDiscardAG reproducer...
+  [    3.631251] loop0: detected capacity change from 0 to 32768
+  [*] Issuing FITRIM ioctl to trigger dbDiscardAG crash...
+  [    3.653186] Oops: Oops: 0002 [#1] SMP NOPTI
+  [    3.656700] RIP: 0010:dbDiscardAG+0x2d4/0x3d0
+  [    3.660469]  jfs_ioc_trim+0x126/0x280
+  [    3.666939] RIP: 0010:dbDiscardAG+0x2d4/0x3d0
