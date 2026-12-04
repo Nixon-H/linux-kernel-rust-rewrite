@@ -51,3 +51,7 @@ The machine-readable target inventory covers 96,093 upstream baseline files in L
 ## 2026-12-04 CRC leaf verification update
 
 Ten upstream leaf-library files now have genuine in-kernel Rust counterparts verified in the narrow recorded scope: `lib/crc/crc4.c`, `lib/crc/crc7.c`, `lib/crc/crc8.c`, `lib/crc/crc16.c`, `lib/crc/crc-ccitt.c`, `lib/crc/crc-itu-t.c`, `lib/math/gcd.c`, `lib/math/lcm.c`, `lib/math/int_pow.c`, and `lib/math/int_sqrt.c`. The upstream inventory contains 96,093 baseline files. 65,930 C/header/assembly implementation files remain `NOT_STARTED`; 496 upstream Rust files are marked outside the project-migration count because they already exist upstream and remain unaudited. No subsystem beyond these leaf libraries is claimed migrated.
+
+## 2026-12-04 fixed-point/rational/reciprocal math verification update
+
+Thirteen upstream leaf-library files now have genuine in-kernel Rust counterparts verified in the narrow recorded scope: the six CRC leaf files plus `lib/math/gcd.c`, `lib/math/lcm.c`, `lib/math/int_pow.c`, `lib/math/int_sqrt.c`, `lib/math/int_log.c`, `lib/math/rational.c`, and `lib/math/reciprocal_div.c`. The migration inventory now records 13 `VERIFIED` rows and 65,927 C/header/assembly implementation files remaining `NOT_STARTED`. This is still leaf-library coverage only; no kernel subsystem migration is claimed.

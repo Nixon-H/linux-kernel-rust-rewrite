@@ -51,3 +51,7 @@ Environment: KVM-backed QEMU, x86-64, one vCPU, 256 MiB memory, Linux 7.3.7 tiny
 | CRC-ITU-T | 459 |
 
 These numbers are not directly comparable to the earlier built-in repeated comparison because module mode/configuration differ. They are evidence of reasonable smoke performance and successful benchmark execution, not proof of superiority or absence of regressions. Raw data: `evidence/crc-family/qemu-rust-crc-leaf-module-bench.log` and `module-validation-summary.json`.
+
+## 2026-12-04 fixed-point math benchmark status
+
+No controlled performance comparison is claimed for `int_log`, `rational`, or `reciprocal_div`. The cloud validation established correctness and export ABI only. These helpers require a dedicated in-kernel microbenchmark with repeated C/Rust configurations before any performance conclusion can be recorded.

@@ -37,3 +37,11 @@ The small `*_export.c` files are export-metadata shims only: they do not impleme
 `kernel-rust/lib/math/gcd.c.rs`, `lcm.c.rs`, `int_pow.c.rs`, and `int_sqrt.c.rs` expose value-only C ABI arithmetic functions. Their exported FFI entry points are `unsafe extern "C"` to satisfy Rust-for-Linux `#[export]` type checking, but they impose no pointer, lifetime, aliasing, ownership, or concurrency requirements. Arithmetic implementations are safe Rust; `lcm` contains one documented unsafe call to the exported `gcd` FFI symbol solely because cross-object C ABI calls are unsafe at the Rust boundary. Unsigned overflow behavior is deliberately wrapping where the historical C ABI wraps.
 
 `gcd_export.c` also retains `DEFINE_STATIC_KEY_TRUE(efficient_ffs_key)` for architecture compatibility. As with CRC, the export shims provide metadata/ABI compatibility only and do not implement arithmetic logic.
+
+## 2026-12-04 fixed-point/rational/reciprocal math boundaries
+
+`kernel-rust/lib/math/int_log.c.rs` exposes two value-only C ABI functions. The lookup/interpolation implementation is safe Rust and has no pointer, ownership, aliasing, or concurrency requirements. Zero input remains outside the upstream API contract; the numerical zero result is preserved but the C `WARN_ON` diagnostic is not reproduced.
+
+`kernel-rust/lib/math/reciprocal_div.c.rs` exposes two value/struct-return C ABI functions using the exact bindgen-generated structure types. Arithmetic is safe Rust. There is no pointer dereference. Invalid zero divisors and unsupported advanced-division inputs return zero-initialized control values deterministically rather than causing divide/shift faults; valid-caller behavior is unchanged.
+
+`kernel-rust/lib/math/rational.c.rs` keeps unsafe code confined to two writes through caller-provided output pointers. The continued-fraction algorithm itself is safe Rust. The safety comment records the inherited validity and non-aliasing requirements. Null output pointers are invalid callers and are treated as a no-op instead of being dereferenced. Arithmetic that can overflow in C uses explicit wrapping operations so behavior does not depend on `CONFIG_RUST_OVERFLOW_CHECKS`.

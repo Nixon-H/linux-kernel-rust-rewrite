@@ -26,3 +26,7 @@ For `crc4`, `crc7`, `crc8`, `crc16`, `crc-ccitt`, and `crc-itu-t`, the historica
 ## Non-x86 portability assessment, 2026-12-04
 
 The host has `aarch64-linux-gnu-gcc` and the `aarch64-unknown-linux-gnu` Rust target installed, so aarch64 compile validation is potentially feasible. It is currently blocked in practice by two constraints: only about 969 MiB of disk remains, insufficient for another kernel build tree, and no `qemu-system-aarch64` executable is installed for runtime validation. No non-x86 build or runtime result is claimed.
+
+## Math fixed-point/rational/reciprocal ABI evidence, 2026-12-04
+
+`intlog2`, `intlog10`, `rational_best_approximation`, `reciprocal_value`, and `reciprocal_value_adv` are present in `Module.symvers` with their historical export types in the recorded x86-64 configuration. `CONFIG_COMMON_CLK=y` selects `RATIONAL` through a real consumer path. Upstream int_log and rational KUnit tests pass against the Rust implementations. This remains narrow built-in x86-64 evidence; `CONFIG_RATIONAL=m` module packaging and downstream consumer stress testing remain untested.

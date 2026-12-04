@@ -2,11 +2,11 @@
 
 ## Current verified scope
 
-Only six CRC leaf-library files and four math leaf-library files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is extremely small relative to the full kernel.
+Only six CRC leaf-library files and seven math leaf-library files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is extremely small relative to the full kernel.
 
 ## Not yet complete
 
-- 65,930 upstream C/header/assembly implementation files still have no project Rust implementation.
+- 65,927 upstream C/header/assembly implementation files still have no project Rust implementation.
 - No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated.
 - CRC verification is limited to x86-64 and a tiny configuration; other architectures, broad distro configurations, and production workloads remain untested.
 - Direct out-of-module consumers of the inline `crc_ccitt_byte`/`crc_itu_t_byte` table helpers have not been separately runtime-tested, although the data exports and table contents are verified.
@@ -17,19 +17,18 @@ Only six CRC leaf-library files and four math leaf-library files have verified R
 - Syzbot detail enrichment remains incomplete because the public dashboard rate-limited the initial pass.
 - Symbol-level call graphs and configuration-dependent reachability remain unimplemented; dependency analysis is include-level.
 - Continuous fuzzing, KASAN/KCSAN/UBSAN validation, and broad kselftest integration are not yet operational.
-- Devin cloud agents remain unavailable because the organization is out of quota.
-- Disk space is critically constrained (about 969 MiB free after the latest build), limiting parallel build trees and large-scale validation. aarch64 compile tooling exists, but aarch64 runtime validation is additionally blocked because `qemu-system-aarch64` is not installed.
+- Heavy build execution has moved into the existing Devin cloud VM, but only one pre-existing cloud session VM is being used; no additional cloud session capacity is assumed. aarch64 runtime validation remains blocked because `qemu-system-aarch64` is not installed in that environment.
 
 ## Exact next actions
 
-1. Commit the verified ten-file CRC/math leaf checkpoint.
+1. Validate `CONFIG_RATIONAL=m` module packaging separately, because current validation used built-in mode through `COMMON_CLK`.
 2. Benchmark the math helpers or document why arithmetic microbenchmarks are not yet meaningful in the current harness.
 3. Add direct module-consumer tests for exported CRC table inline helpers if feasible.
 4. Improve benchmark methodology with controlled repeated built-in vs module comparisons.
 5. Resume syzbot detail enrichment and reproduce the highest-priority candidates in `data/actionable_syzbot_candidates.json`.
 6. Generate configuration-specific `compile_commands.json` and symbol-level call graphs for the next migration candidates.
-7. Clean obsolete build artifacts or move large caches before expanding validation, because disk space is a genuine blocker.
+7. Keep large source/build/test artifacts in the cloud VM and avoid re-expanding local storage use.
 
 ## Current local checkpoint
 
-The branch `devin/continuation-kernel-integration` is committed locally through `8bc45b9` (`Add verified math leaf Rust migrations`). Ten leaf files are verified in the narrow x86-64 scope. Nothing has been pushed in this continuation; pushing or updating PR #1 still requires explicit user confirmation.
+The cloud working branch is `devin/local-continuation-kernel-integration`. Thirteen leaf files are verified in the narrow x86-64 scope after the fixed-point/rational/reciprocal slice. Nothing has been pushed in this continuation; pushing or updating PR #1 still requires explicit user confirmation.

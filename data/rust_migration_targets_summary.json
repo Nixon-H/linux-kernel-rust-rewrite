@@ -1,7 +1,6 @@
 {
-  "generated_at": "2026-12-04T13:32:30Z",
   "baseline": "Linux 7.3.7 pinned tarball sha256 c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d",
-  "total_upstream_files_indexed": 96093,
+  "generated_at": "2026-12-04T15:11:13Z",
   "kind_counts": {
     "assembly": 1359,
     "build_or_tooling": 6820,
@@ -11,12 +10,15 @@
     "non_implementation_file": 16371,
     "rust_source": 496
   },
+  "machine_readable_inventory": "data/rust_migration_targets.jsonl.gz",
   "status_counts": {
     "NOT_APPLICABLE": 30153,
-    "NOT_STARTED": 65930,
-    "VERIFIED": 10
+    "NOT_STARTED": 65927,
+    "VERIFIED": 13
   },
-  "verified_migration_count": 10,
+  "target_namespace": "kernel-rust/<upstream-path>.rs for C/header/assembly sources; kernel-rust/<upstream-path> for files already in Rust",
+  "total_upstream_files_indexed": 96093,
+  "verified_migration_count": 13,
   "verified_migrations": [
     "lib/crc/crc-ccitt.c",
     "lib/crc/crc-itu-t.c",
@@ -25,11 +27,12 @@
     "lib/crc/crc7.c",
     "lib/crc/crc8.c",
     "lib/math/gcd.c",
+    "lib/math/int_log.c",
     "lib/math/int_pow.c",
     "lib/math/int_sqrt.c",
-    "lib/math/lcm.c"
+    "lib/math/lcm.c",
+    "lib/math/rational.c",
+    "lib/math/reciprocal_div.c"
   ],
-  "target_namespace": "kernel-rust/<upstream-path>.rs for C/header/assembly sources; kernel-rust/<upstream-path> for files already in Rust",
-  "machine_readable_inventory": "data/rust_migration_targets.jsonl.gz",
   "warning": "Target filenames are a migration namespace only. VERIFIED applies only within the recorded test scope and never implies full-kernel completion."
 }

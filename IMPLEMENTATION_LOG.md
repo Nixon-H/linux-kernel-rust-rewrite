@@ -68,3 +68,16 @@ No upstream kernel component is claimed migrated in this checkpoint.
 - Confirmed available aarch64 compile tooling: `aarch64-linux-gnu-gcc` 14.2.0 and Rust target `aarch64-unknown-linux-gnu`.
 - Confirmed no installed `qemu-system-aarch64`; only x86 QEMU system emulators are present.
 - Confirmed disk space is approximately 969 MiB free, making a second architecture-specific kernel build tree currently unsafe. Non-x86 validation is therefore blocked by disk space and missing runtime emulation, not by absence of compiler support.
+
+## 2026-12-04 — cloud migration and fixed-point/rational/reciprocal math slice
+
+- Moved the verified local checkpoint into the existing same-repo Devin cloud VM without creating a new cloud session; heavy kernel source/build/test artifacts now reside in `~/linux-rust-continuation` on that VM.
+- Established persistent SSH control-master access to the existing VM with indefinite `ControlPersist`, server keepalives, and a local supervisor that re-establishes transport if it drops.
+- Reproduced the prior ten-file checkpoint in the cloud VM and committed that reproduction as `d7fb6cf` before starting new migration work.
+- Evaluated `makepad/relax` as a possible Rust compiler alternative. Rejected it for evidence-backed kernel compilation because its own documentation describes it as an experimental AI-generated Rust reimplementation/JIT, not a release compiler, and not automatically preserving rustc safety guarantees. Kernel objects remain built through Rust-for-Linux Kbuild with the pinned rustc/LLVM toolchain.
+- Implemented `lib/math/int_log.c`, `lib/math/rational.c`, and `lib/math/reciprocal_div.c` in Rust with safe arithmetic cores, explicit wrapping where required, C ABI compatibility, and metadata-only export shims.
+- Corrected an incorrect embedded test expectation for `LOGTABLE[128]` after the first QEMU run; the failure was in the newly written test expectation, not the migrated algorithm. The corrected final boot passed.
+- Enabled `COMMON_CLK=y` so `RATIONAL` is selected by a real consumer path. Built-in validation compiled `int_log_rust.o`, `rational_rust.o`, and `reciprocal_div_rust.o` and produced `bzImage` without recorded warnings.
+- Cloud QEMU/KUnit evidence: int_log_rust 4/4, reciprocal_div_rust 4/4, rational_rust 4/4; upstream math-int_log parameterized expectations pass; upstream rational_test 8/8 passes; prior math and CRC suites continue passing, including the C ABI CRC suite 26/26.
+- Generated `0005-math-fixedpoint-reciprocal-rust.patch`. After correcting patch-generation path/context mistakes, the five-patch series applies to pristine Linux 7.3.7 and reconstructs the tested tree with zero `diff -qr` differences.
+- Updated the migration inventory: thirteen files are verified within narrow recorded scope; 65,927 C/header/assembly implementation files remain `NOT_STARTED`.
