@@ -81,3 +81,12 @@ This is genuine implementation migration of the CRC8 algorithm behind the upstre
 - QEMU target-environment evidence: `KUNIT_FILTER='crc.crc*_test'` boot passed; `crc8_msb_test`, `crc8_lsb_test`, and `crc16_test` passed, with the complete filtered CRC suite reporting `pass:9 fail:0 skip:0 total:9`. Evidence is preserved in `data/validation/crc16/rust-abi.txt`.
 
 CRC8 and CRC16 are now leaf-component implementation migrations behind their upstream C ABIs. This remains short of a complete `lib/crc` subsystem migration and lacks performance benchmarking/exhaustive consumer validation.
+
+## 2026-12-04 — CRC ITU-T C ABI implementation migration validation
+
+- Implemented `kernel-integration/rust/kernel/crc_itu_t.rs` with a compile-time generated CRC ITU-T table, safe slice-based logic, compile-time-checked FFI entry point, and three idiomatic Rust KUnit tests.
+- Implemented `kernel-integration/migrations/0003-crc-itu-t-c-abi-rust.patch`, preserving the exported `crc_itu_t()` C ABI while delegating its algorithmic implementation to safe Rust when `CONFIG_RUST_CRC_ITU_T_ABI=y`. The exported `crc_itu_t_table` intentionally remains a C data ABI object because inline C callers use it directly.
+- Extended upstream CRC KUnit coverage with `crc_itu_t_test`, exercising the public C ABI against the generic bitwise reference implementation.
+- Built Linux 7.3.7 x86_64 build #18 successfully with `CONFIG_RUST=y`, `CONFIG_CRC_ITU_T=y`, and `CONFIG_RUST_CRC_ITU_T_ABI=y`.
+- Link evidence: `crc_itu_t` disassembles to a direct call to `rust_crc_itu_t`.
+- QEMU target-environment evidence: the public-C-ABI CRC suite passed `crc8_msb_test`, `crc8_lsb_test`, `crc16_test`, and `crc_itu_t_test`; total `crc: pass:10 fail:0 skip:0 total:10`. The idiomatic Rust integration suite separately passed `rust_crc_itu_t: pass:3 fail:0 skip:0 total:3`. Evidence is preserved in `data/validation/crc-itu-t/rust-abi.txt`.
