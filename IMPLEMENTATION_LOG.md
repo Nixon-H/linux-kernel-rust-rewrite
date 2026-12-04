@@ -203,3 +203,10 @@ This satisfies the no-C-fallback requirement for migrated routines, but it remai
 - Reproduced `syzbot-daa4cd155cd8696efe4f` in QEMU with the exact public race reproducer: unpatched Linux 7.3.7 emitted the `ifs_free()` folio-uptodate-state warning from `iomap_release_folio()`.
 - Established the root cause as `ntfs_read_folio()` using `folio_mark_uptodate()` directly in its beyond-valid fast path, bypassing iomap per-block state.
 - Added `kernel-integration/fixes/0010-ntfs3-read-folio-iomap-uptodate.patch`; patched build #51 passed three negative-control QEMU repetitions with 1141/515, 1168/566, and 1383/591 iterations/race faults and no warning.
+
+## 2026-12-05 — F2FS dirty-quota race reproduction/fix validation
+
+- Replaced the F2FS reproducer harness artifacts with a Rust-only controlled-race executable (`data/reproducibility/f2fs_put_super/repro.rs`) plus the compressed crafted filesystem image; generated C reproducer files were removed while `repro.syz` and upstream URLs retain provenance.
+- Reproduced `syzbot-467d56faa7809a907f05` on true unpatched Linux 7.3.7 build #57: first raced iteration ended in `F2FS_DIRTY_QDATA` count `1` and `kernel BUG` in `f2fs_put_super`; evidence `data/validation/f2fs-put-super/unpatched-positive-rust.txt`.
+- Added `kernel-integration/fixes/0011-f2fs-qdata-transition-accounting.patch`, adapted to Linux 7.3.7 from the public upstream-submitted qdata-transition accounting fix.
+- Patched build #58 completed all 30 Rust controlled-race iterations with `qemu_exit=0` and no mismatch/BUG; evidence `data/validation/f2fs-put-super/patched-negative-control.txt`.

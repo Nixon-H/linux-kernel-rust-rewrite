@@ -1,0 +1,2595 @@
+[    0.000000] Linux version 7.3.7 (ubuntu@devin-box) (ClangBuiltLinux clang version 23.1.7 (https://github.com/llvm/llvm-project.git 6532c21545b74e8dbc62183785d397da73e2442e), ClangBuiltLinux LLD 23.1.7 (https://github.com/llvm/llvm-project.git 6532c21545b74e8dbc62183785d397da73e2442e)) #58 SMP PREEMPT Fri Dec  4 20:41:34 UTC 2026
+[    0.000000] Command line: console=ttyS0 panic=-1 kunit.filter_glob=no_such_test
+[    0.000000] KERNEL supported cpus:
+[    0.000000]   Intel GenuineIntel
+[    0.000000]   AMD AuthenticAMD
+[    0.000000]   Hygon HygonGenuine
+[    0.000000]   Centaur CentaurHauls
+[    0.000000]   zhaoxin   Shanghai  
+[    0.000000] BIOS-provided physical RAM map:
+[    0.000000] BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff]  System RAM
+[    0.000000] BIOS-e820: [mem 0x000000000009fc00-0x000000000009ffff]  device reserved
+[    0.000000] BIOS-e820: [gap 0x00000000000a0000-0x00000000000effff]
+[    0.000000] BIOS-e820: [mem 0x00000000000f0000-0x00000000000fffff]  device reserved
+[    0.000000] BIOS-e820: [mem 0x0000000000100000-0x000000002ffdffff]  System RAM
+[    0.000000] BIOS-e820: [mem 0x000000002ffe0000-0x000000002fffffff]  device reserved
+[    0.000000] BIOS-e820: [gap 0x0000000030000000-0x00000000fffbffff]
+[    0.000000] BIOS-e820: [mem 0x00000000fffc0000-0x00000000ffffffff]  device reserved
+[    0.000000] NX (Execute Disable) protection: active
+[    0.000000] APIC: Static calls initialized
+[    0.000000] DMI: SMBIOS 2.8 present.
+[    0.000000] DMI: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[    0.000000] DMI: Memory slots populated: 1/1
+[    0.000000] AGP: No AGP bridge found
+[    0.000000] last_pfn = 0x2ffe0 max_arch_pfn = 0x400000000
+[    0.000000] MTRR map: 4 entries (3 fixed + 1 variable; max 19), built from 8 variable MTRRs
+[    0.000000] x86/PAT: Configuration [0-7]: WB  WC  UC- UC  WB  WP  UC- WT  
+[    0.000000] found SMP MP-table at [mem 0x000f5ba0-0x000f5baf]
+[    0.000000] RAMDISK: [mem 0x2fe3c000-0x2ffdffff]
+[    0.000000] ACPI: Early table checksum verification disabled
+[    0.000000] ACPI: RSDP 0x00000000000F59E0 000014 (v00 BOCHS )
+[    0.000000] ACPI: RSDT 0x000000002FFE1960 000034 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.000000] ACPI: FACP 0x000000002FFE180C 000074 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.000000] ACPI: DSDT 0x000000002FFE0040 0017CC (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.000000] ACPI: FACS 0x000000002FFE0000 000040
+[    0.000000] ACPI: APIC 0x000000002FFE1880 000080 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.000000] ACPI: HPET 0x000000002FFE1900 000038 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.000000] ACPI: WAET 0x000000002FFE1938 000028 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.000000] ACPI: Reserving FACP table memory at [mem 0x2ffe180c-0x2ffe187f]
+[    0.000000] ACPI: Reserving DSDT table memory at [mem 0x2ffe0040-0x2ffe180b]
+[    0.000000] ACPI: Reserving FACS table memory at [mem 0x2ffe0000-0x2ffe003f]
+[    0.000000] ACPI: Reserving APIC table memory at [mem 0x2ffe1880-0x2ffe18ff]
+[    0.000000] ACPI: Reserving HPET table memory at [mem 0x2ffe1900-0x2ffe1937]
+[    0.000000] ACPI: Reserving WAET table memory at [mem 0x2ffe1938-0x2ffe195f]
+[    0.000000] No NUMA configuration found
+[    0.000000] Faking a node at [mem 0x0000000000000000-0x000000002ffdffff]
+[    0.000000] NODE_DATA(0) allocated [mem 0x2fe10b40-0x2fe3bfff]
+[    0.000000] ACPI: PM-Timer IO Port: 0x608
+[    0.000000] ACPI: LAPIC_NMI (acpi_id[0xff] dfl dfl lint[0x1])
+[    0.000000] IOAPIC[0]: apic_id 0, version 32, address 0xfec00000, GSI 0-23
+[    0.000000] ACPI: INT_SRC_OVR (bus 0 bus_irq 0 global_irq 2 dfl dfl)
+[    0.000000] ACPI: INT_SRC_OVR (bus 0 bus_irq 5 global_irq 5 high level)
+[    0.000000] ACPI: INT_SRC_OVR (bus 0 bus_irq 9 global_irq 9 high level)
+[    0.000000] ACPI: INT_SRC_OVR (bus 0 bus_irq 10 global_irq 10 high level)
+[    0.000000] ACPI: INT_SRC_OVR (bus 0 bus_irq 11 global_irq 11 high level)
+[    0.000000] ACPI: Using ACPI (MADT) for SMP configuration information
+[    0.000000] ACPI: HPET id: 0x8086a201 base: 0xfed00000
+[    0.000000] CPU topo: Max. logical packages:   1
+[    0.000000] CPU topo: Max. logical nodes:      1
+[    0.000000] CPU topo: Num. nodes per package:  1
+[    0.000000] CPU topo: Max. logical dies:       1
+[    0.000000] CPU topo: Max. dies per package:   1
+[    0.000000] CPU topo: Max. threads per core:   1
+[    0.000000] CPU topo: Num. cores per package:     2
+[    0.000000] CPU topo: Num. threads per package:   2
+[    0.000000] CPU topo: Allowing 2 present CPUs plus 0 hotplug CPUs
+[    0.000000] PM: hibernation: Registered nosave memory: [mem 0x00000000-0x00000fff]
+[    0.000000] PM: hibernation: Registered nosave memory: [mem 0x0009f000-0x000fffff]
+[    0.000000] [gap 0x30000000-0xfffbffff] available for PCI devices
+[    0.000000] Booting paravirtualized kernel on bare hardware
+[    0.000000] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1910969940391419 ns
+[    0.000000] Zone ranges:
+[    0.000000]   DMA      [mem 0x0000000000001000-0x0000000000ffffff]
+[    0.000000]   DMA32    [mem 0x0000000001000000-0x000000002ffdffff]
+[    0.000000]   Normal   empty
+[    0.000000]   Device   empty
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000000001000-0x000000000009efff]
+[    0.000000]   node   0: [mem 0x0000000000100000-0x000000002ffdffff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000000001000-0x000000002ffdffff]
+[    0.000000] On node 0, zone DMA: 1 pages in unavailable ranges
+[    0.000000] On node 0, zone DMA: 97 pages in unavailable ranges
+[    0.000000] On node 0, zone DMA32: 32 pages in unavailable ranges
+[    0.000000] setup_percpu: NR_CPUS:8192 nr_cpumask_bits:2 nr_cpu_ids:2 nr_node_ids:1
+[    0.000000] percpu: Embedded 88 pages/cpu s237568 r8192 d114688 u1048576
+[    0.000000] Kernel command line: console=ttyS0 panic=-1 kunit.filter_glob=no_such_test
+[    0.000000] printk: log buffer data + meta data: 262144 + 1114112 = 1376256 bytes
+[    0.000000] Dentry cache hash table entries: 131072 (order: 8, 1048576 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 65536 (order: 7, 524288 bytes, linear)
+[    0.000000] AGP: Checking aperture...
+[    0.000000] AGP: No AGP bridge found
+[    0.000000] Fallback order for Node 0: 0 
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 196478
+[    0.000000] Policy zone: DMA32
+[    0.000000] mem auto-init: stack:all(zero), heap alloc:on, heap free:off
+[    0.000000] stackdepot: allocating hash table via alloc_large_system_hash
+[    0.000000] stackdepot hash table entries: 65536 (order: 8, 1048576 bytes, linear)
+[    0.000000] stackdepot: allocating space for 8192 stack pools via memblock
+[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=2, Nodes=1
+[    0.000000] ftrace section at ffffffffaadf4620 sorted properly
+[    0.000000] ftrace: allocating 68762 entries in 272 pages
+[    0.000000] ftrace: allocated 272 pages with 2 groups
+[    0.000000] Running RCU self tests
+[    0.000000] Running RCU synchronous self tests
+[    0.000000] rcu: Hierarchical RCU implementation.
+[    0.000000] rcu: 	RCU lockdep checking is enabled.
+[    0.000000] rcu: 	RCU restricting CPUs from NR_CPUS=8192 to nr_cpu_ids=2.
+[    0.000000] 	Trampoline variant of Tasks RCU enabled.
+[    0.000000] 	Rude variant of Tasks RCU enabled.
+[    0.000000] 	Tracing variant of Tasks RCU enabled.
+[    0.000000] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.000000] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=2
+[    0.000000] Running RCU synchronous self tests
+[    0.000000] RCU Tasks: Setting shift to 1 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=2.
+[    0.000000] RCU Tasks Rude: Setting shift to 1 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=2.
+[    0.000000] NR_IRQS: 524544, nr_irqs: 440, preallocated irqs: 16
+[    0.000000] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.000000] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns
+[    0.000000] Console: colour VGA+ 80x25
+[    0.000000] printk: console [ttyS0] enabled
+[    0.000000] Lock dependency validator: Copyright (c) 2006 Red Hat, Inc., Ingo Molnar
+[    0.000000] ... MAX_LOCKDEP_SUBCLASSES:  8
+[    0.000000] ... MAX_LOCK_DEPTH:          48
+[    0.000000] ... MAX_LOCKDEP_KEYS:        8192
+[    0.000000] ... CLASSHASH_SIZE:          4096
+[    0.000000] ... MAX_LOCKDEP_ENTRIES:     32768
+[    0.000000] ... MAX_LOCKDEP_CHAINS:      65536
+[    0.000000] ... CHAINHASH_SIZE:          32768
+[    0.000000]  memory used by lock dependency info: 6429 kB
+[    0.000000]  memory used for stack traces: 4224 kB
+[    0.000000]  per task-struct memory footprint: 1920 bytes
+[    0.000000] ACPI: Core revision 20260408
+[    0.000000] clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604467 ns
+[    0.006000] APIC: Switch to symmetric I/O mode setup
+[    0.013000] ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+[    0.021000] tsc: Unable to calibrate against PIT
+[    0.022000] tsc: using HPET reference calibration
+[    0.022000] tsc: Detected 2499.891 MHz processor
+[    0.000908] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x2408d2e9257, max_idle_ns: 440795293875 ns
+[    0.001967] Calibrating delay loop (skipped), value calculated using timer frequency.. 4999.78 BogoMIPS (lpj=2499891)
+[    0.007944] Last level iTLB entries: 4KB 512, 2MB 255, 4MB 127
+[    0.008195] Last level dTLB entries: 4KB 512, 2MB 255, 4MB 127, 1GB 0
+[    0.009035] mitigations: Enabled attack vectors: user_kernel, user_user, guest_host, guest_guest, SMT mitigations: auto
+[    0.010154] Spectre V2 : Mitigation: Retpolines
+[    0.010570] Spectre V1 : Mitigation: usercopy/swapgs barriers and __user pointer sanitization
+[    0.010912] Spectre V2 : Spectre v2 / SpectreRSB: Filling RSB on context switch and VMEXIT
+[    0.014109] x86/fpu: x87 FPU will use FXSAVE
+[    0.495082] pid_max: default: 32768 minimum: 301
+[    0.535100] landlock: Up and running.
+[    0.535360] Yama: becoming mindful.
+[    0.544901] AppArmor: AppArmor initialized
+[    0.558203] VFS: Disk quotas dquot_6.6.0
+[    0.559417] VFS: Dquot-cache hash table entries: 512 (4096 bytes)
+[    0.561984] Mount-cache hash table entries: 2048 (order: 2, 16384 bytes, linear)
+[    0.562413] Mountpoint-cache hash table entries: 2048 (order: 2, 16384 bytes, linear)
+[    0.588534] VFS: Finished mounting rootfs on nullfs
+[    0.637245] Running RCU synchronous self tests
+[    0.637846] Running RCU synchronous self tests
+[    0.773705] smpboot: CPU0: AMD QEMU Virtual CPU version 2.5+ (family: 0xf, model: 0x6b, stepping: 0x1)
+[    0.805920] Performance Events: PMU not available due to virtualization, using software events only.
+[    0.809812] signal: max sigframe size: 1440
+[    0.815632] rcu: Hierarchical SRCU implementation.
+[    0.815793] rcu: 	Max phase no-delay instances is 400.
+[    0.827091] Timer migration: 1 hierarchy levels; 8 children per group; 1 crossnode level
+[    0.871996] NMI watchdog: Perf NMI watchdog permanently disabled
+[    0.879063] smp: Bringing up secondary CPUs ...
+[    0.897454] smpboot: x86: Booting SMP configuration:
+[    0.897824] .... node  #0, CPUs:      #1
+[    0.993764] smp: Brought up 1 node, 2 CPUs
+[    0.994304] smpboot: Total of 2 processors activated (10001.85 BogoMIPS)
+[    1.019951] Memory: 679900K/785912K available (28937K kernel code, 5573K rwdata, 13208K rodata, 5728K init, 21136K bss, 96060K reserved, 0K cma-reserved)
+[    1.045311] devtmpfs: initialized
+[    1.066894] x86/mm: Memory block size: 128MB
+[    1.158914] Running RCU synchronous self tests
+[    1.159395] Running RCU synchronous self tests
+[    1.164987] Running RCU Tasks wait API self tests
+[    1.169071] Running RCU Tasks Rude wait API self tests
+[    1.169316] Running RCU Tasks Trace wait API self tests
+[    1.181298] posixtimers hash table entries: 1024 (order: 5, 73728 bytes, linear)
+[    1.183419] futex hash table entries: 512 (65536 bytes on 1 NUMA nodes, total 64 KiB, linear).
+[    1.186860] Callback from call_rcu_tasks_trace() invoked.
+[    1.222440] PM: RTC time: 20:42:39, date: 2026-12-04
+[    1.252914] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    1.279325] DMA: preallocated 128 KiB GFP_KERNEL|GFP_DMA pool for atomic allocations
+[    1.280844] DMA: preallocated 128 KiB GFP_KERNEL|GFP_DMA32 pool for atomic allocations
+[    1.283008] audit: initializing netlink subsys (disabled)
+[    1.288261] audit: type=2000 audit(1796416959.309:1): state=initialized audit_enabled=0 res=1
+[    1.319400] thermal_sys: Registered thermal governor 'fair_share'
+[    1.319495] thermal_sys: Registered thermal governor 'bang_bang'
+[    1.319871] thermal_sys: Registered thermal governor 'step_wise'
+[    1.320113] thermal_sys: Registered thermal governor 'user_space'
+[    1.320320] thermal_sys: Registered thermal governor 'power_allocator'
+[    1.322857] cpuidle: using governor ladder
+[    1.323852] cpuidle: using governor menu
+[    1.328888] acpiphp: ACPI Hot Plug PCI Controller Driver version: 0.5
+[    1.344509] PCI: Using configuration type 1 for base access
+[    1.346324] mtrr: your CPUs had inconsistent fixed MTRR settings
+[    1.346567] mtrr: your CPUs had inconsistent variable MTRR settings
+[    1.346775] mtrr: your CPUs had inconsistent MTRRdefType settings
+[    1.347039] mtrr: probably your BIOS does not setup all CPUs.
+[    1.347221] mtrr: corrected configuration.
+[    1.358618] kprobes: kprobe jump-optimization is enabled. All kprobes are optimized if possible.
+[    1.385051] Callback from call_rcu_tasks() invoked.
+[    1.404492] HugeTLB: registered 2.00 MiB page size, pre-allocated 0 pages
+[    1.404568] HugeTLB: 28 KiB vmemmap can be freed for a 2.00 MiB page
+[    1.589156] ACPI: Added _OSI(Module Device)
+[    1.589232] ACPI: Added _OSI(Processor Device)
+[    1.589253] ACPI: Added _OSI(Processor Aggregator Device)
+[    1.813492] ACPI: 1 ACPI AML tables successfully acquired and loaded
+[    1.854526] ACPI: \_SB_: platform _OSC: OS support mask [006e7eff]
+[    1.890031] ACPI: Interpreter enabled
+[    1.893251] ACPI: PM: (supports S0 S4 S5)
+[    1.893340] ACPI: Using IOAPIC for interrupt routing
+[    1.901540] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    1.901610] PCI: Using E820 reservations for host bridge windows
+[    1.920220] ACPI: Enabled 2 GPEs in block 00 to 0F
+[    2.420089] ACPI: PCI Root Bridge [PCI0] (domain 0000 [bus 00-ff])
+[    2.423508] acpi PNP0A03:00: fail to add MMCONFIG information, can't access extended configuration space under this bridge
+[    2.488266] acpiphp: Slot [3] registered
+[    2.490170] acpiphp: Slot [4] registered
+[    2.492123] acpiphp: Slot [5] registered
+[    2.494226] acpiphp: Slot [6] registered
+[    2.496082] acpiphp: Slot [7] registered
+[    2.497945] acpiphp: Slot [8] registered
+[    2.499821] acpiphp: Slot [9] registered
+[    2.501913] acpiphp: Slot [10] registered
+[    2.503855] acpiphp: Slot [11] registered
+[    2.505558] acpiphp: Slot [12] registered
+[    2.507395] acpiphp: Slot [13] registered
+[    2.509595] acpiphp: Slot [14] registered
+[    2.511795] acpiphp: Slot [15] registered
+[    2.513337] acpiphp: Slot [16] registered
+[    2.515182] acpiphp: Slot [17] registered
+[    2.517312] acpiphp: Slot [18] registered
+[    2.520209] acpiphp: Slot [19] registered
+[    2.521434] acpiphp: Slot [20] registered
+[    2.522615] acpiphp: Slot [21] registered
+[    2.524007] acpiphp: Slot [22] registered
+[    2.525287] acpiphp: Slot [23] registered
+[    2.526453] acpiphp: Slot [24] registered
+[    2.528020] acpiphp: Slot [25] registered
+[    2.529348] acpiphp: Slot [26] registered
+[    2.530468] acpiphp: Slot [27] registered
+[    2.531613] acpiphp: Slot [28] registered
+[    2.532934] acpiphp: Slot [29] registered
+[    2.534187] acpiphp: Slot [30] registered
+[    2.535444] acpiphp: Slot [31] registered
+[    2.537022] PCI host bridge to bus 0000:00
+[    2.537972] pci_bus 0000:00: root bus resource [io  0x0000-0x0cf7 window]
+[    2.538183] pci_bus 0000:00: root bus resource [io  0x0d00-0xffff window]
+[    2.538228] pci_bus 0000:00: root bus resource [mem 0x000a0000-0x000bffff window]
+[    2.538304] pci_bus 0000:00: root bus resource [mem 0x30000000-0xfebfffff window]
+[    2.538345] pci_bus 0000:00: root bus resource [mem 0x100000000-0x17fffffff window]
+[    2.538576] pci_bus 0000:00: root bus resource [bus 00-ff]
+[    2.538939] acpi PNP0A03:00: OS native features: SHPCHotplug- PCIeHotplug- PME- AER- DPC- LTR-
+[    2.542053] pci 0000:00:00.0: [8086:1237] type 00 class 0x060000 conventional PCI endpoint
+[    2.620480] pci 0000:00:01.0: [8086:7000] type 00 class 0x060100 conventional PCI endpoint
+[    2.632271] pci 0000:00:01.1: [8086:7010] type 00 class 0x010180 conventional PCI endpoint
+[    2.634284] pci 0000:00:01.1: BAR 4 [io  0xc040-0xc04f]
+[    2.634421] pci 0000:00:01.1: BAR 0 [io  0x01f0-0x01f7]: legacy IDE quirk
+[    2.634460] pci 0000:00:01.1: BAR 1 [io  0x03f6]: legacy IDE quirk
+[    2.634504] pci 0000:00:01.1: BAR 2 [io  0x0170-0x0177]: legacy IDE quirk
+[    2.634536] pci 0000:00:01.1: BAR 3 [io  0x0376]: legacy IDE quirk
+[    2.640532] pci 0000:00:01.3: [8086:7113] type 00 class 0x068000 conventional PCI endpoint
+[    2.641918] pci 0000:00:01.3: quirk: [io  0x0600-0x063f] claimed by PIIX4 ACPI
+[    2.641992] pci 0000:00:01.3: quirk: [io  0x0700-0x070f] claimed by PIIX4 SMB
+[    2.646515] pci 0000:00:02.0: [1234:1111] type 00 class 0x030000 conventional PCI endpoint
+[    2.647776] pci 0000:00:02.0: BAR 0 [mem 0xfd000000-0xfdffffff pref]
+[    2.647897] pci 0000:00:02.0: BAR 2 [mem 0xfebb0000-0xfebb0fff]
+[    2.647926] pci 0000:00:02.0: ROM [mem 0xfeba0000-0xfebaffff pref]
+[    2.649405] pci 0000:00:02.0: Video device with shadowed ROM at [mem 0x000c0000-0x000dffff]
+[    2.719360] pci 0000:00:03.0: [8086:100e] type 00 class 0x020000 conventional PCI endpoint
+[    2.720920] pci 0000:00:03.0: BAR 0 [mem 0xfeb80000-0xfeb9ffff]
+[    2.720973] pci 0000:00:03.0: BAR 1 [io  0xc000-0xc03f]
+[    2.721005] pci 0000:00:03.0: ROM [mem 0xfeb00000-0xfeb7ffff pref]
+[    2.842942] ACPI: PCI: Interrupt link LNKA configured for IRQ 10
+[    2.851581] ACPI: PCI: Interrupt link LNKB configured for IRQ 10
+[    2.859649] ACPI: PCI: Interrupt link LNKC configured for IRQ 11
+[    2.867930] ACPI: PCI: Interrupt link LNKD configured for IRQ 11
+[    2.871784] ACPI: PCI: Interrupt link LNKS configured for IRQ 9
+[    2.897074] iommu: Default domain type: Translated
+[    2.897137] iommu: DMA domain TLB invalidation policy: lazy mode
+[    2.935855] SCSI subsystem initialized
+[    2.944290] ACPI: bus type USB registered
+[    2.947999] usbcore: registered new interface driver usbfs
+[    2.949885] usbcore: registered new interface driver hub
+[    2.951818] usbcore: registered new device driver usb
+[    2.957064] mc: Linux media interface: v0.10
+[    2.958942] videodev: Linux video capture interface: v2.00
+[    2.962047] pps_core: LinuxPPS API ver. 1 registered
+[    2.962085] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+[    2.962492] PTP clock support registered
+[    2.968857] EDAC MC: Ver: 3.0.0
+[    2.991548] Advanced Linux Sound Architecture Driver Initialized.
+[    3.025528] NetLabel: Initializing
+[    3.025585] NetLabel:  domain hash size = 128
+[    3.025607] NetLabel:  protocols = UNLABELED CIPSOv4 CALIPSO
+[    3.028627] NetLabel:  unlabeled traffic allowed by default
+[    3.041638] mctp: management component transport protocol core
+[    3.041786] NET: Registered PF_MCTP protocol family
+[    3.044185] PCI: Using ACPI for IRQ routing
+[    3.045309] e820: register RAM buffer resource [mem 0x0009fc00-0x0009ffff]
+[    3.045984] e820: register RAM buffer resource [mem 0x2ffe0000-0x2fffffff]
+[    3.051705] pci 0000:00:02.0: vgaarb: setting as boot VGA device
+[    3.051705] pci 0000:00:02.0: vgaarb: bridge control possible
+[    3.051705] pci 0000:00:02.0: vgaarb: VGA device added: decodes=io+mem,owns=io+mem,locks=none
+[    3.051815] vgaarb: loaded
+[    3.056839] hpet: 3 channels of 0 reserved for per-cpu timers
+[    3.057224] hpet0: at MMIO 0xfed00000, IRQs 2, 8, 0
+[    3.057399] hpet0: 3 comparators, 64-bit 100.000000 MHz counter
+[    3.065673] clocksource: Switched to clocksource tsc-early
+[    3.143963] AppArmor: AppArmor Filesystem Enabled
+[    3.147232] pnp: PnP ACPI init
+[    3.196520] pnp: PnP ACPI: found 5 devices
+[    3.444064] clocksource: acpi_pm: mask: 0xffffff max_cycles: 0xffffff, max_idle_ns: 2085701024 ns
+[    3.454298] NET: Registered PF_INET protocol family
+[    3.457280] IP idents hash table entries: 16384 (order: 5, 131072 bytes, linear)
+[    3.480700] tcp_listen_portaddr_hash hash table entries: 512 (order: 4, 36864 bytes, linear)
+[    3.481248] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    3.481582] TCP established hash table entries: 8192 (order: 4, 65536 bytes, linear)
+[    3.484543] TCP bind hash table entries: 8192 (order: 9, 1179648 bytes, linear)
+[    3.489887] TCP: Hash tables configured (established 8192 bind 8192)
+[    3.496050] MPTCP token hash table entries: 1024 (order: 5, 90112 bytes, linear)
+[    3.498044] UDP hash table entries: 512 (order: 5, 131072 bytes, linear)
+[    3.504388] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    3.505972] NET: Registered PF_XDP protocol family
+[    3.507567] pci_bus 0000:00: resource 4 [io  0x0000-0x0cf7 window]
+[    3.507626] pci_bus 0000:00: resource 5 [io  0x0d00-0xffff window]
+[    3.507647] pci_bus 0000:00: resource 6 [mem 0x000a0000-0x000bffff window]
+[    3.507663] pci_bus 0000:00: resource 7 [mem 0x30000000-0xfebfffff window]
+[    3.507678] pci_bus 0000:00: resource 8 [mem 0x100000000-0x17fffffff window]
+[    3.511388] pci 0000:00:01.0: PIIX3: Enabling Passive Release
+[    3.511558] pci 0000:00:00.0: Limiting direct PCI/PCI transfers
+[    3.512122] PCI: CLS 0 bytes, default 64
+[    3.527362] Trying to unpack rootfs image as initramfs...
+[    3.578481] Initialise system trusted keyrings
+[    3.585665] Key type blacklist registered
+[    3.592929] workingset: timestamp_bits=36 (anon: 31) max_order=18 bucket_order=0 (anon: 0)
+[    3.644604] squashfs: version 4.0 (2009/01/31) Phillip Lougher
+[    3.662718] ntfs3: Enabled Linux POSIX ACLs support
+[    3.663073] ntfs3: Read-only LZX/Xpress compression included
+[    3.664282] fuse: init (API version 7.46)
+[    3.673045] JFS: nTxBlock = 5389, nTxLock = 43115
+[    3.732204] integrity: Platform Keyring initialized
+[    3.733149] integrity: Machine keyring initialized
+[    3.830279] Key type asymmetric registered
+[    3.830601] Asymmetric key parser 'x509' registered
+[    3.833977] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 240)
+[    3.840598] io scheduler mq-deadline registered
+[    3.855523] ledtrig-cpu: registered to indicate activity on CPUs
+[    3.889052] input: Power Button as /devices/platform/LNXPWRBN:00/input/input0
+[    3.895020] ACPI: button: Power Button [PWRF]
+[    3.942549] Serial: 8250/16550 driver, 4 ports, IRQ sharing enabled
+[    3.993157] 00:04: ttyS0 I/O:0x3f8 (irq = 4, base_baud = 115200) is a 16550A
+[    4.032725] Freeing initrd memory: 1680K
+[    4.126466] ACPI: bus type drm_connector registered
+[    4.374079] loop: module loaded
+[    4.401173] Key type psk registered
+[    4.478932] scsi host0: ata_piix
+[    4.495656] scsi host1: ata_piix
+[    4.501597] ata1: PATA max MWDMA2 cmd 0x1f0 ctl 0x3f6 bmdma 0xc040 irq 14 lpm-pol 0
+[    4.501686] ata2: PATA max MWDMA2 cmd 0x170 ctl 0x376 bmdma 0xc048 irq 15 lpm-pol 0
+[    4.511220] wireguard: WireGuard 1.0.0 loaded. See www.wireguard.com for information.
+[    4.511256] wireguard: Copyright (C) 2015-2019 Jason A. Donenfeld <Jason@zx2c4.com>. All Rights Reserved.
+[    4.533315] tun: Universal TUN/TAP device driver, 1.6
+[    4.543698] PPP generic driver version 2.4.2
+[    4.554501] tsc: Refined TSC clocksource calibration: 2499.988 MHz
+[    4.555338] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x24092e36be0, max_idle_ns: 440795214094 ns
+[    4.561227] clocksource: Switched to clocksource tsc
+[    4.575926] dummy_hcd dummy_hcd.0: USB Host+Gadget Emulator, driver 02 May 2005
+[    4.577030] dummy_hcd dummy_hcd.0: Dummy host controller
+[    4.577603] dummy_hcd dummy_hcd.0: new USB bus registered, assigned bus number 1
+[    4.584189] usb usb1: New USB device found, idVendor=1d6b, idProduct=0002, bcdDevice= 7.03
+[    4.591306] usb usb1: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[    4.591354] usb usb1: Product: Dummy host controller
+[    4.591386] usb usb1: Manufacturer: Linux 7.3.7 dummy_hcd
+[    4.591424] usb usb1: SerialNumber: dummy_hcd.0
+[    4.610622] hub 1-0:1.0: USB hub found
+[    4.612915] hub 1-0:1.0: 1 port detected
+[    4.667594] i8042: PNP: PS/2 Controller [PNP0303:KBD,PNP0f13:MOU] at 0x60,0x64 irq 1,12
+[    4.678067] ata2: found unknown device (class 0)
+[    4.682221] serio: i8042 KBD port at 0x60,0x64 irq 1
+[    4.685338] serio: i8042 AUX port at 0x60,0x64 irq 12
+[    4.687118] ata2.00: ATAPI: QEMU DVD-ROM, 2.5+, max UDMA/100
+[    4.709038] mousedev: PS/2 mouse device common for all mice
+[    4.718552] scsi 1:0:0:0: CD-ROM            QEMU     QEMU DVD-ROM     2.5+ PQ: 0 ANSI: 5
+[    4.737533] rtc_cmos PNP0B00:00: RTC can wake from S4
+[    4.752592] input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input1
+[    4.777523] rtc_cmos PNP0B00:00: registered as rtc0
+[    4.778988] rtc_cmos PNP0B00:00: setting system clock to 2026-12-04T20:42:43 UTC (1796416963)
+[    4.785408] rtc_cmos PNP0B00:00: alarms up to one day, y3k, 242 bytes nvram, hpet irqs
+[    4.787309] i2c_dev: i2c /dev entries driver
+[    4.789921] sr 1:0:0:0: [sr0] scsi3-mmc drive: 4x/4x cd/rw xa/form2 tray
+[    4.794981] usbcore: registered new interface driver em28xx
+[    4.795301] em28xx: Registered (Em28xx v4l2 Extension) extension
+[    4.797807] device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.
+[    4.801123] device-mapper: uevent: version 1.0.3
+[    4.808491] device-mapper: ioctl: 4.50.0-ioctl (2025-04-28) initialised: dm-devel@lists.linux.dev
+[    4.809624] cdrom: Uniform CD-ROM driver Revision: 3.20
+[    4.836179] drop_monitor: Initializing network drop monitor service
+[    4.838148] Mirror/redirect action on
+[    4.845855] NET: Registered PF_INET6 protocol family
+[    4.874643] sr 1:0:0:0: Attached scsi generic sg0 type 5
+[    4.884931] Segment Routing with IPv6
+[    4.885910] In-situ OAM (IOAM) with IPv6
+[    4.887490] NET: Registered PF_PACKET protocol family
+[    4.895073] NET: Registered PF_RDS protocol family
+[    4.905112] Registered RDS/tcp transport
+[    4.906199] Key type dns_resolver registered
+[    4.928342] IPI shorthand broadcast: enabled
+[    5.580619] sched_clock: Marking stable (5602085462, -22294655)->(5600063412, -20272605)
+[    5.597159] registered taskstats version 1
+[    5.612524] Loading compiled-in X.509 certificates
+[    5.643949] Loaded X.509 cert 'Build time autogenerated kernel key: 79177f27888c064a5fcf85ec6be17c89ab45e794'
+[    7.016329] Demotion targets for Node 0: null
+[    7.019024] kmemleak: Kernel memory leak detector initialized (mem pool available: 14198)
+[    7.019237] kmemleak: Automatic memory scanning thread started
+[    7.024418] Key type .fscrypt registered
+[    7.024458] Key type fscrypt-provisioning registered
+[    7.032844] Key type encrypted registered
+[    7.032958] AppArmor: AppArmor sha256 policy hashing enabled
+[    7.033622] ima: No TPM chip found, activating TPM-bypass!
+[    7.034110] Loading compiled-in module X.509 certificates
+[    7.039960] Loaded X.509 cert 'Build time autogenerated kernel key: 79177f27888c064a5fcf85ec6be17c89ab45e794'
+[    7.040136] ima: Allocated hash algorithm: sha256
+[    7.046119] ima: No architecture policies found
+[    7.048919] evm: Initialising EVM extended attributes:
+[    7.048963] evm: security.selinux
+[    7.048997] evm: security.SMACK64
+[    7.049007] evm: security.SMACK64EXEC
+[    7.049015] evm: security.SMACK64TRANSMUTE
+[    7.049023] evm: security.SMACK64MMAP
+[    7.049031] evm: security.apparmor
+[    7.049038] evm: security.ima
+[    7.049045] evm: security.capability
+[    7.049065] evm: HMAC attrs: 0x1
+[    7.084314] PM:   Magic number: 6:145:750
+[    7.084567] ata_link link1: hash matches
+[    7.084609]  link1: hash matches
+[    7.084645] tty ttyS1: hash matches
+[    7.092137] powernow_k8: Power state transitions not supported
+[    7.098272] RAS: Correctable Errors collector initialized.
+[    7.108682] clk: Disabling unused clocks
+[    7.109577] PM: genpd: Disabling unused power domains
+[    7.110237] ALSA device list:
+[    7.110550]   No soundcards found.
+[    7.111904] KTAP version 1
+[    7.111928] 1..0
+[    7.329909] Freeing unused decrypted memory: 2036K
+[    7.437578] Freeing unused kernel image (initmem) memory: 5728K
+[    7.438182] Write protecting the kernel read-only data: 45056k
+[    7.449055] Freeing unused kernel image (text/rodata gap) memory: 1780K
+[    7.452945] Freeing unused kernel image (rodata/data gap) memory: 1128K
+[    7.723981] x86/mm: Checked W+X mappings: passed, no W+X pages found.
+[    7.724576] Run /init as init process
+F2FS_REPRO_START
+[    8.118059] loop0: detected capacity change from 0 to 40427
+rust f2fs race start index=0 iterations=30
+[    8.139296] F2FS-fs (loop0): Small segment_count (9 < 1 * 24)
+[    8.139381] F2FS-fs (loop0): Can't find valid F2FS filesystem in 1th superblock
+[    8.149688] F2FS-fs (loop0): invalid crc value
+[    8.316076] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[    8.336410] F2FS-fs (loop0): Try to recover 1th superblock, ret: 0
+[    8.336881] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[    8.389300] repro: attempt to access beyond end of device
+[    8.389300] loop0: rw=2049, sector=53248, nr_sectors = 8 limit=40427
+[    8.390507] CPU: 1 UID: 0 PID: 95 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[    8.390626] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[    8.390831] Call Trace:
+[    8.390918]  <TASK>
+[    8.391097]  __dump_stack+0x19/0x30
+[    8.392411]  dump_stack_lvl+0x66/0x90
+[    8.392452]  dump_stack+0x10/0x19
+[    8.392475]  f2fs_stop_checkpoint+0x293/0x320
+[    8.392530]  f2fs_write_end_bio+0x332/0x3d0
+[    8.392854]  f2fs_write_end_io+0xa9/0xd0
+[    8.392894]  bio_endio+0x1e2/0x230
+[    8.393110]  submit_bio_noacct+0x6f/0x670
+[    8.393599]  submit_bio+0xf4/0x110
+[    8.393630]  f2fs_submit_write_bio+0x5f/0x110
+[    8.393670]  __submit_merged_bio+0x5e/0x1b0
+[    8.393716]  __submit_merged_write_cond+0x80/0x230
+[    8.393843]  f2fs_write_data_pages+0xcdd/0xf10
+[    8.394370]  do_writepages+0xd2/0x200
+[    8.394439]  ? _raw_spin_unlock+0x22/0x50
+[    8.394475]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[    8.394529]  filemap_write_and_wait_range+0xbf/0x170
+[    8.394820]  f2fs_zero_post_eof_page+0x10a/0x160
+[    8.394886]  f2fs_file_write_iter+0x283/0xd00
+[    8.394904]  ? lock_acquire+0xe1/0x290
+[    8.394928]  ? vfs_write+0xbe/0x360
+[    8.395059]  vfs_write+0x295/0x360
+[    8.395196]  ksys_write+0x7a/0x100
+[    8.395260]  __x64_sys_write+0x1b/0x30
+[    8.395282]  x64_sys_call+0x148a/0x2300
+[    8.395305]  do_syscall_64+0x121/0x4a0
+[    8.395345]  ? trace_irq_disable+0x23/0xc0
+[    8.395387]  ? trace_hardirqs_off_finish+0x2b/0x40
+[    8.395411]  ? do_syscall_64+0x73/0x4a0
+[    8.395435]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    8.395490]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    8.395579] RIP: 0033:0x72de19d0ee2f
+[    8.396166] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[    8.396298] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[    8.396359] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[    8.396379] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[    8.396399] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[    8.396416] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[    8.396435] R13: 0000000000000006 R14: 000072de19be7080 R15: 000072de19d0ede0
+[    8.396617]  </TASK>
+[    8.396753] CPU: 0 UID: 0 PID: 13 Comm: kworker/u8:0 Not tainted 7.3.7 #58 PREEMPTLAZY 
+[    8.396800] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[    8.396933] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+[    8.396963] Workqueue: writeback wb_workfn (flush-7:0)
+[    8.397076] Call Trace:
+[    8.397090]  <TASK>
+[    8.397112]  __dump_stack+0x19/0x30
+[    8.397150]  dump_stack_lvl+0x66/0x90
+[    8.397182]  dump_stack+0x10/0x19
+[    8.397204]  f2fs_stop_checkpoint+0x293/0x320
+[    8.397267]  f2fs_write_end_bio+0x332/0x3d0
+[    8.397352]  f2fs_write_end_io+0xa9/0xd0
+[    8.397389]  bio_endio+0x1e2/0x230
+[    8.397433]  submit_bio_noacct+0x6f/0x670
+[    8.397486]  submit_bio+0xf4/0x110
+[    8.397514]  f2fs_submit_write_bio+0x5f/0x110
+[    8.397553]  __submit_merged_bio+0x5e/0x1b0
+[    8.397597]  __submit_merged_write_cond+0x80/0x230
+[    8.397700]  f2fs_write_data_pages+0xcdd/0xf10
+[    8.398221]  do_writepages+0xd2/0x200
+[    8.398253]  ? reacquire_held_locks+0x13c/0x1d0
+[    8.398302]  ? writeback_sb_inodes+0x1ab/0x860
+[    8.398350]  ? lock_release+0xf9/0x370
+[    8.398368]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[    8.398430]  __writeback_single_inode+0x64/0x550
+[    8.398480]  writeback_sb_inodes+0x372/0x860
+[    8.398785]  wb_writeback+0x171/0x3e0
+[    8.398903]  wb_workfn+0x1b4/0x5e0
+[    8.398948]  ? lock_release+0xf9/0x370
+[    8.398965]  ? process_scheduled_works+0x218/0x610
+[    8.399027]  ? process_scheduled_works+0x218/0x610
+[    8.399049]  process_scheduled_works+0x395/0x610
+[    8.399144]  worker_thread+0x229/0x350
+[    8.399194]  kthread+0x105/0x130
+[    8.399211]  ? __pfx_worker_thread+0x10/0x10
+[    8.399251]  ? __pfx_kthread+0x10/0x10
+[    8.399277]  ret_from_fork+0x1b1/0x3b0
+[    8.399296]  ? __pfx_kthread+0x10/0x10
+[    8.399329]  ret_from_fork_asm+0x1a/0x30
+[    8.399503]  </TASK>
+[    8.413559] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=0
+[    8.545030] F2FS-fs (loop0): invalid crc value
+[    8.699585] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[    8.702164] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[    8.710984] repro: attempt to access beyond end of device
+[    8.710984] loop0: rw=2049, sector=53248, nr_sectors = 8 limit=40427
+[    8.711363] kworker/u8:1: attempt to access beyond end of device
+[    8.711363] loop0: rw=2049, sector=45096, nr_sectors = 8 limit=40427
+[    8.711445] CPU: 0 UID: 0 PID: 37 Comm: kworker/u8:1 Not tainted 7.3.7 #58 PREEMPTLAZY 
+[    8.711470] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[    8.711487] Workqueue: writeback wb_workfn (flush-7:0)
+[    8.711543] Call Trace:
+[    8.711554]  <TASK>
+[    8.711576]  __dump_stack+0x19/0x30
+[    8.711610]  dump_stack_lvl+0x66/0x90
+[    8.711640]  dump_stack+0x10/0x19
+[    8.711659]  f2fs_stop_checkpoint+0x293/0x320
+[    8.711707]  f2fs_write_end_bio+0x332/0x3d0
+[    8.711806]  f2fs_write_end_io+0xa9/0xd0
+[    8.711843]  bio_endio+0x1e2/0x230
+[    8.711888]  submit_bio_noacct+0x6f/0x670
+[    8.711940]  submit_bio+0xf4/0x110
+[    8.711968]  f2fs_submit_write_bio+0x5f/0x110
+[    8.712008]  __submit_merged_bio+0x5e/0x1b0
+[    8.712052]  f2fs_submit_merged_write+0xc9/0x120
+[    8.712131]  f2fs_write_single_data_page+0x66e/0x7a0
+[    8.712323]  f2fs_write_data_pages+0xa30/0xf10
+[    8.712845]  do_writepages+0xd2/0x200
+[    8.712864]  ? reacquire_held_locks+0x13c/0x1d0
+[    8.712905]  ? writeback_sb_inodes+0x1ab/0x860
+[    8.713398]  ? lock_release+0xf9/0x370
+[    8.713678]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[    8.713930]  __writeback_single_inode+0x64/0x550
+[    8.714298]  writeback_sb_inodes+0x372/0x860
+[    8.715393]  wb_writeback+0x171/0x3e0
+[    8.715911]  wb_workfn+0x1b4/0x5e0
+[    8.715983]  ? lock_release+0xf9/0x370
+[    8.716147]  ? process_scheduled_works+0x218/0x610
+[    8.716607]  ? process_scheduled_works+0x218/0x610
+[    8.716770]  process_scheduled_works+0x395/0x610
+[    8.717026]  worker_thread+0x229/0x350
+[    8.717511]  kthread+0x105/0x130
+[    8.717668]  ? __pfx_worker_thread+0x10/0x10
+[    8.717836]  ? __pfx_kthread+0x10/0x10
+[    8.717862]  ret_from_fork+0x1b1/0x3b0
+[    8.718052]  ? __pfx_kthread+0x10/0x10
+[    8.718359]  ret_from_fork_asm+0x1a/0x30
+[    8.718499]  </TASK>
+[    8.719663] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+[    8.722050] CPU: 0 UID: 0 PID: 99 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[    8.722079] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[    8.722090] Call Trace:
+[    8.722101]  <TASK>
+[    8.722121]  __dump_stack+0x19/0x30
+[    8.722157]  dump_stack_lvl+0x66/0x90
+[    8.722187]  dump_stack+0x10/0x19
+[    8.722207]  f2fs_stop_checkpoint+0x293/0x320
+[    8.722270]  f2fs_write_end_bio+0x332/0x3d0
+[    8.722351]  f2fs_write_end_io+0xa9/0xd0
+[    8.722386]  bio_endio+0x1e2/0x230
+[    8.722426]  submit_bio_noacct+0x6f/0x670
+[    8.722476]  submit_bio+0xf4/0x110
+[    8.722502]  f2fs_submit_write_bio+0x5f/0x110
+[    8.722539]  __submit_merged_bio+0x5e/0x1b0
+[    8.722580]  __submit_merged_write_cond+0x80/0x230
+[    8.722680]  f2fs_write_data_pages+0xcdd/0xf10
+[    8.723175]  do_writepages+0xd2/0x200
+[    8.723238]  ? _raw_spin_unlock+0x22/0x50
+[    8.723280]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[    8.723330]  filemap_write_and_wait_range+0xbf/0x170
+[    8.723596]  f2fs_zero_post_eof_page+0x10a/0x160
+[    8.723644]  f2fs_file_write_iter+0x283/0xd00
+[    8.723662]  ? lock_acquire+0xe1/0x290
+[    8.723684]  ? vfs_write+0xbe/0x360
+[    8.723814]  vfs_write+0x295/0x360
+[    8.723913]  ksys_write+0x7a/0x100
+[    8.723965]  __x64_sys_write+0x1b/0x30
+[    8.723986]  x64_sys_call+0x148a/0x2300
+[    8.724008]  do_syscall_64+0x121/0x4a0
+[    8.724037]  ? lock_is_held_type+0x8e/0x140
+[    8.724080]  ? lock_is_held_type+0x8e/0x140
+[    8.724131]  ? rcu_read_lock_sched_held+0x33/0x70
+[    8.724162]  ? update_se+0x133/0x680
+[    8.724181]  ? update_curr_dl_se+0x25e/0x4d0
+[    8.724229]  ? dl_server_update+0x28/0x40
+[    8.724299]  ? lock_release+0xf9/0x370
+[    8.724316]  ? raw_spin_rq_unlock_irq+0xf/0x40
+[    8.724389]  ? trace_sched_exit_tp+0x21/0xb0
+[    8.724422]  ? __schedule+0x86b/0x1ee0
+[    8.724542]  ? trace_irq_disable+0x23/0xc0
+[    8.724564]  ? exit_to_user_mode_loop+0x16d/0x5e0
+[    8.724599]  ? trace_hardirqs_off+0x37/0x50
+[    8.724627]  ? exit_to_user_mode_loop+0x16d/0x5e0
+[    8.724647]  ? trace_irq_disable+0x23/0xc0
+[    8.724665]  ? trace_irq_enable+0x23/0xc0
+[    8.724711]  ? do_syscall_64+0x22c/0x4a0
+[    8.724739]  ? __x64_sys_sigaltstack+0xbe/0x100
+[    8.724775]  ? trace_irq_disable+0x23/0xc0
+[    8.724794]  ? trace_irq_enable+0x23/0xc0
+[    8.724840]  ? do_syscall_64+0x22c/0x4a0
+[    8.724867]  ? fpregs_activate+0x29/0xb0
+[    8.724903]  ? trace_irq_disable+0x23/0xc0
+[    8.724939]  ? trace_hardirqs_off_finish+0x2b/0x40
+[    8.724963]  ? do_syscall_64+0x73/0x4a0
+[    8.724986]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    8.725040]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    8.725057] RIP: 0033:0x72de19d0ee2f
+[    8.725099] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[    8.725114] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[    8.725138] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[    8.725150] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[    8.725160] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[    8.725170] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[    8.725180] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[    8.725309]  </TASK>
+[    8.725605] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=1
+[    8.892067] F2FS-fs (loop0): invalid crc value
+[    9.034533] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[    9.036685] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[    9.044323] repro: attempt to access beyond end of device
+[    9.044323] loop0: rw=2049, sector=53248, nr_sectors = 8 limit=40427
+[    9.045011] kworker/u8:1: attempt to access beyond end of device
+[    9.045011] loop0: rw=2049, sector=45096, nr_sectors = 8 limit=40427
+[    9.045151] CPU: 1 UID: 0 PID: 37 Comm: kworker/u8:1 Not tainted 7.3.7 #58 PREEMPTLAZY 
+[    9.045177] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[    9.045192] Workqueue: writeback wb_workfn (flush-7:0)
+[    9.045268] Call Trace:
+[    9.045280]  <TASK>
+[    9.045303]  __dump_stack+0x19/0x30
+[    9.045339]  dump_stack_lvl+0x66/0x90
+[    9.045371]  dump_stack+0x10/0x19
+[    9.045718]  f2fs_stop_checkpoint+0x293/0x320
+[    9.046026]  f2fs_write_end_bio+0x332/0x3d0
+[    9.046129]  f2fs_write_end_io+0xa9/0xd0
+[    9.046445]  bio_endio+0x1e2/0x230
+[    9.046509]  submit_bio_noacct+0x6f/0x670
+[    9.046562]  submit_bio+0xf4/0x110
+[    9.046589]  f2fs_submit_write_bio+0x5f/0x110
+[    9.046811]  __submit_merged_bio+0x5e/0x1b0
+[    9.046956]  __submit_merged_write_cond+0x80/0x230
+[    9.047749]  f2fs_write_data_pages+0xcdd/0xf10
+[    9.049278]  do_writepages+0xd2/0x200
+[    9.049301]  ? reacquire_held_locks+0x13c/0x1d0
+[    9.049328]  ? writeback_sb_inodes+0x1ab/0x860
+[    9.049412]  ? lock_release+0xf9/0x370
+[    9.049437]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[    9.049500]  __writeback_single_inode+0x64/0x550
+[    9.049551]  writeback_sb_inodes+0x372/0x860
+[    9.049881]  wb_writeback+0x171/0x3e0
+[    9.049982]  wb_workfn+0x1b4/0x5e0
+[    9.050045]  ? lock_release+0xf9/0x370
+[    9.050071]  ? process_scheduled_works+0x218/0x610
+[    9.050153]  ? process_scheduled_works+0x218/0x610
+[    9.050184]  process_scheduled_works+0x395/0x610
+[    9.060367]  worker_thread+0x229/0x350
+[    9.060458]  kthread+0x105/0x130
+[    9.060486]  ? __pfx_worker_thread+0x10/0x10
+[    9.060532]  ? __pfx_kthread+0x10/0x10
+[    9.060568]  ret_from_fork+0x1b1/0x3b0
+[    9.060596]  ? __pfx_kthread+0x10/0x10
+[    9.060645]  ret_from_fork_asm+0x1a/0x30
+[    9.060829]  </TASK>
+[    9.060868] CPU: 0 UID: 0 PID: 103 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[    9.060904] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[    9.060918] Call Trace:
+[    9.060930]  <TASK>
+[    9.060953]  __dump_stack+0x19/0x30
+[    9.061000]  dump_stack_lvl+0x66/0x90
+[    9.061049]  dump_stack+0x10/0x19
+[    9.061071]  f2fs_stop_checkpoint+0x293/0x320
+[    9.061124]  f2fs_write_end_bio+0x332/0x3d0
+[    9.061209]  f2fs_write_end_io+0xa9/0xd0
+[    9.061256]  bio_endio+0x1e2/0x230
+[    9.061302]  submit_bio_noacct+0x6f/0x670
+[    9.061354]  submit_bio+0xf4/0x110
+[    9.061382]  f2fs_submit_write_bio+0x5f/0x110
+[    9.061422]  __submit_merged_bio+0x5e/0x1b0
+[    9.061467]  __submit_merged_write_cond+0x80/0x230
+[    9.061571]  f2fs_write_data_pages+0xcdd/0xf10
+[    9.061708]  ? f2fs_inode_dirtied+0xb0/0x100
+[    9.062104]  do_writepages+0xd2/0x200
+[    9.062170]  ? _raw_spin_unlock+0x22/0x50
+[    9.062203]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[    9.062263]  filemap_write_and_wait_range+0xbf/0x170
+[    9.062525] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+[    9.062565]  f2fs_zero_post_eof_page+0x10a/0x160
+[    9.062615]  f2fs_file_write_iter+0x283/0xd00
+[    9.062633]  ? lock_acquire+0xe1/0x290
+[    9.062656]  ? vfs_write+0xbe/0x360
+[    9.062802]  vfs_write+0x295/0x360
+[    9.062924]  ksys_write+0x7a/0x100
+[    9.062978]  __x64_sys_write+0x1b/0x30
+[    9.062999]  x64_sys_call+0x148a/0x2300
+[    9.063020]  do_syscall_64+0x121/0x4a0
+[    9.063039]  ? trace_irq_enable+0x23/0xc0
+[    9.063084]  ? trace_irq_disable+0x23/0xc0
+[    9.063121]  ? trace_hardirqs_off_finish+0x2b/0x40
+[    9.063145]  ? do_syscall_64+0x73/0x4a0
+[    9.063168]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    9.063222]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    9.063239] RIP: 0033:0x72de19d0ee2f
+[    9.063287] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[    9.063302] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[    9.063327] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[    9.063339] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[    9.063350] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[    9.063361] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[    9.063372] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[    9.063491]  </TASK>
+[    9.065121] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=2
+[    9.198471] F2FS-fs (loop0): invalid crc value
+[    9.340365] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[    9.342561] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[    9.352101] repro: attempt to access beyond end of device
+[    9.352101] loop0: rw=2049, sector=53248, nr_sectors = 8 limit=40427
+[    9.352279] CPU: 1 UID: 0 PID: 106 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[    9.352313] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[    9.352326] Call Trace:
+[    9.352337]  <TASK>
+[    9.352364]  __dump_stack+0x19/0x30
+[    9.352415]  dump_stack_lvl+0x66/0x90
+[    9.352448]  dump_stack+0x10/0x19
+[    9.352469]  f2fs_stop_checkpoint+0x293/0x320
+[    9.352522]  f2fs_write_end_bio+0x332/0x3d0
+[    9.352609]  f2fs_write_end_io+0xa9/0xd0
+[    9.352646]  bio_endio+0x1e2/0x230
+[    9.352690]  submit_bio_noacct+0x6f/0x670
+[    9.352764]  submit_bio+0xf4/0x110
+[    9.352793]  f2fs_submit_write_bio+0x5f/0x110
+[    9.352862]  __submit_merged_bio+0x5e/0x1b0
+[    9.352910]  __submit_merged_write_cond+0x80/0x230
+[    9.353016]  f2fs_write_data_pages+0xcdd/0xf10
+[    9.353492] kworker/u8:1: attempt to access beyond end of device
+[    9.353492] loop0: rw=2049, sector=40960, nr_sectors = 8 limit=40427
+[    9.353520]  do_writepages+0xd2/0x200
+[    9.353595]  ? _raw_spin_unlock+0x22/0x50
+[    9.353643]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[    9.353709]  filemap_write_and_wait_range+0xbf/0x170
+[    9.354048]  f2fs_zero_post_eof_page+0x10a/0x160
+[    9.354113]  f2fs_file_write_iter+0x283/0xd00
+[    9.354142]  ? lock_acquire+0xe1/0x290
+[    9.354180]  ? vfs_write+0xbe/0x360
+[    9.354367]  vfs_write+0x295/0x360
+[    9.354500]  ksys_write+0x7a/0x100
+[    9.354575]  __x64_sys_write+0x1b/0x30
+[    9.354600]  x64_sys_call+0x148a/0x2300
+[    9.354623]  do_syscall_64+0x121/0x4a0
+[    9.354667]  ? f2fs_write_end+0x2ac/0x380
+[    9.354755]  ? lock_release+0xf9/0x370
+[    9.354774]  ? f2fs_file_write_iter+0x143/0xd00
+[    9.354884]  ? up_write+0x1a/0x1a0
+[    9.354927]  ? f2fs_file_write_iter+0x160/0xd00
+[    9.354951]  ? lock_acquire+0xe1/0x290
+[    9.355036]  ? lock_is_held_type+0x8e/0x140
+[    9.355096]  ? lock_release+0xf9/0x370
+[    9.355117]  ? __f_unlock_pos+0x15/0x20
+[    9.355215]  ? __mutex_unlock_slowpath+0x22/0x3e0
+[    9.355308]  ? mutex_unlock+0x12/0x20
+[    9.355358]  ? ksys_write+0xf3/0x100
+[    9.355395]  ? trace_irq_disable+0x23/0xc0
+[    9.355423]  ? trace_irq_enable+0x23/0xc0
+[    9.355481]  ? do_syscall_64+0x22c/0x4a0
+[    9.355517]  ? trace_irq_disable+0x23/0xc0
+[    9.355544]  ? trace_irq_enable+0x23/0xc0
+[    9.355600]  ? do_syscall_64+0x22c/0x4a0
+[    9.355638]  ? trace_irq_disable+0x23/0xc0
+[    9.355686]  ? trace_hardirqs_off_finish+0x2b/0x40
+[    9.355719]  ? do_syscall_64+0x73/0x4a0
+[    9.355745]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    9.355828]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    9.355853] RIP: 0033:0x72de19d0ee2f
+[    9.355904] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[    9.355927] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[    9.355966] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[    9.355986] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[    9.356000] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[    9.356016] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[    9.356033] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[    9.356187]  </TASK>
+[    9.356220] CPU: 0 UID: 0 PID: 37 Comm: kworker/u8:1 Not tainted 7.3.7 #58 PREEMPTLAZY 
+[    9.356263] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[    9.356279] Workqueue: writeback wb_workfn (flush-7:0)
+[    9.356332] Call Trace:
+[    9.356344]  <TASK>
+[    9.356366]  __dump_stack+0x19/0x30
+[    9.356401]  dump_stack_lvl+0x66/0x90
+[    9.356430]  dump_stack+0x10/0x19
+[    9.356449]  f2fs_stop_checkpoint+0x293/0x320
+[    9.356497]  f2fs_write_end_bio+0x332/0x3d0
+[    9.356577]  f2fs_write_end_io+0xa9/0xd0
+[    9.356611]  bio_endio+0x1e2/0x230
+[    9.356652]  submit_bio_noacct+0x6f/0x670
+[    9.356700]  submit_bio+0xf4/0x110
+[    9.356746]  f2fs_submit_write_bio+0x5f/0x110
+[    9.356788]  __submit_merged_bio+0x5e/0x1b0
+[    9.356854]  f2fs_submit_merged_write+0xc9/0x120
+[    9.356935]  __write_node_folio+0x732/0x7b0
+[    9.357110]  f2fs_sync_node_pages+0x416/0x5b0
+[    9.357804]  f2fs_write_node_pages+0x110/0x1f0
+[    9.358021]  do_writepages+0xd2/0x200
+[    9.358187]  ? reacquire_held_locks+0x13c/0x1d0
+[    9.358476]  ? writeback_sb_inodes+0x1ab/0x860
+[    9.358691]  ? lock_release+0xf9/0x370
+[    9.358769]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[    9.358844]  __writeback_single_inode+0x64/0x550
+[    9.359010]  writeback_sb_inodes+0x372/0x860
+[    9.360387]  wb_writeback+0x171/0x3e0
+[    9.361114]  wb_workfn+0x1b4/0x5e0
+[    9.361476]  ? process_scheduled_works+0x218/0x610
+[    9.361637]  process_scheduled_works+0x395/0x610
+[    9.362071]  worker_thread+0x229/0x350
+[    9.362367]  kthread+0x105/0x130
+[    9.362560]  ? __pfx_worker_thread+0x10/0x10
+[    9.362736]  ? __pfx_kthread+0x10/0x10
+[    9.362850]  ret_from_fork+0x1b1/0x3b0
+[    9.362870]  ? __pfx_kthread+0x10/0x10
+[    9.363032]  ret_from_fork_asm+0x1a/0x30
+[    9.363536]  </TASK>
+[    9.365154] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+[    9.369078] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=3
+[    9.467694] F2FS-fs (loop0): invalid crc value
+[    9.610030] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[    9.612588] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[    9.620069] repro: attempt to access beyond end of device
+[    9.620069] loop0: rw=2049, sector=53248, nr_sectors = 8 limit=40427
+[    9.620588] kworker/u8:1: attempt to access beyond end of device
+[    9.620588] loop0: rw=2049, sector=45096, nr_sectors = 8 limit=40427
+[    9.620736] CPU: 1 UID: 0 PID: 37 Comm: kworker/u8:1 Not tainted 7.3.7 #58 PREEMPTLAZY 
+[    9.620786] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[    9.620802] Workqueue: writeback wb_workfn (flush-7:0)
+[    9.620864] Call Trace:
+[    9.620877]  <TASK>
+[    9.620901]  __dump_stack+0x19/0x30
+[    9.620940]  dump_stack_lvl+0x66/0x90
+[    9.620971]  dump_stack+0x10/0x19
+[    9.620992]  f2fs_stop_checkpoint+0x293/0x320
+[    9.621045]  f2fs_write_end_bio+0x332/0x3d0
+[    9.621129]  f2fs_write_end_io+0xa9/0xd0
+[    9.621166]  bio_endio+0x1e2/0x230
+[    9.621209]  submit_bio_noacct+0x6f/0x670
+[    9.621276]  submit_bio+0xf4/0x110
+[    9.621305]  f2fs_submit_write_bio+0x5f/0x110
+[    9.621344]  __submit_merged_bio+0x5e/0x1b0
+[    9.621388]  __submit_merged_write_cond+0x80/0x230
+[    9.621491]  f2fs_write_data_pages+0xcdd/0xf10
+[    9.622025]  do_writepages+0xd2/0x200
+[    9.622058]  ? reacquire_held_locks+0x13c/0x1d0
+[    9.622089]  ? writeback_sb_inodes+0x1ab/0x860
+[    9.622157]  ? lock_release+0xf9/0x370
+[    9.622185]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[    9.622284]  __writeback_single_inode+0x64/0x550
+[    9.622350]  writeback_sb_inodes+0x372/0x860
+[    9.622752]  wb_writeback+0x171/0x3e0
+[    9.622887]  wb_workfn+0x1b4/0x5e0
+[    9.622954]  ? lock_release+0xf9/0x370
+[    9.622979]  ? process_scheduled_works+0x218/0x610
+[    9.623056]  ? process_scheduled_works+0x218/0x610
+[    9.623088]  process_scheduled_works+0x395/0x610
+[    9.623210]  worker_thread+0x229/0x350
+[    9.623283]  kthread+0x105/0x130
+[    9.623309]  ? __pfx_worker_thread+0x10/0x10
+[    9.623350]  ? __pfx_kthread+0x10/0x10
+[    9.623387]  ret_from_fork+0x1b1/0x3b0
+[    9.623417]  ? __pfx_kthread+0x10/0x10
+[    9.623461]  ret_from_fork_asm+0x1a/0x30
+[    9.623613]  </TASK>
+[    9.623647] CPU: 0 UID: 0 PID: 109 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[    9.623684] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[    9.623696] Call Trace:
+[    9.623708]  <TASK>
+[    9.623737]  __dump_stack+0x19/0x30
+[    9.623784]  dump_stack_lvl+0x66/0x90
+[    9.623842]  dump_stack+0x10/0x19
+[    9.623865]  f2fs_stop_checkpoint+0x293/0x320
+[    9.623918]  f2fs_write_end_bio+0x332/0x3d0
+[    9.624003]  f2fs_write_end_io+0xa9/0xd0
+[    9.624041]  bio_endio+0x1e2/0x230
+[    9.624085]  submit_bio_noacct+0x6f/0x670
+[    9.624138]  submit_bio+0xf4/0x110
+[    9.624166]  f2fs_submit_write_bio+0x5f/0x110
+[    9.624206]  __submit_merged_bio+0x5e/0x1b0
+[    9.624262]  __submit_merged_write_cond+0x80/0x230
+[    9.624368]  f2fs_write_data_pages+0xcdd/0xf10
+[    9.626202]  do_writepages+0xd2/0x200
+[    9.626706]  ? _raw_spin_unlock+0x22/0x50
+[    9.626855]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[    9.627160]  filemap_write_and_wait_range+0xbf/0x170
+[    9.628626]  f2fs_zero_post_eof_page+0x10a/0x160
+[    9.628794]  f2fs_file_write_iter+0x283/0xd00
+[    9.628824]  ? lock_acquire+0xe1/0x290
+[    9.628848]  ? vfs_write+0xbe/0x360
+[    9.629510]  vfs_write+0x295/0x360
+[    9.630032]  ksys_write+0x7a/0x100
+[    9.630482]  __x64_sys_write+0x1b/0x30
+[    9.630656]  x64_sys_call+0x148a/0x2300
+[    9.630689]  do_syscall_64+0x121/0x4a0
+[    9.630881]  ? trace_hardirqs_on+0x39/0x50
+[    9.630909]  ? _raw_spin_unlock_irq+0x27/0x50
+[    9.631072]  ? do_sigaltstack+0x14f/0x190
+[    9.631382]  ? __x64_sys_sigaltstack+0xa4/0x100
+[    9.631749]  ? trace_irq_disable+0x23/0xc0
+[    9.631770]  ? trace_irq_enable+0x23/0xc0
+[    9.631837]  ? do_syscall_64+0x22c/0x4a0
+[    9.632052]  ? up_write+0x1a/0x1a0
+[    9.632327]  ? do_mprotect_pkey+0x5de/0x680
+[    9.633212]  ? trace_irq_disable+0x23/0xc0
+[    9.633672]  ? trace_irq_enable+0x23/0xc0
+[    9.634086]  ? do_syscall_64+0x22c/0x4a0
+[    9.634475]  ? trace_irq_disable+0x23/0xc0
+[    9.634837]  ? trace_hardirqs_off_finish+0x2b/0x40
+[    9.634864]  ? do_syscall_64+0x73/0x4a0
+[    9.634977]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    9.635375]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    9.635431] RIP: 0033:0x72de19d0ee2f
+[    9.635484] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[    9.635636] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[    9.635762] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[    9.635810] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[    9.635821] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[    9.635831] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[    9.635842] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[    9.636757]  </TASK>
+[    9.638411] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+[    9.642801] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=4
+[    9.742990] F2FS-fs (loop0): invalid crc value
+[    9.884264] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[    9.887036] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[    9.893713] repro: attempt to access beyond end of device
+[    9.893713] loop0: rw=2049, sector=53248, nr_sectors = 8 limit=40427
+[    9.896085] CPU: 0 UID: 0 PID: 112 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[    9.896123] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[    9.896137] Call Trace:
+[    9.896150]  <TASK>
+[    9.896174]  __dump_stack+0x19/0x30
+[    9.896223]  dump_stack_lvl+0x66/0x90
+[    9.896270]  dump_stack+0x10/0x19
+[    9.896291]  f2fs_stop_checkpoint+0x293/0x320
+[    9.896341]  f2fs_write_end_bio+0x332/0x3d0
+[    9.896423]  f2fs_write_end_io+0xa9/0xd0
+[    9.896458]  bio_endio+0x1e2/0x230
+[    9.896501]  submit_bio_noacct+0x6f/0x670
+[    9.896552]  submit_bio+0xf4/0x110
+[    9.896579]  f2fs_submit_write_bio+0x5f/0x110
+[    9.896616]  __submit_merged_bio+0x5e/0x1b0
+[    9.896658]  __submit_merged_write_cond+0x80/0x230
+[    9.896792]  f2fs_write_data_pages+0xcdd/0xf10
+[    9.896957]  ? lock_acquire+0xe1/0x290
+[    9.897341]  do_writepages+0xd2/0x200
+[    9.897406]  ? _raw_spin_unlock+0x22/0x50
+[    9.897439]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[    9.897493]  filemap_write_and_wait_range+0xbf/0x170
+[    9.897773]  f2fs_zero_post_eof_page+0x10a/0x160
+[    9.897839]  f2fs_file_write_iter+0x283/0xd00
+[    9.897858]  ? lock_acquire+0xe1/0x290
+[    9.897880]  ? vfs_write+0xbe/0x360
+[    9.898017]  vfs_write+0x295/0x360
+[    9.898118]  ksys_write+0x7a/0x100
+[    9.898171]  __x64_sys_write+0x1b/0x30
+[    9.898193]  x64_sys_call+0x148a/0x2300
+[    9.898214]  do_syscall_64+0x121/0x4a0
+[    9.898317]  ? trace_irq_disable+0x23/0xc0
+[    9.898339]  ? exit_to_user_mode_loop+0x16d/0x5e0
+[    9.898393]  ? switch_fpu_return+0xe/0x20
+[    9.898416]  ? trace_irq_enable+0x23/0xc0
+[    9.898463]  ? do_syscall_64+0x22c/0x4a0
+[    9.898607]  ? trace_irq_disable+0x23/0xc0
+[    9.898627]  ? trace_irq_enable+0x23/0xc0
+[    9.898674]  ? do_syscall_64+0x22c/0x4a0
+[    9.898707]  ? do_syscall_64+0x22c/0x4a0
+[    9.898803]  ? lock_acquire+0xe1/0x290
+[    9.898853]  ? calculate_sigpending+0x1e/0xa0
+[    9.898905]  ? lock_release+0xf9/0x370
+[    9.898923]  ? calculate_sigpending+0x78/0xa0
+[    9.898957]  ? fpregs_activate+0x29/0xb0
+[    9.898992]  ? trace_irq_disable+0x23/0xc0
+[    9.899030]  ? trace_hardirqs_off_finish+0x2b/0x40
+[    9.899054]  ? do_syscall_64+0x73/0x4a0
+[    9.899077]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    9.899131]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    9.899149] RIP: 0033:0x72de19d0ee2f
+[    9.899189] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[    9.899205] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[    9.899233] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[    9.899253] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[    9.899265] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[    9.899275] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[    9.899286] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[    9.899406]  </TASK>
+[    9.899644] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=5
+[   10.003930] F2FS-fs (loop0): invalid crc value
+[   10.153591] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   10.155883] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   10.162752] CPU: 1 UID: 0 PID: 115 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   10.162796] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   10.162832] Call Trace:
+[   10.162844]  <TASK>
+[   10.162869]  __dump_stack+0x19/0x30
+[   10.162921]  dump_stack_lvl+0x66/0x90
+[   10.162954]  dump_stack+0x10/0x19
+[   10.162975]  f2fs_stop_checkpoint+0x293/0x320
+[   10.163028]  f2fs_write_end_bio+0x332/0x3d0
+[   10.163114]  f2fs_write_end_io+0xa9/0xd0
+[   10.163151]  bio_endio+0x1e2/0x230
+[   10.163196]  submit_bio_noacct+0x6f/0x670
+[   10.163263]  submit_bio+0xf4/0x110
+[   10.163292]  f2fs_submit_write_bio+0x5f/0x110
+[   10.163331]  __submit_merged_bio+0x5e/0x1b0
+[   10.163376]  __submit_merged_write_cond+0x80/0x230
+[   10.163481]  f2fs_write_data_pages+0xcdd/0xf10
+[   10.164018]  do_writepages+0xd2/0x200
+[   10.164086]  ? _raw_spin_unlock+0x22/0x50
+[   10.164121]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   10.164174]  filemap_write_and_wait_range+0xbf/0x170
+[   10.164452]  f2fs_zero_post_eof_page+0x10a/0x160
+[   10.164502]  f2fs_file_write_iter+0x283/0xd00
+[   10.164520]  ? lock_acquire+0xe1/0x290
+[   10.164544]  ? vfs_write+0xbe/0x360
+[   10.164674]  vfs_write+0x295/0x360
+[   10.164796]  ksys_write+0x7a/0x100
+[   10.164871]  __x64_sys_write+0x1b/0x30
+[   10.164893]  x64_sys_call+0x148a/0x2300
+[   10.164915]  do_syscall_64+0x121/0x4a0
+[   10.164973]  ? mutex_unlock+0x12/0x20
+[   10.165003]  ? ksys_write+0xf3/0x100
+[   10.165038]  ? trace_irq_disable+0x23/0xc0
+[   10.165059]  ? trace_irq_enable+0x23/0xc0
+[   10.165106]  ? do_syscall_64+0x22c/0x4a0
+[   10.165124]  ? lock_release+0xf9/0x370
+[   10.165141]  ? do_sigaltstack+0x14f/0x190
+[   10.165200]  ? trace_hardirqs_on+0x39/0x50
+[   10.165224]  ? _raw_spin_unlock_irq+0x27/0x50
+[   10.165262]  ? do_sigaltstack+0x14f/0x190
+[   10.165310]  ? __x64_sys_sigaltstack+0xa4/0x100
+[   10.165345]  ? trace_irq_disable+0x23/0xc0
+[   10.165363]  ? trace_irq_enable+0x23/0xc0
+[   10.165409]  ? do_syscall_64+0x22c/0x4a0
+[   10.165451]  ? kfree+0x26e/0x4e0
+[   10.165468]  ? kfree+0x1c6/0x4e0
+[   10.165525]  ? free_cpumask_var+0x9/0x10
+[   10.165551]  ? __se_sys_sched_getaffinity+0xdd/0x110
+[   10.165581]  ? trace_irq_disable+0x23/0xc0
+[   10.165600]  ? trace_irq_enable+0x23/0xc0
+[   10.165646]  ? do_syscall_64+0x22c/0x4a0
+[   10.165687]  ? do_syscall_64+0x22c/0x4a0
+[   10.165715]  ? trace_irq_disable+0x23/0xc0
+[   10.165772]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   10.165796]  ? do_syscall_64+0x73/0x4a0
+[   10.165840]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   10.165894]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   10.165911] RIP: 0033:0x72de19d0ee2f
+[   10.165953] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   10.165969] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   10.166000] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   10.166011] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   10.166022] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   10.166032] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   10.166043] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   10.166163]  </TASK>
+[   10.167211] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=6
+[   10.277813] F2FS-fs (loop0): invalid crc value
+[   10.440109] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   10.442523] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   10.449701] CPU: 1 UID: 0 PID: 37 Comm: kworker/u8:1 Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   10.449767] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   10.449786] Workqueue: writeback wb_workfn (flush-7:0)
+[   10.449864] Call Trace:
+[   10.449876]  <TASK>
+[   10.449900]  __dump_stack+0x19/0x30
+[   10.449936]  dump_stack_lvl+0x66/0x90
+[   10.449968]  dump_stack+0x10/0x19
+[   10.449989]  f2fs_stop_checkpoint+0x293/0x320
+[   10.450041]  f2fs_write_end_bio+0x332/0x3d0
+[   10.450139]  f2fs_write_end_io+0xa9/0xd0
+[   10.450175]  bio_endio+0x1e2/0x230
+[   10.450218]  submit_bio_noacct+0x6f/0x670
+[   10.450291]  submit_bio+0xf4/0x110
+[   10.450321]  f2fs_submit_write_bio+0x5f/0x110
+[   10.450360]  __submit_merged_bio+0x5e/0x1b0
+[   10.450403]  __submit_merged_write_cond+0x80/0x230
+[   10.450504]  f2fs_write_data_pages+0xcdd/0xf10
+[   10.451030]  do_writepages+0xd2/0x200
+[   10.451049]  ? reacquire_held_locks+0x13c/0x1d0
+[   10.451075]  ? writeback_sb_inodes+0x1ab/0x860
+[   10.451122]  ? lock_release+0xf9/0x370
+[   10.451138]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   10.451200]  __writeback_single_inode+0x64/0x550
+[   10.451260]  writeback_sb_inodes+0x372/0x860
+[   10.451559]  wb_writeback+0x171/0x3e0
+[   10.451659]  wb_workfn+0x1b4/0x5e0
+[   10.451703]  ? lock_release+0xf9/0x370
+[   10.451719]  ? process_scheduled_works+0x218/0x610
+[   10.451823]  ? process_scheduled_works+0x218/0x610
+[   10.451847]  process_scheduled_works+0x395/0x610
+[   10.451942]  worker_thread+0x229/0x350
+[   10.451992]  kthread+0x105/0x130
+[   10.452008]  ? __pfx_worker_thread+0x10/0x10
+[   10.452040]  ? __pfx_kthread+0x10/0x10
+[   10.452065]  ret_from_fork+0x1b1/0x3b0
+[   10.452084]  ? __pfx_kthread+0x10/0x10
+[   10.452117]  ret_from_fork_asm+0x1a/0x30
+[   10.452237]  </TASK>
+[   10.453340] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+[   10.456155] CPU: 1 UID: 0 PID: 118 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   10.456185] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   10.456196] Call Trace:
+[   10.456207]  <TASK>
+[   10.456227]  __dump_stack+0x19/0x30
+[   10.456281]  dump_stack_lvl+0x66/0x90
+[   10.456310]  dump_stack+0x10/0x19
+[   10.456330]  f2fs_stop_checkpoint+0x293/0x320
+[   10.456379]  f2fs_write_end_bio+0x332/0x3d0
+[   10.456459]  f2fs_write_end_io+0xa9/0xd0
+[   10.456494]  bio_endio+0x1e2/0x230
+[   10.456534]  submit_bio_noacct+0x6f/0x670
+[   10.456582]  submit_bio+0xf4/0x110
+[   10.456608]  f2fs_submit_write_bio+0x5f/0x110
+[   10.456645]  __submit_merged_bio+0x5e/0x1b0
+[   10.456686]  __submit_merged_write_cond+0x80/0x230
+[   10.456839]  f2fs_write_data_pages+0xcdd/0xf10
+[   10.457690]  do_writepages+0xd2/0x200
+[   10.457789]  ? _raw_spin_unlock+0x22/0x50
+[   10.457823]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   10.457874]  filemap_write_and_wait_range+0xbf/0x170
+[   10.458180]  f2fs_zero_post_eof_page+0x10a/0x160
+[   10.458230]  f2fs_file_write_iter+0x283/0xd00
+[   10.458257]  ? lock_acquire+0xe1/0x290
+[   10.458281]  ? vfs_write+0xbe/0x360
+[   10.458410]  vfs_write+0x295/0x360
+[   10.458827]  ksys_write+0x7a/0x100
+[   10.458893]  __x64_sys_write+0x1b/0x30
+[   10.458915]  x64_sys_call+0x148a/0x2300
+[   10.458936]  do_syscall_64+0x121/0x4a0
+[   10.459004]  ? lock_is_held_type+0x8e/0x140
+[   10.459066]  ? lock_release+0xf9/0x370
+[   10.459085]  ? __f_unlock_pos+0x15/0x20
+[   10.459375]  ? __mutex_unlock_slowpath+0x22/0x3e0
+[   10.459741]  ? mutex_unlock+0x12/0x20
+[   10.459772]  ? ksys_write+0xf3/0x100
+[   10.459824]  ? trace_irq_disable+0x23/0xc0
+[   10.459847]  ? trace_irq_enable+0x23/0xc0
+[   10.460254]  ? do_syscall_64+0x22c/0x4a0
+[   10.460408]  ? lock_acquire+0xe1/0x290
+[   10.460671]  ? calculate_sigpending+0x1e/0xa0
+[   10.460902]  ? lock_release+0xf9/0x370
+[   10.460920]  ? calculate_sigpending+0x78/0xa0
+[   10.461044]  ? fpregs_activate+0x29/0xb0
+[   10.461228]  ? trace_irq_disable+0x23/0xc0
+[   10.461288]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   10.461454]  ? do_syscall_64+0x73/0x4a0
+[   10.461698]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   10.461884]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   10.461901] RIP: 0033:0x72de19d0ee2f
+[   10.462066] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   10.462138] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   10.462429] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   10.462558] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   10.462844] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   10.462854] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   10.462865] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   10.463259]  </TASK>
+[   10.468689] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=7
+[   10.568708] F2FS-fs (loop0): invalid crc value
+[   10.723499] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   10.727165] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   10.734503] CPU: 0 UID: 0 PID: 121 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   10.734548] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   10.734563] Call Trace:
+[   10.734574]  <TASK>
+[   10.734599]  __dump_stack+0x19/0x30
+[   10.734651]  dump_stack_lvl+0x66/0x90
+[   10.734688]  dump_stack+0x10/0x19
+[   10.734710]  f2fs_stop_checkpoint+0x293/0x320
+[   10.734786]  f2fs_write_end_bio+0x332/0x3d0
+[   10.734911]  f2fs_write_end_io+0xa9/0xd0
+[   10.734953]  bio_endio+0x1e2/0x230
+[   10.734997]  submit_bio_noacct+0x6f/0x670
+[   10.735050]  submit_bio+0xf4/0x110
+[   10.735078]  f2fs_submit_write_bio+0x5f/0x110
+[   10.735118]  __submit_merged_bio+0x5e/0x1b0
+[   10.735162]  __submit_merged_write_cond+0x80/0x230
+[   10.735277]  f2fs_write_data_pages+0xcdd/0xf10
+[   10.735416]  ? __lock_acquire+0x779/0x31a0
+[   10.735870]  do_writepages+0xd2/0x200
+[   10.735942]  ? _raw_spin_unlock+0x22/0x50
+[   10.735976]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   10.736030]  filemap_write_and_wait_range+0xbf/0x170
+[   10.736306]  f2fs_zero_post_eof_page+0x10a/0x160
+[   10.736356]  f2fs_file_write_iter+0x283/0xd00
+[   10.736374]  ? lock_acquire+0xe1/0x290
+[   10.736397]  ? vfs_write+0xbe/0x360
+[   10.736526]  vfs_write+0x295/0x360
+[   10.736625]  ksys_write+0x7a/0x100
+[   10.736679]  __x64_sys_write+0x1b/0x30
+[   10.736700]  x64_sys_call+0x148a/0x2300
+[   10.736722]  do_syscall_64+0x121/0x4a0
+[   10.736805]  ? lock_is_held_type+0x8e/0x140
+[   10.736850]  ? lock_release+0xf9/0x370
+[   10.736893]  ? __f_unlock_pos+0x15/0x20
+[   10.736995]  ? __mutex_unlock_slowpath+0x22/0x3e0
+[   10.737059]  ? mutex_unlock+0x12/0x20
+[   10.737089]  ? ksys_write+0xf3/0x100
+[   10.737124]  ? trace_irq_disable+0x23/0xc0
+[   10.737146]  ? trace_irq_enable+0x23/0xc0
+[   10.737193]  ? do_syscall_64+0x22c/0x4a0
+[   10.737213]  ? trace_irq_enable+0x23/0xc0
+[   10.737270]  ? do_syscall_64+0x22c/0x4a0
+[   10.737294]  ? trace_irq_disable+0x23/0xc0
+[   10.737313]  ? trace_irq_enable+0x23/0xc0
+[   10.737360]  ? do_syscall_64+0x22c/0x4a0
+[   10.737407]  ? rcu_core+0x323/0x3a0
+[   10.737436]  ? trace_irq_disable+0x23/0xc0
+[   10.737454]  ? handle_softirqs+0x3b0/0x4e0
+[   10.737503]  ? handle_softirqs+0x465/0x4e0
+[   10.737526]  ? trace_irq_enable+0x23/0xc0
+[   10.737562]  ? trace_irq_disable+0x23/0xc0
+[   10.737600]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   10.737623]  ? do_syscall_64+0x73/0x4a0
+[   10.737647]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   10.737701]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   10.737718] RIP: 0033:0x72de19d0ee2f
+[   10.737784] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   10.737800] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   10.737831] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   10.737843] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   10.737854] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   10.737889] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   10.737901] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   10.738022]  </TASK>
+[   10.739109] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=8
+[   10.852042] F2FS-fs (loop0): invalid crc value
+[   10.994893] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   10.997713] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   11.004207] CPU: 1 UID: 0 PID: 124 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   11.004270] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   11.004285] Call Trace:
+[   11.004297]  <TASK>
+[   11.004324]  __dump_stack+0x19/0x30
+[   11.004377]  dump_stack_lvl+0x66/0x90
+[   11.004410]  dump_stack+0x10/0x19
+[   11.004431]  f2fs_stop_checkpoint+0x293/0x320
+[   11.004486]  f2fs_write_end_bio+0x332/0x3d0
+[   11.004572]  f2fs_write_end_io+0xa9/0xd0
+[   11.004609]  bio_endio+0x1e2/0x230
+[   11.004654]  submit_bio_noacct+0x6f/0x670
+[   11.004706]  submit_bio+0xf4/0x110
+[   11.004758]  f2fs_submit_write_bio+0x5f/0x110
+[   11.004800]  __submit_merged_bio+0x5e/0x1b0
+[   11.004870]  __submit_merged_write_cond+0x80/0x230
+[   11.004977]  f2fs_write_data_pages+0xcdd/0xf10
+[   11.005116]  ? f2fs_inode_dirtied+0xb0/0x100
+[   11.005501]  do_writepages+0xd2/0x200
+[   11.005567]  ? _raw_spin_unlock+0x22/0x50
+[   11.005600]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   11.005653]  filemap_write_and_wait_range+0xbf/0x170
+[   11.005964]  f2fs_zero_post_eof_page+0x10a/0x160
+[   11.006014]  f2fs_file_write_iter+0x283/0xd00
+[   11.006033]  ? lock_acquire+0xe1/0x290
+[   11.006058]  ? vfs_write+0xbe/0x360
+[   11.006187]  vfs_write+0x295/0x360
+[   11.006295]  ksys_write+0x7a/0x100
+[   11.006350]  __x64_sys_write+0x1b/0x30
+[   11.006371]  x64_sys_call+0x148a/0x2300
+[   11.006393]  do_syscall_64+0x121/0x4a0
+[   11.006419]  ? trace_irq_enable+0x23/0xc0
+[   11.006460]  ? trace_irq_disable+0x23/0xc0
+[   11.006497]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   11.006521]  ? do_syscall_64+0x73/0x4a0
+[   11.006545]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   11.006599]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   11.006616] RIP: 0033:0x72de19d0ee2f
+[   11.006658] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   11.006674] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   11.006704] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   11.006716] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   11.006741] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   11.006752] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   11.006763] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   11.006906]  </TASK>
+[   11.008085] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=9
+[   11.114689] F2FS-fs (loop0): invalid crc value
+[   11.258431] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   11.261315] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   11.268527] CPU: 0 UID: 0 PID: 127 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   11.268570] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   11.268583] Call Trace:
+[   11.268594]  <TASK>
+[   11.268616]  __dump_stack+0x19/0x30
+[   11.268667]  dump_stack_lvl+0x66/0x90
+[   11.268698]  dump_stack+0x10/0x19
+[   11.268718]  f2fs_stop_checkpoint+0x293/0x320
+[   11.268777]  f2fs_write_end_bio+0x332/0x3d0
+[   11.268887]  f2fs_write_end_io+0xa9/0xd0
+[   11.268925]  bio_endio+0x1e2/0x230
+[   11.268970]  submit_bio_noacct+0x6f/0x670
+[   11.269024]  submit_bio+0xf4/0x110
+[   11.269053]  f2fs_submit_write_bio+0x5f/0x110
+[   11.269093]  __submit_merged_bio+0x5e/0x1b0
+[   11.269137]  __submit_merged_write_cond+0x80/0x230
+[   11.269255]  f2fs_write_data_pages+0xcdd/0xf10
+[   11.269757]  do_writepages+0xd2/0x200
+[   11.269842]  ? _raw_spin_unlock+0x22/0x50
+[   11.269877]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   11.269930]  filemap_write_and_wait_range+0xbf/0x170
+[   11.270196]  f2fs_zero_post_eof_page+0x10a/0x160
+[   11.270253]  f2fs_file_write_iter+0x283/0xd00
+[   11.270287]  ? lock_acquire+0xe1/0x290
+[   11.270313]  ? vfs_write+0xbe/0x360
+[   11.270462]  vfs_write+0x295/0x360
+[   11.270564]  ksys_write+0x7a/0x100
+[   11.270619]  __x64_sys_write+0x1b/0x30
+[   11.270641]  x64_sys_call+0x148a/0x2300
+[   11.270664]  do_syscall_64+0x121/0x4a0
+[   11.270709]  ? switch_fpu_return+0xe/0x20
+[   11.270745]  ? trace_irq_enable+0x23/0xc0
+[   11.270797]  ? do_syscall_64+0x22c/0x4a0
+[   11.270919]  ? lock_release+0xf9/0x370
+[   11.270937]  ? do_mprotect_pkey+0x5de/0x680
+[   11.271013]  ? up_write+0x1a/0x1a0
+[   11.271044]  ? do_mprotect_pkey+0x5de/0x680
+[   11.271253]  ? trace_irq_disable+0x23/0xc0
+[   11.271274]  ? trace_irq_enable+0x23/0xc0
+[   11.271333]  ? do_syscall_64+0x22c/0x4a0
+[   11.271434]  ? ksys_mmap_pgoff+0xa3/0x320
+[   11.271463]  ? _raw_spin_unlock+0x22/0x50
+[   11.271493]  ? trace_irq_disable+0x23/0xc0
+[   11.271522]  ? trace_irq_enable+0x23/0xc0
+[   11.271546]  ? trace_irq_disable+0x23/0xc0
+[   11.271583]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   11.271607]  ? do_syscall_64+0x73/0x4a0
+[   11.271630]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   11.271684]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   11.271701] RIP: 0033:0x72de19d0ee2f
+[   11.271753] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   11.271768] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   11.271808] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   11.271822] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   11.271833] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   11.271843] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   11.271854] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   11.271974]  </TASK>
+[   11.272987] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=10
+[   11.383125] F2FS-fs (loop0): invalid crc value
+[   11.534210] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   11.538161] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   11.546976] CPU: 1 UID: 0 PID: 130 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   11.547024] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   11.547039] Call Trace:
+[   11.547052]  <TASK>
+[   11.547076]  __dump_stack+0x19/0x30
+[   11.547129]  dump_stack_lvl+0x66/0x90
+[   11.547159]  dump_stack+0x10/0x19
+[   11.547180]  f2fs_stop_checkpoint+0x293/0x320
+[   11.547230]  f2fs_write_end_bio+0x332/0x3d0
+[   11.547328]  f2fs_write_end_io+0xa9/0xd0
+[   11.547363]  bio_endio+0x1e2/0x230
+[   11.547405]  submit_bio_noacct+0x6f/0x670
+[   11.547455]  submit_bio+0xf4/0x110
+[   11.547481]  f2fs_submit_write_bio+0x5f/0x110
+[   11.547519]  __submit_merged_bio+0x5e/0x1b0
+[   11.547580]  __submit_merged_write_cond+0x80/0x230
+[   11.547683]  f2fs_write_data_pages+0xcdd/0xf10
+[   11.548234]  do_writepages+0xd2/0x200
+[   11.548313]  ? _raw_spin_unlock+0x22/0x50
+[   11.548348]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   11.548403]  filemap_write_and_wait_range+0xbf/0x170
+[   11.548679]  f2fs_zero_post_eof_page+0x10a/0x160
+[   11.548764]  f2fs_file_write_iter+0x283/0xd00
+[   11.548784]  ? lock_acquire+0xe1/0x290
+[   11.548822]  ? vfs_write+0xbe/0x360
+[   11.548951]  vfs_write+0x295/0x360
+[   11.549061]  ksys_write+0x7a/0x100
+[   11.549116]  __x64_sys_write+0x1b/0x30
+[   11.549137]  x64_sys_call+0x148a/0x2300
+[   11.549159]  do_syscall_64+0x121/0x4a0
+[   11.549180]  ? trace_irq_disable+0x23/0xc0
+[   11.549221]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   11.549254]  ? do_syscall_64+0x73/0x4a0
+[   11.549278]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   11.549332]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   11.549349] RIP: 0033:0x72de19d0ee2f
+[   11.549388] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   11.549404] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   11.549433] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   11.549445] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   11.549456] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   11.549466] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   11.549477] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   11.549596]  </TASK>
+[   11.550494] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=11
+[   11.657404] F2FS-fs (loop0): invalid crc value
+[   11.805466] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   11.807666] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   11.814652] CPU: 1 UID: 0 PID: 133 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   11.814697] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   11.814712] Call Trace:
+[   11.814749]  <TASK>
+[   11.814775]  __dump_stack+0x19/0x30
+[   11.814856]  dump_stack_lvl+0x66/0x90
+[   11.814890]  dump_stack+0x10/0x19
+[   11.814912]  f2fs_stop_checkpoint+0x293/0x320
+[   11.814966]  f2fs_write_end_bio+0x332/0x3d0
+[   11.815051]  f2fs_write_end_io+0xa9/0xd0
+[   11.815088]  bio_endio+0x1e2/0x230
+[   11.815132]  submit_bio_noacct+0x6f/0x670
+[   11.815184]  submit_bio+0xf4/0x110
+[   11.815213]  f2fs_submit_write_bio+0x5f/0x110
+[   11.815265]  __submit_merged_bio+0x5e/0x1b0
+[   11.815310]  __submit_merged_write_cond+0x80/0x230
+[   11.815413]  f2fs_write_data_pages+0xcdd/0xf10
+[   11.815937]  do_writepages+0xd2/0x200
+[   11.816004]  ? _raw_spin_unlock+0x22/0x50
+[   11.816036]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   11.816089]  filemap_write_and_wait_range+0xbf/0x170
+[   11.816363]  f2fs_zero_post_eof_page+0x10a/0x160
+[   11.816412]  f2fs_file_write_iter+0x283/0xd00
+[   11.816430]  ? lock_acquire+0xe1/0x290
+[   11.816453]  ? vfs_write+0xbe/0x360
+[   11.816582]  vfs_write+0x295/0x360
+[   11.816700]  ksys_write+0x7a/0x100
+[   11.816794]  __x64_sys_write+0x1b/0x30
+[   11.816849]  x64_sys_call+0x148a/0x2300
+[   11.816873]  do_syscall_64+0x121/0x4a0
+[   11.816924]  ? lock_acquire+0xe1/0x290
+[   11.816947]  ? try_to_wake_up+0x5b/0x620
+[   11.816999]  ? lock_release+0xf9/0x370
+[   11.817017]  ? try_to_wake_up+0x302/0x620
+[   11.817090]  ? lock_release+0xf9/0x370
+[   11.817107]  ? swake_up_one+0x56/0x70
+[   11.817169]  ? trace_hardirqs_on+0x39/0x50
+[   11.817195]  ? _raw_spin_unlock_irqrestore+0x34/0x60
+[   11.817229]  ? swake_up_one+0x56/0x70
+[   11.817332]  ? rcu_core+0x323/0x3a0
+[   11.817361]  ? trace_irq_disable+0x23/0xc0
+[   11.817380]  ? handle_softirqs+0x3b0/0x4e0
+[   11.817429]  ? handle_softirqs+0x465/0x4e0
+[   11.817451]  ? trace_irq_enable+0x23/0xc0
+[   11.817489]  ? trace_irq_disable+0x23/0xc0
+[   11.817526]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   11.817550]  ? do_syscall_64+0x73/0x4a0
+[   11.817573]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   11.817627]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   11.817646] RIP: 0033:0x72de19d0ee2f
+[   11.817684] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   11.817700] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   11.817741] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   11.817754] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   11.817765] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   11.817775] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   11.817786] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   11.817929]  </TASK>
+[   11.823565] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=12
+[   11.930034] F2FS-fs (loop0): invalid crc value
+[   12.073330] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   12.076298] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   12.090610] CPU: 0 UID: 0 PID: 136 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   12.090651] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   12.090666] Call Trace:
+[   12.090677]  <TASK>
+[   12.090700]  __dump_stack+0x19/0x30
+[   12.090780]  dump_stack_lvl+0x66/0x90
+[   12.090832]  dump_stack+0x10/0x19
+[   12.090856]  f2fs_stop_checkpoint+0x293/0x320
+[   12.090911]  f2fs_write_end_bio+0x332/0x3d0
+[   12.090996]  f2fs_write_end_io+0xa9/0xd0
+[   12.091033]  bio_endio+0x1e2/0x230
+[   12.091078]  submit_bio_noacct+0x6f/0x670
+[   12.091130]  submit_bio+0xf4/0x110
+[   12.091159]  f2fs_submit_write_bio+0x5f/0x110
+[   12.091199]  __submit_merged_bio+0x5e/0x1b0
+[   12.091261]  __submit_merged_write_cond+0x80/0x230
+[   12.091380]  f2fs_write_data_pages+0xcdd/0xf10
+[   12.091519]  ? kmem_cache_free+0x1be/0x4e0
+[   12.091889]  do_writepages+0xd2/0x200
+[   12.091953]  ? _raw_spin_unlock+0x22/0x50
+[   12.091985]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   12.092047]  filemap_write_and_wait_range+0xbf/0x170
+[   12.092309]  f2fs_zero_post_eof_page+0x10a/0x160
+[   12.092357]  f2fs_file_write_iter+0x283/0xd00
+[   12.092376]  ? lock_acquire+0xe1/0x290
+[   12.092399]  ? vfs_write+0xbe/0x360
+[   12.092524]  vfs_write+0x295/0x360
+[   12.092620]  ksys_write+0x7a/0x100
+[   12.092671]  __x64_sys_write+0x1b/0x30
+[   12.092692]  x64_sys_call+0x148a/0x2300
+[   12.092712]  do_syscall_64+0x121/0x4a0
+[   12.092732]  ? _raw_spin_unlock_irqrestore+0x34/0x60
+[   12.092764]  ? try_to_wake_up+0x302/0x620
+[   12.092841]  ? wake_up_q+0x4d/0x90
+[   12.092874]  ? rwsem_wake+0x69/0xa0
+[   12.092925]  ? up_write+0xd4/0x1a0
+[   12.092952]  ? f2fs_file_write_iter+0x160/0xd00
+[   12.092968]  ? lock_acquire+0xe1/0x290
+[   12.092989]  ? vfs_write+0xbe/0x360
+[   12.093044]  ? lock_is_held_type+0x8e/0x140
+[   12.093104]  ? lock_release+0xf9/0x370
+[   12.093143]  ? __f_unlock_pos+0x15/0x20
+[   12.093213]  ? __mutex_unlock_slowpath+0x22/0x3e0
+[   12.093286]  ? mutex_unlock+0x12/0x20
+[   12.093317]  ? ksys_write+0xf3/0x100
+[   12.093352]  ? trace_irq_disable+0x23/0xc0
+[   12.093373]  ? trace_irq_enable+0x23/0xc0
+[   12.093396]  ? trace_irq_disable+0x23/0xc0
+[   12.093433]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   12.093457]  ? do_syscall_64+0x73/0x4a0
+[   12.093480]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   12.093534]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   12.093551] RIP: 0033:0x72de19d0ee2f
+[   12.093593] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   12.093609] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   12.093639] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   12.093650] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   12.093661] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   12.093671] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   12.093681] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   12.093803]  </TASK>
+[   12.097901] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=13
+[   12.200112] F2FS-fs (loop0): invalid crc value
+[   12.341680] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   12.345211] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   12.355077] CPU: 0 UID: 0 PID: 139 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   12.355117] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   12.355131] Call Trace:
+[   12.355143]  <TASK>
+[   12.355165]  __dump_stack+0x19/0x30
+[   12.355217]  dump_stack_lvl+0x66/0x90
+[   12.355259]  dump_stack+0x10/0x19
+[   12.355280]  f2fs_stop_checkpoint+0x293/0x320
+[   12.355329]  f2fs_write_end_bio+0x332/0x3d0
+[   12.355420]  f2fs_write_end_io+0xa9/0xd0
+[   12.355477]  bio_endio+0x1e2/0x230
+[   12.355539]  submit_bio_noacct+0x6f/0x670
+[   12.355613]  submit_bio+0xf4/0x110
+[   12.355654]  f2fs_submit_write_bio+0x5f/0x110
+[   12.355706]  __submit_merged_bio+0x5e/0x1b0
+[   12.355776]  __submit_merged_write_cond+0x80/0x230
+[   12.355921]  f2fs_write_data_pages+0xcdd/0xf10
+[   12.356097]  ? __dquot_alloc_space+0x197/0x620
+[   12.356597]  do_writepages+0xd2/0x200
+[   12.356679]  ? _raw_spin_unlock+0x22/0x50
+[   12.356746]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   12.356800]  filemap_write_and_wait_range+0xbf/0x170
+[   12.357135]  f2fs_zero_post_eof_page+0x10a/0x160
+[   12.357196]  f2fs_file_write_iter+0x283/0xd00
+[   12.357222]  ? lock_acquire+0xe1/0x290
+[   12.357265]  ? vfs_write+0xbe/0x360
+[   12.357435]  vfs_write+0x295/0x360
+[   12.357566]  ksys_write+0x7a/0x100
+[   12.357635]  __x64_sys_write+0x1b/0x30
+[   12.357670]  x64_sys_call+0x148a/0x2300
+[   12.357700]  do_syscall_64+0x121/0x4a0
+[   12.357756]  ? trace_sched_exit_tp+0x21/0xb0
+[   12.357812]  ? __schedule+0x86b/0x1ee0
+[   12.357952]  ? switch_fpu_return+0xe/0x20
+[   12.357984]  ? trace_irq_enable+0x23/0xc0
+[   12.358044]  ? trace_irq_disable+0x23/0xc0
+[   12.358097]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   12.358136]  ? do_syscall_64+0x73/0x4a0
+[   12.358171]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   12.358254]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   12.358277] RIP: 0033:0x72de19d0ee2f
+[   12.358328] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   12.358350] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   12.358390] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   12.358410] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   12.358427] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   12.358444] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   12.358462] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   12.358618]  </TASK>
+[   12.358656] CPU: 1 UID: 0 PID: 13 Comm: kworker/u8:0 Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   12.358699] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   12.358716] Workqueue: writeback wb_workfn (flush-7:0)
+[   12.358774] Call Trace:
+[   12.358787]  <TASK>
+[   12.358810]  __dump_stack+0x19/0x30
+[   12.358868]  dump_stack_lvl+0x66/0x90
+[   12.358899]  dump_stack+0x10/0x19
+[   12.358921]  f2fs_stop_checkpoint+0x293/0x320
+[   12.358972]  f2fs_write_end_bio+0x332/0x3d0
+[   12.359056]  f2fs_write_end_io+0xa9/0xd0
+[   12.359093]  bio_endio+0x1e2/0x230
+[   12.359136]  submit_bio_noacct+0x6f/0x670
+[   12.359188]  submit_bio+0xf4/0x110
+[   12.359216]  f2fs_submit_write_bio+0x5f/0x110
+[   12.359265]  __submit_merged_bio+0x5e/0x1b0
+[   12.359449]  f2fs_submit_merged_write+0xc9/0x120
+[   12.359855]  __write_node_folio+0x732/0x7b0
+[   12.360693]  f2fs_sync_node_pages+0x416/0x5b0
+[   12.361045]  f2fs_write_node_pages+0x110/0x1f0
+[   12.361267]  do_writepages+0xd2/0x200
+[   12.361381]  ? reacquire_held_locks+0x13c/0x1d0
+[   12.361524]  ? writeback_sb_inodes+0x1ab/0x860
+[   12.361788]  ? lock_release+0xf9/0x370
+[   12.361807]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   12.362133]  __writeback_single_inode+0x64/0x550
+[   12.362447]  writeback_sb_inodes+0x372/0x860
+[   12.363721]  wb_writeback+0x171/0x3e0
+[   12.364118]  wb_workfn+0x1b4/0x5e0
+[   12.364374]  ? lock_release+0xf9/0x370
+[   12.364506]  ? process_scheduled_works+0x218/0x610
+[   12.364810]  ? process_scheduled_works+0x218/0x610
+[   12.364858]  process_scheduled_works+0x395/0x610
+[   12.365493]  worker_thread+0x229/0x350
+[   12.365624]  kthread+0x105/0x130
+[   12.365645]  ? __pfx_worker_thread+0x10/0x10
+[   12.365797]  ? __pfx_kthread+0x10/0x10
+[   12.365857]  ret_from_fork+0x1b1/0x3b0
+[   12.366028]  ? __pfx_kthread+0x10/0x10
+[   12.366315]  ret_from_fork_asm+0x1a/0x30
+[   12.366960]  </TASK>
+[   12.367346] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+[   12.369415] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=14
+[   12.474995] F2FS-fs (loop0): invalid crc value
+[   12.619191] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   12.622021] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   12.628645] CPU: 1 UID: 0 PID: 142 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   12.628685] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   12.628700] Call Trace:
+[   12.628710]  <TASK>
+[   12.628736]  __dump_stack+0x19/0x30
+[   12.628792]  dump_stack_lvl+0x66/0x90
+[   12.628844]  dump_stack+0x10/0x19
+[   12.628867]  f2fs_stop_checkpoint+0x293/0x320
+[   12.628920]  f2fs_write_end_bio+0x332/0x3d0
+[   12.629006]  f2fs_write_end_io+0xa9/0xd0
+[   12.629044]  bio_endio+0x1e2/0x230
+[   12.629088]  submit_bio_noacct+0x6f/0x670
+[   12.629140]  submit_bio+0xf4/0x110
+[   12.629168]  f2fs_submit_write_bio+0x5f/0x110
+[   12.629208]  __submit_merged_bio+0x5e/0x1b0
+[   12.629265]  __submit_merged_write_cond+0x80/0x230
+[   12.629371]  f2fs_write_data_pages+0xcdd/0xf10
+[   12.629905]  do_writepages+0xd2/0x200
+[   12.629974]  ? _raw_spin_unlock+0x22/0x50
+[   12.630007]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   12.630061]  filemap_write_and_wait_range+0xbf/0x170
+[   12.630342]  f2fs_zero_post_eof_page+0x10a/0x160
+[   12.630392]  f2fs_file_write_iter+0x283/0xd00
+[   12.630410]  ? lock_acquire+0xe1/0x290
+[   12.630433]  ? vfs_write+0xbe/0x360
+[   12.630562]  vfs_write+0x295/0x360
+[   12.630661]  ksys_write+0x7a/0x100
+[   12.630715]  __x64_sys_write+0x1b/0x30
+[   12.630757]  x64_sys_call+0x148a/0x2300
+[   12.630779]  do_syscall_64+0x121/0x4a0
+[   12.630821]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   12.630875]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   12.630892] RIP: 0033:0x72de19d0ee2f
+[   12.630933] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   12.630948] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   12.630977] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   12.630998] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   12.631010] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   12.631021] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   12.631032] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   12.631152]  </TASK>
+[   12.636466] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=15
+[   12.738951] F2FS-fs (loop0): invalid crc value
+[   12.882892] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   12.885472] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   12.892437] CPU: 0 UID: 0 PID: 13 Comm: kworker/u8:0 Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   12.892481] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   12.892499] Workqueue: writeback wb_workfn (flush-7:0)
+[   12.892560] Call Trace:
+[   12.892571]  <TASK>
+[   12.892594]  __dump_stack+0x19/0x30
+[   12.892629]  dump_stack_lvl+0x66/0x90
+[   12.892658]  dump_stack+0x10/0x19
+[   12.892678]  f2fs_stop_checkpoint+0x293/0x320
+[   12.892726]  f2fs_write_end_bio+0x332/0x3d0
+[   12.892825]  f2fs_write_end_io+0xa9/0xd0
+[   12.892862]  bio_endio+0x1e2/0x230
+[   12.892906]  submit_bio_noacct+0x6f/0x670
+[   12.892997]  submit_bio+0xf4/0x110
+[   12.893027]  f2fs_submit_write_bio+0x5f/0x110
+[   12.893067]  __submit_merged_bio+0x5e/0x1b0
+[   12.893135]  __submit_merged_write_cond+0x80/0x230
+[   12.893238]  f2fs_write_data_pages+0xcdd/0xf10
+[   12.893835]  do_writepages+0xd2/0x200
+[   12.893854]  ? reacquire_held_locks+0x13c/0x1d0
+[   12.893924]  ? writeback_sb_inodes+0x1ab/0x860
+[   12.893985]  ? lock_release+0xf9/0x370
+[   12.894010]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   12.894096]  __writeback_single_inode+0x64/0x550
+[   12.894168]  writeback_sb_inodes+0x372/0x860
+[   12.894582]  wb_writeback+0x171/0x3e0
+[   12.894719]  wb_workfn+0x1b4/0x5e0
+[   12.894786]  ? lock_release+0xf9/0x370
+[   12.894803]  ? process_scheduled_works+0x218/0x610
+[   12.894898]  ? process_scheduled_works+0x218/0x610
+[   12.894931]  process_scheduled_works+0x395/0x610
+[   12.895061]  worker_thread+0x229/0x350
+[   12.895127]  kthread+0x105/0x130
+[   12.895154]  ? __pfx_worker_thread+0x10/0x10
+[   12.895198]  ? __pfx_kthread+0x10/0x10
+[   12.895238]  ret_from_fork+0x1b1/0x3b0
+[   12.895270]  ? __pfx_kthread+0x10/0x10
+[   12.895318]  ret_from_fork_asm+0x1a/0x30
+[   12.895481]  </TASK>
+[   12.896459] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+[   12.898110] CPU: 0 UID: 0 PID: 145 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   12.898141] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   12.898153] Call Trace:
+[   12.898163]  <TASK>
+[   12.898183]  __dump_stack+0x19/0x30
+[   12.898221]  dump_stack_lvl+0x66/0x90
+[   12.898265]  dump_stack+0x10/0x19
+[   12.898284]  f2fs_stop_checkpoint+0x293/0x320
+[   12.898332]  f2fs_write_end_bio+0x332/0x3d0
+[   12.898413]  f2fs_write_end_io+0xa9/0xd0
+[   12.898447]  bio_endio+0x1e2/0x230
+[   12.898488]  submit_bio_noacct+0x6f/0x670
+[   12.898537]  submit_bio+0xf4/0x110
+[   12.898563]  f2fs_submit_write_bio+0x5f/0x110
+[   12.898600]  __submit_merged_bio+0x5e/0x1b0
+[   12.898641]  f2fs_submit_merged_write+0xc9/0x120
+[   12.898718]  f2fs_write_single_data_page+0x66e/0x7a0
+[   12.899010]  f2fs_write_data_pages+0xa30/0xf10
+[   12.899553]  do_writepages+0xd2/0x200
+[   12.899618]  ? _raw_spin_unlock+0x22/0x50
+[   12.899651]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   12.899701]  filemap_write_and_wait_range+0xbf/0x170
+[   12.900910]  f2fs_zero_post_eof_page+0x10a/0x160
+[   12.901291]  f2fs_file_write_iter+0x283/0xd00
+[   12.901314]  ? lock_acquire+0xe1/0x290
+[   12.901363]  ? vfs_write+0xbe/0x360
+[   12.902199]  vfs_write+0x295/0x360
+[   12.903001]  ksys_write+0x7a/0x100
+[   12.903764]  __x64_sys_write+0x1b/0x30
+[   12.903946]  x64_sys_call+0x148a/0x2300
+[   12.903981]  do_syscall_64+0x121/0x4a0
+[   12.904234]  ? trace_irq_enable+0x23/0xc0
+[   12.904827]  ? do_syscall_64+0x22c/0x4a0
+[   12.904866]  ? handle_softirqs+0x465/0x4e0
+[   12.904893]  ? trace_irq_enable+0x23/0xc0
+[   12.905168]  ? trace_irq_disable+0x23/0xc0
+[   12.905586]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   12.905763]  ? do_syscall_64+0x73/0x4a0
+[   12.905869]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   12.906048]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   12.906201] RIP: 0033:0x72de19d0ee2f
+[   12.906496] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   12.906654] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   12.906837] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   12.906849] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   12.906859] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   12.906869] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   12.906880] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   12.907812]  </TASK>
+[   12.912028] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=16
+[   13.011704] F2FS-fs (loop0): invalid crc value
+[   13.154077] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   13.157425] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   13.163651] CPU: 0 UID: 0 PID: 148 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   13.163691] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   13.163706] Call Trace:
+[   13.163716]  <TASK>
+[   13.163746]  __dump_stack+0x19/0x30
+[   13.163798]  dump_stack_lvl+0x66/0x90
+[   13.163851]  dump_stack+0x10/0x19
+[   13.163873]  f2fs_stop_checkpoint+0x293/0x320
+[   13.163927]  f2fs_write_end_bio+0x332/0x3d0
+[   13.164013]  f2fs_write_end_io+0xa9/0xd0
+[   13.164050]  bio_endio+0x1e2/0x230
+[   13.164095]  submit_bio_noacct+0x6f/0x670
+[   13.164148]  submit_bio+0xf4/0x110
+[   13.164177]  f2fs_submit_write_bio+0x5f/0x110
+[   13.164217]  __submit_merged_bio+0x5e/0x1b0
+[   13.164275]  __submit_merged_write_cond+0x80/0x230
+[   13.164381]  f2fs_write_data_pages+0xcdd/0xf10
+[   13.164910]  do_writepages+0xd2/0x200
+[   13.164978]  ? _raw_spin_unlock+0x22/0x50
+[   13.165012]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   13.165065]  filemap_write_and_wait_range+0xbf/0x170
+[   13.165339]  f2fs_zero_post_eof_page+0x10a/0x160
+[   13.165388]  f2fs_file_write_iter+0x283/0xd00
+[   13.165406]  ? lock_acquire+0xe1/0x290
+[   13.165430]  ? vfs_write+0xbe/0x360
+[   13.165558]  vfs_write+0x295/0x360
+[   13.165657]  ksys_write+0x7a/0x100
+[   13.165710]  __x64_sys_write+0x1b/0x30
+[   13.165743]  x64_sys_call+0x148a/0x2300
+[   13.165765]  do_syscall_64+0x121/0x4a0
+[   13.165845]  ? trace_hardirqs_on+0x39/0x50
+[   13.165872]  ? finish_task_switch+0x137/0x400
+[   13.165911]  ? trace_sched_exit_tp+0x21/0xb0
+[   13.165943]  ? __schedule+0x86b/0x1ee0
+[   13.166064]  ? trace_irq_disable+0x23/0xc0
+[   13.166083]  ? exit_to_user_mode_loop+0x16d/0x5e0
+[   13.166136]  ? switch_fpu_return+0xe/0x20
+[   13.166157]  ? trace_irq_enable+0x23/0xc0
+[   13.166204]  ? do_syscall_64+0x22c/0x4a0
+[   13.166255]  ? do_syscall_64+0x22c/0x4a0
+[   13.166284]  ? lock_release+0xf9/0x370
+[   13.166301]  ? calculate_sigpending+0x78/0xa0
+[   13.166332]  ? trace_irq_disable+0x23/0xc0
+[   13.166351]  ? trace_irq_enable+0x23/0xc0
+[   13.166383]  ? trace_irq_disable+0x23/0xc0
+[   13.166420]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   13.166444]  ? do_syscall_64+0x73/0x4a0
+[   13.166467]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   13.166521]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   13.166538] RIP: 0033:0x72de19d0ee2f
+[   13.166578] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   13.166594] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   13.166622] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   13.166634] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   13.166645] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   13.166656] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   13.166666] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   13.166809]  </TASK>
+[   13.167837] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=17
+[   13.278069] F2FS-fs (loop0): invalid crc value
+[   13.418659] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   13.421878] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   13.428343] bio_check_eod: 21 callbacks suppressed
+[   13.428412] repro: attempt to access beyond end of device
+[   13.428412] loop0: rw=2049, sector=53248, nr_sectors = 8 limit=40427
+[   13.428552] CPU: 0 UID: 0 PID: 151 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   13.428580] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   13.428593] Call Trace:
+[   13.428605]  <TASK>
+[   13.428629]  __dump_stack+0x19/0x30
+[   13.428681]  dump_stack_lvl+0x66/0x90
+[   13.428714]  dump_stack+0x10/0x19
+[   13.428761]  f2fs_stop_checkpoint+0x293/0x320
+[   13.428841]  f2fs_write_end_bio+0x332/0x3d0
+[   13.428929]  f2fs_write_end_io+0xa9/0xd0
+[   13.428979]  bio_endio+0x1e2/0x230
+[   13.429024]  submit_bio_noacct+0x6f/0x670
+[   13.429076]  submit_bio+0xf4/0x110
+[   13.429105]  f2fs_submit_write_bio+0x5f/0x110
+[   13.429145]  __submit_merged_bio+0x5e/0x1b0
+[   13.429189]  __submit_merged_write_cond+0x80/0x230
+[   13.429308]  f2fs_write_data_pages+0xcdd/0xf10
+[   13.429795]  do_writepages+0xd2/0x200
+[   13.429859]  ? _raw_spin_unlock+0x22/0x50
+[   13.429892]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   13.429944]  filemap_write_and_wait_range+0xbf/0x170
+[   13.430209]  f2fs_zero_post_eof_page+0x10a/0x160
+[   13.430264]  f2fs_file_write_iter+0x283/0xd00
+[   13.430295]  ? lock_acquire+0xe1/0x290
+[   13.430319]  ? vfs_write+0xbe/0x360
+[   13.430446]  vfs_write+0x295/0x360
+[   13.430546]  ksys_write+0x7a/0x100
+[   13.430599]  __x64_sys_write+0x1b/0x30
+[   13.430621]  x64_sys_call+0x148a/0x2300
+[   13.430643]  do_syscall_64+0x121/0x4a0
+[   13.430701]  ? mutex_unlock+0x12/0x20
+[   13.430731]  ? ksys_write+0xf3/0x100
+[   13.430766]  ? trace_irq_disable+0x23/0xc0
+[   13.430787]  ? trace_irq_enable+0x23/0xc0
+[   13.430834]  ? do_syscall_64+0x22c/0x4a0
+[   13.430852]  ? trace_irq_disable+0x23/0xc0
+[   13.430889]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   13.430913]  ? do_syscall_64+0x73/0x4a0
+[   13.430937]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   13.430990]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   13.431007] RIP: 0033:0x72de19d0ee2f
+[   13.431046] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   13.431061] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   13.431090] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   13.431101] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   13.431112] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   13.431122] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   13.431133] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   13.431258]  </TASK>
+[   13.436082] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=18
+[   13.537959] F2FS-fs (loop0): invalid crc value
+[   13.678158] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   13.681509] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   13.687614] repro: attempt to access beyond end of device
+[   13.687614] loop0: rw=2049, sector=53248, nr_sectors = 8 limit=40427
+[   13.689037] CPU: 1 UID: 0 PID: 154 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   13.689073] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   13.689088] Call Trace:
+[   13.689101]  <TASK>
+[   13.689124]  __dump_stack+0x19/0x30
+[   13.689179]  dump_stack_lvl+0x66/0x90
+[   13.689211]  dump_stack+0x10/0x19
+[   13.689233]  f2fs_stop_checkpoint+0x293/0x320
+[   13.689301]  f2fs_write_end_bio+0x332/0x3d0
+[   13.689387]  f2fs_write_end_io+0xa9/0xd0
+[   13.689425]  bio_endio+0x1e2/0x230
+[   13.689469]  submit_bio_noacct+0x6f/0x670
+[   13.689521]  submit_bio+0xf4/0x110
+[   13.689549]  f2fs_submit_write_bio+0x5f/0x110
+[   13.689589]  __submit_merged_bio+0x5e/0x1b0
+[   13.689634]  __submit_merged_write_cond+0x80/0x230
+[   13.689748]  f2fs_write_data_pages+0xcdd/0xf10
+[   13.690269]  do_writepages+0xd2/0x200
+[   13.690346]  ? _raw_spin_unlock+0x22/0x50
+[   13.690379]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   13.690433]  filemap_write_and_wait_range+0xbf/0x170
+[   13.690697]  f2fs_zero_post_eof_page+0x10a/0x160
+[   13.690758]  f2fs_file_write_iter+0x283/0xd00
+[   13.690777]  ? lock_acquire+0xe1/0x290
+[   13.690826]  ? vfs_write+0xbe/0x360
+[   13.690956]  vfs_write+0x295/0x360
+[   13.691056]  ksys_write+0x7a/0x100
+[   13.691109]  __x64_sys_write+0x1b/0x30
+[   13.691130]  x64_sys_call+0x148a/0x2300
+[   13.691151]  do_syscall_64+0x121/0x4a0
+[   13.691187]  ? do_syscall_64+0x22c/0x4a0
+[   13.691228]  ? do_syscall_64+0x22c/0x4a0
+[   13.691256]  ? fpregs_activate+0x29/0xb0
+[   13.691292]  ? trace_irq_disable+0x23/0xc0
+[   13.691333]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   13.691356]  ? do_syscall_64+0x73/0x4a0
+[   13.691380]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   13.691434]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   13.691451] RIP: 0033:0x72de19d0ee2f
+[   13.691493] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   13.691508] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   13.691537] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   13.691549] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   13.691560] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   13.691570] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   13.691581] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   13.691701]  </TASK>
+[   13.692040] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=19
+[   13.798985] F2FS-fs (loop0): invalid crc value
+[   13.945602] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   13.949321] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   13.958004] repro: attempt to access beyond end of device
+[   13.958004] loop0: rw=2049, sector=53248, nr_sectors = 8 limit=40427
+[   13.958238] CPU: 0 UID: 0 PID: 157 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   13.958305] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   13.958328] Call Trace:
+[   13.958347]  <TASK>
+[   13.958382]  __dump_stack+0x19/0x30
+[   13.958464]  dump_stack_lvl+0x66/0x90
+[   13.958516]  dump_stack+0x10/0x19
+[   13.958552]  f2fs_stop_checkpoint+0x293/0x320
+[   13.958641]  f2fs_write_end_bio+0x332/0x3d0
+[   13.958820]  f2fs_write_end_io+0xa9/0xd0
+[   13.958936]  bio_endio+0x1e2/0x230
+[   13.959027]  submit_bio_noacct+0x6f/0x670
+[   13.959126]  submit_bio+0xf4/0x110
+[   13.959178]  f2fs_submit_write_bio+0x5f/0x110
+[   13.959267]  __submit_merged_bio+0x5e/0x1b0
+[   13.959356]  __submit_merged_write_cond+0x80/0x230
+[   13.959557]  f2fs_write_data_pages+0xcdd/0xf10
+[   13.960422]  do_writepages+0xd2/0x200
+[   13.960508]  ? _raw_spin_unlock+0x22/0x50
+[   13.960543]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   13.960596]  filemap_write_and_wait_range+0xbf/0x170
+[   13.961014]  f2fs_zero_post_eof_page+0x10a/0x160
+[   13.961080]  f2fs_file_write_iter+0x283/0xd00
+[   13.961100]  ? lock_acquire+0xe1/0x290
+[   13.961126]  ? vfs_write+0xbe/0x360
+[   13.961268]  vfs_write+0x295/0x360
+[   13.961369]  ksys_write+0x7a/0x100
+[   13.961423]  __x64_sys_write+0x1b/0x30
+[   13.961444]  x64_sys_call+0x148a/0x2300
+[   13.961467]  do_syscall_64+0x121/0x4a0
+[   13.961493]  ? __mutex_unlock_slowpath+0x22/0x3e0
+[   13.961557]  ? mutex_unlock+0x12/0x20
+[   13.961610]  ? switch_fpu_return+0xe/0x20
+[   13.961633]  ? trace_irq_enable+0x23/0xc0
+[   13.961681]  ? do_syscall_64+0x22c/0x4a0
+[   13.961709]  ? lock_release+0xf9/0x370
+[   13.961742]  ? __might_fault+0x38/0x80
+[   13.961816]  ? __might_fault+0x38/0x80
+[   13.961913]  ? __might_fault+0x68/0x80
+[   13.961973]  ? _copy_to_user+0x4c/0x70
+[   13.962046]  ? __x64_sys_sigaltstack+0xbe/0x100
+[   13.962112]  ? trace_irq_disable+0x23/0xc0
+[   13.962146]  ? trace_irq_enable+0x23/0xc0
+[   13.962211]  ? do_syscall_64+0x22c/0x4a0
+[   13.962233]  ? trace_irq_disable+0x23/0xc0
+[   13.962285]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   13.962310]  ? do_syscall_64+0x73/0x4a0
+[   13.962334]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   13.962388]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   13.962405] RIP: 0033:0x72de19d0ee2f
+[   13.962448] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   13.962464] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   13.962494] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   13.962506] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   13.962517] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   13.962527] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   13.962537] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   13.962657]  </TASK>
+[   13.969132] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=20
+[   14.106041] F2FS-fs (loop0): invalid crc value
+[   14.244351] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   14.246626] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   14.253640] repro: attempt to access beyond end of device
+[   14.253640] loop0: rw=2049, sector=53248, nr_sectors = 8 limit=40427
+[   14.255889] CPU: 1 UID: 0 PID: 160 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   14.255927] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   14.255941] Call Trace:
+[   14.255953]  <TASK>
+[   14.255977]  __dump_stack+0x19/0x30
+[   14.256032]  dump_stack_lvl+0x66/0x90
+[   14.256065]  dump_stack+0x10/0x19
+[   14.256087]  f2fs_stop_checkpoint+0x293/0x320
+[   14.256140]  f2fs_write_end_bio+0x332/0x3d0
+[   14.256226]  f2fs_write_end_io+0xa9/0xd0
+[   14.256295]  bio_endio+0x1e2/0x230
+[   14.256342]  submit_bio_noacct+0x6f/0x670
+[   14.256395]  submit_bio+0xf4/0x110
+[   14.256423]  f2fs_submit_write_bio+0x5f/0x110
+[   14.256463]  __submit_merged_bio+0x5e/0x1b0
+[   14.256507]  __submit_merged_write_cond+0x80/0x230
+[   14.256611]  f2fs_write_data_pages+0xcdd/0xf10
+[   14.257148]  do_writepages+0xd2/0x200
+[   14.257216]  ? _raw_spin_unlock+0x22/0x50
+[   14.257268]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   14.257322]  filemap_write_and_wait_range+0xbf/0x170
+[   14.257585]  f2fs_zero_post_eof_page+0x10a/0x160
+[   14.257633]  f2fs_file_write_iter+0x283/0xd00
+[   14.257651]  ? lock_acquire+0xe1/0x290
+[   14.257675]  ? vfs_write+0xbe/0x360
+[   14.257839]  vfs_write+0x295/0x360
+[   14.257961]  ksys_write+0x7a/0x100
+[   14.258016]  __x64_sys_write+0x1b/0x30
+[   14.258037]  x64_sys_call+0x148a/0x2300
+[   14.258059]  do_syscall_64+0x121/0x4a0
+[   14.258094]  ? do_syscall_64+0x22c/0x4a0
+[   14.258132]  ? __task_pid_nr_ns+0x190/0x220
+[   14.258160]  ? trace_irq_disable+0x23/0xc0
+[   14.258182]  ? trace_irq_enable+0x23/0xc0
+[   14.258224]  ? trace_irq_disable+0x23/0xc0
+[   14.258277]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   14.258303]  ? do_syscall_64+0x73/0x4a0
+[   14.258327]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   14.258381]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   14.258398] RIP: 0033:0x72de19d0ee2f
+[   14.258440] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   14.258455] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   14.258486] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   14.258498] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   14.258509] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   14.258519] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   14.258530] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   14.258649]  </TASK>
+[   14.259461] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=21
+[   14.375623] F2FS-fs (loop0): invalid crc value
+[   14.521483] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   14.525158] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   14.534568] kworker/u8:1: attempt to access beyond end of device
+[   14.534568] loop0: rw=2049, sector=45096, nr_sectors = 8 limit=40427
+[   14.536136] CPU: 1 UID: 0 PID: 37 Comm: kworker/u8:1 Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   14.536196] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   14.536222] Workqueue: writeback wb_workfn (flush-7:0)
+[   14.536330] Call Trace:
+[   14.536350]  <TASK>
+[   14.536387]  __dump_stack+0x19/0x30
+[   14.536447]  dump_stack_lvl+0x66/0x90
+[   14.536498]  dump_stack+0x10/0x19
+[   14.536532]  f2fs_stop_checkpoint+0x293/0x320
+[   14.536612]  f2fs_write_end_bio+0x332/0x3d0
+[   14.536784]  f2fs_write_end_io+0xa9/0xd0
+[   14.536883]  bio_endio+0x1e2/0x230
+[   14.536968]  submit_bio_noacct+0x6f/0x670
+[   14.537060]  submit_bio+0xf4/0x110
+[   14.537110]  f2fs_submit_write_bio+0x5f/0x110
+[   14.537177]  __submit_merged_bio+0x5e/0x1b0
+[   14.537271]  __submit_merged_write_cond+0x80/0x230
+[   14.537453]  f2fs_write_data_pages+0xcdd/0xf10
+[   14.538352]  do_writepages+0xd2/0x200
+[   14.538407]  ? reacquire_held_locks+0x13c/0x1d0
+[   14.538456]  ? writeback_sb_inodes+0x1ab/0x860
+[   14.538541]  ? lock_release+0xf9/0x370
+[   14.538573]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   14.538680]  __writeback_single_inode+0x64/0x550
+[   14.538804]  writeback_sb_inodes+0x372/0x860
+[   14.539371]  wb_writeback+0x171/0x3e0
+[   14.539569]  wb_workfn+0x1b4/0x5e0
+[   14.539659]  ? lock_release+0xf9/0x370
+[   14.539695]  ? process_scheduled_works+0x218/0x610
+[   14.539820]  ? process_scheduled_works+0x218/0x610
+[   14.539864]  process_scheduled_works+0x395/0x610
+[   14.540045]  worker_thread+0x229/0x350
+[   14.540145]  kthread+0x105/0x130
+[   14.540181]  ? __pfx_worker_thread+0x10/0x10
+[   14.540256]  ? __pfx_kthread+0x10/0x10
+[   14.540340]  ret_from_fork+0x1b1/0x3b0
+[   14.540377]  ? __pfx_kthread+0x10/0x10
+[   14.540441]  ret_from_fork_asm+0x1a/0x30
+[   14.540661]  </TASK>
+[   14.542117] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=22
+[   14.637619] F2FS-fs (loop0): invalid crc value
+[   14.783094] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   14.785615] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   14.793096] repro: attempt to access beyond end of device
+[   14.793096] loop0: rw=2049, sector=53248, nr_sectors = 8 limit=40427
+[   14.794482] CPU: 1 UID: 0 PID: 166 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   14.794516] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   14.794530] Call Trace:
+[   14.794542]  <TASK>
+[   14.794569]  __dump_stack+0x19/0x30
+[   14.794619]  dump_stack_lvl+0x66/0x90
+[   14.794649]  dump_stack+0x10/0x19
+[   14.794669]  f2fs_stop_checkpoint+0x293/0x320
+[   14.794719]  f2fs_write_end_bio+0x332/0x3d0
+[   14.794867]  f2fs_write_end_io+0xa9/0xd0
+[   14.794906]  bio_endio+0x1e2/0x230
+[   14.794951]  submit_bio_noacct+0x6f/0x670
+[   14.795003]  submit_bio+0xf4/0x110
+[   14.795032]  f2fs_submit_write_bio+0x5f/0x110
+[   14.795072]  __submit_merged_bio+0x5e/0x1b0
+[   14.795117]  __submit_merged_write_cond+0x80/0x230
+[   14.795223]  f2fs_write_data_pages+0xcdd/0xf10
+[   14.795748]  do_writepages+0xd2/0x200
+[   14.795842]  ? _raw_spin_unlock+0x22/0x50
+[   14.795886]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   14.795942]  filemap_write_and_wait_range+0xbf/0x170
+[   14.796209]  f2fs_zero_post_eof_page+0x10a/0x160
+[   14.796266]  f2fs_file_write_iter+0x283/0xd00
+[   14.796285]  ? lock_acquire+0xe1/0x290
+[   14.796308]  ? vfs_write+0xbe/0x360
+[   14.796437]  vfs_write+0x295/0x360
+[   14.796536]  ksys_write+0x7a/0x100
+[   14.796590]  __x64_sys_write+0x1b/0x30
+[   14.796611]  x64_sys_call+0x148a/0x2300
+[   14.796632]  do_syscall_64+0x121/0x4a0
+[   14.796663]  ? do_sigaltstack+0x14f/0x190
+[   14.796713]  ? __x64_sys_sigaltstack+0xa4/0x100
+[   14.796772]  ? trace_irq_disable+0x23/0xc0
+[   14.796795]  ? trace_irq_enable+0x23/0xc0
+[   14.796863]  ? do_syscall_64+0x22c/0x4a0
+[   14.796887]  ? do_syscall_64+0x22c/0x4a0
+[   14.796952]  ? lock_acquire+0xe1/0x290
+[   14.796984]  ? calculate_sigpending+0x1e/0xa0
+[   14.797035]  ? lock_release+0xf9/0x370
+[   14.797052]  ? calculate_sigpending+0x78/0xa0
+[   14.797087]  ? fpregs_activate+0x29/0xb0
+[   14.797122]  ? trace_irq_disable+0x23/0xc0
+[   14.797159]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   14.797183]  ? do_syscall_64+0x73/0x4a0
+[   14.797206]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   14.797268]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   14.797287] RIP: 0033:0x72de19d0ee2f
+[   14.797328] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   14.797344] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   14.797373] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   14.797385] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   14.797396] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   14.797406] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   14.797417] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   14.797538]  </TASK>
+[   14.799813] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=23
+[   14.900293] F2FS-fs (loop0): invalid crc value
+[   15.042251] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   15.044883] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   15.051165] repro: attempt to access beyond end of device
+[   15.051165] loop0: rw=2049, sector=53248, nr_sectors = 8 limit=40427
+[   15.051340] CPU: 1 UID: 0 PID: 169 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   15.051375] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   15.051389] Call Trace:
+[   15.051401]  <TASK>
+[   15.051426]  __dump_stack+0x19/0x30
+[   15.051479]  dump_stack_lvl+0x66/0x90
+[   15.051512]  dump_stack+0x10/0x19
+[   15.051533]  f2fs_stop_checkpoint+0x293/0x320
+[   15.051585]  f2fs_write_end_bio+0x332/0x3d0
+[   15.051672]  f2fs_write_end_io+0xa9/0xd0
+[   15.051710]  bio_endio+0x1e2/0x230
+[   15.051778]  submit_bio_noacct+0x6f/0x670
+[   15.051860]  submit_bio+0xf4/0x110
+[   15.051890]  f2fs_submit_write_bio+0x5f/0x110
+[   15.051931]  __submit_merged_bio+0x5e/0x1b0
+[   15.051976]  __submit_merged_write_cond+0x80/0x230
+[   15.052103]  f2fs_write_data_pages+0xcdd/0xf10
+[   15.052606]  do_writepages+0xd2/0x200
+[   15.052673]  ? _raw_spin_unlock+0x22/0x50
+[   15.052706]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   15.052759]  filemap_write_and_wait_range+0xbf/0x170
+[   15.053023]  f2fs_zero_post_eof_page+0x10a/0x160
+[   15.053071]  f2fs_file_write_iter+0x283/0xd00
+[   15.053089]  ? lock_acquire+0xe1/0x290
+[   15.053113]  ? vfs_write+0xbe/0x360
+[   15.053248]  vfs_write+0x295/0x360
+[   15.053349]  ksys_write+0x7a/0x100
+[   15.053402]  __x64_sys_write+0x1b/0x30
+[   15.053423]  x64_sys_call+0x148a/0x2300
+[   15.053445]  do_syscall_64+0x121/0x4a0
+[   15.053479]  ? do_syscall_64+0x22c/0x4a0
+[   15.053499]  ? fpregs_activate+0x29/0xb0
+[   15.053534]  ? trace_irq_disable+0x23/0xc0
+[   15.053576]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   15.053599]  ? do_syscall_64+0x73/0x4a0
+[   15.053622]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   15.053676]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   15.053693] RIP: 0033:0x72de19d0ee2f
+[   15.053733] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   15.053748] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   15.053777] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   15.053789] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   15.053800] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   15.053810] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   15.053820] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   15.053940]  </TASK>
+[   15.058976] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=24
+[   15.168023] F2FS-fs (loop0): invalid crc value
+[   15.312834] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   15.315616] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   15.324442] repro: attempt to access beyond end of device
+[   15.324442] loop0: rw=2049, sector=53248, nr_sectors = 8 limit=40427
+[   15.324604] CPU: 1 UID: 0 PID: 172 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   15.324631] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   15.324645] Call Trace:
+[   15.324656]  <TASK>
+[   15.324686]  __dump_stack+0x19/0x30
+[   15.324771]  dump_stack_lvl+0x66/0x90
+[   15.324827]  dump_stack+0x10/0x19
+[   15.324851]  f2fs_stop_checkpoint+0x293/0x320
+[   15.324903]  f2fs_write_end_bio+0x332/0x3d0
+[   15.324990]  f2fs_write_end_io+0xa9/0xd0
+[   15.325027]  bio_endio+0x1e2/0x230
+[   15.325071]  submit_bio_noacct+0x6f/0x670
+[   15.325124]  submit_bio+0xf4/0x110
+[   15.325152]  f2fs_submit_write_bio+0x5f/0x110
+[   15.325193]  __submit_merged_bio+0x5e/0x1b0
+[   15.325237]  __submit_merged_write_cond+0x80/0x230
+[   15.325356]  f2fs_write_data_pages+0xcdd/0xf10
+[   15.325881]  do_writepages+0xd2/0x200
+[   15.325948]  ? _raw_spin_unlock+0x22/0x50
+[   15.325980]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   15.326032]  filemap_write_and_wait_range+0xbf/0x170
+[   15.326307]  f2fs_zero_post_eof_page+0x10a/0x160
+[   15.326356]  f2fs_file_write_iter+0x283/0xd00
+[   15.326374]  ? lock_acquire+0xe1/0x290
+[   15.326397]  ? vfs_write+0xbe/0x360
+[   15.326527]  vfs_write+0x295/0x360
+[   15.326627]  ksys_write+0x7a/0x100
+[   15.326680]  __x64_sys_write+0x1b/0x30
+[   15.326702]  x64_sys_call+0x148a/0x2300
+[   15.326735]  do_syscall_64+0x121/0x4a0
+[   15.326756]  ? trace_irq_enable+0x23/0xc0
+[   15.326832]  ? do_syscall_64+0x22c/0x4a0
+[   15.326866]  ? __might_fault+0x68/0x80
+[   15.326900]  ? _copy_to_user+0x4c/0x70
+[   15.326941]  ? __x64_sys_sigaltstack+0xbe/0x100
+[   15.326978]  ? trace_irq_disable+0x23/0xc0
+[   15.326997]  ? trace_irq_enable+0x23/0xc0
+[   15.327053]  ? do_syscall_64+0x22c/0x4a0
+[   15.327114]  ? lock_acquire+0xe1/0x290
+[   15.327136]  ? __task_pid_nr_ns+0x2a/0x220
+[   15.327187]  ? lock_release+0xf9/0x370
+[   15.327203]  ? __task_pid_nr_ns+0x2a/0x220
+[   15.327250]  ? __task_pid_nr_ns+0x2a/0x220
+[   15.327290]  ? __task_pid_nr_ns+0x190/0x220
+[   15.327316]  ? trace_irq_disable+0x23/0xc0
+[   15.327334]  ? trace_irq_enable+0x23/0xc0
+[   15.327367]  ? trace_irq_disable+0x23/0xc0
+[   15.327404]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   15.327428]  ? do_syscall_64+0x73/0x4a0
+[   15.327451]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   15.327505]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   15.327522] RIP: 0033:0x72de19d0ee2f
+[   15.327562] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   15.327579] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   15.327607] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   15.327619] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   15.327630] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   15.327640] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   15.327651] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   15.327795]  </TASK>
+[   15.328936] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=25
+[   15.444924] F2FS-fs (loop0): invalid crc value
+[   15.584116] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   15.588031] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   15.594648] kworker/u8:0: attempt to access beyond end of device
+[   15.594648] loop0: rw=2049, sector=45096, nr_sectors = 8 limit=40427
+[   15.597254] CPU: 0 UID: 0 PID: 13 Comm: kworker/u8:0 Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   15.597293] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   15.597310] Workqueue: writeback wb_workfn (flush-7:0)
+[   15.597372] Call Trace:
+[   15.597384]  <TASK>
+[   15.597408]  __dump_stack+0x19/0x30
+[   15.597443]  dump_stack_lvl+0x66/0x90
+[   15.597472]  dump_stack+0x10/0x19
+[   15.597492]  f2fs_stop_checkpoint+0x293/0x320
+[   15.597549]  f2fs_write_end_bio+0x332/0x3d0
+[   15.597633]  f2fs_write_end_io+0xa9/0xd0
+[   15.597670]  bio_endio+0x1e2/0x230
+[   15.597715]  submit_bio_noacct+0x6f/0x670
+[   15.597778]  submit_bio+0xf4/0x110
+[   15.597818]  f2fs_submit_write_bio+0x5f/0x110
+[   15.597858]  __submit_merged_bio+0x5e/0x1b0
+[   15.597931]  __submit_merged_write_cond+0x80/0x230
+[   15.598046]  f2fs_write_data_pages+0xcdd/0xf10
+[   15.598536]  do_writepages+0xd2/0x200
+[   15.598557]  ? reacquire_held_locks+0x13c/0x1d0
+[   15.598583]  ? writeback_sb_inodes+0x1ab/0x860
+[   15.598630]  ? lock_release+0xf9/0x370
+[   15.598648]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   15.598711]  __writeback_single_inode+0x64/0x550
+[   15.598785]  writeback_sb_inodes+0x372/0x860
+[   15.599103]  wb_writeback+0x171/0x3e0
+[   15.599203]  wb_workfn+0x1b4/0x5e0
+[   15.599255]  ? lock_release+0xf9/0x370
+[   15.599273]  ? process_scheduled_works+0x218/0x610
+[   15.599334]  ? process_scheduled_works+0x218/0x610
+[   15.599356]  process_scheduled_works+0x395/0x610
+[   15.599451]  worker_thread+0x229/0x350
+[   15.599500]  kthread+0x105/0x130
+[   15.599517]  ? __pfx_worker_thread+0x10/0x10
+[   15.599549]  ? __pfx_kthread+0x10/0x10
+[   15.599574]  ret_from_fork+0x1b1/0x3b0
+[   15.599593]  ? __pfx_kthread+0x10/0x10
+[   15.599627]  ret_from_fork_asm+0x1a/0x30
+[   15.599770]  </TASK>
+[   15.603899] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=26
+[   15.707234] F2FS-fs (loop0): invalid crc value
+[   15.850873] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   15.855039] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   15.861157] repro: attempt to access beyond end of device
+[   15.861157] loop0: rw=2049, sector=53248, nr_sectors = 8 limit=40427
+[   15.863255] CPU: 0 UID: 0 PID: 178 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   15.863290] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   15.863303] Call Trace:
+[   15.863315]  <TASK>
+[   15.863340]  __dump_stack+0x19/0x30
+[   15.863391]  dump_stack_lvl+0x66/0x90
+[   15.863422]  dump_stack+0x10/0x19
+[   15.863442]  f2fs_stop_checkpoint+0x293/0x320
+[   15.863492]  f2fs_write_end_bio+0x332/0x3d0
+[   15.863574]  f2fs_write_end_io+0xa9/0xd0
+[   15.863609]  bio_endio+0x1e2/0x230
+[   15.863651]  submit_bio_noacct+0x6f/0x670
+[   15.863701]  submit_bio+0xf4/0x110
+[   15.863750]  f2fs_submit_write_bio+0x5f/0x110
+[   15.863803]  __submit_merged_bio+0x5e/0x1b0
+[   15.863871]  __submit_merged_write_cond+0x80/0x230
+[   15.863979]  f2fs_write_data_pages+0xcdd/0xf10
+[   15.864494]  do_writepages+0xd2/0x200
+[   15.864561]  ? _raw_spin_unlock+0x22/0x50
+[   15.864595]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   15.864648]  filemap_write_and_wait_range+0xbf/0x170
+[   15.864963]  f2fs_zero_post_eof_page+0x10a/0x160
+[   15.865016]  f2fs_file_write_iter+0x283/0xd00
+[   15.865034]  ? lock_acquire+0xe1/0x290
+[   15.865057]  ? vfs_write+0xbe/0x360
+[   15.865186]  vfs_write+0x295/0x360
+[   15.865295]  ksys_write+0x7a/0x100
+[   15.865350]  __x64_sys_write+0x1b/0x30
+[   15.865371]  x64_sys_call+0x148a/0x2300
+[   15.865393]  do_syscall_64+0x121/0x4a0
+[   15.865423]  ? f2fs_write_end+0x2ac/0x380
+[   15.865477]  ? lock_release+0xf9/0x370
+[   15.865494]  ? f2fs_file_write_iter+0x143/0xd00
+[   15.865563]  ? up_write+0x1a/0x1a0
+[   15.865593]  ? f2fs_file_write_iter+0x160/0xd00
+[   15.865610]  ? lock_acquire+0xe1/0x290
+[   15.865679]  ? lock_is_held_type+0x8e/0x140
+[   15.865722]  ? lock_release+0xf9/0x370
+[   15.865753]  ? __f_unlock_pos+0x15/0x20
+[   15.865846]  ? __mutex_unlock_slowpath+0x22/0x3e0
+[   15.865911]  ? mutex_unlock+0x12/0x20
+[   15.865941]  ? ksys_write+0xf3/0x100
+[   15.865976]  ? trace_irq_disable+0x23/0xc0
+[   15.865998]  ? trace_irq_enable+0x23/0xc0
+[   15.866044]  ? do_syscall_64+0x22c/0x4a0
+[   15.866082]  ? lock_acquire+0xe1/0x290
+[   15.866103]  ? calculate_sigpending+0x1e/0xa0
+[   15.866154]  ? lock_release+0xf9/0x370
+[   15.866170]  ? calculate_sigpending+0x78/0xa0
+[   15.866205]  ? fpregs_activate+0x29/0xb0
+[   15.866248]  ? trace_irq_disable+0x23/0xc0
+[   15.866287]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   15.866311]  ? do_syscall_64+0x73/0x4a0
+[   15.866335]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   15.866390]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   15.866407] RIP: 0033:0x72de19d0ee2f
+[   15.866448] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   15.866464] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   15.866492] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   15.866504] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   15.866516] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   15.866526] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   15.866537] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   15.866657]  </TASK>
+[   15.867593] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=27
+[   15.973058] F2FS-fs (loop0): invalid crc value
+[   16.112927] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   16.115531] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   16.121836] CPU: 1 UID: 0 PID: 181 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   16.121891] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   16.121909] Call Trace:
+[   16.121921]  <TASK>
+[   16.121947]  __dump_stack+0x19/0x30
+[   16.122026]  dump_stack_lvl+0x66/0x90
+[   16.122060]  dump_stack+0x10/0x19
+[   16.122082]  f2fs_stop_checkpoint+0x293/0x320
+[   16.122174]  f2fs_write_end_bio+0x332/0x3d0
+[   16.122275]  f2fs_write_end_io+0xa9/0xd0
+[   16.122336]  bio_endio+0x1e2/0x230
+[   16.122384]  submit_bio_noacct+0x6f/0x670
+[   16.122438]  submit_bio+0xf4/0x110
+[   16.122467]  f2fs_submit_write_bio+0x5f/0x110
+[   16.122509]  __submit_merged_bio+0x5e/0x1b0
+[   16.122555]  __submit_merged_write_cond+0x80/0x230
+[   16.122707]  f2fs_write_data_pages+0xcdd/0xf10
+[   16.123332]  do_writepages+0xd2/0x200
+[   16.123406]  ? _raw_spin_unlock+0x22/0x50
+[   16.123439]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   16.123492]  filemap_write_and_wait_range+0xbf/0x170
+[   16.123948]  f2fs_zero_post_eof_page+0x10a/0x160
+[   16.124055]  f2fs_file_write_iter+0x283/0xd00
+[   16.124094]  ? lock_acquire+0xe1/0x290
+[   16.124120]  ? vfs_write+0xbe/0x360
+[   16.124281]  vfs_write+0x295/0x360
+[   16.124383]  ksys_write+0x7a/0x100
+[   16.124436]  __x64_sys_write+0x1b/0x30
+[   16.124458]  x64_sys_call+0x148a/0x2300
+[   16.124480]  do_syscall_64+0x121/0x4a0
+[   16.124565]  ? up_write+0x1a/0x1a0
+[   16.124659]  ? f2fs_file_write_iter+0x160/0xd00
+[   16.124680]  ? lock_acquire+0xe1/0x290
+[   16.124815]  ? lock_is_held_type+0x8e/0x140
+[   16.124864]  ? lock_release+0xf9/0x370
+[   16.124882]  ? __f_unlock_pos+0x15/0x20
+[   16.124956]  ? __mutex_unlock_slowpath+0x22/0x3e0
+[   16.125031]  ? mutex_unlock+0x12/0x20
+[   16.125063]  ? ksys_write+0xf3/0x100
+[   16.125097]  ? trace_irq_disable+0x23/0xc0
+[   16.125119]  ? trace_irq_enable+0x23/0xc0
+[   16.125166]  ? do_syscall_64+0x22c/0x4a0
+[   16.125213]  ? lock_release+0xf9/0x370
+[   16.125229]  ? __might_fault+0x38/0x80
+[   16.125283]  ? __might_fault+0x38/0x80
+[   16.125324]  ? __might_fault+0x68/0x80
+[   16.125355]  ? _copy_to_user+0x4c/0x70
+[   16.125395]  ? __x64_sys_sigaltstack+0xbe/0x100
+[   16.125432]  ? trace_irq_disable+0x23/0xc0
+[   16.125451]  ? trace_irq_disable+0x23/0xc0
+[   16.125488]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   16.125512]  ? do_syscall_64+0x73/0x4a0
+[   16.125536]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   16.125590]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   16.125607] RIP: 0033:0x72de19d0ee2f
+[   16.125649] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   16.125664] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   16.125695] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   16.125707] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   16.125718] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   16.125749] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   16.125761] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   16.125902]  </TASK>
+[   16.130295] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=28
+[   16.234091] F2FS-fs (loop0): invalid crc value
+[   16.383643] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   16.385993] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   16.393303] CPU: 1 UID: 0 PID: 184 Comm: repro Not tainted 7.3.7 #58 PREEMPTLAZY 
+[   16.393345] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.15.0-1 04/01/2014
+[   16.393365] Call Trace:
+[   16.393378]  <TASK>
+[   16.393402]  __dump_stack+0x19/0x30
+[   16.393451]  dump_stack_lvl+0x66/0x90
+[   16.393484]  dump_stack+0x10/0x19
+[   16.393505]  f2fs_stop_checkpoint+0x293/0x320
+[   16.393558]  f2fs_write_end_bio+0x332/0x3d0
+[   16.393643]  f2fs_write_end_io+0xa9/0xd0
+[   16.393679]  bio_endio+0x1e2/0x230
+[   16.393724]  submit_bio_noacct+0x6f/0x670
+[   16.393803]  submit_bio+0xf4/0x110
+[   16.393859]  f2fs_submit_write_bio+0x5f/0x110
+[   16.393901]  __submit_merged_bio+0x5e/0x1b0
+[   16.393946]  __submit_merged_write_cond+0x80/0x230
+[   16.394051]  f2fs_write_data_pages+0xcdd/0xf10
+[   16.394554]  do_writepages+0xd2/0x200
+[   16.394620]  ? _raw_spin_unlock+0x22/0x50
+[   16.394653]  ? wbc_attach_and_unlock_inode+0x100/0x160
+[   16.394704]  filemap_write_and_wait_range+0xbf/0x170
+[   16.395015]  f2fs_zero_post_eof_page+0x10a/0x160
+[   16.395079]  f2fs_file_write_iter+0x283/0xd00
+[   16.395098]  ? lock_acquire+0xe1/0x290
+[   16.395122]  ? vfs_write+0xbe/0x360
+[   16.395268]  vfs_write+0x295/0x360
+[   16.395369]  ksys_write+0x7a/0x100
+[   16.395423]  __x64_sys_write+0x1b/0x30
+[   16.395445]  x64_sys_call+0x148a/0x2300
+[   16.395467]  do_syscall_64+0x121/0x4a0
+[   16.395539]  ? __mutex_unlock_slowpath+0x22/0x3e0
+[   16.395603]  ? mutex_unlock+0x12/0x20
+[   16.395633]  ? ksys_write+0xf3/0x100
+[   16.395668]  ? trace_irq_disable+0x23/0xc0
+[   16.395690]  ? trace_irq_enable+0x23/0xc0
+[   16.395758]  ? do_syscall_64+0x22c/0x4a0
+[   16.395778]  ? lock_acquire+0xe1/0x290
+[   16.395800]  ? __might_fault+0x38/0x80
+[   16.395872]  ? lock_release+0xf9/0x370
+[   16.395889]  ? __might_fault+0x38/0x80
+[   16.395931]  ? __might_fault+0x38/0x80
+[   16.395971]  ? __might_fault+0x68/0x80
+[   16.396002]  ? _copy_to_user+0x4c/0x70
+[   16.396042]  ? __x64_sys_sigaltstack+0xbe/0x100
+[   16.396078]  ? trace_irq_disable+0x23/0xc0
+[   16.396097]  ? trace_irq_enable+0x23/0xc0
+[   16.396143]  ? do_syscall_64+0x22c/0x4a0
+[   16.396162]  ? trace_irq_enable+0x23/0xc0
+[   16.396208]  ? do_syscall_64+0x22c/0x4a0
+[   16.396236]  ? trace_irq_disable+0x23/0xc0
+[   16.396282]  ? trace_hardirqs_off_finish+0x2b/0x40
+[   16.396306]  ? do_syscall_64+0x73/0x4a0
+[   16.396330]  ? entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   16.396384]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   16.396401] RIP: 0033:0x72de19d0ee2f
+[   16.396442] Code: 89 54 24 18 48 89 74 24 10 89 7c 24 08 e8 49 72 fa ff 48 8b 54 24 18 48 8b 74 24 10 41 89 c0 8b 7c 24 08 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 31 44 89 c7 48 89 44 24 08 e8 8c 72 fa ff 48
+[   16.396458] RSP: 002b:000072de19be7050 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[   16.396488] RAX: ffffffffffffffda RBX: 00005555936393e0 RCX: 000072de19d0ee2f
+[   16.396500] RDX: 0000000000000020 RSI: 000072de19be7080 RDI: 0000000000000003
+[   16.396511] RBP: 0000000000000003 R08: 0000000000000000 R09: 000072de14000c70
+[   16.396521] R10: 0000000000020022 R11: 0000000000000293 R12: 0000555593639170
+[   16.396531] R13: 0000000000000016 R14: 000072de19be7080 R15: 000072de19d0ede0
+[   16.396651]  </TASK>
+[   16.397420] F2FS-fs (loop0): Stopped filesystem due to reason: 3
+rust f2fs race iteration complete index=0 iter=29
+rust f2fs race complete index=0
+F2FS_REPRO_ACTIVE_COMPLETE
+[   28.144591] ACPI: PM: Preparing to enter system sleep state S5
+[   28.152290] reboot: Power down

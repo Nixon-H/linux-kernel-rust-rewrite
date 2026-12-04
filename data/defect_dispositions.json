@@ -410,6 +410,49 @@
         "Validated on x86_64 QEMU; no upstream submission or maintainer review is claimed.",
         "Kmemleak is conservative, but positive/negative control paired with direct race-path instrumentation establishes the fixed lifecycle in this environment."
       ]
+    },
+    {
+      "id": "syzbot-467d56faa7809a907f05",
+      "title": "kernel BUG in f2fs_put_super (6)",
+      "source": "syzbot",
+      "url": "https://syzkaller.appspot.com/bug?extid=467d56faa7809a907f05",
+      "category": "kernel-bug",
+      "artifacts": {
+        "crash_report": "data/reproducibility/f2fs_put_super/crash.txt",
+        "syz_reproducer": "data/reproducibility/f2fs_put_super/repro.syz",
+        "kernel_config": "data/reproducibility/f2fs_put_super/kernel.config",
+        "rust_reproducer": "data/reproducibility/f2fs_put_super/repro.rs",
+        "rust_reproducer_metadata": "data/reproducibility/f2fs_put_super/rust_reproducer.json",
+        "filesystem_image": "data/reproducibility/f2fs_put_super/f2fs.img.gz",
+        "positive_control": "data/validation/f2fs-put-super/unpatched-positive-rust.txt",
+        "patched_negative_control": "data/validation/f2fs-put-super/patched-negative-control.txt",
+        "diagnostic_positive_control": "data/validation/f2fs-put-super/unpatched-positive-diagnostic-c.txt"
+      },
+      "reproduction": {
+        "status": "reproduced-positive-control",
+        "environment": "QEMU x86_64, Linux 7.3.7 reproduction build #57 with F2FS, quota tree and QFMT_V2 built in; Rust-only controlled-race reproducer using the public crafted image and exact write/quotactl payload",
+        "result": "first raced mount/unmount produced detect filesystem reference count leak during umount, type 2 (F2FS_DIRTY_QDATA), count 1, followed by kernel BUG in f2fs_put_super; runner rc=10"
+      },
+      "root_cause": "F2FS_DIRTY_QDATA accounting sampled the current inode S_NOQUOTA state independently when dirty folios were incremented and later cleaned. f2fs_quota_on() flushes dirty data before dquot_quota_on(), but does not prevent a concurrent write from dirtying a folio after the flush and before vfs_setup_quota_inode() sets S_NOQUOTA. Such a folio increments only F2FS_DIRTY_DATA, then decrements both data and qdata when written back or invalidated while S_NOQUOTA is set. The inverse race around failed quota activation can leave qdata positive. In either case the per-filesystem dirty-qdata count no longer matches the per-inode dirty folios and f2fs_put_super() treats the imbalance as a reference-count leak and BUGs.",
+      "fix": {
+        "patch": "kernel-integration/fixes/0011-f2fs-qdata-transition-accounting.patch",
+        "mechanism": "Track how many dirty folios on each inode are represented in F2FS_DIRTY_QDATA. Serialize dirty accounting and quota-state transition reconciliation with a per-inode spinlock. While quota activation/deactivation transitions are in progress, reconcile the global qdata counter with current per-inode dirty folio state so cleaning a folio cannot decrement qdata without a matching increment.",
+        "provenance": "Adapted to Linux 7.3.7 nr_pages counter names from the public upstream-submitted patch at https://lists.openwall.net/linux-kernel/2026/12/02/2182; no upstream acceptance/review is claimed."
+      },
+      "project_disposition": "fix-implemented-reproduction-verified",
+      "regression_validation": {
+        "status": "verified",
+        "positive_kernel": "Linux 7.3.7 reproduction build #57 with patch 0011 absent",
+        "positive_result": "Rust reproducer completed one raced iteration then unmount emitted F2FS_DIRTY_QDATA count 1 and kernel BUG at f2fs_put_super; runner rc=10",
+        "negative_control": "Rust reproducer completed all 30 raced mount/write/quotactl/unmount iterations with no qdata mismatch or kernel BUG; runner rc=0",
+        "patched_kernel": "Linux 7.3.7 reproduction build #58 with patch 0011 applied"
+      },
+      "limitations": [
+        "The Rust reproducer is a controlled-race adaptation, not byte-for-byte execution of the generated syzkaller C program; it preserves the public image, mount options, exact 32-byte write payload and Q_QUOTAON_GRP operation while continuously overlapping writes to make the race deterministic enough for regression use.",
+        "The fix is an upstream-submitted candidate adapted by this project, not an upstream-reviewed or merged fix.",
+        "The crafted image intentionally reports a larger device than the loop backing store, so unrelated F2FS write/checkpoint noise is expected in the logs.",
+        "Validated on x86_64 QEMU only; no xfstests or broad quota regression suite has been run."
+      ]
     }
   ]
 }
