@@ -1,0 +1,48 @@
+#!/bin/sh
+# Configure and build the pinned Linux kernel with Rust and the CRC8 KUnit integration.
+set -eu
+
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+CACHE="$ROOT/.cache"
+KSRC="${1:-$CACHE/linux-7.3.7}"
+KOUT="${2:-$CACHE/kernel-build}"
+JOBS="${JOBS:-$(nproc)}"
+
+if [ ! -x "$CACHE/llvm-rust/bin/rustc" ]; then
+    echo "kernel toolchain missing; run scripts/prepare_kernel_toolchain.sh first" >&2
+    exit 2
+fi
+
+"$ROOT/scripts/integrate_crc8.sh" "$KSRC" "$KOUT"
+
+export PATH="$CACHE/llvm-rust/bin:$CACHE/bindgen/bin:$CACHE/local-tools/usr/bin:$PATH"
+export RUSTC="$CACHE/llvm-rust/bin/rustc"
+export RUSTDOC="$CACHE/llvm-rust/bin/rustdoc"
+export RUSTFMT="$CACHE/llvm-rust/bin/rustfmt"
+export CLIPPY_DRIVER="$CACHE/llvm-rust/bin/clippy-driver"
+export BINDGEN="$CACHE/bindgen/bin/bindgen"
+export LIBCLANG_PATH="$CACHE/llvm-rust/lib"
+export BISON_PKGDATADIR="$CACHE/local-tools/usr/share/bison"
+export M4="$CACHE/local-tools/usr/bin/m4"
+export HOSTCFLAGS="-I$CACHE/local-tools/usr/include"
+export HOSTLDFLAGS="-L$CACHE/local-tools/usr/lib/x86_64-linux-gnu -Wl,-rpath,$CACHE/local-tools/usr/lib/x86_64-linux-gnu -lz"
+
+mkdir -p "$KOUT"
+if [ ! -f "$KOUT/.config" ]; then
+    make -C "$KSRC" O="$KOUT" LLVM=1 x86_64_defconfig
+fi
+"$KSRC/scripts/config" --file "$KOUT/.config" \
+    --enable RUST \
+    --enable KUNIT \
+    --enable KUNIT_ALL_TESTS \
+    --enable RUST_KUNIT_TESTS \
+    --enable RUST_CRC8_KUNIT_TEST \
+    --disable DEBUG_INFO_BTF \
+    --disable MODVERSIONS \
+    --disable RANDSTRUCT \
+    --disable GCC_PLUGIN_RANDSTRUCT \
+    --disable SYSTEM_REVOCATION_LIST \
+    --set-str SYSTEM_TRUSTED_KEYS "" \
+    --set-str SYSTEM_REVOCATION_KEYS ""
+make -C "$KSRC" O="$KOUT" LLVM=1 olddefconfig
+make -C "$KSRC" O="$KOUT" LLVM=1 -j"$JOBS" bzImage

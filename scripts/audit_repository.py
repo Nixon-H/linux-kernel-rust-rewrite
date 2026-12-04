@@ -1,0 +1,420 @@
+#!/usr/bin/env python3
+"""Generate the repository file audit and master completion matrix.
+
+The audit is deliberately conservative: a file is VERIFIED only when executable or reviewable
+evidence currently exists for its own narrow purpose. Project-wide objectives remain incomplete
+until target-environment evidence exists.
+"""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+import hashlib
+import json
+import shlex
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+
+STATUSES = ("NOT_STARTED", "IN_PROGRESS", "IMPLEMENTED", "TESTING", "VERIFIED", "BLOCKED", "NOT_APPLICABLE")
+REQUIRED_DELIVERABLES = [
+    "PROJECT_OVERVIEW.md",
+    "KERNEL_ARCHITECTURE.md",
+    "RUST_MIGRATION_ROADMAP.md",
+    "RUST_COVERAGE.md",
+    "BUG_DATABASE.md",
+    "SECURITY_AUDIT.md",
+    "UNSAFE_AUDIT.md",
+    "COMPATIBILITY_MATRIX.md",
+    "TESTING_STRATEGY.md",
+    "BENCHMARKS.md",
+    "IMPLEMENTATION_LOG.md",
+    "REMAINING_ISSUES.md",
+]
+
+DOC_STATUS = {
+    "status": "IN_PROGRESS",
+    "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
+    "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
+    "next_action": "Reconcile after each implementation/verification cycle.",
+}
+
+ANNOTATIONS = {
+    "crates/kernel-core/src/crc8.rs": {
+        "status": "TESTING",
+        "evidence": "Host unit tests pass; deterministic C/Rust differential vectors match; equivalent kernel integration passed 3/3 rust_crc8 KUnit tests under QEMU.",
+        "outstanding": "No upstream C ABI export replacement, subsystem-wide adoption, or performance comparison.",
+        "next_action": "Evaluate C callers/ABI strategy and select the next dependency-graph leaf migration.",
+    },
+    "crates/kernel-core/src/bitmap.rs": {
+        "status": "TESTING",
+        "evidence": "Host unit tests plus a deterministic generated 2048-step word-model stress test cover set/get/clear, bounds rejection, first-zero ordering, and capacity behaviour.",
+        "outstanding": "No kernel integration, concurrency semantics, or comparison with upstream bitmap/find-bit behaviour.",
+        "next_action": "Define whether this is a primitive or migration candidate and compare against the in-kernel bitmap abstraction.",
+    },
+    "crates/kernel-core/src/ring_buffer.rs": {
+        "status": "TESTING",
+        "evidence": "Host unit tests, a deterministic generated VecDeque-model stress test, and drop-count verification cover FIFO ordering, full behaviour, wraparound, and ownership cleanup.",
+        "outstanding": "No kernel integration or concurrency semantics.",
+        "next_action": "Document single-producer/single-consumer constraints before kernel use.",
+    },
+    "crates/kernel-core/src/error.rs": {
+        "status": "TESTING",
+        "evidence": "Host unit test verifies Linux negative errno representation for EINVAL.",
+        "outstanding": "Only a small errno subset exists; values need systematic validation against upstream errno headers.",
+        "next_action": "Generate errno tests from upstream include/uapi/asm-generic/errno*.h.",
+    },
+    "crates/kernel-core/src/lib.rs": {
+        "status": "TESTING",
+        "evidence": "Compiles as part of cargo test/check/clippy with unsafe code forbidden.",
+        "outstanding": "Public API surface is minimal and not yet integrated with Rust-for-Linux.",
+        "next_action": "Stabilise interfaces only after kernel integration requirements are known.",
+    },
+    "crates/kernel-core/src/bin/crc8diff.rs": {
+        "status": "VERIFIED",
+        "evidence": "Compiles and its deterministic output matches the transcribed C reference through scripts/differential_crc8.sh.",
+        "outstanding": "Only fixed deterministic vectors are generated; broader generated corpora remain.",
+        "next_action": "Extend to generated corpora while preserving reproducibility.",
+    },
+    "tests/reference/crc8_reference.c": {
+        "status": "VERIFIED",
+        "evidence": "Compiles with cc -std=c11 -O2 -Wall -Wextra -Werror and differential output matches Rust.",
+        "outstanding": "It is a transcribed harness rather than the original kernel object built in-tree.",
+        "next_action": "Replace or supplement with in-kernel KUnit comparison after build integration.",
+    },
+    "kernel-integration/rust/kernel/crc8.rs": {
+        "status": "VERIFIED",
+        "evidence": "Compiled into Linux 7.3.7 rust/kernel.o and QEMU boot executed `rust_crc8` KUnit: pass:3 fail:0 skip:0 total:3; initramfs boot markers passed.",
+        "outstanding": "This is a leaf-library integration experiment, not a claim that the upstream CRC8 subsystem or C ABI has been replaced.",
+        "next_action": "Use the validated integration pattern for the next dependency-graph leaf component.",
+    },
+    "scripts/patch_kernel_crc8.py": {
+        "status": "VERIFIED",
+        "evidence": "Idempotently inserted the Rust crc8 module/Kconfig entry; resulting kernel built and its rust_crc8 KUnit suite passed under QEMU.",
+        "outstanding": "Requires repeated clean-tree validation.",
+        "next_action": "Exercise through scripts/build_kernel.sh from a clean output directory.",
+    },
+    "scripts/integrate_crc8.sh": {
+        "status": "VERIFIED",
+        "evidence": "Copied the integration file, enabled RUST/KUNIT/CRC8 configuration, and the resulting kernel passed QEMU rust_crc8 validation.",
+        "outstanding": "Requires reproducible clean-cache validation.",
+        "next_action": "Exercise through scripts/prepare_kernel_toolchain.sh plus scripts/build_kernel.sh.",
+    },
+    "scripts/prepare_qemu.sh": {
+        "status": "VERIFIED",
+        "evidence": "Local QEMU 6.2 binary assembled from free distro packages executed the built kernel and initramfs successfully.",
+        "outstanding": "Distro package versions are not hash-pinned.",
+        "next_action": "Pin package versions/hashes where practical and reuse for regression boots.",
+    },
+    "scripts/run_qemu_kunit.sh": {
+        "status": "VERIFIED",
+        "evidence": "QEMU exited 0; INITRAMFS_ALIVE and INITRAMFS_TESTS_COMPLETE appeared; filtered KUnit output showed rust_crc8 pass:3 fail:0 skip:0 total:3.",
+        "outstanding": "Currently uses a filtered KUnit boot for speed; broader regression matrix and negative-result detection remain.",
+        "next_action": "Add structured KUnit parsing and additional boot configurations.",
+    },
+    "scripts/prepare_kernel_toolchain.sh": {
+        "status": "IN_PROGRESS",
+        "evidence": "Encodes the free kernel.org LLVM/Rust artifact URL and SHA-256 plus unprivileged local extraction of required distro build packages.",
+        "outstanding": "Distro package versions are resolved by apt rather than hash-pinned; a fully clean-cache rehearsal remains.",
+        "next_action": "Run clean-cache rehearsal and pin package versions or hashes where practical.",
+    },
+    "scripts/build_kernel.sh": {
+        "status": "VERIFIED",
+        "evidence": "Built Linux 7.3.7 x86_64 bzImage with LLVM 23.1.7/Rust 1.100.1, CONFIG_RUST=y, and the CRC8 integration; QEMU boot passed.",
+        "outstanding": "One successful build is not yet a clean-cache reproducibility proof.",
+        "next_action": "Run clean-cache rebuild rehearsal and hash/pin mutable distro packages where practical.",
+    },
+    "scripts/differential_crc8.sh": {
+        "status": "VERIFIED",
+        "evidence": "Executed successfully locally and in CI; output reported CRC8 differential vectors match.",
+        "outstanding": "Fixed corpus only.",
+        "next_action": "Extend corpus and integrate kernel-build validation.",
+    },
+    "scripts/kernel_inventory.py": {
+        "status": "VERIFIED",
+        "evidence": "Executed against pinned Linux 7.3.7 and produced data/kernel_inventory.json plus RUST_COVERAGE.md.",
+        "outstanding": "Does not evaluate configuration-dependent reachability or actual migration coverage.",
+        "next_action": "Integrate compile_commands and implementation-boundary analysis.",
+    },
+    "scripts/extract_dependencies.py": {
+        "status": "VERIFIED",
+        "evidence": "Executed against Linux 7.3.7 and produced 382,280 include edges across 50,514 source files.",
+        "outstanding": "49,429 lexical include edges remain unresolved; no symbol-level call graph or configuration-dependent reachability.",
+        "next_action": "Generate compile_commands.json and resolve configuration-specific include paths.",
+    },
+    "scripts/collect_syzbot.py": {
+        "status": "VERIFIED",
+        "evidence": "Retrieved the public upstream syzbot index into data/syzbot_upstream.json.",
+        "outstanding": "Keyword classification is heuristic and subsystems are often unknown without detail enrichment.",
+        "next_action": "Use detail metadata and upstream subsystem mappings where available.",
+    },
+    "scripts/enrich_syzbot.py": {
+        "status": "IN_PROGRESS",
+        "evidence": "Public detail JSON endpoint was confirmed and 30 detail records were enriched before rate limiting.",
+        "outstanding": "Bulk enrichment is incomplete; requires resumable polite execution and rate-limit handling validation.",
+        "next_action": "Run incremental enrichment in bounded batches without hammering the public service.",
+    },
+    "scripts/select_actionable_syzbot.py": {
+        "status": "TESTING",
+        "evidence": "Produced data/actionable_syzbot_candidates.json from the detail seed.",
+        "outstanding": "Input seed covers only 30 detail records, so the queue is not globally ranked.",
+        "next_action": "Regenerate after broader detail enrichment.",
+    },
+    "scripts/build_bug_database.py": {
+        "status": "VERIFIED",
+        "evidence": "Produced compressed inventory with 20,629 historical published CVE records and 1,560 outstanding syzbot index records; gzip integrity passes.",
+        "outstanding": "Does not establish per-commit applicability to Linux 7.3.7 or deduplicate semantically overlapping reports.",
+        "next_action": "Add commit-range applicability analysis against full upstream Git history.",
+    },
+    "scripts/fetch_sources.sh": {
+        "status": "TESTING",
+        "evidence": "Pinned URLs and kernel tarball SHA-256 correspond to data/source_manifest.json.",
+        "outstanding": "Not yet exercised from a clean cache in CI because large source artifacts are intentionally not downloaded in the workflow.",
+        "next_action": "Add a checksum-only dry run or periodic reproducibility job.",
+    },
+    "scripts/verify.sh": {
+        "status": "VERIFIED",
+        "evidence": "Executed locally and in the GitHub Actions rust-and-tools job; all component checks passed.",
+        "outstanding": "Does not yet build or boot the Linux kernel.",
+        "next_action": "Add kernel-build and QEMU stages once toolchains are available.",
+    },
+    ".github/workflows/ci.yml": {
+        "status": "VERIFIED",
+        "evidence": "GitHub Actions rust-and-tools job passed on PR #1.",
+        "outstanding": "Covers host-side Rust/tooling only; no kernel build, QEMU, fuzzing, or benchmark validation.",
+        "next_action": "Add kernel integration jobs after reproducible free toolchain setup exists.",
+    },
+    "data/syzbot_detail_seed.json": {
+        "status": "IN_PROGRESS",
+        "evidence": "Contains 30 successful detail responses and accurately records that collection was rate-limited/incomplete.",
+        "outstanding": "Does not cover the majority of the 1,560-record syzbot index.",
+        "next_action": "Complete polite incremental enrichment.",
+    },
+    "data/actionable_syzbot_candidates.json": {
+        "status": "IN_PROGRESS",
+        "evidence": "Contains 13 reproducer-backed candidates derived from the 30-record detail seed.",
+        "outstanding": "Not globally representative; no candidate has been reproduced or root-caused.",
+        "next_action": "Reproduce high-priority candidates after kernel/QEMU infrastructure exists.",
+    },
+}
+
+DATA_GENERATED_VERIFIED = {
+    "data/kernel_inventory.json",
+    "data/bug_inventory_summary.json",
+    "data/bug_inventory.jsonl.gz",
+    "data/dependency_summary.json",
+    "data/include_dependencies.jsonl.gz",
+    "data/syzbot_upstream.json",
+    "data/source_manifest.json",
+}
+
+
+def run_git(root: Path, *args: str) -> str:
+    return subprocess.check_output(["git", *args], cwd=root, text=True).strip()
+
+
+def classify(path: Path) -> str:
+    name = path.name
+    suffix = path.suffix
+    if suffix == ".rs":
+        return "rust_source"
+    if suffix == ".c":
+        return "c_source"
+    if suffix == ".py":
+        return "python_script"
+    if suffix == ".sh":
+        return "shell_script"
+    if suffix in {".md", ".rst"}:
+        return "documentation"
+    if suffix == ".json":
+        return "machine_readable_data"
+    if suffix == ".gz":
+        return "compressed_machine_readable_data"
+    if name in {"Cargo.toml", "Cargo.lock", "rustfmt.toml", ".gitignore"} or path.parts[0] == ".github":
+        return "build_or_configuration"
+    return "other"
+
+
+def default_annotation(path: Path, kind: str) -> dict:
+    if kind == "build_or_configuration":
+        return {
+            "status": "VERIFIED",
+            "evidence": "Consumed by successful cargo/clippy/CI verification.",
+            "outstanding": "Kernel-target build configuration is not yet represented.",
+            "next_action": "Extend when kernel integration build infrastructure exists.",
+        }
+    if str(path) in DATA_GENERATED_VERIFIED:
+        return {
+            "status": "VERIFIED",
+            "evidence": "Generated by project scripts from pinned/free sources; JSON or gzip integrity validated.",
+            "outstanding": "Snapshot represents collection time and must be refreshed; it is inventory evidence, not defect remediation.",
+            "next_action": "Regenerate from pinned or updated sources when inputs change.",
+        }
+    if kind == "documentation":
+        return dict(DOC_STATUS)
+    return {
+        "status": "IN_PROGRESS",
+        "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+        "outstanding": "Requires semantic review and explicit validation evidence.",
+        "next_action": "Audit and test in the appropriate target environment.",
+    }
+
+
+def scan_file(root: Path, rel: str) -> dict:
+    path = root / rel
+    kind = classify(Path(rel))
+    blob = path.read_bytes()
+    text = blob.decode("utf-8", errors="replace")
+    annotation = dict(ANNOTATIONS.get(rel, default_annotation(Path(rel), kind)))
+    annotation.setdefault("dependencies", "None beyond repository/free system tools")
+    return {
+        "path": rel,
+        "exists": path.exists(),
+        "kind": kind,
+        "bytes": len(blob),
+        "lines": text.count("\n") + bool(text and not text.endswith("\n")),
+        "sha256": hashlib.sha256(blob).hexdigest(),
+        "todo_markers": sum(text.count(marker) for marker in ("TODO", "FIXME", "XXX", "HACK", "placeholder", "stub")) if kind not in {"machine_readable_data", "compressed_machine_readable_data"} else 0,
+        **annotation,
+    }
+
+
+def validate_inputs(root: Path) -> dict:
+    checks = {}
+    for rel in ("data/kernel_inventory.json", "data/bug_inventory_summary.json", "data/syzbot_upstream.json", "data/actionable_syzbot_candidates.json", "data/dependency_summary.json", "data/source_manifest.json"):
+        try:
+            json.loads((root / rel).read_text())
+            checks[rel] = "json-ok"
+        except Exception as error:  # audit must record, not hide
+            checks[rel] = f"json-error: {error}"
+    for rel in ("data/bug_inventory.jsonl.gz", "data/include_dependencies.jsonl.gz"):
+        try:
+            with gzip.open(root / rel, "rt", encoding="utf-8") as handle:
+                first = handle.readline()
+            checks[rel] = "gzip-jsonl-ok" if first.startswith("{") else "gzip-unexpected-first-line"
+        except Exception as error:
+            checks[rel] = f"gzip-error: {error}"
+    return checks
+
+
+def requirement_rows() -> list[dict]:
+    rows = [
+        ("Complete upstream source reconnaissance", "TESTING", "Kernel inventory and include dependency inventory generated for Linux 7.3.7", "Symbol-level, configuration-aware call graph missing"),
+        ("Exhaustive bug/vulnerability discovery", "IN_PROGRESS", "20,629 published kernel CVEs and 1,560 syzbot records indexed", "Applicability, deduplication, reproduction, root-cause and full detail enrichment missing"),
+        ("Separate historical/outstanding/new defect inventories", "IMPLEMENTED", "Historical CVEs and outstanding syzbot records separated in generated inventory", "Newly discovered defect inventory empty; continuous pipeline missing"),
+        ("Rust-first kernel migration", "IN_PROGRESS", "CRC8 leaf logic is integrated into rust/kernel and passed 3/3 QEMU KUnit tests", "No upstream C ABI replacement or complete subsystem migration"),
+        ("Core kernel migration", "NOT_STARTED", "No implementation", "Everything"),
+        ("Memory-management migration", "NOT_STARTED", "No implementation", "Everything"),
+        ("Block/storage migration", "NOT_STARTED", "No implementation", "Everything"),
+        ("Filesystem migration", "NOT_STARTED", "No implementation", "Everything"),
+        ("Networking migration", "NOT_STARTED", "No implementation", "Everything"),
+        ("Driver migration", "NOT_STARTED", "CRC8 candidate has driver relevance but no integration", "Driver API integration and migrations"),
+        ("Security infrastructure migration", "NOT_STARTED", "No implementation", "Everything"),
+        ("Cryptography migration", "NOT_STARTED", "No implementation", "Everything"),
+        ("Virtualisation migration", "NOT_STARTED", "No implementation", "Everything"),
+        ("Architecture-support migration", "NOT_STARTED", "Architecture inventory only", "Per-architecture implementation analysis and migration"),
+        ("C interoperability", "IN_PROGRESS", "Differential host C/Rust CRC8 vectors match; Rust module now compiles inside kernel crate", "Kernel FFI boundary validation and C callers"),
+        ("Reproducible kernel build with Rust support", "TESTING", "Linux 7.3.7 x86_64 bzImage built with CONFIG_RUST=y using pinned kernel.org LLVM/Rust and local free tooling", "Clean-cache reproducibility rehearsal and package hash pinning"),
+        ("QEMU boot/integration testing", "TESTING", "Local QEMU boot reached initramfs and executed rust_crc8 KUnit pass:3 fail:0", "Broader boot matrix, structured parsing, regression automation"),
+        ("Syzbot reproduction/remediation", "NOT_STARTED", "13 seed candidates identified", "Reproduction, applicability, root cause, fixes, regression tests"),
+        ("Static analysis/sanitizers/fuzzing", "NOT_STARTED", "Rust clippy host checks only", "Kernel sanitizer/fuzzer infrastructure"),
+        ("Performance benchmarking", "NOT_STARTED", "Benchmark policy documented only", "Baseline and comparative measurements"),
+        ("ABI/userspace compatibility validation", "NOT_STARTED", "Compatibility matrix framework only", "Evidence"),
+        ("Continuous regression infrastructure", "IN_PROGRESS", "Free host-side CI passes", "Kernel/QEMU/fuzzing/benchmark jobs"),
+        ("Unsafe-code audit", "IN_PROGRESS", "Repository crate forbids unsafe; upstream lexical indicator recorded", "Semantic audit of upstream unsafe blocks and future FFI"),
+    ]
+    return [
+        {
+            "requirement": requirement,
+            "status": status if status in STATUSES else "TESTING",
+            "evidence": evidence,
+            "outstanding": outstanding,
+            "next_action": outstanding if outstanding != "Everything" else "Start subsystem-specific analysis and implementation sequencing.",
+        }
+        for requirement, status, evidence, outstanding in rows
+    ]
+
+
+def render_markdown(file_rows: list[dict], requirements: list[dict], validation: dict) -> str:
+    lines = [
+        "# Completion Matrix",
+        "",
+        "Generated by `scripts/audit_repository.py`. Statuses are conservative and evidence-bound; `VERIFIED` applies only to the narrow purpose explicitly evidenced, never to completion of the overall Linux rewrite mission.",
+        "",
+        "## Mission requirements",
+        "",
+        "| Requirement | Status | Evidence | Outstanding work |",
+        "| --- | --- | --- | --- |",
+    ]
+    for row in requirements:
+        requirement = row['requirement'].replace('|', '\\|')
+        evidence = row['evidence'].replace('|', '\\|')
+        outstanding = row['outstanding'].replace('|', '\\|')
+        lines.append(f"| {requirement} | {row['status']} | {evidence} | {outstanding} |")
+
+    lines.extend([
+        "",
+        "## Required deliverables",
+        "",
+        "| Deliverable | Status | Evidence | Outstanding work |",
+        "| --- | --- | --- | --- |",
+    ])
+    by_path = {row["path"]: row for row in file_rows}
+    for deliverable in REQUIRED_DELIVERABLES:
+        row = by_path.get(deliverable)
+        if row:
+            lines.append(f"| `{deliverable}` | {row['status']} | {row['evidence']} | {row['outstanding']} |")
+        else:
+            lines.append(f"| `{deliverable}` | NOT_STARTED | Missing | Create and validate it |")
+
+    lines.extend([
+        "",
+        "## File-by-file audit",
+        "",
+        "| File | Kind | Status | TODO markers | Evidence | Outstanding work | Next action |",
+        "| --- | --- | --- | ---: | --- | --- | --- |",
+    ])
+    for row in file_rows:
+        evidence = str(row["evidence"]).replace("|", "\\|")
+        outstanding = str(row["outstanding"]).replace("|", "\\|")
+        action = str(row["next_action"]).replace("|", "\\|")
+        lines.append(f"| `{row['path']}` | {row['kind']} | {row['status']} | {row['todo_markers']} | {evidence} | {outstanding} | {action} |")
+
+    lines.extend(["", "## Input validation", ""])
+    for path, result in sorted(validation.items()):
+        lines.append(f"- `{path}`: `{result}`")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", type=Path, default=Path.cwd())
+    parser.add_argument("--json-out", type=Path, default=Path("data/file_audit.json"))
+    parser.add_argument("--markdown-out", type=Path, default=Path("COMPLETION_MATRIX.md"))
+    args = parser.parse_args()
+    root = args.root.resolve()
+
+    files = sorted(set(run_git(root, "ls-files", "--cached", "--others", "--exclude-standard").splitlines()))
+    file_rows = [scan_file(root, rel) for rel in files]
+    validation = validate_inputs(root)
+    requirements = requirement_rows()
+    payload = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "git_head": run_git(root, "rev-parse", "HEAD"),
+        "git_branch": run_git(root, "branch", "--show-current"),
+        "statuses": STATUSES,
+        "file_count": len(file_rows),
+        "files": file_rows,
+        "requirements": requirements,
+        "required_deliverables": REQUIRED_DELIVERABLES,
+        "input_validation": validation,
+    }
+    args.json_out.parent.mkdir(parents=True, exist_ok=True)
+    args.json_out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+    args.markdown_out.write_text(render_markdown(file_rows, requirements, validation))
+
+
+if __name__ == "__main__":
+    main()

@@ -19,3 +19,16 @@
 - Verified with `cargo fmt --check`, `cargo test --workspace`, `cargo check --workspace --release`, `cargo clippy --workspace --all-targets -- -D warnings`, Python syntax compilation, and the CRC8 differential harness; 10 unit tests passed.
 
 No upstream kernel component is claimed migrated in this checkpoint.
+
+## 2026-12-04 — first target-environment integration checkpoint
+
+- Added repository-wide audit generator `scripts/audit_repository.py`, machine-readable `data/file_audit.json`, and continuously generated `COMPLETION_MATRIX.md`.
+- Strengthened host foundation tests with deterministic generated bitmap/ring-buffer model stress tests and ownership/drop validation; `scripts/verify.sh` passes.
+- Prepared a rootless free toolchain: kernel.org LLVM 23.1.7 + Rust 1.100.1, bindgen 0.72.1, locally extracted distro build tools/libraries, and locally extracted QEMU 6.2.
+- Integrated a safe Rust CRC8 leaf module into the pinned Linux 7.3.7 `rust/kernel` crate with three in-tree KUnit tests.
+- Built Linux 7.3.7 x86_64 `bzImage` with `CONFIG_RUST=y`, `CONFIG_KUNIT=y`, and `CONFIG_RUST_CRC8_KUNIT_TEST=y` using `scripts/build_kernel.sh`.
+- Booted the built kernel with a static-BusyBox initramfs in QEMU using `scripts/run_qemu_kunit.sh`.
+- QEMU verification evidence: QEMU exited 0, `INITRAMFS_ALIVE` and `INITRAMFS_TESTS_COMPLETE` appeared, and filtered KUnit output reported `rust_crc8: pass:3 fail:0 skip:0 total:3`.
+- Fixed concrete build blockers encountered during integration: local `m4`/bison data path, missing libelf/zlib host linkage, bindgen 0.71/libclang 23 incompatibility, distro certificate paths, and `MODVERSIONS` incompatibility with Rust.
+
+This checkpoint validates the CRC8 integration pattern in the target environment. It does not constitute migration of the upstream CRC8 C ABI or any complete kernel subsystem.
