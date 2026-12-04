@@ -101,3 +101,7 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-04 base64 buffer ABI
 
 `kernel-rust/lib/base64.c.rs` confines unsafe code to raw input/output buffer access required by the C ABI. Encode/decode bit manipulation and variant validation are implemented in Rust; malformed input remains deterministic. No C fallback or export shim exists.
+
+## 2026-12-04 bsearch type-erased ABI
+
+`kernel-rust/lib/bsearch.c.rs` confines unsafe code to type-erased array pointer arithmetic and invocation of the caller-provided C comparison callback. The search arithmetic and result control flow are implemented in Rust. The kprobe-blacklist entry is a Rust linker-section static containing the exact function address. No C fallback implementation or C export shim exists.

@@ -173,3 +173,7 @@ No upstream kernel component is claimed migrated in this checkpoint.
 ## 2026-12-04 — base64 migration
 
 Implemented `lib/base64.c` in pure Rust. Warning-free SMP build #28; embedded Rust KUnit 2/2; upstream base64 KUnit 4/4 covering encode/decode/variants/performance smoke; regression boot reached completion with zero WARNING/BUG/Oops/panic. Patch 0015 reconstruction exact. Inventory: 30 verified implementation files; 65,910 NOT_STARTED.
+
+## 2026-12-04 — bsearch and strict dead-C cleanup
+
+Migrated `lib/bsearch.c` and the former inline implementation in `include/linux/bsearch.h` to pure Rust. `__inline_bsearch` is now only a source-compatibility alias to the Rust implementation, not a C algorithm. Built warning-free as SMP build #30 with `CONFIG_KPROBES=y`; embedded Rust KUnit passed 2/2; regression boot completed with zero WARNING/BUG/Oops/panic. The Rust kprobe-blacklist entry was verified inside the linker range and contains the exact `bsearch` address. Patch 0016 reconstruction is exact. This checkpoint also deletes the already-uncompiled original C implementations of `argv_split.c`, `dec_and_lock.c`, and `base64.c` under the strict pure-Rust replacement standard. Inventory: 32 verified implementation files; 65,908 NOT_STARTED.

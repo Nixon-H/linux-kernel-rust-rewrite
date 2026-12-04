@@ -1,0 +1,637 @@
+diff -ruN --no-dereference a/include/linux/bsearch.h b/include/linux/bsearch.h
+--- a/include/linux/bsearch.h	2026-11-30 11:56:47.000000000 +0000
++++ b/include/linux/bsearch.h	2026-12-04 20:40:19.108128583 +0000
+@@ -4,29 +4,8 @@
+ 
+ #include <linux/types.h>
+ 
+-static __always_inline
+-void *__inline_bsearch(const void *key, const void *base, size_t num, size_t size, cmp_func_t cmp)
+-{
+-	const char *pivot;
+-	int result;
+-
+-	while (num > 0) {
+-		pivot = base + (num >> 1) * size;
+-		result = cmp(key, pivot);
+-
+-		if (result == 0)
+-			return (void *)pivot;
+-
+-		if (result > 0) {
+-			base = pivot + size;
+-			num--;
+-		}
+-		num >>= 1;
+-	}
+-
+-	return NULL;
+-}
+-
+ extern void *bsearch(const void *key, const void *base, size_t num, size_t size, cmp_func_t cmp);
+ 
++#define __inline_bsearch bsearch
++
+ #endif /* _LINUX_BSEARCH_H */
+diff -ruN --no-dereference a/lib/Makefile b/lib/Makefile
+--- a/lib/Makefile	2026-12-04 20:36:00.169455416 +0000
++++ b/lib/Makefile	2026-12-04 20:40:19.125128627 +0000
+@@ -59,7 +59,7 @@
+ obj-y += bcd.o parser.o debug_locks.o random32.o \
+ 	 bust_spinlocks.o kasprintf.o bitmap.o scatterlist.o sort.o \
+ 	 uuid.o iov_iter.o clz_ctz.o \
+-	 bsearch.o find_bit.o llist.o lwq.o memweight.o kfifo.o \
++	 bsearch_rust.o find_bit.o llist.o lwq.o memweight.o kfifo.o \
+ 	 percpu-refcount.o rhashtable.o base64_rust.o list_sort.o \
+ 	 once.o refcount.o rcuref.o usercopy.o errseq.o bucket_locks.o \
+ 	 generic-radix-tree.o bitmap-str.o
+diff -ruN --no-dereference a/lib/argv_split.c b/lib/argv_split.c
+--- a/lib/argv_split.c	2026-11-30 11:56:47.000000000 +0000
++++ b/lib/argv_split.c	1970-01-01 00:00:00.000000000 +0000
+@@ -1,95 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Helper function for splitting a string into an argv-like array.
+- */
+-
+-#include <linux/kernel.h>
+-#include <linux/ctype.h>
+-#include <linux/string.h>
+-#include <linux/slab.h>
+-#include <linux/export.h>
+-
+-static int count_argc(const char *str)
+-{
+-	int count = 0;
+-	bool was_space;
+-
+-	for (was_space = true; *str; str++) {
+-		if (isspace(*str)) {
+-			was_space = true;
+-		} else if (was_space) {
+-			was_space = false;
+-			count++;
+-		}
+-	}
+-
+-	return count;
+-}
+-
+-/**
+- * argv_free - free an argv
+- * @argv: the argument vector to be freed
+- *
+- * Frees an argv and the strings it points to.
+- */
+-void argv_free(char **argv)
+-{
+-	argv--;
+-	kfree(argv[0]);
+-	kfree(argv);
+-}
+-EXPORT_SYMBOL(argv_free);
+-
+-/**
+- * argv_split - split a string at whitespace, returning an argv
+- * @gfp: the GFP mask used to allocate memory
+- * @str: the string to be split
+- * @argcp: returned argument count
+- *
+- * Returns: an array of pointers to strings which are split out from
+- * @str.  This is performed by strictly splitting on white-space; no
+- * quote processing is performed.  Multiple whitespace characters are
+- * considered to be a single argument separator.  The returned array
+- * is always NULL-terminated.  Returns NULL on memory allocation
+- * failure.
+- *
+- * The source string at `str' may be undergoing concurrent alteration via
+- * userspace sysctl activity (at least).  The argv_split() implementation
+- * attempts to handle this gracefully by taking a local copy to work on.
+- */
+-char **argv_split(gfp_t gfp, const char *str, int *argcp)
+-{
+-	char *argv_str;
+-	bool was_space;
+-	char **argv, **argv_ret;
+-	int argc;
+-
+-	argv_str = kstrndup(str, KMALLOC_MAX_SIZE - 1, gfp);
+-	if (!argv_str)
+-		return NULL;
+-
+-	argc = count_argc(argv_str);
+-	argv = kmalloc_array(argc + 2, sizeof(*argv), gfp);
+-	if (!argv) {
+-		kfree(argv_str);
+-		return NULL;
+-	}
+-
+-	*argv = argv_str;
+-	argv_ret = ++argv;
+-	for (was_space = true; *argv_str; argv_str++) {
+-		if (isspace(*argv_str)) {
+-			was_space = true;
+-			*argv_str = 0;
+-		} else if (was_space) {
+-			was_space = false;
+-			*argv++ = argv_str;
+-		}
+-	}
+-	*argv = NULL;
+-
+-	if (argcp)
+-		*argcp = argc;
+-	return argv_ret;
+-}
+-EXPORT_SYMBOL(argv_split);
+diff -ruN --no-dereference a/lib/base64.c b/lib/base64.c
+--- a/lib/base64.c	2026-11-30 11:56:47.000000000 +0000
++++ b/lib/base64.c	1970-01-01 00:00:00.000000000 +0000
+@@ -1,188 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * base64.c - Base64 with support for multiple variants
+- *
+- * Copyright (c) 2020 Hannes Reinecke, SUSE
+- *
+- * Based on the base64url routines from fs/crypto/fname.c
+- * (which are using the URL-safe Base64 encoding),
+- * modified to support multiple Base64 variants.
+- */
+-
+-#include <linux/kernel.h>
+-#include <linux/types.h>
+-#include <linux/export.h>
+-#include <linux/string.h>
+-#include <linux/base64.h>
+-
+-static const char base64_tables[][65] = {
+-	[BASE64_STD] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
+-	[BASE64_URLSAFE] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_",
+-	[BASE64_IMAP] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+,",
+-};
+-
+-/*
+- * Initialize the base64 reverse mapping for a single character
+- * This macro maps a character to its corresponding base64 value,
+- * returning -1 if the character is invalid.
+- * char 'A'-'Z' maps to 0-25, 'a'-'z' maps to 26-51, '0'-'9' maps to 52-61,
+- * ch_62 maps to 62, ch_63 maps to 63, and other characters return -1
+- */
+-#define INIT_1(v, ch_62, ch_63) \
+-	[v] = (v) >= 'A' && (v) <= 'Z' ? (v) - 'A' \
+-		: (v) >= 'a' && (v) <= 'z' ? (v) - 'a' + 26 \
+-		: (v) >= '0' && (v) <= '9' ? (v) - '0' + 52 \
+-		: (v) == (ch_62) ? 62 : (v) == (ch_63) ? 63 : -1
+-
+-/*
+- * Recursive macros to generate multiple Base64 reverse mapping table entries.
+- * Each macro generates a sequence of entries in the lookup table:
+- * INIT_2 generates 2 entries, INIT_4 generates 4, INIT_8 generates 8, and so on up to INIT_32.
+- */
+-#define INIT_2(v, ...) INIT_1(v, __VA_ARGS__), INIT_1((v) + 1, __VA_ARGS__)
+-#define INIT_4(v, ...) INIT_2(v, __VA_ARGS__), INIT_2((v) + 2, __VA_ARGS__)
+-#define INIT_8(v, ...) INIT_4(v, __VA_ARGS__), INIT_4((v) + 4, __VA_ARGS__)
+-#define INIT_16(v, ...) INIT_8(v, __VA_ARGS__), INIT_8((v) + 8, __VA_ARGS__)
+-#define INIT_32(v, ...) INIT_16(v, __VA_ARGS__), INIT_16((v) + 16, __VA_ARGS__)
+-
+-#define BASE64_REV_INIT(ch_62, ch_63) { \
+-	[0 ... 0x1f] = -1, \
+-	INIT_32(0x20, ch_62, ch_63), \
+-	INIT_32(0x40, ch_62, ch_63), \
+-	INIT_32(0x60, ch_62, ch_63), \
+-	[0x80 ... 0xff] = -1 }
+-
+-__diag_push();
+-__diag_ignore(clang, all, "-Wconstant-conversion", "https://github.com/llvm/llvm-project/issues/223923");
+-static const s8 base64_rev_maps[][256] = {
+-	[BASE64_STD] = BASE64_REV_INIT('+', '/'),
+-	[BASE64_URLSAFE] = BASE64_REV_INIT('-', '_'),
+-	[BASE64_IMAP] = BASE64_REV_INIT('+', ',')
+-};
+-__diag_pop();
+-
+-#undef BASE64_REV_INIT
+-#undef INIT_32
+-#undef INIT_16
+-#undef INIT_8
+-#undef INIT_4
+-#undef INIT_2
+-#undef INIT_1
+-/**
+- * base64_encode() - Base64-encode some binary data
+- * @src: the binary data to encode
+- * @srclen: the length of @src in bytes
+- * @dst: (output) the Base64-encoded string.  Not NUL-terminated.
+- * @padding: whether to append '=' padding characters
+- * @variant: which base64 variant to use
+- *
+- * Encodes data using the selected Base64 variant.
+- *
+- * Return: the length of the resulting Base64-encoded string in bytes.
+- */
+-int base64_encode(const u8 *src, int srclen, char *dst, bool padding, enum base64_variant variant)
+-{
+-	u32 ac = 0;
+-	char *cp = dst;
+-	const char *base64_table = base64_tables[variant];
+-
+-	while (srclen >= 3) {
+-		ac = src[0] << 16 | src[1] << 8 | src[2];
+-		*cp++ = base64_table[ac >> 18];
+-		*cp++ = base64_table[(ac >> 12) & 0x3f];
+-		*cp++ = base64_table[(ac >> 6) & 0x3f];
+-		*cp++ = base64_table[ac & 0x3f];
+-
+-		src += 3;
+-		srclen -= 3;
+-	}
+-
+-	switch (srclen) {
+-	case 2:
+-		ac = src[0] << 16 | src[1] << 8;
+-		*cp++ = base64_table[ac >> 18];
+-		*cp++ = base64_table[(ac >> 12) & 0x3f];
+-		*cp++ = base64_table[(ac >> 6) & 0x3f];
+-		if (padding)
+-			*cp++ = '=';
+-		break;
+-	case 1:
+-		ac = src[0] << 16;
+-		*cp++ = base64_table[ac >> 18];
+-		*cp++ = base64_table[(ac >> 12) & 0x3f];
+-		if (padding) {
+-			*cp++ = '=';
+-			*cp++ = '=';
+-		}
+-		break;
+-	}
+-	return cp - dst;
+-}
+-EXPORT_SYMBOL_GPL(base64_encode);
+-
+-/**
+- * base64_decode() - Base64-decode a string
+- * @src: the string to decode.  Doesn't need to be NUL-terminated.
+- * @srclen: the length of @src in bytes
+- * @dst: (output) the decoded binary data
+- * @padding: whether the input is expected to include '=' padding characters
+- * @variant: which base64 variant to use
+- *
+- * Decodes a string using the selected Base64 variant.
+- *
+- * Return: the length of the resulting decoded binary data in bytes,
+- *	   or -1 if the string isn't a valid Base64 string.
+- */
+-int base64_decode(const char *src, int srclen, u8 *dst, bool padding, enum base64_variant variant)
+-{
+-	u8 *bp = dst;
+-	s8 input[4];
+-	s32 val;
+-	const u8 *s = (const u8 *)src;
+-	const s8 *base64_rev_tables = base64_rev_maps[variant];
+-
+-	while (srclen >= 4) {
+-		input[0] = base64_rev_tables[s[0]];
+-		input[1] = base64_rev_tables[s[1]];
+-		input[2] = base64_rev_tables[s[2]];
+-		input[3] = base64_rev_tables[s[3]];
+-
+-		val = input[0] << 18 | input[1] << 12 | input[2] << 6 | input[3];
+-
+-		if (unlikely(val < 0)) {
+-			if (!padding || srclen != 4 || s[3] != '=')
+-				return -1;
+-			padding = 0;
+-			srclen = s[2] == '=' ? 2 : 3;
+-			break;
+-		}
+-
+-		*bp++ = val >> 16;
+-		*bp++ = val >> 8;
+-		*bp++ = val;
+-
+-		s += 4;
+-		srclen -= 4;
+-	}
+-
+-	if (likely(!srclen))
+-		return bp - dst;
+-	if (padding || srclen == 1)
+-		return -1;
+-
+-	val = (base64_rev_tables[s[0]] << 12) | (base64_rev_tables[s[1]] << 6);
+-
+-	if (srclen == 2) {
+-		if (val & 0x800003ff)
+-			return -1;
+-		*bp++ = val >> 10;
+-	} else {
+-		val |= base64_rev_tables[s[2]];
+-		if (val & 0x80000003)
+-			return -1;
+-		*bp++ = val >> 10;
+-		*bp++ = val >> 2;
+-	}
+-	return bp - dst;
+-}
+-EXPORT_SYMBOL_GPL(base64_decode);
+diff -ruN --no-dereference a/lib/bsearch.c b/lib/bsearch.c
+--- a/lib/bsearch.c	2026-11-30 11:56:47.000000000 +0000
++++ b/lib/bsearch.c	1970-01-01 00:00:00.000000000 +0000
+@@ -1,36 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-/*
+- * A generic implementation of binary search for the Linux kernel
+- *
+- * Copyright (C) 2008-2009 Ksplice, Inc.
+- * Author: Tim Abbott <tabbott@ksplice.com>
+- */
+-
+-#include <linux/export.h>
+-#include <linux/bsearch.h>
+-#include <linux/kprobes.h>
+-
+-/*
+- * bsearch - binary search an array of elements
+- * @key: pointer to item being searched for
+- * @base: pointer to first element to search
+- * @num: number of elements
+- * @size: size of each element
+- * @cmp: pointer to comparison function
+- *
+- * This function does a binary search on the given array.  The
+- * contents of the array should already be in ascending sorted order
+- * under the provided comparison function.
+- *
+- * Note that the key need not have the same type as the elements in
+- * the array, e.g. key could be a string and the comparison function
+- * could compare the string with the struct's name field.  However, if
+- * the key and elements in the array are of the same type, you can use
+- * the same comparison function for both sort() and bsearch().
+- */
+-void *bsearch(const void *key, const void *base, size_t num, size_t size, cmp_func_t cmp)
+-{
+-	return __inline_bsearch(key, base, num, size, cmp);
+-}
+-EXPORT_SYMBOL(bsearch);
+-NOKPROBE_SYMBOL(bsearch);
+diff -ruN --no-dereference a/lib/bsearch_rust.rs b/lib/bsearch_rust.rs
+--- a/lib/bsearch_rust.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/lib/bsearch_rust.rs	2026-12-04 20:42:01.410445399 +0000
+@@ -0,0 +1,158 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++//! Rust implementation of the kernel's generic binary-search entry point.
++//!
++//! The algorithm is implemented in Rust and is also the implementation used by source-compatible
++//! `__inline_bsearch` callers after the C header implementation is reduced to an alias. Unsafe code
++//! is confined to type-erased array pointer arithmetic and invoking the caller-provided C comparison
++//! callback. No C fallback implementation or C export shim is used.
++
++use kernel::bindings;
++use kernel::ffi::c_void;
++use kernel::prelude::*;
++
++/// Binary-search a type-erased sorted array.
++///
++/// # Safety
++///
++/// `base` must identify a contiguous array of `num` elements of `size` bytes when `num` is nonzero,
++/// sorted according to `cmp`. `key` and every element must satisfy the comparison callback's ABI
++/// contract. Invalid null callbacks are rejected defensively rather than invoked.
++#[export]
++pub unsafe extern "C" fn bsearch(
++    key: *const c_void,
++    base: *const c_void,
++    mut num: usize,
++    size: usize,
++    cmp: bindings::cmp_func_t,
++) -> *mut c_void {
++    let Some(cmp) = cmp else {
++        return core::ptr::null_mut();
++    };
++    if key.is_null() || size == 0 || (num != 0 && base.is_null()) {
++        return core::ptr::null_mut();
++    }
++
++    let mut base = base.cast::<u8>();
++    while num > 0 {
++        let half = num >> 1;
++        let Some(offset) = half.checked_mul(size) else {
++            return core::ptr::null_mut();
++        };
++        // SAFETY: valid inputs satisfy the array contract above; checked multiplication prevents
++        // offset overflow for invalid inputs. The pivot remains inside the current search range.
++        let pivot = unsafe { base.add(offset) };
++        // SAFETY: the callback is non-null and receives the caller's key plus a valid element
++        // pointer under the upstream comparison-function contract.
++        let result = unsafe { cmp(key, pivot.cast::<c_void>()) };
++
++        if result == 0 {
++            return pivot.cast::<c_void>() as *mut c_void;
++        }
++        if result > 0 {
++            // SAFETY: `pivot` is within the array for valid inputs, so advancing by one element
++            // remains within or one-past the caller's allocation.
++            base = unsafe { pivot.add(size) };
++            num -= 1;
++        }
++        num >>= 1;
++    }
++    core::ptr::null_mut()
++}
++
++type BsearchFn = unsafe extern "C" fn(
++    *const c_void,
++    *const c_void,
++    usize,
++    usize,
++    bindings::cmp_func_t,
++) -> *mut c_void;
++
++#[cfg(CONFIG_KPROBES = "y")]
++#[used]
++#[link_section = "_kprobe_blacklist"]
++static KPROBE_BLACKLIST_BSEARCH: BsearchFn = bsearch;
++
++kernel::export_c_symbol!(bsearch);
++
++struct BsearchModule;
++
++impl kernel::Module for BsearchModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: BsearchModule,
++    name: "bsearch",
++    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
++    description: "Generic binary search implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(bsearch_rust)]
++mod tests {
++    use super::*;
++
++    unsafe extern "C" fn cmp_u32(key: *const c_void, element: *const c_void) -> i32 {
++        // SAFETY: the test uses u32 keys and elements exclusively.
++        unsafe { (*(key as *const u32)).cmp(&*(element as *const u32)) as i32 }
++    }
++
++    #[test]
++    fn finds_members_with_exact_element_addresses() {
++        let values = [1u32, 3, 5, 7, 9, 11, 13, 17];
++        for (index, value) in values.iter().enumerate() {
++            let found = unsafe {
++                bsearch(
++                    (value as *const u32).cast(),
++                    values.as_ptr().cast(),
++                    values.len(),
++                    core::mem::size_of::<u32>(),
++                    Some(cmp_u32),
++                )
++            };
++            assert_eq!(found as *const u32, unsafe { values.as_ptr().add(index) });
++        }
++    }
++
++    #[test]
++    fn misses_boundaries_empty_arrays_and_null_callbacks() {
++        let values = [2u32, 4, 6, 8];
++        for missing in [1u32, 3, 9] {
++            let found = unsafe {
++                bsearch(
++                    (&missing as *const u32).cast(),
++                    values.as_ptr().cast(),
++                    values.len(),
++                    core::mem::size_of::<u32>(),
++                    Some(cmp_u32),
++                )
++            };
++            assert!(found.is_null());
++        }
++        let key = 2u32;
++        assert!(unsafe {
++            bsearch(
++                (&key as *const u32).cast(),
++                values.as_ptr().cast(),
++                0,
++                core::mem::size_of::<u32>(),
++                Some(cmp_u32),
++            )
++        }
++        .is_null());
++        assert!(unsafe {
++            bsearch(
++                (&key as *const u32).cast(),
++                values.as_ptr().cast(),
++                values.len(),
++                core::mem::size_of::<u32>(),
++                None,
++            )
++        }
++        .is_null());
++    }
++}
+diff -ruN --no-dereference a/lib/dec_and_lock.c b/lib/dec_and_lock.c
+--- a/lib/dec_and_lock.c	2026-11-30 11:56:47.000000000 +0000
++++ b/lib/dec_and_lock.c	1970-01-01 00:00:00.000000000 +0000
+@@ -1,82 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-#include <linux/export.h>
+-#include <linux/spinlock.h>
+-#include <linux/atomic.h>
+-
+-/*
+- * This is an implementation of the notion of "decrement a
+- * reference count, and return locked if it decremented to zero".
+- *
+- * NOTE NOTE NOTE! This is _not_ equivalent to
+- *
+- *	if (atomic_dec_and_test(&atomic)) {
+- *		spin_lock(&lock);
+- *		return 1;
+- *	}
+- *	return 0;
+- *
+- * because the spin-lock and the decrement must be
+- * "atomic".
+- */
+-int atomic_dec_and_lock(atomic_t *atomic, spinlock_t *lock)
+-{
+-	/* Subtract 1 from counter unless that drops it to 0 (ie. it was 1) */
+-	if (atomic_add_unless(atomic, -1, 1))
+-		return 0;
+-
+-	/* Otherwise do it the slow way */
+-	spin_lock(lock);
+-	if (atomic_dec_and_test(atomic))
+-		return 1;
+-	spin_unlock(lock);
+-	return 0;
+-}
+-
+-EXPORT_SYMBOL(atomic_dec_and_lock);
+-
+-int _atomic_dec_and_lock_irqsave(atomic_t *atomic, spinlock_t *lock,
+-				 unsigned long *flags)
+-{
+-	/* Subtract 1 from counter unless that drops it to 0 (ie. it was 1) */
+-	if (atomic_add_unless(atomic, -1, 1))
+-		return 0;
+-
+-	/* Otherwise do it the slow way */
+-	spin_lock_irqsave(lock, *flags);
+-	if (atomic_dec_and_test(atomic))
+-		return 1;
+-	spin_unlock_irqrestore(lock, *flags);
+-	return 0;
+-}
+-EXPORT_SYMBOL(_atomic_dec_and_lock_irqsave);
+-
+-int atomic_dec_and_raw_lock(atomic_t *atomic, raw_spinlock_t *lock)
+-{
+-	/* Subtract 1 from counter unless that drops it to 0 (ie. it was 1) */
+-	if (atomic_add_unless(atomic, -1, 1))
+-		return 0;
+-
+-	/* Otherwise do it the slow way */
+-	raw_spin_lock(lock);
+-	if (atomic_dec_and_test(atomic))
+-		return 1;
+-	raw_spin_unlock(lock);
+-	return 0;
+-}
+-EXPORT_SYMBOL(atomic_dec_and_raw_lock);
+-
+-int _atomic_dec_and_raw_lock_irqsave(atomic_t *atomic, raw_spinlock_t *lock,
+-				     unsigned long *flags)
+-{
+-	/* Subtract 1 from counter unless that drops it to 0 (ie. it was 1) */
+-	if (atomic_add_unless(atomic, -1, 1))
+-		return 0;
+-
+-	/* Otherwise do it the slow way */
+-	raw_spin_lock_irqsave(lock, *flags);
+-	if (atomic_dec_and_test(atomic))
+-		return 1;
+-	raw_spin_unlock_irqrestore(lock, *flags);
+-	return 0;
+-}
+-EXPORT_SYMBOL(_atomic_dec_and_raw_lock_irqsave);
+diff -ruN --no-dereference a/rust/bindings/bindings_helper.h b/rust/bindings/bindings_helper.h
+--- a/rust/bindings/bindings_helper.h	2026-12-04 20:36:00.169455416 +0000
++++ b/rust/bindings/bindings_helper.h	2026-12-04 21:05:13.012123054 +0000
+@@ -113,6 +113,7 @@
+ #include <linux/siphash.h>
+ #include <linux/sort.h>
+ #include <linux/base64.h>
++#include <linux/bsearch.h>
+ #include <linux/string.h>
+ #include <linux/serdev.h>
+ #include <linux/slab.h>
