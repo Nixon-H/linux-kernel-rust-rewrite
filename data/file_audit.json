@@ -128,16 +128,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 19566,
+      "bytes": 19565,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 157,
+      "lines": 156,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "IMPLEMENTATION_LOG.md",
-      "sha256": "15d3fe2ec7e2278ed4f7af7f78500926f3dd3fdfac8fbb0d0a25aa5d019d252c",
+      "sha256": "15b69b683956f3c83bc18c259d121230b08288ee1373bf49e1ad408919e36eee",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -193,7 +193,7 @@
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "REMAINING_ISSUES.md",
-      "sha256": "cdfecb5203f8ecd3233495259b49e8cd0009dc68bdc09ca3e0d5db2b3acfa21a",
+      "sha256": "511e7a29060c68bbdabeb722c88eae867a1ce06fcb2b84a8e0ac28e262bb9de3",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -366,16 +366,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 23325,
+      "bytes": 27756,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Contains 13 reproducer-backed candidates derived from the 30-record detail seed.",
       "exists": true,
       "kind": "machine_readable_data",
-      "lines": 442,
+      "lines": 524,
       "next_action": "Continue reproduction/root-cause work for ntfs and utf8 candidates and broaden detail enrichment.",
       "outstanding": "Not globally representative; one em28xx candidate is root-caused and targeted-control validated, while exact nth=22 syzbot reproduction remains inconclusive.",
       "path": "data/actionable_syzbot_candidates.json",
-      "sha256": "8054edac8a01fb7d2285c32867c65ba2b4840f707c3f4b6b92cf9ea4d05d90e5",
+      "sha256": "c1841e50371e2f7e4de37aa9a6c65151105c4c88583585cc73e6996e4e81e6e0",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -445,7 +445,7 @@
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "data/file_audit.json",
-      "sha256": "21b962e327ee88af42685e6cc8328be6629e872e87ded81667533a93ca8313d2",
+      "sha256": "2f9ddaa4916fee052d67aa1bd385d599f0fa5d9d5ca139578fd95eb858dd4c9b",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -716,16 +716,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 147989,
+      "bytes": 231774,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Contains 30 successful detail responses and accurately records that collection was rate-limited/incomplete.",
       "exists": true,
       "kind": "machine_readable_data",
-      "lines": 2641,
+      "lines": 3953,
       "next_action": "Complete polite incremental enrichment.",
       "outstanding": "Does not cover the majority of the 1,560-record syzbot index.",
       "path": "data/syzbot_detail_seed.json",
-      "sha256": "002b94484c1b177d9415722c2cf96ee2e6e33ec234b392d56b601add7c827988",
+      "sha256": "441c81cc0644b12d121e76365223863d16c8b12127e34a96c4bac71a055e5fc7",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -1383,7 +1383,7 @@
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "scripts/audit_repository.py",
-      "sha256": "38e7b94801ad4d92574b2d3d696acfedf781e78c06f376a8470c3d463671a022",
+      "sha256": "61a60a276c0518be578a485e9fe181be9ffc0e3c5579ccf266ccbc74ace6cecb",
       "status": "IN_PROGRESS",
       "todo_markers": 7
     },
@@ -1766,9 +1766,9 @@
       "todo_markers": 0
     }
   ],
-  "generated_at": "2026-12-04T15:25:12.151730+00:00",
+  "generated_at": "2026-12-04T15:27:47.191943+00:00",
   "git_branch": "devin/1796394852-continuation-implementation",
-  "git_head": "6d71bb1030ccf0758049b51d634369fcd667b5ad",
+  "git_head": "01cf1f24d6207be2787a91d816600a197240fc5e",
   "input_validation": {
     "data/actionable_syzbot_candidates.json": "json-ok",
     "data/bug_inventory.jsonl.gz": "gzip-jsonl-ok",
@@ -1914,7 +1914,7 @@
       "status": "TESTING"
     },
     {
-      "evidence": "Four initial high-priority candidates root-caused; ntfs/utf8 reproduction-verified, em28xx targeted-control validated, and UAC2 singleton regression validated; 17 bounded-enrichment candidates identified",
+      "evidence": "Four initial high-priority candidates root-caused; ntfs/utf8 reproduction-verified, em28xx targeted-control validated, and UAC2 singleton regression validated; 20 bounded-enrichment candidates identified",
       "next_action": "Exact em28xx nth=22 and UAC2 kmemleak reproduction remain inconclusive; broader applicability analysis, additional defects, upstream tracking and regression automation remain",
       "outstanding": "Exact em28xx nth=22 and UAC2 kmemleak reproduction remain inconclusive; broader applicability analysis, additional defects, upstream tracking and regression automation remain",
       "requirement": "Syzbot reproduction/remediation",

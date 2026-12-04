@@ -1,5 +1,5 @@
 {
-  "candidate_count": 17,
+  "candidate_count": 20,
   "candidates": [
     {
       "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=17576985580000",
@@ -74,6 +74,33 @@
       "title": "general protection fault in __media_device_register",
       "triage_priority": "high",
       "url": "https://syzkaller.appspot.com/bug?extid=8769efb8c3d52870334c",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    },
+    {
+      "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=178024ff980000",
+      "category": "null_dereference",
+      "cause_commit": {
+        "date": "2012-09-17T16:58:19Z",
+        "hash": "b40c2e665cd552eae5fbdbb878bc29a34357668e",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=b40c2e665cd552eae5fbdbb878bc29a34357668e",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "fs/jfs: TRIM support for JFS Filesystem"
+      },
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=17519ebd580000",
+      "first_crash": "2026-09-26T01:31:28.6531Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=d16c0eae9c338e3c",
+      "kernel_source_commits": [
+        "65e4fd942f72a9dba0e4e257290c4fa1aa756854",
+        "aa98230e410f0ed212b6788c46b1e4d49e0ff7ca",
+        "c44104f3642da720164042623e4832836aefdd8e"
+      ],
+      "last_crash": "2026-11-21T15:20:20.585236Z",
+      "status": "upstream: reported C repro on 2026/11/21 15:20",
+      "subsystem": "unknown",
+      "syz_reproducer": null,
+      "title": "general protection fault in dbDiscardAG (2)",
+      "triage_priority": "high",
+      "url": "https://syzkaller.appspot.com/bug?extid=29eda1328acf6cf2dbfb",
       "verification_state": "reported-open; not yet reproduced by this project"
     },
     {
@@ -179,6 +206,35 @@
       "verification_state": "reported-open; not yet reproduced by this project"
     },
     {
+      "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=12ea7c65580000",
+      "category": "deadlock",
+      "cause_commit": {
+        "date": "2024-11-07T11:47:04Z",
+        "hash": "8a5b38c3fd709e8acd2bfdedf66c25e6af759576",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/gregkh/usb.git/commit/?id=8a5b38c3fd709e8acd2bfdedf66c25e6af759576",
+        "repo": "https://git.kernel.org/pub/scm/linux/kernel/git/gregkh/usb.git",
+        "title": "HID: hid-sensor-hub: don't use stale platform-data on remove"
+      },
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=10ea7c65580000",
+      "first_crash": "2026-11-14T16:42:48.741117Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=d07b2352498f5906",
+      "kernel_source_commits": [
+        "6628e7d4c6b25c8d18f1345e3a20d21829aae7e4",
+        "693c2e04e3f1d4c59af236e1211b7b8cb165a790",
+        "7cd8495c0f16275c4f9abe1cef09a7b5fcd6d046",
+        "822ba3a89c7896b26e4beb70e2ebffb881924dfe",
+        "d06ce6f1eb5eeffd4ebcfde345dc34a98131d106"
+      ],
+      "last_crash": "2026-12-04T02:00:31.25578Z",
+      "status": "upstream: reported C repro on 2026/11/18 17:23",
+      "subsystem": "unknown",
+      "syz_reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=14ea7c65580000",
+      "title": "possible deadlock in sensor_hub_raw_event",
+      "triage_priority": "high",
+      "url": "https://syzkaller.appspot.com/bug?extid=fb951970a334aaff00ba",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    },
+    {
       "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=139039bd580000",
       "category": "deadlock",
       "cause_commit": {
@@ -253,6 +309,32 @@
       "title": "KASAN: slab-use-after-free Read in __media_entity_remove_links",
       "triage_priority": "medium",
       "url": "https://syzkaller.appspot.com/bug?extid=fb0d2df09b56117605fc",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    },
+    {
+      "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=17839409580000",
+      "category": "uncategorised",
+      "cause_commit": {
+        "date": "2018-07-10T09:27:20Z",
+        "hash": "8fcc4b5923af5de58b80b53a069453b135693304",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=8fcc4b5923af5de58b80b53a069453b135693304",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "kvm: nVMX: Introduce KVM_CAP_NESTED_STATE"
+      },
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=16372a4e580000",
+      "first_crash": "2026-11-09T21:16:01.553098Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=1cf189394a856f11",
+      "kernel_source_commits": [
+        "4f069ab1ec243e6b60dc438772905855c60774e8",
+        "7475ea8b58616b33c04afb976cf0fbaad9dd63fb"
+      ],
+      "last_crash": "2026-11-29T16:48:25.829961Z",
+      "status": "upstream: reported C repro on 2026/11/19 22:07",
+      "subsystem": "unknown",
+      "syz_reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=1360d4d9580000",
+      "title": "WARNING in __nested_vmx_vmexit",
+      "triage_priority": "medium",
+      "url": "https://syzkaller.appspot.com/bug?extid=483ee9b97423483ca602",
       "verification_state": "reported-open; not yet reproduced by this project"
     },
     {
@@ -434,9 +516,9 @@
       "verification_state": "reported-open; not yet reproduced by this project"
     }
   ],
-  "generated_at": "2026-12-04T14:06:17.422087+00:00",
+  "generated_at": "2026-12-04T15:26:58.283025+00:00",
   "input_complete": false,
-  "input_enriched_records": 40,
+  "input_enriched_records": 50,
   "input_rate_limited": false,
-  "input_requested_records": 80
+  "input_requested_records": 1559
 }
