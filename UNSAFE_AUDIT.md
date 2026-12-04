@@ -142,3 +142,7 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-05 ratelimit raw-state ABI
 
 `kernel-rust/lib/ratelimit.c.rs` confines unsafe code to the caller-owned ratelimit state, exact kernel atomic/raw-spinlock/jiffies FFI, and diagnostic primitive FFI. Locking decisions, state transitions, jiffies arithmetic, and burst/missed accounting are implemented in Rust. Relaxed atomic accesses represent upstream single-copy fields shared with sysctl writers and lockless readers. No C fallback implementation of the ratelimit state machine or export shim exists.
+
+## 2026-12-05 earlycpio raw-archive ABI
+
+`kernel-rust/lib/earlycpio.c.rs` confines unsafe code to caller-provided archive bytes, C strings, raw output structure writes, fixed-field pointer arithmetic, and exact printk FFI. Header decoding, alignment, validation, path comparison, truncation, and parser control flow are implemented in Rust without allocation or slice/index panic paths. No C fallback implementation or export shim exists.
