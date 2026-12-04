@@ -130,3 +130,7 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-05 parser raw-string and capture ABI
 
 `kernel-rust/lib/parser.c.rs` uses unsafe code for NUL-terminated token/input scanning, match-table walking, caller-provided substring capture arrays, raw substring memory, and exact kernel numeric/allocation FFI. Match control flow, capture counting, width conversion, wildcard backtracking, and error decisions are implemented in Rust. Failed-pattern capture side effects are intentionally preserved as upstream observable behavior. No C fallback implementation or export shim exists.
+
+## 2026-12-05 is_single_threaded RCU task-list ABI
+
+`kernel-rust/lib/is_single_threaded.c.rs` necessarily uses unsafe raw-pointer operations because the function inspects scheduler-owned intrusive RCU task lists and C-owned task/mm/signal objects. Atomic relaxed accesses represent upstream single-copy/READ_ONCE behavior without inventing stronger ordering. The scan logic, fast paths, exclusions, and barrier placement are Rust. No C fallback implementation or export shim exists.

@@ -237,3 +237,7 @@ The already verified bitrev migration was corrected to preserve upstream object/
 ## 2026-12-05 — parser migration
 
 `lib/parser.c` is a verified pure-Rust migration. No C fallback implementation or export shim exists; the original C implementation file was removed. The implementation preserves upstream capture side effects, legacy partial numeric consumption, strict/legacy parser distinctions, exact string-copy and allocation delegation, and wildcard backtracking. Artifact-only differential validation compared 1893 cases with zero failures as supporting evidence. Warning-free build #48; embedded `parser_rust` KUnit passed 8/8; regression boot reached `INITRAMFS_TESTS_COMPLETE` with zero WARNING/BUG/Oops/panic reports; all nine upstream exports are present. Exact reconstruction through patch 0028. Inventory: 45 verified implementation files; 65,895 NOT_STARTED.
+
+## 2026-12-05 — is_single_threaded migration
+
+`lib/is_single_threaded.c` is a verified pure-Rust migration. No C fallback implementation or export shim exists; the original C implementation file was removed. The implementation preserves upstream fast paths, RCU process/thread traversal order, thread-group exclusions, null-mm read barrier behavior, and absence of export metadata. Warning-free build #49; embedded `is_single_threaded_rust` KUnit passed 2/2; regression boot reached `INITRAMFS_TESTS_COMPLETE` with zero WARNING/BUG/Oops/panic reports. Exact reconstruction through patch 0029. Inventory: 46 verified implementation files; 65,894 NOT_STARTED.
