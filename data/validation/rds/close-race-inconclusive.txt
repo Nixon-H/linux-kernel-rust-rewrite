@@ -1,0 +1,5 @@
+RDS zerocopy close-race reproduction attempt
+Kernel: unpatched positive-control build #43, CONFIG_RDS=y CONFIG_RDS_TCP=y CONFIG_VETH=y, kmemleak enabled.
+Harness: veth pair across network namespaces, 172.20.20.170/24 and 172.20.20.187/24, netem configured; six parallel targeted reproducers; 1200 close-race iterations each; exact 111-byte payload, zerocopy cookie 0x42, concurrent blocking recvmmsg and close.
+Result: qemu_exit=0; rds_repro=no-leak-observed; zero kmemleak BUG lines. Targeted sends succeeded (111 bytes), with small numbers of expected transient failures.
+Interpretation: high-fidelity close-race stress did not reproduce the leak in this environment. This is not negative proof. Source analysis and syzbot object contents still support a narrow post-release zerocopy completion race; no fix is validated yet.

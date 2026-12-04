@@ -385,7 +385,7 @@ ANNOTATIONS = {
     },
     "data/defect_dispositions.json": {
         "status": "IN_PROGRESS",
-        "evidence": "Tracks nine defect records with explicit evidence-backed dispositions, including verified positive/negative controls for the WireGuard/macvtap lock inversion and a source-inspection non-applicability disposition for the OCFS2 report.",
+        "evidence": "Tracks twelve defect records with explicit evidence-backed dispositions, including verified positive/negative controls for RDS zerocopy, WireGuard/macvtap, JFS rmdir, and NTFS3/iomap defects and a source-inspection non-applicability disposition for the OCFS2 report.",
         "outstanding": "Most syzbot records remain unenriched or undispositioned; exact reproduction limitations and upstream-review status are tracked per record.",
         "next_action": "Triage the next reproducer-backed candidates and keep dispositions evidence-backed.",
     },
@@ -569,6 +569,49 @@ ANNOTATIONS = {
         "outstanding": "Timing-dependent targeted control only.",
         "next_action": "Preserve with the other negative controls.",
     },
+    "kernel-integration/fixes/0007-rds-zcopy-dead-socket.patch": {
+        "status": "VERIFIED",
+        "evidence": "Unpatched diagnostic QEMU control reproduced a completion-after-SOCK_DEAD path and a 64-byte rds_sendmsg kmemleak object with cookie 0x42; patched diagnostic and exact kernels completed with empty kmemleak dumps.",
+        "outstanding": "Lifecycle-faithful targeted reproducer rather than byte-for-byte syzkaller execution; no upstream submission/review; x86_64 QEMU only.",
+        "next_action": "Keep as a regression-controlled candidate fix and continue broader RDS/socket regression validation.",
+    },
+    "scripts/run_qemu_rds_repro.sh": {
+        "status": "VERIFIED",
+        "evidence": "Produced positive unpatched kmemleak evidence and patched negative-control evidence in QEMU, including direct race-path diagnostic confirmation.",
+        "outstanding": "Generated syzkaller program remains environment-mismatched; harness currently relies on a lifecycle-faithful targeted reduction.",
+        "next_action": "Integrate into repeatable defect regression automation and improve exact reproducer environment fidelity.",
+    },
+    "data/reproducibility/rds_sendmsg/targeted_zcopy_close_repro.c": {
+        "status": "VERIFIED",
+        "evidence": "Successfully exercised the post-SOCK_DEAD zerocopy completion race in QEMU; unpatched control leaked the expected 64-byte object and patched controls did not.",
+        "outstanding": "Targeted reduction rather than the original generated syzkaller program.",
+        "next_action": "Preserve as the RDS regression reproducer alongside the public artifacts.",
+    },
+    "data/validation/rds/unpatched-positive-control.txt": {
+        "status": "VERIFIED",
+        "evidence": "Summarizes reproduced completion-after-SOCK_DEAD events and kmemleak detection on unpatched diagnostic Linux 7.3.7 build #45.",
+        "outstanding": "Temporary printk instrumentation was used to prove the race path, though the kmemleak object itself was reported by the kernel.",
+        "next_action": "Preserve with unpatched-positive-kmemleak.txt as positive-control evidence.",
+    },
+    "data/validation/rds/unpatched-positive-kmemleak.txt": {
+        "status": "VERIFIED",
+        "evidence": "Contains the leaked 64-byte object hex dump and rds_message_copy_from_user/rds_sendmsg allocation backtrace matching the syzbot report pattern.",
+        "outstanding": "Evidence extract rather than complete serial log.",
+        "next_action": "Preserve as positive-control evidence.",
+    },
+    "data/validation/rds/patched-negative-control.txt": {
+        "status": "VERIFIED",
+        "evidence": "Patched diagnostic build #46 repeatedly exercised the new SOCK_DEAD drop path and produced an empty kmemleak dump.",
+        "outstanding": "Temporary printk instrumentation proves path exercise but means this is not the exact final binary.",
+        "next_action": "Use together with patched-exact-negative-control.txt.",
+    },
+    "data/validation/rds/patched-exact-negative-control.txt": {
+        "status": "VERIFIED",
+        "evidence": "Exact patched build #47 with no diagnostic instrumentation completed with qemu_exit=0, rds_repro=no-leak-observed, and an empty kmemleak dump.",
+        "outstanding": "Meaning depends on the diagnostic patched control for proof that the race path is exercised by this harness.",
+        "next_action": "Preserve as final patched regression evidence.",
+    },
+
 }
 
 DATA_GENERATED_VERIFIED = {

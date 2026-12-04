@@ -1,0 +1,11 @@
+RDS sendmsg initial reproduction attempt (2026-12-04)
+
+Runner: RDS_REPRO_SECONDS=35 RDS_REPRO_RUN_SECONDS=10 scripts/run_qemu_rds_repro.sh .cache/kernel-build
+Kernel: Linux 7.3.7 x86_64 build #40 with CONFIG_RDS=y, CONFIG_RDS_TCP=y, and kmemleak enabled.
+Result: qemu_exit=0; rds_repro=no-leak-observed.
+
+Evidence boundary:
+- PF_RDS and RDS/tcp registered successfully.
+- The reproducer started and a forced kmemleak scan completed.
+- No rds_sendmsg memory leak was observed in this short bounded run.
+- Two optional setup pieces failed (802154 injection and swap), so this is inconclusive rather than a negative reproduction or proof of non-applicability.

@@ -90,6 +90,17 @@ No project fix is implemented. The warning is a true report of the induced workq
 
 `syzbot-29eda1328acf6cf2dbfb` was reproduced in QEMU on Linux 7.3.7. Root cause: `dbMount()` trusted on-disk `dn_agfree` values. A crafted `-1` free count makes `max_ranges + 1` wrap to zero in `dbDiscardAG()`, producing a zero-sized allocation followed by a write through `ZERO_SIZE_PTR`. `kernel-integration/fixes/0006-jfs-validate-agfree.patch` rejects negative or oversized active allocation-group free counts at mount. Positive control: unpatched kernel faulted in `dbDiscardAG` (`data/validation/jfs-dbdiscard/unpatched-positive-control.txt`). Patched control: corrupted filesystem is rejected with `EINVAL` before `FITRIM`, with no oops (`data/validation/jfs-dbdiscard/patched-negative-control.txt`). No upstream submission/review is claimed.
 
+## 2026-12-04 — RDS zerocopy memory-leak reproduction and fix validation
+
+`syzbot-b3f058b8e3b0d80d5bfb` (`memory leak in rds_sendmsg`) was reproduced on Linux 7.3.7 x86_64 QEMU using a lifecycle-faithful targeted reproducer. The unpatched diagnostic kernel repeatedly hit completion-after-`SOCK_DEAD`; kmemleak then reported an unreferenced 64-byte object allocated through `rds_message_copy_from_user`/`rds_sendmsg`, with repeated list pointers and cookie `0x42` matching the public syzbot object dump. Evidence: `data/validation/rds/unpatched-positive-control.txt` and `data/validation/rds/unpatched-positive-kmemleak.txt`.
+
+Root cause: `rds_release()` purges `rs_zcookie_queue` once, but a zerocopy message can already be removed from `rs_send_queue` while its final reference is still held by xmit/ack processing. If that final `rds_message` purge happens after the one-time queue purge, `rds_rm_zerocopy_callback()` appends a completion to the dead socket queue. It cannot be consumed or purged afterward and becomes unreachable when the final socket reference is dropped.
+
+Project patch: `kernel-integration/fixes/0007-rds-zcopy-dead-socket.patch`, which drops zerocopy completions that arrive after `SOCK_DEAD` instead of queueing them. Patched diagnostic build #46 repeatedly exercised that branch and produced an empty kmemleak dump; exact patched build #47, without diagnostic instrumentation, also completed the regression harness with an empty kmemleak dump. Evidence: `data/validation/rds/patched-negative-control.txt` and `data/validation/rds/patched-exact-negative-control.txt`.
+
+This is verified in the project QEMU environment, not upstream-reviewed. The targeted reproducer is lifecycle-faithful rather than byte-for-byte execution of the generated syzkaller program.
+
+
 ## 2026-12-04 — ocfs2_evict_inode deadlock applicability disposition
 
 `syzbot-00969d07ff718daa64c0` (`possible deadlock in ocfs2_evict_inode (3)`) is dispositioned as **not applicable to the pinned Linux 7.3.7 baseline**. The reported lockdep chain depends on `osb->journal_shutdown_sem`, introduced by cause commit `f277230d002d03ed98b814b735f9d3d01b42020a`; that semaphore and the corresponding `ocfs2_clear_inode()` critical section are absent from the pinned source. Public artifacts are preserved under `data/reproducibility/ocfs2_evict_inode/`. No QEMU reproduction or fix is claimed. This does not disposition the older journal-shutdown race that the absent cause commit was intended to solve.

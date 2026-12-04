@@ -1,0 +1,20 @@
+--- a/net/rds/message.c
++++ b/net/rds/message.c
+@@ -104,6 +104,17 @@ static void rds_rm_zerocopy_callback(struct rds_sock *rs,
+ 	q = &rs->rs_zcookie_queue;
+ 	spin_lock_irqsave(&q->lock, flags);
+ 	head = &q->zcookie_head;
++	if (sock_flag(rds_rs_to_sk(rs), SOCK_DEAD)) {
++		/*
++		 * A closing socket cannot consume a completion that arrives after
++		 * rds_release() purged the queue. Dropping that completion is
++		 * required; queueing it here would leave it unreachable when the
++		 * final message reference drops the socket.
++		 */
++		spin_unlock_irqrestore(&q->lock, flags);
++		kfree(rds_info_from_znotifier(znotif));
++		return;
++	}
+ 	if (!list_empty(head)) {
+ 		info = list_first_entry(head, struct rds_msg_zcopy_info,
+ 					rs_zcookie_next);

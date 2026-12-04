@@ -1,0 +1,15 @@
+RDS zerocopy dead-socket fix negative control
+Kernel: patched diagnostic build #46. The candidate fix was applied; temporary printk instrumentation was added only inside the new SOCK_DEAD branch to prove that the race path was exercised.
+Harness: same as unpatched-positive-control.txt.
+Result: the fix branch fired repeatedly, demonstrating that the vulnerable post-release completion race occurred; the quiesced kmemleak dump was empty and the runner completed with qemu_exit=0 / rds_repro=no-leak-observed.
+
+Exercised fix-path events:
+[   10.125133] rds-zcopy-fix-diagnostic: dropped completion after SOCK_DEAD
+[   19.211942] rds-zcopy-fix-diagnostic: dropped completion after SOCK_DEAD
+[   19.214151] rds-zcopy-fix-diagnostic: dropped completion after SOCK_DEAD
+[   19.216019] rds-zcopy-fix-diagnostic: dropped completion after SOCK_DEAD
+RDS_REPRO_SCAN_COMPLETE
+
+Kmemleak dump:
+KMEMLEAK_DUMP_START
+

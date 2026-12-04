@@ -1,0 +1,5 @@
+RDS zerocopy memory-leak positive control
+Kernel: diagnostic unpatched build #45; only temporary printk instrumentation was added in rds_rm_zerocopy_callback. No candidate fix was applied.
+Harness: exact 111-byte payload, RDS_CMSG_ZCOPY_COOKIE 0x42, concurrent blocking recvmmsg with zero-length iov, join before close, six parallel instances, then workload quiesce and kmemleak scan/dump.
+Result: completion-after-SOCK_DEAD diagnostic fired repeatedly; kmemleak reported one unreferenced 64-byte object allocated through rds_message_copy_from_user/rds_sendmsg. The first 32 bytes match the syzbot object pattern, including repeated list pointers and cookie 0x42.
+Evidence: unpatched-positive-kmemleak.txt. The full QEMU log is retained in the local cache but is not committed because of size.
