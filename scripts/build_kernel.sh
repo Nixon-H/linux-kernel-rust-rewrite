@@ -93,7 +93,12 @@ if [ "${REPRO_CONFIG:-0}" = 1 ]; then
         --enable NET_SCH_INGRESS \
         --enable NET_CLS_ACT \
         --enable NET_CLS_MATCHALL \
-        --enable NET_ACT_MIRRED
+        --enable NET_ACT_MIRRED \
+        --enable F2FS_FS \
+        --enable QUOTA_TREE \
+        --enable QFMT_V2 \
+        --enable F2FS_CHECK_FS \
+        --enable F2FS_FAULT_INJECTION
 fi
 if [ "${KASAN_CONFIG:-0}" = 1 ]; then
     "$KSRC/scripts/config" --file "$KOUT/.config" \
