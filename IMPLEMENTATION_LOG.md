@@ -182,3 +182,9 @@ This satisfies the no-C-fallback requirement for migrated routines, but it remai
 - Identified upstream fix commit `b0d3ff0f5a22f6cbe8816815809b2ac6ceac00a1` and imported its exact destructor change as `kernel-integration/fixes/0008-tap-destruct-lockless.patch`.
 - Patched build #49 completed the same reproducer with `qemu_exit=0` and no lock-order warning.
 - Dispositioned OCFS2 `syzbot-00969d07ff718daa64c0` as not applicable to Linux 7.3.7 because the causal `journal_shutdown_sem` commit is absent from the pinned source.
+
+## 2026-12-04 — JFS rmdir link-count reproduction/fix validation
+
+- Reproduced `syzbot-9c3df8acb6283d0cf12d` in QEMU with the exact public C reproducer: unpatched Linux 7.3.7 emitted the `drop_nlink()` warning from `jfs_rmdir()`.
+- Established the root cause as an on-disk parent directory link count inconsistent with existing subdirectory entries.
+- Added `kernel-integration/fixes/0009-jfs-rmdir-validate-parent-nlink.patch`; patched build #50 rejected the corrupt operation with `EIO` before mutation and completed without the warning.

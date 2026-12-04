@@ -1,5 +1,5 @@
 {
-  "file_count": 154,
+  "file_count": 162,
   "files": [
     {
       "bytes": 286,
@@ -44,16 +44,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 10931,
+      "bytes": 11885,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 99,
+      "lines": 103,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "BUG_DATABASE.md",
-      "sha256": "3150e928c27fc5aa764ba48ff73234ff069745ee2701d90c986612a0f72656be",
+      "sha256": "a77ba087e04f7e706a7a3a71d1e29ccb9596624d5f6dceec1a5ce9a7a27478b5",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -72,7 +72,7 @@
       "todo_markers": 0
     },
     {
-      "bytes": 59748,
+      "bytes": 60648,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
@@ -81,7 +81,7 @@
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "COMPLETION_MATRIX.md",
-      "sha256": "48cb2782b4db4cab7348a87432d52b6c41204c4150d55b4393ab30a86f2c6b35",
+      "sha256": "2e518097a8058f9c05128a11adc77678ba041f44ce4687e5feaa003930ba711e",
       "status": "IN_PROGRESS",
       "todo_markers": 1
     },
@@ -128,16 +128,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 23443,
+      "bytes": 23986,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 184,
+      "lines": 190,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "IMPLEMENTATION_LOG.md",
-      "sha256": "b41e8a773483bbdf23d9bf27a097e4048f410f995c3e5cede861faeb162fb8c5",
+      "sha256": "1c69568079f2cce94ffbd3174607b01157b71db3a511279f69bd59fe6083b50b",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -184,16 +184,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 3372,
+      "bytes": 3634,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 26,
+      "lines": 29,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "REMAINING_ISSUES.md",
-      "sha256": "86e3b3a6689f7a27c4dbd283f280d07a8a923545c619b45891e01723413c46e7",
+      "sha256": "91b7971df1a908b8ef4798d9e7c2d8123e6bbdcfdb9ef7cd40eed020742f25c8",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -408,16 +408,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 21879,
+      "bytes": 24504,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Tracks nine defect records with explicit evidence-backed dispositions, including verified positive/negative controls for the WireGuard/macvtap lock inversion and a source-inspection non-applicability disposition for the OCFS2 report.",
       "exists": true,
       "kind": "machine_readable_data",
-      "lines": 304,
+      "lines": 339,
       "next_action": "Triage the next reproducer-backed candidates and keep dispositions evidence-backed.",
       "outstanding": "Most syzbot records remain unenriched or undispositioned; exact reproduction limitations and upstream-review status are tracked per record.",
       "path": "data/defect_dispositions.json",
-      "sha256": "ba63d74d1a8cf93fc100f789d8ced9830371caa5d0db7d7ad690cee218504e93",
+      "sha256": "ee6ec0072326bddeb9a5abfd4cd5534adda68a4825ce6f9ae3854fff0cf92f2e",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -436,7 +436,7 @@
       "todo_markers": 0
     },
     {
-      "bytes": 115011,
+      "bytes": 115911,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
@@ -445,7 +445,7 @@
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "data/file_audit.json",
-      "sha256": "2f745e32443aee4e65f7fb48285433b7815a5835123b024270b5c2c63823d061",
+      "sha256": "641b29bb9aef80d274ba3d3b0b22767d5fdc01f6760af4ca059bc1a421f40fbb",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -602,6 +602,62 @@
       "sha256": "5387981896b84e98112d21a9889cef711d2c2c43c3eced86672fd19865f85ccc",
       "status": "IN_PROGRESS",
       "todo_markers": 0
+    },
+    {
+      "bytes": 882,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "exists": true,
+      "kind": "machine_readable_data",
+      "lines": 20,
+      "next_action": "Audit and test in the appropriate target environment.",
+      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "path": "data/reproducibility/jfs_rmdir/candidate.json",
+      "sha256": "2ed689ce06cd9e2bcab6e48233a234ba240c37cd1f91a1cb0906b95f5c541c4b",
+      "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 2246,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "exists": true,
+      "kind": "other",
+      "lines": 37,
+      "next_action": "Audit and test in the appropriate target environment.",
+      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "path": "data/reproducibility/jfs_rmdir/crash.txt",
+      "sha256": "39c34cd26ab48d25fa48d88f36a8da63f6e9d92299e765b171746a03da2ba9cb",
+      "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 277195,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "exists": true,
+      "kind": "other",
+      "lines": 10421,
+      "next_action": "Audit and test in the appropriate target environment.",
+      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "path": "data/reproducibility/jfs_rmdir/kernel.config",
+      "sha256": "4e9eb1400d556c6b0d473c2ecf5de78ef657b1cc4db27449581052497dd8a625",
+      "status": "IN_PROGRESS",
+      "todo_markers": 29
+    },
+    {
+      "bytes": 20722,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Compiled statically and reproduced the drop_nlink warning on the unpatched kernel; patched kernel rejected the corrupt operation with EIO.",
+      "exists": true,
+      "kind": "c_source",
+      "lines": 453,
+      "next_action": "Preserve with positive and negative controls.",
+      "outstanding": "Exercises one crafted corruption shape only.",
+      "path": "data/reproducibility/jfs_rmdir/repro.c",
+      "sha256": "03373fce7c5813f639a881cf3379a590db8c1a06e830538e76810236e7af1577",
+      "status": "VERIFIED",
+      "todo_markers": 2
     },
     {
       "bytes": 4887,
@@ -1248,6 +1304,34 @@
       "todo_markers": 0
     },
     {
+      "bytes": 30966,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Records patched build #50 logging corrupt parent directory link count 1, rejecting rmdir with EIO, and completing without the warning.",
+      "exists": true,
+      "kind": "other",
+      "lines": 476,
+      "next_action": "Preserve as negative control and broaden JFS regression coverage.",
+      "outstanding": "Does not include fsck or xfstests validation.",
+      "path": "data/validation/jfs-rmdir/patched-negative-control.txt",
+      "sha256": "6b6333d35f8c0099fd5da46f0c9f57c669d8d579ad43dc8fe9878fe2a96a50bd",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 34753,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Records the unpatched WARNING in drop_nlink called from jfs_rmdir while removing the second crafted subdirectory.",
+      "exists": true,
+      "kind": "other",
+      "lines": 532,
+      "next_action": "Preserve as positive control.",
+      "outstanding": "Bounded targeted reproducer run.",
+      "path": "data/validation/jfs-rmdir/unpatched-positive-control.txt",
+      "sha256": "10536e1d152490f1f53fec6fadbaada9ffb589535c74a9b12df540249e152266",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
       "bytes": 1568,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
@@ -1556,6 +1640,20 @@
       "todo_markers": 0
     },
     {
+      "bytes": 1440,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Unpatched QEMU build #49 reproduced the jfs_rmdir drop_nlink warning; patched build #50 rejected the corrupt parent link count with EIO before mutation and completed without the warning.",
+      "exists": true,
+      "kind": "other",
+      "lines": 36,
+      "next_action": "Seek upstream review and broaden filesystem regression validation.",
+      "outstanding": "Project-authored fix lacks upstream review/submission and full JFS xfstests/fsck regression coverage.",
+      "path": "kernel-integration/fixes/0009-jfs-rmdir-validate-parent-nlink.patch",
+      "sha256": "484437e2d98ebc8dd57c9b35ae47e4659625234980ba41f17eb6ba5aa4b10b83",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
       "bytes": 26393,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Pristine-file patch rehearsal, kernel builds #36/#37, direct ABI-to-Rust delegation checks, QEMU CRC KUnit 14/14 with zero failures, gcd KUnit 11/11 plus rust_gcd 3/3, and host verification passed; no CONFIG_RUST_*_ABI fallback symbols remain.",
@@ -1724,16 +1822,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 50001,
+      "bytes": 52155,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
       "kind": "python_script",
-      "lines": 729,
+      "lines": 759,
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "scripts/audit_repository.py",
-      "sha256": "7f96736d1eb31b792464094ff1c824793daef3e78887149e6751d8a092001949",
+      "sha256": "315f9ae9212ccc2fda85760d932a3468fa73deab40c858053e02d6fe265acd01",
       "status": "IN_PROGRESS",
       "todo_markers": 7
     },
@@ -1962,6 +2060,20 @@
       "todo_markers": 0
     },
     {
+      "bytes": 2636,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Compiled and booted the exact public reproducer; classified unpatched warning-observed and patched no-warning-observed QEMU runs.",
+      "exists": true,
+      "kind": "shell_script",
+      "lines": 70,
+      "next_action": "Preserve as regression control and integrate repeatable filesystem validation.",
+      "outstanding": "Targeted corrupted-image control only, not a general JFS regression suite.",
+      "path": "scripts/run_qemu_jfs_rmdir_repro.sh",
+      "sha256": "1d82eff02e90b0fa7d6c7bae0777fae6cebe97474fab123354cd287e2f2fce58",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
       "bytes": 2015,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "QEMU exited 0; INITRAMFS_ALIVE and INITRAMFS_TESTS_COMPLETE appeared; filtered KUnit output showed rust_crc8 pass:3 fail:0 skip:0 total:3.",
@@ -2158,9 +2270,9 @@
       "todo_markers": 0
     }
   ],
-  "generated_at": "2026-12-04T18:14:30.982161+00:00",
-  "git_branch": "devin/1796407125-ocfs2-deadlock",
-  "git_head": "6f1b99c24240a68da02233d10a8242dc45f10d9d",
+  "generated_at": "2026-12-04T18:21:07.073960+00:00",
+  "git_branch": "devin/1796407125-ocfs2-wg-defects",
+  "git_head": "a631703e3e7b3c695555a663eba8c2e01c5744fa",
   "input_validation": {
     "data/actionable_syzbot_candidates.json": "json-ok",
     "data/bug_inventory.jsonl.gz": "gzip-jsonl-ok",

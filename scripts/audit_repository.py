@@ -497,6 +497,36 @@ ANNOTATIONS = {
         "outstanding": "This does not disposition the older journal-shutdown race that the absent commit was designed to solve.",
         "next_action": "Retain as non-applicable upstream evidence while triaging applicable reports.",
     },
+    "kernel-integration/fixes/0009-jfs-rmdir-validate-parent-nlink.patch": {
+        "status": "VERIFIED",
+        "evidence": "Unpatched QEMU build #49 reproduced the jfs_rmdir drop_nlink warning; patched build #50 rejected the corrupt parent link count with EIO before mutation and completed without the warning.",
+        "outstanding": "Project-authored fix lacks upstream review/submission and full JFS xfstests/fsck regression coverage.",
+        "next_action": "Seek upstream review and broaden filesystem regression validation.",
+    },
+    "scripts/run_qemu_jfs_rmdir_repro.sh": {
+        "status": "VERIFIED",
+        "evidence": "Compiled and booted the exact public reproducer; classified unpatched warning-observed and patched no-warning-observed QEMU runs.",
+        "outstanding": "Targeted corrupted-image control only, not a general JFS regression suite.",
+        "next_action": "Preserve as regression control and integrate repeatable filesystem validation.",
+    },
+    "data/reproducibility/jfs_rmdir/repro.c": {
+        "status": "VERIFIED",
+        "evidence": "Compiled statically and reproduced the drop_nlink warning on the unpatched kernel; patched kernel rejected the corrupt operation with EIO.",
+        "outstanding": "Exercises one crafted corruption shape only.",
+        "next_action": "Preserve with positive and negative controls.",
+    },
+    "data/validation/jfs-rmdir/unpatched-positive-control.txt": {
+        "status": "VERIFIED",
+        "evidence": "Records the unpatched WARNING in drop_nlink called from jfs_rmdir while removing the second crafted subdirectory.",
+        "outstanding": "Bounded targeted reproducer run.",
+        "next_action": "Preserve as positive control.",
+    },
+    "data/validation/jfs-rmdir/patched-negative-control.txt": {
+        "status": "VERIFIED",
+        "evidence": "Records patched build #50 logging corrupt parent directory link count 1, rejecting rmdir with EIO, and completing without the warning.",
+        "outstanding": "Does not include fsck or xfstests validation.",
+        "next_action": "Preserve as negative control and broaden JFS regression coverage.",
+    },
 }
 
 DATA_GENERATED_VERIFIED = {

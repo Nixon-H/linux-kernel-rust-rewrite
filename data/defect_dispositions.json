@@ -299,6 +299,41 @@
         "This is an upstream-authored fix cherry-picked into the pinned baseline; no independent upstream review or submission by this project is claimed.",
         "The original syzbot report ID fc3b1b923a16043b9d3c differs from upstream commit reporter a2220efe757ca2a7358d, but both involve the same tap destructor consumer_lock pattern and cause commit 362899b8725b."
       ]
+    },
+    {
+      "id": "syzbot-9c3df8acb6283d0cf12d",
+      "title": "WARNING in jfs_rmdir (2)",
+      "source": "syzbot",
+      "url": "https://syzkaller.appspot.com/bug?extid=9c3df8acb6283d0cf12d",
+      "category": "kernel-warning",
+      "artifacts": {
+        "crash_report": "data/reproducibility/jfs_rmdir/crash.txt",
+        "c_reproducer": "data/reproducibility/jfs_rmdir/repro.c",
+        "kernel_config": "data/reproducibility/jfs_rmdir/kernel.config",
+        "positive_control": "data/validation/jfs-rmdir/unpatched-positive-control.txt",
+        "patched_negative_control": "data/validation/jfs-rmdir/patched-negative-control.txt"
+      },
+      "reproduction": {
+        "status": "reproduced-positive-control",
+        "environment": "QEMU x86_64, Linux 7.3.7 build #49 with loop and JFS built in; exact public C reproducer constructs an image with root directory nlink under-counted to 1",
+        "result": "unpatched kernel emitted WARNING in drop_nlink from jfs_rmdir while removing the second crafted subdirectory"
+      },
+      "root_cause": "The crafted filesystem contains two subdirectory entries in the root directory but records root i_nlink as 1. Every subdirectory contributes one parent link through dotdot, so a consistent parent must have link count at least 3 when rmdir begins. jfs_rmdir unconditionally decremented the corrupt count; after the first removal it became 0, and the second removal invoked drop_nlink() with i_nlink already zero, triggering the kernel WARNING.",
+      "fix": {
+        "patch": "kernel-integration/fixes/0009-jfs-rmdir-validate-parent-nlink.patch",
+        "mechanism": "Before starting the removal transaction, validate dip->i_nlink >= 3. If impossible, report corruption through jfs_error() and return -EIO before modifying the directory or transaction state."
+      },
+      "project_disposition": "fix-implemented-reproduction-verified",
+      "regression_validation": {
+        "status": "qemu-negative-control-passed",
+        "kernel": "Linux 7.3.7 build #50 with patch applied",
+        "result": "same reproducer rejected the first rmdir with EIO after logging corrupt parent directory link count 1; no drop_nlink WARNING or cut-here report occurred; harness classification jfs_rmdir_repro=no-warning-observed"
+      },
+      "limitations": [
+        "The fix is project-authored and has no upstream review/submission.",
+        "The control uses the exact public reproducer image but validates rejection at the first rmdir rather than completion of directory removal.",
+        "A full JFS fsck/xfstests regression suite has not been run."
+      ]
     }
   ]
 }

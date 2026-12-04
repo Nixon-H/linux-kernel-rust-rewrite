@@ -24,3 +24,6 @@ A complete Linux rewrite and remediation programme is a multi-year operating-sys
 
 ### WireGuard/macvtap lock inversion validation limitation
 The QEMU positive control reproduces the lockdep lock-order warning for `syzbot-fc3b1b923a16043b9d3c`, not a full system hang. The upstream destructor fix is validated by negative control, but broader tap/vhost-net regression tests and independent upstream review are not yet performed.
+
+### JFS rmdir validation limitation
+The `jfs_rmdir` positive/negative controls validate the corrupted-link-count reproducer only. The project-authored validation fix has no upstream review, and broader JFS xfstests/fsck regression coverage remains outstanding.

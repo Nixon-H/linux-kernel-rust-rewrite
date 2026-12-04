@@ -1,0 +1,37 @@
+------------[ cut here ]------------
+inode->i_nlink == 0
+WARNING: fs/inode.c:408 at drop_nlink+0xc5/0x110 fs/inode.c:408, CPU#0: syz-executor184/6031
+Modules linked in:
+CPU: 0 UID: 0 PID: 6031 Comm: syz-executor184 Not tainted syzkaller #0 PREEMPT_{RT,(full)} 
+Hardware name: Google Google Compute Engine/Google Compute Engine, BIOS Google 11/06/2026
+RIP: 0010:drop_nlink+0xc5/0x110 fs/inode.c:408
+Code: 68 09 00 00 be 08 00 00 00 e8 97 2a e9 ff f0 48 ff 83 68 09 00 00 5b 41 5c 41 5e 41 5f 5d c3 cc cc cc cc cc e8 5c 69 75 ff 90 <0f> 0b 90 eb 81 44 89 f1 80 e1 07 80 c1 03 38 c1 0f 8c 5b ff ff ff
+RSP: 0018:ffffc900037d7c30 EFLAGS: 00010293
+RAX: ffffffff82529bf4 RBX: ffff88804513d180 RCX: ffff888030ee1f40
+RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000000
+RBP: 0000000000000000 R08: 0000000000000000 R09: 0000000000000000
+R10: dffffc0000000000 R11: fffffbfff21ab9f8 R12: 1ffff11008a27a39
+R13: dffffc0000000000 R14: ffff88804513d1c8 R15: dffffc0000000000
+FS:  0000555591620400(0000) GS:ffff888124701000(0000) knlGS:0000000000000000
+CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+CR2: 0000562584310124 CR3: 0000000034aba000 CR4: 00000000003526f0
+Call Trace:
+ <TASK>
+ inode_dec_link_count include/linux/fs.h:2276 [inline]
+ jfs_rmdir+0x416/0x850 fs/jfs/namei.c:395
+ vfs_rmdir+0x3e9/0x700 fs/namei.c:5533
+ filename_rmdir+0x276/0x510 fs/namei.c:5590
+ __do_sys_unlinkat fs/namei.c:5765 [inline]
+ __se_sys_unlinkat+0x71/0x1a0 fs/namei.c:5758
+ do_syscall_x64 arch/x86/entry/syscall_64.c:61 [inline]
+ do_syscall_64+0x171/0x540 arch/x86/entry/syscall_64.c:89
+ entry_SYSCALL_64_after_hwframe+0x77/0x7f
+RIP: 0033:0x7f0f3afa4c47
+Code: 77 01 c3 48 c7 c2 d8 ff ff ff f7 d8 64 89 02 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 0f 1f 40 00 b8 07 01 00 00 0f 05 <48> 3d 01 f0 ff ff 73 01 c3 48 c7 c1 d8 ff ff ff f7 d8 64 89 01 48
+RSP: 002b:00007ffd2507eb08 EFLAGS: 00000202 ORIG_RAX: 0000000000000107
+RAX: ffffffffffffffda RBX: 00007ffd2507eb10 RCX: 00007f0f3afa4c47
+RDX: 0000000000000200 RSI: 00007ffd2507ec70 RDI: 00000000ffffff9c
+RBP: 00007ffd2507eb30 R08: 0000000000000000 R09: 0000000000000000
+R10: 0000000000000000 R11: 0000000000000202 R12: 00007ffd2507eb70
+R13: 00007f0f3b001ece R14: 00007ffd2507ec70 R15: 0000000000000000
+ </TASK>
