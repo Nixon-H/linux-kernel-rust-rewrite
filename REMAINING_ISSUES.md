@@ -2,11 +2,10 @@
 
 ## Not yet complete
 
-- No Linux subsystem has been migrated.
-- No kernel boot integration exists yet.
-- No Rust-for-Linux in-tree build integration exists yet.
-- No KUnit, kselftest, sanitizer, QEMU, fuzzing, or performance result exists yet.
-- Syzbot reports are indexed; only 30 detail records were enriched before the public dashboard rate limit, and none is reproduced or root-caused.
+- No complete Linux subsystem has been migrated; CRC8 is only a leaf-library implementation migration, not a subsystem migration.
+- The upstream CRC8 C ABI now dispatches to safe Rust when `CONFIG_RUST_CRC8_ABI=y` and passed in-kernel C ABI KUnit validation under QEMU, but a thin C compatibility shim remains and C consumers are not exhaustively validated.
+- No kselftest or fuzzing result exists yet. KASAN infrastructure now builds and boots, but the KUnit suite is not clean: `kasan_strings` failed while 62/76 cases passed and 13 were skipped; root-cause investigation remains open. CRC comparative microbenchmark evidence exists, but broader performance validation does not.
+- Syzbot reports are indexed; 40 detail records have been enriched without rate limiting. One em28xx candidate is root-caused and targeted-control validated, but exact syzbot nth=22 reproduction remains inconclusive; all three initially collected high-priority candidates have documented dispositions; a fourth UAC2 `build_fu_desc` memory-leak candidate is under active reproduction/fix validation; broader syzbot enrichment remains incomplete.
 - Kernel CVE records are indexed but applicability to the exact baseline requires commit-range analysis.
 - Include-level dependency extraction is implemented, but symbol-level call graphs and configuration-dependent reachability are not yet implemented.
 - Architecture-specific migration constraints are not yet analysed.
@@ -18,7 +17,7 @@ A complete Linux rewrite and remediation programme is a multi-year operating-sys
 ## Exact next actions
 
 1. Generate configuration-specific `compile_commands.json` and symbol-level call graphs for `lib/`, `mm/`, `kernel/`, and `fs/` using free tooling.
-2. Implement the Option-B Rust-driver integration experiment described in `CRC8_MIGRATION_DESIGN.md`.
-3. Build a Rust-for-Linux enabled upstream kernel in QEMU.
-4. Resume polite incremental syzbot detail enrichment with `scripts/enrich_syzbot.py`, then reproduce the highest-priority candidates in `data/actionable_syzbot_candidates.json`.
-5. Extend CRC8 differential testing from deterministic vectors to property-based/generated corpora and integrate it into kernel-build validation.
+2. Perform a clean-cache reproducibility rehearsal of `scripts/prepare_kernel_toolchain.sh`, `scripts/prepare_qemu.sh`, `scripts/build_kernel.sh`, and `scripts/run_qemu_kunit.sh`.
+3. Resume polite incremental syzbot detail enrichment with `scripts/enrich_syzbot.py`, then reproduce the highest-priority candidates in `data/actionable_syzbot_candidates.json`.
+4. Benchmark migrated CRC8 against the pre-migration C implementation and extend differential testing from deterministic vectors to generated corpora.
+5. Broaden syzbot detail enrichment and select the next dependency-graph leaf migration using the validated C-ABI migration pattern.

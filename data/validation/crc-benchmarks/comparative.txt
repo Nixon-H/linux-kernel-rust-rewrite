@@ -1,0 +1,44 @@
+Comparative CRC migration benchmark evidence
+Date: 2026-12-04
+Kernel: Linux 7.3.7, x86_64, local build #20
+Benchmark patch: kernel-integration/migrations/0005-crc-migration-benchmarks.patch
+Command: KUNIT_FILTER='crc.crc*' scripts/run_qemu_kunit.sh .cache/kernel-build
+Environment: local QEMU x86_64, 512 MiB, 2 vCPUs, same kernel binary/configuration for C reference and Rust-backed ABI measurements.
+
+Correctness evidence in both runs:
+# crc: pass:12 fail:0 skip:7 total:19
+The 7 skips are pre-existing optional upstream CRC benchmark cases skipped because CONFIG_CRC_BENCHMARK is not enabled; they are not failures.
+
+Run 1:
+crc8-msb len=64 c=137MB/s abi=128MB/s abi_time=106%
+crc8-msb len=1024 c=156MB/s abi=156MB/s abi_time=100%
+crc8-msb len=16384 c=157MB/s abi=158MB/s abi_time=99%
+crc16 len=64 c=122MB/s abi=114MB/s abi_time=107%
+crc16 len=1024 c=137MB/s abi=137MB/s abi_time=99%
+crc16 len=16384 c=138MB/s abi=138MB/s abi_time=99%
+crc-ccitt len=64 c=122MB/s abi=112MB/s abi_time=109%
+crc-ccitt len=1024 c=136MB/s abi=136MB/s abi_time=100%
+crc-ccitt len=16384 c=137MB/s abi=136MB/s abi_time=101%
+crc-itu-t len=64 c=118MB/s abi=107MB/s abi_time=109%
+crc-itu-t len=1024 c=129MB/s abi=125MB/s abi_time=102%
+crc-itu-t len=16384 c=130MB/s abi=127MB/s abi_time=103%
+
+Run 2:
+crc8-msb len=64 c=134MB/s abi=128MB/s abi_time=105%
+crc8-msb len=1024 c=156MB/s abi=156MB/s abi_time=99%
+crc8-msb len=16384 c=157MB/s abi=157MB/s abi_time=100%
+crc16 len=64 c=122MB/s abi=114MB/s abi_time=106%
+crc16 len=1024 c=137MB/s abi=137MB/s abi_time=99%
+crc16 len=16384 c=139MB/s abi=138MB/s abi_time=100%
+crc-ccitt len=64 c=122MB/s abi=115MB/s abi_time=106%
+crc-ccitt len=1024 c=137MB/s abi=137MB/s abi_time=100%
+crc-ccitt len=16384 c=138MB/s abi=139MB/s abi_time=99%
+crc-itu-t len=64 c=116MB/s abi=106MB/s abi_time=109%
+crc-itu-t len=1024 c=128MB/s abi=127MB/s abi_time=100%
+crc-itu-t len=16384 c=132MB/s abi=128MB/s abi_time=103%
+
+Interpretation:
+For 1024-byte and 16384-byte buffers, Rust-backed ABI throughput is within approximately 3% of the C reference in these two QEMU runs, with several measurements at parity or slightly favoring the Rust-backed path. For 64-byte buffers, the Rust-backed ABI path is approximately 5-9% slower by time, consistent with the additional compatibility-shim/call boundary being more visible when fixed call overhead dominates.
+
+Methodological boundary:
+The C baseline is an exact in-harness reimplementation of the upstream table-driven algorithms, compiled into the same kernel and marked noinline, rather than a separately booted pre-migration kernel. This controls environment and workload but does not measure possible whole-kernel layout/codegen differences. These are microbenchmarks for four CRC leaf functions only, not subsystem or workload performance validation.

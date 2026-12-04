@@ -48,4 +48,22 @@ The first detail-enrichment pass was rate-limited by the public dashboard after 
 6. `possible deadlock in ocfs2_evict_inode (3)` — deadlock, C reproducer.
 7. `possible deadlock in wg_socket_clear_peer_endpoint_src` — deadlock, C reproducer.
 
-These are **reported-open only**. None is yet reproduced, root-caused, confirmed applicable to Linux 7.3.7, or fixed by this project. Detail URLs, reproducer links, kernel configurations, crash reports, and cause-commit metadata are in `data/actionable_syzbot_candidates.json`.
+These are **reported-open only**. Detail URLs, reproducer links, kernel configurations, crash reports, and cause-commit metadata are in `data/actionable_syzbot_candidates.json`; per-defect dispositions are in `data/defect_dispositions.json`.
+
+## 2026-12-04 — em28xx media-device fault-injection disposition
+
+`syzbot-8769efb8c3d52870334c` (`general protection fault in __media_device_register`) has an established candidate root cause in Linux 7.3.7: `em28xx_media_device_init()` can fail to allocate `dev->media_dev`, the caller intentionally ignores that optional-media-controller failure, and probe later calls `media_device_register(dev->media_dev)` unconditionally.
+
+Project patch: `kernel-integration/fixes/0001-media-em28xx-null-media-device.patch`.
+
+Validation status: targeted positive/negative-control verification passed in QEMU. With the test-only allocation-failure fixture applied, the unpatched kernel oopsed in `__media_device_register` (`data/validation/em28xx/unpatched-positive-control.txt`), while the patched kernel completed repeated em28xx probe cycles without an oops (`data/validation/em28xx/patched-negative-control.txt`). The exact syzbot `nth=22` reproducer did **not** reproduce in this Linux 7.3.7/QEMU/raw-gadget environment, so exact reproduction remains inconclusive rather than falsely claimed.
+
+The ntfs and utf8 candidates remain artifact-collected/root-cause-not-established.
+
+## 2026-12-04 — ntfs proc-registration disposition
+
+`syzbot-d7aeb9ab7b1cc022914e` was reproduced in QEMU on Linux 7.3.7. Root cause: `ntfs_create_procdir()` ignores `proc_create_data()` failure, leaving `sbi->procdir` set even when `label` was not created; unmount then removes the missing entry. `kernel-integration/fixes/0002-ntfs3-proc-entry-creation-failure.patch` handles partial creation failure. Positive and patched negative controls are recorded under `data/validation/ntfs/`.
+
+## 2026-12-04 — utf8nlookup disposition
+
+`syzbot-68178aa1e39c8606392e` was reproduced in QEMU on Linux 7.3.7. Root cause: runtime tune-superblock ioctl can enable ext4 CASEFOLD without initializing `sb->s_encoding`; later casefolded lookup passes NULL into `utf8_casefold()`/`utf8nlookup()`. `kernel-integration/fixes/0003-ext4-reject-runtime-casefold.patch` rejects runtime CASEFOLD enablement, matching the public linux-fsdevel v4 design. Positive and patched negative controls are under `data/validation/utf8/`.

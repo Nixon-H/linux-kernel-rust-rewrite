@@ -131,4 +131,46 @@ mod tests {
         bitmap.set(1).unwrap();
         assert_eq!(bitmap.first_zero(), Some(2));
     }
+
+    #[test]
+    fn deterministic_generated_operations_match_word_model() {
+        let mut bitmap = Bitmap::<2>::new();
+        let mut model = 0u128;
+        let mut state = 0x243f_6a88_85a3_08d3u64;
+        for step in 0..2048u32 {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            let index = (state % 128) as usize;
+            if state & 1 == 0 {
+                let changed = bitmap.set(index).unwrap();
+                assert_eq!(
+                    changed,
+                    model & (1u128 << index) == 0,
+                    "set mismatch at step {step}"
+                );
+                model |= 1u128 << index;
+            } else {
+                let changed = bitmap.clear(index).unwrap();
+                assert_eq!(
+                    changed,
+                    model & (1u128 << index) != 0,
+                    "clear mismatch at step {step}"
+                );
+                model &= !(1u128 << index);
+            }
+            assert_eq!(bitmap.get(index).unwrap(), model & (1u128 << index) != 0);
+            assert_eq!(bitmap.len(), model.count_ones() as usize);
+        }
+    }
+
+    #[test]
+    fn first_zero_is_none_when_full() {
+        let mut bitmap = Bitmap::<1>::new();
+        for index in 0..bitmap.capacity() {
+            bitmap.set(index).unwrap();
+        }
+        assert_eq!(bitmap.len(), bitmap.capacity());
+        assert_eq!(bitmap.first_zero(), None);
+    }
 }

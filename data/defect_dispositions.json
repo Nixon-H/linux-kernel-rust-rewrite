@@ -1,0 +1,110 @@
+{
+  "generated_at": "2026-12-04T12:55:00Z",
+  "schema_version": 1,
+  "inventory_relations": {
+    "historical_inventory": "data/bug_inventory.jsonl.gz",
+    "outstanding_seed": "data/actionable_syzbot_candidates.json",
+    "new_defects": []
+  },
+  "records": [
+    {
+      "id": "syzbot-8769efb8c3d52870334c",
+      "title": "general protection fault in __media_device_register",
+      "source": "syzbot",
+      "url": "https://syzkaller.appspot.com/bug?extid=8769efb8c3d52870334c",
+      "category": "null_dereference",
+      "artifacts": {
+        "crash_report": "data/reproducibility/media_device_register/crash.txt",
+        "c_reproducer": "data/reproducibility/media_device_register/repro.c",
+        "syz_reproducer": "data/reproducibility/media_device_register/repro.syz",
+        "kernel_config": "data/reproducibility/media_device_register/kernel.config"
+      },
+      "affected_baseline_assessment": "applicable-code-path-present-in-linux-7.3.7",
+      "root_cause": "em28xx_media_device_init() may fail to allocate dev->media_dev; probe continues because media-controller support is optional, but media_device_register(dev->media_dev) is then called unconditionally. failslab fault injection can therefore pass NULL into __media_device_register().",
+      "upstream_status_observed": "torvalds/linux master fetched on 2026-12-04 still contained the unconditional registration pattern",
+      "project_disposition": "fix-implemented-targeted-regression-verified-exact-syzbot-reproduction-inconclusive",
+      "fix_patch": "kernel-integration/fixes/0001-media-em28xx-null-media-device.patch",
+      "regression_validation": {
+        "status": "targeted_fault_injection_verified",
+        "positive_control": {
+          "status": "passed",
+          "evidence": "data/validation/em28xx/unpatched-positive-control.txt",
+          "result": "unpatched kernel with deterministic allocation-failure fixture crashed in __media_device_register; runner rc=10"
+        },
+        "patched_negative_control": {
+          "status": "passed",
+          "evidence": "data/validation/em28xx/patched-negative-control.txt",
+          "result": "patched kernel completed three em28xx probe cycles under the same forced allocation failure without an oops; runner rc=0"
+        },
+        "exact_syzbot_nth22_reproduction": {
+          "status": "inconclusive",
+          "evidence": ".cache/qemu-media-repro.log diagnostic runs showed em28xx probe execution but no failure injection hit; the nth=22 allocation accounting did not match this Linux 7.3.7/QEMU/raw-gadget environment"
+        },
+        "runner": "scripts/verify_media_fix.sh",
+        "test_fixture": "kernel-integration/test-fixtures/em28xx-force-media-allocation-failure.patch"
+      }
+    },
+    {
+      "id": "syzbot-d7aeb9ab7b1cc022914e",
+      "title": "WARNING: proc registration bug in ntfs_put_super",
+      "source": "syzbot",
+      "url": "https://syzkaller.appspot.com/bug?extid=d7aeb9ab7b1cc022914e",
+      "category": "kernel_panic",
+      "artifacts": {
+        "crash_report": "data/reproducibility/ntfs_put_super/crash.txt",
+        "c_reproducer": "data/reproducibility/ntfs_put_super/repro.c",
+        "kernel_config": "data/reproducibility/ntfs_put_super/kernel.config"
+      },
+      "affected_baseline_assessment": "reproduced-in-linux-7.3.7-qemu",
+      "project_disposition": "fix-implemented-reproduction-verified",
+      "regression_validation": {
+        "status": "verified",
+        "positive_control": {
+          "status": "passed",
+          "evidence": "data/validation/ntfs/unpatched-positive-control.txt",
+          "result": "unpatched kernel emitted remove_proc_entry warnings for missing label in ntfs_put_super; runner rc=10"
+        },
+        "patched_negative_control": {
+          "status": "passed",
+          "evidence": "data/validation/ntfs/patched-negative-control.txt",
+          "result": "patched kernel completed fail-nth sweep through end of allocation chain without warning; runner rc=0"
+        },
+        "runner": "scripts/run_qemu_ntfs_repro.sh"
+      },
+      "root_cause": "ntfs_create_procdir() ignores failure of proc_create_data() for volinfo/label. failslab injection can prevent label creation while sbi->procdir is still set; ntfs_remove_procdir() then removes a non-existent label entry and triggers the remove_proc_entry warning.",
+      "fix_patch": "kernel-integration/fixes/0002-ntfs3-proc-entry-creation-failure.patch"
+    },
+    {
+      "id": "syzbot-68178aa1e39c8606392e",
+      "title": "general protection fault in utf8nlookup (2)",
+      "source": "syzbot",
+      "url": "https://syzkaller.appspot.com/bug?extid=68178aa1e39c8606392e",
+      "category": "null_dereference",
+      "artifacts": {
+        "crash_report": "data/reproducibility/utf8nlookup/crash.txt",
+        "c_reproducer": "data/reproducibility/utf8nlookup/repro.c",
+        "syz_reproducer": "data/reproducibility/utf8nlookup/repro.syz",
+        "kernel_config": "data/reproducibility/utf8nlookup/kernel.config"
+      },
+      "affected_baseline_assessment": "reproduced-in-linux-7.3.7-qemu",
+      "project_disposition": "fix-implemented-reproduction-verified",
+      "regression_validation": {
+        "status": "verified",
+        "positive_control": {
+          "status": "passed",
+          "evidence": "data/validation/utf8/unpatched-positive-control.txt",
+          "result": "unpatched kernel mounted the ext4 reproducer image and crashed with NULL dereference in utf8nlookup; runner rc=10"
+        },
+        "patched_negative_control": {
+          "status": "passed",
+          "evidence": "data/validation/utf8/patched-negative-control.txt",
+          "result": "patched kernel completed the original reproducer for 15 seconds without an oops; runner rc=0"
+        },
+        "runner": "scripts/run_qemu_utf8_repro.sh"
+      },
+      "root_cause": "EXT4_IOC_SET_TUNE_SB_PARAM can enable EXT4_FEATURE_INCOMPAT_CASEFOLD on a mounted filesystem without initializing sb->s_encoding; enabling FS_CASEFOLD_FL on a directory then makes ext4_fname_setup_ci_filename() pass NULL to utf8_casefold(), dereferenced in utf8nlookup(). Runtime feature/encoding/dcache state cannot be ordered safely for lockless readers, so runtime enablement is rejected; casefold must be enabled offline and loaded at mount time.",
+      "upstream_status_observed": "linux-fsdevel public PATCH v4 on 2026-12-04 independently recommends rejecting runtime casefold enablement; torvalds/master still contained the vulnerable enablement pattern when checked earlier the same day",
+      "fix_patch": "kernel-integration/fixes/0003-ext4-reject-runtime-casefold.patch"
+    }
+  ]
+}

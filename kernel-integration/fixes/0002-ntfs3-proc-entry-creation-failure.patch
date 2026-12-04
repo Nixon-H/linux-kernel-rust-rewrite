@@ -1,0 +1,25 @@
+--- a/fs/ntfs3/super.c
++++ b/fs/ntfs3/super.c
+@@ -609,10 +609,19 @@
+ 	e = proc_mkdir(sb->s_id, proc_info_root);
+ 	if (e) {
+ 		struct ntfs_sb_info *sbi = sb->s_fs_info;
++		struct proc_dir_entry *volinfo, *label;
+ 
+-		proc_create_data("volinfo", 0444, e, &ntfs3_volinfo_fops, sb);
+-		proc_create_data("label", 0644, e, &ntfs3_label_fops, sb);
+-		sbi->procdir = e;
++		volinfo = proc_create_data("volinfo", 0444, e, &ntfs3_volinfo_fops, sb);
++		label = proc_create_data("label", 0644, e, &ntfs3_label_fops, sb);
++		if (volinfo && label) {
++			sbi->procdir = e;
++		} else {
++			if (label)
++				remove_proc_entry("label", e);
++			if (volinfo)
++				remove_proc_entry("volinfo", e);
++			remove_proc_entry(sb->s_id, proc_info_root);
++		}
+ 	}
+ }
+ 

@@ -1,0 +1,36 @@
+CRC ITU-T Rust implementation behind the upstream C ABI — validation evidence
+Date: 2026-12-04
+Kernel: Linux 7.3.7, x86_64, local build #18
+Migration patch: kernel-integration/migrations/0003-crc-itu-t-c-abi-rust.patch
+Rust implementation: kernel-integration/rust/kernel/crc_itu_t.rs
+
+Configuration evidence:
+CONFIG_RUST=y
+CONFIG_CRC_ITU_T=y
+CONFIG_RUST_CRC_ITU_T_ABI=y
+
+Link/implementation-path evidence:
+ffffffff81c13930 T rust_crc_itu_t
+ffffffff81c6a520 T crc_itu_t
+Disassembly of crc_itu_t shows a direct call to rust_crc_itu_t.
+
+QEMU/KUnit target-environment evidence:
+Command: KUNIT_FILTER='crc.crc*_test' scripts/run_qemu_kunit.sh .cache/kernel-build
+qemu_exit=0
+qemu_boot=pass
+KTAP evidence includes:
+    ok 1 crc8_msb_test
+    ok 2 crc8_lsb_test
+    ok 3 crc16_test
+    ok 4 crc_itu_t_test
+# crc: pass:10 fail:0 skip:0 total:10
+
+Additional idiomatic Rust integration evidence:
+Command: KUNIT_FILTER='rust_crc_itu_t' scripts/run_qemu_kunit.sh .cache/kernel-build
+# rust_crc_itu_t: pass:3 fail:0 skip:0 total:3
+
+Meaning:
+The public C crc_itu_t() ABI was exercised by the upstream in-kernel C KUnit harness and matched its generic bitwise reference implementation over randomized inputs, lengths, offsets, alignments, initial CRC values, task context, softirq context, and hardirq context. The same boot revalidated the migrated CRC8/CRC16 ABI tests and other enabled CRC library variants.
+
+Scope boundary:
+This is a genuine implementation migration of the crc_itu_t() algorithm behind the existing exported C function ABI, using a thin C compatibility shim. The exported crc_itu_t_table remains a C data ABI object because inline C callers use it directly; the Rust implementation uses its own compile-time generated equivalent table. This is not a complete lib/crc subsystem migration, does not validate every C consumer, and does not establish performance equivalence.

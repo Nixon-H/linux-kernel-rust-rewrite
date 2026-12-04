@@ -19,3 +19,105 @@
 - Verified with `cargo fmt --check`, `cargo test --workspace`, `cargo check --workspace --release`, `cargo clippy --workspace --all-targets -- -D warnings`, Python syntax compilation, and the CRC8 differential harness; 10 unit tests passed.
 
 No upstream kernel component is claimed migrated in this checkpoint.
+
+## 2026-12-04 — first target-environment integration checkpoint
+
+- Added repository-wide audit generator `scripts/audit_repository.py`, machine-readable `data/file_audit.json`, and continuously generated `COMPLETION_MATRIX.md`.
+- Strengthened host foundation tests with deterministic generated bitmap/ring-buffer model stress tests and ownership/drop validation; `scripts/verify.sh` passes.
+- Prepared a rootless free toolchain: kernel.org LLVM 23.1.7 + Rust 1.100.1, bindgen 0.72.1, locally extracted distro build tools/libraries, and locally extracted QEMU 6.2.
+- Integrated a safe Rust CRC8 leaf module into the pinned Linux 7.3.7 `rust/kernel` crate with three in-tree KUnit tests.
+- Built Linux 7.3.7 x86_64 `bzImage` with `CONFIG_RUST=y`, `CONFIG_KUNIT=y`, and `CONFIG_RUST_CRC8_KUNIT_TEST=y` using `scripts/build_kernel.sh`.
+- Booted the built kernel with a static-BusyBox initramfs in QEMU using `scripts/run_qemu_kunit.sh`.
+- QEMU verification evidence: QEMU exited 0, `INITRAMFS_ALIVE` and `INITRAMFS_TESTS_COMPLETE` appeared, and filtered KUnit output reported `rust_crc8: pass:3 fail:0 skip:0 total:3`.
+- Fixed concrete build blockers encountered during integration: local `m4`/bison data path, missing libelf/zlib host linkage, bindgen 0.71/libclang 23 incompatibility, distro certificate paths, and `MODVERSIONS` incompatibility with Rust.
+
+This checkpoint validates the CRC8 integration pattern in the target environment. It does not constitute migration of the upstream CRC8 C ABI or any complete kernel subsystem.
+
+## 2026-12-04 — second leaf integration validation
+
+- Generalised kernel integration from a CRC8-specific patcher to `scripts/integrate_kernel_rust.sh` plus `scripts/patch_kernel_rust.py`.
+- Added safe Rust CRC16 using a compile-time generated reflected-polynomial table matching upstream `lib/crc/crc16.c`.
+- Rebuilt Linux 7.3.7 successfully with both Rust CRC modules.
+- QEMU verification evidence: `rust_crc8: pass:3 fail:0 skip:0 total:3` and `rust_crc16: pass:3 fail:0 skip:0 total:3`; initramfs boot markers passed and QEMU exited 0.
+- Downloaded reproducer/config/crash artifacts for the top three syzbot candidates into `data/reproducibility/` for analysis and reproduction work.
+
+## 2026-12-04 — targeted em28xx fault-injection validation
+
+- Implemented `kernel-integration/fixes/0001-media-em28xx-null-media-device.patch`, guarding optional `media_device_register()` behind a non-NULL `dev->media_dev`.
+- Added a test-only deterministic allocation-failure fixture in `kernel-integration/test-fixtures/em28xx-force-media-allocation-failure.patch`; it is never applied by normal builds.
+- Corrected `scripts/build_kernel.sh` so positive-control builds can skip project fixes with `SKIP_KERNEL_FIXES=1`; earlier control attempts were invalid because the build script silently reapplied fixes.
+- Positive control evidence: unpatched forced-failure kernel produced an oops in `__media_device_register` from `em28xx_usb_probe`; runner result `rc=10` (`data/validation/em28xx/unpatched-positive-control.txt`).
+- Negative control evidence: patched forced-failure kernel completed repeated em28xx probe cycles without an oops; runner result `rc=0` (`data/validation/em28xx/patched-negative-control.txt`).
+- Exact syzbot `nth=22` reproduction remains inconclusive in this environment and is not claimed as reproduced.
+
+## 2026-12-04 — NTFS proc-registration reproduction and fix validation
+
+- Reproduced the ntfs `remove_proc_entry`/`name 'label'` warning in QEMU on unpatched Linux 7.3.7 using the collected fail-nth reproducer (`data/validation/ntfs/unpatched-positive-control.txt`).
+- Implemented `kernel-integration/fixes/0002-ntfs3-proc-entry-creation-failure.patch`, treating proc entries as optional but all-or-nothing and cleaning up partial creation failure.
+- Patched validation completed the full fail-nth sweep with no warning (`data/validation/ntfs/patched-negative-control.txt`).
+
+## 2026-12-04 — utf8nlookup reproduction and runtime-casefold fix validation
+
+- Reproduced the syzbot utf8/ext4 NULL dereference in QEMU on unpatched Linux 7.3.7: `utf8nlookup` was reached through `utf8_casefold()` and `ext4_fname_setup_ci_filename()` after the runtime tune-superblock ioctl path (`data/validation/utf8/unpatched-positive-control.txt`).
+- Implemented `kernel-integration/fixes/0003-ext4-reject-runtime-casefold.patch`, aligned with the public linux-fsdevel v4 design: reject runtime CASEFOLD enablement because feature/encoding/dcache state cannot be ordered safely for lockless readers.
+- Patched validation using the original syzkaller C reproducer completed the bounded QEMU run without an oops (`data/validation/utf8/patched-negative-control.txt`).
+
+## 2026-12-04 — upstream CRC8 C ABI implementation migration validation
+
+- Implemented `kernel-integration/migrations/0001-crc8-c-abi-rust.patch`, a reversible migration patch that keeps the upstream exported `crc8()`, `crc8_populate_msb()`, and `crc8_populate_lsb()` C ABI symbols but delegates their algorithmic implementation to safe Rust through a thin C compatibility shim when `CONFIG_RUST_CRC8_ABI=y`.
+- Added compile-time checked Rust FFI entry points using Rust-for-Linux `#[export]`; the kernel build verifies their signatures against the generated bindings declarations in `include/linux/rust_crc8.h`.
+- Extended upstream `lib/crc/tests/crc_kunit.c` with MSB and LSB CRC8 variants so the in-kernel C KUnit harness exercises the public C ABI rather than only the idiomatic Rust API.
+- Build evidence: Linux 7.3.7 x86_64 build #16 succeeded with `CONFIG_RUST=y`, `CONFIG_CRC8=y`, and `CONFIG_RUST_CRC8_ABI=y`.
+- Link evidence: `crc8` disassembles to a direct call to `rust_crc8`; `crc8_populate_msb` disassembles to a direct call to `rust_crc8_populate_msb`.
+- QEMU target-environment evidence: `KUNIT_FILTER='crc.crc8*'` boot passed; `crc8_msb_test` and `crc8_lsb_test` both passed (`crc: pass:2 fail:0 skip:0 total:2`) against the upstream generic bitwise reference implementation across the harness's randomized and interrupt-context cases. Evidence is preserved in `data/validation/crc8/rust-abi.txt`.
+
+This is genuine implementation migration of the CRC8 algorithm behind the upstream C ABI. It is still not a complete `lib/crc` subsystem migration: a thin C ABI shim remains, CRC16 and other CRC algorithms remain C implementations, consumers are not exhaustively validated, and performance equivalence is not yet benchmarked.
+
+## 2026-12-04 — CRC16 C ABI implementation migration validation
+
+- Implemented `kernel-integration/migrations/0002-crc16-c-abi-rust.patch`, preserving the exported `crc16()` C ABI while delegating its algorithmic implementation to safe Rust when `CONFIG_RUST_CRC16_ABI=y`.
+- Built Linux 7.3.7 x86_64 build #17 successfully with `CONFIG_RUST=y`, `CONFIG_CRC16=y`, and `CONFIG_RUST_CRC16_ABI=y`.
+- Link evidence: `crc16` disassembles to a direct call to `rust_crc16`.
+- QEMU target-environment evidence: `KUNIT_FILTER='crc.crc*_test'` boot passed; `crc8_msb_test`, `crc8_lsb_test`, and `crc16_test` passed, with the complete filtered CRC suite reporting `pass:9 fail:0 skip:0 total:9`. Evidence is preserved in `data/validation/crc16/rust-abi.txt`.
+
+CRC8 and CRC16 are now leaf-component implementation migrations behind their upstream C ABIs. This remains short of a complete `lib/crc` subsystem migration and lacks performance benchmarking/exhaustive consumer validation.
+
+## 2026-12-04 — CRC ITU-T C ABI implementation migration validation
+
+- Implemented `kernel-integration/rust/kernel/crc_itu_t.rs` with a compile-time generated CRC ITU-T table, safe slice-based logic, compile-time-checked FFI entry point, and three idiomatic Rust KUnit tests.
+- Implemented `kernel-integration/migrations/0003-crc-itu-t-c-abi-rust.patch`, preserving the exported `crc_itu_t()` C ABI while delegating its algorithmic implementation to safe Rust when `CONFIG_RUST_CRC_ITU_T_ABI=y`. The exported `crc_itu_t_table` intentionally remains a C data ABI object because inline C callers use it directly.
+- Extended upstream CRC KUnit coverage with `crc_itu_t_test`, exercising the public C ABI against the generic bitwise reference implementation.
+- Built Linux 7.3.7 x86_64 build #18 successfully with `CONFIG_RUST=y`, `CONFIG_CRC_ITU_T=y`, and `CONFIG_RUST_CRC_ITU_T_ABI=y`.
+- Link evidence: `crc_itu_t` disassembles to a direct call to `rust_crc_itu_t`.
+- QEMU target-environment evidence: the public-C-ABI CRC suite passed `crc8_msb_test`, `crc8_lsb_test`, `crc16_test`, and `crc_itu_t_test`; total `crc: pass:10 fail:0 skip:0 total:10`. The idiomatic Rust integration suite separately passed `rust_crc_itu_t: pass:3 fail:0 skip:0 total:3`. Evidence is preserved in `data/validation/crc-itu-t/rust-abi.txt`.
+
+## 2026-12-04 — CRC-CCITT C ABI implementation migration validation
+
+- Implemented `kernel-integration/rust/kernel/crc_ccitt.rs` with a compile-time generated reflected-polynomial table, safe slice-based logic, compile-time-checked FFI entry point, and three idiomatic Rust KUnit tests.
+- Implemented `kernel-integration/migrations/0004-crc-ccitt-c-abi-rust.patch`, preserving the exported `crc_ccitt()` C ABI while delegating its algorithmic implementation to safe Rust when `CONFIG_RUST_CRC_CCITT_ABI=y`. The exported `crc_ccitt_table` intentionally remains a C data ABI object because inline C callers use it directly.
+- Extended upstream CRC KUnit coverage with `crc_ccitt_test`, exercising the public C ABI against the generic bitwise reference implementation.
+- Built Linux 7.3.7 x86_64 build #19 successfully with `CONFIG_RUST=y`, `CONFIG_CRC_CCITT=y`, and `CONFIG_RUST_CRC_CCITT_ABI=y`.
+- Link evidence: `crc_ccitt` disassembles to a direct call to `rust_crc_ccitt`.
+- QEMU target-environment evidence: the public-C-ABI CRC suite passed `crc8_msb_test`, `crc8_lsb_test`, `crc16_test`, `crc_ccitt_test`, and `crc_itu_t_test`; total `crc: pass:11 fail:0 skip:0 total:11`. The idiomatic Rust integration suite separately passed `rust_crc_ccitt: pass:3 fail:0 skip:0 total:3`. Evidence is preserved in `data/validation/crc-ccitt/rust-abi.txt`.
+
+## 2026-12-04 — comparative CRC migration microbenchmarks
+
+- Implemented `kernel-integration/migrations/0005-crc-migration-benchmarks.patch`, adding an in-kernel KUnit microbenchmark comparing the Rust-backed public CRC ABIs with `noinline` exact C reference implementations of the upstream table-driven algorithms.
+- Built Linux 7.3.7 x86_64 build #20 and booted it in QEMU twice. Both runs reported `crc: pass:12 fail:0 skip:7 total:19`; the 7 skips are pre-existing optional upstream benchmark cases disabled by `CONFIG_CRC_BENCHMARK`, not failures.
+- Result summary: for 1024-byte and 16384-byte buffers, Rust-backed ABI throughput was within approximately 3% of the C reference across CRC8-MSB, CRC16, CRC-CCITT, and CRC ITU-T, often at parity. For 64-byte buffers, the Rust-backed ABI path was approximately 5-9% slower by time, consistent with fixed compatibility-shim/call overhead dominating short calls.
+- Full measurements and methodological boundaries are preserved in `data/validation/crc-benchmarks/comparative.txt`.
+
+## 2026-12-04 — CRC7 C ABI implementation migration validation
+
+- Implemented `kernel-integration/rust/kernel/crc7.rs` with a compile-time generated left-aligned CRC7 syndrome table, safe slice-based logic, compile-time-checked FFI entry point, and three idiomatic Rust KUnit tests.
+- Implemented `kernel-integration/migrations/0006-crc7-c-abi-rust.patch`, preserving the exported `crc7_be()` C ABI while delegating its algorithmic implementation to safe Rust when `CONFIG_RUST_CRC7_ABI=y`. Unlike the exported CRC-CCITT/ITU-T tables, the private CRC7 C table is compiled out in the migration configuration.
+- Built Linux 7.3.7 x86_64 build #21 successfully with `CONFIG_RUST=y`, `CONFIG_CRC7=y`, and `CONFIG_RUST_CRC7_ABI=y`.
+- Link evidence: `crc7_be` disassembles to a direct call to `rust_crc7_be`.
+- QEMU target-environment evidence: the pre-existing upstream `crc7_be_test` passed through the public C ABI, alongside the migrated CRC8/CRC16/CRC-CCITT/CRC-ITU-T tests; total `crc: pass:13 fail:0 skip:8 total:21`. The idiomatic Rust integration suite separately passed `rust_crc7: pass:3 fail:0 skip:0 total:3`. Evidence is preserved in `data/validation/crc7/rust-abi.txt`.
+
+## 2026-12-04 — repeatable CRC migration regression automation
+
+- Implemented and executed `scripts/verify_crc_migrations.sh`.
+- The script extracts the relevant pristine Linux 7.3.7 files from the pinned tarball and verifies that the ordered migration patch series applies cleanly.
+- It rebuilds the kernel, checks that public C ABI symbols `crc7_be`, `crc8`, `crc8_populate_msb`, `crc8_populate_lsb`, `crc16`, `crc_ccitt`, and `crc_itu_t` directly call their Rust implementations, boots QEMU, parses the structured KUnit result, requires all migrated CRC public-ABI tests plus the comparative benchmark case, and requires comparative benchmark output lines.
+- End-to-end result: `verify_crc_migrations=pass`, with `kunit_crc=pass:13 fail:0 skip:8 total:21`, `crc_abi_delegation=pass`, and `crc_comparative_benchmarks=present`.

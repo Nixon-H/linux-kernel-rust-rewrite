@@ -1,0 +1,13 @@
+command: REPRO_CONFIG=1 scripts/build_kernel.sh && scripts/run_qemu_utf8_repro.sh .cache/kernel-build
+result: rc=10; qemu_exit=0; utf8_repro=crash-observed
+note: unpatched Linux 7.3.7; original syzkaller C reproducer; bounded 15-second QEMU run.
+
+UTF8_REPRO_START
+[    2.414744] EXT4-fs (loop0): mounted filesystem 00000000-0000-0000-0000-000000000000 r/w without journal. Quota mode: none.
+[    2.434882] BUG: kernel NULL pointer dereference, address: 0000000000000018
+[    2.436333] Oops: Oops: 0000 [#1] SMP NOPTI
+[    2.437865] RIP: 0010:utf8nlookup+0x13/0x260
+[    2.443171]  utf8_casefold+0xb0/0x100
+[    2.443318]  ext4_fname_setup_ci_filename+0x93/0x120
+[    2.450166] RIP: 0010:utf8nlookup+0x13/0x260
+UTF8_REPRO_COMPLETE

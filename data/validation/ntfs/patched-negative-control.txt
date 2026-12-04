@@ -1,0 +1,8 @@
+command: REPRO_CONFIG=1 scripts/build_kernel.sh && scripts/run_qemu_ntfs_repro.sh .cache/kernel-build
+result: rc=0; qemu_exit=0; ntfs_repro=completed-no-warning
+note: Linux 7.3.7 with kernel-integration/fixes/0002-ntfs3-proc-entry-creation-failure.patch applied; same fail-nth sweep reached end of allocation chain.
+
+NTFS_REPRO_START
+[*] Reached end of allocation chain at nth=143 (rem=20).
+[+] Reproducer completed successfully.
+NTFS_REPRO_COMPLETE

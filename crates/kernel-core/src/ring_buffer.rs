@@ -131,4 +131,66 @@ mod tests {
         }
         assert!(queue.is_empty());
     }
+
+    #[test]
+    fn deterministic_generated_operations_match_vecdeque_model() {
+        use std::collections::VecDeque;
+
+        let mut queue = RingBuffer::<u32, 17>::new();
+        let mut model = VecDeque::new();
+        let mut state = 0x9e37_79b9u32;
+        for step in 0..4096u32 {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            if state % 5 < 2 {
+                assert_eq!(
+                    queue.pop(),
+                    model.pop_front(),
+                    "pop mismatch at step {step}"
+                );
+            } else {
+                let value = state ^ step;
+                match queue.push(value) {
+                    Ok(()) => {
+                        assert!(model.len() < 17);
+                        model.push_back(value);
+                    }
+                    Err(PushFull(returned)) => {
+                        assert_eq!(model.len(), 17);
+                        assert_eq!(returned, value);
+                    }
+                }
+            }
+            assert_eq!(queue.len(), model.len(), "length mismatch at step {step}");
+            assert_eq!(queue.peek(), model.front(), "peek mismatch at step {step}");
+        }
+    }
+
+    #[test]
+    fn clear_and_pop_drop_every_owned_value_exactly_once() {
+        use core::cell::Cell;
+        use std::rc::Rc;
+
+        #[derive(Debug)]
+        struct DropCounter(Rc<Cell<usize>>);
+        impl Drop for DropCounter {
+            fn drop(&mut self) {
+                self.0.set(self.0.get() + 1);
+            }
+        }
+
+        let drops = Rc::new(Cell::new(0));
+        let mut queue = RingBuffer::<DropCounter, 4>::new();
+        for _ in 0..3 {
+            queue.push(DropCounter(Rc::clone(&drops))).unwrap();
+        }
+        assert_eq!(queue.pop().map(drop), Some(()));
+        assert_eq!(drops.get(), 1);
+        queue.push(DropCounter(Rc::clone(&drops))).unwrap();
+        queue.clear();
+        assert_eq!(drops.get(), 4);
+        drop(queue);
+        assert_eq!(drops.get(), 4);
+    }
 }

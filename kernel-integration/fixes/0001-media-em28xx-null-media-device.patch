@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devin <devin@cognition.ai>
+Date: Fri, 04 Dec 2026 12:00:00 +0000
+Subject: [PATCH] media: em28xx: avoid registering a missing media device
+
+em28xx_media_device_init() can fail to allocate dev->media_dev. The
+probe path intentionally treats media-controller support as optional and
+continues, but later calls media_device_register(dev->media_dev)
+unconditionally. Under failslab fault injection this passes NULL to
+__media_device_register(), which dereferences it and crashes.
+
+Only register the media device when initialization actually created it.
+The device remains usable without the optional media controller API.
+
+Reproducer-class evidence: syzbot report "general protection fault in
+__media_device_register" (fault-injection induced NULL media_dev).
+---
+ drivers/media/usb/em28xx/em28xx-cards.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/media/usb/em28xx/em28xx-cards.c b/drivers/media/usb/em28xx/em28xx-cards.c
+--- a/drivers/media/usb/em28xx/em28xx-cards.c
++++ b/drivers/media/usb/em28xx/em28xx-cards.c
+@@ -4404,7 +4404,8 @@ static int em28xx_usb_probe(struct usb_interface *intf,
+ 	 * No need to check the return value, the device will still be
+ 	 * usable without media controller API.
+ 	 */
+-	retval = media_device_register(dev->media_dev);
++	if (dev->media_dev)
++		retval = media_device_register(dev->media_dev);
+ #endif
+ 
+ 	return 0;
+-- 
+2.43.0

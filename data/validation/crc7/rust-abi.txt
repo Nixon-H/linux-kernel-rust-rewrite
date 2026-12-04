@@ -1,0 +1,38 @@
+CRC7 Rust implementation behind the upstream C ABI — validation evidence
+Date: 2026-12-04
+Kernel: Linux 7.3.7, x86_64, local build #21
+Migration patch: kernel-integration/migrations/0006-crc7-c-abi-rust.patch
+Rust implementation: kernel-integration/rust/kernel/crc7.rs
+
+Configuration evidence:
+CONFIG_RUST=y
+CONFIG_CRC7=y
+CONFIG_RUST_CRC7_ABI=y
+
+Link/implementation-path evidence:
+ffffffff81c13860 T rust_crc7_be
+ffffffff81c6a500 T crc7_be
+Disassembly of crc7_be shows a direct call to rust_crc7_be.
+
+QEMU/KUnit target-environment evidence:
+Command: KUNIT_FILTER='crc.crc*' scripts/run_qemu_kunit.sh .cache/kernel-build
+qemu_exit=0
+qemu_boot=pass
+KTAP evidence includes:
+    ok 1 crc7_be_test
+    ok 3 crc8_msb_test
+    ok 4 crc8_lsb_test
+    ok 5 crc16_test
+    ok 7 crc_ccitt_test
+    ok 8 crc_itu_t_test
+# crc: pass:13 fail:0 skip:8 total:21
+
+Additional idiomatic Rust integration evidence:
+Command: KUNIT_FILTER='rust_crc7' scripts/run_qemu_kunit.sh .cache/kernel-build
+# rust_crc7: pass:3 fail:0 skip:0 total:3
+
+Meaning:
+The public C crc7_be() ABI was exercised by the upstream in-kernel C KUnit harness and matched its generic bitwise reference implementation over randomized inputs, lengths, offsets, alignments, initial CRC values, task context, softirq context, and hardirq context. The same boot revalidated the other migrated CRC ABI tests and comparative benchmark case.
+
+Scope boundary:
+This is a genuine implementation migration of the crc7_be() algorithm behind the existing exported C function ABI, using a thin C compatibility shim. It is not a complete lib/crc subsystem migration, does not validate every C consumer, and does not establish performance equivalence for CRC7 specifically.

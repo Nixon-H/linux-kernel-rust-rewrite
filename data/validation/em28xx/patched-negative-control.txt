@@ -1,0 +1,9 @@
+command: REPRO_CONFIG=1 scripts/build_kernel.sh && scripts/run_qemu_media_repro.sh .cache/kernel-build
+result: rc=0; qemu_exit=0; media_repro=no-crash-during-12s-with-em28xx-probe
+note: same targeted allocation-failure fixture applied with the project fix patch present.
+
+MEDIA_REPRO_START
+[    3.501150] em28xx_test_fault: forcing media allocation failure
+[    8.516221] em28xx_test_fault: forcing media allocation failure
+[   13.534921] em28xx_test_fault: forcing media allocation failure
+MEDIA_REPRO_COMPLETE

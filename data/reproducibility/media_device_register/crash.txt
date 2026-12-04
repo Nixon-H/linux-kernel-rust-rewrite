@@ -1,0 +1,83 @@
+R13: 0000000000000000 R14: 00007f78f6e35fa0 R15: 00007f78f6e35fa0
+ </TASK>
+em28xx 5-1:0.0: Config register raw data: 0xfffffffb
+em28xx 5-1:0.0: AC97 chip type couldn't be determined
+em28xx 5-1:0.0: No AC97 audio processor
+Oops: general protection fault, probably for non-canonical address 0xdffffc0000000001: 0000 [#1] SMP KASAN NOPTI
+KASAN: null-ptr-deref in range [0x0000000000000008-0x000000000000000f]
+CPU: 0 UID: 0 PID: 5833 Comm: syz.3.31 Not tainted syzkaller #0 PREEMPT(full) 
+Hardware name: QEMU Standard PC (Q35 + ICH9, 2009), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+RIP: 0010:__media_device_register+0x6e/0x3c0 drivers/media/mc/mc-device.c:745
+Code: 30 89 6e 06 ba 60 05 00 00 be c0 0d 00 00 e8 b9 5f 0d fa 48 85 c0 0f 84 7a 01 00 00 49 89 c6 4d 8d 6f 08 4d 89 ec 49 c1 ec 03 <41> 80 3c 1c 00 74 08 4c 89 ef e8 a3 61 19 fa 4c 89 2c 24 4d 89 75
+RSP: 0018:ffffc9000d1f77c0 EFLAGS: 00010202
+RAX: ffff8880142f5000 RBX: dffffc0000000000 RCX: 90435aea4802f800
+RDX: 00000000000016c9 RSI: ffffffff8e6b0246 RDI: 00000000ffffffff
+RBP: 0000000000000000 R08: ffffffff91be6dbf R09: 1ffffffff237cdb7
+R10: dffffc0000000000 R11: fffffbfff237cdb8 R12: 0000000000000001
+R13: 0000000000000008 R14: ffff8880142f5000 R15: 0000000000000000
+FS:  0000555578874500(0000) GS:ffff88808a9e5000(0000) knlGS:0000000000000000
+CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+CR2: 00007f2e577dbd50 CR3: 0000000043067000 CR4: 0000000000352ef0
+Call Trace:
+ <TASK>
+ em28xx_usb_probe+0x1c5e/0x2dd0 drivers/media/usb/em28xx/em28xx-cards.c:4444
+ usb_probe_interface+0x751/0xe00 drivers/usb/core/driver.c:399
+ call_driver_probe drivers/base/dd.c:-1 [inline]
+ really_probe+0x254/0xae0 drivers/base/dd.c:707
+ __driver_probe_device+0x1e8/0x360 drivers/base/dd.c:869
+ driver_probe_device+0x4f/0x240 drivers/base/dd.c:899
+ __device_attach_driver+0x270/0x410 drivers/base/dd.c:1027
+ bus_for_each_drv+0x258/0x2f0 drivers/base/bus.c:500
+ __device_attach+0x2bd/0x430 drivers/base/dd.c:1131
+ proc_ioctl+0x409/0x660 drivers/usb/core/devio.c:2370
+ proc_ioctl_default+0xc4/0x110 drivers/usb/core/devio.c:2405
+ usbdev_do_ioctl drivers/usb/core/devio.c:2769 [inline]
+ usbdev_ioctl+0x139d/0x21a0 drivers/usb/core/devio.c:2829
+ vfs_ioctl fs/ioctl.c:52 [inline]
+ __do_sys_ioctl fs/ioctl.c:598 [inline]
+ __se_sys_ioctl+0xfc/0x170 fs/ioctl.c:584
+ do_syscall_x64 arch/x86/entry/syscall_64.c:61 [inline]
+ do_syscall_64+0x171/0x540 arch/x86/entry/syscall_64.c:89
+ entry_SYSCALL_64_after_hwframe+0x77/0x7f
+RIP: 0033:0x7f78f6ba9c99
+Code: ff c3 66 2e 0f 1f 84 00 00 00 00 00 0f 1f 44 00 00 48 89 f8 48 89 f7 48 89 d6 48 89 ca 4d 89 c2 4d 89 c8 4c 8b 4c 24 08 0f 05 <48> 3d 01 f0 ff ff 73 01 c3 48 c7 c1 e8 ff ff ff f7 d8 64 89 01 48
+RSP: 002b:00007ffd452e6878 EFLAGS: 00000246 ORIG_RAX: 0000000000000010
+RAX: ffffffffffffffda RBX: 00007f78f6e35fa0 RCX: 00007f78f6ba9c99
+RDX: 0000200000000340 RSI: 00000000c0105512 RDI: 0000000000000004
+RBP: 00007ffd452e68e0 R08: 0000000000000000 R09: 0000000000000000
+R10: 0000000000000000 R11: 0000000000000246 R12: 0000000000000002
+R13: 0000000000000000 R14: 00007f78f6e35fa0 R15: 00007f78f6e35fa0
+ </TASK>
+Modules linked in:
+---[ end trace 0000000000000000 ]---
+RIP: 0010:__media_device_register+0x6e/0x3c0 drivers/media/mc/mc-device.c:745
+Code: 30 89 6e 06 ba 60 05 00 00 be c0 0d 00 00 e8 b9 5f 0d fa 48 85 c0 0f 84 7a 01 00 00 49 89 c6 4d 8d 6f 08 4d 89 ec 49 c1 ec 03 <41> 80 3c 1c 00 74 08 4c 89 ef e8 a3 61 19 fa 4c 89 2c 24 4d 89 75
+RSP: 0018:ffffc9000d1f77c0 EFLAGS: 00010202
+RAX: ffff8880142f5000 RBX: dffffc0000000000 RCX: 90435aea4802f800
+RDX: 00000000000016c9 RSI: ffffffff8e6b0246 RDI: 00000000ffffffff
+RBP: 0000000000000000 R08: ffffffff91be6dbf R09: 1ffffffff237cdb7
+R10: dffffc0000000000 R11: fffffbfff237cdb8 R12: 0000000000000001
+R13: 0000000000000008 R14: ffff8880142f5000 R15: 0000000000000000
+FS:  0000555578874500(0000) GS:ffff88808a9e5000(0000) knlGS:0000000000000000
+CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+CR2: 00007f2e577dbd50 CR3: 0000000043067000 CR4: 0000000000352ef0
+----------------
+Code disassembly (best guess):
+   0:	30 89 6e 06 ba 60    	xor    %cl,0x60ba066e(%rcx)
+   6:	05 00 00 be c0       	add    $0xc0be0000,%eax
+   b:	0d 00 00 e8 b9       	or     $0xb9e80000,%eax
+  10:	5f                   	pop    %rdi
+  11:	0d fa 48 85 c0       	or     $0xc08548fa,%eax
+  16:	0f 84 7a 01 00 00    	je     0x196
+  1c:	49 89 c6             	mov    %rax,%r14
+  1f:	4d 8d 6f 08          	lea    0x8(%r15),%r13
+  23:	4d 89 ec             	mov    %r13,%r12
+  26:	49 c1 ec 03          	shr    $0x3,%r12
+* 2a:	41 80 3c 1c 00       	cmpb   $0x0,(%r12,%rbx,1) <-- trapping instruction
+  2f:	74 08                	je     0x39
+  31:	4c 89 ef             	mov    %r13,%rdi
+  34:	e8 a3 61 19 fa       	call   0xfa1961dc
+  39:	4c 89 2c 24          	mov    %r13,(%rsp)
+  3d:	4d                   	rex.WRB
+  3e:	89                   	.byte 0x89
+  3f:	75                   	.byte 0x75

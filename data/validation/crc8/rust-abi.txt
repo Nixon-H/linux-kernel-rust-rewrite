@@ -1,0 +1,38 @@
+CRC8 Rust implementation behind the upstream C ABI — validation evidence
+Date: 2026-12-04
+Kernel: Linux 7.3.7, x86_64, local build #16
+Migration patch: kernel-integration/migrations/0001-crc8-c-abi-rust.patch
+Rust implementation: kernel-integration/rust/kernel/crc8.rs
+
+Configuration evidence:
+CONFIG_RUST=y
+CONFIG_CRC8=y
+CONFIG_RUST_CRC8_ABI=y
+
+Link/implementation-path evidence from .cache/kernel-build/vmlinux:
+ffffffff81c137c0 T rust_crc8
+ffffffff81c13850 T rust_crc8_populate_lsb
+ffffffff81c13870 T rust_crc8_populate_msb
+ffffffff81c6a280 T crc8_populate_msb
+ffffffff81c6a2b0 T crc8_populate_lsb
+ffffffff81c6a2e0 T crc8
+
+Disassembly evidence:
+crc8 calls rust_crc8 directly.
+crc8_populate_msb calls rust_crc8_populate_msb directly.
+This confirms that the exported C ABI entry points dispatch into the Rust implementation when CONFIG_RUST_CRC8_ABI=y.
+
+QEMU/KUnit target-environment evidence:
+Command: KUNIT_FILTER='crc.crc8*' scripts/run_qemu_kunit.sh .cache/kernel-build
+qemu_exit=0
+qemu_boot=pass
+KTAP evidence:
+    ok 1 crc8_msb_test
+    ok 2 crc8_lsb_test
+# crc: pass:2 fail:0 skip:0 total:2
+
+Meaning:
+The upstream C ABI functions were exercised by the in-kernel C KUnit harness in lib/crc/tests/crc_kunit.c. Both MSB and LSB table-driven CRC8 variants matched the generic bitwise reference implementation over randomized inputs, lengths, offsets, alignments, initial CRC values, task context, softirq context, and hardirq context as implemented by the upstream CRC KUnit harness.
+
+Scope boundary:
+This is a genuine implementation migration of the CRC8 algorithm behind the existing exported C ABI, using a thin C compatibility shim. It is not a complete lib/crc subsystem migration, does not remove the C ABI shim, does not validate every C consumer, and does not establish performance equivalence.

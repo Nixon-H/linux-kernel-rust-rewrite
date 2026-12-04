@@ -1,0 +1,23 @@
+--- a/fs/ext4/ioctl.c
++++ b/fs/ext4/ioctl.c
+@@ -1257,13 +1257,18 @@
+ #define EXT4_TUNE_SET_COMPAT_SUPP \
+ 		(EXT4_FEATURE_COMPAT_DIR_INDEX |	\
+ 		 EXT4_FEATURE_COMPAT_STABLE_INODES)
++/*
++ * CASEFOLD is excluded: the feature flag, sb->s_encoding and the dcache
++ * operations cannot be ordered safely for lockless readers on a live
++ * superblock. Enable casefold offline, where the feature and encoding
++ * fields are written together and the encoding is loaded at mount time.
++ */
+ #define EXT4_TUNE_SET_INCOMPAT_SUPP \
+ 		(EXT4_FEATURE_INCOMPAT_EXTENTS |	\
+ 		 EXT4_FEATURE_INCOMPAT_EA_INODE |	\
+ 		 EXT4_FEATURE_INCOMPAT_ENCRYPT |	\
+ 		 EXT4_FEATURE_INCOMPAT_CSUM_SEED |	\
+-		 EXT4_FEATURE_INCOMPAT_LARGEDIR |	\
+-		 EXT4_FEATURE_INCOMPAT_CASEFOLD)
++		 EXT4_FEATURE_INCOMPAT_LARGEDIR)
+ #define EXT4_TUNE_SET_RO_COMPAT_SUPP \
+ 		(EXT4_FEATURE_RO_COMPAT_LARGE_FILE |	\
+ 		 EXT4_FEATURE_RO_COMPAT_DIR_NLINK |	\

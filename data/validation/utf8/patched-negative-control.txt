@@ -1,0 +1,8 @@
+command: REPRO_CONFIG=1 scripts/build_kernel.sh && scripts/run_qemu_utf8_repro.sh .cache/kernel-build
+result: rc=0; qemu_exit=0; utf8_repro=no-crash-during-15s
+note: Linux 7.3.7 with kernel-integration/fixes/0003-ext4-reject-runtime-casefold.patch applied; original syzkaller C reproducer completed the bounded run without an oops.
+design: follows the public linux-fsdevel PATCH v4 "ext4: reject runtime casefold enablement" approach because runtime enablement cannot be ordered safely for lockless readers.
+
+UTF8_REPRO_START
+[    2.425315] EXT4-fs (loop0): mounted filesystem 00000000-0000-0000-0000-000000000000 r/w without journal. Quota mode: none.
+UTF8_REPRO_COMPLETE

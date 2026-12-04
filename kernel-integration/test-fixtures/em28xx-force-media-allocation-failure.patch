@@ -1,0 +1,19 @@
+Test-only positive-control fixture for the em28xx media-device fault-injection regression.
+It deterministically simulates failure of the media_device allocation for the USB raw-gadget
+em28xx device used by the syzbot reproducer. Never apply this patch to production kernel builds.
+
+--- a/drivers/media/usb/em28xx/em28xx-cards.c
++++ b/drivers/media/usb/em28xx/em28xx-cards.c
+@@ -3718,6 +3718,12 @@ static int em28xx_media_device_init(struct em28xx *dev,
+ #ifdef CONFIG_MEDIA_CONTROLLER
+ 	struct media_device *mdev;
+ 
++	if (udev->descriptor.idVendor == cpu_to_le16(0x2040) &&
++	    udev->descriptor.idProduct == cpu_to_le16(0x0264)) {
++		pr_info("em28xx_test_fault: forcing media allocation failure\n");
++		return -ENOMEM;
++	}
++
+ 	mdev = kzalloc_obj(*mdev);
+ 	if (!mdev)
+ 		return -ENOMEM;
