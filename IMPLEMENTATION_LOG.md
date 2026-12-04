@@ -32,3 +32,11 @@ No upstream kernel component is claimed migrated in this checkpoint.
 - Fixed concrete build blockers encountered during integration: local `m4`/bison data path, missing libelf/zlib host linkage, bindgen 0.71/libclang 23 incompatibility, distro certificate paths, and `MODVERSIONS` incompatibility with Rust.
 
 This checkpoint validates the CRC8 integration pattern in the target environment. It does not constitute migration of the upstream CRC8 C ABI or any complete kernel subsystem.
+
+## 2026-12-04 — second leaf integration validation
+
+- Generalised kernel integration from a CRC8-specific patcher to `scripts/integrate_kernel_rust.sh` plus `scripts/patch_kernel_rust.py`.
+- Added safe Rust CRC16 using a compile-time generated reflected-polynomial table matching upstream `lib/crc/crc16.c`.
+- Rebuilt Linux 7.3.7 successfully with both Rust CRC modules.
+- QEMU verification evidence: `rust_crc8: pass:3 fail:0 skip:0 total:3` and `rust_crc16: pass:3 fail:0 skip:0 total:3`; initramfs boot markers passed and QEMU exited 0.
+- Downloaded reproducer/config/crash artifacts for the top three syzbot candidates into `data/reproducibility/` for analysis and reproduction work.

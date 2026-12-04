@@ -20,4 +20,4 @@ A complete Linux rewrite and remediation programme is a multi-year operating-sys
 2. Perform a clean-cache reproducibility rehearsal of `scripts/prepare_kernel_toolchain.sh`, `scripts/prepare_qemu.sh`, `scripts/build_kernel.sh`, and `scripts/run_qemu_kunit.sh`.
 3. Resume polite incremental syzbot detail enrichment with `scripts/enrich_syzbot.py`, then reproduce the highest-priority candidates in `data/actionable_syzbot_candidates.json`.
 4. Extend CRC8 differential testing from deterministic vectors to generated corpora and compare in-kernel C/Rust behaviour/performance.
-5. Select and implement the next dependency-graph leaf migration using the validated rust/kernel integration pattern.
+5. Complete verification/remediation of the fault-injection-induced em28xx NULL media-device crash, then select the next dependency-graph leaf migration using the validated rust/kernel integration pattern.

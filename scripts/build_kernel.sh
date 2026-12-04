@@ -13,7 +13,8 @@ if [ ! -x "$CACHE/llvm-rust/bin/rustc" ]; then
     exit 2
 fi
 
-"$ROOT/scripts/integrate_crc8.sh" "$KSRC" "$KOUT"
+"$ROOT/scripts/apply_kernel_fixes.sh" "$KSRC"
+"$ROOT/scripts/integrate_kernel_rust.sh" "$KSRC" "$KOUT"
 
 export PATH="$CACHE/llvm-rust/bin:$CACHE/bindgen/bin:$CACHE/local-tools/usr/bin:$PATH"
 export RUSTC="$CACHE/llvm-rust/bin/rustc"

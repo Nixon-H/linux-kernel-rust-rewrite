@@ -1,0 +1,78 @@
+EXT4-fs (loop0): mounted filesystem 00000000-0000-0000-0000-000000000000 r/w without journal. Quota mode: none.
+Oops: general protection fault, probably for non-canonical address 0xdffffc0000000003: 0000 [#1] SMP KASAN PTI
+KASAN: null-ptr-deref in range [0x0000000000000018-0x000000000000001f]
+CPU: 0 UID: 0 PID: 5619 Comm: syz-executor296 Not tainted syzkaller #0 PREEMPT_{RT,(full)} 
+Hardware name: Google Google Compute Engine/Google Compute Engine, BIOS Google 11/06/2026
+RIP: 0010:utf8nlookup+0x39/0xa60 fs/unicode/utf8-norm.c:306
+Code: 89 44 24 10 49 89 ce 48 89 14 24 89 f5 49 89 fd 49 bf 00 00 00 00 00 fc ff df e8 32 07 c9 fe 49 8d 5d 18 48 89 d8 48 c1 e8 03 <42> 80 3c 38 00 74 08 48 89 df e8 98 07 3d ff 48 8b 1b 48 83 c3 30
+RSP: 0018:ffffc90004cbf568 EFLAGS: 00010206
+RAX: 0000000000000003 RBX: 0000000000000018 RCX: ffff88801cbb8000
+RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000000
+RBP: 0000000000000001 R08: 0000000000000005 R09: 0000000000000000
+R10: ffffc90004cbf6f8 R11: fffff52000997ee2 R12: dffffc0000000000
+R13: 0000000000000000 R14: ffff8880400838d0 R15: dffffc0000000000
+FS:  000055555c16c4c0(0000) GS:ffff8881246fa000(0000) knlGS:0000000000000000
+CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+CR2: 0000000000000000 CR3: 00000000387ec000 CR4: 00000000003526f0
+Call Trace:
+ <TASK>
+ utf8byte+0x342/0x13b0 fs/unicode/utf8-norm.c:-1
+ utf8_casefold+0x145/0x260 fs/unicode/utf8-core.c:110
+ ext4_fname_setup_ci_filename+0x23c/0x460 fs/ext4/namei.c:1226
+ ext4_fname_prepare_lookup+0x32e/0x4f0 fs/ext4/crypto.c:54
+ ext4_lookup_entry fs/ext4/namei.c:1547 [inline]
+ ext4_lookup+0x129/0x710 fs/ext4/namei.c:1619
+ __lookup_slow+0x1fb/0x2f0 fs/namei.c:1925
+ lookup_slow+0x59/0x80 fs/namei.c:1942
+ walk_component fs/namei.c:2288 [inline]
+ lookup_last fs/namei.c:2795 [inline]
+ path_lookupat+0x3f5/0x8c0 fs/namei.c:2819
+ filename_lookup+0x265/0x5d0 fs/namei.c:2848
+ user_path_at+0x40/0x160 fs/namei.c:3647
+ do_mount fs/namespace.c:4347 [inline]
+ __do_sys_mount fs/namespace.c:4563 [inline]
+ __se_sys_mount+0x2dc/0x420 fs/namespace.c:4540
+ do_syscall_x64 arch/x86/entry/syscall_64.c:61 [inline]
+ do_syscall_64+0x171/0x540 arch/x86/entry/syscall_64.c:89
+ entry_SYSCALL_64_after_hwframe+0x77/0x7f
+RIP: 0033:0x7fc021bf6249
+Code: c0 79 93 eb d5 48 8d 7c 1d 00 eb 99 0f 1f 44 00 00 48 89 f8 48 89 f7 48 89 d6 48 89 ca 4d 89 c2 4d 89 c8 4c 8b 4c 24 08 0f 05 <48> 3d 01 f0 ff ff 73 01 c3 48 c7 c1 d8 ff ff ff f7 d8 64 89 01 48
+RSP: 002b:00007fff02f621b8 EFLAGS: 00000246 ORIG_RAX: 00000000000000a5
+RAX: ffffffffffffffda RBX: 0000000000000000 RCX: 00007fc021bf6249
+RDX: 0000000000000000 RSI: 0000200000004680 RDI: 0000000000000000
+RBP: 0000000000000000 R08: 0000000000000000 R09: 0000000000000000
+R10: 0000000001202010 R11: 0000000000000246 R12: 00007fff02f62200
+R13: 0000000000000002 R14: 431bde82d7b634db R15: 00007fc021c5504b
+ </TASK>
+Modules linked in:
+---[ end trace 0000000000000000 ]---
+RIP: 0010:utf8nlookup+0x39/0xa60 fs/unicode/utf8-norm.c:306
+Code: 89 44 24 10 49 89 ce 48 89 14 24 89 f5 49 89 fd 49 bf 00 00 00 00 00 fc ff df e8 32 07 c9 fe 49 8d 5d 18 48 89 d8 48 c1 e8 03 <42> 80 3c 38 00 74 08 48 89 df e8 98 07 3d ff 48 8b 1b 48 83 c3 30
+RSP: 0018:ffffc90004cbf568 EFLAGS: 00010206
+RAX: 0000000000000003 RBX: 0000000000000018 RCX: ffff88801cbb8000
+RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000000
+RBP: 0000000000000001 R08: 0000000000000005 R09: 0000000000000000
+R10: ffffc90004cbf6f8 R11: fffff52000997ee2 R12: dffffc0000000000
+R13: 0000000000000000 R14: ffff8880400838d0 R15: dffffc0000000000
+FS:  000055555c16c4c0(0000) GS:ffff8881246fa000(0000) knlGS:0000000000000000
+CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+CR2: 0000000000000000 CR3: 00000000387ec000 CR4: 00000000003526f0
+----------------
+Code disassembly (best guess):
+   0:	89 44 24 10          	mov    %eax,0x10(%rsp)
+   4:	49 89 ce             	mov    %rcx,%r14
+   7:	48 89 14 24          	mov    %rdx,(%rsp)
+   b:	89 f5                	mov    %esi,%ebp
+   d:	49 89 fd             	mov    %rdi,%r13
+  10:	49 bf 00 00 00 00 00 	movabs $0xdffffc0000000000,%r15
+  17:	fc ff df
+  1a:	e8 32 07 c9 fe       	call   0xfec90751
+  1f:	49 8d 5d 18          	lea    0x18(%r13),%rbx
+  23:	48 89 d8             	mov    %rbx,%rax
+  26:	48 c1 e8 03          	shr    $0x3,%rax
+* 2a:	42 80 3c 38 00       	cmpb   $0x0,(%rax,%r15,1) <-- trapping instruction
+  2f:	74 08                	je     0x39
+  31:	48 89 df             	mov    %rbx,%rdi
+  34:	e8 98 07 3d ff       	call   0xff3d07d1
+  39:	48 8b 1b             	mov    (%rbx),%rbx
+  3c:	48 83 c3 30          	add    $0x30,%rbx

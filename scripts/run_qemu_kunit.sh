@@ -38,7 +38,7 @@ timeout 25s "$QEMU" \
     -m 512M -smp 2 \
     -kernel "$BZIMAGE" \
     -initrd "$INITRAMFS" \
-    -append "console=ttyS0 panic=-1 kunit.filter_glob=rust_crc8*" \
+    -append "console=ttyS0 panic=-1 kunit.filter_glob=rust_crc*" \
     -display none -serial stdio -no-reboot \
     >"$LOG" 2>&1
 rc=$?
