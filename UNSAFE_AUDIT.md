@@ -67,3 +67,7 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 `kernel-rust/lib/llist.c.rs` necessarily treats the first pointer word as an atomic pointer and performs volatile reads of linked node `next` fields. This reflects the upstream type-erased lockless-list contract. The implementation relies on the documented single-consumer deletion discipline and caller ownership of detached nodes; it does not claim to remove the upstream ABA/usage constraints.
 
 `kernel-rust/lib/math/cordic.c.rs` is value-only arithmetic with no pointer/ownership boundary. All four files are pure Rust with no C fallback or C export shim.
+
+## 2026-12-04 red-black tree intrusive-memory boundary
+
+`kernel-rust/lib/rbtree.c.rs` necessarily uses unsafe raw-pointer operations because Linux rbtrees are intrusive, type-erased, parent/color-packed data structures shared with existing C callers. Volatile child writes mirror upstream `WRITE_ONCE` requirements; RCU replacement uses release publication ordering for the final child/root pointer update. Safety depends on the upstream contract: valid live nodes, externally synchronized structural modification, correct caller ordering, and preservation of the documented lockless-lookup limitations. The implementation does not claim to make rotations atomic or remove the need for caller synchronization.

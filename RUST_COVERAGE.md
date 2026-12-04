@@ -67,3 +67,7 @@ The fifteen verified migrated files no longer use C fallback implementations or 
 ## 2026-12-04 math cordic/polynomial and concurrency primitive verification update
 
 Nineteen upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified files are `lib/math/cordic.c`, `lib/math/polynomial.c`, `lib/errseq.c`, and `lib/llist.c`. The inventory records 19 `VERIFIED` rows and 65,921 C/header/assembly implementation files remaining `NOT_STARTED`. The errseq/lockless-list files are the first concurrency-primitive migrations, but only functional KUnit evidence is currently claimed; race-stress validation remains future work.
+
+## 2026-12-04 red-black tree verification update
+
+Twenty upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. `lib/rbtree.c` is the first core intrusive data-structure migration beyond generic sorting and lockless-list helpers. The inventory records 20 `VERIFIED` rows and 65,920 C/header/assembly implementation files remaining `NOT_STARTED`. Validation includes upstream augmented/non-augmented invariant checks, but dedicated multicore race stress and non-x86 validation remain future work.

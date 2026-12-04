@@ -114,3 +114,11 @@ No upstream kernel component is claimed migrated in this checkpoint.
 - Warning-free cloud kernel/module build produced `bzImage` build #13. Runtime QEMU/KUnit passed `llist_rust` 2/2, `errseq_rust` 3/3, `cordic_rust` 3/3, `polynomial_rust` 3/3, and upstream `math-polynomial` 16/16; all selected regression modules loaded and the boot reached `INITRAMFS_TESTS_COMPLETE` without panic/Oops/BUG.
 - Generated `0008-math-concurrency-rust.patch`; the eight-patch series reconstructs the tested integration tree with zero full-tree differences.
 - Updated inventory: nineteen implementation files are verified in the narrow recorded scope; 65,921 C/header/assembly implementation files remain `NOT_STARTED`.
+
+## 2026-12-04 — red-black tree migration
+
+- Replaced `lib/rbtree.c` with a genuine pure-Rust implementation covering insertion rebalancing, structural erase, erase-color rebalancing, linked-node erase, augmented insertion support, logical iteration, replacement, RCU publication ordering, and postorder traversal.
+- Corrected three temporary-address errors in the initial RCU pointer-store implementation; final build is warning-free.
+- Runtime evidence: embedded `rbtree_rust` KUnit passed 2/2; upstream `rbtree_test` executed both non-augmented and augmented invariant/benchmark suites without WARN/BUG/Oops/panic. The module's intentional `-EAGAIN` unload behavior is documented as a harness artifact.
+- Generated `0009-rbtree-rust.patch`; the nine-patch series reconstructs the tested integration tree with zero full-tree differences.
+- Updated inventory: twenty implementation files are verified in the narrow recorded scope; 65,920 C/header/assembly implementation files remain `NOT_STARTED`.
