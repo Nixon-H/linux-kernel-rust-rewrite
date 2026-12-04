@@ -59,17 +59,22 @@ cat >"$INITRAMFS_DIR/init" <<EOS
 /bin/tc-full qdisc add dev veth0 root netem delay 120ms
 /bin/ip-full netns exec rdspeer /bin/tc-full qdisc add dev veth1 root netem delay 120ms
 /bin/busybox echo RDS_REPRO_START
+/targeted 0 1
 /targeted 0 &
 /targeted 1 &
 /targeted 2 &
 /targeted 3 &
 /targeted 4 &
 /targeted 5 &
-wait
 /repro &
 /bin/busybox sleep $RUN_SECONDS
+/bin/busybox killall targeted repro 2>/dev/null
+/bin/busybox sleep 3
 /bin/busybox echo scan > /sys/kernel/debug/kmemleak
 /bin/busybox sleep $SCAN_SECONDS
+/bin/busybox echo KMEMLEAK_DUMP_START
+/bin/busybox cat /sys/kernel/debug/kmemleak 2>/dev/null
+/bin/busybox echo KMEMLEAK_DUMP_END
 /bin/busybox echo RDS_REPRO_SCAN_COMPLETE
 /bin/busybox poweroff -f
 EOS
@@ -93,7 +98,7 @@ qemu_rc=$?
 set -e
 
 printf 'qemu_exit=%s\n' "$qemu_rc"
-if grep -qa 'BUG: memory leak' "$LOG" && grep -qa 'rds_sendmsg' "$LOG"; then
+if grep -qa 'unreferenced object' "$LOG" && grep -qa 'rds_sendmsg' "$LOG"; then
     echo "rds_repro=memory-leak-observed"
     exit 10
 fi

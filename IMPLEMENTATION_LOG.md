@@ -174,3 +174,11 @@ This satisfies the no-C-fallback requirement for migrated routines, but it remai
 - Established the root cause as missing validation of on-disk `dn_agfree` allocation-group free counts: a crafted `-1` value makes `max_ranges + 1` wrap to zero, causing a zero-sized trim-range allocation and a write through `ZERO_SIZE_PTR`.
 - Implemented `kernel-integration/fixes/0006-jfs-validate-agfree.patch`; patched kernel build #39 rejects the corrupted filesystem with `EINVAL` at mount and completes the reproducer environment without an oops (`data/validation/jfs-dbdiscard/patched-negative-control.txt`).
 
+
+## 2026-12-04 — RDS zerocopy memory-leak reproduction and fix validation
+
+- Extended `scripts/run_qemu_rds_repro.sh` into a bounded lifecycle-faithful regression harness: exact 111-byte payload, zerocopy cookie `0x42`, blocking `recvmmsg`, close/lifecycle racing, parallel workers, workload quiesce, kmemleak scan, and debugfs kmemleak dump capture.
+- Reproduced `syzbot-b3f058b8e3b0d80d5bfb` on unpatched diagnostic Linux 7.3.7 build #45. The kernel repeatedly reached completion-after-`SOCK_DEAD`; kmemleak reported a 64-byte `rds_sendmsg` allocation with repeated list pointers and cookie `0x42`, matching the public syzbot object shape. Evidence: `data/validation/rds/unpatched-positive-control.txt` and `data/validation/rds/unpatched-positive-kmemleak.txt`.
+- Established the root cause as a post-`rds_release()` zerocopy completion being appended to `rs_zcookie_queue` after the one-time close purge, making the completion object unreachable when the final message reference drops the socket.
+- Implemented `kernel-integration/fixes/0007-rds-zcopy-dead-socket.patch`, dropping completions that arrive after `SOCK_DEAD` because a closing socket can no longer consume them.
+- Patched diagnostic build #46 repeatedly exercised the new drop path and produced an empty kmemleak dump. Exact patched build #47, with no diagnostic instrumentation, also completed with `qemu_exit=0`, `rds_repro=no-leak-observed`, and an empty kmemleak dump. Evidence: `data/validation/rds/patched-negative-control.txt` and `data/validation/rds/patched-exact-negative-control.txt`.

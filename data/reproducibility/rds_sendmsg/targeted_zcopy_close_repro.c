@@ -23,6 +23,7 @@ static volatile int recv_started;
 
 static void *recv_worker(void *arg)
 {
+    (void)arg;
     struct mmsghdr msgs[2];
     memset(msgs, 0, sizeof(msgs));
     recv_started = 1;
@@ -37,7 +38,9 @@ int main(int argc, char **argv)
     setvbuf(stdout, NULL, _IONBF, 0);
     printf("targeted-rds-zcopy-start\n");
 
-    for (int iter = 0; iter < 1200; iter++) {
+    int iterations = argc > 2 ? atoi(argv[2]) : 3000;
+
+    for (int iter = 0; iter < iterations; iter++) {
         int fd = socket(AF_RDS, SOCK_SEQPACKET, 0);
         if (fd < 0) {
             failures++;
@@ -83,13 +86,15 @@ int main(int argc, char **argv)
             printf("sendmsg iter 0 ret %zd\n", ret);
         }
 
-        recv_fd = fd;
-        recv_started = 0;
-        pthread_t th;
-        if (pthread_create(&th, NULL, recv_worker, NULL) == 0) {
-            while (!recv_started)
-                ;
-            pthread_detach(th);
+        if (ret >= 0) {
+            recv_fd = fd;
+            recv_started = 0;
+            pthread_t th;
+            if (pthread_create(&th, NULL, recv_worker, NULL) == 0) {
+                while (!recv_started)
+                    ;
+                pthread_join(th, NULL);
+            }
         }
         close(fd);
     }

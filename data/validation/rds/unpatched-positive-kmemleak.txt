@@ -1,0 +1,28 @@
+Diagnostic events:
+[    5.735106] rds-zcopy-diagnostic: completion after SOCK_DEAD
+[   19.757669] rds-zcopy-diagnostic: completion after SOCK_DEAD
+[   19.758896] rds-zcopy-diagnostic: completion after SOCK_DEAD
+[   19.759187] rds-zcopy-diagnostic: completion after SOCK_DEAD
+[   19.759283] rds-zcopy-diagnostic: completion after SOCK_DEAD
+[   24.179004] kmemleak: 1 new suspected memory leaks (see /sys/kernel/debug/kmemleak)
+
+Kmemleak dump:
+KMEMLEAK_DUMP_START
+unreferenced object 0xffff8d9601cb7680 (size 64):
+  comm "targeted", pid 107, jiffies 4294673034
+  hex dump (first 32 bytes):
+    40 d6 44 04 96 8d ff ff 40 d6 44 04 96 8d ff ff  @.D.....@.D.....
+    01 00 00 00 42 00 00 00 00 00 00 00 00 00 00 00  ....B...........
+  backtrace (crc 4b71af60):
+    kmemleak_alloc+0x31/0xb0
+    __kmalloc_cache_noprof+0x1c7/0x450
+    rds_message_copy_from_user+0x75/0x330
+    rds_sendmsg+0x55d/0xc20
+    __sock_sendmsg+0x7d/0xa0
+    ____sys_sendmsg+0x1ad/0x240
+    ___sys_sendmsg+0x2a6/0x2f0
+    __x64_sys_sendmsg+0xdd/0x140
+    x64_sys_call+0x209c/0x2300
+    do_syscall_64+0xe9/0x370
+    entry_SYSCALL_64_after_hwframe+0x76/0x7e
+

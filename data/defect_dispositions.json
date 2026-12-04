@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T16:55:00Z",
+  "generated_at": "2026-12-04T18:05:00Z",
   "schema_version": 1,
   "inventory_relations": {
     "historical_inventory": "data/bug_inventory.jsonl.gz",
@@ -238,6 +238,44 @@
         "Validated on x86_64 QEMU rather than the original syzbot environment.",
         "No upstream submission or maintainer review is claimed.",
         "The fix validates active allocation-group free counts at mount; it is not a complete audit of all JFS on-disk metadata invariants."
+      ]
+    },
+    {
+      "id": "syzbot-b3f058b8e3b0d80d5bfb",
+      "title": "memory leak in rds_sendmsg",
+      "source": "syzbot",
+      "url": "https://syzkaller.appspot.com/bug?extid=b3f058b8e3b0d80d5bfb",
+      "category": "memory_leak",
+      "artifacts": {
+        "crash_report": "data/reproducibility/rds_sendmsg/crash.txt",
+        "c_reproducer": "data/reproducibility/rds_sendmsg/repro.c",
+        "syz_reproducer": "data/reproducibility/rds_sendmsg/repro.syz",
+        "kernel_config": "data/reproducibility/rds_sendmsg/kernel.config",
+        "targeted_reproducer": "data/reproducibility/rds_sendmsg/targeted_zcopy_close_repro.c"
+      },
+      "affected_baseline_assessment": "reproduced-in-linux-7.3.7-qemu",
+      "root_cause": "RDS zerocopy messages hold a socket reference through rm->m_rs. rds_release() orphans the socket and purges rs_zcookie_queue once. If acknowledgement/xmit processing has already removed the message from rs_send_queue but the final rds_message reference is purged only after that one-time queue purge, rds_message_purge() calls rds_rm_zerocopy_callback() and appends a new rds_msg_zcopy_info to the dead socket queue. No subsequent operation purges or consumes that queue entry, the final message reference drops its socket reference, and the queued object becomes unreachable. The leaked 64-byte object and cookie 0x42 match the syzbot report.",
+      "project_disposition": "fix-implemented-reproduction-verified",
+      "fix_patch": "kernel-integration/fixes/0007-rds-zcopy-dead-socket.patch",
+      "regression_validation": {
+        "status": "verified",
+        "positive_control": {
+          "status": "passed",
+          "evidence": "data/validation/rds/unpatched-positive-control.txt and data/validation/rds/unpatched-positive-kmemleak.txt",
+          "result": "unpatched diagnostic kernel repeatedly hit completion-after-SOCK_DEAD and kmemleak reported a 64-byte rds_sendmsg allocation with cookie 0x42"
+        },
+        "patched_negative_control": {
+          "status": "passed",
+          "evidence": "data/validation/rds/patched-negative-control.txt and data/validation/rds/patched-exact-negative-control.txt",
+          "result": "patched diagnostic kernel repeatedly exercised and dropped post-SOCK_DEAD completions with an empty kmemleak dump; exact patched kernel build #47 also completed with an empty kmemleak dump"
+        },
+        "runner": "scripts/run_qemu_rds_repro.sh"
+      },
+      "limitations": [
+        "The targeted reproducer is a close/lifecycle-faithful reduction rather than byte-for-byte execution of the generated syzkaller program; the leaked object shape and allocation stack match the public report.",
+        "The original generated reproducer remains dependent on unavailable/mismatched syzkaller environment pieces in this initramfs.",
+        "Validated on x86_64 QEMU; no upstream submission or maintainer review is claimed.",
+        "Kmemleak is conservative, but positive/negative control paired with direct race-path instrumentation establishes the fixed lifecycle in this environment."
       ]
     }
   ]

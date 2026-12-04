@@ -1,0 +1,5 @@
+RDS zerocopy dead-socket fix exact patched-kernel negative control
+Kernel: patched build #47, exactly matching kernel-integration/fixes/0007-rds-zcopy-dead-socket.patch with no temporary diagnostic instrumentation.
+Harness: same as unpatched-positive-control.txt; six parallel targeted reproducers, exact 111-byte payload/cookie, blocking recvmmsg, close, workload quiesce, kmemleak scan and debugfs dump.
+Result: qemu_exit=0; rds_repro=no-leak-observed; RDS_REPRO_SCAN_COMPLETE appeared; KMEMLEAK_DUMP_START/END contained no unreferenced objects.
+Race-path exercise evidence: the immediately preceding diagnostic patched build #46 printed repeated dropped-completion-after-SOCK_DEAD events and also produced an empty kmemleak dump (patched-negative-control.txt), so the exact negative control is meaningful rather than merely an unexercised run.

@@ -1,5 +1,5 @@
 {
-  "file_count": 142,
+  "file_count": 152,
   "files": [
     {
       "bytes": 286,
@@ -44,16 +44,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 9194,
+      "bytes": 10983,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 91,
+      "lines": 101,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "BUG_DATABASE.md",
-      "sha256": "c909494ff862c42c22136d12d069d2d2216ad3d01699097caf4b7efa039fa001",
+      "sha256": "3901e9744e49cc492f65e0eb20600828cf99ec8c5689d999d889445ad31212ad",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -72,16 +72,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 54876,
+      "bytes": 59881,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 202,
+      "lines": 216,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "COMPLETION_MATRIX.md",
-      "sha256": "70fb2fce8d9f1fa55d5d5373757cf408578ec2fe49afc7fff1f78bf805d59e71",
+      "sha256": "c4cc1a0c1f44284ccf06fef1c5eca7d33dd803b61693459683ea9097469a3509",
       "status": "IN_PROGRESS",
       "todo_markers": 1
     },
@@ -128,16 +128,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 22578,
+      "bytes": 24143,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 176,
+      "lines": 184,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "IMPLEMENTATION_LOG.md",
-      "sha256": "d8e0c923f9bf99041d303c2bd8fe4b51aae72824d592fb5dc37b6b159eaaad67",
+      "sha256": "f8d2b328402ed426d6e9735a8948178d11b3edb0cd9e2f23a98cd4ce24d2bd77",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -184,7 +184,7 @@
       "todo_markers": 0
     },
     {
-      "bytes": 3025,
+      "bytes": 3141,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
@@ -193,7 +193,7 @@
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "REMAINING_ISSUES.md",
-      "sha256": "1caa50002ea0683f9eb1234e48756afc58ae471f166c36d0a92f6e896a16f6dd",
+      "sha256": "a9f11d1014139c24c32db6e8e367336de25f38b613302af84a291d2f78e1ac7f",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -408,16 +408,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 16940,
+      "bytes": 20030,
       "dependencies": "None beyond repository/free system tools",
-      "evidence": "Tracks three reproducer-backed candidates; em28xx has a root cause, project patch, targeted positive/negative-control evidence, and an honest exact-reproduction caveat.",
+      "evidence": "Tracks eight defect records; em28xx, ntfs, ext4/utf8, UAC2, KASAN sized_strscpy, update_super_work, JFS dbDiscardAG, and RDS zerocopy entries have explicit evidence-backed dispositions.",
       "exists": true,
       "kind": "machine_readable_data",
-      "lines": 244,
+      "lines": 282,
       "next_action": "Triage the next reproducer-backed candidates and keep dispositions evidence-backed.",
-      "outstanding": "ntfs and utf8 remain root-cause-not-established; broader syzbot enrichment and applicability analysis remain.",
+      "outstanding": "em28xx exact nth=22 and UAC2 exact kmemleak reproduction remain inconclusive; broader syzbot enrichment and applicability analysis remain.",
       "path": "data/defect_dispositions.json",
-      "sha256": "99dd154d2c4e194c7560423a1a7bfb28fb7f2c6efdecefc1eb82c9a0fb3f30e5",
+      "sha256": "0f93c02f799452fa2d6055699144dc70897377e19808fd0f71fbf51d634746f7",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -436,16 +436,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 104515,
+      "bytes": 114420,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
       "kind": "machine_readable_data",
-      "lines": 2136,
+      "lines": 2332,
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "data/file_audit.json",
-      "sha256": "3865cbd417493af0e9e53421ac09af4d0b408162ffe7ea5d7fa1fd2c187f1761",
+      "sha256": "81400ffc3c672850bb394c75a2da10b22b6ef7712590164dffe49acab03f3753",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -769,6 +769,20 @@
       "path": "data/reproducibility/rds_sendmsg/repro.syz",
       "sha256": "79b961d458f71f2dd2b4108986e827b15c34eaf92b12ec87c2a6a9c030a1627f",
       "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 2990,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Successfully exercised the post-SOCK_DEAD zerocopy completion race in QEMU; unpatched control leaked the expected 64-byte object and patched controls did not.",
+      "exists": true,
+      "kind": "c_source",
+      "lines": 104,
+      "next_action": "Preserve as the RDS regression reproducer alongside the public artifacts.",
+      "outstanding": "Targeted reduction rather than the original generated syzkaller program.",
+      "path": "data/reproducibility/rds_sendmsg/targeted_zcopy_close_repro.c",
+      "sha256": "bb365837e0a35869bcda3950d9a187e4f52614623c4105ee54302dc3b3a8f483",
+      "status": "VERIFIED",
       "todo_markers": 0
     },
     {
@@ -1192,6 +1206,104 @@
       "todo_markers": 0
     },
     {
+      "bytes": 828,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "exists": true,
+      "kind": "other",
+      "lines": 5,
+      "next_action": "Audit and test in the appropriate target environment.",
+      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "path": "data/validation/rds/close-race-inconclusive.txt",
+      "sha256": "0e37414f2ce30e96b7d25b7110a760428bace8798db8164e5a9413884ca67b05",
+      "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 39,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "exists": true,
+      "kind": "other",
+      "lines": 2,
+      "next_action": "Audit and test in the appropriate target environment.",
+      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "path": "data/validation/rds/close-race-qemu-output.txt",
+      "sha256": "0fe0daf19e8356a37156360efd41ab0fd7b10449e99f839fc8a89cc354138b1f",
+      "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 657,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "exists": true,
+      "kind": "other",
+      "lines": 11,
+      "next_action": "Audit and test in the appropriate target environment.",
+      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "path": "data/validation/rds/initial-inconclusive.txt",
+      "sha256": "b925ed839f8f9b16f8bcefccd7a53affc2e2ed53031a4364b37a574a816a9b0e",
+      "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 847,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Exact patched build #47 with no diagnostic instrumentation completed with qemu_exit=0, rds_repro=no-leak-observed, and an empty kmemleak dump.",
+      "exists": true,
+      "kind": "other",
+      "lines": 5,
+      "next_action": "Preserve as final patched regression evidence.",
+      "outstanding": "Meaning depends on the diagnostic patched control for proof that the race path is exercised by this harness.",
+      "path": "data/validation/rds/patched-exact-negative-control.txt",
+      "sha256": "23ecfb6a7aecd3e1bd3fd703d0987d9b183e29d1a81864c09f24642c9670dd34",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 904,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Patched diagnostic build #46 repeatedly exercised the new SOCK_DEAD drop path and produced an empty kmemleak dump.",
+      "exists": true,
+      "kind": "other",
+      "lines": 15,
+      "next_action": "Use together with patched-exact-negative-control.txt.",
+      "outstanding": "Temporary printk instrumentation proves path exercise but means this is not the exact final binary.",
+      "path": "data/validation/rds/patched-negative-control.txt",
+      "sha256": "8f1db36722cd0d32c170b4d0144944cf8d80ed55bafe0de8d038dd5353a147f4",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 794,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Summarizes reproduced completion-after-SOCK_DEAD events and kmemleak detection on unpatched diagnostic Linux 7.3.7 build #45.",
+      "exists": true,
+      "kind": "other",
+      "lines": 5,
+      "next_action": "Preserve with unpatched-positive-kmemleak.txt as positive-control evidence.",
+      "outstanding": "Temporary printk instrumentation was used to prove the race path, though the kmemleak object itself was reported by the kernel.",
+      "path": "data/validation/rds/unpatched-positive-control.txt",
+      "sha256": "9b1eb2890821d0213f86b33374210cf7f5dfb49e14f36a6316ff8df439b1ceb6",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 1143,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Contains the leaked 64-byte object hex dump and rds_message_copy_from_user/rds_sendmsg allocation backtrace matching the syzbot report pattern.",
+      "exists": true,
+      "kind": "other",
+      "lines": 28,
+      "next_action": "Preserve as positive-control evidence.",
+      "outstanding": "Evidence extract rather than complete serial log.",
+      "path": "data/validation/rds/unpatched-positive-kmemleak.txt",
+      "sha256": "283854ab8aa4e2bab4b174f0bb1757c019a7bf74e8a6aadd78230fc8f96fe9f7",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
       "bytes": 1757,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
@@ -1402,6 +1514,20 @@
       "todo_markers": 0
     },
     {
+      "bytes": 748,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Unpatched diagnostic QEMU control reproduced a completion-after-SOCK_DEAD path and a 64-byte rds_sendmsg kmemleak object with cookie 0x42; patched diagnostic and exact kernels completed with empty kmemleak dumps.",
+      "exists": true,
+      "kind": "other",
+      "lines": 20,
+      "next_action": "Keep as a regression-controlled candidate fix and continue broader RDS/socket regression validation.",
+      "outstanding": "Lifecycle-faithful targeted reproducer rather than byte-for-byte syzkaller execution; no upstream submission/review; x86_64 QEMU only.",
+      "path": "kernel-integration/fixes/0007-rds-zcopy-dead-socket.patch",
+      "sha256": "489d50d4d753d352e7a31717685c63164a6207016a5f281808e17b2db4142592",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
       "bytes": 26393,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Pristine-file patch rehearsal, kernel builds #36/#37, direct ABI-to-Rust delegation checks, QEMU CRC KUnit 14/14 with zero failures, gcd KUnit 11/11 plus rust_gcd 3/3, and host verification passed; no CONFIG_RUST_*_ABI fallback symbols remain.",
@@ -1570,16 +1696,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 46794,
+      "bytes": 50309,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
       "kind": "python_script",
-      "lines": 693,
+      "lines": 734,
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "scripts/audit_repository.py",
-      "sha256": "edfd854ad4d380011bbdc3675b2790c203d22d3a107ae304767971dcb088ec4a",
+      "sha256": "64458fb3890974787fed2a0c1b9cdc062ef9c9c2d3b97e6479c8edcc33354933",
       "status": "IN_PROGRESS",
       "todo_markers": 7
     },
@@ -1598,16 +1724,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 3273,
+      "bytes": 3380,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Built Linux 7.3.7 x86_64 bzImage with LLVM 23.1.7/Rust 1.100.1, CONFIG_RUST=y, and the CRC8 integration; QEMU boot passed.",
       "exists": true,
       "kind": "shell_script",
-      "lines": 97,
+      "lines": 101,
       "next_action": "Run clean-cache rebuild rehearsal and hash/pin mutable distro packages where practical.",
       "outstanding": "One successful build is not yet a clean-cache reproducibility proof.",
       "path": "scripts/build_kernel.sh",
-      "sha256": "45c592389248fef464ee5e691824fdf7b363675ec6d14edfe1c1b6512ea17171",
+      "sha256": "f4e22147f16089f9999b48b05bab972b27d69a506ba1d3afe0eae1b84f4bbd93",
       "status": "VERIFIED",
       "todo_markers": 0
     },
@@ -1850,6 +1976,20 @@
       "todo_markers": 0
     },
     {
+      "bytes": 4527,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Produced positive unpatched kmemleak evidence and patched negative-control evidence in QEMU, including direct race-path diagnostic confirmation.",
+      "exists": true,
+      "kind": "shell_script",
+      "lines": 111,
+      "next_action": "Integrate into repeatable defect regression automation and improve exact reproducer environment fidelity.",
+      "outstanding": "Generated syzkaller program remains environment-mismatched; harness currently relies on a lifecycle-faithful targeted reduction.",
+      "path": "scripts/run_qemu_rds_repro.sh",
+      "sha256": "45bb9802bbd5d56b20091d961d414407b7d199607220112dee17b48ddbb0d76d",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
       "bytes": 4302,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Targeted runner produced patched rc=0 evidence and unpatched positive-control evidence that two linked UAC2 instances were accepted.",
@@ -1990,9 +2130,9 @@
       "todo_markers": 0
     }
   ],
-  "generated_at": "2026-12-04T16:06:07.955106+00:00",
-  "git_branch": "devin/1796394852-continuation-implementation",
-  "git_head": "0c3c7dbe6963042e0d343de16f8694be284fdb2e",
+  "generated_at": "2026-12-04T17:57:53.943480+00:00",
+  "git_branch": "devin/1796403273-rds-leak-investigation",
+  "git_head": "5660ed42dd822fa90f7a449f2339d08b407fcf69",
   "input_validation": {
     "data/actionable_syzbot_candidates.json": "json-ok",
     "data/bug_inventory.jsonl.gz": "gzip-jsonl-ok",
