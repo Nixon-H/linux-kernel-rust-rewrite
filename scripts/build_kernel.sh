@@ -73,6 +73,7 @@ if [ "${REPRO_CONFIG:-0}" = 1 ]; then
         --enable VIDEO_EM28XX \
         --enable VIDEO_EM28XX_V4L2 \
         --enable BLK_DEV_LOOP \
+        --enable JFS_FS \
         --enable DEBUG_KMEMLEAK \
         --enable WQ_WATCHDOG \
         --enable SOUND \

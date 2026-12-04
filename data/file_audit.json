@@ -1,5 +1,5 @@
 {
-  "file_count": 138,
+  "file_count": 142,
   "files": [
     {
       "bytes": 286,
@@ -44,16 +44,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 8396,
+      "bytes": 9194,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 87,
+      "lines": 91,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "BUG_DATABASE.md",
-      "sha256": "400a35eefc8e9e21ea7a2cb6062452775737c590c5e5a94c7c3f412790f1c0fb",
+      "sha256": "c909494ff862c42c22136d12d069d2d2216ad3d01699097caf4b7efa039fa001",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -72,16 +72,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 57014,
+      "bytes": 54876,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 209,
+      "lines": 202,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "COMPLETION_MATRIX.md",
-      "sha256": "4dce6d59576c4867d5041f648593fd4e3eceba533e861ea9a536e426a0af37c8",
+      "sha256": "70fb2fce8d9f1fa55d5d5373757cf408578ec2fe49afc7fff1f78bf805d59e71",
       "status": "IN_PROGRESS",
       "todo_markers": 1
     },
@@ -128,16 +128,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 21738,
+      "bytes": 22578,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 171,
+      "lines": 176,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "IMPLEMENTATION_LOG.md",
-      "sha256": "b3b61cf0cb21606ec802d3bb9461f6b72875cf111ccc84f8b8ca5d7e47d25812",
+      "sha256": "d8e0c923f9bf99041d303c2bd8fe4b51aae72824d592fb5dc37b6b159eaaad67",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -408,16 +408,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 14730,
+      "bytes": 16940,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Tracks three reproducer-backed candidates; em28xx has a root cause, project patch, targeted positive/negative-control evidence, and an honest exact-reproduction caveat.",
       "exists": true,
       "kind": "machine_readable_data",
-      "lines": 209,
+      "lines": 244,
       "next_action": "Triage the next reproducer-backed candidates and keep dispositions evidence-backed.",
       "outstanding": "ntfs and utf8 remain root-cause-not-established; broader syzbot enrichment and applicability analysis remain.",
       "path": "data/defect_dispositions.json",
-      "sha256": "1372464d1254dffaaa5f7033b391fbad17cdc9012b87ecd96e9c519d5a5f0b9b",
+      "sha256": "99dd154d2c4e194c7560423a1a7bfb28fb7f2c6efdecefc1eb82c9a0fb3f30e5",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -436,16 +436,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 109085,
+      "bytes": 104515,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
       "kind": "machine_readable_data",
-      "lines": 2234,
+      "lines": 2136,
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "data/file_audit.json",
-      "sha256": "0ae84c54b34f9946d1e8fe1d5ab7455adb06abc1b7dff78c828c1333ba91c45d",
+      "sha256": "3865cbd417493af0e9e53421ac09af4d0b408162ffe7ea5d7fa1fd2c187f1761",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -1108,6 +1108,34 @@
       "todo_markers": 0
     },
     {
+      "bytes": 666,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "exists": true,
+      "kind": "other",
+      "lines": 12,
+      "next_action": "Audit and test in the appropriate target environment.",
+      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "path": "data/validation/jfs-dbdiscard/patched-negative-control.txt",
+      "sha256": "5f3c8dc52011364e771b2d00be85984a442ef95b4490c407fa2249ab39018737",
+      "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 691,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "exists": true,
+      "kind": "other",
+      "lines": 13,
+      "next_action": "Audit and test in the appropriate target environment.",
+      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "path": "data/validation/jfs-dbdiscard/unpatched-positive-control.txt",
+      "sha256": "04906a37a987a2b9e6a3c1fc2984ff658d4bbb18184b03fde57f017fa01727cd",
+      "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
       "bytes": 1568,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
@@ -1360,6 +1388,20 @@
       "todo_markers": 0
     },
     {
+      "bytes": 1003,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "exists": true,
+      "kind": "other",
+      "lines": 30,
+      "next_action": "Audit and test in the appropriate target environment.",
+      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "path": "kernel-integration/fixes/0006-jfs-validate-agfree.patch",
+      "sha256": "dbe262bf90492e2147fbe94112ba3afd1587e7c08884501ceebf36d01ad113e5",
+      "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
       "bytes": 26393,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Pristine-file patch rehearsal, kernel builds #36/#37, direct ABI-to-Rust delegation checks, QEMU CRC KUnit 14/14 with zero failures, gcd KUnit 11/11 plus rust_gcd 3/3, and host verification passed; no CONFIG_RUST_*_ABI fallback symbols remain.",
@@ -1528,7 +1570,7 @@
       "todo_markers": 0
     },
     {
-      "bytes": 46791,
+      "bytes": 46794,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
@@ -1537,7 +1579,7 @@
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "scripts/audit_repository.py",
-      "sha256": "4c6f948853a8bef6f4217a58d3fee85c1104c2b1aa1133a1173b0869acd6c504",
+      "sha256": "edfd854ad4d380011bbdc3675b2790c203d22d3a107ae304767971dcb088ec4a",
       "status": "IN_PROGRESS",
       "todo_markers": 7
     },
@@ -1556,16 +1598,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 3247,
+      "bytes": 3273,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Built Linux 7.3.7 x86_64 bzImage with LLVM 23.1.7/Rust 1.100.1, CONFIG_RUST=y, and the CRC8 integration; QEMU boot passed.",
       "exists": true,
       "kind": "shell_script",
-      "lines": 96,
+      "lines": 97,
       "next_action": "Run clean-cache rebuild rehearsal and hash/pin mutable distro packages where practical.",
       "outstanding": "One successful build is not yet a clean-cache reproducibility proof.",
       "path": "scripts/build_kernel.sh",
-      "sha256": "1886e36137785fc7ad207540692914e637f81f98c974a56d31c3f860825400f1",
+      "sha256": "45c592389248fef464ee5e691824fdf7b363675ec6d14edfe1c1b6512ea17171",
       "status": "VERIFIED",
       "todo_markers": 0
     },
@@ -1752,6 +1794,20 @@
       "todo_markers": 0
     },
     {
+      "bytes": 2695,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "exists": true,
+      "kind": "shell_script",
+      "lines": 70,
+      "next_action": "Audit and test in the appropriate target environment.",
+      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "path": "scripts/run_qemu_jfs_dbdiscard_repro.sh",
+      "sha256": "7cf1cc5227fca4e164fb66bebaff08dc804c622218e76aaca1e0606ec580d428",
+      "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
       "bytes": 2015,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "QEMU exited 0; INITRAMFS_ALIVE and INITRAMFS_TESTS_COMPLETE appeared; filtered KUnit output showed rust_crc8 pass:3 fail:0 skip:0 total:3.",
@@ -1934,9 +1990,9 @@
       "todo_markers": 0
     }
   ],
-  "generated_at": "2026-12-04T15:57:54.196065+00:00",
+  "generated_at": "2026-12-04T16:06:07.955106+00:00",
   "git_branch": "devin/1796394852-continuation-implementation",
-  "git_head": "3228136ab0b1018557bcad7dfd0a66f4f3ccadd1",
+  "git_head": "0c3c7dbe6963042e0d343de16f8694be284fdb2e",
   "input_validation": {
     "data/actionable_syzbot_candidates.json": "json-ok",
     "data/bug_inventory.jsonl.gz": "gzip-jsonl-ok",
@@ -2082,7 +2138,7 @@
       "status": "TESTING"
     },
     {
-      "evidence": "Five high-priority candidates dispositioned; ntfs/utf8 reproduction-verified fixes, em28xx targeted-control validated fix, UAC2 singleton regression validated fix, and update_super_work reproduced with no-fix intended-watchdog disposition; 20 bounded-enrichment candidates identified",
+      "evidence": "Six high-priority candidates dispositioned; ntfs/utf8/JFS reproduction-verified fixes, em28xx targeted-control validated fix, UAC2 singleton regression validated fix, and update_super_work reproduced with no-fix intended-watchdog disposition; 20 bounded-enrichment candidates identified",
       "next_action": "Exact em28xx nth=22 and UAC2 kmemleak reproduction remain inconclusive; broader applicability analysis, additional defects, upstream tracking and regression automation remain",
       "outstanding": "Exact em28xx nth=22 and UAC2 kmemleak reproduction remain inconclusive; broader applicability analysis, additional defects, upstream tracking and regression automation remain",
       "requirement": "Syzbot reproduction/remediation",

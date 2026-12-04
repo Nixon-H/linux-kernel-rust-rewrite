@@ -168,4 +168,9 @@ This satisfies the no-C-fallback requirement for migrated routines, but it remai
 - Collected the public syzbot reproducer and upstream workqueue discussion for `syzbot-97fde463a8ffb9e839d2` under `data/reproducibility/update_super_work/`.
 - Implemented `scripts/run_qemu_update_super_repro.sh` and reproduced the report in bounded x86_64 QEMU: repeated `BUG: workqueue lockup` diagnostics appeared with `update_super_work` in flight. Evidence is in `data/validation/update-super/reproduced.txt`.
 - Established disposition `reproduced-no-fix-intended-watchdog-warning`: the reproducer intentionally starves CPU0 using a pinned `SCHED_FIFO` userspace thread while ext4 work waits on buffer I/O. The public upstream maintainer response identifies this as exactly the condition the watchdog is intended to warn about, so no suppression patch is implemented.
+## 2026-12-04 — JFS dbDiscardAG reproduction and fix validation
+
+- Implemented `scripts/run_qemu_jfs_dbdiscard_repro.sh` and reproduced `syzbot-29eda1328acf6cf2dbfb` on Linux 7.3.7 x86_64 QEMU: the unpatched kernel faulted in `dbDiscardAG` after `FITRIM` (`data/validation/jfs-dbdiscard/unpatched-positive-control.txt`).
+- Established the root cause as missing validation of on-disk `dn_agfree` allocation-group free counts: a crafted `-1` value makes `max_ranges + 1` wrap to zero, causing a zero-sized trim-range allocation and a write through `ZERO_SIZE_PTR`.
+- Implemented `kernel-integration/fixes/0006-jfs-validate-agfree.patch`; patched kernel build #39 rejects the corrupted filesystem with `EINVAL` at mount and completes the reproducer environment without an oops (`data/validation/jfs-dbdiscard/patched-negative-control.txt`).
 

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T16:35:00Z",
+  "generated_at": "2026-12-04T16:55:00Z",
   "schema_version": 1,
   "inventory_relations": {
     "historical_inventory": "data/bug_inventory.jsonl.gz",
@@ -203,6 +203,41 @@
         "This does not prove an ext4 or workqueue implementation defect; it validates the public reproducer and the intended watchdog warning behavior.",
         "No suppression patch is implemented because upstream feedback identifies the warning as intended and the proposed patch is not accepted.",
         "The reproduction uses a bounded 2-vCPU x86_64 QEMU environment rather than the original arm64 syzbot environment."
+      ]
+    },
+    {
+      "id": "syzbot-29eda1328acf6cf2dbfb",
+      "title": "general protection fault in dbDiscardAG (2)",
+      "source": "syzbot",
+      "url": "https://syzkaller.appspot.com/bug?extid=29eda1328acf6cf2dbfb",
+      "category": "null_dereference/invalid-filesystem-metadata",
+      "artifacts": {
+        "crash_report": "data/reproducibility/jfs_dbdiscardaag/crash.txt",
+        "c_reproducer": "data/reproducibility/jfs_dbdiscardaag/repro.c",
+        "kernel_config": "data/reproducibility/jfs_dbdiscardaag/kernel.config"
+      },
+      "affected_baseline_assessment": "reproduced-in-linux-7.3.7-qemu",
+      "root_cause": "JFS dbMount() copied on-disk dn_agfree values without validating that active allocation-group free counts are nonnegative and no larger than dn_agsize. The crafted image sets dn_agfree[0] to 0xffffffffffffffff. In dbDiscardAG(), this becomes max_ranges=UINT64_MAX; max_ranges + 1 wraps to zero, range_cnt becomes zero, kmalloc_objs(..., 0) returns ZERO_SIZE_PTR, and the trailing tt->nblocks write faults at ZERO_SIZE_PTR + 8.",
+      "project_disposition": "fix-implemented-reproduction-verified",
+      "fix_patch": "kernel-integration/fixes/0006-jfs-validate-agfree.patch",
+      "regression_validation": {
+        "status": "verified",
+        "positive_control": {
+          "status": "passed",
+          "evidence": "data/validation/jfs-dbdiscard/unpatched-positive-control.txt",
+          "result": "unpatched kernel faulted in dbDiscardAG after FITRIM; runner rc=10"
+        },
+        "patched_negative_control": {
+          "status": "passed",
+          "evidence": "data/validation/jfs-dbdiscard/patched-negative-control.txt",
+          "result": "patched kernel rejected the corrupted filesystem at mount with EINVAL and completed without an oops; runner rc=0"
+        },
+        "runner": "scripts/run_qemu_jfs_dbdiscard_repro.sh"
+      },
+      "limitations": [
+        "Validated on x86_64 QEMU rather than the original syzbot environment.",
+        "No upstream submission or maintainer review is claimed.",
+        "The fix validates active allocation-group free counts at mount; it is not a complete audit of all JFS on-disk metadata invariants."
       ]
     }
   ]
