@@ -7,6 +7,10 @@ Architectures indexed: 21
 Rust files: 477
 Unsafe token occurrences in Rust files: 4397
 
+## Verified implementation migration note
+
+As of Linux 7.3.7 build #16, the upstream exported CRC8 C ABI delegates its algorithmic implementation to safe Rust when `CONFIG_RUST_CRC8_ABI=y`. QEMU/KUnit evidence: `crc8_msb_test` and `crc8_lsb_test` passed through the public C ABI (`crc: pass:2 fail:0 skip:0 total:2`). This is counted as one leaf-component implementation migration, not as a complete subsystem migration; a thin C ABI shim remains. Detailed evidence: `data/validation/crc8/rust-abi.txt`.
+
 | Language | Files | Lines |
 | --- | ---: | ---: |
 | assembly | 1338 | 371496 |

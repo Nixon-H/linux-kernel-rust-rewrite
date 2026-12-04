@@ -15,3 +15,7 @@ Every unavoidable unsafe implementation must document necessity, ownership, life
 ## Outstanding work
 
 No upstream unsafe block has yet been semantically audited. The next tooling milestone is to parse Rust syntax rather than count lexical tokens, group unsafe operations by abstraction boundary, and prioritize FFI and concurrency boundaries.
+
+## CRC8 FFI boundary update
+
+The migrated CRC8 implementation contains three small `unsafe extern "C"` FFI boundary functions. Each converts caller-owned raw pointers into bounded Rust slices or fixed-size table references at the FFI edge under documented C ABI contracts; the table generation and checksum logic themselves remain safe Rust. These boundary functions are compile-time signature-checked by Rust-for-Linux `#[export]` and were validated through the in-kernel C KUnit harness under QEMU.

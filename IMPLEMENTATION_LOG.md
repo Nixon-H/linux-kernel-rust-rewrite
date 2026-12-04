@@ -61,3 +61,14 @@ This checkpoint validates the CRC8 integration pattern in the target environment
 - Reproduced the syzbot utf8/ext4 NULL dereference in QEMU on unpatched Linux 7.3.7: `utf8nlookup` was reached through `utf8_casefold()` and `ext4_fname_setup_ci_filename()` after the runtime tune-superblock ioctl path (`data/validation/utf8/unpatched-positive-control.txt`).
 - Implemented `kernel-integration/fixes/0003-ext4-reject-runtime-casefold.patch`, aligned with the public linux-fsdevel v4 design: reject runtime CASEFOLD enablement because feature/encoding/dcache state cannot be ordered safely for lockless readers.
 - Patched validation using the original syzkaller C reproducer completed the bounded QEMU run without an oops (`data/validation/utf8/patched-negative-control.txt`).
+
+## 2026-12-04 — upstream CRC8 C ABI implementation migration validation
+
+- Implemented `kernel-integration/migrations/0001-crc8-c-abi-rust.patch`, a reversible migration patch that keeps the upstream exported `crc8()`, `crc8_populate_msb()`, and `crc8_populate_lsb()` C ABI symbols but delegates their algorithmic implementation to safe Rust through a thin C compatibility shim when `CONFIG_RUST_CRC8_ABI=y`.
+- Added compile-time checked Rust FFI entry points using Rust-for-Linux `#[export]`; the kernel build verifies their signatures against the generated bindings declarations in `include/linux/rust_crc8.h`.
+- Extended upstream `lib/crc/tests/crc_kunit.c` with MSB and LSB CRC8 variants so the in-kernel C KUnit harness exercises the public C ABI rather than only the idiomatic Rust API.
+- Build evidence: Linux 7.3.7 x86_64 build #16 succeeded with `CONFIG_RUST=y`, `CONFIG_CRC8=y`, and `CONFIG_RUST_CRC8_ABI=y`.
+- Link evidence: `crc8` disassembles to a direct call to `rust_crc8`; `crc8_populate_msb` disassembles to a direct call to `rust_crc8_populate_msb`.
+- QEMU target-environment evidence: `KUNIT_FILTER='crc.crc8*'` boot passed; `crc8_msb_test` and `crc8_lsb_test` both passed (`crc: pass:2 fail:0 skip:0 total:2`) against the upstream generic bitwise reference implementation across the harness's randomized and interrupt-context cases. Evidence is preserved in `data/validation/crc8/rust-abi.txt`.
+
+This is genuine implementation migration of the CRC8 algorithm behind the upstream C ABI. It is still not a complete `lib/crc` subsystem migration: a thin C ABI shim remains, CRC16 and other CRC algorithms remain C implementations, consumers are not exhaustively validated, and performance equivalence is not yet benchmarked.

@@ -10,6 +10,7 @@ QEMU="$CACHE/qemu-local/usr/bin/qemu-system-x86_64"
 INITRAMFS_DIR="$CACHE/initramfs"
 INITRAMFS="$CACHE/initramfs.cpio.gz"
 LOG="$CACHE/qemu-kunit.log"
+KUNIT_FILTER="${KUNIT_FILTER:-rust_crc*}"
 
 [ -f "$BZIMAGE" ] || { echo "missing kernel image: $BZIMAGE" >&2; exit 2; }
 [ -x "$QEMU" ] || { echo "missing QEMU; run scripts/prepare_qemu.sh" >&2; exit 2; }
@@ -38,7 +39,7 @@ timeout 25s "$QEMU" \
     -m 512M -smp 2 \
     -kernel "$BZIMAGE" \
     -initrd "$INITRAMFS" \
-    -append "console=ttyS0 panic=-1 kunit.filter_glob=rust_crc*" \
+    -append "console=ttyS0 panic=-1 kunit.filter_glob=$KUNIT_FILTER" \
     -display none -serial stdio -no-reboot \
     >"$LOG" 2>&1
 rc=$?

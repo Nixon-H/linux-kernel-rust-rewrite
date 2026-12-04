@@ -57,3 +57,7 @@ Use Option B as the first integration experiment, then Option A only after Rust-
 ## Rollback
 
 Retain the upstream C implementation until the Rust implementation passes the validation gates. No caller migration is required for the initial experiment.
+
+## Implementation status update
+
+The compatibility-shim design is now implemented by `kernel-integration/migrations/0001-crc8-c-abi-rust.patch`. With `CONFIG_RUST_CRC8_ABI=y`, upstream C ABI symbols dispatch to safe Rust implementations. QEMU/KUnit validation passed both MSB and LSB CRC8 tests through the public C ABI; see `data/validation/crc8/rust-abi.txt`. Remaining gates are performance benchmarking, broader consumer validation, clean-cache reproducibility, and eventual subsystem expansion.

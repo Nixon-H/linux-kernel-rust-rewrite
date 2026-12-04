@@ -16,6 +16,7 @@ fi
 if [ "${SKIP_KERNEL_FIXES:-0}" != 1 ]; then
     "$ROOT/scripts/apply_kernel_fixes.sh" "$KSRC"
 fi
+"$ROOT/scripts/apply_kernel_migrations.sh" "$KSRC"
 "$ROOT/scripts/integrate_kernel_rust.sh" "$KSRC" "$KOUT"
 
 export PATH="$CACHE/llvm-rust/bin:$CACHE/bindgen/bin:$CACHE/local-tools/usr/bin:$PATH"
@@ -40,6 +41,8 @@ fi
     --enable KUNIT_ALL_TESTS \
     --enable RUST_KUNIT_TESTS \
     --enable RUST_CRC8_KUNIT_TEST \
+    --enable CRC8 \
+    --enable RUST_CRC8_ABI \
     --disable DEBUG_INFO_BTF \
     --disable MODVERSIONS \
     --disable RANDSTRUCT \

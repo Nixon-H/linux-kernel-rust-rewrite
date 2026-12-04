@@ -4,10 +4,11 @@
 //!
 //! Behavioural reference: upstream `lib/crc/crc8.c`. The API accepts slices and fixed-size
 //! arrays, eliminating the raw pointer/length mismatch class present in the C interface.
-//! This module does not replace the exported C symbols; it is an idiomatic Rust implementation
-//! for Rust kernel code and an integration/migration experiment.
+//! This module does not itself export the upstream C symbol names; when the migration option is
+//! enabled, the upstream C compatibility shim delegates those symbols to the Rust implementation.
+//! It also provides an idiomatic Rust implementation for Rust kernel code.
 
-use macros::kunit_tests;
+use macros::{export, kunit_tests};
 
 /// Number of entries in a CRC8 lookup table.
 pub const CRC8_TABLE_SIZE: usize = 256;
@@ -57,6 +58,59 @@ pub fn crc8(table: &Crc8Table, data: &[u8], mut crc: u8) -> u8 {
         crc = table[(crc ^ byte) as usize];
     }
     crc
+}
+
+/// Fill a caller-provided CRC8 table in reverse bit order through the C ABI migration boundary.
+///
+/// # Safety
+///
+/// `table` must be valid for writes of `CRC8_TABLE_SIZE` bytes and must not be concurrently
+/// accessed for the duration of the call. This is the same allocation/ownership contract as
+/// the upstream C `crc8_populate_msb()` function.
+#[export]
+pub unsafe extern "C" fn rust_crc8_populate_msb(table: *mut u8, polynomial: u8) {
+    // SAFETY: The caller upholds the C ABI contract documented above.
+    let table = unsafe { &mut *(table as *mut Crc8Table) };
+    populate_msb(table, polynomial);
+}
+
+/// Fill a caller-provided CRC8 table in regular bit order through the C ABI migration boundary.
+///
+/// # Safety
+///
+/// `table` must be valid for writes of `CRC8_TABLE_SIZE` bytes and must not be concurrently
+/// accessed for the duration of the call. This is the same allocation/ownership contract as
+/// the upstream C `crc8_populate_lsb()` function.
+#[export]
+pub unsafe extern "C" fn rust_crc8_populate_lsb(table: *mut u8, polynomial: u8) {
+    // SAFETY: The caller upholds the C ABI contract documented above.
+    let table = unsafe { &mut *(table as *mut Crc8Table) };
+    populate_lsb(table, polynomial);
+}
+
+/// Calculate or continue a CRC8 through the C ABI migration boundary.
+///
+/// # Safety
+///
+/// `table` must point to a readable `CRC8_TABLE_SIZE` byte table. When `nbytes` is non-zero,
+/// `pdata` must be valid for reads of `nbytes` bytes. These are the same lifetime and alignment
+/// contracts as the upstream C `crc8()` function.
+#[export]
+pub unsafe extern "C" fn rust_crc8(
+    table: *const u8,
+    pdata: *const u8,
+    nbytes: usize,
+    crc: u8,
+) -> u8 {
+    if nbytes == 0 {
+        return crc;
+    }
+
+    // SAFETY: The caller upholds the C ABI contract documented above.
+    let table = unsafe { &*(table as *const Crc8Table) };
+    // SAFETY: The caller upholds the C ABI contract documented above.
+    let data = unsafe { core::slice::from_raw_parts(pdata, nbytes) };
+    crc8(table, data, crc)
 }
 
 #[cfg(CONFIG_RUST_CRC8_KUNIT_TEST)]
