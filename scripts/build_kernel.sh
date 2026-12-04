@@ -43,6 +43,7 @@ fi
     --enable RUST_CRC8_KUNIT_TEST \
     --enable CRC8 \
     --enable RUST_CRC8_ABI \
+    --enable RUST_CRC16_ABI \
     --disable DEBUG_INFO_BTF \
     --disable MODVERSIONS \
     --disable RANDSTRUCT \

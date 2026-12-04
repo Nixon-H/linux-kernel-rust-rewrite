@@ -4,10 +4,10 @@
 //!
 //! Behavioural reference: upstream `lib/crc/crc16.c`. The Rust API accepts slices,
 //! eliminating the raw pointer/length mismatch class present in the C interface.
-//! This module does not replace the exported C symbol; it is an idiomatic Rust
-//! implementation for Rust kernel code and an integration/migration experiment.
+//! This module does not itself export the upstream C symbol name; when the migration option is
+//! enabled, the upstream C compatibility shim delegates that symbol to the Rust implementation.
 
-use macros::kunit_tests;
+use macros::{export, kunit_tests};
 
 /// Number of entries in the CRC16 lookup table.
 pub const CRC16_TABLE_SIZE: usize = 256;
@@ -44,6 +44,23 @@ pub fn crc16(mut crc: u16, data: &[u8]) -> u16 {
         crc = (crc >> 8) ^ CRC16_TABLE[((crc as u8) ^ byte) as usize];
     }
     crc
+}
+
+/// Calculate or continue a CRC16 through the C ABI migration boundary.
+///
+/// # Safety
+///
+/// When `len` is non-zero, `data` must be valid for reads of `len` bytes. This is the same
+/// lifetime and alignment contract as the upstream C `crc16()` function.
+#[export]
+pub unsafe extern "C" fn rust_crc16(crc: u16, data: *const u8, len: usize) -> u16 {
+    if len == 0 {
+        return crc;
+    }
+
+    // SAFETY: The caller upholds the C ABI contract documented above.
+    let data = unsafe { core::slice::from_raw_parts(data, len) };
+    crc16(crc, data)
 }
 
 #[cfg(CONFIG_RUST_CRC16_KUNIT_TEST)]

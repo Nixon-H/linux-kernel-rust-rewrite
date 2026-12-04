@@ -95,6 +95,18 @@ ANNOTATIONS = {
         "outstanding": "Does not remove the thin C ABI shim or migrate the rest of lib/crc; performance and exhaustive consumer validation remain.",
         "next_action": "Benchmark and use as the first reversible C-ABI migration pattern.",
     },
+    "kernel-integration/migrations/0002-crc16-c-abi-rust.patch": {
+        "status": "VERIFIED",
+        "evidence": "Applies after the CRC8 migration to pristine Linux 7.3.7 file copies; resulting kernel build #17 passed crc16_test through the public C ABI in QEMU.",
+        "outstanding": "Does not remove the thin C ABI shim or migrate the rest of lib/crc; performance and exhaustive consumer validation remain.",
+        "next_action": "Benchmark and continue migrating remaining CRC leaf components.",
+    },
+    "data/validation/crc16/rust-abi.txt": {
+        "status": "VERIFIED",
+        "evidence": "Records configuration, symbol/disassembly delegation evidence, QEMU exit status, and crc16_test passage within crc: pass:9 fail:0 skip:0 total:9.",
+        "outstanding": "Evidence extract is concise; full serial log and performance measurements are not included.",
+        "next_action": "Preserve with future benchmark and regression-boot evidence.",
+    },
     "scripts/apply_kernel_migrations.sh": {
         "status": "VERIFIED",
         "evidence": "Applied the CRC8 migration patch idempotently in the build used for Linux 7.3.7 build #16 and QEMU CRC8 ABI validation.",
@@ -399,7 +411,7 @@ def requirement_rows() -> list[dict]:
         ("Complete upstream source reconnaissance", "TESTING", "Kernel inventory and include dependency inventory generated for Linux 7.3.7", "Symbol-level, configuration-aware call graph missing"),
         ("Exhaustive bug/vulnerability discovery", "IN_PROGRESS", "20,629 published kernel CVEs and 1,560 syzbot records indexed", "Applicability, deduplication, reproduction, root-cause and full detail enrichment missing"),
         ("Separate historical/outstanding/new defect inventories", "IMPLEMENTED", "Historical CVEs and outstanding syzbot records separated in generated inventory", "Newly discovered defect inventory empty; continuous pipeline missing"),
-        ("Rust-first kernel migration", "IN_PROGRESS", "CRC8 algorithm implementation now sits behind the upstream C ABI and passed in-kernel C ABI KUnit validation; CRC8/CRC16 idiomatic Rust leaf integrations each passed 3/3 QEMU KUnit tests", "No complete subsystem migration; thin CRC8 C ABI shim remains and consumers/performance are not exhaustively validated"),
+        ("Rust-first kernel migration", "IN_PROGRESS", "CRC8 and CRC16 algorithm implementations now sit behind their upstream C ABIs and passed in-kernel C ABI KUnit validation; idiomatic Rust leaf integrations also passed QEMU KUnit", "No complete subsystem migration; thin C ABI shims remain and consumers/performance are not exhaustively validated"),
         ("Core kernel migration", "NOT_STARTED", "No implementation", "Everything"),
         ("Memory-management migration", "NOT_STARTED", "No implementation", "Everything"),
         ("Block/storage migration", "NOT_STARTED", "No implementation", "Everything"),

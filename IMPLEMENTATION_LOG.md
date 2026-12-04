@@ -72,3 +72,12 @@ This checkpoint validates the CRC8 integration pattern in the target environment
 - QEMU target-environment evidence: `KUNIT_FILTER='crc.crc8*'` boot passed; `crc8_msb_test` and `crc8_lsb_test` both passed (`crc: pass:2 fail:0 skip:0 total:2`) against the upstream generic bitwise reference implementation across the harness's randomized and interrupt-context cases. Evidence is preserved in `data/validation/crc8/rust-abi.txt`.
 
 This is genuine implementation migration of the CRC8 algorithm behind the upstream C ABI. It is still not a complete `lib/crc` subsystem migration: a thin C ABI shim remains, CRC16 and other CRC algorithms remain C implementations, consumers are not exhaustively validated, and performance equivalence is not yet benchmarked.
+
+## 2026-12-04 — CRC16 C ABI implementation migration validation
+
+- Implemented `kernel-integration/migrations/0002-crc16-c-abi-rust.patch`, preserving the exported `crc16()` C ABI while delegating its algorithmic implementation to safe Rust when `CONFIG_RUST_CRC16_ABI=y`.
+- Built Linux 7.3.7 x86_64 build #17 successfully with `CONFIG_RUST=y`, `CONFIG_CRC16=y`, and `CONFIG_RUST_CRC16_ABI=y`.
+- Link evidence: `crc16` disassembles to a direct call to `rust_crc16`.
+- QEMU target-environment evidence: `KUNIT_FILTER='crc.crc*_test'` boot passed; `crc8_msb_test`, `crc8_lsb_test`, and `crc16_test` passed, with the complete filtered CRC suite reporting `pass:9 fail:0 skip:0 total:9`. Evidence is preserved in `data/validation/crc16/rust-abi.txt`.
+
+CRC8 and CRC16 are now leaf-component implementation migrations behind their upstream C ABIs. This remains short of a complete `lib/crc` subsystem migration and lacks performance benchmarking/exhaustive consumer validation.
