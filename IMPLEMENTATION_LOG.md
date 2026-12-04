@@ -197,3 +197,11 @@ Integrated the independently reviewed pure-Rust migration of `lib/seq_buf.c` cov
 ## 2026-12-05 — bitrev and clz_ctz migrations
 
 `lib/bitrev.c` and `lib/clz_ctz.c` are verified pure-Rust migrations. Warning-free SMP build #36; bitrev KUnit 3/3; clz_ctz KUnit 5/5; GPL table/compiler-helper exports present; clz/ctz symbols are weak ELF FUNC definitions with correct sizes; regression boot completed with zero WARNING/BUG/Oops/panic; exact reconstruction through patch 0020. Inventory: 37 verified implementation files; 65,903 NOT_STARTED.
+
+## 2026-12-05 — hexdump migration
+
+Integrated the independently reviewed pure-Rust migration of `lib/hexdump.c`: branchless constant-time hex_to_bin (verified against upstream precedence model for all 256 inputs), hex2bin/bin2hex, hex_dump_to_buffer with exact snprintf truncation emulation and native-endian group rendering, and print_hex_dump prefix dispatch. No C fallback or export shim; exact data/function export surface preserved. Independent review found one test-oracle digit transposition in the candidate ("7db" vs correct "7bd"); implementation was correct, oracle fixed. Warning-free build; upstream test_hexdump module passed all 1184 tests (exhaustive capacities 0..bufsize); embedded hexdump_rust KUnit 10/10; QEMU regression completed with zero WARNING/BUG/Oops/panic. Patch 0021 reconstruction exact full-tree (zero diff). Inventory: 35 implementation files verified in the narrow recorded scope; 65,905 remain NOT_STARTED.
+
+## 2026-12-05 — hexdump migration
+
+`lib/hexdump.c` is a verified pure-Rust migration. Warning-free SMP build #38; embedded hexdump KUnit 10/10; unchanged upstream test_hexdump passed all 1184 tests; regression boot completed; exact reconstruction through patch 0021. Inventory: 38 verified implementation files; 65,902 NOT_STARTED.
