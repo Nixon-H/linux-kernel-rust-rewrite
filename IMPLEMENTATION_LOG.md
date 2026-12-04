@@ -139,3 +139,10 @@ This is a targeted conservative fix with regression evidence, not complete multi
 - End-to-end evidence: `scripts/verify_crc_migrations.sh` rehearsed the ordered patch series against pristine Linux 7.3.7 files, rebuilt kernel build #26, verified `crc4` directly calls `rust_crc4`, booted QEMU successfully, and reported `crc: pass:14 fail:0 skip:8 total:22` with `verify_crc_migrations=pass`. Evidence is preserved in `data/validation/crc4/rust-abi.txt`.
 
 CRC4, CRC7, CRC8, CRC16, CRC-CCITT, and CRC ITU-T are now leaf-component implementation migrations behind their upstream C ABIs. This remains short of complete `lib/crc` subsystem migration.
+
+## 2026-12-04 — KASAN sized_strscpy instrumentation fix validation
+
+- Root-caused the previously failing `kasan_strings` case: on x86, `load_unaligned_zeropad()` is implemented in inline assembly and is invisible to compiler KASAN instrumentation, so `sized_strscpy()` missed an unreadable first source byte even though the upstream KUnit test expects detection.
+- Implemented `kernel-integration/fixes/0005-kasan-strscpy-first-byte-check.patch`, explicitly checking only the first byte of each word-at-a-time source chunk. This deliberately does not check whole words because `strscpy()` is allowed to overread poisoned memory after a valid first byte.
+- Build/disassembly evidence: patched `sized_strscpy` contains a direct `__kasan_check_read` call.
+- QEMU target-environment evidence: KASAN suite improved from the recorded pre-fix `62 pass, 13 skip, 1 fail` to `63 pass, 13 skip, 0 fail`; `qemu_exit=0`. Evidence is preserved in `data/validation/kasan/strscpy-fix.txt`.

@@ -75,3 +75,7 @@ The ntfs and utf8 candidates remain artifact-collected/root-cause-not-establishe
 Project patch: `kernel-integration/fixes/0004-usb-gadget-uac2-single-instance.patch`. This is a conservative singleton guard rather than a complete per-instance refactor.
 
 Positive-control evidence: the unpatched kernel accepted two linked UAC2 instances and completed repeated bind/unbind cycles (`data/validation/uac2/unpatched-multi-instance.log`); static source analysis establishes the resulting global-pointer overwrite. Patched negative-control evidence: the second UAC2 instance was rejected with `EBUSY`, while a fresh single-instance gadget still bound and unbound successfully (`data/validation/uac2/patched-multi-instance.txt`). Detailed status is in `data/defect_dispositions.json`.
+
+## 2026-12-04 — KASAN sized_strscpy instrumentation disposition
+
+Project sanitizer testing exposed a real instrumentation gap in Linux 7.3.7: `kasan_strings` failed because x86 `load_unaligned_zeropad()` is inline assembly invisible to compiler KASAN instrumentation, so `sized_strscpy()` did not report when the first source byte was unreadable. `kernel-integration/fixes/0005-kasan-strscpy-first-byte-check.patch` adds a first-byte-only check in the word-at-a-time loop, preserving intentional overread tolerance. Patched QEMU evidence: `kasan: pass:63 fail:0 skip:13 total:76` (`data/validation/kasan/strscpy-fix.txt`). No upstream submission/review is claimed.

@@ -14,7 +14,7 @@
 
 ## Current verification
 
-Implemented primitives have host-side Rust unit tests and QEMU/KUnit validation for the migrated CRC leaf functions. A generic-outline KASAN x86_64 QEMU run is documented in `data/validation/kasan/kunit.json`: instrumentation was active, with 62 passes, 13 skips, and one failing `kasan_strings` case; that failure is not hidden or counted as a pass. No kselftest or syzkaller result is claimed yet.
+Implemented primitives have host-side Rust unit tests and QEMU/KUnit validation for the migrated CRC leaf functions. A generic-outline KASAN x86_64 QEMU run is documented in `data/validation/kasan/kunit.json`: after the project `sized_strscpy()` first-byte instrumentation fix, the suite passed 63/63 executable cases with 13 upstream/config skips and zero failures. No kselftest or syzkaller result is claimed yet.
 
 ## Defect remediation protocol
 

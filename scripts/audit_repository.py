@@ -215,6 +215,18 @@ ANNOTATIONS = {
         "outstanding": "This is positive control for the multi-instance trigger, not deterministic kmemleak reproduction.",
         "next_action": "Use together with static source root-cause analysis; do not overclaim exact syzbot reproduction.",
     },
+    "kernel-integration/fixes/0005-kasan-strscpy-first-byte-check.patch": {
+        "status": "VERIFIED",
+        "evidence": "Patched KASAN kernel build #2 contained a direct __kasan_check_read call in sized_strscpy and QEMU KUnit reported kasan pass:63 fail:0 skip:13 total:76.",
+        "outstanding": "x86_64 generic-outline validation only; upstream review/submission and other sanitizer modes remain.",
+        "next_action": "Track upstream feasibility and continue broader sanitizer/fuzzing infrastructure.",
+    },
+    "data/validation/kasan/strscpy-fix.txt": {
+        "status": "VERIFIED",
+        "evidence": "Records disassembly evidence for __kasan_check_read, qemu_exit=0, qemu_boot=pass, and kasan pass:63 fail:0 skip:13 total:76.",
+        "outstanding": "Evidence extract is concise; full serial log is generated and not committed.",
+        "next_action": "Repeat after kernel or sanitizer configuration changes.",
+    },
     "scripts/apply_kernel_migrations.sh": {
         "status": "VERIFIED",
         "evidence": "Applied the CRC8 migration patch idempotently in the build used for Linux 7.3.7 build #16 and QEMU CRC8 ABI validation.",
@@ -540,7 +552,7 @@ def requirement_rows() -> list[dict]:
         ("Reproducible kernel build with Rust support", "TESTING", "Linux 7.3.7 x86_64 bzImage built with CONFIG_RUST=y using pinned kernel.org LLVM/Rust and local free tooling", "Clean-cache reproducibility rehearsal and package hash pinning"),
         ("QEMU boot/integration testing", "TESTING", "End-to-end verify_crc_migrations.sh booted QEMU, validated crc4/crc7/crc8/crc16/crc-ccitt/crc-itu-t public-C-ABI KUnit cases with pass:14 fail:0 skip:8 total:22, and verified ABI delegation plus benchmark output", "Broader boot matrix, structured parsing, regression automation"),
         ("Syzbot reproduction/remediation", "IN_PROGRESS", "Four initial high-priority candidates root-caused; ntfs/utf8 reproduction-verified, em28xx targeted-control validated, and UAC2 singleton regression validated; 17 bounded-enrichment candidates identified", "Exact em28xx nth=22 and UAC2 kmemleak reproduction remain inconclusive; broader applicability analysis, additional defects, upstream tracking and regression automation remain"),
-        ("Static analysis/sanitizers/fuzzing", "IN_PROGRESS", "KASAN kernel infrastructure builds and boots in QEMU with 62 passes/13 skips/1 kasan_strings failure", "kasan_strings root cause, Rust instrumentation semantics, broader sanitizers and fuzzing infrastructure"),
+        ("Static analysis/sanitizers/fuzzing", "IN_PROGRESS", "KASAN kernel infrastructure builds and boots in QEMU with 63 passes/13 skips/0 failures after the sized_strscpy instrumentation fix", "Rust instrumentation semantics, broader sanitizers and fuzzing infrastructure"),
         ("Performance benchmarking", "TESTING", "In-kernel comparative microbenchmarks for four migrated CRC leaf ABIs passed and recorded throughput in two QEMU runs", "Only leaf microbenchmarks; no subsystem/workload/storage/network/scheduling benchmarks or separate pre-migration kernel comparison"),
         ("ABI/userspace compatibility validation", "NOT_STARTED", "Compatibility matrix framework only", "Evidence"),
         ("Continuous regression infrastructure", "IN_PROGRESS", "Free host-side CI passes; local verify_crc_migrations.sh end-to-end gate passes patch rehearsal, kernel build, ABI delegation, QEMU KUnit, and benchmark checks", "CI does not yet run kernel/QEMU/fuzzing/benchmark jobs"),

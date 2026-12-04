@@ -143,6 +143,35 @@
         "No upstream submission or maintainer review is claimed.",
         "The exact public syzbot reproducer remains nondeterministic in this QEMU environment because kmemleak uses conservative scanning."
       ]
+    },
+    {
+      "id": "local-kasan-strscpy-instrumentation-gap",
+      "title": "KASAN kasan_strings failure: sized_strscpy misses invalid first byte on x86 word-at-a-time path",
+      "source": "newly-discovered-through-project-sanitizer-testing",
+      "category": "sanitizer_instrumentation_gap",
+      "affected_baseline_assessment": "reproduced-in-linux-7.3.7-kasan-qemu",
+      "root_cause": "x86 load_unaligned_zeropad() uses inline assembly, so compiler KASAN instrumentation cannot observe the word-sized source load in sized_strscpy(). The initial upstream KASAN KUnit expectation that strscpy() reports when the first source byte is unreadable therefore failed. Checking the whole word would be wrong because strscpy intentionally overreads into poisoned memory; the missing semantic check is only for the first byte consumed at the start of each word chunk.",
+      "project_disposition": "fix-implemented-reproduction-verified",
+      "fix_patch": "kernel-integration/fixes/0005-kasan-strscpy-first-byte-check.patch",
+      "regression_validation": {
+        "status": "verified",
+        "positive_control": {
+          "status": "passed",
+          "evidence": "data/validation/kasan/kunit.json initial record and .cache/qemu-kasan.log",
+          "result": "before the patch, kasan_strings failed: KASAN failure expected in strscpy(...), but none occurred; suite result was 62 pass, 13 skip, 1 fail"
+        },
+        "patched_negative_control": {
+          "status": "passed",
+          "evidence": "data/validation/kasan/strscpy-fix.txt",
+          "result": "patched KASAN kernel contained a direct __kasan_check_read call in sized_strscpy; QEMU KUnit reported kasan pass:63 fail:0 skip:13 total:76"
+        },
+        "runner": "KUNIT_FILTER=kasan* QEMU_TIMEOUT=90 scripts/run_qemu_kunit.sh .cache/kernel-build-kasan"
+      },
+      "limitations": [
+        "Validated only on x86_64 QEMU with generic outline KASAN.",
+        "No upstream submission or maintainer review is claimed.",
+        "The fix checks the first byte of each word-at-a-time chunk while preserving intentional overread tolerance."
+      ]
     }
   ]
 }

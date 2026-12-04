@@ -1,0 +1,24 @@
+--- a/lib/string.c
++++ b/lib/string.c
+@@ -19,6 +19,7 @@
+ #include <linux/bug.h>
+ #include <linux/ctype.h>
+ #include <linux/errno.h>
++#include <linux/kasan-checks.h>
+ #include <linux/limits.h>
+ #include <linux/linkage.h>
+ #include <linux/minmax.h>
+@@ -132,6 +133,13 @@
+ 		unsigned long c, data;
+ 
+ #ifdef CONFIG_DCACHE_WORD_ACCESS
++		/*
++		 * load_unaligned_zeropad() may be implemented with assembly that
++		 * compiler KASAN instrumentation cannot observe. Check only the
++		 * first byte explicitly; checking the whole word would reject the
++		 * intentional overread performed by this word-at-a-time copy.
++		 */
++		kasan_check_read(src + res, 1);
+ 		c = load_unaligned_zeropad(src+res);
+ #else
+ 		c = read_word_at_a_time(src+res);
