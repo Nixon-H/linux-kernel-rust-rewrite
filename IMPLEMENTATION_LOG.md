@@ -132,3 +132,13 @@ No upstream kernel component is claimed migrated in this checkpoint.
 - Warning-free build #20 produced `bzImage`. QEMU/KUnit evidence: `plist_rust` 3/3, `timerqueue_rust` 2/2, `rbtree_rust` 2/2; upstream non-augmented and augmented rbtree suites ran without WARN/BUG/Oops/panic; regression modules loaded; boot reached `INITRAMFS_TESTS_COMPLETE`.
 - Generated `0010-data-structures-rust.patch`. Applying it to the validated nine-patch reconstruction produces zero full-tree differences from the tested integration tree.
 - Updated inventory: twenty-two implementation files are verified in the narrow recorded scope; 65,918 C/header/assembly implementation files remain `NOT_STARTED`.
+
+## 2026-12-04 — ctype/windowed-minmax/pointer-array utility migration
+
+- Implemented `lib/ctype.c` as an immutable Rust-exported `_ctype` data table used directly by the existing C character-classification macros.
+- Implemented `lib/win_minmax.c` in pure Rust with explicit wrapping time arithmetic and exact upstream-algorithm vectors. No C fallback or C export shim exists.
+- Implemented `lib/memcat_p.c` in pure Rust. Input-array traversal, checked allocation sizing, copying, and NULL termination are implemented in Rust; allocation uses the kernel kmalloc ABI. No C fallback or C export shim exists.
+- Corrected a test-oracle defect in the first win_minmax age-out test: it incorrectly reused max-tracker state for an independent min-tracker sequence. Final validation uses fresh state and passes.
+- Warning-free build #22 produced `bzImage`. QEMU/KUnit evidence: `ctype_rust` 2/2, `win_minmax_rust` 2/2, `memcat_p_rust` 2/2; upstream `test_memcat_p` loaded and passed; regression modules loaded; boot reached `INITRAMFS_TESTS_COMPLETE`.
+- Generated `0011-utility-rust.patch`. Applying it to the validated ten-patch reconstruction produces zero full-tree differences from the tested integration tree.
+- Updated inventory: twenty-five implementation files are verified in the narrow recorded scope; 65,915 C/header/assembly implementation files remain `NOT_STARTED`.

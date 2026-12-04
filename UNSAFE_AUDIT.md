@@ -77,3 +77,11 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 `kernel-rust/lib/timerqueue.c.rs` embeds `rb_node` objects inside timerqueue nodes and uses raw-pointer operations because the ABI is intrusive and shared with existing C callers. Structural mutation relies on the upstream external-synchronization contract. The implementation uses the verified Rust rbtree operations; export metadata is emitted directly from Rust.
 
 `kernel-rust/lib/plist.c.rs` necessarily uses unsafe raw-pointer operations for Linux's two-level intrusive circular lists. The caller must provide valid live plist nodes/head and externally synchronize structural mutation. Representative-list membership cannot be determined solely from whether a priority list is self-linked; validation therefore reconstructs ordering, FIFO behavior, and the representative ring. Unsafe operations are confined to intrusive-list pointer manipulation and bindgen layout access. Neither file has a C fallback or C export shim.
+
+## 2026-12-04 ctype/windowed-minmax/memcat FFI boundaries
+
+`kernel-rust/lib/ctype.c.rs` is immutable shared data and contains no repository-authored unsafe algorithmic operations. Its exported data ABI is required because existing C macros index `_ctype` directly.
+
+`kernel-rust/lib/win_minmax.c.rs` uses unsafe accesses only for caller-owned `struct minmax` storage. The upstream API requires valid writable storage and external synchronization for concurrent mutation. Time differences use explicit wrapping arithmetic because the C ABI uses unsigned `u32` wraparound semantics.
+
+`kernel-rust/lib/memcat_p.c.rs` necessarily uses unsafe raw-pointer traversal because its ABI accepts type-erased NULL-terminated C pointer arrays and returns kmalloc-owned memory. Input arrays must remain valid and unmodified for the call; the caller owns and must free the returned array. Allocation multiplication is checked before calling the underlying kmalloc allocation entry point. No C fallback or C export shim exists.

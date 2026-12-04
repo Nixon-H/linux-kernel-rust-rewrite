@@ -1,0 +1,893 @@
+diff -ruN '--exclude=.git' a/lib/Makefile b/lib/Makefile
+--- a/lib/Makefile	2026-12-04 18:41:51.833681002 +0000
++++ b/lib/Makefile	2026-12-04 18:51:44.997414786 +0000
+@@ -33,13 +33,13 @@
+ CFLAGS_string.o += -fno-stack-protector
+ endif
+ 
+-lib-y := ctype.o string.o vsprintf.o cmdline.o \
++lib-y := ctype_rust.o string.o vsprintf.o cmdline.o \
+ 	 rbtree_rust.o radix-tree.o timerqueue_rust.o xarray.o \
+ 	 maple_tree.o idr.o extable.o irq_regs.o argv_split.o \
+ 	 flex_proportions.o ratelimit.o \
+ 	 is_single_threaded.o plist_rust.o decompress.o kobject_uevent.o \
+ 	 earlycpio.o seq_buf.o siphash.o dec_and_lock.o \
+-	 nmi_backtrace.o win_minmax.o memcat_p.o \
++	 nmi_backtrace.o win_minmax_rust.o memcat_p_rust.o \
+ 	 buildid.o objpool.o iomem_copy.o sys_info.o
+ 
+ lib-$(CONFIG_UNION_FIND) += union_find.o
+diff -ruN '--exclude=.git' a/lib/ctype.c b/lib/ctype.c
+--- a/lib/ctype.c	2026-11-30 11:56:47.000000000 +0000
++++ b/lib/ctype.c	1970-01-01 00:00:00.000000000 +0000
+@@ -1,38 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- *  linux/lib/ctype.c
+- *
+- *  Copyright (C) 1991, 1992  Linus Torvalds
+- */
+-
+-#include <linux/ctype.h>
+-#include <linux/compiler.h>
+-#include <linux/export.h>
+-
+-const unsigned char _ctype[] = {
+-_C,_C,_C,_C,_C,_C,_C,_C,				/* 0-7 */
+-_C,_C|_S,_C|_S,_C|_S,_C|_S,_C|_S,_C,_C,			/* 8-15 */
+-_C,_C,_C,_C,_C,_C,_C,_C,				/* 16-23 */
+-_C,_C,_C,_C,_C,_C,_C,_C,				/* 24-31 */
+-_S|_SP,_P,_P,_P,_P,_P,_P,_P,				/* 32-39 */
+-_P,_P,_P,_P,_P,_P,_P,_P,				/* 40-47 */
+-_D,_D,_D,_D,_D,_D,_D,_D,				/* 48-55 */
+-_D,_D,_P,_P,_P,_P,_P,_P,				/* 56-63 */
+-_P,_U|_X,_U|_X,_U|_X,_U|_X,_U|_X,_U|_X,_U,		/* 64-71 */
+-_U,_U,_U,_U,_U,_U,_U,_U,				/* 72-79 */
+-_U,_U,_U,_U,_U,_U,_U,_U,				/* 80-87 */
+-_U,_U,_U,_P,_P,_P,_P,_P,				/* 88-95 */
+-_P,_L|_X,_L|_X,_L|_X,_L|_X,_L|_X,_L|_X,_L,		/* 96-103 */
+-_L,_L,_L,_L,_L,_L,_L,_L,				/* 104-111 */
+-_L,_L,_L,_L,_L,_L,_L,_L,				/* 112-119 */
+-_L,_L,_L,_P,_P,_P,_P,_C,				/* 120-127 */
+-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,			/* 128-143 */
+-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,			/* 144-159 */
+-_S|_SP,_P,_P,_P,_P,_P,_P,_P,_P,_P,_P,_P,_P,_P,_P,_P,	/* 160-175 */
+-_P,_P,_P,_P,_P,_P,_P,_P,_P,_P,_P,_P,_P,_P,_P,_P,	/* 176-191 */
+-_U,_U,_U,_U,_U,_U,_U,_U,_U,_U,_U,_U,_U,_U,_U,_U,	/* 192-207 */
+-_U,_U,_U,_U,_U,_U,_U,_P,_U,_U,_U,_U,_U,_U,_U,_L,	/* 208-223 */
+-_L,_L,_L,_L,_L,_L,_L,_L,_L,_L,_L,_L,_L,_L,_L,_L,	/* 224-239 */
+-_L,_L,_L,_L,_L,_L,_L,_P,_L,_L,_L,_L,_L,_L,_L,_L};	/* 240-255 */
+-
+-EXPORT_SYMBOL(_ctype);
+diff -ruN '--exclude=.git' a/lib/ctype_rust.rs b/lib/ctype_rust.rs
+--- a/lib/ctype_rust.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/lib/ctype_rust.rs	2026-12-04 18:51:45.045414926 +0000
+@@ -0,0 +1,332 @@
++// SPDX-License-Identifier: GPL-2.0
++
++//! Rust implementation of Linux's `_ctype` classification table.
++//!
++//! The table is immutable shared read-only data and therefore has no pointer, ownership, or
++//! concurrency hazards. It is exported under the exact C data symbol because the character
++//! classification macros in `linux/ctype.h` index this object directly.
++
++use kernel::prelude::*;
++
++const U: u8 = 0x01;
++const L: u8 = 0x02;
++const D: u8 = 0x04;
++const C: u8 = 0x08;
++const P: u8 = 0x10;
++const S: u8 = 0x20;
++const X: u8 = 0x40;
++const SP: u8 = 0x80;
++
++/// Character classification table indexed by unsigned byte value.
++#[allow(non_upper_case_globals)]
++#[no_mangle]
++pub static _ctype: [u8; 256] = [
++    C,
++    C,
++    C,
++    C,
++    C,
++    C,
++    C,
++    C,
++    C,
++    C | S,
++    C | S,
++    C | S,
++    C | S,
++    C | S,
++    C,
++    C,
++    C,
++    C,
++    C,
++    C,
++    C,
++    C,
++    C,
++    C,
++    C,
++    C,
++    C,
++    C,
++    C,
++    C,
++    C,
++    C,
++    S | SP,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    D,
++    D,
++    D,
++    D,
++    D,
++    D,
++    D,
++    D,
++    D,
++    D,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    U | X,
++    U | X,
++    U | X,
++    U | X,
++    U | X,
++    U | X,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    L | X,
++    L | X,
++    L | X,
++    L | X,
++    L | X,
++    L | X,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    P,
++    P,
++    P,
++    P,
++    C,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    0,
++    S | SP,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    P,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    P,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    U,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    P,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++    L,
++];
++
++kernel::export_c_symbol!(_ctype);
++
++struct CtypeModule;
++
++impl kernel::Module for CtypeModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: CtypeModule,
++    name: "ctype",
++    authors: ["Linus Torvalds", "Linux Rust migration contributors"],
++    description: "Character classification table implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(ctype_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn ascii_classification_entries_match_linux_layout() {
++        assert_eq!(_ctype[0], C);
++        assert_eq!(_ctype[b' ' as usize], S | SP);
++        assert_eq!(_ctype[b'\t' as usize], C | S);
++        assert_eq!(_ctype[b'0' as usize], D);
++        assert_eq!(_ctype[b'9' as usize], D);
++        assert_eq!(_ctype[b'A' as usize], U | X);
++        assert_eq!(_ctype[b'F' as usize], U | X);
++        assert_eq!(_ctype[b'G' as usize], U);
++        assert_eq!(_ctype[b'a' as usize], L | X);
++        assert_eq!(_ctype[b'f' as usize], L | X);
++        assert_eq!(_ctype[b'g' as usize], L);
++        assert_eq!(_ctype[0x7f], C);
++    }
++
++    #[test]
++    fn extended_and_table_shape_entries_match_linux_layout() {
++        assert_eq!(_ctype.len(), 256);
++        assert_eq!(_ctype[0x80], 0);
++        assert_eq!(_ctype[0xa0], S | SP);
++        assert_eq!(_ctype[0xc0], U);
++        assert_eq!(_ctype[0xd7], P);
++        assert_eq!(_ctype[0xdf], L);
++        assert_eq!(_ctype[0xf7], P);
++        assert_eq!(_ctype[0xff], L);
++    }
++}
+diff -ruN '--exclude=.git' a/lib/memcat_p.c b/lib/memcat_p.c
+--- a/lib/memcat_p.c	2026-11-30 11:56:47.000000000 +0000
++++ b/lib/memcat_p.c	1970-01-01 00:00:00.000000000 +0000
+@@ -1,34 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-
+-#include <linux/slab.h>
+-
+-/*
+- * Merge two NULL-terminated pointer arrays into a newly allocated
+- * array, which is also NULL-terminated. Nomenclature is inspired by
+- * memset_p() and memcat() found elsewhere in the kernel source tree.
+- */
+-void **__memcat_p(void **a, void **b)
+-{
+-	void **p = a, **new;
+-	int nr;
+-
+-	/* count the elements in both arrays */
+-	for (nr = 0, p = a; *p; nr++, p++)
+-		;
+-	for (p = b; *p; nr++, p++)
+-		;
+-	/* one for the NULL-terminator */
+-	nr++;
+-
+-	new = kmalloc_array(nr, sizeof(void *), GFP_KERNEL);
+-	if (!new)
+-		return NULL;
+-
+-	/* nr -> last index; p points to NULL in b[] */
+-	for (nr--; nr >= 0; nr--, p = p == b ? &a[nr] : p - 1)
+-		new[nr] = *p;
+-
+-	return new;
+-}
+-EXPORT_SYMBOL_GPL(__memcat_p);
+-
+diff -ruN '--exclude=.git' a/lib/memcat_p_rust.rs b/lib/memcat_p_rust.rs
+--- a/lib/memcat_p_rust.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/lib/memcat_p_rust.rs	2026-12-04 18:51:44.952414655 +0000
+@@ -0,0 +1,138 @@
++// SPDX-License-Identifier: GPL-2.0
++
++//! Rust implementation of the kernel NULL-terminated pointer-array concatenation helper.
++//!
++//! The exported ABI uses type-erased C pointers and memory allocated by kmalloc because callers
++//! free the returned array with `kfree`. Unsafe code is confined to walking the input arrays,
++//! allocating the result, and copying raw pointers. Ownership remains exactly as documented by
++//! upstream: the input arrays are borrowed for the call, while the newly allocated array is
++//! returned to the caller.
++
++use kernel::bindings;
++use kernel::prelude::*;
++
++unsafe fn count_null_terminated(mut cursor: *mut *mut core::ffi::c_void) -> usize {
++    let mut count = 0usize;
++    // SAFETY: callers provide a valid NULL-terminated pointer array under the upstream contract.
++    unsafe {
++        while !(*cursor).is_null() {
++            count += 1;
++            cursor = cursor.add(1);
++        }
++    }
++    count
++}
++
++/// Merge two NULL-terminated pointer arrays into a newly allocated NULL-terminated array.
++///
++/// # Safety
++///
++/// `a` and `b` must point to valid NULL-terminated arrays of pointers. They must remain valid and
++/// unmodified for the duration of the call. The returned allocation is owned by the caller and must
++/// eventually be released with `kfree`; the pointed-to objects are not copied or consumed.
++#[export]
++pub unsafe extern "C" fn __memcat_p(
++    a: *mut *mut core::ffi::c_void,
++    b: *mut *mut core::ffi::c_void,
++) -> *mut *mut core::ffi::c_void {
++    if a.is_null() || b.is_null() {
++        return core::ptr::null_mut();
++    }
++
++    // SAFETY: validity is the upstream caller contract documented above.
++    let a_len = unsafe { count_null_terminated(a) };
++    // SAFETY: same contract for `b`.
++    let b_len = unsafe { count_null_terminated(b) };
++    let Some(elements) = a_len.checked_add(b_len).and_then(|n| n.checked_add(1)) else {
++        return core::ptr::null_mut();
++    };
++    let Some(bytes) = elements.checked_mul(core::mem::size_of::<*mut core::ffi::c_void>()) else {
++        return core::ptr::null_mut();
++    };
++
++    // SAFETY: `__kmalloc_noprof` is the underlying allocation entry point used by the kernel's
++    // kmalloc_array fast path for dynamically sized arrays. The size multiplication is checked
++    // above. The returned memory, when non-null, is valid for `bytes` bytes.
++    let allocation = unsafe { bindings::__kmalloc_noprof(bytes, bindings::GFP_KERNEL) };
++    if allocation.is_null() {
++        return core::ptr::null_mut();
++    }
++    let new = allocation.cast::<*mut core::ffi::c_void>();
++
++    // SAFETY: `new` is valid for `elements` pointer slots; `a` and `b` remain valid for their
++    // counted lengths plus terminators. The writes are in-bounds and disjoint from the inputs
++    // because the destination was newly allocated during this call.
++    unsafe {
++        for index in 0..a_len {
++            *new.add(index) = *a.add(index);
++        }
++        for index in 0..=b_len {
++            *new.add(a_len + index) = *b.add(index);
++        }
++    }
++
++    new
++}
++
++kernel::export_c_symbol_gpl!(__memcat_p);
++
++struct MemcatPModule;
++
++impl kernel::Module for MemcatPModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: MemcatPModule,
++    name: "memcat_p",
++    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
++    description: "NULL-terminated pointer-array concatenation implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(memcat_p_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn concatenates_arrays_and_preserves_order() {
++        let mut a = [
++            1usize as *mut core::ffi::c_void,
++            2usize as *mut core::ffi::c_void,
++            core::ptr::null_mut(),
++        ];
++        let mut b = [
++            3usize as *mut core::ffi::c_void,
++            4usize as *mut core::ffi::c_void,
++            5usize as *mut core::ffi::c_void,
++            core::ptr::null_mut(),
++        ];
++
++        let merged = unsafe { __memcat_p(a.as_mut_ptr(), b.as_mut_ptr()) };
++        assert!(!merged.is_null());
++        unsafe {
++            assert_eq!(*merged.add(0) as usize, 1);
++            assert_eq!(*merged.add(1) as usize, 2);
++            assert_eq!(*merged.add(2) as usize, 3);
++            assert_eq!(*merged.add(3) as usize, 4);
++            assert_eq!(*merged.add(4) as usize, 5);
++            assert!((*merged.add(5)).is_null());
++            bindings::kfree(merged.cast());
++        }
++    }
++
++    #[test]
++    fn concatenates_empty_arrays() {
++        let mut a = [core::ptr::null_mut::<core::ffi::c_void>()];
++        let mut b = [core::ptr::null_mut::<core::ffi::c_void>()];
++        let merged = unsafe { __memcat_p(a.as_mut_ptr(), b.as_mut_ptr()) };
++        assert!(!merged.is_null());
++        unsafe {
++            assert!((*merged).is_null());
++            bindings::kfree(merged.cast());
++        }
++    }
++}
+diff -ruN '--exclude=.git' a/lib/win_minmax.c b/lib/win_minmax.c
+--- a/lib/win_minmax.c	2026-11-30 11:56:47.000000000 +0000
++++ b/lib/win_minmax.c	1970-01-01 00:00:00.000000000 +0000
+@@ -1,100 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * lib/minmax.c: windowed min/max tracker
+- *
+- * Kathleen Nichols' algorithm for tracking the minimum (or maximum)
+- * value of a data stream over some fixed time interval.  (E.g.,
+- * the minimum RTT over the past five minutes.) It uses constant
+- * space and constant time per update yet almost always delivers
+- * the same minimum as an implementation that has to keep all the
+- * data in the window.
+- *
+- * The algorithm keeps track of the best, 2nd best & 3rd best min
+- * values, maintaining an invariant that the measurement time of
+- * the n'th best >= n-1'th best. It also makes sure that the three
+- * values are widely separated in the time window since that bounds
+- * the worse case error when that data is monotonically increasing
+- * over the window.
+- *
+- * Upon getting a new min, we can forget everything earlier because
+- * it has no value - the new min is <= everything else in the window
+- * by definition and it's the most recent. So we restart fresh on
+- * every new min and overwrites 2nd & 3rd choices. The same property
+- * holds for 2nd & 3rd best.
+- */
+-#include <linux/module.h>
+-#include <linux/win_minmax.h>
+-
+-/* As time advances, update the 1st, 2nd, and 3rd choices. */
+-static u32 minmax_subwin_update(struct minmax *m, u32 win,
+-				const struct minmax_sample *val)
+-{
+-	u32 dt = val->t - m->s[0].t;
+-
+-	if (unlikely(dt > win)) {
+-		/*
+-		 * Passed entire window without a new val so make 2nd
+-		 * choice the new val & 3rd choice the new 2nd choice.
+-		 * we may have to iterate this since our 2nd choice
+-		 * may also be outside the window (we checked on entry
+-		 * that the third choice was in the window).
+-		 */
+-		m->s[0] = m->s[1];
+-		m->s[1] = m->s[2];
+-		m->s[2] = *val;
+-		if (unlikely(val->t - m->s[0].t > win)) {
+-			m->s[0] = m->s[1];
+-			m->s[1] = m->s[2];
+-			m->s[2] = *val;
+-		}
+-	} else if (unlikely(m->s[1].t == m->s[0].t) && dt > win/4) {
+-		/*
+-		 * We've passed a quarter of the window without a new val
+-		 * so take a 2nd choice from the 2nd quarter of the window.
+-		 */
+-		m->s[2] = m->s[1] = *val;
+-	} else if (unlikely(m->s[2].t == m->s[1].t) && dt > win/2) {
+-		/*
+-		 * We've passed half the window without finding a new val
+-		 * so take a 3rd choice from the last half of the window
+-		 */
+-		m->s[2] = *val;
+-	}
+-	return m->s[0].v;
+-}
+-
+-/* Check if new measurement updates the 1st, 2nd or 3rd choice max. */
+-u32 minmax_running_max(struct minmax *m, u32 win, u32 t, u32 meas)
+-{
+-	struct minmax_sample val = { .t = t, .v = meas };
+-
+-	if (unlikely(val.v >= m->s[0].v) ||	  /* found new max? */
+-	    unlikely(val.t - m->s[2].t > win))	  /* nothing left in window? */
+-		return minmax_reset(m, t, meas);  /* forget earlier samples */
+-
+-	if (unlikely(val.v >= m->s[1].v))
+-		m->s[2] = m->s[1] = val;
+-	else if (unlikely(val.v >= m->s[2].v))
+-		m->s[2] = val;
+-
+-	return minmax_subwin_update(m, win, &val);
+-}
+-EXPORT_SYMBOL(minmax_running_max);
+-
+-/* Check if new measurement updates the 1st, 2nd or 3rd choice min. */
+-u32 minmax_running_min(struct minmax *m, u32 win, u32 t, u32 meas)
+-{
+-	struct minmax_sample val = { .t = t, .v = meas };
+-
+-	if (unlikely(val.v <= m->s[0].v) ||	  /* found new min? */
+-	    unlikely(val.t - m->s[2].t > win))	  /* nothing left in window? */
+-		return minmax_reset(m, t, meas);  /* forget earlier samples */
+-
+-	if (unlikely(val.v <= m->s[1].v))
+-		m->s[2] = m->s[1] = val;
+-	else if (unlikely(val.v <= m->s[2].v))
+-		m->s[2] = val;
+-
+-	return minmax_subwin_update(m, win, &val);
+-}
+-EXPORT_SYMBOL(minmax_running_min);
+diff -ruN '--exclude=.git' a/lib/win_minmax_rust.rs b/lib/win_minmax_rust.rs
+--- a/lib/win_minmax_rust.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/lib/win_minmax_rust.rs	2026-12-04 18:58:54.363737203 +0000
+@@ -0,0 +1,181 @@
++// SPDX-License-Identifier: GPL-2.0
++
++//! Rust implementation of Kathleen Nichols' windowed min/max tracker.
++//!
++//! The upstream ABI exposes the caller-owned `struct minmax` storage directly. Unsafe code is
++//! confined to accessing that raw structure; the algorithm itself preserves the exact unsigned
++//! wrapping-time semantics of the C implementation.
++
++use kernel::bindings;
++use kernel::prelude::*;
++
++type Minmax = bindings::minmax;
++type Sample = bindings::minmax_sample;
++
++#[inline]
++fn sample(t: u32, v: u32) -> Sample {
++    Sample { t, v }
++}
++
++#[inline]
++fn reset(m: *mut Minmax, t: u32, meas: u32) -> u32 {
++    let val = sample(t, meas);
++    // SAFETY: callers pass valid, exclusively writable minmax storage under the upstream API
++    // contract. The structure contains only plain integer samples.
++    unsafe { (*m).s = [val, val, val] };
++    meas
++}
++
++unsafe fn subwin_update(m: *mut Minmax, win: u32, val: &Sample) -> u32 {
++    // SAFETY: `m` is valid under the exported-function contract. Time subtraction deliberately
++    // wraps because the C API uses unsigned `u32` time differences.
++    unsafe {
++        let dt = val.t.wrapping_sub((*m).s[0].t);
++
++        if dt > win {
++            (*m).s[0] = (*m).s[1];
++            (*m).s[1] = (*m).s[2];
++            (*m).s[2] = *val;
++            if val.t.wrapping_sub((*m).s[0].t) > win {
++                (*m).s[0] = (*m).s[1];
++                (*m).s[1] = (*m).s[2];
++                (*m).s[2] = *val;
++            }
++        } else if (*m).s[1].t == (*m).s[0].t && dt > win / 4 {
++            (*m).s[2] = *val;
++            (*m).s[1] = *val;
++        } else if (*m).s[2].t == (*m).s[1].t && dt > win / 2 {
++            (*m).s[2] = *val;
++        }
++        (*m).s[0].v
++    }
++}
++
++/// Update the running maximum over a time window.
++///
++/// # Safety
++///
++/// `m` must point to valid initialized `struct minmax` storage that remains valid for the call.
++/// Concurrent mutation is externally synchronized by the caller, as with the C implementation.
++#[export]
++pub unsafe extern "C" fn minmax_running_max(m: *mut Minmax, win: u32, t: u32, meas: u32) -> u32 {
++    let val = sample(t, meas);
++
++    // SAFETY: `m` is valid under the function contract.
++    unsafe {
++        if val.v >= (*m).s[0].v || val.t.wrapping_sub((*m).s[2].t) > win {
++            return reset(m, t, meas);
++        }
++
++        if val.v >= (*m).s[1].v {
++            (*m).s[2] = val;
++            (*m).s[1] = val;
++        } else if val.v >= (*m).s[2].v {
++            (*m).s[2] = val;
++        }
++
++        subwin_update(m, win, &val)
++    }
++}
++
++/// Update the running minimum over a time window.
++///
++/// # Safety
++///
++/// `m` must point to valid initialized `struct minmax` storage that remains valid for the call.
++/// Concurrent mutation is externally synchronized by the caller, as with the C implementation.
++#[export]
++pub unsafe extern "C" fn minmax_running_min(m: *mut Minmax, win: u32, t: u32, meas: u32) -> u32 {
++    let val = sample(t, meas);
++
++    // SAFETY: `m` is valid under the function contract.
++    unsafe {
++        if val.v <= (*m).s[0].v || val.t.wrapping_sub((*m).s[2].t) > win {
++            return reset(m, t, meas);
++        }
++
++        if val.v <= (*m).s[1].v {
++            (*m).s[2] = val;
++            (*m).s[1] = val;
++        } else if val.v <= (*m).s[2].v {
++            (*m).s[2] = val;
++        }
++
++        subwin_update(m, win, &val)
++    }
++}
++
++kernel::export_c_symbol!(minmax_running_max);
++kernel::export_c_symbol!(minmax_running_min);
++
++struct WinMinmaxModule;
++
++impl kernel::Module for WinMinmaxModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: WinMinmaxModule,
++    name: "win_minmax",
++    authors: ["Kathleen Nichols", "Van Jacobson", "Linux Rust migration contributors"],
++    description: "Windowed minimum and maximum tracker implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(win_minmax_rust)]
++mod tests {
++    use super::*;
++
++    fn zero_state() -> Minmax {
++        Minmax {
++            s: [sample(0, 0), sample(0, 0), sample(0, 0)],
++        }
++    }
++
++    #[test]
++    fn running_max_matches_upstream_algorithm_vectors() {
++        let mut m = zero_state();
++        let mp = core::ptr::addr_of_mut!(m);
++        let samples = [
++            (0u32, 903u32),
++            (17, 262),
++            (34, 146),
++            (51, 901),
++            (68, 598),
++            (85, 771),
++            (102, 393),
++            (119, 93),
++            (136, 381),
++            (153, 275),
++            (170, 330),
++            (187, 866),
++        ];
++        let expected = [
++            903u32, 903, 903, 903, 903, 903, 901, 901, 901, 771, 771, 866,
++        ];
++        for (index, &(t, value)) in samples.iter().enumerate() {
++            assert_eq!(
++                unsafe { minmax_running_max(mp, 100, t, value) },
++                expected[index]
++            );
++        }
++    }
++
++    #[test]
++    fn min_and_max_reset_and_age_out() {
++        let mut m = zero_state();
++        let mp = core::ptr::addr_of_mut!(m);
++        assert_eq!(unsafe { minmax_running_max(mp, 100, 0, 10) }, 10);
++        assert_eq!(unsafe { minmax_running_max(mp, 100, 20, 7) }, 10);
++        assert_eq!(unsafe { minmax_running_max(mp, 100, 200, 5) }, 5);
++
++        let mut m = zero_state();
++        let mp = core::ptr::addr_of_mut!(m);
++        assert_eq!(unsafe { minmax_running_min(mp, 100, 300, 10) }, 10);
++        assert_eq!(unsafe { minmax_running_min(mp, 100, 320, 12) }, 10);
++        assert_eq!(unsafe { minmax_running_min(mp, 100, 500, 8) }, 8);
++    }
++}
+diff -ruN '--exclude=.git' a/rust/bindings/bindings_helper.h b/rust/bindings/bindings_helper.h
+--- a/rust/bindings/bindings_helper.h	2026-12-04 18:41:51.834681005 +0000
++++ b/rust/bindings/bindings_helper.h	2026-12-04 18:51:44.997414786 +0000
+@@ -49,6 +49,7 @@
+ #include <linux/cpu.h>
+ #include <linux/cpufreq.h>
+ #include <linux/cpumask.h>
++#include <linux/ctype.h>
+ #include <linux/cordic.h>
+ #include <linux/crc4.h>
+ #include <linux/gcd.h>
+@@ -108,6 +109,7 @@
+ #include <linux/sched.h>
+ #include <linux/security.h>
+ #include <linux/sort.h>
++#include <linux/string.h>
+ #include <linux/serdev.h>
+ #include <linux/slab.h>
+ #include <linux/sys_soc.h>
+@@ -115,6 +117,7 @@
+ #include <linux/tracepoint.h>
+ #include <linux/usb.h>
+ #include <linux/wait.h>
++#include <linux/win_minmax.h>
+ #include <linux/workqueue.h>
+ #include <linux/xarray.h>
+ #include <net/genetlink.h>
