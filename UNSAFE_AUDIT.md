@@ -134,3 +134,7 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-05 is_single_threaded RCU task-list ABI
 
 `kernel-rust/lib/is_single_threaded.c.rs` necessarily uses unsafe raw-pointer operations because the function inspects scheduler-owned intrusive RCU task lists and C-owned task/mm/signal objects. Atomic relaxed accesses represent upstream single-copy/READ_ONCE behavior without inventing stronger ordering. The scan logic, fast paths, exclusions, and barrier placement are Rust. No C fallback implementation or export shim exists.
+
+## 2026-12-05 random32/debug_locks raw ABI
+
+`kernel-rust/lib/random32.c.rs` confines unsafe code to the externally supplied state object, caller output buffer, per-CPU pointer translation, fixed boot-time cpumask read, and kernel randomness FFI. The recurrence, byte ordering, seed adjustment, and traversal logic are Rust. Relaxed atomic word accesses preserve upstream per-word atomicity without serializing complete generator invocations. `kernel-rust/lib/debug_locks.c.rs` uses Rust atomics for the exported control words while preserving their four-byte C ABI layout. No C fallback implementation or export shim exists.
