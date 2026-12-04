@@ -75,3 +75,7 @@ Twenty upstream implementation files now have verified in-kernel Rust counterpar
 ## 2026-12-04 data-structure and utility verification update
 
 Twenty-five upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. The newly verified files since the red-black tree checkpoint are `lib/timerqueue.c`, `lib/plist.c`, `lib/ctype.c`, `lib/win_minmax.c`, and `lib/memcat_p.c`. The inventory records 25 `VERIFIED` rows and 65,915 C/header/assembly implementation files remaining `NOT_STARTED`. Verified coverage is approximately 0.038% of the 65,940 implementation-file migration namespace. This remains library/data-structure coverage only; no kernel subsystem migration is claimed.
+
+## 2026-12-04 strict integer-string conversion verification update
+
+Twenty-six upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/kstrtox.c`. The inventory records 26 `VERIFIED` rows and 65,914 C/header/assembly implementation files remaining `NOT_STARTED`. Verified coverage is approximately 0.039% of the 65,940 implementation-file migration namespace. This remains library/data-structure coverage only; no kernel subsystem migration is claimed.

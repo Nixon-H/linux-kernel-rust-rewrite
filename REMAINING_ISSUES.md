@@ -2,15 +2,16 @@
 
 ## Current verified scope
 
-Twenty-five library/data-structure implementation files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is only about 0.038% of the implementation-file migration namespace.
+Twenty-six library/data-structure implementation files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is only about 0.039% of the implementation-file migration namespace.
 
 ## Not yet complete
 
-- 65,915 upstream C/header/assembly implementation files still have no project Rust implementation.
+- 65,914 upstream C/header/assembly implementation files still have no project Rust implementation.
 - No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated.
 - Verification is limited to x86-64 and a tiny configuration; other architectures, broad distro configurations, and production workloads remain untested.
 - `CONFIG_DEBUG_PLIST` is disabled; upstream debug-plist boot selftest coverage is not claimed, although stronger embedded plist invariant tests pass.
 - `memcat_p` allocation uses the underlying kmalloc allocation entry point; allocation-profiling hook equivalence is not claimed.
+- `kstrtox` `_from_user` wrappers are compile/link/export validated and use the kernel user-copy API, but direct userspace-invoked runtime validation is not yet claimed.
 - Direct out-of-module consumers of the inline `crc_ccitt_byte`/`crc_itu_t_byte` table helpers have not been separately runtime-tested, although the data exports and table contents are verified.
 - Performance measurements are smoke evidence only; stronger controlled measurements are needed.
 - The CRC benchmark harness zero-time division is locally fixed and verified, but it has not been upstreamed or compared against upstream mainline.
@@ -33,4 +34,4 @@ Twenty-five library/data-structure implementation files have verified Rust repla
 
 ## Current local checkpoint
 
-The cloud working branch is `devin/local-continuation-kernel-integration` at the pushed utility-library checkpoint. Twenty-five library/data-structure files are verified in the narrow x86-64 scope and use pure-Rust integration without fallback/export-shim C objects.
+The cloud working branch is `devin/local-continuation-kernel-integration` at the kstrtox migration checkpoint. Twenty-six library/data-structure files are verified in the narrow x86-64 scope and use pure-Rust integration without fallback/export-shim C objects.

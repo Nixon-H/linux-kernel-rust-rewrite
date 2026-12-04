@@ -142,3 +142,12 @@ No upstream kernel component is claimed migrated in this checkpoint.
 - Warning-free build #22 produced `bzImage`. QEMU/KUnit evidence: `ctype_rust` 2/2, `win_minmax_rust` 2/2, `memcat_p_rust` 2/2; upstream `test_memcat_p` loaded and passed; regression modules loaded; boot reached `INITRAMFS_TESTS_COMPLETE`.
 - Generated `0011-utility-rust.patch`. Applying it to the validated ten-patch reconstruction produces zero full-tree differences from the tested integration tree.
 - Updated inventory: twenty-five implementation files are verified in the narrow recorded scope; 65,915 C/header/assembly implementation files remain `NOT_STARTED`.
+
+## 2026-12-04 — strict integer-string conversion migration
+
+- Implemented `lib/kstrtox.c` in pure Rust, including radix autodetection, exact overflow-bit behavior, signed/unsigned narrowing, boolean words, scaled decimal parsing, and type-sized `_from_user` copies. No C fallback implementation or C export shim exists.
+- Corrected a compile-time Rust FFI character-type mismatch before validation; final kernel/module build is warning-free and produced `bzImage` build #23.
+- QEMU/KUnit evidence: embedded `kstrtox_rust` passed 4/4. Upstream `test-kstrtox` executed its strict parsing/overflow/boundary vectors with zero WARN reports; its deliberate `-EINVAL` module-init return is a harness artifact. Upstream `scanf` KUnit passed 10/10, validating cross-object `_parse_integer` users through `simple_strto*` callers.
+- All historical `kstrto*` module exports are present in `Module.symvers`; regression modules loaded and the boot reached `INITRAMFS_TESTS_COMPLETE`.
+- Generated `0012-kstrtox-rust.patch`; applying it to the validated eleven-patch reconstruction reproduces the tested tree with zero full-tree differences.
+- Updated inventory: twenty-six implementation files are verified in the narrow recorded scope; 65,914 C/header/assembly implementation files remain `NOT_STARTED`. Direct userspace-invoked `_from_user` runtime validation is not claimed.

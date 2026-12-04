@@ -1,0 +1,1326 @@
+diff -ruN --no-dereference a/lib/Makefile b/lib/Makefile
+--- a/lib/Makefile	2026-12-04 19:02:02.599627032 +0000
++++ b/lib/Makefile	2026-12-04 19:29:41.735886076 +0000
+@@ -66,7 +66,7 @@
+ obj-y += string_helpers.o
+ obj-y += hexdump.o
+ obj-$(CONFIG_TEST_HEXDUMP) += test_hexdump.o
+-obj-y += kstrtox.o
++obj-y += kstrtox_rust.o
+ obj-$(CONFIG_FIND_BIT_BENCHMARK) += find_bit_benchmark.o
+ obj-$(CONFIG_REGION_ALLOC_BENCHMARK) += region_alloc_benchmark.o
+ obj-$(CONFIG_FIND_BIT_BENCHMARK_RUST) += find_bit_benchmark_rust.o
+diff -ruN --no-dereference a/lib/kstrtox.c b/lib/kstrtox.c
+--- a/lib/kstrtox.c	2026-11-30 11:56:47.000000000 +0000
++++ b/lib/kstrtox.c	1970-01-01 00:00:00.000000000 +0000
+@@ -1,541 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Convert integer string representation to an integer.
+- * If an integer doesn't fit into specified type, -E is returned.
+- *
+- * Integer starts with optional sign.
+- * kstrtou*() functions do not accept sign "-".
+- *
+- * Radix 0 means autodetection: leading "0x" implies radix 16,
+- * leading "0" implies radix 8, otherwise radix is 10.
+- * Autodetection hints work after optional sign, but not before.
+- *
+- * If -E is returned, result is not touched.
+- */
+-#include <linux/ctype.h>
+-#include <linux/errno.h>
+-#include <linux/export.h>
+-#include <linux/kstrtox.h>
+-#include <linux/math64.h>
+-#include <linux/overflow.h>
+-#include <linux/types.h>
+-#include <linux/uaccess.h>
+-
+-#include "kstrtox.h"
+-
+-noinline
+-const char *_parse_integer_fixup_radix(const char *s, unsigned int *base)
+-{
+-	if (*base == 0) {
+-		if (s[0] == '0') {
+-			if (_tolower(s[1]) == 'x' && isxdigit(s[2]))
+-				*base = 16;
+-			else
+-				*base = 8;
+-		} else
+-			*base = 10;
+-	}
+-	if (*base == 16 && s[0] == '0' && _tolower(s[1]) == 'x')
+-		s += 2;
+-	return s;
+-}
+-
+-/**
+- * _parse_integer_limit - Convert integer string representation to an integer
+- * @s: Integer string representation
+- * @base: Radix
+- * @p: Where to store result
+- * @max_chars: Maximum amount of characters to convert
+- * @init: Initial value of the multiply-accumulate result
+- *
+- * Convert non-negative integer string representation in explicitly given
+- * radix to an integer. If overflow occurs, value at @p is set to ULLONG_MAX.
+- *
+- * This function is the workhorse of other string conversion functions and it
+- * is discouraged to use it explicitly. Consider kstrto*() family instead.
+- *
+- * Return: Number of characters consumed, maybe ORed with overflow bit
+- */
+-noinline
+-unsigned int _parse_integer_limit(const char *s, unsigned int base, unsigned long long *p,
+-				  size_t max_chars, unsigned long long init)
+-{
+-	unsigned int rv, overflow = 0;
+-	unsigned long long res;
+-
+-	res = init;
+-	for (rv = 0; rv < max_chars; rv++, s++) {
+-		unsigned int c = *s;
+-		unsigned int lc = _tolower(c);
+-		unsigned int val;
+-
+-		if ('0' <= c && c <= '9')
+-			val = c - '0';
+-		else if ('a' <= lc && lc <= 'f')
+-			val = lc - 'a' + 10;
+-		else
+-			break;
+-
+-		if (val >= base)
+-			break;
+-		/*
+-		 * Check for overflow only if we are within range of
+-		 * it in the max base we support (16)
+-		 */
+-		if (unlikely(res & (~0ull << 60))) {
+-			if (check_mul_overflow(res, base, &res) ||
+-			    check_add_overflow(res, val, &res)) {
+-				res = ULLONG_MAX;
+-				overflow = KSTRTOX_OVERFLOW;
+-			}
+-		} else {
+-			res = res * base + val;
+-		}
+-	}
+-	*p = res;
+-	return rv | overflow;
+-}
+-
+-static int _kstrtoull(const char *s, unsigned int base, unsigned long long *res)
+-{
+-	unsigned long long _res;
+-	unsigned int rv;
+-
+-	s = _parse_integer_fixup_radix(s, &base);
+-	rv = _parse_integer(s, base, &_res);
+-	if (rv & KSTRTOX_OVERFLOW)
+-		return -ERANGE;
+-	if (rv == 0)
+-		return -EINVAL;
+-	s += rv;
+-	if (*s == '\n')
+-		s++;
+-	if (*s)
+-		return -EINVAL;
+-	*res = _res;
+-	return 0;
+-}
+-
+-/**
+- * kstrtoull - convert a string to an unsigned long long
+- * @s: The start of the string. The string must be null-terminated, and may also
+- *  include a single newline before its terminating null. The first character
+- *  may also be a plus sign, but not a minus sign.
+- * @base: The number base to use. The maximum supported base is 16. If base is
+- *  given as 0, then the base of the string is automatically detected with the
+- *  conventional semantics - If it begins with 0x the number will be parsed as a
+- *  hexadecimal (case insensitive), if it otherwise begins with 0, it will be
+- *  parsed as an octal number. Otherwise it will be parsed as a decimal.
+- * @res: Where to write the result of the conversion on success.
+- *
+- * Returns 0 on success, -ERANGE on overflow and -EINVAL on parsing error.
+- * Preferred over simple_strtoull(). Return code must be checked.
+- */
+-noinline
+-int kstrtoull(const char *s, unsigned int base, unsigned long long *res)
+-{
+-	if (s[0] == '+')
+-		s++;
+-	return _kstrtoull(s, base, res);
+-}
+-EXPORT_SYMBOL(kstrtoull);
+-
+-/**
+- * kstrtoll - convert a string to a long long
+- * @s: The start of the string. The string must be null-terminated, and may also
+- *  include a single newline before its terminating null. The first character
+- *  may also be a plus sign or a minus sign.
+- * @base: The number base to use. The maximum supported base is 16. If base is
+- *  given as 0, then the base of the string is automatically detected with the
+- *  conventional semantics - If it begins with 0x the number will be parsed as a
+- *  hexadecimal (case insensitive), if it otherwise begins with 0, it will be
+- *  parsed as an octal number. Otherwise it will be parsed as a decimal.
+- * @res: Where to write the result of the conversion on success.
+- *
+- * Returns 0 on success, -ERANGE on overflow and -EINVAL on parsing error.
+- * Preferred over simple_strtoll(). Return code must be checked.
+- */
+-noinline
+-int kstrtoll(const char *s, unsigned int base, long long *res)
+-{
+-	unsigned long long tmp;
+-	int rv;
+-
+-	if (s[0] == '-') {
+-		rv = _kstrtoull(s + 1, base, &tmp);
+-		if (rv < 0)
+-			return rv;
+-		if ((long long)-tmp > 0)
+-			return -ERANGE;
+-		*res = -tmp;
+-	} else {
+-		rv = kstrtoull(s, base, &tmp);
+-		if (rv < 0)
+-			return rv;
+-		if ((long long)tmp < 0)
+-			return -ERANGE;
+-		*res = tmp;
+-	}
+-	return 0;
+-}
+-EXPORT_SYMBOL(kstrtoll);
+-
+-/* Internal, do not use. */
+-int _kstrtoul(const char *s, unsigned int base, unsigned long *res)
+-{
+-	unsigned long long tmp;
+-	int rv;
+-
+-	rv = kstrtoull(s, base, &tmp);
+-	if (rv < 0)
+-		return rv;
+-	if (tmp != (unsigned long)tmp)
+-		return -ERANGE;
+-	*res = tmp;
+-	return 0;
+-}
+-EXPORT_SYMBOL(_kstrtoul);
+-
+-/* Internal, do not use. */
+-int _kstrtol(const char *s, unsigned int base, long *res)
+-{
+-	long long tmp;
+-	int rv;
+-
+-	rv = kstrtoll(s, base, &tmp);
+-	if (rv < 0)
+-		return rv;
+-	if (tmp != (long)tmp)
+-		return -ERANGE;
+-	*res = tmp;
+-	return 0;
+-}
+-EXPORT_SYMBOL(_kstrtol);
+-
+-/**
+- * kstrtouint - convert a string to an unsigned int
+- * @s: The start of the string. The string must be null-terminated, and may also
+- *  include a single newline before its terminating null. The first character
+- *  may also be a plus sign, but not a minus sign.
+- * @base: The number base to use. The maximum supported base is 16. If base is
+- *  given as 0, then the base of the string is automatically detected with the
+- *  conventional semantics - If it begins with 0x the number will be parsed as a
+- *  hexadecimal (case insensitive), if it otherwise begins with 0, it will be
+- *  parsed as an octal number. Otherwise it will be parsed as a decimal.
+- * @res: Where to write the result of the conversion on success.
+- *
+- * Returns 0 on success, -ERANGE on overflow and -EINVAL on parsing error.
+- * Preferred over simple_strtoul(). Return code must be checked.
+- */
+-noinline
+-int kstrtouint(const char *s, unsigned int base, unsigned int *res)
+-{
+-	unsigned long long tmp;
+-	int rv;
+-
+-	rv = kstrtoull(s, base, &tmp);
+-	if (rv < 0)
+-		return rv;
+-	if (tmp != (unsigned int)tmp)
+-		return -ERANGE;
+-	*res = tmp;
+-	return 0;
+-}
+-EXPORT_SYMBOL(kstrtouint);
+-
+-/**
+- * kstrtoint - convert a string to an int
+- * @s: The start of the string. The string must be null-terminated, and may also
+- *  include a single newline before its terminating null. The first character
+- *  may also be a plus sign or a minus sign.
+- * @base: The number base to use. The maximum supported base is 16. If base is
+- *  given as 0, then the base of the string is automatically detected with the
+- *  conventional semantics - If it begins with 0x the number will be parsed as a
+- *  hexadecimal (case insensitive), if it otherwise begins with 0, it will be
+- *  parsed as an octal number. Otherwise it will be parsed as a decimal.
+- * @res: Where to write the result of the conversion on success.
+- *
+- * Returns 0 on success, -ERANGE on overflow and -EINVAL on parsing error.
+- * Preferred over simple_strtol(). Return code must be checked.
+- */
+-noinline
+-int kstrtoint(const char *s, unsigned int base, int *res)
+-{
+-	long long tmp;
+-	int rv;
+-
+-	rv = kstrtoll(s, base, &tmp);
+-	if (rv < 0)
+-		return rv;
+-	if (tmp != (int)tmp)
+-		return -ERANGE;
+-	*res = tmp;
+-	return 0;
+-}
+-EXPORT_SYMBOL(kstrtoint);
+-
+-noinline
+-int kstrtou16(const char *s, unsigned int base, u16 *res)
+-{
+-	unsigned long long tmp;
+-	int rv;
+-
+-	rv = kstrtoull(s, base, &tmp);
+-	if (rv < 0)
+-		return rv;
+-	if (tmp != (u16)tmp)
+-		return -ERANGE;
+-	*res = tmp;
+-	return 0;
+-}
+-EXPORT_SYMBOL(kstrtou16);
+-
+-noinline
+-int kstrtos16(const char *s, unsigned int base, s16 *res)
+-{
+-	long long tmp;
+-	int rv;
+-
+-	rv = kstrtoll(s, base, &tmp);
+-	if (rv < 0)
+-		return rv;
+-	if (tmp != (s16)tmp)
+-		return -ERANGE;
+-	*res = tmp;
+-	return 0;
+-}
+-EXPORT_SYMBOL(kstrtos16);
+-
+-noinline
+-int kstrtou8(const char *s, unsigned int base, u8 *res)
+-{
+-	unsigned long long tmp;
+-	int rv;
+-
+-	rv = kstrtoull(s, base, &tmp);
+-	if (rv < 0)
+-		return rv;
+-	if (tmp != (u8)tmp)
+-		return -ERANGE;
+-	*res = tmp;
+-	return 0;
+-}
+-EXPORT_SYMBOL(kstrtou8);
+-
+-noinline
+-int kstrtos8(const char *s, unsigned int base, s8 *res)
+-{
+-	long long tmp;
+-	int rv;
+-
+-	rv = kstrtoll(s, base, &tmp);
+-	if (rv < 0)
+-		return rv;
+-	if (tmp != (s8)tmp)
+-		return -ERANGE;
+-	*res = tmp;
+-	return 0;
+-}
+-EXPORT_SYMBOL(kstrtos8);
+-
+-/**
+- * kstrtobool - convert common user inputs into boolean values
+- * @s: input string
+- * @res: result
+- *
+- * This routine returns 0 iff the first character is one of 'EeYyTt1DdNnFf0',
+- * or [oO][NnFf] for "on" and "off". Otherwise it will return -EINVAL.  Value
+- * pointed to by res is updated upon finding a match.
+- */
+-noinline
+-int kstrtobool(const char *s, bool *res)
+-{
+-	if (!s)
+-		return -EINVAL;
+-
+-	switch (s[0]) {
+-	case 'e':
+-	case 'E':
+-	case 'y':
+-	case 'Y':
+-	case 't':
+-	case 'T':
+-	case '1':
+-		*res = true;
+-		return 0;
+-	case 'd':
+-	case 'D':
+-	case 'n':
+-	case 'N':
+-	case 'f':
+-	case 'F':
+-	case '0':
+-		*res = false;
+-		return 0;
+-	case 'o':
+-	case 'O':
+-		switch (s[1]) {
+-		case 'n':
+-		case 'N':
+-			*res = true;
+-			return 0;
+-		case 'f':
+-		case 'F':
+-			*res = false;
+-			return 0;
+-		default:
+-			break;
+-		}
+-		break;
+-	default:
+-		break;
+-	}
+-
+-	return -EINVAL;
+-}
+-EXPORT_SYMBOL(kstrtobool);
+-
+-static int _kstrtoudec64(const char *s, unsigned int scale, u64 *res)
+-{
+-	unsigned int rv_int, rv_frac;
+-	u64 _res = 0;
+-
+-	rv_int = _parse_integer(s, 10, &_res);
+-	if (rv_int & KSTRTOX_OVERFLOW)
+-		return -ERANGE;
+-	s += rv_int;
+-
+-	if (*s == '.')
+-		s++; /* skip decimal point */
+-
+-	rv_frac = _parse_integer(s, 10, &_res, scale, _res);
+-	if (rv_frac & KSTRTOX_OVERFLOW)
+-		return -ERANGE;
+-	s += rv_frac;
+-
+-	/*
+-	 * Check input beyond rv_int and rv_frac to cover cases like ".5" with
+-	 * scale 0, which is considered a valid input, being parsed as 0.
+-	 */
+-	if (!rv_int && !rv_frac && !isdigit(*s))
+-		return -EINVAL;
+-
+-	while (isdigit(*s)) /* truncate digits */
+-		s++;
+-
+-	if (*s == '\n')
+-		s++;
+-	if (*s)
+-		return -EINVAL;
+-
+-	if (_res && ((scale - rv_frac) > 19 /* log10(2^64) = 19.26 */ ||
+-		     check_mul_overflow(_res, int_pow(10, scale - rv_frac), &_res)))
+-		return -ERANGE;
+-
+-	*res = _res;
+-	return 0;
+-}
+-
+-/**
+- * kstrtoudec64() - Convert a string to an unsigned 64-bit scaled decimal value.
+- * @s: The start of the string. The string must be null-terminated, and may also
+- *  include a single newline before its terminating null. The first character
+- *  may also be a plus sign, but not a minus sign.
+- * @scale: The number of digits to the right of the decimal point.
+- * @res: Where to write the result of the conversion on success.
+- *
+- * For example, a scale of 3 with input "123.45" results in 123450. Note that
+- * trailing zeros in the fractional part input to match the scale are not
+- * required. Also, digits beyond the specified scale are ignored.
+- *
+- * Return: 0 on success, -ERANGE on overflow and -EINVAL on parsing error.
+- */
+-noinline
+-int kstrtoudec64(const char *s, unsigned int scale, u64 *res)
+-{
+-	if (s[0] == '+')
+-		s++;
+-	return _kstrtoudec64(s, scale, res);
+-}
+-EXPORT_SYMBOL(kstrtoudec64);
+-
+-/**
+- * kstrtodec64() - Convert a string to a signed 64-bit scaled decimal value.
+- * @s: The start of the string. The string must be null-terminated, and may also
+- *  include a single newline before its terminating null. The first character
+- *  may also be a plus sign or a minus sign.
+- * @scale: The number of digits to the right of the decimal point.
+- * @res: Where to write the result of the conversion on success.
+- *
+- * For example, a scale of 4 with input "-3.141592" results in -31415. Note
+- * that digits beyond the specified scale are ignored. Also, trailing zeros in
+- * the fractional part input to match the scale are not required.
+- *
+- * Return: 0 on success, -ERANGE on overflow and -EINVAL on parsing error.
+- */
+-noinline
+-int kstrtodec64(const char *s, unsigned int scale, s64 *res)
+-{
+-	u64 tmp;
+-	int rv;
+-
+-	if (s[0] == '-') {
+-		rv = _kstrtoudec64(s + 1, scale, &tmp);
+-		if (rv < 0)
+-			return rv;
+-		if ((s64)-tmp > 0)
+-			return -ERANGE;
+-		*res = -tmp;
+-	} else {
+-		rv = kstrtoudec64(s, scale, &tmp);
+-		if (rv < 0)
+-			return rv;
+-		if ((s64)tmp < 0)
+-			return -ERANGE;
+-		*res = tmp;
+-	}
+-	return 0;
+-}
+-EXPORT_SYMBOL(kstrtodec64);
+-
+-/*
+- * Since "base" would be a nonsense argument, this open-codes the
+- * _from_user helper instead of using the helper macro below.
+- */
+-int kstrtobool_from_user(const char __user *s, size_t count, bool *res)
+-{
+-	/* Longest string needed to differentiate, newline, terminator */
+-	char buf[4];
+-
+-	count = min(count, sizeof(buf) - 1);
+-	if (copy_from_user(buf, s, count))
+-		return -EFAULT;
+-	buf[count] = '\0';
+-	return kstrtobool(buf, res);
+-}
+-EXPORT_SYMBOL(kstrtobool_from_user);
+-
+-#define kstrto_from_user(f, g, type)					\
+-int f(const char __user *s, size_t count, unsigned int base, type *res)	\
+-{									\
+-	/* sign, base 2 representation, newline, terminator */		\
+-	char buf[1 + sizeof(type) * 8 + 1 + 1];				\
+-									\
+-	count = min(count, sizeof(buf) - 1);				\
+-	if (copy_from_user(buf, s, count))				\
+-		return -EFAULT;						\
+-	buf[count] = '\0';						\
+-	return g(buf, base, res);					\
+-}									\
+-EXPORT_SYMBOL(f)
+-
+-kstrto_from_user(kstrtoull_from_user,	kstrtoull,	unsigned long long);
+-kstrto_from_user(kstrtoll_from_user,	kstrtoll,	long long);
+-kstrto_from_user(kstrtoul_from_user,	kstrtoul,	unsigned long);
+-kstrto_from_user(kstrtol_from_user,	kstrtol,	long);
+-kstrto_from_user(kstrtouint_from_user,	kstrtouint,	unsigned int);
+-kstrto_from_user(kstrtoint_from_user,	kstrtoint,	int);
+-kstrto_from_user(kstrtou16_from_user,	kstrtou16,	u16);
+-kstrto_from_user(kstrtos16_from_user,	kstrtos16,	s16);
+-kstrto_from_user(kstrtou8_from_user,	kstrtou8,	u8);
+-kstrto_from_user(kstrtos8_from_user,	kstrtos8,	s8);
+diff -ruN --no-dereference a/lib/kstrtox_rust.rs b/lib/kstrtox_rust.rs
+--- a/lib/kstrtox_rust.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/lib/kstrtox_rust.rs	2026-12-04 19:47:50.089000340 +0000
+@@ -0,0 +1,753 @@
++// SPDX-License-Identifier: GPL-2.0
++
++//! Rust implementation of Linux's strict integer-string conversion library.
++//!
++//! This preserves the kernel parsing contract: optional sign where accepted, radix autodetection,
++//! hexadecimal-prefix handling, at most one trailing newline, exact overflow behavior, scaled
++//! decimal truncation, boolean words, and type-sized `_from_user` copies. No C fallback or C export
++//! shim is used. Raw pointers remain necessary because this is a C ABI boundary.
++
++use kernel::bindings;
++use kernel::ffi::{c_char, c_void};
++use kernel::prelude::*;
++use kernel::uaccess::{UserPtr, UserSlice};
++
++const KSTRTOX_OVERFLOW: u32 = 1u32 << 31;
++
++#[inline]
++fn einval() -> i32 {
++    -(bindings::EINVAL as i32)
++}
++
++#[inline]
++fn erange() -> i32 {
++    -(bindings::ERANGE as i32)
++}
++
++#[inline]
++fn efault() -> i32 {
++    -(bindings::EFAULT as i32)
++}
++
++#[inline]
++fn lower_ascii(c: u8) -> u8 {
++    c | 0x20
++}
++
++#[inline]
++fn byte_at(bytes: &[u8], index: usize) -> u8 {
++    bytes.get(index).copied().unwrap_or(0)
++}
++
++#[inline]
++fn is_xdigit(c: u8) -> bool {
++    c.is_ascii_digit() || (b'a'..=b'f').contains(&c) || (b'A'..=b'F').contains(&c)
++}
++
++fn fixup_radix_bytes(bytes: &[u8], base: &mut u32) -> usize {
++    if *base == 0 {
++        if byte_at(bytes, 0) == b'0' {
++            if lower_ascii(byte_at(bytes, 1)) == b'x' && is_xdigit(byte_at(bytes, 2)) {
++                *base = 16;
++            } else {
++                *base = 8;
++            }
++        } else {
++            *base = 10;
++        }
++    }
++
++    if *base == 16 && byte_at(bytes, 0) == b'0' && lower_ascii(byte_at(bytes, 1)) == b'x' {
++        2
++    } else {
++        0
++    }
++}
++
++fn parse_integer_limit_bytes(bytes: &[u8], base: u32, max_chars: usize, init: u64) -> (u32, u64) {
++    let mut result = init;
++    let mut overflow = 0;
++    let mut consumed = 0usize;
++    let base64 = base as u64;
++
++    while consumed < max_chars {
++        let c = byte_at(bytes, consumed);
++        let lc = lower_ascii(c);
++        let value = if c.is_ascii_digit() {
++            (c - b'0') as u32
++        } else if (b'a'..=b'f').contains(&lc) {
++            (lc - b'a' + 10) as u32
++        } else {
++            break;
++        };
++
++        if value >= base {
++            break;
++        }
++
++        // The upstream implementation only uses checked arithmetic once the top nibble can
++        // participate in overflow. Once overflow is seen, digit consumption continues and the
++        // result remains ULLONG_MAX; that bit pattern is part of the internal parser ABI.
++        if result & 0xf000_0000_0000_0000 != 0 {
++            match result
++                .checked_mul(base64)
++                .and_then(|product| product.checked_add(value as u64))
++            {
++                Some(next) => result = next,
++                None => {
++                    result = u64::MAX;
++                    overflow = KSTRTOX_OVERFLOW;
++                }
++            }
++        } else {
++            result = result.wrapping_mul(base64).wrapping_add(value as u64);
++        }
++        consumed += 1;
++    }
++
++    ((consumed as u32) | overflow, result)
++}
++
++#[inline]
++fn parse_integer_bytes(bytes: &[u8], base: u32) -> (u32, u64) {
++    parse_integer_limit_bytes(bytes, base, i32::MAX as usize, 0)
++}
++
++fn parse_ull_inner(bytes: &[u8], mut base: u32) -> Result<u64, i32> {
++    let prefix = fixup_radix_bytes(bytes, &mut base);
++    let (rv, value) = parse_integer_bytes(&bytes[prefix.min(bytes.len())..], base);
++    if rv & KSTRTOX_OVERFLOW != 0 {
++        return Err(erange());
++    }
++    if rv == 0 {
++        return Err(einval());
++    }
++
++    let mut end = prefix + rv as usize;
++    if byte_at(bytes, end) == b'\n' {
++        end += 1;
++    }
++    if byte_at(bytes, end) != 0 {
++        return Err(einval());
++    }
++    Ok(value)
++}
++
++unsafe fn string_bytes<'a>(s: *const c_char) -> &'a [u8] {
++    // SAFETY: callers of this internal helper must uphold the C ABI requirement that `s` is a
++    // valid NUL-terminated string. The returned borrow is used only during the call.
++    unsafe { core::ffi::CStr::from_ptr(s.cast()).to_bytes() }
++}
++
++/// Fix up radix autodetection and skip a hexadecimal prefix.
++///
++/// # Safety
++///
++/// `s` must point to a valid NUL-terminated string and `base` must be writable.
++#[export]
++#[inline(never)]
++pub unsafe extern "C" fn _parse_integer_fixup_radix(
++    s: *const c_char,
++    base: *mut u32,
++) -> *const c_char {
++    if s.is_null() || base.is_null() {
++        return s;
++    }
++    let bytes = unsafe { string_bytes(s) };
++    let mut value = unsafe { *base };
++    let skip = fixup_radix_bytes(bytes, &mut value);
++    unsafe { *base = value };
++    // SAFETY: `skip` is either zero or the two-byte hexadecimal prefix inside the string.
++    unsafe { s.add(skip) }
++}
++
++/// Parse an unsigned integer with a digit limit and initial accumulator.
++///
++/// # Safety
++///
++/// `s` must point to a valid NUL-terminated string and `res` must be writable.
++#[export]
++#[inline(never)]
++pub unsafe extern "C" fn _parse_integer_limit(
++    s: *const c_char,
++    base: u32,
++    res: *mut u64,
++    max_chars: usize,
++    init: u64,
++) -> u32 {
++    if s.is_null() || res.is_null() {
++        return 0;
++    }
++    let bytes = unsafe { string_bytes(s) };
++    let (rv, value) = parse_integer_limit_bytes(bytes, base, max_chars, init);
++    unsafe { *res = value };
++    rv
++}
++
++/// Convert a string to an unsigned long long.
++///
++/// # Safety
++///
++/// `s` must point to a valid NUL-terminated string and `res` must be writable.
++#[export]
++#[inline(never)]
++pub unsafe extern "C" fn kstrtoull(s: *const c_char, base: u32, res: *mut u64) -> i32 {
++    if s.is_null() || res.is_null() {
++        return einval();
++    }
++    let bytes = unsafe { string_bytes(s) };
++    let start = usize::from(byte_at(bytes, 0) == b'+');
++    match parse_ull_inner(&bytes[start..], base) {
++        Ok(value) => {
++            unsafe { *res = value };
++            0
++        }
++        Err(error) => error,
++    }
++}
++
++/// Convert a string to a signed long long.
++///
++/// # Safety
++///
++/// `s` must point to a valid NUL-terminated string and `res` must be writable.
++#[export]
++#[inline(never)]
++pub unsafe extern "C" fn kstrtoll(s: *const c_char, base: u32, res: *mut i64) -> i32 {
++    if s.is_null() || res.is_null() {
++        return einval();
++    }
++    let bytes = unsafe { string_bytes(s) };
++    if byte_at(bytes, 0) == b'-' {
++        let tmp = match parse_ull_inner(&bytes[1..], base) {
++            Ok(value) => value,
++            Err(error) => return error,
++        };
++        // Unary minus is unsigned in C. Interpreting that wrapped bit pattern as signed accepts
++        // exactly magnitude 2^63 as LLONG_MIN and rejects positive wrapped values.
++        let negated = 0u64.wrapping_sub(tmp) as i64;
++        if negated > 0 {
++            return erange();
++        }
++        unsafe { *res = negated };
++    } else {
++        let start = usize::from(byte_at(bytes, 0) == b'+');
++        let tmp = match parse_ull_inner(&bytes[start..], base) {
++            Ok(value) => value,
++            Err(error) => return error,
++        };
++        if (tmp as i64) < 0 {
++            return erange();
++        }
++        unsafe { *res = tmp as i64 };
++    }
++    0
++}
++
++/// Convert a string to an unsigned long.
++///
++/// # Safety
++///
++/// `s` must point to a valid NUL-terminated string and `res` must be writable.
++#[export]
++pub unsafe extern "C" fn _kstrtoul(s: *const c_char, base: u32, res: *mut usize) -> i32 {
++    if res.is_null() {
++        return einval();
++    }
++    let mut tmp = 0u64;
++    let rv = unsafe { kstrtoull(s, base, &mut tmp) };
++    if rv < 0 {
++        return rv;
++    }
++    if tmp != (tmp as usize) as u64 {
++        return erange();
++    }
++    unsafe { *res = tmp as usize };
++    0
++}
++
++/// Convert a string to a signed long.
++///
++/// # Safety
++///
++/// `s` must point to a valid NUL-terminated string and `res` must be writable.
++#[export]
++pub unsafe extern "C" fn _kstrtol(s: *const c_char, base: u32, res: *mut isize) -> i32 {
++    if res.is_null() {
++        return einval();
++    }
++    let mut tmp = 0i64;
++    let rv = unsafe { kstrtoll(s, base, &mut tmp) };
++    if rv < 0 {
++        return rv;
++    }
++    if tmp != (tmp as isize) as i64 {
++        return erange();
++    }
++    unsafe { *res = tmp as isize };
++    0
++}
++
++macro_rules! unsigned_narrow_converter {
++    ($name:ident, $ty:ty) => {
++        /// Convert a string to this unsigned integer type.
++        ///
++        /// # Safety
++        ///
++        /// `s` must point to a valid NUL-terminated string and `res` must be writable.
++        #[export]
++        #[inline(never)]
++        pub unsafe extern "C" fn $name(s: *const c_char, base: u32, res: *mut $ty) -> i32 {
++            if res.is_null() {
++                return einval();
++            }
++            let mut tmp = 0u64;
++            let rv = unsafe { kstrtoull(s, base, &mut tmp) };
++            if rv < 0 {
++                return rv;
++            }
++            if tmp != (tmp as $ty) as u64 {
++                return erange();
++            }
++            unsafe { *res = tmp as $ty };
++            0
++        }
++    };
++}
++
++macro_rules! signed_narrow_converter {
++    ($name:ident, $ty:ty) => {
++        /// Convert a string to this signed integer type.
++        ///
++        /// # Safety
++        ///
++        /// `s` must point to a valid NUL-terminated string and `res` must be writable.
++        #[export]
++        #[inline(never)]
++        pub unsafe extern "C" fn $name(s: *const c_char, base: u32, res: *mut $ty) -> i32 {
++            if res.is_null() {
++                return einval();
++            }
++            let mut tmp = 0i64;
++            let rv = unsafe { kstrtoll(s, base, &mut tmp) };
++            if rv < 0 {
++                return rv;
++            }
++            if tmp != (tmp as $ty) as i64 {
++                return erange();
++            }
++            unsafe { *res = tmp as $ty };
++            0
++        }
++    };
++}
++
++unsigned_narrow_converter!(kstrtouint, u32);
++signed_narrow_converter!(kstrtoint, i32);
++unsigned_narrow_converter!(kstrtou16, u16);
++signed_narrow_converter!(kstrtos16, i16);
++unsigned_narrow_converter!(kstrtou8, u8);
++signed_narrow_converter!(kstrtos8, i8);
++
++/// Convert common user input strings into a boolean.
++///
++/// # Safety
++///
++/// `s` must either be null or point to a valid NUL-terminated string; `res` must be writable.
++#[export]
++#[inline(never)]
++pub unsafe extern "C" fn kstrtobool(s: *const c_char, res: *mut bool) -> i32 {
++    if s.is_null() || res.is_null() {
++        return einval();
++    }
++    let bytes = unsafe { string_bytes(s) };
++    let value = match byte_at(bytes, 0) {
++        b'e' | b'E' | b'y' | b'Y' | b't' | b'T' | b'1' => Some(true),
++        b'd' | b'D' | b'n' | b'N' | b'f' | b'F' | b'0' => Some(false),
++        b'o' | b'O' => match byte_at(bytes, 1) {
++            b'n' | b'N' => Some(true),
++            b'f' | b'F' => Some(false),
++            _ => None,
++        },
++        _ => None,
++    };
++    let Some(value) = value else {
++        return einval();
++    };
++    unsafe { *res = value };
++    0
++}
++
++fn pow10_wrapping(mut exponent: u32) -> u64 {
++    let mut result = 1u64;
++    while exponent != 0 {
++        result = result.wrapping_mul(10);
++        exponent -= 1;
++    }
++    result
++}
++
++fn parse_udec64_inner(bytes: &[u8], scale: u32) -> Result<u64, i32> {
++    let (rv_int, mut value) = parse_integer_bytes(bytes, 10);
++    if rv_int & KSTRTOX_OVERFLOW != 0 {
++        return Err(erange());
++    }
++    let mut position = rv_int as usize;
++
++    if byte_at(bytes, position) == b'.' {
++        position += 1;
++    }
++
++    let (rv_frac, next_value) = parse_integer_limit_bytes(
++        &bytes[position.min(bytes.len())..],
++        10,
++        scale as usize,
++        value,
++    );
++    value = next_value;
++    if rv_frac & KSTRTOX_OVERFLOW != 0 {
++        return Err(erange());
++    }
++    position += rv_frac as usize;
++
++    if rv_int == 0 && rv_frac == 0 && !byte_at(bytes, position).is_ascii_digit() {
++        return Err(einval());
++    }
++
++    while byte_at(bytes, position).is_ascii_digit() {
++        position += 1;
++    }
++    if byte_at(bytes, position) == b'\n' {
++        position += 1;
++    }
++    if byte_at(bytes, position) != 0 {
++        return Err(einval());
++    }
++
++    if value != 0 {
++        let remaining_scale = scale - rv_frac;
++        if remaining_scale > 19 {
++            return Err(erange());
++        }
++        let Some(scaled) = value.checked_mul(pow10_wrapping(remaining_scale)) else {
++            return Err(erange());
++        };
++        value = scaled;
++    }
++    Ok(value)
++}
++
++/// Convert a string to an unsigned scaled decimal value.
++///
++/// # Safety
++///
++/// `s` must point to a valid NUL-terminated string and `res` must be writable.
++#[export]
++#[inline(never)]
++pub unsafe extern "C" fn kstrtoudec64(s: *const c_char, scale: u32, res: *mut u64) -> i32 {
++    if s.is_null() || res.is_null() {
++        return einval();
++    }
++    let bytes = unsafe { string_bytes(s) };
++    let start = usize::from(byte_at(bytes, 0) == b'+');
++    match parse_udec64_inner(&bytes[start..], scale) {
++        Ok(value) => {
++            unsafe { *res = value };
++            0
++        }
++        Err(error) => error,
++    }
++}
++
++/// Convert a string to a signed scaled decimal value.
++///
++/// # Safety
++///
++/// `s` must point to a valid NUL-terminated string and `res` must be writable.
++#[export]
++#[inline(never)]
++pub unsafe extern "C" fn kstrtodec64(s: *const c_char, scale: u32, res: *mut i64) -> i32 {
++    if s.is_null() || res.is_null() {
++        return einval();
++    }
++    let bytes = unsafe { string_bytes(s) };
++    if byte_at(bytes, 0) == b'-' {
++        let tmp = match parse_udec64_inner(&bytes[1..], scale) {
++            Ok(value) => value,
++            Err(error) => return error,
++        };
++        let negated = 0u64.wrapping_sub(tmp) as i64;
++        if negated > 0 {
++            return erange();
++        }
++        unsafe { *res = negated };
++    } else {
++        let start = usize::from(byte_at(bytes, 0) == b'+');
++        let tmp = match parse_udec64_inner(&bytes[start..], scale) {
++            Ok(value) => value,
++            Err(error) => return error,
++        };
++        if (tmp as i64) < 0 {
++            return erange();
++        }
++        unsafe { *res = tmp as i64 };
++    }
++    0
++}
++
++fn copy_user_string<const N: usize>(s: *const c_char, count: usize) -> Result<[u8; N], i32> {
++    let mut buf = [0u8; N];
++    let copy_len = count.min(N - 1);
++    if copy_len != 0 {
++        let user = UserSlice::new(UserPtr::from_ptr(s as *mut c_void), copy_len);
++        if user.reader().read_slice(&mut buf[..copy_len]).is_err() {
++            return Err(efault());
++        }
++    }
++    Ok(buf)
++}
++
++macro_rules! from_user_converter {
++    ($name:ident, $parser:ident, $ty:ty, $bits:expr) => {
++        /// Copy a type-sized input buffer from user memory and parse it.
++        ///
++        /// # Safety
++        ///
++        /// The user pointer is validated by the user-copy API; `res` must be writable kernel memory.
++        #[export]
++        pub unsafe extern "C" fn $name(
++            s: *const c_char,
++            count: usize,
++            base: u32,
++            res: *mut $ty,
++        ) -> i32 {
++            const LEN: usize = 1 + $bits + 1 + 1;
++            let buf = match copy_user_string::<LEN>(s, count) {
++                Ok(buf) => buf,
++                Err(error) => return error,
++            };
++            unsafe { $parser(buf.as_ptr().cast(), base, res) }
++        }
++    };
++}
++
++/// Copy a boolean input from user memory and parse it.
++///
++/// # Safety
++///
++/// The user pointer is validated by the user-copy API; `res` must be writable kernel memory.
++#[export]
++pub unsafe extern "C" fn kstrtobool_from_user(
++    s: *const c_char,
++    count: usize,
++    res: *mut bool,
++) -> i32 {
++    let buf = match copy_user_string::<4>(s, count) {
++        Ok(buf) => buf,
++        Err(error) => return error,
++    };
++    unsafe { kstrtobool(buf.as_ptr().cast(), res) }
++}
++
++from_user_converter!(kstrtoull_from_user, kstrtoull, u64, 64);
++from_user_converter!(kstrtoll_from_user, kstrtoll, i64, 64);
++from_user_converter!(kstrtouint_from_user, kstrtouint, u32, 32);
++from_user_converter!(kstrtoint_from_user, kstrtoint, i32, 32);
++from_user_converter!(kstrtou16_from_user, kstrtou16, u16, 16);
++from_user_converter!(kstrtos16_from_user, kstrtos16, i16, 16);
++from_user_converter!(kstrtou8_from_user, kstrtou8, u8, 8);
++from_user_converter!(kstrtos8_from_user, kstrtos8, i8, 8);
++
++/// Copy an unsigned-long input from user memory and parse it.
++///
++/// # Safety
++///
++/// The user pointer is validated by the user-copy API; `res` must be writable kernel memory.
++#[export]
++pub unsafe extern "C" fn kstrtoul_from_user(
++    s: *const c_char,
++    count: usize,
++    base: u32,
++    res: *mut usize,
++) -> i32 {
++    const BITS: usize = core::mem::size_of::<usize>() * 8;
++    const LEN: usize = 1 + BITS + 1 + 1;
++    let buf = match copy_user_string::<LEN>(s, count) {
++        Ok(buf) => buf,
++        Err(error) => return error,
++    };
++    unsafe { _kstrtoul(buf.as_ptr().cast(), base, res) }
++}
++
++/// Copy a signed-long input from user memory and parse it.
++///
++/// # Safety
++///
++/// The user pointer is validated by the user-copy API; `res` must be writable kernel memory.
++#[export]
++pub unsafe extern "C" fn kstrtol_from_user(
++    s: *const c_char,
++    count: usize,
++    base: u32,
++    res: *mut isize,
++) -> i32 {
++    const BITS: usize = core::mem::size_of::<isize>() * 8;
++    const LEN: usize = 1 + BITS + 1 + 1;
++    let buf = match copy_user_string::<LEN>(s, count) {
++        Ok(buf) => buf,
++        Err(error) => return error,
++    };
++    unsafe { _kstrtol(buf.as_ptr().cast(), base, res) }
++}
++
++kernel::export_c_symbol!(kstrtoull);
++kernel::export_c_symbol!(kstrtoll);
++kernel::export_c_symbol!(_kstrtoul);
++kernel::export_c_symbol!(_kstrtol);
++kernel::export_c_symbol!(kstrtouint);
++kernel::export_c_symbol!(kstrtoint);
++kernel::export_c_symbol!(kstrtou16);
++kernel::export_c_symbol!(kstrtos16);
++kernel::export_c_symbol!(kstrtou8);
++kernel::export_c_symbol!(kstrtos8);
++kernel::export_c_symbol!(kstrtobool);
++kernel::export_c_symbol!(kstrtoudec64);
++kernel::export_c_symbol!(kstrtodec64);
++kernel::export_c_symbol!(kstrtobool_from_user);
++kernel::export_c_symbol!(kstrtoull_from_user);
++kernel::export_c_symbol!(kstrtoll_from_user);
++kernel::export_c_symbol!(kstrtoul_from_user);
++kernel::export_c_symbol!(kstrtol_from_user);
++kernel::export_c_symbol!(kstrtouint_from_user);
++kernel::export_c_symbol!(kstrtoint_from_user);
++kernel::export_c_symbol!(kstrtou16_from_user);
++kernel::export_c_symbol!(kstrtos16_from_user);
++kernel::export_c_symbol!(kstrtou8_from_user);
++kernel::export_c_symbol!(kstrtos8_from_user);
++
++struct KstrtoxModule;
++
++impl kernel::Module for KstrtoxModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: KstrtoxModule,
++    name: "kstrtox",
++    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
++    description: "Strict integer-string conversion implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(kstrtox_rust)]
++mod tests {
++    use super::*;
++
++    fn cstr(bytes: &'static [u8]) -> *const c_char {
++        bytes.as_ptr().cast()
++    }
++
++    #[test]
++    fn radix_fixup_and_raw_parser_match_kernel_contract() {
++        let mut base = 0u32;
++        let input = cstr(b"0x10\0");
++        let fixed = unsafe { _parse_integer_fixup_radix(input, &mut base) };
++        assert_eq!(base, 16);
++        assert_eq!(unsafe { fixed.offset_from(input) }, 2);
++
++        let mut value = 0u64;
++        let rv =
++            unsafe { _parse_integer_limit(cstr(b"ffffffffffffffff\0"), 16, &mut value, 64, 0) };
++        assert_eq!(rv, 16);
++        assert_eq!(value, u64::MAX);
++        let rv =
++            unsafe { _parse_integer_limit(cstr(b"10000000000000000\0"), 16, &mut value, 64, 0) };
++        assert_eq!(rv & KSTRTOX_OVERFLOW, KSTRTOX_OVERFLOW);
++        assert_eq!(value, u64::MAX);
++    }
++
++    #[test]
++    fn unsigned_and_signed_boundaries_are_exact() {
++        let mut uvalue = 77u64;
++        assert_eq!(
++            unsafe { kstrtoull(cstr(b"18446744073709551615\0"), 10, &mut uvalue) },
++            0
++        );
++        assert_eq!(uvalue, u64::MAX);
++        uvalue = 77;
++        assert_eq!(
++            unsafe { kstrtoull(cstr(b"18446744073709551616\0"), 10, &mut uvalue) },
++            erange()
++        );
++        assert_eq!(uvalue, 77);
++        assert_eq!(
++            unsafe { kstrtoull(cstr(b"-1\0"), 10, &mut uvalue) },
++            einval()
++        );
++
++        let mut ivalue = 0i64;
++        assert_eq!(
++            unsafe { kstrtoll(cstr(b"-9223372036854775808\0"), 10, &mut ivalue) },
++            0
++        );
++        assert_eq!(ivalue, i64::MIN);
++        assert_eq!(
++            unsafe { kstrtoll(cstr(b"9223372036854775807\0"), 10, &mut ivalue) },
++            0
++        );
++        assert_eq!(ivalue, i64::MAX);
++        assert_eq!(
++            unsafe { kstrtoll(cstr(b"9223372036854775808\0"), 10, &mut ivalue) },
++            erange()
++        );
++    }
++
++    #[test]
++    fn narrow_types_reject_out_of_range_values() {
++        let mut u8value = 9u8;
++        assert_eq!(unsafe { kstrtou8(cstr(b"255\0"), 10, &mut u8value) }, 0);
++        assert_eq!(u8value, 255);
++        assert_eq!(
++            unsafe { kstrtou8(cstr(b"256\0"), 10, &mut u8value) },
++            erange()
++        );
++        assert_eq!(u8value, 255);
++
++        let mut i8value = 0i8;
++        assert_eq!(unsafe { kstrtos8(cstr(b"-128\0"), 10, &mut i8value) }, 0);
++        assert_eq!(i8value, -128);
++        assert_eq!(
++            unsafe { kstrtos8(cstr(b"-129\0"), 10, &mut i8value) },
++            erange()
++        );
++    }
++
++    #[test]
++    fn bool_and_scaled_decimal_contracts_are_preserved() {
++        let mut value = false;
++        assert_eq!(unsafe { kstrtobool(cstr(b"on\0"), &mut value) }, 0);
++        assert!(value);
++        assert_eq!(unsafe { kstrtobool(cstr(b"off\0"), &mut value) }, 0);
++        assert!(!value);
++        assert_eq!(
++            unsafe { kstrtobool(cstr(b"invalid\0"), &mut value) },
++            einval()
++        );
++
++        let mut udec = 0u64;
++        assert_eq!(unsafe { kstrtoudec64(cstr(b"123.45\0"), 3, &mut udec) }, 0);
++        assert_eq!(udec, 123450);
++        assert_eq!(unsafe { kstrtoudec64(cstr(b".5\0"), 0, &mut udec) }, 0);
++        assert_eq!(udec, 0);
++
++        let mut idec = 0i64;
++        assert_eq!(
++            unsafe { kstrtodec64(cstr(b"-3.141592\0"), 4, &mut idec) },
++            0
++        );
++        assert_eq!(idec, -31415);
++    }
++}
+diff -ruN --no-dereference a/rust/bindings/bindings_helper.h b/rust/bindings/bindings_helper.h
+--- a/rust/bindings/bindings_helper.h	2026-12-04 19:02:02.600627037 +0000
++++ b/rust/bindings/bindings_helper.h	2026-12-04 19:30:43.174054884 +0000
+@@ -108,6 +108,8 @@
+ #include <linux/regulator/consumer.h>
+ #include <linux/sched.h>
+ #include <linux/security.h>
++#include <linux/kstrtox.h>
++#include "../../lib/kstrtox.h"
+ #include <linux/sort.h>
+ #include <linux/string.h>
+ #include <linux/serdev.h>
