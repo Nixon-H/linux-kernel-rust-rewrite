@@ -1,0 +1,98 @@
+{
+  "environment": "QEMU KVM, x86-64, 1 vCPU, 256 MiB, Linux 7.3.7 tiny KUnit config, host CPU 11th Gen Intel i5-11260H",
+  "note": "three alternating boots per implementation; throughput in MB/s at len=16384; smoke comparison only, not a production benchmark",
+  "runs": {
+    "c": {
+      "crc8_msb_benchmark": {
+        "values": [
+          422,
+          372,
+          434
+        ],
+        "median": 422,
+        "min": 372,
+        "max": 434,
+        "crc_suite_pass20_all_runs": true
+      },
+      "crc8_lsb_benchmark": {
+        "values": [
+          421,
+          415,
+          399
+        ],
+        "median": 415,
+        "min": 399,
+        "max": 421,
+        "crc_suite_pass20_all_runs": true
+      },
+      "crc7_be_benchmark": {
+        "values": [
+          398,
+          413,
+          406
+        ],
+        "median": 406,
+        "min": 398,
+        "max": 413,
+        "crc_suite_pass20_all_runs": true
+      },
+      "crc16_benchmark": {
+        "values": [
+          368,
+          385,
+          376
+        ],
+        "median": 376,
+        "min": 368,
+        "max": 385,
+        "crc_suite_pass20_all_runs": true
+      }
+    },
+    "rust": {
+      "crc8_msb_benchmark": {
+        "values": [
+          496,
+          481,
+          485
+        ],
+        "median": 485,
+        "min": 481,
+        "max": 496,
+        "crc_suite_pass20_all_runs": true
+      },
+      "crc8_lsb_benchmark": {
+        "values": [
+          494,
+          472,
+          478
+        ],
+        "median": 478,
+        "min": 472,
+        "max": 494,
+        "crc_suite_pass20_all_runs": true
+      },
+      "crc7_be_benchmark": {
+        "values": [
+          461,
+          487,
+          500
+        ],
+        "median": 487,
+        "min": 461,
+        "max": 500,
+        "crc_suite_pass20_all_runs": true
+      },
+      "crc16_benchmark": {
+        "values": [
+          351,
+          368,
+          371
+        ],
+        "median": 368,
+        "min": 351,
+        "max": 371,
+        "crc_suite_pass20_all_runs": true
+      }
+    }
+  }
+}

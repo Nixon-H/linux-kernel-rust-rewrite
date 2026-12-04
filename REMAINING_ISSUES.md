@@ -25,9 +25,16 @@ A complete Linux rewrite and remediation programme is a multi-year operating-sys
 
 ## 2026-12-04 checkpoint additions
 
-- 65,939 upstream C/header/assembly implementation files still have no project Rust implementation.
+- 65,937 upstream C/header/assembly implementation files still have no project Rust implementation.
 - CRC8 is verified only in a tiny x86-64 KUnit configuration; module mode, other architectures, broader configurations, and production workloads remain untested.
 - The CRC benchmark harness zero-time division is locally fixed and verified, but it has not been upstreamed or compared against upstream mainline.
 - No CVE or syzbot security defect has been reproduced and fixed by this project yet.
 - Devin cloud agents remain unavailable because the organization is out of quota.
 - Disk space remains severely constrained (about 4.7 GiB free during the first build).
+
+## 2026-12-04 CRC-family checkpoint additions
+
+- CRC7/CRC8/CRC16 verification remains limited to built-in x86-64 tiny KUnit kernels under QEMU/KVM.
+- CRC16 median throughput was slightly lower in Rust but with nearby/overlapping ranges; stronger controlled measurements are needed before any regression conclusion.
+- Module-mode linking and non-x86 builds remain untested for all CRC migrations.
+- 65,937 C/header/assembly implementation files remain unstarted.

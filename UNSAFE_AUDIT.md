@@ -19,3 +19,7 @@ No upstream unsafe block has yet been semantically audited. The next tooling mil
 ## 2026-12-04 CRC8 FFI boundary
 
 `kernel-rust/lib/crc/crc8.c.rs` contains three exported C ABI functions. Unsafe operations are limited to constructing Rust slice/array references from raw C pointers. The safety comments document the historical kernel contract: tables must be valid initialized or writable 256-byte regions as appropriate, data must be valid for the supplied length, and a null data pointer is accepted only for zero length. Table generation and checksum logic itself is safe Rust. This audit applies only to the current CRC8 implementation and does not certify any other subsystem.
+
+## 2026-12-04 CRC7/CRC16 FFI boundaries
+
+`kernel-rust/lib/crc/crc7.c.rs` and `kernel-rust/lib/crc/crc16.c.rs` each expose one legacy C ABI function. Unsafe code is limited to constructing a byte slice from the caller-provided raw pointer and length. The checksum loops and lookup-table generation are safe Rust. Safety comments record the inherited C contract: nonzero-length buffers must be readable and stable for the call; null is accepted only for zero length. Rustfmt verification passed for all three current CRC migration files. No broader unsafe audit conclusion is implied.

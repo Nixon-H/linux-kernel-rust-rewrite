@@ -1,0 +1,348 @@
+diff --git a/lib/crc/.kunitconfig b/lib/crc/.kunitconfig
+index b06419b..83ed884 100644
+--- a/lib/crc/.kunitconfig
++++ b/lib/crc/.kunitconfig
+@@ -1,5 +1,7 @@
+ CONFIG_KUNIT=y
+ CONFIG_RUST=y
++CONFIG_CRC7_RUST=y
+ CONFIG_CRC8_RUST=y
++CONFIG_CRC16_RUST=y
+ CONFIG_CRC_ENABLE_ALL_FOR_KUNIT=y
+ CONFIG_CRC_KUNIT_TEST=y
+diff --git a/lib/crc/Kconfig b/lib/crc/Kconfig
+index ecb401d..55829ce 100644
+--- a/lib/crc/Kconfig
++++ b/lib/crc/Kconfig
+@@ -14,6 +14,17 @@ config CRC7
+ 	  The CRC7 library functions.  Select this if your module uses any of
+ 	  the functions from <linux/crc7.h>.
+ 
++config CRC7_RUST
++	bool "Use the Rust implementation of CRC7"
++	depends on RUST
++	default y
++	help
++	  Implement the CRC7 library function in Rust while preserving the
++	  existing C ABI. When Rust support is unavailable, the C implementation
++	  remains the fallback.
++
++	  If unsure, say Y when Rust kernel support is enabled.
++
+ config CRC8
+ 	tristate
+ 	help
+@@ -31,6 +42,17 @@ config CRC8_RUST
+ 
+ 	  If unsure, say Y when Rust kernel support is enabled.
+ 
++config CRC16_RUST
++	bool "Use the Rust implementation of CRC16"
++	depends on RUST
++	default y
++	help
++	  Implement the CRC16 library function in Rust while preserving the
++	  existing C ABI. When Rust support is unavailable, the C implementation
++	  remains the fallback.
++
++	  If unsure, say Y when Rust kernel support is enabled.
++
+ config CRC16
+ 	tristate
+ 	help
+diff --git a/lib/crc/Makefile b/lib/crc/Makefile
+index 31a65c5..1154d4a 100644
+--- a/lib/crc/Makefile
++++ b/lib/crc/Makefile
+@@ -4,12 +4,20 @@
+ 
+ obj-$(CONFIG_CRC4) += crc4.o
+ obj-$(CONFIG_CRC7) += crc7.o
++crc7-y := crc7_c.o
++ifdef CONFIG_CRC7_RUST
++crc7-y := crc7_rust.o
++endif
+ obj-$(CONFIG_CRC8) += crc8.o
+ crc8-y := crc8_c.o
+ ifdef CONFIG_CRC8_RUST
+ crc8-y := crc8_rust.o
+ endif
+ obj-$(CONFIG_CRC16) += crc16.o
++crc16-y := crc16_c.o
++ifdef CONFIG_CRC16_RUST
++crc16-y := crc16_rust.o
++endif
+ obj-$(CONFIG_CRC_CCITT) += crc-ccitt.o
+ obj-$(CONFIG_CRC_ITU_T) += crc-itu-t.o
+ 
+diff --git a/lib/crc/crc16.c b/lib/crc/crc16_c.c
+similarity index 100%
+rename from lib/crc/crc16.c
+rename to lib/crc/crc16_c.c
+diff --git a/lib/crc/crc16_rust.rs b/lib/crc/crc16_rust.rs
+new file mode 100644
+index 0000000..d14191e
+--- /dev/null
++++ b/lib/crc/crc16_rust.rs
+@@ -0,0 +1,119 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++//! Rust implementation of the kernel CRC16 library function.
++//!
++//! The polynomial and byte ordering match the historical CRC-16 implementation in
++//! `lib/crc/crc16.c`: reflected polynomial 0xa001 corresponding to the normal polynomial
++//! 0x8005. The lookup table is generated at compile time and the checksum loop is safe Rust.
++//! Unsafe code is confined to the raw-pointer FFI boundary required by existing C callers.
++
++use kernel::prelude::*;
++
++const CRC16_TABLE_SIZE: usize = 256;
++const CRC16_REFLECTED_POLYNOMIAL: u16 = 0xa001;
++
++type Crc16Table = [u16; CRC16_TABLE_SIZE];
++
++const fn generate_crc16_table() -> Crc16Table {
++    let mut table = [0u16; CRC16_TABLE_SIZE];
++    let mut i = 0;
++    while i < CRC16_TABLE_SIZE {
++        let mut crc = i as u16;
++        let mut bit = 0;
++        while bit < 8 {
++            crc = if crc & 1 != 0 {
++                (crc >> 1) ^ CRC16_REFLECTED_POLYNOMIAL
++            } else {
++                crc >> 1
++            };
++            bit += 1;
++        }
++        table[i] = crc;
++        i += 1;
++    }
++    table
++}
++
++static CRC16_TABLE: Crc16Table = generate_crc16_table();
++
++fn crc16_impl(mut crc: u16, data: &[u8]) -> u16 {
++    for byte in data {
++        crc = (crc >> 8) ^ CRC16_TABLE[((crc & 0xff) as u8 ^ byte) as usize];
++    }
++    crc
++}
++
++/// Compute or continue a CRC16 over `p`.
++///
++/// # Safety
++///
++/// `p` must be valid for reading `len` bytes, except that it may be null when `len` is zero. The
++/// memory must remain valid and must not be mutated for the duration of the call. This is the Rust
++/// encoding of the historical C pointer/length contract.
++#[export]
++pub unsafe extern "C" fn crc16(crc: u16, p: *const u8, len: usize) -> u16 {
++    let data = if len == 0 {
++        &[]
++    } else {
++        // SAFETY: The caller guarantees that `p` is valid for reading `len` bytes and that the
++        // memory is not mutated during this call. Zero-length buffers are handled above so a null
++        // pointer is never used to construct a slice.
++        unsafe { core::slice::from_raw_parts(p, len) }
++    };
++    crc16_impl(crc, data)
++}
++
++struct Crc16Module;
++
++impl kernel::Module for Crc16Module {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: Crc16Module,
++    name: "crc16",
++    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
++    description: "CRC16 calculations implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(crc16_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn table_matches_linux_reference_entries() {
++        assert_eq!(CRC16_TABLE[0], 0x0000);
++        assert_eq!(CRC16_TABLE[1], 0xc0c1);
++        assert_eq!(CRC16_TABLE[2], 0xc181);
++        assert_eq!(CRC16_TABLE[255], 0x4040);
++    }
++
++    #[test]
++    fn matches_reference_vectors() {
++        assert_eq!(crc16_impl(0, b"123456789"), 0xbb3d);
++        assert_eq!(crc16_impl(0xffff, b"123456789"), 0x4b37);
++        assert_eq!(crc16_impl(0, b"a"), 0xe8c1);
++        assert_eq!(crc16_impl(0, &[]), 0);
++    }
++
++    #[test]
++    fn crc_is_incremental() {
++        let input = b"123456789";
++        let whole = crc16_impl(0, input);
++        let first = crc16_impl(0, &input[..4]);
++        let incremental = crc16_impl(first, &input[4..]);
++        assert_eq!(whole, incremental);
++    }
++
++    #[test]
++    fn ffi_accepts_null_data_for_zero_length() {
++        // SAFETY: The data pointer is null, which is permitted by the FFI contract only because
++        // the length is zero.
++        let result = unsafe { crc16(0x5555, core::ptr::null(), 0) };
++        assert_eq!(result, 0x5555);
++    }
++}
+diff --git a/lib/crc/crc7.c b/lib/crc/crc7_c.c
+similarity index 100%
+rename from lib/crc/crc7.c
+rename to lib/crc/crc7_c.c
+diff --git a/lib/crc/crc7_rust.rs b/lib/crc/crc7_rust.rs
+new file mode 100644
+index 0000000..391a9bd
+--- /dev/null
++++ b/lib/crc/crc7_rust.rs
+@@ -0,0 +1,118 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++//! Rust implementation of the kernel CRC7 library function.
++//!
++//! The externally visible C ABI is preserved while the lookup table is generated at compile time
++//! and the checksum loop is implemented in safe Rust. Unsafe code is confined to the raw-pointer
++//! FFI boundary required by existing C callers.
++
++use kernel::prelude::*;
++
++const CRC7_TABLE_SIZE: usize = 256;
++const CRC7_BE_POLYNOMIAL_LEFT_ALIGNED: u8 = 0x12;
++
++type Crc7Table = [u8; CRC7_TABLE_SIZE];
++
++const fn generate_crc7_be_table() -> Crc7Table {
++    let mut table = [0u8; CRC7_TABLE_SIZE];
++    let mut i = 0;
++    while i < CRC7_TABLE_SIZE {
++        let mut crc = i as u8;
++        let mut bit = 0;
++        while bit < 8 {
++            crc = if crc & 0x80 != 0 {
++                (crc << 1) ^ CRC7_BE_POLYNOMIAL_LEFT_ALIGNED
++            } else {
++                crc << 1
++            };
++            bit += 1;
++        }
++        table[i] = crc;
++        i += 1;
++    }
++    table
++}
++
++static CRC7_BE_SYNDROME_TABLE: Crc7Table = generate_crc7_be_table();
++
++fn crc7_be_impl(mut crc: u8, data: &[u8]) -> u8 {
++    for byte in data {
++        crc = CRC7_BE_SYNDROME_TABLE[(crc ^ byte) as usize];
++    }
++    crc
++}
++
++/// Update the CRC7 for a data buffer.
++///
++/// # Safety
++///
++/// `buffer` must be valid for reading `len` bytes, except that it may be null when `len` is zero.
++/// The memory must remain valid and must not be mutated for the duration of the call. This is the
++/// Rust encoding of the historical C pointer/length contract.
++#[export]
++pub unsafe extern "C" fn crc7_be(crc: u8, buffer: *const u8, len: usize) -> u8 {
++    let data = if len == 0 {
++        &[]
++    } else {
++        // SAFETY: The caller guarantees that `buffer` is valid for reading `len` bytes and that
++        // the memory is not mutated during this call. Zero-length buffers are handled above so a
++        // null pointer is never used to construct a slice.
++        unsafe { core::slice::from_raw_parts(buffer, len) }
++    };
++    crc7_be_impl(crc, data)
++}
++
++struct Crc7Module;
++
++impl kernel::Module for Crc7Module {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: Crc7Module,
++    name: "crc7",
++    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
++    description: "CRC7 calculations implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(crc7_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn table_matches_linux_reference_entries() {
++        assert_eq!(CRC7_BE_SYNDROME_TABLE[0], 0x00);
++        assert_eq!(CRC7_BE_SYNDROME_TABLE[1], 0x12);
++        assert_eq!(CRC7_BE_SYNDROME_TABLE[2], 0x24);
++        assert_eq!(CRC7_BE_SYNDROME_TABLE[255], 0xf2);
++    }
++
++    #[test]
++    fn matches_reference_vectors() {
++        assert_eq!(crc7_be_impl(0, b"123456789"), 0xea);
++        assert_eq!(crc7_be_impl(0xff, b"123456789"), 0xda);
++        assert_eq!(crc7_be_impl(0, b"a"), 0xbe);
++        assert_eq!(crc7_be_impl(0, &[]), 0);
++    }
++
++    #[test]
++    fn crc_is_incremental() {
++        let input = b"123456789";
++        let whole = crc7_be_impl(0, input);
++        let first = crc7_be_impl(0, &input[..4]);
++        let incremental = crc7_be_impl(first, &input[4..]);
++        assert_eq!(whole, incremental);
++    }
++
++    #[test]
++    fn ffi_accepts_null_data_for_zero_length() {
++        // SAFETY: The data pointer is null, which is permitted by the FFI contract only because
++        // the length is zero.
++        let result = unsafe { crc7_be(0x55, core::ptr::null(), 0) };
++        assert_eq!(result, 0x55);
++    }
++}
+diff --git a/rust/bindings/bindings_helper.h b/rust/bindings/bindings_helper.h
+index c739e50..7825db2 100644
+--- a/rust/bindings/bindings_helper.h
++++ b/rust/bindings/bindings_helper.h
+@@ -49,7 +49,9 @@
+ #include <linux/cpu.h>
+ #include <linux/cpufreq.h>
+ #include <linux/cpumask.h>
++#include <linux/crc7.h>
+ #include <linux/crc8.h>
++#include <linux/crc16.h>
+ #include <linux/cred.h>
+ #include <linux/debugfs.h>
+ #include <linux/device/faux.h>

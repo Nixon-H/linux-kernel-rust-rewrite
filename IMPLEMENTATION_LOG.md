@@ -29,3 +29,14 @@ No upstream kernel component is claimed migrated in this checkpoint.
 - Added a zero-elapsed-time guard in `lib/crc/tests/crc_kunit.c`; rebuilt and reran QEMU. Result: CRC suite `pass:20 fail:0 skip:0 total:20` and no divide error.
 - Generated a one-to-one upstream-file-to-Rust-target inventory covering 96,094 files. This inventory assigns target names only; it is not implementation evidence.
 - Cloud-agent parallelism remains blocked by Devin `out_of_quota`.
+
+## 2026-12-04 — CRC7/CRC16 expansion and repeated C/Rust comparison
+
+- Implemented `lib/crc/crc7.c` in Rust at `kernel-rust/lib/crc/crc7.c.rs` with compile-time generated lookup table, safe checksum logic, and documented unsafe FFI boundary.
+- Implemented `lib/crc/crc16.c` in Rust at `kernel-rust/lib/crc/crc16.c.rs` using the same evidence-first integration pattern.
+- Added Kbuild/Kconfig selection and Rust bindings prototypes. Initial compile failure occurred because `#[export]` requires visible C prototypes; fixed by adding `linux/crc7.h` and `linux/crc16.h` to `rust/bindings/bindings_helper.h`.
+- Built the kernel successfully with `RUSTC lib/crc/crc7_rust.o` and `RUSTC lib/crc/crc16_rust.o`; final `vmlinux` exports `crc7_be`, `crc8`, and `crc16`.
+- KVM-backed QEMU/KUnit: each Rust suite passed 4/4, C ABI correctness tests passed, and the CRC suite passed 20/20.
+- Ran three alternating C/Rust boots each. All six runs passed 20/20. Median 16-KiB throughput: CRC8 MSB C 422 vs Rust 485 MB/s; CRC8 LSB C 415 vs Rust 478; CRC7 C 406 vs Rust 487; CRC16 C 376 vs Rust 368. Treat as smoke evidence only.
+- Generated and validated `kernel-integration/linux-7.3.7/0002-crc7-crc16-rust.patch`; the series applies cleanly and reconstructs byte-identical integration files.
+- Updated the upstream file inventory: 3 files are verified within the recorded scope, 65,937 C/header/assembly implementation files remain `NOT_STARTED`.

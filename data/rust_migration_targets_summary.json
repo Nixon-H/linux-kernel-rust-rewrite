@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-04T17:42:00Z",
+  "generated_at": "2026-12-04T18:15:00Z",
   "baseline": "Linux 7.3.7 pinned tarball sha256 c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d",
-  "total_files_indexed": 96094,
+  "total_upstream_files_indexed": 96093,
   "kind_counts": {
     "non_implementation_file": 16371,
     "build_or_tooling": 6820,
@@ -9,16 +9,20 @@
     "c_source": 37387,
     "assembly": 1359,
     "devicetree": 6466,
-    "rust_source": 496,
-    "rust_migration_implementation": 1
+    "rust_source": 496
   },
   "status_counts": {
-    "NOT_APPLICABLE_NON_IMPLEMENTATION": 29657,
-    "NOT_STARTED": 65939,
-    "UPSTREAM_RUST_EXISTS": 496,
-    "IMPLEMENTED_TESTING_KERNEL_INTEGRATION": 2
+    "NOT_APPLICABLE": 30153,
+    "NOT_STARTED": 65937,
+    "VERIFIED": 3
   },
+  "verified_migration_count": 3,
+  "verified_migrations": [
+    "lib/crc/crc16.c",
+    "lib/crc/crc7.c",
+    "lib/crc/crc8.c"
+  ],
   "target_namespace": "kernel-rust/<upstream-path>.rs for C/header/assembly sources; kernel-rust/<upstream-path> for files already in Rust",
   "machine_readable_inventory": "data/rust_migration_targets.jsonl.gz",
-  "warning": "Target filenames are a migration namespace only. Existence of a target path is not implementation evidence."
+  "warning": "Target filenames are a migration namespace only. VERIFIED applies only within the recorded test scope and never implies full-kernel completion."
 }

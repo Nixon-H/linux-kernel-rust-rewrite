@@ -45,4 +45,8 @@ Unsafe token occurrences in Rust files: 4397
 
 ## 2026-12-04 file-target inventory update
 
-The machine-readable target inventory now covers 96,094 files in Linux 7.3.7. It records 37,387 C sources, 27,194 C headers, 1,359 assembly files, 496 upstream Rust files, and one project Rust migration implementation. 65,939 C/header/assembly implementation files remain `NOT_STARTED`. The only file presently verified as a genuine in-kernel project migration is `lib/crc/crc8.c` -> `kernel-rust/lib/crc/crc8.c.rs`, and that verification is limited to the x86-64 tiny KUnit configuration evidenced in `evidence/crc8/`.
+The machine-readable target inventory covers 96,093 upstream baseline files in Linux 7.3.7. It records 37,387 C sources, 27,194 C headers, 1,359 assembly files, and 496 upstream Rust files. Inventory rows are migration targets, not implementation claims.
+
+## 2026-12-04 CRC7/CRC16 verification update
+
+Three upstream leaf-library files now have genuine in-kernel Rust counterparts verified in the narrow recorded scope: `lib/crc/crc7.c`, `lib/crc/crc8.c`, and `lib/crc/crc16.c`. The corrected upstream inventory contains 96,093 baseline files. 65,937 C/header/assembly implementation files remain `NOT_STARTED`; 496 upstream Rust files are marked `UPSTREAM_RUST_EXISTS_UNAUDITED`/`NOT_APPLICABLE` for project migration purposes. No subsystem beyond these CRC leaf libraries is claimed migrated.
