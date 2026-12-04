@@ -1,0 +1,1 @@
+bitrev module ABI correction: composite Kbuild object preserves upstream bitrev.o/bitrev.ko naming while implementation remains bitrev_rust.rs. Warning-free build #43; bitrev KUnit 3/3 in regression boot; exact reconstruction. Built-in x86-64 validation only; modular consumer configuration not yet runtime-validated.

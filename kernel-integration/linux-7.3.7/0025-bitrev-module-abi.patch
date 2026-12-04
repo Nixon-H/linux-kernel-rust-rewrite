@@ -1,0 +1,13 @@
+diff -ruN a/lib/Makefile b/lib/Makefile
+--- a/lib/Makefile	2026-12-04 22:27:48.913716569 +0000
++++ b/lib/Makefile	2026-12-04 22:29:14.229964422 +0000
+@@ -150,7 +150,8 @@
+ obj-$(CONFIG_LIST_HARDENED) += list_debug.o
+ obj-$(CONFIG_DEBUG_OBJECTS) += debugobjects.o
+ 
+-obj-$(CONFIG_GENERIC_BITREVERSE) += bitrev_rust.o
++obj-$(CONFIG_GENERIC_BITREVERSE) += bitrev.o
++bitrev-y := bitrev_rust.o
+ obj-$(CONFIG_LINEAR_RANGES) += linear_ranges.o
+ obj-$(CONFIG_PACKING)	+= packing.o
+ obj-$(CONFIG_PACKING_KUNIT_TEST) += packing_test.o
