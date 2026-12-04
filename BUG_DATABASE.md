@@ -59,3 +59,7 @@ Project patch: `kernel-integration/fixes/0001-media-em28xx-null-media-device.pat
 Validation status: targeted positive/negative-control verification passed in QEMU. With the test-only allocation-failure fixture applied, the unpatched kernel oopsed in `__media_device_register` (`data/validation/em28xx/unpatched-positive-control.txt`), while the patched kernel completed repeated em28xx probe cycles without an oops (`data/validation/em28xx/patched-negative-control.txt`). The exact syzbot `nth=22` reproducer did **not** reproduce in this Linux 7.3.7/QEMU/raw-gadget environment, so exact reproduction remains inconclusive rather than falsely claimed.
 
 The ntfs and utf8 candidates remain artifact-collected/root-cause-not-established.
+
+## 2026-12-04 — ntfs proc-registration disposition
+
+`syzbot-d7aeb9ab7b1cc022914e` was reproduced in QEMU on Linux 7.3.7. Root cause: `ntfs_create_procdir()` ignores `proc_create_data()` failure, leaving `sbi->procdir` set even when `label` was not created; unmount then removes the missing entry. `kernel-integration/fixes/0002-ntfs3-proc-entry-creation-failure.patch` handles partial creation failure. Positive and patched negative controls are recorded under `data/validation/ntfs/`.

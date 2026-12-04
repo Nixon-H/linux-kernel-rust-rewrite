@@ -55,11 +55,24 @@
         "c_reproducer": "data/reproducibility/ntfs_put_super/repro.c",
         "kernel_config": "data/reproducibility/ntfs_put_super/kernel.config"
       },
-      "affected_baseline_assessment": "not-established",
-      "project_disposition": "artifacts-collected-root-cause-not-established",
+      "affected_baseline_assessment": "reproduced-in-linux-7.3.7-qemu",
+      "project_disposition": "fix-implemented-reproduction-verified",
       "regression_validation": {
-        "status": "not_started"
-      }
+        "status": "verified",
+        "positive_control": {
+          "status": "passed",
+          "evidence": "data/validation/ntfs/unpatched-positive-control.txt",
+          "result": "unpatched kernel emitted remove_proc_entry warnings for missing label in ntfs_put_super; runner rc=10"
+        },
+        "patched_negative_control": {
+          "status": "passed",
+          "evidence": "data/validation/ntfs/patched-negative-control.txt",
+          "result": "patched kernel completed fail-nth sweep through end of allocation chain without warning; runner rc=0"
+        },
+        "runner": "scripts/run_qemu_ntfs_repro.sh"
+      },
+      "root_cause": "ntfs_create_procdir() ignores failure of proc_create_data() for volinfo/label. failslab injection can prevent label creation while sbi->procdir is still set; ntfs_remove_procdir() then removes a non-existent label entry and triggers the remove_proc_entry warning.",
+      "fix_patch": "kernel-integration/fixes/0002-ntfs3-proc-entry-creation-failure.patch"
     },
     {
       "id": "syzbot-68178aa1e39c8606392e",

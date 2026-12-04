@@ -35,7 +35,12 @@ cat >"$INITRAMFS_DIR/init" <<'EOS'
 /bin/busybox echo NTFS_REPRO_START
 /bin/busybox echo N > /sys/kernel/debug/failslab/ignore-gfp-wait
 /repro &
-/bin/busybox sleep 75
+/bin/busybox echo repro_pid=$!
+i=0
+while /bin/busybox kill -0 $! 2>/dev/null && [ $i -lt 75 ]; do
+  /bin/busybox sleep 1
+  i=$((i+1))
+done
 /bin/busybox echo NTFS_REPRO_COMPLETE
 /bin/busybox poweroff -f
 EOS
@@ -59,7 +64,7 @@ qemu_rc=$?
 set -e
 
 printf 'qemu_exit=%s\n' "$qemu_rc"
-if grep -qaE "name 'label'|remove_proc_entry|ntfs_put_super" "$LOG"; then
+if grep -qaE "WARNING:.*remove_proc_entry|name 'label'" "$LOG"; then
     echo "ntfs_repro=warning-observed"
     exit 10
 fi

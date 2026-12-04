@@ -49,3 +49,9 @@ This checkpoint validates the CRC8 integration pattern in the target environment
 - Positive control evidence: unpatched forced-failure kernel produced an oops in `__media_device_register` from `em28xx_usb_probe`; runner result `rc=10` (`data/validation/em28xx/unpatched-positive-control.txt`).
 - Negative control evidence: patched forced-failure kernel completed repeated em28xx probe cycles without an oops; runner result `rc=0` (`data/validation/em28xx/patched-negative-control.txt`).
 - Exact syzbot `nth=22` reproduction remains inconclusive in this environment and is not claimed as reproduced.
+
+## 2026-12-04 — NTFS proc-registration reproduction and fix validation
+
+- Reproduced the ntfs `remove_proc_entry`/`name 'label'` warning in QEMU on unpatched Linux 7.3.7 using the collected fail-nth reproducer (`data/validation/ntfs/unpatched-positive-control.txt`).
+- Implemented `kernel-integration/fixes/0002-ntfs3-proc-entry-creation-failure.patch`, treating proc entries as optional but all-or-nothing and cleaning up partial creation failure.
+- Patched validation completed the full fail-nth sweep with no warning (`data/validation/ntfs/patched-negative-control.txt`).
