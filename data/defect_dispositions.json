@@ -334,6 +334,44 @@
         "The control uses the exact public reproducer image but validates rejection at the first rmdir rather than completion of directory removal.",
         "A full JFS fsck/xfstests regression suite has not been run."
       ]
+    },
+    {
+      "id": "syzbot-daa4cd155cd8696efe4f",
+      "title": "WARNING in iomap_release_folio",
+      "source": "syzbot",
+      "url": "https://syzkaller.appspot.com/bug?extid=daa4cd155cd8696efe4f",
+      "category": "kernel-warning",
+      "artifacts": {
+        "crash_report": "data/reproducibility/iomap_release_folio/crash.txt",
+        "c_reproducer": "data/reproducibility/iomap_release_folio/repro.c",
+        "kernel_config": "data/reproducibility/iomap_release_folio/kernel.config",
+        "positive_control": "data/validation/iomap/unpatched-positive-control.txt",
+        "patched_negative_control": "data/validation/iomap/patched-negative-control.txt",
+        "patched_negative_control_repeat_2": "data/validation/iomap/patched-negative-control-2.txt",
+        "patched_negative_control_repeat_3": "data/validation/iomap/patched-negative-control-3.txt"
+      },
+      "reproduction": {
+        "status": "reproduced-positive-control",
+        "environment": "QEMU x86_64, Linux 7.3.7 build #50 with NTFS3 and loop built in; exact public C reproducer racing PROT_NONE changes with sub-folio buffered writes, reads, fadvise(DONTNEED), and truncation",
+        "result": "unpatched kernel emitted WARNING: ifs_is_fully_uptodate(folio, ifs) != folio_test_uptodate(folio) in ifs_free(), called from iomap_release_folio(); the race loop completed 1304 iterations with 541 race faults"
+      },
+      "root_cause": "NTFS cluster size in the reproducer is smaller than the 4096-byte folio, so iomap allocates per-block folio state. A partial/faulting sub-folio write can leave only some blocks marked uptodate without setting the folio-wide uptodate flag. ntfs_read_folio() handles reads at or beyond ni->i_valid by zeroing the whole folio and calling folio_mark_uptodate() directly. That sets the folio-wide flag without updating the iomap per-block bitmap. When fadvise(DONTNEED) releases the folio, ifs_free() observes the inconsistent states and warns.",
+      "fix": {
+        "patch": "kernel-integration/fixes/0010-ntfs3-read-folio-iomap-uptodate.patch",
+        "mechanism": "Use iomap_folio_mark_uptodate(folio) in the beyond-valid ntfs_read_folio() fast path so the per-block iomap bitmap and folio-wide uptodate flag are updated coherently."
+      },
+      "project_disposition": "fix-implemented-reproduction-verified",
+      "regression_validation": {
+        "status": "qemu-negative-control-passed-three-runs",
+        "kernel": "Linux 7.3.7 build #51 with patch applied",
+        "result": "three repetitions of the same race reproducer completed with no ifs_free/iomap warning; iterations/race faults were 1141/515, 1168/566, and 1383/591"
+      },
+      "limitations": [
+        "The fix is project-authored and has no upstream review/submission.",
+        "The race is timing-dependent; negative controls are strong evidence but not a formal proof.",
+        "Compressed NTFS read paths and broader NTFS3 xfstests coverage were not validated.",
+        "The positive-control kernel also contained unrelated project fixes 0008/0009, which do not affect NTFS3/iomap state."
+      ]
     }
   ]
 }

@@ -188,3 +188,9 @@ This satisfies the no-C-fallback requirement for migrated routines, but it remai
 - Reproduced `syzbot-9c3df8acb6283d0cf12d` in QEMU with the exact public C reproducer: unpatched Linux 7.3.7 emitted the `drop_nlink()` warning from `jfs_rmdir()`.
 - Established the root cause as an on-disk parent directory link count inconsistent with existing subdirectory entries.
 - Added `kernel-integration/fixes/0009-jfs-rmdir-validate-parent-nlink.patch`; patched build #50 rejected the corrupt operation with `EIO` before mutation and completed without the warning.
+
+## 2026-12-04 — NTFS3/iomap folio-state reproduction/fix validation
+
+- Reproduced `syzbot-daa4cd155cd8696efe4f` in QEMU with the exact public race reproducer: unpatched Linux 7.3.7 emitted the `ifs_free()` folio-uptodate-state warning from `iomap_release_folio()`.
+- Established the root cause as `ntfs_read_folio()` using `folio_mark_uptodate()` directly in its beyond-valid fast path, bypassing iomap per-block state.
+- Added `kernel-integration/fixes/0010-ntfs3-read-folio-iomap-uptodate.patch`; patched build #51 passed three negative-control QEMU repetitions with 1141/515, 1168/566, and 1383/591 iterations/race faults and no warning.

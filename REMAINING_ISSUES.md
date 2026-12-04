@@ -27,3 +27,6 @@ The QEMU positive control reproduces the lockdep lock-order warning for `syzbot-
 
 ### JFS rmdir validation limitation
 The `jfs_rmdir` positive/negative controls validate the corrupted-link-count reproducer only. The project-authored validation fix has no upstream review, and broader JFS xfstests/fsck regression coverage remains outstanding.
+
+### NTFS3/iomap validation limitation
+The `iomap_release_folio` fix is validated only through the targeted timing-dependent race reproducer. It lacks upstream review, compressed-NTFS validation, and broader xfstests coverage; negative control repetition reduces but does not eliminate race nondeterminism.

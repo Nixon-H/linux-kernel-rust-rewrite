@@ -527,6 +527,48 @@ ANNOTATIONS = {
         "outstanding": "Does not include fsck or xfstests validation.",
         "next_action": "Preserve as negative control and broaden JFS regression coverage.",
     },
+    "kernel-integration/fixes/0010-ntfs3-read-folio-iomap-uptodate.patch": {
+        "status": "VERIFIED",
+        "evidence": "Unpatched QEMU build #50 reproduced the ifs_free/iomap_release_folio warning; patched build #51 passed three negative-control race runs with hundreds of race faults each and no warning.",
+        "outstanding": "Project-authored fix lacks upstream review/submission, compressed-NTFS validation, and broader xfstests coverage; race nondeterminism remains a limitation.",
+        "next_action": "Seek upstream review and broaden NTFS3/iomap regression coverage.",
+    },
+    "scripts/run_qemu_iomap_repro.sh": {
+        "status": "VERIFIED",
+        "evidence": "Compiled and booted the exact public race reproducer; classified the unpatched warning-observed run and three patched no-warning-observed runs.",
+        "outstanding": "Targeted timing-dependent control only, not a general NTFS3 or iomap test suite.",
+        "next_action": "Preserve as regression control and integrate repeatable filesystem validation.",
+    },
+    "data/reproducibility/iomap_release_folio/repro.c": {
+        "status": "VERIFIED",
+        "evidence": "Compiled statically and reproduced the ifs_free warning on the unpatched kernel; patched repetitions continued to exercise hundreds of race faults without warning.",
+        "outstanding": "Exercises one NTFS cluster-size/race shape only.",
+        "next_action": "Preserve with positive and repeated negative controls.",
+    },
+    "data/validation/iomap/unpatched-positive-control.txt": {
+        "status": "VERIFIED",
+        "evidence": "Records WARNING in ifs_free called from iomap_release_folio on the unpatched kernel during the exact public NTFS3 race reproducer.",
+        "outstanding": "Positive-control kernel contained unrelated project fixes 0008/0009, though they do not affect NTFS3/iomap state.",
+        "next_action": "Preserve as positive control.",
+    },
+    "data/validation/iomap/patched-negative-control.txt": {
+        "status": "VERIFIED",
+        "evidence": "Records patched build #51 completing 1141 iterations with 515 race faults and no ifs_free/iomap warning.",
+        "outstanding": "Single-run evidence is supplemented by two repeat controls but remains timing-dependent.",
+        "next_action": "Preserve with repeat negative controls.",
+    },
+    "data/validation/iomap/patched-negative-control-2.txt": {
+        "status": "VERIFIED",
+        "evidence": "Records patched build #51 completing 1168 iterations with 566 race faults and no ifs_free/iomap warning.",
+        "outstanding": "Timing-dependent targeted control only.",
+        "next_action": "Preserve with the other negative controls.",
+    },
+    "data/validation/iomap/patched-negative-control-3.txt": {
+        "status": "VERIFIED",
+        "evidence": "Records patched build #51 completing 1383 iterations with 591 race faults and no ifs_free/iomap warning.",
+        "outstanding": "Timing-dependent targeted control only.",
+        "next_action": "Preserve with the other negative controls.",
+    },
 }
 
 DATA_GENERATED_VERIFIED = {
