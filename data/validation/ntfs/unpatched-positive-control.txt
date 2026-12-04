@@ -1,0 +1,17 @@
+command: REPRO_CONFIG=1 scripts/build_kernel.sh && scripts/run_qemu_ntfs_repro.sh .cache/kernel-build
+result: rc=10; qemu_exit=0; ntfs_repro=warning-observed
+note: unpatched Linux 7.3.7 with NTFS3_FS=y, BLK_DEV_LOOP=y, FAILSLAB fault injection; reproducer swept fail-nth.
+
+NTFS_REPRO_START
+[*] Starting reproducer for ntfs_put_super proc registration bug...
+[+] Baseline mount successful! In-memory NTFS structures are valid.
+[    3.516610] WARNING: fs/proc/generic.c:742 at remove_proc_entry+0x16a/0x200, CPU#0: repro/97
+[    3.524070] RIP: 0010:remove_proc_entry+0x16e/0x200
+[    3.527679]  ntfs_put_super+0x41/0x90
+[    3.546981] name 'label'
+[    3.546992] WARNING: fs/proc/generic.c:742 at remove_proc_entry+0x16a/0x200, CPU#1: repro/97
+[    3.557109] RIP: 0010:remove_proc_entry+0x16e/0x200
+[    3.560368]  ntfs_put_super+0x2e/0x90
+[*] Reached end of allocation chain at nth=143 (rem=20).
+[+] Reproducer completed successfully.
+NTFS_REPRO_COMPLETE
