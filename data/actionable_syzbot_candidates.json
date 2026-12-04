@@ -1,6 +1,25 @@
 {
-  "candidate_count": 13,
+  "candidate_count": 17,
   "candidates": [
+    {
+      "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=17576985580000",
+      "category": "deadlock",
+      "cause_commit": null,
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=15e47fed580000",
+      "first_crash": "2026-11-21T16:22:27.907233Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=4e8e6c1701ad8af2",
+      "kernel_source_commits": [
+        "a041bdbe1f3a8efa8a527a89c84d3771232b4942"
+      ],
+      "last_crash": "2026-11-24T11:35:10.050188Z",
+      "status": "upstream: reported C repro on 2026/11/24 11:36",
+      "subsystem": "kernel",
+      "syz_reproducer": null,
+      "title": "BUG: workqueue lockup in update_super_work",
+      "triage_priority": "high",
+      "url": "https://syzkaller.appspot.com/bug?extid=97fde463a8ffb9e839d2",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    },
     {
       "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=10946465580000",
       "category": "kernel_panic",
@@ -212,6 +231,31 @@
       "verification_state": "reported-open; not yet reproduced by this project"
     },
     {
+      "c_reproducer": null,
+      "category": "use_after_free",
+      "cause_commit": {
+        "date": "2026-05-19T10:07:59Z",
+        "hash": "288254383674be25b26cf137bc12bfe38fefbad6",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=288254383674be25b26cf137bc12bfe38fefbad6",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "media: em28xx: use v4l2_device release callback"
+      },
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1466c2bc580000",
+      "first_crash": "2026-11-21T04:13:18.211146Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=5c210800cfc8f61e",
+      "kernel_source_commits": [
+        "5f22fb20497f4983094131f00a734362300d22d2"
+      ],
+      "last_crash": "2026-11-21T04:13:18.254267Z",
+      "status": "upstream: reported syz repro on 2026/11/22 04:14",
+      "subsystem": "mm",
+      "syz_reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=171dbc03580000",
+      "title": "KASAN: slab-use-after-free Read in __media_entity_remove_links",
+      "triage_priority": "medium",
+      "url": "https://syzkaller.appspot.com/bug?extid=fb0d2df09b56117605fc",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    },
+    {
       "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=112662bd580000",
       "category": "uncategorised",
       "cause_commit": {
@@ -235,6 +279,26 @@
       "title": "WARNING in iomap_release_folio",
       "triage_priority": "medium",
       "url": "https://syzkaller.appspot.com/bug?extid=daa4cd155cd8696efe4f",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    },
+    {
+      "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=167624ff980000",
+      "category": "uncategorised",
+      "cause_commit": null,
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=126547be580000",
+      "first_crash": "2026-11-20T23:53:12.687648Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=d16c0eae9c338e3c",
+      "kernel_source_commits": [
+        "4843f6873f7c4835e62f2c73ba0fd538e57a2f22",
+        "d0f871bfb831705d9f55479f5b2b40f636ea7b16"
+      ],
+      "last_crash": "2026-11-23T03:30:18.792235Z",
+      "status": "upstream: reported C repro on 2026/11/21 23:53",
+      "subsystem": "unknown",
+      "syz_reproducer": null,
+      "title": "WARNING in jfs_rmdir (2)",
+      "triage_priority": "medium",
+      "url": "https://syzkaller.appspot.com/bug?extid=9c3df8acb6283d0cf12d",
       "verification_state": "reported-open; not yet reproduced by this project"
     },
     {
@@ -319,6 +383,32 @@
       "verification_state": "reported-open; not yet reproduced by this project"
     },
     {
+      "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=154e6b4d580000",
+      "category": "uncategorised",
+      "cause_commit": {
+        "date": "2015-01-23T10:00:07Z",
+        "hash": "9b1cc9f251affdd27f29fe46d0989ba76c33faf6",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=9b1cc9f251affdd27f29fe46d0989ba76c33faf6",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "dm cache: share cache-metadata object across inactive and active DM tables"
+      },
+      "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=16a308e9580000",
+      "first_crash": "2026-11-19T07:55:40.136054Z",
+      "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=1cf189394a856f11",
+      "kernel_source_commits": [
+        "4405c18c95d2d0f99f6c581ef0ee8591a1aa6ccd",
+        "8d7fe9885c62fc9a95bf55d9db244d9672a8aadc"
+      ],
+      "last_crash": "2026-11-24T04:32:09.68615Z",
+      "status": "upstream: reported C repro on 2026/11/23 14:51",
+      "subsystem": "kernel",
+      "syz_reproducer": null,
+      "title": "kernel BUG in lookup",
+      "triage_priority": "medium",
+      "url": "https://syzkaller.appspot.com/bug?extid=dbad68398c8646e5a382",
+      "verification_state": "reported-open; not yet reproduced by this project"
+    },
+    {
       "c_reproducer": null,
       "category": "memory_leak",
       "cause_commit": {
@@ -344,9 +434,9 @@
       "verification_state": "reported-open; not yet reproduced by this project"
     }
   ],
-  "generated_at": "2026-12-04T10:05:13.376899+00:00",
-  "input_complete": null,
-  "input_enriched_records": 30,
-  "input_rate_limited": null,
-  "input_requested_records": 1559
+  "generated_at": "2026-12-04T14:06:17.422087+00:00",
+  "input_complete": false,
+  "input_enriched_records": 40,
+  "input_rate_limited": false,
+  "input_requested_records": 80
 }

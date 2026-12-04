@@ -99,6 +99,7 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--delay", type=float, default=1.0, help="seconds between detail requests")
     parser.add_argument("--limit", type=int, default=0, help="debugging limit; zero means all records")
+    parser.add_argument("--max-new", type=int, default=0, help="maximum uncached detail requests; zero means no bound")
     args = parser.parse_args()
 
     source = json.loads(args.input.read_text())
@@ -111,10 +112,14 @@ def main() -> None:
     errors = 0
     rate_limited = False
 
+    new_requests = 0
     for index, bug in enumerate(bugs):
         if bug["url"] in cached:
             enriched.append(cached[bug["url"]])
             continue
+        if args.max_new and new_requests >= args.max_new:
+            break
+        new_requests += 1
         try:
             enriched.append(fetch_detail(bug))
         except urllib.error.HTTPError as error:
@@ -136,6 +141,7 @@ def main() -> None:
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "source": source.get("source_url"),
         "requested_records": len(bugs),
+        "new_detail_requests": new_requests,
         "enriched_records": sum(1 for record in enriched if "detail_error" not in record),
         "errors": errors,
         "rate_limited": rate_limited,

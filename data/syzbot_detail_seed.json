@@ -1506,6 +1506,121 @@
       "url": "https://syzkaller.appspot.com/bug?extid=d7aeb9ab7b1cc022914e"
     },
     {
+      "category": "data_race",
+      "cause_commit": null,
+      "crashes": [
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=17f6a153580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "b6a9fa34ce4187cb69d3c588a4bbffc31ce5db8f",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "KCSAN: data-race in bcmp / htab_lru_map_update_elem"
+        }
+      ],
+      "dashboard_id": "501df18de2f9f1827549970f78313bf028e7c8b6",
+      "dashboard_status": "upstream: reported on 2026/11/25 00:53",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6b0631a5.eee51036.26eb72.03da.GAE@google.com"
+      ],
+      "first_crash": "2026-11-24T00:52:48.776403Z",
+      "fix_commits": [],
+      "has_c_reproducer": false,
+      "has_syz_reproducer": false,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "b6a9fa34ce4187cb69d3c588a4bbffc31ce5db8f"
+      ],
+      "last_crash": "2026-11-24T00:52:48.81863Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "unknown",
+      "title": "KCSAN: data-race in bcmp / htab_lru_map_update_elem",
+      "triage_priority": "low",
+      "url": "https://syzkaller.appspot.com/bug?extid=542d2bc50fc9545a27d6"
+    },
+    {
+      "category": "use_after_free",
+      "cause_commit": {
+        "date": "2021-07-24T07:41:23Z",
+        "hash": "55cdd0af2bc5ffc92a2deb745627755aecd5db33",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git/commit/?id=55cdd0af2bc5ffc92a2deb745627755aecd5db33",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+        "title": "ext4: get discard out of jbd2 commit kthread contex"
+      },
+      "crashes": [
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=161712bc580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=d44b06612b68f56",
+          "kernel-source-commit": "8d7fe9885c62fc9a95bf55d9db244d9672a8aadc",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "title": "KASAN: slab-use-after-free Read in ext4_discard_work"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=13d681d9580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=e3d788a0111c0780",
+          "kernel-source-commit": "65e4fd942f72a9dba0e4e257290c4fa1aa756854",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "625aa117f7f2912f70c980e0bdcb8e049694fa58",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/625aa117f7f2912f70c980e0bdcb8e049694fa58",
+          "title": "KASAN: slab-use-after-free Read in ext4_discard_work"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=116d386d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=5b7395d1169a0bb3",
+          "kernel-source-commit": "e8017d29067fd1310a65c3494ce1a1b492adbac6",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "f836d1190fca3bb4b2827b9f2081318a0edcc13a",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/f836d1190fca3bb4b2827b9f2081318a0edcc13a",
+          "title": "KASAN: slab-use-after-free Read in ext4_discard_work"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=13f60153580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=5b7395d1169a0bb3",
+          "kernel-source-commit": "e8017d29067fd1310a65c3494ce1a1b492adbac6",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "f836d1190fca3bb4b2827b9f2081318a0edcc13a",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/f836d1190fca3bb4b2827b9f2081318a0edcc13a",
+          "title": "KASAN: slab-use-after-free Read in ext4_discard_work"
+        }
+      ],
+      "dashboard_id": "4264a2f44959851dbba701b4baacfd66e2291051",
+      "dashboard_status": "upstream: reported on 2026/11/25 00:32",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6b062cae.3f72aad1.34e135.0015.GAE@google.com"
+      ],
+      "first_crash": "2026-11-19T22:43:55.312307Z",
+      "fix_commits": [],
+      "has_c_reproducer": false,
+      "has_syz_reproducer": false,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "65e4fd942f72a9dba0e4e257290c4fa1aa756854",
+        "8d7fe9885c62fc9a95bf55d9db244d9672a8aadc",
+        "e8017d29067fd1310a65c3494ce1a1b492adbac6"
+      ],
+      "last_crash": "2026-11-24T07:19:58.748336Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "fs",
+      "title": "KASAN: slab-use-after-free Read in ext4_discard_work",
+      "triage_priority": "low",
+      "url": "https://syzkaller.appspot.com/bug?extid=a04f55598145a622ba5e"
+    },
+    {
       "category": "deadlock",
       "cause_commit": {
         "date": "2026-06-21T23:52:55Z",
@@ -1549,6 +1664,559 @@
       "url": "https://syzkaller.appspot.com/bug?extid=a248631c3876e5616b8c"
     },
     {
+      "category": "kernel_panic",
+      "cause_commit": {
+        "date": "2026-11-23T03:42:49Z",
+        "hash": "5b515c0ec855811ab62985033c44dde99c15f326",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git/commit/?id=5b515c0ec855811ab62985033c44dde99c15f326",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+        "title": "Squashfs: don't compute start or alloc memory on empty directory or index"
+      },
+      "crashes": [
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=14377ebd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1415c1bd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=11f57ebd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=14f57ebd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=17c5fc11580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=12741b09580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1295a153580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=12e5a153580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=16557ebd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=160c7fed580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=140c7fed580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=12557ebd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=11bd24ff980000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=158f6ab5580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=17a41b09580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1589c1bd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=17d1c1bd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=125809d9580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=11381b09580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=17d76ab5580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=14dff54d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=15447fed580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=16107023580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=12245ebd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=16597ebd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=14c45ebd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=169e4a03580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=10eba2bd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=11901b09580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1629a153580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/fab64d89ef5c878bb2a610413ed0162537e005c9",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=13379bbe580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=11aedab5580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=11077363580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=129508e9580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=143af4d5580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=11a6a153580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=13f908e9580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=10756ab5580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1181f54d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=172ea2bd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=16d4c203580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=127fb023580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=13cb9bbe580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fb153e9351b2d9fb",
+          "kernel-source-commit": "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/next/linux-next.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "title": "BUG: unable to handle kernel paging request in squashfs_lookup"
+        }
+      ],
+      "dashboard_id": "e9c4da4875498c7d0903268232a504c334f4e30d",
+      "dashboard_status": "upstream: reported on 2026/11/24 20:44",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6b05f73d.3f72aad1.34e135.0012.GAE@google.com"
+      ],
+      "first_crash": "2026-11-23T20:43:56.411977Z",
+      "fix_commits": [],
+      "has_c_reproducer": false,
+      "has_syz_reproducer": false,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "3191063649dbf7c0d0b768e1f3655e4c5fc6edb5"
+      ],
+      "last_crash": "2026-11-24T19:06:55.960693Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "unknown",
+      "title": "BUG: unable to handle kernel paging request in squashfs_lookup",
+      "triage_priority": "low",
+      "url": "https://syzkaller.appspot.com/bug?extid=f1290205423d04eee4cb"
+    },
+    {
+      "category": "deadlock",
+      "cause_commit": null,
+      "crashes": [
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=17576985580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=15e47fed580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=4e8e6c1701ad8af2",
+          "kernel-source-commit": "a041bdbe1f3a8efa8a527a89c84d3771232b4942",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "title": "BUG: workqueue lockup in update_super_work"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1339b363580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=4e8e6c1701ad8af2",
+          "kernel-source-commit": "a041bdbe1f3a8efa8a527a89c84d3771232b4942",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/arm64/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "title": "BUG: workqueue lockup in update_super_work"
+        }
+      ],
+      "dashboard_id": "85ac29f6b0b5e6075422c40dd0b207e11393f300",
+      "dashboard_status": "upstream: reported C repro on 2026/11/24 11:36",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6b0576ba.a481e175.27cf24.0027.GAE@google.com"
+      ],
+      "first_crash": "2026-11-21T16:22:27.907233Z",
+      "fix_commits": [],
+      "has_c_reproducer": true,
+      "has_syz_reproducer": false,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "a041bdbe1f3a8efa8a527a89c84d3771232b4942"
+      ],
+      "last_crash": "2026-11-24T11:35:10.050188Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "kernel",
+      "title": "BUG: workqueue lockup in update_super_work",
+      "triage_priority": "high",
+      "url": "https://syzkaller.appspot.com/bug?extid=97fde463a8ffb9e839d2"
+    },
+    {
       "category": "use_after_free",
       "cause_commit": {
         "date": "2023-08-25T03:16:18Z",
@@ -1590,6 +2258,49 @@
       "title": "KASAN: slab-use-after-free Read in mddev_unlock",
       "triage_priority": "low",
       "url": "https://syzkaller.appspot.com/bug?extid=58beac388fb46ea52592"
+    },
+    {
+      "category": "use_after_free",
+      "cause_commit": {
+        "date": "2019-02-26T11:56:13Z",
+        "hash": "4e0f7b9070726a34bbd87a74e407d4cced6d49ab",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=4e0f7b9070726a34bbd87a74e407d4cced6d49ab",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "RDMA/core: Implement compat device/sysfs tree in net namespace"
+      },
+      "crashes": [
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=10d01755580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=3cc6a7ee2d24d208",
+          "kernel-source-commit": "141b164bbe186423e295b139e40e8e2d11cf1341",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "a3e64cfc0d091fba81397847a5ab9790a4a944ca",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/a3e64cfc0d091fba81397847a5ab9790a4a944ca",
+          "title": "KASAN: slab-use-after-free Read in kernfs_find_ns"
+        }
+      ],
+      "dashboard_id": "9e3dcfeda04d764801f081c6a30f7512359cb2ef",
+      "dashboard_status": "upstream: reported on 2026/11/24 01:09",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6b04e3d0.44b41460.34b83f.0035.GAE@google.com"
+      ],
+      "first_crash": "2026-11-17T03:38:43.305748Z",
+      "fix_commits": [],
+      "has_c_reproducer": false,
+      "has_syz_reproducer": false,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "141b164bbe186423e295b139e40e8e2d11cf1341"
+      ],
+      "last_crash": "2026-11-17T03:38:43.353499Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "fs",
+      "title": "KASAN: slab-use-after-free Read in kernfs_find_ns",
+      "triage_priority": "low",
+      "url": "https://syzkaller.appspot.com/bug?extid=8c2fa00c27ecafd148f5"
     },
     {
       "category": "uncategorised",
@@ -1645,15 +2356,286 @@
       "title": "WARNING in iomap_release_folio",
       "triage_priority": "medium",
       "url": "https://syzkaller.appspot.com/bug?extid=daa4cd155cd8696efe4f"
+    },
+    {
+      "category": "data_race",
+      "cause_commit": null,
+      "crashes": [
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=135343bd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=12de098a40e11adc",
+          "kernel-source-commit": "946d9ed1aa021d572467a1cdcdc2991f89b788a1",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "title": "KCSAN: data-race in fq_pie_reset / pie_calculate_probability"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=170faa73580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=dc99102739636b09",
+          "kernel-source-commit": "822ba3a89c7896b26e4beb70e2ebffb881924dfe",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e1f06033b21b05580a0f70130bae79f56b54f31b",
+          "title": "KCSAN: data-race in fq_pie_reset / pie_calculate_probability"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=158e58e9580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "b6a9fa34ce4187cb69d3c588a4bbffc31ce5db8f",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/e9bfbe3ad949ac1e92f071e3382576eed2747b46",
+          "title": "KCSAN: data-race in fq_pie_reset / pie_calculate_probability"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=17c1babd580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "c44104f3642da720164042623e4832836aefdd8e",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "title": "KCSAN: data-race in fq_pie_reset / pie_calculate_probability"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=17787f55580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=b949a9d3c1d44ceb",
+          "kernel-source-commit": "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "122f94d568bbfc505975d065965457fe64c6e942",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/122f94d568bbfc505975d065965457fe64c6e942",
+          "title": "KCSAN: data-race in fq_pie_reset / pie_calculate_probability"
+        }
+      ],
+      "dashboard_id": "b1403fea8ed31542aac1ad84b3ab454dc45884e1",
+      "dashboard_status": "upstream: reported on 2026/11/23 18:14",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6b04828d.71deaa98.2984e6.000b.GAE@google.com"
+      ],
+      "first_crash": "2026-11-17T17:48:54.447564Z",
+      "fix_commits": [],
+      "has_c_reproducer": false,
+      "has_syz_reproducer": false,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "666539eecdf4db623f5e3c3e55cf9f2dfad24aa4",
+        "822ba3a89c7896b26e4beb70e2ebffb881924dfe",
+        "946d9ed1aa021d572467a1cdcdc2991f89b788a1",
+        "b6a9fa34ce4187cb69d3c588a4bbffc31ce5db8f",
+        "c44104f3642da720164042623e4832836aefdd8e"
+      ],
+      "last_crash": "2026-11-29T13:33:12.501372Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "unknown",
+      "title": "KCSAN: data-race in fq_pie_reset / pie_calculate_probability",
+      "triage_priority": "low",
+      "url": "https://syzkaller.appspot.com/bug?extid=00f5a4ef4bcb8f4d19f1"
+    },
+    {
+      "category": "uncategorised",
+      "cause_commit": {
+        "date": "2015-01-23T10:00:07Z",
+        "hash": "9b1cc9f251affdd27f29fe46d0989ba76c33faf6",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=9b1cc9f251affdd27f29fe46d0989ba76c33faf6",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "dm cache: share cache-metadata object across inactive and active DM tables"
+      },
+      "crashes": [
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=154e6b4d580000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=16a308e9580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=1cf189394a856f11",
+          "kernel-source-commit": "8d7fe9885c62fc9a95bf55d9db244d9672a8aadc",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "2006bdcccf565ba62831cd5ed157109e10f843a5",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/2006bdcccf565ba62831cd5ed157109e10f843a5",
+          "title": "kernel BUG in lookup"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=16806f3d580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=1cf189394a856f11",
+          "kernel-source-commit": "4405c18c95d2d0f99f6c581ef0ee8591a1aa6ccd",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "2006bdcccf565ba62831cd5ed157109e10f843a5",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/2006bdcccf565ba62831cd5ed157109e10f843a5",
+          "title": "kernel BUG in lookup"
+        }
+      ],
+      "dashboard_id": "9bd98fc6392b9568ec73337f5ce9a090dd1655ae",
+      "dashboard_status": "upstream: reported C repro on 2026/11/23 14:51",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6b045301.58b41460.7037.058a.GAE@google.com"
+      ],
+      "first_crash": "2026-11-19T07:55:40.136054Z",
+      "fix_commits": [],
+      "has_c_reproducer": true,
+      "has_syz_reproducer": false,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "4405c18c95d2d0f99f6c581ef0ee8591a1aa6ccd",
+        "8d7fe9885c62fc9a95bf55d9db244d9672a8aadc"
+      ],
+      "last_crash": "2026-11-24T04:32:09.68615Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "kernel",
+      "title": "kernel BUG in lookup",
+      "triage_priority": "medium",
+      "url": "https://syzkaller.appspot.com/bug?extid=dbad68398c8646e5a382"
+    },
+    {
+      "category": "data_race",
+      "cause_commit": null,
+      "crashes": [
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=138d3fed580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=886d2ddd2d6b664e",
+          "kernel-source-commit": "f802b6558eb81bd5888d761a0cdc8afe5fd8c941",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "title": "KCSAN: data-race in copy_folio_from_iter_atomic / fat12_ent_put"
+        }
+      ],
+      "dashboard_id": "398daea113cba9f8a58598d4230c516394f9cd3f",
+      "dashboard_status": "upstream: reported on 2026/11/23 01:56",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6b039d4a.a481e175.27cf24.0013.GAE@google.com"
+      ],
+      "first_crash": "2026-11-22T01:55:52.601141Z",
+      "fix_commits": [],
+      "has_c_reproducer": false,
+      "has_syz_reproducer": false,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "f802b6558eb81bd5888d761a0cdc8afe5fd8c941"
+      ],
+      "last_crash": "2026-11-22T01:55:52.64887Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "unknown",
+      "title": "KCSAN: data-race in copy_folio_from_iter_atomic / fat12_ent_put (6)",
+      "triage_priority": "low",
+      "url": "https://syzkaller.appspot.com/bug?extid=c1b4f0f31099fb2324e2"
+    },
+    {
+      "category": "use_after_free",
+      "cause_commit": {
+        "date": "2026-05-19T10:07:59Z",
+        "hash": "288254383674be25b26cf137bc12bfe38fefbad6",
+        "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=288254383674be25b26cf137bc12bfe38fefbad6",
+        "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+        "title": "media: em28xx: use v4l2_device release callback"
+      },
+      "crashes": [
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1466c2bc580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=5c210800cfc8f61e",
+          "kernel-source-commit": "5f22fb20497f4983094131f00a734362300d22d2",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "repro-opts": "{\"threaded\":true,\"repeat\":true,\"procs\":4,\"slowdown\":1,\"sandbox\":\"none\",\"sandbox_arg\":0,\"tun\":true,\"netdev\":true,\"resetnet\":true,\"cgroups\":true,\"binfmt_misc\":true,\"close_fds\":true,\"usb\":true,\"vhci\":true,\"wifi\":true,\"ieee802154\":true,\"sysctl\":true,\"swap\":true,\"tmpdir\":true,\"segv\":true,\"callcomments\":true}",
+          "syz-reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=171dbc03580000",
+          "syzkaller-commit": "b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "title": "KASAN: slab-use-after-free Read in __media_entity_remove_links"
+        }
+      ],
+      "dashboard_id": "f1ed311a92b2aece5c866e6fbec2fb6b0ac29654",
+      "dashboard_status": "upstream: reported syz repro on 2026/11/22 04:14",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6b026c3a.91c4c7f9.2424d6.000b.GAE@google.com"
+      ],
+      "first_crash": "2026-11-21T04:13:18.211146Z",
+      "fix_commits": [],
+      "has_c_reproducer": false,
+      "has_syz_reproducer": true,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "5f22fb20497f4983094131f00a734362300d22d2"
+      ],
+      "last_crash": "2026-11-21T04:13:18.254267Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "mm",
+      "title": "KASAN: slab-use-after-free Read in __media_entity_remove_links",
+      "triage_priority": "medium",
+      "url": "https://syzkaller.appspot.com/bug?extid=fb0d2df09b56117605fc"
+    },
+    {
+      "category": "uncategorised",
+      "cause_commit": null,
+      "crashes": [
+        {
+          "c-reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=167624ff980000",
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=126547be580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=d16c0eae9c338e3c",
+          "kernel-source-commit": "4843f6873f7c4835e62f2c73ba0fd538e57a2f22",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "title": "WARNING in jfs_rmdir"
+        },
+        {
+          "c-reproducer": null,
+          "crash-report-link": "https://syzkaller.appspot.com/text?tag=CrashReport&x=1722b363580000",
+          "kernel-config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=d16c0eae9c338e3c",
+          "kernel-source-commit": "d0f871bfb831705d9f55479f5b2b40f636ea7b16",
+          "kernel-source-git": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+          "syz-reproducer": null,
+          "syzkaller-commit": "b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "syzkaller-git": "https://github.com/google/syzkaller/commits/b2c694599a95b18d4aa0f7aa91f52f331ebdbfd8",
+          "title": "WARNING in jfs_rmdir"
+        }
+      ],
+      "dashboard_id": "d62e34f70127a31cf5723745b97580345e1e44c7",
+      "dashboard_status": "upstream: reported C repro on 2026/11/21 23:53",
+      "discussions": [
+        "https://groups.google.com/d/msgid/syzkaller-bugs/6b022f07.44b41460.34b83f.0017.GAE@google.com"
+      ],
+      "first_crash": "2026-11-20T23:53:12.687648Z",
+      "fix_commits": [],
+      "has_c_reproducer": true,
+      "has_syz_reproducer": false,
+      "inventory": "outstanding_defect",
+      "kernel_source_commits": [
+        "4843f6873f7c4835e62f2c73ba0fd538e57a2f22",
+        "d0f871bfb831705d9f55479f5b2b40f636ea7b16"
+      ],
+      "last_crash": "2026-11-23T03:30:18.792235Z",
+      "source": "syzbot",
+      "status": "reported-open",
+      "subsystem": "unknown",
+      "title": "WARNING in jfs_rmdir (2)",
+      "triage_priority": "medium",
+      "url": "https://syzkaller.appspot.com/bug?extid=9c3df8acb6283d0cf12d"
     }
   ],
-  "detail_scan_complete": false,
-  "detail_scan_note": "Initial parallel detail scan reached the public dashboard rate limit after 30 successful detail responses; use scripts/enrich_syzbot.py incrementally and politely to complete the remainder.",
-  "detail_scan_rate_limited": true,
-  "enriched_records": 30,
-  "generated_at": "2026-12-04T10:02:58.158943+00:00",
-  "requested_records": 1559,
+  "complete": false,
+  "enriched_records": 40,
+  "errors": 0,
+  "generated_at": "2026-12-04T14:06:10.143083+00:00",
+  "new_detail_requests": 10,
+  "rate_limited": false,
+  "requested_records": 80,
   "source": "https://syzkaller.appspot.com/upstream?json=1",
-  "with_c_reproducer": 11,
-  "with_syz_reproducer": 8
+  "with_c_reproducer": 14,
+  "with_syz_reproducer": 9
 }
