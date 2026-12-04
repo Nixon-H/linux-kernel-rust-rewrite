@@ -113,3 +113,12 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-05 glob raw-string ABI
 
 `kernel-rust/lib/glob.c.rs` confines unsafe code to reads of the caller-supplied NUL-terminated pattern, NUL-terminated string, or length-bounded string required by the upstream C ABI. The backtracking matcher itself is implemented in Rust with explicit byte indexing; no C fallback implementation or export shim exists. Validation includes the unchanged upstream 64-case glob KUnit suite.
+
+## 2026-12-05 packing type-erased buffer ABI
+
+`kernel-rust/lib/packing.c.rs` uses unsafe code for caller-provided packed buffers, output integers, type-erased structure storage, and bindgen-generated packed-field arrays. Byte indexing, projection arithmetic, quirk handling, validation, and wrapper dispatch are implemented in Rust. Typed field loads/stores use unaligned access operations to avoid imposing Rust alignment requirements beyond the upstream C ABI. No C fallback implementation or export shim exists. Runtime evidence remains little-endian x86-64 only.
+
+## 2026-12-05 bust_spinlocks panic-time global boundary
+
+`kernel-rust/lib/bust_spinlocks.c.rs` intentionally performs lockless manipulation of the global `oops_in_progress` counter because that is the upstream panic/oops contract: this path must remain usable when normal locking may already be broken. Unsafe code is confined to the global counter write and calls to the existing console/klogd primitives. The implementation does not claim to make the panic pipeline race-free; it preserves the exact upstream protocol. No C fallback implementation or export shim exists.
+

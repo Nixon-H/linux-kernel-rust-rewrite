@@ -2,16 +2,17 @@
 
 ## Current verified scope
 
-Forty-one library/data-structure implementation files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is only about 0.062% of the implementation-file migration namespace.
+Forty-three library/data-structure implementation files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is only about 0.065% of the implementation-file migration namespace.
 
 ## Not yet complete
 
-- 65,899 upstream C/header/assembly implementation files still have no project Rust implementation.
+- 65,897 upstream C/header/assembly implementation files still have no project Rust implementation.
 - No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated.
 - Verification is limited to x86-64 and a tiny configuration; other architectures, broad distro configurations, and production workloads remain untested.
 - `CONFIG_DEBUG_PLIST` is disabled; upstream debug-plist boot selftest coverage is not claimed, although stronger embedded plist invariant tests pass.
 - `memcat_p` allocation uses the underlying kmalloc allocation entry point; allocation-profiling hook equivalence is not claimed.
 - `kstrtox` `_from_user` wrappers are compile/link/export validated and use the kernel user-copy API, but direct userspace-invoked runtime validation is not yet claimed.
+- `packing` is runtime-validated only on little-endian x86-64; big-endian/non-x86 behavior and `bust_spinlocks` full panic-pipeline validation remain untested.
 - `siphash` aligned compile-time fallback variants and the 32-bit HalfSipHash target-width path are implemented but not build/runtime validated in the recorded x86-64 efficient-unaligned configuration.
 - `dec_and_lock` lacks dedicated multithreaded contention stress, although SMP is enabled and deterministic lock-ownership tests pass.
 - `argv_split` lacks allocation-failure injection and concurrent-source mutation stress.
@@ -38,4 +39,4 @@ Forty-one library/data-structure implementation files have verified Rust replace
 
 ## Current local checkpoint
 
-The cloud working branch is `devin/local-continuation-kernel-integration` at the base64 migration checkpoint. Thirty library/data-structure files are verified in the narrow x86-64 scope and use pure-Rust integration without fallback/export-shim C objects.
+The cloud working branch is `devin/local-continuation-kernel-integration` at the packing/bust_spinlocks migration checkpoint. Forty-three library/data-structure files are verified in the narrow x86-64 scope and use pure-Rust integration without fallback/export-shim C objects.

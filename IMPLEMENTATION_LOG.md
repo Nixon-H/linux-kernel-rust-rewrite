@@ -221,4 +221,11 @@ Integrated the independently reviewed pure-Rust migration of `lib/cmdline.c`: ge
 ## 2026-12-05 — errname migration
 
 `lib/errname.c` is a verified pure-Rust migration. `CONFIG_SYMBOLIC_ERRNAME=y` was enabled for validation; warning-free build #42; embedded `errname_rust` KUnit passed 5/5; regression boot reached `INITRAMFS_TESTS_COMPLETE` with zero WARNING/BUG/Oops/panic reports; exact reconstruction through patch 0024. Architecture-specific errno tables are generated from kernel bindings; non-x86 layouts remain unvalidated. Inventory: 41 verified implementation files; 65,899 NOT_STARTED.
-## 2026-12-05 — bitrev module ABI correction\n\nThe already verified bitrev migration was corrected to preserve upstream object/module naming through composite Kbuild packaging (/ backed by ). Warning-free build #43 and regression boot passed with bitrev KUnit 3/3; exact reconstruction through patch 0025. This is an ABI-quality correction, not an additional migrated file.\n
+## 2026-12-05 — bitrev module ABI correction
+
+The already verified bitrev migration was corrected to preserve upstream object/module naming through composite Kbuild packaging (`bitrev.o`/`bitrev.ko` backed by `bitrev_rust.o`). Warning-free build #43 and regression boot passed with bitrev KUnit 3/3; exact reconstruction through patch 0025. This is an ABI-quality correction, not an additional migrated file.
+
+
+## 2026-12-05 — packing and bust_spinlocks migrations
+
+`lib/packing.c` and `lib/bust_spinlocks.c` are verified pure-Rust migrations. Neither uses a C fallback implementation or export shim; both original C implementation files were removed. `packing` preserves the upstream object name through composite Kbuild packaging and exactly preserves seven non-GPL exports. It implements wrapping box-address arithmetic, all upstream quirks, exact width-64 boundary validation, deprecated wrapper dispatch, and typed struct-field operations. `bust_spinlocks` preserves the intentionally lockless panic-time `oops_in_progress` protocol, including `console_unblank()` and zero-transition `wake_up_klogd()` behavior. Warning-free build #44; upstream packing KUnit passed 4/4 including 34/34 pack and 34/34 unpack parameterized vectors; embedded `packing_rust` passed 5/5; embedded `bust_spinlocks_rust` passed 2/2; regression boot reached `INITRAMFS_TESTS_COMPLETE` with zero WARNING/BUG/Oops/panic reports. Exact reconstruction through patch 0026. Inventory: 43 verified implementation files; 65,897 NOT_STARTED.
