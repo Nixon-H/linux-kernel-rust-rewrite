@@ -18,7 +18,7 @@ Only six CRC leaf-library files and four math leaf-library files have verified R
 - Symbol-level call graphs and configuration-dependent reachability remain unimplemented; dependency analysis is include-level.
 - Continuous fuzzing, KASAN/KCSAN/UBSAN validation, and broad kselftest integration are not yet operational.
 - Devin cloud agents remain unavailable because the organization is out of quota.
-- Disk space remains severely constrained (about 1.5 GiB free during the latest build), limiting parallel build trees and large-scale validation.
+- Disk space is critically constrained (about 969 MiB free after the latest build), limiting parallel build trees and large-scale validation. aarch64 compile tooling exists, but aarch64 runtime validation is additionally blocked because `qemu-system-aarch64` is not installed.
 
 ## Exact next actions
 
@@ -29,3 +29,7 @@ Only six CRC leaf-library files and four math leaf-library files have verified R
 5. Resume syzbot detail enrichment and reproduce the highest-priority candidates in `data/actionable_syzbot_candidates.json`.
 6. Generate configuration-specific `compile_commands.json` and symbol-level call graphs for the next migration candidates.
 7. Clean obsolete build artifacts or move large caches before expanding validation, because disk space is a genuine blocker.
+
+## Current local checkpoint
+
+The branch `devin/continuation-kernel-integration` is committed locally through `8bc45b9` (`Add verified math leaf Rust migrations`). Ten leaf files are verified in the narrow x86-64 scope. Nothing has been pushed in this continuation; pushing or updating PR #1 still requires explicit user confirmation.

@@ -62,3 +62,9 @@ No upstream kernel component is claimed migrated in this checkpoint.
 - KVM-backed QEMU/KUnit: embedded Rust suites passed gcd 3/3, lcm 2/2, int_pow 2/2, int_sqrt 2/2; existing upstream C KUnit suites passed math-gcd 11/11, math-int_pow 9/9, and math-int_sqrt 21/21 against the Rust implementations.
 - Generated `0004-math-leaf-rust.patch`; the four-patch series applies cleanly and reconstructs all 37 integration files byte-for-byte.
 - Updated the migration inventory: ten files are verified within narrow recorded scope; 65,930 C/header/assembly implementation files remain `NOT_STARTED`.
+
+## 2026-12-04 — portability assessment
+
+- Confirmed available aarch64 compile tooling: `aarch64-linux-gnu-gcc` 14.2.0 and Rust target `aarch64-unknown-linux-gnu`.
+- Confirmed no installed `qemu-system-aarch64`; only x86 QEMU system emulators are present.
+- Confirmed disk space is approximately 969 MiB free, making a second architecture-specific kernel build tree currently unsafe. Non-x86 validation is therefore blocked by disk space and missing runtime emulation, not by absence of compiler support.

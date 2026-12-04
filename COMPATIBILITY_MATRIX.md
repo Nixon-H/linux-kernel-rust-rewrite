@@ -22,3 +22,7 @@ The inventory indexed 21 upstream architecture directories. Each migration PR mu
 ## CRC module compatibility evidence
 
 For `crc4`, `crc7`, `crc8`, `crc16`, `crc-ccitt`, and `crc-itu-t`, the historical exported function symbols are present in `Module.symvers`; `crc_ccitt_table` and `crc_itu_t_table` data exports are also preserved for inline C helper consumers. All six Rust-built modules loaded in the KVM-backed initramfs test and their KUnit suites passed. This narrow result does not validate general kernel-module ABI compatibility, other architectures, or other subsystems.
+
+## Non-x86 portability assessment, 2026-12-04
+
+The host has `aarch64-linux-gnu-gcc` and the `aarch64-unknown-linux-gnu` Rust target installed, so aarch64 compile validation is potentially feasible. It is currently blocked in practice by two constraints: only about 969 MiB of disk remains, insufficient for another kernel build tree, and no `qemu-system-aarch64` executable is installed for runtime validation. No non-x86 build or runtime result is claimed.
