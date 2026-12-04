@@ -1,0 +1,79 @@
+{
+  "generated_at": "2026-12-04T13:07:51Z",
+  "scope": "x86-64 Linux 7.3.7 tiny KVM-backed QEMU initramfs module test",
+  "modules_loaded": [
+    "crc4",
+    "crc7",
+    "crc8",
+    "crc16",
+    "crc-ccitt",
+    "crc-itu-t",
+    "crc-t10dif",
+    "crc64",
+    "crc_kunit"
+  ],
+  "rust_kunit_totals": [
+    {
+      "suite": "crc4_rust",
+      "pass": 3,
+      "fail": 0
+    },
+    {
+      "suite": "crc7_rust",
+      "pass": 4,
+      "fail": 0
+    },
+    {
+      "suite": "crc8_rust",
+      "pass": 4,
+      "fail": 0
+    },
+    {
+      "suite": "crc16_rust",
+      "pass": 4,
+      "fail": 0
+    },
+    {
+      "suite": "crc_ccitt_rust",
+      "pass": 3,
+      "fail": 0
+    },
+    {
+      "suite": "crc_itu_t_rust",
+      "pass": 3,
+      "fail": 0
+    }
+  ],
+  "c_abi_suite_total": {
+    "pass": 26,
+    "fail": 0,
+    "skip": 0,
+    "total": 26
+  },
+  "throughput_len16384_mb_s_single_run": {
+    "crc8_msb": 609,
+    "crc8_lsb": 605,
+    "crc7_be": 599,
+    "crc16": 450,
+    "crc_ccitt": 496,
+    "crc_itu_t": 459
+  },
+  "exported_symbols": [
+    "crc16",
+    "crc4",
+    "crc7_be",
+    "crc8",
+    "crc8_populate_lsb",
+    "crc8_populate_msb",
+    "crc_ccitt",
+    "crc_ccitt_table",
+    "crc_itu_t",
+    "crc_itu_t_table"
+  ],
+  "limitations": [
+    "single QEMU run for expanded module slice",
+    "tiny kernel configuration",
+    "KVM host timing noise",
+    "not multi-architecture or production validation"
+  ]
+}

@@ -23,3 +23,11 @@ No upstream unsafe block has yet been semantically audited. The next tooling mil
 ## 2026-12-04 CRC7/CRC16 FFI boundaries
 
 `kernel-rust/lib/crc/crc7.c.rs` and `kernel-rust/lib/crc/crc16.c.rs` each expose one legacy C ABI function. Unsafe code is limited to constructing a byte slice from the caller-provided raw pointer and length. The checksum loops and lookup-table generation are safe Rust. Safety comments record the inherited C contract: nonzero-length buffers must be readable and stable for the call; null is accepted only for zero length. Rustfmt verification passed for all three current CRC migration files. No broader unsafe audit conclusion is implied.
+
+## 2026-12-04 CRC4/CCITT/ITU-T boundaries
+
+`kernel-rust/lib/crc/crc4.c.rs` exposes a value-only C ABI function and contains no repository-authored unsafe block; its Rust implementation also removes undefined/out-of-bounds behavior for invalid bit counts and invalid initial CRC nibbles while preserving behavior for API-conforming callers.
+
+`kernel-rust/lib/crc/crc-ccitt.c.rs` and `kernel-rust/lib/crc/crc-itu-t.c.rs` expose one legacy C ABI function each. Unsafe code is limited to constructing a byte slice from the caller-provided raw pointer and length under the inherited kernel contract. Both files also export immutable lookup-table statics (`crc_ccitt_table` and `crc_itu_t_table`) because upstream inline C helpers index those tables directly; preserving that data ABI is required for module compatibility. The tables are immutable Rust statics, generated at compile time, and verified against Linux reference entries in KUnit.
+
+The small `*_export.c` files are export-metadata shims only: they do not implement checksum logic. They exist because current Rust-for-Linux cannot directly emit the historical `EXPORT_SYMBOL`/`EXPORT_SYMBOL_GPL` module metadata. Their presence is documented as an interoperability boundary, not as delegation of the algorithm back to C.

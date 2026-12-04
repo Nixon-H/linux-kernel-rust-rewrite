@@ -1,0 +1,720 @@
+diff --git a/lib/crc/.kunitconfig b/lib/crc/.kunitconfig
+index 83ed884..f960b55 100644
+--- a/lib/crc/.kunitconfig
++++ b/lib/crc/.kunitconfig
+@@ -1,7 +1,10 @@
+ CONFIG_KUNIT=y
+ CONFIG_RUST=y
++CONFIG_CRC4_RUST=y
+ CONFIG_CRC7_RUST=y
+ CONFIG_CRC8_RUST=y
+ CONFIG_CRC16_RUST=y
++CONFIG_CRC_CCITT_RUST=y
++CONFIG_CRC_ITU_T_RUST=y
+ CONFIG_CRC_ENABLE_ALL_FOR_KUNIT=y
+ CONFIG_CRC_KUNIT_TEST=y
+diff --git a/lib/crc/Kconfig b/lib/crc/Kconfig
+index 55829ce..3a5181f 100644
+--- a/lib/crc/Kconfig
++++ b/lib/crc/Kconfig
+@@ -8,6 +8,19 @@ config CRC4
+ 	  The CRC4 library functions.  Select this if your module uses any of
+ 	  the functions from <linux/crc4.h>.
+ 
++config CRC4_RUST
++	bool "Use the Rust implementation of CRC4"
++	depends on RUST
++	default y
++	help
++	  Implement the CRC4 library function in Rust while preserving the
++	  existing C ABI. Invalid bit counts and invalid initial CRC values are
++	  deterministic in Rust instead of undefined/out-of-bounds as in C.
++	  When Rust support is unavailable, the C implementation remains the
++	  fallback.
++
++	  If unsure, say Y when Rust kernel support is enabled.
++
+ config CRC7
+ 	tristate
+ 	help
+@@ -65,12 +78,34 @@ config CRC_CCITT
+ 	  The CRC-CCITT library functions.  Select this if your module uses any
+ 	  of the functions from <linux/crc-ccitt.h>.
+ 
++config CRC_CCITT_RUST
++	bool "Use the Rust implementation of CRC-CCITT"
++	depends on RUST
++	default y
++	help
++	  Implement CRC-CCITT in Rust while preserving the existing C function
++	  ABI and exported lookup-table data ABI. When Rust support is
++	  unavailable, the C implementation remains the fallback.
++
++	  If unsure, say Y when Rust kernel support is enabled.
++
+ config CRC_ITU_T
+ 	tristate
+ 	help
+ 	  The CRC-ITU-T library functions.  Select this if your module uses
+ 	  any of the functions from <linux/crc-itu-t.h>.
+ 
++config CRC_ITU_T_RUST
++	bool "Use the Rust implementation of CRC-ITU-T"
++	depends on RUST
++	default y
++	help
++	  Implement CRC ITU-T V.41 in Rust while preserving the existing C
++	  function ABI and exported lookup-table data ABI. When Rust support is
++	  unavailable, the C implementation remains the fallback.
++
++	  If unsure, say Y when Rust kernel support is enabled.
++
+ config CRC_T10DIF
+ 	tristate
+ 	help
+@@ -134,7 +169,7 @@ config CRC_OPTIMIZATIONS
+ 
+ config CRC_KUNIT_TEST
+ 	tristate "KUnit tests for CRC functions" if !KUNIT_ALL_TESTS
+-	depends on KUNIT && (CRC8 || CRC7 || CRC16 || CRC_T10DIF || CRC32 || CRC64)
++	depends on KUNIT && (CRC4 || CRC8 || CRC7 || CRC16 || CRC_CCITT || CRC_ITU_T || CRC_T10DIF || CRC32 || CRC64)
+ 	default KUNIT_ALL_TESTS
+ 	help
+ 	  Unit tests for the CRC library functions.
+@@ -145,9 +180,12 @@ config CRC_KUNIT_TEST
+ config CRC_ENABLE_ALL_FOR_KUNIT
+ 	tristate "Enable all CRC functions for KUnit test"
+ 	depends on KUNIT
++	select CRC4
+ 	select CRC8
+ 	select CRC7
+ 	select CRC16
++	select CRC_CCITT
++	select CRC_ITU_T
+ 	select CRC_T10DIF
+ 	select CRC32
+ 	select CRC64
+diff --git a/lib/crc/Makefile b/lib/crc/Makefile
+index 1154d4a..9cd4847 100644
+--- a/lib/crc/Makefile
++++ b/lib/crc/Makefile
+@@ -3,23 +3,35 @@
+ # Makefile for the kernel's cyclic redundancy check (CRC) library code
+ 
+ obj-$(CONFIG_CRC4) += crc4.o
++crc4-y := crc4_c.o
++ifdef CONFIG_CRC4_RUST
++crc4-y := crc4_rust.o crc4_export.o
++endif
+ obj-$(CONFIG_CRC7) += crc7.o
+ crc7-y := crc7_c.o
+ ifdef CONFIG_CRC7_RUST
+-crc7-y := crc7_rust.o
++crc7-y := crc7_rust.o crc7_export.o
+ endif
+ obj-$(CONFIG_CRC8) += crc8.o
+ crc8-y := crc8_c.o
+ ifdef CONFIG_CRC8_RUST
+-crc8-y := crc8_rust.o
++crc8-y := crc8_rust.o crc8_export.o
+ endif
+ obj-$(CONFIG_CRC16) += crc16.o
+ crc16-y := crc16_c.o
+ ifdef CONFIG_CRC16_RUST
+-crc16-y := crc16_rust.o
++crc16-y := crc16_rust.o crc16_export.o
+ endif
+ obj-$(CONFIG_CRC_CCITT) += crc-ccitt.o
++crc-ccitt-y := crc-ccitt_c.o
++ifdef CONFIG_CRC_CCITT_RUST
++crc-ccitt-y := crc_ccitt_rust.o crc_ccitt_export.o
++endif
+ obj-$(CONFIG_CRC_ITU_T) += crc-itu-t.o
++crc-itu-t-y := crc-itu-t_c.o
++ifdef CONFIG_CRC_ITU_T_RUST
++crc-itu-t-y := crc_itu_t_rust.o crc_itu_t_export.o
++endif
+ 
+ obj-$(CONFIG_CRC_T10DIF) += crc-t10dif.o
+ crc-t10dif-y := crc-t10dif-main.o
+diff --git a/lib/crc/crc-ccitt.c b/lib/crc/crc-ccitt_c.c
+similarity index 100%
+rename from lib/crc/crc-ccitt.c
+rename to lib/crc/crc-ccitt_c.c
+diff --git a/lib/crc/crc-itu-t.c b/lib/crc/crc-itu-t_c.c
+similarity index 100%
+rename from lib/crc/crc-itu-t.c
+rename to lib/crc/crc-itu-t_c.c
+diff --git a/lib/crc/crc16_export.c b/lib/crc/crc16_export.c
+new file mode 100644
+index 0000000..6427f9d
+--- /dev/null
++++ b/lib/crc/crc16_export.c
+@@ -0,0 +1,13 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Module export metadata for the Rust CRC16 implementation.
++ *
++ * The algorithm lives in crc16_rust.rs. Rust-for-Linux's #[export] attribute
++ * provides the unmangled C-callable symbol but does not emit the historical
++ * EXPORT_SYMBOL metadata needed by loadable modules, so preserve that ABI
++ * contract here.
++ */
++#include <linux/crc16.h>
++#include <linux/export.h>
++
++EXPORT_SYMBOL(crc16);
+diff --git a/lib/crc/crc4.c b/lib/crc/crc4_c.c
+similarity index 100%
+rename from lib/crc/crc4.c
+rename to lib/crc/crc4_c.c
+diff --git a/lib/crc/crc4_export.c b/lib/crc/crc4_export.c
+new file mode 100644
+index 0000000..7739305
+--- /dev/null
++++ b/lib/crc/crc4_export.c
+@@ -0,0 +1,6 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Module export metadata for the Rust CRC4 implementation. */
++#include <linux/crc4.h>
++#include <linux/export.h>
++
++EXPORT_SYMBOL_GPL(crc4);
+diff --git a/lib/crc/crc4_rust.rs b/lib/crc/crc4_rust.rs
+new file mode 100644
+index 0000000..6f96886
+--- /dev/null
++++ b/lib/crc/crc4_rust.rs
+@@ -0,0 +1,95 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++//! Rust implementation of the kernel CRC4 library function.
++//!
++//! The checksum logic is entirely safe Rust. Unlike the historical C implementation, invalid
++//! caller inputs cannot cause undefined behavior or an out-of-bounds table access: the initial CRC
++//! is masked to its valid four bits, negative bit counts are treated as an empty input, and bit
++//! counts above 64 are saturated to the width of the `u64` input. Behavior for every caller that
++//! follows the documented API contract is unchanged.
++
++use kernel::prelude::*;
++
++const CRC4_TABLE: [u8; 16] = [
++    0x0, 0x7, 0xe, 0x9, 0xb, 0xc, 0x5, 0x2, 0x1, 0x6, 0xf, 0x8, 0xa, 0xd, 0x4, 0x3,
++];
++
++fn crc4_impl(c: u8, x: u64, bits: i32) -> u8 {
++    if bits <= 0 {
++        return c & 0xf;
++    }
++
++    let bits = bits.min(64) as u32;
++    let mask = if bits == 64 {
++        u64::MAX
++    } else {
++        (1u64 << bits) - 1
++    };
++    let x = x & mask;
++    let aligned_bits = (bits + 3) & !0x3;
++    let mut crc = c & 0xf;
++    let mut shift = aligned_bits as i32 - 4;
++
++    while shift >= 0 {
++        let nibble = ((x >> shift) & 0xf) as u8;
++        crc = CRC4_TABLE[(crc ^ nibble) as usize];
++        shift -= 4;
++    }
++    crc
++}
++
++/// Calculate the 4-bit CRC of a value.
++///
++/// This function has no pointer, lifetime, or aliasing requirements. The historical C API expects
++/// `c` to be a valid four-bit CRC and `bits` to be in the range 0 through the width of `x`; Rust
++/// keeps the ABI while making out-of-contract inputs deterministic instead of undefined.
++#[export]
++pub extern "C" fn crc4(c: u8, x: u64, bits: core::ffi::c_int) -> u8 {
++    crc4_impl(c, x, bits)
++}
++
++struct Crc4Module;
++
++impl kernel::Module for Crc4Module {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: Crc4Module,
++    name: "crc4",
++    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
++    description: "CRC4 calculations implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(crc4_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn matches_linux_reference_vectors() {
++        assert_eq!(crc4_impl(0, 1, 1), 0x7);
++        assert_eq!(crc4_impl(0, 1, 4), 0x7);
++        assert_eq!(crc4_impl(0, 0x12345678, 32), 0xe);
++        assert_eq!(crc4_impl(0, u64::MAX, 64), 0xa);
++        assert_eq!(crc4_impl(5, 0, 0), 0x5);
++        assert_eq!(crc4_impl(5, 0, 1), 0xc);
++    }
++
++    #[test]
++    fn invalid_inputs_are_deterministic() {
++        assert_eq!(crc4_impl(5, 123, -1), 5);
++        assert_eq!(crc4_impl(5, u64::MAX, 65), crc4_impl(5, u64::MAX, 64));
++        assert_eq!(crc4_impl(0xff, 0, 0), 0xf);
++    }
++
++    #[test]
++    fn bits_above_request_are_ignored() {
++        let low = 0x12345678u64;
++        let with_high_bits = 0xdeadbeef00000000u64 | low;
++        assert_eq!(crc4_impl(0, low, 32), crc4_impl(0, with_high_bits, 32));
++    }
++}
+diff --git a/lib/crc/crc7_export.c b/lib/crc/crc7_export.c
+new file mode 100644
+index 0000000..ebb70c0
+--- /dev/null
++++ b/lib/crc/crc7_export.c
+@@ -0,0 +1,13 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Module export metadata for the Rust CRC7 implementation.
++ *
++ * The algorithm lives in crc7_rust.rs. Rust-for-Linux's #[export] attribute
++ * provides the unmangled C-callable symbol but does not emit the historical
++ * EXPORT_SYMBOL metadata needed by loadable modules, so preserve that ABI
++ * contract here.
++ */
++#include <linux/crc7.h>
++#include <linux/export.h>
++
++EXPORT_SYMBOL(crc7_be);
+diff --git a/lib/crc/crc8_export.c b/lib/crc/crc8_export.c
+new file mode 100644
+index 0000000..ef0bddb
+--- /dev/null
++++ b/lib/crc/crc8_export.c
+@@ -0,0 +1,15 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Module export metadata for the Rust CRC8 implementation.
++ *
++ * The algorithm lives in crc8_rust.rs. Rust-for-Linux's #[export] attribute
++ * provides the unmangled C-callable symbols but does not emit the historical
++ * EXPORT_SYMBOL metadata needed by loadable modules, so preserve that ABI
++ * contract here.
++ */
++#include <linux/crc8.h>
++#include <linux/export.h>
++
++EXPORT_SYMBOL(crc8_populate_msb);
++EXPORT_SYMBOL(crc8_populate_lsb);
++EXPORT_SYMBOL(crc8);
+diff --git a/lib/crc/crc_ccitt_export.c b/lib/crc/crc_ccitt_export.c
+new file mode 100644
+index 0000000..21bc38e
+--- /dev/null
++++ b/lib/crc/crc_ccitt_export.c
+@@ -0,0 +1,7 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Module export metadata for the Rust CRC-CCITT implementation. */
++#include <linux/crc-ccitt.h>
++#include <linux/export.h>
++
++EXPORT_SYMBOL(crc_ccitt_table);
++EXPORT_SYMBOL(crc_ccitt);
+diff --git a/lib/crc/crc_ccitt_rust.rs b/lib/crc/crc_ccitt_rust.rs
+new file mode 100644
+index 0000000..fd45ead
+--- /dev/null
++++ b/lib/crc/crc_ccitt_rust.rs
+@@ -0,0 +1,114 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++//! Rust implementation of the kernel CRC-CCITT library.
++//!
++//! The reflected polynomial is 0x8408, matching the historical implementation. The exported
++//! lookup table is generated at compile time and exposed with the exact C data symbol because
++//! `crc_ccitt_byte()` is a static inline C helper that reads the table directly. The checksum loop
++//! is safe Rust; unsafe code is confined to the raw-pointer FFI boundary.
++
++use kernel::prelude::*;
++
++const CRC_CCITT_TABLE_SIZE: usize = 256;
++const CRC_CCITT_REFLECTED_POLYNOMIAL: u16 = 0x8408;
++
++type CrcCcittTable = [u16; CRC_CCITT_TABLE_SIZE];
++
++const fn generate_crc_ccitt_table() -> CrcCcittTable {
++    let mut table = [0u16; CRC_CCITT_TABLE_SIZE];
++    let mut i = 0;
++    while i < CRC_CCITT_TABLE_SIZE {
++        let mut crc = i as u16;
++        let mut bit = 0;
++        while bit < 8 {
++            crc = if crc & 1 != 0 {
++                (crc >> 1) ^ CRC_CCITT_REFLECTED_POLYNOMIAL
++            } else {
++                crc >> 1
++            };
++            bit += 1;
++        }
++        table[i] = crc;
++        i += 1;
++    }
++    table
++}
++
++/// Lookup table exported for the inline C helper in the corresponding kernel header.
++#[allow(non_upper_case_globals)]
++#[no_mangle]
++pub static crc_ccitt_table: CrcCcittTable = generate_crc_ccitt_table();
++
++fn crc_ccitt_impl(mut crc: u16, data: &[u8]) -> u16 {
++    for byte in data {
++        crc = (crc >> 8) ^ crc_ccitt_table[((crc ^ u16::from(*byte)) & 0xff) as usize];
++    }
++    crc
++}
++
++/// Recompute the CRC-CCITT for a data buffer.
++///
++/// # Safety
++///
++/// `buffer` must be valid for reading `len` bytes, except that it may be null when `len` is zero.
++/// The memory must remain valid and must not be mutated for the duration of the call. This is the
++/// Rust encoding of the historical C pointer/length contract.
++#[export]
++pub unsafe extern "C" fn crc_ccitt(crc: u16, buffer: *const u8, len: usize) -> u16 {
++    let data = if len == 0 {
++        &[]
++    } else {
++        // SAFETY: The caller guarantees that `buffer` is valid for reading `len` bytes and that
++        // the memory is not mutated during this call. Zero-length buffers are handled above so a
++        // null pointer is never used to construct a slice.
++        unsafe { core::slice::from_raw_parts(buffer, len) }
++    };
++    crc_ccitt_impl(crc, data)
++}
++
++struct CrcCcittModule;
++
++impl kernel::Module for CrcCcittModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: CrcCcittModule,
++    name: "crc_ccitt",
++    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
++    description: "CRC-CCITT calculations implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(crc_ccitt_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn table_matches_linux_reference_entries() {
++        assert_eq!(crc_ccitt_table[0], 0x0000);
++        assert_eq!(crc_ccitt_table[1], 0x1189);
++        assert_eq!(crc_ccitt_table[128], 0x8408);
++        assert_eq!(crc_ccitt_table[255], 0x0f78);
++    }
++
++    #[test]
++    fn matches_reference_vectors() {
++        assert_eq!(crc_ccitt_impl(0, b"123456789"), 0x2189);
++        assert_eq!(crc_ccitt_impl(0xffff, b"123456789"), 0x6f91);
++        assert_eq!(crc_ccitt_impl(0, b"a"), 0x728f);
++        assert_eq!(crc_ccitt_impl(0, &[]), 0);
++    }
++
++    #[test]
++    fn crc_is_incremental() {
++        let input = b"123456789";
++        let whole = crc_ccitt_impl(0, input);
++        let first = crc_ccitt_impl(0, &input[..4]);
++        let incremental = crc_ccitt_impl(first, &input[4..]);
++        assert_eq!(whole, incremental);
++    }
++}
+diff --git a/lib/crc/crc_itu_t_export.c b/lib/crc/crc_itu_t_export.c
+new file mode 100644
+index 0000000..969de3a
+--- /dev/null
++++ b/lib/crc/crc_itu_t_export.c
+@@ -0,0 +1,7 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Module export metadata for the Rust CRC-ITU-T implementation. */
++#include <linux/crc-itu-t.h>
++#include <linux/export.h>
++
++EXPORT_SYMBOL(crc_itu_t_table);
++EXPORT_SYMBOL(crc_itu_t);
+diff --git a/lib/crc/crc_itu_t_rust.rs b/lib/crc/crc_itu_t_rust.rs
+new file mode 100644
+index 0000000..b89512d
+--- /dev/null
++++ b/lib/crc/crc_itu_t_rust.rs
+@@ -0,0 +1,114 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++//! Rust implementation of the kernel CRC ITU-T V.41 library.
++//!
++//! The big-endian polynomial is 0x1021. The exported lookup table is generated at compile time
++//! and exposed with the exact C data symbol because `crc_itu_t_byte()` is a static inline C helper
++//! that reads the table directly. The checksum loop is safe Rust; unsafe code is confined to the
++//! raw-pointer FFI boundary.
++
++use kernel::prelude::*;
++
++const CRC_ITU_T_TABLE_SIZE: usize = 256;
++const CRC_ITU_T_POLYNOMIAL: u16 = 0x1021;
++
++type CrcItuTTable = [u16; CRC_ITU_T_TABLE_SIZE];
++
++const fn generate_crc_itu_t_table() -> CrcItuTTable {
++    let mut table = [0u16; CRC_ITU_T_TABLE_SIZE];
++    let mut i = 0;
++    while i < CRC_ITU_T_TABLE_SIZE {
++        let mut crc = (i as u16) << 8;
++        let mut bit = 0;
++        while bit < 8 {
++            crc = if crc & 0x8000 != 0 {
++                (crc << 1) ^ CRC_ITU_T_POLYNOMIAL
++            } else {
++                crc << 1
++            };
++            bit += 1;
++        }
++        table[i] = crc;
++        i += 1;
++    }
++    table
++}
++
++/// Lookup table exported for the inline C helper in the corresponding kernel header.
++#[allow(non_upper_case_globals)]
++#[no_mangle]
++pub static crc_itu_t_table: CrcItuTTable = generate_crc_itu_t_table();
++
++fn crc_itu_t_impl(mut crc: u16, data: &[u8]) -> u16 {
++    for byte in data {
++        crc = (crc << 8) ^ crc_itu_t_table[(((crc >> 8) ^ u16::from(*byte)) & 0xff) as usize];
++    }
++    crc
++}
++
++/// Compute the CRC-ITU-T for a data buffer.
++///
++/// # Safety
++///
++/// `buffer` must be valid for reading `len` bytes, except that it may be null when `len` is zero.
++/// The memory must remain valid and must not be mutated for the duration of the call. This is the
++/// Rust encoding of the historical C pointer/length contract.
++#[export]
++pub unsafe extern "C" fn crc_itu_t(crc: u16, buffer: *const u8, len: usize) -> u16 {
++    let data = if len == 0 {
++        &[]
++    } else {
++        // SAFETY: The caller guarantees that `buffer` is valid for reading `len` bytes and that
++        // the memory is not mutated during this call. Zero-length buffers are handled above so a
++        // null pointer is never used to construct a slice.
++        unsafe { core::slice::from_raw_parts(buffer, len) }
++    };
++    crc_itu_t_impl(crc, data)
++}
++
++struct CrcItuTModule;
++
++impl kernel::Module for CrcItuTModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: CrcItuTModule,
++    name: "crc_itu_t",
++    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
++    description: "CRC ITU-T V.41 calculations implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(crc_itu_t_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn table_matches_linux_reference_entries() {
++        assert_eq!(crc_itu_t_table[0], 0x0000);
++        assert_eq!(crc_itu_t_table[1], 0x1021);
++        assert_eq!(crc_itu_t_table[2], 0x2042);
++        assert_eq!(crc_itu_t_table[255], 0x1ef0);
++    }
++
++    #[test]
++    fn matches_reference_vectors() {
++        assert_eq!(crc_itu_t_impl(0, b"123456789"), 0x31c3);
++        assert_eq!(crc_itu_t_impl(0xffff, b"123456789"), 0x29b1);
++        assert_eq!(crc_itu_t_impl(0, b"a"), 0x7c87);
++        assert_eq!(crc_itu_t_impl(0, &[]), 0);
++    }
++
++    #[test]
++    fn crc_is_incremental() {
++        let input = b"123456789";
++        let whole = crc_itu_t_impl(0, input);
++        let first = crc_itu_t_impl(0, &input[..4]);
++        let incremental = crc_itu_t_impl(first, &input[4..]);
++        assert_eq!(whole, incremental);
++    }
++}
+diff --git a/lib/crc/tests/crc_kunit.c b/lib/crc/tests/crc_kunit.c
+index 125677f..d68798a 100644
+--- a/lib/crc/tests/crc_kunit.c
++++ b/lib/crc/tests/crc_kunit.c
+@@ -8,9 +8,12 @@
+  */
+ #include <kunit/run-in-irq-context.h>
+ #include <kunit/test.h>
++#include <linux/crc4.h>
+ #include <linux/crc8.h>
+ #include <linux/crc7.h>
+ #include <linux/crc16.h>
++#include <linux/crc-ccitt.h>
++#include <linux/crc-itu-t.h>
+ #include <linux/crc-t10dif.h>
+ #include <linux/crc32.h>
+ #include <linux/crc32c.h>
+@@ -379,6 +382,77 @@ static void crc16_benchmark(struct kunit *test)
+ }
+ #endif /* CONFIG_CRC16 */
+ 
++#if IS_REACHABLE(CONFIG_CRC_CCITT)
++static u64 crc_ccitt_wrapper(u64 crc, const u8 *p, size_t len)
++{
++	return crc_ccitt(crc, p, len);
++}
++
++static const struct crc_variant crc_variant_crc_ccitt = {
++	.bits = 16,
++	.le = true,
++	.poly = 0x8408,
++	.func = crc_ccitt_wrapper,
++};
++
++static void crc_ccitt_test(struct kunit *test)
++{
++	crc_test(test, &crc_variant_crc_ccitt);
++}
++
++static void crc_ccitt_benchmark(struct kunit *test)
++{
++	crc_benchmark(test, crc_ccitt_wrapper);
++}
++#endif /* CONFIG_CRC_CCITT */
++
++#if IS_REACHABLE(CONFIG_CRC_ITU_T)
++static u64 crc_itu_t_wrapper(u64 crc, const u8 *p, size_t len)
++{
++	return crc_itu_t(crc, p, len);
++}
++
++static const struct crc_variant crc_variant_crc_itu_t = {
++	.bits = 16,
++	.le = false,
++	.poly = 0x1021,
++	.func = crc_itu_t_wrapper,
++};
++
++static void crc_itu_t_test(struct kunit *test)
++{
++	crc_test(test, &crc_variant_crc_itu_t);
++}
++
++static void crc_itu_t_benchmark(struct kunit *test)
++{
++	crc_benchmark(test, crc_itu_t_wrapper);
++}
++#endif /* CONFIG_CRC_ITU_T */
++
++#if IS_REACHABLE(CONFIG_CRC4)
++static void crc4_reference_test(struct kunit *test)
++{
++	KUNIT_EXPECT_EQ(test, (u8)0x7, crc4(0, 1, 1));
++	KUNIT_EXPECT_EQ(test, (u8)0x7, crc4(0, 1, 4));
++	KUNIT_EXPECT_EQ(test, (u8)0xe, crc4(0, 0x12345678, 32));
++	KUNIT_EXPECT_EQ(test, (u8)0xa, crc4(0, ~0ULL, 64));
++	KUNIT_EXPECT_EQ(test, (u8)0x5, crc4(5, 0, 0));
++	KUNIT_EXPECT_EQ(test, (u8)0xc, crc4(5, 0, 1));
++}
++
++static void crc4_boundary_test(struct kunit *test)
++{
++	u64 low = 0x12345678;
++	u64 with_high_bits = 0xdeadbeef00000000ULL | low;
++
++	KUNIT_EXPECT_EQ(test, crc4(0, low, 32), crc4(0, with_high_bits, 32));
++	KUNIT_EXPECT_EQ(test, (u8)0x5, crc4(5, 123, -1));
++	KUNIT_EXPECT_EQ(test, crc4(5, ~0ULL, 64), crc4(5, ~0ULL, 65));
++	KUNIT_EXPECT_EQ(test, (u8)0xf, crc4(0xff, 0, 0));
++}
++#endif /* CONFIG_CRC4 */
++
+ #if IS_REACHABLE(CONFIG_CRC_T10DIF)
+ static u64 crc_t10dif_wrapper(u64 crc, const u8 *p, size_t len)
+ {
+@@ -545,6 +619,18 @@ static struct kunit_case crc_test_cases[] = {
+ 	KUNIT_CASE(crc16_test),
+ 	KUNIT_CASE(crc16_benchmark),
+ #endif
++#if IS_REACHABLE(CONFIG_CRC_CCITT)
++	KUNIT_CASE(crc_ccitt_test),
++	KUNIT_CASE(crc_ccitt_benchmark),
++#endif
++#if IS_REACHABLE(CONFIG_CRC_ITU_T)
++	KUNIT_CASE(crc_itu_t_test),
++	KUNIT_CASE(crc_itu_t_benchmark),
++#endif
++#if IS_REACHABLE(CONFIG_CRC4)
++	KUNIT_CASE(crc4_reference_test),
++	KUNIT_CASE(crc4_boundary_test),
++#endif
+ #if IS_REACHABLE(CONFIG_CRC_T10DIF)
+ 	KUNIT_CASE(crc_t10dif_test),
+ 	KUNIT_CASE(crc_t10dif_benchmark),
+diff --git a/rust/bindings/bindings_helper.h b/rust/bindings/bindings_helper.h
+index 7825db2..289d88a 100644
+--- a/rust/bindings/bindings_helper.h
++++ b/rust/bindings/bindings_helper.h
+@@ -49,9 +49,12 @@
+ #include <linux/cpu.h>
+ #include <linux/cpufreq.h>
+ #include <linux/cpumask.h>
++#include <linux/crc4.h>
+ #include <linux/crc7.h>
+ #include <linux/crc8.h>
+ #include <linux/crc16.h>
++#include <linux/crc-ccitt.h>
++#include <linux/crc-itu-t.h>
+ #include <linux/cred.h>
+ #include <linux/debugfs.h>
+ #include <linux/device/faux.h>

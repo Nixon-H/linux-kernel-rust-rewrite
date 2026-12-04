@@ -1,40 +1,31 @@
 # Remaining Issues and Blockers
 
+## Current verified scope
+
+Only six CRC leaf-library files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is extremely small relative to the full kernel.
+
 ## Not yet complete
 
-- No Linux subsystem has been migrated.
-- No kernel boot integration exists yet.
-- No Rust-for-Linux in-tree build integration exists yet.
-- No KUnit, kselftest, sanitizer, QEMU, fuzzing, or performance result exists yet.
-- Syzbot reports are indexed; only 30 detail records were enriched before the public dashboard rate limit, and none is reproduced or root-caused.
-- Kernel CVE records are indexed but applicability to the exact baseline requires commit-range analysis.
-- Include-level dependency extraction is implemented, but symbol-level call graphs and configuration-dependent reachability are not yet implemented.
-- Architecture-specific migration constraints are not yet analysed.
-
-## Genuine scale constraint
-
-A complete Linux rewrite and remediation programme is a multi-year operating-system engineering effort. This repository currently provides the initial verifiable checkpoint, tooling, inventory pipeline, and implementation foundation; it must proceed incrementally rather than claim completion.
+- 65,934 upstream C/header/assembly implementation files still have no project Rust implementation.
+- No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated.
+- CRC verification is limited to x86-64 and a tiny configuration; other architectures, broad distro configurations, and production workloads remain untested.
+- Direct out-of-module consumers of the inline `crc_ccitt_byte`/`crc_itu_t_byte` table helpers have not been separately runtime-tested, although the data exports and table contents are verified.
+- Performance measurements are smoke evidence only. CRC16 was slightly lower in one repeated built-in comparison with nearby/overlapping ranges; stronger controlled measurements are needed.
+- The CRC benchmark harness zero-time division is locally fixed and verified, but it has not been upstreamed or compared against upstream mainline.
+- CRC4 edge-case UB/OOB hardening exists only in the Rust implementation; the C fallback remains upstream-equivalent for fallback compatibility.
+- No CVE or syzbot security defect has been reproduced and fixed by this project yet.
+- Syzbot detail enrichment remains incomplete because the public dashboard rate-limited the initial pass.
+- Symbol-level call graphs and configuration-dependent reachability remain unimplemented; dependency analysis is include-level.
+- Continuous fuzzing, KASAN/KCSAN/UBSAN validation, and broad kselftest integration are not yet operational.
+- Devin cloud agents remain unavailable because the organization is out of quota.
+- Disk space remains severely constrained (about 1.5 GiB free during the latest build), limiting parallel build trees and large-scale validation.
 
 ## Exact next actions
 
-1. Generate configuration-specific `compile_commands.json` and symbol-level call graphs for `lib/`, `mm/`, `kernel/`, and `fs/` using free tooling.
-2. Implement the Option-B Rust-driver integration experiment described in `CRC8_MIGRATION_DESIGN.md`.
-3. Build a Rust-for-Linux enabled upstream kernel in QEMU.
-4. Resume polite incremental syzbot detail enrichment with `scripts/enrich_syzbot.py`, then reproduce the highest-priority candidates in `data/actionable_syzbot_candidates.json`.
-5. Extend CRC8 differential testing from deterministic vectors to property-based/generated corpora and integrate it into kernel-build validation.
-
-## 2026-12-04 checkpoint additions
-
-- 65,937 upstream C/header/assembly implementation files still have no project Rust implementation.
-- CRC8 is verified only in a tiny x86-64 KUnit configuration; module mode, other architectures, broader configurations, and production workloads remain untested.
-- The CRC benchmark harness zero-time division is locally fixed and verified, but it has not been upstreamed or compared against upstream mainline.
-- No CVE or syzbot security defect has been reproduced and fixed by this project yet.
-- Devin cloud agents remain unavailable because the organization is out of quota.
-- Disk space remains severely constrained (about 4.7 GiB free during the first build).
-
-## 2026-12-04 CRC-family checkpoint additions
-
-- CRC7/CRC8/CRC16 verification remains limited to built-in x86-64 tiny KUnit kernels under QEMU/KVM.
-- CRC16 median throughput was slightly lower in Rust but with nearby/overlapping ranges; stronger controlled measurements are needed before any regression conclusion.
-- Module-mode linking and non-x86 builds remain untested for all CRC migrations.
-- 65,937 C/header/assembly implementation files remain unstarted.
+1. Commit the verified six-file CRC leaf checkpoint.
+2. Choose the next leaf-library migration slice with low coupling and strong in-kernel tests; candidates must be evaluated rather than mechanically transliterated.
+3. Add direct module-consumer tests for exported CRC table inline helpers if feasible.
+4. Improve benchmark methodology with controlled repeated built-in vs module comparisons.
+5. Resume syzbot detail enrichment and reproduce the highest-priority candidates in `data/actionable_syzbot_candidates.json`.
+6. Generate configuration-specific `compile_commands.json` and symbol-level call graphs for the next migration candidates.
+7. Clean obsolete build artifacts or move large caches before expanding validation, because disk space is a genuine blocker.

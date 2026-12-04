@@ -40,3 +40,15 @@ No upstream kernel component is claimed migrated in this checkpoint.
 - Ran three alternating C/Rust boots each. All six runs passed 20/20. Median 16-KiB throughput: CRC8 MSB C 422 vs Rust 485 MB/s; CRC8 LSB C 415 vs Rust 478; CRC7 C 406 vs Rust 487; CRC16 C 376 vs Rust 368. Treat as smoke evidence only.
 - Generated and validated `kernel-integration/linux-7.3.7/0002-crc7-crc16-rust.patch`; the series applies cleanly and reconstructs byte-identical integration files.
 - Updated the upstream file inventory: 3 files are verified within the recorded scope, 65,937 C/header/assembly implementation files remain `NOT_STARTED`.
+
+## 2026-12-04 — CRC module ABI and CRC4/CCITT/ITU-T expansion
+
+- Added small C export-metadata shims for Rust CRC implementations because current Rust-for-Linux cannot directly emit `EXPORT_SYMBOL` metadata. Algorithm implementations remain in Rust; the shims only preserve module ABI metadata.
+- Built CRC7/CRC8/CRC16 as loadable modules and verified exports in `Module.symvers`.
+- Implemented `lib/crc/crc4.c`, `lib/crc/crc-ccitt.c`, and `lib/crc/crc-itu-t.c` in Rust, including preservation of exported data tables required by inline C consumers.
+- Hardened Rust CRC4 edge-case behavior: invalid bit counts and invalid initial CRC nibbles are deterministic rather than undefined/out-of-bounds as in the historical C implementation.
+- Extended the C ABI KUnit suite with CCITT/ITU-T generic differential tests and CRC4 boundary/reference tests.
+- Built all six CRC leaf migrations as modules with no Rust warnings. Runtime initramfs module-load validation succeeded for crc4, crc7, crc8, crc16, crc-ccitt, and crc-itu-t.
+- QEMU/KUnit evidence: crc4_rust 3/3, crc7_rust 4/4, crc8_rust 4/4, crc16_rust 4/4, crc_ccitt_rust 3/3, crc_itu_t_rust 3/3; complete C ABI CRC suite `pass:26 fail:0 skip:0 total:26` with benchmarks enabled.
+- Generated `0003-crc-module-exports-and-crc4-ccitt-itu-t.patch`; the three-patch series applies cleanly and reconstructs all 23 integration files byte-for-byte.
+- Updated the migration inventory: six files are verified within the recorded scope; 65,934 C/header/assembly implementation files remain `NOT_STARTED`.

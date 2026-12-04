@@ -49,3 +49,12 @@ The first detail-enrichment pass was rate-limited by the public dashboard after 
 7. `possible deadlock in wg_socket_clear_peer_endpoint_src` — deadlock, C reproducer.
 
 These are **reported-open only**. None is yet reproduced, root-caused, confirmed applicable to Linux 7.3.7, or fixed by this project. Detail URLs, reproducer links, kernel configurations, crash reports, and cause-commit metadata are in `data/actionable_syzbot_candidates.json`.
+
+## Locally reproduced/newly triaged defects
+
+| Issue | Classification | Status | Evidence/disposition |
+|---|---|---|---|
+| `crc_benchmark()` division by zero when measured elapsed nanoseconds is zero | improper error handling / divide-by-zero in test harness | VERIFIED fixed locally | Reproduced as kernel `#DE` in QEMU; guarded zero elapsed time in `lib/crc/tests/crc_kunit.c`; subsequent benchmark runs pass. Not yet upstreamed. |
+| `crc4()` shifts by 64 for a 64-bit input and can index outside its 16-entry table for an out-of-range initial CRC | undefined behavior / potential out-of-bounds access in edge-case caller inputs | remediated in Rust replacement only | Rust implementation masks the CRC nibble and saturates/validates bit counts while preserving behavior for API-conforming callers; boundary KUnit tests pass. The C fallback intentionally remains upstream-equivalent. |
+
+These are test-harness/leaf-library defects, not yet evidence of remediation for the indexed CVE or syzbot security inventory.

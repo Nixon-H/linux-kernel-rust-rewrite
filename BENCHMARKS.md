@@ -36,3 +36,18 @@ Environment: KVM-backed QEMU, x86-64, one vCPU, 256 MiB memory, host CPU 11th Ge
 | CRC16 | 376 | 368 | Rust range 351–371, C range 368–385; overlapping/nearby, no regression conclusion |
 
 These are smoke measurements only. Do not claim a general performance advantage. Raw logs and machine-readable medians are in `evidence/crc-family/`.
+
+## 2026-12-04 module-mode expanded CRC benchmark
+
+Environment: KVM-backed QEMU, x86-64, one vCPU, 256 MiB memory, Linux 7.3.7 tiny module-test config, single run. All six Rust CRC modules loaded and the complete C ABI CRC suite passed `26/26` with benchmarks enabled. Values are MB/s at length 16384:
+
+| benchmark | Rust module-mode single run |
+|---|---:|
+| CRC8 MSB | 609 |
+| CRC8 LSB | 605 |
+| CRC7 BE | 599 |
+| CRC16 | 450 |
+| CRC-CCITT | 496 |
+| CRC-ITU-T | 459 |
+
+These numbers are not directly comparable to the earlier built-in repeated comparison because module mode/configuration differ. They are evidence of reasonable smoke performance and successful benchmark execution, not proof of superiority or absence of regressions. Raw data: `evidence/crc-family/qemu-rust-crc-leaf-module-bench.log` and `module-validation-summary.json`.

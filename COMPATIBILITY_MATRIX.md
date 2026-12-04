@@ -8,7 +8,7 @@ No migration is complete enough to change compatibility yet. This matrix is the 
 | Userspace ABI | Existing applications continue without recompilation | Untested |
 | Filesystem formats | On-disk formats remain compatible | Untested |
 | Network protocols | Wire interoperability remains unchanged | Untested |
-| Kernel modules | Transitional C module interface preserved | Untested |
+| Kernel modules | Transitional C module interface preserved | VERIFIED only for six CRC leaf libraries in x86-64 QEMU module test |
 | Device tree | Existing bindings and firmware behaviour preserved | Untested |
 | ACPI | Firmware behaviour and power management preserved | Untested |
 | Bootloaders | Existing boot paths remain operational | Untested |
@@ -18,3 +18,7 @@ No migration is complete enough to change compatibility yet. This matrix is the 
 ## Architecture coverage input
 
 The inventory indexed 21 upstream architecture directories. Each migration PR must state whether it is architecture-neutral, architecture-specific, or dependent on architecture hooks, and must identify which architectures were built or only compile-checked.
+
+## CRC module compatibility evidence
+
+For `crc4`, `crc7`, `crc8`, `crc16`, `crc-ccitt`, and `crc-itu-t`, the historical exported function symbols are present in `Module.symvers`; `crc_ccitt_table` and `crc_itu_t_table` data exports are also preserved for inline C helper consumers. All six Rust-built modules loaded in the KVM-backed initramfs test and their KUnit suites passed. This narrow result does not validate general kernel-module ABI compatibility, other architectures, or other subsystems.
