@@ -1,0 +1,1400 @@
+diff -ruN '--exclude=.git' a/lib/Makefile b/lib/Makefile
+--- a/lib/Makefile	2026-12-04 18:08:10.317716623 +0000
++++ b/lib/Makefile	2026-12-04 18:24:43.044642907 +0000
+@@ -34,10 +34,10 @@
+ endif
+ 
+ lib-y := ctype.o string.o vsprintf.o cmdline.o \
+-	 radix-tree.o timerqueue.o xarray.o \
++	 rbtree_rust.o radix-tree.o timerqueue_rust.o xarray.o \
+ 	 maple_tree.o idr.o extable.o irq_regs.o argv_split.o \
+ 	 flex_proportions.o ratelimit.o \
+-	 is_single_threaded.o plist.o decompress.o kobject_uevent.o \
++	 is_single_threaded.o plist_rust.o decompress.o kobject_uevent.o \
+ 	 earlycpio.o seq_buf.o siphash.o dec_and_lock.o \
+ 	 nmi_backtrace.o win_minmax.o memcat_p.o \
+ 	 buildid.o objpool.o iomem_copy.o sys_info.o
+@@ -358,5 +358,3 @@
+ llist-y := llist_rust.o
+ errseq-y := errseq_rust.o
+ 
+-rbtree-y := rbtree_rust.o
+-obj-y += rbtree.o
+diff -ruN '--exclude=.git' a/lib/plist.c b/lib/plist.c
+--- a/lib/plist.c	2026-11-30 11:56:47.000000000 +0000
++++ b/lib/plist.c	1970-01-01 00:00:00.000000000 +0000
+@@ -1,318 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/*
+- * lib/plist.c
+- *
+- * Descending-priority-sorted double-linked list
+- *
+- * (C) 2002-2003 Intel Corp
+- * Inaky Perez-Gonzalez <inaky.perez-gonzalez@intel.com>.
+- *
+- * 2001-2005 (c) MontaVista Software, Inc.
+- * Daniel Walker <dwalker@mvista.com>
+- *
+- * (C) 2005 Linutronix GmbH, Thomas Gleixner <tglx@kernel.org>
+- *
+- * Simplifications of the original code by
+- * Oleg Nesterov <oleg@tv-sign.ru>
+- *
+- * Based on simple lists (include/linux/list.h).
+- *
+- * This file contains the add / del functions which are considered to
+- * be too large to inline. See include/linux/plist.h for further
+- * information.
+- */
+-
+-#include <linux/bug.h>
+-#include <linux/plist.h>
+-
+-#ifdef CONFIG_DEBUG_PLIST
+-
+-static struct plist_head test_head;
+-
+-static void plist_check_prev_next(struct list_head *t, struct list_head *p,
+-				  struct list_head *n)
+-{
+-	WARN(n->prev != p || p->next != n,
+-			"top: %p, n: %p, p: %p\n"
+-			"prev: %p, n: %p, p: %p\n"
+-			"next: %p, n: %p, p: %p\n",
+-			 t, t->next, t->prev,
+-			p, p->next, p->prev,
+-			n, n->next, n->prev);
+-}
+-
+-static void plist_check_list(struct list_head *top)
+-{
+-	struct list_head *prev = top, *next = top->next;
+-
+-	plist_check_prev_next(top, prev, next);
+-	while (next != top) {
+-		prev = next;
+-		next = prev->next;
+-		plist_check_prev_next(top, prev, next);
+-	}
+-}
+-
+-static void plist_check_head(struct plist_head *head)
+-{
+-	if (!plist_head_empty(head))
+-		plist_check_list(&plist_first(head)->prio_list);
+-	plist_check_list(&head->node_list);
+-}
+-
+-#else
+-# define plist_check_head(h)	do { } while (0)
+-#endif
+-
+-/**
+- * plist_add - add @node to @head
+- *
+- * @node:	&struct plist_node pointer
+- * @head:	&struct plist_head pointer
+- */
+-void plist_add(struct plist_node *node, struct plist_head *head)
+-{
+-	struct plist_node *first, *iter, *prev = NULL, *last, *reverse_iter;
+-	struct list_head *node_next = &head->node_list;
+-
+-	plist_check_head(head);
+-	WARN_ON(!plist_node_empty(node));
+-	WARN_ON(!list_empty(&node->prio_list));
+-
+-	if (plist_head_empty(head))
+-		goto ins_node;
+-
+-	first = iter = plist_first(head);
+-	last = reverse_iter = list_entry(first->prio_list.prev, struct plist_node, prio_list);
+-
+-	do {
+-		if (node->prio < iter->prio) {
+-			node_next = &iter->node_list;
+-			break;
+-		} else if (node->prio >= reverse_iter->prio) {
+-			prev = reverse_iter;
+-			iter = list_entry(reverse_iter->prio_list.next,
+-				struct plist_node, prio_list);
+-			if (likely(reverse_iter != last))
+-				node_next = &iter->node_list;
+-			break;
+-		}
+-
+-		prev = iter;
+-		iter = list_entry(iter->prio_list.next,
+-				struct plist_node, prio_list);
+-		reverse_iter = list_entry(reverse_iter->prio_list.prev,
+-				struct plist_node, prio_list);
+-	} while (iter != first);
+-
+-	if (!prev || prev->prio != node->prio)
+-		list_add_tail(&node->prio_list, &iter->prio_list);
+-ins_node:
+-	list_add_tail(&node->node_list, node_next);
+-
+-	plist_check_head(head);
+-}
+-
+-/**
+- * plist_del - Remove a @node from plist.
+- *
+- * @node:	&struct plist_node pointer - entry to be removed
+- * @head:	&struct plist_head pointer - list head
+- */
+-void plist_del(struct plist_node *node, struct plist_head *head)
+-{
+-	plist_check_head(head);
+-
+-	if (!list_empty(&node->prio_list)) {
+-		if (node->node_list.next != &head->node_list) {
+-			struct plist_node *next;
+-
+-			next = list_entry(node->node_list.next,
+-					struct plist_node, node_list);
+-
+-			/* add the next plist_node into prio_list */
+-			if (list_empty(&next->prio_list))
+-				list_add(&next->prio_list, &node->prio_list);
+-		}
+-		list_del_init(&node->prio_list);
+-	}
+-
+-	list_del_init(&node->node_list);
+-
+-	plist_check_head(head);
+-}
+-
+-/**
+- * plist_requeue - Requeue @node at end of same-prio entries.
+- *
+- * This is essentially an optimized plist_del() followed by
+- * plist_add().  It moves an entry already in the plist to
+- * after any other same-priority entries.
+- *
+- * @node:	&struct plist_node pointer - entry to be moved
+- * @head:	&struct plist_head pointer - list head
+- */
+-void plist_requeue(struct plist_node *node, struct plist_head *head)
+-{
+-	struct plist_node *iter;
+-	struct list_head *node_next = &head->node_list;
+-
+-	plist_check_head(head);
+-	BUG_ON(plist_head_empty(head));
+-	BUG_ON(plist_node_empty(node));
+-
+-	if (node == plist_last(head))
+-		return;
+-
+-	iter = plist_next(node);
+-
+-	if (node->prio != iter->prio)
+-		return;
+-
+-	plist_del(node, head);
+-
+-	/*
+-	 * After plist_del(), iter is the replacement of the node.  If the node
+-	 * was on prio_list, take shortcut to find node_next instead of looping.
+-	 *
+-	 * prio_list is a headless ring, so from the LAST bucket ->next wraps
+-	 * round to the first one; in that case node_next is the list head.
+-	 */
+-	if (!list_empty(&iter->prio_list)) {
+-		struct plist_node *first = plist_first(head);
+-
+-		if (iter->prio_list.next == &first->prio_list)
+-			goto queue;
+-		iter = list_entry(iter->prio_list.next, struct plist_node,
+-				  prio_list);
+-		node_next = &iter->node_list;
+-		goto queue;
+-	}
+-
+-	plist_for_each_continue(iter, head) {
+-		if (node->prio != iter->prio) {
+-			node_next = &iter->node_list;
+-			break;
+-		}
+-	}
+-queue:
+-	list_add_tail(&node->node_list, node_next);
+-
+-	plist_check_head(head);
+-}
+-
+-#ifdef CONFIG_DEBUG_PLIST
+-#include <linux/sched.h>
+-#include <linux/sched/clock.h>
+-#include <linux/module.h>
+-#include <linux/init.h>
+-
+-static struct plist_node __initdata test_node[241];
+-
+-static void __init plist_test_check(int nr_expect)
+-{
+-	struct plist_node *first, *prio_pos, *node_pos;
+-
+-	if (plist_head_empty(&test_head)) {
+-		BUG_ON(nr_expect != 0);
+-		return;
+-	}
+-
+-	prio_pos = first = plist_first(&test_head);
+-	plist_for_each(node_pos, &test_head) {
+-		if (nr_expect-- < 0)
+-			break;
+-		if (node_pos == first)
+-			continue;
+-		if (node_pos->prio == prio_pos->prio) {
+-			BUG_ON(!list_empty(&node_pos->prio_list));
+-			continue;
+-		}
+-
+-		BUG_ON(prio_pos->prio > node_pos->prio);
+-		BUG_ON(prio_pos->prio_list.next != &node_pos->prio_list);
+-		prio_pos = node_pos;
+-	}
+-
+-	BUG_ON(nr_expect != 0);
+-	BUG_ON(prio_pos->prio_list.next != &first->prio_list);
+-}
+-
+-static void __init plist_test_requeue(struct plist_node *node)
+-{
+-	plist_requeue(node, &test_head);
+-
+-	if (node != plist_last(&test_head))
+-		BUG_ON(node->prio == plist_next(node)->prio);
+-}
+-
+-static int  __init plist_test(void)
+-{
+-	int nr_expect = 0, i, loop;
+-	unsigned int r = local_clock();
+-
+-	printk(KERN_DEBUG "start plist test\n");
+-	plist_head_init(&test_head);
+-	for (i = 0; i < ARRAY_SIZE(test_node); i++)
+-		plist_node_init(test_node + i, 0);
+-
+-	for (loop = 0; loop < 1000; loop++) {
+-		r = r * 193939 % 47629;
+-		i = r % ARRAY_SIZE(test_node);
+-		if (plist_node_empty(test_node + i)) {
+-			r = r * 193939 % 47629;
+-			test_node[i].prio = r % 99;
+-			plist_add(test_node + i, &test_head);
+-			nr_expect++;
+-		} else {
+-			plist_del(test_node + i, &test_head);
+-			nr_expect--;
+-		}
+-		plist_test_check(nr_expect);
+-		if (!plist_node_empty(test_node + i)) {
+-			plist_test_requeue(test_node + i);
+-			plist_test_check(nr_expect);
+-		}
+-	}
+-
+-	for (i = 0; i < ARRAY_SIZE(test_node); i++) {
+-		if (plist_node_empty(test_node + i))
+-			continue;
+-		plist_del(test_node + i, &test_head);
+-		nr_expect--;
+-		plist_test_check(nr_expect);
+-	}
+-
+-	printk(KERN_DEBUG "end plist test\n");
+-
+-	/* Worst case test for plist_add() */
+-	unsigned int test_data[241];
+-
+-	for (i = 0; i < ARRAY_SIZE(test_data); i++)
+-		test_data[i] = i;
+-
+-	ktime_t start, end, time_elapsed = 0;
+-
+-	plist_head_init(&test_head);
+-
+-	for (i = 0; i < ARRAY_SIZE(test_node); i++) {
+-		plist_node_init(test_node + i, 0);
+-		test_node[i].prio = test_data[i];
+-	}
+-
+-	for (i = 0; i < ARRAY_SIZE(test_node); i++) {
+-		if (plist_node_empty(test_node + i)) {
+-			start = ktime_get();
+-			plist_add(test_node + i, &test_head);
+-			end = ktime_get();
+-			time_elapsed += (end - start);
+-		}
+-	}
+-
+-	pr_debug("plist_add worst case test time elapsed %lld\n", time_elapsed);
+-	return 0;
+-}
+-
+-module_init(plist_test);
+-
+-#endif
+diff -ruN '--exclude=.git' a/lib/plist_rust.rs b/lib/plist_rust.rs
+--- a/lib/plist_rust.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/lib/plist_rust.rs	2026-12-04 18:36:02.916654859 +0000
+@@ -0,0 +1,582 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++//! Rust implementation of Linux's descending-priority-sorted double-linked list.
++//!
++//! The implementation preserves the upstream two-level intrusive-list design: one circular list of
++//! distinct-priority representative nodes and one FIFO ordered list of all nodes. Raw-pointer unsafe
++//! code is unavoidable because the data structure is intrusive and shared with existing C callers.
++//! No C fallback implementation is used.
++
++use kernel::bindings;
++use kernel::prelude::*;
++
++type List = *mut bindings::list_head;
++type PNode = *mut bindings::plist_node;
++
++#[inline]
++fn next(list: List) -> List {
++    // SAFETY: list is valid under the intrusive-list contract.
++    unsafe { (*list).next }
++}
++
++#[inline]
++fn prev(list: List) -> List {
++    // SAFETY: list is valid under the intrusive-list contract.
++    unsafe { (*list).prev }
++}
++
++#[inline]
++fn set_next(list: List, value: List) {
++    // SAFETY: caller owns structural modification under the upstream external synchronization rule.
++    unsafe { (*list).next = value }
++}
++
++#[inline]
++fn set_prev(list: List, value: List) {
++    // SAFETY: same contract as set_next.
++    unsafe { (*list).prev = value }
++}
++
++#[inline]
++fn list_empty(head: List) -> bool {
++    next(head) == head
++}
++
++#[inline]
++fn list_add(new: List, head: List) {
++    let n = next(head);
++    set_next(new, n);
++    set_prev(new, head);
++    set_prev(n, new);
++    set_next(head, new);
++}
++
++#[inline]
++fn list_add_tail(new: List, head: List) {
++    let p = prev(head);
++    set_next(new, head);
++    set_prev(new, p);
++    set_next(p, new);
++    set_prev(head, new);
++}
++
++#[inline]
++fn list_del_init(entry: List) {
++    let p = prev(entry);
++    let n = next(entry);
++    set_next(p, n);
++    set_prev(n, p);
++    set_next(entry, entry);
++    set_prev(entry, entry);
++}
++
++#[inline]
++fn plist_entry(list: List) -> PNode {
++    // SAFETY: plist node_list links belong to plist_node objects.
++    unsafe { kernel::container_of!(list, bindings::plist_node, node_list) }
++}
++
++#[inline]
++fn prio_entry(list: List) -> PNode {
++    // SAFETY: plist prio_list links belong to plist_node objects.
++    unsafe { kernel::container_of!(list, bindings::plist_node, prio_list) }
++}
++
++#[inline]
++fn prio_list(node: PNode) -> List {
++    // SAFETY: node is valid under the API contract.
++    unsafe { core::ptr::addr_of_mut!((*node).prio_list) }
++}
++
++#[inline]
++fn node_list(node: PNode) -> List {
++    // SAFETY: node is valid under the API contract.
++    unsafe { core::ptr::addr_of_mut!((*node).node_list) }
++}
++
++#[inline]
++fn prio(node: PNode) -> i32 {
++    // SAFETY: node is valid under the API contract.
++    unsafe { (*node).prio }
++}
++
++#[inline]
++fn plist_head_empty(head: *mut bindings::plist_head) -> bool {
++    // SAFETY: head is valid under the API contract.
++    list_empty(unsafe { core::ptr::addr_of_mut!((*head).node_list) })
++}
++
++#[inline]
++fn plist_first(head: *mut bindings::plist_head) -> PNode {
++    // SAFETY: caller only invokes this on a non-empty plist.
++    plist_entry(next(unsafe { core::ptr::addr_of_mut!((*head).node_list) }))
++}
++
++#[inline]
++fn plist_last(head: *mut bindings::plist_head) -> PNode {
++    // SAFETY: caller only invokes this on a non-empty plist.
++    plist_entry(prev(unsafe { core::ptr::addr_of_mut!((*head).node_list) }))
++}
++
++#[inline]
++fn plist_next_node(node: PNode) -> PNode {
++    plist_entry(next(node_list(node)))
++}
++
++/// Add a node to a priority-sorted plist.
++///
++/// # Safety
++///
++/// `node` and `head` must be valid plist objects. Structural modification is externally
++/// synchronized by the caller; `node` must be initialized and not already queued.
++#[export]
++pub unsafe extern "C" fn plist_add(node: PNode, head: *mut bindings::plist_head) {
++    let mut prev_node: PNode = core::ptr::null_mut();
++    let head_list = unsafe { core::ptr::addr_of_mut!((*head).node_list) };
++    let mut node_next = head_list;
++
++    let invalid_node = kernel::warn_on!(next(node_list(node)) != node_list(node));
++    let invalid_prio = kernel::warn_on!(!list_empty(prio_list(node)));
++    if invalid_node || invalid_prio {
++        return;
++    }
++
++    if plist_head_empty(head) {
++        list_add_tail(node_list(node), node_next);
++        return;
++    }
++
++    let first = plist_first(head);
++    let mut iter = first;
++    let last = prio_entry(prev(prio_list(first)));
++    let mut reverse_iter = last;
++
++    loop {
++        if prio(node) < prio(iter) {
++            node_next = node_list(iter);
++            break;
++        }
++        if prio(node) >= prio(reverse_iter) {
++            prev_node = reverse_iter;
++            iter = prio_entry(next(prio_list(reverse_iter)));
++            if reverse_iter != last {
++                node_next = node_list(iter);
++            }
++            break;
++        }
++
++        prev_node = iter;
++        iter = prio_entry(next(prio_list(iter)));
++        reverse_iter = prio_entry(prev(prio_list(reverse_iter)));
++        if iter == first {
++            break;
++        }
++    }
++
++    if prev_node.is_null() || prio(prev_node) != prio(node) {
++        list_add_tail(prio_list(node), prio_list(iter));
++    }
++    list_add_tail(node_list(node), node_next);
++}
++
++/// Remove a node from a plist.
++///
++/// # Safety
++///
++/// `node` must currently belong to `head`, and structural modification must be externally
++/// synchronized by the caller.
++#[export]
++pub unsafe extern "C" fn plist_del(node: PNode, head: *mut bindings::plist_head) {
++    if !list_empty(prio_list(node)) {
++        let head_list = unsafe { core::ptr::addr_of_mut!((*head).node_list) };
++        if next(node_list(node)) != head_list {
++            let next_node = plist_entry(next(node_list(node)));
++            if list_empty(prio_list(next_node)) {
++                list_add(prio_list(next_node), prio_list(node));
++            }
++        }
++        list_del_init(prio_list(node));
++    }
++    list_del_init(node_list(node));
++}
++
++/// Requeue a node after all entries of the same priority.
++///
++/// # Safety
++///
++/// `node` must currently belong to `head`, and structural modification must be externally
++/// synchronized by the caller.
++#[export]
++pub unsafe extern "C" fn plist_requeue(node: PNode, head: *mut bindings::plist_head) {
++    let head_list = unsafe { core::ptr::addr_of_mut!((*head).node_list) };
++    let mut node_next = head_list;
++
++    if plist_head_empty(head) || next(node_list(node)) == node_list(node) {
++        kernel::warn_on!(true);
++        return;
++    }
++    if node == plist_last(head) {
++        return;
++    }
++
++    let mut iter = plist_next_node(node);
++    if prio(node) != prio(iter) {
++        return;
++    }
++
++    unsafe { plist_del(node, head) };
++
++    if !list_empty(prio_list(iter)) {
++        let first = plist_first(head);
++        if next(prio_list(iter)) != prio_list(first) {
++            iter = prio_entry(next(prio_list(iter)));
++            node_next = node_list(iter);
++        }
++        list_add_tail(node_list(node), node_next);
++        return;
++    }
++
++    // Match list_for_each_entry_continue without fabricating a container pointer for the
++    // list head: iterate raw list positions and convert only real entries.
++    let mut pos = next(node_list(iter));
++    while pos != head_list {
++        let pos_node = plist_entry(pos);
++        if prio(node) != prio(pos_node) {
++            node_next = node_list(pos_node);
++            break;
++        }
++        pos = next(pos);
++    }
++    list_add_tail(node_list(node), node_next);
++}
++
++struct PlistModule;
++
++impl kernel::Module for PlistModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: PlistModule,
++    name: "plist",
++    authors: ["Inaky Perez-Gonzalez", "Daniel Walker", "Thomas Gleixner", "Linux Rust migration contributors"],
++    description: "Priority-sorted double-linked list implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(plist_rust)]
++mod tests {
++    use super::*;
++
++    fn init_list(list: List) {
++        set_next(list, list);
++        set_prev(list, list);
++    }
++
++    fn init_node(node: &mut bindings::plist_node, prio: i32) {
++        node.prio = prio;
++        init_list(core::ptr::addr_of_mut!(node.prio_list));
++        init_list(core::ptr::addr_of_mut!(node.node_list));
++    }
++
++    fn init_head(head: &mut bindings::plist_head) {
++        init_list(core::ptr::addr_of_mut!(head.node_list));
++    }
++
++    fn ordered_priorities(head: &bindings::plist_head) -> [i32; 5] {
++        let mut out = [i32::MAX; 5];
++        let head_list = core::ptr::addr_of!(head.node_list) as List;
++        let mut pos = next(head_list);
++        let mut i = 0;
++        while pos != head_list && i < out.len() {
++            out[i] = prio(plist_entry(pos));
++            i += 1;
++            pos = next(pos);
++        }
++        out
++    }
++
++    #[test]
++    fn add_orders_priorities_and_fifo() {
++        let mut head = bindings::plist_head {
++            node_list: bindings::list_head {
++                next: core::ptr::null_mut(),
++                prev: core::ptr::null_mut(),
++            },
++        };
++        let mut nodes = [
++            bindings::plist_node {
++                prio: 0,
++                prio_list: bindings::list_head {
++                    next: core::ptr::null_mut(),
++                    prev: core::ptr::null_mut(),
++                },
++                node_list: bindings::list_head {
++                    next: core::ptr::null_mut(),
++                    prev: core::ptr::null_mut(),
++                },
++            },
++            bindings::plist_node {
++                prio: 0,
++                prio_list: bindings::list_head {
++                    next: core::ptr::null_mut(),
++                    prev: core::ptr::null_mut(),
++                },
++                node_list: bindings::list_head {
++                    next: core::ptr::null_mut(),
++                    prev: core::ptr::null_mut(),
++                },
++            },
++            bindings::plist_node {
++                prio: 0,
++                prio_list: bindings::list_head {
++                    next: core::ptr::null_mut(),
++                    prev: core::ptr::null_mut(),
++                },
++                node_list: bindings::list_head {
++                    next: core::ptr::null_mut(),
++                    prev: core::ptr::null_mut(),
++                },
++            },
++            bindings::plist_node {
++                prio: 0,
++                prio_list: bindings::list_head {
++                    next: core::ptr::null_mut(),
++                    prev: core::ptr::null_mut(),
++                },
++                node_list: bindings::list_head {
++                    next: core::ptr::null_mut(),
++                    prev: core::ptr::null_mut(),
++                },
++            },
++        ];
++        init_head(&mut head);
++        init_node(&mut nodes[0], 20);
++        init_node(&mut nodes[1], 5);
++        init_node(&mut nodes[2], 20);
++        init_node(&mut nodes[3], -3);
++        for node in &mut nodes {
++            unsafe {
++                plist_add(
++                    core::ptr::addr_of_mut!(*node),
++                    core::ptr::addr_of_mut!(head),
++                )
++            };
++        }
++        assert_eq!(ordered_priorities(&head)[..4], [-3, 5, 20, 20]);
++    }
++
++    fn node_index(nodes: &[bindings::plist_node; 64], ptr: PNode) -> usize {
++        let base = nodes.as_ptr() as usize;
++        let offset = (ptr as usize).wrapping_sub(base);
++        let index = offset / core::mem::size_of::<bindings::plist_node>();
++        assert!(index < nodes.len());
++        index
++    }
++
++    fn validate_plist(
++        head: &bindings::plist_head,
++        nodes: &[bindings::plist_node; 64],
++        active: &[bool; 64],
++        serial: &[u32; 64],
++        expected_count: usize,
++    ) {
++        let head_list = core::ptr::addr_of!(head.node_list) as List;
++        let mut pos = next(head_list);
++        let mut count = 0usize;
++        let mut previous_prio = i32::MIN;
++        let mut seen = [false; 32];
++        let mut last_serial = [0u32; 32];
++        let mut distinct = 0usize;
++        let mut first_rep: PNode = core::ptr::null_mut();
++
++        while pos != head_list {
++            let node = plist_entry(pos);
++            let index = node_index(nodes, node);
++            let priority = prio(node);
++            let prio_index = priority as usize;
++            assert!(active[index]);
++            assert!(priority >= previous_prio);
++            previous_prio = priority;
++            assert!(prio_index < 32);
++
++            if seen[prio_index] {
++                assert!(list_empty(prio_list(node)));
++                assert!(serial[index] > last_serial[prio_index]);
++            } else {
++                // A sole representative has a self-linked (therefore empty) priority list,
++                // so emptiness alone cannot distinguish representatives from duplicates.
++                seen[prio_index] = true;
++                distinct += 1;
++                if first_rep.is_null() {
++                    first_rep = node;
++                }
++            }
++            last_serial[prio_index] = serial[index];
++            count += 1;
++            pos = next(pos);
++        }
++        assert_eq!(count, expected_count);
++
++        if count == 0 {
++            return;
++        }
++
++        let first_list = prio_list(first_rep);
++        let mut rep_pos = next(first_list);
++        let mut rep_count = 1usize;
++        let mut previous_rep_prio = prio(first_rep);
++        while rep_pos != first_list {
++            let rep = prio_entry(rep_pos);
++            let index = node_index(nodes, rep);
++            let priority = prio(rep);
++            assert!(active[index]);
++            assert!(priority > previous_rep_prio);
++            previous_rep_prio = priority;
++            rep_count += 1;
++            rep_pos = next(rep_pos);
++        }
++        assert_eq!(rep_count, distinct);
++    }
++
++    #[test]
++    fn deterministic_randomized_invariants() {
++        let proto = bindings::plist_node {
++            prio: 0,
++            prio_list: bindings::list_head {
++                next: core::ptr::null_mut(),
++                prev: core::ptr::null_mut(),
++            },
++            node_list: bindings::list_head {
++                next: core::ptr::null_mut(),
++                prev: core::ptr::null_mut(),
++            },
++        };
++        let mut nodes = [proto; 64];
++        let mut head = bindings::plist_head {
++            node_list: bindings::list_head {
++                next: core::ptr::null_mut(),
++                prev: core::ptr::null_mut(),
++            },
++        };
++        let mut active = [false; 64];
++        let mut serial = [0u32; 64];
++        let mut next_serial = 1u32;
++        let mut count = 0usize;
++        let mut state = 0x9e37_79b9_7f4a_7c15u64;
++
++        init_head(&mut head);
++        for node in &mut nodes {
++            init_node(node, 0);
++        }
++
++        for _step in 0..700u32 {
++            state ^= state << 13;
++            state ^= state >> 7;
++            state ^= state << 17;
++            let index = (state % 64) as usize;
++            let hp = core::ptr::addr_of_mut!(head);
++            let np = core::ptr::addr_of_mut!(nodes[index]);
++
++            if active[index] {
++                let head_list = core::ptr::addr_of_mut!(head.node_list);
++                let following = next(node_list(np));
++                let can_requeue = following != head_list
++                    && prio(plist_entry(following)) == prio(np)
++                    && (state & 1) != 0;
++                if can_requeue {
++                    unsafe { plist_requeue(np, hp) };
++                    next_serial = next_serial.wrapping_add(1);
++                    serial[index] = next_serial;
++                } else if (state & 1) == 0 {
++                    unsafe { plist_del(np, hp) };
++                    active[index] = false;
++                    count -= 1;
++                }
++            } else {
++                let priority = ((state >> 16) % 32) as i32;
++                nodes[index].prio = priority;
++                unsafe { plist_add(np, hp) };
++                active[index] = true;
++                next_serial = next_serial.wrapping_add(1);
++                serial[index] = next_serial;
++                count += 1;
++            }
++
++            validate_plist(&head, &nodes, &active, &serial, count);
++        }
++
++        for index in 0..64 {
++            if active[index] {
++                unsafe {
++                    plist_del(
++                        core::ptr::addr_of_mut!(nodes[index]),
++                        core::ptr::addr_of_mut!(head),
++                    )
++                };
++                active[index] = false;
++                count -= 1;
++                validate_plist(&head, &nodes, &active, &serial, count);
++            }
++        }
++        assert_eq!(count, 0);
++    }
++
++    #[test]
++    fn delete_and_requeue_preserve_order() {
++        let mut head = bindings::plist_head {
++            node_list: bindings::list_head {
++                next: core::ptr::null_mut(),
++                prev: core::ptr::null_mut(),
++            },
++        };
++        let mut a = bindings::plist_node {
++            prio: 0,
++            prio_list: bindings::list_head {
++                next: core::ptr::null_mut(),
++                prev: core::ptr::null_mut(),
++            },
++            node_list: bindings::list_head {
++                next: core::ptr::null_mut(),
++                prev: core::ptr::null_mut(),
++            },
++        };
++        let mut b = bindings::plist_node {
++            prio: 0,
++            prio_list: bindings::list_head {
++                next: core::ptr::null_mut(),
++                prev: core::ptr::null_mut(),
++            },
++            node_list: bindings::list_head {
++                next: core::ptr::null_mut(),
++                prev: core::ptr::null_mut(),
++            },
++        };
++        let mut c = bindings::plist_node {
++            prio: 0,
++            prio_list: bindings::list_head {
++                next: core::ptr::null_mut(),
++                prev: core::ptr::null_mut(),
++            },
++            node_list: bindings::list_head {
++                next: core::ptr::null_mut(),
++                prev: core::ptr::null_mut(),
++            },
++        };
++        init_head(&mut head);
++        init_node(&mut a, 10);
++        init_node(&mut b, 10);
++        init_node(&mut c, 20);
++        let hp = core::ptr::addr_of_mut!(head);
++        unsafe { plist_add(core::ptr::addr_of_mut!(a), hp) };
++        unsafe { plist_add(core::ptr::addr_of_mut!(b), hp) };
++        unsafe { plist_add(core::ptr::addr_of_mut!(c), hp) };
++        unsafe { plist_requeue(core::ptr::addr_of_mut!(a), hp) };
++        assert_eq!(plist_first(hp), core::ptr::addr_of_mut!(b));
++        unsafe { plist_del(core::ptr::addr_of_mut!(b), hp) };
++        assert_eq!(ordered_priorities(&head)[..2], [10, 20]);
++    }
++}
+diff -ruN '--exclude=.git' a/lib/timerqueue.c b/lib/timerqueue.c
+--- a/lib/timerqueue.c	2026-11-30 11:56:47.000000000 +0000
++++ b/lib/timerqueue.c	1970-01-01 00:00:00.000000000 +0000
+@@ -1,98 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/*
+- *  Generic Timer-queue
+- *
+- *  Manages a simple queue of timers, ordered by expiration time.
+- *  Uses rbtrees for quick list adds and expiration.
+- *
+- *  NOTE: All of the following functions need to be serialized
+- *  to avoid races. No locking is done by this library code.
+- */
+-
+-#include <linux/bug.h>
+-#include <linux/timerqueue.h>
+-#include <linux/rbtree.h>
+-#include <linux/export.h>
+-
+-#define __node_2_tq(_n) \
+-	rb_entry((_n), struct timerqueue_node, node)
+-
+-static inline bool __timerqueue_less(struct rb_node *a, const struct rb_node *b)
+-{
+-	return __node_2_tq(a)->expires < __node_2_tq(b)->expires;
+-}
+-
+-/**
+- * timerqueue_add - Adds timer to timerqueue.
+- *
+- * @head: head of timerqueue
+- * @node: timer node to be added
+- *
+- * Adds the timer node to the timerqueue, sorted by the node's expires
+- * value. Returns true if the newly added timer is the first expiring timer in
+- * the queue.
+- */
+-bool timerqueue_add(struct timerqueue_head *head, struct timerqueue_node *node)
+-{
+-	/* Make sure we don't add nodes that are already added */
+-	WARN_ON_ONCE(!RB_EMPTY_NODE(&node->node));
+-
+-	return rb_add_cached(&node->node, &head->rb_root, __timerqueue_less);
+-}
+-EXPORT_SYMBOL_GPL(timerqueue_add);
+-
+-/**
+- * timerqueue_del - Removes a timer from the timerqueue.
+- *
+- * @head: head of timerqueue
+- * @node: timer node to be removed
+- *
+- * Removes the timer node from the timerqueue. Returns true if the queue is
+- * not empty after the remove.
+- */
+-bool timerqueue_del(struct timerqueue_head *head, struct timerqueue_node *node)
+-{
+-	WARN_ON_ONCE(RB_EMPTY_NODE(&node->node));
+-
+-	rb_erase_cached(&node->node, &head->rb_root);
+-	RB_CLEAR_NODE(&node->node);
+-
+-	return !RB_EMPTY_ROOT(&head->rb_root.rb_root);
+-}
+-EXPORT_SYMBOL_GPL(timerqueue_del);
+-
+-/**
+- * timerqueue_iterate_next - Returns the timer after the provided timer
+- *
+- * @node: Pointer to a timer.
+- *
+- * Provides the timer that is after the given node. This is used, when
+- * necessary, to iterate through the list of timers in a timer list
+- * without modifying the list.
+- */
+-struct timerqueue_node *timerqueue_iterate_next(struct timerqueue_node *node)
+-{
+-	struct rb_node *next;
+-
+-	if (!node)
+-		return NULL;
+-	next = rb_next(&node->node);
+-	if (!next)
+-		return NULL;
+-	return container_of(next, struct timerqueue_node, node);
+-}
+-EXPORT_SYMBOL_GPL(timerqueue_iterate_next);
+-
+-#define __node_2_tq_linked(_n) \
+-	container_of(rb_entry((_n), struct rb_node_linked, node), struct timerqueue_linked_node, node)
+-
+-static __always_inline bool __tq_linked_less(struct rb_node *a, const struct rb_node *b)
+-{
+-	return __node_2_tq_linked(a)->expires < __node_2_tq_linked(b)->expires;
+-}
+-
+-bool timerqueue_linked_add(struct timerqueue_linked_head *head, struct timerqueue_linked_node *node)
+-{
+-	return rb_add_linked(&node->node, &head->rb_root, __tq_linked_less);
+-}
+-EXPORT_SYMBOL_GPL(timerqueue_linked_add);
+diff -ruN '--exclude=.git' a/lib/timerqueue_rust.rs b/lib/timerqueue_rust.rs
+--- a/lib/timerqueue_rust.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/lib/timerqueue_rust.rs	2026-12-04 18:15:17.449974509 +0000
+@@ -0,0 +1,345 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++//! Rust implementation of the generic timerqueue ordered-timer container.
++//!
++//! Timerqueue is built on Linux intrusive red-black trees. Raw pointers are unavoidable at the
++//! intrusive container boundary, but ordering, cached-leftmost maintenance, linked-node insertion,
++//! and removal logic are implemented in Rust. No C fallback or export shim is used.
++
++use kernel::bindings;
++use kernel::prelude::*;
++
++type RbNode = *mut bindings::rb_node;
++
++extern "C" {
++    fn rb_insert_color(node: RbNode, root: *mut bindings::rb_root);
++    fn rb_erase(node: RbNode, root: *mut bindings::rb_root);
++    fn rb_next(node: *const bindings::rb_node) -> RbNode;
++}
++
++#[inline]
++fn rb_empty_node(node: RbNode) -> bool {
++    // SAFETY: callers provide a valid timerqueue node under the upstream container contract.
++    unsafe { (*node).__rb_parent_color as usize == node as usize }
++}
++
++#[inline]
++fn rb_clear_node(node: RbNode) {
++    // SAFETY: callers provide a valid node; marking empty follows the upstream representation.
++    unsafe { (*node).__rb_parent_color = node as kernel::ffi::c_ulong }
++}
++
++#[inline]
++fn tq_from_rb(node: RbNode) -> *mut bindings::timerqueue_node {
++    // SAFETY: timerqueue stores only timerqueue_node objects in this tree.
++    unsafe { kernel::container_of!(node, bindings::timerqueue_node, node) }
++}
++
++#[inline]
++fn tq_linked_from_rb(node: RbNode) -> *mut bindings::timerqueue_linked_node {
++    // SAFETY: the linked timerqueue tree stores only timerqueue_linked_node objects.
++    let linked = unsafe { kernel::container_of!(node, bindings::rb_node_linked, node) };
++    unsafe { kernel::container_of!(linked, bindings::timerqueue_linked_node, node) }
++}
++
++#[inline]
++fn expires_less(a: RbNode, b: RbNode) -> bool {
++    // SAFETY: both nodes are valid timerqueue entries under the tree invariant.
++    unsafe { (*tq_from_rb(a)).expires < (*tq_from_rb(b)).expires }
++}
++
++#[inline]
++fn linked_expires_less(a: RbNode, b: RbNode) -> bool {
++    // SAFETY: both nodes are valid linked timerqueue entries under the tree invariant.
++    unsafe { (*tq_linked_from_rb(a)).expires < (*tq_linked_from_rb(b)).expires }
++}
++
++/// Add a timer to a timerqueue.
++///
++/// # Safety
++///
++/// `head` and `node` must be valid timerqueue objects, externally serialized as documented by
++/// the upstream API. `node` must not already be queued.
++#[export]
++pub unsafe extern "C" fn timerqueue_add(
++    head: *mut bindings::timerqueue_head,
++    node: *mut bindings::timerqueue_node,
++) -> bool {
++    let rb_node = unsafe { core::ptr::addr_of_mut!((*node).node) };
++    if kernel::warn_on!(!rb_empty_node(rb_node)) {
++        return false;
++    }
++
++    // SAFETY: head/node are valid and externally serialized by the caller.
++    unsafe {
++        let root = core::ptr::addr_of_mut!((*head).rb_root);
++        let mut link = core::ptr::addr_of_mut!((*root).rb_root.rb_node);
++        let mut parent: RbNode = core::ptr::null_mut();
++        let mut leftmost = true;
++
++        loop {
++            let current = *link;
++            if current.is_null() {
++                break;
++            }
++            parent = current;
++            if expires_less(rb_node, current) {
++                link = core::ptr::addr_of_mut!((*current).rb_left);
++            } else {
++                link = core::ptr::addr_of_mut!((*current).rb_right);
++                leftmost = false;
++            }
++        }
++
++        (*rb_node).__rb_parent_color = parent as kernel::ffi::c_ulong;
++        (*rb_node).rb_left = core::ptr::null_mut();
++        (*rb_node).rb_right = core::ptr::null_mut();
++        *link = rb_node;
++        if leftmost {
++            (*root).rb_leftmost = rb_node;
++        }
++        rb_insert_color(rb_node, core::ptr::addr_of_mut!((*root).rb_root));
++        leftmost
++    }
++}
++
++/// Remove a timer from a timerqueue.
++///
++/// # Safety
++///
++/// `head` and `node` must be valid and externally serialized; `node` must currently be queued.
++#[export]
++pub unsafe extern "C" fn timerqueue_del(
++    head: *mut bindings::timerqueue_head,
++    node: *mut bindings::timerqueue_node,
++) -> bool {
++    let rb_node = unsafe { core::ptr::addr_of_mut!((*node).node) };
++    if kernel::warn_on!(rb_empty_node(rb_node)) {
++        // SAFETY: head is valid even when node input is invalid; inspect the cached root only.
++        return unsafe { !(*head).rb_root.rb_root.rb_node.is_null() };
++    }
++
++    // SAFETY: head/node satisfy the upstream removal contract.
++    unsafe {
++        let root = core::ptr::addr_of_mut!((*head).rb_root);
++        if (*root).rb_leftmost == rb_node {
++            (*root).rb_leftmost = rb_next(rb_node);
++        }
++        rb_erase(rb_node, core::ptr::addr_of_mut!((*root).rb_root));
++        rb_clear_node(rb_node);
++        !(*root).rb_root.rb_node.is_null()
++    }
++}
++
++/// Return the timer after the supplied timer.
++///
++/// # Safety
++///
++/// `node` must be a valid timerqueue node. Iteration must not race structural modification unless
++/// the caller independently satisfies the upstream synchronization requirements.
++#[export]
++pub unsafe extern "C" fn timerqueue_iterate_next(
++    node: *mut bindings::timerqueue_node,
++) -> *mut bindings::timerqueue_node {
++    if node.is_null() {
++        return core::ptr::null_mut();
++    }
++    let rb_node = unsafe { core::ptr::addr_of_mut!((*node).node) };
++    let next = unsafe { rb_next(rb_node) };
++    if next.is_null() {
++        core::ptr::null_mut()
++    } else {
++        tq_from_rb(next)
++    }
++}
++
++/// Add a timer to a leftmost-linked timerqueue.
++///
++/// # Safety
++///
++/// `head` and `node` must be valid linked timerqueue objects, externally serialized as documented
++/// upstream. `node` must not already be queued.
++#[export]
++pub unsafe extern "C" fn timerqueue_linked_add(
++    head: *mut bindings::timerqueue_linked_head,
++    node: *mut bindings::timerqueue_linked_node,
++) -> bool {
++    // SAFETY: head/node satisfy the upstream valid-object and serialization contract.
++    unsafe {
++        let linked_node = core::ptr::addr_of_mut!((*node).node);
++        let rb_node = core::ptr::addr_of_mut!((*linked_node).node);
++        let root = core::ptr::addr_of_mut!((*head).rb_root);
++        let mut link = core::ptr::addr_of_mut!((*root).rb_root.rb_node);
++        let mut parent: RbNode = core::ptr::null_mut();
++        let mut inserted_left = false;
++
++        loop {
++            let current = *link;
++            if current.is_null() {
++                break;
++            }
++            parent = current;
++            if linked_expires_less(rb_node, current) {
++                link = core::ptr::addr_of_mut!((*current).rb_left);
++                inserted_left = true;
++            } else {
++                link = core::ptr::addr_of_mut!((*current).rb_right);
++                inserted_left = false;
++            }
++        }
++
++        if !parent.is_null() {
++            let nnew = linked_node;
++            let npar = kernel::container_of!(parent, bindings::rb_node_linked, node);
++            if inserted_left {
++                (*nnew).prev = (*npar).prev;
++                (*nnew).next = npar;
++                (*npar).prev = nnew;
++                if !(*nnew).prev.is_null() {
++                    (*(*nnew).prev).next = nnew;
++                }
++            } else {
++                (*nnew).next = (*npar).next;
++                (*nnew).prev = npar;
++                (*npar).next = nnew;
++                if !(*nnew).next.is_null() {
++                    (*(*nnew).next).prev = nnew;
++                }
++            }
++        }
++
++        (*rb_node).__rb_parent_color = parent as kernel::ffi::c_ulong;
++        (*rb_node).rb_left = core::ptr::null_mut();
++        (*rb_node).rb_right = core::ptr::null_mut();
++        *link = rb_node;
++        rb_insert_color(rb_node, core::ptr::addr_of_mut!((*root).rb_root));
++
++        let is_leftmost = (*linked_node).prev.is_null();
++        if is_leftmost {
++            (*root).rb_leftmost = linked_node;
++        }
++        is_leftmost
++    }
++}
++
++kernel::export_c_symbol_gpl!(timerqueue_add);
++kernel::export_c_symbol_gpl!(timerqueue_del);
++kernel::export_c_symbol_gpl!(timerqueue_iterate_next);
++kernel::export_c_symbol_gpl!(timerqueue_linked_add);
++
++struct TimerqueueModule;
++
++impl kernel::Module for TimerqueueModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: TimerqueueModule,
++    name: "timerqueue",
++    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
++    description: "Generic ordered timer queue implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(timerqueue_rust)]
++mod tests {
++    use super::*;
++
++    fn init_node(node: &mut bindings::timerqueue_node, expires: i64) {
++        node.expires = expires;
++        rb_clear_node(core::ptr::addr_of_mut!(node.node));
++    }
++
++    fn init_head(head: &mut bindings::timerqueue_head) {
++        head.rb_root.rb_root.rb_node = core::ptr::null_mut();
++        head.rb_root.rb_leftmost = core::ptr::null_mut();
++    }
++
++    #[test]
++    fn add_orders_and_iterates() {
++        let mut head = bindings::timerqueue_head {
++            rb_root: bindings::rb_root_cached {
++                rb_root: bindings::rb_root {
++                    rb_node: core::ptr::null_mut(),
++                },
++                rb_leftmost: core::ptr::null_mut(),
++            },
++        };
++        let mut ten = bindings::timerqueue_node {
++            node: bindings::rb_node {
++                __rb_parent_color: 0,
++                rb_right: core::ptr::null_mut(),
++                rb_left: core::ptr::null_mut(),
++            },
++            expires: 10,
++        };
++        let mut five = bindings::timerqueue_node {
++            node: bindings::rb_node {
++                __rb_parent_color: 0,
++                rb_right: core::ptr::null_mut(),
++                rb_left: core::ptr::null_mut(),
++            },
++            expires: 5,
++        };
++        let mut twenty = bindings::timerqueue_node {
++            node: bindings::rb_node {
++                __rb_parent_color: 0,
++                rb_right: core::ptr::null_mut(),
++                rb_left: core::ptr::null_mut(),
++            },
++            expires: 20,
++        };
++        init_head(&mut head);
++        init_node(&mut ten, 10);
++        init_node(&mut five, 5);
++        init_node(&mut twenty, 20);
++        let hp = core::ptr::addr_of_mut!(head);
++        assert!(unsafe { timerqueue_add(hp, core::ptr::addr_of_mut!(ten)) });
++        assert!(unsafe { timerqueue_add(hp, core::ptr::addr_of_mut!(five)) });
++        assert!(!unsafe { timerqueue_add(hp, core::ptr::addr_of_mut!(twenty)) });
++        let first = head.rb_root.rb_leftmost;
++        assert_eq!(first, core::ptr::addr_of_mut!(five.node));
++        let next = unsafe { timerqueue_iterate_next(core::ptr::addr_of_mut!(five)) };
++        assert_eq!(next, core::ptr::addr_of_mut!(ten));
++    }
++
++    #[test]
++    fn delete_updates_leftmost() {
++        let mut head = bindings::timerqueue_head {
++            rb_root: bindings::rb_root_cached {
++                rb_root: bindings::rb_root {
++                    rb_node: core::ptr::null_mut(),
++                },
++                rb_leftmost: core::ptr::null_mut(),
++            },
++        };
++        let mut ten = bindings::timerqueue_node {
++            node: bindings::rb_node {
++                __rb_parent_color: 0,
++                rb_right: core::ptr::null_mut(),
++                rb_left: core::ptr::null_mut(),
++            },
++            expires: 10,
++        };
++        let mut five = bindings::timerqueue_node {
++            node: bindings::rb_node {
++                __rb_parent_color: 0,
++                rb_right: core::ptr::null_mut(),
++                rb_left: core::ptr::null_mut(),
++            },
++            expires: 5,
++        };
++        init_head(&mut head);
++        init_node(&mut ten, 10);
++        init_node(&mut five, 5);
++        let hp = core::ptr::addr_of_mut!(head);
++        unsafe { timerqueue_add(hp, core::ptr::addr_of_mut!(ten)) };
++        unsafe { timerqueue_add(hp, core::ptr::addr_of_mut!(five)) };
++        assert!(unsafe { timerqueue_del(hp, core::ptr::addr_of_mut!(five)) });
++        assert_eq!(head.rb_root.rb_leftmost, core::ptr::addr_of_mut!(ten.node));
++        assert!(!unsafe { timerqueue_del(hp, core::ptr::addr_of_mut!(ten)) });
++    }
++}
+diff -ruN '--exclude=.git' a/rust/bindings/bindings_helper.h b/rust/bindings/bindings_helper.h
+--- a/rust/bindings/bindings_helper.h	2026-12-04 18:08:10.318716627 +0000
++++ b/rust/bindings/bindings_helper.h	2026-12-04 18:24:43.044642907 +0000
+@@ -92,6 +92,7 @@
+ #include <linux/phy.h>
+ #include <linux/pid_namespace.h>
+ #include <linux/polynomial.h>
++#include <linux/plist.h>
+ #include <linux/platform_device.h>
+ #include <linux/pm_opp.h>
+ #include <linux/poll.h>
+@@ -100,6 +101,7 @@
+ #include <linux/random.h>
+ #include <linux/rational.h>
+ #include <linux/rbtree_augmented.h>
++#include <linux/timerqueue.h>
+ #include <linux/reciprocal_div.h>
+ #include <linux/refcount.h>
+ #include <linux/regulator/consumer.h>

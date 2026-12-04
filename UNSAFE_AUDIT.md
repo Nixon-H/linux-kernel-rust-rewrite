@@ -71,3 +71,9 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-04 red-black tree intrusive-memory boundary
 
 `kernel-rust/lib/rbtree.c.rs` necessarily uses unsafe raw-pointer operations because Linux rbtrees are intrusive, type-erased, parent/color-packed data structures shared with existing C callers. Volatile child writes mirror upstream `WRITE_ONCE` requirements; RCU replacement uses release publication ordering for the final child/root pointer update. Safety depends on the upstream contract: valid live nodes, externally synchronized structural modification, correct caller ordering, and preservation of the documented lockless-lookup limitations. The implementation does not claim to make rotations atomic or remove the need for caller synchronization.
+
+## 2026-12-04 timerqueue/plist intrusive-memory boundaries
+
+`kernel-rust/lib/timerqueue.c.rs` embeds `rb_node` objects inside timerqueue nodes and uses raw-pointer operations because the ABI is intrusive and shared with existing C callers. Structural mutation relies on the upstream external-synchronization contract. The implementation uses the verified Rust rbtree operations; export metadata is emitted directly from Rust.
+
+`kernel-rust/lib/plist.c.rs` necessarily uses unsafe raw-pointer operations for Linux's two-level intrusive circular lists. The caller must provide valid live plist nodes/head and externally synchronize structural mutation. Representative-list membership cannot be determined solely from whether a priority list is self-linked; validation therefore reconstructs ordering, FIFO behavior, and the representative ring. Unsafe operations are confined to intrusive-list pointer manipulation and bindgen layout access. Neither file has a C fallback or C export shim.

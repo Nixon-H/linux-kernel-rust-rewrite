@@ -122,3 +122,13 @@ No upstream kernel component is claimed migrated in this checkpoint.
 - Runtime evidence: embedded `rbtree_rust` KUnit passed 2/2; upstream `rbtree_test` executed both non-augmented and augmented invariant/benchmark suites without WARN/BUG/Oops/panic. The module's intentional `-EAGAIN` unload behavior is documented as a harness artifact.
 - Generated `0009-rbtree-rust.patch`; the nine-patch series reconstructs the tested integration tree with zero full-tree differences.
 - Updated inventory: twenty implementation files are verified in the narrow recorded scope; 65,920 C/header/assembly implementation files remain `NOT_STARTED`.
+
+## 2026-12-04 — data-structure migration and rbtree packaging revalidation
+
+- Corrected the red-black tree packaging defect discovered during timerqueue integration: composite `foo-y := foo_rust.o`/`obj-y += foo.o` packaging could retain stale C objects. Rust objects are now placed directly in the original `lib-y` positions.
+- Implemented `lib/timerqueue.c` in pure Rust, including linked insertion and expiry-ordered iteration. All four historical GPL export symbols are emitted directly from Rust and recorded in `Module.symvers`.
+- Implemented `lib/plist.c` in pure Rust, preserving the two-level representative/duplicate intrusive-list design, priority ordering, FIFO behavior, deletion representative transfer, and requeue semantics. No C fallback or export shim exists.
+- Initial deterministic randomized plist validation exposed a test-oracle mistake rather than an implementation defect: a sole representative legitimately has a self-linked/empty priority list. Corrected the oracle and retained the stronger invariant test.
+- Warning-free build #20 produced `bzImage`. QEMU/KUnit evidence: `plist_rust` 3/3, `timerqueue_rust` 2/2, `rbtree_rust` 2/2; upstream non-augmented and augmented rbtree suites ran without WARN/BUG/Oops/panic; regression modules loaded; boot reached `INITRAMFS_TESTS_COMPLETE`.
+- Generated `0010-data-structures-rust.patch`. Applying it to the validated nine-patch reconstruction produces zero full-tree differences from the tested integration tree.
+- Updated inventory: twenty-two implementation files are verified in the narrow recorded scope; 65,918 C/header/assembly implementation files remain `NOT_STARTED`.
