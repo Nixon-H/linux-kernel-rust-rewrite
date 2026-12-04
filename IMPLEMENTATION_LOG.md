@@ -106,3 +106,11 @@ CRC8 and CRC16 are now leaf-component implementation migrations behind their ups
 - Built Linux 7.3.7 x86_64 build #20 and booted it in QEMU twice. Both runs reported `crc: pass:12 fail:0 skip:7 total:19`; the 7 skips are pre-existing optional upstream benchmark cases disabled by `CONFIG_CRC_BENCHMARK`, not failures.
 - Result summary: for 1024-byte and 16384-byte buffers, Rust-backed ABI throughput was within approximately 3% of the C reference across CRC8-MSB, CRC16, CRC-CCITT, and CRC ITU-T, often at parity. For 64-byte buffers, the Rust-backed ABI path was approximately 5-9% slower by time, consistent with fixed compatibility-shim/call overhead dominating short calls.
 - Full measurements and methodological boundaries are preserved in `data/validation/crc-benchmarks/comparative.txt`.
+
+## 2026-12-04 — CRC7 C ABI implementation migration validation
+
+- Implemented `kernel-integration/rust/kernel/crc7.rs` with a compile-time generated left-aligned CRC7 syndrome table, safe slice-based logic, compile-time-checked FFI entry point, and three idiomatic Rust KUnit tests.
+- Implemented `kernel-integration/migrations/0006-crc7-c-abi-rust.patch`, preserving the exported `crc7_be()` C ABI while delegating its algorithmic implementation to safe Rust when `CONFIG_RUST_CRC7_ABI=y`. Unlike the exported CRC-CCITT/ITU-T tables, the private CRC7 C table is compiled out in the migration configuration.
+- Built Linux 7.3.7 x86_64 build #21 successfully with `CONFIG_RUST=y`, `CONFIG_CRC7=y`, and `CONFIG_RUST_CRC7_ABI=y`.
+- Link evidence: `crc7_be` disassembles to a direct call to `rust_crc7_be`.
+- QEMU target-environment evidence: the pre-existing upstream `crc7_be_test` passed through the public C ABI, alongside the migrated CRC8/CRC16/CRC-CCITT/CRC-ITU-T tests; total `crc: pass:13 fail:0 skip:8 total:21`. The idiomatic Rust integration suite separately passed `rust_crc7: pass:3 fail:0 skip:0 total:3`. Evidence is preserved in `data/validation/crc7/rust-abi.txt`.

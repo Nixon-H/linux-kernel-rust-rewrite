@@ -1,5 +1,5 @@
 {
-  "file_count": 99,
+  "file_count": 102,
   "files": [
     {
       "bytes": 286,
@@ -72,16 +72,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 40881,
+      "bytes": 41954,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 161,
+      "lines": 163,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "COMPLETION_MATRIX.md",
-      "sha256": "8b0d9bf270eefea934899c5cf580075bba03ac07e4fa17263ce2da0362262098",
+      "sha256": "41424c3d4a8f8cf781055b9f735cb9f9ce510b3c724945587b6593b106074762",
       "status": "IN_PROGRESS",
       "todo_markers": 1
     },
@@ -128,16 +128,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 12919,
+      "bytes": 14101,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 108,
+      "lines": 116,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "IMPLEMENTATION_LOG.md",
-      "sha256": "3fa1fac34e57ad604f5631b4a0c59abe7fe60a9d8e79b088903bbbaebb10fddb",
+      "sha256": "32e6595999714fd7e01012a9b68f2cb27e75ef70543fdb75632f13114591e3cc",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -198,7 +198,7 @@
       "todo_markers": 0
     },
     {
-      "bytes": 2103,
+      "bytes": 2166,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
@@ -207,7 +207,7 @@
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "RUST_COVERAGE.md",
-      "sha256": "cd1edd19e530816893d5b8d753470fd826c8224764e4e532619b4d7f7f9e04fa",
+      "sha256": "fed3b5d65cd7c3e81b9ad2e423a6ff128094ca6e38b2cee375f9f9db67a0a02a",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -436,16 +436,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 75927,
+      "bytes": 77796,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
       "kind": "machine_readable_data",
-      "lines": 1562,
+      "lines": 1590,
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "data/file_audit.json",
-      "sha256": "fd8e1d85a65014e89dc89220552648d98ab3d297c98a7a55c9acf022750bd3a3",
+      "sha256": "54868f3781c99957aef37f28ea97aba4de10bd81a5083f103c6edf3625e7a9d1",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -730,6 +730,20 @@
       "todo_markers": 0
     },
     {
+      "bytes": 1708,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Records configuration, symbol/disassembly delegation evidence, QEMU exit status, crc7_be_test passage, and rust_crc7 pass:3 fail:0 evidence.",
+      "exists": true,
+      "kind": "other",
+      "lines": 38,
+      "next_action": "Preserve with future regression-boot evidence.",
+      "outstanding": "Evidence extract is concise; full serial log is not included.",
+      "path": "data/validation/crc7/rust-abi.txt",
+      "sha256": "ed36402150ed2622b058342b3dbc6d80f9b87a4789d5ede632d7a2c300d61405",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
       "bytes": 1809,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Records configuration, symbol/disassembly delegation evidence, QEMU exit status, and crc: pass:2 fail:0 skip:0 total:2 for the CRC8 C ABI tests.",
@@ -940,6 +954,20 @@
       "todo_markers": 0
     },
     {
+      "bytes": 2065,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Applies after prior CRC migrations to pristine Linux 7.3.7 file copies; resulting kernel build #21 passed upstream crc7_be_test through the public C ABI in QEMU.",
+      "exists": true,
+      "kind": "other",
+      "lines": 80,
+      "next_action": "Benchmark CRC7 if needed and continue migrating remaining CRC leaf components.",
+      "outstanding": "Thin shim, consumer validation, and CRC7-specific performance work remain.",
+      "path": "kernel-integration/migrations/0006-crc7-c-abi-rust.patch",
+      "sha256": "3411dba531ccbc80673c1fba3b1c8b360cd8912a2fe6a11534ffafa8e953fa9b",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
       "bytes": 2875,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Compiled into Linux 7.3.7 rust/kernel.o and QEMU boot executed `rust_crc16` KUnit: pass:3 fail:0 skip:0 total:3.",
@@ -950,6 +978,20 @@
       "outstanding": "Leaf-library integration only; upstream C ABI/callers remain unreplaced.",
       "path": "kernel-integration/rust/kernel/crc16.rs",
       "sha256": "c179285b6a12848adceabe30069220a34103286bcb396a18f2efbb86d5e953cd",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 2896,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Compiled into Linux 7.3.7 rust/kernel.o; rust_crc7 KUnit passed 3/3 and upstream public-C-ABI crc7_be_test passed in QEMU.",
+      "exists": true,
+      "kind": "rust_source",
+      "lines": 94,
+      "next_action": "Use as evidence for the CRC migration pattern and extend benchmarks if CRC7 is performance-sensitive.",
+      "outstanding": "Leaf-component implementation migration only; consumers are not exhaustively validated.",
+      "path": "kernel-integration/rust/kernel/crc7.rs",
+      "sha256": "2d0bb29f6f72bd1b142963a2d177a89a724cb195b41b21352ba3b9fef2a9fd08",
       "status": "VERIFIED",
       "todo_markers": 0
     },
@@ -1052,16 +1094,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 36851,
+      "bytes": 38229,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
       "kind": "python_script",
-      "lines": 576,
+      "lines": 594,
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "scripts/audit_repository.py",
-      "sha256": "0813c763acc0cab46d11abd7af3ab60d0d9c0a5067b16e00dedf08c3526e68d3",
+      "sha256": "8b7354fbe06a6c675c51a1ddb01de4c8152f9dc33545808e54f8b99a11d551f1",
       "status": "IN_PROGRESS",
       "todo_markers": 7
     },
@@ -1080,16 +1122,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 2737,
+      "bytes": 2766,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Built Linux 7.3.7 x86_64 bzImage with LLVM 23.1.7/Rust 1.100.1, CONFIG_RUST=y, and the CRC8 integration; QEMU boot passed.",
       "exists": true,
       "kind": "shell_script",
-      "lines": 78,
+      "lines": 79,
       "next_action": "Run clean-cache rebuild rehearsal and hash/pin mutable distro packages where practical.",
       "outstanding": "One successful build is not yet a clean-cache reproducibility proof.",
       "path": "scripts/build_kernel.sh",
-      "sha256": "6f5ba279ae1cb4df073663c8732e84f5a1dca21698d225e5d52495c62091c194",
+      "sha256": "9f5f44950b61b2b5bdbc29bcc19b0acd84ba78a39e2f306934d24dbeef3065b3",
       "status": "VERIFIED",
       "todo_markers": 0
     },
@@ -1388,9 +1430,9 @@
       "todo_markers": 0
     }
   ],
-  "generated_at": "2026-12-04T13:55:34.300213+00:00",
+  "generated_at": "2026-12-04T13:59:49.358930+00:00",
   "git_branch": "devin/1796383883-completion-implementation",
-  "git_head": "bdd5715b327376c8b03269ef49b2d100f7096a7b",
+  "git_head": "622918627a7ad13161dbd7d686bb01aaa5fa1489",
   "input_validation": {
     "data/actionable_syzbot_candidates.json": "json-ok",
     "data/bug_inventory.jsonl.gz": "gzip-jsonl-ok",
@@ -1438,7 +1480,7 @@
       "status": "IMPLEMENTED"
     },
     {
-      "evidence": "CRC8, CRC16, CRC ITU-T, and CRC-CCITT algorithm implementations now sit behind their upstream C function ABIs and passed in-kernel C ABI KUnit validation; idiomatic Rust leaf integrations also passed QEMU KUnit",
+      "evidence": "CRC7, CRC8, CRC16, CRC ITU-T, and CRC-CCITT algorithm implementations now sit behind their upstream C function ABIs and passed in-kernel C ABI KUnit validation; idiomatic Rust leaf integrations also passed QEMU KUnit",
       "next_action": "No complete subsystem migration; thin C ABI shims/data tables remain and consumers/performance are not exhaustively validated",
       "outstanding": "No complete subsystem migration; thin C ABI shims/data tables remain and consumers/performance are not exhaustively validated",
       "requirement": "Rust-first kernel migration",

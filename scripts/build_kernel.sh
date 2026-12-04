@@ -46,6 +46,7 @@ fi
     --enable RUST_CRC16_ABI \
     --enable RUST_CRC_ITU_T_ABI \
     --enable RUST_CRC_CCITT_ABI \
+    --enable RUST_CRC7_ABI \
     --disable DEBUG_INFO_BTF \
     --disable MODVERSIONS \
     --disable RANDSTRUCT \
