@@ -86,11 +86,25 @@
         "syz_reproducer": "data/reproducibility/utf8nlookup/repro.syz",
         "kernel_config": "data/reproducibility/utf8nlookup/kernel.config"
       },
-      "affected_baseline_assessment": "not-established",
-      "project_disposition": "artifacts-collected-root-cause-not-established",
+      "affected_baseline_assessment": "reproduced-in-linux-7.3.7-qemu",
+      "project_disposition": "fix-implemented-reproduction-verified",
       "regression_validation": {
-        "status": "not_started"
-      }
+        "status": "verified",
+        "positive_control": {
+          "status": "passed",
+          "evidence": "data/validation/utf8/unpatched-positive-control.txt",
+          "result": "unpatched kernel mounted the ext4 reproducer image and crashed with NULL dereference in utf8nlookup; runner rc=10"
+        },
+        "patched_negative_control": {
+          "status": "passed",
+          "evidence": "data/validation/utf8/patched-negative-control.txt",
+          "result": "patched kernel completed the original reproducer for 15 seconds without an oops; runner rc=0"
+        },
+        "runner": "scripts/run_qemu_utf8_repro.sh"
+      },
+      "root_cause": "EXT4_IOC_SET_TUNE_SB_PARAM can enable EXT4_FEATURE_INCOMPAT_CASEFOLD on a mounted filesystem without initializing sb->s_encoding; enabling FS_CASEFOLD_FL on a directory then makes ext4_fname_setup_ci_filename() pass NULL to utf8_casefold(), dereferenced in utf8nlookup(). Runtime feature/encoding/dcache state cannot be ordered safely for lockless readers, so runtime enablement is rejected; casefold must be enabled offline and loaded at mount time.",
+      "upstream_status_observed": "linux-fsdevel public PATCH v4 on 2026-12-04 independently recommends rejecting runtime casefold enablement; torvalds/master still contained the vulnerable enablement pattern when checked earlier the same day",
+      "fix_patch": "kernel-integration/fixes/0003-ext4-reject-runtime-casefold.patch"
     }
   ]
 }

@@ -1,5 +1,5 @@
 {
-  "file_count": 82,
+  "file_count": 86,
   "files": [
     {
       "bytes": 286,
@@ -44,16 +44,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 4900,
+      "bytes": 5418,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 65,
+      "lines": 69,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "BUG_DATABASE.md",
-      "sha256": "2fade66f863bd5f25bb52e2b3bbf5f45b3669133b6f5956c72d5c245a3fe3385",
+      "sha256": "9766c19f47359ff0d493ddb56dd1855a41225a62a09cfe3deed2684e2dd8e0f4",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -72,16 +72,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 33421,
+      "bytes": 36027,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 142,
+      "lines": 150,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "COMPLETION_MATRIX.md",
-      "sha256": "6d71ceebe26558170ef36c4d91f0e57a0d122b892bf69ae04258b273cf60e3a1",
+      "sha256": "876f82650540cbeea0117eafcb42ba877e46e64e25a7b254a688ff2e2f1c00ae",
       "status": "IN_PROGRESS",
       "todo_markers": 1
     },
@@ -128,16 +128,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 5719,
+      "bytes": 6492,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 57,
+      "lines": 63,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "IMPLEMENTATION_LOG.md",
-      "sha256": "56b29e314a84530178e33c4921aa541c75be94b994c996f08c46e23ca7c5af15",
+      "sha256": "b11b98560ef83e17ea155e7e53e901a0b2c1a6ad6b36f5281d179ec938300e56",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -184,7 +184,7 @@
       "todo_markers": 0
     },
     {
-      "bytes": 2128,
+      "bytes": 2204,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
@@ -193,7 +193,7 @@
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "REMAINING_ISSUES.md",
-      "sha256": "45fb344a3c9ee857a7e512b43e935b14eb96aece43e2f0ed89bb99482b7f3166",
+      "sha256": "c34b44b2dbac058ab63d2e68a2669279b0772c190dcbf26f2548ec0280bfdca5",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -408,16 +408,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 5245,
+      "bytes": 6659,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Tracks three reproducer-backed candidates; em28xx has a root cause, project patch, targeted positive/negative-control evidence, and an honest exact-reproduction caveat.",
       "exists": true,
       "kind": "machine_readable_data",
-      "lines": 96,
+      "lines": 110,
       "next_action": "Triage the next reproducer-backed candidates and keep dispositions evidence-backed.",
       "outstanding": "ntfs and utf8 remain root-cause-not-established; broader syzbot enrichment and applicability analysis remain.",
       "path": "data/defect_dispositions.json",
-      "sha256": "da1f7df5ff82719bbe84fd6e162add1b0e692cf54dfd7319d4e8ada4cd789ffc",
+      "sha256": "13ec107fbcb784d7e5df4076a463a4f0e1dd4e9877bb6e17edf0dd7cf807125f",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -436,16 +436,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 61679,
+      "bytes": 67100,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
       "kind": "machine_readable_data",
-      "lines": 1296,
+      "lines": 1408,
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "data/file_audit.json",
-      "sha256": "9f1b60a31e37c15dd933fd214a1daba00d6e193b3678be5d1a8d2be836ad1922",
+      "sha256": "f3929c35b3b60d36f7d4301207c6c2b363b4fa41b7bebee5a2109b7e633c2a96",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -730,6 +730,34 @@
       "todo_markers": 0
     },
     {
+      "bytes": 673,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Records completion of the original reproducer without an oops after runtime casefold enablement is rejected.",
+      "exists": true,
+      "kind": "other",
+      "lines": 8,
+      "next_action": "Add an ioctl-result assertion and broader filesystem regression coverage.",
+      "outstanding": "Does not yet include a direct ioctl errno assertion or full ext4 test suite.",
+      "path": "data/validation/utf8/patched-negative-control.txt",
+      "sha256": "1baf4883bbca2e721925346f698f69dce7a905d4852d22976ce110c7f02877e8",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 739,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Records the reproduced NULL dereference in utf8nlookup and the ext4/unicode call chain on unpatched Linux 7.3.7.",
+      "exists": true,
+      "kind": "other",
+      "lines": 13,
+      "next_action": "Preserve with patched-control evidence.",
+      "outstanding": "Evidence extract is concise rather than a full serial log.",
+      "path": "data/validation/utf8/unpatched-positive-control.txt",
+      "sha256": "158ec12a4ddf25d3bbd07ac81938e34615ff30a3218cf81a6e75377f57a22d11",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
       "bytes": 1468,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Targeted positive/negative-control QEMU validation passed: unpatched forced-failure kernel oopsed in __media_device_register; patched kernel survived identical fault injection.",
@@ -755,6 +783,20 @@
       "path": "kernel-integration/fixes/0002-ntfs3-proc-entry-creation-failure.patch",
       "sha256": "2ec34da93286cf46e78995eea6f0ee12d0e17f78164e3c10117a0a18c935c196",
       "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 910,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Unpatched kernel crashed in utf8nlookup under the original syzkaller reproducer; patched kernel completed the same bounded QEMU run without an oops.",
+      "exists": true,
+      "kind": "other",
+      "lines": 23,
+      "next_action": "Track upstream resolution and continue broader ext4 regression validation.",
+      "outstanding": "Upstream merge status is not established; broader ext4 regression/kselftest coverage remains.",
+      "path": "kernel-integration/fixes/0003-ext4-reject-runtime-casefold.patch",
+      "sha256": "a3ef33a14ac6402778b4cd514119ac00e5e7e70dbb62b30add9ff1324fc49759",
+      "status": "VERIFIED",
       "todo_markers": 0
     },
     {
@@ -828,16 +870,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 28072,
+      "bytes": 29869,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
       "kind": "python_script",
-      "lines": 474,
+      "lines": 498,
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "scripts/audit_repository.py",
-      "sha256": "f8791a928472ad339373499713085d2c4ae0ee1b451990d285ca9993d26345ce",
+      "sha256": "dce1530e5a7cde485b79c8982c58708bda83d86496347df1a7c7d52e14ce20bf",
       "status": "IN_PROGRESS",
       "todo_markers": 7
     },
@@ -1094,6 +1136,20 @@
       "todo_markers": 0
     },
     {
+      "bytes": 2569,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Compiled the original syzkaller C reproducer, booted it in QEMU, detected the unpatched utf8nlookup crash, and completed cleanly with the fix.",
+      "exists": true,
+      "kind": "shell_script",
+      "lines": 70,
+      "next_action": "Integrate into repeatable defect regression automation.",
+      "outstanding": "Bounded 15-second reproducer run; not a full ext4 regression suite.",
+      "path": "scripts/run_qemu_utf8_repro.sh",
+      "sha256": "8bbebd7af0899413622ee8c4817c1441b836d212ee184ecc12fd0192b0c41ed4",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
       "bytes": 2530,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Produced data/actionable_syzbot_candidates.json from the detail seed.",
@@ -1150,9 +1206,9 @@
       "todo_markers": 0
     }
   ],
-  "generated_at": "2026-12-04T12:57:58.662346+00:00",
+  "generated_at": "2026-12-04T13:09:37.668346+00:00",
   "git_branch": "devin/1796383883-completion-implementation",
-  "git_head": "8e3f65eafcb363df20252cb12088d2164e7fdd25",
+  "git_head": "2b7210d5ed461e489afdd05d31a3791f37abbbc2",
   "input_validation": {
     "data/actionable_syzbot_candidates.json": "json-ok",
     "data/bug_inventory.jsonl.gz": "gzip-jsonl-ok",
@@ -1298,9 +1354,9 @@
       "status": "TESTING"
     },
     {
-      "evidence": "em28xx candidate root-caused and targeted positive/negative-control validated; 13 seed candidates identified",
-      "next_action": "Exact syzbot nth=22 reproduction inconclusive; ntfs/utf8 root causes, broader applicability analysis, fixes and regression tests remain",
-      "outstanding": "Exact syzbot nth=22 reproduction inconclusive; ntfs/utf8 root causes, broader applicability analysis, fixes and regression tests remain",
+      "evidence": "Three initial high-priority candidates root-caused; ntfs/utf8 reproduction-verified and em28xx targeted-control validated; 13 seed candidates identified",
+      "next_action": "Exact em28xx nth=22 reproduction inconclusive; broader applicability analysis, additional defects, upstream tracking and regression automation remain",
+      "outstanding": "Exact em28xx nth=22 reproduction inconclusive; broader applicability analysis, additional defects, upstream tracking and regression automation remain",
       "requirement": "Syzbot reproduction/remediation",
       "status": "IN_PROGRESS"
     },

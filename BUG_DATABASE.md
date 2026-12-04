@@ -63,3 +63,7 @@ The ntfs and utf8 candidates remain artifact-collected/root-cause-not-establishe
 ## 2026-12-04 — ntfs proc-registration disposition
 
 `syzbot-d7aeb9ab7b1cc022914e` was reproduced in QEMU on Linux 7.3.7. Root cause: `ntfs_create_procdir()` ignores `proc_create_data()` failure, leaving `sbi->procdir` set even when `label` was not created; unmount then removes the missing entry. `kernel-integration/fixes/0002-ntfs3-proc-entry-creation-failure.patch` handles partial creation failure. Positive and patched negative controls are recorded under `data/validation/ntfs/`.
+
+## 2026-12-04 — utf8nlookup disposition
+
+`syzbot-68178aa1e39c8606392e` was reproduced in QEMU on Linux 7.3.7. Root cause: runtime tune-superblock ioctl can enable ext4 CASEFOLD without initializing `sb->s_encoding`; later casefolded lookup passes NULL into `utf8_casefold()`/`utf8nlookup()`. `kernel-integration/fixes/0003-ext4-reject-runtime-casefold.patch` rejects runtime CASEFOLD enablement, matching the public linux-fsdevel v4 design. Positive and patched negative controls are under `data/validation/utf8/`.

@@ -55,3 +55,9 @@ This checkpoint validates the CRC8 integration pattern in the target environment
 - Reproduced the ntfs `remove_proc_entry`/`name 'label'` warning in QEMU on unpatched Linux 7.3.7 using the collected fail-nth reproducer (`data/validation/ntfs/unpatched-positive-control.txt`).
 - Implemented `kernel-integration/fixes/0002-ntfs3-proc-entry-creation-failure.patch`, treating proc entries as optional but all-or-nothing and cleaning up partial creation failure.
 - Patched validation completed the full fail-nth sweep with no warning (`data/validation/ntfs/patched-negative-control.txt`).
+
+## 2026-12-04 — utf8nlookup reproduction and runtime-casefold fix validation
+
+- Reproduced the syzbot utf8/ext4 NULL dereference in QEMU on unpatched Linux 7.3.7: `utf8nlookup` was reached through `utf8_casefold()` and `ext4_fname_setup_ci_filename()` after the runtime tune-superblock ioctl path (`data/validation/utf8/unpatched-positive-control.txt`).
+- Implemented `kernel-integration/fixes/0003-ext4-reject-runtime-casefold.patch`, aligned with the public linux-fsdevel v4 design: reject runtime CASEFOLD enablement because feature/encoding/dcache state cannot be ordered safely for lockless readers.
+- Patched validation using the original syzkaller C reproducer completed the bounded QEMU run without an oops (`data/validation/utf8/patched-negative-control.txt`).
