@@ -209,3 +209,11 @@ Integrated the independently reviewed pure-Rust migration of `lib/hexdump.c`: br
 ## 2026-12-05 — glob migration
 
 `lib/glob.c` is a verified pure-Rust migration. The initial implementation validation exposed a real `*` backtracking defect; it was corrected before checkpointing. Final warning-free build produced `bzImage` #39; embedded `glob_rust` KUnit passed 4/4; unchanged upstream `glob` KUnit passed 64/64; regression boot reached `INITRAMFS_TESTS_COMPLETE` with zero WARNING/BUG/Oops/panic reports; exact reconstruction through patch 0022. Inventory: 39 verified implementation files; 65,901 NOT_STARTED.
+
+## 2026-12-05 — cmdline migration
+
+Integrated the independently reviewed pure-Rust migration of `lib/cmdline.c`: get_option/get_options (exact range expansion, validation mode, signed-overflow fallback), memparse (exact shift-overflow saturation), parse_option_str (subtle non-exact-match cursor advancement preserved), next_arg (destructive quoting semantics, bare-quote regression behavior). simple_strto* remain upstream's own external parser dependencies, not cmdline fallbacks. No C fallback or export shim; exactly 4 non-GPL exports; parse_option_str unexported but globally visible, matching upstream. Independent review found no artifact defects. Warning-free build; upstream cmdline KUnit 9/9; embedded cmdline_rust KUnit 12/12; QEMU regression completed with zero WARNING/BUG/Oops/panic. Patch 0023 reconstruction exact full-tree (zero diff). Inventory: 36 implementation files verified in the narrow recorded scope; 65,904 remain NOT_STARTED.
+
+## 2026-12-05 — cmdline migration
+
+`lib/cmdline.c` is a verified pure-Rust migration. Warning-free build #40; embedded `cmdline_rust` KUnit passed 12/12; regression boot reached `INITRAMFS_TESTS_COMPLETE` with zero WARNING/BUG/Oops/panic reports; exact reconstruction through patch 0023. `parse_option_str` remains unexported exactly as upstream. Inventory: 40 verified implementation files; 65,900 NOT_STARTED.
