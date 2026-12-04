@@ -59,3 +59,7 @@ Thirteen upstream leaf-library files now have genuine in-kernel Rust counterpart
 ## 2026-12-04 generic sorting verification update
 
 Fifteen upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. `lib/sort.c` and `lib/list_sort.c` are additionally the first migrations in the continuation that use no C fallback implementation and no C export shim; their historical exports are emitted directly from Rust-generated `.export_symbol` sections. The inventory records 15 `VERIFIED` rows and 65,925 C/header/assembly implementation files remaining `NOT_STARTED`. This remains very small leaf/library coverage, not subsystem completion.
+
+## 2026-12-04 pure-Rust retrofit update
+
+The fifteen verified migrated files no longer use C fallback implementations or C export shims. CRC/math export metadata and gcd's static key are now Rust-defined. Coverage remains fifteen narrow leaf/library files; this is an integration-model improvement, not an increase in file coverage.

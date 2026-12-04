@@ -98,3 +98,10 @@ No upstream kernel component is claimed migrated in this checkpoint.
 - Corrected a signed-overflow defect in the newly written embedded test generator; upstream sort/list tests had already passed. Final QEMU boot: `sort_rust` 4/4, `list_sort_rust` 2/2, upstream `lib_sort` pass, upstream `list_sort` pass, no panic/Oops/BUG.
 - Generated `0006-generic-sorting-rust.patch`; the six-patch series reconstructs the tested tree with zero full-tree differences.
 - Updated the migration inventory: fifteen files are verified within narrow recorded scope; 65,925 C/header/assembly implementation files remain `NOT_STARTED`.
+
+## 2026-12-04 — pure-Rust fallback/export retrofit
+
+- Removed all transitional C fallback implementations and C export-shim files for the verified CRC and math migrations. These objects now consist only of Rust implementations plus Rust-generated export metadata.
+- Reimplemented gcd's `efficient_ffs_key` as a Rust-defined static key and retained both upstream GCD algorithm paths. Object layout matches C: 4 bytes without `CONFIG_JUMP_LABEL`, 16 bytes with it; the jump-label configuration compiles successfully.
+- Final validation: warning-free build; all embedded Rust sorting/math/CRC tests passed; upstream math and sorting tests passed; all CRC modules loaded; `INITRAMFS_TESTS_COMPLETE` reached.
+- Added `0007-pure-rust-export-retrofit.patch`; the seven-patch series reconstructs the tested integration tree with zero full-tree differences.

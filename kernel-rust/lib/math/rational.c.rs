@@ -100,6 +100,8 @@ pub unsafe extern "C" fn rational_best_approximation(
     }
 }
 
+kernel::export_c_symbol!(rational_best_approximation);
+
 struct RationalModule;
 
 impl kernel::Module for RationalModule {

@@ -62,6 +62,8 @@ pub unsafe extern "C" fn crc7_be(crc: u8, buffer: *const u8, len: usize) -> u8 {
     crc7_be_impl(crc, data)
 }
 
+kernel::export_c_symbol!(crc7_be);
+
 struct Crc7Module;
 
 impl kernel::Module for Crc7Module {

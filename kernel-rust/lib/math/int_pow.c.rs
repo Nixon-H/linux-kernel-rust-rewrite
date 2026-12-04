@@ -27,6 +27,8 @@ pub unsafe extern "C" fn int_pow(base: u64, exp: u32) -> u64 {
     int_pow_impl(base, exp)
 }
 
+kernel::export_c_symbol_gpl!(int_pow);
+
 struct IntPowModule;
 
 impl kernel::Module for IntPowModule {

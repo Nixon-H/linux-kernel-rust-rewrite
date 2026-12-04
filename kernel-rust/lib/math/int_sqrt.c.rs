@@ -36,6 +36,8 @@ pub unsafe extern "C" fn int_sqrt(x: usize) -> usize {
     int_sqrt_impl(x)
 }
 
+kernel::export_c_symbol!(int_sqrt);
+
 struct IntSqrtModule;
 
 impl kernel::Module for IntSqrtModule {

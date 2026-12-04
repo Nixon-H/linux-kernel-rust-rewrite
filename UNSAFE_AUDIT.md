@@ -53,3 +53,7 @@ The small `*_export.c` files are export-metadata shims only: they do not impleme
 `kernel-rust/lib/list_sort.c.rs` necessarily uses unsafe raw-pointer operations because Linux intrusive lists are circular doubly-linked raw `list_head` structures. The caller must provide a valid sentinel, live nodes, ordering-consistent comparison behavior, and external synchronization. The merge and final relinking logic is implemented in Rust; no part of the sorting algorithm remains in C.
 
 Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/kernel/export.rs`. There is no C fallback or C export shim for these migrations.
+
+## 2026-12-04 pure-Rust static key boundary
+
+`kernel-rust/lib/math/gcd.c.rs` now defines `efficient_ffs_key` directly in Rust. The static key object must match the configuration-dependent C ABI exactly; object evidence confirms 4-byte layout without `CONFIG_JUMP_LABEL` and 16-byte layout with it on x86-64. Static-key mutation remains under the kernel jump-label/atomic implementation. This boundary is compile/object-layout validated, but non-x86 runtime validation remains future work.

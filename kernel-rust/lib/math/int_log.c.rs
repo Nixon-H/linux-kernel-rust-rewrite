@@ -91,6 +91,9 @@ pub unsafe extern "C" fn intlog10(value: u32) -> u32 {
     intlog10_impl(value)
 }
 
+kernel::export_c_symbol!(intlog2);
+kernel::export_c_symbol!(intlog10);
+
 struct IntLogModule;
 
 impl kernel::Module for IntLogModule {

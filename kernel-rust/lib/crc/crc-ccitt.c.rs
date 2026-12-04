@@ -66,6 +66,9 @@ pub unsafe extern "C" fn crc_ccitt(crc: u16, buffer: *const u8, len: usize) -> u
     crc_ccitt_impl(crc, data)
 }
 
+kernel::export_c_symbol!(crc_ccitt_table);
+kernel::export_c_symbol!(crc_ccitt);
+
 struct CrcCcittModule;
 
 impl kernel::Module for CrcCcittModule {

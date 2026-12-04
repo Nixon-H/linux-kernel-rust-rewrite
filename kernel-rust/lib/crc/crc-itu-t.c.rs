@@ -66,6 +66,9 @@ pub unsafe extern "C" fn crc_itu_t(crc: u16, buffer: *const u8, len: usize) -> u
     crc_itu_t_impl(crc, data)
 }
 
+kernel::export_c_symbol!(crc_itu_t_table);
+kernel::export_c_symbol!(crc_itu_t);
+
 struct CrcItuTModule;
 
 impl kernel::Module for CrcItuTModule {

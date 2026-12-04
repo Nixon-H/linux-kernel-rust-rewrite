@@ -1,0 +1,21 @@
+make: Entering directory '/home/ubuntu/linux-rust-continuation/.cache/linux-7.3.7'
+make[1]: Entering directory '/home/ubuntu/linux-rust-continuation/.cache/probe-jumplabel'
+  SYNC    include/config/auto.conf.cmd
+  DESCEND objtool
+  RUSTC PL rust/host/libsyn.rlib
+  RUSTC P rust/libpin_init_internal.so
+  RUSTC P rust/libmacros.so
+  RUSTC L rust/pin_init.o
+  RUSTC L rust/bindings.o
+  EXPORTS rust/exports_bindings_generated.h
+  RUSTC L rust/build_error.o
+  BINDGEN rust/uapi/uapi_generated.rs
+  RUSTC L rust/uapi.o
+  RUSTC L rust/zerocopy.o
+  RUSTC P rust/libzerocopy_derive.so
+  RSCPP     rust/kernel/generated_arch_static_branch_asm.rs
+  RUSTC L rust/kernel.o
+  EXPORTS rust/exports_kernel_generated.h
+  RUSTC     lib/math/gcd_rust.o
+make[1]: Leaving directory '/home/ubuntu/linux-rust-continuation/.cache/probe-jumplabel'
+make: Leaving directory '/home/ubuntu/linux-rust-continuation/.cache/linux-7.3.7'

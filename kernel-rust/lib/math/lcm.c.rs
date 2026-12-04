@@ -47,6 +47,9 @@ pub unsafe extern "C" fn lcm_not_zero(a: usize, b: usize) -> usize {
     lcm_not_zero_impl(a, b)
 }
 
+kernel::export_c_symbol_gpl!(lcm);
+kernel::export_c_symbol_gpl!(lcm_not_zero);
+
 struct LcmModule;
 
 impl kernel::Module for LcmModule {

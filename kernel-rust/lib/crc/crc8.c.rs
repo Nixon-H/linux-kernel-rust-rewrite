@@ -113,6 +113,10 @@ pub unsafe extern "C" fn crc8(table: *const u8, pdata: *const u8, nbytes: usize,
     crc8_impl(table, data, crc)
 }
 
+kernel::export_c_symbol!(crc8_populate_msb);
+kernel::export_c_symbol!(crc8_populate_lsb);
+kernel::export_c_symbol!(crc8);
+
 struct Crc8Module;
 
 impl kernel::Module for Crc8Module {

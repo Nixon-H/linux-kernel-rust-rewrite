@@ -99,6 +99,9 @@ pub unsafe extern "C" fn reciprocal_value_adv(d: u32, prec: u8) -> bindings::rec
     reciprocal_value_adv_impl(d, prec)
 }
 
+kernel::export_c_symbol!(reciprocal_value);
+kernel::export_c_symbol!(reciprocal_value_adv);
+
 struct ReciprocalDivModule;
 
 impl kernel::Module for ReciprocalDivModule {

@@ -63,6 +63,8 @@ pub unsafe extern "C" fn crc16(crc: u16, p: *const u8, len: usize) -> u16 {
     crc16_impl(crc, data)
 }
 
+kernel::export_c_symbol!(crc16);
+
 struct Crc16Module;
 
 impl kernel::Module for Crc16Module {

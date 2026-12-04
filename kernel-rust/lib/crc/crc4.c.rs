@@ -48,6 +48,8 @@ pub extern "C" fn crc4(c: u8, x: u64, bits: core::ffi::c_int) -> u8 {
     crc4_impl(c, x, bits)
 }
 
+kernel::export_c_symbol_gpl!(crc4);
+
 struct Crc4Module;
 
 impl kernel::Module for Crc4Module {
