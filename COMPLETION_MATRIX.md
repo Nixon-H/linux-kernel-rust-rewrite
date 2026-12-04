@@ -9,7 +9,7 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `IMPLEMENTED`, `TESTING`, `VERIFIED`, `B
 |---|---|---|---|
 | Fetch and pin upstream kernel baseline | VERIFIED | `data/source_manifest.json`; Linux 7.3.7 SHA256 recorded | Keep tarball and version metadata reproducible |
 | Inventory every upstream file and assign Rust target names | IMPLEMENTED | `data/rust_migration_targets.jsonl.gz`, `data/rust_migration_targets_summary.json` | Keep inventory synchronized as files migrate; distinguish target names from implementations |
-| File-by-file Rust counterpart tree | IN_PROGRESS | `kernel-rust/`; genuine implementations for 40 verified library/data-structure implementation files | 65,900 C/header/assembly implementation files remain `NOT_STARTED` in the inventory |
+| File-by-file Rust counterpart tree | IN_PROGRESS | `kernel-rust/`; genuine implementations for 41 verified library/data-structure implementation files | 65,899 C/header/assembly implementation files remain `NOT_STARTED` in the inventory |
 | Genuine in-kernel Rust replacements | VERIFIED for 30 library/data-structure implementation files only | `kernel-integration/linux-7.3.7/series`, `evidence/crc-family/`, `evidence/math-leaf/` | Extend to additional leaf libraries, then larger subsystems |
 | Kernel build integration | VERIFIED for tiny x86-64 CRC KUnit and module configs | Rust objects compile; bzImage produced; `evidence/crc-family/build-rust-crc-leaf-modules.log` | Test broader configs and architectures |
 | Loadable-module ABI compatibility | VERIFIED for six CRC leaf libraries | `evidence/crc-family/module-symvers-crc-leaf.txt`; initramfs `MODULE_LOAD_OK` records | Validate downstream consumers and additional module configurations |

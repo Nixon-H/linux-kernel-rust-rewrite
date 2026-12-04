@@ -217,3 +217,7 @@ Integrated the independently reviewed pure-Rust migration of `lib/cmdline.c`: ge
 ## 2026-12-05 — cmdline migration
 
 `lib/cmdline.c` is a verified pure-Rust migration. Warning-free build #40; embedded `cmdline_rust` KUnit passed 12/12; regression boot reached `INITRAMFS_TESTS_COMPLETE` with zero WARNING/BUG/Oops/panic reports; exact reconstruction through patch 0023. `parse_option_str` remains unexported exactly as upstream. Inventory: 40 verified implementation files; 65,900 NOT_STARTED.
+
+## 2026-12-05 — errname migration
+
+`lib/errname.c` is a verified pure-Rust migration. `CONFIG_SYMBOLIC_ERRNAME=y` was enabled for validation; warning-free build #42; embedded `errname_rust` KUnit passed 5/5; regression boot reached `INITRAMFS_TESTS_COMPLETE` with zero WARNING/BUG/Oops/panic reports; exact reconstruction through patch 0024. Architecture-specific errno tables are generated from kernel bindings; non-x86 layouts remain unvalidated. Inventory: 41 verified implementation files; 65,899 NOT_STARTED.

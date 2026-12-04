@@ -1,0 +1,1 @@
+errname migration evidence: CONFIG_SYMBOLIC_ERRNAME=y; warning-free build #42; embedded errname_rust 5/5; regression completion zero WARNING/BUG/Oops/panic; exact reconstruction. x86-64 tiny scope only.
