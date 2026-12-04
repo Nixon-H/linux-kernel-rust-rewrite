@@ -1,0 +1,26 @@
+{
+  "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=112662bd580000",
+  "category": "uncategorised",
+  "cause_commit": {
+    "date": "2025-12-26T13:45:19Z",
+    "hash": "099ef9ab9203dff327f2d61e44773f9acbc01f13",
+    "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=099ef9ab9203dff327f2d61e44773f9acbc01f13",
+    "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+    "title": "fs/ntfs3: implement iomap-based file operations"
+  },
+  "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=162662bd580000",
+  "first_crash": "2026-11-22T18:55:31.503579Z",
+  "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=fbd0fc734eea62ed",
+  "kernel_source_commits": [
+    "4843f6873f7c4835e62f2c73ba0fd538e57a2f22",
+    "4dce97c6c265544342e716e62fd24bbb232590c5"
+  ],
+  "last_crash": "2026-11-25T09:51:44.461073Z",
+  "status": "upstream: reported C repro on 2026/11/23 18:56",
+  "subsystem": "unknown",
+  "syz_reproducer": null,
+  "title": "WARNING in iomap_release_folio",
+  "triage_priority": "medium",
+  "url": "https://syzkaller.appspot.com/bug?extid=daa4cd155cd8696efe4f",
+  "verification_state": "reported-open; not yet reproduced by this project"
+}

@@ -82,7 +82,23 @@ if [ "${REPRO_CONFIG:-0}" = 1 ]; then
         --enable USBIP_CORE \
         --enable USBIP_VUDC \
         --disable NTFS_FS \
-        --enable NTFS3_FS
+        --enable NTFS3_FS \
+        --enable PROVE_LOCKING \
+        --enable LOCKDEP \
+        --enable WIREGUARD \
+        --enable VETH \
+        --enable MACVLAN \
+        --enable MACVTAP \
+        --enable TAP \
+        --enable NET_SCH_INGRESS \
+        --enable NET_CLS_ACT \
+        --enable NET_CLS_MATCHALL \
+        --enable NET_ACT_MIRRED \
+        --enable F2FS_FS \
+        --enable QUOTA_TREE \
+        --enable QFMT_V2 \
+        --enable F2FS_CHECK_FS \
+        --enable F2FS_FAULT_INJECTION
 fi
 if [ "${KASAN_CONFIG:-0}" = 1 ]; then
     "$KSRC/scripts/config" --file "$KOUT/.config" \

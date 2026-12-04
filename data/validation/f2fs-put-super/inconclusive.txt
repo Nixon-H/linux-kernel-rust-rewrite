@@ -1,0 +1,26 @@
+F2FS put_super reproduction attempt (Linux 7.3.7 build #53, CONFIG_F2FS_CHECK_FS=y).
+Status: inconclusive; no f2fs_put_super BUG observed.
+Diagnostic observation: mount syscall did not return within bounded window in instrumented runs; quotactl raced it and returned ENODEV (19).
+
+executing program
+executing program
+executing program
+executing program
+executing program
+[   14.432445] F2FS-fs (loop0): Small segment_count (9 < 1 * 24)
+[   14.432586] F2FS-fs (loop0): Can't find valid F2FS filesystem in 1th superblock
+[   14.565404] F2FS-fs (loop0): invalid crc value
+[   14.650606] F2FS-fs (loop3): Small segment_count (9 < 1 * 24)
+[   14.651006] F2FS-fs (loop3): Can't find valid F2FS filesystem in 1th superblock
+[   14.704532] F2FS-fs (loop3): invalid crc value
+executing program
+executing program
+executing program
+[   15.947279] F2FS-fs (loop3): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   15.954889] F2FS-fs (loop0): f2fs_recover_fsync_data: recovery fsync data, check_only: 0
+[   16.008643] F2FS-fs (loop0): Try to recover 1th superblock, ret: 0
+[   16.011642] F2FS-fs (loop0): Mounted with checkpoint version = 48b305e5
+[   16.021195] F2FS-fs (loop3): Try to recover 1th superblock, ret: 0
+[   16.021301] F2FS-fs (loop3): Mounted with checkpoint version = 48b305e5
+executing program
+executing program

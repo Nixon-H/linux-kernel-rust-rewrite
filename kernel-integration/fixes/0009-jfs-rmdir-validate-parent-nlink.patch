@@ -1,0 +1,36 @@
+Validate the parent directory link count before removing a subdirectory.
+
+A directory being removed contributes one link to its parent through its
+dotdot entry. A consistent parent therefore has link count at least three
+while the removal starts: the directory's own dot and dotdot links plus the
+link from the child being removed. Corrupted images can under-count the
+parent; blindly decrementing that count eventually reaches drop_nlink()
+with i_nlink already zero and triggers the kernel WARN in fs/inode.c.
+
+Detect the impossible count before modifying the directory, report the
+filesystem corruption through jfs_error(), and fail the operation with EIO.
+This follows JFS's existing corruption handling and prevents propagation of
+an impossible link count while preserving the operation for consistent
+filesystems.
+
+diff --git a/fs/jfs/namei.c b/fs/jfs/namei.c
+--- a/fs/jfs/namei.c
++++ b/fs/jfs/namei.c
+@@ -358,6 +358,18 @@ static int jfs_rmdir(struct inode *dip, struct dentry *dentry)
+ 	if ((rc = get_UCSname(&dname, dentry))) {
+ 		goto out;
+ 	}
++
++	/*
++	 * The target directory's dotdot entry contributes one link to the
++	 * parent. A corrupt parent link count cannot be decremented
++	 * coherently and eventually trips the WARN in drop_nlink().
++	 */
++	if (dip->i_nlink < 3) {
++		jfs_error(dip->i_sb, "corrupt parent directory link count %u\n",
++			  dip->i_nlink);
++		rc = -EIO;
++		goto out2;
++	}
+ 
+ 	tid = txBegin(dip->i_sb, 0);

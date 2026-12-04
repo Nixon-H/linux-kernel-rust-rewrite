@@ -1,0 +1,40 @@
+------------[ cut here ]------------
+ifs_is_fully_uptodate(folio, ifs) != folio_test_uptodate(folio)
+WARNING: fs/iomap/buffered-io.c:295 at ifs_free+0x22d/0x2c0 fs/iomap/buffered-io.c:294, CPU#0: syz-executor112/5663
+Modules linked in:
+CPU: 0 UID: 0 PID: 5663 Comm: syz-executor112 Not tainted syzkaller #0 PREEMPT(full) 
+Hardware name: QEMU Standard PC (Q35 + ICH9, 2009), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+RIP: 0010:ifs_free+0x22d/0x2c0 fs/iomap/buffered-io.c:294
+Code: 41 5f 5d e9 55 0a bb ff e8 30 8e 4d ff 90 0f 0b 90 e9 0a ff ff ff e8 22 8e 4d ff 90 0f 0b 90 e9 3a ff ff ff e8 14 8e 4d ff 90 <0f> 0b 90 eb c7 44 89 f9 80 e1 07 80 c1 03 38 c1 0f 8c 3d fe ff ff
+RSP: 0018:ffffc90003b2f938 EFLAGS: 00010293
+RAX: ffffffff827bc41c RBX: ffff8880147a7f80 RCX: ffff888036eea580
+RDX: 0000000000000000 RSI: 0000000000000008 RDI: 0000000000000000
+RBP: 00000000827c4201 R08: ffffea00013c5487 R09: 1ffffd4000278a90
+R10: dffffc0000000000 R11: fffff94000278a91 R12: dffffc0000000000
+R13: 1ffffd4000278a95 R14: 0000000000000008 R15: 0000000000000000
+FS:  000055555a32a400(0000) GS:ffff88808a9e9000(0000) knlGS:0000000000000000
+CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+CR2: 00007f3c023b7000 CR3: 0000000013fb5000 CR4: 0000000000352ef0
+Call Trace:
+ <TASK>
+ iomap_release_folio+0x254/0x450 fs/iomap/buffered-io.c:826
+ mapping_evict_folio+0x348/0x470 mm/truncate.c:374
+ mapping_try_invalidate+0x260/0x4b0 mm/truncate.c:605
+ generic_fadvise+0x610/0x750 mm/fadvise.c:157
+ vfs_fadvise mm/fadvise.c:184 [inline]
+ ksys_fadvise64_64 mm/fadvise.c:197 [inline]
+ __do_sys_fadvise64 mm/fadvise.c:209 [inline]
+ __se_sys_fadvise64 mm/fadvise.c:207 [inline]
+ __x64_sys_fadvise64+0x145/0x190 mm/fadvise.c:207
+ do_syscall_x64 arch/x86/entry/syscall_64.c:61 [inline]
+ do_syscall_64+0x171/0x540 arch/x86/entry/syscall_64.c:89
+ entry_SYSCALL_64_after_hwframe+0x77/0x7f
+RIP: 0033:0x7f3c023eea2a
+Code: 10 00 00 00 48 63 4c 24 30 48 89 44 24 08 48 8d 44 24 20 48 89 44 24 10 eb a2 e8 f1 18 00 00 90 41 89 ca b8 dd 00 00 00 0f 05 <89> c2 f7 da 3d 00 f0 ff ff b8 00 00 00 00 0f 47 c2 c3 0f 1f 40 00
+RSP: 002b:00007ffd9854b3c8 EFLAGS: 00000246 ORIG_RAX: 00000000000000dd
+RAX: ffffffffffffffda RBX: 0000000000000003 RCX: 00007f3c023eea2a
+RDX: 0000000000001000 RSI: 0000000000000000 RDI: 0000000000000003
+RBP: 0000000000000000 R08: 0000000000000000 R09: 0000000000000000
+R10: 0000000000000004 R11: 0000000000000246 R12: 00007ffd9854c520
+R13: 0000000000000000 R14: 0000000000000001 R15: 00007ffd9854b410
+ </TASK>
