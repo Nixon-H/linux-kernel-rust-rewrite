@@ -2,11 +2,11 @@
 
 ## Current verified scope
 
-Forty-four library/data-structure implementation files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is only about 0.067% of the implementation-file migration namespace.
+Forty-five library/data-structure implementation files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is only about 0.068% of the implementation-file migration namespace.
 
 ## Not yet complete
 
-- 65,896 upstream C/header/assembly implementation files still have no project Rust implementation.
+- 65,895 upstream C/header/assembly implementation files still have no project Rust implementation.
 - No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated.
 - Verification is limited to x86-64 and a tiny configuration; other architectures, broad distro configurations, and production workloads remain untested.
 - `CONFIG_DEBUG_PLIST` is disabled; upstream debug-plist boot selftest coverage is not claimed, although stronger embedded plist invariant tests pass.
@@ -39,4 +39,4 @@ Forty-four library/data-structure implementation files have verified Rust replac
 
 ## Current local checkpoint
 
-The cloud working branch is `devin/local-continuation-kernel-integration` at the packing/bust_spinlocks migration checkpoint. Forty-four library/data-structure files are verified in the narrow x86-64 scope and use pure-Rust integration without fallback/export-shim C objects.
+The cloud working branch is `devin/local-continuation-kernel-integration` at the packing/bust_spinlocks migration checkpoint. Forty-five library/data-structure files are verified in the narrow x86-64 scope and use pure-Rust integration without fallback/export-shim C objects.

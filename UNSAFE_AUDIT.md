@@ -126,3 +126,7 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-05 uuid raw-memory ABI
 
 `kernel-rust/lib/uuid.c.rs` confines unsafe code to caller-provided UUID/GUID objects, raw output byte arrays, fixed 36-byte input reads, and kernel random-provider FFI. Parsing, validation, permutation, and version/variant bit manipulation are implemented in Rust. The upstream non-NUL/trailing-byte contract is preserved intentionally. No C fallback implementation or export shim exists.
+
+## 2026-12-05 parser raw-string and capture ABI
+
+`kernel-rust/lib/parser.c.rs` uses unsafe code for NUL-terminated token/input scanning, match-table walking, caller-provided substring capture arrays, raw substring memory, and exact kernel numeric/allocation FFI. Match control flow, capture counting, width conversion, wildcard backtracking, and error decisions are implemented in Rust. Failed-pattern capture side effects are intentionally preserved as upstream observable behavior. No C fallback implementation or export shim exists.
