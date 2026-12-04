@@ -19,3 +19,13 @@
 - Verified with `cargo fmt --check`, `cargo test --workspace`, `cargo check --workspace --release`, `cargo clippy --workspace --all-targets -- -D warnings`, Python syntax compilation, and the CRC8 differential harness; 10 unit tests passed.
 
 No upstream kernel component is claimed migrated in this checkpoint.
+
+## 2026-12-04 — CRC8 in-kernel Rust checkpoint
+
+- Implemented `lib/crc/crc8.c` as Rust in `kernel-rust/lib/crc/crc8.c.rs` and integrated it into a Linux 7.3.7 build through `kernel-integration/linux-7.3.7/0001-crc8-rust.patch`.
+- Built an x86-64 tiny KUnit kernel successfully with LLVM/Rust; build output included `RUSTC lib/crc/crc8_rust.o` and produced `arch/x86/boot/bzImage`.
+- QEMU/KUnit evidence: Rust CRC8 tests passed 4/4; extended C CRC suite passed CRC8 MSB/LSB correctness tests.
+- Enabled CRC benchmarks and reproduced an upstream benchmark-harness divide-by-zero when short measurements elapsed within one clock tick.
+- Added a zero-elapsed-time guard in `lib/crc/tests/crc_kunit.c`; rebuilt and reran QEMU. Result: CRC suite `pass:20 fail:0 skip:0 total:20` and no divide error.
+- Generated a one-to-one upstream-file-to-Rust-target inventory covering 96,094 files. This inventory assigns target names only; it is not implementation evidence.
+- Cloud-agent parallelism remains blocked by Devin `out_of_quota`.

@@ -15,3 +15,7 @@ Every unavoidable unsafe implementation must document necessity, ownership, life
 ## Outstanding work
 
 No upstream unsafe block has yet been semantically audited. The next tooling milestone is to parse Rust syntax rather than count lexical tokens, group unsafe operations by abstraction boundary, and prioritize FFI and concurrency boundaries.
+
+## 2026-12-04 CRC8 FFI boundary
+
+`kernel-rust/lib/crc/crc8.c.rs` contains three exported C ABI functions. Unsafe operations are limited to constructing Rust slice/array references from raw C pointers. The safety comments document the historical kernel contract: tables must be valid initialized or writable 256-byte regions as appropriate, data must be valid for the supplied length, and a null data pointer is accepted only for zero length. Table generation and checksum logic itself is safe Rust. This audit applies only to the current CRC8 implementation and does not certify any other subsystem.

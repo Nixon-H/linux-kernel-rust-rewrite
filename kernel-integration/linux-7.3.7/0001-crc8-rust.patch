@@ -1,0 +1,376 @@
+diff --git a/lib/crc/.kunitconfig b/lib/crc/.kunitconfig
+index 0a3671b..b06419b 100644
+--- a/lib/crc/.kunitconfig
++++ b/lib/crc/.kunitconfig
+@@ -1,3 +1,5 @@
+ CONFIG_KUNIT=y
++CONFIG_RUST=y
++CONFIG_CRC8_RUST=y
+ CONFIG_CRC_ENABLE_ALL_FOR_KUNIT=y
+ CONFIG_CRC_KUNIT_TEST=y
+diff --git a/lib/crc/Kconfig b/lib/crc/Kconfig
+index 927fc6a..ecb401d 100644
+--- a/lib/crc/Kconfig
++++ b/lib/crc/Kconfig
+@@ -20,6 +20,17 @@ config CRC8
+ 	  The CRC8 library functions.  Select this if your module uses any of
+ 	  the functions from <linux/crc8.h>.
+ 
++config CRC8_RUST
++	bool "Use the Rust implementation of CRC8"
++	depends on RUST
++	default y
++	help
++	  Implement the CRC8 library functions in Rust while preserving the
++	  existing C ABI and the crc8.o/crc8.ko object name. When Rust support
++	  is unavailable, the C implementation remains the fallback.
++
++	  If unsure, say Y when Rust kernel support is enabled.
++
+ config CRC16
+ 	tristate
+ 	help
+@@ -101,7 +112,7 @@ config CRC_OPTIMIZATIONS
+ 
+ config CRC_KUNIT_TEST
+ 	tristate "KUnit tests for CRC functions" if !KUNIT_ALL_TESTS
+-	depends on KUNIT && (CRC7 || CRC16 || CRC_T10DIF || CRC32 || CRC64)
++	depends on KUNIT && (CRC8 || CRC7 || CRC16 || CRC_T10DIF || CRC32 || CRC64)
+ 	default KUNIT_ALL_TESTS
+ 	help
+ 	  Unit tests for the CRC library functions.
+@@ -112,6 +123,7 @@ config CRC_KUNIT_TEST
+ config CRC_ENABLE_ALL_FOR_KUNIT
+ 	tristate "Enable all CRC functions for KUnit test"
+ 	depends on KUNIT
++	select CRC8
+ 	select CRC7
+ 	select CRC16
+ 	select CRC_T10DIF
+diff --git a/lib/crc/Makefile b/lib/crc/Makefile
+index 386e9c1..31a65c5 100644
+--- a/lib/crc/Makefile
++++ b/lib/crc/Makefile
+@@ -5,6 +5,10 @@
+ obj-$(CONFIG_CRC4) += crc4.o
+ obj-$(CONFIG_CRC7) += crc7.o
+ obj-$(CONFIG_CRC8) += crc8.o
++crc8-y := crc8_c.o
++ifdef CONFIG_CRC8_RUST
++crc8-y := crc8_rust.o
++endif
+ obj-$(CONFIG_CRC16) += crc16.o
+ obj-$(CONFIG_CRC_CCITT) += crc-ccitt.o
+ obj-$(CONFIG_CRC_ITU_T) += crc-itu-t.o
+diff --git a/lib/crc/crc8.c b/lib/crc/crc8_c.c
+similarity index 100%
+rename from lib/crc/crc8.c
+rename to lib/crc/crc8_c.c
+diff --git a/lib/crc/crc8_rust.rs b/lib/crc/crc8_rust.rs
+new file mode 100644
+index 0000000..c2b8c44
+--- /dev/null
++++ b/lib/crc/crc8_rust.rs
+@@ -0,0 +1,178 @@
++// SPDX-License-Identifier: GPL-2.0
++
++//! Rust implementation of the kernel CRC8 library functions.
++//!
++//! This is a semantic port of the Broadcom ISC-licensed implementation historically present in
++//! `lib/crc/crc8.c`. The externally visible C ABI is preserved through `#[export]` functions,
++//! while the table-generation and checksum logic itself is implemented in safe Rust.
++//!
++//! The raw-pointer boundary is unavoidable because existing C callers pass a table pointer and a
++//! data pointer plus length. All unsafe operations are confined to constructing slices whose
++//! validity is guaranteed by the documented C API contract.
++
++use kernel::prelude::*;
++
++const CRC8_TABLE_SIZE: usize = 256;
++const CRC8_INIT_VALUE: u8 = 0xff;
++
++type Crc8Table = [u8; CRC8_TABLE_SIZE];
++
++fn crc8_populate_msb_impl(table: &mut Crc8Table, polynomial: u8) {
++    const MSBIT: u8 = 0x80;
++    let mut t = MSBIT;
++    table[0] = 0;
++
++    let mut i = 1;
++    while i < CRC8_TABLE_SIZE {
++        t = (t << 1) ^ if t & MSBIT != 0 { polynomial } else { 0 };
++        for j in 0..i {
++            table[i + j] = table[j] ^ t;
++        }
++        i *= 2;
++    }
++}
++
++fn crc8_populate_lsb_impl(table: &mut Crc8Table, polynomial: u8) {
++    let mut t = 1u8;
++    table[0] = 0;
++
++    let mut i = CRC8_TABLE_SIZE >> 1;
++    while i != 0 {
++        t = (t >> 1) ^ if t & 1 != 0 { polynomial } else { 0 };
++        let mut j = 0;
++        while j < CRC8_TABLE_SIZE {
++            table[i + j] = table[j] ^ t;
++            j += 2 * i;
++        }
++        i >>= 1;
++    }
++}
++
++fn crc8_impl(table: &Crc8Table, data: &[u8], mut crc: u8) -> u8 {
++    for byte in data {
++        crc = table[(crc ^ byte) as usize];
++    }
++    crc
++}
++
++/// Fill `table` for `polynomial` in reverse bit order.
++///
++/// # Safety
++///
++/// `table` must be non-null, correctly aligned for `u8`, and valid for writing 256 bytes. The
++/// memory must remain valid and exclusively writable for the duration of the call. These are the
++/// same ownership and lifetime requirements as the historical C API; callers provide storage,
++/// typically through `DECLARE_CRC8_TABLE`.
++#[export]
++pub unsafe extern "C" fn crc8_populate_msb(table: *mut u8, polynomial: u8) {
++    // SAFETY: The caller guarantees that `table` points to a writable 256-byte table. Casting to
++    // `[u8; 256]` is representation-correct because the table is a contiguous byte array. The
++    // caller guarantees exclusive access for the duration of this call.
++    let table = unsafe { &mut *(table as *mut Crc8Table) };
++    crc8_populate_msb_impl(table, polynomial);
++}
++
++/// Fill `table` for `polynomial` in regular bit order.
++///
++/// # Safety
++///
++/// `table` must be non-null, correctly aligned for `u8`, and valid for writing 256 bytes. The
++/// memory must remain valid and exclusively writable for the duration of the call. These are the
++/// same ownership and lifetime requirements as the historical C API; callers provide storage,
++/// typically through `DECLARE_CRC8_TABLE`.
++#[export]
++pub unsafe extern "C" fn crc8_populate_lsb(table: *mut u8, polynomial: u8) {
++    // SAFETY: The caller guarantees that `table` points to a writable 256-byte table. Casting to
++    // `[u8; 256]` is representation-correct because the table is a contiguous byte array. The
++    // caller guarantees exclusive access for the duration of this call.
++    let table = unsafe { &mut *(table as *mut Crc8Table) };
++    crc8_populate_lsb_impl(table, polynomial);
++}
++
++/// Calculate or continue a CRC8 over `pdata` using a generated lookup table.
++///
++/// # Safety
++///
++/// `table` must point to an initialized 256-byte CRC8 table. `pdata` must be valid for reading
++/// `nbytes` bytes, except that it may be null when `nbytes` is zero. Both memory regions must
++/// remain valid and must not be mutated for the duration of the call. These requirements are the
++/// Rust encoding of the historical C pointer/length contract.
++#[export]
++pub unsafe extern "C" fn crc8(table: *const u8, pdata: *const u8, nbytes: usize, crc: u8) -> u8 {
++    // SAFETY: The caller guarantees that `table` points to an initialized 256-byte table. The
++    // cast is representation-correct because the table is contiguous bytes.
++    let table = unsafe { &*(table as *const Crc8Table) };
++    let data = if nbytes == 0 {
++        &[]
++    } else {
++        // SAFETY: The caller guarantees that `pdata` is valid for reading `nbytes` bytes and that
++        // the memory is not mutated during this call. Zero-length buffers are handled above so
++        // a null data pointer is never used to construct a slice.
++        unsafe { core::slice::from_raw_parts(pdata, nbytes) }
++    };
++    crc8_impl(table, data, crc)
++}
++
++struct Crc8Module;
++
++impl kernel::Module for Crc8Module {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: Crc8Module,
++    name: "crc8",
++    authors: ["Broadcom Corporation", "Linux Rust migration contributors"],
++    description: "CRC8 (by Williams, Ross N.) function implemented in Rust",
++    license: "Dual BSD/GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(crc8_rust)]
++mod tests {
++    use super::*;
++
++    const SEQUENCE: [u8; 12] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0xfe, 0xff];
++
++    #[test]
++    fn msb_matches_linux_reference_vectors() {
++        let mut table: Crc8Table = [0; CRC8_TABLE_SIZE];
++        crc8_populate_msb_impl(&mut table, 0xd5);
++        assert_eq!([table[1], table[2], table[255]], [0xd5, 0x7f, 0xf9]);
++        assert_eq!(crc8_impl(&table, &[], CRC8_INIT_VALUE), CRC8_INIT_VALUE);
++        assert_eq!(crc8_impl(&table, &SEQUENCE, CRC8_INIT_VALUE), 0xd8);
++        assert_eq!(crc8_impl(&table, b"a", CRC8_INIT_VALUE), 0x15);
++        assert_eq!(crc8_impl(&table, &SEQUENCE, 0), 0x74);
++    }
++
++    #[test]
++    fn lsb_matches_linux_reference_vectors() {
++        let mut table: Crc8Table = [0; CRC8_TABLE_SIZE];
++        crc8_populate_lsb_impl(&mut table, 0xab);
++        assert_eq!([table[1], table[2], table[255]], [0xf7, 0xb9, 0x9f]);
++        assert_eq!(crc8_impl(&table, &SEQUENCE, CRC8_INIT_VALUE), 0x17);
++        assert_eq!(crc8_impl(&table, b"a", CRC8_INIT_VALUE), 0xe9);
++    }
++
++    #[test]
++    fn crc_is_incremental() {
++        let mut table: Crc8Table = [0; CRC8_TABLE_SIZE];
++        crc8_populate_msb_impl(&mut table, 0xd5);
++        let whole = crc8_impl(&table, &SEQUENCE, CRC8_INIT_VALUE);
++        let first = crc8_impl(&table, &SEQUENCE[..5], CRC8_INIT_VALUE);
++        let incremental = crc8_impl(&table, &SEQUENCE[5..], first);
++        assert_eq!(whole, incremental);
++    }
++
++    #[test]
++    fn ffi_accepts_null_data_for_zero_length() {
++        let mut table: Crc8Table = [0; CRC8_TABLE_SIZE];
++        crc8_populate_msb_impl(&mut table, 0xd5);
++        // SAFETY: `table` is valid for 256 bytes and outlives the call. The data pointer is null,
++        // which is permitted by the FFI contract only because the length is zero.
++        let result = unsafe { crc8(table.as_ptr(), core::ptr::null(), 0, CRC8_INIT_VALUE) };
++        assert_eq!(result, CRC8_INIT_VALUE);
++    }
++}
+diff --git a/lib/crc/tests/crc_kunit.c b/lib/crc/tests/crc_kunit.c
+index 9428cd9..125677f 100644
+--- a/lib/crc/tests/crc_kunit.c
++++ b/lib/crc/tests/crc_kunit.c
+@@ -8,6 +8,7 @@
+  */
+ #include <kunit/run-in-irq-context.h>
+ #include <kunit/test.h>
++#include <linux/crc8.h>
+ #include <linux/crc7.h>
+ #include <linux/crc16.h>
+ #include <linux/crc-t10dif.h>
+@@ -25,6 +26,11 @@ static struct rnd_state rng;
+ static u8 *test_buffer;
+ static size_t test_buflen;
+ 
++#if IS_REACHABLE(CONFIG_CRC8)
++static u8 crc8_msb_table[CRC8_TABLE_SIZE];
++static u8 crc8_lsb_table[CRC8_TABLE_SIZE];
++#endif
++
+ /**
+  * struct crc_variant - describes a CRC variant
+  * @bits: Number of bits in the CRC, 1 <= @bits <= 64.
+@@ -101,6 +107,11 @@ static int crc_suite_init(struct kunit_suite *suite)
+ 
+ 	prandom_seed_state(&rng, CRC_KUNIT_SEED);
+ 	prandom_bytes_state(&rng, test_buffer, test_buflen);
++
++#if IS_REACHABLE(CONFIG_CRC8)
++	crc8_populate_msb(crc8_msb_table, 0xd5);
++	crc8_populate_lsb(crc8_lsb_table, 0xab);
++#endif
+ 	return 0;
+ }
+ 
+@@ -263,11 +274,60 @@ crc_benchmark(struct kunit *test,
+ 			crc = crc_func(crc, test_buffer, len);
+ 		t = ktime_get_ns() - t;
+ 		preempt_enable();
+-		kunit_info(test, "len=%zu: %llu MB/s\n",
+-			   len, div64_u64((u64)len * num_iters * 1000, t));
++		if (t != 0)
++			kunit_info(test, "len=%zu: %llu MB/s\n",
++				   len, div64_u64((u64)len * num_iters * 1000, t));
++		else
++			kunit_info(test, "len=%zu: elapsed time below clock resolution\n",
++				   len);
+ 	}
+ }
+ 
++#if IS_REACHABLE(CONFIG_CRC8)
++static u64 crc8_msb_wrapper(u64 crc, const u8 *p, size_t len)
++{
++	return crc8(crc8_msb_table, p, len, crc);
++}
++
++static const struct crc_variant crc_variant_crc8_msb = {
++	.bits = 8,
++	.poly = 0xd5,
++	.func = crc8_msb_wrapper,
++};
++
++static void crc8_msb_test(struct kunit *test)
++{
++	crc_test(test, &crc_variant_crc8_msb);
++}
++
++static void crc8_msb_benchmark(struct kunit *test)
++{
++	crc_benchmark(test, crc8_msb_wrapper);
++}
++
++static u64 crc8_lsb_wrapper(u64 crc, const u8 *p, size_t len)
++{
++	return crc8(crc8_lsb_table, p, len, crc);
++}
++
++static const struct crc_variant crc_variant_crc8_lsb = {
++	.bits = 8,
++	.le = true,
++	.poly = 0xab,
++	.func = crc8_lsb_wrapper,
++};
++
++static void crc8_lsb_test(struct kunit *test)
++{
++	crc_test(test, &crc_variant_crc8_lsb);
++}
++
++static void crc8_lsb_benchmark(struct kunit *test)
++{
++	crc_benchmark(test, crc8_lsb_wrapper);
++}
++#endif /* CONFIG_CRC8 */
++
+ #if IS_REACHABLE(CONFIG_CRC7)
+ static u64 crc7_be_wrapper(u64 crc, const u8 *p, size_t len)
+ {
+@@ -471,6 +531,12 @@ static void crc64_nvme_benchmark(struct kunit *test)
+ #endif /* CONFIG_CRC64 */
+ 
+ static struct kunit_case crc_test_cases[] = {
++#if IS_REACHABLE(CONFIG_CRC8)
++	KUNIT_CASE(crc8_msb_test),
++	KUNIT_CASE(crc8_msb_benchmark),
++	KUNIT_CASE(crc8_lsb_test),
++	KUNIT_CASE(crc8_lsb_benchmark),
++#endif
+ #if IS_REACHABLE(CONFIG_CRC7)
+ 	KUNIT_CASE(crc7_be_test),
+ 	KUNIT_CASE(crc7_be_benchmark),
+diff --git a/rust/bindings/bindings_helper.h b/rust/bindings/bindings_helper.h
+index c706dda..c739e50 100644
+--- a/rust/bindings/bindings_helper.h
++++ b/rust/bindings/bindings_helper.h
+@@ -49,6 +49,7 @@
+ #include <linux/cpu.h>
+ #include <linux/cpufreq.h>
+ #include <linux/cpumask.h>
++#include <linux/crc8.h>
+ #include <linux/cred.h>
+ #include <linux/debugfs.h>
+ #include <linux/device/faux.h>

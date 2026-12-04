@@ -22,3 +22,12 @@ A complete Linux rewrite and remediation programme is a multi-year operating-sys
 3. Build a Rust-for-Linux enabled upstream kernel in QEMU.
 4. Resume polite incremental syzbot detail enrichment with `scripts/enrich_syzbot.py`, then reproduce the highest-priority candidates in `data/actionable_syzbot_candidates.json`.
 5. Extend CRC8 differential testing from deterministic vectors to property-based/generated corpora and integrate it into kernel-build validation.
+
+## 2026-12-04 checkpoint additions
+
+- 65,939 upstream C/header/assembly implementation files still have no project Rust implementation.
+- CRC8 is verified only in a tiny x86-64 KUnit configuration; module mode, other architectures, broader configurations, and production workloads remain untested.
+- The CRC benchmark harness zero-time division is locally fixed and verified, but it has not been upstreamed or compared against upstream mainline.
+- No CVE or syzbot security defect has been reproduced and fixed by this project yet.
+- Devin cloud agents remain unavailable because the organization is out of quota.
+- Disk space remains severely constrained (about 4.7 GiB free during the first build).
