@@ -4,8 +4,8 @@
 //!
 //! Behavioural reference: upstream `lib/crc/crc16.c`. The Rust API accepts slices,
 //! eliminating the raw pointer/length mismatch class present in the C interface.
-//! This module does not itself export the upstream C symbol name; when the migration option is
-//! enabled, the upstream C compatibility shim delegates that symbol to the Rust implementation.
+//! This module does not itself export the upstream C symbol name; the upstream C compatibility shim
+//! unconditionally delegates that symbol to the Rust implementation.
 
 use macros::{export, kunit_tests};
 

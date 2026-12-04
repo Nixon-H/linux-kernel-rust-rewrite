@@ -89,6 +89,12 @@ ANNOTATIONS = {
         "outstanding": "Leaf-component implementation migration only; a thin C ABI shim remains and consumers/performance are not exhaustively validated.",
         "next_action": "Benchmark against the C implementation and migrate the next dependency-graph leaf component.",
     },
+    "kernel-integration/migrations/0001-rust-only-crc-gcd-migration.patch": {
+        "status": "VERIFIED",
+        "evidence": "Pristine-file patch rehearsal, kernel builds #36/#37, direct ABI-to-Rust delegation checks, QEMU CRC KUnit 14/14 with zero failures, gcd KUnit 11/11 plus rust_gcd 3/3, and host verification passed; no CONFIG_RUST_*_ABI fallback symbols remain.",
+        "outstanding": "Validated only as leaf functions behind thin ABI shims; exported CRC data tables remain C ABI objects and consumers/workloads are not exhaustively validated.",
+        "next_action": "Continue leaf-component migration without reintroducing C fallback implementations and expand consumer/performance validation.",
+    },
     "kernel-integration/migrations/0001-crc8-c-abi-rust.patch": {
         "status": "VERIFIED",
         "evidence": "Applies cleanly to pristine Linux 7.3.7 file copies; resulting kernel build #16 passed crc8_msb_test and crc8_lsb_test through the public C ABI in QEMU.",
@@ -522,13 +528,14 @@ def default_annotation(path: Path, kind: str) -> dict:
 def scan_file(root: Path, rel: str) -> dict:
     path = root / rel
     kind = classify(Path(rel))
-    blob = path.read_bytes()
+    exists = path.exists()
+    blob = path.read_bytes() if exists else b""
     text = blob.decode("utf-8", errors="replace")
     annotation = dict(ANNOTATIONS.get(rel, default_annotation(Path(rel), kind)))
     annotation.setdefault("dependencies", "None beyond repository/free system tools")
-    return {
+    row = {
         "path": rel,
-        "exists": path.exists(),
+        "exists": exists,
         "kind": kind,
         "bytes": len(blob),
         "lines": text.count("\n") + bool(text and not text.endswith("\n")),
@@ -536,6 +543,14 @@ def scan_file(root: Path, rel: str) -> dict:
         "todo_markers": sum(text.count(marker) for marker in ("TODO", "FIXME", "XXX", "HACK", "placeholder", "stub")) if kind not in {"machine_readable_data", "compressed_machine_readable_data"} else 0,
         **annotation,
     }
+    if not exists:
+        row.update({
+            "status": "NOT_APPLICABLE",
+            "evidence": "Tracked deletion is pending in the working tree; no current file exists to audit.",
+            "outstanding": "Stage the deletion or restore the file before final repository-state validation.",
+            "next_action": "Commit the intended deletion or restore the file.",
+        })
+    return row
 
 
 def validate_inputs(root: Path) -> dict:

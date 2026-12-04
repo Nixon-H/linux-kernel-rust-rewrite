@@ -25,6 +25,8 @@ for file in \
     lib/crc/crc16.c \
     lib/crc/crc-ccitt.c \
     lib/crc/crc-itu-t.c \
+    include/linux/crc-ccitt.h \
+    include/linux/crc-itu-t.h \
     lib/crc/tests/crc_kunit.c \
     lib/math/Kconfig \
     lib/math/gcd.c \
@@ -38,6 +40,16 @@ done
 tar -xJf "$TARBALL" -C "$TMP" --strip-components=1 $TAR_FILES
 for patch_file in "$ROOT"/kernel-integration/migrations/*.patch; do
     patch -d "$TMP" -p1 <"$patch_file" >/dev/null
+done
+if grep -R 'CONFIG_RUST_.*_ABI' "$TMP/lib/crc" "$TMP/lib/math" >/dev/null 2>&1; then
+    echo "optional C fallback configuration remains in migration" >&2
+    exit 1
+fi
+for file in lib/crc/crc4.c lib/crc/crc7.c lib/crc/crc8.c lib/crc/crc16.c lib/crc/crc-ccitt.c lib/crc/crc-itu-t.c lib/math/gcd.c; do
+    if grep -Eq '#if(n?def)?.*RUST|#else' "$TMP/$file"; then
+        echo "conditional C fallback remains in $file" >&2
+        exit 1
+    fi
 done
 
 echo "[2/4] building kernel"
@@ -62,6 +74,8 @@ check_delegation crc8_populate_lsb rust_crc8_populate_lsb
 check_delegation crc16 rust_crc16
 check_delegation crc_ccitt rust_crc_ccitt
 check_delegation crc_itu_t rust_crc_itu_t
+check_delegation crc_ccitt_byte rust_crc_ccitt_byte
+check_delegation crc_itu_t_byte rust_crc_itu_t_byte
 
 echo "[4/4] booting QEMU and validating public-C-ABI KUnit results"
 KUNIT_FILTER='crc.crc*' QEMU_TIMEOUT=45 "$ROOT/scripts/run_qemu_kunit.sh" "$KOUT" >"$CACHE/verify-crc-qemu.log" 2>&1

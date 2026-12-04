@@ -41,14 +41,12 @@ fi
     --enable KUNIT_ALL_TESTS \
     --enable RUST_KUNIT_TESTS \
     --enable RUST_CRC8_KUNIT_TEST \
+    --enable CRC4 \
+    --enable CRC7 \
     --enable CRC8 \
-    --enable RUST_CRC8_ABI \
-    --enable RUST_CRC4_ABI \
-    --enable RUST_CRC16_ABI \
-    --enable RUST_CRC_ITU_T_ABI \
-    --enable RUST_CRC_CCITT_ABI \
-    --enable RUST_CRC7_ABI \
-    --enable RUST_GCD_ABI \
+    --enable CRC16 \
+    --enable CRC_CCITT \
+    --enable CRC_ITU_T \
     --enable GCD_KUNIT_TEST \
     --disable DEBUG_INFO_BTF \
     --disable MODVERSIONS \

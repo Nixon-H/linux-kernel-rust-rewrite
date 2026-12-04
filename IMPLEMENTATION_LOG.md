@@ -154,3 +154,13 @@ CRC4, CRC7, CRC8, CRC16, CRC-CCITT, and CRC ITU-T are now leaf-component impleme
 - Implemented `scripts/verify_gcd_migration.sh`; end-to-end result: `verify_gcd_migration=pass`, direct `gcd -> rust_gcd` delegation, upstream public-C-ABI `gcd_test` passed 11/11 parameterized cases, and idiomatic `rust_gcd` KUnit passed 3/3 under QEMU. Evidence is preserved in `data/validation/gcd/rust-abi.txt`.
 
 This expands migration beyond CRC leaf routines, but remains a leaf-component migration rather than complete `lib/math` or subsystem migration; performance benchmarking and exhaustive consumer validation remain outstanding.
+## 2026-12-04 — Rust-only CRC/gcd migration consolidation
+
+- Replaced the optional per-component migration patch series with `kernel-integration/migrations/0001-rust-only-crc-gcd-migration.patch`.
+- Removed every config-selected C fallback implementation for migrated CRC4, CRC7, CRC8, CRC16, CRC ITU-T, CRC-CCITT, and gcd routines. The remaining C functions are thin exported ABI shims that unconditionally call Rust; exported CRC-CCITT/ITU-T tables remain only as C data ABI objects.
+- Converted the formerly inline C `crc_ccitt_byte()` and `crc_itu_t_byte()` helper implementations into exported ABI shims delegating to new Rust `rust_crc_ccitt_byte()` and `rust_crc_itu_t_byte()` implementations.
+- Added non-optional `RUST_CRC_IMPLEMENTATION` selection so migrated CRC libraries build into the Rust-enabled kernel without presenting a C/Rust implementation choice.
+- End-to-end evidence: Linux 7.3.7 build #36 passed `verify_crc_migrations=pass` with `kunit_crc=pass:14 fail:0 skip:8 total:22`, direct public-ABI-to-Rust delegation checks including both byte helpers, and comparative benchmark presence. Consolidated evidence is in `data/validation/rust-only-migration.txt`.
+
+This satisfies the no-C-fallback requirement for migrated routines, but it remains leaf-component migration rather than complete subsystem migration.
+

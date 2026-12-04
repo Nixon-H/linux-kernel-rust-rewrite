@@ -1,0 +1,36 @@
+Rust-only CRC/gcd migration validation (2026-12-04)
+
+Scope:
+- Linux 7.3.7 x86_64, Rust enabled.
+- Consolidated migration patch: kernel-integration/migrations/0001-rust-only-crc-gcd-migration.patch.
+- Migrated algorithms: crc4(), crc7_be(), crc8()/populate helpers, crc16(), crc_itu_t(), crc_ccitt(), crc_itu_t_byte(), crc_ccitt_byte(), and gcd().
+
+No-fallback evidence:
+- .config has CONFIG_RUST_CRC_IMPLEMENTATION=y.
+- .config has no CONFIG_RUST_*_ABI fallback-selection symbols.
+- Rehearsed migrated C implementation files contain no #if/#else C fallback implementation structure for the migrated functions.
+- Public C ABI wrappers unconditionally call Rust implementation symbols.
+- Exported crc_ccitt_table and crc_itu_t_table remain C data ABI objects only; they are not fallback algorithm implementations.
+
+CRC end-to-end validation:
+- scripts/verify_crc_migrations.sh passed.
+- Kernel build #36 completed successfully.
+- Pristine-file patch rehearsal passed.
+- kunit_crc=pass:14 fail:0 skip:8 total:22.
+- crc_abi_delegation=pass, including migrated single-byte CRC helpers.
+- crc_comparative_benchmarks=present.
+- verify_crc_migrations=pass.
+
+gcd end-to-end validation:
+- scripts/verify_gcd_migration.sh passed.
+- Kernel build #37 completed successfully.
+- gcd_abi_delegation=pass.
+- gcd_test=pass:11 fail:0.
+- rust_gcd=pass:3 fail:0.
+- verify_gcd_migration=pass.
+
+Host validation:
+- scripts/verify.sh passed: cargo fmt check, 14/14 cargo tests, clippy with warnings denied, Python syntax checks, and host CRC8 C/Rust differential vectors.
+
+Boundary:
+- This validates leaf-function migration through upstream ABI compatibility shims. It is not complete lib/crc, lib/math, or subsystem migration, and does not yet validate every consumer or workload.

@@ -3,8 +3,8 @@
 //! Safe Rust CRC4 implementation for kernel use.
 //!
 //! Behavioural reference: upstream `lib/crc/crc4.c`. This module does not itself export the
-//! upstream C symbol name; when the migration option is enabled, the upstream C compatibility
-//! shim delegates that symbol to the Rust implementation.
+//! upstream C symbol name; the upstream C compatibility shim unconditionally delegates
+//! that symbol to the Rust implementation.
 
 use macros::{export, kunit_tests};
 

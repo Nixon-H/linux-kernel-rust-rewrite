@@ -4,8 +4,8 @@
 //!
 //! Behavioural reference: upstream `lib/crc/crc8.c`. The API accepts slices and fixed-size
 //! arrays, eliminating the raw pointer/length mismatch class present in the C interface.
-//! This module does not itself export the upstream C symbol names; when the migration option is
-//! enabled, the upstream C compatibility shim delegates those symbols to the Rust implementation.
+//! This module does not itself export the upstream C symbol names; the upstream C
+//! compatibility shim unconditionally delegates those symbols to the Rust implementation.
 //! It also provides an idiomatic Rust implementation for Rust kernel code.
 
 use macros::{export, kunit_tests};
