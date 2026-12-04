@@ -76,6 +76,8 @@ if [ "${REPRO_CONFIG:-0}" = 1 ]; then
         --enable JFS_FS \
         --enable DEBUG_KMEMLEAK \
         --enable WQ_WATCHDOG \
+        --enable RDS \
+        --enable RDS_TCP \
         --enable SOUND \
         --enable SND \
         --enable USB_CONFIGFS_F_UAC2 \
