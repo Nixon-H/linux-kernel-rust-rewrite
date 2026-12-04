@@ -57,3 +57,13 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-04 pure-Rust static key boundary
 
 `kernel-rust/lib/math/gcd.c.rs` now defines `efficient_ffs_key` directly in Rust. The static key object must match the configuration-dependent C ABI exactly; object evidence confirms 4-byte layout without `CONFIG_JUMP_LABEL` and 16-byte layout with it on x86-64. Static-key mutation remains under the kernel jump-label/atomic implementation. This boundary is compile/object-layout validated, but non-x86 runtime validation remains future work.
+
+## 2026-12-04 math flexible-array and concurrency boundaries
+
+`kernel-rust/lib/math/polynomial.c.rs` necessarily walks a C flexible array using bindgen-generated layout types. The unsafe boundary is confined to raw pointer advancement and reads of caller-owned polynomial storage; divider, leftover, wrapping arithmetic, and degree-loop semantics are explicit Rust. The caller must provide a valid polynomial object terminated by a zero-degree term under the upstream contract.
+
+`kernel-rust/lib/errseq.c.rs` maps the shared `errseq_t` word onto atomic operations. The implementation avoids locking, matching the upstream any-context design; compare-exchange ordering is deliberately at least as strong as the upstream sequence. Caller-owned `since` storage remains non-atomic exactly as documented upstream, so synchronization of concurrent advances is the caller's responsibility.
+
+`kernel-rust/lib/llist.c.rs` necessarily treats the first pointer word as an atomic pointer and performs volatile reads of linked node `next` fields. This reflects the upstream type-erased lockless-list contract. The implementation relies on the documented single-consumer deletion discipline and caller ownership of detached nodes; it does not claim to remove the upstream ABA/usage constraints.
+
+`kernel-rust/lib/math/cordic.c.rs` is value-only arithmetic with no pointer/ownership boundary. All four files are pure Rust with no C fallback or C export shim.

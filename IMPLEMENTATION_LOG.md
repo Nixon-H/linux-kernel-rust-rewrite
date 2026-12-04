@@ -105,3 +105,12 @@ No upstream kernel component is claimed migrated in this checkpoint.
 - Reimplemented gcd's `efficient_ffs_key` as a Rust-defined static key and retained both upstream GCD algorithm paths. Object layout matches C: 4 bytes without `CONFIG_JUMP_LABEL`, 16 bytes with it; the jump-label configuration compiles successfully.
 - Final validation: warning-free build; all embedded Rust sorting/math/CRC tests passed; upstream math and sorting tests passed; all CRC modules loaded; `INITRAMFS_TESTS_COMPLETE` reached.
 - Added `0007-pure-rust-export-retrofit.patch`; the seven-patch series reconstructs the tested integration tree with zero full-tree differences.
+
+## 2026-12-04 — math cordic/polynomial and concurrency primitive migration
+
+- Implemented `lib/math/cordic.c` and `lib/math/polynomial.c` as pure Rust objects. `cordic` preserves exact fixed-point normalization/sign behavior; `polynomial` uses bindgen-generated flexible-array term layout and preserves upstream divider/leftover semantics.
+- Implemented `lib/errseq.c` and `lib/llist.c` as pure Rust concurrency primitives using atomic compare-exchange operations. No C fallback or export shim exists for any of the four files.
+- Corrected a simple unary-negation type error in the initial errseq implementation; final build is warning-free.
+- Warning-free cloud kernel/module build produced `bzImage` build #13. Runtime QEMU/KUnit passed `llist_rust` 2/2, `errseq_rust` 3/3, `cordic_rust` 3/3, `polynomial_rust` 3/3, and upstream `math-polynomial` 16/16; all selected regression modules loaded and the boot reached `INITRAMFS_TESTS_COMPLETE` without panic/Oops/BUG.
+- Generated `0008-math-concurrency-rust.patch`; the eight-patch series reconstructs the tested integration tree with zero full-tree differences.
+- Updated inventory: nineteen implementation files are verified in the narrow recorded scope; 65,921 C/header/assembly implementation files remain `NOT_STARTED`.

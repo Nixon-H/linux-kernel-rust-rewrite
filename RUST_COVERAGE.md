@@ -63,3 +63,7 @@ Fifteen upstream implementation files now have verified in-kernel Rust counterpa
 ## 2026-12-04 pure-Rust retrofit update
 
 The fifteen verified migrated files no longer use C fallback implementations or C export shims. CRC/math export metadata and gcd's static key are now Rust-defined. Coverage remains fifteen narrow leaf/library files; this is an integration-model improvement, not an increase in file coverage.
+
+## 2026-12-04 math cordic/polynomial and concurrency primitive verification update
+
+Nineteen upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified files are `lib/math/cordic.c`, `lib/math/polynomial.c`, `lib/errseq.c`, and `lib/llist.c`. The inventory records 19 `VERIFIED` rows and 65,921 C/header/assembly implementation files remaining `NOT_STARTED`. The errseq/lockless-list files are the first concurrency-primitive migrations, but only functional KUnit evidence is currently claimed; race-stress validation remains future work.

@@ -1,0 +1,1296 @@
+diff -ruN '--exclude=.git' a/lib/Makefile b/lib/Makefile
+--- a/lib/Makefile	2026-12-04 17:46:24.818846642 +0000
++++ b/lib/Makefile	2026-12-04 17:41:10.700919654 +0000
+@@ -354,3 +354,6 @@
+ obj-$(CONFIG_CONTEXT_ANALYSIS_TEST) += test_context-analysis.o
+ 
+ subdir-$(CONFIG_FORTIFY_SOURCE) += test_fortify
++
++llist-y := llist_rust.o
++errseq-y := errseq_rust.o
+diff -ruN '--exclude=.git' a/lib/errseq.c b/lib/errseq.c
+--- a/lib/errseq.c	2026-11-30 11:56:47.000000000 +0000
++++ b/lib/errseq.c	1970-01-01 00:00:00.000000000 +0000
+@@ -1,215 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-#include <linux/err.h>
+-#include <linux/bug.h>
+-#include <linux/atomic.h>
+-#include <linux/errseq.h>
+-#include <linux/log2.h>
+-
+-/*
+- * An errseq_t is a way of recording errors in one place, and allowing any
+- * number of "subscribers" to tell whether it has changed since a previous
+- * point where it was sampled.
+- *
+- * It's implemented as an unsigned 32-bit value. The low order bits are
+- * designated to hold an error code (between 0 and -MAX_ERRNO). The upper bits
+- * are used as a counter. This is done with atomics instead of locking so that
+- * these functions can be called from any context.
+- *
+- * The general idea is for consumers to sample an errseq_t value. That value
+- * can later be used to tell whether any new errors have occurred since that
+- * sampling was done.
+- *
+- * Note that there is a risk of collisions if new errors are being recorded
+- * frequently, since we have so few bits to use as a counter.
+- *
+- * To mitigate this, one bit is used as a flag to tell whether the value has
+- * been sampled since a new value was recorded. That allows us to avoid bumping
+- * the counter if no one has sampled it since the last time an error was
+- * recorded.
+- *
+- * A new errseq_t should always be zeroed out.  A errseq_t value of all zeroes
+- * is the special (but common) case where there has never been an error. An all
+- * zero value thus serves as the "epoch" if one wishes to know whether there
+- * has ever been an error set since it was first initialized.
+- */
+-
+-/* The low bits are designated for error code (max of MAX_ERRNO) */
+-#define ERRSEQ_SHIFT		(ilog2(MAX_ERRNO) + 1)
+-
+-/* This bit is used as a flag to indicate whether the value has been seen */
+-#define ERRSEQ_SEEN		(1 << ERRSEQ_SHIFT)
+-
+-/* Leverage macro ERRSEQ_SEEN to define errno mask macro here */
+-#define ERRNO_MASK		(ERRSEQ_SEEN - 1)
+-
+-/* The lowest bit of the counter */
+-#define ERRSEQ_CTR_INC		(1 << (ERRSEQ_SHIFT + 1))
+-
+-/**
+- * errseq_set - set a errseq_t for later reporting
+- * @eseq: errseq_t field that should be set
+- * @err: error to set (must be between -1 and -MAX_ERRNO)
+- *
+- * This function sets the error in @eseq, and increments the sequence counter
+- * if the last sequence was sampled at some point in the past.
+- *
+- * Any error set will always overwrite an existing error.
+- *
+- * Return: The previous value, primarily for debugging purposes. The
+- * return value should not be used as a previously sampled value in later
+- * calls as it will not have the SEEN flag set.
+- */
+-errseq_t errseq_set(errseq_t *eseq, int err)
+-{
+-	errseq_t cur, old;
+-
+-
+-	/*
+-	 * Ensure the error code actually fits where we want it to go. If it
+-	 * doesn't then just throw a warning and don't record anything. We
+-	 * also don't accept zero here as that would effectively clear a
+-	 * previous error.
+-	 */
+-	old = READ_ONCE(*eseq);
+-
+-	if (WARN(unlikely(err == 0 || (unsigned int)-err > MAX_ERRNO),
+-				"err = %d\n", err))
+-		return old;
+-
+-	for (;;) {
+-		errseq_t new;
+-
+-		/* Clear out error bits and set new error */
+-		new = (old & ~(ERRNO_MASK | ERRSEQ_SEEN)) | -err;
+-
+-		/* Only increment if someone has looked at it */
+-		if (old & ERRSEQ_SEEN)
+-			new += ERRSEQ_CTR_INC;
+-
+-		/* If there would be no change, then call it done */
+-		if (new == old) {
+-			cur = new;
+-			break;
+-		}
+-
+-		/* Try to swap the new value into place */
+-		cur = cmpxchg(eseq, old, new);
+-
+-		/*
+-		 * Call it success if we did the swap or someone else beat us
+-		 * to it for the same value.
+-		 */
+-		if (likely(cur == old || cur == new))
+-			break;
+-
+-		/* Raced with an update, try again */
+-		old = cur;
+-	}
+-	return cur;
+-}
+-EXPORT_SYMBOL(errseq_set);
+-
+-/**
+- * errseq_sample() - Grab current errseq_t value.
+- * @eseq: Pointer to errseq_t to be sampled.
+- *
+- * This function allows callers to initialise their errseq_t variable.
+- * If the error has been "seen", new callers will not see an old error.
+- * If there is an unseen error in @eseq, the caller of this function will
+- * see it the next time it checks for an error.
+- *
+- * Context: Any context.
+- * Return: The current errseq value.
+- */
+-errseq_t errseq_sample(errseq_t *eseq)
+-{
+-	errseq_t old = READ_ONCE(*eseq);
+-
+-	/* If nobody has seen this error yet, then we can be the first. */
+-	if (!(old & ERRSEQ_SEEN))
+-		old = 0;
+-	return old;
+-}
+-EXPORT_SYMBOL(errseq_sample);
+-
+-/**
+- * errseq_check() - Has an error occurred since a particular sample point?
+- * @eseq: Pointer to errseq_t value to be checked.
+- * @since: Previously-sampled errseq_t from which to check.
+- *
+- * Grab the value that eseq points to, and see if it has changed @since
+- * the given value was sampled. The @since value is not advanced, so there
+- * is no need to mark the value as seen.
+- *
+- * Return: The latest error set in the errseq_t or 0 if it hasn't changed.
+- */
+-int errseq_check(errseq_t *eseq, errseq_t since)
+-{
+-	errseq_t cur = READ_ONCE(*eseq);
+-
+-	if (likely(cur == since))
+-		return 0;
+-	return -(cur & ERRNO_MASK);
+-}
+-EXPORT_SYMBOL(errseq_check);
+-
+-/**
+- * errseq_check_and_advance() - Check an errseq_t and advance to current value.
+- * @eseq: Pointer to value being checked and reported.
+- * @since: Pointer to previously-sampled errseq_t to check against and advance.
+- *
+- * Grab the eseq value, and see whether it matches the value that @since
+- * points to. If it does, then just return 0.
+- *
+- * If it doesn't, then the value has changed. Set the "seen" flag, and try to
+- * swap it into place as the new eseq value. If the swap fails because the
+- * value changed, retry with the new value. Then, set that value as the new
+- * "since" value, and return whatever the error portion is set to.
+- *
+- * Note that no locking is provided here for concurrent updates to the "since"
+- * value. The caller must provide that if necessary. Because of this, callers
+- * may want to do a lockless errseq_check before taking the lock and calling
+- * this.
+- *
+- * Return: Negative errno if one has been stored, or 0 if no new error has
+- * occurred.
+- */
+-int errseq_check_and_advance(errseq_t *eseq, errseq_t *since)
+-{
+-	int err = 0;
+-	errseq_t old, new;
+-
+-	/*
+-	 * Most callers will want to use the inline wrapper to check this,
+-	 * so that the common case of no error is handled without needing
+-	 * to take the lock that protects the "since" value.
+-	 */
+-	old = READ_ONCE(*eseq);
+-	while (old != *since) {
+-		/*
+-		 * Set the flag and try to swap it into place if it has
+-		 * changed.
+-		 *
+-		 * If the swap fails, a writer or another reader changed the
+-		 * value under us, so retry with the new value.  "since" must
+-		 * only ever be set to a value that was stored with the SEEN
+-		 * flag: errseq_set() does not bump the counter while the
+-		 * flag is clear, so an unstored value could come back later
+-		 * and hide the errors that were recorded in the meantime.
+-		 */
+-		new = old | ERRSEQ_SEEN;
+-		if (new != old) {
+-			errseq_t cur = cmpxchg(eseq, old, new);
+-
+-			if (cur != old) {
+-				old = cur;
+-				continue;
+-			}
+-		}
+-		*since = new;
+-		err = -(new & ERRNO_MASK);
+-		break;
+-	}
+-	return err;
+-}
+-EXPORT_SYMBOL(errseq_check_and_advance);
+diff -ruN '--exclude=.git' a/lib/errseq_rust.rs b/lib/errseq_rust.rs
+--- a/lib/errseq_rust.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/lib/errseq_rust.rs	2026-12-04 17:44:37.823530890 +0000
+@@ -0,0 +1,170 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++//! Rust implementation of the kernel errseq error-sequence helpers.
++
++use core::sync::atomic::{AtomicU32, Ordering};
++use kernel::prelude::*;
++
++const ERRSEQ_SHIFT: u32 = 12;
++const ERRSEQ_SEEN: u32 = 1 << ERRSEQ_SHIFT;
++const ERRNO_MASK: u32 = ERRSEQ_SEEN - 1;
++const ERRSEQ_CTR_INC: u32 = 1 << (ERRSEQ_SHIFT + 1);
++
++#[inline]
++fn atomic_errseq(eseq: *mut u32) -> &'static AtomicU32 {
++    // SAFETY: `errseq_t` is `u32`, and `AtomicU32` has the same size and alignment as `u32`.
++    // The pointer is a valid errseq object under the upstream API contract. Atomic operations
++    // are the correct synchronization mechanism for this shared word.
++    unsafe { &*eseq.cast::<AtomicU32>() }
++}
++
++/// Set an errseq value for later reporting.
++///
++/// # Safety
++///
++/// `eseq` must point to a valid, live `errseq_t`. It may be shared concurrently according to
++/// the upstream atomic errseq API contract.
++#[export]
++pub unsafe extern "C" fn errseq_set(eseq: *mut u32, err: i32) -> u32 {
++    let atomic = atomic_errseq(eseq);
++    let mut old = atomic.load(Ordering::Acquire);
++
++    let neg_err = err.wrapping_neg() as u32;
++    if kernel::warn_on!(err == 0 || neg_err > ERRNO_MASK) {
++        return old;
++    }
++
++    loop {
++        let mut new = (old & !(ERRNO_MASK | ERRSEQ_SEEN)) | neg_err;
++        if old & ERRSEQ_SEEN != 0 {
++            new = new.wrapping_add(ERRSEQ_CTR_INC);
++        }
++        if new == old {
++            return new;
++        }
++
++        match atomic.compare_exchange(old, new, Ordering::AcqRel, Ordering::Acquire) {
++            Ok(_) => return old,
++            Err(cur) if cur == new => return cur,
++            Err(cur) => old = cur,
++        }
++    }
++}
++
++/// Sample the current errseq value.
++///
++/// # Safety
++///
++/// `eseq` must point to a valid, live `errseq_t` using the upstream synchronization contract.
++#[export]
++pub unsafe extern "C" fn errseq_sample(eseq: *mut u32) -> u32 {
++    let old = atomic_errseq(eseq).load(Ordering::Acquire);
++    if old & ERRSEQ_SEEN == 0 {
++        0
++    } else {
++        old
++    }
++}
++
++/// Check whether an error occurred since a prior sample.
++///
++/// # Safety
++///
++/// `eseq` must point to a valid, live `errseq_t` using the upstream synchronization contract.
++#[export]
++pub unsafe extern "C" fn errseq_check(eseq: *mut u32, since: u32) -> i32 {
++    let cur = atomic_errseq(eseq).load(Ordering::Acquire);
++    if cur == since {
++        0
++    } else {
++        -((cur & ERRNO_MASK) as i32)
++    }
++}
++
++/// Check an errseq value and advance a caller-owned sample point.
++///
++/// # Safety
++///
++/// `eseq` must point to a valid, live `errseq_t`. `since` must point to writable memory owned by
++/// the caller; synchronization of concurrent `since` accesses is the caller's responsibility, as
++/// documented by the upstream API.
++#[export]
++pub unsafe extern "C" fn errseq_check_and_advance(eseq: *mut u32, since: *mut u32) -> i32 {
++    let atomic = atomic_errseq(eseq);
++    let mut old = atomic.load(Ordering::Acquire);
++
++    while old != unsafe { since.read() } {
++        let new = old | ERRSEQ_SEEN;
++        if new != old {
++            match atomic.compare_exchange(old, new, Ordering::AcqRel, Ordering::Acquire) {
++                Ok(_) => {}
++                Err(cur) => {
++                    old = cur;
++                    continue;
++                }
++            }
++        }
++        unsafe { since.write(new) };
++        return -((new & ERRNO_MASK) as i32);
++    }
++
++    0
++}
++
++kernel::export_c_symbol!(errseq_set);
++kernel::export_c_symbol!(errseq_sample);
++kernel::export_c_symbol!(errseq_check);
++kernel::export_c_symbol!(errseq_check_and_advance);
++
++struct ErrseqModule;
++
++impl kernel::Module for ErrseqModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: ErrseqModule,
++    name: "errseq",
++    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
++    description: "Atomic error-sequence helpers implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(errseq_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn records_and_reports_errors() {
++        let mut value = 0u32;
++        let ptr = core::ptr::addr_of_mut!(value);
++        assert_eq!(unsafe { errseq_sample(ptr) }, 0);
++        unsafe { errseq_set(ptr, -5) };
++        let sample = unsafe { errseq_sample(ptr) };
++        assert_eq!(sample, 0);
++        assert_eq!(unsafe { errseq_check(ptr, sample) }, -5);
++    }
++
++    #[test]
++    fn advance_marks_seen_and_reports_once() {
++        let mut value = 0u32;
++        let mut since = 0u32;
++        let ptr = core::ptr::addr_of_mut!(value);
++        let since_ptr = core::ptr::addr_of_mut!(since);
++        unsafe { errseq_set(ptr, -22) };
++        assert_eq!(unsafe { errseq_check_and_advance(ptr, since_ptr) }, -22);
++        assert_eq!(unsafe { errseq_check_and_advance(ptr, since_ptr) }, 0);
++        assert_ne!(since & ERRSEQ_SEEN, 0);
++    }
++
++    #[test]
++    fn invalid_error_is_rejected() {
++        let mut value = 7u32;
++        let ptr = core::ptr::addr_of_mut!(value);
++        unsafe { errseq_set(ptr, 0) };
++        assert_eq!(value, 7);
++    }
++}
+diff -ruN '--exclude=.git' a/lib/llist.c b/lib/llist.c
+--- a/lib/llist.c	2026-11-30 11:56:47.000000000 +0000
++++ b/lib/llist.c	1970-01-01 00:00:00.000000000 +0000
+@@ -1,94 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-/*
+- * Lock-less NULL terminated single linked list
+- *
+- * The basic atomic operation of this list is cmpxchg on long.  On
+- * architectures that don't have NMI-safe cmpxchg implementation, the
+- * list can NOT be used in NMI handlers.  So code that uses the list in
+- * an NMI handler should depend on CONFIG_ARCH_HAVE_NMI_SAFE_CMPXCHG.
+- *
+- * Copyright 2010,2011 Intel Corp.
+- *   Author: Huang Ying <ying.huang@intel.com>
+- */
+-#include <linux/kernel.h>
+-#include <linux/export.h>
+-#include <linux/llist.h>
+-
+-/**
+- * llist_del_first - delete the first entry of lock-less list
+- * @head:	the head for your lock-less list
+- *
+- * If list is empty, return NULL, otherwise, return the first entry
+- * deleted, this is the newest added one.
+- *
+- * Only one llist_del_first user can be used simultaneously with
+- * multiple llist_add users without lock.  Because otherwise
+- * llist_del_first, llist_add, llist_add (or llist_del_all, llist_add,
+- * llist_add) sequence in another user may change @head->first->next,
+- * but keep @head->first.  If multiple consumers are needed, please
+- * use llist_del_all or use lock between consumers.
+- */
+-struct llist_node *llist_del_first(struct llist_head *head)
+-{
+-	struct llist_node *entry, *next;
+-
+-	entry = smp_load_acquire(&head->first);
+-	do {
+-		if (entry == NULL)
+-			return NULL;
+-		next = READ_ONCE(entry->next);
+-	} while (!try_cmpxchg(&head->first, &entry, next));
+-
+-	return entry;
+-}
+-EXPORT_SYMBOL_GPL(llist_del_first);
+-
+-/**
+- * llist_del_first_this - delete given entry of lock-less list if it is first
+- * @head:	the head for your lock-less list
+- * @this:	a list entry.
+- *
+- * If head of the list is given entry, delete and return %true else
+- * return %false.
+- *
+- * Multiple callers can safely call this concurrently with multiple
+- * llist_add() callers, providing all the callers offer a different @this.
+- */
+-bool llist_del_first_this(struct llist_head *head,
+-			  struct llist_node *this)
+-{
+-	struct llist_node *entry, *next;
+-
+-	/* acquire ensures orderig wrt try_cmpxchg() is llist_del_first() */
+-	entry = smp_load_acquire(&head->first);
+-	do {
+-		if (entry != this)
+-			return false;
+-		next = READ_ONCE(entry->next);
+-	} while (!try_cmpxchg(&head->first, &entry, next));
+-
+-	return true;
+-}
+-EXPORT_SYMBOL_GPL(llist_del_first_this);
+-
+-/**
+- * llist_reverse_order - reverse order of a llist chain
+- * @head:	first item of the list to be reversed
+- *
+- * Reverse the order of a chain of llist entries and return the
+- * new first entry.
+- */
+-struct llist_node *llist_reverse_order(struct llist_node *head)
+-{
+-	struct llist_node *new_head = NULL;
+-
+-	while (head) {
+-		struct llist_node *tmp = head;
+-		head = head->next;
+-		tmp->next = new_head;
+-		new_head = tmp;
+-	}
+-
+-	return new_head;
+-}
+-EXPORT_SYMBOL_GPL(llist_reverse_order);
+diff -ruN '--exclude=.git' a/lib/llist_rust.rs b/lib/llist_rust.rs
+--- a/lib/llist_rust.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/lib/llist_rust.rs	2026-12-04 17:41:10.720919713 +0000
+@@ -0,0 +1,178 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++//! Rust implementation of the kernel lock-less NULL-terminated singly linked list helpers.
++
++use core::sync::atomic::{AtomicPtr, Ordering};
++use kernel::bindings;
++use kernel::prelude::*;
++
++type NodePtr = *mut bindings::llist_node;
++
++#[inline]
++fn atomic_head(head: *mut bindings::llist_head) -> &'static AtomicPtr<bindings::llist_node> {
++    // SAFETY: `first` is the only and first field of `llist_head`, so the object has the same
++    // address as the pointer word. AtomicPtr has pointer size/alignment. The upstream API uses
++    // compare-exchange atomics on this word and requires `head` to be valid.
++    unsafe { &*head.cast::<AtomicPtr<bindings::llist_node>>() }
++}
++
++#[inline]
++fn load_next(entry: NodePtr) -> NodePtr {
++    // SAFETY: The upstream llist contract requires entries still linked in the shared list to be
++    // valid. `read_volatile` mirrors READ_ONCE without creating a Rust reference to shared memory.
++    unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*entry).next)) }
++}
++
++/// Delete the first entry of a lock-less list.
++///
++/// # Safety
++///
++/// `head` must point to a valid lock-less list head. The upstream single-consumer concurrency
++/// contract must be respected; nodes are valid until detached and owned by the caller.
++#[export]
++pub unsafe extern "C" fn llist_del_first(
++    head: *mut bindings::llist_head,
++) -> *mut bindings::llist_node {
++    let atomic = atomic_head(head);
++    let mut entry = atomic.load(Ordering::Acquire);
++
++    loop {
++        if entry.is_null() {
++            return core::ptr::null_mut();
++        }
++        let next = load_next(entry);
++        match atomic.compare_exchange(entry, next, Ordering::AcqRel, Ordering::Acquire) {
++            Ok(_) => return entry,
++            Err(cur) => entry = cur,
++        }
++    }
++}
++
++/// Delete a given entry if it is the first entry of a lock-less list.
++///
++/// # Safety
++///
++/// `head` and `this` must be valid objects under the upstream API contract; each concurrent
++/// caller must supply a distinct `this` node.
++#[export]
++pub unsafe extern "C" fn llist_del_first_this(
++    head: *mut bindings::llist_head,
++    this: *mut bindings::llist_node,
++) -> bool {
++    let atomic = atomic_head(head);
++    let mut entry = atomic.load(Ordering::Acquire);
++
++    loop {
++        if entry != this {
++            return false;
++        }
++        let next = load_next(entry);
++        match atomic.compare_exchange(entry, next, Ordering::AcqRel, Ordering::Acquire) {
++            Ok(_) => return true,
++            Err(cur) => entry = cur,
++        }
++    }
++}
++
++/// Reverse a detached lock-less list chain.
++///
++/// # Safety
++///
++/// `head` must be a valid detached singly linked chain owned by the caller, or null. No other
++/// thread may access the chain during this operation.
++#[export]
++pub unsafe extern "C" fn llist_reverse_order(
++    mut head: *mut bindings::llist_node,
++) -> *mut bindings::llist_node {
++    let mut new_head: NodePtr = core::ptr::null_mut();
++
++    while !head.is_null() {
++        let tmp = head;
++        // SAFETY: The caller owns this detached chain and each node is valid.
++        head = unsafe { (*head).next };
++        // SAFETY: Same ownership guarantee; relinking detached nodes is unique here.
++        unsafe { (*tmp).next = new_head };
++        new_head = tmp;
++    }
++
++    new_head
++}
++
++kernel::export_c_symbol_gpl!(llist_del_first);
++kernel::export_c_symbol_gpl!(llist_del_first_this);
++kernel::export_c_symbol_gpl!(llist_reverse_order);
++
++struct LlistModule;
++
++impl kernel::Module for LlistModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: LlistModule,
++    name: "llist",
++    authors: ["Huang Ying", "Linux Rust migration contributors"],
++    description: "Lock-less singly linked list helpers implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(llist_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn reverse_detached_chain() {
++        let mut a = bindings::llist_node {
++            next: core::ptr::null_mut(),
++        };
++        let mut b = bindings::llist_node {
++            next: core::ptr::null_mut(),
++        };
++        let mut c = bindings::llist_node {
++            next: core::ptr::null_mut(),
++        };
++        a.next = core::ptr::addr_of_mut!(b);
++        b.next = core::ptr::addr_of_mut!(c);
++
++        let first = unsafe { llist_reverse_order(core::ptr::addr_of_mut!(a)) };
++        assert_eq!(first, core::ptr::addr_of_mut!(c));
++        assert_eq!(unsafe { (*first).next }, core::ptr::addr_of_mut!(b));
++        assert_eq!(
++            unsafe { (*core::ptr::addr_of_mut!(b)).next },
++            core::ptr::addr_of_mut!(a)
++        );
++        assert!(unsafe { (*core::ptr::addr_of_mut!(a)).next }.is_null());
++    }
++
++    #[test]
++    fn delete_first_and_this() {
++        let mut head = bindings::llist_head {
++            first: core::ptr::null_mut(),
++        };
++        let mut a = bindings::llist_node {
++            next: core::ptr::null_mut(),
++        };
++        let mut b = bindings::llist_node {
++            next: core::ptr::null_mut(),
++        };
++        b.next = core::ptr::addr_of_mut!(a);
++        head.first = core::ptr::addr_of_mut!(b);
++
++        assert!(
++            unsafe {
++                llist_del_first_this(core::ptr::addr_of_mut!(head), core::ptr::addr_of_mut!(a))
++            } == false
++        );
++        assert!(unsafe {
++            llist_del_first_this(core::ptr::addr_of_mut!(head), core::ptr::addr_of_mut!(b))
++        });
++        assert_eq!(
++            unsafe { llist_del_first(core::ptr::addr_of_mut!(head)) },
++            core::ptr::addr_of_mut!(a)
++        );
++        assert!(unsafe { llist_del_first(core::ptr::addr_of_mut!(head)) }.is_null());
++    }
++}
+diff -ruN '--exclude=.git' a/lib/math/Makefile b/lib/math/Makefile
+--- a/lib/math/Makefile	2026-12-04 17:46:24.832846683 +0000
++++ b/lib/math/Makefile	2026-12-04 17:23:20.955774927 +0000
+@@ -11,7 +11,9 @@
+ rational-y := rational_rust.o
+ 
+ obj-$(CONFIG_CORDIC)		+= cordic.o
++cordic-y := cordic_rust.o
+ obj-$(CONFIG_POLYNOMIAL)	+= polynomial.o
++polynomial-y := polynomial_rust.o
+ obj-$(CONFIG_PRIME_NUMBERS)	+= prime_numbers.o
+ obj-$(CONFIG_RATIONAL)		+= rational.o
+ 
+diff -ruN '--exclude=.git' a/lib/math/cordic.c b/lib/math/cordic.c
+--- a/lib/math/cordic.c	2026-11-30 11:56:47.000000000 +0000
++++ b/lib/math/cordic.c	1970-01-01 00:00:00.000000000 +0000
+@@ -1,92 +0,0 @@
+-/*
+- * Copyright (c) 2011 Broadcom Corporation
+- *
+- * Permission to use, copy, modify, and/or distribute this software for any
+- * purpose with or without fee is hereby granted, provided that the above
+- * copyright notice and this permission notice appear in all copies.
+- *
+- * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+- * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+- * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY
+- * SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+- * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION
+- * OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
+- * CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+- */
+-#include <linux/module.h>
+-#include <linux/cordic.h>
+-
+-static const s32 arctan_table[] = {
+-	2949120,
+-	1740967,
+-	919879,
+-	466945,
+-	234379,
+-	117304,
+-	58666,
+-	29335,
+-	14668,
+-	7334,
+-	3667,
+-	1833,
+-	917,
+-	458,
+-	229,
+-	115,
+-	57,
+-	29
+-};
+-
+-/*
+- * cordic_calc_iq() - calculates the i/q coordinate for given angle
+- *
+- * theta: angle in degrees for which i/q coordinate is to be calculated
+- * coord: function output parameter holding the i/q coordinate
+- */
+-struct cordic_iq cordic_calc_iq(s32 theta)
+-{
+-	struct cordic_iq coord;
+-	s32 angle, valtmp;
+-	unsigned iter;
+-	int signx = 1;
+-	int signtheta;
+-
+-	coord.i = CORDIC_ANGLE_GEN;
+-	coord.q = 0;
+-	angle = 0;
+-
+-	theta = CORDIC_FIXED(theta);
+-	signtheta = (theta < 0) ? -1 : 1;
+-	theta = ((theta + CORDIC_FIXED(180) * signtheta) % CORDIC_FIXED(360)) -
+-		CORDIC_FIXED(180) * signtheta;
+-
+-	if (CORDIC_FLOAT(theta) > 90) {
+-		theta -= CORDIC_FIXED(180);
+-		signx = -1;
+-	} else if (CORDIC_FLOAT(theta) < -90) {
+-		theta += CORDIC_FIXED(180);
+-		signx = -1;
+-	}
+-
+-	for (iter = 0; iter < CORDIC_NUM_ITER; iter++) {
+-		if (theta > angle) {
+-			valtmp = coord.i - (coord.q >> iter);
+-			coord.q += (coord.i >> iter);
+-			angle += arctan_table[iter];
+-		} else {
+-			valtmp = coord.i + (coord.q >> iter);
+-			coord.q -= (coord.i >> iter);
+-			angle -= arctan_table[iter];
+-		}
+-		coord.i = valtmp;
+-	}
+-
+-	coord.i *= signx;
+-	coord.q *= signx;
+-	return coord;
+-}
+-EXPORT_SYMBOL(cordic_calc_iq);
+-
+-MODULE_DESCRIPTION("CORDIC algorithm");
+-MODULE_AUTHOR("Broadcom Corporation");
+-MODULE_LICENSE("Dual BSD/GPL");
+diff -ruN '--exclude=.git' a/lib/math/cordic_rust.rs b/lib/math/cordic_rust.rs
+--- a/lib/math/cordic_rust.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/lib/math/cordic_rust.rs	2026-12-04 17:28:07.500631931 +0000
+@@ -0,0 +1,146 @@
++// SPDX-License-Identifier: GPL-2.0-only OR BSD-2-Clause
++
++//! Rust implementation of the kernel fixed-point CORDIC helper.
++
++use kernel::bindings;
++use kernel::prelude::*;
++
++const ANGLE_GEN: i32 = 39797;
++const PRECISION_SHIFT: i32 = 16;
++const NUM_ITER: usize = (PRECISION_SHIFT + 2) as usize;
++const ARCTAN_TABLE: [i32; NUM_ITER] = [
++    2949120, 1740967, 919879, 466945, 234379, 117304, 58666, 29335, 14668, 7334, 3667, 1833, 917,
++    458, 229, 115, 57, 29,
++];
++
++#[inline]
++fn fixed(x: i32) -> i32 {
++    x.wrapping_shl(PRECISION_SHIFT as u32)
++}
++
++#[inline]
++fn float_fixed(x: i32) -> i32 {
++    if x >= 0 {
++        ((x >> (PRECISION_SHIFT - 1)) + 1) >> 1
++    } else {
++        -(((x.wrapping_neg()) >> (PRECISION_SHIFT - 1)) + 1 >> 1)
++    }
++}
++
++#[inline]
++fn c_rem(x: i32, y: i32) -> i32 {
++    x - (x / y) * y
++}
++
++fn calc_iq(mut theta: i32) -> bindings::cordic_iq {
++    let mut coord = bindings::cordic_iq { i: ANGLE_GEN, q: 0 };
++    let mut angle = 0i32;
++    let mut signx = 1i32;
++
++    theta = fixed(theta);
++    let signtheta = if theta < 0 { -1 } else { 1 };
++    theta = c_rem(
++        theta.wrapping_add(fixed(180).wrapping_mul(signtheta)),
++        fixed(360),
++    )
++    .wrapping_sub(fixed(180).wrapping_mul(signtheta));
++
++    if float_fixed(theta) > 90 {
++        theta = theta.wrapping_sub(fixed(180));
++        signx = -1;
++    } else if float_fixed(theta) < -90 {
++        theta = theta.wrapping_add(fixed(180));
++        signx = -1;
++    }
++
++    for (iter, arctan) in ARCTAN_TABLE.iter().enumerate() {
++        let valtmp;
++        if theta > angle {
++            valtmp = coord.i.wrapping_sub(coord.q >> iter);
++            coord.q = coord.q.wrapping_add(coord.i >> iter);
++            angle = angle.wrapping_add(*arctan);
++        } else {
++            valtmp = coord.i.wrapping_add(coord.q >> iter);
++            coord.q = coord.q.wrapping_sub(coord.i >> iter);
++            angle = angle.wrapping_sub(*arctan);
++        }
++        coord.i = valtmp;
++    }
++
++    coord.i = coord.i.wrapping_mul(signx);
++    coord.q = coord.q.wrapping_mul(signx);
++    coord
++}
++
++/// Calculate the fixed-point i/q coordinate for an angle in degrees.
++///
++/// This function has no pointer, lifetime, aliasing, or concurrency requirements.
++#[export]
++pub unsafe extern "C" fn cordic_calc_iq(theta: i32) -> bindings::cordic_iq {
++    calc_iq(theta)
++}
++
++kernel::export_c_symbol!(cordic_calc_iq);
++
++struct CordicModule;
++
++impl kernel::Module for CordicModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: CordicModule,
++    name: "cordic",
++    authors: ["Broadcom Corporation", "Linux Rust migration contributors"],
++    description: "Fixed-point CORDIC algorithm implemented in Rust",
++    license: "Dual BSD/GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(cordic_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn reference_angles_match_cordic_vectors() {
++        let cases = [
++            (0, 65541, 0),
++            (45, 46342, 46341),
++            (90, 3, 65536),
++            (135, -46342, 46342),
++            (180, -65541, 0),
++        ];
++        for (theta, i, q) in cases {
++            let coord = calc_iq(theta);
++            assert_eq!((coord.i, coord.q), (i, q));
++        }
++    }
++
++    #[test]
++    fn wrapped_angles_match_cordic_vectors() {
++        let cases = [
++            (-360, 65541, 0),
++            (-270, 3, 65536),
++            (-135, -46342, -46341),
++            (-90, 0, -65538),
++            (-45, 46342, -46342),
++            (270, 0, -65538),
++            (360, 65541, 0),
++        ];
++        for (theta, i, q) in cases {
++            let coord = calc_iq(theta);
++            assert_eq!((coord.i, coord.q), (i, q));
++        }
++    }
++
++    #[test]
++    fn small_angles_match_cordic_vectors() {
++        let cases = [(-1, 65528, -1147), (1, 65524, 1148), (30, 56759, 32769)];
++        for (theta, i, q) in cases {
++            let coord = calc_iq(theta);
++            assert_eq!((coord.i, coord.q), (i, q));
++        }
++    }
++}
+diff -ruN '--exclude=.git' a/lib/math/polynomial.c b/lib/math/polynomial.c
+--- a/lib/math/polynomial.c	2026-11-30 11:56:47.000000000 +0000
++++ b/lib/math/polynomial.c	1970-01-01 00:00:00.000000000 +0000
+@@ -1,105 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-/*
+- * Generic polynomial calculation using integer coefficients.
+- *
+- * Copyright (C) 2020 BAIKAL ELECTRONICS, JSC
+- *
+- * Authors:
+- *   Maxim Kaurkin <maxim.kaurkin@baikalelectronics.ru>
+- *   Serge Semin <Sergey.Semin@baikalelectronics.ru>
+- *
+- */
+-
+-#include <linux/export.h>
+-#include <linux/math.h>
+-#include <linux/module.h>
+-#include <linux/polynomial.h>
+-
+-/*
+- * The following conversion is an example:
+- *
+- * The original translation formulae of the temperature (in degrees of Celsius)
+- * to PVT data and vice-versa are following:
+- *
+- * N = 1.8322e-8*(T^4) + 2.343e-5*(T^3) + 8.7018e-3*(T^2) + 3.9269*(T^1) + 1.7204e2
+- * T = -1.6743e-11*(N^4) + 8.1542e-8*(N^3) + -1.8201e-4*(N^2) + 3.1020e-1*(N^1) - 4.838e1
+- *
+- * where T = [-48.380, 147.438]C and N = [0, 1023].
+- *
+- * They must be accordingly altered to be suitable for the integer arithmetics.
+- * The technique is called 'factor redistribution', which just makes sure the
+- * multiplications and divisions are made so to have a result of the operations
+- * within the integer numbers limit. In addition we need to translate the
+- * formulae to accept millidegrees of Celsius. Here what they look like after
+- * the alterations:
+- *
+- * N = (18322e-20*(T^4) + 2343e-13*(T^3) + 87018e-9*(T^2) + 39269e-3*T + 17204e2) / 1e4
+- * T = -16743e-12*(D^4) + 81542e-9*(D^3) - 182010e-6*(D^2) + 310200e-3*D - 48380
+- *
+- * where T = [-48380, 147438] mC and N = [0, 1023].
+- *
+- * static const struct polynomial poly_temp_to_N = {
+- *         .total_divider = 10000,
+- *         .terms = {
+- *                 {4, 18322, 10000, 10000},
+- *                 {3, 2343, 10000, 10},
+- *                 {2, 87018, 10000, 10},
+- *                 {1, 39269, 1000, 1},
+- *                 {0, 1720400, 1, 1}
+- *         }
+- * };
+- *
+- * static const struct polynomial poly_N_to_temp = {
+- *         .total_divider = 1,
+- *         .terms = {
+- *                 {4, -16743, 1000, 1},
+- *                 {3, 81542, 1000, 1},
+- *                 {2, -182010, 1000, 1},
+- *                 {1, 310200, 1000, 1},
+- *                 {0, -48380, 1, 1}
+- *         }
+- * };
+- */
+-
+-/**
+- * polynomial_calc - calculate a polynomial using integer arithmetic
+- *
+- * @poly: pointer to the descriptor of the polynomial
+- * @data: input value of the polynomial
+- *
+- * Calculate the result of a polynomial using only integer arithmetic. For
+- * this to work without too much loss of precision the coefficients has to
+- * be altered. This is called factor redistribution.
+- *
+- * Return: the result of the polynomial calculation.
+- */
+-long polynomial_calc(const struct polynomial *poly, long data)
+-{
+-	const struct polynomial_term *term = poly->terms;
+-	long total_divider = poly->total_divider ?: 1;
+-	long tmp, ret = 0;
+-	int deg;
+-
+-	/*
+-	 * Here is the polynomial calculation function, which performs the
+-	 * redistributed terms calculations. It's pretty straightforward.
+-	 * We walk over each degree term up to the free one, and perform
+-	 * the redistributed multiplication of the term coefficient, its
+-	 * divider (as for the rationale fraction representation), data
+-	 * power and the rational fraction divider leftover. Then all of
+-	 * this is collected in a total sum variable, which value is
+-	 * normalized by the total divider before being returned.
+-	 */
+-	do {
+-		tmp = term->coef;
+-		for (deg = 0; deg < term->deg; ++deg)
+-			tmp = mult_frac(tmp, data, term->divider);
+-		ret += tmp / term->divider_leftover;
+-	} while ((term++)->deg);
+-
+-	return ret / total_divider;
+-}
+-EXPORT_SYMBOL_GPL(polynomial_calc);
+-
+-MODULE_DESCRIPTION("Generic polynomial calculations");
+-MODULE_LICENSE("GPL");
+diff -ruN '--exclude=.git' a/lib/math/polynomial_rust.rs b/lib/math/polynomial_rust.rs
+--- a/lib/math/polynomial_rust.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/lib/math/polynomial_rust.rs	2026-12-04 17:32:30.590395409 +0000
+@@ -0,0 +1,206 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++//! Rust implementation of the kernel integer polynomial evaluator.
++
++use kernel::bindings;
++use kernel::prelude::*;
++
++#[inline]
++fn mult_frac(x: c_long, numer: c_long, denom: c_long) -> c_long {
++    x.wrapping_mul(numer) / denom
++}
++
++/// Calculate a polynomial using integer arithmetic.
++///
++/// # Safety
++///
++/// `poly` must be a valid pointer to a `struct polynomial` whose flexible `terms` array is
++/// terminated by a degree-zero term, as required by the upstream C API. The pointed-to memory must
++/// remain valid for the duration of the call. The function does not mutate the descriptor.
++#[export]
++pub unsafe extern "C" fn polynomial_calc(
++    poly: *const bindings::polynomial,
++    data: c_long,
++) -> c_long {
++    if poly.is_null() {
++        return 0;
++    }
++
++    // SAFETY: The caller guarantees that `poly` is valid for the duration of the call.
++    let total_divider = unsafe { (*poly).total_divider };
++    let total_divider = if total_divider == 0 { 1 } else { total_divider };
++    // SAFETY: Same pointer validity guarantee. `terms` is a flexible array member whose final
++    // degree-zero terminator is part of the upstream API contract.
++    let mut term = unsafe { (*poly).terms.as_ptr() };
++    let mut ret: c_long = 0;
++
++    loop {
++        // SAFETY: The terminator contract guarantees this pointer is valid until a degree-zero
++        // term has been processed.
++        let current = unsafe { *term };
++        let mut tmp = current.coef;
++        for _ in 0..current.deg {
++            tmp = mult_frac(tmp, data, current.divider);
++        }
++        ret = ret.wrapping_add(tmp / current.divider_leftover);
++        let done = current.deg == 0;
++        // SAFETY: Advancing beyond the terminator never happens because `done` exits first.
++        term = unsafe { term.add(1) };
++        if done {
++            break;
++        }
++    }
++
++    ret / total_divider
++}
++
++kernel::export_c_symbol_gpl!(polynomial_calc);
++
++struct PolynomialModule;
++
++impl kernel::Module for PolynomialModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: PolynomialModule,
++    name: "polynomial",
++    authors: ["Maxim Kaurkin", "Serge Semin", "Linux Rust migration contributors"],
++    description: "Integer polynomial calculation implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(polynomial_rust)]
++mod tests {
++    use super::*;
++
++    #[repr(C)]
++    struct Terms2 {
++        total_divider: c_long,
++        terms: [bindings::polynomial_term; 2],
++    }
++
++    #[repr(C)]
++    struct Terms3 {
++        total_divider: c_long,
++        terms: [bindings::polynomial_term; 3],
++    }
++
++    unsafe fn calc2(poly: &Terms2, data: c_long) -> c_long {
++        unsafe { polynomial_calc(poly as *const _ as *const bindings::polynomial, data) }
++    }
++
++    unsafe fn calc3(poly: &Terms3, data: c_long) -> c_long {
++        unsafe { polynomial_calc(poly as *const _ as *const bindings::polynomial, data) }
++    }
++
++    #[test]
++    fn constant_and_linear_polynomials() {
++        let constant = Terms2 {
++            total_divider: 1,
++            terms: [
++                bindings::polynomial_term {
++                    deg: 0,
++                    coef: 5,
++                    divider: 1,
++                    divider_leftover: 1,
++                },
++                bindings::polynomial_term {
++                    deg: 0,
++                    coef: 0,
++                    divider: 1,
++                    divider_leftover: 1,
++                },
++            ],
++        };
++        assert_eq!(unsafe { calc2(&constant, 42) }, 5);
++
++        let linear = Terms3 {
++            total_divider: 1,
++            terms: [
++                bindings::polynomial_term {
++                    deg: 1,
++                    coef: -5,
++                    divider: 1,
++                    divider_leftover: 1,
++                },
++                bindings::polynomial_term {
++                    deg: 0,
++                    coef: 100,
++                    divider: 1,
++                    divider_leftover: 1,
++                },
++                bindings::polynomial_term {
++                    deg: 0,
++                    coef: 0,
++                    divider: 1,
++                    divider_leftover: 1,
++                },
++            ],
++        };
++        assert_eq!(unsafe { calc3(&linear, 10) }, 50);
++        assert_eq!(unsafe { calc3(&linear, 20) }, 0);
++    }
++
++    #[test]
++    fn quadratic_and_dividers() {
++        let simple = Terms3 {
++            total_divider: 1,
++            terms: [
++                bindings::polynomial_term {
++                    deg: 2,
++                    coef: 2,
++                    divider: 1,
++                    divider_leftover: 1,
++                },
++                bindings::polynomial_term {
++                    deg: 1,
++                    coef: 3,
++                    divider: 1,
++                    divider_leftover: 1,
++                },
++                bindings::polynomial_term {
++                    deg: 0,
++                    coef: 5,
++                    divider: 1,
++                    divider_leftover: 1,
++                },
++            ],
++        };
++        assert_eq!(unsafe { calc3(&simple, 10) }, 235);
++        assert_eq!(unsafe { calc3(&simple, -3) }, 14);
++
++        let scaled = Terms3 {
++            total_divider: 10,
++            terms: [
++                bindings::polynomial_term {
++                    deg: 1,
++                    coef: 150,
++                    divider: 1,
++                    divider_leftover: 1,
++                },
++                bindings::polynomial_term {
++                    deg: 0,
++                    coef: 50,
++                    divider: 1,
++                    divider_leftover: 1,
++                },
++                bindings::polynomial_term {
++                    deg: 0,
++                    coef: 0,
++                    divider: 1,
++                    divider_leftover: 1,
++                },
++            ],
++        };
++        assert_eq!(unsafe { calc3(&scaled, 3) }, 50);
++    }
++
++    #[test]
++    fn null_pointer_is_deterministic_zero() {
++        assert_eq!(unsafe { polynomial_calc(core::ptr::null(), 42) }, 0);
++    }
++}
+diff -ruN '--exclude=.git' a/rust/bindings/bindings_helper.h b/rust/bindings/bindings_helper.h
+--- a/rust/bindings/bindings_helper.h	2026-12-04 17:46:24.819846644 +0000
++++ b/rust/bindings/bindings_helper.h	2026-12-04 17:41:10.699919651 +0000
+@@ -49,6 +49,7 @@
+ #include <linux/cpu.h>
+ #include <linux/cpufreq.h>
+ #include <linux/cpumask.h>
++#include <linux/cordic.h>
+ #include <linux/crc4.h>
+ #include <linux/gcd.h>
+ #include <linux/lcm.h>
+@@ -65,6 +66,7 @@
+ #include <linux/dma-mapping.h>
+ #include <linux/dma-resv.h>
+ #include <linux/errname.h>
++#include <linux/errseq.h>
+ #include <linux/ethtool.h>
+ #include <linux/fdtable.h>
+ #include <linux/file.h>
+@@ -81,6 +83,7 @@
+ #include <linux/jump_label.h>
+ #include <linux/kernel.h>
+ #include <linux/list_sort.h>
++#include <linux/llist.h>
+ #include <linux/mdio.h>
+ #include <linux/mm.h>
+ #include <linux/miscdevice.h>
+@@ -88,6 +91,7 @@
+ #include <linux/pci.h>
+ #include <linux/phy.h>
+ #include <linux/pid_namespace.h>
++#include <linux/polynomial.h>
+ #include <linux/platform_device.h>
+ #include <linux/pm_opp.h>
+ #include <linux/poll.h>
