@@ -1,0 +1,12 @@
+command: SKIP_KERNEL_FIXES=1 REPRO_CONFIG=1 scripts/build_kernel.sh && scripts/run_qemu_media_repro.sh .cache/kernel-build
+result: rc=10; qemu_exit=124; media_repro=crash-observed
+note: test fixture kernel-integration/test-fixtures/em28xx-force-media-allocation-failure.patch deterministically simulated the media_device allocation failure; the project fix patch was reversed for this positive control.
+
+MEDIA_REPRO_START
+[    3.427493] em28xx_test_fault: forcing media allocation failure
+[    3.434899] Oops: Oops: 0002 [#1] SMP NOPTI
+[    3.437100] RIP: 0010:__media_device_register+0x4a/0x190
+[    3.441316] Call Trace:
+[    3.442565]  em28xx_usb_probe+0x823/0xd20
+[    3.452428] RIP: 0010:__media_device_register+0x4a/0x190
+MEDIA_REPRO_COMPLETE[   14.413536] UDC core: USB Raw Gadget: couldn't find an available UDC or it's busy

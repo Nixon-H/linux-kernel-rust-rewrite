@@ -1,5 +1,5 @@
 {
-  "file_count": 71,
+  "file_count": 78,
   "files": [
     {
       "bytes": 286,
@@ -44,16 +44,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 3275,
+      "bytes": 4411,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 51,
+      "lines": 61,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "BUG_DATABASE.md",
-      "sha256": "e0c19c5b54cc18818be4f329e6b4502b59e37d81ba2c56dfe6be9c9feb0ff474",
+      "sha256": "6f946296052dc8e47744b65d640b86694e9ab81dd0258002370f8380fe605f0b",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -72,16 +72,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 25570,
+      "bytes": 30427,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 119,
+      "lines": 135,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "COMPLETION_MATRIX.md",
-      "sha256": "680f3bc30ed31d96b622dd8f40d91e0530d04c82ed38c082c717fa4a5e0c6c93",
+      "sha256": "0c769aa99e9cefaed55e18215e6a089f6c3706c67bba89b697dcfe5790013642",
       "status": "IN_PROGRESS",
       "todo_markers": 1
     },
@@ -128,16 +128,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 4009,
+      "bytes": 5141,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 42,
+      "lines": 51,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "IMPLEMENTATION_LOG.md",
-      "sha256": "07fb30159de752c4caecf72d6fe2be7a1ce2ed4a016281a19fffaeb0104bd7ce",
+      "sha256": "9de00c7be51d7c00f85559508a09d677fa20ed9a9161eaf22b07faca8d444845",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -184,7 +184,7 @@
       "todo_markers": 0
     },
     {
-      "bytes": 2046,
+      "bytes": 2137,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
@@ -193,7 +193,7 @@
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "REMAINING_ISSUES.md",
-      "sha256": "bd7115b9f07fe1a1f560aa6ce4c4c4ac4b3e3ac91e03c36ffabda301c825a9e8",
+      "sha256": "534bb9c49e23232c9997631cc9c464cd9480fe4b58e001f93ad8953638b45b31",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -372,8 +372,8 @@
       "exists": true,
       "kind": "machine_readable_data",
       "lines": 352,
-      "next_action": "Reproduce high-priority candidates after kernel/QEMU infrastructure exists.",
-      "outstanding": "Not globally representative; no candidate has been reproduced or root-caused.",
+      "next_action": "Continue reproduction/root-cause work for ntfs and utf8 candidates and broaden detail enrichment.",
+      "outstanding": "Not globally representative; one em28xx candidate is root-caused and targeted-control validated, while exact nth=22 syzbot reproduction remains inconclusive.",
       "path": "data/actionable_syzbot_candidates.json",
       "sha256": "9b06fd8aed23c939c29d82134ad385c0da90827bd010ad189da2d5339162beb8",
       "status": "IN_PROGRESS",
@@ -408,6 +408,20 @@
       "todo_markers": 0
     },
     {
+      "bytes": 4262,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Tracks three reproducer-backed candidates; em28xx has a root cause, project patch, targeted positive/negative-control evidence, and an honest exact-reproduction caveat.",
+      "exists": true,
+      "kind": "machine_readable_data",
+      "lines": 83,
+      "next_action": "Triage the next reproducer-backed candidates and keep dispositions evidence-backed.",
+      "outstanding": "ntfs and utf8 remain root-cause-not-established; broader syzbot enrichment and applicability analysis remain.",
+      "path": "data/defect_dispositions.json",
+      "sha256": "5fb4e0d3ae1d065d3b8a191472ad7a0bd2a3a08e4f33ed3503c56cea3f4b9afa",
+      "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
       "bytes": 4857,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Generated by project scripts from pinned/free sources; JSON or gzip integrity validated.",
@@ -422,16 +436,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 45669,
+      "bytes": 56160,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
       "kind": "machine_readable_data",
-      "lines": 974,
+      "lines": 1198,
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "data/file_audit.json",
-      "sha256": "64e5bf2f5caa42d31886640f4dce89a8a6168c3b8b7a5662b2c899ef53e49839",
+      "sha256": "58c5909a5f1c60f8934d45ed739b4428a6f5c658de07ce51198246fa5e17217f",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -660,17 +674,45 @@
       "todo_markers": 0
     },
     {
+      "bytes": 517,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Records rc=0 and no oops across repeated em28xx probe cycles with the same forced allocation failure and the fix applied.",
+      "exists": true,
+      "kind": "other",
+      "lines": 9,
+      "next_action": "Extend runtime and integrate into repeatable regression automation.",
+      "outstanding": "Bounded 12-second QEMU run; not a complete stress or fuzzing result.",
+      "path": "data/validation/em28xx/patched-negative-control.txt",
+      "sha256": "3b8c200691991a3ac11de3838983ec8b6c88e84d2372f2b675d4c89a8c92942c",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 841,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Records rc=10, qemu_exit=124, forced media allocation failure, and an oops in __media_device_register with the fix reverted.",
+      "exists": true,
+      "kind": "other",
+      "lines": 12,
+      "next_action": "Preserve alongside patched-control evidence and rerun through scripts/verify_media_fix.sh after kernel changes.",
+      "outstanding": "This is a targeted deterministic fault-injection control, not proof that the exact syzbot nth=22 reproducer reproduces in this environment.",
+      "path": "data/validation/em28xx/unpatched-positive-control.txt",
+      "sha256": "7e09b536c2dae3a4572d8401f73da2fcd013daf8b75d8d6d910d3c7069968a71",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
       "bytes": 1468,
       "dependencies": "None beyond repository/free system tools",
-      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "evidence": "Targeted positive/negative-control QEMU validation passed: unpatched forced-failure kernel oopsed in __media_device_register; patched kernel survived identical fault injection.",
       "exists": true,
       "kind": "other",
       "lines": 35,
-      "next_action": "Audit and test in the appropriate target environment.",
-      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "next_action": "Improve exact reproducer fidelity or document it as environment-specific, then triage the next defect.",
+      "outstanding": "Exact syzbot nth=22 reproduction remains inconclusive; upstream review/submission has not been performed.",
       "path": "kernel-integration/fixes/0001-media-em28xx-null-media-device.patch",
       "sha256": "c58896c7b206932bd7dfa87b1e52bcaf1c5352e585879f1601a906697f78d334",
-      "status": "IN_PROGRESS",
+      "status": "VERIFIED",
       "todo_markers": 0
     },
     {
@@ -698,6 +740,20 @@
       "outstanding": "This is a leaf-library integration experiment, not a claim that the upstream CRC8 subsystem or C ABI has been replaced.",
       "path": "kernel-integration/rust/kernel/crc8.rs",
       "sha256": "3e13830cd7aa8f45406b5cf968eada171d68dc7cda168f98e34a3c6c7dc97c3a",
+      "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 788,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Reverse dry-run matched the disposable kernel tree and produced the deterministic forced media-device allocation failure used in both control runs.",
+      "exists": true,
+      "kind": "other",
+      "lines": 19,
+      "next_action": "Keep isolated under kernel-integration/test-fixtures and use only from verification scripts.",
+      "outstanding": "Test-only fixture; it must never be applied by normal kernel builds.",
+      "path": "kernel-integration/test-fixtures/em28xx-force-media-allocation-failure.patch",
+      "sha256": "eb15e3482f8dd24853dba2f378f0db8c1f875b02b23cd8674c25423a6e4400f7",
       "status": "VERIFIED",
       "todo_markers": 0
     },
@@ -730,16 +786,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 24833,
+      "bytes": 28072,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
       "kind": "python_script",
-      "lines": 438,
+      "lines": 474,
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "scripts/audit_repository.py",
-      "sha256": "d723475a16f11e76631655f6da953a0ca3892ba8f3140a83e25269991eea5f69",
+      "sha256": "f8791a928472ad339373499713085d2c4ae0ee1b451990d285ca9993d26345ce",
       "status": "IN_PROGRESS",
       "todo_markers": 7
     },
@@ -758,16 +814,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 1810,
+      "bytes": 2451,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Built Linux 7.3.7 x86_64 bzImage with LLVM 23.1.7/Rust 1.100.1, CONFIG_RUST=y, and the CRC8 integration; QEMU boot passed.",
       "exists": true,
       "kind": "shell_script",
-      "lines": 49,
+      "lines": 69,
       "next_action": "Run clean-cache rebuild rehearsal and hash/pin mutable distro packages where practical.",
       "outstanding": "One successful build is not yet a clean-cache reproducibility proof.",
       "path": "scripts/build_kernel.sh",
-      "sha256": "eafeab74b965cfbdee085cf6bf19e6bd9a3d5e4fcf1e8f62331146b8e9ee969f",
+      "sha256": "e614949413ac8338497bd3c9d3da4608894c9461a23c4db29bb6e77e740ea1e5",
       "status": "VERIFIED",
       "todo_markers": 0
     },
@@ -884,6 +940,20 @@
       "todo_markers": 0
     },
     {
+      "bytes": 1793,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "exists": true,
+      "kind": "python_script",
+      "lines": 60,
+      "next_action": "Audit and test in the appropriate target environment.",
+      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "path": "scripts/parse_kunit.py",
+      "sha256": "58943e8f5973d64ed4a44f0bd6d044fa71db59bbc0f31d00160713870a2a096e",
+      "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
       "bytes": 1474,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Idempotently inserted the Rust crc8 module/Kconfig entry; resulting kernel built and its rust_crc8 KUnit suite passed under QEMU.",
@@ -940,17 +1010,31 @@
       "todo_markers": 0
     },
     {
-      "bytes": 1830,
+      "bytes": 1919,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "QEMU exited 0; INITRAMFS_ALIVE and INITRAMFS_TESTS_COMPLETE appeared; filtered KUnit output showed rust_crc8 pass:3 fail:0 skip:0 total:3.",
       "exists": true,
       "kind": "shell_script",
-      "lines": 54,
+      "lines": 55,
       "next_action": "Add structured KUnit parsing and additional boot configurations.",
       "outstanding": "Currently uses a filtered KUnit boot for speed; broader regression matrix and negative-result detection remain.",
       "path": "scripts/run_qemu_kunit.sh",
-      "sha256": "a7c7f42b2ba54a75c140441b32b2c41422a2d732729777309dd756d490c6cb61",
+      "sha256": "acd46e70c0b3dc85511bc4f9734fd39f88fddf6c1ebf9a9363df6c6a37bf9057",
       "status": "VERIFIED",
+      "todo_markers": 0
+    },
+    {
+      "bytes": 2934,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "exists": true,
+      "kind": "shell_script",
+      "lines": 74,
+      "next_action": "Audit and test in the appropriate target environment.",
+      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "path": "scripts/run_qemu_media_repro.sh",
+      "sha256": "dc91967f5ff1718b0a9f3d9208eafcce7319910f13be158fa27e3a8ae78f7c4c",
+      "status": "IN_PROGRESS",
       "todo_markers": 0
     },
     {
@@ -982,6 +1066,20 @@
       "todo_markers": 0
     },
     {
+      "bytes": 2893,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Encodes the same patched/unpatched positive-control sequence that was manually validated in QEMU.",
+      "exists": true,
+      "kind": "shell_script",
+      "lines": 89,
+      "next_action": "Run it end-to-end when another kernel-validation cycle is needed.",
+      "outstanding": "The consolidated script itself has not yet completed an end-to-end run after being updated.",
+      "path": "scripts/verify_media_fix.sh",
+      "sha256": "b305c4bb23075ea8ad76b7a91d36cf776194ab59a53402eea5a77efcc8ef838f",
+      "status": "TESTING",
+      "todo_markers": 0
+    },
+    {
       "bytes": 2388,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Compiles with cc -std=c11 -O2 -Wall -Wextra -Werror and differential output matches Rust.",
@@ -996,9 +1094,9 @@
       "todo_markers": 0
     }
   ],
-  "generated_at": "2026-12-04T12:13:17.692949+00:00",
+  "generated_at": "2026-12-04T12:46:28.792309+00:00",
   "git_branch": "devin/1796383883-completion-implementation",
-  "git_head": "dc7cb64f4efc1520db5ffb194bf657b78e678092",
+  "git_head": "313ba333378460c39ae83d3471a696283696d874",
   "input_validation": {
     "data/actionable_syzbot_candidates.json": "json-ok",
     "data/bug_inventory.jsonl.gz": "gzip-jsonl-ok",
@@ -1144,11 +1242,11 @@
       "status": "TESTING"
     },
     {
-      "evidence": "13 seed candidates identified",
-      "next_action": "Reproduction, applicability, root cause, fixes, regression tests",
-      "outstanding": "Reproduction, applicability, root cause, fixes, regression tests",
+      "evidence": "em28xx candidate root-caused and targeted positive/negative-control validated; 13 seed candidates identified",
+      "next_action": "Exact syzbot nth=22 reproduction inconclusive; ntfs/utf8 root causes, broader applicability analysis, fixes and regression tests remain",
+      "outstanding": "Exact syzbot nth=22 reproduction inconclusive; ntfs/utf8 root causes, broader applicability analysis, fixes and regression tests remain",
       "requirement": "Syzbot reproduction/remediation",
-      "status": "NOT_STARTED"
+      "status": "IN_PROGRESS"
     },
     {
       "evidence": "Rust clippy host checks only",

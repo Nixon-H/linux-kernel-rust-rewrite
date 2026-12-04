@@ -13,7 +13,9 @@ if [ ! -x "$CACHE/llvm-rust/bin/rustc" ]; then
     exit 2
 fi
 
-"$ROOT/scripts/apply_kernel_fixes.sh" "$KSRC"
+if [ "${SKIP_KERNEL_FIXES:-0}" != 1 ]; then
+    "$ROOT/scripts/apply_kernel_fixes.sh" "$KSRC"
+fi
 "$ROOT/scripts/integrate_kernel_rust.sh" "$KSRC" "$KOUT"
 
 export PATH="$CACHE/llvm-rust/bin:$CACHE/bindgen/bin:$CACHE/local-tools/usr/bin:$PATH"
@@ -45,5 +47,23 @@ fi
     --disable SYSTEM_REVOCATION_LIST \
     --set-str SYSTEM_TRUSTED_KEYS "" \
     --set-str SYSTEM_REVOCATION_KEYS ""
+if [ "${REPRO_CONFIG:-0}" = 1 ]; then
+    "$KSRC/scripts/config" --file "$KOUT/.config" \
+        --enable DEBUG_FS \
+        --enable CONFIGFS_FS \
+        --enable FAULT_INJECTION \
+        --enable FAILSLAB \
+        --enable FAULT_INJECTION_DEBUG_FS \
+        --enable USB_GADGET \
+        --enable USB_RAW_GADGET \
+        --enable USB_DUMMY_HCD \
+        --enable USB_CONFIGFS \
+        --enable MEDIA_SUPPORT \
+        --enable MEDIA_CONTROLLER \
+        --enable MEDIA_USB_SUPPORT \
+        --enable VIDEO_DEV \
+        --enable VIDEO_EM28XX \
+        --enable VIDEO_EM28XX_V4L2
+fi
 make -C "$KSRC" O="$KOUT" LLVM=1 olddefconfig
 make -C "$KSRC" O="$KOUT" LLVM=1 -j"$JOBS" bzImage

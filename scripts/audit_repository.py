@@ -203,6 +203,42 @@ ANNOTATIONS = {
         "outstanding": "Covers host-side Rust/tooling only; no kernel build, QEMU, fuzzing, or benchmark validation.",
         "next_action": "Add kernel integration jobs after reproducible free toolchain setup exists.",
     },
+    "data/defect_dispositions.json": {
+        "status": "IN_PROGRESS",
+        "evidence": "Tracks three reproducer-backed candidates; em28xx has a root cause, project patch, targeted positive/negative-control evidence, and an honest exact-reproduction caveat.",
+        "outstanding": "ntfs and utf8 remain root-cause-not-established; broader syzbot enrichment and applicability analysis remain.",
+        "next_action": "Triage the next reproducer-backed candidates and keep dispositions evidence-backed.",
+    },
+    "data/validation/em28xx/unpatched-positive-control.txt": {
+        "status": "VERIFIED",
+        "evidence": "Records rc=10, qemu_exit=124, forced media allocation failure, and an oops in __media_device_register with the fix reverted.",
+        "outstanding": "This is a targeted deterministic fault-injection control, not proof that the exact syzbot nth=22 reproducer reproduces in this environment.",
+        "next_action": "Preserve alongside patched-control evidence and rerun through scripts/verify_media_fix.sh after kernel changes.",
+    },
+    "data/validation/em28xx/patched-negative-control.txt": {
+        "status": "VERIFIED",
+        "evidence": "Records rc=0 and no oops across repeated em28xx probe cycles with the same forced allocation failure and the fix applied.",
+        "outstanding": "Bounded 12-second QEMU run; not a complete stress or fuzzing result.",
+        "next_action": "Extend runtime and integrate into repeatable regression automation.",
+    },
+    "kernel-integration/fixes/0001-media-em28xx-null-media-device.patch": {
+        "status": "VERIFIED",
+        "evidence": "Targeted positive/negative-control QEMU validation passed: unpatched forced-failure kernel oopsed in __media_device_register; patched kernel survived identical fault injection.",
+        "outstanding": "Exact syzbot nth=22 reproduction remains inconclusive; upstream review/submission has not been performed.",
+        "next_action": "Improve exact reproducer fidelity or document it as environment-specific, then triage the next defect.",
+    },
+    "kernel-integration/test-fixtures/em28xx-force-media-allocation-failure.patch": {
+        "status": "VERIFIED",
+        "evidence": "Reverse dry-run matched the disposable kernel tree and produced the deterministic forced media-device allocation failure used in both control runs.",
+        "outstanding": "Test-only fixture; it must never be applied by normal kernel builds.",
+        "next_action": "Keep isolated under kernel-integration/test-fixtures and use only from verification scripts.",
+    },
+    "scripts/verify_media_fix.sh": {
+        "status": "TESTING",
+        "evidence": "Encodes the same patched/unpatched positive-control sequence that was manually validated in QEMU.",
+        "outstanding": "The consolidated script itself has not yet completed an end-to-end run after being updated.",
+        "next_action": "Run it end-to-end when another kernel-validation cycle is needed.",
+    },
     "data/syzbot_detail_seed.json": {
         "status": "IN_PROGRESS",
         "evidence": "Contains 30 successful detail responses and accurately records that collection was rate-limited/incomplete.",
@@ -212,8 +248,8 @@ ANNOTATIONS = {
     "data/actionable_syzbot_candidates.json": {
         "status": "IN_PROGRESS",
         "evidence": "Contains 13 reproducer-backed candidates derived from the 30-record detail seed.",
-        "outstanding": "Not globally representative; no candidate has been reproduced or root-caused.",
-        "next_action": "Reproduce high-priority candidates after kernel/QEMU infrastructure exists.",
+        "outstanding": "Not globally representative; one em28xx candidate is root-caused and targeted-control validated, while exact nth=22 syzbot reproduction remains inconclusive.",
+        "next_action": "Continue reproduction/root-cause work for ntfs and utf8 candidates and broaden detail enrichment.",
     },
 }
 
@@ -335,7 +371,7 @@ def requirement_rows() -> list[dict]:
         ("C interoperability", "IN_PROGRESS", "Differential host C/Rust CRC8 vectors match; Rust module now compiles inside kernel crate", "Kernel FFI boundary validation and C callers"),
         ("Reproducible kernel build with Rust support", "TESTING", "Linux 7.3.7 x86_64 bzImage built with CONFIG_RUST=y using pinned kernel.org LLVM/Rust and local free tooling", "Clean-cache reproducibility rehearsal and package hash pinning"),
         ("QEMU boot/integration testing", "TESTING", "Local QEMU boot reached initramfs and executed rust_crc8/rust_crc16 KUnit suites, each pass:3 fail:0", "Broader boot matrix, structured parsing, regression automation"),
-        ("Syzbot reproduction/remediation", "NOT_STARTED", "13 seed candidates identified", "Reproduction, applicability, root cause, fixes, regression tests"),
+        ("Syzbot reproduction/remediation", "IN_PROGRESS", "em28xx candidate root-caused and targeted positive/negative-control validated; 13 seed candidates identified", "Exact syzbot nth=22 reproduction inconclusive; ntfs/utf8 root causes, broader applicability analysis, fixes and regression tests remain"),
         ("Static analysis/sanitizers/fuzzing", "NOT_STARTED", "Rust clippy host checks only", "Kernel sanitizer/fuzzer infrastructure"),
         ("Performance benchmarking", "NOT_STARTED", "Benchmark policy documented only", "Baseline and comparative measurements"),
         ("ABI/userspace compatibility validation", "NOT_STARTED", "Compatibility matrix framework only", "Evidence"),

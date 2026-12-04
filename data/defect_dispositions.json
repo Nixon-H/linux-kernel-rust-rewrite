@@ -1,0 +1,83 @@
+{
+  "generated_at": "2026-12-04T12:55:00Z",
+  "schema_version": 1,
+  "inventory_relations": {
+    "historical_inventory": "data/bug_inventory.jsonl.gz",
+    "outstanding_seed": "data/actionable_syzbot_candidates.json",
+    "new_defects": []
+  },
+  "records": [
+    {
+      "id": "syzbot-8769efb8c3d52870334c",
+      "title": "general protection fault in __media_device_register",
+      "source": "syzbot",
+      "url": "https://syzkaller.appspot.com/bug?extid=8769efb8c3d52870334c",
+      "category": "null_dereference",
+      "artifacts": {
+        "crash_report": "data/reproducibility/media_device_register/crash.txt",
+        "c_reproducer": "data/reproducibility/media_device_register/repro.c",
+        "syz_reproducer": "data/reproducibility/media_device_register/repro.syz",
+        "kernel_config": "data/reproducibility/media_device_register/kernel.config"
+      },
+      "affected_baseline_assessment": "applicable-code-path-present-in-linux-7.3.7",
+      "root_cause": "em28xx_media_device_init() may fail to allocate dev->media_dev; probe continues because media-controller support is optional, but media_device_register(dev->media_dev) is then called unconditionally. failslab fault injection can therefore pass NULL into __media_device_register().",
+      "upstream_status_observed": "torvalds/linux master fetched on 2026-12-04 still contained the unconditional registration pattern",
+      "project_disposition": "fix-implemented-targeted-regression-verified-exact-syzbot-reproduction-inconclusive",
+      "fix_patch": "kernel-integration/fixes/0001-media-em28xx-null-media-device.patch",
+      "regression_validation": {
+        "status": "targeted_fault_injection_verified",
+        "positive_control": {
+          "status": "passed",
+          "evidence": "data/validation/em28xx/unpatched-positive-control.txt",
+          "result": "unpatched kernel with deterministic allocation-failure fixture crashed in __media_device_register; runner rc=10"
+        },
+        "patched_negative_control": {
+          "status": "passed",
+          "evidence": "data/validation/em28xx/patched-negative-control.txt",
+          "result": "patched kernel completed three em28xx probe cycles under the same forced allocation failure without an oops; runner rc=0"
+        },
+        "exact_syzbot_nth22_reproduction": {
+          "status": "inconclusive",
+          "evidence": ".cache/qemu-media-repro.log diagnostic runs showed em28xx probe execution but no failure injection hit; the nth=22 allocation accounting did not match this Linux 7.3.7/QEMU/raw-gadget environment"
+        },
+        "runner": "scripts/verify_media_fix.sh",
+        "test_fixture": "kernel-integration/test-fixtures/em28xx-force-media-allocation-failure.patch"
+      }
+    },
+    {
+      "id": "syzbot-d7aeb9ab7b1cc022914e",
+      "title": "WARNING: proc registration bug in ntfs_put_super",
+      "source": "syzbot",
+      "url": "https://syzkaller.appspot.com/bug?extid=d7aeb9ab7b1cc022914e",
+      "category": "kernel_panic",
+      "artifacts": {
+        "crash_report": "data/reproducibility/ntfs_put_super/crash.txt",
+        "c_reproducer": "data/reproducibility/ntfs_put_super/repro.c",
+        "kernel_config": "data/reproducibility/ntfs_put_super/kernel.config"
+      },
+      "affected_baseline_assessment": "not-established",
+      "project_disposition": "artifacts-collected-root-cause-not-established",
+      "regression_validation": {
+        "status": "not_started"
+      }
+    },
+    {
+      "id": "syzbot-68178aa1e39c8606392e",
+      "title": "general protection fault in utf8nlookup (2)",
+      "source": "syzbot",
+      "url": "https://syzkaller.appspot.com/bug?extid=68178aa1e39c8606392e",
+      "category": "null_dereference",
+      "artifacts": {
+        "crash_report": "data/reproducibility/utf8nlookup/crash.txt",
+        "c_reproducer": "data/reproducibility/utf8nlookup/repro.c",
+        "syz_reproducer": "data/reproducibility/utf8nlookup/repro.syz",
+        "kernel_config": "data/reproducibility/utf8nlookup/kernel.config"
+      },
+      "affected_baseline_assessment": "not-established",
+      "project_disposition": "artifacts-collected-root-cause-not-established",
+      "regression_validation": {
+        "status": "not_started"
+      }
+    }
+  ]
+}

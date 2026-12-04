@@ -46,6 +46,7 @@ set -e
 
 printf 'qemu_exit=%s\n' "$rc"
 if grep -q INITRAMFS_ALIVE "$LOG" && grep -q INITRAMFS_TESTS_COMPLETE "$LOG"; then
+    python3 "$ROOT/scripts/parse_kunit.py" "$LOG" --json-out "$CACHE/kunit-results.json"
     echo "qemu_boot=pass"
 else
     echo "qemu_boot=fail"

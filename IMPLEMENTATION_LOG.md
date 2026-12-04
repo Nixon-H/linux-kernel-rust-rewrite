@@ -40,3 +40,12 @@ This checkpoint validates the CRC8 integration pattern in the target environment
 - Rebuilt Linux 7.3.7 successfully with both Rust CRC modules.
 - QEMU verification evidence: `rust_crc8: pass:3 fail:0 skip:0 total:3` and `rust_crc16: pass:3 fail:0 skip:0 total:3`; initramfs boot markers passed and QEMU exited 0.
 - Downloaded reproducer/config/crash artifacts for the top three syzbot candidates into `data/reproducibility/` for analysis and reproduction work.
+
+## 2026-12-04 — targeted em28xx fault-injection validation
+
+- Implemented `kernel-integration/fixes/0001-media-em28xx-null-media-device.patch`, guarding optional `media_device_register()` behind a non-NULL `dev->media_dev`.
+- Added a test-only deterministic allocation-failure fixture in `kernel-integration/test-fixtures/em28xx-force-media-allocation-failure.patch`; it is never applied by normal builds.
+- Corrected `scripts/build_kernel.sh` so positive-control builds can skip project fixes with `SKIP_KERNEL_FIXES=1`; earlier control attempts were invalid because the build script silently reapplied fixes.
+- Positive control evidence: unpatched forced-failure kernel produced an oops in `__media_device_register` from `em28xx_usb_probe`; runner result `rc=10` (`data/validation/em28xx/unpatched-positive-control.txt`).
+- Negative control evidence: patched forced-failure kernel completed repeated em28xx probe cycles without an oops; runner result `rc=0` (`data/validation/em28xx/patched-negative-control.txt`).
+- Exact syzbot `nth=22` reproduction remains inconclusive in this environment and is not claimed as reproduced.
