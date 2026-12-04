@@ -2,11 +2,11 @@
 
 ## Current verified scope
 
-Only six CRC leaf-library files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is extremely small relative to the full kernel.
+Only six CRC leaf-library files and four math leaf-library files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is extremely small relative to the full kernel.
 
 ## Not yet complete
 
-- 65,934 upstream C/header/assembly implementation files still have no project Rust implementation.
+- 65,930 upstream C/header/assembly implementation files still have no project Rust implementation.
 - No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated.
 - CRC verification is limited to x86-64 and a tiny configuration; other architectures, broad distro configurations, and production workloads remain untested.
 - Direct out-of-module consumers of the inline `crc_ccitt_byte`/`crc_itu_t_byte` table helpers have not been separately runtime-tested, although the data exports and table contents are verified.
@@ -22,8 +22,8 @@ Only six CRC leaf-library files have verified Rust replacements, and only within
 
 ## Exact next actions
 
-1. Commit the verified six-file CRC leaf checkpoint.
-2. Choose the next leaf-library migration slice with low coupling and strong in-kernel tests; candidates must be evaluated rather than mechanically transliterated.
+1. Commit the verified ten-file CRC/math leaf checkpoint.
+2. Benchmark the math helpers or document why arithmetic microbenchmarks are not yet meaningful in the current harness.
 3. Add direct module-consumer tests for exported CRC table inline helpers if feasible.
 4. Improve benchmark methodology with controlled repeated built-in vs module comparisons.
 5. Resume syzbot detail enrichment and reproduce the highest-priority candidates in `data/actionable_syzbot_candidates.json`.

@@ -52,3 +52,13 @@ No upstream kernel component is claimed migrated in this checkpoint.
 - QEMU/KUnit evidence: crc4_rust 3/3, crc7_rust 4/4, crc8_rust 4/4, crc16_rust 4/4, crc_ccitt_rust 3/3, crc_itu_t_rust 3/3; complete C ABI CRC suite `pass:26 fail:0 skip:0 total:26` with benchmarks enabled.
 - Generated `0003-crc-module-exports-and-crc4-ccitt-itu-t.patch`; the three-patch series applies cleanly and reconstructs all 23 integration files byte-for-byte.
 - Updated the migration inventory: six files are verified within the recorded scope; 65,934 C/header/assembly implementation files remain `NOT_STARTED`.
+
+## 2026-12-04 — math leaf migration
+
+- Implemented `lib/math/gcd.c`, `lib/math/lcm.c`, `lib/math/int_pow.c`, and `lib/math/int_sqrt.c` in Rust with safe arithmetic cores and C ABI compatibility.
+- Preserved exported symbols through metadata-only shims; `gcd_export.c` also preserves `efficient_ffs_key` because architecture code references it.
+- Corrected an initial FFI integration failure by using `usize` for C `unsigned long` and `unsafe extern "C"` as required by Rust-for-Linux `#[export]` type checking.
+- Built the kernel successfully with `RUSTC lib/math/gcd_rust.o`, `lcm_rust.o`, `int_pow_rust.o`, and `int_sqrt_rust.o`.
+- KVM-backed QEMU/KUnit: embedded Rust suites passed gcd 3/3, lcm 2/2, int_pow 2/2, int_sqrt 2/2; existing upstream C KUnit suites passed math-gcd 11/11, math-int_pow 9/9, and math-int_sqrt 21/21 against the Rust implementations.
+- Generated `0004-math-leaf-rust.patch`; the four-patch series applies cleanly and reconstructs all 37 integration files byte-for-byte.
+- Updated the migration inventory: ten files are verified within narrow recorded scope; 65,930 C/header/assembly implementation files remain `NOT_STARTED`.

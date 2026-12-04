@@ -1,0 +1,545 @@
+Linux version 7.3.7 (nixon@nixon) (Debian clang version 19.1.7 (3+b1), Debian LLD 19.1.7) #12 PREEMPT Fri Dec  4 18:59:59 IST 2026
+Command line: console=ttyS0 earlycon=uart8250,io,0x3f8
+x86/CPU: Model not found in latest microcode list
+BIOS-provided physical RAM map:
+BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff]  System RAM
+BIOS-e820: [mem 0x000000000009fc00-0x000000000009ffff]  device reserved
+BIOS-e820: [gap 0x00000000000a0000-0x00000000000effff]
+BIOS-e820: [mem 0x00000000000f0000-0x00000000000fffff]  device reserved
+BIOS-e820: [mem 0x0000000000100000-0x000000000ffdffff]  System RAM
+BIOS-e820: [mem 0x000000000ffe0000-0x000000000fffffff]  device reserved
+BIOS-e820: [gap 0x0000000010000000-0x00000000feffbfff]
+BIOS-e820: [mem 0x00000000feffc000-0x00000000feffffff]  device reserved
+BIOS-e820: [gap 0x00000000ff000000-0x00000000fffbffff]
+BIOS-e820: [mem 0x00000000fffc0000-0x00000000ffffffff]  device reserved
+earlycon: uart8250 I/O:0x3f8 (options '')
+printk: legacy bootconsole [uart8250] enabled
+NX (Execute Disable) protection: active
+APIC: Static calls initialized
+tsc: Fast TSC calibration using PIT
+tsc: Detected 2612.096 MHz processor
+last_pfn = 0xffe0 max_arch_pfn = 0x400000000
+x86/PAT: PAT support disabled because CONFIG_X86_PAT is disabled in the kernel.
+x86/PAT: Configuration [0-7]: WB  WT  UC- UC  WB  WT  UC- UC  
+found SMP MP-table at [mem 0x000f5480-0x000f548f]
+RAMDISK: [mem 0x0fe63000-0x0ffdffff]
+Intel MultiProcessor Specification v1.4
+MPTABLE: OEM ID: BOCHSCPU
+MPTABLE: Product ID: 0.1         
+MPTABLE: APIC at: 0xFEE00000
+Intel MultiProcessor Specification v1.4
+MPTABLE: OEM ID: BOCHSCPU
+MPTABLE: Product ID: 0.1         
+MPTABLE: APIC at: 0xFEE00000
+Processor #0 (Bootup-CPU)
+IOAPIC[0]: apic_id 0, version 17, address 0xfec00000, GSI 0-23
+Processors: 1
+CPU topo: Max. logical packages:   1
+CPU topo: Max. logical nodes:      1
+CPU topo: Num. nodes per package:  1
+CPU topo: Max. logical dies:       1
+CPU topo: Max. dies per package:   1
+CPU topo: Max. threads per core:   1
+CPU topo: Num. cores per package:     1
+CPU topo: Num. threads per package:   1
+CPU topo: Allowing 1 present CPUs plus 0 hotplug CPUs
+[gap 0x10000000-0xfeffbfff] available for PCI devices
+clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645519600211568 ns
+Zone ranges:
+  DMA32    [mem 0x0000000000001000-0x000000000ffdffff]
+  Normal   empty
+Movable zone start for each node
+Early memory node ranges
+  node   0: [mem 0x0000000000001000-0x000000000009efff]
+  node   0: [mem 0x0000000000100000-0x000000000ffdffff]
+Initmem setup node 0 [mem 0x0000000000001000-0x000000000ffdffff]
+On node 0, zone DMA32: 1 pages in unavailable ranges
+On node 0, zone DMA32: 97 pages in unavailable ranges
+On node 0, zone DMA32: 32 pages in unavailable ranges
+Kernel command line: console=ttyS0 earlycon=uart8250,io,0x3f8
+printk: log buffer data + meta data: 131072 + 458752 = 589824 bytes
+Dentry cache hash table entries: 32768 (order: 6, 262144 bytes, linear)
+Inode-cache hash table entries: 16384 (order: 5, 131072 bytes, linear)
+Built 1 zonelists, mobility grouping on.  Total pages: 65406
+mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+SLUB: HWalign=64, Order=0-1, MinObjects=0, CPUs=1, Nodes=1
+NR_IRQS: 4352, nr_irqs: 48, preallocated irqs: 16
+clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645041785100000 ns
+Console: colour VGA+ 80x25
+printk: console [ttyS0] enabled
+printk: console [ttyS0] enabled
+printk: legacy bootconsole [uart8250] disabled
+printk: legacy bootconsole [uart8250] disabled
+APIC: Switch to symmetric I/O mode setup
+..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x25a6dec4314, max_idle_ns: 440795249365 ns
+Calibrating delay loop (skipped), value calculated using timer frequency.. 5224.19 BogoMIPS (lpj=10448384)
+Last level iTLB entries: 4KB 0, 2MB 0, 4MB 0
+Last level dTLB entries: 4KB 0, 2MB 0, 4MB 0, 1GB 0
+CPU: Intel QEMU Virtual CPU version 2.5+ (family: 0xf, model: 0x6b, stepping: 0x1)
+mitigations: Enabled attack vectors: SMT mitigations: off
+Speculative Store Bypass: Vulnerable
+Spectre V2 : Vulnerable
+ITS: Vulnerable
+MDS: Vulnerable
+Spectre V1 : Vulnerable: __user pointer sanitization and usercopy barriers only; no swapgs barriers
+x86/fpu: x87 FPU will use FXSAVE
+pid_max: default: 32768 minimum: 301
+Mount-cache hash table entries: 512 (order: 0, 4096 bytes, linear)
+Mountpoint-cache hash table entries: 512 (order: 0, 4096 bytes, linear)
+VFS: Finished mounting rootfs on nullfs
+Performance Events: unsupported Netburst CPU model 107 no PMU driver, software events only.
+signal: max sigframe size: 1040
+Memory: 248484K/261624K available (2009K kernel code, 756K rwdata, 828K rodata, 604K init, 220K bss, 12424K reserved, 0K cma-reserved)
+clocksource: Switched to clocksource tsc-early
+platform rtc_cmos: registered fallback platform RTC device
+Unpacking initramfs...
+workingset: timestamp_bits=62 (anon: 57) max_order=16 bucket_order=0 (anon: 0)
+Serial: 8250/16550 driver, 4 ports, IRQ sharing disabled
+serial8250: ttyS0 I/O:0x3f8 (irq = 4, base_baud = 115200) is a 16550A
+serio: i8042 KBD port at 0x60,0x64 irq 1
+serio: i8042 AUX port at 0x60,0x64 irq 12
+sched_clock: Marking stable (274121692, 10281294)->(285080421, -677435)
+input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input0
+KTAP version 1
+1..9
+    KTAP version 1
+    # Subtest: rust_kernel_fmt
+    # speed: normal
+    1..1
+    # test_ptr_formatting.speed: normal
+    ok 1 test_ptr_formatting
+ok 1 rust_kernel_fmt
+    KTAP version 1
+    # Subtest: rust_spinlock_irq_condvar
+    # speed: normal
+    1..1
+    # spinlock_irq_condvar.speed: normal
+    ok 1 spinlock_irq_condvar
+ok 2 rust_spinlock_irq_condvar
+    KTAP version 1
+    # Subtest: gcd_rust
+    # speed: normal
+    1..3
+    # matches_linux_reference_vectors.speed: normal
+    ok 1 matches_linux_reference_vectors
+    # handles_zero_and_identity_cases.speed: normal
+    ok 2 handles_zero_and_identity_cases
+    # handles_large_values.speed: normal
+    ok 3 handles_large_values
+# gcd_rust: pass:3 fail:0 skip:0 total:3
+# Totals: pass:3 fail:0 skip:0 total:3
+ok 3 gcd_rust
+    KTAP version 1
+    # Subtest: lcm_rust
+    # speed: normal
+    1..2
+    # matches_reference_vectors.speed: normal
+    ok 1 matches_reference_vectors
+    # handles_zero_cases.speed: normal
+    ok 2 handles_zero_cases
+# lcm_rust: pass:2 fail:0 skip:0 total:2
+# Totals: pass:2 fail:0 skip:0 total:2
+ok 4 lcm_rust
+    KTAP version 1
+    # Subtest: int_pow_rust
+    # speed: normal
+    1..2
+    # matches_linux_reference_vectors.speed: normal
+    ok 1 matches_linux_reference_vectors
+    # overflow_is_wrapping_like_c.speed: normal
+    ok 2 overflow_is_wrapping_like_c
+# int_pow_rust: pass:2 fail:0 skip:0 total:2
+# Totals: pass:2 fail:0 skip:0 total:2
+ok 5 int_pow_rust
+    KTAP version 1
+    # Subtest: int_sqrt_rust
+    # speed: normal
+    1..2
+    # matches_linux_reference_vectors.speed: normal
+    ok 1 matches_linux_reference_vectors
+    # handles_64_bit_max_on_64_bit_long.speed: normal
+    ok 2 handles_64_bit_max_on_64_bit_long
+# int_sqrt_rust: pass:2 fail:0 skip:0 total:2
+# Totals: pass:2 fail:0 skip:0 total:2
+ok 6 int_sqrt_rust
+    KTAP version 1
+    # Subtest: math-gcd
+    # module: gcd_kunit
+    1..1
+        KTAP version 1
+        # Subtest: gcd_test
+        ok 1 GCD of 48 and 18
+        ok 2 GCD of 18 and 48
+        ok 3 GCD of 56 and 98
+        ok 4 Coprime numbers
+        ok 5 Coprime numbers
+        ok 6 GCD of 270 and 192
+        ok 7 GCD with zero
+        ok 8 GCD with zero reversed
+        ok 9 GCD of identical numbers
+        ok 10 GCD of max ulong and 1
+        ok 11 GCD of max ulong values
+    # gcd_test: pass:11 fail:0 skip:0 total:11
+    ok 1 gcd_test
+# Totals: pass:11 fail:0 skip:0 total:11
+ok 7 math-gcd
+    KTAP version 1
+    # Subtest: math-int_pow
+    # module: int_pow_kunit
+    1..1
+        KTAP version 1
+        # Subtest: int_pow_test
+        ok 1 Power of zero
+        ok 2 Power of one
+        ok 3 Base zero
+        ok 4 Base one
+        ok 5 Two squared
+        ok 6 Two cubed
+        ok 7 Five raised to the fifth power
+        ok 8 Max base
+        ok 9 Large result
+    # int_pow_test: pass:9 fail:0 skip:0 total:9
+    ok 1 int_pow_test
+# Totals: pass:9 fail:0 skip:0 total:9
+ok 8 math-int_pow
+    KTAP version 1
+    # Subtest: math-int_sqrt
+    # module: int_sqrt_kunit
+    1..1
+        KTAP version 1
+        # Subtest: int_sqrt_test
+        ok 1 edge case: square root of 0
+        ok 2 perfect square: square root of 1
+        ok 3 non-perfect square: square root of 2
+        ok 4 non-perfect square: square root of 3
+        ok 5 perfect square: square root of 4
+        ok 6 non-perfect square: square root of 5
+        ok 7 non-perfect square: square root of 6
+        ok 8 non-perfect square: square root of 7
+        ok 9 non-perfect square: square root of 8
+        ok 10 perfect square: square root of 9
+        ok 11 non-perfect square: square root of 15 (N-1 from 16)
+        ok 12 perfect square: square root of 16
+        ok 13 non-perfect square: square root of 17 (N+1 from 16)
+        ok 14 non-perfect square: square root of 80 (N-1 from 81)
+        ok 15 perfect square: square root of 81
+        ok 16 non-perfect square: square root of 82 (N+1 from 81)
+        ok 17 non-perfect square: square root of 255 (N-1 from 256)
+        ok 18 perfect square: square root of 256
+        ok 19 non-perfect square: square root of 257 (N+1 from 256)
+        ok 20 large input: square root of 2147483648
+        ok 21 edge case: ULONG_MAX for 32-bit
+    # int_sqrt_test: pass:21 fail:0 skip:0 total:21
+    ok 1 int_sqrt_test
+# Totals: pass:21 fail:0 skip:0 total:21
+ok 9 math-int_sqrt
+Freeing initrd memory: 1524K
+INITRAMFS_START
+Freeing unused kernel image (initmem) memory: 604K
+Write protecting the kernel read-only data: 4096k
+Freeing unused kernel image (text/rodata gap) memory: 36K
+Freeing unused kernel image (rodata/data gap) memory: 1220K
+Run /init as init process
+MODULE_LOAD_OK crc4
+MODULE_LOAD_OK crc7KTAP version 1
+1..1
+    KTAP version 1
+    # Subtest: crc4_rust
+    # speed: normal
+    1..3
+    # matches_linux_reference_vectors.speed: normal
+    ok 1 matches_linux_reference_vectors
+    # invalid_inputs_are_deterministic.speed: normal
+    ok 2 invalid_inputs_are_deterministic
+    # bits_above_request_are_ignored.speed: normal
+    ok 3 bits_above_request_are_ignored
+# crc4_rust: pass:3 fail:0 skip:0 total:3
+# Totals: pass:3 fail:0 skip:0 total:3
+ok 1 crc4_rust
+KTAP version 1
+1..1
+    KTAP version 1
+    # Subtest: crc7_rust
+    # speed: normal
+    1..4
+    # table_matches_linux_reference_entries.speed: normal
+    ok 1 table_matches_linux_reference_entries
+    # matches_reference_vectors.speed: normal
+    ok 2 matches_reference_vectors
+    # crc_is_incremental.speed: normal
+    ok 3 crc_is_incremental
+    # ffi_accepts_null_data_for_zero_length.speed: normal
+    ok 4 ffi_accepts_null_data_for_zero_length
+# crc7_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 1 crc7_rust
+
+MODULE_LOAD_OK crc8
+KTAP version 1
+1..1
+    KTAP version 1
+    # Subtest: crc8_rust
+    # speed: normal
+    1..4
+    # msb_matches_linux_reference_vectors.speed: normal
+    ok 1 msb_matches_linux_reference_vectors
+    # lsb_matches_linux_reference_vectors.speed: normal
+    ok 2 lsb_matches_linux_reference_vectors
+    # crc_is_incremental.speed: normal
+    ok 3 crc_is_incremental
+    # ffi_accepts_null_data_for_zero_length.speed: normal
+    ok 4 ffi_accepts_null_data_for_zero_length
+# crc8_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 1 crc8_rust
+KTAP version 1
+1..1
+    KTAP version 1
+    # Subtest: crc16_rust
+    # speed: normal
+    1..4
+    # table_matches_linux_reference_entries.speed: normal
+    ok 1 table_matches_linux_reference_entries
+    # matches_reference_vectors.speed: normal
+    ok 2 matches_reference_vectors
+    # crc_is_incremental.speed: normal
+    ok 3 crc_is_incremental
+    # ffi_accepts_null_data_for_zero_length.speed: normal
+    ok 4 ffi_accepts_null_data_for_zero_length
+# crc16_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 1 crc16_rust
+MODULE_LOAD_OK crc16
+MODULE_LOAD_OK crc-ccitt
+KTAP version 1
+1..1
+    KTAP version 1
+    # Subtest: crc_ccitt_rust
+    # speed: normal
+    1..3
+    # table_matches_linux_reference_entries.speed: normal
+    ok 1 table_matches_linux_reference_entries
+    # matches_reference_vectors.speed: normal
+    ok 2 matches_reference_vectors
+    # crc_is_incremental.speed: normal
+    ok 3 crc_is_incremental
+# crc_ccitt_rust: pass:3 fail:0 skip:0 total:3
+# Totals: pass:3 fail:0 skip:0 total:3
+ok 1 crc_ccitt_rust
+KTAP version 1
+1..1
+    KTAP version 1
+    # Subtest: crc_itu_t_rust
+    # speed: normal
+    1..3
+    # table_matches_linux_reference_entries.speed: normal
+    ok 1 table_matches_linux_reference_entries
+    # matches_reference_vectors.speed: normal
+    ok 2 matches_reference_vectors
+    # crc_is_incremental.speed: normal
+    ok 3 crc_is_incremental
+# crc_itu_t_rust: pass:3 fail:0 skip:0 total:3
+# Totals: pass:3 fail:0 skip:0 total:3
+ok 1 crc_itu_t_rust
+MODULE_LOAD_OK crc-itu-t
+MODULE_LOAD_OK crc-t10dif
+MODULE_LOAD_OK crc64
+KTAP version 1
+1..1
+    KTAP version 1
+    # Subtest: crc
+    # module: crc_kunit
+    1..26
+    ok 1 crc8_msb_test
+    # crc8_msb_benchmark: len=1: 409 MB/s
+    # crc8_msb_benchmark: len=16: 588 MB/s
+    # crc8_msb_benchmark: len=64: 580 MB/s
+    # crc8_msb_benchmark: len=127: 587 MB/s
+    # crc8_msb_benchmark: len=128: 576 MB/s
+    # crc8_msb_benchmark: len=200: 595 MB/s
+    # crc8_msb_benchmark: len=256: 604 MB/s
+    # crc8_msb_benchmark: len=511: 592 MB/s
+    # crc8_msb_benchmark: len=512: 594 MB/s
+input: ImExPS/2 Generic Explorer Mouse as /devices/platform/i8042/serio1/input/input2
+    # crc8_msb_benchmark: len=1024: 588 MB/s
+    # crc8_msb_benchmark: len=3173: 591 MB/s
+    # crc8_msb_benchmark: len=4096: 595 MB/s
+    # crc8_msb_benchmark: len=16384: 597 MB/s
+    ok 2 crc8_msb_benchmark
+    ok 3 crc8_lsb_test
+    # crc8_lsb_benchmark: len=1: 440 MB/s
+    # crc8_lsb_benchmark: len=16: 559 MB/s
+    # crc8_lsb_benchmark: len=64: 574 MB/s
+    # crc8_lsb_benchmark: len=127: 588 MB/s
+    # crc8_lsb_benchmark: len=128: 572 MB/s
+    # crc8_lsb_benchmark: len=200: 578 MB/s
+    # crc8_lsb_benchmark: len=256: 587 MB/s
+    # crc8_lsb_benchmark: len=511: 592 MB/s
+    # crc8_lsb_benchmark: len=512: 592 MB/s
+    # crc8_lsb_benchmark: len=1024: 585 MB/s
+    # crc8_lsb_benchmark: len=3173: 590 MB/s
+    # crc8_lsb_benchmark: len=4096: 587 MB/s
+    # crc8_lsb_benchmark: len=16384: 580 MB/s
+    ok 4 crc8_lsb_benchmark
+clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x25a6dec4314, max_idle_ns: 440795249365 ns
+clocksource: Switched to clocksource tsc
+    ok 5 crc7_be_test
+    # crc7_be_benchmark: len=1: 393 MB/s
+    # crc7_be_benchmark: len=16: 569 MB/s
+    # crc7_be_benchmark: len=64: 599 MB/s
+    # crc7_be_benchmark: len=127: 586 MB/s
+    # crc7_be_benchmark: len=128: 594 MB/s
+    # crc7_be_benchmark: len=200: 599 MB/s
+    # crc7_be_benchmark: len=256: 589 MB/s
+    # crc7_be_benchmark: len=511: 575 MB/s
+    # crc7_be_benchmark: len=512: 588 MB/s
+    # crc7_be_benchmark: len=1024: 590 MB/s
+    # crc7_be_benchmark: len=3173: 587 MB/s
+    # crc7_be_benchmark: len=4096: 597 MB/s
+    # crc7_be_benchmark: len=16384: 589 MB/s
+    ok 6 crc7_be_benchmark
+    ok 7 crc16_test
+    # crc16_benchmark: len=1: 357 MB/s
+    # crc16_benchmark: len=16: 461 MB/s
+    # crc16_benchmark: len=64: 465 MB/s
+    # crc16_benchmark: len=127: 458 MB/s
+    # crc16_benchmark: len=128: 455 MB/s
+    # crc16_benchmark: len=200: 454 MB/s
+    # crc16_benchmark: len=256: 448 MB/s
+    # crc16_benchmark: len=511: 458 MB/s
+    # crc16_benchmark: len=512: 447 MB/s
+    # crc16_benchmark: len=1024: 436 MB/s
+    # crc16_benchmark: len=3173: 445 MB/s
+    # crc16_benchmark: len=4096: 436 MB/s
+    # crc16_benchmark: len=16384: 421 MB/s
+    ok 8 crc16_benchmark
+    ok 9 crc_ccitt_test
+    # crc_ccitt_benchmark: len=1: 389 MB/s
+    # crc_ccitt_benchmark: len=16: 459 MB/s
+    # crc_ccitt_benchmark: len=64: 477 MB/s
+    # crc_ccitt_benchmark: len=127: 479 MB/s
+    # crc_ccitt_benchmark: len=128: 471 MB/s
+    # crc_ccitt_benchmark: len=200: 481 MB/s
+    # crc_ccitt_benchmark: len=256: 484 MB/s
+    # crc_ccitt_benchmark: len=511: 486 MB/s
+    # crc_ccitt_benchmark: len=512: 488 MB/s
+    # crc_ccitt_benchmark: len=1024: 491 MB/s
+    # crc_ccitt_benchmark: len=3173: 487 MB/s
+    # crc_ccitt_benchmark: len=4096: 486 MB/s
+    # crc_ccitt_benchmark: len=16384: 484 MB/s
+    ok 10 crc_ccitt_benchmark
+    ok 11 crc_itu_t_test
+    # crc_itu_t_benchmark: len=1: 380 MB/s
+    # crc_itu_t_benchmark: len=16: 448 MB/s
+    # crc_itu_t_benchmark: len=64: 463 MB/s
+    # crc_itu_t_benchmark: len=127: 457 MB/s
+    # crc_itu_t_benchmark: len=128: 451 MB/s
+    # crc_itu_t_benchmark: len=200: 462 MB/s
+    # crc_itu_t_benchmark: len=256: 455 MB/s
+    # crc_itu_t_benchmark: len=511: 454 MB/s
+    # crc_itu_t_benchmark: len=512: 457 MB/s
+    # crc_itu_t_benchmark: len=1024: 459 MB/s
+    # crc_itu_t_benchmark: len=3173: 461 MB/s
+    # crc_itu_t_benchmark: len=4096: 454 MB/s
+    # crc_itu_t_benchmark: len=16384: 459 MB/s
+    ok 12 crc_itu_t_benchmark
+    ok 13 crc4_reference_test
+    ok 14 crc4_boundary_test
+    ok 15 crc_t10dif_test
+    # crc_t10dif_benchmark: len=1: 374 MB/s
+    # crc_t10dif_benchmark: len=16: 441 MB/s
+    # crc_t10dif_benchmark: len=64: 449 MB/s
+    # crc_t10dif_benchmark: len=127: 448 MB/s
+    # crc_t10dif_benchmark: len=128: 451 MB/s
+    # crc_t10dif_benchmark: len=200: 444 MB/s
+    # crc_t10dif_benchmark: len=256: 451 MB/s
+    # crc_t10dif_benchmark: len=511: 449 MB/s
+    # crc_t10dif_benchmark: len=512: 435 MB/s
+    # crc_t10dif_benchmark: len=1024: 444 MB/s
+    # crc_t10dif_benchmark: len=3173: 445 MB/s
+    # crc_t10dif_benchmark: len=4096: 444 MB/s
+    # crc_t10dif_benchmark: len=16384: 453 MB/s
+    ok 16 crc_t10dif_benchmark
+    ok 17 crc32_le_test
+    # crc32_le_benchmark: len=1: 420 MB/s
+    # crc32_le_benchmark: len=16: 525 MB/s
+    # crc32_le_benchmark: len=64: 517 MB/s
+    # crc32_le_benchmark: len=127: 521 MB/s
+    # crc32_le_benchmark: len=128: 512 MB/s
+    # crc32_le_benchmark: len=200: 524 MB/s
+    # crc32_le_benchmark: len=256: 515 MB/s
+    # crc32_le_benchmark: len=511: 522 MB/s
+    # crc32_le_benchmark: len=512: 507 MB/s
+    # crc32_le_benchmark: len=1024: 512 MB/s
+    # crc32_le_benchmark: len=3173: 517 MB/s
+    # crc32_le_benchmark: len=4096: 515 MB/s
+    # crc32_le_benchmark: len=16384: 512 MB/s
+    ok 18 crc32_le_benchmark
+    ok 19 crc32_be_test
+    # crc32_be_benchmark: len=1: 421 MB/s
+    # crc32_be_benchmark: len=16: 479 MB/s
+    # crc32_be_benchmark: len=64: 487 MB/s
+    # crc32_be_benchmark: len=127: 497 MB/s
+    # crc32_be_benchmark: len=128: 490 MB/s
+    # crc32_be_benchmark: len=200: 503 MB/s
+    # crc32_be_benchmark: len=256: 499 MB/s
+    # crc32_be_benchmark: len=511: 501 MB/s
+    # crc32_be_benchmark: len=512: 497 MB/s
+    # crc32_be_benchmark: len=1024: 502 MB/s
+    # crc32_be_benchmark: len=3173: 495 MB/s
+    # crc32_be_benchmark: len=4096: 498 MB/s
+    # crc32_be_benchmark: len=16384: 504 MB/s
+    ok 20 crc32_be_benchmark
+    ok 21 crc32c_test
+    # crc32c_benchmark: len=1: 443 MB/s
+    # crc32c_benchmark: len=16: 503 MB/s
+    # crc32c_benchmark: len=64: 510 MB/s
+    # crc32c_benchmark: len=127: 507 MB/s
+    # crc32c_benchmark: len=128: 510 MB/s
+    # crc32c_benchmark: len=200: 518 MB/s
+    # crc32c_benchmark: len=256: 511 MB/s
+    # crc32c_benchmark: len=511: 520 MB/s
+    # crc32c_benchmark: len=512: 508 MB/s
+    # crc32c_benchmark: len=1024: 511 MB/s
+    # crc32c_benchmark: len=3173: 516 MB/s
+    # crc32c_benchmark: len=4096: 513 MB/s
+    # crc32c_benchmark: len=16384: 493 MB/s
+    ok 22 crc32c_benchmark
+    ok 23 crc64_be_test
+    # crc64_be_benchmark: len=1: 467 MB/s
+    # crc64_be_benchmark: len=16: 471 MB/s
+    # crc64_be_benchmark: len=64: 478 MB/s
+    # crc64_be_benchmark: len=127: 482 MB/s
+    # crc64_be_benchmark: len=128: 490 MB/s
+    # crc64_be_benchmark: len=200: 487 MB/s
+    # crc64_be_benchmark: len=256: 495 MB/s
+    # crc64_be_benchmark: len=511: 482 MB/s
+    # crc64_be_benchmark: len=512: 477 MB/s
+    # crc64_be_benchmark: len=1024: 470 MB/s
+    # crc64_be_benchmark: len=3173: 474 MB/s
+    # crc64_be_benchmark: len=4096: 481 MB/s
+    # crc64_be_benchmark: len=16384: 482 MB/s
+    ok 24 crc64_be_benchmark
+    ok 25 crc64_nvme_test
+    # crc64_nvme_benchmark: len=1: 363 MB/s
+    # crc64_nvme_benchmark: len=16: 554 MB/s
+    # crc64_nvme_benchmark: len=64: 568 MB/s
+    # crc64_nvme_benchmark: len=127: 589 MB/s
+    # crc64_nvme_benchmark: len=128: 590 MB/s
+    # crc64_nvme_benchmark: len=200: 586 MB/s
+    # crc64_nvme_benchmark: len=256: 566 MB/s
+    # crc64_nvme_benchmark: len=511: 581 MB/s
+    # crc64_nvme_benchmark: len=512: 571 MB/s
+    # crc64_nvme_benchmark: len=1024: 584 MB/s
+    # crc64_nvme_benchmark: len=3173: 583 MB/s
+    # crc64_nvme_benchmark: len=4096: 577 MB/s
+MODULE_LOAD_OK crc_kunit
+INITRAMFS_DONE
+    # crc64_nvme_benchmark: len=16384: 581 MB/s
+    ok 26 crc64_nvme_benchmark
+# crc: pass:26 fail:0 skip:0 total:26
+# Totals: pass:26 fail:0 skip:0 total:26
+ok 1 crc
+reboot: Power off not available: System halted instead
+qemu-system-x86_64: terminating on signal 15 from pid 506809 (timeout)

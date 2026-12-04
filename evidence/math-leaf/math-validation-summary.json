@@ -1,0 +1,56 @@
+{
+  "generated_at": "2026-12-04T13:32:28Z",
+  "scope": "x86-64 Linux 7.3.7 tiny KVM-backed QEMU kernel; Rust math helpers built into vmlinux",
+  "rust_kunit_totals": [
+    {
+      "suite": "gcd_rust",
+      "pass": 3,
+      "fail": 0
+    },
+    {
+      "suite": "lcm_rust",
+      "pass": 2,
+      "fail": 0
+    },
+    {
+      "suite": "int_pow_rust",
+      "pass": 2,
+      "fail": 0
+    },
+    {
+      "suite": "int_sqrt_rust",
+      "pass": 2,
+      "fail": 0
+    }
+  ],
+  "upstream_c_kunit_totals": [
+    {
+      "test": "gcd_test",
+      "pass": 11,
+      "fail": 0
+    },
+    {
+      "test": "int_pow_test",
+      "pass": 9,
+      "fail": 0
+    },
+    {
+      "test": "int_sqrt_test",
+      "pass": 21,
+      "fail": 0
+    }
+  ],
+  "exported_symbols": [
+    "gcd",
+    "int_pow",
+    "int_sqrt",
+    "lcm",
+    "lcm_not_zero"
+  ],
+  "limitations": [
+    "x86-64 only",
+    "tiny test configuration",
+    "no performance comparison yet",
+    "built-in rather than loadable-module implementations because these objects are obj-y upstream"
+  ]
+}

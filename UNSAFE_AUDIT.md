@@ -31,3 +31,9 @@ No upstream unsafe block has yet been semantically audited. The next tooling mil
 `kernel-rust/lib/crc/crc-ccitt.c.rs` and `kernel-rust/lib/crc/crc-itu-t.c.rs` expose one legacy C ABI function each. Unsafe code is limited to constructing a byte slice from the caller-provided raw pointer and length under the inherited kernel contract. Both files also export immutable lookup-table statics (`crc_ccitt_table` and `crc_itu_t_table`) because upstream inline C helpers index those tables directly; preserving that data ABI is required for module compatibility. The tables are immutable Rust statics, generated at compile time, and verified against Linux reference entries in KUnit.
 
 The small `*_export.c` files are export-metadata shims only: they do not implement checksum logic. They exist because current Rust-for-Linux cannot directly emit the historical `EXPORT_SYMBOL`/`EXPORT_SYMBOL_GPL` module metadata. Their presence is documented as an interoperability boundary, not as delegation of the algorithm back to C.
+
+## 2026-12-04 math leaf FFI boundaries
+
+`kernel-rust/lib/math/gcd.c.rs`, `lcm.c.rs`, `int_pow.c.rs`, and `int_sqrt.c.rs` expose value-only C ABI arithmetic functions. Their exported FFI entry points are `unsafe extern "C"` to satisfy Rust-for-Linux `#[export]` type checking, but they impose no pointer, lifetime, aliasing, ownership, or concurrency requirements. Arithmetic implementations are safe Rust; `lcm` contains one documented unsafe call to the exported `gcd` FFI symbol solely because cross-object C ABI calls are unsafe at the Rust boundary. Unsigned overflow behavior is deliberately wrapping where the historical C ABI wraps.
+
+`gcd_export.c` also retains `DEFINE_STATIC_KEY_TRUE(efficient_ffs_key)` for architecture compatibility. As with CRC, the export shims provide metadata/ABI compatibility only and do not implement arithmetic logic.

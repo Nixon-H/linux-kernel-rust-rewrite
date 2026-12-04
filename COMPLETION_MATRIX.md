@@ -9,8 +9,8 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `IMPLEMENTED`, `TESTING`, `VERIFIED`, `B
 |---|---|---|---|
 | Fetch and pin upstream kernel baseline | VERIFIED | `data/source_manifest.json`; Linux 7.3.7 SHA256 recorded | Keep tarball and version metadata reproducible |
 | Inventory every upstream file and assign Rust target names | IMPLEMENTED | `data/rust_migration_targets.jsonl.gz`, `data/rust_migration_targets_summary.json` | Keep inventory synchronized as files migrate; distinguish target names from implementations |
-| File-by-file Rust counterpart tree | IN_PROGRESS | `kernel-rust/`; genuine implementations for six CRC leaf files | 65,934 C/header/assembly implementation files remain `NOT_STARTED` in the inventory |
-| Genuine in-kernel Rust replacements | VERIFIED for six CRC leaf libraries only | `kernel-integration/linux-7.3.7/series`, `evidence/crc-family/` | Extend to additional leaf libraries, then larger subsystems |
+| File-by-file Rust counterpart tree | IN_PROGRESS | `kernel-rust/`; genuine implementations for six CRC leaf files and four math leaf files | 65,930 C/header/assembly implementation files remain `NOT_STARTED` in the inventory |
+| Genuine in-kernel Rust replacements | VERIFIED for six CRC leaf libraries and four math leaf helpers only | `kernel-integration/linux-7.3.7/series`, `evidence/crc-family/`, `evidence/math-leaf/` | Extend to additional leaf libraries, then larger subsystems |
 | Kernel build integration | VERIFIED for tiny x86-64 CRC KUnit and module configs | Rust objects compile; bzImage produced; `evidence/crc-family/build-rust-crc-leaf-modules.log` | Test broader configs and architectures |
 | Loadable-module ABI compatibility | VERIFIED for six CRC leaf libraries | `evidence/crc-family/module-symvers-crc-leaf.txt`; initramfs `MODULE_LOAD_OK` records | Validate downstream consumers and additional module configurations |
 | QEMU execution/KUnit validation | VERIFIED for six CRC leaf libraries | embedded Rust suites pass; C ABI CRC suite `pass:26 fail:0 skip:0`; `qemu-rust-crc-leaf-module-bench.log` | Add broader runtime/integration tests |
@@ -62,4 +62,8 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `IMPLEMENTED`, `TESTING`, `VERIFIED`, `B
 | `lib/crc/crc16.c` | `kernel-rust/lib/crc/crc16.c.rs` | VERIFIED for tiny x86-64 module/KUnit integration | Rust module loads; Rust KUnit 4/4; C ABI suite 26/26; export in `Module.symvers` |
 | `lib/crc/crc-ccitt.c` | `kernel-rust/lib/crc/crc-ccitt.c.rs` | VERIFIED for tiny x86-64 module/KUnit integration | Rust module loads; Rust KUnit 3/3; C ABI suite 26/26; `crc_ccitt` and `crc_ccitt_table` exports present |
 | `lib/crc/crc-itu-t.c` | `kernel-rust/lib/crc/crc-itu-t.c.rs` | VERIFIED for tiny x86-64 module/KUnit integration | Rust module loads; Rust KUnit 3/3; C ABI suite 26/26; `crc_itu_t` and `crc_itu_t_table` exports present |
+| `lib/math/gcd.c` | `kernel-rust/lib/math/gcd.c.rs` | VERIFIED for tiny x86-64 built-in/KUnit integration | Rust KUnit 3/3; upstream math-gcd C KUnit 11/11; export present |
+| `lib/math/lcm.c` | `kernel-rust/lib/math/lcm.c.rs` | VERIFIED for tiny x86-64 built-in/KUnit integration | Rust KUnit 2/2; export present; behavior depends on verified Rust gcd ABI |
+| `lib/math/int_pow.c` | `kernel-rust/lib/math/int_pow.c.rs` | VERIFIED for tiny x86-64 built-in/KUnit integration | Rust KUnit 2/2; upstream math-int_pow C KUnit 9/9; export present |
+| `lib/math/int_sqrt.c` | `kernel-rust/lib/math/int_sqrt.c.rs` | VERIFIED for tiny x86-64 built-in/KUnit integration | Rust KUnit 2/2; upstream math-int_sqrt C KUnit 21/21; export present |
 | all other C/header/assembly implementation files | canonical paths in `data/rust_migration_targets.jsonl.gz` | NOT_STARTED unless upstream Rust already exists | No migration or correctness claim |

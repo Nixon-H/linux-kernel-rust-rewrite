@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T13:07:52Z",
+  "generated_at": "2026-12-04T13:32:30Z",
   "baseline": "Linux 7.3.7 pinned tarball sha256 c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d",
   "total_upstream_files_indexed": 96093,
   "kind_counts": {
@@ -13,17 +13,21 @@
   },
   "status_counts": {
     "NOT_APPLICABLE": 30153,
-    "NOT_STARTED": 65934,
-    "VERIFIED": 6
+    "NOT_STARTED": 65930,
+    "VERIFIED": 10
   },
-  "verified_migration_count": 6,
+  "verified_migration_count": 10,
   "verified_migrations": [
     "lib/crc/crc-ccitt.c",
     "lib/crc/crc-itu-t.c",
     "lib/crc/crc16.c",
     "lib/crc/crc4.c",
     "lib/crc/crc7.c",
-    "lib/crc/crc8.c"
+    "lib/crc/crc8.c",
+    "lib/math/gcd.c",
+    "lib/math/int_pow.c",
+    "lib/math/int_sqrt.c",
+    "lib/math/lcm.c"
   ],
   "target_namespace": "kernel-rust/<upstream-path>.rs for C/header/assembly sources; kernel-rust/<upstream-path> for files already in Rust",
   "machine_readable_inventory": "data/rust_migration_targets.jsonl.gz",
