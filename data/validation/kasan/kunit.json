@@ -1,0 +1,32 @@
+{
+  "generated_at": "2026-12-04T14:15:37.500680Z",
+  "kernel": "linux-7.3.7",
+  "build_output": ".cache/kernel-build-kasan",
+  "config": [
+    "CONFIG_KASAN=y",
+    "CONFIG_KASAN_GENERIC=y",
+    "CONFIG_KASAN_OUTLINE=y",
+    "CONFIG_KASAN_VMALLOC=y",
+    "CONFIG_KASAN_KUNIT_TEST=y",
+    "CONFIG_RUST=y"
+  ],
+  "qemu_command": "KUNIT_FILTER=kasan* QEMU_TIMEOUT=90 scripts/run_qemu_kunit.sh .cache/kernel-build-kasan",
+  "qemu_exit": 0,
+  "kunit_result": {
+    "fail": 1,
+    "name": "kasan",
+    "pass": 62,
+    "skip": 13,
+    "total": 76
+  },
+  "evidence_log": ".cache/qemu-kasan.log (captured run; not committed because generated)",
+  "status": "instrumentation-active-with-one-upstream-test-failure",
+  "failing_case": "kasan_strings",
+  "interpretation": "KASAN generic instrumentation is active and detects intentional invalid accesses in the KUnit suite. The suite is not fully clean: 62 passed, 13 skipped, and kasan_strings failed. This is recorded as a testing-infrastructure defect/incompatibility requiring investigation, not as a pass.",
+  "limitations": [
+    "x86_64 QEMU only",
+    "generic outline instrumentation only",
+    "does not establish that Rust kernel code is KASAN-instrumented",
+    "intentional KASAN-failure tests produce expected BUG/WARNING reports in the boot log"
+  ]
+}

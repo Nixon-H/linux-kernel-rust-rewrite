@@ -1,0 +1,133 @@
+BUG: memory leak
+unreferenced object 0xffff888111d43640 (size 32):
+  comm "syz.0.18", pid 5970, jiffies 4294944041
+  hex dump (first 32 bytes):
+    12 24 06 05 01 0f 00 00 00 00 00 00 00 00 00 00  .$..............
+    00 0c 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................
+  backtrace (crc f0b3e9e9):
+    kmemleak_alloc_recursive include/linux/kmemleak.h:44 [inline]
+    slab_post_alloc_hook mm/slub.c:4733 [inline]
+    slab_alloc_node mm/slub.c:5033 [inline]
+    __do_kmalloc_node mm/slub.c:5530 [inline]
+    __kmalloc_noprof+0x3ce/0x510 mm/slub.c:5556
+    _kmalloc_noprof include/linux/slab.h:995 [inline]
+    _kzalloc_noprof include/linux/slab.h:1312 [inline]
+    build_fu_desc+0x3f/0x70 drivers/usb/gadget/function/f_uac2.c:773
+    afunc_bind+0x1414/0x16a0 drivers/usb/gadget/function/f_uac2.c:1062
+    usb_add_function+0xca/0x270 drivers/usb/gadget/composite.c:333
+    configfs_composite_bind+0x667/0x9b0 drivers/usb/gadget/configfs.c:1803
+    gadget_bind_driver+0xed/0x3a0 drivers/usb/gadget/udc/core.c:1671
+    call_driver_probe drivers/base/dd.c:629 [inline]
+    really_probe+0x12f/0x3a0 drivers/base/dd.c:707
+    __driver_probe_device+0xe9/0x1a0 drivers/base/dd.c:869
+    driver_probe_device+0x28/0xf0 drivers/base/dd.c:899
+    __driver_attach drivers/base/dd.c:1300 [inline]
+    __driver_attach+0x10e/0x210 drivers/base/dd.c:1240
+    bus_for_each_dev+0xb8/0x120 drivers/base/bus.c:383
+    bus_add_driver+0x24c/0x2b0 drivers/base/bus.c:782
+    driver_register+0xb1/0x140 drivers/base/driver.c:174
+    usb_gadget_register_driver_owner+0x69/0xe0 drivers/usb/gadget/udc/core.c:1761
+    gadget_dev_desc_UDC_store+0x153/0x1e0 drivers/usb/gadget/configfs.c:300
+    flush_write_buffer fs/configfs/file.c:207 [inline]
+    configfs_write_iter+0x10d/0x1a0 fs/configfs/file.c:229
+
+BUG: memory leak
+unreferenced object 0xffff888111d43da0 (size 32):
+  comm "syz.0.18", pid 5970, jiffies 4294944041
+  hex dump (first 32 bytes):
+    12 24 06 06 02 0f 00 00 00 00 00 00 00 00 00 00  .$..............
+    00 0b 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................
+  backtrace (crc cc648ab8):
+    kmemleak_alloc_recursive include/linux/kmemleak.h:44 [inline]
+    slab_post_alloc_hook mm/slub.c:4733 [inline]
+    slab_alloc_node mm/slub.c:5033 [inline]
+    __do_kmalloc_node mm/slub.c:5530 [inline]
+    __kmalloc_noprof+0x3ce/0x510 mm/slub.c:5556
+    _kmalloc_noprof include/linux/slab.h:995 [inline]
+    _kzalloc_noprof include/linux/slab.h:1312 [inline]
+    build_fu_desc+0x3f/0x70 drivers/usb/gadget/function/f_uac2.c:773
+    afunc_bind+0x143b/0x16a0 drivers/usb/gadget/function/f_uac2.c:1067
+    usb_add_function+0xca/0x270 drivers/usb/gadget/composite.c:333
+    configfs_composite_bind+0x667/0x9b0 drivers/usb/gadget/configfs.c:1803
+    gadget_bind_driver+0xed/0x3a0 drivers/usb/gadget/udc/core.c:1671
+    call_driver_probe drivers/base/dd.c:629 [inline]
+    really_probe+0x12f/0x3a0 drivers/base/dd.c:707
+    __driver_probe_device+0xe9/0x1a0 drivers/base/dd.c:869
+    driver_probe_device+0x28/0xf0 drivers/base/dd.c:899
+    __driver_attach drivers/base/dd.c:1300 [inline]
+    __driver_attach+0x10e/0x210 drivers/base/dd.c:1240
+    bus_for_each_dev+0xb8/0x120 drivers/base/bus.c:383
+    bus_add_driver+0x24c/0x2b0 drivers/base/bus.c:782
+    driver_register+0xb1/0x140 drivers/base/driver.c:174
+    usb_gadget_register_driver_owner+0x69/0xe0 drivers/usb/gadget/udc/core.c:1761
+    gadget_dev_desc_UDC_store+0x153/0x1e0 drivers/usb/gadget/configfs.c:300
+    flush_write_buffer fs/configfs/file.c:207 [inline]
+    configfs_write_iter+0x10d/0x1a0 fs/configfs/file.c:229
+
+BUG: memory leak
+unreferenced object 0xffff888111d43800 (size 32):
+  comm "syz.0.19", pid 5981, jiffies 4294944049
+  hex dump (first 32 bytes):
+    12 24 06 05 01 0f 00 00 00 00 00 00 00 00 00 00  .$..............
+    00 0c 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................
+  backtrace (crc f0b3e9e9):
+    kmemleak_alloc_recursive include/linux/kmemleak.h:44 [inline]
+    slab_post_alloc_hook mm/slub.c:4733 [inline]
+    slab_alloc_node mm/slub.c:5033 [inline]
+    __do_kmalloc_node mm/slub.c:5530 [inline]
+    __kmalloc_noprof+0x3ce/0x510 mm/slub.c:5556
+    _kmalloc_noprof include/linux/slab.h:995 [inline]
+    _kzalloc_noprof include/linux/slab.h:1312 [inline]
+    build_fu_desc+0x3f/0x70 drivers/usb/gadget/function/f_uac2.c:773
+    afunc_bind+0x1414/0x16a0 drivers/usb/gadget/function/f_uac2.c:1062
+    usb_add_function+0xca/0x270 drivers/usb/gadget/composite.c:333
+    configfs_composite_bind+0x667/0x9b0 drivers/usb/gadget/configfs.c:1803
+    gadget_bind_driver+0xed/0x3a0 drivers/usb/gadget/udc/core.c:1671
+    call_driver_probe drivers/base/dd.c:629 [inline]
+    really_probe+0x12f/0x3a0 drivers/base/dd.c:707
+    __driver_probe_device+0xe9/0x1a0 drivers/base/dd.c:869
+    driver_probe_device+0x28/0xf0 drivers/base/dd.c:899
+    __driver_attach drivers/base/dd.c:1300 [inline]
+    __driver_attach+0x10e/0x210 drivers/base/dd.c:1240
+    bus_for_each_dev+0xb8/0x120 drivers/base/bus.c:383
+    bus_add_driver+0x24c/0x2b0 drivers/base/bus.c:782
+    driver_register+0xb1/0x140 drivers/base/driver.c:174
+    usb_gadget_register_driver_owner+0x69/0xe0 drivers/usb/gadget/udc/core.c:1761
+    gadget_dev_desc_UDC_store+0x153/0x1e0 drivers/usb/gadget/configfs.c:300
+    flush_write_buffer fs/configfs/file.c:207 [inline]
+    configfs_write_iter+0x10d/0x1a0 fs/configfs/file.c:229
+
+BUG: memory leak
+unreferenced object 0xffff888111d43820 (size 32):
+  comm "syz.0.19", pid 5981, jiffies 4294944049
+  hex dump (first 32 bytes):
+    12 24 06 06 02 0f 00 00 00 00 00 00 00 00 00 00  .$..............
+    00 0b 00 00 00 00 00 00 00 00 00 00 00 00 00 00  ................
+  backtrace (crc cc648ab8):
+    kmemleak_alloc_recursive include/linux/kmemleak.h:44 [inline]
+    slab_post_alloc_hook mm/slub.c:4733 [inline]
+    slab_alloc_node mm/slub.c:5033 [inline]
+    __do_kmalloc_node mm/slub.c:5530 [inline]
+    __kmalloc_noprof+0x3ce/0x510 mm/slub.c:5556
+    _kmalloc_noprof include/linux/slab.h:995 [inline]
+    _kzalloc_noprof include/linux/slab.h:1312 [inline]
+    build_fu_desc+0x3f/0x70 drivers/usb/gadget/function/f_uac2.c:773
+    afunc_bind+0x143b/0x16a0 drivers/usb/gadget/function/f_uac2.c:1067
+    usb_add_function+0xca/0x270 drivers/usb/gadget/composite.c:333
+    configfs_composite_bind+0x667/0x9b0 drivers/usb/gadget/configfs.c:1803
+    gadget_bind_driver+0xed/0x3a0 drivers/usb/gadget/udc/core.c:1671
+    call_driver_probe drivers/base/dd.c:629 [inline]
+    really_probe+0x12f/0x3a0 drivers/base/dd.c:707
+    __driver_probe_device+0xe9/0x1a0 drivers/base/dd.c:869
+    driver_probe_device+0x28/0xf0 drivers/base/dd.c:899
+    __driver_attach drivers/base/dd.c:1300 [inline]
+    __driver_attach+0x10e/0x210 drivers/base/dd.c:1240
+    bus_for_each_dev+0xb8/0x120 drivers/base/bus.c:383
+    bus_add_driver+0x24c/0x2b0 drivers/base/bus.c:782
+    driver_register+0xb1/0x140 drivers/base/driver.c:174
+    usb_gadget_register_driver_owner+0x69/0xe0 drivers/usb/gadget/udc/core.c:1761
+    gadget_dev_desc_UDC_store+0x153/0x1e0 drivers/usb/gadget/configfs.c:300
+    flush_write_buffer fs/configfs/file.c:207 [inline]
+    configfs_write_iter+0x10d/0x1a0 fs/configfs/file.c:229
+
+connection error: failed to recv *flatrpc.ExecutorMessageRawT: EOF

@@ -4,8 +4,8 @@
 
 - No complete Linux subsystem has been migrated; CRC8 is only a leaf-library implementation migration, not a subsystem migration.
 - The upstream CRC8 C ABI now dispatches to safe Rust when `CONFIG_RUST_CRC8_ABI=y` and passed in-kernel C ABI KUnit validation under QEMU, but a thin C compatibility shim remains and C consumers are not exhaustively validated.
-- No kselftest, sanitizer, fuzzing, or performance result exists yet.
-- Syzbot reports are indexed; only 30 detail records were enriched before the public dashboard rate limit. One em28xx candidate is root-caused and targeted-control validated, but exact syzbot nth=22 reproduction remains inconclusive; all three initially collected high-priority candidates now have documented dispositions; broader syzbot enrichment remains incomplete.
+- No kselftest or fuzzing result exists yet. KASAN infrastructure now builds and boots, but the KUnit suite is not clean: `kasan_strings` failed while 62/76 cases passed and 13 were skipped; root-cause investigation remains open. CRC comparative microbenchmark evidence exists, but broader performance validation does not.
+- Syzbot reports are indexed; 40 detail records have been enriched without rate limiting. One em28xx candidate is root-caused and targeted-control validated, but exact syzbot nth=22 reproduction remains inconclusive; all three initially collected high-priority candidates have documented dispositions; a fourth UAC2 `build_fu_desc` memory-leak candidate is under active reproduction/fix validation; broader syzbot enrichment remains incomplete.
 - Kernel CVE records are indexed but applicability to the exact baseline requires commit-range analysis.
 - Include-level dependency extraction is implemented, but symbol-level call graphs and configuration-dependent reachability are not yet implemented.
 - Architecture-specific migration constraints are not yet analysed.

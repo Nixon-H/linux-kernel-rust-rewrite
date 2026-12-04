@@ -72,8 +72,23 @@ if [ "${REPRO_CONFIG:-0}" = 1 ]; then
         --enable VIDEO_EM28XX \
         --enable VIDEO_EM28XX_V4L2 \
         --enable BLK_DEV_LOOP \
+        --enable DEBUG_KMEMLEAK \
+        --enable SOUND \
+        --enable SND \
+        --enable USB_CONFIGFS_F_UAC2 \
+        --enable USBIP_CORE \
+        --enable USBIP_VUDC \
         --disable NTFS_FS \
         --enable NTFS3_FS
+fi
+if [ "${KASAN_CONFIG:-0}" = 1 ]; then
+    "$KSRC/scripts/config" --file "$KOUT/.config" \
+        --enable KASAN \
+        --enable KASAN_GENERIC \
+        --enable KASAN_OUTLINE \
+        --disable KASAN_INLINE \
+        --enable KASAN_VMALLOC \
+        --enable KASAN_KUNIT_TEST
 fi
 make -C "$KSRC" O="$KOUT" LLVM=1 olddefconfig
 make -C "$KSRC" O="$KOUT" LLVM=1 -j"$JOBS" bzImage

@@ -11,6 +11,7 @@ INITRAMFS_DIR="$CACHE/initramfs"
 INITRAMFS="$CACHE/initramfs.cpio.gz"
 LOG="$CACHE/qemu-kunit.log"
 KUNIT_FILTER="${KUNIT_FILTER:-rust_crc*}"
+QEMU_TIMEOUT="${QEMU_TIMEOUT:-25}"
 
 [ -f "$BZIMAGE" ] || { echo "missing kernel image: $BZIMAGE" >&2; exit 2; }
 [ -x "$QEMU" ] || { echo "missing QEMU; run scripts/prepare_qemu.sh" >&2; exit 2; }
@@ -32,7 +33,7 @@ chmod +x "$INITRAMFS_DIR/init"
 export LD_LIBRARY_PATH="$CACHE/qemu-local/usr/lib/x86_64-linux-gnu:$CACHE/qemu-local/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export QEMU_MODULE_DIR="$CACHE/qemu-local/usr/lib/x86_64-linux-gnu/qemu"
 set +e
-timeout 25s "$QEMU" \
+timeout "${QEMU_TIMEOUT}s" "$QEMU" \
     -L "$CACHE/qemu-local/usr/share/qemu" \
     -L "$CACHE/qemu-local/usr/share/seabios" \
     -L "$CACHE/qemu-local/usr/lib/ipxe/qemu" \
