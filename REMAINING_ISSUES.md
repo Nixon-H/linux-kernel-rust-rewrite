@@ -2,11 +2,11 @@
 
 ## Current verified scope
 
-Twenty-nine library/data-structure implementation files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is only about 0.044% of the implementation-file migration namespace.
+Thirty library/data-structure implementation files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is only about 0.046% of the implementation-file migration namespace.
 
 ## Not yet complete
 
-- 65,911 upstream C/header/assembly implementation files still have no project Rust implementation.
+- 65,910 upstream C/header/assembly implementation files still have no project Rust implementation.
 - No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated.
 - Verification is limited to x86-64 and a tiny configuration; other architectures, broad distro configurations, and production workloads remain untested.
 - `CONFIG_DEBUG_PLIST` is disabled; upstream debug-plist boot selftest coverage is not claimed, although stronger embedded plist invariant tests pass.
@@ -15,6 +15,7 @@ Twenty-nine library/data-structure implementation files have verified Rust repla
 - `siphash` aligned compile-time fallback variants and the 32-bit HalfSipHash target-width path are implemented but not build/runtime validated in the recorded x86-64 efficient-unaligned configuration.
 - `dec_and_lock` lacks dedicated multithreaded contention stress, although SMP is enabled and deterministic lock-ownership tests pass.
 - `argv_split` lacks allocation-failure injection and concurrent-source mutation stress.
+- `base64` validation does not include output-capacity fault injection or malformed-input fuzzing; upstream vector/variant coverage passes.
 - Direct out-of-module consumers of the inline `crc_ccitt_byte`/`crc_itu_t_byte` table helpers have not been separately runtime-tested, although the data exports and table contents are verified.
 - Performance measurements are smoke evidence only; stronger controlled measurements are needed.
 - The CRC benchmark harness zero-time division is locally fixed and verified, but it has not been upstreamed or compared against upstream mainline.
@@ -37,4 +38,4 @@ Twenty-nine library/data-structure implementation files have verified Rust repla
 
 ## Current local checkpoint
 
-The cloud working branch is `devin/local-continuation-kernel-integration` at the argv/dec_and_lock migration checkpoint. Twenty-nine library/data-structure files are verified in the narrow x86-64 scope and use pure-Rust integration without fallback/export-shim C objects.
+The cloud working branch is `devin/local-continuation-kernel-integration` at the base64 migration checkpoint. Thirty library/data-structure files are verified in the narrow x86-64 scope and use pure-Rust integration without fallback/export-shim C objects.
