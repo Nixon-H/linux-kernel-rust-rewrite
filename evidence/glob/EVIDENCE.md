@@ -1,0 +1,1 @@
+glob migration evidence: warning-free final build #39; embedded glob_rust KUnit 4/4; unchanged upstream glob KUnit 64/64; regression boot completion with zero WARNING/BUG/Oops/panic; exact reconstruction. x86-64 tiny scope only.

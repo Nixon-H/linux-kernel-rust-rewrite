@@ -205,3 +205,7 @@ Integrated the independently reviewed pure-Rust migration of `lib/hexdump.c`: br
 ## 2026-12-05 — hexdump migration
 
 `lib/hexdump.c` is a verified pure-Rust migration. Warning-free SMP build #38; embedded hexdump KUnit 10/10; unchanged upstream test_hexdump passed all 1184 tests; regression boot completed; exact reconstruction through patch 0021. Inventory: 38 verified implementation files; 65,902 NOT_STARTED.
+
+## 2026-12-05 — glob migration
+
+`lib/glob.c` is a verified pure-Rust migration. The initial implementation validation exposed a real `*` backtracking defect; it was corrected before checkpointing. Final warning-free build produced `bzImage` #39; embedded `glob_rust` KUnit passed 4/4; unchanged upstream `glob` KUnit passed 64/64; regression boot reached `INITRAMFS_TESTS_COMPLETE` with zero WARNING/BUG/Oops/panic reports; exact reconstruction through patch 0022. Inventory: 39 verified implementation files; 65,901 NOT_STARTED.

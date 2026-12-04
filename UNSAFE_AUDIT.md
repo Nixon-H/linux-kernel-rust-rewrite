@@ -109,3 +109,7 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-05 seq_buf raw-buffer ABI
 
 `kernel-rust/lib/seq_buf.c.rs` confines unsafe code to the upstream raw-buffer/struct FFI, user-copy boundary, variadic printf/d_path/printk primitive invocation, and type-erased memory access required by the C ABI. Buffer state transitions and overflow semantics are implemented in Rust. No C fallback implementation or export shim exists.
+
+## 2026-12-05 glob raw-string ABI
+
+`kernel-rust/lib/glob.c.rs` confines unsafe code to reads of the caller-supplied NUL-terminated pattern, NUL-terminated string, or length-bounded string required by the upstream C ABI. The backtracking matcher itself is implemented in Rust with explicit byte indexing; no C fallback implementation or export shim exists. Validation includes the unchanged upstream 64-case glob KUnit suite.
