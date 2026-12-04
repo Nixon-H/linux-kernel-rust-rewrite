@@ -79,3 +79,9 @@ Positive-control evidence: the unpatched kernel accepted two linked UAC2 instanc
 ## 2026-12-04 — KASAN sized_strscpy instrumentation disposition
 
 Project sanitizer testing exposed a real instrumentation gap in Linux 7.3.7: `kasan_strings` failed because x86 `load_unaligned_zeropad()` is inline assembly invisible to compiler KASAN instrumentation, so `sized_strscpy()` did not report when the first source byte was unreadable. `kernel-integration/fixes/0005-kasan-strscpy-first-byte-check.patch` adds a first-byte-only check in the word-at-a-time loop, preserving intentional overread tolerance. Patched QEMU evidence: `kasan: pass:63 fail:0 skip:13 total:76` (`data/validation/kasan/strscpy-fix.txt`). No upstream submission/review is claimed.
+
+## 2026-12-04 — update_super_work workqueue-lockup disposition
+
+`syzbot-97fde463a8ffb9e839d2` was reproduced in bounded x86_64 QEMU on Linux 7.3.7: repeated `BUG: workqueue lockup` diagnostics appeared with `update_super_work` in flight (`data/validation/update-super/reproduced.txt`). The reproduction mechanism intentionally starves CPU0 with a pinned long-running `SCHED_FIFO` userspace thread while ext4 superblock update work waits on buffer I/O.
+
+No project fix is implemented. The warning is a true report of the induced workqueue stall, and upstream workqueue maintainer feedback on the proposed suppression patch states: “Workqueue did lock up tho? This is one of the conditions that the mechanism is intended to warn about.” Treating this as a false positive and suppressing it would reduce watchdog coverage without an established kernel defect. Detailed evidence and limitations are in `data/defect_dispositions.json`.

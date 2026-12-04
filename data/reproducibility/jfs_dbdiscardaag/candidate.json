@@ -1,0 +1,27 @@
+{
+  "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=178024ff980000",
+  "category": "null_dereference",
+  "cause_commit": {
+    "date": "2012-09-17T16:58:19Z",
+    "hash": "b40c2e665cd552eae5fbdbb878bc29a34357668e",
+    "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=b40c2e665cd552eae5fbdbb878bc29a34357668e",
+    "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+    "title": "fs/jfs: TRIM support for JFS Filesystem"
+  },
+  "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=17519ebd580000",
+  "first_crash": "2026-09-26T01:31:28.6531Z",
+  "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=d16c0eae9c338e3c",
+  "kernel_source_commits": [
+    "65e4fd942f72a9dba0e4e257290c4fa1aa756854",
+    "aa98230e410f0ed212b6788c46b1e4d49e0ff7ca",
+    "c44104f3642da720164042623e4832836aefdd8e"
+  ],
+  "last_crash": "2026-11-21T15:20:20.585236Z",
+  "status": "upstream: reported C repro on 2026/11/21 15:20",
+  "subsystem": "unknown",
+  "syz_reproducer": null,
+  "title": "general protection fault in dbDiscardAG (2)",
+  "triage_priority": "high",
+  "url": "https://syzkaller.appspot.com/bug?extid=29eda1328acf6cf2dbfb",
+  "verification_state": "reported-open; not yet reproduced by this project"
+}

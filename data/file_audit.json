@@ -1,5 +1,5 @@
 {
-  "file_count": 145,
+  "file_count": 138,
   "files": [
     {
       "bytes": 286,
@@ -44,16 +44,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 7458,
+      "bytes": 8396,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 81,
+      "lines": 87,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "BUG_DATABASE.md",
-      "sha256": "0be3f7d62ec6f6ac9772a3c9656d91a8a12fa4b9a8abab6248e3a6996cdc8e03",
+      "sha256": "400a35eefc8e9e21ea7a2cb6062452775737c590c5e5a94c7c3f412790f1c0fb",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -72,16 +72,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 52063,
+      "bytes": 57014,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 190,
+      "lines": 209,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "COMPLETION_MATRIX.md",
-      "sha256": "dbffcca54e36365770a00f7e368887c9e7e6cd6487fba072bc27660dddcfd879",
+      "sha256": "4dce6d59576c4867d5041f648593fd4e3eceba533e861ea9a536e426a0af37c8",
       "status": "IN_PROGRESS",
       "todo_markers": 1
     },
@@ -128,16 +128,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 20899,
+      "bytes": 21738,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Exists and was reviewed for consistency with the current checkpoint; not complete relative to the full mission.",
       "exists": true,
       "kind": "documentation",
-      "lines": 166,
+      "lines": 171,
       "next_action": "Reconcile after each implementation/verification cycle.",
       "outstanding": "Must be updated as implementation, target-environment validation, benchmarks, and defect dispositions become available.",
       "path": "IMPLEMENTATION_LOG.md",
-      "sha256": "155d543c506f29fdf196d4395d93c63352485938f85243b43301a284b7298a7a",
+      "sha256": "b3b61cf0cb21606ec802d3bb9461f6b72875cf111ccc84f8b8ca5d7e47d25812",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -366,7 +366,7 @@
       "todo_markers": 0
     },
     {
-      "bytes": 27756,
+      "bytes": 27783,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Contains 13 reproducer-backed candidates derived from the 30-record detail seed.",
       "exists": true,
@@ -375,7 +375,7 @@
       "next_action": "Continue reproduction/root-cause work for ntfs and utf8 candidates and broaden detail enrichment.",
       "outstanding": "Not globally representative; one em28xx candidate is root-caused and targeted-control validated, while exact nth=22 syzbot reproduction remains inconclusive.",
       "path": "data/actionable_syzbot_candidates.json",
-      "sha256": "c1841e50371e2f7e4de37aa9a6c65151105c4c88583585cc73e6996e4e81e6e0",
+      "sha256": "beebab54b8835553b555b8147c0cc3b1f652260259cb011e296cf669d56317ae",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -408,16 +408,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 12064,
+      "bytes": 14730,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Tracks three reproducer-backed candidates; em28xx has a root cause, project patch, targeted positive/negative-control evidence, and an honest exact-reproduction caveat.",
       "exists": true,
       "kind": "machine_readable_data",
-      "lines": 177,
+      "lines": 209,
       "next_action": "Triage the next reproducer-backed candidates and keep dispositions evidence-backed.",
       "outstanding": "ntfs and utf8 remain root-cause-not-established; broader syzbot enrichment and applicability analysis remain.",
       "path": "data/defect_dispositions.json",
-      "sha256": "3ca3b86d2f77bb777cfbe472ab0ef812df616f75cc23b81d338582db7d000f94",
+      "sha256": "1372464d1254dffaaa5f7033b391fbad17cdc9012b87ecd96e9c519d5a5f0b9b",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -436,16 +436,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 97461,
+      "bytes": 109085,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
       "kind": "machine_readable_data",
-      "lines": 1968,
+      "lines": 2234,
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "data/file_audit.json",
-      "sha256": "d677afac1c884c525b124a1e26d3a4ffcf138d2fa6fc0f97a186401cf14d6d3f",
+      "sha256": "0ae84c54b34f9946d1e8fe1d5ab7455adb06abc1b7dff78c828c1333ba91c45d",
       "status": "IN_PROGRESS",
       "todo_markers": 0
     },
@@ -1248,6 +1248,20 @@
       "todo_markers": 0
     },
     {
+      "bytes": 2051,
+      "dependencies": "None beyond repository/free system tools",
+      "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
+      "exists": true,
+      "kind": "other",
+      "lines": 26,
+      "next_action": "Audit and test in the appropriate target environment.",
+      "outstanding": "Requires semantic review and explicit validation evidence.",
+      "path": "data/validation/update-super/reproduced.txt",
+      "sha256": "b1bf38963b8303335ff7d87c0990e5556d3850107d6d8f97dbea6fcefacc2086",
+      "status": "IN_PROGRESS",
+      "todo_markers": 0
+    },
+    {
       "bytes": 673,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Records completion of the original reproducer without an oops after runtime casefold enablement is rejected.",
@@ -1346,20 +1360,6 @@
       "todo_markers": 0
     },
     {
-      "bytes": 0,
-      "dependencies": "None beyond repository/free system tools",
-      "evidence": "Tracked deletion is pending in the working tree; no current file exists to audit.",
-      "exists": false,
-      "kind": "other",
-      "lines": 0,
-      "next_action": "Commit the intended deletion or restore the file.",
-      "outstanding": "Stage the deletion or restore the file before final repository-state validation.",
-      "path": "kernel-integration/migrations/0001-crc8-c-abi-rust.patch",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "status": "NOT_APPLICABLE",
-      "todo_markers": 0
-    },
-    {
       "bytes": 26393,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Pristine-file patch rehearsal, kernel builds #36/#37, direct ABI-to-Rust delegation checks, QEMU CRC KUnit 14/14 with zero failures, gcd KUnit 11/11 plus rust_gcd 3/3, and host verification passed; no CONFIG_RUST_*_ABI fallback symbols remain.",
@@ -1371,104 +1371,6 @@
       "path": "kernel-integration/migrations/0001-rust-only-crc-gcd-migration.patch",
       "sha256": "966f60f09885a638b2da2bbaa010577194c1fcaa7458b7d6bc92d48af21d34dc",
       "status": "VERIFIED",
-      "todo_markers": 0
-    },
-    {
-      "bytes": 0,
-      "dependencies": "None beyond repository/free system tools",
-      "evidence": "Tracked deletion is pending in the working tree; no current file exists to audit.",
-      "exists": false,
-      "kind": "other",
-      "lines": 0,
-      "next_action": "Commit the intended deletion or restore the file.",
-      "outstanding": "Stage the deletion or restore the file before final repository-state validation.",
-      "path": "kernel-integration/migrations/0002-crc16-c-abi-rust.patch",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "status": "NOT_APPLICABLE",
-      "todo_markers": 0
-    },
-    {
-      "bytes": 0,
-      "dependencies": "None beyond repository/free system tools",
-      "evidence": "Tracked deletion is pending in the working tree; no current file exists to audit.",
-      "exists": false,
-      "kind": "other",
-      "lines": 0,
-      "next_action": "Commit the intended deletion or restore the file.",
-      "outstanding": "Stage the deletion or restore the file before final repository-state validation.",
-      "path": "kernel-integration/migrations/0003-crc-itu-t-c-abi-rust.patch",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "status": "NOT_APPLICABLE",
-      "todo_markers": 0
-    },
-    {
-      "bytes": 0,
-      "dependencies": "None beyond repository/free system tools",
-      "evidence": "Tracked deletion is pending in the working tree; no current file exists to audit.",
-      "exists": false,
-      "kind": "other",
-      "lines": 0,
-      "next_action": "Commit the intended deletion or restore the file.",
-      "outstanding": "Stage the deletion or restore the file before final repository-state validation.",
-      "path": "kernel-integration/migrations/0004-crc-ccitt-c-abi-rust.patch",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "status": "NOT_APPLICABLE",
-      "todo_markers": 0
-    },
-    {
-      "bytes": 0,
-      "dependencies": "None beyond repository/free system tools",
-      "evidence": "Tracked deletion is pending in the working tree; no current file exists to audit.",
-      "exists": false,
-      "kind": "other",
-      "lines": 0,
-      "next_action": "Commit the intended deletion or restore the file.",
-      "outstanding": "Stage the deletion or restore the file before final repository-state validation.",
-      "path": "kernel-integration/migrations/0005-crc-migration-benchmarks.patch",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "status": "NOT_APPLICABLE",
-      "todo_markers": 0
-    },
-    {
-      "bytes": 0,
-      "dependencies": "None beyond repository/free system tools",
-      "evidence": "Tracked deletion is pending in the working tree; no current file exists to audit.",
-      "exists": false,
-      "kind": "other",
-      "lines": 0,
-      "next_action": "Commit the intended deletion or restore the file.",
-      "outstanding": "Stage the deletion or restore the file before final repository-state validation.",
-      "path": "kernel-integration/migrations/0006-crc7-c-abi-rust.patch",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "status": "NOT_APPLICABLE",
-      "todo_markers": 0
-    },
-    {
-      "bytes": 0,
-      "dependencies": "None beyond repository/free system tools",
-      "evidence": "Tracked deletion is pending in the working tree; no current file exists to audit.",
-      "exists": false,
-      "kind": "other",
-      "lines": 0,
-      "next_action": "Commit the intended deletion or restore the file.",
-      "outstanding": "Stage the deletion or restore the file before final repository-state validation.",
-      "path": "kernel-integration/migrations/0007-crc4-c-abi-rust.patch",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "status": "NOT_APPLICABLE",
-      "todo_markers": 0
-    },
-    {
-      "bytes": 0,
-      "dependencies": "None beyond repository/free system tools",
-      "evidence": "Tracked deletion is pending in the working tree; no current file exists to audit.",
-      "exists": false,
-      "kind": "other",
-      "lines": 0,
-      "next_action": "Commit the intended deletion or restore the file.",
-      "outstanding": "Stage the deletion or restore the file before final repository-state validation.",
-      "path": "kernel-integration/migrations/0008-gcd-c-abi-rust.patch",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "status": "NOT_APPLICABLE",
       "todo_markers": 0
     },
     {
@@ -1556,16 +1458,16 @@
       "todo_markers": 0
     },
     {
-      "bytes": 2374,
+      "bytes": 2370,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Compiled into Linux 7.3.7 rust/kernel.o; public C ABI gcd_test passed 11/11 through rust_gcd and idiomatic rust_gcd KUnit passed 3/3 in QEMU.",
       "exists": true,
       "kind": "rust_source",
-      "lines": 85,
+      "lines": 84,
       "next_action": "Use as evidence for non-CRC leaf migration and preserve future regression evidence.",
       "outstanding": "Leaf-component implementation migration only; consumers are not exhaustively validated.",
       "path": "kernel-integration/rust/kernel/gcd.rs",
-      "sha256": "eec4eb0f19d002900ea65f6cc036e3865f9a773e49c9f33b2f4684b467061089",
+      "sha256": "0bf2f157c3297bd57f8d9f4ee6a306885881d6407874ea8fcc8ca9c7d51fe7a4",
       "status": "VERIFIED",
       "todo_markers": 0
     },
@@ -1626,7 +1528,7 @@
       "todo_markers": 0
     },
     {
-      "bytes": 46711,
+      "bytes": 46791,
       "dependencies": "None beyond repository/free system tools",
       "evidence": "Present in repository; no narrower file-specific verification evidence is currently recorded.",
       "exists": true,
@@ -1635,7 +1537,7 @@
       "next_action": "Audit and test in the appropriate target environment.",
       "outstanding": "Requires semantic review and explicit validation evidence.",
       "path": "scripts/audit_repository.py",
-      "sha256": "03f7d7e7f62c1e249dc99316ea8e311688c8ca965ea081103e20e7bbb1d043fd",
+      "sha256": "4c6f948853a8bef6f4217a58d3fee85c1104c2b1aa1133a1173b0869acd6c504",
       "status": "IN_PROGRESS",
       "todo_markers": 7
     },
@@ -2032,9 +1934,9 @@
       "todo_markers": 0
     }
   ],
-  "generated_at": "2026-12-04T15:54:51.542594+00:00",
+  "generated_at": "2026-12-04T15:57:54.196065+00:00",
   "git_branch": "devin/1796394852-continuation-implementation",
-  "git_head": "f5063cd46883426052b9b4d95d9fa1d9160cd69d",
+  "git_head": "3228136ab0b1018557bcad7dfd0a66f4f3ccadd1",
   "input_validation": {
     "data/actionable_syzbot_candidates.json": "json-ok",
     "data/bug_inventory.jsonl.gz": "gzip-jsonl-ok",
@@ -2180,7 +2082,7 @@
       "status": "TESTING"
     },
     {
-      "evidence": "Four initial high-priority candidates root-caused; ntfs/utf8 reproduction-verified, em28xx targeted-control validated, and UAC2 singleton regression validated; 20 bounded-enrichment candidates identified",
+      "evidence": "Five high-priority candidates dispositioned; ntfs/utf8 reproduction-verified fixes, em28xx targeted-control validated fix, UAC2 singleton regression validated fix, and update_super_work reproduced with no-fix intended-watchdog disposition; 20 bounded-enrichment candidates identified",
       "next_action": "Exact em28xx nth=22 and UAC2 kmemleak reproduction remain inconclusive; broader applicability analysis, additional defects, upstream tracking and regression automation remain",
       "outstanding": "Exact em28xx nth=22 and UAC2 kmemleak reproduction remain inconclusive; broader applicability analysis, additional defects, upstream tracking and regression automation remain",
       "requirement": "Syzbot reproduction/remediation",

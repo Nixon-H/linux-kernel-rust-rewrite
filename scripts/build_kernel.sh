@@ -74,6 +74,7 @@ if [ "${REPRO_CONFIG:-0}" = 1 ]; then
         --enable VIDEO_EM28XX_V4L2 \
         --enable BLK_DEV_LOOP \
         --enable DEBUG_KMEMLEAK \
+        --enable WQ_WATCHDOG \
         --enable SOUND \
         --enable SND \
         --enable USB_CONFIGFS_F_UAC2 \

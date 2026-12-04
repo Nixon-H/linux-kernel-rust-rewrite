@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T12:55:00Z",
+  "generated_at": "2026-12-04T16:35:00Z",
   "schema_version": 1,
   "inventory_relations": {
     "historical_inventory": "data/bug_inventory.jsonl.gz",
@@ -171,6 +171,38 @@
         "Validated only on x86_64 QEMU with generic outline KASAN.",
         "No upstream submission or maintainer review is claimed.",
         "The fix checks the first byte of each word-at-a-time chunk while preserving intentional overread tolerance."
+      ]
+    },
+    {
+      "id": "syzbot-97fde463a8ffb9e839d2",
+      "title": "BUG: workqueue lockup in update_super_work",
+      "source": "syzbot",
+      "url": "https://syzkaller.appspot.com/bug?extid=97fde463a8ffb9e839d2",
+      "category": "deadlock/workqueue-lockup",
+      "artifacts": {
+        "crash_report": "data/reproducibility/update_super_work/crash.txt",
+        "c_reproducer": "data/reproducibility/update_super_work/repro.c",
+        "kernel_config": "data/reproducibility/update_super_work/kernel.config",
+        "proposed_upstream_patch": "data/reproducibility/update_super_work/upstream-workqueue-rt-noise.patch",
+        "upstream_discussion_snapshot": "data/reproducibility/update_super_work/upstream-workqueue-thread.html"
+      },
+      "affected_baseline_assessment": "reproduced-in-linux-7.3.7-qemu",
+      "root_cause": "The reproducer deliberately creates a CPU starvation condition: it pins a long-running SCHED_FIFO userspace thread to CPU0, freezes ext4 backing I/O, triggers update_super_work, lowers the workqueue watchdog threshold, and thaws/stat-refreshes while the realtime thread prevents normal CPU0 kworkers from running. update_super_work is then observed in-flight waiting in ext4_commit_super().__wait_on_buffer(), and the workqueue watchdog reports the true CPU0 pool stall.",
+      "upstream_status_observed": "A public patch proposed suppressing reports while a FIFO/RR task occupies the CPU, but the workqueue maintainer objected: \"Workqueue did lock up tho? This is one of the conditions that the mechanism is intended to warn about.\" A v2 also attracted sparse warnings in the public thread.",
+      "project_disposition": "reproduced-no-fix-intended-watchdog-warning",
+      "regression_validation": {
+        "status": "reproduced",
+        "positive_control": {
+          "status": "passed",
+          "evidence": "data/validation/update-super/reproduced.txt",
+          "result": "QEMU run emitted repeated BUG: workqueue lockup diagnostics with update_super_work in flight; runner reported update_super_repro=workqueue-lockup-observed with intentional positive-control exit 10"
+        },
+        "runner": "scripts/run_qemu_update_super_repro.sh"
+      },
+      "limitations": [
+        "This does not prove an ext4 or workqueue implementation defect; it validates the public reproducer and the intended watchdog warning behavior.",
+        "No suppression patch is implemented because upstream feedback identifies the warning as intended and the proposed patch is not accepted.",
+        "The reproduction uses a bounded 2-vCPU x86_64 QEMU environment rather than the original arm64 syzbot environment."
       ]
     }
   ]

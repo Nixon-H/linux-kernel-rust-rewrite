@@ -1,0 +1,25 @@
+{
+  "c_reproducer": "https://syzkaller.appspot.com/text?tag=ReproC&x=170406bd580000",
+  "category": "memory_leak",
+  "cause_commit": {
+    "date": "2018-02-27T17:52:43Z",
+    "hash": "401910db4cd425899832a093539222b6174f92a2",
+    "link": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=401910db4cd425899832a093539222b6174f92a2",
+    "repo": "git://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+    "title": "rds: deliver zerocopy completion notification with data"
+  },
+  "crash_report": "https://syzkaller.appspot.com/text?tag=CrashReport&x=122bc1d9580000",
+  "first_crash": "2026-11-28T21:47:51.736669Z",
+  "kernel_config": "https://syzkaller.appspot.com/text?tag=KernelConfig&x=8025cb9d600652c3",
+  "kernel_source_commits": [
+    "7cd8495c0f16275c4f9abe1cef09a7b5fcd6d046"
+  ],
+  "last_crash": "2026-11-28T21:47:51.785545Z",
+  "status": "upstream: reported C repro on 2026/11/29 23:17",
+  "subsystem": "unknown",
+  "syz_reproducer": "https://syzkaller.appspot.com/text?tag=ReproSyz&x=162bc1d9580000",
+  "title": "memory leak in rds_sendmsg",
+  "triage_priority": "high",
+  "url": "https://syzkaller.appspot.com/bug?extid=b3f058b8e3b0d80d5bfb",
+  "verification_state": "reported-open; not yet reproduced by this project"
+}

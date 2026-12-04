@@ -163,4 +163,9 @@ This expands migration beyond CRC leaf routines, but remains a leaf-component mi
 - End-to-end evidence: Linux 7.3.7 build #36 passed `verify_crc_migrations=pass` with `kunit_crc=pass:14 fail:0 skip:8 total:22`, direct public-ABI-to-Rust delegation checks including both byte helpers, and comparative benchmark presence. Consolidated evidence is in `data/validation/rust-only-migration.txt`.
 
 This satisfies the no-C-fallback requirement for migrated routines, but it remains leaf-component migration rather than complete subsystem migration.
+## 2026-12-04 — update_super_work reproduction and disposition
+
+- Collected the public syzbot reproducer and upstream workqueue discussion for `syzbot-97fde463a8ffb9e839d2` under `data/reproducibility/update_super_work/`.
+- Implemented `scripts/run_qemu_update_super_repro.sh` and reproduced the report in bounded x86_64 QEMU: repeated `BUG: workqueue lockup` diagnostics appeared with `update_super_work` in flight. Evidence is in `data/validation/update-super/reproduced.txt`.
+- Established disposition `reproduced-no-fix-intended-watchdog-warning`: the reproducer intentionally starves CPU0 using a pinned `SCHED_FIFO` userspace thread while ext4 work waits on buffer I/O. The public upstream maintainer response identifies this as exactly the condition the watchdog is intended to warn about, so no suppression patch is implemented.
 
