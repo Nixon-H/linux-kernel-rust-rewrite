@@ -185,3 +185,7 @@ Migrated `lib/memweight.c` to pure Rust (`lib/memweight_rust.rs`) preserving the
 ## 2026-12-05 — memweight and bcd verification
 
 `lib/memweight.c` and `lib/bcd.c` are verified pure-Rust migrations. Final warning-free build #34 booted with memweight KUnit 2/2 and bcd KUnit 2/2, exports present, zero WARNING/BUG/Oops/panic, and exact reconstruction through patch 0018. Inventory: 34 verified implementation files; 65,906 NOT_STARTED.
+
+## 2026-12-05 — seq_buf migration
+
+`lib/seq_buf.c` is a verified pure-Rust migration. Warning-free SMP build #35; embedded Rust KUnit 15/15; upstream seq_buf KUnit 13/13; regression boot completed with zero WARNING/BUG/Oops/panic; exact reconstruction through patch 0019. Inventory: 35 verified implementation files; 65,905 NOT_STARTED.

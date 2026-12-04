@@ -1,0 +1,1 @@
+seq_buf Rust migration: warning-free SMP build #35; embedded Rust KUnit 15/15; upstream seq_buf KUnit 13/13; regression boot completion with zero WARNING/BUG/Oops/panic; exact patch reconstruction. x86-64 tiny scope only.

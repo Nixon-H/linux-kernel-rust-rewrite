@@ -105,3 +105,7 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-04 bsearch type-erased ABI
 
 `kernel-rust/lib/bsearch.c.rs` confines unsafe code to type-erased array pointer arithmetic and invocation of the caller-provided C comparison callback. The search arithmetic and result control flow are implemented in Rust. The kprobe-blacklist entry is a Rust linker-section static containing the exact function address. No C fallback implementation or C export shim exists.
+
+## 2026-12-05 seq_buf raw-buffer ABI
+
+`kernel-rust/lib/seq_buf.c.rs` confines unsafe code to the upstream raw-buffer/struct FFI, user-copy boundary, variadic printf/d_path/printk primitive invocation, and type-erased memory access required by the C ABI. Buffer state transitions and overflow semantics are implemented in Rust. No C fallback implementation or export shim exists.
