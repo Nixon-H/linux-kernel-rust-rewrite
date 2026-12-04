@@ -151,3 +151,13 @@ No upstream kernel component is claimed migrated in this checkpoint.
 - All historical `kstrto*` module exports are present in `Module.symvers`; regression modules loaded and the boot reached `INITRAMFS_TESTS_COMPLETE`.
 - Generated `0012-kstrtox-rust.patch`; applying it to the validated eleven-patch reconstruction reproduces the tested tree with zero full-tree differences.
 - Updated inventory: twenty-six implementation files are verified in the narrow recorded scope; 65,914 C/header/assembly implementation files remain `NOT_STARTED`. Direct userspace-invoked `_from_user` runtime validation is not claimed.
+
+## 2026-12-04 — SipHash/HalfSipHash migration
+
+- Implemented `lib/siphash.c` in pure Rust, including SipHash2-4 buffer hashing, specialized numeric-input helpers, 64-bit-build SipHash1-3 `hsiphash` semantics, and the 32-bit HalfSipHash1-3 implementation behind the corresponding target-width configuration. No C fallback implementation or C export shim exists.
+- The implementation preserves the aligned/unaligned entry-point split behind `CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS` while deliberately using exact-width little-endian tail loads rather than the optional `DCACHE_WORD_ACCESS` tail-overread optimization.
+- Corrected two integration defects before checkpointing: test-side key integer-width casts and a single-input macro unused-assignment warning. Also corrected an embedded test oracle that had used the wrong reference-vector index for `siphash_2u64`; the implementation was already passing the complete upstream vector suite.
+- Warning-free build #25 produced `bzImage`. QEMU/KUnit evidence: embedded `siphash_rust` passed 4/4; upstream `siphash` KUnit passed, covering all 64 reference-vector lengths for aligned/unaligned placements and specialized numeric helpers in the x86-64 efficient-unaligned configuration; regression modules loaded and boot reached `INITRAMFS_TESTS_COMPLETE` with zero WARNING/BUG/Oops/panic reports.
+- Expected x86-64 exports are present in `Module.symvers`; aligned low-level variants are correctly absent because `CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS=y`.
+- Generated `0013-siphash-rust.patch`; applying it to the validated twelve-patch reconstruction reproduces the tested tree with zero full-tree differences.
+- Updated inventory: twenty-seven implementation files are verified in the narrow recorded scope; 65,913 C/header/assembly implementation files remain `NOT_STARTED`. Aligned compile-time fallback variants and the 32-bit HalfSipHash target-width path are implemented but not build/runtime validated in this configuration.

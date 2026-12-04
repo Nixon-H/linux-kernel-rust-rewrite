@@ -79,3 +79,7 @@ Twenty-five upstream implementation files now have verified in-kernel Rust count
 ## 2026-12-04 strict integer-string conversion verification update
 
 Twenty-six upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/kstrtox.c`. The inventory records 26 `VERIFIED` rows and 65,914 C/header/assembly implementation files remaining `NOT_STARTED`. Verified coverage is approximately 0.039% of the 65,940 implementation-file migration namespace. This remains library/data-structure coverage only; no kernel subsystem migration is claimed.
+
+## 2026-12-04 SipHash/HalfSipHash verification update
+
+Twenty-seven upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/siphash.c`. The inventory records 27 `VERIFIED` rows and 65,913 C/header/assembly implementation files remaining `NOT_STARTED`. Verified coverage is approximately 0.041% of the 65,940 implementation-file migration namespace. This remains library/data-structure coverage only; aligned fallback variants and the 32-bit HalfSipHash path are documented verification gaps, and no kernel subsystem migration is claimed.
