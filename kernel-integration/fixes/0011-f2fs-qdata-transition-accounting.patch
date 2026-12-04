@@ -1,0 +1,206 @@
+Track dirty quota-page accounting across quota-state transitions.
+
+F2FS_DIRTY_QDATA was incremented or decremented according to the inode's
+current S_NOQUOTA state. A folio dirtied before quota activation and cleaned
+after S_NOQUOTA was set could therefore decrement the quota counter without a
+matching increment, eventually triggering the f2fs_put_super() accounting
+BUG.
+
+Track how many dirty folios for each inode are represented in
+F2FS_DIRTY_QDATA. Serialize updates with a per-inode spinlock and reconcile
+the count while quota state transitions are in progress, including quota-off
+failure paths. This is adapted to the pinned Linux 7.3.7 nr_pages counter
+names from the upstream-submitted fix:
+
+https://lists.openwall.net/linux-kernel/2026/12/02/2182
+
+diff --git a/fs/f2fs/f2fs.h b/fs/f2fs/f2fs.h
+--- a/fs/f2fs/f2fs.h
++++ b/fs/f2fs/f2fs.h
+@@ -966,6 +966,9 @@
+ 	unsigned int ioprio_hint;	/* hint for IO priority */
+ 	struct f2fs_rwsem i_sem;	/* protect fi info */
+ 	atomic_t dirty_pages;		/* # of dirty pages */
++	spinlock_t qdata_lock;		/* protects quota data accounting */
++	int qdata_pages;		/* pages reflected in DIRTY_QDATA */
++	bool qdata_transition;	/* quota state is changing */
+ 	f2fs_hash_t chash;		/* hash value of given file name */
+ 	unsigned int clevel;		/* maximum level of given file name */
+ 	struct task_struct *task;	/* lookup and create consistency */
+@@ -2812,13 +2815,47 @@
+ 		set_sbi_flag(sbi, SBI_IS_DIRTY);
+ }
+ 
++static inline void f2fs_reconcile_qdata_pages(struct inode *inode)
++{
++	struct f2fs_inode_info *fi = F2FS_I(inode);
++	struct f2fs_sb_info *sbi = F2FS_I_SB(inode);
++	int desired = (fi->qdata_transition || IS_NOQUOTA(inode)) ?
++			atomic_read(&fi->dirty_pages) : 0;
++	int delta = desired - fi->qdata_pages;
++
++	/* Caller holds fi->qdata_lock. */
++	if (!delta)
++		return;
++
++	atomic_add(delta, &sbi->nr_pages[F2FS_DIRTY_QDATA]);
++	fi->qdata_pages = desired;
++
++	if (delta > 0)
++		set_sbi_flag(sbi, SBI_IS_DIRTY);
++}
++
++static inline void f2fs_set_qdata_transition(struct inode *inode,
++					      bool enabled)
++{
++	struct f2fs_inode_info *fi = F2FS_I(inode);
++
++	spin_lock(&fi->qdata_lock);
++	fi->qdata_transition = enabled;
++	f2fs_reconcile_qdata_pages(inode);
++	spin_unlock(&fi->qdata_lock);
++}
++
+ static inline void inode_inc_dirty_pages(struct inode *inode)
+ {
+-	atomic_inc(&F2FS_I(inode)->dirty_pages);
+-	inc_page_count(F2FS_I_SB(inode), S_ISDIR(inode->i_mode) ?
+-				F2FS_DIRTY_DENTS : F2FS_DIRTY_DATA);
+-	if (IS_NOQUOTA(inode))
+-		inc_page_count(F2FS_I_SB(inode), F2FS_DIRTY_QDATA);
++	struct f2fs_inode_info *fi = F2FS_I(inode);
++	struct f2fs_sb_info *sbi = F2FS_I_SB(inode);
++
++	spin_lock(&fi->qdata_lock);
++	atomic_inc(&fi->dirty_pages);
++	inc_page_count(sbi, S_ISDIR(inode->i_mode) ?
++			F2FS_DIRTY_DENTS : F2FS_DIRTY_DATA);
++	f2fs_reconcile_qdata_pages(inode);
++	spin_unlock(&fi->qdata_lock);
+ }
+ 
+ static inline void dec_page_count(struct f2fs_sb_info *sbi, int count_type)
+@@ -2828,15 +2865,19 @@
+ 
+ static inline void inode_dec_dirty_pages(struct inode *inode)
+ {
++	struct f2fs_inode_info *fi = F2FS_I(inode);
++	struct f2fs_sb_info *sbi = F2FS_I_SB(inode);
++
+ 	if (!S_ISDIR(inode->i_mode) && !S_ISREG(inode->i_mode) &&
+ 			!S_ISLNK(inode->i_mode))
+ 		return;
+ 
+-	atomic_dec(&F2FS_I(inode)->dirty_pages);
+-	dec_page_count(F2FS_I_SB(inode), S_ISDIR(inode->i_mode) ?
+-				F2FS_DIRTY_DENTS : F2FS_DIRTY_DATA);
+-	if (IS_NOQUOTA(inode))
+-		dec_page_count(F2FS_I_SB(inode), F2FS_DIRTY_QDATA);
++	spin_lock(&fi->qdata_lock);
++	atomic_dec(&fi->dirty_pages);
++	dec_page_count(sbi, S_ISDIR(inode->i_mode) ?
++			F2FS_DIRTY_DENTS : F2FS_DIRTY_DATA);
++	f2fs_reconcile_qdata_pages(inode);
++	spin_unlock(&fi->qdata_lock);
+ }
+ 
+ static inline void inc_atomic_write_cnt(struct inode *inode)
+diff --git a/fs/f2fs/super.c b/fs/f2fs/super.c
+--- a/fs/f2fs/super.c
++++ b/fs/f2fs/super.c
+@@ -1828,6 +1828,9 @@
+ 
+ 	/* Initialize f2fs-specific inode info */
+ 	atomic_set(&fi->dirty_pages, 0);
++	spin_lock_init(&fi->qdata_lock);
++	fi->qdata_pages = 0;
++	fi->qdata_transition = false;
+ 	atomic_set(&fi->i_compr_blocks, 0);
+ 	atomic_set(&fi->open_count, 0);
+ 	atomic_set(&fi->writeback, 0);
+@@ -3335,6 +3338,21 @@
+ 	return err;
+ }
+ 
++static int f2fs_dquot_quota_off(struct super_block *sb, int type)
++{
++	struct inode *inode = sb_dqopt(sb)->files[type];
++	int err;
++
++	if (!inode || !igrab(inode))
++		return dquot_quota_off(sb, type);
++
++	f2fs_set_qdata_transition(inode, true);
++	err = dquot_quota_off(sb, type);
++	f2fs_set_qdata_transition(inode, false);
++	iput(inode);
++	return err;
++}
++
+ static int f2fs_quota_on_mount(struct f2fs_sb_info *sbi, int type)
+ {
+ 	int err;
+@@ -3351,7 +3369,7 @@
+ 
+ 	err = f2fs_quota_convert_inline(sb_dqopt(sbi->sb)->files[type]);
+ 	if (err)
+-		dquot_quota_off(sbi->sb, type);
++		f2fs_dquot_quota_off(sbi->sb, type);
+ 	return err;
+ }
+ 
+@@ -3398,7 +3416,9 @@
+ 
+ 	/* Don't account quota for quota files to avoid recursion */
+ 	inode_lock(qf_inode);
++	f2fs_set_qdata_transition(qf_inode, true);
+ 	qf_inode->i_flags |= S_NOQUOTA;
++	f2fs_set_qdata_transition(qf_inode, false);
+ 
+ 	if ((F2FS_I(qf_inode)->i_flags & qf_flag) != qf_flag) {
+ 		F2FS_I(qf_inode)->i_flags |= qf_flag;
+@@ -3439,7 +3459,7 @@
+ 				f2fs_err(sbi, "Failed to enable quota tracking (type=%d, err=%d). Please run fsck to fix.",
+ 					 type, err);
+ 				for (type--; type >= 0; type--)
+-					dquot_quota_off(sb, type);
++					f2fs_dquot_quota_off(sb, type);
+ 				set_sbi_flag(sbi, SBI_QUOTA_NEED_REPAIR);
+ 				return err;
+ 			}
+@@ -3569,7 +3589,9 @@
+ 	if (err)
+ 		goto out;
+ 
++	f2fs_set_qdata_transition(inode, true);
+ 	err = dquot_quota_on(sb, type, format_id, path);
++	f2fs_set_qdata_transition(inode, false);
+ 	if (err)
+ 		goto out;
+ 
+@@ -3589,13 +3611,15 @@
+ 	int err;
+ 
+ 	if (!inode || !igrab(inode))
+-		return dquot_quota_off(sb, type);
++		return f2fs_dquot_quota_off(sb, type);
+ 
+ 	err = f2fs_do_quota_sync(sb, type);
+ 	if (err)
+ 		goto out_put;
+ 
++	f2fs_set_qdata_transition(inode, true);
+ 	err = dquot_quota_off(sb, type);
++	f2fs_set_qdata_transition(inode, false);
+ 	if (err || f2fs_sb_has_quota_ino(F2FS_SB(sb)))
+ 		goto out_put;
+ 
+@@ -3639,7 +3663,7 @@
+ 	for (type = 0; type < MAXQUOTAS; type++) {
+ 		err = __f2fs_quota_off(sb, type);
+ 		if (err) {
+-			int ret = dquot_quota_off(sb, type);
++			int ret = f2fs_dquot_quota_off(sb, type);
+ 
+ 			f2fs_err(F2FS_SB(sb), "Fail to turn off disk quota (type: %d, err: %d, ret:%d), Please run fsck to fix it.",
+ 				 type, err, ret);

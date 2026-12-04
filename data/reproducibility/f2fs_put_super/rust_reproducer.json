@@ -1,0 +1,14 @@
+{
+  "adaptation": "Rust-only executable preserving the crafted filesystem image, mount options, file creation, exact 32-byte write payload, and Q_QUOTAON_GRP target. A writer thread continuously overlaps the write operation with quotactl because scheduler luck in the generated threaded C reproducer made the narrow dirtying window nondeterministic in QEMU; this is a controlled amplification of the same write/quotaon race. Wireless setup is omitted because it is unrelated to the four syscalls and the module-less initramfs cannot load cfg80211/mac80211.",
+  "c_artifacts_removed": [
+    "repro.c",
+    "repro_qemu.c"
+  ],
+  "image": "data/reproducibility/f2fs_put_super/f2fs.img.gz",
+  "image_gzip_sha256": "01f5911a9e480c72fc519f902fd83f45e7bb6723c2441a695104623cf572a9a0",
+  "implementation_language": "rust",
+  "reason_c_artifacts_removed": "project requirement: newly maintained reproduction harnesses must be Rust-only; repro.syz and upstream URLs retain the original public reproducer provenance",
+  "rust_reproducer": "data/reproducibility/f2fs_put_super/repro.rs",
+  "source_c_reproducer_url": "https://syzkaller.appspot.com/text?tag=ReproC&x=17f858cd580000",
+  "syz_reproducer": "data/reproducibility/f2fs_put_super/repro.syz"
+}

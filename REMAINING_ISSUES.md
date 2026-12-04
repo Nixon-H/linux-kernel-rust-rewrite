@@ -30,3 +30,6 @@ The `jfs_rmdir` positive/negative controls validate the corrupted-link-count rep
 
 ### NTFS3/iomap validation limitation
 The `iomap_release_folio` fix is validated only through the targeted timing-dependent race reproducer. It lacks upstream review, compressed-NTFS validation, and broader xfstests coverage; negative control repetition reduces but does not eliminate race nondeterminism.
+
+### F2FS qdata validation limitation
+The `f2fs_put_super` fix is validated with a controlled-race Rust reproducer rather than byte-for-byte generated syzkaller execution. It is adapted from an upstream-submitted candidate but lacks upstream review/acceptance, xfstests coverage, and broader quota/f2fs regression validation. The corrupted image intentionally produces unrelated write/checkpoint noise.

@@ -15,13 +15,21 @@ ACTIVE_SECONDS="${F2FS_ACTIVE_SECONDS:-18}"
 [ -f "$BZIMAGE" ] || { echo "missing kernel image: $BZIMAGE" >&2; exit 2; }
 [ -x "$QEMU" ] || { echo "missing QEMU; run scripts/prepare_qemu.sh" >&2; exit 2; }
 mkdir -p "$CACHE/repro-bin"
-if [ ! -x "$REPRO" ] || [ "$ROOT/data/reproducibility/f2fs_put_super/repro_qemu.c" -nt "$REPRO" ]; then
-    gcc -static -O2 -w -pthread -o "$REPRO" "$ROOT/data/reproducibility/f2fs_put_super/repro_qemu.c"
+IMAGE_GZ="$ROOT/data/reproducibility/f2fs_put_super/f2fs.img.gz"
+IMAGE="$CACHE/repro-bin/f2fs.img"
+REPRO_SOURCE="$ROOT/data/reproducibility/f2fs_put_super/repro.rs"
+if [ ! -x "$REPRO" ] || [ "$REPRO_SOURCE" -nt "$REPRO" ]; then
+    rustc --edition=2021 -O -C target-feature=+crt-static -C strip=symbols \
+        -o "$REPRO" "$REPRO_SOURCE"
+fi
+if [ ! -f "$IMAGE" ] || [ "$IMAGE_GZ" -nt "$IMAGE" ]; then
+    gzip -dc "$IMAGE_GZ" >"$IMAGE"
 fi
 rm -rf "$INITRAMFS_DIR"
 mkdir -p "$INITRAMFS_DIR/bin"
 cp /usr/bin/busybox "$INITRAMFS_DIR/bin/busybox"
 cp "$REPRO" "$INITRAMFS_DIR/repro"
+cp "$IMAGE" "$INITRAMFS_DIR/f2fs.img"
 cat >"$INITRAMFS_DIR/init" <<EOS
 #!/bin/busybox sh
 /bin/busybox mkdir -p /dev /proc /sys /tmp
@@ -29,7 +37,7 @@ cat >"$INITRAMFS_DIR/init" <<EOS
 /bin/busybox mount -t proc proc /proc
 /bin/busybox mount -t sysfs sysfs /sys
 /bin/busybox echo F2FS_REPRO_START
-/repro &
+/repro 0 30 &
 /bin/busybox sleep $ACTIVE_SECONDS
 /bin/busybox echo F2FS_REPRO_ACTIVE_COMPLETE
 /bin/busybox poweroff -f
@@ -53,7 +61,9 @@ if grep -qa 'f2fs_put_super' "$LOG" && grep -qaE 'kernel BUG|invalid opcode|cut 
     echo "f2fs_put_super_repro=bug-observed"
     exit 10
 fi
-if grep -q F2FS_REPRO_START "$LOG" && grep -q F2FS_REPRO_ACTIVE_COMPLETE "$LOG" && grep -qa 'F2FS-fs' "$LOG" && ! grep -qaE 'kernel BUG|invalid opcode|cut here' "$LOG"; then
+if grep -q F2FS_REPRO_START "$LOG" && grep -q F2FS_REPRO_ACTIVE_COMPLETE "$LOG" && \
+   grep -qa 'rust f2fs race iteration complete' "$LOG" && \
+   ! grep -qaE 'kernel BUG|invalid opcode|cut here' "$LOG"; then
     echo "f2fs_put_super_repro=no-bug-observed-during-active-window"
     exit 0
 fi
