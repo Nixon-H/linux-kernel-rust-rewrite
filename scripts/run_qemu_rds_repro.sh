@@ -13,6 +13,7 @@ LOG="$CACHE/qemu-rds-repro.log"
 REPRO="$CACHE/repro-bin/rds_sendmsg_repro"
 SECONDS_BOUND="${RDS_REPRO_SECONDS:-45}"
 RUN_SECONDS="${RDS_REPRO_RUN_SECONDS:-12}"
+SCAN_SECONDS="${RDS_REPRO_SCAN_SECONDS:-8}"
 
 [ -f "$BZIMAGE" ] || { echo "missing kernel image: $BZIMAGE" >&2; exit 2; }
 [ -x "$QEMU" ] || { echo "missing QEMU; run scripts/prepare_qemu.sh" >&2; exit 2; }
@@ -26,19 +27,49 @@ fi
 rm -rf "$INITRAMFS_DIR"
 mkdir -p "$INITRAMFS_DIR/bin" "$INITRAMFS_DIR/mnt"
 cp /usr/bin/busybox "$INITRAMFS_DIR/bin/busybox"
+mkdir -p "$INITRAMFS_DIR/lib/x86_64-linux-gnu" "$INITRAMFS_DIR/lib64"
+cp /usr/sbin/tc "$INITRAMFS_DIR/bin/tc-full"
+cp /bin/ip "$INITRAMFS_DIR/bin/ip-full"
+(ldd /usr/sbin/tc; ldd /bin/ip) | while read -r _ _ lib rest; do
+    case "$lib" in /lib/*|/usr/lib/*) cp "$lib" "$INITRAMFS_DIR/lib/x86_64-linux-gnu/" ;; esac
+done
+cp /lib64/ld-linux-x86-64.so.2 "$INITRAMFS_DIR/lib64/"
 cp "$REPRO" "$INITRAMFS_DIR/repro"
+if [ ! -x "$CACHE/repro-bin/rds_targeted" ] || [ "$ROOT/data/reproducibility/rds_sendmsg/targeted_zcopy_close_repro.c" -nt "$CACHE/repro-bin/rds_targeted" ]; then
+    gcc -static -O2 -Wall -o "$CACHE/repro-bin/rds_targeted" "$ROOT/data/reproducibility/rds_sendmsg/targeted_zcopy_close_repro.c"
+fi
+cp "$CACHE/repro-bin/rds_targeted" "$INITRAMFS_DIR/targeted"
 cat >"$INITRAMFS_DIR/init" <<EOS
 #!/bin/busybox sh
 /bin/busybox mkdir -p /dev /proc /sys /tmp /mnt /sys/kernel/debug
 /bin/busybox mount -t devtmpfs devtmpfs /dev
 /bin/busybox mount -t proc proc /proc
 /bin/busybox mount -t sysfs sysfs /sys
-/bin/busybox mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null
+/bin/busybox mount -t debugfs debugfs /sys/kernel/debug
+/bin/busybox mkdir -p /run/netns
+/bin/busybox ip link set lo up 2>/dev/null
+/bin/ip-full netns add rdspeer
+/bin/ip-full link add veth0 type veth peer name veth1
+/bin/ip-full link set veth1 netns rdspeer
+/bin/ip-full addr add 172.20.20.170/24 dev veth0
+/bin/ip-full link set veth0 up
+/bin/ip-full netns exec rdspeer /bin/ip-full addr add 172.20.20.187/24 dev veth1
+/bin/ip-full netns exec rdspeer /bin/ip-full link set veth1 up
+/bin/ip-full netns exec rdspeer /bin/ip-full link set lo up
+/bin/tc-full qdisc add dev veth0 root netem delay 120ms
+/bin/ip-full netns exec rdspeer /bin/tc-full qdisc add dev veth1 root netem delay 120ms
 /bin/busybox echo RDS_REPRO_START
+/targeted 0 &
+/targeted 1 &
+/targeted 2 &
+/targeted 3 &
+/targeted 4 &
+/targeted 5 &
+wait
 /repro &
 /bin/busybox sleep $RUN_SECONDS
-/bin/busybox echo scan > /sys/kernel/debug/kmemleak 2>/dev/null
-/bin/busybox sleep 3
+/bin/busybox echo scan > /sys/kernel/debug/kmemleak
+/bin/busybox sleep $SCAN_SECONDS
 /bin/busybox echo RDS_REPRO_SCAN_COMPLETE
 /bin/busybox poweroff -f
 EOS
