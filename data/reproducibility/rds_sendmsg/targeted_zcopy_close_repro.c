@@ -74,7 +74,7 @@ int main(int argc, char **argv)
         *(unsigned int *)CMSG_DATA(cmsg) = 0x42;
         msg.msg_controllen = cmsg->cmsg_len;
 
-        ssize_t ret = sendmsg(fd, &msg, MSG_ZEROCOPY | MSG_DONTWAIT);
+        ssize_t ret = sendmsg(fd, &msg, MSG_ZEROCOPY);
         if (ret < 0) {
             if (iter == 0)
                 printf("sendmsg iter 0 error %d\n", errno);
