@@ -122,3 +122,7 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 
 `kernel-rust/lib/bust_spinlocks.c.rs` intentionally performs lockless manipulation of the global `oops_in_progress` counter because that is the upstream panic/oops contract: this path must remain usable when normal locking may already be broken. Unsafe code is confined to the global counter write and calls to the existing console/klogd primitives. The implementation does not claim to make the panic pipeline race-free; it preserves the exact upstream protocol. No C fallback implementation or export shim exists.
 
+
+## 2026-12-05 uuid raw-memory ABI
+
+`kernel-rust/lib/uuid.c.rs` confines unsafe code to caller-provided UUID/GUID objects, raw output byte arrays, fixed 36-byte input reads, and kernel random-provider FFI. Parsing, validation, permutation, and version/variant bit manipulation are implemented in Rust. The upstream non-NUL/trailing-byte contract is preserved intentionally. No C fallback implementation or export shim exists.
