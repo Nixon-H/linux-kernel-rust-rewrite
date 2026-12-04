@@ -63,7 +63,10 @@ if [ "${REPRO_CONFIG:-0}" = 1 ]; then
         --enable MEDIA_USB_SUPPORT \
         --enable VIDEO_DEV \
         --enable VIDEO_EM28XX \
-        --enable VIDEO_EM28XX_V4L2
+        --enable VIDEO_EM28XX_V4L2 \
+        --enable BLK_DEV_LOOP \
+        --disable NTFS_FS \
+        --enable NTFS3_FS
 fi
 make -C "$KSRC" O="$KOUT" LLVM=1 olddefconfig
 make -C "$KSRC" O="$KOUT" LLVM=1 -j"$JOBS" bzImage
