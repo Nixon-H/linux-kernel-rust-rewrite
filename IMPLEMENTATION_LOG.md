@@ -161,3 +161,11 @@ No upstream kernel component is claimed migrated in this checkpoint.
 - Expected x86-64 exports are present in `Module.symvers`; aligned low-level variants are correctly absent because `CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS=y`.
 - Generated `0013-siphash-rust.patch`; applying it to the validated twelve-patch reconstruction reproduces the tested tree with zero full-tree differences.
 - Updated inventory: twenty-seven implementation files are verified in the narrow recorded scope; 65,913 C/header/assembly implementation files remain `NOT_STARTED`. Aligned compile-time fallback variants and the 32-bit HalfSipHash target-width path are implemented but not build/runtime validated in this configuration.
+
+## 2026-12-04 — argv and atomic decrement-and-lock migration
+
+- Implemented `lib/argv_split.c` in pure Rust, preserving the copied-string ownership model, hidden pre-vector allocation slot, whitespace tokenisation, NULL termination, `argcp` behavior, and exact `argv_free` layout contract. No C fallback or export shim exists.
+- Implemented `lib/dec_and_lock.c` in pure Rust, preserving the upstream two-phase atomic decrement/zero-transition lock protocol for normal, irqsave, raw, and raw-irqsave variants. Small Rust-for-Linux helper wrappers were added only because irqsave/raw spinlock operations are C macros/inline functions; the migrated algorithm itself is entirely Rust.
+- Enabled `CONFIG_SMP=y` for this validation configuration so the locking migration is no longer evaluated only in a uniprocessor kernel. Corrected the Rust-for-Linux helper regeneration ordering by rebuilding the bindings/kernel crates after changing helper definitions.
+- Warning-free SMP build #27 produced `bzImage`. QEMU with two vCPUs reached `INITRAMFS_TESTS_COMPLETE`; `argv_split_rust` passed 3/3 and `dec_and_lock_rust` passed 4/4; regression modules loaded; final log had zero WARNING/BUG/Oops/panic reports.
+- Generated `0014-argv-dec-and-lock-rust.patch`; reconstruction against the validated thirteen-patch state is exact. Inventory: 29 implementation files verified in the narrow recorded scope; 65,911 remain `NOT_STARTED`.
