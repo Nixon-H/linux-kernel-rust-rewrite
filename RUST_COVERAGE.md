@@ -71,3 +71,7 @@ Nineteen upstream implementation files now have verified in-kernel Rust counterp
 ## 2026-12-04 red-black tree verification update
 
 Twenty upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. `lib/rbtree.c` is the first core intrusive data-structure migration beyond generic sorting and lockless-list helpers. The inventory records 20 `VERIFIED` rows and 65,920 C/header/assembly implementation files remaining `NOT_STARTED`. Validation includes upstream augmented/non-augmented invariant checks, but dedicated multicore race stress and non-x86 validation remain future work.
+
+## 2026-12-04 data-structure and utility verification update
+
+Twenty-five upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. The newly verified files since the red-black tree checkpoint are `lib/timerqueue.c`, `lib/plist.c`, `lib/ctype.c`, `lib/win_minmax.c`, and `lib/memcat_p.c`. The inventory records 25 `VERIFIED` rows and 65,915 C/header/assembly implementation files remaining `NOT_STARTED`. Verified coverage is approximately 0.038% of the 65,940 implementation-file migration namespace. This remains library/data-structure coverage only; no kernel subsystem migration is claimed.

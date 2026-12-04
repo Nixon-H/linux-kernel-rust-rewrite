@@ -2,32 +2,35 @@
 
 ## Current verified scope
 
-Only six CRC leaf-library files, nine math leaf-library files, two generic sorting files, two concurrency primitive files, and the red-black tree core have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is extremely small relative to the full kernel.
+Twenty-five library/data-structure implementation files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is only about 0.038% of the implementation-file migration namespace.
 
 ## Not yet complete
 
-- 65,920 upstream C/header/assembly implementation files still have no project Rust implementation.
+- 65,915 upstream C/header/assembly implementation files still have no project Rust implementation.
 - No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated.
-- CRC verification is limited to x86-64 and a tiny configuration; other architectures, broad distro configurations, and production workloads remain untested.
+- Verification is limited to x86-64 and a tiny configuration; other architectures, broad distro configurations, and production workloads remain untested.
+- `CONFIG_DEBUG_PLIST` is disabled; upstream debug-plist boot selftest coverage is not claimed, although stronger embedded plist invariant tests pass.
+- `memcat_p` allocation uses the underlying kmalloc allocation entry point; allocation-profiling hook equivalence is not claimed.
 - Direct out-of-module consumers of the inline `crc_ccitt_byte`/`crc_itu_t_byte` table helpers have not been separately runtime-tested, although the data exports and table contents are verified.
-- Performance measurements are smoke evidence only. CRC16 was slightly lower in one repeated built-in comparison with nearby/overlapping ranges; stronger controlled measurements are needed.
+- Performance measurements are smoke evidence only; stronger controlled measurements are needed.
 - The CRC benchmark harness zero-time division is locally fixed and verified, but it has not been upstreamed or compared against upstream mainline.
-- CRC4 edge-case UB/OOB hardening exists only in the Rust implementation; the C fallback remains upstream-equivalent for fallback compatibility.
 - No CVE or syzbot security defect has been reproduced and fixed by this project yet.
 - Syzbot detail enrichment remains incomplete because the public dashboard rate-limited the initial pass.
 - Symbol-level call graphs and configuration-dependent reachability remain unimplemented; dependency analysis is include-level.
 - Continuous fuzzing, KASAN/KCSAN/UBSAN validation, and broad kselftest integration are not yet operational.
-- Heavy build execution has moved into the existing Devin cloud VM, but only one pre-existing cloud session VM is being used; no additional cloud session capacity is assumed. aarch64 runtime validation remains blocked because `qemu-system-aarch64` is not installed in that environment.
+- Heavy build execution remains in the existing Devin cloud VM. aarch64 runtime validation remains blocked because `qemu-system-aarch64` is not installed in that environment.
+- The cloud SSH path can sleep and require re-establishing the control connection; this is an infrastructure inconvenience, not a source-tree defect.
 
 ## Exact next actions
 
-1. Benchmark the math helpers or document why arithmetic microbenchmarks are not yet meaningful in the current harness.
-2. Add direct module-consumer tests for exported CRC table inline helpers if feasible.
-3. Improve benchmark methodology with controlled repeated built-in vs module comparisons.
-4. Resume syzbot detail enrichment and reproduce the highest-priority candidates in `data/actionable_syzbot_candidates.json`.
-5. Generate configuration-specific `compile_commands.json` and symbol-level call graphs for the next migration candidates.
-6. Keep large source/build/test artifacts in the cloud VM and avoid re-expanding local storage use.
+1. Migrate the next honestly testable utility/data-structure batch; `siphash` was evaluated but deferred until its architecture/config-dependent aligned, unaligned, 64-bit, and 32-bit half-siphash paths can all be represented without weakening ABI fidelity.
+2. Add race-stress validation for `errseq`, `llist`, rbtree lockless-lookup constraints, timerqueue users, and plist consumers.
+3. Benchmark the math helpers and core data-structure operations or document why the current harness cannot yet produce meaningful controlled numbers.
+4. Add direct module-consumer tests for exported CRC table inline helpers if feasible.
+5. Resume syzbot detail enrichment and reproduce the highest-priority candidates in `data/actionable_syzbot_candidates.json`.
+6. Generate configuration-specific `compile_commands.json` and symbol-level call graphs for the next migration candidates.
+7. Establish cross-architecture compile validation before attempting architecture-dependent files such as `div64`.
 
 ## Current local checkpoint
 
-The cloud working branch is `devin/local-continuation-kernel-integration`. Twenty library/data-structure files are verified and now use pure-Rust integration without fallback/export-shim C objects in the narrow x86-64 scope after the fixed-point/rational/reciprocal slice. The branch has been pushed through the pure-Rust retrofit; the current checkpoint adds the math/concurrency slice.
+The cloud working branch is `devin/local-continuation-kernel-integration` at the pushed utility-library checkpoint. Twenty-five library/data-structure files are verified in the narrow x86-64 scope and use pure-Rust integration without fallback/export-shim C objects.
