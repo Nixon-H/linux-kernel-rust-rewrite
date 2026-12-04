@@ -91,3 +91,7 @@ Twenty-nine upstream implementation files now have verified in-kernel Rust count
 ## 2026-12-04 base64 verification update
 
 `lib/base64.c` is now verified in the narrow x86-64 SMP QEMU/KUnit scope. Verified implementation files: 30; remaining NOT_STARTED: 65,910 (about 0.062%).
+
+## 2026-12-05 flexible-proportions verification update
+
+Fifty-one upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/flex_proportions.c`. The inventory records 51 `VERIFIED` rows and 65,889 implementation files remaining `NOT_STARTED` (approximately 0.077% verified coverage). This is still small library coverage only; no subsystem migration is claimed.
