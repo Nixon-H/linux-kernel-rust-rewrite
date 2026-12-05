@@ -6,9 +6,9 @@
 //! unavoidable at object boundaries, but pointer manipulation is isolated in small helpers and the
 //! insertion/deletion balancing control flow is explicit Rust. No C fallback or export shim is used.
 
-use core::sync::atomic::{AtomicPtr, Ordering};
 use kernel::bindings;
 use kernel::prelude::*;
+use kernel::sync::atomic::{Release, Relaxed, atomic_load, atomic_store};
 
 type Node = *mut bindings::rb_node;
 type NodeConst = *const bindings::rb_node;
@@ -74,42 +74,41 @@ fn rb_set_parent_color(node: Node, parent: Node, color: usize) {
 
 #[inline]
 fn read_left(node: Node) -> Node {
-    // SAFETY: node is valid; volatile access mirrors Linux READ_ONCE without forming a Rust
+    // SAFETY: node is valid; relaxed kernel atomic access is the LKMM form of the upstream lockless read without forming a Rust
     // reference to shared mutable memory.
-    unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*node).rb_left)) }
+    unsafe { atomic_load(core::ptr::addr_of_mut!((*node).rb_left), Relaxed) }
 }
 
 #[inline]
 fn read_right(node: Node) -> Node {
     // SAFETY: same contract as read_left.
-    unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*node).rb_right)) }
+    unsafe { atomic_load(core::ptr::addr_of_mut!((*node).rb_right), Relaxed) }
 }
 
 #[inline]
 fn write_left(node: Node, value: Node) {
-    // SAFETY: node is valid; volatile write mirrors WRITE_ONCE. The caller is responsible for
+    // SAFETY: node is valid; relaxed kernel atomic store is the LKMM form of upstream WRITE_ONCE. The caller is responsible for
     // ordering the update so lockless readers cannot observe a loop, as documented upstream.
-    unsafe { core::ptr::write_volatile(core::ptr::addr_of_mut!((*node).rb_left), value) }
+    unsafe { atomic_store(core::ptr::addr_of_mut!((*node).rb_left), value, Relaxed) }
 }
 
 #[inline]
 fn write_right(node: Node, value: Node) {
     // SAFETY: same contract as write_left.
-    unsafe { core::ptr::write_volatile(core::ptr::addr_of_mut!((*node).rb_right), value) }
+    unsafe { atomic_store(core::ptr::addr_of_mut!((*node).rb_right), value, Relaxed) }
 }
 
 #[inline]
 fn write_root(root: Root, value: Node) {
-    // SAFETY: root is valid; volatile write mirrors WRITE_ONCE.
-    unsafe { core::ptr::write_volatile(core::ptr::addr_of_mut!((*root).rb_node), value) }
+    // SAFETY: root is valid; relaxed kernel atomic store is the LKMM form of upstream WRITE_ONCE.
+    unsafe { atomic_store(core::ptr::addr_of_mut!((*root).rb_node), value, Relaxed) }
 }
 
 #[inline]
 fn rcu_store(slot: *mut Node, value: Node) {
     // SAFETY: the slot is a pointer-sized word valid for atomic access under the upstream RCU
     // publication contract. Release ordering matches rcu_assign_pointer's publication requirement.
-    let atomic = unsafe { &*slot.cast::<AtomicPtr<bindings::rb_node>>() };
-    atomic.store(value, Ordering::Release);
+    unsafe { atomic_store(slot, value, Release) };
 }
 
 #[inline]

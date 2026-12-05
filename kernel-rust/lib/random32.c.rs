@@ -17,27 +17,14 @@
 //! exactly the upstream responsibility for avoiding concurrent use when they need
 //! a deterministic sequence.
 
-use core::sync::atomic::{AtomicU32, Ordering};
 use kernel::bindings;
 use kernel::ffi::c_void;
 use kernel::prelude::*;
-
-const _: () = {
-    assert!(core::mem::size_of::<AtomicU32>() == core::mem::size_of::<u32>());
-    assert!(core::mem::align_of::<AtomicU32>() == core::mem::align_of::<u32>());
-};
+use kernel::sync::atomic::{Relaxed, atomic_load, atomic_store};
 
 #[inline]
 fn tausworthe(s: u32, a: u32, b: u32, c: u32, d: u32) -> u32 {
     ((s & c) << d) ^ (((s << a) ^ s) >> b)
-}
-
-#[inline]
-unsafe fn atomic_u32<'a>(ptr: *mut u32) -> &'a AtomicU32 {
-    // SAFETY: `AtomicU32` has the same size and alignment as `u32`, as verified
-    // by the compile-time assertions above. The caller guarantees that `ptr`
-    // designates a valid, live 32-bit state word for the returned lifetime.
-    unsafe { &*ptr.cast::<AtomicU32>() }
 }
 
 #[inline]
@@ -54,26 +41,19 @@ unsafe fn prandom_step(state: *mut bindings::rnd_state) -> u32 {
     };
 
     // SAFETY: all four pointers were formed from valid, live state words above.
-    let (s1_atomic, s2_atomic, s3_atomic, s4_atomic) = unsafe {
-        (
-            atomic_u32(s1_ptr),
-            atomic_u32(s2_ptr),
-            atomic_u32(s3_ptr),
-            atomic_u32(s4_ptr),
-        )
-    };
+    // Relaxed kernel atomics preserve the upstream intentionally racy per-word
+    // access discipline without imposing C++ atomic-object semantics.
+    let s1 = tausworthe(unsafe { atomic_load(s1_ptr, Relaxed) }, 6, 13, 4_294_967_294, 18);
+    unsafe { atomic_store(s1_ptr, s1, Relaxed) };
 
-    let s1 = tausworthe(s1_atomic.load(Ordering::Relaxed), 6, 13, 4_294_967_294, 18);
-    s1_atomic.store(s1, Ordering::Relaxed);
+    let s2 = tausworthe(unsafe { atomic_load(s2_ptr, Relaxed) }, 2, 27, 4_294_967_288, 2);
+    unsafe { atomic_store(s2_ptr, s2, Relaxed) };
 
-    let s2 = tausworthe(s2_atomic.load(Ordering::Relaxed), 2, 27, 4_294_967_288, 2);
-    s2_atomic.store(s2, Ordering::Relaxed);
+    let s3 = tausworthe(unsafe { atomic_load(s3_ptr, Relaxed) }, 13, 21, 4_294_967_280, 7);
+    unsafe { atomic_store(s3_ptr, s3, Relaxed) };
 
-    let s3 = tausworthe(s3_atomic.load(Ordering::Relaxed), 13, 21, 4_294_967_280, 7);
-    s3_atomic.store(s3, Ordering::Relaxed);
-
-    let s4 = tausworthe(s4_atomic.load(Ordering::Relaxed), 3, 12, 4_294_967_168, 13);
-    s4_atomic.store(s4, Ordering::Relaxed);
+    let s4 = tausworthe(unsafe { atomic_load(s4_ptr, Relaxed) }, 3, 12, 4_294_967_168, 13);
+    unsafe { atomic_store(s4_ptr, s4, Relaxed) };
 
     s1 ^ s2 ^ s3 ^ s4
 }
@@ -235,14 +215,26 @@ unsafe fn seed_one_possible_cpu(pcpu_state: *mut bindings::rnd_state, cpu: u32) 
     // a valid 32-bit state word. Atomic stores preserve the upstream field
     // contents without assuming deterministic concurrent whole-state access.
     unsafe {
-        atomic_u32(core::ptr::addr_of_mut!((*state).s1).cast::<u32>())
-            .store(seed_word(seeds[0], 2), Ordering::Relaxed);
-        atomic_u32(core::ptr::addr_of_mut!((*state).s2).cast::<u32>())
-            .store(seed_word(seeds[1], 8), Ordering::Relaxed);
-        atomic_u32(core::ptr::addr_of_mut!((*state).s3).cast::<u32>())
-            .store(seed_word(seeds[2], 16), Ordering::Relaxed);
-        atomic_u32(core::ptr::addr_of_mut!((*state).s4).cast::<u32>())
-            .store(seed_word(seeds[3], 128), Ordering::Relaxed);
+        atomic_store(
+            core::ptr::addr_of_mut!((*state).s1).cast::<u32>(),
+            seed_word(seeds[0], 2),
+            Relaxed,
+        );
+        atomic_store(
+            core::ptr::addr_of_mut!((*state).s2).cast::<u32>(),
+            seed_word(seeds[1], 8),
+            Relaxed,
+        );
+        atomic_store(
+            core::ptr::addr_of_mut!((*state).s3).cast::<u32>(),
+            seed_word(seeds[2], 16),
+            Relaxed,
+        );
+        atomic_store(
+            core::ptr::addr_of_mut!((*state).s4).cast::<u32>(),
+            seed_word(seeds[3], 128),
+            Relaxed,
+        );
         prandom_warmup_impl(state);
     }
 }

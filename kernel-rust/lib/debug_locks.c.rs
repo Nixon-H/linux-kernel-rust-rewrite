@@ -4,22 +4,16 @@
 //!
 //! The two exported integers remain directly accessible C ABI data objects.
 //! `debug_locks_off()` preserves the important upstream concurrency rule: after
-//! a plain nonzero observation, exactly one contender can win the fully ordered
-//! exchange that transitions `debug_locks` to zero. Rust's `AtomicI32::swap`
-//! with `SeqCst` ordering is the pure-Rust encoding of that fully ordered
-//! return-value RMW operation. Relaxed atomic loads encode the unordered plain
-//! control-variable reads without introducing locks or extra serialization.
+//! a nonzero observation, exactly one contender can win the fully ordered
+//! exchange that transitions `debug_locks` to zero. Rust uses the kernel LKMM
+//! atomic facade for that exchange and for internal relaxed control-word accesses
+//! without changing the externally visible C `int` objects.
 //!
 //! There is no C fallback implementation and no C export shim.
 
-use core::sync::atomic::{AtomicI32, Ordering};
 use kernel::bindings;
 use kernel::prelude::*;
-
-const _: () = {
-    assert!(core::mem::size_of::<AtomicI32>() == core::mem::size_of::<i32>());
-    assert!(core::mem::align_of::<AtomicI32>() == core::mem::align_of::<i32>());
-};
+use kernel::sync::atomic::{Full, Relaxed, atomic_load, xchg};
 
 // `__read_mostly` is `.data..read_mostly` on these Rust-supported Linux
 // architectures and empty on riscv/um. Keeping the section conditional avoids
@@ -48,7 +42,7 @@ const _: () = {
     ),
     link_section = ".data..read_mostly"
 )]
-pub static debug_locks: AtomicI32 = AtomicI32::new(1);
+pub static mut debug_locks: i32 = 1;
 
 /// Whether lock-debugging failures are intentionally silent.
 ///
@@ -70,7 +64,7 @@ pub static debug_locks: AtomicI32 = AtomicI32::new(1);
     ),
     link_section = ".data..read_mostly"
 )]
-pub static debug_locks_silent: AtomicI32 = AtomicI32::new(0);
+pub static mut debug_locks_silent: i32 = 0;
 
 /// Turn off all lock debugging.
 ///
@@ -79,18 +73,20 @@ pub static debug_locks_silent: AtomicI32 = AtomicI32::new(0);
 /// fully ordered, so concurrent callers cannot all win the same transition.
 #[export]
 pub unsafe extern "C" fn debug_locks_off() -> i32 {
-    if debug_locks.load(Ordering::Relaxed) == 0 {
+    // SAFETY: both exported objects are valid, naturally aligned C `int` storage. Rust uses
+    // kernel atomic operations for its accesses so the racy upstream control variables do not
+    // create a Rust data race. Relaxed loads correspond to the upstream plain control reads at
+    // machine level; the direct upstream xchg is fully ordered.
+    if unsafe { atomic_load(core::ptr::addr_of_mut!(debug_locks), Relaxed) } == 0 {
         return 0;
     }
 
-    // Upstream uses xchg(&debug_locks, 0). As a return-value RMW operation it
-    // is fully ordered under the Linux atomic ordering rules. `SeqCst` swap is
-    // the corresponding pure-Rust atomic exchange.
-    if debug_locks.swap(0, Ordering::SeqCst) == 0 {
+    if unsafe { xchg(core::ptr::addr_of_mut!(debug_locks), 0, Full) } == 0 {
         return 0;
     }
 
-    if debug_locks_silent.load(Ordering::Relaxed) == 0 {
+    // SAFETY: same object validity and alignment as above.
+    if unsafe { atomic_load(core::ptr::addr_of_mut!(debug_locks_silent), Relaxed) } == 0 {
         // SAFETY: `console_verbose` has no pointer arguments or caller-owned
         // state requirements. It is the same kernel service used by upstream.
         unsafe { bindings::console_verbose() };
@@ -139,20 +135,40 @@ mod tests {
         core::ptr::addr_of_mut!(bindings::console_printk).cast::<i32>()
     }
 
+    unsafe fn load_locks() -> i32 {
+        // SAFETY: the exported object is valid aligned C int storage for kernel lifetime.
+        unsafe { atomic_load(core::ptr::addr_of_mut!(debug_locks), Relaxed) }
+    }
+
+    unsafe fn store_locks(value: i32) {
+        // SAFETY: same storage validity as load_locks().
+        unsafe { kernel::sync::atomic::atomic_store(core::ptr::addr_of_mut!(debug_locks), value, Relaxed) }
+    }
+
+    unsafe fn load_silent() -> i32 {
+        // SAFETY: the exported object is valid aligned C int storage for kernel lifetime.
+        unsafe { atomic_load(core::ptr::addr_of_mut!(debug_locks_silent), Relaxed) }
+    }
+
+    unsafe fn store_silent(value: i32) {
+        // SAFETY: same storage validity as load_silent().
+        unsafe { kernel::sync::atomic::atomic_store(core::ptr::addr_of_mut!(debug_locks_silent), value, Relaxed) }
+    }
+
     unsafe fn save_state() -> SavedState {
         // SAFETY: the console printk object is valid for the lifetime of the
         // kernel. Element zero is console_loglevel by `include/linux/printk.h`.
         let console_loglevel = unsafe { console_loglevel_ptr().read() };
         SavedState {
-            locks: debug_locks.load(Ordering::Relaxed),
-            silent: debug_locks_silent.load(Ordering::Relaxed),
+            locks: unsafe { load_locks() },
+            silent: unsafe { load_silent() },
             console_loglevel,
         }
     }
 
     unsafe fn restore_state(saved: &SavedState) {
-        debug_locks.store(saved.locks, Ordering::Relaxed);
-        debug_locks_silent.store(saved.silent, Ordering::Relaxed);
+        unsafe { store_locks(saved.locks) };
+        unsafe { store_silent(saved.silent) };
         // SAFETY: the pointer designates console_printk[0], restored here to
         // bound the side effect of deliberately exercising console_verbose().
         unsafe { console_loglevel_ptr().write(saved.console_loglevel) };
@@ -163,11 +179,11 @@ mod tests {
         // SAFETY: state is captured and restored around this intentionally
         // global-control-state test.
         let saved = unsafe { save_state() };
-        debug_locks.store(1, Ordering::Relaxed);
-        debug_locks_silent.store(1, Ordering::Relaxed);
+        unsafe { store_locks(1) };
+        unsafe { store_silent(1) };
 
         let first = unsafe { debug_locks_off() };
-        let after_first = debug_locks.load(Ordering::Relaxed);
+        let after_first = unsafe { load_locks() };
         let second = unsafe { debug_locks_off() };
         // SAFETY: restoration uses the values captured before the test.
         unsafe { restore_state(&saved) };
@@ -182,11 +198,11 @@ mod tests {
         // SAFETY: as above; console_loglevel is restored even though this test
         // deliberately exercises the console_verbose() path.
         let saved = unsafe { save_state() };
-        debug_locks.store(1, Ordering::Relaxed);
-        debug_locks_silent.store(0, Ordering::Relaxed);
+        unsafe { store_locks(1) };
+        unsafe { store_silent(0) };
 
         let first = unsafe { debug_locks_off() };
-        let after_first = debug_locks.load(Ordering::Relaxed);
+        let after_first = unsafe { load_locks() };
         let second = unsafe { debug_locks_off() };
         // SAFETY: restoration uses the values captured before the test.
         unsafe { restore_state(&saved) };
@@ -200,11 +216,11 @@ mod tests {
     fn already_disabled_does_not_win_a_transition() {
         // SAFETY: as above.
         let saved = unsafe { save_state() };
-        debug_locks.store(0, Ordering::Relaxed);
-        debug_locks_silent.store(0, Ordering::Relaxed);
+        unsafe { store_locks(0) };
+        unsafe { store_silent(0) };
 
         let result = unsafe { debug_locks_off() };
-        let after = debug_locks.load(Ordering::Relaxed);
+        let after = unsafe { load_locks() };
         // SAFETY: restoration uses the values captured before the test.
         unsafe { restore_state(&saved) };
 
@@ -214,9 +230,9 @@ mod tests {
 
     #[test]
     fn exported_control_words_have_c_int_layout() {
-        assert_eq!(core::mem::size_of_val(&debug_locks), 4);
-        assert_eq!(core::mem::align_of_val(&debug_locks), 4);
-        assert_eq!(core::mem::size_of_val(&debug_locks_silent), 4);
-        assert_eq!(core::mem::align_of_val(&debug_locks_silent), 4);
+        assert_eq!(core::mem::size_of::<i32>(), 4);
+        assert_eq!(core::mem::align_of::<i32>(), 4);
+        assert_eq!(core::mem::size_of::<i32>(), 4);
+        assert_eq!(core::mem::align_of::<i32>(), 4);
     }
 }
