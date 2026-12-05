@@ -1,0 +1,85 @@
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -130,7 +130,7 @@
+ 
+ obj-$(CONFIG_GENERIC_IOMAP) += iomap.o
+ obj-$(CONFIG_HAS_IOMEM) += iomap_copy_rust.o devres.o
+-obj-$(CONFIG_CHECK_SIGNATURE) += check_signature.o
++obj-$(CONFIG_CHECK_SIGNATURE) += check_signature_rust.o
+ obj-$(CONFIG_DEBUG_LOCKING_API_SELFTESTS) += locking-selftest.o
+ 
+ obj-$(CONFIG_GENERIC_CPU_CACHE_MAINTENANCE) += cache_maint.o
+--- a/lib/check_signature.c
++++ /dev/null
+@@ -1,27 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-#include <linux/io.h>
+-#include <linux/export.h>
+-
+-/**
+- *	check_signature		-	find BIOS signatures
+- *	@io_addr: mmio address to check
+- *	@signature:  signature block
+- *	@length: length of signature
+- *
+- *	Perform a signature comparison with the mmio address io_addr. This
+- *	address should have been obtained by ioremap.
+- *	Returns 1 on a match.
+- */
+-
+-int check_signature(const volatile void __iomem *io_addr,
+-			const unsigned char *signature, int length)
+-{
+-	while (length--) {
+-		if (readb(io_addr) != *signature)
+-			return 0;
+-		io_addr++;
+-		signature++;
+-	}
+-	return 1;
+-}
+-EXPORT_SYMBOL(check_signature);
+--- /dev/null
++++ b/lib/check_signature_rust.rs
+@@ -0,0 +1,41 @@
++// SPDX-License-Identifier: GPL-2.0
++//! Strict pure-Rust migration of `lib/check_signature.c`.
++
++use core::ffi::{c_int,c_uchar,c_void};
++use kernel::prelude::*;
++use kernel::bindings;
++
++/// Finds a BIOS signature in an MMIO region.
++///
++/// # Safety
++/// `io_addr` must be a valid ioremap-derived MMIO address readable for
++/// `length` bytes, and `signature` must be readable for `length` bytes.
++#[export]
++pub unsafe extern "C" fn check_signature(mut io_addr: *const c_void, mut signature: *const c_uchar, mut length: c_int) -> c_int {
++    loop {
++        let old=length;
++        length=length.wrapping_sub(1);
++        if old==0 { return 1; }
++        let mmio=unsafe{bindings::readb(io_addr)};
++        let sig=unsafe{*signature};
++        if mmio!=sig { return 0; }
++        io_addr=unsafe{(io_addr as *const c_uchar).add(1).cast()};
++        signature=unsafe{signature.add(1)};
++    }
++}
++kernel::export_c_symbol!(check_signature);
++
++#[kunit_tests(check_signature_rust)]
++mod tests {
++ use super::*;
++ #[test]
++ fn exact_signature_semantics() {
++  let data=[0xdeu8,0xad,0xbe,0xef];
++  unsafe{
++   assert_eq!(check_signature(data.as_ptr().cast(),data.as_ptr(),4),1);
++   let good=[];assert_eq!(check_signature(data.as_ptr().cast(),good.as_ptr(),0),1);
++   let bad=[0xdeu8,0xad,0xbf,0xef];assert_eq!(check_signature(data.as_ptr().cast(),bad.as_ptr(),4),0);
++   let prefix=[0xdeu8,0xad];assert_eq!(check_signature(data.as_ptr().cast(),prefix.as_ptr(),2),1);
++  }
++ }
++}

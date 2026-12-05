@@ -381,3 +381,7 @@ The already verified `lib/llist.c` migration was corrected after audit showed th
 ## 2026-12-05 — clz_tab
 
 - Migrated `lib/clz_tab.c` to pure Rust as verified file 81. Warning-free build #37, forced-link QEMU/KUnit validation of all 256 table entries, zero upstream exports, byte identity, and zero-byte reconstruction. Final patch preserves upstream conditional lib linkage; sparc/non-x86 runtime validation is not claimed.
+
+## 2026-12-05 — check_signature
+
+- Migrated `lib/check_signature.c` to pure Rust as verified file 82. Warning-free forced-link validation build #39, QEMU/KUnit pass for exact signature semantics, exact plain export, byte identity, and zero-byte reconstruction. Final patch preserves upstream conditional linkage; native consumer and non-x86 validation are not claimed.

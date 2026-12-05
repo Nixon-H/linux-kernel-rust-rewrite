@@ -1,0 +1,3 @@
+BLOCKER: Missing export equivalent for `EXPORT_SYMBOL(check_signature)`; `#[no_mangle]` alone creates no ksymtab entry, so module linkage/`modpost` 1:1 export semantics are lost.
+MAJOR: Safety contract does not require `length >= 0`; code dereferences for any non-zero `length`, including negative values, unlike a valid-input contract for the C function.
+MINOR: Safety comments for final pointer `add(1)` claim the result remains within the readable/MMIO buffer; on the last iteration it is one-past-the-end, so the stated justification is inaccurate.
