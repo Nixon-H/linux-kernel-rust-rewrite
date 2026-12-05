@@ -156,3 +156,7 @@ Sixty-five upstream implementation files now have verified in-kernel Rust counte
 
 Sixty-six upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/klist.c`. The inventory records 66 `VERIFIED` rows and 65,874 implementation files remaining `NOT_STARTED` (approximately 0.100% verified coverage). No subsystem migration is claimed.
 
+
+## 2026-12-05 cpumask verified
+
+`lib/cpumask.c` is verified in the narrow x86-64 tiny QEMU/KUnit scope. The inventory now records 67 verified implementation files and 65,873 implementation files remaining `NOT_STARTED` (approximately 0.102% verified implementation-file coverage). This is still library-level coverage only; no subsystem migration is claimed.
