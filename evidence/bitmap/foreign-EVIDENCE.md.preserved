@@ -1,0 +1,25 @@
+# bitmap migration evidence (0061-bitmap-rust.patch)
+
+Pure-Rust migration of lib/bitmap.c (901 lines, 34 exports incl. 2 NUMA-only cfg'd).
+Canonical source: kernel-rust/lib/bitmap.c.rs; integrated as lib/bitmap_rust.o.
+
+## Validation
+- Build: warning-free bzImage (#115)
+- Upstream oracle: test_bitmap all 391544 tests passed (CONFIG_TEST_BITMAP=y pre-enabled)
+- Embedded bitmap_rust KUnit: 6/6 pass
+- QEMU: INITRAMFS_TESTS_COMPLETE, zero WARNING/BUG/Oops/panic, zero failing tests
+- Reconstruction: exact for all bitmap files (patch dry-run + diff verified)
+
+## Semantics preserved
+Exact upstream: BITMAP_LAST/FIRST_WORD_MASK edge arithmetic, signed-len set/clear loops,
+shift carry logic with last-word masking, bitmap_cut restore-keep semantics,
+find_next_zero_area_off for_each_clear_bit_from macro-loop structure (body-set + post-increment),
+remap/bitremap weight-modulo indexing, weight family with partial-word masking,
+arr32 endian-exact packing, devm action-or-reset contract, gfp-zero bit computation.
+Pure-Rust reimplementations of trivial primitives: hweight_long=count_ones, test/set bit, bitmap_zero memset.
+Extern'd vmlinux exports (find_bit_rust): _find_next_bit, _find_next_zero_bit, __find_nth_bit, _find_last_bit.
+kmalloc_array via kfifo_kmalloc_array_node helper with node=-1 (upstream kmalloc_array == kmalloc_array_node(...,NUMA_NO_NODE)).
+
+## Known scope notes
+- CONFIG_NUMA is off: bitmap_onto/fold transcribed behind cfg but compile-unvalidated.
+- 32-bit arr64 variants: BITS_PER_LONG==32 code paths not applicable on x86_64 (compile-out).

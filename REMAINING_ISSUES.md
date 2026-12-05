@@ -33,7 +33,7 @@ Seventy-two library/data-structure implementation files have verified Rust repla
 
 ## Exact next actions
 
-1. Migrate the next honestly testable utility/data-structure batch; `dec_and_lock` now has scheduler-interleaving stress but not multi-core proof.
+1. Continue reconciliation of the remaining foreign bitmap-adjacent artifacts (`radix-tree`, `idr`, `btree`, `sort-composite-fix`, and di3 builtins) one at a time; `dec_and_lock` now has scheduler-interleaving stress but not multi-core proof.
 2. Add race-stress validation for `errseq`, `llist`, rbtree lockless-lookup constraints, timerqueue users, and plist consumers.
 3. Benchmark the math helpers and core data-structure operations or document why the current harness cannot yet produce meaningful controlled numbers.
 4. Add direct module-consumer tests for exported CRC table inline helpers if feasible.
@@ -43,4 +43,6 @@ Seventy-two library/data-structure implementation files have verified Rust repla
 
 ## Current local checkpoint
 
-The cloud working branch is `devin/local-continuation-kernel-integration` at the linear-ranges migration checkpoint. Seventy-two library/data-structure files are verified in the narrow x86-64 scope and use pure-Rust integration without fallback/export-shim C objects.
+The cloud working branch is `devin/local-continuation-kernel-integration` at the bitmap migration checkpoint. Seventy-seven library/data-structure files are verified in the narrow x86-64 scope and use pure-Rust integration without fallback/export-shim C objects.
+
+- `bitmap` NUMA-only onto/fold logic, 32-bit arr64 conversion, non-x86 behavior, broad consumer stress, and performance parity are not runtime-validated in the recorded x86-64 configuration.

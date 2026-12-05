@@ -175,3 +175,7 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-05 linear_ranges raw ABI
 
 `kernel-rust/lib/linear_ranges.c.rs` uses unsafe raw-pointer access because the upstream C ABI exposes nullable/typed range pointers, output pointers, and arrays whose valid length is caller-supplied. Unsafe code is confined to those object accesses; range scanning, selector rounding, error control flow, zero-step handling, and explicit wrapping unsigned arithmetic are implemented in Rust. No C fallback implementation or export shim exists.
+
+## 2026-12-05 bitmap raw-memory and FFI boundary
+
+`kernel-rust/lib/bitmap.c.rs` uses unsafe raw-pointer arithmetic because the upstream bitmap ABI operates on caller-owned `unsigned long` arrays without ownership or length metadata. Rust performs exact word indexing, shifts, masks, overlapping-copy semantics, allocation lifetime calls, and find-bit FFI use under the upstream validity contracts. Primitive bindings expose allocation/free/devm and already migrated find-bit operations only; no bitmap algorithm is delegated to C. NUMA-only and 32-bit width paths are cfg-transcribed but not runtime-validated in the recorded x86-64 configuration.

@@ -1,6 +1,6 @@
 {
   "baseline": "Linux 7.3.7 pinned tarball sha256 c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d",
-  "generated_at": "2026-12-05T06:02:01Z",
+  "generated_at": "2026-12-05T09:22:33Z",
   "kind_counts": {
     "assembly": 1359,
     "build_or_tooling": 6820,
@@ -13,18 +13,19 @@
   "machine_readable_inventory": "data/rust_migration_targets.jsonl.gz",
   "status_counts": {
     "NOT_APPLICABLE": 30153,
-    "NOT_STARTED": 65866,
-    "VERIFIED": 74
+    "NOT_STARTED": 65863,
+    "VERIFIED": 77
   },
   "target_namespace": "kernel-rust/<upstream-path>.rs for C/header/assembly sources; kernel-rust/<upstream-path> for files already in Rust",
   "total_upstream_files_indexed": 96093,
-  "verified_migration_count": 74,
+  "verified_migration_count": 77,
   "verified_migrations": [
     "include/linux/bsearch.h",
     "lib/argv_split.c",
     "lib/base64.c",
     "lib/bcd.c",
     "lib/bitmap-str.c",
+    "lib/bitmap.c",
     "lib/bitrev.c",
     "lib/bsearch.c",
     "lib/bucket_locks.c",
@@ -56,6 +57,7 @@
     "lib/irq_regs.c",
     "lib/is_single_threaded.c",
     "lib/kasprintf.c",
+    "lib/kfifo.c",
     "lib/klist.c",
     "lib/kstrtox.c",
     "lib/linear_ranges.c",
@@ -77,6 +79,7 @@
     "lib/objpool.c",
     "lib/once.c",
     "lib/packing.c",
+    "lib/parman.c",
     "lib/parser.c",
     "lib/percpu_counter.c",
     "lib/plist.c",

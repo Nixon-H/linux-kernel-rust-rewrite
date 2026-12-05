@@ -180,3 +180,7 @@ Sixty-six upstream implementation files now have verified in-kernel Rust counter
 ## 2026-12-05 linear_ranges verification update
 
 `lib/linear_ranges.c` is verified in the narrow x86-64 tiny QEMU/KUnit scope. The inventory now records 72 verified implementation files and 65,868 implementation files remaining `NOT_STARTED` (approximately 0.109% verified implementation-file coverage). This remains library-level coverage only; no subsystem migration is claimed.
+
+## 2026-12-05 bitmap verification update
+
+`lib/bitmap.c` is verified in the narrow x86-64 QEMU/KUnit scope. Following the previously committed `parman` and `kfifo` migrations, the corrected inventory now records 77 verified implementation files and 65,863 implementation files remaining `NOT_STARTED` (approximately 0.117% verified implementation-file coverage). This remains library/data-structure coverage only; no kernel subsystem migration or production completeness is claimed. NUMA-only `bitmap_onto`/`bitmap_fold`, 32-bit arr64 conversion, non-x86 validation, broad consumer stress, and performance parity remain unclaimed.
