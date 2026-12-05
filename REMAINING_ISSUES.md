@@ -54,7 +54,7 @@ The cloud working branch is `devin/local-continuation-kernel-integration` at the
 ## ZCode parallel batch checkpoint (2026-12-06)
 
 The parallel branch `zcode/parallel-lib-batch-20261205` carries five migration batches
-(`b23b4a1`, `ead709e`, `b049a59`, `db84a81`, `316f53c`) covering 117 verified files in the
+(`b23b4a1`, `ead709e`, `b049a59`, `db84a81`, `316f53c`) covering 118 verified files in the
 narrow x86_64 scope. Each migrated object has a warning-free build, a QEMU/KUnit pass, an export
 matrix, byte-identical canonical/tested sources and a zero-byte reconstruction diff.
 
@@ -80,6 +80,12 @@ Known limitations introduced or confirmed by this batch:
   returns false.
 - `chacha-block-generic`: generic permutation only; architectural ChaCha cores are not ported.
 - `crypto utils`/`memneq`/`chacha`: constant-time properties are not timing-tested;
+- `xxhash_generic`: draft blocked; the tree lacks a `rust/kernel/crypto` shash framework,
+  so this wrapper needs a raw-bindings rewrite before it can compile.
+- `rational_kunit`: the KUnit gate forced `obj-y` and forced the migrated rational implementation
+  in (`CONFIG_RATIONAL=n`, `CONFIG_RATIONAL_KUNIT_TEST=m`); the tristate/module path is unverified.
+- Batch-6 audits: hash_info has no concrete defect; SM3 has no correctness defect, its arch path
+  is generic-only and its K table now keeps the cacheline alignment.
 - `hash_info`/`SM3`: SM3 arch acceleration is not implemented and the composite libsm3 link
   was not runtime-tested. `crypto/dh_helper.c` was drafted but is blocked from validation
   because MPILIB is not enabled in the test configuration.

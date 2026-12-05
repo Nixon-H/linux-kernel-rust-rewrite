@@ -17,9 +17,9 @@
 | --- | --- |
 | `kernel-rust/lib/crypto/hash_info.c.rs` | `627e3a03d1ef3f5e17bbd8e99410521e800470debaed20624a7c87fb9ff03fae` |
 | tested `lib/crypto/hash_info_rust.rs` (byte-identical) | `627e3a03d1ef3f5e17bbd8e99410521e800470debaed20624a7c87fb9ff03fae` |
-| `kernel-rust/lib/crypto/sm3.c.rs` | `590887362f37551187bb373e49c0f032e0efea89fdde98730e989bc60309cfe6` |
-| tested `lib/crypto/sm3_rust.rs` (byte-identical) | `590887362f37551187bb373e49c0f032e0efea89fdde98730e989bc60309cfe6` |
-| `kernel-integration/linux-7.3.7/0112-hash-info-sm3-rust.patch` | `f723f0c20c4be6ffdaac3a91e25c21fd36400f0bf5943ca4e7ff67bee594782d` |
+| `kernel-rust/lib/crypto/sm3.c.rs` | `3f436a3e3dba706b7480c74e860477cea17e0a73000f742d9075ccf1e017575f` |
+| tested `lib/crypto/sm3_rust.rs` (byte-identical) | `3f436a3e3dba706b7480c74e860477cea17e0a73000f742d9075ccf1e017575f` |
+| `kernel-integration/linux-7.3.7/0112-hash-info-sm3-rust.patch` | `784a45be6f2a0d93f5b03e3d2b6e1c4fb7b28ead8db25b50ea68f3dcbafd7876` |
 
 `reconstruction.diff` is zero bytes.
 
@@ -66,8 +66,18 @@ INITRAMFS_TESTS_COMPLETE
 
 ## Independent audit
 
-- Tinsel/OpenRouter adversarial audit pending for these two files; findings will be
-  appended under `audit/` and resolved before changing verification claims.
+Tinsel/OpenRouter audits are in `audit/`:
+
+- hash_info: no BLOCKER/MAJOR/MINOR. The auditor confirmed all 23 names/sizes, the
+  `repr(transparent)` pointer-array ABI, the GPL export flavour and the `Sync` justification.
+  Residual risks accepted: header constants are hardcoded, macro expansion/object ABI and
+  toolchain const-evaluation are not inspected, and individual-lint risk is covered by the
+  warning-free build.
+- SM3: no correctness defect; compression, message expansion, buffering, padding boundaries,
+  byte order and GPL exports were checked against C. MAJOR-1 (arch/composite path) is the
+  documented generic-only limitation. MINOR-1 (K table cacheline alignment) was fixed with an
+  `#[repr(align(64))]` wrapper and the build/KUnit rerun.
+- Constant-time/timing and non-x86 behaviour remain unverified.
 
 ## Not claimed
 
