@@ -15,9 +15,9 @@
 | --- | --- |
 | `kernel-rust/lib/crypto/blake2s.c.rs` | `e74fe78a4f7420bdd700b35ebb5527dbbc9f86f03b2aa8e1891e111beaa7fdeb` |
 | tested `lib/crypto/blake2s_rust.rs` (byte-identical) | `e74fe78a4f7420bdd700b35ebb5527dbbc9f86f03b2aa8e1891e111beaa7fdeb` |
-| `kernel-rust/lib/crypto/poly1305.c.rs` | `998bfb499429a8b606188454dc6a2c93ef32399082b286769f0d6416828c175b` |
-| tested `lib/crypto/poly1305_rust.rs` (byte-identical) | `998bfb499429a8b606188454dc6a2c93ef32399082b286769f0d6416828c175b` |
-| `kernel-integration/linux-7.3.7/0116-wave2-blake2s-poly1305-rust.patch` | `ebd5ddbce4e6875b4960394df6b84d3164f8a89e10718dd3165c54baf77c747e` |
+| `kernel-rust/lib/crypto/poly1305.c.rs` | `0e16204bdf0f93ff9352c51debd50dc1bd18806160be5a1e634eb6ce5c790c0f` |
+| tested `lib/crypto/poly1305_rust.rs` (byte-identical) | `0e16204bdf0f93ff9352c51debd50dc1bd18806160be5a1e634eb6ce5c790c0f` |
+| `kernel-integration/linux-7.3.7/0116-wave2-blake2s-poly1305-rust.patch` | `2b94b0ad355d5a9d503981c3d534a5545d905fd92c765f1b7c0c9f3022e67174` |
 
 `reconstruction.diff` is zero bytes: applying patch 0116 to the pristine base files
 reproduces both Rust sources and the Makefile exactly, and removes both C files.
@@ -48,10 +48,24 @@ reproduces both Rust sources and the Makefile exactly, and removes both C files.
   the Rust toolchain on `PATH`), which left unconditional `*_rust.o` objects linking
   without the kernel crate. The gate was rebuilt after `make rustavailable` reported
   "Rust is available!" and `CONFIG_RUST=y` / `CONFIG_RUST_IS_AVAILABLE=y` were restored.
-- Final build: `BUILD_EXIT=0`, `grep -c "warning:"` = 0; `bzImage` #91.
+- Final build: `BUILD_EXIT=0`, `grep -c "warning:"` = 0; `bzImage` #102.
 - The tested tree also carries a `obj-y += poly1305_rust.o` forced-link line because
   `CONFIG_CRYPTO_LIB_POLY1305` is unset in this minimal config; the production patch
   keeps only the composite `libpoly1305-y := poly1305_rust.o` wiring.
+
+## ABI correction (C-layout compatibility)
+
+Starting the `chacha20poly1305.c` port exposed that the first Poly1305 port used a
+simplified context (`s, state{h,r}, buf, buflen`, 80 bytes). The real
+`include/crypto/poly1305.h` layout is `buf[16], unsigned int buflen, u32 s[4],
+struct poly1305_block_state state`, where the block state is a 24-byte `h` union plus
+a 264-byte key union (`CONFIG_CRYPTO_LIB_POLY1305_RSIZE=11`): total 328 bytes, state
+at offset 40. The Rust structs now mirror that layout exactly, with compile-time
+`size_of == 328` and `offset_of(state) == 40` assertions, and the compression code
+reads/writes the `core_r.key.r` limbs where the C generic implementation does.
+Rebuilt (#102) and re-gated: `poly1305_rust` 3/3 with `INITRAMFS_TESTS_COMPLETE`.
+The earlier KUnit pass was real for the algorithm but had not exercised C layout
+interoperability; this corrects that gap.
 
 ## Runtime / KUnit
 
