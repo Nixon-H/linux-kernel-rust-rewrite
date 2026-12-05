@@ -1,0 +1,181 @@
+--- a/lib/flex_proportions_rust.rs
++++ b/lib/flex_proportions_rust.rs
+@@ -13,6 +13,35 @@
+ use kernel::bindings;
+ use kernel::ffi::{c_int, c_long, c_ulong};
+ use kernel::prelude::*;
++use kernel::sync::atomic::{Relaxed, atomic_load, atomic_store};
++
++
++#[inline]
++unsafe fn read_once_i64(ptr: *const i64) -> i64 {
++    // SAFETY: caller guarantees valid, aligned, live storage. A relaxed kernel atomic load is the
++    // LKMM-compatible representation of the intentionally racy upstream scalar read.
++    unsafe { atomic_load(ptr.cast_mut(), Relaxed) }
++}
++
++#[cfg(not(CONFIG_SMP))]
++#[inline]
++unsafe fn write_once_i64(ptr: *mut i64, value: i64) {
++    // SAFETY: caller guarantees valid, aligned, live storage. A relaxed kernel atomic store is the
++    // LKMM-compatible representation of the upstream scalar write.
++    unsafe { atomic_store(ptr, value, Relaxed) };
++}
++
++#[inline]
++unsafe fn read_once_u32(ptr: *const u32) -> u32 {
++    // SAFETY: same storage contract as read_once_i64.
++    unsafe { atomic_load(ptr.cast_mut(), Relaxed) }
++}
++
++#[inline]
++unsafe fn write_once_u32(ptr: *mut u32, value: u32) {
++    // SAFETY: same storage contract as write_once_i64.
++    unsafe { atomic_store(ptr, value, Relaxed) };
++}
+ 
+ const FPROP_FRAC_SHIFT: u32 = bindings::FPROP_FRAC_SHIFT;
+ const FPROP_FRAC_BASE_ULONG: c_ulong = bindings::FPROP_FRAC_BASE as c_ulong;
+@@ -63,7 +92,7 @@
+ ) -> c_int {
+     // SAFETY: `fbc` is valid for initialization by the caller. UP percpu counters are a single
+     // scalar and initialization cannot fail upstream.
+-    unsafe { core::ptr::write_volatile(core::ptr::addr_of_mut!((*fbc).count), amount) };
++    unsafe { write_once_i64(core::ptr::addr_of_mut!((*fbc).count), amount) };
+     0
+ }
+ 
+@@ -87,7 +116,7 @@
+ #[cfg(not(CONFIG_SMP))]
+ unsafe fn percpu_counter_set(fbc: *mut bindings::percpu_counter, amount: i64) {
+     // SAFETY: `fbc` is a live initialized UP percpu counter.
+-    unsafe { core::ptr::write_volatile(core::ptr::addr_of_mut!((*fbc).count), amount) };
++    unsafe { write_once_i64(core::ptr::addr_of_mut!((*fbc).count), amount) };
+ }
+ 
+ #[cfg(CONFIG_SMP)]
+@@ -105,8 +134,8 @@
+     unsafe {
+         let flags = bindings::local_irq_save();
+         let count = core::ptr::addr_of_mut!((*fbc).count);
+-        let old = core::ptr::read_volatile(count);
+-        core::ptr::write_volatile(count, old.wrapping_add(amount));
++        let old = read_once_i64(count);
++        write_once_i64(count, old.wrapping_add(amount));
+         bindings::local_irq_restore(flags);
+     }
+ }
+@@ -129,10 +158,10 @@
+ 
+ #[inline]
+ unsafe fn percpu_counter_read(fbc: *mut bindings::percpu_counter) -> i64 {
+-    // SAFETY: `fbc` is a live initialized counter. A volatile scalar load is used because the
+-    // upstream counter is intentionally approximate and can race with updates; it has the same
+-    // machine-level behavior as the upstream plain load without introducing a Rust data race.
+-    unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*fbc).count)) }
++    // SAFETY: `fbc` is a live initialized counter. A relaxed kernel atomic scalar load is used because the
++    // upstream counter is intentionally approximate and can race with updates; it preserves the
++    // machine-level behavior of the upstream plain load without introducing a Rust data race.
++    unsafe { read_once_i64(core::ptr::addr_of!((*fbc).count)) }
+ }
+ 
+ #[cfg(CONFIG_SMP)]
+@@ -141,7 +170,7 @@
+     // SAFETY: `fbc` is a live initialized counter. This implements upstream's READ_ONCE and
+     // negative-clamping behavior.
+     unsafe {
+-        let ret = core::ptr::read_volatile(core::ptr::addr_of!((*fbc).count));
++        let ret = read_once_i64(core::ptr::addr_of!((*fbc).count));
+         if ret >= 0 { ret } else { 0 }
+     }
+ }
+@@ -150,7 +179,7 @@
+ #[inline]
+ unsafe fn percpu_counter_read_positive(fbc: *mut bindings::percpu_counter) -> i64 {
+     // SAFETY: `fbc` is a live initialized counter. UP upstream intentionally does not clamp.
+-    unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*fbc).count)) }
++    unsafe { read_once_i64(core::ptr::addr_of!((*fbc).count)) }
+ }
+ 
+ #[cfg(CONFIG_SMP)]
+@@ -181,7 +210,7 @@
+ ) -> c_int {
+     // SAFETY: `p` is valid under the caller contract. The write ordering matches upstream: period
+     // is zeroed before counter initialization.
+-    unsafe { core::ptr::write_volatile(core::ptr::addr_of_mut!((*p).period), 0) };
++    unsafe { write_once_u32(core::ptr::addr_of_mut!((*p).period), 0) };
+ 
+     // SAFETY: the key is a distinct pinned static class corresponding to this upstream macro call
+     // site; `p` remains valid and `events` is properly contained in it.
+@@ -262,8 +291,8 @@
+         );
+ 
+         let period_ptr = core::ptr::addr_of_mut!((*p).period);
+-        let old_period = core::ptr::read_volatile(period_ptr);
+-        core::ptr::write_volatile(period_ptr, old_period.wrapping_add(periods as u32));
++        let old_period = read_once_u32(period_ptr);
++        write_once_u32(period_ptr, old_period.wrapping_add(periods as u32));
+ 
+         bindings::write_seqcount_end(core::ptr::addr_of_mut!((*p).sequence));
+         bindings::local_irq_restore(flags);
+@@ -300,7 +329,7 @@
+     // SAFETY: the period and lock fields are valid inside the live object. Ordering matches
+     // upstream: period is initialized before the raw spinlock.
+     unsafe {
+-        core::ptr::write_volatile(core::ptr::addr_of_mut!((*pl).period), 0);
++        write_once_u32(core::ptr::addr_of_mut!((*pl).period), 0);
+         bindings::raw_spin_lock_init_named(
+             core::ptr::addr_of_mut!((*pl).lock),
+             b"&pl->lock\0".as_ptr().cast(),
+@@ -328,9 +357,9 @@
+ ) {
+     // SAFETY: both objects are live under the caller contract. Volatile scalar accesses reflect
+     // the intentionally racy upstream period reads without introducing Rust data races.
+-    let period = unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*p).period)) };
++    let period = unsafe { read_once_u32(core::ptr::addr_of!((*p).period)) };
+     // SAFETY: as above for `pl->period`.
+-    let local_period = unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*pl).period)) };
++    let local_period = unsafe { read_once_u32(core::ptr::addr_of!((*pl).period)) };
+ 
+     if local_period == period {
+         return;
+@@ -341,7 +370,7 @@
+     let flags = unsafe { bindings::raw_spin_lock_irqsave(core::ptr::addr_of_mut!((*pl).lock)) };
+ 
+     // SAFETY: the lock is now held; this re-read is the upstream second check.
+-    let locked_period = unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*pl).period)) };
++    let locked_period = unsafe { read_once_u32(core::ptr::addr_of!((*pl).period)) };
+     if locked_period >= period {
+         // SAFETY: this thread owns the lock and `flags` came from acquisition.
+         unsafe {
+@@ -375,7 +404,7 @@
+     }
+ 
+     // SAFETY: the lock protects this upstream period publication.
+-    unsafe { core::ptr::write_volatile(core::ptr::addr_of_mut!((*pl).period), period) };
++    unsafe { write_once_u32(core::ptr::addr_of_mut!((*pl).period), period) };
+     // SAFETY: this thread owns the lock and `flags` came from acquisition.
+     unsafe {
+         bindings::raw_spin_unlock_irqrestore(
+--- a/lib/interval_tree_rust.rs
++++ b/lib/interval_tree_rust.rs
+@@ -11,6 +11,7 @@
+ use kernel::bindings;
+ use kernel::ffi::c_ulong;
+ use kernel::prelude::*;
++use kernel::sync::atomic::{Relaxed, atomic_store};
+ 
+ type RbNode = *mut bindings::rb_node;
+ type RbRoot = *mut bindings::rb_root;
+@@ -77,8 +78,9 @@
+ 
+ #[inline]
+ fn write_node_slot(slot: *mut RbNode, value: RbNode) {
+-    // SAFETY: volatile write mirrors WRITE_ONCE for an rbtree link slot.
+-    unsafe { core::ptr::write_volatile(slot, value) };
++    // SAFETY: the caller guarantees a valid link slot. A relaxed kernel atomic store is the
++    // LKMM-compatible form of the upstream WRITE_ONCE for an rbtree link slot.
++    unsafe { atomic_store(slot, value, Relaxed) };
+ }
+ 
+ #[inline]

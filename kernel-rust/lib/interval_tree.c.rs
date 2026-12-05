@@ -11,6 +11,7 @@
 use kernel::bindings;
 use kernel::ffi::c_ulong;
 use kernel::prelude::*;
+use kernel::sync::atomic::{Relaxed, atomic_store};
 
 type RbNode = *mut bindings::rb_node;
 type RbRoot = *mut bindings::rb_root;
@@ -77,8 +78,9 @@ fn rb_set_parent_color(node: RbNode, parent: RbNode, color: usize) {
 
 #[inline]
 fn write_node_slot(slot: *mut RbNode, value: RbNode) {
-    // SAFETY: volatile write mirrors WRITE_ONCE for an rbtree link slot.
-    unsafe { core::ptr::write_volatile(slot, value) };
+    // SAFETY: the caller guarantees a valid link slot. A relaxed kernel atomic store is the
+    // LKMM-compatible form of the upstream WRITE_ONCE for an rbtree link slot.
+    unsafe { atomic_store(slot, value, Relaxed) };
 }
 
 #[inline]
