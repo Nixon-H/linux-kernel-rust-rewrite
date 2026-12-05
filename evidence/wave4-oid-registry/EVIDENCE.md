@@ -13,9 +13,9 @@
 
 | Artifact | SHA256 |
 | --- | --- |
-| `kernel-rust/lib/oid_registry.c.rs` | `4e641c1190bc6bf429c9988f8e89c077960724b77136b8d27ccf2ceaccdb7150` |
-| tested `lib/oid_registry_rust.rs` (byte-identical) | `4e641c1190bc6bf429c9988f8e89c077960724b77136b8d27ccf2ceaccdb7150` |
-| `kernel-integration/linux-7.3.7/0118-oid-registry-rust.patch` | `e57561715e81a591f149fbdbc0c0b690d6eb5f4612b9d4bb4c1547e214abe477` |
+| `kernel-rust/lib/oid_registry.c.rs` | `8b6c4645cf693f66ce144c6152c8561be0ed6741a7059ab9cbca73f5ee3a793f` |
+| tested `lib/oid_registry_rust.rs` (byte-identical) | `8b6c4645cf693f66ce144c6152c8561be0ed6741a7059ab9cbca73f5ee3a793f` |
+| `kernel-integration/linux-7.3.7/0118-oid-registry-rust.patch` | `5e1bc3a02d802df14184b2a900fa265c0d3edc36dcfc2f8f183628ccd6c7a8ac` |
 
 `reconstruction.diff` is zero bytes: applying patch 0118 reproduces the Rust source
 and the Makefile exactly and removes the C file.
@@ -39,12 +39,21 @@ the equivalent content bytes and rebuilds the index/search table at compile time
 ## Build
 
 - Kernel 7.3.7, x86_64, ClangBuiltLinux clang 23.1.7, rustc 1.100.1.
-- Final build: `BUILD_EXIT=0`, `grep -c "warning:"` = 0; `bzImage` #97.
+- Final build: `BUILD_EXIT=0`, `grep -c "warning:"` = 0; `bzImage` #101.
 - `CONFIG_OID_REGISTRY` is unset in this minimal config, so the object was
   force-linked `obj-y` for the gate; the production patch keeps the real
   `obj-$(CONFIG_OID_REGISTRY)` composite wiring.
 - The enum-value constants are private and complete; `#![allow(dead_code)]` is
   intentional for the unused table entries, with the reason documented in the file.
+
+## Audit correction
+
+Tinsel found one real Rust-specific UB: with `datasize == 0` the initial
+`v.add(datasize)` was formed on a possibly NULL pointer before the empty check.
+The function now returns `-EBADMSG` (and writes `"(bad)"`) before forming the end
+pointer. The build was repeated (#101) and the suite re-run clean. The audit's other
+two points (truncated final arc on `-ENOBUFS`, `int` return overflow) match the C
+implementation's own snprintf/signed-int behavior and were not changed.
 
 ## Runtime / KUnit
 

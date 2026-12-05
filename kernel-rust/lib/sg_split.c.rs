@@ -562,4 +562,73 @@ mod tests {
             bindings::kfree(out[1] as *const c_void);
         }
     }
+
+    #[test]
+    fn split_two_entries_with_skip_mapped() {
+        let mut input: [Scatterlist; 2] = unsafe { core::mem::zeroed() };
+
+        // SAFETY: `input` is a valid 2-entry scatterlist array.
+        unsafe {
+            sg_init_table_manual(input.as_mut_ptr(), 2);
+        }
+
+        input[0].offset = 0;
+        input[0].length = 100;
+        input[0].dma_address = 0x1000;
+        input[0].dma_length = 100;
+        input[1].offset = 10;
+        input[1].length = 200;
+        input[1].dma_address = 0x2000;
+        input[1].dma_length = 200;
+
+        let split_sizes: [usize; 2] = [100, 150];
+        let mut out: [*mut Scatterlist; 2] = [ptr::null_mut(); 2];
+        let mut out_mapped_nents: [c_int; 2] = [0; 2];
+
+        // SAFETY: All pointers passed are valid for the requested split.
+        let ret = unsafe {
+            sg_split(
+                input.as_mut_ptr(),
+                2,
+                50,
+                2,
+                split_sizes.as_ptr(),
+                out.as_mut_ptr(),
+                out_mapped_nents.as_mut_ptr(),
+                bindings::GFP_KERNEL,
+            )
+        };
+
+        assert_eq!(ret, 0);
+        assert!(!out[0].is_null());
+        assert!(!out[1].is_null());
+        assert_eq!(out_mapped_nents[0], 2);
+        assert_eq!(out_mapped_nents[1], 1);
+
+        // SAFETY: `sg_split` returned success and allocated these arrays.
+        unsafe {
+            // Physical view stays the same as the unmapped case.
+            assert_eq!((*out[0].add(0)).offset, 50);
+            assert_eq!((*out[0].add(0)).length, 50);
+            assert_eq!((*out[0].add(1)).offset, 10);
+            assert_eq!((*out[0].add(1)).length, 50);
+            assert_eq!((*out[1].add(0)).offset, 60);
+            assert_eq!((*out[1].add(0)).length, 150);
+
+            // Mapped view: first entry skips 50 bytes, last is clamped to the
+            // computed split length.
+            assert_eq!(sg_dma_address(out[0].add(0)), 0x1032);
+            assert_eq!(sg_dma_len(out[0].add(0)), 50);
+            assert_eq!(sg_dma_address(out[0].add(1)), 0x2000);
+            assert_eq!(sg_dma_len(out[0].add(1)), 50);
+            assert_eq!(sg_dma_address(out[1].add(0)), 0x2032);
+            assert_eq!(sg_dma_len(out[1].add(0)), 150);
+        }
+
+        // SAFETY: Pointers were allocated by `sg_split` via kernel allocators.
+        unsafe {
+            bindings::kfree(out[0] as *const c_void);
+            bindings::kfree(out[1] as *const c_void);
+        }
+    }
 }

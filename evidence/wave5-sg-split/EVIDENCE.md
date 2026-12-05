@@ -16,9 +16,9 @@
 
 | Artifact | SHA256 |
 | --- | --- |
-| `kernel-rust/lib/sg_split.c.rs` | `fee1fd74ed21d582741efd1790cbffb9c720bf3612d57842dbeb466ce55bb645` |
-| tested `lib/sg_split_rust.rs` (byte-identical) | `fee1fd74ed21d582741efd1790cbffb9c720bf3612d57842dbeb466ce55bb645` |
-| `kernel-integration/linux-7.3.7/0119-sg-split-rust.patch` | `fa6c8f643539a917e3356672ee3d6fe15165e56a9461bd30b425b45f6dd77086` |
+| `kernel-rust/lib/sg_split.c.rs` | `c8383c1e1b377f019c012a013d13189ef43db520ba379a4394af4f448e433579` |
+| tested `lib/sg_split_rust.rs` (byte-identical) | `c8383c1e1b377f019c012a013d13189ef43db520ba379a4394af4f448e433579` |
+| `kernel-integration/linux-7.3.7/0119-sg-split-rust.patch` | `d244bb01bc73b4f6187892023534af11c39a4c0d6082f3cc6548d207dbdda579` |
 
 `reconstruction.diff` is zero bytes: patch 0119 reproduces the Rust source and the
 Makefile exactly and removes the C file.
@@ -26,7 +26,7 @@ Makefile exactly and removes the C file.
 ## Build
 
 - Kernel 7.3.7, x86_64, ClangBuiltLinux clang 23.1.7, rustc 1.100.1.
-- Final build: `BUILD_EXIT=0`, `grep -c "warning:"` = 0; `bzImage` #99.
+- Final build: `BUILD_EXIT=0`, `grep -c "warning:"` = 0; `bzImage` #100.
 - `CONFIG_SG_SPLIT` is unset in this minimal config, so the object was force-linked
   `obj-y` for the gate; the production patch keeps the real
   `obj-$(CONFIG_SG_SPLIT)` wiring.
@@ -40,14 +40,17 @@ QEMU boot at `-smp 2`, KVM, `kunit.enable=1`, `kunit.filter_glob=sg_split`:
     1..1
     # split_two_entries_with_skip.speed: normal
     ok 1 split_two_entries_with_skip
+    # split_two_entries_with_skip_mapped.speed: normal
+    ok 2 split_two_entries_with_skip_mapped
 ok 1 sg_split
 INITRAMFS_TESTS_COMPLETE
 ```
 
-The KUnit case builds a two-entry input list (lengths 100 and 200), skips 50 bytes and
-splits into 100 + 150 bytes. It verifies the output entry count, offsets (50, 10, 60),
-lengths (50, 50, 150), end marking, DMA address/length clearing to zero, and frees the
-allocated output lists. The boot log has no Oops/BUG and reaches
+The two KUnit cases build a two-entry input list (lengths 100 and 200), skip 50 bytes
+and split into 100 + 150 bytes. They verify the output entry count, offsets (50, 10, 60),
+lengths (50, 50, 150), end marking, DMA address/length clearing to zero for the physical
+case, and for `in_mapped_nents = 2` the mapped addresses/lengths (0x1032/50, 0x2000/50,
+0x2032/150). Allocations are freed in both cases. The boot log has no Oops/BUG and reaches
 `INITRAMFS_TESTS_COMPLETE`.
 
 ## Export matrix
@@ -58,8 +61,7 @@ linked.
 ## Not claimed
 
 - No 32-bit/non-x86 build.
-- No mapped-input (`in_mapped_nents != 0`) KUnit case; the mapped table path is
-  compile- and symbol-verified only.
+- The mapped case is covered by a KUnit vector; no real DMA-mapped consumer stress.
 - No real block/IPsec/crypto consumer stress.
 - The `CONFIG_SG_SPLIT=y/m` composite path was not exercised (forced builtin).
 - Invalid `nb_splits == 0` returns `-ENOMEM` instead of reproducing the C

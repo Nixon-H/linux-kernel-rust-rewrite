@@ -7,7 +7,6 @@ make[1]: Entering directory '/home/ubuntu/zcode-batch1-build'
   COPY    vmlinux.a
   LD      vmlinux.o
   MODPOST vmlinux.symvers
-  CC      .vmlinux.export.o
   UPD     include/generated/utsversion.h
   CC      init/version-timestamp.o
   KSYMS   .tmp_vmlinux0.kallsyms.S
@@ -40,5 +39,5 @@ make[1]: Entering directory '/home/ubuntu/zcode-batch1-build'
   LD      arch/x86/boot/setup.elf
   OBJCOPY arch/x86/boot/setup.bin
   BUILD   arch/x86/boot/bzImage
-Kernel: arch/x86/boot/bzImage is ready  (#97)
+Kernel: arch/x86/boot/bzImage is ready  (#101)
 make[1]: Leaving directory '/home/ubuntu/zcode-batch1-build'

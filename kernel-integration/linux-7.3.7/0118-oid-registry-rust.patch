@@ -189,7 +189,7 @@
 -EXPORT_SYMBOL_GPL(sprint_oid);
 --- /dev/null
 +++ b/lib/oid_registry_rust.rs
-@@ -0,0 +1,1027 @@
+@@ -0,0 +1,1037 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +//! ASN.1 Object identifier (OID) registry
 +//!
@@ -1025,9 +1025,19 @@
 +    bufsize: usize,
 +) -> ffi::c_int {
 +    let mut v = data as *const u8;
-+    let end = unsafe { v.add(datasize) };
 +    let mut buf = buffer as *mut u8;
 +    let mut bufsize_mut: usize = bufsize;
++
++    if datasize == 0 {
++        // Avoid forming `null.add(0)`, which is UB under Rust's pointer rules
++        // even though the C code only compares the resulting pointer.
++        unsafe {
++            let _ = buf_write(buf, bufsize_mut, b"(bad)");
++        }
++        return EBADMSG;
++    }
++
++    let end = unsafe { v.add(datasize) };
 +
 +    if v >= end {
 +        unsafe {

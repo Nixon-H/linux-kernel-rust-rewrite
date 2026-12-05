@@ -833,9 +833,19 @@ pub unsafe extern "C" fn sprint_oid(
     bufsize: usize,
 ) -> ffi::c_int {
     let mut v = data as *const u8;
-    let end = unsafe { v.add(datasize) };
     let mut buf = buffer as *mut u8;
     let mut bufsize_mut: usize = bufsize;
+
+    if datasize == 0 {
+        // Avoid forming `null.add(0)`, which is UB under Rust's pointer rules
+        // even though the C code only compares the resulting pointer.
+        unsafe {
+            let _ = buf_write(buf, bufsize_mut, b"(bad)");
+        }
+        return EBADMSG;
+    }
+
+    let end = unsafe { v.add(datasize) };
 
     if v >= end {
         unsafe {

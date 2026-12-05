@@ -6,7 +6,7 @@ Press Ctrl-B to configure iPXE (PCI 00:03.0)...
 
 
 Booting from ROM...
-c[?7l[2JLinux version 7.3.7 (ubuntu@devin-box) (ClangBuiltLinux clang version 23.1.7 (https://github.com/llvm/llvm-project.git 6532c21545b74e8dbc62183785d397da73e2442e), ClangBuiltLinux LLD 23.1.7 (https://github.com/llvm/llvm-project.git 6532c21545b74e8dbc62183785d397da73e2442e)) #97 SMP PREEMPT Sat Dec  5 23:24:07 UTC 2026
+c[?7l[2JLinux version 7.3.7 (ubuntu@devin-box) (ClangBuiltLinux clang version 23.1.7 (https://github.com/llvm/llvm-project.git 6532c21545b74e8dbc62183785d397da73e2442e), ClangBuiltLinux LLD 23.1.7 (https://github.com/llvm/llvm-project.git 6532c21545b74e8dbc62183785d397da73e2442e)) #101 SMP PREEMPT Sat Dec  5 23:40:25 UTC 2026
 Command line: console=ttyS0 panic=-1 kunit.enable=1 kunit.filter_glob=rust_oid_registry
 BIOS-provided physical RAM map:
 BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff]  System RAM
@@ -87,7 +87,7 @@ APIC: Switch to symmetric I/O mode setup
 tsc: Unable to calibrate against PIT
 tsc: No reference (HPET/PMTIMER) available
 tsc: Marking TSC unstable due to could not calculate TSC khz
-Calibrating delay loop... 6246.40 BogoMIPS (lpj=12492800)
+Calibrating delay loop... 6197.24 BogoMIPS (lpj=12394496)
 Last level iTLB entries: 4KB 0, 2MB 0, 4MB 0
 Last level dTLB entries: 4KB 0, 2MB 0, 4MB 0, 1GB 0
 mitigations: Enabled attack vectors: SMT mitigations: off
@@ -135,8 +135,8 @@ rcu: Hierarchical SRCU implementation.
 rcu: 	Max phase no-delay instances is 1000.
 smp: Bringing up secondary CPUs ...
 smp: Brought up 1 node, 1 CPU
-smpboot: Total of 1 processors activated (6246.40 BogoMIPS)
-Memory: 2048504K/2096632K available (2714K kernel code, 778K rwdata, 1608K rodata, 788K init, 232K bss, 45824K reserved, 0K cma-reserved)
+smpboot: Total of 1 processors activated (6197.24 BogoMIPS)
+Memory: 2048504K/2096632K available (2723K kernel code, 778K rwdata, 1612K rodata, 788K init, 232K bss, 45824K reserved, 0K cma-reserved)
 kprobes: kprobe jump-optimization is enabled. All kprobes are optimized if possible.
 clocksource: Switched to clocksource refined-jiffies
 platform rtc_cmos: registered fallback platform RTC device
@@ -150,7 +150,7 @@ test_bitmap: loaded.
 test_bitmap: parselist('0-2047:128/256'):	0
 test_bitmap: scnprintf("%*pbl", '0-32767'):	0
 test_bitmap: test_bitmap_read_perf:		0
-test_bitmap: test_bitmap_write_perf:		4000250
+test_bitmap: test_bitmap_write_perf:		0
 test_bitmap: all 391544 tests passed
 test_parman: Priority array check successful
 Serial: 8250/16550 driver, 4 ports, IRQ sharing disabled
@@ -160,7 +160,7 @@ serio: i8042 AUX port at 0x60,0x64 irq 12
 intel_pstate: CPU model not supported
 IPI shorthand broadcast: enabled
 input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input0
-KTAP version 1
+INITRAMFS_ALIVEKTAP version 1
 1..1
     KTAP version 1
     # Subtest: rust_oid_registry
@@ -177,11 +177,11 @@ KTAP version 1
 ok 1 rust_oid_registry
 Freeing unused kernel image (initmem) memory: 788K
 Write protecting the kernel read-only data: 6144k
-Freeing unused kernel image (text/rodata gap) memory: 1380K
-Freeing unused kernel image (rodata/data gap) memory: 440K
+Freeing unused kernel image (text/rodata gap) memory: 1372K
+Freeing unused kernel image (rodata/data gap) memory: 436K
 Run /init as init process
-INITRAMFS_ALIVE
-Linux (none) 7.3.7 #97 SMP PREEMPT Sat Dec  5 23:24:07 UTC 2026 x86_64 GNU/Linux
+
+Linux (none) 7.3.7 #101 SMP PREEMPT Sat Dec  5 23:40:25 UTC 2026 x86_64 GNU/Linux
 MODULE_LOAD_OK crc4
 MODULE_LOAD_OK crc7
 MODULE_LOAD_OK crc8
@@ -192,77 +192,77 @@ MODULE_LOAD_OK crc-t10dif
 MODULE_LOAD_OK crc64
 MODULE_LOAD_OK crc_kunit
 MODULE_LOAD_OK cordic
-MODULE_LOAD_FAIL polynomialpolynomial: exports duplicate symbol polynomial_calc (owned by kernel)
 polynomial: exports duplicate symbol polynomial_calc (owned by kernel)
-
+polynomial: exports duplicate symbol polynomial_calc (owned by kernel)
+MODULE_LOAD_FAIL polynomial
 insmod: can't insert '/lib/modules/polynomial.ko': invalid module format
 MODULE_LOAD_OK polynomial_kunit
-MODULE_LOAD_OK test_memcat_p
-test_memcat_p: test passed
+MODULE_LOAD_OK test_memcat_ptest_memcat_p: test passed
+
 input: ImExPS/2 Generic Explorer Mouse as /devices/platform/i8042/serio1/input/input2
 
 Testing summary for sync: percpu objpool
-CPU: 0  duration: 1028064us
-	thread:	        16611229 hits 	               0 miss
+CPU: 0  duration: 1008063us
+	thread:	        15783289 hits 	               0 miss
 	irq:   	               0 hits 	               0 miss
-	total: 	        16611229 hits 	               0 miss
-ALL: 	nthreads: 1  duration: 1028064us
-SUM: 	        16611229 hits 	               0 miss
+	total: 	        15783289 hits 	               0 miss
+ALL: 	nthreads: 1  duration: 1008063us
+SUM: 	        15783289 hits 	               0 miss
 memory allocation summary for sync: percpu objpool
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync: percpu objpool from vmalloc
 CPU: 0  duration: 1032064us
-	thread:	        16803794 hits 	               0 miss
+	thread:	        17278137 hits 	               0 miss
 	irq:   	               0 hits 	               0 miss
-	total: 	        16803794 hits 	               0 miss
+	total: 	        17278137 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        16803794 hits 	               0 miss
+SUM: 	        17278137 hits 	               0 miss
 memory allocation summary for sync: percpu objpool from vmalloc
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync & hrtimer: percpu objpool
 CPU: 0  duration: 1032064us
-	thread:	        16763306 hits 	               0 miss
+	thread:	        15550789 hits 	               0 miss
 	irq:   	             258 hits 	               0 miss
-	total: 	        16763564 hits 	               0 miss
+	total: 	        15551047 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        16763564 hits 	               0 miss
+SUM: 	        15551047 hits 	               0 miss
 memory allocation summary for sync & hrtimer: percpu objpool
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync & hrtimer: percpu objpool from vmalloc
 CPU: 0  duration: 1032064us
-	thread:	        16749739 hits 	               0 miss
+	thread:	        17151696 hits 	               0 miss
 	irq:   	             258 hits 	               0 miss
-	total: 	        16749997 hits 	               0 miss
+	total: 	        17151954 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        16749997 hits 	               0 miss
+SUM: 	        17151954 hits 	               0 miss
 memory allocation summary for sync & hrtimer: percpu objpool from vmalloc
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync overrun: percpu objpool
 CPU: 0  duration: 1032064us
-	thread:	        12547392 hits 	        12547392 miss
+	thread:	        12625488 hits 	        12625488 miss
 	irq:   	               0 hits 	               0 miss
-	total: 	        12547392 hits 	        12547392 miss
+	total: 	        12625488 hits 	        12625488 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        12547392 hits 	        12547392 miss
+SUM: 	        12625488 hits 	        12625488 miss
 memory allocation summary for sync overrun: percpu objpool
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync overrun: percpu objpool from vmalloc
 CPU: 0  duration: 1032064us
-	thread:	        12540056 hits 	        12540056 miss
+	thread:	        12661768 hits 	        12661768 miss
 	irq:   	               0 hits 	               0 miss
-	total: 	        12540056 hits 	        12540056 miss
+	total: 	        12661768 hits 	        12661768 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        12540056 hits 	        12540056 miss
+SUM: 	        12661768 hits 	        12661768 miss
 memory allocation summary for sync overrun: percpu objpool from vmalloc
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
@@ -291,100 +291,100 @@ memory allocation summary for async: percpu objpool from vmalloc
 
 Testing summary for async & hrtimer: percpu objpool
 CPU: 0  duration: 1016063us
-	thread:	        17057976 hits 	               0 miss
+	thread:	        16042812 hits 	               0 miss
 	irq:   	            1016 hits 	               0 miss
-	total: 	        17058992 hits 	               0 miss
+	total: 	        16043828 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1016063us
-SUM: 	        17058992 hits 	               0 miss
+SUM: 	        16043828 hits 	               0 miss
 memory allocation summary for async & hrtimer: percpu objpool
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for async & hrtimer: percpu objpool from vmalloc
 CPU: 0  duration: 1024064us
-	thread:	        17240400 hits 	               0 miss
+	thread:	        16543408 hits 	               0 miss
 	irq:   	            1024 hits 	               0 miss
-	total: 	        17241424 hits 	               0 miss
+	total: 	        16544432 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1024064us
-SUM: 	        17241424 hits 	               0 miss
+SUM: 	        16544432 hits 	               0 miss
 memory allocation summary for async & hrtimer: percpu objpool from vmalloc
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Summary of testcases:
-    duration: 1028064us 	hits:   16611229 	miss:          0 	sync: percpu objpool
-    duration: 1032064us 	hits:   16803794 	miss:          0 	sync: percpu objpool from vmalloc
-    duration: 1032064us 	hits:   16763564 	miss:          0 	sync & hrtimer: percpu objpool
-    duration: 1032064us 	hits:   16749997 	miss:          0 	sync & hrtimer: percpu objpool from vmalloc
-    duration: 1032064us 	hits:   12547392 	miss:   12547392 	sync overrun: percpu objpool
-    duration: 1032064us 	hits:   12540056 	miss:   12540056 	sync overrun: percpu objpool from vmalloc
+    duration: 1008063us 	hits:   15783289 	miss:          0 	sync: percpu objpool
+    duration: 1032064us 	hits:   17278137 	miss:          0 	sync: percpu objpool from vmalloc
+    duration: 1032064us 	hits:   15551047 	miss:          0 	sync & hrtimer: percpu objpool
+    duration: 1032064us 	hits:   17151954 	miss:          0 	sync & hrtimer: percpu objpool from vmalloc
+    duration: 1032064us 	hits:   12625488 	miss:   12625488 	sync overrun: percpu objpool
+    duration: 1032064us 	hits:   12661768 	miss:   12661768 	sync overrun: percpu objpool from vmalloc
     duration: 1040065us 	hits:         10 	miss:          0 	async: percpu objpool
     duration: 1040065us 	hits:         10 	miss:          0 	async: percpu objpool from vmalloc
-    duration: 1016063us 	hits:   17058992 	miss:          0 	async & hrtimer: percpu objpool
-    duration: 1024064us 	hits:   17241424 	miss:          0 	async & hrtimer: percpu objpool from vmalloc
+    duration: 1016063us 	hits:   16043828 	miss:          0 	async & hrtimer: percpu objpool
+    duration: 1024064us 	hits:   16544432 	miss:          0 	async & hrtimer: percpu objpool from vmalloc
 
 Testing summary for sync: percpu objpool
 CPU: 0  duration: 1016063us
-	thread:	        15872778 hits 	               0 miss
+	thread:	        15830894 hits 	               0 miss
 	irq:   	               0 hits 	               0 miss
-	total: 	        15872778 hits 	               0 miss
+	total: 	        15830894 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1016063us
-SUM: 	        15872778 hits 	               0 miss
+SUM: 	        15830894 hits 	               0 miss
 memory allocation summary for sync: percpu objpool
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync: percpu objpool from vmalloc
 CPU: 0  duration: 1032064us
-	thread:	        16793558 hits 	               0 miss
+	thread:	        17282797 hits 	               0 miss
 	irq:   	               0 hits 	               0 miss
-	total: 	        16793558 hits 	               0 miss
+	total: 	        17282797 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        16793558 hits 	               0 miss
+SUM: 	        17282797 hits 	               0 miss
 memory allocation summary for sync: percpu objpool from vmalloc
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync & hrtimer: percpu objpool
 CPU: 0  duration: 1032064us
-	thread:	        16763775 hits 	               0 miss
+	thread:	        16421669 hits 	               0 miss
 	irq:   	             258 hits 	               0 miss
-	total: 	        16764033 hits 	               0 miss
+	total: 	        16421927 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        16764033 hits 	               0 miss
+SUM: 	        16421927 hits 	               0 miss
 memory allocation summary for sync & hrtimer: percpu objpool
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync & hrtimer: percpu objpool from vmalloc
 CPU: 0  duration: 1032064us
-	thread:	        16782160 hits 	               0 miss
+	thread:	        17257179 hits 	               0 miss
 	irq:   	             258 hits 	               0 miss
-	total: 	        16782418 hits 	               0 miss
+	total: 	        17257437 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        16782418 hits 	               0 miss
+SUM: 	        17257437 hits 	               0 miss
 memory allocation summary for sync & hrtimer: percpu objpool from vmalloc
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync overrun: percpu objpool
 CPU: 0  duration: 1032064us
-	thread:	        12485648 hits 	        12485648 miss
+	thread:	        12620392 hits 	        12620392 miss
 	irq:   	               0 hits 	               0 miss
-	total: 	        12485648 hits 	        12485648 miss
+	total: 	        12620392 hits 	        12620392 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        12485648 hits 	        12485648 miss
+SUM: 	        12620392 hits 	        12620392 miss
 memory allocation summary for sync overrun: percpu objpool
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync overrun: percpu objpool from vmalloc
 CPU: 0  duration: 1032064us
-	thread:	        12533240 hits 	        12533240 miss
+	thread:	        12657616 hits 	        12657616 miss
 	irq:   	               0 hits 	               0 miss
-	total: 	        12533240 hits 	        12533240 miss
+	total: 	        12657616 hits 	        12657616 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        12533240 hits 	        12533240 miss
+SUM: 	        12657616 hits 	        12657616 miss
 memory allocation summary for sync overrun: percpu objpool from vmalloc
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
@@ -413,11 +413,11 @@ memory allocation summary for async: percpu objpool from vmalloc
 
 Testing summary for async & hrtimer: percpu objpool
 CPU: 0  duration: 1016063us
-	thread:	        17166632 hits 	               0 miss
+	thread:	        16221312 hits 	               0 miss
 	irq:   	            1016 hits 	               0 miss
-	total: 	        17167648 hits 	               0 miss
+	total: 	        16222328 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1016063us
-SUM: 	        17167648 hits 	               0 miss
+SUM: 	        16222328 hits 	               0 miss
 memory allocation summary for async & hrtimer: percpu objpool
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
@@ -425,39 +425,39 @@ MODULE_LOAD_FAIL test_objpool
 insmod: can't insert '/lib/modules/test_objpool.ko': Resource temporarily unavailable
 Testing summary for async & hrtimer: percpu objpool from vmalloc
 CPU: 0  duration: 1024064us
-	thread:	        17277392 hits 	               0 miss
+	thread:	        16700640 hits 	               0 miss
 
 	irq:   	            1024 hits 	               0 miss
-	total: 	        17278416 hits 	               0 miss
+	total: 	        16701664 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1024064us
-SUM: 	        17278416 hits 	               0 miss
+SUM: 	        16701664 hits 	               0 miss
 memory allocation summary for async & hrtimer: percpu objpool from vmalloc
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Summary of testcases:
-    duration: 1016063us 	hits:   15872778 	miss:          0 	sync: percpu objpool
-    duration: 1032064us 	hits:   16793558 	miss:          0 	sync: percpu objpool from vmalloc
-    duration: 1032064us 	hits:   16764033 	miss:          0 	sync & hrtimer: percpu objpool
-    duration: 1032064us 	hits:   16782418 	miss:          0 	sync & hrtimer: percpu objpool from vmalloc
-    duration: 1032064us 	hits:   12485648 	miss:   12485648 	sync overrun: percpu objpool
-    duration: 1032064us 	hits:   12533240 	miss:   12533240 	sync overrun: percpu objpool from vmalloc
+    duration: 1016063us 	hits:   15830894 	miss:          0 	sync: percpu objpool
+    duration: 1032064us 	hits:   17282797 	miss:          0 	sync: percpu objpool from vmalloc
+    duration: 1032064us 	hits:   16421927 	miss:          0 	sync & hrtimer: percpu objpool
+    duration: 1032064us 	hits:   17257437 	miss:          0 	sync & hrtimer: percpu objpool from vmalloc
+    duration: 1032064us 	hits:   12620392 	miss:   12620392 	sync overrun: percpu objpool
+    duration: 1032064us 	hits:   12657616 	miss:   12657616 	sync overrun: percpu objpool from vmalloc
     duration: 1040065us 	hits:         10 	miss:          0 	async: percpu objpool
     duration: 1040065us 	hits:         10 	miss:          0 	async: percpu objpool from vmalloc
-    duration: 1016063us 	hits:   17167648 	miss:          0 	async & hrtimer: percpu objpool
-    duration: 1024064us 	hits:   17278416 	miss:          0 	async & hrtimer: percpu objpool from vmalloc
-XArray: 6782383 of 6782383 tests passed
-MODULE_LOAD_OK test_xarray
+    duration: 1016063us 	hits:   16222328 	miss:          0 	async & hrtimer: percpu objpool
+    duration: 1024064us 	hits:   16701664 	miss:          0 	async & hrtimer: percpu objpool from vmalloc
+MODULE_LOAD_OK test_xarrayXArray: 6782383 of 6782383 tests passed
+
 interval tree insert/remove
- -> 11946 cycles
+ -> 12133 cycles
 interval tree search
- -> 55722 cycles (2768 results)
+ -> 56359 cycles (2768 results)
 interval tree iteration
 interval tree span iteration
 interval tree insert/remove
- -> 12025 cycles
+ -> 12465 cycles
 interval tree search
- -> 55971 cycles (2768 results)
+ -> 56204 cycles (2768 results)
 interval tree iteration
 interval tree span iteration
 MODULE_LOAD_FAIL interval_tree_test
@@ -470,25 +470,25 @@ MODULE_LOAD_OK scanf_kunit
 MODULE_LOAD_OK siphash_kunit
 MODULE_LOAD_OK base64_kunit
 rbtree testing
- -> test 1 (latency of nnodes insert+delete): 11301 cycles
- -> test 2 (latency of nnodes cached insert+delete): 18985 cycles
- -> test 3 (latency of inorder traversal): 1974 cycles
+ -> test 1 (latency of nnodes insert+delete): 11504 cycles
+ -> test 2 (latency of nnodes cached insert+delete): 19134 cycles
+ -> test 3 (latency of inorder traversal): 2018 cycles
  -> test 4 (latency to fetch first node)
         non-cached: 0 cycles
         cached: 0 cycles
 augmented rbtree testing
- -> test 1 (latency of nnodes insert+delete): 8890 cycles
- -> test 2 (latency of nnodes cached insert+delete): 17363 cycles
+ -> test 1 (latency of nnodes insert+delete): 9255 cycles
+ -> test 2 (latency of nnodes cached insert+delete): 9068 cycles
 rbtree testing
- -> test 1 (latency of nnodes insert+delete): 11095 cycles
- -> test 2 (latency of nnodes cached insert+delete): 18960 cycles
- -> test 3 (latency of inorder traversal): 8224 cycles
+ -> test 1 (latency of nnodes insert+delete): 11375 cycles
+ -> test 2 (latency of nnodes cached insert+delete): 19338 cycles
+ -> test 3 (latency of inorder traversal): 1990 cycles
  -> test 4 (latency to fetch first node)
         non-cached: 0 cycles
         cached: 0 cycles
 augmented rbtree testing
- -> test 1 (latency of nnodes insert+delete): 8879 cycles
- -> test 2 (latency of nnodes cached insert+delete): 17438 cycles
+ -> test 1 (latency of nnodes insert+delete): 9064 cycles
+ -> test 2 (latency of nnodes cached insert+delete): 17745 cycles
 MODULE_LOAD_FAIL rbtree_test
 insmod: can't insert '/lib/modules/rbtree_test.ko': Resource temporarily unavailable
 INITRAMFS_TESTS_COMPLETE
