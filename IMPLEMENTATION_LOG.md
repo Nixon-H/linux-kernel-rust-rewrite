@@ -277,3 +277,7 @@ The already verified bitrev migration was corrected to preserve upstream object/
 ## 2026-12-05 — kasprintf and bucket_locks migrations
 
 `lib/kasprintf.c` and `lib/bucket_locks.c` are verified pure-Rust migrations. The original C implementations were removed. Rust owns formatting/allocation control flow and bucket-lock sizing/allocation policy; primitive-only bindings preserve macro/config-sensitive allocation, diagnostic, CPU-count, spinlock, and lockdep operations. Warning-free build #67; `kasprintf_rust` passed 8/8 and `bucket_locks_rust` passed 5/5; all five historical exports are present; boot reached `INITRAMFS_TESTS_COMPLETE`; exact reconstruction through patch 0038. Inventory: 57 verified implementation files; 65,883 NOT_STARTED.
+
+## 2026-12-05 — bitmap-str migration
+
+`lib/bitmap-str.c` is a verified pure-Rust migration. The original C implementation was removed. Rust preserves hexadecimal/list parsing, partial writes, error precedence, print-to-buffer behavior, endian-dependent lane selection, ABI, and exports. Warning-free build #73; embedded `bitmap_str_rust` passed 8/8; unchanged upstream `test_bitmap` passed all 391,544 tests; cpumask and printf KUnit passed; exact reconstruction through patch 0039. Inventory: 58 verified implementation files; 65,882 NOT_STARTED.

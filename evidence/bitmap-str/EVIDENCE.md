@@ -1,0 +1,11 @@
+# Evidence: lib/bitmap-str.c pure-Rust migration
+
+`lib/bitmap-str.c` is verified as a pure-Rust migration in the narrow x86-64 Linux 7.3.7 validation scope. The original C implementation is removed. There is no C fallback implementation, no C export shim, and no new primitive-helper C file.
+
+The Rust implementation preserves reverse-order 32-bit hexadecimal chunk parsing, exact input-length/NUL/newline handling, partial writes after errors, capacity/error precedence, whitespace-separated chunks, list-region arithmetic including dynamic `N` and pattern parsing, partial list writes, the 64-bit big-endian u32 lane swap conditional, print offsets/counts and NUL-copy behavior, and the exact six non-GPL export symbols. Hex/list formatting continues to use the upstream kernel printf `%*pb[l]` implementation through `kasprintf`, which is an external dependency of this file rather than a fallback implementation of the migrated parser/buffer logic.
+
+Two embedded-test oracle mistakes discovered during integration were corrected before checkpointing: reverse hexadecimal parsing writes rightmost/low chunks first, and poisoned bits outside the API width remain unchanged on early error paths. The implementation itself was already passing the unchanged upstream bitmap vectors.
+
+Validation: warning-free kernel/module build #73; embedded `bitmap_str_rust` passed 8/8; unchanged upstream `test_bitmap` passed all 391,544 tests; unchanged `cpumask` KUnit passed 6/6; unchanged `printf` KUnit passed 28/28; boot reached `INITRAMFS_TESTS_COMPLETE`; no `WARNING`, `BUG:`, `Oops`, kernel panic, or failing-KUnit reports appeared apart from literal `panic=-1` command-line text; exactly six plain `EXPORT_SYMBOL` entries for the historical bitmap-string API appeared in `Module.symvers`; patch `0039-bitmap-str-rust.patch` reconstructs the tested tree with zero differences; canonical source is byte-identical to the tested integrated source.
+
+Scope remains narrow x86-64 little-endian tiny QEMU/KUnit validation only. The 64-bit big-endian lane-swap path, 32-bit behavior, user-copy invocation, allocation-failure injection, and broad-config/production behavior are not claimed. Known `MODULE_LOAD_FAIL` messages for `test-kstrtox` and `rbtree_test` are documented intentional upstream test-module artifacts.
