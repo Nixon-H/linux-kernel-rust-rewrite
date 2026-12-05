@@ -151,3 +151,8 @@ Sixty-four upstream implementation files now have verified in-kernel Rust counte
 ## 2026-12-05 generic radix tree verification update
 
 Sixty-five upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/generic-radix-tree.c`. The inventory records 65 `VERIFIED` rows and 65,875 implementation files remaining `NOT_STARTED` (approximately 0.099% verified coverage). No subsystem migration is claimed.
+
+## 2026-12-05 klist verification update
+
+Sixty-six upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/klist.c`. The inventory records 66 `VERIFIED` rows and 65,874 implementation files remaining `NOT_STARTED` (approximately 0.100% verified coverage). No subsystem migration is claimed.
+

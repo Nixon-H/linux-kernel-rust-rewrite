@@ -146,3 +146,8 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-05 earlycpio raw-archive ABI
 
 `kernel-rust/lib/earlycpio.c.rs` confines unsafe code to caller-provided archive bytes, C strings, raw output structure writes, fixed-field pointer arithmetic, and exact printk FFI. Header decoding, alignment, validation, path comparison, truncation, and parser control flow are implemented in Rust without allocation or slice/index panic paths. No C fallback implementation or export shim exists.
+
+## 2026-12-05 klist intrusive lifetime and scheduler boundary
+
+`kernel-rust/lib/klist.c.rs` necessarily uses unsafe raw-pointer operations because Linux klists are intrusive, type-erased, refcounted list nodes shared with existing C callers. The low-bit tagged ownership pointer, kref object memory, circular list nodes, embedding-object callbacks, per-list spinlocks, and iterator references must preserve the exact upstream C ABI. The removal waiter is pinned stack storage whose address is deliberately published to the release path; release/acquire atomics and a full memory barrier preserve the upstream wakeup protocol. Unsafe code also invokes scheduler, task-reference, and kernel-thread primitives required by the ABI and tests. The locking order, callback deferral, tagged-pointer masking, and waiter removal logic are explicit Rust. Primitive-only helpers expose list insertion/deletion, `refcount_inc_not_zero`, and task-state macros; they implement no klist algorithm and are not a fallback or export shim. Validation includes a real concurrent kernel-thread `klist_remove` wakeup test. Configuration-dependent static spinlock initialization outside the recorded configuration remains a documented validation gap.
+

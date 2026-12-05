@@ -2,11 +2,11 @@
 
 ## Current verified scope
 
-Fifty library/data-structure implementation files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is only about 0.076% of the implementation-file migration namespace.
+Sixty-six library/data-structure implementation files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is only about 0.100% of the implementation-file migration namespace.
 
 ## Not yet complete
 
-- 65,890 upstream C/header/assembly implementation files still have no project Rust implementation.
+- 65,874 upstream C/header/assembly implementation files still have no project Rust implementation.
 - No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated.
 - Verification is limited to x86-64 and a tiny configuration; other architectures, broad distro configurations, and production workloads remain untested.
 - `CONFIG_DEBUG_PLIST` is disabled; upstream debug-plist boot selftest coverage is not claimed, although stronger embedded plist invariant tests pass.
@@ -15,6 +15,7 @@ Fifty library/data-structure implementation files have verified Rust replacement
 - `packing` is runtime-validated only on little-endian x86-64; big-endian/non-x86 behavior and `bust_spinlocks` full panic-pipeline validation remain untested.
 - `siphash` aligned compile-time fallback variants and the 32-bit HalfSipHash target-width path are implemented but not build/runtime validated in the recorded x86-64 efficient-unaligned configuration.
 - `dec_and_lock` lacks dedicated multithreaded contention stress, although SMP is enabled and deterministic lock-ownership tests pass.
+- `klist` passes an embedded kernel-thread blocking-removal test, but broad consumer stress, lockdep/KCSAN validation, non-x86 runtime behavior, and configuration-dependent static spinlock layouts outside the recorded configuration remain unvalidated.
 - `argv_split` lacks allocation-failure injection and concurrent-source mutation stress.
 - `base64` validation does not include output-capacity fault injection or malformed-input fuzzing; upstream vector/variant coverage passes.
 - Direct out-of-module consumers of the inline `crc_ccitt_byte`/`crc_itu_t_byte` table helpers have not been separately runtime-tested, although the data exports and table contents are verified.
@@ -39,4 +40,4 @@ Fifty library/data-structure implementation files have verified Rust replacement
 
 ## Current local checkpoint
 
-The cloud working branch is `devin/local-continuation-kernel-integration` at the packing/bust_spinlocks migration checkpoint. Fifty library/data-structure files are verified in the narrow x86-64 scope and use pure-Rust integration without fallback/export-shim C objects.
+The cloud working branch is `devin/local-continuation-kernel-integration` at the klist migration checkpoint. Sixty-six library/data-structure files are verified in the narrow x86-64 scope and use pure-Rust integration without fallback/export-shim C objects.

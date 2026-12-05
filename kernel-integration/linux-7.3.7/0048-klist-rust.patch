@@ -1,0 +1,1264 @@
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -47,7 +47,7 @@
+ lib-$(CONFIG_SMP) += cpumask.o
+ lib-$(CONFIG_MIN_HEAP) += min_heap.o
+ 
+-lib-y	+= kobject.o klist.o
++lib-y	+= kobject.o klist_rust.o
+ obj-y	+= lockref_rust.o
+ 
+ CONTEXT_ANALYSIS_rhashtable.o := y
+--- a/lib/klist.c
++++ /dev/null
+@@ -1,415 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-/*
+- * klist.c - Routines for manipulating klists.
+- *
+- * Copyright (C) 2005 Patrick Mochel
+- *
+- * This klist interface provides a couple of structures that wrap around
+- * struct list_head to provide explicit list "head" (struct klist) and list
+- * "node" (struct klist_node) objects. For struct klist, a spinlock is
+- * included that protects access to the actual list itself. struct
+- * klist_node provides a pointer to the klist that owns it and a kref
+- * reference count that indicates the number of current users of that node
+- * in the list.
+- *
+- * The entire point is to provide an interface for iterating over a list
+- * that is safe and allows for modification of the list during the
+- * iteration (e.g. insertion and removal), including modification of the
+- * current node on the list.
+- *
+- * It works using a 3rd object type - struct klist_iter - that is declared
+- * and initialized before an iteration. klist_next() is used to acquire the
+- * next element in the list. It returns NULL if there are no more items.
+- * Internally, that routine takes the klist's lock, decrements the
+- * reference count of the previous klist_node and increments the count of
+- * the next klist_node. It then drops the lock and returns.
+- *
+- * There are primitives for adding and removing nodes to/from a klist.
+- * When deleting, klist_del() will simply decrement the reference count.
+- * Only when the count goes to 0 is the node removed from the list.
+- * klist_remove() will try to delete the node from the list and block until
+- * it is actually removed. This is useful for objects (like devices) that
+- * have been removed from the system and must be freed (but must wait until
+- * all accessors have finished).
+- */
+-
+-#include <linux/klist.h>
+-#include <linux/export.h>
+-#include <linux/sched.h>
+-#include <linux/sched/task.h>
+-
+-/*
+- * Use the lowest bit of n_klist to mark deleted nodes and exclude
+- * dead ones from iteration.
+- */
+-#define KNODE_DEAD		1LU
+-#define KNODE_KLIST_MASK	~KNODE_DEAD
+-
+-static struct klist *knode_klist(struct klist_node *knode)
+-{
+-	return (struct klist *)
+-		((unsigned long)knode->n_klist & KNODE_KLIST_MASK);
+-}
+-
+-static bool knode_dead(struct klist_node *knode)
+-{
+-	return (unsigned long)knode->n_klist & KNODE_DEAD;
+-}
+-
+-static void knode_set_klist(struct klist_node *knode, struct klist *klist)
+-{
+-	knode->n_klist = klist;
+-	/* no knode deserves to start its life dead */
+-	WARN_ON(knode_dead(knode));
+-}
+-
+-static void knode_kill(struct klist_node *knode)
+-{
+-	/* and no knode should die twice ever either, see we're very humane */
+-	WARN_ON(knode_dead(knode));
+-	*(unsigned long *)&knode->n_klist |= KNODE_DEAD;
+-}
+-
+-/**
+- * klist_init - Initialize a klist structure.
+- * @k: The klist we're initializing.
+- * @get: The get function for the embedding object (NULL if none)
+- * @put: The put function for the embedding object (NULL if none)
+- *
+- * Initialises the klist structure.  If the klist_node structures are
+- * going to be embedded in refcounted objects (necessary for safe
+- * deletion) then the get/put arguments are used to initialise
+- * functions that take and release references on the embedding
+- * objects.
+- */
+-void klist_init(struct klist *k, void (*get)(struct klist_node *),
+-		void (*put)(struct klist_node *))
+-{
+-	INIT_LIST_HEAD(&k->k_list);
+-	spin_lock_init(&k->k_lock);
+-	k->get = get;
+-	k->put = put;
+-}
+-EXPORT_SYMBOL_GPL(klist_init);
+-
+-static void add_head(struct klist *k, struct klist_node *n)
+-{
+-	spin_lock(&k->k_lock);
+-	list_add(&n->n_node, &k->k_list);
+-	spin_unlock(&k->k_lock);
+-}
+-
+-static void add_tail(struct klist *k, struct klist_node *n)
+-{
+-	spin_lock(&k->k_lock);
+-	list_add_tail(&n->n_node, &k->k_list);
+-	spin_unlock(&k->k_lock);
+-}
+-
+-static void klist_node_init(struct klist *k, struct klist_node *n)
+-{
+-	INIT_LIST_HEAD(&n->n_node);
+-	kref_init(&n->n_ref);
+-	knode_set_klist(n, k);
+-	if (k->get)
+-		k->get(n);
+-}
+-
+-/**
+- * klist_add_head - Initialize a klist_node and add it to front.
+- * @n: node we're adding.
+- * @k: klist it's going on.
+- */
+-void klist_add_head(struct klist_node *n, struct klist *k)
+-{
+-	klist_node_init(k, n);
+-	add_head(k, n);
+-}
+-EXPORT_SYMBOL_GPL(klist_add_head);
+-
+-/**
+- * klist_add_tail - Initialize a klist_node and add it to back.
+- * @n: node we're adding.
+- * @k: klist it's going on.
+- */
+-void klist_add_tail(struct klist_node *n, struct klist *k)
+-{
+-	klist_node_init(k, n);
+-	add_tail(k, n);
+-}
+-EXPORT_SYMBOL_GPL(klist_add_tail);
+-
+-/**
+- * klist_add_behind - Init a klist_node and add it after an existing node
+- * @n: node we're adding.
+- * @pos: node to put @n after
+- */
+-void klist_add_behind(struct klist_node *n, struct klist_node *pos)
+-{
+-	struct klist *k = knode_klist(pos);
+-
+-	klist_node_init(k, n);
+-	spin_lock(&k->k_lock);
+-	list_add(&n->n_node, &pos->n_node);
+-	spin_unlock(&k->k_lock);
+-}
+-EXPORT_SYMBOL_GPL(klist_add_behind);
+-
+-/**
+- * klist_add_before - Init a klist_node and add it before an existing node
+- * @n: node we're adding.
+- * @pos: node to put @n after
+- */
+-void klist_add_before(struct klist_node *n, struct klist_node *pos)
+-{
+-	struct klist *k = knode_klist(pos);
+-
+-	klist_node_init(k, n);
+-	spin_lock(&k->k_lock);
+-	list_add_tail(&n->n_node, &pos->n_node);
+-	spin_unlock(&k->k_lock);
+-}
+-EXPORT_SYMBOL_GPL(klist_add_before);
+-
+-struct klist_waiter {
+-	struct list_head list;
+-	struct klist_node *node;
+-	struct task_struct *process;
+-	int woken;
+-};
+-
+-static DEFINE_SPINLOCK(klist_remove_lock);
+-static LIST_HEAD(klist_remove_waiters);
+-
+-static void klist_release(struct kref *kref)
+-{
+-	struct klist_waiter *waiter, *tmp;
+-	struct klist_node *n = container_of(kref, struct klist_node, n_ref);
+-
+-	WARN_ON(!knode_dead(n));
+-	list_del(&n->n_node);
+-	knode_set_klist(n, NULL);
+-	spin_lock(&klist_remove_lock);
+-	list_for_each_entry_safe(waiter, tmp, &klist_remove_waiters, list) {
+-		struct task_struct *p;
+-
+-		if (waiter->node != n)
+-			continue;
+-
+-		p = waiter->process;
+-		get_task_struct(p);
+-		list_del(&waiter->list);
+-		/* Publish only after the final waiter and n accesses */
+-		smp_store_release(&waiter->woken, 1);
+-		mb();
+-		wake_up_process(p);
+-		put_task_struct(p);
+-	}
+-	spin_unlock(&klist_remove_lock);
+-}
+-
+-static int klist_dec_and_del(struct klist_node *n)
+-{
+-	return kref_put(&n->n_ref, klist_release);
+-}
+-
+-static void klist_put(struct klist_node *n, bool kill)
+-{
+-	struct klist *k = knode_klist(n);
+-	void (*put)(struct klist_node *) = k->put;
+-
+-	spin_lock(&k->k_lock);
+-	if (kill)
+-		knode_kill(n);
+-	if (!klist_dec_and_del(n))
+-		put = NULL;
+-	spin_unlock(&k->k_lock);
+-	if (put)
+-		put(n);
+-}
+-
+-/**
+- * klist_del - Decrement the reference count of node and try to remove.
+- * @n: node we're deleting.
+- */
+-void klist_del(struct klist_node *n)
+-{
+-	klist_put(n, true);
+-}
+-EXPORT_SYMBOL_GPL(klist_del);
+-
+-/**
+- * klist_remove - Decrement the refcount of node and wait for it to go away.
+- * @n: node we're removing.
+- */
+-void klist_remove(struct klist_node *n)
+-{
+-	struct klist_waiter waiter;
+-
+-	waiter.node = n;
+-	waiter.process = current;
+-	waiter.woken = 0;
+-	spin_lock(&klist_remove_lock);
+-	list_add(&waiter.list, &klist_remove_waiters);
+-	spin_unlock(&klist_remove_lock);
+-
+-	klist_del(n);
+-
+-	for (;;) {
+-		set_current_state(TASK_UNINTERRUPTIBLE);
+-		/* Pairs with the release store in klist_release() */
+-		if (smp_load_acquire(&waiter.woken))
+-			break;
+-		schedule();
+-	}
+-	__set_current_state(TASK_RUNNING);
+-}
+-EXPORT_SYMBOL_GPL(klist_remove);
+-
+-/**
+- * klist_node_attached - Say whether a node is bound to a list or not.
+- * @n: Node that we're testing.
+- */
+-int klist_node_attached(struct klist_node *n)
+-{
+-	return (n->n_klist != NULL);
+-}
+-EXPORT_SYMBOL_GPL(klist_node_attached);
+-
+-/**
+- * klist_iter_init_node - Initialize a klist_iter structure.
+- * @k: klist we're iterating.
+- * @i: klist_iter we're filling.
+- * @n: node to start with.
+- *
+- * Similar to klist_iter_init(), but starts the action off with @n,
+- * instead of with the list head.
+- */
+-void klist_iter_init_node(struct klist *k, struct klist_iter *i,
+-			  struct klist_node *n)
+-{
+-	i->i_klist = k;
+-	i->i_cur = NULL;
+-	if (n && kref_get_unless_zero(&n->n_ref))
+-		i->i_cur = n;
+-}
+-EXPORT_SYMBOL_GPL(klist_iter_init_node);
+-
+-/**
+- * klist_iter_init - Iniitalize a klist_iter structure.
+- * @k: klist we're iterating.
+- * @i: klist_iter structure we're filling.
+- *
+- * Similar to klist_iter_init_node(), but start with the list head.
+- */
+-void klist_iter_init(struct klist *k, struct klist_iter *i)
+-{
+-	klist_iter_init_node(k, i, NULL);
+-}
+-EXPORT_SYMBOL_GPL(klist_iter_init);
+-
+-/**
+- * klist_iter_exit - Finish a list iteration.
+- * @i: Iterator structure.
+- *
+- * Must be called when done iterating over list, as it decrements the
+- * refcount of the current node. Necessary in case iteration exited before
+- * the end of the list was reached, and always good form.
+- */
+-void klist_iter_exit(struct klist_iter *i)
+-{
+-	if (i->i_cur) {
+-		klist_put(i->i_cur, false);
+-		i->i_cur = NULL;
+-	}
+-}
+-EXPORT_SYMBOL_GPL(klist_iter_exit);
+-
+-static struct klist_node *to_klist_node(struct list_head *n)
+-{
+-	return container_of(n, struct klist_node, n_node);
+-}
+-
+-/**
+- * klist_prev - Ante up prev node in list.
+- * @i: Iterator structure.
+- *
+- * First grab list lock. Decrement the reference count of the previous
+- * node, if there was one. Grab the prev node, increment its reference
+- * count, drop the lock, and return that prev node.
+- */
+-struct klist_node *klist_prev(struct klist_iter *i)
+-{
+-	void (*put)(struct klist_node *) = i->i_klist->put;
+-	struct klist_node *last = i->i_cur;
+-	struct klist_node *prev;
+-	unsigned long flags;
+-
+-	spin_lock_irqsave(&i->i_klist->k_lock, flags);
+-
+-	if (last) {
+-		prev = to_klist_node(last->n_node.prev);
+-		if (!klist_dec_and_del(last))
+-			put = NULL;
+-	} else
+-		prev = to_klist_node(i->i_klist->k_list.prev);
+-
+-	i->i_cur = NULL;
+-	while (prev != to_klist_node(&i->i_klist->k_list)) {
+-		if (likely(!knode_dead(prev))) {
+-			kref_get(&prev->n_ref);
+-			i->i_cur = prev;
+-			break;
+-		}
+-		prev = to_klist_node(prev->n_node.prev);
+-	}
+-
+-	spin_unlock_irqrestore(&i->i_klist->k_lock, flags);
+-
+-	if (put && last)
+-		put(last);
+-	return i->i_cur;
+-}
+-EXPORT_SYMBOL_GPL(klist_prev);
+-
+-/**
+- * klist_next - Ante up next node in list.
+- * @i: Iterator structure.
+- *
+- * First grab list lock. Decrement the reference count of the previous
+- * node, if there was one. Grab the next node, increment its reference
+- * count, drop the lock, and return that next node.
+- */
+-struct klist_node *klist_next(struct klist_iter *i)
+-{
+-	void (*put)(struct klist_node *) = i->i_klist->put;
+-	struct klist_node *last = i->i_cur;
+-	struct klist_node *next;
+-	unsigned long flags;
+-
+-	spin_lock_irqsave(&i->i_klist->k_lock, flags);
+-
+-	if (last) {
+-		next = to_klist_node(last->n_node.next);
+-		if (!klist_dec_and_del(last))
+-			put = NULL;
+-	} else
+-		next = to_klist_node(i->i_klist->k_list.next);
+-
+-	i->i_cur = NULL;
+-	while (next != to_klist_node(&i->i_klist->k_list)) {
+-		if (likely(!knode_dead(next))) {
+-			kref_get(&next->n_ref);
+-			i->i_cur = next;
+-			break;
+-		}
+-		next = to_klist_node(next->n_node.next);
+-	}
+-
+-	spin_unlock_irqrestore(&i->i_klist->k_lock, flags);
+-
+-	if (put && last)
+-		put(last);
+-	return i->i_cur;
+-}
+-EXPORT_SYMBOL_GPL(klist_next);
+--- /dev/null
++++ b/lib/klist_rust.rs
+@@ -0,0 +1,791 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++//! Rust implementation of Linux's reference-counted klist infrastructure.
++//!
++//! The upstream tagged-node representation, deletion lifetime rules, iterator
++//! reference accounting, waiter publication, locking order, ABI, and GPL
++//! exports of `lib/klist.c` are preserved. Primitive-only helpers expose
++//! kernel list/refcount/scheduler macro operations that bindgen cannot expand.
++//! They implement none of the klist state machine, are not a C fallback
++//! implementation, and are not an export shim.
++
++use kernel::bindings;
++use kernel::ffi::{c_int, c_void};
++use kernel::prelude::*;
++use kernel::sync::atomic::{atomic_load, atomic_store, Acquire, Release};
++use kernel::sync::barrier::{mb, Full};
++
++const KNODE_DEAD: usize = 1;
++const KNODE_KLIST_MASK: usize = !KNODE_DEAD;
++
++// The validated configuration has neither CONFIG_DEBUG_SPINLOCK nor
++// CONFIG_PREEMPT_RT, so spinlock_t is the architecture word whose zero value
++// is the unlocked state. Other configurations intentionally expose their
++// different bindgen layout and require a configuration-specific initializer.
++#[cfg(not(any(CONFIG_DEBUG_SPINLOCK, CONFIG_PREEMPT_RT)))]
++static mut KLIST_REMOVE_LOCK: bindings::spinlock_t = bindings::spinlock {
++    _bindgen_opaque_blob: 0,
++};
++
++static mut KLIST_REMOVE_WAITERS: bindings::list_head = bindings::list_head {
++    next: core::ptr::addr_of_mut!(KLIST_REMOVE_WAITERS),
++    prev: core::ptr::addr_of_mut!(KLIST_REMOVE_WAITERS),
++};
++
++#[inline(always)]
++fn remove_lock() -> *mut bindings::spinlock_t {
++    core::ptr::addr_of_mut!(KLIST_REMOVE_LOCK)
++}
++
++#[inline(always)]
++fn remove_waiters_head() -> *mut bindings::list_head {
++    core::ptr::addr_of_mut!(KLIST_REMOVE_WAITERS)
++}
++
++#[inline(always)]
++unsafe fn knode_klist(knode: *mut bindings::klist_node) -> *mut bindings::klist {
++    // SAFETY: `knode` is valid by the caller contract; the low bit is the
++    // upstream deletion tag and the remaining bits are the list pointer.
++    (((unsafe { (*knode).n_klist }) as usize) & KNODE_KLIST_MASK) as *mut bindings::klist
++}
++
++#[inline(always)]
++unsafe fn knode_dead(knode: *mut bindings::klist_node) -> bool {
++    // SAFETY: `knode` is valid by the caller contract.
++    ((unsafe { (*knode).n_klist }) as usize) & KNODE_DEAD != 0
++}
++
++#[inline(always)]
++unsafe fn knode_set_klist(knode: *mut bindings::klist_node, klist: *mut bindings::klist) {
++    // SAFETY: `knode` is valid by the caller contract.
++    unsafe { (*knode).n_klist = klist.cast::<c_void>() };
++    unsafe { bindings::WARN_ON(knode_dead(knode)) };
++}
++
++#[inline(always)]
++unsafe fn knode_kill(knode: *mut bindings::klist_node) {
++    // SAFETY: the caller holds the owning list lock, serializing the tagged
++    // pointer update exactly as upstream.
++    unsafe {
++        bindings::WARN_ON(knode_dead(knode));
++        let tagged = ((*knode).n_klist as usize) | KNODE_DEAD;
++        (*knode).n_klist = tagged as *mut c_void;
++    }
++}
++
++#[inline(always)]
++unsafe fn init_list_head(list: *mut bindings::list_head) {
++    // SAFETY: primitive helper contract.
++    unsafe { bindings::INIT_LIST_HEAD(list) };
++}
++
++#[inline(always)]
++unsafe fn list_add(new: *mut bindings::list_head, head: *mut bindings::list_head) {
++    // SAFETY: primitive helper contract.
++    unsafe { bindings::list_add(new, head) };
++}
++
++#[inline(always)]
++unsafe fn list_add_tail(new: *mut bindings::list_head, head: *mut bindings::list_head) {
++    // SAFETY: primitive helper contract.
++    unsafe { bindings::list_add_tail(new, head) };
++}
++
++#[inline(always)]
++unsafe fn list_del(entry: *mut bindings::list_head) {
++    // SAFETY: primitive helper contract.
++    unsafe { bindings::list_del(entry) };
++}
++
++#[inline(always)]
++unsafe fn spin_init(lock: *mut bindings::spinlock_t) {
++    // SAFETY: the object is valid uninitialized spinlock storage. The static
++    // lock class is the Rust equivalent of the upstream macro callsite key.
++    unsafe {
++        bindings::__spin_lock_init(
++            lock,
++            b"klist_lock\0".as_ptr().cast(),
++            kernel::static_lock_class!().as_ptr(),
++        );
++    }
++}
++
++#[inline(always)]
++unsafe fn spin_lock(lock: *mut bindings::spinlock_t) {
++    // SAFETY: primitive helper contract.
++    unsafe { bindings::spin_lock(lock) };
++}
++
++#[inline(always)]
++unsafe fn spin_unlock(lock: *mut bindings::spinlock_t) {
++    // SAFETY: primitive helper contract.
++    unsafe { bindings::spin_unlock(lock) };
++}
++
++#[inline(always)]
++unsafe fn kref_init(kref: *mut bindings::kref) {
++    // SAFETY: primitive helper contract.
++    unsafe { bindings::refcount_set(core::ptr::addr_of_mut!((*kref).refcount), 1) };
++}
++
++#[inline(always)]
++unsafe fn kref_get(kref: *mut bindings::kref) {
++    // SAFETY: primitive helper contract.
++    unsafe { bindings::refcount_inc(core::ptr::addr_of_mut!((*kref).refcount)) };
++}
++
++#[inline(always)]
++unsafe fn kref_get_unless_zero(kref: *mut bindings::kref) -> bool {
++    // SAFETY: primitive helper contract.
++    unsafe { bindings::refcount_inc_not_zero(core::ptr::addr_of_mut!((*kref).refcount)) }
++}
++
++#[inline(always)]
++unsafe fn kref_dec_and_test(kref: *mut bindings::kref) -> bool {
++    // SAFETY: primitive helper contract.
++    unsafe { bindings::refcount_dec_and_test(core::ptr::addr_of_mut!((*kref).refcount)) }
++}
++
++/// Internal waiter object whose layout matches the upstream private object.
++#[repr(C)]
++struct KlistWaiter {
++    list: bindings::list_head,
++    node: *mut bindings::klist_node,
++    process: *mut bindings::task_struct,
++    woken: c_int,
++}
++
++unsafe fn klist_release(n: *mut bindings::klist_node) {
++    unsafe {
++        bindings::WARN_ON(!knode_dead(n));
++        list_del(core::ptr::addr_of_mut!((*n).n_node));
++        knode_set_klist(n, core::ptr::null_mut());
++
++        spin_lock(remove_lock());
++        let head = remove_waiters_head();
++        let mut pos = (*head).next;
++        while pos != head {
++            let next = (*pos).next;
++            let waiter = kernel::container_of!(pos, KlistWaiter, list);
++
++            if (*waiter).node == n {
++                let process = (*waiter).process;
++                bindings::get_task_struct(process);
++                list_del(pos);
++                // Publish only after the final waiter and node accesses.
++                atomic_store(core::ptr::addr_of_mut!((*waiter).woken), 1, Release);
++                mb(Full);
++                bindings::wake_up_process(process);
++                bindings::put_task_struct(process);
++            }
++            pos = next;
++        }
++        spin_unlock(remove_lock());
++    }
++}
++
++unsafe fn klist_dec_and_del(n: *mut bindings::klist_node) -> bool {
++    // SAFETY: `n` is a live referenced node under the caller's lock contract.
++    if unsafe { kref_dec_and_test(core::ptr::addr_of_mut!((*n).n_ref)) } {
++        unsafe { klist_release(n) };
++        true
++    } else {
++        false
++    }
++}
++
++unsafe fn klist_put(n: *mut bindings::klist_node, kill: bool) {
++    // SAFETY: upstream caller contract; the list remains live while `n` is.
++    let k = unsafe { knode_klist(n) };
++    let mut put = unsafe { (*k).put };
++
++    unsafe {
++        spin_lock(core::ptr::addr_of_mut!((*k).k_lock));
++        if kill {
++            knode_kill(n);
++        }
++        if !klist_dec_and_del(n) {
++            put = None;
++        }
++        spin_unlock(core::ptr::addr_of_mut!((*k).k_lock));
++    }
++
++    if let Some(put_fn) = put {
++        unsafe { put_fn(n) };
++    }
++}
++
++/// Initialize a klist head and its optional embedding-object callbacks.
++///
++/// # Safety
++///
++/// `k` must designate valid uninitialized klist storage.
++#[export]
++pub unsafe extern "C" fn klist_init(
++    k: *mut bindings::klist,
++    get: Option<unsafe extern "C" fn(*mut bindings::klist_node)>,
++    put: Option<unsafe extern "C" fn(*mut bindings::klist_node)>,
++) {
++    unsafe {
++        init_list_head(core::ptr::addr_of_mut!((*k).k_list));
++        spin_init(core::ptr::addr_of_mut!((*k).k_lock));
++        (*k).get = get;
++        (*k).put = put;
++    }
++}
++
++unsafe fn add_head(k: *mut bindings::klist, n: *mut bindings::klist_node) {
++    unsafe {
++        spin_lock(core::ptr::addr_of_mut!((*k).k_lock));
++        list_add(
++            core::ptr::addr_of_mut!((*n).n_node),
++            core::ptr::addr_of_mut!((*k).k_list),
++        );
++        spin_unlock(core::ptr::addr_of_mut!((*k).k_lock));
++    }
++}
++
++unsafe fn add_tail(k: *mut bindings::klist, n: *mut bindings::klist_node) {
++    unsafe {
++        spin_lock(core::ptr::addr_of_mut!((*k).k_lock));
++        list_add_tail(
++            core::ptr::addr_of_mut!((*n).n_node),
++            core::ptr::addr_of_mut!((*k).k_list),
++        );
++        spin_unlock(core::ptr::addr_of_mut!((*k).k_lock));
++    }
++}
++
++unsafe fn klist_node_init(k: *mut bindings::klist, n: *mut bindings::klist_node) {
++    unsafe {
++        init_list_head(core::ptr::addr_of_mut!((*n).n_node));
++        kref_init(core::ptr::addr_of_mut!((*n).n_ref));
++        knode_set_klist(n, k);
++        if let Some(get) = (*k).get {
++            get(n);
++        }
++    }
++}
++
++/// Initialize a node and add it to the front of a klist.
++///
++/// # Safety
++///
++/// `n` must be valid uninitialized node storage and `k` a valid initialized
++/// klist. Upstream ownership and callback rules apply.
++#[export]
++pub unsafe extern "C" fn klist_add_head(
++    n: *mut bindings::klist_node,
++    k: *mut bindings::klist,
++) {
++    unsafe {
++        klist_node_init(k, n);
++        add_head(k, n);
++    }
++}
++
++/// Initialize a node and add it to the tail of a klist.
++///
++/// # Safety
++///
++/// `n` must be valid uninitialized node storage and `k` a valid initialized
++/// klist. Upstream ownership and callback rules apply.
++#[export]
++pub unsafe extern "C" fn klist_add_tail(
++    n: *mut bindings::klist_node,
++    k: *mut bindings::klist,
++) {
++    unsafe {
++        klist_node_init(k, n);
++        add_tail(k, n);
++    }
++}
++
++/// Initialize a node and insert it after an existing node.
++///
++/// # Safety
++///
++/// Both nodes and their owning klist must satisfy the upstream ABI contract.
++#[export]
++pub unsafe extern "C" fn klist_add_behind(
++    n: *mut bindings::klist_node,
++    pos: *mut bindings::klist_node,
++) {
++    let k = unsafe { knode_klist(pos) };
++    unsafe {
++        klist_node_init(k, n);
++        spin_lock(core::ptr::addr_of_mut!((*k).k_lock));
++        list_add(
++            core::ptr::addr_of_mut!((*n).n_node),
++            core::ptr::addr_of_mut!((*pos).n_node),
++        );
++        spin_unlock(core::ptr::addr_of_mut!((*k).k_lock));
++    }
++}
++
++/// Initialize a node and insert it before an existing node.
++///
++/// # Safety
++///
++/// Both nodes and their owning klist must satisfy the upstream ABI contract.
++#[export]
++pub unsafe extern "C" fn klist_add_before(
++    n: *mut bindings::klist_node,
++    pos: *mut bindings::klist_node,
++) {
++    let k = unsafe { knode_klist(pos) };
++    unsafe {
++        klist_node_init(k, n);
++        spin_lock(core::ptr::addr_of_mut!((*k).k_lock));
++        list_add_tail(
++            core::ptr::addr_of_mut!((*n).n_node),
++            core::ptr::addr_of_mut!((*pos).n_node),
++        );
++        spin_unlock(core::ptr::addr_of_mut!((*k).k_lock));
++    }
++}
++
++/// Mark a node dead and drop the caller's reference without blocking.
++///
++/// # Safety
++///
++/// `n` must be a valid referenced klist node under upstream ownership rules.
++#[export]
++pub unsafe extern "C" fn klist_del(n: *mut bindings::klist_node) {
++    unsafe { klist_put(n, true) };
++}
++
++/// Mark a node dead and wait until all iterator references are gone.
++///
++/// # Safety
++///
++/// `n` must be a valid referenced klist node. The caller must be a schedulable
++/// task context and must satisfy upstream deadlock-avoidance rules.
++#[export]
++pub unsafe extern "C" fn klist_remove(n: *mut bindings::klist_node) {
++    let mut waiter = core::pin::pin!(KlistWaiter {
++        list: bindings::list_head::default(),
++        node: n,
++        process: unsafe { bindings::get_current() },
++        woken: 0,
++    });
++    let waiter_ptr = unsafe { core::pin::Pin::get_unchecked_mut(waiter.as_mut()) }
++        as *mut KlistWaiter;
++
++    unsafe {
++        spin_lock(remove_lock());
++        list_add(
++            core::ptr::addr_of_mut!((*waiter_ptr).list),
++            remove_waiters_head(),
++        );
++        spin_unlock(remove_lock());
++    }
++
++    unsafe { klist_del(n) };
++
++    loop {
++        unsafe { bindings::set_current_state(bindings::TASK_UNINTERRUPTIBLE as c_int) };
++        // Pairs with the release store in klist_release().
++        if unsafe { atomic_load(core::ptr::addr_of_mut!((*waiter_ptr).woken), Acquire) } != 0 {
++            break;
++        }
++        unsafe { bindings::schedule() };
++    }
++    unsafe { bindings::__set_current_state(bindings::TASK_RUNNING as c_int) };
++}
++
++/// Return whether a node is currently attached to a klist.
++///
++/// # Safety
++///
++/// `n` must be valid node storage.
++#[export]
++pub unsafe extern "C" fn klist_node_attached(n: *mut bindings::klist_node) -> c_int {
++    (!unsafe { (*n).n_klist }.is_null()) as c_int
++}
++
++/// Initialize an iterator at a caller-selected node.
++///
++/// # Safety
++///
++/// `k`, `i`, and any non-null `n` must satisfy the upstream klist ABI.
++#[export]
++pub unsafe extern "C" fn klist_iter_init_node(
++    k: *mut bindings::klist,
++    i: *mut bindings::klist_iter,
++    n: *mut bindings::klist_node,
++) {
++    unsafe {
++        (*i).i_klist = k;
++        (*i).i_cur = core::ptr::null_mut();
++        if !n.is_null() && kref_get_unless_zero(core::ptr::addr_of_mut!((*n).n_ref)) {
++            (*i).i_cur = n;
++        }
++    }
++}
++
++/// Initialize an iterator at the head of a klist.
++///
++/// # Safety
++///
++/// `k` and `i` must satisfy the upstream klist ABI.
++#[export]
++pub unsafe extern "C" fn klist_iter_init(
++    k: *mut bindings::klist,
++    i: *mut bindings::klist_iter,
++) {
++    unsafe { klist_iter_init_node(k, i, core::ptr::null_mut()) };
++}
++
++/// Finish an iteration and release its current node reference.
++///
++/// # Safety
++///
++/// `i` must be a valid initialized klist iterator.
++#[export]
++pub unsafe extern "C" fn klist_iter_exit(i: *mut bindings::klist_iter) {
++    let cur = unsafe { (*i).i_cur };
++    if !cur.is_null() {
++        unsafe {
++            klist_put(cur, false);
++            (*i).i_cur = core::ptr::null_mut();
++        }
++    }
++}
++
++#[inline(always)]
++unsafe fn to_klist_node(node: *mut bindings::list_head) -> *mut bindings::klist_node {
++    // SAFETY: all nodes in a klist are embedded `n_node` members.
++    unsafe { kernel::container_of!(node, bindings::klist_node, n_node) }
++}
++
++/// Move an iterator to the previous live node in its klist.
++///
++/// # Safety
++///
++/// `i` must be a valid initialized iterator. The returned node is referenced
++/// until the next iterator operation or `klist_iter_exit`.
++#[export]
++pub unsafe extern "C" fn klist_prev(i: *mut bindings::klist_iter) -> *mut bindings::klist_node {
++    let k = unsafe { (*i).i_klist };
++    let head = unsafe { core::ptr::addr_of_mut!((*k).k_list) };
++    let mut put = unsafe { (*k).put };
++    let last = unsafe { (*i).i_cur };
++    let mut prev;
++
++    unsafe {
++        let flags = bindings::spin_lock_irqsave(core::ptr::addr_of_mut!((*k).k_lock));
++
++        if !last.is_null() {
++            prev = to_klist_node((*last).n_node.prev);
++            if !klist_dec_and_del(last) {
++                put = None;
++            }
++        } else {
++            prev = to_klist_node((*k).k_list.prev);
++        }
++
++        (*i).i_cur = core::ptr::null_mut();
++        while prev != to_klist_node(head) {
++            if !knode_dead(prev) {
++                kref_get(core::ptr::addr_of_mut!((*prev).n_ref));
++                (*i).i_cur = prev;
++                break;
++            }
++            prev = to_klist_node((*prev).n_node.prev);
++        }
++
++        bindings::spin_unlock_irqrestore(core::ptr::addr_of_mut!((*k).k_lock), flags);
++    }
++
++    if let Some(put_fn) = put {
++        if !last.is_null() {
++            unsafe { put_fn(last) };
++        }
++    }
++    unsafe { (*i).i_cur }
++}
++
++/// Move an iterator to the next live node in its klist.
++///
++/// # Safety
++///
++/// `i` must be a valid initialized iterator. The returned node is referenced
++/// until the next iterator operation or `klist_iter_exit`.
++#[export]
++pub unsafe extern "C" fn klist_next(i: *mut bindings::klist_iter) -> *mut bindings::klist_node {
++    let k = unsafe { (*i).i_klist };
++    let head = unsafe { core::ptr::addr_of_mut!((*k).k_list) };
++    let mut put = unsafe { (*k).put };
++    let last = unsafe { (*i).i_cur };
++    let mut next;
++
++    unsafe {
++        let flags = bindings::spin_lock_irqsave(core::ptr::addr_of_mut!((*k).k_lock));
++
++        if !last.is_null() {
++            next = to_klist_node((*last).n_node.next);
++            if !klist_dec_and_del(last) {
++                put = None;
++            }
++        } else {
++            next = to_klist_node((*k).k_list.next);
++        }
++
++        (*i).i_cur = core::ptr::null_mut();
++        while next != to_klist_node(head) {
++            if !knode_dead(next) {
++                kref_get(core::ptr::addr_of_mut!((*next).n_ref));
++                (*i).i_cur = next;
++                break;
++            }
++            next = to_klist_node((*next).n_node.next);
++        }
++
++        bindings::spin_unlock_irqrestore(core::ptr::addr_of_mut!((*k).k_lock), flags);
++    }
++
++    if let Some(put_fn) = put {
++        if !last.is_null() {
++            unsafe { put_fn(last) };
++        }
++    }
++    unsafe { (*i).i_cur }
++}
++
++kernel::export_c_symbol_gpl!(klist_init);
++kernel::export_c_symbol_gpl!(klist_add_head);
++kernel::export_c_symbol_gpl!(klist_add_tail);
++kernel::export_c_symbol_gpl!(klist_add_behind);
++kernel::export_c_symbol_gpl!(klist_add_before);
++kernel::export_c_symbol_gpl!(klist_del);
++kernel::export_c_symbol_gpl!(klist_remove);
++kernel::export_c_symbol_gpl!(klist_node_attached);
++kernel::export_c_symbol_gpl!(klist_iter_init_node);
++kernel::export_c_symbol_gpl!(klist_iter_init);
++kernel::export_c_symbol_gpl!(klist_iter_exit);
++kernel::export_c_symbol_gpl!(klist_prev);
++kernel::export_c_symbol_gpl!(klist_next);
++
++struct KlistModule;
++
++impl kernel::Module for KlistModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: KlistModule,
++    name: "klist",
++    authors: ["Patrick Mochel", "Linux kernel contributors", "Linux Rust migration contributors"],
++    description: "Reference-counted klist implementation in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(klist_rust)]
++mod tests {
++    use super::*;
++
++    static mut TEST_GETS: usize = 0;
++    static mut TEST_PUTS: usize = 0;
++
++    unsafe extern "C" fn test_get(_node: *mut bindings::klist_node) {
++        unsafe { TEST_GETS += 1 };
++    }
++
++    unsafe extern "C" fn test_put(_node: *mut bindings::klist_node) {
++        unsafe { TEST_PUTS += 1 };
++    }
++
++    fn new_list() -> bindings::klist {
++        bindings::klist::default()
++    }
++
++    #[test]
++    fn insertion_and_forward_reverse_iteration_preserve_order() {
++        let mut list = new_list();
++        unsafe { klist_init(&mut list, None, None) };
++        let mut n0 = bindings::klist_node::default();
++        let mut n1 = bindings::klist_node::default();
++        let mut n2 = bindings::klist_node::default();
++        let mut n3 = bindings::klist_node::default();
++
++        unsafe {
++            klist_add_tail(&mut n1, &mut list);
++            klist_add_behind(&mut n2, &mut n1);
++            klist_add_before(&mut n3, &mut n2);
++            klist_add_head(&mut n0, &mut list);
++        }
++
++        let mut iter = bindings::klist_iter::default();
++        unsafe { klist_iter_init(&mut list, &mut iter) };
++        assert_eq!(unsafe { klist_next(&mut iter) }, &mut n0 as *mut _);
++        assert_eq!(unsafe { klist_next(&mut iter) }, &mut n1 as *mut _);
++        assert_eq!(unsafe { klist_next(&mut iter) }, &mut n3 as *mut _);
++        assert_eq!(unsafe { klist_next(&mut iter) }, &mut n2 as *mut _);
++        assert!(unsafe { klist_next(&mut iter) }.is_null());
++        unsafe { klist_iter_exit(&mut iter) };
++
++        unsafe { klist_iter_init(&mut list, &mut iter) };
++        assert_eq!(unsafe { klist_prev(&mut iter) }, &mut n2 as *mut _);
++        assert_eq!(unsafe { klist_prev(&mut iter) }, &mut n3 as *mut _);
++        assert_eq!(unsafe { klist_prev(&mut iter) }, &mut n1 as *mut _);
++        assert_eq!(unsafe { klist_prev(&mut iter) }, &mut n0 as *mut _);
++        assert!(unsafe { klist_prev(&mut iter) }.is_null());
++        unsafe { klist_iter_exit(&mut iter) };
++
++        unsafe {
++            klist_del(&mut n0);
++            klist_del(&mut n1);
++            klist_del(&mut n2);
++            klist_del(&mut n3);
++        }
++        assert_eq!(unsafe { klist_node_attached(&mut n0) }, 0);
++        assert_eq!(unsafe { klist_node_attached(&mut n1) }, 0);
++        assert_eq!(unsafe { klist_node_attached(&mut n2) }, 0);
++        assert_eq!(unsafe { klist_node_attached(&mut n3) }, 0);
++    }
++
++    #[test]
++    fn iterator_reference_defers_release_and_put_callback() {
++        unsafe {
++            TEST_GETS = 0;
++            TEST_PUTS = 0;
++        }
++        let mut list = new_list();
++        unsafe { klist_init(&mut list, Some(test_get), Some(test_put)) };
++        let mut node = bindings::klist_node::default();
++        unsafe { klist_add_tail(&mut node, &mut list) };
++        assert_eq!(unsafe { TEST_GETS }, 1);
++
++        let mut iter = bindings::klist_iter::default();
++        unsafe { klist_iter_init_node(&mut list, &mut iter, &mut node) };
++        assert_eq!(iter.i_cur, &mut node as *mut _);
++
++        unsafe { klist_del(&mut node) };
++        assert_eq!(unsafe { TEST_PUTS }, 0);
++        assert_eq!(unsafe { klist_node_attached(&mut node) }, 1);
++
++        unsafe { klist_iter_exit(&mut iter) };
++        assert_eq!(unsafe { TEST_PUTS }, 1);
++        assert_eq!(unsafe { klist_node_attached(&mut node) }, 0);
++    }
++
++    #[test]
++    fn iteration_skips_dead_nodes_until_final_reference_release() {
++        let mut list = new_list();
++        unsafe { klist_init(&mut list, None, None) };
++        let mut n1 = bindings::klist_node::default();
++        let mut n2 = bindings::klist_node::default();
++        let mut n3 = bindings::klist_node::default();
++        unsafe {
++            klist_add_tail(&mut n1, &mut list);
++            klist_add_tail(&mut n2, &mut list);
++            klist_add_tail(&mut n3, &mut list);
++        }
++
++        let mut held = bindings::klist_iter::default();
++        unsafe { klist_iter_init_node(&mut list, &mut held, &mut n2) };
++        unsafe { klist_del(&mut n2) };
++        assert_eq!(unsafe { klist_node_attached(&mut n2) }, 1);
++
++        let mut iter = bindings::klist_iter::default();
++        unsafe { klist_iter_init(&mut list, &mut iter) };
++        assert_eq!(unsafe { klist_next(&mut iter) }, &mut n1 as *mut _);
++        assert_eq!(unsafe { klist_next(&mut iter) }, &mut n3 as *mut _);
++        assert!(unsafe { klist_next(&mut iter) }.is_null());
++        unsafe { klist_iter_exit(&mut iter) };
++
++        unsafe { klist_iter_exit(&mut held) };
++        assert_eq!(unsafe { klist_node_attached(&mut n2) }, 0);
++        unsafe {
++            klist_del(&mut n1);
++            klist_del(&mut n3);
++        }
++    }
++
++    #[test]
++    fn remove_waits_without_sleeping_when_no_iterator_reference_exists() {
++        let mut list = new_list();
++        unsafe { klist_init(&mut list, None, None) };
++        let mut node = bindings::klist_node::default();
++        unsafe { klist_add_tail(&mut node, &mut list) };
++        assert_eq!(unsafe { klist_node_attached(&mut node) }, 1);
++        unsafe { klist_remove(&mut node) };
++        assert_eq!(unsafe { klist_node_attached(&mut node) }, 0);
++    }
++
++    #[repr(C)]
++    struct RemoveTestContext {
++        iter: *mut bindings::klist_iter,
++        entered: c_int,
++        done: c_int,
++    }
++
++    unsafe extern "C" fn release_iterator_after_remove_entry(data: *mut c_void) -> c_int {
++        let ctx = data.cast::<RemoveTestContext>();
++        while unsafe { atomic_load(core::ptr::addr_of_mut!((*ctx).entered), Acquire) } == 0 {
++            if unsafe { bindings::kthread_should_stop() } {
++                return 1;
++            }
++            unsafe { bindings::msleep(1) };
++        }
++        unsafe { bindings::msleep(5) };
++        unsafe { klist_iter_exit((*ctx).iter) };
++        unsafe { atomic_store(core::ptr::addr_of_mut!((*ctx).done), 1, Release) };
++        0
++    }
++
++    #[test]
++    fn remove_blocks_until_concurrent_iterator_exit_wakes_waiter() {
++        let mut list = new_list();
++        unsafe { klist_init(&mut list, None, None) };
++        let mut node = bindings::klist_node::default();
++        unsafe { klist_add_tail(&mut node, &mut list) };
++
++        let mut iter = core::pin::pin!(bindings::klist_iter::default());
++        let iter_ptr = unsafe { core::pin::Pin::get_unchecked_mut(iter.as_mut()) }
++            as *mut bindings::klist_iter;
++        unsafe { klist_iter_init_node(&mut list, iter_ptr, &mut node) };
++        assert!(!unsafe { (*iter_ptr).i_cur }.is_null());
++
++        let mut context = core::pin::pin!(RemoveTestContext {
++            iter: iter_ptr,
++            entered: 0,
++            done: 0,
++        });
++        let context_ptr = unsafe { core::pin::Pin::get_unchecked_mut(context.as_mut()) }
++            as *mut RemoveTestContext;
++        let task = unsafe {
++            bindings::kthread_create_on_cpu(
++                Some(release_iterator_after_remove_entry),
++                context_ptr.cast::<c_void>(),
++                0,
++                b"klist_remove_test\0".as_ptr().cast(),
++            )
++        };
++        assert!(!unsafe { bindings::IS_ERR(task.cast()) });
++
++        unsafe { atomic_store(core::ptr::addr_of_mut!((*context_ptr).entered), 1, Release) };
++        unsafe { bindings::wake_up_process(task) };
++        unsafe { klist_remove(&mut node) };
++        unsafe { bindings::kthread_stop(task) };
++
++        assert_eq!(unsafe { klist_node_attached(&mut node) }, 0);
++        assert_eq!(unsafe { atomic_load(core::ptr::addr_of_mut!((*context_ptr).done), Acquire) }, 1);
++    }
++
++    #[test]
++    fn iterator_init_node_rejects_zero_reference_and_exit_is_idempotent() {
++        let mut list = new_list();
++        unsafe { klist_init(&mut list, None, None) };
++        let mut node = bindings::klist_node::default();
++        let mut iter = bindings::klist_iter::default();
++        unsafe { klist_iter_init_node(&mut list, &mut iter, &mut node) };
++        assert!(iter.i_cur.is_null());
++        unsafe { klist_iter_exit(&mut iter) };
++        assert!(iter.i_cur.is_null());
++    }
++}
+--- a/rust/helpers/list.c
++++ b/rust/helpers/list.c
+@@ -15,3 +15,13 @@
+ {
+ 	list_add_tail(new, head);
+ }
++
++__rust_helper void rust_helper_list_add(struct list_head *new, struct list_head *head)
++{
++	list_add(new, head);
++}
++
++__rust_helper void rust_helper_list_del(struct list_head *entry)
++{
++	list_del(entry);
++}
+--- a/rust/helpers/refcount.c
++++ b/rust/helpers/refcount.c
+@@ -26,3 +26,7 @@
+ {
+ 	return refcount_dec_and_test(r);
+ }
++__rust_helper bool rust_helper_refcount_inc_not_zero(refcount_t *r)
++{
++	return refcount_inc_not_zero(r);
++}
+--- a/rust/helpers/task.c
++++ b/rust/helpers/task.c
+@@ -55,3 +55,12 @@
+ {
+ 	return task_tgid_nr_ns(tsk, ns);
+ }
++__rust_helper void rust_helper_set_current_state(int state)
++{
++	set_current_state(state);
++}
++
++__rust_helper void rust_helper___set_current_state(int state)
++{
++	__set_current_state(state);
++}
