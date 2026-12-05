@@ -111,3 +111,7 @@ Fifty-four upstream implementation files now have verified in-kernel Rust counte
 ## 2026-12-05 extable verification update
 
 Fifty-five upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/extable.c`. The inventory records 55 `VERIFIED` rows and 65,885 implementation files remaining `NOT_STARTED` (approximately 0.083% verified coverage). No subsystem migration is claimed.
+
+## 2026-12-05 kasprintf and bucket_locks verification update
+
+Fifty-seven upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified files: `lib/kasprintf.c` and `lib/bucket_locks.c`. The inventory records 57 `VERIFIED` rows and 65,883 implementation files remaining `NOT_STARTED` (approximately 0.086% verified coverage). No subsystem migration is claimed.

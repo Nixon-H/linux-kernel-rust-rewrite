@@ -1,0 +1,825 @@
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -57,11 +57,11 @@
+ list_sort-y := list_sort_rust.o
+ 
+ obj-y += bcd_rust.o parser_rust.o debug_locks_rust.o random32_rust.o \
+-	 bust_spinlocks_rust.o kasprintf.o bitmap.o scatterlist.o sort.o \
++	 bust_spinlocks_rust.o kasprintf_rust.o bitmap.o scatterlist.o sort.o \
+ 	 uuid_rust.o iov_iter.o clz_ctz_rust.o \
+ 	 bsearch_rust.o find_bit.o llist.o lwq.o memweight_rust.o kfifo.o \
+ 	 percpu-refcount.o rhashtable.o base64_rust.o list_sort.o \
+-	 once.o refcount.o rcuref.o usercopy.o errseq.o bucket_locks.o \
++	 once.o refcount.o rcuref.o usercopy.o errseq.o bucket_locks_rust.o \
+ 	 generic-radix-tree.o bitmap-str.o
+ obj-y += string_helpers.o
+ obj-y += hexdump_rust.o
+--- a/lib/kasprintf.c
++++ /dev/null
+@@ -1,64 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- *  linux/lib/kasprintf.c
+- *
+- *  Copyright (C) 1991, 1992  Linus Torvalds
+- */
+-
+-#include <linux/stdarg.h>
+-#include <linux/export.h>
+-#include <linux/slab.h>
+-#include <linux/types.h>
+-#include <linux/string.h>
+-
+-/* Simplified asprintf. */
+-char *kvasprintf(gfp_t gfp, const char *fmt, va_list ap)
+-{
+-	unsigned int first, second;
+-	char *p;
+-	va_list aq;
+-
+-	va_copy(aq, ap);
+-	first = vsnprintf(NULL, 0, fmt, aq);
+-	va_end(aq);
+-
+-	p = kmalloc_track_caller(first+1, gfp);
+-	if (!p)
+-		return NULL;
+-
+-	second = vsnprintf(p, first+1, fmt, ap);
+-	WARN(first != second, "different return values (%u and %u) from vsnprintf(\"%s\", ...)",
+-	     first, second, fmt);
+-
+-	return p;
+-}
+-EXPORT_SYMBOL(kvasprintf);
+-
+-/*
+- * If fmt contains no % (or is exactly %s), use kstrdup_const. If fmt
+- * (or the sole vararg) points to rodata, we will then save a memory
+- * allocation and string copy. In any case, the return value should be
+- * freed using kfree_const().
+- */
+-const char *kvasprintf_const(gfp_t gfp, const char *fmt, va_list ap)
+-{
+-	if (!strchr(fmt, '%'))
+-		return kstrdup_const(fmt, gfp);
+-	if (!strcmp(fmt, "%s"))
+-		return kstrdup_const(va_arg(ap, const char*), gfp);
+-	return kvasprintf(gfp, fmt, ap);
+-}
+-EXPORT_SYMBOL(kvasprintf_const);
+-
+-char *kasprintf(gfp_t gfp, const char *fmt, ...)
+-{
+-	va_list ap;
+-	char *p;
+-
+-	va_start(ap, fmt);
+-	p = kvasprintf(gfp, fmt, ap);
+-	va_end(ap);
+-
+-	return p;
+-}
+-EXPORT_SYMBOL(kasprintf);
+--- /dev/null
++++ b/lib/kasprintf_rust.rs
+@@ -0,0 +1,324 @@
++// SPDX-License-Identifier: GPL-2.0
++
++//! Rust implementation of Linux's `kasprintf` family.
++//!
++//! The implementation preserves the upstream two-pass `vsnprintf` sizing algorithm, including the
++//! unsigned `int` conversions and wrapping `first + 1` arithmetic, allocation failure behavior, the
++//! mismatch `WARN`, and the two `kvasprintf_const` fast paths. `core::ffi::VaList` is the stable,
++//! ABI-compatible representation of C `va_list` in the kernel's Rust 1.100 toolchain. Kernel
++//! primitives that are macros or variadic consumers (`kmalloc_track_caller`, `WARN`, and
++//! `vsnprintf`) are isolated as exact primitive bindings; there is no C fallback implementation and
++//! no C export shim.
++
++use core::ffi::VaList;
++use kernel::bindings;
++use kernel::ffi::{c_char, c_int};
++use kernel::prelude::*;
++
++// `vsnprintf` consumes a platform `va_list`. Bindgen exposes the target-specific lowered type,
++// whereas `core::ffi::VaList` is defined to have the platform C `va_list` ABI. Declare only this
++// primitive here, as in the validated `seq_buf` migration; no C formatting implementation is used.
++unsafe extern "C" {
++    #[link_name = "vsnprintf"]
++    fn kernel_vsnprintf(
++        buf: *mut c_char,
++        size: usize,
++        fmt: *const c_char,
++        args: VaList<'_>,
++    ) -> c_int;
++}
++
++/// Allocate and format a string using a caller-owned kernel printf argument list.
++///
++/// This is the upstream simplified `asprintf`: measure with `vsnprintf(NULL, 0, ...)` using a
++/// copy of the argument cursor, allocate `first + 1` bytes with `kmalloc_track_caller`, then format
++/// again with the original cursor. The returned allocation is owned by the caller and is released
++/// with `kfree`.
++///
++/// # Safety
++///
++/// `fmt` must be a valid NUL-terminated kernel printf format string and `args` must contain
++/// exactly the arguments required by that format string. The GFP mask must be valid for the
++/// caller's context. The caller owns the returned allocation.
++#[no_mangle]
++pub unsafe extern "C" fn kvasprintf(
++    gfp: bindings::gfp_t,
++    fmt: *const c_char,
++    args: VaList<'_>,
++) -> *mut c_char {
++    // `VaList::clone` is `va_copy`. Moving the copy into `vsnprintf` is the Rust ownership model
++    // for a consumed C `va_list`; the original `args` cursor remains available for the second pass.
++    let copied_args = args.clone();
++    // SAFETY: `fmt` and the copied cursor satisfy the kernel printf contract. A null output buffer
++    // with size zero is the upstream measurement idiom.
++    let first = unsafe { kernel_vsnprintf(core::ptr::null_mut(), 0, fmt, copied_args) } as u32;
++
++    // C performs this addition in `unsigned int` before converting to `size_t`; preserve the wrap
++    // exactly even though the kernel's current `vsnprintf` contract normally returns nonnegative
++    // `int` values bounded by `INT_MAX`.
++    let bytes = first.wrapping_add(1) as usize;
++
++    // SAFETY: the helper invokes the kernel's exact `kmalloc_track_caller` allocation primitive
++    // for `bytes` bytes with the caller-provided GFP mask. The returned pointer is checked before
++    // use and ownership is either returned to the caller or absent on failure.
++    let allocation = unsafe { bindings::kmalloc_track_caller(bytes, gfp) };
++    let p = allocation.cast::<c_char>();
++    if p.is_null() {
++        return core::ptr::null_mut();
++    }
++
++    // SAFETY: `p` is valid for `bytes` bytes, and `fmt` plus the original cursor satisfy the
++    // kernel printf contract. This is the second and final use of `args`, matching upstream.
++    let second = unsafe { kernel_vsnprintf(p, bytes, fmt, args) } as u32;
++
++    // SAFETY: the helper only invokes the kernel's exact `WARN` diagnostic primitive. `fmt` is
++    // still a valid C string because the caller contract covers the whole function. The boolean
++    // return value is intentionally ignored, as in upstream.
++    let _ = unsafe { bindings::kvasprintf_warn_mismatch(first != second, first, second, fmt) };
++
++    p
++}
++
++kernel::export_c_symbol!(kvasprintf);
++
++/// Conditionally duplicate or format a string using a caller-owned kernel printf argument list.
++///
++/// Formats containing no `%` byte and the exact format `"%s"` use `kstrdup_const`, preserving the
++/// upstream rodata optimization. All other formats use [`kvasprintf`]. The result must be released
++/// with `kfree_const`.
++///
++/// # Safety
++///
++/// `fmt` must be a valid NUL-terminated kernel printf format string and `args` must contain the
++/// arguments required by it. For the exact `"%s"` format the next variadic argument must be a
++/// valid NUL-terminated `const char *`. The GFP mask must be valid for the caller's context.
++#[no_mangle]
++pub unsafe extern "C" fn kvasprintf_const(
++    gfp: bindings::gfp_t,
++    fmt: *const c_char,
++    mut args: VaList<'_>,
++) -> *const c_char {
++    // SAFETY: `fmt` is a valid NUL-terminated C string under the caller contract. `strchr` is the
++    // exact kernel byte-search primitive used upstream; `%` has the same value as a C int.
++    let percent = unsafe { bindings::strchr(fmt, b'%' as c_int) };
++    if percent.is_null() {
++        // SAFETY: `fmt` is valid for `kstrdup_const`; ownership/rodata classification is the
++        // exact upstream primitive's responsibility.
++        return unsafe { bindings::kstrdup_const(fmt, gfp) };
++    }
++
++    // SAFETY: both strings are valid and NUL-terminated. The literal is static.
++    if unsafe { bindings::strcmp(fmt, b"%s\0".as_ptr().cast::<c_char>()) } == 0 {
++        // SAFETY: the caller contract requires the sole variadic argument to be a `const char *`.
++        // `next_arg` is the Rust equivalent of `va_arg` and advances this local cursor exactly once.
++        let string = unsafe { args.next_arg::<*const c_char>() };
++        // SAFETY: the argument contract makes `string` valid for `kstrdup_const`.
++        return unsafe { bindings::kstrdup_const(string, gfp) };
++    }
++
++    // SAFETY: the cursor has not been consumed on this path, so `kvasprintf` observes the caller's
++    // argument sequence exactly as upstream does when forwarding `ap`.
++    unsafe { kvasprintf(gfp, fmt, args) }
++}
++
++kernel::export_c_symbol!(kvasprintf_const);
++
++/// Allocate and format a string from variadic arguments.
++///
++/// The returned allocation is owned by the caller and must eventually be released with `kfree`.
++///
++/// # Safety
++///
++/// `fmt` must be a valid NUL-terminated kernel printf format string and all variadic arguments
++/// must match that format. The GFP mask must be valid for the caller's context.
++#[export]
++pub unsafe extern "C" fn kasprintf(
++    gfp: bindings::gfp_t,
++    fmt: *const c_char,
++    args: ...
++) -> *mut c_char {
++    // SAFETY: the initialized variadic cursor is forwarded without consuming arguments here, so
++    // `kvasprintf` and `vsnprintf` observe exactly the caller's argument sequence.
++    unsafe { kvasprintf(gfp, fmt, args) }
++}
++
++kernel::export_c_symbol!(kasprintf);
++
++struct KasprintfModule;
++
++impl kernel::Module for KasprintfModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: KasprintfModule,
++    name: "kasprintf",
++    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
++    description: "kasprintf allocation/string formatting helpers implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(kasprintf_rust)]
++mod tests {
++    use super::*;
++    use kernel::ffi::{c_uint, c_void};
++
++    unsafe fn expect_cstr(text: *const c_char, expected: &[u8]) {
++        assert!(!text.is_null());
++        for (index, &byte) in expected.iter().enumerate() {
++            // SAFETY: successful test allocations contain the expected bytes and remain live here.
++            assert_eq!(unsafe { *text.cast::<u8>().add(index) }, byte);
++        }
++        // SAFETY: successful test allocations are NUL-terminated immediately after the expectation.
++        assert_eq!(unsafe { *text.cast::<u8>().add(expected.len()) }, 0);
++    }
++
++    unsafe extern "C" fn forward_kvasprintf(
++        gfp: bindings::gfp_t,
++        fmt: *const c_char,
++        args: ...
++    ) -> *mut c_char {
++        // SAFETY: the test forwards arguments matching `fmt` without consuming them first.
++        unsafe { kvasprintf(gfp, fmt, args) }
++    }
++
++    unsafe extern "C" fn forward_kvasprintf_const(
++        gfp: bindings::gfp_t,
++        fmt: *const c_char,
++        args: ...
++    ) -> *const c_char {
++        // SAFETY: the test forwards arguments matching `fmt` without consuming them first.
++        unsafe { kvasprintf_const(gfp, fmt, args) }
++    }
++
++    #[test]
++    fn kasprintf_formats_and_nul_terminates() {
++        let result = unsafe {
++            kasprintf(
++                bindings::GFP_KERNEL,
++                b"%s=%d/%u\0".as_ptr().cast::<c_char>(),
++                b"answer\0".as_ptr().cast::<c_char>(),
++                -42 as c_int,
++                42 as c_uint,
++            )
++        };
++
++        assert!(!result.is_null());
++        unsafe { expect_cstr(result, b"answer=-42/42") };
++        // SAFETY: `result` is a live kmalloc allocation returned by `kasprintf`.
++        unsafe { bindings::kfree(result.cast::<c_void>()) };
++    }
++
++    #[test]
++    fn empty_format_allocates_one_nul_byte() {
++        let result = unsafe { kasprintf(bindings::GFP_KERNEL, b"\0".as_ptr().cast::<c_char>()) };
++
++        assert!(!result.is_null());
++        unsafe { expect_cstr(result, b"") };
++        // SAFETY: `result` is a live kmalloc allocation returned by `kasprintf`.
++        unsafe { bindings::kfree(result.cast::<c_void>()) };
++    }
++
++    #[test]
++    fn forwarded_va_list_survives_measurement_and_formatting_passes() {
++        let result = unsafe {
++            forward_kvasprintf(
++                bindings::GFP_KERNEL,
++                b"%s:%u\0".as_ptr().cast::<c_char>(),
++                b"copy\0".as_ptr().cast::<c_char>(),
++                7 as c_uint,
++            )
++        };
++
++        assert!(!result.is_null());
++        unsafe { expect_cstr(result, b"copy:7") };
++        // SAFETY: `result` is a live kmalloc allocation returned by `kvasprintf`.
++        unsafe { bindings::kfree(result.cast::<c_void>()) };
++    }
++
++    #[test]
++    fn const_no_percent_rodata_returns_original_pointer() {
++        let fmt = b"plain-rodata\0".as_ptr().cast::<c_char>();
++        let result = unsafe { forward_kvasprintf_const(bindings::GFP_KERNEL, fmt) };
++
++        assert_eq!(result, fmt);
++        unsafe { expect_cstr(result, b"plain-rodata") };
++        // SAFETY: rodata is accepted by `kfree_const`, which is the required release primitive.
++        unsafe { bindings::kfree_const(result.cast::<c_void>()) };
++    }
++
++    #[test]
++    fn const_no_percent_writable_format_is_duplicated() {
++        let mut fmt_storage = *b"plain-writable\0";
++        // SAFETY: the byte is inside the live local array. The volatile write prevents constant
++        // promotion so this test exercises the non-rodata duplication path.
++        unsafe { core::ptr::write_volatile(&mut fmt_storage[0], b'p') };
++        let fmt = fmt_storage.as_ptr().cast::<c_char>();
++        let result = unsafe { forward_kvasprintf_const(bindings::GFP_KERNEL, fmt) };
++
++        assert!(!result.is_null());
++        assert_ne!(result, fmt);
++        unsafe { expect_cstr(result, b"plain-writable") };
++        // SAFETY: a writable input is duplicated, so the result is owned and released const-aware.
++        unsafe { bindings::kfree_const(result.cast::<c_void>()) };
++    }
++
++    #[test]
++    fn const_exact_percent_s_rodata_returns_argument_pointer() {
++        let string = b"argument-rodata\0".as_ptr().cast::<c_char>();
++        let result = unsafe {
++            forward_kvasprintf_const(
++                bindings::GFP_KERNEL,
++                b"%s\0".as_ptr().cast::<c_char>(),
++                string,
++            )
++        };
++
++        assert_eq!(result, string);
++        unsafe { expect_cstr(result, b"argument-rodata") };
++        // SAFETY: rodata is accepted by `kfree_const`, which is the required release primitive.
++        unsafe { bindings::kfree_const(result.cast::<c_void>()) };
++    }
++
++    #[test]
++    fn const_exact_percent_s_writable_argument_is_duplicated() {
++        let mut string_storage = *b"argument-writable\0";
++        // SAFETY: the byte is inside the live local array. The volatile write prevents constant
++        // promotion so this test exercises the non-rodata duplication path.
++        unsafe { core::ptr::write_volatile(&mut string_storage[0], b'a') };
++        let string = string_storage.as_ptr().cast::<c_char>();
++        let result = unsafe {
++            forward_kvasprintf_const(
++                bindings::GFP_KERNEL,
++                b"%s\0".as_ptr().cast::<c_char>(),
++                string,
++            )
++        };
++
++        assert!(!result.is_null());
++        assert_ne!(result, string);
++        unsafe { expect_cstr(result, b"argument-writable") };
++        // SAFETY: the duplicated result is owned and released const-aware.
++        unsafe { bindings::kfree_const(result.cast::<c_void>()) };
++    }
++
++    #[test]
++    fn const_other_percent_format_uses_full_formatter() {
++        let result = unsafe {
++            forward_kvasprintf_const(
++                bindings::GFP_KERNEL,
++                b"%%%s=%x\0".as_ptr().cast::<c_char>(),
++                b"x\0".as_ptr().cast::<c_char>(),
++                0x2a as c_uint,
++            )
++        };
++
++        assert!(!result.is_null());
++        unsafe { expect_cstr(result, b"%x=2a") };
++        // SAFETY: this path comes from `kvasprintf`/kmalloc; `kfree_const` is also correct for it.
++        unsafe { bindings::kfree_const(result.cast::<c_void>()) };
++    }
++}
+--- a/lib/bucket_locks.c
++++ /dev/null
+@@ -1,54 +0,0 @@
+-#include <linux/export.h>
+-#include <linux/kernel.h>
+-#include <linux/mm.h>
+-#include <linux/slab.h>
+-#include <linux/vmalloc.h>
+-
+-/* Allocate an array of spinlocks to be accessed by a hash. Two arguments
+- * indicate the number of elements to allocate in the array. max_size
+- * gives the maximum number of elements to allocate. cpu_mult gives
+- * the number of locks per CPU to allocate. The size is rounded up
+- * to a power of 2 to be suitable as a hash table.
+- */
+-
+-int __alloc_bucket_spinlocks(spinlock_t **locks, unsigned int *locks_mask,
+-			     size_t max_size, unsigned int cpu_mult, gfp_t gfp,
+-			     const char *name, struct lock_class_key *key)
+-{
+-	spinlock_t *tlocks = NULL;
+-	unsigned int i, size;
+-#if defined(CONFIG_PROVE_LOCKING)
+-	unsigned int nr_pcpus = 2;
+-#else
+-	unsigned int nr_pcpus = num_possible_cpus();
+-#endif
+-
+-	if (cpu_mult) {
+-		nr_pcpus = min_t(unsigned int, nr_pcpus, 64UL);
+-		size = min_t(unsigned int, nr_pcpus * cpu_mult, max_size);
+-	} else {
+-		size = max_size;
+-	}
+-
+-	if (sizeof(spinlock_t) != 0) {
+-		tlocks = kvmalloc_objs(spinlock_t, size, gfp);
+-		if (!tlocks)
+-			return -ENOMEM;
+-		for (i = 0; i < size; i++) {
+-			spin_lock_init(&tlocks[i]);
+-			lockdep_init_map(&tlocks[i].dep_map, name, key, 0);
+-		}
+-	}
+-
+-	*locks = tlocks;
+-	*locks_mask = size - 1;
+-
+-	return 0;
+-}
+-EXPORT_SYMBOL(__alloc_bucket_spinlocks);
+-
+-void free_bucket_spinlocks(spinlock_t *locks)
+-{
+-	kvfree(locks);
+-}
+-EXPORT_SYMBOL(free_bucket_spinlocks);
+--- /dev/null
++++ b/lib/bucket_locks_rust.rs
+@@ -0,0 +1,256 @@
++// SPDX-License-Identifier: GPL-2.0
++
++//! Rust implementation of Linux's bucketed spinlock allocation helpers.
++//!
++//! The implementation preserves the upstream size-selection arithmetic exactly, including its
++//! `unsigned int` truncation/wrapping corner cases, the absence of power-of-two rounding despite
++//! the stale C comment, zero-sized spinlock handling, saturated `size_mul` allocation arithmetic,
++//! per-element initialization order, output-write-on-success behavior, and `kvfree` release
++//! semantics. Configuration-dependent kernel primitives (`num_possible_cpus`, `kvmalloc`,
++//! `spin_lock_init`, and `lockdep_init_map`) are isolated as exact helper bindings because they are
++//! macros/inline functions or operate on the opaque `spinlock_t` representation. There is no C
++//! fallback implementation and no C export shim.
++
++use kernel::bindings;
++use kernel::ffi::{c_char, c_int, c_uint, c_void};
++use kernel::prelude::*;
++
++/// Allocate an array of spinlocks to be accessed by a hash.
++///
++/// `max_size` is the maximum number of elements and `cpu_mult` is the number of locks per CPU.
++/// The upstream ABI stores the allocated pointer (or NULL for zero-sized spinlocks) and
++/// `size - 1` in the output arguments only on success. The element count is *not* rounded to a
++/// power of two; this intentionally preserves the actual upstream behavior.
++///
++/// # Safety
++///
++/// `locks` and `locks_mask` must be valid for writes. `gfp` must be valid in the caller's context.
++/// `name` must be a valid NUL-terminated lock name whenever lockdep observes it, and `key` must be
++/// a valid static or registered lock class key with a lifetime at least as long as the locks.
++/// The returned allocation must eventually be released with [`free_bucket_spinlocks`].
++#[export]
++pub unsafe extern "C" fn __alloc_bucket_spinlocks(
++    locks: *mut *mut bindings::spinlock_t,
++    locks_mask: *mut c_uint,
++    max_size: usize,
++    cpu_mult: c_uint,
++    gfp: bindings::gfp_t,
++    name: *const c_char,
++    key: *mut bindings::lock_class_key,
++) -> c_int {
++    let mut tlocks: *mut bindings::spinlock_t = core::ptr::null_mut();
++
++    #[cfg(CONFIG_PROVE_LOCKING = "y")]
++    let mut nr_pcpus: c_uint = 2;
++    #[cfg(not(CONFIG_PROVE_LOCKING = "y"))]
++    // SAFETY: the helper is the kernel's exact `num_possible_cpus()` primitive. It is a momentary
++    // snapshot by design, exactly as in the upstream allocator sizing calculation.
++    let mut nr_pcpus: c_uint = unsafe { bindings::num_possible_cpus() };
++
++    let size: c_uint = if cpu_mult != 0 {
++        // Both operands are `unsigned int` in C. The multiplication intentionally wraps, and
++        // `max_size` is intentionally truncated to `unsigned int` before comparison by `min_t`.
++        nr_pcpus = core::cmp::min(nr_pcpus, 64);
++        core::cmp::min(nr_pcpus.wrapping_mul(cpu_mult), max_size as c_uint)
++    } else {
++        // Assignment to the local `unsigned int size` truncates a wider `size_t` in C. Rust's
++        // `as` conversion has the same modulo-2^32 semantics.
++        max_size as c_uint
++    };
++
++    if core::mem::size_of::<bindings::spinlock_t>() != 0 {
++        // `kvmalloc_objs(type, count)` uses `size_mul`: multiplication in `size_t` with overflow
++        // saturated to SIZE_MAX. Preserve that allocation-size calculation independently of the
++        // host pointer width before invoking the exact kvmalloc primitive.
++        let bytes = core::mem::size_of::<bindings::spinlock_t>()
++            .checked_mul(size as usize)
++            .unwrap_or(usize::MAX);
++
++        // SAFETY: the helper invokes the kernel's exact `kvmalloc` primitive. When non-null, the
++        // result is valid for `bytes` bytes and ownership is held locally until returned through
++        // `locks` on success.
++        let allocation = unsafe { bindings::kvmalloc(bytes, gfp) };
++        tlocks = allocation.cast::<bindings::spinlock_t>();
++        if tlocks.is_null() {
++            return -(bindings::ENOMEM as c_int);
++        }
++
++        for index in 0..size as usize {
++            // SAFETY: `index < size`, and the allocation is valid for `size` spinlock elements.
++            // Element traversal cannot overlap because the element type has nonzero size here.
++            let lock = unsafe { tlocks.add(index) };
++            // SAFETY: `lock` designates uninitialized storage owned by this allocation. The helper
++            // invokes the exact upstream spinlock initialization primitive.
++            unsafe { bindings::bucket_spin_lock_init(lock) };
++            // SAFETY: `lock` is initialized storage and `name`/`key` satisfy the caller contract.
++            // The helper invokes the exact upstream lockdep primitive, including its compiled-out
++            // no-op form when lockdep is disabled. Initialization order is unchanged.
++            unsafe { bindings::bucket_lockdep_init_map(lock, name, key) };
++        }
++    }
++
++    // SAFETY: both output pointers are valid under the caller contract. Upstream writes them only
++    // after allocation/initialization succeeds; allocation failure returns before these writes.
++    unsafe {
++        *locks = tlocks;
++        *locks_mask = size.wrapping_sub(1);
++    }
++
++    0
++}
++
++kernel::export_c_symbol!(__alloc_bucket_spinlocks);
++
++/// Free an array of bucket spinlocks allocated by [`__alloc_bucket_spinlocks`].
++///
++/// # Safety
++///
++/// `locks` must be NULL or the live allocation previously returned through
++/// [`__alloc_bucket_spinlocks`], and it must not have already been freed.
++#[export]
++pub unsafe extern "C" fn free_bucket_spinlocks(locks: *mut bindings::spinlock_t) {
++    // SAFETY: the caller contract gives ownership of a live kvmalloc-compatible allocation or
++    // NULL. `kvfree` is the exact upstream release primitive.
++    unsafe { bindings::kvfree(locks.cast::<c_void>()) };
++}
++
++kernel::export_c_symbol!(free_bucket_spinlocks);
++
++struct BucketLocksModule;
++
++impl kernel::Module for BucketLocksModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: BucketLocksModule,
++    name: "bucket_locks",
++    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
++    description: "Bucketed spinlock allocation helpers implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(bucket_locks_rust)]
++mod tests {
++    use super::*;
++
++    unsafe fn allocate(
++        max_size: usize,
++        cpu_mult: c_uint,
++        locks: *mut *mut bindings::spinlock_t,
++        locks_mask: *mut c_uint,
++    ) -> c_int {
++        // SAFETY: the output pointers are supplied by the test, the name is static, and the
++        // lock class is the statically pinned class created by the kernel macro.
++        unsafe {
++            __alloc_bucket_spinlocks(
++                locks,
++                locks_mask,
++                max_size,
++                cpu_mult,
++                bindings::GFP_KERNEL,
++                b"bucket_locks_test\0".as_ptr().cast::<c_char>(),
++                kernel::static_lock_class!().as_ptr(),
++            )
++        }
++    }
++
++    #[test]
++    fn zero_cpu_multiplier_preserves_unrounded_size() {
++        let mut locks = core::ptr::null_mut::<bindings::spinlock_t>();
++        let mut mask = 0xa5a5a5a5u32;
++
++        let rc = unsafe { allocate(7, 0, &mut locks, &mut mask) };
++
++        assert_eq!(rc, 0);
++        assert_eq!(mask, 6);
++        if core::mem::size_of::<bindings::spinlock_t>() != 0 {
++            assert!(!locks.is_null());
++            // SAFETY: allocation succeeded with seven initialized elements and index zero exists.
++            unsafe {
++                bindings::spin_lock(locks);
++                bindings::spin_unlock(locks);
++            }
++        } else {
++            assert!(locks.is_null());
++        }
++
++        // SAFETY: `locks` is the successful allocation returned above or NULL for a ZST spinlock.
++        unsafe { free_bucket_spinlocks(locks) };
++    }
++
++    #[test]
++    fn zero_elements_wraps_mask_and_remains_successful() {
++        let mut locks = core::ptr::null_mut::<bindings::spinlock_t>();
++        let mut mask = 0;
++
++        let rc = unsafe { allocate(0, 0, &mut locks, &mut mask) };
++
++        assert_eq!(rc, 0);
++        assert_eq!(mask, u32::MAX);
++        if core::mem::size_of::<bindings::spinlock_t>() != 0 {
++            // `kvmalloc(0)` follows the kernel zero-size allocation contract and is not a failure.
++            assert!(!locks.is_null());
++        } else {
++            assert!(locks.is_null());
++        }
++
++        // SAFETY: ownership is as returned by the successful zero-element allocation above.
++        unsafe { free_bucket_spinlocks(locks) };
++    }
++
++    #[test]
++    fn cpu_multiplier_uses_possible_cpu_cap_and_mask_minus_one() {
++        let mut locks = core::ptr::null_mut::<bindings::spinlock_t>();
++        let mut mask = 0;
++
++        #[cfg(CONFIG_PROVE_LOCKING = "y")]
++        let possible = 2u32;
++        #[cfg(not(CONFIG_PROVE_LOCKING = "y"))]
++        // SAFETY: this is the same exact read-only CPU-count primitive used by the implementation.
++        let possible = unsafe { bindings::num_possible_cpus() };
++
++        let expected_size = core::cmp::min(core::cmp::min(possible, 64).wrapping_mul(10), 1024);
++        let rc = unsafe { allocate(1024, 10, &mut locks, &mut mask) };
++
++        assert_eq!(rc, 0);
++        assert_eq!(mask, expected_size.wrapping_sub(1));
++        if core::mem::size_of::<bindings::spinlock_t>() != 0 {
++            assert!(!locks.is_null());
++            assert!(expected_size > 0);
++            // SAFETY: the final element is within the successful allocation and was initialized.
++            unsafe {
++                let last = locks.add(expected_size as usize - 1);
++                bindings::spin_lock(last);
++                bindings::spin_unlock(last);
++            }
++        }
++
++        // SAFETY: `locks` is the successful allocation returned above or NULL for a ZST spinlock.
++        unsafe { free_bucket_spinlocks(locks) };
++    }
++
++    #[cfg(target_pointer_width = "64")]
++    #[test]
++    fn size_t_max_is_truncated_before_element_count_selection() {
++        let mut locks = core::ptr::null_mut::<bindings::spinlock_t>();
++        let mut mask = 0;
++
++        // On 64-bit this value becomes zero when converted to the upstream local `unsigned int`.
++        let rc = unsafe { allocate(1usize << 32, 0, &mut locks, &mut mask) };
++
++        assert_eq!(rc, 0);
++        assert_eq!(mask, u32::MAX);
++        // SAFETY: ownership is as returned by the successful zero-element allocation above.
++        unsafe { free_bucket_spinlocks(locks) };
++    }
++
++    #[test]
++    fn free_null_is_a_noop() {
++        // SAFETY: NULL is explicitly accepted by the underlying `kvfree` primitive.
++        unsafe { free_bucket_spinlocks(core::ptr::null_mut()) };
++    }
++}
+--- a/rust/helpers/helpers.c
++++ b/rust/helpers/helpers.c
+@@ -49,6 +49,7 @@
+ #include "bug.c"
+ #include "build_assert.c"
+ #include "build_bug.c"
++#include "bucket_locks.c"
+ #include "clk.c"
+ #include "completion.c"
+ #include "cpu.c"
+@@ -72,6 +73,7 @@
+ #include "irq.c"
+ #include "irqregs.c"
+ #include "jump_label.c"
++#include "kasprintf.c"
+ #include "kunit.c"
+ #include "list.c"
+ #include "lockref.c"
+--- /dev/null
++++ b/rust/helpers/kasprintf.c
+@@ -0,0 +1,31 @@
++// SPDX-License-Identifier: GPL-2.0
++
++#include <linux/bug.h>
++#include <linux/slab.h>
++#include <linux/types.h>
++
++/*
++ * `kmalloc_track_caller` is a macro that carries both allocation-profiling
++ * hooks and the caller-address token.  Keeping the expansion in an
++ * always-inlined Rust helper preserves that exact allocation primitive while
++ * leaving the two-pass formatting algorithm in Rust.
++ */
++__rust_helper void *rust_helper_kmalloc_track_caller(size_t size, gfp_t gfp)
++{
++	return kmalloc_track_caller(size, gfp);
++}
++
++/*
++ * `WARN` is a macro whose implementation is architecture- and configuration-
++ * dependent.  This helper is only the diagnostic primitive; the condition is
++ * computed by the Rust implementation and no formatting logic lives here.
++ */
++__rust_helper bool rust_helper_kvasprintf_warn_mismatch(bool condition,
++							unsigned int first,
++							unsigned int second,
++							const char *fmt)
++{
++	return WARN(condition,
++		    "different return values (%u and %u) from vsnprintf(\"%s\", ...)",
++		    first, second, fmt);
++}
+--- /dev/null
++++ b/rust/helpers/bucket_locks.c
+@@ -0,0 +1,44 @@
++// SPDX-License-Identifier: GPL-2.0
++
++#include <linux/cpumask.h>
++#include <linux/slab.h>
++#include <linux/spinlock.h>
++#include <linux/types.h>
++
++/* `num_possible_cpus` is an inline/config-dependent primitive. */
++__rust_helper unsigned int rust_helper_num_possible_cpus(void)
++{
++	return num_possible_cpus();
++}
++
++/*
++ * `kvmalloc` is a macro carrying allocation-profiling hooks and a
++ * configuration-dependent underlying signature.  Keep that exact primitive
++ * expansion here; size computation and all control flow remain in Rust.
++ */
++__rust_helper void *rust_helper_kvmalloc(size_t size, gfp_t flags)
++{
++	return kvmalloc(size, flags);
++}
++
++/*
++ * `spin_lock_init` is a macro whose expansion depends on SMP, RT, and debug
++ * configuration.  It must operate on the opaque spinlock representation.
++ */
++__rust_helper void rust_helper_bucket_spin_lock_init(spinlock_t *lock)
++{
++	spin_lock_init(lock);
++}
++
++/*
++ * `spinlock_t` is opaque to Rust and `dep_map` exists only for
++ * CONFIG_DEBUG_LOCK_ALLOC.  When lockdep is disabled the C macro discards the
++ * member expression exactly as upstream does; when enabled this invokes the
++ * same lockdep primitive with the same arguments.
++ */
++__rust_helper void rust_helper_bucket_lockdep_init_map(spinlock_t *lock,
++						       const char *name,
++						       struct lock_class_key *key)
++{
++	lockdep_init_map(&lock->dep_map, name, key, 0);
++}

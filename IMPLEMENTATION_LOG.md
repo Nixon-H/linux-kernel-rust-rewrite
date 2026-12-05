@@ -273,3 +273,7 @@ The already verified bitrev migration was corrected to preserve upstream object/
 ## 2026-12-05 — extable migration
 
 `lib/extable.c` is a verified pure-Rust migration. The original C implementation was removed. Rust preserves relative exception-entry decoding, swap relocation adjustment, sorting/search comparison, module init trimming, ABI names, and non-exported status without any helper C file. Warning-free build #66; embedded `extable_rust` passed 4/4; boot reached `INITRAMFS_TESTS_COMPLETE`; exact reconstruction through patch 0037. Inventory: 55 verified implementation files; 65,885 NOT_STARTED.
+
+## 2026-12-05 — kasprintf and bucket_locks migrations
+
+`lib/kasprintf.c` and `lib/bucket_locks.c` are verified pure-Rust migrations. The original C implementations were removed. Rust owns formatting/allocation control flow and bucket-lock sizing/allocation policy; primitive-only bindings preserve macro/config-sensitive allocation, diagnostic, CPU-count, spinlock, and lockdep operations. Warning-free build #67; `kasprintf_rust` passed 8/8 and `bucket_locks_rust` passed 5/5; all five historical exports are present; boot reached `INITRAMFS_TESTS_COMPLETE`; exact reconstruction through patch 0038. Inventory: 57 verified implementation files; 65,883 NOT_STARTED.
