@@ -289,3 +289,7 @@ The already verified bitrev migration was corrected to preserve upstream object/
 ## 2026-12-05 — objpool migration
 
 `lib/objpool.c` is a verified pure-Rust migration. The original C implementation was removed. Rust implements allocation/lifecycle logic and the lockless MPMC pop/push algorithms; inline header bodies were replaced by exported Rust implementations. Primitive-only helpers expose allocation, IRQ, topology, warning, refcount, and caller-address operations. Warning-free build #75; embedded `objpool_rust` passed 8/8; unchanged upstream `test_objpool` executed all ten predefined stress cases; six GPL exports are present; exact reconstruction through patch 0041. Inventory: 60 verified implementation files; 65,880 NOT_STARTED. Hot-path inline performance equivalence is not claimed.
+
+## 2026-12-05 — refcount migration and usercopy corrective rollback
+
+`lib/refcount.c` is verified in pure Rust. The prior usercopy migration was rolled back because cross-language user-access helper boundaries caused objtool UACCESS warnings despite passing runtime tests; usercopy is not counted. Final warning-free build #77; refcount_rust 4/4; objpool regression 8/8 plus upstream stress; exact reconstruction through patch 0042. Inventory remains 60 verified implementation files because refcount replaces the unverified usercopy count; 65,880 NOT_STARTED.

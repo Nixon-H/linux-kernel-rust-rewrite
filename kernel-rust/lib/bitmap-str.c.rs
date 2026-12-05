@@ -20,7 +20,6 @@ use kernel::bindings;
 use kernel::ffi::{c_char, c_int, c_longlong, c_uint, c_ulong, c_void};
 use kernel::prelude::*;
 
-const KSTRTOX_OVERFLOW: u32 = 1u32 << 31;
 const MAX_ERRNO_VALUE: usize = 4095;
 
 #[inline]

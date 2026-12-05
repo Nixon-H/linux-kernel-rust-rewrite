@@ -209,7 +209,6 @@ mod copy_symbol_exports {
 /// exact native-endianness formula from `include/linux/wordpart.h`.
 #[inline]
 fn aligned_byte_mask(n: usize) -> c_ulong {
-    const BITS_PER_LONG: usize = core::mem::size_of::<c_ulong>() * 8;
 
     #[cfg(target_endian = "little")]
     {

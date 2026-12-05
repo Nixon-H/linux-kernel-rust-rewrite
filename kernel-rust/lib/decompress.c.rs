@@ -389,7 +389,7 @@ mod tests {
         // These references are metadata-only: they prove the symbols remain linked without
         // dereferencing init memory after it is freed. Section placement is additionally verified
         // directly in the object/vmlinux evidence.
-        assert!(decompress_method as usize != 0);
+        assert!(decompress_method as *const () as usize != 0);
         assert_eq!(COMPRESSED_FORMATS.len(), 9);
     }
 }

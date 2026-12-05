@@ -1,0 +1,1290 @@
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -61,7 +61,7 @@
+ 	 uuid_rust.o iov_iter.o clz_ctz_rust.o \
+ 	 bsearch_rust.o find_bit.o llist.o lwq.o memweight_rust.o kfifo.o \
+ 	 percpu-refcount.o rhashtable.o base64_rust.o list_sort.o \
+-	 once.o refcount.o rcuref.o usercopy_rust.o errseq.o bucket_locks_rust.o \
++	 once.o refcount_rust.o rcuref.o usercopy.o errseq.o bucket_locks_rust.o \
+ 	 generic-radix-tree.o bitmap-str_rust.o
+ obj-y += string_helpers.o
+ obj-y += hexdump_rust.o
+--- a/lib/bitmap-str_rust.rs
++++ b/lib/bitmap-str_rust.rs
+@@ -20,7 +20,6 @@
+ use kernel::ffi::{c_char, c_int, c_longlong, c_uint, c_ulong, c_void};
+ use kernel::prelude::*;
+ 
+-const KSTRTOX_OVERFLOW: u32 = 1u32 << 31;
+ const MAX_ERRNO_VALUE: usize = 4095;
+ 
+ #[inline]
+--- a/lib/decompress_rust.rs
++++ b/lib/decompress_rust.rs
+@@ -389,7 +389,7 @@
+         // These references are metadata-only: they prove the symbols remain linked without
+         // dereferencing init memory after it is freed. Section placement is additionally verified
+         // directly in the object/vmlinux evidence.
+-        assert!(decompress_method as usize != 0);
++        assert!(decompress_method as *const () as usize != 0);
+         assert_eq!(COMPRESSED_FORMATS.len(), 9);
+     }
+ }
+--- a/lib/refcount.c
++++ /dev/null
+@@ -1,186 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Out-of-line refcount functions.
+- */
+-
+-#include <linux/mutex.h>
+-#include <linux/refcount.h>
+-#include <linux/spinlock.h>
+-#include <linux/bug.h>
+-
+-#define REFCOUNT_WARN(str)	WARN_ONCE(1, "refcount_t: " str ".\n")
+-
+-void refcount_warn_saturate(refcount_t *r, enum refcount_saturation_type t)
+-{
+-	refcount_set(r, REFCOUNT_SATURATED);
+-
+-	switch (t) {
+-	case REFCOUNT_ADD_NOT_ZERO_OVF:
+-		REFCOUNT_WARN("saturated; leaking memory");
+-		break;
+-	case REFCOUNT_ADD_OVF:
+-		REFCOUNT_WARN("saturated; leaking memory");
+-		break;
+-	case REFCOUNT_ADD_UAF:
+-		REFCOUNT_WARN("addition on 0; use-after-free");
+-		break;
+-	case REFCOUNT_SUB_UAF:
+-		REFCOUNT_WARN("underflow; use-after-free");
+-		break;
+-	case REFCOUNT_DEC_LEAK:
+-		REFCOUNT_WARN("decrement hit 0; leaking memory");
+-		break;
+-	default:
+-		REFCOUNT_WARN("unknown saturation event!?");
+-	}
+-}
+-EXPORT_SYMBOL(refcount_warn_saturate);
+-
+-/**
+- * refcount_dec_if_one - decrement a refcount if it is 1
+- * @r: the refcount
+- *
+- * No atomic_t counterpart, it attempts a 1 -> 0 transition and returns the
+- * success thereof.
+- *
+- * Like all decrement operations, it provides release memory order and provides
+- * a control dependency.
+- *
+- * It can be used like a try-delete operator; this explicit case is provided
+- * and not cmpxchg in generic, because that would allow implementing unsafe
+- * operations.
+- *
+- * Return: true if the resulting refcount is 0, false otherwise
+- */
+-bool refcount_dec_if_one(refcount_t *r)
+-{
+-	int val = 1;
+-
+-	return atomic_try_cmpxchg_release(&r->refs, &val, 0);
+-}
+-EXPORT_SYMBOL(refcount_dec_if_one);
+-
+-/**
+- * refcount_dec_not_one - decrement a refcount if it is not 1
+- * @r: the refcount
+- *
+- * No atomic_t counterpart, it decrements unless the value is 1, in which case
+- * it will return false.
+- *
+- * Was often done like: atomic_add_unless(&var, -1, 1)
+- *
+- * Return: true if the decrement operation was successful, false otherwise
+- */
+-bool refcount_dec_not_one(refcount_t *r)
+-{
+-	unsigned int new, val = atomic_read(&r->refs);
+-
+-	do {
+-		if (unlikely(val == REFCOUNT_SATURATED))
+-			return true;
+-
+-		if (val == 1)
+-			return false;
+-
+-		new = val - 1;
+-		if (new > val) {
+-			WARN_ONCE(new > val, "refcount_t: underflow; use-after-free.\n");
+-			return true;
+-		}
+-
+-	} while (!atomic_try_cmpxchg_release(&r->refs, &val, new));
+-
+-	return true;
+-}
+-EXPORT_SYMBOL(refcount_dec_not_one);
+-
+-/**
+- * refcount_dec_and_mutex_lock - return holding mutex if able to decrement
+- *                               refcount to 0
+- * @r: the refcount
+- * @lock: the mutex to be locked
+- *
+- * Similar to atomic_dec_and_mutex_lock(), it will WARN on underflow and fail
+- * to decrement when saturated at REFCOUNT_SATURATED.
+- *
+- * Provides release memory ordering, such that prior loads and stores are done
+- * before, and provides a control dependency such that free() must come after.
+- * See the comment on top.
+- *
+- * Return: true and hold mutex if able to decrement refcount to 0, false
+- *         otherwise
+- */
+-bool refcount_dec_and_mutex_lock(refcount_t *r, struct mutex *lock)
+-{
+-	if (refcount_dec_not_one(r))
+-		return false;
+-
+-	mutex_lock(lock);
+-	if (!refcount_dec_and_test(r)) {
+-		mutex_unlock(lock);
+-		return false;
+-	}
+-
+-	return true;
+-}
+-EXPORT_SYMBOL(refcount_dec_and_mutex_lock);
+-
+-/**
+- * refcount_dec_and_lock - return holding spinlock if able to decrement
+- *                         refcount to 0
+- * @r: the refcount
+- * @lock: the spinlock to be locked
+- *
+- * Similar to atomic_dec_and_lock(), it will WARN on underflow and fail to
+- * decrement when saturated at REFCOUNT_SATURATED.
+- *
+- * Provides release memory ordering, such that prior loads and stores are done
+- * before, and provides a control dependency such that free() must come after.
+- * See the comment on top.
+- *
+- * Return: true and hold spinlock if able to decrement refcount to 0, false
+- *         otherwise
+- */
+-bool refcount_dec_and_lock(refcount_t *r, spinlock_t *lock)
+-{
+-	if (refcount_dec_not_one(r))
+-		return false;
+-
+-	spin_lock(lock);
+-	if (!refcount_dec_and_test(r)) {
+-		spin_unlock(lock);
+-		return false;
+-	}
+-
+-	return true;
+-}
+-EXPORT_SYMBOL(refcount_dec_and_lock);
+-
+-/**
+- * refcount_dec_and_lock_irqsave - return holding spinlock with disabled
+- *                                 interrupts if able to decrement refcount to 0
+- * @r: the refcount
+- * @lock: the spinlock to be locked
+- * @flags: saved IRQ-flags if the is acquired
+- *
+- * Same as refcount_dec_and_lock() above except that the spinlock is acquired
+- * with disabled interrupts.
+- *
+- * Return: true and hold spinlock if able to decrement refcount to 0, false
+- *         otherwise
+- */
+-bool refcount_dec_and_lock_irqsave(refcount_t *r, spinlock_t *lock,
+-				   unsigned long *flags)
+-{
+-	if (refcount_dec_not_one(r))
+-		return false;
+-
+-	spin_lock_irqsave(lock, *flags);
+-	if (!refcount_dec_and_test(r)) {
+-		spin_unlock_irqrestore(lock, *flags);
+-		return false;
+-	}
+-
+-	return true;
+-}
+-EXPORT_SYMBOL(refcount_dec_and_lock_irqsave);
+--- /dev/null
++++ b/lib/refcount_rust.rs
+@@ -0,0 +1,325 @@
++// SPDX-License-Identifier: GPL-2.0
++
++//! Rust implementation of Linux's out-of-line refcount helpers.
++//!
++//! The saturation state machine, cmpxchg retry protocol, release ordering,
++//! control-flow shape, warning selection, lock acquisition/unwind behavior,
++//! ABI, and export metadata of `lib/refcount.c` are preserved. Existing
++//! Rust-for-Linux bindings and tiny primitive-only helpers expose atomic,
++//! mutex, spinlock, and fixed-format `WARN_ONCE` operations. There is no C
++//! fallback implementation and no C export shim.
++
++use kernel::bindings;
++use kernel::ffi::{c_int, c_ulong};
++use kernel::prelude::*;
++
++const REFCOUNT_SATURATED_BITS: u32 = (c_int::MIN / 2) as u32;
++
++#[inline]
++fn refs_ptr(r: *mut bindings::refcount_t) -> *mut bindings::atomic_t {
++    // SAFETY: callers provide a valid refcount_t object; `refs` is its only
++    // upstream counter field and remains layout-compatible through bindgen.
++    unsafe { core::ptr::addr_of_mut!((*r).refs) }
++}
++
++/// Shared exact implementation of `refcount_dec_not_one()`.
++///
++/// # Safety
++///
++/// `r` must be a valid live refcount object. The operation has the upstream
++/// release ordering and control-dependency contract.
++#[inline]
++unsafe fn dec_not_one_impl(r: *mut bindings::refcount_t) -> bool {
++    // SAFETY: caller guarantees a valid refcount object.
++    let refs = refs_ptr(r);
++    // SAFETY: valid atomic object; the kernel helper is the exact primitive.
++    let mut val_bits = unsafe { bindings::atomic_read(refs) } as u32;
++
++    loop {
++        if val_bits == REFCOUNT_SATURATED_BITS {
++            return true;
++        }
++        if val_bits == 1 {
++            return false;
++        }
++
++        let new_bits = val_bits.wrapping_sub(1);
++        if new_bits > val_bits {
++            // SAFETY: primitive-only exact fixed-format WARN_ONCE helper.
++            unsafe { bindings::refcount_warn_underflow_once() };
++            return true;
++        }
++
++        let mut old = val_bits as c_int;
++        // SAFETY: valid atomic object and old-value storage. This is the exact
++        // upstream release cmpxchg primitive and updates `old` on contention.
++        if unsafe { bindings::atomic_try_cmpxchg_release(refs, &mut old, new_bits as c_int) } {
++            return true;
++        }
++        val_bits = old as u32;
++    }
++}
++
++/// Set a refcount to saturation and emit the upstream saturation warning.
++///
++/// # Safety
++///
++/// `r` must be a valid live refcount object.
++#[export]
++pub unsafe extern "C" fn refcount_warn_saturate(
++    r: *mut bindings::refcount_t,
++    t: bindings::refcount_saturation_type,
++) {
++    // SAFETY: caller provides a valid refcount object; helper is exact primitive.
++    unsafe { bindings::refcount_set(r, c_int::MIN / 2) };
++
++    // SAFETY: each helper only exposes the corresponding fixed-format upstream
++    // WARN_ONCE operation; event selection remains in the Rust implementation.
++    unsafe {
++        if t == bindings::refcount_saturation_type_REFCOUNT_ADD_NOT_ZERO_OVF
++            || t == bindings::refcount_saturation_type_REFCOUNT_ADD_OVF
++        {
++            bindings::refcount_warn_saturated_leaking_once();
++        } else if t == bindings::refcount_saturation_type_REFCOUNT_ADD_UAF {
++            bindings::refcount_warn_addition_on_zero_once();
++        } else if t == bindings::refcount_saturation_type_REFCOUNT_SUB_UAF {
++            bindings::refcount_warn_underflow_once();
++        } else if t == bindings::refcount_saturation_type_REFCOUNT_DEC_LEAK {
++            bindings::refcount_warn_decrement_hit_zero_once();
++        } else {
++            bindings::refcount_warn_unknown_saturation_once();
++        }
++    }
++}
++
++/// Decrement a refcount only when its value is exactly one.
++///
++/// # Safety
++///
++/// `r` must be a valid live refcount object. Success is the upstream 1-to-0
++/// release transition.
++#[export]
++pub unsafe extern "C" fn refcount_dec_if_one(r: *mut bindings::refcount_t) -> bool {
++    let mut val: c_int = 1;
++    // SAFETY: caller provides a valid refcount object and local old-value storage;
++    // the helper is the exact upstream release cmpxchg primitive.
++    unsafe { bindings::atomic_try_cmpxchg_release(refs_ptr(r), &mut val, 0) }
++}
++
++/// Decrement a refcount unless it is exactly one or saturated.
++///
++/// # Safety
++///
++/// `r` must be a valid live refcount object with the upstream synchronization contract.
++#[export]
++pub unsafe extern "C" fn refcount_dec_not_one(r: *mut bindings::refcount_t) -> bool {
++    // SAFETY: forwarded caller contract.
++    unsafe { dec_not_one_impl(r) }
++}
++
++/// Decrement to zero and return holding `lock` when successful.
++///
++/// # Safety
++///
++/// `r` and `lock` must be valid live objects. On true the caller owns the mutex.
++#[export]
++pub unsafe extern "C" fn refcount_dec_and_mutex_lock(
++    r: *mut bindings::refcount_t,
++    lock: *mut bindings::mutex,
++) -> bool {
++    // SAFETY: forwarded caller contract.
++    if unsafe { dec_not_one_impl(r) } {
++        return false;
++    }
++
++    // SAFETY: caller provides a valid initialized mutex.
++    unsafe { bindings::mutex_lock(lock) };
++    // SAFETY: exact upstream refcount primitive; lock serializes the slow path.
++    if !unsafe { bindings::refcount_dec_and_test(r) } {
++        // SAFETY: this thread owns the mutex and is not taking the zero transition.
++        unsafe { bindings::mutex_unlock(lock) };
++        return false;
++    }
++    true
++}
++
++/// Decrement to zero and return holding `lock` when successful.
++///
++/// # Safety
++///
++/// `r` and `lock` must be valid live objects. On true the caller owns the spinlock.
++#[export]
++pub unsafe extern "C" fn refcount_dec_and_lock(
++    r: *mut bindings::refcount_t,
++    lock: *mut bindings::spinlock_t,
++) -> bool {
++    // SAFETY: forwarded caller contract.
++    if unsafe { dec_not_one_impl(r) } {
++        return false;
++    }
++
++    // SAFETY: caller provides a valid initialized spinlock.
++    unsafe { bindings::spin_lock(lock) };
++    // SAFETY: exact upstream refcount primitive; lock serializes the slow path.
++    if !unsafe { bindings::refcount_dec_and_test(r) } {
++        // SAFETY: this thread owns the spinlock and is not taking the zero transition.
++        unsafe { bindings::spin_unlock(lock) };
++        return false;
++    }
++    true
++}
++
++/// IRQ-save variant of [`refcount_dec_and_lock`].
++///
++/// # Safety
++///
++/// `flags` must be valid for write. On true the caller owns the spinlock and
++/// must restore using the written flags.
++#[export]
++pub unsafe extern "C" fn refcount_dec_and_lock_irqsave(
++    r: *mut bindings::refcount_t,
++    lock: *mut bindings::spinlock_t,
++    flags: *mut c_ulong,
++) -> bool {
++    // SAFETY: forwarded caller contract.
++    if unsafe { dec_not_one_impl(r) } {
++        return false;
++    }
++
++    // SAFETY: caller provides valid lock and flags storage; exact irqsave primitive.
++    let irq_flags = unsafe { bindings::spin_lock_irqsave(lock) };
++    // SAFETY: `flags` is valid under the upstream ABI contract.
++    unsafe { *flags = irq_flags };
++    // SAFETY: exact upstream refcount primitive; lock serializes the slow path.
++    if !unsafe { bindings::refcount_dec_and_test(r) } {
++        // SAFETY: this thread owns the spinlock and irq_flags is its acquisition state.
++        unsafe { bindings::spin_unlock_irqrestore(lock, irq_flags) };
++        return false;
++    }
++    true
++}
++
++kernel::export_c_symbol!(refcount_warn_saturate);
++kernel::export_c_symbol!(refcount_dec_if_one);
++kernel::export_c_symbol!(refcount_dec_not_one);
++kernel::export_c_symbol!(refcount_dec_and_mutex_lock);
++kernel::export_c_symbol!(refcount_dec_and_lock);
++kernel::export_c_symbol!(refcount_dec_and_lock_irqsave);
++
++struct RefcountModule;
++
++impl kernel::Module for RefcountModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Self)
++    }
++}
++
++module! {
++    type: RefcountModule,
++    name: "refcount",
++    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
++    description: "Out-of-line refcount helpers implemented in Rust",
++    license: "GPL",
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(refcount_rust)]
++mod tests {
++    use super::*;
++    use core::mem::MaybeUninit;
++
++    unsafe fn init_refcount(r: *mut bindings::refcount_t, n: c_int) {
++        // SAFETY: caller provides valid storage; exact upstream initializer primitive.
++        unsafe { bindings::refcount_set(r, n) };
++    }
++
++    unsafe fn read_refcount(r: *mut bindings::refcount_t) -> c_int {
++        // SAFETY: caller provides valid object; exact atomic read primitive.
++        unsafe { bindings::atomic_read(refs_ptr(r)) }
++    }
++
++    unsafe fn init_spinlock(lock: *mut bindings::spinlock_t) {
++        // SAFETY: valid uninitialized storage, static name, and pinned class key.
++        unsafe {
++            bindings::__spin_lock_init(
++                lock,
++                b"refcount_test\0".as_ptr().cast(),
++                kernel::static_lock_class!().as_ptr(),
++            )
++        };
++    }
++
++    #[test]
++    fn dec_if_one_only_takes_exact_one_to_zero() {
++        let mut r = MaybeUninit::<bindings::refcount_t>::uninit();
++        unsafe {
++            init_refcount(r.as_mut_ptr(), 2);
++            assert!(!refcount_dec_if_one(r.as_mut_ptr()));
++            assert_eq!(read_refcount(r.as_mut_ptr()), 2);
++            init_refcount(r.as_mut_ptr(), 1);
++            assert!(refcount_dec_if_one(r.as_mut_ptr()));
++            assert_eq!(read_refcount(r.as_mut_ptr()), 0);
++        }
++    }
++
++    #[test]
++    fn dec_not_one_preserves_one_and_saturated_states() {
++        let mut r = MaybeUninit::<bindings::refcount_t>::uninit();
++        unsafe {
++            init_refcount(r.as_mut_ptr(), 3);
++            assert!(refcount_dec_not_one(r.as_mut_ptr()));
++            assert_eq!(read_refcount(r.as_mut_ptr()), 2);
++            assert!(refcount_dec_not_one(r.as_mut_ptr()));
++            assert_eq!(read_refcount(r.as_mut_ptr()), 1);
++            assert!(!refcount_dec_not_one(r.as_mut_ptr()));
++            assert_eq!(read_refcount(r.as_mut_ptr()), 1);
++            init_refcount(r.as_mut_ptr(), c_int::MIN / 2);
++            assert!(refcount_dec_not_one(r.as_mut_ptr()));
++            assert_eq!(read_refcount(r.as_mut_ptr()), c_int::MIN / 2);
++        }
++    }
++
++    #[test]
++    fn mutex_zero_transition_returns_locked_once() {
++        let mut r = MaybeUninit::<bindings::refcount_t>::uninit();
++        let mut lock = MaybeUninit::<bindings::mutex>::uninit();
++        unsafe {
++            bindings::__mutex_init(
++                lock.as_mut_ptr(),
++                b"refcount_mutex_test\0".as_ptr().cast(),
++                kernel::static_lock_class!().as_ptr(),
++            );
++            init_refcount(r.as_mut_ptr(), 2);
++            assert!(!refcount_dec_and_mutex_lock(r.as_mut_ptr(), lock.as_mut_ptr()));
++            assert_eq!(read_refcount(r.as_mut_ptr()), 1);
++            assert!(refcount_dec_and_mutex_lock(r.as_mut_ptr(), lock.as_mut_ptr()));
++            assert_eq!(read_refcount(r.as_mut_ptr()), 0);
++            bindings::mutex_unlock(lock.as_mut_ptr());
++        }
++    }
++
++    #[test]
++    fn spinlock_and_irqsave_zero_transitions_return_locked_once() {
++        let mut r = MaybeUninit::<bindings::refcount_t>::uninit();
++        let mut lock = MaybeUninit::<bindings::spinlock_t>::uninit();
++        let mut flags: c_ulong = 0;
++        unsafe {
++            init_spinlock(lock.as_mut_ptr());
++            init_refcount(r.as_mut_ptr(), 2);
++            assert!(!refcount_dec_and_lock(r.as_mut_ptr(), lock.as_mut_ptr()));
++            assert_eq!(read_refcount(r.as_mut_ptr()), 1);
++            assert!(refcount_dec_and_lock(r.as_mut_ptr(), lock.as_mut_ptr()));
++            assert_eq!(read_refcount(r.as_mut_ptr()), 0);
++            bindings::spin_unlock(lock.as_mut_ptr());
++
++            init_refcount(r.as_mut_ptr(), 1);
++            assert!(refcount_dec_and_lock_irqsave(
++                r.as_mut_ptr(),
++                lock.as_mut_ptr(),
++                &mut flags
++            ));
++            assert_eq!(read_refcount(r.as_mut_ptr()), 0);
++            bindings::spin_unlock_irqrestore(lock.as_mut_ptr(), flags);
++        }
++    }
++}
+--- /dev/null
++++ b/lib/usercopy.c
+@@ -0,0 +1,81 @@
++// SPDX-License-Identifier: GPL-2.0
++#include <linux/compiler.h>
++#include <linux/errno.h>
++#include <linux/export.h>
++#include <linux/fault-inject-usercopy.h>
++#include <linux/instrumented.h>
++#include <linux/kernel.h>
++#include <linux/nospec.h>
++#include <linux/string.h>
++#include <linux/uaccess.h>
++#include <linux/wordpart.h>
++
++/* out-of-line parts */
++
++#if !defined(INLINE_COPY_USER)
++unsigned long _copy_from_user(void *to, const void __user *from, unsigned long n)
++{
++	return _inline_copy_from_user(to, from, n);
++}
++EXPORT_SYMBOL(_copy_from_user);
++
++unsigned long _copy_to_user(void __user *to, const void *from, unsigned long n)
++{
++	return _inline_copy_to_user(to, from, n);
++}
++EXPORT_SYMBOL(_copy_to_user);
++#endif
++
++/**
++ * check_zeroed_user: check if a userspace buffer only contains zero bytes
++ * @from: Source address, in userspace.
++ * @size: Size of buffer.
++ *
++ * This is effectively shorthand for "memchr_inv(from, 0, size) == NULL" for
++ * userspace addresses (and is more efficient because we don't care where the
++ * first non-zero byte is).
++ *
++ * Returns:
++ *  * 0: There were non-zero bytes present in the buffer.
++ *  * 1: The buffer was full of zero bytes.
++ *  * -EFAULT: access to userspace failed.
++ */
++int check_zeroed_user(const void __user *from, size_t size)
++{
++	unsigned long val;
++	uintptr_t align = (uintptr_t) from % sizeof(unsigned long);
++
++	if (unlikely(size == 0))
++		return 1;
++
++	from -= align;
++	size += align;
++
++	if (!user_read_access_begin(from, size))
++		return -EFAULT;
++
++	unsafe_get_user(val, (unsigned long __user *) from, err_fault);
++	if (align)
++		val &= ~aligned_byte_mask(align);
++
++	while (size > sizeof(unsigned long)) {
++		if (unlikely(val))
++			goto done;
++
++		from += sizeof(unsigned long);
++		size -= sizeof(unsigned long);
++
++		unsafe_get_user(val, (unsigned long __user *) from, err_fault);
++	}
++
++	if (size < sizeof(unsigned long))
++		val &= aligned_byte_mask(size);
++
++done:
++	user_read_access_end();
++	return (val == 0);
++err_fault:
++	user_read_access_end();
++	return -EFAULT;
++}
++EXPORT_SYMBOL(check_zeroed_user);
+--- a/lib/usercopy_rust.rs
++++ /dev/null
+@@ -1,513 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-
+-//! Rust implementation of Linux's generic out-of-line user-copy entry points
+-//! and `check_zeroed_user()`.
+-//!
+-//! The control flow, byte masking, zero-padding, fault-injection ordering,
+-//! access-check ordering, instrumentation ordering, exported ABI, and wrapping
+-//! unsigned arithmetic of `lib/usercopy.c` are preserved. Architecture user
+-//! access primitives remain architecture primitives: they are invoked through
+-//! the binding-only helpers documented in `required_binding_helpers.c`. Those
+-//! helpers expose existing macros/static inline primitives and are neither a C
+-//! fallback implementation nor a C export shim.
+-//!
+-//! `_copy_from_user()` and `_copy_to_user()` exist only on architectures that
+-//! do not define `INLINE_COPY_USER`. In this tree those are alpha, csky,
+-//! powerpc, riscv with `CONFIG_MMU`, and x86. Rust-for-Linux support further
+-//! limits the practically relevant set to x86_64, powerpc, and riscv/MMU.
+-//!
+-//! This file must not be used as evidence that architecture-specific behavior
+-//! was validated merely because it was tested on x86. The raw copy, masking,
+-//! access-control, speculation barrier, and unsafe single-word access behavior
+-//! are architecture-specific on x86, powerpc, and riscv.
+-
+-use kernel::bindings;
+-use kernel::ffi::{c_int, c_ulong, c_void};
+-use kernel::prelude::*;
+-
+-/// Zero the uncopied tail exactly as the failure/fault exit of
+-/// `_inline_copy_from_user()` does.
+-///
+-/// # Safety
+-///
+-/// `to` must be valid for writes of `n` bytes under the same contract as the
+-/// upstream C function. The primitive invoked before this path is required to
+-/// return `res <= n`; wrapping subtraction is nevertheless used because the C
+-/// operation is unsigned arithmetic rather than a checked subtraction.
+-#[inline]
+-unsafe fn copy_from_user_zero_tail(to: *mut c_void, n: c_ulong, res: c_ulong) {
+-    let offset = n.wrapping_sub(res) as usize;
+-    let tail = to.cast::<u8>().wrapping_byte_add(offset).cast::<c_void>();
+-
+-    // SAFETY: the caller contract covers `n` bytes at `to`. `memset` is the
+-    // same kernel primitive used by the C implementation. The conversion is
+-    // width-preserving on kernel targets because `unsigned long` and `size_t`
+-    // have the same width there.
+-    unsafe {
+-        bindings::memset(tail, 0, res as usize);
+-    }
+-}
+-
+-/// Shared implementation of the upstream `_inline_copy_from_user()` body.
+-///
+-/// This is a direct transcription rather than a call to the C inline function;
+-/// calling that function would make the original C implementation the real
+-/// implementation and is intentionally not done.
+-///
+-/// # Safety
+-///
+-/// Same caller contract as upstream `_copy_from_user()`: `to` is a kernel
+-/// writable range of `n` bytes and `from` is a user-space pointer. Invalid
+-/// user memory is reported by the return value; invalid kernel memory remains
+-/// invalid, as in C.
+-#[inline]
+-unsafe fn inline_copy_from_user_impl(to: *mut c_void, from: *const c_void, n: c_ulong) -> c_ulong {
+-    let mut res = n;
+-    let mut from = from;
+-
+-    // SAFETY: binding-only exposure of the upstream `might_fault()` primitive.
+-    unsafe { bindings::copyio_might_fault() };
+-
+-    // SAFETY: binding-only exposure of the upstream usercopy fault-injection
+-    // primitive. Its position before access validation and copying is part of
+-    // the upstream semantics.
+-    if unsafe { bindings::copyio_should_fail_usercopy() } {
+-        unsafe { copy_from_user_zero_tail(to, n, res) };
+-        return res;
+-    }
+-
+-    // SAFETY: binding-only exposure of the upstream architecture primitive.
+-    if unsafe { bindings::copyio_can_do_masked_user_access() } {
+-        // SAFETY: binding-only exposure of `mask_user_address()`. Masking is
+-        // deliberately not an access check and deliberately skips the explicit
+-        // speculation barrier, exactly as upstream.
+-        from = unsafe { bindings::copyio_mask_user_address(from) }.cast_const();
+-    } else {
+-        // SAFETY: binding-only exposure of `access_ok()`.
+-        if !unsafe { bindings::copyio_access_ok(from, n) } {
+-            unsafe { copy_from_user_zero_tail(to, n, res) };
+-            return res;
+-        }
+-
+-        // SAFETY: binding-only exposure of `barrier_nospec()`. It is required
+-        // only on the `access_ok()` path, not on the masked-user-access path.
+-        unsafe { bindings::copyio_barrier_nospec() };
+-    }
+-
+-    // SAFETY: binding-only exposure of the upstream instrumentation primitive.
+-    unsafe { bindings::copyio_instrument_copy_from_user_before(to, from, n) };
+-
+-    // SAFETY: `raw_copy_from_user()` is the architecture primitive used by the
+-    // upstream implementation. Access validation/masking has been performed in
+-    // the upstream order above.
+-    res = unsafe { bindings::copyio_raw_copy_from_user(to, from, n) };
+-
+-    // SAFETY: binding-only exposure of the upstream instrumentation primitive.
+-    unsafe { bindings::copyio_instrument_copy_from_user_after(to, from, n, res) };
+-
+-    if res == 0 {
+-        return 0;
+-    }
+-
+-    unsafe { copy_from_user_zero_tail(to, n, res) };
+-    res
+-}
+-
+-/// Shared implementation of the upstream `_inline_copy_to_user()` body.
+-///
+-/// # Safety
+-///
+-/// Same caller contract as upstream `_copy_to_user()`: `from` is a kernel
+-/// readable range of `n` bytes and `to` is a user-space pointer. Invalid user
+-/// memory is reported by the return value; invalid kernel memory remains
+-/// invalid, as in C.
+-#[inline]
+-unsafe fn inline_copy_to_user_impl(to: *mut c_void, from: *const c_void, n: c_ulong) -> c_ulong {
+-    // SAFETY: binding-only exposure of the upstream `might_fault()` primitive.
+-    unsafe { bindings::copyio_might_fault() };
+-
+-    // SAFETY: binding-only exposure of the upstream fault-injection primitive.
+-    if unsafe { bindings::copyio_should_fail_usercopy() } {
+-        return n;
+-    }
+-
+-    // SAFETY: binding-only exposure of `access_ok()`.
+-    if unsafe { bindings::copyio_access_ok(to.cast_const(), n) } {
+-        // SAFETY: binding-only exposure of the upstream instrumentation primitive.
+-        unsafe { bindings::copyio_instrument_copy_to_user(to, from, n) };
+-
+-        // SAFETY: `raw_copy_to_user()` is the architecture primitive used by
+-        // the upstream implementation after the successful `access_ok()` check.
+-        return unsafe { bindings::copyio_raw_copy_to_user(to, from, n) };
+-    }
+-
+-    n
+-}
+-
+-/// Out-of-line `_copy_from_user()` implementation.
+-///
+-/// # Safety
+-///
+-/// See [`inline_copy_from_user_impl`]. The symbol is exported only where the
+-/// upstream C file would define it.
+-#[cfg(any(
+-    CONFIG_ALPHA,
+-    CONFIG_CSKY,
+-    CONFIG_PPC,
+-    all(CONFIG_RISCV, CONFIG_MMU),
+-    CONFIG_X86,
+-))]
+-#[export]
+-pub unsafe extern "C" fn _copy_from_user(
+-    to: *mut c_void,
+-    from: *const c_void,
+-    n: c_ulong,
+-) -> c_ulong {
+-    // SAFETY: same contract and body as the upstream out-of-line wrapper.
+-    unsafe { inline_copy_from_user_impl(to, from, n) }
+-}
+-
+-/// Out-of-line `_copy_to_user()` implementation.
+-///
+-/// # Safety
+-///
+-/// See [`inline_copy_to_user_impl`]. The symbol is exported only where the
+-/// upstream C file would define it.
+-#[cfg(any(
+-    CONFIG_ALPHA,
+-    CONFIG_CSKY,
+-    CONFIG_PPC,
+-    all(CONFIG_RISCV, CONFIG_MMU),
+-    CONFIG_X86,
+-))]
+-#[export]
+-pub unsafe extern "C" fn _copy_to_user(
+-    to: *mut c_void,
+-    from: *const c_void,
+-    n: c_ulong,
+-) -> c_ulong {
+-    // SAFETY: same contract and body as the upstream out-of-line wrapper.
+-    unsafe { inline_copy_to_user_impl(to, from, n) }
+-}
+-
+-#[cfg(any(
+-    CONFIG_ALPHA,
+-    CONFIG_CSKY,
+-    CONFIG_PPC,
+-    all(CONFIG_RISCV, CONFIG_MMU),
+-    CONFIG_X86,
+-))]
+-mod copy_symbol_exports {
+-    kernel::export_c_symbol!(_copy_from_user);
+-    kernel::export_c_symbol!(_copy_to_user);
+-}
+-
+-/// Return the `aligned_byte_mask(n)` value for the target endianness.
+-///
+-/// `n` must be smaller than the number of bytes in `unsigned long`; all call
+-/// sites in `check_zeroed_user()` satisfy that invariant. The formula is the
+-/// exact native-endianness formula from `include/linux/wordpart.h`.
+-#[inline]
+-fn aligned_byte_mask(n: usize) -> c_ulong {
+-    const BITS_PER_LONG: usize = core::mem::size_of::<c_ulong>() * 8;
+-
+-    #[cfg(target_endian = "little")]
+-    {
+-        ((1 as c_ulong) << (8 * n)) - 1
+-    }
+-
+-    #[cfg(target_endian = "big")]
+-    {
+-        (!(0xff as c_ulong)) << (BITS_PER_LONG - 8 - 8 * n)
+-    }
+-}
+-
+-/// Check whether a userspace buffer contains only zero bytes.
+-///
+-/// Returns the upstream tri-state result:
+-///
+-/// - `0`: at least one non-zero byte was present;
+-/// - `1`: the requested byte range was all zero (including `size == 0`);
+-/// - `-EFAULT`: the user access failed.
+-///
+-/// # Safety
+-///
+-/// `from` is interpreted as a userspace pointer under exactly the same rules
+-/// as the C API. The implementation intentionally performs the same aligned
+-/// word reads as upstream, including reads of padding bytes in the first and
+-/// final machine words after `user_read_access_begin()` has accepted the
+-/// corresponding widened range.
+-#[export]
+-pub unsafe extern "C" fn check_zeroed_user(from: *const c_void, mut size: usize) -> c_int {
+-    const WORD_BYTES: usize = core::mem::size_of::<c_ulong>();
+-
+-    let align = (from as usize) % WORD_BYTES;
+-    let mut val: c_ulong = 0;
+-    let mut fault = false;
+-
+-    if size == 0 {
+-        return 1;
+-    }
+-
+-    // GNU C void-pointer arithmetic and `size_t` addition are wrapping machine
+-    // operations in this kernel code. Preserve that behavior even when Rust
+-    // overflow checks are enabled; this matters for adversarial huge sizes.
+-    let mut from_addr = (from as usize).wrapping_sub(align);
+-    size = size.wrapping_add(align);
+-
+-    // SAFETY: binding-only exposure of `user_read_access_begin()`. If it
+-    // fails, upstream returns before any user access and before the end hook.
+-    if !unsafe {
+-        bindings::copyio_user_read_access_begin(from_addr as *const c_void, size as c_ulong)
+-    } {
+-        return -(bindings::EFAULT as c_int);
+-    }
+-
+-    'user_load: {
+-        // SAFETY: the access window was opened above. `from_addr` was rounded
+-        // down to unsigned-long granularity exactly as in upstream. The helper
+-        // performs precisely one architecture `unsafe_get_user()` operation.
+-        if unsafe {
+-            bindings::copyio_unsafe_get_user_ulong(
+-                core::ptr::from_mut(&mut val),
+-                from_addr as *const c_ulong,
+-            )
+-        } != 0
+-        {
+-            fault = true;
+-            break 'user_load;
+-        }
+-
+-        if align != 0 {
+-            val &= !aligned_byte_mask(align);
+-        }
+-
+-        while size > WORD_BYTES {
+-            if val != 0 {
+-                break 'user_load;
+-            }
+-
+-            from_addr = from_addr.wrapping_add(WORD_BYTES);
+-            size -= WORD_BYTES;
+-
+-            // SAFETY: the cursor remains inside the widened range accepted by
+-            // `user_read_access_begin()` and the window is still open.
+-            if unsafe {
+-                bindings::copyio_unsafe_get_user_ulong(
+-                    core::ptr::from_mut(&mut val),
+-                    from_addr as *const c_ulong,
+-                )
+-            } != 0
+-            {
+-                fault = true;
+-                break 'user_load;
+-            }
+-        }
+-
+-        if size < WORD_BYTES {
+-            val &= aligned_byte_mask(size);
+-        }
+-    }
+-
+-    // SAFETY: binding-only exposure of `user_read_access_end()`. It runs
+-    // exactly once on both the success and fault paths, as in upstream.
+-    unsafe { bindings::copyio_user_read_access_end() };
+-
+-    if fault {
+-        return -(bindings::EFAULT as c_int);
+-    }
+-
+-    (val == 0) as c_int
+-}
+-
+-kernel::export_c_symbol!(check_zeroed_user);
+-
+-struct UsercopyModule;
+-
+-impl kernel::Module for UsercopyModule {
+-    fn init(_module: &'static ThisModule) -> Result<Self> {
+-        Ok(Self)
+-    }
+-}
+-
+-module! {
+-    type: UsercopyModule,
+-    name: "usercopy",
+-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
+-    description: "Out-of-line user copy helpers and zeroed-user check implemented in Rust",
+-    license: "GPL",
+-}
+-
+-#[cfg(CONFIG_KUNIT = "y")]
+-#[kunit_tests(usercopy_rust)]
+-mod tests {
+-    use super::*;
+-
+-    // Linux UAPI values on all Rust-supported architectures relevant to this
+-    // migration (x86_64, powerpc, riscv, arm, arm64, loongarch, s390, UML).
+-    // They are test constants only. Architectures with non-generic UAPI values
+-    // are not Rust-supported in Linux 7.3.7.
+-    const PROT_READ_WRITE_EXEC: c_ulong = 1 | 2 | 4;
+-    const MAP_ANONYMOUS_PRIVATE: c_ulong = 0x20 | 0x2;
+-    const TEST_LEN: usize = 2048;
+-
+-    fn map_user_memory(len: usize) -> Option<usize> {
+-        // SAFETY: always safe to query; a null result means there is no current
+-        // KUnit test and mapping cannot be resource-tracked.
+-        let test = unsafe { bindings::kunit_get_current_test() };
+-        if test.is_null() {
+-            return None;
+-        }
+-
+-        // SAFETY: `test` is the current valid KUnit test. The null file,
+-        // zero address hint, zero offset, protection, and flags match the
+-        // upstream C usercopy KUnit test's anonymous private mapping. The
+-        // mapping is automatically cleaned up as a KUnit resource.
+-        let addr = unsafe {
+-            bindings::kunit_vm_mmap(
+-                test,
+-                core::ptr::null_mut(),
+-                0,
+-                len as c_ulong,
+-                PROT_READ_WRITE_EXEC,
+-                MAP_ANONYMOUS_PRIVATE,
+-                0,
+-            )
+-        };
+-
+-        (addr != 0).then_some(addr as usize)
+-    }
+-
+-    fn copy_kernel_data_to_user(user: usize, data: &[u8]) {
+-        // SAFETY: `user` is a valid writable user mapping of at least
+-        // `data.len()` bytes, and `data` is a valid kernel slice. The return
+-        // is asserted so a setup failure cannot silently validate downstream
+-        // tests.
+-        let left = unsafe {
+-            bindings::copy_to_user(
+-                user as *mut c_void,
+-                data.as_ptr().cast::<c_void>(),
+-                data.len() as c_ulong,
+-            )
+-        };
+-        assert_eq!(left, 0);
+-    }
+-
+-    #[cfg(all(
+-        CONFIG_MMU,
+-        any(
+-            CONFIG_ALPHA,
+-            CONFIG_CSKY,
+-            CONFIG_PPC,
+-            all(CONFIG_RISCV, CONFIG_MMU),
+-            CONFIG_X86,
+-        )
+-    ))]
+-    #[test]
+-    fn copy_to_and_from_user_roundtrip_valid_lengths() {
+-        let Some(user) = map_user_memory(TEST_LEN) else {
+-            assert!(false);
+-            return;
+-        };
+-        let mut src = [0u8; TEST_LEN];
+-        let mut dst = [0u8; TEST_LEN];
+-
+-        for (index, byte) in src.iter_mut().enumerate() {
+-            *byte = (index as u8).wrapping_mul(73) ^ 0x5a;
+-        }
+-
+-        for len in [0usize, 1, 2, 7, 8, 9, 31, 32, 33, 511, 1024, TEST_LEN] {
+-            dst.fill(0);
+-
+-            // SAFETY: the mapping is valid for `TEST_LEN` bytes and `src` is a
+-            // valid kernel buffer of at least `len` bytes.
+-            assert_eq!(
+-                unsafe {
+-                    _copy_to_user(
+-                        user as *mut c_void,
+-                        src.as_ptr().cast::<c_void>(),
+-                        len as c_ulong,
+-                    )
+-                },
+-                0
+-            );
+-
+-            // SAFETY: `dst` is valid for `len` bytes and the user mapping is
+-            // valid and initialized by the preceding successful copy.
+-            assert_eq!(
+-                unsafe {
+-                    _copy_from_user(
+-                        dst.as_mut_ptr().cast::<c_void>(),
+-                        user as *const c_void,
+-                        len as c_ulong,
+-                    )
+-                },
+-                0
+-            );
+-            assert_eq!(&dst[..len], &src[..len]);
+-        }
+-    }
+-
+-    #[cfg(CONFIG_MMU)]
+-    #[test]
+-    fn check_zeroed_user_matches_byte_model_across_alignment_windows() {
+-        const SIZE: usize = 128;
+-        const ZERO_START: usize = SIZE / 4;
+-        const ZERO_END: usize = SIZE - ZERO_START;
+-
+-        let Some(user) = map_user_memory(TEST_LEN) else {
+-            assert!(false);
+-            return;
+-        };
+-        let mut data = [0u8; SIZE];
+-
+-        for i in (1..ZERO_START).step_by(2) {
+-            data[i] = 0xff;
+-        }
+-        for i in (ZERO_END..SIZE).step_by(2) {
+-            data[i] = 0xff;
+-        }
+-        copy_kernel_data_to_user(user, &data);
+-
+-        for start in 0..=SIZE {
+-            for end in start..=SIZE {
+-                let len = end - start;
+-                let expected = data[start..end].iter().all(|byte| *byte == 0) as c_int;
+-
+-                // SAFETY: `user + start` lies inside the valid mapping and
+-                // `len` bytes remain within it. KUnit compares the exact
+-                // tri-state value; valid memory must never produce -EFAULT.
+-                let actual = unsafe { check_zeroed_user((user + start) as *const c_void, len) };
+-                assert_eq!(actual, expected);
+-            }
+-        }
+-    }
+-
+-    #[cfg(CONFIG_MMU)]
+-    #[test]
+-    fn check_zeroed_user_zero_length_and_edge_offsets() {
+-        let Some(user) = map_user_memory(TEST_LEN) else {
+-            assert!(false);
+-            return;
+-        };
+-        copy_kernel_data_to_user(user, &[0u8; TEST_LEN]);
+-
+-        for offset in 0..(2 * core::mem::size_of::<c_ulong>() + 1) {
+-            // SAFETY: zero length is defined to return 1 without accessing the
+-            // user address, even when the address is unaligned.
+-            assert_eq!(
+-                unsafe { check_zeroed_user((user + offset) as *const c_void, 0) },
+-                1
+-            );
+-
+-            for len in 1..=(3 * core::mem::size_of::<c_ulong>() + 1) {
+-                // SAFETY: the mapping is zero-filled and large enough for all
+-                // generated offset/length pairs.
+-                assert_eq!(
+-                    unsafe { check_zeroed_user((user + offset) as *const c_void, len) },
+-                    1
+-                );
+-            }
+-        }
+-    }
+-}
+--- a/rust/helpers/helpers.c
++++ b/rust/helpers/helpers.c
+@@ -95,6 +95,7 @@
+ #include "rbtree.c"
+ #include "rcu.c"
+ #include "refcount.c"
++#include "refcount_diag.c"
+ #include "regulator.c"
+ #include "scatterlist.c"
+ #include "security.c"
+--- /dev/null
++++ b/rust/helpers/refcount_diag.c
+@@ -0,0 +1,28 @@
++// SPDX-License-Identifier: GPL-2.0
++
++#include <linux/bug.h>
++
++__rust_helper void rust_helper_refcount_warn_saturated_leaking_once(void)
++{
++	WARN_ONCE(1, "refcount_t: saturated; leaking memory.\n");
++}
++
++__rust_helper void rust_helper_refcount_warn_addition_on_zero_once(void)
++{
++	WARN_ONCE(1, "refcount_t: addition on 0; use-after-free.\n");
++}
++
++__rust_helper void rust_helper_refcount_warn_underflow_once(void)
++{
++	WARN_ONCE(1, "refcount_t: underflow; use-after-free.\n");
++}
++
++__rust_helper void rust_helper_refcount_warn_decrement_hit_zero_once(void)
++{
++	WARN_ONCE(1, "refcount_t: decrement hit 0; leaking memory.\n");
++}
++
++__rust_helper void rust_helper_refcount_warn_unknown_saturation_once(void)
++{
++	WARN_ONCE(1, "refcount_t: unknown saturation event!?.\n");
++}
+--- a/rust/helpers/uaccess.c
++++ b/rust/helpers/uaccess.c
+@@ -1,9 +1,6 @@
+ // SPDX-License-Identifier: GPL-2.0
+ 
+ #include <linux/uaccess.h>
+-#include <linux/fault-inject-usercopy.h>
+-#include <linux/instrumented.h>
+-#include <linux/nospec.h>
+ 
+ __rust_helper unsigned long
+ rust_helper_copy_from_user(void *to, const void __user *from, unsigned long n)
+@@ -30,87 +27,3 @@
+ 	return _inline_copy_to_user(to, from, n);
+ }
+ #endif
+-__rust_helper bool rust_helper_copyio_access_ok(const void __user *addr,
+-						unsigned long size)
+-{
+-	return access_ok(addr, size);
+-}
+-
+-__rust_helper bool rust_helper_copyio_can_do_masked_user_access(void)
+-{
+-	return can_do_masked_user_access();
+-}
+-
+-__rust_helper void __user *rust_helper_copyio_mask_user_address(
+-	const void __user *addr)
+-{
+-	return mask_user_address(addr);
+-}
+-
+-__rust_helper void rust_helper_copyio_barrier_nospec(void)
+-{
+-	barrier_nospec();
+-}
+-
+-__rust_helper void rust_helper_copyio_might_fault(void)
+-{
+-	might_fault();
+-}
+-
+-__rust_helper bool rust_helper_copyio_should_fail_usercopy(void)
+-{
+-	return should_fail_usercopy();
+-}
+-
+-__rust_helper unsigned long rust_helper_copyio_raw_copy_from_user(
+-	void *to, const void __user *from, unsigned long n)
+-{
+-	return raw_copy_from_user(to, from, n);
+-}
+-
+-__rust_helper unsigned long rust_helper_copyio_raw_copy_to_user(
+-	void __user *to, const void *from, unsigned long n)
+-{
+-	return raw_copy_to_user(to, from, n);
+-}
+-
+-__rust_helper void rust_helper_copyio_instrument_copy_from_user_before(
+-	const void *to, const void __user *from, unsigned long n)
+-{
+-	instrument_copy_from_user_before(to, from, n);
+-}
+-
+-__rust_helper void rust_helper_copyio_instrument_copy_from_user_after(
+-	const void *to, const void __user *from, unsigned long n,
+-	unsigned long left)
+-{
+-	instrument_copy_from_user_after(to, from, n, left);
+-}
+-
+-__rust_helper void rust_helper_copyio_instrument_copy_to_user(
+-	void __user *to, const void *from, unsigned long n)
+-{
+-	instrument_copy_to_user(to, from, n);
+-}
+-
+-__rust_helper bool rust_helper_copyio_user_read_access_begin(
+-	const void __user *addr, unsigned long size)
+-{
+-	return user_read_access_begin(addr, size);
+-}
+-
+-__rust_helper void rust_helper_copyio_user_read_access_end(void)
+-{
+-	user_read_access_end();
+-}
+-
+-__rust_helper int rust_helper_copyio_unsafe_get_user_ulong(
+-	unsigned long *val, const unsigned long __user *addr)
+-{
+-	unsafe_get_user(*val, (unsigned long __user *)addr, err_fault);
+-	return 0;
+-
+-err_fault:
+-	return -EFAULT;
+-}
+-
