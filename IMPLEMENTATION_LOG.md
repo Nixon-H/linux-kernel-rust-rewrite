@@ -297,3 +297,7 @@ The already verified bitrev migration was corrected to preserve upstream object/
 ## 2026-12-05 — rcuref migration
 
 `lib/rcuref.c` is a verified pure-Rust migration. The original C implementation was removed. Rust implements both out-of-line slow paths with exact dead/saturation-zone behavior, release cmpxchg, and acquire ordering; primitive-only helpers expose fixed-format warnings and the acquire primitive. Warning-free build #78; embedded `rcuref_rust` passed 4/4; refcount and objpool regression suites remained passing; two GPL exports are present; exact reconstruction through patch 0043. Inventory: 61 verified implementation files; 65,879 NOT_STARTED. Inline header fast paths remain separate unmigrated header implementation work.
+
+## 2026-12-05 — lwq migration
+
+`lib/lwq.c` is a verified pure-Rust migration. The original C implementation was removed. Rust implements the staged-ready/lockless-new queue protocol, spinlock serialization, sentinel publication, oldest-first refresh, and dequeue-all concatenation; primitive-only helpers expose external lwq/llist primitives. Warning-free build #80; embedded `lwq_rust` passed 2/2; refcount and rcuref regressions remained passing; two GPL exports are present; exact reconstruction through patch 0044. Inventory: 62 verified implementation files; 65,878 NOT_STARTED.

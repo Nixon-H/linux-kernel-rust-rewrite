@@ -135,3 +135,7 @@ Sixty upstream implementation files remain verified in the narrow recorded scope
 ## 2026-12-05 rcuref verification update
 
 Sixty-one upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/rcuref.c`. The inventory records 61 `VERIFIED` rows and 65,879 implementation files remaining `NOT_STARTED` (approximately 0.093% verified coverage). Inline header fast paths are not counted as file coverage. No subsystem migration is claimed.
+
+## 2026-12-05 lwq verification update
+
+Sixty-two upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/lwq.c`. The inventory records 62 `VERIFIED` rows and 65,878 implementation files remaining `NOT_STARTED` (approximately 0.094% verified coverage). No subsystem migration is claimed.
