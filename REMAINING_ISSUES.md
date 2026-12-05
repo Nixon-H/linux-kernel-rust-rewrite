@@ -123,3 +123,35 @@ Next actions:
    in-kernel KUnit only.
 5. Re-run a complete security scan before making any project-wide security claim; the last
    pre-push scan reported incomplete library/callgraph coverage.
+
+## ZCode session handoff (2026-12-06)
+
+State: 130 VERIFIED files on `zcode/parallel-lib-batch-20261205`, pushed through commit
+`0ecf5cd`. Latest waves and evidence:
+
+- Wave 3: `lib/crypto/{sha1,sha256,md5,blake2b}.c` (commits `1b047eb`, `3864495`); KUnit
+  5/5, 11/11, 10/10, 5/5; zero-block helpers fixed after audit.
+- Wave 4: `lib/oid_registry.c` (commits `a64eba5`, `0ecf5cd`); KUnit 3/3; all 106 OID
+  encodings and all 106 search-table entries match the real generator output.
+- Wave 5: `lib/sg_split.c` (commits `57ec772`, `2678679`); KUnit pass; non-GPL export.
+
+Pending in this session:
+
+- Tinsel/OpenRouter audits for OID and sg_split stalled with no output; a
+  `deepseek-v4.1-flash` verification job was launched over both final sources. Record its
+  result under the respective `evidence/` directory before relying on it.
+- The shared `zcode-batch1-src` tree contains an unrelated foreign `once_rust` KUnit crash
+  (`kthread_stop` NULL dereference). It is not part of these waves; the wave-3 evidence uses
+  per-suite `kunit.filter_glob` boots to avoid it.
+
+Suggested next migration candidates, in rough order of readiness:
+
+1. `lib/crypto/chacha20poly1305.c` (361 lines, 6 exports, uses the already-migrated ChaCha and
+   Poly1305; needs bindings for `poly1305_desc_ctx`, `chacha_init`/`chacha20_crypt` externs,
+   and `sg_miter_*`, plus a static zero block instead of `ZERO_PAGE`).
+2. `lib/textsearch.c` + `ts_kmp.c`/`ts_bm.c`/`ts_fsm.c` (pure pattern matching; needs
+   `__kmalloc_noprof` and a plan for the three algorithm module init paths).
+3. `lib/prime_numbers.c` (262 lines, existing KUnit compares fast vs trial division up to
+   65536; needs an RCU-compatible reader strategy, not a plain mutex).
+4. `lib/objagg.c` (existing `test_objagg` module; needs `rhashtable`/`ida` headers added to
+   `rust/bindings/bindings_helper.h` first).
