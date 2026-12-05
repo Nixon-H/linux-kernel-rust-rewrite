@@ -168,3 +168,7 @@ Sixty-six upstream implementation files now have verified in-kernel Rust counter
 ## 2026-12-05 once verified
 
 `lib/once.c` is verified in the narrow x86-64 tiny QEMU/KUnit scope. The inventory now records 69 verified implementation files and 65,871 implementation files remaining `NOT_STARTED` (approximately 0.105% verified implementation-file coverage). This remains library-level coverage only; no subsystem migration is claimed.
+
+## 2026-12-05 percpu_counter verification update
+
+`lib/percpu_counter.c` is verified in the narrow x86-64 tiny SMP QEMU/KUnit scope. The inventory now records 70 verified implementation files and 65,870 implementation files remaining `NOT_STARTED` (approximately 0.106% verified implementation-file coverage). This is meaningful library/concurrency-primitive coverage only; no subsystem migration or production completeness is claimed. The same checkpoint strengthens `dec_and_lock` validation with a four-thread kernel-interleaving test, without changing its implementation algorithm.

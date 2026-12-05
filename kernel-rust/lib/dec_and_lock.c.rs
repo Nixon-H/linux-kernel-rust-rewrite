@@ -9,6 +9,7 @@
 //! there is no C fallback implementation of this file and no C export shim.
 
 use kernel::bindings;
+use kernel::ffi::c_void;
 use kernel::prelude::*;
 
 /// Decrement `atomic` and return with `lock` held if the value reached zero.
@@ -290,4 +291,72 @@ mod tests {
             bindings::raw_spin_unlock_irqrestore(lock.as_mut_ptr(), flags);
         }
     }
+    #[repr(C)]
+    struct StressContext {
+        atomic: bindings::atomic_t,
+        lock: bindings::spinlock_t,
+        winners: kernel::ffi::c_int,
+        started: bindings::atomic_t,
+    }
+
+    unsafe extern "C" fn stress_contender(data: *mut c_void) -> kernel::ffi::c_int {
+        let ctx = data.cast::<StressContext>();
+        unsafe { bindings::atomic_inc(core::ptr::addr_of_mut!((*ctx).started)) };
+        if unsafe {
+            atomic_dec_and_lock(
+                core::ptr::addr_of_mut!((*ctx).atomic),
+                core::ptr::addr_of_mut!((*ctx).lock),
+            )
+        } != 0 {
+            unsafe { (*ctx).winners += 1 };
+            unsafe { bindings::spin_unlock(core::ptr::addr_of_mut!((*ctx).lock)) };
+        }
+        0
+    }
+
+    #[test]
+    fn concurrent_decrementers_produce_exactly_one_locked_zero_transition() {
+        const THREADS: i32 = 4;
+        let mut context = core::pin::pin!(StressContext {
+            atomic: bindings::atomic_t { counter: THREADS },
+            lock: bindings::spinlock_t::default(),
+            winners: 0,
+            started: bindings::atomic_t { counter: 0 },
+        });
+        let ctx = unsafe { core::pin::Pin::get_unchecked_mut(context.as_mut()) } as *mut StressContext;
+        unsafe { init_spinlock(core::ptr::addr_of_mut!((*ctx).lock)) };
+        let mut tasks = [core::ptr::null_mut::<bindings::task_struct>(); THREADS as usize];
+        for task in &mut tasks {
+            *task = unsafe {
+                bindings::kthread_create_on_node(
+                    Some(stress_contender),
+                    ctx.cast::<c_void>(),
+                    -1,
+                    b"dec_lock_stress\0".as_ptr().cast(),
+                )
+            };
+            assert!(!unsafe { bindings::IS_ERR((*task).cast::<c_void>()) });
+            // The test threads are intentionally short-lived. Take the
+            // caller-side task reference required before wake-up; otherwise a
+            // thread may exit and release its kthread state before
+            // kthread_stop_put() inspects it.
+            unsafe { bindings::get_task_struct(*task) };
+        }
+        for task in tasks {
+            unsafe { bindings::wake_up_process(task) };
+        }
+        for _ in 0..100 {
+            if unsafe { bindings::atomic_read(core::ptr::addr_of!((*ctx).started)) } == THREADS {
+                break;
+            }
+            unsafe { bindings::msleep(10) };
+        }
+        assert_eq!(unsafe { bindings::atomic_read(core::ptr::addr_of!((*ctx).started)) }, THREADS);
+        for task in tasks {
+            unsafe { bindings::kthread_stop_put(task) };
+        }
+        assert_eq!(unsafe { bindings::atomic_read(core::ptr::addr_of!((*ctx).atomic)) }, 0);
+        assert_eq!(unsafe { (*ctx).winners }, 1);
+    }
+
 }

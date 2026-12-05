@@ -163,3 +163,7 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-05 once static-lock and deferred-work ABI
 
 `kernel-rust/lib/once.c.rs` necessarily uses unsafe code for the global once lock/mutex, caller-supplied completion/key/module pointers, static key manipulation, workqueue object lifetime, module references, and final object free. Locking/state transition order, exactly-once admission decisions, deferred-disable control flow, and callback lifetime ordering are explicit Rust. The zero static-lock representation is configuration-scoped and documented; other lock-debug/RT configurations require separate validation. No C fallback implementation or export shim exists.
+
+## 2026-12-05 percpu_counter FFI boundaries
+
+`kernel-rust/lib/percpu_counter.c.rs` uses unsafe raw-pointer access because the upstream ABI exposes type-erased percpu allocation storage, intrusive hotplug list linkage, raw spinlocks, and caller-owned counter arrays. Primitive helpers expose kernel percpu/cpu/hotplug/list/debug-object macro operations. The cmpxchg helper intentionally preserves upstreams width-punned retry writeback from an s64 local through an s32 percpu operation under the kernels no-strict-aliasing object model. Unsigned batch multiplication explicitly reproduces C `unsigned int` wraparound. No algorithmic logic is implemented in C, and there is no C fallback or export shim.

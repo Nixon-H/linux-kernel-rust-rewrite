@@ -14,7 +14,6 @@ Sixty-six library/data-structure implementation files have verified Rust replace
 - `kstrtox` `_from_user` wrappers are compile/link/export validated and use the kernel user-copy API, but direct userspace-invoked runtime validation is not yet claimed.
 - `packing` is runtime-validated only on little-endian x86-64; big-endian/non-x86 behavior and `bust_spinlocks` full panic-pipeline validation remain untested.
 - `siphash` aligned compile-time fallback variants and the 32-bit HalfSipHash target-width path are implemented but not build/runtime validated in the recorded x86-64 efficient-unaligned configuration.
-- `dec_and_lock` lacks dedicated multithreaded contention stress, although SMP is enabled and deterministic lock-ownership tests pass.
 - `klist` passes an embedded kernel-thread blocking-removal test, but broad consumer stress, lockdep/KCSAN validation, non-x86 runtime behavior, and configuration-dependent static spinlock layouts outside the recorded configuration remain unvalidated.
 - `cpumask` nested KVM exposed only one boot CPU despite `-smp 2`; independent multi-CPU distribution state, NUMA behavior, hotplug behavior, and disabled offstack/debug-map configuration paths are not runtime-proven.
 - `once` static spinlock/mutex representation and static-key behavior are validated only for the recorded non-jump-label, non-debug-lock, non-RT configuration; module-unload races, early-boot consumers, multi-core contention, and broad consumer stress remain unvalidated.
@@ -32,7 +31,7 @@ Sixty-six library/data-structure implementation files have verified Rust replace
 
 ## Exact next actions
 
-1. Add focused concurrency stress coverage for `dec_and_lock`, then migrate the next honestly testable utility/data-structure batch.
+1. Migrate the next honestly testable utility/data-structure batch; `dec_and_lock` now has scheduler-interleaving stress but not multi-core proof.
 2. Add race-stress validation for `errseq`, `llist`, rbtree lockless-lookup constraints, timerqueue users, and plist consumers.
 3. Benchmark the math helpers and core data-structure operations or document why the current harness cannot yet produce meaningful controlled numbers.
 4. Add direct module-consumer tests for exported CRC table inline helpers if feasible.
