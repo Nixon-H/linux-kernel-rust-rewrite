@@ -53,8 +53,8 @@ The cloud working branch is `devin/local-continuation-kernel-integration` at the
 
 ## ZCode parallel batch checkpoint (2026-12-06)
 
-The parallel branch `zcode/parallel-lib-batch-20261205` carries nine migration batches
-(`b23b4a1`, `ead709e`, `b049a59`, `db84a81`, `316f53c`, `7a1dd04`, `d5adf5f`, `25bcf04`, `e64e7ef`) covering 119 verified files in the
+The parallel branch `zcode/parallel-lib-batch-20261205` carries ten migration batches
+(`b23b4a1`, `ead709e`, `b049a59`, `db84a81`, `316f53c`, `7a1dd04`, `d5adf5f`, `25bcf04`, `e64e7ef`, `964e8db`) covering 122 verified files in the
 narrow x86_64 scope. Each migrated object has a warning-free build, a QEMU/KUnit pass, an export
 matrix, byte-identical canonical/tested sources and a zero-byte reconstruction diff.
 
