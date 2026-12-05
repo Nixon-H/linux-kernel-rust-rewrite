@@ -409,3 +409,7 @@ The already verified `lib/llist.c` migration was corrected after audit showed th
 ## 2026-12-05 — MPI shift and multiply-accumulate helpers
 
 - Migrated `generic_mpih-lshift`, `generic_mpih-rshift`, `generic_mpih-mul2`, and `generic_mpih-mul3` to pure Rust as verified files 99-102. Warning-free build #54, forced-link QEMU/KUnit passes, no helper exports, byte identity, and zero-byte reconstruction. Native MPILIB consumer/non-x86 validation is not claimed.
+
+## 2026-12-06 — ucs2_string and min_heap
+
+- Migrated `lib/ucs2_string.c` and `lib/min_heap.c` to pure Rust as verified files 103-104. Warning-free builds, QEMU/KUnit passes at the normal SMP=2 harness (`ucs2_string_rust` 6/6, `min_heap_rust` 8/8), exact plain export matrices (seven `ucs2_*` and ten `__min_heap_*` ksymtab entries), exact ucs2 module metadata, byte identity, and zero-byte reconstruction. Both patches add their headers to `rust/bindings/bindings_helper.h`. Native consumer, 32-bit/non-x86, Kconfig selection path, and performance validation are not claimed.
