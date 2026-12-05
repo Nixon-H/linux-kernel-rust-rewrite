@@ -159,3 +159,7 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-05 xxhash raw-input ABI
 
 `kernel-rust/lib/xxhash.c.rs` confines unsafe code to caller-supplied input bytes, explicitly unaligned little-endian word loads, ABI-compatible streaming state memory, and bounded byte copies. Hash arithmetic, buffering decisions, chunk processing, wrapping length arithmetic, and avalanche finalization are implemented in Rust. The caller contract requires input memory to remain readable for the supplied length and state storage to remain valid and unaliased, matching upstream. No C fallback implementation or export shim exists.
+
+## 2026-12-05 once static-lock and deferred-work ABI
+
+`kernel-rust/lib/once.c.rs` necessarily uses unsafe code for the global once lock/mutex, caller-supplied completion/key/module pointers, static key manipulation, workqueue object lifetime, module references, and final object free. Locking/state transition order, exactly-once admission decisions, deferred-disable control flow, and callback lifetime ordering are explicit Rust. The zero static-lock representation is configuration-scoped and documented; other lock-debug/RT configurations require separate validation. No C fallback implementation or export shim exists.

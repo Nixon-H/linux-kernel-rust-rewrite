@@ -2,11 +2,11 @@
 
 ## Current verified scope
 
-Sixty-six library/data-structure implementation files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is only about 0.100% of the implementation-file migration namespace.
+Sixty-six library/data-structure implementation files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is only about 0.105% of the implementation-file migration namespace.
 
 ## Not yet complete
 
-- 65,872 upstream C/header/assembly implementation files still have no project Rust implementation.
+- 65,871 upstream C/header/assembly implementation files still have no project Rust implementation.
 - No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated.
 - Verification is limited to x86-64 and a tiny configuration; other architectures, broad distro configurations, and production workloads remain untested.
 - `CONFIG_DEBUG_PLIST` is disabled; upstream debug-plist boot selftest coverage is not claimed, although stronger embedded plist invariant tests pass.
@@ -17,6 +17,7 @@ Sixty-six library/data-structure implementation files have verified Rust replace
 - `dec_and_lock` lacks dedicated multithreaded contention stress, although SMP is enabled and deterministic lock-ownership tests pass.
 - `klist` passes an embedded kernel-thread blocking-removal test, but broad consumer stress, lockdep/KCSAN validation, non-x86 runtime behavior, and configuration-dependent static spinlock layouts outside the recorded configuration remain unvalidated.
 - `cpumask` nested KVM exposed only one boot CPU despite `-smp 2`; independent multi-CPU distribution state, NUMA behavior, hotplug behavior, and disabled offstack/debug-map configuration paths are not runtime-proven.
+- `once` static spinlock/mutex representation and static-key behavior are validated only for the recorded non-jump-label, non-debug-lock, non-RT configuration; module-unload races, early-boot consumers, multi-core contention, and broad consumer stress remain unvalidated.
 - `argv_split` lacks allocation-failure injection and concurrent-source mutation stress.
 - `base64` validation does not include output-capacity fault injection or malformed-input fuzzing; upstream vector/variant coverage passes.
 - Direct out-of-module consumers of the inline `crc_ccitt_byte`/`crc_itu_t_byte` table helpers have not been separately runtime-tested, although the data exports and table contents are verified.

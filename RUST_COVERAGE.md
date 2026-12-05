@@ -164,3 +164,7 @@ Sixty-six upstream implementation files now have verified in-kernel Rust counter
 ## 2026-12-05 xxhash verified
 
 `lib/xxhash.c` is verified in the narrow x86-64 tiny QEMU/KUnit scope. The inventory now records 68 verified implementation files and 65,872 implementation files remaining `NOT_STARTED` (approximately 0.103% verified implementation-file coverage). This remains library-level coverage only.
+
+## 2026-12-05 once verified
+
+`lib/once.c` is verified in the narrow x86-64 tiny QEMU/KUnit scope. The inventory now records 69 verified implementation files and 65,871 implementation files remaining `NOT_STARTED` (approximately 0.105% verified implementation-file coverage). This remains library-level coverage only; no subsystem migration is claimed.
