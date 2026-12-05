@@ -405,3 +405,7 @@ The already verified `lib/llist.c` migration was corrected after audit showed th
 ## 2026-12-05 — MPI modular reduction shim
 
 - Migrated `lib/crypto/mpi/mpi-mod.c` to pure Rust as verified file 98. Warning-free build #52, forced-link QEMU/KUnit pass, exact delegation to upstream `mpi_fdiv_r`, no export, byte identity, and zero-byte reconstruction. Native MPILIB consumer/non-x86 validation is not claimed.
+
+## 2026-12-05 — MPI shift and multiply-accumulate helpers
+
+- Migrated `generic_mpih-lshift`, `generic_mpih-rshift`, `generic_mpih-mul2`, and `generic_mpih-mul3` to pure Rust as verified files 99-102. Warning-free build #54, forced-link QEMU/KUnit passes, no helper exports, byte identity, and zero-byte reconstruction. Native MPILIB consumer/non-x86 validation is not claimed.

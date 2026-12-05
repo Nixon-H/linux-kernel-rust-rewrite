@@ -1,0 +1,352 @@
+--- a/lib/crypto/mpi/Makefile
++++ b/lib/crypto/mpi/Makefile
+@@ -6,11 +6,11 @@
+ obj-$(CONFIG_MPILIB) = mpi.o
+ 
+ mpi-y = \
+-	generic_mpih-lshift.o		\
++	generic_mpih-lshift_rust.o		\
+ 	generic_mpih-mul1_rust.o		\
+-	generic_mpih-mul2.o		\
+-	generic_mpih-mul3.o		\
+-	generic_mpih-rshift.o		\
++	generic_mpih-mul2_rust.o		\
++	generic_mpih-mul3_rust.o		\
++	generic_mpih-rshift_rust.o		\
+ 	generic_mpih-sub1_rust.o		\
+ 	generic_mpih-add1_rust.o		\
+ 	mpicoder.o			\
+--- a/lib/crypto/mpi/generic_mpih-lshift.c
++++ /dev/null
+@@ -1,50 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/* mpihelp-lshift.c  -	MPI helper functions
+- * Copyright (C) 1994, 1996, 1998, 2001 Free Software Foundation, Inc.
+- *
+- * This file is part of GnuPG.
+- *
+- * Note: This code is heavily based on the GNU MP Library.
+- *	 Actually it's the same code with only minor changes in the
+- *	 way the data is stored; this is to support the abstraction
+- *	 of an optional secure memory allocation which may be used
+- *	 to avoid revealing of sensitive data due to paging etc.
+- *	 The GNU MP Library itself is published under the LGPL;
+- *	 however I decided to publish this code under the plain GPL.
+- */
+-
+-#include "mpi-internal.h"
+-
+-/* Shift U (pointed to by UP and USIZE digits long) CNT bits to the left
+- * and store the USIZE least significant digits of the result at WP.
+- * Return the bits shifted out from the most significant digit.
+- *
+- * Argument constraints:
+- * 1. 0 < CNT < BITS_PER_MP_LIMB
+- * 2. If the result is to be written over the input, WP must be >= UP.
+- */
+-
+-mpi_limb_t
+-mpihelp_lshift(mpi_ptr_t wp, mpi_ptr_t up, mpi_size_t usize, unsigned int cnt)
+-{
+-	mpi_limb_t high_limb, low_limb;
+-	unsigned sh_1, sh_2;
+-	mpi_size_t i;
+-	mpi_limb_t retval;
+-
+-	sh_1 = cnt;
+-	wp += 1;
+-	sh_2 = BITS_PER_MPI_LIMB - sh_1;
+-	i = usize - 1;
+-	low_limb = up[i];
+-	retval = low_limb >> sh_2;
+-	high_limb = low_limb;
+-	while (--i >= 0) {
+-		low_limb = up[i];
+-		wp[i] = (high_limb << sh_1) | (low_limb >> sh_2);
+-		high_limb = low_limb;
+-	}
+-	wp[i] = high_limb << sh_1;
+-
+-	return retval;
+-}
+--- /dev/null
++++ b/lib/crypto/mpi/generic_mpih-lshift_rust.rs
+@@ -0,0 +1,29 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! Strict pure-Rust migration of `lib/crypto/mpi/generic_mpih-lshift.c`.
++use kernel::prelude::*;
++use kernel::ffi::{c_int,c_ulong,c_uint};
++
++/// Shift a limb vector left, returning bits shifted out of the top limb.
++/// # Safety
++/// `up` must reference `usize` valid limbs, `wp` must be writable for that many
++/// limbs, `usize >= 1`, and `0 < cnt < c_ulong::BITS`. Overlap must satisfy the
++/// upstream `wp >= up` constraint.
++#[no_mangle]
++pub unsafe extern "C" fn mpihelp_lshift(wp: *mut c_ulong, up: *mut c_ulong, usize_: c_int, cnt: c_uint) -> c_ulong {
++    let sh1=cnt;let sh2=c_ulong::BITS-sh1;
++    let mut i=usize_-1;
++    let mut low=unsafe{*up.add(i as usize)};
++    let retval=low>>sh2;
++    let mut high=low;
++    while i>0 {
++        i-=1;
++        low=unsafe{*up.add(i as usize)};
++        unsafe{*wp.add(i as usize+1)=(high<<sh1)|(low>>sh2)};
++        high=low;
++    }
++    unsafe{*wp=high<<sh1};
++    retval
++}
++#[kunit_tests(mpihelp_lshift_rust)]
++mod tests{use super::*;#[test]
++fn shifts_and_returns_high_bits(){let a=[1usize,2,3];let mut o=[0usize;3];let r=unsafe{mpihelp_lshift(o.as_mut_ptr(),a.as_ptr() as *mut usize,3,1)};assert_eq!(r,0);assert_eq!(o,[2,4,6]);}}
+--- a/lib/crypto/mpi/generic_mpih-rshift.c
++++ /dev/null
+@@ -1,50 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/* mpih-rshift.c  -  MPI helper functions
+- * Copyright (C) 1994, 1996, 1998, 1999,
+- *               2000, 2001 Free Software Foundation, Inc.
+- *
+- * This file is part of GNUPG
+- *
+- * Note: This code is heavily based on the GNU MP Library.
+- *	 Actually it's the same code with only minor changes in the
+- *	 way the data is stored; this is to support the abstraction
+- *	 of an optional secure memory allocation which may be used
+- *	 to avoid revealing of sensitive data due to paging etc.
+- *	 The GNU MP Library itself is published under the LGPL;
+- *	 however I decided to publish this code under the plain GPL.
+- */
+-
+-#include "mpi-internal.h"
+-
+-/* Shift U (pointed to by UP and USIZE limbs long) CNT bits to the right
+- * and store the USIZE least significant limbs of the result at WP.
+- * The bits shifted out to the right are returned.
+- *
+- * Argument constraints:
+- * 1. 0 < CNT < BITS_PER_MP_LIMB
+- * 2. If the result is to be written over the input, WP must be <= UP.
+- */
+-
+-mpi_limb_t
+-mpihelp_rshift(mpi_ptr_t wp, mpi_ptr_t up, mpi_size_t usize, unsigned cnt)
+-{
+-	mpi_limb_t high_limb, low_limb;
+-	unsigned sh_1, sh_2;
+-	mpi_size_t i;
+-	mpi_limb_t retval;
+-
+-	sh_1 = cnt;
+-	wp -= 1;
+-	sh_2 = BITS_PER_MPI_LIMB - sh_1;
+-	high_limb = up[0];
+-	retval = high_limb << sh_2;
+-	low_limb = high_limb;
+-	for (i = 1; i < usize; i++) {
+-		high_limb = up[i];
+-		wp[i] = (low_limb >> sh_1) | (high_limb << sh_2);
+-		low_limb = high_limb;
+-	}
+-	wp[i] = low_limb >> sh_1;
+-
+-	return retval;
+-}
+--- /dev/null
++++ b/lib/crypto/mpi/generic_mpih-rshift_rust.rs
+@@ -0,0 +1,28 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! Strict pure-Rust migration of `lib/crypto/mpi/generic_mpih-rshift.c`.
++use kernel::prelude::*;
++use kernel::ffi::{c_int,c_ulong,c_uint};
++
++/// Shift a limb vector right, returning bits shifted out of the bottom limb.
++/// # Safety
++/// `up` must reference `usize` valid limbs, `wp` must be writable for that many
++/// limbs, `usize >= 1`, and `0 < cnt < c_ulong::BITS`. Overlap must satisfy the
++/// upstream `wp <= up` constraint.
++#[no_mangle]
++pub unsafe extern "C" fn mpihelp_rshift(wp: *mut c_ulong, up: *mut c_ulong, usize_: c_int, cnt: c_uint) -> c_ulong {
++    let sh1=cnt;let sh2=c_ulong::BITS-sh1;
++    let mut high=unsafe{*up};
++    let retval=high.wrapping_shl(sh2);
++    let mut low=high;
++    let mut i:c_int=1;
++    while i<usize_ {
++        high=unsafe{*up.add(i as usize)};
++        unsafe{*wp.add((i-1) as usize)=(low>>sh1)|(high.wrapping_shl(sh2))};
++        low=high;i+=1;
++    }
++    unsafe{*wp.add((usize_-1) as usize)=low>>sh1};
++    retval
++}
++#[kunit_tests(mpihelp_rshift_rust)]
++mod tests{use super::*;#[test]
++fn shifts_and_returns_low_bits(){let mut a=[6usize,2,2];let mut o=[0usize;3];let r=unsafe{mpihelp_rshift(o.as_mut_ptr(),a.as_mut_ptr(),3,1)};assert_eq!(r,0);assert_eq!(o,[3,1,1]);}}
+--- a/lib/crypto/mpi/generic_mpih-mul2.c
++++ /dev/null
+@@ -1,47 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/* mpihelp-mul_2.c  -  MPI helper functions
+- * Copyright (C) 1994, 1996, 1997, 1998, 2001 Free Software Foundation, Inc.
+- *
+- * This file is part of GnuPG.
+- *
+- * Note: This code is heavily based on the GNU MP Library.
+- *	 Actually it's the same code with only minor changes in the
+- *	 way the data is stored; this is to support the abstraction
+- *	 of an optional secure memory allocation which may be used
+- *	 to avoid revealing of sensitive data due to paging etc.
+- *	 The GNU MP Library itself is published under the LGPL;
+- *	 however I decided to publish this code under the plain GPL.
+- */
+-
+-#include "mpi-internal.h"
+-#include "longlong.h"
+-
+-mpi_limb_t
+-mpihelp_addmul_1(mpi_ptr_t res_ptr, mpi_ptr_t s1_ptr,
+-		 mpi_size_t s1_size, mpi_limb_t s2_limb)
+-{
+-	mpi_limb_t cy_limb;
+-	mpi_size_t j;
+-	mpi_limb_t prod_high, prod_low;
+-	mpi_limb_t x;
+-
+-	/* The loop counter and index J goes from -SIZE to -1.  This way
+-	 * the loop becomes faster.  */
+-	j = -s1_size;
+-	res_ptr -= j;
+-	s1_ptr -= j;
+-
+-	cy_limb = 0;
+-	do {
+-		umul_ppmm(prod_high, prod_low, s1_ptr[j], s2_limb);
+-
+-		prod_low += cy_limb;
+-		cy_limb = (prod_low < cy_limb ? 1 : 0) + prod_high;
+-
+-		x = res_ptr[j];
+-		prod_low = x + prod_low;
+-		cy_limb += prod_low < x ? 1 : 0;
+-		res_ptr[j] = prod_low;
+-	} while (++j);
+-	return cy_limb;
+-}
+--- /dev/null
++++ b/lib/crypto/mpi/generic_mpih-mul2_rust.rs
+@@ -0,0 +1,29 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! Strict pure-Rust migration of `lib/crypto/mpi/generic_mpih-mul2.c`.
++use kernel::prelude::*;
++use kernel::ffi::{c_int,c_ulong};
++
++/// Multiply-and-add one limb across a vector, returning the final carry.
++/// # Safety
++/// `res_ptr` must be writable and `s1_ptr` readable for `s1_size` positive limbs.
++#[no_mangle]
++pub unsafe extern "C" fn mpihelp_addmul_1(res_ptr: *mut c_ulong, s1_ptr: *mut c_ulong, s1_size: c_int, s2_limb: c_ulong) -> c_ulong {
++    let mut cy=0 as c_ulong;let mut i=0usize;
++    loop{
++        unsafe{
++            let product=(*s1_ptr.add(i) as u128)*(s2_limb as u128);
++            let high=(product>>c_ulong::BITS) as c_ulong;
++            let mut low=(product as c_ulong).wrapping_add(cy);
++            cy=(low<cy)as c_ulong;cy=cy.wrapping_add(high);
++            let x=*res_ptr.add(i);
++            low=x.wrapping_add(low);
++            cy=cy.wrapping_add((low<x)as c_ulong);
++            *res_ptr.add(i)=low;
++        }
++        i+=1;if i>=s1_size as usize{break}
++    }
++    cy
++}
++#[kunit_tests(mpihelp_mul2_rust)]
++mod tests{use super::*;#[test]
++fn addmul_accumulates_and_carries(){let a=[2usize,1];let mut r=[10usize,10];let c=unsafe{mpihelp_addmul_1(r.as_mut_ptr(),a.as_ptr() as *mut usize,2,2)};assert_eq!(r,[14,12]);assert_eq!(c,0);}}
+--- a/lib/crypto/mpi/generic_mpih-mul3.c
++++ /dev/null
+@@ -1,48 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/* mpihelp-mul_3.c  -  MPI helper functions
+- * Copyright (C) 1994, 1996, 1997, 1998, 2001 Free Software Foundation, Inc.
+- *
+- * This file is part of GnuPG.
+- *
+- * Note: This code is heavily based on the GNU MP Library.
+- *	 Actually it's the same code with only minor changes in the
+- *	 way the data is stored; this is to support the abstraction
+- *	 of an optional secure memory allocation which may be used
+- *	 to avoid revealing of sensitive data due to paging etc.
+- *	 The GNU MP Library itself is published under the LGPL;
+- *	 however I decided to publish this code under the plain GPL.
+- */
+-
+-#include "mpi-internal.h"
+-#include "longlong.h"
+-
+-mpi_limb_t
+-mpihelp_submul_1(mpi_ptr_t res_ptr, mpi_ptr_t s1_ptr,
+-		 mpi_size_t s1_size, mpi_limb_t s2_limb)
+-{
+-	mpi_limb_t cy_limb;
+-	mpi_size_t j;
+-	mpi_limb_t prod_high, prod_low;
+-	mpi_limb_t x;
+-
+-	/* The loop counter and index J goes from -SIZE to -1.  This way
+-	 * the loop becomes faster.  */
+-	j = -s1_size;
+-	res_ptr -= j;
+-	s1_ptr -= j;
+-
+-	cy_limb = 0;
+-	do {
+-		umul_ppmm(prod_high, prod_low, s1_ptr[j], s2_limb);
+-
+-		prod_low += cy_limb;
+-		cy_limb = (prod_low < cy_limb ? 1 : 0) + prod_high;
+-
+-		x = res_ptr[j];
+-		prod_low = x - prod_low;
+-		cy_limb += prod_low > x ? 1 : 0;
+-		res_ptr[j] = prod_low;
+-	} while (++j);
+-
+-	return cy_limb;
+-}
+--- /dev/null
++++ b/lib/crypto/mpi/generic_mpih-mul3_rust.rs
+@@ -0,0 +1,29 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! Strict pure-Rust migration of `lib/crypto/mpi/generic_mpih-mul3.c`.
++use kernel::prelude::*;
++use kernel::ffi::{c_int,c_ulong};
++
++/// Multiply-and-subtract one limb across a vector, returning the final borrow/carry.
++/// # Safety
++/// `res_ptr` must be writable and `s1_ptr` readable for `s1_size` positive limbs.
++#[no_mangle]
++pub unsafe extern "C" fn mpihelp_submul_1(res_ptr: *mut c_ulong, s1_ptr: *mut c_ulong, s1_size: c_int, s2_limb: c_ulong) -> c_ulong {
++    let mut cy=0 as c_ulong;let mut i=0usize;
++    loop{
++        unsafe{
++            let product=(*s1_ptr.add(i) as u128)*(s2_limb as u128);
++            let high=(product>>c_ulong::BITS) as c_ulong;
++            let mut low=(product as c_ulong).wrapping_add(cy);
++            cy=(low<cy)as c_ulong;cy=cy.wrapping_add(high);
++            let x=*res_ptr.add(i);
++            low=x.wrapping_sub(low);
++            cy=cy.wrapping_add((low>x)as c_ulong);
++            *res_ptr.add(i)=low;
++        }
++        i+=1;if i>=s1_size as usize{break}
++    }
++    cy
++}
++#[kunit_tests(mpihelp_mul3_rust)]
++mod tests{use super::*;#[test]
++fn submul_accumulates_borrows(){let a=[2usize,1];let mut r=[10usize,10];let c=unsafe{mpihelp_submul_1(r.as_mut_ptr(),a.as_ptr() as *mut usize,2,2)};assert_eq!(r,[6,8]);assert_eq!(c,0);}}
