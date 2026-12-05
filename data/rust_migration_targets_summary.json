@@ -1,6 +1,6 @@
 {
   "baseline": "Linux 7.3.7 pinned tarball sha256 c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d",
-  "generated_at": "2026-12-05T20:47:59Z",
+  "generated_at": "2026-12-05T21:11:31Z",
   "kind_counts": {
     "assembly": 1359,
     "build_or_tooling": 6820,
@@ -13,12 +13,12 @@
   "machine_readable_inventory": "data/rust_migration_targets.jsonl.gz",
   "status_counts": {
     "NOT_APPLICABLE": 30153,
-    "NOT_STARTED": 65825,
-    "VERIFIED": 115
+    "NOT_STARTED": 65823,
+    "VERIFIED": 117
   },
   "target_namespace": "kernel-rust/<upstream-path>.rs for C/header/assembly sources; kernel-rust/<upstream-path> for files already in Rust",
   "total_upstream_files_indexed": 96093,
-  "verified_migration_count": 115,
+  "verified_migration_count": 117,
   "verified_migrations": [
     "include/linux/bsearch.h",
     "lib/argv_split.c",
@@ -48,6 +48,7 @@
     "lib/crypto/arc4.c",
     "lib/crypto/chacha-block-generic.c",
     "lib/crypto/chacha.c",
+    "lib/crypto/hash_info.c",
     "lib/crypto/memneq.c",
     "lib/crypto/mpi/generic_mpih-add1.c",
     "lib/crypto/mpi/generic_mpih-lshift.c",
@@ -60,6 +61,7 @@
     "lib/crypto/mpi/mpi-mod.c",
     "lib/crypto/mpi/mpih-cmp.c",
     "lib/crypto/nh.c",
+    "lib/crypto/sm3.c",
     "lib/crypto/utils.c",
     "lib/ctype.c",
     "lib/debug_locks.c",

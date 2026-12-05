@@ -18,13 +18,13 @@
 
 | Artifact | SHA256 |
 | --- | --- |
-| `kernel-rust/lib/crypto/utils.c.rs` | `7de956cc9a4b44c5f51caf03c727cd0c3fb063c25de76aa24e09ee0c9817a1a4` |
-| tested `lib/crypto/utils_rust.rs` (byte-identical) | `7de956cc9a4b44c5f51caf03c727cd0c3fb063c25de76aa24e09ee0c9817a1a4` |
+| `kernel-rust/lib/crypto/utils.c.rs` | `74134672e6b3f59893a70fdf35cdff7e133400b6817d5a87cfe2d6ce26945cab` |
+| tested `lib/crypto/utils_rust.rs` (byte-identical) | `74134672e6b3f59893a70fdf35cdff7e133400b6817d5a87cfe2d6ce26945cab` |
 | `kernel-rust/lib/crypto/memneq.c.rs` | `15be4ebfdff1eafc3b23225f088ab9a340f61d1e9786b2dd5097024528f8d999` |
 | tested `lib/crypto/memneq_rust.rs` (byte-identical) | `15be4ebfdff1eafc3b23225f088ab9a340f61d1e9786b2dd5097024528f8d999` |
-| `kernel-rust/lib/crypto/chacha.c.rs` | `70395216378f938aa21e111229c7f52a6dea22ab251022e7dd26b1cd27922ae6` |
-| tested `lib/crypto/chacha_rust.rs` (byte-identical) | `70395216378f938aa21e111229c7f52a6dea22ab251022e7dd26b1cd27922ae6` |
-| `kernel-integration/linux-7.3.7/0111-crypto-utils-memneq-chacha-rust.patch` | `9cbe7121fe5f3af3466fe55fb445de694e8d7e8874931cfde9a22060a3d875bc` |
+| `kernel-rust/lib/crypto/chacha.c.rs` | `78b58169721d8dac3a9e11fa5a3d7f13a9258bdef58eff747294781f0998d82c` |
+| tested `lib/crypto/chacha_rust.rs` (byte-identical) | `78b58169721d8dac3a9e11fa5a3d7f13a9258bdef58eff747294781f0998d82c` |
+| `kernel-integration/linux-7.3.7/0111-crypto-utils-memneq-chacha-rust.patch` | `6c387b1093573ee99ca52bb00d8c5f8209891bc4f6a22e3841d989e69314b7fa` |
 
 `reconstruction.diff` is zero bytes.
 
@@ -75,8 +75,21 @@ INITRAMFS_TESTS_COMPLETE
 
 ## Independent audit
 
-- Tinsel/OpenRouter adversarial audit pending for these three files; findings will be appended
-  under `audit/`. Constant-time properties have not been timing-tested.
+Tinsel/OpenRouter audits are in `audit/`. Findings and dispositions:
+
+- memneq: no concrete defect. Residual risks accepted: binary-level constant-time and
+  timing are unverified; export flavour was confirmed by the ksymtab check.
+- crypto utils: the audit saw the production-code slice without the trailing `module!`, so
+  its "metadata missing" blocker does not apply to the full file (the committed file has the
+  composite `libcryptoutils` metadata). Its actionable MAJOR was dead helper functions in
+  strict-alignment/32-bit configs: the read/write helpers are now cfg-gated to the configs
+  that use them. The non-efficient path intentionally uses unaligned Rust accesses (safe,
+  functionally equivalent, no aligned-cast performance claim).
+- chacha wrapper: arch acceleration is documented as unavailable (generic path required);
+  the composite `libchacha` module metadata no-op init is retained to preserve the upstream
+  description/license. The actionable MINOR was the stream buffer alignment: it is now an
+  `#[repr(align(8))]` wrapper matching the C `__aligned(sizeof(long))` guarantee.
+- Constant-time properties have not been timing-tested.
 
 ## Not claimed
 

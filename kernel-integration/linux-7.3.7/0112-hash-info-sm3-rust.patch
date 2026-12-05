@@ -1,0 +1,1367 @@
+--- a/lib/crypto/Makefile
++++ b/lib/crypto/Makefile
+@@ -363,7 +363,7 @@
+ ################################################################################
+ 
+ obj-$(CONFIG_CRYPTO_LIB_SM3) += libsm3.o
+-libsm3-y := sm3.o
++libsm3-y := sm3_rust.o
+ ifeq ($(CONFIG_CRYPTO_LIB_SM3_ARCH),y)
+ CFLAGS_sm3.o += -I$(src)/$(SRCARCH)
+ libsm3-$(CONFIG_ARM64) += arm64/sm3-ce-core.o \
+--- a/lib/crypto/hash_info.c
++++ /dev/null
+@@ -1,63 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/*
+- * Hash Info: Hash algorithms information
+- *
+- * Copyright (c) 2013 Dmitry Kasatkin <d.kasatkin@samsung.com>
+- */
+-
+-#include <linux/export.h>
+-#include <crypto/hash_info.h>
+-
+-const char *const hash_algo_name[HASH_ALGO__LAST] = {
+-	[HASH_ALGO_MD4]		= "md4",
+-	[HASH_ALGO_MD5]		= "md5",
+-	[HASH_ALGO_SHA1]	= "sha1",
+-	[HASH_ALGO_RIPE_MD_160]	= "rmd160",
+-	[HASH_ALGO_SHA256]	= "sha256",
+-	[HASH_ALGO_SHA384]	= "sha384",
+-	[HASH_ALGO_SHA512]	= "sha512",
+-	[HASH_ALGO_SHA224]	= "sha224",
+-	[HASH_ALGO_RIPE_MD_128]	= "rmd128",
+-	[HASH_ALGO_RIPE_MD_256]	= "rmd256",
+-	[HASH_ALGO_RIPE_MD_320]	= "rmd320",
+-	[HASH_ALGO_WP_256]	= "wp256",
+-	[HASH_ALGO_WP_384]	= "wp384",
+-	[HASH_ALGO_WP_512]	= "wp512",
+-	[HASH_ALGO_TGR_128]	= "tgr128",
+-	[HASH_ALGO_TGR_160]	= "tgr160",
+-	[HASH_ALGO_TGR_192]	= "tgr192",
+-	[HASH_ALGO_SM3_256]	= "sm3",
+-	[HASH_ALGO_STREEBOG_256] = "streebog256",
+-	[HASH_ALGO_STREEBOG_512] = "streebog512",
+-	[HASH_ALGO_SHA3_256]    = "sha3-256",
+-	[HASH_ALGO_SHA3_384]    = "sha3-384",
+-	[HASH_ALGO_SHA3_512]    = "sha3-512",
+-};
+-EXPORT_SYMBOL_GPL(hash_algo_name);
+-
+-const int hash_digest_size[HASH_ALGO__LAST] = {
+-	[HASH_ALGO_MD4]		= MD5_DIGEST_SIZE,
+-	[HASH_ALGO_MD5]		= MD5_DIGEST_SIZE,
+-	[HASH_ALGO_SHA1]	= SHA1_DIGEST_SIZE,
+-	[HASH_ALGO_RIPE_MD_160]	= RMD160_DIGEST_SIZE,
+-	[HASH_ALGO_SHA256]	= SHA256_DIGEST_SIZE,
+-	[HASH_ALGO_SHA384]	= SHA384_DIGEST_SIZE,
+-	[HASH_ALGO_SHA512]	= SHA512_DIGEST_SIZE,
+-	[HASH_ALGO_SHA224]	= SHA224_DIGEST_SIZE,
+-	[HASH_ALGO_RIPE_MD_128]	= RMD128_DIGEST_SIZE,
+-	[HASH_ALGO_RIPE_MD_256]	= RMD256_DIGEST_SIZE,
+-	[HASH_ALGO_RIPE_MD_320]	= RMD320_DIGEST_SIZE,
+-	[HASH_ALGO_WP_256]	= WP256_DIGEST_SIZE,
+-	[HASH_ALGO_WP_384]	= WP384_DIGEST_SIZE,
+-	[HASH_ALGO_WP_512]	= WP512_DIGEST_SIZE,
+-	[HASH_ALGO_TGR_128]	= TGR128_DIGEST_SIZE,
+-	[HASH_ALGO_TGR_160]	= TGR160_DIGEST_SIZE,
+-	[HASH_ALGO_TGR_192]	= TGR192_DIGEST_SIZE,
+-	[HASH_ALGO_SM3_256]	= SM3256_DIGEST_SIZE,
+-	[HASH_ALGO_STREEBOG_256] = STREEBOG256_DIGEST_SIZE,
+-	[HASH_ALGO_STREEBOG_512] = STREEBOG512_DIGEST_SIZE,
+-	[HASH_ALGO_SHA3_256]    = SHA3_256_DIGEST_SIZE,
+-	[HASH_ALGO_SHA3_384]    = SHA3_384_DIGEST_SIZE,
+-	[HASH_ALGO_SHA3_512]    = SHA3_512_DIGEST_SIZE,
+-};
+-EXPORT_SYMBOL_GPL(hash_digest_size);
+--- /dev/null
++++ b/lib/crypto/hash_info_rust.rs
+@@ -0,0 +1,286 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ * Hash Info: Hash algorithms information
++ *
++ * Copyright (c) 2013 Dmitry Kasatkin <d.kasatkin@samsung.com>
++ * Copyright (c) 2026 Rust migration
++ */
++
++//! Hash algorithm names and digest-size tables.
++
++use core::ffi::{c_char, c_int};
++
++use kernel::prelude::*;
++
++// Digest size constants (mirrors include/crypto/hash_info.h and crypto headers).
++const MD5_DIGEST_SIZE: c_int = 16;
++const SHA1_DIGEST_SIZE: c_int = 20;
++const RMD128_DIGEST_SIZE: c_int = 16;
++const RMD160_DIGEST_SIZE: c_int = 20;
++const RMD256_DIGEST_SIZE: c_int = 32;
++const RMD320_DIGEST_SIZE: c_int = 40;
++const SHA224_DIGEST_SIZE: c_int = 28;
++const SHA256_DIGEST_SIZE: c_int = 32;
++const SHA384_DIGEST_SIZE: c_int = 48;
++const SHA512_DIGEST_SIZE: c_int = 64;
++const WP256_DIGEST_SIZE: c_int = 32;
++const WP384_DIGEST_SIZE: c_int = 48;
++const WP512_DIGEST_SIZE: c_int = 64;
++const TGR128_DIGEST_SIZE: c_int = 16;
++const TGR160_DIGEST_SIZE: c_int = 20;
++const TGR192_DIGEST_SIZE: c_int = 24;
++const SM3256_DIGEST_SIZE: c_int = 32;
++const STREEBOG256_DIGEST_SIZE: c_int = 32;
++const STREEBOG512_DIGEST_SIZE: c_int = 64;
++const SHA3_256_DIGEST_SIZE: c_int = 32;
++const SHA3_384_DIGEST_SIZE: c_int = 48;
++const SHA3_512_DIGEST_SIZE: c_int = 64;
++
++// Hash algorithm indices (mirrors uapi/linux/hash_info.h values used by this file).
++const HASH_ALGO_MD4: usize = 0;
++const HASH_ALGO_MD5: usize = 1;
++const HASH_ALGO_SHA1: usize = 2;
++const HASH_ALGO_RIPE_MD_160: usize = 3;
++const HASH_ALGO_SHA256: usize = 4;
++const HASH_ALGO_SHA384: usize = 5;
++const HASH_ALGO_SHA512: usize = 6;
++const HASH_ALGO_SHA224: usize = 7;
++const HASH_ALGO_RIPE_MD_128: usize = 8;
++const HASH_ALGO_RIPE_MD_256: usize = 9;
++const HASH_ALGO_RIPE_MD_320: usize = 10;
++const HASH_ALGO_WP_256: usize = 11;
++const HASH_ALGO_WP_384: usize = 12;
++const HASH_ALGO_WP_512: usize = 13;
++const HASH_ALGO_TGR_128: usize = 14;
++const HASH_ALGO_TGR_160: usize = 15;
++const HASH_ALGO_TGR_192: usize = 16;
++const HASH_ALGO_SM3_256: usize = 17;
++const HASH_ALGO_STREEBOG_256: usize = 18;
++const HASH_ALGO_STREEBOG_512: usize = 19;
++const HASH_ALGO_SHA3_256: usize = 20;
++const HASH_ALGO_SHA3_384: usize = 21;
++const HASH_ALGO_SHA3_512: usize = 22;
++// Verified against uapi/linux/hash_info.h layout used here: indices 0..22 with
++// HASH_ALGO__LAST == 23 (MD4 through SHA3-512).
++const HASH_ALGO__LAST: usize = 23;
++
++/// Transparent wrapper allowing a static array of C string pointers.
++#[repr(transparent)]
++pub struct HashAlgoNameTable {
++    /// The NUL-terminated algorithm names, indexed by HASH_ALGO_*.
++    pub entries: [*const c_char; HASH_ALGO__LAST],
++}
++
++// SAFETY: every entry points to a `'static` C string literal; the table is never mutated.
++unsafe impl Sync for HashAlgoNameTable {}
++
++/// Hash algorithm name table.
++///
++/// Preserves exact names and exact indexed positions as in `lib/crypto/hash_info.c`.
++/// This is a GPL-exported symbol in C (`EXPORT_SYMBOL_GPL(hash_algo_name)`).
++#[no_mangle]
++pub static hash_algo_name: HashAlgoNameTable = HashAlgoNameTable { entries: [
++    c"md4".as_ptr(),
++    c"md5".as_ptr(),
++    c"sha1".as_ptr(),
++    c"rmd160".as_ptr(),
++    c"sha256".as_ptr(),
++    c"sha384".as_ptr(),
++    c"sha512".as_ptr(),
++    c"sha224".as_ptr(),
++    c"rmd128".as_ptr(),
++    c"rmd256".as_ptr(),
++    c"rmd320".as_ptr(),
++    c"wp256".as_ptr(),
++    c"wp384".as_ptr(),
++    c"wp512".as_ptr(),
++    c"tgr128".as_ptr(),
++    c"tgr160".as_ptr(),
++    c"tgr192".as_ptr(),
++    c"sm3".as_ptr(),
++    c"streebog256".as_ptr(),
++    c"streebog512".as_ptr(),
++    c"sha3-256".as_ptr(),
++    c"sha3-384".as_ptr(),
++    c"sha3-512".as_ptr(),
++] };
++
++kernel::export_c_symbol_gpl!(hash_algo_name);
++
++/// Hash algorithm digest size table (in bytes).
++///
++/// Preserves exact values and exact indexed positions as in `lib/crypto/hash_info.c`.
++/// This is a GPL-exported symbol in C (`EXPORT_SYMBOL_GPL(hash_digest_size)`).
++#[no_mangle]
++pub static hash_digest_size: [c_int; HASH_ALGO__LAST] = [
++    MD5_DIGEST_SIZE,    // md4
++    MD5_DIGEST_SIZE,    // md5
++    SHA1_DIGEST_SIZE,
++    RMD160_DIGEST_SIZE,
++    SHA256_DIGEST_SIZE,
++    SHA384_DIGEST_SIZE,
++    SHA512_DIGEST_SIZE,
++    SHA224_DIGEST_SIZE,
++    RMD128_DIGEST_SIZE,
++    RMD256_DIGEST_SIZE,
++    RMD320_DIGEST_SIZE,
++    WP256_DIGEST_SIZE,
++    WP384_DIGEST_SIZE,
++    WP512_DIGEST_SIZE,
++    TGR128_DIGEST_SIZE,
++    TGR160_DIGEST_SIZE,
++    TGR192_DIGEST_SIZE,
++    SM3256_DIGEST_SIZE,
++    STREEBOG256_DIGEST_SIZE,
++    STREEBOG512_DIGEST_SIZE,
++    SHA3_256_DIGEST_SIZE,
++    SHA3_384_DIGEST_SIZE,
++    SHA3_512_DIGEST_SIZE,
++];
++
++kernel::export_c_symbol_gpl!(hash_digest_size);
++
++#[kunit_tests(hash_info_rust)]
++mod tests {
++    use super::*;
++    use core::ffi::CStr;
++
++    #[test]
++    fn test_hash_algo_name_all_entries() {
++        unsafe {
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_MD4]).to_bytes(),
++                b"md4"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_MD5]).to_bytes(),
++                b"md5"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_SHA1]).to_bytes(),
++                b"sha1"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_RIPE_MD_160]).to_bytes(),
++                b"rmd160"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_SHA256]).to_bytes(),
++                b"sha256"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_SHA384]).to_bytes(),
++                b"sha384"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_SHA512]).to_bytes(),
++                b"sha512"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_SHA224]).to_bytes(),
++                b"sha224"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_RIPE_MD_128]).to_bytes(),
++                b"rmd128"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_RIPE_MD_256]).to_bytes(),
++                b"rmd256"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_RIPE_MD_320]).to_bytes(),
++                b"rmd320"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_WP_256]).to_bytes(),
++                b"wp256"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_WP_384]).to_bytes(),
++                b"wp384"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_WP_512]).to_bytes(),
++                b"wp512"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_TGR_128]).to_bytes(),
++                b"tgr128"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_TGR_160]).to_bytes(),
++                b"tgr160"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_TGR_192]).to_bytes(),
++                b"tgr192"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_SM3_256]).to_bytes(),
++                b"sm3"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_STREEBOG_256]).to_bytes(),
++                b"streebog256"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_STREEBOG_512]).to_bytes(),
++                b"streebog512"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_SHA3_256]).to_bytes(),
++                b"sha3-256"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_SHA3_384]).to_bytes(),
++                b"sha3-384"
++            );
++            assert_eq!(
++                CStr::from_ptr(hash_algo_name.entries[HASH_ALGO_SHA3_512]).to_bytes(),
++                b"sha3-512"
++            );
++        }
++    }
++
++    #[test]
++    fn test_hash_digest_size_all_entries() {
++        assert_eq!(hash_digest_size[HASH_ALGO_MD4], MD5_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_MD5], MD5_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_SHA1], SHA1_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_RIPE_MD_160], RMD160_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_SHA256], SHA256_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_SHA384], SHA384_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_SHA512], SHA512_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_SHA224], SHA224_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_RIPE_MD_128], RMD128_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_RIPE_MD_256], RMD256_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_RIPE_MD_320], RMD320_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_WP_256], WP256_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_WP_384], WP384_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_WP_512], WP512_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_TGR_128], TGR128_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_TGR_160], TGR160_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_TGR_192], TGR192_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_SM3_256], SM3256_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_STREEBOG_256], STREEBOG256_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_STREEBOG_512], STREEBOG512_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_SHA3_256], SHA3_256_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_SHA3_384], SHA3_384_DIGEST_SIZE);
++        assert_eq!(hash_digest_size[HASH_ALGO_SHA3_512], SHA3_512_DIGEST_SIZE);
++    }
++
++    #[test]
++    fn test_hash_tables_boundary_indices() {
++        unsafe {
++            assert_eq!(CStr::from_ptr(hash_algo_name.entries[0]).to_bytes(), b"md4");
++        }
++        assert_eq!(hash_digest_size[0], MD5_DIGEST_SIZE);
++
++        let last = HASH_ALGO__LAST - 1;
++        unsafe {
++            assert_eq!(CStr::from_ptr(hash_algo_name.entries[last]).to_bytes(), b"sha3-512");
++        }
++        assert_eq!(hash_digest_size[last], SHA3_512_DIGEST_SIZE);
++    }
++}
+--- a/lib/crypto/sm3.c
++++ /dev/null
+@@ -1,290 +0,0 @@
+-/* SPDX-License-Identifier: GPL-2.0-only */
+-/*
+- * SM3 secure hash, as specified by OSCCA GM/T 0004-2012 SM3 and described
+- * at https://datatracker.ietf.org/doc/html/draft-sca-cfrg-sm3-02
+- *
+- * Copyright (C) 2017 ARM Limited or its affiliates.
+- * Copyright (C) 2017 Gilad Ben-Yossef <gilad@benyossef.com>
+- * Copyright (C) 2021 Tianjia Zhang <tianjia.zhang@linux.alibaba.com>
+- */
+-
+-#include <crypto/sm3.h>
+-#include <linux/export.h>
+-#include <linux/kernel.h>
+-#include <linux/module.h>
+-#include <linux/string.h>
+-#include <linux/unaligned.h>
+-
+-static const struct sm3_block_state sm3_iv = {
+-	.h = {
+-		SM3_IVA, SM3_IVB, SM3_IVC, SM3_IVD,
+-		SM3_IVE, SM3_IVF, SM3_IVG, SM3_IVH,
+-	},
+-};
+-
+-static const u32 ____cacheline_aligned K[64] = {
+-	0x79cc4519, 0xf3988a32, 0xe7311465, 0xce6228cb,
+-	0x9cc45197, 0x3988a32f, 0x7311465e, 0xe6228cbc,
+-	0xcc451979, 0x988a32f3, 0x311465e7, 0x6228cbce,
+-	0xc451979c, 0x88a32f39, 0x11465e73, 0x228cbce6,
+-	0x9d8a7a87, 0x3b14f50f, 0x7629ea1e, 0xec53d43c,
+-	0xd8a7a879, 0xb14f50f3, 0x629ea1e7, 0xc53d43ce,
+-	0x8a7a879d, 0x14f50f3b, 0x29ea1e76, 0x53d43cec,
+-	0xa7a879d8, 0x4f50f3b1, 0x9ea1e762, 0x3d43cec5,
+-	0x7a879d8a, 0xf50f3b14, 0xea1e7629, 0xd43cec53,
+-	0xa879d8a7, 0x50f3b14f, 0xa1e7629e, 0x43cec53d,
+-	0x879d8a7a, 0x0f3b14f5, 0x1e7629ea, 0x3cec53d4,
+-	0x79d8a7a8, 0xf3b14f50, 0xe7629ea1, 0xcec53d43,
+-	0x9d8a7a87, 0x3b14f50f, 0x7629ea1e, 0xec53d43c,
+-	0xd8a7a879, 0xb14f50f3, 0x629ea1e7, 0xc53d43ce,
+-	0x8a7a879d, 0x14f50f3b, 0x29ea1e76, 0x53d43cec,
+-	0xa7a879d8, 0x4f50f3b1, 0x9ea1e762, 0x3d43cec5
+-};
+-
+-/*
+- * Transform the message X which consists of 16 32-bit-words. See
+- * GM/T 004-2012 for details.
+- */
+-#define R(i, a, b, c, d, e, f, g, h, t, w1, w2)			\
+-	do {							\
+-		ss1 = rol32((rol32((a), 12) + (e) + (t)), 7);	\
+-		ss2 = ss1 ^ rol32((a), 12);			\
+-		d += FF ## i(a, b, c) + ss2 + ((w1) ^ (w2));	\
+-		h += GG ## i(e, f, g) + ss1 + (w1);		\
+-		b = rol32((b), 9);				\
+-		f = rol32((f), 19);				\
+-		h = P0((h));					\
+-	} while (0)
+-
+-#define R1(a, b, c, d, e, f, g, h, t, w1, w2) \
+-	R(1, a, b, c, d, e, f, g, h, t, w1, w2)
+-#define R2(a, b, c, d, e, f, g, h, t, w1, w2) \
+-	R(2, a, b, c, d, e, f, g, h, t, w1, w2)
+-
+-#define FF1(x, y, z)  (x ^ y ^ z)
+-#define FF2(x, y, z)  ((x & y) | (x & z) | (y & z))
+-
+-#define GG1(x, y, z)  FF1(x, y, z)
+-#define GG2(x, y, z)  ((x & y) | (~x & z))
+-
+-/* Message expansion */
+-#define P0(x) ((x) ^ rol32((x), 9) ^ rol32((x), 17))
+-#define P1(x) ((x) ^ rol32((x), 15) ^ rol32((x), 23))
+-#define I(i)  (W[i] = get_unaligned_be32(data + i * 4))
+-#define W1(i) (W[i & 0x0f])
+-#define W2(i) (W[i & 0x0f] =				\
+-		P1(W[i & 0x0f]				\
+-			^ W[(i-9) & 0x0f]		\
+-			^ rol32(W[(i-3) & 0x0f], 15))	\
+-		^ rol32(W[(i-13) & 0x0f], 7)		\
+-		^ W[(i-6) & 0x0f])
+-
+-static void sm3_block_generic(struct sm3_block_state *state,
+-			      const u8 data[SM3_BLOCK_SIZE], u32 W[16])
+-{
+-	u32 a, b, c, d, e, f, g, h, ss1, ss2;
+-
+-	a = state->h[0];
+-	b = state->h[1];
+-	c = state->h[2];
+-	d = state->h[3];
+-	e = state->h[4];
+-	f = state->h[5];
+-	g = state->h[6];
+-	h = state->h[7];
+-
+-	R1(a, b, c, d, e, f, g, h, K[0], I(0), I(4));
+-	R1(d, a, b, c, h, e, f, g, K[1], I(1), I(5));
+-	R1(c, d, a, b, g, h, e, f, K[2], I(2), I(6));
+-	R1(b, c, d, a, f, g, h, e, K[3], I(3), I(7));
+-	R1(a, b, c, d, e, f, g, h, K[4], W1(4), I(8));
+-	R1(d, a, b, c, h, e, f, g, K[5], W1(5), I(9));
+-	R1(c, d, a, b, g, h, e, f, K[6], W1(6), I(10));
+-	R1(b, c, d, a, f, g, h, e, K[7], W1(7), I(11));
+-	R1(a, b, c, d, e, f, g, h, K[8], W1(8), I(12));
+-	R1(d, a, b, c, h, e, f, g, K[9], W1(9), I(13));
+-	R1(c, d, a, b, g, h, e, f, K[10], W1(10), I(14));
+-	R1(b, c, d, a, f, g, h, e, K[11], W1(11), I(15));
+-	R1(a, b, c, d, e, f, g, h, K[12], W1(12), W2(16));
+-	R1(d, a, b, c, h, e, f, g, K[13], W1(13), W2(17));
+-	R1(c, d, a, b, g, h, e, f, K[14], W1(14), W2(18));
+-	R1(b, c, d, a, f, g, h, e, K[15], W1(15), W2(19));
+-
+-	R2(a, b, c, d, e, f, g, h, K[16], W1(16), W2(20));
+-	R2(d, a, b, c, h, e, f, g, K[17], W1(17), W2(21));
+-	R2(c, d, a, b, g, h, e, f, K[18], W1(18), W2(22));
+-	R2(b, c, d, a, f, g, h, e, K[19], W1(19), W2(23));
+-	R2(a, b, c, d, e, f, g, h, K[20], W1(20), W2(24));
+-	R2(d, a, b, c, h, e, f, g, K[21], W1(21), W2(25));
+-	R2(c, d, a, b, g, h, e, f, K[22], W1(22), W2(26));
+-	R2(b, c, d, a, f, g, h, e, K[23], W1(23), W2(27));
+-	R2(a, b, c, d, e, f, g, h, K[24], W1(24), W2(28));
+-	R2(d, a, b, c, h, e, f, g, K[25], W1(25), W2(29));
+-	R2(c, d, a, b, g, h, e, f, K[26], W1(26), W2(30));
+-	R2(b, c, d, a, f, g, h, e, K[27], W1(27), W2(31));
+-	R2(a, b, c, d, e, f, g, h, K[28], W1(28), W2(32));
+-	R2(d, a, b, c, h, e, f, g, K[29], W1(29), W2(33));
+-	R2(c, d, a, b, g, h, e, f, K[30], W1(30), W2(34));
+-	R2(b, c, d, a, f, g, h, e, K[31], W1(31), W2(35));
+-
+-	R2(a, b, c, d, e, f, g, h, K[32], W1(32), W2(36));
+-	R2(d, a, b, c, h, e, f, g, K[33], W1(33), W2(37));
+-	R2(c, d, a, b, g, h, e, f, K[34], W1(34), W2(38));
+-	R2(b, c, d, a, f, g, h, e, K[35], W1(35), W2(39));
+-	R2(a, b, c, d, e, f, g, h, K[36], W1(36), W2(40));
+-	R2(d, a, b, c, h, e, f, g, K[37], W1(37), W2(41));
+-	R2(c, d, a, b, g, h, e, f, K[38], W1(38), W2(42));
+-	R2(b, c, d, a, f, g, h, e, K[39], W1(39), W2(43));
+-	R2(a, b, c, d, e, f, g, h, K[40], W1(40), W2(44));
+-	R2(d, a, b, c, h, e, f, g, K[41], W1(41), W2(45));
+-	R2(c, d, a, b, g, h, e, f, K[42], W1(42), W2(46));
+-	R2(b, c, d, a, f, g, h, e, K[43], W1(43), W2(47));
+-	R2(a, b, c, d, e, f, g, h, K[44], W1(44), W2(48));
+-	R2(d, a, b, c, h, e, f, g, K[45], W1(45), W2(49));
+-	R2(c, d, a, b, g, h, e, f, K[46], W1(46), W2(50));
+-	R2(b, c, d, a, f, g, h, e, K[47], W1(47), W2(51));
+-
+-	R2(a, b, c, d, e, f, g, h, K[48], W1(48), W2(52));
+-	R2(d, a, b, c, h, e, f, g, K[49], W1(49), W2(53));
+-	R2(c, d, a, b, g, h, e, f, K[50], W1(50), W2(54));
+-	R2(b, c, d, a, f, g, h, e, K[51], W1(51), W2(55));
+-	R2(a, b, c, d, e, f, g, h, K[52], W1(52), W2(56));
+-	R2(d, a, b, c, h, e, f, g, K[53], W1(53), W2(57));
+-	R2(c, d, a, b, g, h, e, f, K[54], W1(54), W2(58));
+-	R2(b, c, d, a, f, g, h, e, K[55], W1(55), W2(59));
+-	R2(a, b, c, d, e, f, g, h, K[56], W1(56), W2(60));
+-	R2(d, a, b, c, h, e, f, g, K[57], W1(57), W2(61));
+-	R2(c, d, a, b, g, h, e, f, K[58], W1(58), W2(62));
+-	R2(b, c, d, a, f, g, h, e, K[59], W1(59), W2(63));
+-	R2(a, b, c, d, e, f, g, h, K[60], W1(60), W2(64));
+-	R2(d, a, b, c, h, e, f, g, K[61], W1(61), W2(65));
+-	R2(c, d, a, b, g, h, e, f, K[62], W1(62), W2(66));
+-	R2(b, c, d, a, f, g, h, e, K[63], W1(63), W2(67));
+-
+-	state->h[0] ^= a;
+-	state->h[1] ^= b;
+-	state->h[2] ^= c;
+-	state->h[3] ^= d;
+-	state->h[4] ^= e;
+-	state->h[5] ^= f;
+-	state->h[6] ^= g;
+-	state->h[7] ^= h;
+-}
+-#undef R
+-#undef R1
+-#undef R2
+-#undef I
+-#undef W1
+-#undef W2
+-
+-static void __maybe_unused sm3_blocks_generic(struct sm3_block_state *state,
+-					      const u8 *data, size_t nblocks)
+-{
+-	u32 W[16];
+-
+-	do {
+-		sm3_block_generic(state, data, W);
+-		data += SM3_BLOCK_SIZE;
+-	} while (--nblocks);
+-
+-	memzero_explicit(W, sizeof(W));
+-}
+-
+-#ifdef CONFIG_CRYPTO_LIB_SM3_ARCH
+-#include "sm3.h" /* $(SRCARCH)/sm3.h */
+-#else
+-#define sm3_blocks sm3_blocks_generic
+-#endif
+-
+-void sm3_init(struct sm3_ctx *ctx)
+-{
+-	ctx->state = sm3_iv;
+-	ctx->bytecount = 0;
+-}
+-EXPORT_SYMBOL_GPL(sm3_init);
+-
+-void sm3_update(struct sm3_ctx *ctx, const u8 *data, size_t len)
+-{
+-	size_t partial = ctx->bytecount % SM3_BLOCK_SIZE;
+-
+-	ctx->bytecount += len;
+-
+-	if (partial + len >= SM3_BLOCK_SIZE) {
+-		size_t nblocks;
+-
+-		if (partial) {
+-			size_t l = SM3_BLOCK_SIZE - partial;
+-
+-			memcpy(&ctx->buf[partial], data, l);
+-			data += l;
+-			len -= l;
+-
+-			sm3_blocks(&ctx->state, ctx->buf, 1);
+-		}
+-
+-		nblocks = len / SM3_BLOCK_SIZE;
+-		len %= SM3_BLOCK_SIZE;
+-
+-		if (nblocks) {
+-			sm3_blocks(&ctx->state, data, nblocks);
+-			data += nblocks * SM3_BLOCK_SIZE;
+-		}
+-		partial = 0;
+-	}
+-	if (len)
+-		memcpy(&ctx->buf[partial], data, len);
+-}
+-EXPORT_SYMBOL_GPL(sm3_update);
+-
+-static void __sm3_final(struct sm3_ctx *ctx, u8 out[SM3_DIGEST_SIZE])
+-{
+-	u64 bitcount = ctx->bytecount << 3;
+-	size_t partial = ctx->bytecount % SM3_BLOCK_SIZE;
+-
+-	ctx->buf[partial++] = 0x80;
+-	if (partial > SM3_BLOCK_SIZE - 8) {
+-		memset(&ctx->buf[partial], 0, SM3_BLOCK_SIZE - partial);
+-		sm3_blocks(&ctx->state, ctx->buf, 1);
+-		partial = 0;
+-	}
+-	memset(&ctx->buf[partial], 0, SM3_BLOCK_SIZE - 8 - partial);
+-	*(__be64 *)&ctx->buf[SM3_BLOCK_SIZE - 8] = cpu_to_be64(bitcount);
+-	sm3_blocks(&ctx->state, ctx->buf, 1);
+-
+-	for (size_t i = 0; i < SM3_DIGEST_SIZE; i += 4)
+-		put_unaligned_be32(ctx->state.h[i / 4], out + i);
+-}
+-
+-void sm3_final(struct sm3_ctx *ctx, u8 out[SM3_DIGEST_SIZE])
+-{
+-	__sm3_final(ctx, out);
+-	memzero_explicit(ctx, sizeof(*ctx));
+-}
+-EXPORT_SYMBOL_GPL(sm3_final);
+-
+-void sm3(const u8 *data, size_t len, u8 out[SM3_DIGEST_SIZE])
+-{
+-	struct sm3_ctx ctx;
+-
+-	sm3_init(&ctx);
+-	sm3_update(&ctx, data, len);
+-	sm3_final(&ctx, out);
+-}
+-EXPORT_SYMBOL_GPL(sm3);
+-
+-#ifdef sm3_mod_init_arch
+-static int __init sm3_mod_init(void)
+-{
+-	sm3_mod_init_arch();
+-	return 0;
+-}
+-subsys_initcall(sm3_mod_init);
+-
+-static void __exit sm3_mod_exit(void)
+-{
+-}
+-module_exit(sm3_mod_exit);
+-#endif
+-
+-MODULE_DESCRIPTION("SM3 library functions");
+-MODULE_LICENSE("GPL v2");
+--- /dev/null
++++ b/lib/crypto/sm3_rust.rs
+@@ -0,0 +1,705 @@
++// SPDX-License-Identifier: GPL-2.0-only
++//! SM3 secure hash, as specified by OSCCA GM/T 0004-2012 SM3.
++//!
++//! Pure-Rust migration of `lib/crypto/sm3.c`.
++
++use kernel::prelude::*;
++
++const SM3_DIGEST_SIZE: usize = 32;
++const SM3_BLOCK_SIZE: usize = 64;
++
++const SM3_IVA: u32 = 0x7380_166f;
++const SM3_IVB: u32 = 0x4914_b2b9;
++const SM3_IVC: u32 = 0x1724_42d7;
++const SM3_IVD: u32 = 0xda8a_0600;
++const SM3_IVE: u32 = 0xa96f_30bc;
++const SM3_IVF: u32 = 0x1631_38aa;
++const SM3_IVG: u32 = 0xe38d_ee4d;
++const SM3_IVH: u32 = 0xb0fb_0e4e;
++
++const SM3_IV: Sm3BlockState = Sm3BlockState {
++    h: [
++        SM3_IVA, SM3_IVB, SM3_IVC, SM3_IVD, SM3_IVE, SM3_IVF, SM3_IVG, SM3_IVH,
++    ],
++};
++
++static K: [u32; 64] = [
++    0x79cc_4519, 0xf398_8a32, 0xe731_1465, 0xce62_28cb, 0x9cc4_5197, 0x3988_a32f, 0x7311_465e,
++    0xe622_8cbc, 0xcc45_1979, 0x988a_32f3, 0x3114_65e7, 0x6228_cbce, 0xc451_979c, 0x88a3_2f39,
++    0x1146_5e73, 0x228c_bce6, 0x9d8a_7a87, 0x3b14_f50f, 0x7629_ea1e, 0xec53_d43c, 0xd8a7_a879,
++    0xb14f_50f3, 0x629e_a1e7, 0xc53d_43ce, 0x8a7a_879d, 0x14f5_0f3b, 0x29ea_1e76, 0x53d4_3cec,
++    0xa7a8_79d8, 0x4f50_f3b1, 0x9ea1_e762, 0x3d43_cec5, 0x7a87_9d8a, 0xf50f_3b14, 0xea1e_7629,
++    0xd43c_ec53, 0xa879_d8a7, 0x50f3_b14f, 0xa1e7_629e, 0x43ce_c53d, 0x879d_8a7a, 0x0f3b_14f5,
++    0x1e76_29ea, 0x3cec_53d4, 0x79d8_a7a8, 0xf3b1_4f50, 0xe762_9ea1, 0xcec5_3d43, 0x9d8a_7a87,
++    0x3b14_f50f, 0x7629_ea1e, 0xec53_d43c, 0xd8a7_a879, 0xb14f_50f3, 0x629e_a1e7, 0xc53d_43ce,
++    0x8a7a_879d, 0x14f5_0f3b, 0x29ea_1e76, 0x53d4_3cec, 0xa7a8_79d8, 0x4f50_f3b1, 0x9ea1_e762,
++    0x3d43_cec5,
++];
++
++/// State for the SM3 compression function.
++#[repr(C)]
++#[derive(Copy, Clone)]
++pub struct Sm3BlockState {
++    /// Compression state words.
++    pub h: [u32; 8],
++}
++
++/// Context for hashing a message with SM3.
++#[repr(C)]
++#[derive(Copy, Clone)]
++pub struct Sm3Ctx {
++    /// Compression function state.
++    pub state: Sm3BlockState,
++    /// Bytes processed so far.
++    pub bytecount: u64,
++    /// Partial block buffer; `bytecount % SM3_BLOCK_SIZE` bytes are valid.
++    pub buf: [u8; SM3_BLOCK_SIZE],
++}
++
++#[inline(always)]
++fn rol32(x: u32, n: u32) -> u32 {
++    x.rotate_left(n)
++}
++
++#[inline(always)]
++fn ff1(x: u32, y: u32, z: u32) -> u32 {
++    x ^ y ^ z
++}
++
++#[inline(always)]
++fn ff2(x: u32, y: u32, z: u32) -> u32 {
++    (x & y) | (x & z) | (y & z)
++}
++
++#[inline(always)]
++fn gg1(x: u32, y: u32, z: u32) -> u32 {
++    ff1(x, y, z)
++}
++
++#[inline(always)]
++fn gg2(x: u32, y: u32, z: u32) -> u32 {
++    (x & y) | (!x & z)
++}
++
++#[inline(always)]
++fn p0(x: u32) -> u32 {
++    x ^ rol32(x, 9) ^ rol32(x, 17)
++}
++
++#[inline(always)]
++fn p1(x: u32) -> u32 {
++    x ^ rol32(x, 15) ^ rol32(x, 23)
++}
++
++#[inline(always)]
++fn get_unaligned_be32(data: &[u8; SM3_BLOCK_SIZE], offset: usize) -> u32 {
++    u32::from_be_bytes([
++        data[offset],
++        data[offset + 1],
++        data[offset + 2],
++        data[offset + 3],
++    ])
++}
++
++#[inline(always)]
++fn i_word(w: &mut [u32; 16], data: &[u8; SM3_BLOCK_SIZE], idx: usize) -> u32 {
++    let v = get_unaligned_be32(data, idx * 4);
++    w[idx] = v;
++    v
++}
++
++#[inline(always)]
++fn w1(w: &[u32; 16], idx: usize) -> u32 {
++    w[idx & 0x0f]
++}
++
++#[inline(always)]
++fn w2(w: &mut [u32; 16], idx: usize) -> u32 {
++    let j = idx & 0x0f;
++    let val = p1(w[j] ^ w[(idx - 9) & 0x0f] ^ rol32(w[(idx - 3) & 0x0f], 15))
++        ^ rol32(w[(idx - 13) & 0x0f], 7)
++        ^ w[(idx - 6) & 0x0f];
++    w[j] = val;
++    val
++}
++
++#[inline(always)]
++fn r1(
++    a: u32,
++    b: &mut u32,
++    c: u32,
++    d: &mut u32,
++    e: u32,
++    f: &mut u32,
++    g: u32,
++    h: &mut u32,
++    t: u32,
++    w1v: u32,
++    w2v: u32,
++) {
++    let ss1 = rol32(rol32(a, 12).wrapping_add(e).wrapping_add(t), 7);
++    let ss2 = ss1 ^ rol32(a, 12);
++    *d = (*d)
++        .wrapping_add(ff1(a, *b, c))
++        .wrapping_add(ss2)
++        .wrapping_add(w1v ^ w2v);
++    *h = (*h)
++        .wrapping_add(gg1(e, *f, g))
++        .wrapping_add(ss1)
++        .wrapping_add(w1v);
++    *b = rol32(*b, 9);
++    *f = rol32(*f, 19);
++    *h = p0(*h);
++}
++
++#[inline(always)]
++fn r2(
++    a: u32,
++    b: &mut u32,
++    c: u32,
++    d: &mut u32,
++    e: u32,
++    f: &mut u32,
++    g: u32,
++    h: &mut u32,
++    t: u32,
++    w1v: u32,
++    w2v: u32,
++) {
++    let ss1 = rol32(rol32(a, 12).wrapping_add(e).wrapping_add(t), 7);
++    let ss2 = ss1 ^ rol32(a, 12);
++    *d = (*d)
++        .wrapping_add(ff2(a, *b, c))
++        .wrapping_add(ss2)
++        .wrapping_add(w1v ^ w2v);
++    *h = (*h)
++        .wrapping_add(gg2(e, *f, g))
++        .wrapping_add(ss1)
++        .wrapping_add(w1v);
++    *b = rol32(*b, 9);
++    *f = rol32(*f, 19);
++    *h = p0(*h);
++}
++
++fn sm3_block_generic(state: &mut Sm3BlockState, data: &[u8; SM3_BLOCK_SIZE], w: &mut [u32; 16]) {
++    let mut a = state.h[0];
++    let mut b = state.h[1];
++    let mut c = state.h[2];
++    let mut d = state.h[3];
++    let mut e = state.h[4];
++    let mut f = state.h[5];
++    let mut g = state.h[6];
++    let mut h = state.h[7];
++
++    let mut t1;
++    let mut t2;
++
++    t1 = i_word(w, data, 0);
++    t2 = i_word(w, data, 4);
++    r1(a, &mut b, c, &mut d, e, &mut f, g, &mut h, K[0], t1, t2);
++    t1 = i_word(w, data, 1);
++    t2 = i_word(w, data, 5);
++    r1(d, &mut a, b, &mut c, h, &mut e, f, &mut g, K[1], t1, t2);
++    t1 = i_word(w, data, 2);
++    t2 = i_word(w, data, 6);
++    r1(c, &mut d, a, &mut b, g, &mut h, e, &mut f, K[2], t1, t2);
++    t1 = i_word(w, data, 3);
++    t2 = i_word(w, data, 7);
++    r1(b, &mut c, d, &mut a, f, &mut g, h, &mut e, K[3], t1, t2);
++
++    t1 = w1(w, 4);
++    t2 = i_word(w, data, 8);
++    r1(a, &mut b, c, &mut d, e, &mut f, g, &mut h, K[4], t1, t2);
++    t1 = w1(w, 5);
++    t2 = i_word(w, data, 9);
++    r1(d, &mut a, b, &mut c, h, &mut e, f, &mut g, K[5], t1, t2);
++    t1 = w1(w, 6);
++    t2 = i_word(w, data, 10);
++    r1(c, &mut d, a, &mut b, g, &mut h, e, &mut f, K[6], t1, t2);
++    t1 = w1(w, 7);
++    t2 = i_word(w, data, 11);
++    r1(b, &mut c, d, &mut a, f, &mut g, h, &mut e, K[7], t1, t2);
++
++    t1 = w1(w, 8);
++    t2 = i_word(w, data, 12);
++    r1(a, &mut b, c, &mut d, e, &mut f, g, &mut h, K[8], t1, t2);
++    t1 = w1(w, 9);
++    t2 = i_word(w, data, 13);
++    r1(d, &mut a, b, &mut c, h, &mut e, f, &mut g, K[9], t1, t2);
++    t1 = w1(w, 10);
++    t2 = i_word(w, data, 14);
++    r1(c, &mut d, a, &mut b, g, &mut h, e, &mut f, K[10], t1, t2);
++    t1 = w1(w, 11);
++    t2 = i_word(w, data, 15);
++    r1(b, &mut c, d, &mut a, f, &mut g, h, &mut e, K[11], t1, t2);
++
++    t1 = w1(w, 12);
++    t2 = w2(w, 16);
++    r1(a, &mut b, c, &mut d, e, &mut f, g, &mut h, K[12], t1, t2);
++    t1 = w1(w, 13);
++    t2 = w2(w, 17);
++    r1(d, &mut a, b, &mut c, h, &mut e, f, &mut g, K[13], t1, t2);
++    t1 = w1(w, 14);
++    t2 = w2(w, 18);
++    r1(c, &mut d, a, &mut b, g, &mut h, e, &mut f, K[14], t1, t2);
++    t1 = w1(w, 15);
++    t2 = w2(w, 19);
++    r1(b, &mut c, d, &mut a, f, &mut g, h, &mut e, K[15], t1, t2);
++
++    t1 = w1(w, 16);
++    t2 = w2(w, 20);
++    r2(a, &mut b, c, &mut d, e, &mut f, g, &mut h, K[16], t1, t2);
++    t1 = w1(w, 17);
++    t2 = w2(w, 21);
++    r2(d, &mut a, b, &mut c, h, &mut e, f, &mut g, K[17], t1, t2);
++    t1 = w1(w, 18);
++    t2 = w2(w, 22);
++    r2(c, &mut d, a, &mut b, g, &mut h, e, &mut f, K[18], t1, t2);
++    t1 = w1(w, 19);
++    t2 = w2(w, 23);
++    r2(b, &mut c, d, &mut a, f, &mut g, h, &mut e, K[19], t1, t2);
++
++    t1 = w1(w, 20);
++    t2 = w2(w, 24);
++    r2(a, &mut b, c, &mut d, e, &mut f, g, &mut h, K[20], t1, t2);
++    t1 = w1(w, 21);
++    t2 = w2(w, 25);
++    r2(d, &mut a, b, &mut c, h, &mut e, f, &mut g, K[21], t1, t2);
++    t1 = w1(w, 22);
++    t2 = w2(w, 26);
++    r2(c, &mut d, a, &mut b, g, &mut h, e, &mut f, K[22], t1, t2);
++    t1 = w1(w, 23);
++    t2 = w2(w, 27);
++    r2(b, &mut c, d, &mut a, f, &mut g, h, &mut e, K[23], t1, t2);
++
++    t1 = w1(w, 24);
++    t2 = w2(w, 28);
++    r2(a, &mut b, c, &mut d, e, &mut f, g, &mut h, K[24], t1, t2);
++    t1 = w1(w, 25);
++    t2 = w2(w, 29);
++    r2(d, &mut a, b, &mut c, h, &mut e, f, &mut g, K[25], t1, t2);
++    t1 = w1(w, 26);
++    t2 = w2(w, 30);
++    r2(c, &mut d, a, &mut b, g, &mut h, e, &mut f, K[26], t1, t2);
++    t1 = w1(w, 27);
++    t2 = w2(w, 31);
++    r2(b, &mut c, d, &mut a, f, &mut g, h, &mut e, K[27], t1, t2);
++
++    t1 = w1(w, 28);
++    t2 = w2(w, 32);
++    r2(a, &mut b, c, &mut d, e, &mut f, g, &mut h, K[28], t1, t2);
++    t1 = w1(w, 29);
++    t2 = w2(w, 33);
++    r2(d, &mut a, b, &mut c, h, &mut e, f, &mut g, K[29], t1, t2);
++    t1 = w1(w, 30);
++    t2 = w2(w, 34);
++    r2(c, &mut d, a, &mut b, g, &mut h, e, &mut f, K[30], t1, t2);
++    t1 = w1(w, 31);
++    t2 = w2(w, 35);
++    r2(b, &mut c, d, &mut a, f, &mut g, h, &mut e, K[31], t1, t2);
++
++    t1 = w1(w, 32);
++    t2 = w2(w, 36);
++    r2(a, &mut b, c, &mut d, e, &mut f, g, &mut h, K[32], t1, t2);
++    t1 = w1(w, 33);
++    t2 = w2(w, 37);
++    r2(d, &mut a, b, &mut c, h, &mut e, f, &mut g, K[33], t1, t2);
++    t1 = w1(w, 34);
++    t2 = w2(w, 38);
++    r2(c, &mut d, a, &mut b, g, &mut h, e, &mut f, K[34], t1, t2);
++    t1 = w1(w, 35);
++    t2 = w2(w, 39);
++    r2(b, &mut c, d, &mut a, f, &mut g, h, &mut e, K[35], t1, t2);
++
++    t1 = w1(w, 36);
++    t2 = w2(w, 40);
++    r2(a, &mut b, c, &mut d, e, &mut f, g, &mut h, K[36], t1, t2);
++    t1 = w1(w, 37);
++    t2 = w2(w, 41);
++    r2(d, &mut a, b, &mut c, h, &mut e, f, &mut g, K[37], t1, t2);
++    t1 = w1(w, 38);
++    t2 = w2(w, 42);
++    r2(c, &mut d, a, &mut b, g, &mut h, e, &mut f, K[38], t1, t2);
++    t1 = w1(w, 39);
++    t2 = w2(w, 43);
++    r2(b, &mut c, d, &mut a, f, &mut g, h, &mut e, K[39], t1, t2);
++
++    t1 = w1(w, 40);
++    t2 = w2(w, 44);
++    r2(a, &mut b, c, &mut d, e, &mut f, g, &mut h, K[40], t1, t2);
++    t1 = w1(w, 41);
++    t2 = w2(w, 45);
++    r2(d, &mut a, b, &mut c, h, &mut e, f, &mut g, K[41], t1, t2);
++    t1 = w1(w, 42);
++    t2 = w2(w, 46);
++    r2(c, &mut d, a, &mut b, g, &mut h, e, &mut f, K[42], t1, t2);
++    t1 = w1(w, 43);
++    t2 = w2(w, 47);
++    r2(b, &mut c, d, &mut a, f, &mut g, h, &mut e, K[43], t1, t2);
++
++    t1 = w1(w, 44);
++    t2 = w2(w, 48);
++    r2(a, &mut b, c, &mut d, e, &mut f, g, &mut h, K[44], t1, t2);
++    t1 = w1(w, 45);
++    t2 = w2(w, 49);
++    r2(d, &mut a, b, &mut c, h, &mut e, f, &mut g, K[45], t1, t2);
++    t1 = w1(w, 46);
++    t2 = w2(w, 50);
++    r2(c, &mut d, a, &mut b, g, &mut h, e, &mut f, K[46], t1, t2);
++    t1 = w1(w, 47);
++    t2 = w2(w, 51);
++    r2(b, &mut c, d, &mut a, f, &mut g, h, &mut e, K[47], t1, t2);
++
++    t1 = w1(w, 48);
++    t2 = w2(w, 52);
++    r2(a, &mut b, c, &mut d, e, &mut f, g, &mut h, K[48], t1, t2);
++    t1 = w1(w, 49);
++    t2 = w2(w, 53);
++    r2(d, &mut a, b, &mut c, h, &mut e, f, &mut g, K[49], t1, t2);
++    t1 = w1(w, 50);
++    t2 = w2(w, 54);
++    r2(c, &mut d, a, &mut b, g, &mut h, e, &mut f, K[50], t1, t2);
++    t1 = w1(w, 51);
++    t2 = w2(w, 55);
++    r2(b, &mut c, d, &mut a, f, &mut g, h, &mut e, K[51], t1, t2);
++
++    t1 = w1(w, 52);
++    t2 = w2(w, 56);
++    r2(a, &mut b, c, &mut d, e, &mut f, g, &mut h, K[52], t1, t2);
++    t1 = w1(w, 53);
++    t2 = w2(w, 57);
++    r2(d, &mut a, b, &mut c, h, &mut e, f, &mut g, K[53], t1, t2);
++    t1 = w1(w, 54);
++    t2 = w2(w, 58);
++    r2(c, &mut d, a, &mut b, g, &mut h, e, &mut f, K[54], t1, t2);
++    t1 = w1(w, 55);
++    t2 = w2(w, 59);
++    r2(b, &mut c, d, &mut a, f, &mut g, h, &mut e, K[55], t1, t2);
++
++    t1 = w1(w, 56);
++    t2 = w2(w, 60);
++    r2(a, &mut b, c, &mut d, e, &mut f, g, &mut h, K[56], t1, t2);
++    t1 = w1(w, 57);
++    t2 = w2(w, 61);
++    r2(d, &mut a, b, &mut c, h, &mut e, f, &mut g, K[57], t1, t2);
++    t1 = w1(w, 58);
++    t2 = w2(w, 62);
++    r2(c, &mut d, a, &mut b, g, &mut h, e, &mut f, K[58], t1, t2);
++    t1 = w1(w, 59);
++    t2 = w2(w, 63);
++    r2(b, &mut c, d, &mut a, f, &mut g, h, &mut e, K[59], t1, t2);
++
++    t1 = w1(w, 60);
++    t2 = w2(w, 64);
++    r2(a, &mut b, c, &mut d, e, &mut f, g, &mut h, K[60], t1, t2);
++    t1 = w1(w, 61);
++    t2 = w2(w, 65);
++    r2(d, &mut a, b, &mut c, h, &mut e, f, &mut g, K[61], t1, t2);
++    t1 = w1(w, 62);
++    t2 = w2(w, 66);
++    r2(c, &mut d, a, &mut b, g, &mut h, e, &mut f, K[62], t1, t2);
++    t1 = w1(w, 63);
++    t2 = w2(w, 67);
++    r2(b, &mut c, d, &mut a, f, &mut g, h, &mut e, K[63], t1, t2);
++
++    state.h[0] ^= a;
++    state.h[1] ^= b;
++    state.h[2] ^= c;
++    state.h[3] ^= d;
++    state.h[4] ^= e;
++    state.h[5] ^= f;
++    state.h[6] ^= g;
++    state.h[7] ^= h;
++}
++
++fn memzero_explicit_u32(buf: &mut [u32; 16]) {
++    for v in buf.iter_mut() {
++        // SAFETY: `v` is a valid aligned pointer to a u32 in `buf`.
++        unsafe {
++            core::ptr::write_volatile(v as *mut u32, 0);
++        }
++    }
++}
++
++fn memzero_explicit_bytes(buf: *mut u8, len: usize) {
++    let mut i: usize = 0;
++    while i < len {
++        // SAFETY: caller provides a valid writable buffer of `len` bytes.
++        unsafe {
++            core::ptr::write_volatile(buf.add(i), 0u8);
++        }
++        i += 1;
++    }
++}
++
++fn sm3_blocks_generic(state: &mut Sm3BlockState, data: *const u8, mut nblocks: usize) {
++    let mut w = [0u32; 16];
++    let mut cur = data;
++    loop {
++        // SAFETY: caller guarantees `cur` points to at least `SM3_BLOCK_SIZE` readable bytes.
++        let block = unsafe { &*(cur as *const [u8; SM3_BLOCK_SIZE]) };
++        sm3_block_generic(state, block, &mut w);
++        // SAFETY: advancing by one block stays within the caller-provided range.
++        cur = unsafe { cur.add(SM3_BLOCK_SIZE) };
++        nblocks -= 1;
++        if nblocks == 0 {
++            break;
++        }
++    }
++    memzero_explicit_u32(&mut w);
++}
++
++fn sm3_blocks(state: &mut Sm3BlockState, data: *const u8, nblocks: usize) {
++    sm3_blocks_generic(state, data, nblocks);
++}
++
++/// Initialize an SM3 context for a new message.
++#[no_mangle]
++pub unsafe extern "C" fn sm3_init(ctx: *mut Sm3Ctx) {
++    // SAFETY: caller provides a valid writable `Sm3Ctx` pointer.
++    unsafe {
++        (*ctx).state = SM3_IV;
++        (*ctx).bytecount = 0;
++    }
++}
++
++/// Update an SM3 context with message data.
++#[no_mangle]
++pub unsafe extern "C" fn sm3_update(ctx: *mut Sm3Ctx, data: *const u8, len: usize) {
++    // SAFETY: caller provides valid pointers/buffers as per the C API contract.
++    unsafe {
++        let mut partial = ((*ctx).bytecount % SM3_BLOCK_SIZE as u64) as usize;
++        (*ctx).bytecount = (*ctx).bytecount.wrapping_add(len as u64);
++
++        let mut data = data;
++        let mut len = len;
++
++        if partial + len >= SM3_BLOCK_SIZE {
++            if partial != 0 {
++                let l = SM3_BLOCK_SIZE - partial;
++                core::ptr::copy_nonoverlapping(data, (*ctx).buf.as_mut_ptr().add(partial), l);
++                data = data.add(l);
++                len -= l;
++                sm3_blocks(&mut (*ctx).state, (*ctx).buf.as_ptr(), 1);
++            }
++
++            let nblocks = len / SM3_BLOCK_SIZE;
++            len %= SM3_BLOCK_SIZE;
++
++            if nblocks != 0 {
++                sm3_blocks(&mut (*ctx).state, data, nblocks);
++                data = data.add(nblocks * SM3_BLOCK_SIZE);
++            }
++            partial = 0;
++        }
++
++        if len != 0 {
++            core::ptr::copy_nonoverlapping(data, (*ctx).buf.as_mut_ptr().add(partial), len);
++        }
++    }
++}
++
++fn sm3_final_internal(ctx: &mut Sm3Ctx, out: *mut u8) {
++    let bitcount: u64 = ctx.bytecount << 3;
++    let mut partial = (ctx.bytecount % SM3_BLOCK_SIZE as u64) as usize;
++
++    ctx.buf[partial] = 0x80;
++    partial += 1;
++
++    if partial > SM3_BLOCK_SIZE - 8 {
++        for b in &mut ctx.buf[partial..SM3_BLOCK_SIZE] {
++            *b = 0;
++        }
++        sm3_blocks(&mut ctx.state, ctx.buf.as_ptr(), 1);
++        partial = 0;
++    }
++
++    for b in &mut ctx.buf[partial..(SM3_BLOCK_SIZE - 8)] {
++        *b = 0;
++    }
++
++    let be = bitcount.to_be_bytes();
++    ctx.buf[SM3_BLOCK_SIZE - 8..SM3_BLOCK_SIZE].copy_from_slice(&be);
++
++    sm3_blocks(&mut ctx.state, ctx.buf.as_ptr(), 1);
++
++    let mut i: usize = 0;
++    while i < SM3_DIGEST_SIZE {
++        let word = ctx.state.h[i / 4].to_be_bytes();
++        // SAFETY: caller provides a writable output buffer of at least `SM3_DIGEST_SIZE` bytes.
++        unsafe {
++            core::ptr::copy_nonoverlapping(word.as_ptr(), out.add(i), 4);
++        }
++        i += 4;
++    }
++}
++
++/// Finish computing an SM3 message digest.
++#[no_mangle]
++pub unsafe extern "C" fn sm3_final(ctx: *mut Sm3Ctx, out: *mut u8) {
++    // SAFETY: caller provides valid `ctx` and `out` pointers.
++    unsafe {
++        sm3_final_internal(&mut *ctx, out);
++        memzero_explicit_bytes(ctx as *mut u8, core::mem::size_of::<Sm3Ctx>());
++    }
++}
++
++/// Compute SM3 message digest in one shot.
++#[no_mangle]
++pub unsafe extern "C" fn sm3(data: *const u8, len: usize, out: *mut u8) {
++    // SAFETY: caller provides valid pointers/buffers as per the C API contract.
++    unsafe {
++        let mut ctx = Sm3Ctx {
++            state: SM3_IV,
++            bytecount: 0,
++            buf: [0u8; SM3_BLOCK_SIZE],
++        };
++        sm3_init(&mut ctx as *mut Sm3Ctx);
++        sm3_update(&mut ctx as *mut Sm3Ctx, data, len);
++        sm3_final(&mut ctx as *mut Sm3Ctx, out);
++    }
++}
++
++kernel::export_c_symbol_gpl!(sm3_init);
++kernel::export_c_symbol_gpl!(sm3_update);
++kernel::export_c_symbol_gpl!(sm3_final);
++kernel::export_c_symbol_gpl!(sm3);
++
++struct Sm3RustModule;
++
++impl kernel::Module for Sm3RustModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Sm3RustModule)
++    }
++}
++
++module! {
++    type: Sm3RustModule,
++    name: "libsm3",
++    description: "SM3 library functions",
++    license: "GPL v2",
++}
++
++#[kunit_tests(sm3_rust)]
++mod tests {
++    use super::*;
++
++    fn digest_eq(actual: &[u8; SM3_DIGEST_SIZE], expected: &[u8; SM3_DIGEST_SIZE]) -> bool {
++        let mut i = 0usize;
++        while i < SM3_DIGEST_SIZE {
++            if actual[i] != expected[i] {
++                return false;
++            }
++            i += 1;
++        }
++        true
++    }
++
++    fn sm3_one_shot(input: &[u8]) -> [u8; SM3_DIGEST_SIZE] {
++        let mut out = [0u8; SM3_DIGEST_SIZE];
++        // SAFETY: pointers are valid for the provided slices/lengths.
++        unsafe {
++            sm3(input.as_ptr(), input.len(), out.as_mut_ptr());
++        }
++        out
++    }
++
++    fn sm3_incremental(input: &[u8], split: usize) -> [u8; SM3_DIGEST_SIZE] {
++        let mut out = [0u8; SM3_DIGEST_SIZE];
++        let mut ctx = Sm3Ctx {
++            state: SM3_IV,
++            bytecount: 0,
++            buf: [0u8; SM3_BLOCK_SIZE],
++        };
++        let split = if split > input.len() { input.len() } else { split };
++        // SAFETY: pointers are valid for the provided slices/lengths.
++        unsafe {
++            sm3_init(&mut ctx as *mut Sm3Ctx);
++            if split > 0 {
++                sm3_update(&mut ctx as *mut Sm3Ctx, input.as_ptr(), split);
++            } else {
++                sm3_update(&mut ctx as *mut Sm3Ctx, input.as_ptr(), 0);
++            }
++            if input.len() > split {
++                sm3_update(
++                    &mut ctx as *mut Sm3Ctx,
++                    input.as_ptr().add(split),
++                    input.len() - split,
++                );
++            }
++            sm3_final(&mut ctx as *mut Sm3Ctx, out.as_mut_ptr());
++        }
++        out
++    }
++
++    #[test]
++    fn test_sm3_empty() {
++        // GM/T 0004-2012 / common SM3 empty-string vector.
++        let expected: [u8; SM3_DIGEST_SIZE] = [
++            0x1a, 0xb2, 0x1d, 0x83, 0x55, 0xcf, 0xa1, 0x7f, 0x8e, 0x61, 0x19, 0x48, 0x31, 0xe8,
++            0x1a, 0x8f, 0x22, 0xbe, 0xc8, 0xc7, 0x28, 0xfe, 0xfb, 0x74, 0x7e, 0xd0, 0x35, 0xeb,
++            0x50, 0x82, 0xaa, 0x2b,
++        ];
++        let input: [u8; 0] = [];
++        let out = sm3_one_shot(&input);
++        assert!(digest_eq(&out, &expected));
++    }
++
++    #[test]
++    fn test_sm3_abc() {
++        // GM/T 0004-2012 example 1.
++        let expected: [u8; SM3_DIGEST_SIZE] = [
++            0x66, 0xc7, 0xf0, 0xf4, 0x62, 0xee, 0xed, 0xd9, 0xd1, 0xf2, 0xd4, 0x6b, 0xdc, 0x10,
++            0xe4, 0xe2, 0x41, 0x67, 0xc4, 0x87, 0x5c, 0xf2, 0xf7, 0xa2, 0x29, 0x7d, 0xa0, 0x2b,
++            0x8f, 0x4b, 0xa8, 0xe0,
++        ];
++        let input: [u8; 3] = [b'a', b'b', b'c'];
++        let out = sm3_one_shot(&input);
++        assert!(digest_eq(&out, &expected));
++    }
++
++    #[test]
++    fn test_sm3_56_bytes() {
++        // GM/T 0004-2012 example 2 (56-byte message).
++        // This also exercises the padding path where the length field spills into
++        // a second compression block (partial > SM3_BLOCK_SIZE - 8).
++        let expected: [u8; SM3_DIGEST_SIZE] = [
++            0x63, 0x9b, 0x6c, 0xc5, 0xe6, 0x4d, 0x9e, 0x37, 0xa3, 0x90, 0xb1, 0x92, 0xdf, 0x4f,
++            0xa1, 0xea, 0x07, 0x20, 0xab, 0x74, 0x7f, 0xf6, 0x92, 0xb9, 0xf3, 0x8c, 0x4e, 0x66,
++            0xad, 0x7b, 0x8c, 0x05,];
++        let input: [u8; 56] = [
++            b'a', b'b', b'c', b'd', b'b', b'c', b'd', b'e', b'c', b'd', b'e', b'f', b'd', b'e',
++            b'f', b'g', b'e', b'f', b'g', b'h', b'f', b'g', b'h', b'i', b'g', b'h', b'i', b'j',
++            b'h', b'i', b'j', b'k', b'i', b'j', b'k', b'l', b'j', b'k', b'l', b'm', b'k', b'l',
++            b'm', b'n', b'l', b'm', b'n', b'o', b'm', b'n', b'o', b'p', b'n', b'o', b'p', b'q',
++        ];
++        let out = sm3_one_shot(&input);
++        assert!(digest_eq(&out, &expected));
++    }
++
++    #[test]
++    fn test_sm3_multi_block_incremental() {
++        // Multi-block message (128 bytes of 'a') verified by one-shot vs incremental
++        // computation to exercise buffering, block processing, and final padding/length
++        // encoding across multiple blocks. The incremental split is chosen to cross a
++        // block boundary.
++        let mut input = [0u8; 128];
++        let mut i = 0usize;
++        while i < input.len() {
++            input[i] = b'a';
++            i += 1;
++        }
++
++        let one_shot = sm3_one_shot(&input);
++        let incremental = sm3_incremental(&input, 61);
++        assert!(digest_eq(&one_shot, &incremental));
++
++        // Known-answer vector for 128 bytes of 'a' (SM3).
++        // This checks byte order and the 1024-bit length field encoding.
++        let expected: [u8; SM3_DIGEST_SIZE] = [
++            0x5f, 0xd9, 0x47, 0xef, 0xfb, 0xe8, 0x2a, 0x59, 0x25, 0xfa, 0xae, 0xe9, 0x12, 0x3d,
++            0x43, 0xce, 0xa2, 0x00, 0xcc, 0x25, 0x7b, 0x28, 0xed, 0x79, 0x75, 0x05, 0x69, 0x4b,
++            0x4b, 0xb0, 0x20, 0xf6,];
++        assert!(digest_eq(&one_shot, &expected));
++    }
++}

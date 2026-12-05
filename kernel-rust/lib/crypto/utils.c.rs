@@ -18,36 +18,44 @@ use kernel::prelude::*;
 // - <linux/unaligned.h>
 // (Also typically <linux/types.h> via headers; the prototype uses u8*/const u8*/unsigned int.)
 
+#[cfg(CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS)]
 #[inline(always)]
 fn read_u16_unaligned(p: *const u8) -> u16 {
     // SAFETY: Caller ensures `p` points to at least 2 readable bytes for the duration of this read.
     unsafe { core::ptr::read_unaligned(p.cast::<u16>()) }
 }
 
+#[cfg(CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS)]
 #[inline(always)]
 fn write_u16_unaligned(p: *mut u8, v: u16) {
     // SAFETY: Caller ensures `p` points to at least 2 writable bytes for the duration of this write.
     unsafe { core::ptr::write_unaligned(p.cast::<u16>(), v) }
 }
 
+#[cfg(CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS)]
 #[inline(always)]
 fn read_u32_unaligned(p: *const u8) -> u32 {
     // SAFETY: Caller ensures `p` points to at least 4 readable bytes for the duration of this read.
     unsafe { core::ptr::read_unaligned(p.cast::<u32>()) }
 }
 
+#[cfg(CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS)]
 #[inline(always)]
 fn write_u32_unaligned(p: *mut u8, v: u32) {
     // SAFETY: Caller ensures `p` points to at least 4 writable bytes for the duration of this write.
     unsafe { core::ptr::write_unaligned(p.cast::<u32>(), v) }
 }
 
+#[cfg(CONFIG_64BIT)]
+#[cfg(CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS)]
 #[inline(always)]
 fn read_u64_unaligned(p: *const u8) -> u64 {
     // SAFETY: Caller ensures `p` points to at least 8 readable bytes for the duration of this read.
     unsafe { core::ptr::read_unaligned(p.cast::<u64>()) }
 }
 
+#[cfg(CONFIG_64BIT)]
+#[cfg(CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS)]
 #[inline(always)]
 fn write_u64_unaligned(p: *mut u8, v: u64) {
     // SAFETY: Caller ensures `p` points to at least 8 writable bytes for the duration of this write.
@@ -66,7 +74,7 @@ fn write_u64_unaligned(p: *mut u8, v: u64) {
 ///   bytewise XOR.
 /// - Then, if 64-bit and `len >= 8 && (relalign & 7) == 0`, process 8-byte chunks:
 ///   - if `CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS`: use unaligned 64-bit reads/writes
-///   - else: aligned 64-bit loads/stores via casts
+///   - else: unaligned 64-bit reads/writes (functionally equivalent; no performance claim)
 /// - Then while `len >= 4 && (relalign & 3) == 0`, process 4-byte chunks with the same
 ///   unaligned-access policy.
 /// - Then while `len >= 2 && (relalign & 1) == 0`, process 2-byte chunks with the same

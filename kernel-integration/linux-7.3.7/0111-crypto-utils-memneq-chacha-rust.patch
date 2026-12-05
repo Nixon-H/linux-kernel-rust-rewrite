@@ -122,7 +122,7 @@
 -MODULE_LICENSE("GPL");
 --- /dev/null
 +++ b/lib/crypto/utils_rust.rs
-@@ -0,0 +1,353 @@
+@@ -0,0 +1,361 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +/*
 + * Crypto library utility functions (Rust port of lib/crypto/utils.c)
@@ -143,36 +143,44 @@
 +// - <linux/unaligned.h>
 +// (Also typically <linux/types.h> via headers; the prototype uses u8*/const u8*/unsigned int.)
 +
++#[cfg(CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS)]
 +#[inline(always)]
 +fn read_u16_unaligned(p: *const u8) -> u16 {
 +    // SAFETY: Caller ensures `p` points to at least 2 readable bytes for the duration of this read.
 +    unsafe { core::ptr::read_unaligned(p.cast::<u16>()) }
 +}
 +
++#[cfg(CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS)]
 +#[inline(always)]
 +fn write_u16_unaligned(p: *mut u8, v: u16) {
 +    // SAFETY: Caller ensures `p` points to at least 2 writable bytes for the duration of this write.
 +    unsafe { core::ptr::write_unaligned(p.cast::<u16>(), v) }
 +}
 +
++#[cfg(CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS)]
 +#[inline(always)]
 +fn read_u32_unaligned(p: *const u8) -> u32 {
 +    // SAFETY: Caller ensures `p` points to at least 4 readable bytes for the duration of this read.
 +    unsafe { core::ptr::read_unaligned(p.cast::<u32>()) }
 +}
 +
++#[cfg(CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS)]
 +#[inline(always)]
 +fn write_u32_unaligned(p: *mut u8, v: u32) {
 +    // SAFETY: Caller ensures `p` points to at least 4 writable bytes for the duration of this write.
 +    unsafe { core::ptr::write_unaligned(p.cast::<u32>(), v) }
 +}
 +
++#[cfg(CONFIG_64BIT)]
++#[cfg(CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS)]
 +#[inline(always)]
 +fn read_u64_unaligned(p: *const u8) -> u64 {
 +    // SAFETY: Caller ensures `p` points to at least 8 readable bytes for the duration of this read.
 +    unsafe { core::ptr::read_unaligned(p.cast::<u64>()) }
 +}
 +
++#[cfg(CONFIG_64BIT)]
++#[cfg(CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS)]
 +#[inline(always)]
 +fn write_u64_unaligned(p: *mut u8, v: u64) {
 +    // SAFETY: Caller ensures `p` points to at least 8 writable bytes for the duration of this write.
@@ -191,7 +199,7 @@
 +///   bytewise XOR.
 +/// - Then, if 64-bit and `len >= 8 && (relalign & 7) == 0`, process 8-byte chunks:
 +///   - if `CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS`: use unaligned 64-bit reads/writes
-+///   - else: aligned 64-bit loads/stores via casts
++///   - else: unaligned 64-bit reads/writes (functionally equivalent; no performance claim)
 +/// - Then while `len >= 4 && (relalign & 3) == 0`, process 4-byte chunks with the same
 +///   unaligned-access policy.
 +/// - Then while `len >= 2 && (relalign & 1) == 0`, process 2-byte chunks with the same
@@ -1237,7 +1245,7 @@
 -MODULE_LICENSE("GPL");
 --- /dev/null
 +++ b/lib/crypto/chacha_rust.rs
-@@ -0,0 +1,249 @@
+@@ -0,0 +1,252 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +//! Pure-Rust migration of `lib/crypto/chacha.c` (ChaCha stream cipher, RFC7539).
 +//!
@@ -1289,6 +1297,9 @@
 +/// - `state` must point to a valid, initialized `ChachaState`.
 +/// - `dst` must be valid for writes of `bytes` bytes.
 +/// - `src` must be valid for reads of `bytes` bytes.
++#[repr(align(8))]
++struct StreamBuf([u8; CHACHA_BLOCK_SIZE]);
++
 +unsafe fn chacha_crypt_generic(
 +    state: *mut ChachaState,
 +    mut dst: *mut u8,
@@ -1296,15 +1307,15 @@
 +    mut bytes: usize,
 +    nrounds: c_int,
 +) {
-+    let mut stream = [0u8; CHACHA_BLOCK_SIZE];
++    let mut stream = StreamBuf([0u8; CHACHA_BLOCK_SIZE]);
 +
 +    while bytes >= CHACHA_BLOCK_SIZE {
 +        // SAFETY: `state` is valid per caller contract; `stream` is a valid
 +        // `CHACHA_BLOCK_SIZE`-byte stack buffer; `dst`/`src` are valid for
 +        // `CHACHA_BLOCK_SIZE` bytes in this iteration.
 +        unsafe {
-+            chacha_block_generic(state, stream.as_mut_ptr(), nrounds);
-+            crypto_xor_cpy(dst, src, stream.as_ptr(), CHACHA_BLOCK_SIZE);
++            chacha_block_generic(state, stream.0.as_mut_ptr(), nrounds);
++            crypto_xor_cpy(dst, src, stream.0.as_ptr(), CHACHA_BLOCK_SIZE);
 +            dst = dst.add(CHACHA_BLOCK_SIZE);
 +            src = src.add(CHACHA_BLOCK_SIZE);
 +        }
@@ -1316,8 +1327,8 @@
 +        // `CHACHA_BLOCK_SIZE`-byte stack buffer; `dst`/`src` are valid for the
 +        // remaining `bytes` bytes.
 +        unsafe {
-+            chacha_block_generic(state, stream.as_mut_ptr(), nrounds);
-+            crypto_xor_cpy(dst, src, stream.as_ptr(), bytes);
++            chacha_block_generic(state, stream.0.as_mut_ptr(), nrounds);
++            crypto_xor_cpy(dst, src, stream.0.as_ptr(), bytes);
 +        }
 +    }
 +}

@@ -430,3 +430,8 @@ The already verified `lib/llist.c` migration was corrected after audit showed th
 ## 2026-12-06 — crypto utils, memneq and ChaCha wrapper
 
 - Migrated `lib/crypto/utils.c`, `lib/crypto/memneq.c` and `lib/crypto/chacha.c` to pure Rust as verified files 113-115. Warning-free build; QEMU/KUnit at SMP=2 (`crypto_utils_rust` pass, `rust_memneq` 11/11, `rust_chacha` 2/2); exact GPL/plain export matrix; composite metadata preserved through `libcryptoutils`/`libchacha`; byte identity and zero-byte reconstruction. Constant-time timing, ChaCha arch acceleration, crypto API consumers, composite-link runtime, 32-bit/non-x86, and performance validation are not claimed.
+
+## 2026-12-06 — crypto audit fixes, hash_info and SM3
+
+- Applied Tinsel audit fixes to the crypto batch: cfg-gated the unused `__crypto_xor` helpers, aligned the ChaCha stream buffer to the C `sizeof(long)` guarantee, and recorded the memneq/arch/module audit dispositions. Rebuilt and re-ran `crypto_utils_rust`, `rust_memneq`, `rust_chacha`.
+- Migrated `lib/crypto/hash_info.c` and `lib/crypto/sm3.c` to pure Rust as verified files 116-117. Warning-free build; QEMU/KUnit at SMP=2 (`hash_info_rust` 3/3, `sm3_rust` 4/4) after correcting fabricated SM3 oracles with an independent reference; exact GPL exports and `libsm3` metadata; byte identity and zero-byte reconstruction. SM3 arch acceleration, composite libsm3 link, crypto API consumers, 32-bit/non-x86, and performance validation are not claimed.

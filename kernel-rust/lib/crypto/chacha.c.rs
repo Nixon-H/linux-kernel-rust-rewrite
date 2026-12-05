@@ -49,6 +49,9 @@ unsafe fn crypto_xor_cpy(dst: *mut u8, src: *const u8, stream: *const u8, len: u
 /// - `state` must point to a valid, initialized `ChachaState`.
 /// - `dst` must be valid for writes of `bytes` bytes.
 /// - `src` must be valid for reads of `bytes` bytes.
+#[repr(align(8))]
+struct StreamBuf([u8; CHACHA_BLOCK_SIZE]);
+
 unsafe fn chacha_crypt_generic(
     state: *mut ChachaState,
     mut dst: *mut u8,
@@ -56,15 +59,15 @@ unsafe fn chacha_crypt_generic(
     mut bytes: usize,
     nrounds: c_int,
 ) {
-    let mut stream = [0u8; CHACHA_BLOCK_SIZE];
+    let mut stream = StreamBuf([0u8; CHACHA_BLOCK_SIZE]);
 
     while bytes >= CHACHA_BLOCK_SIZE {
         // SAFETY: `state` is valid per caller contract; `stream` is a valid
         // `CHACHA_BLOCK_SIZE`-byte stack buffer; `dst`/`src` are valid for
         // `CHACHA_BLOCK_SIZE` bytes in this iteration.
         unsafe {
-            chacha_block_generic(state, stream.as_mut_ptr(), nrounds);
-            crypto_xor_cpy(dst, src, stream.as_ptr(), CHACHA_BLOCK_SIZE);
+            chacha_block_generic(state, stream.0.as_mut_ptr(), nrounds);
+            crypto_xor_cpy(dst, src, stream.0.as_ptr(), CHACHA_BLOCK_SIZE);
             dst = dst.add(CHACHA_BLOCK_SIZE);
             src = src.add(CHACHA_BLOCK_SIZE);
         }
@@ -76,8 +79,8 @@ unsafe fn chacha_crypt_generic(
         // `CHACHA_BLOCK_SIZE`-byte stack buffer; `dst`/`src` are valid for the
         // remaining `bytes` bytes.
         unsafe {
-            chacha_block_generic(state, stream.as_mut_ptr(), nrounds);
-            crypto_xor_cpy(dst, src, stream.as_ptr(), bytes);
+            chacha_block_generic(state, stream.0.as_mut_ptr(), nrounds);
+            crypto_xor_cpy(dst, src, stream.0.as_ptr(), bytes);
         }
     }
 }
