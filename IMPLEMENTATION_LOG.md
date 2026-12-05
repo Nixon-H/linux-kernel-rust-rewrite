@@ -389,3 +389,7 @@ The already verified `lib/llist.c` migration was corrected after audit showed th
 ## 2026-12-05 — di3 compiler builtins
 
 - Migrated six compiler-built-in files (`ashldi3`, `ashrdi3`, `lshrdi3`, `muldi3`, `cmpdi2`, `ucmpdi2`) to pure Rust as verified files 83-88. Warning-free build #40, forced-link QEMU/KUnit passes for all six suites, exact six plain exports, byte identity, and zero-byte reconstruction. Native 32-bit/compiler-runtime consumer validation is not claimed.
+
+## 2026-12-05 — net_utils and iommu-helper
+
+- Migrated `net_utils` and `iommu-helper` to pure Rust as verified files 89-90. Warning-free build #43, forced-link QEMU/KUnit passes for both suites, exact export matrix (`mac_pton` plain export; `iommu_area_alloc` unexported), byte identity, and zero-byte reconstruction. Native consumer/32-bit/non-x86 validation is not claimed.

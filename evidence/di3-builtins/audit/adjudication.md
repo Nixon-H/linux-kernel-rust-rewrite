@@ -1,0 +1,3 @@
+# Final di3 audit adjudication
+
+Tinsel static audit found no valid-input divergence in the shift, multiply, or comparison algorithms. Its claimed shift/return-width blockers are rejected: upstream word_type is int with mode(__word__), hence a machine-word type; target bindgen and the #[export] type equality check compiled successfully on x86-64. Export flavor is proven by final Module.symvers entries showing six plain EXPORT_SYMBOL records. Test-oracle weaknesses were noted, but direct wrapping multiplication is mathematically the same low-64-bit product represented by the upstream partial-product decomposition; shift and comparison vectors cover cross-half behavior. Runtime validation remains scoped as documented in EVIDENCE.md.
