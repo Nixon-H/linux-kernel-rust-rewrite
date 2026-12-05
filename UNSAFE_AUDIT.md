@@ -171,3 +171,7 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-05 interval_tree intrusive rbtree ABI
 
 `kernel-rust/lib/interval_tree.c.rs` necessarily uses unsafe raw-pointer operations because Linux interval trees are intrusive, type-erased red-black nodes shared with existing C callers. Unsafe code is confined to embedded-node pointer translation, packed parent/color bit manipulation, volatile child-link writes matching `WRITE_ONCE`, union-aliased span iterator fields, and calls into the already verified Rust rbtree rebalancing ABI. The augmentation propagation/copy/rotation policy, insertion ordering, erase restructuring cases, overlap search/iteration, span consolidation, and export metadata are explicit Rust. No C fallback implementation, C export shim, or C implementation of any interval-tree algorithm exists.
+
+## 2026-12-05 linear_ranges raw ABI
+
+`kernel-rust/lib/linear_ranges.c.rs` uses unsafe raw-pointer access because the upstream C ABI exposes nullable/typed range pointers, output pointers, and arrays whose valid length is caller-supplied. Unsafe code is confined to those object accesses; range scanning, selector rounding, error control flow, zero-step handling, and explicit wrapping unsigned arithmetic are implemented in Rust. No C fallback implementation or export shim exists.

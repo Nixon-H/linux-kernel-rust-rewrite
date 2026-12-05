@@ -176,3 +176,7 @@ Sixty-six upstream implementation files now have verified in-kernel Rust counter
 ## 2026-12-05 interval_tree verification update
 
 `lib/interval_tree.c` is verified in the narrow x86-64 tiny QEMU/KUnit scope. The inventory now records 71 verified implementation files and 65,869 implementation files remaining `NOT_STARTED` (approximately 0.108% verified implementation-file coverage). This is a meaningful core library data-structure migration because it includes augmented rbtree erase restructuring and conditional span iteration, but it remains library-level coverage only; no subsystem migration is claimed.
+
+## 2026-12-05 linear_ranges verification update
+
+`lib/linear_ranges.c` is verified in the narrow x86-64 tiny QEMU/KUnit scope. The inventory now records 72 verified implementation files and 65,868 implementation files remaining `NOT_STARTED` (approximately 0.109% verified implementation-file coverage). This remains library-level coverage only; no subsystem migration is claimed.
