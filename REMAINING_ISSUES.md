@@ -137,9 +137,10 @@ State: 130 VERIFIED files on `zcode/parallel-lib-batch-20261205`, pushed through
 
 Pending in this session:
 
-- Tinsel/OpenRouter audits for OID and sg_split stalled with no output; a
-  `deepseek-v4.1-flash` verification job was launched over both final sources. Record its
-  result under the respective `evidence/` directory before relying on it.
+- Tinsel audits completed: OID found one real NULL+`add(0)` UB for zero-size input
+  (fixed, rebuilt #101, re-gated 3/3); sg_split reported no concrete defects (2/2 KUnit,
+  including the mapped case). deepseek-v4.1-flash fallback verification returned empty
+  responses twice and is not counted.
 - The shared `zcode-batch1-src` tree contains an unrelated foreign `once_rust` KUnit crash
   (`kthread_stop` NULL dereference). It is not part of these waves; the wave-3 evidence uses
   per-suite `kunit.filter_glob` boots to avoid it.

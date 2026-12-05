@@ -58,6 +58,13 @@ case, and for `in_mapped_nents = 2` the mapped addresses/lengths (0x1032/50, 0x2
 `nm vmlinux` shows `__ksymtab_sg_split` and `T sg_split`; no `sg_split.o` C object is
 linked.
 
+## Independent audit
+
+Tinsel/OpenRouter reviewed the final source and reported: "No concrete defects found."
+Raw output is in `audit/sg.tinsel.md`. A deepseek-v4.1-flash fallback verification was
+attempted twice but returned empty responses after ~450 s each; it is not counted as
+evidence.
+
 ## Not claimed
 
 - No 32-bit/non-x86 build.
