@@ -1373,7 +1373,7 @@
 -MODULE_LICENSE("GPL");
 --- /dev/null
 +++ b/lib/crypto/sha1_rust.rs
-@@ -0,0 +1,662 @@
+@@ -0,0 +1,665 @@
 +// SPDX-License-Identifier: GPL-2.0
 +//! SHA-1 and HMAC-SHA1 library functions.
 +//!
@@ -1571,6 +1571,9 @@
 +}
 +
 +unsafe fn sha1_blocks_generic(state: &mut Sha1BlockState, mut data: *const u8, mut nblocks: usize) {
++    if nblocks == 0 {
++        return;
++    }
 +    let mut workspace = [0u32; SHA1_WORKSPACE_WORDS];
 +
 +    loop {
@@ -2038,7 +2041,7 @@
 +}
 --- /dev/null
 +++ b/lib/crypto/sha256_rust.rs
-@@ -0,0 +1,1236 @@
+@@ -0,0 +1,1239 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +//! SHA-224, SHA-256, HMAC-SHA224, and HMAC-SHA256 library functions.
 +//!
@@ -2375,6 +2378,9 @@
 +}
 +
 +unsafe fn sha256_blocks(state: *mut Sha256BlockState, mut data: *const u8, mut nblocks: usize) {
++    if nblocks == 0 {
++        return;
++    }
 +    let mut w = [0u32; 64];
 +    loop {
 +        // SAFETY: caller guarantees `state` and `data` are valid for one block.
@@ -3277,7 +3283,7 @@
 +}
 --- /dev/null
 +++ b/lib/crypto/md5_rust.rs
-@@ -0,0 +1,792 @@
+@@ -0,0 +1,795 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +//! MD5 and HMAC-MD5 library functions.
 +//!
@@ -3486,6 +3492,9 @@
 +///
 +/// `data` must point to at least `nblocks * MD5_BLOCK_SIZE` readable bytes.
 +unsafe fn md5_blocks(state: &mut Md5BlockState, data: *const u8, nblocks: usize) {
++    if nblocks == 0 {
++        return;
++    }
 +    let mut p = data;
 +    let mut n = nblocks;
 +    loop {

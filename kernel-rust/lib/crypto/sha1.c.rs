@@ -195,6 +195,9 @@ unsafe fn sha1_block_generic(
 }
 
 unsafe fn sha1_blocks_generic(state: &mut Sha1BlockState, mut data: *const u8, mut nblocks: usize) {
+    if nblocks == 0 {
+        return;
+    }
     let mut workspace = [0u32; SHA1_WORKSPACE_WORDS];
 
     loop {

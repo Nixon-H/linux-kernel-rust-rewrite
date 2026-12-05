@@ -1,6 +1,8 @@
 make[1]: Entering directory '/home/ubuntu/zcode-batch1-build'
   DESCEND objtool
   RUSTC     lib/crypto/sha256_rust.o
+  RUSTC     lib/crypto/md5_rust.o
+  RUSTC     lib/crypto/sha1_rust.o
   AR      lib/crypto/built-in.a
   AR      lib/built-in.a
   AR      built-in.a
@@ -40,5 +42,5 @@ make[1]: Entering directory '/home/ubuntu/zcode-batch1-build'
   LD      arch/x86/boot/setup.elf
   OBJCOPY arch/x86/boot/setup.bin
   BUILD   arch/x86/boot/bzImage
-Kernel: arch/x86/boot/bzImage is ready  (#95)
+Kernel: arch/x86/boot/bzImage is ready  (#96)
 make[1]: Leaving directory '/home/ubuntu/zcode-batch1-build'

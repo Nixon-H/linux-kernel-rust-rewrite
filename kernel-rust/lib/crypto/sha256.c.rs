@@ -334,6 +334,9 @@ unsafe fn memzero_explicit_bytes(ptr: *mut u8, len: usize) {
 }
 
 unsafe fn sha256_blocks(state: *mut Sha256BlockState, mut data: *const u8, mut nblocks: usize) {
+    if nblocks == 0 {
+        return;
+    }
     let mut w = [0u32; 64];
     loop {
         // SAFETY: caller guarantees `state` and `data` are valid for one block.

@@ -206,6 +206,9 @@ unsafe fn md5_block_from_ptr(state: &mut Md5BlockState, data: *const u8) {
 ///
 /// `data` must point to at least `nblocks * MD5_BLOCK_SIZE` readable bytes.
 unsafe fn md5_blocks(state: &mut Md5BlockState, data: *const u8, nblocks: usize) {
+    if nblocks == 0 {
+        return;
+    }
     let mut p = data;
     let mut n = nblocks;
     loop {
