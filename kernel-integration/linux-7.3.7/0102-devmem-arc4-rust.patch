@@ -1,0 +1,369 @@
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -348,7 +348,7 @@
+ # pldmfw library
+ obj-$(CONFIG_PLDMFW) += pldmfw/
+ 
+-obj-$(CONFIG_GENERIC_LIB_DEVMEM_IS_ALLOWED) += devmem_is_allowed.o
++obj-$(CONFIG_GENERIC_LIB_DEVMEM_IS_ALLOWED) += devmem_is_allowed_rust.o
+ 
+ obj-$(CONFIG_FIRMWARE_TABLE) += fw_table.o
+ 
+--- a/lib/devmem_is_allowed.c
++++ /dev/null
+@@ -1,28 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-/*
+- * A generic version of devmem_is_allowed.
+- *
+- * Based on arch/arm64/mm/mmap.c
+- *
+- * Copyright (C) 2020 Google, Inc.
+- * Copyright (C) 2012 ARM Ltd.
+- */
+-
+-#include <linux/mm.h>
+-#include <linux/ioport.h>
+-#include <linux/io.h>
+-
+-/*
+- * devmem_is_allowed() checks to see if /dev/mem access to a certain address
+- * is valid. The argument is a physical page number.  We mimic x86 here by
+- * disallowing access to system RAM as well as device-exclusive MMIO regions.
+- * This effectively disable read()/write() on /dev/mem.
+- */
+-int devmem_is_allowed(unsigned long pfn)
+-{
+-	if (iomem_is_exclusive(PFN_PHYS(pfn)))
+-		return 0;
+-	if (!page_is_ram(pfn))
+-		return 1;
+-	return 0;
+-}
+--- /dev/null
++++ b/lib/devmem_is_allowed_rust.rs
+@@ -0,0 +1,50 @@
++// SPDX-License-Identifier: GPL-2.0-only
++//! Strict pure-Rust migration of `lib/devmem_is_allowed.c`.
++//!
++//! Based on arch/arm64/mm/mmap.c
++//! Copyright (C) 2020 Google, Inc.
++//! Copyright (C) 2012 ARM Ltd.
++
++use kernel::prelude::*;
++use kernel::ffi::{c_int,c_ulong};
++use kernel::bindings;
++
++#[inline(always)]
++fn devmem_decision(exclusive: bool, ram: bool) -> c_int {
++    if exclusive {
++        0
++    } else if !ram {
++        1
++    } else {
++        0
++    }
++}
++
++/// Checks whether /dev/mem access to a physical page frame is allowed.
++#[no_mangle]
++pub extern "C" fn devmem_is_allowed(pfn: c_ulong) -> c_int {
++    let phys = (pfn as bindings::phys_addr_t) << bindings::PAGE_SHIFT;
++    devmem_decision(
++        unsafe { bindings::iomem_is_exclusive(phys) },
++        unsafe { bindings::page_is_ram(pfn) } != 0,
++    )
++}
++
++#[kunit_tests(devmem_is_allowed_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn truth_table_is_exact() {
++        assert_eq!(devmem_decision(true, true), 0);
++        assert_eq!(devmem_decision(true, false), 0);
++        assert_eq!(devmem_decision(false, false), 1);
++        assert_eq!(devmem_decision(false, true), 0);
++    }
++
++    #[test]
++    fn exported_entry_is_callable() {
++        let r = devmem_is_allowed(0);
++        assert!(r == 0 || r == 1);
++    }
++}
+--- a/lib/crypto/Makefile
++++ b/lib/crypto/Makefile
+@@ -64,7 +64,7 @@
+ libaescfb-y					:= aescfb.o
+ 
+ obj-$(CONFIG_CRYPTO_LIB_ARC4)			+= libarc4.o
+-libarc4-y					:= arc4.o
++libarc4-y := arc4_rust.o
+ 
+ obj-$(CONFIG_CRYPTO_LIB_GF128MUL)		+= gf128mul.o
+ 
+--- a/lib/crypto/arc4.c
++++ /dev/null
+@@ -1,76 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/*
+- * Cryptographic API
+- *
+- * ARC4 Cipher Algorithm
+- *
+- * Jon Oberheide <jon@oberheide.org>
+- */
+-
+-#include <crypto/arc4.h>
+-#include <linux/export.h>
+-#include <linux/module.h>
+-
+-int arc4_setkey(struct arc4_ctx *ctx, const u8 *in_key, unsigned int key_len)
+-{
+-	int i, j = 0, k = 0;
+-
+-	ctx->x = 1;
+-	ctx->y = 0;
+-
+-	for (i = 0; i < 256; i++)
+-		ctx->S[i] = i;
+-
+-	for (i = 0; i < 256; i++) {
+-		u32 a = ctx->S[i];
+-
+-		j = (j + in_key[k] + a) & 0xff;
+-		ctx->S[i] = ctx->S[j];
+-		ctx->S[j] = a;
+-		if (++k >= key_len)
+-			k = 0;
+-	}
+-
+-	return 0;
+-}
+-EXPORT_SYMBOL(arc4_setkey);
+-
+-void arc4_crypt(struct arc4_ctx *ctx, u8 *out, const u8 *in, unsigned int len)
+-{
+-	u32 *const S = ctx->S;
+-	u32 x, y, a, b;
+-	u32 ty, ta, tb;
+-
+-	if (len == 0)
+-		return;
+-
+-	x = ctx->x;
+-	y = ctx->y;
+-
+-	a = S[x];
+-	y = (y + a) & 0xff;
+-	b = S[y];
+-
+-	do {
+-		S[y] = a;
+-		a = (a + b) & 0xff;
+-		S[x] = b;
+-		x = (x + 1) & 0xff;
+-		ta = S[x];
+-		ty = (y + ta) & 0xff;
+-		tb = S[ty];
+-		*out++ = *in++ ^ S[a];
+-		if (--len == 0)
+-			break;
+-		y = ty;
+-		a = ta;
+-		b = tb;
+-	} while (true);
+-
+-	ctx->x = x;
+-	ctx->y = y;
+-}
+-EXPORT_SYMBOL(arc4_crypt);
+-
+-MODULE_DESCRIPTION("ARC4 Cipher Algorithm");
+-MODULE_LICENSE("GPL");
+--- /dev/null
++++ b/lib/crypto/arc4_rust.rs
+@@ -0,0 +1,174 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! Strict pure-Rust migration of `lib/crypto/arc4.c`.
++
++use core::ffi::{c_int,c_uint};
++use kernel::prelude::*;
++use kernel::bindings;
++
++/// Initializes the ARC4 key-scheduling state.
++///
++/// # Safety
++/// `ctx` must be a valid exclusive `arc4_ctx`, `in_key` readable for
++/// `key_len` bytes, and `key_len` must be nonzero.
++#[export]
++pub unsafe extern "C" fn arc4_setkey(ctx: *mut bindings::arc4_ctx, in_key: *const u8, key_len: c_uint) -> c_int {
++    let mut j: u32 = 0;
++    let mut k: usize = 0;
++    unsafe {
++        (*ctx).x = 1;
++        (*ctx).y = 0;
++        let s = core::ptr::addr_of_mut!((*ctx).S).cast::<u32>();
++        for i in 0..256usize {
++            *s.add(i) = i as u32;
++        }
++        for i in 0..256usize {
++            let a = *s.add(i);
++            j = j.wrapping_add((*in_key.add(k)) as u32).wrapping_add(a) & 0xff;
++            let si = *s.add(j as usize);
++            *s.add(i) = si;
++            *s.add(j as usize) = a;
++            k += 1;
++            if k >= key_len as usize {
++                k = 0;
++            }
++        }
++    }
++    0
++}
++kernel::export_c_symbol!(arc4_setkey);
++
++/// Encrypts or decrypts `len` bytes with ARC4.
++///
++/// # Safety
++/// `ctx` must be valid and exclusively mutable, `out` writable and `in` readable
++/// for `len` bytes. Buffers may overlap exactly for in-place operation as in C.
++#[export]
++pub unsafe extern "C" fn arc4_crypt(ctx: *mut bindings::arc4_ctx, mut out: *mut u8, mut inp: *const u8, mut len: c_uint) {
++    if len == 0 {
++        return;
++    }
++    unsafe {
++        let s = core::ptr::addr_of_mut!((*ctx).S).cast::<u32>();
++        let mut x = (*ctx).x;
++        let mut y = (*ctx).y;
++        let mut a = *s.add(x as usize);
++        y = y.wrapping_add(a) & 0xff;
++        let mut b = *s.add(y as usize);
++        loop {
++            *s.add(y as usize) = a;
++            a = a.wrapping_add(b) & 0xff;
++            *s.add(x as usize) = b;
++            x = x.wrapping_add(1) & 0xff;
++            let ta = *s.add(x as usize);
++            let ty = y.wrapping_add(ta) & 0xff;
++            let tb = *s.add(ty as usize);
++            *out = *inp ^ (*s.add(a as usize) as u8);
++            out = out.add(1);
++            inp = inp.add(1);
++            len -= 1;
++            if len == 0 {
++                break;
++            }
++            y = ty;
++            a = ta;
++            b = tb;
++        }
++        (*ctx).x = x;
++        (*ctx).y = y;
++    }
++}
++kernel::export_c_symbol!(arc4_crypt);
++
++struct Arc4Module;
++impl kernel::Module for Arc4Module {
++    fn init(_module: &'static ThisModule) -> Result<Self> { Ok(Self) }
++}
++module! {
++    type: Arc4Module,
++    name: "libarc4",
++    description: "ARC4 Cipher Algorithm",
++    license: "GPL",
++}
++
++#[kunit_tests(arc4_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn rfc6229_style_reference_vector() {
++        let mut ctx = bindings::arc4_ctx::default();
++        let key = *b"Key";
++        let plain = *b"Plaintext";
++        let expect = [0xbb,0xf3,0x16,0xe8,0xd9,0x40,0xaf,0x0a,0xd3];
++        let mut out = [0u8; 9];
++        unsafe {
++            assert_eq!(arc4_setkey(&mut ctx, key.as_ptr(), key.len() as c_uint), 0);
++            arc4_crypt(&mut ctx, out.as_mut_ptr(), plain.as_ptr(), plain.len() as c_uint);
++        }
++        assert_eq!(out, expect);
++    }
++
++    fn reference_arc4(key: &[u8], input: &[u8], out: &mut [u8]) {
++        let mut s = [0u8; 256];
++        for i in 0..256 { s[i] = i as u8; }
++        let mut j = 0usize;
++        for i in 0..256 {
++            j = (j + s[i] as usize + key[i % key.len()] as usize) & 0xff;
++            s.swap(i, j);
++        }
++        let mut x = 0usize;
++        let mut y = 0usize;
++        for (i, b) in input.iter().enumerate() {
++            x = (x + 1) & 0xff;
++            y = (y + s[x] as usize) & 0xff;
++            s.swap(x, y);
++            out[i] = b ^ s[((s[x] as usize + s[y] as usize) & 0xff) as usize];
++        }
++    }
++
++    #[test]
++    fn independent_reference_and_streaming_state() {
++        let mut key = [0u8; 256];
++        let mut input = [0u8; 300];
++        for i in 0..256 { key[i] = (i * 19 + 3) as u8; }
++        for i in 0..300 { input[i] = (i * 37 + 11) as u8; }
++        let mut reference = [0u8; 300];
++        reference_arc4(&key, &input, &mut reference);
++
++        let mut ctx = bindings::arc4_ctx::default();
++        let mut one_shot = [0u8; 300];
++        unsafe {
++            assert_eq!(arc4_setkey(&mut ctx, key.as_ptr(), 256), 0);
++            arc4_crypt(&mut ctx, one_shot.as_mut_ptr(), input.as_ptr(), 300);
++        }
++        assert_eq!(one_shot, reference);
++
++        let mut split_ctx = bindings::arc4_ctx::default();
++        let mut split = [0u8; 300];
++        unsafe {
++            assert_eq!(arc4_setkey(&mut split_ctx, key.as_ptr(), 256), 0);
++            arc4_crypt(&mut split_ctx, split.as_mut_ptr(), input.as_ptr(), 1);
++            arc4_crypt(&mut split_ctx, split[1..].as_mut_ptr(), input[1..].as_ptr(), 7);
++            arc4_crypt(&mut split_ctx, split[8..].as_mut_ptr(), input[8..].as_ptr(), 292);
++        }
++        assert_eq!(split, one_shot);
++    }
++
++    #[test]
++    fn in_place_and_zero_length() {
++        let mut ctx = bindings::arc4_ctx::default();
++        let key = *b"Wiki";
++        let mut data = *b"plain";
++        let mut reference = [0u8; 5];
++        reference_arc4(&key, b"plain", &mut reference);
++        let before = data;
++        unsafe {
++            assert_eq!(arc4_setkey(&mut ctx, key.as_ptr(), key.len() as c_uint), 0);
++            let x = ctx.x; let y = ctx.y;
++            arc4_crypt(&mut ctx, data.as_mut_ptr(), data.as_ptr(), 0);
++            assert_eq!((ctx.x, ctx.y, data), (x, y, before));
++            arc4_crypt(&mut ctx, data.as_mut_ptr(), data.as_ptr(), data.len() as c_uint);
++        }
++        assert_eq!(data, reference);
++    }
++}
+--- a/rust/bindings/bindings_helper.h
++++ b/rust/bindings/bindings_helper.h
+@@ -244,3 +244,4 @@
+ #include <linux/btree.h>
+ #include <linux/libgcc.h>
+ #include <linux/iommu-helper.h>
++#include <crypto/arc4.h>

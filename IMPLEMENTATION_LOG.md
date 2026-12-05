@@ -393,3 +393,7 @@ The already verified `lib/llist.c` migration was corrected after audit showed th
 ## 2026-12-05 — net_utils and iommu-helper
 
 - Migrated `net_utils` and `iommu-helper` to pure Rust as verified files 89-90. Warning-free build #43, forced-link QEMU/KUnit passes for both suites, exact export matrix (`mac_pton` plain export; `iommu_area_alloc` unexported), byte identity, and zero-byte reconstruction. Native consumer/32-bit/non-x86 validation is not claimed.
+
+## 2026-12-05 — devmem_is_allowed and ARC4
+
+- Migrated `devmem_is_allowed` and `crypto/arc4` to pure Rust as verified files 91-92. Warning-free build #47, forced-link QEMU/KUnit passes, exact plain ARC4 exports/no devmem export, byte identity, and zero-byte reconstruction. Module/non-x86/native consumer validation is not claimed.
