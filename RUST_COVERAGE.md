@@ -103,3 +103,7 @@ Fifty-two upstream implementation files now have verified in-kernel Rust counter
 ## 2026-12-05 decompress verification update
 
 Fifty-three upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/decompress.c`. The inventory records 53 `VERIFIED` rows and 65,887 implementation files remaining `NOT_STARTED` (approximately 0.080% verified coverage). This remains small infrastructure/library coverage only; no subsystem migration is claimed.
+
+## 2026-12-05 lockref verification update
+
+Fifty-four upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/lockref.c`. The inventory records 54 `VERIFIED` rows and 65,886 implementation files remaining `NOT_STARTED` (approximately 0.082% verified coverage). This remains infrastructure/library coverage only; no subsystem migration is claimed.
