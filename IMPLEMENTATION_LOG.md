@@ -417,3 +417,7 @@ The already verified `lib/llist.c` migration was corrected after audit showed th
 ## 2026-12-06 — div64 and math KUnit tests
 
 - Migrated `lib/math/div64.c` and the `gcd`/`int_sqrt` KUnit suites to pure Rust as verified files 105-107. Warning-free build, QEMU/KUnit at SMP=2 (`div64_rust` 2 pass with 3 32-bit-only skips, `math_gcd`, `math_int_sqrt`), exact x86_64 export matrix (`iter_div_u64_rem` and `mul_u64_add_u64_div_u64` plain), byte identity, and zero-byte reconstruction. The reference divider avoids the unavailable `__udivti3`. 32-bit-only helpers, native consumers, and performance validation are not claimed.
+
+## 2026-12-06 — int_log/int_pow KUnit and memregion
+
+- Migrated the `int_log` and `int_pow` KUnit suites and `lib/memregion.c` to pure Rust as verified files 108-110. Warning-free build, QEMU/KUnit at SMP=2 (`math_int_log` 2/2, `math_int_pow` 1/1, `memregion_rust` 1/1), plain `memregion_alloc`/`memregion_free` ksymtab exports, byte identity, and zero-byte reconstruction. The memregion static IDA is initialized as the exact `DEFINE_IDA` equivalent (`XA_FLAGS_ALLOC | XA_FLAGS_LOCK_IRQ`). 32-bit, native memregion consumers, the Kconfig MEMREGION path, and performance validation are not claimed.

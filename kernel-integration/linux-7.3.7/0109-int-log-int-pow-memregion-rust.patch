@@ -1,0 +1,558 @@
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -245,7 +245,7 @@
+ 
+ obj-$(CONFIG_SG_SPLIT) += sg_split.o
+ obj-$(CONFIG_SG_POOL) += sg_pool.o
+-obj-$(CONFIG_MEMREGION) += memregion.o
++obj-$(CONFIG_MEMREGION) += memregion_rust.o
+ obj-$(CONFIG_STMP_DEVICE) += stmp_device.o
+ obj-$(CONFIG_IRQ_POLL) += irq_poll.o
+ 
+--- a/lib/math/tests/Makefile
++++ b/lib/math/tests/Makefile
+@@ -1,8 +1,8 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+ 
+ obj-$(CONFIG_GCD_KUNIT_TEST)		+= gcd_kunit.o
+-obj-$(CONFIG_INT_LOG_KUNIT_TEST)	+= int_log_kunit.o
+-obj-$(CONFIG_INT_POW_KUNIT_TEST)	+= int_pow_kunit.o
++obj-$(CONFIG_INT_LOG_KUNIT_TEST)	+= int_log_kunit_rust.o
++obj-$(CONFIG_INT_POW_KUNIT_TEST)	+= int_pow_kunit_rust.o
+ obj-$(CONFIG_INT_SQRT_KUNIT_TEST)	+= int_sqrt_kunit.o
+ obj-$(CONFIG_POLYNOMIAL_KUNIT_TEST)	+= polynomial_kunit.o
+ obj-$(CONFIG_PRIME_NUMBERS_KUNIT_TEST)	+= prime_numbers_kunit.o
+--- a/lib/math/tests/int_log_kunit.c
++++ /dev/null
+@@ -1,74 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-#include <kunit/test.h>
+-#include <linux/int_log.h>
+-
+-struct test_case_params {
+-	u32 value;
+-	unsigned int expected_result;
+-	const char *name;
+-};
+-
+-
+-/* The expected result takes into account the log error */
+-static const struct test_case_params intlog2_params[] = {
+-	{0, 0, "Log base 2 of 0"},
+-	{1, 0, "Log base 2 of 1"},
+-	{2, 16777216, "Log base 2 of 2"},
+-	{3, 26591232, "Log base 2 of 3"},
+-	{4, 33554432, "Log base 2 of 4"},
+-	{8, 50331648, "Log base 2 of 8"},
+-	{16, 67108864, "Log base 2 of 16"},
+-	{32, 83886080, "Log base 2 of 32"},
+-	{U32_MAX, 536870911, "Log base 2 of MAX"},
+-};
+-
+-static const struct test_case_params intlog10_params[] = {
+-	{0, 0, "Log base 10 of 0"},
+-	{1, 0, "Log base 10 of 1"},
+-	{6, 13055203, "Log base 10 of 6"},
+-	{10, 16777225, "Log base 10 of 10"},
+-	{100, 33554450, "Log base 10 of 100"},
+-	{1000, 50331675, "Log base 10 of 1000"},
+-	{10000, 67108862, "Log base 10 of 10000"},
+-	{U32_MAX, 161614247, "Log base 10 of MAX"}
+-};
+-
+-static void get_desc(const struct test_case_params *tc, char *desc)
+-{
+-	strscpy(desc, tc->name, KUNIT_PARAM_DESC_SIZE);
+-}
+-
+-
+-KUNIT_ARRAY_PARAM(intlog2, intlog2_params, get_desc);
+-
+-static void intlog2_test(struct kunit *test)
+-{
+-	const struct test_case_params *tc = (const struct test_case_params *)test->param_value;
+-
+-	KUNIT_EXPECT_EQ(test, tc->expected_result, intlog2(tc->value));
+-}
+-
+-KUNIT_ARRAY_PARAM(intlog10, intlog10_params, get_desc);
+-
+-static void intlog10_test(struct kunit *test)
+-{
+-	const struct test_case_params *tc = (const struct test_case_params *)test->param_value;
+-
+-	KUNIT_EXPECT_EQ(test, tc->expected_result, intlog10(tc->value));
+-}
+-
+-static struct kunit_case math_int_log_test_cases[] = {
+-	KUNIT_CASE_PARAM(intlog2_test, intlog2_gen_params),
+-	KUNIT_CASE_PARAM(intlog10_test, intlog10_gen_params),
+-	{}
+-};
+-
+-static struct kunit_suite int_log_test_suite = {
+-	.name = "math-int_log",
+-	.test_cases =  math_int_log_test_cases,
+-};
+-
+-kunit_test_suites(&int_log_test_suite);
+-
+-MODULE_DESCRIPTION("math.int_log KUnit test suite");
+-MODULE_LICENSE("GPL");
+--- /dev/null
++++ b/lib/math/tests/int_log_kunit_rust.rs
+@@ -0,0 +1,124 @@
++// SPDX-License-Identifier: GPL-2.0-only
++//! KUnit tests for math int_log functions.
++
++use kernel::prelude::*;
++
++unsafe extern "C" {
++    fn intlog2(value: u32) -> core::ffi::c_uint;
++    fn intlog10(value: u32) -> core::ffi::c_uint;
++}
++
++struct TestCase {
++    value: u32,
++    expected_result: core::ffi::c_uint,
++}
++
++const INTLOG2_PARAMS: [TestCase; 9] = [
++    TestCase {
++        value: 0,
++        expected_result: 0,
++    },
++    TestCase {
++        value: 1,
++        expected_result: 0,
++    },
++    TestCase {
++        value: 2,
++        expected_result: 16_777_216,
++    },
++    TestCase {
++        value: 3,
++        expected_result: 26_591_232,
++    },
++    TestCase {
++        value: 4,
++        expected_result: 33_554_432,
++    },
++    TestCase {
++        value: 8,
++        expected_result: 50_331_648,
++    },
++    TestCase {
++        value: 16,
++        expected_result: 67_108_864,
++    },
++    TestCase {
++        value: 32,
++        expected_result: 83_886_080,
++    },
++    TestCase {
++        value: u32::MAX,
++        expected_result: 536_870_911,
++    },
++];
++
++const INTLOG10_PARAMS: [TestCase; 8] = [
++    TestCase {
++        value: 0,
++        expected_result: 0,
++    },
++    TestCase {
++        value: 1,
++        expected_result: 0,
++    },
++    TestCase {
++        value: 6,
++        expected_result: 13_055_203,
++    },
++    TestCase {
++        value: 10,
++        expected_result: 16_777_225,
++    },
++    TestCase {
++        value: 100,
++        expected_result: 33_554_450,
++    },
++    TestCase {
++        value: 1000,
++        expected_result: 50_331_675,
++    },
++    TestCase {
++        value: 10000,
++        expected_result: 67_108_862,
++    },
++    TestCase {
++        value: u32::MAX,
++        expected_result: 161_614_247,
++    },
++];
++
++#[kunit_tests(math_int_log)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn intlog2_test() {
++        for tc in INTLOG2_PARAMS.iter() {
++            let got = unsafe { intlog2(tc.value) };
++            assert_eq!(got, tc.expected_result);
++        }
++    }
++
++    #[test]
++    fn intlog10_test() {
++        for tc in INTLOG10_PARAMS.iter() {
++            let got = unsafe { intlog10(tc.value) };
++            assert_eq!(got, tc.expected_result);
++        }
++    }
++}
++
++struct IntLogKunitTestModule;
++
++impl kernel::Module for IntLogKunitTestModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(IntLogKunitTestModule)
++    }
++}
++
++module! {
++    type: IntLogKunitTestModule,
++    name: "int_log_kunit_rust",
++    description: "math.int_log KUnit test suite",
++    license: "GPL",
++}
+--- a/lib/math/tests/int_pow_kunit.c
++++ /dev/null
+@@ -1,52 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-
+-#include <kunit/test.h>
+-#include <linux/math.h>
+-
+-struct test_case_params {
+-	u64 base;
+-	unsigned int exponent;
+-	u64 expected_result;
+-	const char *name;
+-};
+-
+-static const struct test_case_params params[] = {
+-	{ 64, 0, 1, "Power of zero" },
+-	{ 64, 1, 64, "Power of one"},
+-	{ 0, 5, 0, "Base zero" },
+-	{ 1, 64, 1, "Base one" },
+-	{ 2, 2, 4, "Two squared"},
+-	{ 2, 3, 8, "Two cubed"},
+-	{ 5, 5, 3125, "Five raised to the fifth power" },
+-	{ U64_MAX, 1, U64_MAX, "Max base" },
+-	{ 2, 63, 9223372036854775808ULL, "Large result"},
+-};
+-
+-static void get_desc(const struct test_case_params *tc, char *desc)
+-{
+-	strscpy(desc, tc->name, KUNIT_PARAM_DESC_SIZE);
+-}
+-
+-KUNIT_ARRAY_PARAM(int_pow, params, get_desc);
+-
+-static void int_pow_test(struct kunit *test)
+-{
+-	const struct test_case_params *tc = (const struct test_case_params *)test->param_value;
+-
+-	KUNIT_EXPECT_EQ(test, tc->expected_result, int_pow(tc->base, tc->exponent));
+-}
+-
+-static struct kunit_case math_int_pow_test_cases[] = {
+-	KUNIT_CASE_PARAM(int_pow_test, int_pow_gen_params),
+-	{}
+-};
+-
+-static struct kunit_suite int_pow_test_suite = {
+-	.name = "math-int_pow",
+-	.test_cases = math_int_pow_test_cases,
+-};
+-
+-kunit_test_suites(&int_pow_test_suite);
+-
+-MODULE_DESCRIPTION("math.int_pow KUnit test suite");
+-MODULE_LICENSE("GPL");
+--- /dev/null
++++ b/lib/math/tests/int_pow_kunit_rust.rs
+@@ -0,0 +1,109 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++//! math.int_pow KUnit test suite
++
++use kernel::prelude::*;
++
++module! {
++    type: IntPowKunit,
++    name: "int_pow_kunit_rust",
++    description: "math.int_pow KUnit test suite",
++    license: "GPL",
++}
++
++struct IntPowKunit;
++
++impl kernel::Module for IntPowKunit {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(IntPowKunit)
++    }
++}
++
++#[kunit_tests(math_int_pow)]
++mod tests {
++    use kernel::ffi::c_uint;
++
++    unsafe extern "C" {
++        fn int_pow(base: u64, exp: c_uint) -> u64;
++    }
++
++    struct TestCaseParams {
++        base: u64,
++        exponent: c_uint,
++        expected_result: u64,
++        name: &'static str,
++    }
++
++    static PARAMS: [TestCaseParams; 9] = [
++        TestCaseParams {
++            base: 64,
++            exponent: 0,
++            expected_result: 1,
++            name: "Power of zero",
++        },
++        TestCaseParams {
++            base: 64,
++            exponent: 1,
++            expected_result: 64,
++            name: "Power of one",
++        },
++        TestCaseParams {
++            base: 0,
++            exponent: 5,
++            expected_result: 0,
++            name: "Base zero",
++        },
++        TestCaseParams {
++            base: 1,
++            exponent: 64,
++            expected_result: 1,
++            name: "Base one",
++        },
++        TestCaseParams {
++            base: 2,
++            exponent: 2,
++            expected_result: 4,
++            name: "Two squared",
++        },
++        TestCaseParams {
++            base: 2,
++            exponent: 3,
++            expected_result: 8,
++            name: "Two cubed",
++        },
++        TestCaseParams {
++            base: 5,
++            exponent: 5,
++            expected_result: 3125,
++            name: "Five raised to the fifth power",
++        },
++        TestCaseParams {
++            base: u64::MAX,
++            exponent: 1,
++            expected_result: u64::MAX,
++            name: "Max base",
++        },
++        TestCaseParams {
++            base: 2,
++            exponent: 63,
++            expected_result: 9_223_372_036_854_775_808u64,
++            name: "Large result",
++        },
++    ];
++
++    #[test]
++    fn int_pow_test() {
++        let mut i: usize = 0;
++        while i < PARAMS.len() {
++            let tc = &PARAMS[i];
++            // SAFETY: `int_pow` is the existing kernel C function declared in
++            // `linux/math.h` with signature `u64 int_pow(u64 base, unsigned int exp)`.
++            // It takes only scalar values by value and performs no memory access through
++            // pointers supplied by this test.
++            let actual = unsafe { int_pow(tc.base, tc.exponent) };
++            let _ = tc.name;
++            assert_eq!(tc.expected_result, actual);
++            i += 1;
++        }
++    }
++}
+--- a/lib/memregion.c
++++ /dev/null
+@@ -1,19 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-/* identifiers for device / performance-differentiated memory regions */
+-#include <linux/idr.h>
+-#include <linux/types.h>
+-#include <linux/memregion.h>
+-
+-static DEFINE_IDA(memregion_ids);
+-
+-int memregion_alloc(gfp_t gfp)
+-{
+-	return ida_alloc(&memregion_ids, gfp);
+-}
+-EXPORT_SYMBOL(memregion_alloc);
+-
+-void memregion_free(int id)
+-{
+-	ida_free(&memregion_ids, id);
+-}
+-EXPORT_SYMBOL(memregion_free);
+--- /dev/null
++++ b/lib/memregion_rust.rs
+@@ -0,0 +1,138 @@
++// SPDX-License-Identifier: GPL-2.0
++//! Identifiers for device / performance-differentiated memory regions.
++//!
++//! Pure-Rust migration of `lib/memregion.c`.
++
++use core::cell::UnsafeCell;
++
++use kernel::bindings;
++use kernel::ffi::{c_int, c_uint};
++use kernel::prelude::*;
++
++/// Static IDA storage equivalent to C `DEFINE_IDA(memregion_ids)`.
++///
++/// # Invariants
++///
++/// - The contained `struct ida` is initialized equivalently to C
++///   `DEFINE_IDA(memregion_ids)` / `IDA_INIT(name)`: the xarray head is
++///   zeroed, the xarray spinlock is in its unlocked state, and `xa_flags` is
++///   set to `IDA_INIT_FLAGS` (`XA_FLAGS_LOCK_IRQ | XA_FLAGS_ALLOC`).
++/// - After static initialization, the IDA is accessed only through the kernel
++///   IDA C API (`ida_alloc_range` / `ida_free`), which provides its own
++///   internal synchronization as required by the IDA/xarray contract.
++struct MemregionIds(UnsafeCell<bindings::ida>);
++
++// SAFETY: `struct ida`/xarray operations are synchronized internally by the
++// IDA's own irq-safe lock (`XA_FLAGS_LOCK_IRQ`), matching the original C
++// `DEFINE_IDA(memregion_ids)` usage where concurrent callers rely on IDA
++// internal locking rather than an external mutex.
++unsafe impl Sync for MemregionIds {}
++
++/// Constructs the static IDA initializer equivalent to C `DEFINE_IDA`.
++///
++/// C `DEFINE_IDA(name)` expands to `IDA_INIT(name)`, which initializes the
++/// embedded xarray with a zeroed head, an unlocked spinlock, and
++/// `IDA_INIT_FLAGS`. Zeroing the whole `struct ida` produces the zeroed xarray
++/// head and unlocked spinlock state; setting `xa_flags` to `IDA_INIT_FLAGS`
++/// completes the `XARRAY_INIT(name, IDA_INIT_FLAGS)` / `IDA_INIT` contract.
++const fn ida_init() -> bindings::ida {
++    // SAFETY: A zeroed `struct ida` is the documented C-equivalent base state
++    // for `DEFINE_IDA`/`IDA_INIT`: it yields a zeroed xarray head and an
++    // unlocked spinlock. The IDA flags are then set to `IDA_INIT_FLAGS`
++    // (`XA_FLAGS_LOCK_IRQ | XA_FLAGS_ALLOC`) to match `IDA_INIT`.
++    let mut ida: bindings::ida = unsafe { core::mem::zeroed() };
++    // IDA_INIT_FLAGS = XA_FLAGS_LOCK_IRQ | XA_FLAGS_ALLOC; XA_LOCK_IRQ == 1.
++    ida.xa.xa_flags = (bindings::XA_FLAGS_ALLOC | 1) as _;
++    ida
++}
++
++/// Single global memregion ID allocator, equivalent to C:
++/// `static DEFINE_IDA(memregion_ids);`
++static MEMREGION_IDS: MemregionIds = MemregionIds(UnsafeCell::new(ida_init()));
++
++/// Allocates a memory region identifier.
++///
++/// Semantically equivalent to the upstream C implementation:
++/// `return ida_alloc(&memregion_ids, gfp);`
++/// where `ida_alloc()` is the inline wrapper for
++/// `ida_alloc_range(ida, 0, ~0, gfp)`.
++///
++/// # Safety
++///
++/// Callers must pass a valid `gfp` value accepted by the kernel IDA/xarray
++/// allocation path. This matches the C API contract for `memregion_alloc()`.
++#[no_mangle]
++pub unsafe extern "C" fn memregion_alloc(gfp: c_uint) -> c_int {
++    // SAFETY: `MEMREGION_IDS` points to a valid static IDA initialized by
++    // `ida_init()` to the C `DEFINE_IDA` equivalent state. `ida_alloc_range`
++    // is the kernel C IDA API; calling it with min=0 and max=~0u32 is
++    // semantically identical to the C inline `ida_alloc(&memregion_ids, gfp)`.
++    // The IDA provides its own internal synchronization.
++    unsafe { bindings::ida_alloc_range(MEMREGION_IDS.0.get(), 0, !0u32, gfp) }
++}
++kernel::export_c_symbol!(memregion_alloc);
++
++/// Frees a previously allocated memory region identifier.
++///
++/// Semantically equivalent to the upstream C implementation:
++/// `ida_free(&memregion_ids, id);`
++///
++/// # Safety
++///
++/// `id` must be valid for `ida_free()` as required by the C API contract
++/// (an ID previously allocated from this IDA, or an ID value accepted by the
++/// underlying IDA implementation). This matches the C API contract for
++/// `memregion_free()`.
++#[no_mangle]
++pub unsafe extern "C" fn memregion_free(id: c_int) {
++    // SAFETY: `MEMREGION_IDS` points to a valid static IDA initialized by
++    // `ida_init()` to the C `DEFINE_IDA` equivalent state. `ida_free` is the
++    // kernel C IDA API; passing the IDA pointer and the caller-provided ID
++    // preserves the upstream C behavior, including the C implicit int-to-unsigned
++    // conversion.
++    unsafe { bindings::ida_free(MEMREGION_IDS.0.get(), id as c_uint) };
++}
++kernel::export_c_symbol!(memregion_free);
++
++#[kunit_tests(memregion_rust)]
++mod tests {
++    use super::*;
++    use kernel::bindings;
++
++    #[test]
++    fn test_alloc_free_reuse() {
++        // SAFETY: `GFP_KERNEL` is valid in KUnit process context and the static
++        // memregion IDA is initialized.
++        let id0 = unsafe { super::memregion_alloc(bindings::GFP_KERNEL as c_uint) };
++        // SAFETY: Same as above.
++        let id1 = unsafe { super::memregion_alloc(bindings::GFP_KERNEL as c_uint) };
++        // SAFETY: Same as above.
++        let id2 = unsafe { super::memregion_alloc(bindings::GFP_KERNEL as c_uint) };
++
++        assert!(id0 >= 0);
++        assert!(id1 >= 0);
++        assert!(id2 >= 0);
++        assert_ne!(id0, id1);
++        assert_ne!(id1, id2);
++        assert_ne!(id0, id2);
++
++        // Free one ID and assert the IDA reuses the lowest free ID.
++        // SAFETY: `id1` was allocated by `memregion_alloc` above and has not
++        // been freed.
++        unsafe { super::memregion_free(id1) };
++
++        // SAFETY: `GFP_KERNEL` is valid in KUnit process context and the static
++        // memregion IDA is initialized.
++        let reused = unsafe { super::memregion_alloc(bindings::GFP_KERNEL as c_uint) };
++        assert_eq!(reused, id1);
++
++        // Free the remaining allocated IDs.
++        // SAFETY: `id0` was allocated above and has not been freed.
++        unsafe { super::memregion_free(id0) };
++        // SAFETY: `reused` (the reused `id1`) was allocated above and has not
++        // been freed.
++        unsafe { super::memregion_free(reused) };
++        // SAFETY: `id2` was allocated above and has not been freed.
++        unsafe { super::memregion_free(id2) };
++    }
++}
