@@ -143,3 +143,7 @@ Sixty-two upstream implementation files now have verified in-kernel Rust counter
 ## 2026-12-05 iomap_copy verification update
 
 Sixty-three upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/iomap_copy.c`. The inventory records 63 `VERIFIED` rows and 65,877 implementation files remaining `NOT_STARTED` (approximately 0.096% verified coverage). No subsystem migration is claimed.
+
+## 2026-12-05 find_bit verification update
+
+Sixty-four upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/find_bit.c`. The inventory records 64 `VERIFIED` rows and 65,876 implementation files remaining `NOT_STARTED` (approximately 0.097% verified coverage). No subsystem migration is claimed.
