@@ -1,0 +1,11 @@
+**BLOCKER**
+- None identified by inspection for valid inputs (`size >= 1`, valid aligned limb arrays) on Linux LP64/ILP32: loop count, limb order, wrapping carry `y+=cy; cy=y<cy; y+=x; cy+=y<x`, and return carry match upstream. Width sign-off is uncertain, see MAJOR.
+
+**MAJOR**
+- Unsafe contract incorrect/incomplete: Doc claims upstream “evaluates one limb even when `size` is zero.” Upstream `j=-size; do{...}while(++j)` with `size==0` starts `j==0`, increments to `1`, and loops indefinitely/accesses unbounded limbs until signed-overflow UB, not one limb. Rust instead does exactly one iteration for `size==0` and, for `size<0`, `size as usize` becomes huge and `ptr.add(i)` is UB on overflow/OOB. Doc does not state the real precondition `size>=1`, nor non-null, alignment for `c_ulong`, valid read/write extent of exactly `size` limbs, `isize::MAX` offset limit, or aliasing (exact `res==s1/s2` aliasing is order-safe by read-before-write; shifted overlap is order-dependent). A caller following the doc can cause UB.
+- ABI width unverified (uncertain, potentially BLOCKER on 32-bit): Snippet does not define `mpi_limb_t`/`mpi_size_t`. `c_ulong`/`c_int` match `unsigned long`/`int` on Linux LP64/ILP32, but this is not proven from provided material for all kernel targets. If `mpi_limb_t` is fixed-width `u64`, `c_ulong` (u32 on 32-bit) mismatches limb stride and return width. Header verification required; no validation performed here.
+
+**MINOR**
+- Signature const-ness mismatch: Upstream `s1_ptr`/`s2_ptr` are `mpi_ptr_t` (`mpi_limb_t*`, non-const); Rust uses `*const c_ulong`. Machine ABI is identical, but Rust type does not exactly match the C prototype.
+- Export flavor (uncertain): `#[no_mangle]` yields the correct symbol name by inspection, but kernel Rust convention is `#[export_name="mpihelp_add_n"]`; `#[no_mangle]` is a lint/retention risk, not a proven ABI break on current toolchain.
+- Tests insufficient and width-tied: Single `size==3` carry case only; no `size==1`, no-carry, all-`MAX` carry-chain, zero-limb, or in-place aliasing (`res==s1/s2`) cases. Test uses `usize::MAX` instead of limb-max (`c_ulong::MAX`), masking any limb-width mismatch where `usize != c_ulong`.

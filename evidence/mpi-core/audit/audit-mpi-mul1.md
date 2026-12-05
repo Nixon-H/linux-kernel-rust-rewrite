@@ -1,0 +1,10 @@
+BLOCKER
+- Tests: `mul_1_carry_and_high_bits` asserts wrong result for `a=[MAX,MAX,2], s2=2`. Correct limb arithmetic is `[MAX-1, MAX, 5]`, carry `0`: limb0 `MAX*2 -> low MAX-1, cy=1`; limb1 `MAX*2+1 -> low MAX, cy=1`; limb2 `2*2+1=5, cy=0`. Test expects `[MAX-1,MAX,4]`, carry `1`, so KUnit fails and does not validate the implementation.
+
+MAJOR
+- Unsafe contract / zero and negative size: Safety doc only says pointers must satisfy “upstream limb-array contract”. It does not state `s1_size>0` (inferred, not explicit in snippet, from upstream do-while), `s1_size>=0`, non-null, aligned, readable/writable for `s1_size` limbs, or aliasing rules. Rust unconditionally dereferences limb 0 before checking size: `s1_size==0` performs one OOB read/write; negative `s1_size as usize` becomes huge and loops OOB. Upstream `s1_size==0` is also invalid/non-terminating, so valid `>0` C callers are unaffected, but Rust callers cannot tell `0`/negative are excluded.
+- Export flavor (uncertain, not build-validated): `#[no_mangle]` alone, without kernel Rust `#[export_symbol]`/`#[used]`, is used for a C-called symbol. Cannot verify from snippet whether the kernel LTO/module/modpost build requires `#[export_symbol]` to prevent discard or create export metadata, or whether upstream’s lack of `EXPORT_SYMBOL` in the snippet makes plain `#[no_mangle]` the correct non-exported flavor. Requires build/modpost validation not performed here.
+
+MINOR
+- Multiply width portability: high limb uses `product >> usize::BITS` instead of `c_ulong` width (`size_of::<c_ulong>()*8`/`c_ulong::BITS`). Equal on Linux LP64/ILP32 where `c_ulong` bits == `usize` bits, so no valid-input divergence there, but latent incorrect truncation if widths differ.
+- Tests: only the single incorrect case above. No coverage for carry-add wrap (`prod_low==MAX, cy==1`), `s2_limb==0`, `MAX*MAX`, single limb, or in-place `res_ptr==s1_ptr` aliasing. Test arrays use `usize` rather than `c_ulong`, obscuring ABI portability.

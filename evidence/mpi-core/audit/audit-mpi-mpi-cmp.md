@@ -1,0 +1,13 @@
+BLOCKER
+- B1 Test `sign` type mismatch — compile failure. `make_mpi(..., sign: c_int)` assigns `sign` to `bindings::gcry_mpi.sign`. In kernel `include/linux/mpi.h` `struct gcry_mpi { int alloced; int nlimbs; int nbits; unsigned int sign; unsigned int flags; mpi_limb_t *d; }`, i.e. `sign: c_uint`, not `c_int`: E0308 in KUnit build. Main code uses `sign != 0` and is unaffected. [UNCERTAIN: header/bindings not in prompt, no build performed; verify `bindings::gcry_mpi.sign` in tree]
+- B2 `mpihelp_cmp` FFI signature mismatch. Rust declares `fn mpihelp_cmp(*const c_ulong, *const c_ulong, size: c_int) -> c_int`; upstream callee is `int mpihelp_cmp(mpi_limb_t *, mpi_limb_t *, mpi_size_t)` with kernel `mpi_size_t = unsigned int` (`c_uint`). Wrong Rust FFI type is unsound by contract, must match bindgen type exactly. Valid-input machine result coincidentally unchanged because `i32`/`u32` bit pattern is identical for valid `size ∈ [0, INT_MAX]`. [UNCERTAIN: header not in prompt, no build performed]
+
+MAJOR
+- M1 Test coverage does not exercise the distinguishing paths, header-independent static inspection:
+  - `mpi_cmp_ui`: only `u=0` tested. Untested: `nlimbs>1` positive, `sign=1`, `d[0]>v`, `d[0]<v`, `d[0]==v≠0`, leading-zero normalize, negative zero. Reversed limb comparison passes.
+  - `mpi_cmp`: equal-size differing magnitude via `mpihelp_cmp` untested except self-equal; both-negative equal-size `-cmp` negation untested; both-negative size-diff `vsize-usize` untested; size-diff exact value untested (`2 vs 1 → 1` coincides with clamp to `1`); zero/negative-zero sign combinations untested; normalize of leading zeros untested. Swapped `mpihelp_cmp` arguments, omitted negation, or clamped size-diff all pass existing test.
+
+MINOR
+- m1 `mpihelp_cmp` pointer constness inexact: Rust `*const c_ulong` vs C `mpi_limb_t *` (`*mut`). ABI-identical, signature inexact. [UNCERTAIN: declaration not in prompt]
+- m2 Unsafe contract underspecified: safety docs only say “valid MPI object as upstream requires”, without enumerating non-null/alignment, `d` valid for `nlimbs` limbs when `nlimbs>0`, `nlimbs≥0`/`≤alloced`, `sign∈{0,1}`, no concurrent mutation/aliasing, lifetime. Rust callers cannot derive contract from doc alone.
+- m3 Test helper portability/validity: `[1usize]`/`[0usize,1]` rely on `usize==c_ulong` alias coincidence instead of `c_ulong`; empty-array `[]` dangling `d` is safe only because `nlimbs==0` paths do not dereference it; `make_mpi` sets `nbits=0` for non-zero values and `alloced=nlimbs`, not fully valid MPI invariants (unused by `mpi_cmp`/`mpi_normalize`, misleading for reuse).

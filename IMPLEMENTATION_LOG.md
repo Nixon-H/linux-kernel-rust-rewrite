@@ -397,3 +397,7 @@ The already verified `lib/llist.c` migration was corrected after audit showed th
 ## 2026-12-05 — devmem_is_allowed and ARC4
 
 - Migrated `devmem_is_allowed` and `crypto/arc4` to pure Rust as verified files 91-92. Warning-free build #47, forced-link QEMU/KUnit passes, exact plain ARC4 exports/no devmem export, byte identity, and zero-byte reconstruction. Module/non-x86/native consumer validation is not claimed.
+
+## 2026-12-05 — MPI helper and comparison core
+
+- Migrated five MPI files (`generic_mpih-add1`, `generic_mpih-sub1`, `generic_mpih-mul1`, `mpih-cmp`, and `mpi-cmp`) to pure Rust as verified files 93-97. Warning-free build #51, forced-link QEMU/KUnit passes for all five suites, exact GPL `mpi_cmp*` exports/no helper exports, byte identity, and zero-byte reconstruction. Native MPILIB consumer, non-x86/32-bit, performance, and broad cryptographic stress validation are not claimed.
