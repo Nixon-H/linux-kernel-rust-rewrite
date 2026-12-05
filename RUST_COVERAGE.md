@@ -172,3 +172,7 @@ Sixty-six upstream implementation files now have verified in-kernel Rust counter
 ## 2026-12-05 percpu_counter verification update
 
 `lib/percpu_counter.c` is verified in the narrow x86-64 tiny SMP QEMU/KUnit scope. The inventory now records 70 verified implementation files and 65,870 implementation files remaining `NOT_STARTED` (approximately 0.106% verified implementation-file coverage). This is meaningful library/concurrency-primitive coverage only; no subsystem migration or production completeness is claimed. The same checkpoint strengthens `dec_and_lock` validation with a four-thread kernel-interleaving test, without changing its implementation algorithm.
+
+## 2026-12-05 interval_tree verification update
+
+`lib/interval_tree.c` is verified in the narrow x86-64 tiny QEMU/KUnit scope. The inventory now records 71 verified implementation files and 65,869 implementation files remaining `NOT_STARTED` (approximately 0.108% verified implementation-file coverage). This is a meaningful core library data-structure migration because it includes augmented rbtree erase restructuring and conditional span iteration, but it remains library-level coverage only; no subsystem migration is claimed.

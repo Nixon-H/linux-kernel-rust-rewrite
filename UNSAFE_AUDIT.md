@@ -167,3 +167,7 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-05 percpu_counter FFI boundaries
 
 `kernel-rust/lib/percpu_counter.c.rs` uses unsafe raw-pointer access because the upstream ABI exposes type-erased percpu allocation storage, intrusive hotplug list linkage, raw spinlocks, and caller-owned counter arrays. Primitive helpers expose kernel percpu/cpu/hotplug/list/debug-object macro operations. The cmpxchg helper intentionally preserves upstreams width-punned retry writeback from an s64 local through an s32 percpu operation under the kernels no-strict-aliasing object model. Unsigned batch multiplication explicitly reproduces C `unsigned int` wraparound. No algorithmic logic is implemented in C, and there is no C fallback or export shim.
+
+## 2026-12-05 interval_tree intrusive rbtree ABI
+
+`kernel-rust/lib/interval_tree.c.rs` necessarily uses unsafe raw-pointer operations because Linux interval trees are intrusive, type-erased red-black nodes shared with existing C callers. Unsafe code is confined to embedded-node pointer translation, packed parent/color bit manipulation, volatile child-link writes matching `WRITE_ONCE`, union-aliased span iterator fields, and calls into the already verified Rust rbtree rebalancing ABI. The augmentation propagation/copy/rotation policy, insertion ordering, erase restructuring cases, overlap search/iteration, span consolidation, and export metadata are explicit Rust. No C fallback implementation, C export shim, or C implementation of any interval-tree algorithm exists.
