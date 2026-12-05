@@ -1,0 +1,3 @@
+- BLOCKER: None in inspected snippet — 256/256 values, `[u8;256]` vs `unsigned char[256]`, `GPL-2.0`, no `EXPORT_SYMBOL*`, no helpers, non-mut static symbol/layout match upstream; inspection only, not compiled/linked.
+- MAJOR: Doc invariant false: claims `table[x]=clz8(x)`; actual `table[x]=8-clz8(x)` (bit-length/`fls`), e.g. `x=0:0≠8`, `x=1:1≠7`, `x=128:8≠0`, `x=255:8≠0`. Runtime values correct; documentation must be fixed.
+- MINOR: Unverified uncertainty: Kbuild unconditional built-in placement, bare `#[no_mangle]` edition/toolchain acceptance, and linker retention not shown/proven; no compile/link validation performed.

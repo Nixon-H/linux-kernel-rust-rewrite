@@ -377,3 +377,7 @@ The already verified `lib/llist.c` migration was corrected after audit showed th
 ## 2026-12-05 — btree
 
 - Migrated `lib/btree.c` to pure Rust as verified file 80. Warning-free build #35, QEMU initramfs completion, embedded btree_rust KUnit 3/3, exact 21 GPL exports, canonical/tested byte identity, and zero-byte patch reconstruction.
+
+## 2026-12-05 — clz_tab
+
+- Migrated `lib/clz_tab.c` to pure Rust as verified file 81. Warning-free build #37, forced-link QEMU/KUnit validation of all 256 table entries, zero upstream exports, byte identity, and zero-byte reconstruction. Final patch preserves upstream conditional lib linkage; sparc/non-x86 runtime validation is not claimed.
