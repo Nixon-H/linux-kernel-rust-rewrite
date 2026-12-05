@@ -1,0 +1,1708 @@
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -59,7 +59,7 @@
+ obj-y += bcd_rust.o parser_rust.o debug_locks_rust.o random32_rust.o \
+ 	 bust_spinlocks_rust.o kasprintf_rust.o bitmap.o scatterlist.o sort.o \
+ 	 uuid_rust.o iov_iter.o clz_ctz_rust.o \
+-	 bsearch_rust.o find_bit_rust.o llist.o lwq_rust.o memweight_rust.o kfifo.o \
++	 bsearch_rust.o find_bit_rust.o llist.o lwq_rust.o memweight_rust.o kfifo_rust.o \
+ 	 percpu-refcount.o rhashtable.o base64_rust.o list_sort.o \
+ 	 once_rust.o refcount_rust.o rcuref_rust.o usercopy.o errseq.o bucket_locks_rust.o \
+ 	 generic_radix_tree_rust.o bitmap-str_rust.o
+--- a/lib/kfifo.c
++++ /dev/null
+@@ -1,595 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/*
+- * A generic kernel FIFO implementation
+- *
+- * Copyright (C) 2009/2010 Stefani Seibold <stefani@seibold.net>
+- */
+-
+-#include <linux/dma-mapping.h>
+-#include <linux/err.h>
+-#include <linux/export.h>
+-#include <linux/kfifo.h>
+-#include <linux/log2.h>
+-#include <linux/scatterlist.h>
+-#include <linux/slab.h>
+-#include <linux/uaccess.h>
+-
+-/*
+- * internal helper to calculate the unused elements in a fifo
+- */
+-static inline unsigned int kfifo_unused(struct __kfifo *fifo)
+-{
+-	return (fifo->mask + 1) - (fifo->in - fifo->out);
+-}
+-
+-int __kfifo_alloc_node(struct __kfifo *fifo, unsigned int size,
+-		size_t esize, gfp_t gfp_mask, int node)
+-{
+-	/*
+-	 * round up to the next power of 2, since our 'let the indices
+-	 * wrap' technique works only in this case.
+-	 */
+-	size = roundup_pow_of_two(size);
+-
+-	fifo->in = 0;
+-	fifo->out = 0;
+-	fifo->esize = esize;
+-
+-	if (size < 2) {
+-		fifo->data = NULL;
+-		fifo->mask = 0;
+-		return -EINVAL;
+-	}
+-
+-	fifo->data = kmalloc_array_node(size, esize, gfp_mask, node);
+-
+-	if (!fifo->data) {
+-		fifo->mask = 0;
+-		return -ENOMEM;
+-	}
+-	fifo->mask = size - 1;
+-
+-	return 0;
+-}
+-EXPORT_SYMBOL(__kfifo_alloc_node);
+-
+-void __kfifo_free(struct __kfifo *fifo)
+-{
+-	kfree(fifo->data);
+-	fifo->in = 0;
+-	fifo->out = 0;
+-	fifo->esize = 0;
+-	fifo->data = NULL;
+-	fifo->mask = 0;
+-}
+-EXPORT_SYMBOL(__kfifo_free);
+-
+-int __kfifo_init(struct __kfifo *fifo, void *buffer,
+-		unsigned int size, size_t esize)
+-{
+-	size /= esize;
+-
+-	if (!is_power_of_2(size))
+-		size = rounddown_pow_of_two(size);
+-
+-	fifo->in = 0;
+-	fifo->out = 0;
+-	fifo->esize = esize;
+-	fifo->data = buffer;
+-
+-	if (size < 2) {
+-		fifo->mask = 0;
+-		return -EINVAL;
+-	}
+-	fifo->mask = size - 1;
+-
+-	return 0;
+-}
+-EXPORT_SYMBOL(__kfifo_init);
+-
+-static void kfifo_copy_in(struct __kfifo *fifo, const void *src,
+-		unsigned int len, unsigned int off)
+-{
+-	unsigned int size = fifo->mask + 1;
+-	unsigned int esize = fifo->esize;
+-	unsigned int l;
+-
+-	off &= fifo->mask;
+-	if (esize != 1) {
+-		off *= esize;
+-		size *= esize;
+-		len *= esize;
+-	}
+-	l = min(len, size - off);
+-
+-	memcpy(fifo->data + off, src, l);
+-	memcpy(fifo->data, src + l, len - l);
+-	/*
+-	 * make sure that the data in the fifo is up to date before
+-	 * incrementing the fifo->in index counter
+-	 */
+-	smp_wmb();
+-}
+-
+-unsigned int __kfifo_in(struct __kfifo *fifo,
+-		const void *buf, unsigned int len)
+-{
+-	unsigned int l;
+-
+-	l = kfifo_unused(fifo);
+-	if (len > l)
+-		len = l;
+-
+-	kfifo_copy_in(fifo, buf, len, fifo->in);
+-	fifo->in += len;
+-	return len;
+-}
+-EXPORT_SYMBOL(__kfifo_in);
+-
+-static void kfifo_copy_out(struct __kfifo *fifo, void *dst,
+-		unsigned int len, unsigned int off)
+-{
+-	unsigned int size = fifo->mask + 1;
+-	unsigned int esize = fifo->esize;
+-	unsigned int l;
+-
+-	off &= fifo->mask;
+-	if (esize != 1) {
+-		off *= esize;
+-		size *= esize;
+-		len *= esize;
+-	}
+-	l = min(len, size - off);
+-
+-	memcpy(dst, fifo->data + off, l);
+-	memcpy(dst + l, fifo->data, len - l);
+-	/*
+-	 * make sure that the data is copied before
+-	 * incrementing the fifo->out index counter
+-	 */
+-	smp_wmb();
+-}
+-
+-unsigned int __kfifo_out_peek(struct __kfifo *fifo,
+-		void *buf, unsigned int len)
+-{
+-	unsigned int l;
+-
+-	l = fifo->in - fifo->out;
+-	if (len > l)
+-		len = l;
+-
+-	kfifo_copy_out(fifo, buf, len, fifo->out);
+-	return len;
+-}
+-EXPORT_SYMBOL(__kfifo_out_peek);
+-
+-unsigned int __kfifo_out_linear(struct __kfifo *fifo,
+-		unsigned int *tail, unsigned int n)
+-{
+-	unsigned int size = fifo->mask + 1;
+-	unsigned int off = fifo->out & fifo->mask;
+-
+-	if (tail)
+-		*tail = off;
+-
+-	return min3(n, fifo->in - fifo->out, size - off);
+-}
+-EXPORT_SYMBOL(__kfifo_out_linear);
+-
+-unsigned int __kfifo_out(struct __kfifo *fifo,
+-		void *buf, unsigned int len)
+-{
+-	len = __kfifo_out_peek(fifo, buf, len);
+-	fifo->out += len;
+-	return len;
+-}
+-EXPORT_SYMBOL(__kfifo_out);
+-
+-static unsigned long kfifo_copy_from_user(struct __kfifo *fifo,
+-	const void __user *from, unsigned int len, unsigned int off,
+-	unsigned int *copied)
+-{
+-	unsigned int size = fifo->mask + 1;
+-	unsigned int esize = fifo->esize;
+-	unsigned int l;
+-	unsigned long ret;
+-
+-	off &= fifo->mask;
+-	if (esize != 1) {
+-		off *= esize;
+-		size *= esize;
+-		len *= esize;
+-	}
+-	l = min(len, size - off);
+-
+-	ret = copy_from_user(fifo->data + off, from, l);
+-	if (unlikely(ret))
+-		ret = DIV_ROUND_UP(ret + len - l, esize);
+-	else {
+-		ret = copy_from_user(fifo->data, from + l, len - l);
+-		if (unlikely(ret))
+-			ret = DIV_ROUND_UP(ret, esize);
+-	}
+-	/*
+-	 * make sure that the data in the fifo is up to date before
+-	 * incrementing the fifo->in index counter
+-	 */
+-	smp_wmb();
+-	*copied = len - ret * esize;
+-	/* return the number of elements which are not copied */
+-	return ret;
+-}
+-
+-int __kfifo_from_user(struct __kfifo *fifo, const void __user *from,
+-		unsigned long len, unsigned int *copied)
+-{
+-	unsigned int l;
+-	unsigned long ret;
+-	unsigned int esize = fifo->esize;
+-	int err;
+-
+-	if (esize != 1)
+-		len /= esize;
+-
+-	l = kfifo_unused(fifo);
+-	if (len > l)
+-		len = l;
+-
+-	ret = kfifo_copy_from_user(fifo, from, len, fifo->in, copied);
+-	if (unlikely(ret)) {
+-		len -= ret;
+-		err = -EFAULT;
+-	} else
+-		err = 0;
+-	fifo->in += len;
+-	return err;
+-}
+-EXPORT_SYMBOL(__kfifo_from_user);
+-
+-static unsigned long kfifo_copy_to_user(struct __kfifo *fifo, void __user *to,
+-		unsigned int len, unsigned int off, unsigned int *copied)
+-{
+-	unsigned int l;
+-	unsigned long ret;
+-	unsigned int size = fifo->mask + 1;
+-	unsigned int esize = fifo->esize;
+-
+-	off &= fifo->mask;
+-	if (esize != 1) {
+-		off *= esize;
+-		size *= esize;
+-		len *= esize;
+-	}
+-	l = min(len, size - off);
+-
+-	ret = copy_to_user(to, fifo->data + off, l);
+-	if (unlikely(ret))
+-		ret = DIV_ROUND_UP(ret + len - l, esize);
+-	else {
+-		ret = copy_to_user(to + l, fifo->data, len - l);
+-		if (unlikely(ret))
+-			ret = DIV_ROUND_UP(ret, esize);
+-	}
+-	/*
+-	 * make sure that the data is copied before
+-	 * incrementing the fifo->out index counter
+-	 */
+-	smp_wmb();
+-	*copied = len - ret * esize;
+-	/* return the number of elements which are not copied */
+-	return ret;
+-}
+-
+-int __kfifo_to_user(struct __kfifo *fifo, void __user *to,
+-		unsigned long len, unsigned int *copied)
+-{
+-	unsigned int l;
+-	unsigned long ret;
+-	unsigned int esize = fifo->esize;
+-	int err;
+-
+-	if (esize != 1)
+-		len /= esize;
+-
+-	l = fifo->in - fifo->out;
+-	if (len > l)
+-		len = l;
+-	ret = kfifo_copy_to_user(fifo, to, len, fifo->out, copied);
+-	if (unlikely(ret)) {
+-		len -= ret;
+-		err = -EFAULT;
+-	} else
+-		err = 0;
+-	fifo->out += len;
+-	return err;
+-}
+-EXPORT_SYMBOL(__kfifo_to_user);
+-
+-static unsigned int setup_sgl_buf(struct __kfifo *fifo, struct scatterlist *sgl,
+-				  unsigned int data_offset, int nents,
+-				  unsigned int len, dma_addr_t dma)
+-{
+-	const void *buf = fifo->data + data_offset;
+-
+-	if (!nents || !len)
+-		return 0;
+-
+-	sg_set_buf(sgl, buf, len);
+-
+-	if (dma != DMA_MAPPING_ERROR) {
+-		sg_dma_address(sgl) = dma + data_offset;
+-		sg_dma_len(sgl) = len;
+-	}
+-
+-	return 1;
+-}
+-
+-static unsigned int setup_sgl(struct __kfifo *fifo, struct scatterlist *sgl,
+-		int nents, unsigned int len, unsigned int off, dma_addr_t dma)
+-{
+-	unsigned int size = fifo->mask + 1;
+-	unsigned int esize = fifo->esize;
+-	unsigned int len_to_end;
+-	unsigned int n;
+-
+-	off &= fifo->mask;
+-	if (esize != 1) {
+-		off *= esize;
+-		size *= esize;
+-		len *= esize;
+-	}
+-	len_to_end = min(len, size - off);
+-
+-	n = setup_sgl_buf(fifo, sgl, off, nents, len_to_end, dma);
+-	n += setup_sgl_buf(fifo, sgl + n, 0, nents - n, len - len_to_end, dma);
+-
+-	return n;
+-}
+-
+-unsigned int __kfifo_dma_in_prepare(struct __kfifo *fifo,
+-		struct scatterlist *sgl, int nents, unsigned int len,
+-		dma_addr_t dma)
+-{
+-	unsigned int l;
+-
+-	l = kfifo_unused(fifo);
+-	if (len > l)
+-		len = l;
+-
+-	return setup_sgl(fifo, sgl, nents, len, fifo->in, dma);
+-}
+-EXPORT_SYMBOL(__kfifo_dma_in_prepare);
+-
+-unsigned int __kfifo_dma_out_prepare(struct __kfifo *fifo,
+-		struct scatterlist *sgl, int nents, unsigned int len,
+-		dma_addr_t dma)
+-{
+-	unsigned int l;
+-
+-	l = fifo->in - fifo->out;
+-	if (len > l)
+-		len = l;
+-
+-	return setup_sgl(fifo, sgl, nents, len, fifo->out, dma);
+-}
+-EXPORT_SYMBOL(__kfifo_dma_out_prepare);
+-
+-unsigned int __kfifo_max_r(unsigned int len, size_t recsize)
+-{
+-	unsigned int max = (1 << (recsize << 3)) - 1;
+-
+-	if (len > max)
+-		return max;
+-	return len;
+-}
+-EXPORT_SYMBOL(__kfifo_max_r);
+-
+-#define	__KFIFO_PEEK(data, out, mask) \
+-	((data)[(out) & (mask)])
+-/*
+- * __kfifo_peek_n internal helper function for determinate the length of
+- * the next record in the fifo
+- */
+-static unsigned int __kfifo_peek_n(struct __kfifo *fifo, size_t recsize)
+-{
+-	unsigned int l;
+-	unsigned int mask = fifo->mask;
+-	unsigned char *data = fifo->data;
+-
+-	l = __KFIFO_PEEK(data, fifo->out, mask);
+-
+-	if (--recsize)
+-		l |= __KFIFO_PEEK(data, fifo->out + 1, mask) << 8;
+-
+-	return l;
+-}
+-
+-#define	__KFIFO_POKE(data, in, mask, val) \
+-	( \
+-	(data)[(in) & (mask)] = (unsigned char)(val) \
+-	)
+-
+-/*
+- * __kfifo_poke_n internal helper function for storing the length of
+- * the record into the fifo
+- */
+-static void __kfifo_poke_n(struct __kfifo *fifo, unsigned int n, size_t recsize)
+-{
+-	unsigned int mask = fifo->mask;
+-	unsigned char *data = fifo->data;
+-
+-	__KFIFO_POKE(data, fifo->in, mask, n);
+-
+-	if (recsize > 1)
+-		__KFIFO_POKE(data, fifo->in + 1, mask, n >> 8);
+-}
+-
+-unsigned int __kfifo_len_r(struct __kfifo *fifo, size_t recsize)
+-{
+-	return __kfifo_peek_n(fifo, recsize);
+-}
+-EXPORT_SYMBOL(__kfifo_len_r);
+-
+-unsigned int __kfifo_in_r(struct __kfifo *fifo, const void *buf,
+-		unsigned int len, size_t recsize)
+-{
+-	if (len + recsize > kfifo_unused(fifo))
+-		return 0;
+-
+-	__kfifo_poke_n(fifo, len, recsize);
+-
+-	kfifo_copy_in(fifo, buf, len, fifo->in + recsize);
+-	fifo->in += len + recsize;
+-	return len;
+-}
+-EXPORT_SYMBOL(__kfifo_in_r);
+-
+-static unsigned int kfifo_out_copy_r(struct __kfifo *fifo,
+-	void *buf, unsigned int len, size_t recsize, unsigned int *n)
+-{
+-	*n = __kfifo_peek_n(fifo, recsize);
+-
+-	if (len > *n)
+-		len = *n;
+-
+-	kfifo_copy_out(fifo, buf, len, fifo->out + recsize);
+-	return len;
+-}
+-
+-unsigned int __kfifo_out_peek_r(struct __kfifo *fifo, void *buf,
+-		unsigned int len, size_t recsize)
+-{
+-	unsigned int n;
+-
+-	if (fifo->in == fifo->out)
+-		return 0;
+-
+-	return kfifo_out_copy_r(fifo, buf, len, recsize, &n);
+-}
+-EXPORT_SYMBOL(__kfifo_out_peek_r);
+-
+-unsigned int __kfifo_out_linear_r(struct __kfifo *fifo,
+-		unsigned int *tail, unsigned int n, size_t recsize)
+-{
+-	if (fifo->in == fifo->out)
+-		return 0;
+-
+-	if (tail)
+-		*tail = fifo->out + recsize;
+-
+-	return min(n, __kfifo_peek_n(fifo, recsize));
+-}
+-EXPORT_SYMBOL(__kfifo_out_linear_r);
+-
+-unsigned int __kfifo_out_r(struct __kfifo *fifo, void *buf,
+-		unsigned int len, size_t recsize)
+-{
+-	unsigned int n;
+-
+-	if (fifo->in == fifo->out)
+-		return 0;
+-
+-	len = kfifo_out_copy_r(fifo, buf, len, recsize, &n);
+-	fifo->out += n + recsize;
+-	return len;
+-}
+-EXPORT_SYMBOL(__kfifo_out_r);
+-
+-void __kfifo_skip_r(struct __kfifo *fifo, size_t recsize)
+-{
+-	unsigned int n;
+-
+-	n = __kfifo_peek_n(fifo, recsize);
+-	fifo->out += n + recsize;
+-}
+-EXPORT_SYMBOL(__kfifo_skip_r);
+-
+-int __kfifo_from_user_r(struct __kfifo *fifo, const void __user *from,
+-	unsigned long len, unsigned int *copied, size_t recsize)
+-{
+-	unsigned long ret;
+-
+-	len = __kfifo_max_r(len, recsize);
+-
+-	if (len + recsize > kfifo_unused(fifo)) {
+-		*copied = 0;
+-		return 0;
+-	}
+-
+-	__kfifo_poke_n(fifo, len, recsize);
+-
+-	ret = kfifo_copy_from_user(fifo, from, len, fifo->in + recsize, copied);
+-	if (unlikely(ret)) {
+-		*copied = 0;
+-		return -EFAULT;
+-	}
+-	fifo->in += len + recsize;
+-	return 0;
+-}
+-EXPORT_SYMBOL(__kfifo_from_user_r);
+-
+-int __kfifo_to_user_r(struct __kfifo *fifo, void __user *to,
+-	unsigned long len, unsigned int *copied, size_t recsize)
+-{
+-	unsigned long ret;
+-	unsigned int n;
+-
+-	if (fifo->in == fifo->out) {
+-		*copied = 0;
+-		return 0;
+-	}
+-
+-	n = __kfifo_peek_n(fifo, recsize);
+-	if (len > n)
+-		len = n;
+-
+-	ret = kfifo_copy_to_user(fifo, to, len, fifo->out + recsize, copied);
+-	if (unlikely(ret)) {
+-		*copied = 0;
+-		return -EFAULT;
+-	}
+-	fifo->out += n + recsize;
+-	return 0;
+-}
+-EXPORT_SYMBOL(__kfifo_to_user_r);
+-
+-unsigned int __kfifo_dma_in_prepare_r(struct __kfifo *fifo,
+-	struct scatterlist *sgl, int nents, unsigned int len, size_t recsize,
+-	dma_addr_t dma)
+-{
+-	BUG_ON(!nents);
+-
+-	len = __kfifo_max_r(len, recsize);
+-
+-	if (len + recsize > kfifo_unused(fifo))
+-		return 0;
+-
+-	return setup_sgl(fifo, sgl, nents, len, fifo->in + recsize, dma);
+-}
+-EXPORT_SYMBOL(__kfifo_dma_in_prepare_r);
+-
+-void __kfifo_dma_in_finish_r(struct __kfifo *fifo,
+-	unsigned int len, size_t recsize)
+-{
+-	len = __kfifo_max_r(len, recsize);
+-	__kfifo_poke_n(fifo, len, recsize);
+-	fifo->in += len + recsize;
+-}
+-EXPORT_SYMBOL(__kfifo_dma_in_finish_r);
+-
+-unsigned int __kfifo_dma_out_prepare_r(struct __kfifo *fifo,
+-	struct scatterlist *sgl, int nents, unsigned int len, size_t recsize,
+-	dma_addr_t dma)
+-{
+-	BUG_ON(!nents);
+-
+-	len = __kfifo_max_r(len, recsize);
+-
+-	if (len + recsize > fifo->in - fifo->out)
+-		return 0;
+-
+-	return setup_sgl(fifo, sgl, nents, len, fifo->out + recsize, dma);
+-}
+-EXPORT_SYMBOL(__kfifo_dma_out_prepare_r);
+-
+--- /dev/null
++++ b/lib/kfifo_rust.rs
+@@ -0,0 +1,1015 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// Copyright (C) 2009/2010 Stefani Seibold <stefani@seibold.net>
++//! Pure-Rust migration of Linux 7.3.7 lib/kfifo.c — exact transcription of
++//! the generic kernel FIFO implementation. No C fallback, no C export shim.
++
++use kernel::bindings;
++use kernel::ffi::{c_int, c_uint, c_ulong, c_void};
++use kernel::prelude::*;
++
++#[inline(always)]
++unsafe fn fk(f: *mut bindings::__kfifo) -> &'static mut bindings::__kfifo {
++    unsafe { &mut *f }
++}
++
++#[inline(always)]
++fn kfifo_unused(fifo: &bindings::__kfifo) -> c_uint {
++    (fifo.mask.wrapping_add(1)).wrapping_sub(fifo.in_.wrapping_sub(fifo.out))
++}
++
++// C arithmetic using size_t recsize is performed at usize width and only
++// then truncated when assigned to the unsigned-int fifo indices.
++#[inline(always)]
++fn len_plus_recsize(len: c_uint, recsize: usize) -> usize {
++    (len as usize).wrapping_add(recsize)
++}
++
++#[inline(always)]
++fn len_plus_recsize_as_u32(len: c_uint, recsize: usize) -> c_uint {
++    len_plus_recsize(len, recsize) as c_uint
++}
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_alloc_node(
++    fifo: *mut bindings::__kfifo,
++    size: c_uint,
++    esize: usize,
++    gfp_mask: bindings::gfp_t,
++    node: c_int,
++) -> c_int {
++    unsafe {
++        // round up to the next power of 2, since our 'let the indices wrap'
++        // technique works only in this case.
++        let size = bindings::kfifo_roundup_pow_of_two(size as c_ulong) as c_uint;
++
++        let f = fk(fifo);
++        f.in_ = 0;
++        f.out = 0;
++        f.esize = esize as u32; // C implicit size_t->unsigned int conversion
++
++        if size < 2 {
++            f.data = core::ptr::null_mut();
++            f.mask = 0;
++            return -22; // -EINVAL
++        }
++
++        f.data = bindings::kfifo_kmalloc_array_node(size as usize, esize, gfp_mask, node);
++
++        if f.data.is_null() {
++            f.mask = 0;
++            return -12; // -ENOMEM
++        }
++        f.mask = size - 1;
++
++        0
++    }
++}
++kernel::export_c_symbol!(__kfifo_alloc_node);
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_free(fifo: *mut bindings::__kfifo) {
++    unsafe {
++        let f = fk(fifo);
++        bindings::kfree(f.data as *const c_void);
++        f.in_ = 0;
++        f.out = 0;
++        f.esize = 0;
++        f.data = core::ptr::null_mut();
++        f.mask = 0;
++    }
++}
++kernel::export_c_symbol!(__kfifo_free);
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_init(
++    fifo: *mut bindings::__kfifo,
++    buffer: *mut c_void,
++    size: c_uint,
++    esize: usize,
++) -> c_int {
++    unsafe {
++        let mut size = size as usize / esize;
++
++        if !bindings::kfifo_is_power_of_2(size as c_ulong) {
++            size = bindings::kfifo_rounddown_pow_of_two(size as c_ulong) as usize;
++        }
++
++        let f = fk(fifo);
++        f.in_ = 0;
++        f.out = 0;
++        f.esize = esize as u32; // C implicit size_t->unsigned int conversion
++        f.data = buffer;
++
++        if size < 2 {
++            f.mask = 0;
++            return -22; // -EINVAL
++        }
++        f.mask = size as c_uint - 1;
++
++        0
++    }
++}
++kernel::export_c_symbol!(__kfifo_init);
++
++unsafe fn kfifo_copy_in(fifo: &mut bindings::__kfifo, src: *const c_void, len: c_uint, off: c_uint) {
++    unsafe {
++        let mut size = fifo.mask.wrapping_add(1);
++        let esize = fifo.esize as c_uint;
++        let mut off = off;
++        let mut len = len;
++
++        off &= fifo.mask;
++        if esize != 1 {
++            off = off.wrapping_mul(esize);
++            size = size.wrapping_mul(esize);
++            len = len.wrapping_mul(esize);
++        }
++        let l = len.min(size - off);
++
++        let data = fifo.data as *mut u8;
++        core::ptr::copy_nonoverlapping(src as *const u8, data.add(off as usize), l as usize);
++        core::ptr::copy_nonoverlapping(
++            (src as *const u8).add(l as usize),
++            data,
++            len.wrapping_sub(l) as usize,
++        );
++        // data must be up to date before incrementing fifo->in
++        bindings::kfifo_smp_wmb();
++    }
++}
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_in(
++    fifo: *mut bindings::__kfifo,
++    buf: *const c_void,
++    len: c_uint,
++) -> c_uint {
++    unsafe {
++        let f = fk(fifo);
++        let l = kfifo_unused(f);
++        let len = len.min(l);
++
++        let inpos = f.in_;
++        kfifo_copy_in(f, buf, len, inpos);
++        f.in_ = f.in_.wrapping_add(len);
++        len
++    }
++}
++kernel::export_c_symbol!(__kfifo_in);
++
++unsafe fn kfifo_copy_out(fifo: &mut bindings::__kfifo, dst: *mut c_void, len: c_uint, off: c_uint) {
++    unsafe {
++        let mut size = fifo.mask.wrapping_add(1);
++        let esize = fifo.esize as c_uint;
++        let mut off = off;
++        let mut len = len;
++
++        off &= fifo.mask;
++        if esize != 1 {
++            off = off.wrapping_mul(esize);
++            size = size.wrapping_mul(esize);
++            len = len.wrapping_mul(esize);
++        }
++        let l = len.min(size - off);
++
++        let data = fifo.data as *mut u8;
++        core::ptr::copy_nonoverlapping(data.add(off as usize), dst as *mut u8, l as usize);
++        core::ptr::copy_nonoverlapping(
++            data,
++            (dst as *mut u8).add(l as usize),
++            len.wrapping_sub(l) as usize,
++        );
++        // data must be copied before incrementing fifo->out
++        bindings::kfifo_smp_wmb();
++    }
++}
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_out_peek(
++    fifo: *mut bindings::__kfifo,
++    buf: *mut c_void,
++    len: c_uint,
++) -> c_uint {
++    unsafe {
++        let f = fk(fifo);
++        let l = f.in_.wrapping_sub(f.out);
++        let len = len.min(l);
++
++        let out = f.out;
++        kfifo_copy_out(f, buf, len, out);
++        len
++    }
++}
++kernel::export_c_symbol!(__kfifo_out_peek);
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_out_linear(
++    fifo: *mut bindings::__kfifo,
++    tail: *mut c_uint,
++    n: c_uint,
++) -> c_uint {
++    unsafe {
++        let f = fk(fifo);
++        let size = f.mask.wrapping_add(1);
++        let off = f.out & f.mask;
++
++        if !tail.is_null() {
++            *tail = off;
++        }
++
++        n.min(f.in_.wrapping_sub(f.out)).min(size - off)
++    }
++}
++kernel::export_c_symbol!(__kfifo_out_linear);
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_out(
++    fifo: *mut bindings::__kfifo,
++    buf: *mut c_void,
++    len: c_uint,
++) -> c_uint {
++    unsafe {
++        let len = __kfifo_out_peek(fifo, buf, len);
++        let f = fk(fifo);
++        f.out = f.out.wrapping_add(len);
++        len
++    }
++}
++kernel::export_c_symbol!(__kfifo_out);
++
++unsafe fn kfifo_copy_from_user(
++    fifo: &mut bindings::__kfifo,
++    from: *const c_void,
++    len: c_uint,
++    off: c_uint,
++    copied: *mut c_uint,
++) -> c_ulong {
++    unsafe {
++        let mut size = fifo.mask.wrapping_add(1);
++        let esize = fifo.esize as c_uint;
++        let mut off = off;
++        let mut len = len;
++
++        off &= fifo.mask;
++        if esize != 1 {
++            off = off.wrapping_mul(esize);
++            size = size.wrapping_mul(esize);
++            len = len.wrapping_mul(esize);
++        }
++        let l = len.min(size - off);
++
++        let data = fifo.data as *mut u8;
++        let mut ret = bindings::copy_from_user(
++            data.add(off as usize) as *mut c_void,
++            (from as *const u8) as *const c_void,
++            l as c_ulong,
++        );
++        if ret != 0 {
++            ret = ret
++                .wrapping_add(len as c_ulong)
++                .wrapping_sub(l as c_ulong)
++                .div_ceil(esize as c_ulong);
++        } else {
++            ret = bindings::copy_from_user(
++                data as *mut c_void,
++                (from as *const u8).add(l as usize) as *const c_void,
++                len.wrapping_sub(l) as c_ulong,
++            );
++            if ret != 0 {
++                ret = ret.div_ceil(esize as c_ulong);
++            }
++        }
++        bindings::kfifo_smp_wmb();
++        *copied = (len as c_ulong)
++            .wrapping_sub(ret.wrapping_mul(esize as c_ulong)) as c_uint;
++        // return the number of elements which are not copied
++        ret
++    }
++}
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_from_user(
++    fifo: *mut bindings::__kfifo,
++    from: *const c_void,
++    len: c_ulong,
++    copied: *mut c_uint,
++) -> c_int {
++    unsafe {
++        let f = fk(fifo);
++        let esize = f.esize as c_uint;
++        let mut len = len;
++
++        if esize != 1 {
++            len /= esize as c_ulong;
++        }
++
++        let l = kfifo_unused(f) as c_ulong;
++        if len > l {
++            len = l;
++        }
++        let mut len32 = len as c_uint;
++
++        let inpos = f.in_;
++        let ret = kfifo_copy_from_user(f, from, len32, inpos, copied);
++        let err;
++        if ret != 0 {
++            len32 -= ret as c_uint;
++            err = -14; // -EFAULT
++        } else {
++            err = 0;
++        }
++        f.in_ = f.in_.wrapping_add(len32);
++        err
++    }
++}
++kernel::export_c_symbol!(__kfifo_from_user);
++
++unsafe fn kfifo_copy_to_user(
++    fifo: &mut bindings::__kfifo,
++    to: *mut c_void,
++    len: c_uint,
++    off: c_uint,
++    copied: *mut c_uint,
++) -> c_ulong {
++    unsafe {
++        let mut size = fifo.mask.wrapping_add(1);
++        let esize = fifo.esize as c_uint;
++        let mut off = off;
++        let mut len = len;
++
++        off &= fifo.mask;
++        if esize != 1 {
++            off = off.wrapping_mul(esize);
++            size = size.wrapping_mul(esize);
++            len = len.wrapping_mul(esize);
++        }
++        let l = len.min(size - off);
++
++        let data = fifo.data as *mut u8;
++        let mut ret = bindings::copy_to_user(
++            to,
++            data.add(off as usize) as *const c_void,
++            l as c_ulong,
++        );
++        if ret != 0 {
++            ret = ret
++                .wrapping_add(len as c_ulong)
++                .wrapping_sub(l as c_ulong)
++                .div_ceil(esize as c_ulong);
++        } else {
++            ret = bindings::copy_to_user(
++                (to as *mut u8).add(l as usize) as *mut c_void,
++                data as *const c_void,
++                len.wrapping_sub(l) as c_ulong,
++            );
++            if ret != 0 {
++                ret = ret.div_ceil(esize as c_ulong);
++            }
++        }
++        bindings::kfifo_smp_wmb();
++        *copied = (len as c_ulong)
++            .wrapping_sub(ret.wrapping_mul(esize as c_ulong)) as c_uint;
++        ret
++    }
++}
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_to_user(
++    fifo: *mut bindings::__kfifo,
++    to: *mut c_void,
++    len: c_ulong,
++    copied: *mut c_uint,
++) -> c_int {
++    unsafe {
++        let f = fk(fifo);
++        let esize = f.esize as c_uint;
++        let mut len = len;
++
++        if esize != 1 {
++            len /= esize as c_ulong;
++        }
++
++        let l = f.in_.wrapping_sub(f.out) as c_ulong;
++        if len > l {
++            len = l;
++        }
++        let mut len32 = len as c_uint;
++        let outpos = f.out;
++        let ret = kfifo_copy_to_user(f, to, len32, outpos, copied);
++        let err;
++        if ret != 0 {
++            len32 -= ret as c_uint;
++            err = -14; // -EFAULT
++        } else {
++            err = 0;
++        }
++        f.out = f.out.wrapping_add(len32);
++        err
++    }
++}
++kernel::export_c_symbol!(__kfifo_to_user);
++
++unsafe fn setup_sgl_buf(
++    fifo: &mut bindings::__kfifo,
++    sgl: *mut bindings::scatterlist,
++    data_offset: c_uint,
++    nents: c_int,
++    len: c_uint,
++    dma: bindings::dma_addr_t,
++) -> c_uint {
++    unsafe {
++        let buf = (fifo.data as *mut u8).add(data_offset as usize);
++
++        if nents == 0 || len == 0 {
++            return 0;
++        }
++
++        bindings::kfifo_sg_set_buf(sgl, buf as *const c_void, len);
++
++        if !bindings::kfifo_dma_is_error(dma) {
++            let dma_addr = dma.wrapping_add(data_offset as bindings::dma_addr_t);
++            bindings::kfifo_sg_dma_assign(sgl, dma_addr, len);
++        }
++
++        1
++    }
++}
++
++unsafe fn setup_sgl(
++    fifo: &mut bindings::__kfifo,
++    sgl: *mut bindings::scatterlist,
++    nents: c_int,
++    len: c_uint,
++    off: c_uint,
++    dma: bindings::dma_addr_t,
++) -> c_uint {
++    unsafe {
++        let mut size = fifo.mask.wrapping_add(1);
++        let esize = fifo.esize as c_uint;
++        let mut off = off;
++        let mut len = len;
++
++        off &= fifo.mask;
++        if esize != 1 {
++            off = off.wrapping_mul(esize);
++            size = size.wrapping_mul(esize);
++            len = len.wrapping_mul(esize);
++        }
++        let len_to_end = len.min(size - off);
++
++        let n = setup_sgl_buf(fifo, sgl, off, nents, len_to_end, dma);
++        n + setup_sgl_buf(
++            fifo,
++            sgl.add(n as usize),
++            0,
++            nents - n as c_int,
++            len - len_to_end,
++            dma,
++        )
++    }
++}
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_dma_in_prepare(
++    fifo: *mut bindings::__kfifo,
++    sgl: *mut bindings::scatterlist,
++    nents: c_int,
++    len: c_uint,
++    dma: bindings::dma_addr_t,
++) -> c_uint {
++    unsafe {
++        let f = fk(fifo);
++        let l = kfifo_unused(f);
++        let len = len.min(l);
++
++        let inpos = f.in_;
++        setup_sgl(f, sgl, nents, len, inpos, dma)
++    }
++}
++kernel::export_c_symbol!(__kfifo_dma_in_prepare);
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_dma_out_prepare(
++    fifo: *mut bindings::__kfifo,
++    sgl: *mut bindings::scatterlist,
++    nents: c_int,
++    len: c_uint,
++    dma: bindings::dma_addr_t,
++) -> c_uint {
++    unsafe {
++        let f = fk(fifo);
++        let l = f.in_.wrapping_sub(f.out);
++        let len = len.min(l);
++
++        let outpos = f.out;
++        setup_sgl(f, sgl, nents, len, outpos, dma)
++    }
++}
++kernel::export_c_symbol!(__kfifo_dma_out_prepare);
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_max_r(len: c_uint, recsize: usize) -> c_uint {
++    let max = (1u32 << (recsize << 3)).wrapping_sub(1);
++
++    if len > max {
++        return max;
++    }
++    len
++}
++kernel::export_c_symbol!(__kfifo_max_r);
++
++#[inline(always)]
++fn kfifo_peek(data: *const u8, out: c_uint, mask: c_uint) -> c_uint {
++    unsafe { *data.add((out & mask) as usize) as c_uint }
++}
++
++fn kfifo_peek_n(fifo: &bindings::__kfifo, recsize: usize) -> c_uint {
++    let mask = fifo.mask;
++    let data = fifo.data as *const u8;
++
++    let mut l = kfifo_peek(data, fifo.out, mask);
++
++    if recsize - 1 != 0 {
++        l |= kfifo_peek(data, fifo.out.wrapping_add(1), mask) << 8;
++    }
++
++    l
++}
++
++fn kfifo_poke_n(fifo: &mut bindings::__kfifo, n: c_uint, recsize: usize) {
++    unsafe {
++        let mask = fifo.mask;
++        let data = fifo.data as *mut u8;
++
++        *data.add((fifo.in_ & mask) as usize) = n as u8;
++
++        if recsize > 1 {
++            *data.add((fifo.in_.wrapping_add(1) & mask) as usize) = (n >> 8) as u8;
++        }
++    }
++}
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_len_r(fifo: *mut bindings::__kfifo, recsize: usize) -> c_uint {
++    unsafe { kfifo_peek_n(fk(fifo), recsize) }
++}
++kernel::export_c_symbol!(__kfifo_len_r);
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_in_r(
++    fifo: *mut bindings::__kfifo,
++    buf: *const c_void,
++    len: c_uint,
++    recsize: usize,
++) -> c_uint {
++    unsafe {
++        let f = fk(fifo);
++        if len_plus_recsize(len, recsize) > kfifo_unused(f) as usize {
++            return 0;
++        }
++
++        kfifo_poke_n(f, len, recsize);
++
++        let inpos = f.in_.wrapping_add(recsize as c_uint);
++        kfifo_copy_in(f, buf, len, inpos);
++        f.in_ = f.in_.wrapping_add(len_plus_recsize_as_u32(len, recsize));
++        len
++    }
++}
++kernel::export_c_symbol!(__kfifo_in_r);
++
++unsafe fn kfifo_out_copy_r(
++    fifo: &mut bindings::__kfifo,
++    buf: *mut c_void,
++    len: c_uint,
++    recsize: usize,
++    n: *mut c_uint,
++) -> c_uint {
++    unsafe {
++        *n = kfifo_peek_n(fifo, recsize);
++
++        let mut len = len;
++        if len > *n {
++            len = *n;
++        }
++
++        let outpos = fifo.out.wrapping_add(recsize as c_uint);
++        kfifo_copy_out(fifo, buf, len, outpos);
++        len
++    }
++}
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_out_peek_r(
++    fifo: *mut bindings::__kfifo,
++    buf: *mut c_void,
++    len: c_uint,
++    recsize: usize,
++) -> c_uint {
++    unsafe {
++        let f = fk(fifo);
++        let mut n = 0u32;
++
++        if f.in_ == f.out {
++            return 0;
++        }
++
++        kfifo_out_copy_r(f, buf, len, recsize, &mut n)
++    }
++}
++kernel::export_c_symbol!(__kfifo_out_peek_r);
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_out_linear_r(
++    fifo: *mut bindings::__kfifo,
++    tail: *mut c_uint,
++    n: c_uint,
++    recsize: usize,
++) -> c_uint {
++    unsafe {
++        let f = fk(fifo);
++        if f.in_ == f.out {
++            return 0;
++        }
++
++        if !tail.is_null() {
++            *tail = f.out.wrapping_add(recsize as c_uint);
++        }
++
++        n.min(kfifo_peek_n(f, recsize))
++    }
++}
++kernel::export_c_symbol!(__kfifo_out_linear_r);
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_out_r(
++    fifo: *mut bindings::__kfifo,
++    buf: *mut c_void,
++    len: c_uint,
++    recsize: usize,
++) -> c_uint {
++    unsafe {
++        let f = fk(fifo);
++        let mut n = 0u32;
++
++        if f.in_ == f.out {
++            return 0;
++        }
++
++        let len = kfifo_out_copy_r(f, buf, len, recsize, &mut n);
++        f.out = f.out.wrapping_add(n.wrapping_add(recsize as c_uint));
++        len
++    }
++}
++kernel::export_c_symbol!(__kfifo_out_r);
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_skip_r(fifo: *mut bindings::__kfifo, recsize: usize) {
++    unsafe {
++        let f = fk(fifo);
++        let n = kfifo_peek_n(f, recsize);
++        f.out = f.out.wrapping_add(n.wrapping_add(recsize as c_uint));
++    }
++}
++kernel::export_c_symbol!(__kfifo_skip_r);
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_from_user_r(
++    fifo: *mut bindings::__kfifo,
++    from: *const c_void,
++    len: c_ulong,
++    copied: *mut c_uint,
++    recsize: usize,
++) -> c_int {
++    unsafe {
++        let f = fk(fifo);
++        let len = __kfifo_max_r(len as c_uint, recsize);
++
++        if len_plus_recsize(len, recsize) > kfifo_unused(f) as usize {
++            *copied = 0;
++            return 0;
++        }
++
++        kfifo_poke_n(f, len, recsize);
++
++        let inpos = f.in_.wrapping_add(recsize as c_uint);
++        let ret = kfifo_copy_from_user(f, from, len, inpos, copied);
++        if ret != 0 {
++            *copied = 0;
++            return -14; // -EFAULT
++        }
++        f.in_ = f.in_.wrapping_add(len_plus_recsize_as_u32(len, recsize));
++        0
++    }
++}
++kernel::export_c_symbol!(__kfifo_from_user_r);
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_to_user_r(
++    fifo: *mut bindings::__kfifo,
++    to: *mut c_void,
++    len: c_ulong,
++    copied: *mut c_uint,
++    recsize: usize,
++) -> c_int {
++    unsafe {
++        let f = fk(fifo);
++        let mut len = len;
++
++        if f.in_ == f.out {
++            *copied = 0;
++            return 0;
++        }
++
++        let n = kfifo_peek_n(f, recsize);
++        if len > n as c_ulong {
++            len = n as c_ulong;
++        }
++        let len32 = len as c_uint;
++
++        let outpos = f.out.wrapping_add(recsize as c_uint);
++        let ret = kfifo_copy_to_user(f, to, len32, outpos, copied);
++        if ret != 0 {
++            *copied = 0;
++            return -14; // -EFAULT
++        }
++        f.out = f.out.wrapping_add(n.wrapping_add(recsize as c_uint));
++        0
++    }
++}
++kernel::export_c_symbol!(__kfifo_to_user_r);
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_dma_in_prepare_r(
++    fifo: *mut bindings::__kfifo,
++    sgl: *mut bindings::scatterlist,
++    nents: c_int,
++    len: c_uint,
++    recsize: usize,
++    dma: bindings::dma_addr_t,
++) -> c_uint {
++    unsafe {
++        bindings::kfifo_bug_on_no_nents(nents);
++
++        let f = fk(fifo);
++        let len = __kfifo_max_r(len, recsize);
++
++        if len_plus_recsize(len, recsize) > kfifo_unused(f) as usize {
++            return 0;
++        }
++
++        let inpos = f.in_.wrapping_add(recsize as c_uint);
++        setup_sgl(f, sgl, nents, len, inpos, dma)
++    }
++}
++kernel::export_c_symbol!(__kfifo_dma_in_prepare_r);
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_dma_in_finish_r(
++    fifo: *mut bindings::__kfifo,
++    len: c_uint,
++    recsize: usize,
++) {
++    unsafe {
++        let f = fk(fifo);
++        let len = __kfifo_max_r(len, recsize);
++        kfifo_poke_n(f, len, recsize);
++        f.in_ = f.in_.wrapping_add(len_plus_recsize_as_u32(len, recsize));
++    }
++}
++kernel::export_c_symbol!(__kfifo_dma_in_finish_r);
++
++/// # Safety
++/// Upstream contract.
++#[export]
++pub unsafe extern "C" fn __kfifo_dma_out_prepare_r(
++    fifo: *mut bindings::__kfifo,
++    sgl: *mut bindings::scatterlist,
++    nents: c_int,
++    len: c_uint,
++    recsize: usize,
++    dma: bindings::dma_addr_t,
++) -> c_uint {
++    unsafe {
++        bindings::kfifo_bug_on_no_nents(nents);
++
++        let f = fk(fifo);
++        let len = __kfifo_max_r(len, recsize);
++
++        if len_plus_recsize(len, recsize) > f.in_.wrapping_sub(f.out) as usize {
++            return 0;
++        }
++
++        let outpos = f.out.wrapping_add(recsize as c_uint);
++        setup_sgl(f, sgl, nents, len, outpos, dma)
++    }
++}
++kernel::export_c_symbol!(__kfifo_dma_out_prepare_r);
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(kfifo_rust)]
++mod tests {
++    use super::*;
++    use kernel::bindings;
++
++    unsafe fn make_fifo(size: u32) -> *mut bindings::__kfifo {
++        unsafe {
++            let f = bindings::kmalloc_track_caller(
++                core::mem::size_of::<bindings::__kfifo>(),
++                bindings::GFP_KERNEL,
++            ) as *mut bindings::__kfifo;
++            assert!(!f.is_null());
++            core::ptr::write_bytes(f as *mut u8, 0, core::mem::size_of::<bindings::__kfifo>());
++            let ret = __kfifo_alloc_node(f, size, 1, bindings::GFP_KERNEL, -1);
++            assert_eq!(ret, 0);
++            f
++        }
++    }
++
++    unsafe fn free_fifo(f: *mut bindings::__kfifo) {
++        unsafe {
++            __kfifo_free(f);
++            bindings::kfree(f as *const c_void);
++        }
++    }
++
++    #[test]
++    fn byte_fifo_in_out_roundtrip() {
++        unsafe {
++            let f = make_fifo(8);
++            let src = [1u8, 2, 3, 4, 5];
++            let n = __kfifo_in(f, src.as_ptr() as *const c_void, 5);
++            assert_eq!(n, 5);
++            assert_eq!((*f).in_, 5);
++            assert_eq!((*f).out, 0);
++
++            let mut dst = [0u8; 8];
++            let m = __kfifo_out(f, dst.as_mut_ptr() as *mut c_void, 5);
++            assert_eq!(m, 5);
++            assert_eq!(&dst[..5], &[1u8, 2, 3, 4, 5]);
++            free_fifo(f);
++        }
++    }
++
++    #[test]
++    fn fifo_full_and_empty_clamping() {
++        unsafe {
++            let f = make_fifo(4);
++            let src = [9u8, 8, 7, 6, 5];
++            let n = __kfifo_in(f, src.as_ptr() as *const c_void, 5);
++            assert_eq!(n, 4); // clamped to capacity 4
++            let mut dst = [0u8; 4];
++            let m = __kfifo_out_peek(f, dst.as_mut_ptr() as *mut c_void, 4);
++            assert_eq!(m, 4);
++            // peek does not advance out
++            assert_eq!((*f).out, 0);
++            let m2 = __kfifo_out(f, dst.as_mut_ptr() as *mut c_void, 4);
++            assert_eq!(m2, 4);
++            assert_eq!((*f).out, 4);
++            // empty now
++            let z = __kfifo_out(f, dst.as_mut_ptr() as *mut c_void, 1);
++            assert_eq!(z, 0);
++            free_fifo(f);
++        }
++    }
++
++    #[test]
++    fn wraparound_copy_exactness() {
++        unsafe {
++            let f = make_fifo(8);
++            let src = [1u8, 2, 3, 4, 5, 6];
++            assert_eq!(__kfifo_in(f, src.as_ptr() as *const c_void, 6), 6);
++            let mut dst = [0u8; 8];
++            // drain 4, refill 5 -> forces wraparound on second chunk
++            assert_eq!(__kfifo_out(f, dst.as_mut_ptr() as *mut c_void, 4), 4);
++            let src2 = [7u8, 8, 9, 10, 11];
++            assert_eq!(__kfifo_in(f, src2.as_ptr() as *const c_void, 5), 5);
++            let mut all = [0u8; 8];
++            let got = __kfifo_out(f, all.as_mut_ptr() as *mut c_void, 7);
++            assert_eq!(got, 7);
++            assert_eq!(&all[..7], &[5u8, 6, 7, 8, 9, 10, 11]);
++            free_fifo(f);
++        }
++    }
++
++    #[test]
++    fn out_linear_reports_contiguous_space() {
++        unsafe {
++            let f = make_fifo(8);
++            let src = [1u8, 2, 3, 4, 5, 6, 7];
++            assert_eq!(__kfifo_in(f, src.as_ptr() as *const c_void, 7), 7);
++            let mut dst = [0u8; 4];
++            assert_eq!(__kfifo_out(f, dst.as_mut_ptr() as *mut c_void, 3), 3);
++            let mut tail = 0u32;
++            // in - out = 4 remaining; contiguous until end of buffer = 8 - 3 = 5
++            let lin = __kfifo_out_linear(f, &mut tail, 10);
++            assert_eq!(tail, 3);
++            assert_eq!(lin, 4); // min(10, 4, 5)
++            free_fifo(f);
++        }
++    }
++
++    #[test]
++    fn record_fifo_len_skip_out() {
++        unsafe {
++            let f = make_fifo(16);
++            let rec = [0xabu8, 0xcd, 0xef];
++            // store a 3-byte record with recsize 1
++            let n = __kfifo_in_r(f, rec.as_ptr() as *const c_void, 3, 1);
++            assert_eq!(n, 3);
++            // len reports the record length
++            assert_eq!(__kfifo_len_r(f, 1), 3);
++            // out copies exactly the record
++            let mut dst = [0u8; 4];
++            let got = __kfifo_out_r(f, dst.as_mut_ptr() as *mut c_void, 4, 1);
++            assert_eq!(got, 3);
++            assert_eq!(&dst[..3], &[0xabu8, 0xcd, 0xef]);
++            assert_eq!((*f).in_, (*f).out);
++            free_fifo(f);
++        }
++    }
++
++    #[test]
++    fn record_fifo_recsize2_multi_byte_len() {
++        unsafe {
++            let f = make_fifo(32);
++            let payload = [1u8; 300];
++            // len 300 needs recsize 2 (max 255 with recsize 1)
++            assert_eq!(__kfifo_max_r(300, 2), 300);
++            assert_eq!(__kfifo_max_r(300, 1), 255);
++            let n = __kfifo_in_r(f, payload.as_ptr() as *const c_void, 20, 2);
++            assert_eq!(n, 20);
++            assert_eq!(__kfifo_len_r(f, 2), 20);
++            __kfifo_skip_r(f, 2);
++            assert_eq!((*f).in_, (*f).out);
++            free_fifo(f);
++        }
++    }
++
++    #[test]
++    fn fifo_init_static_buffer_and_errors() {
++        unsafe {
++            let f = bindings::kmalloc_track_caller(
++                core::mem::size_of::<bindings::__kfifo>(),
++                bindings::GFP_KERNEL,
++            ) as *mut bindings::__kfifo;
++            core::ptr::write_bytes(f as *mut u8, 0, core::mem::size_of::<bindings::__kfifo>());
++            let mut buf = [0u8; 16];
++            let ret = __kfifo_init(f, buf.as_mut_ptr() as *mut c_void, 16, 1);
++            assert_eq!(ret, 0);
++            assert_eq!((*f).mask, 15);
++            // non-power-of-2 rounds down
++            let ret2 = __kfifo_init(f, buf.as_mut_ptr() as *mut c_void, 12, 1);
++            assert_eq!(ret2, 0);
++            assert_eq!((*f).mask, 7);
++            // too small -> EINVAL
++            let ret3 = __kfifo_init(f, buf.as_mut_ptr() as *mut c_void, 1, 1);
++            assert_eq!(ret3, -22);
++            bindings::kfree(f as *const c_void);
++        }
++    }
++}
+--- a/rust/bindings/bindings_helper.h
++++ b/rust/bindings/bindings_helper.h
+@@ -149,6 +149,7 @@
+ #include <linux/seq_buf.h>
+ #include <linux/glob.h>
+ #include <linux/string.h>
++#include <linux/kfifo.h>
+ #include <linux/parman.h>
+ #include <linux/parser.h>
+ #include <linux/prandom.h>
+--- a/rust/helpers/helpers.c
++++ b/rust/helpers/helpers.c
+@@ -76,6 +76,7 @@
+ #include "irqregs.c"
+ #include "jump_label.c"
+ #include "kasprintf.c"
++#include "kfifo.c"
+ #include "kunit.c"
+ #include "list.c"
+ #include "lockref.c"
+--- /dev/null
++++ b/rust/helpers/kfifo.c
+@@ -0,0 +1,58 @@
++// SPDX-License-Identifier: GPL-2.0
++/* Primitive-only helpers for the pure-Rust kfifo migration. No fifo logic. */
++
++#include <linux/bug.h>
++#include <linux/dma-mapping.h>
++#include <linux/kfifo.h>
++#include <linux/log2.h>
++#include <linux/scatterlist.h>
++#include <linux/slab.h>
++
++__rust_helper void *rust_helper_kfifo_kmalloc_array_node(size_t n, size_t size,
++		gfp_t gfp, int node)
++{
++	return kmalloc_array_node(n, size, gfp, node);
++}
++
++__rust_helper unsigned long rust_helper_kfifo_roundup_pow_of_two(unsigned long n)
++{
++	return roundup_pow_of_two(n);
++}
++
++__rust_helper unsigned long rust_helper_kfifo_rounddown_pow_of_two(unsigned long n)
++{
++	return rounddown_pow_of_two(n);
++}
++
++__rust_helper bool rust_helper_kfifo_is_power_of_2(unsigned long n)
++{
++	return is_power_of_2(n);
++}
++
++__rust_helper void rust_helper_kfifo_sg_set_buf(struct scatterlist *sg,
++		const void *buf, unsigned int buflen)
++{
++	sg_set_buf(sg, buf, buflen);
++}
++
++__rust_helper void rust_helper_kfifo_sg_dma_assign(struct scatterlist *sg,
++		dma_addr_t dma, unsigned int len)
++{
++	sg_dma_address(sg) = dma;
++	sg_dma_len(sg) = len;
++}
++
++__rust_helper bool rust_helper_kfifo_dma_is_error(dma_addr_t dma)
++{
++	return dma == DMA_MAPPING_ERROR;
++}
++
++__rust_helper void rust_helper_kfifo_bug_on_no_nents(int nents)
++{
++	BUG_ON(!nents);
++}
++
++__rust_helper void rust_helper_kfifo_smp_wmb(void)
++{
++	smp_wmb();
++}
