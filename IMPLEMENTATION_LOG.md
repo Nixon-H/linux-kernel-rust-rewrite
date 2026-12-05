@@ -309,3 +309,7 @@ The already verified bitrev migration was corrected to preserve upstream object/
 ## 2026-12-05 — find_bit migration
 
 `lib/find_bit.c` is a verified pure-Rust migration. The original C implementation was removed. Rust implements the generic word-at-a-time bit-search family, nth/last searches, clump extraction, and random-bit selection. Warning-free build #83; embedded `find_bit_rust` passed 4/4; unchanged upstream `test_bitmap` passed all 391,544 tests; the 16 upstream x86-64 plain exports are present; exact reconstruction through patch 0046. Inventory: 64 verified implementation files; 65,876 NOT_STARTED. Architecture-specific overrides, big-endian variants, non-x86 runtime behavior, and performance parity are not claimed.
+
+## 2026-12-05 — generic radix tree migration
+
+`lib/generic-radix-tree.c` is a verified pure-Rust migration. The original C implementation was removed. Rust implements packed-root tagging, allocation/depth growth, lookup, sparse iterators, preallocation, destruction, and release publication; primitive-only helpers expose allocation and atomic/volatile kernel operations. Warning-free build #85; embedded `generic_radix_tree_rust` passed 4/4; six plain exports are present; exact reconstruction through patch 0047. Inventory: 65 verified implementation files; 65,875 NOT_STARTED. Dedicated concurrency stress, allocation-failure injection, extreme-depth behavior, non-x86 runtime behavior, and performance parity are not claimed.

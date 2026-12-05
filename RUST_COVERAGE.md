@@ -147,3 +147,7 @@ Sixty-three upstream implementation files now have verified in-kernel Rust count
 ## 2026-12-05 find_bit verification update
 
 Sixty-four upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/find_bit.c`. The inventory records 64 `VERIFIED` rows and 65,876 implementation files remaining `NOT_STARTED` (approximately 0.097% verified coverage). No subsystem migration is claimed.
+
+## 2026-12-05 generic radix tree verification update
+
+Sixty-five upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/generic-radix-tree.c`. The inventory records 65 `VERIFIED` rows and 65,875 implementation files remaining `NOT_STARTED` (approximately 0.099% verified coverage). No subsystem migration is claimed.
