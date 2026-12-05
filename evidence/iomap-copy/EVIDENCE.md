@@ -1,0 +1,9 @@
+# Evidence: lib/iomap_copy.c pure-Rust migration
+
+`lib/iomap_copy.c` is verified as a pure-Rust migration in the narrow x86-64 Linux 7.3.7 validation scope. The original C implementation is removed. There is no C fallback implementation and no C export shim.
+
+Rust implements the generic MMIO copy loops, exact 32-bit read iteration, exact 64-bit write iteration on 64-bit targets, count units, ordering, conditional symbol matrix, ABI, and GPL exports. Primitive-only helpers expose architecture `__raw_*` accessors and the visible upstream `__iowrite32_copy` operation needed only by the 32-bit write64 fallback. They implement none of the migrated algorithm.
+
+Validation: warning-free kernel/module build #81; embedded `iomap_copy_rust` passed 3/3, covering 32-bit read ordering/content, 64-bit write ordering/content, and zero-count no-access behavior using kernel-memory-backed x86 raw-accessor test storage; `lwq_rust` regression remained 2/2 and `rcuref_rust` regression remained 4/4; boot reached `INITRAMFS_TESTS_COMPLETE`; no `WARNING`, `BUG:`, `Oops`, kernel panic, or failing-KUnit reports appeared apart from literal `panic=-1` command-line text; exactly the two upstream x86-64 GPL exports (`__ioread32_copy`, `__iowrite64_copy`) appeared in `Module.symvers`; patch `0045-iomap-copy-rust.patch` reconstructs the tested tree with zero differences; canonical source is byte-identical to the tested integrated source.
+
+Scope remains narrow x86-64 tiny QEMU/KUnit validation only. Tests use kernel memory cast to the raw-accessor ABI rather than real device MMIO, so device-visible side effects and real MMIO timing are not claimed. The architecture-specific x86 `__iowrite32_copy` remains outside this generic file exactly as upstream; generic write32 and non-x86/32-bit paths are compile-matrix implemented but not runtime-claimed. No production readiness is claimed.

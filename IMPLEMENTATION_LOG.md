@@ -301,3 +301,7 @@ The already verified bitrev migration was corrected to preserve upstream object/
 ## 2026-12-05 — lwq migration
 
 `lib/lwq.c` is a verified pure-Rust migration. The original C implementation was removed. Rust implements the staged-ready/lockless-new queue protocol, spinlock serialization, sentinel publication, oldest-first refresh, and dequeue-all concatenation; primitive-only helpers expose external lwq/llist primitives. Warning-free build #80; embedded `lwq_rust` passed 2/2; refcount and rcuref regressions remained passing; two GPL exports are present; exact reconstruction through patch 0044. Inventory: 62 verified implementation files; 65,878 NOT_STARTED.
+
+## 2026-12-05 — iomap_copy migration
+
+`lib/iomap_copy.c` is a verified pure-Rust migration. The original C implementation was removed. Rust implements the generic MMIO copy loops and conditional export matrix; primitive-only helpers expose raw architecture accessors. Warning-free build #81; embedded `iomap_copy_rust` passed 3/3; lwq and rcuref regressions remained passing; the two upstream x86-64 GPL exports are present; exact reconstruction through patch 0045. Inventory: 63 verified implementation files; 65,877 NOT_STARTED. Real-device MMIO behavior and non-x86/32-bit runtime behavior are not claimed.

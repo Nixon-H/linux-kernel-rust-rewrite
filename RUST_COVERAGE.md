@@ -139,3 +139,7 @@ Sixty-one upstream implementation files now have verified in-kernel Rust counter
 ## 2026-12-05 lwq verification update
 
 Sixty-two upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/lwq.c`. The inventory records 62 `VERIFIED` rows and 65,878 implementation files remaining `NOT_STARTED` (approximately 0.094% verified coverage). No subsystem migration is claimed.
+
+## 2026-12-05 iomap_copy verification update
+
+Sixty-three upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/iomap_copy.c`. The inventory records 63 `VERIFIED` rows and 65,877 implementation files remaining `NOT_STARTED` (approximately 0.096% verified coverage). No subsystem migration is claimed.
