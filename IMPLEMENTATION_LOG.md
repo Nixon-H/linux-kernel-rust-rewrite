@@ -439,3 +439,7 @@ The already verified `lib/llist.c` migration was corrected after audit showed th
 ## 2026-12-06 — rational KUnit, SM3 alignment, batch-6 audits
 
 - Migrated `lib/math/tests/rational_kunit.c` to pure Rust as verified file 118; all eight upstream parameter sets preserved, warning-free build and QEMU/KUnit pass (`rational_kunit_rust`). The gate forced the test object builtin and the already-migrated rational implementation in because the test config has `CONFIG_RATIONAL=n` and `CONFIG_RATIONAL_KUNIT_TEST=m`; the final patch keeps the real Kconfig lines. SM3's K table now keeps the C cacheline alignment per the Tinsel audit. Batch-6 audit reports and dispositions were appended. The xxhash shash wrapper is blocked because this tree has no `rust/kernel/crypto` framework; it needs a raw-bindings rewrite. No 32-bit, module-path, arch-hook, timing, or performance claims.
+
+## 2026-12-06 — polynomial KUnit
+
+- Migrated `lib/math/tests/polynomial_kunit.c` to pure Rust as verified file 119. All 16 upstream polynomial cases preserved; warning-free build and QEMU/KUnit pass (`polynomial_kunit_rust`, underlying `polynomial_rust` 3/3). The gate forced the test object builtin and the migrated implementation in because both Kconfig options are `=m` in the test config; the final patch keeps the real tristate line. No module-path, non-x86 or performance claims.
