@@ -293,3 +293,7 @@ The already verified bitrev migration was corrected to preserve upstream object/
 ## 2026-12-05 — refcount migration and usercopy corrective rollback
 
 `lib/refcount.c` is verified in pure Rust. The prior usercopy migration was rolled back because cross-language user-access helper boundaries caused objtool UACCESS warnings despite passing runtime tests; usercopy is not counted. Final warning-free build #77; refcount_rust 4/4; objpool regression 8/8 plus upstream stress; exact reconstruction through patch 0042. Inventory remains 60 verified implementation files because refcount replaces the unverified usercopy count; 65,880 NOT_STARTED.
+
+## 2026-12-05 — rcuref migration
+
+`lib/rcuref.c` is a verified pure-Rust migration. The original C implementation was removed. Rust implements both out-of-line slow paths with exact dead/saturation-zone behavior, release cmpxchg, and acquire ordering; primitive-only helpers expose fixed-format warnings and the acquire primitive. Warning-free build #78; embedded `rcuref_rust` passed 4/4; refcount and objpool regression suites remained passing; two GPL exports are present; exact reconstruction through patch 0043. Inventory: 61 verified implementation files; 65,879 NOT_STARTED. Inline header fast paths remain separate unmigrated header implementation work.

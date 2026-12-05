@@ -131,3 +131,7 @@ Sixty upstream implementation files now have verified in-kernel Rust counterpart
 ## 2026-12-05 refcount verification and usercopy correction
 
 Sixty upstream implementation files remain verified in the narrow recorded scope. `lib/refcount.c` is newly verified; the prior `lib/usercopy.c` count was withdrawn because objtool warnings violate the validation standard. Inventory: 60 VERIFIED, 65,880 NOT_STARTED (approximately 0.091%).
+
+## 2026-12-05 rcuref verification update
+
+Sixty-one upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/rcuref.c`. The inventory records 61 `VERIFIED` rows and 65,879 implementation files remaining `NOT_STARTED` (approximately 0.093% verified coverage). Inline header fast paths are not counted as file coverage. No subsystem migration is claimed.
