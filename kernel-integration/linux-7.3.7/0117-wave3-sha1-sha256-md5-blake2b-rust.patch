@@ -1,0 +1,4609 @@
+--- a/lib/crypto/Makefile
++++ b/lib/crypto/Makefile
+@@ -71,7 +71,7 @@
+ ################################################################################
+ 
+ obj-$(CONFIG_CRYPTO_LIB_BLAKE2B) += libblake2b.o
+-libblake2b-y := blake2b.o
++libblake2b-y := blake2b_rust.o
+ ifeq ($(CONFIG_CRYPTO_LIB_BLAKE2B_ARCH),y)
+ CFLAGS_blake2b.o += -I$(src)/$(SRCARCH)
+ libblake2b-$(CONFIG_ARM) += arm/blake2b-neon-core.o
+@@ -183,7 +183,7 @@
+ ################################################################################
+ 
+ obj-$(CONFIG_CRYPTO_LIB_MD5) += libmd5.o
+-libmd5-y := md5.o
++libmd5-y := md5_rust.o
+ 
+ ################################################################################
+ 
+@@ -275,7 +275,7 @@
+ ################################################################################
+ 
+ obj-$(CONFIG_CRYPTO_LIB_SHA1) += libsha1.o
+-libsha1-y := sha1.o
++libsha1-y := sha1_rust.o
+ ifeq ($(CONFIG_CRYPTO_LIB_SHA1_ARCH),y)
+ CFLAGS_sha1.o += -I$(src)/$(SRCARCH)
+ ifeq ($(CONFIG_ARM),y)
+@@ -297,7 +297,7 @@
+ ################################################################################
+ 
+ obj-$(CONFIG_CRYPTO_LIB_SHA256) += libsha256.o
+-libsha256-y := sha256.o
++libsha256-y := sha256_rust.o
+ ifeq ($(CONFIG_CRYPTO_LIB_SHA256_ARCH),y)
+ CFLAGS_sha256.o += -I$(src)/$(SRCARCH)
+ 
+--- a/lib/crypto/sha1.c
++++ /dev/null
+@@ -1,336 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * SHA-1 and HMAC-SHA1 library functions
+- */
+-
+-#include <crypto/hmac.h>
+-#include <crypto/sha1.h>
+-#include <linux/bitops.h>
+-#include <linux/export.h>
+-#include <linux/kernel.h>
+-#include <linux/module.h>
+-#include <linux/string.h>
+-#include <linux/unaligned.h>
+-#include <linux/wordpart.h>
+-#include "fips-sha.h"
+-
+-static const struct sha1_block_state sha1_iv = {
+-	.h = { SHA1_H0, SHA1_H1, SHA1_H2, SHA1_H3, SHA1_H4 },
+-};
+-
+-/*
+- * If you have 32 registers or more, the compiler can (and should)
+- * try to change the array[] accesses into registers. However, on
+- * machines with less than ~25 registers, that won't really work,
+- * and at least gcc will make an unholy mess of it.
+- *
+- * So to avoid that mess which just slows things down, we force
+- * the stores to memory to actually happen (we might be better off
+- * with a 'W(t)=(val);asm("":"+m" (W(t))' there instead, as
+- * suggested by Artur Skawina - that will also make gcc unable to
+- * try to do the silly "optimize away loads" part because it won't
+- * see what the value will be).
+- *
+- * Ben Herrenschmidt reports that on PPC, the C version comes close
+- * to the optimized asm with this (ie on PPC you don't want that
+- * 'volatile', since there are lots of registers).
+- *
+- * On ARM we get the best code generation by forcing a full memory barrier
+- * between each SHA_ROUND, otherwise gcc happily get wild with spilling and
+- * the stack frame size simply explode and performance goes down the drain.
+- */
+-
+-#ifdef CONFIG_X86
+-  #define setW(x, val) (*(volatile __u32 *)&W(x) = (val))
+-#elif defined(CONFIG_ARM)
+-  #define setW(x, val) do { W(x) = (val); __asm__("":::"memory"); } while (0)
+-#else
+-  #define setW(x, val) (W(x) = (val))
+-#endif
+-
+-/* This "rolls" over the 512-bit array */
+-#define W(x) (workspace[(x)&15])
+-
+-/*
+- * Where do we get the source from? The first 16 iterations get it from
+- * the input data, the next mix it from the 512-bit array.
+- */
+-#define SHA_SRC(t) get_unaligned_be32((__u32 *)data + t)
+-#define SHA_MIX(t) rol32(W(t+13) ^ W(t+8) ^ W(t+2) ^ W(t), 1)
+-
+-#define SHA_ROUND(t, input, fn, constant, A, B, C, D, E) do { \
+-	__u32 TEMP = input(t); setW(t, TEMP); \
+-	E += TEMP + rol32(A,5) + (fn) + (constant); \
+-	B = ror32(B, 2); \
+-	TEMP = E; E = D; D = C; C = B; B = A; A = TEMP; } while (0)
+-
+-#define T_0_15(t, A, B, C, D, E)  SHA_ROUND(t, SHA_SRC, (((C^D)&B)^D) , 0x5a827999, A, B, C, D, E )
+-#define T_16_19(t, A, B, C, D, E) SHA_ROUND(t, SHA_MIX, (((C^D)&B)^D) , 0x5a827999, A, B, C, D, E )
+-#define T_20_39(t, A, B, C, D, E) SHA_ROUND(t, SHA_MIX, (B^C^D) , 0x6ed9eba1, A, B, C, D, E )
+-#define T_40_59(t, A, B, C, D, E) SHA_ROUND(t, SHA_MIX, ((B&C)+(D&(B^C))) , 0x8f1bbcdc, A, B, C, D, E )
+-#define T_60_79(t, A, B, C, D, E) SHA_ROUND(t, SHA_MIX, (B^C^D) ,  0xca62c1d6, A, B, C, D, E )
+-
+-#define SHA1_WORKSPACE_WORDS 16
+-
+-static void sha1_block_generic(struct sha1_block_state *state,
+-			       const u8 data[SHA1_BLOCK_SIZE],
+-			       u32 workspace[SHA1_WORKSPACE_WORDS])
+-{
+-	__u32 A, B, C, D, E;
+-	unsigned int i = 0;
+-
+-	A = state->h[0];
+-	B = state->h[1];
+-	C = state->h[2];
+-	D = state->h[3];
+-	E = state->h[4];
+-
+-	/* Round 1 - iterations 0-16 take their input from 'data' */
+-	for (; i < 16; ++i)
+-		T_0_15(i, A, B, C, D, E);
+-
+-	/* Round 1 - tail. Input from 512-bit mixing array */
+-	for (; i < 20; ++i)
+-		T_16_19(i, A, B, C, D, E);
+-
+-	/* Round 2 */
+-	for (; i < 40; ++i)
+-		T_20_39(i, A, B, C, D, E);
+-
+-	/* Round 3 */
+-	for (; i < 60; ++i)
+-		T_40_59(i, A, B, C, D, E);
+-
+-	/* Round 4 */
+-	for (; i < 80; ++i)
+-		T_60_79(i, A, B, C, D, E);
+-
+-	state->h[0] += A;
+-	state->h[1] += B;
+-	state->h[2] += C;
+-	state->h[3] += D;
+-	state->h[4] += E;
+-}
+-
+-static void __maybe_unused sha1_blocks_generic(struct sha1_block_state *state,
+-					       const u8 *data, size_t nblocks)
+-{
+-	u32 workspace[SHA1_WORKSPACE_WORDS];
+-
+-	do {
+-		sha1_block_generic(state, data, workspace);
+-		data += SHA1_BLOCK_SIZE;
+-	} while (--nblocks);
+-
+-	memzero_explicit(workspace, sizeof(workspace));
+-}
+-
+-#ifdef CONFIG_CRYPTO_LIB_SHA1_ARCH
+-#include "sha1.h" /* $(SRCARCH)/sha1.h */
+-#else
+-#define sha1_blocks sha1_blocks_generic
+-#endif
+-
+-void sha1_init(struct sha1_ctx *ctx)
+-{
+-	ctx->state = sha1_iv;
+-	ctx->bytecount = 0;
+-}
+-EXPORT_SYMBOL_GPL(sha1_init);
+-
+-void sha1_update(struct sha1_ctx *ctx, const u8 *data, size_t len)
+-{
+-	size_t partial = ctx->bytecount % SHA1_BLOCK_SIZE;
+-
+-	ctx->bytecount += len;
+-
+-	if (partial + len >= SHA1_BLOCK_SIZE) {
+-		size_t nblocks;
+-
+-		if (partial) {
+-			size_t l = SHA1_BLOCK_SIZE - partial;
+-
+-			memcpy(&ctx->buf[partial], data, l);
+-			data += l;
+-			len -= l;
+-
+-			sha1_blocks(&ctx->state, ctx->buf, 1);
+-		}
+-
+-		nblocks = len / SHA1_BLOCK_SIZE;
+-		len %= SHA1_BLOCK_SIZE;
+-
+-		if (nblocks) {
+-			sha1_blocks(&ctx->state, data, nblocks);
+-			data += nblocks * SHA1_BLOCK_SIZE;
+-		}
+-		partial = 0;
+-	}
+-	if (len)
+-		memcpy(&ctx->buf[partial], data, len);
+-}
+-EXPORT_SYMBOL_GPL(sha1_update);
+-
+-static void __sha1_final(struct sha1_ctx *ctx, u8 out[SHA1_DIGEST_SIZE])
+-{
+-	u64 bitcount = ctx->bytecount << 3;
+-	size_t partial = ctx->bytecount % SHA1_BLOCK_SIZE;
+-
+-	ctx->buf[partial++] = 0x80;
+-	if (partial > SHA1_BLOCK_SIZE - 8) {
+-		memset(&ctx->buf[partial], 0, SHA1_BLOCK_SIZE - partial);
+-		sha1_blocks(&ctx->state, ctx->buf, 1);
+-		partial = 0;
+-	}
+-	memset(&ctx->buf[partial], 0, SHA1_BLOCK_SIZE - 8 - partial);
+-	*(__be64 *)&ctx->buf[SHA1_BLOCK_SIZE - 8] = cpu_to_be64(bitcount);
+-	sha1_blocks(&ctx->state, ctx->buf, 1);
+-
+-	for (size_t i = 0; i < SHA1_DIGEST_SIZE; i += 4)
+-		put_unaligned_be32(ctx->state.h[i / 4], out + i);
+-}
+-
+-void sha1_final(struct sha1_ctx *ctx, u8 out[SHA1_DIGEST_SIZE])
+-{
+-	__sha1_final(ctx, out);
+-	memzero_explicit(ctx, sizeof(*ctx));
+-}
+-EXPORT_SYMBOL_GPL(sha1_final);
+-
+-void sha1(const u8 *data, size_t len, u8 out[SHA1_DIGEST_SIZE])
+-{
+-	struct sha1_ctx ctx;
+-
+-	sha1_init(&ctx);
+-	sha1_update(&ctx, data, len);
+-	sha1_final(&ctx, out);
+-}
+-EXPORT_SYMBOL_GPL(sha1);
+-
+-static void __hmac_sha1_preparekey(struct sha1_block_state *istate,
+-				   struct sha1_block_state *ostate,
+-				   const u8 *raw_key, size_t raw_key_len)
+-{
+-	union {
+-		u8 b[SHA1_BLOCK_SIZE];
+-		unsigned long w[SHA1_BLOCK_SIZE / sizeof(unsigned long)];
+-	} derived_key = { 0 };
+-
+-	if (unlikely(raw_key_len > SHA1_BLOCK_SIZE))
+-		sha1(raw_key, raw_key_len, derived_key.b);
+-	else
+-		memcpy(derived_key.b, raw_key, raw_key_len);
+-
+-	for (size_t i = 0; i < ARRAY_SIZE(derived_key.w); i++)
+-		derived_key.w[i] ^= REPEAT_BYTE(HMAC_IPAD_VALUE);
+-	*istate = sha1_iv;
+-	sha1_blocks(istate, derived_key.b, 1);
+-
+-	for (size_t i = 0; i < ARRAY_SIZE(derived_key.w); i++)
+-		derived_key.w[i] ^= REPEAT_BYTE(HMAC_OPAD_VALUE ^
+-						HMAC_IPAD_VALUE);
+-	*ostate = sha1_iv;
+-	sha1_blocks(ostate, derived_key.b, 1);
+-
+-	memzero_explicit(&derived_key, sizeof(derived_key));
+-}
+-
+-void hmac_sha1_preparekey(struct hmac_sha1_key *key,
+-			  const u8 *raw_key, size_t raw_key_len)
+-{
+-	__hmac_sha1_preparekey(&key->istate, &key->ostate,
+-			       raw_key, raw_key_len);
+-}
+-EXPORT_SYMBOL_GPL(hmac_sha1_preparekey);
+-
+-void hmac_sha1_init(struct hmac_sha1_ctx *ctx, const struct hmac_sha1_key *key)
+-{
+-	ctx->sha_ctx.state = key->istate;
+-	ctx->sha_ctx.bytecount = SHA1_BLOCK_SIZE;
+-	ctx->ostate = key->ostate;
+-}
+-EXPORT_SYMBOL_GPL(hmac_sha1_init);
+-
+-void hmac_sha1_init_usingrawkey(struct hmac_sha1_ctx *ctx,
+-				const u8 *raw_key, size_t raw_key_len)
+-{
+-	__hmac_sha1_preparekey(&ctx->sha_ctx.state, &ctx->ostate,
+-			       raw_key, raw_key_len);
+-	ctx->sha_ctx.bytecount = SHA1_BLOCK_SIZE;
+-}
+-EXPORT_SYMBOL_GPL(hmac_sha1_init_usingrawkey);
+-
+-void hmac_sha1_final(struct hmac_sha1_ctx *ctx, u8 out[SHA1_DIGEST_SIZE])
+-{
+-	/* Generate the padded input for the outer hash in ctx->sha_ctx.buf. */
+-	__sha1_final(&ctx->sha_ctx, ctx->sha_ctx.buf);
+-	memset(&ctx->sha_ctx.buf[SHA1_DIGEST_SIZE], 0,
+-	       SHA1_BLOCK_SIZE - SHA1_DIGEST_SIZE);
+-	ctx->sha_ctx.buf[SHA1_DIGEST_SIZE] = 0x80;
+-	*(__be32 *)&ctx->sha_ctx.buf[SHA1_BLOCK_SIZE - 4] =
+-		cpu_to_be32(8 * (SHA1_BLOCK_SIZE + SHA1_DIGEST_SIZE));
+-
+-	/* Compute the outer hash, which gives the HMAC value. */
+-	sha1_blocks(&ctx->ostate, ctx->sha_ctx.buf, 1);
+-	for (size_t i = 0; i < SHA1_DIGEST_SIZE; i += 4)
+-		put_unaligned_be32(ctx->ostate.h[i / 4], out + i);
+-
+-	memzero_explicit(ctx, sizeof(*ctx));
+-}
+-EXPORT_SYMBOL_GPL(hmac_sha1_final);
+-
+-void hmac_sha1(const struct hmac_sha1_key *key,
+-	       const u8 *data, size_t data_len, u8 out[SHA1_DIGEST_SIZE])
+-{
+-	struct hmac_sha1_ctx ctx;
+-
+-	hmac_sha1_init(&ctx, key);
+-	hmac_sha1_update(&ctx, data, data_len);
+-	hmac_sha1_final(&ctx, out);
+-}
+-EXPORT_SYMBOL_GPL(hmac_sha1);
+-
+-void hmac_sha1_usingrawkey(const u8 *raw_key, size_t raw_key_len,
+-			   const u8 *data, size_t data_len,
+-			   u8 out[SHA1_DIGEST_SIZE])
+-{
+-	struct hmac_sha1_ctx ctx;
+-
+-	hmac_sha1_init_usingrawkey(&ctx, raw_key, raw_key_len);
+-	hmac_sha1_update(&ctx, data, data_len);
+-	hmac_sha1_final(&ctx, out);
+-}
+-EXPORT_SYMBOL_GPL(hmac_sha1_usingrawkey);
+-
+-#if defined(sha1_mod_init_arch) || defined(CONFIG_CRYPTO_FIPS)
+-static int __init sha1_mod_init(void)
+-{
+-#ifdef sha1_mod_init_arch
+-	sha1_mod_init_arch();
+-#endif
+-	if (fips_enabled) {
+-		/*
+-		 * FIPS cryptographic algorithm self-test.  As per the FIPS
+-		 * Implementation Guidance, testing HMAC-SHA1 satisfies the test
+-		 * requirement for SHA-1 too.
+-		 */
+-		u8 mac[SHA1_DIGEST_SIZE];
+-
+-		hmac_sha1_usingrawkey(fips_test_key, sizeof(fips_test_key),
+-				      fips_test_data, sizeof(fips_test_data),
+-				      mac);
+-		if (memcmp(fips_test_hmac_sha1_value, mac, sizeof(mac)) != 0)
+-			panic("sha1: FIPS self-test failed\n");
+-	}
+-	return 0;
+-}
+-subsys_initcall(sha1_mod_init);
+-
+-static void __exit sha1_mod_exit(void)
+-{
+-}
+-module_exit(sha1_mod_exit);
+-#endif
+-
+-MODULE_DESCRIPTION("SHA-1 and HMAC-SHA1 library functions");
+-MODULE_LICENSE("GPL");
+--- a/lib/crypto/sha256.c
++++ /dev/null
+@@ -1,515 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/*
+- * SHA-224, SHA-256, HMAC-SHA224, and HMAC-SHA256 library functions
+- *
+- * Copyright (c) Jean-Luc Cooke <jlcooke@certainkey.com>
+- * Copyright (c) Andrew McDonald <andrew@mcdonald.org.uk>
+- * Copyright (c) 2002 James Morris <jmorris@intercode.com.au>
+- * Copyright (c) 2014 Red Hat Inc.
+- * Copyright 2025 Google LLC
+- */
+-
+-#include <crypto/hmac.h>
+-#include <crypto/sha2.h>
+-#include <linux/export.h>
+-#include <linux/kernel.h>
+-#include <linux/module.h>
+-#include <linux/string.h>
+-#include <linux/unaligned.h>
+-#include <linux/wordpart.h>
+-#include "fips-sha.h"
+-
+-static const struct sha256_block_state sha224_iv = {
+-	.h = {
+-		SHA224_H0, SHA224_H1, SHA224_H2, SHA224_H3,
+-		SHA224_H4, SHA224_H5, SHA224_H6, SHA224_H7,
+-	},
+-};
+-
+-static const struct sha256_ctx initial_sha256_ctx = {
+-	.ctx = {
+-		.state = {
+-			.h = {
+-				SHA256_H0, SHA256_H1, SHA256_H2, SHA256_H3,
+-				SHA256_H4, SHA256_H5, SHA256_H6, SHA256_H7,
+-			},
+-		},
+-		.bytecount = 0,
+-	},
+-};
+-
+-#define sha256_iv (initial_sha256_ctx.ctx.state)
+-
+-static const u32 sha256_K[64] = {
+-	0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
+-	0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+-	0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+-	0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+-	0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
+-	0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+-	0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+-	0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+-	0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+-	0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+-	0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+-};
+-
+-#define Ch(x, y, z) ((z) ^ ((x) & ((y) ^ (z))))
+-#define Maj(x, y, z) (((x) & (y)) | ((z) & ((x) | (y))))
+-#define e0(x) (ror32((x), 2) ^ ror32((x), 13) ^ ror32((x), 22))
+-#define e1(x) (ror32((x), 6) ^ ror32((x), 11) ^ ror32((x), 25))
+-#define s0(x) (ror32((x), 7) ^ ror32((x), 18) ^ ((x) >> 3))
+-#define s1(x) (ror32((x), 17) ^ ror32((x), 19) ^ ((x) >> 10))
+-
+-static inline void LOAD_OP(int I, u32 *W, const u8 *input)
+-{
+-	W[I] = get_unaligned_be32((__u32 *)input + I);
+-}
+-
+-static inline void BLEND_OP(int I, u32 *W)
+-{
+-	W[I] = s1(W[I - 2]) + W[I - 7] + s0(W[I - 15]) + W[I - 16];
+-}
+-
+-#define SHA256_ROUND(i, a, b, c, d, e, f, g, h)                    \
+-	do {                                                       \
+-		u32 t1, t2;                                        \
+-		t1 = h + e1(e) + Ch(e, f, g) + sha256_K[i] + W[i]; \
+-		t2 = e0(a) + Maj(a, b, c);                         \
+-		d += t1;                                           \
+-		h = t1 + t2;                                       \
+-	} while (0)
+-
+-static void sha256_block_generic(struct sha256_block_state *state,
+-				 const u8 *input, u32 W[64])
+-{
+-	u32 a, b, c, d, e, f, g, h;
+-	int i;
+-
+-	/* load the input */
+-	for (i = 0; i < 16; i += 8) {
+-		LOAD_OP(i + 0, W, input);
+-		LOAD_OP(i + 1, W, input);
+-		LOAD_OP(i + 2, W, input);
+-		LOAD_OP(i + 3, W, input);
+-		LOAD_OP(i + 4, W, input);
+-		LOAD_OP(i + 5, W, input);
+-		LOAD_OP(i + 6, W, input);
+-		LOAD_OP(i + 7, W, input);
+-	}
+-
+-	/* now blend */
+-	for (i = 16; i < 64; i += 8) {
+-		BLEND_OP(i + 0, W);
+-		BLEND_OP(i + 1, W);
+-		BLEND_OP(i + 2, W);
+-		BLEND_OP(i + 3, W);
+-		BLEND_OP(i + 4, W);
+-		BLEND_OP(i + 5, W);
+-		BLEND_OP(i + 6, W);
+-		BLEND_OP(i + 7, W);
+-	}
+-
+-	/* load the state into our registers */
+-	a = state->h[0];
+-	b = state->h[1];
+-	c = state->h[2];
+-	d = state->h[3];
+-	e = state->h[4];
+-	f = state->h[5];
+-	g = state->h[6];
+-	h = state->h[7];
+-
+-	/* now iterate */
+-	for (i = 0; i < 64; i += 8) {
+-		SHA256_ROUND(i + 0, a, b, c, d, e, f, g, h);
+-		SHA256_ROUND(i + 1, h, a, b, c, d, e, f, g);
+-		SHA256_ROUND(i + 2, g, h, a, b, c, d, e, f);
+-		SHA256_ROUND(i + 3, f, g, h, a, b, c, d, e);
+-		SHA256_ROUND(i + 4, e, f, g, h, a, b, c, d);
+-		SHA256_ROUND(i + 5, d, e, f, g, h, a, b, c);
+-		SHA256_ROUND(i + 6, c, d, e, f, g, h, a, b);
+-		SHA256_ROUND(i + 7, b, c, d, e, f, g, h, a);
+-	}
+-
+-	state->h[0] += a;
+-	state->h[1] += b;
+-	state->h[2] += c;
+-	state->h[3] += d;
+-	state->h[4] += e;
+-	state->h[5] += f;
+-	state->h[6] += g;
+-	state->h[7] += h;
+-}
+-
+-static void __maybe_unused
+-sha256_blocks_generic(struct sha256_block_state *state,
+-		      const u8 *data, size_t nblocks)
+-{
+-	u32 W[64];
+-
+-	do {
+-		sha256_block_generic(state, data, W);
+-		data += SHA256_BLOCK_SIZE;
+-	} while (--nblocks);
+-
+-	memzero_explicit(W, sizeof(W));
+-}
+-
+-#if defined(CONFIG_CRYPTO_LIB_SHA256_ARCH) && !defined(__DISABLE_EXPORTS)
+-#include "sha256.h" /* $(SRCARCH)/sha256.h */
+-#else
+-#define sha256_blocks sha256_blocks_generic
+-#endif
+-
+-static void __sha256_init(struct __sha256_ctx *ctx,
+-			  const struct sha256_block_state *iv,
+-			  u64 initial_bytecount)
+-{
+-	ctx->state = *iv;
+-	ctx->bytecount = initial_bytecount;
+-}
+-
+-void sha224_init(struct sha224_ctx *ctx)
+-{
+-	__sha256_init(&ctx->ctx, &sha224_iv, 0);
+-}
+-EXPORT_SYMBOL_GPL(sha224_init);
+-
+-void sha256_init(struct sha256_ctx *ctx)
+-{
+-	__sha256_init(&ctx->ctx, &sha256_iv, 0);
+-}
+-EXPORT_SYMBOL_GPL(sha256_init);
+-
+-void __sha256_update(struct __sha256_ctx *ctx, const u8 *data, size_t len)
+-{
+-	size_t partial = ctx->bytecount % SHA256_BLOCK_SIZE;
+-
+-	ctx->bytecount += len;
+-
+-	if (partial + len >= SHA256_BLOCK_SIZE) {
+-		size_t nblocks;
+-
+-		if (partial) {
+-			size_t l = SHA256_BLOCK_SIZE - partial;
+-
+-			memcpy(&ctx->buf[partial], data, l);
+-			data += l;
+-			len -= l;
+-
+-			sha256_blocks(&ctx->state, ctx->buf, 1);
+-		}
+-
+-		nblocks = len / SHA256_BLOCK_SIZE;
+-		len %= SHA256_BLOCK_SIZE;
+-
+-		if (nblocks) {
+-			sha256_blocks(&ctx->state, data, nblocks);
+-			data += nblocks * SHA256_BLOCK_SIZE;
+-		}
+-		partial = 0;
+-	}
+-	if (len)
+-		memcpy(&ctx->buf[partial], data, len);
+-}
+-EXPORT_SYMBOL(__sha256_update);
+-
+-static void __sha256_final(struct __sha256_ctx *ctx,
+-			   u8 *out, size_t digest_size)
+-{
+-	u64 bitcount = ctx->bytecount << 3;
+-	size_t partial = ctx->bytecount % SHA256_BLOCK_SIZE;
+-
+-	ctx->buf[partial++] = 0x80;
+-	if (partial > SHA256_BLOCK_SIZE - 8) {
+-		memset(&ctx->buf[partial], 0, SHA256_BLOCK_SIZE - partial);
+-		sha256_blocks(&ctx->state, ctx->buf, 1);
+-		partial = 0;
+-	}
+-	memset(&ctx->buf[partial], 0, SHA256_BLOCK_SIZE - 8 - partial);
+-	*(__be64 *)&ctx->buf[SHA256_BLOCK_SIZE - 8] = cpu_to_be64(bitcount);
+-	sha256_blocks(&ctx->state, ctx->buf, 1);
+-
+-	for (size_t i = 0; i < digest_size; i += 4)
+-		put_unaligned_be32(ctx->state.h[i / 4], out + i);
+-}
+-
+-void sha224_final(struct sha224_ctx *ctx, u8 out[SHA224_DIGEST_SIZE])
+-{
+-	__sha256_final(&ctx->ctx, out, SHA224_DIGEST_SIZE);
+-	memzero_explicit(ctx, sizeof(*ctx));
+-}
+-EXPORT_SYMBOL(sha224_final);
+-
+-void sha256_final(struct sha256_ctx *ctx, u8 out[SHA256_DIGEST_SIZE])
+-{
+-	__sha256_final(&ctx->ctx, out, SHA256_DIGEST_SIZE);
+-	memzero_explicit(ctx, sizeof(*ctx));
+-}
+-EXPORT_SYMBOL(sha256_final);
+-
+-void sha224(const u8 *data, size_t len, u8 out[SHA224_DIGEST_SIZE])
+-{
+-	struct sha224_ctx ctx;
+-
+-	sha224_init(&ctx);
+-	sha224_update(&ctx, data, len);
+-	sha224_final(&ctx, out);
+-}
+-EXPORT_SYMBOL(sha224);
+-
+-void sha256(const u8 *data, size_t len, u8 out[SHA256_DIGEST_SIZE])
+-{
+-	struct sha256_ctx ctx;
+-
+-	sha256_init(&ctx);
+-	sha256_update(&ctx, data, len);
+-	sha256_final(&ctx, out);
+-}
+-EXPORT_SYMBOL(sha256);
+-
+-/*
+- * Pre-boot environments (as indicated by __DISABLE_EXPORTS being defined) just
+- * need the generic SHA-256 code.  Omit all other features from them.
+- */
+-#ifndef __DISABLE_EXPORTS
+-
+-#ifndef sha256_finup_2x_arch
+-static bool sha256_finup_2x_arch(const struct __sha256_ctx *ctx,
+-				 const u8 *data1, const u8 *data2, size_t len,
+-				 u8 out1[SHA256_DIGEST_SIZE],
+-				 u8 out2[SHA256_DIGEST_SIZE])
+-{
+-	return false;
+-}
+-static bool sha256_finup_2x_is_optimized_arch(void)
+-{
+-	return false;
+-}
+-#endif
+-
+-/* Sequential fallback implementation of sha256_finup_2x() */
+-static noinline_for_stack void sha256_finup_2x_sequential(
+-	const struct __sha256_ctx *ctx, const u8 *data1, const u8 *data2,
+-	size_t len, u8 out1[SHA256_DIGEST_SIZE], u8 out2[SHA256_DIGEST_SIZE])
+-{
+-	struct __sha256_ctx mut_ctx;
+-
+-	mut_ctx = *ctx;
+-	__sha256_update(&mut_ctx, data1, len);
+-	__sha256_final(&mut_ctx, out1, SHA256_DIGEST_SIZE);
+-
+-	mut_ctx = *ctx;
+-	__sha256_update(&mut_ctx, data2, len);
+-	__sha256_final(&mut_ctx, out2, SHA256_DIGEST_SIZE);
+-}
+-
+-void sha256_finup_2x(const struct sha256_ctx *ctx, const u8 *data1,
+-		     const u8 *data2, size_t len, u8 out1[SHA256_DIGEST_SIZE],
+-		     u8 out2[SHA256_DIGEST_SIZE])
+-{
+-	if (ctx == NULL)
+-		ctx = &initial_sha256_ctx;
+-
+-	if (likely(sha256_finup_2x_arch(&ctx->ctx, data1, data2, len, out1,
+-					out2)))
+-		return;
+-	sha256_finup_2x_sequential(&ctx->ctx, data1, data2, len, out1, out2);
+-}
+-EXPORT_SYMBOL_GPL(sha256_finup_2x);
+-
+-bool sha256_finup_2x_is_optimized(void)
+-{
+-	return sha256_finup_2x_is_optimized_arch();
+-}
+-EXPORT_SYMBOL_GPL(sha256_finup_2x_is_optimized);
+-
+-static void __hmac_sha256_preparekey(struct sha256_block_state *istate,
+-				     struct sha256_block_state *ostate,
+-				     const u8 *raw_key, size_t raw_key_len,
+-				     const struct sha256_block_state *iv)
+-{
+-	union {
+-		u8 b[SHA256_BLOCK_SIZE];
+-		unsigned long w[SHA256_BLOCK_SIZE / sizeof(unsigned long)];
+-	} derived_key = { 0 };
+-
+-	if (unlikely(raw_key_len > SHA256_BLOCK_SIZE)) {
+-		if (iv == &sha224_iv)
+-			sha224(raw_key, raw_key_len, derived_key.b);
+-		else
+-			sha256(raw_key, raw_key_len, derived_key.b);
+-	} else {
+-		memcpy(derived_key.b, raw_key, raw_key_len);
+-	}
+-
+-	for (size_t i = 0; i < ARRAY_SIZE(derived_key.w); i++)
+-		derived_key.w[i] ^= REPEAT_BYTE(HMAC_IPAD_VALUE);
+-	*istate = *iv;
+-	sha256_blocks(istate, derived_key.b, 1);
+-
+-	for (size_t i = 0; i < ARRAY_SIZE(derived_key.w); i++)
+-		derived_key.w[i] ^= REPEAT_BYTE(HMAC_OPAD_VALUE ^
+-						HMAC_IPAD_VALUE);
+-	*ostate = *iv;
+-	sha256_blocks(ostate, derived_key.b, 1);
+-
+-	memzero_explicit(&derived_key, sizeof(derived_key));
+-}
+-
+-void hmac_sha224_preparekey(struct hmac_sha224_key *key,
+-			    const u8 *raw_key, size_t raw_key_len)
+-{
+-	__hmac_sha256_preparekey(&key->key.istate, &key->key.ostate,
+-				 raw_key, raw_key_len, &sha224_iv);
+-}
+-EXPORT_SYMBOL_GPL(hmac_sha224_preparekey);
+-
+-void hmac_sha256_preparekey(struct hmac_sha256_key *key,
+-			    const u8 *raw_key, size_t raw_key_len)
+-{
+-	__hmac_sha256_preparekey(&key->key.istate, &key->key.ostate,
+-				 raw_key, raw_key_len, &sha256_iv);
+-}
+-EXPORT_SYMBOL_GPL(hmac_sha256_preparekey);
+-
+-void __hmac_sha256_init(struct __hmac_sha256_ctx *ctx,
+-			const struct __hmac_sha256_key *key)
+-{
+-	__sha256_init(&ctx->sha_ctx, &key->istate, SHA256_BLOCK_SIZE);
+-	ctx->ostate = key->ostate;
+-}
+-EXPORT_SYMBOL_GPL(__hmac_sha256_init);
+-
+-void hmac_sha224_init_usingrawkey(struct hmac_sha224_ctx *ctx,
+-				  const u8 *raw_key, size_t raw_key_len)
+-{
+-	__hmac_sha256_preparekey(&ctx->ctx.sha_ctx.state, &ctx->ctx.ostate,
+-				 raw_key, raw_key_len, &sha224_iv);
+-	ctx->ctx.sha_ctx.bytecount = SHA256_BLOCK_SIZE;
+-}
+-EXPORT_SYMBOL_GPL(hmac_sha224_init_usingrawkey);
+-
+-void hmac_sha256_init_usingrawkey(struct hmac_sha256_ctx *ctx,
+-				  const u8 *raw_key, size_t raw_key_len)
+-{
+-	__hmac_sha256_preparekey(&ctx->ctx.sha_ctx.state, &ctx->ctx.ostate,
+-				 raw_key, raw_key_len, &sha256_iv);
+-	ctx->ctx.sha_ctx.bytecount = SHA256_BLOCK_SIZE;
+-}
+-EXPORT_SYMBOL_GPL(hmac_sha256_init_usingrawkey);
+-
+-static void __hmac_sha256_final(struct __hmac_sha256_ctx *ctx,
+-				u8 *out, size_t digest_size)
+-{
+-	/* Generate the padded input for the outer hash in ctx->sha_ctx.buf. */
+-	__sha256_final(&ctx->sha_ctx, ctx->sha_ctx.buf, digest_size);
+-	memset(&ctx->sha_ctx.buf[digest_size], 0,
+-	       SHA256_BLOCK_SIZE - digest_size);
+-	ctx->sha_ctx.buf[digest_size] = 0x80;
+-	*(__be32 *)&ctx->sha_ctx.buf[SHA256_BLOCK_SIZE - 4] =
+-		cpu_to_be32(8 * (SHA256_BLOCK_SIZE + digest_size));
+-
+-	/* Compute the outer hash, which gives the HMAC value. */
+-	sha256_blocks(&ctx->ostate, ctx->sha_ctx.buf, 1);
+-	for (size_t i = 0; i < digest_size; i += 4)
+-		put_unaligned_be32(ctx->ostate.h[i / 4], out + i);
+-
+-	memzero_explicit(ctx, sizeof(*ctx));
+-}
+-
+-void hmac_sha224_final(struct hmac_sha224_ctx *ctx,
+-		       u8 out[SHA224_DIGEST_SIZE])
+-{
+-	__hmac_sha256_final(&ctx->ctx, out, SHA224_DIGEST_SIZE);
+-}
+-EXPORT_SYMBOL_GPL(hmac_sha224_final);
+-
+-void hmac_sha256_final(struct hmac_sha256_ctx *ctx,
+-		       u8 out[SHA256_DIGEST_SIZE])
+-{
+-	__hmac_sha256_final(&ctx->ctx, out, SHA256_DIGEST_SIZE);
+-}
+-EXPORT_SYMBOL_GPL(hmac_sha256_final);
+-
+-void hmac_sha224(const struct hmac_sha224_key *key,
+-		 const u8 *data, size_t data_len, u8 out[SHA224_DIGEST_SIZE])
+-{
+-	struct hmac_sha224_ctx ctx;
+-
+-	hmac_sha224_init(&ctx, key);
+-	hmac_sha224_update(&ctx, data, data_len);
+-	hmac_sha224_final(&ctx, out);
+-}
+-EXPORT_SYMBOL_GPL(hmac_sha224);
+-
+-void hmac_sha256(const struct hmac_sha256_key *key,
+-		 const u8 *data, size_t data_len, u8 out[SHA256_DIGEST_SIZE])
+-{
+-	struct hmac_sha256_ctx ctx;
+-
+-	hmac_sha256_init(&ctx, key);
+-	hmac_sha256_update(&ctx, data, data_len);
+-	hmac_sha256_final(&ctx, out);
+-}
+-EXPORT_SYMBOL_GPL(hmac_sha256);
+-
+-void hmac_sha224_usingrawkey(const u8 *raw_key, size_t raw_key_len,
+-			     const u8 *data, size_t data_len,
+-			     u8 out[SHA224_DIGEST_SIZE])
+-{
+-	struct hmac_sha224_ctx ctx;
+-
+-	hmac_sha224_init_usingrawkey(&ctx, raw_key, raw_key_len);
+-	hmac_sha224_update(&ctx, data, data_len);
+-	hmac_sha224_final(&ctx, out);
+-}
+-EXPORT_SYMBOL_GPL(hmac_sha224_usingrawkey);
+-
+-void hmac_sha256_usingrawkey(const u8 *raw_key, size_t raw_key_len,
+-			     const u8 *data, size_t data_len,
+-			     u8 out[SHA256_DIGEST_SIZE])
+-{
+-	struct hmac_sha256_ctx ctx;
+-
+-	hmac_sha256_init_usingrawkey(&ctx, raw_key, raw_key_len);
+-	hmac_sha256_update(&ctx, data, data_len);
+-	hmac_sha256_final(&ctx, out);
+-}
+-EXPORT_SYMBOL_GPL(hmac_sha256_usingrawkey);
+-
+-#if defined(sha256_mod_init_arch) || defined(CONFIG_CRYPTO_FIPS)
+-static int __init sha256_mod_init(void)
+-{
+-#ifdef sha256_mod_init_arch
+-	sha256_mod_init_arch();
+-#endif
+-	if (fips_enabled) {
+-		/*
+-		 * FIPS cryptographic algorithm self-test.  As per the FIPS
+-		 * Implementation Guidance, testing HMAC-SHA256 satisfies the
+-		 * test requirement for SHA-224, SHA-256, and HMAC-SHA224 too.
+-		 */
+-		u8 mac[SHA256_DIGEST_SIZE];
+-
+-		hmac_sha256_usingrawkey(fips_test_key, sizeof(fips_test_key),
+-					fips_test_data, sizeof(fips_test_data),
+-					mac);
+-		if (memcmp(fips_test_hmac_sha256_value, mac, sizeof(mac)) != 0)
+-			panic("sha256: FIPS self-test failed\n");
+-	}
+-	return 0;
+-}
+-subsys_initcall(sha256_mod_init);
+-
+-static void __exit sha256_mod_exit(void)
+-{
+-}
+-module_exit(sha256_mod_exit);
+-#endif
+-
+-#endif /* !__DISABLE_EXPORTS */
+-
+-MODULE_DESCRIPTION("SHA-224, SHA-256, HMAC-SHA224, and HMAC-SHA256 library functions");
+-MODULE_LICENSE("GPL");
+--- a/lib/crypto/md5.c
++++ /dev/null
+@@ -1,302 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/*
+- * MD5 and HMAC-MD5 library functions
+- *
+- * md5_block() is derived from cryptoapi implementation, originally based on the
+- * public domain implementation written by Colin Plumb in 1993.
+- *
+- * Copyright (c) Cryptoapi developers.
+- * Copyright (c) 2002 James Morris <jmorris@intercode.com.au>
+- * Copyright 2025 Google LLC
+- */
+-
+-#include <crypto/hmac.h>
+-#include <crypto/md5.h>
+-#include <linux/export.h>
+-#include <linux/kernel.h>
+-#include <linux/module.h>
+-#include <linux/string.h>
+-#include <linux/unaligned.h>
+-#include <linux/wordpart.h>
+-
+-static const struct md5_block_state md5_iv = {
+-	.h = { MD5_H0, MD5_H1, MD5_H2, MD5_H3 },
+-};
+-
+-#define F1(x, y, z) (z ^ (x & (y ^ z)))
+-#define F2(x, y, z) F1(z, x, y)
+-#define F3(x, y, z) (x ^ y ^ z)
+-#define F4(x, y, z) (y ^ (x | ~z))
+-
+-#define MD5STEP(f, w, x, y, z, in, s) \
+-	(w += f(x, y, z) + in, w = rol32(w, s) + x)
+-
+-static void md5_block(struct md5_block_state *state,
+-		      const u8 data[MD5_BLOCK_SIZE])
+-{
+-	u32 in[MD5_BLOCK_WORDS];
+-	u32 a, b, c, d;
+-
+-	memcpy(in, data, MD5_BLOCK_SIZE);
+-	le32_to_cpu_array(in, ARRAY_SIZE(in));
+-
+-	a = state->h[0];
+-	b = state->h[1];
+-	c = state->h[2];
+-	d = state->h[3];
+-
+-	MD5STEP(F1, a, b, c, d, in[0] + 0xd76aa478, 7);
+-	MD5STEP(F1, d, a, b, c, in[1] + 0xe8c7b756, 12);
+-	MD5STEP(F1, c, d, a, b, in[2] + 0x242070db, 17);
+-	MD5STEP(F1, b, c, d, a, in[3] + 0xc1bdceee, 22);
+-	MD5STEP(F1, a, b, c, d, in[4] + 0xf57c0faf, 7);
+-	MD5STEP(F1, d, a, b, c, in[5] + 0x4787c62a, 12);
+-	MD5STEP(F1, c, d, a, b, in[6] + 0xa8304613, 17);
+-	MD5STEP(F1, b, c, d, a, in[7] + 0xfd469501, 22);
+-	MD5STEP(F1, a, b, c, d, in[8] + 0x698098d8, 7);
+-	MD5STEP(F1, d, a, b, c, in[9] + 0x8b44f7af, 12);
+-	MD5STEP(F1, c, d, a, b, in[10] + 0xffff5bb1, 17);
+-	MD5STEP(F1, b, c, d, a, in[11] + 0x895cd7be, 22);
+-	MD5STEP(F1, a, b, c, d, in[12] + 0x6b901122, 7);
+-	MD5STEP(F1, d, a, b, c, in[13] + 0xfd987193, 12);
+-	MD5STEP(F1, c, d, a, b, in[14] + 0xa679438e, 17);
+-	MD5STEP(F1, b, c, d, a, in[15] + 0x49b40821, 22);
+-
+-	MD5STEP(F2, a, b, c, d, in[1] + 0xf61e2562, 5);
+-	MD5STEP(F2, d, a, b, c, in[6] + 0xc040b340, 9);
+-	MD5STEP(F2, c, d, a, b, in[11] + 0x265e5a51, 14);
+-	MD5STEP(F2, b, c, d, a, in[0] + 0xe9b6c7aa, 20);
+-	MD5STEP(F2, a, b, c, d, in[5] + 0xd62f105d, 5);
+-	MD5STEP(F2, d, a, b, c, in[10] + 0x02441453, 9);
+-	MD5STEP(F2, c, d, a, b, in[15] + 0xd8a1e681, 14);
+-	MD5STEP(F2, b, c, d, a, in[4] + 0xe7d3fbc8, 20);
+-	MD5STEP(F2, a, b, c, d, in[9] + 0x21e1cde6, 5);
+-	MD5STEP(F2, d, a, b, c, in[14] + 0xc33707d6, 9);
+-	MD5STEP(F2, c, d, a, b, in[3] + 0xf4d50d87, 14);
+-	MD5STEP(F2, b, c, d, a, in[8] + 0x455a14ed, 20);
+-	MD5STEP(F2, a, b, c, d, in[13] + 0xa9e3e905, 5);
+-	MD5STEP(F2, d, a, b, c, in[2] + 0xfcefa3f8, 9);
+-	MD5STEP(F2, c, d, a, b, in[7] + 0x676f02d9, 14);
+-	MD5STEP(F2, b, c, d, a, in[12] + 0x8d2a4c8a, 20);
+-
+-	MD5STEP(F3, a, b, c, d, in[5] + 0xfffa3942, 4);
+-	MD5STEP(F3, d, a, b, c, in[8] + 0x8771f681, 11);
+-	MD5STEP(F3, c, d, a, b, in[11] + 0x6d9d6122, 16);
+-	MD5STEP(F3, b, c, d, a, in[14] + 0xfde5380c, 23);
+-	MD5STEP(F3, a, b, c, d, in[1] + 0xa4beea44, 4);
+-	MD5STEP(F3, d, a, b, c, in[4] + 0x4bdecfa9, 11);
+-	MD5STEP(F3, c, d, a, b, in[7] + 0xf6bb4b60, 16);
+-	MD5STEP(F3, b, c, d, a, in[10] + 0xbebfbc70, 23);
+-	MD5STEP(F3, a, b, c, d, in[13] + 0x289b7ec6, 4);
+-	MD5STEP(F3, d, a, b, c, in[0] + 0xeaa127fa, 11);
+-	MD5STEP(F3, c, d, a, b, in[3] + 0xd4ef3085, 16);
+-	MD5STEP(F3, b, c, d, a, in[6] + 0x04881d05, 23);
+-	MD5STEP(F3, a, b, c, d, in[9] + 0xd9d4d039, 4);
+-	MD5STEP(F3, d, a, b, c, in[12] + 0xe6db99e5, 11);
+-	MD5STEP(F3, c, d, a, b, in[15] + 0x1fa27cf8, 16);
+-	MD5STEP(F3, b, c, d, a, in[2] + 0xc4ac5665, 23);
+-
+-	MD5STEP(F4, a, b, c, d, in[0] + 0xf4292244, 6);
+-	MD5STEP(F4, d, a, b, c, in[7] + 0x432aff97, 10);
+-	MD5STEP(F4, c, d, a, b, in[14] + 0xab9423a7, 15);
+-	MD5STEP(F4, b, c, d, a, in[5] + 0xfc93a039, 21);
+-	MD5STEP(F4, a, b, c, d, in[12] + 0x655b59c3, 6);
+-	MD5STEP(F4, d, a, b, c, in[3] + 0x8f0ccc92, 10);
+-	MD5STEP(F4, c, d, a, b, in[10] + 0xffeff47d, 15);
+-	MD5STEP(F4, b, c, d, a, in[1] + 0x85845dd1, 21);
+-	MD5STEP(F4, a, b, c, d, in[8] + 0x6fa87e4f, 6);
+-	MD5STEP(F4, d, a, b, c, in[15] + 0xfe2ce6e0, 10);
+-	MD5STEP(F4, c, d, a, b, in[6] + 0xa3014314, 15);
+-	MD5STEP(F4, b, c, d, a, in[13] + 0x4e0811a1, 21);
+-	MD5STEP(F4, a, b, c, d, in[4] + 0xf7537e82, 6);
+-	MD5STEP(F4, d, a, b, c, in[11] + 0xbd3af235, 10);
+-	MD5STEP(F4, c, d, a, b, in[2] + 0x2ad7d2bb, 15);
+-	MD5STEP(F4, b, c, d, a, in[9] + 0xeb86d391, 21);
+-
+-	state->h[0] += a;
+-	state->h[1] += b;
+-	state->h[2] += c;
+-	state->h[3] += d;
+-}
+-
+-static void md5_blocks(struct md5_block_state *state,
+-		       const u8 *data, size_t nblocks)
+-{
+-	do {
+-		md5_block(state, data);
+-		data += MD5_BLOCK_SIZE;
+-	} while (--nblocks);
+-}
+-
+-void md5_init(struct md5_ctx *ctx)
+-{
+-	ctx->state = md5_iv;
+-	ctx->bytecount = 0;
+-}
+-EXPORT_SYMBOL_GPL(md5_init);
+-
+-void md5_update(struct md5_ctx *ctx, const u8 *data, size_t len)
+-{
+-	size_t partial = ctx->bytecount % MD5_BLOCK_SIZE;
+-
+-	ctx->bytecount += len;
+-
+-	if (partial + len >= MD5_BLOCK_SIZE) {
+-		size_t nblocks;
+-
+-		if (partial) {
+-			size_t l = MD5_BLOCK_SIZE - partial;
+-
+-			memcpy(&ctx->buf[partial], data, l);
+-			data += l;
+-			len -= l;
+-
+-			md5_blocks(&ctx->state, ctx->buf, 1);
+-		}
+-
+-		nblocks = len / MD5_BLOCK_SIZE;
+-		len %= MD5_BLOCK_SIZE;
+-
+-		if (nblocks) {
+-			md5_blocks(&ctx->state, data, nblocks);
+-			data += nblocks * MD5_BLOCK_SIZE;
+-		}
+-		partial = 0;
+-	}
+-	if (len)
+-		memcpy(&ctx->buf[partial], data, len);
+-}
+-EXPORT_SYMBOL_GPL(md5_update);
+-
+-static void __md5_final(struct md5_ctx *ctx, u8 out[MD5_DIGEST_SIZE])
+-{
+-	u64 bitcount = ctx->bytecount << 3;
+-	size_t partial = ctx->bytecount % MD5_BLOCK_SIZE;
+-
+-	ctx->buf[partial++] = 0x80;
+-	if (partial > MD5_BLOCK_SIZE - 8) {
+-		memset(&ctx->buf[partial], 0, MD5_BLOCK_SIZE - partial);
+-		md5_blocks(&ctx->state, ctx->buf, 1);
+-		partial = 0;
+-	}
+-	memset(&ctx->buf[partial], 0, MD5_BLOCK_SIZE - 8 - partial);
+-	*(__le64 *)&ctx->buf[MD5_BLOCK_SIZE - 8] = cpu_to_le64(bitcount);
+-	md5_blocks(&ctx->state, ctx->buf, 1);
+-
+-	cpu_to_le32_array(ctx->state.h, ARRAY_SIZE(ctx->state.h));
+-	memcpy(out, ctx->state.h, MD5_DIGEST_SIZE);
+-}
+-
+-void md5_final(struct md5_ctx *ctx, u8 out[MD5_DIGEST_SIZE])
+-{
+-	__md5_final(ctx, out);
+-	memzero_explicit(ctx, sizeof(*ctx));
+-}
+-EXPORT_SYMBOL_GPL(md5_final);
+-
+-void md5(const u8 *data, size_t len, u8 out[MD5_DIGEST_SIZE])
+-{
+-	struct md5_ctx ctx;
+-
+-	md5_init(&ctx);
+-	md5_update(&ctx, data, len);
+-	md5_final(&ctx, out);
+-}
+-EXPORT_SYMBOL_GPL(md5);
+-
+-static void __hmac_md5_preparekey(struct md5_block_state *istate,
+-				  struct md5_block_state *ostate,
+-				  const u8 *raw_key, size_t raw_key_len)
+-{
+-	union {
+-		u8 b[MD5_BLOCK_SIZE];
+-		unsigned long w[MD5_BLOCK_SIZE / sizeof(unsigned long)];
+-	} derived_key = { 0 };
+-
+-	if (unlikely(raw_key_len > MD5_BLOCK_SIZE))
+-		md5(raw_key, raw_key_len, derived_key.b);
+-	else
+-		memcpy(derived_key.b, raw_key, raw_key_len);
+-
+-	for (size_t i = 0; i < ARRAY_SIZE(derived_key.w); i++)
+-		derived_key.w[i] ^= REPEAT_BYTE(HMAC_IPAD_VALUE);
+-	*istate = md5_iv;
+-	md5_blocks(istate, derived_key.b, 1);
+-
+-	for (size_t i = 0; i < ARRAY_SIZE(derived_key.w); i++)
+-		derived_key.w[i] ^= REPEAT_BYTE(HMAC_OPAD_VALUE ^
+-						HMAC_IPAD_VALUE);
+-	*ostate = md5_iv;
+-	md5_blocks(ostate, derived_key.b, 1);
+-
+-	memzero_explicit(&derived_key, sizeof(derived_key));
+-}
+-
+-void hmac_md5_preparekey(struct hmac_md5_key *key,
+-			 const u8 *raw_key, size_t raw_key_len)
+-{
+-	__hmac_md5_preparekey(&key->istate, &key->ostate, raw_key, raw_key_len);
+-}
+-EXPORT_SYMBOL_GPL(hmac_md5_preparekey);
+-
+-void hmac_md5_init(struct hmac_md5_ctx *ctx, const struct hmac_md5_key *key)
+-{
+-	ctx->hash_ctx.state = key->istate;
+-	ctx->hash_ctx.bytecount = MD5_BLOCK_SIZE;
+-	ctx->ostate = key->ostate;
+-}
+-EXPORT_SYMBOL_GPL(hmac_md5_init);
+-
+-void hmac_md5_init_usingrawkey(struct hmac_md5_ctx *ctx,
+-			       const u8 *raw_key, size_t raw_key_len)
+-{
+-	__hmac_md5_preparekey(&ctx->hash_ctx.state, &ctx->ostate,
+-			      raw_key, raw_key_len);
+-	ctx->hash_ctx.bytecount = MD5_BLOCK_SIZE;
+-}
+-EXPORT_SYMBOL_GPL(hmac_md5_init_usingrawkey);
+-
+-void hmac_md5_final(struct hmac_md5_ctx *ctx, u8 out[MD5_DIGEST_SIZE])
+-{
+-	/* Generate the padded input for the outer hash in ctx->hash_ctx.buf. */
+-	__md5_final(&ctx->hash_ctx, ctx->hash_ctx.buf);
+-	memset(&ctx->hash_ctx.buf[MD5_DIGEST_SIZE], 0,
+-	       MD5_BLOCK_SIZE - MD5_DIGEST_SIZE);
+-	ctx->hash_ctx.buf[MD5_DIGEST_SIZE] = 0x80;
+-	*(__le64 *)&ctx->hash_ctx.buf[MD5_BLOCK_SIZE - 8] =
+-		cpu_to_le64(8 * (MD5_BLOCK_SIZE + MD5_DIGEST_SIZE));
+-
+-	/* Compute the outer hash, which gives the HMAC value. */
+-	md5_blocks(&ctx->ostate, ctx->hash_ctx.buf, 1);
+-	cpu_to_le32_array(ctx->ostate.h, ARRAY_SIZE(ctx->ostate.h));
+-	memcpy(out, ctx->ostate.h, MD5_DIGEST_SIZE);
+-
+-	memzero_explicit(ctx, sizeof(*ctx));
+-}
+-EXPORT_SYMBOL_GPL(hmac_md5_final);
+-
+-void hmac_md5(const struct hmac_md5_key *key,
+-	      const u8 *data, size_t data_len, u8 out[MD5_DIGEST_SIZE])
+-{
+-	struct hmac_md5_ctx ctx;
+-
+-	hmac_md5_init(&ctx, key);
+-	hmac_md5_update(&ctx, data, data_len);
+-	hmac_md5_final(&ctx, out);
+-}
+-EXPORT_SYMBOL_GPL(hmac_md5);
+-
+-void hmac_md5_usingrawkey(const u8 *raw_key, size_t raw_key_len,
+-			  const u8 *data, size_t data_len,
+-			  u8 out[MD5_DIGEST_SIZE])
+-{
+-	struct hmac_md5_ctx ctx;
+-
+-	hmac_md5_init_usingrawkey(&ctx, raw_key, raw_key_len);
+-	hmac_md5_update(&ctx, data, data_len);
+-	hmac_md5_final(&ctx, out);
+-}
+-EXPORT_SYMBOL_GPL(hmac_md5_usingrawkey);
+-
+-MODULE_DESCRIPTION("MD5 and HMAC-MD5 library functions");
+-MODULE_LICENSE("GPL");
+--- a/lib/crypto/blake2b.c
++++ /dev/null
+@@ -1,170 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0 OR MIT
+-/*
+- * Copyright (C) 2015-2019 Jason A. Donenfeld <Jason@zx2c4.com>. All Rights Reserved.
+- * Copyright 2025 Google LLC
+- *
+- * This is an implementation of the BLAKE2b hash and PRF functions.
+- *
+- * Information: https://blake2.net/
+- */
+-
+-#include <crypto/blake2b.h>
+-#include <linux/bug.h>
+-#include <linux/export.h>
+-#include <linux/kernel.h>
+-#include <linux/module.h>
+-#include <linux/string.h>
+-#include <linux/unroll.h>
+-#include <linux/types.h>
+-
+-static const u8 blake2b_sigma[12][16] = {
+-	{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 },
+-	{ 14, 10, 4, 8, 9, 15, 13, 6, 1, 12, 0, 2, 11, 7, 5, 3 },
+-	{ 11, 8, 12, 0, 5, 2, 15, 13, 10, 14, 3, 6, 7, 1, 9, 4 },
+-	{ 7, 9, 3, 1, 13, 12, 11, 14, 2, 6, 5, 10, 4, 0, 15, 8 },
+-	{ 9, 0, 5, 7, 2, 4, 10, 15, 14, 1, 11, 12, 6, 8, 3, 13 },
+-	{ 2, 12, 6, 10, 0, 11, 8, 3, 4, 13, 7, 5, 15, 14, 1, 9 },
+-	{ 12, 5, 1, 15, 14, 13, 4, 10, 0, 7, 6, 3, 9, 2, 8, 11 },
+-	{ 13, 11, 7, 14, 12, 1, 3, 9, 5, 0, 15, 4, 8, 6, 2, 10 },
+-	{ 6, 15, 14, 9, 11, 3, 0, 8, 12, 2, 13, 7, 1, 4, 10, 5 },
+-	{ 10, 2, 8, 4, 7, 6, 1, 5, 15, 11, 9, 14, 3, 12, 13, 0 },
+-	{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 },
+-	{ 14, 10, 4, 8, 9, 15, 13, 6, 1, 12, 0, 2, 11, 7, 5, 3 }
+-};
+-
+-static inline void blake2b_increment_counter(struct blake2b_ctx *ctx, u32 inc)
+-{
+-	ctx->t[0] += inc;
+-	ctx->t[1] += (ctx->t[0] < inc);
+-}
+-
+-static void __maybe_unused
+-blake2b_compress_generic(struct blake2b_ctx *ctx,
+-			 const u8 *data, size_t nblocks, u32 inc)
+-{
+-	u64 m[16];
+-	u64 v[16];
+-	int i;
+-
+-	WARN_ON(IS_ENABLED(DEBUG) &&
+-		(nblocks > 1 && inc != BLAKE2B_BLOCK_SIZE));
+-
+-	while (nblocks > 0) {
+-		blake2b_increment_counter(ctx, inc);
+-		memcpy(m, data, BLAKE2B_BLOCK_SIZE);
+-		le64_to_cpu_array(m, ARRAY_SIZE(m));
+-		memcpy(v, ctx->h, 64);
+-		v[ 8] = BLAKE2B_IV0;
+-		v[ 9] = BLAKE2B_IV1;
+-		v[10] = BLAKE2B_IV2;
+-		v[11] = BLAKE2B_IV3;
+-		v[12] = BLAKE2B_IV4 ^ ctx->t[0];
+-		v[13] = BLAKE2B_IV5 ^ ctx->t[1];
+-		v[14] = BLAKE2B_IV6 ^ ctx->f[0];
+-		v[15] = BLAKE2B_IV7 ^ ctx->f[1];
+-
+-#define G(r, i, a, b, c, d) do { \
+-	a += b + m[blake2b_sigma[r][2 * i + 0]]; \
+-	d = ror64(d ^ a, 32); \
+-	c += d; \
+-	b = ror64(b ^ c, 24); \
+-	a += b + m[blake2b_sigma[r][2 * i + 1]]; \
+-	d = ror64(d ^ a, 16); \
+-	c += d; \
+-	b = ror64(b ^ c, 63); \
+-} while (0)
+-
+-#ifdef CONFIG_64BIT
+-		/*
+-		 * Unroll the rounds loop to enable constant-folding of the
+-		 * blake2b_sigma values.  Seems worthwhile on 64-bit kernels.
+-		 * Not worthwhile on 32-bit kernels because the code size is
+-		 * already so large there due to BLAKE2b using 64-bit words.
+-		 */
+-		unrolled_full
+-#endif
+-		for (int r = 0; r < 12; r++) {
+-			G(r, 0, v[0], v[4], v[8], v[12]);
+-			G(r, 1, v[1], v[5], v[9], v[13]);
+-			G(r, 2, v[2], v[6], v[10], v[14]);
+-			G(r, 3, v[3], v[7], v[11], v[15]);
+-			G(r, 4, v[0], v[5], v[10], v[15]);
+-			G(r, 5, v[1], v[6], v[11], v[12]);
+-			G(r, 6, v[2], v[7], v[8], v[13]);
+-			G(r, 7, v[3], v[4], v[9], v[14]);
+-		}
+-#undef G
+-
+-		for (i = 0; i < 8; ++i)
+-			ctx->h[i] ^= v[i] ^ v[i + 8];
+-
+-		data += BLAKE2B_BLOCK_SIZE;
+-		--nblocks;
+-	}
+-}
+-
+-#ifdef CONFIG_CRYPTO_LIB_BLAKE2B_ARCH
+-#include "blake2b.h" /* $(SRCARCH)/blake2b.h */
+-#else
+-#define blake2b_compress blake2b_compress_generic
+-#endif
+-
+-static inline void blake2b_set_lastblock(struct blake2b_ctx *ctx)
+-{
+-	ctx->f[0] = -1;
+-}
+-
+-void blake2b_update(struct blake2b_ctx *ctx, const u8 *in, size_t inlen)
+-{
+-	const size_t fill = BLAKE2B_BLOCK_SIZE - ctx->buflen;
+-
+-	if (unlikely(!inlen))
+-		return;
+-	if (inlen > fill) {
+-		memcpy(ctx->buf + ctx->buflen, in, fill);
+-		blake2b_compress(ctx, ctx->buf, 1, BLAKE2B_BLOCK_SIZE);
+-		ctx->buflen = 0;
+-		in += fill;
+-		inlen -= fill;
+-	}
+-	if (inlen > BLAKE2B_BLOCK_SIZE) {
+-		const size_t nblocks = DIV_ROUND_UP(inlen, BLAKE2B_BLOCK_SIZE);
+-
+-		blake2b_compress(ctx, in, nblocks - 1, BLAKE2B_BLOCK_SIZE);
+-		in += BLAKE2B_BLOCK_SIZE * (nblocks - 1);
+-		inlen -= BLAKE2B_BLOCK_SIZE * (nblocks - 1);
+-	}
+-	memcpy(ctx->buf + ctx->buflen, in, inlen);
+-	ctx->buflen += inlen;
+-}
+-EXPORT_SYMBOL(blake2b_update);
+-
+-void blake2b_final(struct blake2b_ctx *ctx, u8 *out)
+-{
+-	WARN_ON(IS_ENABLED(DEBUG) && !out);
+-	blake2b_set_lastblock(ctx);
+-	memset(ctx->buf + ctx->buflen, 0,
+-	       BLAKE2B_BLOCK_SIZE - ctx->buflen); /* Padding */
+-	blake2b_compress(ctx, ctx->buf, 1, ctx->buflen);
+-	cpu_to_le64_array(ctx->h, ARRAY_SIZE(ctx->h));
+-	memcpy(out, ctx->h, ctx->outlen);
+-	memzero_explicit(ctx, sizeof(*ctx));
+-}
+-EXPORT_SYMBOL(blake2b_final);
+-
+-#ifdef blake2b_mod_init_arch
+-static int __init blake2b_mod_init(void)
+-{
+-	blake2b_mod_init_arch();
+-	return 0;
+-}
+-subsys_initcall(blake2b_mod_init);
+-
+-static void __exit blake2b_mod_exit(void)
+-{
+-}
+-module_exit(blake2b_mod_exit);
+-#endif
+-
+-MODULE_DESCRIPTION("BLAKE2b hash function");
+-MODULE_LICENSE("GPL");
+--- /dev/null
++++ b/lib/crypto/sha1_rust.rs
+@@ -0,0 +1,662 @@
++// SPDX-License-Identifier: GPL-2.0
++//! SHA-1 and HMAC-SHA1 library functions.
++//!
++//! Pure-Rust migration of `lib/crypto/sha1.c`.
++
++use kernel::prelude::*;
++
++const SHA1_DIGEST_SIZE: usize = 20;
++const SHA1_BLOCK_SIZE: usize = 64;
++const SHA1_WORKSPACE_WORDS: usize = 16;
++
++const SHA1_H0: u32 = 0x6745_2301;
++const SHA1_H1: u32 = 0xEFCD_AB89;
++const SHA1_H2: u32 = 0x98BA_DCFE;
++const SHA1_H3: u32 = 0x1032_5476;
++const SHA1_H4: u32 = 0xC3D2_E1F0;
++
++const HMAC_IPAD_VALUE: u8 = 0x36;
++const HMAC_OPAD_VALUE: u8 = 0x5c;
++
++#[repr(C)]
++#[derive(Copy, Clone)]
++/// C-layout state mirrored from the kernel header.
++pub struct Sha1BlockState {
++    h: [u32; 5],
++}
++
++#[repr(C)]
++#[derive(Copy, Clone)]
++/// C-layout state mirrored from the kernel header.
++pub struct Sha1Ctx {
++    state: Sha1BlockState,
++    bytecount: u64,
++    buf: [u8; SHA1_BLOCK_SIZE],
++}
++
++#[repr(C)]
++#[derive(Copy, Clone)]
++/// C-layout state mirrored from the kernel header.
++pub struct HmacSha1Key {
++    istate: Sha1BlockState,
++    ostate: Sha1BlockState,
++}
++
++#[repr(C)]
++#[derive(Copy, Clone)]
++/// C-layout state mirrored from the kernel header.
++pub struct HmacSha1Ctx {
++    sha_ctx: Sha1Ctx,
++    ostate: Sha1BlockState,
++}
++
++const fn sha1_iv() -> Sha1BlockState {
++    Sha1BlockState {
++        h: [SHA1_H0, SHA1_H1, SHA1_H2, SHA1_H3, SHA1_H4],
++    }
++}
++
++#[inline(always)]
++fn memzero_explicit_bytes(ptr: *mut u8, len: usize) {
++    // SAFETY: Caller guarantees `ptr` is valid for writes of `len` bytes.
++    unsafe {
++        let mut i: usize = 0;
++        while i < len {
++            core::ptr::write_volatile(ptr.add(i), 0);
++            i += 1;
++        }
++    }
++    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
++}
++
++#[inline(always)]
++fn memzero_explicit_u32(buf: &mut [u32; SHA1_WORKSPACE_WORDS]) {
++    for v in buf.iter_mut() {
++        // SAFETY: `v` is a valid aligned pointer to a `u32` in `buf`.
++        unsafe {
++            core::ptr::write_volatile(v as *mut u32, 0);
++        }
++    }
++    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
++}
++
++#[inline(always)]
++unsafe fn get_unaligned_be32(ptr: *const u8) -> u32 {
++    // SAFETY: Caller guarantees `ptr` is valid for reads of 4 bytes.
++    unsafe {
++        let mut b = [0u8; 4];
++        core::ptr::copy_nonoverlapping(ptr, b.as_mut_ptr(), 4);
++        u32::from_be_bytes(b)
++    }
++}
++
++#[inline(always)]
++unsafe fn put_unaligned_be32(val: u32, ptr: *mut u8) {
++    // SAFETY: Caller guarantees `ptr` is valid for writes of 4 bytes.
++    unsafe {
++        let b = val.to_be_bytes();
++        core::ptr::copy_nonoverlapping(b.as_ptr(), ptr, 4);
++    }
++}
++
++#[inline(always)]
++unsafe fn sha_src(data: *const u8, t: usize) -> u32 {
++    // SAFETY: Caller guarantees `data` is valid for the indexed 4-byte read.
++    unsafe { get_unaligned_be32(data.add(t * 4)) }
++}
++
++#[inline(always)]
++fn sha_mix(workspace: &mut [u32; SHA1_WORKSPACE_WORDS], t: usize) -> u32 {
++    let v = workspace[(t + 13) & 15]
++        ^ workspace[(t + 8) & 15]
++        ^ workspace[(t + 2) & 15]
++        ^ workspace[t & 15];
++    v.rotate_left(1)
++}
++
++macro_rules! sha_round {
++    ($workspace:expr, $t:expr, $input:expr, $f:expr, $k:expr,
++     $a:expr, $b:expr, $c:expr, $d:expr, $e:expr) => {{
++        let temp_input: u32 = $input;
++        $workspace[($t) & 15] = temp_input;
++        $e = $e
++            .wrapping_add(temp_input)
++            .wrapping_add($a.rotate_left(5))
++            .wrapping_add($f)
++            .wrapping_add($k);
++        $b = $b.rotate_right(2);
++        let tmp = $e;
++        $e = $d;
++        $d = $c;
++        $c = $b;
++        $b = $a;
++        $a = tmp;
++    }};
++}
++
++unsafe fn sha1_block_generic(
++    state: &mut Sha1BlockState,
++    data: *const u8,
++    workspace: &mut [u32; SHA1_WORKSPACE_WORDS],
++) {
++    let mut a: u32 = state.h[0];
++    let mut b: u32 = state.h[1];
++    let mut c: u32 = state.h[2];
++    let mut d: u32 = state.h[3];
++    let mut e: u32 = state.h[4];
++    let mut i: usize = 0;
++
++    // Round 1 - iterations 0-16 take their input from 'data'
++    while i < 16 {
++        // SAFETY: Caller guarantees `data` points to a SHA1 block.
++        let input = unsafe { sha_src(data, i) };
++        let f = ((c ^ d) & b) ^ d;
++        sha_round!(workspace, i, input, f, 0x5a82_7999u32, a, b, c, d, e);
++        i += 1;
++    }
++
++    // Round 1 - tail. Input from 512-bit mixing array
++    while i < 20 {
++        let input = sha_mix(workspace, i);
++        let f = ((c ^ d) & b) ^ d;
++        sha_round!(workspace, i, input, f, 0x5a82_7999u32, a, b, c, d, e);
++        i += 1;
++    }
++
++    // Round 2
++    while i < 40 {
++        let input = sha_mix(workspace, i);
++        let f = b ^ c ^ d;
++        sha_round!(workspace, i, input, f, 0x6ed9_eba1u32, a, b, c, d, e);
++        i += 1;
++    }
++
++    // Round 3
++    while i < 60 {
++        let input = sha_mix(workspace, i);
++        let f = (b & c).wrapping_add(d & (b ^ c));
++        sha_round!(workspace, i, input, f, 0x8f1b_bcdcu32, a, b, c, d, e);
++        i += 1;
++    }
++
++    // Round 4
++    while i < 80 {
++        let input = sha_mix(workspace, i);
++        let f = b ^ c ^ d;
++        sha_round!(workspace, i, input, f, 0xca62_c1d6u32, a, b, c, d, e);
++        i += 1;
++    }
++
++    state.h[0] = state.h[0].wrapping_add(a);
++    state.h[1] = state.h[1].wrapping_add(b);
++    state.h[2] = state.h[2].wrapping_add(c);
++    state.h[3] = state.h[3].wrapping_add(d);
++    state.h[4] = state.h[4].wrapping_add(e);
++}
++
++unsafe fn sha1_blocks_generic(state: &mut Sha1BlockState, mut data: *const u8, mut nblocks: usize) {
++    let mut workspace = [0u32; SHA1_WORKSPACE_WORDS];
++
++    loop {
++        // SAFETY: Caller guarantees `data` points to `nblocks` contiguous SHA1 blocks.
++        unsafe {
++            sha1_block_generic(state, data, &mut workspace);
++            data = data.add(SHA1_BLOCK_SIZE);
++        }
++        nblocks -= 1;
++        if nblocks == 0 {
++            break;
++        }
++    }
++
++    memzero_explicit_u32(&mut workspace);
++}
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha1.h`.
++pub unsafe extern "C" fn sha1_init(ctx: *mut Sha1Ctx) {
++    // SAFETY: Caller guarantees `ctx` is a valid writable pointer.
++    unsafe {
++        let ctx = &mut *ctx;
++        ctx.state = sha1_iv();
++        ctx.bytecount = 0;
++    }
++}
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha1.h`.
++pub unsafe extern "C" fn sha1_update(ctx: *mut Sha1Ctx, data: *const u8, len: usize) {
++    // SAFETY: Caller guarantees `ctx` is valid; `data` is valid for `len` bytes when read.
++    unsafe {
++        let ctx = &mut *ctx;
++        let mut data = data;
++        let mut len = len;
++        let mut partial = (ctx.bytecount % SHA1_BLOCK_SIZE as u64) as usize;
++
++        ctx.bytecount = ctx.bytecount.wrapping_add(len as u64);
++
++        if partial + len >= SHA1_BLOCK_SIZE {
++            if partial != 0 {
++                let l = SHA1_BLOCK_SIZE - partial;
++                core::ptr::copy_nonoverlapping(data, ctx.buf.as_mut_ptr().add(partial), l);
++                data = data.add(l);
++                len -= l;
++                sha1_blocks_generic(&mut ctx.state, ctx.buf.as_ptr(), 1);
++            }
++
++            let nblocks = len / SHA1_BLOCK_SIZE;
++            len %= SHA1_BLOCK_SIZE;
++
++            if nblocks != 0 {
++                sha1_blocks_generic(&mut ctx.state, data, nblocks);
++                data = data.add(nblocks * SHA1_BLOCK_SIZE);
++            }
++            partial = 0;
++        }
++
++        if len != 0 {
++            core::ptr::copy_nonoverlapping(data, ctx.buf.as_mut_ptr().add(partial), len);
++        }
++    }
++}
++
++unsafe fn __sha1_final(ctx: &mut Sha1Ctx, out: *mut u8) {
++    let bitcount: u64 = ctx.bytecount << 3;
++    let mut partial = (ctx.bytecount % SHA1_BLOCK_SIZE as u64) as usize;
++
++    ctx.buf[partial] = 0x80;
++    partial += 1;
++
++    if partial > SHA1_BLOCK_SIZE - 8 {
++        let mut i = partial;
++        while i < SHA1_BLOCK_SIZE {
++            ctx.buf[i] = 0;
++            i += 1;
++        }
++        // SAFETY: `ctx.buf` is a valid SHA1 block.
++        unsafe {
++            sha1_blocks_generic(&mut ctx.state, ctx.buf.as_ptr(), 1);
++        }
++        partial = 0;
++    }
++
++    let mut i = partial;
++    while i < SHA1_BLOCK_SIZE - 8 {
++        ctx.buf[i] = 0;
++        i += 1;
++    }
++
++    let bitcount_be = bitcount.to_be_bytes();
++    ctx.buf[SHA1_BLOCK_SIZE - 8..SHA1_BLOCK_SIZE].copy_from_slice(&bitcount_be);
++
++    // SAFETY: `ctx.buf` is a valid SHA1 block.
++    unsafe {
++        sha1_blocks_generic(&mut ctx.state, ctx.buf.as_ptr(), 1);
++    }
++
++    let mut j: usize = 0;
++    while j < SHA1_DIGEST_SIZE {
++        // SAFETY: Caller guarantees `out` is valid for `SHA1_DIGEST_SIZE` bytes.
++        unsafe {
++            put_unaligned_be32(ctx.state.h[j / 4], out.add(j));
++        }
++        j += 4;
++    }
++}
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha1.h`.
++pub unsafe extern "C" fn sha1_final(ctx: *mut Sha1Ctx, out: *mut u8) {
++    // SAFETY: Caller guarantees `ctx` and `out` are valid pointers.
++    unsafe {
++        let ctx = &mut *ctx;
++        __sha1_final(ctx, out);
++        memzero_explicit_bytes(ctx as *mut Sha1Ctx as *mut u8, core::mem::size_of::<Sha1Ctx>());
++    }
++}
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha1.h`.
++pub unsafe extern "C" fn sha1(data: *const u8, len: usize, out: *mut u8) {
++    // SAFETY: Caller guarantees pointers are valid for the stated lengths.
++    unsafe {
++        let mut ctx = Sha1Ctx {
++            state: sha1_iv(),
++            bytecount: 0,
++            buf: [0u8; SHA1_BLOCK_SIZE],
++        };
++        sha1_init(&mut ctx as *mut Sha1Ctx);
++        sha1_update(&mut ctx as *mut Sha1Ctx, data, len);
++        sha1_final(&mut ctx as *mut Sha1Ctx, out);
++    }
++}
++
++unsafe fn __hmac_sha1_preparekey(
++    istate: &mut Sha1BlockState,
++    ostate: &mut Sha1BlockState,
++    raw_key: *const u8,
++    raw_key_len: usize,
++) {
++    let mut derived_key = [0u8; SHA1_BLOCK_SIZE];
++
++    if raw_key_len > SHA1_BLOCK_SIZE {
++        // SAFETY: Caller guarantees `raw_key` is valid for `raw_key_len` bytes.
++        unsafe {
++            sha1(raw_key, raw_key_len, derived_key.as_mut_ptr());
++        }
++    } else if raw_key_len != 0 {
++        // SAFETY: Caller guarantees `raw_key` is valid for `raw_key_len` bytes.
++        unsafe {
++            core::ptr::copy_nonoverlapping(raw_key, derived_key.as_mut_ptr(), raw_key_len);
++        }
++    }
++
++    let mut i: usize = 0;
++    while i < SHA1_BLOCK_SIZE {
++        derived_key[i] ^= HMAC_IPAD_VALUE;
++        i += 1;
++    }
++    *istate = sha1_iv();
++    // SAFETY: `derived_key` is a valid SHA1 block.
++    unsafe {
++        sha1_blocks_generic(istate, derived_key.as_ptr(), 1);
++    }
++
++    let mut j: usize = 0;
++    while j < SHA1_BLOCK_SIZE {
++        derived_key[j] ^= HMAC_OPAD_VALUE ^ HMAC_IPAD_VALUE;
++        j += 1;
++    }
++    *ostate = sha1_iv();
++    // SAFETY: `derived_key` is a valid SHA1 block.
++    unsafe {
++        sha1_blocks_generic(ostate, derived_key.as_ptr(), 1);
++    }
++
++    memzero_explicit_bytes(derived_key.as_mut_ptr(), derived_key.len());
++}
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha1.h`.
++pub unsafe extern "C" fn hmac_sha1_preparekey(
++    key: *mut HmacSha1Key,
++    raw_key: *const u8,
++    raw_key_len: usize,
++) {
++    // SAFETY: Caller guarantees `key` and `raw_key` are valid pointers.
++    unsafe {
++        let key = &mut *key;
++        __hmac_sha1_preparekey(&mut key.istate, &mut key.ostate, raw_key, raw_key_len);
++    }
++}
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha1.h`.
++pub unsafe extern "C" fn hmac_sha1_init(ctx: *mut HmacSha1Ctx, key: *const HmacSha1Key) {
++    // SAFETY: Caller guarantees `ctx` and `key` are valid pointers.
++    unsafe {
++        let ctx = &mut *ctx;
++        let key = &*key;
++        ctx.sha_ctx.state = key.istate;
++        ctx.sha_ctx.bytecount = SHA1_BLOCK_SIZE as u64;
++        ctx.ostate = key.ostate;
++    }
++}
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha1.h`.
++pub unsafe extern "C" fn hmac_sha1_init_usingrawkey(
++    ctx: *mut HmacSha1Ctx,
++    raw_key: *const u8,
++    raw_key_len: usize,
++) {
++    // SAFETY: Caller guarantees `ctx` and `raw_key` are valid pointers.
++    unsafe {
++        let ctx = &mut *ctx;
++        __hmac_sha1_preparekey(&mut ctx.sha_ctx.state, &mut ctx.ostate, raw_key, raw_key_len);
++        ctx.sha_ctx.bytecount = SHA1_BLOCK_SIZE as u64;
++    }
++}
++
++#[inline]
++unsafe fn hmac_sha1_update(ctx: *mut HmacSha1Ctx, data: *const u8, len: usize) {
++    // SAFETY: Caller guarantees `ctx` and `data` are valid pointers.
++    unsafe {
++        let ctx = &mut *ctx;
++        sha1_update(&mut ctx.sha_ctx as *mut Sha1Ctx, data, len);
++    }
++}
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha1.h`.
++pub unsafe extern "C" fn hmac_sha1_final(ctx: *mut HmacSha1Ctx, out: *mut u8) {
++    // SAFETY: Caller guarantees `ctx` and `out` are valid pointers.
++    unsafe {
++        let ctx = &mut *ctx;
++
++        // Generate the padded input for the outer hash in ctx->sha_ctx.buf.
++        let buf_ptr = ctx.sha_ctx.buf.as_mut_ptr();
++        __sha1_final(&mut ctx.sha_ctx, buf_ptr);
++
++        let mut i = SHA1_DIGEST_SIZE;
++        while i < SHA1_BLOCK_SIZE {
++            ctx.sha_ctx.buf[i] = 0;
++            i += 1;
++        }
++        ctx.sha_ctx.buf[SHA1_DIGEST_SIZE] = 0x80;
++
++        let tail: u32 = (8u32) * ((SHA1_BLOCK_SIZE as u32) + (SHA1_DIGEST_SIZE as u32));
++        let tail_be = tail.to_be_bytes();
++        ctx.sha_ctx.buf[SHA1_BLOCK_SIZE - 4..SHA1_BLOCK_SIZE].copy_from_slice(&tail_be);
++
++        // Compute the outer hash, which gives the HMAC value.
++        sha1_blocks_generic(&mut ctx.ostate, ctx.sha_ctx.buf.as_ptr(), 1);
++
++        let mut j: usize = 0;
++        while j < SHA1_DIGEST_SIZE {
++            put_unaligned_be32(ctx.ostate.h[j / 4], out.add(j));
++            j += 4;
++        }
++
++        memzero_explicit_bytes(
++            ctx as *mut HmacSha1Ctx as *mut u8,
++            core::mem::size_of::<HmacSha1Ctx>(),
++        );
++    }
++}
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha1.h`.
++pub unsafe extern "C" fn hmac_sha1(
++    key: *const HmacSha1Key,
++    data: *const u8,
++    data_len: usize,
++    out: *mut u8,
++) {
++    // SAFETY: Caller guarantees all pointers are valid for the stated lengths.
++    unsafe {
++        let mut ctx = HmacSha1Ctx {
++            sha_ctx: Sha1Ctx {
++                state: sha1_iv(),
++                bytecount: 0,
++                buf: [0u8; SHA1_BLOCK_SIZE],
++            },
++            ostate: sha1_iv(),
++        };
++        hmac_sha1_init(&mut ctx as *mut HmacSha1Ctx, key);
++        hmac_sha1_update(&mut ctx as *mut HmacSha1Ctx, data, data_len);
++        hmac_sha1_final(&mut ctx as *mut HmacSha1Ctx, out);
++    }
++}
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha1.h`.
++pub unsafe extern "C" fn hmac_sha1_usingrawkey(
++    raw_key: *const u8,
++    raw_key_len: usize,
++    data: *const u8,
++    data_len: usize,
++    out: *mut u8,
++) {
++    // SAFETY: Caller guarantees all pointers are valid for the stated lengths.
++    unsafe {
++        let mut ctx = HmacSha1Ctx {
++            sha_ctx: Sha1Ctx {
++                state: sha1_iv(),
++                bytecount: 0,
++                buf: [0u8; SHA1_BLOCK_SIZE],
++            },
++            ostate: sha1_iv(),
++        };
++        hmac_sha1_init_usingrawkey(&mut ctx as *mut HmacSha1Ctx, raw_key, raw_key_len);
++        hmac_sha1_update(&mut ctx as *mut HmacSha1Ctx, data, data_len);
++        hmac_sha1_final(&mut ctx as *mut HmacSha1Ctx, out);
++    }
++}
++
++kernel::export_c_symbol_gpl!(sha1_init);
++kernel::export_c_symbol_gpl!(sha1_update);
++kernel::export_c_symbol_gpl!(sha1_final);
++kernel::export_c_symbol_gpl!(sha1);
++kernel::export_c_symbol_gpl!(hmac_sha1_preparekey);
++kernel::export_c_symbol_gpl!(hmac_sha1_init);
++kernel::export_c_symbol_gpl!(hmac_sha1_init_usingrawkey);
++kernel::export_c_symbol_gpl!(hmac_sha1_final);
++kernel::export_c_symbol_gpl!(hmac_sha1);
++kernel::export_c_symbol_gpl!(hmac_sha1_usingrawkey);
++
++
++
++
++#[kunit_tests(rust_sha1)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn sha1_empty() {
++        let mut out = [0u8; SHA1_DIGEST_SIZE];
++        let data: [u8; 0] = [];
++        // SAFETY: `data` is valid for 0 bytes and `out` is valid for digest size.
++        unsafe {
++            sha1(data.as_ptr(), 0, out.as_mut_ptr());
++        }
++        let expected: [u8; SHA1_DIGEST_SIZE] = [
++            0xda, 0x39, 0xa3, 0xee, 0x5e, 0x6b, 0x4b, 0x0d, 0x32, 0x55, 0xbf, 0xef, 0x95, 0x60,
++            0x18, 0x90, 0xaf, 0xd8, 0x07, 0x09,
++        ];
++        assert_eq!(out, expected);
++    }
++
++    #[test]
++    fn sha1_abc() {
++        let mut out = [0u8; SHA1_DIGEST_SIZE];
++        let data = b"abc";
++        // SAFETY: `data` and `out` are valid for the stated lengths.
++        unsafe {
++            sha1(data.as_ptr(), data.len(), out.as_mut_ptr());
++        }
++        let expected: [u8; SHA1_DIGEST_SIZE] = [
++            0xa9, 0x99, 0x3e, 0x36, 0x47, 0x06, 0x81, 0x6a, 0xba, 0x3e, 0x25, 0x71, 0x78, 0x50,
++            0xc2, 0x6c, 0x9c, 0xd0, 0xd8, 0x9d,
++        ];
++        assert_eq!(out, expected);
++    }
++
++    #[test]
++    fn sha1_multi_block() {
++        let mut out = [0u8; SHA1_DIGEST_SIZE];
++        let data = b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
++        // SAFETY: `data` and `out` are valid for the stated lengths.
++        unsafe {
++            sha1(data.as_ptr(), data.len(), out.as_mut_ptr());
++        }
++        let expected: [u8; SHA1_DIGEST_SIZE] = [
++            0x84, 0x98, 0x3e, 0x44, 0x1c, 0x3b, 0xd2, 0x6e, 0xba, 0xae, 0x4a, 0xa1, 0xf9, 0x51,
++            0x29, 0xe5, 0xe5, 0x46, 0x70, 0xf1,
++        ];
++        assert_eq!(out, expected);
++    }
++
++    #[test]
++    fn sha1_incremental_equals_oneshot() {
++        let data = b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
++        let mut oneshot = [0u8; SHA1_DIGEST_SIZE];
++        // SAFETY: `data` and `oneshot` are valid for the stated lengths.
++        unsafe {
++            sha1(data.as_ptr(), data.len(), oneshot.as_mut_ptr());
++        }
++
++        let mut ctx = Sha1Ctx {
++            state: sha1_iv(),
++            bytecount: 0,
++            buf: [0u8; SHA1_BLOCK_SIZE],
++        };
++        let mut incremental = [0u8; SHA1_DIGEST_SIZE];
++        // SAFETY: pointers are valid and offsets stay within `data`.
++        unsafe {
++            sha1_init(&mut ctx as *mut Sha1Ctx);
++            sha1_update(&mut ctx as *mut Sha1Ctx, data.as_ptr(), 1);
++            sha1_update(&mut ctx as *mut Sha1Ctx, data.as_ptr().add(1), 2);
++            sha1_update(&mut ctx as *mut Sha1Ctx, data.as_ptr().add(3), 10);
++            sha1_update(
++                &mut ctx as *mut Sha1Ctx,
++                data.as_ptr().add(13),
++                data.len() - 13,
++            );
++            sha1_final(&mut ctx as *mut Sha1Ctx, incremental.as_mut_ptr());
++        }
++        assert_eq!(incremental, oneshot);
++    }
++
++    #[test]
++    fn hmac_sha1_rfc2202() {
++        let key = [0x0bu8; 20];
++        let msg = b"Hi There";
++        let mut out = [0u8; SHA1_DIGEST_SIZE];
++        // SAFETY: key/message/output buffers are valid for the stated lengths.
++        unsafe {
++            hmac_sha1_usingrawkey(
++                key.as_ptr(),
++                key.len(),
++                msg.as_ptr(),
++                msg.len(),
++                out.as_mut_ptr(),
++            );
++        }
++        let expected: [u8; SHA1_DIGEST_SIZE] = [
++            0xb6, 0x17, 0x31, 0x86, 0x55, 0x05, 0x72, 0x64, 0xe2, 0x8b, 0xc0, 0xb6, 0xfb, 0x37,
++            0x8c, 0x8e, 0xf1, 0x46, 0xbe, 0x00,
++        ];
++        assert_eq!(out, expected);
++    }
++}
+--- /dev/null
++++ b/lib/crypto/sha256_rust.rs
+@@ -0,0 +1,1236 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! SHA-224, SHA-256, HMAC-SHA224, and HMAC-SHA256 library functions.
++//!
++//! Pure-Rust migration of `lib/crypto/sha256.c`.
++//! Generic software implementation only (no arch-specific SHA-NI/NEON/ARMv8
++//! acceleration). See REPORT for arch-loss documentation.
++
++use kernel::prelude::*;
++
++const SHA256_DIGEST_SIZE: usize = 32;
++const SHA224_DIGEST_SIZE: usize = 28;
++const SHA256_BLOCK_SIZE: usize = 64;
++
++const HMAC_IPAD_VALUE: u8 = 0x36;
++const HMAC_OPAD_VALUE: u8 = 0x5c;
++
++const SHA256_H0: u32 = 0x6a09e667;
++const SHA256_H1: u32 = 0xbb67ae85;
++const SHA256_H2: u32 = 0x3c6ef372;
++const SHA256_H3: u32 = 0xa54ff53a;
++const SHA256_H4: u32 = 0x510e527f;
++const SHA256_H5: u32 = 0x9b05688c;
++const SHA256_H6: u32 = 0x1f83d9ab;
++const SHA256_H7: u32 = 0x5be0cd19;
++
++const SHA224_H0: u32 = 0xc1059ed8;
++const SHA224_H1: u32 = 0x367cd507;
++const SHA224_H2: u32 = 0x3070dd17;
++const SHA224_H3: u32 = 0xf70e5939;
++const SHA224_H4: u32 = 0xffc00b31;
++const SHA224_H5: u32 = 0x68581511;
++const SHA224_H6: u32 = 0x64f98fa7;
++const SHA224_H7: u32 = 0xbefa4fa4;
++
++#[repr(C)]
++#[derive(Copy, Clone)]
++/// C-layout state mirrored from the kernel header.
++pub struct Sha256BlockState {
++    h: [u32; 8],
++}
++
++#[repr(C)]
++#[derive(Copy, Clone)]
++/// C-layout state mirrored from the kernel header.
++pub struct Sha256CtxInner {
++    state: Sha256BlockState,
++    bytecount: u64,
++    buf: [u8; SHA256_BLOCK_SIZE],
++}
++
++#[repr(C)]
++#[derive(Copy, Clone)]
++/// C-layout state mirrored from the kernel header.
++pub struct Sha256Ctx {
++    ctx: Sha256CtxInner,
++}
++
++#[repr(C)]
++#[derive(Copy, Clone)]
++/// C-layout state mirrored from the kernel header.
++pub struct Sha224Ctx {
++    ctx: Sha256CtxInner,
++}
++
++#[repr(C)]
++#[derive(Copy, Clone)]
++/// C-layout state mirrored from the kernel header.
++pub struct HmacSha256KeyInner {
++    istate: Sha256BlockState,
++    ostate: Sha256BlockState,
++}
++
++#[repr(C)]
++#[derive(Copy, Clone)]
++/// C-layout state mirrored from the kernel header.
++pub struct HmacSha256Key {
++    key: HmacSha256KeyInner,
++}
++
++#[repr(C)]
++#[derive(Copy, Clone)]
++/// C-layout state mirrored from the kernel header.
++pub struct HmacSha224Key {
++    key: HmacSha256KeyInner,
++}
++
++#[repr(C)]
++#[derive(Copy, Clone)]
++/// C-layout state mirrored from the kernel header.
++pub struct HmacSha256CtxInner {
++    sha_ctx: Sha256CtxInner,
++    ostate: Sha256BlockState,
++}
++
++#[repr(C)]
++#[derive(Copy, Clone)]
++/// C-layout state mirrored from the kernel header.
++pub struct HmacSha256Ctx {
++    ctx: HmacSha256CtxInner,
++}
++
++#[repr(C)]
++#[derive(Copy, Clone)]
++/// C-layout state mirrored from the kernel header.
++pub struct HmacSha224Ctx {
++    ctx: HmacSha256CtxInner,
++}
++
++static SHA224_IV: Sha256BlockState = Sha256BlockState {
++    h: [
++        SHA224_H0, SHA224_H1, SHA224_H2, SHA224_H3, SHA224_H4, SHA224_H5, SHA224_H6, SHA224_H7,
++    ],
++};
++
++static SHA256_IV: Sha256BlockState = Sha256BlockState {
++    h: [
++        SHA256_H0, SHA256_H1, SHA256_H2, SHA256_H3, SHA256_H4, SHA256_H5, SHA256_H6, SHA256_H7,
++    ],
++};
++
++static INITIAL_SHA256_CTX: Sha256Ctx = Sha256Ctx {
++    ctx: Sha256CtxInner {
++        state: Sha256BlockState {
++            h: [
++                SHA256_H0, SHA256_H1, SHA256_H2, SHA256_H3, SHA256_H4, SHA256_H5, SHA256_H6,
++                SHA256_H7,
++            ],
++        },
++        bytecount: 0,
++        buf: [0u8; SHA256_BLOCK_SIZE],
++    },
++};
++
++static SHA256_K: [u32; 64] = [
++    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
++    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
++    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
++    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
++    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
++    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
++    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
++    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
++];
++
++#[inline(always)]
++fn ror32(x: u32, n: u32) -> u32 {
++    x.rotate_right(n)
++}
++
++#[inline(always)]
++fn ch(x: u32, y: u32, z: u32) -> u32 {
++    z ^ (x & (y ^ z))
++}
++
++#[inline(always)]
++fn maj(x: u32, y: u32, z: u32) -> u32 {
++    (x & y) | (z & (x | y))
++}
++
++#[inline(always)]
++fn e0(x: u32) -> u32 {
++    ror32(x, 2) ^ ror32(x, 13) ^ ror32(x, 22)
++}
++
++#[inline(always)]
++fn e1(x: u32) -> u32 {
++    ror32(x, 6) ^ ror32(x, 11) ^ ror32(x, 25)
++}
++
++#[inline(always)]
++fn s0(x: u32) -> u32 {
++    ror32(x, 7) ^ ror32(x, 18) ^ (x >> 3)
++}
++
++#[inline(always)]
++fn s1(x: u32) -> u32 {
++    ror32(x, 17) ^ ror32(x, 19) ^ (x >> 10)
++}
++
++#[inline(always)]
++unsafe fn get_unaligned_be32(ptr: *const u8) -> u32 {
++    let mut b = [0u8; 4];
++    // SAFETY: caller guarantees `ptr` is valid for 4-byte read.
++    unsafe {
++        core::ptr::copy_nonoverlapping(ptr, b.as_mut_ptr(), 4);
++    }
++    u32::from_be_bytes(b)
++}
++
++#[inline(always)]
++unsafe fn put_unaligned_be32(val: u32, ptr: *mut u8) {
++    let b = val.to_be_bytes();
++    // SAFETY: caller guarantees `ptr` is valid for 4-byte write.
++    unsafe {
++        core::ptr::copy_nonoverlapping(b.as_ptr(), ptr, 4);
++    }
++}
++
++#[inline(always)]
++unsafe fn put_unaligned_be64(val: u64, ptr: *mut u8) {
++    let b = val.to_be_bytes();
++    // SAFETY: caller guarantees `ptr` is valid for 8-byte write.
++    unsafe {
++        core::ptr::copy_nonoverlapping(b.as_ptr(), ptr, 8);
++    }
++}
++
++#[inline(always)]
++unsafe fn load_op(i: usize, w: &mut [u32; 64], input: *const u8) {
++    // SAFETY: caller guarantees `input` points to at least (i+1)*4 readable bytes.
++    let v = unsafe { get_unaligned_be32(input.add(i * 4)) };
++    w[i] = v;
++}
++
++#[inline(always)]
++fn blend_op(i: usize, w: &mut [u32; 64]) {
++    w[i] = s1(w[i - 2])
++        .wrapping_add(w[i - 7])
++        .wrapping_add(s0(w[i - 15]))
++        .wrapping_add(w[i - 16]);
++}
++
++#[inline(always)]
++fn sha256_round(
++    i: usize,
++    a: u32,
++    b: u32,
++    c: u32,
++    d: &mut u32,
++    e: u32,
++    f: u32,
++    g: u32,
++    h: &mut u32,
++    w: &[u32; 64],
++) {
++    let t1 = (*h)
++        .wrapping_add(e1(e))
++        .wrapping_add(ch(e, f, g))
++        .wrapping_add(SHA256_K[i])
++        .wrapping_add(w[i]);
++    let t2 = e0(a).wrapping_add(maj(a, b, c));
++    *d = (*d).wrapping_add(t1);
++    *h = t1.wrapping_add(t2);
++}
++
++unsafe fn sha256_block_generic(state: *mut Sha256BlockState, input: *const u8, w: &mut [u32; 64]) {
++    let mut i: usize = 0;
++    while i < 16 {
++        // SAFETY: caller guarantees `input` is valid for a 64-byte block.
++        unsafe {
++            load_op(i + 0, w, input);
++            load_op(i + 1, w, input);
++            load_op(i + 2, w, input);
++            load_op(i + 3, w, input);
++            load_op(i + 4, w, input);
++            load_op(i + 5, w, input);
++            load_op(i + 6, w, input);
++            load_op(i + 7, w, input);
++        }
++        i += 8;
++    }
++
++    i = 16;
++    while i < 64 {
++        blend_op(i + 0, w);
++        blend_op(i + 1, w);
++        blend_op(i + 2, w);
++        blend_op(i + 3, w);
++        blend_op(i + 4, w);
++        blend_op(i + 5, w);
++        blend_op(i + 6, w);
++        blend_op(i + 7, w);
++        i += 8;
++    }
++
++    // SAFETY: caller guarantees `state` is valid.
++    let mut a = unsafe { (*state).h[0] };
++    let mut b = unsafe { (*state).h[1] };
++    let mut c = unsafe { (*state).h[2] };
++    let mut d = unsafe { (*state).h[3] };
++    let mut e = unsafe { (*state).h[4] };
++    let mut f = unsafe { (*state).h[5] };
++    let mut g = unsafe { (*state).h[6] };
++    let mut h = unsafe { (*state).h[7] };
++
++    i = 0;
++    while i < 64 {
++        sha256_round(i + 0, a, b, c, &mut d, e, f, g, &mut h, w);
++        sha256_round(i + 1, h, a, b, &mut c, d, e, f, &mut g, w);
++        sha256_round(i + 2, g, h, a, &mut b, c, d, e, &mut f, w);
++        sha256_round(i + 3, f, g, h, &mut a, b, c, d, &mut e, w);
++        sha256_round(i + 4, e, f, g, &mut h, a, b, c, &mut d, w);
++        sha256_round(i + 5, d, e, f, &mut g, h, a, b, &mut c, w);
++        sha256_round(i + 6, c, d, e, &mut f, g, h, a, &mut b, w);
++        sha256_round(i + 7, b, c, d, &mut e, f, g, h, &mut a, w);
++        i += 8;
++    }
++
++    // SAFETY: caller guarantees `state` is valid.
++    unsafe {
++        (*state).h[0] = (*state).h[0].wrapping_add(a);
++        (*state).h[1] = (*state).h[1].wrapping_add(b);
++        (*state).h[2] = (*state).h[2].wrapping_add(c);
++        (*state).h[3] = (*state).h[3].wrapping_add(d);
++        (*state).h[4] = (*state).h[4].wrapping_add(e);
++        (*state).h[5] = (*state).h[5].wrapping_add(f);
++        (*state).h[6] = (*state).h[6].wrapping_add(g);
++        (*state).h[7] = (*state).h[7].wrapping_add(h);
++    }
++}
++
++fn memzero_explicit_u32(buf: &mut [u32; 64]) {
++    let mut i = 0usize;
++    while i < buf.len() {
++        // SAFETY: `i` is in bounds.
++        unsafe {
++            core::ptr::write_volatile(&mut buf[i] as *mut u32, 0u32);
++        }
++        i += 1;
++    }
++    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
++}
++
++unsafe fn memzero_explicit_bytes(ptr: *mut u8, len: usize) {
++    let mut i = 0usize;
++    while i < len {
++        // SAFETY: caller guarantees `ptr.add(i)` is valid for write.
++        unsafe {
++            core::ptr::write_volatile(ptr.add(i), 0u8);
++        }
++        i += 1;
++    }
++    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
++}
++
++unsafe fn sha256_blocks(state: *mut Sha256BlockState, mut data: *const u8, mut nblocks: usize) {
++    let mut w = [0u32; 64];
++    loop {
++        // SAFETY: caller guarantees `state` and `data` are valid for one block.
++        unsafe {
++            sha256_block_generic(state, data, &mut w);
++        }
++        // SAFETY: caller guarantees `data` points into a buffer large enough for remaining blocks.
++        data = unsafe { data.add(SHA256_BLOCK_SIZE) };
++        nblocks -= 1;
++        if nblocks == 0 {
++            break;
++        }
++    }
++    memzero_explicit_u32(&mut w);
++}
++
++unsafe fn __sha256_init_internal(
++    ctx: *mut Sha256CtxInner,
++    iv: *const Sha256BlockState,
++    initial_bytecount: u64,
++) {
++    // SAFETY: caller guarantees pointers are valid.
++    unsafe {
++        (*ctx).state = *iv;
++        (*ctx).bytecount = initial_bytecount;
++    }
++}
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn sha224_init(ctx: *mut Sha224Ctx) {
++    // SAFETY: caller guarantees `ctx` is valid.
++    unsafe {
++        __sha256_init_internal(
++            &mut (*ctx).ctx as *mut Sha256CtxInner,
++            &SHA224_IV as *const Sha256BlockState,
++            0,
++        );
++    }
++}
++kernel::export_c_symbol_gpl!(sha224_init);
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn sha256_init(ctx: *mut Sha256Ctx) {
++    // SAFETY: caller guarantees `ctx` is valid.
++    unsafe {
++        __sha256_init_internal(
++            &mut (*ctx).ctx as *mut Sha256CtxInner,
++            &SHA256_IV as *const Sha256BlockState,
++            0,
++        );
++    }
++}
++kernel::export_c_symbol_gpl!(sha256_init);
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn __sha256_update(ctx: *mut Sha256CtxInner, data: *const u8, len: usize) {
++    // SAFETY: caller guarantees `ctx` is valid; `data` is valid for `len` bytes when `len > 0`.
++    unsafe {
++        let mut partial = ((*ctx).bytecount % (SHA256_BLOCK_SIZE as u64)) as usize;
++        (*ctx).bytecount = (*ctx).bytecount.wrapping_add(len as u64);
++
++        let mut data_ptr = data;
++        let mut remaining = len;
++
++        if partial + remaining >= SHA256_BLOCK_SIZE {
++            if partial != 0 {
++                let l = SHA256_BLOCK_SIZE - partial;
++                core::ptr::copy_nonoverlapping(
++                    data_ptr,
++                    (*ctx).buf.as_mut_ptr().add(partial),
++                    l,
++                );
++                data_ptr = data_ptr.add(l);
++                remaining -= l;
++                sha256_blocks(&mut (*ctx).state as *mut Sha256BlockState, (*ctx).buf.as_ptr(), 1);
++            }
++
++            let nblocks = remaining / SHA256_BLOCK_SIZE;
++            remaining %= SHA256_BLOCK_SIZE;
++
++            if nblocks != 0 {
++                sha256_blocks(&mut (*ctx).state as *mut Sha256BlockState, data_ptr, nblocks);
++                data_ptr = data_ptr.add(nblocks * SHA256_BLOCK_SIZE);
++            }
++            partial = 0;
++        }
++
++        if remaining != 0 {
++            core::ptr::copy_nonoverlapping(
++                data_ptr,
++                (*ctx).buf.as_mut_ptr().add(partial),
++                remaining,
++            );
++        }
++    }
++}
++kernel::export_c_symbol!(__sha256_update);
++
++unsafe fn __sha256_final_internal(ctx: *mut Sha256CtxInner, out: *mut u8, digest_size: usize) {
++    // SAFETY: caller guarantees `ctx` and `out` are valid.
++    unsafe {
++        let bitcount: u64 = (*ctx).bytecount << 3;
++        let mut partial = ((*ctx).bytecount % (SHA256_BLOCK_SIZE as u64)) as usize;
++
++        (*ctx).buf[partial] = 0x80;
++        partial += 1;
++
++        if partial > SHA256_BLOCK_SIZE - 8 {
++            let p = (*ctx).buf.as_mut_ptr().add(partial);
++            core::ptr::write_bytes(p, 0, SHA256_BLOCK_SIZE - partial);
++            sha256_blocks(&mut (*ctx).state as *mut Sha256BlockState, (*ctx).buf.as_ptr(), 1);
++            partial = 0;
++        }
++
++        let p = (*ctx).buf.as_mut_ptr().add(partial);
++        core::ptr::write_bytes(p, 0, SHA256_BLOCK_SIZE - 8 - partial);
++        put_unaligned_be64(bitcount, (*ctx).buf.as_mut_ptr().add(SHA256_BLOCK_SIZE - 8));
++        sha256_blocks(&mut (*ctx).state as *mut Sha256BlockState, (*ctx).buf.as_ptr(), 1);
++
++        let mut i: usize = 0;
++        while i < digest_size {
++            put_unaligned_be32((*ctx).state.h[i / 4], out.add(i));
++            i += 4;
++        }
++    }
++}
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn sha224_final(ctx: *mut Sha224Ctx, out: *mut u8) {
++    // SAFETY: caller guarantees `ctx` and `out` are valid.
++    unsafe {
++        __sha256_final_internal(&mut (*ctx).ctx as *mut Sha256CtxInner, out, SHA224_DIGEST_SIZE);
++        memzero_explicit_bytes(ctx as *mut u8, core::mem::size_of::<Sha224Ctx>());
++    }
++}
++kernel::export_c_symbol!(sha224_final);
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn sha256_final(ctx: *mut Sha256Ctx, out: *mut u8) {
++    // SAFETY: caller guarantees `ctx` and `out` are valid.
++    unsafe {
++        __sha256_final_internal(&mut (*ctx).ctx as *mut Sha256CtxInner, out, SHA256_DIGEST_SIZE);
++        memzero_explicit_bytes(ctx as *mut u8, core::mem::size_of::<Sha256Ctx>());
++    }
++}
++kernel::export_c_symbol!(sha256_final);
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn sha224(data: *const u8, len: usize, out: *mut u8) {
++    let mut ctx = Sha224Ctx {
++        ctx: Sha256CtxInner {
++            state: Sha256BlockState { h: [0u32; 8] },
++            bytecount: 0,
++            buf: [0u8; SHA256_BLOCK_SIZE],
++        },
++    };
++    // SAFETY: `ctx` is a valid local; caller guarantees `data`/`out` validity.
++    unsafe {
++        sha224_init(&mut ctx as *mut Sha224Ctx);
++        __sha256_update(&mut ctx.ctx as *mut Sha256CtxInner, data, len);
++        sha224_final(&mut ctx as *mut Sha224Ctx, out);
++    }
++}
++kernel::export_c_symbol!(sha224);
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn sha256(data: *const u8, len: usize, out: *mut u8) {
++    let mut ctx = Sha256Ctx {
++        ctx: Sha256CtxInner {
++            state: Sha256BlockState { h: [0u32; 8] },
++            bytecount: 0,
++            buf: [0u8; SHA256_BLOCK_SIZE],
++        },
++    };
++    // SAFETY: `ctx` is a valid local; caller guarantees `data`/`out` validity.
++    unsafe {
++        sha256_init(&mut ctx as *mut Sha256Ctx);
++        __sha256_update(&mut ctx.ctx as *mut Sha256CtxInner, data, len);
++        sha256_final(&mut ctx as *mut Sha256Ctx, out);
++    }
++}
++kernel::export_c_symbol!(sha256);
++
++unsafe fn sha256_finup_2x_sequential(
++    ctx: *const Sha256CtxInner,
++    data1: *const u8,
++    data2: *const u8,
++    len: usize,
++    out1: *mut u8,
++    out2: *mut u8,
++) {
++    // SAFETY: caller guarantees all pointers are valid for the required lengths.
++    unsafe {
++        let mut mut_ctx: Sha256CtxInner = *ctx;
++        __sha256_update(&mut mut_ctx as *mut Sha256CtxInner, data1, len);
++        __sha256_final_internal(&mut mut_ctx as *mut Sha256CtxInner, out1, SHA256_DIGEST_SIZE);
++
++        let mut mut_ctx2: Sha256CtxInner = *ctx;
++        __sha256_update(&mut mut_ctx2 as *mut Sha256CtxInner, data2, len);
++        __sha256_final_internal(&mut mut_ctx2 as *mut Sha256CtxInner, out2, SHA256_DIGEST_SIZE);
++    }
++}
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn sha256_finup_2x(
++    ctx: *const Sha256Ctx,
++    data1: *const u8,
++    data2: *const u8,
++    len: usize,
++    out1: *mut u8,
++    out2: *mut u8,
++) {
++    // SAFETY: caller guarantees pointers are valid; NULL ctx is handled as in C.
++    unsafe {
++        let actual_ctx: *const Sha256Ctx = if ctx.is_null() {
++            &INITIAL_SHA256_CTX as *const Sha256Ctx
++        } else {
++            ctx
++        };
++        // Generic-only: no arch-specific sha256_finup_2x_arch path.
++        sha256_finup_2x_sequential(
++            &(*actual_ctx).ctx as *const Sha256CtxInner,
++            data1,
++            data2,
++            len,
++            out1,
++            out2,
++        );
++    }
++}
++kernel::export_c_symbol_gpl!(sha256_finup_2x);
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn sha256_finup_2x_is_optimized() -> bool {
++    // Generic-only: no arch-specific optimized 2x path.
++    false
++}
++kernel::export_c_symbol_gpl!(sha256_finup_2x_is_optimized);
++
++unsafe fn __hmac_sha256_preparekey(
++    istate: *mut Sha256BlockState,
++    ostate: *mut Sha256BlockState,
++    raw_key: *const u8,
++    raw_key_len: usize,
++    iv: *const Sha256BlockState,
++) {
++    let mut derived_key = [0u8; SHA256_BLOCK_SIZE];
++
++    // SAFETY: caller guarantees pointers are valid for the required lengths.
++    unsafe {
++        if raw_key_len > SHA256_BLOCK_SIZE {
++            if iv == (&SHA224_IV as *const Sha256BlockState) {
++                sha224(raw_key, raw_key_len, derived_key.as_mut_ptr());
++            } else {
++                sha256(raw_key, raw_key_len, derived_key.as_mut_ptr());
++            }
++        } else {
++            if raw_key_len != 0 {
++                core::ptr::copy_nonoverlapping(raw_key, derived_key.as_mut_ptr(), raw_key_len);
++            }
++            // Remaining bytes are already zero-initialized.
++        }
++
++        let mut i: usize = 0;
++        while i < SHA256_BLOCK_SIZE {
++            derived_key[i] ^= HMAC_IPAD_VALUE;
++            i += 1;
++        }
++        *istate = *iv;
++        sha256_blocks(istate, derived_key.as_ptr(), 1);
++
++        i = 0;
++        while i < SHA256_BLOCK_SIZE {
++            derived_key[i] ^= HMAC_OPAD_VALUE ^ HMAC_IPAD_VALUE;
++            i += 1;
++        }
++        *ostate = *iv;
++        sha256_blocks(ostate, derived_key.as_ptr(), 1);
++
++        memzero_explicit_bytes(derived_key.as_mut_ptr(), SHA256_BLOCK_SIZE);
++    }
++}
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn hmac_sha224_preparekey(
++    key: *mut HmacSha224Key,
++    raw_key: *const u8,
++    raw_key_len: usize,
++) {
++    // SAFETY: caller guarantees pointers are valid.
++    unsafe {
++        __hmac_sha256_preparekey(
++            &mut (*key).key.istate as *mut Sha256BlockState,
++            &mut (*key).key.ostate as *mut Sha256BlockState,
++            raw_key,
++            raw_key_len,
++            &SHA224_IV as *const Sha256BlockState,
++        );
++    }
++}
++kernel::export_c_symbol_gpl!(hmac_sha224_preparekey);
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn hmac_sha256_preparekey(
++    key: *mut HmacSha256Key,
++    raw_key: *const u8,
++    raw_key_len: usize,
++) {
++    // SAFETY: caller guarantees pointers are valid.
++    unsafe {
++        __hmac_sha256_preparekey(
++            &mut (*key).key.istate as *mut Sha256BlockState,
++            &mut (*key).key.ostate as *mut Sha256BlockState,
++            raw_key,
++            raw_key_len,
++            &SHA256_IV as *const Sha256BlockState,
++        );
++    }
++}
++kernel::export_c_symbol_gpl!(hmac_sha256_preparekey);
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn __hmac_sha256_init(
++    ctx: *mut HmacSha256CtxInner,
++    key: *const HmacSha256KeyInner,
++) {
++    // SAFETY: caller guarantees pointers are valid.
++    unsafe {
++        __sha256_init_internal(
++            &mut (*ctx).sha_ctx as *mut Sha256CtxInner,
++            &(*key).istate as *const Sha256BlockState,
++            SHA256_BLOCK_SIZE as u64,
++        );
++        (*ctx).ostate = (*key).ostate;
++    }
++}
++kernel::export_c_symbol_gpl!(__hmac_sha256_init);
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn hmac_sha224_init_usingrawkey(
++    ctx: *mut HmacSha224Ctx,
++    raw_key: *const u8,
++    raw_key_len: usize,
++) {
++    // SAFETY: caller guarantees pointers are valid.
++    unsafe {
++        __hmac_sha256_preparekey(
++            &mut (*ctx).ctx.sha_ctx.state as *mut Sha256BlockState,
++            &mut (*ctx).ctx.ostate as *mut Sha256BlockState,
++            raw_key,
++            raw_key_len,
++            &SHA224_IV as *const Sha256BlockState,
++        );
++        (*ctx).ctx.sha_ctx.bytecount = SHA256_BLOCK_SIZE as u64;
++    }
++}
++kernel::export_c_symbol_gpl!(hmac_sha224_init_usingrawkey);
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn hmac_sha256_init_usingrawkey(
++    ctx: *mut HmacSha256Ctx,
++    raw_key: *const u8,
++    raw_key_len: usize,
++) {
++    // SAFETY: caller guarantees pointers are valid.
++    unsafe {
++        __hmac_sha256_preparekey(
++            &mut (*ctx).ctx.sha_ctx.state as *mut Sha256BlockState,
++            &mut (*ctx).ctx.ostate as *mut Sha256BlockState,
++            raw_key,
++            raw_key_len,
++            &SHA256_IV as *const Sha256BlockState,
++        );
++        (*ctx).ctx.sha_ctx.bytecount = SHA256_BLOCK_SIZE as u64;
++    }
++}
++kernel::export_c_symbol_gpl!(hmac_sha256_init_usingrawkey);
++
++unsafe fn __hmac_sha256_final_internal(
++    ctx: *mut HmacSha256CtxInner,
++    out: *mut u8,
++    digest_size: usize,
++) {
++    // SAFETY: caller guarantees pointers are valid.
++    unsafe {
++        // Generate the padded input for the outer hash in ctx->sha_ctx.buf.
++        __sha256_final_internal(
++            &mut (*ctx).sha_ctx as *mut Sha256CtxInner,
++            (*ctx).sha_ctx.buf.as_mut_ptr(),
++            digest_size,
++        );
++        core::ptr::write_bytes(
++            (*ctx).sha_ctx.buf.as_mut_ptr().add(digest_size),
++            0,
++            SHA256_BLOCK_SIZE - digest_size,
++        );
++        (*ctx).sha_ctx.buf[digest_size] = 0x80;
++        let outer_len_bits: u32 = (8usize * (SHA256_BLOCK_SIZE + digest_size)) as u32;
++        put_unaligned_be32(
++            outer_len_bits,
++            (*ctx).sha_ctx.buf.as_mut_ptr().add(SHA256_BLOCK_SIZE - 4),
++        );
++
++        // Compute the outer hash, which gives the HMAC value.
++        sha256_blocks(
++            &mut (*ctx).ostate as *mut Sha256BlockState,
++            (*ctx).sha_ctx.buf.as_ptr(),
++            1,
++        );
++
++        let mut i: usize = 0;
++        while i < digest_size {
++            put_unaligned_be32((*ctx).ostate.h[i / 4], out.add(i));
++            i += 4;
++        }
++
++        memzero_explicit_bytes(ctx as *mut u8, core::mem::size_of::<HmacSha256CtxInner>());
++    }
++}
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn hmac_sha224_final(ctx: *mut HmacSha224Ctx, out: *mut u8) {
++    // SAFETY: caller guarantees pointers are valid.
++    unsafe {
++        __hmac_sha256_final_internal(&mut (*ctx).ctx as *mut HmacSha256CtxInner, out, SHA224_DIGEST_SIZE);
++    }
++}
++kernel::export_c_symbol_gpl!(hmac_sha224_final);
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn hmac_sha256_final(ctx: *mut HmacSha256Ctx, out: *mut u8) {
++    // SAFETY: caller guarantees pointers are valid.
++    unsafe {
++        __hmac_sha256_final_internal(&mut (*ctx).ctx as *mut HmacSha256CtxInner, out, SHA256_DIGEST_SIZE);
++    }
++}
++kernel::export_c_symbol_gpl!(hmac_sha256_final);
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn hmac_sha224(
++    key: *const HmacSha224Key,
++    data: *const u8,
++    data_len: usize,
++    out: *mut u8,
++) {
++    let mut ctx = HmacSha224Ctx {
++        ctx: HmacSha256CtxInner {
++            sha_ctx: Sha256CtxInner {
++                state: Sha256BlockState { h: [0u32; 8] },
++                bytecount: 0,
++                buf: [0u8; SHA256_BLOCK_SIZE],
++            },
++            ostate: Sha256BlockState { h: [0u32; 8] },
++        },
++    };
++    // SAFETY: caller guarantees pointers are valid.
++    unsafe {
++        __hmac_sha256_init(
++            &mut ctx.ctx as *mut HmacSha256CtxInner,
++            &(*key).key as *const HmacSha256KeyInner,
++        );
++        __sha256_update(&mut ctx.ctx.sha_ctx as *mut Sha256CtxInner, data, data_len);
++        hmac_sha224_final(&mut ctx as *mut HmacSha224Ctx, out);
++    }
++}
++kernel::export_c_symbol_gpl!(hmac_sha224);
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn hmac_sha256(
++    key: *const HmacSha256Key,
++    data: *const u8,
++    data_len: usize,
++    out: *mut u8,
++) {
++    let mut ctx = HmacSha256Ctx {
++        ctx: HmacSha256CtxInner {
++            sha_ctx: Sha256CtxInner {
++                state: Sha256BlockState { h: [0u32; 8] },
++                bytecount: 0,
++                buf: [0u8; SHA256_BLOCK_SIZE],
++            },
++            ostate: Sha256BlockState { h: [0u32; 8] },
++        },
++    };
++    // SAFETY: caller guarantees pointers are valid.
++    unsafe {
++        __hmac_sha256_init(
++            &mut ctx.ctx as *mut HmacSha256CtxInner,
++            &(*key).key as *const HmacSha256KeyInner,
++        );
++        __sha256_update(&mut ctx.ctx.sha_ctx as *mut Sha256CtxInner, data, data_len);
++        hmac_sha256_final(&mut ctx as *mut HmacSha256Ctx, out);
++    }
++}
++kernel::export_c_symbol_gpl!(hmac_sha256);
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn hmac_sha224_usingrawkey(
++    raw_key: *const u8,
++    raw_key_len: usize,
++    data: *const u8,
++    data_len: usize,
++    out: *mut u8,
++) {
++    let mut ctx = HmacSha224Ctx {
++        ctx: HmacSha256CtxInner {
++            sha_ctx: Sha256CtxInner {
++                state: Sha256BlockState { h: [0u32; 8] },
++                bytecount: 0,
++                buf: [0u8; SHA256_BLOCK_SIZE],
++            },
++            ostate: Sha256BlockState { h: [0u32; 8] },
++        },
++    };
++    // SAFETY: caller guarantees pointers are valid.
++    unsafe {
++        hmac_sha224_init_usingrawkey(&mut ctx as *mut HmacSha224Ctx, raw_key, raw_key_len);
++        __sha256_update(&mut ctx.ctx.sha_ctx as *mut Sha256CtxInner, data, data_len);
++        hmac_sha224_final(&mut ctx as *mut HmacSha224Ctx, out);
++    }
++}
++kernel::export_c_symbol_gpl!(hmac_sha224_usingrawkey);
++
++#[no_mangle]
++/// # Safety
++///
++/// Caller must uphold the pointer and length contract of the
++/// corresponding declaration in `include/crypto/sha2.h`.
++pub unsafe extern "C" fn hmac_sha256_usingrawkey(
++    raw_key: *const u8,
++    raw_key_len: usize,
++    data: *const u8,
++    data_len: usize,
++    out: *mut u8,
++) {
++    let mut ctx = HmacSha256Ctx {
++        ctx: HmacSha256CtxInner {
++            sha_ctx: Sha256CtxInner {
++                state: Sha256BlockState { h: [0u32; 8] },
++                bytecount: 0,
++                buf: [0u8; SHA256_BLOCK_SIZE],
++            },
++            ostate: Sha256BlockState { h: [0u32; 8] },
++        },
++    };
++    // SAFETY: caller guarantees pointers are valid.
++    unsafe {
++        hmac_sha256_init_usingrawkey(&mut ctx as *mut HmacSha256Ctx, raw_key, raw_key_len);
++        __sha256_update(&mut ctx.ctx.sha_ctx as *mut Sha256CtxInner, data, data_len);
++        hmac_sha256_final(&mut ctx as *mut HmacSha256Ctx, out);
++    }
++}
++kernel::export_c_symbol_gpl!(hmac_sha256_usingrawkey);
++
++
++
++
++#[kunit_tests(sha256_rust)]
++mod tests {
++    use super::*;
++
++    fn bytes_eq(actual: &[u8], expected: &[u8]) {
++        assert_eq!(actual.len(), expected.len());
++        let mut i = 0usize;
++        while i < actual.len() {
++            assert_eq!(actual[i], expected[i]);
++            i += 1;
++        }
++    }
++
++    #[test]
++    fn sha256_empty() {
++        let mut out = [0u8; SHA256_DIGEST_SIZE];
++        // SAFETY: pointers are valid for the call.
++        unsafe {
++            sha256(core::ptr::null(), 0, out.as_mut_ptr());
++        }
++        let expected: [u8; SHA256_DIGEST_SIZE] = [
++            0xe3, 0xb0, 0xc4, 0x42, 0x98, 0xfc, 0x1c, 0x14,
++            0x9a, 0xfb, 0xf4, 0xc8, 0x99, 0x6f, 0xb9, 0x24,
++            0x27, 0xae, 0x41, 0xe4, 0x64, 0x9b, 0x93, 0x4c,
++            0xa4, 0x95, 0x99, 0x1b, 0x78, 0x52, 0xb8, 0x55,
++        ];
++        bytes_eq(&out, &expected);
++    }
++
++    #[test]
++    fn sha256_abc() {
++        let msg = b"abc";
++        let mut out = [0u8; SHA256_DIGEST_SIZE];
++        // SAFETY: pointers are valid for the call.
++        unsafe {
++            sha256(msg.as_ptr(), msg.len(), out.as_mut_ptr());
++        }
++        let expected: [u8; SHA256_DIGEST_SIZE] = [
++            0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea,
++            0x41, 0x41, 0x40, 0xde, 0x5d, 0xae, 0x22, 0x23,
++            0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17, 0x7a, 0x9c,
++            0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad,
++        ];
++        bytes_eq(&out, &expected);
++    }
++
++    #[test]
++    fn sha256_long_nist() {
++        let msg = b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
++        let mut out = [0u8; SHA256_DIGEST_SIZE];
++        // SAFETY: pointers are valid for the call.
++        unsafe {
++            sha256(msg.as_ptr(), msg.len(), out.as_mut_ptr());
++        }
++        let expected: [u8; SHA256_DIGEST_SIZE] = [
++            0x24, 0x8d, 0x6a, 0x61, 0xd2, 0x06, 0x38, 0xb8,
++            0xe5, 0xc0, 0x26, 0x93, 0x0c, 0x3e, 0x60, 0x39,
++            0xa3, 0x3c, 0xe4, 0x59, 0x64, 0xff, 0x21, 0x67,
++            0xf6, 0xec, 0xed, 0xd4, 0x19, 0xdb, 0x06, 0xc1,
++        ];
++        bytes_eq(&out, &expected);
++    }
++
++    #[test]
++    fn sha224_empty() {
++        let mut out = [0u8; SHA224_DIGEST_SIZE];
++        // SAFETY: pointers are valid for the call.
++        unsafe {
++            sha224(core::ptr::null(), 0, out.as_mut_ptr());
++        }
++        let expected: [u8; SHA224_DIGEST_SIZE] = [
++            0xd1, 0x4a, 0x02, 0x8c, 0x2a, 0x3a, 0x2b, 0xc9,
++            0x47, 0x61, 0x02, 0xbb, 0x28, 0x82, 0x34, 0xc4,
++            0x15, 0xa2, 0xb0, 0x1f, 0x82, 0x8e, 0xa6, 0x2a,
++            0xc5, 0xb3, 0xe4, 0x2f,
++        ];
++        bytes_eq(&out, &expected);
++    }
++
++    #[test]
++    fn sha224_abc() {
++        let msg = b"abc";
++        let mut out = [0u8; SHA224_DIGEST_SIZE];
++        // SAFETY: pointers are valid for the call.
++        unsafe {
++            sha224(msg.as_ptr(), msg.len(), out.as_mut_ptr());
++        }
++        let expected: [u8; SHA224_DIGEST_SIZE] = [
++            0x23, 0x09, 0x7d, 0x22, 0x34, 0x05, 0xd8, 0x22,
++            0x86, 0x42, 0xa4, 0x77, 0xbd, 0xa2, 0x55, 0xb3,
++            0x2a, 0xad, 0xbc, 0xe4, 0xbd, 0xa0, 0xb3, 0xf7,
++            0xe3, 0x6c, 0x9d, 0xa7,
++        ];
++        bytes_eq(&out, &expected);
++    }
++
++    #[test]
++    fn sha256_incremental_equals_oneshot() {
++        let msg = b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
++        let mut oneshot = [0u8; SHA256_DIGEST_SIZE];
++        let mut incremental = [0u8; SHA256_DIGEST_SIZE];
++        let mut ctx = Sha256Ctx {
++            ctx: Sha256CtxInner {
++                state: Sha256BlockState { h: [0u32; 8] },
++                bytecount: 0,
++                buf: [0u8; SHA256_BLOCK_SIZE],
++            },
++        };
++        // SAFETY: pointers are valid for the calls.
++        unsafe {
++            sha256(msg.as_ptr(), msg.len(), oneshot.as_mut_ptr());
++            sha256_init(&mut ctx as *mut Sha256Ctx);
++            __sha256_update(&mut ctx.ctx as *mut Sha256CtxInner, msg.as_ptr(), 3);
++            __sha256_update(&mut ctx.ctx as *mut Sha256CtxInner, msg.as_ptr().add(3), 29);
++            __sha256_update(&mut ctx.ctx as *mut Sha256CtxInner, msg.as_ptr().add(32), msg.len() - 32);
++            sha256_final(&mut ctx as *mut Sha256Ctx, incremental.as_mut_ptr());
++        }
++        bytes_eq(&incremental, &oneshot);
++    }
++
++    #[test]
++    fn sha224_incremental_equals_oneshot() {
++        let msg = b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
++        let mut oneshot = [0u8; SHA224_DIGEST_SIZE];
++        let mut incremental = [0u8; SHA224_DIGEST_SIZE];
++        let mut ctx = Sha224Ctx {
++            ctx: Sha256CtxInner {
++                state: Sha256BlockState { h: [0u32; 8] },
++                bytecount: 0,
++                buf: [0u8; SHA256_BLOCK_SIZE],
++            },
++        };
++        // SAFETY: pointers are valid for the calls.
++        unsafe {
++            sha224(msg.as_ptr(), msg.len(), oneshot.as_mut_ptr());
++            sha224_init(&mut ctx as *mut Sha224Ctx);
++            __sha256_update(&mut ctx.ctx as *mut Sha256CtxInner, msg.as_ptr(), 7);
++            __sha256_update(&mut ctx.ctx as *mut Sha256CtxInner, msg.as_ptr().add(7), 13);
++            __sha256_update(&mut ctx.ctx as *mut Sha256CtxInner, msg.as_ptr().add(20), msg.len() - 20);
++            sha224_final(&mut ctx as *mut Sha224Ctx, incremental.as_mut_ptr());
++        }
++        bytes_eq(&incremental, &oneshot);
++    }
++
++    #[test]
++    fn sha256_finup_2x_matches_sequential() {
++        let msg1 = b"abc";
++        let msg2 = b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
++        let mut out1 = [0u8; SHA256_DIGEST_SIZE];
++        let mut out2 = [0u8; SHA256_DIGEST_SIZE];
++        let mut ref1 = [0u8; SHA256_DIGEST_SIZE];
++        let mut ref2 = [0u8; SHA256_DIGEST_SIZE];
++        // SAFETY: pointers are valid for the calls.
++        unsafe {
++            sha256(msg1.as_ptr(), msg1.len(), ref1.as_mut_ptr());
++            sha256(msg2.as_ptr(), msg2.len(), ref2.as_mut_ptr());
++            // Use NULL ctx to exercise initial_sha256_ctx path.
++            sha256_finup_2x(
++                core::ptr::null(),
++                msg1.as_ptr(),
++                msg2.as_ptr(),
++                0,
++                out1.as_mut_ptr(),
++                out2.as_mut_ptr(),
++            );
++        }
++        // With len==0 and NULL ctx, finup_2x should produce digests of empty-string? No:
++        // it updates with len bytes then finalizes; len==0 means empty message.
++        let mut empty = [0u8; SHA256_DIGEST_SIZE];
++        // SAFETY: pointers are valid.
++        unsafe {
++            sha256(core::ptr::null(), 0, empty.as_mut_ptr());
++        }
++        bytes_eq(&out1, &empty);
++        bytes_eq(&out2, &empty);
++
++        // Now test with actual same-length messages by using a common prefix context.
++        let prefix = b"prefix-";
++        let mut ctx = Sha256Ctx {
++            ctx: Sha256CtxInner {
++                state: Sha256BlockState { h: [0u32; 8] },
++                bytecount: 0,
++                buf: [0u8; SHA256_BLOCK_SIZE],
++            },
++        };
++        let tail1 = b"message-one";
++        let tail2 = b"message-two";
++        let mut seq1 = [0u8; SHA256_DIGEST_SIZE];
++        let mut seq2 = [0u8; SHA256_DIGEST_SIZE];
++        let mut fx1 = [0u8; SHA256_DIGEST_SIZE];
++        let mut fx2 = [0u8; SHA256_DIGEST_SIZE];
++        // SAFETY: pointers are valid for the calls.
++        unsafe {
++            sha256_init(&mut ctx as *mut Sha256Ctx);
++            __sha256_update(&mut ctx.ctx as *mut Sha256CtxInner, prefix.as_ptr(), prefix.len());
++
++            let mut c1 = ctx;
++            __sha256_update(&mut c1.ctx as *mut Sha256CtxInner, tail1.as_ptr(), tail1.len());
++            sha256_final(&mut c1 as *mut Sha256Ctx, seq1.as_mut_ptr());
++
++            let mut c2 = ctx;
++            __sha256_update(&mut c2.ctx as *mut Sha256CtxInner, tail2.as_ptr(), tail2.len());
++            sha256_final(&mut c2 as *mut Sha256Ctx, seq2.as_mut_ptr());
++
++            sha256_finup_2x(
++                &ctx as *const Sha256Ctx,
++                tail1.as_ptr(),
++                tail2.as_ptr(),
++                tail1.len(),
++                fx1.as_mut_ptr(),
++                fx2.as_mut_ptr(),
++            );
++        }
++        bytes_eq(&fx1, &seq1);
++        bytes_eq(&fx2, &seq2);
++        // Silence unused variable warnings from earlier refs.
++        let _ = (ref1, ref2, msg1, msg2);
++    }
++
++    #[test]
++    fn hmac_sha256_rfc4231() {
++        let key = [0x0bu8; 20];
++        let msg = b"Hi There";
++        let mut out = [0u8; SHA256_DIGEST_SIZE];
++        // SAFETY: key/message/output buffers are valid for the stated lengths.
++        unsafe {
++            hmac_sha256_usingrawkey(
++                key.as_ptr(),
++                key.len(),
++                msg.as_ptr(),
++                msg.len(),
++                out.as_mut_ptr(),
++            );
++        }
++        let expected: [u8; SHA256_DIGEST_SIZE] = [
++            0xb0, 0x34, 0x4c, 0x61, 0xd8, 0xdb, 0x38, 0x53,
++            0x5c, 0xa8, 0xaf, 0xce, 0xaf, 0x0b, 0xf1, 0x2b,
++            0x88, 0x1d, 0xc2, 0x00, 0xc9, 0x83, 0x3d, 0xa7,
++            0x26, 0xe9, 0x37, 0x6c, 0x2e, 0x32, 0xcf, 0xf7,
++        ];
++        assert_eq!(out, expected);
++    }
++
++    #[test]
++    fn hmac_sha224_rfc4231() {
++        let key = [0x0bu8; 20];
++        let msg = b"Hi There";
++        let mut out = [0u8; SHA224_DIGEST_SIZE];
++        // SAFETY: key/message/output buffers are valid for the stated lengths.
++        unsafe {
++            hmac_sha224_usingrawkey(
++                key.as_ptr(),
++                key.len(),
++                msg.as_ptr(),
++                msg.len(),
++                out.as_mut_ptr(),
++            );
++        }
++        let expected: [u8; SHA224_DIGEST_SIZE] = [
++            0x89, 0x6f, 0xb1, 0x12, 0x8a, 0xbb, 0xdf, 0x19,
++            0x68, 0x32, 0x10, 0x7c, 0xd4, 0x9d, 0xf3, 0x3f,
++            0x47, 0xb4, 0xb1, 0x16, 0x99, 0x12, 0xba, 0x4f,
++            0x53, 0x68, 0x4b, 0x22,
++        ];
++        assert_eq!(out, expected);
++    }
++}
+--- /dev/null
++++ b/lib/crypto/md5_rust.rs
+@@ -0,0 +1,792 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! MD5 and HMAC-MD5 library functions.
++//!
++//! Pure-Rust migration of `lib/crypto/md5.c`.
++//!
++//! Derived from the cryptoapi implementation, originally based on the public
++//! domain implementation written by Colin Plumb in 1993.
++//!
++//! Copyright (c) Cryptoapi developers.
++//! Copyright (c) 2002 James Morris <jmorris@intercode.com.au>
++//! Copyright 2025 Google LLC
++
++use kernel::prelude::*;
++
++const MD5_DIGEST_SIZE: usize = 16;
++const MD5_BLOCK_SIZE: usize = 64;
++const MD5_BLOCK_WORDS: usize = 16;
++const MD5_HASH_WORDS: usize = 4;
++
++const MD5_H0: u32 = 0x6745_2301;
++const MD5_H1: u32 = 0xefcd_ab89;
++const MD5_H2: u32 = 0x98ba_dcfe;
++const MD5_H3: u32 = 0x1032_5476;
++
++const HMAC_IPAD_VALUE: u8 = 0x36;
++const HMAC_OPAD_VALUE: u8 = 0x5c;
++
++#[repr(C)]
++#[derive(Copy, Clone)]
++/// C-layout state mirrored from the kernel header.
++pub struct Md5BlockState {
++    h: [u32; MD5_HASH_WORDS],
++}
++
++#[repr(C)]
++#[derive(Copy, Clone)]
++/// C-layout state mirrored from the kernel header.
++pub struct Md5Ctx {
++    state: Md5BlockState,
++    bytecount: u64,
++    buf: [u8; MD5_BLOCK_SIZE],
++}
++
++#[repr(C)]
++#[derive(Copy, Clone)]
++/// C-layout state mirrored from the kernel header.
++pub struct HmacMd5Key {
++    istate: Md5BlockState,
++    ostate: Md5BlockState,
++}
++
++#[repr(C)]
++#[derive(Copy, Clone)]
++/// C-layout state mirrored from the kernel header.
++pub struct HmacMd5Ctx {
++    hash_ctx: Md5Ctx,
++    ostate: Md5BlockState,
++}
++
++const MD5_IV: Md5BlockState = Md5BlockState {
++    h: [MD5_H0, MD5_H1, MD5_H2, MD5_H3],
++};
++
++#[inline(always)]
++fn f1(x: u32, y: u32, z: u32) -> u32 {
++    z ^ (x & (y ^ z))
++}
++
++#[inline(always)]
++fn f2(x: u32, y: u32, z: u32) -> u32 {
++    f1(z, x, y)
++}
++
++#[inline(always)]
++fn f3(x: u32, y: u32, z: u32) -> u32 {
++    x ^ y ^ z
++}
++
++#[inline(always)]
++fn f4(x: u32, y: u32, z: u32) -> u32 {
++    y ^ (x | !z)
++}
++
++macro_rules! md5step {
++    ($f:ident, $w:ident, $x:ident, $y:ident, $z:ident, $data:expr, $s:expr) => {
++        $w = $w.wrapping_add($f($x, $y, $z)).wrapping_add($data);
++        $w = $w.rotate_left($s).wrapping_add($x);
++    };
++}
++
++fn md5_compress(state: &mut Md5BlockState, input: &[u32; MD5_BLOCK_WORDS]) {
++    let mut a: u32 = state.h[0];
++    let mut b: u32 = state.h[1];
++    let mut c: u32 = state.h[2];
++    let mut d: u32 = state.h[3];
++
++    md5step!(f1, a, b, c, d, input[0].wrapping_add(0xd76a_a478), 7);
++    md5step!(f1, d, a, b, c, input[1].wrapping_add(0xe8c7_b756), 12);
++    md5step!(f1, c, d, a, b, input[2].wrapping_add(0x2420_70db), 17);
++    md5step!(f1, b, c, d, a, input[3].wrapping_add(0xc1bd_ceee), 22);
++    md5step!(f1, a, b, c, d, input[4].wrapping_add(0xf57c_0faf), 7);
++    md5step!(f1, d, a, b, c, input[5].wrapping_add(0x4787_c62a), 12);
++    md5step!(f1, c, d, a, b, input[6].wrapping_add(0xa830_4613), 17);
++    md5step!(f1, b, c, d, a, input[7].wrapping_add(0xfd46_9501), 22);
++    md5step!(f1, a, b, c, d, input[8].wrapping_add(0x6980_98d8), 7);
++    md5step!(f1, d, a, b, c, input[9].wrapping_add(0x8b44_f7af), 12);
++    md5step!(f1, c, d, a, b, input[10].wrapping_add(0xffff_5bb1), 17);
++    md5step!(f1, b, c, d, a, input[11].wrapping_add(0x895c_d7be), 22);
++    md5step!(f1, a, b, c, d, input[12].wrapping_add(0x6b90_1122), 7);
++    md5step!(f1, d, a, b, c, input[13].wrapping_add(0xfd98_7193), 12);
++    md5step!(f1, c, d, a, b, input[14].wrapping_add(0xa679_438e), 17);
++    md5step!(f1, b, c, d, a, input[15].wrapping_add(0x49b4_0821), 22);
++
++    md5step!(f2, a, b, c, d, input[1].wrapping_add(0xf61e_2562), 5);
++    md5step!(f2, d, a, b, c, input[6].wrapping_add(0xc040_b340), 9);
++    md5step!(f2, c, d, a, b, input[11].wrapping_add(0x265e_5a51), 14);
++    md5step!(f2, b, c, d, a, input[0].wrapping_add(0xe9b6_c7aa), 20);
++    md5step!(f2, a, b, c, d, input[5].wrapping_add(0xd62f_105d), 5);
++    md5step!(f2, d, a, b, c, input[10].wrapping_add(0x0244_1453), 9);
++    md5step!(f2, c, d, a, b, input[15].wrapping_add(0xd8a1_e681), 14);
++    md5step!(f2, b, c, d, a, input[4].wrapping_add(0xe7d3_fbc8), 20);
++    md5step!(f2, a, b, c, d, input[9].wrapping_add(0x21e1_cde6), 5);
++    md5step!(f2, d, a, b, c, input[14].wrapping_add(0xc337_07d6), 9);
++    md5step!(f2, c, d, a, b, input[3].wrapping_add(0xf4d5_0d87), 14);
++    md5step!(f2, b, c, d, a, input[8].wrapping_add(0x455a_14ed), 20);
++    md5step!(f2, a, b, c, d, input[13].wrapping_add(0xa9e3_e905), 5);
++    md5step!(f2, d, a, b, c, input[2].wrapping_add(0xfcef_a3f8), 9);
++    md5step!(f2, c, d, a, b, input[7].wrapping_add(0x676f_02d9), 14);
++    md5step!(f2, b, c, d, a, input[12].wrapping_add(0x8d2a_4c8a), 20);
++
++    md5step!(f3, a, b, c, d, input[5].wrapping_add(0xfffa_3942), 4);
++    md5step!(f3, d, a, b, c, input[8].wrapping_add(0x8771_f681), 11);
++    md5step!(f3, c, d, a, b, input[11].wrapping_add(0x6d9d_6122), 16);
++    md5step!(f3, b, c, d, a, input[14].wrapping_add(0xfde5_380c), 23);
++    md5step!(f3, a, b, c, d, input[1].wrapping_add(0xa4be_ea44), 4);
++    md5step!(f3, d, a, b, c, input[4].wrapping_add(0x4bde_cfa9), 11);
++    md5step!(f3, c, d, a, b, input[7].wrapping_add(0xf6bb_4b60), 16);
++    md5step!(f3, b, c, d, a, input[10].wrapping_add(0xbebf_bc70), 23);
++    md5step!(f3, a, b, c, d, input[13].wrapping_add(0x289b_7ec6), 4);
++    md5step!(f3, d, a, b, c, input[0].wrapping_add(0xeaa1_27fa), 11);
++    md5step!(f3, c, d, a, b, input[3].wrapping_add(0xd4ef_3085), 16);
++    md5step!(f3, b, c, d, a, input[6].wrapping_add(0x0488_1d05), 23);
++    md5step!(f3, a, b, c, d, input[9].wrapping_add(0xd9d4_d039), 4);
++    md5step!(f3, d, a, b, c, input[12].wrapping_add(0xe6db_99e5), 11);
++    md5step!(f3, c, d, a, b, input[15].wrapping_add(0x1fa2_7cf8), 16);
++    md5step!(f3, b, c, d, a, input[2].wrapping_add(0xc4ac_5665), 23);
++
++    md5step!(f4, a, b, c, d, input[0].wrapping_add(0xf429_2244), 6);
++    md5step!(f4, d, a, b, c, input[7].wrapping_add(0x432a_ff97), 10);
++    md5step!(f4, c, d, a, b, input[14].wrapping_add(0xab94_23a7), 15);
++    md5step!(f4, b, c, d, a, input[5].wrapping_add(0xfc93_a039), 21);
++    md5step!(f4, a, b, c, d, input[12].wrapping_add(0x655b_59c3), 6);
++    md5step!(f4, d, a, b, c, input[3].wrapping_add(0x8f0c_cc92), 10);
++    md5step!(f4, c, d, a, b, input[10].wrapping_add(0xffef_f47d), 15);
++    md5step!(f4, b, c, d, a, input[1].wrapping_add(0x8584_5dd1), 21);
++    md5step!(f4, a, b, c, d, input[8].wrapping_add(0x6fa8_7e4f), 6);
++    md5step!(f4, d, a, b, c, input[15].wrapping_add(0xfe2c_e6e0), 10);
++    md5step!(f4, c, d, a, b, input[6].wrapping_add(0xa301_4314), 15);
++    md5step!(f4, b, c, d, a, input[13].wrapping_add(0x4e08_11a1), 21);
++    md5step!(f4, a, b, c, d, input[4].wrapping_add(0xf753_7e82), 6);
++    md5step!(f4, d, a, b, c, input[11].wrapping_add(0xbd3a_f235), 10);
++    md5step!(f4, c, d, a, b, input[2].wrapping_add(0x2ad7_d2bb), 15);
++    md5step!(f4, b, c, d, a, input[9].wrapping_add(0xeb86_d391), 21);
++
++    state.h[0] = state.h[0].wrapping_add(a);
++    state.h[1] = state.h[1].wrapping_add(b);
++    state.h[2] = state.h[2].wrapping_add(c);
++    state.h[3] = state.h[3].wrapping_add(d);
++}
++
++fn md5_block(state: &mut Md5BlockState, data: &[u8; MD5_BLOCK_SIZE]) {
++    let mut input = [0u32; MD5_BLOCK_WORDS];
++    let mut i: usize = 0;
++    while i < MD5_BLOCK_WORDS {
++        let off = i * 4;
++        input[i] = u32::from_le_bytes([data[off], data[off + 1], data[off + 2], data[off + 3]]);
++        i += 1;
++    }
++    md5_compress(state, &input);
++}
++
++/// # Safety
++///
++/// `data` must point to at least `MD5_BLOCK_SIZE` readable bytes.
++unsafe fn md5_block_from_ptr(state: &mut Md5BlockState, data: *const u8) {
++    let mut input = [0u32; MD5_BLOCK_WORDS];
++    let mut i: usize = 0;
++    while i < MD5_BLOCK_WORDS {
++        let off = i * 4;
++        // SAFETY: caller guarantees `data` is readable for `MD5_BLOCK_SIZE` bytes.
++        let bytes = unsafe {
++            [
++                *data.add(off),
++                *data.add(off + 1),
++                *data.add(off + 2),
++                *data.add(off + 3),
++            ]
++        };
++        input[i] = u32::from_le_bytes(bytes);
++        i += 1;
++    }
++    md5_compress(state, &input);
++}
++
++/// # Safety
++///
++/// `data` must point to at least `nblocks * MD5_BLOCK_SIZE` readable bytes.
++unsafe fn md5_blocks(state: &mut Md5BlockState, data: *const u8, nblocks: usize) {
++    let mut p = data;
++    let mut n = nblocks;
++    loop {
++        // SAFETY: caller guarantees `nblocks` valid blocks remain at `p`.
++        unsafe {
++            md5_block_from_ptr(state, p);
++        }
++        // SAFETY: advancing within the caller-provided buffer.
++        p = unsafe { p.add(MD5_BLOCK_SIZE) };
++        n -= 1;
++        if n == 0 {
++            break;
++        }
++    }
++}
++
++/// # Safety
++///
++/// `ptr` must point to `len` writable bytes.
++unsafe fn memzero_explicit(ptr: *mut u8, len: usize) {
++    let mut i: usize = 0;
++    while i < len {
++        // SAFETY: caller guarantees `ptr.add(i)` is within a writable region.
++        unsafe {
++            core::ptr::write_volatile(ptr.add(i), 0u8);
++        }
++        i += 1;
++    }
++    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
++}
++
++/// # Safety
++///
++/// `ctx` must point to a valid writable `Md5Ctx`.
++#[no_mangle]
++pub unsafe extern "C" fn md5_init(ctx: *mut Md5Ctx) {
++    // SAFETY: caller guarantees `ctx` is valid and writable.
++    let ctx = unsafe { &mut *ctx };
++    ctx.state = MD5_IV;
++    ctx.bytecount = 0;
++}
++
++/// # Safety
++///
++/// `ctx` must point to a valid initialized `Md5Ctx`.
++/// `data` must point to `len` readable bytes.
++#[no_mangle]
++pub unsafe extern "C" fn md5_update(ctx: *mut Md5Ctx, data: *const u8, len: usize) {
++    // SAFETY: caller guarantees `ctx` is valid and initialized.
++    let ctx = unsafe { &mut *ctx };
++    let mut partial: usize = (ctx.bytecount % (MD5_BLOCK_SIZE as u64)) as usize;
++    ctx.bytecount = ctx.bytecount.wrapping_add(len as u64);
++
++    let mut data = data;
++    let mut len = len;
++
++    if partial + len >= MD5_BLOCK_SIZE {
++        if partial != 0 {
++            let l = MD5_BLOCK_SIZE - partial;
++            // SAFETY: caller provides `l` readable bytes; destination is within `ctx.buf`.
++            unsafe {
++                core::ptr::copy_nonoverlapping(data, ctx.buf.as_mut_ptr().add(partial), l);
++            }
++            // SAFETY: advancing within caller-provided buffer.
++            data = unsafe { data.add(l) };
++            len -= l;
++            md5_block(&mut ctx.state, &ctx.buf);
++        }
++
++        let nblocks = len / MD5_BLOCK_SIZE;
++        len %= MD5_BLOCK_SIZE;
++
++        if nblocks != 0 {
++            // SAFETY: `data` points to at least `nblocks * MD5_BLOCK_SIZE` readable bytes.
++            unsafe {
++                md5_blocks(&mut ctx.state, data, nblocks);
++            }
++            // SAFETY: advancing within caller-provided buffer.
++            data = unsafe { data.add(nblocks * MD5_BLOCK_SIZE) };
++        }
++        partial = 0;
++    }
++
++    if len != 0 {
++        // SAFETY: caller provides `len` readable bytes; destination is within `ctx.buf`.
++        unsafe {
++            core::ptr::copy_nonoverlapping(data, ctx.buf.as_mut_ptr().add(partial), len);
++        }
++    }
++}
++
++fn md5_final_internal(ctx: &mut Md5Ctx, out: *mut u8) {
++    let bitcount: u64 = ctx.bytecount.wrapping_shl(3);
++    let mut partial: usize = (ctx.bytecount % (MD5_BLOCK_SIZE as u64)) as usize;
++
++    ctx.buf[partial] = 0x80;
++    partial += 1;
++
++    if partial > MD5_BLOCK_SIZE - 8 {
++        let mut i = partial;
++        while i < MD5_BLOCK_SIZE {
++            ctx.buf[i] = 0;
++            i += 1;
++        }
++        md5_block(&mut ctx.state, &ctx.buf);
++        partial = 0;
++    }
++
++    let mut i = partial;
++    while i < MD5_BLOCK_SIZE - 8 {
++        ctx.buf[i] = 0;
++        i += 1;
++    }
++
++    let le = bitcount.to_le_bytes();
++    ctx.buf[MD5_BLOCK_SIZE - 8..MD5_BLOCK_SIZE].copy_from_slice(&le);
++    md5_block(&mut ctx.state, &ctx.buf);
++
++    let mut j: usize = 0;
++    while j < MD5_HASH_WORDS {
++        let b = ctx.state.h[j].to_le_bytes();
++        // SAFETY: caller guarantees `out` points to at least `MD5_DIGEST_SIZE` writable bytes.
++        unsafe {
++            core::ptr::copy_nonoverlapping(b.as_ptr(), out.add(j * 4), 4);
++        }
++        j += 1;
++    }
++}
++
++/// # Safety
++///
++/// `ctx` must point to a valid initialized `Md5Ctx`.
++/// `out` must point to at least `MD5_DIGEST_SIZE` writable bytes.
++#[no_mangle]
++pub unsafe extern "C" fn md5_final(ctx: *mut Md5Ctx, out: *mut u8) {
++    // SAFETY: caller guarantees `ctx` is valid and initialized.
++    let ctxr = unsafe { &mut *ctx };
++    md5_final_internal(ctxr, out);
++    // SAFETY: caller guarantees `ctx` points to a valid writable `Md5Ctx`.
++    unsafe {
++        memzero_explicit(ctx as *mut u8, core::mem::size_of::<Md5Ctx>());
++    }
++}
++
++/// # Safety
++///
++/// `data` must point to `len` readable bytes.
++/// `out` must point to at least `MD5_DIGEST_SIZE` writable bytes.
++#[no_mangle]
++pub unsafe extern "C" fn md5(data: *const u8, len: usize, out: *mut u8) {
++    let mut ctx = Md5Ctx {
++        state: MD5_IV,
++        bytecount: 0,
++        buf: [0u8; MD5_BLOCK_SIZE],
++    };
++    // SAFETY: `ctx` is a valid local `Md5Ctx`.
++    unsafe {
++        md5_init(&mut ctx as *mut Md5Ctx);
++        md5_update(&mut ctx as *mut Md5Ctx, data, len);
++        md5_final(&mut ctx as *mut Md5Ctx, out);
++    }
++}
++
++/// # Safety
++///
++/// `istate` and `ostate` must point to valid writable `Md5BlockState` values.
++/// `raw_key` must point to `raw_key_len` readable bytes.
++unsafe fn hmac_md5_preparekey_internal(
++    istate: &mut Md5BlockState,
++    ostate: &mut Md5BlockState,
++    raw_key: *const u8,
++    raw_key_len: usize,
++) {
++    let mut derived_key = [0u8; MD5_BLOCK_SIZE];
++
++    if raw_key_len > MD5_BLOCK_SIZE {
++        // SAFETY: caller provides valid key buffer; `derived_key` is writable.
++        unsafe {
++            md5(raw_key, raw_key_len, derived_key.as_mut_ptr());
++        }
++    } else {
++        // SAFETY: caller provides `raw_key_len` readable bytes; destination is within `derived_key`.
++        unsafe {
++            core::ptr::copy_nonoverlapping(raw_key, derived_key.as_mut_ptr(), raw_key_len);
++        }
++    }
++
++    let mut i: usize = 0;
++    while i < MD5_BLOCK_SIZE {
++        derived_key[i] ^= HMAC_IPAD_VALUE;
++        i += 1;
++    }
++    *istate = MD5_IV;
++    md5_block(istate, &derived_key);
++
++    let mut j: usize = 0;
++    while j < MD5_BLOCK_SIZE {
++        derived_key[j] ^= HMAC_OPAD_VALUE ^ HMAC_IPAD_VALUE;
++        j += 1;
++    }
++    *ostate = MD5_IV;
++    md5_block(ostate, &derived_key);
++
++    // SAFETY: `derived_key` is a valid local buffer.
++    unsafe {
++        memzero_explicit(derived_key.as_mut_ptr(), derived_key.len());
++    }
++}
++
++/// # Safety
++///
++/// `key` must point to a valid writable `HmacMd5Key`.
++/// `raw_key` must point to `raw_key_len` readable bytes.
++#[no_mangle]
++pub unsafe extern "C" fn hmac_md5_preparekey(
++    key: *mut HmacMd5Key,
++    raw_key: *const u8,
++    raw_key_len: usize,
++) {
++    // SAFETY: caller guarantees `key` is valid and writable.
++    let key = unsafe { &mut *key };
++    // SAFETY: caller guarantees `raw_key` is readable for `raw_key_len` bytes.
++    unsafe {
++        hmac_md5_preparekey_internal(&mut key.istate, &mut key.ostate, raw_key, raw_key_len);
++    }
++}
++
++/// # Safety
++///
++/// `ctx` must point to a valid writable `HmacMd5Ctx`.
++/// `key` must point to a valid initialized `HmacMd5Key`.
++#[no_mangle]
++pub unsafe extern "C" fn hmac_md5_init(ctx: *mut HmacMd5Ctx, key: *const HmacMd5Key) {
++    // SAFETY: caller guarantees pointers are valid.
++    let ctx = unsafe { &mut *ctx };
++    // SAFETY: caller guarantees `key` is valid.
++    let key = unsafe { &*key };
++    ctx.hash_ctx.state = key.istate;
++    ctx.hash_ctx.bytecount = MD5_BLOCK_SIZE as u64;
++    ctx.ostate = key.ostate;
++}
++
++/// # Safety
++///
++/// `ctx` must point to a valid writable `HmacMd5Ctx`.
++/// `raw_key` must point to `raw_key_len` readable bytes.
++#[no_mangle]
++pub unsafe extern "C" fn hmac_md5_init_usingrawkey(
++    ctx: *mut HmacMd5Ctx,
++    raw_key: *const u8,
++    raw_key_len: usize,
++) {
++    // SAFETY: caller guarantees `ctx` is valid and writable.
++    let ctx = unsafe { &mut *ctx };
++    // SAFETY: caller guarantees `raw_key` is readable for `raw_key_len` bytes.
++    unsafe {
++        hmac_md5_preparekey_internal(&mut ctx.hash_ctx.state, &mut ctx.ostate, raw_key, raw_key_len);
++    }
++    ctx.hash_ctx.bytecount = MD5_BLOCK_SIZE as u64;
++}
++
++/// # Safety
++///
++/// `ctx` must point to a valid initialized `HmacMd5Ctx`.
++/// `data` must point to `len` readable bytes.
++unsafe fn hmac_md5_update_internal(ctx: &mut HmacMd5Ctx, data: *const u8, len: usize) {
++    // SAFETY: caller guarantees valid initialized context and readable data.
++    unsafe {
++        md5_update(&mut ctx.hash_ctx as *mut Md5Ctx, data, len);
++    }
++}
++
++/// # Safety
++///
++/// `ctx` must point to a valid initialized `HmacMd5Ctx`.
++/// `out` must point to at least `MD5_DIGEST_SIZE` writable bytes.
++#[no_mangle]
++pub unsafe extern "C" fn hmac_md5_final(ctx: *mut HmacMd5Ctx, out: *mut u8) {
++    // SAFETY: caller guarantees `ctx` is valid and initialized.
++    let ctx = unsafe { &mut *ctx };
++
++    // Generate the padded input for the outer hash in ctx->hash_ctx.buf.
++    let buf_ptr = ctx.hash_ctx.buf.as_mut_ptr();
++    md5_final_internal(&mut ctx.hash_ctx, buf_ptr);
++
++    let mut i: usize = MD5_DIGEST_SIZE;
++    while i < MD5_BLOCK_SIZE {
++        ctx.hash_ctx.buf[i] = 0;
++        i += 1;
++    }
++    ctx.hash_ctx.buf[MD5_DIGEST_SIZE] = 0x80;
++
++    let bitcount: u64 = (8usize * (MD5_BLOCK_SIZE + MD5_DIGEST_SIZE)) as u64;
++    let le = bitcount.to_le_bytes();
++    ctx.hash_ctx.buf[MD5_BLOCK_SIZE - 8..MD5_BLOCK_SIZE].copy_from_slice(&le);
++
++    // Compute the outer hash, which gives the HMAC value.
++    md5_block(&mut ctx.ostate, &ctx.hash_ctx.buf);
++
++    let mut j: usize = 0;
++    while j < MD5_HASH_WORDS {
++        let b = ctx.ostate.h[j].to_le_bytes();
++        // SAFETY: caller guarantees `out` points to at least `MD5_DIGEST_SIZE` writable bytes.
++        unsafe {
++            core::ptr::copy_nonoverlapping(b.as_ptr(), out.add(j * 4), 4);
++        }
++        j += 1;
++    }
++
++    // SAFETY: caller guarantees `ctx` points to a valid writable `HmacMd5Ctx`.
++    unsafe {
++        memzero_explicit(
++            ctx as *mut HmacMd5Ctx as *mut u8,
++            core::mem::size_of::<HmacMd5Ctx>(),
++        );
++    }
++}
++
++/// # Safety
++///
++/// `key` must point to a valid initialized `HmacMd5Key`.
++/// `data` must point to `data_len` readable bytes.
++/// `out` must point to at least `MD5_DIGEST_SIZE` writable bytes.
++#[no_mangle]
++pub unsafe extern "C" fn hmac_md5(
++    key: *const HmacMd5Key,
++    data: *const u8,
++    data_len: usize,
++    out: *mut u8,
++) {
++    let mut ctx = HmacMd5Ctx {
++        hash_ctx: Md5Ctx {
++            state: MD5_IV,
++            bytecount: 0,
++            buf: [0u8; MD5_BLOCK_SIZE],
++        },
++        ostate: MD5_IV,
++    };
++    // SAFETY: local context and caller-provided pointers are valid.
++    unsafe {
++        hmac_md5_init(&mut ctx as *mut HmacMd5Ctx, key);
++        hmac_md5_update_internal(&mut ctx, data, data_len);
++        hmac_md5_final(&mut ctx as *mut HmacMd5Ctx, out);
++    }
++}
++
++/// # Safety
++///
++/// `raw_key` must point to `raw_key_len` readable bytes.
++/// `data` must point to `data_len` readable bytes.
++/// `out` must point to at least `MD5_DIGEST_SIZE` writable bytes.
++#[no_mangle]
++pub unsafe extern "C" fn hmac_md5_usingrawkey(
++    raw_key: *const u8,
++    raw_key_len: usize,
++    data: *const u8,
++    data_len: usize,
++    out: *mut u8,
++) {
++    let mut ctx = HmacMd5Ctx {
++        hash_ctx: Md5Ctx {
++            state: MD5_IV,
++            bytecount: 0,
++            buf: [0u8; MD5_BLOCK_SIZE],
++        },
++        ostate: MD5_IV,
++    };
++    // SAFETY: local context and caller-provided pointers are valid.
++    unsafe {
++        hmac_md5_init_usingrawkey(&mut ctx as *mut HmacMd5Ctx, raw_key, raw_key_len);
++        hmac_md5_update_internal(&mut ctx, data, data_len);
++        hmac_md5_final(&mut ctx as *mut HmacMd5Ctx, out);
++    }
++}
++
++kernel::export_c_symbol_gpl!(md5_init);
++kernel::export_c_symbol_gpl!(md5_update);
++kernel::export_c_symbol_gpl!(md5_final);
++kernel::export_c_symbol_gpl!(md5);
++kernel::export_c_symbol_gpl!(hmac_md5_preparekey);
++kernel::export_c_symbol_gpl!(hmac_md5_init);
++kernel::export_c_symbol_gpl!(hmac_md5_init_usingrawkey);
++kernel::export_c_symbol_gpl!(hmac_md5_final);
++kernel::export_c_symbol_gpl!(hmac_md5);
++kernel::export_c_symbol_gpl!(hmac_md5_usingrawkey);
++
++
++
++
++#[kunit_tests(md5_rust)]
++mod tests {
++    use super::*;
++
++    fn check_md5(input: &[u8], expected: [u8; MD5_DIGEST_SIZE]) {
++        let mut out = [0u8; MD5_DIGEST_SIZE];
++        // SAFETY: `input` and `out` are valid buffers.
++        unsafe {
++            md5(input.as_ptr(), input.len(), out.as_mut_ptr());
++        }
++        assert_eq!(out, expected);
++    }
++
++    #[test]
++    fn rfc1321_empty() {
++        check_md5(
++            b"",
++            [
++                0xd4, 0x1d, 0x8c, 0xd9, 0x8f, 0x00, 0xb2, 0x04, 0xe9, 0x80, 0x09, 0x98, 0xec, 0xf8,
++                0x42, 0x7e,
++            ],
++        );
++    }
++
++    #[test]
++    fn rfc1321_a() {
++        check_md5(
++            b"a",
++            [
++                0x0c, 0xc1, 0x75, 0xb9, 0xc0, 0xf1, 0xb6, 0xa8, 0x31, 0xc3, 0x99, 0xe2, 0x69, 0x77,
++                0x26, 0x61,
++            ],
++        );
++    }
++
++    #[test]
++    fn rfc1321_abc() {
++        check_md5(
++            b"abc",
++            [
++                0x90, 0x01, 0x50, 0x98, 0x3c, 0xd2, 0x4f, 0xb0, 0xd6, 0x96, 0x3f, 0x7d, 0x28, 0xe1,
++                0x7f, 0x72,
++            ],
++        );
++    }
++
++    #[test]
++    fn rfc1321_message_digest() {
++        check_md5(
++            b"message digest",
++            [
++                0xf9, 0x6b, 0x69, 0x7d, 0x7c, 0xb7, 0x93, 0x8d, 0x52, 0x5a, 0x2f, 0x31, 0xaa, 0xf1,
++                0x61, 0xd0,
++            ],
++        );
++    }
++
++    #[test]
++    fn rfc1321_alphabet() {
++        check_md5(
++            b"abcdefghijklmnopqrstuvwxyz",
++            [
++                0xc3, 0xfc, 0xd3, 0xd7, 0x61, 0x92, 0xe4, 0x00, 0x7d, 0xfb, 0x49, 0x6c, 0xca, 0x67,
++                0xe1, 0x3b,
++            ],
++        );
++    }
++
++    #[test]
++    fn rfc1321_alnum() {
++        check_md5(
++            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
++            [
++                0xd1, 0x74, 0xab, 0x98, 0xd2, 0x77, 0xd9, 0xf5, 0xa5, 0x61, 0x1c, 0x2c, 0x9f, 0x41,
++                0x9d, 0x9f,
++            ],
++        );
++    }
++
++    #[test]
++    fn rfc1321_80_digits() {
++        check_md5(
++            b"12345678901234567890123456789012345678901234567890123456789012345678901234567890",
++            [
++                0x57, 0xed, 0xf4, 0xa2, 0x2b, 0xe3, 0xc9, 0x55, 0xac, 0x49, 0xda, 0x2e, 0x21, 0x07,
++                0xb6, 0x7a,
++            ],
++        );
++    }
++
++    #[test]
++    fn incremental_equals_oneshot() {
++        let msg = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
++        let mut oneshot = [0u8; MD5_DIGEST_SIZE];
++        // SAFETY: valid buffers.
++        unsafe {
++            md5(msg.as_ptr(), msg.len(), oneshot.as_mut_ptr());
++        }
++
++        let mut ctx = Md5Ctx {
++            state: MD5_IV,
++            bytecount: 0,
++            buf: [0u8; MD5_BLOCK_SIZE],
++        };
++        let mut incr = [0u8; MD5_DIGEST_SIZE];
++        // SAFETY: valid local context and buffers.
++        unsafe {
++            md5_init(&mut ctx as *mut Md5Ctx);
++            md5_update(&mut ctx as *mut Md5Ctx, msg.as_ptr(), 1);
++            md5_update(&mut ctx as *mut Md5Ctx, msg.as_ptr().add(1), 10);
++            md5_update(&mut ctx as *mut Md5Ctx, msg.as_ptr().add(11), 20);
++            md5_update(
++                &mut ctx as *mut Md5Ctx,
++                msg.as_ptr().add(31),
++                msg.len() - 31,
++            );
++            md5_final(&mut ctx as *mut Md5Ctx, incr.as_mut_ptr());
++        }
++        assert_eq!(incr, oneshot);
++    }
++
++    #[test]
++    fn incremental_multiblock_equals_oneshot() {
++        let msg = b"12345678901234567890123456789012345678901234567890123456789012345678901234567890";
++        let mut oneshot = [0u8; MD5_DIGEST_SIZE];
++        // SAFETY: valid buffers.
++        unsafe {
++            md5(msg.as_ptr(), msg.len(), oneshot.as_mut_ptr());
++        }
++
++        let mut ctx = Md5Ctx {
++            state: MD5_IV,
++            bytecount: 0,
++            buf: [0u8; MD5_BLOCK_SIZE],
++        };
++        let mut incr = [0u8; MD5_DIGEST_SIZE];
++        // SAFETY: valid local context and buffers.
++        unsafe {
++            md5_init(&mut ctx as *mut Md5Ctx);
++            md5_update(&mut ctx as *mut Md5Ctx, msg.as_ptr(), 63);
++            md5_update(&mut ctx as *mut Md5Ctx, msg.as_ptr().add(63), 1);
++            md5_update(
++                &mut ctx as *mut Md5Ctx,
++                msg.as_ptr().add(64),
++                msg.len() - 64,
++            );
++            md5_final(&mut ctx as *mut Md5Ctx, incr.as_mut_ptr());
++        }
++        assert_eq!(incr, oneshot);
++    }
++
++    #[test]
++    fn hmac_md5_rfc2104_case2() {
++        let key = b"Jefe";
++        let data = b"what do ya want for nothing?";
++        let expected: [u8; MD5_DIGEST_SIZE] = [
++            0x75, 0x0c, 0x78, 0x3e, 0x6a, 0xb0, 0xb5, 0x03, 0xea, 0xa8, 0x6e, 0x31, 0x0a, 0x5d,
++            0xb7, 0x38,
++        ];
++        let mut out = [0u8; MD5_DIGEST_SIZE];
++        // SAFETY: valid buffers.
++        unsafe {
++            hmac_md5_usingrawkey(
++                key.as_ptr(),
++                key.len(),
++                data.as_ptr(),
++                data.len(),
++                out.as_mut_ptr(),
++            );
++        }
++        assert_eq!(out, expected);
++    }
++
++    #[test]
++    fn hmac_md5_rfc2202() {
++        let key = [0x0bu8; 16];
++        let msg = b"Hi There";
++        let mut out = [0u8; MD5_DIGEST_SIZE];
++        // SAFETY: key/message/output buffers are valid for the stated lengths.
++        unsafe {
++            hmac_md5_usingrawkey(
++                key.as_ptr(),
++                key.len(),
++                msg.as_ptr(),
++                msg.len(),
++                out.as_mut_ptr(),
++            );
++        }
++        let expected: [u8; MD5_DIGEST_SIZE] = [
++            0x92, 0x94, 0x72, 0x7a, 0x36, 0x38, 0xbb, 0x1c, 0x13, 0xf4, 0x8e, 0xf8, 0x15, 0x8b,
++            0xfc, 0x9d,
++        ];
++        assert_eq!(out, expected);
++    }
++}
+--- /dev/null
++++ b/lib/crypto/blake2b_rust.rs
+@@ -0,0 +1,534 @@
++// SPDX-License-Identifier: GPL-2.0 OR MIT
++/*
++ * Copyright (C) 2015-2019 Jason A. Donenfeld <Jason@zx2c4.com>. All Rights Reserved.
++ * Copyright 2025 Google LLC
++ *
++ * Rust migration of lib/crypto/blake2b.c.
++ *
++ * This is an implementation of the BLAKE2b hash and PRF functions.
++ *
++ * Information: https://blake2.net/
++ */
++
++//! BLAKE2b hash function.
++
++use core::ffi::c_uint;
++use kernel::prelude::*;
++
++
++
++
++const BLAKE2B_BLOCK_SIZE: usize = 128;
++const BLAKE2B_HASH_SIZE: usize = 64;
++const BLAKE2B_KEY_SIZE: usize = 64;
++
++const BLAKE2B_IV0: u64 = 0x6a09e667f3bcc908;
++const BLAKE2B_IV1: u64 = 0xbb67ae8584caa73b;
++const BLAKE2B_IV2: u64 = 0x3c6ef372fe94f82b;
++const BLAKE2B_IV3: u64 = 0xa54ff53a5f1d36f1;
++const BLAKE2B_IV4: u64 = 0x510e527fade682d1;
++const BLAKE2B_IV5: u64 = 0x9b05688c2b3e6c1f;
++const BLAKE2B_IV6: u64 = 0x1f83d9abfb41bd6b;
++const BLAKE2B_IV7: u64 = 0x5be0cd19137e2179;
++
++static BLAKE2B_SIGMA: [[u8; 16]; 12] = [
++    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
++    [14, 10, 4, 8, 9, 15, 13, 6, 1, 12, 0, 2, 11, 7, 5, 3],
++    [11, 8, 12, 0, 5, 2, 15, 13, 10, 14, 3, 6, 7, 1, 9, 4],
++    [7, 9, 3, 1, 13, 12, 11, 14, 2, 6, 5, 10, 4, 0, 15, 8],
++    [9, 0, 5, 7, 2, 4, 10, 15, 14, 1, 11, 12, 6, 8, 3, 13],
++    [2, 12, 6, 10, 0, 11, 8, 3, 4, 13, 7, 5, 15, 14, 1, 9],
++    [12, 5, 1, 15, 14, 13, 4, 10, 0, 7, 6, 3, 9, 2, 8, 11],
++    [13, 11, 7, 14, 12, 1, 3, 9, 5, 0, 15, 4, 8, 6, 2, 10],
++    [6, 15, 14, 9, 11, 3, 0, 8, 12, 2, 13, 7, 1, 4, 10, 5],
++    [10, 2, 8, 4, 7, 6, 1, 5, 15, 11, 9, 14, 3, 12, 13, 0],
++    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
++    [14, 10, 4, 8, 9, 15, 13, 6, 1, 12, 0, 2, 11, 7, 5, 3],
++];
++
++/// C-layout BLAKE2b context.
++///
++/// Layout is intended to match the Linux `struct blake2b_ctx`:
++/// `h[8]`, `t[2]`, `f[2]`, `buf[128]`, `buflen`, `outlen`.
++#[repr(C)]
++/// C-layout state mirrored from the kernel header.
++pub struct Blake2bCtx {
++    h: [u64; 8],
++    t: [u64; 2],
++    f: [u64; 2],
++    buf: [u8; BLAKE2B_BLOCK_SIZE],
++    buflen: c_uint,
++    outlen: c_uint,
++}
++
++impl Blake2bCtx {
++    const fn new_zeroed() -> Self {
++        Self {
++            h: [0; 8],
++            t: [0; 2],
++            f: [0; 2],
++            buf: [0; BLAKE2B_BLOCK_SIZE],
++            buflen: 0,
++            outlen: 0,
++        }
++    }
++}
++
++#[inline(always)]
++fn memzero_explicit_bytes(buf: &mut [u8]) {
++    let ptr = buf.as_mut_ptr();
++    let len = buf.len();
++    let mut i = 0usize;
++    while i < len {
++        // SAFETY: `i` is within `buf`.
++        unsafe {
++            core::ptr::write_volatile(ptr.add(i), 0);
++        }
++        i += 1;
++    }
++    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
++}
++
++#[inline(always)]
++fn memzero_explicit_ctx(ctx: &mut Blake2bCtx) {
++    let ptr = ctx as *mut Blake2bCtx as *mut u8;
++    let len = core::mem::size_of::<Blake2bCtx>();
++    let mut i = 0usize;
++    while i < len {
++        // SAFETY: `i` is within the `Blake2bCtx` object.
++        unsafe {
++            core::ptr::write_volatile(ptr.add(i), 0);
++        }
++        i += 1;
++    }
++    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
++}
++
++#[inline(always)]
++fn blake2b_increment_counter(ctx: &mut Blake2bCtx, inc: u32) {
++    let inc64 = inc as u64;
++    ctx.t[0] = ctx.t[0].wrapping_add(inc64);
++    ctx.t[1] = ctx.t[1].wrapping_add(u64::from(ctx.t[0] < inc64));
++}
++
++#[inline(always)]
++fn g(v: &mut [u64; 16], m: &[u64; 16], s: &[u8; 16], i: usize, a: usize, b: usize, c: usize, d: usize) {
++    v[a] = v[a]
++        .wrapping_add(v[b])
++        .wrapping_add(m[s[2 * i] as usize]);
++    v[d] = (v[d] ^ v[a]).rotate_right(32);
++    v[c] = v[c].wrapping_add(v[d]);
++    v[b] = (v[b] ^ v[c]).rotate_right(24);
++    v[a] = v[a]
++        .wrapping_add(v[b])
++        .wrapping_add(m[s[2 * i + 1] as usize]);
++    v[d] = (v[d] ^ v[a]).rotate_right(16);
++    v[c] = v[c].wrapping_add(v[d]);
++    v[b] = (v[b] ^ v[c]).rotate_right(63);
++}
++
++#[inline(always)]
++fn round(v: &mut [u64; 16], m: &[u64; 16], s: &[u8; 16]) {
++    g(v, m, s, 0, 0, 4, 8, 12);
++    g(v, m, s, 1, 1, 5, 9, 13);
++    g(v, m, s, 2, 2, 6, 10, 14);
++    g(v, m, s, 3, 3, 7, 11, 15);
++    g(v, m, s, 4, 0, 5, 10, 15);
++    g(v, m, s, 5, 1, 6, 11, 12);
++    g(v, m, s, 6, 2, 7, 8, 13);
++    g(v, m, s, 7, 3, 4, 9, 14);
++}
++
++fn blake2b_compress_generic(ctx: &mut Blake2bCtx, mut data: *const u8, mut nblocks: usize, inc: u32) {
++    // Mirrors WARN_ON(IS_ENABLED(DEBUG) && (nblocks > 1 && inc != BLAKE2B_BLOCK_SIZE)).
++    debug_assert!(!(nblocks > 1 && inc != BLAKE2B_BLOCK_SIZE as u32));
++
++    let mut m = [0u64; 16];
++    let mut v = [0u64; 16];
++
++    while nblocks > 0 {
++        blake2b_increment_counter(ctx, inc);
++
++        let mut i = 0usize;
++        while i < 16 {
++            let mut bytes = [0u8; 8];
++            // SAFETY: caller provides at least one BLAKE2B_BLOCK_SIZE block at `data`.
++            unsafe {
++                core::ptr::copy_nonoverlapping(data.add(i * 8), bytes.as_mut_ptr(), 8);
++            }
++            m[i] = u64::from_le_bytes(bytes);
++            i += 1;
++        }
++
++        v[0] = ctx.h[0];
++        v[1] = ctx.h[1];
++        v[2] = ctx.h[2];
++        v[3] = ctx.h[3];
++        v[4] = ctx.h[4];
++        v[5] = ctx.h[5];
++        v[6] = ctx.h[6];
++        v[7] = ctx.h[7];
++        v[8] = BLAKE2B_IV0;
++        v[9] = BLAKE2B_IV1;
++        v[10] = BLAKE2B_IV2;
++        v[11] = BLAKE2B_IV3;
++        v[12] = BLAKE2B_IV4 ^ ctx.t[0];
++        v[13] = BLAKE2B_IV5 ^ ctx.t[1];
++        v[14] = BLAKE2B_IV6 ^ ctx.f[0];
++        v[15] = BLAKE2B_IV7 ^ ctx.f[1];
++
++        let mut r = 0usize;
++        while r < 12 {
++            round(&mut v, &m, &BLAKE2B_SIGMA[r]);
++            r += 1;
++        }
++
++        let mut j = 0usize;
++        while j < 8 {
++            ctx.h[j] ^= v[j] ^ v[j + 8];
++            j += 1;
++        }
++
++        // SAFETY: advance to the next block within the caller-provided buffer.
++        data = unsafe { data.add(BLAKE2B_BLOCK_SIZE) };
++        nblocks -= 1;
++    }
++}
++
++#[inline(always)]
++fn blake2b_compress(ctx: &mut Blake2bCtx, data: *const u8, nblocks: usize, inc: u32) {
++    // Generic-only: no arch/config acceleration is faked.
++    blake2b_compress_generic(ctx, data, nblocks, inc);
++}
++
++#[inline(always)]
++fn blake2b_set_lastblock(ctx: &mut Blake2bCtx) {
++    ctx.f[0] = u64::MAX;
++}
++
++/// Initializes a BLAKE2b context.
++///
++/// This supports both unkeyed (`keylen == 0`, `key` may be null) and keyed
++/// initialization. The signature is a conservative C-ABI form used by this
++/// migration; see the report for uncertainty notes.
++unsafe fn blake2b_init(
++    ctx: *mut Blake2bCtx,
++    outlen: usize,
++    key: *const u8,
++    keylen: usize,
++) {
++    // SAFETY: caller provides a valid writable `ctx`.
++    let ctx = unsafe { &mut *ctx };
++
++    debug_assert!(outlen > 0 && outlen <= BLAKE2B_HASH_SIZE);
++    debug_assert!(keylen <= BLAKE2B_KEY_SIZE);
++
++    ctx.h[0] = BLAKE2B_IV0 ^ 0x0101_0000u64 ^ ((keylen as u64) << 8) ^ (outlen as u64);
++    ctx.h[1] = BLAKE2B_IV1;
++    ctx.h[2] = BLAKE2B_IV2;
++    ctx.h[3] = BLAKE2B_IV3;
++    ctx.h[4] = BLAKE2B_IV4;
++    ctx.h[5] = BLAKE2B_IV5;
++    ctx.h[6] = BLAKE2B_IV6;
++    ctx.h[7] = BLAKE2B_IV7;
++    ctx.t[0] = 0;
++    ctx.t[1] = 0;
++    ctx.f[0] = 0;
++    ctx.f[1] = 0;
++    ctx.buf = [0u8; BLAKE2B_BLOCK_SIZE];
++    ctx.buflen = 0;
++    ctx.outlen = outlen as c_uint;
++
++    if keylen > 0 {
++        let mut block = [0u8; BLAKE2B_BLOCK_SIZE];
++        // SAFETY: caller provides `key` readable for `keylen` bytes.
++        unsafe {
++            core::ptr::copy_nonoverlapping(key, block.as_mut_ptr(), keylen);
++        }
++        // SAFETY: `ctx` is valid and `block` is a full block.
++        unsafe {
++            blake2b_update(ctx as *mut Blake2bCtx, block.as_ptr(), BLAKE2B_BLOCK_SIZE);
++        }
++        memzero_explicit_bytes(&mut block);
++    }
++}
++
++/// Updates a BLAKE2b context with input bytes.
++#[no_mangle]
++pub unsafe extern "C" fn blake2b_update(ctx: *mut Blake2bCtx, inp: *const u8, inlen: usize) {
++    if inlen == 0 {
++        return;
++    }
++
++    // SAFETY: caller provides a valid writable `ctx`.
++    let ctx = unsafe { &mut *ctx };
++    let mut inp = inp;
++    let mut inlen = inlen;
++    let fill = BLAKE2B_BLOCK_SIZE - (ctx.buflen as usize);
++
++    if inlen > fill {
++        // SAFETY: `inp` has at least `fill` bytes and `ctx.buf` has room.
++        unsafe {
++            core::ptr::copy_nonoverlapping(
++                inp,
++                ctx.buf.as_mut_ptr().add(ctx.buflen as usize),
++                fill,
++            );
++        }
++        blake2b_compress(ctx, ctx.buf.as_ptr(), 1, BLAKE2B_BLOCK_SIZE as u32);
++        ctx.buflen = 0;
++        // SAFETY: advance by `fill` bytes within the caller-provided input.
++        inp = unsafe { inp.add(fill) };
++        inlen -= fill;
++    }
++
++    if inlen > BLAKE2B_BLOCK_SIZE {
++        let nblocks = (inlen + BLAKE2B_BLOCK_SIZE - 1) / BLAKE2B_BLOCK_SIZE;
++        // SAFETY: `inp` has at least `(nblocks - 1) * BLAKE2B_BLOCK_SIZE` bytes.
++        blake2b_compress(ctx, inp, nblocks - 1, BLAKE2B_BLOCK_SIZE as u32);
++        let consumed = BLAKE2B_BLOCK_SIZE * (nblocks - 1);
++        // SAFETY: advance by consumed bytes within the caller-provided input.
++        inp = unsafe { inp.add(consumed) };
++        inlen -= consumed;
++    }
++
++    // SAFETY: `inp` has `inlen` bytes and `ctx.buf` has room.
++    unsafe {
++        core::ptr::copy_nonoverlapping(
++            inp,
++            ctx.buf.as_mut_ptr().add(ctx.buflen as usize),
++            inlen,
++        );
++    }
++    ctx.buflen += inlen as c_uint;
++}
++
++/// Finalizes a BLAKE2b context and writes the digest.
++#[no_mangle]
++pub unsafe extern "C" fn blake2b_final(ctx: *mut Blake2bCtx, out: *mut u8) {
++    debug_assert!(!out.is_null());
++
++    // SAFETY: caller provides valid writable `ctx` and writable `out`.
++    let ctx = unsafe { &mut *ctx };
++
++    blake2b_set_lastblock(ctx);
++
++    let buflen = ctx.buflen as usize;
++    let mut pad = buflen;
++    while pad < BLAKE2B_BLOCK_SIZE {
++        ctx.buf[pad] = 0;
++        pad += 1;
++    }
++
++    blake2b_compress(ctx, ctx.buf.as_ptr(), 1, ctx.buflen);
++
++    let outlen = ctx.outlen as usize;
++    let mut produced = 0usize;
++    let mut i = 0usize;
++    while produced < outlen && i < 8 {
++        let bytes = ctx.h[i].to_le_bytes();
++        let take = if outlen - produced < 8 {
++            outlen - produced
++        } else {
++            8
++        };
++        // SAFETY: `out` is writable for `outlen` bytes.
++        unsafe {
++            core::ptr::copy_nonoverlapping(bytes.as_ptr(), out.add(produced), take);
++        }
++        produced += take;
++        i += 1;
++    }
++
++    memzero_explicit_ctx(ctx);
++}
++
++/// One-shot BLAKE2b helper.
++///
++/// This computes a digest for `inlen` bytes at `inp` using an optional key.
++/// The signature is a conservative C-ABI form used by this migration; see the
++/// report for uncertainty notes.
++unsafe fn blake2b(
++    out: *mut u8,
++    inp: *const u8,
++    key: *const u8,
++    outlen: usize,
++    inlen: usize,
++    keylen: usize,
++) {
++    let mut ctx = Blake2bCtx::new_zeroed();
++    // SAFETY: pointers are forwarded from the caller; `ctx` is a valid local.
++    unsafe {
++        blake2b_init(&mut ctx as *mut Blake2bCtx, outlen, key, keylen);
++        blake2b_update(&mut ctx as *mut Blake2bCtx, inp, inlen);
++        blake2b_final(&mut ctx as *mut Blake2bCtx, out);
++    }
++}
++
++// Upstream C exports only blake2b_update and blake2b_final as EXPORT_SYMBOL.
++kernel::export_c_symbol!(blake2b_update);
++kernel::export_c_symbol!(blake2b_final);
++// Exported as plain symbols for completeness of the requested API surface.
++// Upstream export status for init/one-shot was not visible in the provided C.
++
++#[kunit_tests(blake2b_rust)]
++mod tests {
++    use super::*;
++
++    fn assert_bytes_eq(actual: &[u8; 64], expected: &[u8; 64]) {
++        let mut i = 0usize;
++        while i < 64 {
++            assert_eq!(actual[i], expected[i]);
++            i += 1;
++        }
++    }
++
++    #[test]
++    fn rfc7693_unkeyed_empty() {
++        let expected: [u8; 64] = [
++            0x78, 0x6a, 0x02, 0xf7, 0x42, 0x01, 0x59, 0x03, 0xc6, 0xc6, 0xfd, 0x85, 0x25, 0x52,
++            0xd2, 0x72, 0x91, 0x2f, 0x47, 0x40, 0xe1, 0x58, 0x47, 0x61, 0x8a, 0x86, 0xe2, 0x17,
++            0xf7, 0x1f, 0x54, 0x19, 0xd2, 0x5e, 0x10, 0x31, 0xaf, 0xee, 0x58, 0x53, 0x13, 0x89,
++            0x64, 0x44, 0x93, 0x4e, 0xb0, 0x4b, 0x90, 0x3a, 0x68, 0x5b, 0x14, 0x48, 0xb7, 0x55,
++            0xd5, 0x6f, 0x70, 0x1a, 0xfe, 0x9b, 0xe2, 0xce,
++        ];
++        let mut out = [0u8; 64];
++        let mut ctx = Blake2bCtx::new_zeroed();
++        // SAFETY: valid pointers/lengths for an empty input.
++        unsafe {
++            blake2b_init(&mut ctx as *mut Blake2bCtx, 64, core::ptr::null(), 0);
++            blake2b_update(&mut ctx as *mut Blake2bCtx, core::ptr::null(), 0);
++            blake2b_final(&mut ctx as *mut Blake2bCtx, out.as_mut_ptr());
++        }
++        assert_bytes_eq(&out, &expected);
++    }
++
++    #[test]
++    fn rfc7693_unkeyed_abc() {
++        let expected: [u8; 64] = [
++            0xba, 0x80, 0xa5, 0x3f, 0x98, 0x1c, 0x4d, 0x0d, 0x6a, 0x27, 0x97, 0xb6, 0x9f, 0x12,
++            0xf6, 0xe9, 0x4c, 0x21, 0x2f, 0x14, 0x68, 0x5a, 0xc4, 0xb7, 0x4b, 0x12, 0xbb, 0x6f,
++            0xdb, 0xff, 0xa2, 0xd1, 0x7d, 0x87, 0xc5, 0x39, 0x2a, 0xab, 0x79, 0x2d, 0xc2, 0x52,
++            0xd5, 0xde, 0x45, 0x33, 0xcc, 0x95, 0x18, 0xd3, 0x8a, 0xa8, 0xdb, 0xf1, 0x92, 0x5a,
++            0xb9, 0x23, 0x86, 0xed, 0xd4, 0x00, 0x99, 0x23,
++        ];
++        let msg: [u8; 3] = [b'a', b'b', b'c'];
++        let mut out = [0u8; 64];
++        let mut ctx = Blake2bCtx::new_zeroed();
++        // SAFETY: valid pointers/lengths for the message.
++        unsafe {
++            blake2b_init(&mut ctx as *mut Blake2bCtx, 64, core::ptr::null(), 0);
++            blake2b_update(&mut ctx as *mut Blake2bCtx, msg.as_ptr(), msg.len());
++            blake2b_final(&mut ctx as *mut Blake2bCtx, out.as_mut_ptr());
++        }
++        assert_bytes_eq(&out, &expected);
++    }
++
++    #[test]
++    fn rfc7693_keyed_empty() {
++        let expected: [u8; 64] = [
++            0x10, 0xeb, 0xb6, 0x77, 0x00, 0xb1, 0x86, 0x8e, 0xfb, 0x44, 0x17, 0x98, 0x7a, 0xcf,
++            0x46, 0x90, 0xae, 0x9d, 0x97, 0x2f, 0xb7, 0xa5, 0x90, 0xc2, 0xf0, 0x28, 0x71, 0x79,
++            0x9a, 0xaa, 0x47, 0x86, 0xb5, 0xe9, 0x96, 0xe8, 0xf0, 0xf4, 0xeb, 0x98, 0x1f, 0xc2,
++            0x14, 0xb0, 0x05, 0xf4, 0x2d, 0x2f, 0xf4, 0x23, 0x34, 0x99, 0x39, 0x16, 0x53, 0xdf,
++            0x7a, 0xef, 0xcb, 0xc1, 0x3f, 0xc5, 0x15, 0x68,
++        ];
++        let mut key = [0u8; 64];
++        let mut i = 0usize;
++        while i < key.len() {
++            key[i] = i as u8;
++            i += 1;
++        }
++        let mut out = [0u8; 64];
++        let mut ctx = Blake2bCtx::new_zeroed();
++        // SAFETY: valid pointers/lengths for the key and empty message.
++        unsafe {
++            blake2b_init(&mut ctx as *mut Blake2bCtx, 64, key.as_ptr(), key.len());
++            blake2b_final(&mut ctx as *mut Blake2bCtx, out.as_mut_ptr());
++        }
++        assert_bytes_eq(&out, &expected);
++    }
++
++    #[test]
++    fn rfc7693_keyed_abc() {
++        let expected: [u8; 64] = [
++            0x06, 0xbb, 0xc3, 0xde, 0xdf, 0x13, 0xa3, 0x11, 0x39, 0x49, 0x86, 0x55, 0x25, 0x1b,
++            0x75, 0x88, 0xcc, 0xd3, 0xbb, 0x5a, 0xaa, 0x07, 0x1b, 0x2d, 0x44, 0xd8, 0xe0, 0xa0,
++            0x40, 0x95, 0x57, 0x9e, 0xd5, 0x90, 0xfb, 0xfd, 0xcf, 0x94, 0x1f, 0x43, 0x70, 0xce,
++            0x5c, 0xe6, 0x23, 0x62, 0x4e, 0x7a, 0x76, 0xd3, 0x3e, 0x7a, 0x81, 0x09, 0xdc, 0xda,
++            0x9b, 0x57, 0xd7, 0x2f, 0x8f, 0x8e, 0xfa, 0x51,
++        ];
++        let mut key = [0u8; 64];
++        let mut i = 0usize;
++        while i < key.len() {
++            key[i] = i as u8;
++            i += 1;
++        }
++        let msg: [u8; 3] = [b'a', b'b', b'c'];
++        let mut out = [0u8; 64];
++        let mut ctx = Blake2bCtx::new_zeroed();
++        // SAFETY: valid pointers/lengths for key and message.
++        unsafe {
++            blake2b_init(&mut ctx as *mut Blake2bCtx, 64, key.as_ptr(), key.len());
++            blake2b_update(&mut ctx as *mut Blake2bCtx, msg.as_ptr(), msg.len());
++            blake2b_final(&mut ctx as *mut Blake2bCtx, out.as_mut_ptr());
++        }
++        assert_bytes_eq(&out, &expected);
++    }
++
++    #[test]
++    fn incremental_equals_oneshot() {
++        let mut key = [0u8; 64];
++        let mut i = 0usize;
++        while i < key.len() {
++            key[i] = i as u8;
++            i += 1;
++        }
++
++        let mut msg = [0u8; 256];
++        let mut j = 0usize;
++        while j < msg.len() {
++            msg[j] = ((j as u8).wrapping_mul(7)).wrapping_add(3);
++            j += 1;
++        }
++
++        let mut oneshot = [0u8; 64];
++        let mut incremental = [0u8; 64];
++
++        // SAFETY: valid pointers/lengths for one-shot hashing.
++        unsafe {
++            blake2b(
++                oneshot.as_mut_ptr(),
++                msg.as_ptr(),
++                key.as_ptr(),
++                64,
++                msg.len(),
++                key.len(),
++            );
++        }
++
++        let mut ctx = Blake2bCtx::new_zeroed();
++        // SAFETY: valid pointers/lengths for incremental hashing.
++        unsafe {
++            blake2b_init(&mut ctx as *mut Blake2bCtx, 64, key.as_ptr(), key.len());
++            let mut off = 0usize;
++            let chunks: [usize; 6] = [1, 63, 64, 65, 1, 62];
++            let mut ci = 0usize;
++            while off < msg.len() {
++                let want = chunks[ci % chunks.len()];
++                let remaining = msg.len() - off;
++                let take = if want < remaining { want } else { remaining };
++                blake2b_update(&mut ctx as *mut Blake2bCtx, msg.as_ptr().add(off), take);
++                off += take;
++                ci += 1;
++            }
++            blake2b_final(&mut ctx as *mut Blake2bCtx, incremental.as_mut_ptr());
++        }
++
++        let mut k = 0usize;
++        while k < 64 {
++            assert_eq!(oneshot[k], incremental[k]);
++            k += 1;
++        }
++    }
++}
