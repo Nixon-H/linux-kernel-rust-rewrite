@@ -443,3 +443,7 @@ The already verified `lib/llist.c` migration was corrected after audit showed th
 ## 2026-12-06 — polynomial KUnit
 
 - Migrated `lib/math/tests/polynomial_kunit.c` to pure Rust as verified file 119. All 16 upstream polynomial cases preserved; warning-free build and QEMU/KUnit pass (`polynomial_kunit_rust`, underlying `polynomial_rust` 3/3). The gate forced the test object builtin and the migrated implementation in because both Kconfig options are `=m` in the test config; the final patch keeps the real tristate line. No module-path, non-x86 or performance claims.
+
+## 2026-12-06 — Wave 1: ECDH helper and div64 test harnesses
+
+- Migrated `crypto/ecdh_helper.c`, `lib/math/test_mul_u64_u64_div_u64.c` and `lib/math/test_div64.c` to pure Rust as verified files 120-122. Warning-free build; QEMU/KUnit at SMP=2 (`ecdh_helper_rust` 9/9, `test_mul_u64_u64_div_u64_rust` 2/2, `test_div64_rust` vectors pass); exact three GPL ECDH exports; real test module identities; byte identity and zero-byte reconstruction. The two test Kconfigs ran through their real selection path; ECDH used a forced-link gate because CRYPTO_ECDH is invisible without a crypto core. Hexdump's malformed draft and the 1,406-line rbtree draft were deferred. 32-bit/non-x86, native ECDH consumers and performance are not claimed.
