@@ -281,3 +281,7 @@ The already verified bitrev migration was corrected to preserve upstream object/
 ## 2026-12-05 — bitmap-str migration
 
 `lib/bitmap-str.c` is a verified pure-Rust migration. The original C implementation was removed. Rust preserves hexadecimal/list parsing, partial writes, error precedence, print-to-buffer behavior, endian-dependent lane selection, ABI, and exports. Warning-free build #73; embedded `bitmap_str_rust` passed 8/8; unchanged upstream `test_bitmap` passed all 391,544 tests; cpumask and printf KUnit passed; exact reconstruction through patch 0039. Inventory: 58 verified implementation files; 65,882 NOT_STARTED.
+
+## 2026-12-05 — usercopy migration
+
+`lib/usercopy.c` is a verified pure-Rust migration. The original C implementation was removed. Rust implements out-of-line copy control flow and `check_zeroed_user`; primitive-only bindings expose architecture/user-access/instrumentation operations. Warning-free build #74; embedded `usercopy_rust` passed 3/3; unchanged upstream usercopy KUnit passed 4/4; all three historical exports are present; boot reached `INITRAMFS_TESTS_COMPLETE`; exact reconstruction through patch 0040. Inventory: 59 verified implementation files; 65,881 NOT_STARTED.
