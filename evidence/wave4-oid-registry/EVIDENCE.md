@@ -32,6 +32,9 @@ the equivalent content bytes and rebuilds the index/search table at compile time
 - The hash function, `(hash, length, reverse-byte)` ordering and reverse binary
   search mirror the C implementation; the search table is built by const insertion
   sort with the same comparator.
+- Reconstructed the Rust search-table ordering independently in Python and compared
+  it to the generator's `oid_search_table`: **106/106 entries identical** (hash and
+  OID index, same order, 0 mismatches).
 
 ## Build
 
