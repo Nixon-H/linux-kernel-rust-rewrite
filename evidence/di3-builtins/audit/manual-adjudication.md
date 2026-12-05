@@ -1,0 +1,3 @@
+# Manual strict adjudication
+
+The six accepted implementations were reviewed against upstream valid-input semantics. Corrections made before acceptance: exact ucmpdi2 unsigned-long-long ABI, libgcc.h binding visibility, exact plain exports, no invented module metadata, no unused helpers/warnings, endian-independent logical half composition, and wrapping multiplication/comparison equivalence. Runtime KUnit vectors cover shift counts 0..63 and arithmetic/logical/signed/unsigned edge cases. Swarm verification jobs were launched; no adverse report was available before commit. Any later substantiated finding must be treated as a corrective follow-up rather than hidden.

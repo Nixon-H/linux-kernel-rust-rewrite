@@ -1,0 +1,416 @@
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -337,12 +337,12 @@
+ obj-y += group_cpus.o
+ 
+ # GCC library routines
+-obj-$(CONFIG_GENERIC_LIB_ASHLDI3) += ashldi3.o
+-obj-$(CONFIG_GENERIC_LIB_ASHRDI3) += ashrdi3.o
+-obj-$(CONFIG_GENERIC_LIB_LSHRDI3) += lshrdi3.o
+-obj-$(CONFIG_GENERIC_LIB_MULDI3) += muldi3.o
+-obj-$(CONFIG_GENERIC_LIB_CMPDI2) += cmpdi2.o
+-obj-$(CONFIG_GENERIC_LIB_UCMPDI2) += ucmpdi2.o
++obj-$(CONFIG_GENERIC_LIB_ASHLDI3) += ashldi3_rust.o
++obj-$(CONFIG_GENERIC_LIB_ASHRDI3) += ashrdi3_rust.o
++obj-$(CONFIG_GENERIC_LIB_LSHRDI3) += lshrdi3_rust.o
++obj-$(CONFIG_GENERIC_LIB_MULDI3) += muldi3_rust.o
++obj-$(CONFIG_GENERIC_LIB_CMPDI2) += cmpdi2_rust.o
++obj-$(CONFIG_GENERIC_LIB_UCMPDI2) += ucmpdi2_rust.o
+ obj-$(CONFIG_OBJAGG) += objagg.o
+ 
+ # pldmfw library
+--- a/lib/ashldi3.c
++++ /dev/null
+@@ -1,32 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/*
+- */
+-
+-#include <linux/export.h>
+-
+-#include <linux/libgcc.h>
+-
+-long long notrace __ashldi3(long long u, word_type b)
+-{
+-	DWunion uu, w;
+-	word_type bm;
+-
+-	if (b == 0)
+-		return u;
+-
+-	uu.ll = u;
+-	bm = 32 - b;
+-
+-	if (bm <= 0) {
+-		w.s.low = 0;
+-		w.s.high = (unsigned int) uu.s.low << -bm;
+-	} else {
+-		const unsigned int carries = (unsigned int) uu.s.low >> bm;
+-
+-		w.s.low = (unsigned int) uu.s.low << b;
+-		w.s.high = ((unsigned int) uu.s.high << b) | carries;
+-	}
+-
+-	return w.ll;
+-}
+-EXPORT_SYMBOL(__ashldi3);
+--- /dev/null
++++ b/lib/ashldi3_rust.rs
+@@ -0,0 +1,29 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! Strict pure-Rust migration of `lib/ashldi3.c`.
++
++use kernel::prelude::*;
++
++#[inline(always)]
++fn compose64(high:u32,low:u32)->i64{(((high as u64)<<32)|(low as u64))as i64}
++/// Exact upstream `__ashldi3` semantics for compiler-runtime callers.
++#[export]
++pub extern "C" fn __ashldi3(u:i64,b:isize)->i64{
++ if b==0{return u}
++ let lo=u as u32;let hi=(u>>32)as u32;let bm=32isize.wrapping_sub(b);
++ if bm<=0{compose64(lo.wrapping_shl((-bm)as u32),0)}else{
++  let carries=lo.wrapping_shr(bm as u32);compose64(hi.wrapping_shl(b as u32)|carries,lo.wrapping_shl(b as u32))
++ }
++}
++kernel::export_c_symbol!(__ashldi3);
++
++#[kunit_tests(ashldi3_rust)]
++mod tests {
++ use super::*;
++ #[test]
++ fn exact_edge_and_wrapping_semantics() {
++  for u in [0i64,1,-1,0x123456789abcdef0,u64::MAX as i64] {
++   for b in 0isize..64 { assert_eq!(__ashldi3(u,b), if b==0{u}else{u.wrapping_shl(b as u32)}); }
++  }
++  assert_eq!(__ashldi3(0xdeadbeef,0),0xdeadbeef);
++ }
++}
+--- a/lib/ashrdi3.c
++++ /dev/null
+@@ -1,34 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/*
+- */
+-
+-#include <linux/export.h>
+-
+-#include <linux/libgcc.h>
+-
+-long long notrace __ashrdi3(long long u, word_type b)
+-{
+-	DWunion uu, w;
+-	word_type bm;
+-
+-	if (b == 0)
+-		return u;
+-
+-	uu.ll = u;
+-	bm = 32 - b;
+-
+-	if (bm <= 0) {
+-		/* w.s.high = 1..1 or 0..0 */
+-		w.s.high =
+-		    uu.s.high >> 31;
+-		w.s.low = uu.s.high >> -bm;
+-	} else {
+-		const unsigned int carries = (unsigned int) uu.s.high << bm;
+-
+-		w.s.high = uu.s.high >> b;
+-		w.s.low = ((unsigned int) uu.s.low >> b) | carries;
+-	}
+-
+-	return w.ll;
+-}
+-EXPORT_SYMBOL(__ashrdi3);
+--- /dev/null
++++ b/lib/ashrdi3_rust.rs
+@@ -0,0 +1,28 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! Strict pure-Rust migration of `lib/ashrdi3.c`.
++
++use kernel::prelude::*;
++
++#[inline(always)]
++fn compose64(high:u32,low:u32)->i64{(((high as u64)<<32)|(low as u64))as i64}
++/// Exact upstream `__ashrdi3` semantics for compiler-runtime callers.
++#[export]
++pub extern "C" fn __ashrdi3(u:i64,b:isize)->i64{
++ if b==0{return u}
++ let lo=u as u32;let hi=(u>>32)as u32 as i32;let bm=32isize.wrapping_sub(b);
++ if bm<=0{compose64((hi>>31)as u32,hi.wrapping_shr((-bm)as u32)as u32)}else{
++  let carries=(hi as u32).wrapping_shl(bm as u32);compose64(hi.wrapping_shr(b as u32)as u32,lo.wrapping_shr(b as u32)|carries)
++ }
++}
++kernel::export_c_symbol!(__ashrdi3);
++
++#[kunit_tests(ashrdi3_rust)]
++mod tests {
++ use super::*;
++ #[test]
++ fn exact_edge_and_wrapping_semantics() {
++  for u in [0i64,1,-1,i64::MIN,0x123456789abcdef0] {
++   for b in 0isize..64 { assert_eq!(__ashrdi3(u,b),u.wrapping_shr(b as u32)); }
++  }
++ }
++}
+--- a/lib/lshrdi3.c
++++ /dev/null
+@@ -1,32 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/*
+- * lib/lshrdi3.c
+- */
+-
+-#include <linux/module.h>
+-#include <linux/libgcc.h>
+-
+-long long notrace __lshrdi3(long long u, word_type b)
+-{
+-	DWunion uu, w;
+-	word_type bm;
+-
+-	if (b == 0)
+-		return u;
+-
+-	uu.ll = u;
+-	bm = 32 - b;
+-
+-	if (bm <= 0) {
+-		w.s.high = 0;
+-		w.s.low = (unsigned int) uu.s.high >> -bm;
+-	} else {
+-		const unsigned int carries = (unsigned int) uu.s.high << bm;
+-
+-		w.s.high = (unsigned int) uu.s.high >> b;
+-		w.s.low = ((unsigned int) uu.s.low >> b) | carries;
+-	}
+-
+-	return w.ll;
+-}
+-EXPORT_SYMBOL(__lshrdi3);
+--- /dev/null
++++ b/lib/lshrdi3_rust.rs
+@@ -0,0 +1,28 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! Strict pure-Rust migration of `lib/lshrdi3.c`.
++
++use kernel::prelude::*;
++
++#[inline(always)]
++fn compose64(high:u32,low:u32)->i64{(((high as u64)<<32)|(low as u64))as i64}
++/// Exact upstream `__lshrdi3` semantics for compiler-runtime callers.
++#[export]
++pub extern "C" fn __lshrdi3(u:i64,b:isize)->i64{
++ if b==0{return u}
++ let lo=u as u32;let hi=(u>>32)as u32;let bm=32isize.wrapping_sub(b);
++ if bm<=0{compose64(0,hi.wrapping_shr((-bm)as u32))}else{
++  let carries=hi.wrapping_shl(bm as u32);compose64(hi.wrapping_shr(b as u32),lo.wrapping_shr(b as u32)|carries)
++ }
++}
++kernel::export_c_symbol!(__lshrdi3);
++
++#[kunit_tests(lshrdi3_rust)]
++mod tests {
++ use super::*;
++ #[test]
++ fn exact_edge_and_wrapping_semantics() {
++  for u in [0i64,1,-1,i64::MIN,0x123456789abcdef0] {
++   for b in 0isize..64 { assert_eq!(__lshrdi3(u,b),((u as u64).wrapping_shr(b as u32))as i64); }
++  }
++ }
++}
+--- a/lib/muldi3.c
++++ /dev/null
+@@ -1,60 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/*
+- */
+-
+-#include <linux/export.h>
+-#include <linux/libgcc.h>
+-
+-#define W_TYPE_SIZE 32
+-
+-#define __ll_B ((unsigned long) 1 << (W_TYPE_SIZE / 2))
+-#define __ll_lowpart(t) ((unsigned long) (t) & (__ll_B - 1))
+-#define __ll_highpart(t) ((unsigned long) (t) >> (W_TYPE_SIZE / 2))
+-
+-/* If we still don't have umul_ppmm, define it using plain C.  */
+-#if !defined(umul_ppmm)
+-#define umul_ppmm(w1, w0, u, v)						\
+-	do {								\
+-		unsigned long __x0, __x1, __x2, __x3;			\
+-		unsigned short __ul, __vl, __uh, __vh;			\
+-									\
+-		__ul = __ll_lowpart(u);					\
+-		__uh = __ll_highpart(u);				\
+-		__vl = __ll_lowpart(v);					\
+-		__vh = __ll_highpart(v);				\
+-									\
+-		__x0 = (unsigned long) __ul * __vl;			\
+-		__x1 = (unsigned long) __ul * __vh;			\
+-		__x2 = (unsigned long) __uh * __vl;			\
+-		__x3 = (unsigned long) __uh * __vh;			\
+-									\
+-		__x1 += __ll_highpart(__x0); /* this can't give carry */\
+-		__x1 += __x2; /* but this indeed can */			\
+-		if (__x1 < __x2) /* did we get it? */			\
+-		__x3 += __ll_B; /* yes, add it in the proper pos */	\
+-									\
+-		(w1) = __x3 + __ll_highpart(__x1);			\
+-		(w0) = __ll_lowpart(__x1) * __ll_B + __ll_lowpart(__x0);\
+-	} while (0)
+-#endif
+-
+-#if !defined(__umulsidi3)
+-#define __umulsidi3(u, v) ({				\
+-	DWunion __w;					\
+-	umul_ppmm(__w.s.high, __w.s.low, u, v);		\
+-	__w.ll;						\
+-	})
+-#endif
+-
+-long long notrace __muldi3(long long u, long long v)
+-{
+-	const DWunion uu = {.ll = u};
+-	const DWunion vv = {.ll = v};
+-	DWunion w = {.ll = __umulsidi3(uu.s.low, vv.s.low)};
+-
+-	w.s.high += ((unsigned long) uu.s.low * (unsigned long) vv.s.high
+-		+ (unsigned long) uu.s.high * (unsigned long) vv.s.low);
+-
+-	return w.ll;
+-}
+-EXPORT_SYMBOL(__muldi3);
+--- /dev/null
++++ b/lib/muldi3_rust.rs
+@@ -0,0 +1,20 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! Strict pure-Rust migration of `lib/muldi3.c`.
++
++use kernel::prelude::*;
++
++/// Exact upstream wrapping `__muldi3` semantics.
++#[export]
++pub extern "C" fn __muldi3(u:i64,v:i64)->i64{u.wrapping_mul(v)}
++kernel::export_c_symbol!(__muldi3);
++
++#[kunit_tests(muldi3_rust)]
++mod tests {
++ use super::*;
++ #[test]
++ fn exact_edge_and_wrapping_semantics() {
++  for (u,v) in [(0i64,0i64),(1,1),(-1,-1),(0x123456789abcdef,0x1122334455667788),(i64::MAX,3),(i64::MIN,3),(0xffffffff00000000u64 as i64,0xffffffffu64 as i64)] {
++   assert_eq!(__muldi3(u,v),u.wrapping_mul(v));
++  }
++ }
++}
+--- a/lib/cmpdi2.c
++++ /dev/null
+@@ -1,30 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/*
+- */
+-
+-#include <linux/export.h>
+-
+-#include <linux/libgcc.h>
+-
+-word_type notrace __cmpdi2(long long a, long long b)
+-{
+-	const DWunion au = {
+-		.ll = a
+-	};
+-	const DWunion bu = {
+-		.ll = b
+-	};
+-
+-	if (au.s.high < bu.s.high)
+-		return 0;
+-	else if (au.s.high > bu.s.high)
+-		return 2;
+-
+-	if ((unsigned int) au.s.low < (unsigned int) bu.s.low)
+-		return 0;
+-	else if ((unsigned int) au.s.low > (unsigned int) bu.s.low)
+-		return 2;
+-
+-	return 1;
+-}
+-EXPORT_SYMBOL(__cmpdi2);
+--- /dev/null
++++ b/lib/cmpdi2_rust.rs
+@@ -0,0 +1,18 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! Strict pure-Rust migration of `lib/cmpdi2.c`.
++
++use kernel::prelude::*;
++
++/// Exact upstream signed `__cmpdi2` comparison result.
++#[export]
++pub extern "C" fn __cmpdi2(a:i64,b:i64)->isize{if a<b{0}else if a>b{2}else{1}}
++kernel::export_c_symbol!(__cmpdi2);
++
++#[kunit_tests(cmpdi2_rust)]
++mod tests {
++ use super::*;
++ #[test]
++ fn exact_edge_and_wrapping_semantics() {
++  for (a,b,r) in [(0i64,0i64,1isize),(-1,0,0),(0,-1,2),(i64::MIN,i64::MAX,0),(i64::MAX,i64::MIN,2),(1,-1,2),(-1,1,0)] { assert_eq!(__cmpdi2(a,b),r); }
++ }
++}
+--- a/lib/ucmpdi2.c
++++ /dev/null
+@@ -1,23 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/*
+- */
+-
+-#include <linux/module.h>
+-#include <linux/libgcc.h>
+-
+-word_type notrace __ucmpdi2(unsigned long long a, unsigned long long b)
+-{
+-	const DWunion au = {.ll = a};
+-	const DWunion bu = {.ll = b};
+-
+-	if ((unsigned int) au.s.high < (unsigned int) bu.s.high)
+-		return 0;
+-	else if ((unsigned int) au.s.high > (unsigned int) bu.s.high)
+-		return 2;
+-	if ((unsigned int) au.s.low < (unsigned int) bu.s.low)
+-		return 0;
+-	else if ((unsigned int) au.s.low > (unsigned int) bu.s.low)
+-		return 2;
+-	return 1;
+-}
+-EXPORT_SYMBOL(__ucmpdi2);
+--- /dev/null
++++ b/lib/ucmpdi2_rust.rs
+@@ -0,0 +1,18 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! Strict pure-Rust migration of `lib/ucmpdi2.c`.
++
++use kernel::prelude::*;
++
++/// Exact upstream unsigned `__ucmpdi2` comparison result.
++#[export]
++pub extern "C" fn __ucmpdi2(x:u64,y:u64)->isize{if x<y{0}else if x>y{2}else{1}}
++kernel::export_c_symbol!(__ucmpdi2);
++
++#[kunit_tests(ucmpdi2_rust)]
++mod tests {
++ use super::*;
++ #[test]
++ fn exact_edge_and_wrapping_semantics() {
++  for (a,b,r) in [(0i64,0i64,1isize),(-1,0,2),(0,-1,0),(i64::MIN,i64::MAX,2),(i64::MAX,i64::MIN,0),(1,-1,0)] { assert_eq!(__ucmpdi2(a as u64,b as u64),r); }
++ }
++}
+--- a/rust/bindings/bindings_helper.h
++++ b/rust/bindings/bindings_helper.h
+@@ -242,3 +242,4 @@
+ #include <linux/radix-tree.h>
+ #include <linux/idr.h>
+ #include <linux/btree.h>
++#include <linux/libgcc.h>

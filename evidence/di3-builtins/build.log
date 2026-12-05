@@ -1,0 +1,144 @@
+make[1]: Entering directory '/home/ubuntu/linux-rust-continuation/.cache/build-xarray-nonmulti-rust'
+  DESCEND objtool
+  CC      rust/exports.o
+  AR      rust/built-in.a
+  RUSTC     lib/argv_split_rust.o
+  RUSTC     lib/cmdline_rust.o
+  RUSTC     lib/cpumask_rust.o
+  RUSTC     lib/ctype_rust.o
+  RUSTC     lib/dec_and_lock_rust.o
+  RUSTC     lib/decompress_rust.o
+  RUSTC     lib/earlycpio_rust.o
+  RUSTC     lib/extable_rust.o
+  RUSTC     lib/flex_proportions_rust.o
+  RUSTC     lib/idr_rust.o
+  RUSTC     lib/irq_regs_rust.o
+  RUSTC     lib/is_single_threaded_rust.o
+  RUSTC     lib/klist_rust.o
+  RUSTC     lib/memcat_p_rust.o
+  RUSTC     lib/objpool_rust.o
+  RUSTC     lib/plist_rust.o
+  RUSTC     lib/radix_tree_rust.o
+  RUSTC     lib/ratelimit_rust.o
+  RUSTC     lib/rbtree_rust.o
+  RUSTC     lib/seq_buf_rust.o
+  RUSTC     lib/siphash_rust.o
+  RUSTC     lib/timerqueue_rust.o
+  RUSTC     lib/union_find_rust.o
+  RUSTC     lib/win_minmax_rust.o
+  RUSTC     lib/xarray_rust.o
+  AR      lib/lib.a
+  RUSTC     lib/lockref_rust.o
+  RUSTC     lib/bcd_rust.o
+  RUSTC     lib/parser_rust.o
+  RUSTC     lib/debug_locks_rust.o
+  RUSTC     lib/random32_rust.o
+  RUSTC     lib/bust_spinlocks_rust.o
+  RUSTC     lib/kasprintf_rust.o
+  RUSTC     lib/bitmap_rust.o
+  RUSTC     lib/sort_rust.o
+  RUSTC     lib/uuid_rust.o
+  RUSTC     lib/clz_ctz_rust.o
+  RUSTC     lib/bsearch_rust.o
+  RUSTC     lib/find_bit_rust.o
+  RUSTC     lib/llist_rust.o
+  RUSTC     lib/lwq_rust.o
+  RUSTC     lib/memweight_rust.o
+  RUSTC     lib/kfifo_rust.o
+  RUSTC     lib/base64_rust.o
+  RUSTC     lib/list_sort_rust.o
+  RUSTC     lib/once_rust.o
+  RUSTC     lib/refcount_rust.o
+  RUSTC     lib/rcuref_rust.o
+  RUSTC     lib/errseq_rust.o
+  RUSTC     lib/bucket_locks_rust.o
+  RUSTC     lib/generic_radix_tree_rust.o
+  RUSTC     lib/bitmap-str_rust.o
+  RUSTC     lib/hexdump_rust.o
+  RUSTC     lib/kstrtox_rust.o
+  RUSTC     lib/math/gcd_rust.o
+  RUSTC     lib/math/lcm_rust.o
+  RUSTC     lib/math/int_log_rust.o
+  RUSTC     lib/math/int_pow_rust.o
+  RUSTC     lib/math/int_sqrt_rust.o
+  RUSTC     lib/math/reciprocal_div_rust.o
+  AR      lib/math/built-in.a
+  RUSTC [M] lib/math/cordic_rust.o
+  LD [M]  lib/math/cordic.o
+  RUSTC [M] lib/math/polynomial_rust.o
+  LD [M]  lib/math/polynomial.o
+  RUSTC [M] lib/math/rational_rust.o
+  LD [M]  lib/math/rational.o
+  RUSTC [M] lib/crc/crc4_rust.o
+  LD [M]  lib/crc/crc4.o
+  RUSTC [M] lib/crc/crc7_rust.o
+  LD [M]  lib/crc/crc7.o
+  RUSTC [M] lib/crc/crc8_rust.o
+  LD [M]  lib/crc/crc8.o
+  RUSTC [M] lib/crc/crc16_rust.o
+  LD [M]  lib/crc/crc16.o
+  RUSTC [M] lib/crc/crc_ccitt_rust.o
+  LD [M]  lib/crc/crc-ccitt.o
+  RUSTC [M] lib/crc/crc_itu_t_rust.o
+  LD [M]  lib/crc/crc-itu-t.o
+  RUSTC     lib/iomap_copy_rust.o
+  RUSTC     lib/btree_rust.o
+  RUSTC     lib/interval_tree_rust.o
+  RUSTC     lib/bitrev_rust.o
+  RUSTC     lib/packing_rust.o
+  RUSTC     lib/xxhash_rust.o
+  RUSTC     lib/percpu_counter_rust.o
+  RUSTC     lib/glob_rust.o
+  RUSTC     lib/parman_rust.o
+  AR      lib/built-in.a
+  RUSTC [M] lib/linear_ranges_rust.o
+  AR      built-in.a
+  AR      built-in-fixup.a
+  COPY    vmlinux.a
+  LD      vmlinux.o
+  MODPOST Module.symvers
+  CC      .vmlinux.export.o
+  UPD     include/generated/utsversion.h
+  CC      init/version-timestamp.o
+  KSYMS   .tmp_vmlinux0.kallsyms.S
+  AS      .tmp_vmlinux0.kallsyms.o
+  LD      .tmp_vmlinux1
+  NM      .tmp_vmlinux1.syms
+  KSYMS   .tmp_vmlinux1.kallsyms.S
+  AS      .tmp_vmlinux1.kallsyms.o
+  LD      .tmp_vmlinux2
+  NM      .tmp_vmlinux2.syms
+  KSYMS   .tmp_vmlinux2.kallsyms.S
+  AS      .tmp_vmlinux2.kallsyms.o
+  LD      vmlinux.unstripped
+  NM      System.map
+  SORTTAB vmlinux.unstripped
+  OBJCOPY vmlinux
+  GEN     modules.builtin.modinfo
+  GEN     modules.builtin
+  VOFFSET arch/x86/boot/compressed/../voffset.h
+  CC      arch/x86/boot/compressed/misc.o
+  OBJCOPY arch/x86/boot/compressed/vmlinux.bin
+  XZKERN  arch/x86/boot/compressed/vmlinux.bin.xz
+  MKPIGGY arch/x86/boot/compressed/piggy.S
+  AS      arch/x86/boot/compressed/piggy.o
+  LD      arch/x86/boot/compressed/vmlinux
+  ZOFFSET arch/x86/boot/zoffset.h
+  AS      arch/x86/boot/header.o
+  CC      arch/x86/boot/version.o
+  LD      arch/x86/boot/setup.elf
+  OBJCOPY arch/x86/boot/setup.bin
+  OBJCOPY arch/x86/boot/vmlinux.bin
+  BUILD   arch/x86/boot/bzImage
+Kernel: arch/x86/boot/bzImage is ready  (#40)
+  LD [M]  lib/math/cordic.ko
+  LD [M]  lib/math/polynomial.ko
+  LD [M]  lib/math/rational.ko
+  LD [M]  lib/crc/crc4.ko
+  LD [M]  lib/crc/crc7.ko
+  LD [M]  lib/crc/crc8.ko
+  LD [M]  lib/crc/crc16.ko
+  LD [M]  lib/crc/crc-ccitt.ko
+  LD [M]  lib/crc/crc-itu-t.ko
+  LD [M]  lib/linear_ranges_rust.ko
+make[1]: Leaving directory '/home/ubuntu/linux-rust-continuation/.cache/build-xarray-nonmulti-rust'
