@@ -459,3 +459,7 @@ The already verified `lib/llist.c` migration was corrected after audit showed th
 ## 2026-12-06 — Wave 4: OID registry
 
 - Migrated `lib/oid_registry.c` to pure Rust as verified file 129. All 106 OID encodings match the real `build_OID_registry` output byte-for-byte; the compile-time index/search table, reverse binary search and Rust `sprint_oid` formatter replace the generated C data and `snprintf` use. Warning-free x86_64 build #97; filtered QEMU/KUnit `rust_oid_registry` 3/3 with `INITRAMFS_TESTS_COMPLETE` and no Oops. Exact three GPL exports; byte-identical source; patch 0118 reconstructs exactly; C file deleted. `CONFIG_OID_REGISTRY` is unset in the minimal config, so the gate used a forced builtin link; 32-bit/non-x86 and X.509 consumer stress are not claimed.
+
+## 2026-12-06 — Wave 5: scatterlist split
+
+- Migrated `lib/sg_split.c` to pure Rust as verified file 130. Warning-free x86_64 build #99; filtered QEMU/KUnit `sg_split` passes the two-entry skip/split vector with `INITRAMFS_TESTS_COMPLETE` and no Oops. Exact non-GPL export; byte-identical source; patch 0119 reconstructs exactly; C file deleted. The port uses `bindings::scatterlist` and `__kmalloc_noprof` plus explicit zeroing because `kzalloc` is a static inline with no symbol/binding. `CONFIG_SG_SPLIT` is unset in the minimal config, so the gate used a forced builtin link; mapped-input, 32-bit/non-x86 and consumer stress are not claimed.
