@@ -7,6 +7,17 @@
 //! - `mul_u64_add_u64_div_u64` preserves the native-128-bit and 32-bit-chunk paths,
 //!   loop-count optimisation, quotient estimate, overflow handling, zero-divisor
 //!   exception behavior, and `!0u64` overflow result.
+//!
+//! Limitations (no Rust equivalent; not faked):
+//! - Upstream C uses `__weak` for `__div64_32` and `#ifndef` guards around several
+//!   symbols to allow arch/header overrides. Rust has no weak-symbol or preprocessor
+//!   override mechanism. This file emits the generic 32-bit implementations only;
+//!   arch-override fidelity is not preserved. An architecture that provides its own
+//!   `__div64_32`/`div64_*`/`iter_div_u64_rem`/`mul_u64_add_u64_div_u64` would
+//!   conflict at link time.
+//! - Upstream zero-divisor faults are hardware runtime exceptions (e.g. `~0UL / 0` in C).
+//!   Rust integer division by zero panics/aborts instead; the fault is preserved but the
+//!   trap mechanism differs.
 
 use kernel::ffi::c_ulong;
 #[cfg(not(CONFIG_64BIT))]
@@ -14,16 +25,26 @@ use kernel::ffi::c_int;
 use kernel::prelude::*;
 
 #[cfg(not(CONFIG_64BIT))]
+fn do_div64_32(n: &mut u64, base: u32) -> u32 {
+    // SAFETY: `n` is a valid, aligned, writable reference to a `u64`.
+    // This calls the same `__div64_32` helper declared in this file, matching the
+    // upstream 32-bit `div_u64_rem`/`div_u64` pattern: remainder is returned and the
+    // quotient is left in `*n`.
+    unsafe { __div64_32(n as *mut u64, base) }
+}
+
+#[cfg(not(CONFIG_64BIT))]
 fn div_u64_rem_u32(dividend: u64, divisor: u32, remainder: &mut u32) -> u64 {
-    let d = divisor as u64;
-    // SAFETY: no unsafe operations.
-    *remainder = (dividend % d) as u32;
-    dividend / d
+    let mut n = dividend;
+    *remainder = do_div64_32(&mut n, divisor);
+    n
 }
 
 #[cfg(not(CONFIG_64BIT))]
 fn div_u64_u32(dividend: u64, divisor: u32) -> u64 {
-    dividend / (divisor as u64)
+    let mut n = dividend;
+    let _ = do_div64_32(&mut n, divisor);
+    n
 }
 
 #[cfg(not(CONFIG_64BIT))]
@@ -104,21 +125,28 @@ fn div64_u64_impl(dividend: u64, divisor: u64) -> u64 {
 #[cfg(not(CONFIG_64BIT))]
 #[export]
 pub unsafe extern "C" fn __div64_32(n: *mut u64, base: u32) -> u32 {
+    // NOTE: Upstream C declares __div64_32 as `__weak` to allow arch-specific
+    // assembly overrides (e.g. arch/powerpc/lib/div64.S). Rust has no weak-symbol
+    // mechanism and no preprocessor `#ifndef __div64_32` guard. This emits a strong
+    // symbol for the generic 32-bit build only; arch-override fidelity is not
+    // preserved.
+    //
     // SAFETY: The caller provides a valid pointer to a `u64` dividend, which this
     // function reads and updates with the quotient, matching the C ABI contract.
-    let rem0 = unsafe { *n };
-    let b0 = base as u64;
-    let mut rem = rem0;
-    let mut b = b0;
+    let mut rem = unsafe { *n };
+    let mut b = base as u64;
     let mut d: u64 = 1;
     let high = (rem >> 32) as u32;
 
     /* Reduce the thing a bit first */
     let mut res: u64 = 0;
-    if (high as u64) >= b0 {
-        let high_div = (high as u64) / b0;
-        res = high_div << 32;
-        rem = rem.wrapping_sub(high_div.wrapping_mul(b0) << 32);
+    if high >= base {
+        // 32-bit division only (no u64 `/`/`%` libcall on 32-bit targets).
+        // If `base == 0`, this faults (Rust panic/abort), preserving upstream
+        // zero-divisor fault behavior; the trap mechanism differs from C's hw trap.
+        let high_div = high / base;
+        res = (high_div as u64) << 32;
+        rem = rem.wrapping_sub(((high_div.wrapping_mul(base)) as u64) << 32);
     }
 
     while (b as i64) > 0 && b < rem {
@@ -150,6 +178,8 @@ kernel::export_c_symbol!(__div64_32);
 #[cfg(not(CONFIG_64BIT))]
 #[export]
 pub unsafe extern "C" fn div_s64_rem(dividend: i64, divisor: i32, remainder: *mut i32) -> i64 {
+    // NOTE: Upstream C guards this with `#ifndef div_s64_rem`; Rust cannot check C
+    // preprocessor macros. Generic 32-bit build only.
     let mut rem_u32: u32 = 0;
     let quotient: u64;
 
@@ -198,6 +228,8 @@ kernel::export_c_symbol!(div_s64_rem);
 #[cfg(not(CONFIG_64BIT))]
 #[export]
 pub unsafe extern "C" fn div64_u64_rem(dividend: u64, divisor: u64, remainder: *mut u64) -> u64 {
+    // NOTE: Upstream C guards this with `#ifndef div64_u64_rem`; Rust cannot check C
+    // preprocessor macros. Generic 32-bit build only.
     let mut rem: u64 = 0;
     let quot = div64_u64_rem_impl(dividend, divisor, &mut rem);
     // SAFETY: The caller provides a valid writable `u64` pointer for the remainder.
@@ -223,6 +255,8 @@ kernel::export_c_symbol!(div64_u64_rem);
 #[cfg(not(CONFIG_64BIT))]
 #[export]
 pub unsafe extern "C" fn div64_u64(dividend: u64, divisor: u64) -> u64 {
+    // NOTE: Upstream C guards this with `#ifndef div64_u64`; Rust cannot check C
+    // preprocessor macros. Generic 32-bit build only.
     div64_u64_impl(dividend, divisor)
 }
 #[cfg(not(CONFIG_64BIT))]
@@ -231,6 +265,8 @@ kernel::export_c_symbol!(div64_u64);
 #[cfg(not(CONFIG_64BIT))]
 #[export]
 pub unsafe extern "C" fn div64_s64_rem(dividend: i64, divisor: i64, remainder: *mut i64) -> i64 {
+    // NOTE: Upstream C guards this with `#ifndef div64_s64_rem`; Rust cannot check C
+    // preprocessor macros. Generic 32-bit build only.
     let mut rem_u64: u64 = 0;
     let quot = div64_u64_rem_impl(
         abs_i64_to_u64(dividend),
@@ -252,6 +288,8 @@ kernel::export_c_symbol!(div64_s64_rem);
 #[cfg(not(CONFIG_64BIT))]
 #[export]
 pub unsafe extern "C" fn div64_s64(dividend: i64, divisor: i64) -> i64 {
+    // NOTE: Upstream C guards this with `#ifndef div64_s64`; Rust cannot check C
+    // preprocessor macros. Generic 32-bit build only.
     let quot = div64_u64_impl(abs_i64_to_u64(dividend), abs_i64_to_u64(divisor));
     let t = (dividend ^ divisor) >> 63;
     ((quot as i64) ^ t).wrapping_sub(t)
@@ -266,6 +304,8 @@ kernel::export_c_symbol!(div64_s64);
 /// Divide a u64 by a u32, returning the quotient and storing the remainder.
 #[export]
 pub unsafe extern "C" fn iter_div_u64_rem(dividend: u64, divisor: u32, remainder: *mut u64) -> u32 {
+    // NOTE: Upstream C guards this with `#ifndef iter_div_u64_rem`; Rust cannot check C
+    // preprocessor macros. Generic build only.
     let mut dividend = dividend;
     let mut ret: u32 = 0;
     let d = divisor as u64;
@@ -356,13 +396,16 @@ fn div64_u64_local(dividend: u64, divisor: u64) -> u64 {
     if divisor == 0 {
         let zero: c_ulong = 0;
         let zero = core::hint::black_box(zero);
-        // Intentional divide-by-zero to preserve upstream runtime exception behavior.
+        // Intentional divide-by-zero to preserve upstream fault behavior.
+        // NOTE: C triggers a hardware runtime exception via `~0UL / 0`; Rust performs
+        // an integer division by zero, which panics/aborts. The trap mechanism differs,
+        // but invalid-input faulting is preserved. The following return is unreachable.
         let _trap = (!0 as c_ulong) / zero;
         return !0u64;
     }
     #[cfg(not(CONFIG_64BIT))]
     {
-        return div64_u64_impl(dividend, divisor);
+        div64_u64_impl(dividend, divisor)
     }
     #[cfg(CONFIG_64BIT)]
     {
@@ -373,6 +416,8 @@ fn div64_u64_local(dividend: u64, divisor: u64) -> u64 {
 /// Multiply `a * b + c` and divide by `d`, saturating to `!0` on overflow.
 #[no_mangle]
 pub unsafe extern "C" fn mul_u64_add_u64_div_u64(a: u64, b: u64, c: u64, d: u64) -> u64 {
+    // NOTE: Upstream C guards this with `#ifndef mul_u64_add_u64_div_u64`; Rust cannot
+    // check C preprocessor macros. Generic build only.
     let mut n_lo: u64 = 0;
     let mut n_hi = mul_u64_u64_add_u64(&mut n_lo, a, b, c);
 
@@ -385,7 +430,11 @@ pub unsafe extern "C" fn mul_u64_add_u64_div_u64(a: u64, b: u64, c: u64, d: u64)
         if d == 0 {
             let zero: c_ulong = 0;
             let zero = core::hint::black_box(zero);
-            // Intentional divide-by-zero to preserve upstream runtime exception behavior.
+            // Intentional divide-by-zero to preserve upstream fault behavior.
+            // NOTE: C triggers a hardware runtime exception via `~0UL / 0`; Rust
+            // performs an integer division by zero, which panics/aborts. The trap
+            // mechanism differs, but invalid-input faulting is preserved. The
+            // following return is unreachable.
             let _trap = (!0 as c_ulong) / zero;
             return !0u64;
         }

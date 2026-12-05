@@ -421,3 +421,8 @@ The already verified `lib/llist.c` migration was corrected after audit showed th
 ## 2026-12-06 — int_log/int_pow KUnit and memregion
 
 - Migrated the `int_log` and `int_pow` KUnit suites and `lib/memregion.c` to pure Rust as verified files 108-110. Warning-free build, QEMU/KUnit at SMP=2 (`math_int_log` 2/2, `math_int_pow` 1/1, `memregion_rust` 1/1), plain `memregion_alloc`/`memregion_free` ksymtab exports, byte identity, and zero-byte reconstruction. The memregion static IDA is initialized as the exact `DEFINE_IDA` equivalent (`XA_FLAGS_ALLOC | XA_FLAGS_LOCK_IRQ`). 32-bit, native memregion consumers, the Kconfig MEMREGION path, and performance validation are not claimed.
+
+## 2026-12-06 — Audit revisions and crypto primitives
+
+- Revised `min_heap` to use unaligned word accesses in all swap paths (Tinsel audit MAJOR: misaligned-base UB) and revised `div64` so the 32-bit helpers route through `__div64_32`; weak-symbol/override and trap differences are documented limitations. Both were rebuilt and re-ran their KUnit suites cleanly.
+- Migrated `lib/crypto/nh.c` and `lib/crypto/chacha-block-generic.c` to pure Rust as verified files 111-112. Warning-free build; QEMU/KUnit at SMP=2 (`nh_rust` 5/5, `chacha_block_generic_rust` 4/4) after correcting test vectors against independent references; exact `nh` GPL and ChaCha plain exports; byte identity and zero-byte reconstruction. NH arch acceleration, crypto API consumers, 32-bit/non-x86, and performance validation are not claimed.

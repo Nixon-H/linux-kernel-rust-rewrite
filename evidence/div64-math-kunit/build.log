@@ -1,11 +1,12 @@
 make[1]: Entering directory '/home/ubuntu/zcode-batch1-build'
   DESCEND objtool
+  RUSTC     lib/min_heap_rust.o
   RUSTC     lib/math/div64_rust.o
-  RUSTC     lib/math/tests/gcd_kunit_rust.o
-  RUSTC     lib/math/tests/int_sqrt_kunit_rust.o
-  AR      lib/math/tests/built-in.a
+  RUSTC     lib/crypto/chacha-block-generic_rust.o
   AR      lib/math/built-in.a
+  AR      lib/crypto/built-in.a
   AR      lib/built-in.a
+  AR      lib/lib.a
   AR      built-in.a
   AR      built-in-fixup.a
   COPY    vmlinux.a
@@ -43,6 +44,6 @@ make[1]: Entering directory '/home/ubuntu/zcode-batch1-build'
   LD      arch/x86/boot/setup.elf
   OBJCOPY arch/x86/boot/setup.bin
   BUILD   arch/x86/boot/bzImage
-Kernel: arch/x86/boot/bzImage is ready  (#69)
+Kernel: arch/x86/boot/bzImage is ready  (#73)
 make[1]: Leaving directory '/home/ubuntu/zcode-batch1-build'
 BUILD_EXIT=0

@@ -6,7 +6,7 @@ Press Ctrl-B to configure iPXE (PCI 00:03.0)...
 
 
 Booting from ROM...
-c[?7l[2JLinux version 7.3.7 (ubuntu@devin-box) (ClangBuiltLinux clang version 23.1.7 (https://github.com/llvm/llvm-project.git 6532c21545b74e8dbc62183785d397da73e2442e), ClangBuiltLinux LLD 23.1.7 (https://github.com/llvm/llvm-project.git 6532c21545b74e8dbc62183785d397da73e2442e)) #69 SMP PREEMPT Sat Dec  5 19:44:46 UTC 2026
+c[?7l[2JLinux version 7.3.7 (ubuntu@devin-box) (ClangBuiltLinux clang version 23.1.7 (https://github.com/llvm/llvm-project.git 6532c21545b74e8dbc62183785d397da73e2442e), ClangBuiltLinux LLD 23.1.7 (https://github.com/llvm/llvm-project.git 6532c21545b74e8dbc62183785d397da73e2442e)) #73 SMP PREEMPT Sat Dec  5 20:19:46 UTC 2026
 Command line: console=ttyS0 panic=-1 kunit.enable=1
 BIOS-provided physical RAM map:
 BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff]  System RAM
@@ -87,7 +87,7 @@ APIC: Switch to symmetric I/O mode setup
 tsc: Unable to calibrate against PIT
 tsc: No reference (HPET/PMTIMER) available
 tsc: Marking TSC unstable due to could not calculate TSC khz
-Calibrating delay loop... 6148.09 BogoMIPS (lpj=12296192)
+Calibrating delay loop... 6197.24 BogoMIPS (lpj=12394496)
 Last level iTLB entries: 4KB 0, 2MB 0, 4MB 0
 Last level dTLB entries: 4KB 0, 2MB 0, 4MB 0, 1GB 0
 mitigations: Enabled attack vectors: SMT mitigations: off
@@ -135,8 +135,8 @@ rcu: Hierarchical SRCU implementation.
 rcu: 	Max phase no-delay instances is 1000.
 smp: Bringing up secondary CPUs ...
 smp: Brought up 1 node, 1 CPU
-smpboot: Total of 1 processors activated (6148.09 BogoMIPS)
-Memory: 759856K/785912K available (2656K kernel code, 758K rwdata, 1572K rodata, 784K init, 232K bss, 23784K reserved, 0K cma-reserved)
+smpboot: Total of 1 processors activated (6197.24 BogoMIPS)
+Memory: 759848K/785912K available (2666K kernel code, 761K rwdata, 1580K rodata, 788K init, 232K bss, 23792K reserved, 0K cma-reserved)
 kprobes: kprobe jump-optimization is enabled. All kprobes are optimized if possible.
 clocksource: Switched to clocksource refined-jiffies
 platform rtc_cmos: registered fallback platform RTC device
@@ -149,8 +149,8 @@ IDA: 147403 of 147403 tests passed
 test_bitmap: loaded.
 test_bitmap: parselist('0-2047:128/256'):	0
 test_bitmap: scnprintf("%*pbl", '0-32767'):	0
-test_bitmap: test_bitmap_read_perf:		4000250
-test_bitmap: test_bitmap_write_perf:		0
+test_bitmap: test_bitmap_read_perf:		0
+test_bitmap: test_bitmap_write_perf:		4000250
 test_bitmap: all 391544 tests passed
 test_parman: Priority array check successful
 Serial: 8250/16550 driver, 4 ports, IRQ sharing disabled
@@ -161,7 +161,7 @@ intel_pstate: CPU model not supported
 IPI shorthand broadcast: enabled
 input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input0
 KTAP version 1
-1..89
+1..92
     KTAP version 1
     # Subtest: rust_kernel_fmt
     # speed: normal
@@ -537,7 +537,7 @@ ok 24 rcuref_rust
     # invalid_error_codes_warn_and_leave_value_unchanged.speed: normal
     ok 8 invalid_error_codes_warn_and_leave_value_unchanged
 input: ImExPS/2 Generic Explorer Mouse as /devices/platform/i8042/serio1/input/input2
-    # concurrent_set_and_advance_smoke_test_reports_only_valid_errors: Test should be marked slow (runtime: 2.572160750s)
+    # concurrent_set_and_advance_smoke_test_reports_only_valid_errors: Test should be marked slow (runtime: 2.560160000s)
     # concurrent_set_and_advance_smoke_test_reports_only_valid_errors.speed: normal
     ok 9 concurrent_set_and_advance_smoke_test_reports_only_valid_errors
 # errseq_rust: pass:9 fail:0 skip:0 total:9
@@ -644,7 +644,7 @@ ok 30 kstrtox_rust
     # Subtest: div64_rust
     # speed: normal
     1..5
-    # test_iter_div_u64_rem: Test should be marked slow (runtime: 3.672229500s)
+    # test_iter_div_u64_rem: Test should be marked slow (runtime: 3.816238500s)
     # test_iter_div_u64_rem.speed: normal
     ok 1 test_iter_div_u64_rem
     # test_mul_u64_add_u64_div_u64.speed: normal
@@ -742,56 +742,23 @@ ok 37 reciprocal_div_rust
     ok 1 gcd_test
 ok 38 math_gcd
     KTAP version 1
-    # Subtest: math-int_log
-    # module: int_log_kunit
+    # Subtest: math_int_log
+    # speed: normal
     1..2
-        KTAP version 1
-        # Subtest: intlog2_test
-        ok 1 Log base 2 of 0
-        ok 2 Log base 2 of 1
-        ok 3 Log base 2 of 2
-        ok 4 Log base 2 of 3
-        ok 5 Log base 2 of 4
-        ok 6 Log base 2 of 8
-        ok 7 Log base 2 of 16
-        ok 8 Log base 2 of 32
-        ok 9 Log base 2 of MAX
-    # intlog2_test: pass:9 fail:0 skip:0 total:9
+    # intlog2_test.speed: normal
     ok 1 intlog2_test
-        KTAP version 1
-        # Subtest: intlog10_test
-        ok 1 Log base 10 of 0
-        ok 2 Log base 10 of 1
-        ok 3 Log base 10 of 6
-        ok 4 Log base 10 of 10
-        ok 5 Log base 10 of 100
-        ok 6 Log base 10 of 1000
-        ok 7 Log base 10 of 10000
-        ok 8 Log base 10 of MAX
-    # intlog10_test: pass:8 fail:0 skip:0 total:8
+    # intlog10_test.speed: normal
     ok 2 intlog10_test
-# math-int_log: pass:2 fail:0 skip:0 total:2
-# Totals: pass:17 fail:0 skip:0 total:17
-ok 39 math-int_log
+# math_int_log: pass:2 fail:0 skip:0 total:2
+# Totals: pass:2 fail:0 skip:0 total:2
+ok 39 math_int_log
     KTAP version 1
-    # Subtest: math-int_pow
-    # module: int_pow_kunit
+    # Subtest: math_int_pow
+    # speed: normal
     1..1
-        KTAP version 1
-        # Subtest: int_pow_test
-        ok 1 Power of zero
-        ok 2 Power of one
-        ok 3 Base zero
-        ok 4 Base one
-        ok 5 Two squared
-        ok 6 Two cubed
-        ok 7 Five raised to the fifth power
-        ok 8 Max base
-        ok 9 Large result
-    # int_pow_test: pass:9 fail:0 skip:0 total:9
+    # int_pow_test.speed: normal
     ok 1 int_pow_test
-# Totals: pass:9 fail:0 skip:0 total:9
-ok 40 math-int_pow
+ok 40 math_int_pow
     KTAP version 1
     # Subtest: math_int_sqrt
     # speed: normal
@@ -799,6 +766,38 @@ ok 40 math-int_pow
     # int_sqrt_test.speed: normal
     ok 1 int_sqrt_test
 ok 41 math_int_sqrt
+    KTAP version 1
+    # Subtest: chacha_block_generic_rust
+    # speed: normal
+    1..4
+    # test_rfc8439_chacha20_block_counter1.speed: normal
+    ok 1 test_rfc8439_chacha20_block_counter1
+    # test_zero_key_zero_nonce_block.speed: normal
+    ok 2 test_zero_key_zero_nonce_block
+    # test_round_count_differences.speed: normal
+    ok 3 test_round_count_differences
+    # test_hchacha20_vector.speed: normal
+    ok 4 test_hchacha20_vector
+# chacha_block_generic_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 42 chacha_block_generic_rust
+    KTAP version 1
+    # Subtest: nh_rust
+    # speed: normal
+    1..5
+    # test_zero_vector.speed: normal
+    ok 1 test_zero_vector
+    # test_all_ff_message_zero_key.speed: normal
+    ok 2 test_all_ff_message_zero_key
+    # test_simple_nonzero.speed: normal
+    ok 3 test_simple_nonzero
+    # test_reference_lengths_and_keys.speed: normal
+    ok 4 test_reference_lengths_and_keys
+    # test_reference_wrapping_values.speed: normal
+    ok 5 test_reference_wrapping_values
+# nh_rust: pass:5 fail:0 skip:0 total:5
+# Totals: pass:5 fail:0 skip:0 total:5
+ok 43 nh_rust
     KTAP version 1
     # Subtest: cmdline
     # module: cmdline_kunit
@@ -814,7 +813,7 @@ ok 41 math_int_sqrt
     ok 9 cmdline_test_memparse
 # cmdline: pass:9 fail:0 skip:0 total:9
 # Totals: pass:9 fail:0 skip:0 total:9
-ok 42 cmdline
+ok 44 cmdline
     KTAP version 1
     # Subtest: cpumask
     # module: cpumask_kunit
@@ -827,7 +826,7 @@ ok 42 cmdline
     ok 6 test_cpumask_iterators_builtin
 # cpumask: pass:6 fail:0 skip:0 total:6
 # Totals: pass:6 fail:0 skip:0 total:6
-ok 43 cpumask
+ok 45 cpumask
     KTAP version 1
     # Subtest: glob
     # module: glob_kunit
@@ -901,7 +900,7 @@ ok 43 cpumask
     # glob_test_match: pass:64 fail:0 skip:0 total:64
     ok 1 glob_test_match
 # Totals: pass:64 fail:0 skip:0 total:64
-ok 44 glob
+ok 46 glob
     KTAP version 1
     # Subtest: kfifo
     # module: kfifo_kunit
@@ -918,13 +917,13 @@ ok 44 glob
     ok 10 kfifo_test_peek_should_not_remove_elements
 # kfifo: pass:10 fail:0 skip:0 total:10
 # Totals: pass:10 fail:0 skip:0 total:10
-ok 45 kfifo
+ok 47 kfifo
     KTAP version 1
     # Subtest: list_sort
     # module: test_list_sort
     1..1
     ok 1 list_sort_test
-ok 46 list_sort
+ok 48 list_sort
     KTAP version 1
     # Subtest: prandom
     # module: random32_kunit
@@ -933,7 +932,7 @@ ok 46 list_sort
     ok 2 test_prandom_taus113
 # prandom: pass:2 fail:0 skip:0 total:2
 # Totals: pass:2 fail:0 skip:0 total:2
-ok 47 prandom
+ok 49 prandom
     KTAP version 1
     # Subtest: printf
     # module: printf_kunit
@@ -969,7 +968,7 @@ ok 47 prandom
     # printf: ran 480 tests
 # printf: pass:28 fail:0 skip:0 total:28
 # Totals: pass:28 fail:0 skip:0 total:28
-ok 48 printf
+ok 50 printf
     KTAP version 1
     # Subtest: seq_buf
     # module: seq_buf_kunit
@@ -999,13 +998,13 @@ printk: legacy console [sbufcap-1] disabled
     ok 13 seq_buf_do_printk_test
 # seq_buf: pass:13 fail:0 skip:0 total:13
 # Totals: pass:13 fail:0 skip:0 total:13
-ok 49 seq_buf
+ok 51 seq_buf
     KTAP version 1
     # Subtest: lib_sort
     # module: test_sort
     1..1
     ok 1 test_sort
-ok 50 lib_sort
+ok 52 lib_sort
     KTAP version 1
     # Subtest: usercopy
     # module: usercopy_kunit
@@ -1016,7 +1015,7 @@ ok 50 lib_sort
     ok 4 usercopy_test_copy_struct_from_user
 # usercopy: pass:4 fail:0 skip:0 total:4
 # Totals: pass:4 fail:0 skip:0 total:4
-ok 51 usercopy
+ok 53 usercopy
     KTAP version 1
     # Subtest: uuid
     # module: uuid_kunit
@@ -1031,7 +1030,7 @@ ok 51 usercopy
     ok 8 uuid_test_generate_random_guid
 # uuid: pass:8 fail:0 skip:0 total:8
 # Totals: pass:8 fail:0 skip:0 total:8
-ok 52 uuid
+ok 54 uuid
     KTAP version 1
     # Subtest: iomap_copy_rust
     # speed: normal
@@ -1044,7 +1043,7 @@ ok 52 uuid
     ok 3 zero_count_performs_no_accesses
 # iomap_copy_rust: pass:3 fail:0 skip:0 total:3
 # Totals: pass:3 fail:0 skip:0 total:3
-ok 53 iomap_copy_rust
+ok 55 iomap_copy_rust
     KTAP version 1
     # Subtest: btree_rust
     # speed: normal
@@ -1057,7 +1056,7 @@ ok 53 iomap_copy_rust
     ok 3 btree_geo_layout_exact
 # btree_rust: pass:3 fail:0 skip:0 total:3
 # Totals: pass:3 fail:0 skip:0 total:3
-ok 54 btree_rust
+ok 56 btree_rust
     KTAP version 1
     # Subtest: interval_tree_rust
     # speed: normal
@@ -1070,7 +1069,7 @@ ok 54 btree_rust
     ok 3 duplicate_intervals_and_deep_rebalance
 # interval_tree_rust: pass:3 fail:0 skip:0 total:3
 # Totals: pass:3 fail:0 skip:0 total:3
-ok 55 interval_tree_rust
+ok 57 interval_tree_rust
     KTAP version 1
     # Subtest: bitrev_rust
     # speed: normal
@@ -1083,7 +1082,7 @@ ok 55 interval_tree_rust
     ok 3 table_has_no_duplicate_entries
 # bitrev_rust: pass:3 fail:0 skip:0 total:3
 # Totals: pass:3 fail:0 skip:0 total:3
-ok 56 bitrev_rust
+ok 58 bitrev_rust
     KTAP version 1
     # Subtest: packing_rust
     # speed: normal
@@ -1100,7 +1099,7 @@ ok 56 bitrev_rust
     ok 5 pack_and_unpack_fields_round_trip_u8_and_u16
 # packing_rust: pass:5 fail:0 skip:0 total:5
 # Totals: pass:5 fail:0 skip:0 total:5
-ok 57 packing_rust
+ok 59 packing_rust
     KTAP version 1
     # Subtest: packing
     # module: packing_test
@@ -1185,7 +1184,7 @@ ok 57 packing_rust
     ok 4 packing_test_unpack_fields
 # packing: pass:4 fail:0 skip:0 total:4
 # Totals: pass:70 fail:0 skip:0 total:70
-ok 58 packing
+ok 60 packing
     KTAP version 1
     # Subtest: xxhash_rust
     # speed: normal
@@ -1198,7 +1197,7 @@ ok 58 packing
     ok 3 update_null_is_einval_and_unaligned_input_is_exact
 # xxhash_rust: pass:3 fail:0 skip:0 total:3
 # Totals: pass:3 fail:0 skip:0 total:3
-ok 59 xxhash_rust
+ok 61 xxhash_rust
     KTAP version 1
     # Subtest: percpu_counter_rust
     # speed: normal
@@ -1223,7 +1222,7 @@ ok 59 xxhash_rust
     ok 9 init_many_shares_one_allocation_and_destroy_nulls
 # percpu_counter_rust: pass:9 fail:0 skip:0 total:9
 # Totals: pass:9 fail:0 skip:0 total:9
-ok 60 percpu_counter_rust
+ok 62 percpu_counter_rust
     KTAP version 1
     # Subtest: glob_rust
     # speed: normal
@@ -1238,7 +1237,14 @@ ok 60 percpu_counter_rust
     ok 4 length_bounded_strings_stop_at_len_but_nul_still_terminates
 # glob_rust: pass:4 fail:0 skip:0 total:4
 # Totals: pass:4 fail:0 skip:0 total:4
-ok 61 glob_rust
+ok 63 glob_rust
+    KTAP version 1
+    # Subtest: memregion_rust
+    # speed: normal
+    1..1
+    # test_alloc_free_reuse.speed: normal
+    ok 1 test_alloc_free_reuse
+ok 64 memregion_rust
     KTAP version 1
     # Subtest: ucs2_string_rust
     # speed: normal
@@ -1257,18 +1263,16 @@ ok 61 glob_rust
     ok 6 utf8_conversion_matches_independent_reference
 # ucs2_string_rust: pass:6 fail:0 skip:0 total:6
 # Totals: pass:6 fail:0 skip:0 total:6
-ok 62 ucs2_string_rust
+ok 65 ucs2_string_rust
     KTAP version 1
     # Subtest: parman_rust
     # speed: normal
     1..1
     # parman_basic_exact.speed: normal
     ok 1 parman_basic_exact
-ok 63 parman_rust
+ok 66 parman_rust
     KTAP version 1
     # Subtest: argv_split_rust
-INITRAMFS_ALIVE
-Linux (none) 7.3.7 #69 SMP PREEMPT Sat Dec  5 19:44:46 UTC 2026 x86_64 GNU/Linux
     # speed: normal
     1..3
     # splits_whitespace_and_preserves_source.speed: normal
@@ -1279,7 +1283,7 @@ Linux (none) 7.3.7 #69 SMP PREEMPT Sat Dec  5 19:44:46 UTC 2026 x86_64 GNU/Linux
     ok 3 null_argcp_is_accepted_and_hidden_layout_is_preserved
 # argv_split_rust: pass:3 fail:0 skip:0 total:3
 # Totals: pass:3 fail:0 skip:0 total:3
-ok 64 argv_split_rust
+ok 67 argv_split_rust
     KTAP version 1
     # Subtest: cmdline_rust
     # speed: normal
@@ -1310,7 +1314,7 @@ ok 64 argv_split_rust
     ok 12 linux_ctype_whitespace_including_hard_space_is_used
 # cmdline_rust: pass:12 fail:0 skip:0 total:12
 # Totals: pass:12 fail:0 skip:0 total:12
-ok 65 cmdline_rust
+ok 68 cmdline_rust
     KTAP version 1
     # Subtest: cpumask_rust
     # speed: normal
@@ -1323,7 +1327,7 @@ ok 65 cmdline_rust
     ok 3 local_spread_is_nth_online_cpu_and_wraps_without_numa
 # cpumask_rust: pass:3 fail:0 skip:0 total:3
 # Totals: pass:3 fail:0 skip:0 total:3
-ok 66 cpumask_rust
+ok 69 cpumask_rust
     KTAP version 1
     # Subtest: ctype_rust
     # speed: normal
@@ -1334,7 +1338,7 @@ ok 66 cpumask_rust
     ok 2 extended_and_table_shape_entries_match_linux_layout
 # ctype_rust: pass:2 fail:0 skip:0 total:2
 # Totals: pass:2 fail:0 skip:0 total:2
-ok 67 ctype_rust
+ok 70 ctype_rust
     KTAP version 1
     # Subtest: dec_and_lock_rust
     # speed: normal
@@ -1351,7 +1355,7 @@ ok 67 ctype_rust
     ok 5 concurrent_decrementers_produce_exactly_one_locked_zero_transition
 # dec_and_lock_rust: pass:5 fail:0 skip:0 total:5
 # Totals: pass:5 fail:0 skip:0 total:5
-ok 68 dec_and_lock_rust
+ok 71 dec_and_lock_rust
     KTAP version 1
     # Subtest: decompress_rust
     # speed: normal
@@ -1362,7 +1366,7 @@ ok 68 dec_and_lock_rust
     ok 2 detector_and_table_are_in_init_sections
 # decompress_rust: pass:2 fail:0 skip:0 total:2
 # Totals: pass:2 fail:0 skip:0 total:2
-ok 69 decompress_rust
+ok 72 decompress_rust
     KTAP version 1
     # Subtest: earlycpio_rust
     # speed: normal
@@ -1382,7 +1386,7 @@ File kernel/firmware/acpi/abcdefghijklmnopqrstuvwxyz exceeding MAX_CPIO_FILE_NAM
     ok 6 long_names_are_truncated_like_strscpy
 # earlycpio_rust: pass:6 fail:0 skip:0 total:6
 # Totals: pass:6 fail:0 skip:0 total:6
-ok 70 earlycpio_rust
+ok 73 earlycpio_rust
     KTAP version 1
     # Subtest: extable_rust
     # speed: normal
@@ -1397,7 +1401,7 @@ ok 70 earlycpio_rust
     ok 4 trim_init_extable_trims_sorted_init_ranges
 # extable_rust: pass:4 fail:0 skip:0 total:4
 # Totals: pass:4 fail:0 skip:0 total:4
-ok 71 extable_rust
+ok 74 extable_rust
     KTAP version 1
     # Subtest: flex_proportions_rust
     # speed: normal
@@ -1405,6 +1409,8 @@ ok 71 extable_rust
     # initial_fraction_has_zero_numerator_and_positive_denominator.speed: normal
     ok 1 initial_fraction_has_zero_numerator_and_positive_denominator
     # large_addition_and_one_period_age_accurate_sums.speed: normal
+INITRAMFS_ALIVE
+Linux (none) 7.3.7 #73 SMP PREEMPT Sat Dec  5 20:19:46 UTC 2026 x86_64 GNU/Linux
     ok 2 large_addition_and_one_period_age_accurate_sums
     # local_aging_is_lazy_and_very_old_counters_are_zeroed.speed: normal
     ok 3 local_aging_is_lazy_and_very_old_counters_are_zeroed
@@ -1412,7 +1418,7 @@ ok 71 extable_rust
     ok 4 max_fraction_saturates_and_full_or_negative_limit_is_unlimited
 # flex_proportions_rust: pass:4 fail:0 skip:0 total:4
 # Totals: pass:4 fail:0 skip:0 total:4
-ok 72 flex_proportions_rust
+ok 75 flex_proportions_rust
     KTAP version 1
     # Subtest: idr_rust
     # speed: normal
@@ -1427,7 +1433,7 @@ ok 72 flex_proportions_rust
     ok 4 ida_alloc_free_exact
 # idr_rust: pass:4 fail:0 skip:0 total:4
 # Totals: pass:4 fail:0 skip:0 total:4
-ok 73 idr_rust
+ok 76 idr_rust
     KTAP version 1
     # Subtest: irq_regs_rust
     # speed: normal
@@ -1438,7 +1444,7 @@ ok 73 idr_rust
     ok 2 irq_regs_accepts_null_as_an_ordinary_saved_value
 # irq_regs_rust: pass:2 fail:0 skip:0 total:2
 # Totals: pass:2 fail:0 skip:0 total:2
-ok 74 irq_regs_rust
+ok 77 irq_regs_rust
     KTAP version 1
     # Subtest: is_single_threaded_rust
     # speed: normal
@@ -1449,7 +1455,7 @@ ok 74 irq_regs_rust
     ok 2 scan_path_returns_true_for_private_mm_with_extra_reference
 # is_single_threaded_rust: pass:2 fail:0 skip:0 total:2
 # Totals: pass:2 fail:0 skip:0 total:2
-ok 75 is_single_threaded_rust
+ok 78 is_single_threaded_rust
     KTAP version 1
     # Subtest: klist_rust
     # speed: normal
@@ -1465,11 +1471,10 @@ ok 75 is_single_threaded_rust
     # remove_blocks_until_concurrent_iterator_exit_wakes_waiter.speed: normal
     ok 5 remove_blocks_until_concurrent_iterator_exit_wakes_waiter
     # iterator_init_node_rejects_zero_reference_and_exit_is_idempotent.speed: normal
-MODULE_LOAD_OK crc4
     ok 6 iterator_init_node_rejects_zero_reference_and_exit_is_idempotent
 # klist_rust: pass:6 fail:0 skip:0 total:6
 # Totals: pass:6 fail:0 skip:0 total:6
-ok 76 klist_rust
+ok 79 klist_rust
     KTAP version 1
     # Subtest: memcat_p_rust
     # speed: normal
@@ -1480,7 +1485,7 @@ ok 76 klist_rust
     ok 2 concatenates_empty_arrays
 # memcat_p_rust: pass:2 fail:0 skip:0 total:2
 # Totals: pass:2 fail:0 skip:0 total:2
-ok 77 memcat_p_rust
+ok 80 memcat_p_rust
     KTAP version 1
     # Subtest: min_heap_rust
     # speed: normal
@@ -1503,7 +1508,7 @@ ok 77 memcat_p_rust
     ok 8 test_mixed_operations
 # min_heap_rust: pass:8 fail:0 skip:0 total:8
 # Totals: pass:8 fail:0 skip:0 total:8
-ok 78 min_heap_rust
+ok 81 min_heap_rust
     KTAP version 1
     # Subtest: objpool_rust
     # speed: normal
@@ -1526,7 +1531,7 @@ ok 78 min_heap_rust
     ok 8 gfp_atomic_never_uses_vmalloc_for_slots
 # objpool_rust: pass:8 fail:0 skip:0 total:8
 # Totals: pass:8 fail:0 skip:0 total:8
-ok 79 objpool_rust
+ok 82 objpool_rust
     KTAP version 1
     # Subtest: plist_rust
     # speed: normal
@@ -1539,7 +1544,7 @@ ok 79 objpool_rust
     ok 3 delete_and_requeue_preserve_order
 # plist_rust: pass:3 fail:0 skip:0 total:3
 # Totals: pass:3 fail:0 skip:0 total:3
-ok 80 plist_rust
+ok 83 plist_rust
     KTAP version 1
     # Subtest: radix_tree_rust
     # speed: normal
@@ -1554,7 +1559,7 @@ ok 80 plist_rust
     ok 4 gang_lookup_order
 # radix_tree_rust: pass:4 fail:0 skip:0 total:4
 # Totals: pass:4 fail:0 skip:0 total:4
-ok 81 radix_tree_rust
+ok 84 radix_tree_rust
     KTAP version 1
     # Subtest: ratelimit_rust
     # speed: normal
@@ -1576,7 +1581,7 @@ ratelimit_test: 1 callbacks suppressed
     ok 7 contended_lock_uses_lockless_burst_path
 # ratelimit_rust: pass:7 fail:0 skip:0 total:7
 # Totals: pass:7 fail:0 skip:0 total:7
-ok 82 ratelimit_rust
+ok 85 ratelimit_rust
     KTAP version 1
     # Subtest: rbtree_rust
     # speed: normal
@@ -1587,7 +1592,7 @@ ok 82 ratelimit_rust
     ok 2 erase_leaf_and_replace
 # rbtree_rust: pass:2 fail:0 skip:0 total:2
 # Totals: pass:2 fail:0 skip:0 total:2
-ok 83 rbtree_rust
+ok 86 rbtree_rust
     KTAP version 1
     # Subtest: seq_buf_rust
     # speed: normal
@@ -1624,7 +1629,7 @@ ok 83 rbtree_rust
     ok 15 to_user_zero_count_and_exhausted_errors_do_not_copy
 # seq_buf_rust: pass:15 fail:0 skip:0 total:15
 # Totals: pass:15 fail:0 skip:0 total:15
-ok 84 seq_buf_rust
+ok 87 seq_buf_rust
     KTAP version 1
     # Subtest: siphash_rust
     # speed: normal
@@ -1639,7 +1644,7 @@ ok 84 seq_buf_rust
     ok 4 hsiphash_reference_vectors_match_on_64_bit
 # siphash_rust: pass:4 fail:0 skip:0 total:4
 # Totals: pass:4 fail:0 skip:0 total:4
-ok 85 siphash_rust
+ok 88 siphash_rust
     KTAP version 1
     # Subtest: timerqueue_rust
     # speed: normal
@@ -1650,14 +1655,14 @@ ok 85 siphash_rust
     ok 2 delete_updates_leftmost
 # timerqueue_rust: pass:2 fail:0 skip:0 total:2
 # Totals: pass:2 fail:0 skip:0 total:2
-ok 86 timerqueue_rust
+ok 89 timerqueue_rust
     KTAP version 1
     # Subtest: union_find_rust
     # speed: normal
     1..1
     # union_rank_and_path_compression_match_upstream.speed: normal
     ok 1 union_rank_and_path_compression_match_upstream
-ok 87 union_find_rust
+ok 90 union_find_rust
     KTAP version 1
     # Subtest: win_minmax_rust
     # speed: normal
@@ -1668,7 +1673,7 @@ ok 87 union_find_rust
     ok 2 min_and_max_reset_and_age_out
 # win_minmax_rust: pass:2 fail:0 skip:0 total:2
 # Totals: pass:2 fail:0 skip:0 total:2
-ok 88 win_minmax_rust
+ok 91 win_minmax_rust
     KTAP version 1
     # Subtest: xarray_rust
     # speed: normal
@@ -1683,14 +1688,13 @@ ok 88 win_minmax_rust
     ok 4 empty_xarray_loads_null_and_store_erase_roundtrip
     # multi_index_store_spans_sibling_slots.speed: normal
     ok 5 multi_index_store_spans_sibling_slots
-MODULE_LOAD_OK crc7
 # xarray_rust: pass:5 fail:0 skip:0 total:5
 # Totals: pass:5 fail:0 skip:0 total:5
-ok 89 xarray_rust
-Freeing unused kernel image (initmem) memory: 784K
+ok 92 xarray_rust
+Freeing unused kernel image (initmem) memory: 788K
 Write protecting the kernel read-only data: 6144k
-Freeing unused kernel image (text/rodata gap) memory: 1436K
-Freeing unused kernel image (rodata/data gap) memory: 476K
+Freeing unused kernel image (text/rodata gap) memory: 1428K
+Freeing unused kernel image (rodata/data gap) memory: 468K
 Run /init as init process
 KTAP version 1
 1..1
@@ -1707,6 +1711,8 @@ KTAP version 1
 # crc4_rust: pass:3 fail:0 skip:0 total:3
 # Totals: pass:3 fail:0 skip:0 total:3
 ok 1 crc4_rust
+MODULE_LOAD_OK crc4
+MODULE_LOAD_OK crc7
 KTAP version 1
 1..1
     KTAP version 1
@@ -1724,8 +1730,7 @@ KTAP version 1
 # crc7_rust: pass:4 fail:0 skip:0 total:4
 # Totals: pass:4 fail:0 skip:0 total:4
 ok 1 crc7_rust
-MODULE_LOAD_OK crc8
-MODULE_LOAD_OK crc16KTAP version 1
+KTAP version 1
 1..1
     KTAP version 1
     # Subtest: crc8_rust
@@ -1742,6 +1747,7 @@ MODULE_LOAD_OK crc16KTAP version 1
 # crc8_rust: pass:4 fail:0 skip:0 total:4
 # Totals: pass:4 fail:0 skip:0 total:4
 ok 1 crc8_rust
+MODULE_LOAD_OK crc8
 KTAP version 1
 1..1
     KTAP version 1
@@ -1759,8 +1765,9 @@ KTAP version 1
 # crc16_rust: pass:4 fail:0 skip:0 total:4
 # Totals: pass:4 fail:0 skip:0 total:4
 ok 1 crc16_rust
-
-MODULE_LOAD_OK crc-ccittKTAP version 1
+MODULE_LOAD_OK crc16
+MODULE_LOAD_OK crc-ccitt
+KTAP version 1
 1..1
     KTAP version 1
     # Subtest: crc_ccitt_rust
@@ -1775,7 +1782,6 @@ MODULE_LOAD_OK crc-ccittKTAP version 1
 # crc_ccitt_rust: pass:3 fail:0 skip:0 total:3
 # Totals: pass:3 fail:0 skip:0 total:3
 ok 1 crc_ccitt_rust
-
 KTAP version 1
 1..1
     KTAP version 1
@@ -1802,16 +1808,16 @@ KTAP version 1
     1..26
     ok 1 crc8_msb_test
     # crc8_msb_benchmark: len=1: elapsed time below clock resolution
-    # crc8_msb_benchmark: len=16: elapsed time below clock resolution
+    # crc8_msb_benchmark: len=16: 277 MB/s
     # crc8_msb_benchmark: len=64: 416 MB/s
-    # crc8_msb_benchmark: len=127: 622 MB/s
+    # crc8_msb_benchmark: len=127: 414 MB/s
     # crc8_msb_benchmark: len=128: 624 MB/s
     # crc8_msb_benchmark: len=200: 508 MB/s
-    # crc8_msb_benchmark: len=256: 416 MB/s
+    # crc8_msb_benchmark: len=256: 555 MB/s
     # crc8_msb_benchmark: len=511: 499 MB/s
     # crc8_msb_benchmark: len=512: 499 MB/s
-    # crc8_msb_benchmark: len=1024: 555 MB/s
-    # crc8_msb_benchmark: len=3173: 480 MB/s
+    # crc8_msb_benchmark: len=1024: 444 MB/s
+    # crc8_msb_benchmark: len=3173: 400 MB/s
     # crc8_msb_benchmark: len=4096: 484 MB/s
     # crc8_msb_benchmark: len=16384: 495 MB/s
     ok 2 crc8_msb_benchmark
@@ -1823,8 +1829,8 @@ KTAP version 1
     # crc8_lsb_benchmark: len=128: 416 MB/s
     # crc8_lsb_benchmark: len=200: 381 MB/s
     # crc8_lsb_benchmark: len=256: 416 MB/s
-    # crc8_lsb_benchmark: len=511: 499 MB/s
-    # crc8_lsb_benchmark: len=512: 499 MB/s
+    # crc8_lsb_benchmark: len=511: 399 MB/s
+    # crc8_lsb_benchmark: len=512: 399 MB/s
     # crc8_lsb_benchmark: len=1024: 444 MB/s
     # crc8_lsb_benchmark: len=3173: 480 MB/s
     # crc8_lsb_benchmark: len=4096: 484 MB/s
@@ -1832,77 +1838,77 @@ KTAP version 1
     ok 4 crc8_lsb_benchmark
     ok 5 crc7_be_test
     # crc7_be_benchmark: len=1: elapsed time below clock resolution
-    # crc7_be_benchmark: len=16: elapsed time below clock resolution
-    # crc7_be_benchmark: len=64: 416 MB/s
-    # crc7_be_benchmark: len=127: 622 MB/s
+    # crc7_be_benchmark: len=16: 277 MB/s
+    # crc7_be_benchmark: len=64: 833 MB/s
+    # crc7_be_benchmark: len=127: 414 MB/s
     # crc7_be_benchmark: len=128: 416 MB/s
-    # crc7_be_benchmark: len=200: 508 MB/s
-    # crc7_be_benchmark: len=256: 555 MB/s
+    # crc7_be_benchmark: len=200: 381 MB/s
+    # crc7_be_benchmark: len=256: 416 MB/s
     # crc7_be_benchmark: len=511: 499 MB/s
-    # crc7_be_benchmark: len=512: 399 MB/s
+    # crc7_be_benchmark: len=512: 499 MB/s
     # crc7_be_benchmark: len=1024: 444 MB/s
     # crc7_be_benchmark: len=3173: 480 MB/s
-    # crc7_be_benchmark: len=4096: 403 MB/s
+    # crc7_be_benchmark: len=4096: 484 MB/s
     # crc7_be_benchmark: len=16384: 495 MB/s
     ok 6 crc7_be_benchmark
     ok 7 crc16_test
     # crc16_benchmark: len=1: elapsed time below clock resolution
     # crc16_benchmark: len=16: 277 MB/s
-    # crc16_benchmark: len=64: 416 MB/s
-    # crc16_benchmark: len=127: 414 MB/s
-    # crc16_benchmark: len=128: 416 MB/s
+    # crc16_benchmark: len=64: 277 MB/s
+    # crc16_benchmark: len=127: 311 MB/s
+    # crc16_benchmark: len=128: 312 MB/s
     # crc16_benchmark: len=200: 304 MB/s
     # crc16_benchmark: len=256: 333 MB/s
     # crc16_benchmark: len=511: 333 MB/s
-    # crc16_benchmark: len=512: 333 MB/s
+    # crc16_benchmark: len=512: 399 MB/s
     # crc16_benchmark: len=1024: 370 MB/s
-    # crc16_benchmark: len=3173: 400 MB/s
-    # crc16_benchmark: len=4096: 403 MB/s
+    # crc16_benchmark: len=3173: 343 MB/s
+    # crc16_benchmark: len=4096: 346 MB/s
     # crc16_benchmark: len=16384: 353 MB/s
     ok 8 crc16_benchmark
     ok 9 crc_ccitt_test
     # crc_ccitt_benchmark: len=1: elapsed time below clock resolution
     # crc_ccitt_benchmark: len=16: 277 MB/s
-    # crc_ccitt_benchmark: len=64: 277 MB/s
+    # crc_ccitt_benchmark: len=64: 416 MB/s
     # crc_ccitt_benchmark: len=127: 414 MB/s
-    # crc_ccitt_benchmark: len=128: 416 MB/s
+    # crc_ccitt_benchmark: len=128: 312 MB/s
     # crc_ccitt_benchmark: len=200: 381 MB/s
     # crc_ccitt_benchmark: len=256: 416 MB/s
     # crc_ccitt_benchmark: len=511: 399 MB/s
-    # crc_ccitt_benchmark: len=512: 399 MB/s
+    # crc_ccitt_benchmark: len=512: 333 MB/s
     # crc_ccitt_benchmark: len=1024: 370 MB/s
     # crc_ccitt_benchmark: len=3173: 400 MB/s
-    # crc_ccitt_benchmark: len=4096: 403 MB/s
-    # crc_ccitt_benchmark: len=16384: 412 MB/s
+    # crc_ccitt_benchmark: len=4096: 346 MB/s
+    # crc_ccitt_benchmark: len=16384: 353 MB/s
     ok 10 crc_ccitt_benchmark
     ok 11 crc_itu_t_test
     # crc_itu_t_benchmark: len=1: elapsed time below clock resolution
     # crc_itu_t_benchmark: len=16: 277 MB/s
     # crc_itu_t_benchmark: len=64: 416 MB/s
     # crc_itu_t_benchmark: len=127: 311 MB/s
-    # crc_itu_t_benchmark: len=128: 312 MB/s
+    # crc_itu_t_benchmark: len=128: 416 MB/s
     # crc_itu_t_benchmark: len=200: 381 MB/s
     # crc_itu_t_benchmark: len=256: 416 MB/s
-    # crc_itu_t_benchmark: len=511: 399 MB/s
-    # crc_itu_t_benchmark: len=512: 399 MB/s
-    # crc_itu_t_benchmark: len=1024: 370 MB/s
+    # crc_itu_t_benchmark: len=511: 333 MB/s
+    # crc_itu_t_benchmark: len=512: 333 MB/s
+    # crc_itu_t_benchmark: len=1024: 317 MB/s
     # crc_itu_t_benchmark: len=3173: 343 MB/s
     # crc_itu_t_benchmark: len=4096: 346 MB/s
-    # crc_itu_t_benchmark: len=16384: 353 MB/s
+    # crc_itu_t_benchmark: len=16384: 309 MB/s
     ok 12 crc_itu_t_benchmark
     ok 13 crc4_reference_test
     ok 14 crc4_boundary_test
     ok 15 crc_t10dif_test
-    # crc_t10dif_benchmark: len=1: elapsed time below clock resolution
-    # crc_t10dif_benchmark: len=16: 277 MB/s
-    # crc_t10dif_benchmark: len=64: 416 MB/s
+    # crc_t10dif_benchmark: len=1: 19 MB/s
+    # crc_t10dif_benchmark: len=16: elapsed time below clock resolution
+    # crc_t10dif_benchmark: len=64: 277 MB/s
     # crc_t10dif_benchmark: len=127: 311 MB/s
     # crc_t10dif_benchmark: len=128: 312 MB/s
-    # crc_t10dif_benchmark: len=200: 304 MB/s
+    # crc_t10dif_benchmark: len=200: 381 MB/s
     # crc_t10dif_benchmark: len=256: 333 MB/s
     # crc_t10dif_benchmark: len=511: 333 MB/s
     # crc_t10dif_benchmark: len=512: 333 MB/s
-    # crc_t10dif_benchmark: len=1024: 317 MB/s
+    # crc_t10dif_benchmark: len=1024: 370 MB/s
     # crc_t10dif_benchmark: len=3173: 343 MB/s
     # crc_t10dif_benchmark: len=4096: 346 MB/s
     # crc_t10dif_benchmark: len=16384: 353 MB/s
@@ -1913,12 +1919,12 @@ KTAP version 1
     # crc32_le_benchmark: len=64: 416 MB/s
     # crc32_le_benchmark: len=127: 311 MB/s
     # crc32_le_benchmark: len=128: 416 MB/s
-    # crc32_le_benchmark: len=200: 508 MB/s
-    # crc32_le_benchmark: len=256: 416 MB/s
-    # crc32_le_benchmark: len=511: 333 MB/s
+    # crc32_le_benchmark: len=200: 381 MB/s
+    # crc32_le_benchmark: len=256: 333 MB/s
+    # crc32_le_benchmark: len=511: 399 MB/s
     # crc32_le_benchmark: len=512: 399 MB/s
-    # crc32_le_benchmark: len=1024: 370 MB/s
-    # crc32_le_benchmark: len=3173: 343 MB/s
+    # crc32_le_benchmark: len=1024: 444 MB/s
+    # crc32_le_benchmark: len=3173: 400 MB/s
     # crc32_le_benchmark: len=4096: 403 MB/s
     # crc32_le_benchmark: len=16384: 353 MB/s
     ok 18 crc32_le_benchmark
@@ -1926,16 +1932,16 @@ KTAP version 1
     # crc32_be_benchmark: len=1: elapsed time below clock resolution
     # crc32_be_benchmark: len=16: 277 MB/s
     # crc32_be_benchmark: len=64: 416 MB/s
-    # crc32_be_benchmark: len=127: 414 MB/s
+    # crc32_be_benchmark: len=127: 311 MB/s
     # crc32_be_benchmark: len=128: 416 MB/s
-    # crc32_be_benchmark: len=200: 508 MB/s
+    # crc32_be_benchmark: len=200: 381 MB/s
     # crc32_be_benchmark: len=256: 416 MB/s
     # crc32_be_benchmark: len=511: 399 MB/s
     # crc32_be_benchmark: len=512: 399 MB/s
     # crc32_be_benchmark: len=1024: 370 MB/s
     # crc32_be_benchmark: len=3173: 400 MB/s
     # crc32_be_benchmark: len=4096: 403 MB/s
-    # crc32_be_benchmark: len=16384: 412 MB/s
+    # crc32_be_benchmark: len=16384: 353 MB/s
     ok 20 crc32_be_benchmark
     ok 21 crc32c_test
     # crc32c_benchmark: len=1: elapsed time below clock resolution
@@ -1944,49 +1950,50 @@ KTAP version 1
     # crc32c_benchmark: len=127: 414 MB/s
     # crc32c_benchmark: len=128: 416 MB/s
     # crc32c_benchmark: len=200: 381 MB/s
-    # crc32c_benchmark: len=256: 416 MB/s
+    # crc32c_benchmark: len=256: 333 MB/s
     # crc32c_benchmark: len=511: 399 MB/s
     # crc32c_benchmark: len=512: 399 MB/s
     # crc32c_benchmark: len=1024: 370 MB/s
     # crc32c_benchmark: len=3173: 400 MB/s
-    # crc32c_benchmark: len=4096: 403 MB/s
+    # crc32c_benchmark: len=4096: 346 MB/s
     # crc32c_benchmark: len=16384: 353 MB/s
     ok 22 crc32c_benchmark
     ok 23 crc64_be_test
     # crc64_be_benchmark: len=1: elapsed time below clock resolution
     # crc64_be_benchmark: len=16: 277 MB/s
     # crc64_be_benchmark: len=64: 416 MB/s
-    # crc64_be_benchmark: len=127: 311 MB/s
+    # crc64_be_benchmark: len=127: 414 MB/s
     # crc64_be_benchmark: len=128: 416 MB/s
     # crc64_be_benchmark: len=200: 381 MB/s
     # crc64_be_benchmark: len=256: 416 MB/s
     # crc64_be_benchmark: len=511: 399 MB/s
-    # crc64_be_benchmark: len=512: 499 MB/s
-    # crc64_be_benchmark: len=1024: 444 MB/s
+    # crc64_be_benchmark: len=512: 333 MB/s
+    # crc64_be_benchmark: len=1024: 370 MB/s
     # crc64_be_benchmark: len=3173: 400 MB/s
     # crc64_be_benchmark: len=4096: 403 MB/s
     # crc64_be_benchmark: len=16384: 353 MB/s
     ok 24 crc64_be_benchmark
     ok 25 crc64_nvme_test
     # crc64_nvme_benchmark: len=1: elapsed time below clock resolution
-    # crc64_nvme_benchmark: len=16: elapsed time below clock resolution
+    # crc64_nvme_benchmark: len=16: 277 MB/s
     # crc64_nvme_benchmark: len=64: 416 MB/s
-    # crc64_nvme_benchmark: len=127: 622 MB/s
+    # crc64_nvme_benchmark: len=127: 414 MB/s
     # crc64_nvme_benchmark: len=128: 416 MB/s
     # crc64_nvme_benchmark: len=200: 508 MB/s
     # crc64_nvme_benchmark: len=256: 555 MB/s
     # crc64_nvme_benchmark: len=511: 499 MB/s
     # crc64_nvme_benchmark: len=512: 499 MB/s
     # crc64_nvme_benchmark: len=1024: 444 MB/s
-    # crc64_nvme_benchmark: len=3173: 480 MB/s
+    # crc64_nvme_benchmark: len=3173: 400 MB/s
     # crc64_nvme_benchmark: len=4096: 403 MB/s
-MODULE_LOAD_OK crc_kunit
-    # crc64_nvme_benchmark: len=16384: 495 MB/s
+MODULE_LOAD_OK crc_kunit    # crc64_nvme_benchmark: len=16384: 412 MB/s
     ok 26 crc64_nvme_benchmark
 # crc: pass:26 fail:0 skip:0 total:26
 # Totals: pass:26 fail:0 skip:0 total:26
 ok 1 crc
-KTAP version 1
+
+MODULE_LOAD_OK cordic
+MODULE_LOAD_OK polynomialKTAP version 1
 1..1
     KTAP version 1
     # Subtest: cordic_rust
@@ -2001,8 +2008,6 @@ KTAP version 1
 # cordic_rust: pass:3 fail:0 skip:0 total:3
 # Totals: pass:3 fail:0 skip:0 total:3
 ok 1 cordic_rust
-MODULE_LOAD_OK cordic
-MODULE_LOAD_OK polynomial
 KTAP version 1
 1..1
     KTAP version 1
@@ -2013,10 +2018,11 @@ KTAP version 1
     ok 1 constant_and_linear_polynomials
     # quadratic_and_dividers.speed: normal
     ok 2 quadratic_and_dividers
+
+MODULE_LOAD_OK polynomial_kunit
     # null_pointer_is_deterministic_zero.speed: normal
     ok 3 null_pointer_is_deterministic_zero
 # polynomial_rust: pass:3 fail:0 skip:0 total:3
-MODULE_LOAD_OK polynomial_kunit
 # Totals: pass:3 fail:0 skip:0 total:3
 ok 1 polynomial_rust
 KTAP version 1
@@ -2051,67 +2057,67 @@ MODULE_LOAD_OK test_memcat_p
 test_memcat_p: test passed
 
 Testing summary for sync: percpu objpool
-CPU: 0  duration: 1036064us
-	thread:	        16658593 hits 	               0 miss
+CPU: 0  duration: 1032064us
+	thread:	        17078818 hits 	               0 miss
 	irq:   	               0 hits 	               0 miss
-	total: 	        16658593 hits 	               0 miss
-ALL: 	nthreads: 1  duration: 1036064us
-SUM: 	        16658593 hits 	               0 miss
+	total: 	        17078818 hits 	               0 miss
+ALL: 	nthreads: 1  duration: 1032064us
+SUM: 	        17078818 hits 	               0 miss
 memory allocation summary for sync: percpu objpool
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync: percpu objpool from vmalloc
 CPU: 0  duration: 1032064us
-	thread:	        17431882 hits 	               0 miss
+	thread:	        17006894 hits 	               0 miss
 	irq:   	               0 hits 	               0 miss
-	total: 	        17431882 hits 	               0 miss
+	total: 	        17006894 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        17431882 hits 	               0 miss
+SUM: 	        17006894 hits 	               0 miss
 memory allocation summary for sync: percpu objpool from vmalloc
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync & hrtimer: percpu objpool
 CPU: 0  duration: 1032064us
-	thread:	        16590854 hits 	               0 miss
+	thread:	        16922167 hits 	               0 miss
 	irq:   	             258 hits 	               0 miss
-	total: 	        16591112 hits 	               0 miss
+	total: 	        16922425 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        16591112 hits 	               0 miss
+SUM: 	        16922425 hits 	               0 miss
 memory allocation summary for sync & hrtimer: percpu objpool
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync & hrtimer: percpu objpool from vmalloc
 CPU: 0  duration: 1032064us
-	thread:	        16992459 hits 	               0 miss
+	thread:	        16999546 hits 	               0 miss
 	irq:   	             258 hits 	               0 miss
-	total: 	        16992717 hits 	               0 miss
+	total: 	        16999804 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        16992717 hits 	               0 miss
+SUM: 	        16999804 hits 	               0 miss
 memory allocation summary for sync & hrtimer: percpu objpool from vmalloc
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync overrun: percpu objpool
 CPU: 0  duration: 1032064us
-	thread:	        12949536 hits 	        12949536 miss
+	thread:	        12315552 hits 	        12315552 miss
 	irq:   	               0 hits 	               0 miss
-	total: 	        12949536 hits 	        12949536 miss
+	total: 	        12315552 hits 	        12315552 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        12949536 hits 	        12949536 miss
+SUM: 	        12315552 hits 	        12315552 miss
 memory allocation summary for sync overrun: percpu objpool
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync overrun: percpu objpool from vmalloc
 CPU: 0  duration: 1032064us
-	thread:	        13029592 hits 	        13029592 miss
+	thread:	        12261024 hits 	        12261024 miss
 	irq:   	               0 hits 	               0 miss
-	total: 	        13029592 hits 	        13029592 miss
+	total: 	        12261024 hits 	        12261024 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        13029592 hits 	        13029592 miss
+SUM: 	        12261024 hits 	        12261024 miss
 memory allocation summary for sync overrun: percpu objpool from vmalloc
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
@@ -2140,100 +2146,100 @@ memory allocation summary for async: percpu objpool from vmalloc
 
 Testing summary for async & hrtimer: percpu objpool
 CPU: 0  duration: 1016063us
-	thread:	        16613084 hits 	               0 miss
+	thread:	        16078548 hits 	               0 miss
 	irq:   	            1016 hits 	               0 miss
-	total: 	        16614100 hits 	               0 miss
+	total: 	        16079564 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1016063us
-SUM: 	        16614100 hits 	               0 miss
+SUM: 	        16079564 hits 	               0 miss
 memory allocation summary for async & hrtimer: percpu objpool
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for async & hrtimer: percpu objpool from vmalloc
 CPU: 0  duration: 1024064us
-	thread:	        17050808 hits 	               0 miss
+	thread:	        16485356 hits 	               0 miss
 	irq:   	            1024 hits 	               0 miss
-	total: 	        17051832 hits 	               0 miss
+	total: 	        16486380 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1024064us
-SUM: 	        17051832 hits 	               0 miss
+SUM: 	        16486380 hits 	               0 miss
 memory allocation summary for async & hrtimer: percpu objpool from vmalloc
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Summary of testcases:
-    duration: 1036064us 	hits:   16658593 	miss:          0 	sync: percpu objpool
-    duration: 1032064us 	hits:   17431882 	miss:          0 	sync: percpu objpool from vmalloc
-    duration: 1032064us 	hits:   16591112 	miss:          0 	sync & hrtimer: percpu objpool
-    duration: 1032064us 	hits:   16992717 	miss:          0 	sync & hrtimer: percpu objpool from vmalloc
-    duration: 1032064us 	hits:   12949536 	miss:   12949536 	sync overrun: percpu objpool
-    duration: 1032064us 	hits:   13029592 	miss:   13029592 	sync overrun: percpu objpool from vmalloc
+    duration: 1032064us 	hits:   17078818 	miss:          0 	sync: percpu objpool
+    duration: 1032064us 	hits:   17006894 	miss:          0 	sync: percpu objpool from vmalloc
+    duration: 1032064us 	hits:   16922425 	miss:          0 	sync & hrtimer: percpu objpool
+    duration: 1032064us 	hits:   16999804 	miss:          0 	sync & hrtimer: percpu objpool from vmalloc
+    duration: 1032064us 	hits:   12315552 	miss:   12315552 	sync overrun: percpu objpool
+    duration: 1032064us 	hits:   12261024 	miss:   12261024 	sync overrun: percpu objpool from vmalloc
     duration: 1040065us 	hits:         10 	miss:          0 	async: percpu objpool
     duration: 1040065us 	hits:         10 	miss:          0 	async: percpu objpool from vmalloc
-    duration: 1016063us 	hits:   16614100 	miss:          0 	async & hrtimer: percpu objpool
-    duration: 1024064us 	hits:   17051832 	miss:          0 	async & hrtimer: percpu objpool from vmalloc
+    duration: 1016063us 	hits:   16079564 	miss:          0 	async & hrtimer: percpu objpool
+    duration: 1024064us 	hits:   16486380 	miss:          0 	async & hrtimer: percpu objpool from vmalloc
 
 Testing summary for sync: percpu objpool
 CPU: 0  duration: 1016063us
-	thread:	        16242050 hits 	               0 miss
+	thread:	        16141827 hits 	               0 miss
 	irq:   	               0 hits 	               0 miss
-	total: 	        16242050 hits 	               0 miss
+	total: 	        16141827 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1016063us
-SUM: 	        16242050 hits 	               0 miss
+SUM: 	        16141827 hits 	               0 miss
 memory allocation summary for sync: percpu objpool
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync: percpu objpool from vmalloc
 CPU: 0  duration: 1032064us
-	thread:	        17413671 hits 	               0 miss
+	thread:	        17072072 hits 	               0 miss
 	irq:   	               0 hits 	               0 miss
-	total: 	        17413671 hits 	               0 miss
+	total: 	        17072072 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        17413671 hits 	               0 miss
+SUM: 	        17072072 hits 	               0 miss
 memory allocation summary for sync: percpu objpool from vmalloc
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync & hrtimer: percpu objpool
 CPU: 0  duration: 1032064us
-	thread:	        16934814 hits 	               0 miss
+	thread:	        17092994 hits 	               0 miss
 	irq:   	             258 hits 	               0 miss
-	total: 	        16935072 hits 	               0 miss
+	total: 	        17093252 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        16935072 hits 	               0 miss
+SUM: 	        17093252 hits 	               0 miss
 memory allocation summary for sync & hrtimer: percpu objpool
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync & hrtimer: percpu objpool from vmalloc
 CPU: 0  duration: 1032064us
-	thread:	        17536369 hits 	               0 miss
+	thread:	        16878614 hits 	               0 miss
 	irq:   	             258 hits 	               0 miss
-	total: 	        17536627 hits 	               0 miss
+	total: 	        16878872 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        17536627 hits 	               0 miss
+SUM: 	        16878872 hits 	               0 miss
 memory allocation summary for sync & hrtimer: percpu objpool from vmalloc
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync overrun: percpu objpool
 CPU: 0  duration: 1032064us
-	thread:	        12925656 hits 	        12925656 miss
+	thread:	        12197408 hits 	        12197408 miss
 	irq:   	               0 hits 	               0 miss
-	total: 	        12925656 hits 	        12925656 miss
+	total: 	        12197408 hits 	        12197408 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        12925656 hits 	        12925656 miss
+SUM: 	        12197408 hits 	        12197408 miss
 memory allocation summary for sync overrun: percpu objpool
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Testing summary for sync overrun: percpu objpool from vmalloc
 CPU: 0  duration: 1032064us
-	thread:	        12866448 hits 	        12866448 miss
+	thread:	        12333304 hits 	        12333304 miss
 	irq:   	               0 hits 	               0 miss
-	total: 	        12866448 hits 	        12866448 miss
+	total: 	        12333304 hits 	        12333304 miss
 ALL: 	nthreads: 1  duration: 1032064us
-SUM: 	        12866448 hits 	        12866448 miss
+SUM: 	        12333304 hits 	        12333304 miss
 memory allocation summary for sync overrun: percpu objpool from vmalloc
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
@@ -2262,11 +2268,11 @@ memory allocation summary for async: percpu objpool from vmalloc
 
 Testing summary for async & hrtimer: percpu objpool
 CPU: 0  duration: 1016063us
-	thread:	        15989108 hits 	               0 miss
+	thread:	        16065136 hits 	               0 miss
 	irq:   	            1016 hits 	               0 miss
-	total: 	        15990124 hits 	               0 miss
+	total: 	        16066152 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1016063us
-SUM: 	        15990124 hits 	               0 miss
+SUM: 	        16066152 hits 	               0 miss
 memory allocation summary for async & hrtimer: percpu objpool
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
@@ -2274,39 +2280,39 @@ MODULE_LOAD_FAIL test_objpool
 insmod: can't insert '/lib/modules/test_objpool.ko': Resource temporarily unavailable
 Testing summary for async & hrtimer: percpu objpool from vmalloc
 CPU: 0  duration: 1024064us
-	thread:	        17105204 hits 	               0 miss
+	thread:	        16156380 hits 	               0 miss
 
 	irq:   	            1024 hits 	               0 miss
-	total: 	        17106228 hits 	               0 miss
+	total: 	        16157404 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1024064us
-SUM: 	        17106228 hits 	               0 miss
+SUM: 	        16157404 hits 	               0 miss
 memory allocation summary for async & hrtimer: percpu objpool from vmalloc
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Summary of testcases:
-    duration: 1016063us 	hits:   16242050 	miss:          0 	sync: percpu objpool
-    duration: 1032064us 	hits:   17413671 	miss:          0 	sync: percpu objpool from vmalloc
-    duration: 1032064us 	hits:   16935072 	miss:          0 	sync & hrtimer: percpu objpool
-    duration: 1032064us 	hits:   17536627 	miss:          0 	sync & hrtimer: percpu objpool from vmalloc
-    duration: 1032064us 	hits:   12925656 	miss:   12925656 	sync overrun: percpu objpool
-    duration: 1032064us 	hits:   12866448 	miss:   12866448 	sync overrun: percpu objpool from vmalloc
+    duration: 1016063us 	hits:   16141827 	miss:          0 	sync: percpu objpool
+    duration: 1032064us 	hits:   17072072 	miss:          0 	sync: percpu objpool from vmalloc
+    duration: 1032064us 	hits:   17093252 	miss:          0 	sync & hrtimer: percpu objpool
+    duration: 1032064us 	hits:   16878872 	miss:          0 	sync & hrtimer: percpu objpool from vmalloc
+    duration: 1032064us 	hits:   12197408 	miss:   12197408 	sync overrun: percpu objpool
+    duration: 1032064us 	hits:   12333304 	miss:   12333304 	sync overrun: percpu objpool from vmalloc
     duration: 1040065us 	hits:         10 	miss:          0 	async: percpu objpool
     duration: 1040065us 	hits:         10 	miss:          0 	async: percpu objpool from vmalloc
-    duration: 1016063us 	hits:   15990124 	miss:          0 	async & hrtimer: percpu objpool
-    duration: 1024064us 	hits:   17106228 	miss:          0 	async & hrtimer: percpu objpool from vmalloc
-MODULE_LOAD_OK test_xarray
-XArray: 6782383 of 6782383 tests passed
+    duration: 1016063us 	hits:   16066152 	miss:          0 	async & hrtimer: percpu objpool
+    duration: 1024064us 	hits:   16157404 	miss:          0 	async & hrtimer: percpu objpool from vmalloc
+MODULE_LOAD_OK test_xarrayXArray: 6782383 of 6782383 tests passed
+
 interval tree insert/remove
- -> 11148 cycles
+ -> 11712 cycles
 interval tree search
- -> 55700 cycles (2768 results)
+ -> 57863 cycles (2768 results)
 interval tree iteration
 interval tree span iteration
 interval tree insert/remove
- -> 12934 cycles
+ -> 12240 cycles
 interval tree search
- -> 55569 cycles (2768 results)
+ -> 53642 cycles (2768 results)
 interval tree iteration
 interval tree span iteration
 MODULE_LOAD_FAIL interval_tree_test
@@ -2327,7 +2333,7 @@ KTAP version 1
 # linear_ranges_rust: pass:3 fail:0 skip:0 total:3
 # Totals: pass:3 fail:0 skip:0 total:3
 ok 1 linear_ranges_rust
-KTAP version 1
+MODULE_LOAD_OK test_linear_rangesKTAP version 1
 1..1
     KTAP version 1
     # Subtest: linear-ranges-test
@@ -2340,7 +2346,7 @@ KTAP version 1
 # linear-ranges-test: pass:4 fail:0 skip:0 total:4
 # Totals: pass:4 fail:0 skip:0 total:4
 ok 1 linear-ranges-test
-MODULE_LOAD_OK test_linear_ranges
+
 MODULE_LOAD_FAIL test-kstrtox
 insmod: can't insert '/lib/modules/test-kstrtox.ko': Invalid argument
 KTAP version 1
@@ -2354,7 +2360,6 @@ KTAP version 1
         # Subtest: numbers_list
         ok 1 " "
         ok 2 ":"
-MODULE_LOAD_OK scanf_kunit
         ok 3 ","
         ok 4 "-"
         ok 5 "/"
@@ -2365,6 +2370,7 @@ MODULE_LOAD_OK scanf_kunit
         ok 1 " "
         ok 2 ":"
         ok 3 ","
+MODULE_LOAD_OK scanf_kunit
         ok 4 "-"
         ok 5 "/"
     # numbers_list_field_width_typemax: pass:5 fail:0 skip:0 total:5
@@ -2387,7 +2393,6 @@ MODULE_LOAD_OK scanf_kunit
 # scanf: pass:10 fail:0 skip:0 total:10
 # Totals: pass:22 fail:0 skip:0 total:22
 ok 1 scanf
-MODULE_LOAD_OK siphash_kunit
 KTAP version 1
 1..1
     KTAP version 1
@@ -2396,6 +2401,7 @@ KTAP version 1
     1..1
     ok 1 siphash_test
 ok 1 siphash
+MODULE_LOAD_OK siphash_kunit
 KTAP version 1
 1..1
     KTAP version 1
@@ -2403,9 +2409,9 @@ KTAP version 1
     # module: base64_kunit
     1..4
     # base64_performance_tests: [64B] encode run : 0ns
-    # base64_performance_tests: [64B] decode run : 12000ns
+    # base64_performance_tests: [64B] decode run : 0ns
 MODULE_LOAD_OK base64_kunit
-    # base64_performance_tests: [1KB] encode run : 4000ns
+    # base64_performance_tests: [1KB] encode run : 8000ns
     # base64_performance_tests: [1KB] decode run : 8000ns
     ok 1 base64_performance_tests
     ok 2 base64_std_encode_tests
@@ -2415,27 +2421,27 @@ MODULE_LOAD_OK base64_kunit
 # Totals: pass:4 fail:0 skip:0 total:4
 ok 1 base64
 rbtree testing
- -> test 1 (latency of nnodes insert+delete): 43990 cycles
- -> test 2 (latency of nnodes cached insert+delete): 20980 cycles
- -> test 3 (latency of inorder traversal): 1921 cycles
+ -> test 1 (latency of nnodes insert+delete): 46213 cycles
+ -> test 2 (latency of nnodes cached insert+delete): 20705 cycles
+ -> test 3 (latency of inorder traversal): 1835 cycles
  -> test 4 (latency to fetch first node)
         non-cached: 0 cycles
         cached: 0 cycles
 augmented rbtree testing
- -> test 1 (latency of nnodes insert+delete): 9261 cycles
- -> test 2 (latency of nnodes cached insert+delete): 17233 cycles
+ -> test 1 (latency of nnodes insert+delete): 9809 cycles
+ -> test 2 (latency of nnodes cached insert+delete): 17950 cycles
 rbtree testing
- -> test 1 (latency of nnodes insert+delete): 11631 cycles
- -> test 2 (latency of nnodes cached insert+delete): 20197 cycles
- -> test 3 (latency of inorder traversal): 1880 cycles
+ -> test 1 (latency of nnodes insert+delete): 11596 cycles
+ -> test 2 (latency of nnodes cached insert+delete): 20290 cycles
+ -> test 3 (latency of inorder traversal): 1664 cycles
  -> test 4 (latency to fetch first node)
         non-cached: 0 cycles
         cached: 0 cycles
 augmented rbtree testing
- -> test 1 (latency of nnodes insert+delete): 9015 cycles
- -> test 2 (latency of nnodes cached insert+delete): 18770 cycles
+ -> test 1 (latency of nnodes insert+delete): 9265 cycles
+ -> test 2 (latency of nnodes cached insert+delete): 17557 cycles
 MODULE_LOAD_FAIL rbtree_test
 insmod: can't insert '/lib/modules/rbtree_test.ko': Resource temporarily unavailable
 INITRAMFS_TESTS_COMPLETE
 reboot: Power off not available: System halted instead
-qemu-system-x86_64: terminating on signal 15 from pid 18680 (timeout)
+qemu-system-x86_64: terminating on signal 15 from pid 19475 (timeout)

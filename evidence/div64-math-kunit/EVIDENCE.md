@@ -17,13 +17,13 @@
 
 | Artifact | SHA256 |
 | --- | --- |
-| `kernel-rust/lib/math/div64.c.rs` | `05d58682ad0636e93e03bf440cf7231540209a3ec49adf566e5f54b201cfb1ca` |
-| tested `lib/math/div64_rust.rs` (byte-identical) | `05d58682ad0636e93e03bf440cf7231540209a3ec49adf566e5f54b201cfb1ca` |
+| `kernel-rust/lib/math/div64.c.rs` | `4bf82c83d76d7859263eddb0e77ddcba2f09c44d9434816890a8882bf4ebc1b0` |
+| tested `lib/math/div64_rust.rs` (byte-identical) | `4bf82c83d76d7859263eddb0e77ddcba2f09c44d9434816890a8882bf4ebc1b0` |
 | `kernel-rust/lib/math/tests/gcd_kunit.c.rs` | `03024cbdf5aa04c3b57ff1f937070df1c7c248081e5c6f380225b576ff334867` |
 | tested `lib/math/tests/gcd_kunit_rust.rs` (byte-identical) | `03024cbdf5aa04c3b57ff1f937070df1c7c248081e5c6f380225b576ff334867` |
 | `kernel-rust/lib/math/tests/int_sqrt_kunit.c.rs` | `f309adaa0b6411d5546ca5abfea9c43709a179a49b964d94f2b74ee4e25a004b` |
 | tested `lib/math/tests/int_sqrt_kunit_rust.rs` (byte-identical) | `f309adaa0b6411d5546ca5abfea9c43709a179a49b964d94f2b74ee4e25a004b` |
-| `kernel-integration/linux-7.3.7/0108-div64-math-kunit-rust.patch` | `00a1d18f750476009e85872eaf7fe61e817bc9d8368ffef85ffdb0f97735dd31` |
+| `kernel-integration/linux-7.3.7/0108-div64-math-kunit-rust.patch` | `e76d4e68a6f71b93e993158df231c619c939cde53d3692376419f179ec9ddea6` |
 
 `reconstruction.diff` is zero bytes.
 
@@ -79,7 +79,16 @@ passes. The math suites preserve all 11 GCD and 21 int_sqrt cases in upstream or
 
 ## Independent audit
 
-- `deepseek-v4.1-flash` adversarial verification: see `audit/` once appended.
+- `evidence/div64-math-kunit/audit/verify-tinsel.md` (Tinsel/OpenRouter) found no x86_64
+  functional defect. It flagged 32-bit/arch-override fidelity gaps: the 32-bit
+  `div_u64_rem`/`div_u64` path used native u64 division (libcall risk and override bypass),
+  `__div64_32` is weak in C while Rust emits a strong symbol, and the upstream `#ifndef`
+  override guards cannot be expressed. The source was revised so the 32-bit helpers route
+  through `__div64_32`; the weak-symbol/override and panic-vs-trap differences are documented
+  as limitations rather than faked. Build and KUnit were rerun after the revision.
+- The audit also noted cfg approximation by `CONFIG_64BIT` versus `__SIZEOF_INT128__`/
+  `__LONG_WIDTH__` and the zero-divisor trap mechanism difference; both are documented.
+- 32-bit and non-x86 paths remain uncompiled and unverified.
 
 ## Not claimed
 

@@ -22,9 +22,15 @@ const SWAP_WORDS_32: *mut c_void = 1usize as *mut c_void;
 const SWAP_BYTES: *mut c_void = 2usize as *mut c_void;
 
 #[inline(always)]
-fn warn_once_per_callsite(fired: &AtomicBool) {
+fn warn_once_per_callsite(fired: &AtomicBool, _msg: &'static str) {
     if !fired.swap(true, Ordering::Relaxed) {
-        // `kernel::warn_on!` is the kernel warning primitive and is safe to call.
+        // `kernel::warn_on!` is the closest supported Rust kernel warning primitive.
+        // Upstream uses `WARN_ONCE(condition, msg)` which prints `msg` and applies
+        // WARN_ONCE taint/panic behavior. The Rust kernel crate used here exposes
+        // `warn_on!` but no message-bearing WARN_ONCE binding is used in this code;
+        // inventing bindings is disallowed. We preserve per-site once semantics and
+        // delegate warning/taint/panic behavior to `warn_on!`, but the exact upstream
+        // message text is not emitted at runtime.
         let _ = kernel::warn_on!(true);
     }
 }
@@ -55,16 +61,18 @@ fn is_aligned(base: *const c_void, size: usize, align: u8) -> bool {
 
 #[inline(always)]
 unsafe fn swap_words_32(a: *mut c_void, b: *mut c_void, mut n: usize) {
-    // SAFETY: caller guarantees `a` and `b` point to writable objects of at least `n` bytes and
-    // are 4-byte aligned for 32-bit word accesses; `n` is a multiple of 4.
+    // SAFETY: caller guarantees `a` and `b` point to writable objects of at least `n` bytes.
+    // `n` is a multiple of 4. Accesses use unaligned reads/writes because the base may be
+    // misaligned when `CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS` is enabled (only size alignment
+    // is required in that case).
     unsafe {
         loop {
             n = n.wrapping_sub(4);
             let pa = a.cast::<u8>().add(n).cast::<u32>();
             let pb = b.cast::<u8>().add(n).cast::<u32>();
-            let t: u32 = ptr::read(pa);
-            ptr::write(pa, ptr::read(pb));
-            ptr::write(pb, t);
+            let t: u32 = ptr::read_unaligned(pa);
+            ptr::write_unaligned(pa, ptr::read_unaligned(pb));
+            ptr::write_unaligned(pb, t);
             if n == 0 {
                 break;
             }
@@ -74,8 +82,10 @@ unsafe fn swap_words_32(a: *mut c_void, b: *mut c_void, mut n: usize) {
 
 #[inline(always)]
 unsafe fn swap_words_64(a: *mut c_void, b: *mut c_void, mut n: usize) {
-    // SAFETY: caller guarantees `a` and `b` point to writable objects of at least `n` bytes and
-    // are 8-byte aligned for the selected access width; `n` is a multiple of 8.
+    // SAFETY: caller guarantees `a` and `b` point to writable objects of at least `n` bytes.
+    // `n` is a multiple of 8. Accesses use unaligned reads/writes because the base may be
+    // misaligned when `CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS` is enabled (only size alignment
+    // is required in that case).
     unsafe {
         loop {
             #[cfg(CONFIG_64BIT)]
@@ -83,9 +93,9 @@ unsafe fn swap_words_64(a: *mut c_void, b: *mut c_void, mut n: usize) {
                 n = n.wrapping_sub(8);
                 let pa = a.cast::<u8>().add(n).cast::<u64>();
                 let pb = b.cast::<u8>().add(n).cast::<u64>();
-                let t: u64 = ptr::read(pa);
-                ptr::write(pa, ptr::read(pb));
-                ptr::write(pb, t);
+                let t: u64 = ptr::read_unaligned(pa);
+                ptr::write_unaligned(pa, ptr::read_unaligned(pb));
+                ptr::write_unaligned(pb, t);
             }
             #[cfg(not(CONFIG_64BIT))]
             {
@@ -93,16 +103,16 @@ unsafe fn swap_words_64(a: *mut c_void, b: *mut c_void, mut n: usize) {
                 n = n.wrapping_sub(4);
                 let pa = a.cast::<u8>().add(n).cast::<u32>();
                 let pb = b.cast::<u8>().add(n).cast::<u32>();
-                let t: u32 = ptr::read(pa);
-                ptr::write(pa, ptr::read(pb));
-                ptr::write(pb, t);
+                let t: u32 = ptr::read_unaligned(pa);
+                ptr::write_unaligned(pa, ptr::read_unaligned(pb));
+                ptr::write_unaligned(pb, t);
 
                 n = n.wrapping_sub(4);
                 let pa2 = a.cast::<u8>().add(n).cast::<u32>();
                 let pb2 = b.cast::<u8>().add(n).cast::<u32>();
-                let t2: u32 = ptr::read(pa2);
-                ptr::write(pa2, ptr::read(pb2));
-                ptr::write(pb2, t2);
+                let t2: u32 = ptr::read_unaligned(pa2);
+                ptr::write_unaligned(pa2, ptr::read_unaligned(pb2));
+                ptr::write_unaligned(pb2, t2);
             }
             if n == 0 {
                 break;
@@ -368,7 +378,8 @@ unsafe fn min_heap_pop_inline(
     unsafe {
         let data: *mut u8 = (*heap).data;
         if (*heap).nr <= 0 {
-            warn_once_per_callsite(&WARNED);
+            // Upstream: WARN_ONCE(1, "Popping an empty heap");
+            warn_once_per_callsite(&WARNED, "Popping an empty heap");
             return false;
         }
 
@@ -416,7 +427,8 @@ unsafe fn min_heap_push_inline(
     unsafe {
         let data: *mut u8 = (*heap).data;
         if (*heap).nr >= (*heap).size {
-            warn_once_per_callsite(&WARNED);
+            // Upstream: WARN_ONCE(1, "Pushing on a full heap");
+            warn_once_per_callsite(&WARNED, "Pushing on a full heap");
             return false;
         }
 
@@ -448,7 +460,8 @@ unsafe fn min_heap_del_inline(
         let mut swp: *mut c_void = heap_swp(func);
 
         if (*heap).nr <= 0 {
-            warn_once_per_callsite(&WARNED);
+            // Upstream: WARN_ONCE(1, "Popping an empty heap");
+            warn_once_per_callsite(&WARNED, "Popping an empty heap");
             return false;
         }
 

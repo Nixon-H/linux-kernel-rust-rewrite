@@ -18,9 +18,9 @@
 
 | Artifact | SHA256 |
 | --- | --- |
-| `kernel-rust/lib/min_heap.c.rs` | `a66bc4e6dd43092487f099f4ff99ebe3ca9750202cfb2d0c9b81956e1650ef81` |
-| tested `lib/min_heap_rust.rs` (byte-identical) | `a66bc4e6dd43092487f099f4ff99ebe3ca9750202cfb2d0c9b81956e1650ef81` |
-| `kernel-integration/linux-7.3.7/0107-min-heap-rust.patch` | `372dc93a4d52604178dabb79e30eb6740a8133c43ff70a65568f039c586e1a5a` |
+| `kernel-rust/lib/min_heap.c.rs` | `3f4d48c65862921ae13da0d75f17e036e4b52e7b3ae37b77b57dd1340cd416df` |
+| tested `lib/min_heap_rust.rs` (byte-identical) | `3f4d48c65862921ae13da0d75f17e036e4b52e7b3ae37b77b57dd1340cd416df` |
+| `kernel-integration/linux-7.3.7/0107-min-heap-rust.patch` | `72764afb7e3a3666abf96b040e41e6e895759dd2f13d01def695f6a5aa2a2034` |
 
 `reconstruction.diff` is zero bytes: the canonical source and the built source are identical.
 
@@ -70,9 +70,17 @@ kernel at the project's normal `-smp 2` passes it. That failure is not caused by
 
 ## Independent audit
 
-- `deepseek-v4.1-flash` adversarial verification: see `audit/verify-deepseek.md` once
-  appended. Source-level findings, if any, are resolved before this migration is marked
-  verified.
+- `evidence/min-heap/audit/verify-tinsel.md` (Tinsel/OpenRouter) found one MAJOR defect: the
+  word-swap paths used aligned `ptr::read`/`ptr::write`, which is UB when the API permits a
+  misaligned base under `CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS`. The source was revised to use
+  `read_unaligned`/`write_unaligned` for every 16/32/64-bit chunk; build and KUnit were rerun
+  after the change.
+- The same audit noted that the exact upstream WARN_ONCE message strings are not emitted by
+  `kernel::warn_on!`. Per-site once flags, the false return and the no-mutation behaviour are
+  preserved; the diagnostic text/location difference is accepted and documented in the source.
+- Residual audit items accepted: null `less` aborts rather than calling through null; opaque
+  padding bytes are accessed as words on swap paths (same as upstream's word accesses);
+  32-bit and non-x86 paths are not executed here.
 
 ## Not claimed
 
