@@ -269,3 +269,7 @@ The already verified bitrev migration was corrected to preserve upstream object/
 ## 2026-12-05 — lockref migration
 
 `lib/lockref.c` is a verified pure-Rust migration. The original C implementation was removed. Rust owns the cmpxchg retry loop, fallback locking protocol, count transitions, dead-marker semantics, ownership transfer behavior, public ABI, and exports. Primitive-only helpers expose `READ_ONCE`, `arch_spin_value_unlocked`, `try_cmpxchg64_relaxed`, and `assert_spin_locked`; they are not a fallback implementation. Warning-free build #65; embedded `lockref_rust` passed 7/7; all six historical plain exports are present; boot reached `INITRAMFS_TESTS_COMPLETE`; exact reconstruction through patch 0036. Inventory: 54 verified implementation files; 65,886 NOT_STARTED.
+
+## 2026-12-05 — extable migration
+
+`lib/extable.c` is a verified pure-Rust migration. The original C implementation was removed. Rust preserves relative exception-entry decoding, swap relocation adjustment, sorting/search comparison, module init trimming, ABI names, and non-exported status without any helper C file. Warning-free build #66; embedded `extable_rust` passed 4/4; boot reached `INITRAMFS_TESTS_COMPLETE`; exact reconstruction through patch 0037. Inventory: 55 verified implementation files; 65,885 NOT_STARTED.

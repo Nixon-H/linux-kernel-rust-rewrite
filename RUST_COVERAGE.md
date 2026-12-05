@@ -107,3 +107,7 @@ Fifty-three upstream implementation files now have verified in-kernel Rust count
 ## 2026-12-05 lockref verification update
 
 Fifty-four upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/lockref.c`. The inventory records 54 `VERIFIED` rows and 65,886 implementation files remaining `NOT_STARTED` (approximately 0.082% verified coverage). This remains infrastructure/library coverage only; no subsystem migration is claimed.
+
+## 2026-12-05 extable verification update
+
+Fifty-five upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/extable.c`. The inventory records 55 `VERIFIED` rows and 65,885 implementation files remaining `NOT_STARTED` (approximately 0.083% verified coverage). No subsystem migration is claimed.
