@@ -179,3 +179,8 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-05 bitmap raw-memory and FFI boundary
 
 `kernel-rust/lib/bitmap.c.rs` uses unsafe raw-pointer arithmetic because the upstream bitmap ABI operates on caller-owned `unsigned long` arrays without ownership or length metadata. Rust performs exact word indexing, shifts, masks, overlapping-copy semantics, allocation lifetime calls, and find-bit FFI use under the upstream validity contracts. Primitive bindings expose allocation/free/devm and already migrated find-bit operations only; no bitmap algorithm is delegated to C. NUMA-only and 32-bit width paths are cfg-transcribed but not runtime-validated in the recorded x86-64 configuration.
+
+
+## 2026-12-05 radix-tree raw ABI and RCU boundary
+
+`kernel-rust/lib/radix-tree.c.rs` necessarily uses unsafe raw-pointer operations because the upstream radix-tree ABI exposes intrusive caller-owned objects, type-erased entries, RCU-protected slots, slab-cache nodes, per-cpu preload state, and C iterator structures without ownership or lifetime metadata. Unsafe code is confined to those object accesses, exact volatile/release helper calls, address-of-slot manipulation, and FFI calls into kernel services. Tree shape, counts, tags, iterator state, IDR free-list state, preload accounting, and deletion/shrinkage policy are implemented in Rust. Primitive-only helper/data files provide kernel-service access and upstream data instantiation but no radix-tree algorithm or export shim.

@@ -1,0 +1,5 @@
+- **MAJOR** `entry_to_node`: `& !RADIX_TREE_INTERNAL_NODE` = `& !2`, upstream `& ~RADIX_TREE_ENTRY_MASK` = `& !3`. Clears bit1 only, preserves bit0. Valid internal entries have bit0=0, so coincidentally correct; odd entries give misaligned node vs upstream. Fix: mask `!3`.
+- **MINOR** `ffs`: returns `trailing_zeros` (0-indexed, `0→BITS`) = `__ffs`, not C `ffs` (1-indexed, `0→0`). `rt_find_next_bit` is correct only because it uses it as `__ffs`; rename to avoid off-by-one reuse.
+- **MINOR, uncertain** `all_tag_set`: masks excess bits `≥RADIX_TREE_MAP_SIZE` via `(1<<remaining)-1`, vs recalled upstream `~0UL` per long. Valid bits identical; excess bits/`any_tag_set` after clearing valid bits differ. 7.3.7 form not in given facts; not verified here.
+
+Other shown constants/helpers match the given facts: `MAP_SHIFT` 4/6, `MAP_SIZE/MASK`, `MAX_TAGS=3`, `TAG_LONGS=BITS_TO_LONGS(MAP_SIZE)`, `INTERNAL_NODE=2`, `is_internal &3==2`, `is_value &1`, `is_node &3==2 && >4096`, `node_to_entry |2`, `retry (256<<2)|2`, descend/find_next_bit/root-tag/gfp logic.
