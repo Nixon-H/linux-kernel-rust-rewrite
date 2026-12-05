@@ -413,3 +413,7 @@ The already verified `lib/llist.c` migration was corrected after audit showed th
 ## 2026-12-06 — ucs2_string and min_heap
 
 - Migrated `lib/ucs2_string.c` and `lib/min_heap.c` to pure Rust as verified files 103-104. Warning-free builds, QEMU/KUnit passes at the normal SMP=2 harness (`ucs2_string_rust` 6/6, `min_heap_rust` 8/8), exact plain export matrices (seven `ucs2_*` and ten `__min_heap_*` ksymtab entries), exact ucs2 module metadata, byte identity, and zero-byte reconstruction. Both patches add their headers to `rust/bindings/bindings_helper.h`. Native consumer, 32-bit/non-x86, Kconfig selection path, and performance validation are not claimed.
+
+## 2026-12-06 — div64 and math KUnit tests
+
+- Migrated `lib/math/div64.c` and the `gcd`/`int_sqrt` KUnit suites to pure Rust as verified files 105-107. Warning-free build, QEMU/KUnit at SMP=2 (`div64_rust` 2 pass with 3 32-bit-only skips, `math_gcd`, `math_int_sqrt`), exact x86_64 export matrix (`iter_div_u64_rem` and `mul_u64_add_u64_div_u64` plain), byte identity, and zero-byte reconstruction. The reference divider avoids the unavailable `__udivti3`. 32-bit-only helpers, native consumers, and performance validation are not claimed.
