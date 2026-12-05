@@ -123,3 +123,7 @@ Fifty-eight upstream implementation files now have verified in-kernel Rust count
 ## 2026-12-05 usercopy verification update
 
 Fifty-nine upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/usercopy.c`. The inventory records 59 `VERIFIED` rows and 65,881 implementation files remaining `NOT_STARTED` (approximately 0.089% verified coverage). No subsystem migration is claimed.
+
+## 2026-12-05 objpool verification update
+
+Sixty upstream implementation files now have verified in-kernel Rust counterparts in the narrow recorded scope. Newly verified file: `lib/objpool.c`. The inventory records 60 `VERIFIED` rows and 65,880 implementation files remaining `NOT_STARTED` (approximately 0.091% verified coverage). No subsystem migration is claimed.

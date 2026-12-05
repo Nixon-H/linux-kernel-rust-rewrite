@@ -285,3 +285,7 @@ The already verified bitrev migration was corrected to preserve upstream object/
 ## 2026-12-05 — usercopy migration
 
 `lib/usercopy.c` is a verified pure-Rust migration. The original C implementation was removed. Rust implements out-of-line copy control flow and `check_zeroed_user`; primitive-only bindings expose architecture/user-access/instrumentation operations. Warning-free build #74; embedded `usercopy_rust` passed 3/3; unchanged upstream usercopy KUnit passed 4/4; all three historical exports are present; boot reached `INITRAMFS_TESTS_COMPLETE`; exact reconstruction through patch 0040. Inventory: 59 verified implementation files; 65,881 NOT_STARTED.
+
+## 2026-12-05 — objpool migration
+
+`lib/objpool.c` is a verified pure-Rust migration. The original C implementation was removed. Rust implements allocation/lifecycle logic and the lockless MPMC pop/push algorithms; inline header bodies were replaced by exported Rust implementations. Primitive-only helpers expose allocation, IRQ, topology, warning, refcount, and caller-address operations. Warning-free build #75; embedded `objpool_rust` passed 8/8; unchanged upstream `test_objpool` executed all ten predefined stress cases; six GPL exports are present; exact reconstruction through patch 0041. Inventory: 60 verified implementation files; 65,880 NOT_STARTED. Hot-path inline performance equivalence is not claimed.
