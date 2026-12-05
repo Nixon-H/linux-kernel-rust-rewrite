@@ -6,7 +6,7 @@ Sixty-six library/data-structure implementation files have verified Rust replace
 
 ## Not yet complete
 
-- 65,873 upstream C/header/assembly implementation files still have no project Rust implementation.
+- 65,872 upstream C/header/assembly implementation files still have no project Rust implementation.
 - No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated.
 - Verification is limited to x86-64 and a tiny configuration; other architectures, broad distro configurations, and production workloads remain untested.
 - `CONFIG_DEBUG_PLIST` is disabled; upstream debug-plist boot selftest coverage is not claimed, although stronger embedded plist invariant tests pass.
@@ -41,4 +41,4 @@ Sixty-six library/data-structure implementation files have verified Rust replace
 
 ## Current local checkpoint
 
-The cloud working branch is `devin/local-continuation-kernel-integration` at the cpumask migration checkpoint. Sixty-seven library/data-structure files are verified in the narrow x86-64 scope and use pure-Rust integration without fallback/export-shim C objects.
+The cloud working branch is `devin/local-continuation-kernel-integration` at the xxhash migration checkpoint. Sixty-eight library/data-structure files are verified in the narrow x86-64 scope and use pure-Rust integration without fallback/export-shim C objects.

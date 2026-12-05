@@ -155,3 +155,7 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-05 cpumask raw cpumask/per-CPU ABI
 
 `kernel-rust/lib/cpumask.c.rs` necessarily uses unsafe raw-pointer operations because upstream cpumasks are type-erased C bitmap objects shared across the kernel, and the distribution cursor is Linux per-CPU storage. Unsafe code is confined to cpumask bit-array access, FFI bit-search/allocation/memblock operations, online-mask storage, per-CPU accessor bindings, and conditional offstack ABI casts. Wrap arithmetic, intersection selection, modulo spreading, state-update conditions, sizing arithmetic, and export/section placement are explicit Rust. Primitive helpers implement no selection algorithm and are not a fallback or export shim.
+
+## 2026-12-05 xxhash raw-input ABI
+
+`kernel-rust/lib/xxhash.c.rs` confines unsafe code to caller-supplied input bytes, explicitly unaligned little-endian word loads, ABI-compatible streaming state memory, and bounded byte copies. Hash arithmetic, buffering decisions, chunk processing, wrapping length arithmetic, and avalanche finalization are implemented in Rust. The caller contract requires input memory to remain readable for the supplied length and state storage to remain valid and unaliased, matching upstream. No C fallback implementation or export shim exists.

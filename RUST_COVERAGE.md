@@ -160,3 +160,7 @@ Sixty-six upstream implementation files now have verified in-kernel Rust counter
 ## 2026-12-05 cpumask verified
 
 `lib/cpumask.c` is verified in the narrow x86-64 tiny QEMU/KUnit scope. The inventory now records 67 verified implementation files and 65,873 implementation files remaining `NOT_STARTED` (approximately 0.102% verified implementation-file coverage). This is still library-level coverage only; no subsystem migration is claimed.
+
+## 2026-12-05 xxhash verified
+
+`lib/xxhash.c` is verified in the narrow x86-64 tiny QEMU/KUnit scope. The inventory now records 68 verified implementation files and 65,872 implementation files remaining `NOT_STARTED` (approximately 0.103% verified implementation-file coverage). This remains library-level coverage only.
