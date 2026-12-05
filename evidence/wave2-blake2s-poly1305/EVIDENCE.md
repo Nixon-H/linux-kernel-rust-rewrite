@@ -81,8 +81,16 @@ C object is linked.
 
 ## Independent audit
 
-Tinsel/OpenRouter adversarial audit of both final sources is recorded under
-`audit/`; findings are either fixed above or explicitly scoped under "Not claimed".
+Tinsel/OpenRouter (`stealth/tinsel-alpha`) reviewed both final sources with an
+adversarial prompt:
+
+- Poly1305: no concrete defects found.
+- BLAKE2s: one claimed critical ABI mismatch (`buflen`/`outlen` as `u8` upstream).
+  Rejected: this kernel's `include/crypto/blake2s.h:34-42` uses `unsigned int` for
+  both fields, exactly matching the Rust `c_uint` layout (size 120). The audit used
+  the userspace/RFC struct. See `audit/AUDIT.md` for the header quote and reasoning.
+  No other defect was reported; the auditor's manual trace confirms both keyed
+  digests.
 
 ## Not claimed
 

@@ -53,8 +53,8 @@ The cloud working branch is `devin/local-continuation-kernel-integration` at the
 
 ## ZCode parallel batch checkpoint (2026-12-06)
 
-The parallel branch `zcode/parallel-lib-batch-20261205` carries ten migration batches
-(`b23b4a1`, `ead709e`, `b049a59`, `db84a81`, `316f53c`, `7a1dd04`, `d5adf5f`, `25bcf04`, `e64e7ef`, `964e8db`) covering 122 verified files in the
+The parallel branch `zcode/parallel-lib-batch-20261205` carries eleven migration batches
+(`b23b4a1`, `ead709e`, `b049a59`, `db84a81`, `316f53c`, `7a1dd04`, `d5adf5f`, `25bcf04`, `e64e7ef`, `964e8db`, `4367465`) covering 124 verified files in the
 narrow x86_64 scope. Each migrated object has a warning-free build, a QEMU/KUnit pass, an export
 matrix, byte-identical canonical/tested sources and a zero-byte reconstruction diff.
 
@@ -78,6 +78,12 @@ Known limitations introduced or confirmed by this batch:
   is validated only on x86_64.
 - `nh`: `CONFIG_CRYPTO_LIB_NH_ARCH` acceleration is not implemented; the generic hook always
   returns false.
+- `blake2s`: the Rust port always uses the generic compression function. With
+  `CONFIG_CRYPTO_LIB_BLAKE2S_ARCH=y`, upstream dispatches to arch assembly, which this port does
+  not call; the unused arch objects remain in the tree and no performance parity is claimed.
+- `poly1305`: the generic path is ported, arch acceleration is not wired, and the
+  `CONFIG_CRYPTO_LIB_POLY1305=y/m` composite link was not exercised (forced builtin link in the
+  gate). The r3 clamp mask was corrected to upstream `0x3f03fff`; the RFC 7539 vector passes.
 - `chacha-block-generic`: generic permutation only; architectural ChaCha cores are not ported.
 - `crypto utils`/`memneq`/`chacha`: constant-time timing is unmeasured; the ChaCha wrapper
   always uses the generic path and a no-op composite init; the composite libcryptoutils/libchacha
