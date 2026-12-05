@@ -1,0 +1,101 @@
+--- a/lib/objpool_rust.rs
++++ b/lib/objpool_rust.rs
+@@ -27,10 +27,10 @@
+ //! warning, and this implementation deliberately preserves that contract rather than inventing a
+ //! new error path.
+ 
+-use core::sync::atomic::{AtomicU32, Ordering};
+ use kernel::bindings;
+ use kernel::ffi::{c_int, c_long, c_ulong, c_void};
+ use kernel::prelude::*;
++use kernel::sync::atomic::{Acquire, Relaxed, Release, atomic_load, atomic_store, cmpxchg};
+ 
+ const OBJPOOL_NR_OBJECT_MAX: c_int = 1 << 24;
+ const OBJPOOL_OBJECT_SIZE_MAX: c_int = 1 << 16;
+@@ -168,50 +168,46 @@
+ 
+ #[inline]
+ unsafe fn read_once_u32(ptr: *const u32) -> u32 {
+-    // SAFETY: the caller guarantees a valid object. Volatile access mirrors upstream READ_ONCE
+-    // without forming a Rust reference to locklessly shared memory.
+-    unsafe { core::ptr::read_volatile(ptr) }
++    // SAFETY: the caller guarantees a valid, naturally aligned object. A relaxed kernel atomic
++    // load is the LKMM-compatible form of upstream READ_ONCE().
++    unsafe { atomic_load(ptr.cast_mut(), Relaxed) }
+ }
+ 
+ #[inline]
+ unsafe fn read_once_ptr(ptr: *const *mut c_void) -> *mut c_void {
+-    // SAFETY: the caller guarantees a valid entry object. Volatile access mirrors READ_ONCE.
+-    unsafe { core::ptr::read_volatile(ptr) }
++    // SAFETY: the caller guarantees a valid, naturally aligned entry object. A relaxed kernel
++    // atomic load is the LKMM-compatible form of upstream READ_ONCE().
++    unsafe { atomic_load(ptr.cast_mut(), Relaxed) }
+ }
+ 
+ #[inline]
+ unsafe fn write_once_ptr(ptr: *mut *mut c_void, value: *mut c_void) {
+-    // SAFETY: the caller guarantees a valid entry object. Volatile access mirrors WRITE_ONCE.
+-    unsafe { core::ptr::write_volatile(ptr, value) }
++    // SAFETY: the caller guarantees a valid, naturally aligned entry object. A relaxed kernel
++    // atomic store is the LKMM-compatible form of upstream WRITE_ONCE().
++    unsafe { atomic_store(ptr, value, Relaxed) }
+ }
+ 
+ #[inline]
+ unsafe fn atomic_u32_load_acquire(ptr: *mut u32) -> u32 {
+     // SAFETY: objpool slot headers are allocated at least pointer-aligned. `head` and `tail` are
+-    // at offsets 0 and 4, so their addresses are 32-bit-aligned. C and Rust use the same atomic
+-    // object size and machine compare-exchange protocol on this word.
+-    unsafe { &*ptr.cast::<AtomicU32>() }.load(Ordering::Acquire)
++    // at offsets 0 and 4, so their addresses are 32-bit-aligned. All concurrent accesses use
++    // kernel atomic operations.
++    unsafe { atomic_load(ptr, Acquire) }
+ }
+ 
+ #[inline]
+ unsafe fn atomic_u32_store_release(ptr: *mut u32, value: u32) {
+     // SAFETY: same alignment and atomic-word invariants as atomic_u32_load_acquire().
+-    unsafe { &*ptr.cast::<AtomicU32>() }.store(value, Ordering::Release)
++    unsafe { atomic_store(ptr, value, Release) }
+ }
+ 
+ #[inline]
+ unsafe fn atomic_u32_try_cmpxchg_release(ptr: *mut u32, expected: &mut u32, new: u32) -> bool {
+-    // Linux documents try_cmpxchg_release() as release ordering on success and relaxed ordering
+-    // on failure; the failure case also updates the old value. This is exactly Rust's
+-    // compare_exchange shape with Ordering::Release/Ordering::Relaxed.
++    // Rust-for-Linux cmpxchg uses relaxed ordering for the load part of a failed operation,
++    // matching the upstream try_cmpxchg_release() contract.
+     //
+     // SAFETY: same alignment and atomic-word invariants as atomic_u32_load_acquire().
+-    match unsafe { &*ptr.cast::<AtomicU32>() }.compare_exchange(
+-        *expected,
+-        new,
+-        Ordering::Release,
+-        Ordering::Relaxed,
+-    ) {
++    match unsafe { cmpxchg(ptr, *expected, new, Release) } {
+         Ok(_) => true,
+         Err(actual) => {
+             *expected = actual;
+@@ -222,16 +218,11 @@
+ 
+ #[inline]
+ unsafe fn atomic_u32_try_cmpxchg_acquire(ptr: *mut u32, expected: &mut u32, new: u32) -> bool {
+-    // Linux documents try_cmpxchg_acquire() as acquire ordering on success and relaxed ordering
+-    // on failure; the failure case also updates the old value.
++    // Rust-for-Linux cmpxchg uses relaxed ordering for the load part of a failed operation,
++    // matching the upstream try_cmpxchg_acquire() contract.
+     //
+     // SAFETY: same alignment and atomic-word invariants as atomic_u32_load_acquire().
+-    match unsafe { &*ptr.cast::<AtomicU32>() }.compare_exchange(
+-        *expected,
+-        new,
+-        Ordering::Acquire,
+-        Ordering::Relaxed,
+-    ) {
++    match unsafe { cmpxchg(ptr, *expected, new, Acquire) } {
+         Ok(_) => true,
+         Err(actual) => {
+             *expected = actual;
