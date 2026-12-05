@@ -184,3 +184,8 @@ Both files use the pure-Rust `.export_symbol` metadata implementation in `rust/k
 ## 2026-12-05 radix-tree raw ABI and RCU boundary
 
 `kernel-rust/lib/radix-tree.c.rs` necessarily uses unsafe raw-pointer operations because the upstream radix-tree ABI exposes intrusive caller-owned objects, type-erased entries, RCU-protected slots, slab-cache nodes, per-cpu preload state, and C iterator structures without ownership or lifetime metadata. Unsafe code is confined to those object accesses, exact volatile/release helper calls, address-of-slot manipulation, and FFI calls into kernel services. Tree shape, counts, tags, iterator state, IDR free-list state, preload accounting, and deletion/shrinkage policy are implemented in Rust. Primitive-only helper/data files provide kernel-service access and upstream data instantiation but no radix-tree algorithm or export shim.
+
+
+## 2026-12-05 idr/IDA raw ABI, xarray, and RCU boundary
+
+`kernel-rust/lib/idr.c.rs` necessarily uses unsafe raw-pointer operations because the upstream IDR/IDA ABI exposes caller-owned intrusive objects, type-erased entries, xarray iterator state, RCU-protected slots, locking lifetime discipline, and kernel allocation interfaces without Rust ownership metadata. Unsafe code is confined to raw object/slot access, exact xarray/radix primitive transcription, bit manipulation, and FFI calls into kernel services. IDR/IDA allocation policy, cyclic state publication, iteration control flow, value compression, bitmap upgrade, free-mark handling, destruction, and error propagation are implemented in Rust. Primitive-only helper code exposes kernel services and the exact upstream WARN macro but contains no IDR/IDA algorithm or export shim.

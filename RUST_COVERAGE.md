@@ -189,3 +189,8 @@ Sixty-six upstream implementation files now have verified in-kernel Rust counter
 ## 2026-12-05 radix-tree verification update
 
 `lib/radix-tree.c` is verified in the narrow x86-64 QEMU/KUnit scope. The inventory now records 78 verified implementation files and 65,862 implementation files remaining `NOT_STARTED` (approximately 0.118% verified implementation-file coverage). This is a core library/data-structure migration only; no complete kernel subsystem migration or production completeness is claimed. CONFIG_BASE_SMALL/32-bit/non-x86 runtime validation, broad consumer stress, true-SMP/fault-injection validation, and performance parity remain unclaimed.
+
+
+## 2026-12-05 idr/IDA verification update
+
+`lib/idr.c` is verified in the narrow x86-64 QEMU/KUnit scope. The inventory now records 79 verified implementation files and 65,861 implementation files remaining `NOT_STARTED` (approximately 0.120% verified implementation-file coverage). This is a core library/data-structure migration only; no complete kernel subsystem migration or production completeness is claimed. Userspace-only `ida_dump`, 32-bit/CONFIG_BASE_SMALL/non-x86 runtime validation, broad consumer stress, true-SMP/fault-injection validation, and performance parity remain unclaimed.

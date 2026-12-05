@@ -43,8 +43,10 @@ Seventy-two library/data-structure implementation files have verified Rust repla
 
 ## Current local checkpoint
 
-The cloud working branch is `devin/local-continuation-kernel-integration` at the radix-tree migration checkpoint. Seventy-eight library/data-structure files are verified in the narrow x86-64 scope and use pure-Rust integration without fallback/export-shim C objects.
+The cloud working branch is `devin/local-continuation-kernel-integration` at the idr/IDA migration checkpoint. Seventy-nine library/data-structure files are verified in the narrow x86-64 scope and use pure-Rust integration without fallback/export-shim C objects.
 
 - `bitmap` NUMA-only onto/fold logic, 32-bit arr64 conversion, non-x86 behavior, broad consumer stress, and performance parity are not runtime-validated in the recorded x86-64 configuration.
 
 - `radix-tree` CONFIG_BASE_SMALL/32-bit/non-x86 runtime behavior, broad consumer stress, true-SMP/fault-injection validation, and performance parity are not validated in the recorded x86-64 configuration.
+
+- `idr/IDA` userspace-only `ida_dump` compatibility, 32-bit/CONFIG_BASE_SMALL/non-x86 runtime behavior, broad consumer stress, true-SMP/fault-injection validation, and performance parity are not validated in the recorded x86-64 configuration.
