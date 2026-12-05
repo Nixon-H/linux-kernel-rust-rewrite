@@ -50,3 +50,47 @@ The cloud working branch is `devin/local-continuation-kernel-integration` at the
 - `radix-tree` CONFIG_BASE_SMALL/32-bit/non-x86 runtime behavior, broad consumer stress, true-SMP/fault-injection validation, and performance parity are not validated in the recorded x86-64 configuration.
 
 - `idr/IDA` userspace-only `ida_dump` compatibility, 32-bit/CONFIG_BASE_SMALL/non-x86 runtime behavior, broad consumer stress, true-SMP/fault-injection validation, and performance parity are not validated in the recorded x86-64 configuration.
+
+## ZCode parallel batch checkpoint (2026-12-06)
+
+The parallel branch `zcode/parallel-lib-batch-20261205` carries five migration batches
+(`b23b4a1`, `ead709e`, `b049a59`, `db84a81`, `316f53c`) covering 115 verified files in the
+narrow x86_64 scope. Each migrated object has a warning-free build, a QEMU/KUnit pass, an export
+matrix, byte-identical canonical/tested sources and a zero-byte reconstruction diff.
+
+Known limitations introduced or confirmed by this batch:
+
+- `div64`: Rust cannot express the C `__weak` attribute on `__div64_32` or the `#ifndef`
+  arch/header override guards, so the generic 32-bit implementations are emitted as strong
+  symbols. The 32-bit helpers route through `__div64_32` and avoid u64 division libcalls, but
+  the 32-bit translation unit is not compiled or executed here. The zero-divisor path reports a
+  Rust panic/abort rather than reproducing the C hardware trap mechanism.
+- `min_heap`: 32-bit swap paths and non-x86 alignment configurations are not executed. The exact
+  `WARN_ONCE` message text is not emitted; per-site once flags, return values and no-mutation
+  behaviour are preserved.
+- `ucs2_string`: the once-per-call-site warning reports Rust file/line text rather than the C
+  message; unsigned long/size_t width equality is assumed per Linux ABI.
+- `int_log`/`int_pow`/`gcd`/`int_sqrt` KUnit suites: Rust identifiers cannot contain hyphens, so
+  suite names are `math_int_*`/`math_gcd` rather than the upstream `math-*`; parameterized cases
+  report as one KUnit loop per upstream case function.
+- `memregion`: the `CONFIG_MEMREGION=y` selection path was not exercised (forced-link harness);
+  the static IDA initializer assumes the zeroed spinlock/xarray representation is unlocked, which
+  is validated only on x86_64.
+- `nh`: `CONFIG_CRYPTO_LIB_NH_ARCH` acceleration is not implemented; the generic hook always
+  returns false.
+- `chacha-block-generic`: generic permutation only; architectural ChaCha cores are not ported.
+- `crypto utils`/`memneq`/`chacha`: constant-time properties are not timing-tested;
+  ChaCha arch acceleration is unavailable; the composite libcryptoutils/libchacha link was not
+  runtime-tested (standalone KUnit objects were used).
+
+Next actions:
+
+1. Establish at least a 32-bit compile/link validation target and exercise the
+   `cfg(not(CONFIG_64BIT))` code, including the div64 generic helpers.
+2. Decide and document a Rust weak-symbol strategy for `__div64_32`, or mark the affected
+   architectures as unsupported in the migration inventory.
+3. Implement or explicitly block the NH and ChaCha arch hooks on each architecture.
+4. Add native consumer tests for the crypto, memregion, and heap users; current tests are
+   in-kernel KUnit only.
+5. Re-run a complete security scan before making any project-wide security claim; the last
+   pre-push scan reported incomplete library/callgraph coverage.

@@ -426,3 +426,7 @@ The already verified `lib/llist.c` migration was corrected after audit showed th
 
 - Revised `min_heap` to use unaligned word accesses in all swap paths (Tinsel audit MAJOR: misaligned-base UB) and revised `div64` so the 32-bit helpers route through `__div64_32`; weak-symbol/override and trap differences are documented limitations. Both were rebuilt and re-ran their KUnit suites cleanly.
 - Migrated `lib/crypto/nh.c` and `lib/crypto/chacha-block-generic.c` to pure Rust as verified files 111-112. Warning-free build; QEMU/KUnit at SMP=2 (`nh_rust` 5/5, `chacha_block_generic_rust` 4/4) after correcting test vectors against independent references; exact `nh` GPL and ChaCha plain exports; byte identity and zero-byte reconstruction. NH arch acceleration, crypto API consumers, 32-bit/non-x86, and performance validation are not claimed.
+
+## 2026-12-06 — crypto utils, memneq and ChaCha wrapper
+
+- Migrated `lib/crypto/utils.c`, `lib/crypto/memneq.c` and `lib/crypto/chacha.c` to pure Rust as verified files 113-115. Warning-free build; QEMU/KUnit at SMP=2 (`crypto_utils_rust` pass, `rust_memneq` 11/11, `rust_chacha` 2/2); exact GPL/plain export matrix; composite metadata preserved through `libcryptoutils`/`libchacha`; byte identity and zero-byte reconstruction. Constant-time timing, ChaCha arch acceleration, crypto API consumers, composite-link runtime, 32-bit/non-x86, and performance validation are not claimed.
