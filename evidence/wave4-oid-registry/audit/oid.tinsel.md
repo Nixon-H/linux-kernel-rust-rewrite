@@ -1,0 +1,8 @@
+- **Line 836, High — `sprint_oid`: UB on permitted NULL/zero-size input**
+  `let end = unsafe { v.add(datasize) };` is executed unconditionally before the `v >= end` check. The safety contract at line 826 permits `data` to be invalid when `datasize == 0`, e.g. NULL. `ptr::add(0)` on NULL violates Rust's `add` precondition, even though no byte is dereferenced. `look_up_OID` and `parse_OID` avoid an add/deref on zero/small sizes; `sprint_oid` does not.
+
+- **Lines 914-918, Medium — `sprint_oid`: partial subsequent arc written on `-ENOBUFS`**
+  `buf_write(buf, bufsize_mut, &tmp2[..(1 + n_len)])` unconditionally copies `min(count2, bufsize_mut-1)` bytes plus NUL before the `count2 >= bufsize_mut` check. C formats subsequent arcs into `tmp[32]`, checks the length against the remaining `bufsize` first, and returns `-ENOBUFS` without copying a partial arc; the buffer retains the previous arcs and NUL. Rust leaves a truncated partial arc such as `.` or `.84` in the buffer on `-ENOBUFS`. Return code matches, buffer contents do not.
+
+- **Line 915, Low — `sprint_oid`: unchecked signed accumulation of return value**
+  `ret += count2 as ffi::c_int;` is a plain signed addition on `ffi::c_int`. With overflow checks enabled it panics on overflow, otherwise it wraps negative. Per-arc checks bound `ret` by the original `bufsize + 21`, so overflow is reachable when a caller supplies a valid buffer with `bufsize > INT_MAX`.

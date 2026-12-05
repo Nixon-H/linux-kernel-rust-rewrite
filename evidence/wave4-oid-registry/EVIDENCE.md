@@ -53,7 +53,8 @@ Tinsel found one real Rust-specific UB: with `datasize == 0` the initial
 The function now returns `-EBADMSG` (and writes `"(bad)"`) before forming the end
 pointer. The build was repeated (#101) and the suite re-run clean. The audit's other
 two points (truncated final arc on `-ENOBUFS`, `int` return overflow) match the C
-implementation's own snprintf/signed-int behavior and were not changed.
+implementation's own snprintf/signed-int behavior and were not changed. The raw
+Tinsel output is in `audit/oid.tinsel.md`.
 
 ## Runtime / KUnit
 
