@@ -53,8 +53,8 @@ The cloud working branch is `devin/local-continuation-kernel-integration` at the
 
 ## ZCode parallel batch checkpoint (2026-12-06)
 
-The parallel branch `zcode/parallel-lib-batch-20261205` carries thirteen migration batches
-(`b23b4a1`, `ead709e`, `b049a59`, `db84a81`, `316f53c`, `7a1dd04`, `d5adf5f`, `25bcf04`, `e64e7ef`, `964e8db`, `4367465`, `d7770ab`, `1b047eb`, `3864495`, `a64eba5`) covering 129 verified files in the
+The parallel branch `zcode/parallel-lib-batch-20261205` carries fourteen migration batches
+(`b23b4a1`, `ead709e`, `b049a59`, `db84a81`, `316f53c`, `7a1dd04`, `d5adf5f`, `25bcf04`, `e64e7ef`, `964e8db`, `4367465`, `d7770ab`, `1b047eb`, `3864495`, `a64eba5`, `57ec772`) covering 130 verified files in the
 narrow x86_64 scope. Each migrated object has a warning-free build, a QEMU/KUnit pass, an export
 matrix, byte-identical canonical/tested sources and a zero-byte reconstruction diff.
 
@@ -89,6 +89,9 @@ Known limitations introduced or confirmed by this batch:
 - `blake2b`: only `blake2b_update` and `blake2b_final` are exported, matching upstream; the
   context uses upstream `unsigned int` buflen/outlen, and the composite link was force-tested
   because `CONFIG_CRYPTO_LIB_BLAKE2B` is unset in the gate config.
+- `sg_split`: the `CONFIG_SG_SPLIT=y/m` composite path was not exercised (forced builtin
+  link); only the physical (unmapped) split has a KUnit vector, and `nb_splits == 0`
+  returns -ENOMEM instead of reproducing the C `ZERO_SIZE_PTR` dereference.
 - `oid_registry`: the 106 OID encodings were checked byte-for-byte against the real
   `build_OID_registry` output, but the `CONFIG_OID_REGISTRY=y/m` composite path was not
   exercised (forced builtin link), and no X.509 consumer stress or 32-bit build is claimed.
