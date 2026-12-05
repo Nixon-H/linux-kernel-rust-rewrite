@@ -345,3 +345,7 @@ The already verified `lib/dec_and_lock.c` implementation gained a test-only four
 ## 2026-12-05 — linear_ranges migration
 
 `lib/linear_ranges.c` is a verified pure-Rust migration. The original C implementation was removed. Rust implements value counting, maximum/value lookup, low/high/within selector mapping, array scanning, exact error behavior, zero-step behavior, wrapping unsigned arithmetic, module metadata, ABI, and export metadata. Warning-free final build #106; embedded `linear_ranges_rust` passed 3/3; the unchanged upstream linear-ranges test passed 4/4; exactly ten GPL exports are present; exact reconstruction through patch 0055. Inventory: 72 verified implementation files; 65,868 NOT_STARTED. Broad consumer stress, fault injection, non-x86 behavior, and performance parity are not claimed.
+
+## 2026-12-05 — union_find migration
+
+`lib/union_find.c` is a verified pure-Rust migration. The original C implementation was removed. Rust implements exact union-by-rank and path-halving behavior, including branch/tie direction, parent-before-rank store ordering, wrapping unsigned rank arithmetic, module metadata, ABI, and upstream non-export behavior. Warning-free final build #108; embedded `union_find_rust` passed; no export entries were added, matching upstream; exact reconstruction through patch 0056. Inventory: 73 verified implementation files; 65,867 NOT_STARTED. Reliable multi-CPU cpuset-consumer stress, allocation-failure injection, non-x86 validation, and performance parity are not claimed.

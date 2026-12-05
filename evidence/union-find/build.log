@@ -1,0 +1,13 @@
+  LD      vmlinux.o
+  MODPOST Module.symvers
+  CC      .vmlinux.export.o
+  AS      .tmp_vmlinux0.kallsyms.o
+  AS      .tmp_vmlinux1.kallsyms.o
+  AS      .tmp_vmlinux2.kallsyms.o
+  LD      vmlinux.unstripped
+  OBJCOPY arch/x86/boot/vmlinux.bin
+  AS      arch/x86/boot/header.o
+  LD      arch/x86/boot/setup.elf
+  OBJCOPY arch/x86/boot/setup.bin
+  BUILD   arch/x86/boot/bzImage
+Kernel: arch/x86/boot/bzImage is ready  (#107)
