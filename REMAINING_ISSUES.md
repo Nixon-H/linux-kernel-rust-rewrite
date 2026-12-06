@@ -126,8 +126,8 @@ Next actions:
 
 ## ZCode session handoff (2026-12-06)
 
-State: 131 VERIFIED files on `zcode/parallel-lib-batch-20261205`, pushed through the Wave-6
-commit (Wave-2 Poly1305 C-layout fix landed in `60cbd33`). Latest waves and evidence:
+State: 131 VERIFIED / 65,809 NOT_STARTED / 30,153 NOT_APPLICABLE, pushed through `2f4f220`
+(Wave-6 commit `b4f6118`; Wave-2 Poly1305 C-layout fix `60cbd33`). Latest waves and evidence:
 
 - Wave 3: `lib/crypto/{sha1,sha256,md5,blake2b}.c` (commits `1b047eb`, `3864495`); KUnit
   5/5, 11/11, 10/10, 5/5; zero-block helpers fixed after audit.
