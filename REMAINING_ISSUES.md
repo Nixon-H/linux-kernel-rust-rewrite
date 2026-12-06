@@ -142,6 +142,11 @@ State: 135 VERIFIED / 65,805 NOT_STARTED / 30,153 NOT_APPLICABLE, pushed through
 - Wave 9: `lib/ts_bm.c`; KUnit 2/2; bad/good-shift tables and block-local matching.
 - Wave 10: `lib/ts_fsm.c`; KUnit 2/2; ctype lookup table derived in Rust and verified
   256/256 against the C initializer; `textsearch_rust` 4/4 cross-module with all three.
+- Sanitizer gate (2026-12-06): KASAN and KCSAN kernels built from the same base
+  config (separate builds because KCSAN depends on `!KASAN`). All 13 migrated suites
+  passed under both (59/59 tests); 0 KASAN reports, 0 KCSAN data races, KCSAN selftest
+  3/3. KASAN instruments Rust, KCSAN does not in this tree. Evidence:
+  `evidence/sanitizer-gate-20261206/`.
 
 Pending in this session:
 
@@ -170,8 +175,13 @@ Suggested next migration candidates, in rough order of readiness:
 - **Full security scan**: the last pre-push Mimosa scan reported incomplete
   `library_source` and partial `callgraph` coverage. No project-wide security claim is made
   and a complete scan must be re-run before one can be.
-- **Sanitizers**: no KASAN, KCSAN, UBSAN, KFENCE or lockdep boot has been run for the
-  migrated objects; all gates are plain `kunit.enable=1` QEMU boots.
+- **Sanitizers**: KASAN and KCSAN boot gates are now closed for the 13 migrated
+  crypto/lib suites (2026-12-06): KASAN `GENERIC`+`INLINE` 13/13 suites, 59/59
+  tests, 0 reports; KCSAN 13/13 suites, 59/59 tests, 0 data races, selftest 3/3.
+  KASAN instruments Rust (`RUSTFLAGS_KASAN`); KCSAN does not instrument Rust in
+  this tree (no `RUSTFLAGS_KCSAN`), so its result covers C and the C/Rust
+  boundary only. Evidence: `evidence/sanitizer-gate-20261206/`.
+  UBSAN, KFENCE, KMEMLEAK and lockdep boots remain outstanding.
 - **Fuzzing**: no syzkaller/syzbot reproduction or continuous fuzzing has been run against
   the migrated crypto/lib interfaces.
 - **Performance**: no benchmark comparison against the C implementations; `BENCHMARKS.md`
