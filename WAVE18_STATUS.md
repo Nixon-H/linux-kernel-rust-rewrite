@@ -2,39 +2,50 @@
 
 Updated: 2026-12-07
 
-## Baseline (rebuilt clean)
-A pristine linux-7.3.7 tree plus the integration patch series (0110-0128, 92 applied clean,
-7 conflicted and resolved manually) is now the canonical tree:
-`/home/ubuntu/kernel2`, reproducible with `tools/setup_baseline_kernel2.sh`.
+## Verified (this wave)
+6 new files, each with build + boot evidence, committed as patches 0129-0133:
+| Patch | File | Evidence |
+|---|---|---|
+| 0129 | crypto/asymmetric_keys/signature.c | bzImage #13, boot to initramfs complete, no panic |
+| 0130 | drivers/base/init.c, drivers/base/test/root-device-test.c | bzImage #14, boot clean |
+| 0131 | drivers/acpi/debugfs.c | bzImage #15, boot clean |
+| 0132 | drivers/acpi/acpica/uthex.c | bzImage #17, boot clean |
+| 0133 | drivers/acpi/acpica/utascii.c | bzImage #19, boot clean |
 
-Real defects found and fixed while rebuilding the baseline:
-1. `lib/memweight_rust.rs` used inline-asm label `1:`, which current rustc rejects. Changed to
-   `2:`/`3:` with matching `2b`/`3b` references.
-2. `lib/once_rust.rs` `static_key` initialiser missed the new `__bindgen_anon_1` field; added
-   `..unsafe { core::mem::zeroed() }`.
-3. `lib/crypto/utils_rust.rs` used `#[export]`; changed to `#[no_mangle]`.
-4. `lib/ctype.c`, `lib/cmdline.c` are `#include`d as source by the x86 decompressor / EFI stub.
-   The migration deletes them, so they are restored as build-time inputs for boot stubs only
-   (the kernel runtime uses the Rust ports). EFI stub is disabled in this build profile.
-   This is a documented compatibility blocker, not a silent fallback.
+Baseline carried in: 137. **Total verified: 143.**
 
-Build/boot evidence: broad config builds clean (`bzImage #2`) and the kernel boots in QEMU.
+## Rejected with evidence (not counted)
+- `crypto/lzo.c`, `crypto/lzo-rle.c`: kernel panics in init (SIGSEGV) when built in.
+- `drivers/acpi/acpica/pswalk.c`: boot hangs in the ACPI namespace walk at ~0.7 s.
+- `drivers/gpu/drm/drm_buddy.c`: port omits static helpers it then declares extern
+  (gpu_buddy_block_offset/size/driver_lock_held undefined at link).
+- `drivers/gpu/drm/drm_bridge_helper.c`, `drm/display/drm_display_helper_mod.c`:
+  undeclared inline macros (IS_ERR/PTR_ERR) and module-only symbol references.
+- `drivers/acpi/processor_pdc.c`: depends on the non-trivial arch inline
+  `arch_acpi_set_proc_cap_bits`, which cannot be reproduced from bindings.
 
-## Drafts
-- 566 drafts (batch 1) + 264 (batch 2) + 141 (batch 3) + 630 repaired drafts produced.
-- Structural parity (exports + function presence) on batch 1: 259/566 fully clean,
-  15 export-set mismatches identified explicitly (e.g. `crypto/cipher.c`,
-  `drivers/clk/meson/meson-clkc-utils.c`, `drivers/gpu/drm/drm_eld.c`).
-- Compile gates: 53/566 in the earlier tree; 14/36 and 13/33 on the two clean-tree gates.
-- These numbers are drafts/gate results only. Nothing from the wave is VERIFIED yet.
+## Baseline fixes required to build at all
+- `lib/memweight_rust.rs`: numeric asm labels `1:`/`2:` -> `2:`/`3:`.
+- `lib/once_rust.rs`: `static_key` init needs `__bindgen_anon_1` (zeroed fallback).
+- `lib/crypto/utils_rust.rs`: `#[export]` -> `#[no_mangle]`.
+- `lib/ctype.c` and `lib/cmdline.c` restored as build inputs for the x86 decompressor
+  (the decompressor `#include`s them). EFI stub disabled in this build profile.
+- Added `export_c_symbol_ns_gpl!` macro (EXPORT_SYMBOL_NS_GPL had no Rust form).
+
+## Draft pipeline
+- 971 drafts from three batches + 630 repaired drafts; plus in-flight swarms:
+  OpenCode `subq-savant-1.4-free` (2,000-job manifest, ~140 done, ~85% ok) and
+  SubQ `subq-savant-latest` at 10 concurrent (1,000-job manifest, ~30 done).
+- Structural parity on batch 1: 259/566 fully clean, 15 explicit export-set mismatches.
+- Only 35 of the new drafts are buildable under the current config; drivers/wireless
+  and similar need additional CONFIG options to be gateable.
 
 ## Environment constraints
-- Devin VM reboots roughly every 15-20 min; a full broad build needs repeated resumable passes.
-- Tinsel: OpenRouter free daily quota exhausted (1000/day).
-- DeepSeek subagents on the Claude harness: model_not_found; OpenCode HTTP swarms work.
-- Claude subagent concurrency cap: 20.
+- Devin VM reboots/suspends every 15-20 min; full broad builds need resumable passes.
+- OpenRouter tinsel free quota exhausted; DeepSeek subagents unavailable on this harness.
+- Claude subagent cap 20; SSH mux needs periodic rebuild.
 
-## Next
-1. Finish integrated build with the 13 accepted files, boot, and only then mark them VERIFIED.
-2. Repeat gate/repair on the remaining buildable drafts.
-3. Commit each accepted batch as its own patch and push to `zcode/wave18-checkpoint`.
+## Honest throughput
+Verified: ~6 per several hours with full boot gating. Draft generation: ~2-3/min.
+10,000 verified files in 24h is not attainable under these constraints; 10,000 drafts
+is possible in the pipeline but most would not survive compile/boot gates.
