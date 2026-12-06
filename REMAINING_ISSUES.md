@@ -174,3 +174,18 @@ Suggested next migration candidates, in rough order of readiness:
 - **ABI coverage**: several composite `lib*` objects were force-linked because their Kconfig
   symbols are unset in the minimal gate config; the real `=y/m` link path and module loading
   are unverified for those files.
+- **Foundation blockers for the next candidates**:
+  - `lib/textsearch.c` needs RCU list primitives (`list_add_tail_rcu`,
+    `list_for_each_entry_rcu`, `rcu_read_lock`) and module-ref handling
+    (`try_module_get`/`module_put` are static inlines; the gate has
+    `CONFIG_MODULE_UNLOAD=n`), plus `request_module` autoload. A spinlock-only port would
+    change concurrency and module-lifetime semantics.
+  - `lib/prime_numbers.c` relies on RCU readers and `kfree_rcu` reclamation for its global
+    sieve. A spinlock/mutex substitute would either serialize atomic readers or leak; this
+    is a semantic change, not a 1:1 port.
+  - Kernel Rust here has no const-initializable static spinlock/mutex path and no `kzalloc`
+    binding; several remaining files also need `__kmalloc_noprof` wrappers/zeroing.
+  - Next engineering step is a reusable Rust RCU/list/module-ref foundation (and the
+    corresponding `bindings_helper.h` includes), then these files can be ported without
+    weakening semantics. The exploratory `linux/textsearch.h` bindings change was reverted
+    rather than left half-integrated.
