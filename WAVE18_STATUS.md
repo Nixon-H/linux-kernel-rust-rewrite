@@ -12,8 +12,10 @@ Updated: 2026-12-07
 | 0132 | drivers/acpi/acpica/uthex.c | bzImage #17, boot clean |
 | 0133 | drivers/acpi/acpica/utascii.c | bzImage #19, boot clean |
 | 0134 | aegis128-neon, drbd_buildtag, dpmcp, rust_binder_events, nsdumpdv, mt76x2/mac | bzImage #21 + all modules link, boot clean |
+| 0135 | three iwlwifi KUnit test modules | bzImage #21 + modules, boot clean |
+| 0136 | drivers/gpu/drm/drm_buddy.c | bzImage #22 + modules, boot re-run COMPLETE=1 |
 
-Baseline carried in: 137. **Total verified: 149.**
+Baseline carried in: 137. **Total verified: 153.**
 
 ## Rejected with evidence (not counted)
 - `crypto/lzo.c`, `crypto/lzo-rle.c`: kernel panics in init (SIGSEGV) when built in.
