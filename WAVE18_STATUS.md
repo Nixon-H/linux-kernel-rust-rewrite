@@ -2,41 +2,39 @@
 
 Updated: 2026-12-07
 
-## Carried-in baseline
-137 VERIFIED files, committed at `f2c1d58` on `zcode/parallel-lib-batch-20261205`.
-Batch-17 "22 survivors" were never compiled by their gate (CONFIG_NET off, kunit.enable=0)
-and remain drafts. They were quarantined to `/home/ubuntu/w18/quarantine/`.
+## Baseline (rebuilt clean)
+A pristine linux-7.3.7 tree plus the integration patch series (0110-0128, 92 applied clean,
+7 conflicted and resolved manually) is now the canonical tree:
+`/home/ubuntu/kernel2`, reproducible with `tools/setup_baseline_kernel2.sh`.
 
-## Draft pipeline this session
-| Batch | Pool | Drafts written | Notes |
-|---|---|---|---|
-| w18 batch 1 | 600 smallest C files | 566 | tinsel (90), beam (218+147), deepseek (111) |
-| w18 batch 2 | next 300 C files | 264 | beam |
-| w18 batch 3 | next 300 C files | 141 | beam, 154 provider failures |
-| repair round 1 | 122 failures | 120 | compiler-error-fed |
-| repair round 2 | 513 failures | 510 | compiler-error-fed |
+Real defects found and fixed while rebuilding the baseline:
+1. `lib/memweight_rust.rs` used inline-asm label `1:`, which current rustc rejects. Changed to
+   `2:`/`3:` with matching `2b`/`3b` references.
+2. `lib/once_rust.rs` `static_key` initialiser missed the new `__bindgen_anon_1` field; added
+   `..unsafe { core::mem::zeroed() }`.
+3. `lib/crypto/utils_rust.rs` used `#[export]`; changed to `#[no_mangle]`.
+4. `lib/ctype.c`, `lib/cmdline.c` are `#include`d as source by the x86 decompressor / EFI stub.
+   The migration deletes them, so they are restored as build-time inputs for boot stubs only
+   (the kernel runtime uses the Rust ports). EFI stub is disabled in this build profile.
+   This is a documented compatibility blocker, not a silent fallback.
 
-Drafts are on local disk (`src600`, `src1200`, `src1500`) and staged on the VM.
+Build/boot evidence: broad config builds clean (`bzImage #2`) and the kernel boots in QEMU.
 
-## Gate results (per-object compile, wave config)
-- First gate: 53 PASS / 513 FAIL of 566 (9.4%).
-- Post-repair audit by a second agent: 85 / 566 compile-clean, 78 with exact export parity.
-- 0 files are verified end-to-end (no full link + boot + KUnit evidence yet).
-
-## Incident: shared build tree
-Automated gate/revert scripts removed and duplicated Makefile lines in the shared VM tree
-(`/home/ubuntu/zcode-lockdep-src`), including lines belonging to the 137 verified files.
-The link now fails on a handful of symbols (`group_cpus_evenly`, `polynomial_calc`,
-`real_mode_blob`). Recovery in progress from a pristine linux-7.3.7 tarball plus the
-integration patch series 0116-0128.
+## Drafts
+- 566 drafts (batch 1) + 264 (batch 2) + 141 (batch 3) + 630 repaired drafts produced.
+- Structural parity (exports + function presence) on batch 1: 259/566 fully clean,
+  15 export-set mismatches identified explicitly (e.g. `crypto/cipher.c`,
+  `drivers/clk/meson/meson-clkc-utils.c`, `drivers/gpu/drm/drm_eld.c`).
+- Compile gates: 53/566 in the earlier tree; 14/36 and 13/33 on the two clean-tree gates.
+- These numbers are drafts/gate results only. Nothing from the wave is VERIFIED yet.
 
 ## Environment constraints
-- Devin VM reboots roughly every 15-20 minutes; long builds are frequently killed.
+- Devin VM reboots roughly every 15-20 min; a full broad build needs repeated resumable passes.
 - Tinsel: OpenRouter free daily quota exhausted (1000/day).
-- DeepSeek subagents in the Claude harness return model_not_found; OpenCode HTTP swarms work.
+- DeepSeek subagents on the Claude harness: model_not_found; OpenCode HTTP swarms work.
 - Claude subagent concurrency cap: 20.
 
 ## Next
-1. Pristine tree + patches = ground-truth integration of the 137 verified files.
-2. Integrate wave-18 compile-clean files in small batches with incremental build + boot.
-3. Commit and push after each accepted batch.
+1. Finish integrated build with the 13 accepted files, boot, and only then mark them VERIFIED.
+2. Repeat gate/repair on the remaining buildable drafts.
+3. Commit each accepted batch as its own patch and push to `zcode/wave18-checkpoint`.
