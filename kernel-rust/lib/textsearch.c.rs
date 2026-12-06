@@ -13,6 +13,7 @@
 
 use core::ffi::{c_char, c_int, c_uint, c_void};
 use core::ptr;
+use core::sync::atomic::{AtomicBool, Ordering};
 
 use kernel::bindings;
 use kernel::prelude::*;
@@ -29,6 +30,21 @@ const MAX_ERRNO: usize = 4095;
 
 static mut TS_REGISTRY: [usize; MAX_TS_OPS] = [0; MAX_TS_OPS];
 static mut TS_LOCK: bindings::spinlock_t = unsafe { core::mem::zeroed() };
+
+static ALGOS_REGISTERED: AtomicBool = AtomicBool::new(false);
+
+extern "C" {
+    fn ts_kmp_init() -> c_int;
+}
+
+/// Register the built-in Rust algorithms once, before the first lookup.
+fn ensure_builtin_algorithms() {
+    if !ALGOS_REGISTERED.swap(true, Ordering::AcqRel) {
+        unsafe {
+            let _ = ts_kmp_init();
+        }
+    }
+}
 
 const TS_CB_LEN_OFF: usize = 0;
 const TS_CB_DATA_OFF: usize = 8;
@@ -325,6 +341,7 @@ pub unsafe extern "C" fn textsearch_prepare(
     if len == 0 || algo.is_null() {
         return err_ptr(EINVAL) as *mut TsConfig;
     }
+    ensure_builtin_algorithms();
     unsafe {
         let algo_b = algo.cast::<u8>();
         ts_lock();

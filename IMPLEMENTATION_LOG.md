@@ -471,3 +471,7 @@ The already verified `lib/llist.c` migration was corrected after audit showed th
 ## 2026-12-06 — Wave 7: textsearch core
 
 - Migrated `lib/textsearch.c` to pure Rust as verified file 132. The C RCU list is replaced by a fixed 16-slot registry under a raw spinlock, with algorithm callbacks outside the lock; `TS_AUTOLOAD` is supported via `__request_module`. Warning-free x86_64 build #107; filtered QEMU/KUnit `textsearch_rust` 4/4 (kmp/bm lookup + find, second occurrence, empty-pattern rejection, duplicate/unknown registration) with `INITRAMFS_TESTS_COMPLETE` and no Oops; five exports present; patch 0121 reconstructs exactly; C core file deleted. The three algorithm files remain C consumers in this wave. RCU-reader serialization, module-unload safety, the 16-entry cap, 32-bit/non-x86 and consumer stress are not claimed.
+
+## 2026-12-06 — Wave 8: KMP text search
+
+- Migrated `lib/ts_kmp.c` to pure Rust as verified file 133. The textsearch core now registers the Rust `kmp` ops lazily on the first prepare, avoiding a second built-in module object. Warning-free x86_64 build #111; filtered QEMU/KUnit `ts_kmp_rust` 2/2 (case-insensitive match, pattern round-trip) with `INITRAMFS_TESTS_COMPLETE` and no Oops; no C KMP symbols linked; patch 0122 reconstructs exactly. `ts_bm.c`/`ts_fsm.c` remain C, case folding is ASCII (kernel `_ctype` leaves high bytes unchanged), and 32-bit/non-x86/consumer stress are not claimed.
