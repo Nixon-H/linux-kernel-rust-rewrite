@@ -1,0 +1,79 @@
+--- a/drivers/net/wireless/intel/iwlwifi/tests/Makefile	2026-12-06 22:43:11.228170172 +0000
++++ b/drivers/net/wireless/intel/iwlwifi/tests/Makefile	2026-12-06 22:43:11.229170167 +0000
+@@ -1,6 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
+ 
+-iwlwifi-tests-y += module.o devinfo.o utils.o nvm_parse.o
++iwlwifi-tests-y += module_rust.o devinfo.o utils.o nvm_parse.o
+ 
+ ccflags-y += -I$(src)/../
+ 
+--- /dev/null
++++ b/drivers/net/wireless/intel/iwlwifi/tests/module_rust.rs
+@@ -0,0 +1,13 @@
++// SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
++//
++// Module boilerplate for the iwlwifi kunit module.
++//
++// Copyright (C) 2023 Intel Corporation
++
++#[used]
++#[link_section = ".modinfo"]
++static LICENSE: [u8; 12] = *b"license=GPL\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static DESCRIPTION: [u8; 36] = *b"description=kunit tests for iwlwifi\0";
+--- a/drivers/net/wireless/intel/iwlwifi/mld/tests/Makefile	2026-12-06 22:43:11.241170109 +0000
++++ b/drivers/net/wireless/intel/iwlwifi/mld/tests/Makefile	2026-12-06 22:43:11.243170100 +0000
+@@ -1,5 +1,5 @@
+ # SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
+-iwlmld-tests-y += module.o hcmd.o utils.o link.o rx.o agg.o link-selection.o
++iwlmld-tests-y += module_rust.o hcmd.o utils.o link.o rx.o agg.o link-selection.o
+ iwlmld-tests-y += chan_load_thresh.o
+ 
+ ccflags-y += -I$(src)/../
+--- /dev/null
++++ b/drivers/net/wireless/intel/iwlwifi/mld/tests/module_rust.rs
+@@ -0,0 +1,18 @@
++// SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
++/*
++ * This is just module boilerplate for the iwlmld kunit module.
++ *
++ * Copyright (C) 2024 Intel Corporation
++ */
++
++#[used]
++#[link_section = ".modinfo"]
++static IMPORT_NS: [u8; 18] = *b"import_ns=IWLWIFI\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static LICENSE: [u8; 12] = *b"license=GPL\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static DESCRIPTION: [u8; 35] = *b"description=kunit tests for iwlmld\0";
+--- a/drivers/net/wireless/intel/iwlwifi/mvm/tests/Makefile	2026-12-06 22:43:11.255170042 +0000
++++ b/drivers/net/wireless/intel/iwlwifi/mvm/tests/Makefile	2026-12-06 22:43:11.256170037 +0000
+@@ -1,3 +1,3 @@
+-iwlmvm-tests-y += module.o hcmd.o
++iwlmvm-tests-y += module_rust.o hcmd.o
+ 
+ obj-$(CONFIG_IWLWIFI_KUNIT_TESTS) += iwlmvm-tests.o
+--- /dev/null
++++ b/drivers/net/wireless/intel/iwlwifi/mvm/tests/module_rust.rs
+@@ -0,0 +1,13 @@
++// SPDX-License-Identifier: GPL-2.0-only
++//! Module boilerplate for the iwlmvm kunit module.
++//!
++//! Copyright (C) 2024 Intel Corporation
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_LICENSE_GPL: [u8; 12] = *b"license=GPL\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_DESCRIPTION_IWLMVM_KUNIT: [u8; 35] =
++    *b"description=kunit tests for iwlmvm\0";
