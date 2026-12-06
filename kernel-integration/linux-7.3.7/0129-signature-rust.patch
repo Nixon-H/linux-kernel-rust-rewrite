@@ -1,0 +1,132 @@
+--- a/crypto/asymmetric_keys/Makefile	2026-12-06 21:28:39.702453583 +0000
++++ b/crypto/asymmetric_keys/Makefile	2026-12-06 21:28:39.705453576 +0000
+@@ -8,7 +8,7 @@
+ asymmetric_keys-y := \
+ 	asymmetric_type.o \
+ 	restrict.o \
+-	signature.o
++	signature_rust.o
+ 
+ obj-$(CONFIG_ASYMMETRIC_PUBLIC_KEY_SUBTYPE) += public_key.o
+ 
+--- /dev/null
++++ b/crypto/asymmetric_keys/signature_rust.rs
+@@ -0,0 +1,118 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++use core::ffi::{c_int, c_void};
++
++use kernel::prelude::*;
++
++#[repr(C)]
++pub struct key_type {
++    _private: [u8; 0],
++}
++
++#[repr(C)]
++pub struct key {
++    pub type_: *mut key_type,
++    pub payload: key_payload,
++}
++
++#[repr(C)]
++pub union key_payload {
++    pub data: [*mut c_void; 4],
++}
++
++#[repr(C)]
++pub struct asymmetric_key_subtype {
++    pub query: Option<unsafe extern "C" fn(*const kernel_pkey_params, *mut kernel_pkey_query) -> c_int>,
++    pub verify_signature: Option<unsafe extern "C" fn(*const key, *const public_key_signature) -> c_int>,
++}
++
++#[repr(C)]
++pub struct public_key_signature {
++    pub auth_ids: [*mut c_void; 2],
++    pub s: *mut c_void,
++    pub m: *mut c_void,
++    pub m_free: bool,
++}
++
++#[repr(C)]
++pub struct kernel_pkey_params {
++    pub key: *mut key,
++}
++
++#[repr(C)]
++pub struct kernel_pkey_query {
++    _private: [u8; 0],
++}
++
++unsafe extern "C" {
++    static key_type_asymmetric: key_type;
++}
++
++/// Destroy a public key signature.
++#[no_mangle]
++pub unsafe extern "C" fn public_key_signature_free(sig: *mut public_key_signature) {
++    if sig.is_null() {
++        return;
++    }
++    let auth_ids = unsafe { (*sig).auth_ids };
++    let sig_s = unsafe { (*sig).s };
++    let sig_m = unsafe { (*sig).m };
++    let m_free = unsafe { (*sig).m_free };
++
++    for i in 0..auth_ids.len() {
++        unsafe { kernel::bindings::kfree(auth_ids[i]) };
++    }
++    unsafe { kernel::bindings::kfree(sig_s) };
++    if m_free {
++        unsafe { kernel::bindings::kfree(sig_m) };
++    }
++    unsafe { kernel::bindings::kfree(sig as *mut c_void) };
++}
++kernel::export_c_symbol_gpl!(public_key_signature_free);
++
++unsafe fn asymmetric_key_subtype(key: *const key) -> *const asymmetric_key_subtype {
++    unsafe { (*key).payload.data[1] as *const asymmetric_key_subtype }
++}
++
++/// Get information about an asymmetric key.
++#[no_mangle]
++pub unsafe extern "C" fn query_asymmetric_key(
++    params: *const kernel_pkey_params,
++    info: *mut kernel_pkey_query,
++) -> c_int {
++    let key = unsafe { (*params).key };
++    let kt: *const key_type = core::ptr::addr_of!(key_type_asymmetric);
++    if unsafe { (*key).type_ } != kt as *mut key_type {
++        return -(kernel::bindings::EINVAL as c_int);
++    }
++    let subtype = unsafe { asymmetric_key_subtype(key) };
++    if subtype.is_null() || unsafe { (*key).payload.data[0] }.is_null() {
++        return -(kernel::bindings::EINVAL as c_int);
++    }
++    match unsafe { (*subtype).query } {
++        Some(f) => unsafe { f(params, info) },
++        None => -(kernel::bindings::ENOTSUPP as c_int),
++    }
++}
++kernel::export_c_symbol_gpl!(query_asymmetric_key);
++
++/// Initiate the use of an asymmetric key to verify a signature.
++#[no_mangle]
++pub unsafe extern "C" fn verify_signature(
++    key: *const key,
++    sig: *const public_key_signature,
++) -> c_int {
++    let kt: *const key_type = core::ptr::addr_of!(key_type_asymmetric);
++    if unsafe { (*key).type_ } != kt as *mut key_type {
++        return -(kernel::bindings::EINVAL as c_int);
++    }
++    let subtype = unsafe { asymmetric_key_subtype(key) };
++    if subtype.is_null() || unsafe { (*key).payload.data[0] }.is_null() {
++        return -(kernel::bindings::EINVAL as c_int);
++    }
++    match unsafe { (*subtype).verify_signature } {
++        Some(f) => unsafe { f(key, sig) },
++        None => -(kernel::bindings::ENOTSUPP as c_int),
++    }
++}
++kernel::export_c_symbol_gpl!(verify_signature);
