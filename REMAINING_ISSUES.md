@@ -126,14 +126,16 @@ Next actions:
 
 ## ZCode session handoff (2026-12-06)
 
-State: 130 VERIFIED files on `zcode/parallel-lib-batch-20261205`, pushed through commit
-`0ecf5cd`. Latest waves and evidence:
+State: 131 VERIFIED files on `zcode/parallel-lib-batch-20261205`, pushed through the Wave-6
+commit (Wave-2 Poly1305 C-layout fix landed in `60cbd33`). Latest waves and evidence:
 
 - Wave 3: `lib/crypto/{sha1,sha256,md5,blake2b}.c` (commits `1b047eb`, `3864495`); KUnit
   5/5, 11/11, 10/10, 5/5; zero-block helpers fixed after audit.
 - Wave 4: `lib/oid_registry.c` (commits `a64eba5`, `0ecf5cd`); KUnit 3/3; all 106 OID
   encodings and all 106 search-table entries match the real generator output.
-- Wave 5: `lib/sg_split.c` (commits `57ec772`, `2678679`); KUnit pass; non-GPL export.
+- Wave 5: `lib/sg_split.c` (commits `57ec772`, `2678679`); KUnit 2/2 including mapped.
+- Wave 6: `lib/crypto/chacha20poly1305.c`; KUnit 4/4 (RFC 8439 vector, round-trip, tamper
+  rejection, XChaCha); six exports; uses the corrected Poly1305 C layout.
 
 Pending in this session:
 
@@ -147,12 +149,28 @@ Pending in this session:
 
 Suggested next migration candidates, in rough order of readiness:
 
-1. `lib/crypto/chacha20poly1305.c` (361 lines, 6 exports, uses the already-migrated ChaCha and
-   Poly1305; needs bindings for `poly1305_desc_ctx`, `chacha_init`/`chacha20_crypt` externs,
-   and `sg_miter_*`, plus a static zero block instead of `ZERO_PAGE`).
-2. `lib/textsearch.c` + `ts_kmp.c`/`ts_bm.c`/`ts_fsm.c` (pure pattern matching; needs
+1. `lib/textsearch.c` + `ts_kmp.c`/`ts_bm.c`/`ts_fsm.c` (pure pattern matching; needs
    `__kmalloc_noprof` and a plan for the three algorithm module init paths).
-3. `lib/prime_numbers.c` (262 lines, existing KUnit compares fast vs trial division up to
+2. `lib/prime_numbers.c` (262 lines, existing KUnit compares fast vs trial division up to
    65536; needs an RCU-compatible reader strategy, not a plain mutex).
-4. `lib/objagg.c` (existing `test_objagg` module; needs `rhashtable`/`ida` headers added to
+3. `lib/objagg.c` (existing `test_objagg` module; needs `rhashtable`/`ida` headers added to
    `rust/bindings/bindings_helper.h` first).
+4. Add native consumer tests for the migrated AEAD/crypto paths (IPsec/WireGuard-style) and a
+   scatterlist KUnit vector for `chacha20poly1305_*_sg_inplace`.
+
+### Open global blockers (not satisfied by any wave so far)
+
+- **Full security scan**: the last pre-push Mimosa scan reported incomplete
+  `library_source` and partial `callgraph` coverage. No project-wide security claim is made
+  and a complete scan must be re-run before one can be.
+- **Sanitizers**: no KASAN, KCSAN, UBSAN, KFENCE or lockdep boot has been run for the
+  migrated objects; all gates are plain `kunit.enable=1` QEMU boots.
+- **Fuzzing**: no syzkaller/syzbot reproduction or continuous fuzzing has been run against
+  the migrated crypto/lib interfaces.
+- **Performance**: no benchmark comparison against the C implementations; `BENCHMARKS.md`
+  has no measurements for these waves.
+- **Architectures**: no 32-bit, ARM, ARM64, RISC-V or other non-x86 build/boot; arch
+  acceleration hooks are generic-only and documented per file.
+- **ABI coverage**: several composite `lib*` objects were force-linked because their Kconfig
+  symbols are unset in the minimal gate config; the real `=y/m` link path and module loading
+  are unverified for those files.

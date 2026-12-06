@@ -67,6 +67,14 @@ Rebuilt (#102) and re-gated: `poly1305_rust` 3/3 with `INITRAMFS_TESTS_COMPLETE`
 The earlier KUnit pass was real for the algorithm but had not exercised C layout
 interoperability; this corrects that gap.
 
+## Independent ABI audit
+
+Tinsel re-reviewed the corrected 328-byte context against the stated C layout and
+reported "no concrete defects found in the scoped checks", independently recomputing
+every struct/union size and offset, the `core_r.key.r` limb path, init/update/final
+field use, zeroization scope and the RFC 7539 vector. Raw output is in
+`audit/poly1305-abi.tinsel.md`.
+
 ## Runtime / KUnit
 
 QEMU boot with the project harness at `-smp 2`, KVM, `kunit.enable=1`:

@@ -463,3 +463,7 @@ The already verified `lib/llist.c` migration was corrected after audit showed th
 ## 2026-12-06 — Wave 5: scatterlist split
 
 - Migrated `lib/sg_split.c` to pure Rust as verified file 130. Warning-free x86_64 build #99; filtered QEMU/KUnit `sg_split` passes the two-entry skip/split vector with `INITRAMFS_TESTS_COMPLETE` and no Oops. Exact non-GPL export; byte-identical source; patch 0119 reconstructs exactly; C file deleted. The port uses `bindings::scatterlist` and `__kmalloc_noprof` plus explicit zeroing because `kzalloc` is a static inline with no symbol/binding. `CONFIG_SG_SPLIT` is unset in the minimal config, so the gate used a forced builtin link; mapped-input, 32-bit/non-x86 and consumer stress are not claimed.
+
+## 2026-12-06 — Wave 6: ChaCha20-Poly1305 AEAD
+
+- Migrated `lib/crypto/chacha20poly1305.c` to pure Rust as verified file 131, using the previously migrated Rust ChaCha and Poly1305 cores with the corrected 328-byte C Poly1305 context layout. Warning-free x86_64 build #104; filtered QEMU/KUnit `chacha20poly1305_rust` 4/4 (RFC 8439 2.8.2 ciphertext+tag, decrypt round-trip, tampered-tag rejection, XChaCha round-trip) with `INITRAMFS_TESTS_COMPLETE` and no Oops. All six non-GPL exports present; byte-identical source; patch 0120 reconstructs exactly; C file deleted. The scatterlist in-place paths are compile/export verified only, the composite Kconfig path was forced builtin for the gate, and 32-bit/non-x86/consumer/performance claims are not made.
