@@ -1,0 +1,41 @@
+--- a/drivers/acpi/Makefile	2026-12-06 21:36:52.346263958 +0000
++++ b/drivers/acpi/Makefile	2026-12-06 21:36:52.347263953 +0000
+@@ -57,7 +57,7 @@
+ acpi-y				+= evged.o
+ acpi-y				+= sysfs.o
+ acpi-y				+= property.o
+-acpi-$(CONFIG_DEBUG_FS)		+= debugfs.o
++acpi-$(CONFIG_DEBUG_FS)		+= debugfs_rust.o
+ acpi-y				+= acpi_lpat.o
+ acpi-$(CONFIG_ACPI_FPDT)	+= acpi_fpdt.o
+ acpi-$(CONFIG_ACPI_LPIT)	+= acpi_lpit.o
+--- /dev/null
++++ b/drivers/acpi/debugfs_rust.rs
+@@ -0,0 +1,27 @@
++// SPDX-License-Identifier: GPL-2.0-only
++//! debugfs.c - ACPI debugfs interface to userspace.
++
++use core::ffi::c_char;
++
++use kernel::bindings;
++
++unsafe extern "C" {
++    fn debugfs_create_dir(
++        name: *const c_char,
++        parent: *mut bindings::dentry,
++    ) -> *mut bindings::dentry;
++}
++
++/// Root of the ACPI debugfs directory tree; also exported to other modules.
++#[no_mangle]
++pub static mut acpi_debugfs_dir: *mut bindings::dentry = core::ptr::null_mut();
++
++kernel::export_c_symbol_gpl!(acpi_debugfs_dir);
++
++/// Create the top-level "acpi" directory in debugfs.
++#[no_mangle]
++pub unsafe extern "C" fn acpi_debugfs_init() {
++    unsafe {
++        acpi_debugfs_dir = debugfs_create_dir(c"acpi".as_ptr(), core::ptr::null_mut());
++    }
++}
