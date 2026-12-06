@@ -59,6 +59,10 @@ Two kernels were built from the same base config, because `KCSAN` depends on
   executes `ftrace_dump()` (5 pass/2 skips); LOCKDEP is compile-only because
   PROVE_LOCKING forces DEBUG_SPINLOCK and unrelated zeroed-spinlock Rust ports
   cannot build. Evidence: `evidence/wave13-sys-info-lockdep-tracing/`.
+- Wave 14 staged 27 bulk drafts and gated them in one private-tree build with an
+  automated revert loop: 1/27 compiled and booted (`timeconv`, KUnit 1/1,
+  Tinsel PASS/high); the other 26 are recorded with their first rustc error in
+  `evidence/wave14-batch14/batch14-failure-ledger.json`.
 
 ## 2026-12-06 — Remaining test blockers (ZCode waves)
 

@@ -1,0 +1,191 @@
+[
+  {
+    "path": "lib/kunit/user_alloc.c",
+    "pool": "iceman",
+    "draft_chars": 5833,
+    "build": "FAIL",
+    "first_error": "error[E0433]: cannot find module or crate `bindings` in this scope"
+  },
+  {
+    "path": "kernel/ksyms_common.c",
+    "pool": "iceman",
+    "draft_chars": 2553,
+    "build": "FAIL",
+    "first_error": "error[E0425]: cannot find value `sysctl_perf_event_paranoid` in crate `bindings`"
+  },
+  {
+    "path": "kernel/time/timecounter.c",
+    "pool": "iceman",
+    "draft_chars": 5810,
+    "build": "FAIL",
+    "first_error": "error[E0425]: cannot find type `cyclecounter` in crate `bindings`"
+  },
+  {
+    "path": "kernel/regset.c",
+    "pool": "iceman",
+    "draft_chars": 6309,
+    "build": "FAIL",
+    "first_error": "error[E0425]: cannot find type `user_regset` in crate `bindings`"
+  },
+  {
+    "path": "kernel/range.c",
+    "pool": "iceman",
+    "draft_chars": 10011,
+    "build": "FAIL",
+    "first_error": "--> /home/ubuntu/zcode-lockdep-src/kernel/range_rust.rs:9:1"
+  },
+  {
+    "path": "kernel/irq/affinity.c",
+    "pool": "iceman",
+    "draft_chars": 8162,
+    "build": "FAIL",
+    "first_error": "error[E0615]: attempted to take value of method `is_managed` on type `kernel::bindings::irq_affinity_desc`"
+  },
+  {
+    "path": "kernel/exec_state.c",
+    "pool": "iceman",
+    "draft_chars": 13223,
+    "build": "FAIL",
+    "first_error": "error[E0425]: cannot find function `__warn_printk` in crate `bindings`"
+  },
+  {
+    "path": "kernel/time/timeconv.c",
+    "pool": "iceman",
+    "draft_chars": 6682,
+    "build": "PASS",
+    "first_error": ""
+  },
+  {
+    "path": "mm/folio-compat.c",
+    "pool": "beam",
+    "draft_chars": 2173,
+    "build": "FAIL",
+    "first_error": "error[E0425]: cannot find function `page_folio` in crate `bindings`"
+  },
+  {
+    "path": "mm/msync.c",
+    "pool": "beam",
+    "draft_chars": 4759,
+    "build": "FAIL",
+    "first_error": "error[E0425]: cannot find type `c_long` in crate `bindings`"
+  },
+  {
+    "path": "fs/ramfs/file-mmu.c",
+    "pool": "beam",
+    "draft_chars": 1261,
+    "build": "FAIL",
+    "first_error": "error[E0277]: `*mut kernel::bindings::module` cannot be shared between threads safely"
+  },
+  {
+    "path": "fs/fs_pin.c",
+    "pool": "beam",
+    "draft_chars": 3643,
+    "build": "FAIL",
+    "first_error": "error[E0425]: cannot find function `hlist_del_init` in crate `bindings`"
+  },
+  {
+    "path": "fs/fs_dirent.c",
+    "pool": "beam",
+    "draft_chars": 2098,
+    "build": "FAIL",
+    "first_error": "error[E0425]: cannot find function, tuple struct or tuple variant `S_DT` in crate `bindings`"
+  },
+  {
+    "path": "fs/stack.c",
+    "pool": "beam",
+    "draft_chars": 2172,
+    "build": "FAIL",
+    "first_error": "error[E0425]: cannot find function `i_size_read` in crate `bindings`"
+  },
+  {
+    "path": "fs/bad_inode.c",
+    "pool": "beam",
+    "draft_chars": 6393,
+    "build": "FAIL",
+    "first_error": "error[E0425]: cannot find function `remove_inode_hash` in crate `bindings`"
+  },
+  {
+    "path": "security/min_addr.c",
+    "pool": "beam",
+    "draft_chars": 2143,
+    "build": "FAIL",
+    "first_error": "error[E0433]: cannot find `module_init` in `kernel`"
+  },
+  {
+    "path": "drivers/base/firmware.c",
+    "pool": "beam",
+    "draft_chars": 994,
+    "build": "FAIL",
+    "first_error": "error[E0308]: mismatched types"
+  },
+  {
+    "path": "drivers/tty/tty_mutex.c",
+    "pool": "beam",
+    "draft_chars": 1889,
+    "build": "FAIL",
+    "first_error": "error[E0425]: cannot find function `tty_kref_get` in crate `bindings`"
+  },
+  {
+    "path": "drivers/tty/n_null.c",
+    "pool": "beam",
+    "draft_chars": 1825,
+    "build": "FAIL",
+    "first_error": "error: keys are not ordered as expected. Order them like: [\"type\", \"name\", \"authors\", \"description\", \"license\"]."
+  },
+  {
+    "path": "drivers/input/vivaldi-fmap.c",
+    "pool": "beam",
+    "draft_chars": 1463,
+    "build": "FAIL",
+    "first_error": "error[E0433]: cannot find `module_description` in `kernel`"
+  },
+  {
+    "path": "drivers/cpufreq/cpufreq_performance.c",
+    "pool": "beam",
+    "draft_chars": 1814,
+    "build": "FAIL",
+    "first_error": "error: unknown key \"author\". Valid keys are: [\"type\", \"name\", \"authors\", \"description\", \"license\", \"alias\", \"firmware\", \"imports_ns\", \"params\"]."
+  },
+  {
+    "path": "drivers/tty/serial/serial_ctrl.c",
+    "pool": "beam",
+    "draft_chars": 2558,
+    "build": "FAIL",
+    "first_error": "error: unknown key \"author\". Valid keys are: [\"type\", \"name\", \"authors\", \"description\", \"license\", \"alias\", \"firmware\", \"imports_ns\", \"params\"]."
+  },
+  {
+    "path": "drivers/hid/hid-generic.c",
+    "pool": "beam",
+    "draft_chars": 2630,
+    "build": "FAIL",
+    "first_error": "error[E0425]: cannot find type `hid_driver` in crate `bindings`"
+  },
+  {
+    "path": "drivers/base/firmware_loader/builtin/main.c",
+    "pool": "beam",
+    "draft_chars": 2805,
+    "build": "FAIL",
+    "first_error": "--> /home/ubuntu/zcode-lockdep-src/drivers/base/firmware_loader/builtin/main_rust.rs:4:17"
+  },
+  {
+    "path": "drivers/base/map.c",
+    "pool": "beam",
+    "draft_chars": 3957,
+    "build": "FAIL",
+    "first_error": "error[E0425]: cannot find type `kobj_probe_t` in crate `kernel::bindings`"
+  },
+  {
+    "path": "drivers/rtc/lib.c",
+    "pool": "beam",
+    "draft_chars": 4326,
+    "build": "FAIL",
+    "first_error": "error[E0425]: cannot find function `is_leap_year` in crate `bindings`"
+  },
+  {
+    "path": "arch/x86/lib/misc.c",
+    "pool": "beam",
+    "draft_chars": 533,
+    "build": "FAIL",
+    "first_error": "--> /home/ubuntu/zcode-lockdep-src/arch/x86/lib/misc_rust.rs:3:1"
+  }
+]

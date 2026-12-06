@@ -126,10 +126,10 @@ Next actions:
 
 ## ZCode session handoff (2026-12-06)
 
-State: 136 VERIFIED / 65,804 NOT_STARTED / 30,153 NOT_APPLICABLE, pushed through
-`4dc0345` (Wave-12 `4dc0345`; Wave-11 `8804b99`; Wave-9/10 `a67f9b9`;
-Wave-8 `89b1dd5`; Wave-7 `8531a23`,`0a52567`; Wave-6 `b4f6118`,`1a2269a`;
-Wave-2 Poly1305 C-layout fix `60cbd33`). Latest waves and evidence:
+State: 137 VERIFIED / 65,803 NOT_STARTED / 30,153 NOT_APPLICABLE (Wave-14
+evidence `evidence/wave14-batch14/`; Wave-13 `20663fb`; Wave-12 `4dc0345`;
+Wave-11 `8804b99`; Wave-9/10 `a67f9b9`; Wave-8 `89b1dd5`; Wave-6 `b4f6118`).
+Latest waves and evidence:
 
 - Wave 3: `lib/crypto/{sha1,sha256,md5,blake2b}.c` (commits `1b047eb`, `3864495`); KUnit
   5/5, 11/11, 10/10, 5/5; zero-block helpers fixed after audit.
@@ -169,6 +169,14 @@ Wave-2 Poly1305 C-layout fix `60cbd33`). Latest waves and evidence:
   build; the LOCKDEP config only compiles `sys_info_rust.o` (0 warnings, refs
   `debug_show_all_locks`/`ftrace_dump`). Patch 0127, evidence
   `evidence/wave13-sys-info-lockdep-tracing/`.
+- Wave 14: 150-file batch (50 iceman + 50 beam + 50 eco). READY 30 (8/19/3),
+  BLOCKED 73; eco also hit 42x429 and 5x502. 27 staged, 1 compiled/booted/passed:
+  `kernel/time/timeconv.c` (file 137). 26 rejected drafts are recorded with their
+  first rustc error in `evidence/wave14-batch14/batch14-failure-ledger.json`.
+  Tinsel found two real defects in the timeconv draft (missing export, UB on an
+  uninitialized `struct tm` via `&mut`), both fixed; its `tm_year` type claim was
+  rejected against the `c_long` binding. Final Tinsel PASS/high; build 0
+  warnings; `timeconv_rust` 1/1; patch 0128.
 
 Pending in this session:
 
