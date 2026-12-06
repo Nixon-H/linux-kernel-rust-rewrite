@@ -1,0 +1,127 @@
+--- a/drivers/gpu/drm/Makefile	2026-12-06 22:50:45.544760217 +0000
++++ b/drivers/gpu/drm/Makefile	2026-12-06 22:50:45.545760215 +0000
+@@ -115,7 +115,7 @@
+ 
+ obj-$(CONFIG_DRM_GPUSVM) += drm_gpusvm_helper.o
+ 
+-obj-$(CONFIG_DRM_BUDDY) += drm_buddy.o
++obj-$(CONFIG_DRM_BUDDY) += drm_buddy_rust.o
+ 
+ drm_dma_helper-y := drm_gem_dma_helper.o
+ drm_dma_helper-$(CONFIG_DRM_FBDEV_EMULATION) += drm_fbdev_dma.o
+--- /dev/null
++++ b/drivers/gpu/drm/drm_buddy_rust.rs
+@@ -0,0 +1,113 @@
++// SPDX-License-Identifier: MIT
++
++use core::ffi::{c_char, c_int};
++
++use kernel::bindings::{drm_printer, gpu_buddy, gpu_buddy_block};
++
++unsafe extern "C" {
++    fn drm_printf(p: *mut drm_printer, fmt: *const c_char, ...);
++
++}
++
++const OFFSET_MASK: u64 = 0xffff_ffff_ffff_f000;
++const ORDER_MASK: u64 = 0x3f;
++
++unsafe fn block_offset(block: *mut gpu_buddy_block) -> u64 {
++    unsafe { (*block).header & OFFSET_MASK }
++}
++
++unsafe fn block_order(block: *mut gpu_buddy_block) -> u32 {
++    unsafe { ((*block).header & ORDER_MASK) as u32 }
++}
++
++unsafe fn block_size(mm: *mut gpu_buddy, block: *mut gpu_buddy_block) -> u64 {
++    unsafe { (*mm).chunk_size << block_order(block) }
++}
++
++#[inline]
++unsafe fn driver_lock_held(_mm: *mut gpu_buddy) {}
++
++#[no_mangle]
++pub unsafe extern "C" fn drm_buddy_block_print(
++    mm: *mut gpu_buddy,
++    block: *mut gpu_buddy_block,
++    p: *mut drm_printer,
++) {
++    let start = unsafe { block_offset(block) };
++    let size = unsafe { block_size(mm, block) };
++
++    unsafe {
++        drm_printf(
++            p,
++            c"%#018llx-%#018llx: %llu\n".as_ptr(),
++            start,
++            start + size,
++            size,
++        );
++    }
++}
++kernel::export_c_symbol!(drm_buddy_block_print);
++
++#[no_mangle]
++pub unsafe extern "C" fn drm_buddy_print(mm: *mut gpu_buddy, p: *mut drm_printer) {
++    unsafe { driver_lock_held(mm) };
++
++    let mm = unsafe { &*mm };
++
++    unsafe {
++        drm_printf(
++            p,
++            c"chunk_size: %lluKiB, total: %lluMiB, free: %lluMiB, clear_free: %lluMiB\n"
++                .as_ptr(),
++            mm.chunk_size >> 10,
++            mm.size >> 20,
++            mm.avail >> 20,
++            mm.clear_avail >> 20,
++        );
++    }
++
++    let mut order: c_int = mm.max_order as c_int;
++    while order >= 0 {
++        let free_count = unsafe { *mm.free_scoreboard.offset(order as isize) };
++        let used_count = unsafe { *mm.used_scoreboard.offset(order as isize) };
++        let block_size = mm.chunk_size << order;
++        let free = free_count * block_size;
++        let used = used_count * block_size;
++
++        unsafe {
++            drm_printf(p, c"order-%2d ".as_ptr(), order);
++        }
++
++        if block_size < (1024 * 1024) {
++            unsafe {
++                drm_printf(
++                    p,
++                    c"free: %8llu KiB, used: %8llu KiB".as_ptr(),
++                    free >> 10,
++                    used >> 10,
++                );
++            }
++        } else {
++            unsafe {
++                drm_printf(
++                    p,
++                    c"free: %8llu MiB, used: %8llu MiB".as_ptr(),
++                    free >> 20,
++                    used >> 20,
++                );
++            }
++        }
++
++        unsafe {
++            drm_printf(
++                p,
++                c", free_blocks: %llu, used_blocks: %llu\n".as_ptr(),
++                free_count,
++                used_count,
++            );
++        }
++
++        order -= 1;
++    }
++}
++kernel::export_c_symbol!(drm_buddy_print);
