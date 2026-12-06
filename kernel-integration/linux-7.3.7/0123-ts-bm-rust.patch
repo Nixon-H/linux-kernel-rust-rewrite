@@ -1,0 +1,679 @@
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -185,7 +185,7 @@
+ 
+ obj-$(CONFIG_TEXTSEARCH) += textsearch_rust.o
+ obj-$(CONFIG_TEXTSEARCH_KMP) += ts_kmp.o
+-obj-$(CONFIG_TEXTSEARCH_BM) += ts_bm.o
++obj-$(CONFIG_TEXTSEARCH_BM) += ts_bm_rust.o
+ obj-$(CONFIG_TEXTSEARCH_FSM) += ts_fsm.o
+ obj-$(CONFIG_SMP) += percpu_counter_rust.o
+ obj-$(CONFIG_AUDIT_GENERIC) += audit.o
+--- a/lib/ts_bm.c
++++ /dev/null
+@@ -1,237 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/*
+- * lib/ts_bm.c		Boyer-Moore text search implementation
+- *
+- * Authors:	Pablo Neira Ayuso <pablo@eurodev.net>
+- *
+- * ==========================================================================
+- * 
+- *   Implements Boyer-Moore string matching algorithm:
+- *
+- *   [1] A Fast String Searching Algorithm, R.S. Boyer and Moore.
+- *       Communications of the Association for Computing Machinery, 
+- *       20(10), 1977, pp. 762-772.
+- *       https://www.cs.utexas.edu/users/moore/publications/fstrpos.pdf
+- *
+- *   [2] Handbook of Exact String Matching Algorithms, Thierry Lecroq, 2004
+- *       http://www-igm.univ-mlv.fr/~lecroq/string/string.pdf
+- *
+- *   Note: Since Boyer-Moore (BM) performs searches for matchings from right 
+- *   to left, it's still possible that a matching could be spread over 
+- *   multiple blocks, in that case this algorithm won't find any coincidence.
+- *   
+- *   If you're willing to ensure that such thing won't ever happen, use the
+- *   Knuth-Pratt-Morris (KMP) implementation instead. In conclusion, choose 
+- *   the proper string search algorithm depending on your setting. 
+- *
+- *   Say you're using the textsearch infrastructure for filtering, NIDS or 
+- *   any similar security focused purpose, then go KMP. Otherwise, if you 
+- *   really care about performance, say you're classifying packets to apply
+- *   Quality of Service (QoS) policies, and you don't mind about possible
+- *   matchings spread over multiple fragments, then go BM.
+- */
+-
+-#include <linux/kernel.h>
+-#include <linux/module.h>
+-#include <linux/types.h>
+-#include <linux/string.h>
+-#include <linux/ctype.h>
+-#include <linux/textsearch.h>
+-
+-/* Alphabet size, use ASCII */
+-#define ASIZE 256
+-
+-#if 0
+-#define DEBUGP printk
+-#else
+-#define DEBUGP(args, format...)
+-#endif
+-
+-struct ts_bm
+-{
+-	u8 *		pattern;
+-	unsigned int	patlen;
+-	unsigned int 	bad_shift[ASIZE];
+-	unsigned int	good_shift[];
+-};
+-
+-static unsigned int matchpat(const u8 *pattern, unsigned int patlen,
+-			     const u8 *text, bool icase)
+-{
+-	unsigned int i;
+-
+-	for (i = 0; i < patlen; i++) {
+-		u8 t = *(text-i);
+-
+-		if (icase)
+-			t = toupper(t);
+-
+-		if (t != *(pattern-i))
+-			break;
+-	}
+-
+-	return i;
+-}
+-
+-static unsigned int bm_find(struct ts_config *conf, struct ts_state *state)
+-{
+-	struct ts_bm *bm = ts_config_priv(conf);
+-	unsigned int i, text_len, consumed = state->offset;
+-	const u8 *text;
+-	int bs;
+-	const u8 icase = conf->flags & TS_IGNORECASE;
+-
+-	for (;;) {
+-		int shift = bm->patlen - 1;
+-
+-		text_len = conf->get_next_block(consumed, &text, conf, state);
+-
+-		if (unlikely(text_len == 0))
+-			break;
+-
+-		while (shift < text_len) {
+-			DEBUGP("Searching in position %d (%c)\n",
+-			       shift, text[shift]);
+-
+-			i = matchpat(&bm->pattern[bm->patlen-1], bm->patlen,
+-				     &text[shift], icase);
+-			if (i == bm->patlen) {
+-				/* London calling... */
+-				DEBUGP("found!\n");
+-				return consumed + (shift-(bm->patlen-1));
+-			}
+-
+-			bs = bm->bad_shift[text[shift-i]];
+-
+-			/* Now jumping to... */
+-			shift = max_t(int, shift-i+bs, shift+bm->good_shift[i]);
+-		}
+-		consumed += text_len;
+-	}
+-
+-	return UINT_MAX;
+-}
+-
+-static int subpattern(u8 *pattern, int i, int j, int g)
+-{
+-	int x = i+g-1, y = j+g-1, ret = 0;
+-
+-	while(pattern[x--] == pattern[y--]) {
+-		if (y < 0) {
+-			ret = 1;
+-			break;
+-		}
+-		if (--g == 0) {
+-			ret = pattern[i-1] != pattern[j-1];
+-			break;
+-		}
+-	}
+-
+-	return ret;
+-}
+-
+-static void compute_prefix_tbl(struct ts_bm *bm, int flags)
+-{
+-	int i, j, g;
+-
+-	for (i = 0; i < ASIZE; i++)
+-		bm->bad_shift[i] = bm->patlen;
+-	for (i = 0; i < bm->patlen - 1; i++) {
+-		bm->bad_shift[bm->pattern[i]] = bm->patlen - 1 - i;
+-		if (flags & TS_IGNORECASE)
+-			bm->bad_shift[tolower(bm->pattern[i])]
+-			    = bm->patlen - 1 - i;
+-	}
+-
+-	/* Compute the good shift array, used to match reocurrences 
+-	 * of a subpattern */
+-	bm->good_shift[0] = 1;
+-	for (i = 1; i < bm->patlen; i++)
+-		bm->good_shift[i] = bm->patlen;
+-        for (i = bm->patlen-1, g = 1; i > 0; g++, i--) {
+-		for (j = i-1; j >= 1-g ; j--)
+-			if (subpattern(bm->pattern, i, j, g)) {
+-				bm->good_shift[g] = bm->patlen-j-g;
+-				break;
+-			}
+-	}
+-}
+-
+-static struct ts_config *bm_init(const void *pattern, unsigned int len,
+-				 gfp_t gfp_mask, int flags)
+-{
+-	struct ts_config *conf;
+-	struct ts_bm *bm;
+-	int i;
+-	unsigned int prefix_tbl_len;
+-	size_t priv_size;
+-
+-	/* Zero-length patterns would underflow bm_find()'s initial shift. */
+-	if (unlikely(!len))
+-		return ERR_PTR(-EINVAL);
+-
+-	/*
+-	 * bm->pattern is stored immediately after the good_shift[] table.
+-	 * Reject lengths that would wrap while sizing either region.
+-	 */
+-	if (unlikely(check_mul_overflow(len, sizeof(*bm->good_shift),
+-					&prefix_tbl_len) ||
+-		     check_add_overflow(sizeof(*bm), (size_t)len, &priv_size) ||
+-		     check_add_overflow(priv_size, prefix_tbl_len, &priv_size)))
+-		return ERR_PTR(-EINVAL);
+-
+-	conf = alloc_ts_config(priv_size, gfp_mask);
+-	if (IS_ERR(conf))
+-		return conf;
+-
+-	conf->flags = flags;
+-	bm = ts_config_priv(conf);
+-	bm->patlen = len;
+-	bm->pattern = (u8 *) bm->good_shift + prefix_tbl_len;
+-	if (flags & TS_IGNORECASE)
+-		for (i = 0; i < len; i++)
+-			bm->pattern[i] = toupper(((u8 *)pattern)[i]);
+-	else
+-		memcpy(bm->pattern, pattern, len);
+-	compute_prefix_tbl(bm, flags);
+-
+-	return conf;
+-}
+-
+-static void *bm_get_pattern(struct ts_config *conf)
+-{
+-	struct ts_bm *bm = ts_config_priv(conf);
+-	return bm->pattern;
+-}
+-
+-static unsigned int bm_get_pattern_len(struct ts_config *conf)
+-{
+-	struct ts_bm *bm = ts_config_priv(conf);
+-	return bm->patlen;
+-}
+-
+-static struct ts_ops bm_ops = {
+-	.name		  = "bm",
+-	.find		  = bm_find,
+-	.init		  = bm_init,
+-	.get_pattern	  = bm_get_pattern,
+-	.get_pattern_len  = bm_get_pattern_len,
+-	.owner		  = THIS_MODULE,
+-	.list		  = LIST_HEAD_INIT(bm_ops.list)
+-};
+-
+-static int __init init_bm(void)
+-{
+-	return textsearch_register(&bm_ops);
+-}
+-
+-static void __exit exit_bm(void)
+-{
+-	textsearch_unregister(&bm_ops);
+-}
+-
+-MODULE_DESCRIPTION("Boyer-Moore text search implementation");
+-MODULE_LICENSE("GPL");
+-
+-module_init(init_bm);
+-module_exit(exit_bm);
+--- /dev/null
++++ b/lib/ts_bm_rust.rs
+@@ -0,0 +1,407 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! Boyer-Moore text search algorithm.
++//!
++//! Pure-Rust migration of `lib/ts_bm.c`. Registers lazily through the Rust
++//! textsearch core (`ts_bm_init` is called once by `textsearch_prepare`).
++
++use core::ffi::{c_char, c_int, c_uint, c_void};
++use core::ptr;
++
++use kernel::bindings;
++use kernel::prelude::*;
++
++const TS_IGNORECASE: c_int = 2;
++const UINT_MAX: c_uint = c_uint::MAX;
++const EINVAL: c_int = -22;
++const ENOMEM: c_int = -12;
++const MAX_ERRNO: usize = 4095;
++const TS_CONFIG_ALIGN: usize = 32;
++const ASIZE: usize = 256;
++const BM_HEADER: usize = 16 + ASIZE * core::mem::size_of::<c_uint>();
++
++type TsInitFn = unsafe extern "C" fn(*const c_void, c_uint, bindings::gfp_t, c_int) -> *mut TsConfig;
++type TsFindFn = unsafe extern "C" fn(*mut TsConfig, *mut TsState) -> c_uint;
++type TsGetPatternFn = unsafe extern "C" fn(*mut TsConfig) -> *mut c_void;
++type TsGetPatternLenFn = unsafe extern "C" fn(*mut TsConfig) -> c_uint;
++type GetNextBlockFn =
++    unsafe extern "C" fn(c_uint, *mut *const u8, *mut TsConfig, *mut TsState) -> c_uint;
++
++#[repr(C)]
++struct TsListHead {
++    next: *mut TsListHead,
++    prev: *mut TsListHead,
++}
++
++#[repr(C)]
++struct TsOps {
++    name: *const c_char,
++    init: Option<TsInitFn>,
++    find: Option<TsFindFn>,
++    destroy: Option<unsafe extern "C" fn(*mut TsConfig)>,
++    get_pattern: Option<TsGetPatternFn>,
++    get_pattern_len: Option<TsGetPatternLenFn>,
++    owner: *mut c_void,
++    list: TsListHead,
++}
++
++#[repr(C)]
++struct TsConfig {
++    ops: *mut TsOps,
++    flags: c_int,
++    get_next_block: Option<GetNextBlockFn>,
++    finish: Option<unsafe extern "C" fn(*mut TsConfig, *mut TsState)>,
++}
++
++#[repr(C)]
++struct TsState {
++    offset: c_uint,
++    cb: [c_char; 48],
++}
++
++#[repr(C)]
++struct TsBm {
++    pattern: *mut u8,
++    patlen: c_uint,
++    bad_shift: [c_uint; ASIZE],
++    good_shift: [c_uint; 0],
++}
++
++const _: () = assert!(core::mem::size_of::<TsBm>() == BM_HEADER);
++const _: () = assert!(core::mem::size_of::<TsConfig>() == 32);
++const _: () = assert!(core::mem::size_of::<TsState>() == 52);
++
++extern "C" {
++    fn textsearch_register(ops: *mut TsOps) -> c_int;
++}
++
++#[inline]
++fn is_err(p: *const c_void) -> bool {
++    p as usize >= usize::MAX - MAX_ERRNO + 1
++}
++
++#[inline]
++fn err_ptr(err: c_int) -> *mut TsConfig {
++    (err as isize) as *mut TsConfig
++}
++
++#[inline]
++fn ascii_upper(b: u8) -> u8 {
++    if b.is_ascii_lowercase() {
++        b - (b'a' - b'A')
++    } else {
++        b
++    }
++}
++
++#[inline]
++fn ascii_lower(b: u8) -> u8 {
++    if b.is_ascii_uppercase() {
++        b + (b'a' - b'A')
++    } else {
++        b
++    }
++}
++
++unsafe fn alloc_ts_config(payload: usize, gfp: bindings::gfp_t) -> *mut TsConfig {
++    let total = match TS_CONFIG_ALIGN.checked_add(payload) {
++        Some(v) => v,
++        None => return err_ptr(EINVAL),
++    };
++    let p = unsafe { bindings::__kmalloc_noprof(total, gfp) };
++    if p.is_null() {
++        return err_ptr(ENOMEM);
++    }
++    unsafe {
++        ptr::write_bytes(p as *mut u8, 0, total);
++    }
++    p as *mut TsConfig
++}
++
++#[inline]
++unsafe fn config_priv(conf: *mut TsConfig) -> *mut u8 {
++    unsafe { (conf as *mut u8).add(TS_CONFIG_ALIGN) }
++}
++
++/// Number of characters matching from the pattern tail backwards.
++///
++/// # Safety
++/// `pattern` must be readable for `patlen` bytes; `text` must point at a
++/// character with `patlen` readable bytes before it.
++unsafe fn matchpat(
++    pattern: *const u8,
++    patlen: c_uint,
++    text: *const u8,
++    icase: bool,
++) -> c_uint {
++    let mut i: c_uint = 0;
++    while i < patlen {
++        unsafe {
++            let mut t = *text.sub(i as usize);
++            if icase {
++                t = ascii_upper(t);
++            }
++            if t != *pattern.sub(i as usize) {
++                break;
++            }
++        }
++        i += 1;
++    }
++    i
++}
++
++unsafe fn subpattern(pattern: *const u8, i: c_int, j: c_int, mut g: c_int) -> bool {
++    let mut x = i + g - 1;
++    let mut y = j + g - 1;
++    unsafe {
++        while *pattern.offset(x as isize) == *pattern.offset(y as isize) {
++            x -= 1;
++            y -= 1;
++            if y < 0 {
++                return true;
++            }
++            g -= 1;
++            if g == 0 {
++                return *pattern.offset(i as isize - 1) != *pattern.offset(j as isize - 1);
++            }
++        }
++    }
++    false
++}
++
++unsafe fn compute_prefix_tbl(bm: *mut TsBm, flags: c_int) {
++    unsafe {
++        let patlen = (*bm).patlen;
++        let pattern = (*bm).pattern;
++        let mut i: usize = 0;
++        while i < ASIZE {
++            (*bm).bad_shift[i] = patlen;
++            i += 1;
++        }
++        i = 0;
++        while i + 1 < patlen as usize {
++            let c = *pattern.add(i);
++            (*bm).bad_shift[c as usize] = patlen - 1 - i as c_uint;
++            if (flags & TS_IGNORECASE) != 0 {
++                (*bm).bad_shift[ascii_lower(c) as usize] = patlen - 1 - i as c_uint;
++            }
++            i += 1;
++        }
++
++        let good = (*bm).good_shift.as_mut_ptr();
++        *good = 1;
++        let mut k: usize = 1;
++        while k < patlen as usize {
++            *good.add(k) = patlen;
++            k += 1;
++        }
++        let mut idx: c_int = patlen as c_int - 1;
++        let mut g: c_int = 1;
++        while idx > 0 {
++            let mut j: c_int = idx - 1;
++            while j >= 1 - g {
++                if subpattern(pattern, idx, j, g) {
++                    *good.add(g as usize) = patlen - j as c_uint - g as c_uint;
++                    break;
++                }
++                j -= 1;
++            }
++            idx -= 1;
++            g += 1;
++        }
++    }
++}
++
++unsafe extern "C" fn bm_find(conf: *mut TsConfig, state: *mut TsState) -> c_uint {
++    unsafe {
++        let bm = config_priv(conf).cast::<TsBm>();
++        let patlen = (*bm).patlen;
++        let icase = ((*conf).flags & TS_IGNORECASE) != 0;
++        let get_next = match (*conf).get_next_block {
++            Some(f) => f,
++            None => return UINT_MAX,
++        };
++        let mut consumed = (*state).offset;
++
++        loop {
++            let mut shift: c_int = patlen as c_int - 1;
++            let mut text: *const u8 = ptr::null();
++            let text_len = get_next(consumed, &mut text, conf, state);
++            if text_len == 0 {
++                break;
++            }
++
++            while shift < text_len as c_int {
++                let i = matchpat(
++                    (*bm).pattern.add(patlen as usize - 1),
++                    patlen,
++                    text.add(shift as usize),
++                    icase,
++                );
++                if i == patlen {
++                    return consumed + (shift as c_uint - (patlen - 1));
++                }
++                let bs = (*bm).bad_shift[*text.add((shift - i as c_int) as usize) as usize] as c_int;
++                let good = *(*bm).good_shift.as_ptr().add(i as usize) as c_int;
++                shift = core::cmp::max(shift - i as c_int + bs, shift + good);
++            }
++            consumed += text_len;
++        }
++        UINT_MAX
++    }
++}
++
++unsafe extern "C" fn bm_get_pattern(conf: *mut TsConfig) -> *mut c_void {
++    unsafe {
++        let bm = config_priv(conf).cast::<TsBm>();
++        (*bm).pattern.cast::<c_void>()
++    }
++}
++
++unsafe extern "C" fn bm_get_pattern_len(conf: *mut TsConfig) -> c_uint {
++    unsafe {
++        let bm = config_priv(conf).cast::<TsBm>();
++        (*bm).patlen
++    }
++}
++
++unsafe extern "C" fn bm_init(
++    pattern: *const c_void,
++    len: c_uint,
++    gfp_mask: bindings::gfp_t,
++    flags: c_int,
++) -> *mut TsConfig {
++    if len == 0 || pattern.is_null() {
++        return err_ptr(EINVAL);
++    }
++    unsafe {
++        let good_len = match (len as usize).checked_mul(core::mem::size_of::<c_uint>()) {
++            Some(v) => v,
++            None => return err_ptr(EINVAL),
++        };
++        let priv_size = match BM_HEADER.checked_add(len as usize) {
++            Some(v) => v,
++            None => return err_ptr(EINVAL),
++        };
++        let priv_size = match priv_size.checked_add(good_len) {
++            Some(v) => v,
++            None => return err_ptr(EINVAL),
++        };
++
++        let conf = alloc_ts_config(priv_size, gfp_mask);
++        if is_err(conf as *const c_void) {
++            return conf;
++        }
++        (*conf).flags = flags;
++
++        let base = config_priv(conf);
++        let bm = base.cast::<TsBm>();
++        (*bm).patlen = len;
++        (*bm).pattern = base.add(BM_HEADER).add(good_len);
++
++        let mut i = 0usize;
++        while i < len as usize {
++            let b = *pattern.cast::<u8>().add(i);
++            *(*bm).pattern.add(i) = if (flags & TS_IGNORECASE) != 0 {
++                ascii_upper(b)
++            } else {
++                b
++            };
++            i += 1;
++        }
++        compute_prefix_tbl(bm, flags);
++        conf
++    }
++}
++
++static mut BM_OPS: TsOps = TsOps {
++    name: b"bm\0".as_ptr().cast(),
++    init: Some(bm_init),
++    find: Some(bm_find),
++    destroy: None,
++    get_pattern: Some(bm_get_pattern),
++    get_pattern_len: Some(bm_get_pattern_len),
++    owner: ptr::null_mut(),
++    list: TsListHead {
++        next: ptr::null_mut(),
++        prev: ptr::null_mut(),
++    },
++};
++
++/// Register the BM algorithm with the textsearch core.
++#[no_mangle]
++pub extern "C" fn ts_bm_init() -> c_int {
++    unsafe { textsearch_register(ptr::addr_of_mut!(BM_OPS)) }
++}
++
++#[kunit_tests(ts_bm_rust)]
++mod tests {
++    use super::*;
++
++    extern "C" {
++        fn textsearch_prepare(
++            algo: *const c_char,
++            pattern: *const c_void,
++            len: c_uint,
++            gfp: bindings::gfp_t,
++            flags: c_int,
++        ) -> *mut TsConfig;
++        fn textsearch_find_continuous(
++            conf: *mut TsConfig,
++            state: *mut TsState,
++            data: *const c_void,
++            len: c_uint,
++        ) -> c_uint;
++        fn textsearch_destroy(conf: *mut TsConfig);
++    }
++
++    #[test]
++    fn find_in_text() {
++        let pattern = b"chicken";
++        let data = b"We dance the funky chicken";
++        unsafe {
++            let conf = textsearch_prepare(
++                b"bm\0".as_ptr().cast(),
++                pattern.as_ptr().cast(),
++                pattern.len() as c_uint,
++                bindings::GFP_KERNEL,
++                0,
++            );
++            assert!(!conf.is_null());
++            assert!(!is_err(conf as *const c_void));
++            let mut state: TsState = core::mem::zeroed();
++            let pos = textsearch_find_continuous(
++                conf,
++                &mut state,
++                data.as_ptr().cast(),
++                data.len() as c_uint,
++            );
++            assert_eq!(pos, 19);
++            textsearch_destroy(conf);
++        }
++    }
++
++    #[test]
++    fn icase_find() {
++        let pattern = b"Chicken";
++        let data = b"the CHICKEN";
++        unsafe {
++            let conf = textsearch_prepare(
++                b"bm\0".as_ptr().cast(),
++                pattern.as_ptr().cast(),
++                pattern.len() as c_uint,
++                bindings::GFP_KERNEL,
++                TS_IGNORECASE,
++            );
++            assert!(!conf.is_null());
++            let mut state: TsState = core::mem::zeroed();
++            let pos = textsearch_find_continuous(
++                conf,
++                &mut state,
++                data.as_ptr().cast(),
++                data.len() as c_uint,
++            );
++            assert_eq!(pos, 4);
++            textsearch_destroy(conf);
++        }
++    }
++}
+--- a/lib/textsearch_rust.rs
++++ b/lib/textsearch_rust.rs
+@@ -35,6 +35,7 @@
+ 
+ extern "C" {
+     fn ts_kmp_init() -> c_int;
++    fn ts_bm_init() -> c_int;
+ }
+ 
+ /// Register the built-in Rust algorithms once, before the first lookup.
+@@ -42,6 +43,7 @@
+     if !ALGOS_REGISTERED.swap(true, Ordering::AcqRel) {
+         unsafe {
+             let _ = ts_kmp_init();
++            let _ = ts_bm_init();
+         }
+     }
+ }

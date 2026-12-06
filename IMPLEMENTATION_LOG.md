@@ -475,3 +475,7 @@ The already verified `lib/llist.c` migration was corrected after audit showed th
 ## 2026-12-06 — Wave 8: KMP text search
 
 - Migrated `lib/ts_kmp.c` to pure Rust as verified file 133. The textsearch core now registers the Rust `kmp` ops lazily on the first prepare, avoiding a second built-in module object. Warning-free x86_64 build #111; filtered QEMU/KUnit `ts_kmp_rust` 2/2 (case-insensitive match, pattern round-trip) with `INITRAMFS_TESTS_COMPLETE` and no Oops; no C KMP symbols linked; patch 0122 reconstructs exactly. `ts_bm.c`/`ts_fsm.c` remain C, case folding is ASCII (kernel `_ctype` leaves high bytes unchanged), and 32-bit/non-x86/consumer stress are not claimed.
+
+## 2026-12-06 — Wave 9/10: BM and FSM text search
+
+- Migrated `lib/ts_bm.c` and `lib/ts_fsm.c` to pure Rust as verified files 134-135, registered lazily by the Rust textsearch core. BM preserves bad/good shift tables and block-local matching; FSM preserves token validation, strict/HEAD_IGNORE/ANY/MULTI/PERHAPS behavior and the `TS_IGNORECASE` rejection, with a `const fn` ctype table verified 256/256 against the C initializer. Warning-free x86_64 builds #112 and #113; filtered QEMU/KUnit `ts_bm_rust` 2/2 and `ts_fsm_rust` 2/2, plus `textsearch_rust` 4/4 cross-module with all three Rust algorithms, all with `INITRAMFS_TESTS_COMPLETE` and no Oops. No C BM/FSM symbols linked; patches 0123/0124 reconstruct exactly. 32-bit/non-x86, exhaustive FSM vector/fuzz coverage, and consumer stress are not claimed.

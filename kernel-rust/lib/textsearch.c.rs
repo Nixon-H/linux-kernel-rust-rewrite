@@ -35,6 +35,8 @@ static ALGOS_REGISTERED: AtomicBool = AtomicBool::new(false);
 
 extern "C" {
     fn ts_kmp_init() -> c_int;
+    fn ts_bm_init() -> c_int;
+    fn ts_fsm_init() -> c_int;
 }
 
 /// Register the built-in Rust algorithms once, before the first lookup.
@@ -42,6 +44,8 @@ fn ensure_builtin_algorithms() {
     if !ALGOS_REGISTERED.swap(true, Ordering::AcqRel) {
         unsafe {
             let _ = ts_kmp_init();
+            let _ = ts_bm_init();
+            let _ = ts_fsm_init();
         }
     }
 }
