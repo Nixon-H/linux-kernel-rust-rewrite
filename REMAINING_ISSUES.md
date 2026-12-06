@@ -136,6 +136,8 @@ State: 131 VERIFIED / 65,809 NOT_STARTED / 30,153 NOT_APPLICABLE, pushed through
 - Wave 5: `lib/sg_split.c` (commits `57ec772`, `2678679`); KUnit 2/2 including mapped.
 - Wave 6: `lib/crypto/chacha20poly1305.c`; KUnit 4/4 (RFC 8439 vector, round-trip, tamper
   rejection, XChaCha); six exports; uses the corrected Poly1305 C layout.
+- Wave 7: `lib/textsearch.c` core; KUnit 4/4 with built-in C kmp/bm consumers; five
+  exports; fixed 16-slot raw-spinlock registry; `TS_AUTOLOAD` via `__request_module`.
 
 Pending in this session:
 
@@ -174,12 +176,10 @@ Suggested next migration candidates, in rough order of readiness:
 - **ABI coverage**: several composite `lib*` objects were force-linked because their Kconfig
   symbols are unset in the minimal gate config; the real `=y/m` link path and module loading
   are unverified for those files.
-- **Foundation blockers for the next candidates**:
-  - `lib/textsearch.c` needs RCU list primitives (`list_add_tail_rcu`,
-    `list_for_each_entry_rcu`, `rcu_read_lock`) and module-ref handling
-    (`try_module_get`/`module_put` are static inlines; the gate has
-    `CONFIG_MODULE_UNLOAD=n`), plus `request_module` autoload. A spinlock-only port would
-    change concurrency and module-lifetime semantics.
+- **Remaining foundation gaps**:
+  - `lib/textsearch.c` core is migrated with a raw-spinlock registry; the RCU reader path is
+    intentionally replaced and this concurrency/performance difference is documented. The
+    three algorithms `ts_kmp.c`, `ts_bm.c`, `ts_fsm.c` are still C and remain next.
   - `lib/prime_numbers.c` relies on RCU readers and `kfree_rcu` reclamation for its global
     sieve. A spinlock/mutex substitute would either serialize atomic readers or leak; this
     is a semantic change, not a 1:1 port.
