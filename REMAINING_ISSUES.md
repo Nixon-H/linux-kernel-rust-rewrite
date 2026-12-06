@@ -174,8 +174,16 @@ Pending in this session:
 
 Suggested next migration candidates, in rough order of readiness:
 
-1. `lib/prime_numbers.c` (262 lines, existing KUnit compares fast vs trial division up to
-   65536; still needs an RCU-compatible reader/reclamation strategy, not a plain mutex).
+1. `lib/math/prime_numbers.c` (262 lines; test at `lib/math/tests/prime_numbers_kunit.c`;
+   `CONFIG_PRIME_NUMBERS` is unset, so the test needs the symbol enabled and the
+   implementation object renamed). The RCU reader is no longer a blocker:
+   `kernel::sync::rcu::Guard` wraps the `rust_helper_rcu_read_lock/unlock`
+   helpers, and `bindings::kvfree_call_rcu` is available (the C macro itself
+   casts `&p->rcu` to `kvfree_rcu_head *`). The remaining blocker is the static
+   `DEFINE_MUTEX`: Rust's `GlobalLock` needs a runtime `init()`, which leaves a
+   pre-init window that C does not have, and the raw `bindings::mutex`
+   self-referential `wait_list` cannot be const-initialized safely. A faithful
+   static-mutex strategy is required before porting.
 2. `lib/objagg.c` (existing `test_objagg` module; needs `rhashtable`/`ida` headers added to
    `rust/bindings/bindings_helper.h` first).
 3. `lib/list_debug.c` / remaining small lib files that are built in this config (each needs
