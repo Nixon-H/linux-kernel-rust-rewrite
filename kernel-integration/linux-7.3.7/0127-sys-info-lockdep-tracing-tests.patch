@@ -1,0 +1,23 @@
+--- a/lib/sys_info_rust.rs
++++ b/lib/sys_info_rust.rs
+@@ -372,6 +372,20 @@
+     fn default_mask_zero_is_noop() {
+         // kernel_si_mask is 0 without a sysctl write, so this must not dump.
+         unsafe { sys_info(0) };
++    }
++
++    #[cfg(CONFIG_LOCKDEP)]
++    #[test]
++    fn locks_action_runs() {
++        // Compiles and executes debug_show_all_locks() in the LOCKDEP build.
++        unsafe { sys_info(SYS_INFO_LOCKS) };
++    }
++
++    #[cfg(CONFIG_TRACING)]
++    #[test]
++    fn ftrace_action_runs() {
++        // Compiles and executes ftrace_dump(DUMP_ALL) in the TRACING build.
++        unsafe { sys_info(SYS_INFO_FTRACE) };
+     }
+ 
+     #[cfg(CONFIG_SYSCTL)]

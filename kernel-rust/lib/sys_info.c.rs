@@ -374,6 +374,20 @@ mod tests {
         unsafe { sys_info(0) };
     }
 
+    #[cfg(CONFIG_LOCKDEP)]
+    #[test]
+    fn locks_action_runs() {
+        // Compiles and executes debug_show_all_locks() in the LOCKDEP build.
+        unsafe { sys_info(SYS_INFO_LOCKS) };
+    }
+
+    #[cfg(CONFIG_TRACING)]
+    #[test]
+    fn ftrace_action_runs() {
+        // Compiles and executes ftrace_dump(DUMP_ALL) in the TRACING build.
+        unsafe { sys_info(SYS_INFO_FTRACE) };
+    }
+
     #[cfg(CONFIG_SYSCTL)]
     #[test]
     fn sysctl_round_trip() {

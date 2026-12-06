@@ -54,6 +54,11 @@ Two kernels were built from the same base config, because `KCSAN` depends on
 - Wave 12 (`sys_info`) was gated on four kernels: base 4/4 (+1 cfg skip),
   `SYSCTL=y` 5/5, KASAN 4/4 (+1 skip, 0 reports), KASAN+`SYSCTL=y` 5/5
   (0 reports); evidence in `evidence/wave12-sys-info/`.
+- Wave 13 re-gated the same four kernels with LOCKDEP/TRACING tests (base 4/3
+  skips, SYSCTL 5/2, KASAN 4/3, KASAN+SYSCTL 5/2) and added a TRACING boot that
+  executes `ftrace_dump()` (5 pass/2 skips); LOCKDEP is compile-only because
+  PROVE_LOCKING forces DEBUG_SPINLOCK and unrelated zeroed-spinlock Rust ports
+  cannot build. Evidence: `evidence/wave13-sys-info-lockdep-tracing/`.
 
 ## 2026-12-06 — Remaining test blockers (ZCode waves)
 

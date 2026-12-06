@@ -160,6 +160,15 @@ Wave-2 Poly1305 C-layout fix `60cbd33`). Latest waves and evidence:
   `subsys_initcall` was emitted as a 4-byte `.long sym - .` entry after an
   8-byte pointer attempt double-faulted (kernel uses PREL32 initcall entries).
   Evidence: `evidence/wave12-sys-info/`.
+- Wave 13: added cfg-gated `locks_action_runs` and `ftrace_action_runs` tests and
+  re-gated all four configs (base 4 pass/3 skip, SYSCTL 5/2, KASAN 4/3 with 0
+  reports, KASAN+SYSCTL 5/2 with 0 reports). A TRACING kernel executed
+  `ftrace_dump(DUMP_ALL)` (`Dumping ftrace buffer: (ftrace buffer empty)`).
+  LOCKDEP runtime is blocked: PROVE_LOCKING selects DEBUG_SPINLOCK, and foreign
+  zeroed-spinlock Rust ports (textsearch/klist/once/percpu_counter) fail to
+  build; the LOCKDEP config only compiles `sys_info_rust.o` (0 warnings, refs
+  `debug_show_all_locks`/`ftrace_dump`). Patch 0127, evidence
+  `evidence/wave13-sys-info-lockdep-tracing/`.
 
 Pending in this session:
 
@@ -213,7 +222,9 @@ Suggested next migration candidates, in rough order of readiness:
   KASAN instruments Rust (`RUSTFLAGS_KASAN`); KCSAN does not instrument Rust in
   this tree (no `RUSTFLAGS_KCSAN`), so its result covers C and the C/Rust
   boundary only. Evidence: `evidence/sanitizer-gate-20261206/`.
-  UBSAN, KFENCE, KMEMLEAK and lockdep boots remain outstanding.
+  UBSAN, KFENCE and KMEMLEAK boots remain outstanding. LOCKDEP boot is blocked
+  by zeroed-spinlock Rust ports under the DEBUG_SPINLOCK that PROVE_LOCKING
+  forces; only targeted object compilation is possible (see Wave 13).
 - **Fuzzing**: no syzkaller/syzbot reproduction or continuous fuzzing has been run against
   the migrated crypto/lib interfaces.
 - **Performance**: no benchmark comparison against the C implementations; `BENCHMARKS.md`
