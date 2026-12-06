@@ -3,7 +3,7 @@
 Updated: 2026-12-07
 
 ## Verified and reproducible (current tree)
-**153 files.** 137 carried in, plus 16 new this wave. The tree is `/home/ubuntu/kernel2`,
+**155 files.** 137 carried in, plus 18 new this wave. The tree is `/home/ubuntu/kernel2`,
 reproducible with `tools/setup_baseline_kernel2.sh`, and the current state builds
 (bzImage #25, all modules link) and boots to initramfs completion with no panic.
 
@@ -18,6 +18,7 @@ Committed patches on `zcode/wave18-checkpoint`: 0129-0136.
 | 0134 | aegis128-neon, drbd_buildtag, dpmcp, rust_binder_events, nsdumpdv, mt76x2/mac | bzImage #21+modules, boot clean |
 | 0135 | three iwlwifi KUnit test modules | bzImage #21+modules, boot clean |
 | 0136 | drivers/gpu/drm/drm_buddy.c | bzImage #22+modules, boot re-run COMPLETE=1 |
+| 0137 | drm_bridge_helper.c, drm/display/drm_display_helper_mod.c | bzImage #28+modules, boot clean |
 
 
 ## Rejected with evidence (not counted)
