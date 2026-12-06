@@ -1,0 +1,90 @@
+--- a/drivers/acpi/acpica/Makefile	2026-12-06 21:48:53.591352153 +0000
++++ b/drivers/acpi/acpica/Makefile	2026-12-06 21:48:53.592352151 +0000
+@@ -165,7 +165,7 @@
+ 	uterror.o	\
+ 	uteval.o	\
+ 	utglobal.o	\
+-	uthex.o		\
++	uthex_rust.o		\
+ 	utids.o		\
+ 	utinit.o	\
+ 	utlock.o	\
+--- /dev/null
++++ b/drivers/acpi/acpica/uthex_rust.rs
+@@ -0,0 +1,76 @@
++// SPDX-License-Identifier: BSD-3-Clause OR GPL-2.0
++//
++// Module Name: uthex -- Hex/ASCII support functions
++//
++// Copyright (C) 2000 - 2026, Intel Corp.
++
++use core::ffi::{c_char, c_int};
++
++use kernel::bindings;
++
++/* Hex to ASCII conversion table */
++static ACPI_GBL_HEX_TO_ASCII: [u8; 16] = [
++    b'0', b'1', b'2', b'3', b'4', b'5', b'6', b'7', b'8', b'9', b'A', b'B', b'C', b'D', b'E',
++    b'F',
++];
++
++type acpi_status = u32;
++const AE_OK: acpi_status = 0;
++const AE_BAD_HEX_CONSTANT: acpi_status = 0x000F;
++
++fn is_xdigit(c: c_int) -> bool {
++    matches!(c, 0x30..=0x39 | 0x41..=0x46 | 0x61..=0x66)
++}
++
++unsafe extern "C" {
++    fn acpi_ut_short_shift_right(operand: u64, count: u32, out: *mut u64);
++}
++
++/// Convert a hex digit to an Ascii character.
++#[no_mangle]
++pub unsafe extern "C" fn acpi_ut_hex_to_ascii_char(integer: u64, position: u32) -> c_char {
++    let mut index: u64 = 0;
++    unsafe { acpi_ut_short_shift_right(integer, position, &mut index) };
++    ACPI_GBL_HEX_TO_ASCII[(index & 0xF) as usize] as c_char
++}
++
++/// Perform ascii-to-hex translation, exactly two ASCII characters to a single
++/// converted byte value.
++#[no_mangle]
++pub unsafe extern "C" fn acpi_ut_ascii_to_hex_byte(
++    two_ascii_chars: *mut c_char,
++    return_byte: *mut u8,
++) -> acpi_status {
++    let ch0 = unsafe { *two_ascii_chars } as c_int;
++    let ch1 = unsafe { *two_ascii_chars.add(1) } as c_int;
++
++    /* Both ASCII characters must be valid hex digits */
++    if !is_xdigit(ch0) || !is_xdigit(ch1) {
++        return AE_BAD_HEX_CONSTANT;
++    }
++
++    let hi = unsafe { acpi_ut_ascii_char_to_hex(ch0) };
++    let lo = unsafe { acpi_ut_ascii_char_to_hex(ch1) };
++    unsafe {
++        *return_byte = lo | (hi << 4);
++    }
++
++    AE_OK
++}
++
++/// Perform ascii-to-hex translation: return binary value of an ascii hex char.
++#[no_mangle]
++pub unsafe extern "C" fn acpi_ut_ascii_char_to_hex(hex_char: c_int) -> u8 {
++    /* Values 0-9 */
++    if hex_char <= b'9' as c_int {
++        return (hex_char - b'0' as c_int) as u8;
++    }
++
++    /* Upper case A-F */
++    if hex_char <= b'F' as c_int {
++        return (hex_char - 0x37) as u8;
++    }
++
++    /* Lower case a-f */
++    (hex_char - 0x57) as u8
++}
