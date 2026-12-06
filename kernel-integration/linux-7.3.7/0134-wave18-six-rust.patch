@@ -1,0 +1,625 @@
+--- a/crypto/Makefile	2026-12-06 22:23:53.514708001 +0000
++++ b/crypto/Makefile	2026-12-06 22:23:53.516707997 +0000
+@@ -106,7 +106,7 @@
+ CFLAGS_REMOVE_aegis128-neon-inner.o += $(CC_FLAGS_NO_FPU)
+ ifeq ($(ARCH),arm)
+ CFLAGS_aegis128-neon-inner.o += -march=armv8-a -mfpu=crypto-neon-fp-armv8
+-aegis128-$(CONFIG_CRYPTO_AEGIS128_SIMD) += aegis128-neon.o aegis128-neon-inner.o
++aegis128-$(CONFIG_CRYPTO_AEGIS128_SIMD) += aegis128-neon_rust.o aegis128-neon-inner.o
+ endif
+ ifeq ($(ARCH),arm64)
+ aegis128-cflags-y := -mcpu=generic+crypto
+@@ -117,7 +117,7 @@
+ 				       -ffixed-q28 -ffixed-q29 -ffixed-q30 \
+ 				       -ffixed-q31
+ CFLAGS_aegis128-neon-inner.o += $(aegis128-cflags-y)
+-aegis128-$(CONFIG_CRYPTO_AEGIS128_SIMD) += aegis128-neon.o aegis128-neon-inner.o
++aegis128-$(CONFIG_CRYPTO_AEGIS128_SIMD) += aegis128-neon_rust.o aegis128-neon-inner.o
+ endif
+ 
+ obj-$(CONFIG_CRYPTO_PCRYPT) += pcrypt.o
+--- /dev/null
++++ b/crypto/aegis128-neon_rust.rs
+@@ -0,0 +1,135 @@
++use core::ffi::{c_int, c_uint, c_void};
++
++#[repr(C)]
++pub struct aegis_state {
++    _private: [u8; 0],
++}
++
++#[repr(C)]
++pub union aegis_block {
++    _private: [u8; 0],
++}
++
++const HWCAP_AES: c_uint = 1 << 3;
++
++unsafe extern "C" {
++    fn cpu_have_feature(num: c_uint) -> c_int;
++    fn kernel_neon_begin();
++    fn kernel_neon_end();
++    fn crypto_aegis128_init_neon(
++        state: *mut aegis_state,
++        key: *const aegis_block,
++        iv: *const u8,
++    );
++    fn crypto_aegis128_update_neon(state: *mut aegis_state, msg: *const c_void);
++    fn crypto_aegis128_encrypt_chunk_neon(
++        state: *mut aegis_state,
++        dst: *mut u8,
++        src: *const u8,
++        size: c_uint,
++    );
++    fn crypto_aegis128_decrypt_chunk_neon(
++        state: *mut aegis_state,
++        dst: *mut u8,
++        src: *const u8,
++        size: c_uint,
++    );
++    fn crypto_aegis128_final_neon(
++        state: *mut aegis_state,
++        tag_xor: *mut aegis_block,
++        assoclen: c_uint,
++        cryptlen: c_uint,
++        authsize: c_uint,
++    ) -> c_int;
++}
++
++/// Indicates whether the CPU implements the AES instructions.
++#[no_mangle]
++#[link_section = ".data..ro_after_init"]
++pub static mut aegis128_have_aes_insn: c_int = 0;
++
++/// Reports whether AEGIS-128 SIMD support is available on this CPU.
++#[no_mangle]
++pub unsafe extern "C" fn crypto_aegis128_have_simd() -> bool {
++    if unsafe { cpu_have_feature(HWCAP_AES) } != 0 {
++        unsafe {
++            aegis128_have_aes_insn = 1;
++        }
++        return true;
++    }
++    #[cfg(CONFIG_ARM64)]
++    return true;
++    #[cfg(not(CONFIG_ARM64))]
++    return false;
++}
++
++/// Initializes the AEGIS-128 SIMD state.
++#[no_mangle]
++pub unsafe extern "C" fn crypto_aegis128_init_simd(
++    state: *mut aegis_state,
++    key: *const aegis_block,
++    iv: *const u8,
++) {
++    unsafe {
++        kernel_neon_begin();
++        crypto_aegis128_init_neon(state, key, iv);
++        kernel_neon_end();
++    }
++}
++
++/// Updates the AEGIS-128 SIMD state with a message block.
++#[no_mangle]
++pub unsafe extern "C" fn crypto_aegis128_update_simd(state: *mut aegis_state, msg: *const c_void) {
++    unsafe {
++        kernel_neon_begin();
++        crypto_aegis128_update_neon(state, msg);
++        kernel_neon_end();
++    }
++}
++
++/// Encrypts a chunk using AEGIS-128 SIMD.
++#[no_mangle]
++pub unsafe extern "C" fn crypto_aegis128_encrypt_chunk_simd(
++    state: *mut aegis_state,
++    dst: *mut u8,
++    src: *const u8,
++    size: c_uint,
++) {
++    unsafe {
++        kernel_neon_begin();
++        crypto_aegis128_encrypt_chunk_neon(state, dst, src, size);
++        kernel_neon_end();
++    }
++}
++
++/// Decrypts a chunk using AEGIS-128 SIMD.
++#[no_mangle]
++pub unsafe extern "C" fn crypto_aegis128_decrypt_chunk_simd(
++    state: *mut aegis_state,
++    dst: *mut u8,
++    src: *const u8,
++    size: c_uint,
++) {
++    unsafe {
++        kernel_neon_begin();
++        crypto_aegis128_decrypt_chunk_neon(state, dst, src, size);
++        kernel_neon_end();
++    }
++}
++
++/// Finalizes AEGIS-128 SIMD authentication.
++#[no_mangle]
++pub unsafe extern "C" fn crypto_aegis128_final_simd(
++    state: *mut aegis_state,
++    tag_xor: *mut aegis_block,
++    assoclen: c_uint,
++    cryptlen: c_uint,
++    authsize: c_uint,
++) -> c_int {
++    unsafe {
++        kernel_neon_begin();
++        let ret = crypto_aegis128_final_neon(state, tag_xor, assoclen, cryptlen, authsize);
++        kernel_neon_end();
++        ret
++    }
++}
+--- a/drivers/block/drbd/Makefile	2026-12-06 22:23:53.528707972 +0000
++++ b/drivers/block/drbd/Makefile	2026-12-06 22:23:53.529707970 +0000
+@@ -1,5 +1,5 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+-drbd-y := drbd_buildtag.o drbd_bitmap.o drbd_proc.o
++drbd-y := drbd_buildtag_rust.o drbd_bitmap.o drbd_proc.o
+ drbd-y += drbd_worker.o drbd_receiver.o drbd_req.o drbd_actlog.o
+ drbd-y += drbd_main.o drbd_strings.o drbd_nl.o
+ drbd-y += drbd_interval.o drbd_state.o
+--- /dev/null
++++ b/drivers/block/drbd/drbd_buildtag_rust.rs
+@@ -0,0 +1,53 @@
++use core::ffi::{c_char, c_int};
++
++const BUILDTAG_LEN: usize = 38;
++
++static mut BUILDTAG: [c_char; BUILDTAG_LEN] = {
++    let mut tag = [0 as c_char; BUILDTAG_LEN];
++    tag[1] = b'u' as c_char;
++    tag[2] = b'i' as c_char;
++    tag[3] = b'l' as c_char;
++    tag[4] = b't' as c_char;
++    tag[5] = b'-' as c_char;
++    tag[6] = b'i' as c_char;
++    tag[7] = b'n' as c_char;
++    tag
++};
++
++#[cfg(MODULE)]
++unsafe extern "C" {
++    fn sprintf(buf: *mut c_char, fmt: *const c_char, ...) -> c_int;
++    static mut __this_module: kernel::bindings::module;
++}
++
++#[cfg(MODULE)]
++unsafe fn init_buildtag(buildtag: *mut c_char) {
++    unsafe {
++        sprintf(
++            buildtag,
++            c"srcversion: %-24s".as_ptr(),
++            (*__this_module).srcversion.as_ptr(),
++        );
++    }
++}
++
++#[cfg(not(MODULE))]
++unsafe fn init_buildtag(buildtag: *mut c_char) {
++    unsafe {
++        *buildtag = b'b' as c_char;
++    }
++}
++
++/// Returns the DRBD build tag.
++#[no_mangle]
++pub unsafe extern "C" fn drbd_buildtag() -> *const c_char {
++    let buildtag = unsafe { core::ptr::addr_of_mut!(BUILDTAG) as *mut c_char };
++
++    if unsafe { *buildtag } == 0 {
++        unsafe {
++            init_buildtag(buildtag);
++        }
++    }
++
++    buildtag as *const c_char
++}
+--- a/drivers/bus/fsl-mc/Makefile	2026-12-06 22:23:53.540707948 +0000
++++ b/drivers/bus/fsl-mc/Makefile	2026-12-06 22:23:53.542707944 +0000
+@@ -15,7 +15,7 @@
+ 		      dprc-driver.o \
+ 		      fsl-mc-allocator.o \
+ 		      fsl-mc-msi.o \
+-		      dpmcp.o \
++		      dpmcp_rust.o \
+ 		      obj-api.o
+ 
+ # MC userspace support
+--- /dev/null
++++ b/drivers/bus/fsl-mc/dpmcp_rust.rs
+@@ -0,0 +1,76 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
++
++use core::ffi::c_int;
++
++const MC_CMD_NUM_OF_PARAMS: usize = 7;
++const DPMCP_CMDID_OPEN: u16 = 0x0210;
++const DPMCP_CMDID_CLOSE: u16 = 0x0211;
++
++#[repr(C)]
++pub struct fsl_mc_io {
++    _private: [u8; 0],
++}
++
++#[repr(C)]
++struct fsl_mc_command {
++    header: u64,
++    params: [u64; MC_CMD_NUM_OF_PARAMS],
++}
++
++#[repr(C)]
++struct dpmcp_cmd_open {
++    dpmcp_id: u32,
++}
++
++unsafe extern "C" {
++    fn mc_encode_cmd_header(cmd_id: u16, cmd_flags: u32, token: u16) -> u64;
++    fn mc_send_command(mc_io: *mut fsl_mc_io, cmd: *mut fsl_mc_command) -> c_int;
++    fn mc_cmd_hdr_read_token(cmd: *mut fsl_mc_command) -> u16;
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn dpmcp_open(
++    mc_io: *mut fsl_mc_io,
++    cmd_flags: u32,
++    dpmcp_id: c_int,
++    token: *mut u16,
++) -> c_int {
++    let mut cmd = fsl_mc_command {
++        header: 0,
++        params: [0; MC_CMD_NUM_OF_PARAMS],
++    };
++
++    cmd.header = unsafe { mc_encode_cmd_header(DPMCP_CMDID_OPEN, cmd_flags, 0) };
++
++    let cmd_params = cmd.params.as_mut_ptr() as *mut dpmcp_cmd_open;
++    unsafe {
++        (*cmd_params).dpmcp_id = (dpmcp_id as u32).to_le();
++    }
++
++    let err = unsafe { mc_send_command(mc_io, &mut cmd) };
++    if err != 0 {
++        return err;
++    }
++
++    unsafe {
++        *token = mc_cmd_hdr_read_token(&mut cmd);
++    }
++
++    err
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn dpmcp_close(
++    mc_io: *mut fsl_mc_io,
++    cmd_flags: u32,
++    token: u16,
++) -> c_int {
++    let mut cmd = fsl_mc_command {
++        header: 0,
++        params: [0; MC_CMD_NUM_OF_PARAMS],
++    };
++
++    cmd.header = unsafe { mc_encode_cmd_header(DPMCP_CMDID_CLOSE, cmd_flags, token) };
++
++    unsafe { mc_send_command(mc_io, &mut cmd) }
++}
+--- a/drivers/android/binder/Makefile	2026-12-06 22:23:53.555707917 +0000
++++ b/drivers/android/binder/Makefile	2026-12-06 22:23:53.557707913 +0000
+@@ -5,4 +5,4 @@
+ rust_binder-y := \
+ 	rust_binder_main.o	\
+ 	rust_binderfs.o		\
+-	rust_binder_events.o
++	rust_binder_events_rust.o
+--- /dev/null
++++ b/drivers/android/binder/rust_binder_events_rust.rs
+@@ -0,0 +1,67 @@
++// SPDX-License-Identifier: GPL-2.0-only
++//! Rust Binder tracepoints.
++
++use core::ffi::c_char;
++
++/// A fixed-size table of C string pointers that can be stored in a `static`.
++#[repr(transparent)]
++pub struct CStrPtrTable<const N: usize>([*const c_char; N]);
++
++// SAFETY: Every pointer refers to an immutable, NUL-terminated string literal
++// and the table is never mutated, so sharing it between threads is sound.
++unsafe impl<const N: usize> Sync for CStrPtrTable<N> {}
++
++/// Name table for Binder commands.
++#[no_mangle]
++pub static binder_command_strings: CStrPtrTable<22> = CStrPtrTable([
++    c"BC_TRANSACTION".as_ptr(),
++    c"BC_REPLY".as_ptr(),
++    c"BC_ACQUIRE_RESULT".as_ptr(),
++    c"BC_FREE_BUFFER".as_ptr(),
++    c"BC_INCREFS".as_ptr(),
++    c"BC_ACQUIRE".as_ptr(),
++    c"BC_RELEASE".as_ptr(),
++    c"BC_DECREFS".as_ptr(),
++    c"BC_INCREFS_DONE".as_ptr(),
++    c"BC_ACQUIRE_DONE".as_ptr(),
++    c"BC_ATTEMPT_ACQUIRE".as_ptr(),
++    c"BC_REGISTER_LOOPER".as_ptr(),
++    c"BC_ENTER_LOOPER".as_ptr(),
++    c"BC_EXIT_LOOPER".as_ptr(),
++    c"BC_REQUEST_DEATH_NOTIFICATION".as_ptr(),
++    c"BC_CLEAR_DEATH_NOTIFICATION".as_ptr(),
++    c"BC_DEAD_BINDER_DONE".as_ptr(),
++    c"BC_TRANSACTION_SG".as_ptr(),
++    c"BC_REPLY_SG".as_ptr(),
++    c"BC_REQUEST_FREEZE_NOTIFICATION".as_ptr(),
++    c"BC_CLEAR_FREEZE_NOTIFICATION".as_ptr(),
++    c"BC_FREEZE_NOTIFICATION_DONE".as_ptr(),
++]);
++
++/// Name table for Binder return codes.
++#[no_mangle]
++pub static binder_return_strings: CStrPtrTable<23> = CStrPtrTable([
++    c"BR_ERROR".as_ptr(),
++    c"BR_OK".as_ptr(),
++    c"BR_TRANSACTION".as_ptr(),
++    c"BR_REPLY".as_ptr(),
++    c"BR_ACQUIRE_RESULT".as_ptr(),
++    c"BR_DEAD_REPLY".as_ptr(),
++    c"BR_TRANSACTION_COMPLETE".as_ptr(),
++    c"BR_INCREFS".as_ptr(),
++    c"BR_ACQUIRE".as_ptr(),
++    c"BR_RELEASE".as_ptr(),
++    c"BR_DECREFS".as_ptr(),
++    c"BR_ATTEMPT_ACQUIRE".as_ptr(),
++    c"BR_NOOP".as_ptr(),
++    c"BR_SPAWN_LOOPER".as_ptr(),
++    c"BR_FINISHED".as_ptr(),
++    c"BR_DEAD_BINDER".as_ptr(),
++    c"BR_CLEAR_DEATH_NOTIFICATION_DONE".as_ptr(),
++    c"BR_FAILED_REPLY".as_ptr(),
++    c"BR_FROZEN_REPLY".as_ptr(),
++    c"BR_ONEWAY_SPAM_SUSPECT".as_ptr(),
++    c"BR_TRANSACTION_PENDING_FROZEN".as_ptr(),
++    c"BR_FROZEN_BINDER".as_ptr(),
++    c"BR_CLEAR_FREEZE_NOTIFICATION_DONE".as_ptr(),
++]);
+--- a/drivers/acpi/acpica/Makefile	2026-12-06 22:23:53.568707890 +0000
++++ b/drivers/acpi/acpica/Makefile	2026-12-06 22:23:53.570707886 +0000
+@@ -110,7 +110,7 @@
+ 	nsxfname.o	\
+ 	nsxfobj.o
+ 
+-acpi-$(ACPI_FUTURE_USAGE) += nsdumpdv.o
++acpi-$(ACPI_FUTURE_USAGE) += nsdumpdv_rust.o
+ 
+ acpi-y +=		\
+ 	psargs.o	\
+--- /dev/null
++++ b/drivers/acpi/acpica/nsdumpdv_rust.rs
+@@ -0,0 +1,122 @@
++// SPDX-License-Identifier: BSD-3-Clause OR GPL-2.0
++
++#[cfg(ACPI_OBSOLETE_FUNCTIONS)]
++#[cfg(any(ACPI_DEBUG_OUTPUT, ACPI_DEBUGGER))]
++mod nsdumpdv {
++    use core::ffi::{c_char, c_void};
++    use kernel::bindings;
++
++    type AcpiWalkCallback = unsafe extern "C" fn(
++        obj_handle: bindings::acpi_handle,
++        level: u32,
++        context: *mut c_void,
++        return_value: *mut *mut c_void,
++    ) -> bindings::acpi_status;
++
++    unsafe extern "C" {
++        static mut acpi_dbg_level: u32;
++
++        fn acpi_get_object_info(
++            object: bindings::acpi_handle,
++            return_buffer: *mut bindings::acpi_buffer,
++        ) -> bindings::acpi_status;
++
++        fn acpi_ns_dump_one_object(
++            obj_handle: bindings::acpi_handle,
++            level: u32,
++            context: *mut c_void,
++            return_value: *mut *mut c_void,
++        ) -> bindings::acpi_status;
++
++        fn acpi_get_handle(
++            parent: bindings::acpi_handle,
++            pathname: *mut c_char,
++            ret_handle: *mut bindings::acpi_handle,
++        ) -> bindings::acpi_status;
++
++        fn acpi_ns_walk_namespace(
++            type_: u32,
++            start_object: bindings::acpi_handle,
++            max_depth: u32,
++            flags: u32,
++            descending_callback: Option<AcpiWalkCallback>,
++            ascending_callback: Option<AcpiWalkCallback>,
++            context: *mut c_void,
++            return_value: *mut *mut c_void,
++        ) -> bindings::acpi_status;
++
++        fn acpi_ut_debug_print(level: u32, format: *const c_char, ...);
++        fn acpi_ut_debug_print_raw(level: u32, format: *const c_char, ...);
++        fn acpi_os_free(memory: *mut c_void);
++    }
++
++    const METHOD_NAME__SB_: &[u8; 5] = b"_SB_\0";
++
++    unsafe extern "C" fn acpi_ns_dump_one_device(
++        obj_handle: bindings::acpi_handle,
++        level: u32,
++        context: *mut c_void,
++        return_value: *mut *mut c_void,
++    ) -> bindings::acpi_status {
++        unsafe {
++            let _ = acpi_ns_dump_one_object(obj_handle, level, context, return_value);
++
++            let mut buffer: bindings::acpi_buffer = core::mem::zeroed();
++            buffer.length = bindings::ACPI_ALLOCATE_LOCAL_BUFFER as _;
++            let status = acpi_get_object_info(obj_handle, &mut buffer);
++            if status == 0 {
++                let info = buffer.pointer as *mut bindings::acpi_device_info;
++                for _ in 0..level {
++                    acpi_ut_debug_print_raw(bindings::ACPI_DB_TABLES, c" ".as_ptr());
++                }
++
++                acpi_ut_debug_print_raw(
++                    bindings::ACPI_DB_TABLES,
++                    c"    HID: %s, ADR: %8.8X%8.8X\n".as_ptr(),
++                    (*info).hardware_id.value,
++                    ((*info).address >> 32) as u32,
++                    (*info).address as u32,
++                );
++                acpi_os_free(info as *mut c_void);
++            }
++
++            status
++        }
++    }
++
++    #[no_mangle]
++    pub unsafe extern "C" fn acpi_ns_dump_root_devices() {
++        unsafe {
++            let mut sys_bus_handle: bindings::acpi_handle = core::ptr::null_mut();
++
++            if (bindings::ACPI_LV_TABLES & acpi_dbg_level) == 0 {
++                return;
++            }
++
++            let status = acpi_get_handle(
++                core::ptr::null_mut(),
++                METHOD_NAME__SB_.as_ptr() as *mut c_char,
++                &mut sys_bus_handle,
++            );
++            if status != 0 {
++                return;
++            }
++
++            acpi_ut_debug_print(
++                bindings::ACPI_DB_TABLES,
++                c"Display of all devices in the namespace:\n".as_ptr(),
++            );
++
++            let _ = acpi_ns_walk_namespace(
++                bindings::ACPI_TYPE_DEVICE,
++                sys_bus_handle,
++                bindings::ACPI_UINT32_MAX,
++                bindings::ACPI_NS_WALK_NO_UNLOCK,
++                Some(acpi_ns_dump_one_device),
++                None,
++                core::ptr::null_mut(),
++                core::ptr::null_mut(),
++            );
++        }
++    }
++}
+--- a/drivers/net/wireless/mediatek/mt76/mt76x2/Makefile	2026-12-06 22:23:53.581707864 +0000
++++ b/drivers/net/wireless/mediatek/mt76/mt76x2/Makefile	2026-12-06 22:23:53.583707860 +0000
+@@ -4,7 +4,7 @@
+ obj-$(CONFIG_MT76x2U) += mt76x2u.o
+ 
+ mt76x2-common-y := \
+-	eeprom.o mac.o init.o phy.o mcu.o
++	eeprom.o mac_rust.o init.o phy.o mcu.o
+ 
+ mt76x2e-y := \
+ 	pci.o pci_main.o pci_init.o pci_mcu.o \
+--- /dev/null
++++ b/drivers/net/wireless/mediatek/mt76/mt76x2/mac_rust.rs
+@@ -0,0 +1,84 @@
++// SPDX-License-Identifier: BSD-3-Clause-Clear
++
++use core::ffi::c_ulong;
++use kernel::bindings::*;
++
++#[repr(C)]
++#[allow(non_camel_case_types)]
++pub struct mt76x02_dev {
++    _private: [u8; 0],
++}
++
++const MT_MAC_SYS_CTRL: u32 = 0x1004;
++const MT_MAC_STATUS: u32 = 0x1008;
++const MT_MAC_STATUS_TX: u32 = 1 << 0;
++const MT_MAC_STATUS_RX: u32 = 1 << 1;
++const MT_TX_RTS_CFG: u32 = 0x1028;
++const MT_TX_RTS_CFG_RETRY_LIMIT: u32 = 0x00ff_0000;
++const MT_TXOP_CTRL_CFG: u32 = 0x1040;
++const MT_TXOP_ED_CCA_EN: u32 = 1 << 20;
++const MT_TXOP_HLDR_ET: u32 = 0x1044;
++const MT_TXOP_HLDR_TX40M_BLK_EN: u32 = 1 << 1;
++
++const CORE: u32 = 0;
++const IBI: u32 = 12;
++
++const fn mt_bbp(grp: u32, reg: u32) -> u32 {
++    0x8200 + (grp << 8) + (reg << 2)
++}
++
++const fn bit(n: u32) -> u32 {
++    1u32 << n
++}
++
++unsafe extern "C" {
++    fn mt76_rr(dev: *mut mt76x02_dev, offset: u32) -> u32;
++    fn mt76_wr(dev: *mut mt76x02_dev, offset: u32, val: u32);
++    fn mt76_set(dev: *mut mt76x02_dev, offset: u32, val: u32);
++    fn mt76_clear(dev: *mut mt76x02_dev, offset: u32, val: u32);
++    fn udelay(usecs: c_ulong);
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn mt76x2_mac_stop(dev: *mut mt76x02_dev, force: bool) {
++    let mut stopped = false;
++
++    let rts_cfg = unsafe {
++        mt76_clear(dev, MT_TXOP_CTRL_CFG, MT_TXOP_ED_CCA_EN);
++        mt76_clear(dev, MT_TXOP_HLDR_ET, MT_TXOP_HLDR_TX40M_BLK_EN);
++
++        mt76_wr(dev, MT_MAC_SYS_CTRL, 0);
++
++        let cfg = mt76_rr(dev, MT_TX_RTS_CFG);
++        mt76_wr(dev, MT_TX_RTS_CFG, cfg & !MT_TX_RTS_CFG_RETRY_LIMIT);
++        cfg
++    };
++
++    for _ in 0..300 {
++        if (unsafe { mt76_rr(dev, MT_MAC_STATUS) }
++            & (MT_MAC_STATUS_RX | MT_MAC_STATUS_TX))
++            != 0
++            || unsafe { mt76_rr(dev, mt_bbp(IBI, 12)) } != 0
++        {
++            unsafe { udelay(1) };
++            continue;
++        }
++
++        stopped = true;
++        break;
++    }
++
++    if force && !stopped {
++        unsafe {
++            mt76_set(dev, mt_bbp(CORE, 4), bit(1));
++            mt76_clear(dev, mt_bbp(CORE, 4), bit(1));
++
++            mt76_set(dev, mt_bbp(CORE, 4), bit(0));
++            mt76_clear(dev, mt_bbp(CORE, 4), bit(0));
++        }
++    }
++
++    unsafe { mt76_wr(dev, MT_TX_RTS_CFG, rts_cfg) };
++}
++
++kernel::export_c_symbol_gpl!(mt76x2_mac_stop);
