@@ -1,0 +1,86 @@
+--- a/drivers/acpi/acpica/Makefile	2026-12-06 22:01:03.197830504 +0000
++++ b/drivers/acpi/acpica/Makefile	2026-12-06 22:01:03.199830500 +0000
+@@ -154,7 +154,7 @@
+ acpi-y +=		\
+ 	utaddress.o	\
+ 	utalloc.o	\
+-	utascii.o	\
++	utascii_rust.o	\
+ 	utbuffer.o	\
+ 	utcksum.o	\
+ 	utcopy.o	\
+--- /dev/null
++++ b/drivers/acpi/acpica/utascii_rust.rs
+@@ -0,0 +1,72 @@
++// SPDX-License-Identifier: BSD-3-Clause OR GPL-2.0
++//
++// Module Name: utascii - Utility ascii functions
++
++use core::ffi::{c_char, c_int};
++
++/// ACPI name segment size.
++const ACPI_NAMESEG_SIZE: u32 = 4;
++/// False value.
++const FALSE: u8 = 0;
++/// True value.
++const TRUE: u8 = 1;
++
++unsafe extern "C" {
++}
++
++/// Validate an ACPI table signature.
++#[no_mangle]
++pub unsafe extern "C" fn acpi_ut_valid_nameseg(name: *mut c_char) -> u8 {
++    let mut i: u32 = 0;
++
++    while i < ACPI_NAMESEG_SIZE {
++        if unsafe { acpi_ut_valid_name_char(*name.add(i as usize), i) } == FALSE {
++            return FALSE;
++        }
++        i += 1;
++    }
++
++    TRUE
++}
++
++/// Check for a valid ACPI character.
++#[no_mangle]
++pub unsafe extern "C" fn acpi_ut_valid_name_char(character: c_char, position: u32) -> u8 {
++    if !((character >= b'A' as c_char && character <= b'Z' as c_char)
++        || (character >= b'0' as c_char && character <= b'9' as c_char)
++        || (character == b'_' as c_char))
++    {
++        // Allow a '!' in the last position
++        if character == b'!' as c_char && position == 3 {
++            return TRUE;
++        }
++
++        return FALSE;
++    }
++
++    TRUE
++}
++
++/// Ensure printable ascii characters.
++#[no_mangle]
++pub unsafe extern "C" fn acpi_ut_check_and_repair_ascii(
++    name: *mut u8,
++    repaired_name: *mut c_char,
++    count: u32,
++) {
++    let mut i: u32 = 0;
++
++    while i < count {
++        let ch = unsafe { *name.add(i as usize) };
++
++        unsafe { *repaired_name.add(i as usize) = ch as c_char };
++
++        if ch == 0 {
++            return;
++        }
++        if !(0x20..=0x7e).contains(&(ch as u32)) {
++            unsafe { *repaired_name.add(i as usize) = b' ' as c_char };
++        }
++        i += 1;
++    }
++}
