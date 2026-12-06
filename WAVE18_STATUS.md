@@ -5,7 +5,7 @@ Updated: 2026-12-07
 ## Verified and reproducible (current tree)
 **153 files.** 137 carried in, plus 16 new this wave. The tree is `/home/ubuntu/kernel2`,
 reproducible with `tools/setup_baseline_kernel2.sh`, and the current state builds
-(bzImage #24, all modules link) and boots to initramfs completion with no panic.
+(bzImage #25, all modules link) and boots to initramfs completion with no panic.
 
 Committed patches on `zcode/wave18-checkpoint`: 0129-0136.
 | Patch | Files | Evidence |
@@ -43,5 +43,5 @@ Committed patches on `zcode/wave18-checkpoint`: 0129-0136.
   is plausible for the pipeline but most would fail the gates.
 
 ## Open blockers
-2. VM reboots every 15-20 min; long builds need resumable passes.
-3. Adding private driver headers to bindgen breaks generation.
+1. VM reboots every 15-20 min; long builds need resumable passes.
+2. Adding private driver headers to bindgen breaks generation.
