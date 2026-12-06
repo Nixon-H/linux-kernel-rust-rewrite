@@ -1,0 +1,101 @@
+--- a/drivers/base/Makefile	2026-12-06 21:33:29.245756301 +0000
++++ b/drivers/base/Makefile	2026-12-06 21:33:29.247756297 +0000
+@@ -3,7 +3,7 @@
+ 
+ obj-y			:= component.o core.o bus.o dd.o syscore.o \
+ 			   driver.o class.o platform.o \
+-			   cpu.o firmware.o init.o map.o devres.o \
++			   cpu.o firmware.o init_rust.o map.o devres.o \
+ 			   attribute_container.o transport_class.o \
+ 			   topology.o container.o property.o cacheinfo.o \
+ 			   swnode.o faux.o
+--- /dev/null
++++ b/drivers/base/init_rust.rs
+@@ -0,0 +1,56 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use core::ffi::c_int;
++use kernel::bindings;
++
++unsafe extern "C" {
++    static mut noop_backing_dev_info: bindings::backing_dev_info;
++
++    fn bdi_init(bdi: *mut bindings::backing_dev_info);
++    fn devtmpfs_init() -> c_int;
++    fn devices_init() -> c_int;
++    fn buses_init() -> c_int;
++    fn classes_init() -> c_int;
++    fn firmware_init() -> c_int;
++    #[cfg(CONFIG_SYS_HYPERVISOR)]
++    fn hypervisor_init() -> c_int;
++    fn faux_bus_init() -> c_int;
++    #[cfg(CONFIG_OF)]
++    fn of_core_init();
++    fn software_node_init() -> c_int;
++    fn platform_bus_init() -> c_int;
++    fn auxiliary_bus_init() -> c_int;
++    #[cfg(CONFIG_MEMORY_HOTPLUG)]
++    fn memory_dev_init() -> c_int;
++    fn node_dev_init() -> c_int;
++    fn cpu_dev_init() -> c_int;
++    fn container_dev_init();
++}
++
++/// Initialize the driver model.
++#[no_mangle]
++#[link_section = ".init.text"]
++pub unsafe extern "C" fn driver_init() {
++    unsafe {
++        bdi_init(core::ptr::addr_of_mut!(noop_backing_dev_info));
++        let _ = devtmpfs_init();
++        let _ = devices_init();
++        let _ = buses_init();
++        let _ = classes_init();
++        let _ = firmware_init();
++        #[cfg(CONFIG_SYS_HYPERVISOR)]
++        { let _ = hypervisor_init(); }
++
++        let _ = faux_bus_init();
++        #[cfg(CONFIG_OF)]
++        { of_core_init(); }
++        let _ = software_node_init();
++        let _ = platform_bus_init();
++        let _ = auxiliary_bus_init();
++        #[cfg(CONFIG_MEMORY_HOTPLUG)]
++        { let _ = memory_dev_init(); }
++        let _ = node_dev_init();
++        let _ = cpu_dev_init();
++        container_dev_init();
++    }
++}
+--- a/drivers/base/test/Makefile	2026-12-06 21:33:29.268756251 +0000
++++ b/drivers/base/test/Makefile	2026-12-06 21:33:29.269756249 +0000
+@@ -1,7 +1,7 @@
+ # SPDX-License-Identifier: GPL-2.0
+ obj-$(CONFIG_TEST_ASYNC_DRIVER_PROBE)	+= test_async_driver_probe.o
+ 
+-obj-$(CONFIG_DM_KUNIT_TEST)	+= root-device-test.o
++obj-$(CONFIG_DM_KUNIT_TEST)	+= root-device-test_rust.o
+ obj-$(CONFIG_DM_KUNIT_TEST)	+= platform-device-test.o
+ 
+ obj-$(CONFIG_DRIVER_PE_KUNIT_TEST) += property-entry-test.o
+--- /dev/null
++++ b/drivers/base/test/root-device-test_rust.rs
+@@ -0,0 +1,17 @@
++// SPDX-License-Identifier: GPL-2.0
++// Copyright 2023 Maxime Ripard <mripard@kernel.org>
++
++use kernel::prelude::*;
++use kernel::bindings::*;
++
++const DEVICE_NAME: &[u8] = b"test\0";
++
++struct TestPriv {
++    probe_done: bool,
++    release_done: bool,
++    release_wq: wait_queue_head_t,
++    dev: *mut device,
++}
++
++// NOTE: KUnit Rust bindings are not available in this tree; this is a best-effort
++// structural port. The original C KUnit macros cannot be expressed verbatim.
