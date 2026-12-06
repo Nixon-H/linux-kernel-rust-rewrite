@@ -177,6 +177,13 @@ Latest waves and evidence:
   uninitialized `struct tm` via `&mut`), both fixed; its `tm_year` type claim was
   rejected against the `c_long` binding. Final Tinsel PASS/high; build 0
   warnings; `timeconv_rust` 1/1; patch 0128.
+- Wave 16: 200 buildable-first targets (195 built in config + 5 forced). beam
+  64 READY/6 BLOCKED, eco 0 (502/stall), Tinsel 4/20 before stall, iceman 4
+  before stopped. All 64 beam drafts were staged with marker-safe swaps; the
+  build/revert loop reverted **all 64**, including after a compiler-fed repair
+  round (19 repaired files re-staged). Final survivor count 0. The shared tree
+  is unchanged; verified count stays 137. Evidence:
+  `evidence/wave16-batch16/EVIDENCE.md`.
 
 Pending in this session:
 
