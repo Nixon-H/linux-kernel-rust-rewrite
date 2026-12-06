@@ -535,10 +535,16 @@ pub unsafe extern "C" fn xchacha20poly1305_decrypt(
         x: [0u32; CHACHA_STATE_WORDS],
     };
 
-    unsafe {
+    let ret = unsafe {
         xchacha_init(&mut chacha_state, key, nonce);
         __chacha20poly1305_decrypt(dst, src, src_len, ad, ad_len, &mut chacha_state)
+    };
+    // Upstream's XChaCha decrypt wrapper does not clear the derived subkey
+    // state; do it here as a safe hardening improvement.
+    unsafe {
+        chacha_zeroize_state(&mut chacha_state);
     }
+    ret
 }
 
 unsafe fn chacha20poly1305_crypt_sg_inplace(

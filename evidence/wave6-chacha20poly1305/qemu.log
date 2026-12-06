@@ -6,7 +6,7 @@ Press Ctrl-B to configure iPXE (PCI 00:03.0)...
 
 
 Booting from ROM...
-c[?7l[2JLinux version 7.3.7 (ubuntu@devin-box) (ClangBuiltLinux clang version 23.1.7 (https://github.com/llvm/llvm-project.git 6532c21545b74e8dbc62183785d397da73e2442e), ClangBuiltLinux LLD 23.1.7 (https://github.com/llvm/llvm-project.git 6532c21545b74e8dbc62183785d397da73e2442e)) #104 SMP PREEMPT Sun Dec  6 00:05:24 UTC 2026
+c[?7l[2JLinux version 7.3.7 (ubuntu@devin-box) (ClangBuiltLinux clang version 23.1.7 (https://github.com/llvm/llvm-project.git 6532c21545b74e8dbc62183785d397da73e2442e), ClangBuiltLinux LLD 23.1.7 (https://github.com/llvm/llvm-project.git 6532c21545b74e8dbc62183785d397da73e2442e)) #105 SMP PREEMPT Sun Dec  6 00:21:20 UTC 2026
 Command line: console=ttyS0 panic=-1 kunit.enable=1 kunit.filter_glob=chacha20poly1305_rust
 BIOS-provided physical RAM map:
 BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff]  System RAM
@@ -87,7 +87,7 @@ APIC: Switch to symmetric I/O mode setup
 tsc: Unable to calibrate against PIT
 tsc: No reference (HPET/PMTIMER) available
 tsc: Marking TSC unstable due to could not calculate TSC khz
-Calibrating delay loop... 6246.40 BogoMIPS (lpj=12492800)
+Calibrating delay loop... 6295.55 BogoMIPS (lpj=12591104)
 Last level iTLB entries: 4KB 0, 2MB 0, 4MB 0
 Last level dTLB entries: 4KB 0, 2MB 0, 4MB 0, 1GB 0
 mitigations: Enabled attack vectors: SMT mitigations: off
@@ -135,7 +135,7 @@ rcu: Hierarchical SRCU implementation.
 rcu: 	Max phase no-delay instances is 1000.
 smp: Bringing up secondary CPUs ...
 smp: Brought up 1 node, 1 CPU
-smpboot: Total of 1 processors activated (6246.40 BogoMIPS)
+smpboot: Total of 1 processors activated (6295.55 BogoMIPS)
 Memory: 2048504K/2096632K available (2728K kernel code, 779K rwdata, 1616K rodata, 788K init, 232K bss, 45824K reserved, 0K cma-reserved)
 kprobes: kprobe jump-optimization is enabled. All kprobes are optimized if possible.
 clocksource: Switched to clocksource refined-jiffies
@@ -149,7 +149,7 @@ IDA: 147403 of 147403 tests passed
 test_bitmap: loaded.
 test_bitmap: parselist('0-2047:128/256'):	0
 test_bitmap: scnprintf("%*pbl", '0-32767'):	0
-test_bitmap: test_bitmap_read_perf:		4000250
+test_bitmap: test_bitmap_read_perf:		0
 test_bitmap: test_bitmap_write_perf:		0
 test_bitmap: all 391544 tests passed
 test_parman: Priority array check successful
@@ -160,7 +160,7 @@ serio: i8042 AUX port at 0x60,0x64 irq 12
 intel_pstate: CPU model not supported
 IPI shorthand broadcast: enabled
 input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input0
-KTAP version 1
+INITRAMFS_ALIVEKTAP version 1
 1..1
     KTAP version 1
     # Subtest: chacha20poly1305_rust
@@ -182,8 +182,8 @@ Write protecting the kernel read-only data: 6144k
 Freeing unused kernel image (text/rodata gap) memory: 1364K
 Freeing unused kernel image (rodata/data gap) memory: 432K
 Run /init as init process
-INITRAMFS_ALIVE
-Linux (none) 7.3.7 #104 SMP PREEMPT Sun Dec  6 00:05:24 UTC 2026 x86_64 GNU/Linux
+
+Linux (none) 7.3.7 #105 SMP PREEMPT Sun Dec  6 00:21:20 UTC 2026 x86_64 GNU/Linux
 MODULE_LOAD_OK crc4
 MODULE_LOAD_OK crc7
 MODULE_LOAD_OK crc8
@@ -195,21 +195,231 @@ MODULE_LOAD_OK crc64
 MODULE_LOAD_OK crc_kunit
 MODULE_LOAD_OK cordic
 MODULE_LOAD_FAIL polynomial
-insmod: can't insert '/lib/modules/polynomial.ko': invalid module formatpolynomial: exports duplicate symbol polynomial_calc (owned by kernel)
 polynomial: exports duplicate symbol polynomial_calc (owned by kernel)
-
+polynomial: exports duplicate symbol polynomial_calc (owned by kernel)
+insmod: can't insert '/lib/modules/polynomial.ko': invalid module format
 MODULE_LOAD_OK polynomial_kunit
-MODULE_LOAD_OK test_memcat_ptest_memcat_p: test passed
-
+MODULE_LOAD_OK test_memcat_p
+test_memcat_p: test passed
 input: ImExPS/2 Generic Explorer Mouse as /devices/platform/i8042/serio1/input/input2
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          
+
+Testing summary for sync: percpu objpool
+CPU: 0  duration: 1016063us
+	thread:	        17779497 hits 	               0 miss
+	irq:   	               0 hits 	               0 miss
+	total: 	        17779497 hits 	               0 miss
+ALL: 	nthreads: 1  duration: 1016063us
+SUM: 	        17779497 hits 	               0 miss
+memory allocation summary for sync: percpu objpool
+  kmalloc: 96 - 96 = 0
+  vmalloc: 0 - 0 = 0
+
+Testing summary for sync: percpu objpool from vmalloc
+CPU: 0  duration: 1032064us
+	thread:	        17593043 hits 	               0 miss
+	irq:   	               0 hits 	               0 miss
+	total: 	        17593043 hits 	               0 miss
+ALL: 	nthreads: 1  duration: 1032064us
+SUM: 	        17593043 hits 	               0 miss
+memory allocation summary for sync: percpu objpool from vmalloc
+  kmalloc: 96 - 96 = 0
+  vmalloc: 0 - 0 = 0
+
+Testing summary for sync & hrtimer: percpu objpool
+CPU: 0  duration: 1032064us
+	thread:	        18249429 hits 	               0 miss
+	irq:   	             258 hits 	               0 miss
+	total: 	        18249687 hits 	               0 miss
+ALL: 	nthreads: 1  duration: 1032064us
+SUM: 	        18249687 hits 	               0 miss
+memory allocation summary for sync & hrtimer: percpu objpool
+  kmalloc: 96 - 96 = 0
+  vmalloc: 0 - 0 = 0
+
+Testing summary for sync & hrtimer: percpu objpool from vmalloc
+CPU: 0  duration: 1032064us
+	thread:	        17473743 hits 	               0 miss
+	irq:   	             258 hits 	               0 miss
+	total: 	        17474001 hits 	               0 miss
+ALL: 	nthreads: 1  duration: 1032064us
+SUM: 	        17474001 hits 	               0 miss
+memory allocation summary for sync & hrtimer: percpu objpool from vmalloc
+  kmalloc: 96 - 96 = 0
+  vmalloc: 0 - 0 = 0
+
+Testing summary for sync overrun: percpu objpool
+CPU: 0  duration: 1032064us
+	thread:	        12753016 hits 	        12753016 miss
+	irq:   	               0 hits 	               0 miss
+	total: 	        12753016 hits 	        12753016 miss
+ALL: 	nthreads: 1  duration: 1032064us
+SUM: 	        12753016 hits 	        12753016 miss
+memory allocation summary for sync overrun: percpu objpool
+  kmalloc: 96 - 96 = 0
+  vmalloc: 0 - 0 = 0
+
+Testing summary for sync overrun: percpu objpool from vmalloc
+CPU: 0  duration: 1032064us
+	thread:	        12747128 hits 	        12747128 miss
+	irq:   	               0 hits 	               0 miss
+	total: 	        12747128 hits 	        12747128 miss
+ALL: 	nthreads: 1  duration: 1032064us
+SUM: 	        12747128 hits 	        12747128 miss
+memory allocation summary for sync overrun: percpu objpool from vmalloc
+  kmalloc: 96 - 96 = 0
+  vmalloc: 0 - 0 = 0
+
+Testing summary for async: percpu objpool
+CPU: 0  duration: 1040065us
+	thread:	              10 hits 	               0 miss
+	irq:   	               0 hits 	               0 miss
+	total: 	              10 hits 	               0 miss
+ALL: 	nthreads: 1  duration: 1040065us
+SUM: 	              10 hits 	               0 miss
+memory allocation summary for async: percpu objpool
+  kmalloc: 96 - 96 = 0
+  vmalloc: 0 - 0 = 0
+
+Testing summary for async: percpu objpool from vmalloc
+CPU: 0  duration: 1040065us
+	thread:	              10 hits 	               0 miss
+	irq:   	               0 hits 	               0 miss
+	total: 	              10 hits 	               0 miss
+ALL: 	nthreads: 1  duration: 1040065us
+SUM: 	              10 hits 	               0 miss
+memory allocation summary for async: percpu objpool from vmalloc
+  kmalloc: 96 - 96 = 0
+  vmalloc: 0 - 0 = 0
+
 Testing summary for async & hrtimer: percpu objpool
 CPU: 0  duration: 1016063us
-	thread:	        16851676 hits 	               0 miss
+	thread:	        16962268 hits 	               0 miss
 	irq:   	            1016 hits 	               0 miss
-	total: 	        16852692 hits 	               0 miss
+	total: 	        16963284 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1016063us
-SUM: 	        16852692 hits 	               0 miss
+SUM: 	        16963284 hits 	               0 miss
+memory allocation summary for async & hrtimer: percpu objpool
+  kmalloc: 96 - 96 = 0
+  vmalloc: 0 - 0 = 0
+
+Testing summary for async & hrtimer: percpu objpool from vmalloc
+CPU: 0  duration: 1024064us
+	thread:	        17175664 hits 	               0 miss
+	irq:   	            1024 hits 	               0 miss
+	total: 	        17176688 hits 	               0 miss
+ALL: 	nthreads: 1  duration: 1024064us
+SUM: 	        17176688 hits 	               0 miss
+memory allocation summary for async & hrtimer: percpu objpool from vmalloc
+  kmalloc: 96 - 96 = 0
+  vmalloc: 0 - 0 = 0
+
+Summary of testcases:
+    duration: 1016063us 	hits:   17779497 	miss:          0 	sync: percpu objpool
+    duration: 1032064us 	hits:   17593043 	miss:          0 	sync: percpu objpool from vmalloc
+    duration: 1032064us 	hits:   18249687 	miss:          0 	sync & hrtimer: percpu objpool
+    duration: 1032064us 	hits:   17474001 	miss:          0 	sync & hrtimer: percpu objpool from vmalloc
+    duration: 1032064us 	hits:   12753016 	miss:   12753016 	sync overrun: percpu objpool
+    duration: 1032064us 	hits:   12747128 	miss:   12747128 	sync overrun: percpu objpool from vmalloc
+    duration: 1040065us 	hits:         10 	miss:          0 	async: percpu objpool
+    duration: 1040065us 	hits:         10 	miss:          0 	async: percpu objpool from vmalloc
+    duration: 1016063us 	hits:   16963284 	miss:          0 	async & hrtimer: percpu objpool
+    duration: 1024064us 	hits:   17176688 	miss:          0 	async & hrtimer: percpu objpool from vmalloc
+
+Testing summary for sync: percpu objpool
+CPU: 0  duration: 1016063us
+	thread:	        17251881 hits 	               0 miss
+	irq:   	               0 hits 	               0 miss
+	total: 	        17251881 hits 	               0 miss
+ALL: 	nthreads: 1  duration: 1016063us
+SUM: 	        17251881 hits 	               0 miss
+memory allocation summary for sync: percpu objpool
+  kmalloc: 96 - 96 = 0
+  vmalloc: 0 - 0 = 0
+
+Testing summary for sync: percpu objpool from vmalloc
+CPU: 0  duration: 1032064us
+	thread:	        17647553 hits 	               0 miss
+	irq:   	               0 hits 	               0 miss
+	total: 	        17647553 hits 	               0 miss
+ALL: 	nthreads: 1  duration: 1032064us
+SUM: 	        17647553 hits 	               0 miss
+memory allocation summary for sync: percpu objpool from vmalloc
+  kmalloc: 96 - 96 = 0
+  vmalloc: 0 - 0 = 0
+
+Testing summary for sync & hrtimer: percpu objpool
+CPU: 0  duration: 1032064us
+	thread:	        18122135 hits 	               0 miss
+	irq:   	             258 hits 	               0 miss
+	total: 	        18122393 hits 	               0 miss
+ALL: 	nthreads: 1  duration: 1032064us
+SUM: 	        18122393 hits 	               0 miss
+memory allocation summary for sync & hrtimer: percpu objpool
+  kmalloc: 96 - 96 = 0
+  vmalloc: 0 - 0 = 0
+
+Testing summary for sync & hrtimer: percpu objpool from vmalloc
+CPU: 0  duration: 1032064us
+	thread:	        17631630 hits 	               0 miss
+	irq:   	             258 hits 	               0 miss
+	total: 	        17631888 hits 	               0 miss
+ALL: 	nthreads: 1  duration: 1032064us
+SUM: 	        17631888 hits 	               0 miss
+memory allocation summary for sync & hrtimer: percpu objpool from vmalloc
+  kmalloc: 96 - 96 = 0
+  vmalloc: 0 - 0 = 0
+
+Testing summary for sync overrun: percpu objpool
+CPU: 0  duration: 1032064us
+	thread:	        12949472 hits 	        12949472 miss
+	irq:   	               0 hits 	               0 miss
+	total: 	        12949472 hits 	        12949472 miss
+ALL: 	nthreads: 1  duration: 1032064us
+SUM: 	        12949472 hits 	        12949472 miss
+memory allocation summary for sync overrun: percpu objpool
+  kmalloc: 96 - 96 = 0
+  vmalloc: 0 - 0 = 0
+
+Testing summary for sync overrun: percpu objpool from vmalloc
+CPU: 0  duration: 1032064us
+	thread:	        12878488 hits 	        12878488 miss
+	irq:   	               0 hits 	               0 miss
+	total: 	        12878488 hits 	        12878488 miss
+ALL: 	nthreads: 1  duration: 1032064us
+SUM: 	        12878488 hits 	        12878488 miss
+memory allocation summary for sync overrun: percpu objpool from vmalloc
+  kmalloc: 96 - 96 = 0
+  vmalloc: 0 - 0 = 0
+
+Testing summary for async: percpu objpool
+CPU: 0  duration: 1040065us
+	thread:	              10 hits 	               0 miss
+	irq:   	               0 hits 	               0 miss
+	total: 	              10 hits 	               0 miss
+ALL: 	nthreads: 1  duration: 1040065us
+SUM: 	              10 hits 	               0 miss
+memory allocation summary for async: percpu objpool
+  kmalloc: 96 - 96 = 0
+  vmalloc: 0 - 0 = 0
+
+Testing summary for async: percpu objpool from vmalloc
+CPU: 0  duration: 1040065us
+	thread:	              10 hits 	               0 miss
+	irq:   	               0 hits 	               0 miss
+	total: 	              10 hits 	               0 miss
+ALL: 	nthreads: 1  duration: 1040065us
+SUM: 	              10 hits 	               0 miss
+memory allocation summary for async: percpu objpool from vmalloc
+  kmalloc: 96 - 96 = 0
+  vmalloc: 0 - 0 = 0
+
+Testing summary for async & hrtimer: percpu objpool
+CPU: 0  duration: 1016063us
+	thread:	        17208212 hits 	               0 miss
+	irq:   	            1016 hits 	               0 miss
+	total: 	        17209228 hits 	               0 miss
+ALL: 	nthreads: 1  duration: 1016063us
+SUM: 	        17209228 hits 	               0 miss
 memory allocation summary for async & hrtimer: percpu objpool
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
@@ -217,39 +427,39 @@ MODULE_LOAD_FAIL test_objpool
 insmod: can't insert '/lib/modules/test_objpool.ko': Resource temporarily unavailable
 Testing summary for async & hrtimer: percpu objpool from vmalloc
 CPU: 0  duration: 1024064us
-	thread:	        16808432 hits 	               0 miss
+	thread:	        17271652 hits 	               0 miss
 
 	irq:   	            1024 hits 	               0 miss
-	total: 	        16809456 hits 	               0 miss
+	total: 	        17272676 hits 	               0 miss
 ALL: 	nthreads: 1  duration: 1024064us
-SUM: 	        16809456 hits 	               0 miss
+SUM: 	        17272676 hits 	               0 miss
 memory allocation summary for async & hrtimer: percpu objpool from vmalloc
   kmalloc: 96 - 96 = 0
   vmalloc: 0 - 0 = 0
 
 Summary of testcases:
-    duration: 1016063us 	hits:   17214322 	miss:          0 	sync: percpu objpool
-    duration: 1032064us 	hits:   17406946 	miss:          0 	sync: percpu objpool from vmalloc
-    duration: 1032064us 	hits:   17730143 	miss:          0 	sync & hrtimer: percpu objpool
-    duration: 1032064us 	hits:   17506589 	miss:          0 	sync & hrtimer: percpu objpool from vmalloc
-    duration: 1032064us 	hits:   12775768 	miss:   12775768 	sync overrun: percpu objpool
-    duration: 1032064us 	hits:   12909840 	miss:   12909840 	sync overrun: percpu objpool from vmalloc
+    duration: 1016063us 	hits:   17251881 	miss:          0 	sync: percpu objpool
+    duration: 1032064us 	hits:   17647553 	miss:          0 	sync: percpu objpool from vmalloc
+    duration: 1032064us 	hits:   18122393 	miss:          0 	sync & hrtimer: percpu objpool
+    duration: 1032064us 	hits:   17631888 	miss:          0 	sync & hrtimer: percpu objpool from vmalloc
+    duration: 1032064us 	hits:   12949472 	miss:   12949472 	sync overrun: percpu objpool
+    duration: 1032064us 	hits:   12878488 	miss:   12878488 	sync overrun: percpu objpool from vmalloc
     duration: 1040065us 	hits:         10 	miss:          0 	async: percpu objpool
     duration: 1040065us 	hits:         10 	miss:          0 	async: percpu objpool from vmalloc
-    duration: 1016063us 	hits:   16852692 	miss:          0 	async & hrtimer: percpu objpool
-    duration: 1024064us 	hits:   16809456 	miss:          0 	async & hrtimer: percpu objpool from vmalloc
+    duration: 1016063us 	hits:   17209228 	miss:          0 	async & hrtimer: percpu objpool
+    duration: 1024064us 	hits:   17272676 	miss:          0 	async & hrtimer: percpu objpool from vmalloc
 MODULE_LOAD_OK test_xarray
 XArray: 6782383 of 6782383 tests passed
 interval tree insert/remove
- -> 11330 cycles
+ -> 15418 cycles
 interval tree search
- -> 54817 cycles (2768 results)
+ -> 53889 cycles (2768 results)
 interval tree iteration
 interval tree span iteration
 interval tree insert/remove
- -> 11756 cycles
+ -> 11863 cycles
 interval tree search
- -> 54305 cycles (2768 results)
+ -> 55800 cycles (2768 results)
 interval tree iteration
 interval tree span iteration
 MODULE_LOAD_FAIL interval_tree_test
@@ -262,25 +472,25 @@ MODULE_LOAD_OK scanf_kunit
 MODULE_LOAD_OK siphash_kunit
 MODULE_LOAD_OK base64_kunit
 rbtree testing
- -> test 1 (latency of nnodes insert+delete): 11338 cycles
- -> test 2 (latency of nnodes cached insert+delete): 19082 cycles
- -> test 3 (latency of inorder traversal): 1958 cycles
+ -> test 1 (latency of nnodes insert+delete): 11393 cycles
+ -> test 2 (latency of nnodes cached insert+delete): 19075 cycles
+ -> test 3 (latency of inorder traversal): 1849 cycles
  -> test 4 (latency to fetch first node)
         non-cached: 0 cycles
         cached: 0 cycles
 augmented rbtree testing
- -> test 1 (latency of nnodes insert+delete): 9028 cycles
- -> test 2 (latency of nnodes cached insert+delete): 17567 cycles
+ -> test 1 (latency of nnodes insert+delete): 8697 cycles
+ -> test 2 (latency of nnodes cached insert+delete): 17081 cycles
 rbtree testing
- -> test 1 (latency of nnodes insert+delete): 11350 cycles
- -> test 2 (latency of nnodes cached insert+delete): 19112 cycles
- -> test 3 (latency of inorder traversal): 1923 cycles
+ -> test 1 (latency of nnodes insert+delete): 11353 cycles
+ -> test 2 (latency of nnodes cached insert+delete): 18633 cycles
+ -> test 3 (latency of inorder traversal): 1802 cycles
  -> test 4 (latency to fetch first node)
         non-cached: 0 cycles
         cached: 0 cycles
 augmented rbtree testing
- -> test 1 (latency of nnodes insert+delete): 9118 cycles
- -> test 2 (latency of nnodes cached insert+delete): 17546 cycles
+ -> test 1 (latency of nnodes insert+delete): 8849 cycles
+ -> test 2 (latency of nnodes cached insert+delete): 17362 cycles
 MODULE_LOAD_FAIL rbtree_test
 insmod: can't insert '/lib/modules/rbtree_test.ko': Resource temporarily unavailable
 INITRAMFS_TESTS_COMPLETE

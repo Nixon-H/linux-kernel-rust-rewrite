@@ -21,9 +21,9 @@
 
 | Artifact | SHA256 |
 | --- | --- |
-| `kernel-rust/lib/crypto/chacha20poly1305.c.rs` | `dec4ff3f8e1e8ab06c66e416825ce40a762992db10d11774f23a64cbe3b99f1c` |
-| tested `lib/crypto/chacha20poly1305_rust.rs` (byte-identical) | `dec4ff3f8e1e8ab06c66e416825ce40a762992db10d11774f23a64cbe3b99f1c` |
-| `kernel-integration/linux-7.3.7/0120-chacha20poly1305-rust.patch` | `cf57ab3ac48f00a04a6e71a835e49fd51d1822fed6a40d20c4a2383738b55a6f` |
+| `kernel-rust/lib/crypto/chacha20poly1305.c.rs` | `476358894ed0ca38579db4aa8a132f1bd3ff5c3f700976fb196d2d715eefad5e` |
+| tested `lib/crypto/chacha20poly1305_rust.rs` (byte-identical) | `476358894ed0ca38579db4aa8a132f1bd3ff5c3f700976fb196d2d715eefad5e` |
+| `kernel-integration/linux-7.3.7/0120-chacha20poly1305-rust.patch` | `b5e15aad7223f43e745db26dd571af98143f3ac411cd00d5dddc443c2f7c5c72` |
 
 `reconstruction.diff` is zero bytes: patch 0120 reproduces the Rust source and Makefile
 exactly and removes the C file.
@@ -40,11 +40,16 @@ exactly and removes the C file.
    `sg_copy_buffer` takes `isize`; all corrected.
 4. Missing-doc warnings were removed by keeping the internal ABI structs private and
    documenting the six exported functions; the unused helper was deleted.
+5. **XChaCha decrypt state zeroization.** Upstream's `xchacha20poly1305_decrypt()`
+   (and the original draft) returns without clearing the derived subkey state, unlike
+   the non-XChaCha wrapper. The Rust wrapper now calls `chacha_zeroize_state()` on all
+   return paths. This is a deliberate hardening improvement over C with no I/O change;
+   build #105 was re-gated.
 
 ## Build
 
 - Kernel 7.3.7, x86_64, ClangBuiltLinux clang 23.1.7, rustc 1.100.1.
-- Final build: `BUILD_EXIT=0`, `grep -c "warning:"` = 0; `bzImage` #104.
+- Final build: `BUILD_EXIT=0`, `grep -c "warning:"` = 0; `bzImage` #105.
 - `CONFIG_CRYPTO_LIB_CHACHA20POLY1305` is unset in the minimal config, so the object was
   force-linked `obj-y` for the gate; the production patch keeps the composite
   `libchacha20poly1305-y` wiring.
@@ -74,6 +79,15 @@ INITRAMFS_TESTS_COMPLETE
 
 `nm vmlinux` shows `__ksymtab_` and `T` entries for all six symbols; no C
 `chacha20poly1305.o` object is linked.
+
+## Independent audit
+
+Tinsel/OpenRouter reviewed the final source. It found the XChaCha decrypt zeroization
+gap above (accepted and fixed), and two claims rejected against this tree's headers:
+the C API uses `const size_t` lengths (not `unsigned int`), and `opaque_r` is an array
+of 11 key-sized unions (264 bytes, descriptor 328), exactly as modeled. `WARN_ON`
+diagnostic omission is accepted as documented. Raw output and adjudication are in
+`audit/`.
 
 ## Not claimed
 
