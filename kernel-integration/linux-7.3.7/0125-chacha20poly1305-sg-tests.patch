@@ -1,0 +1,186 @@
+--- a/lib/crypto/chacha20poly1305_rust.rs
++++ b/lib/crypto/chacha20poly1305_rust.rs
+@@ -936,4 +936,182 @@
+         }
+         assert_eq!(&pt[..], &plaintext[..]);
+     }
+-}
++
++    fn sg_alloc(len: usize) -> *mut u8 {
++        unsafe {
++            let p = bindings::__kmalloc_noprof(len, bindings::GFP_KERNEL) as *mut u8;
++            assert!(!p.is_null());
++            p
++        }
++    }
++
++    unsafe fn sg_free(p: *mut u8) {
++        unsafe { bindings::kfree(p.cast::<c_void>()) };
++    }
++
++    unsafe fn sg_one(buf: *mut u8, len: usize) -> bindings::scatterlist {
++        let mut sg: bindings::scatterlist = unsafe { core::mem::zeroed() };
++        unsafe {
++            bindings::sg_init_one(&mut sg, buf.cast::<c_void>(), len as c_uint);
++        }
++        sg
++    }
++
++    #[test]
++    fn sg_inplace_matches_linear() {
++        const PT_LEN: usize = 58;
++        const TOTAL: usize = PT_LEN + POLY1305_DIGEST_SIZE;
++        let key = [0x80u8; 32];
++        let nonce: u64 = 0x4746_4544_4342_4140;
++        let aad = b"sg aad";
++        let plaintext: &[u8; PT_LEN] =
++            b"scatterlist in-place encryption must match the linear path";
++
++        let mut linear = [0u8; TOTAL];
++        unsafe {
++            chacha20poly1305_encrypt(
++                linear.as_mut_ptr(),
++                plaintext.as_ptr(),
++                PT_LEN,
++                aad.as_ptr(),
++                aad.len(),
++                nonce,
++                key.as_ptr(),
++            );
++        }
++
++        let buf = sg_alloc(TOTAL);
++        unsafe {
++            core::ptr::copy_nonoverlapping(plaintext.as_ptr(), buf, PT_LEN);
++            let mut sg = sg_one(buf, TOTAL);
++            let ok = chacha20poly1305_encrypt_sg_inplace(
++                &mut sg,
++                PT_LEN,
++                aad.as_ptr(),
++                aad.len(),
++                nonce,
++                key.as_ptr(),
++            );
++            assert!(ok);
++            let mut got = [0u8; TOTAL];
++            core::ptr::copy_nonoverlapping(buf, got.as_mut_ptr(), TOTAL);
++            assert_eq!(got, linear);
++            sg_free(buf);
++        }
++    }
++
++    #[test]
++    fn sg_inplace_round_trip() {
++        const PT_LEN: usize = 30;
++        const TOTAL: usize = PT_LEN + POLY1305_DIGEST_SIZE;
++        let key = [0x23u8; 32];
++        let nonce: u64 = 0x0102_0304_0506_0708;
++        let aad = b"sgr";
++        let plaintext: &[u8; PT_LEN] = b"scatterlist round trip payload";
++
++        let buf = sg_alloc(TOTAL);
++        unsafe {
++            core::ptr::copy_nonoverlapping(plaintext.as_ptr(), buf, PT_LEN);
++            let mut sg = sg_one(buf, TOTAL);
++            assert!(chacha20poly1305_encrypt_sg_inplace(
++                &mut sg,
++                PT_LEN,
++                aad.as_ptr(),
++                aad.len(),
++                nonce,
++                key.as_ptr(),
++            ));
++            let mut sg = sg_one(buf, TOTAL);
++            let ok = chacha20poly1305_decrypt_sg_inplace(
++                &mut sg,
++                TOTAL,
++                aad.as_ptr(),
++                aad.len(),
++                nonce,
++                key.as_ptr(),
++            );
++            assert!(ok);
++            let mut got = [0u8; PT_LEN];
++            core::ptr::copy_nonoverlapping(buf, got.as_mut_ptr(), PT_LEN);
++            assert_eq!(&got[..], &plaintext[..]);
++            sg_free(buf);
++        }
++    }
++
++    #[test]
++    fn sg_inplace_tampered_tag_rejected() {
++        const PT_LEN: usize = 16;
++        const TOTAL: usize = PT_LEN + POLY1305_DIGEST_SIZE;
++        let key = [0x31u8; 32];
++        let nonce: u64 = 0xdead_beef_cafe_f00d;
++        let aad = b"tamper";
++        let plaintext = b"0123456789abcdef";
++
++        let buf = sg_alloc(TOTAL);
++        unsafe {
++            core::ptr::copy_nonoverlapping(plaintext.as_ptr(), buf, PT_LEN);
++            let mut sg = sg_one(buf, TOTAL);
++            assert!(chacha20poly1305_encrypt_sg_inplace(
++                &mut sg,
++                PT_LEN,
++                aad.as_ptr(),
++                aad.len(),
++                nonce,
++                key.as_ptr(),
++            ));
++            *buf.add(PT_LEN) ^= 0x01;
++            let mut sg = sg_one(buf, TOTAL);
++            let ok = chacha20poly1305_decrypt_sg_inplace(
++                &mut sg,
++                TOTAL,
++                aad.as_ptr(),
++                aad.len(),
++                nonce,
++                key.as_ptr(),
++            );
++            assert!(!ok);
++            sg_free(buf);
++        }
++    }
++
++    #[test]
++    fn sg_inplace_empty_plaintext_matches_linear() {
++        // src_len == 0 exercises the sg_copy_buffer tag-placement branch.
++        const TOTAL: usize = POLY1305_DIGEST_SIZE;
++        let key = [0x77u8; 32];
++        let nonce: u64 = 0x1122_3344_5566_7788;
++        let aad = b"empty";
++
++        let mut linear = [0u8; TOTAL];
++        let empty = [0u8; 1];
++        unsafe {
++            chacha20poly1305_encrypt(
++                linear.as_mut_ptr(),
++                empty.as_ptr(),
++                0,
++                aad.as_ptr(),
++                aad.len(),
++                nonce,
++                key.as_ptr(),
++            );
++        }
++
++        let buf = sg_alloc(TOTAL);
++        unsafe {
++            let mut sg = sg_one(buf, TOTAL);
++            let ok = chacha20poly1305_encrypt_sg_inplace(
++                &mut sg,
++                0,
++                aad.as_ptr(),
++                aad.len(),
++                nonce,
++                key.as_ptr(),
++            );
++            assert!(ok);
++            let mut got = [0u8; TOTAL];
++            core::ptr::copy_nonoverlapping(buf, got.as_mut_ptr(), TOTAL);
++            assert_eq!(got, linear);
++            sg_free(buf);
++        }
++    }
++}

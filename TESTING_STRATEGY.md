@@ -60,7 +60,9 @@ Two kernels were built from the same base config, because `KCSAN` depends on
   interfaces; the sanitizer gate exercises KUnit vectors only.
 - 32-bit and non-x86 builds/boots are still outstanding; arch acceleration remains
   generic-only.
-- The scatterlist in-place AEAD paths are compile/export verified only; a KUnit vector
-  is still required.
+- The scatterlist in-place AEAD paths now have four KUnit vectors (Wave 11:
+  encrypt-matches-linear, round-trip, tampered-tag rejection, empty-plaintext
+  `sg_copy_buffer` branch, 8/8 plain and under KASAN). Multi-entry scatterlists
+  and tags split across entries remain uncovered.
 - No native IPsec/WireGuard-style consumer test has been run for the AEAD path.
 - No C-versus-Rust benchmark has been run for these files.

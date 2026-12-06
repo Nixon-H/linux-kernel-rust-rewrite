@@ -147,6 +147,10 @@ State: 135 VERIFIED / 65,805 NOT_STARTED / 30,153 NOT_APPLICABLE, pushed through
   passed under both (59/59 tests); 0 KASAN reports, 0 KCSAN data races, KCSAN selftest
   3/3. KASAN instruments Rust, KCSAN does not in this tree. Evidence:
   `evidence/sanitizer-gate-20261206/`.
+- Wave 11: `chacha20poly1305` sg_inplace KUnit coverage; four new tests
+  (sg-vs-linear ciphertext, sg round-trip, tampered-tag rejection, empty-message
+  `sg_copy_buffer` branch), 8/8 on the plain and KASAN kernels, patch 0125
+  reconstructs the update exactly. Multi-entry scatterlists remain uncovered.
 
 Pending in this session:
 
@@ -167,8 +171,15 @@ Suggested next migration candidates, in rough order of readiness:
    `rust/bindings/bindings_helper.h` first).
 3. `lib/list_debug.c` / remaining small lib files that are built in this config (each needs
    its own KUnit harness; several debug-only files are not built on x86).
-4. Add native consumer tests for the migrated AEAD/crypto paths (IPsec/WireGuard-style) and a
-   scatterlist KUnit vector for `chacha20poly1305_*_sg_inplace`.
+4. Native consumer tests for the migrated AEAD/crypto paths (IPsec/WireGuard-style).
+   The scatterlist in-place vector for `chacha20poly1305_*_sg_inplace` is now covered
+   by Wave 11; multi-entry scatterlists remain open.
+5. `lib/sys_info.c` is a plausible small port but currently blocked on two foundation
+   gaps: no `__register_sysctl_init` binding and no Rust `subsys_initcall` macro
+   (Rust `module_init` is `.initcall6`, while the C file uses `subsys_initcall`).
+   `lib/iomem_copy.c` was rejected for now: on x86 it compiles to an empty object
+   (`arch/x86/lib/iomem.c` owns the live symbols), so a Rust replacement could not be
+   linked or gated here without arch-conditional exports.
 
 ### Open global blockers (not satisfied by any wave so far)
 
