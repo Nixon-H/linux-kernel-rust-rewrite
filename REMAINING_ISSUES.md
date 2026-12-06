@@ -126,8 +126,10 @@ Next actions:
 
 ## ZCode session handoff (2026-12-06)
 
-State: 135 VERIFIED / 65,805 NOT_STARTED / 30,153 NOT_APPLICABLE, pushed through `a67f9b9`
-(Wave-9/10 `a67f9b9`; Wave-8 `89b1dd5`; Wave-7 `8531a23`,`0a52567`; Wave-6 `b4f6118`,`1a2269a`; Wave-2 Poly1305 C-layout fix `60cbd33`). Latest waves and evidence:
+State: 136 VERIFIED / 65,804 NOT_STARTED / 30,153 NOT_APPLICABLE, pushed through
+Wave 12 (Wave-12 evidence `8804b99`+; Wave-11 `8804b99`; Wave-9/10 `a67f9b9`;
+Wave-8 `89b1dd5`; Wave-7 `8531a23`,`0a52567`; Wave-6 `b4f6118`,`1a2269a`;
+Wave-2 Poly1305 C-layout fix `60cbd33`). Latest waves and evidence:
 
 - Wave 3: `lib/crypto/{sha1,sha256,md5,blake2b}.c` (commits `1b047eb`, `3864495`); KUnit
   5/5, 11/11, 10/10, 5/5; zero-block helpers fixed after audit.
@@ -151,6 +153,13 @@ State: 135 VERIFIED / 65,805 NOT_STARTED / 30,153 NOT_APPLICABLE, pushed through
   (sg-vs-linear ciphertext, sg round-trip, tampered-tag rejection, empty-message
   `sg_copy_buffer` branch), 8/8 on the plain and KASAN kernels, patch 0125
   reconstructs the update exactly. Multi-entry scatterlists remain uncovered.
+- Wave 12: `lib/sys_info.c` migrated to pure Rust as verified file 136
+  (`lib/sys_info_rust.rs`), patch 0126. Gates: base 4/4 (+1 cfg skip), SYSCTL=y
+  5/5, KASAN 4/4 (+1 skip, 0 reports), KASAN+SYSCTL 5/5 (0 reports). Preserved
+  `strsep` stop-at-empty-token semantics and `proc_dostring` newline behavior.
+  `subsys_initcall` was emitted as a 4-byte `.long sym - .` entry after an
+  8-byte pointer attempt double-faulted (kernel uses PREL32 initcall entries).
+  Evidence: `evidence/wave12-sys-info/`.
 
 Pending in this session:
 
@@ -174,12 +183,16 @@ Suggested next migration candidates, in rough order of readiness:
 4. Native consumer tests for the migrated AEAD/crypto paths (IPsec/WireGuard-style).
    The scatterlist in-place vector for `chacha20poly1305_*_sg_inplace` is now covered
    by Wave 11; multi-entry scatterlists remain open.
-5. `lib/sys_info.c` is a plausible small port but currently blocked on two foundation
-   gaps: no `__register_sysctl_init` binding and no Rust `subsys_initcall` macro
-   (Rust `module_init` is `.initcall6`, while the C file uses `subsys_initcall`).
+5. `lib/sys_info.c` is done (Wave 12). The reusable finding is that initcalls are
+   4-byte `.long sym - .` entries under `CONFIG_HAVE_ARCH_PREL32_RELOCATIONS`, and
+   sysctl registration can use a local `__register_sysctl_init` extern plus a
+   cfg-gated handler, so no bindgen change is required.
    `lib/iomem_copy.c` was rejected for now: on x86 it compiles to an empty object
    (`arch/x86/lib/iomem.c` owns the live symbols), so a Rust replacement could not be
    linked or gated here without arch-conditional exports.
+   `lib/usercopy.c` remains rejected: its implementation is built from `__user`
+   inline accessors/asm (`user_read_access_begin`, `unsafe_get_user`,
+   `_inline_copy_from_user`) that have no callable symbols.
 
 ### Open global blockers (not satisfied by any wave so far)
 

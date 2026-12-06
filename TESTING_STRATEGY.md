@@ -51,6 +51,9 @@ Two kernels were built from the same base config, because `KCSAN` depends on
   did not set; new out-of-tree build dirs required `flex`/`bison` for kconfig.
 - Full logs, configs, build logs and hashes:
   `evidence/sanitizer-gate-20261206/` (`EVIDENCE.md`, `SHA256SUMS`).
+- Wave 12 (`sys_info`) was gated on four kernels: base 4/4 (+1 cfg skip),
+  `SYSCTL=y` 5/5, KASAN 4/4 (+1 skip, 0 reports), KASAN+`SYSCTL=y` 5/5
+  (0 reports); evidence in `evidence/wave12-sys-info/`.
 
 ## 2026-12-06 — Remaining test blockers (ZCode waves)
 

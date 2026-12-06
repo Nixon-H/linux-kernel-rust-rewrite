@@ -1,0 +1,606 @@
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -40,7 +40,7 @@
+ 	 is_single_threaded_rust.o plist_rust.o decompress_rust.o kobject_uevent.o \
+ 	 earlycpio_rust.o seq_buf_rust.o siphash_rust.o dec_and_lock_rust.o \
+ 	 nmi_backtrace.o win_minmax_rust.o memcat_p_rust.o \
+-	 buildid.o objpool_rust.o iomem_copy.o sys_info.o
++	 buildid.o objpool_rust.o iomem_copy.o sys_info_rust.o
+ 
+ lib-$(CONFIG_UNION_FIND) += union_find_rust.o
+ lib-$(CONFIG_PRINTK) += dump_stack.o
+--- a/lib/sys_info.c
++++ /dev/null
+@@ -1,166 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-#include <linux/array_size.h>
+-#include <linux/bitops.h>
+-#include <linux/cleanup.h>
+-#include <linux/console.h>
+-#include <linux/log2.h>
+-#include <linux/kernel.h>
+-#include <linux/ftrace.h>
+-#include <linux/nmi.h>
+-#include <linux/sched/debug.h>
+-#include <linux/string.h>
+-#include <linux/sysctl.h>
+-
+-#include <linux/sys_info.h>
+-
+-static const char * const si_names[] = {
+-	[ilog2(SYS_INFO_TASKS)]			= "tasks",
+-	[ilog2(SYS_INFO_MEM)]			= "mem",
+-	[ilog2(SYS_INFO_TIMERS)]		= "timers",
+-	[ilog2(SYS_INFO_LOCKS)]			= "locks",
+-	[ilog2(SYS_INFO_FTRACE)]		= "ftrace",
+-	[ilog2(SYS_INFO_PANIC_CONSOLE_REPLAY)]	= "",
+-	[ilog2(SYS_INFO_ALL_BT)]		= "all_bt",
+-	[ilog2(SYS_INFO_BLOCKED_TASKS)]		= "blocked_tasks",
+-};
+-
+-/*
+- * Default kernel sys_info mask.
+- * If a kernel module calls sys_info() with "parameter == 0", then
+- * this mask will be used.
+- */
+-static unsigned long kernel_si_mask;
+-
+-/* Expecting string like "xxx_sys_info=tasks,mem,timers,locks,ftrace,..." */
+-unsigned long sys_info_parse_param(char *str)
+-{
+-	unsigned long si_bits = 0;
+-	char *s, *name;
+-	int i;
+-
+-	s = str;
+-	while ((name = strsep(&s, ",")) && *name) {
+-		i = match_string(si_names, ARRAY_SIZE(si_names), name);
+-		if (i >= 0)
+-			__set_bit(i, &si_bits);
+-	}
+-
+-	return si_bits;
+-}
+-
+-#ifdef CONFIG_SYSCTL
+-
+-static int sys_info_write_handler(const struct ctl_table *table,
+-				  void *buffer, size_t *lenp, loff_t *ppos,
+-				  unsigned long *si_bits_global)
+-{
+-	unsigned long si_bits;
+-	int ret;
+-
+-	ret = proc_dostring(table, 1, buffer, lenp, ppos);
+-	if (ret)
+-		return ret;
+-
+-	si_bits = sys_info_parse_param(table->data);
+-
+-	/* The access to the global value is not synchronized. */
+-	WRITE_ONCE(*si_bits_global, si_bits);
+-
+-	return 0;
+-}
+-
+-static int sys_info_read_handler(const struct ctl_table *table,
+-				 void *buffer, size_t *lenp, loff_t *ppos,
+-				 unsigned long *si_bits_global)
+-{
+-	unsigned long si_bits;
+-	unsigned int len = 0;
+-	char *delim = "";
+-	unsigned int i;
+-
+-	/* The access to the global value is not synchronized. */
+-	si_bits = READ_ONCE(*si_bits_global);
+-
+-	for_each_set_bit(i, &si_bits, ARRAY_SIZE(si_names)) {
+-		if (*si_names[i]) {
+-			len += scnprintf(table->data + len, table->maxlen - len,
+-					 "%s%s", delim, si_names[i]);
+-			delim = ",";
+-		}
+-	}
+-
+-	return proc_dostring(table, 0, buffer, lenp, ppos);
+-}
+-
+-int sysctl_sys_info_handler(const struct ctl_table *ro_table, int write,
+-					  void *buffer, size_t *lenp,
+-					  loff_t *ppos)
+-{
+-	struct ctl_table table;
+-	unsigned int i;
+-	size_t maxlen;
+-
+-	maxlen = 0;
+-	for (i = 0; i < ARRAY_SIZE(si_names); i++)
+-		maxlen += strlen(si_names[i]) + 1;
+-
+-	char *names __free(kfree) = kzalloc(maxlen, GFP_KERNEL);
+-	if (!names)
+-		return -ENOMEM;
+-
+-	table = *ro_table;
+-	table.data = names;
+-	table.maxlen = maxlen;
+-
+-	if (write)
+-		return sys_info_write_handler(&table, buffer, lenp, ppos, ro_table->data);
+-	else
+-		return sys_info_read_handler(&table, buffer, lenp, ppos, ro_table->data);
+-}
+-
+-static const struct ctl_table sys_info_sysctls[] = {
+-	{
+-		.procname	= "kernel_sys_info",
+-		.data		= &kernel_si_mask,
+-		.maxlen         = sizeof(kernel_si_mask),
+-		.mode		= 0644,
+-		.proc_handler	= sysctl_sys_info_handler,
+-	},
+-};
+-
+-static int __init sys_info_sysctl_init(void)
+-{
+-	register_sysctl_init("kernel", sys_info_sysctls);
+-	return 0;
+-}
+-subsys_initcall(sys_info_sysctl_init);
+-#endif
+-
+-static void __sys_info(unsigned long si_mask)
+-{
+-	if (si_mask & SYS_INFO_TASKS)
+-		show_state();
+-
+-	if (si_mask & SYS_INFO_MEM)
+-		show_mem();
+-
+-	if (si_mask & SYS_INFO_TIMERS)
+-		sysrq_timer_list_show();
+-
+-	if (si_mask & SYS_INFO_LOCKS)
+-		debug_show_all_locks();
+-
+-	if (si_mask & SYS_INFO_FTRACE)
+-		ftrace_dump(DUMP_ALL);
+-
+-	if (si_mask & SYS_INFO_ALL_BT)
+-		trigger_all_cpu_backtrace();
+-
+-	if (si_mask & SYS_INFO_BLOCKED_TASKS)
+-		show_state_filter(TASK_UNINTERRUPTIBLE);
+-}
+-
+-void sys_info(unsigned long si_mask)
+-{
+-	__sys_info(si_mask ? : kernel_si_mask);
+-}
+--- /dev/null
++++ b/lib/sys_info_rust.rs
+@@ -0,0 +1,423 @@
++// SPDX-License-Identifier: GPL-2.0-only
++//
++// Pure-Rust migration of lib/sys_info.c.
++// No C fallback, shim, or delegation.
++//
++// Preserves the original behavior:
++// - `sys_info_parse_param()` tokenizes a comma-separated string with strsep()
++//   and matches names with match_string() semantics.
++// - `sys_info()` uses the default mask when the argument is zero.
++// - The per-flag report actions are the same, including the C preprocessor
++//   stubs for config-disabled actions (LOCKDEP, TRACING).
++// - With CONFIG_SYSCTL, the `kernel_sys_info` sysctl is registered at
++//   subsys_initcall time. Rust has no subsys_initcall macro, so the initcall is
++//   emitted directly into `.initcall4.init`, the same section the C macro uses.
++
++//! System-wide diagnostic dump control (`sys_info()`).
++
++use core::ffi::{c_int, c_uint, c_ulong};
++use core::ptr;
++
++use kernel::bindings;
++use kernel::prelude::*;
++
++const SYS_INFO_TASKS: c_ulong = 0x0000_0001;
++const SYS_INFO_MEM: c_ulong = 0x0000_0002;
++const SYS_INFO_TIMERS: c_ulong = 0x0000_0004;
++const SYS_INFO_LOCKS: c_ulong = 0x0000_0008;
++const SYS_INFO_FTRACE: c_ulong = 0x0000_0010;
++const SYS_INFO_PANIC_CONSOLE_REPLAY: c_ulong = 0x0000_0020;
++const SYS_INFO_ALL_BT: c_ulong = 0x0000_0040;
++const SYS_INFO_BLOCKED_TASKS: c_ulong = 0x0000_0080;
++
++// SYS_INFO_PANIC_CONSOLE_REPLAY has no sys_info() action; ties the value to
++// the empty si_names[5] slot used by parse/format.
++const _: () = assert!(SYS_INFO_PANIC_CONSOLE_REPLAY == (1usize << 5) as c_ulong);
++
++// Indexed by ilog2(flag); index 5 is intentionally the empty name because
++// SYS_INFO_PANIC_CONSOLE_REPLAY is handled only by the panic path.
++const SYS_INFO_NAMES: [&[u8]; 8] = [
++    b"tasks",
++    b"mem",
++    b"timers",
++    b"locks",
++    b"ftrace",
++    b"",
++    b"all_bt",
++    b"blocked_tasks",
++];
++
++static mut KERNEL_SI_MASK: c_ulong = 0;
++
++extern "C" {
++    fn show_state_filter(state_filter: c_uint);
++    fn cpumask_backtrace(mask: *const bindings::cpumask, exclude_cpu: c_int);
++    #[cfg(CONFIG_LOCKDEP)]
++    fn debug_show_all_locks();
++    #[cfg(CONFIG_TRACING)]
++    fn ftrace_dump(mode: bindings::ftrace_dump_mode);
++    #[cfg(CONFIG_SYSCTL)]
++    fn __register_sysctl_init(
++        path: *const u8,
++        table: *const bindings::ctl_table,
++        table_name: *const u8,
++        table_size: usize,
++    );
++}
++
++unsafe fn c_str_eq(a: *const u8, expected: &[u8]) -> bool {
++    let mut i = 0usize;
++    loop {
++        let byte = unsafe { *a.add(i) } as u8;
++        let want = if i < expected.len() { expected[i] } else { 0 };
++        if byte != want {
++            return false;
++        }
++        if byte == 0 {
++            return true;
++        }
++        i += 1;
++    }
++}
++
++/// Parse a comma-separated sys_info flag string.
++///
++/// # Safety
++///
++/// `str_` must be a valid mutable NUL-terminated C string or NULL.
++#[no_mangle]
++pub unsafe extern "C" fn sys_info_parse_param(str_: *mut u8) -> c_ulong {
++    let mut si_bits: c_ulong = 0;
++    let mut cursor: *mut u8 = str_;
++
++    loop {
++        let name = unsafe { bindings::strsep(&mut cursor, b",\0".as_ptr()) };
++        if name.is_null() || unsafe { *name } == 0 {
++            break;
++        }
++        for (i, expected) in SYS_INFO_NAMES.iter().enumerate() {
++            if unsafe { c_str_eq(name, expected) } {
++                si_bits |= 1usize.wrapping_shl(i as u32) as c_ulong;
++                break;
++            }
++        }
++    }
++
++    si_bits
++}
++
++unsafe fn __sys_info(si_mask: c_ulong) {
++    if si_mask & SYS_INFO_TASKS != 0 {
++        unsafe { show_state_filter(0) };
++    }
++
++    if si_mask & SYS_INFO_MEM != 0 {
++        // show_mem() expands to __show_mem(0, NULL, MAX_NR_ZONES - 1).
++        unsafe {
++            bindings::__show_mem(0, ptr::null(), (bindings::MAX_NR_ZONES - 1) as c_int);
++        }
++    }
++
++    if si_mask & SYS_INFO_TIMERS != 0 {
++        unsafe { bindings::sysrq_timer_list_show() };
++    }
++
++    if si_mask & SYS_INFO_LOCKS != 0 {
++        #[cfg(CONFIG_LOCKDEP)]
++        unsafe {
++            debug_show_all_locks();
++        }
++    }
++
++    if si_mask & SYS_INFO_FTRACE != 0 {
++        #[cfg(CONFIG_TRACING)]
++        unsafe {
++            ftrace_dump(bindings::ftrace_dump_mode_DUMP_ALL);
++        }
++    }
++
++    if si_mask & SYS_INFO_ALL_BT != 0 {
++        // trigger_all_cpu_backtrace() expands to
++        // cpumask_backtrace(cpu_online_mask, -1).
++        unsafe {
++            cpumask_backtrace(ptr::addr_of!(bindings::__cpu_online_mask), -1);
++        }
++    }
++
++    if si_mask & SYS_INFO_BLOCKED_TASKS != 0 {
++        unsafe { show_state_filter(bindings::TASK_UNINTERRUPTIBLE) };
++    }
++}
++
++/// Dump system information selected by `si_mask` (0 = kernel default mask).
++///
++/// # Safety
++///
++/// Callable from any context the C function allowed; the selected actions may
++/// print diagnostics and must only be invoked where those actions are safe.
++#[no_mangle]
++pub unsafe extern "C" fn sys_info(si_mask: c_ulong) {
++    let mask = if si_mask != 0 {
++        si_mask
++    } else {
++        unsafe { KERNEL_SI_MASK }
++    };
++    unsafe { __sys_info(mask) };
++}
++
++#[cfg(CONFIG_SYSCTL)]
++unsafe extern "C" fn sys_info_write_handler(
++    table: *const bindings::ctl_table,
++    buffer: *mut core::ffi::c_void,
++    lenp: *mut usize,
++    ppos: *mut bindings::loff_t,
++    si_bits_global: *mut c_ulong,
++) -> c_int {
++    let ret = unsafe { bindings::proc_dostring(table, 1, buffer, lenp, ppos) };
++    if ret != 0 {
++        return ret;
++    }
++
++    let si_bits = unsafe { sys_info_parse_param((*table).data as *mut u8) };
++    // C uses WRITE_ONCE(); a volatile store has the same single-access intent.
++    unsafe { ptr::write_volatile(si_bits_global, si_bits) };
++    0
++}
++
++#[cfg(CONFIG_SYSCTL)]
++unsafe fn scnprintf_concat(data: *mut u8, maxlen: usize, len: usize, delim: &[u8], name: &[u8]) -> usize {
++    if len >= maxlen {
++        return 0;
++    }
++    let cap = maxlen - 1 - len;
++    let mut written = 0usize;
++    for &byte in Iterator::chain(delim.iter(), name.iter()) {
++        if written >= cap {
++            break;
++        }
++        unsafe { *data.add(len + written) = byte };
++        written += 1;
++    }
++    unsafe { *data.add(len + written) = 0 };
++    written
++}
++
++#[cfg(CONFIG_SYSCTL)]
++unsafe extern "C" fn sys_info_read_handler(
++    table: *const bindings::ctl_table,
++    buffer: *mut core::ffi::c_void,
++    lenp: *mut usize,
++    ppos: *mut bindings::loff_t,
++    si_bits_global: *mut c_ulong,
++) -> c_int {
++    // C uses READ_ONCE(); a volatile load has the same single-access intent.
++    let si_bits = unsafe { ptr::read_volatile(si_bits_global) };
++    let data = unsafe { (*table).data } as *mut u8;
++    let maxlen = unsafe { (*table).maxlen } as usize;
++    let mut len = 0usize;
++    let mut delim: &[u8] = b"";
++
++    for (i, name) in SYS_INFO_NAMES.iter().enumerate() {
++        if si_bits & (1usize.wrapping_shl(i as u32) as c_ulong) == 0 || name.is_empty() {
++            continue;
++        }
++        let written = unsafe { scnprintf_concat(data, maxlen, len, delim, name) };
++        len += written;
++        delim = b",";
++    }
++
++    unsafe { bindings::proc_dostring(table, 0, buffer, lenp, ppos) }
++}
++
++/// Sysctl handler backing `kernel/kernel_sys_info`.
++///
++/// # Safety
++///
++/// Follows the kernel proc_handler contract for `table`, `buffer`, `lenp` and
++/// `ppos`.
++#[cfg(CONFIG_SYSCTL)]
++#[no_mangle]
++pub unsafe extern "C" fn sysctl_sys_info_handler(
++    ro_table: *const bindings::ctl_table,
++    write: c_int,
++    buffer: *mut core::ffi::c_void,
++    lenp: *mut usize,
++    ppos: *mut bindings::loff_t,
++) -> c_int {
++    let mut maxlen = 0usize;
++    for name in SYS_INFO_NAMES.iter() {
++        maxlen += name.len() + 1;
++    }
++
++    let names = unsafe { bindings::__kmalloc_noprof(maxlen, bindings::GFP_KERNEL) } as *mut u8;
++    if names.is_null() {
++        return -12; // -ENOMEM
++    }
++    unsafe { ptr::write_bytes(names, 0, maxlen) };
++
++    let mut table: bindings::ctl_table = unsafe { *ro_table };
++    table.data = names.cast::<core::ffi::c_void>();
++    table.maxlen = maxlen as c_int;
++
++    let ret = if write != 0 {
++        unsafe {
++            sys_info_write_handler(
++                &table,
++                buffer,
++                lenp,
++                ppos,
++                (*ro_table).data as *mut c_ulong,
++            )
++        }
++    } else {
++        unsafe {
++            sys_info_read_handler(
++                &table,
++                buffer,
++                lenp,
++                ppos,
++                (*ro_table).data as *mut c_ulong,
++            )
++        }
++    };
++
++    unsafe { bindings::kfree(names.cast::<core::ffi::c_void>()) };
++    ret
++}
++
++#[cfg(CONFIG_SYSCTL)]
++#[repr(transparent)]
++struct SyncCtlTable(bindings::ctl_table);
++
++// The table is immutable after init and only contains pointers to statics and
++// to the sysctl handler; the C table has the same sharing contract.
++#[cfg(CONFIG_SYSCTL)]
++unsafe impl Sync for SyncCtlTable {}
++
++#[cfg(CONFIG_SYSCTL)]
++static SYS_INFO_SYSCTLS: SyncCtlTable = SyncCtlTable(bindings::ctl_table {
++    procname: c"kernel_sys_info".as_ptr().cast::<u8>(),
++    data: ptr::addr_of_mut!(KERNEL_SI_MASK).cast::<core::ffi::c_void>(),
++    maxlen: core::mem::size_of::<c_ulong>() as c_int,
++    mode: 0o644,
++    proc_handler: Some(sysctl_sys_info_handler),
++    poll: ptr::null_mut(),
++    extra1: ptr::null_mut(),
++    extra2: ptr::null_mut(),
++});
++
++#[cfg(CONFIG_SYSCTL)]
++#[no_mangle]
++#[link_section = ".init.text"]
++unsafe extern "C" fn sys_info_sysctl_init() -> c_int {
++    unsafe {
++        __register_sysctl_init(
++            c"kernel".as_ptr().cast::<u8>(),
++            &SYS_INFO_SYSCTLS.0 as *const bindings::ctl_table,
++            c"sys_info_sysctls".as_ptr().cast::<u8>(),
++            1,
++        );
++    }
++    0
++}
++
++// subsys_initcall() stores a 4-byte PC-relative entry (CONFIG_HAVE_ARCH_PREL32_RELOCATIONS),
++// not an 8-byte function pointer; emit the same `.long sym - .` the C macro uses.
++#[cfg(CONFIG_SYSCTL)]
++core::arch::global_asm!(
++    ".pushsection .initcall4.init, \"a\"",
++    ".balign 4",
++    ".long sys_info_sysctl_init - .",
++    ".popsection",
++);
++
++#[kunit_tests(sys_info_rust)]
++mod tests {
++    use super::*;
++
++    fn parse(text: &[u8]) -> c_ulong {
++        let mut buf = [0u8; 64];
++        assert!(text.len() < buf.len());
++        buf[..text.len()].copy_from_slice(text);
++        unsafe { sys_info_parse_param(buf.as_mut_ptr().cast::<u8>()) }
++    }
++
++    #[test]
++    fn parse_all_public_flags() {
++        let bits = parse(b"tasks,mem,timers,locks,ftrace,all_bt,blocked_tasks");
++        assert_eq!(bits, 0xdf);
++    }
++
++    #[test]
++    fn parse_stops_at_empty_or_unknown_tokens() {
++        // strsep() returns an empty token for a doubled/leading comma, and the
++        // C loop condition `&& *name` terminates at that point.
++        assert_eq!(parse(b"mem,,tasks,"), 0x02);
++        assert_eq!(parse(b",tasks"), 0);
++        assert_eq!(parse(b"mem,tasks"), 0x03);
++        // An unknown non-empty token does not stop the scan.
++        assert_eq!(parse(b"unknown,tasks"), 0x01);
++        assert_eq!(parse(b""), 0);
++        assert_eq!(parse(b",,,"), 0);
++    }
++
++    #[test]
++    fn parse_requires_exact_match() {
++        assert_eq!(parse(b"task"), 0);
++        assert_eq!(parse(b"tasksx"), 0);
++        assert_eq!(parse(b"blocked_tasks"), 0x80);
++    }
++
++    #[test]
++    fn default_mask_zero_is_noop() {
++        // kernel_si_mask is 0 without a sysctl write, so this must not dump.
++        unsafe { sys_info(0) };
++    }
++
++    #[cfg(CONFIG_SYSCTL)]
++    #[test]
++    fn sysctl_round_trip() {
++        let mut mask: c_ulong = 0;
++        let table: bindings::ctl_table = bindings::ctl_table {
++            procname: c"kernel_sys_info".as_ptr().cast::<u8>(),
++            data: ptr::addr_of_mut!(mask).cast::<core::ffi::c_void>(),
++            maxlen: core::mem::size_of::<c_ulong>() as c_int,
++            mode: 0o644,
++            proc_handler: Some(sysctl_sys_info_handler),
++            poll: ptr::null_mut(),
++            extra1: ptr::null_mut(),
++            extra2: ptr::null_mut(),
++        };
++
++        let mut input = *b"tasks,mem\0";
++        let mut len = 9usize;
++        let mut pos: bindings::loff_t = 0;
++        let ret = unsafe {
++            sysctl_sys_info_handler(
++                &table,
++                1,
++                input.as_mut_ptr().cast::<core::ffi::c_void>(),
++                &mut len,
++                &mut pos,
++            )
++        };
++        assert_eq!(ret, 0);
++        assert_eq!(mask, 0x03);
++
++        let mut output = [0u8; 32];
++        let mut out_len = output.len();
++        let mut pos: bindings::loff_t = 0;
++        let ret = unsafe {
++            sysctl_sys_info_handler(
++                &table,
++                0,
++                output.as_mut_ptr().cast::<core::ffi::c_void>(),
++                &mut out_len,
++                &mut pos,
++            )
++        };
++        assert_eq!(ret, 0);
++        assert_eq!(out_len, 10);
++        assert_eq!(&output[..out_len], b"tasks,mem\n");
++    }
++}
