@@ -126,8 +126,8 @@ Next actions:
 
 ## ZCode session handoff (2026-12-06)
 
-State: 131 VERIFIED / 65,809 NOT_STARTED / 30,153 NOT_APPLICABLE, pushed through `1a2269a`
-(Wave-6 commits `b4f6118`,`1a2269a`; Wave-2 Poly1305 C-layout fix `60cbd33`). Latest waves and evidence:
+State: 132 VERIFIED / 65,808 NOT_STARTED / 30,153 NOT_APPLICABLE, pushed through `0a52567`
+(Wave-7 commits `8531a23`,`0a52567`; Wave-6 `b4f6118`,`1a2269a`; Wave-2 Poly1305 C-layout fix `60cbd33`). Latest waves and evidence:
 
 - Wave 3: `lib/crypto/{sha1,sha256,md5,blake2b}.c` (commits `1b047eb`, `3864495`); KUnit
   5/5, 11/11, 10/10, 5/5; zero-block helpers fixed after audit.
