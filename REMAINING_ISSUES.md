@@ -126,8 +126,8 @@ Next actions:
 
 ## ZCode session handoff (2026-12-06)
 
-State: 132 VERIFIED / 65,808 NOT_STARTED / 30,153 NOT_APPLICABLE, pushed through `0a52567`
-(Wave-7 commits `8531a23`,`0a52567`; Wave-6 `b4f6118`,`1a2269a`; Wave-2 Poly1305 C-layout fix `60cbd33`). Latest waves and evidence:
+State: 135 VERIFIED / 65,805 NOT_STARTED / 30,153 NOT_APPLICABLE, pushed through `a67f9b9`
+(Wave-9/10 `a67f9b9`; Wave-8 `89b1dd5`; Wave-7 `8531a23`,`0a52567`; Wave-6 `b4f6118`,`1a2269a`; Wave-2 Poly1305 C-layout fix `60cbd33`). Latest waves and evidence:
 
 - Wave 3: `lib/crypto/{sha1,sha256,md5,blake2b}.c` (commits `1b047eb`, `3864495`); KUnit
   5/5, 11/11, 10/10, 5/5; zero-block helpers fixed after audit.
@@ -138,25 +138,30 @@ State: 132 VERIFIED / 65,808 NOT_STARTED / 30,153 NOT_APPLICABLE, pushed through
   rejection, XChaCha); six exports; uses the corrected Poly1305 C layout.
 - Wave 7: `lib/textsearch.c` core; KUnit 4/4 with built-in C kmp/bm consumers; five
   exports; fixed 16-slot raw-spinlock registry; `TS_AUTOLOAD` via `__request_module`.
+- Wave 8: `lib/ts_kmp.c`; KUnit 2/2 (icase + pattern round-trip); lazy Rust registration.
+- Wave 9: `lib/ts_bm.c`; KUnit 2/2; bad/good-shift tables and block-local matching.
+- Wave 10: `lib/ts_fsm.c`; KUnit 2/2; ctype lookup table derived in Rust and verified
+  256/256 against the C initializer; `textsearch_rust` 4/4 cross-module with all three.
 
 Pending in this session:
 
 - Tinsel audits completed: OID found one real NULL+`add(0)` UB for zero-size input
   (fixed, rebuilt #101, re-gated 3/3); sg_split reported no concrete defects (2/2 KUnit,
-  including the mapped case). deepseek-v4.1-flash fallback verification returned empty
-  responses twice and is not counted.
+  including the mapped case); textsearch found the `ts_state.cb` alignment UB and the
+  duplicate-registration NULL-name issue, both fixed and re-gated. deepseek-v4.1-flash
+  fallback verification returned empty responses twice and is not counted.
 - The shared `zcode-batch1-src` tree contains an unrelated foreign `once_rust` KUnit crash
-  (`kthread_stop` NULL dereference). It is not part of these waves; the wave-3 evidence uses
+  (`kthread_stop` NULL dereference). It is not part of these waves; the evidence uses
   per-suite `kunit.filter_glob` boots to avoid it.
 
 Suggested next migration candidates, in rough order of readiness:
 
-1. `lib/textsearch.c` + `ts_kmp.c`/`ts_bm.c`/`ts_fsm.c` (pure pattern matching; needs
-   `__kmalloc_noprof` and a plan for the three algorithm module init paths).
-2. `lib/prime_numbers.c` (262 lines, existing KUnit compares fast vs trial division up to
-   65536; needs an RCU-compatible reader strategy, not a plain mutex).
-3. `lib/objagg.c` (existing `test_objagg` module; needs `rhashtable`/`ida` headers added to
+1. `lib/prime_numbers.c` (262 lines, existing KUnit compares fast vs trial division up to
+   65536; still needs an RCU-compatible reader/reclamation strategy, not a plain mutex).
+2. `lib/objagg.c` (existing `test_objagg` module; needs `rhashtable`/`ida` headers added to
    `rust/bindings/bindings_helper.h` first).
+3. `lib/list_debug.c` / remaining small lib files that are built in this config (each needs
+   its own KUnit harness; several debug-only files are not built on x86).
 4. Add native consumer tests for the migrated AEAD/crypto paths (IPsec/WireGuard-style) and a
    scatterlist KUnit vector for `chacha20poly1305_*_sg_inplace`.
 
@@ -177,9 +182,9 @@ Suggested next migration candidates, in rough order of readiness:
   symbols are unset in the minimal gate config; the real `=y/m` link path and module loading
   are unverified for those files.
 - **Remaining foundation gaps**:
-  - `lib/textsearch.c` core is migrated with a raw-spinlock registry; the RCU reader path is
-    intentionally replaced and this concurrency/performance difference is documented. The
-    three algorithms `ts_kmp.c`, `ts_bm.c`, `ts_fsm.c` are still C and remain next.
+  - `lib/textsearch.c` and its three algorithms (`ts_kmp.c`, `ts_bm.c`, `ts_fsm.c`) are
+    migrated with a raw-spinlock registry; the RCU reader path is intentionally replaced and
+    this concurrency/performance difference is documented. No C textsearch object remains.
   - `lib/prime_numbers.c` relies on RCU readers and `kfree_rcu` reclamation for its global
     sieve. A spinlock/mutex substitute would either serialize atomic readers or leak; this
     is a semantic change, not a 1:1 port.
