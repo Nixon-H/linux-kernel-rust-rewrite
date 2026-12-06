@@ -30,11 +30,8 @@ const MAX_ERRNO: usize = 4095;
 static mut TS_REGISTRY: [usize; MAX_TS_OPS] = [0; MAX_TS_OPS];
 static mut TS_LOCK: bindings::spinlock_t = unsafe { core::mem::zeroed() };
 
-#[repr(C)]
-struct TsLinearState {
-    len: c_uint,
-    data: *const c_void,
-}
+const TS_CB_LEN_OFF: usize = 0;
+const TS_CB_DATA_OFF: usize = 8;
 
 type TsInitFn = unsafe extern "C" fn(*const c_void, c_uint, bindings::gfp_t, c_int) -> *mut TsConfig;
 type TsFindFn = unsafe extern "C" fn(*mut TsConfig, *mut TsState) -> c_uint;
@@ -79,6 +76,16 @@ pub struct TsState {
     offset: c_uint,
     cb: [c_char; 48],
 }
+
+const _: () = assert!(core::mem::size_of::<TsOps>() == 72);
+const _: () = assert!(core::mem::size_of::<TsConfig>() == 32);
+const _: () = assert!(core::mem::size_of::<TsState>() == 52);
+const _: () = assert!(core::mem::offset_of!(TsState, cb) == 4);
+
+// The raw spinlock is initialized by zeroing, which is only the unlocked
+// representation without lock debugging. Refuse to build in that case.
+#[cfg(any(CONFIG_DEBUG_SPINLOCK, CONFIG_PROVE_LOCKING, CONFIG_LOCKDEP))]
+compile_error!("textsearch_rust requires CONFIG_DEBUG_SPINLOCK/PROVE_LOCKING/LOCKDEP=n");
 
 #[inline(always)]
 unsafe fn ts_lock() {
@@ -137,10 +144,11 @@ unsafe extern "C" fn get_linear_data(
     state: *mut TsState,
 ) -> c_uint {
     unsafe {
-        let st = (*state).cb.as_mut_ptr().cast::<TsLinearState>();
-        let len = (*st).len;
+        let cb = (*state).cb.as_mut_ptr().cast::<u8>();
+        let len = ptr::read_unaligned(cb.add(TS_CB_LEN_OFF).cast::<c_uint>());
+        let data = ptr::read_unaligned(cb.add(TS_CB_DATA_OFF).cast::<*const c_void>());
         if consumed < len {
-            *dst = ((*st).data as *const u8).add(consumed as usize);
+            *dst = (data as *const u8).add(consumed as usize);
             return len - consumed;
         }
         0
@@ -198,7 +206,9 @@ pub unsafe extern "C" fn textsearch_register(ops: *mut TsOps) -> c_int {
                 if free < 0 {
                     free = i as isize;
                 }
-            } else if c_str_eq((*entry).name.cast::<u8>(), (*ops).name.cast::<u8>()) {
+            } else if !(*entry).name.is_null()
+                && c_str_eq((*entry).name.cast::<u8>(), (*ops).name.cast::<u8>())
+            {
                 ts_unlock();
                 return EEXIST;
             }
@@ -290,10 +300,10 @@ pub unsafe extern "C" fn textsearch_find_continuous(
     len: c_uint,
 ) -> c_uint {
     unsafe {
-        let st = (*state).cb.as_mut_ptr().cast::<TsLinearState>();
+        let cb = (*state).cb.as_mut_ptr().cast::<u8>();
         (*conf).get_next_block = Some(get_linear_data);
-        (*st).data = data;
-        (*st).len = len;
+        ptr::write_unaligned(cb.add(TS_CB_LEN_OFF).cast::<c_uint>(), len);
+        ptr::write_unaligned(cb.add(TS_CB_DATA_OFF).cast::<*const c_void>(), data);
         ts_find(conf, state)
     }
 }
@@ -388,6 +398,9 @@ kernel::export_c_symbol!(textsearch_destroy);
 
 /// Null pointer / error helper for tests.
 fn errno_of(p: *mut TsConfig) -> c_int {
+    if p.is_null() {
+        return c_int::MIN;
+    }
     if is_err(p as *const c_void) {
         ptr_err(p as *const c_void)
     } else {

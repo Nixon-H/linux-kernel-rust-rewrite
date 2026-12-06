@@ -29,9 +29,9 @@
 
 | Artifact | SHA256 |
 | --- | --- |
-| `kernel-rust/lib/textsearch.c.rs` | `cc6c3a108dfe6c6293591cdb63d61189430615433e6eee3ffef4368d7f7c3614` |
-| tested `lib/textsearch_rust.rs` (byte-identical) | `cc6c3a108dfe6c6293591cdb63d61189430615433e6eee3ffef4368d7f7c3614` |
-| `kernel-integration/linux-7.3.7/0121-textsearch-core-rust.patch` | `83ef588bc7ad2df3424053091a3e8155585edae72bd9f887b9c3c97f94ec1734` |
+| `kernel-rust/lib/textsearch.c.rs` | `4968c6c2e3cbef36350ca5852d136e5e868ac83b8b1528569f1c115ca7a50150` |
+| tested `lib/textsearch_rust.rs` (byte-identical) | `4968c6c2e3cbef36350ca5852d136e5e868ac83b8b1528569f1c115ca7a50150` |
+| `kernel-integration/linux-7.3.7/0121-textsearch-core-rust.patch` | `fec12c5fcc34a7ae6c5c24b0ea3de90e7c6e433d832de69c46ade8c6ec609396` |
 
 `reconstruction.diff` is zero bytes: patch 0121 reproduces the Rust source and the
 Makefile exactly and removes the C file.
@@ -39,7 +39,7 @@ Makefile exactly and removes the C file.
 ## Build
 
 - Kernel 7.3.7, x86_64, ClangBuiltLinux clang 23.1.7, rustc 1.100.1.
-- Final build: `BUILD_EXIT=0`, `grep -c "warning:"` = 0; `bzImage` #109.
+- Final build: `BUILD_EXIT=0`, `grep -c "warning:"` = 0; `bzImage` #110.
 - `CONFIG_TEXTSEARCH` is unset in the minimal config, so the core and the three C
   algorithm objects were force-linked `obj-y` for the gate; the production patch keeps
   the real `obj-$(CONFIG_TEXTSEARCH)` wiring.
@@ -71,6 +71,17 @@ INITRAMFS_TESTS_COMPLETE
 
 `nm vmlinux` shows `__ksymtab_` and `T` entries for all five symbols; no
 `textsearch.o` C object is linked.
+
+## Independent audit
+
+Tinsel reviewed the final source. One real Rust UB was found and fixed: `ts_state.cb` is
+only 4-byte aligned, so it is now accessed with `read_unaligned`/`write_unaligned` at
+explicit offsets instead of an 8-byte-aligned struct cast. The duplicate-registration scan
+now checks for a NULL name, the context layouts have compile-time size/offset asserts, and
+the test error helper no longer treats NULL as success. The source refuses to compile with
+lockdep/debug spinlock enabled. Missing module pinning, the 16-slot cap and RCU-reader
+serialization are documented limitations. The audit's GPL-export claim was rejected: this
+tree's C file uses plain `EXPORT_SYMBOL`. Raw output and adjudication are in `audit/`.
 
 ## Not claimed
 
