@@ -1,0 +1,162 @@
+--- a/drivers/gpu/drm/Makefile	2026-12-06 23:47:35.957268875 +0000
++++ b/drivers/gpu/drm/Makefile	2026-12-06 23:47:35.959268873 +0000
+@@ -143,7 +143,7 @@
+ drm_kms_helper-y := \
+ 	drm_atomic_helper.o \
+ 	drm_atomic_state_helper.o \
+-	drm_bridge_helper.o \
++	drm_bridge_helper_rust.o \
+ 	drm_crtc_helper.o \
+ 	drm_damage_helper.o \
+ 	drm_flip_work.o \
+--- /dev/null
++++ b/drivers/gpu/drm/drm_bridge_helper_rust.rs
+@@ -0,0 +1,96 @@
++use kernel::bindings;
++use kernel::export_c_symbol;
++use kernel::prelude::*;
++
++#[repr(C)]
++struct drm_bridge {
++    encoder: *mut drm_encoder,
++}
++
++#[repr(C)]
++struct drm_encoder {
++    dev: *mut drm_device,
++}
++
++#[repr(C)]
++struct drm_device {
++    mode_config: drm_mode_config,
++}
++
++#[repr(C)]
++struct drm_mode_config {
++    connection_mutex: bindings::drm_modeset_lock,
++}
++
++#[repr(C)]
++struct drm_connector {
++    state: *mut drm_connector_state,
++}
++
++#[repr(C)]
++struct drm_connector_state {
++    crtc: *mut drm_crtc,
++}
++
++#[repr(C)]
++struct drm_crtc {}
++
++unsafe extern "C" {
++
++    fn drm_atomic_get_connector_for_encoder(
++        encoder: *mut drm_encoder,
++        ctx: *mut bindings::drm_modeset_acquire_ctx,
++    ) -> *mut drm_connector;
++
++    fn drm_atomic_helper_reset_crtc(
++        crtc: *mut drm_crtc,
++        ctx: *mut bindings::drm_modeset_acquire_ctx,
++    ) -> core::ffi::c_int;
++}
++
++const MAX_ERRNO: usize = 4095;
++
++fn is_err(ptr: *const core::ffi::c_void) -> bool {
++    (ptr as usize) >= usize::MAX - MAX_ERRNO + 1
++}
++
++fn ptr_err(ptr: *const core::ffi::c_void) -> core::ffi::c_long {
++    ptr as usize as core::ffi::c_long
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn drm_bridge_helper_reset_crtc(
++    bridge: *mut drm_bridge,
++    ctx: *mut bindings::drm_modeset_acquire_ctx,
++) -> core::ffi::c_int {
++    let encoder = unsafe { (*bridge).encoder };
++    let dev = unsafe { (*encoder).dev };
++
++    let mut ret = unsafe {
++        bindings::drm_modeset_lock(&mut (*dev).mode_config.connection_mutex, ctx)
++    };
++    if ret != 0 {
++        return ret;
++    }
++
++    let connector = unsafe { drm_atomic_get_connector_for_encoder(encoder, ctx) };
++    if is_err(connector as *const core::ffi::c_void) {
++        ret = ptr_err(connector as *const core::ffi::c_void) as core::ffi::c_int;
++        unsafe { bindings::drm_modeset_unlock(&mut (*dev).mode_config.connection_mutex) };
++        return ret;
++    }
++
++    if unsafe { (*connector).state.is_null() } {
++        ret = -(bindings::EINVAL as core::ffi::c_int);
++        unsafe { bindings::drm_modeset_unlock(&mut (*dev).mode_config.connection_mutex) };
++        return ret;
++    }
++
++    let crtc = unsafe { (*(*connector).state).crtc };
++    ret = unsafe { drm_atomic_helper_reset_crtc(crtc, ctx) };
++
++    unsafe { bindings::drm_modeset_unlock(&mut (*dev).mode_config.connection_mutex) };
++    ret
++}
++
++kernel::export_c_symbol!(drm_bridge_helper_reset_crtc);
+--- a/drivers/gpu/drm/display/Makefile	2026-12-06 23:47:35.971268856 +0000
++++ b/drivers/gpu/drm/display/Makefile	2026-12-06 23:47:35.972268854 +0000
+@@ -2,7 +2,7 @@
+ 
+ obj-$(CONFIG_DRM_DISPLAY_DP_AUX_BUS) += drm_dp_aux_bus.o
+ 
+-drm_display_helper-y := drm_display_helper_mod.o
++drm_display_helper-y := drm_display_helper_mod_rust.o
+ drm_display_helper-$(CONFIG_DRM_BRIDGE_CONNECTOR) += \
+ 	drm_bridge_connector.o
+ drm_display_helper-$(CONFIG_DRM_DISPLAY_DP_HELPER) += \
+--- /dev/null
++++ b/drivers/gpu/drm/display/drm_display_helper_mod_rust.rs
+@@ -0,0 +1,38 @@
++// SPDX-License-Identifier: MIT
++
++use kernel::prelude::*;
++
++module! {
++    type: DrmDisplayHelperModule,
++    name: "drm_display_helper",
++    description: "DRM display adapter helper",
++    license: "GPL and additional rights",
++}
++
++struct DrmDisplayHelperModule;
++
++impl kernel::Module for DrmDisplayHelperModule {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        #[cfg(CONFIG_DRM_DISPLAY_DP_AUX_CHARDEV)]
++        let ret = unsafe { drm_dp_aux_dev_init() };
++        #[cfg(not(CONFIG_DRM_DISPLAY_DP_AUX_CHARDEV))]
++        let ret = 0;
++        if ret != 0 {
++            return Err(kernel::error::Error::from_errno(ret));
++        }
++        Ok(Self)
++    }
++}
++
++impl Drop for DrmDisplayHelperModule {
++    fn drop(&mut self) {
++        #[cfg(CONFIG_DRM_DISPLAY_DP_AUX_CHARDEV)]
++        unsafe { drm_dp_aux_dev_exit() }
++    }
++}
++
++#[cfg(CONFIG_DRM_DISPLAY_DP_AUX_CHARDEV)]
++unsafe extern "C" {
++    fn drm_dp_aux_dev_init() -> c_int;
++    fn drm_dp_aux_dev_exit();
++}
