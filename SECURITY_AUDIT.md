@@ -27,3 +27,16 @@ The historical kernel CVE corpus is dominated by memory-safety and availability 
 ## Disclosure policy
 
 Only public/free vulnerability sources are used. Embargoed or restricted vulnerability information must remain confidential and must not be committed or published.
+
+## 2026-12-06 — Open verification blockers (ZCode waves)
+
+- A complete project-wide security scan has **not** been completed: the last pre-push
+  Mimosa scan reported incomplete `library_source` coverage and partial `callgraph`
+  coverage. No project-wide security claim is made.
+- No KASAN, KCSAN, UBSAN, KFENCE or lockdep run has been performed for the migrated
+  objects. All wave gates are plain x86_64 QEMU boots with `kunit.enable=1`.
+- No syzkaller/syzbot reproduction or continuous fuzzing has been run against the
+  migrated crypto/lib interfaces.
+- Some composite `lib*` objects were force-linked because their Kconfig symbols are
+  unset in the minimal gate config; the real `=y/m` link and module-load paths remain
+  unverified.

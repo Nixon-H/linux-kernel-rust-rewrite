@@ -55,3 +55,9 @@ These numbers are not directly comparable to the earlier built-in repeated compa
 ## 2026-12-04 fixed-point math benchmark status
 
 No controlled performance comparison is claimed for `int_log`, `rational`, or `reciprocal_div`. The cloud validation established correctness and export ABI only. These helpers require a dedicated in-kernel microbenchmark with repeated C/Rust configurations before any performance conclusion can be recorded.
+
+## 2026-12-06 — No measurements for ZCode waves
+
+No C-vs-Rust benchmark has been run for the library/crypto waves. Wave evidence covers
+correctness (build, KUnit/KTAP, exports, reconstruction) only; no performance parity is
+claimed.
