@@ -127,7 +127,7 @@ Next actions:
 ## ZCode session handoff (2026-12-06)
 
 State: 136 VERIFIED / 65,804 NOT_STARTED / 30,153 NOT_APPLICABLE, pushed through
-Wave 12 (Wave-12 evidence `8804b99`+; Wave-11 `8804b99`; Wave-9/10 `a67f9b9`;
+`4dc0345` (Wave-12 `4dc0345`; Wave-11 `8804b99`; Wave-9/10 `a67f9b9`;
 Wave-8 `89b1dd5`; Wave-7 `8531a23`,`0a52567`; Wave-6 `b4f6118`,`1a2269a`;
 Wave-2 Poly1305 C-layout fix `60cbd33`). Latest waves and evidence:
 
