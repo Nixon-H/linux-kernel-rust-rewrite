@@ -3,14 +3,14 @@
 Updated: 2026-12-07
 
 ## Verified and reproducible (current tree)
-**152 files.** 137 carried in, plus 15 new this wave. The tree is `/home/ubuntu/kernel2`,
+**153 files.** 137 carried in, plus 16 new this wave. The tree is `/home/ubuntu/kernel2`,
 reproducible with `tools/setup_baseline_kernel2.sh`, and the current state builds
 (bzImage #24, all modules link) and boots to initramfs completion with no panic.
 
 Committed patches on `zcode/wave18-checkpoint`: 0129-0136.
 | Patch | Files | Evidence |
 |---|---|---|
-| 0129 | crypto/asymmetric_keys/signature.c | built+booted, but see caveat below |
+| 0129 | crypto/asymmetric_keys/signature.c | bzImage #25, boot clean (local repr(C) mirror) |
 | 0130 | drivers/base/init.c, base/test/root-device-test.c | bzImage #14, boot clean |
 | 0131 | drivers/acpi/debugfs.c | bzImage #15, boot clean |
 | 0132 | drivers/acpi/acpica/uthex.c | bzImage #17, boot clean |
@@ -19,12 +19,6 @@ Committed patches on `zcode/wave18-checkpoint`: 0129-0136.
 | 0135 | three iwlwifi KUnit test modules | bzImage #21+modules, boot clean |
 | 0136 | drivers/gpu/drm/drm_buddy.c | bzImage #22+modules, boot re-run COMPLETE=1 |
 
-### Caveat on 0129
-`signature.c` was verified against the bindings generation that existed at the time.
-A forced bindgen regeneration changed the `struct key` anonymous-union field names
-(`payload`/`type_` are now inside `__bindgen_anon_3/4`). The committed patch no longer
-compiles against a freshly generated bindings file, so it is excluded from the active
-152 and marked needs-rework. The other 152 are unaffected.
 
 ## Rejected with evidence (not counted)
 - `crypto/lzo.c`, `crypto/lzo-rle.c`: init SIGSEGV panic.
@@ -49,6 +43,5 @@ compiles against a freshly generated bindings file, so it is excluded from the a
   is plausible for the pipeline but most would fail the gates.
 
 ## Open blockers
-1. Bindings regeneration drift for `struct key` (affects 0129).
 2. VM reboots every 15-20 min; long builds need resumable passes.
 3. Adding private driver headers to bindgen breaks generation.
