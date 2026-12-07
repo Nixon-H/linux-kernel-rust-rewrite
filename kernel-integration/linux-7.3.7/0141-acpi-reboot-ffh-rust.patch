@@ -1,0 +1,207 @@
+--- a/drivers/acpi/Makefile	2026-12-07 00:51:27.287790934 +0000
++++ b/drivers/acpi/Makefile	2026-12-07 00:51:27.289790932 +0000
+@@ -26,7 +26,7 @@
+ 					acpica/
+ 
+ # All the builtin files are in the "acpi." module_param namespace.
+-acpi-y				+= osi.o osl.o utils.o reboot.o
++acpi-y				+= osi.o osl.o utils.o reboot_rust.o
+ acpi-y				+= nvs.o
+ 
+ # Power management related files
+--- /dev/null
++++ b/drivers/acpi/reboot_rust.rs
+@@ -0,0 +1,113 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use core::ffi::{c_int, c_uint, c_ulong};
++
++use kernel::prelude::*;
++use kernel::bindings::*;
++
++const __LOG_PREFIX: &[u8] = b"ACPI: \0";
++
++const ACPI_ADR_SPACE_SYSTEM_MEMORY: u8 = 0;
++const ACPI_ADR_SPACE_SYSTEM_IO: u8 = 1;
++const ACPI_ADR_SPACE_PCI_CONFIG: u8 = 2;
++const ACPI_FADT_RESET_REGISTER: u32 = 1 << 10;
++
++fn rust_mdelay(msecs: c_ulong) {
++    let mut n = msecs;
++    while n > 0 {
++        unsafe { kernel::bindings::udelay(1000) };
++        n -= 1;
++    }
++}
++
++unsafe extern "C" {
++    static mut acpi_disabled: c_int;
++    static mut acpi_gbl_FADT: acpi_table_fadt;
++    fn acpi_reset();
++}
++
++#[cfg(CONFIG_PCI)]
++unsafe extern "C" {
++    fn pci_find_bus(domain: c_int, busnr: c_int) -> *mut pci_bus;
++    fn pci_bus_write_config_byte(
++        bus: *mut pci_bus,
++        devfn: c_uint,
++        where_: c_int,
++        val: u8,
++    ) -> c_int;
++}
++
++#[cfg(CONFIG_PCI)]
++#[inline]
++const fn pci_devfn(slot: u32, func: u32) -> c_uint {
++    (((slot & 0x1f) << 3) | (func & 0x7)) as c_uint
++}
++
++#[cfg(CONFIG_PCI)]
++unsafe fn acpi_pci_reboot(rr: *mut acpi_generic_address, reset_value: u8) {
++    let bus0 = unsafe { pci_find_bus(0, 0) };
++    if bus0.is_null() {
++        return;
++    }
++
++    let address = unsafe { (*rr).address };
++    let devfn = pci_devfn(
++        ((address >> 32) & 0xffff) as u32,
++        ((address >> 16) & 0xffff) as u32,
++    );
++
++    kernel::pr_debug!("Resetting with ACPI PCI RESET_REG.\n");
++
++    unsafe {
++        pci_bus_write_config_byte(
++            bus0,
++            devfn,
++            (address & 0xffff) as c_int,
++            reset_value,
++        );
++    }
++}
++
++#[cfg(not(CONFIG_PCI))]
++use core::sync::atomic::{AtomicBool, Ordering};
++
++#[cfg(not(CONFIG_PCI))]
++unsafe fn acpi_pci_reboot(_rr: *mut acpi_generic_address, _reset_value: u8) {
++    static WARNED: AtomicBool = AtomicBool::new(false);
++
++    if !WARNED.swap(true, Ordering::Relaxed) {
++        kernel::pr_warn!("PCI configuration space access is not supported\n");
++    }
++}
++
++/// Reboot the system through the ACPI reset register when it is available.
++#[no_mangle]
++pub unsafe extern "C" fn acpi_reboot() {
++    if unsafe { acpi_disabled } != 0 {
++        return;
++    }
++
++    let rr: *mut acpi_generic_address =
++        unsafe { &raw mut acpi_gbl_FADT.reset_register };
++
++    if unsafe { acpi_gbl_FADT.header.revision } < 2 {
++        return;
++    }
++
++    if (unsafe { acpi_gbl_FADT.flags } & ACPI_FADT_RESET_REGISTER) == 0 {
++        return;
++    }
++
++    let reset_value = unsafe { acpi_gbl_FADT.reset_value };
++
++    match unsafe { (*rr).space_id } {
++        ACPI_ADR_SPACE_PCI_CONFIG => unsafe { acpi_pci_reboot(rr, reset_value) },
++        ACPI_ADR_SPACE_SYSTEM_MEMORY | ACPI_ADR_SPACE_SYSTEM_IO => {
++            kernel::pr_debug!("ACPI MEMORY or I/O RESET_REG.\n");
++            unsafe { acpi_reset() };
++        }
++        _ => {}
++    }
++
++    unsafe { rust_mdelay(15) };
++}
+--- a/drivers/acpi/Makefile	2026-12-07 00:51:27.300790926 +0000
++++ b/drivers/acpi/Makefile	2026-12-07 00:51:27.302790925 +0000
+@@ -65,7 +65,7 @@
+ acpi-$(CONFIG_ACPI_WATCHDOG)	+= acpi_watchdog.o
+ acpi-$(CONFIG_ACPI_PRMT)	+= prmt.o
+ acpi-$(CONFIG_ACPI_PCC)		+= acpi_pcc.o
+-acpi-$(CONFIG_ACPI_FFH)		+= acpi_ffh.o
++acpi-$(CONFIG_ACPI_FFH)		+= acpi_ffh_rust.o
+ acpi-$(CONFIG_ACPI_MRRM)	+= acpi_mrrm.o
+ 
+ # Address translation
+--- /dev/null
++++ b/drivers/acpi/acpi_ffh_rust.rs
+@@ -0,0 +1,66 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++use core::ffi::{c_int, c_void};
++
++use kernel::bindings::*;
++
++const __LOG_PREFIX: &[u8] = b"acpi_ffh: \0";
++
++const ACPI_ROOT_OBJECT: acpi_handle = usize::MAX as acpi_handle;
++const ACPI_ADR_SPACE_FIXED_HARDWARE: u8 = 127;
++
++static mut FFH_CTX: acpi_ffh_info = unsafe { core::mem::zeroed() };
++
++#[no_mangle]
++pub unsafe extern "C" fn acpi_ffh_address_space_arch_setup(
++    _handler_ctxt: *mut c_void,
++    _region_ctxt: *mut *mut c_void,
++) -> c_int {
++    -(EOPNOTSUPP as c_int)
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn acpi_ffh_address_space_arch_handler(
++    _value: *mut acpi_integer,
++    _region_context: *mut c_void,
++) -> c_int {
++    -(EOPNOTSUPP as c_int)
++}
++
++unsafe extern "C" fn acpi_ffh_address_space_setup(
++    _region_handle: acpi_handle,
++    _function: u32,
++    handler_context: *mut c_void,
++    region_context: *mut *mut c_void,
++) -> acpi_status {
++    unsafe { acpi_ffh_address_space_arch_setup(handler_context, region_context) as acpi_status }
++}
++
++unsafe extern "C" fn acpi_ffh_address_space_handler(
++    _function: u32,
++    _addr: acpi_physical_address,
++    _bits: u32,
++    value: *mut acpi_integer,
++    _handler_context: *mut c_void,
++    region_context: *mut c_void,
++) -> acpi_status {
++    unsafe { acpi_ffh_address_space_arch_handler(value, region_context) as acpi_status }
++}
++
++#[no_mangle]
++#[link_section = ".init.text"]
++pub unsafe extern "C" fn acpi_init_ffh() {
++    let status = unsafe {
++        acpi_install_address_space_handler(
++            ACPI_ROOT_OBJECT,
++            ACPI_ADR_SPACE_FIXED_HARDWARE,
++            Some(acpi_ffh_address_space_handler),
++            Some(acpi_ffh_address_space_setup),
++            core::ptr::addr_of_mut!(FFH_CTX).cast::<c_void>(),
++        )
++    };
++
++    if status != 0 {
++        kernel::pr_alert!("OperationRegion handler could not be installed\n");
++    }
++}
