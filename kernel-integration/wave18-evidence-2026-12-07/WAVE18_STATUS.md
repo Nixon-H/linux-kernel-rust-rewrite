@@ -95,6 +95,57 @@ and 3 repair pools (`rep1`, `rep2` via OpenCode, `repair-sq` direct SubQ at a
 safe concurrency), all sharded by `index % 3` so they never pick the same file.
 The harvester runs in its own tmux session so a long build cannot block it.
 
+## 2026-12-07 19:40-20:45 UTC: capacity, outage, tree reset
+
+- The VM session went unavailable for roughly an hour (Devin API 5xx and a
+  reboot); all tmux sessions were dead on return. The local keepalive and
+  supervisor were restarted, and the 12 wave pools came back.
+- Five additional SubQ keys were provided. Six SubQ env files
+  (`env.subq`..`env.subq6`, mode 600) and six curl wrappers now exist; the
+  layout is 12 disjoint wave slices: 6 x `subq-savant-1.4-free` (OpenCode,
+  concurrency 10) and 6 x `subq-savant-latest` (direct SubQ, concurrency 10
+  per key = 60 SubQ requests), wave size 500. Keys never appear in logs.
+- Coverage at 20:16 UTC: 4,155 drafts of 33,240 (~12.5%); repair pool has
+  applied 1,161 parity repairs.
+- The accumulated Makefile damage from automatic demotion (bare `gt/`, `fw/`,
+  `ss/` tokens produced when a token is removed without its directory prefix)
+  forced a reset: every Makefile was restored from the canonical
+  tarball+series tree `k2ref`, and refs were re-added for the 134 files in
+  `verified_linked.txt`. Token removal is now prefix-aware in `k2c_fix.py` and
+  `gate_boot_reject.py`.
+- 439 drafts across both trees had malformed or missing `#[no_mangle]`
+  attributes (attributes glued to doc comments); all were repaired, and 88
+  drafts with the invalid `#[export]` attribute were cleaned. `no_mangle` is
+  added only where a C symbol is required.
+- Build instability was traced to concurrent builds in the same output
+  directory (`jobs_supervise` started a second build while the clean build was
+  running) and to editing shell scripts while bash was executing them. Builds
+  are now serialized and run from the immutable `cleanbuild2.sh`; the swarm
+  pools are paused during the canonical clean build.
+
+## Canonical re-verification (2026-12-07 21:20 UTC)
+
+The reset tree was rebuilt with a serialized, from-scratch build
+(`cleanbuild2.sh`, immutable script; archives deleted): `relink bz=0 mod=0`.
+QEMU boot reached `INITRAMFS_TESTS_COMPLETE` with `PANIC=0` (Linux 7.3.7,
+625 KB console log). During this cycle 24 verified files had silently lost
+their Makefile refs in the reset (core `lib/` files: rbtree, refcount, bitmap,
+find_bit, ...); all were restored. `lib/btree_rust.o` was made unconditional
+(`obj-y`) because the Rust radix-tree helper references `btree_alloc/free` and
+`CONFIG_BTREE` is not set in this configuration.
+
+Final linked count on the canonical tree: 142 archive Rust members, 137 define
+symbols (5 empty, cfg-disabled content), plus 2 Rust module objects with
+symbols. **Verified: 139 ports** with build, link and boot evidence;
+`w18/verified_linked.txt` lists them.
+
+Draft coverage at 21:37 UTC: 4,212 of 33,240 (~12.7%); 1,161 parity repairs
+applied. Twelve wave pools run the requested layout: each of the six SubQ keys
+works a 5,000-file block of its slice (offset 0), the OpenCode free pools take
+the remainder of each slice (offset 5,000), wave size 5,000, SubQ concurrency
+10 per key (60 total). `sq1` shows rate-limit failures; the other keys are
+healthy.
+
 Structural parity (2,109 drafts with C source present): 1,246 exact;
 36 export-set mismatches; 838 function-presence gaps (554 with <=2 missing
 functions). Two repair pools (`rep1` iceman, `rep2` subq-savant) are repairing
