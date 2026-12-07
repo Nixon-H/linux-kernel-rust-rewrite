@@ -1,0 +1,693 @@
+--- a/arch/x86/entry/Makefile	2026-12-07 06:42:23.701124833 +0000
++++ b/arch/x86/entry/Makefile	2026-12-07 06:42:23.702124837 +0000
+@@ -13,7 +13,7 @@
+ CFLAGS_syscall_32.o		+= -fno-stack-protector
+ CFLAGS_syscall_64.o		+= -fno-stack-protector
+ 
+-obj-y				:= entry.o entry_$(BITS).o syscall_$(BITS).o common.o
++obj-y				:= entry.o entry_$(BITS).o syscall_$(BITS).o common_rust.o
+ 
+ obj-y				+= vdso/
+ obj-y				+= vsyscall/
+--- /dev/null
++++ b/arch/x86/entry/common_rust.rs
+@@ -0,0 +1,84 @@
++// SPDX-License-Identifier: GPL-2.0
++
++#[cfg(any(CONFIG_KVM_INTEL, CONFIG_KVM_INTEL_MODULE))]
++mod x86_entry_common {
++    use core::ffi::c_uint;
++    use core::sync::atomic::{AtomicBool, Ordering};
++
++    const EVENT_TYPE_EXTINT: c_uint = 1;
++    const EVENT_TYPE_NMI: c_uint = 2;
++
++    unsafe extern "C" {
++        fn fred_entry_from_kvm(event_type: c_uint, vector: c_uint);
++        fn idt_entry_from_kvm(vector: c_uint);
++        fn idt_do_nmi_irqoff();
++        fn hrtimer_rearm_deferred();
++    }
++
++    static WARNED_UNEXPECTED_EVENT: AtomicBool = AtomicBool::new(false);
++
++    #[inline(always)]
++    unsafe fn instrumentation_begin() {}
++
++    #[inline(always)]
++    unsafe fn instrumentation_end() {}
++
++    #[cfg(CONFIG_X86_64)]
++    #[inline(always)]
++    unsafe fn cpu_feature_enabled_fred() -> bool {
++        let bit = kernel::bindings::X86_FEATURE_FRED as usize;
++        let cap = core::ptr::addr_of!(kernel::bindings::boot_cpu_data.x86_capability);
++        let word = unsafe { (*cap)[bit / 32] };
++        (word >> (bit % 32)) & 1 != 0
++    }
++
++    /// Forward a KVM VM-exit event to the x86 entry code.
++    #[no_mangle]
++    pub unsafe extern "C" fn x86_entry_from_kvm(event_type: c_uint, vector: c_uint) {
++        if event_type == EVENT_TYPE_EXTINT {
++            #[cfg(CONFIG_X86_64)]
++            unsafe {
++                fred_entry_from_kvm(event_type, vector);
++            }
++            #[cfg(not(CONFIG_X86_64))]
++            unsafe {
++                idt_entry_from_kvm(vector);
++            }
++
++            unsafe {
++                instrumentation_begin();
++            }
++            unsafe {
++                hrtimer_rearm_deferred();
++            }
++            unsafe {
++                instrumentation_end();
++            }
++
++            return;
++        }
++
++        if event_type != EVENT_TYPE_NMI
++            && !WARNED_UNEXPECTED_EVENT.swap(true, Ordering::Relaxed)
++        {
++            kernel::pr_warn!(
++                "x86_entry_from_kvm: unexpected event type {}\n",
++                event_type
++            );
++        }
++
++        #[cfg(CONFIG_X86_64)]
++        if unsafe { cpu_feature_enabled_fred() } {
++            unsafe {
++                fred_entry_from_kvm(event_type, vector);
++            }
++            return;
++        }
++
++        unsafe {
++            idt_do_nmi_irqoff();
++        }
++    }
++
++    kernel::export_c_symbol_gpl!(x86_entry_from_kvm);
++}
+--- a/crypto/krb5/Makefile	2026-12-07 06:42:23.717124892 +0000
++++ b/crypto/krb5/Makefile	2026-12-07 06:42:23.718124896 +0000
+@@ -7,7 +7,7 @@
+ 	krb5_kdf.o \
+ 	krb5_api.o \
+ 	rfc3961_simplified.o \
+-	rfc3962_aes.o \
++	rfc3962_aes_rust.o \
+ 	rfc6803_camellia.o \
+ 	rfc8009_aes2.o
+ 
+--- /dev/null
++++ b/crypto/krb5/rfc3962_aes_rust.rs
+@@ -0,0 +1,115 @@
++#![allow(non_camel_case_types, non_snake_case, non_upper_case_globals)]
++
++use core::ffi::c_char;
++
++/// Kerberos encryption type descriptor.
++#[repr(C)]
++pub struct krb5_enctype {
++    /// Kerberos encryption type identifier.
++    pub etype: u32,
++    /// Kerberos checksum type identifier.
++    pub ctype: u32,
++    /// Encryption type name.
++    pub name: *const c_char,
++    /// Encryption algorithm description.
++    pub encrypt_name: *const c_char,
++    /// Checksum algorithm description.
++    pub cksum_name: *const c_char,
++    /// Hash algorithm description.
++    pub hash_name: *const c_char,
++    /// Key derivation encryption description.
++    pub derivation_enc: *const c_char,
++    /// Raw key size in bytes.
++    pub key_bytes: u32,
++    /// Key length.
++    pub key_len: u32,
++    /// Checksum key length.
++    pub Kc_len: u32,
++    /// Encryption key length.
++    pub Ke_len: u32,
++    /// Integrity key length.
++    pub Ki_len: u32,
++    /// Cipher block length.
++    pub block_len: u32,
++    /// Confounder length.
++    pub conf_len: u32,
++    /// Checksum length.
++    pub cksum_len: u32,
++    /// Hash length.
++    pub hash_len: u32,
++    /// Pseudo-random function output length.
++    pub prf_len: u32,
++    /// Whether the checksum is keyed.
++    pub keyed_cksum: bool,
++    /// Optional random-to-key conversion function.
++    pub random_to_key: Option<unsafe extern "C" fn()>,
++    /// Kerberos profile pointer.
++    pub profile: *const krb5_profile,
++}
++
++unsafe impl Sync for krb5_enctype {}
++
++/// Opaque Kerberos profile descriptor.
++#[repr(C)]
++pub struct krb5_profile {
++    _private: [u8; 0],
++}
++
++unsafe extern "C" {
++    static rfc3961_simplified_profile: krb5_profile;
++}
++
++const KRB5_ENCTYPE_AES128_CTS_HMAC_SHA1_96: u32 = 17;
++const KRB5_ENCTYPE_AES256_CTS_HMAC_SHA1_96: u32 = 18;
++const KRB5_CKSUMTYPE_HMAC_SHA1_96_AES128: u32 = 15;
++const KRB5_CKSUMTYPE_HMAC_SHA1_96_AES256: u32 = 16;
++
++/// AES128-CTS-HMAC-SHA1-96 Kerberos encryption type.
++#[no_mangle]
++pub static krb5_aes128_cts_hmac_sha1_96: krb5_enctype = krb5_enctype {
++    etype: KRB5_ENCTYPE_AES128_CTS_HMAC_SHA1_96,
++    ctype: KRB5_CKSUMTYPE_HMAC_SHA1_96_AES128,
++    name: c"aes128-cts-hmac-sha1-96".as_ptr(),
++    encrypt_name: c"krb5enc(hmac(sha1),cts(cbc(aes)))".as_ptr(),
++    cksum_name: c"hmac(sha1)".as_ptr(),
++    hash_name: c"sha1".as_ptr(),
++    derivation_enc: c"cts(cbc(aes))".as_ptr(),
++    key_bytes: 16,
++    key_len: 16,
++    Kc_len: 16,
++    Ke_len: 16,
++    Ki_len: 16,
++    block_len: 16,
++    conf_len: 16,
++    cksum_len: 12,
++    hash_len: 20,
++    prf_len: 16,
++    keyed_cksum: true,
++    random_to_key: None,
++    profile: unsafe { core::ptr::addr_of!(rfc3961_simplified_profile) },
++};
++
++/// AES256-CTS-HMAC-SHA1-96 Kerberos encryption type.
++#[no_mangle]
++pub static krb5_aes256_cts_hmac_sha1_96: krb5_enctype = krb5_enctype {
++    etype: KRB5_ENCTYPE_AES256_CTS_HMAC_SHA1_96,
++    ctype: KRB5_CKSUMTYPE_HMAC_SHA1_96_AES256,
++    name: c"aes256-cts-hmac-sha1-96".as_ptr(),
++    encrypt_name: c"krb5enc(hmac(sha1),cts(cbc(aes)))".as_ptr(),
++    cksum_name: c"hmac(sha1)".as_ptr(),
++    hash_name: c"sha1".as_ptr(),
++    derivation_enc: c"cts(cbc(aes))".as_ptr(),
++    key_bytes: 32,
++    key_len: 32,
++    Kc_len: 32,
++    Ke_len: 32,
++    Ki_len: 32,
++    block_len: 16,
++    conf_len: 16,
++    cksum_len: 12,
++    hash_len: 20,
++    prf_len: 16,
++    keyed_cksum: true,
++    random_to_key: None,
++    profile: unsafe { core::ptr::addr_of!(rfc3961_simplified_profile) },
++};
+--- a/drivers/acpi/acpica/Makefile	2026-12-07 06:42:23.735124959 +0000
++++ b/drivers/acpi/acpica/Makefile	2026-12-07 06:42:23.736124963 +0000
+@@ -155,7 +155,7 @@
+ 	utaddress.o	\
+ 	utalloc.o	\
+ 	utascii_rust.o	\
+-	utbuffer.o	\
++	utbuffer_rust.o	\
+ 	utcksum_rust.o	\
+ 	utcopy.o	\
+ 	utexcep.o	\
+--- /dev/null
++++ b/drivers/acpi/acpica/utbuffer_rust.rs
+@@ -0,0 +1,309 @@
++use core::ffi::{c_char, c_int, c_uint};
++
++const DB_BYTE_DISPLAY: u32 = 1;
++const DB_WORD_DISPLAY: u32 = 2;
++const DB_DWORD_DISPLAY: u32 = 4;
++const DB_QWORD_DISPLAY: u32 = 8;
++const DB_DISPLAY_DATA_ONLY: u32 = 0x10;
++const ACPI_LV_TABLES: u32 = 0x0000_0800;
++
++unsafe extern "C" {
++    fn acpi_os_printf(format: *const c_char, ...);
++    static mut acpi_dbg_level: u32;
++    static mut acpi_dbg_layer: u32;
++}
++
++#[cfg(ACPI_APPLICATION)]
++unsafe extern "C" {
++    fn fprintf(
++        stream: *mut core::ffi::c_void,
++        format: *const c_char,
++        ...
++    ) -> c_int;
++}
++
++#[inline]
++fn acpi_isprint(c: u8) -> bool {
++    (0x20..=0x7e).contains(&c)
++}
++
++#[inline]
++unsafe fn move_16_to_32(src: *const u8) -> u32 {
++    unsafe { core::ptr::read_unaligned(src.cast::<u16>()) as u32 }
++}
++
++#[inline]
++unsafe fn move_32_to_32(src: *const u8) -> u32 {
++    unsafe { core::ptr::read_unaligned(src.cast::<u32>()) }
++}
++
++/// Dumps a buffer in hexadecimal and ASCII form.
++#[no_mangle]
++pub unsafe extern "C" fn acpi_ut_dump_buffer(
++    buffer: *mut u8,
++    count: u32,
++    mut display: u32,
++    base_offset: u32,
++) {
++    let mut i: u32 = 0;
++    let display_data_only = display & DB_DISPLAY_DATA_ONLY;
++
++    display &= !DB_DISPLAY_DATA_ONLY;
++
++    if buffer.is_null() {
++        unsafe {
++            acpi_os_printf(c"Null Buffer Pointer in DumpBuffer!\n".as_ptr());
++        }
++        return;
++    }
++
++    if count < 4 || (count & 0x01) != 0 {
++        display = DB_BYTE_DISPLAY;
++    }
++
++    while i < count {
++        if display_data_only == 0 {
++            unsafe {
++                acpi_os_printf(
++                    c"%8.4X: ".as_ptr(),
++                    base_offset.wrapping_add(i) as c_uint,
++                );
++            }
++        }
++
++        let mut j: u32 = 0;
++        while j < 16 {
++            if i.wrapping_add(j) >= count {
++                unsafe {
++                    acpi_os_printf(
++                        c"%*s".as_ptr(),
++                        display.wrapping_mul(2).wrapping_add(1) as c_int,
++                        c" ".as_ptr(),
++                    );
++                }
++                j = j.wrapping_add(display);
++                continue;
++            }
++
++            let index = (i as usize).wrapping_add(j as usize);
++            match display {
++                DB_WORD_DISPLAY => {
++                    let temp32 = unsafe { move_16_to_32(buffer.add(index)) };
++                    unsafe {
++                        acpi_os_printf(c"%04X ".as_ptr(), temp32 as c_uint);
++                    }
++                }
++                DB_DWORD_DISPLAY => {
++                    let temp32 = unsafe { move_32_to_32(buffer.add(index)) };
++                    unsafe {
++                        acpi_os_printf(c"%08X ".as_ptr(), temp32 as c_uint);
++                    }
++                }
++                DB_QWORD_DISPLAY => {
++                    let temp32 = unsafe { move_32_to_32(buffer.add(index)) };
++                    unsafe {
++                        acpi_os_printf(c"%08X".as_ptr(), temp32 as c_uint);
++                    }
++                    let temp32 =
++                        unsafe { move_32_to_32(buffer.add(index.wrapping_add(4))) };
++                    unsafe {
++                        acpi_os_printf(c"%08X ".as_ptr(), temp32 as c_uint);
++                    }
++                }
++                _ => {
++                    let value = unsafe { *buffer.add(index) };
++                    unsafe {
++                        acpi_os_printf(c"%02X ".as_ptr(), value as c_uint);
++                    }
++                }
++            }
++
++            j = j.wrapping_add(display);
++        }
++
++        if display_data_only == 0 {
++            unsafe {
++                acpi_os_printf(c" ".as_ptr());
++            }
++
++            let mut j: u32 = 0;
++            while j < 16 {
++                if i.wrapping_add(j) >= count {
++                    unsafe {
++                        acpi_os_printf(c"\n".as_ptr());
++                    }
++                    return;
++                }
++
++                if j == 0 {
++                    unsafe {
++                        acpi_os_printf(c"// ".as_ptr());
++                    }
++                }
++
++                let buf_char =
++                    unsafe { *buffer.add((i as usize).wrapping_add(j as usize)) };
++                if acpi_isprint(buf_char) {
++                    unsafe {
++                        acpi_os_printf(c"%c".as_ptr(), buf_char as c_int);
++                    }
++                } else {
++                    unsafe {
++                        acpi_os_printf(c".".as_ptr());
++                    }
++                }
++
++                j += 1;
++            }
++
++            unsafe {
++                acpi_os_printf(c"\n".as_ptr());
++            }
++        }
++
++        i = i.wrapping_add(16);
++    }
++}
++
++/// Dumps a buffer when ACPI table tracing is enabled.
++#[no_mangle]
++pub unsafe extern "C" fn acpi_ut_debug_dump_buffer(
++    buffer: *mut u8,
++    count: u32,
++    display: u32,
++    component_id: u32,
++) {
++    let enabled = unsafe {
++        (ACPI_LV_TABLES & acpi_dbg_level) != 0
++            && (component_id & acpi_dbg_layer) != 0
++    };
++
++    if !enabled {
++        return;
++    }
++
++    unsafe {
++        acpi_ut_dump_buffer(buffer, count, display, 0);
++    }
++}
++
++#[cfg(ACPI_APPLICATION)]
++#[no_mangle]
++pub unsafe extern "C" fn acpi_ut_dump_buffer_to_file(
++    file: *mut core::ffi::c_void,
++    buffer: *mut u8,
++    count: u32,
++    mut display: u32,
++    base_offset: u32,
++) {
++    let mut i: u32 = 0;
++
++    if buffer.is_null() {
++        unsafe {
++            fprintf(
++                file,
++                c"Null Buffer Pointer in DumpBuffer!\n".as_ptr(),
++            );
++        }
++        return;
++    }
++
++    if count < 4 || (count & 0x01) != 0 {
++        display = DB_BYTE_DISPLAY;
++    }
++
++    while i < count {
++        unsafe {
++            fprintf(
++                file,
++                c"%8.4X: ".as_ptr(),
++                base_offset.wrapping_add(i) as c_uint,
++            );
++        }
++
++        let mut j: u32 = 0;
++        while j < 16 {
++            if i.wrapping_add(j) >= count {
++                unsafe {
++                    fprintf(
++                        file,
++                        c"%*s".as_ptr(),
++                        display.wrapping_mul(2).wrapping_add(1) as c_int,
++                        c" ".as_ptr(),
++                    );
++                }
++                j = j.wrapping_add(display);
++                continue;
++            }
++
++            let index = (i as usize).wrapping_add(j as usize);
++            match display {
++                DB_WORD_DISPLAY => {
++                    let temp32 = unsafe { move_16_to_32(buffer.add(index)) };
++                    unsafe {
++                        fprintf(file, c"%04X ".as_ptr(), temp32 as c_uint);
++                    }
++                }
++                DB_DWORD_DISPLAY => {
++                    let temp32 = unsafe { move_32_to_32(buffer.add(index)) };
++                    unsafe {
++                        fprintf(file, c"%08X ".as_ptr(), temp32 as c_uint);
++                    }
++                }
++                DB_QWORD_DISPLAY => {
++                    let temp32 = unsafe { move_32_to_32(buffer.add(index)) };
++                    unsafe {
++                        fprintf(file, c"%08X".as_ptr(), temp32 as c_uint);
++                    }
++                    let temp32 =
++                        unsafe { move_32_to_32(buffer.add(index.wrapping_add(4))) };
++                    unsafe {
++                        fprintf(file, c"%08X ".as_ptr(), temp32 as c_uint);
++                    }
++                }
++                _ => {
++                    let value = unsafe { *buffer.add(index) };
++                    unsafe {
++                        fprintf(file, c"%02X ".as_ptr(), value as c_uint);
++                    }
++                }
++            }
++
++            j = j.wrapping_add(display);
++        }
++
++        unsafe {
++            fprintf(file, c" ".as_ptr());
++        }
++
++        let mut j: u32 = 0;
++        while j < 16 {
++            if i.wrapping_add(j) >= count {
++                unsafe {
++                    fprintf(file, c"\n".as_ptr());
++                }
++                return;
++            }
++
++            let buf_char =
++                unsafe { *buffer.add((i as usize).wrapping_add(j as usize)) };
++            if acpi_isprint(buf_char) {
++                unsafe {
++                    fprintf(file, c"%c".as_ptr(), buf_char as c_int);
++                }
++            } else {
++                unsafe {
++                    fprintf(file, c".".as_ptr());
++                }
++            }
++
++            j += 1;
++        }
++
++        unsafe {
++            fprintf(file, c"\n".as_ptr());
++        }
++
++        i = i.wrapping_add(16);
++    }
++}
+--- a/drivers/acpi/acpica/Makefile	2026-12-07 06:42:23.752125022 +0000
++++ b/drivers/acpi/acpica/Makefile	2026-12-07 06:42:23.753125026 +0000
+@@ -156,7 +156,7 @@
+ 	utalloc.o	\
+ 	utascii_rust.o	\
+ 	utbuffer_rust.o	\
+-	utcksum.o	\
++	utcksum_rust.o	\
+ 	utcopy.o	\
+ 	utexcep.o	\
+ 	utdebug.o	\
+--- /dev/null
++++ b/drivers/acpi/acpica/utcksum_rust.rs
+@@ -0,0 +1,129 @@
++use core::ffi::{c_char, c_int, c_uint, c_void};
++use kernel::bindings::*;
++
++const ACPI_SIG_S3PT: [u8; 4] = *b"S3PT";
++const ACPI_SIG_FACS: [u8; 4] = *b"FACS";
++const ACPI_CHECKSUM_ABORT: bool = false;
++const AE_OK: acpi_status = 0;
++const AE_BAD_CHECKSUM: acpi_status = 0x001F;
++
++unsafe extern "C" {
++    fn acpi_bios_warning(
++        module_name: *const c_char,
++        line_number: u32,
++        format: *const c_char,
++        ...
++    );
++}
++
++unsafe fn acpi_compare_nameseg(signature: *const c_char, name: &[u8; 4]) -> bool {
++    unsafe {
++        let signature = signature as *const u8;
++        *signature == name[0]
++            && *signature.add(1) == name[1]
++            && *signature.add(2) == name[2]
++            && *signature.add(3) == name[3]
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn acpi_ut_verify_checksum(
++    table: *mut acpi_table_header,
++    _length: u32,
++) -> acpi_status {
++    let signature = unsafe { (*table).signature.as_ptr() as *const c_char };
++
++    if unsafe {
++        acpi_compare_nameseg(signature, &ACPI_SIG_S3PT)
++            || acpi_compare_nameseg(signature, &ACPI_SIG_FACS)
++    } {
++        return AE_OK;
++    }
++
++    let length = unsafe { (*table).length };
++    let original_checksum = unsafe { (*table).checksum };
++    let checksum = unsafe {
++        acpi_ut_generate_checksum(table.cast::<c_void>(), length, original_checksum)
++    };
++
++    if checksum != original_checksum {
++        unsafe {
++            acpi_bios_warning(
++                c"utcksum".as_ptr(),
++                line!(),
++                c"Incorrect checksum in table [%4.4s] - 0x%2.2X, should be 0x%2.2X".as_ptr(),
++                signature,
++                original_checksum as c_uint,
++                original_checksum as c_int - checksum as c_int,
++            );
++        }
++
++        if ACPI_CHECKSUM_ABORT {
++            return AE_BAD_CHECKSUM;
++        }
++    }
++
++    AE_OK
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn acpi_ut_verify_cdat_checksum(
++    cdat_table: *mut acpi_table_cdat,
++    _length: u32,
++) -> acpi_status {
++    let length = unsafe { (*cdat_table).length };
++    let original_checksum = unsafe { (*cdat_table).checksum };
++    let checksum = unsafe {
++        acpi_ut_generate_checksum(cdat_table.cast::<c_void>(), length, original_checksum)
++    };
++
++    if checksum != original_checksum {
++        unsafe {
++            acpi_bios_warning(
++                c"utcksum".as_ptr(),
++                line!(),
++                c"Incorrect checksum in table [%4.4s] - 0x%2.2X, should be 0x%2.2X".as_ptr(),
++                c"CDAT".as_ptr(),
++                original_checksum as c_uint,
++                checksum as c_uint,
++            );
++        }
++
++        if ACPI_CHECKSUM_ABORT {
++            return AE_BAD_CHECKSUM;
++        }
++    }
++
++    unsafe {
++        (*cdat_table).checksum = checksum;
++    }
++
++    AE_OK
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn acpi_ut_generate_checksum(
++    table: *mut c_void,
++    length: u32,
++    original_checksum: u8,
++) -> u8 {
++    let mut checksum = unsafe { acpi_ut_checksum(table.cast::<u8>(), length) };
++
++    checksum = checksum.wrapping_sub(original_checksum);
++    checksum = 0u8.wrapping_sub(checksum);
++    checksum
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn acpi_ut_checksum(buffer: *mut u8, length: u32) -> u8 {
++    let mut sum = 0u8;
++    let mut buffer = buffer;
++    let end = unsafe { buffer.add(length as usize) };
++
++    while (buffer as usize) < (end as usize) {
++        sum = sum.wrapping_add(unsafe { *buffer });
++        buffer = unsafe { buffer.add(1) };
++    }
++
++    sum
++}
