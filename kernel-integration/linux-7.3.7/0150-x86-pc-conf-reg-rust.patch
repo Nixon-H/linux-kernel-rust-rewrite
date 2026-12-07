@@ -1,0 +1,21 @@
+--- a/arch/x86/lib/Makefile	2026-12-07 04:54:25.732215958 +0000
++++ b/arch/x86/lib/Makefile	2026-12-07 04:54:25.733215961 +0000
+@@ -31,7 +31,7 @@
+ lib-y := delay.o misc_rust.o cmdline.o cpu.o
+ lib-y += usercopy_$(BITS).o usercopy.o getuser.o putuser.o
+ lib-y += memcpy_$(BITS).o
+-lib-y += pc-conf-reg.o
++lib-y += pc-conf-reg_rust.o
+ lib-$(CONFIG_ARCH_HAS_COPY_MC) += copy_mc.o copy_mc_64.o
+ lib-$(CONFIG_INSTRUCTION_DECODER) += insn.o inat.o insn-eval.o
+ lib-$(CONFIG_RANDOMIZE_BASE) += kaslr.o
+--- /dev/null
++++ b/arch/x86/lib/pc-conf-reg_rust.rs
+@@ -0,0 +1,7 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use kernel::bindings;
++
++#[no_mangle]
++pub static mut pc_conf_lock: bindings::raw_spinlock =
++    unsafe { core::mem::zeroed() };
