@@ -75,3 +75,12 @@ A gate PASS means the file compiles standalone. Only files whose objects exist i
 configured x86 build are counted as verified. Gate M: 136 passes, 5 actually built.
 Wave selection now excludes non-x86 arch and tools/scripts to stop wasting capacity
 on code this kernel configuration never links.
+
+## Structural 1:1 parity on the verified set
+Checker run over the 194 verified files whose C source is still present:
+- 136 exact on both export-set and function-presence checks.
+- 1 export-set flag: drivers/gpu/drm/xe/xe_sriov_vfio.c — false positive from
+  EXPORT_SYMBOL_FOR_MODULES with a ##-templated macro the checker cannot expand.
+- 57 function-presence flags, dominated by static/helper functions and header
+  inlines that the heuristic counts from C but that Rust implements locally.
+Checker limitations are documented; parity findings are not silently accepted.
