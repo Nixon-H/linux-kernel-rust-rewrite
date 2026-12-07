@@ -1,0 +1,24 @@
+#!/bin/bash
+set -u
+W=/home/ubuntu/w18
+while true; do
+  if [ ! -f "$W/state/pools_paused" ] && ! tmux has-session -t v-sav1 2>/dev/null; then
+    bash "$W/vm_launch.sh" >> "$W/supervise.log" 2>&1
+  fi
+  if [ -f "$W/state/cleanbuild.wanted" ] && [ ! -f "$W/state/k2c_relink.done" ] && ! tmux has-session -t cbuild 2>/dev/null; then
+    tmux new -d -s cbuild "bash $W/cleanbuild2.sh" >> "$W/supervise.log" 2>&1
+  fi
+  if [ ! -f "$W/state/gate_paused" ] && [ ! -f "$W/state/gate_done" ] && ! tmux has-session -t gate 2>/dev/null; then
+    tmux new -d -s gate "bash $W/gate_next.sh" >> "$W/supervise.log" 2>&1
+  fi
+  if ! tmux has-session -t harvest 2>/dev/null; then
+    tmux new -d -s harvest "bash $W/harvest_loop.sh" >> "$W/supervise.log" 2>&1
+  fi
+  if ! tmux has-session -t jobs 2>/dev/null; then
+    tmux new -d -s jobs "bash $W/jobs_supervise.sh" >> "$W/supervise.log" 2>&1
+  fi
+  if ! tmux has-session -t preserve 2>/dev/null; then
+    tmux new -d -s preserve "bash $W/vm_preserve.sh" >> "$W/supervise.log" 2>&1
+  fi
+  sleep 120
+done

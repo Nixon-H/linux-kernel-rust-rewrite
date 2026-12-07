@@ -1,0 +1,2 @@
+#!/bin/bash
+while read -r p; do python3 -I /home/ubuntu/w18/swp_list.py "${p}_rust.rs"; done < /tmp/grp5.txt

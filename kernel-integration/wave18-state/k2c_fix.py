@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Fix or demote failing Rust drafts in the clean k2c tree based on a build log.
+
+usage: k2c_fix.py <buildlog> [<buildlog2>]
+- E0659 `X` is ambiguous: insert `use kernel::bindings::X;` into the file.
+- Any other compile error in <file>_rust.rs: demote the Makefile reference to C.
+- Link-time undefined symbol: demote the owning _rust.o if identifiable.
+Prints counts; appends every demotion/repair to /home/ubuntu/w18/k2c_fix.log.
+"""
+import re
+import sys
+from pathlib import Path
+
+root = Path('/home/ubuntu/kernel2c')
+drafts = Path('/home/ubuntu/kernel2')
+log = '\n'.join(Path(p).read_text(errors='replace') for p in sys.argv[1:])
+
+# 0. references with no source: restore the draft if it exists, else demote
+import shutil
+no_rule = []
+for m in re.finditer(r"No rule to make target '([^']+?_rust\.o)'", log):
+    rel = m.group(1)
+    rs = rel[:-2] + '.rs'
+    src = drafts / rs
+    if not (root / rs).is_file() and src.is_file():
+        (root / rs).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, root / rs)
+    elif not (root / rs).is_file():
+        no_rule.append(rs)
+
+repaired = []
+demoted = []
+
+# 1. ambiguity repairs
+for m in re.finditer(r'error\[E0659\]: `(\w+)` is ambiguous\n(?:.*?\n){0,8}?\s*--> ([^\s:]+\.rs):(\d+):', log):
+    name, rel, line = m.group(1), m.group(2), int(m.group(3))
+    p = Path(rel)
+    if not p.is_absolute():
+        p = root / rel
+    if not p.is_file() or '/rust/' in str(p):
+        continue
+    t = p.read_text(errors='replace')
+    if re.search(r'^use kernel::bindings::' + re.escape(name) + r'\s*;', t, re.M):
+        continue
+    # insert after the last top-level `use ...;` line
+    lines = t.splitlines()
+    idx = 0
+    for i, l in enumerate(lines[:80]):
+        if re.match(r'^use .*;\s*$', l):
+            idx = i + 1
+    lines.insert(idx, 'use kernel::bindings::%s;' % name)
+    p.write_text('\n'.join(lines) + '\n')
+    repaired.append((rel, name))
+
+# 2. compile failures -> demote (files repaired above get another chance)
+repaired_abs = {'/home/ubuntu/kernel2c/' + rel for rel, _ in repaired}
+failed_rs = set()
+for m in re.finditer(r'Error \d+\]\s+(/home/ubuntu/kernel2c/\S+?_rust\.rs)', log):
+    failed_rs.add(m.group(1))
+# kbuild target errors carry paths relative to the source tree
+for m in re.finditer(r'Makefile(?:\.build)?:\d+: ([A-Za-z0-9_./-]+_rust\.o)\] Error', log):
+    failed_rs.add('/home/ubuntu/kernel2c/' + m.group(1)[:-2] + '.rs')
+for m in re.finditer(r'--> (/home/ubuntu/kernel2c/\S+?_rust\.rs):\d+:\d+\n(?:.*?\n){0,3}?error', log):
+    failed_rs.add(m.group(1))
+for rel_abs in sorted(failed_rs - repaired_abs):
+    rel = rel_abs.replace('/home/ubuntu/kernel2c/', '')
+    if (root / rel).is_file():
+        demoted.append(rel)
+
+# 3. link-level undefined symbols
+syms = set(re.findall(r'undefined symbol: (\w+)', log))
+if syms:
+    # a) a Rust port declares the global but forgot #[no_mangle]: insert it
+    for p in root.rglob('*_rust.rs'):
+        try:
+            t = p.read_text(errors='replace')
+        except Exception:
+            continue
+        for sym in sorted(syms):
+            pat = r'(?m)^(pub\s+(?:unsafe\s+)?static\s+(?:mut\s+)?' + re.escape(sym) + r'\b)'
+            if not re.search(pat, t):
+                continue
+            if re.search(r'#\[no_mangle\]\s*\n\s*(?:pub\s+)?(?:unsafe\s+)?static\s+(?:mut\s+)?' + re.escape(sym) + r'\b', t):
+                continue
+            t2 = re.sub(pat, '#[no_mangle]\n\\1', t, count=1)
+            if t2 != t:
+                p.write_text(t2)
+                t = t2
+                repaired.append((str(p.relative_to(root)), sym + ' (no_mangle)'))
+    # b) otherwise demote the port that references the unresolved symbol
+    #    (macros like get_current are not symbols; the consumer port is broken)
+    import subprocess
+    build = Path('/home/ubuntu/k2c-build')
+    for obj in build.rglob('*_rust.o'):
+        try:
+            out = subprocess.run(['nm', str(obj)], capture_output=True, text=True, timeout=20).stdout
+        except Exception:
+            continue
+        if any(re.search(r'\bU ' + re.escape(s) + r'\b', out) for s in syms):
+            demoted.append(str(obj.relative_to(build))[:-2] + '.rs')
+
+demoted = sorted(set(demoted) | set(no_rule))
+# apply demotions: replace <stem>_rust.o -> <stem>.o in the owning Makefile
+demoted_files = []
+for rel in demoted:
+    p = root / rel
+    stem = Path(rel).name[:-len('_rust.rs')]
+    d = p.parent
+    mk = None
+    while True:
+        cand = d / 'Makefile'
+        if cand.is_file():
+            mk = cand
+            break
+        if d == root:
+            break
+        d = d.parent
+    if mk is None:
+        continue
+    t = mk.read_text(errors='replace')
+    mkd = mk.parent
+    pat = (r'(?<![A-Za-z0-9_.-])((?:[A-Za-z0-9_.-]+/)*)'
+           + re.escape(stem) + r'_rust\.o(?![A-Za-z0-9_.-])')
+    def _repl(m):
+        prefix = m.group(1)
+        # C source lives under the same subdirectory prefix as the object
+        if (mkd / prefix / (stem + '.c')).is_file():
+            return prefix + stem + '.o'
+        return ''
+    lines = []
+    for l in t.splitlines():
+        if stem + '_rust.o' in l:
+            l = re.sub(pat, _repl, l).rstrip()
+            if re.match(r'^\s*obj-[^+]*\+=\s*$', l):
+                continue
+        lines.append(l)
+    t2 = '\n'.join(lines) + '\n'
+    if t2 != t:
+        mk.write_text(t2)
+        demoted_files.append(rel)
+
+with open('/home/ubuntu/w18/k2c_fix.log', 'a') as f:
+    for rel, name in repaired:
+        f.write('REPAIR %s %s\n' % (rel, name))
+    for rel in demoted_files:
+        f.write('DEMOTE %s\n' % rel)
+print('ambiguity_repairs', len(repaired), 'demoted', len(demoted_files))
