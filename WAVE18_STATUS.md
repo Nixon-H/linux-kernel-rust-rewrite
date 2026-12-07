@@ -3,7 +3,7 @@
 Updated: 2026-12-07
 
 ## Verified and reproducible (current tree)
-**316 files.** 137 carried in, plus 179 new this session. The tree is `/home/ubuntu/kernel2`,
+**335 files.** 137 carried in, plus 198 new this session. The tree is `/home/ubuntu/kernel2`,
 reproducible with `tools/setup_baseline_kernel2.sh`, and the current state builds
 (bzImage #25, all modules link) and boots to initramfs completion with no panic.
 
@@ -29,6 +29,8 @@ Committed patches on `zcode/wave18-checkpoint`: 0129-0136.
 | 0145 | 70 files from gate H (new drafts across subsystems) | bzImage #50, all modules, boot clean |
 | 0146 | 18 ports from gate I | bzImage #53, all modules, boot clean |
 | 0147 | 30 ports from gate J | bzImage #61, all modules, boot clean |
+| 0148 | 14 ports from first live wave harvest | build+modules clean, boot clean |
+| 0149 | 5 build-integrated ports from gate M | bzImage #63, boot clean |
 
 
 ## Rejected with evidence (not counted)
@@ -67,3 +69,9 @@ ledger (`waves/LEDGER.md`), skips already-ported files, and records misses per w
 retry without redoing completed work. Drafts are staged to the VM for later gating.
 At the measured provider rate (~1-5 files/min per swarm), full 37k coverage takes far
 longer than this session; the runners continue in the background.
+
+## Honest note on gate PASS vs integration
+A gate PASS means the file compiles standalone. Only files whose objects exist in the
+configured x86 build are counted as verified. Gate M: 136 passes, 5 actually built.
+Wave selection now excludes non-x86 arch and tools/scripts to stop wasting capacity
+on code this kernel configuration never links.
