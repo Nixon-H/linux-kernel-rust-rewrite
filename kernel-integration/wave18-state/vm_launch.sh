@@ -20,6 +20,6 @@ start sav4 subq-savant-1.4-free 10 21 5000 9 12 "$E" "$C" 0
 start sav5 subq-savant-1.4-free 10 21 5000 10 12 "$E" "$C" 0
 start sav6 subq-savant-1.4-free 10 21 5000 11 12 "$E" "$C" 0
 # one repair pool on the free OpenCode model; drafts are never deleted
-tmux new -d -s rep1 "bash $W/repair_runner.sh subq-savant-1.4-free rep1 $E $C 0 1 800 >> $W/repairs/rep1.launch.log 2>&1"
+tmux new -d -s rep1 "bash $W/repair_runner.sh subq-savant-1.4-free rep1 $E $C 0 1 800 6 >> $W/repairs/rep1.launch.log 2>&1"
 tmux new -d -s preserve "bash $W/vm_preserve.sh" 2>/dev/null || true
 tmux ls
