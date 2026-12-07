@@ -1,0 +1,365 @@
+--- a/drivers/platform/x86/Makefile	2026-12-07 00:58:02.038429428 +0000
++++ b/drivers/platform/x86/Makefile	2026-12-07 00:58:02.039429426 +0000
+@@ -63,7 +63,7 @@
+ # Hewlett Packard Enterprise
+ obj-$(CONFIG_UV_SYSFS)       += uv_sysfs.o
+ 
+-obj-$(CONFIG_FW_ATTR_CLASS)	+= firmware_attributes_class.o
++obj-$(CONFIG_FW_ATTR_CLASS)	+= firmware_attributes_class_rust.o
+ 
+ # IBM Thinkpad (before 2005)
+ obj-$(CONFIG_IBM_RTL)		+= ibm_rtl.o
+--- /dev/null
++++ b/drivers/platform/x86/firmware_attributes_class_rust.rs
+@@ -0,0 +1,52 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++use core::ffi::c_int;
++use kernel::bindings::*;
++
++/// Firmware attributes class object.
++#[repr(transparent)]
++pub struct FwAttributesClass(class);
++
++unsafe impl Sync for FwAttributesClass {}
++
++#[allow(non_upper_case_globals)]
++#[no_mangle]
++pub static firmware_attributes_class: FwAttributesClass = FwAttributesClass(class {
++    name: c"firmware-attributes".as_ptr() as _,
++    ..unsafe { core::mem::zeroed() }
++});
++
++kernel::export_c_symbol_gpl!(firmware_attributes_class);
++
++unsafe extern "C" {
++    fn class_register(class: *const class) -> c_int;
++    fn class_unregister(class: *const class);
++}
++
++unsafe extern "C" fn fw_attributes_class_init() -> c_int {
++    unsafe { class_register(&raw const firmware_attributes_class.0) }
++}
++
++#[used]
++#[link_section = ".initcall6.init"]
++static FW_ATTRIBUTES_CLASS_INIT: unsafe extern "C" fn() -> c_int = fw_attributes_class_init;
++
++unsafe extern "C" fn fw_attributes_class_exit() {
++    unsafe { class_unregister(&raw const firmware_attributes_class.0) }
++}
++
++#[used]
++#[link_section = ".exitcall.exit"]
++static FW_ATTRIBUTES_CLASS_EXIT: unsafe extern "C" fn() = fw_attributes_class_exit;
++
++#[used]
++#[link_section = ".modinfo"]
++static __MODULE_AUTHOR: [u8; 45] = *b"author=Mark Pearson <markpearson@lenovo.com>\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static __MODULE_DESCRIPTION: [u8; 52] = *b"description=Firmware attributes class helper module\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static __MODULE_LICENSE: [u8; 12] = *b"license=GPL\0";
+--- a/drivers/platform/x86/intel/int3472/Makefile	2026-12-07 00:58:02.052429407 +0000
++++ b/drivers/platform/x86/intel/int3472/Makefile	2026-12-07 00:58:02.053429405 +0000
+@@ -1,7 +1,7 @@
+ obj-$(CONFIG_INTEL_SKL_INT3472)		+= intel_skl_int3472_discrete.o \
+ 					   intel_skl_int3472_tps68470.o \
+ 					   intel_skl_int3472_common.o
+-intel_skl_int3472_discrete-y		:= discrete.o discrete_quirks.o \
++intel_skl_int3472_discrete-y		:= discrete.o discrete_quirks_rust.o \
+ 					   clk_and_regulator.o led.o
+ intel_skl_int3472_tps68470-y		:= tps68470.o tps68470_board_data.o
+ 
+--- /dev/null
++++ b/drivers/platform/x86/intel/int3472/discrete_quirks_rust.rs
+@@ -0,0 +1,86 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use core::ffi::{c_char, c_int, c_void};
++use core::ptr;
++
++/// C-compatible `struct dmi_strmatch`.
++#[repr(C)]
++#[derive(Clone, Copy)]
++pub struct DmiStrMatch {
++    /// Low 7 bits are the DMI field, bit 7 is `exact_match`.
++    pub slot: u8,
++    /// NUL-terminated match string.
++    pub substr: [c_char; 79],
++}
++
++/// C-compatible `struct dmi_system_id`.
++#[repr(C)]
++#[derive(Clone, Copy)]
++pub struct DmiSystemId {
++    /// Optional match callback.
++    pub callback: Option<unsafe extern "C" fn(*const DmiSystemId) -> c_int>,
++    /// Optional identifier string.
++    pub ident: *const c_char,
++    /// `DMI_MATCH` entries, terminated by a zeroed entry.
++    pub matches: [DmiStrMatch; 4],
++    /// Driver-private data for a match.
++    pub driver_data: *mut c_void,
++}
++
++unsafe impl Sync for DmiSystemId {}
++
++/// C-compatible `struct int3472_discrete_quirks`.
++#[repr(C)]
++#[derive(Clone, Copy)]
++pub struct Int3472DiscreteQuirks {
++    /// Firmware name of the second sensor's AVDD supply.
++    pub avdd_second_sensor: *const c_char,
++}
++
++unsafe impl Sync for Int3472DiscreteQuirks {}
++
++const DMI_SYS_VENDOR: u8 = 6;
++const DMI_PRODUCT_VERSION: u8 = 17;
++
++const fn strmatch<const N: usize>(slot: u8, s: &[u8; N]) -> DmiStrMatch {
++    let mut substr = [0 as c_char; 79];
++    let mut i = 0;
++    while i < N {
++        substr[i] = s[i] as c_char;
++        i += 1;
++    }
++    DmiStrMatch { slot, substr }
++}
++
++const EMPTY_MATCH: DmiStrMatch = DmiStrMatch {
++    slot: 0,
++    substr: [0; 79],
++};
++
++const EMPTY_ID: DmiSystemId = DmiSystemId {
++    callback: None,
++    ident: ptr::null(),
++    matches: [EMPTY_MATCH; 4],
++    driver_data: ptr::null_mut(),
++};
++
++static LENOVO_MIIX_510_QUIRKS: Int3472DiscreteQuirks = Int3472DiscreteQuirks {
++    avdd_second_sensor: c"i2c-OVTI2680:00".as_ptr(),
++};
++
++/// DMI quirk table consumed by the C portion of the driver.
++#[no_mangle]
++pub static SKL_INT3472_DISCRETE_QUIRKS: [DmiSystemId; 2] = [
++    DmiSystemId {
++        callback: None,
++        ident: ptr::null(),
++        matches: [
++            strmatch(DMI_SYS_VENDOR, b"LENOVO"),
++            strmatch(DMI_PRODUCT_VERSION, b"MIIX 510-12IKB"),
++            EMPTY_MATCH,
++            EMPTY_MATCH,
++        ],
++        driver_data: &LENOVO_MIIX_510_QUIRKS as *const Int3472DiscreteQuirks as *mut c_void,
++    },
++    EMPTY_ID,
++];
+--- a/drivers/phy/samsung/Makefile	2026-12-07 00:58:02.065429387 +0000
++++ b/drivers/phy/samsung/Makefile	2026-12-07 00:58:02.066429386 +0000
+@@ -8,7 +8,7 @@
+ phy-exynos-ufs-y			+= phy-exynos7-ufs.o
+ phy-exynos-ufs-y			+= phy-exynosautov9-ufs.o
+ phy-exynos-ufs-y			+= phy-exynosautov920-ufs.o
+-phy-exynos-ufs-y			+= phy-fsd-ufs.o
++phy-exynos-ufs-y			+= phy-fsd-ufs_rust.o
+ obj-$(CONFIG_PHY_SAMSUNG_USB2)		+= phy-exynos-usb2.o
+ phy-exynos-usb2-y			+= phy-samsung-usb2.o
+ phy-exynos-usb2-$(CONFIG_PHY_EXYNOS4210_USB2)	+= phy-exynos4210-usb2.o
+--- /dev/null
++++ b/drivers/phy/samsung/phy-fsd-ufs_rust.rs
+@@ -0,0 +1,129 @@
++use core::ffi::{c_char, c_int};
++
++const FSD_EMBEDDED_COMBO_PHY_CTRL: u32 = 0x724;
++const FSD_EMBEDDED_COMBO_PHY_CTRL_MASK: u32 = 0x1;
++const FSD_EMBEDDED_COMBO_PHY_CTRL_EN: u32 = 1;
++const FSD_EMBEDDED_COMBO_PHY_CDR_LOCK_STATUS: u32 = 0x6e;
++
++const PWR_MODE_ANY: u32 = 0;
++
++const CFG_PRE_INIT: usize = 0;
++const CFG_PRE_PWR_HS: usize = 1;
++const CFG_POST_PWR_HS: usize = 2;
++const CFG_TAG_MAX: usize = 3;
++
++#[repr(C)]
++#[derive(Clone, Copy)]
++pub struct SamsungUfsPhyCfg {
++    pub offset: u32,
++    pub val: u32,
++    pub pwr_mode: u32,
++    pub trsv: bool,
++}
++
++#[repr(C)]
++#[derive(Clone, Copy)]
++pub struct SamsungUfsPhyIsol {
++    pub offset: u32,
++    pub mask: u32,
++    pub en: u32,
++}
++
++#[repr(C)]
++pub struct SamsungUfsPhy {
++    _private: [u8; 0],
++}
++
++pub type SamsungUfsPhyWaitForCdr =
++    unsafe extern "C" fn(phy: *mut SamsungUfsPhy) -> c_int;
++
++#[repr(C)]
++pub struct SamsungUfsPhyDrvData {
++    pub cfgs: *const *const SamsungUfsPhyCfg,
++    pub isol: SamsungUfsPhyIsol,
++    pub clk_list: *const *const c_char,
++    pub num_clks: u32,
++    pub cdr_lock_status_offset: u32,
++    pub wait_for_cdr: SamsungUfsPhyWaitForCdr,
++}
++
++#[repr(transparent)]
++struct SyncPtr<T>(*const T);
++
++unsafe impl<T> Sync for SyncPtr<T> {}
++
++unsafe impl Sync for SamsungUfsPhyDrvData {}
++
++unsafe extern "C" {
++    fn samsung_ufs_phy_wait_for_lock_acq(phy: *mut SamsungUfsPhy) -> c_int;
++}
++
++const fn comn_reg_cfg(offset: u32, val: u32, pwr_mode: u32) -> SamsungUfsPhyCfg {
++    SamsungUfsPhyCfg {
++        offset,
++        val,
++        pwr_mode,
++        trsv: false,
++    }
++}
++
++const fn trsv_reg_cfg(offset: u32, val: u32, pwr_mode: u32) -> SamsungUfsPhyCfg {
++    SamsungUfsPhyCfg {
++        offset,
++        val,
++        pwr_mode,
++        trsv: true,
++    }
++}
++
++const END_UFS_PHY_CFG: SamsungUfsPhyCfg = SamsungUfsPhyCfg {
++    offset: 0xffff,
++    val: 0,
++    pwr_mode: 0,
++    trsv: false,
++};
++
++static FSD_PRE_INIT_CFG: [SamsungUfsPhyCfg; 15] = [
++    comn_reg_cfg(0x00f, 0xfa, PWR_MODE_ANY),
++    comn_reg_cfg(0x010, 0x82, PWR_MODE_ANY),
++    comn_reg_cfg(0x011, 0x1e, PWR_MODE_ANY),
++    comn_reg_cfg(0x017, 0x94, PWR_MODE_ANY),
++    trsv_reg_cfg(0x035, 0x58, PWR_MODE_ANY),
++    trsv_reg_cfg(0x036, 0x32, PWR_MODE_ANY),
++    trsv_reg_cfg(0x037, 0x40, PWR_MODE_ANY),
++    trsv_reg_cfg(0x03b, 0x83, PWR_MODE_ANY),
++    trsv_reg_cfg(0x042, 0x88, PWR_MODE_ANY),
++    trsv_reg_cfg(0x043, 0xa6, PWR_MODE_ANY),
++    trsv_reg_cfg(0x048, 0x74, PWR_MODE_ANY),
++    trsv_reg_cfg(0x04c, 0x5b, PWR_MODE_ANY),
++    trsv_reg_cfg(0x04d, 0x83, PWR_MODE_ANY),
++    trsv_reg_cfg(0x05c, 0x14, PWR_MODE_ANY),
++    END_UFS_PHY_CFG,
++];
++
++static FSD_PRE_PWR_HS_CFG: [SamsungUfsPhyCfg; 1] = [END_UFS_PHY_CFG];
++
++static FSD_POST_PWR_HS_CFG: [SamsungUfsPhyCfg; 1] = [END_UFS_PHY_CFG];
++
++static FSD_UFS_PHY_CFGS: [SyncPtr<SamsungUfsPhyCfg>; CFG_TAG_MAX] = [
++    SyncPtr(&FSD_PRE_INIT_CFG as *const _ as *const SamsungUfsPhyCfg),
++    SyncPtr(&FSD_PRE_PWR_HS_CFG as *const _ as *const SamsungUfsPhyCfg),
++    SyncPtr(&FSD_POST_PWR_HS_CFG as *const _ as *const SamsungUfsPhyCfg),
++];
++
++static FSD_UFS_PHY_CLKS: [SyncPtr<c_char>; 1] = [SyncPtr(c"ref_clk".as_ptr())];
++
++#[allow(non_upper_case_globals)]
++#[no_mangle]
++pub static fsd_ufs_phy: SamsungUfsPhyDrvData = SamsungUfsPhyDrvData {
++    cfgs: &FSD_UFS_PHY_CFGS as *const _ as *const *const SamsungUfsPhyCfg,
++    isol: SamsungUfsPhyIsol {
++        offset: FSD_EMBEDDED_COMBO_PHY_CTRL,
++        mask: FSD_EMBEDDED_COMBO_PHY_CTRL_MASK,
++        en: FSD_EMBEDDED_COMBO_PHY_CTRL_EN,
++    },
++    clk_list: &FSD_UFS_PHY_CLKS as *const _ as *const *const c_char,
++    num_clks: 1,
++    cdr_lock_status_offset: FSD_EMBEDDED_COMBO_PHY_CDR_LOCK_STATUS,
++    wait_for_cdr: samsung_ufs_phy_wait_for_lock_acq,
++};
+--- a/crypto/asymmetric_keys/Makefile	2026-12-07 00:58:02.078429368 +0000
++++ b/crypto/asymmetric_keys/Makefile	2026-12-07 00:58:02.080429365 +0000
+@@ -25,7 +25,7 @@
+ obj-$(CONFIG_FIPS_SIGNATURE_SELFTEST) += x509_selftest.o
+ x509_selftest-y += selftest.o
+ x509_selftest-$(CONFIG_FIPS_SIGNATURE_SELFTEST_RSA) += selftest_rsa.o
+-x509_selftest-$(CONFIG_FIPS_SIGNATURE_SELFTEST_ECDSA) += selftest_ecdsa.o
++x509_selftest-$(CONFIG_FIPS_SIGNATURE_SELFTEST_ECDSA) += selftest_ecdsa_rust.o
+ 
+ $(obj)/x509_cert_parser.o: \
+ 	$(obj)/x509.asn1.h \
+--- /dev/null
++++ b/crypto/asymmetric_keys/selftest_ecdsa_rust.rs
+@@ -0,0 +1,42 @@
++use core::ffi::c_char;
++
++unsafe extern "C" {
++    fn fips_signature_selftest(
++        alg: *const c_char,
++        key: *const u8,
++        key_len: usize,
++        data: *const u8,
++        data_len: usize,
++        sig: *const u8,
++        sig_len: usize,
++    );
++}
++
++macro_rules! initconst_bytes {
++    ($name:ident, $bytes:literal) => {
++        #[link_section = ".init.rodata"]
++        static $name: [u8; $bytes.len()] = *$bytes;
++    };
++}
++
++initconst_bytes!(CERTS_SELFTEST_ECDSA_KEYS, b"\x30\x82\x01\xd4\x30\x82\x01\x7b\xa0\x03\x02\x01\x02\x02\x14\x2e\xea\x64\x8d\x7f\x17\xe6\x2e\x9e\x58\x69\xc8\x87\xc6\x8e\x1b\xd0\xf8\x6f\xde\x30\x0a\x06\x08\x2a\x86\x48\xce\x3d\x04\x03\x02\x30\x3a\x31\x38\x30\x36\x06\x03\x55\x04\x03\x0c\x2f\x43\x65\x72\x74\x69\x66\x69\x63\x61\x74\x65\x20\x76\x65\x72\x69\x66\x69\x63\x61\x74\x69\x6f\x6e\x20\x45\x43\x44\x53\x41\x20\x73\x65\x6c\x66\x2d\x74\x65\x73\x74\x69\x6e\x67\x20\x6b\x65\x79\x30\x20\x17\x0d\x32\x34\x30\x34\x31\x33\x32\x32\x31\x36\x32\x36\x5a\x18\x0f\x32\x31\x32\x34\x30\x33\x32\x30\x32\x32\x31\x36\x32\x36\x5a\x30\x3a\x31\x38\x30\x36\x06\x03\x55\x04\x03\x0c\x2f\x43\x65\x72\x74\x69\x66\x69\x63\x61\x74\x65\x20\x76\x65\x72\x69\x66\x69\x63\x61\x74\x69\x6f\x6e\x20\x45\x43\x44\x53\x41\x20\x73\x65\x6c\x66\x2d\x74\x65\x73\x74\x69\x6e\x67\x20\x6b\x65\x79\x30\x59\x30\x13\x06\x07\x2a\x86\x48\xce\x3d\x02\x01\x06\x08\x2a\x86\x48\xce\x3d\x03\x01\x07\x03\x42\x00\x04\x07\xe5\x6b\x51\xaf\xfc\x19\x41\x2c\x88\x92\x6b\x77\x57\x71\x03\x9e\xe2\xfe\x6e\x6a\x71\x4e\xc7\x29\x9f\x90\xe1\x77\x18\x9f\xc2\xe7\x0a\x82\xd0\x8a\xe1\x81\xa9\x71\x7c\x5a\x73\xfb\x25\xb9\x5b\x1e\x24\x8c\x73\x9f\xf8\x38\xf8\x48\xb4\xad\x16\x19\xc0\x22\xc6\xa3\x5d\x30\x5b\x30\x1d\x06\x03\x55\x1d\x0e\x04\x16\x04\x14\x29\x00\xbc\xea\x1d\xeb\x7b\xc8\x47\x9a\x84\xa2\x3d\x75\x8e\xfd\xfd\xd2\xb2\xd3\x30\x1f\x06\x03\x55\x1d\x23\x04\x18\x30\x16\x80\x14\x29\x00\xbc\xea\x1d\xeb\x7b\xc8\x47\x9a\x84\xa2\x3d\x75\x8e\xfd\xfd\xd2\xb2\xd3\x30\x0c\x06\x03\x55\x1d\x13\x01\x01\xff\x04\x02\x30\x00\x30\x0b\x06\x03\x55\x1d\x0f\x04\x04\x03\x02\x07\x80\x30\x0a\x06\x08\x2a\x86\x48\xce\x3d\x04\x03\x02\x03\x47\x00\x30\x44\x02\x20\x1a\xd7\xac\x07\xc8\x97\x38\xf4\x89\x43\x7e\xc7\x66\x6e\xa5\x00\x7c\x12\x1d\xb4\x09\x76\x0c\x99\x6b\x8c\x26\x5d\xe9\x70\x5c\xb4\x02\x20\x73\xb7\xc7\x7a\x5a\xdb\x67\x0a\x96\x42\x19\xcf\x4f\x67\x4f\x35\x6a\xee\x29\x25\xf2\x4f\xc8\x10\x14\x9d\x79\x69\x1c\x7a\xd7\x5d");
++
++initconst_bytes!(CERTS_SELFTEST_ECDSA_DATA, b"\x54\x68\x69\x73\x20\x69\x73\x20\x73\x6f\x6d\x65\x20\x74\x65\x73\x74\x20\x64\x61\x74\x61\x20\x75\x73\x65\x64\x20\x66\x6f\x72\x20\x73\x65\x6c\x66\x2d\x74\x65\x73\x74\x69\x6e\x67\x20\x63\x65\x72\x74\x69\x66\x69\x63\x61\x74\x65\x20\x76\x65\x72\x69\x66\x69\x63\x61\x74\x69\x6f\x6e\x2e\x0a");
++
++initconst_bytes!(CERTS_SELFTEST_ECDSA_SIG, b"\x30\x81\xf4\x06\x09\x2a\x86\x48\x86\xf7\x0d\x01\x07\x02\xa0\x81\xe6\x30\x81\xe3\x02\x01\x01\x31\x0f\x30\x0d\x06\x09\x60\x86\x48\x01\x65\x03\x04\x02\x01\x05\x00\x30\x0b\x06\x09\x2a\x86\x48\x86\xf7\x0d\x01\x07\x01\x31\x81\xbf\x30\x81\xbc\x02\x01\x01\x30\x52\x30\x3a\x31\x38\x30\x36\x06\x03\x55\x04\x03\x0c\x2f\x43\x65\x72\x74\x69\x66\x69\x63\x61\x74\x65\x20\x76\x65\x72\x69\x66\x69\x63\x61\x74\x69\x6f\x6e\x20\x45\x43\x44\x53\x41\x20\x73\x65\x6c\x66\x2d\x74\x65\x73\x74\x69\x6e\x67\x20\x6b\x65\x79\x02\x14\x2e\xea\x64\x8d\x7f\x17\xe6\x2e\x9e\x58\x69\xc8\x87\xc6\x8e\x1b\xd0\xf8\x6f\xde\x30\x0d\x06\x09\x60\x86\x48\x01\x65\x03\x04\x02\x01\x05\x00\x30\x0a\x06\x08\x2a\x86\x48\xce\x3d\x04\x03\x02\x04\x48\x30\x46\x02\x21\x00\x86\xd1\xf4\x06\xb6\x49\x79\xf9\x09\x5f\x35\x1a\x94\x7e\x0e\x1a\x12\x4d\xd9\xe6\x2a\x2d\xcf\x2d\x0a\xee\x88\x76\xe0\x35\xf3\xeb\x02\x21\x00\xdf\x11\x8a\xab\x31\xf6\x3c\x1f\x32\x43\x94\xe2\xb8\x35\xc9\xf3\x12\x4e\x9b\x31\x08\x10\x5d\x8d\xe2\x43\x0a\x5f\xf5\xfd\xa2\xf1");
++
++#[no_mangle]
++#[link_section = ".init.text"]
++pub unsafe extern "C" fn fips_signature_selftest_ecdsa() {
++    unsafe {
++        fips_signature_selftest(
++            c"ECDSA".as_ptr(),
++            CERTS_SELFTEST_ECDSA_KEYS.as_ptr(),
++            CERTS_SELFTEST_ECDSA_KEYS.len(),
++            CERTS_SELFTEST_ECDSA_DATA.as_ptr(),
++            CERTS_SELFTEST_ECDSA_DATA.len(),
++            CERTS_SELFTEST_ECDSA_SIG.as_ptr(),
++            CERTS_SELFTEST_ECDSA_SIG.len(),
++        );
++    }
++}
