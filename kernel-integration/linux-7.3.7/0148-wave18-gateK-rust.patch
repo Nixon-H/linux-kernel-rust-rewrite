@@ -1,0 +1,570 @@
+--- a/arch/loongarch/kernel/Makefile	2026-12-07 03:11:52.242297074 +0000
++++ b/arch/loongarch/kernel/Makefile	2026-12-07 03:11:52.243297074 +0000
+@@ -9,7 +9,7 @@
+ 
+ obj-y		+= head.o cpu-probe.o cacheinfo.o env.o setup.o entry.o genex.o \
+ 		   traps.o irq.o idle.o process.o dma.o mem.o reset.o switch.o \
+-		   elf.o syscall.o signal.o time.o topology_rust.o inst.o ptrace.o vdso.o \
++		   elf_rust.o syscall.o signal.o time.o topology_rust.o inst.o ptrace.o vdso.o \
+ 		   alternative.o kdebugfs.o unwind.o
+ 
+ obj-$(CONFIG_ACPI)		+= acpi.o
+--- /dev/null
++++ b/arch/loongarch/kernel/elf_rust.rs
+@@ -0,0 +1,24 @@
++use core::ffi::{c_int, c_void};
++
++use kernel::bindings;
++
++#[no_mangle]
++pub unsafe extern "C" fn arch_elf_pt_proc(
++    _ehdr: *mut c_void,
++    _phdr: *mut c_void,
++    _elf: *mut bindings::file,
++    _is_interp: bool,
++    _state: *mut bindings::arch_elf_state,
++) -> c_int {
++    0
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn arch_check_elf(
++    _ehdr: *mut c_void,
++    _has_interpreter: bool,
++    _interp_ehdr: *mut c_void,
++    _state: *mut bindings::arch_elf_state,
++) -> c_int {
++    0
++}
+--- a/arch/loongarch/kernel/Makefile	2026-12-07 03:11:52.259297068 +0000
++++ b/arch/loongarch/kernel/Makefile	2026-12-07 03:11:52.260297067 +0000
+@@ -9,7 +9,7 @@
+ 
+ obj-y		+= head.o cpu-probe.o cacheinfo.o env.o setup.o entry.o genex.o \
+ 		   traps.o irq.o idle.o process.o dma.o mem.o reset.o switch.o \
+-		   elf_rust.o syscall.o signal.o time.o topology.o inst.o ptrace.o vdso.o \
++		   elf_rust.o syscall.o signal.o time.o topology_rust.o inst.o ptrace.o vdso.o \
+ 		   alternative.o kdebugfs.o unwind.o
+ 
+ obj-$(CONFIG_ACPI)		+= acpi.o
+--- /dev/null
++++ b/arch/loongarch/kernel/topology_rust.rs
+@@ -0,0 +1,13 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use core::ffi::c_int;
++
++unsafe extern "C" {
++    fn io_master(cpu: c_int) -> bool;
++}
++
++#[cfg(CONFIG_HOTPLUG_CPU)]
++#[no_mangle]
++pub unsafe extern "C" fn arch_cpu_is_hotpluggable(cpu: c_int) -> bool {
++    unsafe { !io_master(cpu) }
++}
+--- a/arch/loongarch/mm/Makefile	2026-12-07 03:11:52.276297061 +0000
++++ b/arch/loongarch/mm/Makefile	2026-12-07 03:11:52.277297061 +0000
+@@ -4,7 +4,7 @@
+ #
+ 
+ obj-y				+= init.o cache.o tlb.o tlbex.o extable.o \
+-				   fault.o ioremap.o maccess.o mmap.o pgtable.o \
++				   fault.o ioremap.o maccess_rust.o mmap.o pgtable.o \
+ 				   page.o pageattr.o
+ 
+ obj-$(CONFIG_HIGHMEM)		+= highmem.o
+--- /dev/null
++++ b/arch/loongarch/mm/maccess_rust.rs
+@@ -0,0 +1,9 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++#[no_mangle]
++pub unsafe extern "C" fn copy_from_kernel_nofault_allowed(
++    unsafe_src: *const core::ffi::c_void,
++    _size: usize,
++) -> bool {
++    ((unsafe_src as usize) >> (usize::BITS as usize - 1)) != 0
++}
+--- a/arch/loongarch/lib/Makefile	2026-12-07 03:11:52.292297055 +0000
++++ b/arch/loongarch/lib/Makefile	2026-12-07 03:11:52.294297054 +0000
+@@ -5,7 +5,7 @@
+ 
+ lib-y	+= delay.o clear_user.o copy_user.o dump_tlb.o unaligned.o
+ 
+-lib-$(CONFIG_32BIT) += bswapsi.o bswapdi_rust.o
++lib-$(CONFIG_32BIT) += bswapsi_rust.o bswapdi_rust.o
+ lib-$(CONFIG_64BIT) += memset.o memcpy.o memmove.o csum.o
+ 
+ obj-$(CONFIG_ARCH_SUPPORTS_INT128) += tishift.o
+--- /dev/null
++++ b/arch/loongarch/lib/bswapsi_rust.rs
+@@ -0,0 +1,6 @@
++#[no_mangle]
++pub unsafe extern "C" fn __bswapsi2(u: u32) -> u32 {
++    u.swap_bytes()
++}
++
++kernel::export_c_symbol!(__bswapsi2);
+--- a/arch/loongarch/lib/Makefile	2026-12-07 03:11:52.309297048 +0000
++++ b/arch/loongarch/lib/Makefile	2026-12-07 03:11:52.310297048 +0000
+@@ -5,7 +5,7 @@
+ 
+ lib-y	+= delay.o clear_user.o copy_user.o dump_tlb.o unaligned.o
+ 
+-lib-$(CONFIG_32BIT) += bswapsi_rust.o bswapdi.o
++lib-$(CONFIG_32BIT) += bswapsi_rust.o bswapdi_rust.o
+ lib-$(CONFIG_64BIT) += memset.o memcpy.o memmove.o csum.o
+ 
+ obj-$(CONFIG_ARCH_SUPPORTS_INT128) += tishift.o
+--- /dev/null
++++ b/arch/loongarch/lib/bswapdi_rust.rs
+@@ -0,0 +1,8 @@
++// SPDX-License-Identifier: GPL-2.0
++
++#[no_mangle]
++pub unsafe extern "C" fn __bswapdi2(u: u64) -> u64 {
++    u.swap_bytes()
++}
++
++kernel::export_c_symbol!(__bswapdi2);
+--- a/arch/csky/kernel/Makefile	2026-12-07 03:11:52.325297042 +0000
++++ b/arch/csky/kernel/Makefile	2026-12-07 03:11:52.327297041 +0000
+@@ -1,7 +1,7 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+ always-$(KBUILD_BUILTIN) := vmlinux.lds
+ 
+-obj-y += head.o entry.o atomic.o signal.o traps.o irq.o time.o vdso.o vdso/
++obj-y += head.o entry.o atomic.o signal.o traps.o irq.o time_rust.o vdso.o vdso/
+ obj-y += power.o syscall.o syscall_table.o setup.o
+ obj-y += process.o cpu-probe.o ptrace.o stacktrace.o
+ obj-y += probes/
+--- /dev/null
++++ b/arch/csky/kernel/time_rust.rs
+@@ -0,0 +1,16 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use kernel::bindings::device_node;
++
++unsafe extern "C" {
++    fn of_clk_init(root: *mut device_node);
++    fn timer_probe();
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn time_init() {
++    unsafe {
++        of_clk_init(core::ptr::null_mut());
++        timer_probe();
++    }
++}
+--- a/arch/csky/abiv1/Makefile	2026-12-07 03:11:52.342297036 +0000
++++ b/arch/csky/abiv1/Makefile	2026-12-07 03:11:52.343297035 +0000
+@@ -1,6 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+ obj-$(CONFIG_CPU_NEED_SOFTALIGN)	+= alignment.o
+ obj-y					+= bswapdi_rust.o
+-obj-y					+= bswapsi.o
++obj-y					+= bswapsi_rust.o
+ obj-y					+= cacheflush.o
+ obj-y					+= mmap.o
+--- /dev/null
++++ b/arch/csky/abiv1/bswapsi_rust.rs
+@@ -0,0 +1,8 @@
++// SPDX-License-Identifier: GPL-2.0
++
++#[no_mangle]
++pub unsafe extern "C" fn __bswapsi2(u: u32) -> u32 {
++    u.swap_bytes()
++}
++
++kernel::export_c_symbol!(__bswapsi2);
+--- a/arch/csky/abiv1/Makefile	2026-12-07 03:11:52.359297029 +0000
++++ b/arch/csky/abiv1/Makefile	2026-12-07 03:11:52.360297029 +0000
+@@ -1,6 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+ obj-$(CONFIG_CPU_NEED_SOFTALIGN)	+= alignment.o
+-obj-y					+= bswapdi.o
++obj-y					+= bswapdi_rust.o
+ obj-y					+= bswapsi_rust.o
+ obj-y					+= cacheflush.o
+ obj-y					+= mmap.o
+--- /dev/null
++++ b/arch/csky/abiv1/bswapdi_rust.rs
+@@ -0,0 +1,8 @@
++// SPDX-License-Identifier: GPL-2.0
++
++#[no_mangle]
++pub unsafe extern "C" fn __bswapdi2(u: u64) -> u64 {
++    u.swap_bytes()
++}
++
++kernel::export_c_symbol!(__bswapdi2);
+--- a/arch/microblaze/lib/Makefile	2026-12-07 03:11:52.376297023 +0000
++++ b/arch/microblaze/lib/Makefile	2026-12-07 03:11:52.377297022 +0000
+@@ -20,5 +20,5 @@
+ lib-y += uaccess_old.o
+ 
+ # libgcc-style stuff needed in the kernel
+-obj-y += ashldi3.o ashrdi3.o cmpdi2.o divsi3.o lshrdi3.o modsi3.o
++obj-y += ashldi3.o ashrdi3.o cmpdi2_rust.o divsi3.o lshrdi3.o modsi3.o
+ obj-y += muldi3.o mulsi3.o ucmpdi2.o udivsi3.o umodsi3.o
+--- /dev/null
++++ b/arch/microblaze/lib/cmpdi2_rust.rs
+@@ -0,0 +1,23 @@
++// SPDX-License-Identifier: GPL-2.0
++
++#[no_mangle]
++pub unsafe extern "C" fn __cmpdi2(a: i64, b: i64) -> i32 {
++    let au_high = (a >> 32) as i32;
++    let au_low = a as u32;
++    let bu_high = (b >> 32) as i32;
++    let bu_low = b as u32;
++
++    if au_high < bu_high {
++        0
++    } else if au_high > bu_high {
++        2
++    } else if au_low < bu_low {
++        0
++    } else if au_low > bu_low {
++        2
++    } else {
++        1
++    }
++}
++
++kernel::export_c_symbol!(__cmpdi2);
+--- a/arch/arm/mach-tegra/Makefile	2026-12-07 03:11:52.393297016 +0000
++++ b/arch/arm/mach-tegra/Makefile	2026-12-07 03:11:52.394297016 +0000
+@@ -9,9 +9,9 @@
+ obj-y					+= sleep-tegra20.o
+ obj-y					+= sleep-tegra30.o
+ obj-$(CONFIG_ARCH_TEGRA_2x_SOC)		+= pm-tegra20.o
+-obj-$(CONFIG_ARCH_TEGRA_3x_SOC)		+= pm-tegra30.o
++obj-$(CONFIG_ARCH_TEGRA_3x_SOC)		+= pm-tegra30_rust.o
+ obj-$(CONFIG_SMP)			+= platsmp.o
+ obj-$(CONFIG_HOTPLUG_CPU)               += hotplug.o
+ 
+-obj-$(CONFIG_ARCH_TEGRA_114_SOC)	+= pm-tegra30.o
+-obj-$(CONFIG_ARCH_TEGRA_124_SOC)	+= pm-tegra30.o
++obj-$(CONFIG_ARCH_TEGRA_114_SOC)	+= pm-tegra30_rust.o
++obj-$(CONFIG_ARCH_TEGRA_124_SOC)	+= pm-tegra30_rust.o
+--- /dev/null
++++ b/arch/arm/mach-tegra/pm-tegra30_rust.rs
+@@ -0,0 +1,34 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++use core::ffi::{c_ulong, c_void};
++
++#[repr(C)]
++struct TegraLp1Iram {
++    start_addr: *mut c_void,
++    end_addr: *mut c_void,
++}
++
++unsafe extern "C" {
++    static mut tegra30_iram_start: u32;
++    static mut tegra30_iram_end: u32;
++    fn tegra30_sleep_core_finish(arg: c_ulong);
++    static mut tegra_lp1_iram: TegraLp1Iram;
++    static mut tegra_sleep_core_finish: unsafe extern "C" fn(c_ulong);
++}
++
++#[cfg(CONFIG_PM_SLEEP)]
++#[no_mangle]
++pub unsafe extern "C" fn tegra30_lp1_iram_hook() {
++    unsafe {
++        tegra_lp1_iram.start_addr = &tegra30_iram_start as *const u32 as *mut c_void;
++        tegra_lp1_iram.end_addr = &tegra30_iram_end as *const u32 as *mut c_void;
++    }
++}
++
++#[cfg(CONFIG_PM_SLEEP)]
++#[no_mangle]
++pub unsafe extern "C" fn tegra30_sleep_core_init() {
++    unsafe {
++        tegra_sleep_core_finish = tegra30_sleep_core_finish;
++    }
++}
+--- a/arch/arm/kernel/Makefile	2026-12-07 03:11:52.410297010 +0000
++++ b/arch/arm/kernel/Makefile	2026-12-07 03:11:52.411297009 +0000
+@@ -39,7 +39,7 @@
+ obj-y		+= entry-armv.o
+ endif
+ 
+-obj-$(CONFIG_MMU)		+= bugs.o
++obj-$(CONFIG_MMU)		+= bugs_rust.o
+ obj-$(CONFIG_OF)		+= cacheinfo.o
+ obj-$(CONFIG_CPU_IDLE)		+= cpuidle.o
+ obj-$(CONFIG_ISA_DMA_API)	+= dma.o
+--- /dev/null
++++ b/arch/arm/kernel/bugs_rust.rs
+@@ -0,0 +1,30 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use kernel::prelude::*;
++
++unsafe extern "C" {
++    fn check_writebuffer_bugs();
++}
++
++#[cfg(CONFIG_MULTI_CPU)]
++unsafe extern "C" {
++    static mut cpu_check_bugs: Option<unsafe extern "C" fn()>;
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn check_other_bugs() {
++    #[cfg(CONFIG_MULTI_CPU)]
++    unsafe {
++        if let Some(cpu_check_bugs) = cpu_check_bugs {
++            cpu_check_bugs();
++        }
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn arch_cpu_finalize_init() {
++    unsafe {
++        check_writebuffer_bugs();
++        check_other_bugs();
++    }
++}
+--- a/arch/arm/kernel/Makefile	2026-12-07 03:11:52.426297004 +0000
++++ b/arch/arm/kernel/Makefile	2026-12-07 03:11:52.428297003 +0000
+@@ -61,7 +61,7 @@
+ obj-$(CONFIG_FUNCTION_GRAPH_TRACER)	+= ftrace.o insn.o patch.o
+ obj-$(CONFIG_JUMP_LABEL)	+= jump_label.o insn.o patch.o
+ obj-$(CONFIG_KEXEC_CORE)	+= machine_kexec.o relocate_kernel.o
+-obj-$(CONFIG_VMCORE_INFO)	+= vmcore_info.o
++obj-$(CONFIG_VMCORE_INFO)	+= vmcore_info_rust.o
+ # Main staffs in KPROBES are in arch/arm/probes/ .
+ obj-$(CONFIG_KPROBES)		+= patch.o insn.o
+ obj-$(CONFIG_OABI_COMPAT)	+= sys_oabi-compat.o
+--- /dev/null
++++ b/arch/arm/kernel/vmcore_info_rust.rs
+@@ -0,0 +1,11 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++use kernel::bindings;
++
++#[no_mangle]
++pub unsafe extern "C" fn arch_crash_save_vmcoreinfo() {
++    #[cfg(CONFIG_ARM_LPAE)]
++    unsafe {
++        bindings::vmcoreinfo_append_str(c"CONFIG_ARM_LPAE=%d\n".as_ptr(), 1);
++    }
++}
+--- a/arch/arm64/kernel/vdso/Makefile	2026-12-07 03:11:52.443296997 +0000
++++ b/arch/arm64/kernel/vdso/Makefile	2026-12-07 03:11:52.444296997 +0000
+@@ -9,7 +9,7 @@
+ # Include the generic Makefile to check the built vdso.
+ include $(srctree)/lib/vdso/Makefile.include
+ 
+-obj-vdso := vgettimeofday.o note.o sigreturn.o vgetrandom.o vgetrandom-chacha.o
++obj-vdso := vgettimeofday.o note.o sigreturn.o vgetrandom_rust.o vgetrandom-chacha.o
+ 
+ # Build rules
+ targets := $(obj-vdso) vdso.so vdso.so.dbg
+--- /dev/null
++++ b/arch/arm64/kernel/vdso/vgetrandom_rust.rs
+@@ -0,0 +1,37 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use core::ffi::c_void;
++
++type ssize_t = isize;
++
++unsafe extern "C" {
++    fn __cvdso_getrandom(
++        buffer: *mut c_void,
++        len: usize,
++        flags: u32,
++        opaque_state: *mut c_void,
++        opaque_len: usize,
++    ) -> ssize_t;
++    fn getrandom_syscall(buffer: *mut c_void, len: usize, flags: u32) -> ssize_t;
++    fn alternative_has_cap_likely(cap: u32) -> bool;
++}
++
++const ARM64_HAS_FPSIMD: u32 = 4;
++
++#[no_mangle]
++pub unsafe extern "C" fn __kernel_getrandom(
++    buffer: *mut c_void,
++    len: usize,
++    flags: u32,
++    opaque_state: *mut c_void,
++    opaque_len: usize,
++) -> ssize_t {
++    if unsafe { alternative_has_cap_likely(ARM64_HAS_FPSIMD) } {
++        return unsafe { __cvdso_getrandom(buffer, len, flags, opaque_state, opaque_len) };
++    }
++
++    if opaque_len == usize::MAX && buffer.is_null() && len == 0 && flags == 0 {
++        return -38; // -ENOSYS
++    }
++    unsafe { getrandom_syscall(buffer, len, flags) }
++}
+--- a/arch/alpha/kernel/Makefile	2026-12-07 03:11:52.460296990 +0000
++++ b/arch/alpha/kernel/Makefile	2026-12-07 03:11:52.461296990 +0000
+@@ -12,7 +12,7 @@
+ 	    systbls.o err_common.o io.o bugs.o termios.o \
+ 	    stacktrace.o
+ 
+-obj-$(CONFIG_VGA_HOSE)	+= console.o
++obj-$(CONFIG_VGA_HOSE)	+= console_rust.o
+ obj-$(CONFIG_SMP)	+= smp.o
+ obj-$(CONFIG_PCI)	+= pci.o pci_iommu.o pci-sysfs.o
+ obj-$(CONFIG_SRM_ENV)	+= srm_env.o
+--- /dev/null
++++ b/arch/alpha/kernel/console_rust.rs
+@@ -0,0 +1,147 @@
++// SPDX-License-Identifier: GPL-2.0
++
++#[cfg(CONFIG_VGA_HOSE)]
++use core::ffi::{c_char, c_int, c_uint, c_ulong, c_void};
++#[cfg(CONFIG_VGA_HOSE)]
++use kernel::bindings::*;
++
++#[cfg(CONFIG_VGA_HOSE)]
++const IORESOURCE_IO: c_ulong = 0x0000_0100;
++#[cfg(CONFIG_VGA_HOSE)]
++const MAX_NR_CONSOLES: c_int = 63;
++#[cfg(CONFIG_VGA_HOSE)]
++const PCI_CLASS_DISPLAY_VGA: c_uint = 0x0300;
++
++#[cfg(CONFIG_VGA_HOSE)]
++#[allow(non_upper_case_globals)]
++#[no_mangle]
++pub static mut pci_vga_hose: *mut pci_controller = core::ptr::null_mut();
++
++#[cfg(CONFIG_VGA_HOSE)]
++static mut ALPHA_VGA: resource = resource {
++    name: c"alpha-vga+".as_ptr().cast(),
++    flags: IORESOURCE_IO as _,
++    start: 0x3C0,
++    end: 0x3DF,
++    ..unsafe { core::mem::zeroed() }
++};
++
++#[cfg(CONFIG_VGA_HOSE)]
++unsafe extern "C" {
++    #[link_name = "hose_head"]
++    static mut HOSE_HEAD: *mut pci_controller;
++    #[link_name = "conswitchp"]
++    static mut CONSWITCHP: *mut consw;
++    #[link_name = "vga_con"]
++    static mut VGA_CON: consw;
++    #[link_name = "hwrpb"]
++    static mut HWRPB: *mut hwrpb_struct;
++
++    fn pci_get_class(class: c_uint, from: *mut pci_dev) -> *mut pci_dev;
++    fn request_resource(root: *mut resource, new: *mut resource) -> c_int;
++    fn console_lock();
++    fn console_unlock();
++    fn do_take_over_console(
++        csw: *const consw,
++        first: c_int,
++        last: c_int,
++        deflt: c_int,
++    ) -> c_int;
++    fn printk(fmt: *const c_char, ...) -> c_int;
++}
++
++#[cfg(CONFIG_VGA_HOSE)]
++type VgaHoseSelect = unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void;
++
++#[cfg(CONFIG_VGA_HOSE)]
++#[link_section = ".init.text"]
++unsafe extern "C" fn default_vga_hose_select(h1: *mut c_void, h2: *mut c_void) -> *mut c_void {
++    let h1 = h1.cast::<pci_controller>();
++    let h2 = h2.cast::<pci_controller>();
++
++    if unsafe { (*h2).index < (*h1).index } {
++        h2.cast()
++    } else {
++        h1.cast()
++    }
++}
++
++#[cfg(CONFIG_VGA_HOSE)]
++#[no_mangle]
++#[link_section = ".init.text"]
++pub unsafe extern "C" fn locate_and_init_vga(sel_func: Option<VgaHoseSelect>) {
++    let mut hose: *mut pci_controller = core::ptr::null_mut();
++    let mut dev: *mut pci_dev = core::ptr::null_mut();
++    let sel = sel_func.unwrap_or(default_vga_hose_select);
++
++    loop {
++        dev = unsafe { pci_get_class((PCI_CLASS_DISPLAY_VGA << 8) as c_uint, dev) };
++        if dev.is_null() {
++            break;
++        }
++
++        let sysdata = unsafe { (*dev).sysdata } as *mut c_void;
++        if hose.is_null() {
++            hose = sysdata.cast();
++        } else {
++            hose = unsafe { sel(hose.cast(), sysdata) }.cast();
++        }
++    }
++
++    if hose.is_null() {
++        return;
++    }
++
++    let conswitchp = unsafe { CONSWITCHP };
++    let vga_ptr = unsafe { core::ptr::addr_of_mut!(VGA_CON) };
++    let current_hose = unsafe { pci_vga_hose };
++    if (conswitchp as usize) == (vga_ptr as usize) && current_hose == hose {
++        return;
++    }
++
++    let io_space = unsafe { (*hose).io_space };
++    let io_start = unsafe { (*io_space).start };
++    let av = unsafe { core::ptr::addr_of_mut!(ALPHA_VGA) };
++    unsafe {
++        (*av).start = (*av).start.wrapping_add(io_start);
++        (*av).end = (*av).end.wrapping_add(io_start);
++        let _ = request_resource(io_space, av);
++    }
++
++    unsafe {
++        pci_vga_hose = hose;
++    }
++
++    unsafe {
++        console_lock();
++        let _ = do_take_over_console(vga_ptr as *const consw, 0, MAX_NR_CONSOLES - 1, 1);
++        console_unlock();
++    }
++}
++
++#[cfg(CONFIG_VGA_HOSE)]
++#[no_mangle]
++#[link_section = ".init.text"]
++pub unsafe extern "C" fn find_console_vga_hose() {
++    let hwrpb = unsafe { HWRPB };
++    let pu64 = (hwrpb as usize).wrapping_add(unsafe { (*hwrpb).ctbt_offset as usize }) as *mut u64;
++
++    if unsafe { *pu64.add(7) } == 3 {
++        let mut hose = unsafe { HOSE_HEAD };
++        let h = ((unsafe { *pu64.add(30) } >> 24) & 0xff) as c_int;
++
++        while !hose.is_null() {
++            if unsafe { (*hose).index } == h {
++                break;
++            }
++            hose = unsafe { (*hose).next };
++        }
++
++        if !hose.is_null() {
++            unsafe {
++                printk(c"Console graphics on hose %d\n".as_ptr(), h);
++                pci_vga_hose = hose;
++            }
++        }
++    }
++}
