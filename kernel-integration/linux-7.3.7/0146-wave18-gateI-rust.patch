@@ -1,0 +1,3605 @@
+--- a/drivers/acpi/Makefile	2026-12-07 01:51:46.694701351 +0000
++++ b/drivers/acpi/Makefile	2026-12-07 01:51:46.695701349 +0000
+@@ -89,7 +89,7 @@
+ obj-$(CONFIG_ACPI_PCI_SLOT)	+= pci_slot.o
+ obj-$(CONFIG_ACPI_PROCESSOR)	+= processor.o
+ obj-$(CONFIG_ACPI)		+= container.o
+-obj-$(CONFIG_ACPI_THERMAL_LIB)	+= thermal_lib.o
++obj-$(CONFIG_ACPI_THERMAL_LIB)	+= thermal_lib_rust.o
+ obj-$(CONFIG_ACPI_THERMAL)	+= thermal.o
+ obj-$(CONFIG_ACPI_PLATFORM_PROFILE) 	+= platform_profile.o
+ obj-$(CONFIG_ACPI_NFIT)		+= nfit/
+--- /dev/null
++++ b/drivers/acpi/thermal_lib_rust.rs
+@@ -0,0 +1,197 @@
++// SPDX-License-Identifier: GPL-2.0
++use core::ffi::{c_char, c_int, c_ulonglong};
++
++use kernel::bindings::{acpi_device, acpi_handle, acpi_object_list, acpi_status};
++
++const TEMP_MIN_DECIK: u64 = 2180;
++const TEMP_MAX_DECIK: u64 = 4480;
++const THERMAL_TEMP_INVALID: c_int = -274000;
++const EINVAL: c_int = 22;
++const ENODATA: c_int = 61;
++const KERN_DEBUG: &[u8] = b"\x017\0";
++
++unsafe extern "C" {
++    fn acpi_evaluate_integer(
++        handle: acpi_handle,
++        pathname: *mut c_char,
++        arguments: *mut acpi_object_list,
++        data: *mut u64,
++    ) -> acpi_status;
++
++    fn acpi_handle_printk(
++        level: *const c_char,
++        handle: acpi_handle,
++        fmt: *const c_char,
++        ...
++    );
++}
++
++fn deci_kelvin_to_millicelsius(temp_decik: c_int) -> c_int {
++    temp_decik.wrapping_mul(100).wrapping_sub(273150)
++}
++
++unsafe fn acpi_trip_temp(
++    adev: *mut acpi_device,
++    obj_name: *mut c_char,
++    ret_temp: *mut c_int,
++) -> c_int {
++    let mut temp: u64 = 0;
++    let handle = unsafe { (*adev).handle };
++    let status = unsafe {
++        acpi_evaluate_integer(handle, obj_name, core::ptr::null_mut(), &mut temp)
++    };
++
++    if status != 0 {
++        unsafe {
++            acpi_handle_printk(
++                KERN_DEBUG.as_ptr() as *const c_char,
++                handle,
++                c"%s evaluation failed\n".as_ptr(),
++                obj_name,
++            );
++        }
++        return -ENODATA;
++    }
++
++    if temp >= TEMP_MIN_DECIK && temp <= TEMP_MAX_DECIK {
++        unsafe {
++            *ret_temp = temp as c_int;
++        }
++    } else {
++        unsafe {
++            acpi_handle_printk(
++                KERN_DEBUG.as_ptr() as *const c_char,
++                handle,
++                c"%s result %llu out of range\n".as_ptr(),
++                obj_name,
++                temp as c_ulonglong,
++            );
++            *ret_temp = THERMAL_TEMP_INVALID;
++        }
++    }
++
++    0
++}
++
++/// Retrieves an ACPI active trip point temperature.
++#[no_mangle]
++pub unsafe extern "C" fn acpi_active_trip_temp(
++    adev: *mut acpi_device,
++    id: c_int,
++    ret_temp: *mut c_int,
++) -> c_int {
++    let mut obj_name = [
++        b'_' as c_char,
++        b'A' as c_char,
++        b'C' as c_char,
++        (b'0' as c_int).wrapping_add(id) as u8 as c_char,
++        0,
++    ];
++
++    if id < 0 || id > 9 {
++        return -EINVAL;
++    }
++
++    unsafe { acpi_trip_temp(adev, obj_name.as_mut_ptr(), ret_temp) }
++}
++kernel::export_c_symbol_gpl!(acpi_active_trip_temp);
++
++/// Retrieves an ACPI passive trip point temperature.
++#[no_mangle]
++pub unsafe extern "C" fn acpi_passive_trip_temp(
++    adev: *mut acpi_device,
++    ret_temp: *mut c_int,
++) -> c_int {
++    let mut obj_name = [b'_' as c_char, b'P' as c_char, b'S' as c_char, b'V' as c_char, 0];
++    unsafe { acpi_trip_temp(adev, obj_name.as_mut_ptr(), ret_temp) }
++}
++kernel::export_c_symbol_gpl!(acpi_passive_trip_temp);
++
++/// Retrieves an ACPI hot trip point temperature.
++#[no_mangle]
++pub unsafe extern "C" fn acpi_hot_trip_temp(
++    adev: *mut acpi_device,
++    ret_temp: *mut c_int,
++) -> c_int {
++    let mut obj_name = [b'_' as c_char, b'H' as c_char, b'O' as c_char, b'T' as c_char, 0];
++    unsafe { acpi_trip_temp(adev, obj_name.as_mut_ptr(), ret_temp) }
++}
++kernel::export_c_symbol_gpl!(acpi_hot_trip_temp);
++
++/// Retrieves an ACPI critical trip point temperature.
++#[no_mangle]
++pub unsafe extern "C" fn acpi_critical_trip_temp(
++    adev: *mut acpi_device,
++    ret_temp: *mut c_int,
++) -> c_int {
++    let mut obj_name = [b'_' as c_char, b'C' as c_char, b'R' as c_char, b'T' as c_char, 0];
++    unsafe { acpi_trip_temp(adev, obj_name.as_mut_ptr(), ret_temp) }
++}
++kernel::export_c_symbol_gpl!(acpi_critical_trip_temp);
++
++unsafe fn thermal_temp(error: c_int, temp_decik: c_int, ret_temp: *mut c_int) -> c_int {
++    if error != 0 {
++        return error;
++    }
++
++    if temp_decik == THERMAL_TEMP_INVALID {
++        unsafe {
++            *ret_temp = THERMAL_TEMP_INVALID;
++        }
++    } else {
++        unsafe {
++            *ret_temp = deci_kelvin_to_millicelsius(temp_decik);
++        }
++    }
++
++    0
++}
++
++/// Retrieve active trip point temperature.
++#[no_mangle]
++pub unsafe extern "C" fn thermal_acpi_active_trip_temp(
++    adev: *mut acpi_device,
++    id: c_int,
++    ret_temp: *mut c_int,
++) -> c_int {
++    let mut temp_decik: c_int = 0;
++    let ret = unsafe { acpi_active_trip_temp(adev, id, &mut temp_decik) };
++    unsafe { thermal_temp(ret, temp_decik, ret_temp) }
++}
++kernel::export_c_symbol_gpl!(thermal_acpi_active_trip_temp);
++
++/// Retrieve passive trip point temperature.
++#[no_mangle]
++pub unsafe extern "C" fn thermal_acpi_passive_trip_temp(
++    adev: *mut acpi_device,
++    ret_temp: *mut c_int,
++) -> c_int {
++    let mut temp_decik: c_int = 0;
++    let ret = unsafe { acpi_passive_trip_temp(adev, &mut temp_decik) };
++    unsafe { thermal_temp(ret, temp_decik, ret_temp) }
++}
++kernel::export_c_symbol_gpl!(thermal_acpi_passive_trip_temp);
++
++/// Retrieve hot trip point temperature.
++#[no_mangle]
++pub unsafe extern "C" fn thermal_acpi_hot_trip_temp(
++    adev: *mut acpi_device,
++    ret_temp: *mut c_int,
++) -> c_int {
++    let mut temp_decik: c_int = 0;
++    let ret = unsafe { acpi_hot_trip_temp(adev, &mut temp_decik) };
++    unsafe { thermal_temp(ret, temp_decik, ret_temp) }
++}
++kernel::export_c_symbol_gpl!(thermal_acpi_hot_trip_temp);
++
++/// Retrieve critical trip point temperature.
++#[no_mangle]
++pub unsafe extern "C" fn thermal_acpi_critical_trip_temp(
++    adev: *mut acpi_device,
++    ret_temp: *mut c_int,
++) -> c_int {
++    let mut temp_decik: c_int = 0;
++    let ret = unsafe { acpi_critical_trip_temp(adev, &mut temp_decik) };
++    unsafe { thermal_temp(ret, temp_decik, ret_temp) }
++}
++kernel::export_c_symbol_gpl!(thermal_acpi_critical_trip_temp);
+--- a/drivers/ata/pata_parport/Makefile	2026-12-07 01:51:46.710701315 +0000
++++ b/drivers/ata/pata_parport/Makefile	2026-12-07 01:51:46.711701312 +0000
+@@ -10,7 +10,7 @@
+ obj-$(CONFIG_PATA_PARPORT_EPAT)	+= epat.o
+ obj-$(CONFIG_PATA_PARPORT_EPIA)	+= epia.o
+ obj-$(CONFIG_PATA_PARPORT_FRPW)	+= frpw_rust.o
+-obj-$(CONFIG_PATA_PARPORT_FRIQ)	+= friq.o
++obj-$(CONFIG_PATA_PARPORT_FRIQ)	+= friq_rust.o
+ obj-$(CONFIG_PATA_PARPORT_FIT2)	+= fit2.o
+ obj-$(CONFIG_PATA_PARPORT_FIT3)	+= fit3.o
+ obj-$(CONFIG_PATA_PARPORT_ON20)	+= on20_rust.o
+--- /dev/null
++++ b/drivers/ata/pata_parport/friq_rust.rs
+@@ -0,0 +1,496 @@
++use core::ffi::{c_char, c_int, c_uint, c_ulong, c_void};
++use kernel::bindings;
++
++#[repr(C)]
++struct pi_adapter {
++    dev: bindings::device,
++    proto: *mut pi_protocol,
++    pardev: *mut c_void,
++    port: c_int,
++    mode: c_int,
++    delay: c_int,
++    unit: c_int,
++    saved_r0: c_int,
++    saved_r2: c_int,
++    private: c_int,
++}
++
++#[repr(C)]
++struct pi_protocol {
++    owner: *mut c_void,
++    name: *const c_char,
++    max_mode: c_int,
++    epp_first: c_int,
++    default_delay: c_int,
++    max_units: c_int,
++    write_regr: Option<unsafe extern "C" fn(*mut pi_adapter, c_int, c_int, c_int)>,
++    read_regr: Option<unsafe extern "C" fn(*mut pi_adapter, c_int, c_int) -> c_int>,
++    write_block: Option<unsafe extern "C" fn(*mut pi_adapter, *mut c_char, c_int)>,
++    read_block: Option<unsafe extern "C" fn(*mut pi_adapter, *mut c_char, c_int)>,
++    connect: Option<unsafe extern "C" fn(*mut pi_adapter)>,
++    disconnect: Option<unsafe extern "C" fn(*mut pi_adapter)>,
++    test_proto: Option<unsafe extern "C" fn(*mut pi_adapter) -> c_int>,
++    log_adapter: Option<unsafe extern "C" fn(*mut pi_adapter)>,
++    release_proto: Option<unsafe extern "C" fn(*mut pi_adapter)>,
++}
++
++unsafe extern "C" {
++    fn pata_parport_register_driver(pr: *mut pi_protocol) -> c_int;
++    fn pata_parport_unregister_driver(pr: *mut pi_protocol);
++    fn dev_printk(level: *const c_char, dev: *const bindings::device, fmt: *const c_char, ...) -> c_int;
++    fn __udelay(n: c_ulong);
++}
++
++#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++#[inline(always)]
++unsafe fn outb(value: u8, port: u16) {
++    unsafe {
++        core::arch::asm!("out dx, al", in("dx") port, in("al") value, options(nostack, preserves_flags));
++    }
++}
++
++#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++#[inline(always)]
++unsafe fn inb(port: u16) -> u8 {
++    unsafe {
++        let value: u8;
++        core::arch::asm!("in al, dx", out("al") value, in("dx") port, options(nostack, preserves_flags));
++        value
++    }
++}
++
++#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++#[inline(always)]
++unsafe fn outw(value: u16, port: u16) {
++    unsafe {
++        core::arch::asm!("out dx, ax", in("dx") port, in("ax") value, options(nostack, preserves_flags));
++    }
++}
++
++#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++#[inline(always)]
++unsafe fn inw(port: u16) -> u16 {
++    unsafe {
++        let value: u16;
++        core::arch::asm!("in ax, dx", out("ax") value, in("dx") port, options(nostack, preserves_flags));
++        value
++    }
++}
++
++#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++#[inline(always)]
++unsafe fn outl(value: u32, port: u16) {
++    unsafe {
++        core::arch::asm!("out dx, eax", in("dx") port, in("eax") value, options(nostack, preserves_flags));
++    }
++}
++
++#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++#[inline(always)]
++unsafe fn inl(port: u16) -> u32 {
++    unsafe {
++        let value: u32;
++        core::arch::asm!("in eax, dx", out("eax") value, in("dx") port, options(nostack, preserves_flags));
++        value
++    }
++}
++
++#[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
++compile_error!("friq port I/O helpers are only implemented for x86 targets");
++
++#[inline(always)]
++unsafe fn w0(pi: *mut pi_adapter, x: c_int) {
++    unsafe {
++        outb(x as u8, (*pi).port as u16);
++    }
++}
++
++#[inline(always)]
++unsafe fn w2(pi: *mut pi_adapter, x: c_int) {
++    unsafe {
++        outb(x as u8, ((*pi).port as u16).wrapping_add(2));
++    }
++}
++
++#[inline(always)]
++unsafe fn w4(pi: *mut pi_adapter, x: c_int) {
++    unsafe {
++        outb(x as u8, ((*pi).port as u16).wrapping_add(4));
++    }
++}
++
++#[inline(always)]
++unsafe fn w4w(pi: *mut pi_adapter, x: u16) {
++    unsafe {
++        outw(x, ((*pi).port as u16).wrapping_add(4));
++    }
++}
++
++#[inline(always)]
++unsafe fn w4l(pi: *mut pi_adapter, x: u32) {
++    unsafe {
++        outl(x, ((*pi).port as u16).wrapping_add(4));
++    }
++}
++
++#[inline(always)]
++unsafe fn r0(pi: *mut pi_adapter) -> c_int {
++    unsafe { inb((*pi).port as u16) as c_int }
++}
++
++#[inline(always)]
++unsafe fn r1(pi: *mut pi_adapter) -> c_int {
++    unsafe { inb(((*pi).port as u16).wrapping_add(1)) as c_int }
++}
++
++#[inline(always)]
++unsafe fn r2(pi: *mut pi_adapter) -> c_int {
++    unsafe { inb(((*pi).port as u16).wrapping_add(2)) as c_int }
++}
++
++#[inline(always)]
++unsafe fn r4(pi: *mut pi_adapter) -> c_int {
++    unsafe { inb(((*pi).port as u16).wrapping_add(4)) as c_int }
++}
++
++#[inline(always)]
++unsafe fn r4w(pi: *mut pi_adapter) -> u16 {
++    unsafe { inw(((*pi).port as u16).wrapping_add(4)) }
++}
++
++#[inline(always)]
++unsafe fn r4l(pi: *mut pi_adapter) -> u32 {
++    unsafe { inl(((*pi).port as u16).wrapping_add(4)) }
++}
++
++#[inline(always)]
++unsafe fn cmd(pi: *mut pi_adapter, x: c_int) {
++    unsafe {
++        w2(pi, 4);
++        w0(pi, 0xff);
++        w0(pi, 0xff);
++        w0(pi, 0x73);
++        w0(pi, 0x73);
++        w0(pi, 0xc9);
++        w0(pi, 0xc9);
++        w0(pi, 0x26);
++        w0(pi, 0x26);
++        w0(pi, x);
++        w0(pi, x);
++    }
++}
++
++#[inline(always)]
++fn j44(l: c_int, h: c_int) -> c_int {
++    ((l >> 4) & 0x0f) | (h & 0xf0)
++}
++
++static CONT_MAP: [c_int; 2] = [0x08, 0x10];
++
++unsafe extern "C" fn friq_read_regr(pi: *mut pi_adapter, cont: c_int, regr: c_int) -> c_int {
++    unsafe {
++        let r = regr + *CONT_MAP.get_unchecked(cont as usize);
++        cmd(pi, r);
++        w2(pi, 6);
++        let l = r1(pi);
++        w2(pi, 4);
++        let h = r1(pi);
++        w2(pi, 4);
++        j44(l, h)
++    }
++}
++
++unsafe extern "C" fn friq_write_regr(pi: *mut pi_adapter, cont: c_int, regr: c_int, val: c_int) {
++    unsafe {
++        let r = regr + *CONT_MAP.get_unchecked(cont as usize);
++        cmd(pi, r);
++        w0(pi, val);
++        w2(pi, 5);
++        w2(pi, 7);
++        w2(pi, 5);
++        w2(pi, 4);
++    }
++}
++
++unsafe fn friq_read_block_int(pi: *mut pi_adapter, buf: *mut c_char, count: c_int, regr: c_int) {
++    unsafe {
++        match (*pi).mode {
++            0 => {
++                cmd(pi, regr);
++                let mut k: c_int = 0;
++                while k < count {
++                    w2(pi, 6);
++                    let l = r1(pi);
++                    w2(pi, 4);
++                    let h = r1(pi);
++                    *buf.add(k as usize) = j44(l, h) as c_char;
++                    k += 1;
++                }
++                w2(pi, 4);
++            }
++            1 => {
++                let mut ph: c_int = 2;
++                cmd(pi, regr + 0xc0);
++                w0(pi, 0xff);
++                let mut k: c_int = 0;
++                while k < count {
++                    w2(pi, 0xa4 + ph);
++                    *buf.add(k as usize) = r0(pi) as c_char;
++                    ph = 2 - ph;
++                    k += 1;
++                }
++                w2(pi, 0xac);
++                w2(pi, 0xa4);
++                w2(pi, 4);
++            }
++            2 => {
++                cmd(pi, regr + 0x80);
++                let mut k: c_int = 0;
++                while k < count - 2 {
++                    *buf.add(k as usize) = r4(pi) as c_char;
++                    k += 1;
++                }
++                w2(pi, 0xac);
++                w2(pi, 0xa4);
++                *buf.offset(count as isize - 2) = r4(pi) as c_char;
++                *buf.offset(count as isize - 1) = r4(pi) as c_char;
++                w2(pi, 4);
++            }
++            3 => {
++                cmd(pi, regr + 0x80);
++                let mut k: c_int = 0;
++                while k < count / 2 - 1 {
++                    (buf as *mut u16).add(k as usize).write_unaligned(r4w(pi));
++                    k += 1;
++                }
++                w2(pi, 0xac);
++                w2(pi, 0xa4);
++                *buf.offset(count as isize - 2) = r4(pi) as c_char;
++                *buf.offset(count as isize - 1) = r4(pi) as c_char;
++                w2(pi, 4);
++            }
++            4 => {
++                cmd(pi, regr + 0x80);
++                let mut k: c_int = 0;
++                while k < count / 4 - 1 {
++                    (buf as *mut u32).add(k as usize).write_unaligned(r4l(pi));
++                    k += 1;
++                }
++                *buf.offset(count as isize - 4) = r4(pi) as c_char;
++                *buf.offset(count as isize - 3) = r4(pi) as c_char;
++                w2(pi, 0xac);
++                w2(pi, 0xa4);
++                *buf.offset(count as isize - 2) = r4(pi) as c_char;
++                *buf.offset(count as isize - 1) = r4(pi) as c_char;
++                w2(pi, 4);
++            }
++            _ => {}
++        }
++    }
++}
++
++unsafe extern "C" fn friq_read_block(pi: *mut pi_adapter, buf: *mut c_char, count: c_int) {
++    unsafe {
++        friq_read_block_int(pi, buf, count, 0x08);
++    }
++}
++
++unsafe extern "C" fn friq_write_block(pi: *mut pi_adapter, buf: *mut c_char, count: c_int) {
++    unsafe {
++        match (*pi).mode {
++            0 | 1 => {
++                cmd(pi, 8);
++                w2(pi, 5);
++                let mut k: c_int = 0;
++                while k < count {
++                    w0(pi, *buf.add(k as usize) as c_int);
++                    w2(pi, 7);
++                    w2(pi, 5);
++                    k += 1;
++                }
++                w2(pi, 4);
++            }
++            2 => {
++                cmd(pi, 0xc8);
++                w2(pi, 5);
++                let mut k: c_int = 0;
++                while k < count {
++                    w4(pi, *buf.add(k as usize) as c_int);
++                    k += 1;
++                }
++                w2(pi, 4);
++            }
++            3 => {
++                cmd(pi, 0xc8);
++                w2(pi, 5);
++                let mut k: c_int = 0;
++                while k < count / 2 {
++                    w4w(pi, (buf as *const u16).add(k as usize).read_unaligned());
++                    k += 1;
++                }
++                w2(pi, 4);
++            }
++            4 => {
++                cmd(pi, 0xc8);
++                w2(pi, 5);
++                let mut k: c_int = 0;
++                while k < count / 4 {
++                    w4l(pi, (buf as *const u32).add(k as usize).read_unaligned());
++                    k += 1;
++                }
++                w2(pi, 4);
++            }
++            _ => {}
++        }
++    }
++}
++
++unsafe extern "C" fn friq_connect(pi: *mut pi_adapter) {
++    unsafe {
++        (*pi).saved_r0 = r0(pi);
++        (*pi).saved_r2 = r2(pi);
++        w2(pi, 4);
++    }
++}
++
++unsafe extern "C" fn friq_disconnect(pi: *mut pi_adapter) {
++    unsafe {
++        cmd(pi, 0x20);
++        w0(pi, (*pi).saved_r0);
++        w2(pi, (*pi).saved_r2);
++    }
++}
++
++unsafe extern "C" fn friq_test_proto(pi: *mut pi_adapter) -> c_int {
++    unsafe {
++        let mut e: [c_int; 2] = [0, 0];
++        let mut scratch: [c_char; 512] = [0; 512];
++
++        (*pi).saved_r0 = r0(pi);
++        w0(pi, 0xff);
++        __udelay(20);
++        cmd(pi, 0x3d);
++        __udelay(500);
++        w0(pi, (*pi).saved_r0);
++
++        friq_connect(pi);
++        let mut j: c_int = 0;
++        while j < 2 {
++            friq_write_regr(pi, 0, 6, 0xa0 + j * 0x10);
++            let mut k: c_int = 0;
++            while k < 256 {
++                friq_write_regr(pi, 0, 2, k ^ 0xaa);
++                friq_write_regr(pi, 0, 3, k ^ 0x55);
++                if friq_read_regr(pi, 0, 2) != (k ^ 0xaa) {
++                    e[j as usize] += 1;
++                }
++                k += 1;
++            }
++            j += 1;
++        }
++        friq_disconnect(pi);
++
++        friq_connect(pi);
++        friq_read_block_int(pi, scratch.as_mut_ptr(), 512, 0x10);
++        let mut r: c_int = 0;
++        let mut k: c_int = 0;
++        while k < 128 {
++            if scratch[k as usize] as c_int != k {
++                r += 1;
++            }
++            k += 1;
++        }
++        friq_disconnect(pi);
++
++        dev_printk(
++            c"\x017".as_ptr(),
++            core::ptr::addr_of!((*pi).dev),
++            c"friq: port 0x%x, mode %d, test=(%d,%d,%d)\n".as_ptr(),
++            (*pi).port as c_uint,
++            (*pi).mode,
++            e[0],
++            e[1],
++            r,
++        );
++
++        if r != 0 || (e[0] != 0 && e[1] != 0) { 1 } else { 0 }
++    }
++}
++
++unsafe extern "C" fn friq_log_adapter(pi: *mut pi_adapter) {
++    unsafe {
++        let mode_string: [*const c_char; 6] = [
++            c"4-bit".as_ptr(),
++            c"8-bit".as_ptr(),
++            c"EPP-8".as_ptr(),
++            c"EPP-16".as_ptr(),
++            c"EPP-32".as_ptr(),
++            core::ptr::null(),
++        ];
++
++        dev_printk(
++            c"\x016".as_ptr(),
++            core::ptr::addr_of!((*pi).dev),
++            c"Freecom IQ ASIC-2 adapter at 0x%x, mode %d (%s), delay %d\n".as_ptr(),
++            (*pi).port as c_uint,
++            (*pi).mode,
++            *mode_string.get_unchecked((*pi).mode as usize),
++            (*pi).delay,
++        );
++
++        (*pi).private = 1;
++        friq_connect(pi);
++        cmd(pi, 0x9e);
++        friq_disconnect(pi);
++    }
++}
++
++unsafe extern "C" fn friq_release_proto(pi: *mut pi_adapter) {
++    unsafe {
++        if (*pi).private != 0 {
++            friq_connect(pi);
++            cmd(pi, 0x1d);
++            cmd(pi, 0x1e);
++            friq_disconnect(pi);
++            (*pi).private = 0;
++        }
++    }
++}
++
++static mut FRIQ: pi_protocol = pi_protocol {
++    owner: core::ptr::null_mut(),
++    name: b"friq\0".as_ptr() as *const c_char,
++    max_mode: 5,
++    epp_first: 2,
++    default_delay: 1,
++    max_units: 1,
++    write_regr: Some(friq_write_regr),
++    read_regr: Some(friq_read_regr),
++    write_block: Some(friq_write_block),
++    read_block: Some(friq_read_block),
++    connect: Some(friq_connect),
++    disconnect: Some(friq_disconnect),
++    test_proto: Some(friq_test_proto),
++    log_adapter: Some(friq_log_adapter),
++    release_proto: Some(friq_release_proto),
++};
++
++unsafe extern "C" fn friq_init() -> c_int {
++    unsafe { pata_parport_register_driver(core::ptr::addr_of_mut!(FRIQ)) }
++}
++
++unsafe extern "C" fn friq_exit() {
++    unsafe { pata_parport_unregister_driver(core::ptr::addr_of_mut!(FRIQ)) }
++}
++
++#[used]
++#[link_section = ".initcall6.init"]
++static FRIQ_INITCALL: unsafe extern "C" fn() -> c_int = friq_init;
++
++#[used]
++#[link_section = ".exitcall.exit"]
++static FRIQ_EXITCALL: unsafe extern "C" fn() = friq_exit;
++
++#[used]
++#[link_section = ".modinfo"]
++static FRIQ_MODINFO_LICENSE: [u8; 12] = *b"license=GPL\0";
+--- a/drivers/ata/pata_parport/Makefile	2026-12-07 01:51:46.725701280 +0000
++++ b/drivers/ata/pata_parport/Makefile	2026-12-07 01:51:46.726701278 +0000
+@@ -9,7 +9,7 @@
+ obj-$(CONFIG_PATA_PARPORT_KBIC)	+= kbic.o
+ obj-$(CONFIG_PATA_PARPORT_EPAT)	+= epat.o
+ obj-$(CONFIG_PATA_PARPORT_EPIA)	+= epia.o
+-obj-$(CONFIG_PATA_PARPORT_FRPW)	+= frpw.o
++obj-$(CONFIG_PATA_PARPORT_FRPW)	+= frpw_rust.o
+ obj-$(CONFIG_PATA_PARPORT_FRIQ)	+= friq_rust.o
+ obj-$(CONFIG_PATA_PARPORT_FIT2)	+= fit2.o
+ obj-$(CONFIG_PATA_PARPORT_FIT3)	+= fit3.o
+--- /dev/null
++++ b/drivers/ata/pata_parport/frpw_rust.rs
+@@ -0,0 +1,553 @@
++use core::ffi::{c_char, c_int, c_long, c_uint};
++use kernel::bindings::{device, module};
++
++const KERN_INFO: [u8; 3] = [0x01, b'6', 0];
++const KERN_DEBUG: [u8; 3] = [0x01, b'7', 0];
++
++#[repr(C)]
++struct pi_adapter {
++    dev: device,
++    proto: *mut pi_protocol,
++    port: c_int,
++    mode: c_int,
++    delay: c_int,
++    unit: c_int,
++    saved_r0: c_int,
++    saved_r2: c_int,
++    private: c_long,
++}
++
++#[repr(C)]
++struct pi_protocol {
++    owner: *mut module,
++    name: *const c_char,
++    max_mode: c_int,
++    epp_first: c_int,
++    default_delay: c_int,
++    max_units: c_int,
++    write_regr: Option<unsafe extern "C" fn(*mut pi_adapter, c_int, c_int, c_int)>,
++    read_regr: Option<unsafe extern "C" fn(*mut pi_adapter, c_int, c_int) -> c_int>,
++    write_block: Option<unsafe extern "C" fn(*mut pi_adapter, *mut c_char, c_int)>,
++    read_block: Option<unsafe extern "C" fn(*mut pi_adapter, *mut c_char, c_int)>,
++    connect: Option<unsafe extern "C" fn(*mut pi_adapter)>,
++    disconnect: Option<unsafe extern "C" fn(*mut pi_adapter)>,
++    test_proto: Option<unsafe extern "C" fn(*mut pi_adapter) -> c_int>,
++    log_adapter: Option<unsafe extern "C" fn(*mut pi_adapter)>,
++}
++
++unsafe extern "C" {
++    fn pata_parport_register_driver(pr: *mut pi_protocol) -> c_int;
++    fn pata_parport_unregister_driver(pr: *mut pi_protocol);
++    fn dev_printk(level: *const c_char, dev: *const device, fmt: *const c_char, ...) -> c_int;
++}
++
++#[cfg(MODULE)]
++unsafe extern "C" {
++    static mut __this_module: module;
++}
++
++#[cfg(MODULE)]
++fn this_module() -> *mut module {
++    unsafe { core::ptr::addr_of_mut!(__this_module) }
++}
++
++#[cfg(not(MODULE))]
++fn this_module() -> *mut module {
++    core::ptr::null_mut()
++}
++
++static CONT_MAP: [c_int; 2] = [0x08, 0x10];
++
++#[inline]
++fn j44(l: c_int, h: c_int) -> c_int {
++    ((l >> 4) & 0x0f) | (h & 0xf0)
++}
++
++#[inline]
++unsafe fn w0(pi: *mut pi_adapter, v: c_int) {
++    unsafe {
++        let f = (*(*pi).proto).write_regr.unwrap_unchecked();
++        f(pi, 0, 0, v);
++    }
++}
++
++#[inline]
++unsafe fn w2(pi: *mut pi_adapter, v: c_int) {
++    unsafe {
++        let f = (*(*pi).proto).write_regr.unwrap_unchecked();
++        f(pi, 0, 2, v);
++    }
++}
++
++#[inline]
++unsafe fn w4(pi: *mut pi_adapter, v: c_int) {
++    unsafe {
++        let f = (*(*pi).proto).write_regr.unwrap_unchecked();
++        f(pi, 1, 0, v);
++    }
++}
++
++#[inline]
++unsafe fn r0(pi: *mut pi_adapter) -> c_int {
++    unsafe {
++        let f = (*(*pi).proto).read_regr.unwrap_unchecked();
++        f(pi, 0, 0)
++    }
++}
++
++#[inline]
++unsafe fn r1(pi: *mut pi_adapter) -> c_int {
++    unsafe {
++        let f = (*(*pi).proto).read_regr.unwrap_unchecked();
++        f(pi, 0, 1)
++    }
++}
++
++#[inline]
++unsafe fn r2(pi: *mut pi_adapter) -> c_int {
++    unsafe {
++        let f = (*(*pi).proto).read_regr.unwrap_unchecked();
++        f(pi, 0, 2)
++    }
++}
++
++#[inline]
++unsafe fn r4(pi: *mut pi_adapter) -> c_int {
++    unsafe {
++        let f = (*(*pi).proto).read_regr.unwrap_unchecked();
++        f(pi, 1, 0)
++    }
++}
++
++#[inline]
++unsafe fn cec4(pi: *mut pi_adapter) {
++    unsafe {
++        w2(pi, 0xc);
++        w2(pi, 0xe);
++        w2(pi, 0xe);
++        w2(pi, 0xc);
++        w2(pi, 4);
++        w2(pi, 4);
++        w2(pi, 4);
++    }
++}
++
++#[inline]
++unsafe fn w4w(pi: *mut pi_adapter, v: u16) {
++    unsafe {
++        w4(pi, (v & 0xff) as c_int);
++        w4(pi, ((v >> 8) & 0xff) as c_int);
++    }
++}
++
++#[inline]
++unsafe fn w4l(pi: *mut pi_adapter, v: u32) {
++    unsafe {
++        w4w(pi, v as u16);
++        w4w(pi, (v >> 16) as u16);
++    }
++}
++
++#[inline]
++unsafe fn r4w(pi: *mut pi_adapter) -> c_int {
++    unsafe {
++        let lo = r4(pi) & 0xff;
++        let hi = r4(pi) & 0xff;
++        lo | (hi << 8)
++    }
++}
++
++#[inline]
++unsafe fn r4l(pi: *mut pi_adapter) -> c_int {
++    unsafe {
++        let lo = r4w(pi) as u32;
++        let hi = r4w(pi) as u32;
++        (lo | (hi << 16)) as c_int
++    }
++}
++
++unsafe extern "C" fn frpw_read_regr(pi: *mut pi_adapter, cont: c_int, regr: c_int) -> c_int {
++    unsafe {
++        let r = regr + *CONT_MAP.as_ptr().add(cont as usize);
++
++        w2(pi, 4);
++        w0(pi, r);
++        cec4(pi);
++        w2(pi, 6);
++        let l = r1(pi);
++        w2(pi, 4);
++        let h = r1(pi);
++        w2(pi, 4);
++
++        j44(l, h)
++    }
++}
++
++unsafe extern "C" fn frpw_write_regr(
++    pi: *mut pi_adapter,
++    cont: c_int,
++    regr: c_int,
++    val: c_int,
++) {
++    unsafe {
++        let r = regr + *CONT_MAP.as_ptr().add(cont as usize);
++
++        w2(pi, 4);
++        w0(pi, r);
++        cec4(pi);
++        w0(pi, val);
++        w2(pi, 5);
++        w2(pi, 7);
++        w2(pi, 5);
++        w2(pi, 4);
++    }
++}
++
++unsafe extern "C" fn frpw_read_block_int(
++    pi: *mut pi_adapter,
++    buf: *mut c_char,
++    count: c_int,
++    regr: c_int,
++) {
++    unsafe {
++        match (*pi).mode {
++            0 => {
++                w2(pi, 4);
++                w0(pi, regr);
++                cec4(pi);
++                for k in 0..count {
++                    w2(pi, 6);
++                    let l = r1(pi);
++                    w2(pi, 4);
++                    let h = r1(pi);
++                    *buf.add(k as usize) = j44(l, h) as c_char;
++                }
++                w2(pi, 4);
++            }
++            1 => {
++                let mut ph = 2;
++                w2(pi, 4);
++                w0(pi, regr + 0xc0);
++                cec4(pi);
++                w0(pi, 0xff);
++                for k in 0..count {
++                    w2(pi, 0xa4 + ph);
++                    *buf.add(k as usize) = r0(pi) as c_char;
++                    ph = 2 - ph;
++                }
++                w2(pi, 0xac);
++                w2(pi, 0xa4);
++                w2(pi, 4);
++            }
++            2 => {
++                w2(pi, 4);
++                w0(pi, regr + 0x80);
++                cec4(pi);
++                for k in 0..count {
++                    *buf.add(k as usize) = r4(pi) as c_char;
++                }
++                w2(pi, 0xac);
++                w2(pi, 0xa4);
++                w2(pi, 4);
++            }
++            3 => {
++                w2(pi, 4);
++                w0(pi, regr + 0x80);
++                cec4(pi);
++                for k in 0..(count - 2) {
++                    *buf.add(k as usize) = r4(pi) as c_char;
++                }
++                w2(pi, 0xac);
++                w2(pi, 0xa4);
++                *buf.offset((count - 2) as isize) = r4(pi) as c_char;
++                *buf.offset((count - 1) as isize) = r4(pi) as c_char;
++                w2(pi, 4);
++            }
++            4 => {
++                w2(pi, 4);
++                w0(pi, regr + 0x80);
++                cec4(pi);
++                let p = buf as *mut u16;
++                for k in 0..(count / 2 - 1) {
++                    core::ptr::write_unaligned(p.add(k as usize), r4w(pi) as u16);
++                }
++                w2(pi, 0xac);
++                w2(pi, 0xa4);
++                *buf.offset((count - 2) as isize) = r4(pi) as c_char;
++                *buf.offset((count - 1) as isize) = r4(pi) as c_char;
++                w2(pi, 4);
++            }
++            5 => {
++                w2(pi, 4);
++                w0(pi, regr + 0x80);
++                cec4(pi);
++                let p = buf as *mut u32;
++                for k in 0..(count / 4 - 1) {
++                    core::ptr::write_unaligned(p.add(k as usize), r4l(pi) as u32);
++                }
++                *buf.offset((count - 4) as isize) = r4(pi) as c_char;
++                *buf.offset((count - 3) as isize) = r4(pi) as c_char;
++                w2(pi, 0xac);
++                w2(pi, 0xa4);
++                *buf.offset((count - 2) as isize) = r4(pi) as c_char;
++                *buf.offset((count - 1) as isize) = r4(pi) as c_char;
++                w2(pi, 4);
++            }
++            _ => {}
++        }
++    }
++}
++
++unsafe extern "C" fn frpw_read_block(pi: *mut pi_adapter, buf: *mut c_char, count: c_int) {
++    unsafe {
++        frpw_read_block_int(pi, buf, count, 0x08);
++    }
++}
++
++unsafe extern "C" fn frpw_write_block(pi: *mut pi_adapter, buf: *mut c_char, count: c_int) {
++    unsafe {
++        match (*pi).mode {
++            0 | 1 | 2 => {
++                w2(pi, 4);
++                w0(pi, 8);
++                cec4(pi);
++                w2(pi, 5);
++                for k in 0..count {
++                    w0(pi, *buf.add(k as usize) as c_int);
++                    w2(pi, 7);
++                    w2(pi, 5);
++                }
++                w2(pi, 4);
++            }
++            3 => {
++                w2(pi, 4);
++                w0(pi, 0xc8);
++                cec4(pi);
++                w2(pi, 5);
++                for k in 0..count {
++                    w4(pi, *buf.add(k as usize) as c_int);
++                }
++                w2(pi, 4);
++            }
++            4 => {
++                w2(pi, 4);
++                w0(pi, 0xc8);
++                cec4(pi);
++                w2(pi, 5);
++                let p = buf as *const u16;
++                for k in 0..(count / 2) {
++                    w4w(pi, core::ptr::read_unaligned(p.add(k as usize)));
++                }
++                w2(pi, 4);
++            }
++            5 => {
++                w2(pi, 4);
++                w0(pi, 0xc8);
++                cec4(pi);
++                w2(pi, 5);
++                let p = buf as *const u32;
++                for k in 0..(count / 4) {
++                    w4l(pi, core::ptr::read_unaligned(p.add(k as usize)));
++                }
++                w2(pi, 4);
++            }
++            _ => {}
++        }
++    }
++}
++
++unsafe extern "C" fn frpw_connect(pi: *mut pi_adapter) {
++    unsafe {
++        (*pi).saved_r0 = r0(pi);
++        (*pi).saved_r2 = r2(pi);
++        w2(pi, 4);
++    }
++}
++
++unsafe extern "C" fn frpw_disconnect(pi: *mut pi_adapter) {
++    unsafe {
++        w2(pi, 4);
++        w0(pi, 0x20);
++        cec4(pi);
++        w0(pi, (*pi).saved_r0);
++        w2(pi, (*pi).saved_r2);
++    }
++}
++
++unsafe extern "C" fn frpw_test_pnp(pi: *mut pi_adapter) -> c_int {
++    unsafe {
++        let olddelay = (*pi).delay;
++        (*pi).delay = 10;
++
++        (*pi).saved_r0 = r0(pi);
++        (*pi).saved_r2 = r2(pi);
++
++        w2(pi, 4);
++        w0(pi, 4);
++        w2(pi, 6);
++        w2(pi, 7);
++        let a = r1(pi) & 0xff;
++        w2(pi, 4);
++        let b = r1(pi) & 0xff;
++        w2(pi, 0xc);
++        w2(pi, 0xe);
++        w2(pi, 4);
++
++        (*pi).delay = olddelay;
++        w0(pi, (*pi).saved_r0);
++        w2(pi, (*pi).saved_r2);
++
++        (((!a & 0x40) != 0) && ((b & 0x40) != 0)) as c_int
++    }
++}
++
++unsafe extern "C" fn frpw_test_proto(pi: *mut pi_adapter) -> c_int {
++    unsafe {
++        let mut e: [c_int; 2] = [0, 0];
++        let mut scratch: [c_char; 512] = [0; 512];
++
++        if ((*pi).private >> 1) != (*pi).port as c_long {
++            (*pi).private = (frpw_test_pnp(pi) + 2 * (*pi).port) as c_long;
++        }
++
++        if (((*pi).private & 0x1) == 0) && ((*pi).mode > 2) {
++            dev_printk(
++                KERN_DEBUG.as_ptr() as *const c_char,
++                core::ptr::addr_of!((*pi).dev),
++                c"frpw: Xilinx does not support mode %d\n".as_ptr(),
++                (*pi).mode,
++            );
++            return 1;
++        }
++
++        if (((*pi).private & 0x1) == 1) && ((*pi).mode == 2) {
++            dev_printk(
++                KERN_DEBUG.as_ptr() as *const c_char,
++                core::ptr::addr_of!((*pi).dev),
++                c"frpw: ASIC does not support mode 2\n".as_ptr(),
++            );
++            return 1;
++        }
++
++        frpw_connect(pi);
++        for j in 0..2 {
++            frpw_write_regr(pi, 0, 6, 0xa0 + j * 0x10);
++            for k in 0..256 {
++                frpw_write_regr(pi, 0, 2, k ^ 0xaa);
++                frpw_write_regr(pi, 0, 3, k ^ 0x55);
++                if frpw_read_regr(pi, 0, 2) != (k ^ 0xaa) {
++                    e[j as usize] += 1;
++                }
++            }
++        }
++        frpw_disconnect(pi);
++
++        frpw_connect(pi);
++        frpw_read_block_int(pi, scratch.as_mut_ptr(), 512, 0x10);
++        let mut r = 0;
++        for k in 0..128 {
++            if scratch[k as usize] as c_int != k {
++                r += 1;
++            }
++        }
++        frpw_disconnect(pi);
++
++        dev_printk(
++            KERN_DEBUG.as_ptr() as *const c_char,
++            core::ptr::addr_of!((*pi).dev),
++            c"frpw: port 0x%x, chip %ld, mode %d, test=(%d,%d,%d)\n".as_ptr(),
++            (*pi).port as c_uint,
++            (*pi).private % 2,
++            (*pi).mode,
++            e[0],
++            e[1],
++            r,
++        );
++
++        (r != 0 || (e[0] != 0 && e[1] != 0)) as c_int
++    }
++}
++
++unsafe extern "C" fn frpw_log_adapter(pi: *mut pi_adapter) {
++    unsafe {
++        let mode: [*const c_char; 6] = [
++            c"4-bit".as_ptr(),
++            c"8-bit".as_ptr(),
++            c"EPP".as_ptr(),
++            c"EPP-8".as_ptr(),
++            c"EPP-16".as_ptr(),
++            c"EPP-32".as_ptr(),
++        ];
++
++        let m = *mode.as_ptr().offset((*pi).mode as isize);
++        let chip = if ((*pi).private & 0x1) == 0 {
++            c"Xilinx".as_ptr()
++        } else {
++            c"ASIC".as_ptr()
++        };
++
++        dev_printk(
++            KERN_INFO.as_ptr() as *const c_char,
++            core::ptr::addr_of!((*pi).dev),
++            c"Freecom (%s) adapter at 0x%x, mode %d (%s), delay %d\n".as_ptr(),
++            chip,
++            (*pi).port as c_uint,
++            (*pi).mode,
++            m,
++            (*pi).delay,
++        );
++    }
++}
++
++static mut FRPW: pi_protocol = pi_protocol {
++    owner: core::ptr::null_mut(),
++    name: c"frpw".as_ptr(),
++    max_mode: 6,
++    epp_first: 2,
++    default_delay: 2,
++    max_units: 1,
++    write_regr: Some(frpw_write_regr),
++    read_regr: Some(frpw_read_regr),
++    write_block: Some(frpw_write_block),
++    read_block: Some(frpw_read_block),
++    connect: Some(frpw_connect),
++    disconnect: Some(frpw_disconnect),
++    test_proto: Some(frpw_test_proto),
++    log_adapter: Some(frpw_log_adapter),
++};
++
++unsafe extern "C" fn frpw_init() -> c_int {
++    unsafe {
++        let drv = core::ptr::addr_of_mut!(FRPW);
++        (*drv).owner = this_module();
++        pata_parport_register_driver(drv)
++    }
++}
++
++unsafe extern "C" fn frpw_exit() {
++    unsafe {
++        pata_parport_unregister_driver(core::ptr::addr_of_mut!(FRPW));
++    }
++}
++
++#[cfg(not(MODULE))]
++#[used]
++#[link_section = ".initcall6.init"]
++static FRPW_INITCALL: unsafe extern "C" fn() -> c_int = frpw_init;
++
++#[cfg(not(MODULE))]
++#[used]
++#[link_section = ".exitcall.exit"]
++static FRPW_EXITCALL: unsafe extern "C" fn() = frpw_exit;
++
++#[cfg(MODULE)]
++#[no_mangle]
++pub unsafe extern "C" fn init_module() -> c_int {
++    unsafe { frpw_init() }
++}
++
++#[cfg(MODULE)]
++#[no_mangle]
++pub unsafe extern "C" fn cleanup_module() {
++    unsafe { frpw_exit() }
++}
+--- a/drivers/ata/pata_parport/Makefile	2026-12-07 01:51:46.740701246 +0000
++++ b/drivers/ata/pata_parport/Makefile	2026-12-07 01:51:46.741701244 +0000
+@@ -13,7 +13,7 @@
+ obj-$(CONFIG_PATA_PARPORT_FRIQ)	+= friq_rust.o
+ obj-$(CONFIG_PATA_PARPORT_FIT2)	+= fit2.o
+ obj-$(CONFIG_PATA_PARPORT_FIT3)	+= fit3.o
+-obj-$(CONFIG_PATA_PARPORT_ON20)	+= on20.o
++obj-$(CONFIG_PATA_PARPORT_ON20)	+= on20_rust.o
+ obj-$(CONFIG_PATA_PARPORT_ON26)	+= on26.o
+ obj-$(CONFIG_PATA_PARPORT_KTTI)	+= ktti.o
+ obj-$(CONFIG_PATA_PARPORT_BPCK6) += bpck6.o
+--- /dev/null
++++ b/drivers/ata/pata_parport/on20_rust.rs
+@@ -0,0 +1,334 @@
++use core::ffi::{c_char, c_int, c_uint, c_void};
++
++use kernel::bindings::device;
++
++#[repr(C)]
++struct pi_adapter {
++    dev: device,
++    port: c_int,
++    mode: c_int,
++    delay: c_int,
++    unit: c_int,
++    saved_r0: c_int,
++    saved_r2: c_int,
++    flags: c_int,
++    pardev: *mut c_void,
++}
++
++type ReadRegrFn = unsafe extern "C" fn(*mut pi_adapter, c_int, c_int) -> c_int;
++type WriteRegrFn = unsafe extern "C" fn(*mut pi_adapter, c_int, c_int, c_int);
++type ReadBlockFn = unsafe extern "C" fn(*mut pi_adapter, *mut c_char, c_int);
++type WriteBlockFn = unsafe extern "C" fn(*mut pi_adapter, *mut c_char, c_int);
++type ConnectFn = unsafe extern "C" fn(*mut pi_adapter);
++type DisconnectFn = unsafe extern "C" fn(*mut pi_adapter);
++type LogAdapterFn = unsafe extern "C" fn(*mut pi_adapter);
++
++#[repr(C)]
++struct pi_protocol {
++    owner: *mut c_void,
++    name: *const c_char,
++    max_mode: c_int,
++    epp_first: c_int,
++    default_delay: c_int,
++    max_units: c_int,
++    read_regr: Option<ReadRegrFn>,
++    write_regr: Option<WriteRegrFn>,
++    read_block: Option<ReadBlockFn>,
++    write_block: Option<WriteBlockFn>,
++    connect: Option<ConnectFn>,
++    disconnect: Option<DisconnectFn>,
++    log_adapter: Option<LogAdapterFn>,
++}
++
++unsafe extern "C" {
++    fn inb(port: u16) -> u8;
++    fn outb(value: u8, port: u16);
++    fn pata_parport_register_driver(pr: *mut pi_protocol) -> c_int;
++    fn pata_parport_unregister_driver(pr: *mut pi_protocol);
++    fn _dev_info(dev: *const device, fmt: *const c_char, ...);
++    static mut __this_module: u8;
++}
++
++#[cfg(MODULE)]
++const ON20_OWNER: *mut c_void =
++    unsafe { core::ptr::addr_of_mut!(__this_module) as *mut c_void };
++
++#[cfg(not(MODULE))]
++const ON20_OWNER: *mut c_void = core::ptr::null_mut();
++
++#[inline]
++unsafe fn w0(pi: *mut pi_adapter, value: c_int) {
++    unsafe {
++        outb(value as u8, (*pi).port as u16);
++    }
++}
++
++#[inline]
++unsafe fn w2(pi: *mut pi_adapter, value: c_int) {
++    unsafe {
++        outb(value as u8, ((*pi).port + 2) as u16);
++    }
++}
++
++#[inline]
++unsafe fn r0(pi: *mut pi_adapter) -> c_int {
++    unsafe { inb((*pi).port as u16) as c_int }
++}
++
++#[inline]
++unsafe fn r1(pi: *mut pi_adapter) -> c_int {
++    unsafe { inb(((*pi).port + 1) as u16) as c_int }
++}
++
++#[inline]
++unsafe fn r2(pi: *mut pi_adapter) -> c_int {
++    unsafe { inb(((*pi).port + 2) as u16) as c_int }
++}
++
++#[inline]
++unsafe fn op(pi: *mut pi_adapter, f: c_int) {
++    unsafe {
++        w2(pi, 4);
++        w0(pi, f);
++        w2(pi, 5);
++        w2(pi, 0xd);
++        w2(pi, 5);
++        w2(pi, 0xd);
++        w2(pi, 5);
++        w2(pi, 4);
++    }
++}
++
++#[inline]
++unsafe fn vl(pi: *mut pi_adapter, v: c_int) {
++    unsafe {
++        w2(pi, 4);
++        w0(pi, v);
++        w2(pi, 5);
++        w2(pi, 7);
++        w2(pi, 5);
++        w2(pi, 4);
++    }
++}
++
++#[inline]
++fn j44(a: c_int, b: c_int) -> c_int {
++    ((a >> 4) & 0x0f) | (b & 0xf0)
++}
++
++unsafe extern "C" fn on20_read_regr(pi: *mut pi_adapter, cont: c_int, regr: c_int) -> c_int {
++    let mut h: c_int;
++    let mut l: c_int;
++    let mut r = (regr << 2) + 1 + cont;
++
++    unsafe {
++        op(pi, 1);
++        vl(pi, r);
++        op(pi, 0);
++    }
++
++    match unsafe { (*pi).mode } {
++        0 => {
++            unsafe {
++                w2(pi, 4);
++                w2(pi, 6);
++                l = r1(pi);
++
++                w2(pi, 4);
++                w2(pi, 6);
++                h = r1(pi);
++
++                w2(pi, 4);
++                w2(pi, 6);
++                w2(pi, 4);
++                w2(pi, 6);
++                w2(pi, 4);
++            }
++            j44(l, h)
++        }
++        1 => {
++            unsafe {
++                w2(pi, 4);
++                w2(pi, 0x26);
++                r = r0(pi);
++                w2(pi, 4);
++                w2(pi, 0x26);
++                w2(pi, 4);
++            }
++            r
++        }
++        _ => -1,
++    }
++}
++
++unsafe extern "C" fn on20_write_regr(pi: *mut pi_adapter, cont: c_int, regr: c_int, val: c_int) {
++    let r = (regr << 2) + 1 + cont;
++
++    unsafe {
++        op(pi, 1);
++        vl(pi, r);
++        op(pi, 0);
++        vl(pi, val);
++        op(pi, 0);
++        vl(pi, val);
++    }
++}
++
++unsafe extern "C" fn on20_connect(pi: *mut pi_adapter) {
++    unsafe {
++        (*pi).saved_r0 = r0(pi);
++        (*pi).saved_r2 = r2(pi);
++
++        w2(pi, 4);
++        w0(pi, 0);
++        w2(pi, 0xc);
++        w2(pi, 4);
++        w2(pi, 6);
++        w2(pi, 4);
++        w2(pi, 6);
++        w2(pi, 4);
++
++        if (*pi).mode != 0 {
++            op(pi, 2);
++            vl(pi, 8);
++            op(pi, 2);
++            vl(pi, 9);
++        } else {
++            op(pi, 2);
++            vl(pi, 0);
++            op(pi, 2);
++            vl(pi, 8);
++        }
++    }
++}
++
++unsafe extern "C" fn on20_disconnect(pi: *mut pi_adapter) {
++    unsafe {
++        w2(pi, 4);
++        w0(pi, 7);
++        w2(pi, 4);
++        w2(pi, 0xc);
++        w2(pi, 4);
++        w0(pi, (*pi).saved_r0);
++        w2(pi, (*pi).saved_r2);
++    }
++}
++
++unsafe extern "C" fn on20_read_block(pi: *mut pi_adapter, buf: *mut c_char, count: c_int) {
++    let mut l: c_int;
++    let mut h: c_int;
++
++    unsafe {
++        op(pi, 1);
++        vl(pi, 1);
++        op(pi, 0);
++    }
++
++    for k in 0..count {
++        if unsafe { (*pi).mode } != 0 {
++            unsafe {
++                w2(pi, 4);
++                w2(pi, 0x26);
++                *buf.add(k as usize) = r0(pi) as c_char;
++            }
++        } else {
++            unsafe {
++                w2(pi, 6);
++                l = r1(pi);
++                w2(pi, 4);
++
++                w2(pi, 6);
++                h = r1(pi);
++                w2(pi, 4);
++
++                *buf.add(k as usize) = j44(l, h) as c_char;
++            }
++        }
++    }
++
++    unsafe {
++        w2(pi, 4);
++    }
++}
++
++unsafe extern "C" fn on20_write_block(pi: *mut pi_adapter, buf: *mut c_char, count: c_int) {
++    unsafe {
++        op(pi, 1);
++        vl(pi, 1);
++        op(pi, 0);
++    }
++
++    for k in 0..count {
++        unsafe {
++            w2(pi, 5);
++            w0(pi, *buf.add(k as usize) as c_int);
++            w2(pi, 7);
++        }
++    }
++
++    unsafe {
++        w2(pi, 4);
++    }
++}
++
++unsafe extern "C" fn on20_log_adapter(pi: *mut pi_adapter) {
++    let mode_string: [*const c_char; 2] = [c"4-bit".as_ptr(), c"8-bit".as_ptr()];
++
++    unsafe {
++        _dev_info(
++            core::ptr::addr_of!((*pi).dev),
++            c"OnSpec 90c20 at 0x%x, mode %d (%s), delay %d\n".as_ptr(),
++            (*pi).port as c_uint,
++            (*pi).mode,
++            mode_string[(*pi).mode as usize],
++            (*pi).delay,
++        );
++    }
++}
++
++static mut ON20: pi_protocol = pi_protocol {
++    owner: ON20_OWNER,
++    name: c"on20".as_ptr(),
++    max_mode: 2,
++    epp_first: 2,
++    default_delay: 1,
++    max_units: 1,
++    read_regr: Some(on20_read_regr),
++    write_regr: Some(on20_write_regr),
++    read_block: Some(on20_read_block),
++    write_block: Some(on20_write_block),
++    connect: Some(on20_connect),
++    disconnect: Some(on20_disconnect),
++    log_adapter: Some(on20_log_adapter),
++};
++
++unsafe extern "C" fn on20_init() -> c_int {
++    unsafe { pata_parport_register_driver(core::ptr::addr_of_mut!(ON20)) }
++}
++
++unsafe extern "C" fn on20_exit() {
++    unsafe {
++        pata_parport_unregister_driver(core::ptr::addr_of_mut!(ON20));
++    }
++}
++
++#[used]
++#[link_section = ".initcall6.init"]
++static ON20_INITCALL: unsafe extern "C" fn() -> c_int = on20_init;
++
++#[used]
++#[link_section = ".exitcall.exit"]
++static ON20_EXITCALL: unsafe extern "C" fn() = on20_exit;
++
++#[used]
++#[link_section = ".modinfo"]
++static ON20_MOD_LICENSE: [u8; 12] = *b"license=GPL\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static ON20_MOD_AUTHOR: [u8; 44] = *b"author=Grant R. Guenther <grant@torque.net>\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static ON20_MOD_DESCRIPTION: [u8; 67] =
++    *b"description=Onspec 90c20 parallel port IDE adapter protocol driver\0";
+--- a/drivers/base/firmware_loader/builtin/Makefile	2026-12-07 01:51:46.756701209 +0000
++++ b/drivers/base/firmware_loader/builtin/Makefile	2026-12-07 01:51:46.757701207 +0000
+@@ -1,5 +1,5 @@
+ # SPDX-License-Identifier: GPL-2.0
+-obj-y  += main.o
++obj-y  += main_rust.o
+ 
+ # Create $(fwdir) from $(CONFIG_EXTRA_FIRMWARE_DIR) -- if it doesn't have a
+ # leading /, it's relative to $(srctree).
+--- /dev/null
++++ b/drivers/base/firmware_loader/builtin/main_rust.rs
+@@ -0,0 +1,126 @@
++#[cfg(CONFIG_FW_LOADER)]
++use core::ffi::{c_char, c_int, c_void, c_ulong};
++
++#[cfg(CONFIG_FW_LOADER)]
++use kernel::bindings;
++
++#[cfg(CONFIG_FW_LOADER)]
++#[repr(C)]
++struct BuiltinFw {
++    name: *mut c_char,
++    data: *mut c_void,
++    size: c_ulong,
++}
++
++#[cfg(CONFIG_FW_LOADER)]
++unsafe extern "C" {
++    static mut __start_builtin_fw: [BuiltinFw; 0];
++    static mut __end_builtin_fw: [BuiltinFw; 0];
++}
++
++#[cfg(CONFIG_FW_LOADER)]
++unsafe fn c_strcmp(a: *const c_char, b: *const c_char) -> c_int {
++    unsafe {
++        let mut i = 0usize;
++        loop {
++            let ca = *a.add(i) as u8;
++            let cb = *b.add(i) as u8;
++            if ca != cb || ca == 0 {
++                return ca as c_int - cb as c_int;
++            }
++            i += 1;
++        }
++    }
++}
++
++#[cfg(CONFIG_FW_LOADER)]
++unsafe fn fw_copy_to_prealloc_buf(
++    fw: *mut bindings::firmware,
++    buf: *mut c_void,
++    size: usize,
++) -> bool {
++    if buf.is_null() {
++        return true;
++    }
++
++    let fw_size = unsafe { (*fw).size };
++    if size < fw_size {
++        return false;
++    }
++
++    unsafe {
++        core::ptr::copy_nonoverlapping((*fw).data, buf.cast::<u8>(), fw_size);
++    }
++    true
++}
++
++/// Load builtin firmware by name.
++#[cfg(CONFIG_FW_LOADER)]
++#[no_mangle]
++pub unsafe extern "C" fn firmware_request_builtin(
++    fw: *mut bindings::firmware,
++    name: *const c_char,
++) -> bool {
++    if fw.is_null() {
++        return false;
++    }
++
++    let mut b_fw = unsafe { core::ptr::addr_of_mut!(__start_builtin_fw) as *mut BuiltinFw };
++    let end = unsafe { core::ptr::addr_of_mut!(__end_builtin_fw) as *mut BuiltinFw };
++
++    while b_fw != end {
++        if unsafe { c_strcmp(name, (*b_fw).name) == 0 } {
++            let b_size = unsafe { (*b_fw).size };
++            if b_size == 0 {
++                return false;
++            }
++
++            unsafe {
++                (*fw).size = b_size as usize;
++                (*fw).data = (*b_fw).data as *const u8;
++            }
++            return true;
++        }
++
++        b_fw = unsafe { b_fw.add(1) };
++    }
++
++    false
++}
++
++#[cfg(CONFIG_FW_LOADER)]
++kernel::export_c_symbol_gpl!(firmware_request_builtin);
++
++/// Load builtin firmware into an optional preallocated buffer.
++#[cfg(CONFIG_FW_LOADER)]
++#[no_mangle]
++pub unsafe extern "C" fn firmware_request_builtin_buf(
++    fw: *mut bindings::firmware,
++    name: *const c_char,
++    buf: *mut c_void,
++    size: usize,
++) -> bool {
++    if !unsafe { firmware_request_builtin(fw, name) } {
++        return false;
++    }
++
++    unsafe { fw_copy_to_prealloc_buf(fw, buf, size) }
++}
++
++/// Return whether firmware data points into the builtin firmware table.
++#[cfg(CONFIG_FW_LOADER)]
++#[no_mangle]
++pub unsafe extern "C" fn firmware_is_builtin(fw: *const bindings::firmware) -> bool {
++    let mut b_fw = unsafe { core::ptr::addr_of_mut!(__start_builtin_fw) as *mut BuiltinFw };
++    let end = unsafe { core::ptr::addr_of_mut!(__end_builtin_fw) as *mut BuiltinFw };
++    let fw_data = unsafe { (*fw).data };
++
++    while b_fw != end {
++        if fw_data == unsafe { (*b_fw).data as *const u8 } {
++            return true;
++        }
++        b_fw = unsafe { b_fw.add(1) };
++    }
++
++    false
++}
+--- a/drivers/base/power/Makefile	2026-12-07 01:51:46.771701175 +0000
++++ b/drivers/base/power/Makefile	2026-12-07 01:51:46.772701173 +0000
+@@ -1,5 +1,5 @@
+ # SPDX-License-Identifier: GPL-2.0
+-obj-$(CONFIG_PM)	+= sysfs.o generic_ops.o common.o qos.o runtime.o wakeirq.o
++obj-$(CONFIG_PM)	+= sysfs.o generic_ops_rust.o common.o qos.o runtime.o wakeirq.o
+ obj-$(CONFIG_PM_SLEEP)	+= main.o wakeup.o wakeup_stats.o
+ obj-$(CONFIG_PM_TRACE_RTC)	+= trace.o
+ obj-$(CONFIG_HAVE_CLK)	+= clock_ops.o
+--- /dev/null
++++ b/drivers/base/power/generic_ops_rust.rs
+@@ -0,0 +1,212 @@
++// SPDX-License-Identifier: GPL-2.0
++//
++// drivers/base/power/generic_ops.c - Generic PM callbacks for subsystems
++
++use core::ffi::c_int;
++use kernel::bindings::{dev_pm_ops, device};
++
++#[cfg(any(CONFIG_PM, CONFIG_PM_SLEEP))]
++#[inline]
++unsafe fn call_pm_op(
++    dev: *mut device,
++    op: impl FnOnce(&dev_pm_ops) -> Option<unsafe extern "C" fn(*mut device) -> c_int>,
++) -> c_int {
++    let pm = unsafe {
++        let drv = (*dev).driver;
++
++        if drv.is_null() {
++            core::ptr::null()
++        } else {
++            (*drv).pm
++        }
++    };
++
++    match unsafe { pm.as_ref() } {
++        Some(pm) => match op(pm) {
++            Some(f) => unsafe { f(dev) },
++            None => 0,
++        },
++        None => 0,
++    }
++}
++
++#[cfg(CONFIG_PM)]
++/// Generic runtime suspend callback for subsystems.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_runtime_suspend(dev: *mut device) -> c_int {
++    unsafe { call_pm_op(dev, |pm| pm.runtime_suspend) }
++}
++kernel::export_c_symbol_gpl!(pm_generic_runtime_suspend);
++
++#[cfg(CONFIG_PM)]
++/// Generic runtime resume callback for subsystems.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_runtime_resume(dev: *mut device) -> c_int {
++    unsafe { call_pm_op(dev, |pm| pm.runtime_resume) }
++}
++kernel::export_c_symbol_gpl!(pm_generic_runtime_resume);
++
++#[cfg(CONFIG_PM_SLEEP)]
++/// Prepare a device for a system-wide power transition.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_prepare(dev: *mut device) -> c_int {
++    let drv = unsafe { (*dev).driver };
++    let mut ret = 0;
++
++    if !drv.is_null() {
++        let pm = unsafe { (*drv).pm };
++
++        if !pm.is_null() {
++            if let Some(f) = unsafe { (*pm).prepare } {
++                ret = unsafe { f(dev) };
++            }
++        }
++    }
++
++    ret
++}
++
++#[cfg(CONFIG_PM_SLEEP)]
++/// Generic suspend_noirq callback for subsystems.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_suspend_noirq(dev: *mut device) -> c_int {
++    unsafe { call_pm_op(dev, |pm| pm.suspend_noirq) }
++}
++kernel::export_c_symbol_gpl!(pm_generic_suspend_noirq);
++
++#[cfg(CONFIG_PM_SLEEP)]
++/// Generic suspend_late callback for subsystems.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_suspend_late(dev: *mut device) -> c_int {
++    unsafe { call_pm_op(dev, |pm| pm.suspend_late) }
++}
++kernel::export_c_symbol_gpl!(pm_generic_suspend_late);
++
++#[cfg(CONFIG_PM_SLEEP)]
++/// Generic suspend callback for subsystems.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_suspend(dev: *mut device) -> c_int {
++    unsafe { call_pm_op(dev, |pm| pm.suspend) }
++}
++kernel::export_c_symbol_gpl!(pm_generic_suspend);
++
++#[cfg(CONFIG_PM_SLEEP)]
++/// Generic freeze_noirq callback for subsystems.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_freeze_noirq(dev: *mut device) -> c_int {
++    unsafe { call_pm_op(dev, |pm| pm.freeze_noirq) }
++}
++kernel::export_c_symbol_gpl!(pm_generic_freeze_noirq);
++
++#[cfg(CONFIG_PM_SLEEP)]
++/// Generic freeze callback for subsystems.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_freeze(dev: *mut device) -> c_int {
++    unsafe { call_pm_op(dev, |pm| pm.freeze) }
++}
++kernel::export_c_symbol_gpl!(pm_generic_freeze);
++
++#[cfg(CONFIG_PM_SLEEP)]
++/// Generic poweroff_noirq callback for subsystems.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_poweroff_noirq(dev: *mut device) -> c_int {
++    unsafe { call_pm_op(dev, |pm| pm.poweroff_noirq) }
++}
++kernel::export_c_symbol_gpl!(pm_generic_poweroff_noirq);
++
++#[cfg(CONFIG_PM_SLEEP)]
++/// Generic poweroff_late callback for subsystems.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_poweroff_late(dev: *mut device) -> c_int {
++    unsafe { call_pm_op(dev, |pm| pm.poweroff_late) }
++}
++kernel::export_c_symbol_gpl!(pm_generic_poweroff_late);
++
++#[cfg(CONFIG_PM_SLEEP)]
++/// Generic poweroff callback for subsystems.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_poweroff(dev: *mut device) -> c_int {
++    unsafe { call_pm_op(dev, |pm| pm.poweroff) }
++}
++kernel::export_c_symbol_gpl!(pm_generic_poweroff);
++
++#[cfg(CONFIG_PM_SLEEP)]
++/// Generic thaw_noirq callback for subsystems.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_thaw_noirq(dev: *mut device) -> c_int {
++    unsafe { call_pm_op(dev, |pm| pm.thaw_noirq) }
++}
++kernel::export_c_symbol_gpl!(pm_generic_thaw_noirq);
++
++#[cfg(CONFIG_PM_SLEEP)]
++/// Generic thaw callback for subsystems.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_thaw(dev: *mut device) -> c_int {
++    unsafe { call_pm_op(dev, |pm| pm.thaw) }
++}
++kernel::export_c_symbol_gpl!(pm_generic_thaw);
++
++#[cfg(CONFIG_PM_SLEEP)]
++/// Generic resume_noirq callback for subsystems.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_resume_noirq(dev: *mut device) -> c_int {
++    unsafe { call_pm_op(dev, |pm| pm.resume_noirq) }
++}
++kernel::export_c_symbol_gpl!(pm_generic_resume_noirq);
++
++#[cfg(CONFIG_PM_SLEEP)]
++/// Generic resume_early callback for subsystems.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_resume_early(dev: *mut device) -> c_int {
++    unsafe { call_pm_op(dev, |pm| pm.resume_early) }
++}
++kernel::export_c_symbol_gpl!(pm_generic_resume_early);
++
++#[cfg(CONFIG_PM_SLEEP)]
++/// Generic resume callback for subsystems.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_resume(dev: *mut device) -> c_int {
++    unsafe { call_pm_op(dev, |pm| pm.resume) }
++}
++kernel::export_c_symbol_gpl!(pm_generic_resume);
++
++#[cfg(CONFIG_PM_SLEEP)]
++/// Generic restore_noirq callback for subsystems.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_restore_noirq(dev: *mut device) -> c_int {
++    unsafe { call_pm_op(dev, |pm| pm.restore_noirq) }
++}
++kernel::export_c_symbol_gpl!(pm_generic_restore_noirq);
++
++#[cfg(CONFIG_PM_SLEEP)]
++/// Generic restore_early callback for subsystems.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_restore_early(dev: *mut device) -> c_int {
++    unsafe { call_pm_op(dev, |pm| pm.restore_early) }
++}
++kernel::export_c_symbol_gpl!(pm_generic_restore_early);
++
++#[cfg(CONFIG_PM_SLEEP)]
++/// Generic restore callback for subsystems.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_restore(dev: *mut device) -> c_int {
++    unsafe { call_pm_op(dev, |pm| pm.restore) }
++}
++kernel::export_c_symbol_gpl!(pm_generic_restore);
++
++#[cfg(CONFIG_PM_SLEEP)]
++/// Complete a device power transition during a system-wide power transition.
++#[no_mangle]
++pub unsafe extern "C" fn pm_generic_complete(dev: *mut device) {
++    let drv = unsafe { (*dev).driver };
++
++    if !drv.is_null() {
++        let pm = unsafe { (*drv).pm };
++
++        if !pm.is_null() {
++            if let Some(f) = unsafe { (*pm).complete } {
++                unsafe { f(dev) };
++            }
++        }
++    }
++}
+--- a/drivers/block/drbd/Makefile	2026-12-07 01:51:46.786701141 +0000
++++ b/drivers/block/drbd/Makefile	2026-12-07 01:51:46.787701138 +0000
+@@ -1,7 +1,7 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+ drbd-y := drbd_buildtag_rust.o drbd_bitmap.o drbd_proc.o
+ drbd-y += drbd_worker.o drbd_receiver.o drbd_req.o drbd_actlog.o
+-drbd-y += drbd_main.o drbd_strings.o drbd_nl.o
++drbd-y += drbd_main.o drbd_strings_rust.o drbd_nl.o
+ drbd-y += drbd_interval.o drbd_state.o
+ drbd-y += drbd_nl_gen.o
+ drbd-$(CONFIG_DEBUG_FS) += drbd_debugfs.o
+--- /dev/null
++++ b/drivers/block/drbd/drbd_strings_rust.rs
+@@ -0,0 +1,117 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++use core::ffi::{c_char, c_int, c_uint, CStr};
++
++const C_BEHIND: c_uint = 23;
++const R_SECONDARY: c_uint = 2;
++const D_UP_TO_DATE: c_uint = 8;
++const SS_AFTER_LAST_ERROR: c_int = -22;
++const SS_TWO_PRIMARIES: c_int = -2;
++
++static DRBD_CONN_S_NAMES: [&CStr; 24] = [
++    c"StandAlone",
++    c"Disconnecting",
++    c"Unconnected",
++    c"Timeout",
++    c"BrokenPipe",
++    c"NetworkFailure",
++    c"ProtocolError",
++    c"WFConnection",
++    c"WFReportParams",
++    c"TearDown",
++    c"Connected",
++    c"StartingSyncS",
++    c"StartingSyncT",
++    c"WFBitMapS",
++    c"WFBitMapT",
++    c"WFSyncUUID",
++    c"SyncSource",
++    c"SyncTarget",
++    c"PausedSyncS",
++    c"PausedSyncT",
++    c"VerifyS",
++    c"VerifyT",
++    c"Ahead",
++    c"Behind",
++];
++
++static DRBD_ROLE_S_NAMES: [&CStr; 3] = [
++    c"Unknown",
++    c"Primary",
++    c"Secondary",
++];
++
++static DRBD_DISK_S_NAMES: [&CStr; 9] = [
++    c"Diskless",
++    c"Attaching",
++    c"Failed",
++    c"Negotiating",
++    c"Inconsistent",
++    c"Outdated",
++    c"DUnknown",
++    c"Consistent",
++    c"UpToDate",
++];
++
++static DRBD_STATE_SW_ERRORS: [&CStr; 22] = [
++    c"",
++    c"",
++    c"Multiple primaries not allowed by config",
++    c"Need access to UpToDate data",
++    c"Can not resync without local disk",
++    c"Can not resync without remote disk",
++    c"Refusing to be Outdated while Connected",
++    c"Refusing to be Primary while peer is not outdated",
++    c"Can not start OV/resync since it is already active",
++    c"Can not disconnect a StandAlone device",
++    c"State change was refused by peer node",
++    c"Device is diskless, the requested operation requires a disk",
++    c"Device is held open by someone",
++    c"Have no net/connection configuration",
++    c"Need a verify algorithm to start online verify",
++    c"Need a connection to start verify or resync",
++    c"Peer does not support protocol",
++    c"Disk state is lower than outdated",
++    c"In transient state, retry after next state change",
++    c"Concurrent state changes detected and aborted",
++    c"Need a connection for a graceful disconnect/outdate peer",
++    c"Other vol primary on peer not allowed by config",
++];
++
++#[no_mangle]
++pub unsafe extern "C" fn drbd_conn_str(s: c_uint) -> *const c_char {
++    if s > C_BEHIND {
++        c"TOO_LARGE".as_ptr()
++    } else {
++        DRBD_CONN_S_NAMES[s as usize].as_ptr()
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn drbd_role_str(s: c_uint) -> *const c_char {
++    if s > R_SECONDARY {
++        c"TOO_LARGE".as_ptr()
++    } else {
++        DRBD_ROLE_S_NAMES[s as usize].as_ptr()
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn drbd_disk_str(s: c_uint) -> *const c_char {
++    if s > D_UP_TO_DATE {
++        c"TOO_LARGE".as_ptr()
++    } else {
++        DRBD_DISK_S_NAMES[s as usize].as_ptr()
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn drbd_set_st_err_str(err: c_int) -> *const c_char {
++    if err <= SS_AFTER_LAST_ERROR {
++        c"TOO_SMALL".as_ptr()
++    } else if err > SS_TWO_PRIMARIES {
++        c"TOO_LARGE".as_ptr()
++    } else {
++        DRBD_STATE_SW_ERRORS[(-err) as usize].as_ptr()
++    }
++}
+--- a/drivers/bus/fsl-mc/Makefile	2026-12-07 01:51:46.801701106 +0000
++++ b/drivers/bus/fsl-mc/Makefile	2026-12-07 01:51:46.803701102 +0000
+@@ -10,7 +10,7 @@
+ 		      mc-sys.o \
+ 		      mc-io.o \
+ 		      dpbp.o \
+-		      dpcon.o \
++		      dpcon_rust.o \
+ 		      dprc.o \
+ 		      dprc-driver.o \
+ 		      fsl-mc-allocator.o \
+--- /dev/null
++++ b/drivers/bus/fsl-mc/dpcon_rust.rs
+@@ -0,0 +1,240 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
++
++use core::ffi::c_int;
++use kernel::bindings::*;
++use kernel::export_c_symbol_gpl;
++
++const MC_CMD_NUM_OF_PARAMS: usize = 7;
++
++const DPCON_CMDID_OPEN: u16 = 0x0180;
++const DPCON_CMDID_CLOSE: u16 = 0x0181;
++const DPCON_CMDID_ENABLE: u16 = 0x0182;
++const DPCON_CMDID_DISABLE: u16 = 0x0183;
++const DPCON_CMDID_GET_ATTR: u16 = 0x0184;
++const DPCON_CMDID_RESET: u16 = 0x0185;
++const DPCON_CMDID_SET_NOTIFICATION: u16 = 0x0186;
++
++#[repr(C)]
++pub struct fsl_mc_io {
++    _private: [u8; 0],
++}
++
++#[repr(C)]
++pub struct fsl_mc_command {
++    pub header: u64,
++    pub params: [u64; MC_CMD_NUM_OF_PARAMS],
++}
++
++#[repr(C)]
++pub struct dpcon_attr {
++    pub id: c_int,
++    pub qbman_ch_id: u16,
++    pub num_priorities: u8,
++}
++
++#[repr(C)]
++pub struct dpcon_notification_cfg {
++    pub dpio_id: c_int,
++    pub priority: u8,
++    pub user_ctx: u64,
++}
++
++#[repr(C)]
++struct dpcon_cmd_open {
++    dpcon_id: u32,
++}
++
++#[repr(C)]
++struct dpcon_rsp_get_attr {
++    id: u32,
++    qbman_ch_id: u16,
++    num_priorities: u8,
++}
++
++#[repr(C)]
++struct dpcon_cmd_set_notification {
++    dpio_id: u32,
++    priority: u8,
++    pad: [u8; 3],
++    user_ctx: u64,
++}
++
++unsafe extern "C" {
++    fn mc_encode_cmd_header(cmd_id: u16, cmd_flags: u32, token: u16) -> u64;
++    fn mc_send_command(mc_io: *mut fsl_mc_io, cmd: *mut fsl_mc_command) -> c_int;
++    fn mc_cmd_hdr_read_token(cmd: *mut fsl_mc_command) -> u16;
++}
++
++#[inline]
++fn cpu_to_le32(val: u32) -> u32 {
++    val.to_le()
++}
++
++#[inline]
++fn cpu_to_le64(val: u64) -> u64 {
++    val.to_le()
++}
++
++#[inline]
++fn le32_to_cpu(val: u32) -> u32 {
++    u32::from_le(val)
++}
++
++#[inline]
++fn le16_to_cpu(val: u16) -> u16 {
++    u16::from_le(val)
++}
++
++/// Open a control session for the specified object.
++///
++/// Returns 0 on success, or a negative error code.
++#[no_mangle]
++pub unsafe extern "C" fn dpcon_open(
++    mc_io: *mut fsl_mc_io,
++    cmd_flags: u32,
++    dpcon_id: c_int,
++    token: *mut u16,
++) -> c_int {
++    let mut cmd: fsl_mc_command = unsafe { core::mem::zeroed() };
++
++    cmd.header = unsafe { mc_encode_cmd_header(DPCON_CMDID_OPEN, cmd_flags, 0) };
++    let dpcon_cmd =
++        unsafe { &mut *((&mut cmd.params[0] as *mut u64).cast::<dpcon_cmd_open>()) };
++    dpcon_cmd.dpcon_id = cpu_to_le32(dpcon_id as u32);
++
++    let err = unsafe { mc_send_command(mc_io, &mut cmd) };
++    if err != 0 {
++        return err;
++    }
++
++    unsafe { *token = mc_cmd_hdr_read_token(&mut cmd) };
++
++    0
++}
++export_c_symbol_gpl!(dpcon_open);
++
++/// Close the control session of the object.
++///
++/// Returns 0 on success, or a negative error code.
++#[no_mangle]
++pub unsafe extern "C" fn dpcon_close(
++    mc_io: *mut fsl_mc_io,
++    cmd_flags: u32,
++    token: u16,
++) -> c_int {
++    let mut cmd: fsl_mc_command = unsafe { core::mem::zeroed() };
++
++    cmd.header = unsafe { mc_encode_cmd_header(DPCON_CMDID_CLOSE, cmd_flags, token) };
++
++    unsafe { mc_send_command(mc_io, &mut cmd) }
++}
++export_c_symbol_gpl!(dpcon_close);
++
++/// Enable the DPCON.
++///
++/// Returns 0 on success, or a negative error code.
++#[no_mangle]
++pub unsafe extern "C" fn dpcon_enable(
++    mc_io: *mut fsl_mc_io,
++    cmd_flags: u32,
++    token: u16,
++) -> c_int {
++    let mut cmd: fsl_mc_command = unsafe { core::mem::zeroed() };
++
++    cmd.header = unsafe { mc_encode_cmd_header(DPCON_CMDID_ENABLE, cmd_flags, token) };
++
++    unsafe { mc_send_command(mc_io, &mut cmd) }
++}
++export_c_symbol_gpl!(dpcon_enable);
++
++/// Disable the DPCON.
++///
++/// Returns 0 on success, or a negative error code.
++#[no_mangle]
++pub unsafe extern "C" fn dpcon_disable(
++    mc_io: *mut fsl_mc_io,
++    cmd_flags: u32,
++    token: u16,
++) -> c_int {
++    let mut cmd: fsl_mc_command = unsafe { core::mem::zeroed() };
++
++    cmd.header = unsafe { mc_encode_cmd_header(DPCON_CMDID_DISABLE, cmd_flags, token) };
++
++    unsafe { mc_send_command(mc_io, &mut cmd) }
++}
++export_c_symbol_gpl!(dpcon_disable);
++
++/// Reset the DPCON, returning the object to its initial state.
++///
++/// Returns 0 on success, or a negative error code.
++#[no_mangle]
++pub unsafe extern "C" fn dpcon_reset(
++    mc_io: *mut fsl_mc_io,
++    cmd_flags: u32,
++    token: u16,
++) -> c_int {
++    let mut cmd: fsl_mc_command = unsafe { core::mem::zeroed() };
++
++    cmd.header = unsafe { mc_encode_cmd_header(DPCON_CMDID_RESET, cmd_flags, token) };
++
++    unsafe { mc_send_command(mc_io, &mut cmd) }
++}
++export_c_symbol_gpl!(dpcon_reset);
++
++/// Retrieve DPCON attributes.
++///
++/// Returns 0 on success, or a negative error code.
++#[no_mangle]
++pub unsafe extern "C" fn dpcon_get_attributes(
++    mc_io: *mut fsl_mc_io,
++    cmd_flags: u32,
++    token: u16,
++    attr: *mut dpcon_attr,
++) -> c_int {
++    let mut cmd: fsl_mc_command = unsafe { core::mem::zeroed() };
++
++    cmd.header = unsafe { mc_encode_cmd_header(DPCON_CMDID_GET_ATTR, cmd_flags, token) };
++
++    let err = unsafe { mc_send_command(mc_io, &mut cmd) };
++    if err != 0 {
++        return err;
++    }
++
++    let dpcon_rsp =
++        unsafe { &*((&cmd.params[0] as *const u64).cast::<dpcon_rsp_get_attr>()) };
++    unsafe {
++        (*attr).id = le32_to_cpu(dpcon_rsp.id) as c_int;
++        (*attr).qbman_ch_id = le16_to_cpu(dpcon_rsp.qbman_ch_id);
++        (*attr).num_priorities = dpcon_rsp.num_priorities;
++    }
++
++    0
++}
++export_c_symbol_gpl!(dpcon_get_attributes);
++
++/// Set the DPCON notification destination.
++///
++/// Returns 0 on success, or a negative error code.
++#[no_mangle]
++pub unsafe extern "C" fn dpcon_set_notification(
++    mc_io: *mut fsl_mc_io,
++    cmd_flags: u32,
++    token: u16,
++    cfg: *mut dpcon_notification_cfg,
++) -> c_int {
++    let mut cmd: fsl_mc_command = unsafe { core::mem::zeroed() };
++
++    cmd.header =
++        unsafe { mc_encode_cmd_header(DPCON_CMDID_SET_NOTIFICATION, cmd_flags, token) };
++    let dpcon_cmd = unsafe {
++        &mut *((&mut cmd.params[0] as *mut u64).cast::<dpcon_cmd_set_notification>())
++    };
++    unsafe {
++        dpcon_cmd.dpio_id = cpu_to_le32((*cfg).dpio_id as u32);
++        dpcon_cmd.priority = (*cfg).priority;
++        dpcon_cmd.user_ctx = cpu_to_le64((*cfg).user_ctx);
++    }
++
++    unsafe { mc_send_command(mc_io, &mut cmd) }
++}
++export_c_symbol_gpl!(dpcon_set_notification);
+--- a/drivers/gpu/drm/pl111/Makefile	2026-12-07 01:51:46.817701070 +0000
++++ b/drivers/gpu/drm/pl111/Makefile	2026-12-07 01:51:46.818701067 +0000
+@@ -3,7 +3,7 @@
+ 		pl111_versatile.o \
+ 		pl111_drv.o
+ 
+-pl111_drm-$(CONFIG_ARCH_NOMADIK) += pl111_nomadik.o
++pl111_drm-$(CONFIG_ARCH_NOMADIK) += pl111_nomadik_rust.o
+ pl111_drm-$(CONFIG_DEBUG_FS) += pl111_debugfs.o
+ 
+ obj-$(CONFIG_DRM_PL111) += pl111_drm.o
+--- /dev/null
++++ b/drivers/gpu/drm/pl111/pl111_nomadik_rust.rs
+@@ -0,0 +1,54 @@
++use core::ffi::{c_char, c_int, c_uint};
++use kernel::bindings::{drm_device, regmap};
++
++const PMU_CTRL_OFFSET: c_uint = 0x0000;
++const PMU_CTRL_LCDNDIF: c_uint = 1 << 26;
++const DRM_UT_DRIVER: c_int = 0x02;
++const MAX_ERRNO: usize = 4095;
++
++#[inline]
++fn is_err_ptr<T>(ptr: *const T) -> bool {
++    (ptr as usize) >= usize::MAX - MAX_ERRNO + 1
++}
++
++unsafe extern "C" {
++    fn syscon_regmap_lookup_by_compatible(s: *const c_char) -> *mut regmap;
++
++    fn regmap_update_bits(
++        map: *mut regmap,
++        reg: c_uint,
++        mask: c_uint,
++        val: c_uint,
++    ) -> c_int;
++
++    fn _drm_printk(
++        level: *const c_char,
++        type_: c_int,
++        dev: *mut drm_device,
++        fmt: *const c_char,
++        ...
++    );
++}
++
++/// Initializes the Nomadik PMU mux for the PL111 CLCD.
++#[no_mangle]
++pub unsafe extern "C" fn pl111_nomadik_init(dev: *mut drm_device) {
++    let pmu_regmap =
++        unsafe { syscon_regmap_lookup_by_compatible(c"stericsson,nomadik-pmu".as_ptr()) };
++
++    if is_err_ptr(pmu_regmap as *const regmap) {
++        return;
++    }
++
++    unsafe {
++        let _ = regmap_update_bits(pmu_regmap, PMU_CTRL_OFFSET, PMU_CTRL_LCDNDIF, 0);
++        _drm_printk(
++            c"\x016".as_ptr(),
++            DRM_UT_DRIVER,
++            dev,
++            c"set Nomadik PMU mux to CLCD mode\n".as_ptr(),
++        );
++    }
++}
++
++kernel::export_c_symbol_gpl!(pl111_nomadik_init);
+--- a/drivers/gpu/drm/xe/Makefile	2026-12-07 01:51:46.833701033 +0000
++++ b/drivers/gpu/drm/xe/Makefile	2026-12-07 01:51:46.834701031 +0000
+@@ -199,7 +199,7 @@
+ 	xe_tile_sriov_pf_debugfs.o
+ 
+ ifdef CONFIG_XE_VFIO_PCI
+-	xe-$(CONFIG_PCI_IOV) += xe_sriov_vfio.o
++	xe-$(CONFIG_PCI_IOV) += xe_sriov_vfio_rust.o
+ endif
+ 
+ # include helpers for tests even when XE is built-in
+--- /dev/null
++++ b/drivers/gpu/drm/xe/xe_sriov_vfio_rust.rs
+@@ -0,0 +1,256 @@
++use core::ffi::{c_char, c_int, c_uint};
++
++use kernel::bindings;
++
++/// Opaque C ABI handle for `struct xe_device`.
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct xe_device {
++    _private: [u8; 0],
++}
++
++const PFID: c_uint = 0;
++
++unsafe extern "C" {
++    fn xe_pci_to_pf_device(pdev: *mut bindings::pci_dev) -> *mut xe_device;
++    fn xe_sriov_is_pf(xe: *mut xe_device) -> bool;
++    fn xe_sriov_pf_migration_supported(xe: *mut xe_device) -> bool;
++    fn xe_sriov_pf_num_vfs(xe: *mut xe_device) -> c_uint;
++
++    fn xe_sriov_pf_control_wait_flr(xe: *mut xe_device, vfid: c_uint) -> c_int;
++    fn xe_sriov_pf_control_prepare_flr(xe: *mut xe_device, vfid: c_uint) -> c_int;
++    fn xe_sriov_pf_control_pause_vf(xe: *mut xe_device, vfid: c_uint) -> c_int;
++    fn xe_sriov_pf_control_resume_vf(xe: *mut xe_device, vfid: c_uint) -> c_int;
++    fn xe_sriov_pf_control_trigger_save_vf(xe: *mut xe_device, vfid: c_uint) -> c_int;
++    fn xe_sriov_pf_control_finish_save_vf(xe: *mut xe_device, vfid: c_uint) -> c_int;
++    fn xe_sriov_pf_control_trigger_restore_vf(xe: *mut xe_device, vfid: c_uint) -> c_int;
++    fn xe_sriov_pf_control_finish_restore_vf(xe: *mut xe_device, vfid: c_uint) -> c_int;
++    fn xe_sriov_pf_control_stop_vf(xe: *mut xe_device, vfid: c_uint) -> c_int;
++    fn xe_sriov_pf_migration_size(xe: *mut xe_device, vfid: c_uint) -> isize;
++
++    fn xe_sriov_pf_migration_read(
++        xe: *mut xe_device,
++        vfid: c_uint,
++        buf: *mut c_char,
++        len: usize,
++    ) -> isize;
++    fn xe_sriov_pf_migration_write(
++        xe: *mut xe_device,
++        vfid: c_uint,
++        buf: *const c_char,
++        len: usize,
++    ) -> isize;
++
++    fn xe_pm_runtime_get_noresume(xe: *mut xe_device);
++    fn xe_pm_runtime_put(xe: *mut xe_device) -> c_int;
++}
++
++unsafe fn is_sriov_pf(xe: *mut xe_device) -> bool {
++    unsafe { xe_sriov_is_pf(xe) }
++}
++
++unsafe fn check_vfid(xe: *mut xe_device, vfid: c_uint) -> Option<c_int> {
++    if !unsafe { is_sriov_pf(xe) } {
++        return Some(-(bindings::EPERM as c_int));
++    }
++    if vfid == PFID || vfid > unsafe { xe_sriov_pf_num_vfs(xe) } {
++        return Some(-(bindings::EINVAL as c_int));
++    }
++    None
++}
++
++struct XePmRuntimeNoResume {
++    xe: *mut xe_device,
++}
++
++impl XePmRuntimeNoResume {
++    unsafe fn new(xe: *mut xe_device) -> Self {
++        unsafe { xe_pm_runtime_get_noresume(xe) };
++        Self { xe }
++    }
++}
++
++impl Drop for XePmRuntimeNoResume {
++    fn drop(&mut self) {
++        let _ = unsafe { xe_pm_runtime_put(self.xe) };
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn xe_sriov_vfio_get_pf(
++    pdev: *mut bindings::pci_dev,
++) -> *mut xe_device {
++    unsafe { xe_pci_to_pf_device(pdev) }
++}
++kernel::export_c_symbol!(xe_sriov_vfio_get_pf);
++
++#[no_mangle]
++pub unsafe extern "C" fn xe_sriov_vfio_migration_supported(
++    xe: *mut xe_device,
++) -> bool {
++    if !unsafe { is_sriov_pf(xe) } {
++        return false;
++    }
++    unsafe { xe_sriov_pf_migration_supported(xe) }
++}
++kernel::export_c_symbol!(xe_sriov_vfio_migration_supported);
++
++#[no_mangle]
++pub unsafe extern "C" fn xe_sriov_vfio_wait_flr_done(
++    xe: *mut xe_device,
++    vfid: c_uint,
++) -> c_int {
++    if let Some(err) = unsafe { check_vfid(xe, vfid) } {
++        return err;
++    }
++    let _guard = unsafe { XePmRuntimeNoResume::new(xe) };
++    unsafe { xe_sriov_pf_control_wait_flr(xe, vfid) }
++}
++kernel::export_c_symbol!(xe_sriov_vfio_wait_flr_done);
++
++#[no_mangle]
++pub unsafe extern "C" fn xe_sriov_vfio_flr_prepare(
++    xe: *mut xe_device,
++    vfid: c_uint,
++) -> c_int {
++    if let Some(err) = unsafe { check_vfid(xe, vfid) } {
++        return err;
++    }
++    let _guard = unsafe { XePmRuntimeNoResume::new(xe) };
++    unsafe { xe_sriov_pf_control_prepare_flr(xe, vfid) }
++}
++kernel::export_c_symbol!(xe_sriov_vfio_flr_prepare);
++
++#[no_mangle]
++pub unsafe extern "C" fn xe_sriov_vfio_suspend_device(
++    xe: *mut xe_device,
++    vfid: c_uint,
++) -> c_int {
++    if let Some(err) = unsafe { check_vfid(xe, vfid) } {
++        return err;
++    }
++    let _guard = unsafe { XePmRuntimeNoResume::new(xe) };
++    unsafe { xe_sriov_pf_control_pause_vf(xe, vfid) }
++}
++kernel::export_c_symbol!(xe_sriov_vfio_suspend_device);
++
++#[no_mangle]
++pub unsafe extern "C" fn xe_sriov_vfio_resume_device(
++    xe: *mut xe_device,
++    vfid: c_uint,
++) -> c_int {
++    if let Some(err) = unsafe { check_vfid(xe, vfid) } {
++        return err;
++    }
++    let _guard = unsafe { XePmRuntimeNoResume::new(xe) };
++    unsafe { xe_sriov_pf_control_resume_vf(xe, vfid) }
++}
++kernel::export_c_symbol!(xe_sriov_vfio_resume_device);
++
++#[no_mangle]
++pub unsafe extern "C" fn xe_sriov_vfio_stop_copy_enter(
++    xe: *mut xe_device,
++    vfid: c_uint,
++) -> c_int {
++    if let Some(err) = unsafe { check_vfid(xe, vfid) } {
++        return err;
++    }
++    let _guard = unsafe { XePmRuntimeNoResume::new(xe) };
++    unsafe { xe_sriov_pf_control_trigger_save_vf(xe, vfid) }
++}
++kernel::export_c_symbol!(xe_sriov_vfio_stop_copy_enter);
++
++#[no_mangle]
++pub unsafe extern "C" fn xe_sriov_vfio_stop_copy_exit(
++    xe: *mut xe_device,
++    vfid: c_uint,
++) -> c_int {
++    if let Some(err) = unsafe { check_vfid(xe, vfid) } {
++        return err;
++    }
++    let _guard = unsafe { XePmRuntimeNoResume::new(xe) };
++    unsafe { xe_sriov_pf_control_finish_save_vf(xe, vfid) }
++}
++kernel::export_c_symbol!(xe_sriov_vfio_stop_copy_exit);
++
++#[no_mangle]
++pub unsafe extern "C" fn xe_sriov_vfio_resume_data_enter(
++    xe: *mut xe_device,
++    vfid: c_uint,
++) -> c_int {
++    if let Some(err) = unsafe { check_vfid(xe, vfid) } {
++        return err;
++    }
++    let _guard = unsafe { XePmRuntimeNoResume::new(xe) };
++    unsafe { xe_sriov_pf_control_trigger_restore_vf(xe, vfid) }
++}
++kernel::export_c_symbol!(xe_sriov_vfio_resume_data_enter);
++
++#[no_mangle]
++pub unsafe extern "C" fn xe_sriov_vfio_resume_data_exit(
++    xe: *mut xe_device,
++    vfid: c_uint,
++) -> c_int {
++    if let Some(err) = unsafe { check_vfid(xe, vfid) } {
++        return err;
++    }
++    let _guard = unsafe { XePmRuntimeNoResume::new(xe) };
++    unsafe { xe_sriov_pf_control_finish_restore_vf(xe, vfid) }
++}
++kernel::export_c_symbol!(xe_sriov_vfio_resume_data_exit);
++
++#[no_mangle]
++pub unsafe extern "C" fn xe_sriov_vfio_error(
++    xe: *mut xe_device,
++    vfid: c_uint,
++) -> c_int {
++    if let Some(err) = unsafe { check_vfid(xe, vfid) } {
++        return err;
++    }
++    let _guard = unsafe { XePmRuntimeNoResume::new(xe) };
++    unsafe { xe_sriov_pf_control_stop_vf(xe, vfid) }
++}
++kernel::export_c_symbol!(xe_sriov_vfio_error);
++
++#[no_mangle]
++pub unsafe extern "C" fn xe_sriov_vfio_stop_copy_size(
++    xe: *mut xe_device,
++    vfid: c_uint,
++) -> isize {
++    if let Some(err) = unsafe { check_vfid(xe, vfid) } {
++        return err as isize;
++    }
++    let _guard = unsafe { XePmRuntimeNoResume::new(xe) };
++    unsafe { xe_sriov_pf_migration_size(xe, vfid) }
++}
++kernel::export_c_symbol!(xe_sriov_vfio_stop_copy_size);
++
++#[no_mangle]
++pub unsafe extern "C" fn xe_sriov_vfio_data_read(
++    xe: *mut xe_device,
++    vfid: c_uint,
++    buf: *mut c_char,
++    len: usize,
++) -> isize {
++    if let Some(err) = unsafe { check_vfid(xe, vfid) } {
++        return err as isize;
++    }
++    let _guard = unsafe { XePmRuntimeNoResume::new(xe) };
++    unsafe { xe_sriov_pf_migration_read(xe, vfid, buf, len) }
++}
++kernel::export_c_symbol!(xe_sriov_vfio_data_read);
++
++#[no_mangle]
++pub unsafe extern "C" fn xe_sriov_vfio_data_write(
++    xe: *mut xe_device,
++    vfid: c_uint,
++    buf: *const c_char,
++    len: usize,
++) -> isize {
++    if let Some(err) = unsafe { check_vfid(xe, vfid) } {
++        return err as isize;
++    }
++    let _guard = unsafe { XePmRuntimeNoResume::new(xe) };
++    unsafe { xe_sriov_pf_migration_write(xe, vfid, buf, len) }
++}
++kernel::export_c_symbol!(xe_sriov_vfio_data_write);
+--- a/drivers/s390/cio/Makefile	2026-12-07 01:51:46.848700999 +0000
++++ b/drivers/s390/cio/Makefile	2026-12-07 01:51:46.849700996 +0000
+@@ -10,7 +10,7 @@
+ CFLAGS_vfio_ccw_trace.o := -I$(src)
+ 
+ obj-y += airq.o blacklist.o chsc.o cio.o css.o chp.o idset.o isc.o \
+-	fcx.o itcw.o crw.o ccwreq.o trace.o ioasm.o cio_debugfs.o
++	fcx.o itcw.o crw.o ccwreq.o trace.o ioasm.o cio_debugfs_rust.o
+ ccw_device-objs += device.o device_fsm.o device_ops.o
+ ccw_device-objs += device_id.o device_pgid.o device_status.o
+ obj-y += ccw_device.o cmf.o
+--- /dev/null
++++ b/drivers/s390/cio/cio_debugfs_rust.rs
+@@ -0,0 +1,18 @@
++use core::ffi::c_int;
++use kernel::bindings;
++
++#[allow(non_upper_case_globals)]
++#[no_mangle]
++pub static mut cio_debugfs_dir: *mut bindings::dentry = core::ptr::null_mut();
++
++unsafe extern "C" fn cio_debugfs_init() -> c_int {
++    unsafe {
++        cio_debugfs_dir =
++            bindings::debugfs_create_dir(c"cio".as_ptr().cast(), bindings::arch_debugfs_dir);
++    }
++    0
++}
++
++#[used]
++#[link_section = ".initcall4.init"]
++static CIO_DEBUGFS_INITCALL: unsafe extern "C" fn() -> c_int = cio_debugfs_init;
+--- a/drivers/scsi/qedf/Makefile	2026-12-07 01:51:46.864700962 +0000
++++ b/drivers/scsi/qedf/Makefile	2026-12-07 01:51:46.865700960 +0000
+@@ -1,6 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+ obj-$(CONFIG_QEDF) := qedf.o
+ qedf-y = qedf_dbg.o qedf_main.o qedf_io.o qedf_fip.o \
+-	 qedf_attr.o qedf_els.o drv_scsi_fw_funcs.o drv_fcoe_fw_funcs.o
++	 qedf_attr.o qedf_els.o drv_scsi_fw_funcs_rust.o drv_fcoe_fw_funcs.o
+ 
+ qedf-$(CONFIG_DEBUG_FS) += qedf_debugfs.o
+--- /dev/null
++++ b/drivers/scsi/qedf/drv_scsi_fw_funcs_rust.rs
+@@ -0,0 +1,90 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* QLogic FCoE Offload Driver
++ * Copyright (c) 2016-2018 Cavium Inc.
++ */
++
++const SCSI_NUM_SGES_IN_CACHE: u8 = 0x4;
++const SCSI_NUM_SGES_SLOW_SGL_THR: u16 = 0x8;
++
++/// SCSI address pair.
++#[repr(C)]
++#[derive(Copy, Clone)]
++pub struct ScsiAddr {
++    pub lo: u32,
++    pub hi: u32,
++}
++
++/// Scatter-gather element.
++#[repr(C)]
++#[derive(Copy, Clone)]
++pub struct ScsiSge {
++    pub sge_addr: ScsiAddr,
++    pub sge_len: u32,
++}
++
++/// Cached scatter-gather elements.
++#[repr(C)]
++#[derive(Copy, Clone)]
++pub struct ScsiCachedSges {
++    pub sge: [ScsiSge; SCSI_NUM_SGES_IN_CACHE as usize],
++}
++
++/// Scatter-gather list parameters.
++#[repr(C)]
++#[derive(Copy, Clone)]
++pub struct ScsiSglParams {
++    pub sgl_addr: ScsiAddr,
++    pub sgl_total_length: u32,
++    pub sgl_num_sges: u16,
++}
++
++/// Scatter-gather task parameters.
++#[repr(C)]
++#[derive(Copy, Clone)]
++pub struct ScsiSglTaskParams {
++    pub sgl_phys_addr: ScsiAddr,
++    pub total_buffer_size: u32,
++    pub num_sges: u16,
++    pub sgl: *const ScsiSge,
++}
++
++/// Return whether the scatter-gather list is slow.
++#[no_mangle]
++pub unsafe extern "C" fn scsi_is_slow_sgl(num_sges: u16, small_mid_sge: bool) -> bool {
++    num_sges > SCSI_NUM_SGES_SLOW_SGL_THR && small_mid_sge
++}
++
++/// Initialize the SCSI scatter-gather list context.
++#[no_mangle]
++pub unsafe extern "C" fn init_scsi_sgl_context(
++    ctx_sgl_params: *mut ScsiSglParams,
++    ctx_data_desc: *mut ScsiCachedSges,
++    sgl_task_params: *mut ScsiSglTaskParams,
++) {
++    unsafe {
++        let num_sges_to_init: u8 = if (*sgl_task_params).num_sges
++            > SCSI_NUM_SGES_IN_CACHE as u16
++        {
++            SCSI_NUM_SGES_IN_CACHE
++        } else {
++            (*sgl_task_params).num_sges as u8
++        };
++
++        (*ctx_sgl_params).sgl_addr.lo = u32::to_le((*sgl_task_params).sgl_phys_addr.lo);
++        (*ctx_sgl_params).sgl_addr.hi = u32::to_le((*sgl_task_params).sgl_phys_addr.hi);
++        (*ctx_sgl_params).sgl_total_length = u32::to_le((*sgl_task_params).total_buffer_size);
++        (*ctx_sgl_params).sgl_num_sges = u16::to_le((*sgl_task_params).num_sges);
++
++        let mut sge_index: u8 = 0;
++        while sge_index < num_sges_to_init {
++            let src = *(*sgl_task_params).sgl.add(sge_index as usize);
++            let dst = &mut (*ctx_data_desc).sge[sge_index as usize];
++
++            dst.sge_addr.lo = u32::to_le(src.sge_addr.lo);
++            dst.sge_addr.hi = u32::to_le(src.sge_addr.hi);
++            dst.sge_len = u32::to_le(src.sge_len);
++
++            sge_index += 1;
++        }
++    }
++}
+--- a/drivers/soc/fsl/qbman/Makefile	2026-12-07 01:51:46.879700928 +0000
++++ b/drivers/soc/fsl/qbman/Makefile	2026-12-07 01:51:46.880700925 +0000
+@@ -4,7 +4,7 @@
+ 						   bman.o qman.o dpaa_sys.o
+ 
+ obj-$(CONFIG_FSL_BMAN_TEST)                     += bman-test.o
+-bman-test-y                                      = bman_test.o
++bman-test-y                                      = bman_test_rust.o
+ bman-test-$(CONFIG_FSL_BMAN_TEST_API)           += bman_test_api.o
+ 
+ obj-$(CONFIG_FSL_QMAN_TEST)			+= qman-test.o
+--- /dev/null
++++ b/drivers/soc/fsl/qbman/bman_test_rust.rs
+@@ -0,0 +1,49 @@
++// SPDX-License-Identifier: (BSD-3-Clause OR GPL-2.0)
++// Copyright 2008 - 2016 Freescale Semiconductor, Inc.
++
++use core::ffi::c_int;
++
++#[cfg(CONFIG_FSL_BMAN_TEST_API)]
++unsafe extern "C" {
++    fn bman_test_api();
++}
++
++#[cfg(CONFIG_FSL_BMAN_TEST_API)]
++unsafe fn bman_test_run() {
++    let mut loop_: c_int = 1;
++
++    while loop_ != 0 {
++        loop_ -= 1;
++        unsafe { bman_test_api() };
++    }
++}
++
++#[cfg(not(CONFIG_FSL_BMAN_TEST_API))]
++unsafe fn bman_test_run() {}
++
++unsafe extern "C" fn test_init() -> c_int {
++    unsafe { bman_test_run() };
++    0
++}
++
++unsafe extern "C" fn test_exit() {}
++
++#[used]
++#[link_section = ".initcall6.init"]
++static TEST_INIT: unsafe extern "C" fn() -> c_int = test_init;
++
++#[used]
++#[link_section = ".exitcall.exit"]
++static TEST_EXIT: unsafe extern "C" fn() = test_exit;
++
++#[used]
++#[link_section = ".modinfo"]
++static MODINFO_AUTHOR: [u8; 20] = *b"author=Geoff Thorpe\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static MODINFO_LICENSE: [u8; 21] = *b"license=Dual BSD/GPL\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static MODINFO_DESCRIPTION: [u8; 25] = *b"description=BMan testing\0";
+--- a/drivers/soc/fsl/qbman/Makefile	2026-12-07 01:51:46.894700893 +0000
++++ b/drivers/soc/fsl/qbman/Makefile	2026-12-07 01:51:46.895700891 +0000
+@@ -8,6 +8,6 @@
+ bman-test-$(CONFIG_FSL_BMAN_TEST_API)           += bman_test_api.o
+ 
+ obj-$(CONFIG_FSL_QMAN_TEST)			+= qman-test.o
+-qman-test-y					 = qman_test.o
++qman-test-y					 = qman_test_rust.o
+ qman-test-$(CONFIG_FSL_QMAN_TEST_API)		+= qman_test_api.o
+ qman-test-$(CONFIG_FSL_QMAN_TEST_STASH)		+= qman_test_stash.o
+--- /dev/null
++++ b/drivers/soc/fsl/qbman/qman_test_rust.rs
+@@ -0,0 +1,65 @@
++use core::ffi::c_int;
++
++#[cfg(CONFIG_FSL_QMAN_TEST_STASH)]
++unsafe extern "C" {
++    fn qman_test_stash() -> c_int;
++}
++
++#[cfg(CONFIG_FSL_QMAN_TEST_API)]
++unsafe extern "C" {
++    fn qman_test_api() -> c_int;
++}
++
++unsafe extern "C" fn test_init() -> c_int {
++    let mut loop_ = 1i32;
++    #[allow(unused_mut)]
++    let mut err = 0i32;
++
++    loop {
++        let old = loop_;
++        loop_ = loop_.wrapping_sub(1);
++        if old == 0 {
++            break;
++        }
++
++        #[cfg(CONFIG_FSL_QMAN_TEST_STASH)]
++        {
++            err = unsafe { qman_test_stash() };
++            if err != 0 {
++                break;
++            }
++        }
++
++        #[cfg(CONFIG_FSL_QMAN_TEST_API)]
++        {
++            err = unsafe { qman_test_api() };
++            if err != 0 {
++                break;
++            }
++        }
++    }
++
++    err
++}
++
++unsafe extern "C" fn test_exit() {}
++
++#[used]
++#[link_section = ".initcall6.init"]
++static TEST_INITCALL: unsafe extern "C" fn() -> c_int = test_init;
++
++#[used]
++#[link_section = ".exitcall.exit"]
++static TEST_EXITCALL: unsafe extern "C" fn() = test_exit;
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_AUTHOR_INFO: [u8; 20] = *b"author=Geoff Thorpe\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_LICENSE_INFO: [u8; 21] = *b"license=Dual BSD/GPL\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_DESCRIPTION_INFO: [u8; 25] = *b"description=QMan testing\0";
+--- a/drivers/soc/mediatek/Makefile	2026-12-07 01:51:46.910700857 +0000
++++ b/drivers/soc/mediatek/Makefile	2026-12-07 01:51:46.911700854 +0000
+@@ -2,7 +2,7 @@
+ obj-$(CONFIG_MTK_CMDQ) += mtk-cmdq-helper.o
+ obj-$(CONFIG_MTK_DEVAPC) += mtk-devapc.o
+ obj-$(CONFIG_MTK_DVFSRC) += mtk-dvfsrc.o
+-obj-$(CONFIG_MTK_INFRACFG) += mtk-infracfg.o
++obj-$(CONFIG_MTK_INFRACFG) += mtk-infracfg_rust.o
+ obj-$(CONFIG_MTK_PMIC_WRAP) += mtk-pmic-wrap.o
+ obj-$(CONFIG_MTK_REGULATOR_COUPLER) += mtk-regulator-coupler.o
+ obj-$(CONFIG_MTK_MMSYS) += mtk-mmsys.o
+--- /dev/null
++++ b/drivers/soc/mediatek/mtk-infracfg_rust.rs
+@@ -0,0 +1,153 @@
++use core::ffi::{c_char, c_int, c_uint, c_ulong};
++
++use kernel::bindings;
++
++const MTK_POLL_DELAY_US: u32 = 10;
++const MTK_POLL_TIMEOUT_US: u32 = 1_000_000;
++
++const INFRA_TOPAXI_PROTECTEN: u32 = 0x0220;
++const INFRA_TOPAXI_PROTECTSTA1: u32 = 0x0228;
++const INFRA_TOPAXI_PROTECTEN_SET: u32 = 0x0260;
++const INFRA_TOPAXI_PROTECTEN_CLR: u32 = 0x0264;
++
++const MT8192_INFRA_CTRL: u32 = 0x0300;
++const MT8192_INFRA_CTRL_DISABLE_MFG2ACP: u32 = 1 << 1;
++
++const ETIMEDOUT: c_int = 110;
++const MAX_ERRNO: usize = 4095;
++
++unsafe extern "C" {
++    fn regmap_update_bits(
++        map: *mut bindings::regmap,
++        reg: c_uint,
++        mask: c_uint,
++        val: c_uint,
++    ) -> c_int;
++    fn regmap_write(map: *mut bindings::regmap, reg: c_uint, val: c_uint) -> c_int;
++    fn regmap_read(map: *mut bindings::regmap, reg: c_uint, val: *mut c_uint) -> c_int;
++    fn regmap_set_bits(map: *mut bindings::regmap, reg: c_uint, bits: c_uint) -> c_int;
++    fn syscon_regmap_lookup_by_compatible(s: *const c_char) -> *mut bindings::regmap;
++    fn usleep_range(min: c_ulong, max: c_ulong);
++    fn ktime_get() -> i64;
++}
++
++fn is_err<T>(ptr: *mut T) -> bool {
++    (ptr as usize) >= usize::MAX - MAX_ERRNO + 1
++}
++
++unsafe fn regmap_read_poll_timeout(
++    map: *mut bindings::regmap,
++    addr: u32,
++    val: &mut u32,
++    cond: impl Fn(u32) -> bool,
++    sleep_us: u32,
++    timeout_us: u32,
++) -> c_int {
++    let timeout = unsafe { ktime_get() }.wrapping_add((timeout_us as i64) * 1000);
++
++    loop {
++        let ret = unsafe { regmap_read(map, addr, val as *mut u32) };
++        if ret != 0 {
++            return ret;
++        }
++        if cond(*val) {
++            return 0;
++        }
++        if timeout_us != 0 && unsafe { ktime_get() } > timeout {
++            return -ETIMEDOUT;
++        }
++        if sleep_us != 0 {
++            unsafe {
++                usleep_range(sleep_us as c_ulong, (sleep_us + 10) as c_ulong);
++            }
++        }
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn mtk_infracfg_set_bus_protection(
++    infracfg: *mut bindings::regmap,
++    mask: u32,
++    reg_update: bool,
++) -> c_int {
++    let mut val: u32 = 0;
++
++    if reg_update {
++        unsafe {
++            let _ = regmap_update_bits(
++                infracfg,
++                INFRA_TOPAXI_PROTECTEN,
++                mask,
++                mask,
++            );
++        }
++    } else {
++        unsafe {
++            let _ = regmap_write(infracfg, INFRA_TOPAXI_PROTECTEN_SET, mask);
++        }
++    }
++
++    unsafe {
++        regmap_read_poll_timeout(
++            infracfg,
++            INFRA_TOPAXI_PROTECTSTA1,
++            &mut val,
++            |v| (v & mask) == mask,
++            MTK_POLL_DELAY_US,
++            MTK_POLL_TIMEOUT_US,
++        )
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn mtk_infracfg_clear_bus_protection(
++    infracfg: *mut bindings::regmap,
++    mask: u32,
++    reg_update: bool,
++) -> c_int {
++    let mut val: u32 = 0;
++
++    if reg_update {
++        unsafe {
++            let _ = regmap_update_bits(infracfg, INFRA_TOPAXI_PROTECTEN, mask, 0);
++        }
++    } else {
++        unsafe {
++            let _ = regmap_write(infracfg, INFRA_TOPAXI_PROTECTEN_CLR, mask);
++        }
++    }
++
++    unsafe {
++        regmap_read_poll_timeout(
++            infracfg,
++            INFRA_TOPAXI_PROTECTSTA1,
++            &mut val,
++            |v| (v & mask) == 0,
++            MTK_POLL_DELAY_US,
++            MTK_POLL_TIMEOUT_US,
++        )
++    }
++}
++
++#[link_section = ".init.text"]
++unsafe extern "C" fn mtk_infracfg_init() -> c_int {
++    let infracfg = unsafe {
++        syscon_regmap_lookup_by_compatible(c"mediatek,mt8192-infracfg".as_ptr())
++    };
++
++    if !is_err(infracfg) {
++        unsafe {
++            let _ = regmap_set_bits(
++                infracfg,
++                MT8192_INFRA_CTRL,
++                MT8192_INFRA_CTRL_DISABLE_MFG2ACP,
++            );
++        }
++    }
++
++    0
++}
++
++#[used]
++#[link_section = ".initcall2.init"]
++static MTK_INFRACFG_INITCALL: unsafe extern "C" fn() -> c_int = mtk_infracfg_init;
+--- a/drivers/soc/renesas/Makefile	2026-12-07 01:51:46.925700822 +0000
++++ b/drivers/soc/renesas/Makefile	2026-12-07 01:51:46.926700820 +0000
+@@ -6,7 +6,7 @@
+ ifdef CONFIG_SMP
+ obj-$(CONFIG_ARCH_R9A06G032)	+= r9a06g032-smp.o
+ endif
+-obj-$(CONFIG_SYSC_R9A08G045)	+= r9a08g045-sysc.o
++obj-$(CONFIG_SYSC_R9A08G045)	+= r9a08g045-sysc_rust.o
+ obj-$(CONFIG_SYSC_R9A08G046)	+= r9a08g046-sysc_rust.o
+ obj-$(CONFIG_SYS_R9A09G047)	+= r9a09g047-sys.o
+ obj-$(CONFIG_SYS_R9A09G056)	+= r9a09g056-sys.o
+--- /dev/null
++++ b/drivers/soc/renesas/r9a08g045-sysc_rust.rs
+@@ -0,0 +1,100 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use core::ffi::{c_char, c_uint};
++use kernel::bindings::device;
++
++const SYS_XSPI_MAP_STAADD_CS0: c_uint = 0x348;
++const SYS_XSPI_MAP_ENDADD_CS0: c_uint = 0x34c;
++const SYS_XSPI_MAP_STAADD_CS1: c_uint = 0x350;
++const SYS_XSPI_MAP_ENDADD_CS1: c_uint = 0x354;
++const SYS_GETH0_CFG: c_uint = 0x380;
++const SYS_GETH1_CFG: c_uint = 0x390;
++const SYS_PCIE_CFG: c_uint = 0x3a0;
++const SYS_PCIE_MON: c_uint = 0x3a4;
++const SYS_PCIE_ERR_MON: c_uint = 0x3ac;
++const SYS_PCIE_PHY: c_uint = 0x3b4;
++const SYS_I2C0_CFG: c_uint = 0x400;
++const SYS_I2C1_CFG: c_uint = 0x410;
++const SYS_I2C2_CFG: c_uint = 0x420;
++const SYS_I2C3_CFG: c_uint = 0x430;
++const SYS_I3C_CFG: c_uint = 0x440;
++const SYS_USB_PWRRDY: c_uint = 0xd70;
++const SYS_PCIE_RST_RSM_B: c_uint = 0xd74;
++
++#[repr(C)]
++struct rz_sysc_soc_id_init_data {
++    family: *const c_char,
++    id: c_uint,
++    devid_offset: c_uint,
++    revision_mask: c_uint,
++    specific_id_mask: c_uint,
++}
++
++unsafe impl Sync for rz_sysc_soc_id_init_data {}
++
++#[repr(C)]
++struct rz_sysc_init_data {
++    soc_id_init_data: *const rz_sysc_soc_id_init_data,
++    readable_reg: Option<unsafe extern "C" fn(dev: *mut device, reg: c_uint) -> bool>,
++    writeable_reg: Option<unsafe extern "C" fn(dev: *mut device, reg: c_uint) -> bool>,
++    max_register: c_uint,
++}
++
++unsafe impl Sync for rz_sysc_init_data {}
++
++#[link_section = ".init.rodata"]
++static rzg3s_sysc_soc_id_init_data: rz_sysc_soc_id_init_data = rz_sysc_soc_id_init_data {
++    family: c"RZ/G3S".as_ptr(),
++    id: 0x85e0447,
++    devid_offset: 0xa04,
++    revision_mask: 0xf0000000,
++    specific_id_mask: 0x0fffffff,
++};
++
++unsafe extern "C" fn rzg3s_regmap_readable_writeable_reg(reg: c_uint) -> bool {
++    match reg {
++        SYS_XSPI_MAP_STAADD_CS0
++        | SYS_XSPI_MAP_ENDADD_CS0
++        | SYS_XSPI_MAP_STAADD_CS1
++        | SYS_XSPI_MAP_ENDADD_CS1
++        | SYS_PCIE_CFG
++        | SYS_PCIE_PHY
++        | SYS_I2C0_CFG
++        | SYS_I2C1_CFG
++        | SYS_I2C2_CFG
++        | SYS_I2C3_CFG
++        | SYS_I3C_CFG
++        | SYS_USB_PWRRDY
++        | SYS_PCIE_RST_RSM_B => true,
++        _ => false,
++    }
++}
++
++unsafe extern "C" fn rzg3s_regmap_readable_reg(dev: *mut device, reg: c_uint) -> bool {
++    let _ = dev;
++
++    if unsafe { rzg3s_regmap_readable_writeable_reg(reg) } {
++        return true;
++    }
++
++    match reg {
++        SYS_GETH0_CFG | SYS_GETH1_CFG | SYS_PCIE_MON | SYS_PCIE_ERR_MON => true,
++        _ => false,
++    }
++}
++
++unsafe extern "C" fn rzg3s_regmap_writeable_reg(dev: *mut device, reg: c_uint) -> bool {
++    let _ = dev;
++
++    unsafe { rzg3s_regmap_readable_writeable_reg(reg) }
++}
++
++#[used]
++#[no_mangle]
++#[link_section = ".init.rodata"]
++pub static rzg3s_sysc_init_data: rz_sysc_init_data = rz_sysc_init_data {
++    soc_id_init_data: &rzg3s_sysc_soc_id_init_data,
++    readable_reg: Some(rzg3s_regmap_readable_reg),
++    writeable_reg: Some(rzg3s_regmap_writeable_reg),
++    max_register: 0xe20,
++};
+--- a/drivers/soc/renesas/Makefile	2026-12-07 01:51:46.940700788 +0000
++++ b/drivers/soc/renesas/Makefile	2026-12-07 01:51:46.942700784 +0000
+@@ -7,7 +7,7 @@
+ obj-$(CONFIG_ARCH_R9A06G032)	+= r9a06g032-smp.o
+ endif
+ obj-$(CONFIG_SYSC_R9A08G045)	+= r9a08g045-sysc_rust.o
+-obj-$(CONFIG_SYSC_R9A08G046)	+= r9a08g046-sysc.o
++obj-$(CONFIG_SYSC_R9A08G046)	+= r9a08g046-sysc_rust.o
+ obj-$(CONFIG_SYS_R9A09G047)	+= r9a09g047-sys.o
+ obj-$(CONFIG_SYS_R9A09G056)	+= r9a09g056-sys.o
+ obj-$(CONFIG_SYS_R9A09G057)	+= r9a09g057-sys.o
+--- /dev/null
++++ b/drivers/soc/renesas/r9a08g046-sysc_rust.rs
+@@ -0,0 +1,108 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use core::ffi::{c_char, c_uint};
++use kernel::bindings;
++
++const SYS_XSPI_MAP_STAADD_CS0: c_uint = 0x348;
++const SYS_XSPI_MAP_ENDADD_CS0: c_uint = 0x34c;
++const SYS_XSPI_MAP_STAADD_CS1: c_uint = 0x350;
++const SYS_XSPI_MAP_ENDADD_CS1: c_uint = 0x354;
++const SYS_GETH0_CFG: c_uint = 0x380;
++const SYS_GETH1_CFG: c_uint = 0x390;
++const SYS_PCIE_CFG: c_uint = 0x3a0;
++const SYS_PCIE_MON: c_uint = 0x3a4;
++const SYS_PCIE_PHY: c_uint = 0x3b4;
++const SYS_I2C0_CFG: c_uint = 0x400;
++const SYS_I2C1_CFG: c_uint = 0x410;
++const SYS_I2C2_CFG: c_uint = 0x420;
++const SYS_I2C3_CFG: c_uint = 0x430;
++const SYS_I3C_CFG: c_uint = 0x440;
++const SYS_PWRRDY_N: c_uint = 0xd70;
++const SYS_IPCONT_SEL_CLONECH: c_uint = 0xe2c;
++
++const REVISION_MASK: u32 = 0xf000_0000;
++const SPECIFIC_ID_MASK: u32 = 0x0fff_ffff;
++
++fn rzg3l_regmap_readable_writeable_reg(reg: c_uint) -> bool {
++    matches!(
++        reg,
++        SYS_XSPI_MAP_STAADD_CS0
++            | SYS_XSPI_MAP_ENDADD_CS0
++            | SYS_XSPI_MAP_STAADD_CS1
++            | SYS_XSPI_MAP_ENDADD_CS1
++            | SYS_PCIE_CFG
++            | SYS_PCIE_PHY
++            | SYS_I2C0_CFG
++            | SYS_I2C1_CFG
++            | SYS_I2C2_CFG
++            | SYS_I2C3_CFG
++            | SYS_I3C_CFG
++            | SYS_PWRRDY_N
++            | SYS_IPCONT_SEL_CLONECH
++    )
++}
++
++unsafe extern "C" fn rzg3l_regmap_readable_reg(
++    _dev: *mut bindings::device,
++    reg: c_uint,
++) -> bool {
++    if rzg3l_regmap_readable_writeable_reg(reg) {
++        return true;
++    }
++
++    matches!(reg, SYS_GETH0_CFG | SYS_GETH1_CFG | SYS_PCIE_MON)
++}
++
++unsafe extern "C" fn rzg3l_regmap_writeable_reg(
++    _dev: *mut bindings::device,
++    reg: c_uint,
++) -> bool {
++    rzg3l_regmap_readable_writeable_reg(reg)
++}
++
++type RzSyscRegFn = unsafe extern "C" fn(dev: *mut bindings::device, reg: c_uint) -> bool;
++
++/// System-controller SoC identification data.
++#[repr(C)]
++#[allow(non_camel_case_types)]
++pub struct rz_sysc_soc_id_init_data {
++    family: *const c_char,
++    id: u32,
++    devid_offset: u32,
++    revision_mask: u32,
++    specific_id_mask: u32,
++}
++
++unsafe impl Sync for rz_sysc_soc_id_init_data {}
++
++/// System-controller register-map data.
++#[repr(C)]
++#[allow(non_camel_case_types)]
++pub struct rz_sysc_init_data {
++    soc_id_init_data: *const rz_sysc_soc_id_init_data,
++    readable_reg: Option<RzSyscRegFn>,
++    writeable_reg: Option<RzSyscRegFn>,
++    max_register: c_uint,
++}
++
++unsafe impl Sync for rz_sysc_init_data {}
++
++#[link_section = ".init.rodata"]
++static RZG3L_SYSC_SOC_ID_INIT_DATA: rz_sysc_soc_id_init_data = rz_sysc_soc_id_init_data {
++    family: c"RZ/G3L".as_ptr(),
++    id: 0x87d9447,
++    devid_offset: 0xa04,
++    revision_mask: REVISION_MASK,
++    specific_id_mask: SPECIFIC_ID_MASK,
++};
++
++/// RZ/G3L System controller (SYSC) initialization data.
++#[allow(non_upper_case_globals)]
++#[no_mangle]
++#[link_section = ".init.rodata"]
++pub static rzg3l_sysc_init_data: rz_sysc_init_data = rz_sysc_init_data {
++    soc_id_init_data: core::ptr::addr_of!(RZG3L_SYSC_SOC_ID_INIT_DATA),
++    readable_reg: Some(rzg3l_regmap_readable_reg as RzSyscRegFn),
++    writeable_reg: Some(rzg3l_regmap_writeable_reg as RzSyscRegFn),
++    max_register: 0xe2c,
++};
+--- a/drivers/staging/greybus/Makefile	2026-12-07 01:51:46.956700752 +0000
++++ b/drivers/staging/greybus/Makefile	2026-12-07 01:51:46.957700749 +0000
+@@ -53,7 +53,7 @@
+ gb-i2c-y := i2c.o
+ gb-pwm-y := pwm.o
+ gb-sdio-y := sdio.o
+-gb-spi-y := spi.o
++gb-spi-y := spi_rust.o
+ gb-uart-y := uart.o
+ gb-usb-y := usb.o
+ 
+--- /dev/null
++++ b/drivers/staging/greybus/spi_rust.rs
+@@ -0,0 +1,191 @@
++// SPDX-License-Identifier: GPL-2.0
++//
++// SPI bridge PHY driver.
++//
++// Copyright 2014-2016 Google Inc.
++// Copyright 2014-2016 Linaro Ltd.
++
++use core::ffi::{c_char, c_int, c_void};
++
++use kernel::bindings;
++
++const GREYBUS_PROTOCOL_SPI: u8 = 0x07;
++const MAX_ERRNO: usize = 4095;
++
++#[repr(C)]
++pub struct gb_bundle {
++    _private: [u8; 0],
++}
++
++#[repr(C)]
++pub struct gb_connection {
++    _private: [u8; 0],
++}
++
++#[repr(C)]
++pub struct spilib_ops {
++    _private: [u8; 0],
++}
++
++#[repr(C)]
++pub struct gb_cport {
++    pub id: u16,
++}
++
++#[repr(C)]
++pub struct gbphy_device_id {
++    pub protocol_id: u8,
++}
++
++#[repr(C)]
++pub struct gbphy_device {
++    pub dev: bindings::device,
++    pub bundle: *mut gb_bundle,
++    pub cport_desc: *mut gb_cport,
++    pub id: *const gbphy_device_id,
++}
++
++pub type GbphyProbeFn = unsafe extern "C" fn(*mut gbphy_device, *const gbphy_device_id) -> c_int;
++pub type GbphyRemoveFn = unsafe extern "C" fn(*mut gbphy_device);
++
++#[repr(C)]
++pub struct gbphy_driver {
++    pub name: *const c_char,
++    pub probe: Option<GbphyProbeFn>,
++    pub remove: Option<GbphyRemoveFn>,
++    pub id_table: *const gbphy_device_id,
++    pub driver: bindings::device_driver,
++}
++
++unsafe extern "C" {
++    fn gb_connection_create(
++        bundle: *mut gb_bundle,
++        cport_id: u16,
++        connection: *mut gb_connection,
++    ) -> *mut gb_connection;
++    fn gb_connection_enable(connection: *mut gb_connection) -> c_int;
++    fn gb_connection_disable(connection: *mut gb_connection);
++    fn gb_connection_destroy(connection: *mut gb_connection);
++
++    fn gb_spilib_master_init(
++        connection: *mut gb_connection,
++        dev: *mut bindings::device,
++        ops: *mut spilib_ops,
++    ) -> c_int;
++    fn gb_spilib_master_exit(connection: *mut gb_connection);
++
++    fn gbphy_runtime_get_sync(gbphy_dev: *mut gbphy_device) -> c_int;
++    fn gbphy_runtime_get_noresume(gbphy_dev: *mut gbphy_device);
++    fn gbphy_runtime_put_autosuspend(gbphy_dev: *mut gbphy_device);
++
++    fn gbphy_register_driver(driver: *mut gbphy_driver) -> c_int;
++    fn gbphy_unregister_driver(driver: *mut gbphy_driver);
++}
++
++static SPI_ID_TABLE: [gbphy_device_id; 2] = [
++    gbphy_device_id {
++        protocol_id: GREYBUS_PROTOCOL_SPI,
++    },
++    gbphy_device_id { protocol_id: 0 },
++];
++
++static mut SPILIB_OPS: *mut spilib_ops = core::ptr::null_mut();
++
++static mut SPI_DRIVER: gbphy_driver = gbphy_driver {
++    name: c"spi".as_ptr(),
++    probe: Some(gb_spi_probe),
++    remove: Some(gb_spi_remove),
++    id_table: core::ptr::addr_of!(SPI_ID_TABLE) as *const gbphy_device_id,
++    driver: unsafe { core::mem::zeroed() },
++};
++
++fn is_err(ptr: *mut c_void) -> bool {
++    (ptr as usize) >= usize::MAX - (MAX_ERRNO - 1)
++}
++
++fn ptr_err(ptr: *mut c_void) -> c_int {
++    (ptr as isize) as c_int
++}
++
++unsafe fn gb_gbphy_set_data(gbphy_dev: *mut gbphy_device, data: *mut c_void) {
++    unsafe {
++        (*gbphy_dev).dev.driver_data = data;
++    }
++}
++
++unsafe fn gb_gbphy_get_data(gbphy_dev: *mut gbphy_device) -> *mut c_void {
++    unsafe { (*gbphy_dev).dev.driver_data }
++}
++
++unsafe extern "C" fn gb_spi_probe(
++    gbphy_dev: *mut gbphy_device,
++    _id: *const gbphy_device_id,
++) -> c_int {
++    unsafe {
++        let connection = gb_connection_create(
++            (*gbphy_dev).bundle,
++            u16::from_le((*(*gbphy_dev).cport_desc).id),
++            core::ptr::null_mut(),
++        );
++        if is_err(connection as *mut c_void) {
++            return ptr_err(connection as *mut c_void);
++        }
++
++        let mut ret = gb_connection_enable(connection);
++        if ret != 0 {
++            gb_connection_destroy(connection);
++            return ret;
++        }
++
++        ret = gb_spilib_master_init(connection, &mut (*gbphy_dev).dev, SPILIB_OPS);
++        if ret != 0 {
++            gb_connection_disable(connection);
++            gb_connection_destroy(connection);
++            return ret;
++        }
++
++        gb_gbphy_set_data(gbphy_dev, connection as *mut c_void);
++
++        gbphy_runtime_put_autosuspend(gbphy_dev);
++        0
++    }
++}
++
++unsafe extern "C" fn gb_spi_remove(gbphy_dev: *mut gbphy_device) {
++    unsafe {
++        let connection = gb_gbphy_get_data(gbphy_dev) as *mut gb_connection;
++
++        let ret = gbphy_runtime_get_sync(gbphy_dev);
++        if ret != 0 {
++            gbphy_runtime_get_noresume(gbphy_dev);
++        }
++
++        gb_spilib_master_exit(connection);
++        gb_connection_disable(connection);
++        gb_connection_destroy(connection);
++    }
++}
++
++unsafe extern "C" fn spi_driver_init() -> c_int {
++    unsafe { gbphy_register_driver(core::ptr::addr_of_mut!(SPI_DRIVER)) }
++}
++
++unsafe extern "C" fn spi_driver_exit() {
++    unsafe { gbphy_unregister_driver(core::ptr::addr_of_mut!(SPI_DRIVER)) }
++}
++
++#[used]
++#[link_section = ".initcall6.init"]
++static SPI_DRIVER_INITCALL: unsafe extern "C" fn() -> c_int = spi_driver_init;
++
++#[used]
++#[link_section = ".exitcall.exit"]
++static SPI_DRIVER_EXITCALL: unsafe extern "C" fn() = spi_driver_exit;
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_DESCRIPTION: [u8; 42] = *b"description=Greybus SPI bridge PHY driver\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_LICENSE: [u8; 15] = *b"license=GPL v2\0";
