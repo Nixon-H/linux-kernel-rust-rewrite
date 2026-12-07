@@ -139,12 +139,35 @@ symbols (5 empty, cfg-disabled content), plus 2 Rust module objects with
 symbols. **Verified: 139 ports** with build, link and boot evidence;
 `w18/verified_linked.txt` lists them.
 
-Draft coverage at 21:37 UTC: 4,212 of 33,240 (~12.7%); 1,161 parity repairs
-applied. Twelve wave pools run the requested layout: each of the six SubQ keys
-works a 5,000-file block of its slice (offset 0), the OpenCode free pools take
-the remainder of each slice (offset 5,000), wave size 5,000, SubQ concurrency
-10 per key (60 total). `sq1` shows rate-limit failures; the other keys are
-healthy.
+Draft coverage at 21:50 UTC: 4,227 of 33,240 (~12.7%); 1,161 parity repairs
+applied. Twelve wave pools, wave size 5,000: six SubQ keys take slices 0..5 of
+12 (5,000 files each); the OpenCode free model takes slices 6..11, i.e. the
+rest. SubQ concurrency is 10 per key (60 total). The original SubQ key
+(`env.subq`) is rate-limited and produced zero successes, so that slice now
+runs on the free model. Observed aggregate rate is ~450-600 new drafts/hour.
+
+## Durable state (2026-12-07 22:12 UTC)
+
+The "lost refs" incident lost no draft content: all `*_rust.rs` files stayed in
+`kernel2` and in the 10-minute drafts snapshots. What was lost were 24 Makefile
+references in the verification tree only; they were restored and the tree was
+rebuilt and booted (139 verified).
+
+`vm_preserve.sh` now pushes to GitHub every 10 minutes, on branch
+`zcode/drafts-wave18`:
+- `drafts-snapshot.tgz` (all drafts),
+- `kernel-integration/wave18-state/` with `verified_linked.txt`, `vlist.txt`,
+  `repaired.txt`, `k2c_fix.log`, the gate ledgers, parity JSON, the status doc,
+  and every control script (`vm_launch`, `select_*`, `gate_*`, `repair_*`,
+  `harvest*`, `k2c_fix`, `cleanbuild2`, supervisors).
+Credentials are explicitly excluded (`env*`, `curl_chat*` are removed before
+the commit). The verified-set evidence is separately pushed on
+`zcode/wave18-checkpoint`.
+
+Aggregate draft rate after raising the free-model pools to concurrency 20:
+~950-1,100 new drafts/hour (185 responses in 10 minutes), zero rate-limit
+failures. The verification gate is paused while its relink loop is debugged;
+the verified baseline remains 139.
 
 Structural parity (2,109 drafts with C source present): 1,246 exact;
 36 export-set mismatches; 838 function-presence gaps (554 with <=2 missing
