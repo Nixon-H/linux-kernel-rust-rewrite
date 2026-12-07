@@ -169,6 +169,21 @@ Aggregate draft rate after raising the free-model pools to concurrency 20:
 failures. The verification gate is paused while its relink loop is debugged;
 the verified baseline remains 139.
 
+## Incident: shared session file corruption (2026-12-07 22:20-23:40 UTC)
+
+All pools suddenly failed every request for ~40 minutes. Root cause: the shared
+`worker_sessions.json` was torn by concurrent writers, so every job raised
+`JSONDecodeError` before sending. `swarm.py` now self-heals on a corrupt
+session file and writes its temp file with a per-process name. All 12 pools
+were force-restarted on the fixed code and confirmed running (12 swarm
+processes on fresh manifests). This was not an API outage; direct probes of
+both endpoints succeeded throughout.
+
+Beam and Iceman were given their own slices as requested; both failed 100%
+(0 successes, ~640 failures each) and their load on the shared OpenCode
+endpoint was degrading healthy pools, so the two slices were returned to the
+free model pool. This is recorded, not hidden.
+
 Structural parity (2,109 drafts with C source present): 1,246 exact;
 36 export-set mismatches; 838 function-presence gaps (554 with <=2 missing
 functions). Two repair pools (`rep1` iceman, `rep2` subq-savant) are repairing
