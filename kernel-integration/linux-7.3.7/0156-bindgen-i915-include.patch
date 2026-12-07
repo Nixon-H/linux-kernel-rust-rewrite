@@ -1,0 +1,19 @@
+--- a/rust/Makefile	2026-12-07 09:12:55.285247703 +0000
++++ b/rust/Makefile	2026-12-07 09:12:55.286247706 +0000
+@@ -511,7 +511,8 @@
+ # prototypes for functions like `memcpy` -- if this flag is not passed,
+ # `bindgen`-generated prototypes use `c_ulong` or `c_uint` depending on
+ # architecture instead of generating `usize`.
+-bindgen_c_flags_final = $(bindgen_c_flags_lto) -fno-builtin -D__BINDGEN__
++bindgen_c_flags_final = $(bindgen_c_flags_lto) -fno-builtin -D__BINDGEN__ \
++	-I$(srctree)/drivers/gpu/drm/i915 -I$(srctree)/drivers/gpu/drm/i915/display
+ 
+ # `--rust-target` points to our minimum supported Rust version.
+ #
+--- a/rust/bindings/bindings_helper.h	2026-12-07 09:12:55.288247714 +0000
++++ b/rust/bindings/bindings_helper.h	2026-12-07 09:12:55.290247722 +0000
+@@ -252,3 +252,4 @@
+ #include <crypto/chacha.h>
+ #include <linux/rtc.h>
+ #include <linux/pps_kernel.h>
++#include "../../drivers/gpu/drm/i915/i915_drv.h"
