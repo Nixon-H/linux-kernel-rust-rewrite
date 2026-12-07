@@ -1,0 +1,1515 @@
+--- a/drivers/clk/Makefile	2026-12-07 00:39:00.830923549 +0000
++++ b/drivers/clk/Makefile	2026-12-07 00:39:00.832923528 +0000
+@@ -70,7 +70,7 @@
+ obj-$(CONFIG_COMMON_CLK_EN7523)		+= clk-en7523.o
+ obj-$(CONFIG_COMMON_CLK_EYEQ)		+= clk-eyeq.o
+ obj-$(CONFIG_COMMON_CLK_FIXED_MMIO)	+= clk-fixed-mmio.o
+-obj-$(CONFIG_COMMON_CLK_FSL_FLEXSPI)	+= clk-fsl-flexspi.o
++obj-$(CONFIG_COMMON_CLK_FSL_FLEXSPI)	+= clk-fsl-flexspi_rust.o
+ obj-$(CONFIG_COMMON_CLK_FSL_SAI)	+= clk-fsl-sai.o
+ obj-$(CONFIG_COMMON_CLK_GEMINI)		+= clk-gemini.o
+ obj-$(CONFIG_ARCH_HIGHBANK)		+= clk-highbank.o
+--- /dev/null
++++ b/drivers/clk/clk-fsl-flexspi_rust.rs
+@@ -0,0 +1,223 @@
++// SPDX-License-Identifier: GPL-2.0-only
++//
++// Layerscape FlexSPI clock driver
++//
++// Copyright 2020 Michael Walle <michael@walle.cc>
++
++use core::ffi::{c_char, c_int, c_uint, c_ulong, c_void};
++
++use kernel::bindings;
++use kernel::prelude::*;
++
++#[allow(dead_code)]
++#[repr(C)]
++struct clk_hw {
++    _private: [u8; 0],
++}
++
++#[allow(dead_code)]
++#[repr(C)]
++struct clk_div_table {
++    val: c_uint,
++    div: c_uint,
++}
++
++type OfClkHwGet = unsafe extern "C" fn(
++    clkspec: *mut bindings::of_phandle_args,
++    data: *mut c_void,
++) -> *mut clk_hw;
++
++unsafe extern "C" {
++    fn device_get_match_data(dev: *const bindings::device) -> *const c_void;
++    fn platform_get_resource(
++        pdev: *mut bindings::platform_device,
++        type_: c_uint,
++        num: c_uint,
++    ) -> *mut bindings::resource;
++    fn devm_ioremap(dev: *mut bindings::device, offset: u64, size: u64) -> *mut c_void;
++    fn of_clk_get_parent_name(np: *const bindings::device_node, index: c_int) -> *const c_char;
++    fn of_property_read_string(
++        np: *const bindings::device_node,
++        propname: *const c_char,
++        out_string: *mut *const c_char,
++    ) -> c_int;
++    fn devm_clk_hw_register_divider_table(
++        dev: *mut bindings::device,
++        name: *const c_char,
++        parent_name: *const c_char,
++        flags: c_ulong,
++        reg: *mut c_void,
++        shift: u8,
++        width: u8,
++        clk_divider_flags: u8,
++        table: *const clk_div_table,
++        lock: *mut bindings::spinlock_t,
++    ) -> *mut clk_hw;
++    fn devm_of_clk_add_hw_provider(
++        dev: *mut bindings::device,
++        get: Option<OfClkHwGet>,
++        data: *mut c_void,
++    ) -> c_int;
++    fn of_clk_hw_simple_get(
++        clkspec: *mut bindings::of_phandle_args,
++        data: *mut c_void,
++    ) -> *mut clk_hw;
++    fn __platform_driver_register(
++        drv: *mut bindings::platform_driver,
++        owner: *mut bindings::module,
++    ) -> c_int;
++}
++
++const MAX_ERRNO: usize = 4095;
++
++fn is_err<T>(ptr: *const T) -> bool {
++    ptr as usize >= usize::MAX - MAX_ERRNO + 1
++}
++
++fn ptr_err<T>(ptr: *const T) -> c_int {
++    ptr as isize as c_int
++}
++
++const fn cstr<const N: usize>(s: &[u8]) -> [u8; N] {
++    let mut out = [0u8; N];
++    let mut i = 0;
++    while i < s.len() && i + 1 < N {
++        out[i] = s[i];
++        i += 1;
++    }
++    out
++}
++
++static LS1028A_FLEXSPI_DIVS: [clk_div_table; 16] = [
++    clk_div_table { val: 0, div: 1 },
++    clk_div_table { val: 1, div: 2 },
++    clk_div_table { val: 2, div: 3 },
++    clk_div_table { val: 3, div: 4 },
++    clk_div_table { val: 4, div: 5 },
++    clk_div_table { val: 5, div: 6 },
++    clk_div_table { val: 6, div: 7 },
++    clk_div_table { val: 7, div: 8 },
++    clk_div_table { val: 11, div: 12 },
++    clk_div_table { val: 15, div: 16 },
++    clk_div_table { val: 16, div: 20 },
++    clk_div_table { val: 17, div: 24 },
++    clk_div_table { val: 18, div: 28 },
++    clk_div_table { val: 19, div: 32 },
++    clk_div_table { val: 20, div: 80 },
++    clk_div_table { val: 0, div: 0 },
++];
++
++static LX2160A_FLEXSPI_DIVS: [clk_div_table; 12] = [
++    clk_div_table { val: 1, div: 2 },
++    clk_div_table { val: 3, div: 4 },
++    clk_div_table { val: 5, div: 6 },
++    clk_div_table { val: 7, div: 8 },
++    clk_div_table { val: 11, div: 12 },
++    clk_div_table { val: 15, div: 16 },
++    clk_div_table { val: 16, div: 20 },
++    clk_div_table { val: 17, div: 24 },
++    clk_div_table { val: 18, div: 28 },
++    clk_div_table { val: 19, div: 32 },
++    clk_div_table { val: 20, div: 80 },
++    clk_div_table { val: 0, div: 0 },
++];
++
++struct OfDeviceIdTable([bindings::of_device_id; 3]);
++
++unsafe impl Sync for OfDeviceIdTable {}
++
++static FSL_FLEXSPI_CLK_DT_IDS: OfDeviceIdTable = OfDeviceIdTable([
++    bindings::of_device_id {
++        name: [0; 32],
++        type_: [0; 32],
++        compatible: cstr::<128>(b"fsl,ls1028a-flexspi-clk"),
++        data: &LS1028A_FLEXSPI_DIVS as *const [clk_div_table; 16] as *const c_void,
++    },
++    bindings::of_device_id {
++        name: [0; 32],
++        type_: [0; 32],
++        compatible: cstr::<128>(b"fsl,lx2160a-flexspi-clk"),
++        data: &LX2160A_FLEXSPI_DIVS as *const [clk_div_table; 12] as *const c_void,
++    },
++    bindings::of_device_id {
++        name: [0; 32],
++        type_: [0; 32],
++        compatible: [0; 128],
++        data: core::ptr::null(),
++    },
++]);
++
++unsafe extern "C" fn fsl_flexspi_clk_probe(pdev: *mut bindings::platform_device) -> c_int {
++    unsafe {
++        let dev = core::ptr::addr_of_mut!((*pdev).dev);
++        let np = (*dev).of_node;
++        let mut clk_name = (*np).name as *const c_char;
++
++        let divs = device_get_match_data(dev as *const bindings::device) as *const clk_div_table;
++        if divs.is_null() {
++            return -(bindings::ENOENT as c_int);
++        }
++
++        let res = platform_get_resource(pdev, bindings::IORESOURCE_MEM as c_uint, 0);
++        if res.is_null() {
++            return -(bindings::ENOENT as c_int);
++        }
++
++        let size = (*res).end - (*res).start + 1;
++        let reg = devm_ioremap(dev, (*res).start as u64, size as u64);
++        if reg.is_null() {
++            return -(bindings::ENOMEM as c_int);
++        }
++
++        let clk_parent = of_clk_get_parent_name(np as *const bindings::device_node, 0);
++        if clk_parent.is_null() {
++            return -(bindings::EINVAL as c_int);
++        }
++
++        let _ = of_property_read_string(
++            np as *const bindings::device_node,
++            c"clock-output-names".as_ptr(),
++            &mut clk_name,
++        );
++
++        let hw = devm_clk_hw_register_divider_table(
++            dev,
++            clk_name,
++            clk_parent,
++            0,
++            reg,
++            0,
++            5,
++            0,
++            divs,
++            core::ptr::null_mut(),
++        );
++        if is_err(hw as *const clk_hw) {
++            return ptr_err(hw as *const clk_hw);
++        }
++
++        devm_of_clk_add_hw_provider(
++            dev,
++            Some(of_clk_hw_simple_get as OfClkHwGet),
++            hw as *mut c_void,
++        )
++    }
++}
++
++static mut FSL_FLEXSPI_CLK_DRIVER: bindings::platform_driver = unsafe {
++    core::mem::MaybeUninit::<bindings::platform_driver>::zeroed().assume_init()
++};
++
++unsafe extern "C" fn fsl_flexspi_clk_driver_init() -> c_int {
++    unsafe {
++        let drv = core::ptr::addr_of_mut!(FSL_FLEXSPI_CLK_DRIVER);
++        (*drv).probe = Some(fsl_flexspi_clk_probe);
++        (*drv).driver.name = c"fsl-flexspi-clk".as_ptr() as *const u8;
++        (*drv).driver.of_match_table = FSL_FLEXSPI_CLK_DT_IDS.0.as_ptr();
++        __platform_driver_register(drv, core::ptr::null_mut())
++    }
++}
++
++#[used]
++#[link_section = ".initcall6.init"]
++static FSL_FLEXSPI_CLK_DRIVER_INIT: unsafe extern "C" fn() -> c_int = fsl_flexspi_clk_driver_init;
+--- a/drivers/base/Makefile	2026-12-07 00:39:00.845923391 +0000
++++ b/drivers/base/Makefile	2026-12-07 00:39:00.846923380 +0000
+@@ -5,7 +5,7 @@
+ 			   driver.o class.o platform.o \
+ 			   cpu.o firmware_rust.o init_rust.o map.o devres.o \
+ 			   attribute_container.o transport_class.o \
+-			   topology.o container.o property.o cacheinfo.o \
++			   topology.o container_rust.o property.o cacheinfo.o \
+ 			   swnode.o faux.o
+ obj-$(CONFIG_AUXILIARY_BUS) += auxiliary.o
+ obj-$(CONFIG_DEVTMPFS)	+= devtmpfs.o
+--- /dev/null
++++ b/drivers/base/container_rust.rs
+@@ -0,0 +1,78 @@
++// SPDX-License-Identifier: GPL-2.0
++//
++// System bus type for containers.
++//
++// Copyright (C) 2013, Intel Corporation
++// Author: Rafael J. Wysocki <rafael.j.wysocki@intel.com>
++
++use core::ffi::c_int;
++
++use kernel::bindings;
++
++const __LOG_PREFIX: &[u8] = b"container\0";
++
++#[allow(dead_code)]
++#[repr(C)]
++struct container_dev {
++    dev: bindings::device,
++    offline: Option<unsafe extern "C" fn(*mut container_dev) -> c_int>,
++}
++
++/// Synchronization wrapper for the C `bus_type` used by the container bus.
++#[repr(transparent)]
++pub struct SyncBusType(bindings::bus_type);
++
++// SAFETY: The bus core serializes mutation during registration; afterwards the
++// value is only read.
++unsafe impl Sync for SyncBusType {}
++
++unsafe extern "C" fn trivial_online(_dev: *mut bindings::device) -> c_int {
++    0
++}
++
++unsafe extern "C" fn container_offline(dev: *mut bindings::device) -> c_int {
++    // SAFETY: `dev` points to the `dev` member of a live `container_dev`.
++    let cdev = unsafe {
++        (dev as *mut u8)
++            .sub(core::mem::offset_of!(container_dev, dev))
++            .cast::<container_dev>()
++    };
++
++    // SAFETY: `cdev` is valid for the duration of the call.
++    match unsafe { (*cdev).offline } {
++        Some(offline) => unsafe { offline(cdev) },
++        None => 0,
++    }
++}
++
++/// System bus type for containers.
++#[no_mangle]
++pub static container_subsys: SyncBusType = SyncBusType(bindings::bus_type {
++    name: c"container".as_ptr() as *const _,
++    dev_name: c"container".as_ptr() as *const _,
++    online: Some(trivial_online),
++    offline: Some(container_offline),
++    ..unsafe { core::mem::zeroed() }
++});
++
++unsafe extern "C" {
++    fn subsys_system_register(
++        bus: *const bindings::bus_type,
++        groups: *mut *const bindings::attribute_group,
++    ) -> c_int;
++}
++
++/// Registers the container bus type.
++#[no_mangle]
++pub unsafe extern "C" fn container_dev_init() {
++    // SAFETY: `container_subsys` is a valid `bus_type` and `groups` is NULL.
++    let ret = unsafe {
++        subsys_system_register(
++            &container_subsys.0 as *const bindings::bus_type,
++            core::ptr::null_mut(),
++        )
++    };
++    if ret != 0 {
++        kernel::pr_err!("container_dev_init() failed: {}\n", ret);
++    }
++}
+--- a/drivers/base/Makefile	2026-12-07 00:39:00.858923254 +0000
++++ b/drivers/base/Makefile	2026-12-07 00:39:00.860923233 +0000
+@@ -3,7 +3,7 @@
+ 
+ obj-y			:= component.o core.o bus.o dd.o syscore.o \
+ 			   driver.o class.o platform.o \
+-			   cpu.o firmware.o init_rust.o map.o devres.o \
++			   cpu.o firmware_rust.o init_rust.o map.o devres.o \
+ 			   attribute_container.o transport_class.o \
+ 			   topology.o container_rust.o property.o cacheinfo.o \
+ 			   swnode.o faux.o
+--- /dev/null
++++ b/drivers/base/firmware_rust.rs
+@@ -0,0 +1,27 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use core::ffi::c_int;
++use kernel::bindings;
++
++/// Firmware subsystem kobject.
++#[no_mangle]
++pub static mut firmware_kobj: *mut bindings::kobject = core::ptr::null_mut();
++
++kernel::export_c_symbol_gpl!(firmware_kobj);
++
++/// Initializes the firmware subsystem.
++#[no_mangle]
++#[link_section = ".init.text"]
++pub unsafe extern "C" fn firmware_init() -> c_int {
++    unsafe {
++        let kobj = bindings::kobject_create_and_add(
++            c"firmware".as_ptr() as *const u8,
++            core::ptr::null_mut(),
++        );
++        firmware_kobj = kobj;
++        if kobj.is_null() {
++            return -(bindings::ENOMEM as c_int);
++        }
++    }
++    0
++}
+--- a/drivers/base/Makefile	2026-12-07 00:39:00.872923106 +0000
++++ b/drivers/base/Makefile	2026-12-07 00:39:00.873923096 +0000
+@@ -15,7 +15,7 @@
+ obj-$(CONFIG_NUMA)	+= node.o
+ obj-$(CONFIG_MEMORY_HOTPLUG) += memory.o
+ ifeq ($(CONFIG_SYSFS),y)
+-obj-$(CONFIG_MODULES)	+= module.o
++obj-$(CONFIG_MODULES)	+= module_rust.o
+ obj-$(CONFIG_AUXILIARY_BUS) += auxiliary_sysfs.o
+ endif
+ obj-$(CONFIG_SYS_HYPERVISOR) += hypervisor_rust.o
+--- /dev/null
++++ b/drivers/base/module_rust.rs
+@@ -0,0 +1,181 @@
++use core::cell::UnsafeCell;
++use core::ffi::{c_char, c_int, c_void};
++use core::mem::MaybeUninit;
++use core::sync::atomic::{AtomicU8, Ordering};
++use kernel::bindings;
++
++unsafe extern "C" {
++    fn kasprintf(gfp: bindings::gfp_t, fmt: *const c_char, ...) -> *mut c_char;
++    fn kfree(obj: *const c_void);
++    fn kobject_create_and_add(
++        name: *const c_char,
++        parent: *mut bindings::kobject,
++    ) -> *mut bindings::kobject;
++    fn kobject_put(kobj: *mut bindings::kobject);
++    fn lookup_or_create_module_kobject(name: *const c_char) -> *mut bindings::module_kobject;
++    fn sysfs_create_link(
++        kobj: *mut bindings::kobject,
++        target: *mut bindings::kobject,
++        name: *const c_char,
++    ) -> c_int;
++    fn sysfs_remove_link(kobj: *mut bindings::kobject, name: *const c_char);
++    fn mutex_init_generic(lock: *mut bindings::mutex);
++    fn mutex_lock(lock: *mut bindings::mutex);
++    fn mutex_unlock(lock: *mut bindings::mutex);
++}
++
++struct DriversDirMutex {
++    mutex: UnsafeCell<MaybeUninit<bindings::mutex>>,
++    key: UnsafeCell<MaybeUninit<bindings::lock_class_key>>,
++}
++
++unsafe impl Sync for DriversDirMutex {}
++
++static DRIVERS_DIR_MUTEX: DriversDirMutex = DriversDirMutex {
++    mutex: UnsafeCell::new(MaybeUninit::uninit()),
++    key: UnsafeCell::new(MaybeUninit::zeroed()),
++};
++
++static DRIVERS_DIR_MUTEX_STATE: AtomicU8 = AtomicU8::new(0);
++
++unsafe fn drivers_dir_mutex() -> *mut bindings::mutex {
++    unsafe {
++        let mutex = DRIVERS_DIR_MUTEX
++            .mutex
++            .get()
++            .cast::<bindings::mutex>();
++
++        if DRIVERS_DIR_MUTEX_STATE.load(Ordering::Acquire) != 2 {
++            match DRIVERS_DIR_MUTEX_STATE.compare_exchange(
++                0,
++                1,
++                Ordering::AcqRel,
++                Ordering::Acquire,
++            ) {
++                Ok(_) => {
++                    mutex_init_generic(mutex);
++                    DRIVERS_DIR_MUTEX_STATE.store(2, Ordering::Release);
++                }
++                Err(_) => {
++                    while DRIVERS_DIR_MUTEX_STATE.load(Ordering::Acquire) != 2 {
++                        core::hint::spin_loop();
++                    }
++                }
++            }
++        }
++
++        mutex
++    }
++}
++
++unsafe fn make_driver_name(drv: *const bindings::device_driver) -> *mut c_char {
++    unsafe {
++        kasprintf(
++            bindings::GFP_KERNEL,
++            c"%s:%s".as_ptr(),
++            (*(*drv).bus).name as *const c_char,
++            (*drv).name as *const c_char,
++        )
++    }
++}
++
++unsafe fn module_create_drivers_dir(mk: *mut bindings::module_kobject) {
++    unsafe {
++        let mutex = drivers_dir_mutex();
++
++        mutex_lock(mutex);
++        if !mk.is_null() && (*mk).drivers_dir.is_null() {
++            (*mk).drivers_dir = kobject_create_and_add(c"drivers".as_ptr(), &mut (*mk).kobj);
++        }
++        mutex_unlock(mutex);
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn module_add_driver(
++    mod_: *mut bindings::module,
++    drv: *const bindings::device_driver,
++) -> c_int {
++    unsafe {
++        let driver_name: *mut c_char;
++        let mut mk: *mut bindings::module_kobject = core::ptr::null_mut();
++
++        if drv.is_null() {
++            return 0;
++        }
++
++        if !mod_.is_null() {
++            mk = &mut (*mod_).mkobj;
++        } else if !(*drv).mod_name.is_null() {
++            mk = lookup_or_create_module_kobject((*drv).mod_name as *const c_char);
++            if !mk.is_null() {
++                (*(*drv).p).mkobj = mk;
++                kobject_put(&mut (*mk).kobj);
++            }
++        }
++
++        if mk.is_null() {
++            return 0;
++        }
++
++        let ret = sysfs_create_link(&mut (*(*drv).p).kobj, &mut (*mk).kobj, c"module".as_ptr());
++        if ret != 0 {
++            return ret;
++        }
++
++        driver_name = make_driver_name(drv);
++        if driver_name.is_null() {
++            let ret = -(bindings::ENOMEM as c_int);
++            sysfs_remove_link(&mut (*(*drv).p).kobj, c"module".as_ptr());
++            return ret;
++        }
++
++        module_create_drivers_dir(mk);
++        if (*mk).drivers_dir.is_null() {
++            let ret = -(bindings::EINVAL as c_int);
++            kfree(driver_name as *const c_void);
++            sysfs_remove_link(&mut (*(*drv).p).kobj, c"module".as_ptr());
++            return ret;
++        }
++
++        let ret = sysfs_create_link((*mk).drivers_dir, &mut (*(*drv).p).kobj, driver_name);
++        if ret != 0 {
++            sysfs_remove_link((*mk).drivers_dir, driver_name);
++            kfree(driver_name as *const c_void);
++            sysfs_remove_link(&mut (*(*drv).p).kobj, c"module".as_ptr());
++            return ret;
++        }
++
++        kfree(driver_name as *const c_void);
++
++        0
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn module_remove_driver(drv: *const bindings::device_driver) {
++    unsafe {
++        let mut mk: *mut bindings::module_kobject = core::ptr::null_mut();
++        let driver_name: *mut c_char;
++
++        if drv.is_null() {
++            return;
++        }
++
++        sysfs_remove_link(&mut (*(*drv).p).kobj, c"module".as_ptr());
++
++        if !(*drv).owner.is_null() {
++            mk = &mut (*(*drv).owner).mkobj;
++        } else if !(*(*drv).p).mkobj.is_null() {
++            mk = (*(*drv).p).mkobj;
++        }
++
++        if !mk.is_null() && !(*mk).drivers_dir.is_null() {
++            driver_name = make_driver_name(drv);
++            if !driver_name.is_null() {
++                sysfs_remove_link((*mk).drivers_dir, driver_name);
++                kfree(driver_name as *const c_void);
++            }
++        }
++    }
++}
+--- a/drivers/base/Makefile	2026-12-07 00:39:00.885922969 +0000
++++ b/drivers/base/Makefile	2026-12-07 00:39:00.887922948 +0000
+@@ -21,7 +21,7 @@
+ obj-$(CONFIG_SYS_HYPERVISOR) += hypervisor_rust.o
+ obj-$(CONFIG_REGMAP)	+= regmap/
+ obj-$(CONFIG_SOC_BUS) += soc.o
+-obj-$(CONFIG_PINCTRL) += pinctrl.o
++obj-$(CONFIG_PINCTRL) += pinctrl_rust.o
+ obj-$(CONFIG_DEV_COREDUMP) += devcoredump.o
+ obj-$(CONFIG_GENERIC_MSI_IRQ) += platform-msi.o
+ obj-$(CONFIG_GENERIC_ARCH_TOPOLOGY) += arch_topology.o
+--- /dev/null
++++ b/drivers/base/pinctrl_rust.rs
+@@ -0,0 +1,185 @@
++// SPDX-License-Identifier: GPL-2.0
++
++#[cfg(CONFIG_PINCTRL)]
++mod pinctrl_bind {
++    use core::ffi::{c_char, c_int, c_void};
++    use core::ptr;
++
++    use kernel::bindings;
++    use kernel::prelude::*;
++
++    const ENOMEM: c_int = 12;
++    const EINVAL: c_int = 22;
++    const EPROBE_DEFER: c_int = 517;
++    const MAX_ERRNO: usize = 4095;
++
++    #[inline]
++    fn is_err<T>(p: *mut T) -> bool {
++        (p as usize) >= usize::MAX - MAX_ERRNO + 1
++    }
++
++    #[inline]
++    fn ptr_err<T>(p: *mut T) -> c_int {
++        p as isize as c_int
++    }
++
++    unsafe extern "C" {
++        #[link_name = "dev_printk"]
++        fn dev_printk_raw(
++            level: *const c_char,
++            dev: *const bindings::device,
++            fmt: *const c_char,
++            ...
++        ) -> c_int;
++
++        fn devm_kzalloc(
++            dev: *mut bindings::device,
++            size: usize,
++            gfp: u32,
++        ) -> *mut c_void;
++
++        fn devm_kfree(dev: *mut bindings::device, p: *const c_void);
++
++        fn devm_pinctrl_get(dev: *mut bindings::device) -> *mut bindings::pinctrl;
++
++        fn devm_pinctrl_put(p: *mut bindings::pinctrl);
++
++        fn pinctrl_lookup_state(
++            p: *mut bindings::pinctrl,
++            name: *const c_char,
++        ) -> *mut bindings::pinctrl_state;
++
++        fn pinctrl_select_state(
++            p: *mut bindings::pinctrl,
++            state: *mut bindings::pinctrl_state,
++        ) -> c_int;
++    }
++
++    unsafe fn dev_dbg(dev: *mut bindings::device, msg: *const c_char) {
++        unsafe {
++            dev_printk_raw(c"\x01\x37".as_ptr(), dev, msg);
++        }
++    }
++
++    #[no_mangle]
++    pub unsafe extern "C" fn pinctrl_bind_pins(dev: *mut bindings::device) -> c_int {
++        let mut ret: c_int = 0;
++        let mut put_pinctrl = false;
++
++        #[cfg(CONFIG_OF)]
++        if unsafe { (*dev).of_node_reused } {
++            return 0;
++        }
++
++        let pins = unsafe {
++            devm_kzalloc(
++                dev,
++                core::mem::size_of::<bindings::dev_pin_info>(),
++                bindings::GFP_KERNEL as u32,
++            )
++        } as *mut bindings::dev_pin_info;
++
++        unsafe {
++            (*dev).pins = pins;
++        }
++
++        if pins.is_null() {
++            return -ENOMEM;
++        }
++
++        let p = unsafe { devm_pinctrl_get(dev) };
++        unsafe {
++            (*pins).p = p;
++        }
++
++        if is_err(p) {
++            unsafe {
++                dev_dbg(dev, c"no pinctrl handle\n".as_ptr());
++            }
++            ret = ptr_err(p);
++        } else {
++            let default_state =
++                unsafe { pinctrl_lookup_state(p, c"default".as_ptr()) };
++            unsafe {
++                (*pins).default_state = default_state;
++            }
++
++            if is_err(default_state) {
++                unsafe {
++                    dev_dbg(dev, c"no default pinctrl state\n".as_ptr());
++                }
++                ret = 0;
++                put_pinctrl = true;
++            } else {
++                let init_state =
++                    unsafe { pinctrl_lookup_state(p, c"init".as_ptr()) };
++                unsafe {
++                    (*pins).init_state = init_state;
++                }
++
++                if is_err(init_state) {
++                    unsafe {
++                        dev_dbg(dev, c"no init pinctrl state\n".as_ptr());
++                    }
++                    ret = unsafe { pinctrl_select_state(p, default_state) };
++                } else {
++                    ret = unsafe { pinctrl_select_state(p, init_state) };
++                }
++
++                if ret != 0 {
++                    unsafe {
++                        dev_dbg(dev, c"failed to activate initial pinctrl state\n".as_ptr());
++                    }
++                    put_pinctrl = true;
++                } else {
++                    #[cfg(CONFIG_PM)]
++                    {
++                        let sleep_state =
++                            unsafe { pinctrl_lookup_state(p, c"sleep".as_ptr()) };
++                        unsafe {
++                            (*pins).sleep_state = sleep_state;
++                        }
++                        if is_err(sleep_state) {
++                            unsafe {
++                                dev_dbg(dev, c"no sleep pinctrl state\n".as_ptr());
++                            }
++                        }
++
++                        let idle_state =
++                            unsafe { pinctrl_lookup_state(p, c"idle".as_ptr()) };
++                        unsafe {
++                            (*pins).idle_state = idle_state;
++                        }
++                        if is_err(idle_state) {
++                            unsafe {
++                                dev_dbg(dev, c"no idle pinctrl state\n".as_ptr());
++                            }
++                        }
++                    }
++
++                    return 0;
++                }
++            }
++        }
++
++        if put_pinctrl {
++            unsafe {
++                devm_pinctrl_put(p);
++            }
++        }
++
++        unsafe {
++            devm_kfree(dev, pins as *const c_void);
++            (*dev).pins = ptr::null_mut();
++        }
++
++        if ret == -EPROBE_DEFER {
++            return ret;
++        }
++        if ret == -EINVAL {
++            return ret;
++        }
++
++        0
++    }
++}
+--- a/drivers/base/Makefile	2026-12-07 00:39:00.899922820 +0000
++++ b/drivers/base/Makefile	2026-12-07 00:39:00.900922810 +0000
+@@ -18,7 +18,7 @@
+ obj-$(CONFIG_MODULES)	+= module_rust.o
+ obj-$(CONFIG_AUXILIARY_BUS) += auxiliary_sysfs.o
+ endif
+-obj-$(CONFIG_SYS_HYPERVISOR) += hypervisor.o
++obj-$(CONFIG_SYS_HYPERVISOR) += hypervisor_rust.o
+ obj-$(CONFIG_REGMAP)	+= regmap/
+ obj-$(CONFIG_SOC_BUS) += soc.o
+ obj-$(CONFIG_PINCTRL) += pinctrl_rust.o
+--- /dev/null
++++ b/drivers/base/hypervisor_rust.rs
+@@ -0,0 +1,24 @@
++// SPDX-License-Identifier: GPL-2.0
++use core::ffi::c_int;
++use kernel::bindings;
++
++#[no_mangle]
++pub static mut hypervisor_kobj: *mut bindings::kobject = core::ptr::null_mut();
++kernel::export_c_symbol_gpl!(hypervisor_kobj);
++
++#[no_mangle]
++pub unsafe extern "C" fn hypervisor_init() -> c_int {
++    let kobj = unsafe {
++        bindings::kobject_create_and_add(
++            b"hypervisor\0".as_ptr(),
++            core::ptr::null_mut(),
++        )
++    };
++    unsafe {
++        hypervisor_kobj = kobj;
++    }
++    if unsafe { hypervisor_kobj }.is_null() {
++        return -(bindings::ENOMEM as c_int);
++    }
++    0
++}
+--- a/drivers/bus/Makefile	2026-12-07 00:39:00.913922672 +0000
++++ b/drivers/bus/Makefile	2026-12-07 00:39:00.914922661 +0000
+@@ -27,7 +27,7 @@
+ obj-$(CONFIG_QCOM_SSC_BLOCK_BUS)	+= qcom-ssc-block-bus.o
+ obj-$(CONFIG_STM32_DBG_BUS)	+= stm32_dbg_bus.o
+ obj-$(CONFIG_STM32_FIREWALL)	+= stm32_firewall.o stm32_rifsc.o stm32_etzpc.o
+-obj-$(CONFIG_SUN50I_DE2_BUS)	+= sun50i-de2.o
++obj-$(CONFIG_SUN50I_DE2_BUS)	+= sun50i-de2_rust.o
+ obj-$(CONFIG_SUNXI_RSB)		+= sunxi-rsb.o
+ obj-$(CONFIG_OF)		+= simple-pm-bus.o
+ obj-$(CONFIG_TEGRA_ACONNECT)	+= tegra-aconnect.o
+--- /dev/null
++++ b/drivers/bus/sun50i-de2_rust.rs
+@@ -0,0 +1,107 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use core::ffi::c_int;
++use kernel::bindings;
++use kernel::prelude::*;
++
++mod ffi {
++    use core::ffi::{c_char, c_int};
++    use kernel::bindings::{
++        device, device_node, module, of_device_id, platform_driver,
++    };
++
++    unsafe extern "C" {
++        pub fn sunxi_sram_claim(dev: *mut device) -> c_int;
++        pub fn sunxi_sram_release(dev: *mut device);
++        pub fn of_platform_populate(
++            root: *mut device_node,
++            matches: *const of_device_id,
++            lookup: *const of_device_id,
++            parent: *mut device,
++        ) -> c_int;
++        pub fn dev_err_probe(dev: *const device, err: c_int, fmt: *const c_char, ...) -> c_int;
++        pub fn __platform_driver_register(
++            driver: *mut platform_driver,
++            owner: *mut module,
++        ) -> c_int;
++    }
++}
++
++static mut SUN50I_DE2_BUS_OF_MATCH: core::mem::MaybeUninit<[bindings::of_device_id; 2]> =
++    core::mem::MaybeUninit::uninit();
++
++static mut SUN50I_DE2_BUS_DRIVER: core::mem::MaybeUninit<bindings::platform_driver> =
++    core::mem::MaybeUninit::uninit();
++
++unsafe extern "C" fn sun50i_de2_bus_probe(pdev: *mut bindings::platform_device) -> c_int {
++    let dev = unsafe { core::ptr::addr_of_mut!((*pdev).dev) };
++    let np = unsafe { (*pdev).dev.of_node };
++    let ret = unsafe { ffi::sunxi_sram_claim(dev) };
++
++    if ret != 0 {
++        return unsafe {
++            ffi::dev_err_probe(
++                dev.cast_const(),
++                ret,
++                c"Couldn't map SRAM to device\n".as_ptr(),
++            )
++        };
++    }
++
++    unsafe {
++        ffi::of_platform_populate(np, core::ptr::null(), core::ptr::null(), dev);
++    }
++
++    0
++}
++
++unsafe extern "C" fn sun50i_de2_bus_remove(pdev: *mut bindings::platform_device) {
++    let dev = unsafe { core::ptr::addr_of_mut!((*pdev).dev) };
++    unsafe {
++        ffi::sunxi_sram_release(dev);
++    }
++}
++
++unsafe extern "C" fn sun50i_de2_bus_init() -> c_int {
++    let matches = unsafe {
++        core::ptr::addr_of_mut!(SUN50I_DE2_BUS_OF_MATCH)
++            .cast::<[bindings::of_device_id; 2]>()
++            .cast::<bindings::of_device_id>()
++    };
++    unsafe {
++        core::ptr::write_bytes(matches, 0, 2);
++    }
++
++    let compatible = c"allwinner,sun50i-a64-de2";
++    let compatible_bytes = compatible.to_bytes_with_nul();
++    let compatible_dst = unsafe {
++        core::ptr::addr_of_mut!((*matches).compatible).cast::<u8>()
++    };
++    unsafe {
++        core::ptr::copy_nonoverlapping(
++            compatible_bytes.as_ptr(),
++            compatible_dst,
++            compatible_bytes.len(),
++        );
++    }
++
++    let driver = unsafe {
++        core::ptr::addr_of_mut!(SUN50I_DE2_BUS_DRIVER).cast::<bindings::platform_driver>()
++    };
++    unsafe {
++        core::ptr::write_bytes(driver, 0, 1);
++    }
++
++    unsafe {
++        (*driver).probe = Some(sun50i_de2_bus_probe);
++        (*driver).remove = Some(sun50i_de2_bus_remove);
++        (*driver).driver.name = c"sun50i-de2-bus".as_ptr().cast::<u8>();
++        (*driver).driver.of_match_table = matches.cast_const();
++    }
++
++    unsafe { ffi::__platform_driver_register(driver, core::ptr::null_mut()) }
++}
++
++#[used]
++#[link_section = ".initcall6.init"]
++static SUN50I_DE2_BUS_INITCALL: unsafe extern "C" fn() -> c_int = sun50i_de2_bus_init;
+--- a/drivers/bcma/Makefile	2026-12-07 00:39:00.927922524 +0000
++++ b/drivers/bcma/Makefile	2026-12-07 00:39:00.928922513 +0000
+@@ -9,7 +9,7 @@
+ bcma-$(CONFIG_BCMA_DRIVER_PCI)		+= driver_pcie2.o
+ bcma-$(CONFIG_BCMA_DRIVER_PCI_HOSTMODE)	+= driver_pci_host.o
+ bcma-$(CONFIG_BCMA_DRIVER_MIPS)		+= driver_mips.o
+-bcma-$(CONFIG_BCMA_DRIVER_GMAC_CMN)	+= driver_gmac_cmn.o
++bcma-$(CONFIG_BCMA_DRIVER_GMAC_CMN)	+= driver_gmac_cmn_rust.o
+ bcma-$(CONFIG_BCMA_DRIVER_GPIO)		+= driver_gpio.o
+ bcma-$(CONFIG_BCMA_HOST_PCI)		+= host_pci.o
+ bcma-$(CONFIG_BCMA_HOST_SOC)		+= host_soc.o
+--- /dev/null
++++ b/drivers/bcma/driver_gmac_cmn_rust.rs
+@@ -0,0 +1,24 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use kernel::bindings;
++
++#[repr(C)]
++pub struct bcma_drv_gmac_cmn {
++    pub core: *mut core::ffi::c_void,
++    pub phy_mutex: bindings::mutex,
++}
++
++unsafe extern "C" {
++    fn mutex_init_generic(lock: *mut bindings::mutex);
++}
++
++static mut PHY_MUTEX_KEY: core::mem::MaybeUninit<bindings::lock_class_key> =
++    core::mem::MaybeUninit::zeroed();
++
++/// Initialise the GMAC common core.
++#[no_mangle]
++pub unsafe extern "C" fn bcma_core_gmac_cmn_init(gc: *mut bcma_drv_gmac_cmn) {
++    unsafe {
++        mutex_init_generic(core::ptr::addr_of_mut!((*gc).phy_mutex));
++    }
++}
+--- a/drivers/bcma/Makefile	2026-12-07 00:39:00.940922386 +0000
++++ b/drivers/bcma/Makefile	2026-12-07 00:39:00.942922365 +0000
+@@ -2,7 +2,7 @@
+ bcma-y					+= main.o scan.o core.o sprom.o
+ bcma-y					+= driver_chipcommon.o driver_chipcommon_pmu.o
+ bcma-y					+= driver_chipcommon_b.o
+-bcma-$(CONFIG_BCMA_PFLASH)		+= driver_chipcommon_pflash.o
++bcma-$(CONFIG_BCMA_PFLASH)		+= driver_chipcommon_pflash_rust.o
+ bcma-$(CONFIG_BCMA_SFLASH)		+= driver_chipcommon_sflash.o
+ bcma-$(CONFIG_BCMA_NFLASH)		+= driver_chipcommon_nflash.o
+ bcma-$(CONFIG_BCMA_DRIVER_PCI)		+= driver_pci.o
+--- /dev/null
++++ b/drivers/bcma/driver_chipcommon_pflash_rust.rs
+@@ -0,0 +1,126 @@
++use core::ffi::{c_int, c_uint, c_void};
++use kernel::bindings;
++use kernel::prelude::*;
++
++const BCMA_CC_FLASH_CFG: u16 = 0x02fc;
++const BCMA_CC_FLASH_CFG_DS: u32 = 0x0000_0001;
++const BCMA_SOC_FLASH2: usize = 0x1fc0_0000;
++const BCMA_SOC_FLASH2_SZ: usize = 0x0020_0000;
++
++#[repr(C)]
++pub struct physmap_flash_data {
++    pub width: c_uint,
++    pub set_vpp: Option<unsafe extern "C" fn(*mut bindings::platform_device, c_int) -> c_int>,
++    pub pfow_base: c_uint,
++    pub probe_type: *mut u8,
++    pub part_probe_types: *const *const u8,
++    pub flash_remove: Option<unsafe extern "C" fn(*mut bindings::platform_device)>,
++}
++
++#[repr(C)]
++pub struct bcma_pflash {
++    pub present: bool,
++}
++
++#[repr(C)]
++pub struct bcma_device {
++    pub bus: *mut bcma_bus,
++    pub dev: bindings::device,
++    pub id: u16,
++    pub rev: u16,
++    pub core_index: u8,
++    pub core_unit: u8,
++    pub addr: u32,
++    pub wrap: u32,
++    pub irq: c_uint,
++    pub readonly: bool,
++}
++
++#[repr(C)]
++pub struct bcma_bus {
++    pub dev: *mut bindings::device,
++    pub ops: *const bcma_bus_ops,
++}
++
++#[repr(C)]
++pub struct bcma_bus_ops {
++    pub read8: Option<unsafe extern "C" fn(*mut bcma_bus, u32) -> u8>,
++    pub read16: Option<unsafe extern "C" fn(*mut bcma_bus, u32) -> u16>,
++    pub read32: Option<unsafe extern "C" fn(*mut bcma_bus, u32) -> u32>,
++    pub write8: Option<unsafe extern "C" fn(*mut bcma_bus, u32, u8)>,
++    pub write16: Option<unsafe extern "C" fn(*mut bcma_bus, u32, u16)>,
++    pub write32: Option<unsafe extern "C" fn(*mut bcma_bus, u32, u32)>,
++    pub block_read: Option<unsafe extern "C" fn(*mut bcma_bus, u32, *mut c_void, usize)>,
++    pub block_write: Option<unsafe extern "C" fn(*mut bcma_bus, u32, *const c_void, usize)>,
++}
++
++#[repr(C)]
++pub struct bcma_drv_cc {
++    pub core: *mut bcma_device,
++    pub pflash: bcma_pflash,
++}
++
++#[repr(transparent)]
++struct SyncPtrArray([*const u8; 2]);
++
++unsafe impl Sync for SyncPtrArray {}
++
++static PART_PROBES: SyncPtrArray =
++    SyncPtrArray([b"bcm47xxpart\0".as_ptr(), core::ptr::null()]);
++
++static mut BCMA_PFLASH_DATA: physmap_flash_data = physmap_flash_data {
++    width: 0,
++    set_vpp: None,
++    pfow_base: 0,
++    probe_type: core::ptr::null_mut(),
++    part_probe_types: core::ptr::addr_of!(PART_PROBES).cast::<*const u8>(),
++    flash_remove: None,
++};
++
++static mut BCMA_PFLASH_RESOURCE: bindings::resource = bindings::resource {
++    name: b"bcma_pflash\0".as_ptr(),
++    flags: bindings::IORESOURCE_MEM as _,
++    ..unsafe { core::mem::zeroed() }
++};
++
++#[no_mangle]
++pub static mut bcma_pflash_dev: bindings::platform_device = bindings::platform_device {
++    name: b"physmap-flash\0".as_ptr(),
++    dev: bindings::device {
++        platform_data: core::ptr::addr_of_mut!(BCMA_PFLASH_DATA).cast::<c_void>(),
++        ..unsafe { core::mem::zeroed() }
++    },
++    resource: core::ptr::addr_of_mut!(BCMA_PFLASH_RESOURCE),
++    num_resources: 1,
++    ..unsafe { core::mem::zeroed() }
++};
++
++unsafe fn bcma_read32(core: *mut bcma_device, offset: u16) -> u32 {
++    let bus = unsafe { (*core).bus };
++    let ops = unsafe { (*bus).ops };
++    let read32 = unsafe { (*ops).read32 }.unwrap();
++    unsafe { read32(bus, (*core).addr + offset as u32) }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn bcma_pflash_init(cc: *mut bcma_drv_cc) -> c_int {
++    let pflash = unsafe { &mut (*cc).pflash };
++    pflash.present = true;
++
++    let cfg = unsafe { bcma_read32((*cc).core, BCMA_CC_FLASH_CFG) };
++    let width: c_uint = if (cfg & BCMA_CC_FLASH_CFG_DS) == 0 {
++        1
++    } else {
++        2
++    };
++    unsafe {
++        BCMA_PFLASH_DATA.width = width;
++    }
++
++    unsafe {
++        BCMA_PFLASH_RESOURCE.start = BCMA_SOC_FLASH2 as _;
++        BCMA_PFLASH_RESOURCE.end = (BCMA_SOC_FLASH2 + BCMA_SOC_FLASH2_SZ) as _;
++    }
++
++    0
++}
+--- a/drivers/block/zram/Makefile	2026-12-07 00:39:00.954922237 +0000
++++ b/drivers/block/zram/Makefile	2026-12-07 00:39:00.955922227 +0000
+@@ -2,7 +2,7 @@
+ 
+ zram-y	:=	zcomp.o zram_drv.o
+ 
+-zram-$(CONFIG_ZRAM_BACKEND_LZO)		+= backend_lzorle.o backend_lzo.o
++zram-$(CONFIG_ZRAM_BACKEND_LZO)		+= backend_lzorle.o backend_lzo_rust.o
+ zram-$(CONFIG_ZRAM_BACKEND_LZ4)		+= backend_lz4.o
+ zram-$(CONFIG_ZRAM_BACKEND_LZ4HC)	+= backend_lz4hc.o
+ zram-$(CONFIG_ZRAM_BACKEND_ZSTD)	+= backend_zstd.o
+--- /dev/null
++++ b/drivers/block/zram/backend_lzo_rust.rs
+@@ -0,0 +1,160 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++use core::ffi::{c_char, c_int, c_void};
++use kernel::bindings;
++
++const __LOG_PREFIX: &[u8] = b"lzo: \0";
++
++const ZCOMP_PARAM_NOT_SET: c_int = -1;
++const LZO_E_OK: c_int = 0;
++const LZO1X_MEM_COMPRESS: usize = 16384 * core::mem::size_of::<u16>();
++
++#[repr(C)]
++struct zcomp_params {
++    level: c_int,
++    dict_sz: u32,
++}
++
++#[repr(C)]
++struct zcomp_ctx {
++    context: *mut c_void,
++}
++
++#[repr(C)]
++struct zcomp_req {
++    src: *mut c_void,
++    dst: *mut c_void,
++    src_len: usize,
++    dst_len: usize,
++}
++
++#[repr(C)]
++struct zcomp_ops {
++    compress:
++        Option<unsafe extern "C" fn(*mut zcomp_params, *mut zcomp_ctx, *mut zcomp_req) -> c_int>,
++    decompress:
++        Option<unsafe extern "C" fn(*mut zcomp_params, *mut zcomp_ctx, *mut zcomp_req) -> c_int>,
++    create_ctx: Option<unsafe extern "C" fn(*mut zcomp_params, *mut zcomp_ctx) -> c_int>,
++    destroy_ctx: Option<unsafe extern "C" fn(*mut zcomp_ctx)>,
++    setup_params: Option<unsafe extern "C" fn(*mut zcomp_params) -> c_int>,
++    release_params: Option<unsafe extern "C" fn(*mut zcomp_params)>,
++    name: *const c_char,
++}
++
++unsafe impl Sync for zcomp_ops {}
++
++unsafe extern "C" {
++    fn __kmalloc(size: usize, flags: bindings::gfp_t) -> *mut c_void;
++
++    fn lzo1x_1_compress(
++        src: *const u8,
++        src_len: usize,
++        dst: *mut u8,
++        dst_len: *mut usize,
++        wrkmem: *mut c_void,
++    ) -> c_int;
++
++    fn lzo1x_decompress_safe(
++        src: *const u8,
++        src_len: usize,
++        dst: *mut u8,
++        dst_len: *mut usize,
++    ) -> c_int;
++}
++
++unsafe fn kzalloc(size: usize, flags: bindings::gfp_t) -> *mut c_void {
++    unsafe { __kmalloc(size, flags | bindings::__GFP_ZERO as bindings::gfp_t) }
++}
++
++unsafe extern "C" fn lzo_release_params(_params: *mut zcomp_params) {}
++
++unsafe extern "C" fn lzo_setup_params(params: *mut zcomp_params) -> c_int {
++    if unsafe { (*params).dict_sz } != 0 {
++        kernel::pr_err!("lzo: dictionary is not supported\n");
++        return -(bindings::EOPNOTSUPP as c_int);
++    }
++    if unsafe { (*params).level } != ZCOMP_PARAM_NOT_SET {
++        kernel::pr_err!("lzo: compression level is not supported\n");
++        return -(bindings::EOPNOTSUPP as c_int);
++    }
++    0
++}
++
++unsafe extern "C" fn lzo_create(
++    _params: *mut zcomp_params,
++    ctx: *mut zcomp_ctx,
++) -> c_int {
++    let context = unsafe {
++        kzalloc(
++            LZO1X_MEM_COMPRESS,
++            bindings::GFP_KERNEL as bindings::gfp_t,
++        )
++    };
++    if context.is_null() {
++        return -(bindings::ENOMEM as c_int);
++    }
++    unsafe {
++        (*ctx).context = context;
++    }
++    0
++}
++
++unsafe extern "C" fn lzo_destroy(ctx: *mut zcomp_ctx) {
++    unsafe {
++        bindings::kfree((*ctx).context as *const c_void);
++    }
++}
++
++unsafe extern "C" fn lzo_compress(
++    _params: *mut zcomp_params,
++    ctx: *mut zcomp_ctx,
++    req: *mut zcomp_req,
++) -> c_int {
++    let ret = unsafe {
++        lzo1x_1_compress(
++            (*req).src as *const u8,
++            (*req).src_len,
++            (*req).dst as *mut u8,
++            core::ptr::addr_of_mut!((*req).dst_len),
++            (*ctx).context,
++        )
++    };
++    if ret == LZO_E_OK {
++        0
++    } else {
++        ret
++    }
++}
++
++unsafe extern "C" fn lzo_decompress(
++    _params: *mut zcomp_params,
++    _ctx: *mut zcomp_ctx,
++    req: *mut zcomp_req,
++) -> c_int {
++    let ret = unsafe {
++        lzo1x_decompress_safe(
++            (*req).src as *const u8,
++            (*req).src_len,
++            (*req).dst as *mut u8,
++            core::ptr::addr_of_mut!((*req).dst_len),
++        )
++    };
++    if ret == LZO_E_OK {
++        0
++    } else {
++        ret
++    }
++}
++
++#[allow(private_interfaces)]
++#[allow(non_upper_case_globals)]
++#[no_mangle]
++pub static backend_lzo: zcomp_ops = zcomp_ops {
++    compress: Some(lzo_compress),
++    decompress: Some(lzo_decompress),
++    create_ctx: Some(lzo_create),
++    destroy_ctx: Some(lzo_destroy),
++    setup_params: Some(lzo_setup_params),
++    release_params: Some(lzo_release_params),
++    name: b"lzo\0".as_ptr() as *const c_char,
++};
+--- a/drivers/block/null_blk/Makefile	2026-12-07 00:39:00.968922089 +0000
++++ b/drivers/block/null_blk/Makefile	2026-12-07 00:39:00.969922078 +0000
+@@ -6,6 +6,6 @@
+ obj-$(CONFIG_BLK_DEV_NULL_BLK)	+= null_blk.o
+ null_blk-objs			:= main.o
+ ifeq ($(CONFIG_BLK_DEV_ZONED), y)
+-null_blk-$(CONFIG_TRACING) 	+= trace.o
++null_blk-$(CONFIG_TRACING) 	+= trace_rust.o
+ endif
+ null_blk-$(CONFIG_BLK_DEV_ZONED) += zoned.o
+--- /dev/null
++++ b/drivers/block/null_blk/trace_rust.rs
+@@ -0,0 +1,54 @@
++// SPDX-License-Identifier: GPL-2.0
++//
++// null_blk trace related helpers.
++//
++// Copyright (C) 2020 Western Digital Corporation or its affiliates.
++
++use core::ffi::{c_char, c_int};
++
++use kernel::prelude::*;
++
++/// Mirror of the kernel's `seq_buf` layout.
++#[repr(C)]
++pub struct seq_buf {
++    pub buffer: *mut c_char,
++    pub size: usize,
++    pub len: usize,
++    pub readpos: i64,
++}
++
++/// Prefix mirror of the kernel's `trace_seq` layout.
++#[repr(C)]
++pub struct trace_seq {
++    pub seq: seq_buf,
++    pub buffer: [c_char; 0],
++}
++
++unsafe extern "C" {
++    fn trace_seq_printf(s: *mut trace_seq, fmt: *const c_char, ...) -> c_int;
++}
++
++/// Extracts the disk name for null_blk trace output.
++#[no_mangle]
++pub unsafe extern "C" fn nullb_trace_disk_name(
++    p: *mut trace_seq,
++    name: *mut c_char,
++) -> *const c_char {
++    let ret = unsafe { (*p).seq.buffer.add((*p).seq.len) as *const c_char };
++
++    if !name.is_null() && unsafe { *name } != 0 {
++        unsafe {
++            trace_seq_printf(p, b"disk=%s, \0".as_ptr() as *const c_char, name);
++        }
++    }
++
++    unsafe {
++        let seq = &mut (*p).seq;
++        if seq.len < seq.size {
++            *seq.buffer.add(seq.len) = 0;
++            seq.len += 1;
++        }
++    }
++
++    ret
++}
+--- a/drivers/block/aoe/Makefile	2026-12-07 00:39:00.982921941 +0000
++++ b/drivers/block/aoe/Makefile	2026-12-07 00:39:00.983921930 +0000
+@@ -4,4 +4,4 @@
+ #
+ 
+ obj-$(CONFIG_ATA_OVER_ETH)	+= aoe.o
+-aoe-y := aoeblk.o aoechr.o aoecmd.o aoedev.o aoemain.o aoenet.o
++aoe-y := aoeblk.o aoechr.o aoecmd.o aoedev.o aoemain_rust.o aoenet.o
+--- /dev/null
++++ b/drivers/block/aoe/aoemain_rust.rs
+@@ -0,0 +1,162 @@
++use core::ffi::{c_char, c_int, c_uchar, c_ulong, c_uint, c_ushort};
++use core::mem::MaybeUninit;
++use core::ptr::{addr_of_mut, null, null_mut};
++
++use kernel::bindings::{
++    destroy_workqueue, jiffies, lock_class_key, mod_timer, timer_delete_sync, timer_list,
++    unregister_blkdev, workqueue_struct, ENOMEM, HZ,
++};
++use kernel::prelude::*;
++
++const DEVICE_NAME: *const c_char = c"aoe".as_ptr();
++const AOE_MAJOR: c_uint = 152;
++const VERSION_STR: &str = "47";
++const WQ_PERCPU: c_uint = 1 << 0;
++const __LOG_PREFIX: &[u8] = b"aoe\0";
++
++#[allow(non_upper_case_globals)]
++#[no_mangle]
++pub static mut aoe_wq: *mut workqueue_struct = null_mut();
++
++static mut TIMER: MaybeUninit<timer_list> = MaybeUninit::uninit();
++
++unsafe extern "C" {
++    fn __alloc_workqueue_key(
++        fmt: *const c_char,
++        flags: c_uint,
++        max_active: c_int,
++        key: *mut lock_class_key,
++        lock_name: *const c_char,
++        ...
++    ) -> *mut workqueue_struct;
++    fn init_timer_key(
++        timer: *mut timer_list,
++        func: Option<unsafe extern "C" fn(*mut timer_list)>,
++        flags: c_uint,
++        name: *const c_char,
++        key: *mut lock_class_key,
++    );
++    fn register_blkdev(major: c_uint, name: *const c_char) -> c_int;
++    fn aoecmd_cfg(major: c_ushort, minor: c_uchar);
++    fn aoecmd_exit();
++    fn aoecmd_init() -> c_int;
++    fn aoeblk_exit();
++    fn aoeblk_init() -> c_int;
++    fn aoechr_exit();
++    fn aoechr_init() -> c_int;
++    fn aoedev_exit();
++    fn aoedev_init() -> c_int;
++    fn aoenet_exit();
++    fn aoenet_init() -> c_int;
++}
++
++unsafe extern "C" fn discover_timer(t: *mut timer_list) {
++    unsafe {
++        let expires =
++            (jiffies as c_ulong).wrapping_add((HZ as c_ulong).wrapping_mul(60));
++        mod_timer(t, expires as _);
++        aoecmd_cfg(0xffff, 0xff);
++    }
++}
++
++unsafe extern "C" fn aoe_exit() {
++    unsafe {
++        timer_delete_sync(addr_of_mut!(TIMER).cast::<timer_list>());
++
++        aoenet_exit();
++        unregister_blkdev(AOE_MAJOR, DEVICE_NAME.cast());
++        aoecmd_exit();
++        aoechr_exit();
++        aoedev_exit();
++        aoeblk_exit();
++        destroy_workqueue(aoe_wq);
++    }
++}
++
++unsafe extern "C" fn aoe_init() -> c_int {
++    unsafe {
++        aoe_wq = __alloc_workqueue_key(
++            c"aoe_wq".as_ptr(),
++            WQ_PERCPU,
++            0,
++            null_mut(),
++            null(),
++        );
++        if aoe_wq.is_null() {
++            return -(ENOMEM as c_int);
++        }
++
++        let ret = aoedev_init();
++        if ret != 0 {
++            destroy_workqueue(aoe_wq);
++            kernel::pr_info!("aoe: initialisation failure.\n");
++            return ret;
++        }
++
++        let ret = aoechr_init();
++        if ret != 0 {
++            aoedev_exit();
++            destroy_workqueue(aoe_wq);
++            kernel::pr_info!("aoe: initialisation failure.\n");
++            return ret;
++        }
++
++        let ret = aoeblk_init();
++        if ret != 0 {
++            aoechr_exit();
++            aoedev_exit();
++            destroy_workqueue(aoe_wq);
++            kernel::pr_info!("aoe: initialisation failure.\n");
++            return ret;
++        }
++
++        let ret = aoenet_init();
++        if ret != 0 {
++            aoeblk_exit();
++            aoechr_exit();
++            aoedev_exit();
++            destroy_workqueue(aoe_wq);
++            kernel::pr_info!("aoe: initialisation failure.\n");
++            return ret;
++        }
++
++        let ret = aoecmd_init();
++        if ret != 0 {
++            aoenet_exit();
++            aoeblk_exit();
++            aoechr_exit();
++            aoedev_exit();
++            destroy_workqueue(aoe_wq);
++            kernel::pr_info!("aoe: initialisation failure.\n");
++            return ret;
++        }
++
++        let ret = register_blkdev(AOE_MAJOR, DEVICE_NAME);
++        if ret < 0 {
++            kernel::pr_err!("aoe: can't register major\n");
++            aoecmd_exit();
++            aoenet_exit();
++            aoeblk_exit();
++            aoechr_exit();
++            aoedev_exit();
++            destroy_workqueue(aoe_wq);
++            kernel::pr_info!("aoe: initialisation failure.\n");
++            return ret;
++        }
++
++        kernel::pr_info!("aoe: AoE v{} initialised.\n", VERSION_STR);
++
++        let t = addr_of_mut!(TIMER).cast::<timer_list>();
++        init_timer_key(t, Some(discover_timer), 0, null(), null_mut());
++        discover_timer(t);
++        0
++    }
++}
++
++#[used]
++#[link_section = ".initcall6.init"]
++static AOE_INITCALL: unsafe extern "C" fn() -> c_int = aoe_init;
++
++#[used]
++#[link_section = ".exitcall.exit"]
++static AOE_EXITCALL: unsafe extern "C" fn() = aoe_exit;
