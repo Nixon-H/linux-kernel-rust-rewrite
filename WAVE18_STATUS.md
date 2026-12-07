@@ -3,7 +3,7 @@
 Updated: 2026-12-07
 
 ## Verified and reproducible (current tree)
-**286 files.** 137 carried in, plus 149 new this wave. The tree is `/home/ubuntu/kernel2`,
+**304 files.** 137 carried in, plus 167 new this wave. The tree is `/home/ubuntu/kernel2`,
 reproducible with `tools/setup_baseline_kernel2.sh`, and the current state builds
 (bzImage #25, all modules link) and boots to initramfs completion with no panic.
 
@@ -27,6 +27,7 @@ Committed patches on `zcode/wave18-checkpoint`: 0129-0136.
 | 0143 | apei, dma bestcomm/qdma, of kunit, pinctrl cirrus, rtl8192c, intel_scu | bzImage #44, boot clean |
 | 0144 | platform x86, samsung phy, ecdsa selftest | bzImage #44, boot clean |
 | 0145 | 70 files from gate H (new drafts across subsystems) | bzImage #50, all modules, boot clean |
+| 0146 | 18 ports from gate I | bzImage #53, all modules, boot clean |
 
 
 ## Rejected with evidence (not counted)
@@ -36,6 +37,7 @@ Committed patches on `zcode/wave18-checkpoint`: 0129-0136.
   undeclared inline macros and module-only references (drm_buddy from the same group
   was repaired and accepted).
 - `drivers/acpi/bgrt.c`: boot panics with a NULL dereference.
+- Three KUnit helper tests reference unexported kunit symbols under this config (reverted).
 - `drivers/acpi/processor_pdc.c`: depends on the non-trivial arch inline
   `arch_acpi_set_proc_cap_bits`, not reproducible from bindings.
 
