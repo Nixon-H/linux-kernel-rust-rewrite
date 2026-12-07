@@ -1,0 +1,1442 @@
+--- a/drivers/char/hw_random/Makefile	2026-12-07 00:34:45.532948538 +0000
++++ b/drivers/char/hw_random/Makefile	2026-12-07 00:34:45.534948533 +0000
+@@ -27,7 +27,7 @@
+ obj-$(CONFIG_HW_RANDOM_INGENIC_TRNG) += ingenic-trng.o
+ obj-$(CONFIG_HW_RANDOM_OCTEON) += octeon-rng.o
+ obj-$(CONFIG_HW_RANDOM_NOMADIK) += nomadik-rng.o
+-obj-$(CONFIG_HW_RANDOM_PSERIES) += pseries-rng.o
++obj-$(CONFIG_HW_RANDOM_PSERIES) += pseries-rng_rust.o
+ obj-$(CONFIG_HW_RANDOM_POWERNV) += powernv-rng.o
+ obj-$(CONFIG_HW_RANDOM_HISI)	+= hisi-rng.o
+ obj-$(CONFIG_HW_RANDOM_HISTB) += histb-rng.o
+--- /dev/null
++++ b/drivers/char/hw_random/pseries-rng_rust.rs
+@@ -0,0 +1,147 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++use core::ffi::{c_char, c_int, c_long, c_ulong, c_void, CStr};
++
++const __LOG_PREFIX: &[u8] = b"pseries_rng\0";
++
++const H_SUCCESS: c_long = 0;
++const H_RANDOM: c_ulong = 0x300;
++const PLPAR_HCALL_BUFSIZE: usize = 4;
++const EIO: c_int = 5;
++
++#[allow(non_camel_case_types, dead_code)]
++#[repr(C)]
++struct hwrng {
++    name: *const c_char,
++    init: Option<unsafe extern "C" fn(*mut hwrng) -> c_int>,
++    cleanup: Option<unsafe extern "C" fn(*mut hwrng)>,
++    data_present: Option<unsafe extern "C" fn(*mut hwrng, bool) -> c_int>,
++    read: Option<unsafe extern "C" fn(*mut hwrng, *mut c_void, usize, bool) -> c_int>,
++    priv_: c_ulong,
++    data: *mut c_void,
++    internal: [u8; 256],
++}
++
++#[allow(non_camel_case_types, dead_code)]
++#[repr(C)]
++struct vio_dev {
++    _private: [u8; 0],
++}
++
++#[allow(non_camel_case_types, dead_code)]
++#[repr(C)]
++struct vio_device_id {
++    type_: [c_char; 32],
++    compat: [c_char; 32],
++}
++
++#[allow(non_camel_case_types, dead_code)]
++#[repr(C)]
++struct vio_driver {
++    name: *const c_char,
++    probe: Option<unsafe extern "C" fn(*mut vio_dev, *const vio_device_id) -> c_int>,
++    remove: Option<unsafe extern "C" fn(*mut vio_dev)>,
++    get_desired_dma: Option<unsafe extern "C" fn(*mut vio_dev) -> c_ulong>,
++    id_table: *const vio_device_id,
++    driver: [u8; 512],
++}
++
++unsafe extern "C" {
++    fn plpar_hcall(opcode: c_ulong, retbuf: *mut c_ulong, ...) -> c_long;
++    fn hwrng_register(rng: *mut hwrng) -> c_int;
++    fn hwrng_unregister(rng: *mut hwrng);
++    fn vio_register_driver(drv: *mut vio_driver) -> c_int;
++    fn vio_unregister_driver(drv: *mut vio_driver);
++}
++
++const fn cstr_to_array<const N: usize>(s: &CStr) -> [c_char; N] {
++    let mut out = [0; N];
++    let bytes = s.to_bytes();
++    let mut i = 0;
++    while i < bytes.len() && i + 1 < N {
++        out[i] = bytes[i] as c_char;
++        i += 1;
++    }
++    out
++}
++
++unsafe extern "C" fn pseries_rng_read(
++    _rng: *mut hwrng,
++    data: *mut c_void,
++    _max: usize,
++    _wait: bool,
++) -> c_int {
++    let mut buffer = [0u64; PLPAR_HCALL_BUFSIZE];
++    let rc = unsafe { plpar_hcall(H_RANDOM, buffer.as_mut_ptr().cast::<c_ulong>()) };
++    if rc != H_SUCCESS {
++        kernel::pr_err!("H_RANDOM call failed {}\n", rc);
++        return -EIO;
++    }
++    unsafe {
++        core::ptr::copy_nonoverlapping(buffer.as_ptr().cast::<u8>(), data.cast::<u8>(), 8);
++    }
++    8
++}
++
++unsafe extern "C" fn pseries_rng_get_desired_dma(_vdev: *mut vio_dev) -> c_ulong {
++    0
++}
++
++static mut PSERIES_RNG: hwrng = hwrng {
++    name: c"pseries_rng".as_ptr(),
++    init: None,
++    cleanup: None,
++    data_present: None,
++    read: Some(pseries_rng_read),
++    priv_: 0,
++    data: core::ptr::null_mut(),
++    internal: [0; 256],
++};
++
++unsafe extern "C" fn pseries_rng_probe(
++    _dev: *mut vio_dev,
++    _id: *const vio_device_id,
++) -> c_int {
++    unsafe { hwrng_register(&raw mut PSERIES_RNG) }
++}
++
++unsafe extern "C" fn pseries_rng_remove(_dev: *mut vio_dev) {
++    unsafe { hwrng_unregister(&raw mut PSERIES_RNG) };
++}
++
++static PSERIES_RNG_DRIVER_IDS: [vio_device_id; 2] = [
++    vio_device_id {
++        type_: cstr_to_array(c"ibm,random-v1"),
++        compat: cstr_to_array(c"ibm,random"),
++    },
++    vio_device_id {
++        type_: cstr_to_array(c""),
++        compat: cstr_to_array(c""),
++    },
++];
++
++static mut PSERIES_RNG_DRIVER: vio_driver = vio_driver {
++    name: c"pseries_rng".as_ptr(),
++    probe: Some(pseries_rng_probe),
++    remove: Some(pseries_rng_remove),
++    get_desired_dma: Some(pseries_rng_get_desired_dma),
++    id_table: PSERIES_RNG_DRIVER_IDS.as_ptr(),
++    driver: [0; 512],
++};
++
++unsafe extern "C" fn rng_init() -> c_int {
++    kernel::pr_info!("Registering IBM pSeries RNG driver\n");
++    unsafe { vio_register_driver(&raw mut PSERIES_RNG_DRIVER) }
++}
++
++unsafe extern "C" fn rng_exit() {
++    unsafe { vio_unregister_driver(&raw mut PSERIES_RNG_DRIVER) };
++}
++
++#[used]
++#[link_section = ".initcall6.init"]
++static RNG_INITCALL: unsafe extern "C" fn() -> c_int = rng_init;
++
++#[used]
++#[link_section = ".exitcall.exit"]
++static RNG_EXITCALL: unsafe extern "C" fn() = rng_exit;
+--- a/drivers/char/hw_random/Makefile	2026-12-07 00:34:45.545948509 +0000
++++ b/drivers/char/hw_random/Makefile	2026-12-07 00:34:45.546948507 +0000
+@@ -40,7 +40,7 @@
+ obj-$(CONFIG_HW_RANDOM_STM32) += stm32-rng.o
+ obj-$(CONFIG_HW_RANDOM_PIC32) += pic32-rng.o
+ obj-$(CONFIG_HW_RANDOM_MESON) += meson-rng.o
+-obj-$(CONFIG_HW_RANDOM_CAVIUM) += cavium-rng.o cavium-rng-vf.o
++obj-$(CONFIG_HW_RANDOM_CAVIUM) += cavium-rng_rust.o cavium-rng-vf.o
+ obj-$(CONFIG_HW_RANDOM_MTK)	+= mtk-rng.o
+ obj-$(CONFIG_HW_RANDOM_S390) += s390-trng.o
+ obj-$(CONFIG_HW_RANDOM_KEYSTONE) += ks-sa-rng.o
+--- /dev/null
++++ b/drivers/char/hw_random/cavium-rng_rust.rs
+@@ -0,0 +1,181 @@
++// SPDX-License-Identifier: GPL-2.0
++use core::ffi::{c_char, c_int, c_void};
++use core::mem::MaybeUninit;
++use core::ptr::{addr_of_mut, null_mut};
++use kernel::bindings;
++
++const THUNDERX_RNM_ENT_EN: u64 = 0x1;
++const THUNDERX_RNM_RNG_EN: u64 = 0x2;
++
++const PCI_VENDOR_ID_CAVIUM: u32 = 0x177d;
++const PCI_ANY_ID: u32 = !0;
++
++#[repr(C)]
++struct CaviumRngPf {
++    control_status: *mut c_void,
++}
++
++unsafe extern "C" {
++    fn devm_kzalloc(
++        dev: *mut bindings::device,
++        size: usize,
++        gfp: bindings::gfp_t,
++    ) -> *mut c_void;
++    fn pcim_iomap(
++        pdev: *mut bindings::pci_dev,
++        bar: c_int,
++        maxlen: usize,
++    ) -> *mut c_void;
++    fn pci_enable_sriov(pdev: *mut bindings::pci_dev, nr_virtfn: c_int) -> c_int;
++    fn pci_disable_sriov(pdev: *mut bindings::pci_dev);
++    fn __pci_register_driver(
++        drv: *mut bindings::pci_driver,
++        owner: *mut bindings::module,
++        mod_name: *const c_char,
++    ) -> c_int;
++    fn pci_unregister_driver(drv: *mut bindings::pci_driver);
++    fn writeq(value: u64, addr: *mut c_void);
++    fn _dev_err(dev: *const bindings::device, fmt: *const c_char, ...);
++}
++
++static CAVIUM_RNG_PF_ID_TABLE: [bindings::pci_device_id; 2] = [
++    bindings::pci_device_id {
++        vendor: PCI_VENDOR_ID_CAVIUM,
++        device: 0xa018,
++        subvendor: PCI_ANY_ID,
++        subdevice: PCI_ANY_ID,
++        class: 0,
++        class_mask: 0,
++        driver_data: 0,
++        override_only: 0,
++    },
++    bindings::pci_device_id {
++        vendor: 0,
++        device: 0,
++        subvendor: 0,
++        subdevice: 0,
++        class: 0,
++        class_mask: 0,
++        driver_data: 0,
++        override_only: 0,
++    },
++];
++
++static mut CAVIUM_RNG_PF_DRIVER: MaybeUninit<bindings::pci_driver> = MaybeUninit::uninit();
++
++unsafe extern "C" fn cavium_rng_probe(
++    pdev: *mut bindings::pci_dev,
++    _id: *const bindings::pci_device_id,
++) -> c_int {
++    let rng = unsafe {
++        devm_kzalloc(
++            &mut (*pdev).dev,
++            core::mem::size_of::<CaviumRngPf>(),
++            bindings::GFP_KERNEL,
++        ) as *mut CaviumRngPf
++    };
++
++    if rng.is_null() {
++        return -(bindings::ENOMEM as c_int);
++    }
++
++    let control_status = unsafe { pcim_iomap(pdev, 0, 0) };
++    if control_status.is_null() {
++        unsafe {
++            _dev_err(
++                &(*pdev).dev,
++                c"Error iomap failed retrieving control_status.\n".as_ptr(),
++            );
++        }
++        return -(bindings::ENOMEM as c_int);
++    }
++
++    unsafe {
++        (*rng).control_status = control_status;
++    }
++
++    unsafe {
++        writeq(THUNDERX_RNM_RNG_EN | THUNDERX_RNM_ENT_EN, control_status);
++    }
++
++    unsafe {
++        (*pdev).dev.driver_data = rng as *mut c_void;
++    }
++
++    let iov_err = unsafe { pci_enable_sriov(pdev, 1) };
++    if iov_err != 0 {
++        unsafe {
++            writeq(0, control_status);
++        }
++        unsafe {
++            _dev_err(
++                &(*pdev).dev,
++                c"Error initializing RNG virtual function,(%i).\n".as_ptr(),
++                iov_err,
++            );
++        }
++        return iov_err;
++    }
++
++    0
++}
++
++unsafe extern "C" fn cavium_rng_remove(pdev: *mut bindings::pci_dev) {
++    let rng = unsafe { (*pdev).dev.driver_data as *mut CaviumRngPf };
++
++    unsafe {
++        pci_disable_sriov(pdev);
++    }
++
++    unsafe {
++        writeq(0, (*rng).control_status);
++    }
++}
++
++unsafe extern "C" fn cavium_rng_pf_driver_init() -> c_int {
++    let drv = addr_of_mut!(CAVIUM_RNG_PF_DRIVER).cast::<bindings::pci_driver>();
++
++    unsafe {
++        core::ptr::write_bytes(drv, 0, 1);
++    }
++
++    unsafe {
++        (*drv).name = c"cavium_rng_pf".as_ptr() as _;
++        (*drv).id_table = CAVIUM_RNG_PF_ID_TABLE.as_ptr() as _;
++        (*drv).probe = Some(cavium_rng_probe);
++        (*drv).remove = Some(cavium_rng_remove);
++    }
++
++    unsafe { __pci_register_driver(drv, null_mut(), c"cavium_rng".as_ptr()) }
++}
++
++unsafe extern "C" fn cavium_rng_pf_driver_exit() {
++    let drv = addr_of_mut!(CAVIUM_RNG_PF_DRIVER).cast::<bindings::pci_driver>();
++
++    unsafe {
++        pci_unregister_driver(drv);
++    }
++}
++
++#[used]
++#[link_section = ".initcall6.init"]
++static CAVIUM_RNG_PF_DRIVER_INITCALL: unsafe extern "C" fn() -> c_int =
++    cavium_rng_pf_driver_init;
++
++#[used]
++#[link_section = ".exitcall.exit"]
++static CAVIUM_RNG_PF_DRIVER_EXITCALL: unsafe extern "C" fn() = cavium_rng_pf_driver_exit;
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_AUTHOR_INFO: [u8; b"author=Omer Khaliq <okhaliq@caviumnetworks.com>\0".len()] =
++    *b"author=Omer Khaliq <okhaliq@caviumnetworks.com>\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_DESCRIPTION_INFO: [u8; b"description=Cavium ThunderX Random Number Generator support\0".len()] =
++    *b"description=Cavium ThunderX Random Number Generator support\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_LICENSE_INFO: [u8; b"license=GPL v2\0".len()] = *b"license=GPL v2\0";
+--- a/drivers/accel/rocket/Makefile	2026-12-07 00:34:45.557948483 +0000
++++ b/drivers/accel/rocket/Makefile	2026-12-07 00:34:45.559948478 +0000
+@@ -4,7 +4,7 @@
+ 
+ rocket-y := \
+ 	rocket_core.o \
+-	rocket_device.o \
++	rocket_device_rust.o \
+ 	rocket_drv.o \
+ 	rocket_gem.o \
+ 	rocket_job.o
+--- /dev/null
++++ b/drivers/accel/rocket/rocket_device_rust.rs
+@@ -0,0 +1,121 @@
++use core::ffi::{c_char, c_int, c_uint, c_void};
++use core::mem::{offset_of, size_of};
++use core::ptr;
++
++use kernel::bindings::*;
++
++const MAX_ERRNO: usize = 4095;
++const ENOMEM: c_int = 12;
++
++#[repr(C)]
++struct rocket_core {
++    _opaque: [u8; 0],
++}
++
++#[repr(C)]
++struct rocket_device {
++    ddev: drm_device,
++    cores: *mut rocket_core,
++    num_cores: c_uint,
++    max_cores: c_uint,
++    sched_lock: mutex,
++}
++
++unsafe extern "C" {
++    fn of_find_compatible_node(
++        from: *mut device_node,
++        type_: *const c_char,
++        compat: *const c_char,
++    ) -> *mut device_node;
++    fn of_device_is_available(device: *const device_node) -> bool;
++    fn devm_kcalloc(dev: *mut device, n: usize, size: usize, flags: gfp_t) -> *mut c_void;
++    fn devm_mutex_init(dev: *mut device, lock: *mut mutex) -> c_int;
++}
++
++#[inline]
++fn is_err<T>(ptr: *mut T) -> bool {
++    ptr as usize >= usize::MAX - MAX_ERRNO + 1
++}
++
++#[inline]
++fn err_ptr<T>(err: c_int) -> *mut T {
++    err as isize as usize as *mut T
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn rocket_device_init(
++    pdev: *mut platform_device,
++    rocket_drm_driver: *const drm_driver,
++) -> *mut rocket_device {
++    unsafe {
++        let dev: *mut device = ptr::addr_of_mut!((*pdev).dev);
++        let mut num_cores: c_uint = 0;
++        let mut core_node: *mut device_node = ptr::null_mut();
++
++        let rdev = __devm_drm_dev_alloc(
++            dev,
++            rocket_drm_driver,
++            size_of::<rocket_device>(),
++            offset_of!(rocket_device, ddev),
++        ) as *mut rocket_device;
++        if is_err(rdev) {
++            return rdev;
++        }
++
++        let ddev: *mut drm_device = ptr::addr_of_mut!((*rdev).ddev);
++        dev_set_drvdata(dev, rdev as *mut c_void);
++
++        loop {
++            core_node = of_find_compatible_node(
++                core_node,
++                ptr::null(),
++                c"rockchip,rk3588-rknn-core".as_ptr() as *const c_char,
++            );
++            if core_node.is_null() {
++                break;
++            }
++            if of_device_is_available(core_node) {
++                num_cores += 1;
++            }
++        }
++
++        (*rdev).max_cores = num_cores;
++
++        (*rdev).cores = devm_kcalloc(
++            dev,
++            num_cores as usize,
++            size_of::<rocket_core>(),
++            GFP_KERNEL,
++        ) as *mut rocket_core;
++        if (*rdev).cores.is_null() {
++            return err_ptr(-ENOMEM);
++        }
++
++        dma_set_max_seg_size(dev, u32::MAX);
++
++        let err = dma_set_mask_and_coherent(dev, (1u64 << 40) - 1);
++        if err != 0 {
++            return err_ptr(err);
++        }
++
++        let err = devm_mutex_init(dev, ptr::addr_of_mut!((*rdev).sched_lock));
++        if err != 0 {
++            return err_ptr(-ENOMEM);
++        }
++
++        let err = drm_dev_register(ddev, 0);
++        if err != 0 {
++            return err_ptr(err);
++        }
++
++        rdev
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn rocket_device_fini(rdev: *mut rocket_device) {
++    unsafe {
++        kernel::warn_on!((*rdev).num_cores > 0);
++        drm_dev_unregister(ptr::addr_of_mut!((*rdev).ddev));
++    }
++}
+--- a/drivers/accel/amdxdna/Makefile	2026-12-07 00:34:45.570948454 +0000
++++ b/drivers/accel/amdxdna/Makefile	2026-12-07 00:34:45.571948452 +0000
+@@ -8,7 +8,7 @@
+ 	aie2_error.o \
+ 	aie2_message.o \
+ 	aie2_pci.o \
+-	aie2_pm.o \
++	aie2_pm_rust.o \
+ 	aie2_solver.o \
+ 	aie4_ctx.o \
+ 	aie4_message.o \
+--- /dev/null
++++ b/drivers/accel/amdxdna/aie2_pm_rust.rs
+@@ -0,0 +1,210 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Copyright (C) 2024, Advanced Micro Devices, Inc.
++ */
++
++use core::ffi::{c_int, c_uint};
++use kernel::bindings as b;
++use kernel::prelude::*;
++
++const __LOG_PREFIX: &[u8] = b"amdxdna\0";
++
++const AIE2_CLK_GATING_ENABLE: u32 = 1;
++const AIE2_CLK_GATING_DISABLE: u32 = 0;
++const AIE2_RT_CFG_CLK_GATING: u32 = 0;
++const AIE2_DEV_UNINIT: u32 = 0;
++
++pub type amdxdna_power_mode_type = c_uint;
++const POWER_MODE_DEFAULT: amdxdna_power_mode_type = 0;
++const POWER_MODE_LOW: amdxdna_power_mode_type = 1;
++const POWER_MODE_MEDIUM: amdxdna_power_mode_type = 2;
++const POWER_MODE_HIGH: amdxdna_power_mode_type = 3;
++const POWER_MODE_TURBO: amdxdna_power_mode_type = 4;
++
++#[repr(C)]
++pub struct amdxdna_dev {
++    pub ddev: b::drm_device,
++    pub dev_lock: b::mutex,
++}
++
++#[repr(C)]
++pub struct amdxdna_aie {
++    pub xdna: *mut amdxdna_dev,
++}
++
++#[repr(C)]
++pub struct dpm_clk_entry {
++    pub hclk: u32,
++}
++
++#[repr(C)]
++pub struct amdxdna_hw_ops {
++    pub set_dpm: Option<unsafe extern "C" fn(ndev: *mut amdxdna_dev_hdl, level: u32) -> c_int>,
++}
++
++#[repr(C)]
++pub struct amdxdna_dev_priv {
++    pub hw_ops: *const amdxdna_hw_ops,
++    pub dpm_clk_tbl: *const dpm_clk_entry,
++}
++
++#[repr(C)]
++pub struct amdxdna_dev_hdl {
++    pub aie: amdxdna_aie,
++    pub r#priv: *mut amdxdna_dev_priv,
++    pub dev_status: u32,
++    pub max_dpm_level: u32,
++    pub dpm_level: u32,
++    pub dft_dpm_level: u32,
++    pub clk_gating: u32,
++    pub pw_mode: amdxdna_power_mode_type,
++    pub hwctx_num: u32,
++}
++
++unsafe extern "C" {
++    fn aie2_runtime_cfg(ndev: *mut amdxdna_dev_hdl, cfg: u32, val: *mut u32) -> c_int;
++    fn amdxdna_pm_resume_get_locked(xdna: *mut amdxdna_dev) -> c_int;
++    fn amdxdna_pm_suspend_put(xdna: *mut amdxdna_dev);
++    fn dump_stack();
++}
++
++unsafe fn drm_warn_on(_ddev: *mut b::drm_device, condition: bool) {
++    if condition {
++        kernel::pr_warn!("drm_WARN_ON: condition failed\n");
++        unsafe { dump_stack() };
++    }
++}
++
++unsafe fn aie2_set_dpm(ndev: *mut amdxdna_dev_hdl, level: u32) -> c_int {
++    let hw_ops = unsafe { (*(*ndev).r#priv).hw_ops };
++    let set_dpm = unsafe { (*hw_ops).set_dpm.unwrap() };
++    unsafe { set_dpm(ndev, level) }
++}
++
++unsafe fn aie2_pm_set_clk_gating(ndev: *mut amdxdna_dev_hdl, mut val: u32) -> c_int {
++    let ret = unsafe { aie2_runtime_cfg(ndev, AIE2_RT_CFG_CLK_GATING, &mut val) };
++    if ret != 0 {
++        return ret;
++    }
++
++    unsafe { (*ndev).clk_gating = val };
++    0
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn aie2_pm_set_dpm(
++    ndev: *mut amdxdna_dev_hdl,
++    dpm_level: u32,
++) -> c_int {
++    let ret = unsafe { amdxdna_pm_resume_get_locked((*ndev).aie.xdna) };
++    if ret != 0 {
++        return ret;
++    }
++
++    let ret = unsafe { aie2_set_dpm(ndev, dpm_level) };
++    if ret == 0 {
++        unsafe { (*ndev).dpm_level = dpm_level };
++    }
++    unsafe { amdxdna_pm_suspend_put((*ndev).aie.xdna) };
++
++    ret
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn aie2_pm_init(ndev: *mut amdxdna_dev_hdl) -> c_int {
++    if unsafe { (*ndev).dev_status } != AIE2_DEV_UNINIT {
++        let ret = unsafe { aie2_set_dpm(ndev, (*ndev).dpm_level) };
++        if ret != 0 {
++            return ret;
++        }
++
++        let ret = unsafe { aie2_pm_set_clk_gating(ndev, (*ndev).clk_gating) };
++        if ret != 0 {
++            return ret;
++        }
++
++        return 0;
++    }
++
++    while unsafe {
++        (*(*ndev).r#priv)
++            .dpm_clk_tbl
++            .add((*ndev).max_dpm_level as usize)
++            .read()
++            .hclk
++    } != 0
++    {
++        unsafe { (*ndev).max_dpm_level = (*ndev).max_dpm_level.wrapping_add(1) };
++    }
++    unsafe { (*ndev).max_dpm_level = (*ndev).max_dpm_level.wrapping_sub(1) };
++
++    let ret = unsafe { aie2_set_dpm(ndev, (*ndev).max_dpm_level) };
++    if ret != 0 {
++        return ret;
++    }
++    unsafe { (*ndev).dpm_level = (*ndev).max_dpm_level };
++
++    let ret = unsafe { aie2_pm_set_clk_gating(ndev, AIE2_CLK_GATING_ENABLE) };
++    if ret != 0 {
++        return ret;
++    }
++
++    unsafe {
++        (*ndev).pw_mode = POWER_MODE_DEFAULT;
++        (*ndev).dft_dpm_level = 0;
++    }
++
++    0
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn aie2_pm_set_mode(
++    ndev: *mut amdxdna_dev_hdl,
++    target: amdxdna_power_mode_type,
++) -> c_int {
++    let xdna = unsafe { (*ndev).aie.xdna };
++
++    unsafe {
++        drm_warn_on(
++            &mut (*xdna).ddev,
++            !b::mutex_is_locked(&mut (*xdna).dev_lock),
++        )
++    };
++
++    if unsafe { (*ndev).pw_mode } == target {
++        return 0;
++    }
++
++    let (clk_gating, dpm_level) = match target {
++        POWER_MODE_TURBO => {
++            if unsafe { (*ndev).hwctx_num } != 0 {
++                kernel::pr_err!("amdxdna: Can not set turbo when there is active hwctx\n");
++                return -(b::EINVAL as c_int);
++            }
++
++            (AIE2_CLK_GATING_DISABLE, unsafe { (*ndev).max_dpm_level })
++        }
++        POWER_MODE_HIGH => (AIE2_CLK_GATING_ENABLE, unsafe { (*ndev).max_dpm_level }),
++        POWER_MODE_DEFAULT => (AIE2_CLK_GATING_ENABLE, unsafe { (*ndev).dft_dpm_level }),
++        POWER_MODE_LOW => (AIE2_CLK_GATING_ENABLE, 0),
++        POWER_MODE_MEDIUM => (
++            AIE2_CLK_GATING_ENABLE,
++            unsafe { (*ndev).max_dpm_level / 2 },
++        ),
++        _ => return -(b::EOPNOTSUPP as c_int),
++    };
++
++    let ret = unsafe { aie2_pm_set_dpm(ndev, dpm_level) };
++    if ret != 0 {
++        return ret;
++    }
++
++    let ret = unsafe { aie2_pm_set_clk_gating(ndev, clk_gating) };
++    if ret != 0 {
++        return ret;
++    }
++
++    unsafe { (*ndev).pw_mode = target };
++
++    0
++}
+--- a/drivers/accel/amdxdna/Makefile	2026-12-07 00:34:45.582948427 +0000
++++ b/drivers/accel/amdxdna/Makefile	2026-12-07 00:34:45.583948425 +0000
+@@ -20,7 +20,7 @@
+ 	amdxdna_mailbox.o \
+ 	amdxdna_mailbox_helper.o \
+ 	amdxdna_pci_drv.o \
+-	amdxdna_pm.o \
++	amdxdna_pm_rust.o \
+ 	amdxdna_sysfs.o \
+ 	amdxdna_ubuf.o \
+ 	npu1_regs.o \
+--- /dev/null
++++ b/drivers/accel/amdxdna/amdxdna_pm_rust.rs
+@@ -0,0 +1,144 @@
++use core::ffi::{c_char, c_int};
++use kernel::bindings;
++use kernel::prelude::*;
++
++const AMDXDNA_AUTOSUSPEND_DELAY: c_int = 5000;
++
++#[repr(C)]
++struct AmdxdnaDevOps {
++    suspend: Option<unsafe extern "C" fn(*mut AmdxdnaDev) -> c_int>,
++    resume: Option<unsafe extern "C" fn(*mut AmdxdnaDev) -> c_int>,
++}
++
++#[repr(C)]
++struct AmdxdnaDevInfo {
++    ops: *const AmdxdnaDevOps,
++}
++
++#[repr(C)]
++struct AmdxdnaDev {
++    ddev: bindings::drm_device,
++    dev_info: *const AmdxdnaDevInfo,
++    dev_lock: bindings::mutex,
++}
++
++unsafe extern "C" {
++    fn dev_printk(
++        level: *const c_char,
++        dev: *const bindings::device,
++        fmt: *const c_char,
++        ...
++    ) -> c_int;
++    fn pm_runtime_resume_and_get(dev: *mut bindings::device) -> c_int;
++    fn pm_runtime_set_suspended(dev: *mut bindings::device);
++    fn pm_runtime_put_autosuspend(dev: *mut bindings::device);
++    fn pm_runtime_set_active(dev: *mut bindings::device);
++    fn pm_runtime_set_autosuspend_delay(dev: *mut bindings::device, delay: c_int);
++    fn pm_runtime_use_autosuspend(dev: *mut bindings::device);
++    fn pm_runtime_allow(dev: *mut bindings::device);
++    fn pm_runtime_get_noresume(dev: *mut bindings::device);
++    fn pm_runtime_forbid(dev: *mut bindings::device);
++}
++
++unsafe fn to_xdna_dev(dev: *mut bindings::device) -> *mut AmdxdnaDev {
++    unsafe {
++        let ddev = (*dev).driver_data as *mut bindings::drm_device;
++        kernel::container_of!(ddev, AmdxdnaDev, ddev) as *mut AmdxdnaDev
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn amdxdna_pm_suspend(dev: *mut bindings::device) -> c_int {
++    unsafe {
++        let xdna = to_xdna_dev(dev);
++        let mut ret: c_int = -(bindings::EOPNOTSUPP as c_int);
++
++        bindings::mutex_lock(&mut (*xdna).dev_lock);
++        let ops = (*(*xdna).dev_info).ops;
++        if let Some(suspend) = (*ops).suspend {
++            ret = suspend(xdna);
++        }
++        dev_printk(
++            c"\x017".as_ptr(),
++            dev as *const bindings::device,
++            c"Suspend done ret %d".as_ptr(),
++            ret,
++        );
++        bindings::mutex_unlock(&mut (*xdna).dev_lock);
++
++        ret
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn amdxdna_pm_resume(dev: *mut bindings::device) -> c_int {
++    unsafe {
++        let xdna = to_xdna_dev(dev);
++        let mut ret: c_int = -(bindings::EOPNOTSUPP as c_int);
++
++        bindings::mutex_lock(&mut (*xdna).dev_lock);
++        let ops = (*(*xdna).dev_info).ops;
++        if let Some(resume) = (*ops).resume {
++            ret = resume(xdna);
++        }
++        dev_printk(
++            c"\x017".as_ptr(),
++            dev as *const bindings::device,
++            c"Resume done ret %d".as_ptr(),
++            ret,
++        );
++        bindings::mutex_unlock(&mut (*xdna).dev_lock);
++
++        ret
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn amdxdna_pm_resume_get(xdna: *mut AmdxdnaDev) -> c_int {
++    unsafe {
++        let dev = (*xdna).ddev.dev;
++        let ret = pm_runtime_resume_and_get(dev);
++        if ret != 0 {
++            dev_printk(
++                c"\x013".as_ptr(),
++                dev as *const bindings::device,
++                c"Resume failed: %d".as_ptr(),
++                ret,
++            );
++            pm_runtime_set_suspended(dev);
++        }
++
++        ret
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn amdxdna_pm_suspend_put(xdna: *mut AmdxdnaDev) {
++    unsafe {
++        let dev = (*xdna).ddev.dev;
++        pm_runtime_put_autosuspend(dev);
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn amdxdna_pm_init(xdna: *mut AmdxdnaDev) {
++    unsafe {
++        let dev = (*xdna).ddev.dev;
++
++        pm_runtime_set_active(dev);
++        pm_runtime_set_autosuspend_delay(dev, AMDXDNA_AUTOSUSPEND_DELAY);
++        pm_runtime_use_autosuspend(dev);
++        pm_runtime_allow(dev);
++        pm_runtime_put_autosuspend(dev);
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn amdxdna_pm_fini(xdna: *mut AmdxdnaDev) {
++    unsafe {
++        let dev = (*xdna).ddev.dev;
++
++        pm_runtime_get_noresume(dev);
++        pm_runtime_forbid(dev);
++    }
++}
+--- a/drivers/crypto/caam/Makefile	2026-12-07 00:34:45.594948400 +0000
++++ b/drivers/crypto/caam/Makefile	2026-12-07 00:34:45.595948398 +0000
+@@ -20,7 +20,7 @@
+ caam_jr-$(CONFIG_CRYPTO_DEV_FSL_CAAM_CRYPTO_API_QI) += caamalg_qi.o
+ caam_jr-$(CONFIG_CRYPTO_DEV_FSL_CAAM_AHASH_API) += caamhash.o
+ caam_jr-$(CONFIG_CRYPTO_DEV_FSL_CAAM_RNG_API) += caamrng.o
+-caam_jr-$(CONFIG_CRYPTO_DEV_FSL_CAAM_PKC_API) += caampkc.o pkc_desc.o
++caam_jr-$(CONFIG_CRYPTO_DEV_FSL_CAAM_PKC_API) += caampkc.o pkc_desc_rust.o
+ caam_jr-$(CONFIG_CRYPTO_DEV_FSL_CAAM_BLOB_GEN) += blob_gen.o
+ 
+ caam-$(CONFIG_CRYPTO_DEV_FSL_CAAM_CRYPTO_API_QI) += qi.o
+--- /dev/null
++++ b/drivers/crypto/caam/pkc_desc_rust.rs
+@@ -0,0 +1,181 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use core::mem::size_of;
++
++use kernel::bindings;
++
++const OP_TYPE_UNI_PROTOCOL: u32 = 4 << 24;
++const OP_PCLID_RSAENC_PUBKEY: u32 = 4 << 16;
++const OP_PCLID_RSADEC_PRVKEY: u32 = 5 << 16;
++const RSA_PRIV_KEY_FRM_1: u32 = 0;
++const RSA_PRIV_KEY_FRM_2: u32 = 0x10;
++const RSA_PRIV_KEY_FRM_3: u32 = 0x20;
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct rsa_pub_pdb {
++    pub sgf: u32,
++    pub f_dma: bindings::dma_addr_t,
++    pub g_dma: bindings::dma_addr_t,
++    pub n_dma: bindings::dma_addr_t,
++    pub e_dma: bindings::dma_addr_t,
++    pub f_len: u32,
++}
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct rsa_priv_f1_pdb {
++    pub sgf: u32,
++    pub g_dma: bindings::dma_addr_t,
++    pub f_dma: bindings::dma_addr_t,
++    pub n_dma: bindings::dma_addr_t,
++    pub d_dma: bindings::dma_addr_t,
++}
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct rsa_priv_f2_pdb {
++    pub sgf: u32,
++    pub g_dma: bindings::dma_addr_t,
++    pub f_dma: bindings::dma_addr_t,
++    pub d_dma: bindings::dma_addr_t,
++    pub p_dma: bindings::dma_addr_t,
++    pub q_dma: bindings::dma_addr_t,
++    pub tmp1_dma: bindings::dma_addr_t,
++    pub tmp2_dma: bindings::dma_addr_t,
++    pub p_q_len: u32,
++}
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct rsa_priv_f3_pdb {
++    pub sgf: u32,
++    pub g_dma: bindings::dma_addr_t,
++    pub f_dma: bindings::dma_addr_t,
++    pub c_dma: bindings::dma_addr_t,
++    pub p_dma: bindings::dma_addr_t,
++    pub q_dma: bindings::dma_addr_t,
++    pub dp_dma: bindings::dma_addr_t,
++    pub dq_dma: bindings::dma_addr_t,
++    pub tmp1_dma: bindings::dma_addr_t,
++    pub tmp2_dma: bindings::dma_addr_t,
++    pub p_q_len: u32,
++}
++
++const SIZEOF_RSA_PUB_PDB: u32 = (size_of::<rsa_pub_pdb>() / size_of::<u32>()) as u32;
++const SIZEOF_RSA_PRIV_F1_PDB: u32 = (size_of::<rsa_priv_f1_pdb>() / size_of::<u32>()) as u32;
++const SIZEOF_RSA_PRIV_F2_PDB: u32 = (size_of::<rsa_priv_f2_pdb>() / size_of::<u32>()) as u32;
++const SIZEOF_RSA_PRIV_F3_PDB: u32 = (size_of::<rsa_priv_f3_pdb>() / size_of::<u32>()) as u32;
++
++macro_rules! append_cmd {
++    ($desc:ident, $cmd:expr) => {{
++        let cmd: u32 = $cmd;
++        unsafe {
++            core::ptr::write_volatile($desc, cmd.to_be());
++            $desc = $desc.add(1);
++        }
++    }};
++}
++
++macro_rules! append_ptr {
++    ($desc:ident, $ptr:expr) => {{
++        let ptr = $ptr as u64;
++        unsafe {
++            core::ptr::write_volatile($desc, (ptr as u32).to_be());
++            $desc = $desc.add(1);
++            if size_of::<bindings::dma_addr_t>() > 4 {
++                core::ptr::write_volatile($desc, ((ptr >> 32) as u32).to_be());
++                $desc = $desc.add(1);
++            }
++        }
++    }};
++}
++
++macro_rules! append_operation {
++    ($desc:ident, $op:expr) => {{
++        append_cmd!($desc, (8 << 27) | $op);
++    }};
++}
++
++macro_rules! init_job_desc_pdb {
++    ($desc:ident, $options:expr, $pdb_len:expr) => {{
++        let len: u32 = $pdb_len + 1;
++        append_cmd!($desc, (1 << 27) | $options | (len << 16));
++    }};
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn init_rsa_pub_desc(desc: *mut u32, pdb: *mut rsa_pub_pdb) {
++    let pdb = unsafe { &*pdb };
++    let mut desc = desc;
++
++    init_job_desc_pdb!(desc, 0, SIZEOF_RSA_PUB_PDB);
++    append_cmd!(desc, pdb.sgf);
++    append_ptr!(desc, pdb.f_dma);
++    append_ptr!(desc, pdb.g_dma);
++    append_ptr!(desc, pdb.n_dma);
++    append_ptr!(desc, pdb.e_dma);
++    append_cmd!(desc, pdb.f_len);
++    append_operation!(desc, OP_TYPE_UNI_PROTOCOL | OP_PCLID_RSAENC_PUBKEY);
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn init_rsa_priv_f1_desc(desc: *mut u32, pdb: *mut rsa_priv_f1_pdb) {
++    let pdb = unsafe { &*pdb };
++    let mut desc = desc;
++
++    init_job_desc_pdb!(desc, 0, SIZEOF_RSA_PRIV_F1_PDB);
++    append_cmd!(desc, pdb.sgf);
++    append_ptr!(desc, pdb.g_dma);
++    append_ptr!(desc, pdb.f_dma);
++    append_ptr!(desc, pdb.n_dma);
++    append_ptr!(desc, pdb.d_dma);
++    append_operation!(
++        desc,
++        OP_TYPE_UNI_PROTOCOL | OP_PCLID_RSADEC_PRVKEY | RSA_PRIV_KEY_FRM_1
++    );
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn init_rsa_priv_f2_desc(desc: *mut u32, pdb: *mut rsa_priv_f2_pdb) {
++    let pdb = unsafe { &*pdb };
++    let mut desc = desc;
++
++    init_job_desc_pdb!(desc, 0, SIZEOF_RSA_PRIV_F2_PDB);
++    append_cmd!(desc, pdb.sgf);
++    append_ptr!(desc, pdb.g_dma);
++    append_ptr!(desc, pdb.f_dma);
++    append_ptr!(desc, pdb.d_dma);
++    append_ptr!(desc, pdb.p_dma);
++    append_ptr!(desc, pdb.q_dma);
++    append_ptr!(desc, pdb.tmp1_dma);
++    append_ptr!(desc, pdb.tmp2_dma);
++    append_cmd!(desc, pdb.p_q_len);
++    append_operation!(
++        desc,
++        OP_TYPE_UNI_PROTOCOL | OP_PCLID_RSADEC_PRVKEY | RSA_PRIV_KEY_FRM_2
++    );
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn init_rsa_priv_f3_desc(desc: *mut u32, pdb: *mut rsa_priv_f3_pdb) {
++    let pdb = unsafe { &*pdb };
++    let mut desc = desc;
++
++    init_job_desc_pdb!(desc, 0, SIZEOF_RSA_PRIV_F3_PDB);
++    append_cmd!(desc, pdb.sgf);
++    append_ptr!(desc, pdb.g_dma);
++    append_ptr!(desc, pdb.f_dma);
++    append_ptr!(desc, pdb.c_dma);
++    append_ptr!(desc, pdb.p_dma);
++    append_ptr!(desc, pdb.q_dma);
++    append_ptr!(desc, pdb.dp_dma);
++    append_ptr!(desc, pdb.dq_dma);
++    append_ptr!(desc, pdb.tmp1_dma);
++    append_ptr!(desc, pdb.tmp2_dma);
++    append_cmd!(desc, pdb.p_q_len);
++    append_operation!(
++        desc,
++        OP_TYPE_UNI_PROTOCOL | OP_PCLID_RSADEC_PRVKEY | RSA_PRIV_KEY_FRM_3
++    );
++}
+--- a/drivers/crypto/cavium/nitrox/Makefile	2026-12-07 00:34:45.607948371 +0000
++++ b/drivers/crypto/cavium/nitrox/Makefile	2026-12-07 00:34:45.608948369 +0000
+@@ -6,7 +6,7 @@
+ 	nitrox_lib.o \
+ 	nitrox_hal.o \
+ 	nitrox_reqmgr.o \
+-	nitrox_algs.o	\
++	nitrox_algs_rust.o	\
+ 	nitrox_mbx.o	\
+ 	nitrox_skcipher.o \
+ 	nitrox_aead.o
+--- /dev/null
++++ b/drivers/crypto/cavium/nitrox/nitrox_algs_rust.rs
+@@ -0,0 +1,34 @@
++use core::ffi::c_int;
++
++unsafe extern "C" {
++    fn nitrox_register_skciphers() -> c_int;
++    fn nitrox_unregister_skciphers();
++    fn nitrox_register_aeads() -> c_int;
++    fn nitrox_unregister_aeads();
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn nitrox_crypto_register() -> c_int {
++    let err = unsafe { nitrox_register_skciphers() };
++    if err != 0 {
++        return err;
++    }
++
++    let err = unsafe { nitrox_register_aeads() };
++    if err != 0 {
++        unsafe {
++            nitrox_unregister_skciphers();
++        }
++        return err;
++    }
++
++    0
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn nitrox_crypto_unregister() {
++    unsafe {
++        nitrox_unregister_aeads();
++        nitrox_unregister_skciphers();
++    }
++}
+--- a/drivers/crypto/intel/qat/qat_common/Makefile	2026-12-07 00:34:45.619948345 +0000
++++ b/drivers/crypto/intel/qat/qat_common/Makefile	2026-12-07 00:34:45.620948342 +0000
+@@ -21,7 +21,7 @@
+ 	adf_gen4_ras.o \
+ 	adf_gen4_vf_mig.o \
+ 	adf_gen6_ras.o \
+-	adf_gen6_shared.o \
++	adf_gen6_shared_rust.o \
+ 	adf_hw_arbiter.o \
+ 	adf_init.o \
+ 	adf_isr.o \
+--- /dev/null
++++ b/drivers/crypto/intel/qat/qat_common/adf_gen6_shared_rust.rs
+@@ -0,0 +1,68 @@
++// SPDX-License-Identifier: GPL-2.0-only
++// Copyright(c) 2025 Intel Corporation
++
++use core::ffi::c_int;
++
++#[repr(C)]
++pub struct adf_accel_dev {
++    _private: [u8; 0],
++}
++
++#[repr(C)]
++pub struct adf_pfvf_ops {
++    _private: [u8; 0],
++}
++
++#[repr(C)]
++pub struct adf_hw_csr_ops {
++    _private: [u8; 0],
++}
++
++#[repr(C)]
++pub struct qat_migdev_ops {
++    _private: [u8; 0],
++}
++
++unsafe extern "C" {
++    fn adf_gen4_init_pf_pfvf_ops(pfvf_ops: *mut adf_pfvf_ops);
++    fn adf_gen4_init_hw_csr_ops(csr_ops: *mut adf_hw_csr_ops);
++    fn adf_comp_dev_config(accel_dev: *mut adf_accel_dev) -> c_int;
++    fn adf_no_dev_config(accel_dev: *mut adf_accel_dev) -> c_int;
++    fn adf_gen4_init_vf_mig_ops(vfmig_ops: *mut qat_migdev_ops);
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn adf_gen6_init_pf_pfvf_ops(pfvf_ops: *mut adf_pfvf_ops) {
++    unsafe {
++        adf_gen4_init_pf_pfvf_ops(pfvf_ops);
++    }
++}
++kernel::export_c_symbol_gpl!(adf_gen6_init_pf_pfvf_ops);
++
++#[no_mangle]
++pub unsafe extern "C" fn adf_gen6_init_hw_csr_ops(csr_ops: *mut adf_hw_csr_ops) {
++    unsafe {
++        adf_gen4_init_hw_csr_ops(csr_ops);
++    }
++}
++kernel::export_c_symbol_gpl!(adf_gen6_init_hw_csr_ops);
++
++#[no_mangle]
++pub unsafe extern "C" fn adf_gen6_comp_dev_config(accel_dev: *mut adf_accel_dev) -> c_int {
++    unsafe { adf_comp_dev_config(accel_dev) }
++}
++kernel::export_c_symbol_gpl!(adf_gen6_comp_dev_config);
++
++#[no_mangle]
++pub unsafe extern "C" fn adf_gen6_no_dev_config(accel_dev: *mut adf_accel_dev) -> c_int {
++    unsafe { adf_no_dev_config(accel_dev) }
++}
++kernel::export_c_symbol_gpl!(adf_gen6_no_dev_config);
++
++#[no_mangle]
++pub unsafe extern "C" fn adf_gen6_init_vf_mig_ops(vfmig_ops: *mut qat_migdev_ops) {
++    unsafe {
++        adf_gen4_init_vf_mig_ops(vfmig_ops);
++    }
++}
++kernel::export_c_symbol_gpl!(adf_gen6_init_vf_mig_ops);
+--- a/drivers/crypto/intel/qat/qat_common/Makefile	2026-12-07 00:34:45.631948318 +0000
++++ b/drivers/crypto/intel/qat/qat_common/Makefile	2026-12-07 00:34:45.633948313 +0000
+@@ -26,7 +26,7 @@
+ 	adf_init.o \
+ 	adf_isr.o \
+ 	adf_kpt.o \
+-	adf_module.o \
++	adf_module_rust.o \
+ 	adf_mstate_mgr.o \
+ 	adf_rl_admin.o \
+ 	adf_rl.o \
+--- /dev/null
++++ b/drivers/crypto/intel/qat/qat_common/adf_module_rust.rs
+@@ -0,0 +1,108 @@
++// SPDX-License-Identifier: (BSD-3-Clause OR GPL-2.0-only)
++// Copyright(c) 2014 - 2020 Intel Corporation
++
++use core::ffi::c_int;
++
++const EFAULT: c_int = 14;
++
++unsafe extern "C" {
++    fn adf_init_misc_wq() -> c_int;
++    fn adf_exit_misc_wq();
++    fn adf_init_aer() -> c_int;
++    fn adf_exit_aer();
++    fn adf_init_pf_wq() -> c_int;
++    fn adf_exit_pf_wq();
++    fn adf_init_vf_wq() -> c_int;
++    fn adf_exit_vf_wq();
++    fn qat_crypto_register() -> c_int;
++    fn qat_crypto_unregister();
++    fn qat_compression_register() -> c_int;
++    fn qat_compression_unregister();
++    fn adf_clean_vf_map(vf: bool);
++}
++
++unsafe extern "C" fn adf_register_module() -> c_int {
++    unsafe {
++        if adf_init_misc_wq() != 0 {
++            return -EFAULT;
++        }
++
++        if adf_init_aer() != 0 {
++            adf_exit_misc_wq();
++            return -EFAULT;
++        }
++
++        if adf_init_pf_wq() != 0 {
++            adf_exit_aer();
++            adf_exit_misc_wq();
++            return -EFAULT;
++        }
++
++        if adf_init_vf_wq() != 0 {
++            adf_exit_pf_wq();
++            adf_exit_aer();
++            adf_exit_misc_wq();
++            return -EFAULT;
++        }
++
++        if qat_crypto_register() != 0 {
++            adf_exit_vf_wq();
++            adf_exit_pf_wq();
++            adf_exit_aer();
++            adf_exit_misc_wq();
++            return -EFAULT;
++        }
++
++        if qat_compression_register() != 0 {
++            qat_crypto_unregister();
++            adf_exit_vf_wq();
++            adf_exit_pf_wq();
++            adf_exit_aer();
++            adf_exit_misc_wq();
++            return -EFAULT;
++        }
++
++        0
++    }
++}
++
++unsafe extern "C" fn adf_unregister_module() {
++    unsafe {
++        adf_exit_misc_wq();
++        adf_exit_aer();
++        adf_exit_vf_wq();
++        adf_exit_pf_wq();
++        qat_crypto_unregister();
++        qat_compression_unregister();
++        adf_clean_vf_map(false);
++    }
++}
++
++#[used]
++#[link_section = ".initcall6.init"]
++static ADF_REGISTER_MODULE_INITCALL: unsafe extern "C" fn() -> c_int = adf_register_module;
++
++#[used]
++#[link_section = ".exitcall.exit"]
++static ADF_UNREGISTER_MODULE_EXITCALL: unsafe extern "C" fn() = adf_unregister_module;
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_LICENSE: [u8; 21] = *b"license=Dual BSD/GPL\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_AUTHOR: [u8; 13] = *b"author=Intel\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_DESCRIPTION: [u8; 44] =
++    *b"description=Intel(R) QuickAssist Technology\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_ALIAS_CRYPTO: [u8; 23] = *b"alias=crypto-intel_qat\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_IMPORT_NS: [u8; 26] = *b"import_ns=CRYPTO_INTERNAL\0";
+--- a/drivers/net/wireless/rsi/Makefile	2026-12-07 00:34:45.644948289 +0000
++++ b/drivers/net/wireless/rsi/Makefile	2026-12-07 00:34:45.645948287 +0000
+@@ -8,7 +8,7 @@
+ rsi_91x-$(CONFIG_RSI_COEX)	+= rsi_91x_coex.o
+ rsi_91x-$(CONFIG_RSI_DEBUGFS)	+= rsi_91x_debugfs.o
+ 
+-rsi_usb-y			+= rsi_91x_usb.o rsi_91x_usb_ops.o
++rsi_usb-y			+= rsi_91x_usb.o rsi_91x_usb_ops_rust.o
+ rsi_sdio-y			+= rsi_91x_sdio.o rsi_91x_sdio_ops.o
+ obj-$(CONFIG_RSI_91X) 		+= rsi_91x.o
+ obj-$(CONFIG_RSI_SDIO)		+= rsi_sdio.o
+--- /dev/null
++++ b/drivers/net/wireless/rsi/rsi_91x_usb_ops_rust.rs
+@@ -0,0 +1,108 @@
++use core::ffi::{c_char, c_int, c_long, c_void};
++
++use kernel::bindings::{
++    atomic_t, completion, sk_buff, sk_buff_head, task_struct, wait_queue_head_t,
++};
++
++const ERR_ZONE: c_int = 0;
++const INFO_ZONE: c_int = 2;
++const EVENT_WAIT_FOREVER: c_int = -1;
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct rsi_event {
++    pub event_condition: atomic_t,
++    pub event_queue: wait_queue_head_t,
++}
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct rsi_thread {
++    pub task: *mut task_struct,
++    pub completion: completion,
++    pub thread_done: atomic_t,
++    pub event: rsi_event,
++}
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct rsi_common {
++    pub r#priv: *mut rsi_hw,
++}
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct rsi_hw {
++    pub rsi_dev: *mut c_void,
++}
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct rsi_91x_usbdev {
++    pub rx_thread: rsi_thread,
++    pub rx_q: sk_buff_head,
++}
++
++unsafe extern "C" {
++    fn rsi_wait_event(event: *mut rsi_event, timeout: c_int) -> c_int;
++    fn rsi_reset_event(event: *mut rsi_event);
++    fn rsi_read_pkt(common: *mut rsi_common, rx_pkt: *mut u8, pkt_len: usize) -> c_int;
++    fn rsi_dbg(zone: c_int, fmt: *const c_char, ...);
++    fn skb_dequeue(list: *mut sk_buff_head) -> *mut sk_buff;
++    fn skb_queue_purge(list: *mut sk_buff_head);
++    fn dev_kfree_skb(skb: *mut sk_buff);
++    fn kthread_complete_and_exit(comp: *mut completion, code: c_long) -> !;
++}
++
++unsafe fn atomic_read(v: *const atomic_t) -> c_int {
++    unsafe { core::ptr::addr_of!((*v).counter).read_volatile() }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn rsi_usb_rx_thread(data: *mut c_void) -> c_int {
++    let common = data.cast::<rsi_common>();
++    let adapter = unsafe { (*common).r#priv };
++    let dev = unsafe { (*adapter).rsi_dev.cast::<rsi_91x_usbdev>() };
++
++    'outer: loop {
++        unsafe {
++            rsi_wait_event(&mut (*dev).rx_thread.event, EVENT_WAIT_FOREVER);
++            rsi_reset_event(&mut (*dev).rx_thread.event);
++        }
++
++        loop {
++            if unsafe { atomic_read(&(*dev).rx_thread.thread_done) } != 0 {
++                break 'outer;
++            }
++
++            let skb = unsafe { skb_dequeue(&mut (*dev).rx_q) };
++            if skb.is_null() {
++                break;
++            }
++
++            let status = unsafe { rsi_read_pkt(common, (*skb).data.cast::<u8>(), 0) };
++            if status != 0 {
++                unsafe {
++                    rsi_dbg(
++                        ERR_ZONE,
++                        c"%s: Failed To read data".as_ptr(),
++                        c"rsi_usb_rx_thread".as_ptr(),
++                    );
++                }
++                break;
++            }
++
++            unsafe { dev_kfree_skb(skb) };
++        }
++    }
++
++    unsafe {
++        rsi_dbg(
++            INFO_ZONE,
++            c"%s: Terminated thread\n".as_ptr(),
++            c"rsi_usb_rx_thread".as_ptr(),
++        );
++        skb_queue_purge(&mut (*dev).rx_q);
++        kthread_complete_and_exit(&mut (*dev).rx_thread.completion, 0);
++    }
++}
