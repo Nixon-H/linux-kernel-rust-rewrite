@@ -1,0 +1,194 @@
+--- a/arch/x86/lib/Makefile	2026-12-07 07:43:31.746732796 +0000
++++ b/arch/x86/lib/Makefile	2026-12-07 07:43:31.747732800 +0000
+@@ -54,7 +54,7 @@
+ endif
+ else
+ ifneq ($(CONFIG_GENERIC_CSUM),y)
+-        lib-y += csum-partial_64.o csum-copy_64.o csum-wrappers_64.o
++        lib-y += csum-partial_64_rust.o csum-copy_64.o csum-wrappers_64.o
+ endif
+         lib-y += clear_page_64.o copy_page_64.o
+         lib-y += memmove_64.o memset_64.o
+--- /dev/null
++++ b/arch/x86/lib/csum-partial_64_rust.rs
+@@ -0,0 +1,109 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use core::ffi::{c_int, c_void};
++use core::ptr;
++use kernel::bindings::*;
++
++#[inline]
++fn csum_finalize_sum(temp64: u64) -> __wsum {
++    let folded = temp64.wrapping_add(temp64.rotate_right(32));
++    (folded >> 32) as __wsum
++}
++
++#[inline]
++fn csum_add_carry(sum: u64, value: u64) -> u64 {
++    let (res, carry) = sum.overflowing_add(value);
++    res.wrapping_add(carry as u64)
++}
++
++#[inline]
++unsafe fn update_csum_words(mut sum: u64, m: *const u64, n: usize) -> u64 {
++    let mut carry = 0u64;
++    let mut i = 0usize;
++    while i < n {
++        let v = unsafe { ptr::read_unaligned(m.add(i)) };
++        let t = (sum as u128) + (v as u128) + (carry as u128);
++        sum = t as u64;
++        carry = (t >> 64) as u64;
++        i += 1;
++    }
++    sum.wrapping_add(carry)
++}
++
++#[inline]
++unsafe fn update_csum_40b(sum: u64, m: *const u64) -> u64 {
++    unsafe { update_csum_words(sum, m, 5) }
++}
++
++/// Compute a checksum over an arbitrary memory area.
++#[no_mangle]
++pub unsafe extern "C" fn csum_partial(buff: *const c_void, len: c_int, sum: __wsum) -> __wsum {
++    let mut temp64 = sum as u64;
++    let mut buff = buff as *const u8;
++    let mut len = len;
++
++    if len >= 80 {
++        let mut temp64_2 = 0u64;
++        loop {
++            temp64 = unsafe { update_csum_40b(temp64, buff as *const u64) };
++            temp64_2 = unsafe { update_csum_40b(temp64_2, buff.add(40) as *const u64) };
++            buff = unsafe { buff.add(80) };
++            len -= 80;
++            if len < 80 {
++                break;
++            }
++        }
++        temp64 = csum_add_carry(temp64, temp64_2);
++    }
++
++    if len >= 40 {
++        temp64 = unsafe { update_csum_40b(temp64, buff as *const u64) };
++        len -= 40;
++        if len == 0 {
++            return csum_finalize_sum(temp64);
++        }
++        buff = unsafe { buff.add(40) };
++    }
++
++    if (len & 32) != 0 {
++        temp64 = unsafe { update_csum_words(temp64, buff as *const u64, 4) };
++        buff = unsafe { buff.add(32) };
++    }
++    if (len & 16) != 0 {
++        temp64 = unsafe { update_csum_words(temp64, buff as *const u64, 2) };
++        buff = unsafe { buff.add(16) };
++    }
++    if (len & 8) != 0 {
++        temp64 = unsafe { update_csum_words(temp64, buff as *const u64, 1) };
++        buff = unsafe { buff.add(8) };
++    }
++    if (len & 7) != 0 {
++        let n = (len & 7) as usize;
++        let mut trail = 0u64;
++        let mut i = 0usize;
++        while i < n {
++            let b = unsafe { ptr::read(buff.add(i)) };
++            trail |= (b as u64) << (i * 8);
++            i += 1;
++        }
++        temp64 = csum_add_carry(temp64, trail);
++    }
++
++    csum_finalize_sum(temp64)
++}
++kernel::export_c_symbol!(csum_partial);
++
++#[inline]
++fn csum_fold(csum: __wsum) -> __sum16 {
++    let mut sum = csum;
++    sum = (sum & 0xffff).wrapping_add(sum >> 16);
++    sum = (sum & 0xffff).wrapping_add(sum >> 16);
++    (!sum) as __sum16
++}
++
++/// Compute an IP-style checksum.
++#[no_mangle]
++pub unsafe extern "C" fn ip_compute_csum(buff: *const c_void, len: c_int) -> __sum16 {
++    csum_fold(unsafe { csum_partial(buff, len, 0) })
++}
++kernel::export_c_symbol!(ip_compute_csum);
+--- a/drivers/gpu/drm/Makefile	2026-12-07 07:43:31.766732863 +0000
++++ b/drivers/gpu/drm/Makefile	2026-12-07 07:43:31.767732866 +0000
+@@ -68,7 +68,7 @@
+ 	drm_rect.o \
+ 	drm_syncobj.o \
+ 	drm_sysfs.o \
+-	drm_timeout.o \
++	drm_timeout_rust.o \
+ 	drm_trace_points.o \
+ 	drm_vblank.o \
+ 	drm_vblank_work.o \
+--- /dev/null
++++ b/drivers/gpu/drm/drm_timeout_rust.rs
+@@ -0,0 +1,57 @@
++// SPDX-License-Identifier: MIT
++
++use core::ffi::{c_long, c_ulong};
++use kernel::bindings;
++
++const NSEC_PER_SEC: u64 = 1_000_000_000;
++const MAX_SCHEDULE_TIMEOUT: c_long = c_long::MAX;
++const MAX_JIFFY_OFFSET: c_long = (c_long::MAX >> 1) - 1;
++
++/// Calculate the jiffies timeout from an absolute nanosecond deadline.
++#[no_mangle]
++pub unsafe extern "C" fn drm_timeout_abs_to_jiffies(timeout_nsec: i64) -> c_long {
++    if timeout_nsec == 0 {
++        return 0;
++    }
++
++    let abs_timeout = timeout_nsec;
++    let now = unsafe { bindings::ktime_get() };
++
++    if abs_timeout <= now {
++        return 0;
++    }
++
++    let timeout_ns = (abs_timeout - now) as u64;
++    let timeout_jiffies64 = unsafe { bindings::nsecs_to_jiffies64(timeout_ns) };
++
++    if timeout_jiffies64 >= (MAX_SCHEDULE_TIMEOUT - 1) as u64 {
++        return MAX_SCHEDULE_TIMEOUT - 1;
++    }
++
++    (timeout_jiffies64 + 1) as c_long
++}
++
++/// Calculate the jiffies timeout from a relative nanosecond duration.
++#[no_mangle]
++pub unsafe extern "C" fn drm_timeout_rel_to_jiffies(timeout_nsec: u64) -> c_ulong {
++    if timeout_nsec == 0 {
++        return 0;
++    }
++
++    let secs = timeout_nsec / NSEC_PER_SEC;
++    let rem = (timeout_nsec % NSEC_PER_SEC) as u32;
++
++    let hz = bindings::HZ as u64;
++    if secs >= (MAX_JIFFY_OFFSET as u64) / hz {
++        return MAX_JIFFY_OFFSET as c_ulong;
++    }
++
++    let jiffies = secs * hz
++        + unsafe { bindings::nsecs_to_jiffies64(rem as u64) }
++        + 1;
++
++    core::cmp::min(MAX_JIFFY_OFFSET as u64, jiffies) as c_ulong
++}
++
++kernel::export_c_symbol!(drm_timeout_abs_to_jiffies);
++kernel::export_c_symbol!(drm_timeout_rel_to_jiffies);
