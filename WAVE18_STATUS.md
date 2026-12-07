@@ -3,7 +3,7 @@
 Updated: 2026-12-07
 
 ## Verified and reproducible (current tree)
-**216 files.** 137 carried in, plus 79 new this wave. The tree is `/home/ubuntu/kernel2`,
+**286 files.** 137 carried in, plus 149 new this wave. The tree is `/home/ubuntu/kernel2`,
 reproducible with `tools/setup_baseline_kernel2.sh`, and the current state builds
 (bzImage #25, all modules link) and boots to initramfs completion with no panic.
 
@@ -26,6 +26,7 @@ Committed patches on `zcode/wave18-checkpoint`: 0129-0136.
 | 0142 | 12 ata/cxl/clk/acpi files | bzImage #44, boot clean |
 | 0143 | apei, dma bestcomm/qdma, of kunit, pinctrl cirrus, rtl8192c, intel_scu | bzImage #44, boot clean |
 | 0144 | platform x86, samsung phy, ecdsa selftest | bzImage #44, boot clean |
+| 0145 | 70 files from gate H (new drafts across subsystems) | bzImage #50, all modules, boot clean |
 
 
 ## Rejected with evidence (not counted)
