@@ -1,0 +1,1118 @@
+--- a/drivers/acpi/apei/Makefile	2026-12-07 00:56:02.308611209 +0000
++++ b/drivers/acpi/apei/Makefile	2026-12-07 00:56:02.310611205 +0000
+@@ -5,7 +5,7 @@
+ ifeq ($(CONFIG_COMPILE_TEST)_$(CONFIG_CC_IS_CLANG)_$(call clang-min-version, 180000),y_y_)
+ KASAN_SANITIZE_ghes.o := n
+ endif
+-obj-$(CONFIG_ACPI_APEI_PCIEAER)	+= ghes_helpers.o
++obj-$(CONFIG_ACPI_APEI_PCIEAER)	+= ghes_helpers_rust.o
+ obj-$(CONFIG_ACPI_APEI_EINJ)	+= einj.o
+ einj-y				:= einj-core.o
+ einj-$(CONFIG_ACPI_APEI_EINJ_CXL) += einj-cxl_rust.o
+--- /dev/null
++++ b/drivers/acpi/apei/ghes_helpers_rust.rs
+@@ -0,0 +1,171 @@
++use core::ffi::c_int;
++
++#[allow(unused_imports)]
++use kernel::prelude::*;
++use kernel::bindings;
++
++const __LOG_PREFIX: &[u8] = b"ghes_helpers\0";
++
++const PROT_ERR_VALID_AGENT_ADDRESS: u32 = 1 << 0;
++const PROT_ERR_VALID_SERIAL_NUMBER: u32 = 1 << 1;
++const PROT_ERR_VALID_ERROR_LOG: u32 = 1 << 2;
++
++const RCD: u8 = 0;
++const DEVICE: u8 = 1;
++const LD: u8 = 2;
++const FMLD: u8 = 3;
++const RP: u8 = 4;
++const DSP: u8 = 5;
++const USP: u8 = 6;
++
++const CPER_SEV_RECOVERABLE: c_int = 0;
++const CPER_SEV_FATAL: c_int = 1;
++const CPER_SEV_CORRECTED: c_int = 2;
++
++const AER_NONFATAL: c_int = 0;
++const AER_FATAL: c_int = 1;
++const AER_CORRECTABLE: c_int = 2;
++
++fn cper_severity_to_aer(severity: c_int) -> c_int {
++    match severity {
++        CPER_SEV_RECOVERABLE => AER_NONFATAL,
++        CPER_SEV_FATAL => AER_FATAL,
++        CPER_SEV_CORRECTED => AER_CORRECTABLE,
++        _ => AER_NONFATAL,
++    }
++}
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct cxl_cper_sec_prot_err {
++    valid_bits: u32,
++    agent_type: u8,
++    reserved: u8,
++    dvsec_len: u16,
++    err_len: u32,
++}
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct cxl_ras_capability_regs {
++    uncor_status: u32,
++    uncor_mask: u32,
++    uncor_severity: u32,
++    cor_status: u32,
++    cor_mask: u32,
++    cor_severity: u32,
++    cap_control: u32,
++    header_log: [u32; 4],
++    ras_cap_control: u32,
++    ras_cap_status: u32,
++}
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct cxl_cper_prot_err_work_data {
++    prot_err: cxl_cper_sec_prot_err,
++    ras_cap: cxl_ras_capability_regs,
++    severity: c_int,
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn cxl_cper_sec_prot_err_valid(
++    prot_err: *const cxl_cper_sec_prot_err,
++    len: u32,
++) -> c_int {
++    if (len as usize) < core::mem::size_of::<cxl_cper_sec_prot_err>() {
++        kernel::pr_err!(
++            "Firmware Warning: CXL CPER prot err section too small ({})\n",
++            len
++        );
++        return -(bindings::EINVAL as c_int);
++    }
++
++    let prot_err = unsafe { &*prot_err };
++
++    if (prot_err.valid_bits & PROT_ERR_VALID_AGENT_ADDRESS) == 0 {
++        kernel::pr_err!("CXL CPER invalid agent type\n");
++        return -(bindings::EINVAL as c_int);
++    }
++
++    if (prot_err.valid_bits & PROT_ERR_VALID_ERROR_LOG) == 0 {
++        kernel::pr_err!("CXL CPER invalid protocol error log\n");
++        return -(bindings::EINVAL as c_int);
++    }
++
++    if (prot_err.err_len as usize) != core::mem::size_of::<cxl_ras_capability_regs>() {
++        kernel::pr_err!("CXL CPER invalid RAS Cap size ({})\n", prot_err.err_len);
++        return -(bindings::EINVAL as c_int);
++    }
++
++    if core::mem::size_of::<cxl_cper_sec_prot_err>()
++        + (prot_err.dvsec_len as usize)
++        + core::mem::size_of::<cxl_ras_capability_regs>()
++        > (len as usize)
++    {
++        kernel::pr_err!(
++            "Firmware Warning: CXL CPER prot err DVSEC ({}) overruns section ({})\n",
++            prot_err.dvsec_len,
++            len
++        );
++        return -(bindings::EINVAL as c_int);
++    }
++
++    if (prot_err.agent_type == RCD
++        || prot_err.agent_type == DEVICE
++        || prot_err.agent_type == LD
++        || prot_err.agent_type == FMLD)
++        && (prot_err.valid_bits & PROT_ERR_VALID_SERIAL_NUMBER) == 0
++    {
++        kernel::pr_warn!("Firmware Warning: CXL CPER no device serial number\n");
++    }
++
++    0
++}
++kernel::export_c_symbol_gpl!(cxl_cper_sec_prot_err_valid);
++
++#[no_mangle]
++pub unsafe extern "C" fn cxl_cper_setup_prot_err_work_data(
++    wd: *mut cxl_cper_prot_err_work_data,
++    prot_err: *const cxl_cper_sec_prot_err,
++    severity: c_int,
++) -> c_int {
++    let prot_err = unsafe { &*prot_err };
++
++    match prot_err.agent_type {
++        RCD | DEVICE | LD | FMLD | RP | DSP | USP => {
++            let wd = unsafe { &mut *wd };
++
++            unsafe {
++                core::ptr::copy_nonoverlapping(
++                    prot_err as *const _ as *const u8,
++                    core::ptr::addr_of_mut!(wd.prot_err) as *mut u8,
++                    core::mem::size_of_val(&wd.prot_err),
++                );
++            }
++
++            let dvsec_start = unsafe {
++                (prot_err as *const _ as *const u8)
++                    .add(core::mem::size_of::<cxl_cper_sec_prot_err>())
++            };
++            let cap_start = unsafe { dvsec_start.add(prot_err.dvsec_len as usize) };
++
++            unsafe {
++                core::ptr::copy_nonoverlapping(
++                    cap_start,
++                    core::ptr::addr_of_mut!(wd.ras_cap) as *mut u8,
++                    core::mem::size_of_val(&wd.ras_cap),
++                );
++            }
++
++            wd.severity = cper_severity_to_aer(severity);
++        }
++        _ => {
++            kernel::pr_err!("CXL CPER invalid agent type: {}\n", prot_err.agent_type);
++            return -(bindings::EINVAL as c_int);
++        }
++    }
++
++    0
++}
++kernel::export_c_symbol_gpl!(cxl_cper_setup_prot_err_work_data);
+--- a/drivers/dma/bestcomm/Makefile	2026-12-07 00:56:02.322611184 +0000
++++ b/drivers/dma/bestcomm/Makefile	2026-12-07 00:56:02.323611182 +0000
+@@ -6,7 +6,7 @@
+ bestcomm-core-objs	:= bestcomm.o sram.o
+ bestcomm-ata-objs	:= ata.o bcom_ata_task_rust.o
+ bestcomm-fec-objs	:= fec.o bcom_fec_rx_task_rust.o bcom_fec_tx_task.o
+-bestcomm-gen-bd-objs	:= gen_bd.o bcom_gen_bd_rx_task.o bcom_gen_bd_tx_task_rust.o
++bestcomm-gen-bd-objs	:= gen_bd.o bcom_gen_bd_rx_task_rust.o bcom_gen_bd_tx_task_rust.o
+ 
+ obj-$(CONFIG_PPC_BESTCOMM)		+= bestcomm-core.o
+ obj-$(CONFIG_PPC_BESTCOMM_ATA)		+= bestcomm-ata.o
+--- /dev/null
++++ b/drivers/dma/bestcomm/bcom_gen_bd_rx_task_rust.rs
+@@ -0,0 +1,31 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++#[no_mangle]
++pub static mut bcom_gen_bd_rx_task: [u32; 23] = [
++    0x4243544b,
++    0x0d020409,
++    0x00000000,
++    0x00000000,
++
++    0x808220da,
++    0x13e01010,
++    0xb880025b,
++    0x10001308,
++    0x60140002,
++    0x0cccfcca,
++    0xd9190240,
++    0xb8c5e009,
++    0x07fecf80,
++    0x99190024,
++    0x60000005,
++    0x0c4cf889,
++    0x000001f8,
++
++    0x40000000,
++    0x7fff7fff,
++
++    0x40000000,
++    0xe0000000,
++    0xa0000008,
++    0x20000000,
++];
+--- a/drivers/dma/bestcomm/Makefile	2026-12-07 00:56:02.335611160 +0000
++++ b/drivers/dma/bestcomm/Makefile	2026-12-07 00:56:02.336611158 +0000
+@@ -5,7 +5,7 @@
+ 
+ bestcomm-core-objs	:= bestcomm.o sram.o
+ bestcomm-ata-objs	:= ata.o bcom_ata_task_rust.o
+-bestcomm-fec-objs	:= fec.o bcom_fec_rx_task.o bcom_fec_tx_task.o
++bestcomm-fec-objs	:= fec.o bcom_fec_rx_task_rust.o bcom_fec_tx_task.o
+ bestcomm-gen-bd-objs	:= gen_bd.o bcom_gen_bd_rx_task_rust.o bcom_gen_bd_tx_task_rust.o
+ 
+ obj-$(CONFIG_PPC_BESTCOMM)		+= bestcomm-core.o
+--- /dev/null
++++ b/drivers/dma/bestcomm/bcom_fec_rx_task_rust.rs
+@@ -0,0 +1,59 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Bestcomm FEC RX task microcode
++ *
++ * Copyright (c) 2004 Freescale Semiconductor, Inc.
++ */
++
++/// Bestcomm FEC RX task microcode image.
++#[no_mangle]
++pub static mut bcom_fec_rx_task: [u32; 41] = [
++    /* header */
++    0x4243544b,
++    0x18060709,
++    0x00000000,
++    0x00000000,
++
++    /* Task descriptors */
++    0x808220e3,
++    0x10601010,
++    0xb8800264,
++    0x10001308,
++    0x60140002,
++    0x0cccfcca,
++    0x80004000,
++    0xb8c58029,
++    0x60000002,
++    0x088cf8cc,
++    0x991982f2,
++    0x006acf80,
++    0x80004000,
++    0x9999802d,
++    0x70000002,
++    0x034cfc4e,
++    0x00008868,
++    0x99198341,
++    0x007ecf80,
++    0x99198272,
++    0x046acf80,
++    0x9819002d,
++    0x0060c790,
++    0x000001f8,
++
++    /* VAR[9]-VAR[14] */
++    0x40000000,
++    0x7fff7fff,
++    0x00000000,
++    0x00000003,
++    0x40000008,
++    0x43ffffff,
++
++    /* INC[0]-INC[6] */
++    0x40000000,
++    0xe0000000,
++    0xe0000000,
++    0xa0000008,
++    0x20000000,
++    0x00000000,
++    0x4000ffff,
++];
+--- a/drivers/dma/bestcomm/Makefile	2026-12-07 00:56:02.348611137 +0000
++++ b/drivers/dma/bestcomm/Makefile	2026-12-07 00:56:02.349611135 +0000
+@@ -4,7 +4,7 @@
+ #
+ 
+ bestcomm-core-objs	:= bestcomm.o sram.o
+-bestcomm-ata-objs	:= ata.o bcom_ata_task.o
++bestcomm-ata-objs	:= ata.o bcom_ata_task_rust.o
+ bestcomm-fec-objs	:= fec.o bcom_fec_rx_task_rust.o bcom_fec_tx_task.o
+ bestcomm-gen-bd-objs	:= gen_bd.o bcom_gen_bd_rx_task_rust.o bcom_gen_bd_tx_task_rust.o
+ 
+--- /dev/null
++++ b/drivers/dma/bestcomm/bcom_ata_task_rust.rs
+@@ -0,0 +1,60 @@
++// SPDX-License-Identifier: GPL-2.0-only
++//
++// Bestcomm ATA task microcode
++//
++// Copyright (c) 2004 Freescale Semiconductor, Inc.
++//
++// Created based on bestcom/code_dma/image_rtos1/dma_image.hex
++
++/// Bestcomm ATA task microcode image.
++///
++/// The header consists of the following fields:
++///     u32 magic;
++///     u8  desc_size;
++///     u8  var_size;
++///     u8  inc_size;
++///     u8  first_var;
++///     u8  reserved[8];
++///
++/// The size fields contain the number of 32-bit words.
++#[no_mangle]
++pub static mut bcom_ata_task: [u32; 31] = [
++    // header
++    0x4243544b,
++    0x0e060709,
++    0x00000000,
++    0x00000000,
++
++    // Task descriptors
++    0x8198009b, // LCD: idx0 = var3; idx0 <= var2; idx0 += inc3
++    0x13e00c08, //   DRD1A: var3 = var1; FN=0 MORE init=31 WS=0 RS=0
++    0xb8000264, //   LCD: idx1 = *idx0, idx2 = var0; idx1 < var9; idx1 += inc4, idx2 += inc4
++    0x10000f00, //     DRD1A: var3 = idx0; FN=0 MORE init=0 WS=0 RS=0
++    0x60140002, //     DRD2A: EU0=0 EU1=0 EU2=0 EU3=2 EXT init=0 WS=2 RS=2
++    0x0c8cfc8a, //     DRD2B1: *idx2 = EU3(); EU3(*idx2,var10)
++    0xd8988240, //   LCDEXT: idx1 = idx1; idx1 > var9; idx1 += inc0
++    0xf845e011, //   LCDEXT: idx2 = *(idx0 + var00000015); ; idx2 += inc2
++    0xb845e00a, //   LCD: idx3 = *(idx0 + var00000019); ; idx3 += inc1
++    0x0bfecf90, //     DRD1A: *idx3 = *idx2; FN=0 TFD init=31 WS=3 RS=3
++    0x9898802d, //   LCD: idx1 = idx1; idx1 once var0; idx1 += inc5
++    0x64000005, //     DRD2A: EU0=0 EU1=0 EU2=0 EU3=5 INT EXT init=0 WS=0 RS=0
++    0x0c0cf849, //     DRD2B1: *idx0 = EU3(); EU3(idx1,var9)
++    0x000001f8, // NOP
++
++    // VAR[9]-VAR[14]
++    0x40000000,
++    0x7fff7fff,
++    0x00000000,
++    0x00000000,
++    0x00000000,
++    0x00000000,
++
++    // INC[0]-INC[6]
++    0x40000000,
++    0xe0000000,
++    0xe0000000,
++    0xa000000c,
++    0x20000000,
++    0x00000000,
++    0x00000000,
++];
+--- a/drivers/dma/bestcomm/Makefile	2026-12-07 00:56:02.361611113 +0000
++++ b/drivers/dma/bestcomm/Makefile	2026-12-07 00:56:02.362611111 +0000
+@@ -6,7 +6,7 @@
+ bestcomm-core-objs	:= bestcomm.o sram.o
+ bestcomm-ata-objs	:= ata.o bcom_ata_task_rust.o
+ bestcomm-fec-objs	:= fec.o bcom_fec_rx_task_rust.o bcom_fec_tx_task.o
+-bestcomm-gen-bd-objs	:= gen_bd.o bcom_gen_bd_rx_task_rust.o bcom_gen_bd_tx_task.o
++bestcomm-gen-bd-objs	:= gen_bd.o bcom_gen_bd_rx_task_rust.o bcom_gen_bd_tx_task_rust.o
+ 
+ obj-$(CONFIG_PPC_BESTCOMM)		+= bestcomm-core.o
+ obj-$(CONFIG_PPC_BESTCOMM_ATA)		+= bestcomm-ata.o
+--- /dev/null
++++ b/drivers/dma/bestcomm/bcom_gen_bd_tx_task_rust.rs
+@@ -0,0 +1,42 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++#[allow(non_upper_case_globals)]
++#[no_mangle]
++pub static mut bcom_gen_bd_tx_task: [u32; 29] = [
++    /* header */
++    0x4243544b,
++    0x0f040609,
++    0x00000000,
++    0x00000000,
++
++    /* Task descriptors */
++    0x800220e3,
++    0x13e01010,
++    0xb8808264,
++    0x10001308,
++    0x60140002,
++    0x0cccfcca,
++    0xd9190300,
++    0xb8c5e009,
++    0x03fec398,
++    0x9919826a,
++    0x0feac398,
++    0x99190036,
++    0x60000005,
++    0x0c4cf889,
++    0x000001f8,
++
++    /* VAR[9]-VAR[12] */
++    0x40000000,
++    0x7fff7fff,
++    0x00000000,
++    0x40000004,
++
++    /* INC[0]-INC[5] */
++    0x40000000,
++    0xe0000000,
++    0xe0000000,
++    0xa0000008,
++    0x20000000,
++    0x4000ffff,
++];
+--- a/drivers/dma/amd/qdma/Makefile	2026-12-07 00:56:02.374611090 +0000
++++ b/drivers/dma/amd/qdma/Makefile	2026-12-07 00:56:02.375611088 +0000
+@@ -2,4 +2,4 @@
+ 
+ obj-$(CONFIG_AMD_QDMA)			+= amd-qdma.o
+ 
+-amd-qdma-$(CONFIG_AMD_QDMA)		:= qdma.o qdma-comm-regs.o
++amd-qdma-$(CONFIG_AMD_QDMA)		:= qdma.o qdma-comm-regs_rust.o
+--- /dev/null
++++ b/drivers/dma/amd/qdma/qdma-comm-regs_rust.rs
+@@ -0,0 +1,142 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ * Copyright (C) 2023-2024, Advanced Micro Devices, Inc.
++ */
++
++#![allow(non_upper_case_globals)]
++
++#[repr(C)]
++#[derive(Clone, Copy)]
++pub struct qdma_reg {
++    pub offset: u32,
++    pub size: u32,
++}
++
++#[repr(C)]
++#[derive(Clone, Copy)]
++pub struct qdma_reg_field {
++    pub msb: u8,
++    pub lsb: u8,
++}
++
++macro_rules! QDMA_REGO {
++    ($offset:expr, $size:expr) => {
++        qdma_reg {
++            offset: $offset,
++            size: $size,
++        }
++    };
++}
++
++macro_rules! QDMA_REGF {
++    ($msb:expr, $lsb:expr) => {
++        qdma_reg_field {
++            msb: $msb,
++            lsb: $lsb,
++        }
++    };
++}
++
++pub const QDMA_REGO_CTXT_DATA: usize = 0;
++pub const QDMA_REGO_CTXT_CMD: usize = 1;
++pub const QDMA_REGO_CTXT_MASK: usize = 2;
++pub const QDMA_REGO_MM_H2C_CTRL: usize = 3;
++pub const QDMA_REGO_MM_C2H_CTRL: usize = 4;
++pub const QDMA_REGO_QUEUE_COUNT: usize = 5;
++pub const QDMA_REGO_RING_SIZE: usize = 6;
++pub const QDMA_REGO_H2C_PIDX: usize = 7;
++pub const QDMA_REGO_C2H_PIDX: usize = 8;
++pub const QDMA_REGO_INTR_CIDX: usize = 9;
++pub const QDMA_REGO_FUNC_ID: usize = 10;
++pub const QDMA_REGO_ERR_INT: usize = 11;
++pub const QDMA_REGO_ERR_STAT: usize = 12;
++pub const QDMA_REGO_MAX: usize = 13;
++
++pub const QDMA_REGF_IRQ_ENABLE: usize = 0;
++pub const QDMA_REGF_WBK_ENABLE: usize = 1;
++pub const QDMA_REGF_WBI_CHECK: usize = 2;
++pub const QDMA_REGF_IRQ_ARM: usize = 3;
++pub const QDMA_REGF_IRQ_VEC: usize = 4;
++pub const QDMA_REGF_IRQ_AGG: usize = 5;
++pub const QDMA_REGF_WBI_INTVL_ENABLE: usize = 6;
++pub const QDMA_REGF_MRKR_DISABLE: usize = 7;
++pub const QDMA_REGF_QUEUE_ENABLE: usize = 8;
++pub const QDMA_REGF_QUEUE_MODE: usize = 9;
++pub const QDMA_REGF_DESC_BASE: usize = 10;
++pub const QDMA_REGF_DESC_SIZE: usize = 11;
++pub const QDMA_REGF_RING_ID: usize = 12;
++pub const QDMA_REGF_QUEUE_BASE: usize = 13;
++pub const QDMA_REGF_QUEUE_MAX: usize = 14;
++pub const QDMA_REGF_FUNCTION_ID: usize = 15;
++pub const QDMA_REGF_INTR_AGG_BASE: usize = 16;
++pub const QDMA_REGF_INTR_VECTOR: usize = 17;
++pub const QDMA_REGF_INTR_SIZE: usize = 18;
++pub const QDMA_REGF_INTR_VALID: usize = 19;
++pub const QDMA_REGF_INTR_COLOR: usize = 20;
++pub const QDMA_REGF_INTR_FUNCTION_ID: usize = 21;
++pub const QDMA_REGF_CMD_INDX: usize = 22;
++pub const QDMA_REGF_CMD_CMD: usize = 23;
++pub const QDMA_REGF_CMD_TYPE: usize = 24;
++pub const QDMA_REGF_CMD_BUSY: usize = 25;
++pub const QDMA_REGF_QUEUE_COUNT: usize = 26;
++pub const QDMA_REGF_ERR_INT_FUNC: usize = 27;
++pub const QDMA_REGF_ERR_INT_VEC: usize = 28;
++pub const QDMA_REGF_ERR_INT_ARM: usize = 29;
++pub const QDMA_REGF_MAX: usize = 30;
++
++#[used]
++#[no_mangle]
++pub static qdma_regos_default: [qdma_reg; QDMA_REGO_MAX] = {
++    let mut regs = [qdma_reg { offset: 0, size: 0 }; QDMA_REGO_MAX];
++    regs[QDMA_REGO_CTXT_DATA] = QDMA_REGO!(0x804, 8);
++    regs[QDMA_REGO_CTXT_CMD] = QDMA_REGO!(0x844, 1);
++    regs[QDMA_REGO_CTXT_MASK] = QDMA_REGO!(0x824, 8);
++    regs[QDMA_REGO_MM_H2C_CTRL] = QDMA_REGO!(0x1004, 1);
++    regs[QDMA_REGO_MM_C2H_CTRL] = QDMA_REGO!(0x1204, 1);
++    regs[QDMA_REGO_QUEUE_COUNT] = QDMA_REGO!(0x120, 1);
++    regs[QDMA_REGO_RING_SIZE] = QDMA_REGO!(0x204, 1);
++    regs[QDMA_REGO_H2C_PIDX] = QDMA_REGO!(0x18004, 1);
++    regs[QDMA_REGO_C2H_PIDX] = QDMA_REGO!(0x18008, 1);
++    regs[QDMA_REGO_INTR_CIDX] = QDMA_REGO!(0x18000, 1);
++    regs[QDMA_REGO_FUNC_ID] = QDMA_REGO!(0x12c, 1);
++    regs[QDMA_REGO_ERR_INT] = QDMA_REGO!(0xb04, 1);
++    regs[QDMA_REGO_ERR_STAT] = QDMA_REGO!(0x248, 1);
++    regs
++};
++
++#[used]
++#[no_mangle]
++pub static qdma_regfs_default: [qdma_reg_field; QDMA_REGF_MAX] = {
++    let mut regfs = [qdma_reg_field { msb: 0, lsb: 0 }; QDMA_REGF_MAX];
++    regfs[QDMA_REGF_IRQ_ENABLE] = QDMA_REGF!(53, 53);
++    regfs[QDMA_REGF_WBK_ENABLE] = QDMA_REGF!(52, 52);
++    regfs[QDMA_REGF_WBI_CHECK] = QDMA_REGF!(34, 34);
++    regfs[QDMA_REGF_IRQ_ARM] = QDMA_REGF!(16, 16);
++    regfs[QDMA_REGF_IRQ_VEC] = QDMA_REGF!(138, 128);
++    regfs[QDMA_REGF_IRQ_AGG] = QDMA_REGF!(139, 139);
++    regfs[QDMA_REGF_WBI_INTVL_ENABLE] = QDMA_REGF!(35, 35);
++    regfs[QDMA_REGF_MRKR_DISABLE] = QDMA_REGF!(62, 62);
++    regfs[QDMA_REGF_QUEUE_ENABLE] = QDMA_REGF!(32, 32);
++    regfs[QDMA_REGF_QUEUE_MODE] = QDMA_REGF!(63, 63);
++    regfs[QDMA_REGF_DESC_BASE] = QDMA_REGF!(127, 64);
++    regfs[QDMA_REGF_DESC_SIZE] = QDMA_REGF!(49, 48);
++    regfs[QDMA_REGF_RING_ID] = QDMA_REGF!(47, 44);
++    regfs[QDMA_REGF_QUEUE_BASE] = QDMA_REGF!(11, 0);
++    regfs[QDMA_REGF_QUEUE_MAX] = QDMA_REGF!(44, 32);
++    regfs[QDMA_REGF_FUNCTION_ID] = QDMA_REGF!(24, 17);
++    regfs[QDMA_REGF_INTR_AGG_BASE] = QDMA_REGF!(66, 15);
++    regfs[QDMA_REGF_INTR_VECTOR] = QDMA_REGF!(11, 1);
++    regfs[QDMA_REGF_INTR_SIZE] = QDMA_REGF!(69, 67);
++    regfs[QDMA_REGF_INTR_VALID] = QDMA_REGF!(0, 0);
++    regfs[QDMA_REGF_INTR_COLOR] = QDMA_REGF!(14, 14);
++    regfs[QDMA_REGF_INTR_FUNCTION_ID] = QDMA_REGF!(125, 114);
++    regfs[QDMA_REGF_CMD_INDX] = QDMA_REGF!(19, 7);
++    regfs[QDMA_REGF_CMD_CMD] = QDMA_REGF!(6, 5);
++    regfs[QDMA_REGF_CMD_TYPE] = QDMA_REGF!(4, 1);
++    regfs[QDMA_REGF_CMD_BUSY] = QDMA_REGF!(0, 0);
++    regfs[QDMA_REGF_QUEUE_COUNT] = QDMA_REGF!(11, 0);
++    regfs[QDMA_REGF_ERR_INT_FUNC] = QDMA_REGF!(11, 0);
++    regfs[QDMA_REGF_ERR_INT_VEC] = QDMA_REGF!(22, 12);
++    regfs[QDMA_REGF_ERR_INT_ARM] = QDMA_REGF!(24, 24);
++    regfs
++};
+--- a/drivers/of/Makefile	2026-12-07 00:56:02.387611066 +0000
++++ b/drivers/of/Makefile	2026-12-07 00:56:02.388611065 +0000
+@@ -19,7 +19,7 @@
+ endif
+ endif
+ 
+-obj-$(CONFIG_KUNIT) += of_kunit_helpers.o
++obj-$(CONFIG_KUNIT) += of_kunit_helpers_rust.o
+ obj-$(CONFIG_OF_KUNIT_TEST) += of_test.o
+ obj-$(CONFIG_OF_OVERLAY_KUNIT_TEST) += overlay-test.o
+ overlay-test-y := overlay_test.o kunit_overlay_test.dtbo.o
+--- /dev/null
++++ b/drivers/of/of_kunit_helpers_rust.rs
+@@ -0,0 +1,137 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use core::ffi::{c_char, c_int, c_void};
++
++use kernel::bindings::{device_node, kunit};
++
++unsafe extern "C" {
++    static mut of_root: *mut device_node;
++
++    fn kunit_skip(test: *mut kunit, fmt: *const c_char, ...);
++    fn kunit_kmalloc(test: *mut kunit, size: usize, gfp: u32) -> *mut c_void;
++    fn kunit_add_action(
++        test: *mut kunit,
++        action: unsafe extern "C" fn(*mut c_void),
++        ctx: *mut c_void,
++    ) -> c_int;
++    fn kunit_add_action_or_reset(
++        test: *mut kunit,
++        action: unsafe extern "C" fn(*mut c_void),
++        ctx: *mut c_void,
++    ) -> c_int;
++    fn kunit_fail_current_test(fmt: *const c_char, ...);
++
++    fn of_overlay_fdt_apply(
++        overlay_fdt: *const c_void,
++        overlay_fdt_size: u32,
++        ovcs_id: *mut c_int,
++        target: *mut device_node,
++    ) -> c_int;
++    fn of_overlay_remove(ovcs_id: *mut c_int) -> c_int;
++    fn of_node_put(node: *mut device_node);
++}
++
++const ENOMEM: c_int = 12;
++
++/// Skip test if the root node isn't populated
++#[no_mangle]
++pub unsafe extern "C" fn of_root_kunit_skip(test: *mut kunit) {
++    if (cfg!(CONFIG_ARM64) || cfg!(CONFIG_RISCV))
++        && cfg!(CONFIG_ACPI)
++        && unsafe { of_root }.is_null()
++    {
++        unsafe {
++            kunit_skip(
++                test,
++                c"arm64/riscv+acpi doesn't populate a root node".as_ptr(),
++            );
++        }
++    }
++}
++kernel::export_c_symbol_gpl!(of_root_kunit_skip);
++
++#[cfg(all(CONFIG_OF_OVERLAY, CONFIG_OF_EARLY_FLATTREE))]
++unsafe extern "C" fn of_overlay_fdt_apply_kunit_exit(ovcs_id: *mut c_void) {
++    unsafe {
++        of_overlay_remove(ovcs_id as *mut c_int);
++    }
++}
++
++/// Test managed of_overlay_fdt_apply()
++///
++/// Return: 0 on success, negative errno on failure
++#[cfg(all(CONFIG_OF_OVERLAY, CONFIG_OF_EARLY_FLATTREE))]
++#[no_mangle]
++pub unsafe extern "C" fn of_overlay_fdt_apply_kunit(
++    test: *mut kunit,
++    overlay_fdt: *mut c_void,
++    overlay_fdt_size: u32,
++    ovcs_id: *mut c_int,
++) -> c_int {
++    unsafe {
++        of_root_kunit_skip(test);
++    }
++
++    let copy_id = unsafe {
++        kunit_kmalloc(
++            test,
++            core::mem::size_of::<c_int>(),
++            kernel::bindings::GFP_KERNEL,
++        )
++    } as *mut c_int;
++
++    if copy_id.is_null() {
++        return -ENOMEM;
++    }
++
++    let ret = unsafe {
++        of_overlay_fdt_apply(overlay_fdt, overlay_fdt_size, ovcs_id, core::ptr::null_mut())
++    };
++    if ret != 0 {
++        return ret;
++    }
++
++    unsafe {
++        *copy_id = *ovcs_id;
++    }
++
++    unsafe {
++        kunit_add_action_or_reset(
++            test,
++            of_overlay_fdt_apply_kunit_exit,
++            copy_id as *mut c_void,
++        )
++    }
++}
++#[cfg(all(CONFIG_OF_OVERLAY, CONFIG_OF_EARLY_FLATTREE))]
++kernel::export_c_symbol_gpl!(of_overlay_fdt_apply_kunit);
++
++unsafe extern "C" fn of_node_put_wrapper(ctx: *mut c_void) {
++    unsafe {
++        of_node_put(ctx as *mut device_node);
++    }
++}
++
++/// Test managed of_node_put()
++#[no_mangle]
++pub unsafe extern "C" fn of_node_put_kunit(test: *mut kunit, node: *mut device_node) {
++    let ret = unsafe { kunit_add_action(test, of_node_put_wrapper, node as *mut c_void) };
++
++    if ret != 0 {
++        unsafe {
++            kunit_fail_current_test(
++                c"Can't allocate a kunit resource to put of_node\n".as_ptr(),
++            );
++        }
++    }
++}
++kernel::export_c_symbol_gpl!(of_node_put_kunit);
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_LICENSE: [u8; 12] = *b"license=GPL\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_DESCRIPTION: [u8; 41] =
++    *b"description=Test managed DeviceTree APIs\0";
+--- a/drivers/pinctrl/cirrus/Makefile	2026-12-07 00:56:02.400611043 +0000
++++ b/drivers/pinctrl/cirrus/Makefile	2026-12-07 00:56:02.401611041 +0000
+@@ -18,7 +18,7 @@
+ pinctrl-madera-objs		+= pinctrl-cs47l90.o
+ endif
+ ifeq ($(CONFIG_PINCTRL_CS47L92),y)
+-pinctrl-madera-objs		+= pinctrl-cs47l92.o
++pinctrl-madera-objs		+= pinctrl-cs47l92_rust.o
+ endif
+ 
+ obj-$(CONFIG_PINCTRL_MADERA)	+= pinctrl-madera.o
+--- /dev/null
++++ b/drivers/pinctrl/cirrus/pinctrl-cs47l92_rust.rs
+@@ -0,0 +1,56 @@
++use core::ffi::{c_char, c_uint};
++
++#[repr(C)]
++pub struct MaderaPinGroups {
++    pub name: *const c_char,
++    pub pins: *const c_uint,
++    pub n_pins: c_uint,
++}
++
++#[repr(C)]
++pub struct MaderaPinChip {
++    pub n_pins: c_uint,
++    pub pin_groups: *const MaderaPinGroups,
++    pub n_pin_groups: c_uint,
++}
++
++unsafe impl Sync for MaderaPinGroups {}
++unsafe impl Sync for MaderaPinChip {}
++
++pub const CS47L92_NUM_GPIOS: c_uint = 22;
++
++static CS47L92_SPK1_PINS: [c_uint; 2] = [2, 3];
++static CS47L92_AIF1_PINS: [c_uint; 4] = [4, 5, 6, 7];
++static CS47L92_AIF2_PINS: [c_uint; 4] = [8, 9, 10, 11];
++static CS47L92_AIF3_PINS: [c_uint; 4] = [12, 13, 14, 15];
++
++static CS47L92_PIN_GROUPS: [MaderaPinGroups; 4] = [
++    MaderaPinGroups {
++        name: c"aif1".as_ptr(),
++        pins: CS47L92_AIF1_PINS.as_ptr(),
++        n_pins: CS47L92_AIF1_PINS.len() as c_uint,
++    },
++    MaderaPinGroups {
++        name: c"aif2".as_ptr(),
++        pins: CS47L92_AIF2_PINS.as_ptr(),
++        n_pins: CS47L92_AIF2_PINS.len() as c_uint,
++    },
++    MaderaPinGroups {
++        name: c"aif3".as_ptr(),
++        pins: CS47L92_AIF3_PINS.as_ptr(),
++        n_pins: CS47L92_AIF3_PINS.len() as c_uint,
++    },
++    MaderaPinGroups {
++        name: c"pdmspk1".as_ptr(),
++        pins: CS47L92_SPK1_PINS.as_ptr(),
++        n_pins: CS47L92_SPK1_PINS.len() as c_uint,
++    },
++];
++
++#[allow(non_upper_case_globals)]
++#[no_mangle]
++pub static cs47l92_pin_chip: MaderaPinChip = MaderaPinChip {
++    n_pins: CS47L92_NUM_GPIOS,
++    pin_groups: CS47L92_PIN_GROUPS.as_ptr(),
++    n_pin_groups: CS47L92_PIN_GROUPS.len() as c_uint,
++};
+--- a/drivers/pinctrl/cirrus/Makefile	2026-12-07 00:56:02.412611021 +0000
++++ b/drivers/pinctrl/cirrus/Makefile	2026-12-07 00:56:02.414611018 +0000
+@@ -6,7 +6,7 @@
+ 
+ pinctrl-madera-objs		:= pinctrl-madera-core.o
+ ifeq ($(CONFIG_PINCTRL_CS47L15),y)
+-pinctrl-madera-objs		+= pinctrl-cs47l15.o
++pinctrl-madera-objs		+= pinctrl-cs47l15_rust.o
+ endif
+ ifeq ($(CONFIG_PINCTRL_CS47L35),y)
+ pinctrl-madera-objs		+= pinctrl-cs47l35_rust.o
+--- /dev/null
++++ b/drivers/pinctrl/cirrus/pinctrl-cs47l15_rust.rs
+@@ -0,0 +1,58 @@
++use core::ffi::{c_char, c_uint};
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct madera_pin_groups {
++    pub name: *const c_char,
++    pub pins: *const c_uint,
++    pub n_pins: c_uint,
++}
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct madera_pin_chip {
++    pub n_pins: c_uint,
++    pub pin_groups: *const madera_pin_groups,
++    pub n_pin_groups: c_uint,
++}
++
++unsafe impl Sync for madera_pin_groups {}
++unsafe impl Sync for madera_pin_chip {}
++
++const CS47L15_NUM_GPIOS: c_uint = 16;
++
++static CS47L15_AIF1_PINS: [c_uint; 4] = [0, 1, 2, 3];
++static CS47L15_AIF2_PINS: [c_uint; 4] = [4, 5, 6, 7];
++static CS47L15_AIF3_PINS: [c_uint; 4] = [8, 9, 10, 11];
++static CS47L15_SPK1_PINS: [c_uint; 3] = [12, 13, 14];
++
++static CS47L15_PIN_GROUPS: [madera_pin_groups; 4] = [
++    madera_pin_groups {
++        name: c"aif1".as_ptr(),
++        pins: CS47L15_AIF1_PINS.as_ptr(),
++        n_pins: CS47L15_AIF1_PINS.len() as c_uint,
++    },
++    madera_pin_groups {
++        name: c"aif2".as_ptr(),
++        pins: CS47L15_AIF2_PINS.as_ptr(),
++        n_pins: CS47L15_AIF2_PINS.len() as c_uint,
++    },
++    madera_pin_groups {
++        name: c"aif3".as_ptr(),
++        pins: CS47L15_AIF3_PINS.as_ptr(),
++        n_pins: CS47L15_AIF3_PINS.len() as c_uint,
++    },
++    madera_pin_groups {
++        name: c"pdmspk1".as_ptr(),
++        pins: CS47L15_SPK1_PINS.as_ptr(),
++        n_pins: CS47L15_SPK1_PINS.len() as c_uint,
++    },
++];
++
++#[allow(non_upper_case_globals)]
++#[no_mangle]
++pub static cs47l15_pin_chip: madera_pin_chip = madera_pin_chip {
++    n_pins: CS47L15_NUM_GPIOS,
++    pin_groups: CS47L15_PIN_GROUPS.as_ptr(),
++    n_pin_groups: CS47L15_PIN_GROUPS.len() as c_uint,
++};
+--- a/drivers/pinctrl/cirrus/Makefile	2026-12-07 00:56:02.425610998 +0000
++++ b/drivers/pinctrl/cirrus/Makefile	2026-12-07 00:56:02.426610996 +0000
+@@ -9,7 +9,7 @@
+ pinctrl-madera-objs		+= pinctrl-cs47l15_rust.o
+ endif
+ ifeq ($(CONFIG_PINCTRL_CS47L35),y)
+-pinctrl-madera-objs		+= pinctrl-cs47l35.o
++pinctrl-madera-objs		+= pinctrl-cs47l35_rust.o
+ endif
+ ifeq ($(CONFIG_PINCTRL_CS47L85),y)
+ pinctrl-madera-objs		+= pinctrl-cs47l85.o
+--- /dev/null
++++ b/drivers/pinctrl/cirrus/pinctrl-cs47l35_rust.rs
+@@ -0,0 +1,63 @@
++use core::ffi::{c_char, c_int, c_uint};
++
++#[repr(C)]
++pub struct madera_pin_groups {
++    pub name: *const c_char,
++    pub pins: *const c_uint,
++    pub n_pins: c_uint,
++}
++
++#[repr(C)]
++pub struct madera_pin_chip {
++    pub n_pins: c_int,
++    pub pin_groups: *const madera_pin_groups,
++    pub n_pin_groups: c_int,
++}
++
++unsafe impl Sync for madera_pin_groups {}
++unsafe impl Sync for madera_pin_chip {}
++
++const CS47L35_NUM_GPIOS: c_int = 16;
++
++static CS47L35_AIF3_PINS: [c_uint; 4] = [0, 1, 2, 3];
++static CS47L35_SPK_PINS: [c_uint; 2] = [4, 5];
++static CS47L35_AIF1_PINS: [c_uint; 4] = [7, 8, 9, 10];
++static CS47L35_AIF2_PINS: [c_uint; 4] = [11, 12, 13, 14];
++static CS47L35_MIF1_PINS: [c_uint; 2] = [6, 15];
++
++static CS47L35_PIN_GROUPS: [madera_pin_groups; 5] = [
++    madera_pin_groups {
++        name: c"aif1".as_ptr(),
++        pins: CS47L35_AIF1_PINS.as_ptr(),
++        n_pins: CS47L35_AIF1_PINS.len() as c_uint,
++    },
++    madera_pin_groups {
++        name: c"aif2".as_ptr(),
++        pins: CS47L35_AIF2_PINS.as_ptr(),
++        n_pins: CS47L35_AIF2_PINS.len() as c_uint,
++    },
++    madera_pin_groups {
++        name: c"aif3".as_ptr(),
++        pins: CS47L35_AIF3_PINS.as_ptr(),
++        n_pins: CS47L35_AIF3_PINS.len() as c_uint,
++    },
++    madera_pin_groups {
++        name: c"mif1".as_ptr(),
++        pins: CS47L35_MIF1_PINS.as_ptr(),
++        n_pins: CS47L35_MIF1_PINS.len() as c_uint,
++    },
++    madera_pin_groups {
++        name: c"pdmspk1".as_ptr(),
++        pins: CS47L35_SPK_PINS.as_ptr(),
++        n_pins: CS47L35_SPK_PINS.len() as c_uint,
++    },
++];
++
++#[allow(non_upper_case_globals)]
++#[used]
++#[no_mangle]
++pub static cs47l35_pin_chip: madera_pin_chip = madera_pin_chip {
++    n_pins: CS47L35_NUM_GPIOS,
++    pin_groups: CS47L35_PIN_GROUPS.as_ptr(),
++    n_pin_groups: CS47L35_PIN_GROUPS.len() as c_int,
++};
+--- a/drivers/net/wireless/realtek/rtlwifi/rtl8192c/Makefile	2026-12-07 00:56:02.438610974 +0000
++++ b/drivers/net/wireless/realtek/rtlwifi/rtl8192c/Makefile	2026-12-07 00:56:02.439610972 +0000
+@@ -1,6 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0
+ rtl8192c-common-objs :=		\
+-		main.o		\
++		main_rust.o		\
+ 		dm_common.o	\
+ 		fw_common.o	\
+ 		phy_common.o
+--- /dev/null
++++ b/drivers/net/wireless/realtek/rtlwifi/rtl8192c/main_rust.rs
+@@ -0,0 +1,43 @@
++// SPDX-License-Identifier: GPL-2.0
++// Copyright(c) 2009-2012  Realtek Corporation.
++
++#[used]
++#[allow(dead_code)]
++#[link_section = ".modinfo"]
++static MODINFO_AUTHOR_LIZHAOMING: [u8; b"author=lizhaoming\t<chaoming_li@realsil.com.cn>\0".len()] =
++    *b"author=lizhaoming\t<chaoming_li@realsil.com.cn>\0";
++
++#[used]
++#[allow(dead_code)]
++#[link_section = ".modinfo"]
++static MODINFO_AUTHOR_WLANFAE: [u8; b"author=Realtek WlanFAE\t<wlanfae@realtek.com>\0".len()] =
++    *b"author=Realtek WlanFAE\t<wlanfae@realtek.com>\0";
++
++#[used]
++#[allow(dead_code)]
++#[link_section = ".modinfo"]
++static MODINFO_AUTHOR_GEORGIA: [u8; b"author=Georgia\t\t<georgia@realtek.com>\0".len()] =
++    *b"author=Georgia\t\t<georgia@realtek.com>\0";
++
++#[used]
++#[allow(dead_code)]
++#[link_section = ".modinfo"]
++static MODINFO_AUTHOR_ZIV_HUANG: [u8; b"author=Ziv Huang\t<ziv_huang@realtek.com>\0".len()] =
++    *b"author=Ziv Huang\t<ziv_huang@realtek.com>\0";
++
++#[used]
++#[allow(dead_code)]
++#[link_section = ".modinfo"]
++static MODINFO_AUTHOR_LARRY_FINGER: [u8; b"author=Larry Finger\t<Larry.Finger@lwfinger.net>\0".len()] =
++    *b"author=Larry Finger\t<Larry.Finger@lwfinger.net>\0";
++
++#[used]
++#[allow(dead_code)]
++#[link_section = ".modinfo"]
++static MODINFO_LICENSE: [u8; b"license=GPL\0".len()] = *b"license=GPL\0";
++
++#[used]
++#[allow(dead_code)]
++#[link_section = ".modinfo"]
++static MODINFO_DESCRIPTION: [u8; b"description=Realtek 8192C/8188C 802.11n PCI wireless\0".len()] =
++    *b"description=Realtek 8192C/8188C 802.11n PCI wireless\0";
+--- a/drivers/platform/x86/Makefile	2026-12-07 00:56:02.451610951 +0000
++++ b/drivers/platform/x86/Makefile	2026-12-07 00:56:02.452610949 +0000
+@@ -147,7 +147,7 @@
+ 
+ # Intel PMIC / PMC / P-Unit devices
+ obj-$(CONFIG_INTEL_SCU_IPC)		+= intel_scu_ipc.o
+-obj-$(CONFIG_INTEL_SCU_PCI)		+= intel_scu_pcidrv.o
++obj-$(CONFIG_INTEL_SCU_PCI)		+= intel_scu_pcidrv_rust.o
+ obj-$(CONFIG_INTEL_SCU_PLATFORM)	+= intel_scu_pltdrv.o
+ obj-$(CONFIG_INTEL_SCU_WDT)		+= intel_scu_wdt.o
+ obj-$(CONFIG_INTEL_SCU_IPC_UTIL)	+= intel_scu_ipcutil.o
+--- /dev/null
++++ b/drivers/platform/x86/intel_scu_pcidrv_rust.rs
+@@ -0,0 +1,92 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use core::ffi::c_int;
++
++#[repr(C)]
++struct intel_scu_ipc_data {
++    mem: kernel::bindings::resource,
++    irq: c_int,
++}
++
++#[repr(C)]
++struct intel_scu_ipc_dev {
++    _opaque: [u8; 0],
++}
++
++unsafe extern "C" {
++    fn pcim_enable_device(pdev: *mut kernel::bindings::pci_dev) -> c_int;
++    fn pci_register_driver(driver: *mut kernel::bindings::pci_driver) -> c_int;
++    fn intel_scu_ipc_register(
++        parent: *mut kernel::bindings::device,
++        scu_data: *const intel_scu_ipc_data,
++    ) -> *mut intel_scu_ipc_dev;
++}
++
++const MAX_ERRNO: usize = 4095;
++
++fn ptr_err_or_zero<T>(ptr: *mut T) -> c_int {
++    let addr = ptr as usize;
++    if addr >= usize::MAX - MAX_ERRNO + 1 {
++        addr as isize as c_int
++    } else {
++        0
++    }
++}
++
++unsafe extern "C" fn intel_scu_pci_probe(
++    pdev: *mut kernel::bindings::pci_dev,
++    _id: *const kernel::bindings::pci_device_id,
++) -> c_int {
++    let mut scu_data: intel_scu_ipc_data = unsafe { core::mem::zeroed() };
++    let ret = unsafe { pcim_enable_device(pdev) };
++    if ret != 0 {
++        return ret;
++    }
++
++    unsafe {
++        let src = core::ptr::addr_of!((*pdev).resource[0]);
++        core::ptr::copy_nonoverlapping(src, core::ptr::addr_of_mut!(scu_data.mem), 1);
++    }
++    scu_data.irq = unsafe { (*pdev).irq as c_int };
++
++    let scu = unsafe {
++        intel_scu_ipc_register(core::ptr::addr_of_mut!((*pdev).dev), &scu_data)
++    };
++    ptr_err_or_zero(scu)
++}
++
++static mut PCI_IDS: [kernel::bindings::pci_device_id; 8] = unsafe { core::mem::zeroed() };
++
++static mut INTEL_SCU_PCI_DRIVER: kernel::bindings::pci_driver = unsafe { core::mem::zeroed() };
++
++unsafe extern "C" fn intel_scu_pci_driver_init() -> c_int {
++    unsafe {
++        let ids = core::ptr::addr_of_mut!(PCI_IDS) as *mut kernel::bindings::pci_device_id;
++        let devices = [
++            0x080e_u32, 0x082a_u32, 0x08ea_u32, 0x0a94_u32, 0x11a0_u32, 0x1a94_u32,
++            0x5a94_u32,
++        ];
++        let mut i = 0;
++        while i < devices.len() {
++            let id = ids.add(i);
++            (*id).vendor = 0x8086;
++            (*id).device = devices[i];
++            (*id).subvendor = !0u32;
++            (*id).subdevice = !0u32;
++            i += 1;
++        }
++
++        let drv = core::ptr::addr_of_mut!(INTEL_SCU_PCI_DRIVER);
++        (*drv).name = c"intel_scu".as_ptr() as *const _;
++        (*drv).id_table = ids as *const kernel::bindings::pci_device_id;
++        (*drv).probe = Some(intel_scu_pci_probe);
++        (*drv).driver.suppress_bind_attrs = true;
++
++        pci_register_driver(drv)
++    }
++}
++
++#[used]
++#[link_section = ".initcall6.init"]
++static INTEL_SCU_PCI_DRIVER_INIT: unsafe extern "C" fn() -> c_int =
++    intel_scu_pci_driver_init;
