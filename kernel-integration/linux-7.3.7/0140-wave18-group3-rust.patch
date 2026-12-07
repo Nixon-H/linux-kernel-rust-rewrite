@@ -1,0 +1,1308 @@
+--- a/crypto/Makefile	2026-12-07 00:43:41.703107402 +0000
++++ b/crypto/Makefile	2026-12-07 00:43:41.704107394 +0000
+@@ -9,7 +9,7 @@
+ crypto-y := api.o cipher.o
+ 
+ obj-$(CONFIG_CRYPTO_ENGINE) += crypto_engine.o
+-obj-$(CONFIG_CRYPTO_FIPS) += fips.o
++obj-$(CONFIG_CRYPTO_FIPS) += fips_rust.o
+ 
+ crypto_algapi-$(CONFIG_PROC_FS) += proc.o
+ crypto_algapi-y := algapi.o scatterwalk.o $(crypto_algapi-y)
+--- /dev/null
++++ b/crypto/fips_rust.rs
+@@ -0,0 +1,193 @@
++use core::ffi::{c_char, c_int, c_uint, c_ulong, c_void};
++
++use kernel::bindings;
++use kernel::prelude::*;
++
++const __LOG_PREFIX: &[u8] = b"fips\0";
++
++unsafe extern "C" {
++    fn kstrtoint(s: *const c_char, base: c_uint, res: *mut c_int) -> c_int;
++    fn register_sysctl(
++        path: *const c_char,
++        table: *mut bindings::ctl_table,
++    ) -> *mut bindings::ctl_table_header;
++    fn unregister_sysctl_table(header: *mut bindings::ctl_table_header);
++    fn atomic_notifier_call_chain(
++        nh: *mut bindings::atomic_notifier_head,
++        val: c_ulong,
++        v: *mut c_void,
++    ) -> c_int;
++    fn proc_dointvec(
++        table: *const bindings::ctl_table,
++        write: c_int,
++        buffer: *mut c_void,
++        lenp: *mut usize,
++        ppos: *mut bindings::loff_t,
++    ) -> c_int;
++    fn proc_dostring(
++        table: *const bindings::ctl_table,
++        write: c_int,
++        buffer: *mut c_void,
++        lenp: *mut usize,
++        ppos: *mut bindings::loff_t,
++    ) -> c_int;
++}
++
++/// FIPS mode enable flag.
++#[allow(non_upper_case_globals)]
++#[no_mangle]
++pub static mut fips_enabled: c_int = 0;
++kernel::export_c_symbol_gpl!(fips_enabled);
++
++/// FIPS failure notifier chain.
++#[allow(non_upper_case_globals)]
++#[no_mangle]
++pub static mut fips_fail_notif_chain: bindings::atomic_notifier_head =
++    unsafe { core::mem::zeroed() };
++kernel::export_c_symbol_gpl!(fips_fail_notif_chain);
++
++const fn c_array<const N: usize>(s: &str) -> [c_char; N] {
++    let mut out = [0; N];
++    let bytes = s.as_bytes();
++    let mut i = 0;
++    while i < bytes.len() {
++        out[i] = bytes[i] as c_char;
++        i += 1;
++    }
++    out
++}
++
++const FIPS_MODULE_NAME: &str = match option_env!("CONFIG_CRYPTO_FIPS_NAME") {
++    Some(name) => name,
++    None => "Linux",
++};
++
++#[cfg(CONFIG_CRYPTO_FIPS_CUSTOM_VERSION)]
++const FIPS_MODULE_VERSION: &str = match option_env!("CONFIG_CRYPTO_FIPS_VERSION") {
++    Some(version) => version,
++    None => "unknown",
++};
++
++#[cfg(not(CONFIG_CRYPTO_FIPS_CUSTOM_VERSION))]
++const FIPS_MODULE_VERSION: &str = match option_env!("UTS_RELEASE") {
++    Some(version) => version,
++    None => "unknown",
++};
++
++#[allow(non_upper_case_globals)]
++static mut fips_name: [c_char; FIPS_MODULE_NAME.len() + 1] = c_array(FIPS_MODULE_NAME);
++
++#[allow(non_upper_case_globals)]
++static mut fips_version: [c_char; FIPS_MODULE_VERSION.len() + 1] =
++    c_array(FIPS_MODULE_VERSION);
++
++#[allow(non_upper_case_globals)]
++static mut crypto_sysctls: *mut bindings::ctl_table_header = core::ptr::null_mut();
++
++#[allow(non_upper_case_globals)]
++static mut CRYPTO_SYSCTL_TABLE: [bindings::ctl_table; 3] = [
++    bindings::ctl_table {
++        procname: b"fips_enabled\0".as_ptr(),
++        data: unsafe { core::ptr::addr_of_mut!(fips_enabled) as *mut c_void },
++        maxlen: core::mem::size_of::<c_int>() as c_int,
++        mode: 0o444,
++        proc_handler: Some(proc_dointvec),
++        ..unsafe { core::mem::zeroed() }
++    },
++    bindings::ctl_table {
++        procname: b"fips_name\0".as_ptr(),
++        data: unsafe { core::ptr::addr_of_mut!(fips_name) as *mut c_void },
++        maxlen: 64,
++        mode: 0o444,
++        proc_handler: Some(proc_dostring),
++        ..unsafe { core::mem::zeroed() }
++    },
++    bindings::ctl_table {
++        procname: b"fips_version\0".as_ptr(),
++        data: unsafe { core::ptr::addr_of_mut!(fips_version) as *mut c_void },
++        maxlen: 64,
++        mode: 0o444,
++        proc_handler: Some(proc_dostring),
++        ..unsafe { core::mem::zeroed() }
++    },
++];
++
++unsafe extern "C" fn fips_enable(s: *mut c_char) -> c_int {
++    if unsafe { kstrtoint(s, 0, core::ptr::addr_of_mut!(fips_enabled)) } != 0 {
++        return 0;
++    }
++
++    unsafe {
++        fips_enabled = (fips_enabled != 0) as c_int;
++    }
++
++    let enabled = unsafe { fips_enabled != 0 };
++
++    kernel::pr_info!(
++        "fips mode: {}\n",
++        if enabled { "enabled" } else { "disabled" }
++    );
++    1
++}
++
++#[repr(C)]
++struct ObsKernelParam {
++    name: *const c_char,
++    setup_func: Option<unsafe extern "C" fn(*mut c_char) -> c_int>,
++    early: c_int,
++}
++
++#[used]
++#[link_section = ".init.setup"]
++static mut FIPS_SETUP: ObsKernelParam = ObsKernelParam {
++    name: c"fips=".as_ptr(),
++    setup_func: Some(fips_enable),
++    early: 0,
++};
++
++fn crypto_proc_fips_init() {
++    unsafe {
++        crypto_sysctls = register_sysctl(
++            c"crypto".as_ptr(),
++            core::ptr::addr_of_mut!(CRYPTO_SYSCTL_TABLE) as *mut bindings::ctl_table,
++        );
++    }
++}
++
++fn crypto_proc_fips_exit() {
++    unsafe {
++        unregister_sysctl_table(crypto_sysctls);
++    }
++}
++
++/// Notify the FIPS failure notifier chain.
++#[no_mangle]
++pub unsafe extern "C" fn fips_fail_notify() {
++    if unsafe { fips_enabled } != 0 {
++        unsafe {
++            atomic_notifier_call_chain(
++                core::ptr::addr_of_mut!(fips_fail_notif_chain),
++                0,
++                core::ptr::null_mut(),
++            );
++        }
++    }
++}
++kernel::export_c_symbol_gpl!(fips_fail_notify);
++
++unsafe extern "C" fn fips_init() -> c_int {
++    crypto_proc_fips_init();
++    0
++}
++
++unsafe extern "C" fn fips_exit() {
++    crypto_proc_fips_exit();
++}
++
++#[used]
++#[link_section = ".initcall6.init"]
++static FIPS_INITCALL: unsafe extern "C" fn() -> c_int = fips_init;
++
++#[used]
++#[link_section = ".exitcall.exit"]
++static FIPS_EXITCALL: unsafe extern "C" fn() = fips_exit;
+--- a/block/partitions/Makefile	2026-12-07 00:43:41.717107303 +0000
++++ b/block/partitions/Makefile	2026-12-07 00:43:41.718107296 +0000
+@@ -19,5 +19,5 @@
+ obj-$(CONFIG_ULTRIX_PARTITION) += ultrix.o
+ obj-$(CONFIG_IBM_PARTITION) += ibm.o
+ obj-$(CONFIG_EFI_PARTITION) += efi.o
+-obj-$(CONFIG_KARMA_PARTITION) += karma.o
++obj-$(CONFIG_KARMA_PARTITION) += karma_rust.o
+ obj-$(CONFIG_SYSV68_PARTITION) += sysv68.o
+--- /dev/null
++++ b/block/partitions/karma_rust.rs
+@@ -0,0 +1,104 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use core::ffi::c_int;
++use kernel::bindings;
++
++const KARMA_LABEL_MAGIC: u16 = 0xAB56;
++
++#[repr(C)]
++pub struct Sector {
++    pub v: *mut bindings::page,
++}
++
++#[repr(C)]
++pub struct ParsedPartitions {
++    pub bdev: *mut bindings::block_device,
++    pub name: [u8; 32],
++    pub parts: *mut core::ffi::c_void,
++    pub next: c_int,
++    pub limit: c_int,
++    pub access_beyond_eod: bool,
++    pub pp_buf: bindings::seq_buf,
++}
++
++#[repr(C, packed)]
++pub struct DPartition {
++    pub p_res: u32,
++    pub p_fstype: u8,
++    pub p_res2: [u8; 3],
++    pub p_offset: u32,
++    pub p_size: u32,
++}
++
++#[repr(C, packed)]
++pub struct Disklabel {
++    pub d_reserved: [u8; 270],
++    pub d_partitions: [DPartition; 2],
++    pub d_blank: [u8; 208],
++    pub d_magic: u16,
++}
++
++unsafe extern "C" {
++    fn read_part_sector(state: *mut ParsedPartitions, n: u64, p: *mut Sector) -> *mut u8;
++    fn put_dev_sector(p: Sector);
++    fn put_partition(
++        state: *mut ParsedPartitions,
++        n: c_int,
++        from: u64,
++        size: u64,
++    ) -> c_int;
++    fn seq_buf_puts(s: *mut bindings::seq_buf, str: *const u8) -> c_int;
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn karma_partition(state: *mut ParsedPartitions) -> c_int {
++    let mut slot: c_int = 1;
++    let mut sect = core::mem::MaybeUninit::<Sector>::uninit();
++
++    let data = unsafe { read_part_sector(state, 0, sect.as_mut_ptr()) };
++    if data.is_null() {
++        return -1;
++    }
++    let sect = unsafe { sect.assume_init() };
++
++    let label = data as *const Disklabel;
++    let magic = unsafe { core::ptr::addr_of!((*label).d_magic).read_unaligned() };
++    if u16::from_le(magic) != KARMA_LABEL_MAGIC {
++        unsafe { put_dev_sector(sect) };
++        return 0;
++    }
++
++    let mut p = unsafe { core::ptr::addr_of!((*label).d_partitions[0]) };
++    let mut i: c_int = 0;
++    while i < 2 {
++        if slot == unsafe { (*state).limit } {
++            break;
++        }
++
++        let p_fstype = unsafe { core::ptr::addr_of!((*p).p_fstype).read_unaligned() };
++        let p_size = unsafe { core::ptr::addr_of!((*p).p_size).read_unaligned() };
++        if p_fstype == 0x4d && u32::from_le(p_size) != 0 {
++            let p_offset = unsafe { core::ptr::addr_of!((*p).p_offset).read_unaligned() };
++            unsafe {
++                put_partition(
++                    state,
++                    slot,
++                    u32::from_le(p_offset) as u64,
++                    u32::from_le(p_size) as u64,
++                );
++            }
++        }
++        slot += 1;
++        p = unsafe { p.add(1) };
++        i += 1;
++    }
++
++    unsafe {
++        seq_buf_puts(
++            core::ptr::addr_of_mut!((*state).pp_buf),
++            c"\n".as_ptr() as *const u8,
++        );
++        put_dev_sector(sect);
++    }
++    1
++}
+--- a/drivers/android/Makefile	2026-12-07 00:43:41.731107205 +0000
++++ b/drivers/android/Makefile	2026-12-07 00:43:41.732107198 +0000
+@@ -2,6 +2,6 @@
+ ccflags-y += -I$(src)			# needed for trace events
+ 
+ obj-$(CONFIG_ANDROID_BINDERFS)		+= binderfs.o
+-obj-$(CONFIG_ANDROID_BINDER_IPC)	+= binder.o binder_alloc.o binder_netlink.o
++obj-$(CONFIG_ANDROID_BINDER_IPC)	+= binder.o binder_alloc.o binder_netlink_rust.o
+ obj-$(CONFIG_ANDROID_BINDER_ALLOC_KUNIT_TEST)	+= tests/
+ obj-$(CONFIG_ANDROID_BINDER_IPC_RUST)	+= binder/
+--- /dev/null
++++ b/drivers/android/binder_netlink_rust.rs
+@@ -0,0 +1,39 @@
++use kernel::prelude::*;
++use kernel::bindings;
++
++unsafe extern "C" {
++    static mut __this_module: bindings::module;
++}
++
++const fn c_name<const N: usize>(s: &[u8]) -> [u8; N] {
++    let mut out = [0; N];
++    let mut i = 0;
++    while i < s.len() && i + 1 < N {
++        out[i] = s[i];
++        i += 1;
++    }
++    out
++}
++
++static mut binder_nl_ops: [bindings::genl_split_ops; 0] = [];
++
++static mut binder_nl_mcgrps: [bindings::genl_multicast_group; 1] = [
++    bindings::genl_multicast_group {
++        name: c_name(b"report"),
++        ..unsafe { core::mem::zeroed() }
++    },
++];
++
++#[no_mangle]
++#[link_section = ".data..ro_after_init"]
++pub static mut binder_nl_family: bindings::genl_family = bindings::genl_family {
++    name: c_name(b"binder"),
++    version: 1,
++    _bitfield_1: bindings::__BindgenBitfieldUnit::new([0b0000_0011u8]),
++    module: unsafe { &raw mut __this_module },
++    split_ops: unsafe { &raw const binder_nl_ops as *const bindings::genl_split_ops },
++    n_split_ops: 0,
++    mcgrps: unsafe { &raw const binder_nl_mcgrps as *const bindings::genl_multicast_group },
++    n_mcgrps: 1,
++    ..unsafe { core::mem::zeroed() }
++};
+--- a/drivers/comedi/drivers/tests/Makefile	2026-12-07 00:43:41.745107107 +0000
++++ b/drivers/comedi/drivers/tests/Makefile	2026-12-07 00:43:41.746107100 +0000
+@@ -3,6 +3,6 @@
+ #
+ ccflags-$(CONFIG_COMEDI_DEBUG)		:= -DDEBUG
+ 
+-obj-$(CONFIG_COMEDI_TESTS_EXAMPLE)	+= comedi_example_test.o
++obj-$(CONFIG_COMEDI_TESTS_EXAMPLE)	+= comedi_example_test_rust.o
+ obj-$(CONFIG_COMEDI_TESTS_NI_ROUTES)	+= ni_routes_test.o
+ CFLAGS_ni_routes_test.o			:= -DDEBUG
+--- /dev/null
++++ b/drivers/comedi/drivers/tests/comedi_example_test_rust.rs
+@@ -0,0 +1,52 @@
++// SPDX-License-Identifier: GPL-2.0+
++
++use core::ffi::{c_char, c_int};
++
++#[repr(C)]
++struct ComediDevice {
++    board_name: *const c_char,
++    item: c_int,
++}
++
++static mut DEV: ComediDevice = ComediDevice {
++    board_name: c"fake_device".as_ptr(),
++    item: 0,
++};
++
++unsafe fn init_fake() {
++    unsafe {
++        DEV.item = 10;
++    }
++}
++
++unsafe extern "C" {
++    fn unittest(success: c_int, message: *const c_char);
++    fn exec_unittests(name: *const c_char, tests: *const Option<unsafe extern "C" fn()>);
++}
++
++unsafe extern "C" fn test0() {
++    unsafe {
++        init_fake();
++        unittest((DEV.item != 11) as c_int, c"negative result\n".as_ptr());
++        unittest((DEV.item == 10) as c_int, c"positive result\n".as_ptr());
++    }
++}
++
++unsafe extern "C" fn unittest_enter() -> c_int {
++    static UNIT_TESTS: [Option<unsafe extern "C" fn()>; 2] = [Some(test0), None];
++
++    unsafe {
++        exec_unittests(c"example".as_ptr(), UNIT_TESTS.as_ptr());
++    }
++    0
++}
++
++unsafe extern "C" fn unittest_exit() {}
++
++#[used]
++#[link_section = ".initcall6.init"]
++static UNIT_TEST_INITCALL: unsafe extern "C" fn() -> c_int = unittest_enter;
++
++#[used]
++#[link_section = ".exitcall.exit"]
++static UNIT_TEST_EXITCALL: unsafe extern "C" fn() = unittest_exit;
+--- a/drivers/char/xillybus/Makefile	2026-12-07 00:43:41.758107015 +0000
++++ b/drivers/char/xillybus/Makefile	2026-12-07 00:43:41.759107009 +0000
+@@ -6,5 +6,5 @@
+ obj-$(CONFIG_XILLYBUS_CLASS)	+= xillybus_class.o
+ obj-$(CONFIG_XILLYBUS)		+= xillybus_core.o
+ obj-$(CONFIG_XILLYBUS_PCIE)	+= xillybus_pcie.o
+-obj-$(CONFIG_XILLYBUS_OF)	+= xillybus_of.o
++obj-$(CONFIG_XILLYBUS_OF)	+= xillybus_of_rust.o
+ obj-$(CONFIG_XILLYUSB)		+= xillyusb.o
+--- /dev/null
++++ b/drivers/char/xillybus/xillybus_of_rust.rs
+@@ -0,0 +1,129 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++use core::ffi::{c_char, c_int, c_ulong, c_void};
++use core::mem::MaybeUninit;
++use core::ptr;
++
++use kernel::bindings;
++
++const ENOMEM: c_int = 12;
++const ENODEV: c_int = 19;
++const MAX_ERRNO: usize = 4095;
++
++const XILLYNAME: &[u8] = b"xillybus_of\0";
++const XILLYBUS_COMPAT_1: &[u8] = b"xillybus,xillybus-1.00.a\0";
++const XILLYBUS_COMPAT_2: &[u8] = b"xlnx,xillybus-1.00.a\0";
++
++#[repr(C)]
++struct xilly_endpoint {
++    dev: *mut bindings::device,
++    owner: *mut bindings::module,
++    registers: *mut c_void,
++}
++
++unsafe extern "C" {
++    fn xillybus_init_endpoint(dev: *mut bindings::device) -> *mut xilly_endpoint;
++    fn xillybus_isr(irq: c_int, data: *mut c_void) -> bindings::irqreturn_t;
++    fn xillybus_endpoint_discovery(endpoint: *mut xilly_endpoint) -> c_int;
++    fn xillybus_endpoint_remove(endpoint: *mut xilly_endpoint);
++    fn devm_request_irq(
++        dev: *mut bindings::device,
++        irq: u32,
++        handler: Option<unsafe extern "C" fn(c_int, *mut c_void) -> bindings::irqreturn_t>,
++        irqflags: c_ulong,
++        devname: *const c_char,
++        dev_id: *mut c_void,
++    ) -> c_int;
++}
++
++static mut XILLYBUS_OF_MATCH: MaybeUninit<[bindings::of_device_id; 3]> = MaybeUninit::uninit();
++static mut XILLYBUS_PLATFORM_DRIVER: MaybeUninit<bindings::platform_driver> =
++    MaybeUninit::uninit();
++
++fn is_err(ptr: *const c_void) -> bool {
++    (ptr as usize) >= 0usize.wrapping_sub(MAX_ERRNO)
++}
++
++fn ptr_err(ptr: *const c_void) -> isize {
++    ptr as isize
++}
++
++unsafe extern "C" fn xilly_drv_probe(op: *mut bindings::platform_device) -> c_int {
++    let dev = unsafe { ptr::addr_of_mut!((*op).dev) };
++    let endpoint = unsafe { xillybus_init_endpoint(dev) };
++
++    if endpoint.is_null() {
++        return -ENOMEM;
++    }
++
++    unsafe {
++        (*dev).driver_data = endpoint as *mut c_void;
++        (*endpoint).owner = ptr::null_mut();
++
++        let registers = bindings::devm_platform_ioremap_resource(op, 0);
++        (*endpoint).registers = registers;
++
++        if is_err(registers as *const c_void) {
++            return ptr_err(registers as *const c_void) as c_int;
++        }
++
++        let irq = bindings::platform_get_irq(op, 0);
++        let rc = devm_request_irq(
++            dev,
++            irq as u32,
++            Some(xillybus_isr),
++            0,
++            XILLYNAME.as_ptr() as *const c_char,
++            endpoint as *mut c_void,
++        );
++
++        if rc != 0 {
++            return -ENODEV;
++        }
++
++        xillybus_endpoint_discovery(endpoint)
++    }
++}
++
++unsafe extern "C" fn xilly_drv_remove(op: *mut bindings::platform_device) {
++    let dev = unsafe { ptr::addr_of_mut!((*op).dev) };
++    let endpoint = unsafe { (*dev).driver_data as *mut xilly_endpoint };
++
++    unsafe {
++        xillybus_endpoint_remove(endpoint);
++    }
++}
++
++unsafe extern "C" fn xillybus_of_init() -> c_int {
++    unsafe {
++        let match_tbl = (*ptr::addr_of_mut!(XILLYBUS_OF_MATCH)).as_mut_ptr();
++        ptr::write_bytes(match_tbl, 0, 1);
++
++        let n1 = core::cmp::min(XILLYBUS_COMPAT_1.len(), 128);
++        ptr::copy_nonoverlapping(
++            XILLYBUS_COMPAT_1.as_ptr(),
++            (*match_tbl)[0].compatible.as_mut_ptr(),
++            n1,
++        );
++
++        let n2 = core::cmp::min(XILLYBUS_COMPAT_2.len(), 128);
++        ptr::copy_nonoverlapping(
++            XILLYBUS_COMPAT_2.as_ptr(),
++            (*match_tbl)[1].compatible.as_mut_ptr(),
++            n2,
++        );
++
++        let drv = (*ptr::addr_of_mut!(XILLYBUS_PLATFORM_DRIVER)).as_mut_ptr();
++        ptr::write_bytes(drv, 0, 1);
++        (*drv).probe = Some(xilly_drv_probe);
++        (*drv).remove = Some(xilly_drv_remove);
++        (*drv).driver.name = XILLYNAME.as_ptr();
++        (*drv).driver.of_match_table = ptr::addr_of!((*match_tbl)[0]);
++
++        bindings::__platform_driver_register(drv, ptr::null_mut(), XILLYNAME.as_ptr())
++    }
++}
++
++#[used]
++#[link_section = ".initcall6.init"]
++static XILLYBUS_OF_INITCALL: unsafe extern "C" fn() -> c_int = xillybus_of_init;
+--- a/drivers/base/regmap/Makefile	2026-12-07 00:43:41.770106931 +0000
++++ b/drivers/base/regmap/Makefile	2026-12-07 00:43:41.772106917 +0000
+@@ -6,7 +6,7 @@
+ obj-$(CONFIG_REGMAP) += regcache-rbtree.o regcache-flat.o regcache-maple.o
+ obj-$(CONFIG_DEBUG_FS) += regmap-debugfs.o
+ obj-$(CONFIG_REGMAP_KUNIT) += regmap-kunit.o
+-obj-$(CONFIG_REGMAP_AC97) += regmap-ac97.o
++obj-$(CONFIG_REGMAP_AC97) += regmap-ac97_rust.o
+ obj-$(CONFIG_REGMAP_I2C) += regmap-i2c.o
+ obj-$(CONFIG_REGMAP_RAM) += regmap-ram.o regmap-raw-ram.o
+ obj-$(CONFIG_REGMAP_SLIMBUS) += regmap-slimbus.o
+--- /dev/null
++++ b/drivers/base/regmap/regmap-ac97_rust.rs
+@@ -0,0 +1,197 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use core::ffi::{c_char, c_int, c_uint, c_void};
++
++use kernel::bindings::*;
++
++const AC97_RESET: c_uint = 0x00;
++const AC97_POWERDOWN: c_uint = 0x26;
++const AC97_INT_PAGING: c_uint = 0x24;
++const AC97_EXTENDED_ID: c_uint = 0x28;
++const AC97_EXTENDED_STATUS: c_uint = 0x2a;
++const AC97_EXTENDED_MID: c_uint = 0x2c;
++const AC97_EXTENDED_MSTATUS: c_uint = 0x2e;
++const AC97_GPIO_STATUS: c_uint = 0x54;
++const AC97_MISC_AFE: c_uint = 0x56;
++const AC97_VENDOR_ID1: c_uint = 0x7c;
++const AC97_VENDOR_ID2: c_uint = 0x7e;
++const AC97_CODEC_CLASS_REV: c_uint = 0x58;
++const AC97_PCI_SVID: c_uint = 0x5c;
++const AC97_PCI_SID: c_uint = 0x5e;
++const AC97_FUNC_SELECT: c_uint = 0x60;
++const AC97_FUNC_INFO: c_uint = 0x62;
++const AC97_SENSE_INFO: c_uint = 0x64;
++
++/// Mirror of the AC'97 codec bus operations used by this file.
++#[repr(C)]
++pub struct snd_ac97_bus_ops {
++    pub reset: Option<unsafe extern "C" fn(*mut snd_ac97) -> c_int>,
++    pub warm_reset: Option<unsafe extern "C" fn(*mut snd_ac97) -> c_int>,
++    pub write: Option<unsafe extern "C" fn(*mut snd_ac97, u16, u16) -> c_int>,
++    pub read: Option<unsafe extern "C" fn(*mut snd_ac97, u16) -> u16>,
++    pub wait: Option<unsafe extern "C" fn(*mut snd_ac97)>,
++    pub init: Option<unsafe extern "C" fn(*mut snd_ac97)>,
++}
++
++/// Mirror of the AC'97 codec bus.
++#[repr(C)]
++pub struct snd_ac97_bus {
++    pub ops: *const snd_ac97_bus_ops,
++    pub private_data: *mut c_void,
++    pub private_free: Option<unsafe extern "C" fn(*mut snd_ac97_bus)>,
++    pub codec: [*mut snd_ac97; 4],
++    pub card: *mut device,
++}
++
++/// Mirror of the AC'97 codec prefix used by this file.
++#[repr(C)]
++pub struct snd_ac97 {
++    pub build_ops: *const c_void,
++    pub bus: *mut snd_ac97_bus,
++    pub private_data: *mut c_void,
++    pub private_free: Option<unsafe extern "C" fn(*mut snd_ac97)>,
++    pub dev: device,
++}
++
++/// Opaque mirror of the kernel `regmap_config`.
++#[repr(C)]
++pub struct regmap_config {
++    _private: [u8; 0],
++}
++
++/// Mirror of the `regmap_bus` callbacks used by this file.
++#[repr(C)]
++pub struct regmap_bus {
++    pub reg_write: Option<unsafe extern "C" fn(*mut c_void, c_uint, c_uint) -> c_int>,
++    pub reg_read: Option<unsafe extern "C" fn(*mut c_void, c_uint, *mut c_uint) -> c_int>,
++}
++
++unsafe extern "C" {
++    fn __regmap_init(
++        dev: *mut device,
++        bus: *const regmap_bus,
++        bus_context: *mut c_void,
++        config: *const regmap_config,
++        lock_key: *mut lock_class_key,
++        lock_name: *const c_char,
++    ) -> *mut regmap;
++
++    fn __devm_regmap_init(
++        dev: *mut device,
++        bus: *const regmap_bus,
++        bus_context: *mut c_void,
++        config: *const regmap_config,
++        lock_key: *mut lock_class_key,
++        lock_name: *const c_char,
++    ) -> *mut regmap;
++}
++
++/// Default volatile-register predicate for AC'97 register maps.
++#[no_mangle]
++pub unsafe extern "C" fn regmap_ac97_default_volatile(
++    _dev: *mut device,
++    reg: c_uint,
++) -> bool {
++    matches!(
++        reg,
++        AC97_RESET
++            | AC97_POWERDOWN
++            | AC97_INT_PAGING
++            | AC97_EXTENDED_ID
++            | AC97_EXTENDED_STATUS
++            | AC97_EXTENDED_MID
++            | AC97_EXTENDED_MSTATUS
++            | AC97_GPIO_STATUS
++            | AC97_MISC_AFE
++            | AC97_VENDOR_ID1
++            | AC97_VENDOR_ID2
++            | AC97_CODEC_CLASS_REV
++            | AC97_PCI_SVID
++            | AC97_PCI_SID
++            | AC97_FUNC_SELECT
++            | AC97_FUNC_INFO
++            | AC97_SENSE_INFO
++    )
++}
++kernel::export_c_symbol_gpl!(regmap_ac97_default_volatile);
++
++unsafe extern "C" fn regmap_ac97_reg_read(
++    context: *mut c_void,
++    reg: c_uint,
++    val: *mut c_uint,
++) -> c_int {
++    let ac97 = context as *mut snd_ac97;
++    let bus = unsafe { (*ac97).bus };
++    let ops = unsafe { (*bus).ops };
++    let read = unsafe { (*ops).read }.unwrap();
++
++    unsafe {
++        *val = read(ac97, reg as u16) as c_uint;
++    }
++
++    0
++}
++
++unsafe extern "C" fn regmap_ac97_reg_write(
++    context: *mut c_void,
++    reg: c_uint,
++    val: c_uint,
++) -> c_int {
++    let ac97 = context as *mut snd_ac97;
++    let bus = unsafe { (*ac97).bus };
++    let ops = unsafe { (*bus).ops };
++    let write = unsafe { (*ops).write }.unwrap();
++
++    unsafe {
++        write(ac97, reg as u16, val as u16);
++    }
++
++    0
++}
++
++static mut AC97_REGMAP_BUS: regmap_bus = regmap_bus {
++    reg_write: Some(regmap_ac97_reg_write),
++    reg_read: Some(regmap_ac97_reg_read),
++};
++
++/// Initialize an AC'97-backed register map.
++#[no_mangle]
++pub unsafe extern "C" fn __regmap_init_ac97(
++    ac97: *mut snd_ac97,
++    config: *const regmap_config,
++    lock_key: *mut lock_class_key,
++    lock_name: *const c_char,
++) -> *mut regmap {
++    unsafe {
++        __regmap_init(
++            &mut (*ac97).dev,
++            core::ptr::addr_of!(AC97_REGMAP_BUS),
++            ac97 as *mut c_void,
++            config,
++            lock_key,
++            lock_name,
++        )
++    }
++}
++kernel::export_c_symbol_gpl!(__regmap_init_ac97);
++
++/// Initialize a managed AC'97-backed register map.
++#[no_mangle]
++pub unsafe extern "C" fn __devm_regmap_init_ac97(
++    ac97: *mut snd_ac97,
++    config: *const regmap_config,
++    lock_key: *mut lock_class_key,
++    lock_name: *const c_char,
++) -> *mut regmap {
++    unsafe {
++        __devm_regmap_init(
++            &mut (*ac97).dev,
++            core::ptr::addr_of!(AC97_REGMAP_BUS),
++            ac97 as *mut c_void,
++            config,
++            lock_key,
++            lock_name,
++        )
++    }
++}
++kernel::export_c_symbol_gpl!(__devm_regmap_init_ac97);
+--- a/drivers/base/firmware_loader/Makefile	2026-12-07 00:43:41.783106840 +0000
++++ b/drivers/base/firmware_loader/Makefile	2026-12-07 00:43:41.784106833 +0000
+@@ -5,7 +5,7 @@
+ obj-$(CONFIG_FW_LOADER)	+= firmware_class.o
+ firmware_class-objs := main.o
+ firmware_class-$(CONFIG_FW_LOADER_USER_HELPER) += fallback.o
+-firmware_class-$(CONFIG_EFI_EMBEDDED_FIRMWARE) += fallback_platform.o
++firmware_class-$(CONFIG_EFI_EMBEDDED_FIRMWARE) += fallback_platform_rust.o
+ firmware_class-$(CONFIG_FW_LOADER_SYSFS) += sysfs.o
+ firmware_class-$(CONFIG_FW_UPLOAD) += sysfs_upload.o
+ 
+--- /dev/null
++++ b/drivers/base/firmware_loader/fallback_platform_rust.rs
+@@ -0,0 +1,145 @@
++// SPDX-License-Identifier: GPL-2.0
++
++use core::ffi::{c_char, c_int, c_void};
++use kernel::bindings::*;
++use kernel::prelude::*;
++
++const FW_OPT_FALLBACK_PLATFORM: u32 = 1 << 6;
++const LOADING_FIRMWARE: c_int = 1;
++const ENOENT: c_int = 2;
++const ENOMEM: c_int = 12;
++
++#[repr(C)]
++#[allow(dead_code)]
++struct Kref {
++    refcount: c_int,
++}
++
++#[repr(C)]
++#[allow(dead_code)]
++struct ListHead {
++    next: *mut ListHead,
++    prev: *mut ListHead,
++}
++
++#[repr(C)]
++#[derive(Clone, Copy, PartialEq, Eq)]
++enum FwStatus {
++    Unknown,
++    Loading,
++    Done,
++    Aborted,
++}
++
++#[repr(C)]
++struct FwState {
++    completion: kernel::bindings::completion,
++    status: FwStatus,
++}
++
++#[repr(C)]
++#[allow(dead_code)]
++struct FwPriv {
++    refcount: Kref,
++    list: ListHead,
++    fwc: *mut c_void,
++    fw_st: FwState,
++    data: *mut c_void,
++    size: usize,
++    allocated_size: usize,
++    page_size: usize,
++    fw_name: *const c_char,
++    opt_flags: u32,
++}
++
++unsafe extern "C" {
++    fn security_kernel_load_data(id: c_int, contents: bool) -> c_int;
++    fn efi_get_embedded_fw(
++        name: *const c_char,
++        data: *mut *const u8,
++        size: *mut usize,
++    ) -> c_int;
++    fn security_kernel_post_load_data(
++        buf: *mut u8,
++        size: i64,
++        id: c_int,
++        description: *const c_char,
++    ) -> c_int;
++    fn complete(x: *mut kernel::bindings::completion);
++    fn vmalloc(size: usize) -> *mut c_void;
++    fn memcpy(dest: *mut c_void, src: *const c_void, n: usize) -> *mut c_void;
++}
++
++unsafe fn fw_state_done(fw_priv: *mut FwPriv) {
++    let fw_st = unsafe { &mut (*fw_priv).fw_st };
++    let status = FwStatus::Done;
++
++    unsafe {
++        core::ptr::write_volatile(&mut fw_st.status, status);
++    }
++
++    if matches!(status, FwStatus::Done | FwStatus::Aborted) {
++        unsafe {
++            complete(&mut fw_st.completion);
++        }
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn firmware_fallback_platform(fw_priv: *mut FwPriv) -> c_int {
++    let mut data: *const u8 = core::ptr::null();
++    let mut size: usize = 0;
++
++    if unsafe { (*fw_priv).opt_flags } & FW_OPT_FALLBACK_PLATFORM == 0 {
++        return -ENOENT;
++    }
++
++    let mut rc = unsafe { security_kernel_load_data(LOADING_FIRMWARE, true) };
++    if rc != 0 {
++        return rc;
++    }
++
++    let fw_name = unsafe { (*fw_priv).fw_name };
++    rc = unsafe { efi_get_embedded_fw(fw_name, &mut data, &mut size) };
++    if rc != 0 {
++        return rc;
++    }
++
++    let existing_data = unsafe { (*fw_priv).data };
++    let allocated_size = unsafe { (*fw_priv).allocated_size };
++    if !existing_data.is_null() && size > allocated_size {
++        return -ENOMEM;
++    }
++
++    rc = unsafe {
++        security_kernel_post_load_data(
++            data as *mut u8,
++            size as i64,
++            LOADING_FIRMWARE,
++            c"platform".as_ptr(),
++        )
++    };
++    if rc != 0 {
++        return rc;
++    }
++
++    if unsafe { (*fw_priv).data }.is_null() {
++        let new_data = unsafe { vmalloc(size) };
++        unsafe {
++            (*fw_priv).data = new_data;
++        }
++    }
++
++    let fw_data = unsafe { (*fw_priv).data };
++    if fw_data.is_null() {
++        return -ENOMEM;
++    }
++
++    unsafe {
++        memcpy(fw_data, data as *const c_void, size);
++        (*fw_priv).size = size;
++        fw_state_done(fw_priv);
++    }
++
++    0
++}
+--- a/drivers/base/firmware_loader/Makefile	2026-12-07 00:43:41.796106749 +0000
++++ b/drivers/base/firmware_loader/Makefile	2026-12-07 00:43:41.797106742 +0000
+@@ -1,7 +1,7 @@
+ # SPDX-License-Identifier: GPL-2.0
+ # Makefile for the Linux firmware loader
+ 
+-obj-$(CONFIG_FW_LOADER_USER_HELPER) += fallback_table.o
++obj-$(CONFIG_FW_LOADER_USER_HELPER) += fallback_table_rust.o
+ obj-$(CONFIG_FW_LOADER)	+= firmware_class.o
+ firmware_class-objs := main.o
+ firmware_class-$(CONFIG_FW_LOADER_USER_HELPER) += fallback.o
+--- /dev/null
++++ b/drivers/base/firmware_loader/fallback_table_rust.rs
+@@ -0,0 +1,109 @@
++use core::ffi::{c_char, c_int, c_uint, c_void};
++use kernel::bindings;
++
++/// Firmware fallback configuration shared with the C firmware loader.
++#[repr(C)]
++pub struct FirmwareFallbackConfig {
++    pub force_sysfs_fallback: c_uint,
++    pub ignore_sysfs_fallback: c_uint,
++    pub loading_timeout: c_int,
++    pub old_timeout: c_int,
++}
++
++#[cfg(CONFIG_FW_LOADER_USER_HELPER_FALLBACK)]
++const FORCE_SYSFS_FALLBACK: c_uint = 1;
++#[cfg(not(CONFIG_FW_LOADER_USER_HELPER_FALLBACK))]
++const FORCE_SYSFS_FALLBACK: c_uint = 0;
++
++#[allow(non_upper_case_globals)]
++#[no_mangle]
++pub static mut fw_fallback_config: FirmwareFallbackConfig = FirmwareFallbackConfig {
++    force_sysfs_fallback: FORCE_SYSFS_FALLBACK,
++    ignore_sysfs_fallback: 0,
++    loading_timeout: 60,
++    old_timeout: 60,
++};
++kernel::export_c_symbol_gpl!(fw_fallback_config);
++
++#[cfg(CONFIG_SYSCTL)]
++unsafe extern "C" {
++    fn proc_douintvec_minmax(
++        table: *const bindings::ctl_table,
++        write: c_int,
++        buffer: *mut c_void,
++        lenp: *mut usize,
++        ppos: *mut bindings::loff_t,
++    ) -> c_int;
++
++    fn register_sysctl(
++        path: *const c_char,
++        table: *mut bindings::ctl_table,
++    ) -> *mut bindings::ctl_table_header;
++
++    fn unregister_sysctl_table(header: *mut bindings::ctl_table_header);
++}
++
++#[cfg(CONFIG_SYSCTL)]
++const ENOMEM: c_int = 12;
++
++#[cfg(CONFIG_SYSCTL)]
++static SYSCTL_ZERO: c_int = 0;
++#[cfg(CONFIG_SYSCTL)]
++static SYSCTL_ONE: c_int = 1;
++
++#[cfg(CONFIG_SYSCTL)]
++#[allow(non_upper_case_globals)]
++static mut firmware_config_table: [bindings::ctl_table; 2] = [
++    bindings::ctl_table {
++        procname: c"force_sysfs_fallback".as_ptr().cast(),
++        data: unsafe { core::ptr::addr_of_mut!(fw_fallback_config.force_sysfs_fallback) }.cast(),
++        maxlen: core::mem::size_of::<c_uint>() as c_int,
++        mode: 0o644,
++        proc_handler: Some(proc_douintvec_minmax),
++        poll: core::ptr::null_mut(),
++        extra1: core::ptr::addr_of!(SYSCTL_ZERO) as *mut c_void,
++        extra2: core::ptr::addr_of!(SYSCTL_ONE) as *mut c_void,
++    },
++    bindings::ctl_table {
++        procname: c"ignore_sysfs_fallback".as_ptr().cast(),
++        data: unsafe { core::ptr::addr_of_mut!(fw_fallback_config.ignore_sysfs_fallback) }.cast(),
++        maxlen: core::mem::size_of::<c_uint>() as c_int,
++        mode: 0o644,
++        proc_handler: Some(proc_douintvec_minmax),
++        poll: core::ptr::null_mut(),
++        extra1: core::ptr::addr_of!(SYSCTL_ZERO) as *mut c_void,
++        extra2: core::ptr::addr_of!(SYSCTL_ONE) as *mut c_void,
++    },
++];
++
++#[cfg(CONFIG_SYSCTL)]
++#[allow(non_upper_case_globals)]
++static mut firmware_config_sysct_table_header: *mut bindings::ctl_table_header =
++    core::ptr::null_mut();
++
++#[cfg(CONFIG_SYSCTL)]
++#[no_mangle]
++pub unsafe extern "C" fn register_firmware_config_sysctl() -> c_int {
++    let table = unsafe { core::ptr::addr_of_mut!(firmware_config_table[0]) };
++    let header = unsafe { register_sysctl(c"kernel/firmware_config".as_ptr(), table) };
++    unsafe {
++        firmware_config_sysct_table_header = header;
++    }
++    if header.is_null() {
++        return -ENOMEM;
++    }
++    0
++}
++#[cfg(CONFIG_SYSCTL)]
++kernel::export_c_symbol_gpl!(register_firmware_config_sysctl);
++
++#[cfg(CONFIG_SYSCTL)]
++#[no_mangle]
++pub unsafe extern "C" fn unregister_firmware_config_sysctl() {
++    unsafe {
++        unregister_sysctl_table(firmware_config_sysct_table_header);
++        firmware_config_sysct_table_header = core::ptr::null_mut();
++    }
++}
++#[cfg(CONFIG_SYSCTL)]
++kernel::export_c_symbol_gpl!(unregister_firmware_config_sysctl);
+--- a/drivers/clk/at91/Makefile	2026-12-07 00:43:41.809106658 +0000
++++ b/drivers/clk/at91/Makefile	2026-12-07 00:43:41.810106650 +0000
+@@ -11,7 +11,7 @@
+ obj-$(CONFIG_HAVE_AT91_UTMI)		+= clk-utmi.o
+ obj-$(CONFIG_HAVE_AT91_USB_CLK)		+= clk-usb.o
+ obj-$(CONFIG_HAVE_AT91_SMD)		+= clk-smd.o
+-obj-$(CONFIG_HAVE_AT91_H32MX)		+= clk-h32mx.o
++obj-$(CONFIG_HAVE_AT91_H32MX)		+= clk-h32mx_rust.o
+ obj-$(CONFIG_HAVE_AT91_GENERATED_CLK)	+= clk-generated.o
+ obj-$(CONFIG_HAVE_AT91_I2S_MUX_CLK)	+= clk-i2s-mux.o
+ obj-$(CONFIG_HAVE_AT91_SAM9X60_PLL)	+= clk-sam9x60-pll.o
+--- /dev/null
++++ b/drivers/clk/at91/clk-h32mx_rust.rs
+@@ -0,0 +1,220 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++use core::ffi::{c_char, c_int, c_uint, c_ulong, c_void};
++use kernel::bindings;
++use kernel::prelude::*;
++
++const __LOG_PREFIX: &[u8] = b"clk-h32mx\0";
++const H32MX_MAX_FREQ: c_ulong = 90_000_000;
++const AT91_PMC_MCKR: c_uint = 0x30;
++const AT91_PMC_H32MXDIV: c_uint = 1 << 24;
++const CLK_SET_RATE_GATE: c_ulong = 1 << 0;
++
++#[repr(C)]
++struct ClkHw {
++    core: *mut c_void,
++    clk: *mut c_void,
++    init: *const ClkInitData,
++}
++
++#[repr(C)]
++struct ClkOps {
++    prepare: Option<unsafe extern "C" fn(*mut ClkHw) -> c_int>,
++    unprepare: Option<unsafe extern "C" fn(*mut ClkHw)>,
++    is_prepared: Option<unsafe extern "C" fn(*mut ClkHw) -> c_int>,
++    unprepare_unused: Option<unsafe extern "C" fn(*mut ClkHw)>,
++    enable: Option<unsafe extern "C" fn(*mut ClkHw) -> c_int>,
++    disable: Option<unsafe extern "C" fn(*mut ClkHw)>,
++    is_enabled: Option<unsafe extern "C" fn(*mut ClkHw) -> c_int>,
++    disable_unused: Option<unsafe extern "C" fn(*mut ClkHw)>,
++    save_context: Option<unsafe extern "C" fn(*mut ClkHw) -> c_int>,
++    restore_context: Option<unsafe extern "C" fn(*mut ClkHw)>,
++    recalc_rate: Option<unsafe extern "C" fn(*mut ClkHw, c_ulong) -> c_ulong>,
++    round_rate: Option<unsafe extern "C" fn(*mut ClkHw, c_ulong, *mut c_ulong) -> core::ffi::c_long>,
++    determine_rate: Option<unsafe extern "C" fn(*mut ClkHw, *mut ClkRateRequest) -> c_int>,
++    set_parent: Option<unsafe extern "C" fn(*mut ClkHw, u8) -> c_int>,
++    get_parent: Option<unsafe extern "C" fn(*mut ClkHw) -> u8>,
++    set_rate: Option<unsafe extern "C" fn(*mut ClkHw, c_ulong, c_ulong) -> c_int>,
++    set_rate_and_parent: Option<unsafe extern "C" fn(*mut ClkHw, c_ulong, c_ulong, u8) -> c_int>,
++    recalc_accuracy: Option<unsafe extern "C" fn(*mut ClkHw, c_ulong) -> c_ulong>,
++    get_phase: Option<unsafe extern "C" fn(*mut ClkHw) -> c_int>,
++    set_phase: Option<unsafe extern "C" fn(*mut ClkHw, c_int) -> c_int>,
++    init: Option<unsafe extern "C" fn(*mut ClkHw)>,
++    debug_init: Option<unsafe extern "C" fn(*mut c_void, *mut ClkHw)>,
++    _reserved: [usize; 8],
++}
++
++#[repr(C)]
++struct ClkRateRequest {
++    rate: c_ulong,
++    min_rate: c_ulong,
++    max_rate: c_ulong,
++    best_parent_rate: c_ulong,
++    best_parent_hw: *mut ClkHw,
++}
++
++#[repr(C)]
++struct ClkInitData {
++    name: *const c_char,
++    ops: *const ClkOps,
++    parent_names: *const *const c_char,
++    num_parents: u8,
++    flags: c_ulong,
++}
++
++#[repr(C)]
++struct ClkSama5d4H32mx {
++    hw: ClkHw,
++    regmap: *mut bindings::regmap,
++}
++
++unsafe extern "C" {
++    fn regmap_read(map: *mut bindings::regmap, reg: c_uint, val: *mut c_uint) -> c_int;
++    fn regmap_update_bits(
++        map: *mut bindings::regmap,
++        reg: c_uint,
++        mask: c_uint,
++        val: c_uint,
++    ) -> c_int;
++    fn clk_hw_register(dev: *mut c_void, hw: *mut ClkHw) -> c_int;
++    fn __kmalloc(size: usize, flags: c_uint) -> *mut c_void;
++}
++
++unsafe fn to_clk_sama5d4_h32mx(hw: *mut ClkHw) -> *mut ClkSama5d4H32mx {
++    unsafe {
++        (hw as *mut u8).sub(core::mem::offset_of!(ClkSama5d4H32mx, hw))
++            as *mut ClkSama5d4H32mx
++    }
++}
++
++unsafe extern "C" fn clk_sama5d4_h32mx_recalc_rate(
++    hw: *mut ClkHw,
++    parent_rate: c_ulong,
++) -> c_ulong {
++    let h32mxclk = unsafe { to_clk_sama5d4_h32mx(hw) };
++    let mut mckr: c_uint = 0;
++
++    let _ = unsafe { regmap_read((*h32mxclk).regmap, AT91_PMC_MCKR, &mut mckr) };
++    if mckr & AT91_PMC_H32MXDIV != 0 {
++        return parent_rate / 2;
++    }
++
++    if parent_rate > H32MX_MAX_FREQ {
++        kernel::pr_warn!("H32MX clock is too fast\n");
++    }
++    parent_rate
++}
++
++unsafe extern "C" fn clk_sama5d4_h32mx_determine_rate(
++    _hw: *mut ClkHw,
++    req: *mut ClkRateRequest,
++) -> c_int {
++    let req = unsafe { &mut *req };
++
++    if req.rate > req.best_parent_rate {
++        req.rate = req.best_parent_rate;
++        return 0;
++    }
++
++    let div = req.best_parent_rate / 2;
++    if req.rate < div {
++        req.rate = div;
++        return 0;
++    }
++
++    if req.rate - div < req.best_parent_rate - req.rate {
++        req.rate = div;
++        return 0;
++    }
++
++    req.rate = req.best_parent_rate;
++    0
++}
++
++unsafe extern "C" fn clk_sama5d4_h32mx_set_rate(
++    hw: *mut ClkHw,
++    rate: c_ulong,
++    parent_rate: c_ulong,
++) -> c_int {
++    let h32mxclk = unsafe { to_clk_sama5d4_h32mx(hw) };
++    let mut mckr: c_uint = 0;
++
++    if parent_rate != rate && (parent_rate / 2) != rate {
++        return -(bindings::EINVAL as c_int);
++    }
++
++    if (parent_rate / 2) == rate {
++        mckr = AT91_PMC_H32MXDIV;
++    }
++
++    let _ = unsafe {
++        regmap_update_bits(
++            (*h32mxclk).regmap,
++            AT91_PMC_MCKR,
++            AT91_PMC_H32MXDIV,
++            mckr,
++        )
++    };
++
++    0
++}
++
++static H32MX_OPS: ClkOps = ClkOps {
++    recalc_rate: Some(clk_sama5d4_h32mx_recalc_rate),
++    determine_rate: Some(clk_sama5d4_h32mx_determine_rate),
++    set_rate: Some(clk_sama5d4_h32mx_set_rate),
++    ..unsafe { core::mem::zeroed() }
++};
++
++fn err_ptr(err: c_int) -> *mut ClkHw {
++    err as isize as *mut ClkHw
++}
++
++/// Registers the AT91 H32MX clock.
++#[no_mangle]
++#[link_section = ".init.text"]
++pub unsafe extern "C" fn at91_clk_register_h32mx(
++    regmap: *mut bindings::regmap,
++    name: *const c_char,
++    parent_name: *const c_char,
++) -> *mut ClkHw {
++    let size = core::mem::size_of::<ClkSama5d4H32mx>();
++    let h32mxclk = unsafe {
++        __kmalloc(size, bindings::GFP_KERNEL as c_uint) as *mut ClkSama5d4H32mx
++    };
++
++    if h32mxclk.is_null() {
++        return err_ptr(-(bindings::ENOMEM as c_int));
++    }
++
++    unsafe {
++        core::ptr::write_bytes(h32mxclk as *mut u8, 0, size);
++    }
++
++    let mut init: ClkInitData = unsafe { core::mem::zeroed() };
++    init.name = name;
++    init.ops = &H32MX_OPS as *const ClkOps;
++    init.parent_names = if parent_name.is_null() {
++        core::ptr::null()
++    } else {
++        &parent_name as *const *const c_char
++    };
++    init.num_parents = if parent_name.is_null() { 0 } else { 1 };
++    init.flags = CLK_SET_RATE_GATE;
++
++    unsafe {
++        (*h32mxclk).hw.init = &init as *const ClkInitData;
++        (*h32mxclk).regmap = regmap;
++    }
++
++    let ret = unsafe { clk_hw_register(core::ptr::null_mut(), &mut (*h32mxclk).hw) };
++
++    if ret != 0 {
++        unsafe {
++            bindings::kfree(h32mxclk as *mut c_void);
++        }
++        return err_ptr(ret);
++    }
++
++    unsafe { &mut (*h32mxclk).hw as *mut ClkHw }
++}
