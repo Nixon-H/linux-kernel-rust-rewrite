@@ -3,7 +3,7 @@
 Updated: 2026-12-07
 
 ## Verified and reproducible (current tree)
-**155 files.** 137 carried in, plus 18 new this wave. The tree is `/home/ubuntu/kernel2`,
+**216 files.** 137 carried in, plus 79 new this wave. The tree is `/home/ubuntu/kernel2`,
 reproducible with `tools/setup_baseline_kernel2.sh`, and the current state builds
 (bzImage #25, all modules link) and boots to initramfs completion with no panic.
 
@@ -19,6 +19,13 @@ Committed patches on `zcode/wave18-checkpoint`: 0129-0136.
 | 0135 | three iwlwifi KUnit test modules | bzImage #21+modules, boot clean |
 | 0136 | drivers/gpu/drm/drm_buddy.c | bzImage #22+modules, boot re-run COMPLETE=1 |
 | 0137 | drm_bridge_helper.c, drm/display/drm_display_helper_mod.c | bzImage #28+modules, boot clean |
+| 0138 | 10 driver/crypto files (hw_random, accel, caam, nitrox, qat, rsi) | bzImage #37, boot clean |
+| 0139 | 12 driver-core/clk/bus/bcma/block files | bzImage #38, boot clean |
+| 0140 | 9 files (fips, partitions, binder netlink, comedi, xillybus, regmap, firmware loader, at91) | bzImage #40, boot clean |
+| 0141 | acpi/reboot, acpi/acpi_ffh | bzImage #44, boot clean |
+| 0142 | 12 ata/cxl/clk/acpi files | bzImage #44, boot clean |
+| 0143 | apei, dma bestcomm/qdma, of kunit, pinctrl cirrus, rtl8192c, intel_scu | bzImage #44, boot clean |
+| 0144 | platform x86, samsung phy, ecdsa selftest | bzImage #44, boot clean |
 
 
 ## Rejected with evidence (not counted)
@@ -27,6 +34,7 @@ Committed patches on `zcode/wave18-checkpoint`: 0129-0136.
 - `drivers/gpu/drm/drm_bridge_helper.c`, `drm/display/drm_display_helper_mod.c`:
   undeclared inline macros and module-only references (drm_buddy from the same group
   was repaired and accepted).
+- `drivers/acpi/bgrt.c`: boot panics with a NULL dereference.
 - `drivers/acpi/processor_pdc.c`: depends on the non-trivial arch inline
   `arch_acpi_set_proc_cap_bits`, not reproducible from bindings.
 
