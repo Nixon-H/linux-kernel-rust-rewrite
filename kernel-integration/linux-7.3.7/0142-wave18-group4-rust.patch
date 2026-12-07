@@ -1,0 +1,1626 @@
+--- a/drivers/ata/Makefile	2026-12-07 00:53:47.184824942 +0000
++++ b/drivers/ata/Makefile	2026-12-07 00:53:47.185824942 +0000
+@@ -22,7 +22,7 @@
+ obj-$(CONFIG_AHCI_IMX)		+= ahci_imx.o libahci.o libahci_platform.o
+ obj-$(CONFIG_AHCI_MTK)		+= ahci_mtk.o libahci.o libahci_platform.o
+ obj-$(CONFIG_AHCI_MVEBU)	+= ahci_mvebu.o libahci.o libahci_platform.o
+-obj-$(CONFIG_AHCI_OCTEON)	+= ahci_octeon.o
++obj-$(CONFIG_AHCI_OCTEON)	+= ahci_octeon_rust.o
+ obj-$(CONFIG_AHCI_SUNXI)	+= ahci_sunxi.o libahci.o libahci_platform.o
+ obj-$(CONFIG_AHCI_ST)		+= ahci_st.o libahci.o libahci_platform.o
+ obj-$(CONFIG_AHCI_TEGRA)	+= ahci_tegra.o libahci.o libahci_platform.o
+--- /dev/null
++++ b/drivers/ata/ahci_octeon_rust.rs
+@@ -0,0 +1,161 @@
++use core::ffi::{c_char, c_int, c_void};
++use core::ptr;
++
++use kernel::bindings;
++
++const CVMX_SATA_UCTL_SHIM_CFG: u64 = 0xE8;
++
++const SATA_UCTL_ENDIAN_MODE_BIG: u64 = 1;
++const SATA_UCTL_ENDIAN_MODE_LITTLE: u64 = 0;
++const SATA_UCTL_ENDIAN_MODE_MASK: u64 = 3;
++
++const SATA_UCTL_DMA_ENDIAN_MODE_SHIFT: u64 = 8;
++const SATA_UCTL_CSR_ENDIAN_MODE_SHIFT: u64 = 0;
++const SATA_UCTL_DMA_READ_CMD_SHIFT: u64 = 12;
++
++const MAX_ERRNO: usize = 4095;
++
++unsafe extern "C" {
++    fn cvmx_readq_csr(addr: u64) -> u64;
++    fn cvmx_writeq_csr(addr: u64, val: u64);
++    fn dev_printk(
++        level: *const c_char,
++        dev: *const bindings::device,
++        fmt: *const c_char,
++        ...
++    ) -> c_int;
++    fn of_platform_populate(
++        root: *mut bindings::device_node,
++        matches: *const bindings::of_device_id,
++        lookup: *const bindings::of_device_id,
++        parent: *mut bindings::device,
++    ) -> c_int;
++    fn platform_driver_register(drv: *mut bindings::platform_driver) -> c_int;
++    fn platform_driver_unregister(drv: *mut bindings::platform_driver);
++}
++
++#[inline]
++fn is_err(ptr: *const c_void) -> bool {
++    (ptr as usize) >= (-(MAX_ERRNO as isize)) as usize
++}
++
++#[inline]
++fn ptr_err(ptr: *const c_void) -> c_int {
++    (ptr as isize) as c_int
++}
++
++#[inline]
++unsafe fn dev_err(dev: *const bindings::device, msg: &'static core::ffi::CStr) {
++    unsafe {
++        dev_printk(
++            b"\x01\x33\0".as_ptr() as *const _,
++            dev,
++            c"%s".as_ptr(),
++            msg.as_ptr(),
++        );
++    }
++}
++
++unsafe extern "C" fn ahci_octeon_probe(pdev: *mut bindings::platform_device) -> c_int {
++    let dev: *mut bindings::device = unsafe { ptr::addr_of_mut!((*pdev).dev) };
++    let node: *mut bindings::device_node = unsafe { (*dev).of_node };
++
++    let base: *mut c_void = unsafe { bindings::devm_platform_ioremap_resource(pdev, 0) };
++    if is_err(base) {
++        return ptr_err(base);
++    }
++
++    let addr = unsafe { (base as *mut u8).add(CVMX_SATA_UCTL_SHIM_CFG as usize) as u64 };
++    let mut cfg = unsafe { cvmx_readq_csr(addr) };
++
++    cfg &= !(SATA_UCTL_ENDIAN_MODE_MASK << SATA_UCTL_DMA_ENDIAN_MODE_SHIFT);
++    cfg &= !(SATA_UCTL_ENDIAN_MODE_MASK << SATA_UCTL_CSR_ENDIAN_MODE_SHIFT);
++
++    #[cfg(target_endian = "big")]
++    let endian_mode = SATA_UCTL_ENDIAN_MODE_BIG;
++    #[cfg(not(target_endian = "big"))]
++    let endian_mode = SATA_UCTL_ENDIAN_MODE_LITTLE;
++
++    cfg |= endian_mode << SATA_UCTL_DMA_ENDIAN_MODE_SHIFT;
++    cfg |= endian_mode << SATA_UCTL_CSR_ENDIAN_MODE_SHIFT;
++    cfg |= 1 << SATA_UCTL_DMA_READ_CMD_SHIFT;
++
++    unsafe {
++        cvmx_writeq_csr(addr, cfg);
++    }
++
++    if node.is_null() {
++        unsafe {
++            dev_err(dev, c"no device node, failed to add octeon sata\n");
++        }
++        return kernel::error::code::ENODEV.to_errno();
++    }
++
++    let ret = unsafe { of_platform_populate(node, ptr::null(), ptr::null(), dev) };
++    if ret != 0 {
++        unsafe {
++            dev_err(dev, c"failed to add ahci-platform core\n");
++        }
++        return ret;
++    }
++
++    0
++}
++
++static mut OCTEON_AHCI_MATCH: core::mem::MaybeUninit<[bindings::of_device_id; 2]> =
++    core::mem::MaybeUninit::zeroed();
++
++static mut AHCI_OCTEON_DRIVER: core::mem::MaybeUninit<bindings::platform_driver> =
++    core::mem::MaybeUninit::zeroed();
++
++unsafe fn init_octeon_ahci_match() -> *const bindings::of_device_id {
++    let table = unsafe { OCTEON_AHCI_MATCH.as_mut_ptr() as *mut bindings::of_device_id };
++    let compatible = b"cavium,octeon-7130-sata-uctl";
++    let dst = unsafe { &mut (*table).compatible };
++
++    let mut i = 0;
++    while i < compatible.len() && i + 1 < dst.len() {
++        dst[i] = compatible[i] as _;
++        i += 1;
++    }
++
++    table
++}
++
++unsafe extern "C" fn ahci_octeon_init() -> c_int {
++    let match_table = unsafe { init_octeon_ahci_match() };
++    let driver = unsafe { AHCI_OCTEON_DRIVER.as_mut_ptr() };
++
++    unsafe {
++        (*driver).probe = Some(ahci_octeon_probe);
++        (*driver).driver.name = c"octeon-ahci".as_ptr() as *const _;
++        (*driver).driver.of_match_table = match_table;
++        platform_driver_register(driver)
++    }
++}
++
++unsafe extern "C" fn ahci_octeon_exit() {
++    unsafe {
++        platform_driver_unregister(AHCI_OCTEON_DRIVER.as_mut_ptr());
++    }
++}
++
++#[used]
++#[link_section = ".initcall6.init"]
++static AHCI_OCTEON_INITCALL: unsafe extern "C" fn() -> c_int = ahci_octeon_init;
++
++#[used]
++#[link_section = ".exitcall.exit"]
++static AHCI_OCTEON_EXITCALL: unsafe extern "C" fn() = ahci_octeon_exit;
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_LICENSE: [u8; 12] = *b"license=GPL\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_AUTHOR: [u8; 41] = *b"author=Cavium, Inc. <support@cavium.com>\0";
++
++#[used]
++#[link_section = ".modinfo"]
++static MODULE_DESCRIPTION: [u8; 37] = *b"description=Cavium Inc. sata config.\0";
+--- a/drivers/cxl/core/Makefile	2026-12-07 00:53:47.197824947 +0000
++++ b/drivers/cxl/core/Makefile	2026-12-07 00:53:47.198824947 +0000
+@@ -1,6 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0
+ obj-$(CONFIG_CXL_BUS) += cxl_core.o
+-obj-$(CONFIG_CXL_SUSPEND) += suspend.o
++obj-$(CONFIG_CXL_SUSPEND) += suspend_rust.o
+ 
+ ccflags-y += -I$(srctree)/drivers/cxl
+ CFLAGS_trace.o = -DTRACE_INCLUDE_PATH=. -I$(src)
+--- /dev/null
++++ b/drivers/cxl/core/suspend_rust.rs
+@@ -0,0 +1,26 @@
++// SPDX-License-Identifier: GPL-2.0-only
++// Copyright(c) 2022 Intel Corporation. All rights reserved.
++
++use core::sync::atomic::{AtomicI32, Ordering};
++
++static MEM_ACTIVE: AtomicI32 = AtomicI32::new(0);
++
++/// Returns whether CXL memory is active.
++#[no_mangle]
++pub unsafe extern "C" fn cxl_mem_active() -> bool {
++    MEM_ACTIVE.load(Ordering::Relaxed) != 0
++}
++
++/// Increments the CXL memory active counter.
++#[no_mangle]
++pub unsafe extern "C" fn cxl_mem_active_inc() {
++    MEM_ACTIVE.fetch_add(1, Ordering::SeqCst);
++}
++kernel::export_c_symbol_gpl!(cxl_mem_active_inc);
++
++/// Decrements the CXL memory active counter.
++#[no_mangle]
++pub unsafe extern "C" fn cxl_mem_active_dec() {
++    MEM_ACTIVE.fetch_sub(1, Ordering::SeqCst);
++}
++kernel::export_c_symbol_gpl!(cxl_mem_active_dec);
+--- a/drivers/clk/at91/Makefile	2026-12-07 00:53:47.211824953 +0000
++++ b/drivers/clk/at91/Makefile	2026-12-07 00:53:47.212824953 +0000
+@@ -5,7 +5,7 @@
+ 
+ obj-y += pmc.o sckc.o
+ obj-y += clk-slow.o clk-main.o clk-pll.o clk-plldiv.o clk-master.o
+-obj-y += clk-system.o clk-peripheral.o clk-programmable.o
++obj-y += clk-system_rust.o clk-peripheral.o clk-programmable.o
+ 
+ obj-$(CONFIG_HAVE_AT91_AUDIO_PLL)	+= clk-audio-pll.o
+ obj-$(CONFIG_HAVE_AT91_UTMI)		+= clk-utmi.o
+--- /dev/null
++++ b/drivers/clk/at91/clk-system_rust.rs
+@@ -0,0 +1,243 @@
++use core::ffi::{c_char, c_int, c_uint, c_ulong, c_void};
++use core::mem::size_of;
++use kernel::bindings::*;
++
++const SYSTEM_MAX_ID: u8 = 31;
++#[allow(dead_code)]
++const SYSTEM_MAX_NAME_SZ: usize = 32;
++
++const EINVAL: c_int = 22;
++const ENOMEM: c_int = 12;
++
++const AT91_PMC_SCER: c_uint = 0x00;
++const AT91_PMC_SCDR: c_uint = 0x04;
++const AT91_PMC_SCSR: c_uint = 0x08;
++const AT91_PMC_SR: c_uint = 0x68;
++
++const CLK_SET_RATE_PARENT: c_ulong = 1 << 2;
++
++unsafe extern "C" {
++    fn kzalloc(size: usize, flags: c_uint) -> *mut c_void;
++    fn kfree(objp: *const c_void);
++    fn regmap_read(map: *mut regmap, reg: c_uint, val: *mut c_uint) -> c_int;
++    fn regmap_write(map: *mut regmap, reg: c_uint, val: c_uint) -> c_int;
++    fn clk_hw_register(dev: *mut device, hw: *mut clk_hw) -> c_int;
++}
++
++#[repr(C)]
++struct clk_hw {
++    core: *mut c_void,
++    clk: *mut c_void,
++    init: *const clk_init_data,
++}
++
++#[repr(C)]
++struct clk_init_data {
++    name: *const c_char,
++    ops: *const clk_ops,
++    parent_names: *const *const c_char,
++    parent_hws: *const *const clk_hw,
++    parent_data: *const c_void,
++    num_parents: u8,
++    flags: c_ulong,
++}
++
++type ClkPrepareFn = unsafe extern "C" fn(*mut clk_hw) -> c_int;
++type ClkUnprepareFn = unsafe extern "C" fn(*mut clk_hw);
++
++#[repr(C)]
++struct clk_ops {
++    prepare: Option<ClkPrepareFn>,
++    unprepare: Option<ClkUnprepareFn>,
++    is_prepared: Option<ClkPrepareFn>,
++    unprepare_unused: Option<ClkUnprepareFn>,
++    enable: Option<ClkPrepareFn>,
++    disable: Option<ClkUnprepareFn>,
++    is_enabled: Option<ClkPrepareFn>,
++    disable_unused: Option<ClkUnprepareFn>,
++    save_context: Option<ClkPrepareFn>,
++    restore_context: Option<ClkUnprepareFn>,
++    _rest: [usize; 64],
++}
++
++#[repr(C)]
++struct at91_clk_pms {
++    status: u32,
++}
++
++#[repr(C)]
++struct clk_system {
++    hw: clk_hw,
++    regmap: *mut regmap,
++    pms: at91_clk_pms,
++    id: u8,
++}
++
++#[inline]
++fn err_ptr<T>(err: c_int) -> *mut T {
++    err as isize as usize as *mut T
++}
++
++unsafe fn to_clk_system(hw: *mut clk_hw) -> *mut clk_system {
++    hw.cast()
++}
++
++fn is_pck(id: u8) -> bool {
++    id >= 8 && id <= 15
++}
++
++unsafe fn clk_system_ready(regmap: *mut regmap, id: c_int) -> bool {
++    let mut status: c_uint = 0;
++    unsafe {
++        let _ = regmap_read(regmap, AT91_PMC_SR, &mut status);
++    }
++    (status & (1u32 << (id as u32))) != 0
++}
++
++unsafe extern "C" fn clk_system_prepare(hw: *mut clk_hw) -> c_int {
++    let sys = unsafe { to_clk_system(hw) };
++    let id = unsafe { (*sys).id };
++    let regmap = unsafe { (*sys).regmap };
++
++    unsafe {
++        let _ = regmap_write(regmap, AT91_PMC_SCER, 1u32 << id);
++    }
++
++    if !is_pck(id) {
++        return 0;
++    }
++
++    while !unsafe { clk_system_ready(regmap, id as c_int) } {
++        core::hint::spin_loop();
++    }
++
++    0
++}
++
++unsafe extern "C" fn clk_system_unprepare(hw: *mut clk_hw) {
++    let sys = unsafe { to_clk_system(hw) };
++    let id = unsafe { (*sys).id };
++    let regmap = unsafe { (*sys).regmap };
++
++    unsafe {
++        let _ = regmap_write(regmap, AT91_PMC_SCDR, 1u32 << id);
++    }
++}
++
++unsafe extern "C" fn clk_system_is_prepared(hw: *mut clk_hw) -> c_int {
++    let sys = unsafe { to_clk_system(hw) };
++    let id = unsafe { (*sys).id };
++    let regmap = unsafe { (*sys).regmap };
++    let mut status: c_uint = 0;
++
++    unsafe {
++        let _ = regmap_read(regmap, AT91_PMC_SCSR, &mut status);
++    }
++
++    if (status & (1u32 << id)) == 0 {
++        return 0;
++    }
++
++    if !is_pck(id) {
++        return 1;
++    }
++
++    unsafe {
++        let _ = regmap_read(regmap, AT91_PMC_SR, &mut status);
++    }
++
++    if (status & (1u32 << id)) != 0 { 1 } else { 0 }
++}
++
++unsafe extern "C" fn clk_system_save_context(hw: *mut clk_hw) -> c_int {
++    let sys = unsafe { to_clk_system(hw) };
++    let prepared = unsafe { clk_system_is_prepared(hw) };
++
++    unsafe {
++        (*sys).pms.status = prepared as u32;
++    }
++
++    0
++}
++
++unsafe extern "C" fn clk_system_restore_context(hw: *mut clk_hw) {
++    let sys = unsafe { to_clk_system(hw) };
++
++    if unsafe { (*sys).pms.status } != 0 {
++        unsafe {
++            let _ = clk_system_prepare(core::ptr::addr_of_mut!((*sys).hw));
++        }
++    }
++}
++
++#[repr(transparent)]
++struct SyncClkOps(clk_ops);
++
++unsafe impl Sync for SyncClkOps {}
++
++static SYSTEM_OPS: SyncClkOps = SyncClkOps(clk_ops {
++    prepare: Some(clk_system_prepare),
++    unprepare: Some(clk_system_unprepare),
++    is_prepared: Some(clk_system_is_prepared),
++    unprepare_unused: None,
++    enable: None,
++    disable: None,
++    is_enabled: None,
++    disable_unused: None,
++    save_context: Some(clk_system_save_context),
++    restore_context: Some(clk_system_restore_context),
++    _rest: [0; 64],
++});
++
++#[no_mangle]
++pub unsafe extern "C" fn at91_clk_register_system(
++    regmap: *mut regmap,
++    name: *const c_char,
++    parent_name: *const c_char,
++    parent_hw: *mut clk_hw,
++    id: u8,
++    flags: c_ulong,
++) -> *mut clk_hw {
++    let mut init: clk_init_data = unsafe { core::mem::zeroed() };
++
++    if (parent_name.is_null() && parent_hw.is_null()) || id > SYSTEM_MAX_ID {
++        return err_ptr(-EINVAL);
++    }
++
++    let sys = unsafe { kzalloc(size_of::<clk_system>(), GFP_KERNEL as c_uint) }
++        as *mut clk_system;
++
++    if sys.is_null() {
++        return err_ptr(-ENOMEM);
++    }
++
++    init.name = name;
++    init.ops = core::ptr::addr_of!(SYSTEM_OPS.0);
++
++    if !parent_hw.is_null() {
++        init.parent_hws = core::ptr::addr_of!(parent_hw).cast::<*const clk_hw>();
++    } else {
++        init.parent_names = core::ptr::addr_of!(parent_name);
++    }
++
++    init.num_parents = 1;
++    init.flags = CLK_SET_RATE_PARENT | flags;
++
++    unsafe {
++        (*sys).id = id;
++        (*sys).hw.init = core::ptr::addr_of!(init);
++        (*sys).regmap = regmap;
++    }
++
++    let mut hw: *mut clk_hw = unsafe { core::ptr::addr_of_mut!((*sys).hw) };
++    let ret = unsafe { clk_hw_register(core::ptr::null_mut(), hw) };
++
++    if ret != 0 {
++        unsafe {
++            kfree(sys as *const c_void);
++        }
++        hw = err_ptr(ret);
++    }
++
++    hw
++}
+--- a/drivers/clk/actions/Makefile	2026-12-07 00:53:47.224824958 +0000
++++ b/drivers/clk/actions/Makefile	2026-12-07 00:53:47.225824959 +0000
+@@ -1,7 +1,7 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+ obj-$(CONFIG_CLK_ACTIONS)	+= clk-owl.o
+ 
+-clk-owl-y			+= owl-common.o
++clk-owl-y			+= owl-common_rust.o
+ clk-owl-y			+= owl-gate_rust.o
+ clk-owl-y			+= owl-mux.o
+ clk-owl-y			+= owl-divider.o
+--- /dev/null
++++ b/drivers/clk/actions/owl-common_rust.rs
+@@ -0,0 +1,230 @@
++// SPDX-License-Identifier: GPL-2.0+
++//
++// OWL common clock driver
++//
++// Copyright (c) 2014 Actions Semi Inc.
++// Author: David Liu <liuwei@actions-semi.com>
++//
++// Copyright (c) 2018 Linaro Ltd.
++// Author: Manivannan Sadhasivam <manivannan.sadhasivam@linaro.org>
++
++use core::ffi::{c_char, c_int, c_uint, c_void};
++
++use kernel::bindings;
++
++const MAX_ERRNO: usize = 4095;
++
++#[inline]
++fn is_err(ptr: *const c_void) -> bool {
++    (ptr as usize) >= 0usize.wrapping_sub(MAX_ERRNO)
++}
++
++#[inline]
++fn is_err_or_null(ptr: *const c_void) -> bool {
++    ptr.is_null() || is_err(ptr)
++}
++
++#[inline]
++fn ptr_err(ptr: *const c_void) -> c_int {
++    ptr as isize as c_int
++}
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct clk_init_data {
++    pub name: *const c_char,
++    _reserved: [u8; 64],
++}
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct clk_hw {
++    pub core: *mut c_void,
++    pub clk: *mut c_void,
++    pub init: *const clk_init_data,
++    _reserved: [u8; 128],
++}
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct clk_hw_onecell_data {
++    pub num: c_uint,
++    pub hws: [*mut clk_hw; 0],
++}
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct regmap_config {
++    pub name: *const c_char,
++    pub reg_bits: c_int,
++    pub reg_stride: c_int,
++    pub pad_bits: c_int,
++    pub val_bits: c_int,
++    pub writeable_reg: *const c_void,
++    pub readable_reg: *const c_void,
++    pub volatile_reg: *const c_void,
++    pub precious_reg: *const c_void,
++    pub reg_read: *const c_void,
++    pub reg_write: *const c_void,
++    pub max_register: c_uint,
++    _reserved: [u8; 256],
++}
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct owl_clk_common {
++    /// Register map.
++    pub regmap: *mut bindings::regmap,
++    /// Clock hardware.
++    pub hw: clk_hw,
++}
++
++#[allow(non_camel_case_types)]
++#[repr(C)]
++pub struct owl_clk_desc {
++    /// Clock common data.
++    pub clks: *mut *mut owl_clk_common,
++    /// Number of clocks.
++    pub num_clks: c_uint,
++    /// Register map.
++    pub regmap: *mut bindings::regmap,
++}
++
++static mut OWL_REGMAP_CONFIG: regmap_config = regmap_config {
++    name: core::ptr::null(),
++    reg_bits: 32,
++    reg_stride: 4,
++    pad_bits: 0,
++    val_bits: 32,
++    writeable_reg: core::ptr::null(),
++    readable_reg: core::ptr::null(),
++    volatile_reg: core::ptr::null(),
++    precious_reg: core::ptr::null(),
++    reg_read: core::ptr::null(),
++    reg_write: core::ptr::null(),
++    max_register: 0x00cc,
++    _reserved: [0; 256],
++};
++
++unsafe extern "C" {
++    fn devm_platform_ioremap_resource(
++        pdev: *mut bindings::platform_device,
++        index: c_uint,
++    ) -> *mut c_void;
++    fn devm_regmap_init_mmio(
++        dev: *mut bindings::device,
++        regs: *mut c_void,
++        config: *const regmap_config,
++    ) -> *mut bindings::regmap;
++    fn devm_clk_hw_register(dev: *mut bindings::device, hw: *mut clk_hw) -> c_int;
++    fn devm_of_clk_add_hw_provider(
++        dev: *mut bindings::device,
++        get: Option<
++            unsafe extern "C" fn(
++                clkspec: *mut bindings::of_phandle_args,
++                data: *mut c_void,
++            ) -> *mut clk_hw,
++        >,
++        data: *mut c_void,
++    ) -> c_int;
++    fn of_clk_hw_onecell_get(
++        clkspec: *mut bindings::of_phandle_args,
++        data: *mut c_void,
++    ) -> *mut clk_hw;
++    fn printk(fmt: *const c_char, ...) -> c_int;
++    fn _dev_err(dev: *const bindings::device, fmt: *const c_char, ...) -> c_int;
++}
++
++unsafe fn owl_clk_set_regmap(desc: *const owl_clk_desc, regmap: *mut bindings::regmap) {
++    let num_clks = unsafe { (*desc).num_clks };
++
++    for i in 0..num_clks {
++        let clks = unsafe { *(*desc).clks.add(i as usize) };
++        if clks.is_null() {
++            continue;
++        }
++
++        unsafe {
++            (*clks).regmap = regmap;
++        }
++    }
++}
++
++/// Initialize the OWL clock register map.
++#[no_mangle]
++pub unsafe extern "C" fn owl_clk_regmap_init(
++    pdev: *mut bindings::platform_device,
++    desc: *mut owl_clk_desc,
++) -> c_int {
++    let base = unsafe { devm_platform_ioremap_resource(pdev, 0) };
++    if is_err(base as *const c_void) {
++        return ptr_err(base as *const c_void);
++    }
++
++    let regmap = unsafe {
++        devm_regmap_init_mmio(
++            core::ptr::addr_of_mut!((*pdev).dev),
++            base,
++            core::ptr::addr_of!(OWL_REGMAP_CONFIG),
++        )
++    };
++    if is_err(regmap as *const c_void) {
++        unsafe {
++            printk(c"\x013failed to init regmap\n".as_ptr());
++        }
++        return ptr_err(regmap as *const c_void);
++    }
++
++    unsafe {
++        owl_clk_set_regmap(desc, regmap);
++        (*desc).regmap = regmap;
++    }
++
++    0
++}
++
++/// Register all OWL clocks and add the clock provider.
++#[no_mangle]
++pub unsafe extern "C" fn owl_clk_probe(
++    dev: *mut bindings::device,
++    hw_clks: *mut clk_hw_onecell_data,
++) -> c_int {
++    let num = unsafe { (*hw_clks).num };
++
++    for i in 0..num {
++        let hws = unsafe { core::ptr::addr_of_mut!((*hw_clks).hws) as *mut *mut clk_hw };
++        let hw = unsafe { *hws.add(i as usize) };
++        if is_err_or_null(hw as *const c_void) {
++            continue;
++        }
++
++        let name = unsafe { (*(*hw).init).name };
++
++        let ret = unsafe { devm_clk_hw_register(dev, hw) };
++        if ret != 0 {
++            unsafe {
++                _dev_err(
++                    dev as *const bindings::device,
++                    c"Couldn't register clock %d - %s\n".as_ptr(),
++                    i as c_int,
++                    name,
++                );
++            }
++            return ret;
++        }
++    }
++
++    let ret = unsafe {
++        devm_of_clk_add_hw_provider(dev, Some(of_clk_hw_onecell_get), hw_clks as *mut c_void)
++    };
++    if ret != 0 {
++        unsafe {
++            _dev_err(
++                dev as *const bindings::device,
++                c"Failed to add clock provider\n".as_ptr(),
++            );
++        }
++    }
++
++    ret
++}
+--- a/drivers/clk/actions/Makefile	2026-12-07 00:53:47.237824963 +0000
++++ b/drivers/clk/actions/Makefile	2026-12-07 00:53:47.238824964 +0000
+@@ -2,7 +2,7 @@
+ obj-$(CONFIG_CLK_ACTIONS)	+= clk-owl.o
+ 
+ clk-owl-y			+= owl-common_rust.o
+-clk-owl-y			+= owl-gate.o
++clk-owl-y			+= owl-gate_rust.o
+ clk-owl-y			+= owl-mux.o
+ clk-owl-y			+= owl-divider.o
+ clk-owl-y			+= owl-factor.o
+--- /dev/null
++++ b/drivers/clk/actions/owl-gate_rust.rs
+@@ -0,0 +1,173 @@
++use core::ffi::{c_int, c_uint, c_void};
++
++use kernel::prelude::*;
++use kernel::bindings;
++
++const CLK_GATE_SET_TO_DISABLE: u32 = 1;
++
++/// Opaque mirror of `struct clk_hw` from `linux/clk-provider.h`.
++#[repr(C)]
++pub struct clk_hw {
++    /// Backing clock core.
++    pub core: *mut c_void,
++    /// Registered clock.
++    pub clk: *mut c_void,
++    /// Clock initialization data.
++    pub init: *const c_void,
++}
++
++/// Common clock data shared by OWL clock types.
++#[repr(C)]
++pub struct owl_clk_common {
++    /// Register map backing the clock controller.
++    pub regmap: *mut bindings::regmap,
++    /// Generic clock hardware handle.
++    pub hw: clk_hw,
++}
++
++/// OWL gate clock configuration.
++#[repr(C)]
++pub struct owl_gate_hw {
++    /// Register offset.
++    pub reg: u32,
++    /// Bit index within the register.
++    pub bit_idx: u8,
++    /// Gate flags.
++    pub gate_flags: u32,
++}
++
++/// OWL gate clock instance.
++#[repr(C)]
++pub struct owl_gate {
++    /// Common clock data.
++    pub common: owl_clk_common,
++    /// Gate-specific configuration.
++    pub gate_hw: owl_gate_hw,
++}
++
++/// ABI-compatible prefix mirror of `struct clk_ops` from `linux/clk-provider.h`.
++#[repr(C)]
++pub struct clk_ops {
++    /// Prepare the clock.
++    pub prepare: Option<unsafe extern "C" fn(*mut clk_hw) -> c_int>,
++    /// Unprepare the clock.
++    pub unprepare: Option<unsafe extern "C" fn(*mut clk_hw)>,
++    /// Query whether the clock is prepared.
++    pub is_prepared: Option<unsafe extern "C" fn(*mut clk_hw) -> c_int>,
++    /// Unprepare an unused clock.
++    pub unprepare_unused: Option<unsafe extern "C" fn(*mut clk_hw)>,
++    /// Enable the clock.
++    pub enable: Option<unsafe extern "C" fn(*mut clk_hw) -> c_int>,
++    /// Disable the clock.
++    pub disable: Option<unsafe extern "C" fn(*mut clk_hw)>,
++    /// Query whether the clock is enabled.
++    pub is_enabled: Option<unsafe extern "C" fn(*mut clk_hw) -> c_int>,
++    _reserved: [usize; 64],
++}
++
++unsafe extern "C" {
++    fn regmap_read(map: *mut bindings::regmap, reg: c_uint, val: *mut c_uint) -> c_int;
++    fn regmap_write(map: *mut bindings::regmap, reg: c_uint, val: c_uint) -> c_int;
++}
++
++#[inline]
++unsafe fn hw_to_owl_gate(hw: *mut clk_hw) -> *mut owl_gate {
++    let offset = core::mem::offset_of!(owl_gate, common)
++        + core::mem::offset_of!(owl_clk_common, hw);
++    unsafe { (hw as *mut u8).sub(offset) as *mut owl_gate }
++}
++
++/// Set or clear an OWL gate clock bit.
++///
++/// # Safety
++/// `common` and `gate_hw` must point to valid OWL clock structures.
++#[no_mangle]
++pub unsafe extern "C" fn owl_gate_set(
++    common: *const owl_clk_common,
++    gate_hw: *const owl_gate_hw,
++    enable: bool,
++) {
++    let mut set: c_int = unsafe {
++        if ((*gate_hw).gate_flags & CLK_GATE_SET_TO_DISABLE) != 0 {
++            1
++        } else {
++            0
++        }
++    };
++
++    set ^= enable as c_int;
++
++    let mut reg: u32 = 0;
++    unsafe {
++        let _ = regmap_read((*common).regmap, (*gate_hw).reg as c_uint, &mut reg);
++    }
++
++    let bit = unsafe { 1u32.wrapping_shl((*gate_hw).bit_idx as u32) };
++    if set != 0 {
++        reg |= bit;
++    } else {
++        reg &= !bit;
++    }
++
++    unsafe {
++        let _ = regmap_write((*common).regmap, (*gate_hw).reg as c_uint, reg);
++    }
++}
++
++unsafe extern "C" fn owl_gate_disable(hw: *mut clk_hw) {
++    let gate = unsafe { hw_to_owl_gate(hw) };
++    unsafe {
++        owl_gate_set(&(*gate).common, &(*gate).gate_hw, false);
++    }
++}
++
++unsafe extern "C" fn owl_gate_enable(hw: *mut clk_hw) -> c_int {
++    let gate = unsafe { hw_to_owl_gate(hw) };
++    unsafe {
++        owl_gate_set(&(*gate).common, &(*gate).gate_hw, true);
++    }
++    0
++}
++
++/// Return whether an OWL gate clock bit is enabled.
++///
++/// # Safety
++/// `common` and `gate_hw` must point to valid OWL clock structures.
++#[no_mangle]
++pub unsafe extern "C" fn owl_gate_clk_is_enabled(
++    common: *const owl_clk_common,
++    gate_hw: *const owl_gate_hw,
++) -> c_int {
++    let mut reg: u32 = 0;
++    unsafe {
++        let _ = regmap_read((*common).regmap, (*gate_hw).reg as c_uint, &mut reg);
++    }
++
++    let bit = unsafe { 1u32.wrapping_shl((*gate_hw).bit_idx as u32) };
++
++    unsafe {
++        if ((*gate_hw).gate_flags & CLK_GATE_SET_TO_DISABLE) != 0 {
++            reg ^= bit;
++        }
++    }
++
++    ((reg & bit) != 0) as c_int
++}
++
++unsafe extern "C" fn owl_gate_is_enabled(hw: *mut clk_hw) -> c_int {
++    let gate = unsafe { hw_to_owl_gate(hw) };
++    unsafe { owl_gate_clk_is_enabled(&(*gate).common, &(*gate).gate_hw) }
++}
++
++/// Clock operations for OWL gate clocks.
++#[no_mangle]
++pub static owl_gate_ops: clk_ops = clk_ops {
++    prepare: None,
++    unprepare: None,
++    is_prepared: None,
++    unprepare_unused: None,
++    enable: Some(owl_gate_enable),
++    disable: Some(owl_gate_disable),
++    is_enabled: Some(owl_gate_is_enabled),
++    _reserved: [0; 64],
++};
+--- a/drivers/clk/versatile/Makefile	2026-12-07 00:53:47.250824969 +0000
++++ b/drivers/clk/versatile/Makefile	2026-12-07 00:53:47.251824969 +0000
+@@ -1,6 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+ # Makefile for Versatile-specific clocks
+-obj-$(CONFIG_CLK_ICST)		+= icst.o clk-icst.o clk-versatile.o
++obj-$(CONFIG_CLK_ICST)		+= icst_rust.o clk-icst.o clk-versatile.o
+ obj-$(CONFIG_INTEGRATOR_IMPD1)	+= clk-impd1.o
+ obj-$(CONFIG_CLK_SP810)		+= clk-sp810.o
+ obj-$(CONFIG_CLK_VEXPRESS_OSC)	+= clk-vexpress-osc.o
+--- /dev/null
++++ b/drivers/clk/versatile/icst_rust.rs
+@@ -0,0 +1,117 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++use core::ffi::{c_int, c_uchar, c_uint, c_ulong, c_ushort};
++
++#[repr(C)]
++pub struct icst_vco {
++    pub v: c_ushort,
++    pub r: c_uchar,
++    pub s: c_uchar,
++}
++
++#[repr(C)]
++pub struct icst_params {
++    pub r#ref: c_ulong,
++    pub vco_max: c_ulong,
++    pub vco_min: c_ulong,
++    pub vd_min: c_ushort,
++    pub vd_max: c_ushort,
++    pub rd_min: c_uchar,
++    pub rd_max: c_uchar,
++    pub s2div: *const c_uchar,
++    pub idx2s: *const c_uchar,
++}
++
++#[no_mangle]
++pub static icst307_s2div: [c_uchar; 8] = [10, 2, 8, 4, 5, 7, 3, 6];
++kernel::export_c_symbol!(icst307_s2div);
++
++#[no_mangle]
++pub static icst525_s2div: [c_uchar; 8] = [10, 2, 8, 4, 5, 7, 9, 6];
++kernel::export_c_symbol!(icst525_s2div);
++
++#[no_mangle]
++pub unsafe extern "C" fn icst_hz(p: *const icst_params, vco: icst_vco) -> c_ulong {
++    let p = unsafe { &*p };
++    let mut dividend: u64 = (p.r#ref.wrapping_mul(2) as u64)
++        .wrapping_mul((vco.v as u64).wrapping_add(8));
++    let divisor: u32 = ((vco.r as u32).wrapping_add(2))
++        .wrapping_mul(unsafe { *p.s2div.add(vco.s as usize) } as u32);
++
++    dividend /= divisor as u64;
++    dividend as c_ulong
++}
++kernel::export_c_symbol!(icst_hz);
++
++#[no_mangle]
++pub static icst307_idx2s: [c_uchar; 8] = [1, 6, 3, 4, 7, 5, 2, 0];
++kernel::export_c_symbol!(icst307_idx2s);
++
++#[no_mangle]
++pub static icst525_idx2s: [c_uchar; 8] = [1, 3, 4, 7, 5, 2, 6, 0];
++kernel::export_c_symbol!(icst525_idx2s);
++
++#[no_mangle]
++pub unsafe extern "C" fn icst_hz_to_vco(p: *const icst_params, freq: c_ulong) -> icst_vco {
++    let p = unsafe { &*p };
++    let mut vco = icst_vco {
++        s: 1,
++        v: p.vd_max,
++        r: p.rd_max,
++    };
++    let mut f: c_ulong = 0;
++    let mut i: c_uint = 0;
++    let mut best: c_uint = c_uint::MAX;
++
++    loop {
++        let idx = unsafe { *p.idx2s.add(i as usize) };
++        f = freq.wrapping_mul(unsafe { *p.s2div.add(idx as usize) } as c_ulong);
++
++        if f > p.vco_min && f <= p.vco_max {
++            break;
++        }
++        i += 1;
++        if i >= 8 {
++            break;
++        }
++    }
++
++    if i >= 8 {
++        return vco;
++    }
++
++    vco.s = unsafe { *p.idx2s.add(i as usize) };
++
++    let mut rd: c_uint = p.rd_min as c_uint;
++    while rd <= p.rd_max as c_uint {
++        let fref_div: c_ulong =
++            (2 as c_ulong).wrapping_mul(p.r#ref) / rd as c_ulong;
++
++        let mut vd: c_uint =
++            (f.wrapping_add(fref_div / 2) / fref_div) as c_uint;
++        if vd < p.vd_min as c_uint || vd > p.vd_max as c_uint {
++            rd += 1;
++            continue;
++        }
++
++        let f_pll = fref_div.wrapping_mul(vd as c_ulong);
++        let mut f_diff: c_int = f_pll.wrapping_sub(f) as c_int;
++        if f_diff < 0 {
++            f_diff = f_diff.wrapping_neg();
++        }
++
++        if (f_diff as c_uint) < best {
++            vco.v = vd.wrapping_sub(8) as c_ushort;
++            vco.r = rd.wrapping_sub(2) as c_uchar;
++            if f_diff == 0 {
++                break;
++            }
++            best = f_diff as c_uint;
++        }
++
++        rd += 1;
++    }
++
++    vco
++}
++kernel::export_c_symbol!(icst_hz_to_vco);
+--- a/drivers/clk/bcm/Makefile	2026-12-07 00:53:47.262824974 +0000
++++ b/drivers/clk/bcm/Makefile	2026-12-07 00:53:47.263824974 +0000
+@@ -13,7 +13,7 @@
+ obj-$(CONFIG_CLK_RASPBERRYPI)	+= clk-raspberrypi.o
+ obj-$(CONFIG_ARCH_BCM_53573)	+= clk-bcm53573-ilp.o
+ obj-$(CONFIG_CLK_BCM_CYGNUS)	+= clk-cygnus.o
+-obj-$(CONFIG_CLK_BCM_HR2)	+= clk-hr2.o
++obj-$(CONFIG_CLK_BCM_HR2)	+= clk-hr2_rust.o
+ obj-$(CONFIG_CLK_BCM_NSP)	+= clk-nsp.o
+ obj-$(CONFIG_CLK_BCM_NS2)	+= clk-ns2.o
+ obj-$(CONFIG_CLK_BCM_SR)	+= clk-sr.o
+--- /dev/null
++++ b/drivers/clk/bcm/clk-hr2_rust.rs
+@@ -0,0 +1,42 @@
++// SPDX-License-Identifier: GPL-2.0-only
++// Copyright (C) 2017 Broadcom
++
++use core::ffi::c_void;
++use kernel::bindings::*;
++use kernel::prelude::*;
++
++unsafe extern "C" {
++    fn iproc_armpll_setup(node: *mut device_node);
++}
++
++unsafe extern "C" fn hr2_armpll_init(node: *mut device_node) {
++    unsafe {
++        iproc_armpll_setup(node);
++    }
++}
++
++const COMPAT: &[u8] = b"brcm,hr2-armpll\0";
++
++const fn compat_array() -> [u8; 128] {
++    let mut a = [0; 128];
++    let mut i = 0;
++    while i < COMPAT.len() {
++        a[i] = COMPAT[i];
++        i += 1;
++    }
++    a
++}
++
++#[repr(transparent)]
++struct OfTableEntry(of_device_id);
++
++unsafe impl Sync for OfTableEntry {}
++
++#[used]
++#[link_section = "__clk_of_table"]
++static HR2_ARMPLL_OF_TABLE: OfTableEntry = OfTableEntry(of_device_id {
++    name: [0; 32],
++    type_: [0; 32],
++    compatible: compat_array(),
++    data: hr2_armpll_init as unsafe extern "C" fn(*mut device_node) as *const () as *const c_void,
++});
+--- a/drivers/clk/spear/Makefile	2026-12-07 00:53:47.275824979 +0000
++++ b/drivers/clk/spear/Makefile	2026-12-07 00:53:47.277824980 +0000
+@@ -3,7 +3,7 @@
+ # SPEAr Clock specific Makefile
+ #
+ 
+-obj-y	+= clk.o clk-aux-synth.o clk-frac-synth.o clk-gpt-synth.o clk-vco-pll.o
++obj-y	+= clk_rust.o clk-aux-synth.o clk-frac-synth.o clk-gpt-synth.o clk-vco-pll.o
+ 
+ obj-$(CONFIG_ARCH_SPEAR3XX)	+= spear3xx_clock.o
+ obj-$(CONFIG_ARCH_SPEAR6XX)	+= spear6xx_clock.o
+--- /dev/null
++++ b/drivers/clk/spear/clk_rust.rs
+@@ -0,0 +1,48 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++use core::ffi::{c_int, c_long, c_ulong};
++
++/// Opaque representation of the C `struct clk_hw`.
++#[repr(C)]
++pub struct ClkHw {
++    _private: [u8; 0],
++}
++
++type ClkCalcRate =
++    unsafe extern "C" fn(hw: *mut ClkHw, parent_rate: c_ulong, index: u8) -> c_ulong;
++
++/// C ABI wrapper for `clk_round_rate_index`.
++#[no_mangle]
++pub unsafe extern "C" fn clk_round_rate_index(
++    hw: *mut ClkHw,
++    drate: c_ulong,
++    parent_rate: c_ulong,
++    calc_rate: ClkCalcRate,
++    rtbl_cnt: u8,
++    index: *mut c_int,
++) -> c_long {
++    let mut prev_rate: c_ulong;
++    let mut rate: c_ulong = 0;
++
++    unsafe {
++        *index = 0;
++        while *index < rtbl_cnt as c_int {
++            prev_rate = rate;
++            rate = calc_rate(hw, parent_rate, *index as u8);
++            if drate < rate {
++                if *index != 0 {
++                    rate = prev_rate;
++                    *index -= 1;
++                }
++                break;
++            }
++            *index += 1;
++        }
++
++        if *index == rtbl_cnt as c_int {
++            *index -= 1;
++        }
++    }
++
++    rate as c_long
++}
+--- a/drivers/clk/uniphier/Makefile	2026-12-07 00:53:47.289824985 +0000
++++ b/drivers/clk/uniphier/Makefile	2026-12-07 00:53:47.290824985 +0000
+@@ -9,4 +9,4 @@
+ 
+ obj-y	+= clk-uniphier-sys.o
+ obj-y	+= clk-uniphier-mio.o
+-obj-y	+= clk-uniphier-peri.o
++obj-y	+= clk-uniphier-peri_rust.o
+--- /dev/null
++++ b/drivers/clk/uniphier/clk-uniphier-peri_rust.rs
+@@ -0,0 +1,98 @@
++use core::ffi::{c_char, c_int, c_uint};
++
++const UNIPHIER_CLK_TYPE_GATE: c_int = 0;
++
++#[repr(C)]
++#[derive(Clone, Copy)]
++pub struct uniphier_clk_gate {
++    pub reg: c_uint,
++    pub bit: c_uint,
++}
++
++#[repr(C)]
++pub union uniphier_clk_union {
++    pub gate: uniphier_clk_gate,
++    pub _pad: [c_uint; 4],
++}
++
++#[repr(C)]
++pub struct uniphier_clk_data {
++    pub name: *const c_char,
++    pub parent_name: *const c_char,
++    pub parent: c_int,
++    pub type_: c_int,
++    pub data: uniphier_clk_union,
++}
++
++unsafe impl Sync for uniphier_clk_data {}
++
++const fn gate_data(reg: c_uint, bit: c_uint) -> uniphier_clk_union {
++    uniphier_clk_union {
++        _pad: [reg, bit, 0, 0],
++    }
++}
++
++const fn clk_gate(
++    name: *const c_char,
++    parent: c_int,
++    parent_name: *const c_char,
++    reg: c_uint,
++    bit: c_uint,
++) -> uniphier_clk_data {
++    uniphier_clk_data {
++        name,
++        parent_name,
++        parent,
++        type_: UNIPHIER_CLK_TYPE_GATE,
++        data: gate_data(reg, bit),
++    }
++}
++
++const fn sentinel() -> uniphier_clk_data {
++    uniphier_clk_data {
++        name: core::ptr::null(),
++        parent_name: core::ptr::null(),
++        parent: 0,
++        type_: 0,
++        data: uniphier_clk_union { _pad: [0; 4] },
++    }
++}
++
++#[used]
++#[no_mangle]
++pub static uniphier_ld4_peri_clk_data: [uniphier_clk_data; 12] = [
++    clk_gate(c"uart0".as_ptr(), 0, c"uart".as_ptr(), 0x24, 19),
++    clk_gate(c"uart1".as_ptr(), 1, c"uart".as_ptr(), 0x24, 20),
++    clk_gate(c"uart2".as_ptr(), 2, c"uart".as_ptr(), 0x24, 21),
++    clk_gate(c"uart3".as_ptr(), 3, c"uart".as_ptr(), 0x24, 22),
++    clk_gate(c"i2c-common".as_ptr(), -1, c"i2c".as_ptr(), 0x20, 1),
++    clk_gate(c"i2c0".as_ptr(), 4, c"i2c-common".as_ptr(), 0x24, 5),
++    clk_gate(c"i2c1".as_ptr(), 5, c"i2c-common".as_ptr(), 0x24, 6),
++    clk_gate(c"i2c2".as_ptr(), 6, c"i2c-common".as_ptr(), 0x24, 7),
++    clk_gate(c"i2c3".as_ptr(), 7, c"i2c-common".as_ptr(), 0x24, 8),
++    clk_gate(c"i2c4".as_ptr(), 8, c"i2c-common".as_ptr(), 0x24, 9),
++    clk_gate(c"scssi0".as_ptr(), 11, c"spi".as_ptr(), 0x20, 17),
++    sentinel(),
++];
++
++#[used]
++#[no_mangle]
++pub static uniphier_pro4_peri_clk_data: [uniphier_clk_data; 17] = [
++    clk_gate(c"uart0".as_ptr(), 0, c"uart".as_ptr(), 0x24, 19),
++    clk_gate(c"uart1".as_ptr(), 1, c"uart".as_ptr(), 0x24, 20),
++    clk_gate(c"uart2".as_ptr(), 2, c"uart".as_ptr(), 0x24, 21),
++    clk_gate(c"uart3".as_ptr(), 3, c"uart".as_ptr(), 0x24, 22),
++    clk_gate(c"i2c0".as_ptr(), 4, c"i2c".as_ptr(), 0x24, 24),
++    clk_gate(c"i2c1".as_ptr(), 5, c"i2c".as_ptr(), 0x24, 25),
++    clk_gate(c"i2c2".as_ptr(), 6, c"i2c".as_ptr(), 0x24, 26),
++    clk_gate(c"i2c3".as_ptr(), 7, c"i2c".as_ptr(), 0x24, 27),
++    clk_gate(c"i2c4".as_ptr(), 8, c"i2c".as_ptr(), 0x24, 28),
++    clk_gate(c"i2c5".as_ptr(), 9, c"i2c".as_ptr(), 0x24, 29),
++    clk_gate(c"i2c6".as_ptr(), 10, c"i2c".as_ptr(), 0x24, 30),
++    clk_gate(c"scssi0".as_ptr(), 11, c"spi".as_ptr(), 0x20, 17),
++    clk_gate(c"scssi1".as_ptr(), 12, c"spi".as_ptr(), 0x20, 18),
++    clk_gate(c"scssi2".as_ptr(), 13, c"spi".as_ptr(), 0x20, 19),
++    clk_gate(c"scssi3".as_ptr(), 14, c"spi".as_ptr(), 0x20, 20),
++    clk_gate(c"mcssi".as_ptr(), 15, c"spi".as_ptr(), 0x24, 14),
++    sentinel(),
++];
+--- a/drivers/clk/tegra/Makefile	2026-12-07 00:53:47.301824990 +0000
++++ b/drivers/clk/tegra/Makefile	2026-12-07 00:53:47.303824991 +0000
+@@ -29,4 +29,4 @@
+ obj-$(CONFIG_ARCH_TEGRA_210_SOC)	+= clk-tegra210.o
+ obj-$(CONFIG_ARCH_TEGRA_210_SOC)	+= clk-tegra210-emc.o
+ obj-$(CONFIG_CLK_TEGRA_BPMP)		+= clk-bpmp.o
+-obj-y					+= clk-utils.o
++obj-y					+= clk-utils_rust.o
+--- /dev/null
++++ b/drivers/clk/tegra/clk-utils_rust.rs
+@@ -0,0 +1,51 @@
++use core::ffi::{c_int, c_ulong};
++
++const TEGRA_DIVIDER_ROUND_UP: u8 = 1u8 << 0;
++const TEGRA_DIVIDER_INT: u8 = 1u8 << 1;
++
++#[inline]
++fn div_mask(width: u8) -> c_int {
++    (1i32.wrapping_shl(width as u32)).wrapping_sub(1)
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn div_frac_get(
++    rate: c_ulong,
++    parent_rate: c_ulong,
++    width: u8,
++    frac_width: u8,
++    flags: u8,
++) -> c_int {
++    let mut divider_ux1: u64 = parent_rate as u64;
++    let mul: c_int = 1i32.wrapping_shl(frac_width as u32);
++
++    if rate == 0 {
++        return 0;
++    }
++
++    if (flags & TEGRA_DIVIDER_INT) == 0 {
++        divider_ux1 = divider_ux1.wrapping_mul(mul as u64);
++    }
++
++    if (flags & TEGRA_DIVIDER_ROUND_UP) != 0 {
++        divider_ux1 = divider_ux1.wrapping_add(rate.wrapping_sub(1) as u64);
++    }
++
++    divider_ux1 /= rate as u64;
++
++    if (flags & TEGRA_DIVIDER_INT) != 0 {
++        divider_ux1 = divider_ux1.wrapping_mul(mul as u64);
++    }
++
++    if divider_ux1 < mul as u64 {
++        return 0;
++    }
++
++    divider_ux1 -= mul as u64;
++
++    if divider_ux1 > div_mask(width) as u64 {
++        return div_mask(width);
++    }
++
++    divider_ux1 as c_int
++}
+--- a/drivers/acpi/pmic/Makefile	2026-12-07 00:53:47.314824996 +0000
++++ b/drivers/acpi/pmic/Makefile	2026-12-07 00:53:47.315824996 +0000
+@@ -2,7 +2,7 @@
+ 
+ obj-$(CONFIG_PMIC_OPREGION)		+= intel_pmic.o
+ obj-$(CONFIG_BYTCRC_PMIC_OPREGION)	+= intel_pmic_bytcrc.o
+-obj-$(CONFIG_CHTCRC_PMIC_OPREGION)	+= intel_pmic_chtcrc.o
++obj-$(CONFIG_CHTCRC_PMIC_OPREGION)	+= intel_pmic_chtcrc_rust.o
+ obj-$(CONFIG_XPOWER_PMIC_OPREGION)	+= intel_pmic_xpower.o
+ obj-$(CONFIG_BXT_WC_PMIC_OPREGION)	+= intel_pmic_bxtwc.o
+ obj-$(CONFIG_CHT_WC_PMIC_OPREGION)	+= intel_pmic_chtwc.o
+--- /dev/null
++++ b/drivers/acpi/pmic/intel_pmic_chtcrc_rust.rs
+@@ -0,0 +1,99 @@
++use core::ffi::{c_int, c_void};
++
++use kernel::bindings;
++
++#[repr(C)]
++struct IntelSocPmic {
++    irq: c_int,
++    regmap: *mut bindings::regmap,
++}
++
++#[repr(C)]
++struct IntelPmicOpregionData {
++    lpat_raw_to_temp: Option<unsafe extern "C" fn(*mut c_void, c_int) -> c_int>,
++    get_power: Option<unsafe extern "C" fn()>,
++    update_power: Option<unsafe extern "C" fn()>,
++    get_thermal: Option<unsafe extern "C" fn()>,
++    update_thermal: Option<unsafe extern "C" fn()>,
++    get_policy: Option<unsafe extern "C" fn()>,
++    update_policy: Option<unsafe extern "C" fn()>,
++    pmic_i2c_address: c_int,
++}
++
++unsafe extern "C" {
++    fn acpi_lpat_raw_to_temp(handle: *mut c_void, raw: c_int) -> c_int;
++
++    fn intel_pmic_install_opregion_handler(
++        dev: *mut bindings::device,
++        handle: *mut c_void,
++        regmap: *mut bindings::regmap,
++        data: *const IntelPmicOpregionData,
++    ) -> c_int;
++
++    fn __platform_driver_register(
++        drv: *mut bindings::platform_driver,
++        owner: *mut bindings::module,
++    ) -> c_int;
++}
++
++static INTEL_CHTCRC_PMIC_OPREGION_DATA: IntelPmicOpregionData = IntelPmicOpregionData {
++    lpat_raw_to_temp: Some(acpi_lpat_raw_to_temp),
++    get_power: None,
++    update_power: None,
++    get_thermal: None,
++    update_thermal: None,
++    get_policy: None,
++    update_policy: None,
++    pmic_i2c_address: 0x6e,
++};
++
++unsafe fn acpi_handle_for_device(dev: *mut bindings::device) -> *mut c_void {
++    if dev.is_null() {
++        return core::ptr::null_mut();
++    }
++
++    let fwnode = unsafe { (*dev).fwnode };
++    if fwnode.is_null() {
++        return core::ptr::null_mut();
++    }
++
++    let offset = core::mem::offset_of!(bindings::acpi_device, fwnode);
++    let adev = unsafe { (fwnode as *mut u8).sub(offset) } as *mut bindings::acpi_device;
++
++    unsafe { (*adev).handle as *mut c_void }
++}
++
++unsafe extern "C" fn intel_chtcrc_pmic_opregion_probe(
++    pdev: *mut bindings::platform_device,
++) -> c_int {
++    let parent = unsafe { (*pdev).dev.parent };
++    let pmic = unsafe { (*parent).driver_data as *mut IntelSocPmic };
++    let handle = unsafe { acpi_handle_for_device(parent) };
++
++    unsafe {
++        intel_pmic_install_opregion_handler(
++            core::ptr::addr_of_mut!((*pdev).dev),
++            handle,
++            (*pmic).regmap,
++            core::ptr::addr_of!(INTEL_CHTCRC_PMIC_OPREGION_DATA),
++        )
++    }
++}
++
++static mut INTEL_CHTCRC_PMIC_OPREGION_DRIVER: bindings::platform_driver =
++    unsafe { core::mem::zeroed() };
++
++unsafe extern "C" fn intel_chtcrc_pmic_opregion_driver_init() -> c_int {
++    let drv = core::ptr::addr_of_mut!(INTEL_CHTCRC_PMIC_OPREGION_DRIVER);
++
++    unsafe {
++        (*drv).probe = Some(intel_chtcrc_pmic_opregion_probe);
++        (*drv).driver.name = c"cht_crystal_cove_pmic".as_ptr().cast();
++        __platform_driver_register(drv, core::ptr::null_mut())
++    }
++}
++
++#[used]
++#[link_section = ".initcall6.init"]
++static INTEL_CHTCRC_PMIC_OPREGION_DRIVER_INIT: unsafe extern "C" fn() -> c_int =
++    intel_chtcrc_pmic_opregion_driver_init;
+--- a/drivers/acpi/apei/Makefile	2026-12-07 00:53:47.326825000 +0000
++++ b/drivers/acpi/apei/Makefile	2026-12-07 00:53:47.328825002 +0000
+@@ -8,7 +8,7 @@
+ obj-$(CONFIG_ACPI_APEI_PCIEAER)	+= ghes_helpers.o
+ obj-$(CONFIG_ACPI_APEI_EINJ)	+= einj.o
+ einj-y				:= einj-core.o
+-einj-$(CONFIG_ACPI_APEI_EINJ_CXL) += einj-cxl.o
++einj-$(CONFIG_ACPI_APEI_EINJ_CXL) += einj-cxl_rust.o
+ obj-$(CONFIG_ACPI_APEI_ERST_DEBUG) += erst-dbg.o
+ obj-$(CONFIG_ACPI_APEI_GHES_NVIDIA) += ghes-nvidia.o
+ 
+--- /dev/null
++++ b/drivers/acpi/apei/einj-cxl_rust.rs
+@@ -0,0 +1,178 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * CXL Error INJection support. Used by CXL core to inject
++ * protocol errors into CXL ports.
++ *
++ * Copyright (C) 2023 Advanced Micro Devices, Inc.
++ *
++ * Author: Ben Cheatham <benjamin.cheatham@amd.com>
++ */
++
++use core::ffi::{c_int, c_void, CStr};
++
++use kernel::bindings;
++
++const ACPI_EINJ_GET_ERROR_TYPE: u32 = 0x03;
++
++struct EinjCxlErrorTypeString {
++    mask: u32,
++    str: &'static CStr,
++}
++
++/* Defined in einj-core.c */
++unsafe extern "C" {
++    static einj_initialized: bool;
++
++    fn einj_get_available_error_type(error_type: *mut u32, type_flag: u32) -> c_int;
++    fn einj_is_cxl_error_type(type_: u64) -> bool;
++    fn einj_validate_error_type(type_: u64) -> c_int;
++    fn einj_cxl_rch_error_inject(
++        type_: u64,
++        instance: u32,
++        rcrb: u64,
++        mask: u64,
++        param1: u64,
++        param2: u64,
++    ) -> c_int;
++    fn einj_error_inject(
++        type_: u64,
++        instance: u32,
++        param1: u64,
++        param2: u64,
++        param3: u64,
++        param4: u64,
++    ) -> c_int;
++}
++
++static EINJ_CXL_ERROR_TYPE_STRING: [EinjCxlErrorTypeString; 6] = [
++    EinjCxlErrorTypeString {
++        mask: bindings::ACPI_EINJ_CXL_CACHE_CORRECTABLE,
++        str: c"CXL.cache Protocol Correctable",
++    },
++    EinjCxlErrorTypeString {
++        mask: bindings::ACPI_EINJ_CXL_CACHE_UNCORRECTABLE,
++        str: c"CXL.cache Protocol Uncorrectable non-fatal",
++    },
++    EinjCxlErrorTypeString {
++        mask: bindings::ACPI_EINJ_CXL_CACHE_FATAL,
++        str: c"CXL.cache Protocol Uncorrectable fatal",
++    },
++    EinjCxlErrorTypeString {
++        mask: bindings::ACPI_EINJ_CXL_MEM_CORRECTABLE,
++        str: c"CXL.mem Protocol Correctable",
++    },
++    EinjCxlErrorTypeString {
++        mask: bindings::ACPI_EINJ_CXL_MEM_UNCORRECTABLE,
++        str: c"CXL.mem Protocol Uncorrectable non-fatal",
++    },
++    EinjCxlErrorTypeString {
++        mask: bindings::ACPI_EINJ_CXL_MEM_FATAL,
++        str: c"CXL.mem Protocol Uncorrectable fatal",
++    },
++];
++
++#[no_mangle]
++pub unsafe extern "C" fn einj_cxl_available_error_type_show(
++    m: *mut bindings::seq_file,
++    _v: *mut c_void,
++) -> c_int {
++    let mut available_error_type: u32 = 0;
++
++    let rc = unsafe {
++        einj_get_available_error_type(
++            &mut available_error_type as *mut u32,
++            ACPI_EINJ_GET_ERROR_TYPE,
++        )
++    };
++    if rc != 0 {
++        return rc;
++    }
++
++    for pos in 0..EINJ_CXL_ERROR_TYPE_STRING.len() {
++        let cxl_err = (bindings::ACPI_EINJ_CXL_CACHE_CORRECTABLE as u32) << pos;
++
++        if available_error_type & cxl_err != 0 {
++            let entry = &EINJ_CXL_ERROR_TYPE_STRING[pos];
++            unsafe {
++                bindings::seq_printf(
++                    m,
++                    c"0x%08x\t%s\n".as_ptr().cast::<u8>(),
++                    entry.mask,
++                    entry.str.as_ptr(),
++                );
++            }
++        }
++    }
++
++    0
++}
++kernel::export_c_symbol_gpl!(einj_cxl_available_error_type_show);
++
++unsafe fn cxl_dport_get_sbdf(dport_dev: *mut bindings::pci_dev, sbdf: *mut u64) -> c_int {
++    let pbus = unsafe { (*dport_dev).bus };
++    let bridge = unsafe { bindings::pci_find_host_bridge(pbus) };
++
++    if bridge.is_null() {
++        return -(bindings::ENODEV as c_int);
++    }
++
++    let mut seg: u64 = 0;
++    if unsafe { (*bridge).domain_nr } != bindings::PCI_DOMAIN_NR_NOT_SET {
++        seg = unsafe { (*bridge).domain_nr } as u64;
++    }
++
++    let bus = unsafe { (*pbus).number } as u64;
++    unsafe {
++        *sbdf = (seg << 24) | (bus << 16) | (((*dport_dev).devfn as u64) << 8);
++    }
++
++    0
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn einj_cxl_inject_rch_error(rcrb: u64, type_: u64) -> c_int {
++    /* Only CXL error types can be specified */
++    if !unsafe { einj_is_cxl_error_type(type_) } {
++        return -(bindings::EINVAL as c_int);
++    }
++
++    let rc = unsafe { einj_validate_error_type(type_) };
++    if rc != 0 {
++        return rc;
++    }
++
++    unsafe { einj_cxl_rch_error_inject(type_, 0x2, rcrb, u64::MAX, 0, 0) }
++}
++kernel::export_c_symbol_gpl!(einj_cxl_inject_rch_error);
++
++#[no_mangle]
++pub unsafe extern "C" fn einj_cxl_inject_error(
++    dport: *mut bindings::pci_dev,
++    type_: u64,
++) -> c_int {
++    let mut param4: u64 = 0;
++
++    /* Only CXL error types can be specified */
++    if !unsafe { einj_is_cxl_error_type(type_) } {
++        return -(bindings::EINVAL as c_int);
++    }
++
++    let rc = unsafe { einj_validate_error_type(type_) };
++    if rc != 0 {
++        return rc;
++    }
++
++    let rc = unsafe { cxl_dport_get_sbdf(dport, &mut param4) };
++    if rc != 0 {
++        return rc;
++    }
++
++    unsafe { einj_error_inject(type_, 0x4, 0, 0, 0, param4) }
++}
++kernel::export_c_symbol_gpl!(einj_cxl_inject_error);
++
++#[no_mangle]
++pub unsafe extern "C" fn einj_cxl_is_initialized() -> bool {
++    unsafe { einj_initialized }
++}
++kernel::export_c_symbol_gpl!(einj_cxl_is_initialized);
