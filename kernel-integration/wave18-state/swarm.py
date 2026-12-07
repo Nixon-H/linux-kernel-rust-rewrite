@@ -46,12 +46,17 @@ def load_env():
 
 def load_sessions():
     if SESSIONS_FILE.exists():
-        return json.loads(SESSIONS_FILE.read_text())
+        try:
+            data = json.loads(SESSIONS_FILE.read_text())
+            return data if isinstance(data, dict) else {}
+        except (json.JSONDecodeError, OSError, UnicodeDecodeError):
+            # concurrent writers can leave a torn file; self-heal
+            return {}
     return {}
 
 
 def save_sessions(s):
-    tmp = SESSIONS_FILE.with_suffix('.tmp')
+    tmp = SESSIONS_FILE.with_suffix('.tmp.%d' % os.getpid())
     tmp.write_text(json.dumps(s, indent=2, sort_keys=True) + '\n')
     os.chmod(tmp, 0o600)
     tmp.replace(SESSIONS_FILE)
