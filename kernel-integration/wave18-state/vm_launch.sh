@@ -6,7 +6,7 @@ E=$W/env; C=$W/curl_chat.sh
 chmod 700 "$C" "$W"/curl_chat_subq*.sh 2>/dev/null
 start(){ tmux new -d -s "v-$1" "cd $W && SWARM_BASE=$W SWARM_ENV=$8 SWARM_CURL=$9 SWARM_TEMPERATURE=1 SWARM_NAMESPACE=$1 WAVE_OFFSET=${10} bash $W/vm_runner.sh '$2' '$1' $3 $4 $5 $6 $7 >> $W/waves/$1.launch.log 2>&1"; }
 # Six SubQ keys: each takes a 5,000-file block of its own slice (offset 0).
-start sq1 subq-savant-1.4-free 30 21 5000 0 12 "$E" "$C" 0
+start sq1 subq-savant-latest 6 21 5000 0 12 "$W/env.subq"  "$W/curl_chat_subq.sh"  0
 start sq2 subq-savant-latest 10 21 5000 1 12 "$W/env.subq2" "$W/curl_chat_subq2.sh" 0
 start sq3 subq-savant-latest 10 21 5000 2 12 "$W/env.subq3" "$W/curl_chat_subq3.sh" 0
 start sq4 subq-savant-latest 10 21 5000 3 12 "$W/env.subq4" "$W/curl_chat_subq4.sh" 0
