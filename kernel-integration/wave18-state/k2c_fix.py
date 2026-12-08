@@ -91,6 +91,22 @@ if syms:
                 p.write_text(t2)
                 t = t2
                 repaired.append((str(p.relative_to(root)), sym + ' (no_mangle)'))
+    # a2) a Rust port defines the fn but lacks C linkage: insert #[no_mangle]
+    for sym in sorted(syms):
+        for rp in root.rglob('*.rs'):
+            try:
+                rt = rp.read_text(errors='replace')
+            except Exception:
+                continue
+            if not re.search(r'extern\s+"C"\s+fn\s+' + re.escape(sym) + r'\b', rt):
+                continue
+            if re.search(r'#\[no_mangle\]\s*(?:\n\s*#\[[^\]]*\]\s*)*\n?\s*(?:pub\s+)?(?:unsafe\s+)?extern\s+"C"\s+fn\s+' + re.escape(sym) + r'\b', rt):
+                continue
+            rt2 = re.sub(r'(?m)^(\s*)((?:pub\s+)?(?:unsafe\s+)?extern\s+"C"\s+fn\s+' + re.escape(sym) + r'\b)',
+                         r'\1#[no_mangle]\n\1\2', rt, count=1)
+            if rt2 != rt:
+                rp.write_text(rt2)
+                repaired.append((str(rp.relative_to(root)), sym + ' (fn no_mangle)'))
     # Symbols that have a Rust definition are integration gaps, not breakage:
     # defer them to the ref-restoration path instead of demoting the provider.
     rust_defs = {}
