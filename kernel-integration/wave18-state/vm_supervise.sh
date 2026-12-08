@@ -11,6 +11,9 @@ while true; do
   if [ ! -f "$W/state/gate_paused" ] && [ ! -f "$W/state/gate_done" ] && ! tmux has-session -t gate 2>/dev/null; then
     tmux new -d -s gate "bash $W/gate_next.sh" >> "$W/supervise.log" 2>&1
   fi
+  if [ ! -f "$W/state/gate_paused" ] && [ ! -f "$W/state/gate_done" ] && ! tmux has-session -t cgate 2>/dev/null; then
+    tmux new -d -s cgate "bash $W/clean_gate.sh" >> "$W/supervise.log" 2>&1
+  fi
   if ! tmux has-session -t harvest 2>/dev/null; then
     tmux new -d -s harvest "bash $W/harvest_loop.sh" >> "$W/supervise.log" 2>&1
   fi
