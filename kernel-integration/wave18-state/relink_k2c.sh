@@ -9,6 +9,11 @@ export LIBCLANG_PATH=/home/ubuntu/linux-rust-continuation/.cache/llvm-rust/lib
 K=/home/ubuntu/kernel2c; B=/home/ubuntu/k2c-build; W=/home/ubuntu/w18; S=$W/state
 mkdir -p /tmp/relinkdirs
 : > /tmp/relinkdirs/list
+if [ -f "$W/k2c_fix.log" ]; then
+  grep '^DEMOTE ' "$W/k2c_fix.log" | awk '{print $2}' | xargs -r -n1 dirname >> /tmp/relinkdirs/list
+fi
+echo lib >> /tmp/relinkdirs/list
+echo lib/zstd >> /tmp/relinkdirs/list
 if [ -f "$W/gate_next_list.txt" ]; then
   while read -r rel; do
     [ -n "$rel" ] && echo "$(dirname "$rel")" >> /tmp/relinkdirs/list
