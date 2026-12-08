@@ -1,16 +1,24 @@
 #!/usr/bin/env python3
 """Revert refs for a batch whose boot failed, so the tree stays bootable.
 
-Restores `<stem>.o` when the C source exists, otherwise drops the token.
-The drafts themselves are never deleted; they are marked for repair.
+Only files actually replaced in the current batch are reverted; files that were
+already integrated before the batch are left alone. Restores `<stem>.o` when the
+C source exists, otherwise drops the token. Drafts are never deleted.
 """
 import re
 import sys
 from pathlib import Path
 
+W = Path('/home/ubuntu/w18')
 K = Path('/home/ubuntu/kernel2c')
-lst = Path(sys.argv[1])
-for rel in [l.strip() for l in lst.read_text().splitlines() if l.strip()]:
+replaced = W / 'replaced_this_batch.txt'
+if replaced.is_file() and replaced.read_text().strip():
+    rels = [l.strip() for l in replaced.read_text().splitlines() if l.strip()]
+else:
+    lst = Path(sys.argv[1]) if len(sys.argv) > 1 else W / 'gate_next_list.txt'
+    rels = [l.strip() for l in lst.read_text().splitlines() if l.strip()]
+
+for rel in rels:
     stem = Path(rel).name[:-len('_rust.rs')]
     d = (K / rel).parent
     mk = None
@@ -43,4 +51,4 @@ for rel in [l.strip() for l in lst.read_text().splitlines() if l.strip()]:
     t2 = '\n'.join(lines) + '\n'
     if t2 != t:
         mk.write_text(t2)
-print('rejected', len([l for l in lst.read_text().splitlines() if l.strip()]))
+print('rejected', len(rels))

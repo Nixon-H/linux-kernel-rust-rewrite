@@ -8,9 +8,6 @@ while true; do
   if [ -f "$W/state/cleanbuild.wanted" ] && [ ! -f "$W/state/k2c_relink.done" ] && ! tmux has-session -t cbuild 2>/dev/null; then
     tmux new -d -s cbuild "bash $W/cleanbuild3.sh" >> "$W/supervise.log" 2>&1
   fi
-  if [ ! -f "$W/state/gate_paused" ] && [ ! -f "$W/state/gate_done" ] && ! tmux has-session -t gate 2>/dev/null; then
-    tmux new -d -s gate "bash $W/gate_next.sh" >> "$W/supervise.log" 2>&1
-  fi
   if [ ! -f "$W/state/gate_paused" ] && [ ! -f "$W/state/gate_done" ] && ! tmux has-session -t cgate 2>/dev/null; then
     tmux new -d -s cgate "bash $W/clean_gate.sh" >> "$W/supervise.log" 2>&1
   fi
