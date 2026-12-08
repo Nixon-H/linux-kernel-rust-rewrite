@@ -69,11 +69,13 @@ for rec in json.loads(pb.read_text()):
     rs = src / (p[:-2] + '_rust.rs')
     if not c.is_file() or not rs.is_file():
         continue
-    items.append((c.stat().st_size, p, missing, c, rs))
-items.sort()
+    # exports (ABI) first, then by size
+    pri = 0 if rec.get('me') else 1
+    items.append((pri, c.stat().st_size, p, missing, c, rs))
+items.sort(key=lambda x: (x[0], x[1]))
 items = [it for i, it in enumerate(items) if i % mod == shard][:limit]
 jobs = []
-for i, (size, p, missing, c, rs) in enumerate(items):
+for i, (pri, size, p, missing, c, rs) in enumerate(items):
     prompt = (TEMPLATE.replace('{missing}', '\n'.join('- ' + m for m in missing))
               .replace('{path}', p).replace('{size}', str(size))
               .replace('{csrc}', c.read_text(errors='replace'))
