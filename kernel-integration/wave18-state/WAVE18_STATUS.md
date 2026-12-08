@@ -204,6 +204,28 @@ The verification tree is being rebuilt with the immutable full clean build
 (`cleanbuild2.sh`) after the archive-deletion experiments left it inconsistent;
 the gate stays paused until that build proves clean. Verified baseline: 139.
 
+## 2026-12-08 03:46 UTC: gate halted, coverage prioritized
+
+The canonical tree built clean and booted at 02:01 UTC (`cleanbuild3 bz=0 mod=0`,
+`INITRAMFS_TESTS_COMPLETE=1`, no panic): 142 archive Rust members with symbols
+(plus 2 module objects), verified baseline 144 at that point. Gate batches then
+exposed a stream of real port defects one class at a time (`ZSTD_*` from a port
+of `zstd_common.c`, `e1000_*` duplicates, `gen7_null_state`, `efi_memmap_*`),
+and fixing them one by one destabilized the shared build tree faster than the
+gate could drain the batch. Two root causes are now understood and documented
+for the next verification pass:
+
+1. kbuild ignores Makefile-only changes for archive membership; forcing it by
+   deleting archives races with parallel `AR`, and per-directory archive
+   targets are not uniformly addressable (`lib.a` vs `built-in.a`).
+2. The series itself removes `obj-$(CONFIG_ZSTD_COMMON) += zstd_common.o`, so a
+   clean tree built from the series alone loses the ZSTD error API; the
+   restoration must be part of the canonical fixup, not an ad-hoc edit.
+
+The gate is therefore paused, the drafts are untouched, and all pool capacity
+is on coverage. Drafts: 7,382 (22.1%). Verified evidence remains the 02:01
+clean build + boot and the earlier 17:10 evidence commit (`ea6eaae`).
+
 Structural parity (2,109 drafts with C source present): 1,246 exact;
 36 export-set mismatches; 838 function-presence gaps (554 with <=2 missing
 functions). Two repair pools (`rep1` iceman, `rep2` subq-savant) are repairing
