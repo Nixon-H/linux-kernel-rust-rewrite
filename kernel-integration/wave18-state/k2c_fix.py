@@ -172,9 +172,13 @@ if dups:
 demoted = sorted(set(demoted) | set(no_rule))
 # apply demotions: replace <stem>_rust.o -> <stem>.o in the owning Makefile
 demoted_files = []
+CORE = ('lib/', 'lib/crypto/', 'mm/', 'kernel/', 'fs/', 'net/', 'block/')
 for rel in demoted:
     p = root / rel
     stem = Path(rel).name[:-len('_rust.rs')]
+    if rel.startswith(CORE) and not (p.parent / (stem + '.c')).is_file():
+        print('KEEP core', rel)
+        continue
     d = p.parent
     mk = None
     while True:
