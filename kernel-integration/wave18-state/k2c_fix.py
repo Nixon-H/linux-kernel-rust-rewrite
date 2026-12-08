@@ -64,6 +64,8 @@ for m in re.finditer(r'Makefile(?:\.build)?:\d+: ([A-Za-z0-9_./-]+_rust\.o)\] Er
     failed_rs.add('/home/ubuntu/kernel2c/' + m.group(1)[:-2] + '.rs')
 for m in re.finditer(r'--> (/home/ubuntu/kernel2c/\S+?_rust\.rs):\d+:\d+\n(?:.*?\n){0,3}?error', log):
     failed_rs.add(m.group(1))
+for m in re.finditer(r'-->\s*(/home/ubuntu/kernel2c/\S+?_rust\.rs):', log):
+    failed_rs.add(m.group(1))
 for rel_abs in sorted(failed_rs - repaired_abs):
     rel = rel_abs.replace('/home/ubuntu/kernel2c/', '')
     if (root / rel).is_file():
