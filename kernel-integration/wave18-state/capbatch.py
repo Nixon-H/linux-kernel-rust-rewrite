@@ -30,7 +30,7 @@ def check(rel):
         return (rel,'ok','')
     errs=[l for l in r.stderr.splitlines() if l.startswith('error')]
     return (rel,'fail',(errs[0] if errs else (r.stderr.splitlines()[-1] if r.stderr.splitlines() else 'unknown'))[:160])
-with cf.ThreadPoolExecutor(max_workers=8) as ex, open(res_path,'a') as f:
+with cf.ThreadPoolExecutor(max_workers=12) as ex, open(res_path,'a') as f:
     for rec in ex.map(check, files):
         f.write('\t'.join(rec)+'\n'); f.flush()
 print('batch done', flush=True)
