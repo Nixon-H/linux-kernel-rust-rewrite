@@ -151,14 +151,23 @@ if syms:
 dups = set(re.findall(r'duplicate symbol: (\w+)', log))
 if dups:
     build = Path(os.environ.get('KBUILD_DIR', '/home/ubuntu/k2c-build'))
+    core = ('lib/', 'lib/crypto/', 'mm/', 'kernel/', 'fs/', 'net/', 'block/')
+    hits = {s: [] for s in dups}
     for obj in build.rglob('*_rust.o'):
         try:
             out = subprocess.run(['nm', '-g', '--defined-only', str(obj)],
                                  capture_output=True, text=True, timeout=20).stdout
         except Exception:
             continue
-        if any(re.search(r'\b[TDRB] ' + re.escape(s) + r'\b', out) for s in dups):
-            demoted.append(str(obj.relative_to(build))[:-2] + '.rs')
+        for s in dups:
+            if re.search(r'\b[TDRB] ' + re.escape(s) + r'\b', out):
+                hits[s].append(str(obj.relative_to(build))[:-2] + '.rs')
+    for s, rels in hits.items():
+        if len(rels) < 2:
+            continue
+        noncore = [r for r in rels if not r.startswith(core)]
+        for r in (noncore or []):
+            demoted.append(r)
 
 demoted = sorted(set(demoted) | set(no_rule))
 # apply demotions: replace <stem>_rust.o -> <stem>.o in the owning Makefile
