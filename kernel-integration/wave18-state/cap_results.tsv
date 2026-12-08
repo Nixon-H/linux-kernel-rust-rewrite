@@ -1,0 +1,211 @@
+rust/helpers/rbtree_rust.rs	ok	
+rust/helpers/jump_label_rust.rs	ok	
+rust/helpers/cpu_rust.rs	ok	
+rust/helpers/refcount_diag_rust.rs	ok	
+rust/helpers/kasprintf_rust.rs	ok	
+rust/helpers/platform_rust.rs	ok	
+rust/helpers/rcuref_rust.rs	fail	error[E0425]: cannot find function `pr_warn` in crate `bindings`
+rust/helpers/once_rust.rs	fail	error[E0425]: cannot find function `kmalloc` in crate `bindings`
+rust/helpers/genradix_rust.rs	fail	error[E0425]: cannot find function `kzalloc` in crate `bindings`
+rust/helpers/poll_rust.rs	ok	
+rust/helpers/dma_rust.rs	fail	error[E0308]: mismatched types
+rust/helpers/drm_gpuvm_rust.rs	ok	
+rust/helpers/cpumask_rust.rs	fail	error[E0308]: mismatched types
+rust/helpers/refcount_rust.rs	ok	
+rust/helpers/rcu_rust.rs	ok	
+rust/helpers/pwm_rust.rs	ok	
+rust/helpers/radix_tree_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::radix_tree_node`, `kernel::bindings::rcu_head`
+rust/helpers/regulator_rust.rs	fail	error[E0600]: cannot apply unary operator `-` to type `kernel::error::Error`
+rust/helpers/device_rust.rs	fail	error[E0308]: mismatched types
+rust/helpers/string_rust.rs	ok	
+rust/helpers/lockref_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+rust/helpers/security_rust.rs	ok	
+rust/helpers/barrier_rust.rs	ok	
+rust/helpers/err_rust.rs	ok	
+rust/helpers/serdev_rust.rs	ok	
+rust/helpers/vmalloc_rust.rs	ok	
+rust/helpers/cpufreq_rust.rs	ok	
+rust/helpers/spinlock_rust.rs	fail	error[E0425]: cannot find function `_raw_spin_trylock_irqsave` in crate `bindings`
+rust/helpers/scatterlist_rust.rs	fail	error[E0308]: mismatched types
+rust/helpers/decompress_diag_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+rust/helpers/irqregs_rust.rs	ok	
+rust/helpers/processor_rust.rs	ok	
+rust/helpers/kunit_rust.rs	ok	
+rust/helpers/slab_rust.rs	fail	error: local ambiguity when calling macro `__realloc_size`: multiple parsing options: built-in NTs item ('item') or 1 other option.
+rust/helpers/sync_rust.rs	ok	
+rust/helpers/parman_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::kzalloc`
+rust/helpers/fwctl_rust.rs	ok	
+rust/helpers/task_rust.rs	ok	
+rust/helpers/completion_rust.rs	fail	error[E0425]: cannot find function `init_waitqueue_head` in crate `bindings`
+rust/helpers/bug_rust.rs	fail	error[E0433]: cannot find `bug` in `kernel`
+rust/helpers/maple_tree_rust.rs	ok	
+rust/helpers/pci_rust.rs	fail	error[E0609]: no field `irq_type` on type `kernel::bindings::pci_dev`
+rust/helpers/page_rust.rs	ok	
+rust/helpers/percpu_counter_rust.rs	fail	error[E0609]: no field `rlock` on type `kernel::bindings::spinlock`
+rust/helpers/build_bug_rust.rs	fail	error[E0308]: mismatched types
+rust/helpers/time_rust.rs	ok	
+rust/helpers/lwq_rust.rs	fail	error[E0425]: cannot find function `lwq_init` in crate `bindings`
+rust/helpers/ratelimit_diag_rust.rs	fail	error[E0425]: cannot find function, tuple struct or tuple variant `WARN_ONCE` in crate `bindings`
+rust/helpers/workqueue_rust.rs	fail	error[E0425]: cannot find function `__init_work` in crate `bindings`
+rust/helpers/uaccess_rust.rs	fail	error[E0308]: mismatched types
+rust/helpers/clk_rust.rs	fail	error[E0308]: mismatched types
+rust/helpers/wait_rust.rs	fail	error[E0425]: cannot find value `current` in crate `bindings`
+rust/helpers/cred_rust.rs	ok	
+rust/helpers/kfifo_rust.rs	fail	error[E0308]: mismatched types
+rust/helpers/binder_rust.rs	fail	error[E0308]: mismatched types
+rust/helpers/property_rust.rs	ok	
+rust/helpers/interrupt_rust.rs	ok	
+rust/helpers/bitops_rust.rs	ok	
+rust/helpers/fs_rust.rs	fail	error[E0609]: no field `f_count` on type `kernel::bindings::file`
+rust/helpers/dma-resv_rust.rs	ok	
+rust/helpers/kref_list_rust.rs	ok	
+rust/helpers/usb_rust.rs	ok	
+rust/helpers/atomic_ext_rust.rs	ok	
+rust/helpers/of_rust.rs	ok	
+rust/helpers/drm_rust.rs	ok	
+rust/helpers/gpu_rust.rs	ok	
+rust/helpers/blk_rust.rs	ok	
+rust/helpers/bucket_locks_rust.rs	ok	
+rust/helpers/io_rust.rs	fail	error[E0425]: cannot find function `__iowrite32_copy` in crate `bindings`
+rust/helpers/objpool_rust.rs	fail	error[E0425]: cannot find function `kzalloc` in crate `bindings`
+rust/helpers/irq_rust.rs	fail	error[E0308]: mismatched types
+rust/helpers/pid_namespace_rust.rs	fail	error[E0609]: no field `count` on type `kernel::bindings::ns_common`
+rust/helpers/seqlock_rust.rs	ok	
+rust/helpers/signal_rust.rs	ok	
+rust/helpers/errseq_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+rust/helpers/srcu_rust.rs	fail	error[E0425]: cannot find function `__init_srcu_struct` in crate `bindings`
+rust/helpers/mutex_rust.rs	fail	error[E0425]: cannot find function `lockdep_assert_held` in crate `bindings`
+rust/helpers/bitmap_rust.rs	fail	error[E0308]: arguments to this function are incorrect
+rust/helpers/auxiliary_rust.rs	ok	
+rust/helpers/list_rust.rs	ok	
+rust/helpers/mm_rust.rs	fail	error[E0308]: mismatched types
+rust/helpers/net/genetlink_rust.rs	ok	
+block/blk-ia-ranges_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+block/blk-cgroup-rwstat_rust.rs	fail	error[E0425]: cannot find function `percpu_counter_sum_positive` in crate `bindings`
+block/blk-crypto-sysfs_rust.rs	fail	error[E0425]: cannot find value `BLK_ENCRYPTION_MODE_MAX` in crate `bindings`
+block/blk-pm_rust.rs	fail	error[E0425]: cannot find function `pm_runtime_use_autosuspend` in crate `bindings`
+block/holder_rust.rs	fail	error[E0425]: cannot find function `__kmalloc` in crate `bindings`
+block/blk-ioprio_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+block/blk-cgroup-fc-appid_rust.rs	fail	error[E0425]: cannot find value `FC_APPID_LEN` in crate `bindings`
+block/bsg_rust.rs	fail	error[E0425]: cannot find type `sg_io_v4` in this scope
+block/ioprio_rust.rs	fail	error[E0425]: cannot find value `PIDTYPE_PGID` in crate `bindings`
+block/blk-mq-cpumap_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::cpumask_next`
+block/bio-integrity-fs_rust.rs	fail	error[E0425]: cannot find value `GFP_NOFS` in this scope
+block/blk-lib_rust.rs	fail	error[E0425]: cannot find value `REQ_OP_DISCARD` in crate `bindings`
+block/bio-integrity-auto_rust.rs	fail	error[E0425]: cannot find value `GFP_NOIO` in crate `bindings`
+block/blk-stat_rust.rs	fail	error[E0425]: cannot find type `rcu_head` in this scope
+block/blk-mq-sysfs_rust.rs	fail	error[E0425]: cannot find type `blk_mq_ctxs` in this scope
+block/blk-timeout_rust.rs	fail	error[E0425]: cannot find value `BLK_MAX_TIMEOUT` in crate `bindings`
+block/partitions/sun_rust.rs	ok	
+block/partitions/sgi_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::parsed_partitions`, `kernel::bindings::Sector`
+block/partitions/ultrix_rust.rs	fail	error[E0425]: cannot find type `parsed_partitions` in crate `bindings`
+block/partitions/atari_rust.rs	ok	
+block/partitions/amiga_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+block/partitions/osf_rust.rs	fail	error[E0425]: cannot find type `parsed_partitions` in crate `bindings`
+block/partitions/mac_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+block/partitions/sysv68_rust.rs	fail	error[E0425]: cannot find type `parsed_partitions` in crate `bindings`
+block/partitions/aix_rust.rs	fail	error[E0425]: cannot find type `parsed_partitions` in this scope
+block/partitions/of_rust.rs	fail	error[E0425]: cannot find type `parsed_partitions` in this scope
+block/partitions/karma_rust.rs	ok	
+certs/blacklist_hashes_rust.rs	fail	error: couldn't find file `/home/ubuntu/kernel2/certs/blacklist_hash_list`
+certs/extract-cert_rust.rs	fail	error[E0433]: cannot find module or crate `std` in this scope
+drivers/block/n64cart_rust.rs	fail	error[E0277]: `*mut kernel::bindings::module` cannot be shared between threads safely
+drivers/block/rnbd/rnbd-srv-sysfs_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/block/drbd/drbd_buildtag_rust.rs	ok	
+drivers/block/drbd/drbd_interval_rust.rs	ok	
+drivers/block/drbd/drbd_strings_rust.rs	ok	
+drivers/block/zram/backend_lzo_rust.rs	ok	
+drivers/block/zram/backend_zstd_rust.rs	fail	error[E0425]: cannot find value `GFP_NOIO` in this scope
+drivers/block/zram/backend_lz4hc_rust.rs	fail	error[E0425]: cannot find function `rust_helper_kzalloc` in crate `kernel::bindings`
+drivers/block/zram/backend_842_rust.rs	fail	error[E0425]: cannot find type `zcomp_params` in this scope
+drivers/block/zram/backend_lz4_rust.rs	fail	error[E0425]: cannot find type `LZ4_streamDecode_t` in crate `bindings`
+drivers/block/zram/backend_lzorle_rust.rs	fail	error[E0425]: cannot find type `zcomp_params` in crate `bindings`
+drivers/block/zram/backend_deflate_rust.rs	fail	error[E0425]: cannot find type `z_stream_s` in this scope
+drivers/block/zram/zcomp_rust.rs	fail	error[E0425]: cannot find function `smp_processor_id` in crate `kernel`
+drivers/block/aoe/aoechr_rust.rs	fail	error[E0425]: cannot find function `kmalloc` in crate `bindings`
+drivers/block/aoe/aoemain_rust.rs	ok	
+drivers/block/aoe/aoenet_rust.rs	fail	error[E0433]: cannot find `module_param_string` in `kernel`
+drivers/block/null_blk/trace_rust.rs	ok	
+drivers/powercap/dtpm_devfreq_rust.rs	fail	error[E0425]: cannot find type `dtpm` in this scope
+drivers/uio/uio_sercos3_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/uio/uio_netx_rust.rs	fail	error[E0425]: cannot find type `uio_info` in this scope
+drivers/uio/uio_mf624_rust.rs	fail	error[E0425]: cannot find value `PAGE_MASK` in crate `bindings`
+drivers/uio/uio_aec_rust.rs	fail	error[E0425]: cannot find type `uio_info` in crate `bindings`
+drivers/uio/uio_cif_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/uio/uio_pdrv_genirq_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/uio/uio_pci_generic_rust.rs	fail	error: unexpected end of macro invocation
+drivers/uio/uio_dfl_rust.rs	fail	error: no rules expected `dfl`
+drivers/uio/uio_pci_generic_sva_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/mfd/loongson-se_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock_irq` in crate `bindings`
+drivers/mfd/lm3533-ctrlbank_rust.rs	fail	error[E0599]: the method `as_ref` exists for reference `&kernel::bindings::device`, but its trait bounds were not satisfied
+drivers/mfd/mt6397-irq_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/mfd/viperboard_rust.rs	fail	error[E0425]: cannot find function `rust_helper_kzalloc` in this scope
+drivers/mfd/abx500-core_rust.rs	fail	error[E0600]: cannot apply unary operator `-` to type `kernel::error::Error`
+drivers/mfd/rohm-bd9576_rust.rs	fail	error[E0425]: cannot find value `BD9576_INT_THERM` in this scope
+drivers/mfd/atmel-hlcdc_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/mfd/sky81452_rust.rs	fail	error[E0425]: cannot find type `regulator_init_data` in crate `bindings`
+drivers/mfd/lp3943_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/tps65912-i2c_rust.rs	fail	error[E0425]: cannot find function `devm_kzalloc` in crate `bindings`
+drivers/mfd/altera-sysmgr_rust.rs	fail	error[E0425]: cannot find type `arm_smccc_res` in this scope
+drivers/mfd/atc260x-i2c_rust.rs	fail	error[E0433]: cannot find `module_of_table` in `kernel`
+drivers/mfd/axp20x-i2c_rust.rs	fail	error[E0425]: cannot find function `devm_kzalloc` in crate `bindings`
+drivers/mfd/max8925-i2c_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/mfd/sun4i-gpadc_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/mfd/hi6421-pmic-core_rust.rs	fail	error[E0277]: `*const u8` cannot be shared between threads safely
+drivers/mfd/stm32-lptimer_rust.rs	fail	error[E0425]: cannot find function `regmap_update_bits` in this scope
+drivers/mfd/at91-usart_rust.rs	fail	error[E0463]: can't find crate for `alloc`
+drivers/mfd/max7360_rust.rs	fail	error[E0425]: cannot find value `MAX7360_REG_KEYFIFO` in crate `bindings`
+drivers/mfd/si476x-prop_rust.rs	fail	error[E0433]: cannot find `BUG_ON` in `kernel`
+drivers/mfd/intel_soc_pmic_chtdc_ti_rust.rs	fail	error[E0425]: cannot find type `intel_soc_pmic` in this scope
+drivers/mfd/rk8xx-spi_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/arizona-i2c_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/mfd/da9052-irq_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::IRQ_HANDLED`
+drivers/mfd/88pm886_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/lpc_sch_rust.rs	fail	error[E0063]: missing field `override_only` in initializer of `kernel::bindings::pci_device_id`
+drivers/mfd/madera-spi_rust.rs	fail	error[E0425]: cannot find type `madera` in crate `bindings`
+drivers/mfd/tps65912-core_rust.rs	fail	error[E0277]: `*const u8` cannot be shared between threads safely
+drivers/mfd/cs5535-mfd_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/mfd/max77541_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/mfd/lp87565_rust.rs	fail	error[E0425]: cannot find value `GPIOD_OUT_LOW` in this scope
+drivers/mfd/lp8788-irq_rust.rs	fail	error[E0425]: cannot find type `lp8788` in crate `bindings`
+drivers/mfd/act8945a_rust.rs	fail	error: no rules expected `i2c`
+drivers/mfd/rsmu_core_rust.rs	fail	error[E0425]: cannot find function `dev_printk` in crate `bindings`
+drivers/mfd/rsmu_spi_rust.rs	fail	error[E0425]: cannot find function `devm_kzalloc` in crate `bindings`
+drivers/mfd/wm831x-i2c_rust.rs	fail	error[E0308]: mismatched types
+drivers/mfd/simple-mfd-i2c_rust.rs	fail	error[E0609]: no field `name` on type `kernel::bindings::mfd_cell`
+drivers/mfd/bq257xx_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/tps65090_rust.rs	fail	error[E0609]: no field `name` on type `mfd_cell`
+drivers/mfd/wm8350-i2c_rust.rs	fail	error[E0425]: cannot find function `dev_get_platdata` in crate `bindings`
+drivers/mfd/hi655x-pmic_rust.rs	fail	error[E0425]: cannot find value `GPIOD_IN` in this scope
+drivers/mfd/tps65086_rust.rs	fail	error[E0425]: cannot find function `devm_kzalloc` in crate `bindings`
+drivers/mfd/as3711_rust.rs	fail	error[E0609]: no field `platform_data` on type `kernel::bindings::mfd_cell`
+drivers/mfd/exynos-lpass_rust.rs	fail	error[E0308]: mismatched types
+drivers/mfd/da9052-spi_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/mfd/tps65911-comparator_rust.rs	fail	error[E0425]: cannot find type `tps65910` in crate `bindings`
+drivers/mfd/fsl-imx25-tsadc_rust.rs	fail	error[E0277]: `*const u8` cannot be shared between threads safely
+drivers/mfd/da9052-i2c_rust.rs	fail	error[E0425]: cannot find value `DA9052_STATUS_A_REG` in crate `bindings`
+drivers/mfd/atmel-flexcom_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/madera-i2c_rust.rs	fail	error[E0308]: mismatched types
+drivers/mfd/altera-a10sr_rust.rs	fail	error[E0277]: `*const u8` cannot be shared between threads safely
+drivers/mfd/tps65912-spi_rust.rs	fail	error: no rules expected `of`
+drivers/mfd/sec-i2c_rust.rs	fail	error[E0408]: variable `S2MPA01_REG_INT2M` is not bound in all patterns
+drivers/mfd/rdc321x-southbridge_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/rt5120_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/rt4831_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/tps6594-i2c_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/tps6594-spi_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+drivers/mfd/axp20x-rsb_rust.rs	fail	error[E0425]: cannot find function `devm_kzalloc` in crate `bindings`
+drivers/mfd/ene-kb3930_rust.rs	fail	error[E0277]: `*const u8` cannot be shared between threads safely
+drivers/mfd/lp873x_rust.rs	fail	error[E0609]: no field `name` on type `kernel::bindings::mfd_cell`
+drivers/mfd/gateworks-gsc_rust.rs	fail	error: cannot use a comma after the base struct
+drivers/mfd/intel_soc_pmic_mrfld_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/sun6i-prcm_rust.rs	fail	error[E0425]: cannot find function `of_match_node` in crate `bindings`
+drivers/mfd/wm8994-irq_rust.rs	fail	error[E0425]: cannot find value `WM8994_TEMP_SHUT_EINT` in this scope
+drivers/mfd/khadas-mcu_rust.rs	fail	error[E0425]: cannot find function `devm_kzalloc` in this scope
+drivers/mfd/wm831x-auxadc_rust.rs	fail	error[E0425]: cannot find type `wm831x_auxadc` in this scope
+drivers/mfd/rt5033_rust.rs	fail	error[E0425]: cannot find function `devm_kzalloc` in crate `bindings`
+drivers/mfd/cs42l43-sdw_rust.rs	fail	error: unexpected end of macro invocation
+drivers/mfd/vx855_rust.rs	fail	error[E0425]: cannot find function `dev_printk` in crate `bindings`
+drivers/mfd/max8998-irq_rust.rs	fail	error[E0308]: mismatched types
+drivers/mfd/lp8788_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/mfd/tps6105x_rust.rs	fail	error[E0277]: `*const u8` cannot be shared between threads safely
