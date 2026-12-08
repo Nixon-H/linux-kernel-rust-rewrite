@@ -7,7 +7,7 @@ while true; do
   n=$(python3 -I -c "import json;print(len(json.load(open('$D/manifest.json'))))" 2>/dev/null || echo 0)
   [ "$n" -eq 0 ] && { echo "$(date -Is) semantic queue empty" >> "$D/run.log"; break; }
   rm -rf "$D/out"
-  SWARM_OUTROOT="$D/out" python3 -I "$W/swarm.py" "$D/manifest.json" 6 >> "$D/swarm.log" 2>&1
+  SWARM_OUTROOT="$D/out" python3 -I "$W/swarm.py" "$D/manifest.json" 10 >> "$D/swarm.log" 2>&1
   OUT=$(ls -d "$D/out"/*/ 2>/dev/null | head -1)
   [ -n "$OUT" ] && python3 -I "$W/sem_apply.py" "$OUT" >> "$D/run.log" 2>&1
   sleep 15
