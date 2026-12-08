@@ -49,9 +49,9 @@ while true; do
     continue
   fi
   KBUILD_DIR=$B python3 -I "$W/count_all.py" >> "$W/clean_gate.log" 2>&1
-  rm -f "$W/k2v_boot.log" "$W/k2v-qemu.log"
+  rm -f "$W/k2v-boot.log" "$W/k2v-qemu.log"
   IMG="$B/arch/x86/boot/bzImage" LOGBASE="$W/k2v" bash "$W/k2v_boot.sh" >> "$W/clean_gate.log" 2>&1
-  comp=$(grep -o 'COMPLETE=[0-9]*' "$W/k2v_boot.log" 2>/dev/null | cut -d= -f2)
+  comp=$(grep -o 'COMPLETE=[0-9]*' "$W/k2v-boot.log" 2>/dev/null | cut -d= -f2)
   if [ "${comp:-0}" -ge 1 ]; then
     KBUILD_DIR=$B python3 -I "$W/gate_record.py" "$W/gate_next_list.txt" >> "$W/clean_gate.log" 2>&1
   else
