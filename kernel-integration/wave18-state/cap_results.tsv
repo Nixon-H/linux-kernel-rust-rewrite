@@ -8314,3 +8314,372 @@ drivers/gpu/drm/amd/display/dc/gpio/dcn21/hw_factory_dcn21_rust.rs	ok
 drivers/net/wireless/ti/wl1251/io_rust.rs	ok	
 net/mptcp/mib_rust.rs	ok	
 drivers/video/fbdev/aty/mach64_cursor_rust.rs	ok	
+fs/romfs/storage_rust.rs	ok	
+drivers/media/platform/amphion/vpu_imx8q_rust.rs	ok	
+drivers/gpu/drm/nouveau/nvif/vmm_rust.rs	ok	
+net/6lowpan/ndisc_rust.rs	ok	
+drivers/gpu/drm/nouveau/nvkm/subdev/bios/dp_rust.rs	ok	
+rust/helpers/rcuref_rust.rs	fail	error[E0425]: cannot find function `pr_warn` in crate `bindings`
+rust/helpers/once_rust.rs	fail	error[E0425]: cannot find function `__init_work` in crate `bindings`
+rust/helpers/genradix_rust.rs	fail	error[E0425]: cannot find function `cmpxchg_release` in crate `bindings`
+rust/helpers/radix_tree_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::radix_tree_node`, `kernel::bindings::rcu_head`
+rust/helpers/spinlock_rust.rs	fail	error[E0425]: cannot find function `_raw_spin_trylock_irqsave` in crate `bindings`
+rust/helpers/completion_rust.rs	fail	error[E0425]: cannot find function `init_waitqueue_head` in crate `bindings`
+rust/helpers/lwq_rust.rs	fail	error[E0425]: cannot find function `lwq_init` in crate `bindings`
+rust/helpers/ratelimit_diag_rust.rs	fail	error: null characters in C string literals are not supported
+rust/helpers/workqueue_rust.rs	fail	error[E0425]: cannot find value `WORK_STRUCT_NO_POOL` in crate `bindings`
+rust/helpers/uaccess_rust.rs	fail	error[E0308]: mismatched types
+rust/helpers/wait_rust.rs	fail	error[E0425]: cannot find value `current` in crate `bindings`
+rust/helpers/xarray_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+rust/helpers/io_rust.rs	fail	error[E0425]: cannot find function `__iowrite32_copy` in crate `bindings`
+rust/helpers/objpool_rust.rs	fail	error[E0425]: cannot find function `kmalloc_node` in crate `bindings`
+rust/helpers/srcu_rust.rs	fail	error[E0425]: cannot find function `__init_srcu_struct` in crate `bindings`
+rust/helpers/mutex_rust.rs	fail	error[E0425]: cannot find function `lockdep_assert_held` in crate `bindings`
+block/blk-ia-ranges_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+block/blk-mq-dma_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+block/blk-cgroup-rwstat_rust.rs	fail	error[E0425]: cannot find function `percpu_counter_sum_positive` in crate `bindings`
+block/early-lookup_rust.rs	fail	error[E0609]: no field `bd_partno` on type `kernel::bindings::block_device`
+block/blk-crypto-sysfs_rust.rs	fail	error[E0425]: cannot find value `BLK_ENCRYPTION_MODE_MAX` in crate `bindings`
+block/blk-integrity_rust.rs	fail	error[E0425]: cannot find value `FS_IOC_GETLBMD_CAP` in this scope
+block/blk-pm_rust.rs	fail	error[E0425]: cannot find function `pm_runtime_use_autosuspend` in crate `bindings`
+block/holder_rust.rs	fail	error[E0425]: cannot find function `__kmalloc` in crate `bindings`
+block/blk-ioc_rust.rs	fail	error[E0433]: cannot find `BUG_ON` in `kernel`
+block/blk-cgroup-fc-appid_rust.rs	fail	error[E0425]: cannot find value `FC_APPID_LEN` in crate `bindings`
+block/ioprio_rust.rs	fail	error[E0425]: cannot find value `PIDTYPE_PGID` in crate `bindings`
+block/blk-mq-cpumap_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::cpumask_next`
+block/blk-lib_rust.rs	fail	error[E0425]: cannot find value `REQ_OP_DISCARD` in crate `bindings`
+block/bio-integrity-auto_rust.rs	fail	error[E0425]: cannot find value `GFP_NOIO` in crate `bindings`
+block/blk-rq-qos_rust.rs	fail	error[E0433]: cannot find `type_local` in `kernel`
+block/bsg-lib_rust.rs	fail	error: expected one of `(`, `::`, `=`, `[`, `]`, or `{`, found `!`
+block/disk-events_rust.rs	fail	error[E0425]: cannot find function `msecs_to_jiffies` in this scope
+block/blk-timeout_rust.rs	fail	error[E0425]: cannot find value `BLK_MAX_TIMEOUT` in crate `bindings`
+block/partitions/sgi_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::parsed_partitions`, `kernel::bindings::Sector`
+block/partitions/ultrix_rust.rs	fail	error[E0425]: cannot find type `parsed_partitions` in crate `bindings`
+block/partitions/osf_rust.rs	fail	error[E0425]: cannot find type `parsed_partitions` in crate `bindings`
+block/partitions/acorn_rust.rs	fail	error[E0425]: cannot find type `parsed_partitions` in this scope
+block/partitions/sysv68_rust.rs	fail	error[E0425]: cannot find type `parsed_partitions` in crate `bindings`
+block/partitions/ibm_rust.rs	fail	error: expected identifier, found keyword `type`
+block/partitions/cmdline_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+certs/blacklist_rust.rs	fail	error: expected one of `:` or `|`, found `)`
+certs/system_keyring_rust.rs	fail	error[E0425]: cannot find type `pkcs7_message` in this scope
+drivers/block/brd_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/block/z2ram_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/block/ps3disk_rust.rs	fail	error[E0408]: variable `REQ_OP_WRITE` is not bound in all patterns
+drivers/block/drbd/drbd_proc_rust.rs	ok	
+drivers/block/zram/backend_lz4hc_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/block/zram/backend_lz4_rust.rs	fail	error[E0425]: cannot find type `LZ4_streamDecode_t` in crate `bindings`
+drivers/block/zram/backend_lzorle_rust.rs	fail	error[E0425]: cannot find type `zcomp_params` in crate `bindings`
+drivers/block/zram/zcomp_rust.rs	fail	error[E0425]: cannot find function `smp_processor_id` in crate `kernel`
+drivers/block/aoe/aoechr_rust.rs	fail	error[E0425]: cannot find function `__skb_queue_head_init` in crate `bindings`
+drivers/block/aoe/aoedev_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+drivers/block/aoe/aoenet_rust.rs	fail	error[E0433]: cannot find `module_param_string` in `kernel`
+drivers/block/aoe/aoeblk_rust.rs	fail	error: cannot find macro `module_param` in this scope
+drivers/powercap/idle_inject_rust.rs	fail	error[E0425]: cannot find type `smp_hotplug_thread` in this scope
+drivers/uio/uio_sercos3_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/uio/uio_mf624_rust.rs	fail	error[E0425]: cannot find value `PAGE_MASK` in crate `bindings`
+drivers/uio/uio_aec_rust.rs	fail	error[E0425]: cannot find type `uio_info` in crate `bindings`
+drivers/uio/uio_fsl_elbc_gpcm_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/uio/uio_pci_generic_rust.rs	fail	error: unexpected end of macro invocation
+drivers/uio/uio_dmem_genirq_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/uio/uio_dfl_rust.rs	fail	error: no rules expected `dfl`
+drivers/mfd/loongson-se_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock_irq` in crate `bindings`
+drivers/mfd/mt6397-irq_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/mfd/upboard-fpga_rust.rs	fail	error[E0425]: cannot find type `platform_resource` in this scope
+drivers/mfd/retu-mfd_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/mfd/max77693_rust.rs	fail	error[E0425]: cannot find function `dev_err` in crate `bindings`
+drivers/mfd/as3722_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/mfd/sky81452_rust.rs	fail	error[E0425]: cannot find type `regulator_init_data` in crate `bindings`
+drivers/mfd/tps65912-i2c_rust.rs	fail	error[E0425]: cannot find function `i2c_set_clientdata` in crate `bindings`
+drivers/mfd/adp5520_rust.rs	fail	error[E0425]: cannot find value `IRQ_HANDLED` in this scope
+drivers/mfd/atc260x-i2c_rust.rs	fail	error[E0433]: cannot find `module_of_table` in `kernel`
+drivers/mfd/axp20x-i2c_rust.rs	fail	error[E0425]: cannot find function `devm_regmap_init_i2c` in crate `bindings`
+drivers/mfd/mt6370_rust.rs	fail	error[E0433]: cannot find module or crate `bindings` in this scope
+drivers/mfd/janz-cmodio_rust.rs	fail	error[E0425]: cannot find function `mfd_add_devices` in crate `bindings`
+drivers/mfd/max14577_rust.rs	ok	
+drivers/mfd/cs40l50-core_rust.rs	fail	error: expected one of `(`, `::`, `=`, `[`, `]`, or `{`, found `!`
+drivers/mfd/lm3533-core_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/mfd/at91-usart_rust.rs	fail	error[E0463]: can't find crate for `alloc`
+drivers/mfd/max8998_rust.rs	fail	error: mismatched closing delimiter: `}`
+drivers/mfd/max7360_rust.rs	fail	error[E0425]: cannot find value `MAX7360_REG_KEYFIFO` in crate `bindings`
+drivers/mfd/si476x-prop_rust.rs	fail	error[E0433]: cannot find `BUG_ON` in `kernel`
+drivers/mfd/intel_soc_pmic_crc_rust.rs	fail	error[E0425]: cannot find value `PWM_POLARITY_NORMAL` in crate `bindings`
+drivers/mfd/arizona-i2c_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/mfd/wm97xx-core_rust.rs	fail	error[E0425]: cannot find type `ac97_codec_device` in crate `bindings`
+drivers/mfd/max8907_rust.rs	fail	error[E0408]: variable `MAX8907_REG_ON_OFF_STAT` is not bound in all patterns
+drivers/mfd/wm8350-core_rust.rs	fail	error: `...` is not supported for non-extern functions
+drivers/mfd/da9052-irq_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::IRQ_HANDLED`
+drivers/mfd/wcd934x_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/da903x_rust.rs	fail	error[E0425]: cannot find value `IRQ_HANDLED` in this scope
+drivers/mfd/88pm886_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/omap-usb-tll_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/mfd/madera-spi_rust.rs	fail	error[E0425]: cannot find type `madera` in crate `bindings`
+drivers/mfd/motorola-cpcap_rust.rs	fail	error[E0308]: mismatched types
+drivers/mfd/ipaq-micro_rust.rs	fail	error[E0425]: cannot find type `rust_helper_list_head` in this scope
+drivers/mfd/da9150-core_rust.rs	fail	error[E0425]: cannot find type `size_t` in this scope
+drivers/mfd/lp8788-irq_rust.rs	fail	error[E0425]: cannot find type `lp8788` in crate `bindings`
+drivers/mfd/ocelot-spi_rust.rs	fail	error: no rules expected `spi`
+drivers/mfd/act8945a_rust.rs	fail	error: no rules expected `i2c`
+drivers/mfd/rsmu_core_rust.rs	fail	error[E0425]: cannot find function `dev_printk` in crate `bindings`
+drivers/mfd/rsmu_spi_rust.rs	fail	error[E0425]: cannot find function `devm_regmap_init` in crate `bindings`
+drivers/mfd/rn5t618_rust.rs	fail	error[E0425]: cannot find value `RN5T618_ILIMDATAH` in this scope
+drivers/mfd/lochnagar-i2c_rust.rs	fail	error[E0425]: cannot find value `LOCHNAGAR_SOFTWARE_RESET` in this scope
+drivers/mfd/atmel-smc_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_void`, `kernel::bindings::dev_err_ptr`, `kernel::bindings::of_match_node`, `ke
+drivers/mfd/bq257xx_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/wm8350-i2c_rust.rs	fail	error[E0425]: cannot find function `dev_get_platdata` in crate `bindings`
+drivers/mfd/tps65086_rust.rs	fail	error[E0425]: cannot find function `devm_regmap_init_i2c` in crate `bindings`
+drivers/mfd/atc260x-core_rust.rs	fail	error[E0425]: cannot find value `ATC2603C` in crate `kernel::bindings`
+drivers/mfd/tps65911-comparator_rust.rs	fail	error[E0425]: cannot find type `tps65910` in crate `bindings`
+drivers/mfd/ucb1x00-ts_rust.rs	fail	error: expected one of `!` or `::`, found `(`
+drivers/mfd/da9055-core_rust.rs	fail	error[E0277]: `*const u8` cannot be shared between threads safely
+drivers/mfd/pf1550_rust.rs	fail	error: expected identifier, found keyword `type`
+drivers/mfd/rc5t583_rust.rs	fail	error[E0609]: no field `name` on type `kernel::bindings::mfd_cell`
+drivers/mfd/da9052-i2c_rust.rs	fail	error[E0425]: cannot find value `DA9052_STATUS_A_REG` in crate `bindings`
+drivers/mfd/rc5t583-irq_rust.rs	fail	error[E0428]: the name `rc5t583_irq` is defined multiple times
+drivers/mfd/sec-common_rust.rs	fail	error[E0425]: cannot find function `regmap_update_bits` in crate `bindings`
+drivers/mfd/tps65912-spi_rust.rs	fail	error: no rules expected `of`
+drivers/mfd/rdc321x-southbridge_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/rt5120_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/axp20x-rsb_rust.rs	fail	error[E0425]: cannot find function `dev_printk` in crate `bindings`
+drivers/mfd/cgbc-core_rust.rs	fail	error[E0425]: cannot find type `dmi_system_id` in crate `bindings`
+drivers/mfd/gateworks-gsc_rust.rs	fail	error: cannot use a comma after the base struct
+drivers/mfd/sun6i-prcm_rust.rs	fail	error[E0425]: cannot find function `of_match_node` in crate `bindings`
+drivers/mfd/max8997-irq_rust.rs	fail	error[E0308]: mismatched types
+drivers/mfd/rsmu_i2c_rust.rs	fail	error: cannot use a comma after the base struct
+drivers/mfd/rt5033_rust.rs	fail	error[E0425]: cannot find function `i2c_set_clientdata` in crate `bindings`
+drivers/mfd/twl6030-irq_rust.rs	fail	error: cannot find macro `atomic_read` in this scope
+drivers/mfd/tps65910_rust.rs	fail	error[E0425]: cannot find value `TPS65910_INT_STS` in crate `kernel::bindings`
+drivers/mfd/rz-mtu3_rust.rs	fail	error[E0277]: `*const c_void` cannot be shared between threads safely
+drivers/mfd/aat2870-core_rust.rs	fail	error: unknown format trait `lx`
+drivers/mfd/vx855_rust.rs	fail	error[E0425]: cannot find function `dev_printk` in crate `bindings`
+drivers/mfd/stm32-timers_rust.rs	fail	error[E0425]: cannot find type `dma_tx_state` in crate `bindings`
+drivers/mfd/sprd-sc27xx-spi_rust.rs	fail	error: argument never used
+drivers/mfd/cros_ec_dev_rust.rs	fail	error[E0425]: cannot find value `EC_FEATURE_FINGERPRINT` in crate `kernel::bindings`
+drivers/mfd/ssbi_rust.rs	fail	error[E0425]: cannot find function `rust_helper_readl` in this scope
+drivers/mfd/intel_soc_pmic_chtwc_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::dmi_first_match`, `kernel::bindings::dmi_system_id`, `kernel::bindings::i2c_get_clientdata`, `kernel::bindin
+drivers/mfd/cs40l50-i2c_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/ab8500-sysctrl_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::power_supply`
+drivers/mfd/arizona-irq_rust.rs	fail	error: expected item after doc comment
+drivers/mfd/mcp-core_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/intel-m10-bmc-pmci_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/da9055-i2c_rust.rs	fail	error[E0425]: cannot find function `devm_regmap_init_i2c` in crate `kernel::bindings`
+drivers/mfd/ntxec_rust.rs	fail	error[E0609]: no field `name` on type `mfd_cell`
+drivers/mfd/tps65217_rust.rs	fail	error[E0449]: visibility qualifiers are not permitted here
+drivers/mfd/intel-lpss-acpi_rust.rs	fail	error[E0404]: expected trait, found struct `Sync`
+drivers/mfd/cs42l43-i2c_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/tps65218_rust.rs	fail	error[E0425]: cannot find function `dev_printk` in crate `bindings`
+drivers/mfd/wm831x-spi_rust.rs	fail	error[E0425]: cannot find function `devm_regmap_init_spi` in crate `bindings`
+drivers/mfd/88pm860x-i2c_rust.rs	fail	error[E0425]: cannot find function `regmap_update_bits` in crate `bindings`
+drivers/mfd/macsmc_rust.rs	fail	error[E0425]: cannot find function `rust_helper_reinit_completion` in crate `bindings`
+drivers/mfd/arizona-spi_rust.rs	fail	error[E0609]: no field `acpi_dev` on type `kernel::bindings::device`
+drivers/mfd/hi6421-spmi-pmic_rust.rs	fail	error[E0425]: cannot find function `devm_regmap_init_spmi_ext` in crate `bindings`
+drivers/mfd/max8997_rust.rs	fail	error[E0425]: cannot find type `c_int` in this scope
+drivers/mfd/qcom-spmi-pmic_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::spmi_driver`
+drivers/mfd/syscon_rust.rs	fail	error[E0425]: cannot find function `of_find_property` in crate `bindings`
+drivers/mfd/mcp-sa11x0_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/mfd/vexpress-sysreg_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/mfd/cs40l50-spi_rust.rs	fail	error[E0425]: cannot find function `spi_register_driver` in crate `bindings`
+drivers/mfd/tc3589x_rust.rs	fail	error: expected `mut` or `const` keyword in raw pointer type
+drivers/mfd/bd9571mwv_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/mfd/max77843_rust.rs	fail	error: expected identifier, found keyword `type`
+drivers/mfd/rk8xx-i2c_rust.rs	fail	error[E0425]: cannot find value `RK816_GASCNT_REG0` in this scope
+drivers/mfd/mxs-lradc_rust.rs	fail	error[E0425]: cannot find function `of_property_read_u32` in crate `bindings`
+drivers/mfd/ocelot-core_rust.rs	fail	error[E0308]: mismatched types
+drivers/mfd/qnap-mcu_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/mfd/tqmx86_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+drivers/mfd/intel_pmc_bxt_rust.rs	ok	
+drivers/mfd/mt6397-core_rust.rs	fail	error[E0425]: cannot find value `MT6323_IRQ_STATUS_RTC` in this scope
+drivers/mfd/mfd-core_rust.rs	fail	error: unknown start of token: \
+drivers/mfd/ioc3_rust.rs	fail	error: array indexing not supported in offset_of
+drivers/mfd/nct6694_rust.rs	fail	error: this trait cannot be derived for unions
+drivers/mfd/ti_am335x_tscadc_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/mfd/88pm80x_rust.rs	fail	error[E0425]: cannot find function `devm_regmap_init_i2c` in crate `bindings`
+drivers/rtc/rtc-wm8350_rust.rs	fail	error[E0432]: unresolved import `kernel::this_module`
+drivers/rtc/rtc-pcf2123_rust.rs	fail	error[E0425]: cannot find function `spin_lock_irq` in crate `bindings`
+drivers/rtc/rtc-starfire_rust.rs	fail	error[E0425]: cannot find function `platform_set_drvdata` in crate `bindings`
+drivers/rtc/rtc-max8997_rust.rs	fail	error[E0308]: mismatched types
+drivers/rtc/rtc-spear_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock_irqsave` in crate `bindings`
+drivers/rtc/rtc-ma35d1_rust.rs	fail	error[E0425]: cannot find value `irqreturn_IRQ_HANDLED` in crate `bindings`
+drivers/rtc/rtc-msc313_rust.rs	fail	error[E0433]: cannot find module or crate `bindings` in this scope
+drivers/rtc/rtc-88pm860x_rust.rs	fail	error[E0425]: cannot find value `IRQ_HANDLED` in this scope
+drivers/rtc/rtc-lpc32xx_rust.rs	fail	error[E0605]: non-primitive cast: `i32` as `kernel::bindings::irqreturn`
+drivers/rtc/rtc-ds1343_rust.rs	fail	error: expected identifier, found `...`
+drivers/rtc/rtc-ps3_rust.rs	fail	error[E0425]: cannot find function `platform_set_drvdata` in crate `bindings`
+drivers/rtc/rtc-fsl-ftm-alarm_rust.rs	fail	error[E0425]: cannot find value `FTM_SC_CLK_MASK_SHIFT` in this scope
+drivers/rtc/rtc-mpfs_rust.rs	fail	error[E0425]: cannot find function `devm_request_irq` in crate `bindings`
+drivers/rtc/rtc-tps6586x_rust.rs	fail	error[E0425]: cannot find value `IRQ_HANDLED` in this scope
+drivers/rtc/class_rust.rs	fail	error[E0308]: mismatched types
+drivers/rtc/dev_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/rtc/rtc-pcf8583_rust.rs	fail	error[E0425]: cannot find function `i2c_master_send` in crate `bindings`
+drivers/rtc/rtc-m48t35_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock_irq` in crate `bindings`
+drivers/rtc/rtc-mcp795_rust.rs	fail	error[E0433]: cannot find `module_spi_driver` in `kernel`
+drivers/rtc/rtc-88pm80x_rust.rs	fail	error[E0425]: cannot find function `regmap_update_bits` in crate `bindings`
+drivers/rtc/rtc-sd2405al_rust.rs	fail	error[E0425]: cannot find function `regmap_update_bits` in crate `bindings`
+drivers/rtc/rtc-palmas_rust.rs	fail	error: missing `fn` or `struct` for function or struct definition
+drivers/rtc/rtc-imx-sc_rust.rs	fail	error[E0425]: cannot find type `arm_smccc_res` in crate `bindings`
+drivers/rtc/rtc-ds1511_rust.rs	fail	error: this file contains an unclosed delimiter
+drivers/rtc/rtc-rtd119x_rust.rs	fail	error: expected `mut` or `const` keyword in raw pointer type
+drivers/rtc/rtc-stk17ta8_rust.rs	fail	error: malformed loop label
+drivers/rtc/rtc-lpc24xx_rust.rs	fail	error[E0425]: cannot find value `IRQ_HANDLED` in this scope
+drivers/rtc/rtc-bq4802_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/rtc/rtc-rs5c313_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/rtc/rtc-hid-sensor-time_rust.rs	fail	error: no rules expected `HidTimePlatformDriver`
+drivers/rtc/rtc-da9055_rust.rs	fail	error[E0425]: cannot find type `da9055` in this scope
+drivers/rtc/rtc-cpcap_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/rtc/rtc-pxa_rust.rs	fail	error[E0308]: mismatched types
+drivers/rtc/rtc-gamecube_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/rtc/rtc-s3c_rust.rs	fail	error[E0308]: mismatched types
+drivers/rtc/rtc-mv_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/rtc/rtc-stmp3xxx_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/rtc/rtc-loongson_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/rtc/rtc-sun4v_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/rtc/rtc-pic32_rust.rs	fail	error: cannot find macro `goto_err_nortc` in this scope
+drivers/rtc/rtc-jz4740_rust.rs	fail	error: cannot find macro `container_of` in this scope
+drivers/rtc/rtc-mt2712_rust.rs	fail	error[E0425]: cannot find function `dev_printk` in crate `bindings`
+drivers/rtc/rtc-r7301_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/rtc/rtc-zynqmp_rust.rs	fail	error[E0277]: `*const core::ffi::c_void` cannot be shared between threads safely
+drivers/rtc/rtc-digicolor_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::devm_request_irq`, `kernel::bindings::devm_rtc_register_device`, `kernel::bindings::platform_driver_probe`, 
+drivers/rtc/rtc-mxc_rust.rs	fail	error[E0425]: cannot find value `IRQ_HANDLED` in this scope
+drivers/rtc/rtc-cadence_rust.rs	fail	error[E0425]: cannot find function `devm_request_irq` in crate `bindings`
+drivers/rtc/rtc-mt7622_rust.rs	fail	error[E0308]: mismatched types
+drivers/rtc/rtc-rc5t619_rust.rs	fail	error: expected `;`, found `dev_dbg`
+drivers/rtc/rtc-max6902_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/rtc/rtc-mxc_v2_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/rtc/rtc-mpc5121_rust.rs	fail	error[E0425]: cannot find function `device_init_wakeup` in crate `bindings`
+drivers/rtc/rtc-pl031_rust.rs	fail	error[E0425]: cannot find type `amba_device` in this scope
+drivers/rtc/rtc-tegra_rust.rs	fail	error: struct literal body without path
+drivers/rtc/rtc-tps6594_rust.rs	fail	error[E0425]: cannot find value `TPS6594_REG_RTC_WEEKS` in this scope
+drivers/rtc/rtc-twl_rust.rs	fail	error: mismatched closing delimiter: `}`
+drivers/rtc/rtc-tps65910_rust.rs	fail	error[E0308]: mismatched types
+drivers/rtc/rtc-wilco-ec_rust.rs	fail	error[E0425]: cannot find function `devm_rtc_register_device` in crate `bindings`
+drivers/rtc/rtc-wm831x_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/rtc/rtc-efi_rust.rs	fail	error[E0425]: cannot find type `efi_time_t` in crate `bindings`
+drivers/rtc/rtc-pl030_rust.rs	fail	error[E0425]: cannot find type `amba_device` in crate `bindings`
+drivers/rtc/rtc-amlogic-a4_rust.rs	fail	error[E0425]: cannot find function `regmap_write_bits` in this scope
+drivers/rtc/rtc-at91sam9_rust.rs	fail	error[E0308]: mismatched types
+drivers/rtc/rtc-vt8500_rust.rs	fail	error: unexpected end of macro invocation
+drivers/rtc/rtc-88pm886_rust.rs	fail	error[E0425]: cannot find value `PM886_REG_RTC_SPARE1` in crate `bindings`
+drivers/rtc/rtc-da9052_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/rtc/sysfs_rust.rs	fail	error[E0615]: attempted to take value of method `can_wakeup` on type `kernel::bindings::dev_pm_info`
+drivers/rtc/rtc-sunplus_rust.rs	fail	error[E0425]: cannot find type `unsigned_long` in module `core::ffi`
+drivers/rtc/rtc-bq32k_rust.rs	fail	error: expected a pattern, found an expression
+drivers/rtc/rtc-lp8788_rust.rs	fail	error[E0425]: cannot find type `lp8788` in crate `bindings`
+drivers/rtc/rtc-sa1100_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/rtc/rtc-ds2404_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/rtc/rtc-bd70528_rust.rs	fail	error[E0425]: cannot find type `rohm_regmap_dev` in this scope
+drivers/rtc/proc_rust.rs	fail	error[E0425]: cannot find function `remove_proc_entry` in crate `bindings`
+drivers/rtc/rtc-mt6397_rust.rs	fail	error[E0277]: `*const c_void` cannot be shared between threads safely
+drivers/rtc/rtc-isl12026_rust.rs	fail	error: expected one of `.`, `;`, `?`, `where`, or an operator, found `"7"`
+drivers/rtc/rtc-rc5t583_rust.rs	fail	error[E0425]: cannot find value `RC5T583_RTC_YEAR` in this scope
+drivers/rtc/rtc-asm9260_rust.rs	fail	error[E0425]: cannot find function `dev_printk` in crate `bindings`
+drivers/rtc/rtc-moxart_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/rtc/rtc-pcf85363_rust.rs	fail	error[E0425]: cannot find function `of_property_read_u32` in crate `bindings`
+drivers/rtc/rtc-rx8581_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/rtc/rtc-rk808_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/rtc/rtc-da9063_rust.rs	fail	error[E0425]: cannot find value `DA9063_REG_CONTROL_E` in this scope
+drivers/rtc/rtc-au1xxx_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/rtc/rtc-sunxi_rust.rs	fail	error[E0659]: `GFP_KERNEL` is ambiguous
+drivers/rtc/rtc-brcmstb-waketimer_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/rtc/rtc-rx6110_rust.rs	fail	error[E0308]: mismatched types
+drivers/rtc/rtc-meson_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/rtc/rtc-mc146818-lib_rust.rs	fail	error[E0425]: cannot find value `rtc_lock` in crate `bindings`
+drivers/rtc/rtc-ds1553_rust.rs	fail	error[E0433]: cannot find `c_str` in `ffi`
+drivers/rtc/rtc-nvidia-vrs10_rust.rs	fail	error[E0308]: mismatched types
+drivers/rtc/rtc-ds1286_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/rtc/rtc-cros-ec_rust.rs	fail	error[E0425]: cannot find type `cros_ec_command` in this scope
+drivers/rtc/rtc-m48t59_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/rtc/rtc-max8998_rust.rs	fail	error[E0425]: cannot find value `IRQ_HANDLED` in crate `bindings`
+drivers/rtc/rtc-rx8111_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/rtc/rtc-s32g_rust.rs	fail	error[E0308]: mismatched types
+drivers/rtc/rtc-rs5c348_rust.rs	fail	error[E0425]: cannot find function `devm_rtc_register_device` in crate `kernel::bindings`
+drivers/rtc/rtc-max8925_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/rtc/rtc-ab8500_rust.rs	fail	error[E0425]: cannot find value `AB8500_RTC` in crate `bindings`
+drivers/rtc/rtc-atcrtc100_rust.rs	fail	error[E0277]: `*const u8` cannot be shared between threads safely
+drivers/rtc/rtc-snvs_rust.rs	fail	error[E0425]: cannot find function `of_property_read_u32_array` in crate `kb`
+drivers/rtc/rtc-rx8010_rust.rs	fail	error[E0433]: cannot find module or crate `bindings` in this scope
+drivers/rtc/rtc-aspeed_rust.rs	fail	error[E0425]: cannot find function `devm_rtc_register_device` in crate `bindings`
+drivers/rtc/rtc-mc13xxx_rust.rs	fail	error[E0425]: cannot find value `MC13XXX_IRQ_TODA` in crate `bindings`
+drivers/sh/intc/core_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/sh/intc/chip_rust.rs	fail	error[E0425]: cannot find function `rust_helper_irq_data_get_affinity_mask` in crate `kernel::bindings`
+drivers/sh/intc/irqdomain_rust.rs	fail	error[E0425]: cannot find function `irq_domain_create_linear` in crate `kernel::bindings`
+drivers/sh/intc/handle_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+drivers/sh/clk/cpg_rust.rs	ok	
+drivers/bcma/driver_pcie2_rust.rs	fail	error[E0425]: cannot find type `bcma_drv_pcie2` in crate `bindings`
+drivers/bcma/host_pci_rust.rs	fail	error: expected identifier, found keyword `type`
+drivers/bcma/core_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/bcma/driver_chipcommon_nflash_rust.rs	fail	error[E0425]: cannot find type `bcma_drv_cc` in crate `bindings`
+drivers/bcma/driver_chipcommon_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/bcma/driver_chipcommon_b_rust.rs	fail	error[E0425]: cannot find type `bcma_bus` in crate `bindings`
+drivers/bcma/driver_mips_rust.rs	fail	error: expected one of `:`, `;`, `<`, `=`, or `where`, found `off_CC_OFF`
+drivers/bcma/driver_pci_rust.rs	fail	error[E0308]: mismatched types
+drivers/dax/cxl_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/dax/device_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/dax/fsdev_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/dax/hmem/hmem_rust.rs	fail	error[E0425]: cannot find value `IORESOURCE_DAX_KMEM` in crate `bindings`
+drivers/spmi/spmi-devres_rust.rs	fail	error[E0433]: cannot find `module_license` in `kernel`
+drivers/spmi/hisi-spmi-controller_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::spmi_controller`
+drivers/spmi/spmi-apple-controller_rust.rs	fail	error[E0425]: cannot find type `spmi_controller` in crate `bindings`
+drivers/hsi/hsi_boardinfo_rust.rs	fail	error[E0425]: cannot find type `hsi_board_info` in crate `bindings`
+drivers/hsi/controllers/omap_ssi_core_rust.rs	fail	error: expected a literal (`1u8`, `1.0f32`, `"string"`, etc.) here, found expression
+drivers/ptp/ptp_mock_rust.rs	fail	error[E0425]: cannot find type `ptp_clock_info` in crate `bindings`
+drivers/ptp/ptp_kvm_common_rust.rs	fail	error[E0425]: cannot find type `ptp_clock` in crate `bindings`
+drivers/ptp/ptp_dte_rust.rs	fail	error[E0428]: the name `ptp_dte_driver` is defined multiple times
+drivers/ptp/ptp_dfl_tod_rust.rs	fail	error[E0432]: unresolved import `kernel::c_int`
+drivers/ptp/ptp_kvm_arm_rust.rs	fail	error[E0425]: cannot find function `kvm_arm_hyp_service_available` in crate `bindings`
+drivers/ptp/ptp_pch_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/ptp/ptp_vmw_rust.rs	fail	error[E0425]: cannot find type `ptp_clock` in crate `bindings`
+drivers/ptp/ptp_sysfs_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/ptp/ptp_vclock_rust.rs	fail	error[E0425]: cannot find type `ptp_clock` in this scope
+drivers/sbus/char/uctrl_rust.rs	fail	error[E0433]: cannot find `mutex` in `kernel`
+drivers/sbus/char/flash_rust.rs	fail	error[E0425]: cannot find function `pgprot_noncached` in crate `bindings`
+drivers/sbus/char/bbc_i2c_rust.rs	fail	error: missing pattern for `...` argument
+drivers/vfio/device_cdev_rust.rs	fail	error[E0425]: cannot find type `vfio_device` in crate `bindings`
+drivers/vfio/iommufd_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/vfio/fsl-mc/vfio_fsl_mc_intr_rust.rs	fail	error[E0425]: cannot find type `fsl_mc_device` in crate `bindings`
+drivers/vfio/platform/vfio_platform_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/vfio/platform/vfio_amba_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/vfio/platform/vfio_platform_irq_rust.rs	fail	error[E0425]: cannot find type `vfio_irqfd` in crate `bindings`
+drivers/vfio/platform/reset/vfio_platform_calxedaxgmac_rust.rs	fail	error[E0425]: cannot find type `vfio_device` in crate `bindings`
+drivers/vfio/platform/reset/vfio_platform_bcmflexrm_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/vfio/platform/reset/vfio_platform_amdxgbe_rust.rs	fail	error[E0425]: cannot find type `vfio_platform_device` in crate `kernel::bindings`
+drivers/vfio/mdev/mdev_driver_rust.rs	fail	error[E0425]: cannot find type `mdev_device` in crate `bindings`
+drivers/vfio/mdev/mdev_sysfs_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/vfio/pci/vfio_pci_dmabuf_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/vfio/pci/vfio_pci_zdev_rust.rs	fail	error[E0425]: cannot find value `CLP_UTIL_STR_LEN` in crate `bindings`
+drivers/vfio/pci/vfio_pci_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+drivers/vfio/pci/vfio_pci_rdwr_rust.rs	fail	error[E0599]: no method named `is_null` found for type `u64` in the current scope
+drivers/vfio/pci/vfio_pci_igd_rust.rs	fail	error[E0425]: cannot find function `rust_helper_copy_to_user` in this scope
+drivers/vfio/pci/virtio/main_rust.rs	fail	error[E0425]: cannot find type `vfio_pci_core_device` in this scope
+drivers/vfio/pci/virtio/legacy_io_rust.rs	ok	
+drivers/vfio/pci/ism/main_rust.rs	fail	error: no rules expected `?`
+drivers/vfio/pci/pds/cmds_rust.rs	fail	error[E0609]: no field `physfn` on type `kernel::bindings::pci_dev`
+drivers/vfio/pci/pds/vfio_dev_rust.rs	fail	error[E0425]: cannot find type `vfio_pci_core_device` in this scope
+drivers/vfio/pci/pds/pci_drv_rust.rs	fail	error[E0422]: cannot find struct, variant or union type `pci_driver__bindgen_ty_1` in crate `kernel::bindings`
+drivers/vfio/pci/pds/lm_rust.rs	fail	error[E0425]: cannot find type `vfio_device_mig_state` in crate `bindings`
+drivers/vfio/pci/pds/dirty_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::vfio_device`
+drivers/vfio/cdx/main_rust.rs	fail	error[E0432]: unresolved import `crate::bindings`
+drivers/i3c/device_rust.rs	fail	error[E0425]: cannot find type `i3c_bus` in this scope
+drivers/i3c/master/ast2600-i3c-master_rust.rs	fail	error[E0425]: cannot find value `I3C_BCR_IBI_PAYLOAD` in crate `bindings`
+drivers/i3c/master/mipi-i3c-hci/cmd_v2_rust.rs	fail	error[E0425]: cannot find type `i3c_master_controller` in crate `bindings`
+drivers/i3c/master/mipi-i3c-hci/ext_caps_rust.rs	ok	
+drivers/i3c/master/mipi-i3c-hci/hci_quirks_rust.rs	fail	error[E0425]: cannot find type `i3c_hci` in crate `bindings`
+drivers/i3c/master/mipi-i3c-hci/cmd_v1_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::rust_helper_init_completion`
+drivers/i3c/master/mipi-i3c-hci/dat_v1_rust.rs	fail	error[E0425]: cannot find type `i3c_master_controller` in crate `bindings`
+drivers/thermal/imx8mm_thermal_rust.rs	fail	error[E0425]: cannot find type `thermal_zone_device` in crate `bindings`
+drivers/thermal/qoriq_thermal_rust.rs	fail	error[E0425]: cannot find type `thermal_zone_device_ops` in this scope
+drivers/thermal/da9062-thermal_rust.rs	fail	error[E0425]: cannot find type `thermal_zone_device` in crate `bindings`
+drivers/thermal/gov_fair_share_rust.rs	fail	error: expected identifier, found keyword `type`
+drivers/thermal/thermal_fw_rust.rs	fail	error[E0425]: cannot find type `thermal_cooling_device_ops` in crate `bindings`
+drivers/thermal/k3_bandgap_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/thermal/gov_user_space_rust.rs	fail	error: cannot find macro `pr_info_once` in this scope
+drivers/thermal/kirkwood_thermal_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/thermal/loongson2_thermal_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/thermal/max77620_thermal_rust.rs	fail	error[E0425]: cannot find type `thermal_zone_device` in crate `bindings`
+drivers/thermal/gov_step_wise_rust.rs	fail	error[E0425]: cannot find type `thermal_zone_device` in crate `bindings`
+drivers/thermal/thermal_trip_rust.rs	fail	error[E0425]: cannot find type `thermal_trip` in crate `bindings`
+drivers/thermal/imx_sc_thermal_rust.rs	fail	error[E0425]: cannot find type `thermal_zone_device` in crate `bindings`
+drivers/thermal/uniphier_thermal_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/thermal/imx91_thermal_rust.rs	fail	error[E0432]: unresolved import `crate::bindings`
+drivers/thermal/thermal-generic-adc_rust.rs	fail	error[E0425]: cannot find type `thermal_zone_device` in crate `bindings`
+drivers/thermal/cpuidle_cooling_rust.rs	fail	error[E0425]: cannot find type `idle_inject_device` in crate `bindings`
+drivers/thermal/thermal_mmio_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/thermal/spear_thermal_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
