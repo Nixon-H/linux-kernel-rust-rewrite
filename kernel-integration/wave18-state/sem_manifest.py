@@ -3,11 +3,19 @@ from pathlib import Path
 W=Path('/home/ubuntu/w18'); K=Path('/home/ubuntu/kernel2')
 model=sys.argv[1]; out=Path(sys.argv[2]); limit=int(sys.argv[3]); shard=int(sys.argv[4]); mod=int(sys.argv[5])
 done=set((W/'semantic_repaired.txt').read_text().split()) if (W/'semantic_repaired.txt').is_file() else set()
+counts={}
+cf=W/'semantic_attempt_counts.tsv'
+if cf.is_file():
+    for line in cf.read_text().splitlines():
+        if '\t' in line:
+            k,v=line.split('\t',1)
+            try: counts[k]=int(v)
+            except ValueError: counts[k]=0
 items=[]
 for l in (W/'semantic_failures.tsv').read_text().splitlines():
     if '\t' not in l: continue
     rel,err=l.split('\t',1)
-    if rel in done: continue
+    if rel in done or counts.get(rel,0) >= 2: continue
     c=K/rel.replace('_rust.rs','.c'); r=K/rel
     if not (c.is_file() and r.is_file()): continue
     items.append((c.stat().st_size, rel, err, c, r))
