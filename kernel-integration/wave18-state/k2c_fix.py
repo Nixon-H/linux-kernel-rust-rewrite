@@ -7,6 +7,7 @@ usage: k2c_fix.py <buildlog> [<buildlog2>]
 - Link-time undefined symbol: demote the owning _rust.o if identifiable.
 Prints counts; appends every demotion/repair to /home/ubuntu/w18/k2c_fix.log.
 """
+import subprocess
 import re
 import sys
 from pathlib import Path
