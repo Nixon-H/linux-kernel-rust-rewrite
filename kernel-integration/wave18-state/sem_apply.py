@@ -17,11 +17,24 @@ def comp(rel):
     r=subprocess.run(['bash','-c',cl],capture_output=True,text=True,timeout=180)
     return r.returncode==0
 back=W/'drafts_backup'; ok=bad=0
-att_file=W/'semantic_attempted.txt'
-attempted=set(att_file.read_text().split()) if att_file.is_file() else set()
+cnt_file=W/'semantic_attempt_counts.tsv'
+repaired=set((W/'semantic_repaired.txt').read_text().split()) if (W/'semantic_repaired.txt').is_file() else set()
+counts={}
+if cnt_file.is_file():
+    for line in cnt_file.read_text().splitlines():
+        if '\t' in line:
+            k,v=line.split('\t',1)
+            try: counts[k]=int(v)
+            except ValueError: counts[k]=0
+def allowed(rel): return counts.get(rel,0) < 2
+def bump(rel):
+    counts[rel]=counts.get(rel,0)+1
+def save_counts():
+    with open(cnt_file,'w') as f:
+        for k,v in sorted(counts.items()): f.write(f'{k}\t{v}\n')
 for md in sorted(outdir.glob('*.md')):
     rel=name2.get(md.stem)
-    if not rel or rel in attempted: continue
+    if not rel or rel in repaired or not allowed(rel): continue
     t=md.read_text(errors='replace')
     if 'STATUS: BLOCKED' in t: bad+=1; continue
     b=re.findall(r'```rust\s*\n(.*?)```',t,re.S)
@@ -38,5 +51,5 @@ for md in sorted(outdir.glob('*.md')):
     else:
         if (bd/target.name).is_file(): shutil.copy2(bd/target.name,target)
         bad+=1
-    with open(att_file,'a') as f: f.write(rel+'\n')
+    bump(rel); save_counts()
 print('sem_accepted',ok,'reverted',bad,'of',len(name2))
