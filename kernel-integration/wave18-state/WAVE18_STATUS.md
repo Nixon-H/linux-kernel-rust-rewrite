@@ -234,6 +234,26 @@ and 6 SubQ keys at 10 each (60). Drafts: 7,646 (22.9%). Measured rate is
 600-1,200 drafts/hour depending on the request-size mix; median latency ~220s,
 long tail provider-side. The sweep is in the 4-8KB bucket; <=2KB is at 93%.
 
+
+## 2026-12-08 06:31 UTC: verification loop running; new defect classes fixed
+
+The clean-build gate is operational: batches are integrated, built from a
+disposable directory, booted, and accepted only on clean build + boot. It has
+already rejected several batches, each exposing a real port defect that was
+then fixed globally in both trees:
+
+- `ZSTD_*`: the series removes `obj-$(CONFIG_ZSTD_COMMON) += zstd_common.o`;
+  restored as a canonical fix.
+- `cnum*_from_urange`/`umin`/`umax`: the ported `kernel/bpf/cnum_rust.rs` does
+  not provide the API; demoted to C.
+- `printk`: 356 drafts declared the C macro name as an extern symbol; the real
+  symbol is `_printk`. Repaired mechanically in both trees.
+- Duplicate symbols (`e1000_*`, `efi_memmap_*`): fixer now demotes the Rust
+  side of any duplicate.
+
+Drafts: 8,130 (24.3%). The gate continues; verified count will be restated only
+when a batch is accepted.
+
 Structural parity (2,109 drafts with C source present): 1,246 exact;
 36 export-set mismatches; 838 function-presence gaps (554 with <=2 missing
 functions). Two repair pools (`rep1` iceman, `rep2` subq-savant) are repairing
