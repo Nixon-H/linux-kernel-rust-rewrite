@@ -226,6 +226,14 @@ The gate is therefore paused, the drafts are untouched, and all pool capacity
 is on coverage. Drafts: 7,382 (22.1%). Verified evidence remains the 02:01
 clean build + boot and the earlier 17:10 evidence commit (`ea6eaae`).
 
+## 2026-12-08 04:38 UTC: current pool layout
+
+18 disjoint slices: 12 free-model pools at concurrency 5 each (the free model's
+account-wide concurrency saturates around 60; higher levels stall in retries)
+and 6 SubQ keys at 10 each (60). Drafts: 7,646 (22.9%). Measured rate is
+600-1,200 drafts/hour depending on the request-size mix; median latency ~220s,
+long tail provider-side. The sweep is in the 4-8KB bucket; <=2KB is at 93%.
+
 Structural parity (2,109 drafts with C source present): 1,246 exact;
 36 export-set mismatches; 838 function-presence gaps (554 with <=2 missing
 functions). Two repair pools (`rep1` iceman, `rep2` subq-savant) are repairing
