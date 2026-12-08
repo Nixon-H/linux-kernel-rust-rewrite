@@ -37,10 +37,23 @@ def has_ref(rs):
     if mk is None: return False
     stem=Path(rs).name[:-len('_rust.rs')]
     return bool(re.search(r'(?<![A-Za-z0-9_.-])'+re.escape(stem)+r'\.o(?![A-Za-z0-9_.-])', mk.read_text(errors='replace')))
+built = set()
+bp = W/'buildable_c.txt'
+if bp.is_file():
+    built = {l.strip()[:-2] + '_rust.rs' for l in bp.read_text().splitlines() if l.strip().endswith('.c')}
+NONX86 = tuple('arch/%s/' % a for a in ('arm','arm64','mips','powerpc','s390','riscv','loongarch','m68k','parisc','sparc','alpha','ia64','csky','hexagon','openrisc','sh','xtensa','nios2','microblaze','arc'))
 cands=[]
+pool = [rs for rs in sorted(ok) if rs in built] if built else []
+for rs in pool:
+    if rs in done or rs in demoted or rs in refs: continue
+    if rs.startswith(('tools/','arch/x86/boot/')) or rs.startswith(NONX86): continue
+    if not (K2/rs).is_file(): continue
+    if not has_ref(rs): continue
+    cands.append(rs)
+    if len(cands)>=N: break
 for rs in sorted(ok):
     if rs in done or rs in demoted or rs in refs: continue
-    if rs.startswith(('tools/','arch/x86/boot/')): continue
+    if rs.startswith(('tools/','arch/x86/boot/')) or rs.startswith(NONX86): continue
     if not (K2/rs).is_file(): continue
     if not has_ref(rs): continue
     cands.append(rs)
