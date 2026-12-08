@@ -58,7 +58,7 @@ for rs in sorted(ok):
     if not has_ref(rs): continue
     cands.append(rs)
     if len(cands)>=N: break
-if len(cands)<N:
+if False:
     buildable=[l.strip() for l in (W/'buildable_c.txt').read_text().splitlines() if l.strip()]
     for c in buildable:
         rs=c[:-2]+'_rust.rs'
