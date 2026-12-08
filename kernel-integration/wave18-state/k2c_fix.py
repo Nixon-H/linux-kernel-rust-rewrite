@@ -116,7 +116,7 @@ if syms:
         except Exception:
             continue
         for sym in sorted(syms):
-            has_body = re.search(r'fn\s+' + re.escape(sym) + r'\s*\([^;{]*\)\s*(?:->\s*[^;{]+)?\{', rt)
+            has_body = re.search(r'extern\s+\"C\"\s+fn\s+' + re.escape(sym) + r'\s*\([^;{]*\)\s*(?:->\s*[^;{]+)?\{', rt)
             has_static = re.search(r'\bstatic\s+(?:mut\s+)?' + re.escape(sym) + r'\b', rt)
             if has_body or has_static:
                 rust_defs.setdefault(sym, str(rs.relative_to(root)))
