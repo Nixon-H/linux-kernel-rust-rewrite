@@ -91,8 +91,23 @@ if syms:
                 p.write_text(t2)
                 t = t2
                 repaired.append((str(p.relative_to(root)), sym + ' (no_mangle)'))
+    # Symbols that have a Rust definition are integration gaps, not breakage:
+    # defer them to the ref-restoration path instead of demoting the provider.
+    rust_defs = {}
+    for rs in root.rglob('*_rust.rs'):
+        try:
+            rt = rs.read_text(errors='replace')
+        except Exception:
+            continue
+        for sym in sorted(syms):
+            if re.search(r'\bfn\s+' + re.escape(sym) + r'\b', rt) or \
+               re.search(r'\bstatic\s+(?:mut\s+)?' + re.escape(sym) + r'\b', rt):
+                rust_defs.setdefault(sym, str(rs.relative_to(root)))
+    for sym in sorted(rust_defs):
+        print('DEFER', sym, rust_defs[sym])
+    syms_to_demote = [s for s in sorted(syms) if s not in rust_defs]
     # b) demote the port whose C source defines the symbol (provider)
-    for sym in sorted(syms):
+    for sym in syms_to_demote:
         try:
             hit = subprocess.run(['grep','-rlE', r'^[A-Za-z_].*\b'+sym+r'\s*\(', '--include=*.c', str(root)],
                                  capture_output=True, text=True, timeout=60).stdout
@@ -112,7 +127,7 @@ if syms:
             out = subprocess.run(['nm', str(obj)], capture_output=True, text=True, timeout=20).stdout
         except Exception:
             continue
-        if any(re.search(r'\bU ' + re.escape(s) + r'\b', out) for s in syms):
+        if any(re.search(r'\bU ' + re.escape(s) + r'\b', out) for s in syms_to_demote):
             demoted.append(str(obj.relative_to(build))[:-2] + '.rs')
 
 
