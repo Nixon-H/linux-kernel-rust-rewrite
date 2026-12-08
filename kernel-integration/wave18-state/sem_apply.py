@@ -17,9 +17,11 @@ def comp(rel):
     r=subprocess.run(['bash','-c',cl],capture_output=True,text=True,timeout=180)
     return r.returncode==0
 back=W/'drafts_backup'; ok=bad=0
+att_file=W/'semantic_attempted.txt'
+attempted=set(att_file.read_text().split()) if att_file.is_file() else set()
 for md in sorted(outdir.glob('*.md')):
     rel=name2.get(md.stem)
-    if not rel: continue
+    if not rel or rel in attempted: continue
     t=md.read_text(errors='replace')
     if 'STATUS: BLOCKED' in t: bad+=1; continue
     b=re.findall(r'```rust\s*\n(.*?)```',t,re.S)
@@ -31,8 +33,10 @@ for md in sorted(outdir.glob('*.md')):
     target.write_text(code)
     if comp(rel):
         with open(W/'semantic_repaired.txt','a') as f: f.write(rel+'\n')
+        with open(W/'cap_results.tsv','a') as f: f.write(rel+'\tok\t\n')
         ok+=1
     else:
         if (bd/target.name).is_file(): shutil.copy2(bd/target.name,target)
         bad+=1
+    with open(att_file,'a') as f: f.write(rel+'\n')
 print('sem_accepted',ok,'reverted',bad,'of',len(name2))
