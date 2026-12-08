@@ -5,7 +5,7 @@ for s in $(tmux ls 2>/dev/null | awk -F: '/^v-|^rep|^repair-|^preserve/ {print $
 E=$W/env; C=$W/curl_chat.sh
 chmod 700 "$C" "$W"/curl_chat_subq*.sh 2>/dev/null
 COUNT=0
-start(){ local d=$((COUNT*20)); COUNT=$((COUNT+1)); tmux new -d -s "v-$1" "sleep $d; cd $W && SWARM_BASE=$W SWARM_ENV=$8 SWARM_CURL=$9 SWARM_TEMPERATURE=1 SWARM_NAMESPACE=$1 bash $W/vm_runner.sh '$2' '$1' $3 $4 $5 $6 $7 >> $W/waves/$1.launch.log 2>&1"; }
+start(){ local d=$((COUNT*5)); COUNT=$((COUNT+1)); tmux new -d -s "v-$1" "sleep $d; cd $W && SWARM_BASE=$W SWARM_ENV=$8 SWARM_CURL=$9 SWARM_TEMPERATURE=1 SWARM_NAMESPACE=$1 bash $W/vm_runner.sh '$2' '$1' $3 $4 $5 $6 $7 >> $W/waves/$1.launch.log 2>&1"; }
 # 26 shards total: SubQ 0-5, savant 6-17, Empero 18-25
 start sq1 subq-savant-latest 10 21 5000 0 34 "$W/env.subq" "$W/curl_chat_subq.sh" 0
 start sq2 subq-savant-latest 10 21 5000 1 34 "$W/env.subq2" "$W/curl_chat_subq2.sh" 0
