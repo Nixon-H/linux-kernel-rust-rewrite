@@ -1,6 +1,7 @@
 import re, subprocess
 from pathlib import Path
-D = Path("/home/ubuntu/k2c-build"); K = Path("/home/ubuntu/kernel2c")
+import os
+D = Path(os.environ.get("KBUILD_DIR", "/home/ubuntu/k2c-build")); K = Path("/home/ubuntu/kernel2c")
 members = set()
 for a in D.rglob("*.a"):
     try:

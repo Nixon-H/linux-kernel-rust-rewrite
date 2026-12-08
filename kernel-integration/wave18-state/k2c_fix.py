@@ -7,6 +7,7 @@ usage: k2c_fix.py <buildlog> [<buildlog2>]
 - Link-time undefined symbol: demote the owning _rust.o if identifiable.
 Prints counts; appends every demotion/repair to /home/ubuntu/w18/k2c_fix.log.
 """
+import os
 import subprocess
 import re
 import sys
@@ -91,7 +92,7 @@ if syms:
     # b) otherwise demote the port that references the unresolved symbol
     #    (macros like get_current are not symbols; the consumer port is broken)
     import subprocess
-    build = Path('/home/ubuntu/k2c-build')
+    build = Path(os.environ.get('KBUILD_DIR', '/home/ubuntu/k2c-build'))
     for obj in build.rglob('*_rust.o'):
         try:
             out = subprocess.run(['nm', str(obj)], capture_output=True, text=True, timeout=20).stdout
@@ -104,7 +105,7 @@ if syms:
 # 4. duplicate symbols: remove the Rust side of the conflict
 dups = set(re.findall(r'duplicate symbol: (\w+)', log))
 if dups:
-    build = Path('/home/ubuntu/k2c-build')
+    build = Path(os.environ.get('KBUILD_DIR', '/home/ubuntu/k2c-build'))
     for obj in build.rglob('*_rust.o'):
         try:
             out = subprocess.run(['nm', '-g', '--defined-only', str(obj)],
