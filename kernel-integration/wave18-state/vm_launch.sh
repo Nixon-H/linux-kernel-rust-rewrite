@@ -4,7 +4,8 @@ W=/home/ubuntu/w18; cd "$W" || exit 1
 for s in $(tmux ls 2>/dev/null | awk -F: '/^v-|^rep|^repair-|^preserve/ {print $1}'); do tmux kill-session -t "$s" 2>/dev/null; done
 E=$W/env; C=$W/curl_chat.sh
 chmod 700 "$C" "$W"/curl_chat_subq*.sh 2>/dev/null
-start(){ tmux new -d -s "v-$1" "cd $W && SWARM_BASE=$W SWARM_ENV=$8 SWARM_CURL=$9 SWARM_TEMPERATURE=1 SWARM_NAMESPACE=$1 bash $W/vm_runner.sh '$2' '$1' $3 $4 $5 $6 $7 >> $W/waves/$1.launch.log 2>&1"; }
+COUNT=0
+start(){ local d=$((COUNT*20)); COUNT=$((COUNT+1)); tmux new -d -s "v-$1" "sleep $d; cd $W && SWARM_BASE=$W SWARM_ENV=$8 SWARM_CURL=$9 SWARM_TEMPERATURE=1 SWARM_NAMESPACE=$1 bash $W/vm_runner.sh '$2' '$1' $3 $4 $5 $6 $7 >> $W/waves/$1.launch.log 2>&1"; }
 start sq1 subq-savant-latest 10 21 5000 0 20 "$W/env.subq" "$W/curl_chat_subq.sh" 0
 start sq2 subq-savant-latest 10 21 5000 1 20 "$W/env.subq2" "$W/curl_chat_subq2.sh" 0
 start sq3 subq-savant-latest 10 21 5000 2 20 "$W/env.subq3" "$W/curl_chat_subq3.sh" 0
