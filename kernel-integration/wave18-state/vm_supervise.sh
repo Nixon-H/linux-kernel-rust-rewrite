@@ -14,6 +14,9 @@ while true; do
   if [ ! -f "$W/state/gate_paused" ] && [ ! -f "$W/state/gate_done" ] && ! tmux has-session -t cgate 2>/dev/null; then
     tmux new -d -s cgate "bash $W/clean_gate.sh" >> "$W/supervise.log" 2>&1
   fi
+  if ! tmux has-session -t ftrend 2>/dev/null; then
+    tmux new -d -s ftrend "bash $W/fidelity_trend.sh" >> "$W/supervise.log" 2>&1
+  fi
   if ! tmux has-session -t capcheck 2>/dev/null; then
     tmux new -d -s capcheck "python3 -I $W/capbatch.py >> $W/capbatch.log 2>&1" >> "$W/supervise.log" 2>&1
   fi
