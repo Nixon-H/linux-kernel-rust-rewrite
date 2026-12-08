@@ -254,6 +254,32 @@ then fixed globally in both trees:
 Drafts: 8,130 (24.3%). The gate continues; verified count will be restated only
 when a batch is accepted.
 
+
+## 2026-12-08 15:30 UTC: current state and new verification pipelines
+
+Providers: OpenCode free (12 pools at concurrency 10), SubQ (6 keys at 10),
+Empero free `empero/otter-alpha` (2 pools at 8; paid Empero models return
+insufficient_credits; `empero/pivo-v1` is speech-only). All orchestration runs
+on the VM; prompts contain only C source and paths; keys live in 0600 files,
+never argv/logs/commits.
+
+Coverage: 16,084 drafts / 33,398 (48.2%); <=2KB 93.1%, <=4KB 99.7%,
+<=8KB 99.6%, 8-16KB ~25%, larger buckets not yet reached.
+
+Verification pipelines (all push evidence to GitHub):
+- Name-completeness (every C function/type/export present): 15,034/15,572 = 96.5%.
+- Signature consistency (parameter counts): 6,248 / 15,650 pairs.
+- Compile verification (kbuild's exact rustc command, per file): 2,348 / 7,478
+  drafts type-check against the real kernel crate; 5,130 recorded failures.
+- Compile-guarded semantic repair: three pools, accepted only if the compiler
+  confirms; 346 unique files repaired; rejects revert to backups.
+- Build+boot evidence: 139-144 ports from the last clean-build/boot cycle.
+
+Known limits: 37k/24h is not attainable with the available provider
+throughput; the clean-build gate cannot reliably finish a batch inside the
+VM's reboot cadence, so build+boot verification grows slowly while the
+per-file compiler verification grows quickly.
+
 Structural parity (2,109 drafts with C source present): 1,246 exact;
 36 export-set mismatches; 838 function-presence gaps (554 with <=2 missing
 functions). Two repair pools (`rep1` iceman, `rep2` subq-savant) are repairing
