@@ -11,18 +11,18 @@ start sq3 subq-savant-latest 10 21 5000 2 18 "$W/env.subq3" "$W/curl_chat_subq3.
 start sq4 subq-savant-latest 10 21 5000 3 18 "$W/env.subq4" "$W/curl_chat_subq4.sh" 0
 start sq5 subq-savant-latest 10 21 5000 4 18 "$W/env.subq5" "$W/curl_chat_subq5.sh" 0
 start sq6 subq-savant-latest 10 21 5000 5 18 "$W/env.subq6" "$W/curl_chat_subq6.sh" 0
-start sav1 subq-savant-1.4-free 10 21 5000 6 18 "$E" "$C" 0
-start sav2 subq-savant-1.4-free 10 21 5000 7 18 "$E" "$C" 0
-start sav3 subq-savant-1.4-free 10 21 5000 8 18 "$E" "$C" 0
-start sav4 subq-savant-1.4-free 10 21 5000 9 18 "$E" "$C" 0
-start sav5 subq-savant-1.4-free 10 21 5000 10 18 "$E" "$C" 0
-start sav6 subq-savant-1.4-free 10 21 5000 11 18 "$E" "$C" 0
-start sav7 subq-savant-1.4-free 10 21 5000 12 18 "$E" "$C" 0
-start sav8 subq-savant-1.4-free 10 21 5000 13 18 "$E" "$C" 0
-start sav9 subq-savant-1.4-free 10 21 5000 14 18 "$E" "$C" 0
-start sav10 subq-savant-1.4-free 10 21 5000 15 18 "$E" "$C" 0
-start sav11 subq-savant-1.4-free 10 21 5000 16 18 "$E" "$C" 0
-start sav12 subq-savant-1.4-free 10 21 5000 17 18 "$E" "$C" 0
+start sav1 subq-savant-1.4-free 5 21 5000 6 18 "$E" "$C" 0
+start sav2 subq-savant-1.4-free 5 21 5000 7 18 "$E" "$C" 0
+start sav3 subq-savant-1.4-free 5 21 5000 8 18 "$E" "$C" 0
+start sav4 subq-savant-1.4-free 5 21 5000 9 18 "$E" "$C" 0
+start sav5 subq-savant-1.4-free 5 21 5000 10 18 "$E" "$C" 0
+start sav6 subq-savant-1.4-free 5 21 5000 11 18 "$E" "$C" 0
+start sav7 subq-savant-1.4-free 5 21 5000 12 18 "$E" "$C" 0
+start sav8 subq-savant-1.4-free 5 21 5000 13 18 "$E" "$C" 0
+start sav9 subq-savant-1.4-free 5 21 5000 14 18 "$E" "$C" 0
+start sav10 subq-savant-1.4-free 5 21 5000 15 18 "$E" "$C" 0
+start sav11 subq-savant-1.4-free 5 21 5000 16 18 "$E" "$C" 0
+start sav12 subq-savant-1.4-free 5 21 5000 17 18 "$E" "$C" 0
 tmux new -d -s rep1 "bash $W/repair_runner.sh subq-savant-1.4-free rep1 $E $C 0 1 800 6 >> $W/repairs/rep1.launch.log 2>&1"
 tmux new -d -s preserve "bash $W/vm_preserve.sh" 2>/dev/null || true
 tmux ls
