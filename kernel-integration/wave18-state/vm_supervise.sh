@@ -15,10 +15,13 @@ while true; do
     tmux new -d -s cgate "bash $W/clean_gate.sh" >> "$W/supervise.log" 2>&1
   fi
   if ! tmux has-session -t sem1 2>/dev/null; then
-    tmux new -d -s sem1 "bash $W/sem_runner2.sh sem1 0 2" >> "$W/supervise.log" 2>&1
+    tmux new -d -s sem1 "bash $W/sem_runner2.sh sem1 0 3" >> "$W/supervise.log" 2>&1
   fi
   if ! tmux has-session -t sem2 2>/dev/null; then
-    tmux new -d -s sem2 "bash $W/sem_runner2.sh sem2 1 2" >> "$W/supervise.log" 2>&1
+    tmux new -d -s sem2 "bash $W/sem_runner2.sh sem2 1 3" >> "$W/supervise.log" 2>&1
+  fi
+  if ! tmux has-session -t sem3 2>/dev/null; then
+    tmux new -d -s sem3 "bash $W/sem_runner2.sh sem3 2 3" >> "$W/supervise.log" 2>&1
   fi
   if ! tmux has-session -t statepush 2>/dev/null; then
     tmux new -d -s statepush "bash $W/statepush.sh" >> "$W/supervise.log" 2>&1
