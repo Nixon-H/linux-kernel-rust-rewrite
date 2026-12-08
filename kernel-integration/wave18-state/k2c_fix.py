@@ -122,7 +122,11 @@ if syms:
                 rust_defs.setdefault(sym, str(rs.relative_to(root)))
     for sym in sorted(rust_defs):
         print('DEFER', sym, rust_defs[sym])
-    syms_to_demote = [s for s in sorted(syms) if s not in rust_defs]
+    INLINE_ONLY = {'atomic_read','atomic_set','atomic_dec_and_test','atomic_inc','atomic_dec',
+                   'spin_lock_init','spin_lock_irq','spin_lock_irqsave','spin_unlock_irq',
+                   'spin_unlock_irqrestore','kzalloc','kcalloc','schedule_work','wake_up',
+                   'init_waitqueue_head','kunit_fail_current_test','kunit_kzalloc'}
+    syms_to_demote = [s for s in sorted(syms) if s not in rust_defs or s in INLINE_ONLY]
     # b) demote the port whose C source defines the symbol (provider)
     for sym in syms_to_demote:
         try:
