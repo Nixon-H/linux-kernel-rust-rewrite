@@ -99,6 +99,20 @@ if syms:
         if any(re.search(r'\bU ' + re.escape(s) + r'\b', out) for s in syms):
             demoted.append(str(obj.relative_to(build))[:-2] + '.rs')
 
+
+# 4. duplicate symbols: remove the Rust side of the conflict
+dups = set(re.findall(r'duplicate symbol: (\w+)', log))
+if dups:
+    build = Path('/home/ubuntu/k2c-build')
+    for obj in build.rglob('*_rust.o'):
+        try:
+            out = subprocess.run(['nm', '-g', '--defined-only', str(obj)],
+                                 capture_output=True, text=True, timeout=20).stdout
+        except Exception:
+            continue
+        if any(re.search(r'\b[TDRB] ' + re.escape(s) + r'\b', out) for s in dups):
+            demoted.append(str(obj.relative_to(build))[:-2] + '.rs')
+
 demoted = sorted(set(demoted) | set(no_rule))
 # apply demotions: replace <stem>_rust.o -> <stem>.o in the owning Makefile
 demoted_files = []
