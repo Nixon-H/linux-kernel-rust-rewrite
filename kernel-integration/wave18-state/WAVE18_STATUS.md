@@ -184,6 +184,26 @@ Beam and Iceman were given their own slices as requested; both failed 100%
 endpoint was degrading healthy pools, so the two slices were returned to the
 free model pool. This is recorded, not hidden.
 
+## 2026-12-08 01:36 UTC: rate and staged-wave progress
+
+NEXT_PROMPT.md inventory done (b17 evidence present, branch state recorded).
+The user's VM-only swarm rule is kept; native Claude subagents were not used
+because the user's later instruction overrides the handoff default.
+
+Free-model pools raised to concurrency 20 (6 pools) alongside 6 SubQ keys at 10
+each: measured **~1,200 new drafts/hour** (203 responses in 10 minutes), no
+rate-limit failures. Drafts: 6,087.
+
+Staged small-file coverage:
+- files <=2KB: 3,071 / 3,298 = **93.1%**
+- files <=4KB: 2,493 / 4,275 = **58.3%**
+- files <=8KB: 3.6% (sweep is at the 4-8KB boundary)
+- larger buckets: untouched, by design (ascending-size sweep)
+
+The verification tree is being rebuilt with the immutable full clean build
+(`cleanbuild2.sh`) after the archive-deletion experiments left it inconsistent;
+the gate stays paused until that build proves clean. Verified baseline: 139.
+
 Structural parity (2,109 drafts with C source present): 1,246 exact;
 36 export-set mismatches; 838 function-presence gaps (554 with <=2 missing
 functions). Two repair pools (`rep1` iceman, `rep2` subq-savant) are repairing
