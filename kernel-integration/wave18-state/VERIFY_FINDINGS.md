@@ -30,3 +30,29 @@ the router rejects agent models with HTTP 400 invalid model name).
 
 Recommendation: both drafts need repair (bindings exposure for tc_ife.h and a
 local get_unaligned_be32 port; module_init semantics for rc keymaps).
+
+## Automated bindings audit across the whole draft corpus (2026-12-08 08:22 UTC)
+
+Method: extract every identifier referenced as `bindings::X` (plus `use
+kernel::bindings::{...}` imports) from each draft and compare against the
+identifiers actually present in the generated bindings of the current build.
+
+- drafts scanned: 10,681
+- drafts whose every binding reference exists: **1,496**
+- drafts referencing at least one missing binding: **5,365**
+- distinct missing symbols: 16,167
+- most frequent: devm_kzalloc (297), platform_driver_register (240),
+  rust_helper_kzalloc (216), __this_module (212), regmap_config (211),
+  clk_ops (176), irqreturn_t (174), clk_hw (148), kzalloc (132), spi_device
+  (111), dev_printk (107), rust_helper_spin_lock_irqsave/unlock_irqrestore
+  (102 each), of_node_put (101), KEY_VOLUMEUP/DOWN (~100 each), kmalloc (96),
+  nvkm_device (93), spi_driver (90).
+
+Interpretation: a large share of drafts call raw C APIs that the kernel Rust
+bindings do not expose (inline helpers, macros such as kzalloc/devm_kzalloc,
+and driver-private types). Those drafts cannot compile as written. This is a
+1:1 problem of *porting strategy*, not of the model's fidelity alone: the
+correct port either routes through `rust_helper_*` wrappers, through the
+kernel crate's safe abstractions, or mirrors driver-private structs locally.
+The audit is stored as `w18/binding_audit.json` and is the worklist for repair
+waves and for bindings/helper expansion.
