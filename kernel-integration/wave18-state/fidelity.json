@@ -19389,10 +19389,12 @@
   "p": "arch/riscv/kernel/return_address.c",
   "c_functions": 2,
   "missing_functions": [],
-  "missing_types": [],
+  "missing_types": [
+   "return_address_data"
+  ],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": true
+  "complete": false
  },
  {
   "p": "arch/riscv/kernel/riscv_ksyms.c",
@@ -33482,6 +33484,22 @@
   "complete": true
  },
  {
+  "p": "drivers/clk/bcm/clk-ns2.c",
+  "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "AON_VAL",
+   "DF_VAL",
+   "ENABLE_VAL",
+   "REG_VAL",
+   "RESET_VAL",
+   "VCO_CTRL_VAL"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/clk/bcm/clk-nsp.c",
   "c_functions": 3,
   "missing_functions": [],
@@ -33604,10 +33622,8 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
-  "missing_exports": [
-   "clk_fractional_divider_general_approximation"
-  ],
-  "complete": false
+  "missing_exports": [],
+  "complete": true
  },
  {
   "p": "drivers/clk/clk-fractional-divider_test.c",
@@ -48351,6 +48367,19 @@
   "complete": true
  },
  {
+  "p": "drivers/gpu/drm/amd/display/dc/optc/dcn314/dcn314_optc.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "CTX",
+   "FN",
+   "REG"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/gpu/drm/amd/display/dc/optc/dcn60/dcn60_optc.c",
   "c_functions": 1,
   "missing_functions": [],
@@ -55099,6 +55128,15 @@
  },
  {
   "p": "drivers/gpu/drm/nouveau/nvkm/falcon/v1.c",
+  "c_functions": 0,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gpu/drm/nouveau/nvkm/nvfw/acr.c",
   "c_functions": 0,
   "missing_functions": [],
   "missing_types": [],
@@ -81710,6 +81748,15 @@
   "complete": true
  },
  {
+  "p": "drivers/mmc/core/sd_ops.c",
+  "c_functions": 13,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/mmc/core/sdio_ops.c",
   "c_functions": 5,
   "missing_functions": [],
@@ -86373,6 +86420,15 @@
   "complete": true
  },
  {
+  "p": "drivers/net/ethernet/mellanox/mlx5/core/uar.c",
+  "c_functions": 13,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/net/ethernet/mellanox/mlx5/core/wq.c",
   "c_functions": 9,
   "missing_functions": [],
@@ -87897,6 +87953,15 @@
  {
   "p": "drivers/net/ethernet/ti/icssg/icssg_stats.c",
   "c_functions": 3,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/net/ethernet/ti/icssm/icssm_switchdev.c",
+  "c_functions": 11,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -94426,6 +94491,15 @@
   "complete": true
  },
  {
+  "p": "drivers/pci/rom.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/pci/syscall.c",
   "c_functions": 0,
   "missing_functions": [],
@@ -98020,6 +98094,15 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": false
+ },
+ {
+  "p": "drivers/pmdomain/tegra/powergate-bpmp.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
  },
  {
   "p": "drivers/pmdomain/thead/th1520-pm-domains.c",
@@ -102239,6 +102322,15 @@
   "missing_defines": [
    "DMA_DIR"
   ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/scsi/a3000.c",
+  "c_functions": 5,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
   "missing_exports": [],
   "complete": true
  },
@@ -114617,6 +114709,21 @@
   "complete": true
  },
  {
+  "p": "fs/jffs2/compr_rubin.c",
+  "c_functions": 22,
+  "missing_functions": [
+   "jffs2_rubinmips_compress"
+  ],
+  "missing_types": [
+   "rubin_state"
+  ],
+  "missing_defines": [
+   "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "fs/jffs2/compr_zlib.c",
   "c_functions": 6,
   "missing_functions": [],
@@ -115033,6 +115140,17 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "fs/nfs/callback.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "NFSDBG_FACILITY"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -116032,6 +116150,15 @@
  {
   "p": "fs/smb/client/cifsroot.c",
   "c_functions": 3,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "fs/smb/client/compress.c",
+  "c_functions": 10,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -132939,6 +133066,15 @@
    "ECHOCARD_HAS_EXTERNAL_CLOCK",
    "ECHOCARD_HAS_INPUT_NOMINAL_LEVEL"
   ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "sound/pci/echoaudio/midi.c",
+  "c_functions": 12,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
   "missing_exports": [],
   "complete": true
  },
