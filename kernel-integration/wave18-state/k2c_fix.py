@@ -91,7 +91,19 @@ if syms:
                 p.write_text(t2)
                 t = t2
                 repaired.append((str(p.relative_to(root)), sym + ' (no_mangle)'))
-    # b) otherwise demote the port that references the unresolved symbol
+    # b) demote the port whose C source defines the symbol (provider)
+    for sym in sorted(syms):
+        try:
+            hit = subprocess.run(['grep','-rlE', r'^[A-Za-z_].*\b'+sym+r'\s*\(', '--include=*.c', str(root)],
+                                 capture_output=True, text=True, timeout=60).stdout
+        except Exception:
+            hit = ''
+        for cf in hit.split()[:6]:
+            crs = cf[:-2] + '_rust.rs'
+            if Path(crs).is_file():
+                demoted.append(crs.replace(str(root)+'/', ''))
+                break
+    # c) otherwise demote the port that references the unresolved symbol
     #    (macros like get_current are not symbols; the consumer port is broken)
     import subprocess
     build = Path(os.environ.get('KBUILD_DIR', '/home/ubuntu/k2c-build'))
