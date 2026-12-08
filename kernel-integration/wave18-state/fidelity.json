@@ -1444,12 +1444,10 @@
   "p": "arch/arm/kernel/smp_tlb.c",
   "c_functions": 20,
   "missing_functions": [],
-  "missing_types": [
-   "tlb_args"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "arch/arm/kernel/smp_twd.c",
@@ -1597,13 +1595,11 @@
  {
   "p": "arch/arm/lib/uaccess_with_memcpy.c",
   "c_functions": 2,
-  "missing_functions": [
-   "test_size_treshold"
-  ],
+  "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "arch/arm/mach-actions/platsmp.c",
@@ -1903,6 +1899,15 @@
   "complete": true
  },
  {
+  "p": "arch/arm/mach-bcm/platsmp.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "arch/arm/mach-berlin/berlin.c",
   "c_functions": 0,
   "missing_functions": [],
@@ -2085,6 +2090,19 @@
   "complete": true
  },
  {
+  "p": "arch/arm/mach-exynos/mcpm-exynos.c",
+  "c_functions": 11,
+  "missing_functions": [
+   "volatile"
+  ],
+  "missing_types": [],
+  "missing_defines": [
+   "exynos_v7_exit_coherency_flush"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "arch/arm/mach-footbridge/common.c",
   "c_functions": 10,
   "missing_functions": [],
@@ -2237,6 +2255,26 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "arch/arm/mach-hisi/platmcpm.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "CORE_DEBUG_ACK",
+   "CORE_DEBUG_RESET_BIT",
+   "CORE_DEBUG_RESET_STATUS",
+   "CORE_RESET_BIT",
+   "CORE_RESET_STATUS",
+   "CORE_WFE_STATUS",
+   "CORE_WFI_STATUS",
+   "NEON_RESET_BIT",
+   "NEON_RESET_STATUS",
+   "SC_CPU_RESET_DREQ"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -3051,6 +3089,15 @@
   "complete": true
  },
  {
+  "p": "arch/arm/mach-omap1/devices.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "arch/arm/mach-omap1/fb.c",
   "c_functions": 2,
   "missing_functions": [],
@@ -3735,6 +3782,17 @@
   "complete": true
  },
  {
+  "p": "arch/arm/mach-omap2/sram.c",
+  "c_functions": 14,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "ROUND_DOWN"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "arch/arm/mach-omap2/ti81xx-restart.c",
   "c_functions": 1,
   "missing_functions": [],
@@ -3773,6 +3831,15 @@
  {
   "p": "arch/arm/mach-omap2/vc44xx_data.c",
   "c_functions": 0,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "arch/arm/mach-omap2/voltage.c",
+  "c_functions": 11,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -3908,6 +3975,15 @@
  {
   "p": "arch/arm/mach-orion5x/mv2120-setup.c",
   "c_functions": 2,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "arch/arm/mach-orion5x/ts409-setup.c",
+  "c_functions": 3,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -4061,6 +4137,15 @@
  {
   "p": "arch/arm/mach-realtek/rtd1195.c",
   "c_functions": 2,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "arch/arm/mach-rockchip/pm.c",
+  "c_functions": 11,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -5339,6 +5424,24 @@
   "complete": true
  },
  {
+  "p": "arch/arm/nwfpe/fpa11_cpdt.c",
+  "c_functions": 13,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "arch/arm/nwfpe/fpa11_cprt.c",
+  "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "arch/arm/nwfpe/fpa11.c",
   "c_functions": 5,
   "missing_functions": [],
@@ -6023,6 +6126,17 @@
   "complete": true
  },
  {
+  "p": "arch/arm64/kernel/sdei.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "arch/arm64/kernel/smp_spin_table.c",
   "c_functions": 4,
   "missing_functions": [],
@@ -6290,12 +6404,10 @@
   "p": "arch/arm64/kvm/hyp/nvhe/tlb.c",
   "c_functions": 8,
   "missing_functions": [],
-  "missing_types": [
-   "tlb_inv_context"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "arch/arm64/kvm/hyp/nvhe/trace.c",
@@ -6866,13 +6978,10 @@
   "p": "arch/csky/kernel/smp.c",
   "c_functions": 18,
   "missing_functions": [],
-  "missing_types": [
-   "ipi_data_struct",
-   "ipi_message_type"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "arch/csky/kernel/stacktrace.c",
@@ -7228,12 +7337,10 @@
   "p": "arch/hexagon/kernel/time.c",
   "c_functions": 11,
   "missing_functions": [],
-  "missing_types": [
-   "adsp_hw_timer_struct"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "arch/hexagon/kernel/vdso.c",
@@ -7465,6 +7572,15 @@
   "complete": true
  },
  {
+  "p": "arch/loongarch/kernel/kprobes.c",
+  "c_functions": 20,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "arch/loongarch/kernel/machine_kexec_file.c",
   "c_functions": 8,
   "missing_functions": [],
@@ -7598,6 +7714,18 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "arch/loongarch/kernel/unaligned.c",
+  "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "READ_FPR",
+   "WRITE_FPR"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -8426,14 +8554,12 @@
   "p": "arch/m68k/emu/nfeth.c",
   "c_functions": 9,
   "missing_functions": [],
-  "missing_types": [
-   "nfeth_private"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "pr_fmt"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "arch/m68k/hp300/config.c",
@@ -10606,6 +10732,15 @@
   "complete": true
  },
  {
+  "p": "arch/mips/kernel/fpu-probe.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "arch/mips/kernel/gpio_txx9.c",
   "c_functions": 6,
   "missing_functions": [],
@@ -10756,6 +10891,15 @@
  {
   "p": "arch/mips/kernel/pm.c",
   "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "arch/mips/kernel/proc.c",
+  "c_functions": 6,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -11055,6 +11199,18 @@
   "missing_defines": [
    "WDT_PW1",
    "WDT_PW2"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "arch/mips/lantiq/falcon/sysctrl.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "SYS1_HRSTOUTC",
+   "status_w32"
   ],
   "missing_exports": [],
   "complete": true
@@ -12037,6 +12193,15 @@
  {
   "p": "arch/mips/mm/extable.c",
   "c_functions": 1,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "arch/mips/mm/fault.c",
+  "c_functions": 2,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -13727,6 +13892,15 @@
   "complete": true
  },
  {
+  "p": "arch/nios2/kernel/time.c",
+  "c_functions": 19,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "arch/nios2/kernel/traps.c",
   "c_functions": 13,
   "missing_functions": [],
@@ -13977,6 +14151,21 @@
   "complete": true
  },
  {
+  "p": "arch/openrisc/kernel/ptrace.c",
+  "c_functions": 12,
+  "missing_functions": [],
+  "missing_types": [
+   "or1k_regset",
+   "pt_regs_offset"
+  ],
+  "missing_defines": [
+   "REG_OFFSET_END",
+   "REG_OFFSET_NAME"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "arch/openrisc/kernel/smp.c",
   "c_functions": 28,
   "missing_functions": [],
@@ -14092,6 +14281,18 @@
    "ITLB_OFFSET",
    "NUM_DTLB_SETS",
    "NUM_ITLB_SETS"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "arch/parisc/boot/compressed/misc.c",
+  "c_functions": 17,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "STATIC",
+   "memzero"
   ],
   "missing_exports": [],
   "complete": true
@@ -14823,6 +15024,17 @@
   "complete": true
  },
  {
+  "p": "arch/powerpc/boot/devtree.c",
+  "c_functions": 17,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "MHZ"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "arch/powerpc/boot/ebony.c",
   "c_functions": 3,
   "missing_functions": [],
@@ -14923,6 +15135,15 @@
    "BAD_ERROR",
    "check_err"
   ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "arch/powerpc/boot/main.c",
+  "c_functions": 5,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
   "missing_exports": [],
   "complete": true
  },
@@ -16705,6 +16926,15 @@
   "complete": true
  },
  {
+  "p": "arch/powerpc/mm/nohash/tlb_64e.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "arch/powerpc/mm/nohash/tlb.c",
   "c_functions": 14,
   "missing_functions": [],
@@ -17992,19 +18222,14 @@
  {
   "p": "arch/powerpc/platforms/pasemi/gpio_mdio.c",
   "c_functions": 16,
-  "missing_functions": [
-   "gpio_mdio_exit",
-   "gpio_mdio_init"
-  ],
-  "missing_types": [
-   "gpio_priv"
-  ],
+  "missing_functions": [],
+  "missing_types": [],
   "missing_defines": [
    "MDC_PIN",
    "MDIO_PIN"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "arch/powerpc/platforms/pasemi/idle.c",
@@ -18533,6 +18758,17 @@
   "complete": true
  },
  {
+  "p": "arch/powerpc/platforms/pseries/papr-sysparm.c",
+  "c_functions": 13,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "arch/powerpc/platforms/pseries/papr-vpd.c",
   "c_functions": 7,
   "missing_functions": [],
@@ -18613,6 +18849,15 @@
  {
   "p": "arch/powerpc/platforms/pseries/power.c",
   "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "arch/powerpc/platforms/pseries/pseries_energy.c",
+  "c_functions": 10,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -21036,6 +21281,15 @@
   "complete": true
  },
  {
+  "p": "arch/sh/boards/board-sh7785lcr.c",
+  "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "arch/sh/boards/board-shmin.c",
   "c_functions": 2,
   "missing_functions": [],
@@ -22279,6 +22533,15 @@
   "complete": true
  },
  {
+  "p": "arch/sh/kernel/cpu/sh4/setup-sh7760.c",
+  "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "arch/sh/kernel/cpu/sh4a/clock-sh7722.c",
   "c_functions": 3,
   "missing_functions": [],
@@ -22657,6 +22920,15 @@
   "complete": true
  },
  {
+  "p": "arch/sh/kernel/perf_event.c",
+  "c_functions": 17,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "arch/sh/kernel/process_32.c",
   "c_functions": 5,
   "missing_functions": [],
@@ -22938,6 +23210,15 @@
  {
   "p": "arch/sh/mm/hugetlbpage.c",
   "c_functions": 2,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "arch/sh/mm/init.c",
+  "c_functions": 17,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -23250,6 +23531,15 @@
   "complete": true
  },
  {
+  "p": "arch/sparc/kernel/ioport.c",
+  "c_functions": 15,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "arch/sparc/kernel/jump_label.c",
   "c_functions": 1,
   "missing_functions": [],
@@ -23469,12 +23759,10 @@
   "p": "arch/sparc/kernel/sun4m_smp.c",
   "c_functions": 13,
   "missing_functions": [],
-  "missing_types": [
-   "smp_funcall"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "arch/sparc/kernel/sys_sparc32.c",
@@ -23515,6 +23803,15 @@
  {
   "p": "arch/sparc/kernel/unaligned_32.c",
   "c_functions": 18,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "arch/sparc/kernel/uprobes.c",
+  "c_functions": 13,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -24396,10 +24693,12 @@
   "p": "arch/um/os-Linux/tty.c",
   "c_functions": 2,
   "missing_functions": [],
-  "missing_types": [],
+  "missing_types": [
+   "grantpt_info"
+  ],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": true
+  "complete": false
  },
  {
   "p": "arch/um/os-Linux/umid.c",
@@ -24789,12 +25088,10 @@
   "p": "arch/x86/coco/core.c",
   "c_functions": 11,
   "missing_functions": [],
-  "missing_types": [
-   "cc_attr_flags"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "arch/x86/coco/sev/noinstr.c",
@@ -25072,6 +25369,15 @@
   "complete": true
  },
  {
+  "p": "arch/x86/events/amd/power.c",
+  "c_functions": 12,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "arch/x86/events/intel/p6.c",
   "c_functions": 6,
   "missing_functions": [],
@@ -25084,12 +25390,10 @@
   "p": "arch/x86/events/msr.c",
   "c_functions": 13,
   "missing_functions": [],
-  "missing_types": [
-   "perf_msr_id"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "arch/x86/events/probe.c",
@@ -25193,6 +25497,15 @@
   "complete": true
  },
  {
+  "p": "arch/x86/kernel/acpi/madt_wakeup.c",
+  "c_functions": 12,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "arch/x86/kernel/acpi/sleep.c",
   "c_functions": 5,
   "missing_functions": [],
@@ -25209,6 +25522,15 @@
   "missing_defines": [
    "pr_fmt"
   ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "arch/x86/kernel/amd_node.c",
+  "c_functions": 14,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
   "missing_exports": [],
   "complete": true
  },
@@ -25522,6 +25844,15 @@
   "complete": true
  },
  {
+  "p": "arch/x86/kernel/cpu/mce/dev-mcelog.c",
+  "c_functions": 14,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "arch/x86/kernel/cpu/mce/genpool.c",
   "c_functions": 7,
   "missing_functions": [],
@@ -25768,6 +26099,15 @@
  {
   "p": "arch/x86/kernel/crash_dump_64.c",
   "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "arch/x86/kernel/devicetree.c",
+  "c_functions": 16,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -27784,6 +28124,15 @@
   "complete": true
  },
  {
+  "p": "arch/xtensa/lib/pci-auto.c",
+  "c_functions": 1,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "arch/xtensa/mm/fault.c",
   "c_functions": 2,
   "missing_functions": [],
@@ -28031,6 +28380,17 @@
   "complete": true
  },
  {
+  "p": "block/early-lookup.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [
+   "uuidcmp"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "block/error-injection.c",
   "c_functions": 12,
   "missing_functions": [],
@@ -28214,6 +28574,25 @@
   "complete": true
  },
  {
+  "p": "crypto/aegis128-neon-inner.c",
+  "c_functions": 10,
+  "missing_functions": [
+   "aegis128_load_state_neon",
+   "aegis128_save_state_neon",
+   "vminvq_s8",
+   "vqtbl1q_u8",
+   "vqtbx1q_u8"
+  ],
+  "missing_types": [
+   "aegis128_state"
+  ],
+  "missing_defines": [
+   "AES_ROUND"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "crypto/aegis128-neon.c",
   "c_functions": 6,
   "missing_functions": [],
@@ -28226,12 +28605,10 @@
   "p": "crypto/akcipher.c",
   "c_functions": 17,
   "missing_functions": [],
-  "missing_types": [
-   "crypto_akcipher_sync_data"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "crypto/algboss.c",
@@ -28245,6 +28622,15 @@
  {
   "p": "crypto/arc4.c",
   "c_functions": 5,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "crypto/aria_generic.c",
+  "c_functions": 10,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -28533,13 +28919,10 @@
   "p": "crypto/ecdsa-x962.c",
   "c_functions": 12,
   "missing_functions": [],
-  "missing_types": [
-   "ecdsa_x962_ctx",
-   "ecdsa_x962_signature_ctx"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "crypto/ecdsa.c",
@@ -28686,16 +29069,14 @@
   "p": "crypto/md4.c",
   "c_functions": 11,
   "missing_functions": [],
-  "missing_types": [
-   "md4_ctx"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "ROUND1",
    "ROUND2",
    "ROUND3"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "crypto/md5.c",
@@ -28839,13 +29220,10 @@
   "p": "crypto/tea.c",
   "c_functions": 10,
   "missing_functions": [],
-  "missing_types": [
-   "tea_ctx",
-   "xtea_ctx"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "crypto/twofish_generic.c",
@@ -28907,6 +29285,15 @@
  {
   "p": "drivers/accel/amdxdna/aie2_pm.c",
   "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/accel/amdxdna/aie2_solver.c",
+  "c_functions": 15,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -29120,6 +29507,15 @@
   "complete": true
  },
  {
+  "p": "drivers/accel/habanalabs/goya/goya_hwmgr.c",
+  "c_functions": 16,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/accel/ivpu/ivpu_coredump.c",
   "c_functions": 1,
   "missing_functions": [],
@@ -29140,6 +29536,15 @@
  {
   "p": "drivers/accel/ivpu/ivpu_gem_userptr.c",
   "c_functions": 3,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/accel/ivpu/ivpu_sysfs.c",
+  "c_functions": 8,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -29333,12 +29738,10 @@
   "p": "drivers/accessibility/speakup/speakup_dummy.c",
   "c_functions": 1,
   "missing_functions": [],
-  "missing_types": [
-   "default_vars_id"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/accessibility/speakup/speakup_ltlk.c",
@@ -30010,6 +30413,15 @@
   "complete": true
  },
  {
+  "p": "drivers/acpi/acpica/utmutex.c",
+  "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/acpi/acpica/utnonansi.c",
   "c_functions": 5,
   "missing_functions": [],
@@ -30466,6 +30878,15 @@
   "complete": true
  },
  {
+  "p": "drivers/acpi/processor_driver.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/acpi/processor_pdc.c",
   "c_functions": 4,
   "missing_functions": [],
@@ -30754,16 +31175,23 @@
   "p": "drivers/ata/ahci_st.c",
   "c_functions": 8,
   "missing_functions": [],
-  "missing_types": [
-   "st_ahci_drv_data"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/ata/ahci_sunxi.c",
   "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/ata/ata_generic.c",
+  "c_functions": 3,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -30875,6 +31303,21 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/ata/pata_efar.c",
+  "c_functions": 5,
+  "missing_functions": [
+   "efar_cable_detect",
+   "efar_init_one",
+   "efar_pre_reset",
+   "efar_set_dmamode",
+   "efar_set_piomode"
+  ],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/ata/pata_falcon.c",
@@ -31262,12 +31705,10 @@
   "p": "drivers/ata/sata_uli.c",
   "c_functions": 6,
   "missing_functions": [],
-  "missing_types": [
-   "uli_priv"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/auxdisplay/cfag12864b.c",
@@ -31701,6 +32142,20 @@
   "complete": false
  },
  {
+  "p": "drivers/base/test/test_async_driver_probe.c",
+  "c_functions": 3,
+  "missing_functions": [
+   "test_async_probe_exit",
+   "test_async_probe_init"
+  ],
+  "missing_types": [],
+  "missing_defines": [
+   "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/base/topology.c",
   "c_functions": 9,
   "missing_functions": [],
@@ -32068,17 +32523,11 @@
  {
   "p": "drivers/bus/da8xx-mstpri.c",
   "c_functions": 1,
-  "missing_functions": [
-   "da8xx_mstpri_probe"
-  ],
-  "missing_types": [
-   "da8xx_mstpri_board_priorities",
-   "da8xx_mstpri_descr",
-   "da8xx_mstpri_priority"
-  ],
+  "missing_functions": [],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/bus/fsl-mc/dpbp.c",
@@ -32388,6 +32837,17 @@
   "complete": true
  },
  {
+  "p": "drivers/char/ds1620.c",
+  "c_functions": 20,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "THERM_USE_PROC"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/char/hangcheck-timer.c",
   "c_functions": 7,
   "missing_functions": [],
@@ -32563,14 +33023,12 @@
   "p": "drivers/char/hw_random/iproc-rng200.c",
   "c_functions": 8,
   "missing_functions": [],
-  "missing_types": [
-   "iproc_rng200_dev"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "MAX_IDLE_TIME"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/char/hw_random/ixp4xx-rng.c",
@@ -32773,12 +33231,10 @@
   "p": "drivers/char/hw_random/virtio-rng.c",
   "c_functions": 12,
   "missing_functions": [],
-  "missing_types": [
-   "virtrng_info"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/char/hw_random/xiphera-trng.c",
@@ -33084,12 +33540,10 @@
   "p": "drivers/char/tpm/tpm_i2c_atmel.c",
   "c_functions": 7,
   "missing_functions": [],
-  "missing_types": [
-   "priv_data"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/char/tpm/tpm_loongson.c",
@@ -33702,6 +34156,18 @@
   "complete": true
  },
  {
+  "p": "drivers/clk/clk-loongson1.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "LS1X_CLK_DIV",
+   "LS1X_CLK_PLL"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/clk/clk-max77686.c",
   "c_functions": 6,
   "missing_functions": [],
@@ -34166,6 +34632,15 @@
   "complete": true
  },
  {
+  "p": "drivers/clk/imx/clk-imxrt1050.c",
+  "c_functions": 1,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/clk/imx/clk-lpcg-scu.c",
   "c_functions": 7,
   "missing_functions": [],
@@ -34281,14 +34756,12 @@
   "p": "drivers/clk/keystone/syscon-clk.c",
   "c_functions": 5,
   "missing_functions": [],
-  "missing_types": [
-   "ti_syscon_gate_clk_data"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "TI_SYSCON_CLK_GATE"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/clk/mediatek/clk-apmixed.c",
@@ -34975,6 +35448,19 @@
   "complete": true
  },
  {
+  "p": "drivers/clk/mediatek/clk-mt7981-infracfg.c",
+  "c_functions": 0,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "GATE_INFRA0",
+   "GATE_INFRA1",
+   "GATE_INFRA2"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/clk/mediatek/clk-mt7986-apmixed.c",
   "c_functions": 1,
   "missing_functions": [],
@@ -35159,6 +35645,18 @@
   "missing_types": [],
   "missing_defines": [
    "GATE_ICG"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/clk/mediatek/clk-mt8173-mfgtop.c",
+  "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "FORCE_ABORT",
+   "GATE_MFG"
   ],
   "missing_exports": [],
   "complete": true
@@ -35355,15 +35853,13 @@
   "p": "drivers/clk/mediatek/clk-mt8186-apmixedsys.c",
   "c_functions": 2,
   "missing_functions": [],
-  "missing_types": [
-   "fh_pll_id"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "FH",
    "PLL"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/clk/mediatek/clk-mt8186-cam.c",
@@ -36792,9 +37288,7 @@
   "p": "drivers/clk/mxs/clk-imx23.c",
   "c_functions": 2,
   "missing_functions": [],
-  "missing_types": [
-   "imx23_clk"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "CLKSEQ",
    "CPU",
@@ -36808,7 +37302,7 @@
    "SAIF"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/clk/mxs/clk-pll.c",
@@ -36854,6 +37348,27 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/clk/nxp/clk-lpc18xx-ccu.c",
+  "c_functions": 8,
+  "missing_functions": [
+   "lpc18xx_ccu_branch_clk_get",
+   "lpc18xx_ccu_gate_disable",
+   "lpc18xx_ccu_gate_enable",
+   "lpc18xx_ccu_gate_endisable",
+   "lpc18xx_ccu_gate_is_enabled",
+   "lpc18xx_ccu_init",
+   "lpc18xx_ccu_register_branch_clks",
+   "lpc18xx_ccu_register_branch_gate_div"
+  ],
+  "missing_types": [
+   "lpc18xx_branch_clk_data",
+   "lpc18xx_clk_branch"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/clk/nxp/clk-lpc18xx-creg.c",
@@ -37371,16 +37886,26 @@
   "p": "drivers/clk/renesas/r7s9210-cpg-mssr.c",
   "c_functions": 3,
   "missing_functions": [],
-  "missing_types": [
-   "clk_ids",
-   "rz_clk_types"
-  ],
+  "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/clk/renesas/r8a7792-cpg-mssr.c",
+  "c_functions": 1,
+  "missing_functions": [],
+  "missing_types": [
+   "clk_ids"
+  ],
+  "missing_defines": [
+   "CPG_PLL_CONFIG_INDEX"
+  ],
   "missing_exports": [],
   "complete": false
  },
  {
-  "p": "drivers/clk/renesas/r8a7792-cpg-mssr.c",
+  "p": "drivers/clk/renesas/r8a779f0-cpg-mssr.c",
   "c_functions": 1,
   "missing_functions": [],
   "missing_types": [
@@ -38304,6 +38829,15 @@
  {
   "p": "drivers/clk/tegra/clk-pll-out.c",
   "c_functions": 5,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/clk/tegra/clk-sdmmc-mux.c",
+  "c_functions": 11,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -39259,12 +39793,10 @@
   "p": "drivers/clocksource/timer-msc313e.c",
   "c_functions": 15,
   "missing_functions": [],
-  "missing_types": [
-   "msc313e_delay"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/clocksource/timer-npcm7xx.c",
@@ -39398,6 +39930,20 @@
   "complete": true
  },
  {
+  "p": "drivers/clocksource/timer-rtl-otto.c",
+  "c_functions": 21,
+  "missing_functions": [],
+  "missing_types": [
+   "rttm_cs"
+  ],
+  "missing_defines": [
+   "RTTM_DEBUG",
+   "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/clocksource/timer-sprd.c",
   "c_functions": 14,
   "missing_functions": [],
@@ -39411,6 +39957,15 @@
  {
   "p": "drivers/clocksource/timer-stm32-lp.c",
   "c_functions": 13,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/clocksource/timer-stm32.c",
+  "c_functions": 16,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -39495,6 +40050,18 @@
   "complete": true
  },
  {
+  "p": "drivers/comedi/drivers/8255_pci.c",
+  "c_functions": 3,
+  "missing_functions": [],
+  "missing_types": [
+   "pci_8255_boardid",
+   "pci_8255_boardinfo"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/comedi/drivers/8255.c",
   "c_functions": 2,
   "missing_functions": [],
@@ -39526,6 +40093,17 @@
   ],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/comedi/drivers/addi_apci_2032.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [
+   "apci2032_int_private"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/comedi/drivers/addi_apci_2200.c",
@@ -39580,15 +40158,13 @@
   "p": "drivers/comedi/drivers/adq12b.c",
   "c_functions": 5,
   "missing_functions": [],
-  "missing_types": [
-   "adq12b_private"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "ADQ12B_CTREG_CHAN",
    "ADQ12B_CTREG_RANGE"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/comedi/drivers/adv_pci1720.c",
@@ -39745,6 +40321,15 @@
  {
   "p": "drivers/comedi/drivers/comedi_isadma.c",
   "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/comedi/drivers/comedi_parport.c",
+  "c_functions": 10,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -39994,6 +40579,15 @@
   "complete": true
  },
  {
+  "p": "drivers/comedi/drivers/ni_routing/ni_device_routes/pci-6733.c",
+  "c_functions": 0,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/comedi/drivers/ni_routing/ni_device_routes/pxi-6733.c",
   "c_functions": 0,
   "missing_functions": [],
@@ -40068,6 +40662,22 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/comedi/drivers/rti800.c",
+  "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [
+   "rti800_board",
+   "rti800_private"
+  ],
+  "missing_defines": [
+   "RTI800_9513A_CNTRL",
+   "RTI800_9513A_DATA",
+   "RTI800_9513A_STATUS"
+  ],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/comedi/drivers/rti802.c",
@@ -40430,6 +41040,15 @@
   "complete": true
  },
  {
+  "p": "drivers/cpufreq/sparc-us2e-cpufreq.c",
+  "c_functions": 16,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/cpufreq/sparc-us3-cpufreq.c",
   "c_functions": 9,
   "missing_functions": [],
@@ -40708,6 +41327,15 @@
  {
   "p": "drivers/crypto/amcc/crypto4xx_trng.c",
   "c_functions": 5,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/crypto/amlogic/amlogic-gxl-core.c",
+  "c_functions": 8,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -41479,6 +42107,15 @@
   "complete": true
  },
  {
+  "p": "drivers/crypto/intel/qat/qat_common/adf_sriov.c",
+  "c_functions": 12,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/crypto/intel/qat/qat_common/adf_sysfs_anti_rb.c",
   "c_functions": 6,
   "missing_functions": [],
@@ -41499,6 +42136,30 @@
  {
   "p": "drivers/crypto/intel/qat/qat_common/adf_sysfs_ras_counters.c",
   "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/crypto/intel/qat/qat_common/adf_sysfs_rl.c",
+  "c_functions": 19,
+  "missing_functions": [],
+  "missing_types": [
+   "rl_ops",
+   "rl_params"
+  ],
+  "missing_defines": [
+   "GET_RL_STRUCT",
+   "dev_fmt"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
+  "p": "drivers/crypto/intel/qat/qat_common/adf_sysfs.c",
+  "c_functions": 13,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -41558,13 +42219,11 @@
  {
   "p": "drivers/crypto/intel/qat/qat_common/qat_bl.c",
   "c_functions": 3,
-  "missing_functions": [
-   "__qat_bl_sgl_to_bufl"
-  ],
+  "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/crypto/intel/qat/qat_common/qat_comp_zstd_utils.c",
@@ -41583,6 +42242,15 @@
   "missing_defines": [
    "SEC"
   ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/crypto/intel/qat/qat_common/qat_crypto.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
   "missing_exports": [],
   "complete": true
  },
@@ -41837,12 +42505,10 @@
   "p": "drivers/cxl/core/atl.c",
   "c_functions": 3,
   "missing_functions": [],
-  "missing_types": [
-   "prm_cxl_dpa_spa_data"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/cxl/core/mce.c",
@@ -42012,6 +42678,17 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/dibs/dibs_loopback.c",
+  "c_functions": 16,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "DIBS_DMA_ADDR_INVALID"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -42831,9 +43508,7 @@
   "p": "drivers/edac/scrub.c",
   "c_functions": 3,
   "missing_functions": [],
-  "missing_types": [
-   "edac_scrub_attributes"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "EDAC_SCRUB_ATTR_RO",
    "EDAC_SCRUB_ATTR_RW",
@@ -42843,7 +43518,7 @@
    "TO_SCRUB_DEV_ATTR"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/edac/sifive_edac.c",
@@ -43102,12 +43777,10 @@
   "p": "drivers/firmware/broadcom/bcm47xx_nvram.c",
   "c_functions": 9,
   "missing_functions": [],
-  "missing_types": [
-   "nvram_header"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/firmware/broadcom/tee_bnxt_fw.c",
@@ -43789,6 +44462,18 @@
   "complete": true
  },
  {
+  "p": "drivers/firmware/meson/meson_sm.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "CMD",
+   "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/firmware/mtk-adsp-ipc.c",
   "c_functions": 4,
   "missing_functions": [],
@@ -43845,12 +44530,10 @@
   "p": "drivers/firmware/samsung/exynos-acpm-pmic.c",
   "c_functions": 13,
   "missing_functions": [],
-  "missing_types": [
-   "exynos_acpm_pmic_func"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/firmware/samsung/exynos-acpm-tmu.c",
@@ -44126,12 +44809,10 @@
   "p": "drivers/fpga/tests/fpga-region-test.c",
   "c_functions": 7,
   "missing_functions": [],
-  "missing_types": [
-   "test_ctx"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/fpga/ts73xx-fpga.c",
@@ -44223,6 +44904,17 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gnss/core.c",
+  "c_functions": 16,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "pr_fmt"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -44564,6 +45256,15 @@
   "missing_defines": [
    "DRIVER_NAME"
   ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gpio/gpio-ftgpio010.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
   "missing_exports": [],
   "complete": true
  },
@@ -44958,14 +45659,10 @@
   "p": "drivers/gpio/gpio-raspberrypi-exp.c",
   "c_functions": 7,
   "missing_functions": [],
-  "missing_types": [
-   "gpio_get_config",
-   "gpio_get_set_state",
-   "gpio_set_config"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/gpio/gpio-rc5t583.c",
@@ -46037,14 +46734,11 @@
  {
   "p": "drivers/gpu/drm/amd/amdgpu/smuio_v15_0_8.c",
   "c_functions": 11,
-  "missing_functions": [
-   "smuio_v15_0_8_is_connected_with_ethernet_switch",
-   "smuio_v15_0_8_is_custom_hbm_supported"
-  ],
+  "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/gpu/drm/amd/amdgpu/smuio_v9_0.c",
@@ -46757,6 +47451,17 @@
   "complete": true
  },
  {
+  "p": "drivers/gpu/drm/amd/display/dc/dce/dmub_abm.c",
+  "c_functions": 15,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "TO_DMUB_ABM"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/gpu/drm/amd/display/dc/dce/dmub_hw_lock_mgr.c",
   "c_functions": 7,
   "missing_functions": [],
@@ -47243,6 +47948,15 @@
   "missing_defines": [
    "DC_RUN_WITH_PREEMPTION_ENABLED"
   ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gpu/drm/amd/display/dc/dpp/dcn32/dcn32_dpp.c",
+  "c_functions": 3,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
   "missing_exports": [],
   "complete": true
  },
@@ -48081,6 +48795,24 @@
   "complete": true
  },
  {
+  "p": "drivers/gpu/drm/amd/display/dc/hwss/dcn32/dcn32_init.c",
+  "c_functions": 1,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gpu/drm/amd/display/dc/hwss/dcn35/dcn35_init.c",
+  "c_functions": 1,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/gpu/drm/amd/display/dc/hwss/dcn351/dcn351_hwseq.c",
   "c_functions": 4,
   "missing_functions": [],
@@ -48134,6 +48866,15 @@
   "complete": true
  },
  {
+  "p": "drivers/gpu/drm/amd/display/dc/hwss/dcn60/dcn60_init.c",
+  "c_functions": 1,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/gpu/drm/amd/display/dc/irq/dce120/irq_service_dce120.c",
   "c_functions": 2,
   "missing_functions": [],
@@ -48149,6 +48890,26 @@
    "gpio_pad_int_entry",
    "hpd_int_entry",
    "hpd_rx_int_entry"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gpu/drm/amd/display/dc/irq/dce80/irq_service_dce80.c",
+  "c_functions": 2,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "dc_underflow_int_entry",
+   "dp_sink_int_entry",
+   "dummy_irq_entry",
+   "gpio_pad_int_entry",
+   "hpd_int_entry",
+   "hpd_rx_int_entry",
+   "i2c_int_entry",
+   "pflip_int_entry",
+   "vblank_int_entry",
+   "vupdate_int_entry"
   ],
   "missing_exports": [],
   "complete": true
@@ -48934,6 +49695,15 @@
   "complete": true
  },
  {
+  "p": "drivers/gpu/drm/arm/display/komeda/komeda_dev.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/gpu/drm/arm/display/komeda/komeda_drv.c",
   "c_functions": 8,
   "missing_functions": [],
@@ -49327,6 +50097,17 @@
   "complete": true
  },
  {
+  "p": "drivers/gpu/drm/bridge/tc358762.c",
+  "c_functions": 12,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "LCDCTRL_VSDELAY"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/gpu/drm/bridge/th1520-dw-hdmi.c",
   "c_functions": 4,
   "missing_functions": [],
@@ -49395,6 +50176,17 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gpu/drm/display/drm_dp_aux_dev.c",
+  "c_functions": 14,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "to_auxdev"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -49755,6 +50547,15 @@
   "complete": true
  },
  {
+  "p": "drivers/gpu/drm/etnaviv/etnaviv_hwdb.c",
+  "c_functions": 1,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/gpu/drm/etnaviv/etnaviv_iommu.c",
   "c_functions": 6,
   "missing_functions": [],
@@ -50059,6 +50860,15 @@
   "complete": true
  },
  {
+  "p": "drivers/gpu/drm/hisilicon/kirin/kirin_drm_drv.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/gpu/drm/hyperv/hyperv_drm_drv.c",
   "c_functions": 10,
   "missing_functions": [],
@@ -50153,6 +50963,15 @@
   "complete": true
  },
  {
+  "p": "drivers/gpu/drm/i915/display/intel_dbuf_bw.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/gpu/drm/i915/display/intel_de.c",
   "c_functions": 12,
   "missing_functions": [],
@@ -50187,6 +51006,22 @@
   "missing_defines": [
    "REGISTER",
    "RO"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gpu/drm/i915/display/intel_display_params.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "DUP",
+   "FREE",
+   "MEMBER",
+   "PRINT",
+   "intel_display_param_named",
+   "intel_display_param_named_unsafe"
   ],
   "missing_exports": [],
   "complete": true
@@ -50285,6 +51120,15 @@
  },
  {
   "p": "drivers/gpu/drm/i915/display/intel_encoder.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gpu/drm/i915/display/intel_frontbuffer.c",
   "c_functions": 9,
   "missing_functions": [],
   "missing_types": [],
@@ -50829,6 +51673,15 @@
   "complete": true
  },
  {
+  "p": "drivers/gpu/drm/i915/gt/selftest_engine_cs.c",
+  "c_functions": 13,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/gpu/drm/i915/gt/selftest_engine_heartbeat.c",
   "c_functions": 19,
   "missing_functions": [],
@@ -50867,6 +51720,15 @@
  {
   "p": "drivers/gpu/drm/i915/gt/selftest_rc6.c",
   "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gpu/drm/i915/gt/selftest_reset.c",
+  "c_functions": 7,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -51569,6 +52431,15 @@
   "complete": true
  },
  {
+  "p": "drivers/gpu/drm/i915/selftests/mock_gem_device.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/gpu/drm/i915/selftests/mock_gtt.c",
   "c_functions": 11,
   "missing_functions": [],
@@ -51827,6 +52698,26 @@
   "complete": true
  },
  {
+  "p": "drivers/gpu/drm/imx/dc/dc-lb.c",
+  "c_functions": 15,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "ALPHA",
+   "CTRL_MODE",
+   "PIXENGCFG_DYNAMIC_PRIM_SEL",
+   "PIXENGCFG_DYNAMIC_SEC_SEL",
+   "PRIM_A_BLD_FUNC",
+   "PRIM_C_BLD_FUNC",
+   "SEC_A_BLD_FUNC",
+   "SEC_C_BLD_FUNC",
+   "SHDLDSEL",
+   "SHDTOKSEL"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/gpu/drm/imx/dc/dc-pe.c",
   "c_functions": 6,
   "missing_functions": [],
@@ -51908,6 +52799,15 @@
  {
   "p": "drivers/gpu/drm/imx/dcss/dcss-ss.c",
   "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gpu/drm/imx/ipuv3/dw_hdmi-imx.c",
+  "c_functions": 6,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -52289,6 +53189,24 @@
   "complete": true
  },
  {
+  "p": "drivers/gpu/drm/mgag200/mgag200_g200er.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gpu/drm/mgag200/mgag200_g200ev.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/gpu/drm/mgag200/mgag200_g200ew3.c",
   "c_functions": 5,
   "missing_functions": [],
@@ -52430,9 +53348,23 @@
  {
   "p": "drivers/gpu/drm/msm/disp/dpu1/dpu_hw_merge3d.c",
   "c_functions": 3,
-  "missing_functions": [],
+  "missing_functions": [
+   "_setup_merge_3d_ops"
+  ],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
+  "p": "drivers/gpu/drm/msm/disp/dpu1/dpu_hw_top.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "TRAFFIC_SHAPER_RD_CLIENT",
+   "TRAFFIC_SHAPER_WR_CLIENT"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -52453,6 +53385,17 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gpu/drm/msm/disp/dpu1/dpu_vbif.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "pr_fmt"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -53006,6 +53949,15 @@
  },
  {
   "p": "drivers/gpu/drm/nouveau/dispnv50/head917d.c",
+  "c_functions": 0,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gpu/drm/nouveau/dispnv50/headc57d.c",
   "c_functions": 0,
   "missing_functions": [],
   "missing_types": [],
@@ -53636,6 +54588,15 @@
  },
  {
   "p": "drivers/gpu/drm/nouveau/nvkm/core/mm.c",
+  "c_functions": 0,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gpu/drm/nouveau/nvkm/core/object.c",
   "c_functions": 0,
   "missing_functions": [],
   "missing_types": [],
@@ -56868,6 +57829,17 @@
   "complete": true
  },
  {
+  "p": "drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/fbsr.c",
+  "c_functions": 0,
+  "missing_functions": [],
+  "missing_types": [
+   "fbsr_item"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/nvdec.c",
   "c_functions": 0,
   "missing_functions": [],
@@ -56931,6 +57903,15 @@
   "complete": true
  },
  {
+  "p": "drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r570/disp.c",
+  "c_functions": 0,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r570/fbsr.c",
   "c_functions": 0,
   "missing_functions": [],
@@ -56952,6 +57933,15 @@
  },
  {
   "p": "drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r570/gr.c",
+  "c_functions": 0,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r570/gsp.c",
   "c_functions": 0,
   "missing_functions": [],
   "missing_types": [],
@@ -57823,12 +58813,10 @@
   "p": "drivers/gpu/drm/nouveau/nvkm/subdev/mxm/nv50.c",
   "c_functions": 0,
   "missing_functions": [],
-  "missing_types": [
-   "context"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/gpu/drm/nouveau/nvkm/subdev/pci/agp.c",
@@ -58719,12 +59707,10 @@
   "p": "drivers/gpu/drm/panel/panel-feiyang-fy07024di26a30d.c",
   "c_functions": 8,
   "missing_functions": [],
-  "missing_types": [
-   "feiyang_init_cmd"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/gpu/drm/panel/panel-focaltech-ota7290b.c",
@@ -58842,6 +59828,15 @@
   "complete": false
  },
  {
+  "p": "drivers/gpu/drm/panel/panel-lincolntech-lcd197.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/gpu/drm/panel/panel-lvds.c",
   "c_functions": 8,
   "missing_functions": [],
@@ -58852,6 +59847,15 @@
  },
  {
   "p": "drivers/gpu/drm/panel/panel-lxd-m9189a.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gpu/drm/panel/panel-mantix-mlaf057we51.c",
   "c_functions": 9,
   "missing_functions": [],
   "missing_types": [],
@@ -59013,6 +60017,15 @@
   "complete": true
  },
  {
+  "p": "drivers/gpu/drm/panel/panel-samsung-s6e8fc0-m1906f9.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/gpu/drm/panel/panel-samsung-sofef00.c",
   "c_functions": 12,
   "missing_functions": [],
@@ -59045,12 +60058,10 @@
   "p": "drivers/gpu/drm/panel/panel-sharp-ls037v7dw01.c",
   "c_functions": 7,
   "missing_functions": [],
-  "missing_types": [
-   "ls037v7dw01_panel"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/gpu/drm/panel/panel-sharp-ls043t1le01.c",
@@ -59315,14 +60326,8 @@
  {
   "p": "drivers/gpu/drm/radeon/mkregtable.c",
   "c_functions": 10,
-  "missing_functions": [
-   "INIT_LIST_HEAD",
-   "__list_add",
-   "list_add_tail"
-  ],
-  "missing_types": [
-   "list_head"
-  ],
+  "missing_functions": [],
+  "missing_types": [],
   "missing_defines": [
    "container_of",
    "list_entry",
@@ -59330,7 +60335,7 @@
    "offsetof"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/gpu/drm/radeon/radeon_benchmark.c",
@@ -59427,6 +60432,15 @@
  {
   "p": "drivers/gpu/drm/radeon/rv770_dma.c",
   "c_functions": 1,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gpu/drm/radeon/si_dma.c",
+  "c_functions": 6,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -59712,12 +60726,10 @@
   "p": "drivers/gpu/drm/sti/sti_hdmi_tx3g4c28phy.c",
   "c_functions": 2,
   "missing_functions": [],
-  "missing_types": [
-   "plldividers_s"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/gpu/drm/sti/sti_plane.c",
@@ -60211,6 +61223,17 @@
   "complete": true
  },
  {
+  "p": "drivers/gpu/drm/ttm/ttm_device.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/gpu/drm/ttm/ttm_execbuf_util.c",
   "c_functions": 4,
   "missing_functions": [],
@@ -60469,6 +61492,15 @@
  },
  {
   "p": "drivers/gpu/drm/verisilicon/vs_crtc.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gpu/drm/verisilicon/vs_cursor_plane.c",
   "c_functions": 7,
   "missing_functions": [],
   "missing_types": [],
@@ -60971,6 +62003,15 @@
   "complete": true
  },
  {
+  "p": "drivers/gpu/drm/xe/xe_force_wake.c",
+  "c_functions": 14,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/gpu/drm/xe/xe_gen_wa_oob.c",
   "c_functions": 7,
   "missing_functions": [],
@@ -61241,12 +62282,10 @@
   "p": "drivers/gpu/drm/xe/xe_module.c",
   "c_functions": 9,
   "missing_functions": [],
-  "missing_types": [
-   "init_funcs"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/gpu/drm/xe/xe_nvm.c",
@@ -61422,6 +62461,18 @@
   "missing_types": [],
   "missing_defines": [
    "DEFINE_XE_SRIOV_VFIO_FUNCTION"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/gpu/drm/xe/xe_step.c",
+  "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "COMMON_STEP",
+   "STEP_NAME_CASE"
   ],
   "missing_exports": [],
   "complete": true
@@ -62804,26 +63855,19 @@
   "p": "drivers/hid/hid-uclogic-params-test.c",
   "c_functions": 3,
   "missing_functions": [],
-  "missing_types": [
-   "fake_device"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/hid/hid-uclogic-rdesc-test.c",
   "c_functions": 2,
-  "missing_functions": [
-   "hid_test_uclogic_template",
-   "uclogic_template_case_desc"
-  ],
-  "missing_types": [
-   "uclogic_template_case"
-  ],
+  "missing_functions": [],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/hid/hid-universal-pidff.c",
@@ -63169,12 +64213,10 @@
   "p": "drivers/hwmon/ad7414.c",
   "c_functions": 9,
   "missing_functions": [],
-  "missing_types": [
-   "ad7414_data"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/hwmon/ad7418.c",
@@ -63209,13 +64251,10 @@
   "p": "drivers/hwmon/ads7828.c",
   "c_functions": 3,
   "missing_functions": [],
-  "missing_types": [
-   "ads7828_chips",
-   "ads7828_data"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/hwmon/ads7871.c",
@@ -63461,14 +64500,11 @@
  {
   "p": "drivers/hwmon/ltc4222.c",
   "c_functions": 4,
-  "missing_functions": [
-   "ltc4222_bool_show",
-   "ltc4222_value_show"
-  ],
+  "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/hwmon/ltc4260.c",
@@ -63483,12 +64519,10 @@
   "p": "drivers/hwmon/ltc4261.c",
   "c_functions": 5,
   "missing_functions": [],
-  "missing_types": [
-   "ltc4261_data"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/hwmon/ltq-cputemp.c",
@@ -63572,12 +64606,10 @@
   "p": "drivers/hwmon/mc34vr500.c",
   "c_functions": 5,
   "missing_functions": [],
-  "missing_types": [
-   "mc34vr500_data"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/hwmon/mcp3021.c",
@@ -63795,16 +64827,14 @@
   "p": "drivers/hwmon/pmbus/inspur-ipsps.c",
   "c_functions": 5,
   "missing_functions": [],
-  "missing_types": [
-   "ipsps_index"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "MODE_ACTIVE_STRING",
    "MODE_REDUNDANCY_STRING",
    "MODE_STANDBY_STRING"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/hwmon/pmbus/ir35221.c",
@@ -63994,12 +65024,10 @@
   "p": "drivers/hwmon/pmbus/mp5990.c",
   "c_functions": 3,
   "missing_functions": [],
-  "missing_types": [
-   "chips"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/hwmon/pmbus/mp9941.c",
@@ -64250,6 +65278,18 @@
   "complete": true
  },
  {
+  "p": "drivers/hwmon/scpi-hwmon.c",
+  "c_functions": 3,
+  "missing_functions": [],
+  "missing_types": [
+   "scpi_thermal_zone",
+   "sensor_data"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/hwmon/sfctemp.c",
   "c_functions": 12,
   "missing_functions": [],
@@ -64259,6 +65299,19 @@
   "complete": true
  },
  {
+  "p": "drivers/hwmon/sg2042-mcu.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [
+   "sg2042_mcu_data"
+  ],
+  "missing_defines": [
+   "DEFINE_MCU_DEBUG_ATTR"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/hwmon/sht21.c",
   "c_functions": 8,
   "missing_functions": [],
@@ -64266,6 +65319,18 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/hwmon/shtc1.c",
+  "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [
+   "shtc1_data",
+   "shtcx_chips"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/hwmon/sl28cpld-hwmon.c",
@@ -64566,6 +65631,24 @@
   "complete": true
  },
  {
+  "p": "drivers/hwtracing/coresight/coresight-trace-id.c",
+  "c_functions": 21,
+  "missing_functions": [
+   "coresight_trace_id_dump_table"
+  ],
+  "missing_types": [
+   "trace_id_flags"
+  ],
+  "missing_defines": [
+   "DUMP_ID",
+   "DUMP_ID_CPU",
+   "DUMP_ID_MAP",
+   "PERF_SESSION"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/hwtracing/intel_th/acpi.c",
   "c_functions": 2,
   "missing_functions": [],
@@ -64691,6 +65774,18 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/i2c/busses/i2c-au1550.c",
+  "c_functions": 14,
+  "missing_functions": [
+   "RD",
+   "WR"
+  ],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/i2c/busses/i2c-cbus-gpio.c",
@@ -64896,12 +65991,10 @@
   "p": "drivers/i2c/busses/i2c-pca-platform.c",
   "c_functions": 12,
   "missing_functions": [],
-  "missing_types": [
-   "i2c_pca_pf_data"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/i2c/busses/i2c-pxa-pci.c",
@@ -64938,6 +66031,17 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/i2c/busses/i2c-sis96x.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "SIS96x_BAR"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -65122,12 +66226,10 @@
   "p": "drivers/i2c/muxes/i2c-mux-gpio.c",
   "c_functions": 6,
   "missing_functions": [],
-  "missing_types": [
-   "gpiomux"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/i2c/muxes/i2c-mux-gpmux.c",
@@ -65178,12 +66280,10 @@
   "p": "drivers/i2c/muxes/i2c-mux-reg.c",
   "c_functions": 6,
   "missing_functions": [],
-  "missing_types": [
-   "regmux"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/i3c/master/ast2600-i3c-master.c",
@@ -65197,6 +66297,26 @@
    "AST2600_I3CG_REG1_INST_ID",
    "AST2600_I3CG_REG1_PENDING_INT",
    "AST2600_I3CG_REG1_SA"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/i3c/master/mipi-i3c-hci/cmd_v2.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "CMD_A0_ASSIGN_ADDRESS",
+   "CMD_A0_TID",
+   "CMD_A0_XFER_RATE",
+   "CMD_A1_DATA_LENGTH",
+   "CMD_U0_DEV_ADDRESS",
+   "CMD_U0_IDB_COUNT",
+   "CMD_U0_MODE_INDEX",
+   "CMD_U0_NACK_RCNT",
+   "CMD_U0_RnW",
+   "CMD_U0_TID"
   ],
   "missing_exports": [],
   "complete": true
@@ -65230,6 +66350,17 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/iio/accel/adis16209.c",
+  "c_functions": 3,
+  "missing_functions": [],
+  "missing_types": [
+   "adis16209_scan"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/iio/accel/adxl313_i2c.c",
@@ -65705,6 +66836,20 @@
   "complete": false
  },
  {
+  "p": "drivers/iio/adc/ad7887.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [
+   "ad7887_channels",
+   "ad7887_supported_device_ids"
+  ],
+  "missing_defines": [
+   "AD7887_CHANNEL"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/iio/adc/ep93xx_adc.c",
   "c_functions": 3,
   "missing_functions": [],
@@ -65939,6 +67084,17 @@
   "complete": true
  },
  {
+  "p": "drivers/iio/adc/mt6323-auxadc.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "MTK_PMIC_IIO_CHAN"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/iio/adc/mt6370-adc.c",
   "c_functions": 9,
   "missing_functions": [],
@@ -66048,6 +67204,19 @@
   ],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/iio/adc/ti-adc128s052.c",
+  "c_functions": 3,
+  "missing_functions": [],
+  "missing_types": [
+   "adc128_configuration"
+  ],
+  "missing_defines": [
+   "ADC128_VOLTAGE_CHANNEL"
+  ],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/iio/adc/ti-adc161s626.c",
@@ -66285,6 +67454,17 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/iio/chemical/sps30.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "SPS30_CHAN"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -66681,16 +67861,14 @@
   "p": "drivers/iio/dac/vf610_dac.c",
   "c_functions": 10,
   "missing_functions": [],
-  "missing_types": [
-   "vf610_conversion_mode_sel"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "VF610_DAC_CHAN",
    "VF610_DAC_DAT0",
    "VF610_DACx_STATCTRL"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/iio/dummy/iio_dummy_evgen.c",
@@ -66859,6 +68037,17 @@
    "hdc2010_addr_groups",
    "hdc2010_data",
    "hdc2010_reg_record"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
+  "p": "drivers/iio/humidity/hid-sensor-humidity.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [
+   "hid_humidity_state"
   ],
   "missing_defines": [],
   "missing_exports": [],
@@ -67047,6 +68236,30 @@
   "complete": true
  },
  {
+  "p": "drivers/iio/imu/inv_icm42607/inv_icm42607_accel.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [
+   "inv_icm42607_accel_scan"
+  ],
+  "missing_defines": [
+   "INV_ICM42607_ACCEL_CHAN"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
+  "p": "drivers/iio/imu/inv_icm42607/inv_icm42607_gyro.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "INV_ICM42607_GYRO_CHAN"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/iio/imu/inv_icm42607/inv_icm42607_i2c.c",
   "c_functions": 2,
   "missing_functions": [],
@@ -67128,6 +68341,15 @@
   "complete": true
  },
  {
+  "p": "drivers/iio/imu/inv_mpu6050/inv_mpu_magn.c",
+  "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/iio/imu/inv_mpu6050/inv_mpu_ring.c",
   "c_functions": 2,
   "missing_functions": [],
@@ -67139,6 +68361,15 @@
  {
   "p": "drivers/iio/imu/inv_mpu6050/inv_mpu_spi.c",
   "c_functions": 2,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/iio/imu/inv_mpu6050/inv_mpu_trigger.c",
+  "c_functions": 10,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -67309,12 +68540,10 @@
   "p": "drivers/iio/light/al3010.c",
   "c_functions": 8,
   "missing_functions": [],
-  "missing_types": [
-   "al3xxxx_range"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/iio/light/al3320a.c",
@@ -67327,6 +68556,17 @@
   "missing_defines": [
    "AL3320A_SCALE_AVAILABLE"
   ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
+  "p": "drivers/iio/light/apds9999.c",
+  "c_functions": 5,
+  "missing_functions": [],
+  "missing_types": [
+   "apds9999_data"
+  ],
+  "missing_defines": [],
   "missing_exports": [],
   "complete": false
  },
@@ -67345,14 +68585,12 @@
   "p": "drivers/iio/light/cm3323.c",
   "c_functions": 7,
   "missing_functions": [],
-  "missing_types": [
-   "cm3323_data"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "CM3323_COLOR_CHANNEL"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/iio/light/cm3605.c",
@@ -67539,6 +68777,17 @@
   "complete": true
  },
  {
+  "p": "drivers/iio/potentiometer/ad5110.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "AD5110_COMPATIBLE"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/iio/potentiometer/ad5272.c",
   "c_functions": 6,
   "missing_functions": [],
@@ -67551,16 +68800,12 @@
   "p": "drivers/iio/potentiometer/ds1803.c",
   "c_functions": 6,
   "missing_functions": [],
-  "missing_types": [
-   "ds1803_cfg",
-   "ds1803_data",
-   "ds1803_type"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "DS1803_CHANNEL"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/iio/potentiometer/max5432.c",
@@ -67910,6 +69155,15 @@
   "complete": true
  },
  {
+  "p": "drivers/iio/proximity/ping.c",
+  "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/iio/proximity/pulsedlight-lidar-lite-v2.c",
   "c_functions": 13,
   "missing_functions": [],
@@ -68212,13 +69466,11 @@
  {
   "p": "drivers/infiniband/core/uverbs_std_types_dmabuf.c",
   "c_functions": 7,
-  "missing_functions": [
-   "UVERBS_HANDLER"
-  ],
+  "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/infiniband/core/uverbs_std_types_dmah.c",
@@ -68423,6 +69675,28 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/infiniband/hw/hfi1/msix.c",
+  "c_functions": 12,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/infiniband/hw/hfi1/opfn.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "IB_BTHE_E",
+   "OPFN_CODE",
+   "OPFN_MASK"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -68666,12 +69940,10 @@
   "p": "drivers/infiniband/hw/mlx5/data_direct.c",
   "c_functions": 11,
   "missing_functions": [],
-  "missing_types": [
-   "mlx5_data_direct_registration"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/infiniband/hw/mlx5/dmah.c",
@@ -68747,6 +70019,17 @@
   "complete": false
  },
  {
+  "p": "drivers/infiniband/hw/mthca/mthca_allocator.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "MTHCA_ARRAY_MASK"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/infiniband/hw/mthca/mthca_catas.c",
   "c_functions": 7,
   "missing_functions": [],
@@ -68812,6 +70095,15 @@
   "complete": true
  },
  {
+  "p": "drivers/infiniband/hw/usnic/usnic_fwd.c",
+  "c_functions": 16,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/infiniband/hw/usnic/usnic_ib_sysfs.c",
   "c_functions": 7,
   "missing_functions": [],
@@ -68859,6 +70151,15 @@
  {
   "p": "drivers/infiniband/hw/vmw_pvrdma/pvrdma_doorbell.c",
   "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/infiniband/hw/vmw_pvrdma/pvrdma_misc.c",
+  "c_functions": 18,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -69012,6 +70313,15 @@
   "complete": true
  },
  {
+  "p": "drivers/infiniband/sw/rxe/rxe_recv.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/infiniband/sw/rxe/rxe_srq.c",
   "c_functions": 5,
   "missing_functions": [],
@@ -69130,6 +70440,15 @@
   "complete": true
  },
  {
+  "p": "drivers/input/ff-core.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/input/gameport/emu10k1-gp.c",
   "c_functions": 2,
   "missing_functions": [],
@@ -69237,6 +70556,24 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": false
+ },
+ {
+  "p": "drivers/input/joystick/gf2k.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "GB",
+   "GF2K_ID_F23P",
+   "GF2K_ID_F30",
+   "GF2K_ID_F305",
+   "GF2K_ID_F30D",
+   "GF2K_ID_F31",
+   "GF2K_ID_F31D",
+   "GF2K_ID_G09"
+  ],
+  "missing_exports": [],
+  "complete": true
  },
  {
   "p": "drivers/input/joystick/guillemot.c",
@@ -69502,6 +70839,18 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/input/keyboard/hilkbd.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "HILBASE",
+   "HIL_IRQ"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -71140,6 +72489,18 @@
   "complete": true
  },
  {
+  "p": "drivers/interconnect/icc-kunit.c",
+  "c_functions": 13,
+  "missing_functions": [],
+  "missing_types": [
+   "icc_test_priv",
+   "test_node_data"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/interconnect/imx/imx8mm.c",
   "c_functions": 1,
   "missing_functions": [],
@@ -71195,6 +72556,15 @@
  },
  {
   "p": "drivers/interconnect/mediatek/mt8195.c",
+  "c_functions": 0,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/interconnect/mediatek/mt8196.c",
   "c_functions": 0,
   "missing_functions": [],
   "missing_types": [],
@@ -71500,6 +72870,17 @@
   "complete": true
  },
  {
+  "p": "drivers/irqchip/irq-al-fic.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [
+   "al_fic_state"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/irqchip/irq-alpine-msi.c",
   "c_functions": 8,
   "missing_functions": [],
@@ -71570,12 +72951,10 @@
   "p": "drivers/irqchip/irq-atmel-aic-common.c",
   "c_functions": 9,
   "missing_functions": [],
-  "missing_types": [
-   "aic_chip_data"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/irqchip/irq-atmel-aic.c",
@@ -71902,27 +73281,23 @@
   "p": "drivers/irqchip/irq-lpc32xx.c",
   "c_functions": 12,
   "missing_functions": [],
-  "missing_types": [
-   "lpc32xx_irq_chip"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "pr_fmt"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/irqchip/irq-ls-extirq.c",
   "c_functions": 2,
   "missing_functions": [],
-  "missing_types": [
-   "ls_extirq_data"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "pr_fmt"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/irqchip/irq-ls1x.c",
@@ -72037,15 +73412,12 @@
   "p": "drivers/irqchip/irq-mxs.c",
   "c_functions": 13,
   "missing_functions": [],
-  "missing_types": [
-   "icoll_priv",
-   "icoll_type"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "HW_ICOLL_INTERRUPTn"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/irqchip/irq-nvic.c",
@@ -72093,6 +73465,20 @@
   ],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/irqchip/irq-pic32-evic.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [
+   "evic_chip_data"
+  ],
+  "missing_defines": [
+   "IRQ_REG_MASK",
+   "PIC32_INT_PRI"
+  ],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/irqchip/irq-rda-intc.c",
@@ -72143,6 +73529,15 @@
   "complete": true
  },
  {
+  "p": "drivers/irqchip/irq-riscv-aplic-msi.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/irqchip/irq-riscv-imsic-early.c",
   "c_functions": 14,
   "missing_functions": [],
@@ -72152,6 +73547,22 @@
   ],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/irqchip/irq-riscv-rpmi-sysmsi.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [
+   "rpmi_sysmsi_get_attrs_rx",
+   "rpmi_sysmsi_priv",
+   "rpmi_sysmsi_set_msi_state_rx",
+   "rpmi_sysmsi_set_msi_state_tx",
+   "rpmi_sysmsi_set_msi_target_rx",
+   "rpmi_sysmsi_set_msi_target_tx"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/irqchip/irq-sa11x0.c",
@@ -72283,12 +73694,10 @@
   "p": "drivers/irqchip/irq-uniphier-aidet.c",
   "c_functions": 8,
   "missing_functions": [],
-  "missing_types": [
-   "uniphier_aidet_priv"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/irqchip/irq-versatile-fpga.c",
@@ -72303,26 +73712,22 @@
   "p": "drivers/irqchip/irq-vf610-mscm-ir.c",
   "c_functions": 8,
   "missing_functions": [],
-  "missing_types": [
-   "vf610_mscm_ir_chip_data"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "MSCM_CPxNUM",
    "MSCM_IRSPRC"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/irqchip/irq-vt8500.c",
   "c_functions": 10,
   "missing_functions": [],
-  "missing_types": [
-   "vt8500_irq_data"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/irqchip/irq-wpcm450-aic.c",
@@ -72403,6 +73808,15 @@
   "missing_defines": [
    "pr_fmt"
   ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/leds/blink/leds-bcm63138.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
   "missing_exports": [],
   "complete": true
  },
@@ -72622,6 +74036,17 @@
   "complete": true
  },
  {
+  "p": "drivers/leds/leds-el15203000.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [
+   "el15203000_command"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/leds/leds-expresswire.c",
   "c_functions": 6,
   "missing_functions": [],
@@ -72687,6 +74112,15 @@
  {
   "p": "drivers/leds/leds-lp3952.c",
   "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/leds/leds-lp5521.c",
+  "c_functions": 6,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -72841,6 +74275,15 @@
  {
   "p": "drivers/leds/leds-pm8058.c",
   "c_functions": 3,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/leds/leds-powernv.c",
+  "c_functions": 9,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -73065,6 +74508,15 @@
   "complete": true
  },
  {
+  "p": "drivers/leds/trigger/ledtrig-activity.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/leds/trigger/ledtrig-backlight.c",
   "c_functions": 6,
   "missing_functions": [],
@@ -73105,9 +74557,7 @@
   "c_functions": 2,
   "missing_functions": [],
   "missing_types": [],
-  "missing_defines": [
-   "BLINK_DELAY"
-  ],
+  "missing_defines": [],
   "missing_exports": [],
   "complete": true
  },
@@ -73180,6 +74630,17 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/leds/trigger/ledtrig-tty.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "DEFINE_TTY_TRIGGER"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -73434,14 +74895,12 @@
   "p": "drivers/mailbox/ast2700-mailbox.c",
   "c_functions": 8,
   "missing_functions": [],
-  "missing_types": [
-   "ast2700_mbox_data"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "RX_IRQ"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/mailbox/bcm2835-mailbox.c",
@@ -73485,6 +74944,20 @@
   ],
   "missing_defines": [
    "MBOX_BASE"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
+  "p": "drivers/mailbox/mailbox-altera.c",
+  "c_functions": 18,
+  "missing_functions": [],
+  "missing_types": [
+   "altera_mbox_msg"
+  ],
+  "missing_defines": [
+   "MBOX_FULL",
+   "MBOX_PENDING"
   ],
   "missing_exports": [],
   "complete": false
@@ -73574,6 +75047,26 @@
    "MAILBOX_A2B_DAT",
    "MAILBOX_B2A_CMD",
    "MAILBOX_B2A_DAT"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/mailbox/sun6i-msgbox.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "CTRL_REG",
+   "CTRL_RX",
+   "CTRL_TX",
+   "FIFO_STAT_MASK",
+   "FIFO_STAT_REG",
+   "MSG_DATA_REG",
+   "MSG_STAT_REG",
+   "RX_IRQ",
+   "TX_IRQ",
+   "mbox_dbg"
   ],
   "missing_exports": [],
   "complete": true
@@ -73801,6 +75294,15 @@
  {
   "p": "drivers/md/dm-pcache/cache_gc.c",
   "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/md/dm-pcache/cache_writeback.c",
+  "c_functions": 10,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -75205,6 +76707,40 @@
   "complete": true
  },
  {
+  "p": "drivers/media/pci/cx25821/cx25821-i2c.c",
+  "c_functions": 12,
+  "missing_functions": [
+   "cx25821_av_clk"
+  ],
+  "missing_types": [],
+  "missing_defines": [
+   "dprintk",
+   "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
+  "p": "drivers/media/pci/cx88/cx88-dsp.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "FREQ_A2M_CARRIER",
+   "FREQ_A2M_DUAL",
+   "FREQ_A2M_STEREO",
+   "FREQ_A2_CARRIER",
+   "FREQ_A2_DUAL",
+   "FREQ_A2_STEREO",
+   "FREQ_BTSC_DUAL",
+   "FREQ_BTSC_DUAL_REF",
+   "FREQ_BTSC_SAP",
+   "FREQ_BTSC_SAP_REF"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/media/pci/cx88/cx88-i2c.c",
   "c_functions": 6,
   "missing_functions": [],
@@ -75602,13 +77138,19 @@
   "p": "drivers/media/pci/netup_unidvb/netup_unidvb_spi.c",
   "c_functions": 5,
   "missing_functions": [],
-  "missing_types": [
-   "netup_spi_regs",
-   "netup_spi_state"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
+ },
+ {
+  "p": "drivers/media/pci/ngene/ngene-dvb.c",
+  "c_functions": 12,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
  },
  {
   "p": "drivers/media/pci/ngene/ngene-i2c.c",
@@ -75634,6 +77176,17 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/media/pci/saa7134/saa7134-ts.c",
+  "c_functions": 12,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "ts_dbg"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -75740,13 +77293,10 @@
   "p": "drivers/media/pci/zoran/videocodec.c",
   "c_functions": 5,
   "missing_functions": [],
-  "missing_types": [
-   "attached_list",
-   "codec_list"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/media/platform/allegro-dvt/nal-rbsp.c",
@@ -75799,12 +77349,10 @@
   "p": "drivers/media/platform/amphion/vpu_imx8q.c",
   "c_functions": 14,
   "missing_functions": [],
-  "missing_types": [
-   "vpu_sc_msg_misc"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/media/platform/amphion/vpu_mbox.c",
@@ -76440,15 +77988,13 @@
   "p": "drivers/media/platform/qcom/camss/camss-csid-340.c",
   "c_functions": 7,
   "missing_functions": [],
-  "missing_types": [
-   "csid_iface"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "CSID_CFG0",
    "CSID_CTRL"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/media/platform/qcom/camss/camss-csid-4-1.c",
@@ -76683,6 +78229,15 @@
  {
   "p": "drivers/media/platform/qcom/iris/iris_vpu2.c",
   "c_functions": 1,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/media/platform/qcom/iris/iris_vpu3x.c",
+  "c_functions": 6,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -77498,34 +79053,28 @@
   "p": "drivers/media/rc/ir-sanyo-decoder.c",
   "c_functions": 4,
   "missing_functions": [],
-  "missing_types": [
-   "sanyo_state"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/media/rc/ir-sharp-decoder.c",
   "c_functions": 4,
   "missing_functions": [],
-  "missing_types": [
-   "sharp_state"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/media/rc/ir-sony-decoder.c",
   "c_functions": 4,
   "missing_functions": [],
-  "missing_types": [
-   "sony_state"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/media/rc/ir-spi.c",
@@ -77820,14 +79369,11 @@
  {
   "p": "drivers/media/rc/keymaps/rc-dib0700-rc5.c",
   "c_functions": 2,
-  "missing_functions": [
-   "exit_rc_map",
-   "init_rc_map"
-  ],
+  "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/media/rc/keymaps/rc-digitalnow-tinytwin.c",
@@ -78029,6 +79575,15 @@
  },
  {
   "p": "drivers/media/rc/keymaps/rc-gotview7135.c",
+  "c_functions": 2,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/media/rc/keymaps/rc-hauppauge.c",
   "c_functions": 2,
   "missing_functions": [],
   "missing_types": [],
@@ -78327,11 +79882,14 @@
  {
   "p": "drivers/media/rc/keymaps/rc-odroid.c",
   "c_functions": 2,
-  "missing_functions": [],
+  "missing_functions": [
+   "exit_rc_map_odroid",
+   "init_rc_map_odroid"
+  ],
   "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": true
+  "complete": false
  },
  {
   "p": "drivers/media/rc/keymaps/rc-pctv-sedna.c",
@@ -78777,11 +80335,14 @@
  {
   "p": "drivers/media/rc/keymaps/rc-xbox-dvd.c",
   "c_functions": 2,
-  "missing_functions": [],
+  "missing_functions": [
+   "exit_rc_map",
+   "init_rc_map"
+  ],
   "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": true
+  "complete": false
  },
  {
   "p": "drivers/media/rc/keymaps/rc-zx-irdec.c",
@@ -78817,14 +80378,12 @@
   "p": "drivers/media/rc/rc-loopback.c",
   "c_functions": 11,
   "missing_functions": [],
-  "missing_types": [
-   "loopback_dev"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "DRIVER_NAME"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/media/rc/xbox_remote.c",
@@ -78970,11 +80529,33 @@
   "complete": true
  },
  {
+  "p": "drivers/media/tuners/mc44s803.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "mc_printk"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/media/tuners/mt2131.c",
   "c_functions": 9,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/media/tuners/mt2266.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "dprintk"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -78991,17 +80572,23 @@
   "p": "drivers/media/tuners/qm1d1b0004.c",
   "c_functions": 5,
   "missing_functions": [],
-  "missing_types": [
-   "qm1d1b0004_cb_map",
-   "qm1d1b0004_state"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/media/tuners/tda18212.c",
   "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/media/tuners/tda18218.c",
+  "c_functions": 10,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -79038,6 +80625,15 @@
  {
   "p": "drivers/media/usb/as102/as10x_cmd_stream.c",
   "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/media/usb/au0828/au0828-input.c",
+  "c_functions": 12,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -79088,12 +80684,10 @@
   "p": "drivers/media/usb/dvb-usb/cinergyT2-core.c",
   "c_functions": 5,
   "missing_functions": [],
-  "missing_types": [
-   "cinergyt2_state"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/media/usb/dvb-usb/cinergyT2-fe.c",
@@ -79128,12 +80722,10 @@
   "p": "drivers/media/usb/dvb-usb/dtt200u-fe.c",
   "c_functions": 12,
   "missing_functions": [],
-  "missing_types": [
-   "dtt200u_fe_state"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/media/usb/dvb-usb/dtv5100.c",
@@ -79860,6 +81452,15 @@
   "complete": true
  },
  {
+  "p": "drivers/mfd/arizona-spi.c",
+  "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/mfd/as3711.c",
   "c_functions": 5,
   "missing_functions": [],
@@ -80513,6 +82114,15 @@
   "complete": true
  },
  {
+  "p": "drivers/mfd/ocelot-spi.c",
+  "c_functions": 5,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/mfd/qcom-pm8008.c",
   "c_functions": 4,
   "missing_functions": [],
@@ -80546,6 +82156,15 @@
  {
   "p": "drivers/mfd/rdc321x-southbridge.c",
   "c_functions": 1,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/mfd/retu-mfd.c",
+  "c_functions": 7,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -80804,12 +82423,10 @@
   "p": "drivers/mfd/tps65090.c",
   "c_functions": 3,
   "missing_functions": [],
-  "missing_types": [
-   "tps65090_cells"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/mfd/tps65218.c",
@@ -81474,6 +83091,15 @@
   "complete": true
  },
  {
+  "p": "drivers/misc/mei/pci-txe.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/misc/ocxl/afu_irq.c",
   "c_functions": 11,
   "missing_functions": [],
@@ -81620,11 +83246,31 @@
   "complete": true
  },
  {
+  "p": "drivers/misc/tifm_core.c",
+  "c_functions": 26,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/misc/tps6594-esm.c",
   "c_functions": 5,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/misc/tps6594-pfsm.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "TPS6594_FILE_TO_PFSM"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -81695,12 +83341,10 @@
   "p": "drivers/misc/xilinx_tmr_manager.c",
   "c_functions": 8,
   "missing_functions": [],
-  "missing_types": [
-   "xtmr_manager_dev"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/mmc/core/crypto.c",
@@ -81768,6 +83412,15 @@
  {
   "p": "drivers/mmc/core/slot-gpio.c",
   "c_functions": 12,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/mmc/host/cavium-octeon.c",
+  "c_functions": 13,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -81860,6 +83513,15 @@
   "complete": true
  },
  {
+  "p": "drivers/mmc/host/mmc_hsq.c",
+  "c_functions": 17,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/mmc/host/mmci_qcom_dml.c",
   "c_functions": 5,
   "missing_functions": [],
@@ -81907,6 +83569,15 @@
  {
   "p": "drivers/mmc/host/sdhci-of-hlwd.c",
   "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/mmc/host/sdhci-of-ma35d1.c",
+  "c_functions": 8,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -82054,6 +83725,27 @@
   "missing_defines": [
    "MTDRAM_ERASE_SIZE",
    "MTDRAM_TOTAL_SIZE"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/mtd/devices/powernv_flash.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/mtd/devices/slram.c",
+  "c_functions": 12,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "E",
+   "T"
   ],
   "missing_exports": [],
   "complete": true
@@ -82562,13 +84254,11 @@
  {
   "p": "drivers/mtd/nand/raw/sharpsl.c",
   "c_functions": 8,
-  "missing_functions": [
-   "mtd_to_sharpsl"
-  ],
+  "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/mtd/nand/raw/sm_common.c",
@@ -82621,6 +84311,19 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/mtd/nand/spi/esmt.c",
+  "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "ESMT_OOB_ECC_SIZE",
+   "ESMT_OOB_FREE_SIZE",
+   "ESMT_OOB_SECTION_SIZE"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -82711,6 +84414,15 @@
   "complete": true
  },
  {
+  "p": "drivers/mtd/parsers/ofpart_core.c",
+  "c_functions": 5,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/mtd/parsers/ofpart_linksys_ns.c",
   "c_functions": 2,
   "missing_functions": [],
@@ -82743,6 +84455,15 @@
  {
   "p": "drivers/mtd/parsers/qcomsmempart.c",
   "c_functions": 2,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/mtd/parsers/redboot.c",
+  "c_functions": 3,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -82887,6 +84608,17 @@
  {
   "p": "drivers/mtd/tests/readtest.c",
   "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/mtd/tests/speedtest.c",
+  "c_functions": 12,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [
@@ -84072,6 +85804,24 @@
   "complete": true
  },
  {
+  "p": "drivers/net/ethernet/broadcom/bnge/bnge_core.c",
+  "c_functions": 19,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/net/ethernet/broadcom/bnge/bnge_devlink.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/net/ethernet/broadcom/bnxt/bnxt_debugfs.c",
   "c_functions": 6,
   "missing_functions": [],
@@ -84202,6 +85952,15 @@
  {
   "p": "drivers/net/ethernet/chelsio/cxgb/tp.c",
   "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/net/ethernet/chelsio/cxgb4/clip_tbl.c",
+  "c_functions": 12,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -84879,6 +86638,15 @@
   "complete": true
  },
  {
+  "p": "drivers/net/ethernet/intel/e1000e/manage.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/net/ethernet/intel/fm10k/fm10k_dcbnl.c",
   "c_functions": 7,
   "missing_functions": [],
@@ -84964,6 +86732,15 @@
   "complete": true
  },
  {
+  "p": "drivers/net/ethernet/intel/ice/ice_sf_eth.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/net/ethernet/intel/ice/ice_sf_vsi_vlan_ops.c",
   "c_functions": 1,
   "missing_functions": [],
@@ -84994,15 +86771,13 @@
   "p": "drivers/net/ethernet/intel/ice/virt/allowlist.c",
   "c_functions": 5,
   "missing_functions": [],
-  "missing_types": [
-   "allowlist_opcode_info"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "ALLOW_ITEM",
    "BIT_INDEX"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/net/ethernet/intel/idpf/idpf_dev.c",
@@ -85563,6 +87338,18 @@
   "complete": true
  },
  {
+  "p": "drivers/net/ethernet/mellanox/mlx5/core/diag/rsc_dump.c",
+  "c_functions": 12,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "MLX5_SGMT_STR_ASSING",
+   "MLX5_SGMT_TYPE"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/net/ethernet/mellanox/mlx5/core/ecpf.c",
   "c_functions": 8,
   "missing_functions": [],
@@ -85880,6 +87667,15 @@
   "complete": true
  },
  {
+  "p": "drivers/net/ethernet/mellanox/mlx5/core/en/trap.c",
+  "c_functions": 18,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/net/ethernet/mellanox/mlx5/core/en/xsk/pool.c",
   "c_functions": 13,
   "missing_functions": [],
@@ -86015,6 +87811,15 @@
   "complete": true
  },
  {
+  "p": "drivers/net/ethernet/mellanox/mlx5/core/esw/acl/egress_ofld.c",
+  "c_functions": 14,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/net/ethernet/mellanox/mlx5/core/esw/acl/helper.c",
   "c_functions": 7,
   "missing_functions": [],
@@ -86044,6 +87849,15 @@
  {
   "p": "drivers/net/ethernet/mellanox/mlx5/core/esw/ipsec_fs.c",
   "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/net/ethernet/mellanox/mlx5/core/esw/ipsec.c",
+  "c_functions": 12,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -86394,12 +88208,10 @@
   "p": "drivers/net/ethernet/mellanox/mlx5/core/steering/sws/dr_ptrn.c",
   "c_functions": 3,
   "missing_functions": [],
-  "missing_types": [
-   "dr_ptrn_modify_hdr_action_id"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/net/ethernet/mellanox/mlx5/core/steering/sws/dr_ste_v2.c",
@@ -86497,6 +88309,15 @@
   "complete": true
  },
  {
+  "p": "drivers/net/ethernet/mellanox/mlxsw/spectrum2_acl_tcam.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/net/ethernet/mellanox/mlxsw/spectrum2_kvdl.c",
   "c_functions": 12,
   "missing_functions": [],
@@ -86528,6 +88349,15 @@
  {
   "p": "drivers/net/ethernet/mellanox/mlxsw/spectrum_kvdl.c",
   "c_functions": 5,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/net/ethernet/mellanox/mlxsw/spectrum_pgt.c",
+  "c_functions": 11,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -86667,12 +88497,10 @@
   "p": "drivers/net/ethernet/microchip/lan966x/lan966x_police.c",
   "c_functions": 6,
   "missing_functions": [],
-  "missing_types": [
-   "lan966x_tc_policer"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/net/ethernet/microchip/lan966x/lan966x_tbf.c",
@@ -86971,6 +88799,17 @@
   ],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/net/ethernet/netronome/nfp/devlink_param.c",
+  "c_functions": 3,
+  "missing_functions": [],
+  "missing_types": [
+   "nfp_devlink_param_u8_arg"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/net/ethernet/netronome/nfp/nfd3/ipsec.c",
@@ -87630,12 +89469,10 @@
   "p": "drivers/net/ethernet/stmicro/stmmac/dwmac-renesas-gbeth.c",
   "c_functions": 6,
   "missing_functions": [],
-  "missing_types": [
-   "renesas_gbeth_of_data"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/net/ethernet/stmicro/stmmac/dwmac-rzn1.c",
@@ -87712,6 +89549,15 @@
  {
   "p": "drivers/net/ethernet/stmicro/stmmac/dwmac-visconti.c",
   "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/net/ethernet/stmicro/stmmac/dwmac1000_dma.c",
+  "c_functions": 10,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -88077,6 +89923,15 @@
   "complete": true
  },
  {
+  "p": "drivers/net/ethernet/xilinx/xilinx_axienet_mdio.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/net/ethernet/xscale/ptp_ixp46x.c",
   "c_functions": 11,
   "missing_functions": [],
@@ -88427,15 +90282,12 @@
   "p": "drivers/net/mdio/mdio-mux.c",
   "c_functions": 7,
   "missing_functions": [],
-  "missing_types": [
-   "mdio_mux_child_bus",
-   "mdio_mux_parent_bus"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "DRV_DESCRIPTION"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/net/mdio/mdio-mvusb.c",
@@ -88955,6 +90807,17 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/net/phy/qcom/qca83xx.c",
+  "c_functions": 13,
+  "missing_functions": [],
+  "missing_types": [
+   "qca83xx_priv"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/net/phy/qsemi.c",
@@ -90175,16 +92038,23 @@
   "p": "drivers/net/wireless/intel/ipw2x00/libipw_crypto_wep.c",
   "c_functions": 10,
   "missing_functions": [],
-  "missing_types": [
-   "libipw_wep_data"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/net/wireless/intel/ipw2x00/libipw_geo.c",
   "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/net/wireless/intel/ipw2x00/libipw_module.c",
+  "c_functions": 11,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -90860,6 +92730,15 @@
   "complete": true
  },
  {
+  "p": "drivers/net/wireless/marvell/mwifiex/11n_aggr.c",
+  "c_functions": 0,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/net/wireless/marvell/mwifiex/ethtool.c",
   "c_functions": 2,
   "missing_functions": [],
@@ -90871,6 +92750,15 @@
  {
   "p": "drivers/net/wireless/marvell/mwifiex/pcie_quirks.c",
   "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/net/wireless/marvell/mwifiex/sta_rx.c",
+  "c_functions": 2,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -90986,6 +92874,15 @@
   "complete": true
  },
  {
+  "p": "drivers/net/wireless/mediatek/mt76/mt7615/dma.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/net/wireless/mediatek/mt76/mt7615/eeprom.c",
   "c_functions": 12,
   "missing_functions": [],
@@ -91077,6 +92974,15 @@
  {
   "p": "drivers/net/wireless/mediatek/mt76/mt7615/usb.c",
   "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/net/wireless/mediatek/mt76/mt76x0/eeprom.c",
+  "c_functions": 10,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -91214,6 +93120,15 @@
  {
   "p": "drivers/net/wireless/mediatek/mt76/mt76x2/mcu.c",
   "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/net/wireless/mediatek/mt76/mt76x2/pci_init.c",
+  "c_functions": 6,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -91522,6 +93437,15 @@
  {
   "p": "drivers/net/wireless/morsemicro/mm81x/ps.c",
   "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/net/wireless/nxp/nxpwifi/11ac.c",
+  "c_functions": 3,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -92361,6 +94285,15 @@
   "complete": true
  },
  {
+  "p": "drivers/net/wireless/silabs/wfx/hwio.c",
+  "c_functions": 29,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/net/wireless/silabs/wfx/key.c",
   "c_functions": 14,
   "missing_functions": [],
@@ -92393,6 +94326,15 @@
  {
   "p": "drivers/net/wireless/ti/wl1251/event.c",
   "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/net/wireless/ti/wl1251/init.c",
+  "c_functions": 14,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -92794,18 +94736,35 @@
   "complete": true
  },
  {
-  "p": "drivers/nfc/microread/i2c.c",
+  "p": "drivers/nfc/mei_phy.c",
   "c_functions": 10,
   "missing_functions": [],
   "missing_types": [
-   "microread_i2c_phy"
+   "mei_nfc_cmd",
+   "mei_nfc_connect_resp",
+   "mei_nfc_hdr",
+   "mei_nfc_reply"
   ],
+  "missing_defines": [
+   "MEI_DUMP_NFC_HDR",
+   "MEI_DUMP_SKB_IN",
+   "MEI_DUMP_SKB_OUT",
+   "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
+  "p": "drivers/nfc/microread/i2c.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [],
   "missing_defines": [
    "I2C_DUMP_SKB",
    "pr_fmt"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/nfc/microread/mei.c",
@@ -92822,12 +94781,10 @@
   "p": "drivers/nfc/nfcmrvl/i2c.c",
   "c_functions": 9,
   "missing_functions": [],
-  "missing_types": [
-   "nfcmrvl_i2c_drv_data"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/nfc/nfcmrvl/main.c",
@@ -93179,12 +95136,10 @@
   "p": "drivers/nvme/common/tests/auth_kunit.c",
   "c_functions": 5,
   "missing_functions": [],
-  "missing_types": [
-   "nvme_auth_test_values"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/nvme/host/fault_inject.c",
@@ -93260,6 +95215,18 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/nvmem/bcm-ocotp.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [
+   "otpc_map",
+   "otpc_priv"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/nvmem/brcm_nvram.c",
@@ -93575,14 +95542,10 @@
   "p": "drivers/nvmem/sunplus-ocotp.c",
   "c_functions": 3,
   "missing_functions": [],
-  "missing_types": [
-   "base_type",
-   "sp_ocotp_data",
-   "sp_ocotp_priv"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/nvmem/sunxi_sid.c",
@@ -93626,12 +95589,10 @@
   "p": "drivers/nvmem/zynqmp_nvmem.c",
   "c_functions": 4,
   "missing_functions": [],
-  "missing_types": [
-   "xilinx_efuse"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/of/cpu.c",
@@ -93715,6 +95676,17 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/of/resolver.c",
+  "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "pr_fmt"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -94415,6 +96387,17 @@
   "complete": true
  },
  {
+  "p": "drivers/pci/pcie/bwctrl.c",
+  "c_functions": 13,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "dev_fmt"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/pci/pcie/edr.c",
   "c_functions": 6,
   "missing_functions": [],
@@ -94625,6 +96608,15 @@
  {
   "p": "drivers/pcmcia/socket_sysfs.c",
   "c_functions": 14,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/pcmcia/xxs1500_ss.c",
+  "c_functions": 9,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -95014,15 +97006,13 @@
   "p": "drivers/phy/marvell/phy-armada38x-comphy.c",
   "c_functions": 7,
   "missing_functions": [],
-  "missing_types": [
-   "a38x_comphy_lane"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "COMPHY_CFG1_GEN_RX",
    "COMPHY_CFG1_GEN_TX"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/phy/marvell/phy-berlin-sata.c",
@@ -95319,6 +97309,15 @@
   "complete": true
  },
  {
+  "p": "drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c",
+  "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/phy/qualcomm/phy-qcom-ipq4019-usb.c",
   "c_functions": 5,
   "missing_functions": [],
@@ -95344,6 +97343,47 @@
   ],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/phy/qualcomm/phy-qcom-m31-eusb2.c",
+  "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [
+   "m31_eusb2_priv_data",
+   "m31_phy_tbl_entry"
+  ],
+  "missing_defines": [
+   "M31_EUSB_PHY_INIT_CFG"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
+  "p": "drivers/phy/qualcomm/phy-qcom-m31.c",
+  "c_functions": 3,
+  "missing_functions": [],
+  "missing_types": [
+   "m31_phy_regs",
+   "m31_priv_data"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
+  "p": "drivers/phy/qualcomm/phy-qcom-uniphy-pcie-28lp.c",
+  "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [
+   "qcom_uniphy_pcie_data",
+   "qcom_uniphy_pcie_regs",
+   "qcom_uniphy_pcie_type"
+  ],
+  "missing_defines": [
+   "phy_to_dw_phy"
+  ],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/phy/qualcomm/phy-qcom-usb-hs.c",
@@ -95873,6 +97913,17 @@
   "complete": true
  },
  {
+  "p": "drivers/pinctrl/mediatek/pinctrl-mtmips.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [
+   "mtmips_priv"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/pinctrl/mediatek/pinctrl-rt2880.c",
   "c_functions": 2,
   "missing_functions": [],
@@ -95985,6 +98036,20 @@
   "complete": true
  },
  {
+  "p": "drivers/pinctrl/pinctrl-digicolor.c",
+  "c_functions": 15,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "GP_CLIENTSEL",
+   "GP_DRIVE0",
+   "GP_INPUT",
+   "GP_OUTPUT0"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/pinctrl/pinctrl-generic-mux.c",
   "c_functions": 4,
   "missing_functions": [],
@@ -96071,12 +98136,10 @@
   "p": "drivers/pinctrl/qcom/pinctrl-sdm660-lpass-lpi.c",
   "c_functions": 0,
   "missing_functions": [],
-  "missing_types": [
-   "lpass_lpi_functions"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/pinctrl/qcom/pinctrl-sdm670-lpass-lpi.c",
@@ -96392,6 +98455,15 @@
   "complete": false
  },
  {
+  "p": "drivers/platform/chrome/cros_typec_switch.c",
+  "c_functions": 13,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/platform/chrome/cros_typec_vdm.c",
   "c_functions": 4,
   "missing_functions": [],
@@ -96617,6 +98689,17 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/platform/surface/surface_hotplug.c",
+  "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [
+   "shps_device"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/platform/surface/surface_platform_profile.c",
@@ -96884,12 +98967,10 @@
   "p": "drivers/platform/x86/dell/dell-wmi-sysman/int-attributes.c",
   "c_functions": 6,
   "missing_functions": [],
-  "missing_types": [
-   "int_properties"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/platform/x86/dell/dell-wmi-sysman/passobj-attributes.c",
@@ -96953,12 +99034,10 @@
   "p": "drivers/platform/x86/gpd-pocket-fan.c",
   "c_functions": 7,
   "missing_functions": [],
-  "missing_types": [
-   "gpd_pocket_fan_data"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/platform/x86/hp/hp-bioscfg/biosattr-interface.c",
@@ -97473,12 +99552,10 @@
   "p": "drivers/platform/x86/quickstart.c",
   "c_functions": 5,
   "missing_functions": [],
-  "missing_types": [
-   "quickstart_data"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/platform/x86/redmi-wmi.c",
@@ -97753,6 +99830,15 @@
  {
   "p": "drivers/pmdomain/arm/scpi_pm_domain.c",
   "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/pmdomain/bcm/bcm63xx-power.c",
+  "c_functions": 5,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -98132,6 +100218,15 @@
   "complete": true
  },
  {
+  "p": "drivers/pnp/driver.c",
+  "c_functions": 19,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/pnp/isapnp/compat.c",
   "c_functions": 2,
   "missing_functions": [],
@@ -98210,14 +100305,12 @@
   "p": "drivers/power/reset/at91-poweroff.c",
   "c_functions": 6,
   "missing_functions": [],
-  "missing_types": [
-   "wakeup_type"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "AT91_SHDW_CPTWK0_"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/power/reset/atc260x-poweroff.c",
@@ -98624,6 +100717,15 @@
   "complete": true
  },
  {
+  "p": "drivers/power/supply/chagall-battery.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/power/supply/generic-adc-battery.c",
   "c_functions": 10,
   "missing_functions": [],
@@ -98814,6 +100916,17 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": false
+ },
+ {
+  "p": "drivers/power/supply/tps65090-charger.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "POLL_INTERVAL"
+  ],
+  "missing_exports": [],
+  "complete": true
  },
  {
   "p": "drivers/power/supply/tps65217_charger.c",
@@ -99364,6 +101477,17 @@
   "complete": true
  },
  {
+  "p": "drivers/pwm/pwm-mtk-disp.c",
+  "c_functions": 5,
+  "missing_functions": [],
+  "missing_types": [
+   "mtk_pwm_data"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/pwm/pwm-mxs.c",
   "c_functions": 3,
   "missing_functions": [],
@@ -99413,6 +101537,20 @@
   "complete": true
  },
  {
+  "p": "drivers/pwm/pwm-sl28cpld.c",
+  "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "SL28CPLD_PWM_FROM_DUTY_CYCLE",
+   "SL28CPLD_PWM_MAX_DUTY_CYCLE",
+   "SL28CPLD_PWM_PERIOD",
+   "SL28CPLD_PWM_TO_DUTY_CYCLE"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/pwm/pwm-sophgo-sg2042.c",
   "c_functions": 9,
   "missing_functions": [],
@@ -99442,6 +101580,19 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/pwm/pwm-stmpe.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "PWMCS_EN_PWM0",
+   "PWMCS_EN_PWM1",
+   "PWMCS_EN_PWM2"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -99899,17 +102050,13 @@
   "p": "drivers/regulator/max77838-regulator.c",
   "c_functions": 2,
   "missing_functions": [],
-  "missing_types": [
-   "max77838_registers",
-   "max77838_regulator_info",
-   "max77838_regulators"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "MAX77838_LDO",
    "MAX77838_VOLT_RANGE"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/regulator/max8649.c",
@@ -99985,15 +102132,12 @@
   "p": "drivers/regulator/mtk-dvfsrc-regulator.c",
   "c_functions": 6,
   "missing_functions": [],
-  "missing_types": [
-   "dvfsrc_regulator_id",
-   "dvfsrc_regulator_pdata"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "MTK_DVFSRC_VREG"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/regulator/pbias-regulator.c",
@@ -100093,12 +102237,10 @@
   "p": "drivers/regulator/rt4801-regulator.c",
   "c_functions": 7,
   "missing_functions": [],
-  "missing_types": [
-   "rt4801_priv"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/regulator/rt4803.c",
@@ -100130,6 +102272,15 @@
  {
   "p": "drivers/regulator/rt5739.c",
   "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/regulator/rt6160-regulator.c",
+  "c_functions": 11,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -100287,13 +102438,10 @@
   "p": "drivers/regulator/sy8824x.c",
   "c_functions": 4,
   "missing_functions": [],
-  "missing_types": [
-   "sy8824_config",
-   "sy8824_device_info"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/regulator/sy8827n.c",
@@ -100444,13 +102592,10 @@
   "p": "drivers/remoteproc/ingenic_rproc.c",
   "c_functions": 8,
   "missing_functions": [],
-  "missing_types": [
-   "vpu_mem_info",
-   "vpu_mem_map"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/remoteproc/meson_mx_ao_arc.c",
@@ -100596,13 +102741,10 @@
   "p": "drivers/reset/hisilicon/hi6220_reset.c",
   "c_functions": 8,
   "missing_functions": [],
-  "missing_types": [
-   "hi6220_reset_ctrl_type",
-   "hi6220_reset_data"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/reset/hisilicon/reset-hi3660.c",
@@ -101285,6 +103427,18 @@
   "complete": true
  },
  {
+  "p": "drivers/rtc/rtc-fsl-ftm-alarm.c",
+  "c_functions": 15,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "FTM_SC_CLK",
+   "MAX_FREQ_DIV"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/rtc/rtc-ftrtc010.c",
   "c_functions": 4,
   "missing_functions": [],
@@ -101328,6 +103482,20 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/rtc/rtc-lp8788.c",
+  "c_functions": 11,
+  "missing_functions": [
+   "_to_lp8788_wday",
+   "_to_tm_wday"
+  ],
+  "missing_types": [
+   "lp8788_time"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/rtc/rtc-lpc24xx.c",
@@ -101491,6 +103659,15 @@
  },
  {
   "p": "drivers/rtc/rtc-meson-vrtc.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/rtc/rtc-moxart.c",
   "c_functions": 7,
   "missing_functions": [],
   "missing_types": [],
@@ -101903,6 +104080,20 @@
   "complete": true
  },
  {
+  "p": "drivers/s390/char/monwriter.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [
+   "mon_buf",
+   "mon_private"
+  ],
+  "missing_defines": [
+   "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/s390/char/sclp_ap.c",
   "c_functions": 3,
   "missing_functions": [],
@@ -102064,6 +104255,17 @@
   "complete": true
  },
  {
+  "p": "drivers/s390/cio/ccwreq.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/s390/cio/cio_debugfs.c",
   "c_functions": 1,
   "missing_functions": [],
@@ -102143,6 +104345,18 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/s390/cio/scm.c",
+  "c_functions": 16,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "scm_attr",
+   "to_scm_dev"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -102367,6 +104581,26 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/scsi/arm/cumana_1.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "H",
+   "L",
+   "NCR5380_dma_recv_setup",
+   "NCR5380_dma_residual",
+   "NCR5380_dma_send_setup",
+   "NCR5380_dma_xfer_len",
+   "NCR5380_implementation_fields",
+   "NCR5380_info",
+   "NCR5380_intr",
+   "NCR5380_queue_command"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -102775,6 +105009,17 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/scsi/pcmcia/aha152x_stub.c",
+  "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [
+   "scsi_info_t"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/scsi/pcmcia/fdomain_cs.c",
@@ -103298,11 +105543,7 @@
   "p": "drivers/soc/apple/rtkit-crashlog.c",
   "c_functions": 6,
   "missing_functions": [],
-  "missing_types": [
-   "apple_rtkit_crashlog_header",
-   "apple_rtkit_crashlog_mbox_entry",
-   "apple_rtkit_crashlog_regs"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "FOURCC",
    "PSR_MODE_EL0t",
@@ -103312,7 +105553,7 @@
    "PSR_MODE_EL2t"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/soc/apple/tunable.c",
@@ -103404,6 +105645,20 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/soc/fsl/qbman/bman_ccsr.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [
+   "bman_hwerr_txt"
+  ],
+  "missing_defines": [
+   "REG_EDATA",
+   "REG_SBEC"
+  ],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/soc/fsl/qbman/bman_portal.c",
@@ -103550,6 +105805,18 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/soc/imx/soc-imx8m.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [
+   "imx8_soc_data",
+   "imx8_soc_drvdata"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/soc/imx/soc-imx9.c",
@@ -104132,12 +106399,10 @@
   "p": "drivers/soc/ti/k3-socinfo.c",
   "c_functions": 2,
   "missing_functions": [],
-  "missing_types": [
-   "k3_soc_id"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/soc/ti/ti_sci_inta_msi.c",
@@ -104504,6 +106769,15 @@
   "complete": false
  },
  {
+  "p": "drivers/spi/spi-loongson-core.c",
+  "c_functions": 16,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/spi/spi-loongson-pci.c",
   "c_functions": 1,
   "missing_functions": [],
@@ -104616,15 +106890,22 @@
   "complete": true
  },
  {
+  "p": "drivers/spi/spi-sc18is602.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/spi/spi-sh-hspi.c",
   "c_functions": 9,
   "missing_functions": [],
-  "missing_types": [
-   "hspi_priv"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/spi/spi-sh-sci.c",
@@ -105213,6 +107494,26 @@
   "complete": true
  },
  {
+  "p": "drivers/staging/greybus/gbphy.c",
+  "c_functions": 14,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/staging/greybus/i2c.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/staging/greybus/log.c",
   "c_functions": 3,
   "missing_functions": [],
@@ -105254,6 +107555,17 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/staging/iio/accel/adis16203.c",
+  "c_functions": 3,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "DRIVER_NAME"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -106166,6 +108478,15 @@
   "complete": true
  },
  {
+  "p": "drivers/staging/media/atomisp/pci/sh_css_param_dvs.c",
+  "c_functions": 1,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/staging/media/atomisp/pci/sh_css_properties.c",
   "c_functions": 0,
   "missing_functions": [],
@@ -106323,6 +108644,15 @@
  {
   "p": "drivers/staging/media/ipu7/ipu7-syscom.c",
   "c_functions": 3,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/staging/media/meson/vdec/codec_hevc_common.c",
+  "c_functions": 9,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -106743,6 +109073,15 @@
  {
   "p": "drivers/target/target_core_hba.c",
   "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/target/target_core_ua.c",
+  "c_functions": 5,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -107367,14 +109706,12 @@
   "p": "drivers/thermal/testing/command.c",
   "c_functions": 5,
   "missing_functions": [],
-  "missing_types": [
-   "tt_commands"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "pr_fmt"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/thermal/thermal-generic-adc.c",
@@ -107491,6 +109828,15 @@
   "complete": true
  },
  {
+  "p": "drivers/thunderbolt/usb4_port.c",
+  "c_functions": 14,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/tty/hvc/hvc_dcc.c",
   "c_functions": 12,
   "missing_functions": [],
@@ -107587,6 +109933,26 @@
   "complete": true
  },
  {
+  "p": "drivers/tty/serial/8250/8250_bcm2835aux.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [
+   "bcm2835aux_data"
+  ],
+  "missing_defines": [
+   "BCM2835_AUX_UART_CNTL_AUTOCTS",
+   "BCM2835_AUX_UART_CNTL_AUTORTS",
+   "BCM2835_AUX_UART_CNTL_CTSINV",
+   "BCM2835_AUX_UART_CNTL_RTS1",
+   "BCM2835_AUX_UART_CNTL_RTS2",
+   "BCM2835_AUX_UART_CNTL_RTS3",
+   "BCM2835_AUX_UART_CNTL_RTS4",
+   "BCM2835_AUX_UART_CNTL_RTSINV"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/tty/serial/8250/8250_boca.c",
   "c_functions": 1,
   "missing_functions": [],
@@ -107616,6 +109982,15 @@
    "DFHv1_PARAM_REG_LAYOUT_SHIFT",
    "DFHv1_PARAM_REG_LAYOUT_WIDTH"
   ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/tty/serial/8250/8250_dma.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
   "missing_exports": [],
   "complete": true
  },
@@ -107839,6 +110214,17 @@
   "complete": true
  },
  {
+  "p": "drivers/tty/serial/earlycon.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/tty/serial/imx_earlycon.c",
   "c_functions": 2,
   "missing_functions": [],
@@ -107877,6 +110263,15 @@
  {
   "p": "drivers/tty/serial/serial_ctrl.c",
   "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/tty/serial/serial_port.c",
+  "c_functions": 15,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -108078,6 +110473,17 @@
   "complete": true
  },
  {
+  "p": "drivers/uio/uio_dmem_genirq.c",
+  "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [
+   "uio_dmem_genirq_platdata"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/uio/uio_mf624.c",
   "c_functions": 7,
   "missing_functions": [],
@@ -108131,12 +110537,10 @@
   "p": "drivers/uio/uio_sercos3.c",
   "c_functions": 7,
   "missing_functions": [],
-  "missing_types": [
-   "sercos3_priv"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/usb/atm/xusbatm.c",
@@ -108774,12 +111178,10 @@
   "p": "drivers/usb/host/ehci-ps3.c",
   "c_functions": 6,
   "missing_functions": [],
-  "missing_types": [
-   "ps3_ehci_hc_insnreg"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/usb/host/ehci-sh.c",
@@ -109035,6 +111437,15 @@
   "complete": true
  },
  {
+  "p": "drivers/usb/host/xhci-rcar.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/usb/host/xhci-rzv2m.c",
   "c_functions": 2,
   "missing_functions": [],
@@ -109056,12 +111467,10 @@
   "p": "drivers/usb/misc/apple-mfi-fastcharge.c",
   "c_functions": 9,
   "missing_functions": [],
-  "missing_types": [
-   "mfi_device"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/usb/misc/brcmstb-usb-pinmap.c",
@@ -109210,6 +111619,17 @@
   "complete": true
  },
  {
+  "p": "drivers/usb/musb/jz4740.c",
+  "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [
+   "jz4740_glue"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/usb/musb/musb_trace.c",
   "c_functions": 1,
   "missing_functions": [],
@@ -109217,6 +111637,15 @@
   "missing_defines": [
    "CREATE_TRACE_POINTS"
   ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/usb/musb/ux500.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
   "missing_exports": [],
   "complete": true
  },
@@ -109499,6 +111928,17 @@
   "complete": true
  },
  {
+  "p": "drivers/usb/storage/cypress_atacb.c",
+  "c_functions": 2,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "UNUSUAL_DEV"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/usb/storage/debug.c",
   "c_functions": 3,
   "missing_functions": [],
@@ -109703,6 +112143,19 @@
   "complete": true
  },
  {
+  "p": "drivers/usb/typec/ucsi/displayport.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [
+   "ucsi_dp"
+  ],
+  "missing_defines": [
+   "UCSI_CMD_SET_NEW_CAM"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/usb/typec/ucsi/thunderbolt.c",
   "c_functions": 7,
   "missing_functions": [],
@@ -109824,6 +112277,35 @@
   "complete": true
  },
  {
+  "p": "drivers/vdpa/pds/debugfs.c",
+  "c_functions": 12,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "PRINT_SBIT_NAME"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/vdpa/solidrun/snet_ctrl.c",
+  "c_functions": 17,
+  "missing_functions": [],
+  "missing_types": [
+   "snet_ctrl_opcodes",
+   "snet_ctrl_reg_ctrl",
+   "snet_ctrl_reg_op",
+   "snet_ctrl_regs"
+  ],
+  "missing_defines": [
+   "SNET_DATA_READY",
+   "SNET_EMPTY_CTRL",
+   "SNET_VAL_TO_ERR"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/vdpa/solidrun/snet_hwmon.c",
   "c_functions": 5,
   "missing_functions": [],
@@ -109941,6 +112423,15 @@
   "complete": true
  },
  {
+  "p": "drivers/vfio/pci/virtio/main.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/vfio/platform/reset/vfio_platform_amdxgbe.c",
   "c_functions": 3,
   "missing_functions": [],
@@ -110044,16 +112535,13 @@
  {
   "p": "drivers/video/backlight/apple_bl.c",
   "c_functions": 10,
-  "missing_functions": [
-   "apple_bl_exit",
-   "apple_bl_init"
-  ],
+  "missing_functions": [],
   "missing_types": [],
   "missing_defines": [
    "pr_fmt"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/video/backlight/apple_dwi_bl.c",
@@ -110216,6 +112704,17 @@
   "complete": true
  },
  {
+  "p": "drivers/video/backlight/lcd.c",
+  "c_functions": 18,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/video/backlight/led_bl.c",
   "c_functions": 7,
   "missing_functions": [],
@@ -110234,6 +112733,15 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": false
+ },
+ {
+  "p": "drivers/video/backlight/lm3533_bl.c",
+  "c_functions": 18,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
  },
  {
   "p": "drivers/video/backlight/lms283gf05.c",
@@ -110633,6 +113141,15 @@
   "complete": true
  },
  {
+  "p": "drivers/video/fbdev/core/fbcmap.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/video/fbdev/core/fbcon_rotate.c",
   "c_functions": 1,
   "missing_functions": [],
@@ -110758,6 +113275,15 @@
   "complete": true
  },
  {
+  "p": "drivers/video/fbdev/goldfishfb.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/video/fbdev/hecubafb.c",
   "c_functions": 8,
   "missing_functions": [],
@@ -110800,12 +113326,10 @@
   "p": "drivers/video/fbdev/matrox/i2c-matroxfb.c",
   "c_functions": 16,
   "missing_functions": [],
-  "missing_types": [
-   "matroxfb_dh_maven_info"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/video/fbdev/maxinefb.c",
@@ -110977,14 +113501,12 @@
   "p": "drivers/video/fbdev/omap2/omapfb/displays/panel-dpi.c",
   "c_functions": 10,
   "missing_functions": [],
-  "missing_types": [
-   "panel_drv_data"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "to_panel_data"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/video/fbdev/omap2/omapfb/displays/panel-lgphilips-lb035q02.c",
@@ -111153,6 +113675,23 @@
   ],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "drivers/video/fbdev/omap2/omapfb/vrfb.c",
+  "c_functions": 16,
+  "missing_functions": [],
+  "missing_types": [
+   "vrfb_ctx"
+  ],
+  "missing_defines": [
+   "DBG",
+   "SMS_ROT_CONTROL",
+   "SMS_ROT_PHYSICAL_BA",
+   "SMS_ROT_SIZE",
+   "SMS_ROT_VIRT_BASE"
+  ],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "drivers/video/fbdev/pmag-aa-fb.c",
@@ -111650,6 +114189,15 @@
   "complete": true
  },
  {
+  "p": "drivers/virtio/virtio_rtc_ptp.c",
+  "c_functions": 12,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/w1/masters/matrox_w1.c",
   "c_functions": 7,
   "missing_functions": [],
@@ -111900,6 +114448,18 @@
   "complete": true
  },
  {
+  "p": "drivers/watchdog/bcm_kona_wdt.c",
+  "c_functions": 13,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "SECS_TO_TICKS",
+   "TICKS_TO_SECS"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/watchdog/bd9576_wdt.c",
   "c_functions": 9,
   "missing_functions": [],
@@ -112094,6 +114654,17 @@
   "missing_defines": [
    "SECS_TO_WDOG_TICKS",
    "WDOG_TICKS_TO_SECS"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/watchdog/ib700wdt.c",
+  "c_functions": 12,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "pr_fmt"
   ],
   "missing_exports": [],
   "complete": true
@@ -112504,6 +115075,20 @@
   "complete": true
  },
  {
+  "p": "drivers/watchdog/rc32434_wdt.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "SEC2WTCOMP",
+   "SET_BITS",
+   "WTCOMP2SEC",
+   "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "drivers/watchdog/rdc321x_wdt.c",
   "c_functions": 10,
   "missing_functions": [],
@@ -112589,6 +115174,20 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "drivers/watchdog/s32g_wdt.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "S32G_SWT_CO",
+   "S32G_SWT_CR",
+   "S32G_SWT_SR",
+   "S32G_SWT_TO"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -112850,15 +115449,11 @@
  {
   "p": "drivers/watchdog/wm831x_wdt.c",
   "c_functions": 5,
-  "missing_functions": [
-   "wm831x_wdt_probe"
-  ],
-  "missing_types": [
-   "wm831x_wdt_drvdata"
-  ],
+  "missing_functions": [],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/watchdog/wm8350_wdt.c",
@@ -112966,6 +115561,17 @@
   "complete": true
  },
  {
+  "p": "drivers/xen/pci.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [
+   "xen_device_domain_owner"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "drivers/xen/platform-pci.c",
   "c_functions": 6,
   "missing_functions": [],
@@ -113060,15 +115666,13 @@
   "p": "drivers/xen/xen-pciback/vpci.c",
   "c_functions": 9,
   "missing_functions": [],
-  "missing_types": [
-   "vpci_dev_data"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "dev_fmt",
    "pr_fmt"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "drivers/xen/xenbus/xenbus_dev_backend.c",
@@ -113249,6 +115853,15 @@
   "complete": true
  },
  {
+  "p": "fs/9p/vfs_super.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "fs/9p/xattr.c",
   "c_functions": 7,
   "missing_functions": [],
@@ -113260,6 +115873,15 @@
  {
   "p": "fs/adfs/dir_f.c",
   "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "fs/adfs/dir_fplus.c",
+  "c_functions": 8,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -113377,6 +115999,15 @@
   "complete": true
  },
  {
+  "p": "fs/afs/vl_alias.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "fs/afs/vl_probe.c",
   "c_functions": 6,
   "missing_functions": [],
@@ -113388,6 +116019,15 @@
  {
   "p": "fs/afs/write.c",
   "c_functions": 12,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "fs/afs/xattr.c",
+  "c_functions": 10,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -113529,6 +116169,25 @@
   "complete": true
  },
  {
+  "p": "fs/btrfs/messages.c",
+  "c_functions": 7,
+  "missing_functions": [
+   "__btrfs_handle_fs_error",
+   "__btrfs_panic",
+   "_btrfs_printk",
+   "btrfs_err_32bit_limit",
+   "btrfs_state_to_string",
+   "btrfs_warn_32bit_limit"
+  ],
+  "missing_types": [],
+  "missing_defines": [
+   "STATE_STRING_BUF_LEN",
+   "STATE_STRING_PREFACE"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "fs/btrfs/orphan.c",
   "c_functions": 2,
   "missing_functions": [],
@@ -113610,6 +116269,15 @@
  {
   "p": "fs/cachefiles/volume.c",
   "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "fs/cachefiles/xattr.c",
+  "c_functions": 6,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -114189,6 +116857,15 @@
   "complete": true
  },
  {
+  "p": "fs/f2fs/verity.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "fs/failfs.c",
   "c_functions": 13,
   "missing_functions": [],
@@ -114196,6 +116873,17 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "fs/fat/nfs.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [
+   "fat_fid"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "fs/fs_dirent.c",
@@ -114384,6 +117072,15 @@
  {
   "p": "fs/hfs/bitmap.c",
   "c_functions": 3,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "fs/hfs/dir.c",
+  "c_functions": 7,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -114964,6 +117661,15 @@
   "complete": true
  },
  {
+  "p": "fs/minix/itree_common.c",
+  "c_functions": 13,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "fs/minix/itree_v1.c",
   "c_functions": 7,
   "missing_functions": [],
@@ -115157,6 +117863,17 @@
  {
   "p": "fs/nfs/export.c",
   "c_functions": 1,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "NFSDBG_FACILITY"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "fs/nfs/filelayout/filelayoutdev.c",
+  "c_functions": 0,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [
@@ -115380,6 +118097,15 @@
   "missing_defines": [
    "NFSDDBG_FACILITY"
   ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "fs/nfsd/netlink.c",
+  "c_functions": 0,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
   "missing_exports": [],
   "complete": true
  },
@@ -116680,12 +119406,10 @@
   "p": "fs/tests/exec_kunit.c",
   "c_functions": 1,
   "missing_functions": [],
-  "missing_types": [
-   "bprm_stack_limits_result"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "fs/ubifs/crypto.c",
@@ -116773,6 +119497,15 @@
   "complete": true
  },
  {
+  "p": "fs/udf/partition.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "fs/udf/symlink.c",
   "c_functions": 3,
   "missing_functions": [],
@@ -116829,6 +119562,15 @@
  {
   "p": "fs/ufs/util.c",
   "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "fs/unicode/tests/utf8_kunit.c",
+  "c_functions": 8,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -117184,6 +119926,17 @@
   "complete": true
  },
  {
+  "p": "fs/xfs/xfs_error.c",
+  "c_functions": 0,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "XFS_ERRTAG"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "fs/xfs/xfs_export.c",
   "c_functions": 1,
   "missing_functions": [],
@@ -117477,6 +120230,18 @@
   "complete": true
  },
  {
+  "p": "io_uring/mock_file.c",
+  "c_functions": 15,
+  "missing_functions": [],
+  "missing_types": [
+   "io_mock_file",
+   "io_mock_iocb"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "io_uring/nop.c",
   "c_functions": 2,
   "missing_functions": [],
@@ -117551,6 +120316,15 @@
  {
   "p": "ipc/compat.c",
   "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "ipc/ipc_sysctl.c",
+  "c_functions": 11,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -117713,14 +120487,10 @@
   "p": "kernel/bpf/kmem_cache_iter.c",
   "c_functions": 9,
   "missing_functions": [],
-  "missing_types": [
-   "bpf_iter__kmem_cache",
-   "bpf_iter_kmem_cache_kern",
-   "kmem_cache_iter_priv"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "kernel/bpf/link_iter.c",
@@ -117805,6 +120575,15 @@
    "LAST",
    "START"
   ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "kernel/bpf/reuseport_array.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
   "missing_exports": [],
   "complete": true
  },
@@ -117941,6 +120720,17 @@
   "complete": true
  },
  {
+  "p": "kernel/delayacct.c",
+  "c_functions": 22,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "UPDATE_DELAY"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "kernel/dma/dummy.c",
   "c_functions": 6,
   "missing_functions": [],
@@ -118053,6 +120843,15 @@
  {
   "p": "kernel/extable.c",
   "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "kernel/fail_function.c",
+  "c_functions": 20,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -118780,6 +121579,15 @@
  {
   "p": "kernel/sched/cpufreq.c",
   "c_functions": 3,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "kernel/sched/cpupri.c",
+  "c_functions": 7,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -120346,17 +123154,23 @@
   "p": "lib/fw_table.c",
   "c_functions": 1,
   "missing_functions": [],
-  "missing_types": [
-   "acpi_subtable_entry",
-   "acpi_subtable_type"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "lib/hweight.c",
   "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "lib/interval_tree_test.c",
+  "c_functions": 8,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -121081,6 +123895,17 @@
   "missing_types": [],
   "missing_defines": [
    "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "lib/test_ida.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "IDA_BUG_ON"
   ],
   "missing_exports": [],
   "complete": true
@@ -121923,9 +124748,7 @@
  {
   "p": "mm/percpu-stats.c",
   "c_functions": 5,
-  "missing_functions": [
-   "cmpint"
-  ],
+  "missing_functions": [],
   "missing_types": [],
   "missing_defines": [
    "P",
@@ -121933,7 +124756,7 @@
    "PU"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "mm/ptdump.c",
@@ -121990,6 +124813,17 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "mm/usercopy.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "pr_fmt"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -122174,6 +125008,15 @@
   "complete": true
  },
  {
+  "p": "net/8021q/vlan_netlink.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "net/8021q/vlanproc.c",
   "c_functions": 10,
   "missing_functions": [],
@@ -122232,6 +125075,17 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "net/atm/ioctl.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "pr_fmt"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -122882,6 +125736,15 @@
   "complete": true
  },
  {
+  "p": "net/core/bpf_ksock.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "net/core/dst_cache.c",
   "c_functions": 10,
   "missing_functions": [],
@@ -123246,12 +126109,10 @@
   "p": "net/dsa/tag_netc.c",
   "c_functions": 7,
   "missing_functions": [],
-  "missing_types": [
-   "netc_tag_cmn"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "net/dsa/tag_none.c",
@@ -123627,6 +126488,15 @@
   "complete": true
  },
  {
+  "p": "net/ieee802154/6lowpan/tx.c",
+  "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "net/ieee802154/header_ops.c",
   "c_functions": 7,
   "missing_functions": [],
@@ -123996,15 +126866,13 @@
  {
   "p": "net/ipv4/raw_diag.c",
   "c_functions": 10,
-  "missing_functions": [
-   "__check_inet_diag_req_raw"
-  ],
+  "missing_functions": [],
   "missing_types": [],
   "missing_defines": [
    "pr_fmt"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "net/ipv4/tcp_bic.c",
@@ -125244,6 +128112,19 @@
   "complete": true
  },
  {
+  "p": "net/netfilter/ipset/ip_set_bitmap_port.c",
+  "c_functions": 0,
+  "missing_functions": [],
+  "missing_types": [
+   "bitmap_port_elem"
+  ],
+  "missing_defines": [
+   "MTYPE"
+  ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "net/netfilter/ipset/ip_set_getport.c",
   "c_functions": 0,
   "missing_functions": [],
@@ -125267,6 +128148,25 @@
   ],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "net/netfilter/ipset/ip_set_hash_ipmac.c",
+  "c_functions": 0,
+  "missing_functions": [],
+  "missing_types": [
+   "hash_ipmac4_elem",
+   "hash_ipmac6_elem"
+  ],
+  "missing_defines": [
+   "HKEY_DATALEN",
+   "HOST_MASK",
+   "HTYPE",
+   "IP_SET_EMIT_CREATE",
+   "MTYPE",
+   "PF"
+  ],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "net/netfilter/ipset/ip_set_hash_ipmark.c",
@@ -125395,6 +128295,19 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [
+   "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "net/netfilter/ipvs/ip_vs_proto.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "IP_VS_PROTO_HASH",
+   "REGISTER_PROTOCOL",
    "pr_fmt"
   ],
   "missing_exports": [],
@@ -125750,6 +128663,15 @@
   "complete": true
  },
  {
+  "p": "net/netfilter/nf_nat_masquerade.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "net/netfilter/nf_nat_ovs.c",
   "c_functions": 2,
   "missing_functions": [],
@@ -125968,14 +128890,11 @@
  {
   "p": "net/netfilter/nft_queue.c",
   "c_functions": 8,
-  "missing_functions": [
-   "nft_queue_module_exit",
-   "nft_queue_module_init"
-  ],
+  "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "net/netfilter/nft_quota.c",
@@ -126218,6 +129137,17 @@
  {
   "p": "net/netfilter/xt_SECMARK.c",
   "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "net/netfilter/xt_TCPMSS.c",
+  "c_functions": 7,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [
@@ -126488,16 +129418,13 @@
   "p": "net/netfilter/xt_limit.c",
   "c_functions": 7,
   "missing_functions": [],
-  "missing_types": [
-   "compat_xt_rateinfo",
-   "xt_limit_priv"
-  ],
+  "missing_types": [],
   "missing_defines": [
    "POW2_BELOW32",
    "pr_fmt"
   ],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "net/netfilter/xt_mac.c",
@@ -126646,6 +129573,17 @@
   "complete": true
  },
  {
+  "p": "net/netfilter/xt_socket.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "pr_fmt"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "net/netfilter/xt_state.c",
   "c_functions": 4,
   "missing_functions": [],
@@ -126680,6 +129618,17 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "net/netfilter/xt_tcpudp.c",
+  "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "pr_fmt"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -126864,12 +129813,10 @@
   "p": "net/phonet/pep-gprs.c",
   "c_functions": 12,
   "missing_functions": [],
-  "missing_types": [
-   "gprs_dev"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "net/phonet/pn_netlink.c",
@@ -126892,6 +129839,15 @@
  {
   "p": "net/psp/psp-nl-gen.c",
   "c_functions": 0,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "net/psp/psp_sock.c",
+  "c_functions": 16,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -127002,6 +129958,15 @@
  {
   "p": "net/rds/sysctl.c",
   "c_functions": 2,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "net/rds/tcp_connect.c",
+  "c_functions": 3,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -130573,6 +133538,15 @@
   "complete": true
  },
  {
+  "p": "security/integrity/ima/ima_kexec.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "security/integrity/ima/ima_modsig.c",
   "c_functions": 6,
   "missing_functions": [],
@@ -131419,14 +134393,11 @@
  {
   "p": "sound/core/seq/seq_dummy.c",
   "c_functions": 2,
-  "missing_functions": [
-   "alsa_seq_dummy_exit",
-   "alsa_seq_dummy_init"
-  ],
+  "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "sound/core/seq/seq_fifo.c",
@@ -131712,6 +134683,17 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "sound/firewire/cmp.c",
+  "c_functions": 16,
+  "missing_functions": [
+   "__printf"
+  ],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "sound/firewire/dice/dice-alesis.c",
@@ -132171,12 +135153,10 @@
   "p": "sound/hda/codecs/hdmi/eld.c",
   "c_functions": 6,
   "missing_functions": [],
-  "missing_types": [
-   "cea_edid_versions"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "sound/hda/codecs/hdmi/simplehdmi.c",
@@ -132502,6 +135482,19 @@
   "complete": true
  },
  {
+  "p": "sound/isa/gus/gus_io.c",
+  "c_functions": 29,
+  "missing_functions": [
+   "snd_gf1_dram_setmem",
+   "snd_gf1_peekw",
+   "snd_gf1_pokew"
+  ],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "sound/isa/gus/gus_irq.c",
   "c_functions": 3,
   "missing_functions": [],
@@ -132515,6 +135508,15 @@
  {
   "p": "sound/isa/gus/gus_mem_proc.c",
   "c_functions": 3,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "sound/isa/gus/gus_mem.c",
+  "c_functions": 9,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -132756,6 +135758,15 @@
   "complete": true
  },
  {
+  "p": "sound/pci/au88x0/au88x0.c",
+  "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "sound/pci/aw2/aw2-tsl.c",
   "c_functions": 0,
   "missing_functions": [],
@@ -132949,6 +135960,15 @@
   "complete": true
  },
  {
+  "p": "sound/pci/echoaudio/gina20.c",
+  "c_functions": 0,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "sound/pci/echoaudio/indigo_dsp.c",
   "c_functions": 7,
   "missing_functions": [],
@@ -133025,6 +136045,15 @@
  {
   "p": "sound/pci/echoaudio/layla20_dsp.c",
   "c_functions": 11,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "sound/pci/echoaudio/layla20.c",
+  "c_functions": 0,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -133266,6 +136295,17 @@
   ],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "sound/pcmcia/pdaudiocf/pdaudiocf_core.c",
+  "c_functions": 14,
+  "missing_functions": [
+   "pdacf_dump"
+  ],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "sound/pcmcia/pdaudiocf/pdaudiocf_irq.c",
@@ -133536,6 +136576,15 @@
   "complete": true
  },
  {
+  "p": "sound/soc/amd/raven/acp3x-i2s.c",
+  "c_functions": 5,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "sound/soc/amd/raven/pci-acp3x.c",
   "c_functions": 10,
   "missing_functions": [],
@@ -133637,6 +136686,17 @@
   "complete": true
  },
  {
+  "p": "sound/soc/au1x/dma.c",
+  "c_functions": 15,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "DRV_NAME"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "sound/soc/au1x/i2sc.c",
   "c_functions": 11,
   "missing_functions": [
@@ -133647,6 +136707,15 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": false
+ },
+ {
+  "p": "sound/soc/bcm/bcm63xx-i2s-whistler.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
  },
  {
   "p": "sound/soc/cirrus/ep93xx-pcm.c",
@@ -133859,12 +136928,10 @@
   "p": "sound/soc/codecs/bd28623.c",
   "c_functions": 9,
   "missing_functions": [],
-  "missing_types": [
-   "bd28623_priv"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "sound/soc/codecs/bt-sco.c",
@@ -133946,6 +137013,17 @@
   "missing_defines": [],
   "missing_exports": [],
   "complete": true
+ },
+ {
+  "p": "sound/soc/codecs/cs40l50-codec.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [
+   "cs40l50_pll_config"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
  },
  {
   "p": "sound/soc/codecs/cs4271-i2c.c",
@@ -134438,15 +137516,10 @@
   "p": "sound/soc/codecs/si476x.c",
   "c_functions": 4,
   "missing_functions": [],
-  "missing_types": [
-   "si476x_audio_registers",
-   "si476x_daudio_formats",
-   "si476x_digital_io_output_format",
-   "si476x_pcm_format"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "sound/soc/codecs/sigmadsp-i2c.c",
@@ -134696,6 +137769,18 @@
   "complete": true
  },
  {
+  "p": "sound/soc/dwc/dwc-pcm.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "dw_pcm_rx_fn",
+   "dw_pcm_tx_fn"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "sound/soc/fsl/efika-audio-fabric.c",
   "c_functions": 1,
   "missing_functions": [],
@@ -134736,6 +137821,15 @@
   "complete": true
  },
  {
+  "p": "sound/soc/fsl/fsl_utils.c",
+  "c_functions": 10,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "sound/soc/fsl/imx-audio-rpmsg.c",
   "c_functions": 3,
   "missing_functions": [],
@@ -134757,12 +137851,10 @@
   "p": "sound/soc/fsl/imx-hdmi.c",
   "c_functions": 3,
   "missing_functions": [],
-  "missing_types": [
-   "imx_hdmi_data"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "sound/soc/fsl/imx-pcm-dma.c",
@@ -135003,6 +138095,15 @@
   "complete": true
  },
  {
+  "p": "sound/soc/intel/avs/boards/rt5640.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "sound/soc/intel/avs/boards/rt5663.c",
   "c_functions": 7,
   "missing_functions": [],
@@ -135154,8 +138255,28 @@
   "complete": true
  },
  {
+  "p": "sound/soc/intel/boards/bytcht_da7213.c",
+  "c_functions": 5,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "DRIVER_NAME"
+  ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "sound/soc/intel/boards/bytcht_nocodec.c",
   "c_functions": 3,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "sound/soc/intel/boards/cht_bsw_nau8824.c",
+  "c_functions": 5,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -135513,6 +138634,15 @@
   "complete": true
  },
  {
+  "p": "sound/soc/loongson/loongson_i2s.c",
+  "c_functions": 12,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
   "p": "sound/soc/mediatek/common/mtk-afe-platform-driver.c",
   "c_functions": 5,
   "missing_functions": [],
@@ -135708,6 +138838,24 @@
    "GATE_AUD5",
    "GATE_AUD6"
   ],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
+  "p": "sound/soc/mediatek/mt8189/mt8189-dai-pcm.c",
+  "c_functions": 4,
+  "missing_functions": [],
+  "missing_types": [
+   "AUD_PCM1_1X_EN_DOMAIN",
+   "AUD_PCM1_1X_EN_SLAVE_MODE",
+   "AUD_PCM_AFIFO_SRC",
+   "AUD_PCM_CLOCK_SOURCE",
+   "AUD_PCM_EN",
+   "AUD_PCM_MODE",
+   "AUD_PCM_SYNC_TYPE",
+   "AUD_PCM_WLEN"
+  ],
+  "missing_defines": [],
   "missing_exports": [],
   "complete": false
  },
@@ -135949,6 +139097,17 @@
   "complete": true
  },
  {
+  "p": "sound/soc/qcom/lpass-cdc-dma.c",
+  "c_functions": 7,
+  "missing_functions": [],
+  "missing_types": [
+   "codec_dma_interfaces"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "sound/soc/qcom/lpass-hdmi.c",
   "c_functions": 3,
   "missing_functions": [],
@@ -135961,13 +139120,10 @@
   "p": "sound/soc/qcom/lpass-ipq806x.c",
   "c_functions": 4,
   "missing_functions": [],
-  "missing_types": [
-   "lpaif_dma_channels",
-   "lpaif_i2s_ports"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "sound/soc/qcom/qdsp6/q6afe-clocks.c",
@@ -135977,6 +139133,15 @@
   "missing_defines": [
    "Q6AFE_CLK"
   ],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "sound/soc/qcom/qdsp6/q6core.c",
+  "c_functions": 8,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
   "missing_exports": [],
   "complete": true
  },
@@ -136021,6 +139186,15 @@
  {
   "p": "sound/soc/qcom/sdw.c",
   "c_functions": 6,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "sound/soc/qcom/sm8250.c",
+  "c_functions": 8,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
@@ -136094,6 +139268,17 @@
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "sound/soc/renesas/rcar/mix.c",
+  "c_functions": 15,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [
+   "for_each_rsnd_mix"
+  ],
   "missing_exports": [],
   "complete": true
  },
@@ -136418,12 +139603,10 @@
   "p": "sound/soc/soc-card-test.c",
   "c_functions": 3,
   "missing_functions": [],
-  "missing_types": [
-   "soc_card_test_priv"
-  ],
+  "missing_types": [],
   "missing_defines": [],
   "missing_exports": [],
-  "complete": false
+  "complete": true
  },
  {
   "p": "sound/soc/soc-card.c",
@@ -136957,6 +140140,17 @@
   "complete": true
  },
  {
+  "p": "sound/soc/sof/sof-client-ipc-msg-injector.c",
+  "c_functions": 9,
+  "missing_functions": [],
+  "missing_types": [
+   "sof_msg_inject_priv"
+  ],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": false
+ },
+ {
   "p": "sound/soc/sof/sof-client-probes-ipc3.c",
   "c_functions": 6,
   "missing_functions": [],
@@ -137014,8 +140208,18 @@
   "p": "sound/soc/sof/xtensa/core.c",
   "c_functions": 2,
   "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "sound/soc/sophgo/cv1800b-sound-adc.c",
+  "c_functions": 9,
+  "missing_functions": [],
   "missing_types": [
-   "xtensa_exception_cause"
+   "cv1800b_priv",
+   "decimation_values"
   ],
   "missing_defines": [],
   "missing_exports": [],
@@ -137361,6 +140565,15 @@
  {
   "p": "sound/usb/hiface/chip.c",
   "c_functions": 3,
+  "missing_functions": [],
+  "missing_types": [],
+  "missing_defines": [],
+  "missing_exports": [],
+  "complete": true
+ },
+ {
+  "p": "sound/usb/line6/capture.c",
+  "c_functions": 9,
   "missing_functions": [],
   "missing_types": [],
   "missing_defines": [],
