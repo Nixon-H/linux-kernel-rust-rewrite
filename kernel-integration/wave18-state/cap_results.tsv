@@ -8683,3 +8683,989 @@ drivers/thermal/thermal-generic-adc_rust.rs	fail	error[E0425]: cannot find type 
 drivers/thermal/cpuidle_cooling_rust.rs	fail	error[E0425]: cannot find type `idle_inject_device` in crate `bindings`
 drivers/thermal/thermal_mmio_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
 drivers/thermal/spear_thermal_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/thermal/amlogic_thermal_rust.rs	fail	error: argument never used
+drivers/thermal/thermal_thresholds_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::thermal_zone_device`
+drivers/thermal/gov_bang_bang_rust.rs	fail	error[E0425]: cannot find type `thermal_zone_device` in crate `bindings`
+drivers/thermal/ti-soc-thermal/omap4-thermal-data_rust.rs	ok	
+drivers/thermal/ti-soc-thermal/omap5-thermal-data_rust.rs	fail	error[E0425]: cannot find value `OMAP5430_TEMP_SENSOR_MPU_OFFSET` in this scope
+drivers/thermal/broadcom/brcmstb_thermal_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/thermal/broadcom/ns-thermal_rust.rs	fail	error[E0425]: cannot find type `thermal_zone_device_ops` in crate `bindings`
+drivers/thermal/renesas/rzg2l_thermal_rust.rs	fail	error[E0425]: cannot find type `thermal_zone_device` in crate `bindings`
+drivers/thermal/renesas/rzg3s_thermal_rust.rs	fail	error[E0425]: cannot find type `thermal_zone_device` in crate `bindings`
+drivers/thermal/testing/command_rust.rs	fail	error[E0425]: cannot find function `alloc_workqueue` in crate `bindings`
+drivers/thermal/testing/zone_rust.rs	fail	error: expected identifier, found keyword `type`
+drivers/thermal/qcom/tsens-v1_rust.rs	ok	
+drivers/thermal/qcom/tsens-8960_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::regmap_update_bits`
+drivers/thermal/qcom/lmh_rust.rs	fail	error[E0425]: cannot find function `irq_find_mapping` in crate `bindings`
+drivers/thermal/qcom/tsens-v0_1_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/thermal/qcom/tsens-v2_rust.rs	fail	error[E0425]: cannot find type `thermal_zone_device` in this scope
+drivers/thermal/qcom/qcom-spmi-adc-tm5-gen3_rust.rs	fail	error: unexpected closing delimiter: `)`
+drivers/thermal/intel/intel_tcc_cooling_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/thermal/intel/intel_pch_thermal_rust.rs	fail	error[E0425]: cannot find type `thermal_zone_device` in crate `bindings`
+drivers/thermal/intel/intel_quark_dts_thermal_rust.rs	fail	error: free function without a body
+drivers/thermal/intel/intel_soc_dts_iosf_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/thermal/intel/intel_tcc_rust.rs	fail	error[E0425]: cannot find value `INTEL_CORE_YONAH` in crate `bindings`
+drivers/thermal/intel/x86_pkg_temp_thermal_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/thermal/intel/int340x_thermal/processor_thermal_device_rust.rs	fail	error[E0425]: cannot find type `thermal_zone_device` in crate `bindings`
+drivers/thermal/intel/int340x_thermal/int3403_thermal_rust.rs	fail	error[E0425]: cannot find function `dev_printk` in crate `bindings`
+drivers/thermal/intel/int340x_thermal/processor_thermal_soc_slider_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/thermal/intel/int340x_thermal/int3406_thermal_rust.rs	fail	error[E0425]: cannot find type `acpi_video_device_brightness` in crate `bindings`
+drivers/thermal/intel/int340x_thermal/platform_temperature_control_rust.rs	fail	error[E0425]: cannot find type `proc_thermal_device` in this scope
+drivers/thermal/tegra/tegra-bpmp-thermal_rust.rs	fail	error[E0425]: cannot find value `MRQ_THERMAL` in crate `bindings`
+drivers/thermal/spacemit/k1_tsensor_rust.rs	fail	error[E0425]: cannot find type `thermal_zone_device` in crate `bindings`
+drivers/net/macvtap_rust.rs	fail	error[E0425]: cannot find value `NETIF_F_HW_CSUM` in crate `bindings`
+drivers/net/loopback_rust.rs	fail	error[E0433]: cannot find `BUG` in `kernel`
+drivers/net/mdio_rust.rs	fail	error[E0425]: cannot find value `MDIO_DEVS_AN` in this scope
+drivers/net/vsockmon_rust.rs	fail	error[E0425]: cannot find value `VIRTIO_VSOCK_MAX_PKT_BUF_SIZE` in crate `bindings`
+drivers/net/mhi_net_rust.rs	fail	error[E0425]: cannot find type `mhi_device` in this scope
+drivers/net/ifb_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/net/pfcp_rust.rs	fail	error: expected identifier, found keyword `type`
+drivers/net/fddi/skfp/smtdef_rust.rs	fail	error: expected identifier, found keyword `unsafe`
+drivers/net/fddi/skfp/srf_rust.rs	ok	
+drivers/net/fddi/skfp/ecm_rust.rs	fail	error: expected pattern, found `{`
+drivers/net/fddi/skfp/drvfbi_rust.rs	ok	
+drivers/net/ieee802154/fakelb_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wan/lapbether_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::net_device_ops`, `kernel::bindings::netdev_tx_t`, `kernel::bindings::packet_type`
+drivers/net/wan/hdlc_x25_rust.rs	fail	error[E0433]: cannot find `this_module` in `kernel`
+drivers/net/wan/pc300too_rust.rs	fail	error: STATUS: BLOCKED: pc300too.c includes hd64572.c, whose source is not provided; a 1:1 pure-Rust port cannot be completed without inventing the SCA-II imple
+drivers/net/wan/hdlc_cisco_rust.rs	fail	error[E0425]: cannot find type `in_device` in this scope
+drivers/net/wan/pci200syn_rust.rs	fail	error[E0433]: cannot find `kernel` in the crate root
+drivers/net/wan/hdlc_rust.rs	fail	error[E0425]: cannot find type `netdev_tx_t` in this scope
+drivers/net/wan/n2_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/net/wan/hdlc_raw_eth_rust.rs	fail	error[E0425]: cannot find type `hdlc_proto` in crate `bindings`
+drivers/net/wan/c101_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/8390/zorro8390_rust.rs	fail	error: unknown format trait `lx`
+drivers/net/ethernet/8390/xsurf100_rust.rs	fail	error[E0425]: cannot find type `zorro_driver` in crate `bindings`
+drivers/net/ethernet/8390/hydra_rust.rs	fail	error[E0425]: cannot find type `zorro_dev` in this scope
+drivers/net/ethernet/8390/mcf8390_rust.rs	fail	error: unexpected token: `...`
+drivers/net/ethernet/8390/8390_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/net/ethernet/brocade/bna/bnad_debugfs_rust.rs	fail	error[E0425]: cannot find type `ssize_t` in this scope
+drivers/net/ethernet/aquantia/atlantic/aq_pci_func_rust.rs	fail	error[E0425]: cannot find value `PCI_VENDOR_ID_AQUANTIA` in crate `bindings`
+drivers/net/ethernet/aquantia/atlantic/aq_vec_rust.rs	fail	error[E0425]: cannot find type `xdp_rxq_info` in this scope
+drivers/net/ethernet/aquantia/atlantic/aq_drvinfo_rust.rs	fail	error[E0425]: cannot find function `devm_hwmon_device_register_with_info` in crate `bindings`
+drivers/net/ethernet/aquantia/atlantic/aq_main_rust.rs	fail	error[E0432]: unresolved imports `kernel::net::device`, `kernel::net::filter`, `kernel::net::skb`, `kernel::net::tc`
+drivers/net/ethernet/xscale/ptp_ixp46x_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/ethernet/amazon/ena/ena_xdp_rust.rs	fail	error[E0425]: cannot find value `NETDEV_ALIGN` in this scope
+drivers/net/ethernet/amazon/ena/ena_phc_rust.rs	fail	error[E0425]: cannot find type `ptp_clock_info` in crate `kernel::bindings`
+drivers/net/ethernet/sfc/nic_rust.rs	fail	error[E0425]: cannot find function `dma_alloc_coherent` in crate `bindings`
+drivers/net/ethernet/sfc/sriov_rust.rs	fail	error[E0425]: cannot find type `efx_nic` in crate `bindings`
+lib/crypto/tests/sha256_kunit_rust.rs	ok	
+arch/um/os-Linux/main_rust.rs	ok	
+drivers/net/ethernet/sfc/rx_rust.rs	fail	error: unexpected token: `...`
+drivers/net/ethernet/sfc/tc_bindings_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/ethernet/sfc/ethtool_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/ethernet/sfc/tx_common_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::netdev_queue`, `kernel::bindings::tcphdr`
+drivers/net/ethernet/sfc/ef100_rx_rust.rs	fail	error[E0425]: cannot find value `ESF_GZ_RX_PREFIX_RSS_HASH_VALID_LBN` in crate `bindings`
+drivers/net/ethernet/sfc/ef100_sriov_rust.rs	fail	error[E0425]: cannot find type `efx_nic` in crate `bindings`
+drivers/net/ethernet/sfc/tx_tso_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/ethernet/sfc/ef100_netdev_rust.rs	fail	error[E0432]: unresolved imports `kernel::c_int`, `kernel::c_uint`, `kernel::c_ulong`, `kernel::c_uchar`, `kernel::c_void`
+drivers/net/ethernet/sfc/ef100_rep_rust.rs	fail	error: expected identifier, found keyword `type`
+drivers/net/ethernet/sfc/mcdi_functions_rust.rs	fail	error[E0435]: attempt to use a non-constant value in a constant
+drivers/net/ethernet/sfc/falcon/mdio_10g_rust.rs	fail	error[E0433]: cannot find `netdev_err` in `kernel`
+drivers/net/ethernet/sfc/falcon/mtd_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::erase_info`
+drivers/net/ethernet/sfc/falcon/tenxpress_rust.rs	fail	error[E0425]: cannot find function `rust_helper_kzalloc` in crate `bindings`
+drivers/net/ethernet/sfc/siena/rx_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/ethernet/sfc/siena/ethtool_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/ethernet/sfc/siena/mtd_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/sfc/siena/tx_common_rust.rs	fail	error[E0425]: cannot find type `netdev_queue` in this scope
+drivers/net/ethernet/sfc/siena/tx_rust.rs	fail	error[E0428]: the name `__efx_siena_enqueue_skb` is defined multiple times
+drivers/net/ethernet/sfc/siena/mcdi_port_rust.rs	fail	error[E0425]: cannot find value `MC_CMD_MDIO_READ_IN_LEN` in crate `kernel::bindings`
+drivers/net/ethernet/meta/fbnic/fbnic_mdio_rust.rs	fail	error: expected one of `:`, `@`, or `|`, found `}`
+drivers/net/ethernet/meta/fbnic/fbnic_time_rust.rs	fail	error[E0425]: cannot find type `ptp_clock_info` in this scope
+drivers/net/ethernet/meta/fbnic/fbnic_fw_log_rust.rs	fail	error[E0425]: cannot find function `vmalloc` in crate `kernel::bindings`
+drivers/net/ethernet/meta/fbnic/fbnic_csr_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::fbnic_dev`
+drivers/net/ethernet/meta/fbnic/fbnic_phylink_rust.rs	fail	error[E0425]: cannot find type `phylink_pcs` in this scope
+drivers/net/ethernet/meta/fbnic/fbnic_irq_rust.rs	fail	error[E0432]: unresolved import `crate::fbnic`
+drivers/net/ethernet/huawei/hinic/hinic_hw_if_rust.rs	fail	error[E0425]: cannot find type `c_void` in this scope
+drivers/net/ethernet/huawei/hinic/hinic_debugfs_rust.rs	fail	error[E0425]: cannot find value `THIS_MODULE` in this scope
+drivers/net/ethernet/huawei/hinic3/hinic3_filter_rust.rs	fail	error[E0432]: unresolved imports `kernel::sync::atomic::AtomicBool`, `kernel::sync::atomic::AtomicU32`, `kernel::sync::atomic::AtomicUsize`
+drivers/net/ethernet/huawei/hinic3/hinic3_queue_common_rust.rs	fail	error[E0432]: unresolved import `kernel::c_types`
+drivers/net/ethernet/huawei/hinic3/hinic3_common_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::dma_alloc_coherent`, `kernel::bindings::dma_free_coherent`
+drivers/net/ethernet/huawei/hinic3/hinic3_mgmt_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock` in crate `kernel::bindings`
+drivers/net/ethernet/huawei/hinic3/hinic3_lld_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+drivers/net/ethernet/huawei/hinic3/hinic3_irq_rust.rs	fail	error[E0433]: cannot find `format` in `kernel`
+drivers/net/ethernet/huawei/hinic3/hinic3_rss_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/ethernet/huawei/hinic3/hinic3_ethtool_rust.rs	fail	error: cannot find macro `netdev_err` in this scope
+drivers/net/ethernet/mucse/rnpgbe/rnpgbe_chip_rust.rs	fail	error[E0600]: cannot apply unary operator `-` to type `u32`
+drivers/net/ethernet/mucse/rnpgbe/rnpgbe_mbx_rust.rs	ok	
+drivers/net/ethernet/mucse/rnpgbe/rnpgbe_main_rust.rs	fail	error[E0425]: cannot find type `net_device_ops` in crate `kernel::bindings`
+drivers/net/ethernet/stmicro/stmmac/stmmac_est_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ethernet/stmicro/stmmac/dwmac-meson_rust.rs	fail	error[E0425]: cannot find type `stmmac_resources` in crate `bindings`
+drivers/net/ethernet/stmicro/stmmac/stmmac_hwtstamp_rust.rs	fail	error[E0133]: call to unsafe function `ktime_get` is unsafe and requires unsafe block
+drivers/net/ethernet/stmicro/stmmac/dwmac-motorcomm_rust.rs	fail	error[E0425]: cannot find type `plat_stmmacenet_data` in crate `bindings`
+drivers/net/ethernet/stmicro/stmmac/dwmac-loongson1_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/net/ethernet/stmicro/stmmac/dwmac-ingenic_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ethernet/stmicro/stmmac/hwif_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/stmicro/stmmac/dwmac5_rust.rs	fail	error[E0425]: cannot find function `rust_helper_readl` in crate `kernel::bindings`
+drivers/net/ethernet/stmicro/stmmac/dwmac-intel-plat_rust.rs	fail	error: keys are not ordered as expected. Order them like: ["type", "name", "description", "license"].
+drivers/net/ethernet/stmicro/stmmac/dwmac-thead_rust.rs	fail	error: keys are not ordered as expected. Order them like: ["type", "name", "authors", "description", "license"].
+drivers/net/ethernet/stmicro/stmmac/dwmac-ipq806x_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::plat_stmmacenet_data`, `kernel::bindings::stmmac_resources`, `kernel::bindings::PHY_INTERFACE_MODE_RGMII`, `
+drivers/net/ethernet/stmicro/stmmac/dwmac_lib_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/stmicro/stmmac/dwxgmac2_descs_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/net/ethernet/stmicro/stmmac/dwmac-lpc18xx_rust.rs	fail	error[E0425]: cannot find type `stmmac_resources` in crate `bindings`
+drivers/net/ethernet/stmicro/stmmac/dwmac-eic7700_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::plat_stmmacenet_data`, `kernel::bindings::stmmac_resources`
+drivers/net/ethernet/stmicro/stmmac/dwmac-sti_rust.rs	fail	error[E0425]: cannot find type `c_int` in this scope
+drivers/net/ethernet/stmicro/stmmac/dwmac-rzn1_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/net/ethernet/stmicro/stmmac/stmmac_ptp_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/stmicro/stmmac/dwmac-tegra_rust.rs	fail	error[E0425]: cannot find type `plat_stmmacenet_data` in this scope
+drivers/net/ethernet/stmicro/stmmac/dwmac-s32_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/net/ethernet/stmicro/stmmac/stmmac_pcs_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/net/ethernet/stmicro/stmmac/dwmac-visconti_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/ethernet/stmicro/stmmac/dwmac-anarion_rust.rs	fail	error[E0425]: cannot find function `platform_driver_register` in crate `bindings`
+drivers/net/ethernet/stmicro/stmmac/enh_desc_rust.rs	fail	error: expected one of `(`, `,`, `::`, or `=`, found `?`
+drivers/net/ethernet/stmicro/stmmac/dwmac-imx_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/net/ethernet/stmicro/stmmac/stmmac_xdp_rust.rs	fail	error[E0425]: cannot find type `xsk_buff_pool` in this scope
+drivers/net/ethernet/stmicro/stmmac/stmmac_vlan_rust.rs	fail	error[E0425]: cannot find function `rust_helper___vlan_hwaccel_put_tag` in crate `kernel::bindings`
+drivers/net/ethernet/stmicro/stmmac/dwmac1000_dma_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/stmicro/stmmac/stmmac_fpe_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/stmicro/stmmac/dwmac-dwc-qos-eth_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::device_property_read_u32`, `kernel::bindings::devm_gpiod_get`, `kernel::bindings::devm_reset_control_get`, `
+drivers/net/ethernet/mediatek/mtk_wed_wo_rust.rs	fail	error[E0425]: cannot find value `GFP_DMA32` in this scope
+drivers/net/ethernet/mediatek/mtk_eth_path_rust.rs	fail	error[E0425]: cannot find function `regmap_update_bits` in crate `bindings`
+drivers/net/ethernet/mediatek/mtk_wed_mcu_rust.rs	fail	error: expected identifier, found keyword `mod`
+drivers/net/ethernet/mediatek/mtk_wed_ops_rust.rs	fail	error[E0425]: cannot find type `mtk_wed_ops` in crate `bindings`
+drivers/net/ethernet/freescale/ucc_geth_ethtool_rust.rs	fail	error[E0433]: cannot find `netdev_info` in `kernel`
+drivers/net/ethernet/freescale/fec_mpc52xx_phy_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/freescale/xgmac_mdio_rust.rs	fail	error: unexpected token: `...`
+drivers/net/ethernet/freescale/fman/mac_rust.rs	fail	error[E0277]: `*const c_void` cannot be shared between threads safely
+drivers/net/ethernet/freescale/enetc/enetc_vf_rust.rs	fail	error: argument never used
+drivers/net/ethernet/freescale/enetc/enetc_msg_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ethernet/freescale/enetc/enetc_cbdr_rust.rs	fail	error[E0425]: cannot find function `dma_alloc_coherent` in crate `bindings`
+drivers/net/ethernet/freescale/enetc/enetc_ierb_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/net/ethernet/freescale/fs_enet/mac-scc_rust.rs	fail	error[E0433]: cannot find `export_c_symbol` in `bindings`
+drivers/net/ethernet/freescale/fs_enet/mac-fec_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/freescale/dpaa2/dpaa2-eth-dcb_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/freescale/dpaa2/dprtc_rust.rs	fail	error[E0425]: cannot find type `fsl_mc_io` in crate `bindings`
+drivers/net/ethernet/freescale/dpaa2/dpaa2-ptp_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/net/ethernet/freescale/dpaa2/dpmac_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::fsl_mc_command`, `kernel::bindings::fsl_mc_io`
+drivers/net/ethernet/freescale/dpaa2/dpaa2-eth-debugfs_rust.rs	fail	error[E0425]: cannot find type `rtnl_link_stats64` in crate `bindings`
+drivers/net/ethernet/freescale/dpaa2/dpaa2-eth-devlink_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/ethernet/freescale/dpaa2/dpaa2-xsk_rust.rs	fail	error[E0425]: cannot find type `xdp_buff` in this scope
+drivers/net/ethernet/freescale/dpaa/dpaa_eth_sysfs_rust.rs	fail	error[E0425]: cannot find function `dev_printk` in crate `bindings`
+drivers/net/ethernet/microsoft/mana/shm_channel_rust.rs	ok	
+drivers/net/ethernet/microsoft/mana/mana_bpf_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::netdev_bpf`, `kernel::bindings::netdev_queue`, `kernel::bindings::xdp_buff`, `kernel::bindings::xdp_rxq_info
+drivers/net/ethernet/apm/xgene-v2/mdio_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/apm/xgene-v2/enet_rust.rs	fail	error[E0425]: cannot find type `xge_pdata` in crate `bindings`
+drivers/net/ethernet/apm/xgene/xgene_enet_ethtool_rust.rs	fail	error[E0425]: cannot find type `rtnl_link_stats64` in crate `bindings`
+drivers/net/ethernet/dec/tulip/pnic_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::netdev_queue`
+drivers/net/ethernet/dec/tulip/21142_rust.rs	fail	error[E0609]: no field `dev` on type `kernel::bindings::net_device`
+drivers/net/ethernet/dec/tulip/pnic2_rust.rs	fail	error[E0425]: cannot find type `rust_helper_list_head` in this scope
+drivers/net/ethernet/dec/tulip/eeprom_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `{`
+drivers/net/ethernet/marvell/mvmdio_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/ethernet/marvell/octeon_ep_vf/octep_vf_tx_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::netdev_queue`
+drivers/net/ethernet/marvell/octeon_ep_vf/octep_vf_mbox_rust.rs	fail	error: multiple unused formatting arguments
+drivers/net/ethernet/marvell/octeon_ep_vf/octep_vf_ethtool_rust.rs	fail	error[E0425]: cannot find value `ETHTOOL_LINK_MODE_10000baseT_Full_BIT` in crate `bindings`
+drivers/net/ethernet/marvell/octeontx2/af/mcs_cnf10kb_rust.rs	fail	error[E0432]: unresolved import `crate::mcs`
+drivers/net/ethernet/marvell/octeontx2/af/rvu_rep_rust.rs	fail	error[E0425]: cannot find value `WQ_PERCPU` in this scope
+drivers/net/ethernet/marvell/octeontx2/af/rvu_switch_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+drivers/net/ethernet/marvell/octeontx2/af/mbox_rust.rs	fail	error[E0133]: call to unsafe function `core::ptr::mut_ptr::<impl *mut T>::add` is unsafe and requires unsafe block
+drivers/net/ethernet/marvell/octeontx2/af/cn20k/nix_rust.rs	fail	error[E0425]: cannot find type `rvu` in crate `kernel::bindings`
+drivers/net/ethernet/marvell/octeontx2/af/cn20k/npa_rust.rs	fail	error[E0425]: cannot find type `rvu` in crate `bindings`
+drivers/net/ethernet/marvell/octeontx2/af/cn20k/mbox_init_rust.rs	fail	error[E0425]: cannot find function `devm_kcalloc` in crate `bindings`
+drivers/net/ethernet/marvell/octeontx2/nic/cn10k_rust.rs	ok	
+drivers/net/ethernet/marvell/octeontx2/nic/otx2_devlink_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::devlink`, `kernel::bindings::devlink_ops`, `kernel::bindings::devlink_param`, `kernel::bindings::devlink_par
+drivers/net/ethernet/marvell/octeontx2/nic/qos_sq_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/net/ethernet/marvell/octeontx2/nic/otx2_ptp_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+drivers/net/ethernet/marvell/octeontx2/nic/otx2_dcbnl_rust.rs	fail	error[E0425]: cannot find type `ieee_pfc` in this scope
+drivers/iommu/arm/arm-smmu/arm-smmu-impl_rust.rs	ok	
+fs/ufs/cylinder_rust.rs	ok	
+drivers/clk/mvebu/orion_rust.rs	ok	
+drivers/net/ethernet/marvell/octeon_ep/octep_ethtool_rust.rs	fail	error[E0425]: cannot find type `u64` in crate `bindings`
+drivers/net/ethernet/marvell/octeon_ep/octep_pfvf_mbox_rust.rs	fail	error: no rules expected `.`
+drivers/net/ethernet/marvell/octeon_ep/octep_tx_rust.rs	fail	error[E0425]: cannot find type `netdev_queue` in crate `bindings`
+drivers/net/ethernet/marvell/octeon_ep/octep_ctrl_net_rust.rs	fail	error[E0425]: cannot find function `msecs_to_jiffies` in crate `bindings`
+drivers/net/ethernet/marvell/octeon_ep/octep_ctrl_mbox_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/marvell/mvpp2/mvpp2_tai_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::ptp_clock`, `kernel::bindings::ptp_clock_info`
+drivers/net/ethernet/marvell/prestera/prestera_matchall_rust.rs	fail	error[E0425]: cannot find type `flow_action` in this scope
+drivers/net/ethernet/marvell/prestera/prestera_counter_rust.rs	fail	error[E0425]: cannot find function `krealloc` in crate `bindings`
+drivers/net/ethernet/marvell/prestera/prestera_flow_rust.rs	fail	error[E0425]: cannot find type `tc_setup_type` in crate `bindings`
+drivers/net/ethernet/oki-semi/pch_gbe/pch_gbe_phy_rust.rs	fail	error[E0133]: call to unsafe function `core::ptr::mut_ptr::<impl *mut T>::sub` is unsafe and requires unsafe block
+drivers/net/ethernet/mscc/ocelot_police_rust.rs	fail	error[E0425]: cannot find type `ocelot` in crate `bindings`
+drivers/net/ethernet/mscc/ocelot_mrp_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::switchdev_obj_mrp`, `kernel::bindings::switchdev_obj_ring_role_mrp`
+drivers/net/ethernet/mscc/ocelot_io_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/mscc/ocelot_vsc7514_rust.rs	fail	error[E0435]: attempt to use a non-constant value in a constant
+drivers/net/ethernet/mscc/ocelot_mm_rust.rs	fail	error[E0425]: cannot find value `DEV_MM_STAT_MM_STATUS_PRMPT_VERIFY_STATE_M` in this scope
+drivers/net/ethernet/pensando/ionic/ionic_fw_rust.rs	fail	error[E0425]: cannot find type `devlink` in crate `bindings`
+drivers/net/ethernet/pensando/ionic/ionic_debugfs_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ethernet/pensando/ionic/ionic_stats_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::rtnl_link_stats64`
+drivers/net/ethernet/pensando/ionic/ionic_bus_pci_rust.rs	fail	error: argument never used
+drivers/net/ethernet/engleder/tsnep_xdp_rust.rs	fail	error[E0425]: cannot find type `tsnep_adapter` in crate `bindings`
+drivers/net/ethernet/engleder/tsnep_tc_rust.rs	fail	error[E0425]: cannot find type `tc_setup_type` in crate `bindings`
+drivers/net/ethernet/engleder/tsnep_ethtool_rust.rs	fail	error[E0432]: unresolved import `crate::tsnep`
+drivers/net/ethernet/samsung/sxgbe/sxgbe_core_rust.rs	fail	error[E0425]: cannot find type `c_int` in this scope
+drivers/net/ethernet/samsung/sxgbe/sxgbe_desc_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/samsung/sxgbe/sxgbe_dma_rust.rs	fail	error[E0425]: cannot find type `c_int` in this scope
+drivers/net/ethernet/samsung/sxgbe/sxgbe_ethtool_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/samsung/sxgbe/sxgbe_mdio_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/xilinx/ll_temac_mdio_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/xilinx/xilinx_axienet_mdio_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/broadcom/bgmac-bcma-mdio_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/broadcom/bgmac-bcma_rust.rs	fail	error[E0425]: cannot find type `bcma_device` in this scope
+drivers/net/ethernet/broadcom/bgmac-platform_rust.rs	fail	error[E0425]: cannot find value `BCMA_IOCTL` in crate `bindings`
+drivers/net/ethernet/broadcom/bnxt/bnxt_gso_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::netdev_queue`
+drivers/net/ethernet/broadcom/bnxt/bnxt_debugfs_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::size_t`, `kernel::bindings::ssize_t`
+drivers/net/ethernet/broadcom/bnxt/bnxt_dim_rust.rs	fail	error[E0425]: cannot find type `bnxt` in crate `bindings`
+drivers/net/ethernet/broadcom/asp2/bcmasp_ethtool_rust.rs	fail	error[E0609]: no field `state` on type `kernel::bindings::net_device`
+drivers/net/ethernet/broadcom/bnge/bnge_core_rust.rs	fail	error: expected expression, found `]`
+drivers/net/ethernet/broadcom/bnge/bnge_rmem_rust.rs	fail	error: expected identifier, found `:`
+drivers/net/ethernet/broadcom/bnge/bnge_devlink_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/broadcom/bnge/bnge_auxr_rust.rs	fail	error[E0425]: cannot find function `auxiliary_device_add` in crate `bindings`
+drivers/net/ethernet/alibaba/eea/eea_tx_rust.rs	fail	error[E0425]: cannot find type `netdev_queue` in this scope
+drivers/net/ethernet/alibaba/eea/eea_adminq_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+drivers/net/ethernet/renesas/ravb_ptp_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/ethernet/renesas/rswitch_l2_rust.rs	fail	error: expected a pattern, found an expression
+drivers/net/ethernet/renesas/rcar_gen4_ptp_rust.rs	fail	error[E0425]: cannot find type `ptp_clock` in crate `bindings`
+drivers/net/ethernet/cisco/enic/enic_wq_rust.rs	fail	error[E0425]: cannot find type `netdev_queue` in crate `bindings`
+drivers/net/ethernet/cisco/enic/enic_api_rust.rs	fail	error[E0425]: cannot find function `netdev_priv` in crate `bindings`
+drivers/net/ethernet/cisco/enic/enic_clsf_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock_bh` in crate `bindings`
+drivers/net/ethernet/cisco/enic/enic_res_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `{`
+drivers/net/ethernet/cisco/enic/enic_pp_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/cisco/enic/enic_rq_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::NETIF_F_RXCSUM`, `kernel::bindings::NETIF_F_RXHASH`
+drivers/net/ethernet/zte/dinghai/en_pf_rust.rs	fail	error[E0425]: cannot find type `devlink` in crate `bindings`
+drivers/net/ethernet/cavium/common/cavium_ptp_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::cyclecounter`, `kernel::bindings::ptp_clock`, `kernel::bindings::ptp_clock_info`, `kernel::bindings::timecou
+drivers/net/ethernet/cavium/liquidio/octeon_mailbox_rust.rs	fail	error: `...` is not supported for non-extern functions
+drivers/net/ethernet/cavium/liquidio/response_manager_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock_init` in crate `bindings`
+drivers/net/ethernet/cavium/liquidio/octeon_nic_rust.rs	fail	error[E0425]: cannot find function `local_bh_disable` in crate `bindings`
+drivers/net/ethernet/sunplus/spl2sw_phy_rust.rs	fail	error[E0425]: cannot find function `of_phy_connect` in crate `bindings`
+drivers/net/ethernet/sunplus/spl2sw_mdio_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock_irq` in crate `kernel::bindings`
+drivers/net/ethernet/sunplus/spl2sw_driver_rust.rs	fail	error[E0425]: cannot find type `netdev_tx_t` in crate `bindings`
+drivers/net/ethernet/sunplus/spl2sw_desc_rust.rs	fail	error[E0425]: cannot find value `GFP_DMA` in crate `bindings`
+drivers/net/ethernet/sunplus/spl2sw_mac_rust.rs	fail	error[E0432]: unresolved import `crate::spl2sw_desc`
+drivers/net/ethernet/atheros/atl1e/atl1e_ethtool_rust.rs	fail	error[E0609]: no field `state` on type `kernel::bindings::net_device`
+drivers/net/ethernet/atheros/atl1c/atl1c_ethtool_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/atheros/alx/ethtool_rust.rs	fail	error[E0425]: cannot find function `rust_helper_WARN_ON` in crate `kernel::bindings`
+drivers/net/ethernet/chelsio/cxgb/tp_rust.rs	fail	error[E0425]: cannot find value `F_TP_IN_CSPI_CPL` in crate `bindings`
+drivers/net/ethernet/chelsio/cxgb/mv88x201x_rust.rs	fail	error[E0425]: cannot find function `rust_helper_kfree` in crate `kernel::bindings`
+drivers/net/ethernet/chelsio/cxgb/mv88e1xxx_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ethernet/chelsio/cxgb/espi_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock_init` in crate `bindings`
+drivers/net/ethernet/chelsio/cxgb/my3126_rust.rs	fail	error[E0425]: cannot find value `A_ELMER0_GPO` in crate `bindings`
+drivers/net/ethernet/chelsio/cxgb4/cxgb4_thermal_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/ethernet/chelsio/cxgb4/smt_rust.rs	fail	error[E0425]: cannot find function `netdev_priv` in crate `kernel::bindings`
+drivers/net/ethernet/chelsio/cxgb4/cxgb4_tc_u32_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ethernet/chelsio/cxgb4/cxgb4_ptp_rust.rs	fail	error: expected identifier, found keyword `unsafe`
+drivers/net/ethernet/chelsio/cxgb4/clip_tbl_rust.rs	fail	error[E0425]: cannot find type `inet6_dev` in this scope
+drivers/net/ethernet/chelsio/cxgb4/cxgb4_mps_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock_bh` in crate `bindings`
+drivers/net/ethernet/chelsio/cxgb4/srq_rust.rs	fail	error[E0425]: cannot find function `kvmalloc_node` in crate `bindings`
+drivers/net/ethernet/chelsio/cxgb4/cxgb4_cudbg_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/chelsio/cxgb3/aq100x_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/net/ethernet/chelsio/cxgb3/vsc8211_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/net/ethernet/chelsio/cxgb3/mc5_rust.rs	ok	
+drivers/net/ethernet/chelsio/cxgb3/l2t_rust.rs	fail	error[E0425]: cannot find function `neigh_hold` in crate `bindings`
+drivers/net/ethernet/asix/ax88796c_spi_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/google/gve/gve_buffer_mgmt_dqo_rust.rs	fail	error[E0425]: cannot find type `xdp_buff` in this scope
+drivers/net/ethernet/google/gve/gve_flow_rule_rust.rs	fail	error[E0425]: cannot find function `kvmalloc_node` in crate `bindings`
+drivers/net/ethernet/qlogic/qede/qede_rdma_rust.rs	fail	error[E0425]: cannot find function `printk` in crate `kb`
+drivers/net/ethernet/qlogic/qede/qede_dcbnl_rust.rs	fail	error[E0425]: cannot find type `dcb_app` in crate `bindings`
+drivers/net/ethernet/qlogic/qede/qede_ptp_rust.rs	fail	error[E0425]: cannot find type `ptp_clock_info` in this scope
+drivers/net/ethernet/qlogic/qed/qed_nvmetcp_fw_funcs_rust.rs	ok	
+drivers/net/ethernet/qlogic/qed/qed_ptp_rust.rs	fail	error[E0425]: cannot find value `NIG_REG_LLH_PTP_HOST_BUF_SEQID` in this scope
+drivers/net/ethernet/qlogic/qed/qed_devlink_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/qlogic/qed/qed_ooo_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/qlogic/qed/qed_chain_rust.rs	fail	error[E0425]: cannot find function `dma_free_coherent` in crate `bindings`
+drivers/net/ethernet/wangxun/ngbe/ngbe_ethtool_rust.rs	fail	error[E0425]: cannot find value `NETDEV_ALIGN` in crate `bindings`
+drivers/net/ethernet/wangxun/txgbevf/txgbevf_main_rust.rs	fail	error: argument never used
+drivers/net/ethernet/wangxun/ngbevf/ngbevf_main_rust.rs	fail	error[E0425]: cannot find type `netdev_tx_t` in this scope
+drivers/net/ethernet/wangxun/libwx/wx_err_rust.rs	fail	error[E0432]: unresolved imports `kernel::netdev_err`, `kernel::netdev_warn`
+drivers/net/ethernet/wangxun/libwx/wx_vf_lib_rust.rs	fail	error: expected identifier, found keyword `type`
+drivers/net/ethernet/wangxun/libwx/wx_mbx_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/ethernet/wangxun/libwx/wx_vf_common_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/synopsys/dwc-xlgmac-ethtool_rust.rs	fail	error[E0425]: cannot find function `printk` in crate `bindings`
+drivers/net/ethernet/amd/pds_core/debugfs_rust.rs	fail	error[E0425]: cannot find function `debugfs_remove_recursive` in crate `bindings`
+drivers/net/ethernet/amd/pds_core/devlink_rust.rs	fail	error[E0425]: cannot find type `devlink_param_type` in this scope
+drivers/net/ethernet/amd/pds_core/adminq_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ethernet/amd/pds_core/dev_rust.rs	fail	error: expected `:`, found `VF`
+drivers/net/ethernet/amd/xgbe/xgbe-selftest_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/ethernet/amd/xgbe/xgbe-ptp_rust.rs	fail	error[E0425]: cannot find type `ptp_clock_info` in crate `kernel::bindings`
+drivers/net/ethernet/amd/xgbe/xgbe-platform_rust.rs	fail	error[E0425]: cannot find function `dev_printk` in crate `kernel::bindings`
+drivers/net/ethernet/amd/xgbe/xgbe-main_rust.rs	fail	error[E0425]: cannot find value `NETIF_F_SG` in this scope
+drivers/net/ethernet/amd/xgbe/xgbe-hwtstamp_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/amd/xgbe/xgbe-desc_rust.rs	fail	error[E0428]: the name `xgbe_unmap_rdata` is defined multiple times
+drivers/net/ethernet/amd/xgbe/xgbe-i2c_rust.rs	fail	error: statements are terminated with a semicolon
+drivers/net/ethernet/amd/xgbe/xgbe-debugfs_rust.rs	fail	error[E0425]: cannot find function `debugfs_create_file` in crate `bindings`
+drivers/net/ethernet/cadence/macb_ptp_rust.rs	fail	error: this file contains an unclosed delimiter
+drivers/net/ethernet/qualcomm/qca_7k_common_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::c_int`
+drivers/net/ethernet/qualcomm/qca_uart_rust.rs	fail	error[E0255]: the name `bindings` is defined multiple times
+drivers/net/ethernet/qualcomm/ppe/ppe_rust.rs	fail	error[E0425]: cannot find type `icc_bulk_data` in crate `bindings`
+drivers/net/ethernet/qualcomm/emac/emac-sgmii-qdf2400_rust.rs	fail	error[E0425]: cannot find function `usleep_range` in crate `kernel::bindings`
+drivers/net/ethernet/qualcomm/emac/emac-sgmii_rust.rs	fail	error[E0425]: cannot find function `printk` in crate `bindings`
+drivers/net/ethernet/qualcomm/rmnet/rmnet_map_command_rust.rs	fail	error[E0425]: cannot find function `kfree_skb` in crate `bindings`
+drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd_rust.rs	fail	error[E0425]: cannot find type `rtnl_link_ops` in this scope
+drivers/net/ethernet/qualcomm/rmnet/rmnet_config_rust.rs	fail	error: cast cannot be followed by a method call
+drivers/net/ethernet/intel/fm10k/fm10k_dcbnl_rust.rs	fail	error[E0425]: cannot find type `ieee_ets` in crate `bindings`
+drivers/net/ethernet/intel/e1000e/manage_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/intel/e1000e/param_rust.rs	ok	
+drivers/net/ethernet/intel/e1000e/ptp_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/ethernet/intel/iavf/iavf_common_rust.rs	fail	error: expected identifier, found keyword `async`
+drivers/net/ethernet/intel/iavf/iavf_adv_rss_rust.rs	ok	
+drivers/net/ethernet/intel/iavf/iavf_ptp_rust.rs	fail	error[E0425]: cannot find type `ptp_clock_info` in this scope
+drivers/net/ethernet/intel/ixgbe/ixgbe_mbx_rust.rs	ok	
+drivers/net/ethernet/intel/ixgbe/ixgbe_dcb_82599_rust.rs	fail	error[E0432]: unresolved import `crate::ixgbe_type`
+drivers/net/ethernet/intel/ixgbe/ixgbe_xsk_rust.rs	fail	error[E0425]: cannot find type `xdp_buff` in this scope
+drivers/net/ethernet/intel/ixgbe/ixgbe_dcb_rust.rs	ok	
+drivers/net/ethernet/intel/ixgbe/ixgbe_dcb_82598_rust.rs	ok	
+drivers/net/ethernet/intel/ixgbe/ixgbe_debugfs_rust.rs	fail	error[E0425]: cannot find function `pci_name` in crate `bindings`
+drivers/net/ethernet/intel/ixgbe/devlink/region_rust.rs	ok	
+drivers/net/ethernet/intel/igc/igc_leds_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/ethernet/intel/igc/igc_xdp_rust.rs	fail	error[E0425]: cannot find type `xsk_buff_pool` in crate `bindings`
+drivers/net/ethernet/intel/igc/igc_base_rust.rs	fail	error[E0425]: cannot find type `s32` in this scope
+drivers/net/ethernet/intel/igc/igc_dump_rust.rs	fail	error: mismatched closing delimiter: `}`
+drivers/net/ethernet/intel/igb/igb_xsk_rust.rs	fail	error[E0425]: cannot find type `rcu_head` in this scope
+drivers/net/ethernet/intel/igb/e1000_mbx_rust.rs	ok	
+drivers/net/ethernet/intel/i40e/i40e_devlink_rust.rs	fail	error[E0425]: cannot find type `devlink_ops` in crate `bindings`
+drivers/net/ethernet/intel/i40e/i40e_hmc_rust.rs	fail	error[E0609]: no field `entry_type` on type `*mut i40e_hmc_sd_entry`
+drivers/net/ethernet/intel/ice/ice_fltr_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/intel/ice/ice_sf_eth_rust.rs	fail	error[E0425]: cannot find type `devlink_port` in this scope
+drivers/net/ethernet/intel/ice/ice_gnss_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ethernet/intel/ice/ice_sf_vsi_vlan_ops_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::ice_hw`, `kernel::bindings::ice_pf`, `kernel::bindings::ice_vsi`, `kernel::bindings::ice_vsi_vlan_ops`
+drivers/net/ethernet/intel/ice/ice_txclk_rust.rs	fail	error[E0425]: cannot find type `dpll_pin` in crate `bindings`
+drivers/net/ethernet/intel/ice/ice_hwmon_rust.rs	fail	error[E0425]: cannot find type `hwmon_channel_info` in crate `bindings`
+drivers/net/ethernet/intel/ice/ice_debugfs_rust.rs	fail	error[E0425]: cannot find type `ice_pf` in crate `bindings`
+drivers/net/ethernet/intel/ice/ice_repr_rust.rs	fail	error: expected one of `extern` or `fn`, found keyword `const`
+drivers/net/ethernet/intel/ice/ice_idc_rust.rs	fail	error[E0433]: cannot find module or crate `bindings` in this scope
+drivers/net/ethernet/intel/ice/ice_pf_vsi_vlan_ops_rust.rs	fail	error[E0425]: cannot find type `ice_hw` in crate `bindings`
+drivers/net/ethernet/intel/ice/ice_cpi_rust.rs	fail	error[E0432]: unresolved import `kernel::sync::mutex`
+drivers/net/ethernet/intel/ice/ice_vlan_mode_rust.rs	fail	error[E0425]: cannot find type `libie_aq_desc` in this scope
+drivers/net/ethernet/intel/igbvf/ethtool_rust.rs	fail	error: local ambiguity when calling macro `igbvf_stat`: multiple parsing options: built-in NTs tt ('current') or 1 other option.
+drivers/net/ethernet/intel/igbvf/vf_rust.rs	fail	error[E0428]: the name `e1000_get_link_up_info_vf` is defined multiple times
+drivers/net/ethernet/intel/igbvf/mbx_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ethernet/intel/libie/adminq_rust.rs	fail	error[E0425]: cannot find value `LIBIE_AQ_RC_EBADBUF` in crate `bindings`
+drivers/net/ethernet/intel/ixd/ixd_main_rust.rs	fail	error[E0432]: unresolved import `crate::ixd`
+drivers/net/ethernet/intel/ixd/ixd_ctlq_rust.rs	fail	error[E0425]: cannot find function `dev_printk` in crate `bindings`
+drivers/net/ethernet/intel/ixd/ixd_devlink_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/intel/idpf/xsk_rust.rs	fail	error[E0425]: cannot find type `c_int` in this scope
+drivers/net/ethernet/intel/idpf/idpf_main_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/ethernet/intel/idpf/idpf_idc_rust.rs	fail	error[E0425]: cannot find function `__kmalloc` in this scope
+drivers/net/ethernet/intel/idpf/xdp_rust.rs	fail	error: expected pattern, found `ENODATA`
+drivers/net/ethernet/intel/ixgbevf/mbx_rust.rs	ok	
+drivers/net/ethernet/intel/libeth/xsk_rust.rs	fail	error[E0425]: cannot find type `xdp_buff` in crate `bindings`
+drivers/net/ethernet/intel/libeth/rx_rust.rs	fail	error[E0425]: cannot find type `page_pool_params` in crate `bindings`
+drivers/net/ethernet/intel/libeth/tx_rust.rs	fail	error[E0425]: cannot find type `xdp_buff_xsk` in crate `bindings`
+drivers/net/ethernet/intel/libeth/xdp_rust.rs	fail	error: expected identifier, found keyword `type`
+drivers/net/ethernet/airoha/airoha_ppe_debugfs_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::debugfs_create_file`, `kernel::bindings::seq_puts`
+drivers/net/ethernet/hisilicon/hns/hnae_rust.rs	fail	error[E0425]: cannot find value `PAGE_SIZE` in crate `kernel`
+drivers/net/ethernet/hisilicon/hibmcge/hbg_irq_rust.rs	fail	error[E0425]: cannot find function `napi_schedule` in crate `bindings`
+drivers/net/ethernet/hisilicon/hibmcge/hbg_hw_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/net/ethernet/hisilicon/hibmcge/hbg_diagnose_rust.rs	fail	error: expected one of `,`, `::`, `as`, or `}`, found `Wait`
+drivers/net/ethernet/hisilicon/hibmcge/hbg_main_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/hisilicon/hibmcge/hbg_err_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/hisilicon/hns3/hns3_dcbnl_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::dcb_app`, `kernel::bindings::dcbnl_rtnl_ops`, `kernel::bindings::ieee_ets`, `kernel::bindings::ieee_pfc`
+drivers/net/ethernet/hisilicon/hns3/hnae3_rust.rs	fail	error[E0425]: cannot find type `hnae3_ae_algo` in crate `bindings`
+drivers/net/ethernet/hisilicon/hns3/hns3vf/hclgevf_devlink_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::devlink`, `kernel::bindings::devlink_alloc`, `kernel::bindings::devlink_free`, `kernel::bindings::devlink_in
+drivers/net/ethernet/hisilicon/hns3/hns3pf/hclge_mdio_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/sun/ldmvsw_rust.rs	fail	error[E0425]: cannot find type `netdev_tx_t` in crate `kb`
+drivers/net/ethernet/natsemi/jazzsonic_rust.rs	fail	error: unknown format trait `lx`
+drivers/net/ethernet/microchip/encx24j600-regmap_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/net/ethernet/microchip/lan966x/lan966x_lag_rust.rs	fail	error[E0432]: unresolved import `crate::lan966x_main`
+drivers/net/ethernet/microchip/lan966x/lan966x_tc_matchall_rust.rs	fail	error[E0425]: cannot find type `flow_action` in crate `bindings`
+drivers/net/ethernet/microchip/lan966x/lan966x_goto_rust.rs	fail	error[E0425]: cannot find type `vcap_ctrl` in crate `bindings`
+drivers/net/ethernet/microchip/lan966x/lan966x_mirror_rust.rs	fail	error[E0425]: cannot find type `flow_stats` in this scope
+drivers/net/ethernet/microchip/lan966x/lan966x_fdb_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::switchdev_notifier_fdb_info`
+drivers/net/ethernet/microchip/lan966x/lan966x_vlan_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/microchip/lan966x/lan966x_taprio_rust.rs	fail	error[E0433]: cannot find module or crate `bindings` in this scope
+drivers/net/ethernet/microchip/lan966x/lan966x_tc_rust.rs	fail	error[E0425]: cannot find type `tc_setup_type` in crate `bindings`
+drivers/net/ethernet/microchip/lan966x/lan966x_dcb_rust.rs	fail	error[E0425]: cannot find type `dcb_app` in this scope
+drivers/net/ethernet/microchip/lan966x/lan966x_tbf_rust.rs	fail	error[E0425]: cannot find type `tc_tbf_qopt_offload` in crate `bindings`
+drivers/net/ethernet/microchip/lan966x/lan966x_mqprio_rust.rs	fail	error[E0425]: cannot find type `lan966x_port` in crate `bindings`
+drivers/net/ethernet/microchip/lan865x/lan865x_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/net/ethernet/microchip/sparx5/sparx5_mirror_rust.rs	fail	error: expected expression, found `==`
+drivers/net/ethernet/microchip/sparx5/sparx5_packet_rust.rs	fail	error[E0425]: cannot find function `rust_helper_mdelay` in crate `kernel::bindings`
+drivers/net/ethernet/microchip/sparx5/sparx5_pgid_rust.rs	fail	error[E0432]: unresolved import `kernel::c_types`
+drivers/net/ethernet/microchip/sparx5/sparx5_netdev_rust.rs	fail	error[E0425]: cannot find type `netdev_hw_addr_list` in this scope
+drivers/net/ethernet/microchip/sparx5/sparx5_dcb_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+drivers/net/ethernet/microchip/sparx5/sparx5_fdma_rust.rs	fail	error: `...` is not supported for non-extern functions
+drivers/net/ethernet/microchip/sparx5/sparx5_vcap_debugfs_rust.rs	fail	error[E0425]: cannot find function `rust_helper_readl` in crate `bindings`
+drivers/net/ethernet/microchip/sparx5/sparx5_psfp_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/microchip/sparx5/sparx5_sdlb_rust.rs	fail	error: expected expression, found `==`
+drivers/net/ethernet/microchip/sparx5/lan969x/lan969x_rust.rs	fail	error: mismatched closing delimiter: `}`
+drivers/net/ethernet/microchip/sparx5/lan969x/lan969x_fdma_rust.rs	fail	error[E0425]: cannot find function `dma_alloc_coherent` in crate `bindings`
+drivers/net/ethernet/microchip/vcap/vcap_api_debugfs_rust.rs	fail	error: expected one of `(`, `[`, or `{`, found `"    %s: W%d: "`
+drivers/net/ethernet/microchip/vcap/vcap_tc_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+drivers/net/ethernet/tehuti/tn40_mdio_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/tehuti/tn40_phy_rust.rs	fail	error[E0432]: unresolved import `crate::tn40`
+drivers/net/ethernet/fungible/funcore/fun_queue_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/net/ethernet/fungible/funeth/funeth_devlink_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::devlink`, `kernel::bindings::devlink_alloc`, `kernel::bindings::devlink_free`, `kernel::bindings::devlink_re
+drivers/net/ethernet/wiznet/w5100-spi_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/net/ethernet/micrel/ks8851_spi_rust.rs	fail	error[E0425]: cannot find type `c_int` in this scope
+drivers/net/ethernet/micrel/ks8851_par_rust.rs	fail	error: expected identifier, found `>`
+drivers/net/ethernet/mellanox/mlxbf_gige/mlxbf_gige_rx_rust.rs	fail	error[E0432]: unresolved import `bindings`
+drivers/net/ethernet/mellanox/mlxbf_gige/mlxbf_gige_tx_rust.rs	fail	error: expected identifier, found keyword `unsafe`
+drivers/net/ethernet/mellanox/mlxbf_gige/mlxbf_gige_mdio_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ethernet/mellanox/mlxbf_gige/mlxbf_gige_intr_rust.rs	fail	error[E0425]: cannot find function `dev_printk` in crate `kernel::bindings`
+drivers/net/ethernet/mellanox/mlxbf_gige/mlxbf_gige_main_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/ethernet/mellanox/mlx5/core/en_common_rust.rs	fail	error[E0425]: cannot find type `bindings_list_head` in this scope
+drivers/media/platform/qcom/camss/camss-csid-340_rust.rs	ok	
+drivers/net/ethernet/mellanox/mlx5/core/transobj_rust.rs	fail	error[E0425]: cannot find type `mlx5_core_dev` in crate `b`
+drivers/net/ethernet/mellanox/mlx5/core/sriov_rust.rs	fail	error[E0425]: cannot find function `rust_helper_kzalloc` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/uar_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/mellanox/mlx5/core/sh_devlink_rust.rs	fail	error[E0425]: cannot find type `mlx5_core_dev` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/wc_rust.rs	fail	error[E0133]: call to unsafe function `core::ptr::mut_ptr::<impl *mut T>::add` is unsafe and requires unsafe block
+drivers/net/ethernet/mellanox/mlx5/core/en_selftest_rust.rs	fail	error[E0425]: cannot find type `packet_type` in this scope
+drivers/net/ethernet/mellanox/mlx5/core/eswitch_offloads_termtbl_rust.rs	fail	error[E0425]: cannot find type `mlx5_flow_table` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/en_txrx_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ethernet/mellanox/mlx5/core/cq_rust.rs	ok	
+drivers/net/ethernet/mellanox/mlx5/core/hwmon_rust.rs	fail	error[E0425]: cannot find type `hwmon_channel_info` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/pd_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::mlx5_core_dev`
+drivers/net/ethernet/mellanox/mlx5/core/fs_pool_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/mellanox/mlx5/core/esw/indir_table_rust.rs	fail	error[E0425]: cannot find type `mlx5_flow_handle` in this scope
+drivers/net/ethernet/mellanox/mlx5/core/esw/devlink_port_rust.rs	fail	error: `...` is not supported for non-extern functions
+drivers/net/ethernet/mellanox/mlx5/core/esw/legacy_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/mellanox/mlx5/core/esw/ipsec_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::kvmalloc_node`, `kernel::bindings::mlx5_core_dev`
+drivers/net/ethernet/mellanox/mlx5/core/esw/acl/ingress_lgcy_rust.rs	fail	error[E0425]: cannot find function `kvzalloc` in crate `kernel::bindings`
+drivers/net/ethernet/mellanox/mlx5/core/esw/acl/egress_ofld_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/ethernet/mellanox/mlx5/core/esw/acl/ingress_ofld_rust.rs	fail	error[E0428]: the name `acl_ingress_ofld_setup` is defined multiple times
+drivers/net/ethernet/mellanox/mlx5/core/en_accel/psp_rxtx_rust.rs	fail	error[E0425]: cannot find type `tcphdr` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/en_accel/macsec_stats_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/mellanox/mlx5/core/en_accel/ktls_rust.rs	fail	error[E0432]: unresolved import `kernel::error::to_ptr`
+drivers/net/ethernet/mellanox/mlx5/core/en_accel/fs_tcp_rust.rs	fail	error: expected identifier, found keyword `type`
+drivers/net/ethernet/mellanox/mlx5/core/en_accel/ipsec_rxtx_rust.rs	fail	error: expected one of `!`, `(`, `)`, `,`, `.`, `::`, `<`, or `?`, found `offset_from`
+drivers/net/ethernet/mellanox/mlx5/core/diag/en_tc_tracepoint_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::flow_action_entry`, `kernel::bindings::trace_seq`, `kernel::bindings::FLOW_ACTION_ACCEPT`, `kernel::bindings
+drivers/net/ethernet/mellanox/mlx5/core/diag/rsc_dump_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/mellanox/mlx5/core/diag/fs_tracepoint_rust.rs	fail	error[E0425]: cannot find value `mask` in this scope
+drivers/net/ethernet/mellanox/mlx5/core/lib/aso_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/net/ethernet/mellanox/mlx5/core/lib/dm_rust.rs	fail	error[E0425]: cannot find type `mlx5_core_dev` in this scope
+drivers/net/ethernet/mellanox/mlx5/core/lib/devcom_rust.rs	fail	error: cannot find macro `bitflags` in this scope
+drivers/net/ethernet/mellanox/mlx5/core/lib/hv_rust.rs	fail	error[E0425]: cannot find type `mlx5_core_dev` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/lib/port_tun_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::mlx5_core_dev`
+drivers/net/ethernet/mellanox/mlx5/core/lib/hv_vhca_rust.rs	fail	error[E0425]: cannot find function `rust_helper_mutex_init` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/lib/vxlan_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/mellanox/mlx5/core/lib/geneve_rust.rs	fail	error[E0433]: cannot find module or crate `bindings` in this scope
+drivers/net/ethernet/mellanox/mlx5/core/en/mapping_rust.rs	fail	error[E0425]: cannot find type `rcu_head` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/en/pcie_cong_event_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/mellanox/mlx5/core/en/qos_rust.rs	fail	error[E0605]: non-primitive cast: `Mlx5eChannel` as `*mut Mlx5eChannel`
+drivers/net/ethernet/mellanox/mlx5/core/en/tc_tun_vxlan_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ethernet/mellanox/mlx5/core/en/trap_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::dim_cq_moder`, `kernel::bindings::xdp_rxq_info`, `kernel::bindings::DEVLINK_TRAP_GENERIC_ID_DMAC_FILTER`, `k
+drivers/net/ethernet/mellanox/mlx5/core/en/tc_tun_mplsoudp_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::flow_cls_offload`, `kernel::bindings::flow_match_mpls`, `kernel::bindings::ip_tunnel_info`, `kernel::binding
+drivers/net/ethernet/mellanox/mlx5/core/en/health_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/mellanox/mlx5/core/en/tc_tun_geneve_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+drivers/net/ethernet/mellanox/mlx5/core/en/xsk/rx_rust.rs	fail	error[E0425]: cannot find type `XdpBuff` in this scope
+drivers/net/ethernet/mellanox/mlx5/core/en/tc/ct_fs_hmfs_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/mellanox/mlx5/core/en/tc/post_meter_rust.rs	fail	error[E0425]: cannot find type `mlx5_flow_table` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/en/tc/ct_fs_smfs_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/mellanox/mlx5/core/en/tc/int_port_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/mellanox/mlx5/core/en/tc/act_stats_rust.rs	fail	error[E0425]: cannot find type `rcu_head` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/en/tc/act/mark_rust.rs	fail	error[E0425]: cannot find type `mlx5e_tc_act_parse_state` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/en/tc/act/mirred_rust.rs	ok	
+drivers/net/ethernet/mellanox/mlx5/core/en/tc/act/pedit_rust.rs	fail	error[E0425]: cannot find type `iphdr` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/en/tc/act/act_rust.rs	fail	error[E0425]: cannot find type `flow_action` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/en/tc/act/accept_rust.rs	fail	error[E0425]: cannot find value `MLX5_FLOW_CONTEXT_ACTION_FWD_DEST` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/en/tc/act/ct_rust.rs	fail	error[E0425]: cannot find value `TCA_CT_ACT_COMMIT` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/en/tc/act/ptype_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::flow_action_entry`, `kernel::bindings::mlx5_flow_attr`, `kernel::bindings::mlx5e_priv`, `kernel::bindings::m
+drivers/net/ethernet/mellanox/mlx5/core/en/tc/act/drop_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::flow_action_entry`, `kernel::bindings::mlx5_flow_attr`, `kernel::bindings::mlx5e_priv`, `kernel::bindings::m
+drivers/net/ethernet/mellanox/mlx5/core/en/tc/act/goto_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/mellanox/mlx5/core/en/tc/act/redirect_ingress_rust.rs	fail	error[E0425]: cannot find value `MLX5_FLOW_CONTEXT_ACTION_FWD_DEST` in crate `kernel::bindings`
+drivers/net/ethernet/mellanox/mlx5/core/en/tc/act/mirred_nic_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/mellanox/mlx5/core/en/tc/act/tun_rust.rs	fail	error[E0425]: cannot find type `mlx5e_tc_act` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/en/tc/act/trap_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::flow_action_entry`, `kernel::bindings::mlx5_eswitch`, `kernel::bindings::mlx5_flow_attr`, `kernel::bindings:
+drivers/net/ethernet/mellanox/mlx5/core/en/rep/neigh_rust.rs	fail	error[E0428]: the name `mlx5e_rep_neigh_entry_remove` is defined multiple times
+drivers/net/ethernet/mellanox/mlx5/core/en/rep/bond_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/mellanox/mlx5/core/steering/sws/dr_table_rust.rs	fail	error[E0425]: cannot find function `rust_helper_refcount_read` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/steering/sws/dr_domain_rust.rs	fail	error[E0425]: cannot find value `SLAB_HWCACHE_ALIGN` in this scope
+drivers/net/ethernet/mellanox/mlx5/core/steering/sws/dr_arg_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/ethernet/mellanox/mlx5/core/steering/sws/dr_ste_v3_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ethernet/mellanox/mlx5/core/steering/hws/fs_hws_pools_rust.rs	fail	error[E0433]: cannot find `warn_on_once` in `kernel`
+drivers/net/ethernet/mellanox/mlx5/core/steering/hws/context_rust.rs	fail	error[E0425]: cannot find function `rust_helper_mutex_init` in crate `kernel::bindings`
+drivers/net/ethernet/mellanox/mlx5/core/steering/hws/debug_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ethernet/mellanox/mlx5/core/steering/hws/vport_rust.rs	fail	error: mlx5 core is required for mlx5hws vport support
+drivers/net/ethernet/mellanox/mlx5/core/steering/hws/action_ste_pool_rust.rs	fail	error[E0061]: this function takes 3 arguments but 1 argument was supplied
+drivers/net/ethernet/mellanox/mlx5/core/steering/hws/table_rust.rs	fail	error: `...` is not supported for non-extern functions
+drivers/net/ethernet/mellanox/mlx5/core/steering/hws/pool_rust.rs	ok	
+drivers/net/ethernet/mellanox/mlx5/core/fpga/core_rust.rs	fail	error[E0428]: the name `mlx5_fpga_event` is defined multiple times
+drivers/net/ethernet/mellanox/mlx5/core/sf/cmd_rust.rs	fail	error[E0425]: cannot find type `mlx5_core_dev` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/sf/hw_table_rust.rs	fail	error: malformed loop label
+drivers/net/ethernet/mellanox/mlx5/core/sf/dev/dev_rust.rs	fail	error: malformed loop label
+drivers/net/ethernet/mellanox/mlx5/core/sf/dev/driver_rust.rs	fail	error[E0425]: cannot find type `devlink` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/lag/debugfs_rust.rs	fail	error[E0425]: cannot find function `debugfs_create_file` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx5/core/lag/mp_rust.rs	fail	error[E0423]: cannot find value `mlx5_fib_event_work` in this scope
+drivers/net/ethernet/mellanox/mlx5/core/lag/shared_fdb_rust.rs	ok	
+drivers/net/ethernet/mellanox/mlx5/core/ipoib/ipoib_vlan_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/net/ethernet/mellanox/mlx5/core/ipoib/ethtool_rust.rs	fail	error[E0425]: cannot find value `ETHTOOL_COALESCE_USECS` in this scope
+drivers/net/ethernet/mellanox/mlxsw/spectrum_kvdl_rust.rs	fail	error[E0425]: cannot find function `__kmalloc` in crate `bindings`
+drivers/net/ethernet/mellanox/mlxsw/spectrum_acl_flex_actions_rust.rs	ok	
+drivers/net/ethernet/mellanox/mlxsw/spectrum1_kvdl_rust.rs	fail	error[E0425]: cannot find value `MLXSW_SP_KVDL_LINEAR_SIZE` in this scope
+drivers/net/ethernet/mellanox/mlxsw/spectrum_cnt_rust.rs	fail	error[E0425]: cannot find type `mlxsw_core` in this scope
+drivers/net/ethernet/mellanox/mlxsw/spectrum2_mr_tcam_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/mellanox/mlxsw/spectrum1_mr_tcam_rust.rs	fail	error[E0608]: cannot index into a value of type `*mut parman_prio`
+drivers/net/ethernet/mellanox/mlxsw/core_linecard_dev_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/mellanox/mlxsw/spectrum_matchall_rust.rs	fail	error[E0425]: cannot find value `FLOW_ACTION_MIRRED` in this scope
+drivers/net/ethernet/mellanox/mlxsw/spectrum_policer_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_int`, `kernel::bindings::c_uint`, `kernel::bindings::c_ulong`, `kernel::bindings::c_void`, `kernel::bindin
+drivers/net/ethernet/mellanox/mlxsw/spectrum_pgt_rust.rs	fail	error[E0133]: call to unsafe function `__kmalloc` is unsafe and requires unsafe block
+drivers/net/ethernet/mellanox/mlxsw/spectrum2_acl_tcam_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/mellanox/mlxfw/mlxfw_fsm_rust.rs	fail	error[E0425]: cannot find value `MLXFW_FSM_STATE_ERR_MAX` in this scope
+drivers/net/ethernet/mellanox/mlx4/en_clock_rust.rs	fail	error[E0425]: cannot find type `mlx4_en_dev` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx4/crdump_rust.rs	fail	error[E0425]: cannot find type `devlink_region` in this scope
+drivers/net/ethernet/mellanox/mlx4/intf_rust.rs	fail	error[E0432]: unresolved import `crate::mlx4`
+drivers/net/ethernet/mellanox/mlx4/reset_rust.rs	fail	error[E0433]: cannot find `config` in `kernel`
+drivers/net/ethernet/mellanox/mlx4/profile_rust.rs	fail	error[E0530]: let bindings cannot shadow statics
+drivers/net/ethernet/mellanox/mlx4/en_resources_rust.rs	fail	error[E0425]: cannot find type `mlx4_dev` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx4/en_cq_rust.rs	fail	error[E0425]: cannot find type `mlx4_dev` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx4/en_main_rust.rs	fail	error: expected identifier, found keyword `unsafe`
+drivers/net/ethernet/mellanox/mlx4/cq_rust.rs	fail	error[E0425]: cannot find type `radix_tree_root` in this scope
+drivers/net/ethernet/mellanox/mlx4/catas_rust.rs	fail	error[E0432]: unresolved imports `kernel::io::ioremap`, `kernel::io::iounmap`, `kernel::io::readl`, `kernel::io::writel`
+drivers/net/ethernet/mellanox/mlx4/srq_rust.rs	fail	error[E0425]: cannot find type `radix_tree_root` in crate `bindings`
+drivers/net/ethernet/mellanox/mlx4/icm_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/netronome/nfp/nfp_port_rust.rs	fail	error: cannot find macro `nfp_err` in this scope
+drivers/net/ethernet/netronome/nfp/devlink_param_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/ethernet/netronome/nfp/nfp_net_dp_rust.rs	fail	error: expected identifier, found keyword `unsafe`
+drivers/net/ethernet/netronome/nfp/nfp_app_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::net_device_ops`, `kernel::bindings::netdev_notifier_info`
+drivers/net/ethernet/netronome/nfp/nfp_net_repr_rust.rs	fail	error[E0425]: cannot find type `netdev_tx_t` in this scope
+drivers/net/ethernet/netronome/nfp/nfp_net_sriov_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/ethernet/netronome/nfp/nfp_hwmon_rust.rs	fail	error[E0425]: cannot find value `hwmon_temp` in crate `bindings`
+drivers/net/ethernet/netronome/nfp/nfp_app_nic_rust.rs	fail	error[E0425]: cannot find type `nfp_app` in crate `bindings`
+drivers/net/ethernet/netronome/nfp/ccm_rust.rs	fail	error[E0425]: cannot find function `spin_lock_init` in crate `bindings`
+drivers/net/ethernet/netronome/nfp/nfp_asm_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/netronome/nfp/nfp_devlink_rust.rs	fail	error[E0573]: cannot find type `devlink` in this scope
+drivers/net/ethernet/netronome/nfp/nfp_netvf_main_rust.rs	fail	error: `->` is not valid syntax for field accesses and method calls
+drivers/net/ethernet/netronome/nfp/bpf/offload_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/net/ethernet/netronome/nfp/bpf/cmsg_rust.rs	fail	error[E0255]: the name `nfp_bpf_ctrl_msg_rx_raw` is defined multiple times
+drivers/net/ethernet/netronome/nfp/nfpcore/nfp_rtsym_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/netronome/nfp/nfpcore/nfp_hwinfo_rust.rs	fail	error[E0425]: cannot find function `__kmalloc` in crate `bindings`
+drivers/net/ethernet/netronome/nfp/nfpcore/nfp_resource_rust.rs	fail	error[E0425]: cannot find function `rust_helper_kzalloc` in crate `kernel::bindings`
+drivers/net/ethernet/netronome/nfp/nfpcore/nfp_mutex_rust.rs	fail	error[E0425]: cannot find function `rust_helper_kzalloc` in crate `kernel::bindings`
+drivers/net/ethernet/netronome/nfp/nfd3/xsk_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/ethernet/netronome/nfp/nfd3/ipsec_rust.rs	fail	error[E0425]: cannot find type `nfp_nfd3_tx_desc` in crate `bindings`
+drivers/net/ethernet/netronome/nfp/abm/ctrl_rust.rs	fail	error[E0425]: cannot find value `NFP_NET_CFG_MBOX_SIMPLE_CMD` in this scope
+drivers/net/ethernet/netronome/nfp/abm/main_rust.rs	fail	error[E0425]: cannot find type `radix_tree_root` in this scope
+drivers/net/ethernet/netronome/nfp/nfdk/ipsec_rust.rs	fail	error[E0425]: cannot find function `xfrm_input_state` in crate `bindings`
+drivers/net/ethernet/netronome/nfp/flower/cmsg_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/ethernet/netronome/nfp/nic/dcb_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/ti/k3-cppi-desc-pool_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::gen_pool`
+drivers/net/ethernet/ti/netcp_xgbepcsr_rust.rs	fail	error[E0433]: cannot find `Delay` in `time`
+drivers/net/ethernet/ti/cpsw_sl_rust.rs	fail	error[E0425]: cannot find function `rust_helper_readl` in crate `bindings`
+drivers/net/ethernet/ti/am65-cpsw-switchdev_rust.rs	fail	error[E0425]: cannot find type `switchdev_notifier_fdb_info` in this scope
+drivers/net/ethernet/ti/cpsw-phy-sel_rust.rs	fail	error[E0425]: cannot find function `dev_printk` in crate `bindings`
+drivers/net/ethernet/ti/cpsw_switchdev_rust.rs	fail	error[E0425]: cannot find type `switchdev_notifier_fdb_info` in crate `bindings`
+drivers/net/ethernet/ti/icssm/icssm_switchdev_rust.rs	fail	error[E0425]: cannot find value `switchdev_notifier_type_SWITCHDEV_FDB_ADD_TO_DEVICE` in crate `kernel::bindings`
+drivers/net/ethernet/ti/icssg/icssg_mii_cfg_rust.rs	fail	error[E0425]: cannot find value `PRUSS_MII_RT_TX_IPG0` in crate `bindings`
+drivers/net/ethernet/ti/icssg/icssg_ethtool_rust.rs	fail	error[E0609]: no field `state` on type `kernel::bindings::net_device`
+drivers/net/ethernet/ti/icssg/icssg_switchdev_rust.rs	fail	error[E0425]: cannot find type `switchdev_notifier_fdb_info` in crate `b`
+drivers/net/can/vxcan_rust.rs	fail	error[E0425]: cannot find type `netdev_tx_t` in this scope
+drivers/net/can/ctucanfd/ctucanfd_platform_rust.rs	fail	error[E0425]: cannot find type `can_priv` in crate `bindings`
+drivers/net/can/mscan/mpc5xxx_can_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/can/esd/esd_402_pci-core_rust.rs	fail	error[E0425]: cannot find type `can_priv` in this scope
+drivers/net/can/spi/mcp251xfd/mcp251xfd-crc16_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::size_t`
+drivers/net/can/spi/mcp251xfd/mcp251xfd-tef_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::can_rx_offload`, `kernel::bindings::net_device_stats`
+drivers/net/can/spi/mcp251xfd/mcp251xfd-rx_rust.rs	fail	error[E0425]: cannot find type `can_rx_offload` in crate `bindings`
+drivers/net/can/spi/mcp251xfd/mcp251xfd-chip-fifo_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/can/spi/mcp251xfd/mcp251xfd-timestamp_rust.rs	fail	error[E0425]: cannot find type `mcp251xfd_priv` in crate `bindings`
+drivers/net/can/spi/mcp251xfd/mcp251xfd-ethtool_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::can_ethtool_op_get_ts_info_hwts`, `kernel::bindings::rust_helper_netdev_priv`, `kernel::bindings::rust_helpe
+drivers/net/can/usb/etas_es58x/es58x_devlink_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::devlink`, `kernel::bindings::devlink_info_req`, `kernel::bindings::devlink_ops`
+drivers/net/can/dev/length_rust.rs	fail	error: expected expression, found `as`
+drivers/net/can/dev/calc_bittiming_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/can/dev/bittiming_rust.rs	fail	error[E0425]: cannot find type `can_bittiming` in crate `bindings`
+drivers/net/can/dev/dev_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/can/dev/skb_rust.rs	fail	error[E0425]: cannot find type `can_priv` in this scope
+drivers/net/can/dev/rx-offload_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/can/sja1000/ems_pci_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/net/can/sja1000/sja1000_isa_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+drivers/net/can/sja1000/sja1000_platform_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/net/can/sja1000/kvaser_pci_rust.rs	fail	error[E0425]: cannot find type `can_priv` in crate `bindings`
+drivers/net/can/sja1000/ems_pcmcia_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/can/sja1000/tscan1_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::can_priv`
+drivers/net/can/slcan/slcan-ethtool_rust.rs	fail	error[E0425]: cannot find value `ETH_SS_PRIV_FLAGS` in crate `kernel::bindings`
+drivers/net/can/softing/softing_cs_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/can/c_can/c_can_ethtool_rust.rs	fail	error[E0425]: cannot find function `netdev_priv` in crate `bindings`
+drivers/net/can/c_can/c_can_platform_rust.rs	fail	error: expected one of `:`, `@`, or `|`, found `)`
+drivers/net/can/m_can/tcan4x5x-regmap_rust.rs	fail	error[E0425]: cannot find function `spi_get_drvdata` in crate `bindings`
+drivers/net/can/m_can/m_can_platform_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::phy`
+drivers/net/can/kvaser_pciefd/kvaser_pciefd_devlink_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/can/cc770/cc770_isa_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/net/ipa/ipa_modem_rust.rs	fail	error[E0425]: cannot find type `net_device_ops` in this scope
+drivers/net/ipa/ipa_smp2p_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ipa/ipa_uc_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ipa/ipa_gsi_rust.rs	fail	error[E0425]: cannot find type `ipa_endpoint` in crate `bindings`
+drivers/net/ipa/ipa_interrupt_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ipa/ipa_sysfs_rust.rs	fail	error[E0425]: cannot find type `ssize_t` in crate `kernel::bindings`
+drivers/net/ipa/data/ipa_data-v4.11_rust.rs	fail	error: invalid character '.' in crate name: `ipa_data_v4.11_rust`
+drivers/net/ipa/data/ipa_data-v5.2_rust.rs	fail	error: invalid character '.' in crate name: `ipa_data_v5.2_rust`
+drivers/net/ipa/data/ipa_data-v5.5_rust.rs	fail	error: expected identifier, found keyword `true`
+drivers/net/ipa/data/ipa_data-v4.7_rust.rs	fail	error: invalid character '.' in crate name: `ipa_data_v4.7_rust`
+drivers/net/ipa/data/ipa_data-v4.2_rust.rs	fail	error: invalid character '.' in crate name: `ipa_data_v4.2_rust`
+drivers/net/ipa/data/ipa_data-v4.5_rust.rs	fail	error: invalid character '.' in crate name: `ipa_data_v4.5_rust`
+drivers/net/ipa/data/ipa_data-v4.9_rust.rs	fail	error: invalid character '.' in crate name: `ipa_data_v4.9_rust`
+drivers/net/ipa/data/ipa_data-v3.1_rust.rs	fail	error: invalid character '.' in crate name: `ipa_data_v3.1_rust`
+drivers/net/ipa/data/ipa_data-v3.5.1_rust.rs	fail	error: invalid character '.' in crate name: `ipa_data_v3.5.1_rust`
+drivers/net/ipa/data/ipa_data-v5.0_rust.rs	fail	error: invalid character '.' in crate name: `ipa_data_v5.0_rust`
+drivers/net/ipa/reg/gsi_reg-v4.11_rust.rs	fail	error: invalid character '.' in crate name: `gsi_reg_v4.11_rust`
+drivers/net/ipa/reg/ipa_reg-v3.1_rust.rs	fail	error: invalid character '.' in crate name: `ipa_reg_v3.1_rust`
+drivers/net/ipa/reg/gsi_reg-v4.9_rust.rs	fail	error: invalid character '.' in crate name: `gsi_reg_v4.9_rust`
+drivers/net/ipa/reg/ipa_reg-v3.5.1_rust.rs	fail	error: invalid character '.' in crate name: `ipa_reg_v3.5.1_rust`
+drivers/net/ipa/reg/gsi_reg-v4.0_rust.rs	fail	error: invalid character '.' in crate name: `gsi_reg_v4.0_rust`
+drivers/net/ipa/reg/gsi_reg-v4.5_rust.rs	fail	error: invalid character '.' in crate name: `gsi_reg_v4.5_rust`
+drivers/net/ipa/reg/ipa_reg-v4.2_rust.rs	fail	error: invalid character '.' in crate name: `ipa_reg_v4.2_rust`
+drivers/net/ipa/reg/gsi_reg-v3.5.1_rust.rs	fail	error: invalid character '.' in crate name: `gsi_reg_v3.5.1_rust`
+drivers/net/ipa/reg/gsi_reg-v3.1_rust.rs	fail	error: invalid character '.' in crate name: `gsi_reg_v3.1_rust`
+drivers/net/ipa/reg/gsi_reg-v5.0_rust.rs	fail	error: invalid character '.' in crate name: `gsi_reg_v5.0_rust`
+drivers/net/dsa/lan9303_i2c_rust.rs	fail	error[E0425]: cannot find type `dsa_switch` in crate `bindings`
+drivers/net/dsa/mt7530-mmio_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/net/dsa/mv88e6060_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/dsa/mt7530-mdio_rust.rs	fail	error[E0425]: cannot find type `phylink_pcs` in crate `bindings`
+drivers/net/dsa/vitesse-vsc73xx-platform_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/net/dsa/dsa_loop_rust.rs	fail	error[E0425]: cannot find type `c_char` in this scope
+drivers/net/dsa/mv88e6xxx/pcs-6352_rust.rs	fail	error: expected type, found `c"can't read Serdes page register: %pe\n"`
+drivers/net/dsa/mv88e6xxx/tcam_rust.rs	ok	
+drivers/net/dsa/mv88e6xxx/global2_scratch_rust.rs	fail	error[E0605]: non-primitive cast: `unsafe fn(*mut mv88e6xxx_chip, u32) -> i32 {mv88e6352_g2_scratch_gpio_get_data}` as `unsafe extern "C" fn(*mut mv88e6xxx_chip
+drivers/net/dsa/mv88e6xxx/global1_atu_rust.rs	fail	error: expected one of `:` or `|`, found `)`
+drivers/net/dsa/mv88e6xxx/switchdev_rust.rs	fail	error[E0425]: cannot find type `mv88e6xxx_chip` in crate `bindings`
+drivers/net/dsa/mv88e6xxx/serdes_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/dsa/mv88e6xxx/smi_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::mv88e6xxx_bus_ops`, `kernel::bindings::mv88e6xxx_chip`
+drivers/net/dsa/mv88e6xxx/pcs-6185_rust.rs	fail	error[E0425]: cannot find type `phylink_pcs` in crate `bindings`
+drivers/net/dsa/mxl862xx/mxl862xx-phylink_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/dsa/xrs700x/xrs700x_i2c_rust.rs	fail	error[E0425]: cannot find function `i2c_master_send` in crate `bindings`
+drivers/net/dsa/qca/qca8k-leds_rust.rs	fail	error: cannot find macro `dev_dbg` in this scope
+drivers/net/dsa/b53/b53_mdio_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/dsa/b53/b53_spi_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/dsa/b53/b53_mmap_rust.rs	fail	error[E0425]: cannot find function `rust_helper_WARN_ON` in crate `bindings`
+drivers/net/dsa/realtek/rtl8366-core_rust.rs	fail	error[E0428]: the name `__rt_dev_err` is defined multiple times
+drivers/net/dsa/realtek/realtek-smi_rust.rs	fail	error[E0425]: cannot find value `GPIOD_OUT_LOW` in this scope
+drivers/net/dsa/netc/netc_ethtool_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/dsa/netc/netc_platform_rust.rs	fail	error[E0425]: cannot find type `phylink_config` in crate `bindings`
+drivers/net/dsa/ocelot/ocelot_ext_rust.rs	fail	error[E0425]: cannot find value `DSA_TAG_PROTO_OCELOT` in crate `bindings`
+drivers/net/dsa/sja1105/sja1105_mdio_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/dsa/sja1105/sja1105_flower_rust.rs	fail	error: unexpected token: `...`
+drivers/net/dsa/sja1105/sja1105_ethtool_rust.rs	fail	error[E0425]: cannot find type `sja1105_private` in this scope
+drivers/net/dsa/microchip/ksz9477_tc_flower_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/dsa/microchip/ksz_spi_rust.rs	fail	error[E0425]: cannot find function `spi_write` in crate `bindings`
+drivers/net/dsa/lantiq/lantiq_gswip_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/dsa/hirschmann/hellcreek_hwtstamp_rust.rs	fail	error[E0425]: cannot find type `dsa_switch` in this scope
+drivers/net/dsa/hirschmann/hellcreek_ptp_rust.rs	fail	error[E0425]: cannot find type `ptp_clock_info` in crate `bindings`
+drivers/net/arcnet/com20020_rust.rs	fail	error: `...` is not supported for non-extern functions
+drivers/net/arcnet/com20020-pci_rust.rs	fail	error[E0425]: cannot find type `net_device_ops` in this scope
+drivers/net/arcnet/arc-rawmode_rust.rs	fail	error[E0425]: cannot find function `rust_helper_netdev_priv` in crate `kernel::bindings`
+drivers/net/arcnet/capmode_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/vxlan/vxlan_multicast_rust.rs	fail	error[E0425]: cannot find value `VXLAN_F_VNIFILTER` in crate `kernel::bindings`
+drivers/net/usb/lg-vl600_rust.rs	fail	error[E0425]: cannot find type `usbnet` in this scope
+drivers/net/usb/ax88172a_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/usb/zaurus_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::usbnet`
+drivers/net/usb/ch9200_rust.rs	fail	error: cannot find macro `netdev_dbg` in this scope
+drivers/media/pci/tw5864/tw5864-h264_rust.rs	ok	
+drivers/gpu/drm/lima/lima_vm_rust.rs	ok	
+drivers/gpu/drm/nouveau/nvkm/engine/gr/gk208_rust.rs	ok	
+drivers/net/usb/cdc-phonet_rust.rs	fail	error: expected pattern, found `ENOENT`
+drivers/net/usb/kalmia_rust.rs	fail	error: malformed loop label
+drivers/net/usb/cx82310_eth_rust.rs	fail	error: multiple unused formatting arguments
+drivers/net/usb/sr9700_rust.rs	fail	error[E0583]: file not found for module `bindings`
+drivers/net/usb/huawei_cdc_ncm_rust.rs	fail	error[E0425]: cannot find type `cdc_ncm_ctx` in crate `bindings`
+drivers/net/usb/cdc_subset_rust.rs	fail	error: expected identifier, found keyword `in`
+drivers/net/usb/cdc_eem_rust.rs	fail	error: argument never used
+drivers/net/usb/gl620a_rust.rs	fail	error[E0425]: cannot find function `skb_under_panic` in crate `bindings`
+drivers/net/usb/int51x1_rust.rs	fail	error[E0425]: cannot find type `net_device_ops` in crate `bindings`
+drivers/net/wireguard/device_rust.rs	fail	error: unexpected token: `...`
+drivers/net/wireguard/peerlookup_rust.rs	fail	error[E0432]: unresolved import `crate::peer`
+drivers/net/wireguard/allowedips_rust.rs	fail	error[E0425]: cannot find type `rcu_head` in crate `bindings`
+drivers/net/wireguard/send_rust.rs	fail	error[E0425]: cannot find function `ktime_get_coarse_boottime_ns` in this scope
+drivers/net/wireguard/main_rust.rs	fail	error: expected item, found keyword `unsafe`
+drivers/net/wireguard/socket_rust.rs	fail	error: expected a literal (`1u8`, `1.0f32`, `"string"`, etc.) here, found expression
+drivers/net/wireguard/queueing_rust.rs	fail	error[E0425]: cannot find type `ptr_ring` in crate `bindings`
+drivers/net/wireguard/peer_rust.rs	fail	error[E0425]: cannot find type `dst_cache` in this scope
+drivers/net/wireguard/timers_rust.rs	fail	error[E0425]: cannot find value `HZ` in module `kernel::time`
+drivers/net/wireguard/selftest/ratelimiter_rust.rs	ok	
+drivers/net/pse-pd/realtek-pse-mcu-i2c_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/net/pse-pd/realtek-pse-mcu-uart_rust.rs	fail	error[E0407]: method `exit` is not a member of trait `kernel::Module`
+drivers/net/vmxnet3/vmxnet3_xdp_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/net/ppp/pppox_rust.rs	fail	error[E0425]: cannot find type `ppp_channel` in crate `bindings`
+drivers/net/bonding/bond_procfs_rust.rs	fail	error[E0425]: cannot find type `bonding` in crate `bindings`
+drivers/net/bonding/bond_debugfs_rust.rs	fail	error[E0425]: cannot find type `bonding` in crate `bindings`
+drivers/net/wireless/nxp/nxpwifi/ie_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/nxp/nxpwifi/sta_rx_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/wireless/nxp/nxpwifi/uap_txrx_rust.rs	fail	error: expected `mut` or `const` keyword in raw pointer type
+drivers/net/wireless/nxp/nxpwifi/ethtool_rust.rs	fail	error[E0425]: cannot find type `nxpwifi_private` in crate `bindings`
+drivers/net/wireless/nxp/nxpwifi/11ac_rust.rs	ok	
+drivers/net/wireless/nxp/nxpwifi/cfp_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/wireless/nxp/nxpwifi/uap_event_rust.rs	fail	error[E0425]: cannot find value `__GFP_RECLAIM` in this scope
+drivers/net/wireless/nxp/nxpwifi/11h_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/nxp/nxpwifi/txrx_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/net/wireless/ath/dfs_pri_detector_rust.rs	fail	error: expected one of `,`, `:`, or `}`, found `empt`
+drivers/net/wireless/ath/debug_rust.rs	fail	error[E0433]: cannot find `nl80211_iftype` in `bindings`
+drivers/net/wireless/ath/main_rust.rs	fail	error[E0425]: cannot find function `__dev_alloc_skb` in crate `bindings`
+drivers/net/wireless/ath/dfs_pattern_detector_rust.rs	fail	error[E0433]: cannot find `exports` in `kernel`
+drivers/net/wireless/ath/wcn36xx/testmode_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/ath/wcn36xx/debug_rust.rs	ok	
+drivers/net/wireless/ath/ath10k/leds_rust.rs	fail	error[E0425]: cannot find type `wiphy` in crate `bindings`
+drivers/net/wireless/ath/ath10k/bmi_rust.rs	fail	error[E0659]: `EBUSY` is ambiguous
+drivers/net/wireless/ath/ath9k/btcoex_rust.rs	fail	error[E0609]: no field `btcoex_hw` on type `*mut ath_hw`
+drivers/net/wireless/ath/ath9k/calib_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `CULong`, not a shift
+drivers/net/wireless/ath/ath9k/common-init_rust.rs	ok	
+drivers/net/wireless/ath/ath9k/wmi_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock_init` in crate `bindings`
+drivers/net/wireless/ath/ath9k/dynack_rust.rs	fail	error[E0425]: cannot find function `rust_helper_rcu_read_lock` in crate `kernel::bindings`
+drivers/net/wireless/ath/ath9k/wow_rust.rs	fail	error[E0425]: cannot find type `wiphy_wowlan_support` in crate `bindings`
+drivers/net/wireless/ath/ath9k/ar9002_mac_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+drivers/net/wireless/ath/ath9k/dfs_debug_rust.rs	fail	error[E0425]: cannot find function `debugfs_create_file` in crate `bindings`
+drivers/net/wireless/ath/ath9k/ar9002_hw_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+drivers/net/wireless/ath/ath9k/ar9003_wow_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/ath/ath9k/common_rust.rs	fail	error[E0425]: cannot find type `ieee80211_channel` in crate `bindings`
+drivers/net/wireless/ath/ath9k/htc_drv_gpio_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/ath/ath9k/tx99_rust.rs	fail	error[E0425]: cannot find function `kfree_skb` in crate `bindings`
+drivers/net/wireless/ath/ath9k/ath9k_pci_owl_loader_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/net/wireless/ath/ath9k/common-debug_rust.rs	fail	error[E0425]: cannot find type `size_t` in this scope
+drivers/net/wireless/ath/ath9k/rng_rust.rs	fail	error[E0425]: cannot find type `hwrng` in this scope
+drivers/net/wireless/ath/ath9k/dfs_rust.rs	fail	error[E0425]: cannot find function, tuple struct or tuple variant `IS_CHAN_HT40` in this scope
+drivers/net/wireless/ath/ath9k/gpio_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/wireless/ath/carl9170/fw_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/ath/carl9170/cmd_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in crate `bindings`
+drivers/net/wireless/ath/carl9170/mac_rust.rs	fail	error[E0408]: variable `NL80211_IFTYPE_AP` is not bound in all patterns
+drivers/net/wireless/ath/ath6kl/core_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::wiphy`, `kernel::bindings::wireless_dev`
+drivers/net/wireless/ath/ath6kl/testmode_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/ath/ath6kl/bmi_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/wireless/ath/ath12k/testmode_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/ath/ath12k/dbring_rust.rs	ok	
+drivers/net/wireless/ath/ath12k/debug_rust.rs	fail	error[E0425]: cannot find function `dev_printk` in crate `kernel::bindings`
+drivers/net/wireless/ath/ath12k/coredump_rust.rs	fail	error[E0425]: cannot find function `dev_printk` in crate `bindings`
+drivers/net/wireless/ath/ath12k/acpi_rust.rs	fail	error[E0609]: no field `acpi_dev` on type `kernel::bindings::device`
+drivers/net/wireless/ath/ath12k/p2p_rust.rs	fail	error[E0425]: cannot find function `spin_lock_bh` in crate `kernel::bindings`
+drivers/net/wireless/ath/ath12k/debugfs_sta_rust.rs	fail	error[E0432]: unresolved imports `kernel::sync::RawMutex`, `kernel::sync::RawSpinlock`, `kernel::sync::RawWakeLockIrqSoftirq`
+drivers/net/wireless/ath/ath12k/peer_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/ath/ath12k/wifi7/core_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/wireless/ath/ath11k/testmode_rust.rs	fail	error: missing `fn` for function definition
+drivers/net/wireless/ath/ath11k/dbring_rust.rs	fail	error[E0428]: the name `ath11k` is defined multiple times
+drivers/net/wireless/ath/ath11k/thermal_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock_bh` in crate `bindings`
+drivers/net/wireless/ath/ath11k/coredump_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::ath11k_base`, `kernel::bindings::ath11k_fw_crash_dump_type`, `kernel::bindings::ATH11K_DBG_ANY`, `kernel::bi
+drivers/net/wireless/ath/ath11k/mhi_rust.rs	fail	error[E0425]: cannot find function `rust_helper_kzalloc` in crate `kernel::bindings`
+drivers/net/wireless/ath/wil6210/pmc_rust.rs	fail	error: expected one of `!`, `.`, `::`, `;`, `?`, `{`, `}`, or an operator, found `no_release_err`
+drivers/net/wireless/ath/wil6210/ethtool_rust.rs	fail	error[E0425]: cannot find function `netdev_priv` in crate `bindings`
+drivers/net/wireless/ath/wil6210/rx_reorder_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock` in crate `kernel::bindings`
+drivers/net/wireless/ath/wil6210/pm_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/net/wireless/ath/wil6210/p2p_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `c_uint`
+drivers/net/wireless/ath/ath5k/led_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in this scope
+drivers/net/wireless/ath/ath5k/pci_rust.rs	fail	error[E0063]: missing field `override_only` in initializer of `kernel::bindings::pci_device_id`
+drivers/net/wireless/ath/ath5k/attach_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/ath/ath5k/ahb_rust.rs	fail	error[E0425]: cannot find value `BOARD_CONFIG_BUFSZ` in crate `bindings`
+drivers/gpu/drm/qxl/qxl_image_rust.rs	ok	
+drivers/crypto/intel/qat/qat_common/qat_bl_rust.rs	ok	
+drivers/net/wireless/mediatek/mt76/mt76_connac3_mac_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/mediatek/mt76/sdio_txrx_rust.rs	fail	error[E0425]: cannot find type `sdio_func` in crate `bindings`
+drivers/net/wireless/mediatek/mt76/mt76x02_beacon_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::ieee80211_hw`, `kernel::bindings::ieee80211_key_conf`, `kernel::bindings::ieee80211_sta`, `kernel::bindings:
+drivers/net/wireless/mediatek/mt76/mt76x02_usb_core_rust.rs	fail	error[E0133]: call to unsafe function `mt76_rr` is unsafe and requires unsafe block
+drivers/net/wireless/mediatek/mt76/agg-rx_rust.rs	fail	error[E0425]: cannot find type `rcu_head` in crate `bindings`
+drivers/net/wireless/mediatek/mt76/pci_rust.rs	fail	error[E0425]: cannot find value `PCIE_LINK_STATE_L0S` in crate `bindings`
+drivers/net/wireless/mediatek/mt76/mt76x02_phy_rust.rs	fail	error[E0425]: cannot find value `NL80211_CHAN_WIDTH_80` in crate `kernel::bindings`
+drivers/net/wireless/mediatek/mt76/mt76x02_usb_mcu_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/mediatek/mt76/mcu_rust.rs	fail	error[E0425]: cannot find function `kfree_skb` in crate `bindings`
+drivers/net/wireless/mediatek/mt76/scan_rust.rs	fail	error[E0609]: no field `priority` on type `kernel::bindings::sk_buff`
+drivers/net/wireless/mediatek/mt76/mt792x_acpi_sar_rust.rs	fail	error: expected identifier, found keyword `dyn`
+drivers/net/wireless/mediatek/mt76/mt792x_debugfs_rust.rs	fail	error[E0433]: cannot find `mt792x` in the crate root
+drivers/net/wireless/mediatek/mt76/eeprom_rust.rs	fail	error: cannot find macro `c` in this scope
+drivers/net/wireless/mediatek/mt76/wed_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/mediatek/mt76/npu_rust.rs	ok	
+drivers/net/wireless/mediatek/mt76/mt76x02_mcu_rust.rs	fail	error[E0425]: cannot find type `wiphy` in crate `bindings`
+drivers/net/wireless/mediatek/mt76/mt76x02_mmio_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/net/wireless/mediatek/mt76/channel_rust.rs	fail	error[E0425]: cannot find value `IEEE80211_MAX_MULTILINK_SUBLINKS` in this scope
+drivers/net/wireless/mediatek/mt76/mt7925/debugfs_rust.rs	fail	error[E0425]: cannot find type `mt792x_dev` in crate `bindings`
+drivers/net/wireless/mediatek/mt76/mt7925/testmode_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/mediatek/mt76/mt7925/pci_mac_rust.rs	fail	error[E0425]: cannot find function `spin_lock_bh` in crate `bindings`
+drivers/net/wireless/mediatek/mt76/mt7925/init_rust.rs	fail	error[E0425]: cannot find type `ieee80211_supported_band` in crate `bindings`
+drivers/net/wireless/mediatek/mt76/mt7925/regd_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in this scope
+drivers/net/wireless/mediatek/mt76/mt7925/usb_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/wireless/mediatek/mt76/mt7925/pci_mcu_rust.rs	fail	error[E0425]: cannot find type `mt76_dev` in crate `bindings`
+drivers/net/wireless/mediatek/mt76/mt76x2/phy_rust.rs	fail	error[E0425]: cannot find type `cfg80211_chan_def` in crate `bindings`
+drivers/net/wireless/mediatek/mt76/mt76x2/usb_main_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/mediatek/mt76/mt76x2/init_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/mediatek/mt76/mt76x2/pci_init_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/net/wireless/mediatek/mt76/mt76x2/usb_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::ieee80211_hw`
+drivers/net/wireless/mediatek/mt76/mt76x2/pci_phy_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in crate `bindings`
+drivers/net/wireless/mediatek/mt76/mt76x2/eeprom_rust.rs	fail	error: unexpected token: `...`
+drivers/net/wireless/mediatek/mt76/mt76x2/usb_init_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in crate `bindings`
+drivers/net/wireless/mediatek/mt76/mt76x2/usb_phy_rust.rs	fail	error[E0425]: cannot find type `cfg80211_chan_def` in crate `bindings`
+drivers/net/wireless/mediatek/mt76/mt76x0/pci_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/wireless/mediatek/mt76/mt76x0/main_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/mediatek/mt76/mt76x0/usb_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in this scope
+drivers/net/wireless/mediatek/mt76/mt76x0/eeprom_rust.rs	fail	error: `<` is interpreted as a start of generic arguments for `c_int`, not a comparison
+drivers/net/wireless/mediatek/mt76/mt7603/debugfs_rust.rs	fail	error[E0425]: cannot find function `seq_puts` in crate `bindings`
+drivers/net/wireless/mediatek/mt76/mt7603/core_rust.rs	fail	error[E0425]: cannot find value `IRQ_NONE` in crate `bindings`
+drivers/net/wireless/mediatek/mt76/mt7603/pci_rust.rs	fail	error: no rules expected `pci`
+drivers/net/wireless/mediatek/mt76/mt7603/mcu_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/wireless/mediatek/mt76/mt7603/eeprom_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::mt76_dev`, `kernel::bindings::mt76_phy`, `kernel::bindings::mt7603_dev`
+drivers/net/wireless/mediatek/mt76/mt7603/soc_rust.rs	fail	error[E0425]: cannot find type `mt76_dev` in crate `bindings`
+drivers/net/wireless/mediatek/mt76/mt7996/coredump_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+drivers/net/wireless/mediatek/mt76/mt7996/eeprom_rust.rs	fail	error[E0425]: cannot find type `ieee80211_channel` in this scope
+drivers/net/wireless/mediatek/mt76/mt7915/coredump_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in this scope
+drivers/clk/tegra/clk-tegra-audio_rust.rs	ok	
+drivers/net/wireless/mediatek/mt76/mt7915/eeprom_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+drivers/net/wireless/mediatek/mt76/mt7615/debugfs_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/net/wireless/mediatek/mt76/mt7615/dma_rust.rs	fail	error[E0609]: no field `dev` on type `kernel::bindings::napi_struct`
+drivers/net/wireless/mediatek/mt76/mt7615/testmode_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::cfg80211_chan_def`, `kernel::bindings::ieee80211_channel`, `kernel::bindings::ieee80211_hw`, `kernel::bindin
+drivers/net/wireless/mediatek/mt76/mt7615/usb_sdio_rust.rs	ok	
+drivers/net/wireless/mediatek/mt76/mt7615/usb_mcu_rust.rs	fail	error[E0425]: cannot find function `skb_under_panic` in crate `bindings`
+drivers/net/wireless/mediatek/mt76/mt7615/usb_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/mediatek/mt76/mt7615/eeprom_rust.rs	fail	error[E0432]: unresolved import `crate::mt7615_hdr`
+drivers/net/wireless/mediatek/mt76/mt7921/debugfs_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in crate `bindings`
+drivers/net/wireless/mediatek/mt76/mt7921/testmode_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/mediatek/mt76/mt7921/sdio_mcu_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::sdio_func`
+drivers/net/wireless/mediatek/mt76/mt7921/init_rust.rs	fail	error: extern items cannot be `const`
+drivers/net/wireless/mediatek/mt76/mt7921/sdio_rust.rs	fail	error[E0425]: cannot find type `sdio_func` in crate `bindings`
+drivers/net/wireless/mediatek/mt76/mt7921/regd_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/mediatek/mt76/mt7921/usb_rust.rs	fail	error: cannot find macro `container_of` in this scope
+drivers/net/wireless/mediatek/mt76/mt7921/pci_mcu_rust.rs	fail	error[E0425]: cannot find type `mt792x_dev` in crate `bindings`
+drivers/net/wireless/mediatek/mt7601u/debugfs_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in crate `bindings`
+drivers/net/wireless/mediatek/mt7601u/dma_rust.rs	fail	error[E0428]: the name `mt7601u_submit_rx_buf` is defined multiple times
+drivers/net/wireless/mediatek/mt7601u/main_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/net/wireless/mediatek/mt7601u/util_rust.rs	fail	error[E0425]: cannot find function `skb_cow` in crate `bindings`
+drivers/net/wireless/mediatek/mt7601u/tx_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/mediatek/mt7601u/usb_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/wireless/mediatek/mt7601u/mcu_rust.rs	fail	error: missing parameters for function definition
+drivers/net/wireless/mediatek/mt7601u/eeprom_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/wireless/st/cw1200/cw1200_spi_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/net/wireless/st/cw1200/cw1200_sdio_rust.rs	fail	error[E0425]: cannot find type `sdio_func` in crate `bindings`
+drivers/net/wireless/st/cw1200/debug_rust.rs	fail	error[E0425]: cannot find type `size_t` in crate `bindings`
+drivers/net/wireless/st/cw1200/pm_rust.rs	fail	error: mismatched closing delimiter: `}`
+drivers/net/wireless/st/cw1200/scan_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/st/cw1200/fwio_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/quantenna/qtnfmac/debug_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::debugfs_remove_recursive`
+drivers/net/wireless/quantenna/qtnfmac/qlink_util_rust.rs	ok	
+drivers/net/wireless/quantenna/qtnfmac/shm_ipc_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/quantenna/qtnfmac/pcie/pcie_rust.rs	fail	error: expected identifier, found keyword `unsafe`
+drivers/net/wireless/morsemicro/mm81x/sdio_rust.rs	fail	error[E0426]: use of undeclared label `'retry`
+drivers/net/wireless/morsemicro/mm81x/hw_rust.rs	fail	error: `...` is not supported for non-extern functions
+drivers/net/wireless/marvell/libertas/cmdresp_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/marvell/libertas/tx_rust.rs	fail	error[E0425]: cannot find type `netdev_tx_t` in crate `bindings`
+drivers/net/wireless/marvell/mwifiex/ie_rust.rs	fail	error: this file contains an unclosed delimiter
+drivers/net/wireless/marvell/mwifiex/sta_rx_rust.rs	fail	error[E0425]: cannot find type `arphdr` in this scope
+drivers/net/wireless/marvell/mwifiex/pcie_quirks_rust.rs	fail	error[E0425]: cannot find value `PCI_D0` in crate `kernel::bindings`
+drivers/net/wireless/marvell/mwifiex/11ac_rust.rs	ok	
+drivers/net/wireless/marvell/mwifiex/cfp_rust.rs	fail	error[E0425]: cannot find type `wiphy` in this scope
+drivers/net/wireless/marvell/mwifiex/uap_event_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/marvell/mwifiex/11n_aggr_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/marvell/mwifiex/11h_rust.rs	fail	error[E0432]: unresolved import `crate::fw`
+drivers/net/wireless/marvell/mwifiex/txrx_rust.rs	fail	error[E0425]: cannot find type `net_device_stats` in this scope
+drivers/net/wireless/purelifi/plfxlc/chip_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in crate `bindings`
+drivers/net/wireless/purelifi/plfxlc/firmware_rust.rs	ok	
+drivers/net/wireless/silabs/wfx/bh_rust.rs	fail	error[E0432]: unresolved import `crate::hif_api_cmd`
+drivers/net/wireless/silabs/wfx/queue_rust.rs	fail	error[E0425]: cannot find type `ieee80211_vif` in this scope
+drivers/net/wireless/silabs/wfx/hwio_rust.rs	fail	error[E0425]: cannot find value `ENOMEM` in this scope
+drivers/net/wireless/silabs/wfx/debug_rust.rs	fail	error[E0425]: cannot find type `wiphy` in this scope
+drivers/net/wireless/silabs/wfx/hif_rx_rust.rs	fail	error[E0133]: call to unsafe function `core::ptr::read_unaligned` is unsafe and requires unsafe block
+drivers/net/wireless/silabs/wfx/bus_sdio_rust.rs	fail	error[E0425]: cannot find type `sdio_func` in this scope
+drivers/net/wireless/silabs/wfx/key_rust.rs	fail	error[E0425]: cannot find type `ieee80211_vif` in crate `b`
+drivers/net/wireless/silabs/wfx/fwio_rust.rs	fail	error[E0432]: unresolved import `crate::hwio`
+drivers/net/wireless/silabs/wfx/bus_spi_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/silabs/wfx/hif_tx_mib_rust.rs	fail	error[E0425]: cannot find type `c_int` in this scope
+drivers/net/wireless/broadcom/b43legacy/debugfs_rust.rs	fail	error: cast cannot be followed by a method call
+drivers/net/wireless/broadcom/b43legacy/ilt_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::rust_helper_b43legacy_phy_read`, `kernel::bindings::rust_helper_b43legacy_phy_write`, `kernel::bindings::u16
+drivers/net/wireless/broadcom/b43legacy/rfkill_rust.rs	fail	error[E0425]: cannot find type `ssb_device` in crate `bindings`
+drivers/net/wireless/broadcom/b43legacy/sysfs_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/wireless/broadcom/b43/leds_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::ieee80211_hw`, `kernel::bindings::wiphy`
+drivers/net/wireless/broadcom/b43/wa_rust.rs	fail	error[E0433]: cannot find `println` in `core`
+drivers/net/wireless/broadcom/b43/radio_2059_rust.rs	fail	error[E0425]: cannot find type `b43_wldev` in crate `bindings`
+drivers/net/wireless/broadcom/b43/rfkill_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in crate `bindings`
+drivers/net/wireless/broadcom/b43/bus_rust.rs	fail	error[E0425]: cannot find type `bcma_device` in crate `kernel::bindings`
+drivers/net/wireless/broadcom/b43/phy_common_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/broadcom/b43/sdio_rust.rs	fail	error[E0425]: cannot find value `SSB_QUIRK_SDIO_READ_AFTER_WRITE32` in crate `bindings`
+drivers/net/wireless/broadcom/b43/tables_rust.rs	ok	
+drivers/net/wireless/broadcom/brcm80211/brcmfmac/btcoex_rust.rs	fail	error[E0425]: cannot find type `wireless_dev` in crate `bindings`
+drivers/net/wireless/broadcom/brcm80211/brcmfmac/fwil_rust.rs	ok	
+drivers/net/wireless/broadcom/brcm80211/brcmfmac/fwvid_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/broadcom/brcm80211/brcmfmac/commonring_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock_init` in crate `kernel::bindings`
+drivers/net/wireless/broadcom/brcm80211/brcmfmac/bcdc_rust.rs	fail	error[E0425]: cannot find value `EINVAL` in this scope
+drivers/net/wireless/broadcom/brcm80211/brcmfmac/tracepoint_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/wireless/broadcom/brcm80211/brcmfmac/vendor_rust.rs	fail	error[E0425]: cannot find type `wireless_dev` in crate `bindings`
+drivers/net/wireless/broadcom/brcm80211/brcmfmac/acpi_rust.rs	fail	error[E0425]: cannot find type `brcmf_bus_type` in crate `bindings`
+drivers/net/wireless/broadcom/brcm80211/brcmfmac/fweh_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/broadcom/brcm80211/brcmfmac/of_rust.rs	fail	error[E0425]: cannot find function `of_property_count_strings` in crate `bindings`
+drivers/net/wireless/broadcom/brcm80211/brcmfmac/feature_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::rust_helper_dev_get_drvdata`
+drivers/net/wireless/broadcom/brcm80211/brcmfmac/flowring_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/wireless/broadcom/brcm80211/brcmfmac/cyw/core_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `{`
+drivers/net/wireless/broadcom/brcm80211/brcmfmac/cyw/module_rust.rs	fail	error[E0433]: cannot find `module_description` in `kernel`
+drivers/net/wireless/broadcom/brcm80211/brcmfmac/wcc/core_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::brcmf_fweh_handler`, `kernel::bindings::brcmf_fweh_info`, `kernel::bindings::brcmf_fwvid_ops`, `kernel::bind
+drivers/net/wireless/broadcom/brcm80211/brcmsmac/led_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::bcma_device`, `kernel::bindings::bcma_drv_cc`, `kernel::bindings::ieee80211_hw`, `kernel::bindings::ssb_spro
+drivers/net/wireless/broadcom/brcm80211/brcmsmac/stf_rust.rs	ok	
+drivers/net/wireless/broadcom/brcm80211/brcmsmac/debug_rust.rs	fail	error: expected identifier, found keyword `type`
+drivers/net/wireless/broadcom/brcm80211/brcmsmac/antsel_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/realtek/rtlwifi/cam_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/realtek/rtlwifi/debug_rust.rs	ok	
+drivers/net/wireless/realtek/rtlwifi/regd_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/realtek/rtlwifi/rc_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in this scope
+drivers/net/wireless/realtek/rtlwifi/stats_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/realtek/rtlwifi/rtl8723be/led_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in crate `bindings`
+drivers/net/wireless/realtek/rtlwifi/rtl8723be/rf_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in this scope
+drivers/net/wireless/realtek/rtlwifi/rtl8723be/table_rust.rs	ok	
+drivers/net/wireless/realtek/rtlwifi/rtl8723ae/led_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::ieee80211_hw`
+drivers/net/wireless/realtek/rtlwifi/rtl8723ae/rf_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in this scope
+drivers/net/wireless/realtek/rtlwifi/rtl8723com/phy_common_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in this scope
+drivers/net/wireless/realtek/rtlwifi/rtl8723com/dm_common_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/realtek/rtlwifi/rtl8192d/rf_common_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in this scope
+drivers/net/wireless/realtek/rtlwifi/rtl8192d/fw_common_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/realtek/rtlwifi/rtl8192ce/led_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in crate `bindings`
+drivers/net/wireless/realtek/rtlwifi/rtl8192ce/rf_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/realtek/rtlwifi/rtl8192ce/sw_rust.rs	fail	error[E0428]: the name `EFUSE_ANA8M` is defined multiple times
+drivers/net/wireless/realtek/rtlwifi/rtl8188ee/led_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/wireless/realtek/rtlwifi/rtl8188ee/rf_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/realtek/rtlwifi/rtl8188ee/table_rust.rs	ok	
+drivers/net/wireless/realtek/rtlwifi/rtl8192cu/dm_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in crate `bindings`
+drivers/net/wireless/realtek/rtlwifi/rtl8192cu/rf_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/net/wireless/realtek/rtlwifi/btcoexist/rtl_btc_rust.rs	fail	error: `...` is not supported for non-extern functions
+drivers/net/wireless/realtek/rtlwifi/rtl8192se/rf_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in crate `bindings`
+drivers/net/wireless/realtek/rtlwifi/rtl8192se/sw_rust.rs	fail	error[E0428]: the name `EFUSE_ANA8M` is defined multiple times
+drivers/net/wireless/realtek/rtlwifi/rtl8192se/table_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/wireless/realtek/rtlwifi/rtl8192de/fw_rust.rs	fail	error: expected type, found keyword `struct`
+drivers/net/wireless/realtek/rtlwifi/rtl8192de/sw_rust.rs	fail	error: expected one of `:` or `|`, found `)`
+drivers/net/wireless/realtek/rtlwifi/rtl8192de/trx_rust.rs	fail	error[E0432]: unresolved imports `kb::ieee80211_hdr`, `kb::ieee80211_hw`, `kb::ieee80211_key_conf`, `kb::ieee80211_sta`, `kb::ieee80211_tx_info`
+drivers/net/wireless/realtek/rtlwifi/rtl8821ae/led_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/realtek/rtlwifi/rtl8821ae/rf_rust.rs	fail	error: expected identifier, found keyword `unsafe`
+drivers/net/wireless/realtek/rtlwifi/rtl8192du/led_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::ieee80211_hw`
+drivers/net/wireless/realtek/rtlwifi/rtl8192du/dm_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::ieee80211_hw`, `kernel::bindings::rtl_priv`
+drivers/net/wireless/realtek/rtlwifi/rtl8192du/rf_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/realtek/rtlwifi/rtl8192du/sw_rust.rs	fail	error: `->` is not valid syntax for field accesses and method calls
+drivers/net/wireless/realtek/rtlwifi/rtl8192du/trx_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in this scope
+drivers/net/wireless/realtek/rtl818x/rtl8187/leds_rust.rs	fail	error[E0463]: can't find crate for `std`
+drivers/net/wireless/realtek/rtl818x/rtl8187/rfkill_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/realtek/rtl818x/rtl8180/rtl8225se_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/net/wireless/realtek/rtl818x/rtl8180/max2820_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/realtek/rtw88/rtw8822ce_rust.rs	fail	error[E0433]: cannot find `module_license` in `kernel`
+drivers/net/wireless/realtek/rtw88/rx_rust.rs	fail	error[E0425]: cannot find type `ieee80211_vif` in this scope
+drivers/net/wireless/realtek/rtw88/rtw8821ce_rust.rs	fail	error: no rules expected `pci`
+drivers/net/wireless/realtek/rtw88/rtw8723cs_rust.rs	fail	error: no rules expected `sdio`
+drivers/net/wireless/realtek/rtw88/rtw8723de_rust.rs	fail	error: no rules expected `pci`
+drivers/net/wireless/realtek/rtw88/ps_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::ieee80211_vif`
+drivers/net/wireless/realtek/rtw88/rtw8822cs_rust.rs	fail	error: no rules expected `SDIO`
+drivers/net/wireless/realtek/rtw88/rtw8822bs_rust.rs	fail	error: expected one of `,`, `:`, or `}`, found `.`
+drivers/net/wireless/realtek/rtw88/rtw8814ae_rust.rs	fail	error[E0433]: cannot find `module_init` in `kernel`
+drivers/net/wireless/realtek/rtw88/util_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::ieee80211_hw`, `kernel::bindings::ieee80211_sta`, `kernel::bindings::ieee80211_vif`
+drivers/net/wireless/realtek/rtw88/rtw8821cs_rust.rs	fail	error[E0433]: cannot find `module_init` in `kernel`
+drivers/net/wireless/realtek/rtw88/rtw8723ds_rust.rs	fail	error[E0433]: cannot find `module_sdio_driver` in `kernel`
+drivers/net/wireless/realtek/rtw88/sar_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/wireless/realtek/rtw88/rtw8822be_rust.rs	fail	error[E0433]: cannot find `module_license` in `kernel`
+drivers/net/wireless/realtek/rtw88/bf_rust.rs	fail	error[E0080]: attempt to shift left by `8_i32`, which would overflow
+drivers/net/wireless/realtek/rtw88/rtw8723du_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/net/wireless/realtek/rtw88/rtw8822cu_rust.rs	fail	error: no rules expected `rtw_8822cu_driver`
+drivers/net/wireless/realtek/rtw89/led_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in crate `kernel::bindings`
+drivers/net/wireless/realtek/rtw89/efuse_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/realtek/rtw89/led_mc_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::ieee80211_hw`, `kernel::bindings::led_classdev_mc`, `kernel::bindings::mc_subled`, `kernel::bindings::wiphy`
+drivers/net/wireless/realtek/rtw89/rtw8852be_rust.rs	fail	error[E0425]: cannot find function `pci_register_driver` in crate `bindings`
+drivers/net/wireless/realtek/rtw89/rtw8922d_rfk_rust.rs	fail	error[E0599]: no method named `unwrap` found for reference `&[u8]` in the current scope
+drivers/net/wireless/realtek/rtw89/util_rust.rs	fail	error[E0425]: cannot find type `u64` in crate `kernel::bindings`
+drivers/net/wireless/realtek/rtw89/rtw8922a_rfk_rust.rs	fail	error: expected one of `!` or `::`, found `:`
+drivers/net/wireless/realtek/rtw89/rtw8852au_rust.rs	fail	error[E0425]: cannot find value `R_AX_USB_HOST_REQUEST_2` in crate `bindings`
+drivers/net/wireless/zydas/zd1211rw/zd_rf_rf2959_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `" if_vco_reg_en %d if_vga_en %d"`
+drivers/net/wireless/zydas/zd1211rw/zd_rf_al7230b_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/zydas/zd1211rw/zd_rf_al2230_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/wireless/intel/ipw2x00/libipw_module_rust.rs	fail	error[E0425]: cannot find type `wireless_dev` in crate `bindings`
+drivers/net/wireless/intel/ipw2x00/libipw_crypto_wep_rust.rs	fail	error[E0425]: cannot find function `__skb_trim` in crate `bindings`
+drivers/net/wireless/intel/ipw2x00/libipw_crypto_ccmp_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::aead_request`, `kernel::bindings::crypto_aead`, `kernel::bindings::crypto_async_request`, `kernel::bindings:
+drivers/net/wireless/intel/ipw2x00/libipw_crypto_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::init_timer_key`
+drivers/net/wireless/intel/iwlwifi/iwl-phy-db_rust.rs	fail	error[E0433]: cannot find `bindings` in the list of imported crates
+drivers/net/wireless/intel/iwlwifi/iwl-debug_rust.rs	fail	error[E0425]: cannot find function `dev_warn` in crate `bindings`
+drivers/net/wireless/intel/iwlwifi/iwl-io_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::c_int`
+drivers/net/wireless/intel/iwlwifi/iwl-nvm-utils_rust.rs	fail	error[E0425]: cannot find type `ieee80211_channel` in crate `bindings`
+drivers/net/wireless/intel/iwlwifi/iwl-devtrace_rust.rs	fail	error[E0425]: cannot find type `iwl_trans` in crate `bindings`
+drivers/net/wireless/intel/iwlwifi/tests/devinfo_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/intel/iwlwifi/tests/nvm_parse_rust.rs	fail	error[E0425]: cannot find value `NL80211_RRF_NO_6GHZ_VLP_CLIENT` in crate `bindings`
+drivers/net/wireless/intel/iwlwifi/mld/fw_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/wireless/intel/iwlwifi/mld/led_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in crate `bindings`
+drivers/net/wireless/intel/iwlwifi/mld/phy_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in crate `bindings`
+drivers/net/wireless/intel/iwlwifi/mld/session-protect_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/wireless/intel/iwlwifi/mld/ap_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/intel/iwlwifi/mld/low_latency_rust.rs	fail	error[E0433]: cannot find module or crate `bindings` in this scope
+drivers/net/wireless/intel/iwlwifi/mld/coex_rust.rs	fail	error[E0425]: cannot find type `iwl_mld` in crate `bindings`
+drivers/net/wireless/intel/iwlwifi/mld/thermal_rust.rs	fail	error[E0425]: cannot find type `wiphy` in crate `bindings`
+drivers/net/wireless/intel/iwlwifi/mld/mcc_rust.rs	fail	error[E0425]: cannot find type `wiphy` in this scope
+drivers/net/wireless/intel/iwlwifi/mld/key_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in crate `bindings`
+drivers/net/wireless/intel/iwlwifi/mld/ftm-initiator_rust.rs	fail	error: expected identifier, found reserved keyword `final`
+drivers/net/wireless/intel/iwlwifi/mld/ptp_rust.rs	fail	error: unknown start of token: \
+drivers/net/wireless/intel/iwlwifi/mld/tests/hcmd_rust.rs	fail	error[E0433]: cannot find `module_import_ns` in `kernel`
+drivers/net/wireless/intel/iwlwifi/mld/tests/rx_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/intel/iwlwifi/mld/tests/link-selection_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/intel/iwlwifi/mei/net_rust.rs	fail	error[E0425]: cannot find type `rx_handler_result_t` in crate `bindings`
+drivers/net/wireless/intel/iwlwifi/mvm/phy-ctxt_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::cfg80211_chan_def`, `kernel::bindings::ieee80211_channel`, `kernel::bindings::ieee80211_hw`, `kernel::bindin
+drivers/net/wireless/intel/iwlwifi/mvm/time-sync_rust.rs	fail	error[E0425]: cannot find type `ieee80211_hw` in this scope
+drivers/net/wireless/intel/iwlwifi/mvm/ftm-responder_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/wireless/intel/iwlwifi/mvm/vendor-cmd_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/intel/iwlwifi/mvm/link_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/wireless/intel/iwlwifi/mvm/mld-mac_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
