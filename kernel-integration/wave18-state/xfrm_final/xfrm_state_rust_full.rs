@@ -1,3 +1,4 @@
+//! xfrm_state.c ported to Rust (1:1 with Linux 7.3.7).
 
 // SPDX-License-Identifier: GPL-2.0-only
 //
