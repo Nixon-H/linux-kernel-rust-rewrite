@@ -107,6 +107,23 @@ if syms:
             if rt2 != rt:
                 rp.write_text(rt2)
                 repaired.append((str(rp.relative_to(root)), sym + ' (fn no_mangle)'))
+    # a3) a Rust static defines the symbol but lacks C linkage: insert #[no_mangle]
+    for sym in sorted(syms):
+        for rp in root.rglob('*.rs'):
+            try:
+                rt = rp.read_text(errors='replace')
+            except Exception:
+                continue
+            m = re.search(r'(?m)^(\s*)((?:pub\s+)?static\s+(?:mut\s+)?' + re.escape(sym) + r'\b)', rt)
+            if not m:
+                continue
+            if re.search(r'#\[no_mangle\]\s*\n\s*(?:pub\s+)?static\s+(?:mut\s+)?' + re.escape(sym) + r'\b', rt):
+                continue
+            rt2 = re.sub(r'(?m)^(\s*)((?:pub\s+)?static\s+(?:mut\s+)?' + re.escape(sym) + r'\b)',
+                         r'\1#[no_mangle]\n\1\2', rt, count=1)
+            if rt2 != rt:
+                rp.write_text(rt2)
+                repaired.append((str(rp.relative_to(root)), sym + ' (static no_mangle)'))
     # Symbols that have a Rust definition are integration gaps, not breakage:
     # defer them to the ref-restoration path instead of demoting the provider.
     rust_defs = {}
@@ -117,7 +134,7 @@ if syms:
             continue
         for sym in sorted(syms):
             has_body = re.search(r'extern\s+\"C\"\s+fn\s+' + re.escape(sym) + r'\s*\([^;{]*\)\s*(?:->\s*[^;{]+)?\{', rt)
-            has_static = re.search(r'\bstatic\s+(?:mut\s+)?' + re.escape(sym) + r'\b', rt)
+            has_static = re.search(r'#\[no_mangle\][\s\S]{0,200}?\bstatic\s+(?:mut\s+)?' + re.escape(sym) + r'\b', rt)
             if has_body or has_static:
                 rust_defs.setdefault(sym, str(rs.relative_to(root)))
     for sym in sorted(rust_defs):
