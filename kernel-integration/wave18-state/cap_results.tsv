@@ -21605,3 +21605,45 @@ drivers/gpu/drm/radeon/radeon_test_rust.rs	fail	error[E0425]: cannot find value 
 drivers/gpu/drm/amd/amdkfd/kfd_queue_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
 fs/xfs/libxfs/xfs_alloc_btree_rust.rs	fail	error: cannot find macro `addr_of` in this scope
 crypto/aegis128-core_rust.rs	fail	error[E0425]: cannot find type `aead_alg` in this scope
+drivers/net/ethernet/microchip/lan966x/lan966x_tc_flower_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/wireless/ath/ath10k/htt_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/phy/vitesse_rust.rs	fail	error[E0425]: cannot find value `PHY_INTERFACE_MODE_RGMII_ID` in this scope
+drivers/acpi/acpica/rsxface_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::acpi_namespace_node`
+drivers/power/supply/da9052-battery_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/clocksource/hyperv_timer_rust.rs	fail	error[E0425]: cannot find value `IRQ_HANDLED` in this scope
+drivers/staging/media/ipu7/ipu7-isys-csi2_rust.rs	fail	error[E0425]: cannot find type `v4l2_device` in crate `bindings`
+drivers/hid/hid-haptic_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/media/i2c/ks0127_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_cursor_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+drivers/gpu/drm/gma500/psb_intel_display_rust.rs	fail	error[E0425]: cannot find type `drm_crtc_helper_funcs` in this scope
+drivers/accel/habanalabs/common/mmu/mmu_v1_rust.rs	fail	error[E0425]: cannot find function `kcalloc` in this scope
+arch/arm/mach-imx/mmdc_rust.rs	fail	error: expected identifier, found keyword `type`
+arch/arm/mach-omap2/omap_hwmod_2430_data_rust.rs	ok	
+arch/arm/plat-orion/gpio_rust.rs	fail	error: expected identifier, found keyword `type`
+arch/um/drivers/chan_kern_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/gpu/drm/panthor/panthor_hw_rust.rs	ok	
+drivers/gpu/drm/drm_rect_rust.rs	ok	
+drivers/spi/spi-hisi-kunpeng_rust.rs	fail	error[E0277]: `*mut u8` cannot be shared between threads safely
+drivers/rtc/rtc-rzn1_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/infiniband/core/frmr_pools_rust.rs	fail	error[E0425]: cannot find type `ib_device` in this scope
+drivers/gpu/drm/panel/panel-visionox-rm692e5_rust.rs	fail	error[E0425]: cannot find type `drm_panel` in crate `bindings`
+sound/soc/codecs/rt721-sdca-sdw_rust.rs	fail	error: expected one of `,`, `:`, or `}`, found `(`
+arch/mips/bcm47xx/board_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+drivers/net/wireless/intel/iwlwifi/mld/tests/link_rust.rs	fail	error[E0204]: the trait `Copy` cannot be implemented for this type
+drivers/iio/light/ltrf216a_rust.rs	fail	error[E0425]: cannot find type `iio_chan_spec` in crate `b`
+samples/bpf/map_perf_test.bpf_rust.rs	fail	error: invalid character '.' in crate name: `map_perf_test.bpf_rust`
+arch/powerpc/kernel/kgdb_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::kgdb_arch`, `kernel::bindings::kgdb_bkpt`
+drivers/pwm/pwm-rz-mtu3_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/media/pci/intel/ipu6/ipu6-isys-dwc-phy_rust.rs	fail	error[E0425]: cannot find function `usleep_range` in crate `kernel::bindings`
+drivers/video/fbdev/mmp/hw/mmp_ctrl_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::c_uint`
+drivers/cpufreq/imx6q-cpufreq_rust.rs	fail	error[E0425]: cannot find value `CPUFREQ_NEED_INITIAL_FREQ_CHECK` in crate `kernel::bindings`
+drivers/clk/imx/clk-imx7ulp_rust.rs	fail	error[E0425]: cannot find function `rust_helper_kzalloc` in crate `kernel::bindings`
+drivers/iommu/arm/arm-smmu/arm-smmu-qcom-debug_rust.rs	fail	error[E0425]: cannot find type `icc_path` in this scope
+drivers/staging/iio/frequency/ad9834_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/media/common/saa7146/saa7146_core_rust.rs	fail	error: unexpected end of macro invocation
+drivers/gpu/drm/sun4i/sun4i_drv_rust.rs	fail	error[E0277]: `*mut c_void` cannot be shared between threads safely
+drivers/gpu/drm/nouveau/nvkm/subdev/gsp/tu102_rust.rs	fail	error: non-item in item list
+fs/bpf_fs_kfuncs_rust.rs	fail	error[E0425]: cannot find value `IS_ENABLED_CONFIG_BINFMT_MISC_BPF` in this scope
+sound/soc/tegra/tegra186_dspk_rust.rs	fail	error[E0425]: cannot find type `snd_kcontrol` in this scope
+arch/powerpc/platforms/powernv/setup_rust.rs	ok	
+security/keys/trusted-keys/trusted_tpm2_rust.rs	fail	error: STATUS: BLOCKED: missing build-generated tpm2key.asn1.h decoder and exact TPM/trusted-key kernel ABI layouts; a 1:1 compilable port would require fabrica
