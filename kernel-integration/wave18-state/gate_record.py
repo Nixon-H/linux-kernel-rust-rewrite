@@ -28,4 +28,18 @@ if newok:
         f.write('\n'.join(newok) + '\n')
 print('gate_linked_credited', len(newok))
 
+
+# Separately credit every Rust object built into the kernel that booted,
+# including module objects that never enter vmlinux archives.
+bp = W / 'verified_built.txt'
+if bp.is_file():
+    built = [l for l in bp.read_text().split() if l]
+    bpk = W / 'gate_built_ok.txt'
+    prevb = set(bpk.read_text().split()) if bpk.is_file() else set()
+    newb = [l for l in built if l not in prevb]
+    if newb:
+        with open(bpk, 'a') as f:
+            f.write('\n'.join(newb) + '\n')
+    print('gate_built_credited', len(newb))
+
 print('gate_ok', len(ok), 'gate_bad', len(bad))
