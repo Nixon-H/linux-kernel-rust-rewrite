@@ -4419,4 +4419,336 @@ unsafe fn xfrm_state_look_at(
         }
     }
 }
+
+#[no_mangle]
+pub unsafe extern "C" fn xfrm_state_find(
+    daddr: *const bindings::xfrm_address_t,
+    saddr: *const bindings::xfrm_address_t,
+    fl: *const bindings::flowi,
+    tmpl: *mut bindings::xfrm_tmpl,
+    pol: *mut bindings::xfrm_policy,
+    err: *mut core::ffi::c_int,
+    family: u16,
+    if_id: u32,
+) -> *mut bindings::xfrm_state {
+    let net = (*pol).xp_net.net;
+    let mark = (*pol).mark.v & (*pol).mark.m;
+    let encap_family = (*tmpl).encap_family;
+    let mut acquire_in_progress: core::ffi::c_int = 0;
+    let mut error: core::ffi::c_int = 0;
+    let mut best: *mut bindings::xfrm_state = core::ptr::null_mut();
+    let mut to_put: *mut bindings::xfrm_state = core::ptr::null_mut();
+    let pcpu_id = bindings::raw_smp_processor_id();
+    let mut cached = false;
+
+    let mut bydst = core::ptr::null_mut();
+    let mut bysrc = core::ptr::null_mut();
+    let mut byspi = core::ptr::null_mut();
+    let mut hmask: u32 = 0;
+
+    let sequence = bindings::read_seqcount_begin(
+        core::ptr::addr_of!((*net).xfrm.xfrm_state_hash_generation)
+            as *const bindings::seqcount_t,
+    );
+
+    bindings::rcu_read_lock();
+    xfrm_hash_ptrs_get(net, &mut bydst, &mut bysrc, &mut byspi, &mut hmask);
+
+    let cache_head = core::ptr::addr_of!((*pol).state_cache_list);
+
+    // cached states, exact address match first
+    let mut pos = (*cache_head).first;
+    while !pos.is_null() {
+        let x = (pos as *mut u8).sub(core::mem::offset_of!(bindings::xfrm_state, state_cache))
+            as *mut bindings::xfrm_state;
+        if (*x).props.family == encap_family
+            && (*x).props.reqid == (*tmpl).reqid
+            && (mark & (*x).mark.m) == (*x).mark.v
+            && (*x).if_id == if_id
+            && ((*x).props.flags as u32 & bindings::XFRM_STATE_WILDRECV as u32) == 0
+            && xfrm_state_addr_check(x, daddr, saddr, encap_family)
+            && (*tmpl).mode == (*x).props.mode
+            && (*tmpl).id.proto == (*x).id.proto
+            && ((*tmpl).id.spi == (*x).id.spi || (*tmpl).id.spi == 0)
+        {
+            xfrm_state_look_at(
+                pol, x, fl, encap_family,
+                &mut best, &mut acquire_in_progress, &mut error, pcpu_id,
+            );
+        }
+        pos = (*pos).next;
+    }
+
+    if !best.is_null() {
+        cached = true;
+    } else {
+        // cached states, daddr-only match
+        let mut pos = (*cache_head).first;
+        while !pos.is_null() {
+            let x = (pos as *mut u8).sub(core::mem::offset_of!(bindings::xfrm_state, state_cache))
+                as *mut bindings::xfrm_state;
+            if (*x).props.family == encap_family
+                && (*x).props.reqid == (*tmpl).reqid
+                && (mark & (*x).mark.m) == (*x).mark.v
+                && (*x).if_id == if_id
+                && ((*x).props.flags as u32 & bindings::XFRM_STATE_WILDRECV as u32) == 0
+                && xfrm_addr_equal_bytes(core::ptr::addr_of!((*x).id.daddr), daddr, encap_family)
+                && (*tmpl).mode == (*x).props.mode
+                && (*tmpl).id.proto == (*x).id.proto
+                && ((*tmpl).id.spi == (*x).id.spi || (*tmpl).id.spi == 0)
+            {
+                xfrm_state_look_at(
+                    pol, x, fl, family,
+                    &mut best, &mut acquire_in_progress, &mut error, pcpu_id,
+                );
+            }
+            pos = (*pos).next;
+        }
+        cached = true;
+        if !best.is_null() {
+            // found
+        } else if error != 0 {
+            best = core::ptr::null_mut();
+        } else if acquire_in_progress != 0 {
+            bindings::WARN_ON(true);
+        }
+    }
+
+    if best.is_null() {
+        let h = __xfrm_dst_hash(
+            daddr,
+            saddr,
+            (*tmpl).reqid,
+            encap_family,
+            hmask,
+        );
+        let head = bydst.add(h as usize);
+        let mut pos = (*head).first;
+        while !pos.is_null() {
+            let x = (pos as *mut u8).sub(core::mem::offset_of!(
+                bindings::xfrm_state,
+                __bindgen_anon_1.bydst
+            )) as *mut bindings::xfrm_state;
+            if (*x).props.family == encap_family
+                && (*x).props.reqid == (*tmpl).reqid
+                && (mark & (*x).mark.m) == (*x).mark.v
+                && (*x).if_id == if_id
+                && ((*x).props.flags as u32 & bindings::XFRM_STATE_WILDRECV as u32) == 0
+                && xfrm_state_addr_check(x, daddr, saddr, encap_family)
+                && (*tmpl).mode == (*x).props.mode
+                && (*tmpl).id.proto == (*x).id.proto
+                && ((*tmpl).id.spi == (*x).id.spi || (*tmpl).id.spi == 0)
+            {
+                xfrm_state_look_at(
+                    pol, x, fl, family,
+                    &mut best, &mut acquire_in_progress, &mut error, pcpu_id,
+                );
+            }
+            pos = (*pos).next;
+        }
+
+        if best.is_null() && acquire_in_progress == 0 {
+            let hw = __xfrm_dst_hash(
+                daddr,
+                core::ptr::addr_of!(SADDR_WILDCARD),
+                (*tmpl).reqid,
+                encap_family,
+                hmask,
+            );
+            let head = bydst.add(hw as usize);
+            let mut pos = (*head).first;
+            while !pos.is_null() {
+                let x = (pos as *mut u8).sub(core::mem::offset_of!(
+                    bindings::xfrm_state,
+                    __bindgen_anon_1.bydst
+                )) as *mut bindings::xfrm_state;
+                if (*x).props.family == encap_family
+                    && (*x).props.reqid == (*tmpl).reqid
+                    && (mark & (*x).mark.m) == (*x).mark.v
+                    && (*x).if_id == if_id
+                    && ((*x).props.flags as u32 & bindings::XFRM_STATE_WILDRECV as u32) == 0
+                    && xfrm_addr_equal_bytes(
+                        core::ptr::addr_of!((*x).id.daddr),
+                        daddr,
+                        encap_family,
+                    )
+                    && (*tmpl).mode == (*x).props.mode
+                    && (*tmpl).id.proto == (*x).id.proto
+                    && ((*tmpl).id.spi == (*x).id.spi || (*tmpl).id.spi == 0)
+                {
+                    xfrm_state_look_at(
+                        pol, x, fl, family,
+                        &mut best, &mut acquire_in_progress, &mut error, pcpu_id,
+                    );
+                }
+                pos = (*pos).next;
+            }
+        }
+    }
+
+    let mut x = if ((*pol).flags as u32 & bindings::XFRM_POLICY_CPU_ACQUIRE) == 0
+        || (!best.is_null() && (*best).pcpu_num == pcpu_id)
+    {
+        best
+    } else {
+        core::ptr::null_mut()
+    };
+
+    'out: {
+        if x.is_null() && error == 0 && acquire_in_progress == 0 {
+            if (*tmpl).id.spi != 0 {
+                let x0 = __xfrm_state_lookup_all(
+                    byspi,
+                    hmask,
+                    mark,
+                    daddr,
+                    (*tmpl).id.spi,
+                    (*tmpl).id.proto,
+                    encap_family,
+                );
+                if !x0.is_null() {
+                    to_put = x0;
+                    error = -(bindings::EEXIST as core::ffi::c_int);
+                    break 'out;
+                }
+            }
+
+            let mut c: bindings::km_event = core::mem::zeroed();
+            c.net = net;
+            if !km_is_alive(&c) {
+                error = -(bindings::ESRCH as core::ffi::c_int);
+                break 'out;
+            }
+
+            x = xfrm_state_alloc(net);
+            if x.is_null() {
+                error = -(bindings::ENOMEM as core::ffi::c_int);
+                break 'out;
+            }
+
+            xfrm_init_tempstate(x, fl, tmpl, daddr, saddr, family);
+            (*x).mark = (*pol).mark;
+            (*x).if_id = if_id;
+            if ((*pol).flags as u32 & bindings::XFRM_POLICY_CPU_ACQUIRE) != 0 && !best.is_null() {
+                (*x).pcpu_num = pcpu_id;
+            }
+
+            if km_query(x, tmpl, pol) == 0 {
+                bindings::spin_lock_bh(core::ptr::addr_of_mut!((*net).xfrm.xfrm_state_lock));
+                (*x).km.state = bindings::XFRM_STATE_ACQ as u8;
+                (*x).dir = XFRM_SA_DIR_OUT;
+                bindings::list_add(
+                    core::ptr::addr_of_mut!((*x).km.all),
+                    core::ptr::addr_of_mut!((*net).xfrm.state_all),
+                );
+                let offload =
+                    bindings::xfrm_dev_offload::type__raw(core::ptr::addr_of!((*x).xso));
+                let mut h = xfrm_dst_hash(net, daddr, saddr, (*tmpl).reqid, encap_family);
+                xfrm_hlist_add_head(
+                    core::ptr::addr_of_mut!((*x).__bindgen_anon_1.bydst),
+                    (*net).xfrm.state_bydst.add(h as usize),
+                    offload,
+                );
+                h = xfrm_src_hash(net, daddr, saddr, encap_family);
+                xfrm_hlist_add_head(
+                    core::ptr::addr_of_mut!((*x).__bindgen_anon_2.bysrc),
+                    (*net).xfrm.state_bysrc.add(h as usize),
+                    offload,
+                );
+                (*x).state_cache.next = core::ptr::null_mut();
+                (*x).state_cache.pprev = core::ptr::null_mut();
+                if (*x).id.spi != 0 {
+                    h = xfrm_spi_hash(
+                        net,
+                        core::ptr::addr_of!((*x).id.daddr),
+                        (*x).id.spi,
+                        (*x).id.proto,
+                        encap_family,
+                    );
+                    xfrm_hlist_add_head(
+                        core::ptr::addr_of_mut!((*x).byspi),
+                        (*net).xfrm.state_byspi.add(h as usize),
+                        offload,
+                    );
+                }
+                if (*x).km.seq != 0 {
+                    h = xfrm_seq_hash(net, (*x).km.seq);
+                    xfrm_hlist_add_head(
+                        core::ptr::addr_of_mut!((*x).byseq),
+                        (*net).xfrm.state_byseq.add(h as usize),
+                        offload,
+                    );
+                }
+                (*x).lft.hard_add_expires_seconds = (*net).xfrm.sysctl_acq_expires as u64;
+                bindings::hrtimer_start(
+                    core::ptr::addr_of_mut!((*x).mtimer),
+                    bindings::ktime_set((*net).xfrm.sysctl_acq_expires as isize, 0),
+                    bindings::hrtimer_mode_HRTIMER_MODE_REL_SOFT,
+                );
+                (*net).xfrm.state_num += 1;
+                xfrm_hash_grow_check(
+                    net,
+                    (!(*x).__bindgen_anon_1.bydst.next.is_null()) as core::ffi::c_int,
+                );
+                bindings::spin_unlock_bh(core::ptr::addr_of_mut!((*net).xfrm.xfrm_state_lock));
+            } else {
+                (*x).km.state = bindings::XFRM_STATE_DEAD as u8;
+                to_put = x;
+                x = core::ptr::null_mut();
+                error = -(bindings::ESRCH as core::ffi::c_int);
+            }
+
+            if !best.is_null() {
+                x = best;
+            }
+        }
+    }
+
+    if !x.is_null() {
+        if !xfrm_state_hold_rcu(x) {
+            *err = -(bindings::EAGAIN as core::ffi::c_int);
+            x = core::ptr::null_mut();
+        }
+    } else {
+        *err = if acquire_in_progress != 0 {
+            -(bindings::EAGAIN as core::ffi::c_int)
+        } else {
+            error
+        };
+    }
+
+    if !x.is_null()
+        && (*x).km.state == bindings::XFRM_STATE_VALID as u8
+        && !cached
+        && (((*pol).flags as u32 & bindings::XFRM_POLICY_CPU_ACQUIRE) == 0
+            || (*x).pcpu_num == pcpu_id)
+    {
+        bindings::spin_lock_bh(core::ptr::addr_of_mut!((*net).xfrm.xfrm_state_lock));
+        if (*x).state_cache.pprev.is_null() {
+            xfrm_hlist_add_head(core::ptr::addr_of_mut!((*x).state_cache), cache_head, 1);
+        }
+        bindings::spin_unlock_bh(core::ptr::addr_of_mut!((*net).xfrm.xfrm_state_lock));
+    }
+
+    bindings::rcu_read_unlock();
+    if !to_put.is_null() {
+        xfrm_state_put(to_put);
+    }
+
+    if bindings::read_seqcount_retry(
+        core::ptr::addr_of!((*net).xfrm.xfrm_state_hash_generation)
+            as *const bindings::seqcount_t,
+        sequence,
+    ) != 0
+    {
+        *err = -(bindings::EAGAIN as core::ffi::c_int);
+        if !x.is_null() {
+            xfrm_state_put(x);
+            x = core::ptr::null_mut();
+        }
+    }
+
+    x
+}
+
 }
