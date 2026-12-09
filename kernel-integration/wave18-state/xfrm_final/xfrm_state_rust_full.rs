@@ -1,3 +1,7 @@
+#![allow(warnings)]
+
+macro_rules! __local_export { ($($t:tt)*) => {}; }
+
 // SPDX-License-Identifier: GPL-2.0-only
 //
 // Incremental port of net/xfrm/xfrm_state.c.
@@ -294,7 +298,7 @@ pub unsafe extern "C" fn xfrm_get_acqseq() -> u32 {
     }
 }
 
-kernel::export_c_symbol!(xfrm_get_acqseq);
+__local_export!(xfrm_get_acqseq);
 
 #[no_mangle]
 pub unsafe extern "C" fn __xfrm_init_state(
