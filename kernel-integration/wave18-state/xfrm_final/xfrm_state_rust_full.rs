@@ -1,6 +1,3 @@
-#![allow(warnings)]
-
-macro_rules! __local_export { ($($t:tt)*) => {}; }
 
 // SPDX-License-Identifier: GPL-2.0-only
 //
@@ -10,6 +7,11 @@ macro_rules! __local_export { ($($t:tt)*) => {}; }
 // public C symbol is exported yet.
 
 #![allow(unsafe_op_in_unsafe_fn)]
+
+#[allow(warnings, unsafe_op_in_unsafe_fn, non_snake_case, non_camel_case_types, dead_code, unused_variables, unused_mut, unused_assignments, unnecessary_parens)]
+mod __xfrm_port {
+use super::*;
+macro_rules! __local_export { ($($t:tt)*) => {}; }
 
 use core::mem::size_of;
 use core::ptr;
@@ -4415,4 +4417,5 @@ unsafe fn xfrm_state_look_at(
             *error = -(bindings::ESRCH as core::ffi::c_int);
         }
     }
+}
 }
