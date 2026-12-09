@@ -34,17 +34,17 @@ start emp6 subq-savant-1.4-free 8 21 3000 23 38 "$E" "$C" 0
 start emp7 subq-savant-1.4-free 8 21 3000 24 38 "$E" "$C" 0
 start emp8 subq-savant-1.4-free 8 21 3000 25 38 "$E" "$C" 0
 start or1 meta/muse-ember-1.1:free 8 21 5000 26 38 "$E" "$W/curl_chat_openrouter.sh" 0
-start or2 particle-ai/particle-1:free 8 21 5000 27 38 "$E" "$W/curl_chat_openrouter.sh" 0
-start or3 nvidia/nemotron-3-ultra-550b-a55b:free 8 21 5000 28 38 "$E" "$W/curl_chat_openrouter.sh" 0
-start or4 nvidia/nemotron-3.5-lightning:free 8 21 5000 29 38 "$E" "$W/curl_chat_openrouter.sh" 0
-start or5 scaledown/toolcall:free 8 21 5000 30 38 "$E" "$W/curl_chat_openrouter.sh" 0
-start or6 nvidia/nemotron-3.5-super-vl:free 8 21 5000 31 38 "$E" "$W/curl_chat_openrouter.sh" 0
-start or7 nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free 8 21 5000 32 38 "$E" "$W/curl_chat_openrouter.sh" 0
-start or8 google/gemma-4-31b-it:free 8 21 5000 33 38 "$E" "$W/curl_chat_openrouter.sh" 0
-start or9 google/gemma-4-26b-a4b-it:free 8 21 5000 34 38 "$E" "$W/curl_chat_openrouter.sh" 0
-start or10 recursive/flint-v1.1:free 8 21 5000 35 38 "$E" "$W/curl_chat_openrouter.sh" 0
-start or11 ~recursive/flint-latest:free 8 21 5000 36 38 "$E" "$W/curl_chat_openrouter.sh" 0
-start or12 nvidia/nemotron-3.5-lightning:free 8 21 5000 37 38 "$E" "$W/curl_chat_openrouter.sh" 0
+start or2 meta/muse-ember-1.1:free 8 21 5000 27 38 "$E" "$W/curl_chat_openrouter.sh" 0
+start or3 meta/muse-ember-1.1:free 8 21 5000 28 38 "$E" "$W/curl_chat_openrouter.sh" 0
+start or4 meta/muse-ember-1.1:free 8 21 5000 29 38 "$E" "$W/curl_chat_openrouter.sh" 0
+start or5 meta/muse-ember-1.1:free 8 21 5000 30 38 "$E" "$W/curl_chat_openrouter.sh" 0
+start or6 meta/muse-ember-1.1:free 8 21 5000 31 38 "$E" "$W/curl_chat_openrouter.sh" 0
+start or7 meta/muse-ember-1.1:free 8 21 5000 32 38 "$E" "$W/curl_chat_openrouter.sh" 0
+start or8 meta/muse-ember-1.1:free 8 21 5000 33 38 "$E" "$W/curl_chat_openrouter.sh" 0
+start or9 meta/muse-ember-1.1:free 8 21 5000 34 38 "$E" "$W/curl_chat_openrouter.sh" 0
+start or10 meta/muse-ember-1.1:free 8 21 5000 35 38 "$E" "$W/curl_chat_openrouter.sh" 0
+start or11 meta/muse-ember-1.1:free 8 21 5000 36 38 "$E" "$W/curl_chat_openrouter.sh" 0
+start or12 meta/muse-ember-1.1:free 8 21 5000 37 38 "$E" "$W/curl_chat_openrouter.sh" 0
 tmux new -d -s rep1 "bash $W/repair_runner.sh subq-savant-1.4-free rep1 $E $C 0 1 800 6 >> $W/repairs/rep1.launch.log 2>&1"
 tmux new -d -s preserve "bash $W/vm_preserve.sh" 2>/dev/null || true
 tmux ls
