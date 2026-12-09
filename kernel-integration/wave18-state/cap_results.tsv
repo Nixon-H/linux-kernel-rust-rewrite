@@ -20518,3 +20518,984 @@ arch/um/kernel/exec_rust.rs	fail	error[E0425]: cannot find function `arch_flush_
 arch/um/kernel/reboot_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::sys_off_data`
 arch/um/kernel/kmsg_dump_rust.rs	fail	error[E0425]: cannot find type `kmsg_dumper` in crate `bindings`
 arch/um/kernel/trap_rust.rs	fail	error[E0428]: the name `segv` is defined multiple times
+drivers/powercap/arm_scmi_powercap_rust.rs	fail	error[E0425]: cannot find value `SCMI_POWERCAP_ROOT_ZONE_ID` in crate `kernel::bindings`
+drivers/mfd/wm8350-regmap_rust.rs	ok	
+drivers/rtc/rtc-pcf8563_rust.rs	fail	error[E0425]: cannot find function `regmap_update_bits` in crate `bindings`
+drivers/rtc/rtc-fm3130_rust.rs	fail	error[E0600]: cannot apply unary operator `-` to type `u32`
+drivers/rtc/rtc-pcf8523_rust.rs	fail	error[E0277]: `*const c_void` cannot be shared between threads safely
+drivers/bcma/scan_rust.rs	fail	error: cast cannot be followed by a method call
+drivers/net/ethernet/brocade/bna/bfa_msgq_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+drivers/net/ethernet/aquantia/atlantic/hw_atl2/hw_atl2_llh_rust.rs	ok	
+drivers/net/ethernet/sfc/falcon/qt202x_phy_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+drivers/net/ethernet/huawei/hinic/hinic_rx_rust.rs	fail	error[E0425]: cannot find type `c_ulong` in this scope
+drivers/net/ethernet/huawei/hinic/hinic_hw_mgmt_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/ethernet/huawei/hinic3/hinic3_hwif_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ethernet/freescale/fs_enet/mac-fcc_rust.rs	fail	error[E0425]: cannot find type `netdev_hw_addr` in this scope
+drivers/net/ethernet/marvell/mvneta_bm_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/marvell/octeon_ep_vf/octep_vf_rx_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::NETIF_F_RXCSUM`
+drivers/net/ethernet/broadcom/bnxt/bnxt_ulp_rust.rs	fail	error: expected one of `:`, `;`, or `=`, found `(`
+drivers/net/ethernet/broadcom/bnge/bnge_hwrm_rust.rs	fail	error[E0425]: cannot find type `rcu_head` in crate `kb`
+drivers/net/ethernet/chelsio/cxgb4/cxgb4_tc_matchall_rust.rs	fail	error[E0425]: cannot find type `ch_filter_specification` in this scope
+drivers/net/ethernet/altera/altera_sgdma_rust.rs	fail	error[E0425]: cannot find function `dma_map_single` in crate `bindings`
+drivers/net/ethernet/intel/e1000e/nvm_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/hisilicon/hns3/hns3pf/hclge_ptp_rust.rs	fail	error[E0408]: variable `HWTSTAMP_FILTER_PTP_V1_L4_DELAY_REQ` is not bound in all patterns
+drivers/net/ethernet/mellanox/mlx5/core/rl_rust.rs	fail	error: multiple unused formatting arguments
+drivers/net/pse-pd/si3474_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::pse_admin_state`, `kernel::bindings::pse_controller_dev`, `kernel::bindings::pse_controller_ops`, `kernel::b
+drivers/net/wireless/ath/ath11k/peer_rust.rs	fail	error[E0133]: call to unsafe function `core::ptr::copy_nonoverlapping` is unsafe and requires unsafe block
+drivers/net/wireless/ath/wil6210/netdev_rust.rs	fail	error[E0425]: cannot find type `wiphy` in this scope
+drivers/net/wireless/realtek/rtlwifi/rtl8192d/trx_common_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/net/wireless/realtek/rtlwifi/rtl8821ae/sw_rust.rs	fail	error[E0425]: cannot find type `c_void` in this scope
+drivers/net/wireless/intel/ipw2x00/libipw_tx_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::iphdr`
+drivers/net/wireless/intel/iwlwifi/mld/power_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/wireless/ti/wl12xx/scan_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/video/fbdev/matrox/matroxfb_accel_rust.rs	fail	error[E0425]: cannot find type `fb_var_screeninfo` in crate `bindings`
+drivers/acpi/acpica/dbmethod_rust.rs	fail	error[E0381]: partially assigned binding `param_objects` isn't fully initialized
+drivers/acpi/acpica/dbstats_rust.rs	fail	error[E0425]: cannot find type `acpi_namespace_node` in this scope
+drivers/acpi/acpica/tbxface_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/input/keyboard/samsung-keypad_rust.rs	fail	error[E0277]: `*const kernel::bindings::platform_device_id` cannot be shared between threads safely
+drivers/input/rmi4/rmi_f34_rust.rs	fail	error: unexpected end of macro invocation
+drivers/input/touchscreen/apple_z2_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/pwm/pwm-omap-dmtimer_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/gpio/gpio-stmpe_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/infiniband/hw/hns/hns_roce_cq_rust.rs	fail	error: unknown format trait `lx`
+drivers/scsi/constants_rust.rs	fail	error[E0308]: mismatched types
+drivers/scsi/sr_ioctl_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+drivers/scsi/device_handler/scsi_dh_emc_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `{`
+drivers/iio/light/cm32181_rust.rs	fail	error[E0425]: cannot find type `iio_chan_spec` in crate `bindings`
+drivers/iio/temperature/tmp007_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_uint`, not a shift
+drivers/iio/proximity/sx_common_rust.rs	fail	error[E0425]: cannot find type `iio_dev` in this scope
+drivers/iio/adc/ad7606_spi_rust.rs	fail	error: argument never used
+drivers/iio/adc/qcom-spmi-iadc_rust.rs	fail	error[E0425]: cannot find type `iio_info` in this scope
+drivers/iio/adc/ad4134_rust.rs	fail	error[E0425]: cannot find type `iio_chan_spec` in this scope
+drivers/iio/gyro/adxrs450_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/iio/magnetometer/tlv493d_rust.rs	fail	error[E0425]: cannot find type `iio_dev` in this scope
+drivers/iio/magnetometer/qmc6308_rust.rs	fail	error[E0425]: cannot find type `iio_mount_matrix` in this scope
+drivers/iio/addac/stx104_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/iio/accel/mma9551_rust.rs	fail	error[E0425]: cannot find type `iio_chan_spec` in this scope
+drivers/platform/x86/pmc_atom_rust.rs	fail	error: argument never used
+drivers/platform/arm64/acer-aspire1-ec_rust.rs	fail	error[E0425]: cannot find type `power_supply` in this scope
+drivers/watchdog/mei_wdt_rust.rs	fail	error[E0425]: cannot find type `watchdog_device` in crate `bindings`
+drivers/crypto/allwinner/sun4i-ss/sun4i-ss-hash_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::ahash_alg`, `kernel::bindings::ahash_request`, `kernel::bindings::crypto_ahash`, `kernel::bindings::crypto_a
+drivers/crypto/inside-secure/eip93/eip93-main_rust.rs	ok	
+drivers/crypto/intel/qat/qat_420xx/adf_420xx_hw_data_rust.rs	fail	error[E0425]: cannot find value `ADF_FUSECTL4` in crate `bindings`
+drivers/devfreq/rk3399_dmc_rust.rs	fail	error[E0425]: cannot find type `devfreq_event_dev` in this scope
+drivers/usb/typec/ucsi/ucsi_glink_rust.rs	fail	error[E0425]: cannot find type `pmic_glink_client` in this scope
+drivers/base/test/platform-device-test_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/vdpa/vdpa_sim/vdpa_sim_net_rust.rs	fail	error[E0425]: cannot find type `vringh` in this scope
+drivers/regulator/tps6524x-regulator_rust.rs	fail	error[E0425]: cannot find type `regulator_desc` in crate `bindings`
+drivers/clk/clk-npcm8xx_rust.rs	fail	error: expected one of `:`, `;`, or `=`, found `CSSEL_MUX_TABLE`
+drivers/clk/qcom/cambistmclkcc-kaanapali_rust.rs	fail	error[E0425]: cannot find value `clk_alpha_pll_regs` in crate `bindings`
+drivers/clk/qcom/gpucc-kaanapali_rust.rs	ok	
+drivers/clk/qcom/lpasscorecc-sc7280_rust.rs	fail	error[E0308]: mismatched types
+drivers/clk/ti/fapll_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/iommu/intel/cache_rust.rs	fail	error[E0308]: mismatched types
+drivers/hwmon/adc128d818_rust.rs	fail	error[E0425]: cannot find value `THIS_MODULE` in this scope
+drivers/staging/media/sunxi/cedrus/cedrus_video_rust.rs	fail	error[E0408]: variable `V4L2_PIX_FMT_H264_SLICE` is not bound in all patterns
+drivers/comedi/drivers/amplc_dio200_pci_rust.rs	fail	error[E0425]: cannot find type `comedi_device` in this scope
+drivers/comedi/drivers/ni_usb6501_rust.rs	fail	error[E0425]: cannot find type `comedi_device` in this scope
+drivers/ufs/core/ufs-debugfs_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/tty/tty_jobctrl_rust.rs	fail	error[E0425]: cannot find function `rust_helper_get_current` in crate `b`
+drivers/tty/serial/mps2-uart_rust.rs	fail	error[E0425]: cannot find type `uart_port` in crate `bindings`
+drivers/hid/hid-appletb-kbd_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/bus/hisi_lpc_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock_init` in crate `kernel::bindings`
+drivers/gpib/pc2/pc2_gpib_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock_irqsave` in this scope
+drivers/pci/npem_rust.rs	fail	error[E0425]: cannot find value `LED_HW_PLUGGABLE` in this scope
+drivers/pci/controller/pci-ftpci100_rust.rs	fail	error[E0530]: let bindings cannot shadow statics
+drivers/pci/hotplug/cpci_hotplug_core_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::hotplug_slot_ops`
+drivers/pci/pcie/ptm_rust.rs	fail	error[E0425]: cannot find type `pci_cap_saved_state` in crate `bindings`
+drivers/pci/pcie/aer_inject_rust.rs	fail	error[E0425]: cannot find type `pcie_device` in this scope
+drivers/phy/renesas/r8a779f0-ether-serdes_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/media/radio/radio-isa_rust.rs	fail	error[E0425]: cannot find type `v4l2_device` in this scope
+drivers/media/platform/mediatek/vcodec/encoder/mtk_vcodec_enc_drv_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/media/platform/allegro-dvt/allegro-mail_rust.rs	fail	error[E0425]: cannot find type `ssize_t` in crate `bindings`
+drivers/media/platform/dreamchip/rppx1/rppx1_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/media/spi/cxd2880-spi_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/media/usb/pvrusb2/pvrusb2-dvb_rust.rs	ok	
+drivers/media/usb/go7007/s2250-board_rust.rs	fail	error: keys are not ordered as expected. Order them like: ["type", "name", "description", "license"].
+drivers/media/tuners/m88rs6000t_rust.rs	fail	error[E0426]: use of undeclared label `'err`
+drivers/media/dvb-frontends/ascot2e_rust.rs	fail	error: expected expression, found `=`
+drivers/media/dvb-frontends/zl10353_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+drivers/media/pci/saa7164/saa7164-bus_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/media/i2c/mt9v011_rust.rs	fail	error[E0425]: cannot find type `v4l2_subdev` in this scope
+drivers/media/i2c/rdacm21_rust.rs	fail	error[E0425]: cannot find type `v4l2_subdev` in crate `bindings`
+drivers/char/tpm/tpm_i2c_nuvoton_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/gpu/drm/drm_gem_atomic_helper_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::dma_fence_chain`, `kernel::bindings::drm_plane_state`, `kernel::bindings::drm_simple_display_pipe`
+drivers/gpu/drm/logicvc/logicvc_layer_rust.rs	fail	error[E0408]: variable `DRM_FORMAT_BGR888` is not bound in all patterns
+drivers/gpu/drm/vmwgfx/vmwgfx_ttm_buffer_rust.rs	fail	error: expected identifier, found keyword `move`
+drivers/gpu/drm/radeon/rv770_smc_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/gpu/drm/radeon/radeon_ring_rust.rs	fail	error[E0600]: cannot apply unary operator `-` to type `u32`
+drivers/gpu/drm/radeon/r420_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/gpu/drm/renesas/rcar-du/rcar_du_vsp_rust.rs	fail	error[E0425]: cannot find type `drm_crtc_state` in crate `bindings`
+drivers/gpu/drm/v3d/v3d_drv_rust.rs	fail	error[E0425]: cannot find type `drm_gpu_scheduler` in crate `bindings`
+drivers/gpu/drm/panel/panel-novatek-nt36536_rust.rs	fail	error: argument never used
+drivers/gpu/drm/panel/panel-truly-nt35597_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/gpu/drm/amd/amdgpu/aldebaran_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/gpu/drm/amd/display/amdgpu_dm/tests/amdgpu_dm_freesync_test_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/gpu/drm/amd/display/dc/dml/dcn314/dcn314_fpu_rust.rs	ok	
+drivers/gpu/drm/amd/display/dc/optc/dcn30/dcn30_optc_rust.rs	fail	error[E0317]: `if` may be missing an `else` clause
+drivers/gpu/drm/amd/display/dc/clk_mgr/dcn35/dcn35_smu_rust.rs	fail	error: format argument must be a string literal
+drivers/gpu/drm/amd/display/dc/gpio/gpio_service_rust.rs	fail	error[E0428]: the name `dal_gpio_create_irq` is defined multiple times
+drivers/gpu/drm/amd/display/dc/gpio/hw_ddc_rust.rs	fail	error[E0425]: cannot find function `rust_helper_kzalloc` in crate `bindings`
+drivers/gpu/drm/amd/display/dc/link/protocols/link_dp_panel_replay_rust.rs	fail	error[E0133]: call to unsafe function `core::mem::zeroed` is unsafe and requires unsafe block
+drivers/gpu/drm/xe/xe_devcoredump_rust.rs	fail	error[E0425]: cannot find value `GFP_USER` in crate `kernel::bindings`
+drivers/gpu/drm/xe/xe_sriov_pf_provision_rust.rs	fail	error[E0599]: no method named `add` found for array `[*mut XeGt; 8]` in the current scope
+drivers/gpu/drm/display/drm_dp_dual_mode_helper_rust.rs	fail	error: expected expression, found `=`
+drivers/gpu/drm/meson/meson_encoder_hdmi_rust.rs	fail	error[E0425]: cannot find type `drm_encoder` in crate `b`
+drivers/gpu/drm/i915/gvt/vgpu_rust.rs	fail	error[E0425]: cannot find type `radix_tree_root` in this scope
+drivers/pinctrl/freescale/pinctrl-imx6dl_rust.rs	fail	error[E0425]: cannot find function `platform_driver_register` in crate `bindings`
+drivers/accel/habanalabs/common/sysfs_rust.rs	fail	error[E0133]: call to unsafe function `dev_get_drvdata` is unsafe and requires unsafe block
+drivers/accel/ethosu/ethosu_job_rust.rs	fail	error[E0425]: cannot find type `drm_gpu_scheduler` in crate `bindings`
+drivers/ssb/sdio_rust.rs	fail	error[E0425]: cannot find type `ssb_device` in crate `bindings`
+drivers/i2c/algos/i2c-algo-pca_rust.rs	fail	error[E0308]: mismatched types
+drivers/hv/connection_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+drivers/soc/mediatek/mtk-cmdq-helper_rust.rs	fail	error[E0425]: cannot find type `mbox_client` in crate `bindings`
+drivers/soc/ti/pm33xx_rust.rs	fail	error[E0425]: cannot find type `gen_pool` in crate `b`
+net/psp/psp_main_rust.rs	fail	error: `<` is interpreted as a start of generic arguments for `c_int`, not a comparison
+net/tls/tls_strp_rust.rs	fail	error[E0425]: cannot find type `tcp_sock` in this scope
+net/mptcp/ctrl_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::inet_connection_sock`
+net/ipv6/ioam6_iptunnel_rust.rs	fail	error[E0435]: attempt to use a non-constant value in a constant
+net/ipv6/reassembly_rust.rs	fail	error[E0425]: cannot find type `inet6_protocol` in crate `b`
+lib/ref_tracker_rust.rs	fail	error[E0425]: cannot find value `__GFP_DIRECT_RECLAIM` in this scope
+lib/crypto/tests/aes_gcm_kunit_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+mm/page_ext_rust.rs	fail	error[E0408]: variable `MEM_CANCEL_OFFLINE` is not bound in all patterns
+mm/memfd_rust.rs	fail	error[E0425]: cannot find value `PAGECACHE_TAG_TOWRITE` in this scope
+mm/execmem_rust.rs	fail	error: expected `mut` or `const` keyword in raw pointer type
+mm/damon/lru_sort_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+fs/udf/directory_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+fs/orangefs/orangefs-utils_rust.rs	fail	error[E0425]: cannot find value `I_DIRTY_PAGES` in this scope
+fs/fuse/readdir_rust.rs	fail	error[E0308]: mismatched types
+fs/afs/cmservice_rust.rs	fail	error[E0428]: the name `afs_cm_destructor` is defined multiple times
+fs/afs/super_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+fs/btrfs/tests/free-space-tree-tests_rust.rs	fail	error[E0425]: cannot find type `btrfs_trans_handle` in crate `bindings`
+fs/nilfs2/bmap_rust.rs	fail	error[E0425]: cannot find type `nilfs_bmap` in crate `bindings`
+fs/nls/nls_cp852_rust.rs	fail	error[E0308]: mismatched types
+fs/nls/nls_iso8859-14_rust.rs	ok	
+fs/nls/nls_cp1250_rust.rs	fail	error: keys are not ordered as expected. Order them like: ["type", "name", "description", "license"].
+fs/ntfs3/record_rust.rs	fail	error[E0425]: cannot find value `GFP_NOFS` in crate `kb`
+crypto/xts_rust.rs	fail	error[E0425]: cannot find type `skcipher_request` in this scope
+crypto/krb5/krb5_api_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::crypto_aead`, `kernel::bindings::crypto_shash`
+sound/usb/usx2y/us144mkii_controls_rust.rs	fail	error[E0425]: cannot find type `snd_card` in crate `bindings`
+sound/virtio/virtio_pcm_rust.rs	fail	error[E0425]: cannot find value `VIRTIO_SND_PCM_FMT_IEC958_SUBFRAME` in this scope
+sound/core/sound_kunit_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+sound/pci/ice1712/wtm_rust.rs	fail	error[E0425]: cannot find type `snd_ice1712` in this scope
+sound/soc/soc-generic-dmaengine-pcm_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+sound/soc/codecs/mt6660_rust.rs	fail	error[E0425]: cannot find type `snd_soc_dapm_widget` in this scope
+sound/soc/codecs/src4xxx_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+sound/soc/codecs/adau7118_rust.rs	fail	error: cannot find macro `dev_dbg` in this scope
+sound/soc/codecs/rt1019_rust.rs	fail	error[E0425]: cannot find type `c_int` in this scope
+sound/soc/sof/mediatek/mt8186/mt8186_rust.rs	fail	error[E0425]: cannot find type `snd_sof_dev` in crate `bindings`
+sound/soc/img/img-i2s-in_rust.rs	fail	error[E0425]: cannot find type `snd_dmaengine_dai_dma_data` in crate `bindings`
+sound/soc/samsung/pcm_rust.rs	fail	error[E0425]: cannot find type `snd_dmaengine_dai_dma_data` in crate `bindings`
+sound/soc/amd/acp3x-rt5682-max9836_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+sound/soc/amd/vangogh/acp5x-mach_rust.rs	fail	error[E0425]: cannot find type `snd_pcm_substream` in this scope
+sound/soc/meson/axg-tdm-interface_rust.rs	fail	error[E0408]: variable `SND_SOC_DAIFMT_BC_FP` is not bound in all patterns
+samples/qmi/qmi_sample_client_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+arch/arm/mach-footbridge/netwinder-hw_rust.rs	fail	error[E0425]: cannot find value `MACH_TYPE_NETWINDER` in crate `kernel::bindings`
+arch/arm/mach-omap2/powerdomains3xxx_data_rust.rs	fail	error[E0425]: cannot find type `powerdomain` in this scope
+arch/arm/xen/enlighten_rust.rs	fail	error: cannot find macro `pr_info` in this scope
+arch/arm/kernel/bios32_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `{`
+arch/riscv/kvm/gstage_rust.rs	fail	error[E0425]: cannot find type `c_ulong` in this scope
+arch/parisc/kernel/asm-offsets_rust.rs	fail	error: array indexing not supported in offset_of
+arch/parisc/kernel/irq_rust.rs	fail	error[E0425]: cannot find type `irq_stack_union` in module `super`
+arch/parisc/kernel/signal_rust.rs	fail	error: expected identifier, found keyword `fn`
+arch/xtensa/kernel/signal_rust.rs	fail	error: multiple unused formatting arguments
+arch/sparc/kernel/signal_32_rust.rs	fail	error: STATUS: BLOCKED: SPARC is not a supported Rust-for-Linux architecture; the SPARC asmlinkage ABI, pt_regs, signal-frame layouts, and signal helpers in arc
+arch/s390/kernel/nmi_rust.rs	fail	error[E0425]: cannot find type `lowcore` in crate `bindings`
+arch/s390/kernel/signal_rust.rs	fail	error[E0425]: cannot find value `vdso_offset_sigreturn` in this scope
+arch/x86/events/intel/bts_rust.rs	fail	error[E0425]: cannot find function `smp_processor_id` in crate `kernel`
+arch/x86/mm/mem_encrypt_amd_rust.rs	fail	error[E0425]: cannot find value `__PAGE_OFFSET` in this scope
+arch/x86/kernel/signal_64_rust.rs	fail	error[E0609]: no field `cs` on type `kernel::bindings::pt_regs`
+arch/x86/kernel/irq_rust.rs	fail	error[E0425]: cannot find type `pi_desc` in crate `bindings`
+arch/x86/kernel/cpu/microcode/amd_shas_rust.rs	ok	
+arch/x86/kernel/fpu/signal_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+arch/um/drivers/virt-pci_rust.rs	fail	error: unknown format trait `lx`
+arch/um/kernel/irq_rust.rs	fail	error: expected one of `!`, `.`, `::`, `;`, `?`, `{`, `}`, or an operator, found `'already`
+arch/um/kernel/initrd_rust.rs	fail	error[E0425]: cannot find value `initrd_start` in crate `bindings`
+arch/um/kernel/load_file_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::memblock_alloc_or_panic`, `kernel::bindings::memblock_free`, `kernel::bindings::printk`
+arch/um/kernel/skas/stub_exe_rust.rs	ok	
+arch/um/kernel/skas/mmu_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::__get_free_pages`, `kernel::bindings::IRQ_HANDLED`, `kernel::bindings::SIGCHLD_IRQ`, `kernel::bindings::STUB
+arch/um/kernel/skas/uaccess_rust.rs	fail	error[E0615]: attempted to take value of method `mm` on type `&CurrentTask`
+arch/um/kernel/skas/process_rust.rs	fail	error[E0425]: cannot find value `THREAD_SIZE` in crate `bindings`
+arch/m68k/sun3x/prom_rust.rs	fail	error[E0425]: cannot find type `linux_romvec` in crate `bindings`
+arch/m68k/sun3x/config_rust.rs	fail	error[E0425]: cannot find value `romvec` in crate `bindings`
+arch/m68k/sun3x/time_rust.rs	fail	error[E0425]: cannot find value `SUN3X_EEPROM` in crate `bindings`
+arch/m68k/sun3x/dvma_rust.rs	fail	error: unknown format trait `lx`
+arch/m68k/math-emu/fp_arith_rust.rs	fail	error[E0308]: mismatched types
+arch/m68k/lib/checksum_rust.rs	ok	
+arch/m68k/mm/kmap_rust.rs	fail	error[E0425]: cannot find value `PMD_SIZE` in crate `bindings`
+arch/m68k/mm/mcfmmu_rust.rs	fail	error[E0425]: cannot find function `memblock_alloc_or_panic` in crate `kernel::bindings`
+arch/m68k/mm/fault_rust.rs	fail	error[E0433]: cannot find `BUG` in `kernel`
+arch/m68k/mm/motorola_rust.rs	fail	error: unknown format trait `lx`
+arch/m68k/mvme16x/config_rust.rs	fail	error: expected one of `!`, `(`, `+`, `::`, `;`, `<`, or `=`, found `long`
+arch/m68k/mvme147/config_rust.rs	fail	error[E0425]: cannot find type `clocksource` in crate `bindings`
+arch/m68k/bvme6000/config_rust.rs	fail	error[E0428]: the name `bvme6000_read_clk` is defined multiple times
+arch/m68k/virt/ints_rust.rs	fail	error[E0425]: cannot find value `IRQ_USER` in crate `bindings`
+arch/m68k/amiga/amisound_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/m68k/amiga/chipram_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/m68k/amiga/cia_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/m68k/amiga/pcmcia_rust.rs	fail	error[E0308]: mismatched types
+arch/m68k/amiga/amiints_rust.rs	fail	error[E0425]: cannot find value `IRQ_USER` in crate `bindings`
+arch/m68k/coldfire/m525x_rust.rs	fail	error[E0425]: cannot find value `MCFINTC2_BASE` in crate `bindings`
+arch/m68k/coldfire/m528x_rust.rs	fail	error[E0425]: cannot find value `MCF_CLK` in crate `bindings`
+arch/m68k/coldfire/device_rust.rs	fail	error[E0658]: attributes on expressions are experimental
+arch/m68k/coldfire/m523x_rust.rs	fail	error[E0425]: cannot find value `MCF_CLK` in crate `bindings`
+arch/m68k/coldfire/nettel_rust.rs	fail	error[E0425]: cannot find value `MCFSIM_PADDR` in crate `bindings`
+arch/m68k/coldfire/m5407_rust.rs	fail	error[E0425]: cannot find type `clk_lookup` in crate `bindings`
+arch/m68k/coldfire/pit_rust.rs	fail	error[E0425]: cannot find value `MCF_CLK` in crate `kernel::bindings`
+arch/m68k/coldfire/intc_rust.rs	fail	error[E0425]: cannot find value `NR_IRQS` in crate `bindings`
+arch/m68k/coldfire/pci_rust.rs	fail	error[E0425]: cannot find value `PCICAR_BUSN` in crate `bindings`
+arch/m68k/coldfire/cache_rust.rs	ok	
+arch/m68k/coldfire/intc-simr_rust.rs	fail	error[E0425]: cannot find value `MCFINT_VECBASE` in crate `kernel::bindings`
+arch/m68k/coldfire/m5307_rust.rs	fail	error[E0425]: cannot find value `MCF_CLK` in crate `kernel::bindings`
+arch/m68k/coldfire/m5206_rust.rs	fail	error[E0425]: cannot find value `MCF_CLK` in crate `kernel::bindings`
+arch/m68k/coldfire/reset_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::local_irq_disable`, `kernel::bindings::mcf_write8`
+arch/m68k/coldfire/clk_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/m68k/coldfire/sltimers_rust.rs	fail	error[E0425]: cannot find value `MCFSLT_TIMER0` in crate `bindings`
+arch/m68k/coldfire/m5441x_rust.rs	fail	error[E0425]: cannot find value `MCFSDHC_CLK` in this scope
+arch/m68k/coldfire/m5272_rust.rs	fail	error[E0425]: cannot find value `MCF_CLK` in crate `kernel::bindings`
+arch/m68k/coldfire/firebee_rust.rs	fail	error[E0425]: cannot find type `mtd_partition` in crate `bindings`
+arch/m68k/coldfire/mcf8390_rust.rs	fail	error[E0425]: cannot find value `NE2000_ADDR` in crate `bindings`
+arch/m68k/coldfire/intc-5272_rust.rs	fail	error[E0425]: cannot find value `MCFINT_VECBASE` in crate `bindings`
+arch/m68k/coldfire/timers_rust.rs	fail	error[E0425]: cannot find value `MCFTIMER_BASE1` in crate `bindings`
+arch/m68k/coldfire/m5249_rust.rs	fail	error[E0425]: cannot find value `MCF_CLK` in crate `bindings`
+arch/m68k/coldfire/gpio_rust.rs	fail	error[E0425]: cannot find value `MCFGPIO_SCR_START` in crate `bindings`
+arch/m68k/coldfire/amcore_rust.rs	fail	error[E0425]: cannot find type `mtd_partition` in crate `bindings`
+arch/m68k/mac/oss_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/m68k/mac/baboon_rust.rs	fail	error[E0425]: cannot find value `macintosh_config` in crate `bindings`
+arch/m68k/mac/macboing_rust.rs	fail	error[E0425]: cannot find value `macintosh_config` in this scope
+arch/m68k/hp300/time_rust.rs	fail	error: explicit register arguments cannot have names
+arch/m68k/q40/config_rust.rs	fail	error[E0425]: cannot find value `q40_isa_io_base` in crate `bindings`
+arch/m68k/q40/q40ints_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/m68k/sun3/sun3dvma_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/m68k/sun3/mmu_emu_rust.rs	fail	error[E0133]: call to unsafe function `rust_helper_get_current` is unsafe and requires unsafe block
+arch/m68k/sun3/leds_rust.rs	fail	error[E0425]: cannot find value `FC_CONTROL` in crate `bindings`
+arch/m68k/sun3/sun3ints_rust.rs	fail	error[E0425]: cannot find value `VEC_USER` in crate `kernel::bindings`
+arch/m68k/sun3/idprom_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+arch/m68k/sun3/prom/init_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::linux_nodeops`, `kernel::bindings::linux_romvec`, `kernel::bindings::prom_major_version`
+arch/m68k/sun3/prom/misc_rust.rs	fail	error[E0425]: cannot find value `romvec` in crate `bindings`
+arch/m68k/atari/stram_rust.rs	fail	error[E0425]: cannot find value `PAGE_SIZE` in crate `kernel`
+arch/m68k/atari/debug_rust.rs	fail	error[E0428]: the name `acia` is defined multiple times
+arch/m68k/atari/time_rust.rs	fail	error[E0425]: cannot find type `clocksource` in crate `bindings`
+arch/m68k/atari/nvram_rust.rs	fail	error: cannot find macro `pr_err` in this scope
+arch/m68k/atari/ataints_rust.rs	fail	error[E0425]: cannot find type `MFP` in this scope
+arch/m68k/atari/atakeyb_rust.rs	fail	error[E0426]: use of undeclared label `'repeat`
+arch/m68k/68000/ucsimm_rust.rs	fail	error: argument never used
+arch/m68k/68000/m68328_rust.rs	fail	error[E0425]: cannot find function `local_irq_disable` in crate `kernel::bindings`
+arch/m68k/kernel/vectors_rust.rs	ok	
+arch/m68k/kernel/machine_kexec_rust.rs	fail	error: expected one of `!`, `(`, `+`, `::`, or `<`, found `long`
+arch/m68k/kernel/setup_mm_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/m68k/kernel/bootinfo_proc_rust.rs	fail	error: null characters in C string literals are not supported
+arch/m68k/kernel/ints_rust.rs	fail	error[E0425]: cannot find value `IRQ_AUTO_1` in crate `bindings`
+arch/m68k/kernel/setup_no_rust.rs	fail	error[E0425]: cannot find value `COMMAND_LINE_SIZE` in crate `bindings`
+arch/m68k/kernel/uboot_rust.rs	fail	error[E0425]: cannot find function `strscpy` in crate `bindings`
+arch/m68k/kernel/time_rust.rs	ok	
+arch/m68k/kernel/early_printk_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`
+arch/m68k/kernel/ptrace_rust.rs	fail	error[E0432]: unresolved import `crate::bindings`
+arch/m68k/kernel/sys_m68k_rust.rs	fail	error[E0425]: cannot find value `THREAD_SIZE` in this scope
+arch/m68k/emu/nfeth_rust.rs	fail	error[E0425]: cannot find type `net_device_ops` in crate `bindings`
+arch/m68k/emu/natfeat_rust.rs	fail	error[E0425]: cannot find function `strscpy` in crate `bindings`
+arch/m68k/emu/nfcon_rust.rs	fail	error[E0425]: cannot find function `rust_helper_virt_to_phys` in crate `bindings`
+arch/mips/pic32/pic32mzda/time_rust.rs	fail	error[E0425]: cannot find function `of_find_matching_node` in crate `bindings`
+arch/mips/pic32/pic32mzda/init_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::of_dev_auxdata`
+arch/mips/pic32/common/reset_rust.rs	fail	error[E0425]: cannot find value `PIC32_BASE_RESET` in crate `bindings`
+arch/mips/sgi-ip32/ip32-setup_rust.rs	fail	error[E0425]: cannot find value `CRIME_MASTER_FREQ` in crate `bindings`
+arch/mips/sgi-ip32/ip32-berr_rust.rs	fail	error[E0425]: cannot find value `MIPS_BE_FIXUP` in crate `bindings`
+arch/mips/sgi-ip32/ip32-platform_rust.rs	fail	error[E0425]: cannot find type `sgi_mace` in crate `kernel::bindings`
+arch/mips/sgi-ip32/crime_rust.rs	fail	error[E0425]: cannot find type `sgi_crime` in crate `bindings`
+arch/mips/sgi-ip32/ip32-irq_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/mips/jazz/reset_rust.rs	ok	
+arch/mips/jazz/irq_rust.rs	fail	error[E0433]: cannot find `panic` in `kernel`
+arch/mips/math-emu/sp_flong_rust.rs	fail	error[E0425]: cannot find type `ieee754sp` in crate `kernel::bindings`
+arch/mips/math-emu/dp_maddf_rust.rs	fail	error[E0308]: mismatched types
+arch/mips/math-emu/dp_2008class_rust.rs	fail	error[E0425]: cannot find type `ieee754dp` in crate `bindings`
+arch/mips/math-emu/dp_tint_rust.rs	fail	error[E0425]: cannot find type `ieee754dp` in crate `bindings`
+arch/mips/math-emu/dp_fint_rust.rs	fail	error[E0425]: cannot find type `ieee754dp` in crate `bindings`
+arch/mips/math-emu/dsemul_rust.rs	fail	error: unknown format trait `lx`
+arch/mips/math-emu/sp_simple_rust.rs	fail	error[E0425]: cannot find type `ieee754_csr` in crate `bindings`
+arch/mips/math-emu/me-debugfs_rust.rs	fail	error: macros that expand to items must be delimited with braces or followed by a semicolon
+arch/mips/math-emu/sp_fint_rust.rs	fail	error[E0425]: cannot find type `ieee754sp` in crate `bindings`
+arch/mips/lib/r3k_dump_tlb_rust.rs	fail	error[E0425]: cannot find type `cpuinfo_mips` in crate `bindings`
+arch/mips/lib/delay_rust.rs	fail	error[E0425]: cannot find function `rust_helper_smp_processor_id` in crate `bindings`
+arch/mips/lib/iomap_copy_rust.rs	fail	error[E0425]: cannot find function `__raw_readq` in crate `kernel::bindings`
+arch/mips/lib/dump_tlb_rust.rs	fail	error[E0425]: cannot find type `cpuinfo_mips` in crate `bindings`
+arch/mips/mm/pgtable_rust.rs	fail	error[E0425]: cannot find value `PGD_TABLE_ORDER` in crate `kernel::bindings`
+arch/mips/mm/pgtable-32_rust.rs	fail	error[E0425]: cannot find value `USER_PTRS_PER_PGD` in crate `bindings`
+arch/mips/mm/maccess_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_ulong`, `kernel::bindings::c_void`
+arch/mips/mm/fault_rust.rs	fail	error[E0433]: cannot find `bug` in `kernel`
+arch/mips/mm/pgtable-64_rust.rs	fail	error[E0425]: cannot find value `invalid_pte_table` in crate `bindings`
+arch/mips/mm/dma-noncoherent_rust.rs	fail	error[E0408]: variable `DMA_BIDIRECTIONAL` is not bound in all patterns
+arch/mips/mm/extable_rust.rs	fail	error[E0425]: cannot find function `exception_epc` in crate `bindings`
+arch/mips/mm/init_rust.rs	fail	error[E0425]: cannot find value `PAGE_MASK` in this scope
+arch/mips/mm/sc-debugfs_rust.rs	fail	error[E0425]: cannot find type `ssize_t` in crate `bindings`
+arch/mips/mm/tlb-r3k_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::cpuinfo_mips`
+arch/mips/mm/c-octeon_rust.rs	fail	error[E0433]: cannot find `BUG` in `kernel`
+arch/mips/mm/sc-ip22_rust.rs	fail	error[E0425]: cannot find function `ip22_eeprom_read` in crate `bindings`
+arch/mips/mm/uasm-micromips_rust.rs	fail	error[E0433]: cannot find `panic` in `kernel`
+arch/mips/mm/ioremap_rust.rs	fail	error[E0425]: cannot find value `PG_reserved` in crate `bindings`
+arch/mips/mm/uasm-mips_rust.rs	fail	error: expected one of `:`, `;`, `<`, `=`, or `where`, found `MFLO`
+arch/mips/mm/hugetlbpage_rust.rs	fail	error[E0425]: cannot find function `pgd_offset` in crate `bindings`
+arch/mips/econet/init_rust.rs	ok	
+arch/mips/ath79/prom_rust.rs	fail	error[E0425]: cannot find function `fw_init_cmdline` in crate `kernel::bindings`
+arch/mips/generic/init_rust.rs	fail	error[E0425]: cannot find value `cpu_data` in crate `kernel::bindings`
+arch/mips/generic/board-ranchu_rust.rs	fail	error[E0425]: cannot find function `of_find_compatible_node` in crate `kernel::bindings`
+arch/mips/generic/board-realtek_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+arch/mips/generic/board-ingenic_rust.rs	fail	error[E0425]: cannot find value `MACH_INGENIC_X2100` in crate `bindings`
+arch/mips/vdso/genvdso_rust.rs	fail	error[E0433]: cannot find module or crate `std` in this scope
+arch/mips/loongson2ef/lemote-2f/ec_kb3310b_rust.rs	fail	error[E0425]: cannot find function `outb` in crate `bindings`
+arch/mips/loongson2ef/lemote-2f/clock_rust.rs	fail	error[E0425]: cannot find value `LOONGSON_CHIPCFG` in crate `bindings`
+arch/mips/loongson2ef/lemote-2f/pm_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/mips/loongson2ef/lemote-2f/machtype_rust.rs	fail	error[E0425]: cannot find value `arcs_cmdline` in crate `kernel::bindings`
+arch/mips/loongson2ef/fuloong-2e/irq_rust.rs	fail	error[E0425]: cannot find function `i8259_irq` in crate `bindings`
+arch/mips/loongson2ef/common/platform_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::current_cpu_data`, `kernel::bindings::PRID_REV_LOONGSON2F`, `kernel::bindings::PRID_REV_MASK`
+arch/mips/loongson2ef/common/env_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/mips/loongson2ef/common/init_rust.rs	fail	error[E0425]: cannot find value `CAC_BASE` in crate `bindings`
+arch/mips/loongson2ef/common/bonito-irq_rust.rs	fail	error[E0425]: cannot find value `LOONGSON_IRQ_BASE` in crate `bindings`
+arch/mips/loongson2ef/common/irq_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::ST0_BEV`, `kernel::bindings::ST0_IM`
+arch/mips/loongson2ef/common/cs5536/cs5536_mfgpt_rust.rs	fail	error[E0425]: cannot find type `clocksource` in crate `bindings`
+arch/mips/loongson2ef/common/cs5536/cs5536_isa_rust.rs	fail	error[E0615]: attempted to take value of method `mmio_always_on` on type `kernel::bindings::pci_dev`
+arch/mips/dec/platform_rust.rs	fail	error[E0425]: cannot find type `cmos_rtc_board_info` in this scope
+arch/mips/dec/time_rust.rs	fail	error: null characters in C string literals are not supported
+arch/mips/dec/reset_rust.rs	fail	error[E0308]: mismatched types
+arch/mips/dec/kn02-irq_rust.rs	fail	error[E0425]: cannot find function `iob` in crate `bindings`
+arch/mips/dec/tc_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::tc_bus`, `kernel::bindings::tc_dev`, `kernel::bindings::DEC_IRQ_TC0`, `kernel::bindings::DEC_IRQ_TC1`, `kern
+arch/mips/dec/prom/memory_rust.rs	fail	error[E0425]: cannot find function `memblock_add` in crate `kernel::bindings`
+arch/mips/dec/prom/console_rust.rs	fail	error[E0425]: cannot find function, tuple struct or tuple variant `BUG` in module `kernel::bug`
+arch/mips/dec/prom/cmdline_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::arcs_cmdline`, `kernel::bindings::prom_is_rex`
+arch/mips/rb532/devices_rust.rs	fail	error: expected one of `(`, `)`, `,`, `.`, `::`, `?`, or an operator, found `!`
+arch/mips/rb532/prom_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::MACH_MIKROTIK_RB532`, `kernel::bindings::MACH_MIKROTIK_RB532A`
+arch/mips/rb532/setup_rust.rs	fail	error[E0425]: cannot find value `_machine_restart` in crate `bindings`
+arch/mips/rb532/time_rust.rs	fail	error[E0425]: cannot find value `IDT_CLOCK_MULT` in crate `kernel::bindings`
+arch/mips/rb532/serial_rust.rs	fail	error[E0425]: cannot find type `uart_port` in crate `bindings`
+arch/mips/rb532/irq_rust.rs	fail	error[E0425]: cannot find value `NR_IRQS` in crate `bindings`
+arch/mips/loongson64/dma_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::swiotlb_init`, `kernel::bindings::SWIOTLB_VERBOSE`
+arch/mips/loongson64/env_rust.rs	fail	error[E0080]: evaluation panicked: aborted execution: attempted to zero-initialize type `loongson_system_configuration`, which is invalid
+arch/mips/loongson64/boardinfo_rust.rs	fail	error[E0425]: cannot find function `strscpy_pad` in crate `bindings`
+arch/mips/loongson64/cop2-ex_rust.rs	fail	error: expected one of `.`, `;`, `?`, `else`, or an operator, found `}`
+arch/mips/loongson64/vbios_quirk_rust.rs	fail	error[E0425]: cannot find function `virt_to_phys` in crate `bindings`
+arch/mips/loongson64/reset_rust.rs	fail	error[E0425]: cannot find type `sys_off_data` in crate `bindings`
+arch/mips/loongson64/numa_rust.rs	fail	error[E0425]: cannot find value `PAGE_OFFSET` in crate `bindings`
+arch/mips/loongson64/pm_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::pm_set_resume_via_firmware`, `kernel::bindings::pm_set_suspend_via_firmware`, `kernel::bindings::PM_SUSPEND_
+arch/mips/loongson64/hpet_rust.rs	fail	error: argument never used
+arch/mips/txx9/generic/pci_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/mips/txx9/generic/smsc_fdc37m81x_rust.rs	fail	error[E0425]: cannot find function `outb` in crate `kernel::bindings`
+arch/mips/txx9/generic/setup_tx4927_rust.rs	fail	error[E0609]: no field `cp0_cause` on type `kernel::bindings::pt_regs`
+arch/mips/txx9/generic/setup_tx4938_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `{`
+arch/mips/txx9/rbtx4927/prom_rust.rs	fail	error[E0425]: cannot find function `memblock_add` in crate `bindings`
+arch/mips/txx9/rbtx4927/setup_rust.rs	fail	error[E0425]: cannot find type `gpio_lookup_layout` in this scope
+arch/mips/bmips/dma_rust.rs	fail	error[E0425]: cannot find value `bmips_cbr_addr` in crate `bindings`
+arch/mips/bmips/irq_rust.rs	fail	error[E0425]: cannot find value `CP0_LEGACY_COMPARE_IRQ` in crate `bindings`
+arch/mips/sni/setup_rust.rs	fail	error[E0425]: cannot find function `printk` in crate `kernel::bindings`
+arch/mips/sni/reset_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::inb_p`, `kernel::bindings::outb_p`
+arch/mips/sni/eisa_rust.rs	fail	error[E0425]: cannot find type `eisa_root_device` in crate `bindings`
+arch/mips/sni/irq_rust.rs	fail	error[E0425]: cannot find function `i8259_irq` in crate `bindings`
+arch/mips/sni/rm200_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::plat_serial8250_port`
+arch/mips/sibyte/bcm1480/irq_rust.rs	fail	error: expected expression, found keyword `else`
+arch/mips/sibyte/swarm/setup_rust.rs	fail	error: invalid SiByte board configuration
+arch/mips/sibyte/common/bus_watcher_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+arch/mips/sibyte/common/dma_rust.rs	fail	error[E0425]: cannot find function `swiotlb_init` in crate `bindings`
+arch/mips/sibyte/common/cfe_rust.rs	fail	error[E0425]: cannot find function `memblock_add` in crate `bindings`
+arch/mips/sibyte/common/cfe_console_rust.rs	fail	error[E0425]: cannot find value `CON_PRINTBUFFER` in crate `bindings`
+arch/mips/sibyte/common/sb_tbprof_rust.rs	fail	error[E0425]: cannot find value `M_SCD_TRACE_CFG_FREEZE_FULL` in this scope
+arch/mips/sibyte/sb1250/smp_rust.rs	fail	error[E0425]: cannot find value `A_IMR_CPU0_BASE` in this scope
+arch/mips/sibyte/sb1250/irq_rust.rs	fail	error[E0425]: cannot find function `irq_set_chip_and_handler` in crate `kernel::bindings`
+arch/mips/boot/compressed/uart-16550_rust.rs	fail	error[E0425]: cannot find value `UART_LSR` in crate `kernel::bindings`
+arch/mips/cobalt/led_rust.rs	fail	error[E0425]: cannot find value `cobalt_board_id` in crate `bindings`
+arch/mips/cobalt/rtc_rust.rs	fail	error[E0425]: cannot find value `RTC_IRQ` in crate `bindings`
+arch/mips/cobalt/mtd_rust.rs	fail	error[E0425]: cannot find type `mtd_partition` in crate `bindings`
+arch/mips/cobalt/pci_rust.rs	fail	error[E0425]: cannot find value `GT_DEF_PCI0_MEM0_BASE` in crate `bindings`
+arch/mips/cobalt/reset_rust.rs	fail	error[E0425]: cannot find value `LED_FULL` in crate `bindings`
+arch/mips/cobalt/serial_rust.rs	fail	error[E0425]: cannot find type `plat_serial8250_port` in crate `bindings`
+arch/mips/cobalt/irq_rust.rs	fail	error: argument never used
+arch/mips/bcm47xx/prom_rust.rs	fail	error[E0425]: cannot find value `current_cpu_data` in crate `bindings`
+arch/mips/bcm47xx/time_rust.rs	fail	error[E0425]: cannot find function `bcm47xx_board_get` in crate `bindings`
+arch/mips/bcm47xx/workarounds_rust.rs	fail	error[E0425]: cannot find function `gpio_request_one` in crate `bindings`
+arch/mips/bcm47xx/serial_rust.rs	fail	error[E0425]: cannot find type `plat_serial8250_port` in crate `bindings`
+arch/mips/cavium-octeon/cpu_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+arch/mips/cavium-octeon/flash_setup_rust.rs	fail	error[E0425]: cannot find type `map_info` in crate `bindings`
+arch/mips/cavium-octeon/octeon-crypto_rust.rs	fail	error[E0425]: cannot find type `octeon_cop2_state` in crate `bindings`
+arch/mips/cavium-octeon/csrc-octeon_rust.rs	fail	error: argument never used
+arch/mips/cavium-octeon/smp_rust.rs	fail	error[E0425]: cannot find type `plat_smp_ops` in this scope
+arch/mips/cavium-octeon/dma-octeon_rust.rs	fail	error[E0425]: cannot find value `memblock` in crate `kernel::bindings`
+arch/mips/cavium-octeon/executive/cvmx-helper-xaui_rust.rs	fail	error[E0422]: cannot find struct, variant or union type `cvmx_gmxx_hg2_control` in this scope
+arch/mips/cavium-octeon/executive/cvmx-helper-board_rust.rs	ok	
+arch/mips/cavium-octeon/executive/octeon-model_rust.rs	fail	error[E0425]: cannot find value `CVMX_MIO_FUS_RCMD` in crate `bindings`
+arch/mips/cavium-octeon/executive/cvmx-helper-rgmii_rust.rs	fail	error[E0433]: cannot find `bindings` in the crate root
+arch/mips/cavium-octeon/executive/cvmx-cmd-queue_rust.rs	fail	error[E0425]: cannot find value `CONFIG_CAVIUM_RESERVE32` in crate `kernel::bindings`
+arch/mips/cavium-octeon/executive/cvmx-interrupt-decodes_rust.rs	ok	
+arch/mips/cavium-octeon/executive/cvmx-helper-util_rust.rs	fail	error: null characters in C string literals are not supported
+arch/mips/n64/init_rust.rs	fail	error[E0425]: cannot find function `platform_device_register_simple` in crate `bindings`
+arch/mips/alchemy/board-mtx1_rust.rs	fail	error[E0425]: cannot find type `c_ulong` in this scope
+arch/mips/alchemy/board-xxs1500_rust.rs	fail	error[E0425]: cannot find value `AU1000_UART0_PHYS_ADDR` in crate `bindings`
+arch/mips/alchemy/board-gpr_rust.rs	fail	error[E0425]: cannot find value `AU1000_UART0_PHYS_ADDR` in this scope
+arch/mips/alchemy/devboards/platform_rust.rs	fail	error[E0425]: cannot find value `ALCHEMY_CPU_AU1300` in crate `kernel::bindings`
+arch/mips/alchemy/devboards/db1000_rust.rs	fail	error: cannot find macro `pr_info` in this scope
+arch/mips/alchemy/devboards/pm_rust.rs	fail	error[E0425]: cannot find value `BCSR_WHOAMI` in crate `bindings`
+arch/mips/alchemy/common/platform_rust.rs	fail	error[E0425]: cannot find value `ALCHEMY_CPU_AU1300` in crate `b`
+arch/mips/alchemy/common/vss_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::ALCHEMY_CPU_AU1300`, `kernel::bindings::AU1300_VSS_PHYS_ADDR`
+arch/mips/alchemy/common/time_rust.rs	fail	error[E0425]: cannot find value `SYS_CNTRL_E0` in crate `bindings`
+arch/mips/kvm/loongson_ipi_rust.rs	fail	error[E0425]: cannot find type `kvm_io_device` in crate `bindings`
+arch/mips/kvm/tlb_rust.rs	fail	error: unknown format trait `lx`
+arch/mips/kvm/interrupt_rust.rs	fail	error[E0425]: cannot find value `MIPS_EXC_MAX` in crate `bindings`
+arch/mips/kvm/hypcall_rust.rs	fail	error[E0425]: cannot find type `mips_instruction` in crate `bindings`
+arch/mips/kvm/stats_rust.rs	fail	error[E0425]: cannot find value `N_MIPS_COPROC_REGS` in crate `bindings`
+arch/mips/pci/pci-rt3883_rust.rs	fail	error[E0277]: `*const u8` cannot be shared between threads safely
+arch/mips/pci/pci-bcm63xx_rust.rs	fail	error: null characters in C string literals are not supported
+arch/mips/pci/pci-alchemy_rust.rs	fail	error: null characters in C string literals are not supported
+arch/mips/pci/fixup-rbtx4927_rust.rs	fail	error[E0425]: cannot find value `txx9_pci_option` in crate `bindings`
+arch/mips/pci/pci-ar71xx_rust.rs	fail	error: cannot find macro `static_assert` in this scope
+arch/mips/pci/pci-mt7620_rust.rs	fail	error: null characters in C string literals are not supported
+arch/mips/pci/pci-ip32_rust.rs	fail	error[E0425]: cannot find value `MACE_PCI_BRIDGE_IRQ` in crate `kernel::bindings`
+arch/mips/pci/fixup-ath79_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::of_irq_parse_and_map_pci`
+arch/mips/pci/pci-rc32434_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/mips/pci/pci-ar2315_rust.rs	fail	error[E0609]: no field `handler_data` on type `kernel::bindings::irq_data`
+arch/mips/pci/pci-tx4938_rust.rs	fail	error[E0425]: cannot find value `TX4938_CCFG_PCI66` in crate `kernel::bindings`
+arch/mips/pci/ops-sni_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::inb`, `kernel::bindings::inl`, `kernel::bindings::inw`, `kernel::bindings::outb`, `kernel::bindings::outl`, 
+arch/mips/pci/ops-bcm63xx_rust.rs	fail	error[E0063]: missing fields `add_bus`, `map_bus` and `remove_bus` in initializer of `pci_ops`
+arch/mips/pci/msi-octeon_rust.rs	fail	error: null characters in C string literals are not supported
+arch/mips/pci/pci-ar724x_rust.rs	fail	error[E0609]: no field `handler_data` on type `kernel::bindings::irq_data`
+arch/mips/pci/fixup-cobalt_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/mips/pci/fixup-ip32_rust.rs	fail	error[E0425]: cannot find value `MACEPCI_SCSI0_IRQ` in crate `bindings`
+arch/mips/pci/pci-legacy_rust.rs	fail	error[E0425]: cannot find type `of_pci_range_parser` in crate `bindings`
+arch/mips/ath25/devices_rust.rs	fail	error[E0425]: cannot find type `uart_port` in crate `kernel::bindings`
+arch/mips/ath25/ar2315_rust.rs	fail	error[E0425]: cannot find type `ath25_soc_type` in this scope
+arch/mips/ath25/early_printk_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::__raw_readl`, `kernel::bindings::__raw_writel`, `kernel::bindings::is_ar2315`, `kernel::bindings::KSEG1ADDR`
+arch/mips/ath25/ar5312_rust.rs	fail	error[E0433]: cannot find `panic` in `kernel`
+arch/mips/mti-malta/malta-platform_rust.rs	fail	error[E0425]: cannot find type `plat_serial8250_port` in crate `bindings`
+arch/mips/mti-malta/malta-int_rust.rs	fail	error[E0425]: cannot find value `GT64120_BASE` in crate `bindings`
+arch/mips/mti-malta/malta-setup_rust.rs	fail	error[E0425]: cannot find value `MIPS_REVISION_SCON_BONITO` in crate `kernel::bindings`
+arch/mips/mti-malta/malta-init_rust.rs	fail	error[E0425]: cannot find value `MIPS_REVISION_REG` in crate `b`
+arch/mips/mti-malta/malta-memory_rust.rs	fail	error[E0425]: cannot find function `__pa_symbol` in crate `bindings`
+arch/mips/mti-malta/malta-dtshim_rust.rs	fail	error[E0530]: let bindings cannot shadow statics
+arch/mips/bcm63xx/cpu_rust.rs	fail	error[E0425]: cannot find function `__raw_readl` in crate `kernel::bindings`
+arch/mips/bcm63xx/dev-enet_rust.rs	fail	error[E0425]: cannot find value `ENETDMAC_CHANCFG_REG` in this scope
+arch/mips/bcm63xx/dev-uart_rust.rs	fail	error[E0422]: cannot find struct, variant or union type `__arch_spinlock_t` in crate `bindings`
+arch/mips/bcm63xx/dev-flash_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::mtd_partition`, `kernel::bindings::physmap_flash_data`
+arch/mips/bcm63xx/early_printk_rust.rs	fail	error[E0425]: cannot find function `bcm_uart0_readl` in crate `bindings`
+arch/mips/bcm63xx/reset_rust.rs	fail	error[E0425]: cannot find value `SOFTRESET_3368_SPI_MASK` in crate `bindings`
+arch/mips/bcm63xx/clk_rust.rs	fail	error[E0061]: this function takes 3 arguments but 1 argument was supplied
+arch/mips/bcm63xx/dev-spi_rust.rs	fail	error[E0425]: cannot find type `bcm63xx_regset` in crate `bindings`
+arch/mips/bcm63xx/dev-rng_rust.rs	fail	error[E0425]: cannot find value `RSET_RNG` in crate `kernel::bindings`
+arch/mips/bcm63xx/irq_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::irq_set_chip_and_handler`
+arch/mips/bcm63xx/dev-pcmcia_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/mips/bcm63xx/dev-wdt_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::bcm7038_wdt_platform_data`
+arch/mips/bcm63xx/gpio_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/mips/kernel/asm-offsets_rust.rs	fail	error: array indexing not supported in offset_of
+arch/mips/kernel/jump_label_rust.rs	fail	error[E0425]: cannot find value `JUMP_LABEL_JMP` in crate `bindings`
+arch/mips/kernel/irq-msc01_rust.rs	fail	error[E0425]: cannot find value `cpu_data` in crate `bindings`
+arch/mips/kernel/vdso_rust.rs	fail	error[E0433]: cannot find `bug` in `kernel`
+arch/mips/kernel/prom_rust.rs	fail	error[E0425]: cannot find function `strscpy` in crate `bindings`
+arch/mips/kernel/relocate_rust.rs	fail	error: invalid asm template string: expected `}`, found `[`
+arch/mips/kernel/cevt-bcm1480_rust.rs	fail	error[E0425]: cannot find value `K_BCM1480_INT_MAP_I0` in crate `bindings`
+arch/mips/kernel/perf_event_rust.rs	fail	error[E0425]: cannot find value `THREAD_SIZE` in crate `bindings`
+arch/mips/kernel/r4k-bugs64_rust.rs	fail	error: multiple unused asm arguments
+arch/mips/kernel/ptrace32_rust.rs	fail	error[E0432]: unresolved import `core::mem::write_bytes`
+arch/mips/kernel/cevt-sb1250_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::CLOCK_EVT_FEAT_ONESHOT`, `kernel::bindings::CLOCK_EVT_FEAT_PERIODIC`, `kernel::bindings::IRQ_HANDLED`
+arch/mips/kernel/csrc-sb1250_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::clocksource`
+arch/mips/kernel/module_rust.rs	fail	error: null characters in C string literals are not supported
+arch/mips/kernel/crash_dump_rust.rs	fail	error[E0425]: cannot find function `kmap_local_pfn` in crate `bindings`
+arch/mips/kernel/cevt-r4k_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/mips/kernel/signal_o32_rust.rs	fail	error[E0425]: cannot find type `sigcontext32` in this scope
+arch/mips/kernel/csrc-r4k_rust.rs	fail	error[E0425]: cannot find type `clocksource` in crate `bindings`
+arch/mips/kernel/spram_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `{`
+arch/mips/kernel/early_printk_8250_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::UART_LSR`, `kernel::bindings::UART_LSR_TEMT`, `kernel::bindings::UART_LSR_THRE`, `kernel::bindings::UART_TX`
+arch/mips/kernel/uprobes_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/mips/kernel/cevt-txx9_rust.rs	fail	error[E0425]: cannot find type `clocksource` in crate `bindings`
+arch/mips/kernel/time_rust.rs	fail	error[E0425]: cannot find type `cpuinfo_mips` in crate `bindings`
+arch/mips/kernel/elf_rust.rs	fail	error[E0425]: cannot find type `cpuinfo_mips` in crate `b`
+arch/mips/kernel/reset_rust.rs	fail	error[E0425]: cannot find value `cpu_data` in crate `bindings`
+arch/mips/kernel/topology_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::cpu_present`, `kernel::bindings::printk`
+arch/mips/kernel/kprobes_rust.rs	fail	error: argument never used
+arch/mips/kernel/kgdb_rust.rs	fail	error[E0433]: cannot find `smp` in `kernel`
+arch/mips/kernel/pm_rust.rs	fail	error[E0425]: cannot find type `mips_static_suspend_state` in crate `bindings`
+arch/mips/kernel/smp-up_rust.rs	fail	error[E0425]: cannot find type `plat_smp_ops` in crate `bindings`
+arch/mips/kernel/ftrace_rust.rs	fail	error: missing parameters for function definition
+arch/mips/kernel/sync-r4k_rust.rs	fail	error[E0433]: cannot find `smp` in `kernel`
+arch/mips/kernel/rtlx_rust.rs	fail	error: `<` is interpreted as a start of generic arguments for `c_uint`, not a comparison
+arch/mips/kernel/proc_rust.rs	fail	error[E0425]: cannot find type `cpuinfo_mips` in this scope
+arch/mips/kernel/fpu-probe_rust.rs	fail	error[E0425]: cannot find type `cpuinfo_mips` in crate `kb`
+arch/mips/kernel/segment_rust.rs	fail	error[E0425]: cannot find function `seq_puts` in crate `bindings`
+arch/mips/kernel/gpio_txx9_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock_init` in crate `bindings`
+arch/mips/kernel/cevt-ds1287_rust.rs	fail	error[E0425]: cannot find function `rust_helper_outb_p` in crate `bindings`
+arch/mips/kernel/sysrq_rust.rs	fail	error[E0425]: cannot find function `smp_processor_id` in crate `bindings`
+arch/mips/kernel/csrc-bcm1480_rust.rs	fail	error[E0425]: cannot find type `clocksource` in crate `bindings`
+arch/mips/kernel/watch_rust.rs	fail	error[E0425]: cannot find type `cpuinfo_mips` in crate `bindings`
+arch/mips/kernel/irq_rust.rs	fail	error[E0425]: cannot find value `__GFP_RECLAIM` in crate `bindings`
+arch/mips/kernel/vpe-mt_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+arch/mips/kernel/mips-cm_rust.rs	fail	error[E0433]: cannot find `BUG_ON` in `kernel`
+arch/mips/sgi-ip27/ip27-nmi_rust.rs	fail	error[E0425]: cannot find value `N_ONLINE` in crate `bindings`
+arch/mips/sgi-ip27/ip27-memory_rust.rs	fail	error[E0425]: cannot find value `PAGE_OFFSET` in crate `kernel::bindings`
+arch/mips/sgi-ip27/ip27-irq_rust.rs	ok	
+arch/mips/sgi-ip27/ip27-smp_rust.rs	fail	error[E0425]: cannot find value `PI_INT_MASK0_A` in crate `kernel::bindings`
+arch/mips/sgi-ip27/ip27-reset_rust.rs	fail	error[E0425]: cannot find value `N_ONLINE` in crate `bindings`
+arch/mips/sgi-ip27/ip27-klconfig_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::klinfo_t`, `kernel::bindings::lboard_t`
+arch/mips/ralink/timer_rust.rs	fail	error[E0308]: mismatched types
+arch/mips/ralink/ill_acc_rust.rs	fail	error[E0308]: mismatched types
+arch/mips/ralink/bootrom_rust.rs	fail	error[E0425]: cannot find function `debugfs_create_file` in crate `bindings`
+arch/mips/ralink/reset_rust.rs	fail	error[E0425]: cannot find function `mdelay` in crate `kernel::bindings`
+arch/mips/ralink/rt305x_rust.rs	fail	error[E0425]: cannot find type `ralink_soc_info` in crate `bindings`
+arch/mips/sgi-ip30/ip30-irq_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/mips/sgi-ip30/ip30-timer_rust.rs	fail	error[E0425]: cannot find type `clocksource` in crate `bindings`
+arch/mips/sgi-ip30/ip30-smp_rust.rs	fail	error: expected identifier, found keyword `type`
+arch/mips/sgi-ip30/ip30-xtalk_rust.rs	fail	error[E0425]: cannot find value `IO_BASE` in crate `bindings`
+arch/mips/sgi-ip30/ip30-power_rust.rs	fail	error[E0425]: cannot find type `heart_regs` in crate `kernel::bindings`
+arch/mips/fw/cfe/cfe_api_rust.rs	fail	error[E0599]: no method named `as_va_list` found for struct `VaList<'a>` in the current scope
+arch/mips/fw/arc/identify_rust.rs	fail	error[E0425]: cannot find type `pcomponent` in crate `bindings`
+arch/mips/fw/arc/arc_con_rust.rs	fail	error[E0425]: cannot find value `CON_PRINTBUFFER` in crate `bindings`
+arch/mips/fw/arc/promlib_rust.rs	fail	error[E0425]: cannot find function `bc_disable` in crate `bindings`
+arch/mips/lantiq/prom_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+arch/mips/lantiq/irq_rust.rs	fail	error: null characters in C string literals are not supported
+arch/mips/lantiq/falcon/sysctrl_rust.rs	fail	error[E0425]: cannot find type `clk_lookup` in crate `bindings`
+arch/mips/lantiq/xway/prom_rust.rs	fail	error[E0425]: cannot find value `SOC_ID_DANUBE1` in crate `kernel::bindings`
+arch/mips/lantiq/xway/gptu_rust.rs	fail	error[E0425]: cannot find value `irqreturn_IRQ_HANDLED` in crate `bindings`
+arch/mips/lantiq/xway/dcdc_rust.rs	fail	error[E0425]: cannot find function `platform_driver_register` in crate `bindings`
+arch/mips/sgi-ip22/ip22-gio_rust.rs	fail	error[E0425]: cannot find value `sgimc` in crate `bindings`
+arch/mips/sgi-ip22/ip22-hpc_rust.rs	fail	error[E0425]: cannot find type `sgint_regs` in crate `bindings`
+arch/mips/sgi-ip22/ip22-reset_rust.rs	fail	error[E0308]: mismatched types
+arch/mips/sgi-ip22/ip22-nvram_rust.rs	fail	error[E0425]: cannot find type `hpc3_regs` in crate `bindings`
+arch/mips/sgi-ip22/ip22-int_rust.rs	fail	error[E0425]: cannot find value `SGI_MAP_0_IRQ` in this scope
+arch/mips/sgi-ip22/ip28-berr_rust.rs	fail	error[E0425]: cannot find value `sgimc` in this scope
+arch/mips/sgi-ip22/ip22-setup_rust.rs	fail	error[E0425]: cannot find value `board_be_init` in crate `bindings`
+arch/csky/lib/delay_rust.rs	fail	error[E0133]: use of mutable static is unsafe and requires unsafe block
+arch/csky/mm/tcm_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::gen_pool`, `kernel::bindings::PAGE_KERNEL`
+arch/csky/mm/syscache_rust.rs	fail	error[E0531]: cannot find unit struct, unit variant or constant `BCACHE` in crate `bindings`
+arch/csky/mm/cachev2_rust.rs	fail	error[E0433]: cannot find `spinlock` in `sync`
+arch/csky/mm/tlb_rust.rs	fail	error[E0425]: cannot find value `ASID_MASK` in crate `kernel::bindings`
+arch/csky/mm/context_rust.rs	fail	error[E0425]: cannot find type `asid_info` in crate `bindings`
+arch/csky/mm/highmem_rust.rs	fail	error[E0425]: cannot find function `flush_tlb_one` in crate `bindings`
+arch/csky/mm/dma-mapping_rust.rs	fail	error[E0425]: cannot find function `phys_to_page` in crate `bindings`
+arch/csky/abiv1/mmap_rust.rs	fail	error[E0425]: cannot find value `PAGE_MASK` in crate `bindings`
+arch/csky/abiv1/cacheflush_rust.rs	fail	error[E0425]: cannot find value `PG_arch_1` in crate `bindings`
+arch/csky/abiv2/fpu_rust.rs	fail	error: invalid reference to argument at index 0
+arch/csky/abiv2/cacheflush_rust.rs	fail	error[E0425]: cannot find value `PG_dcache_clean` in crate `bindings`
+arch/csky/kernel/jump_label_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::flush_icache_range`, `kernel::bindings::jump_entry_code`, `kernel::bindings::jump_entry_target`
+arch/csky/kernel/vdso_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/csky/kernel/setup_rust.rs	fail	error[E0425]: cannot find value `ZONE_NORMAL` in crate `kernel::bindings`
+arch/csky/kernel/perf_regs_rust.rs	fail	error[E0432]: unresolved import `kernel::warn`
+arch/csky/kernel/stacktrace_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::stack_trace`
+arch/csky/kernel/smp_rust.rs	fail	error[E0425]: cannot find value `THREAD_SIZE` in crate `kernel::bindings`
+arch/csky/kernel/traps_rust.rs	fail	error[E0425]: cannot find value `PAGE_OFFSET` in crate `bindings`
+arch/csky/kernel/power_rust.rs	fail	error[E0425]: cannot find function `local_irq_disable` in module `kernel::irq`
+arch/csky/kernel/perf_callchain_rust.rs	fail	error[E0425]: cannot find value `THREAD_SIZE` in crate `bindings`
+arch/csky/kernel/ftrace_rust.rs	ok	
+arch/csky/kernel/cpu-probe_rust.rs	fail	error[E0425]: cannot find function `rust_helper_mfcr` in crate `bindings`
+arch/csky/kernel/ptrace_rust.rs	fail	error[E0425]: cannot find type `user_fp` in this scope
+arch/csky/kernel/irq_rust.rs	fail	error[E0425]: cannot find function `irqchip_init` in crate `kernel::bindings`
+arch/csky/kernel/signal_rust.rs	fail	error: expected identifier, found keyword `fn`
+arch/csky/kernel/process_rust.rs	fail	error: argument never used
+arch/csky/kernel/probes/decode-insn_rust.rs	fail	error[E0425]: cannot find type `probe_opcode_t` in crate `bindings`
+arch/csky/kernel/probes/uprobes_rust.rs	fail	error[E0425]: cannot find type `probe_opcode_t` in crate `bindings`
+arch/csky/kernel/probes/kprobes_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/csky/kernel/probes/ftrace_rust.rs	fail	error[E0425]: cannot find function `this_cpu_ptr` in crate `bindings`
+arch/csky/kernel/probes/simulate-insn_rust.rs	fail	error[E0609]: no field `pc` on type `kernel::bindings::pt_regs`
+arch/arm64/lib/delay_rust.rs	fail	error[E0433]: cannot find `preempt` in `kernel`
+arch/arm64/lib/error-inject_rust.rs	fail	error[E0433]: cannot find `nokprobe_symbol` in `kernel`
+arch/arm64/mm/copypage_rust.rs	fail	error[E0425]: cannot find function `folio_test_hugetlb` in crate `bindings`
+arch/arm64/mm/ptdump_debugfs_rust.rs	fail	error[E0425]: cannot find function `debugfs_create_file` in crate `bindings`
+arch/arm64/mm/kasan_init_rust.rs	ok	
+arch/arm64/mm/context_rust.rs	fail	error[E0609]: no field `context` on type `kernel::bindings::mm_struct`
+arch/arm64/mm/ptdump_rust.rs	fail	error[E0425]: cannot find value `PTE_VALID` in crate `bindings`
+arch/arm64/mm/mteswap_rust.rs	fail	error[E0425]: cannot find function `page_address` in crate `bindings`
+arch/arm64/mm/gcs_rust.rs	fail	error[E0425]: cannot find value `PAGE_SHIFT` in this scope
+arch/arm64/mm/dma-mapping_rust.rs	fail	error[E0425]: cannot find value `dma_data_direction_DMA_TO_DEVICE` in crate `bindings`
+arch/arm64/mm/fixmap_rust.rs	fail	error[E0425]: cannot find value `PGDIR_SHIFT` in crate `kernel::bindings`
+arch/arm64/mm/trans_pgd_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_int`, `kernel::bindings::c_void`
+arch/arm64/mm/pgd_rust.rs	fail	error: cannot find attribute `__init` in this scope
+arch/arm64/mm/flush_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::PG_dcache_clean`
+arch/arm64/mm/hugetlbpage_rust.rs	fail	error[E0308]: mismatched types
+arch/arm64/mm/pageattr_rust.rs	fail	error[E0432]: unresolved import `bindings`
+arch/arm64/crypto/aes-neonbs-glue_rust.rs	fail	error: expected identifier, found `<`
+arch/arm64/crypto/sm4-ce-cipher-glue_rust.rs	fail	error[E0425]: cannot find value `ARM64_HAS_SM4` in crate `kernel::bindings`
+arch/arm64/crypto/sm4-ce-gcm-glue_rust.rs	fail	error[E0425]: cannot find type `sm4_ctx` in crate `bindings`
+arch/arm64/crypto/sm4-ce-ccm-glue_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::aead_alg`, `kernel::bindings::aead_request`, `kernel::bindings::crypto_aead`, `kernel::bindings::crypto_regi
+arch/arm64/crypto/ghash-ce-glue_rust.rs	fail	error[E0425]: cannot find type `aes_enckey` in crate `bindings`
+arch/arm64/hyperv/mshyperv_rust.rs	fail	error[E0425]: cannot find type `hv_hypervisor_version_info` in crate `bindings`
+arch/arm64/kvm/fpsimd_rust.rs	fail	error[E0433]: cannot find `BUG` in `kernel`
+arch/arm64/kvm/inject_fault_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/arm64/kvm/hyp_trace_rust.rs	fail	error: malformed loop label
+arch/arm64/kvm/pmu_rust.rs	fail	error[E0425]: cannot find type `kvm_cpu_context` in crate `bindings`
+arch/arm64/kvm/vgic-sys-reg-v3_rust.rs	fail	error[E0425]: cannot find type `sys_reg_desc` in crate `bindings`
+arch/arm64/kvm/ptdump_rust.rs	fail	error[E0425]: cannot find value `KVM_PGTABLE_LAST_LEVEL` in this scope
+arch/arm64/kvm/trng_rust.rs	fail	error[E0425]: cannot find function `get_random_long` in crate `bindings`
+arch/arm64/kvm/psci_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/arm64/kvm/va_layout_rust.rs	fail	error[E0425]: cannot find value `AARCH64_INSN_LOGIC_AND` in this scope
+arch/arm64/kvm/vmid_rust.rs	fail	error[E0425]: cannot find function `smp_processor_id` in crate `kernel::bindings`
+arch/arm64/kvm/hyp/vgic-v5-sr_rust.rs	fail	error[E0425]: cannot find value `ICH_VCTLR_EL2_V3` in crate `kernel::bindings`
+arch/arm64/kvm/hyp/exception_rust.rs	fail	error: Hypervisor code only!
+arch/arm64/kvm/hyp/vhe/sysreg-sr_rust.rs	fail	error[E0428]: the name `read_sysreg_s` is defined multiple times
+arch/arm64/kvm/hyp/vhe/tlb_rust.rs	fail	error[E0425]: cannot find value `HCR_RW` in this scope
+arch/arm64/kvm/hyp/nvhe/list_debug_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::LIST_POISON1`, `kernel::bindings::LIST_POISON2`
+arch/arm64/kvm/hyp/nvhe/psci-relay_rust.rs	fail	error[E0425]: cannot find type `kvm_cpu_context` in crate `bindings`
+arch/arm64/kvm/hyp/nvhe/sysreg-sr_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::kvm_cpu_context`
+arch/arm64/kvm/hyp/nvhe/early_alloc_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::kvm_pgtable_mm_ops`
+arch/arm64/kvm/hyp/nvhe/switch_rust.rs	fail	error: couldn't find file `/home/ubuntu/kernel2/arch/arm64/kvm/hyp/nvhe/../../../../rust/exports.rs`
+arch/arm64/kvm/hyp/nvhe/setup_rust.rs	fail	error[E0596]: cannot borrow immutable static item `__hyp_text_start` as mutable
+arch/arm64/kvm/hyp/nvhe/gen-hyprel_rust.rs	fail	error[E0433]: cannot find module or crate `std` in this scope
+arch/arm64/kvm/hyp/nvhe/tlb_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::kvm_cpu_context`, `kernel::bindings::kvm_host_data`, `kernel::bindings::kvm_s2_mmu`, `kernel::bindings::ARM6
+arch/arm64/kvm/hyp/nvhe/clock_rust.rs	fail	error[E0425]: cannot find function `__arch_counter_get_cntvct` in crate `kernel::bindings`
+arch/arm64/kvm/hyp/nvhe/timer-sr_rust.rs	fail	error[E0425]: cannot find function `has_hvhe` in crate `bindings`
+arch/arm64/kvm/hyp/nvhe/trace_rust.rs	fail	error[E0425]: cannot find type `hyp_spinlock_t` in this scope
+arch/arm64/kvm/hyp/nvhe/mm_rust.rs	fail	error: expected identifier, found keyword `if`
+arch/arm64/kvm/vgic/vgic-v3-nested_rust.rs	fail	error[E0530]: let bindings cannot shadow statics
+arch/arm64/kvm/vgic/vgic-v5_rust.rs	fail	error[E0425]: cannot find type `vgic_irq` in crate `bindings`
+arch/arm64/kvm/vgic/vgic-debug_rust.rs	fail	error[E0425]: cannot find type `vgic_irq` in this scope
+arch/arm64/kvm/vgic/vgic-v4_rust.rs	fail	error[E0425]: cannot find type `its_vm` in this scope
+arch/arm64/kernel/asm-offsets_rust.rs	fail	error: no rules expected `TSK_TI_CPU`
+arch/arm64/kernel/jump_label_rust.rs	fail	error[E0425]: cannot find function `aarch64_insn_gen_branch_imm` in crate `bindings`
+arch/arm64/kernel/elfcore_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::core_vma_metadata`, `kernel::bindings::elf_phdr`, `kernel::bindings::Elf_Half`
+arch/arm64/kernel/vdso_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/arm64/kernel/machine_kexec_rust.rs	fail	error[E0425]: cannot find type `kimage` in crate `bindings`
+arch/arm64/kernel/kexec_image_rust.rs	fail	error[E0425]: cannot find type `kexec_buf` in crate `bindings`
+arch/arm64/kernel/smp_spin_table_rust.rs	fail	error[E0425]: cannot find value `cpu_data` in crate `kernel::bindings`
+arch/arm64/kernel/hibernate_rust.rs	fail	error: `<` is interpreted as a start of generic arguments for `usize`, not a comparison
+arch/arm64/kernel/setup_rust.rs	fail	error[E0573]: cannot find type `efi` in this scope
+arch/arm64/kernel/module_rust.rs	fail	error[E0605]: non-primitive cast: `[u8; 56]` as `*const i8`
+arch/arm64/kernel/crash_dump_rust.rs	fail	error[E0425]: cannot find function `copy_to_iter` in crate `bindings`
+arch/arm64/kernel/cpu_ops_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::acpi_get_enable_method`, `kernel::bindings::of_get_cpu_node`, `kernel::bindings::of_get_property`, `kernel::
+arch/arm64/kernel/efi_rust.rs	fail	error[E0433]: cannot find `BUG` in `kernel`
+arch/arm64/kernel/syscall_rust.rs	fail	error[E0425]: cannot find value `_TIF_SYSCALL_WORK` in crate `bindings`
+arch/arm64/kernel/module-plts_rust.rs	fail	error: expected expression, found `as`
+arch/arm64/kernel/suspend_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/arm64/kernel/sys32_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::PAGE_MASK`
+arch/arm64/kernel/time_rust.rs	fail	error: expected identifier, found keyword `unsafe`
+arch/arm64/kernel/cacheinfo_rust.rs	fail	error[E0425]: cannot find value `CACHE_TYPE_NOCACHE` in crate `bindings`
+arch/arm64/kernel/topology_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/arm64/kernel/watchdog_hld_rust.rs	fail	error[E0425]: cannot find function `arm_pmu_irq_is_nmi` in crate `bindings`
+arch/arm64/kernel/paravirt_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/arm64/kernel/kgdb_rust.rs	fail	error[E0425]: cannot find function `rust_helper_raw_smp_processor_id` in crate `bindings`
+arch/arm64/kernel/perf_callchain_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::perf_callchain_store`, `kernel::bindings::perf_guest_state`
+arch/arm64/kernel/ftrace_rust.rs	fail	error[E0425]: cannot find type `ftrace_func_t` in crate `bindings`
+arch/arm64/kernel/sdei_rust.rs	fail	error[E0425]: cannot find type `c_ulong` in this scope
+arch/arm64/kernel/debug-monitors_rust.rs	fail	error[E0425]: cannot find function `cpuid_feature_extract_unsigned_field` in crate `bindings`
+arch/arm64/kernel/sys_rust.rs	fail	error[E0425]: cannot find function `cpus_have_const_cap` in crate `kernel::bindings`
+arch/arm64/kernel/psci_rust.rs	fail	error[E0425]: cannot find function `rust_helper_msecs_to_jiffies` in crate `kernel::bindings`
+arch/arm64/kernel/machine_kexec_file_rust.rs	fail	error[E0425]: cannot find type `kexec_file_ops` in crate `bindings`
+arch/arm64/kernel/alternative_rust.rs	fail	error[E0425]: cannot find value `ARM64_NCAPS` in crate `kernel::bindings`
+arch/arm64/kernel/probes/kprobes_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/arm64/kernel/probes/simulate-insn_rust.rs	fail	error[E0425]: cannot find value `aarch32_opcode_cond_checks` in crate `bindings`
+arch/arm64/kernel/pi/map_kernel_rust.rs	fail	error[E0425]: cannot find value `PAGE_OFFSET` in crate `kernel::bindings`
+arch/arm64/kernel/pi/idreg-override_rust.rs	fail	error[E0425]: cannot find type `arm64_ftr_override` in crate `bindings`
+arch/arm64/kernel/pi/kaslr_early_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::KIMAGE_VADDR`, `kernel::bindings::VMALLOC_END`
+arch/arm64/kernel/pi/patch-scs_rust.rs	ok	
+arch/hexagon/mm/vm_fault_rust.rs	fail	error[E0425]: cannot find function `rust_helper_in_interrupt` in crate `bindings`
+arch/hexagon/kernel/vdso_rust.rs	fail	error[E0425]: cannot find value `PAGE_SIZE` in crate `kernel`
+arch/hexagon/kernel/dma_rust.rs	fail	error[E0425]: cannot find function `phys_to_virt` in crate `bindings`
+arch/hexagon/kernel/setup_rust.rs	ok	
+arch/hexagon/kernel/stacktrace_rust.rs	fail	error[E0425]: cannot find type `stack_trace` in crate `bindings`
+arch/hexagon/kernel/time_rust.rs	fail	error[E0425]: cannot find type `clocksource` in crate `bindings`
+arch/hexagon/kernel/smp_rust.rs	fail	error[E0425]: cannot find value `THREAD_SIZE` in crate `bindings`
+arch/hexagon/kernel/syscalltab_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::ksys_fadvise64_64`, `kernel::bindings::sys_mmap_pgoff`, `kernel::bindings::sys_ni_syscall`, `kernel::binding
+arch/hexagon/kernel/reset_rust.rs	fail	error[E0425]: cannot find function `smp_send_stop` in crate `kernel::bindings`
+arch/hexagon/kernel/traps_rust.rs	fail	error: null characters in C string literals are not supported
+arch/hexagon/kernel/kgdb_rust.rs	fail	error[E0425]: cannot find function `rust_helper_task_stack_page` in crate `bindings`
+arch/hexagon/kernel/ptrace_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::membuf`, `kernel::bindings::user_regset`, `kernel::bindings::user_regset_view`
+arch/hexagon/kernel/process_rust.rs	fail	error[E0425]: cannot find value `_TIF_WORK_MASK` in crate `bindings`
+kernel/dma_rust.rs	fail	error[E0425]: cannot find function `proc_create_single` in crate `kernel::bindings`
+kernel/regset_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::membuf`, `kernel::bindings::user_regset`, `kernel::bindings::user_regset_view`
+kernel/kallsyms_selftest_rust.rs	fail	error: unknown format trait `lx`
+kernel/sys_ni_rust.rs	fail	error: unexpected closing delimiter: `]`
+kernel/fail_function_rust.rs	fail	error[E0425]: cannot find type `fault_attr` in this scope
+kernel/audit_watch_rust.rs	fail	error[E0425]: cannot find type `fsnotify_mark` in crate `b`
+kernel/cfi_rust.rs	fail	error: multiple unused formatting arguments
+kernel/watchdog_perf_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+kernel/nscommon_rust.rs	fail	error[E0425]: cannot find value `PROC_DYNAMIC_FIRST` in crate `bindings`
+kernel/notifier_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+kernel/iomem_rust.rs	fail	error[E0425]: cannot find function `pfn_valid` in crate `bindings`
+kernel/audit_fsnotify_rust.rs	fail	error[E0425]: cannot find type `fsnotify_mark` in crate `bindings`
+kernel/crash_core_test_rust.rs	fail	error: null characters in C string literals are not supported
+kernel/elfcorehdr_rust.rs	fail	error[E0433]: cannot find `early_param` in `init`
+kernel/cpu_pm_rust.rs	fail	error[E0425]: cannot find type `syscore_ops` in crate `bindings`
+kernel/kexec_rust.rs	fail	error[E0425]: cannot find type `kimage` in this scope
+kernel/exec_domain_rust.rs	fail	error[E0425]: cannot find function `seq_puts` in crate `bindings`
+kernel/stacktrace_rust.rs	fail	error[E0432]: unresolved import `crate::prelude`
+kernel/crash_dump_dm_crypt_rust.rs	fail	error[E0432]: unresolved import `crate::bindings`
+kernel/extable_rust.rs	fail	error[E0425]: cannot find function `rust_helper_mutex_init` in crate `kernel::bindings`
+kernel/kheaders_rust.rs	fail	error[E0433]: cannot find `module_license` in `kernel`
+kernel/latencytop_rust.rs	fail	error[E0425]: cannot find type `proc_ops` in crate `bindings`
+kernel/utsname_rust.rs	fail	error[E0425]: cannot find type `new_utsname` in crate `bindings`
+kernel/async_rust.rs	fail	error[E0425]: cannot find type `worker` in crate `bindings`
+kernel/backtracetest_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+kernel/sysctl-test_rust.rs	fail	error: null characters in C string literals are not supported
+kernel/utsname_sysctl_rust.rs	fail	error[E0425]: cannot find value `uts_sem` in crate `bindings`
+kernel/configs_rust.rs	ok	
+kernel/ucount_rust.rs	fail	error[E0425]: cannot find type `rcu_head` in crate `bindings`
+kernel/nsproxy_rust.rs	fail	error[E0425]: cannot find function `might_sleep` in this scope
+kernel/freezer_rust.rs	fail	error[E0308]: mismatched types
+kernel/delayacct_rust.rs	fail	error[E0425]: cannot find value `SLAB_PANIC` in this scope
+kernel/user-return-notifier_rust.rs	fail	error: non-statement macro in statement position: ::core::arch::global_asm
+kernel/module_signature_rust.rs	fail	error[E0425]: cannot find type `module_signature` in crate `bindings`
+kernel/static_call_inline_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+kernel/kstack_erase_rust.rs	fail	error[E0425]: cannot find value `KSTACK_ERASE_POISON` in crate `bindings`
+kernel/kexec_elf_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::elf_phdr`, `kernel::bindings::elf_shdr`, `kernel::bindings::elfhdr`, `kernel::bindings::kexec_add_buffer`, `
+kernel/up_rust.rs	fail	error[E0425]: cannot find function `rust_helper_preempt_disable` in crate `bindings`
+kernel/pid_namespace_rust.rs	fail	error[E0425]: cannot find function `kmem_cache_create` in crate `bindings`
+kernel/vmcore_info_rust.rs	fail	error[E0425]: cannot find type `Elf_Word` in this scope
+kernel/resource_kunit_rust.rs	fail	error: null characters in C string literals are not supported
+kernel/ksyms_common_rust.rs	fail	error[E0425]: cannot find value `CAP_OPT_NOAUDIT` in crate `bindings`
+kernel/bpf/const_fold_rust.rs	fail	error[E0615]: attempted to take value of method `dst_reg` on type `kernel::bindings::bpf_insn`
+kernel/bpf/bpf_lsm_rust.rs	fail	error[E0425]: cannot find value `RET_INTEGER` in this scope
+kernel/bpf/map_iter_rust.rs	fail	error[E0425]: cannot find value `PTR_TO_BTF_ID_OR_NULL` in crate `bindings`
+kernel/bpf/crypto_rust.rs	fail	error: expected identifier, found keyword `type`
+kernel/bpf/sysfs_btf_rust.rs	fail	error[E0425]: cannot find function `__pa_symbol` in crate `bindings`
+kernel/bpf/kmem_cache_iter_rust.rs	fail	error[E0425]: cannot find function `seq_puts` in crate `bindings`
+kernel/bpf/check_btf_rust.rs	fail	error[E0425]: cannot find type `bpf_subprog_info` in crate `bindings`
+kernel/bpf/range_tree_rust.rs	fail	error[E0425]: cannot find value `__GFP_ACCOUNT` in crate `kernel::bindings`
+kernel/bpf/dispatcher_rust.rs	fail	error[E0425]: cannot find function `static_call_update` in crate `bindings`
+kernel/bpf/bloom_filter_rust.rs	fail	error[E0425]: cannot find value `MAX_ORDER` in crate `bindings`
+kernel/bpf/mprog_rust.rs	fail	error: missing parameters for function definition
+kernel/bpf/bpf_inode_storage_rust.rs	fail	error[E0425]: cannot find type `bpf_local_storage_cache` in crate `bindings`
+kernel/bpf/tcx_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::bpf_mprog_entry`
+kernel/bpf/disasm_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+kernel/bpf/link_iter_rust.rs	fail	error[E0425]: cannot find value `bpf_arg_type_PTR_TO_BTF_ID_OR_NULL` in crate `bindings`
+kernel/bpf/token_rust.rs	fail	error[E0425]: cannot find value `__MAX_BPF_CMD` in crate `bindings`
+kernel/bpf/tnum_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::tnum`
+kernel/bpf/net_namespace_rust.rs	fail	error[E0425]: cannot find value `BPF_FLOW_DISSECTOR` in crate `bindings`
+kernel/bpf/map_in_map_rust.rs	fail	error[E0425]: cannot find value `GFP_USER` in crate `bindings`
+kernel/bpf/cgroup_iter_rust.rs	fail	error[E0428]: the name `__cgroup_iter_seq_show` is defined multiple times
+kernel/bpf/stream_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+kernel/bpf/reuseport_array_rust.rs	fail	error[E0530]: let bindings cannot shadow statics
+kernel/events/callchain_rust.rs	fail	error[E0425]: cannot find type `rcu_head` in crate `bindings`
+kernel/events/hw_breakpoint_test_rust.rs	fail	error[E0425]: cannot find value `PERF_TYPE_BREAKPOINT` in crate `bindings`
+kernel/printk/sysctl_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_void`
+kernel/printk/printk_safe_rust.rs	fail	error[E0425]: cannot find function `__this_cpu_inc` in crate `bindings`
+kernel/printk/printk_ringbuffer_kunit_test_rust.rs	fail	error: missing `fn` or `struct` for function or struct definition
+kernel/printk/braille_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+kernel/rcu/tiny_rust.rs	fail	error[E0425]: cannot find function `arch_local_irq_save` in crate `kernel::bindings`
+kernel/rcu/sync_rust.rs	fail	error[E0428]: the name `rcu_sync_func` is defined multiple times
+kernel/rcu/srcutiny_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+kernel/cgroup/namespace_rust.rs	fail	error[E0425]: cannot find value `UCOUNT_CGROUP_NAMESPACES` in crate `bindings`
+kernel/cgroup/legacy_freezer_rust.rs	fail	error[E0425]: cannot find value `freezer_cgrp_id` in this scope
+kernel/cgroup/pids_rust.rs	fail	error[E0425]: cannot find value `PID_MAX_LIMIT` in this scope
+kernel/cgroup/debug_rust.rs	fail	error[E0425]: cannot find value `CGROUP_SUBSYS_COUNT` in crate `bindings`
+kernel/cgroup/misc_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+kernel/gcov/gcc_4_7_rust.rs	fail	error[E0583]: file not found for module `gcov_internal`
+kernel/gcov/base_rust.rs	fail	error[E0425]: cannot find function `cond_resched` in crate `bindings`
+kernel/gcov/clang_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+kernel/livepatch/shadow_rust.rs	fail	error: cannot find macro `c` in this scope
+kernel/livepatch/patch_rust.rs	fail	error[E0425]: cannot find function `ftrace_test_recursion_trylock` in crate `bindings`
+kernel/livepatch/state_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::klp_patch`, `kernel::bindings::klp_state`
+kernel/sched/idle_rust.rs	fail	error[E0428]: the name `update_curr_idle` is defined multiple times
+kernel/sched/cpufreq_rust.rs	fail	error[E0425]: cannot find function `rust_helper_smp_processor_id` in crate `kernel::bindings`
+kernel/sched/loadavg_rust.rs	fail	error[E0530]: let bindings cannot shadow statics
+kernel/sched/completion_rust.rs	fail	error[E0425]: cannot find function `current` in module `kernel::task`
+kernel/sched/swait_rust.rs	fail	error[E0425]: cannot find function `try_to_wake_up` in crate `bindings`
+kernel/sched/cpuacct_rust.rs	fail	error[E0425]: cannot find value `cpuacct_cgrp_id` in this scope
+kernel/sched/clock_rust.rs	fail	error[E0425]: cannot find value `TICK_DEP_BIT_CLOCK_UNSTABLE` in crate `bindings`
+kernel/sched/wait_bit_rust.rs	fail	error[E0133]: call to unsafe function `core::ptr::const_ptr::<impl *const T>::offset` is unsafe and requires unsafe block
+kernel/sched/wait_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock_init` in crate `kernel::bindings`
+kernel/sched/isolation_rust.rs	fail	error: null characters in C string literals are not supported
+kernel/sched/pelt_rust.rs	fail	error[E0530]: let bindings cannot shadow statics
+kernel/sched/cpupri_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+kernel/sched/ext/arena_rust.rs	fail	error[E0425]: cannot find type `gen_pool` in crate `bindings`
+kernel/time/clocksource-wdtest_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+kernel/time/namespace_vdso_rust.rs	fail	error[E0425]: cannot find type `vdso_clock` in crate `bindings`
+kernel/time/timecounter_rust.rs	fail	error[E0425]: cannot find type `timecounter` in crate `bindings`
+kernel/time/itimer_rust.rs	fail	error[E0609]: no field `rlock` on type `kernel::bindings::spinlock`
+kernel/time/namespace_rust.rs	fail	error: unexpected end of macro invocation
+kernel/time/sched_clock_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+kernel/time/timekeeping_debug_rust.rs	fail	error[E0425]: cannot find type `percpu` in crate `bindings`
+kernel/time/tick-oneshot_rust.rs	fail	error[E0425]: cannot find function `rust_helper_this_cpu_ptr` in crate `bindings`
+kernel/time/tick-legacy_rust.rs	fail	error[E0425]: cannot find function `rust_helper_user_mode` in crate `kernel::bindings`
+kernel/time/tick-broadcast-hrtimer_rust.rs	fail	error[E0425]: cannot find value `hrtimer_restart_HRTIMER_NORESTART` in crate `bindings`
+kernel/time/sleep_timeout_rust.rs	fail	error[E0425]: cannot find function `msecs_to_jiffies` in this scope
+kernel/time/test_udelay_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+kernel/time/timer_list_rust.rs	fail	error: expected one of `!`, `)`, `,`, `.`, `::`, `?`, `{`, or an operator, found `stringify`
+kernel/time/jiffies_rust.rs	fail	error[E0425]: cannot find type `clocksource` in this scope
+kernel/liveupdate/kho_block_rust.rs	fail	error[E0425]: cannot find function `rust_helper_virt_to_phys` in crate `bindings`
+kernel/liveupdate/luo_core_rust.rs	fail	error: multiple unused formatting arguments
+kernel/futex/syscalls_rust.rs	fail	error[E0432]: unresolved import `crate::futex`
+kernel/unwind/deferred_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+kernel/trace/pid_list_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+kernel/trace/trace_seq_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+kernel/trace/trace_kdb_rust.rs	fail	error[E0425]: cannot find value `__GFP_HIGH` in crate `bindings`
+kernel/trace/trace_export_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::trace_reg`
+kernel/trace/trace_events_inject_rust.rs	fail	error[E0425]: cannot find type `trace_event_file` in crate `bindings`
+kernel/trace/ring_buffer_benchmark_rust.rs	fail	error: cannot find macro `module_param_uint` in this scope
+kernel/trace/trace_branch_rust.rs	fail	error: null characters in C string literals are not supported
+kernel/trace/trace_event_perf_rust.rs	fail	error: expected identifier, found keyword `type`
+kernel/trace/simple_ring_buffer_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+kernel/trace/trace_dynevent_rust.rs	fail	error: expected expression, found keyword `mut`
+kernel/trace/trace_clock_rust.rs	fail	error[E0425]: cannot find function `preempt_disable_notrace` in crate `bindings`
+kernel/trace/trace_recursion_record_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::size_t`, `kernel::bindings::ssize_t`, `kernel::bindings::trace_seq`
+kernel/trace/trace_mmiotrace_rust.rs	fail	error[E0425]: cannot find type `trace_array` in crate `kernel::bindings`
+kernel/trace/trace_nop_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::trace_array`, `kernel::bindings::tracer`, `kernel::bindings::tracer_flags`, `kernel::bindings::tracer_opt`
+kernel/trace/undefsyms_base_rust.rs	fail	error[E0425]: cannot find function `cmpxchg` in crate `bindings`
+kernel/trace/kprobe_event_gen_test_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+kernel/trace/synth_event_gen_test_rust.rs	fail	error[E0425]: cannot find type `trace_event_file` in crate `bindings`
+kernel/trace/rethook_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::rcu_head`
+kernel/trace/rv/rv_monitors_test_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+kernel/trace/rv/reactor_printk_rust.rs	fail	error[E0433]: cannot find `module_author` in `kernel`
+kernel/trace/rv/reactor_panic_rust.rs	fail	error[E0425]: cannot find type `rv_reactor` in crate `bindings`
+kernel/trace/rv/rv_reactors_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+kernel/trace/rv/monitors/deadline/deadline_rust.rs	fail	error[E0432]: unresolved import `kernel::this_module`
+kernel/trace/rv/monitors/nomiss/nomiss_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+kernel/trace/rv/monitors/sleep/sleep_kunit_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+kernel/trace/rv/monitors/sleep/sleep_rust.rs	fail	error[E0425]: cannot find value `LCB_F_RT` in crate `bindings`
+kernel/trace/rv/monitors/sched/sched_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::rv_monitor`
+kernel/trace/rv/monitors/opid/opid_rust.rs	fail	error[E0425]: cannot find function `rust_helper_irqs_disabled` in crate `bindings`
+kernel/trace/rv/monitors/wwnr/wwnr_rust.rs	ok	
+kernel/trace/rv/monitors/sco/sco_kunit_rust.rs	ok	
+kernel/trace/rv/monitors/snroc/snroc_rust.rs	fail	error[E0433]: cannot find `module_license` in `kernel`
+kernel/trace/rv/monitors/sssw/sssw_kunit_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+kernel/trace/rv/monitors/sts/sts_kunit_rust.rs	fail	error[E0425]: cannot find type `rv_monitor` in crate `bindings`
+kernel/trace/rv/monitors/wakeup/wakeup_rust.rs	fail	error[E0425]: cannot find type `rv_monitor` in crate `bindings`
+kernel/trace/rv/monitors/rtapp/rtapp_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+kernel/power/console_rust.rs	fail	error[E0425]: cannot find value `MAX_NR_CONSOLES` in crate `kernel::bindings`
+kernel/power/user_rust.rs	fail	error[E0425]: cannot find function `rust_helper_copy_to_user` in crate `bindings`
+kernel/power/em_netlink_rust.rs	fail	error[E0425]: cannot find value `DEV_ENERGYMODEL_A_PERF_DOMAIN_PERF_DOMAIN_ID` in crate `bindings`
+kernel/power/poweroff_rust.rs	fail	error[E0425]: cannot find type `sysrq_key_op` in crate `bindings`
+kernel/power/autosleep_rust.rs	fail	error[E0425]: cannot find function `queue_work` in crate `bindings`
+kernel/power/process_rust.rs	fail	error[E0433]: cannot find `bug` in `kernel`
+kernel/dma/coherent_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `bindings::dma_addr_t`, not a shift
+kernel/dma/dummy_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::dma_map_ops`
+kernel/dma/remap_rust.rs	fail	error[E0425]: cannot find value `VM_DMA_COHERENT` in crate `bindings`
+kernel/dma/pool_rust.rs	fail	error[E0425]: cannot find type `gen_pool` in this scope
+kernel/irq/debugfs_rust.rs	fail	error[E0425]: cannot find value `_IRQ_NOPROBE` in crate `kernel::bindings`
+kernel/irq/ipi_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+kernel/irq/ipi-mux_rust.rs	fail	error[E0433]: cannot find `smp` in `kernel`
+kernel/irq/kexec_rust.rs	fail	error[E0425]: cannot find value `nr_irqs` in crate `bindings`
+kernel/irq/autoprobe_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+kernel/irq/irq_sim_rust.rs	fail	error[E0425]: cannot find function `__kmalloc` in crate `bindings`
+kernel/irq/spurious_rust.rs	fail	error: expected `;`, found `IRQ_POLL_ACTIVE`
+kernel/irq/matrix_rust.rs	fail	error[E0433]: cannot find `smp` in `kernel`
+kernel/irq/refcount_interrupt_test_rust.rs	fail	error[E0425]: cannot find function `rust_helper_irqs_disabled` in crate `bindings`
+kernel/irq/devres_rust.rs	fail	error[E0425]: cannot find type `c_ulong` in this scope
+kernel/irq/handle_rust.rs	fail	error[E0425]: cannot find value `_IRQ_NOTHREAD` in this scope
+kernel/module/strict_rwx_rust.rs	fail	error[E0425]: cannot find type `Elf_Ehdr` in crate `kernel::bindings`
+kernel/module/kallsyms_rust.rs	fail	error[E0425]: cannot find type `Elf_Shdr` in this scope
+kernel/module/version_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::Elf_Shdr`
+kernel/module/tracking_rust.rs	fail	error: null characters in C string literals are not supported
+kernel/module/kdb_rust.rs	fail	error[E0425]: cannot find value `KDB_ARGCOUNT` in crate `bindings`
+kernel/module/signing_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+kernel/module/livepatch_rust.rs	fail	error[E0425]: cannot find type `mod_klp_info` in crate `bindings`
+kernel/module/sysfs_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+kernel/module/debug_kmemleak_rust.rs	fail	error[E0425]: cannot find type `load_info` in crate `bindings`
+kernel/module/decompress_rust.rs	fail	error: Unexpected configuration for CONFIG_MODULE_DECOMPRESS
+kernel/entry/common_rust.rs	fail	error[E0425]: cannot find value `EXIT_TO_USER_MODE_WORK` in crate `kernel::bindings`
+kernel/entry/virt_rust.rs	fail	error[E0425]: cannot find value `_TIF_SIGPENDING` in crate `bindings`
+kernel/debug/kdb/kdb_support_rust.rs	fail	error[E0425]: cannot find type `kdb_symtab_t` in crate `bindings`
+kernel/debug/kdb/kdb_bp_rust.rs	fail	error[E0425]: cannot find type `kgdb_arch` in crate `bindings`
+kernel/kcsan/debugfs_rust.rs	fail	error[E0425]: cannot find function `rust_helper_get_cycles` in crate `kernel::bindings`
+kernel/kcsan/selftest_rust.rs	fail	error[E0433]: cannot find `panic` in `kernel`
+kernel/locking/semaphore_rust.rs	fail	error[E0425]: cannot find type `wake_q_head` in crate `bindings`
+kernel/locking/spinlock_rust.rs	ok	
+kernel/locking/percpu-rwsem_rust.rs	fail	error[E0433]: cannot find `preempt` in `kernel`
+kernel/locking/spinlock_rt_rust.rs	fail	error[E0425]: cannot find type `wake_q_head` in this scope
+kernel/locking/mutex-debug_rust.rs	fail	error[E0425]: cannot find function `atomic_long_read` in crate `bindings`
+kernel/locking/qrwlock_rust.rs	fail	error[E0425]: cannot find function `rust_helper_arch_spin_lock` in crate `bindings`
+kernel/locking/qspinlock_rust.rs	ok	
+kernel/locking/lock_events_rust.rs	fail	error[E0425]: cannot find type `ssize_t` in crate `bindings`
+kernel/locking/rwbase_rt_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::wake_q_head`
+security/lsm_notifier_rust.rs	fail	error[E0425]: cannot find function `rust_helper_init_rwsem` in crate `kernel::bindings`
+security/commoncap_test_rust.rs	ok	
+security/lsm_audit_rust.rs	fail	error[E0432]: unresolved import `crate::bindings`
+security/inode_rust.rs	fail	error[E0433]: cannot find module or crate `bindings` in this scope
+security/min_addr_rust.rs	fail	error[E0425]: cannot find function `register_sysctl_init` in crate `bindings`
+security/yama/yama_lsm_rust.rs	fail	error: expected `{`, found keyword `fn`
+security/bpf/hooks_rust.rs	fail	error[E0425]: cannot find type `security_hook_list` in crate `bindings`
+security/keys/gc_rust.rs	fail	error[E0425]: cannot find type `watch_list` in this scope
+security/keys/big_key_rust.rs	fail	error[E0425]: cannot find function `rust_helper_key_is_positive` in crate `bindings`
+security/keys/proc_rust.rs	fail	error[E0609]: no field `serial_node` on type `kernel::bindings::key`
+security/keys/keyctl_pkey_rust.rs	fail	error[E0425]: cannot find function `clear_user` in crate `bindings`
+security/keys/dh_rust.rs	fail	error[E0425]: cannot find type `crypto_shash` in crate `bindings`
+security/keys/request_key_auth_rust.rs	fail	error[E0425]: cannot find type `rcu_head` in this scope
+security/keys/trusted-keys/trusted_caam_rust.rs	fail	error[E0425]: cannot find value `MAX_KEY_SIZE` in crate `bindings`
+security/keys/trusted-keys/trusted_pkwm_rust.rs	fail	error[E0425]: cannot find type `trusted_key_options` in crate `bindings`
+security/keys/trusted-keys/trusted_core_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::key_preparsed_payload`, `kernel::bindings::rcu_head`
+security/keys/trusted-keys/trusted_dcp_rust.rs	fail	error[E0425]: cannot find function `rust_helper_init_completion` in crate `bindings`
+security/keys/encrypted-keys/masterkey_trusted_rust.rs	fail	error[E0425]: cannot find function `request_key` in crate `bindings`
+security/selinux/status_rust.rs	fail	error[E0425]: cannot find type `selinux_state` in crate `bindings`
+security/selinux/ima_rust.rs	fail	error[E0425]: cannot find value `selinux_state` in crate `bindings`
+security/selinux/xfrm_rust.rs	fail	error[E0433]: cannot find `types` in the crate root
+security/selinux/netnode_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::rcu_head`
+security/selinux/ibpkey_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::rcu_head`
+security/selinux/netlink_rust.rs	fail	error[E0425]: cannot find value `SELNL_MSG_SETENFORCE` in crate `bindings`
+security/selinux/netif_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::dev_get_by_index`, `kernel::bindings::rcu_head`, `kernel::bindings::register_netdevice_notifier`
+security/selinux/nlmsgtab_rust.rs	fail	error[E0425]: cannot find type `c_int` in this scope
+security/selinux/ss/ebitmap_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+security/selinux/ss/sidtab_rust.rs	fail	error: null characters in C string literals are not supported
+security/selinux/ss/hashtab_rust.rs	fail	error[E0425]: cannot find function `__kmalloc` in crate `bindings`
+security/loadpin/loadpin_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+security/ipe/policy_fs_rust.rs	fail	error[E0425]: cannot find type `Dentry` in this scope
+security/ipe/hooks_rust.rs	fail	error[E0425]: cannot find value `PROT_EXEC` in crate `kernel::bindings`
+security/ipe/digest_rust.rs	fail	error[E0425]: cannot find type `audit_buffer` in crate `bindings`
+security/ipe/audit_rust.rs	fail	error[E0425]: cannot find type `audit_buffer` in this scope
+security/ipe/policy_parser_rust.rs	fail	error[E0432]: unresolved import `crate::bindings`
+security/ipe/eval_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+security/safesetid/lsm_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+security/safesetid/securityfs_rust.rs	fail	error: expected expression, found keyword `mut`
+security/landlock/setup_rust.rs	fail	error[E0432]: unresolved import `kernel::warn_on_once`
+security/landlock/task_rust.rs	fail	error[E0425]: cannot find type `security_hook_list` in this scope
+security/landlock/ruleset_rust.rs	fail	error[E0425]: cannot find value `__GFP_ACCOUNT` in this scope
+security/landlock/cred_rust.rs	fail	error[E0425]: cannot find value `security_hook_heads` in crate `bindings`
+security/landlock/audit_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+security/landlock/object_rust.rs	fail	error[E0425]: cannot find type `rcu_head` in crate `bindings`
+security/landlock/net_rust.rs	fail	error[E0425]: cannot find type `common_audit_data` in this scope
+security/landlock/trace_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+security/apparmor/crypto_rust.rs	fail	error[E0425]: cannot find type `aa_profile` in crate `kernel::bindings`
+security/apparmor/policy_compat_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+security/apparmor/task_rust.rs	fail	error[E0425]: cannot find type `common_audit_data` in this scope
+security/apparmor/path_rust.rs	fail	error[E0425]: cannot find value `MNT_INTERNAL` in crate `bindings`
+security/apparmor/policy_ns_rust.rs	fail	error[E0425]: cannot find type `rcu_head` in this scope
+security/apparmor/lib_rust.rs	fail	error[E0425]: cannot find type `audit_buffer` in crate `bindings`
+security/apparmor/net_rust.rs	fail	error: null characters in C string literals are not supported
+security/apparmor/ipc_rust.rs	fail	error[E0425]: cannot find type `common_audit_data` in crate `bindings`
+security/smack/smack_netfilter_rust.rs	fail	error[E0425]: cannot find type `nf_hook_state` in crate `bindings`
+security/tomoyo/securityfs_if_rust.rs	fail	error[E0425]: cannot find type `ssize_t` in crate `bindings`
+security/tomoyo/load_policy_rust.rs	fail	error[E0425]: cannot find function `kern_path` in crate `bindings`
+security/tomoyo/audit_rust.rs	fail	error[E0425]: cannot find function `rust_helper_current_uid` in crate `b`
+security/integrity/iint_rust.rs	fail	error[E0425]: cannot find function `securityfs_create_dir` in crate `bindings`
+security/integrity/digsig_rust.rs	fail	error[E0530]: let bindings cannot shadow statics
+security/integrity/integrity_audit_rust.rs	fail	error[E0425]: cannot find function `kstrtoul` in crate `bindings`
+security/integrity/digsig_asymmetric_rust.rs	fail	error: expected pattern, found `EACCES`
+security/integrity/efi_secureboot_rust.rs	fail	error[E0425]: cannot find type `efi_secureboot_mode` in crate `bindings`
+security/integrity/ima/ima_api_rust.rs	fail	error[E0425]: cannot find type `tpm_chip` in crate `bindings`
+security/integrity/ima/ima_crypto_rust.rs	fail	error[E0425]: cannot find type `tpm_chip` in crate `bindings`
+security/integrity/ima/ima_queue_keys_rust.rs	fail	error[E0425]: cannot find function `kmemdup` in crate `bindings`
+security/integrity/ima/ima_iint_rust.rs	fail	error[E0425]: cannot find type `lsm_blob_sizes` in crate `bindings`
+security/integrity/ima/ima_kexec_rust.rs	fail	error[E0425]: cannot find type `kexec_buf` in crate `bindings`
+security/integrity/ima/ima_mok_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+security/integrity/evm/evm_crypto_rust.rs	fail	error[E0425]: cannot find value `HASH_ALGO__LAST` in crate `kernel::bindings`
+security/integrity/evm/evm_secfs_rust.rs	fail	error[E0425]: cannot find type `size_t` in this scope
+security/integrity/platform_certs/load_uefi_rust.rs	fail	error[E0425]: cannot find type `efi_status_t` in crate `bindings`
+drivers/mfd/intel-lpss_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/net/ethernet/intel/i40e/i40e_ddp_rust.rs	fail	error[E0425]: cannot find function `rust_helper_kzalloc` in crate `bindings`
+drivers/net/wireless/ath/ath9k/ani_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+drivers/net/wireless/ath/ath12k/mhi_rust.rs	fail	error: unknown format trait `lx`
+drivers/net/wireless/broadcom/brcm80211/brcmfmac/pno_rust.rs	fail	error[E0425]: cannot find type `cfg80211_sched_scan_request` in crate `bindings`
+drivers/pwm/pwm-pca9685_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `{`
+drivers/platform/x86/intel/pmt/class_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/usb/mtu3/mtu3_debugfs_rust.rs	fail	error[E0277]: `*mut u8` cannot be shared between threads safely
+drivers/staging/media/meson/vdec/codec_h264_rust.rs	fail	error[E0308]: mismatched types
+drivers/phy/mediatek/phy-mtk-xfi-tphy_rust.rs	fail	error[E0425]: cannot find type `phy_ops` in crate `bindings`
+drivers/phy/mscc/phy-ocelot-serdes_rust.rs	fail	error[E0425]: cannot find type `regmap` in this scope
+drivers/media/usb/gspca/jeilinj_rust.rs	fail	error[E0425]: cannot find type `gspca_dev` in crate `bindings`
+drivers/mtd/maps/esb2rom_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::map_info`
+drivers/gpu/drm/mgag200/mgag200_g200se_rust.rs	fail	error: expected one of `,`, `:`, or `}`, found `/=`
+drivers/gpu/drm/amd/amdgpu/mxgpu_ai_rust.rs	fail	error[E0425]: cannot find function `rust_helper_INIT_WORK` in crate `kernel::bindings`
+drivers/gpu/drm/amd/amdgpu/amdgpu_job_rust.rs	fail	error: multiple unused formatting arguments
+drivers/gpu/drm/amd/pm/powerplay/hwmgr/smu7_thermal_rust.rs	fail	error[E0425]: cannot find value `CGS_IND_REG__SMC` in this scope
+drivers/gpu/drm/amd/display/modules/hdcp/hdcp1_execution_rust.rs	ok	
+drivers/gpu/drm/etnaviv/etnaviv_mmu_rust.rs	fail	error[E0599]: no method named `as_ptr` found for raw pointer `*const i8` in the current scope
+drivers/gpu/drm/nouveau/nvkm/subdev/clk/nv50_rust.rs	fail	error[E0133]: call to unsafe function `nvkm_hwsq_init` is unsafe and requires unsafe block
+drivers/gpu/drm/nouveau/dispnv04/overlay_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::drm_plane_funcs`
+fs/readdir_rust.rs	fail	error[E0425]: cannot find value `FOP_IMMUTABLE` in this scope
+fs/ocfs2/blockcheck_rust.rs	fail	error[E0609]: no field `b_size` on type `kernel::bindings::buffer_head`
+fs/nfs/blocklayout/dev_rust.rs	fail	error[E0425]: cannot find type `xdr_stream` in this scope
+crypto/krb5enc_rust.rs	fail	error[E0425]: cannot find type `crypto_ahash_spawn` in this scope
+sound/drivers/mpu401/mpu401_uart_rust.rs	fail	error[E0425]: cannot find type `snd_rawmidi` in crate `bindings`
+sound/core/seq/oss/seq_oss_midi_rust.rs	fail	error[E0408]: variable `SNDRV_SEQ_EVENT_NOTEOFF` is not bound in all patterns
+sound/soc/codecs/cs35l56-sdw_rust.rs	fail	error[E0432]: unresolved import `crate::cs35l56`
+sound/soc/qcom/qdsp6/q6adm_rust.rs	fail	error[E0308]: mismatched types
+arch/sh/boards/mach-ap325rxa/setup_rust.rs	fail	error[E0425]: cannot find type `gpiod_lookup_table` in this scope
+arch/sparc/kernel/of_device_64_rust.rs	fail	error[E0308]: mismatched types
+arch/powerpc/platforms/pasemi/setup_rust.rs	fail	error[E0425]: cannot find value `SPRN_TBWU` in this scope
+drivers/infiniband/core/uverbs_std_types_cq_rust.rs	ok	
+drivers/gpu/drm/amd/display/dc/clk_mgr/dcn201/dcn201_clk_mgr_rust.rs	ok	
+arch/parisc/kernel/pdc_chassis_rust.rs	ok	
+arch/x86/platform/olpc/olpc-xo1-sci_rust.rs	fail	error[E0425]: cannot find value `EC_READ_EB_MODE` in this scope
+arch/x86/kernel/kprobes/opt_rust.rs	fail	error[E0433]: cannot find `this_cpu_write` in `kernel`
+arch/um/drivers/vfio_kern_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/arm64/kernel/stacktrace_rust.rs	fail	error[E0433]: cannot find `preempt` in `kernel`
+arch/arm/mm/cache-tauros2_rust.rs	ok	
+fs/smb/server/compress_rust.rs	ok	
+drivers/net/ethernet/intel/ice/ice_irq_rust.rs	ok	
