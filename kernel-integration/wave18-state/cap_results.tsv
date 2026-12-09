@@ -25483,3 +25483,1304 @@ security/selinux/netlabel_rust.rs	fail	error[E0425]: cannot find type `netlbl_ls
 drivers/iio/accel/bmi088-accel-core_rust.rs	fail	error[E0425]: cannot find type `iio_chan_spec` in this scope
 drivers/hwmon/jc42_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
 drivers/media/platform/qcom/iris/iris_vpu_common_rust.rs	fail	error[E0425]: cannot find type `reset_control_bulk_data` in this scope
+drivers/net/ethernet/lantiq_xrx200_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/net/ethernet/huawei/hinic3/hinic3_hw_comm_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/net/wireless/silabs/wfx/hif_tx_rust.rs	fail	error: argument never used
+drivers/net/wireless/intersil/p54/p54spi_rust.rs	fail	error[E0768]: no valid digits found for number
+drivers/acpi/device_sysfs_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/acpi/acpica/exconfig_rust.rs	fail	error[E0614]: type `acpi_walk_state` cannot be dereferenced
+drivers/pwm/pwm-atmel-tcb_rust.rs	fail	error[E0308]: mismatched types
+drivers/infiniband/core/uverbs_std_types_mr_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/iio/imu/inv_icm45600/inv_icm45600_buffer_rust.rs	fail	error[E0425]: cannot find type `iio_dev` in crate `bindings`
+drivers/crypto/virtio/virtio_crypto_core_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/fpga/socfpga-a10_rust.rs	fail	error: expected expression, found `as`
+drivers/s390/char/uvdevice_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/clk/clk-npcm7xx_rust.rs	fail	error: multiple unused formatting arguments
+drivers/clk/mediatek/clk-mt7622_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/tty/serial/milbeaut_usio_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/pci/vpd_rust.rs	fail	error: prefix `hook` is unknown
+drivers/media/test-drivers/vidtv/vidtv_bridge_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/media/platform/qcom/camss/camss-vfe-17x_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+drivers/media/dvb-frontends/or51132_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `{`
+drivers/gpu/drm/msm/disp/mdp4/mdp4_kms_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/gpu/drm/amd/display/dc/mpc/dcn10/dcn10_mpc_rust.rs	fail	error[E0609]: no field `black_color` on type `mpcc_blnd_cfg`
+drivers/gpu/drm/amd/display/dc/hubbub/dcn30/dcn30_hubbub_rust.rs	fail	error[E0277]: `*const c_void` cannot be shared between threads safely
+drivers/gpu/drm/tegra/nvdec_rust.rs	fail	error[E0422]: cannot find struct, variant or union type `driver` in this scope
+drivers/pinctrl/qcom/pinctrl-lpass-lpi_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+drivers/misc/mchp_pci1xxxx/mchp_pci1xxxx_gpio_rust.rs	fail	error: expected identifier, found keyword `where`
+drivers/i2c/busses/i2c-meson_rust.rs	fail	error: cannot find macro `dev_err` in this scope
+drivers/edac/npcm_edac_rust.rs	fail	error: `~` cannot be used as a unary operator
+drivers/soc/qcom/spm_rust.rs	fail	error: expected `{`, found `_only`
+drivers/soc/ti/knav_qmss_acc_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+net/compat_rust.rs	fail	error: expected expression, found `as`
+net/atm/pppoatm_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::atm_backend_ppp`, `kernel::bindings::atm_ioctl`, `kernel::bindings::atm_vcc`, `kernel::bindings::ppp_channel
+net/dsa/conduit_rust.rs	fail	error[E0277]: `*const Attribute` cannot be shared between threads safely
+net/bridge/br_arp_nd_proxy_rust.rs	fail	error: expected one of `!`, `(`, `+`, `::`, `;`, `<`, `where`, or `{`, found keyword `as`
+lib/group_cpus_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+mm/numa_emulation_rust.rs	fail	error: null characters in C string literals are not supported
+fs/smb/server/smb2misc_rust.rs	fail	error: multiple unused formatting arguments
+sound/usb/caiaq/device_rust.rs	fail	error: expected expression, found keyword `else`
+arch/riscv/kernel/sys_hwprobe_rust.rs	ok	
+arch/powerpc/kvm/book3s_hv_builtin_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+arch/x86/kernel/signal_32_rust.rs	fail	error[E0425]: cannot find value `X86_EFLAGS_AC` in this scope
+arch/um/drivers/line_rust.rs	fail	error: expected one of `.`, `;`, `?`, `where`, or an operator, found `"3"`
+drivers/rtc/rtc-armada38x_rust.rs	fail	error[E0277]: `*const c_void` cannot be shared between threads safely
+drivers/rtc/rtc-ac100_rust.rs	fail	error[E0425]: cannot find value `of_clk_hw_onecell_get` in this scope
+drivers/bcma/driver_pci_host_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/meta/fbnic/fbnic_hw_stats_rust.rs	fail	error[E0608]: cannot index into a value of type `*mut [fbnic_rxb_fifo_stats; 4]`
+drivers/net/ethernet/huawei/hinic/hinic_devlink_rust.rs	fail	error[E0425]: cannot find type `c_int` in this scope
+drivers/net/ethernet/amd/7990_rust.rs	fail	error[E0433]: cannot find `module_license` in `kernel`
+drivers/net/ethernet/intel/ice/ice_txrx_lib_rust.rs	fail	error: expected `,`, or `}`, found `ice_32b_rx_flex_desc`
+drivers/net/ethernet/mellanox/mlx5/core/en/port_buffer_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/mellanox/mlx5/core/sf/devlink_rust.rs	fail	error: no rules expected `.`
+drivers/net/ipa/ipa_qmi_rust.rs	fail	error[E0277]: `*const qmi_elem_info` cannot be shared between threads safely
+drivers/net/wireless/mediatek/mt76/testmode_rust.rs	fail	error[E0710]: unknown tool name `clipping` found in scoped lint: `clipping::Wettbewerbe`
+drivers/net/wireless/broadcom/brcm80211/brcmsmac/rate_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/phy/mscc/mscc_serdes_rust.rs	fail	error[E0603]: module `va_list` is private
+drivers/acpi/acpica/nsrepair_rust.rs	fail	error[E0428]: the name `acpi_ns_wrap_with_package` is defined multiple times
+drivers/input/touchscreen/auo-pixcir-ts_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/power/supply/wm8350_power_rust.rs	fail	error[E0603]: module `va_list` is private
+drivers/infiniband/hw/bnxt_re/uapi_rust.rs	fail	error[E0566]: conflicting representation hints
+drivers/mmc/host/sdhci-of-aspeed_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/irqchip/irq-pruss-intc_rust.rs	fail	error[E0425]: cannot find value `IRQCHIP_STATE_PENDING` in this scope
+drivers/crypto/ccree/cc_driver_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/spi/spi-dw-dma_rust.rs	fail	error[E0614]: type `dma_chan` cannot be dereferenced
+drivers/usb/serial/kobil_sct_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/usb/dwc3/dwc3-apple_rust.rs	fail	error: no rules expected `dwc3_apple_driver`
+drivers/usb/renesas_usbhs/pipe_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_void`, `kernel::bindings::u16`, `kernel::bindings::
+drivers/reset/reset-eic7700_rust.rs	fail	error[E0425]: cannot find type `reset_controller_dev` in this scope
+drivers/iommu/io-pgfault_rust.rs	fail	error[E0425]: cannot find type `rcu_head` in this scope
+drivers/ntb/hw/intel/ntb_hw_gen4_rust.rs	fail	error[E0596]: cannot borrow data in a `&` reference as mutable
+drivers/dpll/zl3073x/flash_rust.rs	ok	
+drivers/hwmon/lm95234_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/hwmon/adm1025_rust.rs	fail	error: missing parameters for function definition
+drivers/hwmon/pmbus/mp2869_rust.rs	fail	error[E0422]: cannot find struct, variant or union type `driver` in this scope
+drivers/hwmon/pmbus/lm25066_rust.rs	fail	error[E0425]: cannot find value `PMBUS_HAVE_VMON` in this scope
+drivers/tty/tty_buffer_rust.rs	fail	error[E0433]: cannot find module or crate `bindings` in this scope
+drivers/phy/mediatek/phy-mtk-hdmi-mt8195_rust.rs	fail	error[E0425]: cannot find type `phy` in this scope
+drivers/media/test-drivers/vidtv/vidtv_mux_rust.rs	fail	error: cannot find macro `offset_of` in this scope
+drivers/media/platform/nxp/imx8-isi/imx8-isi-crossbar_rust.rs	fail	error[E0425]: cannot find value `MEDIA_BUS_FMT_YUV8_1X24` in crate `bindings`
+drivers/media/platform/xilinx/xilinx-vipp_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `bool`
+drivers/media/usb/gspca/m5602/m5602_mt9m111_rust.rs	fail	error: expected one of `!`, `(`, `+`, `::`, `;`, `<`, `=`, or `where`, found `:`
+drivers/gpu/ipu-v3/ipu-ic_rust.rs	fail	error[E0603]: module `va_list` is private
+drivers/gpu/drm/imagination/pvr_fw_trace_rust.rs	fail	error: `<` is interpreted as a start of generic arguments for `usize`, not a comparison
+drivers/gpu/drm/panel/panel-novatek-nt35950_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/gpu/drm/amd/amdgpu/amdgpu_bios_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `u16_c`, not a shift
+drivers/gpu/drm/amd/amdgpu/mes_userqueue_rust.rs	ok	
+drivers/gpu/drm/amd/amdgpu/amdgpu_pmu_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v12_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_int`, `kernel::bindings::c_uint`, `kernel::bindings::c_ulong`, `kernel::bindings::c_void`
+drivers/gpu/drm/amd/display/dc/dml/dcn301/dcn301_fpu_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::c_int`
+drivers/gpu/drm/amd/display/dc/link/protocols/link_dp_training_fixed_vs_pe_retimer_rust.rs	fail	error: expected one of `,`, `:`, or `}`, found `.`
+drivers/gpu/drm/xe/tests/xe_rtp_test_rust.rs	fail	error[E0425]: cannot find type `c_void` in crate `bindings`
+drivers/gpu/drm/etnaviv/etnaviv_drv_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/gpu/drm/nouveau/nvkm/engine/gr/ctxgf119_rust.rs	fail	error[E0277]: `*const gf100_gr_init` cannot be shared between threads safely
+drivers/gpu/drm/tilcdc/tilcdc_drv_rust.rs	fail	error: argument never used
+drivers/pinctrl/renesas/pfc-shx3_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/soc/tegra/fuse/fuse-tegra30_rust.rs	ok	
+net/rds/ib_rust.rs	fail	error[E0277]: `*mut module_local` cannot be shared between threads safely
+net/bridge/br_mrp_netlink_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::c_int`
+net/ethtool/mm_rust.rs	fail	error[E0408]: variable `ETHTOOL_MM_VERIFY_STATUS_VERIFYING` is not bound in all patterns
+lib/raid/raid6/loongarch/recov_loongarch_simd_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::c_void`
+fs/nsfs_rust.rs	fail	error[E0425]: cannot find type `fid` in this scope
+fs/iomap/ioend_rust.rs	fail	error[E0432]: unresolved import `kernel::c_void`
+fs/xfs/xfs_sysfs_rust.rs	fail	error: unexpected token: `<-`
+fs/gfs2/glops_rust.rs	fail	error: expected expression, found `as`
+fs/quota/quota_v2_rust.rs	fail	error[E0596]: cannot borrow immutable static item `dq_data_lock` as mutable
+fs/hfsplus/extents_rust.rs	fail	error: expected expression, found keyword `mut`
+fs/nilfs2/mdt_rust.rs	fail	error[E0609]: no field `index` on type `kernel::bindings::folio`
+crypto/seed_rust.rs	fail	error[E0425]: cannot find type `crypto_tfm` in crate `kernel::bindings`
+sound/drivers/mtpav_rust.rs	fail	error: cannot find macro `addr_of_mut` in this scope
+sound/firewire/isight_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::CStr`
+sound/soc/codecs/ak4375_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+sound/soc/codecs/max98926_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+sound/soc/samsung/tm2_wm5110_rust.rs	fail	error: expected one of `!`, `.`, `::`, `;`, `?`, `{`, `}`, or an operator, found `manufactured_dummy`
+sound/soc/fsl/fsl_asrc_dma_rust.rs	fail	error[E0428]: the name `fsl_asrc` is defined multiple times
+samples/vfio-mdev/mdpy_rust.rs	fail	error[E0408]: variable `VFIO_PCI_BAR0_REGION_INDEX` is not bound in all patterns
+io_uring/cancel_rust.rs	ok	
+arch/loongarch/kernel/kgdb_rust.rs	fail	error: expected a pattern, found an expression
+arch/powerpc/platforms/book3s/vas-api_rust.rs	fail	error[E0433]: cannot find `pr_devel` in `kernel`
+arch/s390/mm/vmem_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+arch/s390/kvm/s390/pci_rust.rs	fail	error: expected one of `:`, `@`, or `|`, found `)`
+arch/s390/kernel/module_rust.rs	fail	error: expected one of `!` or `::`, found `:`
+arch/mips/kernel/smp-bmips_rust.rs	fail	error: invalid register `$8`: unknown register
+arch/arm64/kvm/vgic/vgic-v2_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+arch/arm64/kernel/mte_rust.rs	fail	error: null characters in C string literals are not supported
+kernel/taskstats_rust.rs	fail	error[E0425]: cannot find type `c_ulong` in this scope
+kernel/trace/trace_boot_rust.rs	ok	
+kernel/irq/proc_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+drivers/block/swim_rust.rs	fail	error: unexpected token: `!`
+drivers/rtc/rtc-rx8025_rust.rs	fail	error[E0425]: cannot find type `driver_probe_type` in crate `kernel::bindings`
+drivers/rtc/rtc-ab-eoz9_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/thermal/hisi_thermal_rust.rs	fail	error[E0425]: cannot find type `thermal_zone_device` in this scope
+drivers/net/ethernet/sfc/tx_rust.rs	fail	error[E0425]: cannot find type `u8_t` in this scope
+drivers/net/ethernet/meta/fbnic/fbnic_tlv_rust.rs	ok	
+drivers/net/ethernet/engleder/tsnep_selftests_rust.rs	fail	error[E0659]: `GFP_KERNEL` is ambiguous
+drivers/net/ethernet/wangxun/txgbe/txgbe_phy_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ethernet/intel/ice/ice_arfs_rust.rs	fail	error: cast cannot be followed by a method call
+drivers/net/ethernet/microchip/sparx5/sparx5_calendar_rust.rs	fail	error: expected type, found keyword `enum`
+drivers/net/ethernet/wiznet/w5100_rust.rs	fail	error[E0425]: cannot find value `IFF_PROMISC` in this scope
+drivers/net/ethernet/mellanox/mlx5/core/en/rx_res_rust.rs	fail	error[E0603]: module `va_list` is private
+drivers/net/ethernet/mellanox/mlxsw/spectrum_ipip_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_ulong`, `kernel::bindings::c_void`
+drivers/net/ethernet/mellanox/mlxfw/mlxfw_mfa2_rust.rs	fail	error[E0425]: cannot find function `rust_helper_be16_to_cpu` in crate `bindings`
+drivers/net/ipa/ipa_cmd_rust.rs	fail	error: expected one of `!` or `::`, found `:`
+drivers/net/usb/ipheth_rust.rs	fail	error: `<` is interpreted as a start of generic arguments for `usize`, not a comparison
+drivers/net/wireguard/receive_rust.rs	fail	error[E0566]: conflicting representation hints
+drivers/net/wireless/ath/ath10k/wow_rust.rs	fail	error[E0277]: the trait bound `[u32; 64]: Default` is not satisfied
+drivers/net/wireless/broadcom/b43legacy/pio_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/wireless/broadcom/b43/pio_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/net/wireless/intel/iwlwifi/mvm/coex_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u16`
+drivers/net/wwan/wwan_hwsim_rust.rs	fail	error: expected `;`, found `#`
+drivers/net/phy/marvell-88x2222_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/net/phy/qcom/qca808x_rust.rs	fail	error[E0603]: module `va_list` is private
+drivers/video/fbdev/core/svgalib_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/acpi/fan_core_rust.rs	fail	error[E0277]: `*const dev_pm_ops` cannot be shared between threads safely
+drivers/acpi/dock_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+drivers/acpi/nfit/intel_rust.rs	fail	error[E0277]: `*const NvdimmSecurityOps` cannot be shared between threads safely
+drivers/input/touchscreen/bu21013_ts_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/input/misc/yealink_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/cpufreq/ti-cpufreq_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/pwm/pwm-meson_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/gpio/gpio-eic-sprd_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/gpio/gpio-regmap_rust.rs	fail	error[E0433]: cannot find module or crate `bindings` in this scope
+drivers/gpio/gpio-brcmstb_rust.rs	fail	error: no rules expected `BRCMSTB_GPIO_DRIVER`
+drivers/gpio/gpio-rtd1625_rust.rs	fail	error[E0422]: cannot find struct, variant or union type `driver` in this scope
+drivers/infiniband/hw/mlx5/srq_cmd_rust.rs	fail	error: identifier contains non-ASCII characters
+drivers/infiniband/core/uverbs_uapi_rust.rs	fail	error[E0255]: the name `WARN_ON` is defined multiple times
+drivers/mmc/host/sdhci-xenon_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/scsi/ibmvscsi/ibmvfc-nvme_rust.rs	fail	error: cannot find attribute `union` in this scope
+drivers/scsi/libsas/sas_discover_rust.rs	fail	error[E0425]: cannot find type `ata_port` in crate `bindings`
+drivers/iio/light/tsl2563_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/iio/light/isl29018_rust.rs	fail	error: expected expression, found keyword `const`
+drivers/iio/common/scmi_sensors/scmi_iio_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/iio/proximity/vl53l1x-i2c_rust.rs	fail	error: expected one of `!` or `::`, found `:`
+drivers/iio/accel/sca3300_rust.rs	fail	error[E0425]: cannot find type `iio_dev` in crate `bindings`
+drivers/platform/x86/huawei-wmi_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/platform/x86/intel/vsec_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/platform/x86/intel/ishtp_eclite_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+drivers/platform/mellanox/mlxreg-dpu_rust.rs	fail	error[E0433]: cannot find `addr_of_mut` in `core`
+drivers/platform/arm64/lenovo-thinkpad-t14s_rust.rs	fail	error[E0425]: cannot find value `LED_OFF` in this scope
+drivers/crypto/ccree/cc_request_mgr_rust.rs	fail	error[E0015]: cannot call non-const operator in constant functions
+drivers/crypto/virtio/virtio_crypto_akcipher_algs_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+drivers/dma/arm-dma350_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/dma/sf-pdma/sf-pdma_rust.rs	fail	error[E0425]: cannot find value `head` in this scope
+drivers/spi/spi-img-spfi_rust.rs	fail	error[E0432]: unresolved import `core::ffi::variadic`
+drivers/parport/ieee1284_rust.rs	fail	error: no rules expected `.`
+drivers/usb/gadget/function/uvc_v4l2_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/usb/gadget/function/f_eem_rust.rs	fail	error[E0277]: `*const config_item_ops` cannot be shared between threads safely
+drivers/regulator/twl6030-regulator_rust.rs	fail	error: expected one of `(`, `)`, `,`, `.`, `::`, `?`, or an operator, found `!`
+drivers/fpga/dfl-afu-main_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/nvme/target/passthru_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+drivers/virtio/virtio_pci_modern_dev_rust.rs	fail	error: `<` is interpreted as a start of generic arguments for `usize`, not a comparison
+drivers/s390/char/sclp_tty_rust.rs	fail	error[E0425]: cannot find type `ssize_t` in crate `bindings`
+drivers/macintosh/therm_adt746x_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+drivers/macintosh/windfarm_pm81_rust.rs	fail	error[E0425]: cannot find type `bool_int` in this scope
+drivers/clk/nxp/clk-lpc18xx-cgu_rust.rs	fail	error[E0574]: expected struct, variant or union type, found enum `c_void`
+drivers/clk/mediatek/clk-mt7629_rust.rs	fail	error: expected one of `:`, `;`, or `=`, found `CU_PARENTS`
+drivers/clk/renesas/r8a7795-cpg-mssr_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/clk/rockchip/clk-rk3036_rust.rs	fail	error[E0425]: cannot find value `CLK_MUX_HIWORD_MASK` in this scope
+drivers/clk/qcom/videocc-x1p42100_rust.rs	fail	error[E0428]: the name `VIDEO_CC_PLL0` is defined multiple times
+drivers/clk/keystone/sci-clk_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/clk/ti/clk_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/hwmon/max6697_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/hwmon/sht3x_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/hwmon/pmbus/mp29502_rust.rs	fail	error[E0425]: cannot find value `PMBUS_PAGE` in crate `bindings`
+drivers/comedi/drivers/ni_routing/ni_route_values/ni_eseries_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/tty/serial/amba-pl010_rust.rs	fail	error: expected `{`, found keyword `extern`
+drivers/tty/serial/tegra-utc_rust.rs	fail	error[E0425]: cannot find type `uart_port` in this scope
+drivers/hid/hid-steelseries_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/auxdisplay/charlcd_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/phy/spacemit/phy-k1-pcie_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/media/platform/samsung/exynos-gsc/gsc-m2m_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/media/platform/qcom/iris/iris_hfi_gen1_response_rust.rs	fail	error[E0425]: cannot find type `vb2_queue` in crate `bindings`
+drivers/media/pci/mgb4/mgb4_cmt_rust.rs	fail	error[E0308]: mismatched types
+drivers/media/pci/cx23885/altera-ci_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `{`
+drivers/media/cec/platform/cros-ec/cros-ec-cec_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/char/apm-emulation_rust.rs	fail	error: expected identifier, found keyword `as`
+drivers/char/tpm/tpm-sysfs_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+drivers/gpu/drm/drm_panel_rust.rs	fail	error[E0425]: cannot find type `backlight_device` in crate `bindings`
+drivers/gpu/drm/drm_writeback_rust.rs	fail	error[E0425]: cannot find type `drm_writeback_connector` in this scope
+drivers/gpu/drm/vkms/vkms_configfs_rust.rs	fail	error: expected `mut` or `const` keyword in raw pointer type
+drivers/gpu/drm/ast/ast_dp_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/gpu/drm/tiny/ili9225_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/gpu/drm/virtio/virtgpu_plane_rust.rs	fail	error: expected identifier, found `*`
+drivers/gpu/drm/amd/pm/powerplay/hwmgr/smu_helper_rust.rs	fail	error: cast cannot be followed by a method call
+drivers/gpu/drm/amd/display/dc/dpp/dcn30/dcn30_dpp_cm_rust.rs	fail	error[E0609]: no field `dc` on type `*mut dc_context`
+drivers/gpu/drm/amd/display/dc/core/dc_link_exports_rust.rs	fail	error: expected expression, found `.`
+drivers/gpu/drm/xe/tests/xe_guc_klv_helpers_kunit_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/gpu/drm/gma500/cdv_intel_lvds_rust.rs	ok	
+drivers/gpu/drm/nouveau/nvkm/engine/gr/ctxnv40_rust.rs	ok	
+drivers/gpu/drm/nouveau/nvkm/engine/fifo/nv04_rust.rs	fail	error: expected `{`, found `fn_methods`
+drivers/gpu/drm/i915/gvt/mmio_context_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_uint`, `kernel::bindings::c_void`
+drivers/gpu/drm/i915/gem/i915_gem_domain_rust.rs	ok	
+drivers/gpu/drm/i915/gem/i915_gem_shmem_rust.rs	fail	error[E0364]: `gem_bug_on` is only public within the crate, and cannot be re-exported outside
+drivers/gpu/drm/i915/gem/i915_gem_shrinker_rust.rs	fail	error[E0308]: mismatched types
+drivers/accel/amdxdna/amdxdna_ctx_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/i2c/i2c-core-acpi_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+drivers/i2c/i2c-dev_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+drivers/edac/skx_base_rust.rs	fail	error: expected identifier, found keyword `unsafe`
+drivers/edac/edac_pci_sysfs_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/soc/fsl/qe/qe_rust.rs	fail	error[E0081]: discriminant value `2` assigned more than once
+drivers/soc/ti/knav_dma_rust.rs	fail	error: expected one of `.`, `;`, `?`, `}`, or an operator, found `{`
+drivers/nfc/fdp/fdp_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_long`, `kernel::bindings::c_uchar`, `kernel::bindin
+net/unix/garbage_rust.rs	fail	error[E0425]: cannot find type `unix_sock` in crate `bindings`
+net/llc/llc_c_ev_rust.rs	fail	error[E0425]: cannot find value `ev` in this scope
+net/netfilter/nf_conntrack_proto_rust.rs	fail	error: unexpected closing delimiter: `}`
+net/rxrpc/proc_rust.rs	fail	error[E0425]: cannot find type `sockaddr_storage` in this scope
+net/bridge/br_stp_rust.rs	fail	error[E0603]: module `va_list` is private
+net/netlabel/netlabel_calipso_rust.rs	fail	error[E0659]: `GFP_KERNEL` is ambiguous
+net/smc/smc_tx_rust.rs	fail	error: expected one of `!`, `)`, `,`, `.`, `::`, `?`, `{`, or an operator, found keyword `const`
+net/mac80211/debugfs_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+net/mac80211/driver-ops_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+net/ipv6/ah6_rust.rs	fail	error[E0573]: cannot find type `xfrm_skb_cb` in this scope
+net/ipv6/ip6_input_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::packet_type`
+lib/decompress_bunzip2_rust.rs	fail	error[E0308]: mismatched types
+fs/nfsd/nfs4idmap_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_uchar`, `kernel::bindings::c_uint`, `kernel::bindin
+fs/xfs/scrub/refcount_repair_rust.rs	ok	
+fs/xfs/scrub/quota_repair_rust.rs	ok	
+fs/orangefs/super_rust.rs	fail	error[E0425]: cannot find type `fs_parse_result` in this scope
+fs/ocfs2/dlmfs/userdlm_rust.rs	ok	
+fs/isofs/rock_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+fs/hpfs/namei_rust.rs	fail	error[E0609]: no field `d_name` on type `kernel::bindings::dentry`
+fs/netfs/buffered_write_rust.rs	fail	error[E0015]: cannot call non-const operator in constant functions
+crypto/drbg_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+sound/drivers/vx/vx_core_rust.rs	fail	error[E0425]: cannot find type `snd_card` in this scope
+sound/usb/line6/podhd_rust.rs	fail	error[E0425]: cannot find type `size_t` in this scope
+sound/soc/codecs/wm8804_rust.rs	fail	error: null characters in C string literals are not supported
+sound/soc/codecs/tas2552_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+sound/soc/codecs/wm8737_rust.rs	fail	error: expected `where`, `{`, `(`, or `;` after struct name, found `capturing_placeholder`
+sound/soc/renesas/siu_dai_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+samples/landlock/sandboxer_rust.rs	fail	error[E0433]: cannot find module or crate `std` in this scope
+arch/sh/kernel/cpu/sh4a/setup-sh7786_rust.rs	fail	error: expected identifier, found keyword `const`
+arch/parisc/kernel/inventory_rust.rs	fail	error[E0432]: unresolved import `core::ffi::c_va_list`
+arch/sparc/kernel/pci_sabre_rust.rs	fail	error: expected identifier, found keyword `where`
+arch/sparc/kernel/signal32_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_uint`, `kernel::bindings::c_ulong`
+arch/powerpc/platforms/8xx/cpm1_rust.rs	ok	
+arch/powerpc/platforms/ps3/device-init_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+arch/powerpc/kernel/ptrace/ptrace-tm_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+arch/x86/mm/kmmio_rust.rs	fail	error: no rules expected `.`
+arch/x86/pci/acpi_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+arch/x86/kernel/aperture_64_rust.rs	fail	error[E0433]: cannot find `panic` in `kernel`
+kernel/rcu/update_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+block/fops_rust.rs	fail	error[E0425]: cannot find value `FALLOC_FL_KEEP_SIZE` in this scope
+drivers/ptp/ptp_clock_rust.rs	fail	error: unexpected token: `<-`
+drivers/ptp/ptp_qoriq_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/vfio/group_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/bareudp_rust.rs	fail	error: missing parameters for function definition
+drivers/net/ethernet/sfc/ef10_sriov_rust.rs	fail	error[E0609]: no field `mac` on type `*mut ef10_vf`
+drivers/net/ethernet/huawei/hinic/hinic_hw_io_rust.rs	fail	error: invalid suffix `c_int` for number literal
+drivers/net/ethernet/huawei/hinic3/hinic3_nic_io_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ethernet/huawei/hinic3/hinic3_main_rust.rs	fail	error[E0432]: unresolved import `kernel::c_int`
+drivers/net/ethernet/huawei/hinic3/hinic3_tx_rust.rs	fail	error[E0277]: the trait bound `[u8; 52]: Default` is not satisfied
+drivers/net/ethernet/marvell/octeontx2/af/mcs_rvu_if_rust.rs	fail	error[E0425]: cannot find type `mode` in this scope
+drivers/net/ethernet/marvell/octeontx2/af/rvu_cn10k_rust.rs	fail	error: function pointer calls are not allowed in constants
+drivers/net/ethernet/marvell/prestera/prestera_rxtx_rust.rs	fail	error: expected expression, found `==`
+drivers/net/ethernet/amd/xgbe/xgbe-phy-v1_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u32`
+drivers/net/ethernet/hisilicon/hns_mdio_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/microchip/sparx5/sparx5_ptp_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/net/ethernet/mellanox/mlxsw/minimal_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ethernet/ti/davinci_mdio_rust.rs	fail	error: expected identifier, found keyword `match`
+drivers/net/can/spi/mcp251xfd/mcp251xfd-regmap_rust.rs	fail	error[E0277]: `*const regmap_range` cannot be shared between threads safely
+drivers/net/can/usb/etas_es58x/es58x_fd_rust.rs	fail	error[E0428]: the name `ES58X_FD_PARAM` is defined multiple times
+drivers/net/wireless/nxp/nxpwifi/11ax_rust.rs	fail	error[E0609]: no field `type_` on type `*const Nx11axSrCmd`
+drivers/net/wireless/nxp/nxpwifi/init_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/wireless/broadcom/brcm80211/brcmsmac/channel_rust.rs	fail	error[E0277]: `*const locale_mimo_info` cannot be shared between threads safely
+drivers/net/wireless/intel/iwlwifi/mld/iface_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/net/pcs/pcs-rzn1-miic_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/net/phy/smsc_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/net/mdio/mdio-realtek-rtl9300_rust.rs	fail	error[E0432]: unresolved imports `kernel::c_int`, `kernel::c_long`, `kernel::c_uint`, `kernel::c_ulong`, `kernel::c_void`
+drivers/video/fbdev/geode/lxfb_ops_rust.rs	fail	error[E0425]: cannot find type `fb_info` in this scope
+drivers/video/fbdev/nvidia/nv_setup_rust.rs	ok	
+drivers/pmdomain/amlogic/meson-ee-pwrc_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/tee/qcomtee/call_rust.rs	fail	error[E0425]: cannot find type `u8` in crate `kernel::bindings`
+drivers/firmware/edd_rust.rs	fail	error[E0432]: unresolved imports `kernel::c_int`, `kernel::c_void`
+drivers/input/touchscreen/ad7879_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/cpufreq/pcc-cpufreq_rust.rs	fail	error[E0425]: cannot find value `ACPI_ALLOCATE_BUFFER` in this scope
+drivers/power/sequencing/pwrseq-qcom-wcn_rust.rs	fail	error[E0425]: cannot find value `THIS_MODULE` in crate `kernel::bindings`
+drivers/power/supply/cw2015_battery_rust.rs	fail	error[E0425]: cannot find type `power_supply` in crate `b`
+drivers/power/supply/max14577_charger_rust.rs	fail	error: expected one of `!`, `)`, `,`, `.`, `::`, `?`, `{`, or an operator, found keyword `mut`
+drivers/power/supply/huawei-gaokun-battery_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/perf/arm_brbe_rust.rs	fail	error[E0428]: the name `PERF_SAMPLE_BRANCH_ANY` is defined multiple times
+drivers/interconnect/qcom/icc-rpm_rust.rs	fail	error[E0308]: mismatched types
+drivers/infiniband/hw/erdma/erdma_qp_rust.rs	fail	error[E0614]: type `ib_qp` cannot be dereferenced
+drivers/infiniband/hw/mlx5/mad_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+drivers/infiniband/ulp/rtrs/rtrs_rust.rs	fail	error[E0425]: cannot find type `ib_cqe` in this scope
+drivers/mmc/host/dw_mmc-rockchip_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/mmc/host/meson-mx-sdhc-mmc_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/scsi/scsi_transport_srp_rust.rs	fail	error: free function without a body
+drivers/scsi/csiostor/csio_attr_rust.rs	fail	error[E0433]: cannot find module or crate `bindings` in this scope
+drivers/iio/industrialio-trigger_rust.rs	fail	error: missing pattern for `...` argument
+drivers/iio/light/ltr390_rust.rs	fail	error[E0432]: unresolved import `kernel::c_int`
+drivers/iio/common/hid-sensors/hid-sensor-attributes_rust.rs	fail	error[E0425]: cannot find value `HID_USAGE_SENSOR_ACCEL_3D` in this scope
+drivers/iio/potentiometer/mcp4131_rust.rs	fail	error[E0425]: cannot find type `iio_dev` in crate `kernel::bindings`
+drivers/platform/surface/surface_aggregator_tabletsw_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+drivers/irqchip/irq-riscv-imsic-state_rust.rs	fail	error[E0428]: the name `warn_on_once` is defined multiple times
+drivers/crypto/aspeed/aspeed-hace-hash_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/dma/mediatek/mtk-uart-apdma_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/dma/qcom/qcom_adm_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/spi/spi-uniphier_rust.rs	fail	error: no rules expected `uniphier_spi_driver`
+drivers/spi/spi-ma35d1-qspi_rust.rs	fail	error: no rules expected `NUVOTON_QSPI_DRIVER`
+drivers/usb/usb-skeleton_rust.rs	fail	error[E0425]: cannot find type `driver` in this scope
+drivers/usb/storage/jumpshot_rust.rs	fail	error: no rules expected `.`
+drivers/usb/gadget/legacy/webcam_rust.rs	fail	error: expected one of `:`, `;`, or `=`, found `C_CONTROL_HEADER_PLACEHOLDER`
+drivers/usb/serial/keyspan_pda_rust.rs	fail	error: expected one of `!` or `::`, found `:`
+drivers/usb/dwc3/dwc3-google_rust.rs	fail	error: return types are denoted using `->`
+drivers/usb/chipidea/ci_hdrc_imx_rust.rs	fail	error: expected `mut` or `const` keyword in raw pointer type
+drivers/usb/chipidea/otg_fsm_rust.rs	fail	error[E0425]: cannot find type `c_ulong` in this scope
+drivers/regulator/mc13892-regulator_rust.rs	fail	error[E0425]: cannot find type `regulator_init_data` in this scope
+drivers/regulator/max77802-regulator_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/virtio/virtio_mmio_rust.rs	fail	error[E0425]: cannot find type `virtio_device` in this scope
+drivers/s390/block/dasd_eer_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+drivers/s390/cio/vfio_ccw_ops_rust.rs	fail	error[E0603]: module `va_list` is private
+drivers/clk/st/clkgen-fsyn_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/clk/st/clk-flexgen_rust.rs	fail	error[E0433]: cannot find `module_license` in `kernel`
+drivers/clk/berlin/bg2_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/clk/qcom/clk-cpu-8996_rust.rs	fail	error[E0422]: cannot find struct, variant or union type `atac` in this scope
+drivers/clk/bcm/clk-raspberrypi_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/clk/ti/clkctrl_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+drivers/cxl/core/features_rust.rs	fail	error[E0599]: no method named `from_le` found for type `u16` in the current scope
+drivers/hwmon/gpd-fan_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/hwmon/sis5595_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+drivers/mailbox/bcm74110-mailbox_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/staging/media/sunxi/cedrus/cedrus_rust.rs	fail	error: unknown start of token: \
+drivers/comedi/drivers/dt2811_rust.rs	fail	error[E0425]: cannot find type `c_ushort` in this scope
+drivers/comedi/drivers/pcmuio_rust.rs	fail	error: expected one of `!` or `::`, found `:`
+drivers/comedi/drivers/ni_routing/ni_route_values/ni_660x_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/tty/serial/altera_uart_rust.rs	fail	error[E0425]: cannot find type `uart_port` in this scope
+drivers/tty/vt/vc_screen_rust.rs	fail	error[E0425]: cannot find type `vt_notifier_param` in this scope
+drivers/hid/uhid_rust.rs	fail	error[E0277]: `*mut c_void` cannot be shared between threads safely
+drivers/hid/hid-google-hammer_rust.rs	fail	error[E0425]: cannot find type `cros_ec_device` in crate `bindings`
+drivers/hid/hid-corsair_rust.rs	fail	error[E0433]: cannot find `module_license` in `kernel`
+drivers/hid/usbhid/hiddev_rust.rs	fail	error: cannot find macro `addr_of` in this scope
+drivers/gpib/common/iblib_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/pci/endpoint/pci-epf-core_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/media/platform/verisilicon/hantro_g2_hevc_dec_rust.rs	fail	error[E0659]: `ENOMEM` is ambiguous
+drivers/media/common/tveeprom_rust.rs	fail	error[E0425]: cannot find value `V4L2_STD_UNKNOWN` in this scope
+drivers/media/usb/gspca/gl860/gl860-mi1320_rust.rs	fail	error[E0277]: `*const u8` cannot be shared between threads safely
+drivers/media/dvb-frontends/stv0297_rust.rs	fail	error[E0425]: cannot find type `dvb_frontend` in crate `bindings`
+drivers/media/pci/mgb4/mgb4_core_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/media/mc/mc-request_rust.rs	fail	error[E0425]: cannot find value `EPOLLPRI` in this scope
+drivers/media/i2c/ov9734_rust.rs	fail	error[E0425]: cannot find type `v4l2_subdev` in this scope
+drivers/memstick/host/tifm_ms_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/char/tpm/tpm_vtpm_proxy_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/gpu/host1x/dev_rust.rs	fail	error[E0425]: cannot find type `iova_domain` in this scope
+drivers/gpu/host1x/cdma_rust.rs	fail	error[E0308]: mismatched types
+drivers/gpu/drm/sprd/sprd_dpu_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/gpu/drm/exynos/exynos_drm_scaler_rust.rs	fail	error[E0277]: `*const exynos_drm_ipp_formats` cannot be shared between threads safely
+drivers/gpu/drm/arm/display/komeda/d71/d71_dev_rust.rs	fail	error: expected one of `!`, `.`, `::`, `;`, `?`, `else`, `{`, `}`, or an operator, found keyword `mut`
+drivers/gpu/drm/vboxvideo/vbox_mode_rust.rs	fail	error: offset_of expects dot-separated field and variant names
+drivers/gpu/drm/vmwgfx/ttm_object_rust.rs	fail	error[E0428]: the name `dma_buf_ops` is defined multiple times
+drivers/gpu/drm/imagination/pvr_free_list_rust.rs	fail	error[E0425]: cannot find value `xa_limit_32b` in this scope
+drivers/gpu/drm/omapdrm/dss/hdmi4_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/gpu/drm/bridge/lontium-lt8713sx_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/gpu/drm/bridge/sii9234_rust.rs	fail	error: expected pattern, found `.`
+drivers/gpu/drm/rockchip/rockchip_drm_drv_rust.rs	fail	error[E0277]: `*const file_operations` cannot be shared between threads safely
+drivers/gpu/drm/rockchip/rk3066_hdmi_rust.rs	fail	error: expected one of `!` or `::`, found `:`
+drivers/gpu/drm/amd/amdgpu/vega10_ih_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/gpu/drm/amd/amdgpu/ih_v6_1_rust.rs	fail	error: expected item, found keyword `let`
+drivers/gpu/drm/amd/amdgpu/soc24_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/gpu/drm/amd/amdgpu/amdgpu_irq_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/gpu/drm/amd/display/modules/hdcp/hdcp2_transition_rust.rs	ok	
+drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_backlight_rust.rs	fail	error[E0204]: the trait `Copy` cannot be implemented for this type
+drivers/gpu/drm/amd/display/dc/dio/dcn30/dcn30_dio_link_encoder_rust.rs	fail	error[E0277]: `*const c_void` cannot be shared between threads safely
+drivers/gpu/drm/amd/display/dc/dce112/dce112_compressor_rust.rs	fail	error: this trait cannot be derived for unions
+drivers/gpu/drm/amd/display/dc/dml2_0/dml21/dml21_wrapper_fpu_rust.rs	fail	error[E0425]: cannot find value `dml2_architecture_21` in this scope
+drivers/gpu/drm/xe/xe_lmtt_rust.rs	fail	error[E0425]: cannot find type `xe_device` in crate `kernel::bindings`
+drivers/gpu/drm/xe/xe_pat_rust.rs	fail	error: expected identifier, found keyword `const`
+drivers/gpu/drm/gma500/mmu_rust.rs	fail	error: register `ecx` conflicts with register `ecx`
+drivers/gpu/drm/nouveau/nvkm/subdev/fb/ramgf100_rust.rs	fail	error[E0609]: no field `bios` on type `*mut nvkm_device`
+drivers/gpu/drm/i915/gt/uc/intel_gsc_fw_rust.rs	fail	error: `<` is interpreted as a start of generic arguments for `usize`, not a comparison
+drivers/gpu/drm/i915/gvt/edid_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_uchar`, `kernel::bindings::c_uint`, `kernel::bindin
+drivers/gpu/drm/i915/display/intel_pch_refclk_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::u16`, `kernel::bindings::u32`, `kernel::bindings::u8`
+drivers/pinctrl/pinctrl-rk805_rust.rs	fail	error[E0463]: can't find crate for `alloc`
+drivers/pinctrl/pxa/pinctrl-pxa27x_rust.rs	fail	error[E0433]: cannot find `module_info` in `kernel`
+drivers/pinctrl/qcom/pinctrl-ipq5424_rust.rs	fail	error: expected one of `!`, `,`, `.`, `::`, `?`, `{`, `}`, or an operator, found `literal` metavariable
+drivers/pinctrl/meson/pinctrl-meson-gxbb_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/leds/leds-mt6323_rust.rs	fail	error: expected identifier, found keyword `const`
+drivers/accel/rocket/rocket_job_rust.rs	fail	error: expected one of `!`, `(`, `+`, `::`, `<`, `>`, or `as`, found `>>`
+drivers/edac/versalnet_edac_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_ulong`, `kernel::bindings::c_void`
+drivers/edac/armada_xp_edac_rust.rs	fail	error: expected identifier, found keyword `match`
+drivers/hv/mshv_regions_rust.rs	fail	error[E0428]: the name `mshv_region_movable_fini` is defined multiple times
+drivers/soc/ixp4xx/ixp4xx-npe_rust.rs	fail	error: no rules expected `KERN_ERR`
+drivers/nfc/microread/microread_rust.rs	fail	error[E0425]: cannot find value `NFC_HCI_ADMIN_GATE` in this scope
+net/sched/sch_mqprio_rust.rs	fail	error[E0425]: cannot find type `Qdisc` in this scope
+net/netfilter/nf_conntrack_expect_rust.rs	fail	error[E0308]: mismatched types
+net/mac80211/mesh_ps_rust.rs	fail	error[E0566]: conflicting representation hints
+net/nfc/llcp_commands_rust.rs	fail	error[E0308]: mismatched types
+net/nfc/hci/llc_shdlc_rust.rs	fail	error: an inner attribute is not permitted following an outer doc comment
+lib/stackdepot_rust.rs	fail	error[E0425]: cannot find function `rust_helper_warn` in crate `bindings`
+fs/attr_rust.rs	fail	error[E0659]: `EPERM` is ambiguous
+fs/debugfs/inode_rust.rs	fail	error: expected one of `(`, `)`, `,`, `.`, `::`, `?`, or an operator, found `!`
+fs/xfs/xfs_exchmaps_item_rust.rs	fail	error: `<` is interpreted as a start of generic arguments for `int64_t`, not a comparison
+fs/xfs/scrub/rtrefcount_repair_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_uint`, `kernel::bindings::c_void`
+fs/affs/super_rust.rs	fail	error[E0433]: cannot find `module_aux` in `kernel`
+fs/overlayfs/export_rust.rs	fail	error: free function without a body
+fs/verity/verify_rust.rs	fail	error[E0425]: cannot find function `test_bit` in crate `bindings`
+fs/jffs2/nodelist_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+fs/afs/cell_rust.rs	fail	error[E0428]: the name `afs_use_cell` is defined multiple times
+fs/befs/datastream_rust.rs	fail	error: `<` is interpreted as a start of generic arguments for `befs_off_t`, not a comparison
+fs/nls/nls_cp860_rust.rs	fail	error[E0425]: cannot find type `nls_table` in crate `kernel::bindings`
+fs/ocfs2/uptodate_rust.rs	fail	error: expected item, found keyword `unsafe`
+fs/notify/inotify/inotify_user_rust.rs	fail	error[E0425]: cannot find type `fsnotify_event` in this scope
+fs/romfs/super_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+fs/omfs/inode_rust.rs	fail	error: prefix `C` is unknown
+fs/ext4/move_extent_rust.rs	fail	error[E0425]: cannot find type `rwsem` in this scope
+fs/smb/client/cifs_unicode_rust.rs	fail	error: malformed loop label
+fs/smb/client/ioctl_rust.rs	fail	error: expected `mut` or `const` keyword in raw pointer type
+fs/smb/server/transport_rdma_rust.rs	fail	error[E0596]: cannot borrow immutable static item `conn_list_lock` as mutable
+fs/netfs/misc_rust.rs	fail	error[E0428]: the name `folio_test_dirty` is defined multiple times
+sound/firewire/bebob/bebob_stream_rust.rs	fail	error[E0425]: cannot find function `wake_up` in crate `bindings`
+sound/usb/usx2y/usb_stream_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+sound/usb/usx2y/us144mkii_rust.rs	ok	
+sound/usb/line6/pcm_rust.rs	fail	error[E0277]: `*mut c_void` cannot be shared between threads safely
+sound/virtio/virtio_kctl_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+sound/pci/ice1712/phase_rust.rs	fail	error: expected identifier, found keyword `const`
+sound/pci/ice1712/prodigy192_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_uint`, `kernel::bindings::c_ulong`, `kernel::bindin
+sound/pci/ctxfi/ctdaio_rust.rs	fail	error[E0133]: call to unsafe function `spin_lock_irqsave` is unsafe and requires unsafe block
+sound/pci/oxygen/oxygen_pcm_rust.rs	fail	error: expected identifier, found keyword `const`
+sound/i2c/cs8427_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+sound/soc/codecs/jz4770_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `bool`
+sound/soc/codecs/tas5805m_rust.rs	fail	error: cannot find macro `addr_of` in this scope
+sound/soc/mediatek/mt8186/mt8186-afe-clk_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+sound/soc/amd/acp/acp-legacy-common_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+arch/sh/boards/mach-kfr2r09/setup_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+arch/sh/kernel/cpu/sh4a/setup-sh7722_rust.rs	fail	error[E0277]: `*const u16` cannot be shared between threads safely
+arch/arm/probes/kprobes/actions-thumb_rust.rs	fail	error: positional arguments cannot follow named arguments or explicit register arguments
+arch/arm/kernel/ptrace_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+arch/arc/kernel/perf_event_rust.rs	fail	error: null characters in C string literals are not supported
+arch/sparc/kernel/signal_64_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+arch/powerpc/lib/code-patching_rust.rs	fail	error: expected token: `,`
+arch/powerpc/mm/book3s64/hash_native_rust.rs	fail	error: `~` cannot be used as a unary operator
+arch/powerpc/mm/book3s64/slb_rust.rs	fail	error: outer attributes are not allowed on `if` and `else` branches
+arch/powerpc/platforms/pseries/eeh_pseries_rust.rs	fail	error: expected identifier, found keyword `where`
+arch/powerpc/platforms/pseries/dlpar_rust.rs	fail	error[E0603]: module `va_list` is private
+arch/powerpc/platforms/85xx/p1022_ds_rust.rs	fail	error[E0255]: the name `MAKE_AD` is defined multiple times
+arch/s390/kernel/crash_dump_rust.rs	fail	error[E0425]: cannot find type `memblock_region` in this scope
+arch/s390/kernel/dis_rust.rs	fail	error: unexpected closing delimiter: `}`
+arch/x86/events/intel/uncore_discovery_rust.rs	fail	error: expected `mut` or `const` keyword in raw pointer type
+arch/x86/kernel/cpu/microcode/core_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+arch/alpha/kernel/core_wildfire_rust.rs	fail	error: expected type, found keyword `mut`
+arch/m68k/coldfire/m53xx_rust.rs	fail	error[E0277]: `*const Clk` cannot be shared between threads safely
+kernel/context_tracking_rust.rs	fail	error[E0308]: mismatched types
+kernel/relay_rust.rs	fail	error[E0425]: cannot find value `VM_FAULT_OOM` in this scope
+kernel/cgroup/cpuset-v1_rust.rs	fail	error: prefix `c` is unknown
+kernel/cgroup/rstat_rust.rs	fail	error: `self` cannot be a raw identifier
+kernel/gcov/fs_rust.rs	fail	error: null characters in C string literals are not supported
+kernel/kcsan/report_rust.rs	fail	error[E0433]: cannot find `warn` in `kernel`
+security/keys/trusted-keys/trusted_tpm1_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+security/keys/encrypted-keys/encrypted_rust.rs	fail	error: argument never used
+block/blk-wbt_rust.rs	fail	error[E0425]: cannot find value `REQ_SYNC` in this scope
+drivers/rtc/rtc-rv3028_rust.rs	fail	error[E0425]: cannot find type `c_ulonglong` in this scope
+drivers/bcma/main_rust.rs	fail	error[E0308]: mismatched types
+drivers/hsi/hsi_core_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/ptp/ptp_ines_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/i3c/master/adi-i3c-master_rust.rs	fail	error: struct literal body without path
+drivers/thermal/cpufreq_cooling_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `"The span of pd is misaligned with cpufreq policy\n"`
+drivers/thermal/qcom/qcom-spmi-temp-alarm_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/net/ethernet/sfc/tc_conntrack_rust.rs	fail	error: expected identifier, found keyword `in`
+drivers/net/ethernet/huawei/hinic/hinic_tx_rust.rs	ok	
+drivers/net/ethernet/pensando/ionic/ionic_rx_filter_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/net/ethernet/broadcom/bcm4908_enet_rust.rs	fail	error[E0277]: `*const c_void` cannot be shared between threads safely
+drivers/net/ethernet/broadcom/genet/bcmmii_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/net/ethernet/chelsio/cxgb4/cxgb4_tc_mqprio_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/net/ethernet/hisilicon/hibmcge/hbg_ethtool_rust.rs	fail	error[E0433]: cannot find module or crate `bindings` in this scope
+drivers/net/ethernet/mellanox/mlx5/core/en/tc/sample_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/ethernet/mellanox/mlx4/mr_rust.rs	fail	error[E0204]: the trait `Copy` cannot be implemented for this type
+drivers/net/ethernet/netronome/nfp/abm/qdisc_rust.rs	fail	error[E0199]: implementing the trait `TcRedParent` is not unsafe
+drivers/net/ethernet/netronome/nfp/flower/match_rust.rs	ok	
+drivers/net/can/virtio_can_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/ath/ath10k/testmode_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/net/wireless/ath/ath9k/htc_drv_init_rust.rs	fail	error: expected `where`, `{`, `(`, or `;` after struct name, found `beacon_struct_placeholder`
+drivers/net/wireless/ath/ath12k/wifi7/hal_qcc2072_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+drivers/net/wireless/ath/ath5k/mac80211-ops_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/realtek/rtlwifi/rtl8723be/trx_rust.rs	fail	error[E0425]: cannot find type `c_ulonglong` in this scope
+drivers/net/wireless/realtek/rtlwifi/rtl8192cu/phy_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/intel/iwlwifi/iwl-trans_rust.rs	fail	error[E0133]: use of mutable static is unsafe and requires unsafe block
+drivers/net/wireless/ti/wlcore/init_rust.rs	ok	
+drivers/net/wireless/ti/wl1251/debugfs_rust.rs	fail	error[E0425]: cannot find function `msecs_to_jiffies` in crate `kernel::bindings`
+drivers/net/wireless/ti/wl1251/acx_rust.rs	ok	
+drivers/net/wwan/t7xx/t7xx_port_proxy_rust.rs	fail	error[E0277]: `*const t7xx_port_ops` cannot be shared between threads safely
+drivers/video/fbdev/omap/lcdc_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/video/fbdev/matrox/matroxfb_misc_rust.rs	fail	error: expected one of `.`, `;`, `?`, `where`, or an operator, found `"3"`
+drivers/tee/qcomtee/user_obj_rust.rs	fail	error[E0204]: the trait `Copy` cannot be implemented for this type
+drivers/firewire/node-tree-test_rust.rs	fail	error[E0277]: `*const kunit_suite` cannot be shared between threads safely
+drivers/acpi/sysfs_rust.rs	fail	error: expected one of `!`, `.`, `::`, `;`, `?`, `{`, or an operator, found keyword `const`
+drivers/acpi/acpica/psargs_rust.rs	fail	error: expected `,`, or `}`, found `acpi_parse_object`
+drivers/firmware/psci/psci_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/memory/tegra/tegra210_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/counter/microchip-tcb-capture_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_uint`, `kernel::bindings::c_void`, `kernel::binding
+drivers/power/supply/max77693_charger_rust.rs	fail	error[E0425]: cannot find type `power_supply` in this scope
+drivers/power/supply/surface_battery_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_uint`, `kernel::bindings::c_ulong`, `kernel::bindin
+drivers/power/supply/ds2780_battery_rust.rs	fail	error[E0433]: cannot find `module_license` in `kernel`
+drivers/infiniband/hw/efa/efa_main_rust.rs	fail	error: missing `fn` for function definition
+drivers/infiniband/hw/hfi1/ipoib_tx_rust.rs	fail	error[E0425]: cannot find type `netdev_queue` in this scope
+drivers/infiniband/sw/rxe/rxe_comp_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+drivers/mmc/host/moxart-mmc_rust.rs	fail	error[E0277]: `*const c_void` cannot be shared between threads safely
+drivers/scsi/isci/remote_node_context_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/scsi/snic/vnic_dev_rust.rs	fail	error[E0308]: mismatched types
+drivers/scsi/sym53c8xx_2/sym_nvram_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+drivers/iio/temperature/mlx90614_rust.rs	fail	error[E0433]: cannot find `module_author` in `kernel`
+drivers/iio/imu/inv_icm45600/inv_icm45600_gyro_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+drivers/iio/adc/ti-ads131m02_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/iio/adc/ad799x_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/iio/magnetometer/tmag5273_rust.rs	fail	error[E0425]: cannot find type `iio_dev` in this scope
+drivers/iio/magnetometer/ak8974_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/iio/dac/ad8460_rust.rs	fail	error[E0432]: unresolved import `kernel::ffi::CString`
+drivers/iio/dac/ad5755_rust.rs	fail	error[E0425]: cannot find type `iio_chan_spec` in this scope
+drivers/iio/frequency/adf4350_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/crypto/allwinner/sun4i-ss/sun4i-ss-core_rust.rs	fail	error[E0277]: `*mut c_void` cannot be shared between threads safely
+drivers/crypto/cavium/nitrox/nitrox_hal_rust.rs	ok	
+drivers/crypto/inside-secure/eip93/eip93-common_rust.rs	fail	error: expected identifier, found reserved identifier `_`
+drivers/crypto/ccp/sp-pci_rust.rs	fail	error: prefix `name` is unknown
+drivers/dma/idma64_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/dma/timb_dma_rust.rs	fail	error: multiple unused formatting arguments
+drivers/spi/spi-bcm63xx_rust.rs	fail	error: missing pattern for `...` argument
+drivers/hwtracing/coresight/coresight-tmc-core_rust.rs	fail	error[E0425]: cannot find type `amba_id` in this scope
+drivers/usb/typec/tcpm/wcove_rust.rs	fail	error[E0425]: cannot find type `tcpm_port` in crate `bindings`
+drivers/usb/mtu3/mtu3_core_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::dev_err`
+drivers/usb/mon/mon_text_rust.rs	fail	error[E0463]: can't find crate for `alloc`
+drivers/usb/dwc3/dwc3-pci_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/usb/image/microtek_rust.rs	fail	error[E0425]: cannot find type `scsi_cmnd` in this scope
+drivers/usb/renesas_usbhs/common_rust.rs	fail	error[E0659]: `GFP_KERNEL` is ambiguous
+drivers/bluetooth/hci_h5_rust.rs	fail	error[E0428]: the name `acpi_gpio_params` is defined multiple times
+drivers/md/dm-log-writes_rust.rs	fail	error: expected one of `!`, `)`, `,`, `.`, `::`, `?`, `{`, or an operator, found `Константин`
+drivers/md/dm-ima_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+drivers/md/dm-vdo/indexer/sparse-cache_rust.rs	fail	error[E0433]: cannot find module or crate `std` in this scope
+drivers/vdpa/mlx5/core/mr_rust.rs	fail	error: `->` is not valid syntax for field accesses and method calls
+drivers/regulator/act8865-regulator_rust.rs	fail	error[E0277]: `*const RegmapRange` cannot be shared between threads safely
+drivers/regulator/max77620-regulator_rust.rs	fail	error: expected item, found keyword `let`
+drivers/regulator/tps65219-regulator_rust.rs	fail	error: expected a trait, found type
+drivers/s390/cio/cio_rust.rs	fail	error[E0596]: cannot borrow immutable static item `dummy_irq_chip` as mutable
+drivers/s390/char/tape_3490_rust.rs	fail	error[E0433]: cannot find `this_module` in `kernel`
+drivers/reset/reset-sky1_rust.rs	fail	error[E0425]: cannot find type `reset_controller_dev` in this scope
+drivers/ps3/ps3-sys-manager_rust.rs	fail	error[E0061]: this function takes 3 arguments but 1 argument was supplied
+drivers/clk/socfpga/clk-agilex5_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::c_int`
+drivers/clk/davinci/da8xx-cfgchip_rust.rs	fail	error[E0425]: cannot find value `of_clk_hw_simple_get` in this scope
+drivers/clk/qcom/videocc-sm8550_rust.rs	fail	error[E0428]: the name `VIDEO_CC_PLL0` is defined multiple times
+drivers/clk/hisilicon/clk-hi3559a_rust.rs	fail	error[E0422]: cannot find struct, variant or union type `driver` in this scope
+drivers/hwmon/ntc_thermistor_rust.rs	fail	error: expected `mut` or `const` keyword in raw pointer type
+drivers/hwmon/nzxt-smart2_rust.rs	fail	error: expected one of `:`, `@`, or `|`, found `,`
+drivers/mailbox/ti-msgmgr_rust.rs	fail	error: cannot find macro `offset_of` in this scope
+drivers/comedi/drivers/comedi_8254_rust.rs	fail	error[E0432]: unresolved import `kernel::c_int`
+drivers/tty/serial/max3100_rust.rs	fail	error[E0277]: `*const core::ffi::c_void` cannot be shared between threads safely
+drivers/tty/serial/rsci_rust.rs	fail	error[E0277]: `*const sci_port_params_bits` cannot be shared between threads safely
+drivers/hid/hid-alps_rust.rs	fail	error: missing parameters for function definition
+drivers/bus/sunxi-rsb_rust.rs	fail	error[E0433]: cannot find `module_license` in `kernel`
+drivers/pci/xen-pcifront_rust.rs	fail	error: expected identifier, found keyword `where`
+drivers/pci/controller/pcie-xilinx-cpm_rust.rs	fail	error[E0425]: cannot find type `pci_config_window` in crate `b`
+drivers/pci/hotplug/acpiphp_ibm_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_ulong`, `kernel::bindings::c_void`, `kernel::bindin
+drivers/phy/realtek/phy-rtk-usb3_rust.rs	fail	error[E0425]: cannot find type `u8_t` in this scope
+drivers/media/rc/serial_ir_rust.rs	fail	error[E0425]: cannot find type `rc_dev` in this scope
+drivers/media/platform/nxp/imx8-isi/imx8-isi-hw_rust.rs	fail	error[E0603]: module `va_list` is private
+drivers/media/platform/xilinx/xilinx-tpg_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/media/platform/renesas/vsp1/vsp1_entity_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/media/platform/renesas/vsp1/vsp1_drv_rust.rs	fail	error[E0425]: cannot find type `rcar_fcp` in this scope
+drivers/media/usb/pvrusb2/pvrusb2-sysfs_rust.rs	fail	error: `->` is not valid syntax for field accesses and method calls
+drivers/media/usb/gspca/spca506_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/media/usb/go7007/go7007-driver_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+drivers/media/usb/dvb-usb/technisat-usb2_rust.rs	fail	error[E0603]: module `va_list` is private
+drivers/media/dvb-frontends/tc90522_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_uint`, `kernel::bindings::c_ulong`, `kernel::bindin
+drivers/media/dvb-frontends/s5h1411_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::dvb_frontend`, `kernel::bindings::dvb_frontend_ops`, `kernel::bindings::dtv_frontend_properties`, `kernel::b
+drivers/media/dvb-frontends/mn88443x_rust.rs	fail	error: expected type, found `8`
+drivers/media/pci/cx88/cx88-mpeg_rust.rs	fail	error: expected identifier, found keyword `where`
+drivers/media/i2c/max96714_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/media/i2c/adv748x/adv748x-core_rust.rs	fail	error[E0433]: cannot find `module_license` in `kernel`
+drivers/mtd/ubi/debug_rust.rs	fail	error[E0425]: cannot find type `mtd_info_info` in this scope
+drivers/mtd/ubi/kapi_rust.rs	fail	error: return types are denoted using `->`
+drivers/mtd/maps/vmu-flash_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/mtd/nand/raw/mpc5121_nfc_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/extcon/extcon-rt8973a_rust.rs	fail	error[E0425]: cannot find type `extcon_dev` in crate `bindings`
+drivers/gpu/ipu-v3/ipu-di_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+drivers/gpu/host1x/bus_rust.rs	fail	error[E0428]: the name `Host1xClient` is defined multiple times
+drivers/gpu/drm/drm_panel_orientation_quirks_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::dmi_first_match`, `kernel::bindings::dmi_get_system_info`, `kernel::bindings::dmi_strmatch`, `kernel::bindin
+drivers/gpu/drm/panfrost/panfrost_gem_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/gpu/drm/mediatek/mtk_disp_ovl_adaptor_rust.rs	fail	error[E0566]: conflicting representation hints
+drivers/gpu/drm/vmwgfx/vmwgfx_so_rust.rs	fail	error: expected one of `!`, `(`, `+`, `,`, `::`, `:`, `<`, `=`, or `>`, found `vmw_view_destroy`
+drivers/gpu/drm/vmwgfx/vmwgfx_validation_rust.rs	fail	error[E0308]: mismatched types
+drivers/gpu/drm/radeon/radeon_gem_rust.rs	fail	error: expected expression, found `as`
+drivers/gpu/drm/radeon/radeon_clocks_rust.rs	fail	error[E0425]: cannot find type `device_node` in this scope
+drivers/gpu/drm/atmel-hlcdc/atmel_hlcdc_crtc_rust.rs	fail	error: `<` is interpreted as a start of generic arguments for `u64`, not a comparison
+drivers/gpu/drm/bridge/parade-ps8640_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/gpu/drm/msm/hdmi/hdmi_phy_8996_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/gpu/drm/panel/panel-sony-acx565akm_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/gpu/drm/rockchip/rockchip_lvds_rust.rs	fail	error[E0428]: the name `rockchip_lvds` is defined multiple times
+drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v10_3_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u16`
+drivers/gpu/drm/amd/amdgpu/amdgpu_dev_coredump_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/gpu/drm/amd/amdgpu/df_v3_6_rust.rs	fail	error: invalid suffix `ULL` for number literal
+drivers/gpu/drm/amd/amdgpu/umc_v6_7_rust.rs	ok	
+drivers/gpu/drm/amd/amdgpu/jpeg_v5_0_0_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/gpu/drm/amd/amdgpu/soc_v1_0_rust.rs	fail	error[E0277]: `*const AmdgpuVideoCodecInfo` cannot be shared between threads safely
+drivers/gpu/drm/amd/amdgpu/amdgpu_sdma_rust.rs	fail	error[E0425]: cannot find type `c_bool` in module `core::ffi`
+drivers/gpu/drm/amd/display/modules/info_packet/info_packet_rust.rs	ok	
+drivers/gpu/drm/amd/display/dc/dce/dce_opp_rust.rs	fail	error: this trait cannot be derived for unions
+drivers/gpu/drm/amd/display/dc/mpc/dcn20/dcn20_mpc_rust.rs	fail	error[E0277]: the trait bound `dc_debug: Default` is not satisfied
+drivers/gpu/drm/amd/display/dc/dcn10/dcn10_hw_sequencer_debug_rust.rs	fail	error: expected one of `(`, `.`, `::`, `;`, `?`, `}`, or an operator, found `,`
+drivers/gpu/drm/xe/xe_sriov_vf_ccs_rust.rs	fail	error[E0433]: cannot find `bug` in `kernel`
+drivers/gpu/drm/xe/xe_ras_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/gpu/drm/i915/display/intel_hdcp_gsc_message_rust.rs	fail	error[E0277]: the trait bound `[u8; 522]: Default` is not satisfied
+drivers/pinctrl/pinctrl-stmfx_rust.rs	fail	error[E0428]: the name `handle_edge_irq` is defined multiple times
+drivers/pinctrl/pinctrl-k230_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/pinctrl/mvebu/pinctrl-mvebu_rust.rs	fail	error[E0425]: cannot find value `PIN_MAP_TYPE_MUX_GROUP` in this scope
+drivers/pinctrl/bcm/pinctrl-brcmstb-bcm2712_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/pinctrl/meson/pinctrl-meson_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/misc/enclosure_rust.rs	fail	error: no rules expected `(`
+drivers/ata/pata_ali_rust.rs	fail	error[E0425]: cannot find type `ata_port_operations` in this scope
+drivers/ata/sata_highbank_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::DMA_BIT_MASK`
+drivers/ata/pata_amd_rust.rs	fail	error: invalid suffix `u8_` for number literal
+drivers/leds/blink/leds-lgm-sso_rust.rs	fail	error[E0425]: cannot find function `regmap_update_bits` in crate `bindings`
+drivers/accel/ethosu/ethosu_gem_rust.rs	fail	error[E0277]: `*const vm_operations_struct` cannot be shared between threads safely
+drivers/edac/i10nm_base_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/hv/mshv_root_hv_call_rust.rs	fail	error: this trait cannot be derived for unions
+drivers/hv/hv_kvp_rust.rs	fail	error[E0277]: the trait bound `[u8; 50]: Default` is not satisfied
+drivers/soc/qcom/qcom_pd_mapper_rust.rs	fail	error[E0658]: meta-variable expressions are unstable
+net/ethernet/eth_rust.rs	fail	error[E0425]: cannot find type `hh_cache` in this scope
+net/netfilter/nfnetlink_rust.rs	fail	error: null characters in C string literals are not supported
+net/netfilter/xt_recent_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+net/rxrpc/af_rxrpc_rust.rs	fail	error: expected one of `,` or `>`, found `(`
+net/rxrpc/key_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_long`, `kernel::bindings::c_void`, `kernel::binding
+net/bridge/br_if_rust.rs	fail	error[E0277]: `*const c_void` cannot be shared between threads safely
+net/bridge/br_switchdev_rust.rs	fail	error[E0119]: conflicting implementations of trait `Clone` for type `br_mdb_dst`
+net/tipc/msg_rust.rs	fail	error[E0609]: no field `next` on type `kernel::bindings::sk_buff`
+net/xfrm/xfrm_compat_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::GFP_USER`
+lib/kobject_uevent_rust.rs	fail	error: cannot find macro `offset_of` in this scope
+lib/crypto/mldsa_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_int`, `kernel::bindings::c_uchar`, `kernel::bindings::c_void`
+mm/numa_memblks_rust.rs	fail	error: null characters in C string literals are not supported
+fs/nfsd/nfscache_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+fs/xfs/xfs_health_rust.rs	fail	error[E0425]: cannot find value `GFP_NOFS` in crate `kernel::bindings`
+fs/xfs/libxfs/xfs_inode_fork_rust.rs	fail	error: null characters in C string literals are not supported
+fs/btrfs/lzo_rust.rs	fail	error[E0277]: cannot subtract `*mut T` from `usize`
+fs/btrfs/xattr_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+fs/nls/nls_cp862_rust.rs	fail	error[E0080]: index out of bounds: the length is 256 but the index is 256
+fs/ocfs2/dlm/dlmlock_rust.rs	fail	error[E0308]: mismatched types
+fs/notify/fsnotify_rust.rs	fail	error[E0425]: cannot find function, tuple struct or tuple variant `READ_ONCE` in module `ptr`
+fs/ntfs3/lib/lzx_decompress_rust.rs	fail	error: expected one of `!` or `::`, found `;`
+fs/ubifs/log_rust.rs	fail	error: null characters in C string literals are not supported
+fs/lockd/svc_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+fs/dlm/rcom_rust.rs	ok	
+fs/dlm/lockspace_rust.rs	ok	
+fs/nfs/callback_proc_rust.rs	fail	error[E0432]: unresolved import `core::mem::zeroes`
+fs/smb/server/mgmt/user_session_rust.rs	fail	error[E0428]: the name `ksmbd_session_rpc_close` is defined multiple times
+fs/netfs/write_issue_rust.rs	fail	error[E0308]: mismatched types
+crypto/api_rust.rs	fail	error: cannot find macro `addr_of` in this scope
+sound/drivers/portman2x4_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::pardevice`, `kernel::bindings::parport`
+sound/drivers/opl4/opl4_synth_rust.rs	fail	error[E0308]: mismatched types
+sound/atmel/ac97c_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+sound/usb/qcom/usb_audio_qmi_v01_rust.rs	fail	error[E0277]: `*const qmi_elem_info` cannot be shared between threads safely
+sound/isa/sb/sb_mixer_rust.rs	fail	error[E0425]: cannot find value `SB_DSP4_LINE_DEV` in this scope
+sound/isa/gus/interwave_rust.rs	fail	error: null characters in C string literals are not supported
+sound/pci/lola/lola_pcm_rust.rs	fail	error[E0432]: unresolved imports `kernel::c_int`, `kernel::c_uint`, `kernel::c_ulong`, `kernel::c_void`
+sound/soc/codecs/tda7419_rust.rs	fail	error[E0433]: cannot find `rust_helper_no_mangle` in `bindings`
+sound/soc/codecs/tas2562_rust.rs	fail	error: null characters in C string literals are not supported
+sound/soc/codecs/adau1781_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_ulong`, `kernel::bindings::c_void`
+sound/soc/codecs/rt1316-sdw_rust.rs	fail	error[E0425]: cannot find type `snd_soc_component` in this scope
+sound/soc/mediatek/mt8189/mt8189-afe-clk_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+sound/soc/mediatek/mt8195/mt8195-dai-adda_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+sound/soc/mediatek/mt8196/mt8196-dai-tdm_rust.rs	fail	error[E0408]: variable `SNDRV_PCM_TRIGGER_RESUME` is not bound in all patterns
+sound/soc/atmel/atmel-pdmic_rust.rs	fail	error: expected identifier, found keyword `ref`
+sound/soc/renesas/rcar/gen_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+sound/soc/intel/avs/ipc_rust.rs	fail	error[E0133]: access to union field is unsafe and requires unsafe block
+sound/soc/tegra/tegra210_mixer_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+arch/arm/mm/fault_rust.rs	fail	error: null characters in C string literals are not supported
+arch/arm/mach-s3c/gpio-samsung_rust.rs	fail	error[E0308]: mismatched types
+arch/arc/mm/tlb_rust.rs	fail	error[E0425]: cannot find value `PAGE_MASK` in this scope
+arch/sparc/mm/tsb_rust.rs	fail	error[E0425]: cannot find function `spin_lock_init` in crate `bindings`
+arch/powerpc/math-emu/math_efp_rust.rs	fail	error[E0599]: no method named `ceil` found for type `f64` in the current scope
+arch/powerpc/mm/book3s64/slice_rust.rs	fail	error[E0428]: the name `get_slice_psize` is defined multiple times
+arch/powerpc/kernel/security_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+arch/x86/lib/insn_rust.rs	ok	
+arch/x86/kernel/kgdb_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `"Cannot remove hw breakpoint at %lx\n"`
+arch/alpha/kernel/core_mcpcia_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+arch/alpha/kernel/core_t2_rust.rs	fail	error: expected identifier, found keyword `where`
+arch/mips/net/bpf_jit_comp_rust.rs	fail	error[E0425]: cannot find type `bpf_binary_header` in this scope
+arch/mips/kvm/mmu_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+arch/mips/kernel/branch_rust.rs	fail	error[E0308]: mismatched types
+arch/arm64/kvm/hypercalls_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+kernel/acct_rust.rs	fail	error[E0422]: cannot find struct, variant or union type `ctl_table__bindgen_ty_1` in this scope
+kernel/umh_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+kernel/module/stats_rust.rs	fail	error[E0277]: `*mut kernel::bindings::module` cannot be shared between threads safely
+security/landlock/tsync_rust.rs	fail	error[E0433]: cannot find module or crate `bindings` in this scope
+block/blk-crypto-fallback_rust.rs	fail	error[E0432]: unresolved import `core::mem::Union`
+block/partitions/efi_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/mfd/max8925-core_rust.rs	fail	error: identifier contains non-ASCII characters
+drivers/mfd/sec-irq_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/rtc/rtc-renesas-rtca3_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/vfio/pci/vfio_pci_intrs_rust.rs	ok	
+drivers/thermal/gov_power_allocator_rust.rs	fail	error: argument never used
+drivers/net/wan/hdlc_fr_rust.rs	fail	error[E0425]: cannot find type `hdlc_device` in this scope
+drivers/net/ethernet/aquantia/atlantic/hw_atl/hw_atl_a0_rust.rs	ok	
+drivers/net/ethernet/huawei/hinic/hinic_hw_api_cmd_rust.rs	fail	error[E0425]: cannot find function `rust_helper_sema_init` in crate `kernel::bindings`
+drivers/net/ethernet/stmicro/stmmac/dwxgmac2_dma_rust.rs	ok	
+drivers/net/ethernet/freescale/fs_enet/fs_enet-main_rust.rs	fail	error: struct literal body without path
+drivers/net/ethernet/marvell/octeon_ep/octep_cn9k_pf_rust.rs	fail	error[E0425]: cannot find type `c_ulong` in this scope
+drivers/net/ethernet/chelsio/cxgb3/ael1002_rust.rs	ok	
+drivers/net/ethernet/google/gve/gve_tx_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/wangxun/txgbe/txgbe_fdir_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/net/ethernet/amd/xgbe/xgbe-ethtool_rust.rs	fail	error[E0425]: cannot find function `size_of_field` in module `core::mem`
+drivers/net/ethernet/qualcomm/emac/emac_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/net/ethernet/intel/fm10k/fm10k_ethtool_rust.rs	fail	error: no rules expected `swapi`
+drivers/net/ethernet/intel/igc/igc_mac_rust.rs	fail	error[E0425]: cannot find type `u16` in crate `bindings`
+drivers/net/ethernet/intel/i40e/i40e_xsk_rust.rs	fail	error: expected one of `:`, `@`, or `|`, found `,`
+drivers/net/ethernet/airoha/airoha_npu_rust.rs	fail	error[E0433]: cannot find module or crate `bindings` in this scope
+drivers/net/ethernet/hisilicon/hns/hns_dsaf_rcb_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/net/ethernet/hisilicon/hns/hns_dsaf_gmac_rust.rs	fail	error: invalid suffix `u32_` for number literal
+drivers/net/ethernet/micrel/ks8851_common_rust.rs	fail	error: cannot find macro `offset_of` in this scope
+drivers/net/ethernet/mellanox/mlx5/core/en/fs_tt_redirect_rust.rs	ok	
+drivers/net/ethernet/mellanox/mlxsw/core_acl_flex_keys_rust.rs	fail	error[E0425]: cannot find function `rust_helper_WARN_ON` in crate `kernel::bindings`
+drivers/net/can/bxcan_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/can/usb/ems_usb_rust.rs	fail	error[E0425]: cannot find type `net_device_stats` in crate `kernel::bindings`
+drivers/net/can/slcan/slcan-core_rust.rs	fail	error[E0425]: cannot find type `can_frame` in this scope
+drivers/net/dsa/ks8995_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/ath/ath10k/usb_rust.rs	fail	error[E0539]: malformed `cfg` attribute input
+drivers/net/wireless/ath/ath11k/spectral_rust.rs	fail	error[E0428]: the name `relay_file_operations` is defined multiple times
+drivers/net/wireless/ath/ath11k/wow_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/net/wireless/ath/ath5k/pcu_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/net/wireless/quantenna/qtnfmac/core_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/wireless/marvell/libertas/mesh_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/broadcom/b43/xmit_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/net/wireless/broadcom/b43/phy_lcn_rust.rs	fail	error[E0425]: cannot find function `rust_helper_kmalloc` in crate `kernel::bindings`
+drivers/net/wireless/realtek/rtw89/pci_be_rust.rs	fail	error[E0425]: cannot find value `R_BE_WDT_AW` in this scope
+drivers/net/wireless/intel/iwlwifi/mvm/power_rust.rs	fail	error[E0428]: the name `IWL_MVM_PS_HEAVY_TX_THLD_PERCENT` is defined multiple times
+drivers/net/wireless/intel/iwlwifi/dvm/devices_rust.rs	fail	error[E0425]: cannot find function `rollback_side_effects` in module `core::hint`
+drivers/net/wireless/intel/iwlegacy/3945-rs_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/net/wireless/microchip/wilc1000/sdio_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/wwan/qcom_bam_dmux_rust.rs	fail	error[E0425]: cannot find type `dma_async_tx_descriptor` in this scope
+drivers/net/phy/adin_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/phy/phy-core_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/net/netdevsim/netdev_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/video/fbdev/carminefb_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/video/fbdev/ffb_rust.rs	fail	error: the `repr(align(...))` attribute cannot be used on struct fields
+drivers/video/fbdev/s1d13xxxfb_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/video/fbdev/matrox/matroxfb_crtc2_rust.rs	fail	error: expected one of `.`, `;`, `?`, `where`, or an operator, found `"3"`
+drivers/acpi/utils_rust.rs	fail	error: expected expression, found keyword `const`
+drivers/acpi/acpica/hwregs_rust.rs	ok	
+drivers/firmware/cirrus/test/cs_dsp_test_callbacks_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/input/serio/hp_sdc_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/input/misc/ati_remote2_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/gpio/gpio-mxc_rust.rs	fail	error[E0015]: cannot call non-const function `compat_bytes` in statics
+drivers/power/supply/ip5xxx_power_rust.rs	fail	error[E0425]: cannot find type `power_supply` in crate `bindings`
+drivers/perf/alibaba_uncore_drw_pmu_rust.rs	fail	error[E0574]: expected struct, variant or union type, found enum `c_void`
+drivers/perf/fsl_imx8_ddr_perf_rust.rs	fail	error[E0704]: incorrect visibility restriction
+drivers/perf/arm_dsu_pmu_rust.rs	fail	error: unknown start of token: \u{2014}
+drivers/perf/arm_pmu_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/infiniband/hw/usnic/usnic_ib_main_rust.rs	fail	error[E0433]: cannot find `module_license` in `kernel`
+drivers/infiniband/sw/rxe/rxe_qp_rust.rs	fail	error: missing parameters for function definition
+drivers/infiniband/core/iwpm_util_rust.rs	fail	error: free function without a body
+drivers/mmc/host/wmt-sdmmc_rust.rs	fail	error: expected expression, found `)`
+drivers/mmc/host/mxcmmc_rust.rs	fail	error: free function without a body
+drivers/mmc/host/tifm_sd_rust.rs	fail	error: cannot find macro `addr_of` in this scope
+drivers/scsi/mvsas/mv_94xx_rust.rs	fail	error: expected one of `:`, `;`, `<`, `=`, or `where`, found `profits`
+drivers/iio/light/opt3001_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/iio/imu/st_lsm6dsx/st_lsm6dsx_shub_rust.rs	fail	error: expected `:`, found `?`
+drivers/iio/proximity/isl29501_rust.rs	fail	error: cannot find macro `addr_of` in this scope
+drivers/iio/adc/stm32-adc-core_rust.rs	fail	error[E0428]: the name `stm32_adc_priv` is defined multiple times
+drivers/iio/pressure/hsc030pa_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/iio/dac/ad5758_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+drivers/platform/x86/silicom-platform_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/platform/x86/x86-android-tablets/other_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/platform/x86/intel/pmc/lnl_rust.rs	fail	error[E0425]: cannot find value `CNP_PMC_LTR_SPA` in this scope
+drivers/platform/chrome/chromeos_laptop_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/platform/goldfish/goldfish_pipe_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/crypto/marvell/octeontx/otx_cptvf_main_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/crypto/intel/keembay/ocs-hcu_rust.rs	ok	
+drivers/dma/owl-dma_rust.rs	fail	error: cannot find macro `addr_of` in this scope
+drivers/dma/fsl-dpaa2-qdma/dpaa2-qdma_rust.rs	fail	error: expected identifier, found keyword `match`
+drivers/devfreq/tegra30-devfreq_rust.rs	fail	error[E0277]: `*const TegraDevfreqDeviceConfig` cannot be shared between threads safely
+drivers/spi/spi-au1550_rust.rs	fail	error: free function without a body
+drivers/usb/gadget/function/f_uac1_legacy_rust.rs	fail	error: prefix `name` is unknown
+drivers/usb/usbip/usbip_common_rust.rs	fail	error: malformed loop label
+drivers/usb/dwc2/debugfs_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/usb/host/ohci-dbg_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/usb/host/fhci-sched_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/usb/host/ohci-hub_rust.rs	fail	error: invalid suffix `u32_` for number literal
+drivers/usb/phy/phy-ab8500-usb_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/usb/musb/musb_cppi41_rust.rs	fail	error[E0428]: the name `cppi41_dma_callback` is defined multiple times
+drivers/base/power/qos_rust.rs	fail	error: cannot find macro `offset_of` in this scope
+drivers/regulator/cpcap-regulator_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+drivers/clk/aspeed/clk-aspeed_rust.rs	fail	error[E0603]: module `va_list` is private
+drivers/clk/mediatek/clk-mt8167_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/clk/at91/sam9x7_rust.rs	fail	error[E0433]: cannot find module or crate `bindings` in this scope
+drivers/clk/zynq/clkc_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/clk/rockchip/clk-rk3228_rust.rs	fail	error[E0658]: meta-variable expressions are unstable
+drivers/clk/qcom/gpucc-sm8450_rust.rs	fail	error: prefix `name` is unknown
+drivers/iommu/iova_rust.rs	fail	error[E0428]: the name `iova_magazine_cache` is defined multiple times
+drivers/nvdimm/dimm_devs_rust.rs	fail	error[E0425]: cannot find value `NVDIMM_DEVICE_TYPE` in this scope
+drivers/hwmon/pmbus/mpq8646_rust.rs	fail	error: expected identifier, found keyword `unsafe`
+drivers/staging/media/ipu7/ipu7-mmu_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/staging/media/ipu7/ipu7-isys-csi-phy_rust.rs	fail	error[E0425]: cannot find value `VERSION` in this scope
+drivers/staging/media/atomisp/i2c/atomisp-gc2235_rust.rs	fail	error: expected one of `!`, `.`, `::`, `;`, `?`, `{`, `}`, or an operator, found `fail_power`
+drivers/comedi/drivers/addi_apci_3xxx_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/comedi/drivers/dt9812_rust.rs	fail	error[E0603]: module `va_list` is private
+drivers/tty/serial/ip22zilog_rust.rs	fail	error[E0425]: cannot find type `uart_port` in this scope
+drivers/tty/serial/sb1250-duart_rust.rs	fail	error[E0425]: cannot find type `uart_port` in this scope
+drivers/tty/serial/sunsab_rust.rs	fail	error[E0425]: cannot find value `IRQ_HANDLED` in this scope
+drivers/tty/serial/serial_txx9_rust.rs	ok	
+drivers/tty/serial/sunplus-uart_rust.rs	fail	error[E0425]: cannot find type `uart_port` in this scope
+drivers/hid/hid-ft260_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/hid/hid-roccat-kone_rust.rs	fail	error[E0425]: cannot find type `hid_device` in this scope
+drivers/hid/bpf/progs/Huion__Dial-2.bpf_rust.rs	fail	error: invalid character '.' in crate name: `Huion__Dial_2.bpf_rust`
+drivers/hid/intel-ish-hid/ishtp/hbm_rust.rs	fail	error[E0308]: mismatched types
+drivers/bus/fsl-mc/dprc_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::u16`, `kernel::bindings::u32`, `kernel::bindings::u64`, `kernel::bindings::u8`
+drivers/bus/fsl-mc/dprc-driver_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/pci/controller/pcie-apple_rust.rs	fail	error: expected identifier, found keyword `where`
+drivers/media/rc/ene_ir_rust.rs	fail	error[E0425]: cannot find type `c_ushort` in this scope
+drivers/media/platform/samsung/exynos4-is/fimc-m2m_rust.rs	fail	error[E0277]: `*mut c_void` cannot be shared between threads safely
+drivers/media/platform/xilinx/xilinx-dma_rust.rs	fail	error[E0277]: `*mut c_void` cannot be shared between threads safely
+drivers/media/platform/renesas/rcar-isp/core-io_rust.rs	fail	error[E0428]: the name `vsp1_isp_get_bus_master` is defined multiple times
+drivers/media/platform/verisilicon/rockchip_vpu_hw_rust.rs	fail	error[E0425]: cannot find type `c_ulong` in this scope
+drivers/media/platform/verisilicon/hantro_g1_vp8_dec_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/media/platform/verisilicon/hantro_h264_rust.rs	fail	error[E0060]: this function takes at least 4 arguments but 2 arguments were supplied
+drivers/media/platform/sunxi/sun8i-a83t-mipi-csi2/sun8i_a83t_mipi_csi2_rust.rs	fail	error[E0428]: the name `sun8i_a83t_mipi_csi2_init` is defined multiple times
+drivers/media/platform/rockchip/rkcif/rkcif-capture-mipi_rust.rs	fail	error[E0425]: cannot find value `V4L2_PIX_FMT_YUYV` in this scope
+drivers/media/usb/cx231xx/cx231xx-pcb-cfg_rust.rs	ok	
+drivers/media/usb/gspca/gl860/gl860-mi2020_rust.rs	fail	error[E0308]: mismatched types
+drivers/media/usb/dvb-usb/az6027_rust.rs	fail	error: pointers cannot be cast to integers during const eval
+drivers/media/dvb-frontends/dib3000mc_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+drivers/media/dvb-frontends/cxd2880/cxd2880_tnrdmd_dvbt2_rust.rs	fail	error[E0605]: non-primitive cast: `unsafe extern "C" fn(*mut Cx2880Tnrdmd, *mut Cx2880Dvbt2TuneParam) -> i32` as `unsafe extern "C" fn() -> i32`
+drivers/media/pci/bt8xx/bttv-risc_rust.rs	fail	error[E0308]: mismatched types
+drivers/media/pci/cx25821/cx25821-video_rust.rs	fail	error: cannot find macro `addr_of` in this scope
+drivers/media/pci/cobalt/cobalt-driver_rust.rs	fail	error: expected one of `!`, `.`, `::`, `;`, `?`, `{`, `}`, or an operator, found `err`
+drivers/media/pci/pluto2/pluto2_rust.rs	fail	error: extern items cannot be `const`
+drivers/media/i2c/ov5695_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/media/i2c/ov2685_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/media/i2c/imx471_rust.rs	fail	error: missing parameters for function definition
+drivers/media/i2c/imx208_rust.rs	fail	error[E0433]: cannot find `module_license` in `kernel`
+drivers/char/hpet_rust.rs	fail	error[E0425]: cannot find value `IRQ_NONE` in this scope
+drivers/mtd/nftlmount_rust.rs	fail	error[E0425]: cannot find type `erase_info` in this scope
+drivers/mtd/mtdchar_rust.rs	fail	error[E0408]: variable `MEMGETREGIONINFO` is not bound in all patterns
+drivers/mtd/devices/mtd_intel_dg_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/thunderbolt/tmu_rust.rs	ok	
+drivers/gpu/drm/drm_gem_shmem_helper_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/gpu/drm/vc4/vc4_validate_shaders_rust.rs	fail	error[E0605]: non-primitive cast: `drm_device` as `*mut vc4_dev`
+drivers/gpu/drm/arm/malidp_planes_rust.rs	fail	error: comparison operators cannot be chained
+drivers/gpu/drm/ast/ast_2500_rust.rs	fail	error[E0425]: cannot find value `ast_use_p2a` in this scope
+drivers/gpu/drm/vmwgfx/vmwgfx_fence_rust.rs	fail	error[E0425]: cannot find type `ttm_base_object` in this scope
+drivers/gpu/drm/radeon/radeon_vce_rust.rs	ok	
+drivers/gpu/drm/radeon/rv730_dpm_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/gpu/drm/bridge/ite-it6263_rust.rs	fail	error: expected expression, found keyword `mut`
+drivers/gpu/drm/rockchip/dw_hdmi_qp-rockchip_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/gpu/drm/amd/amdgpu/mmhub_v2_0_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::u32`, `kernel::bindings::u64`
+drivers/gpu/drm/amd/display/dc/dml/dcn35/dcn35_fpu_rust.rs	fail	error[E0614]: type `plane_state` cannot be dereferenced
+drivers/gpu/drm/amd/display/dc/dml/dcn351/dcn351_fpu_rust.rs	fail	error[E0277]: the trait bound `[pipe_ctx_raw; 64]: Default` is not satisfied
+drivers/gpu/drm/amd/display/dc/dml2_0/dml21/src/dml2_pmo/dml2_pmo_dcn6_rust.rs	fail	error[E0070]: invalid left-hand side of assignment
+drivers/gpu/drm/amd/display/dc/hubbub/dcn21/dcn21_hubbub_rust.rs	fail	error[E0277]: `*const c_void` cannot be shared between threads safely
+drivers/gpu/drm/sitronix/st7571_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/gpu/drm/mxsfb/lcdif_kms_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/gpu/drm/nouveau/nvkm/engine/gr/ctxgf108_rust.rs	fail	error[E0277]: `*const gf100_gr_init` cannot be shared between threads safely
+drivers/gpu/drm/nouveau/dispnv04/tvmodesnv17_rust.rs	fail	error: invalid suffix `c` for number literal
+drivers/gpu/drm/i915/i915_debugfs_rust.rs	fail	error: missing parameters for function definition
+drivers/gpu/drm/i915/gt/selftest_workarounds_rust.rs	fail	error: unexpected end of macro invocation
+drivers/gpu/drm/i915/gt/uc/intel_guc_log_rust.rs	fail	error: pointers cannot be cast to integers during const eval
+drivers/gpu/drm/i915/display/intel_dp_hdcp_rust.rs	fail	error[E0425]: cannot find type `_ssize_t` in this scope
+drivers/gpu/drm/i915/gem/i915_gem_ttm_move_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_int`, `kernel::bindings::c_long`, `kernel::bindings::c_ulong`, `kernel::bindings::c_void`
+drivers/pinctrl/sunxi/pinctrl-sun8i-v3s_rust.rs	fail	error: expected one of `!`, `)`, `,`, `.`, `::`, `?`, `{`, or an operator, found `literal` metavariable
+drivers/pinctrl/sunxi/pinctrl-sun50i-a64_rust.rs	fail	error[E0432]: unresolved import `kernel::c_int`
+drivers/pinctrl/qcom/pinctrl-ipq9574_rust.rs	fail	error[E0433]: cannot find `module_license` in `kernel`
+drivers/misc/keba/cp500_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/misc/lkdtm/bugs_rust.rs	fail	error: expected `;` or `]`, found `c_char`
+drivers/ata/pata_pdc2027x_rust.rs	fail	error[E0425]: cannot find type `ata_port_info` in crate `bindings`
+drivers/leds/leds-bd2802_rust.rs	fail	error: prefix `name` is unknown
+drivers/leds/leds-lm3532_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_void`, `kernel::bindings::u32`, `kernel::bindings::
+drivers/leds/flash/leds-max77693_rust.rs	fail	error[E0425]: cannot find type `led_classdev_flash` in this scope
+drivers/accel/habanalabs/common/hwmon_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/accel/ivpu/ivpu_drv_rust.rs	fail	error: an inner attribute is not permitted following an outer doc comment
+drivers/ssb/driver_pcicore_rust.rs	fail	error: expected identifier, found keyword `where`
+drivers/i2c/i2c-atr_rust.rs	fail	error[E0433]: cannot find `module_author` in `kernel`
+drivers/i2c/busses/i2c-mpc_rust.rs	fail	error[E0277]: `*const MpcI2cData` cannot be shared between threads safely
+drivers/i2c/busses/i2c-mv64xxx_rust.rs	fail	error[E0422]: cannot find struct, variant or union type `driver` in this scope
+drivers/i2c/busses/i2c-axxia_rust.rs	fail	error[E0617]: can't pass `u16` to variadic function
+drivers/i2c/busses/i2c-designware-master_rust.rs	ok	
+drivers/i2c/busses/i2c-jz4780_rust.rs	fail	error: expected identifier, found keyword `let`
+drivers/edac/edac_device_sysfs_rust.rs	fail	error: expected identifier, found `[`
+drivers/nfc/st21nfca/core_rust.rs	ok	
+net/sched/sch_hhf_rust.rs	fail	error: `<` is interpreted as a start of generic arguments for `i32`, not a comparison
+net/rds/af_rds_rust.rs	fail	error[E0277]: `*mut c_void` cannot be shared between threads safely
+net/rds/connection_rust.rs	fail	error: expected identifier, found `0`
+net/ceph/auth_x_rust.rs	fail	error: free function without a body
+net/llc/llc_conn_rust.rs	fail	error[E0428]: the name `llc_sk_alloc` is defined multiple times
+net/smc/smc_ib_rust.rs	fail	error: expected `,`, or `}`, found `ib_gid`
+net/mac80211/wpa_rust.rs	fail	error[E0061]: this function takes 5 arguments but 6 arguments were supplied
+net/nfc/digital_core_rust.rs	fail	error: null characters in C string literals are not supported
+lib/test_rhashtable_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `"\n---- ht: ----%s\n-------------\n\0"`
+lib/bootconfig_rust.rs	fail	error[E0308]: mismatched types
+mm/kasan/generic_rust.rs	fail	error[E0425]: cannot find value `KASAN_SHADOW_OFFSET` in this scope
+fs/ntfs/logfile_rust.rs	ok	
+fs/gfs2/lops_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+fs/zonefs/file_rust.rs	fail	error[E0425]: cannot find type `ssize_t` in this scope
+fs/crypto/keysetup_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock` in crate `kernel::bindings`
+fs/afs/vlclient_rust.rs	fail	error: `->` is not valid syntax for field accesses and method calls
+fs/btrfs/delalloc-space_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u64`
+fs/ocfs2/stack_user_rust.rs	fail	error[E0425]: cannot find type `c_uchar` in this scope
+fs/ocfs2/dlm/dlmdebug_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+fs/lockd/nlm4xdr_gen_rust.rs	fail	error[E0425]: cannot find type `xdr_stream` in this scope
+fs/lockd/clntproc_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+fs/ecryptfs/main_rust.rs	fail	error: `<` is interpreted as a start of generic arguments for `isize`, not a comparison
+fs/9p/v9fs_rust.rs	fail	error[E0422]: cannot find struct, variant or union type `__bindgen_anon_1` in this scope
+crypto/dh_rust.rs	fail	error[E0433]: cannot find `modinfo` in `kernel`
+sound/aoa/codecs/onyx_rust.rs	fail	error: expected one of `.`, `;`, `?`, `where`, or an operator, found `"3"`
+sound/firewire/bebob/bebob_maudio_rust.rs	fail	error: unexpected closing delimiter: `}`
+sound/isa/es1688/es1688_lib_rust.rs	fail	error: expected identifier, found keyword `const`
+sound/core/memalloc_rust.rs	fail	error[E0277]: `*const snd_malloc_ops` cannot be shared between threads safely
+sound/pci/ice1712/prodigy_hifi_rust.rs	fail	error: invalid suffix `int` for number literal
+sound/soc/codecs/ak4613_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+sound/soc/codecs/wm8971_rust.rs	fail	error: null characters in C string literals are not supported
+sound/soc/codecs/ak4671_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+sound/soc/mediatek/mt8192/mt8192-dai-tdm_rust.rs	fail	error[E0425]: cannot find type `c_ulong` in this scope
+sound/soc/sof/ipc4_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+sound/soc/fsl/imx-pcm-rpmsg_rust.rs	fail	error: expected `;` or `]`, found `,`
+arch/arm/common/locomo_rust.rs	fail	error: unexpected closing delimiter: `)`
+arch/arm/mach-omap2/prm44xx_rust.rs	fail	error[E0428]: the name `omap44xx_prm_late_init` is defined multiple times
+arch/powerpc/lib/qspinlock_rust.rs	fail	error[E0277]: `*mut c_void` cannot be shared between threads safely
+arch/powerpc/perf/power5+-pmu_rust.rs	fail	error: invalid character '+' in crate name: `power5+_pmu_rust`
+arch/x86/events/rapl_rust.rs	fail	error: expected one of `:`, `;`, `<`, `=`, or `where`, found `ret`
+arch/x86/boot/startup/sev-shared_rust.rs	fail	error[E0609]: no field `call_pending` on type `*mut SvsmCa`
+arch/x86/kernel/unwind_orc_rust.rs	fail	error: unexpected closing delimiter: `}`
+arch/alpha/kernel/core_marvel_rust.rs	fail	error: expected one of `.`, `;`, `?`, `where`, or an operator, found `"4"`
+arch/mips/ath79/clock_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+arch/arm64/kvm/hyp/vgic-v3-sr_rust.rs	fail	error[E0425]: cannot find value `ICH_VTR_EL2_ListRegs` in this scope
+arch/arm64/kvm/hyp/vhe/switch_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+kernel/padata_rust.rs	fail	error: null characters in C string literals are not supported
+kernel/time/alarmtimer_rust.rs	fail	error[E0425]: cannot find value `HRTIMER_MODE_ABS` in crate `bindings`
+kernel/trace/trace_eprobe_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/mfd/sm501_rust.rs	fail	error[E0425]: cannot find function `add` in module `ptr`
+drivers/mfd/rohm-bd96801_rust.rs	fail	error[E0658]: meta-variable expressions are unstable
+drivers/mfd/menelaus_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/mfd/iqs62x_rust.rs	fail	error[E0425]: cannot find type `module_struct` in this scope
+drivers/rtc/rtc-imxdi_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+drivers/vfio/pci/virtio/migrate_rust.rs	fail	error[E0277]: `*mut c_void` cannot be shared between threads safely
+drivers/net/ieee802154/adf7242_rust.rs	fail	error[E0277]: `*mut module` cannot be shared between threads safely
+drivers/net/wan/fsl_ucc_hdlc_rust.rs	fail	error: the `repr(C)` attribute cannot be used on type aliases
+drivers/net/ethernet/korina_rust.rs	ok	
+drivers/net/ethernet/i825xx/sun3_82586_rust.rs	fail	error: expected identifier, found keyword `where`
+drivers/net/ethernet/sfc/ethtool_common_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/ethernet/sfc/efx_devlink_rust.rs	fail	error[E0405]: cannot find trait `Write` in this scope
+drivers/net/ethernet/sfc/siena/rx_common_rust.rs	fail	error[E0428]: the name `__efx_siena_filter_rfs_expire` is defined multiple times
+drivers/net/ethernet/meta/fbnic/fbnic_mac_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+drivers/net/ethernet/huawei/hinic/hinic_hw_dev_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/net/ethernet/stmicro/stmmac/dwmac-qcom-ethqos_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/ethernet/freescale/fec_ptp_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/ethernet/mscc/vsc7514_regs_rust.rs	fail	error[E0277]: `*const u32` cannot be shared between threads safely
+drivers/net/ethernet/broadcom/bnxt/bnxt_ptp_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/net/ethernet/chelsio/cxgb/pm3393_rust.rs	fail	error[E0609]: no field `regs` on type `*mut adapter_t`
+drivers/net/ethernet/amd/declance_rust.rs	fail	error: prefix `__` is unknown
+drivers/net/ethernet/amd/au1000_eth_rust.rs	fail	error[E0745]: cannot take address of a temporary
+drivers/net/ethernet/intel/igb/e1000_i210_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_int`, `kernel::bindings::c_short`, `kernel::bindings::c_uchar`, `kernel::bindings::c_uint`, `kernel::bindi
+drivers/net/ethernet/intel/i40e/i40e_dcb_nl_rust.rs	ok	
+drivers/net/ethernet/intel/ice/ice_dcb_lib_rust.rs	fail	error[E0106]: missing lifetime specifier
+drivers/net/ethernet/intel/ice/devlink/port_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+drivers/net/ethernet/intel/libie/controlq_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/net/ethernet/intel/idpf/idpf_ptp_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/net/ethernet/microchip/encx24j600_rust.rs	fail	error: cast cannot be followed by a method call
+drivers/net/ethernet/mellanox/mlx5/core/port_rust.rs	fail	error[E0428]: the name `mlx5_set_port_admin_status` is defined multiple times
+drivers/net/ethernet/mellanox/mlx5/core/en_accel/psp_rust.rs	fail	error[E0277]: the trait bound `[u8; 128]: Default` is not satisfied
+drivers/net/ethernet/netronome/nfp/nfpcore/nfp_cppcore_rust.rs	fail	error: cannot find macro `addr_of_mut` in this scope
+drivers/net/ethernet/ti/am65-cpsw-qos_rust.rs	fail	error: expected expression, found `as`
+drivers/net/can/usb/f81604_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/dsa/rzn1_a5psw_rust.rs	fail	error: this trait cannot be derived for unions
+drivers/net/dsa/mv88e6xxx/ptp_rust.rs	fail	error[E0408]: variable `PTP_PF_EXTTS` is not bound in all patterns
+drivers/net/dsa/qca/ar9331_rust.rs	fail	error[E0277]: `*const RegmapRange` cannot be shared between threads safely
+drivers/net/usb/pegasus_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/wireless/nxp/nxpwifi/sta_cfg_rust.rs	fail	error: cannot find macro `kernel_export_c_symbol_gpl` in this scope
+drivers/net/wireless/ath/wcn36xx/dxe_rust.rs	fail	error: missing parameters for function definition
+drivers/net/wireless/ath/ath9k/ar9003_paprd_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/wireless/ath/ath11k/dp_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/wireless/ath/ath11k/pci_rust.rs	fail	error[E0422]: cannot find struct, variant or union type `driver` in this scope
+drivers/net/wireless/ath/ath5k/dma_rust.rs	ok	
+drivers/net/wireless/quantenna/qtnfmac/cfg80211_rust.rs	fail	error[E0745]: cannot take address of a temporary
+drivers/net/wireless/marvell/libertas_tf/if_usb_rust.rs	fail	error: argument never used
+drivers/net/wireless/realtek/rtlwifi/rtl8821ae/trx_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/wireless/realtek/rtw89/sar_rust.rs	fail	error: unexpected end of macro invocation
+drivers/net/wireless/intel/iwlwifi/mvm/rs-fw_rust.rs	fail	error: expected one of `!`, `(`, `+`, `,`, `::`, `<`, or `>`, found `<eof>`
+drivers/net/wireless/intel/iwlwifi/dvm/rx_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/intel/iwlegacy/4965-calib_rust.rs	fail	error[E0255]: the name `D_CALIB` is defined multiple times
+drivers/net/wireless/rsi/rsi_91x_sdio_rust.rs	fail	error: expected identifier, found `c"M"`
+drivers/net/wireless/microchip/wilc1000/spi_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/wireless/intersil/p54/txrx_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/wireless/ti/wlcore/tx_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/phy/air_an8801_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/net/phy/mscc/mscc_macsec_rust.rs	fail	error[E0425]: cannot find type `c_int` in this scope
+drivers/video/fbdev/omap2/omapfb/dss/hdmi5_core_rust.rs	fail	error[E0425]: cannot find value `c` in this scope
+drivers/video/fbdev/omap2/omapfb/dss/dss_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/pmdomain/mediatek/mtk-scpsys_rust.rs	fail	error: expected one of `!`, `)`, `,`, `.`, `::`, `?`, `{`, or an operator, found `d`
+drivers/acpi/acpi_processor_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+drivers/acpi/pci_link_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/acpi/acpica/rsserial_rust.rs	fail	error[E0425]: cannot find value `ACPI_RSC_INITGET` in crate `kernel::bindings`
+drivers/acpi/acpica/dbexec_rust.rs	fail	error[E0428]: the name `acpi_db_get_cache_info` is defined multiple times
+drivers/input/mousedev_rust.rs	fail	error[E0428]: the name `MOUSEDEV_MIX` is defined multiple times
+drivers/input/serio/hil_mlc_rust.rs	fail	error[E0425]: cannot find type `serio_t` in this scope
+drivers/input/mouse/cyapa_rust.rs	fail	error[E0277]: `*const u8` cannot be shared between threads safely
+drivers/input/joystick/gamecon_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/input/touchscreen/cyttsp5_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/input/touchscreen/wdt87xx_i2c_rust.rs	fail	error[E0425]: cannot find function `rust_helper_i2c_register_driver` in crate `kernel::bindings`
+drivers/cpufreq/longhaul_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+drivers/cpufreq/powernv-cpufreq_rust.rs	fail	error: extern items cannot be `const`
+drivers/counter/counter-sysfs_rust.rs	fail	error[E0573]: cannot find type `c_ulonglong_fix` in this scope
+drivers/counter/rz-mtu3-cnt_rust.rs	fail	error: expected one of `!`, `)`, `,`, `.`, `::`, `?`, `{`, or an operator, found `determine_tcnt`
+drivers/gpio/gpio-adp5585_rust.rs	fail	error[E0425]: cannot find function `regmap_clear_bits` in crate `bindings`
+drivers/power/supply/axp20x_usb_power_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/perf/fsl_imx9_ddr_perf_rust.rs	fail	error[E0433]: cannot find `module_license` in `kernel`
+drivers/interconnect/qcom/msm8953_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_void`
+drivers/interconnect/qcom/sc7180_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/interconnect/qcom/shikra_rust.rs	fail	error: expected one of `!`, `)`, `,`, `.`, `::`, `?`, `{`, or an operator, found `literal` metavariable
+drivers/infiniband/hw/mana/qp_rust.rs	fail	error[E0614]: type `ManaIbQueue` cannot be dereferenced
+drivers/infiniband/hw/mlx5/umr_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/infiniband/hw/hns/hns_roce_mr_rust.rs	fail	error[E0277]: the trait bound `[u8; 64]: Default` is not satisfied
+drivers/infiniband/hw/cxgb4/cq_rust.rs	fail	error[E0603]: module `va_list` is private
+drivers/infiniband/hw/hfi1/affinity_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_int`, `kernel::bindings::c_uint`, `kernel::bindings::c_ulong`, `kernel::bindings::c_void`
+drivers/infiniband/hw/hfi1/ruc_rust.rs	fail	error[E0133]: call to unsafe function `core::ptr::read_volatile` is unsafe and requires unsafe block
+drivers/infiniband/ulp/iser/iscsi_iser_rust.rs	fail	error: expected identifier, found keyword `const`
+drivers/infiniband/core/roce_gid_mgmt_rust.rs	fail	error[E0425]: cannot find type `ib_device` in this scope
+drivers/infiniband/core/rw_rust.rs	fail	error[E0433]: cannot find `module_param_named` in `kernel`
+drivers/mmc/host/jz4740_mmc_rust.rs	fail	error[E0425]: cannot find value `JZ_MMC_JZ4725B` in this scope
+drivers/scsi/libiscsi_tcp_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `"6"`
+drivers/scsi/ch_rust.rs	fail	error[E0425]: cannot find type `scsi_device` in this scope
+drivers/scsi/ppa_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `"ppa: recon_tmo set to %ld\n"`
+drivers/scsi/isci/init_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/scsi/pm8001/pm8001_sas_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::c_void`
+drivers/scsi/libsas/sas_ata_rust.rs	fail	error[E0425]: cannot find type `Scsi_Host` in this scope
+drivers/scsi/elx/libefc/efc_fabric_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/iio/light/as73211_rust.rs	fail	error[E0432]: unresolved import `kernel::c_void`
+drivers/iio/adc/nxp-sar-adc_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/iio/adc/palmas_gpadc_rust.rs	fail	error[E0204]: the trait `Copy` cannot be implemented for this type
+drivers/iio/gyro/mpu3050-core_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/platform/x86/amd/hsmp/acpi_rust.rs	fail	error: expected `,`, or `}`, found `acpi_object_local`
+drivers/platform/surface/aggregator/core_rust.rs	fail	error[E0425]: cannot find function `kref_get_unless_zero` in this scope
+drivers/crypto/starfive/jh7110-aes_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u8`
+drivers/crypto/nx/nx-common-powernv_rust.rs	fail	error: expected item, found keyword `unsafe`
+drivers/crypto/caam/ctrl_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/dma/fsldma_rust.rs	fail	error: expected one of `.`, `;`, `?`, `where`, or an operator, found `pattern_missing`
+drivers/dma/sun4i-dma_rust.rs	fail	error: expected one of `(`, `.`, `::`, `;`, `?`, `}`, or an operator, found `,`
+drivers/dma/ioat/dma_rust.rs	fail	error[E0277]: `*mut c_void` cannot be shared between threads safely
+drivers/dma/dw-edma/dw-edma-core_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/hwtracing/coresight/coresight-tpdm_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/hwtracing/coresight/coresight-etm-perf_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/usb/storage/sddr55_rust.rs	fail	error[E0425]: cannot find type `scsi_host_template` in this scope
+drivers/usb/gadget/udc/aspeed_udc_rust.rs	fail	error: expected one of `!`, `.`, `::`, `;`, `?`, `{`, `}`, or an operator, found `delegated_marker`
+drivers/usb/serial/f81232_rust.rs	fail	error: expected pattern, found `ECONNRESET`
+drivers/usb/host/uhci-hcd_rust.rs	fail	error[E0428]: the name `jiffies` is defined multiple times
+drivers/usb/host/ohci-hcd_rust.rs	fail	error: expected one of `crate` or `{`, found keyword `static`
+drivers/usb/renesas_usbhs/fifo_rust.rs	fail	error[E0204]: the trait `Copy` cannot be implemented for this type
+drivers/usb/cdns3/cdnsp-mem_rust.rs	fail	error[E0428]: the name `cdnsp_free_stream_info` is defined multiple times
+drivers/usb/phy/phy-mxs-usb_rust.rs	fail	error[E0425]: cannot find type `Device` in this scope
+drivers/regulator/max8997-regulator_rust.rs	fail	error[E0433]: cannot find module or crate `bindings` in this scope
+drivers/regulator/helpers_rust.rs	fail	error: expected identifier, found keyword `async`
+drivers/regulator/pfuze100-regulator_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/regulator/of_regulator_rust.rs	fail	error[E0425]: cannot find type `regulator_get_type` in this scope
+drivers/regulator/bd9576-regulator_rust.rs	fail	error[E0425]: cannot find type `regulator_desc` in this scope
+drivers/pcmcia/cistpl_rust.rs	fail	error: `<` is interpreted as a start of generic arguments for `c_int`, not a comparison
+drivers/virtio/virtio_pci_modern_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/s390/char/con3215_rust.rs	fail	error: `~` cannot be used as a unary operator
+drivers/reset/reset-eyeq_rust.rs	fail	error[E0425]: cannot find type `reset_controller_dev` in crate `kernel::bindings`
+drivers/clk/imx/clk-imx6ul_rust.rs	fail	error: expected one of `!`, `,`, `.`, `::`, `;`, `?`, `]`, `{`, or an operator, found `literal` metavariable
+drivers/clk/imx/clk-imx6sl_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/clk/samsung/clk-exynos7885_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/clk/sunxi-ng/ccu-sun50i-a100_rust.rs	fail	error: expected identifier or string literal
+drivers/clk/qcom/gcc-mdm9615_rust.rs	fail	error[E0428]: the name `PLL0` is defined multiple times
+drivers/clk/qcom/dispcc-sm7150_rust.rs	fail	error[E0428]: the name `DISPCC_PLL0` is defined multiple times
+drivers/clk/bcm/clk-kona-setup_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/iommu/arm/arm-smmu-v3/arm-smmu-v3-test_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/iommu/arm/arm-smmu-v3/tegra241-cmdqv_rust.rs	fail	error: free function without a body
+drivers/greybus/svc_rust.rs	fail	error[E0178]: expected a path on the left-hand side of `+`
+drivers/ntb/test/ntb_perf_rust.rs	fail	error[E0425]: cannot find type `ntb_dev` in this scope
+drivers/hwmon/f75375s_rust.rs	fail	error[E0425]: cannot find type `c_ushort` in this scope
+drivers/hwmon/ina238_rust.rs	fail	error[E0432]: unresolved imports `kernel::c_int`, `kernel::c_long`, `kernel::c_uchar`, `kernel::c_uint`, `kernel::c_ulong`, `kernel::c_void`
+drivers/hwmon/pmbus/ltc2978_rust.rs	fail	error[E0425]: cannot find value `rust_helper_PMBUS_VIRT_READ_VIN_MIN` in crate `bindings`
+drivers/staging/greybus/uart_rust.rs	fail	error[E0603]: module `va_list` is private
+drivers/staging/rtl8723bs/core/rtw_ieee80211_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/staging/media/imx/imx-media-capture_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/staging/media/ipu7/ipu7-buttress_rust.rs	fail	error: function pointer calls are not allowed in constants
+drivers/staging/media/ipu7/ipu7-isys-queue_rust.rs	fail	error[E0425]: cannot find type `vb2_buffer` in this scope
+drivers/staging/media/ipu7/ipu7-isys-video_rust.rs	fail	error[E0425]: cannot find type `c_ulonglong_wrapper` in this scope
+drivers/comedi/drivers/addi_apci_3120_rust.rs	fail	error[E0425]: cannot find type `driver` in this scope
+drivers/comedi/drivers/ni_routing/ni_device_routes/pxi-6251_rust.rs	fail	error[E0277]: `*const i32` cannot be shared between threads safely
+drivers/tty/pty_rust.rs	fail	error[E0425]: cannot find type `ssize_t` in this scope
+drivers/tty/serial/kgdboc_rust.rs	fail	error[E0425]: cannot find type `kgdb_io` in crate `b`
+drivers/tty/serial/8250/8250_bcm7271_rust.rs	fail	error[E0277]: `*mut c_void` cannot be shared between threads safely
+drivers/hid/bpf/progs/Huion__KeydialK20-Bluetooth.bpf_rust.rs	fail	error: expected one of `,` or `>`, found keyword `as`
+drivers/xen/pvcalls-front_rust.rs	fail	error: expected `{`, found keyword `extern`
+drivers/xen/gntdev_rust.rs	fail	error: outer attributes are not allowed on `if` and `else` branches
+drivers/pci/p2pdma_rust.rs	fail	error: expected identifier, found keyword `where`
+drivers/pci/controller/pcie-aspeed_rust.rs	fail	error[E0425]: cannot find type `msi_domain_info` in this scope
+drivers/pci/hotplug/ibmphp_hpc_rust.rs	fail	error[E0768]: no valid digits found for number
+drivers/pci/hotplug/shpchp_hpc_rust.rs	fail	error: extern items cannot be `const`
+drivers/phy/broadcom/phy-brcm-sata_rust.rs	fail	error[E0425]: cannot find type `phy` in crate `bindings`
+drivers/media/platform/mediatek/vcodec/decoder/mtk_vcodec_dec_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/media/platform/atmel/atmel-isi_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/media/platform/samsung/exynos4-is/fimc-is-param_rust.rs	fail	error[E0277]: `kernel::bindings::raw_spinlock` doesn't implement `Debug`
+drivers/media/platform/amlogic/meson-ge2d/ge2d_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/media/platform/cadence/cdns-csi2rx_rust.rs	fail	error[E0433]: cannot find module or crate `bindings` in this scope
+drivers/media/platform/qcom/camss/camss-csid_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/media/platform/ti/davinci/vpif_display_rust.rs	fail	error: expected one of `::`, `;`, or `as`, found `!`
+drivers/media/usb/go7007/go7007-usb_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/media/usb/uvc/uvc_v4l2_rust.rs	fail	error[E0425]: cannot find type `video_device` in this scope
+drivers/media/usb/dvb-usb-v2/mxl111sf_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/media/usb/dvb-usb/m920x_rust.rs	fail	error: invalid suffix `c_int` for number literal
+drivers/media/tuners/tda8290_rust.rs	fail	error[E0425]: cannot find function `add` in module `ptr`
+drivers/media/dvb-frontends/rtl2832_rust.rs	fail	error[E0204]: the trait `Copy` cannot be implemented for this type
+drivers/media/dvb-frontends/ds3000_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/media/pci/solo6x10/solo6x10-v4l2-enc_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+drivers/media/pci/ivtv/ivtv-fileops_rust.rs	fail	error[E0428]: the name `ivtv_mute` is defined multiple times
+drivers/media/pci/tw68/tw68-video_rust.rs	fail	error: cast cannot be followed by a method call
+drivers/media/pci/tw686x/tw686x-video_rust.rs	fail	error: `<` is interpreted as a start of generic arguments for `c_int`, not a comparison
+drivers/media/pci/mgb4/mgb4_vout_rust.rs	fail	error: expected item, found keyword `unsafe`
+drivers/media/pci/mgb4/mgb4_vin_rust.rs	fail	error: this file contains an unclosed delimiter
+drivers/media/pci/intel/ipu-bridge_rust.rs	fail	error: cannot find macro `addr_of` in this scope
+drivers/media/i2c/gc05a2_rust.rs	fail	error: expected one of `!`, `.`, `::`, `;`, `?`, `{`, `}`, or an operator, found `formatting`
+drivers/media/i2c/ov2740_rust.rs	fail	error[E0425]: cannot find type `v4l2_subdev` in this scope
+drivers/media/i2c/ov5647_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/media/i2c/saa717x_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_int`, `kernel::bindings::c_uchar`, `kernel::bindings::c_uint`, `kernel::bindings::c_ulong`, `kernel::bindi
+drivers/media/i2c/cx25840/cx25840-ir_rust.rs	fail	error[E0425]: cannot find type `v4l2_subdev` in this scope
+drivers/media/dvb-core/dvb_demux_rust.rs	fail	error: expected identifier, found keyword `break`
+drivers/char/ipmi/ipmi_watchdog_rust.rs	fail	error: expected expression, found keyword `else`
+drivers/cdx/cdx_rust.rs	fail	error[E0425]: cannot find value `CDX_BUS_TYPE` in this scope
+drivers/mtd/mtdswap_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u16`
+drivers/mtd/nand/ecc-mxic_rust.rs	fail	error[E0432]: unresolved imports `kernel::c_int`, `kernel::c_long`, `kernel::c_uint`, `kernel::c_void`
+drivers/mtd/nand/raw/fsl_elbc_nand_rust.rs	fail	error: mismatched closing delimiter: `}`
+drivers/mtd/nand/raw/fsmc_nand_rust.rs	fail	error[E0425]: cannot find type `dma_direction` in crate `b`
+drivers/extcon/extcon-max77843_rust.rs	fail	error: missing pattern for `...` argument
+drivers/gpu/drm/drm_drv_rust.rs	fail	error: invalid suffix `u` for number literal
+drivers/gpu/drm/vc4/vc4_hdmi_phy_rust.rs	fail	error[E0015]: cannot call non-const associated function `<vc6_phy_lane_settings as Default>::default` in constant functions
+drivers/gpu/drm/exynos/exynos_drm_ipp_rust.rs	fail	error[E0605]: non-primitive cast: `exynos_drm_ipp` as `*mut u8`
+drivers/gpu/drm/radeon/radeon_vm_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u64`
+drivers/gpu/drm/radeon/radeon_fence_rust.rs	fail	error[E0277]: `*mut c_void` cannot be shared between threads safely
+drivers/gpu/drm/bridge/synopsys/dw-mipi-dsi_rust.rs	fail	error: function pointer calls are not allowed in constants
+drivers/gpu/drm/bridge/analogix/analogix_dp_reg_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/gpu/drm/msm/adreno/adreno_gpu_rust.rs	fail	error: invalid suffix `c_char` for number literal
+drivers/gpu/drm/msm/adreno/a6xx_hfi_rust.rs	fail	error: in expressions, `_` can only be used on the left-hand side of an assignment
+drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog_rust.rs	fail	error: attempted to repeat an expression containing no syntax variables matched as repeating at this depth
+drivers/gpu/drm/ingenic/ingenic-ipu_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/gpu/drm/amd/amdkfd/kfd_mqd_manager_v9_rust.rs	fail	error[E0425]: cannot find type `Vec` in this scope
+drivers/gpu/drm/amd/amdgpu/gmc_v12_0_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/gpu/drm/amd/display/dmub/src/dmub_dcn42_rust.rs	fail	error[E0277]: the trait bound `[u8; 64]: Default` is not satisfied
+drivers/gpu/drm/amd/display/modules/hdcp/hdcp2_execution_rust.rs	fail	error[E0277]: the trait bound `mod_hdcp_event: Default` is not satisfied
+drivers/gpu/drm/amd/display/dc/dio/dcn35/dcn35_dio_stream_encoder_rust.rs	fail	error[E0408]: variable `SIGNAL_TYPE_DVI_DUAL_LINK` is not bound in all patterns
+drivers/gpu/drm/amd/display/dc/hwss/dcn31/dcn31_hwseq_rust.rs	fail	error: this trait cannot be derived for unions
+drivers/gpu/drm/amd/display/dc/dml2_0/dml21/src/dml2_core/dml2_core_utils_rust.rs	fail	error[E0255]: the name `dml_log_verbose` is defined multiple times
+drivers/gpu/drm/amd/display/dc/dpp/dcn10/dcn10_dpp_cm_rust.rs	fail	error[E0124]: field `CM_RGAM_RAMB_EXP_REGION_END_BASE_B` is already declared
+drivers/gpu/drm/amd/display/dc/bios/command_table2_rust.rs	fail	error: mismatched closing delimiter: `}`
+drivers/gpu/drm/amd/display/dc/hubbub/dcn10/dcn10_hubbub_rust.rs	fail	error: this trait cannot be derived for unions
+drivers/gpu/drm/xe/xe_pm_rust.rs	fail	error[E0061]: this function takes 7 arguments but 6 arguments were supplied
+drivers/gpu/drm/display/drm_bridge_connector_rust.rs	fail	error[E0277]: `*mut c_void` cannot be shared between threads safely
+drivers/gpu/drm/i915/i915_active_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/gpu/drm/i915/gt/gen8_ppgtt_rust.rs	fail	error[E0609]: no field `pte_encode` on type `*mut AddressSpace`
+drivers/gpu/drm/i915/display/intel_modeset_setup_rust.rs	fail	error[E0425]: cannot find type `c_ulong` in this scope
+drivers/gpu/drm/i915/display/dvo_ns2501_rust.rs	fail	error[E0425]: cannot find type `c_ulong` in this scope
+drivers/gpu/drm/i915/display/intel_dp_aux_rust.rs	fail	error[E0566]: conflicting representation hints
+drivers/gpu/drm/i915/display/intel_cursor_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_uint`, `kernel::bindings::c_ulong`, `kernel::bindin
+drivers/gpu/drm/i915/display/intel_dp_aux_backlight_rust.rs	fail	error[E0425]: cannot find type `u8` in crate `bindings`
+drivers/pinctrl/pinctrl-zynqmp_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/pinctrl/mediatek/pinctrl-mt8183_rust.rs	fail	error: expected identifier, found keyword `fn`
+drivers/pinctrl/renesas/pinctrl-rzn1_rust.rs	fail	error: expected one of `.`, `?`, `]`, or an operator, found `,`
+drivers/pinctrl/renesas/pinctrl_rust.rs	fail	error[E0044]: foreign items may not have type parameters
+drivers/pinctrl/sunplus/sppctl_sp7021_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/pinctrl/sunxi/pinctrl-sun20i-d1_rust.rs	fail	error[E0277]: `*const SunxiDescFunction` cannot be shared between threads safely
+drivers/pinctrl/sophgo/pinctrl-sg2042_rust.rs	fail	error[E0425]: cannot find function `platform_driver_register` in crate `kernel::bindings`
+drivers/pinctrl/uniphier/pinctrl-uniphier-ld11_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/pinctrl/qcom/pinctrl-spmi-mpp_rust.rs	fail	error: expected one of `!`, `.`, `::`, `?`, `]`, `{`, or an operator, found `;`
+drivers/pinctrl/qcom/pinctrl-sdx75_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_uint`, `kernel::bindings::c_void`
+drivers/pinctrl/airoha/pinctrl-an7563_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/pinctrl/meson/pinctrl-meson8_rust.rs	fail	error[E0425]: cannot find function `platform_driver_register` in crate `bindings`
+drivers/misc/vmw_vmci/vmci_host_rust.rs	fail	error: mismatched closing delimiter: `}`
+drivers/ata/pata_arasan_cf_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_int`, `kernel::bindings::c_ulong`, `kernel::bindings::c_void`, `kernel::bindings::dma_cap_mask_t`, `kernel
+drivers/leds/flash/leds-qcom-flash_rust.rs	fail	error: expected one of `!`, `.`, `::`, `;`, `?`, `{`, `}`, or an operator, found `:`
+drivers/leds/trigger/ledtrig-netdev_rust.rs	fail	error: no rules expected `SPEED_10`
+drivers/accel/qaic/sahara_rust.rs	fail	error[E0603]: module `va_list` is private
+drivers/accel/qaic/qaic_drv_rust.rs	fail	error[E0422]: cannot find struct, variant or union type `spinlock_t__bindgen_ty_1` in crate `kernel::bindings`
+drivers/accel/amdxdna/aie2_ctx_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+drivers/accel/amdxdna/aie2_pci_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/ssb/main_rust.rs	fail	error[E0428]: the name `ssb_bus_may_powerdown` is defined multiple times
+drivers/i2c/busses/i2c-mchp-pci1xxxx_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/i2c/busses/i2c-piix4_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/nfc/st-nci/se_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_int`, `kernel::bindings::c_long`, `kernel::bindings::c_ulong`, `kernel::bindings::c_void`
+net/sched/sch_dualpi2_rust.rs	fail	error[E0425]: cannot find type `Qdisc` in this scope
+net/ceph/ceph_common_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+net/llc/llc_c_ac_rust.rs	fail	error[E0425]: cannot find value `IFF_LOOPBACK` in this scope
+net/netfilter/nft_set_hash_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+net/netfilter/nft_ct_rust.rs	fail	error[E0277]: `*mut NftExprType` cannot be shared between threads safely
+net/sctp/transport_rust.rs	fail	error[E0308]: mismatched types
+net/sctp/sm_statetable_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+net/switchdev/switchdev_rust.rs	fail	error: free function without a body
+net/bluetooth/hci_debugfs_rust.rs	fail	error: no rules expected `[`
+net/devlink/health_rust.rs	fail	error[E0308]: mismatched types
+net/batman-adv/originator_rust.rs	fail	error[E0425]: cannot find type `rcu_head` in this scope
+net/batman-adv/bat_v_ogm_rust.rs	fail	error: cast cannot be followed by a field access
+net/tipc/name_table_rust.rs	fail	error[E0308]: mismatched types
+net/tipc/monitor_rust.rs	fail	error: missing parameters for function definition
+net/wireless/tests/scan_rust.rs	fail	error: mismatched closing delimiter: `}`
+net/mac80211/debugfs_netdev_rust.rs	fail	error: no rules expected `::`
+lib/test_objagg_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+lib/tests/printf_kunit_rust.rs	fail	error: unexpected closing delimiter: `}`
+lib/crypto/curve25519-fiat32_rust.rs	fail	error: expected one of `!`, `(`, `.`, `::`, `;`, `<`, `?`, or `}`, found `,`
+lib/raid/raid6/riscv/rvv_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+mm/mprotect_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+mm/oom_kill_rust.rs	fail	error: cannot find macro `offset_of` in this scope
+fs/xfs/scrub/dir_rust.rs	fail	error[E0308]: mismatched types
+fs/xfs/scrub/xfarray_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_uint`, `kernel::bindings::c_ulong`, `kernel::bindin
+fs/xfs/scrub/agheader_rust.rs	fail	error: expected pattern, found `EINVAL`
+fs/xfs/scrub/repair_rust.rs	fail	error[E0599]: no method named `clone` found for struct `xfs_perag` in the current scope
+fs/orangefs/orangefs-sysfs_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+fs/fuse/dax_rust.rs	fail	error[E0428]: the name `iomap` is defined multiple times
+fs/crypto/policy_rust.rs	fail	error: `<` is interpreted as a start of generic arguments for `u32`, not a comparison
+fs/btrfs/ref-verify_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+fs/btrfs/bio_rust.rs	fail	error[E0204]: the trait `Copy` cannot be implemented for this type
+fs/btrfs/reflink_rust.rs	fail	error[E0609]: no field `sectorsize` on type `*mut btrfs_fs_info`
+fs/btrfs/tests/extent-map-tests_rust.rs	fail	error[E0428]: the name `goto_out` is defined multiple times
+fs/nilfs2/cpfile_rust.rs	fail	error[E0573]: cannot find type `bmap` in this scope
+fs/ntfs3/run_rust.rs	fail	error: invalid suffix `ull` for number literal
+fs/ubifs/tnc_commit_rust.rs	fail	error[E0609]: no field `key` on type `*mut ubifs_zbranch`
+fs/jbd2/commit_rust.rs	fail	error: cannot find macro `addr_of` in this scope
+fs/tracefs/event_inode_rust.rs	fail	error: `->` is not valid syntax for field accesses and method calls
+fs/nfs/file_rust.rs	fail	error: expected pattern, found `EDQUOT`
+fs/nfs/blocklayout/blocklayout_rust.rs	fail	error[E0425]: cannot find type `c_int` in this scope
+fs/smb/client/dir_rust.rs	fail	error: `->` is not valid syntax for field accesses and method calls
+fs/smb/client/winucase_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::wchar_t`
+fs/coda/upcall_rust.rs	fail	error[E0425]: cannot find function `current` in module `kernel::task`
+crypto/cryptd_rust.rs	fail	error[E0425]: cannot find type `crypto_queue` in this scope
+crypto/anubis_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+crypto/jitterentropy_rust.rs	fail	error[E0308]: mismatched types
+sound/usb/card_rust.rs	fail	error: unexpected closing delimiter: `}`
+sound/usb/midi2_rust.rs	fail	error[E0433]: cannot find `module_param` in `kernel`
+sound/usb/misc/ua101_rust.rs	fail	error: unexpected closing delimiter: `)`
+sound/isa/opti9xx/opti92x-ad1848_rust.rs	fail	error[E0603]: module `va_list` is private
+sound/isa/ad1816a/ad1816a_lib_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+sound/hda/common/proc_rust.rs	fail	error: cannot find macro `format` in this scope
+sound/soc/codecs/nau8325_rust.rs	fail	error: expected `,`, or `}`, found `{`
+sound/soc/codecs/max98390_rust.rs	fail	error[E0425]: cannot find type `c_ulong` in this scope
+sound/soc/codecs/es8323_rust.rs	fail	error: null characters in C string literals are not supported
+sound/soc/codecs/rt286_rust.rs	fail	error: `...` is not supported for non-extern functions
+sound/soc/codecs/cs35l56-shared-test_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+sound/soc/codecs/wm2000_rust.rs	fail	error[E0658]: attributes on expressions are experimental
+sound/soc/codecs/rt715-sdca_rust.rs	fail	error[E0740]: field must implement `Copy` or be wrapped in `ManuallyDrop<...>` to be used in a union
+sound/soc/sof/ipc3_rust.rs	fail	error: expected `mut` or `const` keyword in raw pointer type
+sound/soc/amd/ps/ps-sdw-dma_rust.rs	fail	error: no rules expected `ACP63_SDW_DMA_DRIVER`
+sound/soc/intel/boards/sof_es8336_rust.rs	fail	error[E0423]: cannot find value `cpu_mut` in this scope
+sound/soc/tegra/tegra_asoc_machine_rust.rs	fail	error: prefix `prefix` is unknown
+arch/loongarch/kernel/signal_rust.rs	fail	error[E0423]: cannot find value `ptr` in this scope
+arch/arm/mach-omap1/clock_data_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+arch/parisc/kernel/ptrace_rust.rs	fail	error: array indexing not supported in offset_of
+arch/powerpc/kvm/book3s_64_mmu_radix_rust.rs	fail	error[E0277]: `*mut c_void` cannot be shared between threads safely
+arch/powerpc/platforms/powernv/opal_rust.rs	fail	error: null characters in C string literals are not supported
+arch/powerpc/kernel/setup-common_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+arch/powerpc/kernel/eeh_driver_rust.rs	fail	error[E0425]: cannot find type `module_` in this scope
+arch/powerpc/kernel/iommu_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+arch/powerpc/kernel/cacheinfo_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::ssize_t`
+arch/powerpc/kernel/sysfs_rust.rs	fail	error: expected `,`, found `;`
+arch/powerpc/kernel/module_64_rust.rs	fail	error[E0308]: mismatched types
+arch/x86/events/amd/uncore_rust.rs	fail	error: prefix `format_attr_` is unknown
+arch/x86/mm/init_rust.rs	fail	error[E0432]: unresolved import `core::ffi::CString`
+arch/x86/kvm/i8254_rust.rs	fail	error: unexpected closing delimiter: `}`
+arch/x86/kvm/regs_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `ulong`, not a shift
+arch/alpha/kernel/setup_rust.rs	fail	error: invalid suffix `ul` for number literal
+arch/mips/alchemy/common/irq_rust.rs	fail	error: prefix `name` is unknown
+arch/mips/kernel/vpe_rust.rs	fail	error[E0428]: the name `Elf32_Shdr` is defined multiple times
+arch/mips/kernel/ptrace_rust.rs	fail	error[E0425]: cannot find type `membuf` in this scope
+arch/arm64/kernel/smp_rust.rs	fail	error: free static item without body
+arch/arm64/kernel/traps_rust.rs	fail	error: null characters in C string literals are not supported
+kernel/rseq_rust.rs	fail	error[E0425]: cannot find value `RSEQ_FLAG_SLICE_EXT_DEFAULT_ON` in this scope
+kernel/bpf/task_iter_rust.rs	fail	error[E0425]: cannot find function `current` in crate `kernel::bindings`
+kernel/events/hw_breakpoint_rust.rs	fail	error: no rules expected `bp_list`
+kernel/events/ring_buffer_rust.rs	fail	error: invalid suffix `UL` for number literal
+kernel/cgroup/rdma_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+kernel/sched/ext/cid_rust.rs	fail	error[E0425]: cannot find type `rcu_head` in this scope
+kernel/futex/requeue_rust.rs	fail	error: an inner attribute is not permitted following an outer doc comment
+kernel/trace/fprobe_rust.rs	fail	error: free function without a body
+kernel/locking/mutex_rust.rs	fail	error[E0658]: the `linkage` attribute is experimental and not portable across platforms
+security/integrity/ima/ima_queue_rust.rs	fail	error[E0425]: cannot find type `tpm_chip` in crate `kb`
