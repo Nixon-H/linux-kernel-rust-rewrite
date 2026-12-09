@@ -4454,7 +4454,7 @@ pub unsafe extern "C" fn xfrm_state_find(
     bindings::rcu_read_lock();
     xfrm_hash_ptrs_get(net, &mut bydst, &mut bysrc, &mut byspi, &mut hmask);
 
-    let cache_head = core::ptr::addr_of!((*pol).state_cache_list);
+    let cache_head = core::ptr::addr_of_mut!((*pol).state_cache_list);
 
     // cached states, exact address match first
     let mut pos = (*cache_head).first;
