@@ -3445,7 +3445,7 @@ unsafe extern "C" fn xfrm_timer_handler(me: *mut bindings::hrtimer) -> bindings:
         if next != TIME64_MAX_I64 {
             bindings::hrtimer_forward_now(
                 core::ptr::addr_of_mut!((*x).mtimer),
-                bindings::ktime_set(next, 0),
+                bindings::ktime_set(next as isize, 0),
             );
             ret = bindings::hrtimer_restart::HRTIMER_RESTART;
         }
