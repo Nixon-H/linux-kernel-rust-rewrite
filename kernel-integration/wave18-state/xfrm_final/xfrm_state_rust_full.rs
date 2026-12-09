@@ -3346,7 +3346,7 @@ const TIME64_MAX_I64: i64 = i64::MAX;
 unsafe extern "C" fn xfrm_timer_handler(me: *mut bindings::hrtimer) -> bindings::hrtimer_restart {
     let x = (me as *mut u8).sub(core::mem::offset_of!(bindings::xfrm_state, mtimer))
         as *mut bindings::xfrm_state;
-    let mut ret = bindings::hrtimer_restart_HRTIMER_NORESTART;
+    let mut ret = bindings::hrtimer_restart::HRTIMER_NORESTART;
     let now = bindings::ktime_get_real_seconds();
     let mut next: i64 = TIME64_MAX_I64;
     let mut warn: core::ffi::c_int = 0;
@@ -3378,8 +3378,8 @@ unsafe extern "C" fn xfrm_timer_handler(me: *mut bindings::hrtimer) -> bindings:
                 - now as i64;
             if tmo <= 0 {
                 if ((*x).xflags & bindings::XFRM_SOFT_EXPIRE) != 0 {
-                    (*x).curlft.add_time = (now - (*x).saved_tmo - 1) as u64;
-                    tmo = (*x).lft.hard_add_expires_seconds as i64 - (*x).saved_tmo;
+                    (*x).curlft.add_time = (now - (*x).saved_tmo as i64 - 1) as u64;
+                    tmo = (*x).lft.hard_add_expires_seconds as i64 - (*x).saved_tmo as i64;
                 } else {
                     xfrm_timer_expire(x);
                     break 'out;
@@ -3415,7 +3415,7 @@ unsafe extern "C" fn xfrm_timer_handler(me: *mut bindings::hrtimer) -> bindings:
                 } else if tmo < next {
                     next = tmo;
                     (*x).xflags |= bindings::XFRM_SOFT_EXPIRE;
-                    (*x).saved_tmo = tmo;
+                    (*x).saved_tmo = tmo as isize;
                 }
             }
             if (*x).lft.soft_use_expires_seconds != 0 {
@@ -3441,7 +3441,7 @@ unsafe extern "C" fn xfrm_timer_handler(me: *mut bindings::hrtimer) -> bindings:
                 core::ptr::addr_of_mut!((*x).mtimer),
                 bindings::ktime_set(next, 0),
             );
-            ret = bindings::hrtimer_restart_HRTIMER_RESTART;
+            ret = bindings::hrtimer_restart::HRTIMER_RESTART;
         }
     }
 
@@ -3468,7 +3468,7 @@ unsafe extern "C" fn xfrm_replay_timer_handler(t: *mut bindings::timer_list) {
 
     if (*x).km.state == bindings::XFRM_STATE_VALID as u8 {
         if bindings::xfrm_aevent_is_on((*x).xs_net.net) != 0 {
-            bindings::xfrm_replay_notify(x, bindings::XFRM_AE_CE);
+            bindings::xfrm_replay_notify(x, bindings::xfrm_ae_ftype_t_XFRM_AE_CE as i32);
         } else {
             (*x).xflags |= bindings::XFRM_TIME_DEFER;
         }
@@ -4159,8 +4159,8 @@ pub unsafe extern "C" fn xfrm_user_policy(
     optlen: core::ffi::c_int,
 ) -> core::ffi::c_int {
     if bindings::sockptr_is_null(optval) != 0 && optlen == 0 {
-        bindings::xfrm_sk_policy_insert(sk, bindings::XFRM_POLICY_IN, core::ptr::null_mut());
-        bindings::xfrm_sk_policy_insert(sk, bindings::XFRM_POLICY_OUT, core::ptr::null_mut());
+        bindings::xfrm_sk_policy_insert(sk, bindings::XFRM_POLICY_IN as i32, core::ptr::null_mut());
+        bindings::xfrm_sk_policy_insert(sk, bindings::XFRM_POLICY_OUT as i32, core::ptr::null_mut());
         bindings::sk_dst_reset(sk);
         return 0;
     }
