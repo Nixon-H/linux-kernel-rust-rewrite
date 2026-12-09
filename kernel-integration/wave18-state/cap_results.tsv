@@ -21560,3 +21560,48 @@ fs/hpfs/alloc_rust.rs	fail	error[E0425]: cannot find value `SB_RDONLY` in this s
 sound/pci/ac97/ac97_proc_rust.rs	fail	error[E0425]: cannot find type `snd_info_buffer` in crate `bindings`
 drivers/acpi/acpica/utdecode_rust.rs	fail	error[E0133]: call to unsafe function `acpi_get_descriptor_type` is unsafe and requires unsafe block
 drivers/spi/spi-sg2044-nor_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/regulator/tps65086-regulator_rust.rs	fail	error[E0428]: the name `tps65086_of_parse_cb` is defined multiple times
+drivers/clk/sunxi-ng/ccu-sun55i-a523-mcu_rust.rs	fail	error[E0308]: mismatched types
+fs/nls/nls_cp737_rust.rs	fail	error[E0425]: cannot find type `nls_table` in crate `bindings`
+sound/hda/codecs/cirrus/cs421x_rust.rs	fail	error[E0425]: cannot find type `hda_nid_t` in this scope
+drivers/input/touchscreen/imx6ul_tsc_rust.rs	fail	error[E0425]: cannot find value `IRQ_HANDLED` in this scope
+drivers/perf/amlogic/meson_ddr_pmu_core_rust.rs	fail	error[E0425]: cannot find value `IRQ_HANDLED` in this scope
+drivers/hwmon/da9052-hwmon_rust.rs	fail	error[E0308]: mismatched types
+drivers/media/tuners/fc2580_rust.rs	fail	error[E0425]: cannot find type `v4l2_ctrl_handler` in this scope
+drivers/media/dvb-frontends/stb6100_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+sound/core/pcm_memory_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `{`
+drivers/gpu/drm/amd/pm/powerplay/hwmgr/pp_psm_rust.rs	ok	
+arch/riscv/mm/kasan_init_rust.rs	fail	error[E0425]: cannot find value `PTRS_PER_P4D` in this scope
+drivers/hid/bpf/progs/Thrustmaster__TCA-Yoke-Boeing.bpf_rust.rs	ok	
+lib/bug_rust.rs	ok	
+drivers/mfd/stmfx_rust.rs	fail	error[E0425]: cannot find value `IRQ_NONE` in this scope
+drivers/net/ethernet/sfc/ef100_rust.rs	fail	error[E0063]: missing field `override_only` in initializer of `pci_device_id`
+drivers/mailbox/omap-mailbox_rust.rs	fail	error: cannot find macro `pr_err` in this scope
+drivers/gpu/drm/amd/display/dc/dc_helper_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::dc_context`
+sound/usb/line6/toneport_rust.rs	fail	error: null characters in C string literals are not supported
+arch/parisc/math-emu/dfsub_rust.rs	fail	error[E0499]: cannot borrow `resultp1` as mutable more than once at a time
+kernel/trace/trace_stack_rust.rs	fail	error[E0425]: cannot find value `COMMAND_LINE_SIZE` in this scope
+drivers/net/ethernet/mediatek/mtk_ppe_offload_rust.rs	fail	error[E0425]: cannot find value `FLOW_DISSECTOR_KEY_META` in this scope
+drivers/net/ethernet/mellanox/mlx5/core/events_rust.rs	fail	error[E0425]: cannot find function `rust_helper_spin_lock_init` in crate `kernel::bindings`
+drivers/net/wireless/realtek/rtlwifi/rtl8723ae/table_rust.rs	ok	
+drivers/input/touchscreen/bu21029_ts_rust.rs	fail	error[E0425]: cannot find type `touchscreen_properties` in crate `bindings`
+drivers/perf/hisilicon/hisi_uncore_hha_pmu_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/android/tests/binder_alloc_kunit_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/clocksource/timer-cadence-ttc_rust.rs	fail	error[E0425]: cannot find type `clocksource` in this scope
+drivers/clk/imx/clk-imx8qxp_rust.rs	fail	error[E0425]: cannot find type `CStr` in this scope
+drivers/clk/qcom/gdsc_rust.rs	fail	error[E0425]: cannot find type `generic_pm_domain` in this scope
+drivers/media/test-drivers/vivid/vivid-sdr-cap_rust.rs	fail	error[E0425]: cannot find type `v4l2_frequency_band` in this scope
+drivers/media/platform/rockchip/rkvdec/rkvdec-h264_rust.rs	fail	error[E0432]: unresolved import `core::mem::min`
+drivers/media/dvb-frontends/nxt6000_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `{`
+drivers/gpu/drm/tegra/vic_rust.rs	fail	error[E0425]: cannot find type `host1x_channel` in this scope
+kernel/trace/trace_sched_switch_rust.rs	fail	error[E0433]: cannot find `preempt` in `kernel`
+drivers/acpi/acpica/nswalk_rust.rs	ok	
+arch/arm64/kernel/compat_alignment_rust.rs	ok	
+net/sunrpc/addr_rust.rs	ok	
+drivers/thermal/k3_j72xx_bandgap_rust.rs	fail	error: unexpected end of macro invocation
+drivers/media/rc/ir_toy_rust.rs	fail	error: expected pattern, found `errno`
+drivers/gpu/drm/imagination/pvr_stream_defs_rust.rs	fail	error: array indexing not supported in offset_of
+drivers/gpu/drm/radeon/radeon_test_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/gpu/drm/amd/amdkfd/kfd_queue_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+fs/xfs/libxfs/xfs_alloc_btree_rust.rs	fail	error: cannot find macro `addr_of` in this scope
+crypto/aegis128-core_rust.rs	fail	error[E0425]: cannot find type `aead_alg` in this scope
