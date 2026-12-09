@@ -21958,3 +21958,72 @@ sound/soc/codecs/rt1016_rust.rs	fail	error[E0277]: `*const i8` cannot be shared 
 arch/sh/drivers/pci/pcie-sh7786_rust.rs	fail	error[E0425]: cannot find type `pci_channel` in this scope
 arch/powerpc/platforms/powermac/pic_rust.rs	fail	error: null characters in C string literals are not supported
 arch/arm64/kernel/cpuinfo_rust.rs	fail	error: prefix `name` is unknown
+drivers/net/ethernet/chelsio/cxgb/vsc7326_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/netronome/nfp/nfp_net_debugdump_rust.rs	fail	error[E0600]: cannot apply unary operator `-` to type `u32`
+drivers/net/wireless/purelifi/plfxlc/mac_rust.rs	fail	error[E0391]: cycle detected when expanding type alias `u16`
+drivers/video/fbdev/core/fbmem_rust.rs	fail	error: cannot find macro `offset_of` in this scope
+drivers/gpio/gpio-pxa_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/scsi/aic94xx/aic94xx_tmf_rust.rs	fail	error: malformed loop label
+drivers/dma/loongson/loongson2-apb-dma_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/usb/mtu3/mtu3_qmu_rust.rs	ok	
+drivers/clk/clk-rpmi_rust.rs	fail	error[E0425]: cannot find type `mbox_chan` in crate `bindings`
+drivers/hwmon/tsc1641_rust.rs	fail	error[E0425]: cannot find function `dev_err` in crate `bindings`
+drivers/hwmon/tmp513_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+drivers/hwmon/peci/dimmtemp_rust.rs	fail	error: an inner attribute is not permitted following an outer doc comment
+drivers/ufs/host/ufshcd-pci_rust.rs	fail	error[E0308]: mismatched types
+drivers/hid/bpf/progs/Huion__Kamvas-Pro-19.bpf_rust.rs	fail	error: invalid character '.' in crate name: `Huion__Kamvas_Pro_19.bpf_rust`
+drivers/pci/controller/cadence/pci-j721e_rust.rs	fail	error: expected identifier, found keyword `where`
+drivers/media/radio/radio-tea5777_rust.rs	fail	error[E0425]: cannot find type `v4l2_device` in crate `bindings`
+drivers/thunderbolt/dma_test_rust.rs	fail	error[E0433]: cannot find `module_license` in `kernel`
+drivers/gpu/drm/arm/display/komeda/komeda_crtc_rust.rs	fail	error: visibility `pub` is not followed by an item
+drivers/gpu/drm/radeon/radeon_atpx_handler_rust.rs	fail	error[E0425]: cannot find value `AE_NOT_FOUND` in this scope
+drivers/gpu/drm/amd/amdgpu/gmc_v12_1_rust.rs	fail	error[E0425]: cannot find type `c_ulong` in this scope
+drivers/gpu/drm/amd/display/dc/dio/dcn314/dcn314_dio_stream_encoder_rust.rs	ok	
+net/ipv4/ip_vti_rust.rs	fail	error[E0428]: the name `dev_stats_inc` is defined multiple times
+fs/afs/validation_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+fs/cachefiles/io_rust.rs	fail	error[E0425]: cannot find type `c_int` in this scope
+sound/soc/codecs/rt1017-sdca-sdw_rust.rs	fail	error[E0277]: `*const reg_sequence` cannot be shared between threads safely
+arch/arm/mach-omap1/mux_rust.rs	ok	
+arch/riscv/kernel/sbi_rust.rs	fail	error: unexpected closing delimiter: `)`
+arch/sparc/kernel/iommu_rust.rs	fail	error: expected one of `!`, `,`, `.`, `::`, `?`, `{`, or an operator, found `running_dummy_dummy`
+arch/sparc/kernel/visemul_rust.rs	fail	error[E0308]: mismatched types
+arch/x86/hyperv/hv_crash_rust.rs	fail	error: the `noreturn` option cannot be used with `naked_asm!`
+arch/x86/kernel/cpu/mce/inject_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+arch/m68k/mac/misc_rust.rs	fail	error: outer attributes are not allowed on `if` and `else` branches
+arch/mips/lantiq/xway/sysctrl_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+kernel/tracepoint_rust.rs	fail	error: expected expression, found `!=`
+kernel/bpf/offload_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+kernel/power/qos_rust.rs	fail	error[E0308]: mismatched types
+security/apparmor/af_unix_rust.rs	fail	error: unexpected closing delimiter: `}`
+drivers/net/wireless/realtek/rtw89/ser_rust.rs	fail	error[E0659]: `EIO` is ambiguous
+drivers/net/wireless/intel/iwlwifi/mld/mld_rust.rs	fail	error: unexpected closing delimiter: `]`
+drivers/infiniband/sw/rdmavt/mr_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+drivers/iio/cdc/ad7746_rust.rs	fail	error: invalid suffix `c_ulong` for number literal
+drivers/regulator/pv88080-regulator_rust.rs	fail	error[E0425]: cannot find type `regulator_desc` in this scope
+drivers/s390/char/vmlogrdr_rust.rs	fail	error[E0433]: cannot find module or crate `std` in this scope
+drivers/clk/qcom/dispcc-sm4450_rust.rs	fail	error[E0428]: the name `DISP_CC_PLL0` is defined multiple times
+drivers/hwmon/w83l786ng_rust.rs	fail	error[E0308]: mismatched types
+drivers/tty/serial/pxa_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/media/usb/gspca/etoms_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/media/pci/ivtv/ivtv-i2c_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/hv/mshv_synic_rust.rs	fail	error: this trait cannot be derived for unions
+net/sched/sch_tbf_rust.rs	fail	error[E0425]: cannot find type `gnet_stats_queue` in this scope
+net/9p/trans_virtio_rust.rs	fail	error[E0614]: type `virtio_chan` cannot be dereferenced
+lib/fonts/font_acorn_8x8_rust.rs	ok	
+sound/soc/bcm/cygnus-pcm_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_uint`, `kernel::bindings::c_ulong`, `kernel::bindin
+drivers/net/ethernet/huawei/hinic3/hinic3_rx_rust.rs	fail	error: cast cannot be followed by a method call
+drivers/infiniband/sw/rdmavt/vt_rust.rs	fail	error: keys are not ordered as expected. Order them like: ["type", "name", "description", "license"].
+drivers/w1/masters/ds2482_rust.rs	fail	error[E0425]: cannot find type `w1_bus_master` in this scope
+drivers/gpu/drm/nouveau/dispnv04/i2c/ch7006_drv_rust.rs	fail	error: expected `mut` or `const` keyword in raw pointer type
+net/rds/message_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+net/dsa/tag_ksz_rust.rs	fail	error[E0425]: cannot find type `dsa_switch` in this scope
+arch/arm64/kvm/pkvm_rust.rs	fail	error[E0425]: cannot find type `memblock_region` in crate `kb`
+block/blk-flush_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/net/ethernet/sfc/mcdi_mon_rust.rs	fail	error[E0133]: call to unsafe function `printk` is unsafe and requires unsafe block
+drivers/scsi/csiostor/csio_isr_rust.rs	fail	error: expected `mut` or `const` keyword in raw pointer type
+drivers/scsi/aic94xx/aic94xx_task_rust.rs	fail	error[E0425]: cannot find type `host_to_dev_fis` in crate `bindings`
+drivers/phy/hisilicon/phy-hi3670-usb3_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+drivers/pinctrl/vt8500/pinctrl-wm8505_rust.rs	fail	error[E0308]: mismatched types
+drivers/clocksource/timer-tegra186_rust.rs	fail	error[E0425]: cannot find type `watchdog_device` in this scope
+drivers/gpu/drm/msm/hdmi/hdmi_pll_8960_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/gpu/drm/gma500/psb_drv_rust.rs	fail	error[E0425]: cannot find type `drm_connector` in crate `bindings`
