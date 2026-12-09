@@ -21499,3 +21499,64 @@ arch/arm64/kernel/stacktrace_rust.rs	fail	error[E0433]: cannot find `preempt` in
 arch/arm/mm/cache-tauros2_rust.rs	ok	
 fs/smb/server/compress_rust.rs	ok	
 drivers/net/ethernet/intel/ice/ice_irq_rust.rs	ok	
+drivers/mmc/host/sdhci-of-bst_rust.rs	fail	error[E0425]: cannot find type `sdhci_pltfm_data` in crate `bindings`
+drivers/crypto/nx/nx-842_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/gpu/drm/amd/amdgpu/vpe_v6_1_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::amdgpu_device`, `kernel::bindings::amdgpu_interrupt_state`, `kernel::bindings::amdgpu_irq_src`, `kernel::bin
+drivers/i2c/busses/i2c-ali15x3_rust.rs	fail	error[E0425]: cannot find function `inb` in crate `bindings`
+arch/mips/mm/uasm_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+sound/pci/lola/lola_clock_rust.rs	ok	
+drivers/thermal/renesas/rzg3e_thermal_rust.rs	fail	error[E0425]: cannot find type `thermal_zone_device` in crate `bindings`
+drivers/iio/adc/max9611_rust.rs	fail	error[E0425]: cannot find type `iio_dev` in crate `bindings`
+sound/soc/qcom/lpass-sc7280_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+arch/x86/events/zhaoxin/core_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+arch/x86/pci/xen_rust.rs	fail	error: null characters in C string literals are not supported
+security/lsm_init_rust.rs	fail	error[E0425]: cannot find type `rcu_head` in this scope
+fs/xfs/scrub/rtbitmap_rust.rs	ok	
+drivers/mfd/mc13xxx-core_rust.rs	fail	error[E0308]: mismatched types
+drivers/net/wireless/realtek/rtlwifi/rtl8723be/sw_rust.rs	fail	error: argument never used
+drivers/firmware/cirrus/test/cs_dsp_mock_wmfw_rust.rs	fail	error[E0133]: call to unsafe function `vfree` is unsafe and requires unsafe block
+drivers/usb/gadget/function/storage_common_rust.rs	fail	error[E0063]: missing fields `bRefresh` and `bSynchAddress` in initializer of `kernel::bindings::usb_endpoint_descriptor`
+drivers/nvme/target/zns_rust.rs	fail	error: cannot find macro `offsetof` in this scope
+drivers/clk/qcom/gpucc-qcs615_rust.rs	ok	
+drivers/gpu/drm/i915/selftests/i915_sw_fence_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/gpu/drm/i915/selftests/i915_gem_evict_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+net/sched/sch_cbs_rust.rs	fail	error[E0425]: cannot find type `qdisc_watchdog` in crate `bindings`
+arch/x86/kernel/cpu/vmware_rust.rs	fail	error: unknown format trait `llx`
+arch/um/kernel/um_arch_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+arch/sh/kernel/cpu/sh4a/perf_event_rust.rs	ok	
+drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r570/fifo_rust.rs	ok	
+drivers/rtc/rtc-m41t93_rust.rs	fail	error[E0425]: cannot find type `watchdog_device` in crate `bindings`
+drivers/input/touchscreen/tsc200x-core_rust.rs	fail	error[E0425]: cannot find type `touchscreen_properties` in this scope
+drivers/hid/bpf/progs/Mistel__MD770.bpf_rust.rs	ok	
+drivers/input/touchscreen/fsl-imx25-tcq_rust.rs	fail	error[E0425]: cannot find function `regmap_update_bits` in crate `bindings`
+drivers/power/supply/max8925_power_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `{`
+drivers/crypto/allwinner/sun8i-ce/sun8i-ce-cipher_rust.rs	fail	error[E0425]: cannot find type `sun8i_ce_dev` in crate `bindings`
+drivers/crypto/ccp/ccp-dev-v3_rust.rs	fail	error[E0308]: mismatched types
+drivers/s390/cio/ccwgroup_rust.rs	fail	error: cast cannot be followed by a method call
+drivers/clk/mediatek/clk-mt7988-infracfg_rust.rs	fail	error[E0425]: cannot find function `platform_driver_register` in crate `bindings`
+drivers/xen/sys-hypervisor_rust.rs	fail	error[E0425]: cannot find function `sysfs_create_file` in crate `bindings`
+drivers/pci/controller/pcie-mt7621_rust.rs	fail	error[E0425]: cannot find type `phy` in this scope
+drivers/phy/rockchip/phy-rockchip-usb_rust.rs	fail	error[E0433]: cannot find `container_of` in `mem`
+drivers/media/platform/nxp/imx8-isi/imx8-isi-core_rust.rs	fail	error[E0432]: unresolved import `crate::imx8_isi_core`
+drivers/gpu/drm/amd/amdgpu/umc_v6_1_rust.rs	fail	error[E0425]: cannot find value `AMD_IP_RSMU` in crate `kernel::bindings`
+drivers/ata/pdc_adma_rust.rs	fail	error[E0425]: cannot find value `LIBATA_MAX_PRD` in this scope
+drivers/soc/renesas/renesas-soc_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+fs/remap_range_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+fs/nfsd/blocklayout_rust.rs	fail	error: expected pattern, found `ENOMEM`
+fs/xfs/xfs_attr_list_rust.rs	fail	error[E0308]: mismatched types
+fs/squashfs/cache_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+sound/soc/codecs/cs35l32_rust.rs	fail	error[E0425]: cannot find type `snd_soc_component` in crate `bindings`
+arch/arm/mach-orion5x/pci_rust.rs	fail	error[E0432]: unresolved import `kernel::sync::SpinLockIrqSave`
+drivers/net/ethernet/oki-semi/pch_gbe/pch_gbe_ethtool_rust.rs	fail	error[E0432]: unresolved import `kernel::bindings::strscpy`
+drivers/input/input-mt_rust.rs	fail	error[E0308]: mismatched types
+drivers/input/touchscreen/hycon-hy46xx_rust.rs	fail	error[E0425]: cannot find type `touchscreen_properties` in crate `bindings`
+drivers/input/misc/powermate_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/fwctl/mlx5/main_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/s390/char/sclp_sd_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/staging/most/video/video_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/media/i2c/ths8200_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+fs/ceph/export_rust.rs	fail	error[E0573]: cannot find type `fid` in this scope
+fs/hpfs/alloc_rust.rs	fail	error[E0425]: cannot find value `SB_RDONLY` in this scope
+sound/pci/ac97/ac97_proc_rust.rs	fail	error[E0425]: cannot find type `snd_info_buffer` in crate `bindings`
+drivers/acpi/acpica/utdecode_rust.rs	fail	error[E0133]: call to unsafe function `acpi_get_descriptor_type` is unsafe and requires unsafe block
+drivers/spi/spi-sg2044-nor_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
