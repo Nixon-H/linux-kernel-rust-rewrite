@@ -1,0 +1,10 @@
+from pathlib import Path
+p=Path('/home/ubuntu/kernel2/net/xfrm/xfrm_state_rust.rs'); s=p.read_text()
+s=s.replace('fl4.flowi4_proto','fl4.__fl_common.flowic_proto')
+s=s.replace('fl4.flowi4_oif','fl4.__fl_common.flowic_oif')
+s=s.replace('fl6.flowi6_proto','fl6.__fl_common.flowic_proto')
+s=s.replace('fl6.flowi6_oif','fl6.__fl_common.flowic_oif')
+s=s.replace('if is_alive(c) != 0 {','if is_alive(c) {')
+s=s.replace(') == 0))','))')
+s=s.replace(') != 0))','))')
+p.write_text(s); print('ok')
