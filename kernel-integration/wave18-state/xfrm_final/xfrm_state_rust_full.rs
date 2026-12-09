@@ -560,6 +560,7 @@ pub unsafe extern "C" fn __xfrm_state_destroy(x: *mut bindings::xfrm_state) {
     bindings::schedule_work(core::ptr::addr_of_mut!(xfrm_state_gc_work));
 }
 
+#[cfg(CONFIG_XFRM_MIGRATE)]
 #[no_mangle]
 pub unsafe extern "C" fn km_migrate(
     sel: *const bindings::xfrm_selector,
@@ -857,8 +858,7 @@ pub unsafe extern "C" fn xfrm_state_unregister_afinfo(
     }
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn xfrm_get_type(
+unsafe fn xfrm_get_type(
     proto: u8,
     family: core::ffi::c_ushort,
 ) -> *const kernel::bindings::xfrm_type {
@@ -903,8 +903,7 @@ const XFRM_MODE_MAX_USIZE: usize = 6;
 static mut XFRM_MODE_CBS_MAP: [*const kernel::bindings::xfrm_mode_cbs; XFRM_MODE_MAX_USIZE] =
     [core::ptr::null(); XFRM_MODE_MAX_USIZE];
 
-#[no_mangle]
-pub unsafe extern "C" fn xfrm_get_mode_cbs(
+unsafe fn xfrm_get_mode_cbs(
     mode: u8,
 ) -> *const kernel::bindings::xfrm_mode_cbs {
     unsafe {
@@ -938,8 +937,7 @@ extern "C" {
     fn xfrm_nat_keepalive_state_updated(x: *mut kernel::bindings::xfrm_state);
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn xfrm_dev_state_delete(_x: *mut kernel::bindings::xfrm_state) {}
+pub(crate) unsafe fn xfrm_dev_state_delete(_x: *mut kernel::bindings::xfrm_state) {}
 
 // File-local GC state from xfrm_state.c (zero-initialised like DEFINE_SPINLOCK / HLIST_HEAD)
 #[allow(non_upper_case_globals)]
@@ -1172,8 +1170,7 @@ pub unsafe extern "C" fn xfrm_alloc_spi(
 // xfrm_state_put(), xfrm_flush_gc(), mutex_lock/unlock, and the shared
 // xfrm_state_dev_gc_lock/xfrm_state_gc_mutex, which are not available.
 
-#[no_mangle]
-pub unsafe extern "C" fn xfrm_dev_state_free(x: *mut bindings::xfrm_state) {
+pub(crate) unsafe fn xfrm_dev_state_free(x: *mut bindings::xfrm_state) {
     static mut DEV_GC_LOCK: bindings::spinlock_t = unsafe { core::mem::zeroed() };
 
     let xso = core::ptr::addr_of_mut!((*x).xso);
@@ -1263,6 +1260,7 @@ pub unsafe extern "C" fn xfrm_flush_gc() {
 
 static mut XFRM_TRANSLATOR: *mut bindings::xfrm_translator = core::ptr::null_mut();
 
+#[cfg(CONFIG_XFRM_USER_COMPAT)]
 #[no_mangle]
 pub unsafe extern "C" fn xfrm_get_translator() -> *mut bindings::xfrm_translator {
     unsafe {
@@ -1588,6 +1586,7 @@ unsafe fn xfrm_audit_helper_usrinfo(
 //     skb: *mut bindings::sk_buff,
 // ) { ... }
 
+#[cfg(CONFIG_XFRM_USER_COMPAT)]
 #[no_mangle]
 pub unsafe extern "C" fn xfrm_put_translator(xtr: *mut bindings::xfrm_translator) {
     unsafe {
