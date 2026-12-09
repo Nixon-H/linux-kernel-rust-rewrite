@@ -38,5 +38,8 @@ while true; do
   if ! tmux has-session -t preserve 2>/dev/null; then
     tmux new -d -s preserve "bash $W/vm_preserve.sh" >> "$W/supervise.log" 2>&1
   fi
+  if [ -f "$S/stab_wanted" ] && ! tmux has-session -t stab 2>/dev/null; then
+    tmux new -d -s stab "bash $W/stabilize.sh" >> "$W/supervise.log" 2>&1
+  fi
   sleep 120
 done
