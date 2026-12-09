@@ -27,7 +27,7 @@ open("/home/ubuntu/w18/verified_linked.txt","w").write("\n".join(ok)+"\n")
 built = []
 for obj in D.rglob('*_rust.o'):
     try:
-        syms = subprocess.run(["nm","-g","--defined-only",str(obj)],capture_output=True,text=True,timeout=20).stdout
+        syms = subprocess.run(["nm","--defined-only",str(obj)],capture_output=True,text=True,timeout=20).stdout
     except Exception:
         continue
     if syms.strip():
