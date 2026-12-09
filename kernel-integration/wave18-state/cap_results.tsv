@@ -21869,3 +21869,92 @@ arch/x86/xen/p2m_rust.rs	fail	error[E0422]: cannot find struct, variant or union
 arch/alpha/kernel/traps_rust.rs	fail	error[E0255]: the name `c_ulong` is defined multiple times
 arch/mips/dec/setup_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
 security/landlock/syscalls_rust.rs	fail	error: expected one of `!`, `)`, `,`, `.`, `::`, `?`, `{`, or an operator, found keyword `mut`
+arch/alpha/kernel/io_rust.rs	ok	
+arch/alpha/kernel/io_rust.rs	ok	
+drivers/video/fbdev/omap2/omapfb/displays/panel-tpo-td043mtea1_rust.rs	fail	error[E0277]: `*const c_void` cannot be shared between threads safely
+drivers/input/keyboard/hil_kbd_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+drivers/watchdog/sbsa_gwdt_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/regulator/lp3972_rust.rs	fail	error[E0425]: cannot find type `regulator_init_data` in this scope
+drivers/thunderbolt/nvm_rust.rs	fail	error[E0425]: cannot find function `rust_helper_kzalloc` in crate `bindings`
+drivers/gpu/drm/xe/xe_gsc_proxy_rust.rs	fail	error: cannot produce a 1:1 xe_gsc_proxy port: the source depends on register macros (HECI_FWSTS1, HECI_H_CSR, ...), GSC proxy ABI field masks, and Xe core stru
+drivers/pinctrl/sunxi/pinctrl-suniv-f1c100s_rust.rs	fail	error[E0425]: cannot find value `A` in this scope
+lib/test_context-analysis_rust.rs	fail	error[E0423]: cannot find function `read_lock` in this scope
+arch/powerpc/platforms/pasemi/dma_lib_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+arch/x86/coco/sev/vc-shared_rust.rs	fail	error[E0408]: variable `SVM_EXIT_NPF` is not bound in all patterns
+drivers/regulator/pf1550-regulator_rust.rs	fail	error[E0425]: cannot find type `regulator_desc` in crate `bindings`
+drivers/leds/leds-pca963x_rust.rs	fail	error[E0425]: cannot find type `led_classdev_mc` in crate `bindings`
+drivers/net/usb/dm9601_rust.rs	fail	error: expected one of `)`, `,`, `.`, `?`, or an operator, found `{`
+drivers/net/wireless/mediatek/mt76/mt7996/npu_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/spi/spi-cs42l43_rust.rs	fail	error: expected identifier, found reserved keyword `priv`
+drivers/accel/amdxdna/aie4_pci_rust.rs	fail	error: `<<` is interpreted as a start of generic arguments for `c_ulong`, not a shift
+arch/powerpc/kvm/test-guest-state-buffer_rust.rs	fail	error: argument never used
+drivers/vfio/fsl-mc/vfio_fsl_mc_rust.rs	fail	error[E0425]: cannot find type `vfio_device` in this scope
+drivers/net/ethernet/moxa/moxart_ether_rust.rs	fail	error[E0425]: cannot find type `net_device_ops` in this scope
+drivers/net/ethernet/atheros/atl1e/atl1e_hw_rust.rs	fail	error: macro expansion ignores `,` and any tokens following
+drivers/net/usb/net1080_rust.rs	fail	error[E0425]: cannot find type `usbnet` in this scope
+drivers/gpu/drm/sun4i/sun4i_tv_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/leds/leds-lp5569_rust.rs	fail	error[E0308]: mismatched types
+sound/hda/codecs/realtek/alc880_rust.rs	fail	error: unknown key "author". Valid keys are: ["type", "name", "authors", "description", "license", "alias", "firmware", "imports_ns", "params"].
+sound/soc/meson/aiu-encoder-i2s_rust.rs	fail	error[E0425]: cannot find type `snd_soc_dai` in crate `bindings`
+arch/arm/mach-omap2/pm34xx_rust.rs	fail	error[E0425]: cannot find value `OMAP343X_PADCONF_ETK_D14` in this scope
+arch/mips/cavium-octeon/executive/cvmx-helper-sgmii_rust.rs	fail	error[E0133]: call to unsafe function `cvmx_read_csr` is unsafe and requires unsafe block
+drivers/mfd/qcom-pm8xxx_rust.rs	fail	error[E0425]: cannot find value `__LOG_PREFIX` in the crate root
+drivers/mfd/wm831x-irq_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/net/wireless/intel/iwlwifi/mld/tests/utils_rust.rs	fail	error[E0277]: `*const u8` cannot be shared between threads safely
+drivers/clk/qcom/gpucc-x1p42100_rust.rs	fail	error[E0428]: the name `GPU_CC_PLL0` is defined multiple times
+drivers/media/usb/cx231xx/cx231xx-i2c_rust.rs	fail	error: expected one of `.`, `;`, `?`, `where`, or an operator, found `"7"`
+drivers/pinctrl/pinctrl-falcon_rust.rs	fail	error: expected one of `!`, `,`, `.`, `::`, `;`, `?`, `]`, `{`, or an operator, found identifier `RST`
+drivers/edac/i3200_edac_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::dimm_info`, `kernel::bindings::edac_mc_layer`, `kernel::bindings::mem_ctl_info`
+fs/xfs/xfs_fsops_rust.rs	fail	error[E0428]: the name `xfs_fs_reserve_ag_blocks` is defined multiple times
+fs/afs/fs_probe_rust.rs	fail	error[E0433]: cannot find module or crate `std` in this scope
+drivers/net/ethernet/marvell/prestera/prestera_devlink_rust.rs	fail	error[E0425]: cannot find type `devlink_port` in crate `bindings`
+drivers/net/ethernet/netronome/nfp/crypto/tls_rust.rs	fail	error[E0603]: module `va_list` is private
+drivers/net/usb/mcs7830_rust.rs	fail	error: no rules expected `MCS7830_DRIVER`
+drivers/net/wireless/intel/iwlwifi/mld/tests/agg_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+drivers/net/wwan/iosm/iosm_ipc_flash_rust.rs	fail	error: expected one of `!`, `)`, `,`, `.`, `::`, `?`, `{`, or an operator, found `literal` metavariable
+drivers/mmc/host/litex_mmc_rust.rs	fail	error[E0428]: the name `mmc_dev` is defined multiple times
+drivers/iio/frequency/admv1013_rust.rs	fail	error[E0425]: cannot find type `c_long` in this scope
+drivers/watchdog/octeon-wdt-main_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/watchdog/atcwdt200_wdt_rust.rs	fail	error[E0530]: function parameters cannot shadow statics
+drivers/spi/spi-coldfire-qspi_rust.rs	fail	error[E0425]: cannot find value `MCF_BUSCLK` in crate `bindings`
+drivers/spi/spi-dw-mmio_rust.rs	fail	error[E0425]: cannot find type `GFP` in this scope
+drivers/usb/host/xhci-plat_rust.rs	fail	error[E0425]: cannot find type `usb_hcd` in this scope
+drivers/iommu/iommufd/eventq_rust.rs	fail	error[E0277]: `*mut c_void` cannot be shared between threads safely
+drivers/memstick/core/memstick_rust.rs	fail	error[E0425]: cannot find type `class_` in this scope
+drivers/mtd/nand/raw/nand_micron_rust.rs	fail	error[E0425]: cannot find value `ONFI_SUBFEATURE_PARAM_LEN` in crate `bindings`
+drivers/thunderbolt/lc_rust.rs	fail	error[E0133]: dereference of raw pointer is unsafe and requires unsafe block
+drivers/gpu/drm/msm/msm_mdss_rust.rs	fail	error[E0425]: cannot find type `qcom_ubwc_cfg_data` in crate `b`
+drivers/pinctrl/renesas/pinctrl-rza2_rust.rs	fail	error[E0425]: cannot find value `pinctrl_gpio_request` in this scope
+net/ceph/auth_rust.rs	fail	error[E0425]: cannot find type `u8` in crate `bindings`
+net/devlink/core_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_long`, `kernel::bindings::c_ulong`, `kernel::bindin
+lib/raid/raid6/x86/sse2_rust.rs	fail	error[E0133]: call to function `core::arch::x86_64::_mm_prefetch` with `#[target_feature]` is unsafe and requires unsafe block
+fs/ufs/dir_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_char`, `kernel::bindings::c_int`, `kernel::bindings::c_uchar`, `kernel::bindings::c_uint`, `kernel::bindin
+arch/powerpc/kexec/core_64_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+arch/powerpc/kvm/book3s_64_mmu_rust.rs	fail	error[E0614]: type `kvm_vcpu` cannot be dereferenced
+arch/s390/kernel/topology_rust.rs	fail	error: multiple unused asm arguments
+arch/mips/mm/cerr-sb1_rust.rs	fail	error: invalid suffix `c_int` for number literal
+drivers/net/ethernet/synopsys/dwc-xlgmac-desc_rust.rs	fail	error[E0425]: cannot find value `__GFP_COMP` in this scope
+drivers/net/wireless/intel/iwlwifi/mld/regulatory_rust.rs	fail	error[E0277]: the trait bound `iwl_bios_hdr: Default` is not satisfied
+drivers/video/fbdev/asiliantfb_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/gpio/gpio-max732x_rust.rs	fail	error[E0308]: mismatched types
+drivers/scsi/sd_zbc_rust.rs	fail	error[E0609]: no field `type_` on type `*mut scsi_device`
+drivers/md/dm-vdo/io-submitter_rust.rs	fail	error[E0425]: cannot find value `REQ_OP_MASK` in this scope
+drivers/regulator/tps6586x-regulator_rust.rs	fail	error[E0425]: cannot find value `TPS6586X_ID_SYS` in crate `bindings`
+drivers/s390/block/dasd_ioctl_rust.rs	fail	error[E0659]: `GFP_KERNEL` is ambiguous
+drivers/clk/clk-milbeaut_rust.rs	fail	error[E0425]: cannot find value `CLK_DIVIDER_READ_ONLY` in this scope
+drivers/hwmon/adt7411_rust.rs	fail	error[E0425]: cannot find type `c_uint` in this scope
+drivers/media/platform/arm/mali-c55/mali-c55-isp_rust.rs	fail	error[E0425]: cannot find type `u64_t` in this scope
+drivers/char/misc_minor_kunit_rust.rs	fail	error[E0433]: cannot find `module` in `kernel`
+drivers/gpu/drm/arm/malidp_crtc_rust.rs	fail	error[E0308]: mismatched types
+drivers/gpu/drm/msm/disp/mdp5/mdp5_ctl_rust.rs	fail	error: null characters in C string literals are not supported
+drivers/gpu/drm/amd/display/dc/dml/display_rq_dlg_helpers_rust.rs	ok	
+drivers/gpu/drm/nouveau/nvkm/engine/disp/dp_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::c_int`, `kernel::bindings::c_uchar`, `kernel::bindings::c_void`
+drivers/i2c/busses/i2c-rtl9300_rust.rs	fail	error[E0428]: the name `rtl9300_i2c` is defined multiple times
+net/sched/cls_flow_rust.rs	fail	error[E0425]: cannot find type `rcu_head` in crate `bindings`
+net/sunrpc/xprtmultipath_rust.rs	fail	error[E0433]: cannot find module or crate `bindings` in this scope
+net/core/lwt_bpf_rust.rs	fail	error[E0432]: unresolved imports `kernel::bindings::gre_base_hdr`, `kernel::bindings::iphdr`, `kernel::bindings::ipv6hdr`, `kernel::bindings::lwtunnel_encap_ops
+fs/ocfs2/stackglue_rust.rs	fail	error: expected one of `.`, `;`, `?`, `where`, or an operator, found `"3"`
+sound/soc/codecs/rt1016_rust.rs	fail	error[E0277]: `*const i8` cannot be shared between threads safely
+arch/sh/drivers/pci/pcie-sh7786_rust.rs	fail	error[E0425]: cannot find type `pci_channel` in this scope
+arch/powerpc/platforms/powermac/pic_rust.rs	fail	error: null characters in C string literals are not supported
+arch/arm64/kernel/cpuinfo_rust.rs	fail	error: prefix `name` is unknown
