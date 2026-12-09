@@ -25,3 +25,14 @@ Current state of `net/xfrm/xfrm_state_rust.rs`:
   write_pnet, alloc_percpu, get_random_u32_inclusive, kmem_cache_create_args,
   memdup_sockptr, sk_dst_reset, xfrm_pol_put, in_compat_syscall,
   sockptr_is_null.
+
+## 2026-12-10 late update
+- Added the active public lookup entry points: xfrm_state_lookup,
+  xfrm_state_lookup_byaddr, xfrm_state_lookup_exact, xfrm_stateonly_find.
+  Rust no_mangle exports now 55 of the C file's 68.
+- Deterministic export audit remaining: 7 xfrm_audit_state_* (CONFIG_AUDITSYSCALL=y,
+  active, not yet ported), state_add/alloc/update (need the unported timer/gc
+  handler layer), xfrm_find_acq (needs __find_acq_core/alloc). Config-off:
+  migrate family (CONFIG_XFRM_MIGRATE off), translators/user_policy
+  (CONFIG_XFRM_USER_COMPAT off).
+- Full-file parity is therefore NOT claimed.
