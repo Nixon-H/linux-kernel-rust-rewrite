@@ -50,3 +50,9 @@
   iterations each, compile-gated with revert.
 - Accepted 4/581 attempted (0.7%) before stop — same ceiling as full-file repair.
 - Cumulative final compile tally: 4,893 + 4 = **4,897 / 37,078 (13.2%)**.
+
+## Helper-name normalization pass
+- 397 failures were exactly `bindings::rust_helper_*` naming; renamed to the
+  stock bindgen convention and retested. Only 7 converted (390 still fail), so
+  the stock helper table does not expose those callables either.
+- Cumulative final compile tally: 4,897 + 7 = **4,904 / 37,078 (13.2%)**.
