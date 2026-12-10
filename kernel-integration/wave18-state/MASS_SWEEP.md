@@ -4,7 +4,7 @@
 - Drafts in tree: 37,078 (`*_rust.rs` restored from the GitHub wave-18 archive).
 - Compiled with the kernel's real rustc command line (metadata build, `-A warnings`):
   **4,844 / 37,078 (13.1%)**. A second pass over the 7,922 bindings-affected
-  failures added 17 more; final tally **4,861**.
+  failures added 17 more; final tally **4,861**; a third targeted pass over the 550 header-blocked failures added 14 more, final **4,875**.
 - Compiled-list sha256: d75d78f838f9cadc793559e9f6458d2b3547141a513ef6fca74a6fed5c7ede1f
   (`compiled_rust.txt`, 4,844 entries; the 17 pass-2 additions are listed in
   `pass2_list.txt` successes in `mass_pass2.log`).
