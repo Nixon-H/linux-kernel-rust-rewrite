@@ -44,3 +44,9 @@
   every candidate compile-gated and reverted on failure.
 - Accepted: 18 / 3,000 (0.6%), listed in repair_accepted.txt.
 - Final compile tally: 4,844 + 17 + 14 + 18 = **4,893 / 37,078 (13.2%)**.
+
+## Function-scoped repair pilot (final)
+- 800 smallest failures, error-driven single-function patches, 8 threads, 6
+  iterations each, compile-gated with revert.
+- Accepted 4/581 attempted (0.7%) before stop — same ceiling as full-file repair.
+- Cumulative final compile tally: 4,893 + 4 = **4,897 / 37,078 (13.2%)**.
