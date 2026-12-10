@@ -11,3 +11,8 @@
 - Method validated: the earlier "all subsystem headers conflict" conclusion was
   an artifact of a broken insertion test; with correct insertion and full
   prepare gating, 86 headers are compatible.
+
+## Missing-function class retest
+- 1,885 drafts whose first error was `cannot find function` recompiled against
+  the 245-header bindings + 322 inline wrappers: 26 newly compile.
+- New tree-wide tally: 4,971 + 26 = **4,997 / 37,078 (13.5%)**.
