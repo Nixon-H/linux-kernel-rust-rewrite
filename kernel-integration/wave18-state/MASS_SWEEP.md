@@ -38,3 +38,9 @@
   xfrm_state.c was taken through full `vmlinux` link (63/63 identical symbols).
 - Raising the number requires per-file semantic repair (the earlier measured
   acceptance rate for model repair was ~3%), not more compiling.
+
+## Provider repair pass (final)
+- 3,000 failing files queued, SubQ savant, 8 concurrent, two attempts each,
+  every candidate compile-gated and reverted on failure.
+- Accepted: 18 / 3,000 (0.6%), listed in repair_accepted.txt.
+- Final compile tally: 4,844 + 17 + 14 + 18 = **4,893 / 37,078 (13.2%)**.
