@@ -56,3 +56,9 @@
   stock bindgen convention and retested. Only 7 converted (390 still fail), so
   the stock helper table does not expose those callables either.
 - Cumulative final compile tally: 4,897 + 7 = **4,904 / 37,078 (13.2%)**.
+
+## Full semantic-rewrite campaign (final)
+- 4,000 smallest failures, full regeneration from C against stock bindings,
+  explicit API contract, 3 error-feedback iterations, 10-way concurrency.
+- Result: **1 accepted / 3,189 attempted (0.03%)**; stopped.
+- Cumulative compile tally: 4,904 + 1 = **4,905 / 37,078 (13.2%)**.
