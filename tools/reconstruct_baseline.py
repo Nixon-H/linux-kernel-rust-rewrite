@@ -172,7 +172,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     repo = args.repo.resolve()
-    manifest_path = args.manifest or repo / "data/baseline-137-manifest.json"
+    manifest_path = args.manifest or repo / "data/current-verified-manifest.json"
     manifest = load_json(manifest_path)
     patch_dir = repo / "kernel-integration/linux-7.3.7"
     output = args.output.resolve()

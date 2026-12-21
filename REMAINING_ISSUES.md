@@ -2,7 +2,7 @@
 
 ## Current verified scope
 
-The authoritative checkpoint is branch `zcode/parallel-lib-batch-20261205` at the Wave-16 head. The machine-readable inventory records **137 VERIFIED implementation files** and **65,803 C/header/assembly implementation files still NOT_STARTED**; 30,153 inventory rows are upstream Rust or otherwise outside the C/header/assembly migration count. The verified files are narrow x86-64 Linux 7.3.7 QEMU/KUnit validations, not subsystem completion and not a bootable predominantly-Rust kernel.
+The authoritative checkpoint is branch `zcode/parallel-lib-batch-20261205`. The machine-readable inventory records **142 VERIFIED implementation files** and **65,798 C/header/assembly implementation files still NOT_STARTED**; 30,153 inventory rows are upstream Rust or otherwise outside the C/header/assembly migration count. The verified files are narrow x86-64 Linux 7.3.7 QEMU/KUnit validations, not subsystem completion and not a bootable predominantly-Rust kernel.
 
 This file is the current blocker list. Historical wave notes below are retained as evidence context; where they conflict with this section, this section and the machine-readable inventory are authoritative.
 
@@ -10,7 +10,7 @@ As of the 2026-12-21 baseline audit, the 137-row tree is reproducibly reconstruc
 
 ## Not yet complete
 
-- 65,803 upstream C/header/assembly implementation files still have no project Rust implementation.
+- 65,798 upstream C/header/assembly implementation files still have no project Rust implementation.
 - No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated as a subsystem.
 - Verification is limited primarily to x86-64 and small KUnit-oriented configurations; other architectures, broad distro configurations, production workloads, and full-system interoperability remain untested.
 - Many verified leaf files used forced-link or narrowly configured KUnit validation because their upstream Kconfig symbols are not selected in the gate configuration. Real `=y/m` link paths, module loading, downstream consumers, and broad ABI coverage remain open for those files.
@@ -30,7 +30,7 @@ As of the 2026-12-21 baseline audit, the 137-row tree is reproducibly reconstruc
 1. Broaden the now-reproduced Devin-cloud baseline beyond its narrow configuration: config/consumer matrix validation, 32-bit and non-x86 builds, native consumers, sanitizers, stress, and controlled benchmarks. The reconstructed baseline currently builds and boots reproducibly, but only 89 of 136 unique row-derived objects are present in its exact ordinary build.
 2. Repair repository state coherence: treat `zcode/parallel-lib-batch-20261205` as authoritative, keep older divergent branches as historical evidence only, and do not import unvalidated artifacts from them without rerunning the full evidence pipeline.
 3. Build a bindings/foundation repair pipeline before accepting further bulk drafts: callable-symbol inventory, type-layout validation, allocation/RCU/static-lock/module-reference helpers, and automated binding-gap feedback.
-4. Resume strict migrations in coherent dependency groups. MPI is a suitable continuation because ten MPI files are already verified; previously validated but stranded MPI implementations must be re-audited and re-validated against this baseline rather than trusted.
+4. Resume strict migrations in coherent dependency groups. After the five-file MPI arithmetic/utility batch, the remaining MPI C surface (`mpicoder`, division, pow, and low-level division/multiplication helpers) is a suitable continuation; every candidate must still pass independent audit, compile/QEMU/export/reconstruction gates.
 5. Extend validation beyond the narrow gate: 32-bit and non-x86 compile/boot, UBSAN/KFENCE/KMEMLEAK, LOCKDEP after spinlock repair, native consumers, differential stress, and controlled benchmarks.
 6. Use external projects only as evidence/oracles after explicit evaluation. In particular, kakuji is not a source-level C-to-Rust translation path and must not be counted as migration coverage.
 

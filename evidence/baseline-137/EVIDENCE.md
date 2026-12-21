@@ -93,6 +93,7 @@ On a Devin-cloud Linux/x86-64 worker with the pinned tarball, LLVM/Rust toolchai
 python3 tools/reconstruct_baseline.py \
   --tarball /path/to/linux-7.3.7.tar.xz \
   --repo /path/to/linux-kernel-rust-rewrite \
+  --manifest /path/to/linux-kernel-rust-rewrite/data/baseline-137-manifest.json \
   --output /path/to/reconstructed-baseline \
   --force
 
