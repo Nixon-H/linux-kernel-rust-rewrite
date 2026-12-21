@@ -194,3 +194,9 @@ Sixty-six upstream implementation files now have verified in-kernel Rust counter
 ## 2026-12-05 idr/IDA verification update
 
 `lib/idr.c` is verified in the narrow x86-64 QEMU/KUnit scope. The inventory now records 79 verified implementation files and 65,861 implementation files remaining `NOT_STARTED` (approximately 0.120% verified implementation-file coverage). This is a core library/data-structure migration only; no complete kernel subsystem migration or production completeness is claimed. Userspace-only `ida_dump`, 32-bit/CONFIG_BASE_SMALL/non-x86 runtime validation, broad consumer stress, true-SMP/fault-injection validation, and performance parity remain unclaimed.
+
+## 2026-12-21 reproducible 137-row baseline validation update
+
+The coherent 137-verified-row baseline is now reproducibly reconstructable and narrow-boot validated in Devin cloud. `tools/reconstruct_baseline.py` reports `PASS` for 137 inventory rows, 136 unique canonical artifacts, 53/53 integration-control files, 134/134 deleted upstream C sources, and 2/2 exact decompressor-boundary files. A clean x86-64 build completed with zero warnings/errors, and three QEMU boots at SMP=2 each completed 91 top-level suites with 531 pass / 0 fail / 6 skip / 537 total. Evidence: `evidence/baseline-137/`.
+
+This does **not** increase the verified count and does **not** mean all 137 artifacts were runtime-exercised. In the exact ordinary baseline configuration only 89 of 136 unique row-derived objects are present; 47 are config/consumer-disabled, including MPI, btree, textsearch, and minheap objects. Full coverage still requires configuration/consumer matrices, native consumers, sanitizers, cross-architecture validation, stress, and benchmarks.

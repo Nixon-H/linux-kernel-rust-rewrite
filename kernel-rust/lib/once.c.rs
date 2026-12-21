@@ -249,12 +249,13 @@ mod tests {
                 )
             };
             assert!(!unsafe { bindings::IS_ERR((*task).cast::<c_void>()) });
+            unsafe { bindings::get_task_struct(*task) };
         }
         for task in tasks {
             unsafe { bindings::wake_up_process(task) };
         }
         for task in tasks {
-            unsafe { bindings::kthread_stop(task) };
+            unsafe { bindings::kthread_stop_put(task) };
         }
         assert!(unsafe { wait_key_disabled(core::ptr::addr_of_mut!((*ctx).key)) });
         assert_eq!(unsafe { (*ctx).winners }, 1);

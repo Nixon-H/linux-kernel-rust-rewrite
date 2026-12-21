@@ -6,6 +6,8 @@ The authoritative checkpoint is branch `zcode/parallel-lib-batch-20261205` at th
 
 This file is the current blocker list. Historical wave notes below are retained as evidence context; where they conflict with this section, this section and the machine-readable inventory are authoritative.
 
+As of the 2026-12-21 baseline audit, the 137-row tree is reproducibly reconstructable and narrow-boot validated in Devin cloud (`evidence/baseline-137/`). That audit corrected btree helper configuration linkage, exact decompressor-boundary restoration, and a once KUnit task-lifetime race. It did not increase the verified inventory count and did not close the coverage gaps below.
+
 ## Not yet complete
 
 - 65,803 upstream C/header/assembly implementation files still have no project Rust implementation.
@@ -25,7 +27,7 @@ This file is the current blocker list. Historical wave notes below are retained 
 
 ## Exact next actions
 
-1. Finish provisioning and validating a reproducible Devin-cloud build/QEMU sandbox for the coherent 137-file baseline; record tool versions, hashes, commands, and boot evidence in the repository.
+1. Broaden the now-reproduced Devin-cloud baseline beyond its narrow configuration: config/consumer matrix validation, 32-bit and non-x86 builds, native consumers, sanitizers, stress, and controlled benchmarks. The reconstructed baseline currently builds and boots reproducibly, but only 89 of 136 unique row-derived objects are present in its exact ordinary build.
 2. Repair repository state coherence: treat `zcode/parallel-lib-batch-20261205` as authoritative, keep older divergent branches as historical evidence only, and do not import unvalidated artifacts from them without rerunning the full evidence pipeline.
 3. Build a bindings/foundation repair pipeline before accepting further bulk drafts: callable-symbol inventory, type-layout validation, allocation/RCU/static-lock/module-reference helpers, and automated binding-gap feedback.
 4. Resume strict migrations in coherent dependency groups. MPI is a suitable continuation because ten MPI files are already verified; previously validated but stranded MPI implementations must be re-audited and re-validated against this baseline rather than trusted.

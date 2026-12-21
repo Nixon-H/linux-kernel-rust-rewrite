@@ -1,0 +1,16 @@
+diff --git a/rust/helpers/radix_tree.c b/rust/helpers/radix_tree.c
+--- a/rust/helpers/radix_tree.c
++++ b/rust/helpers/radix_tree.c
+@@ -113,6 +113,7 @@
+ }
+ 
+ 
++#ifdef CONFIG_BTREE
+ /* btree primitive helpers — macro/static-inline wrappers only */
+ #include <linux/btree.h>
+ #include <linux/mempool.h>
+@@ -150,3 +151,4 @@
+ 	return kmem_cache_create("btree_node", BTREE_NODESIZE_C, 0,
+ 			SLAB_HWCACHE_ALIGN, NULL);
+ }
++#endif /* CONFIG_BTREE */
