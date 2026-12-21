@@ -1,0 +1,468 @@
+{
+  "bindings_generated_sha256": "4839d84c9e74ce4e0caad224edfac48cca630a688c1f70eb8056a3e546d466a9",
+  "format": 1,
+  "gap_counts": {
+    "missing": 5,
+    "present": 17
+  },
+  "gaps": [
+    {
+      "blocked_files": [
+        "wave16-representative"
+      ],
+      "declaring_header": "include/linux/kdev_t.h",
+      "kind": "macro",
+      "present_in": [
+        "functions"
+      ],
+      "recommended_action": "const or function helper implementing exact device-number shift",
+      "sources": [
+        "seed"
+      ],
+      "status": "present",
+      "symbol": "MAJOR"
+    },
+    {
+      "blocked_files": [
+        "wave16-representative"
+      ],
+      "declaring_header": "include/linux/kdev_t.h",
+      "kind": "macro",
+      "present_in": [
+        "functions"
+      ],
+      "recommended_action": "const or function helper implementing exact device-number mask",
+      "sources": [
+        "seed"
+      ],
+      "status": "present",
+      "symbol": "MINOR"
+    },
+    {
+      "blocked_files": [
+        "fs/fs_dirent.c"
+      ],
+      "declaring_header": "include/linux/fs_dirent.h",
+      "kind": "macro",
+      "present_in": [
+        "functions"
+      ],
+      "recommended_action": "const or function helper implementing exact mode-to-dirent-type shift",
+      "sources": [
+        "seed"
+      ],
+      "status": "present",
+      "symbol": "S_DT"
+    },
+    {
+      "blocked_files": [
+        "kernel/exec_state.c",
+        "wave16-representative"
+      ],
+      "declaring_header": "include/asm-generic/bug.h",
+      "kind": "extern-function",
+      "present_in": [],
+      "recommended_action": "add the declaring header to bindgen inputs if compatible; otherwise primitive wrapper",
+      "sources": [
+        "evidence/wave14-batch14/batch14-failure-ledger.json",
+        "seed"
+      ],
+      "status": "missing",
+      "symbol": "__warn_printk"
+    },
+    {
+      "blocked_files": [
+        "wave16-representative"
+      ],
+      "declaring_header": "arch/x86/include/asm/spinlock_types.h",
+      "kind": "type",
+      "present_in": [],
+      "recommended_action": "do not de-opaque spinlock casually; design exact primitive wrappers around arch lock operations first",
+      "sources": [
+        "seed"
+      ],
+      "status": "missing",
+      "symbol": "arch_spinlock"
+    },
+    {
+      "blocked_files": [
+        "mm/msync.c"
+      ],
+      "present_in": [],
+      "sources": [
+        "evidence/wave14-batch14/batch14-failure-ledger.json"
+      ],
+      "status": "missing",
+      "symbol": "c_long"
+    },
+    {
+      "blocked_files": [
+        "kernel/time/timecounter.c"
+      ],
+      "declaring_header": "include/linux/timecounter.h",
+      "kind": "type",
+      "present_in": [
+        "types"
+      ],
+      "recommended_action": "add declaring header to bindgen inputs and validate layout/function-pointer types",
+      "sources": [
+        "evidence/wave14-batch14/batch14-failure-ledger.json",
+        "seed"
+      ],
+      "status": "present",
+      "symbol": "cyclecounter"
+    },
+    {
+      "blocked_files": [
+        "drivers/hid/hid-generic.c"
+      ],
+      "declaring_header": "include/linux/hid.h",
+      "kind": "type",
+      "present_in": [
+        "types"
+      ],
+      "recommended_action": "add declaring header to bindgen inputs after assessing size/config compatibility",
+      "sources": [
+        "evidence/wave14-batch14/batch14-failure-ledger.json",
+        "seed"
+      ],
+      "status": "present",
+      "symbol": "hid_driver"
+    },
+    {
+      "blocked_files": [
+        "fs/fs_pin.c"
+      ],
+      "declaring_header": "include/linux/list.h",
+      "kind": "static-inline",
+      "present_in": [
+        "functions"
+      ],
+      "recommended_action": "primitive helper wrapping the exact hlist deletion and reinitialization sequence",
+      "sources": [
+        "evidence/wave14-batch14/batch14-failure-ledger.json",
+        "seed"
+      ],
+      "status": "present",
+      "symbol": "hlist_del_init"
+    },
+    {
+      "blocked_files": [
+        "fs/stack.c"
+      ],
+      "declaring_header": "include/linux/fs.h",
+      "kind": "static-inline",
+      "present_in": [
+        "functions"
+      ],
+      "recommended_action": "primitive helper preserving the exact SMP/UP size-read access sequence",
+      "sources": [
+        "evidence/wave14-batch14/batch14-failure-ledger.json",
+        "seed"
+      ],
+      "status": "present",
+      "symbol": "i_size_read"
+    },
+    {
+      "blocked_files": [
+        "drivers/input/touch-overlay.c",
+        "drivers/input/touchscreen.c",
+        "wave16-input-cluster"
+      ],
+      "declaring_header": "include/linux/input.h",
+      "kind": "type",
+      "present_in": [
+        "types"
+      ],
+      "recommended_action": "add declaring header to bindgen inputs only after assessing bindgen size/config compatibility; use accessors for fields where practical",
+      "sources": [
+        "seed"
+      ],
+      "status": "present",
+      "symbol": "input_dev"
+    },
+    {
+      "blocked_files": [
+        "drivers/rtc/lib.c"
+      ],
+      "declaring_header": "include/linux/rtc.h",
+      "kind": "static-inline",
+      "present_in": [
+        "functions"
+      ],
+      "recommended_action": "primitive helper or exact arithmetic transcription after review",
+      "sources": [
+        "evidence/wave14-batch14/batch14-failure-ledger.json",
+        "seed"
+      ],
+      "status": "present",
+      "symbol": "is_leap_year"
+    },
+    {
+      "blocked_files": [
+        "drivers/base/map.c"
+      ],
+      "declaring_header": "include/linux/kobj_map.h",
+      "kind": "type",
+      "present_in": [
+        "types"
+      ],
+      "recommended_action": "add declaring header to bindgen inputs and validate function-pointer representation",
+      "sources": [
+        "seed"
+      ],
+      "status": "present",
+      "symbol": "kobj_probe_t"
+    },
+    {
+      "blocked_files": [
+        "wave16-representative"
+      ],
+      "declaring_header": "include/linux/slab.h",
+      "kind": "allocation-macro",
+      "present_in": [
+        "functions"
+      ],
+      "recommended_action": "primitive allocation helper preserving upstream allocation-hook/token behavior and overflow semantics",
+      "sources": [
+        "seed"
+      ],
+      "status": "present",
+      "symbol": "kvmalloc_array"
+    },
+    {
+      "blocked_files": [
+        "mm/folio-compat.c"
+      ],
+      "declaring_header": "include/linux/page-flags.h",
+      "kind": "macro-or-generic-function",
+      "present_in": [
+        "functions"
+      ],
+      "recommended_action": "primitive helper wrapping the exact page_folio conversion; do not expose or duplicate folio logic",
+      "sources": [
+        "evidence/wave14-batch14/batch14-failure-ledger.json",
+        "seed"
+      ],
+      "status": "present",
+      "symbol": "page_folio"
+    },
+    {
+      "blocked_files": [
+        "fs/bad_inode.c"
+      ],
+      "declaring_header": "include/linux/fs.h",
+      "kind": "static-inline",
+      "present_in": [
+        "functions"
+      ],
+      "recommended_action": "primitive helper preserving the upstream write-lock conditional around __remove_inode_hash",
+      "sources": [
+        "evidence/wave14-batch14/batch14-failure-ledger.json",
+        "seed"
+      ],
+      "status": "present",
+      "symbol": "remove_inode_hash"
+    },
+    {
+      "blocked_files": [
+        "kernel/ksyms_common.c",
+        "wave16-representative"
+      ],
+      "declaring_header": "include/linux/perf_event.h",
+      "kind": "extern-variable",
+      "present_in": [
+        "statics"
+      ],
+      "recommended_action": "add the declaring header to bindgen inputs if compatible; respect exported symbol and locking semantics",
+      "sources": [
+        "evidence/wave14-batch14/batch14-failure-ledger.json",
+        "seed"
+      ],
+      "status": "present",
+      "symbol": "sysctl_perf_event_paranoid"
+    },
+    {
+      "blocked_files": [
+        "drivers/tty/tty_mutex.c",
+        "wave16-tty-cluster"
+      ],
+      "declaring_header": "include/linux/tty.h",
+      "kind": "static-inline",
+      "present_in": [
+        "functions"
+      ],
+      "recommended_action": "primitive helper wrapping exact kref acquisition plus tty field access design reviewed separately",
+      "sources": [
+        "evidence/wave14-batch14/batch14-failure-ledger.json",
+        "seed"
+      ],
+      "status": "present",
+      "symbol": "tty_kref_get"
+    },
+    {
+      "blocked_files": [
+        "wave16-tty-cluster"
+      ],
+      "declaring_header": "include/linux/tty.h",
+      "kind": "function-or-inline",
+      "present_in": [
+        "functions"
+      ],
+      "recommended_action": "expose or wrap exact tty_kref_put release semantics together with tty_kref_get",
+      "sources": [
+        "seed"
+      ],
+      "status": "present",
+      "symbol": "tty_kref_put"
+    },
+    {
+      "blocked_files": [
+        "wave16-tty-cluster"
+      ],
+      "declaring_header": "include/linux/tty.h",
+      "kind": "struct-field",
+      "present_in": [],
+      "recommended_action": "design tty locking helpers preserving exact lock ordering rather than casual field exposure",
+      "sources": [
+        "seed"
+      ],
+      "status": "missing",
+      "symbol": "tty_struct.legacy_mutex"
+    },
+    {
+      "blocked_files": [
+        "wave16-tty-cluster"
+      ],
+      "declaring_header": "include/linux/tty.h",
+      "kind": "struct-field",
+      "present_in": [],
+      "recommended_action": "design tty field accessor/projection helpers rather than casually exposing the whole struct",
+      "sources": [
+        "seed"
+      ],
+      "status": "missing",
+      "symbol": "tty_struct.termios"
+    },
+    {
+      "blocked_files": [
+        "kernel/regset.c"
+      ],
+      "declaring_header": "include/linux/regset.h",
+      "kind": "type",
+      "present_in": [
+        "types"
+      ],
+      "recommended_action": "add declaring header to bindgen inputs and validate layout/function-pointer types",
+      "sources": [
+        "evidence/wave14-batch14/batch14-failure-ledger.json",
+        "seed"
+      ],
+      "status": "present",
+      "symbol": "user_regset"
+    }
+  ],
+  "helpers_generated_sha256": "34061941c2b7d9ccadd1b95fc8051059588e5b1eaeb462b4eee8870919d90026",
+  "surface_counts": {
+    "constants": 25010,
+    "functions": 10352,
+    "statics": 747,
+    "types": 5292
+  },
+  "verified_binding_symbols": 549,
+  "verified_missing_symbols": {
+    "ECANCELLED": [
+      "kernel-rust/lib/errname.c.rs"
+    ],
+    "EREFUSED": [
+      "kernel-rust/lib/errname.c.rs"
+    ],
+    "__cond_resched": [
+      "kernel-rust/lib/sort.c.rs"
+    ],
+    "__might_resched": [
+      "kernel-rust/lib/sort.c.rs"
+    ],
+    "bstr_printf": [
+      "kernel-rust/lib/seq_buf.c.rs"
+    ],
+    "btree_bug_on": [
+      "kernel-rust/lib/btree.c.rs"
+    ],
+    "btree_kmem_cache_alloc": [
+      "kernel-rust/lib/btree.c.rs"
+    ],
+    "btree_kmem_cache_create": [
+      "kernel-rust/lib/btree.c.rs"
+    ],
+    "btree_mempool_alloc": [
+      "kernel-rust/lib/btree.c.rs"
+    ],
+    "btree_mempool_create": [
+      "kernel-rust/lib/btree.c.rs"
+    ],
+    "copyio_access_ok": [
+      "kernel-rust/lib/usercopy.c.rs"
+    ],
+    "copyio_barrier_nospec": [
+      "kernel-rust/lib/usercopy.c.rs"
+    ],
+    "copyio_can_do_masked_user_access": [
+      "kernel-rust/lib/usercopy.c.rs"
+    ],
+    "copyio_instrument_copy_from_user_after": [
+      "kernel-rust/lib/usercopy.c.rs"
+    ],
+    "copyio_instrument_copy_from_user_before": [
+      "kernel-rust/lib/usercopy.c.rs"
+    ],
+    "copyio_instrument_copy_to_user": [
+      "kernel-rust/lib/usercopy.c.rs"
+    ],
+    "copyio_mask_user_address": [
+      "kernel-rust/lib/usercopy.c.rs"
+    ],
+    "copyio_might_fault": [
+      "kernel-rust/lib/usercopy.c.rs"
+    ],
+    "copyio_raw_copy_from_user": [
+      "kernel-rust/lib/usercopy.c.rs"
+    ],
+    "copyio_raw_copy_to_user": [
+      "kernel-rust/lib/usercopy.c.rs"
+    ],
+    "copyio_raw_writel": [
+      "kernel-rust/lib/iomap_copy.c.rs"
+    ],
+    "copyio_should_fail_usercopy": [
+      "kernel-rust/lib/usercopy.c.rs"
+    ],
+    "copyio_unsafe_get_user_ulong": [
+      "kernel-rust/lib/usercopy.c.rs"
+    ],
+    "copyio_user_read_access_begin": [
+      "kernel-rust/lib/usercopy.c.rs"
+    ],
+    "copyio_user_read_access_end": [
+      "kernel-rust/lib/usercopy.c.rs"
+    ],
+    "cpumask_alloc_failed": [
+      "kernel-rust/lib/cpumask.c.rs"
+    ],
+    "cpumask_kmalloc_node": [
+      "kernel-rust/lib/cpumask.c.rs"
+    ],
+    "cpumask_memblock_alloc_or_panic": [
+      "kernel-rust/lib/cpumask.c.rs"
+    ],
+    "cpumask_memblock_free": [
+      "kernel-rust/lib/cpumask.c.rs"
+    ],
+    "sched_numa_find_nth_cpu": [
+      "kernel-rust/lib/cpumask.c.rs"
+    ],
+    "static_key__bindgen_ty_1": [
+      "kernel-rust/lib/math/gcd.c.rs"
+    ]
+  }
+}

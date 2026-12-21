@@ -2,7 +2,7 @@
 """Reconstruct and audit the validated 137-row Linux 7.3.7 Rust baseline.
 
 The historical patch series is evidence-bearing but not a clean quilt series:
-seven patches have overlapping insertion anchors.  This tool makes that reality
+eight patches have overlapping insertion anchors.  This tool makes that reality
 explicit instead of hiding it.  It applies the series, preserves every reject
 per patch, copies the canonical artifacts recorded in the manifest over their
 integrated paths, applies the small deterministic integration repairs required
@@ -33,6 +33,7 @@ EXPECTED_PATCH_FAILURES = [
     "0114-polynomial-kunit-rust.patch",
     "0123-ts-bm-rust.patch",
     "0124-ts-fsm-rust.patch",
+    "0132-bindings-foundation-surface.patch",
 ]
 
 REQUIRED_BINDING_INCLUDES = [
@@ -40,6 +41,17 @@ REQUIRED_BINDING_INCLUDES = [
     "#include <crypto/nh.h>",
     "#include <crypto/chacha.h>",
     "#include <linux/min_heap.h>",
+    "#include <linux/timecounter.h>",
+    "#include <linux/regset.h>",
+    "#include <linux/kobj_map.h>",
+    "#include <linux/rtc.h>",
+    "#include <linux/perf_event.h>",
+    "#include <linux/tty.h>",
+    "#include <linux/input.h>",
+    "#include <linux/hid.h>",
+    "#include <linux/fs_dirent.h>",
+    "#include <linux/kdev_t.h>",
+    "#include <linux/bug.h>",
 ]
 
 EXPLICIT_C_BOUNDARY = ["lib/ctype.c", "lib/cmdline.c"]
@@ -110,7 +122,7 @@ def harvest_rejects(tree: Path, rejects_root: Path, patch_name: str) -> list[str
 
 
 def apply_integration_repairs(tree: Path, tarball: Path) -> list[str]:
-    """Apply deterministic repairs necessitated by the seven anchor collisions."""
+    """Apply deterministic repairs necessitated by the eight anchor collisions."""
     actions: list[str] = []
 
     bindings = tree / "rust/bindings/bindings_helper.h"

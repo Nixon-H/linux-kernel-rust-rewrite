@@ -1081,8 +1081,8 @@
       "sha256": "3d06a05bd322370e45b194fe28b42a431312b856f3e7f0a530becba201411d54"
     },
     "rust/bindings/bindings_helper.h": {
-      "bytes": 8904,
-      "sha256": "4ba1a250b3be6858e253eaa5f64cfd9a859f399b3d0d43cec611cec6a98b85ac"
+      "bytes": 9191,
+      "sha256": "cdb5e2f23420a7a8a41d646c260f2eb1c1c0f4a0591cd41ab0787596448b0050"
     },
     "rust/helpers/bucket_locks.c": {
       "bytes": 1365,
@@ -1100,13 +1100,17 @@
       "bytes": 185,
       "sha256": "2764d570adc8f4b1c40af0d94f23a3d77c174340374bf84a8ad965fe8208e8af"
     },
+    "rust/helpers/fs.c": {
+      "bytes": 501,
+      "sha256": "3251dd9806eb4f384e10c823ea4bcd33f341821281d02b7b9b704a52516cbc20"
+    },
     "rust/helpers/genradix.c": {
       "bytes": 1394,
       "sha256": "8d34c5730b3dfa2949a6003379204fcfb2f5141f72b93d11ed2245903f6b86a7"
     },
     "rust/helpers/helpers.c": {
-      "bytes": 3535,
-      "sha256": "9fcaab6df8219eac1b2a49eed6aa6804d4196c909a9d20b5738e8f3d872ce82d"
+      "bytes": 3589,
+      "sha256": "6e32ba74025b3f066272e41b07e869accc56cfba43be2472ced9d2895555a40a"
     },
     "rust/helpers/io.c": {
       "bytes": 3838,
@@ -1124,13 +1128,17 @@
       "bytes": 1033,
       "sha256": "18d3190bb0570554b6b21dc3bf274ae36a5711b4987d89455334b17dd64db2e2"
     },
+    "rust/helpers/kdev_t.c": {
+      "bytes": 325,
+      "sha256": "63ff10b4a78328709ab7a072fdd6f016815e3043198b8adbae1e4ff92f6aecc7"
+    },
     "rust/helpers/kfifo.c": {
       "bytes": 1341,
       "sha256": "475dfbb00b7f8185a8e5b2d6029b7f2904f82924836d82c0a1047741d6484e54"
     },
     "rust/helpers/list.c": {
-      "bytes": 920,
-      "sha256": "8e3ba1d476d53b091a928dc18da1f228c707762a84366826e414ca3e36dfef8f"
+      "bytes": 1013,
+      "sha256": "3a2031d308ca7670b7e820e44e963f886cabc3ed2ac9582adb0f5f6b616956ec"
     },
     "rust/helpers/lockref.c": {
       "bytes": 1697,
@@ -1151,6 +1159,10 @@
     "rust/helpers/once.c": {
       "bytes": 1142,
       "sha256": "6738e325ebfcfd0f79b0fe343c448ad62d0901bca631125e917c7cc5d1f631f6"
+    },
+    "rust/helpers/page.c": {
+      "bytes": 677,
+      "sha256": "8151ed8e6c9677f3e60a8484f8906bd9b926497a1b3705f0684fd1979eb83caf"
     },
     "rust/helpers/parman.c": {
       "bytes": 516,
@@ -1180,9 +1192,17 @@
       "bytes": 754,
       "sha256": "399ed1ec7388592b1ea3e2ccd6c9515b34a6bb16396ca528594264dab53a0f42"
     },
+    "rust/helpers/rtc.c": {
+      "bytes": 156,
+      "sha256": "b1c6eec9b1c74f8242f9cae07964e93a90b0c2a285f12419839e16fc9731163c"
+    },
     "rust/helpers/seqlock.c": {
       "bytes": 669,
       "sha256": "fdc189fa7c2c47adf74e8ee61aba9e10f9c7854b87cbe171b731c20fe7ddfd27"
+    },
+    "rust/helpers/slab.c": {
+      "bytes": 682,
+      "sha256": "8355bacb65136b6df39a53413b49ab36888792cd6419553f95c0c9d50766e828"
     },
     "rust/helpers/spinlock.c": {
       "bytes": 2565,
@@ -1191,6 +1211,10 @@
     "rust/helpers/task.c": {
       "bytes": 1321,
       "sha256": "40dac9fdd2b80870b83d81b9ee74afdd973e9498446abdc1e4da86ed1f68ed33"
+    },
+    "rust/helpers/tty.c": {
+      "bytes": 174,
+      "sha256": "ec7db3478faac7eda6a66457610a973e4b295ec92d24b44aed409e41d2a79ad6"
     },
     "rust/helpers/uaccess.c": {
       "bytes": 701,
@@ -1369,7 +1393,8 @@
   "notes": [
     "lib/ctype.c and lib/cmdline.c are retained solely because arch/x86/boot/compressed/kaslr.c textually includes them into the pre-boot decompressor build; they are not linked as the kernel proper implementation.",
     "lib/bsearch.c and include/linux/bsearch.h intentionally share one implementation artifact because the header inline caller and exported implementation were migrated together.",
-    "The five mpi-add/mpi-sub-ui/mpi-bit/mpi-mul/mpiutil artifacts use hierarchical canonical paths matching their inventory target paths; older MPI rows retain historical flat artifact paths pending deliberate normalization."
+    "The five mpi-add/mpi-sub-ui/mpi-bit/mpi-mul/mpiutil artifacts use hierarchical canonical paths matching their inventory target paths; older MPI rows retain historical flat artifact paths pending deliberate normalization.",
+    "Patch 0132 is binding/foundation infrastructure only: it repairs primitive bindgen/helper surfaces and must not be counted as a migrated C source file."
   ],
   "patch_series": [
     "0001-crc8-rust.patch",
@@ -1473,7 +1498,8 @@
     "0128-timeconv-rust.patch",
     "0129-btree-helper-config-guard.patch",
     "0130-once-kthread-lifetime-fix.patch",
-    "0131-mpi-arithmetic-util-rust.patch"
+    "0131-mpi-arithmetic-util-rust.patch",
+    "0132-bindings-foundation-surface.patch"
   ],
   "patch_touched_missing": [
     "lib/argv_split.c",

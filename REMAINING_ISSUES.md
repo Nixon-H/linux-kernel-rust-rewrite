@@ -245,3 +245,19 @@ Suggested next migration candidates, in rough order of readiness:
     corresponding `bindings_helper.h` includes), then these files can be ported without
     weakening semantics. The exploratory `linux/textsearch.h` bindings change was reverted
     rather than left half-integrated.
+
+### Binding/foundation surface status after patch 0132
+
+Patch `0132-bindings-foundation-surface.patch` is accepted only as primitive
+infrastructure, not as migrated implementation coverage. It closes 17 of 22
+curated binding gaps. The remaining explicitly deferred gaps are:
+
+- `__warn_printk` and full WARN machinery (arch/config-dependent);
+- `arch_spinlock` internals (must not be de-opaqued casually);
+- `c_long` report/type-mapping cleanup;
+- direct `tty_struct.legacy_mutex` access (needs exact tty lock-order design);
+- direct `tty_struct.termios` access (needs deliberate projection/accessor design).
+
+Accepted instrumentation/config limitations are recorded in
+`evidence/bindings-foundation/EVIDENCE.md`; future consumers must restate and
+validate their own locking, allocation, constness, and configuration contracts.

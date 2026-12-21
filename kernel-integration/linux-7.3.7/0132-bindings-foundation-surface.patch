@@ -1,0 +1,156 @@
+diff --git a/rust/bindings/bindings_helper.h b/rust/bindings/bindings_helper.h
+--- a/rust/bindings/bindings_helper.h
++++ b/rust/bindings/bindings_helper.h
+@@ -251,3 +251,14 @@
+ #include <crypto/nh.h>
+ #include <crypto/chacha.h>
+ #include <linux/min_heap.h>
++#include <linux/timecounter.h>
++#include <linux/regset.h>
++#include <linux/kobj_map.h>
++#include <linux/rtc.h>
++#include <linux/perf_event.h>
++#include <linux/tty.h>
++#include <linux/input.h>
++#include <linux/hid.h>
++#include <linux/fs_dirent.h>
++#include <linux/kdev_t.h>
++#include <linux/bug.h>
+diff --git a/rust/helpers/fs.c b/rust/helpers/fs.c
+--- a/rust/helpers/fs.c
++++ b/rust/helpers/fs.c
+@@ -5,8 +5,24 @@
+  */
+ 
+ #include <linux/fs.h>
++#include <linux/fs_dirent.h>
+ 
+ __rust_helper struct file *rust_helper_get_file(struct file *f)
+ {
+ 	return get_file(f);
+ }
++
++__rust_helper loff_t rust_helper_i_size_read(const struct inode *inode)
++{
++	return i_size_read(inode);
++}
++
++__rust_helper void rust_helper_remove_inode_hash(struct inode *inode)
++{
++	remove_inode_hash(inode);
++}
++
++__rust_helper int rust_helper_S_DT(umode_t mode)
++{
++	return S_DT(mode);
++}
+diff --git a/rust/helpers/helpers.c b/rust/helpers/helpers.c
+--- a/rust/helpers/helpers.c
++++ b/rust/helpers/helpers.c
+@@ -76,6 +76,7 @@
+ #include "irqregs.c"
+ #include "jump_label.c"
+ #include "kasprintf.c"
++#include "kdev_t.c"
+ #include "kfifo.c"
+ #include "kunit.c"
+ #include "list.c"
+@@ -100,6 +101,7 @@
+ #include "pwm.c"
+ #include "ratelimit_diag.c"
+ #include "rbtree.c"
++#include "rtc.c"
+ #include "rcu.c"
+ #include "refcount.c"
+ #include "refcount_diag.c"
+@@ -117,6 +119,7 @@
+ #include "sync.c"
+ #include "task.c"
+ #include "time.c"
++#include "tty.c"
+ #include "uaccess.c"
+ #include "usb.c"
+ #include "vmalloc.c"
+diff --git a/rust/helpers/kdev_t.c b/rust/helpers/kdev_t.c
+--- /dev/null
++++ b/rust/helpers/kdev_t.c
+@@ -0,0 +1,18 @@
++// SPDX-License-Identifier: GPL-2.0
++
++#include <linux/kdev_t.h>
++
++__rust_helper unsigned int rust_helper_MAJOR(dev_t dev)
++{
++	return MAJOR(dev);
++}
++
++__rust_helper unsigned int rust_helper_MINOR(dev_t dev)
++{
++	return MINOR(dev);
++}
++
++__rust_helper dev_t rust_helper_MKDEV(unsigned int ma, unsigned int mi)
++{
++	return MKDEV(ma, mi);
++}
+diff --git a/rust/helpers/list.c b/rust/helpers/list.c
+--- a/rust/helpers/list.c
++++ b/rust/helpers/list.c
+@@ -40,3 +40,8 @@
+ {
+ 	list_replace(old, new);
+ }
++
++__rust_helper void rust_helper_hlist_del_init(struct hlist_node *n)
++{
++	hlist_del_init(n);
++}
+diff --git a/rust/helpers/page.c b/rust/helpers/page.c
+--- a/rust/helpers/page.c
++++ b/rust/helpers/page.c
+@@ -26,3 +26,8 @@
+ 	return page_to_nid(page);
+ }
+ #endif
++
++__rust_helper struct folio *rust_helper_page_folio(struct page *page)
++{
++	return page_folio(page);
++}
+diff --git a/rust/helpers/rtc.c b/rust/helpers/rtc.c
+--- /dev/null
++++ b/rust/helpers/rtc.c
+@@ -0,0 +1,8 @@
++// SPDX-License-Identifier: GPL-2.0
++
++#include <linux/rtc.h>
++
++__rust_helper bool rust_helper_is_leap_year(unsigned int year)
++{
++	return is_leap_year(year);
++}
+diff --git a/rust/helpers/slab.c b/rust/helpers/slab.c
+--- a/rust/helpers/slab.c
++++ b/rust/helpers/slab.c
+@@ -15,3 +15,9 @@
+ {
+ 	return kvrealloc_node_align(p, size, align, flags, node);
+ }
++
++__rust_helper void *__must_check __alloc_size(1, 2)
++rust_helper_kvmalloc_array(size_t n, size_t size, gfp_t flags)
++{
++	return kvmalloc_array(n, size, flags);
++}
+diff --git a/rust/helpers/tty.c b/rust/helpers/tty.c
+--- /dev/null
++++ b/rust/helpers/tty.c
+@@ -0,0 +1,8 @@
++// SPDX-License-Identifier: GPL-2.0
++
++#include <linux/tty.h>
++
++__rust_helper struct tty_struct *rust_helper_tty_kref_get(struct tty_struct *tty)
++{
++	return tty_kref_get(tty);
++}

@@ -1,0 +1,200 @@
+{
+  "format": 1,
+  "purpose": "Curated seed for binding-gap auditing. Recommendations are hypotheses that must be validated by generated-binding probes and exact primitive-wrapper review before integration.",
+  "symbols": [
+    {
+      "symbol": "page_folio",
+      "kind": "macro-or-generic-function",
+      "declaring_header": "include/linux/page-flags.h",
+      "recommended_action": "primitive helper wrapping the exact page_folio conversion; do not expose or duplicate folio logic",
+      "blocked_files": [
+        "mm/folio-compat.c"
+      ]
+    },
+    {
+      "symbol": "kvmalloc_array",
+      "kind": "allocation-macro",
+      "declaring_header": "include/linux/slab.h",
+      "recommended_action": "primitive allocation helper preserving upstream allocation-hook/token behavior and overflow semantics",
+      "blocked_files": [
+        "wave16-representative"
+      ]
+    },
+    {
+      "symbol": "i_size_read",
+      "kind": "static-inline",
+      "declaring_header": "include/linux/fs.h",
+      "recommended_action": "primitive helper preserving the exact SMP/UP size-read access sequence",
+      "blocked_files": [
+        "fs/stack.c"
+      ]
+    },
+    {
+      "symbol": "hlist_del_init",
+      "kind": "static-inline",
+      "declaring_header": "include/linux/list.h",
+      "recommended_action": "primitive helper wrapping the exact hlist deletion and reinitialization sequence",
+      "blocked_files": [
+        "fs/fs_pin.c"
+      ]
+    },
+    {
+      "symbol": "remove_inode_hash",
+      "kind": "static-inline",
+      "declaring_header": "include/linux/fs.h",
+      "recommended_action": "primitive helper preserving the upstream write-lock conditional around __remove_inode_hash",
+      "blocked_files": [
+        "fs/bad_inode.c"
+      ]
+    },
+    {
+      "symbol": "is_leap_year",
+      "kind": "static-inline",
+      "declaring_header": "include/linux/rtc.h",
+      "recommended_action": "primitive helper or exact arithmetic transcription after review",
+      "blocked_files": [
+        "drivers/rtc/lib.c"
+      ]
+    },
+    {
+      "symbol": "tty_kref_get",
+      "kind": "static-inline",
+      "declaring_header": "include/linux/tty.h",
+      "recommended_action": "primitive helper wrapping exact kref acquisition plus tty field access design reviewed separately",
+      "blocked_files": [
+        "drivers/tty/tty_mutex.c",
+        "wave16-tty-cluster"
+      ]
+    },
+    {
+      "symbol": "tty_kref_put",
+      "kind": "function-or-inline",
+      "declaring_header": "include/linux/tty.h",
+      "recommended_action": "expose or wrap exact tty_kref_put release semantics together with tty_kref_get",
+      "blocked_files": [
+        "wave16-tty-cluster"
+      ]
+    },
+    {
+      "symbol": "MAJOR",
+      "kind": "macro",
+      "declaring_header": "include/linux/kdev_t.h",
+      "recommended_action": "const or function helper implementing exact device-number shift",
+      "blocked_files": [
+        "wave16-representative"
+      ]
+    },
+    {
+      "symbol": "MINOR",
+      "kind": "macro",
+      "declaring_header": "include/linux/kdev_t.h",
+      "recommended_action": "const or function helper implementing exact device-number mask",
+      "blocked_files": [
+        "wave16-representative"
+      ]
+    },
+    {
+      "symbol": "S_DT",
+      "kind": "macro",
+      "declaring_header": "include/linux/fs_dirent.h",
+      "recommended_action": "const or function helper implementing exact mode-to-dirent-type shift",
+      "blocked_files": [
+        "fs/fs_dirent.c"
+      ]
+    },
+    {
+      "symbol": "__warn_printk",
+      "kind": "extern-function",
+      "declaring_header": "include/asm-generic/bug.h",
+      "recommended_action": "add the declaring header to bindgen inputs if compatible; otherwise primitive wrapper",
+      "blocked_files": [
+        "kernel/exec_state.c",
+        "wave16-representative"
+      ]
+    },
+    {
+      "symbol": "sysctl_perf_event_paranoid",
+      "kind": "extern-variable",
+      "declaring_header": "include/linux/perf_event.h",
+      "recommended_action": "add the declaring header to bindgen inputs if compatible; respect exported symbol and locking semantics",
+      "blocked_files": [
+        "kernel/ksyms_common.c",
+        "wave16-representative"
+      ]
+    },
+    {
+      "symbol": "cyclecounter",
+      "kind": "type",
+      "declaring_header": "include/linux/timecounter.h",
+      "recommended_action": "add declaring header to bindgen inputs and validate layout/function-pointer types",
+      "blocked_files": [
+        "kernel/time/timecounter.c"
+      ]
+    },
+    {
+      "symbol": "user_regset",
+      "kind": "type",
+      "declaring_header": "include/linux/regset.h",
+      "recommended_action": "add declaring header to bindgen inputs and validate layout/function-pointer types",
+      "blocked_files": [
+        "kernel/regset.c"
+      ]
+    },
+    {
+      "symbol": "input_dev",
+      "kind": "type",
+      "declaring_header": "include/linux/input.h",
+      "recommended_action": "add declaring header to bindgen inputs only after assessing bindgen size/config compatibility; use accessors for fields where practical",
+      "blocked_files": [
+        "drivers/input/touchscreen.c",
+        "drivers/input/touch-overlay.c",
+        "wave16-input-cluster"
+      ]
+    },
+    {
+      "symbol": "hid_driver",
+      "kind": "type",
+      "declaring_header": "include/linux/hid.h",
+      "recommended_action": "add declaring header to bindgen inputs after assessing size/config compatibility",
+      "blocked_files": [
+        "drivers/hid/hid-generic.c"
+      ]
+    },
+    {
+      "symbol": "kobj_probe_t",
+      "kind": "type",
+      "declaring_header": "include/linux/kobj_map.h",
+      "recommended_action": "add declaring header to bindgen inputs and validate function-pointer representation",
+      "blocked_files": [
+        "drivers/base/map.c"
+      ]
+    },
+    {
+      "symbol": "arch_spinlock",
+      "kind": "type",
+      "declaring_header": "arch/x86/include/asm/spinlock_types.h",
+      "recommended_action": "do not de-opaque spinlock casually; design exact primitive wrappers around arch lock operations first",
+      "blocked_files": [
+        "wave16-representative"
+      ]
+    },
+    {
+      "symbol": "tty_struct.termios",
+      "kind": "struct-field",
+      "declaring_header": "include/linux/tty.h",
+      "recommended_action": "design tty field accessor/projection helpers rather than casually exposing the whole struct",
+      "blocked_files": [
+        "wave16-tty-cluster"
+      ]
+    },
+    {
+      "symbol": "tty_struct.legacy_mutex",
+      "kind": "struct-field",
+      "declaring_header": "include/linux/tty.h",
+      "recommended_action": "design tty locking helpers preserving exact lock ordering rather than casual field exposure",
+      "blocked_files": [
+        "wave16-tty-cluster"
+      ]
+    }
+  ]
+}
