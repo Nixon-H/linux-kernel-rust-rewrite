@@ -2,60 +2,41 @@
 
 ## Current verified scope
 
-Seventy-two library/data-structure implementation files have verified Rust replacements, and only within a tiny x86-64 Linux 7.3.7 KUnit/module configuration under KVM-backed QEMU. This is meaningful integration evidence but is only about 0.109% of the implementation-file migration namespace.
+The authoritative checkpoint is branch `zcode/parallel-lib-batch-20261205` at the Wave-16 head. The machine-readable inventory records **137 VERIFIED implementation files** and **65,803 C/header/assembly implementation files still NOT_STARTED**; 30,153 inventory rows are upstream Rust or otherwise outside the C/header/assembly migration count. The verified files are narrow x86-64 Linux 7.3.7 QEMU/KUnit validations, not subsystem completion and not a bootable predominantly-Rust kernel.
+
+This file is the current blocker list. Historical wave notes below are retained as evidence context; where they conflict with this section, this section and the machine-readable inventory are authoritative.
 
 ## Not yet complete
 
-- 65,868 upstream C/header/assembly implementation files still have no project Rust implementation.
-- No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated.
-- Verification is limited to x86-64 and a tiny configuration; other architectures, broad distro configurations, and production workloads remain untested.
-- `CONFIG_DEBUG_PLIST` is disabled; upstream debug-plist boot selftest coverage is not claimed, although stronger embedded plist invariant tests pass.
-- `memcat_p` allocation uses the underlying kmalloc allocation entry point; allocation-profiling hook equivalence is not claimed.
-- `kstrtox` `_from_user` wrappers are compile/link/export validated and use the kernel user-copy API, but direct userspace-invoked runtime validation is not yet claimed.
-- `packing` is runtime-validated only on little-endian x86-64; big-endian/non-x86 behavior and `bust_spinlocks` full panic-pipeline validation remain untested.
-- `siphash` aligned compile-time fallback variants and the 32-bit HalfSipHash target-width path are implemented but not build/runtime validated in the recorded x86-64 efficient-unaligned configuration.
-- `klist` passes an embedded kernel-thread blocking-removal test, but broad consumer stress, lockdep/KCSAN validation, non-x86 runtime behavior, and configuration-dependent static spinlock layouts outside the recorded configuration remain unvalidated.
-- `cpumask` nested KVM exposed only one boot CPU despite `-smp 2`; independent multi-CPU distribution state, NUMA behavior, hotplug behavior, and disabled offstack/debug-map configuration paths are not runtime-proven.
-- `once` static spinlock/mutex representation and static-key behavior are validated only for the recorded non-jump-label, non-debug-lock, non-RT configuration; module-unload races, early-boot consumers, multi-core contention, and broad consumer stress remain unvalidated.
-- `interval_tree` passes deterministic oracle and upstream maple-tree span validation, but broad consumer stress, allocation-failure injection, lockdep/KCSAN validation, non-x86 behavior, meaningful multi-core stress, and performance parity remain unvalidated.
-- `linear_ranges` module-object naming follows the project's `_rust` integration object convention; exported-symbol ABI and module metadata are preserved, but broad consumer stress, fault injection, non-x86 validation, and performance parity remain unvalidated.
-- `argv_split` lacks allocation-failure injection and concurrent-source mutation stress.
-- `base64` validation does not include output-capacity fault injection or malformed-input fuzzing; upstream vector/variant coverage passes.
-- Direct out-of-module consumers of the inline `crc_ccitt_byte`/`crc_itu_t_byte` table helpers have not been separately runtime-tested, although the data exports and table contents are verified.
-- Performance measurements are smoke evidence only; stronger controlled measurements are needed.
-- The CRC benchmark harness zero-time division is locally fixed and verified, but it has not been upstreamed or compared against upstream mainline.
-- No CVE or syzbot security defect has been reproduced and fixed by this project yet.
-- Syzbot detail enrichment remains incomplete because the public dashboard rate-limited the initial pass.
-- Symbol-level call graphs and configuration-dependent reachability remain unimplemented; dependency analysis is include-level.
-- Continuous fuzzing, KASAN/KCSAN/UBSAN validation, and broad kselftest integration are not yet operational.
-- Heavy build execution remains in the existing Devin cloud VM. aarch64 runtime validation remains blocked because `qemu-system-aarch64` is not installed in that environment.
-- The cloud SSH path can sleep and require re-establishing the control connection; this is an infrastructure inconvenience, not a source-tree defect.
+- 65,803 upstream C/header/assembly implementation files still have no project Rust implementation.
+- No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated as a subsystem.
+- Verification is limited primarily to x86-64 and small KUnit-oriented configurations; other architectures, broad distro configurations, production workloads, and full-system interoperability remain untested.
+- Many verified leaf files used forced-link or narrowly configured KUnit validation because their upstream Kconfig symbols are not selected in the gate configuration. Real `=y/m` link paths, module loading, downstream consumers, and broad ABI coverage remain open for those files.
+- Several crypto/library migrations implement generic paths only; architectural acceleration hooks, constant-time timing evidence, native crypto API consumers, and performance parity remain unvalidated.
+- `textsearch` intentionally replaces the upstream RCU reader/list design with a fixed 16-slot raw-spinlock registry. This is documented as a semantic divergence and must be repaired with a real RCU/list foundation before claiming exact semantic equivalence.
+- LOCKDEP runtime validation remains blocked because PROVE_LOCKING selects DEBUG_SPINLOCK and multiple foreign zeroed-spinlock Rust ports fail to build. UBSAN, KFENCE, KMEMLEAK, syzkaller/fuzzing, 32-bit and non-x86 validation, and meaningful benchmarks remain open.
+- `div64` still lacks a faithful Rust weak-symbol strategy and 32-bit validation; zero-divisor behavior is a Rust panic/abort rather than the C trap mechanism.
+- `prime_numbers` remains blocked on a faithful const-initializable static mutex/RCU reclamation strategy; substituting another locking discipline would not be a 1:1 migration.
+- Wave 14/16 bulk draft experiments demonstrate that implementation volume without a bindings/foundation repair pipeline is ineffective: Wave 16 produced zero compile survivors from 64 buildable-first drafts. Bulk generation must not resume as acceptance-oriented work until foundation gaps are closed.
+- Symbol-level call graphs and configuration-dependent reachability remain unimplemented; dependency analysis is still include-level.
+- Twelve verified rows have actual integrated artifact names that diverge from their canonical target paths (the flat `kernel-rust/lib/crypto-mpi-*`/`crypto-arc4` naming and the combined bsearch header/source artifact). The artifacts are traceable through inventory metadata, but the tree should eventually be normalized without invalidating patch reconstruction evidence.
+- No CVE or syzbot security defect has been reproduced and fixed by this project.
+- Performance measurements remain smoke evidence only; no controlled C-versus-Rust benchmark programme exists for most migrated files.
 
 ## Exact next actions
 
-1. Continue reconciliation of the remaining foreign bitmap-adjacent artifacts (`idr`, `btree`, `sort-composite-fix`, and di3 builtins) one at a time; `dec_and_lock` now has scheduler-interleaving stress but not multi-core proof.
-2. Add race-stress validation for `errseq`, `llist`, rbtree lockless-lookup constraints, timerqueue users, and plist consumers.
-3. Benchmark the math helpers and core data-structure operations or document why the current harness cannot yet produce meaningful controlled numbers.
-4. Add direct module-consumer tests for exported CRC table inline helpers if feasible.
-5. Resume syzbot detail enrichment and reproduce the highest-priority candidates in `data/actionable_syzbot_candidates.json`.
-6. Generate configuration-specific `compile_commands.json` and symbol-level call graphs for the next migration candidates.
-7. Establish cross-architecture compile validation before attempting architecture-dependent files such as `div64`.
-
-## Current local checkpoint
-
-The cloud working branch is `devin/local-continuation-kernel-integration` at the idr/IDA migration checkpoint. Seventy-nine library/data-structure files are verified in the narrow x86-64 scope and use pure-Rust integration without fallback/export-shim C objects.
-
-- `bitmap` NUMA-only onto/fold logic, 32-bit arr64 conversion, non-x86 behavior, broad consumer stress, and performance parity are not runtime-validated in the recorded x86-64 configuration.
-
-- `radix-tree` CONFIG_BASE_SMALL/32-bit/non-x86 runtime behavior, broad consumer stress, true-SMP/fault-injection validation, and performance parity are not validated in the recorded x86-64 configuration.
-
-- `idr/IDA` userspace-only `ida_dump` compatibility, 32-bit/CONFIG_BASE_SMALL/non-x86 runtime behavior, broad consumer stress, true-SMP/fault-injection validation, and performance parity are not validated in the recorded x86-64 configuration.
+1. Finish provisioning and validating a reproducible Devin-cloud build/QEMU sandbox for the coherent 137-file baseline; record tool versions, hashes, commands, and boot evidence in the repository.
+2. Repair repository state coherence: treat `zcode/parallel-lib-batch-20261205` as authoritative, keep older divergent branches as historical evidence only, and do not import unvalidated artifacts from them without rerunning the full evidence pipeline.
+3. Build a bindings/foundation repair pipeline before accepting further bulk drafts: callable-symbol inventory, type-layout validation, allocation/RCU/static-lock/module-reference helpers, and automated binding-gap feedback.
+4. Resume strict migrations in coherent dependency groups. MPI is a suitable continuation because ten MPI files are already verified; previously validated but stranded MPI implementations must be re-audited and re-validated against this baseline rather than trusted.
+5. Extend validation beyond the narrow gate: 32-bit and non-x86 compile/boot, UBSAN/KFENCE/KMEMLEAK, LOCKDEP after spinlock repair, native consumers, differential stress, and controlled benchmarks.
+6. Use external projects only as evidence/oracles after explicit evaluation. In particular, kakuji is not a source-level C-to-Rust translation path and must not be counted as migration coverage.
 
 ## ZCode parallel batch checkpoint (2026-12-06)
 
 The parallel branch `zcode/parallel-lib-batch-20261205` carries fourteen migration batches
-(`b23b4a1`, `ead709e`, `b049a59`, `db84a81`, `316f53c`, `7a1dd04`, `d5adf5f`, `25bcf04`, `e64e7ef`, `964e8db`, `4367465`, `d7770ab`, `1b047eb`, `3864495`, `a64eba5`, `57ec772`) covering 130 verified files in the
-narrow x86_64 scope. Each migrated object has a warning-free build, a QEMU/KUnit pass, an export
+(`b23b4a1`, `ead709e`, `b049a59`, `db84a81`, `316f53c`, `7a1dd04`, `d5adf5f`, `25bcf04`, `e64e7ef`, `964e8db`, `4367465`, `d7770ab`, `1b047eb`, `3864495`, `a64eba5`, `57ec772`) covering 130 verified files at that checkpoint in the
+narrow x86_64 scope; later recorded waves brought the current total to 137. Each migrated object has a warning-free build, a QEMU/KUnit pass, an export
 matrix, byte-identical canonical/tested sources and a zero-byte reconstruction diff.
 
 Known limitations introduced or confirmed by this batch:

@@ -501,3 +501,43 @@ The already verified `lib/llist.c` migration was corrected after audit showed th
 ## 2026-12-07 — Wave 16: 200 buildable-first drafts, zero compile survivors
 
 - Selected 200 files that are actually built in the gate config (195 native + 5 force-linked). beam produced 64 READY/6 BLOCKED, a large improvement over Wave 15's 5/65, confirming target feasibility as the main blocker. eco returned nothing (502/stall), Tinsel 4/20 before stalling, iceman 4 before being stopped. All 64 beam drafts were staged with marker-tagged obj-y lines; the build/revert loop reverted all 64, including after feeding the exact rustc/linker errors back for 38 repairs (19 repaired files re-staged). Final survivors: 0. Root cause is the sparse binding surface (missing tty/input/spinlock fields, kvmalloc, page_folio, etc.), not wave size. No inventory change; verified stays 137. Next work: binding/foundation coverage, then smaller waves.
+
+## 2026-12-21 — authoritative-state reconciliation and kakuji evaluation
+
+### Repository-state audit
+
+- Re-established `zcode/parallel-lib-batch-20261205` as the authoritative strict-verification line. At the Wave-16 head the machine inventory records 137 `VERIFIED` implementation files and 65,803 C/header/assembly implementation files `NOT_STARTED`.
+- Corrected `COMPLETION_MATRIX.md`, which still carried stale master-requirement text for the earlier 70-file checkpoint and omitted most verified file rows. The matrix is now generated from the machine-readable inventory and contains one row for each of the 137 verified files.
+- Repaired the machine inventory metadata itself: 35 verified rows previously lacked `verification_scope` and `implementation_artifact` fields even though their wave evidence existed. Those fields are now populated from the recorded wave evidence. This is metadata reconciliation only; it is not new runtime evidence.
+- Updated `REMAINING_ISSUES.md` so the opening blocker list reflects the 137-file zcode checkpoint rather than the superseded 72/79-file local-continuation line.
+- Older branches and cloud trees remain historical evidence only. In particular, the `devin/local-continuation-kernel-integration` line and any uncommitted MPI work on it must not be imported or counted without re-audit and re-validation against the zcode baseline.
+- Wave-18 branches/artifacts are not accepted as verified coverage merely because they contain drafts, compile sweeps, link/boot artifacts, or larger numeric claims. They require independent disposition against the three-stage evidence standard before any inventory status changes.
+
+### kakuji investigation
+
+Investigated `https://github.com/nwtgck/kakuji` at commit `6dc4b85e3e754a1ddeff23e831065162c714f736` by static source review. No build or runtime result is claimed because generating its kernel artifacts requires a Linux/aarch64 host or prebuilt artifacts, while the available validation environment is x86-64.
+
+Architecture actually used by kakuji:
+
+1. It builds a pinned upstream Linux tree (submodule commit `d88db0afbbce4f1e9d73fcd16ec4ed872b6a5bc5`) for a synthetic `arch/kakuji` port using Clang and the normal kernel build system. The port reuses arm64 build conventions and enables a small 222-line kernel configuration.
+2. `tools/kernel-build` extracts executable sections and relocation/symbol metadata from the resulting `vmlinux` ELF. The original compiled kernel image remains embedded as `linux.bin` for data bytes and exact patch validation.
+3. `src/machine/emit.rs` decodes AArch64 instruction words and emits generated Rust dispatch code (`kernel.rs`). `src/machine/translated.rs` resolves instruction sites, conservatively rejects unknown instructions with `Stop::Untranslated`, validates runtime kernel text patches, and executes through a handwritten safe-Rust interpreter/runtime.
+4. The host runtime is `#![forbid(unsafe_code)]`, but this property applies to the userspace emulator/translator code, not to a source-level Rust kernel implementation.
+5. The kernel is configured for a narrow virtual AArch64 container environment. Its overlay explicitly disables multiple arm64 crypto/SIMD acceleration paths because the translator does not handle those instructions. Missing instruction semantics are rejected rather than silently substituted.
+6. Kakuji is primarily an unprivileged container/runtime system: it boots a translated kernel per guest and implements virtual devices, filesystem sharing, networking, image handling, and syscall observability around that kernel.
+
+Usefulness assessment for this project:
+
+- **Not reusable as the migration mechanism.** Kakuji is instruction-level binary translation of an already compiled C kernel, not a 1:1 C-source-to-Rust-source port. It does not produce reviewable Rust counterparts for `lib/*.c`, `mm/*.c`, `fs/*.c`, or other upstream files; it does not integrate Rust objects into Kbuild; and it still depends on compiling the original C implementation to produce the artifact being translated.
+- **Not evidence of source-level migration coverage.** Even a successful kakuji boot would not satisfy this project's zero-C-implementation-dependency or exact file/function traceability requirements.
+- **Potentially useful as a behavioral oracle.** Its emphasis on executing the real kernel implementation, preserving exact machine semantics, validating self-modifying/ patched instruction bytes, and refusing untranslated behavior is valuable as a testing philosophy. A future differential harness could compare observable kernel behavior against upstream Linux or a kakuji-run reference for selected interfaces, but that would be test infrastructure rather than migration coverage.
+- **Useful engineering ideas, not code to import wholesale:** conservative rejection of unknown semantics; generation-version invalidation for modified code; exact patch validation; hot-path specialization only after correctness; tracing missing behavior back through the full Linux implementation rather than stopping at syscall entry points; and handwritten Rust only at explicitly documented environment interfaces.
+- **Important limitation for reuse:** the translation is tailored to the small virtual-board kernel configuration. Since arch crypto/SIMD paths are deliberately disabled and untranslated instructions stop execution, it is not a complete general-purpose translation of the full Linux kernel.
+
+Decision: do not adopt kakuji as a migration path and do not count it as implementation progress. Record it as a possible future behavioral-oracle/test-infrastructure reference only.
+
+Additional reconciliation finding: 12 verified rows use integrated artifact paths that diverge from the canonical target tree (primarily flat `kernel-rust/lib/crypto-mpi-*` names, plus `crypto-arc4` and the combined bsearch header/source artifact). `COMPLETION_MATRIX.md` now shows both canonical target and actual artifact paths. This is a traceability debt, not newly discovered missing implementation evidence; all referenced actual artifacts exist in the repository.
+
+### Cloud execution constraint
+
+A fresh Devin-cloud sandbox is being provisioned for reproducible compilation and QEMU validation. All Rust compilation, kernel builds, QEMU execution, and other resource-intensive validation must run in that Devin environment, not on the local machine. Until the sandbox reproduces the 137-file baseline, no new migration batch should be accepted.
