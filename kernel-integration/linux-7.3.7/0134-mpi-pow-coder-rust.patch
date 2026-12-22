@@ -1,0 +1,2129 @@
+--- a/lib/crypto/mpi/Makefile
++++ b/lib/crypto/mpi/Makefile
+@@ -13,7 +13,7 @@
+ 	generic_mpih-rshift_rust.o		\
+ 	generic_mpih-sub1_rust.o		\
+ 	generic_mpih-add1_rust.o		\
+-	mpicoder.o			\
++	mpicoder_rust.o			\
+ 	mpi-add_rust.o			\
+ 	mpi-bit_rust.o			\
+ 	mpi-cmp_rust.o			\
+@@ -24,5 +24,5 @@
+ 	mpih-cmp_rust.o			\
+ 	mpih-div_rust.o			\
+ 	mpih-mul_rust.o			\
+-	mpi-pow.o			\
++	mpi-pow_rust.o			\
+ 	mpiutil_rust.o
+--- a/lib/crypto/mpi/mpicoder.c
++++ /dev/null
+@@ -1,417 +0,0 @@
+-/* mpicoder.c  -  Coder for the external representation of MPIs
+- * Copyright (C) 1998, 1999 Free Software Foundation, Inc.
+- *
+- * This file is part of GnuPG.
+- *
+- * GnuPG is free software; you can redistribute it and/or modify
+- * it under the terms of the GNU General Public License as published by
+- * the Free Software Foundation; either version 2 of the License, or
+- * (at your option) any later version.
+- *
+- * GnuPG is distributed in the hope that it will be useful,
+- * but WITHOUT ANY WARRANTY; without even the implied warranty of
+- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+- * GNU General Public License for more details.
+- *
+- * You should have received a copy of the GNU General Public License
+- * along with this program; if not, write to the Free Software
+- * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA
+- */
+-
+-#include <linux/bitops.h>
+-#include <linux/byteorder/generic.h>
+-#include <linux/count_zeros.h>
+-#include <linux/export.h>
+-#include <linux/scatterlist.h>
+-#include <linux/string.h>
+-#include "mpi-internal.h"
+-
+-#define MAX_EXTERN_MPI_BITS 16384
+-
+-/**
+- * mpi_read_raw_data - Read a raw byte stream as a positive integer
+- * @xbuffer: The data to read
+- * @nbytes: The amount of data to read
+- */
+-MPI mpi_read_raw_data(const void *xbuffer, size_t nbytes)
+-{
+-	const uint8_t *buffer = xbuffer;
+-	int i, j;
+-	unsigned nbits, nlimbs;
+-	mpi_limb_t a;
+-	MPI val = NULL;
+-
+-	while (nbytes > 0 && buffer[0] == 0) {
+-		buffer++;
+-		nbytes--;
+-	}
+-
+-	nbits = nbytes * 8;
+-	if (nbits > MAX_EXTERN_MPI_BITS) {
+-		pr_info("MPI: mpi too large (%u bits)\n", nbits);
+-		return NULL;
+-	}
+-	if (nbytes > 0)
+-		nbits -= count_leading_zeros(buffer[0]) - (BITS_PER_LONG - 8);
+-
+-	nlimbs = DIV_ROUND_UP(nbytes, BYTES_PER_MPI_LIMB);
+-	val = mpi_alloc(nlimbs);
+-	if (!val)
+-		return NULL;
+-	val->nbits = nbits;
+-	val->sign = 0;
+-	val->nlimbs = nlimbs;
+-
+-	if (nbytes > 0) {
+-		i = BYTES_PER_MPI_LIMB - nbytes % BYTES_PER_MPI_LIMB;
+-		i %= BYTES_PER_MPI_LIMB;
+-		for (j = nlimbs; j > 0; j--) {
+-			a = 0;
+-			for (; i < BYTES_PER_MPI_LIMB; i++) {
+-				a <<= 8;
+-				a |= *buffer++;
+-			}
+-			i = 0;
+-			val->d[j - 1] = a;
+-		}
+-	}
+-	return val;
+-}
+-EXPORT_SYMBOL_GPL(mpi_read_raw_data);
+-
+-MPI mpi_read_from_buffer(const void *xbuffer, unsigned *ret_nread)
+-{
+-	const uint8_t *buffer = xbuffer;
+-	unsigned int nbits, nbytes;
+-	MPI val;
+-
+-	if (*ret_nread < 2)
+-		return ERR_PTR(-EINVAL);
+-	nbits = buffer[0] << 8 | buffer[1];
+-
+-	if (nbits > MAX_EXTERN_MPI_BITS) {
+-		pr_info("MPI: mpi too large (%u bits)\n", nbits);
+-		return ERR_PTR(-EINVAL);
+-	}
+-
+-	nbytes = DIV_ROUND_UP(nbits, 8);
+-	if (nbytes + 2 > *ret_nread) {
+-		pr_info("MPI: mpi larger than buffer nbytes=%u ret_nread=%u\n",
+-				nbytes, *ret_nread);
+-		return ERR_PTR(-EINVAL);
+-	}
+-
+-	val = mpi_read_raw_data(buffer + 2, nbytes);
+-	if (!val)
+-		return ERR_PTR(-ENOMEM);
+-
+-	*ret_nread = nbytes + 2;
+-	return val;
+-}
+-EXPORT_SYMBOL_GPL(mpi_read_from_buffer);
+-
+-static int count_lzeros(MPI a)
+-{
+-	mpi_limb_t alimb;
+-	int i, lzeros = 0;
+-
+-	for (i = a->nlimbs - 1; i >= 0; i--) {
+-		alimb = a->d[i];
+-		if (alimb == 0) {
+-			lzeros += sizeof(mpi_limb_t);
+-		} else {
+-			lzeros += count_leading_zeros(alimb) / 8;
+-			break;
+-		}
+-	}
+-	return lzeros;
+-}
+-
+-/**
+- * mpi_read_buffer() - read MPI to a buffer provided by user (msb first)
+- *
+- * @a:		a multi precision integer
+- * @buf:	buffer to which the output will be written to. Needs to be at
+- *		least mpi_get_size(a) long.
+- * @buf_len:	size of the buf.
+- * @nbytes:	receives the actual length of the data written on success and
+- *		the data to-be-written on -EOVERFLOW in case buf_len was too
+- *		small.
+- * @sign:	if not NULL, it will be set to the sign of a.
+- *
+- * Return:	0 on success or error code in case of error
+- */
+-int mpi_read_buffer(MPI a, uint8_t *buf, unsigned buf_len, unsigned *nbytes,
+-		    int *sign)
+-{
+-	uint8_t *p;
+-#if BYTES_PER_MPI_LIMB == 4
+-	__be32 alimb;
+-#elif BYTES_PER_MPI_LIMB == 8
+-	__be64 alimb;
+-#else
+-#error please implement for this limb size.
+-#endif
+-	unsigned int n = mpi_get_size(a);
+-	int i, lzeros;
+-
+-	if (!buf || !nbytes)
+-		return -EINVAL;
+-
+-	if (sign)
+-		*sign = a->sign;
+-
+-	lzeros = count_lzeros(a);
+-
+-	if (buf_len < n - lzeros) {
+-		*nbytes = n - lzeros;
+-		return -EOVERFLOW;
+-	}
+-
+-	p = buf;
+-	*nbytes = n - lzeros;
+-
+-	for (i = a->nlimbs - 1 - lzeros / BYTES_PER_MPI_LIMB,
+-			lzeros %= BYTES_PER_MPI_LIMB;
+-		i >= 0; i--) {
+-#if BYTES_PER_MPI_LIMB == 4
+-		alimb = cpu_to_be32(a->d[i]);
+-#elif BYTES_PER_MPI_LIMB == 8
+-		alimb = cpu_to_be64(a->d[i]);
+-#else
+-#error please implement for this limb size.
+-#endif
+-		memcpy(p, (u8 *)&alimb + lzeros, BYTES_PER_MPI_LIMB - lzeros);
+-		p += BYTES_PER_MPI_LIMB - lzeros;
+-		lzeros = 0;
+-	}
+-	return 0;
+-}
+-EXPORT_SYMBOL_GPL(mpi_read_buffer);
+-
+-/*
+- * mpi_get_buffer() - Returns an allocated buffer with the MPI (msb first).
+- * Caller must free the return string.
+- * This function does return a 0 byte buffer with nbytes set to zero if the
+- * value of A is zero.
+- *
+- * @a:		a multi precision integer.
+- * @nbytes:	receives the length of this buffer.
+- * @sign:	if not NULL, it will be set to the sign of the a.
+- *
+- * Return:	Pointer to MPI buffer or NULL on error
+- */
+-void *mpi_get_buffer(MPI a, unsigned *nbytes, int *sign)
+-{
+-	uint8_t *buf;
+-	unsigned int n;
+-	int ret;
+-
+-	if (!nbytes)
+-		return NULL;
+-
+-	n = mpi_get_size(a);
+-
+-	if (!n)
+-		n++;
+-
+-	buf = kmalloc(n, GFP_KERNEL);
+-
+-	if (!buf)
+-		return NULL;
+-
+-	ret = mpi_read_buffer(a, buf, n, nbytes, sign);
+-
+-	if (ret) {
+-		kfree(buf);
+-		return NULL;
+-	}
+-	return buf;
+-}
+-EXPORT_SYMBOL_GPL(mpi_get_buffer);
+-
+-/**
+- * mpi_write_to_sgl() - Funnction exports MPI to an sgl (msb first)
+- *
+- * This function works in the same way as the mpi_read_buffer, but it
+- * takes an sgl instead of u8 * buf.
+- *
+- * @a:		a multi precision integer
+- * @sgl:	scatterlist to write to. Needs to be at least
+- *		mpi_get_size(a) long.
+- * @nbytes:	the number of bytes to write.  Leading bytes will be
+- *		filled with zero.
+- * @sign:	if not NULL, it will be set to the sign of a.
+- *
+- * Return:	0 on success or error code in case of error
+- */
+-int mpi_write_to_sgl(MPI a, struct scatterlist *sgl, unsigned nbytes,
+-		     int *sign)
+-{
+-	u8 *p, *p2;
+-#if BYTES_PER_MPI_LIMB == 4
+-	__be32 alimb;
+-#elif BYTES_PER_MPI_LIMB == 8
+-	__be64 alimb;
+-#else
+-#error please implement for this limb size.
+-#endif
+-	unsigned int n = mpi_get_size(a);
+-	struct sg_mapping_iter miter;
+-	int i, x, buf_len;
+-	int nents;
+-
+-	if (sign)
+-		*sign = a->sign;
+-
+-	if (nbytes < n)
+-		return -EOVERFLOW;
+-
+-	nents = sg_nents_for_len(sgl, nbytes);
+-	if (nents < 0)
+-		return -EINVAL;
+-
+-	sg_miter_start(&miter, sgl, nents, SG_MITER_ATOMIC | SG_MITER_TO_SG);
+-	sg_miter_next(&miter);
+-	buf_len = miter.length;
+-	p2 = miter.addr;
+-
+-	while (nbytes > n) {
+-		i = min_t(unsigned, nbytes - n, buf_len);
+-		memset(p2, 0, i);
+-		p2 += i;
+-		nbytes -= i;
+-
+-		buf_len -= i;
+-		if (!buf_len) {
+-			sg_miter_next(&miter);
+-			buf_len = miter.length;
+-			p2 = miter.addr;
+-		}
+-	}
+-
+-	for (i = a->nlimbs - 1; i >= 0; i--) {
+-#if BYTES_PER_MPI_LIMB == 4
+-		alimb = a->d[i] ? cpu_to_be32(a->d[i]) : 0;
+-#elif BYTES_PER_MPI_LIMB == 8
+-		alimb = a->d[i] ? cpu_to_be64(a->d[i]) : 0;
+-#else
+-#error please implement for this limb size.
+-#endif
+-		p = (u8 *)&alimb;
+-
+-		for (x = 0; x < sizeof(alimb); x++) {
+-			*p2++ = *p++;
+-			if (!--buf_len) {
+-				sg_miter_next(&miter);
+-				buf_len = miter.length;
+-				p2 = miter.addr;
+-			}
+-		}
+-	}
+-
+-	sg_miter_stop(&miter);
+-	return 0;
+-}
+-EXPORT_SYMBOL_GPL(mpi_write_to_sgl);
+-
+-/*
+- * mpi_read_raw_from_sgl() - Function allocates an MPI and populates it with
+- *			     data from the sgl
+- *
+- * This function works in the same way as the mpi_read_raw_data, but it
+- * takes an sgl instead of void * buffer. i.e. it allocates
+- * a new MPI and reads the content of the sgl to the MPI.
+- *
+- * @sgl:	scatterlist to read from
+- * @nbytes:	number of bytes to read
+- *
+- * Return:	Pointer to a new MPI or NULL on error
+- */
+-MPI mpi_read_raw_from_sgl(struct scatterlist *sgl, unsigned int nbytes)
+-{
+-	struct sg_mapping_iter miter;
+-	unsigned int nbits, nlimbs;
+-	int x, j, z, lzeros, ents;
+-	unsigned int len;
+-	const u8 *buff;
+-	mpi_limb_t a;
+-	MPI val = NULL;
+-
+-	ents = sg_nents_for_len(sgl, nbytes);
+-	if (ents < 0)
+-		return NULL;
+-
+-	sg_miter_start(&miter, sgl, ents, SG_MITER_ATOMIC | SG_MITER_FROM_SG);
+-
+-	lzeros = 0;
+-	len = 0;
+-	while (nbytes > 0) {
+-		while (len && !*buff && lzeros < nbytes) {
+-			lzeros++;
+-			len--;
+-			buff++;
+-		}
+-
+-		if (len && *buff)
+-			break;
+-
+-		sg_miter_next(&miter);
+-		buff = miter.addr;
+-		len = miter.length;
+-
+-		nbytes -= lzeros;
+-		lzeros = 0;
+-	}
+-
+-	miter.consumed = lzeros;
+-
+-	nbytes -= lzeros;
+-	nbits = nbytes * 8;
+-	if (nbits > MAX_EXTERN_MPI_BITS) {
+-		sg_miter_stop(&miter);
+-		pr_info("MPI: mpi too large (%u bits)\n", nbits);
+-		return NULL;
+-	}
+-
+-	if (nbytes > 0)
+-		nbits -= count_leading_zeros(*buff) - (BITS_PER_LONG - 8);
+-
+-	sg_miter_stop(&miter);
+-
+-	nlimbs = DIV_ROUND_UP(nbytes, BYTES_PER_MPI_LIMB);
+-	val = mpi_alloc(nlimbs);
+-	if (!val)
+-		return NULL;
+-
+-	val->nbits = nbits;
+-	val->sign = 0;
+-	val->nlimbs = nlimbs;
+-
+-	if (nbytes == 0)
+-		return val;
+-
+-	j = nlimbs - 1;
+-	a = 0;
+-	z = BYTES_PER_MPI_LIMB - nbytes % BYTES_PER_MPI_LIMB;
+-	z %= BYTES_PER_MPI_LIMB;
+-
+-	while (sg_miter_next(&miter)) {
+-		buff = miter.addr;
+-		len = min(miter.length, nbytes);
+-		nbytes -= len;
+-
+-		for (x = 0; x < len; x++) {
+-			a <<= 8;
+-			a |= *buff++;
+-			if (((z + x + 1) % BYTES_PER_MPI_LIMB) == 0) {
+-				val->d[j--] = a;
+-				a = 0;
+-			}
+-		}
+-		z += x;
+-	}
+-
+-	return val;
+-}
+-EXPORT_SYMBOL_GPL(mpi_read_raw_from_sgl);
+--- /dev/null
++++ b/lib/crypto/mpi/mpicoder_rust.rs
+@@ -0,0 +1,705 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! Strict pure-Rust migration of `lib/crypto/mpi/mpicoder.c` (Linux 7.3.7).
++//!
++//! Canonical target: `kernel-rust/lib/crypto/mpi/mpicoder.c.rs`
++//! Integrated object: `mpicoder_rust.o`
++
++use kernel::bindings;
++use kernel::ffi::{self, c_int, c_uint, c_ulong, c_void};
++use kernel::prelude::*;
++
++type MpiLimb = c_ulong;
++type Mpi = bindings::MPI;
++
++const MAX_EXTERN_MPI_BITS: c_uint = 16384;
++const EINVAL: c_int = -(bindings::EINVAL as c_int);
++const ENOMEM: c_int = -(bindings::ENOMEM as c_int);
++const EOVERFLOW: c_int = -(bindings::EOVERFLOW as c_int);
++const BYTES_PER_MPI_LIMB: c_uint = bindings::BYTES_PER_MPI_LIMB;
++const BITS_PER_LONG: c_uint = bindings::BITS_PER_LONG;
++
++// Required by the kernel Rust printing macros for built-in Rust crates.
++const __LOG_PREFIX: &[u8] = b"mpi\0";
++
++#[inline(always)]
++fn div_round_up_u32(n: c_uint, d: c_uint) -> c_uint {
++    n.wrapping_add(d.wrapping_sub(1)) / d
++}
++
++#[inline]
++unsafe fn kmalloc(size: usize) -> *mut c_void {
++    unsafe { bindings::__kmalloc_noprof(size, bindings::GFP_KERNEL) }
++}
++
++/// Rust transcription of static-inline `mpi_get_size` from `include/linux/mpi.h`.
++#[inline(always)]
++unsafe fn mpi_get_size(a: bindings::MPI) -> c_uint {
++    unsafe { ((*a).nlimbs as c_uint).wrapping_mul(BYTES_PER_MPI_LIMB) }
++}
++
++/// Count leading zero bytes in the MPI limb representation exactly as upstream.
++unsafe fn count_lzeros(a: bindings::MPI) -> c_int {
++    let mut lzeros: c_int = 0;
++    let mut i: c_int = unsafe { (*a).nlimbs }.wrapping_sub(1);
++
++    while i >= 0 {
++        let alimb = unsafe { *(*a).d.offset(i as isize) };
++        if alimb == 0 {
++            lzeros = lzeros.wrapping_add(core::mem::size_of::<MpiLimb>() as c_int);
++        } else {
++            lzeros = lzeros.wrapping_add((alimb.leading_zeros() / 8) as c_int);
++            break;
++        }
++        i = i.wrapping_sub(1);
++    }
++    lzeros
++}
++
++/// Read a raw big-endian byte stream as a positive MPI exactly as upstream.
++///
++/// # Safety
++/// `xbuffer` must be readable for `nbytes` bytes. The returned MPI must be
++/// released with `mpi_free`.
++#[export]
++pub unsafe extern "C" fn mpi_read_raw_data(xbuffer: *const c_void, nbytes: usize) -> Mpi {
++    let mut buffer = xbuffer.cast::<u8>();
++    let mut nbytes_mut = nbytes;
++
++    while nbytes_mut > 0 && unsafe { *buffer } == 0 {
++        buffer = unsafe { buffer.add(1) };
++        nbytes_mut = nbytes_mut.wrapping_sub(1);
++    }
++
++    let mut nbits = (nbytes_mut.wrapping_mul(8)) as c_uint;
++    if nbits > MAX_EXTERN_MPI_BITS {
++        pr_info!("MPI: mpi too large ({} bits)\n", nbits);
++        return core::ptr::null_mut();
++    }
++    if nbytes_mut > 0 {
++        let first = unsafe { *buffer } as MpiLimb;
++        let in_byte_zeros = first
++            .leading_zeros()
++            .wrapping_sub(BITS_PER_LONG.wrapping_sub(8));
++        nbits = nbits.wrapping_sub(in_byte_zeros);
++    }
++
++    let nlimbs = nbytes_mut
++        .wrapping_add(BYTES_PER_MPI_LIMB as usize - 1)
++        .wrapping_div(BYTES_PER_MPI_LIMB as usize) as c_uint;
++    let val = unsafe { bindings::mpi_alloc(nlimbs) };
++    if val.is_null() {
++        return core::ptr::null_mut();
++    }
++    unsafe {
++        (*val).nbits = nbits as c_int;
++        (*val).sign = 0;
++        (*val).nlimbs = nlimbs as c_int;
++    }
++
++    if nbytes_mut > 0 {
++        let mut i = (BYTES_PER_MPI_LIMB as usize).wrapping_sub(nbytes_mut % BYTES_PER_MPI_LIMB as usize);
++        i %= BYTES_PER_MPI_LIMB as usize;
++        let mut j = nlimbs as c_int;
++        while j > 0 {
++            let mut a: MpiLimb = 0;
++            while i < BYTES_PER_MPI_LIMB as usize {
++                a = a.wrapping_shl(8);
++                a |= unsafe { *buffer } as MpiLimb;
++                buffer = unsafe { buffer.add(1) };
++                i = i.wrapping_add(1);
++            }
++            i = 0;
++            unsafe { *(*val).d.offset(j.wrapping_sub(1) as isize) = a };
++            j = j.wrapping_sub(1);
++        }
++    }
++    val
++}
++kernel::export_c_symbol_gpl!(mpi_read_raw_data);
++
++/// Read an MPI preceded by its two-byte bit count exactly as upstream.
++///
++/// # Safety
++/// `xbuffer` and `ret_nread` must satisfy the upstream input-buffer contract.
++#[export]
++pub unsafe extern "C" fn mpi_read_from_buffer(xbuffer: *const c_void, ret_nread: *mut c_uint) -> Mpi {
++    let buffer = xbuffer.cast::<u8>();
++
++    if unsafe { *ret_nread } < 2 {
++        return unsafe { bindings::ERR_PTR(-(bindings::EINVAL as ffi::c_long)) }.cast();
++    }
++
++    let nbits: c_uint = ((unsafe { *buffer } as c_uint) << 8) | (unsafe { *buffer.add(1) } as c_uint);
++    if nbits > MAX_EXTERN_MPI_BITS {
++        pr_info!("MPI: mpi too large ({} bits)\n", nbits);
++        return unsafe { bindings::ERR_PTR(-(bindings::EINVAL as ffi::c_long)) }.cast();
++    }
++
++    let nbytes = div_round_up_u32(nbits, 8);
++    if nbytes.wrapping_add(2) > unsafe { *ret_nread } {
++        pr_info!(
++            "MPI: mpi larger than buffer nbytes={} ret_nread={}\n",
++            nbytes,
++            unsafe { *ret_nread }
++        );
++        return unsafe { bindings::ERR_PTR(-(bindings::EINVAL as ffi::c_long)) }.cast();
++    }
++
++    let val = unsafe { mpi_read_raw_data(buffer.add(2).cast(), nbytes as usize) };
++    if val.is_null() {
++        return unsafe { bindings::ERR_PTR(ENOMEM as ffi::c_long) }.cast();
++    }
++
++    unsafe { *ret_nread = nbytes.wrapping_add(2) };
++    val
++}
++kernel::export_c_symbol_gpl!(mpi_read_from_buffer);
++
++/// Write an MPI to a caller-provided big-endian buffer exactly as upstream.
++///
++/// # Safety
++/// `a` must be a valid MPI and `buf` must be writable for `buf_len` bytes.
++#[export]
++pub unsafe extern "C" fn mpi_read_buffer(
++    a: Mpi,
++    buf: *mut u8,
++    buf_len: c_uint,
++    nbytes: *mut c_uint,
++    sign: *mut c_int,
++) -> c_int {
++    if buf.is_null() || nbytes.is_null() {
++        return EINVAL;
++    }
++
++    unsafe {
++        if !sign.is_null() {
++            *sign = (*a).sign;
++        }
++    }
++
++    let n = unsafe { mpi_get_size(a) };
++    let lzeros = unsafe { count_lzeros(a) };
++    let needed = n.wrapping_sub(lzeros as c_uint);
++
++    if buf_len < needed {
++        unsafe { *nbytes = needed };
++        return EOVERFLOW;
++    }
++
++    let mut p = buf;
++    unsafe { *nbytes = needed };
++
++    let mut i = unsafe { (*a).nlimbs }
++        .wrapping_sub(1)
++        .wrapping_sub(lzeros / BYTES_PER_MPI_LIMB as c_int);
++    let mut lzeros_mod = lzeros % BYTES_PER_MPI_LIMB as c_int;
++
++    while i >= 0 {
++        let alimb = unsafe { *(*a).d.offset(i as isize) };
++        let bytes = alimb.to_be_bytes();
++        let copy_len = bytes.len().wrapping_sub(lzeros_mod as usize);
++        unsafe {
++            core::ptr::copy_nonoverlapping(bytes.as_ptr().add(lzeros_mod as usize), p, copy_len);
++            p = p.add(copy_len);
++        }
++        lzeros_mod = 0;
++        i = i.wrapping_sub(1);
++    }
++    0
++}
++kernel::export_c_symbol_gpl!(mpi_read_buffer);
++
++/// Return an allocated big-endian MPI buffer exactly as upstream.
++///
++/// # Safety
++/// `a` must be a valid MPI. The caller must free a successful return with `kfree`.
++#[export]
++pub unsafe extern "C" fn mpi_get_buffer(a: Mpi, nbytes: *mut c_uint, sign: *mut c_int) -> *mut c_void {
++    if nbytes.is_null() {
++        return core::ptr::null_mut();
++    }
++
++    let mut n = unsafe { mpi_get_size(a) };
++    if n == 0 {
++        n = n.wrapping_add(1);
++    }
++
++    let buf = unsafe { kmalloc(n as usize) }.cast::<u8>();
++    if buf.is_null() {
++        return core::ptr::null_mut();
++    }
++
++    let ret = unsafe { mpi_read_buffer(a, buf, n, nbytes, sign) };
++    if ret != 0 {
++        unsafe { bindings::kfree(buf.cast()) };
++        return core::ptr::null_mut();
++    }
++    buf.cast()
++}
++kernel::export_c_symbol_gpl!(mpi_get_buffer);
++
++/// Write an MPI into a scatterlist in big-endian form exactly as upstream.
++///
++/// # Safety
++/// `a` and `sgl` must satisfy the upstream MPI/scatterlist contract. The
++/// list must map at least `nbytes` bytes.
++#[export]
++pub unsafe extern "C" fn mpi_write_to_sgl(
++    a: Mpi,
++    sgl: *mut bindings::scatterlist,
++    nbytes: c_uint,
++    sign: *mut c_int,
++) -> c_int {
++    unsafe {
++        if !sign.is_null() {
++            *sign = (*a).sign;
++        }
++    }
++
++    let n = unsafe { mpi_get_size(a) };
++    if nbytes < n {
++        return EOVERFLOW;
++    }
++
++    let nents = unsafe { bindings::sg_nents_for_len(sgl, nbytes as bindings::u64_) };
++    if nents < 0 {
++        return EINVAL;
++    }
++
++    let mut miter: bindings::sg_mapping_iter = unsafe { core::mem::zeroed() };
++    unsafe {
++        bindings::sg_miter_start(
++            &mut miter,
++            sgl,
++            nents as c_uint,
++            bindings::SG_MITER_ATOMIC | bindings::SG_MITER_TO_SG,
++        );
++        bindings::sg_miter_next(&mut miter);
++    }
++    let mut buf_len = miter.length as c_int;
++    let mut p2 = miter.addr.cast::<u8>();
++    let mut nbytes_mut = nbytes;
++
++    while nbytes_mut > n {
++        let i = core::cmp::min(nbytes_mut.wrapping_sub(n), buf_len as c_uint) as c_int;
++        unsafe { core::ptr::write_bytes(p2, 0, i as usize) };
++        p2 = unsafe { p2.offset(i as isize) };
++        nbytes_mut = nbytes_mut.wrapping_sub(i as c_uint);
++
++        buf_len = buf_len.wrapping_sub(i);
++        if buf_len == 0 {
++            unsafe { bindings::sg_miter_next(&mut miter) };
++            buf_len = miter.length as c_int;
++            p2 = miter.addr.cast::<u8>();
++        }
++    }
++
++    let mut i = unsafe { (*a).nlimbs }.wrapping_sub(1);
++    while i >= 0 {
++        let alimb = unsafe { *(*a).d.offset(i as isize) };
++        let bytes = alimb.to_be_bytes();
++
++        let mut x: c_int = 0;
++        while x < BYTES_PER_MPI_LIMB as c_int {
++            unsafe {
++                *p2 = bytes[x as usize];
++                p2 = p2.add(1);
++            }
++            buf_len = buf_len.wrapping_sub(1);
++            if buf_len == 0 {
++                unsafe { bindings::sg_miter_next(&mut miter) };
++                buf_len = miter.length as c_int;
++                p2 = miter.addr.cast::<u8>();
++            }
++            x = x.wrapping_add(1);
++        }
++        i = i.wrapping_sub(1);
++    }
++
++    unsafe { bindings::sg_miter_stop(&mut miter) };
++    0
++}
++kernel::export_c_symbol_gpl!(mpi_write_to_sgl);
++
++/// Allocate an MPI and populate it from a scatterlist exactly as upstream.
++///
++/// # Safety
++/// `sgl` must satisfy the upstream scatterlist contract for `nbytes` bytes.
++/// The returned MPI must be released with `mpi_free`.
++#[export]
++pub unsafe extern "C" fn mpi_read_raw_from_sgl(sgl: *mut bindings::scatterlist, nbytes: c_uint) -> Mpi {
++    let mut nbytes_mut = nbytes;
++    let ents = unsafe { bindings::sg_nents_for_len(sgl, nbytes_mut as bindings::u64_) };
++    if ents < 0 {
++        return core::ptr::null_mut();
++    }
++
++    let mut miter: bindings::sg_mapping_iter = unsafe { core::mem::zeroed() };
++    unsafe {
++        bindings::sg_miter_start(
++            &mut miter,
++            sgl,
++            ents as c_uint,
++            bindings::SG_MITER_ATOMIC | bindings::SG_MITER_FROM_SG,
++        );
++    }
++
++    let mut lzeros: c_uint = 0;
++    let mut len: c_uint = 0;
++    let mut buff: *const u8 = core::ptr::null();
++
++    while nbytes_mut > 0 {
++        while len != 0 && unsafe { *buff } == 0 && lzeros < nbytes_mut {
++            lzeros = lzeros.wrapping_add(1);
++            len = len.wrapping_sub(1);
++            buff = unsafe { buff.add(1) };
++        }
++
++        if len != 0 && unsafe { *buff } != 0 {
++            break;
++        }
++
++        unsafe { bindings::sg_miter_next(&mut miter) };
++        buff = miter.addr.cast::<u8>();
++        len = miter.length as c_uint;
++
++        nbytes_mut = nbytes_mut.wrapping_sub(lzeros);
++        lzeros = 0;
++    }
++
++    miter.consumed = lzeros as usize;
++
++    nbytes_mut = nbytes_mut.wrapping_sub(lzeros);
++    let mut nbits = nbytes_mut.wrapping_mul(8);
++    if nbits > MAX_EXTERN_MPI_BITS {
++        unsafe { bindings::sg_miter_stop(&mut miter) };
++        pr_info!("MPI: mpi too large ({} bits)\n", nbits);
++        return core::ptr::null_mut();
++    }
++
++    if nbytes_mut > 0 {
++        let first = unsafe { *buff } as MpiLimb;
++        let in_byte_zeros = first
++            .leading_zeros()
++            .wrapping_sub(BITS_PER_LONG.wrapping_sub(8));
++        nbits = nbits.wrapping_sub(in_byte_zeros);
++    }
++
++    unsafe { bindings::sg_miter_stop(&mut miter) };
++
++    let nlimbs = div_round_up_u32(nbytes_mut, BYTES_PER_MPI_LIMB);
++    let val = unsafe { bindings::mpi_alloc(nlimbs) };
++    if val.is_null() {
++        return core::ptr::null_mut();
++    }
++
++    unsafe {
++        (*val).nbits = nbits as c_int;
++        (*val).sign = 0;
++        (*val).nlimbs = nlimbs as c_int;
++    }
++
++    if nbytes_mut == 0 {
++        return val;
++    }
++
++    let mut j = nlimbs as c_int - 1;
++    let mut a: MpiLimb = 0;
++    let mut z = BYTES_PER_MPI_LIMB.wrapping_sub(nbytes_mut % BYTES_PER_MPI_LIMB);
++    z %= BYTES_PER_MPI_LIMB;
++
++    while unsafe { bindings::sg_miter_next(&mut miter) } {
++        buff = miter.addr.cast::<u8>();
++        let len2 = core::cmp::min(miter.length as c_uint, nbytes_mut);
++        nbytes_mut = nbytes_mut.wrapping_sub(len2);
++
++        let mut x: c_uint = 0;
++        while x < len2 {
++            a = a.wrapping_shl(8);
++            a |= unsafe { *buff } as MpiLimb;
++            buff = unsafe { buff.add(1) };
++            if z.wrapping_add(x).wrapping_add(1) % BYTES_PER_MPI_LIMB == 0 {
++                unsafe { *(*val).d.offset(j as isize) = a };
++                j = j.wrapping_sub(1);
++                a = 0;
++            }
++            x = x.wrapping_add(1);
++        }
++        z = z.wrapping_add(x);
++    }
++
++    val
++}
++kernel::export_c_symbol_gpl!(mpi_read_raw_from_sgl);
++
++#[kunit_tests(rust_mpi_coder)]
++mod tests {
++    use super::*;
++
++
++    unsafe fn init_two_entry_sg(
++        sg: *mut bindings::scatterlist,
++        first: *mut u8,
++        first_len: c_uint,
++        second: *mut u8,
++        second_len: c_uint,
++    ) {
++        unsafe {
++            bindings::sg_init_one(sg, first.cast(), first_len);
++            bindings::sg_init_one(sg.add(1), second.cast(), second_len);
++            // sg_init_one marks each isolated entry as final. Clearing SG_END
++            // on the first entry yields exactly the contiguous two-entry table
++            // layout produced by sg_init_table plus two sg_set_buf calls.
++            (*sg).page_link &= !(bindings::SG_END as c_ulong);
++        }
++    }
++
++    unsafe fn free_mpi(a: Mpi) {
++        if !a.is_null() {
++            unsafe { bindings::mpi_free(a) };
++        }
++    }
++
++    #[test]
++    fn read_raw_data_strips_zeroes_and_roundtrips() {
++        let data: [u8; 3] = [0x01, 0x00, 0x01];
++        let mpi = unsafe { mpi_read_raw_data(data.as_ptr().cast(), data.len()) };
++        assert!(!mpi.is_null());
++        unsafe {
++            assert_eq!((*mpi).sign, 0);
++            assert_eq!((*mpi).nbits, 17);
++        }
++
++        let mut out = [0u8; 3];
++        let mut nbytes: c_uint = 0;
++        let mut sign: c_int = -1;
++        let ret = unsafe {
++            mpi_read_buffer(mpi, out.as_mut_ptr(), out.len() as c_uint, &mut nbytes, &mut sign)
++        };
++        assert_eq!(ret, 0);
++        assert_eq!(nbytes, 3);
++        assert_eq!(sign, 0);
++        assert_eq!(out, data);
++        unsafe { free_mpi(mpi) };
++    }
++
++    #[test]
++    fn read_from_buffer_errors_and_valid_header() {
++        let mut short_len: c_uint = 1;
++        let short_buf = [0u8; 1];
++        let err = unsafe { mpi_read_from_buffer(short_buf.as_ptr().cast(), &mut short_len) };
++        assert!(unsafe { bindings::IS_ERR(err.cast()) });
++        assert_eq!(unsafe { bindings::PTR_ERR(err.cast()) }, -(bindings::EINVAL as ffi::c_long));
++
++        let mut bad_len: c_uint = 2;
++        let bad_buf = [0xffu8, 0xff];
++        let err = unsafe { mpi_read_from_buffer(bad_buf.as_ptr().cast(), &mut bad_len) };
++        assert!(unsafe { bindings::IS_ERR(err.cast()) });
++        assert_eq!(unsafe { bindings::PTR_ERR(err.cast()) }, -(bindings::EINVAL as ffi::c_long));
++
++        let buf: [u8; 5] = [0x00, 0x10, 0x80, 0x00, 0x00];
++        let mut nread = buf.len() as c_uint;
++        let mpi = unsafe { mpi_read_from_buffer(buf.as_ptr().cast(), &mut nread) };
++        assert!(!unsafe { bindings::IS_ERR(mpi.cast()) });
++        assert_eq!(nread, 4);
++        unsafe {
++            assert_eq!((*mpi).nbits, 16);
++            free_mpi(mpi);
++        }
++    }
++
++    #[test]
++    fn read_buffer_overflow_sign_and_allocated_buffer() {
++        let data: [u8; 4] = [0x00, 0x12, 0x34, 0x56];
++        let mpi = unsafe { mpi_read_raw_data(data.as_ptr().cast(), data.len()) };
++        assert!(!mpi.is_null());
++
++        let mut small = [0u8; 2];
++        let mut nbytes: c_uint = 0;
++        let ret = unsafe {
++            mpi_read_buffer(
++                mpi,
++                small.as_mut_ptr(),
++                small.len() as c_uint,
++                &mut nbytes,
++                core::ptr::null_mut(),
++            )
++        };
++        assert_eq!(ret, EOVERFLOW);
++        assert_eq!(nbytes, 3);
++
++        let mut sign: c_int = -1;
++        let mut out_n: c_uint = 0;
++        let buf = unsafe { mpi_get_buffer(mpi, &mut out_n, &mut sign) }.cast::<u8>();
++        assert!(!buf.is_null());
++        assert_eq!(out_n, 3);
++        assert_eq!(sign, 0);
++        let got = unsafe { core::slice::from_raw_parts(buf, out_n as usize) };
++        assert_eq!(got, &[0x12, 0x34, 0x56]);
++        unsafe {
++            bindings::kfree(buf.cast());
++            free_mpi(mpi);
++        }
++    }
++
++    #[test]
++    fn zero_value_has_zero_length_allocated_buffer() {
++        let mpi = unsafe { bindings::mpi_alloc(0) };
++        assert!(!mpi.is_null());
++        let mut sign: c_int = -1;
++        let mut out_n: c_uint = 99;
++        let buf = unsafe { mpi_get_buffer(mpi, &mut out_n, &mut sign) };
++        assert!(!buf.is_null());
++        assert_eq!(out_n, 0);
++        assert_eq!(sign, 0);
++        unsafe {
++            bindings::kfree(buf);
++            free_mpi(mpi);
++        }
++    }
++
++    #[test]
++    fn one_entry_scatterlist_write_and_read_roundtrip() {
++        let data: [u8; 5] = [0xde, 0xad, 0xbe, 0xef, 0x01];
++        let mpi = unsafe { mpi_read_raw_data(data.as_ptr().cast(), data.len()) };
++        assert!(!mpi.is_null());
++
++        let out = unsafe { kmalloc(8) }.cast::<u8>();
++        assert!(!out.is_null());
++        unsafe { core::ptr::write_bytes(out, 0xaa, 8) };
++        let mut sg: bindings::scatterlist = unsafe { core::mem::zeroed() };
++        unsafe { bindings::sg_init_one(&mut sg, out.cast(), 8) };
++
++        let mut sign: c_int = -1;
++        let ret = unsafe { mpi_write_to_sgl(mpi, &mut sg, 8, &mut sign) };
++        assert_eq!(ret, 0);
++        assert_eq!(sign, 0);
++        let written = unsafe { core::slice::from_raw_parts(out, 8) };
++        assert_eq!(written, &[0, 0, 0, 0xde, 0xad, 0xbe, 0xef, 0x01]);
++
++        let mpi2 = unsafe { mpi_read_raw_from_sgl(&mut sg, 8) };
++        assert!(!mpi2.is_null());
++        unsafe { assert_eq!((*mpi2).nbits, 40) };
++
++        let mut out2 = [0u8; 5];
++        let mut nbytes2: c_uint = 0;
++        let ret2 = unsafe {
++            mpi_read_buffer(
++                mpi2,
++                out2.as_mut_ptr(),
++                out2.len() as c_uint,
++                &mut nbytes2,
++                core::ptr::null_mut(),
++            )
++        };
++        assert_eq!(ret2, 0);
++        assert_eq!(nbytes2, 5);
++        assert_eq!(out2, data);
++
++        unsafe {
++            free_mpi(mpi2);
++            free_mpi(mpi);
++            bindings::kfree(out.cast());
++        }
++    }
++
++
++    #[test]
++    fn multi_entry_scatterlist_splits_padding_zeroes_and_limbs() {
++        let data: [u8; 5] = [0xde, 0xad, 0xbe, 0xef, 0x01];
++        let mpi = unsafe { mpi_read_raw_data(data.as_ptr().cast(), data.len()) };
++        assert!(!mpi.is_null());
++
++        let out = unsafe { kmalloc(10) }.cast::<u8>();
++        assert!(!out.is_null());
++        unsafe { core::ptr::write_bytes(out, 0xaa, 10) };
++        let mut sg: [bindings::scatterlist; 2] = unsafe { core::mem::zeroed() };
++
++        // A one-byte first entry splits the two bytes of caller-requested
++        // leading padding across scatterlist entries.
++        unsafe {
++            init_two_entry_sg(sg.as_mut_ptr(), out, 1, out.add(1), 9);
++        }
++        let ret = unsafe { mpi_write_to_sgl(mpi, sg.as_mut_ptr(), 10, core::ptr::null_mut()) };
++        assert_eq!(ret, 0);
++        let written = unsafe { core::slice::from_raw_parts(out, 10) };
++        assert_eq!(
++            written,
++            &[0, 0, 0, 0, 0, 0xde, 0xad, 0xbe, 0xef, 0x01]
++        );
++
++        // Re-describe the same ten bytes as 3+7. The first entry contains
++        // only zero bytes and the second begins with two more zero bytes, so
++        // the leading-zero scan and miter consumed-offset rewind both cross
++        // entry boundaries before the first nonzero byte.
++        unsafe {
++            init_two_entry_sg(sg.as_mut_ptr(), out, 3, out.add(3), 7);
++        }
++        let mpi2 = unsafe { mpi_read_raw_from_sgl(sg.as_mut_ptr(), 10) };
++        assert!(!mpi2.is_null());
++        unsafe { assert_eq!((*mpi2).nbits, 40) };
++
++        let mut out2 = [0u8; 5];
++        let mut nbytes2: c_uint = 0;
++        let ret2 = unsafe {
++            mpi_read_buffer(
++                mpi2,
++                out2.as_mut_ptr(),
++                out2.len() as c_uint,
++                &mut nbytes2,
++                core::ptr::null_mut(),
++            )
++        };
++        assert_eq!(ret2, 0);
++        assert_eq!(nbytes2, 5);
++        assert_eq!(out2, data);
++
++        unsafe {
++            free_mpi(mpi2);
++            free_mpi(mpi);
++            bindings::kfree(out.cast());
++        }
++    }
++
++    #[test]
++    fn scatterlist_input_with_only_zeroes_is_zero_mpi() {
++        let input = unsafe { kmalloc(4) }.cast::<u8>();
++        assert!(!input.is_null());
++        unsafe { core::ptr::write_bytes(input, 0, 4) };
++        let mut sg: bindings::scatterlist = unsafe { core::mem::zeroed() };
++        unsafe { bindings::sg_init_one(&mut sg, input.cast(), 4) };
++
++        let mpi = unsafe { mpi_read_raw_from_sgl(&mut sg, 4) };
++        assert!(!mpi.is_null());
++        unsafe {
++            assert_eq!((*mpi).nlimbs, 0);
++            assert_eq!((*mpi).nbits, 0);
++            assert_eq!((*mpi).sign, 0);
++            free_mpi(mpi);
++            bindings::kfree(input.cast());
++        }
++    }
++
++    #[test]
++    fn short_scatterlist_is_rejected() {
++        let input = unsafe { kmalloc(2) }.cast::<u8>();
++        assert!(!input.is_null());
++        unsafe { core::ptr::write_bytes(input, 0, 2) };
++        let mut sg: bindings::scatterlist = unsafe { core::mem::zeroed() };
++        unsafe { bindings::sg_init_one(&mut sg, input.cast(), 2) };
++
++        let mpi = unsafe { bindings::mpi_alloc(1) };
++        assert!(!mpi.is_null());
++        unsafe {
++            *(*mpi).d = 1;
++            (*mpi).nlimbs = 1;
++        }
++        let ret = unsafe { mpi_write_to_sgl(mpi, &mut sg, 9, core::ptr::null_mut()) };
++        assert_eq!(ret, EINVAL);
++        assert!(unsafe { mpi_read_raw_from_sgl(&mut sg, 3) }.is_null());
++        unsafe {
++            free_mpi(mpi);
++            bindings::kfree(input.cast());
++        }
++    }
++}
+--- a/lib/crypto/mpi/mpi-pow.c
++++ /dev/null
+@@ -1,311 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/* mpi-pow.c  -  MPI functions
+- *	Copyright (C) 1994, 1996, 1998, 2000 Free Software Foundation, Inc.
+- *
+- * This file is part of GnuPG.
+- *
+- * Note: This code is heavily based on the GNU MP Library.
+- *	 Actually it's the same code with only minor changes in the
+- *	 way the data is stored; this is to support the abstraction
+- *	 of an optional secure memory allocation which may be used
+- *	 to avoid revealing of sensitive data due to paging etc.
+- *	 The GNU MP Library itself is published under the LGPL;
+- *	 however I decided to publish this code under the plain GPL.
+- */
+-
+-#include <linux/export.h>
+-#include <linux/sched.h>
+-#include <linux/string.h>
+-
+-#include "mpi-internal.h"
+-#include "longlong.h"
+-
+-/****************
+- * RES = BASE ^ EXP mod MOD
+- */
+-int mpi_powm(MPI res, MPI base, MPI exp, MPI mod)
+-{
+-	mpi_ptr_t mp_marker = NULL, bp_marker = NULL, ep_marker = NULL;
+-	struct karatsuba_ctx karactx = {};
+-	mpi_ptr_t xp_marker = NULL;
+-	mpi_ptr_t tspace = NULL;
+-	mpi_ptr_t rp, ep, mp, bp;
+-	mpi_size_t esize, msize, bsize, rsize;
+-	int msign, bsign, rsign;
+-	mpi_size_t size;
+-	int mod_shift_cnt;
+-	int negative_result;
+-	int assign_rp = 0;
+-	mpi_size_t tsize = 0;	/* to avoid compiler warning */
+-	/* fixme: we should check that the warning is void */
+-	int rc = -ENOMEM;
+-
+-	esize = exp->nlimbs;
+-	msize = mod->nlimbs;
+-	size = 2 * msize;
+-	msign = mod->sign;
+-
+-	rp = res->d;
+-	ep = exp->d;
+-
+-	if (!msize)
+-		return -EINVAL;
+-
+-	if (!esize) {
+-		/* Exponent is zero, result is 1 mod MOD, i.e., 1 or 0
+-		 * depending on if MOD equals 1.  */
+-		res->nlimbs = (msize == 1 && mod->d[0] == 1) ? 0 : 1;
+-		if (res->nlimbs) {
+-			if (mpi_resize(res, 1) < 0)
+-				goto enomem;
+-			rp = res->d;
+-			rp[0] = 1;
+-		}
+-		res->sign = 0;
+-		goto leave;
+-	}
+-
+-	/* Normalize MOD (i.e. make its most significant bit set) as required by
+-	 * mpn_divrem.  This will make the intermediate values in the calculation
+-	 * slightly larger, but the correct result is obtained after a final
+-	 * reduction using the original MOD value.  */
+-	mp = mp_marker = mpi_alloc_limb_space(msize);
+-	if (!mp)
+-		goto enomem;
+-	mod_shift_cnt = count_leading_zeros(mod->d[msize - 1]);
+-	if (mod_shift_cnt)
+-		mpihelp_lshift(mp, mod->d, msize, mod_shift_cnt);
+-	else
+-		MPN_COPY(mp, mod->d, msize);
+-
+-	bsize = base->nlimbs;
+-	bsign = base->sign;
+-	if (bsize > msize) {	/* The base is larger than the module. Reduce it. */
+-		/* Allocate (BSIZE + 1) with space for remainder and quotient.
+-		 * (The quotient is (bsize - msize + 1) limbs.)  */
+-		bp = bp_marker = mpi_alloc_limb_space(bsize + 1);
+-		if (!bp)
+-			goto enomem;
+-		MPN_COPY(bp, base->d, bsize);
+-		/* We don't care about the quotient, store it above the remainder,
+-		 * at BP + MSIZE.  */
+-		mpihelp_divrem(bp + msize, 0, bp, bsize, mp, msize);
+-		bsize = msize;
+-		/* Canonicalize the base, since we are going to multiply with it
+-		 * quite a few times.  */
+-		MPN_NORMALIZE(bp, bsize);
+-	} else
+-		bp = base->d;
+-
+-	if (!bsize) {
+-		res->nlimbs = 0;
+-		res->sign = 0;
+-		goto leave;
+-	}
+-
+-	if (res->alloced < size) {
+-		/* We have to allocate more space for RES.  If any of the input
+-		 * parameters are identical to RES, defer deallocation of the old
+-		 * space.  */
+-		if (rp == ep || rp == mp || rp == bp) {
+-			rp = mpi_alloc_limb_space(size);
+-			if (!rp)
+-				goto enomem;
+-			assign_rp = 1;
+-		} else {
+-			if (mpi_resize(res, size) < 0)
+-				goto enomem;
+-			rp = res->d;
+-		}
+-	} else {		/* Make BASE, EXP and MOD not overlap with RES.  */
+-		if (rp == bp) {
+-			/* RES and BASE are identical.  Allocate temp. space for BASE.  */
+-			BUG_ON(bp_marker);
+-			bp = bp_marker = mpi_alloc_limb_space(bsize);
+-			if (!bp)
+-				goto enomem;
+-			MPN_COPY(bp, rp, bsize);
+-		}
+-		if (rp == ep) {
+-			/* RES and EXP are identical.  Allocate temp. space for EXP.  */
+-			ep = ep_marker = mpi_alloc_limb_space(esize);
+-			if (!ep)
+-				goto enomem;
+-			MPN_COPY(ep, rp, esize);
+-		}
+-		if (rp == mp) {
+-			/* RES and MOD are identical.  Allocate temporary space for MOD. */
+-			BUG_ON(mp_marker);
+-			mp = mp_marker = mpi_alloc_limb_space(msize);
+-			if (!mp)
+-				goto enomem;
+-			MPN_COPY(mp, rp, msize);
+-		}
+-	}
+-
+-	MPN_COPY(rp, bp, bsize);
+-	rsize = bsize;
+-	rsign = bsign;
+-
+-	{
+-		mpi_size_t i;
+-		mpi_ptr_t xp;
+-		int c;
+-		mpi_limb_t e;
+-		mpi_limb_t carry_limb;
+-
+-		xp = xp_marker = mpi_alloc_limb_space(2 * (msize + 1));
+-		if (!xp)
+-			goto enomem;
+-
+-		negative_result = (ep[0] & 1) && base->sign;
+-
+-		i = esize - 1;
+-		e = ep[i];
+-		c = count_leading_zeros(e);
+-		e = (e << c) << 1;	/* shift the exp bits to the left, lose msb */
+-		c = BITS_PER_MPI_LIMB - 1 - c;
+-
+-		/* Main loop.
+-		 *
+-		 * Make the result be pointed to alternately by XP and RP.  This
+-		 * helps us avoid block copying, which would otherwise be necessary
+-		 * with the overlap restrictions of mpihelp_divmod. With 50% probability
+-		 * the result after this loop will be in the area originally pointed
+-		 * by RP (==RES->d), and with 50% probability in the area originally
+-		 * pointed to by XP.
+-		 */
+-
+-		for (;;) {
+-			while (c) {
+-				mpi_size_t xsize;
+-
+-				/*if (mpihelp_mul_n(xp, rp, rp, rsize) < 0) goto enomem */
+-				if (rsize < KARATSUBA_THRESHOLD)
+-					mpih_sqr_n_basecase(xp, rp, rsize);
+-				else {
+-					if (!tspace) {
+-						tsize = 2 * rsize;
+-						tspace =
+-						    mpi_alloc_limb_space(tsize);
+-						if (!tspace)
+-							goto enomem;
+-					} else if (tsize < (2 * rsize)) {
+-						mpi_free_limb_space(tspace);
+-						tsize = 2 * rsize;
+-						tspace =
+-						    mpi_alloc_limb_space(tsize);
+-						if (!tspace)
+-							goto enomem;
+-					}
+-					mpih_sqr_n(xp, rp, rsize, tspace);
+-				}
+-
+-				xsize = 2 * rsize;
+-				if (xsize > msize) {
+-					mpihelp_divrem(xp + msize, 0, xp, xsize,
+-						       mp, msize);
+-					xsize = msize;
+-				}
+-
+-				swap(rp, xp);
+-				rsize = xsize;
+-
+-				if ((mpi_limb_signed_t) e < 0) {
+-					/*mpihelp_mul( xp, rp, rsize, bp, bsize ); */
+-					if (bsize < KARATSUBA_THRESHOLD) {
+-						mpi_limb_t tmp;
+-						if (mpihelp_mul
+-						    (xp, rp, rsize, bp, bsize,
+-						     &tmp) < 0)
+-							goto enomem;
+-					} else {
+-						if (mpihelp_mul_karatsuba_case
+-						    (xp, rp, rsize, bp, bsize,
+-						     &karactx) < 0)
+-							goto enomem;
+-					}
+-
+-					xsize = rsize + bsize;
+-					if (xsize > msize) {
+-						mpihelp_divrem(xp + msize, 0,
+-							       xp, xsize, mp,
+-							       msize);
+-						xsize = msize;
+-					}
+-
+-					swap(rp, xp);
+-					rsize = xsize;
+-				}
+-				e <<= 1;
+-				c--;
+-				cond_resched();
+-			}
+-
+-			i--;
+-			if (i < 0)
+-				break;
+-			e = ep[i];
+-			c = BITS_PER_MPI_LIMB;
+-		}
+-
+-		/* We shifted MOD, the modulo reduction argument, left MOD_SHIFT_CNT
+-		 * steps.  Adjust the result by reducing it with the original MOD.
+-		 *
+-		 * Also make sure the result is put in RES->d (where it already
+-		 * might be, see above).
+-		 */
+-		if (mod_shift_cnt) {
+-			carry_limb =
+-			    mpihelp_lshift(res->d, rp, rsize, mod_shift_cnt);
+-			rp = res->d;
+-			if (carry_limb) {
+-				rp[rsize] = carry_limb;
+-				rsize++;
+-			}
+-		} else {
+-			MPN_COPY(res->d, rp, rsize);
+-			rp = res->d;
+-		}
+-
+-		if (rsize >= msize) {
+-			mpihelp_divrem(rp + msize, 0, rp, rsize, mp, msize);
+-			rsize = msize;
+-		}
+-
+-		/* Remove any leading zero words from the result.  */
+-		if (mod_shift_cnt)
+-			mpihelp_rshift(rp, rp, rsize, mod_shift_cnt);
+-		MPN_NORMALIZE(rp, rsize);
+-	}
+-
+-	if (negative_result && rsize) {
+-		if (mod_shift_cnt)
+-			mpihelp_rshift(mp, mp, msize, mod_shift_cnt);
+-		mpihelp_sub(rp, mp, msize, rp, rsize);
+-		rsize = msize;
+-		rsign = msign;
+-		MPN_NORMALIZE(rp, rsize);
+-	}
+-	res->nlimbs = rsize;
+-	res->sign = rsign;
+-
+-leave:
+-	rc = 0;
+-enomem:
+-	mpihelp_release_karatsuba_ctx(&karactx);
+-	if (assign_rp)
+-		mpi_assign_limb_space(res, rp, size);
+-	if (mp_marker)
+-		mpi_free_limb_space(mp_marker);
+-	if (bp_marker)
+-		mpi_free_limb_space(bp_marker);
+-	if (ep_marker)
+-		mpi_free_limb_space(ep_marker);
+-	if (xp_marker)
+-		mpi_free_limb_space(xp_marker);
+-	if (tspace)
+-		mpi_free_limb_space(tspace);
+-	return rc;
+-}
+-EXPORT_SYMBOL_GPL(mpi_powm);
+--- /dev/null
++++ b/lib/crypto/mpi/mpi-pow_rust.rs
+@@ -0,0 +1,666 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! Strict pure-Rust migration of `lib/crypto/mpi/mpi-pow.c` (Linux 7.3.7).
++//!
++//! Canonical target: `kernel-rust/lib/crypto/mpi/mpi-pow.c.rs`
++//! Integrated object: `mpi-pow_rust.o`
++
++use kernel::bindings;
++use kernel::ffi::{self, c_int, c_uint, c_ulong};
++use kernel::prelude::*;
++
++include!("longlong_rust.rs");
++
++type MpiLimb = c_ulong;
++type MpiSize = c_int;
++type MpiPtr = *mut MpiLimb;
++type MpiLimbSigned = ffi::c_long;
++
++const KARATSUBA_THRESHOLD: MpiSize = 16;
++const BITS_PER_MPI_LIMB: MpiSize = (core::mem::size_of::<MpiLimb>() as MpiSize) * 8;
++const ENOMEM: c_int = -(bindings::ENOMEM as c_int);
++const EINVAL: c_int = -(bindings::EINVAL as c_int);
++
++/// ABI-compatible transcription of the Karatsuba multiplication context.
++#[repr(C)]
++#[allow(non_camel_case_types)]
++pub struct karatsuba_ctx {
++    /// Next recursively allocated context.
++    pub next: *mut karatsuba_ctx,
++    /// Temporary multiplication workspace.
++    pub tspace: MpiPtr,
++    /// Allocated workspace size in limbs.
++    pub tspace_size: MpiSize,
++    /// Temporary product workspace.
++    pub tp: MpiPtr,
++    /// Allocated product-workspace size in limbs.
++    pub tp_size: MpiSize,
++}
++
++unsafe extern "C" {
++    fn mpi_alloc_limb_space(nlimbs: c_uint) -> MpiPtr;
++    fn mpi_free_limb_space(a: MpiPtr);
++    fn mpi_assign_limb_space(a: bindings::MPI, ap: MpiPtr, nlimbs: c_uint);
++    fn mpi_resize(a: bindings::MPI, nlimbs: c_uint) -> c_int;
++    fn mpihelp_divrem(qp: MpiPtr, qextra_limbs: MpiSize, np: MpiPtr, nsize: MpiSize, dp: MpiPtr, dsize: MpiSize) -> MpiLimb;
++    fn mpihelp_lshift(wp: MpiPtr, up: MpiPtr, usize_: MpiSize, cnt: c_uint) -> MpiLimb;
++    fn mpihelp_rshift(wp: MpiPtr, up: MpiPtr, usize_: MpiSize, cnt: c_uint) -> MpiLimb;
++    fn mpihelp_sub_n(res_ptr: MpiPtr, s1_ptr: MpiPtr, s2_ptr: MpiPtr, size: MpiSize) -> MpiLimb;
++    fn mpih_sqr_n_basecase(prodp: MpiPtr, up: MpiPtr, size: MpiSize);
++    fn mpih_sqr_n(prodp: MpiPtr, up: MpiPtr, size: MpiSize, tspace: MpiPtr);
++    fn mpihelp_mul(prodp: MpiPtr, up: MpiPtr, usize_: MpiSize, vp: MpiPtr, vsize: MpiSize, result: *mut MpiLimb) -> c_int;
++    fn mpihelp_mul_karatsuba_case(prodp: MpiPtr, up: MpiPtr, usize_: MpiSize, vp: MpiPtr, vsize: MpiSize, ctx: *mut karatsuba_ctx) -> c_int;
++    fn mpihelp_release_karatsuba_ctx(ctx: *mut karatsuba_ctx);
++}
++
++#[inline(always)]
++unsafe fn ptr_add(ptr: MpiPtr, count: MpiSize) -> MpiPtr {
++    unsafe { ptr.offset(count as isize) }
++}
++
++/// Forward limb copy, preserving the overlap behavior of upstream `MPN_COPY`.
++#[inline(always)]
++unsafe fn mpn_copy(dst: MpiPtr, src: MpiPtr, n: MpiSize) {
++    let mut i: MpiSize = 0;
++    while i < n {
++        unsafe { *dst.offset(i as isize) = *src.offset(i as isize) };
++        i = i.wrapping_add(1);
++    }
++}
++
++/// Rust transcription of upstream `MPN_NORMALIZE`; returns the adjusted count.
++#[inline(always)]
++unsafe fn mpn_normalize(d: MpiPtr, mut n: MpiSize) -> MpiSize {
++    while n > 0 {
++        if unsafe { *d.offset(n.wrapping_sub(1) as isize) } != 0 {
++            break;
++        }
++        n = n.wrapping_sub(1);
++    }
++    n
++}
++
++/// Rust transcription of the static-inline `mpihelp_sub_1` from `mpi-inline.h`.
++unsafe fn mpihelp_sub_1(
++    mut res_ptr: MpiPtr,
++    mut s1_ptr: MpiPtr,
++    mut s1_size: MpiSize,
++    mut s2_limb: MpiLimb,
++) -> MpiLimb {
++    let mut x = unsafe { *s1_ptr };
++    s1_ptr = unsafe { s1_ptr.add(1) };
++    s2_limb = x.wrapping_sub(s2_limb);
++    unsafe { *res_ptr = s2_limb };
++    res_ptr = unsafe { res_ptr.add(1) };
++    if s2_limb > x {
++        loop {
++            s1_size = s1_size.wrapping_sub(1);
++            if s1_size == 0 {
++                break;
++            }
++            x = unsafe { *s1_ptr };
++            s1_ptr = unsafe { s1_ptr.add(1) };
++            unsafe { *res_ptr = x.wrapping_sub(1) };
++            res_ptr = unsafe { res_ptr.add(1) };
++            if x != 0 {
++                if res_ptr != s1_ptr {
++                    let mut i: MpiSize = 0;
++                    while i < s1_size.wrapping_sub(1) {
++                        unsafe { *res_ptr.offset(i as isize) = *s1_ptr.offset(i as isize) };
++                        i = i.wrapping_add(1);
++                    }
++                }
++                return 0;
++            }
++        }
++        return 1;
++    }
++
++    if res_ptr != s1_ptr {
++        let mut i: MpiSize = 0;
++        while i < s1_size.wrapping_sub(1) {
++            unsafe { *res_ptr.offset(i as isize) = *s1_ptr.offset(i as isize) };
++            i = i.wrapping_add(1);
++        }
++    }
++    0
++}
++
++/// Rust transcription of the static-inline `mpihelp_sub` from `mpi-inline.h`.
++unsafe fn mpihelp_sub(
++    res_ptr: MpiPtr,
++    s1_ptr: MpiPtr,
++    s1_size: MpiSize,
++    s2_ptr: MpiPtr,
++    s2_size: MpiSize,
++) -> MpiLimb {
++    let mut cy = 0;
++    if s2_size != 0 {
++        cy = unsafe { mpihelp_sub_n(res_ptr, s1_ptr, s2_ptr, s2_size) };
++    }
++    if s1_size.wrapping_sub(s2_size) != 0 {
++        cy = unsafe {
++            mpihelp_sub_1(
++                ptr_add(res_ptr, s2_size),
++                ptr_add(s1_ptr, s2_size),
++                s1_size.wrapping_sub(s2_size),
++                cy,
++            )
++        };
++    }
++    cy
++}
++
++#[inline]
++fn cond_resched() {
++    #[cfg(CONFIG_DEBUG_ATOMIC_SLEEP)]
++    unsafe {
++        bindings::__might_resched(c"lib/crypto/mpi/mpi-pow.c".as_ptr().cast(), 242, 0);
++    }
++
++    #[cfg(any(not(CONFIG_PREEMPTION), CONFIG_PREEMPT_DYNAMIC))]
++    unsafe {
++        bindings::__cond_resched();
++    }
++}
++
++/// Compute `res = base ^ exp mod modulus` exactly as upstream `mpi_powm`.
++///
++/// # Safety
++/// All MPI objects must satisfy the upstream MPI representation, ownership,
++/// and aliasing contract. The result object is mutated in place.
++#[export]
++pub unsafe extern "C" fn mpi_powm(
++    res: bindings::MPI,
++    base: bindings::MPI,
++    exp: bindings::MPI,
++    modulus: bindings::MPI,
++) -> c_int {
++    let mut mp_marker: MpiPtr = core::ptr::null_mut();
++    let mut bp_marker: MpiPtr = core::ptr::null_mut();
++    let mut ep_marker: MpiPtr = core::ptr::null_mut();
++    let mut xp_marker: MpiPtr = core::ptr::null_mut();
++    let mut tspace: MpiPtr = core::ptr::null_mut();
++    let mut karactx: karatsuba_ctx = unsafe { core::mem::zeroed() };
++
++    let esize: MpiSize = unsafe { (*exp).nlimbs };
++    let msize: MpiSize = unsafe { (*modulus).nlimbs };
++    let size: MpiSize = msize.wrapping_mul(2);
++    let msign: c_int = unsafe { (*modulus).sign };
++
++    let mut rp: MpiPtr = unsafe { (*res).d };
++    let mut ep: MpiPtr = unsafe { (*exp).d };
++    let mut assign_rp = false;
++    let mut tsize: MpiSize = 0;
++    let mut rc: c_int = ENOMEM;
++
++    if msize == 0 {
++        return EINVAL;
++    }
++
++    if esize == 0 {
++        unsafe {
++            (*res).nlimbs = if msize == 1 && *(*modulus).d == 1 { 0 } else { 1 };
++            if (*res).nlimbs != 0 {
++                if mpi_resize(res, 1) < 0 {
++                    rc = ENOMEM;
++                } else {
++                    rp = (*res).d;
++                    *rp = 1;
++                    (*res).sign = 0;
++                    rc = 0;
++                }
++            } else {
++                (*res).sign = 0;
++                rc = 0;
++            }
++        }
++    } else {
++        'main: {
++            let mut mp: MpiPtr;
++            let mut bp: MpiPtr;
++            let mut bsize: MpiSize;
++            let mut rsize: MpiSize;
++            let bsign: c_int;
++            let mut rsign: c_int;
++            let mod_shift_cnt: c_int;
++            let negative_result: bool;
++
++            mp = unsafe { mpi_alloc_limb_space(msize as c_uint) };
++            mp_marker = mp;
++            if mp.is_null() {
++                break 'main;
++            }
++
++            mod_shift_cnt = unsafe { count_leading_zeros(*ptr_add((*modulus).d, msize.wrapping_sub(1))) as c_int };
++            if mod_shift_cnt != 0 {
++                unsafe { mpihelp_lshift(mp, (*modulus).d, msize, mod_shift_cnt as c_uint) };
++            } else {
++                unsafe { mpn_copy(mp, (*modulus).d, msize) };
++            }
++
++            bsize = unsafe { (*base).nlimbs };
++            bsign = unsafe { (*base).sign };
++            if bsize > msize {
++                bp = unsafe { mpi_alloc_limb_space(bsize.wrapping_add(1) as c_uint) };
++                bp_marker = bp;
++                if bp.is_null() {
++                    break 'main;
++                }
++                unsafe {
++                    mpn_copy(bp, (*base).d, bsize);
++                    mpihelp_divrem(ptr_add(bp, msize), 0, bp, bsize, mp, msize);
++                }
++                bsize = msize;
++                bsize = unsafe { mpn_normalize(bp, bsize) };
++            } else {
++                bp = unsafe { (*base).d };
++            }
++
++            if bsize == 0 {
++                unsafe {
++                    (*res).nlimbs = 0;
++                    (*res).sign = 0;
++                }
++                rc = 0;
++                break 'main;
++            }
++
++            if unsafe { (*res).alloced } < size {
++                if rp == ep || rp == mp || rp == bp {
++                    rp = unsafe { mpi_alloc_limb_space(size as c_uint) };
++                    if rp.is_null() {
++                        break 'main;
++                    }
++                    assign_rp = true;
++                } else {
++                    if unsafe { mpi_resize(res, size as c_uint) } < 0 {
++                        break 'main;
++                    }
++                    rp = unsafe { (*res).d };
++                }
++            } else {
++                if rp == bp {
++                    if !bp_marker.is_null() {
++                        unsafe { bindings::BUG() };
++                    }
++                    bp = unsafe { mpi_alloc_limb_space(bsize as c_uint) };
++                    bp_marker = bp;
++                    if bp.is_null() {
++                        break 'main;
++                    }
++                    unsafe { mpn_copy(bp, rp, bsize) };
++                }
++                if rp == ep {
++                    ep = unsafe { mpi_alloc_limb_space(esize as c_uint) };
++                    ep_marker = ep;
++                    if ep.is_null() {
++                        break 'main;
++                    }
++                    unsafe { mpn_copy(ep, rp, esize) };
++                }
++                if rp == mp {
++                    if !mp_marker.is_null() {
++                        unsafe { bindings::BUG() };
++                    }
++                    mp = unsafe { mpi_alloc_limb_space(msize as c_uint) };
++                    mp_marker = mp;
++                    if mp.is_null() {
++                        break 'main;
++                    }
++                    unsafe { mpn_copy(mp, rp, msize) };
++                }
++            }
++
++            unsafe { mpn_copy(rp, bp, bsize) };
++            rsize = bsize;
++            rsign = bsign;
++
++            let mut i: MpiSize;
++            let mut xp: MpiPtr;
++            let mut c: c_int;
++            let mut e: MpiLimb;
++            let carry_limb: MpiLimb;
++
++            xp = unsafe { mpi_alloc_limb_space(2u32.wrapping_mul(msize.wrapping_add(1) as u32)) };
++            xp_marker = xp;
++            if xp.is_null() {
++                break 'main;
++            }
++
++            negative_result = unsafe { (*ep & 1) != 0 && (*base).sign != 0 };
++
++            i = esize.wrapping_sub(1);
++            e = unsafe { *ep.offset(i as isize) };
++            c = count_leading_zeros(e) as c_int;
++            e = e.wrapping_shl(c as u32).wrapping_shl(1);
++            c = BITS_PER_MPI_LIMB.wrapping_sub(1).wrapping_sub(c);
++
++            loop {
++                while c != 0 {
++                    let mut xsize: MpiSize;
++
++                    if rsize < KARATSUBA_THRESHOLD {
++                        unsafe { mpih_sqr_n_basecase(xp, rp, rsize) };
++                    } else {
++                        if tspace.is_null() {
++                            tsize = rsize.wrapping_mul(2);
++                            tspace = unsafe { mpi_alloc_limb_space(tsize as c_uint) };
++                            if tspace.is_null() {
++                                break 'main;
++                            }
++                        } else if tsize < rsize.wrapping_mul(2) {
++                            unsafe { mpi_free_limb_space(tspace) };
++                            tsize = rsize.wrapping_mul(2);
++                            tspace = unsafe { mpi_alloc_limb_space(tsize as c_uint) };
++                            if tspace.is_null() {
++                                break 'main;
++                            }
++                        }
++                        unsafe { mpih_sqr_n(xp, rp, rsize, tspace) };
++                    }
++
++                    xsize = rsize.wrapping_mul(2);
++                    if xsize > msize {
++                        unsafe { mpihelp_divrem(ptr_add(xp, msize), 0, xp, xsize, mp, msize) };
++                        xsize = msize;
++                    }
++
++                    core::mem::swap(&mut rp, &mut xp);
++                    rsize = xsize;
++
++                    if (e as MpiLimbSigned) < 0 {
++                        if bsize < KARATSUBA_THRESHOLD {
++                            let mut tmp: MpiLimb = 0;
++                            if unsafe { mpihelp_mul(xp, rp, rsize, bp, bsize, &mut tmp) } < 0 {
++                                break 'main;
++                            }
++                        } else {
++                            if unsafe {
++                                mpihelp_mul_karatsuba_case(xp, rp, rsize, bp, bsize, &mut karactx)
++                            } < 0
++                            {
++                                break 'main;
++                            }
++                        }
++
++                        xsize = rsize.wrapping_add(bsize);
++                        if xsize > msize {
++                            unsafe { mpihelp_divrem(ptr_add(xp, msize), 0, xp, xsize, mp, msize) };
++                            xsize = msize;
++                        }
++
++                        core::mem::swap(&mut rp, &mut xp);
++                        rsize = xsize;
++                    }
++                    e = e.wrapping_shl(1);
++                    c = c.wrapping_sub(1);
++                    cond_resched();
++                }
++
++                i = i.wrapping_sub(1);
++                if i < 0 {
++                    break;
++                }
++                e = unsafe { *ep.offset(i as isize) };
++                c = BITS_PER_MPI_LIMB;
++            }
++
++            if mod_shift_cnt != 0 {
++                carry_limb = unsafe { mpihelp_lshift((*res).d, rp, rsize, mod_shift_cnt as c_uint) };
++                rp = unsafe { (*res).d };
++                if carry_limb != 0 {
++                    unsafe { *rp.offset(rsize as isize) = carry_limb };
++                    rsize = rsize.wrapping_add(1);
++                }
++            } else {
++                unsafe { mpn_copy((*res).d, rp, rsize) };
++                rp = unsafe { (*res).d };
++            }
++
++            if rsize >= msize {
++                unsafe { mpihelp_divrem(ptr_add(rp, msize), 0, rp, rsize, mp, msize) };
++                rsize = msize;
++            }
++
++            if mod_shift_cnt != 0 {
++                unsafe { mpihelp_rshift(rp, rp, rsize, mod_shift_cnt as c_uint) };
++            }
++            rsize = unsafe { mpn_normalize(rp, rsize) };
++
++            if negative_result && rsize != 0 {
++                if mod_shift_cnt != 0 {
++                    unsafe { mpihelp_rshift(mp, mp, msize, mod_shift_cnt as c_uint) };
++                }
++                unsafe { mpihelp_sub(rp, mp, msize, rp, rsize) };
++                rsize = msize;
++                rsign = msign;
++                rsize = unsafe { mpn_normalize(rp, rsize) };
++            }
++            unsafe {
++                (*res).nlimbs = rsize;
++                (*res).sign = rsign;
++            }
++            rc = 0;
++        }
++    }
++
++    unsafe { mpihelp_release_karatsuba_ctx(&mut karactx) };
++    if assign_rp {
++        unsafe { mpi_assign_limb_space(res, rp, size as c_uint) };
++    }
++    if !mp_marker.is_null() {
++        unsafe { mpi_free_limb_space(mp_marker) };
++    }
++    if !bp_marker.is_null() {
++        unsafe { mpi_free_limb_space(bp_marker) };
++    }
++    if !ep_marker.is_null() {
++        unsafe { mpi_free_limb_space(ep_marker) };
++    }
++    if !xp_marker.is_null() {
++        unsafe { mpi_free_limb_space(xp_marker) };
++    }
++    if !tspace.is_null() {
++        unsafe { mpi_free_limb_space(tspace) };
++    }
++    rc
++}
++kernel::export_c_symbol_gpl!(mpi_powm);
++
++#[kunit_tests(mpi_powm_rust)]
++mod tests {
++    use super::*;
++
++    struct TestMpi(bindings::MPI);
++
++    impl TestMpi {
++        unsafe fn new(limbs: &[MpiLimb], sign: c_int) -> Self {
++            let capacity = if limbs.is_empty() { 1 } else { limbs.len() } as c_uint;
++            unsafe { Self::with_capacity(limbs, sign, capacity) }
++        }
++
++        unsafe fn with_capacity(limbs: &[MpiLimb], sign: c_int, capacity: c_uint) -> Self {
++            let x = unsafe { bindings::mpi_alloc(capacity) };
++            assert!(!x.is_null());
++            unsafe {
++                if !limbs.is_empty() {
++                    core::ptr::copy_nonoverlapping(limbs.as_ptr(), (*x).d, limbs.len());
++                    (*x).nlimbs = limbs.len() as c_int;
++                } else {
++                    (*x).nlimbs = 0;
++                }
++                (*x).sign = sign;
++            }
++            Self(x)
++        }
++
++        unsafe fn limb(&self, index: usize) -> MpiLimb {
++            unsafe { *(*self.0).d.add(index) }
++        }
++
++        unsafe fn nlimbs(&self) -> c_int {
++            unsafe { (*self.0).nlimbs }
++        }
++
++        unsafe fn sign(&self) -> c_int {
++            unsafe { (*self.0).sign }
++        }
++
++        unsafe fn expect_limbs(&self, expected: &[MpiLimb]) {
++            assert_eq!(unsafe { self.nlimbs() } as usize, expected.len());
++            for (i, limb) in expected.iter().enumerate() {
++                assert_eq!(unsafe { self.limb(i) }, *limb, "limb {} mismatch", i);
++            }
++        }
++    }
++
++    impl Drop for TestMpi {
++        fn drop(&mut self) {
++            unsafe { bindings::mpi_free(self.0) };
++        }
++    }
++
++    #[test]
++    fn small_exponentiation_is_exact() {
++        let b = unsafe { TestMpi::new(&[3], 0) };
++        let e = unsafe { TestMpi::new(&[4], 0) };
++        let m = unsafe { TestMpi::new(&[5], 0) };
++        let r = unsafe { TestMpi::new(&[], 0) };
++        assert_eq!(unsafe { mpi_powm(r.0, b.0, e.0, m.0) }, 0);
++        unsafe { r.expect_limbs(&[1]) };
++        assert_eq!(unsafe { r.sign() }, 0);
++    }
++
++    #[test]
++    fn zero_exponent_and_modulus_one_match_upstream_edges() {
++        let b = unsafe { TestMpi::new(&[9], 0) };
++        let e = unsafe { TestMpi::new(&[], 0) };
++        let m = unsafe { TestMpi::new(&[7], 0) };
++        let one = unsafe { TestMpi::new(&[1], 0) };
++        let r = unsafe { TestMpi::new(&[], 0) };
++        assert_eq!(unsafe { mpi_powm(r.0, b.0, e.0, m.0) }, 0);
++        unsafe { r.expect_limbs(&[1]) };
++        assert_eq!(unsafe { mpi_powm(r.0, b.0, e.0, one.0) }, 0);
++        assert_eq!(unsafe { r.nlimbs() }, 0);
++        assert_eq!(unsafe { r.sign() }, 0);
++    }
++
++    #[test]
++    fn zero_modulus_is_einval() {
++        let b = unsafe { TestMpi::new(&[2], 0) };
++        let e = unsafe { TestMpi::new(&[3], 0) };
++        let m = unsafe { TestMpi::new(&[], 0) };
++        let r = unsafe { TestMpi::new(&[], 0) };
++        assert_eq!(unsafe { mpi_powm(r.0, b.0, e.0, m.0) }, EINVAL);
++    }
++
++    #[test]
++    fn negative_base_sign_depends_on_exponent_parity() {
++        let b = unsafe { TestMpi::new(&[2], 1) };
++        let odd = unsafe { TestMpi::new(&[3], 0) };
++        let even = unsafe { TestMpi::new(&[4], 0) };
++        let m = unsafe { TestMpi::new(&[5], 0) };
++        let r = unsafe { TestMpi::new(&[], 0) };
++        assert_eq!(unsafe { mpi_powm(r.0, b.0, odd.0, m.0) }, 0);
++        unsafe { r.expect_limbs(&[2]) };
++        assert_eq!(unsafe { r.sign() }, 0);
++        assert_eq!(unsafe { mpi_powm(r.0, b.0, even.0, m.0) }, 0);
++        unsafe { r.expect_limbs(&[1]) };
++        // Upstream initializes rsign from bsign and only overrides it in the
++        // odd-exponent negative-result fixup. Preserve that observable even
++        // though positive-magnitude even powers keep the negative input sign.
++        assert_eq!(unsafe { r.sign() }, 1);
++    }
++
++
++    #[test]
++    fn oversized_base_is_reduced_before_exponentiation() {
++        // 2^64 has one more limb than the one-limb modulus, so this exercises
++        // the upstream bsize > msize division/copy reduction branch.
++        let b = unsafe { TestMpi::new(&[0, 1], 0) };
++        let e = unsafe { TestMpi::new(&[2], 0) };
++        let m = unsafe { TestMpi::new(&[5], 0) };
++        let r = unsafe { TestMpi::new(&[], 0) };
++        assert_eq!(unsafe { mpi_powm(r.0, b.0, e.0, m.0) }, 0);
++        unsafe { r.expect_limbs(&[1]) };
++        assert_eq!(unsafe { r.sign() }, 0);
++    }
++
++    #[test]
++    fn output_may_alias_base_exponent_or_modulus() {
++        let b = unsafe { TestMpi::with_capacity(&[4], 0, 2) };
++        let e = unsafe { TestMpi::new(&[3], 0) };
++        let m = unsafe { TestMpi::new(&[7], 0) };
++
++        assert_eq!(unsafe { mpi_powm(b.0, b.0, e.0, m.0) }, 0);
++        unsafe { b.expect_limbs(&[1]) };
++
++        let b2 = unsafe { TestMpi::new(&[4], 0) };
++        let e2 = unsafe { TestMpi::with_capacity(&[3], 0, 2) };
++        assert_eq!(unsafe { mpi_powm(e2.0, b2.0, e2.0, m.0) }, 0);
++        unsafe { e2.expect_limbs(&[1]) };
++
++        let b3 = unsafe { TestMpi::new(&[4], 0) };
++        let e3 = unsafe { TestMpi::new(&[3], 0) };
++        let m3 = unsafe { TestMpi::with_capacity(&[7], 0, 2) };
++        assert_eq!(unsafe { mpi_powm(m3.0, b3.0, e3.0, m3.0) }, 0);
++        unsafe { m3.expect_limbs(&[1]) };
++    }
++
++    #[test]
++    fn karatsuba_sized_unnormalized_modulus_matches_reference() {
++        let modulus: [MpiLimb; 16] = [
++            0x1b69b4bacd05f15, 0, 0, 0, 0, 0, 0, 0,
++            0, 0, 0, 0, 0, 0, 0, 0x4000000000000000,
++        ];
++        let base: [MpiLimb; 16] = [
++            0x56789abcdef12345, 0x1234, 0, 0, 0, 0, 0, 0,
++            0, 0, 0, 0, 0, 0, 0, 0x10000000000,
++        ];
++        let expected: [MpiLimb; 16] = [
++            0x5332d68932b1d46f, 0xd4dc2a2996c10f4a,
++            0x426fef66ba7cf5f5, 0x1df5d70e57cfd6f5,
++            0x70cab80627b0dd25, 0xf3cd8dfc19a5b9ad,
++            0xd54d19fc2c7d3830, 0x0bfcc0cdc963656e,
++            0xf5a574cb93cc4dbc, 0xbc24e7d16200b658,
++            0xe4bdd90aa3a48a94, 0xf3942d559f0d6c12,
++            0xc1a160d8f3fa4563, 0xbaf4a9626830016b,
++            0xcb77015a97dfa466, 0x2c72fe85f119dc0d,
++        ];
++        let b = unsafe { TestMpi::new(&base, 0) };
++        let e = unsafe { TestMpi::new(&[65537], 0) };
++        let m = unsafe { TestMpi::new(&modulus, 0) };
++        let r = unsafe { TestMpi::new(&[], 0) };
++        assert_eq!(unsafe { mpi_powm(r.0, b.0, e.0, m.0) }, 0);
++        unsafe { r.expect_limbs(&expected) };
++        assert_eq!(unsafe { r.sign() }, 0);
++    }
++
++    #[test]
++    fn karatsuba_sized_normalized_modulus_matches_reference() {
++        let modulus: [MpiLimb; 16] = [
++            0xdb4da5f7ef412b1, 0, 0, 0, 0, 0, 0, 0,
++            0, 0, 0, 0, 0, 0, 0, 0x8000000000000000,
++        ];
++        let base: [MpiLimb; 16] = [
++            0x56789abcdef12345, 0x1234, 0, 0, 0, 0, 0, 0,
++            0, 0, 0, 0, 0, 0, 0, 0x10000000000,
++        ];
++        let expected: [MpiLimb; 16] = [
++            0x60c79d773c5431a9, 0xc923dda33c90f311,
++            0x40f191308021dc31, 0xf1b347178e70ef45,
++            0xa1552f9f252ee1b6, 0xec3108256aee499f,
++            0x1f45ebe601782949, 0xd0c4b38d5b0e6f08,
++            0x69f16776fadec6ba, 0x92d5ecc470bad32f,
++            0xa949d5e8a1392fd5, 0x31bea00558e282b8,
++            0x9808e762aa273fa5, 0x24127e49623c0773,
++            0x3cb6d1e1f3a516ea, 0x4dff9a906129a660,
++        ];
++        let b = unsafe { TestMpi::with_capacity(&base, 0, 32) };
++        let e = unsafe { TestMpi::new(&[65537], 0) };
++        let m = unsafe { TestMpi::new(&modulus, 0) };
++        assert_eq!(unsafe { mpi_powm(b.0, b.0, e.0, m.0) }, 0);
++        unsafe { b.expect_limbs(&expected) };
++        assert_eq!(unsafe { b.sign() }, 0);
++    }
++}

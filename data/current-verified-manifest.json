@@ -344,11 +344,25 @@
       "source_path": "lib/crypto/mpi/mpi-mul.c"
     },
     {
+      "artifact_path": "kernel-rust/lib/crypto/mpi/mpi-pow.c.rs",
+      "integrated_path": "lib/crypto/mpi/mpi-pow_rust.rs",
+      "kind": "c_source",
+      "sha256": "497177a8a9384b2b049f9a752c47a023a8cdcb1426bd38143f257f306f3e8659",
+      "source_path": "lib/crypto/mpi/mpi-pow.c"
+    },
+    {
       "artifact_path": "kernel-rust/lib/crypto/mpi/mpi-sub-ui.c.rs",
       "integrated_path": "lib/crypto/mpi/mpi-sub-ui_rust.rs",
       "kind": "c_source",
       "sha256": "714ca77317c503c0a0e85d9fedce28dba5d27ad2409659f8e29f3f6eccb4d032",
       "source_path": "lib/crypto/mpi/mpi-sub-ui.c"
+    },
+    {
+      "artifact_path": "kernel-rust/lib/crypto/mpi/mpicoder.c.rs",
+      "integrated_path": "lib/crypto/mpi/mpicoder_rust.rs",
+      "kind": "c_source",
+      "sha256": "eac5019fe0aa09ee84e5d78732bd6f7d950281536784030d895e8d0c1ebd5c53",
+      "source_path": "lib/crypto/mpi/mpicoder.c"
     },
     {
       "artifact_path": "kernel-rust/lib/crypto-mpi-mpih-cmp.c.rs",
@@ -1062,8 +1076,8 @@
       "sha256": "0ea9fe829ade26585520d45f084585391d6029ed5a88eff66044600995d756d5"
     },
     "lib/crypto/mpi/Makefile": {
-      "bytes": 586,
-      "sha256": "23dbbad98fb1d01fe2c1612444cb50b21186d74729a9ebd4ef56e017383fcbba"
+      "bytes": 596,
+      "sha256": "f0c6e571a7ebcff298f6f4b2c799708d219eb8510181f5ffce1ae44bc5bd5c2b"
     },
     "lib/crypto/mpi/longlong_rust.rs": {
       "bytes": 5068,
@@ -1306,7 +1320,9 @@
     "lib/crypto/mpi/mpi-div.c",
     "lib/crypto/mpi/mpi-mod.c",
     "lib/crypto/mpi/mpi-mul.c",
+    "lib/crypto/mpi/mpi-pow.c",
     "lib/crypto/mpi/mpi-sub-ui.c",
+    "lib/crypto/mpi/mpicoder.c",
     "lib/crypto/mpi/mpih-cmp.c",
     "lib/crypto/mpi/mpih-div.c",
     "lib/crypto/mpi/mpih-mul.c",
@@ -1423,7 +1439,7 @@
     "lib/bsearch.c and include/linux/bsearch.h intentionally share one implementation artifact because the header inline caller and exported implementation were migrated together.",
     "The five mpi-add/mpi-sub-ui/mpi-bit/mpi-mul/mpiutil artifacts use hierarchical canonical paths matching their inventory target paths; older MPI rows retain historical flat artifact paths pending deliberate normalization.",
     "Patch 0132 is binding/foundation infrastructure only: it repairs primitive bindgen/helper surfaces and must not be counted as a migrated C source file.",
-    "lib/crypto/mpi/longlong.h remains upstream C because mpi-pow.c still textually includes it; longlong_rust.rs is migration-support transcription used by the migrated Rust objects and is tracked as an integration control, not counted as a migrated header."
+    "lib/crypto/mpi/longlong.h, mpi-inline.h, mpi-internal.h, and the public MPI headers remain unmigrated upstream C headers; longlong_rust.rs is migration-support transcription used by the migrated Rust objects and is tracked as an integration control, not counted as a migrated header. After patch 0134 no upstream MPI C implementation file remains in the mpi.o composite."
   ],
   "patch_series": [
     "0001-crc8-rust.patch",
@@ -1529,7 +1545,8 @@
     "0130-once-kthread-lifetime-fix.patch",
     "0131-mpi-arithmetic-util-rust.patch",
     "0132-bindings-foundation-surface.patch",
-    "0133-mpi-division-multiply-rust.patch"
+    "0133-mpi-division-multiply-rust.patch",
+    "0134-mpi-pow-coder-rust.patch"
   ],
   "patch_touched_missing": [
     "lib/argv_split.c",

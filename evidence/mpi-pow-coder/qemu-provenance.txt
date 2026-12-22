@@ -1,0 +1,14 @@
+Final QEMU input provenance (Devin cloud, 2026-12-22 UTC)
+
+The cloud build artifact was copied directly from:
+/home/ubuntu/mpi-next-build/arch/x86/boot/bzImage
+to:
+/tmp/mpi-boot-final7.bzImage
+
+Immediately before boot, the input hash was verified as:
+e50fbb7517ff7f971c9fa95e6030a9ddcc42bed2903e66512d4aaa7c8a8b79f3
+
+Boot command shape:
+run_baseline_qemu.sh /tmp/mpi-boot-final7.bzImage /tmp/mpi-qemu-final7.log 95 1024 2
+
+Thus the booted kernel is exactly the unambiguous post-transfer build recorded in build-provenance.txt.
