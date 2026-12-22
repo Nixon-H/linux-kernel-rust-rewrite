@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reconstruct and audit the validated 137-row Linux 7.3.7 Rust baseline.
+"""Reconstruct and audit the current verified Linux 7.3.7 Rust baseline.
 
 The historical patch series is evidence-bearing but not a clean quilt series:
 eight patches have overlapping insertion anchors.  This tool makes that reality

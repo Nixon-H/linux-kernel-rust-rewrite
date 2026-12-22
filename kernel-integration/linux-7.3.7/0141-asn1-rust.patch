@@ -1,0 +1,2780 @@
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -300,8 +300,8 @@
+ 
+ obj-$(CONFIG_PERCPU_TEST) += percpu_test.o
+ 
+-obj-$(CONFIG_ASN1) += asn1_decoder.o
+-obj-$(CONFIG_ASN1_ENCODER) += asn1_encoder.o
++obj-$(CONFIG_ASN1) += asn1_decoder_rust.o
++obj-$(CONFIG_ASN1_ENCODER) += asn1_encoder_rust.o
+ 
+ obj-$(CONFIG_FONT_SUPPORT) += fonts/
+ 
+--- a/lib/crypto/Makefile
++++ b/lib/crypto/Makefile
+@@ -14,7 +14,7 @@
+ 
+ obj-$(CONFIG_KUNIT)				+= tests/
+ 
+-obj-$(CONFIG_CRYPTO_HASH_INFO)			+= hash_info.o
++obj-$(CONFIG_CRYPTO_HASH_INFO)			+= hash_info_rust.o
+ 
+ obj-$(CONFIG_CRYPTO_LIB_UTILS)			+= libcryptoutils.o
+ libcryptoutils-y				:= memneq_rust.o utils_rust.o
+--- a/lib/asn1_decoder.c
++++ /dev/null
+@@ -1,522 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/* Decoder for ASN.1 BER/DER/CER encoded bytestream
+- *
+- * Copyright (C) 2012 Red Hat, Inc. All Rights Reserved.
+- * Written by David Howells (dhowells@redhat.com)
+- */
+-
+-#include <linux/export.h>
+-#include <linux/kernel.h>
+-#include <linux/errno.h>
+-#include <linux/module.h>
+-#include <linux/asn1_decoder.h>
+-#include <linux/asn1_ber_bytecode.h>
+-
+-static const unsigned char asn1_op_lengths[ASN1_OP__NR] = {
+-	/*					OPC TAG JMP ACT */
+-	[ASN1_OP_MATCH]				= 1 + 1,
+-	[ASN1_OP_MATCH_OR_SKIP]			= 1 + 1,
+-	[ASN1_OP_MATCH_ACT]			= 1 + 1     + 1,
+-	[ASN1_OP_MATCH_ACT_OR_SKIP]		= 1 + 1     + 1,
+-	[ASN1_OP_MATCH_JUMP]			= 1 + 1 + 1,
+-	[ASN1_OP_MATCH_JUMP_OR_SKIP]		= 1 + 1 + 1,
+-	[ASN1_OP_MATCH_ANY]			= 1,
+-	[ASN1_OP_MATCH_ANY_OR_SKIP]		= 1,
+-	[ASN1_OP_MATCH_ANY_ACT]			= 1         + 1,
+-	[ASN1_OP_MATCH_ANY_ACT_OR_SKIP]		= 1         + 1,
+-	[ASN1_OP_COND_MATCH_OR_SKIP]		= 1 + 1,
+-	[ASN1_OP_COND_MATCH_ACT_OR_SKIP]	= 1 + 1     + 1,
+-	[ASN1_OP_COND_MATCH_JUMP_OR_SKIP]	= 1 + 1 + 1,
+-	[ASN1_OP_COND_MATCH_ANY]		= 1,
+-	[ASN1_OP_COND_MATCH_ANY_OR_SKIP]	= 1,
+-	[ASN1_OP_COND_MATCH_ANY_ACT]		= 1         + 1,
+-	[ASN1_OP_COND_MATCH_ANY_ACT_OR_SKIP]	= 1         + 1,
+-	[ASN1_OP_COND_FAIL]			= 1,
+-	[ASN1_OP_COMPLETE]			= 1,
+-	[ASN1_OP_ACT]				= 1         + 1,
+-	[ASN1_OP_MAYBE_ACT]			= 1         + 1,
+-	[ASN1_OP_RETURN]			= 1,
+-	[ASN1_OP_END_SEQ]			= 1,
+-	[ASN1_OP_END_SEQ_OF]			= 1     + 1,
+-	[ASN1_OP_END_SET]			= 1,
+-	[ASN1_OP_END_SET_OF]			= 1     + 1,
+-	[ASN1_OP_END_SEQ_ACT]			= 1         + 1,
+-	[ASN1_OP_END_SEQ_OF_ACT]		= 1     + 1 + 1,
+-	[ASN1_OP_END_SET_ACT]			= 1         + 1,
+-	[ASN1_OP_END_SET_OF_ACT]		= 1     + 1 + 1,
+-};
+-
+-/*
+- * Find the length of an indefinite length object
+- * @data: The data buffer
+- * @datalen: The end of the innermost containing element in the buffer
+- * @_dp: The data parse cursor (updated before returning)
+- * @_len: Where to return the size of the element.
+- * @_errmsg: Where to return a pointer to an error message on error
+- */
+-static int asn1_find_indefinite_length(const unsigned char *data, size_t datalen,
+-				       size_t *_dp, size_t *_len,
+-				       const char **_errmsg)
+-{
+-	unsigned char tag, tmp;
+-	size_t dp = *_dp, len, n;
+-	int indef_level = 1;
+-
+-next_tag:
+-	if (unlikely(datalen - dp < 2)) {
+-		if (datalen == dp)
+-			goto missing_eoc;
+-		goto data_overrun_error;
+-	}
+-
+-	/* Extract a tag from the data */
+-	tag = data[dp++];
+-	if (tag == ASN1_EOC) {
+-		/* It appears to be an EOC. */
+-		if (data[dp++] != 0)
+-			goto invalid_eoc;
+-		if (--indef_level <= 0) {
+-			*_len = dp - *_dp;
+-			*_dp = dp;
+-			return 0;
+-		}
+-		goto next_tag;
+-	}
+-
+-	if (unlikely((tag & 0x1f) == ASN1_LONG_TAG)) {
+-		do {
+-			if (unlikely(datalen - dp < 2))
+-				goto data_overrun_error;
+-			tmp = data[dp++];
+-		} while (tmp & 0x80);
+-	}
+-
+-	/* Extract the length */
+-	len = data[dp++];
+-	if (len <= 0x7f)
+-		goto check_length;
+-
+-	if (unlikely(len == ASN1_INDEFINITE_LENGTH)) {
+-		/* Indefinite length */
+-		if (unlikely((tag & ASN1_CONS_BIT) == ASN1_PRIM << 5))
+-			goto indefinite_len_primitive;
+-		indef_level++;
+-		goto next_tag;
+-	}
+-
+-	n = len - 0x80;
+-	if (unlikely(n > sizeof(len) - 1))
+-		goto length_too_long;
+-	if (unlikely(n > datalen - dp))
+-		goto data_overrun_error;
+-	len = 0;
+-	for (; n > 0; n--) {
+-		len <<= 8;
+-		len |= data[dp++];
+-	}
+-check_length:
+-	if (len > datalen - dp)
+-		goto data_overrun_error;
+-	dp += len;
+-	goto next_tag;
+-
+-length_too_long:
+-	*_errmsg = "Unsupported length";
+-	goto error;
+-indefinite_len_primitive:
+-	*_errmsg = "Indefinite len primitive not permitted";
+-	goto error;
+-invalid_eoc:
+-	*_errmsg = "Invalid length EOC";
+-	goto error;
+-data_overrun_error:
+-	*_errmsg = "Data overrun error";
+-	goto error;
+-missing_eoc:
+-	*_errmsg = "Missing EOC in indefinite len cons";
+-error:
+-	*_dp = dp;
+-	return -1;
+-}
+-
+-/**
+- * asn1_ber_decoder - Decoder BER/DER/CER ASN.1 according to pattern
+- * @decoder: The decoder definition (produced by asn1_compiler)
+- * @context: The caller's context (to be passed to the action functions)
+- * @data: The encoded data
+- * @datalen: The size of the encoded data
+- *
+- * Decode BER/DER/CER encoded ASN.1 data according to a bytecode pattern
+- * produced by asn1_compiler.  Action functions are called on marked tags to
+- * allow the caller to retrieve significant data.
+- *
+- * LIMITATIONS:
+- *
+- * To keep down the amount of stack used by this function, the following limits
+- * have been imposed:
+- *
+- *  (1) This won't handle datalen > 65535 without increasing the size of the
+- *	cons stack elements and length_too_long checking.
+- *
+- *  (2) The stack of constructed types is 10 deep.  If the depth of non-leaf
+- *	constructed types exceeds this, the decode will fail.
+- *
+- *  (3) The SET type (not the SET OF type) isn't really supported as tracking
+- *	what members of the set have been seen is a pain.
+- */
+-int asn1_ber_decoder(const struct asn1_decoder *decoder,
+-		     void *context,
+-		     const unsigned char *data,
+-		     size_t datalen)
+-{
+-	const unsigned char *machine = decoder->machine;
+-	const asn1_action_t *actions = decoder->actions;
+-	size_t machlen = decoder->machlen;
+-	enum asn1_opcode op;
+-	unsigned char tag = 0, csp = 0, jsp = 0, optag = 0, hdr = 0;
+-	const char *errmsg;
+-	size_t pc = 0, dp = 0, tdp = 0, len = 0;
+-	int ret;
+-
+-	unsigned char flags = 0;
+-#define FLAG_INDEFINITE_LENGTH	0x01
+-#define FLAG_MATCHED		0x02
+-#define FLAG_LAST_MATCHED	0x04 /* Last tag matched */
+-#define FLAG_CONS		0x20 /* Corresponds to CONS bit in the opcode tag
+-				      * - ie. whether or not we are going to parse
+-				      *   a compound type.
+-				      */
+-
+-#define NR_CONS_STACK 10
+-	unsigned short cons_dp_stack[NR_CONS_STACK];
+-	unsigned short cons_datalen_stack[NR_CONS_STACK];
+-	unsigned char cons_hdrlen_stack[NR_CONS_STACK];
+-#define NR_JUMP_STACK 10
+-	unsigned char jump_stack[NR_JUMP_STACK];
+-
+-	if (datalen > 65535)
+-		return -EMSGSIZE;
+-
+-next_op:
+-	pr_debug("next_op: pc=\e[32m%zu\e[m/%zu dp=\e[33m%zu\e[m/%zu C=%d J=%d\n",
+-		 pc, machlen, dp, datalen, csp, jsp);
+-	if (unlikely(pc >= machlen))
+-		goto machine_overrun_error;
+-	op = machine[pc];
+-	if (unlikely(pc + asn1_op_lengths[op] > machlen))
+-		goto machine_overrun_error;
+-
+-	/* If this command is meant to match a tag, then do that before
+-	 * evaluating the command.
+-	 */
+-	if (op <= ASN1_OP__MATCHES_TAG) {
+-		unsigned char tmp;
+-
+-		/* Skip conditional matches if possible */
+-		if ((op & ASN1_OP_MATCH__COND && flags & FLAG_MATCHED) ||
+-		    (op & ASN1_OP_MATCH__SKIP && dp == datalen)) {
+-			flags &= ~FLAG_LAST_MATCHED;
+-			pc += asn1_op_lengths[op];
+-			goto next_op;
+-		}
+-
+-		flags = 0;
+-		hdr = 2;
+-
+-		/* Extract a tag from the data */
+-		if (unlikely(datalen - dp < 2))
+-			goto data_overrun_error;
+-		tag = data[dp++];
+-		if (unlikely((tag & 0x1f) == ASN1_LONG_TAG))
+-			goto long_tag_not_supported;
+-
+-		if (op & ASN1_OP_MATCH__ANY) {
+-			pr_debug("- any %02x\n", tag);
+-		} else {
+-			/* Extract the tag from the machine
+-			 * - Either CONS or PRIM are permitted in the data if
+-			 *   CONS is not set in the op stream, otherwise CONS
+-			 *   is mandatory.
+-			 */
+-			optag = machine[pc + 1];
+-			flags |= optag & FLAG_CONS;
+-
+-			/* Determine whether the tag matched */
+-			tmp = optag ^ tag;
+-			tmp &= ~(optag & ASN1_CONS_BIT);
+-			pr_debug("- match? %02x %02x %02x\n", tag, optag, tmp);
+-			if (tmp != 0) {
+-				/* All odd-numbered tags are MATCH_OR_SKIP. */
+-				if (op & ASN1_OP_MATCH__SKIP) {
+-					pc += asn1_op_lengths[op];
+-					dp--;
+-					goto next_op;
+-				}
+-				goto tag_mismatch;
+-			}
+-		}
+-		flags |= FLAG_MATCHED;
+-
+-		len = data[dp++];
+-		if (len > 0x7f) {
+-			if (unlikely(len == ASN1_INDEFINITE_LENGTH)) {
+-				/* Indefinite length */
+-				if (unlikely(!(tag & ASN1_CONS_BIT)))
+-					goto indefinite_len_primitive;
+-				flags |= FLAG_INDEFINITE_LENGTH;
+-				if (unlikely(2 > datalen - dp))
+-					goto data_overrun_error;
+-			} else {
+-				int n = len - 0x80;
+-				if (unlikely(n > 2))
+-					goto length_too_long;
+-				if (unlikely(n > datalen - dp))
+-					goto data_overrun_error;
+-				hdr += n;
+-				for (len = 0; n > 0; n--) {
+-					len <<= 8;
+-					len |= data[dp++];
+-				}
+-				if (unlikely(len > datalen - dp))
+-					goto data_overrun_error;
+-			}
+-		} else {
+-			if (unlikely(len > datalen - dp))
+-				goto data_overrun_error;
+-		}
+-
+-		if (flags & FLAG_CONS) {
+-			/* For expected compound forms, we stack the positions
+-			 * of the start and end of the data.
+-			 */
+-			if (unlikely(csp >= NR_CONS_STACK))
+-				goto cons_stack_overflow;
+-			cons_dp_stack[csp] = dp;
+-			cons_hdrlen_stack[csp] = hdr;
+-			if (!(flags & FLAG_INDEFINITE_LENGTH)) {
+-				cons_datalen_stack[csp] = datalen;
+-				datalen = dp + len;
+-			} else {
+-				cons_datalen_stack[csp] = 0;
+-			}
+-			csp++;
+-		}
+-
+-		pr_debug("- TAG: %02x %zu%s\n",
+-			 tag, len, flags & FLAG_CONS ? " CONS" : "");
+-		tdp = dp;
+-	}
+-
+-	/* Decide how to handle the operation */
+-	switch (op) {
+-	case ASN1_OP_MATCH:
+-	case ASN1_OP_MATCH_OR_SKIP:
+-	case ASN1_OP_MATCH_ACT:
+-	case ASN1_OP_MATCH_ACT_OR_SKIP:
+-	case ASN1_OP_MATCH_ANY:
+-	case ASN1_OP_MATCH_ANY_OR_SKIP:
+-	case ASN1_OP_MATCH_ANY_ACT:
+-	case ASN1_OP_MATCH_ANY_ACT_OR_SKIP:
+-	case ASN1_OP_COND_MATCH_OR_SKIP:
+-	case ASN1_OP_COND_MATCH_ACT_OR_SKIP:
+-	case ASN1_OP_COND_MATCH_ANY:
+-	case ASN1_OP_COND_MATCH_ANY_OR_SKIP:
+-	case ASN1_OP_COND_MATCH_ANY_ACT:
+-	case ASN1_OP_COND_MATCH_ANY_ACT_OR_SKIP:
+-
+-		if (!(flags & FLAG_CONS)) {
+-			if (flags & FLAG_INDEFINITE_LENGTH) {
+-				size_t tmp = dp;
+-
+-				ret = asn1_find_indefinite_length(
+-					data, datalen, &tmp, &len, &errmsg);
+-				if (ret < 0)
+-					goto error;
+-			}
+-			pr_debug("- LEAF: %zu\n", len);
+-		}
+-
+-		if (op & ASN1_OP_MATCH__ACT) {
+-			unsigned char act;
+-
+-			if (op & ASN1_OP_MATCH__ANY)
+-				act = machine[pc + 1];
+-			else
+-				act = machine[pc + 2];
+-			ret = actions[act](context, hdr, tag, data + dp, len);
+-			if (ret < 0)
+-				return ret;
+-		}
+-
+-		if (!(flags & FLAG_CONS))
+-			dp += len;
+-		pc += asn1_op_lengths[op];
+-		goto next_op;
+-
+-	case ASN1_OP_MATCH_JUMP:
+-	case ASN1_OP_MATCH_JUMP_OR_SKIP:
+-	case ASN1_OP_COND_MATCH_JUMP_OR_SKIP:
+-		pr_debug("- MATCH_JUMP\n");
+-		if (unlikely(jsp == NR_JUMP_STACK))
+-			goto jump_stack_overflow;
+-		jump_stack[jsp++] = pc + asn1_op_lengths[op];
+-		pc = machine[pc + 2];
+-		goto next_op;
+-
+-	case ASN1_OP_COND_FAIL:
+-		if (unlikely(!(flags & FLAG_MATCHED)))
+-			goto tag_mismatch;
+-		pc += asn1_op_lengths[op];
+-		goto next_op;
+-
+-	case ASN1_OP_COMPLETE:
+-		if (unlikely(jsp != 0 || csp != 0)) {
+-			pr_err("ASN.1 decoder error: Stacks not empty at completion (%u, %u)\n",
+-			       jsp, csp);
+-			return -EBADMSG;
+-		}
+-		return 0;
+-
+-	case ASN1_OP_END_SET:
+-	case ASN1_OP_END_SET_ACT:
+-		if (unlikely(!(flags & FLAG_MATCHED)))
+-			goto tag_mismatch;
+-		fallthrough;
+-
+-	case ASN1_OP_END_SEQ:
+-	case ASN1_OP_END_SET_OF:
+-	case ASN1_OP_END_SEQ_OF:
+-	case ASN1_OP_END_SEQ_ACT:
+-	case ASN1_OP_END_SET_OF_ACT:
+-	case ASN1_OP_END_SEQ_OF_ACT:
+-		if (unlikely(csp <= 0))
+-			goto cons_stack_underflow;
+-		csp--;
+-		tdp = cons_dp_stack[csp];
+-		hdr = cons_hdrlen_stack[csp];
+-		len = datalen;
+-		datalen = cons_datalen_stack[csp];
+-		pr_debug("- end cons t=%zu dp=%zu l=%zu/%zu\n",
+-			 tdp, dp, len, datalen);
+-		if (datalen == 0) {
+-			/* Indefinite length - check for the EOC. */
+-			datalen = len;
+-			if (unlikely(datalen - dp < 2))
+-				goto data_overrun_error;
+-			if (data[dp++] != 0) {
+-				if (op & ASN1_OP_END__OF) {
+-					dp--;
+-					csp++;
+-					pc = machine[pc + 1];
+-					pr_debug("- continue\n");
+-					goto next_op;
+-				}
+-				goto missing_eoc;
+-			}
+-			if (data[dp++] != 0)
+-				goto invalid_eoc;
+-			len = dp - tdp - 2;
+-		} else {
+-			if (dp < len && (op & ASN1_OP_END__OF)) {
+-				datalen = len;
+-				csp++;
+-				pc = machine[pc + 1];
+-				pr_debug("- continue\n");
+-				goto next_op;
+-			}
+-			if (dp != len)
+-				goto cons_length_error;
+-			len -= tdp;
+-			pr_debug("- cons len l=%zu d=%zu\n", len, dp - tdp);
+-		}
+-
+-		if (op & ASN1_OP_END__ACT) {
+-			unsigned char act;
+-			if (op & ASN1_OP_END__OF)
+-				act = machine[pc + 2];
+-			else
+-				act = machine[pc + 1];
+-			ret = actions[act](context, hdr, 0, data + tdp, len);
+-			if (ret < 0)
+-				return ret;
+-		}
+-		pc += asn1_op_lengths[op];
+-		goto next_op;
+-
+-	case ASN1_OP_MAYBE_ACT:
+-		if (!(flags & FLAG_LAST_MATCHED)) {
+-			pc += asn1_op_lengths[op];
+-			goto next_op;
+-		}
+-		fallthrough;
+-
+-	case ASN1_OP_ACT:
+-		ret = actions[machine[pc + 1]](context, hdr, tag, data + tdp, len);
+-		if (ret < 0)
+-			return ret;
+-		pc += asn1_op_lengths[op];
+-		goto next_op;
+-
+-	case ASN1_OP_RETURN:
+-		if (unlikely(jsp <= 0))
+-			goto jump_stack_underflow;
+-		pc = jump_stack[--jsp];
+-		flags |= FLAG_MATCHED | FLAG_LAST_MATCHED;
+-		goto next_op;
+-
+-	default:
+-		break;
+-	}
+-
+-	/* Shouldn't reach here */
+-	pr_err("ASN.1 decoder error: Found reserved opcode (%u) pc=%zu\n",
+-	       op, pc);
+-	return -EBADMSG;
+-
+-data_overrun_error:
+-	errmsg = "Data overrun error";
+-	goto error;
+-machine_overrun_error:
+-	errmsg = "Machine overrun error";
+-	goto error;
+-jump_stack_underflow:
+-	errmsg = "Jump stack underflow";
+-	goto error;
+-jump_stack_overflow:
+-	errmsg = "Jump stack overflow";
+-	goto error;
+-cons_stack_underflow:
+-	errmsg = "Cons stack underflow";
+-	goto error;
+-cons_stack_overflow:
+-	errmsg = "Cons stack overflow";
+-	goto error;
+-cons_length_error:
+-	errmsg = "Cons length error";
+-	goto error;
+-missing_eoc:
+-	errmsg = "Missing EOC in indefinite len cons";
+-	goto error;
+-invalid_eoc:
+-	errmsg = "Invalid length EOC";
+-	goto error;
+-length_too_long:
+-	errmsg = "Unsupported length";
+-	goto error;
+-indefinite_len_primitive:
+-	errmsg = "Indefinite len primitive not permitted";
+-	goto error;
+-tag_mismatch:
+-	errmsg = "Unexpected tag";
+-	goto error;
+-long_tag_not_supported:
+-	errmsg = "Long tag not supported";
+-error:
+-	pr_debug("\nASN1: %s [m=%zu d=%zu ot=%02x t=%02x l=%zu]\n",
+-		 errmsg, pc, dp, optag, tag, len);
+-	return -EBADMSG;
+-}
+-EXPORT_SYMBOL_GPL(asn1_ber_decoder);
+-
+-MODULE_DESCRIPTION("Decoder for ASN.1 BER/DER/CER encoded bytestream");
+-MODULE_LICENSE("GPL");
+--- a/lib/asn1_encoder.c
++++ /dev/null
+@@ -1,453 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-/*
+- * Simple encoder primitives for ASN.1 BER/DER/CER
+- *
+- * Copyright (C) 2019 James.Bottomley@HansenPartnership.com
+- */
+-
+-#include <linux/asn1_encoder.h>
+-#include <linux/bug.h>
+-#include <linux/string.h>
+-#include <linux/module.h>
+-
+-/**
+- * asn1_encode_integer() - encode positive integer to ASN.1
+- * @data:	pointer to the pointer to the data
+- * @end_data:	end of data pointer, points one beyond last usable byte in @data
+- * @integer:	integer to be encoded
+- *
+- * This is a simplified encoder: it only currently does
+- * positive integers, but it should be simple enough to add the
+- * negative case if a use comes along.
+- */
+-unsigned char *
+-asn1_encode_integer(unsigned char *data, const unsigned char *end_data,
+-		    s64 integer)
+-{
+-	int data_len = end_data - data;
+-	unsigned char *d = &data[2];
+-	bool found = false;
+-	int i;
+-
+-	if (WARN(integer < 0,
+-		 "BUG: integer encode only supports positive integers"))
+-		return ERR_PTR(-EINVAL);
+-
+-	if (IS_ERR(data))
+-		return data;
+-
+-	/* need at least 3 bytes for tag, length and integer encoding */
+-	if (data_len < 3)
+-		return ERR_PTR(-EINVAL);
+-
+-	/* remaining length where at d (the start of the integer encoding) */
+-	data_len -= 2;
+-
+-	data[0] = _tag(UNIV, PRIM, INT);
+-	if (integer == 0) {
+-		*d++ = 0;
+-		goto out;
+-	}
+-
+-	for (i = sizeof(integer); i > 0 ; i--) {
+-		int byte = integer >> (8 * (i - 1));
+-
+-		if (!found && byte == 0)
+-			continue;
+-
+-		/*
+-		 * for a positive number the first byte must have bit
+-		 * 7 clear in two's complement (otherwise it's a
+-		 * negative number) so prepend a leading zero if
+-		 * that's not the case
+-		 */
+-		if (!found && (byte & 0x80)) {
+-			/*
+-			 * no check needed here, we already know we
+-			 * have len >= 1
+-			 */
+-			*d++ = 0;
+-			data_len--;
+-		}
+-
+-		found = true;
+-		if (data_len == 0)
+-			return ERR_PTR(-EINVAL);
+-
+-		*d++ = byte;
+-		data_len--;
+-	}
+-
+- out:
+-	data[1] = d - data - 2;
+-
+-	return d;
+-}
+-EXPORT_SYMBOL_GPL(asn1_encode_integer);
+-
+-/* calculate the base 128 digit values setting the top bit of the first octet */
+-static int asn1_encode_oid_digit(unsigned char **_data, int *data_len, u32 oid)
+-{
+-	unsigned char *data = *_data;
+-	int start = 7 + 7 + 7 + 7;
+-	int ret = 0;
+-
+-	if (*data_len < 1)
+-		return -EINVAL;
+-
+-	/* quick case */
+-	if (oid == 0) {
+-		*data++ = 0x80;
+-		(*data_len)--;
+-		goto out;
+-	}
+-
+-	while (oid >> start == 0)
+-		start -= 7;
+-
+-	while (start > 0 && *data_len > 0) {
+-		u8 byte;
+-
+-		byte = oid >> start;
+-		oid = oid - (byte << start);
+-		start -= 7;
+-		byte |= 0x80;
+-		*data++ = byte;
+-		(*data_len)--;
+-	}
+-
+-	if (*data_len > 0) {
+-		*data++ = oid;
+-		(*data_len)--;
+-	} else {
+-		ret = -EINVAL;
+-	}
+-
+- out:
+-	*_data = data;
+-	return ret;
+-}
+-
+-/**
+- * asn1_encode_oid() - encode an oid to ASN.1
+- * @data:	position to begin encoding at
+- * @end_data:	end of data pointer, points one beyond last usable byte in @data
+- * @oid:	array of oids
+- * @oid_len:	length of oid array
+- *
+- * this encodes an OID up to ASN.1 when presented as an array of OID values
+- */
+-unsigned char *
+-asn1_encode_oid(unsigned char *data, const unsigned char *end_data,
+-		u32 oid[], int oid_len)
+-{
+-	int data_len = end_data - data;
+-	unsigned char *d = data + 2;
+-	int i, ret;
+-
+-	if (WARN(oid_len < 2, "OID must have at least two elements"))
+-		return ERR_PTR(-EINVAL);
+-
+-	if (WARN(oid_len > 32, "OID is too large"))
+-		return ERR_PTR(-EINVAL);
+-
+-	if (IS_ERR(data))
+-		return data;
+-
+-
+-	/* need at least 3 bytes for tag, length and OID encoding */
+-	if (data_len < 3)
+-		return ERR_PTR(-EINVAL);
+-
+-	data[0] = _tag(UNIV, PRIM, OID);
+-	*d++ = oid[0] * 40 + oid[1];
+-
+-	data_len -= 3;
+-
+-	for (i = 2; i < oid_len; i++) {
+-		ret = asn1_encode_oid_digit(&d, &data_len, oid[i]);
+-		if (ret < 0)
+-			return ERR_PTR(ret);
+-	}
+-
+-	data[1] = d - data - 2;
+-
+-	return d;
+-}
+-EXPORT_SYMBOL_GPL(asn1_encode_oid);
+-
+-/**
+- * asn1_encode_length() - encode a length to follow an ASN.1 tag
+- * @data: pointer to encode at
+- * @data_len: pointer to remaining length (adjusted by routine)
+- * @len: length to encode
+- *
+- * This routine can encode lengths up to 65535 using the ASN.1 rules.
+- * It will accept a negative length and place a zero length tag
+- * instead (to keep the ASN.1 valid).  This convention allows other
+- * encoder primitives to accept negative lengths as singalling the
+- * sequence will be re-encoded when the length is known.
+- */
+-static int asn1_encode_length(unsigned char **data, int *data_len, int len)
+-{
+-	if (*data_len < 1)
+-		return -EINVAL;
+-
+-	if (len < 0) {
+-		*((*data)++) = 0;
+-		(*data_len)--;
+-		return 0;
+-	}
+-
+-	if (len <= 0x7f) {
+-		*((*data)++) = len;
+-		(*data_len)--;
+-		return 0;
+-	}
+-
+-	if (*data_len < 2)
+-		return -EINVAL;
+-
+-	if (len <= 0xff) {
+-		*((*data)++) = 0x81;
+-		*((*data)++) = len & 0xff;
+-		*data_len -= 2;
+-		return 0;
+-	}
+-
+-	if (*data_len < 3)
+-		return -EINVAL;
+-
+-	if (len <= 0xffff) {
+-		*((*data)++) = 0x82;
+-		*((*data)++) = (len >> 8) & 0xff;
+-		*((*data)++) = len & 0xff;
+-		*data_len -= 3;
+-		return 0;
+-	}
+-
+-	if (WARN(len > 0xffffff, "ASN.1 length can't be > 0xffffff"))
+-		return -EINVAL;
+-
+-	if (*data_len < 4)
+-		return -EINVAL;
+-	*((*data)++) = 0x83;
+-	*((*data)++) = (len >> 16) & 0xff;
+-	*((*data)++) = (len >> 8) & 0xff;
+-	*((*data)++) = len & 0xff;
+-	*data_len -= 4;
+-
+-	return 0;
+-}
+-
+-/**
+- * asn1_encode_tag() - add a tag for optional or explicit value
+- * @data:	pointer to place tag at
+- * @end_data:	end of data pointer, points one beyond last usable byte in @data
+- * @tag:	tag to be placed
+- * @string:	the data to be tagged
+- * @len:	the length of the data to be tagged
+- *
+- * Note this currently only handles short form tags < 31.
+- *
+- * Standard usage is to pass in a @tag, @string and @length and the
+- * @string will be ASN.1 encoded with @tag and placed into @data.  If
+- * the encoding would put data past @end_data then an error is
+- * returned, otherwise a pointer to a position one beyond the encoding
+- * is returned.
+- *
+- * To encode in place pass a NULL @string and -1 for @len and the
+- * maximum allowable beginning and end of the data; all this will do
+- * is add the current maximum length and update the data pointer to
+- * the place where the tag contents should be placed is returned.  The
+- * data should be copied in by the calling routine which should then
+- * repeat the prior statement but now with the known length.  In order
+- * to avoid having to keep both before and after pointers, the repeat
+- * expects to be called with @data pointing to where the first encode
+- * returned it and still NULL for @string but the real length in @len.
+- */
+-unsigned char *
+-asn1_encode_tag(unsigned char *data, const unsigned char *end_data,
+-		u32 tag, const unsigned char *string, int len)
+-{
+-	int data_len = end_data - data;
+-	int ret;
+-
+-	if (WARN(tag > 30, "ASN.1 tag can't be > 30"))
+-		return ERR_PTR(-EINVAL);
+-
+-	if (!string && WARN(len > 127,
+-			    "BUG: recode tag is too big (>127)"))
+-		return ERR_PTR(-EINVAL);
+-
+-	if (IS_ERR(data))
+-		return data;
+-
+-	if (!string && len > 0) {
+-		/*
+-		 * we're recoding, so move back to the start of the
+-		 * tag and install a dummy length because the real
+-		 * data_len should be NULL
+-		 */
+-		data -= 2;
+-		data_len = 2;
+-	}
+-
+-	if (data_len < 2)
+-		return ERR_PTR(-EINVAL);
+-
+-	*(data++) = _tagn(CONT, CONS, tag);
+-	data_len--;
+-	ret = asn1_encode_length(&data, &data_len, len);
+-	if (ret < 0)
+-		return ERR_PTR(ret);
+-
+-	if (!string)
+-		return data;
+-
+-	if (data_len < len)
+-		return ERR_PTR(-EINVAL);
+-
+-	memcpy(data, string, len);
+-	data += len;
+-
+-	return data;
+-}
+-EXPORT_SYMBOL_GPL(asn1_encode_tag);
+-
+-/**
+- * asn1_encode_octet_string() - encode an ASN.1 OCTET STRING
+- * @data:	pointer to encode at
+- * @end_data:	end of data pointer, points one beyond last usable byte in @data
+- * @string:	string to be encoded
+- * @len:	length of string
+- *
+- * Note ASN.1 octet strings may contain zeros, so the length is obligatory.
+- */
+-unsigned char *
+-asn1_encode_octet_string(unsigned char *data,
+-			 const unsigned char *end_data,
+-			 const unsigned char *string, u32 len)
+-{
+-	int data_len = end_data - data;
+-	int ret;
+-
+-	if (IS_ERR(data))
+-		return data;
+-
+-	/* need minimum of 2 bytes for tag and length of zero length string */
+-	if (data_len < 2)
+-		return ERR_PTR(-EINVAL);
+-
+-	*(data++) = _tag(UNIV, PRIM, OTS);
+-	data_len--;
+-
+-	ret = asn1_encode_length(&data, &data_len, len);
+-	if (ret)
+-		return ERR_PTR(ret);
+-
+-	if (data_len < len)
+-		return ERR_PTR(-EINVAL);
+-
+-	memcpy(data, string, len);
+-	data += len;
+-
+-	return data;
+-}
+-EXPORT_SYMBOL_GPL(asn1_encode_octet_string);
+-
+-/**
+- * asn1_encode_sequence() - wrap a byte stream in an ASN.1 SEQUENCE
+- * @data:	pointer to encode at
+- * @end_data:	end of data pointer, points one beyond last usable byte in @data
+- * @seq:	data to be encoded as a sequence
+- * @len:	length of the data to be encoded as a sequence
+- *
+- * Fill in a sequence.  To encode in place, pass NULL for @seq and -1
+- * for @len; then call again once the length is known (still with NULL
+- * for @seq). In order to avoid having to keep both before and after
+- * pointers, the repeat expects to be called with @data pointing to
+- * where the first encode placed it.
+- */
+-unsigned char *
+-asn1_encode_sequence(unsigned char *data, const unsigned char *end_data,
+-		     const unsigned char *seq, int len)
+-{
+-	int data_len = end_data - data;
+-	int ret;
+-
+-	if (!seq && WARN(len > 127,
+-			 "BUG: recode sequence is too big (>127)"))
+-		return ERR_PTR(-EINVAL);
+-
+-	if (IS_ERR(data))
+-		return data;
+-
+-	if (!seq && len >= 0) {
+-		/*
+-		 * we're recoding, so move back to the start of the
+-		 * sequence and install a dummy length because the
+-		 * real length should be NULL
+-		 */
+-		data -= 2;
+-		data_len = 2;
+-	}
+-
+-	if (data_len < 2)
+-		return ERR_PTR(-EINVAL);
+-
+-	*(data++) = _tag(UNIV, CONS, SEQ);
+-	data_len--;
+-
+-	ret = asn1_encode_length(&data, &data_len, len);
+-	if (ret)
+-		return ERR_PTR(ret);
+-
+-	if (!seq)
+-		return data;
+-
+-	if (data_len < len)
+-		return ERR_PTR(-EINVAL);
+-
+-	memcpy(data, seq, len);
+-	data += len;
+-
+-	return data;
+-}
+-EXPORT_SYMBOL_GPL(asn1_encode_sequence);
+-
+-/**
+- * asn1_encode_boolean() - encode a boolean value to ASN.1
+- * @data:	pointer to encode at
+- * @end_data:	end of data pointer, points one beyond last usable byte in @data
+- * @val:	the boolean true/false value
+- */
+-unsigned char *
+-asn1_encode_boolean(unsigned char *data, const unsigned char *end_data,
+-		    bool val)
+-{
+-	int data_len = end_data - data;
+-
+-	if (IS_ERR(data))
+-		return data;
+-
+-	/* booleans are 3 bytes: tag, length == 1 and value == 0 or 1 */
+-	if (data_len < 3)
+-		return ERR_PTR(-EINVAL);
+-
+-	*(data++) = _tag(UNIV, PRIM, BOOL);
+-	data_len--;
+-
+-	asn1_encode_length(&data, &data_len, 1);
+-
+-	if (val)
+-		*(data++) = 1;
+-	else
+-		*(data++) = 0;
+-
+-	return data;
+-}
+-EXPORT_SYMBOL_GPL(asn1_encode_boolean);
+-
+-MODULE_DESCRIPTION("Simple encoder primitives for ASN.1 BER/DER/CER");
+-MODULE_LICENSE("GPL");
+--- /dev/null
++++ b/lib/asn1_decoder_rust.rs
+@@ -0,0 +1,904 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! Decoder for ASN.1 BER/DER/CER encoded bytestream
++//!
++//! Copyright (C) 2012 Red Hat, Inc. All Rights Reserved.
++//! Written by David Howells (dhowells@redhat.com)
++//!
++//! Rust migration of upstream Linux 7.3.7 `lib/asn1_decoder.c`.
++
++use kernel::bindings;
++use kernel::ffi::{c_char, c_int, c_uint, c_uchar, c_void};
++use kernel::prelude::*;
++use kernel::str::CStrExt;
++
++const ASN1_EOC: c_uchar = 0x00;
++const ASN1_LONG_TAG: c_uchar = 0x1f;
++const ASN1_INDEFINITE_LENGTH: c_uchar = 0x80;
++const ASN1_CONS_BIT: c_uchar = 0x20;
++const ASN1_PRIM: c_uchar = 0x00;
++
++const ASN1_OP_MATCH__SKIP: u8 = 0x01;
++const ASN1_OP_MATCH__ACT: u8 = 0x02;
++#[allow(dead_code)]
++const ASN1_OP_MATCH__JUMP: u8 = 0x04;
++const ASN1_OP_MATCH__ANY: u8 = 0x08;
++const ASN1_OP_MATCH__COND: u8 = 0x10;
++
++const ASN1_OP_MATCH: u8 = 0x00;
++const ASN1_OP_MATCH_OR_SKIP: u8 = 0x01;
++const ASN1_OP_MATCH_ACT: u8 = 0x02;
++const ASN1_OP_MATCH_ACT_OR_SKIP: u8 = 0x03;
++const ASN1_OP_MATCH_JUMP: u8 = 0x04;
++const ASN1_OP_MATCH_JUMP_OR_SKIP: u8 = 0x05;
++const ASN1_OP_MATCH_ANY: u8 = 0x08;
++const ASN1_OP_MATCH_ANY_OR_SKIP: u8 = 0x09;
++const ASN1_OP_MATCH_ANY_ACT: u8 = 0x0a;
++const ASN1_OP_MATCH_ANY_ACT_OR_SKIP: u8 = 0x0b;
++
++const ASN1_OP_COND_MATCH_OR_SKIP: u8 = 0x11;
++const ASN1_OP_COND_MATCH_ACT_OR_SKIP: u8 = 0x13;
++const ASN1_OP_COND_MATCH_JUMP_OR_SKIP: u8 = 0x15;
++const ASN1_OP_COND_MATCH_ANY: u8 = 0x18;
++const ASN1_OP_COND_MATCH_ANY_OR_SKIP: u8 = 0x19;
++const ASN1_OP_COND_MATCH_ANY_ACT: u8 = 0x1a;
++const ASN1_OP_COND_MATCH_ANY_ACT_OR_SKIP: u8 = 0x1b;
++
++const ASN1_OP__MATCHES_TAG: u8 = ASN1_OP_COND_MATCH_ANY_ACT_OR_SKIP;
++
++const ASN1_OP_COND_FAIL: u8 = 0x1c;
++const ASN1_OP_COMPLETE: u8 = 0x1d;
++const ASN1_OP_ACT: u8 = 0x1e;
++const ASN1_OP_MAYBE_ACT: u8 = 0x1f;
++
++const ASN1_OP_END_SEQ: u8 = 0x20;
++const ASN1_OP_END_SET: u8 = 0x21;
++const ASN1_OP_END_SEQ_OF: u8 = 0x22;
++const ASN1_OP_END_SET_OF: u8 = 0x23;
++const ASN1_OP_END_SEQ_ACT: u8 = 0x24;
++const ASN1_OP_END_SET_ACT: u8 = 0x25;
++const ASN1_OP_END_SEQ_OF_ACT: u8 = 0x26;
++const ASN1_OP_END_SET_OF_ACT: u8 = 0x27;
++
++const ASN1_OP_END__OF: u8 = 0x02;
++const ASN1_OP_END__ACT: u8 = 0x04;
++
++const ASN1_OP_RETURN: u8 = 0x28;
++const ASN1_OP__NR: usize = (ASN1_OP_RETURN as usize) + 1;
++
++const FLAG_INDEFINITE_LENGTH: c_uchar = 0x01;
++const FLAG_MATCHED: c_uchar = 0x02;
++const FLAG_LAST_MATCHED: c_uchar = 0x04; /* Last tag matched */
++const FLAG_CONS: c_uchar = 0x20; /* Corresponds to CONS bit in the opcode tag
++                                  * - ie. whether or not we are going to parse
++                                  *   a compound type.
++                                  */
++
++const NR_CONS_STACK: usize = 10;
++const NR_JUMP_STACK: usize = 10;
++
++const EMSGSIZE: c_int = -(bindings::EMSGSIZE as c_int);
++const EBADMSG: c_int = -(bindings::EBADMSG as c_int);
++
++// Required by the kernel Rust printing macros for built-in Rust crates.
++const __LOG_PREFIX: &[u8] = b"asn1\0";
++
++static ASN1_OP_LENGTHS: [c_uchar; ASN1_OP__NR] = {
++    let mut t = [0 as c_uchar; ASN1_OP__NR];
++    /*					OPC TAG JMP ACT */
++    t[ASN1_OP_MATCH as usize] = 1 + 1;
++    t[ASN1_OP_MATCH_OR_SKIP as usize] = 1 + 1;
++    t[ASN1_OP_MATCH_ACT as usize] = 1 + 1 + 1;
++    t[ASN1_OP_MATCH_ACT_OR_SKIP as usize] = 1 + 1 + 1;
++    t[ASN1_OP_MATCH_JUMP as usize] = 1 + 1 + 1;
++    t[ASN1_OP_MATCH_JUMP_OR_SKIP as usize] = 1 + 1 + 1;
++    t[ASN1_OP_MATCH_ANY as usize] = 1;
++    t[ASN1_OP_MATCH_ANY_OR_SKIP as usize] = 1;
++    t[ASN1_OP_MATCH_ANY_ACT as usize] = 1 + 1;
++    t[ASN1_OP_MATCH_ANY_ACT_OR_SKIP as usize] = 1 + 1;
++    t[ASN1_OP_COND_MATCH_OR_SKIP as usize] = 1 + 1;
++    t[ASN1_OP_COND_MATCH_ACT_OR_SKIP as usize] = 1 + 1 + 1;
++    t[ASN1_OP_COND_MATCH_JUMP_OR_SKIP as usize] = 1 + 1 + 1;
++    t[ASN1_OP_COND_MATCH_ANY as usize] = 1;
++    t[ASN1_OP_COND_MATCH_ANY_OR_SKIP as usize] = 1;
++    t[ASN1_OP_COND_MATCH_ANY_ACT as usize] = 1 + 1;
++    t[ASN1_OP_COND_MATCH_ANY_ACT_OR_SKIP as usize] = 1 + 1;
++    t[ASN1_OP_COND_FAIL as usize] = 1;
++    t[ASN1_OP_COMPLETE as usize] = 1;
++    t[ASN1_OP_ACT as usize] = 1 + 1;
++    t[ASN1_OP_MAYBE_ACT as usize] = 1 + 1;
++    t[ASN1_OP_RETURN as usize] = 1;
++    t[ASN1_OP_END_SEQ as usize] = 1;
++    t[ASN1_OP_END_SEQ_OF as usize] = 1 + 1;
++    t[ASN1_OP_END_SET as usize] = 1;
++    t[ASN1_OP_END_SET_OF as usize] = 1 + 1;
++    t[ASN1_OP_END_SEQ_ACT as usize] = 1 + 1;
++    t[ASN1_OP_END_SEQ_OF_ACT as usize] = 1 + 1 + 1;
++    t[ASN1_OP_END_SET_ACT as usize] = 1 + 1;
++    t[ASN1_OP_END_SET_OF_ACT as usize] = 1 + 1 + 1;
++    t
++};
++
++/*
++ * Find the length of an indefinite length object
++ * @data: The data buffer
++ * @datalen: The end of the innermost containing element in the buffer
++ * @_dp: The data parse cursor (updated before returning)
++ * @_len: Where to return the size of the element.
++ * @_errmsg: Where to return a pointer to an error message on error
++ */
++unsafe fn asn1_find_indefinite_length(
++    data: *const c_uchar,
++    datalen: usize,
++    dp_io: &mut usize,
++    len_out: &mut usize,
++    errmsg_out: &mut *const c_char,
++) -> c_int {
++    // SAFETY: this helper is a raw-pointer transcription of the upstream C
++    // helper; every operation inside the single unsafe block relies on the
++    // caller-upheld decoder input contract documented at the public entry point.
++    unsafe {
++    let mut dp: usize = *dp_io;
++    let mut len: usize;
++    let mut indef_level: c_int = 1;
++
++    let errmsg: *const c_char = 'next_tag: loop {
++        if datalen.wrapping_sub(dp) < 2 {
++            if datalen == dp {
++                break 'next_tag b"Missing EOC in indefinite len cons\0".as_ptr() as *const c_char;
++            }
++            break 'next_tag b"Data overrun error\0".as_ptr() as *const c_char;
++        }
++
++        /* Extract a tag from the data */
++        let tag: c_uchar = *data.add(dp);
++        dp += 1;
++        if tag == ASN1_EOC {
++            /* It appears to be an EOC. */
++            let eoc_len_byte = *data.add(dp);
++            dp += 1;
++            if eoc_len_byte != 0 {
++                break 'next_tag b"Invalid length EOC\0".as_ptr() as *const c_char;
++            }
++            indef_level -= 1;
++            if indef_level <= 0 {
++                *len_out = dp.wrapping_sub(*dp_io);
++                *dp_io = dp;
++                return 0;
++            }
++            continue 'next_tag;
++        }
++
++        if (tag & 0x1f) == ASN1_LONG_TAG {
++            loop {
++                if datalen.wrapping_sub(dp) < 2 {
++                    break 'next_tag b"Data overrun error\0".as_ptr() as *const c_char;
++                }
++                let tmp: c_uchar = *data.add(dp);
++                dp += 1;
++                if (tmp & 0x80) == 0 {
++                    break;
++                }
++            }
++        }
++
++        /* Extract the length */
++        len = *data.add(dp) as usize;
++        dp += 1;
++        if len <= 0x7f {
++            // check_length:
++            if len > datalen.wrapping_sub(dp) {
++                break 'next_tag b"Data overrun error\0".as_ptr() as *const c_char;
++            }
++            dp = dp.wrapping_add(len);
++            continue 'next_tag;
++        }
++
++        if (len as c_uchar) == ASN1_INDEFINITE_LENGTH {
++            /* Indefinite length */
++            if (tag & ASN1_CONS_BIT) == ((ASN1_PRIM << 5) as c_uchar) {
++                break 'next_tag b"Indefinite len primitive not permitted\0".as_ptr()
++                    as *const c_char;
++            }
++            indef_level += 1;
++            continue 'next_tag;
++        }
++
++        let mut n: usize = len - 0x80;
++        if n > core::mem::size_of::<usize>() - 1 {
++            break 'next_tag b"Unsupported length\0".as_ptr() as *const c_char;
++        }
++        if n > datalen.wrapping_sub(dp) {
++            break 'next_tag b"Data overrun error\0".as_ptr() as *const c_char;
++        }
++        len = 0;
++        while n > 0 {
++            len <<= 8;
++            len |= *data.add(dp) as usize;
++            dp += 1;
++            n -= 1;
++        }
++        // check_length:
++        if len > datalen.wrapping_sub(dp) {
++            break 'next_tag b"Data overrun error\0".as_ptr() as *const c_char;
++        }
++        dp = dp.wrapping_add(len);
++        continue 'next_tag;
++    };
++
++    // error:
++    *dp_io = dp;
++    *errmsg_out = errmsg;
++    -1
++    }
++}
++
++/// Decoder BER/DER/CER ASN.1 according to pattern
++///
++/// # Safety
++///
++/// `decoder` must point to a valid `struct asn1_decoder` with a valid `machine`
++/// table of `machlen` bytes and a valid `actions` table indexed by the bytecode.
++/// `data` must point to `datalen` readable bytes. `context` must be valid for the
++/// action callbacks expected by the bytecode.
++#[no_mangle]
++pub unsafe extern "C" fn asn1_ber_decoder(
++    decoder: *const bindings::asn1_decoder,
++    context: *mut c_void,
++    data: *const c_uchar,
++    mut datalen: usize,
++) -> c_int {
++    // SAFETY: this function is the raw-pointer C ABI boundary described in the
++    // function safety contract. The body is a control-flow transcription of
++    // upstream and performs pointer operations only under that contract.
++    unsafe {
++    let machine: *const c_uchar = (*decoder).machine as *const c_uchar;
++    let actions: *const bindings::asn1_action_t = (*decoder).actions;
++    let machlen: usize = (*decoder).machlen as usize;
++
++    let mut op: u8;
++    let mut tag: c_uchar = 0;
++    let mut csp: c_uchar = 0;
++    let mut jsp: c_uchar = 0;
++    let mut optag: c_uchar = 0;
++    let mut hdr: c_uchar = 0;
++    let mut pc: usize = 0;
++    let mut dp: usize = 0;
++    let mut tdp: usize = 0;
++    let mut len: usize = 0;
++
++    let mut flags: c_uchar = 0;
++
++    let mut cons_dp_stack: [u16; NR_CONS_STACK] = [0; NR_CONS_STACK];
++    let mut cons_datalen_stack: [u16; NR_CONS_STACK] = [0; NR_CONS_STACK];
++    let mut cons_hdrlen_stack: [c_uchar; NR_CONS_STACK] = [0; NR_CONS_STACK];
++    let mut jump_stack: [c_uchar; NR_JUMP_STACK] = [0; NR_JUMP_STACK];
++
++    if datalen > 65535 {
++        return EMSGSIZE;
++    }
++
++    let errmsg: *const c_char = 'main: {
++        'next_op: loop {
++            pr_debug!(
++                "next_op: pc=\x1b[32m{}\x1b[m/{} dp=\x1b[33m{}\x1b[m/{} C={} J={}\n",
++                pc,
++                machlen,
++                dp,
++                datalen,
++                csp as c_int,
++                jsp as c_int
++            );
++            if pc >= machlen {
++                break 'main b"Machine overrun error\0".as_ptr() as *const c_char;
++            }
++            op = *machine.add(pc);
++            if (op as usize) >= ASN1_OP__NR {
++                /* C would index the length table out of bounds for this malformed
++                 * bytecode byte. Rust cannot reproduce that UB; take the same
++                 * reserved-opcode failure the decoder uses for defined-table holes. */
++                pr_err!(
++                    "ASN.1 decoder error: Found reserved opcode ({}) pc={}\n",
++                    op as c_uint,
++                    pc
++                );
++                return EBADMSG;
++            }
++            let op_len = ASN1_OP_LENGTHS[op as usize] as usize;
++            if op_len > machlen - pc {
++                break 'main b"Machine overrun error\0".as_ptr() as *const c_char;
++            }
++
++            /* If this command is meant to match a tag, then do that before
++             * evaluating the command.
++             */
++            if op <= ASN1_OP__MATCHES_TAG {
++                let tmp: c_uchar;
++
++                /* Skip conditional matches if possible */
++                if ((op & ASN1_OP_MATCH__COND) != 0 && (flags & FLAG_MATCHED) != 0)
++                    || ((op & ASN1_OP_MATCH__SKIP) != 0 && dp == datalen)
++                {
++                    flags &= !FLAG_LAST_MATCHED;
++                    pc += ASN1_OP_LENGTHS[op as usize] as usize;
++                    continue 'next_op;
++                }
++
++                flags = 0;
++                hdr = 2;
++
++                /* Extract a tag from the data */
++                if datalen.wrapping_sub(dp) < 2 {
++                    break 'main b"Data overrun error\0".as_ptr() as *const c_char;
++                }
++                tag = *data.add(dp);
++                dp += 1;
++                if (tag & 0x1f) == ASN1_LONG_TAG {
++                    break 'main b"Long tag not supported\0".as_ptr() as *const c_char;
++                }
++
++                if (op & ASN1_OP_MATCH__ANY) != 0 {
++                    pr_debug!("- any {:02x}\n", tag as c_uint);
++                } else {
++                    /* Extract the tag from the machine
++                     * - Either CONS or PRIM are permitted in the data if
++                     *   CONS is not set in the op stream, otherwise CONS
++                     *   is mandatory.
++                     */
++                    optag = *machine.add(pc + 1);
++                    flags |= optag & FLAG_CONS;
++
++                    /* Determine whether the tag matched */
++                    tmp = (optag ^ tag) & !(optag & ASN1_CONS_BIT);
++                    pr_debug!(
++                        "- match? {:02x} {:02x} {:02x}\n",
++                        tag as c_uint,
++                        optag as c_uint,
++                        tmp as c_uint
++                    );
++                    if tmp != 0 {
++                        /* All odd-numbered tags are MATCH_OR_SKIP. */
++                        if (op & ASN1_OP_MATCH__SKIP) != 0 {
++                            pc += ASN1_OP_LENGTHS[op as usize] as usize;
++                            dp -= 1;
++                            continue 'next_op;
++                        }
++                        break 'main b"Unexpected tag\0".as_ptr() as *const c_char;
++                    }
++                }
++                flags |= FLAG_MATCHED;
++
++                len = *data.add(dp) as usize;
++                dp += 1;
++                if len > 0x7f {
++                    if (len as c_uchar) == ASN1_INDEFINITE_LENGTH {
++                        /* Indefinite length */
++                        if (tag & ASN1_CONS_BIT) == 0 {
++                            break 'main b"Indefinite len primitive not permitted\0".as_ptr()
++                                as *const c_char;
++                        }
++                        flags |= FLAG_INDEFINITE_LENGTH;
++                        if 2 > datalen.wrapping_sub(dp) {
++                            break 'main b"Data overrun error\0".as_ptr() as *const c_char;
++                        }
++                    } else {
++                        let mut n: c_int = (len as c_int) - 0x80;
++                        if n > 2 {
++                            break 'main b"Unsupported length\0".as_ptr() as *const c_char;
++                        }
++                        if (n as usize) > datalen.wrapping_sub(dp) {
++                            break 'main b"Data overrun error\0".as_ptr() as *const c_char;
++                        }
++                        hdr = hdr.wrapping_add(n as c_uchar);
++                        len = 0;
++                        while n > 0 {
++                            len <<= 8;
++                            len |= *data.add(dp) as usize;
++                            dp += 1;
++                            n -= 1;
++                        }
++                        if len > datalen.wrapping_sub(dp) {
++                            break 'main b"Data overrun error\0".as_ptr() as *const c_char;
++                        }
++                    }
++                } else {
++                    if len > datalen.wrapping_sub(dp) {
++                        break 'main b"Data overrun error\0".as_ptr() as *const c_char;
++                    }
++                }
++
++                if (flags & FLAG_CONS) != 0 {
++                    /* For expected compound forms, we stack the positions
++                     * of the start and end of the data.
++                     */
++                    if (csp as usize) >= NR_CONS_STACK {
++                        break 'main b"Cons stack overflow\0".as_ptr() as *const c_char;
++                    }
++                    cons_dp_stack[csp as usize] = dp as u16;
++                    cons_hdrlen_stack[csp as usize] = hdr;
++                    if (flags & FLAG_INDEFINITE_LENGTH) == 0 {
++                        cons_datalen_stack[csp as usize] = datalen as u16;
++                        datalen = dp.wrapping_add(len);
++                    } else {
++                        cons_datalen_stack[csp as usize] = 0;
++                    }
++                    csp = csp.wrapping_add(1);
++                }
++
++                pr_debug!(
++                    "- TAG: {:02x} {}{}\n",
++                    tag as c_uint,
++                    len,
++                    (if (flags & FLAG_CONS) != 0 { " CONS" } else { "" })
++                );
++                tdp = dp;
++            }
++
++            /* Decide how to handle the operation */
++            match op {
++                ASN1_OP_MATCH
++                | ASN1_OP_MATCH_OR_SKIP
++                | ASN1_OP_MATCH_ACT
++                | ASN1_OP_MATCH_ACT_OR_SKIP
++                | ASN1_OP_MATCH_ANY
++                | ASN1_OP_MATCH_ANY_OR_SKIP
++                | ASN1_OP_MATCH_ANY_ACT
++                | ASN1_OP_MATCH_ANY_ACT_OR_SKIP
++                | ASN1_OP_COND_MATCH_OR_SKIP
++                | ASN1_OP_COND_MATCH_ACT_OR_SKIP
++                | ASN1_OP_COND_MATCH_ANY
++                | ASN1_OP_COND_MATCH_ANY_OR_SKIP
++                | ASN1_OP_COND_MATCH_ANY_ACT
++                | ASN1_OP_COND_MATCH_ANY_ACT_OR_SKIP => {
++                    if (flags & FLAG_CONS) == 0 {
++                        if (flags & FLAG_INDEFINITE_LENGTH) != 0 {
++                            let mut tmp_dp: usize = dp;
++                            let mut e: *const c_char = core::ptr::null();
++                            let ret = asn1_find_indefinite_length(
++                                data,
++                                datalen,
++                                &mut tmp_dp,
++                                &mut len,
++                                &mut e,
++                            );
++                            if ret < 0 {
++                                break 'main e;
++                            }
++                        }
++                        pr_debug!("- LEAF: {}\n", len);
++                    }
++
++                    if (op & ASN1_OP_MATCH__ACT) != 0 {
++                        let act: c_uchar;
++                        if (op & ASN1_OP_MATCH__ANY) != 0 {
++                            act = *machine.add(pc + 1);
++                        } else {
++                            act = *machine.add(pc + 2);
++                        }
++                        let Some(act_fn) = core::ptr::read(actions.add(act as usize)) else {
++                            /* A NULL action entry would be a wild indirect call in C;
++                             * reject malformed decoder tables instead of reproducing UB. */
++                            return EBADMSG;
++                        };
++                        let ret = act_fn(
++                            context,
++                            hdr as usize,
++                            tag,
++                            data.add(dp) as *const c_void,
++                            len,
++                        );
++                        if ret < 0 {
++                            return ret;
++                        }
++                    }
++
++                    if (flags & FLAG_CONS) == 0 {
++                        dp = dp.wrapping_add(len);
++                    }
++                    pc += ASN1_OP_LENGTHS[op as usize] as usize;
++                    continue 'next_op;
++                }
++
++                ASN1_OP_MATCH_JUMP
++                | ASN1_OP_MATCH_JUMP_OR_SKIP
++                | ASN1_OP_COND_MATCH_JUMP_OR_SKIP => {
++                    pr_debug!("- MATCH_JUMP\n");
++                    if (jsp as usize) == NR_JUMP_STACK {
++                        break 'main b"Jump stack overflow\0".as_ptr() as *const c_char;
++                    }
++                    jump_stack[jsp as usize] = (pc + (ASN1_OP_LENGTHS[op as usize] as usize)) as c_uchar;
++                    jsp = jsp.wrapping_add(1);
++                    pc = *machine.add(pc + 2) as usize;
++                    continue 'next_op;
++                }
++
++                ASN1_OP_COND_FAIL => {
++                    if (flags & FLAG_MATCHED) == 0 {
++                        break 'main b"Unexpected tag\0".as_ptr() as *const c_char;
++                    }
++                    pc += ASN1_OP_LENGTHS[op as usize] as usize;
++                    continue 'next_op;
++                }
++
++                ASN1_OP_COMPLETE => {
++                    if jsp != 0 || csp != 0 {
++                        pr_err!(
++                            "ASN.1 decoder error: Stacks not empty at completion ({}, {})\n",
++                            jsp as c_uint,
++                            csp as c_uint
++                        );
++                        return EBADMSG;
++                    }
++                    return 0;
++                }
++
++                ASN1_OP_END_SET
++                | ASN1_OP_END_SET_ACT
++                | ASN1_OP_END_SEQ
++                | ASN1_OP_END_SET_OF
++                | ASN1_OP_END_SEQ_OF
++                | ASN1_OP_END_SEQ_ACT
++                | ASN1_OP_END_SET_OF_ACT
++                | ASN1_OP_END_SEQ_OF_ACT => {
++                    if op == ASN1_OP_END_SET || op == ASN1_OP_END_SET_ACT {
++                        if (flags & FLAG_MATCHED) == 0 {
++                            break 'main b"Unexpected tag\0".as_ptr() as *const c_char;
++                        }
++                    }
++
++                    if (csp as usize) <= 0 {
++                        break 'main b"Cons stack underflow\0".as_ptr() as *const c_char;
++                    }
++                    csp = csp.wrapping_sub(1);
++                    tdp = cons_dp_stack[csp as usize] as usize;
++                    hdr = cons_hdrlen_stack[csp as usize];
++                    len = datalen;
++                    datalen = cons_datalen_stack[csp as usize] as usize;
++                    pr_debug!(
++                        "- end cons t={} dp={} l={}/{}\n",
++                        tdp,
++                        dp,
++                        len,
++                        datalen
++                    );
++                    if datalen == 0 {
++                        /* Indefinite length - check for the EOC. */
++                        datalen = len;
++                        if datalen.wrapping_sub(dp) < 2 {
++                            break 'main b"Data overrun error\0".as_ptr() as *const c_char;
++                        }
++                        let first_eoc_byte = *data.add(dp);
++                        dp += 1;
++                        if first_eoc_byte != 0 {
++                            if (op & ASN1_OP_END__OF) != 0 {
++                                dp -= 1;
++                                csp = csp.wrapping_add(1);
++                                pc = *machine.add(pc + 1) as usize;
++                                pr_debug!("- continue\n");
++                                continue 'next_op;
++                            }
++                            break 'main b"Missing EOC in indefinite len cons\0".as_ptr()
++                                as *const c_char;
++                        }
++                        let second_eoc_byte = *data.add(dp);
++                        dp += 1;
++                        if second_eoc_byte != 0 {
++                            break 'main b"Invalid length EOC\0".as_ptr() as *const c_char;
++                        }
++                        len = dp.wrapping_sub(tdp).wrapping_sub(2);
++                    } else {
++                        if dp < len && (op & ASN1_OP_END__OF) != 0 {
++                            datalen = len;
++                            csp = csp.wrapping_add(1);
++                            pc = *machine.add(pc + 1) as usize;
++                            pr_debug!("- continue\n");
++                            continue 'next_op;
++                        }
++                        if dp != len {
++                            break 'main b"Cons length error\0".as_ptr() as *const c_char;
++                        }
++                        len = len.wrapping_sub(tdp);
++                        pr_debug!("- cons len l={} d={}\n", len, dp.wrapping_sub(tdp));
++                    }
++
++                    if (op & ASN1_OP_END__ACT) != 0 {
++                        let act: c_uchar;
++                        if (op & ASN1_OP_END__OF) != 0 {
++                            act = *machine.add(pc + 2);
++                        } else {
++                            act = *machine.add(pc + 1);
++                        }
++                        let Some(act_fn) = core::ptr::read(actions.add(act as usize)) else {
++                            /* A NULL action entry would be a wild indirect call in C;
++                             * reject malformed decoder tables instead of reproducing UB. */
++                            return EBADMSG;
++                        };
++                        let ret = act_fn(
++                            context,
++                            hdr as usize,
++                            0,
++                            data.add(tdp) as *const c_void,
++                            len,
++                        );
++                        if ret < 0 {
++                            return ret;
++                        }
++                    }
++                    pc += ASN1_OP_LENGTHS[op as usize] as usize;
++                    continue 'next_op;
++                }
++
++                ASN1_OP_MAYBE_ACT | ASN1_OP_ACT => {
++                    if op == ASN1_OP_MAYBE_ACT && (flags & FLAG_LAST_MATCHED) == 0 {
++                        pc += ASN1_OP_LENGTHS[op as usize] as usize;
++                        continue 'next_op;
++                    }
++                    let act: c_uchar = *machine.add(pc + 1);
++                    let Some(act_fn) = core::ptr::read(actions.add(act as usize)) else {
++                        /* A NULL action entry would be a wild indirect call in C;
++                         * reject malformed decoder tables instead of reproducing UB. */
++                        return EBADMSG;
++                    };
++                    let ret = act_fn(
++                        context,
++                        hdr as usize,
++                        tag,
++                        data.add(tdp) as *const c_void,
++                        len,
++                    );
++                    if ret < 0 {
++                        return ret;
++                    }
++                    pc += ASN1_OP_LENGTHS[op as usize] as usize;
++                    continue 'next_op;
++                }
++
++                ASN1_OP_RETURN => {
++                    if (jsp as usize) <= 0 {
++                        break 'main b"Jump stack underflow\0".as_ptr() as *const c_char;
++                    }
++                    jsp = jsp.wrapping_sub(1);
++                    pc = jump_stack[jsp as usize] as usize;
++                    flags |= FLAG_MATCHED | FLAG_LAST_MATCHED;
++                    continue 'next_op;
++                }
++
++                _ => {
++                    /* Shouldn't reach here */
++                    pr_err!(
++                        "ASN.1 decoder error: Found reserved opcode ({}) pc={}\n",
++                        op as c_uint,
++                        pc
++                    );
++                    return EBADMSG;
++                }
++            }
++        }
++    };
++
++    // error:
++    pr_debug!(
++        "\nASN1: {:} [m={} d={} ot={:02x} t={:02x} l={}]\n",
++        // SAFETY: errmsg points to a static NUL-terminated byte string.
++        CStr::from_char_ptr(errmsg),
++        pc,
++        dp,
++        optag as c_uint,
++        tag as c_uint,
++        len
++    );
++    EBADMSG
++    }
++}
++kernel::export_c_symbol_gpl!(asn1_ber_decoder);
++
++// Upstream module metadata:
++// MODULE_DESCRIPTION("Decoder for ASN.1 BER/DER/CER encoded bytestream");
++// MODULE_LICENSE("GPL");
++// This artifact is linked as the replacement library object; no separate Rust
++// module object or invented module initialization is introduced.
++
++#[kunit_tests(asn1_decoder_rust)]
++mod tests {
++    use super::*;
++
++    const EIO: c_int = -(bindings::EIO as c_int);
++
++    #[repr(C)]
++    struct ActionCtx {
++        calls: c_int,
++        ret: c_int,
++        hdrlen: usize,
++        tag: c_uchar,
++        vlen: usize,
++        bytes: [u8; 8],
++    }
++
++    unsafe extern "C" fn record_action(
++        context: *mut c_void,
++        hdrlen: usize,
++        tag: c_uchar,
++        value: *const c_void,
++        vlen: usize,
++    ) -> c_int {
++        unsafe {
++            let ctx = &mut *(context as *mut ActionCtx);
++            ctx.calls += 1;
++            ctx.hdrlen = hdrlen;
++            ctx.tag = tag;
++            ctx.vlen = vlen;
++            ctx.bytes = [0; 8];
++            if !value.is_null() && vlen != 0 {
++                let n = core::cmp::min(vlen, ctx.bytes.len());
++                core::ptr::copy_nonoverlapping(value as *const u8, ctx.bytes.as_mut_ptr(), n);
++            }
++            ctx.ret
++        }
++    }
++
++    static ACTIONS: [bindings::asn1_action_t; 1] = [Some(record_action)];
++
++    fn make_decoder<'a>(
++        machine: &'a [u8],
++        actions: &'a [bindings::asn1_action_t],
++    ) -> bindings::asn1_decoder {
++        bindings::asn1_decoder {
++            machine: machine.as_ptr(),
++            machlen: machine.len(),
++            actions: actions.as_ptr(),
++        }
++    }
++
++    fn ctx() -> ActionCtx {
++        ActionCtx {
++            calls: 0,
++            ret: 0,
++            hdrlen: 0,
++            tag: 0,
++            vlen: 0,
++            bytes: [0; 8],
++        }
++    }
++
++    #[test]
++    fn primitive_match_action_and_error_propagation() {
++        /* MATCH_ACT INTEGER action0; COMPLETE */
++        let machine = [ASN1_OP_MATCH_ACT, 0x02, 0, ASN1_OP_COMPLETE];
++        let data = [0x02, 0x03, 0xaa, 0xbb, 0xcc];
++        let decoder = make_decoder(&machine, &ACTIONS);
++        let mut ctx = ctx();
++
++        let ret = unsafe {
++            asn1_ber_decoder(
++                &decoder,
++                &mut ctx as *mut ActionCtx as *mut c_void,
++                data.as_ptr(),
++                data.len(),
++            )
++        };
++        assert_eq!(ret, 0);
++        assert_eq!(ctx.calls, 1);
++        assert_eq!(ctx.hdrlen, 2);
++        assert_eq!(ctx.tag, 0x02);
++        assert_eq!(ctx.vlen, 3);
++        assert_eq!(&ctx.bytes[..3], &[0xaa, 0xbb, 0xcc]);
++
++        ctx.ret = EIO;
++        let ret = unsafe {
++            asn1_ber_decoder(
++                &decoder,
++                &mut ctx as *mut ActionCtx as *mut c_void,
++                data.as_ptr(),
++                data.len(),
++            )
++        };
++        assert_eq!(ret, EIO);
++        assert_eq!(ctx.calls, 2);
++    }
++
++    #[test]
++    fn definite_sequence_end_action() {
++        /* MATCH SEQUENCE; MATCH INTEGER; END_SEQ_ACT action0; COMPLETE */
++        let machine = [
++            ASN1_OP_MATCH,
++            0x30,
++            ASN1_OP_MATCH,
++            0x02,
++            ASN1_OP_END_SEQ_ACT,
++            0,
++            ASN1_OP_COMPLETE,
++        ];
++        let data = [0x30, 0x03, 0x02, 0x01, 0x05];
++        let decoder = make_decoder(&machine, &ACTIONS);
++        let mut ctx = ctx();
++
++        let ret = unsafe {
++            asn1_ber_decoder(
++                &decoder,
++                &mut ctx as *mut ActionCtx as *mut c_void,
++                data.as_ptr(),
++                data.len(),
++            )
++        };
++        assert_eq!(ret, 0);
++        assert_eq!(ctx.calls, 1);
++        assert_eq!(ctx.hdrlen, 2);
++        assert_eq!(ctx.tag, 0);
++        assert_eq!(ctx.vlen, 3);
++        assert_eq!(&ctx.bytes[..3], &[0x02, 0x01, 0x05]);
++    }
++
++    #[test]
++    fn indefinite_sequence_eoc() {
++        /* MATCH SEQUENCE; MATCH INTEGER; END_SEQ; COMPLETE */
++        let machine = [
++            ASN1_OP_MATCH,
++            0x30,
++            ASN1_OP_MATCH,
++            0x02,
++            ASN1_OP_END_SEQ,
++            ASN1_OP_COMPLETE,
++        ];
++        let data = [0x30, 0x80, 0x02, 0x01, 0x05, 0x00, 0x00];
++        let decoder = make_decoder(&machine, &ACTIONS);
++        let mut ctx = ctx();
++
++        let ret = unsafe {
++            asn1_ber_decoder(
++                &decoder,
++                &mut ctx as *mut ActionCtx as *mut c_void,
++                data.as_ptr(),
++                data.len(),
++            )
++        };
++        assert_eq!(ret, 0);
++        assert_eq!(ctx.calls, 0);
++    }
++
++    #[test]
++    fn optional_skip_empty_and_mismatched_tag() {
++        /* MATCH_OR_SKIP INTEGER; COMPLETE */
++        let machine = [ASN1_OP_MATCH_OR_SKIP, 0x02, ASN1_OP_COMPLETE];
++        let wrong = [0x04, 0x00];
++        let decoder = make_decoder(&machine, &ACTIONS);
++        let mut ctx = ctx();
++
++        let ret = unsafe {
++            asn1_ber_decoder(
++                &decoder,
++                &mut ctx as *mut ActionCtx as *mut c_void,
++                core::ptr::null(),
++                0,
++            )
++        };
++        assert_eq!(ret, 0);
++
++        let ret = unsafe {
++            asn1_ber_decoder(
++                &decoder,
++                &mut ctx as *mut ActionCtx as *mut c_void,
++                wrong.as_ptr(),
++                wrong.len(),
++            )
++        };
++        assert_eq!(ret, 0);
++        assert_eq!(ctx.calls, 0);
++    }
++
++    #[test]
++    fn truncated_data_is_ebadmsg() {
++        let machine = [ASN1_OP_MATCH, 0x02, ASN1_OP_COMPLETE];
++        let data = [0x02];
++        let decoder = make_decoder(&machine, &ACTIONS);
++        let mut ctx = ctx();
++
++        let ret = unsafe {
++            asn1_ber_decoder(
++                &decoder,
++                &mut ctx as *mut ActionCtx as *mut c_void,
++                data.as_ptr(),
++                data.len(),
++            )
++        };
++        assert_eq!(ret, EBADMSG);
++    }
++}
+--- /dev/null
++++ b/lib/asn1_encoder_rust.rs
+@@ -0,0 +1,842 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Simple encoder primitives for ASN.1 BER/DER/CER
++ *
++ * Copyright (C) 2019 James.Bottomley@HansenPartnership.com
++ *
++ * Pure-Rust migration of upstream Linux 7.3.7 `lib/asn1_encoder.c`.
++ * The integration uses `rust_helper_warn_message()` because upstream calls
++ * formatted `WARN(condition, "literal")`; plain `WARN_ON` cannot preserve the
++ * warning-message side effect. The helper is warning-boundary infrastructure
++ * only and contains no ASN.1 encoding logic.
++ */
++
++//! Simple encoder primitives for ASN.1 BER/DER/CER.
++
++use kernel::bindings;
++use kernel::ffi::{c_char, c_int, c_long, c_uchar, c_void};
++use kernel::prelude::*;
++
++/* Negative errno ABI value. `bindings::EINVAL` is positive; negate exactly
++ * once here and thereafter use `EINVAL` without a second negation. */
++const EINVAL: c_int = -(bindings::EINVAL as c_int);
++
++#[inline(always)]
++unsafe fn err_ptr(err: c_int) -> *mut c_uchar {
++    // SAFETY: the helper transcribes the kernel `ERR_PTR` primitive.
++    unsafe { bindings::ERR_PTR(err as c_long) as *mut c_uchar }
++}
++
++#[inline(always)]
++unsafe fn is_err(ptr: *const c_uchar) -> bool {
++    // SAFETY: the helper only classifies the pointer value.
++    unsafe { bindings::IS_ERR(ptr as *const c_void) }
++}
++
++#[inline(always)]
++unsafe fn warn_message(cond: bool, msg: &'static [u8]) -> bool {
++    // SAFETY: every call site passes a static NUL-terminated byte string;
++    // the helper evaluates C WARN(cond, "%s", msg) and preserves its result.
++    unsafe { bindings::warn_message(cond, msg.as_ptr() as *const c_char) }
++}
++
++#[inline(always)]
++fn ptr_distance(end: *const c_uchar, start: *const c_uchar) -> usize {
++    (end as usize).wrapping_sub(start as usize)
++}
++
++#[inline(always)]
++fn data_len(end_data: *const c_uchar, data: *const c_uchar) -> c_int {
++    ptr_distance(end_data, data) as c_int
++}
++
++#[inline(always)]
++fn tag(class: u32, cp: u32, tag: u32) -> c_uchar {
++    ((class << 6) | (cp << 5) | tag) as c_uchar
++}
++
++#[inline(always)]
++fn tagn(class: u32, cp: u32, tagnum: u32) -> c_uchar {
++    ((class << 6) | (cp << 5) | tagnum) as c_uchar
++}
++
++/// asn1_encode_integer() - encode positive integer to ASN.1
++/// @data:	pointer to the pointer to the data
++/// @end_data:	end of data pointer, points one beyond last usable byte in @data
++/// @integer:	integer to be encoded
++///
++/// This is a simplified encoder: it only currently does
++/// positive integers, but it should be simple enough to add the
++/// negative case if a use comes along.
++///
++/// # Safety
++///
++/// `data` and `end_data` must describe the writable output buffer exactly as
++/// in the upstream C API, or `data` must be an upstream error pointer.
++#[no_mangle]
++pub unsafe extern "C" fn asn1_encode_integer(
++    data: *mut c_uchar,
++    end_data: *const c_uchar,
++    integer: i64,
++) -> *mut c_uchar {
++    if unsafe { warn_message(integer < 0, b"BUG: integer encode only supports positive integers\0") } {
++        return unsafe { err_ptr(EINVAL) };
++    }
++
++    if unsafe { is_err(data as *const c_uchar) } {
++        return data;
++    }
++
++    let mut data_len: c_int = data_len(end_data, data as *const c_uchar);
++    let mut d: *mut c_uchar = unsafe { data.add(2) };
++    let mut found: bool = false;
++    let mut i: c_int;
++
++    /* need at least 3 bytes for tag, length and integer encoding */
++    if data_len < 3 {
++        return unsafe { err_ptr(EINVAL) };
++    }
++
++    /* remaining length where at d (the start of the integer encoding) */
++    data_len -= 2;
++
++    unsafe {
++        *data.add(0) = tag(
++            bindings::asn1_class_ASN1_UNIV,
++            bindings::asn1_method_ASN1_PRIM,
++            bindings::asn1_tag_ASN1_INT,
++        );
++    }
++    if integer == 0 {
++        unsafe {
++            *d = 0;
++            d = d.add(1);
++        }
++    } else {
++        i = core::mem::size_of::<i64>() as c_int;
++        while i > 0 {
++            let byte: c_int = (integer >> (8 * (i - 1))) as c_int;
++
++            if !found && byte == 0 {
++                i -= 1;
++                continue;
++            }
++
++            /*
++             * for a positive number the first byte must have bit
++             * 7 clear in two's complement (otherwise it's a
++             * negative number) so prepend a leading zero if
++             * that's not the case
++             */
++            if !found && (byte & 0x80) != 0 {
++                /*
++                 * no check needed here, we already know we
++                 * have len >= 1
++                 */
++                unsafe {
++                    *d = 0;
++                    d = d.add(1);
++                }
++                data_len -= 1;
++            }
++
++            found = true;
++            if data_len == 0 {
++                return unsafe { err_ptr(EINVAL) };
++            }
++
++            unsafe {
++                *d = byte as c_uchar;
++                d = d.add(1);
++            }
++            data_len -= 1;
++
++            i -= 1;
++        }
++    }
++
++    unsafe {
++        *data.add(1) = ptr_distance(d, data as *const c_uchar).wrapping_sub(2) as c_uchar;
++    }
++
++    d
++}
++kernel::export_c_symbol_gpl!(asn1_encode_integer);
++
++/* calculate the base 128 digit values setting the top bit of the first octet */
++unsafe fn asn1_encode_oid_digit(
++    data_io: *mut *mut c_uchar,
++    data_len_io: *mut c_int,
++    mut oid: u32,
++) -> c_int {
++    let mut data: *mut c_uchar = unsafe { *data_io };
++    let mut start: c_int = 7 + 7 + 7 + 7;
++    let mut ret: c_int = 0;
++
++    if unsafe { *data_len_io } < 1 {
++        return EINVAL;
++    }
++
++    /* quick case */
++    if oid == 0 {
++        unsafe {
++            *data = 0x80;
++            data = data.add(1);
++            *data_len_io -= 1;
++            *data_io = data;
++        }
++        return ret;
++    }
++
++    while (oid >> start) == 0 {
++        start -= 7;
++    }
++
++    while start > 0 && unsafe { *data_len_io } > 0 {
++        let byte: u8 = (oid >> start) as u8;
++        oid = oid.wrapping_sub((byte as u32).wrapping_shl(start as u32));
++        start -= 7;
++        unsafe {
++            *data = byte | 0x80;
++            data = data.add(1);
++            *data_len_io -= 1;
++        }
++    }
++
++    if unsafe { *data_len_io } > 0 {
++        unsafe {
++            *data = oid as c_uchar;
++            data = data.add(1);
++            *data_len_io -= 1;
++        }
++    } else {
++        ret = EINVAL;
++    }
++
++    unsafe {
++        *data_io = data;
++    }
++    ret
++}
++
++/// asn1_encode_oid() - encode an oid to ASN.1
++/// @data:	position to begin encoding at
++/// @end_data:	end of data pointer, points one beyond last usable byte in @data
++/// @oid:	array of oids
++/// @oid_len:	length of oid array
++///
++/// this encodes an OID up to ASN.1 when presented as an array of OID values
++///
++/// # Safety
++///
++/// `oid` must point to `oid_len` readable `u32` elements and the output
++/// pointers must satisfy the upstream C contract.
++#[no_mangle]
++pub unsafe extern "C" fn asn1_encode_oid(
++    data: *mut c_uchar,
++    end_data: *const c_uchar,
++    oid: *const u32,
++    oid_len: c_int,
++) -> *mut c_uchar {
++    if unsafe { warn_message(oid_len < 2, b"OID must have at least two elements\0") } {
++        return unsafe { err_ptr(EINVAL) };
++    }
++
++    if unsafe { warn_message(oid_len > 32, b"OID is too large\0") } {
++        return unsafe { err_ptr(EINVAL) };
++    }
++
++    if unsafe { is_err(data as *const c_uchar) } {
++        return data;
++    }
++
++    let mut data_len: c_int = data_len(end_data, data as *const c_uchar);
++    let mut d: *mut c_uchar = unsafe { data.add(2) };
++    let mut i: c_int;
++
++    /* need at least 3 bytes for tag, length and OID encoding */
++    if data_len < 3 {
++        return unsafe { err_ptr(EINVAL) };
++    }
++
++    unsafe {
++        *data.add(0) = tag(
++            bindings::asn1_class_ASN1_UNIV,
++            bindings::asn1_method_ASN1_PRIM,
++            bindings::asn1_tag_ASN1_OID,
++        );
++        *d = ((*oid.add(0)).wrapping_mul(40).wrapping_add(*oid.add(1))) as c_uchar;
++        d = d.add(1);
++    }
++
++    data_len -= 3;
++
++    i = 2;
++    while i < oid_len {
++        let ret = unsafe { asn1_encode_oid_digit(&mut d, &mut data_len, *oid.add(i as usize)) };
++        if ret < 0 {
++            return unsafe { err_ptr(ret) };
++        }
++        i += 1;
++    }
++
++    unsafe {
++        *data.add(1) = ptr_distance(d, data as *const c_uchar).wrapping_sub(2) as c_uchar;
++    }
++
++    d
++}
++kernel::export_c_symbol_gpl!(asn1_encode_oid);
++
++/// asn1_encode_length() - encode a length to follow an ASN.1 tag
++/// @data: pointer to encode at
++/// @data_len: pointer to remaining length (adjusted by routine)
++/// @len: length to encode
++///
++/// This routine can encode lengths up to 65535 using the ASN.1 rules.
++/// It will accept a negative length and place a zero length tag
++/// instead (to keep the ASN.1 valid).  This convention allows other
++/// encoder primitives to accept negative lengths as singalling the
++/// sequence will be re-encoded when the length is known.
++unsafe fn asn1_encode_length(data_io: *mut *mut c_uchar, data_len_io: *mut c_int, len: c_int) -> c_int {
++    if unsafe { *data_len_io } < 1 {
++        return EINVAL;
++    }
++
++    if len < 0 {
++        unsafe {
++            **data_io = 0;
++            *data_io = (*data_io).add(1);
++            *data_len_io -= 1;
++        }
++        return 0;
++    }
++
++    if len <= 0x7f {
++        unsafe {
++            **data_io = len as c_uchar;
++            *data_io = (*data_io).add(1);
++            *data_len_io -= 1;
++        }
++        return 0;
++    }
++
++    if unsafe { *data_len_io } < 2 {
++        return EINVAL;
++    }
++
++    if len <= 0xff {
++        unsafe {
++            **data_io = 0x81;
++            *data_io = (*data_io).add(1);
++            **data_io = (len & 0xff) as c_uchar;
++            *data_io = (*data_io).add(1);
++            *data_len_io -= 2;
++        }
++        return 0;
++    }
++
++    if unsafe { *data_len_io } < 3 {
++        return EINVAL;
++    }
++
++    if len <= 0xffff {
++        unsafe {
++            **data_io = 0x82;
++            *data_io = (*data_io).add(1);
++            **data_io = ((len >> 8) & 0xff) as c_uchar;
++            *data_io = (*data_io).add(1);
++            **data_io = (len & 0xff) as c_uchar;
++            *data_io = (*data_io).add(1);
++            *data_len_io -= 3;
++        }
++        return 0;
++    }
++
++    if unsafe { warn_message(len > 0xffffff, b"ASN.1 length can't be > 0xffffff\0") } {
++        return EINVAL;
++    }
++
++    if unsafe { *data_len_io } < 4 {
++        return EINVAL;
++    }
++    unsafe {
++        **data_io = 0x83;
++        *data_io = (*data_io).add(1);
++        **data_io = ((len >> 16) & 0xff) as c_uchar;
++        *data_io = (*data_io).add(1);
++        **data_io = ((len >> 8) & 0xff) as c_uchar;
++        *data_io = (*data_io).add(1);
++        **data_io = (len & 0xff) as c_uchar;
++        *data_io = (*data_io).add(1);
++        *data_len_io -= 4;
++    }
++
++    0
++}
++
++/// asn1_encode_tag() - add a tag for optional or explicit value
++/// @data:	pointer to place tag at
++/// @end_data:	end of data pointer, points one beyond last usable byte in @data
++/// @tag:	tag to be placed
++/// @string:	the data to be tagged
++/// @len:	the length of the data to be tagged
++///
++/// Note this currently only handles short form tags < 31.
++/// # Safety
++///
++/// The recode contract is the upstream in-place contract documented in the C
++/// function comment; pointer and buffer ownership are unchanged from C.
++#[no_mangle]
++pub unsafe extern "C" fn asn1_encode_tag(
++    mut data: *mut c_uchar,
++    end_data: *const c_uchar,
++    tagnum: u32,
++    string: *const c_uchar,
++    len: c_int,
++) -> *mut c_uchar {
++    if unsafe { warn_message(tagnum > 30, b"ASN.1 tag can't be > 30\0") } {
++        return unsafe { err_ptr(EINVAL) };
++    }
++
++    if string.is_null() && unsafe { warn_message(len > 127, b"BUG: recode tag is too big (>127)\0") } {
++        return unsafe { err_ptr(EINVAL) };
++    }
++
++    if unsafe { is_err(data as *const c_uchar) } {
++        return data;
++    }
++
++    let mut data_len: c_int = data_len(end_data, data as *const c_uchar);
++    let ret: c_int;
++
++    if string.is_null() && len > 0 {
++        /*
++         * we're recoding, so move back to the start of the
++         * tag and install a dummy length because the real
++         * data_len should be NULL
++         */
++        data = unsafe { data.sub(2) };
++        data_len = 2;
++    }
++
++    if data_len < 2 {
++        return unsafe { err_ptr(EINVAL) };
++    }
++
++    unsafe {
++        *data = tagn(
++            bindings::asn1_class_ASN1_CONT,
++            bindings::asn1_method_ASN1_CONS,
++            tagnum,
++        );
++        data = data.add(1);
++    }
++    data_len -= 1;
++    ret = unsafe { asn1_encode_length(&mut data, &mut data_len, len) };
++    if ret < 0 {
++        return unsafe { err_ptr(ret) };
++    }
++
++    if string.is_null() {
++        return data;
++    }
++
++    if len < 0 {
++        /* A negative length with a non-NULL source is outside the documented
++         * upstream calling contract and would be a huge memcpy in C. Reject it
++         * rather than reproducing memory corruption. */
++        return unsafe { err_ptr(EINVAL) };
++    }
++
++    if data_len < len {
++        return unsafe { err_ptr(EINVAL) };
++    }
++
++    if len != 0 {
++        unsafe {
++            core::ptr::copy_nonoverlapping(string, data, len as usize);
++            data = data.add(len as usize);
++        }
++    }
++
++    data
++}
++kernel::export_c_symbol_gpl!(asn1_encode_tag);
++
++/// asn1_encode_octet_string() - encode an ASN.1 OCTET STRING
++/// @data:	pointer to encode at
++/// @end_data:	end of data pointer, points one beyond last usable byte in @data
++/// @string:	string to be encoded
++/// @len:	length of string
++///
++/// Note ASN.1 octet strings may contain zeros, so the length is obligatory.
++/// # Safety
++///
++/// `string` must be readable for `len` bytes and the output buffer must satisfy
++/// the upstream C contract.
++#[no_mangle]
++pub unsafe extern "C" fn asn1_encode_octet_string(
++    mut data: *mut c_uchar,
++    end_data: *const c_uchar,
++    string: *const c_uchar,
++    len: u32,
++) -> *mut c_uchar {
++    if unsafe { is_err(data as *const c_uchar) } {
++        return data;
++    }
++
++    let mut data_len: c_int = data_len(end_data, data as *const c_uchar);
++    let ret: c_int;
++
++    /* need minimum of 2 bytes for tag and length of zero length string */
++    if data_len < 2 {
++        return unsafe { err_ptr(EINVAL) };
++    }
++
++    unsafe {
++        *data = tag(
++            bindings::asn1_class_ASN1_UNIV,
++            bindings::asn1_method_ASN1_PRIM,
++            bindings::asn1_tag_ASN1_OTS,
++        );
++        data = data.add(1);
++    }
++    data_len -= 1;
++
++    /* C converts the u32 argument to the helper's int parameter. Preserve that
++     * conversion explicitly; the following u32 comparison still rejects lengths
++     * not representable in the output buffer exactly as upstream does. */
++    ret = unsafe { asn1_encode_length(&mut data, &mut data_len, len as c_int) };
++    if ret != 0 {
++        return unsafe { err_ptr(ret) };
++    }
++
++    if (data_len as u32) < len {
++        return unsafe { err_ptr(EINVAL) };
++    }
++
++    if len != 0 {
++        unsafe {
++            core::ptr::copy_nonoverlapping(string, data, len as usize);
++            data = data.add(len as usize);
++        }
++    }
++
++    data
++}
++kernel::export_c_symbol_gpl!(asn1_encode_octet_string);
++
++/// asn1_encode_sequence() - wrap a byte stream in an ASN.1 SEQUENCE
++/// @data:	pointer to encode at
++/// @end_data:	end of data pointer, points one beyond last usable byte in @data
++/// @seq:	data to be encoded as a sequence
++/// @len:	length of the data to be encoded as a sequence
++///
++/// Fill in a sequence.  To encode in place, pass NULL for @seq and -1
++/// for @len; then call again once the length is known (still with NULL
++/// for @seq). In order to avoid having to keep both before and after
++/// pointers, the repeat expects to be called with @data pointing to
++/// where the first encode placed it.
++/// # Safety
++///
++/// The recode contract is the upstream in-place contract documented in the C
++/// function comment; pointer and buffer ownership are unchanged from C.
++#[no_mangle]
++pub unsafe extern "C" fn asn1_encode_sequence(
++    mut data: *mut c_uchar,
++    end_data: *const c_uchar,
++    seq: *const c_uchar,
++    len: c_int,
++) -> *mut c_uchar {
++    if seq.is_null() && unsafe { warn_message(len > 127, b"BUG: recode sequence is too big (>127)\0") } {
++        return unsafe { err_ptr(EINVAL) };
++    }
++
++    if unsafe { is_err(data as *const c_uchar) } {
++        return data;
++    }
++
++    let mut data_len: c_int = data_len(end_data, data as *const c_uchar);
++    let ret: c_int;
++
++    if seq.is_null() && len >= 0 {
++        /*
++         * we're recoding, so move back to the start of the
++         * sequence and install a dummy length because the
++         * real length should be NULL
++         */
++        data = unsafe { data.sub(2) };
++        data_len = 2;
++    }
++
++    if data_len < 2 {
++        return unsafe { err_ptr(EINVAL) };
++    }
++
++    unsafe {
++        *data = tag(
++            bindings::asn1_class_ASN1_UNIV,
++            bindings::asn1_method_ASN1_CONS,
++            bindings::asn1_tag_ASN1_SEQ,
++        );
++        data = data.add(1);
++    }
++    data_len -= 1;
++
++    ret = unsafe { asn1_encode_length(&mut data, &mut data_len, len) };
++    if ret != 0 {
++        return unsafe { err_ptr(ret) };
++    }
++
++    if seq.is_null() {
++        return data;
++    }
++
++    if len < 0 {
++        /* As in asn1_encode_tag, do not reproduce upstream's catastrophic
++         * huge-memcpy behavior for this outside-contract input combination. */
++        return unsafe { err_ptr(EINVAL) };
++    }
++
++    if data_len < len {
++        return unsafe { err_ptr(EINVAL) };
++    }
++
++    if len != 0 {
++        unsafe {
++            core::ptr::copy_nonoverlapping(seq, data, len as usize);
++            data = data.add(len as usize);
++        }
++    }
++
++    data
++}
++kernel::export_c_symbol_gpl!(asn1_encode_sequence);
++
++/// asn1_encode_boolean() - encode a boolean value to ASN.1
++/// @data:	pointer to encode at
++/// @end_data:	end of data pointer, points one beyond last usable byte in @data
++/// @val:	the boolean true/false value
++/// # Safety
++///
++/// `data` and `end_data` must satisfy the upstream output-buffer contract.
++#[no_mangle]
++pub unsafe extern "C" fn asn1_encode_boolean(
++    mut data: *mut c_uchar,
++    end_data: *const c_uchar,
++    val: bool,
++) -> *mut c_uchar {
++    if unsafe { is_err(data as *const c_uchar) } {
++        return data;
++    }
++
++    let mut data_len: c_int = data_len(end_data, data as *const c_uchar);
++
++    /* booleans are 3 bytes: tag, length == 1 and value == 0 or 1 */
++    if data_len < 3 {
++        return unsafe { err_ptr(EINVAL) };
++    }
++
++    unsafe {
++        *data = tag(
++            bindings::asn1_class_ASN1_UNIV,
++            bindings::asn1_method_ASN1_PRIM,
++            bindings::asn1_tag_ASN1_BOOL,
++        );
++        data = data.add(1);
++    }
++    data_len -= 1;
++
++    unsafe {
++        asn1_encode_length(&mut data, &mut data_len, 1);
++    }
++
++    unsafe {
++        if val {
++            *data = 1;
++            data = data.add(1);
++        } else {
++            *data = 0;
++            data = data.add(1);
++        }
++    }
++
++    data
++}
++kernel::export_c_symbol_gpl!(asn1_encode_boolean);
++
++// Upstream module metadata:
++// MODULE_DESCRIPTION("Simple encoder primitives for ASN.1 BER/DER/CER");
++// MODULE_LICENSE("GPL");
++// This artifact is linked as the replacement library object; no separate Rust
++// module object or invented module initialization is introduced.
++
++#[kunit_tests(asn1_encoder_rust)]
++mod tests {
++    use super::*;
++
++    unsafe fn end_of(buf: &mut [u8]) -> (*mut c_uchar, *const c_uchar) {
++        let start = buf.as_mut_ptr() as *mut c_uchar;
++        (start, unsafe { start.add(buf.len()) } as *const c_uchar)
++    }
++
++    unsafe fn err(v: *mut c_uchar) -> bool {
++        unsafe { bindings::IS_ERR(v as *const c_void) }
++    }
++
++    unsafe fn pos(ret: *mut c_uchar, start: *mut c_uchar) -> usize {
++        unsafe { ret.offset_from(start) as usize }
++    }
++
++    #[test]
++    fn integer_vectors() {
++        let mut buf = [0x5au8; 16];
++        let (start, end) = unsafe { end_of(&mut buf) };
++        let ret = unsafe { asn1_encode_integer(start, end, 0) };
++        assert!(!unsafe { err(ret) });
++        assert_eq!(unsafe { pos(ret, start) }, 3);
++        assert_eq!(&buf[..3], &[0x02, 0x01, 0x00]);
++
++        let ret = unsafe { asn1_encode_integer(start, end, 127) };
++        assert!(!unsafe { err(ret) });
++        assert_eq!(unsafe { pos(ret, start) }, 3);
++        assert_eq!(&buf[..3], &[0x02, 0x01, 0x7f]);
++
++        let ret = unsafe { asn1_encode_integer(start, end, 128) };
++        assert!(!unsafe { err(ret) });
++        assert_eq!(unsafe { pos(ret, start) }, 4);
++        assert_eq!(&buf[..4], &[0x02, 0x02, 0x00, 0x80]);
++
++        let ret = unsafe { asn1_encode_integer(start, end, 256) };
++        assert!(!unsafe { err(ret) });
++        assert_eq!(unsafe { pos(ret, start) }, 4);
++        assert_eq!(&buf[..4], &[0x02, 0x02, 0x01, 0x00]);
++    }
++
++    #[test]
++    fn integer_max_and_short_buffer() {
++        let mut buf = [0u8; 16];
++        let (start, end) = unsafe { end_of(&mut buf) };
++        let ret = unsafe { asn1_encode_integer(start, end, i64::MAX) };
++        assert!(!unsafe { err(ret) });
++        assert_eq!(unsafe { pos(ret, start) }, 10);
++        assert_eq!(buf[0], 0x02);
++        assert_eq!(buf[1], 8);
++        assert_eq!(&buf[2..10], &i64::MAX.to_be_bytes());
++
++        let mut small = [0u8; 2];
++        let (small_start, small_end) = unsafe { end_of(&mut small) };
++        let ret = unsafe { asn1_encode_integer(small_start, small_end, 1) };
++        assert!(unsafe { err(ret) });
++    }
++
++    #[test]
++    fn oid_vectors_and_zero_digit() {
++        let oid: [u32; 4] = [1, 2, 840, 113549];
++        let mut buf = [0u8; 16];
++        let (start, end) = unsafe { end_of(&mut buf) };
++        let ret = unsafe { asn1_encode_oid(start, end, oid.as_ptr(), 4) };
++        assert!(!unsafe { err(ret) });
++        let len = unsafe { pos(ret, start) };
++        assert_eq!(&buf[..len], &[0x06, 0x06, 42, 0x86, 0x48, 0x86, 0xF7, 0x0D]);
++
++        /* Exact upstream edge behavior: an OID digit of zero is emitted as
++         * the single byte 0x80 by asn1_encode_oid_digit(). */
++        let zero_oid: [u32; 3] = [1, 2, 0];
++        let mut zbuf = [0u8; 8];
++        let (zstart, zend) = unsafe { end_of(&mut zbuf) };
++        let zret = unsafe { asn1_encode_oid(zstart, zend, zero_oid.as_ptr(), 3) };
++        assert!(!unsafe { err(zret) });
++        let zlen = unsafe { pos(zret, zstart) };
++        assert_eq!(&zbuf[..zlen], &[0x06, 0x02, 42, 0x80]);
++    }
++
++    #[test]
++    fn octet_string_lengths() {
++        let payload = [0xaa; 256];
++        let mut buf = [0u8; 300];
++        let (start, end) = unsafe { end_of(&mut buf) };
++        let ret = unsafe { asn1_encode_octet_string(start, end, payload.as_ptr(), 128) };
++        assert!(!unsafe { err(ret) });
++        assert_eq!(unsafe { pos(ret, start) }, 3 + 128);
++        assert_eq!(buf[0], 0x04);
++        assert_eq!(buf[1], 0x81);
++        assert_eq!(buf[2], 0x80);
++        assert_eq!(buf[3], 0xaa);
++
++        let ret = unsafe { asn1_encode_octet_string(start, end, payload.as_ptr(), 256) };
++        assert!(!unsafe { err(ret) });
++        assert_eq!(unsafe { pos(ret, start) }, 4 + 256);
++        assert_eq!(&buf[..4], &[0x04, 0x82, 0x01, 0x00]);
++    }
++
++    #[test]
++    fn tag_normal_and_recode() {
++        let payload = [0xde, 0xad, 0xbe];
++        let mut buf = [0u8; 16];
++        let (start, end) = unsafe { end_of(&mut buf) };
++        let ret = unsafe { asn1_encode_tag(start, end, 0, payload.as_ptr(), 3) };
++        assert!(!unsafe { err(ret) });
++        assert_eq!(unsafe { pos(ret, start) }, 5);
++        assert_eq!(&buf[..5], &[0xa0, 3, 0xde, 0xad, 0xbe]);
++
++        buf = [0u8; 16];
++        let (start, end) = unsafe { end_of(&mut buf) };
++        let p = unsafe { asn1_encode_tag(start, end, 0, core::ptr::null(), -1) };
++        assert!(!unsafe { err(p) });
++        assert_eq!(unsafe { pos(p, start) }, 2);
++        unsafe {
++            *p = 0xde;
++            *p.add(1) = 0xad;
++            *p.add(2) = 0xbe;
++        }
++        let p2 = unsafe { asn1_encode_tag(p, end, 0, core::ptr::null(), 3) };
++        assert!(!unsafe { err(p2) });
++        assert_eq!(p2, p);
++        assert_eq!(buf[0], 0xa0);
++        assert_eq!(buf[1], 3);
++        assert_eq!(&buf[2..5], &[0xde, 0xad, 0xbe]);
++    }
++
++    #[test]
++    fn sequence_recode() {
++        let mut buf = [0u8; 32];
++        let (start, end) = unsafe { end_of(&mut buf) };
++        let p = unsafe { asn1_encode_sequence(start, end, core::ptr::null(), -1) };
++        assert!(!unsafe { err(p) });
++        assert_eq!(unsafe { pos(p, start) }, 2);
++
++        let p1 = unsafe { asn1_encode_boolean(p, end, true) };
++        assert!(!unsafe { err(p1) });
++        let payload = [0x00u8, 0xffu8];
++        let p2 = unsafe { asn1_encode_octet_string(p1, end, payload.as_ptr(), 2) };
++        assert!(!unsafe { err(p2) });
++        let seq_len = unsafe { p2.offset_from(p) as c_int };
++        let p3 = unsafe { asn1_encode_sequence(p, end, core::ptr::null(), seq_len) };
++        assert!(!unsafe { err(p3) });
++        assert_eq!(p3, p);
++        assert_eq!(buf[0], 0x30);
++        assert_eq!(buf[1], 7);
++        assert_eq!(&buf[2..5], &[0x01, 0x01, 0x01]);
++        assert_eq!(&buf[5..9], &[0x04, 0x02, 0x00, 0xff]);
++    }
++
++    #[test]
++    fn boolean_and_error_pointer_passthrough() {
++        let mut buf = [0u8; 8];
++        let (start, end) = unsafe { end_of(&mut buf) };
++        let ret = unsafe { asn1_encode_boolean(start, end, true) };
++        assert!(!unsafe { err(ret) });
++        assert_eq!(unsafe { pos(ret, start) }, 3);
++        assert_eq!(&buf[..3], &[0x01, 0x01, 0x01]);
++        let ret = unsafe { asn1_encode_boolean(start, end, false) };
++        assert!(!unsafe { err(ret) });
++        assert_eq!(&buf[..3], &[0x01, 0x01, 0x00]);
++
++        let ep = unsafe { err_ptr(EINVAL) };
++        assert_eq!(unsafe { asn1_encode_boolean(ep, end, true) }, ep);
++        assert_eq!(unsafe { asn1_encode_integer(ep, end, 1) }, ep);
++        assert_eq!(unsafe { asn1_encode_octet_string(ep, end, buf.as_ptr(), 0) }, ep);
++    }
++}
+--- a/rust/bindings/bindings_helper.h
++++ b/rust/bindings/bindings_helper.h
+@@ -29,6 +29,9 @@
+ #include <linux/hrtimer_types.h>
+ 
+ #include <linux/acpi.h>
++#include <linux/asn1_decoder.h>
++#include <linux/asn1_encoder.h>
++#include <linux/asn1_ber_bytecode.h>
+ #include <linux/gpu_buddy.h>
+ #include <drm/drm_device.h>
+ #include <drm/drm_drv.h>
+--- a/rust/helpers/bug.c
++++ b/rust/helpers/bug.c
+@@ -11,3 +11,8 @@
+ {
+ 	return WARN_ON(cond);
+ }
++
++__rust_helper bool rust_helper_warn_message(bool cond, const char *message)
++{
++	return WARN(cond, "%s", message);
++}

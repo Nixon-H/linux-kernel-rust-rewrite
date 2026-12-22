@@ -1,0 +1,56 @@
+Clean-tree object and export matrix (x86-64 built-in validation)
+
+Objects:
+present lib/asn1_decoder_rust.o
+present lib/asn1_encoder_rust.o
+absent  lib/asn1_decoder.o
+absent  lib/asn1_encoder.o
+present lib/crypto/hash_info_rust.o
+absent  lib/crypto/hash_info.o
+present crypto/rsa.o
+present crypto/rsa_helper.o
+present crypto/rsapubkey.asn1.o
+present crypto/rsaprivkey.asn1.o
+present security/keys/trusted-keys/trusted_tpm2.o
+
+Module.symvers ASN.1 implementation exports (all exactly once, GPL, vmlinux):
+asn1_ber_decoder
+asn1_encode_integer
+asn1_encode_tag
+asn1_encode_octet_string
+asn1_encode_sequence
+asn1_encode_boolean
+asn1_encode_oid
+
+Module.symvers also contains one generated Rust bindings type-support export for
+bindings_raw::asn1_decoder::Default::default. The clean build contains 1713 such
+Default::default type-support exports across the pre-existing Rust bindings surface;
+this is Rust/bindings infrastructure noise, not an additional ASN.1 decoder or encoder
+implementation API. No plain (non-GPL) ASN.1 implementation export exists.
+
+vmlinux definitions:
+T asn1_ber_decoder
+T asn1_encode_boolean
+T asn1_encode_integer
+T asn1_encode_octet_string
+T asn1_encode_oid
+T asn1_encode_sequence
+T asn1_encode_tag
+
+Boundary helper export:
+rust_helper_warn_message is GPL-exported once by the normal Rust helper mechanism.
+It is warning-boundary infrastructure only and contains no ASN.1 logic.
+
+Consumer relocatable-object references:
+crypto/rsa_helper.o: U asn1_ber_decoder
+security/keys/trusted-keys/trusted_tpm2.o:
+  U asn1_ber_decoder
+  U asn1_encode_boolean
+  U asn1_encode_integer
+  U asn1_encode_octet_string
+  U asn1_encode_oid
+  U asn1_encode_sequence
+  U asn1_encode_tag
+
+Undefined references in relocatable objects are expected before final built-in linking;
+the completed vmlinux link and the definitions above are the final link evidence.
