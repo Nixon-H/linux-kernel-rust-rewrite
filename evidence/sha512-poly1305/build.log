@@ -1,0 +1,67 @@
+HASHES_BEFORE
+4181e694db00e25b7db768f3daf3663849c08bb13c5ede8dd12d70e36616c112  lib/crypto/sha512_rust.rs
+edb04c2cd2885b4cad406ee4e64f62895ff8f7257bdb6a30b1617e896f07221c  lib/crypto/poly1305_rust.rs
+6a82ed31328ab3d95e1abea2b9d425f694318813775947b304a062c755ccf619  lib/crypto/poly1305-donna64_rust.rs
+DELETE_OBJECTS
+ls: cannot access '/home/ubuntu/mpi-next-build/lib/crypto/sha512_rust.o': No such file or directory
+ls: cannot access '/home/ubuntu/mpi-next-build/lib/crypto/poly1305_rust.o': No such file or directory
+ls: cannot access '/home/ubuntu/mpi-next-build/lib/crypto/poly1305-donna64_rust.o': No such file or directory
+BUILD_START 2026-12-22T02:15:29Z
+make[1]: Entering directory '/home/ubuntu/mpi-next-build'
+  DESCEND objtool
+  RUSTC     lib/crypto/poly1305_rust.o
+  RUSTC     lib/crypto/poly1305-donna64_rust.o
+  RUSTC     lib/crypto/sha512_rust.o
+  AR      lib/crypto/built-in.a
+  AR      lib/built-in.a
+  AR      built-in.a
+  AR      built-in-fixup.a
+  COPY    vmlinux.a
+  LD      vmlinux.o
+  MODPOST Module.symvers
+  UPD     include/generated/utsversion.h
+  CC      init/version-timestamp.o
+  KSYMS   .tmp_vmlinux0.kallsyms.S
+  AS      .tmp_vmlinux0.kallsyms.o
+  LD      .tmp_vmlinux1
+  NM      .tmp_vmlinux1.syms
+  KSYMS   .tmp_vmlinux1.kallsyms.S
+  AS      .tmp_vmlinux1.kallsyms.o
+  LD      .tmp_vmlinux2
+  NM      .tmp_vmlinux2.syms
+  KSYMS   .tmp_vmlinux2.kallsyms.S
+  AS      .tmp_vmlinux2.kallsyms.o
+  LD      vmlinux.unstripped
+  NM      System.map
+  SORTTAB vmlinux.unstripped
+  OBJCOPY vmlinux
+  GEN     modules.builtin.modinfo
+  GEN     modules.builtin
+  CC      arch/x86/boot/version.o
+  VOFFSET arch/x86/boot/compressed/../voffset.h
+  OBJCOPY arch/x86/boot/compressed/vmlinux.bin
+  CC      arch/x86/boot/compressed/misc.o
+  XZKERN  arch/x86/boot/compressed/vmlinux.bin.xz
+  MKPIGGY arch/x86/boot/compressed/piggy.S
+  AS      arch/x86/boot/compressed/piggy.o
+  LD      arch/x86/boot/compressed/vmlinux
+  ZOFFSET arch/x86/boot/zoffset.h
+  OBJCOPY arch/x86/boot/vmlinux.bin
+  AS      arch/x86/boot/header.o
+  LD      arch/x86/boot/setup.elf
+  OBJCOPY arch/x86/boot/setup.bin
+  BUILD   arch/x86/boot/bzImage
+Kernel: arch/x86/boot/bzImage is ready  (#16)
+make[1]: Leaving directory '/home/ubuntu/mpi-next-build'
+BUILD_RC=0
+BUILD_END 2026-12-22T02:15:40Z
+HASHES_AFTER
+4181e694db00e25b7db768f3daf3663849c08bb13c5ede8dd12d70e36616c112  lib/crypto/sha512_rust.rs
+edb04c2cd2885b4cad406ee4e64f62895ff8f7257bdb6a30b1617e896f07221c  lib/crypto/poly1305_rust.rs
+6a82ed31328ab3d95e1abea2b9d425f694318813775947b304a062c755ccf619  lib/crypto/poly1305-donna64_rust.rs
+BZIMAGE
+c09f5bc91113866713ef18f3990e1435b319a17533d7a2f9bf1ed24344aaf50d  /home/ubuntu/mpi-next-build/arch/x86/boot/bzImage
+C_OBJECTS
+/home/ubuntu/mpi-next-build/lib/crypto/sha512.o absent
+/home/ubuntu/mpi-next-build/lib/crypto/poly1305.o absent
+/home/ubuntu/mpi-next-build/lib/crypto/poly1305-donna64.o absent

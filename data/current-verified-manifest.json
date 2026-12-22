@@ -400,10 +400,17 @@
       "source_path": "lib/crypto/nh.c"
     },
     {
+      "artifact_path": "kernel-rust/lib/crypto/poly1305-donna64.c.rs",
+      "integrated_path": "lib/crypto/poly1305-donna64_rust.rs",
+      "kind": "c_source",
+      "sha256": "6a82ed31328ab3d95e1abea2b9d425f694318813775947b304a062c755ccf619",
+      "source_path": "lib/crypto/poly1305-donna64.c"
+    },
+    {
       "artifact_path": "kernel-rust/lib/crypto/poly1305.c.rs",
       "integrated_path": "lib/crypto/poly1305_rust.rs",
       "kind": "c_source",
-      "sha256": "0e16204bdf0f93ff9352c51debd50dc1bd18806160be5a1e634eb6ce5c790c0f",
+      "sha256": "edb04c2cd2885b4cad406ee4e64f62895ff8f7257bdb6a30b1617e896f07221c",
       "source_path": "lib/crypto/poly1305.c"
     },
     {
@@ -419,6 +426,13 @@
       "kind": "c_source",
       "sha256": "60ccba4b665cb0dcd379506679ce085ac27f6fdffed1ca819ccef94fffca2c5f",
       "source_path": "lib/crypto/sha256.c"
+    },
+    {
+      "artifact_path": "kernel-rust/lib/crypto/sha512.c.rs",
+      "integrated_path": "lib/crypto/sha512_rust.rs",
+      "kind": "c_source",
+      "sha256": "4181e694db00e25b7db768f3daf3663849c08bb13c5ede8dd12d70e36616c112",
+      "source_path": "lib/crypto/sha512.c"
     },
     {
       "artifact_path": "kernel-rust/lib/crypto/sm3.c.rs",
@@ -1072,8 +1086,8 @@
       "sha256": "e04480e61d4d70f56141bc366e770b63006d2b8ee284970d0bc4935640ef9f76"
     },
     "lib/crypto/Makefile": {
-      "bytes": 12880,
-      "sha256": "0ea9fe829ade26585520d45f084585391d6029ed5a88eff66044600995d756d5"
+      "bytes": 12854,
+      "sha256": "637f68039afd25ce823a46b1d0a0fddc8125e7e3829b3ba56a508a949e109f74"
     },
     "lib/crypto/mpi/Makefile": {
       "bytes": 596,
@@ -1328,9 +1342,11 @@
     "lib/crypto/mpi/mpih-mul.c",
     "lib/crypto/mpi/mpiutil.c",
     "lib/crypto/nh.c",
+    "lib/crypto/poly1305-donna64.c",
     "lib/crypto/poly1305.c",
     "lib/crypto/sha1.c",
     "lib/crypto/sha256.c",
+    "lib/crypto/sha512.c",
     "lib/crypto/sm3.c",
     "lib/crypto/utils.c",
     "lib/debug_locks.c",
@@ -1439,7 +1455,8 @@
     "lib/bsearch.c and include/linux/bsearch.h intentionally share one implementation artifact because the header inline caller and exported implementation were migrated together.",
     "The five mpi-add/mpi-sub-ui/mpi-bit/mpi-mul/mpiutil artifacts use hierarchical canonical paths matching their inventory target paths; older MPI rows retain historical flat artifact paths pending deliberate normalization.",
     "Patch 0132 is binding/foundation infrastructure only: it repairs primitive bindgen/helper surfaces and must not be counted as a migrated C source file.",
-    "lib/crypto/mpi/longlong.h, mpi-inline.h, mpi-internal.h, and the public MPI headers remain unmigrated upstream C headers; longlong_rust.rs is migration-support transcription used by the migrated Rust objects and is tracked as an integration control, not counted as a migrated header. After patch 0134 no upstream MPI C implementation file remains in the mpi.o composite."
+    "lib/crypto/mpi/longlong.h, mpi-inline.h, mpi-internal.h, and the public MPI headers remain unmigrated upstream C headers; longlong_rust.rs is migration-support transcription used by the migrated Rust objects and is tracked as an integration control, not counted as a migrated header. After patch 0134 no upstream MPI C implementation file remains in the mpi.o composite.",
+    "The sha512 and poly1305 migrations implement the exact generic software paths in the validated built-in configuration. Architecture-accelerated dispatch/init hooks and FIPS/module init behavior are explicitly outside the claimed per-file scope; CONFIG_CRYPTO_FIPS is unset in the validation configuration."
   ],
   "patch_series": [
     "0001-crc8-rust.patch",
@@ -1546,7 +1563,8 @@
     "0131-mpi-arithmetic-util-rust.patch",
     "0132-bindings-foundation-surface.patch",
     "0133-mpi-division-multiply-rust.patch",
-    "0134-mpi-pow-coder-rust.patch"
+    "0134-mpi-pow-coder-rust.patch",
+    "0135-sha512-poly1305-donna64-rust.patch"
   ],
   "patch_touched_missing": [
     "lib/argv_split.c",

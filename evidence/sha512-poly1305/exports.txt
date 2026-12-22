@@ -1,0 +1,35 @@
+sha384_init	EXPORT_SYMBOL_GPL	count=1
+sha512_init	EXPORT_SYMBOL_GPL	count=1
+__sha512_update	EXPORT_SYMBOL_GPL	count=1
+sha384_final	EXPORT_SYMBOL_GPL	count=1
+sha512_final	EXPORT_SYMBOL_GPL	count=1
+sha384	EXPORT_SYMBOL_GPL	count=1
+sha512	EXPORT_SYMBOL_GPL	count=1
+hmac_sha384_preparekey	EXPORT_SYMBOL_GPL	count=1
+hmac_sha512_preparekey	EXPORT_SYMBOL_GPL	count=1
+__hmac_sha512_init	EXPORT_SYMBOL_GPL	count=1
+hmac_sha384_init_usingrawkey	EXPORT_SYMBOL_GPL	count=1
+hmac_sha512_init_usingrawkey	EXPORT_SYMBOL_GPL	count=1
+hmac_sha384_final	EXPORT_SYMBOL_GPL	count=1
+hmac_sha512_final	EXPORT_SYMBOL_GPL	count=1
+hmac_sha384	EXPORT_SYMBOL_GPL	count=1
+hmac_sha512	EXPORT_SYMBOL_GPL	count=1
+hmac_sha384_usingrawkey	EXPORT_SYMBOL_GPL	count=1
+hmac_sha512_usingrawkey	EXPORT_SYMBOL_GPL	count=1
+poly1305_init	EXPORT_SYMBOL	count=1
+poly1305_update	EXPORT_SYMBOL	count=1
+poly1305_final	EXPORT_SYMBOL	count=1
+poly1305_core_setkey	EXPORT_SYMBOL	count=1
+poly1305_core_blocks	EXPORT_SYMBOL	count=1
+poly1305_core_emit	EXPORT_SYMBOL	count=1
+total_expected_symbol_lines 24
+
+C implementation objects in the final build:
+lib/crypto/sha512.o absent
+lib/crypto/poly1305.o absent
+lib/crypto/poly1305-donna64.o absent
+
+Final Rust objects present and forcibly recompiled in the unambiguous final gate:
+lib/crypto/sha512_rust.o
+lib/crypto/poly1305_rust.o
+lib/crypto/poly1305-donna64_rust.o
