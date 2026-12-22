@@ -686,3 +686,29 @@ A fresh Devin-cloud sandbox is being provisioned for reproducible compilation an
 - Exactly one expected GPL per-CPU export, `crypto_simd_disabled_for_test`, and exactly five expected plain DIM exports (`dim_on_top`, `dim_park_on_top`, `dim_park_tired`, `dim_calc_stats`, `dim_turn`) are present once each. `simd_rust.o` and `dim_rust.o` are present; upstream `simd.o` and `dim.o` are absent. The DIM thin archive contains `dim_rust.o`, C `net_dim.o`, C `rdma_dim.o`, and `dim_kunit.o`, exactly reflecting this batch boundary.
 - Rolling reconstruction passed with 113 patches, 159/159 artifact rows, 158 unique canonical artifacts, 63/63 control files, 156/156 deleted C sources, 2/2 boundary files, exactly the eight historical expected patch failures, zero errors, patch 0142 applying cleanly, and a zero-byte recursive diff against the validated tree.
 - This remains narrow generic-library coverage. `net_dim.c`/`rdma_dim.c` migration, actual driver/netdev DIM stress, SIMD consumers beyond AES-NI boot selftests, exact nosimd toggle counts, independent multi-CPU runtime behavior, 32-bit/non-x86 runtime validation, loadable-module behavior, fuzzing, sanitizer/fault-injection coverage, and performance parity remain unclaimed. Full evidence and audit adjudication are in `evidence/simd-dim/`.
+
+## 2026-12-22 — external project evaluation: nwtgck/kakuji
+
+Kakuji (<https://github.com/nwtgck/kakuji>, inspected at `/tmp/kakuji-inspect`) was evaluated as a possible accelerator for the C-to-Rust migration. Conclusion: it is an impressive but fundamentally different kind of artifact, and it cannot produce or accelerate the genuine 1:1 source-level Rust port this project requires. Selected ideas are borrowable; the translation machinery is not.
+
+What kakuji actually is:
+
+- It boots upstream Linux (pinned `kernel.org` stable submodule) inside an unprivileged process. A small custom architecture overlay (`kernel/overlay/arch/kakuji`) plus four small patches make upstream Linux target a virtual aarch64 board.
+- The kernel is compiled by clang to ordinary aarch64 machine code. At build time, `tools/kernel-build` runs `objcopy` on `vmlinux` and a static binary translator (`src/machine/emit.rs` and `src/machine/emit/`) re-encodes the machine instructions as generated safe-Rust expressions operating on a software CPU model (`src/machine/cpu`). A fallback interpreter executes the same instructions. On Linux aarch64, KVM can replace the software CPU entirely.
+- The generated Rust has no correspondence to C functions, types, or control flow. It is opcode-level emulation logic keyed by guest program counter, deliberately so: "Keep the guest PC as the continuation so that a task can resume at any instruction" (`src/machine/emit.rs`). Operand pools, loop detection, and path specialization exist for execution speed, not readability.
+
+Why it does not fit this project:
+
+1. The goal here is a source-level, reviewer-traceable 1:1 Rust port of the C implementation with preserved names, structure, and semantics. Kakuji's output is a mechanical re-encoding of compiled machine code; the C source remains the input and clang remains in the pipeline. Nothing in it helps translate `lib/*.c` (or any C source) into equivalent Rust source.
+2. Kakuji does not eliminate C in the source sense at all — the C kernel is still the implementation, merely executed through a Rust re-encoding of its binary. Adopting anything like it would contradict the zero-C-dependency objective rather than advance it.
+3. Its correctness target is machine-code execution fidelity on one fixed virtual aarch64 board, not per-file semantic equivalence across kernel configurations and architectures.
+4. It is a userspace runtime product (MIT-licensed original code; binaries GPLv2 as a whole because they embed Linux), not a translation library; there is no reusable C-to-Rust component to adopt.
+
+Ideas worth borrowing, already aligned with or reinforcing existing practice here:
+
+- Behavioral evidence over compilation success. Kakuji's demonstrations are real workloads (WireGuard, hostapd, btrfs, LUKS, netem) rather than "it compiles". This project already treats boot/KUnit/runtime behavior as the acceptance bar; kakuji is further evidence that runtime behavioral validation is the only convincing oracle.
+- Explicit architecture boundary. `arch/kakuji` shows in practice how the hardware/assembly interface is the natural substitution seam — consistent with this project's rule that assembly/hardware interfaces must be identified explicitly rather than misrepresented as pure-Rust completions.
+- Minimal overlay discipline. Only four small patches plus a confined overlay touch upstream; everything else is stock. The same discipline applies here: patches must stay narrow, auditable, and rolling-reconstruction clean.
+- Performance as a requirement measured in release builds with real workloads, deferred until after correctness — a useful ordering constraint for later stages of this project.
+
+No code, tooling, or translation output from kakuji is adopted. This evaluation is a decision record; it changes no inventory counts.
