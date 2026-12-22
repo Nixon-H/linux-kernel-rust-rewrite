@@ -282,3 +282,34 @@ curated binding gaps. The remaining explicitly deferred gaps are:
 Accepted instrumentation/config limitations are recorded in
 `evidence/bindings-foundation/EVIDENCE.md`; future consumers must restate and
 validate their own locking, allocation, constness, and configuration contracts.
+
+## Build environment recovery facts (learned 2026-12-22, cost-heavy rediscovery)
+
+The validation build environment on the cloud VM requires all of the following,
+and silently breaks in costly ways when any piece is missing:
+
+1. clang/bindgen toolchain is NOT on the default PATH. It lives at
+   `/home/ubuntu/.cache/llvm-rust/bin` with libclang at
+   `/home/ubuntu/.cache/llvm-rust/lib`. Correct invocation:
+   `env PATH=/home/ubuntu/.cache/llvm-rust/bin:$PATH LIBCLANG_PATH=/home/ubuntu/.cache/llvm-rust/lib make O=<builddir> LLVM=1 ...`
+   run with cwd = the source tree, NOT inside the build directory.
+2. The correct validation `.config` for the simd-dim-net tree is the net-enabled
+   lineage (`/home/ubuntu/bindgen-control-build/.config` on the VM), carrying
+   `CONFIG_NET=y` (required since batch 0143 dim helpers reference `rtnl_lock`/
+   `rtnl_unlock`), `CONFIG_RUST=y`, and `CONFIG_RUST_OVERFLOW_CHECKS=y`. The
+   asn1-era config lacks CONFIG_NET and its use in the shared build directory
+   silently broke the final link until root-caused on 2026-12-22.
+3. `CONFIG_RUST_OVERFLOW_CHECKS=y` means Rust integer overflow checks are active
+   in ALL builds: exact C wrapping arithmetic must use explicit `wrapping_*`
+   operations in every artifact, always.
+4. `make olddefconfig` CANONICALLY REORDERS `.config`: `CONFIG_RUST=y` moves from
+   the top-of-file area to its Kconfig position (~line 258). Checking with
+   `grep ^CONFIG_RUST | head` produces a false "dropped" diagnosis; always use
+   `grep -n "^CONFIG_RUST="` exactly. (Misdiagnosis of this cost significant time
+   on 2026-12-22.)
+5. `make <obj>.o` object-only builds do not run the rust crate/bindings pipeline.
+   After changing `rust/helpers/*` or bindings inputs, regenerate with
+   `make O=<builddir> LLVM=1 rust/` from the tree first.
+6. Helper bindings: bindgen exposes `rust_helper_foo` as `bindings::foo` — the
+   `rust_helper_` prefix is stripped in the Rust-visible name but kept as the
+   link symbol. Artifacts must call the stripped names.
