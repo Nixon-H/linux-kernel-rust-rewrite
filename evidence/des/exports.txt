@@ -1,0 +1,20 @@
+# objects
+ls: cannot access '/home/ubuntu/des-clean-build-0140/lib/crypto/des.o': No such file or directory
+/home/ubuntu/des-clean-build-0140/crypto/des_generic.o
+/home/ubuntu/des-clean-build-0140/lib/crypto/des_rust.o
+# Module.symvers
+0x00000000	des_expand_key	vmlinux	EXPORT_SYMBOL_GPL	
+0x00000000	des_decrypt	vmlinux	EXPORT_SYMBOL_GPL	
+0x00000000	des3_ede_expand_key	vmlinux	EXPORT_SYMBOL_GPL	
+0x00000000	des3_ede_encrypt	vmlinux	EXPORT_SYMBOL_GPL	
+0x00000000	des3_ede_decrypt	vmlinux	EXPORT_SYMBOL_GPL	
+0x00000000	des_encrypt	vmlinux	EXPORT_SYMBOL_GPL	
+# vmlinux
+ffffffff811ed442 T des3_ede_decrypt
+ffffffff811ed8ba T des3_ede_encrypt
+ffffffff811edd53 T des3_ede_expand_key
+ffffffff811ee6fa T des_decrypt
+ffffffff811ee916 T des_encrypt
+ffffffff811eeb33 T des_expand_key
+# helper
+0x00000000	rust_helper_crypto_fips_enabled	vmlinux	EXPORT_SYMBOL_GPL	
