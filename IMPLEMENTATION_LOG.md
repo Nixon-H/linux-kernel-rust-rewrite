@@ -5,6 +5,15 @@
 
 Historical references in this repository to an “SMP=2” QEMU harness mean that two vCPUs were requested and the kernel was compiled with SMP support. They do **not** mean that two CPUs necessarily came online. A 2026-12-22 audit of the archived cloud QEMU logs found 105 logs positively reporting `Total of 1 processors activated` and none reporting a larger total. Unless a specific entry provides contrary runtime evidence, all such results are CPU0-only runtime evidence plus SMP-enabled compile/link coverage, not independent multi-CPU runtime validation. This is a scope correction, not a retroactive failure of the recorded single-CPU KUnit results.
 
+## 2026-12-23 — lib/string_helpers.c migrated to pure Rust (verified file 165)
+
+- Migrated `lib/string_helpers.c` to pure Rust as verified file 165 (batch 0147). Complete 1:1 migration of the string formatting/escaping/parsing helper family: `string_get_size` Napier reduction with exact remainder/rounding arithmetic, `parse_int_array` family, the `string_unescape`/`string_escape_mem` state machines with exact write-if-in-bounds/always-advance accounting, the `kstrdup_quotable` allocation family, strarray/devm lifecycle, whitespace trimming, sysfs string comparison, array matching, `strreplace`, `memcpy_and_pad`, and the CONFIG_FORTIFY_SOURCE-gated fortify diagnostics.
+- Validation: warning-free final build #22 through ordinary unconditional obj-y linkage; QEMU/KUnit embedded `string_helpers_rust` passed 9/9 and the unmodified upstream consumer harness `string_helpers` (lib/tests/string_helpers_kunit.c, CONFIG_STRING_HELPERS_KUNIT_TEST=y) passed 4/4 in the 1695-pass/0-fail aggregate boot across 257 suite-result rows with zero panics/BUG/WARNING/not-ok.
+- Exact export matrix binary-verified in Module.symvers: 12 plain + 7 GPL unconditional exports matching upstream; the 4 fortify exports correctly absent under CONFIG_FORTIFY_SOURCE=n and cfg-gated exactly as upstream's ifdef section.
+- Three independent post-correction reviews: one NO FINDINGS, one valid exactness improvement applied (parse_int_array count arithmetic consistency), two false positives adjudicated with empirical link evidence (shared primitive helpers live in other series helper units; vmlinux links with zero undefined symbols). Full adjudication in `evidence/string_helpers/audit-adjudication.md`.
+- Exactness verifications of note: kernel `-funsigned-char` means bindings `c_char` is u8 (kernel::ffi::c_char, not core::ffi); escape flag constants bit-verified against include/linux/string_helpers.h; kstrdup_quotable does NOT wrap output in quotes (upstream name refers to quotable-safety); kasprintf_strarray allocates exactly n entries with no sentinel.
+- Patch 0147 reverse-apply-validated byte-exactly against the live tree. Rolling reconstruction proof follows in the closing commit.
+
 ## 2026-12-04 — initial discovery/foundation checkpoint
 
 - Created repository architecture for a Rust-first Linux migration programme.

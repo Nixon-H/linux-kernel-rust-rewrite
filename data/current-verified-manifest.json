@@ -1147,6 +1147,13 @@
    "kind": "c_source",
    "sha256": "c1721fdd28251262c61cc1b614b79c4c4dd7e7d63e5c28148b7686e16dc6c2cd",
    "source_path": "lib/scatterlist.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/string_helpers.c.rs",
+   "integrated_path": "lib/string_helpers_rust.rs",
+   "kind": "c_source",
+   "sha256": "eb3375047be5705bbb244d6c3389a9456c8b3b3fe4df5d6512f7a630c04b94ff",
+   "source_path": "lib/string_helpers.c"
   }
  ],
  "control_files": {
@@ -1171,8 +1178,8 @@
    "sha256": "d7aff0db85a3dd9e83a9e067779cc5cd686d6bf221a18305dd6e9f202b00db9d"
   },
   "lib/Makefile": {
-   "bytes": 12773,
-   "sha256": "e73a544729b668f94b949ce3cf40610852883d66a62f49f95a2c91caa1a29a77"
+   "bytes": 12778,
+   "sha256": "771c031cb4a5cf02b7c7fd487217d96c1618d5225073a09d55dc4550cd183631"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -1283,8 +1290,8 @@
    "sha256": "8d34c5730b3dfa2949a6003379204fcfb2f5141f72b93d11ed2245903f6b86a7"
   },
   "rust/helpers/helpers.c": {
-   "bytes": 3672,
-   "sha256": "c1b439f4de41da995318a04b95e4899e535227efd168b2f24ad33f7c18f88282"
+   "bytes": 3700,
+   "sha256": "cfe36b9c981219289700c20d5c61d0a46163c34e3e328531f2dd548b34972312"
   },
   "rust/helpers/io.c": {
    "bytes": 3838,
@@ -1421,6 +1428,10 @@
   "rust/helpers/scatterlist.c": {
    "bytes": 11073,
    "sha256": "94a052de23f39fa65d202b7e61a9991f385e558a39b288ef9eb6cfdd27c2f7cb"
+  },
+  "rust/helpers/string_helpers.c": {
+   "bytes": 3192,
+   "sha256": "03dc31fa05de134f6fc1eb27d1a9445b4394a915bac9fec434987936b819083c"
   }
  },
  "deleted_c_sources": [
@@ -1584,7 +1595,8 @@
   "lib/win_minmax.c",
   "lib/xarray.c",
   "lib/xxhash.c",
-  "lib/scatterlist.c"
+  "lib/scatterlist.c",
+  "lib/string_helpers.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -1732,7 +1744,8 @@
   "0143-dim-consumers-rust.patch",
   "0144-percpu-refcount-rust.patch",
   "0145-group-cpus-rust.patch",
-  "0146-scatterlist-rust.patch"
+  "0146-scatterlist-rust.patch",
+  "0147-string-helpers-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
