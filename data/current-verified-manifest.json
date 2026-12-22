@@ -232,6 +232,20 @@
       "source_path": "lib/crypto/chacha20poly1305.c"
     },
     {
+      "artifact_path": "kernel-rust/lib/crypto/curve25519-hacl64.c.rs",
+      "integrated_path": "lib/crypto/curve25519-hacl64_rust.rs",
+      "kind": "c_source",
+      "sha256": "fcb4c4adcb5ecfb5fe7fbcd3dac6987bbdb7e0be75238cb2afc84326d222a94e",
+      "source_path": "lib/crypto/curve25519-hacl64.c"
+    },
+    {
+      "artifact_path": "kernel-rust/lib/crypto/curve25519.c.rs",
+      "integrated_path": "lib/crypto/curve25519_rust.rs",
+      "kind": "c_source",
+      "sha256": "d2b416ac3ac1a4f13322e5e6a7b3c1027046a98f3d5b6750b2ff925d1b669b20",
+      "source_path": "lib/crypto/curve25519.c"
+    },
+    {
       "artifact_path": "kernel-rust/lib/crypto/hash_info.c.rs",
       "integrated_path": "lib/crypto/hash_info_rust.rs",
       "kind": "c_source",
@@ -1093,8 +1107,8 @@
       "sha256": "e04480e61d4d70f56141bc366e770b63006d2b8ee284970d0bc4935640ef9f76"
     },
     "lib/crypto/Makefile": {
-      "bytes": 12859,
-      "sha256": "860f2a7e2a7c9a9bc1c4e165e7fe4dc9b1bce4a6a7ad73d22901870c6e8f08c3"
+      "bytes": 12879,
+      "sha256": "a72382c2ddde90bed1e61b0ba4be8c5c0c509208f282775c4c460b4fd6d51965"
     },
     "lib/crypto/mpi/Makefile": {
       "bytes": 596,
@@ -1325,6 +1339,8 @@
     "lib/crypto/chacha-block-generic.c",
     "lib/crypto/chacha.c",
     "lib/crypto/chacha20poly1305.c",
+    "lib/crypto/curve25519-hacl64.c",
+    "lib/crypto/curve25519.c",
     "lib/crypto/hash_info.c",
     "lib/crypto/md5.c",
     "lib/crypto/memneq.c",
@@ -1465,7 +1481,8 @@
     "Patch 0132 is binding/foundation infrastructure only: it repairs primitive bindgen/helper surfaces and must not be counted as a migrated C source file.",
     "lib/crypto/mpi/longlong.h, mpi-inline.h, mpi-internal.h, and the public MPI headers remain unmigrated upstream C headers; longlong_rust.rs is migration-support transcription used by the migrated Rust objects and is tracked as an integration control, not counted as a migrated header. After patch 0134 no upstream MPI C implementation file remains in the mpi.o composite.",
     "The sha512 and poly1305 migrations implement the exact generic software paths in the validated built-in configuration. Architecture-accelerated dispatch/init hooks and FIPS/module init behavior are explicitly outside the claimed per-file scope; CONFIG_CRYPTO_FIPS is unset in the validation configuration.",
-    "The sha3 migration implements the exact generic software SHA-3/SHAKE path in the validated x86-64 built-in configuration. Architecture-accelerated dispatch/init hooks, FIPS/module init behavior, non-x86 validation, broad consumer stress, and performance parity are explicitly outside the claimed per-file scope; the missing WARN_ON_ONCE misuse diagnostic is documented in the evidence."
+    "The sha3 migration implements the exact generic software SHA-3/SHAKE path in the validated x86-64 built-in configuration. Architecture-accelerated dispatch/init hooks, FIPS/module init behavior, non-x86 validation, broad consumer stress, and performance parity are explicitly outside the claimed per-file scope; the missing WARN_ON_ONCE misuse diagnostic is documented in the evidence.",
+    "The curve25519 migration implements the generic HACL64 software path in the validated x86-64 built-in configuration. The x86 BMI2/ADX Ever64 inline-assembly fast path and other architecture dispatch, module init/metadata behavior, non-x86 validation, broad consumer stress, and performance parity are explicitly outside the claimed per-file scope."
   ],
   "patch_series": [
     "0001-crc8-rust.patch",
@@ -1574,7 +1591,8 @@
     "0133-mpi-division-multiply-rust.patch",
     "0134-mpi-pow-coder-rust.patch",
     "0135-sha512-poly1305-donna64-rust.patch",
-    "0136-sha3-rust.patch"
+    "0136-sha3-rust.patch",
+    "0137-curve25519-rust.patch"
   ],
   "patch_touched_missing": [
     "lib/argv_split.c",

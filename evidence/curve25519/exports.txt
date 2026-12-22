@@ -1,0 +1,25 @@
+# curve25519 clean-tree export/object matrix
+validated at 2026-12-22T04:22:38Z
+
+## objects
+present /home/ubuntu/curve-clean-build/lib/crypto/curve25519_rust.o
+present /home/ubuntu/curve-clean-build/lib/crypto/curve25519-hacl64_rust.o
+absent /home/ubuntu/curve-clean-build/lib/crypto/curve25519.o
+absent /home/ubuntu/curve-clean-build/lib/crypto/curve25519-hacl64.o
+
+## Module.symvers
+0x00000000	curve25519	vmlinux	EXPORT_SYMBOL	
+0x00000000	curve25519_generate_public	vmlinux	EXPORT_SYMBOL	
+
+## duplicate export check
+curve25519 1
+curve25519_generate_public 1
+
+## vmlinux definitions
+ffffffff811ce4ae T curve25519
+ffffffff811ce4d7 T curve25519_generate_public
+ffffffff811ce538 T curve25519_generic
+
+## source hashes
+d2b416ac3ac1a4f13322e5e6a7b3c1027046a98f3d5b6750b2ff925d1b669b20  /home/ubuntu/reconstruct-curve-apply/lib/crypto/curve25519_rust.rs
+fcb4c4adcb5ecfb5fe7fbcd3dac6987bbdb7e0be75238cb2afc84326d222a94e  /home/ubuntu/reconstruct-curve-apply/lib/crypto/curve25519-hacl64_rust.rs

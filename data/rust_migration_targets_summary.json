@@ -1,6 +1,6 @@
 {
   "baseline": "Linux 7.3.7 pinned tarball sha256 c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d",
-  "generated_at": "2026-12-22T03:53:43Z",
+  "generated_at": "2026-12-22T04:25:18Z",
   "kind_counts": {
     "assembly": 1359,
     "build_or_tooling": 6820,
@@ -11,14 +11,15 @@
     "rust_source": 496
   },
   "machine_readable_inventory": "data/rust_migration_targets.jsonl.gz",
+  "not_started_rows": 65788,
   "status_counts": {
     "NOT_APPLICABLE": 30153,
-    "NOT_STARTED": 65790,
-    "VERIFIED": 150
+    "NOT_STARTED": 65788,
+    "VERIFIED": 152
   },
   "target_namespace": "kernel-rust/<upstream-path>.rs for C/header/assembly sources; kernel-rust/<upstream-path> for files already in Rust",
   "total_upstream_files_indexed": 96093,
-  "verified_migration_count": 150,
+  "verified_migration_count": 152,
   "verified_migrations": [
     "crypto/ecdh_helper.c",
     "include/linux/bsearch.h",
@@ -53,6 +54,8 @@
     "lib/crypto/chacha-block-generic.c",
     "lib/crypto/chacha.c",
     "lib/crypto/chacha20poly1305.c",
+    "lib/crypto/curve25519-hacl64.c",
+    "lib/crypto/curve25519.c",
     "lib/crypto/hash_info.c",
     "lib/crypto/md5.c",
     "lib/crypto/memneq.c",
@@ -171,5 +174,6 @@
     "lib/xarray.c",
     "lib/xxhash.c"
   ],
+  "verified_rows": 152,
   "warning": "Target filenames are a migration namespace only. VERIFIED applies only within the recorded test scope and never implies full-kernel completion."
 }

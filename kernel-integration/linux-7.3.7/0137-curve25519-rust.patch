@@ -1,0 +1,2117 @@
+--- a/lib/crypto/Makefile	2026-12-22 04:15:23.843251545 +0000
++++ b/lib/crypto/Makefile	2026-12-22 04:15:23.848251539 +0000
+@@ -126,19 +126,19 @@
+ ################################################################################
+ 
+ obj-$(CONFIG_CRYPTO_LIB_CURVE25519) += libcurve25519.o
+-libcurve25519-y := curve25519.o
++libcurve25519-y := curve25519_rust.o
+ 
+ # Disable GCOV in odd or sensitive code
+-GCOV_PROFILE_curve25519.o := n
++GCOV_PROFILE_curve25519_rust.o := n
+ 
+ ifeq ($(CONFIG_ARCH_SUPPORTS_INT128),y)
+-libcurve25519-$(CONFIG_CRYPTO_LIB_CURVE25519_GENERIC) += curve25519-hacl64.o
++libcurve25519-$(CONFIG_CRYPTO_LIB_CURVE25519_GENERIC) += curve25519-hacl64_rust.o
+ else
+ libcurve25519-$(CONFIG_CRYPTO_LIB_CURVE25519_GENERIC) += curve25519-fiat32.o
+ endif
+ # clang versions prior to 18 may blow out the stack with KASAN
+ ifeq ($(CONFIG_CC_IS_CLANG)_$(call clang-min-version, 180000),y_)
+-KASAN_SANITIZE_curve25519-hacl64.o := n
++KASAN_SANITIZE_curve25519-hacl64_rust.o := n
+ endif
+ 
+ ifeq ($(CONFIG_CRYPTO_LIB_CURVE25519_ARCH),y)
+--- a/lib/crypto/curve25519-hacl64.c	2026-12-22 04:15:23.847251541 +0000
++++ b/lib/crypto/curve25519-hacl64.c	1970-01-01 00:00:00.000000000 +0000
+@@ -1,786 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0 OR MIT
+-/*
+- * Copyright (C) 2016-2017 INRIA and Microsoft Corporation.
+- * Copyright (C) 2018-2019 Jason A. Donenfeld <Jason@zx2c4.com>. All Rights Reserved.
+- *
+- * This is a machine-generated formally verified implementation of Curve25519
+- * ECDH from: <https://github.com/mitls/hacl-star>. Though originally machine
+- * generated, it has been tweaked to be suitable for use in the kernel. It is
+- * optimized for 64-bit machines that can efficiently work with 128-bit
+- * integer types.
+- */
+-
+-#include <linux/unaligned.h>
+-#include <crypto/curve25519.h>
+-#include <linux/string.h>
+-
+-static __always_inline u64 u64_eq_mask(u64 a, u64 b)
+-{
+-	u64 x = a ^ b;
+-	u64 minus_x = ~x + (u64)1U;
+-	u64 x_or_minus_x = x | minus_x;
+-	u64 xnx = x_or_minus_x >> (u32)63U;
+-	u64 c = xnx - (u64)1U;
+-	return c;
+-}
+-
+-static __always_inline u64 u64_gte_mask(u64 a, u64 b)
+-{
+-	u64 x = a;
+-	u64 y = b;
+-	u64 x_xor_y = x ^ y;
+-	u64 x_sub_y = x - y;
+-	u64 x_sub_y_xor_y = x_sub_y ^ y;
+-	u64 q = x_xor_y | x_sub_y_xor_y;
+-	u64 x_xor_q = x ^ q;
+-	u64 x_xor_q_ = x_xor_q >> (u32)63U;
+-	u64 c = x_xor_q_ - (u64)1U;
+-	return c;
+-}
+-
+-static __always_inline void modulo_carry_top(u64 *b)
+-{
+-	u64 b4 = b[4];
+-	u64 b0 = b[0];
+-	u64 b4_ = b4 & 0x7ffffffffffffLLU;
+-	u64 b0_ = b0 + 19 * (b4 >> 51);
+-	b[4] = b4_;
+-	b[0] = b0_;
+-}
+-
+-static __always_inline void fproduct_copy_from_wide_(u64 *output, u128 *input)
+-{
+-	{
+-		u128 xi = input[0];
+-		output[0] = ((u64)(xi));
+-	}
+-	{
+-		u128 xi = input[1];
+-		output[1] = ((u64)(xi));
+-	}
+-	{
+-		u128 xi = input[2];
+-		output[2] = ((u64)(xi));
+-	}
+-	{
+-		u128 xi = input[3];
+-		output[3] = ((u64)(xi));
+-	}
+-	{
+-		u128 xi = input[4];
+-		output[4] = ((u64)(xi));
+-	}
+-}
+-
+-static __always_inline void
+-fproduct_sum_scalar_multiplication_(u128 *output, u64 *input, u64 s)
+-{
+-	output[0] += (u128)input[0] * s;
+-	output[1] += (u128)input[1] * s;
+-	output[2] += (u128)input[2] * s;
+-	output[3] += (u128)input[3] * s;
+-	output[4] += (u128)input[4] * s;
+-}
+-
+-static __always_inline void fproduct_carry_wide_(u128 *tmp)
+-{
+-	{
+-		u32 ctr = 0;
+-		u128 tctr = tmp[ctr];
+-		u128 tctrp1 = tmp[ctr + 1];
+-		u64 r0 = ((u64)(tctr)) & 0x7ffffffffffffLLU;
+-		u128 c = ((tctr) >> (51));
+-		tmp[ctr] = ((u128)(r0));
+-		tmp[ctr + 1] = ((tctrp1) + (c));
+-	}
+-	{
+-		u32 ctr = 1;
+-		u128 tctr = tmp[ctr];
+-		u128 tctrp1 = tmp[ctr + 1];
+-		u64 r0 = ((u64)(tctr)) & 0x7ffffffffffffLLU;
+-		u128 c = ((tctr) >> (51));
+-		tmp[ctr] = ((u128)(r0));
+-		tmp[ctr + 1] = ((tctrp1) + (c));
+-	}
+-
+-	{
+-		u32 ctr = 2;
+-		u128 tctr = tmp[ctr];
+-		u128 tctrp1 = tmp[ctr + 1];
+-		u64 r0 = ((u64)(tctr)) & 0x7ffffffffffffLLU;
+-		u128 c = ((tctr) >> (51));
+-		tmp[ctr] = ((u128)(r0));
+-		tmp[ctr + 1] = ((tctrp1) + (c));
+-	}
+-	{
+-		u32 ctr = 3;
+-		u128 tctr = tmp[ctr];
+-		u128 tctrp1 = tmp[ctr + 1];
+-		u64 r0 = ((u64)(tctr)) & 0x7ffffffffffffLLU;
+-		u128 c = ((tctr) >> (51));
+-		tmp[ctr] = ((u128)(r0));
+-		tmp[ctr + 1] = ((tctrp1) + (c));
+-	}
+-}
+-
+-static __always_inline void fmul_shift_reduce(u64 *output)
+-{
+-	u64 tmp = output[4];
+-	u64 b0;
+-	{
+-		u32 ctr = 5 - 0 - 1;
+-		u64 z = output[ctr - 1];
+-		output[ctr] = z;
+-	}
+-	{
+-		u32 ctr = 5 - 1 - 1;
+-		u64 z = output[ctr - 1];
+-		output[ctr] = z;
+-	}
+-	{
+-		u32 ctr = 5 - 2 - 1;
+-		u64 z = output[ctr - 1];
+-		output[ctr] = z;
+-	}
+-	{
+-		u32 ctr = 5 - 3 - 1;
+-		u64 z = output[ctr - 1];
+-		output[ctr] = z;
+-	}
+-	output[0] = tmp;
+-	b0 = output[0];
+-	output[0] = 19 * b0;
+-}
+-
+-static __always_inline void fmul_mul_shift_reduce_(u128 *output, u64 *input,
+-						   u64 *input21)
+-{
+-	u32 i;
+-	u64 input2i;
+-	{
+-		u64 input2i = input21[0];
+-		fproduct_sum_scalar_multiplication_(output, input, input2i);
+-		fmul_shift_reduce(input);
+-	}
+-	{
+-		u64 input2i = input21[1];
+-		fproduct_sum_scalar_multiplication_(output, input, input2i);
+-		fmul_shift_reduce(input);
+-	}
+-	{
+-		u64 input2i = input21[2];
+-		fproduct_sum_scalar_multiplication_(output, input, input2i);
+-		fmul_shift_reduce(input);
+-	}
+-	{
+-		u64 input2i = input21[3];
+-		fproduct_sum_scalar_multiplication_(output, input, input2i);
+-		fmul_shift_reduce(input);
+-	}
+-	i = 4;
+-	input2i = input21[i];
+-	fproduct_sum_scalar_multiplication_(output, input, input2i);
+-}
+-
+-static __always_inline void fmul_fmul(u64 *output, u64 *input, u64 *input21)
+-{
+-	u64 tmp[5] = { input[0], input[1], input[2], input[3], input[4] };
+-	{
+-		u128 b4;
+-		u128 b0;
+-		u128 b4_;
+-		u128 b0_;
+-		u64 i0;
+-		u64 i1;
+-		u64 i0_;
+-		u64 i1_;
+-		u128 t[5] = { 0 };
+-		fmul_mul_shift_reduce_(t, tmp, input21);
+-		fproduct_carry_wide_(t);
+-		b4 = t[4];
+-		b0 = t[0];
+-		b4_ = ((b4) & (((u128)(0x7ffffffffffffLLU))));
+-		b0_ = ((b0) + (((u128)(19) * (((u64)(((b4) >> (51))))))));
+-		t[4] = b4_;
+-		t[0] = b0_;
+-		fproduct_copy_from_wide_(output, t);
+-		i0 = output[0];
+-		i1 = output[1];
+-		i0_ = i0 & 0x7ffffffffffffLLU;
+-		i1_ = i1 + (i0 >> 51);
+-		output[0] = i0_;
+-		output[1] = i1_;
+-	}
+-}
+-
+-static __always_inline void fsquare_fsquare__(u128 *tmp, u64 *output)
+-{
+-	u64 r0 = output[0];
+-	u64 r1 = output[1];
+-	u64 r2 = output[2];
+-	u64 r3 = output[3];
+-	u64 r4 = output[4];
+-	u64 d0 = r0 * 2;
+-	u64 d1 = r1 * 2;
+-	u64 d2 = r2 * 2 * 19;
+-	u64 d419 = r4 * 19;
+-	u64 d4 = d419 * 2;
+-	u128 s0 = ((((((u128)(r0) * (r0))) + (((u128)(d4) * (r1))))) +
+-		   (((u128)(d2) * (r3))));
+-	u128 s1 = ((((((u128)(d0) * (r1))) + (((u128)(d4) * (r2))))) +
+-		   (((u128)(r3 * 19) * (r3))));
+-	u128 s2 = ((((((u128)(d0) * (r2))) + (((u128)(r1) * (r1))))) +
+-		   (((u128)(d4) * (r3))));
+-	u128 s3 = ((((((u128)(d0) * (r3))) + (((u128)(d1) * (r2))))) +
+-		   (((u128)(r4) * (d419))));
+-	u128 s4 = ((((((u128)(d0) * (r4))) + (((u128)(d1) * (r3))))) +
+-		   (((u128)(r2) * (r2))));
+-	tmp[0] = s0;
+-	tmp[1] = s1;
+-	tmp[2] = s2;
+-	tmp[3] = s3;
+-	tmp[4] = s4;
+-}
+-
+-static __always_inline void fsquare_fsquare_(u128 *tmp, u64 *output)
+-{
+-	u128 b4;
+-	u128 b0;
+-	u128 b4_;
+-	u128 b0_;
+-	u64 i0;
+-	u64 i1;
+-	u64 i0_;
+-	u64 i1_;
+-	fsquare_fsquare__(tmp, output);
+-	fproduct_carry_wide_(tmp);
+-	b4 = tmp[4];
+-	b0 = tmp[0];
+-	b4_ = ((b4) & (((u128)(0x7ffffffffffffLLU))));
+-	b0_ = ((b0) + (((u128)(19) * (((u64)(((b4) >> (51))))))));
+-	tmp[4] = b4_;
+-	tmp[0] = b0_;
+-	fproduct_copy_from_wide_(output, tmp);
+-	i0 = output[0];
+-	i1 = output[1];
+-	i0_ = i0 & 0x7ffffffffffffLLU;
+-	i1_ = i1 + (i0 >> 51);
+-	output[0] = i0_;
+-	output[1] = i1_;
+-}
+-
+-static __always_inline void fsquare_fsquare_times_(u64 *output, u128 *tmp,
+-						   u32 count1)
+-{
+-	u32 i;
+-	fsquare_fsquare_(tmp, output);
+-	for (i = 1; i < count1; ++i)
+-		fsquare_fsquare_(tmp, output);
+-}
+-
+-static __always_inline void fsquare_fsquare_times(u64 *output, u64 *input,
+-						  u32 count1)
+-{
+-	u128 t[5];
+-	memcpy(output, input, 5 * sizeof(*input));
+-	fsquare_fsquare_times_(output, t, count1);
+-}
+-
+-static __always_inline void fsquare_fsquare_times_inplace(u64 *output,
+-							  u32 count1)
+-{
+-	u128 t[5];
+-	fsquare_fsquare_times_(output, t, count1);
+-}
+-
+-static __always_inline void crecip_crecip(u64 *out, u64 *z)
+-{
+-	u64 buf[20] = { 0 };
+-	u64 *a0 = buf;
+-	u64 *t00 = buf + 5;
+-	u64 *b0 = buf + 10;
+-	u64 *t01;
+-	u64 *b1;
+-	u64 *c0;
+-	u64 *a;
+-	u64 *t0;
+-	u64 *b;
+-	u64 *c;
+-	fsquare_fsquare_times(a0, z, 1);
+-	fsquare_fsquare_times(t00, a0, 2);
+-	fmul_fmul(b0, t00, z);
+-	fmul_fmul(a0, b0, a0);
+-	fsquare_fsquare_times(t00, a0, 1);
+-	fmul_fmul(b0, t00, b0);
+-	fsquare_fsquare_times(t00, b0, 5);
+-	t01 = buf + 5;
+-	b1 = buf + 10;
+-	c0 = buf + 15;
+-	fmul_fmul(b1, t01, b1);
+-	fsquare_fsquare_times(t01, b1, 10);
+-	fmul_fmul(c0, t01, b1);
+-	fsquare_fsquare_times(t01, c0, 20);
+-	fmul_fmul(t01, t01, c0);
+-	fsquare_fsquare_times_inplace(t01, 10);
+-	fmul_fmul(b1, t01, b1);
+-	fsquare_fsquare_times(t01, b1, 50);
+-	a = buf;
+-	t0 = buf + 5;
+-	b = buf + 10;
+-	c = buf + 15;
+-	fmul_fmul(c, t0, b);
+-	fsquare_fsquare_times(t0, c, 100);
+-	fmul_fmul(t0, t0, c);
+-	fsquare_fsquare_times_inplace(t0, 50);
+-	fmul_fmul(t0, t0, b);
+-	fsquare_fsquare_times_inplace(t0, 5);
+-	fmul_fmul(out, t0, a);
+-}
+-
+-static __always_inline void fsum(u64 *a, u64 *b)
+-{
+-	a[0] += b[0];
+-	a[1] += b[1];
+-	a[2] += b[2];
+-	a[3] += b[3];
+-	a[4] += b[4];
+-}
+-
+-static __always_inline void fdifference(u64 *a, u64 *b)
+-{
+-	u64 tmp[5] = { 0 };
+-	u64 b0;
+-	u64 b1;
+-	u64 b2;
+-	u64 b3;
+-	u64 b4;
+-	memcpy(tmp, b, 5 * sizeof(*b));
+-	b0 = tmp[0];
+-	b1 = tmp[1];
+-	b2 = tmp[2];
+-	b3 = tmp[3];
+-	b4 = tmp[4];
+-	tmp[0] = b0 + 0x3fffffffffff68LLU;
+-	tmp[1] = b1 + 0x3ffffffffffff8LLU;
+-	tmp[2] = b2 + 0x3ffffffffffff8LLU;
+-	tmp[3] = b3 + 0x3ffffffffffff8LLU;
+-	tmp[4] = b4 + 0x3ffffffffffff8LLU;
+-	{
+-		u64 xi = a[0];
+-		u64 yi = tmp[0];
+-		a[0] = yi - xi;
+-	}
+-	{
+-		u64 xi = a[1];
+-		u64 yi = tmp[1];
+-		a[1] = yi - xi;
+-	}
+-	{
+-		u64 xi = a[2];
+-		u64 yi = tmp[2];
+-		a[2] = yi - xi;
+-	}
+-	{
+-		u64 xi = a[3];
+-		u64 yi = tmp[3];
+-		a[3] = yi - xi;
+-	}
+-	{
+-		u64 xi = a[4];
+-		u64 yi = tmp[4];
+-		a[4] = yi - xi;
+-	}
+-}
+-
+-static __always_inline void fscalar(u64 *output, u64 *b, u64 s)
+-{
+-	u128 tmp[5];
+-	u128 b4;
+-	u128 b0;
+-	u128 b4_;
+-	u128 b0_;
+-	{
+-		u64 xi = b[0];
+-		tmp[0] = ((u128)(xi) * (s));
+-	}
+-	{
+-		u64 xi = b[1];
+-		tmp[1] = ((u128)(xi) * (s));
+-	}
+-	{
+-		u64 xi = b[2];
+-		tmp[2] = ((u128)(xi) * (s));
+-	}
+-	{
+-		u64 xi = b[3];
+-		tmp[3] = ((u128)(xi) * (s));
+-	}
+-	{
+-		u64 xi = b[4];
+-		tmp[4] = ((u128)(xi) * (s));
+-	}
+-	fproduct_carry_wide_(tmp);
+-	b4 = tmp[4];
+-	b0 = tmp[0];
+-	b4_ = ((b4) & (((u128)(0x7ffffffffffffLLU))));
+-	b0_ = ((b0) + (((u128)(19) * (((u64)(((b4) >> (51))))))));
+-	tmp[4] = b4_;
+-	tmp[0] = b0_;
+-	fproduct_copy_from_wide_(output, tmp);
+-}
+-
+-static __always_inline void fmul(u64 *output, u64 *a, u64 *b)
+-{
+-	fmul_fmul(output, a, b);
+-}
+-
+-static __always_inline void crecip(u64 *output, u64 *input)
+-{
+-	crecip_crecip(output, input);
+-}
+-
+-static __always_inline void point_swap_conditional_step(u64 *a, u64 *b,
+-							u64 swap1, u32 ctr)
+-{
+-	u32 i = ctr - 1;
+-	u64 ai = a[i];
+-	u64 bi = b[i];
+-	u64 x = swap1 & (ai ^ bi);
+-	u64 ai1 = ai ^ x;
+-	u64 bi1 = bi ^ x;
+-	a[i] = ai1;
+-	b[i] = bi1;
+-}
+-
+-static __always_inline void point_swap_conditional5(u64 *a, u64 *b, u64 swap1)
+-{
+-	point_swap_conditional_step(a, b, swap1, 5);
+-	point_swap_conditional_step(a, b, swap1, 4);
+-	point_swap_conditional_step(a, b, swap1, 3);
+-	point_swap_conditional_step(a, b, swap1, 2);
+-	point_swap_conditional_step(a, b, swap1, 1);
+-}
+-
+-static __always_inline void point_swap_conditional(u64 *a, u64 *b, u64 iswap)
+-{
+-	u64 swap1 = 0 - iswap;
+-	point_swap_conditional5(a, b, swap1);
+-	point_swap_conditional5(a + 5, b + 5, swap1);
+-}
+-
+-static __always_inline void point_copy(u64 *output, u64 *input)
+-{
+-	memcpy(output, input, 5 * sizeof(*input));
+-	memcpy(output + 5, input + 5, 5 * sizeof(*input));
+-}
+-
+-static __always_inline void addanddouble_fmonty(u64 *pp, u64 *ppq, u64 *p,
+-						u64 *pq, u64 *qmqp)
+-{
+-	u64 *qx = qmqp;
+-	u64 *x2 = pp;
+-	u64 *z2 = pp + 5;
+-	u64 *x3 = ppq;
+-	u64 *z3 = ppq + 5;
+-	u64 *x = p;
+-	u64 *z = p + 5;
+-	u64 *xprime = pq;
+-	u64 *zprime = pq + 5;
+-	u64 buf[40] = { 0 };
+-	u64 *origx = buf;
+-	u64 *origxprime0 = buf + 5;
+-	u64 *xxprime0;
+-	u64 *zzprime0;
+-	u64 *origxprime;
+-	xxprime0 = buf + 25;
+-	zzprime0 = buf + 30;
+-	memcpy(origx, x, 5 * sizeof(*x));
+-	fsum(x, z);
+-	fdifference(z, origx);
+-	memcpy(origxprime0, xprime, 5 * sizeof(*xprime));
+-	fsum(xprime, zprime);
+-	fdifference(zprime, origxprime0);
+-	fmul(xxprime0, xprime, z);
+-	fmul(zzprime0, x, zprime);
+-	origxprime = buf + 5;
+-	{
+-		u64 *xx0;
+-		u64 *zz0;
+-		u64 *xxprime;
+-		u64 *zzprime;
+-		u64 *zzzprime;
+-		xx0 = buf + 15;
+-		zz0 = buf + 20;
+-		xxprime = buf + 25;
+-		zzprime = buf + 30;
+-		zzzprime = buf + 35;
+-		memcpy(origxprime, xxprime, 5 * sizeof(*xxprime));
+-		fsum(xxprime, zzprime);
+-		fdifference(zzprime, origxprime);
+-		fsquare_fsquare_times(x3, xxprime, 1);
+-		fsquare_fsquare_times(zzzprime, zzprime, 1);
+-		fmul(z3, zzzprime, qx);
+-		fsquare_fsquare_times(xx0, x, 1);
+-		fsquare_fsquare_times(zz0, z, 1);
+-		{
+-			u64 *zzz;
+-			u64 *xx;
+-			u64 *zz;
+-			u64 scalar;
+-			zzz = buf + 10;
+-			xx = buf + 15;
+-			zz = buf + 20;
+-			fmul(x2, xx, zz);
+-			fdifference(zz, xx);
+-			scalar = 121665;
+-			fscalar(zzz, zz, scalar);
+-			fsum(zzz, xx);
+-			fmul(z2, zzz, zz);
+-		}
+-	}
+-}
+-
+-static __always_inline void
+-ladder_smallloop_cmult_small_loop_step(u64 *nq, u64 *nqpq, u64 *nq2, u64 *nqpq2,
+-				       u64 *q, u8 byt)
+-{
+-	u64 bit0 = (u64)(byt >> 7);
+-	u64 bit;
+-	point_swap_conditional(nq, nqpq, bit0);
+-	addanddouble_fmonty(nq2, nqpq2, nq, nqpq, q);
+-	bit = (u64)(byt >> 7);
+-	point_swap_conditional(nq2, nqpq2, bit);
+-}
+-
+-static __always_inline void
+-ladder_smallloop_cmult_small_loop_double_step(u64 *nq, u64 *nqpq, u64 *nq2,
+-					      u64 *nqpq2, u64 *q, u8 byt)
+-{
+-	u8 byt1;
+-	ladder_smallloop_cmult_small_loop_step(nq, nqpq, nq2, nqpq2, q, byt);
+-	byt1 = byt << 1;
+-	ladder_smallloop_cmult_small_loop_step(nq2, nqpq2, nq, nqpq, q, byt1);
+-}
+-
+-static __always_inline void
+-ladder_smallloop_cmult_small_loop(u64 *nq, u64 *nqpq, u64 *nq2, u64 *nqpq2,
+-				  u64 *q, u8 byt, u32 i)
+-{
+-	while (i--) {
+-		ladder_smallloop_cmult_small_loop_double_step(nq, nqpq, nq2,
+-							      nqpq2, q, byt);
+-		byt <<= 2;
+-	}
+-}
+-
+-static __always_inline void ladder_bigloop_cmult_big_loop(u8 *n1, u64 *nq,
+-							  u64 *nqpq, u64 *nq2,
+-							  u64 *nqpq2, u64 *q,
+-							  u32 i)
+-{
+-	while (i--) {
+-		u8 byte = n1[i];
+-		ladder_smallloop_cmult_small_loop(nq, nqpq, nq2, nqpq2, q,
+-						  byte, 4);
+-	}
+-}
+-
+-static void ladder_cmult(u64 *result, u8 *n1, u64 *q)
+-{
+-	u64 point_buf[40] = { 0 };
+-	u64 *nq = point_buf;
+-	u64 *nqpq = point_buf + 10;
+-	u64 *nq2 = point_buf + 20;
+-	u64 *nqpq2 = point_buf + 30;
+-	point_copy(nqpq, q);
+-	nq[0] = 1;
+-	ladder_bigloop_cmult_big_loop(n1, nq, nqpq, nq2, nqpq2, q, 32);
+-	point_copy(result, nq);
+-}
+-
+-static __always_inline void format_fexpand(u64 *output, const u8 *input)
+-{
+-	const u8 *x00 = input + 6;
+-	const u8 *x01 = input + 12;
+-	const u8 *x02 = input + 19;
+-	const u8 *x0 = input + 24;
+-	u64 i0, i1, i2, i3, i4, output0, output1, output2, output3, output4;
+-	i0 = get_unaligned_le64(input);
+-	i1 = get_unaligned_le64(x00);
+-	i2 = get_unaligned_le64(x01);
+-	i3 = get_unaligned_le64(x02);
+-	i4 = get_unaligned_le64(x0);
+-	output0 = i0 & 0x7ffffffffffffLLU;
+-	output1 = i1 >> 3 & 0x7ffffffffffffLLU;
+-	output2 = i2 >> 6 & 0x7ffffffffffffLLU;
+-	output3 = i3 >> 1 & 0x7ffffffffffffLLU;
+-	output4 = i4 >> 12 & 0x7ffffffffffffLLU;
+-	output[0] = output0;
+-	output[1] = output1;
+-	output[2] = output2;
+-	output[3] = output3;
+-	output[4] = output4;
+-}
+-
+-static __always_inline void format_fcontract_first_carry_pass(u64 *input)
+-{
+-	u64 t0 = input[0];
+-	u64 t1 = input[1];
+-	u64 t2 = input[2];
+-	u64 t3 = input[3];
+-	u64 t4 = input[4];
+-	u64 t1_ = t1 + (t0 >> 51);
+-	u64 t0_ = t0 & 0x7ffffffffffffLLU;
+-	u64 t2_ = t2 + (t1_ >> 51);
+-	u64 t1__ = t1_ & 0x7ffffffffffffLLU;
+-	u64 t3_ = t3 + (t2_ >> 51);
+-	u64 t2__ = t2_ & 0x7ffffffffffffLLU;
+-	u64 t4_ = t4 + (t3_ >> 51);
+-	u64 t3__ = t3_ & 0x7ffffffffffffLLU;
+-	input[0] = t0_;
+-	input[1] = t1__;
+-	input[2] = t2__;
+-	input[3] = t3__;
+-	input[4] = t4_;
+-}
+-
+-static __always_inline void format_fcontract_first_carry_full(u64 *input)
+-{
+-	format_fcontract_first_carry_pass(input);
+-	modulo_carry_top(input);
+-}
+-
+-static __always_inline void format_fcontract_second_carry_pass(u64 *input)
+-{
+-	u64 t0 = input[0];
+-	u64 t1 = input[1];
+-	u64 t2 = input[2];
+-	u64 t3 = input[3];
+-	u64 t4 = input[4];
+-	u64 t1_ = t1 + (t0 >> 51);
+-	u64 t0_ = t0 & 0x7ffffffffffffLLU;
+-	u64 t2_ = t2 + (t1_ >> 51);
+-	u64 t1__ = t1_ & 0x7ffffffffffffLLU;
+-	u64 t3_ = t3 + (t2_ >> 51);
+-	u64 t2__ = t2_ & 0x7ffffffffffffLLU;
+-	u64 t4_ = t4 + (t3_ >> 51);
+-	u64 t3__ = t3_ & 0x7ffffffffffffLLU;
+-	input[0] = t0_;
+-	input[1] = t1__;
+-	input[2] = t2__;
+-	input[3] = t3__;
+-	input[4] = t4_;
+-}
+-
+-static __always_inline void format_fcontract_second_carry_full(u64 *input)
+-{
+-	u64 i0;
+-	u64 i1;
+-	u64 i0_;
+-	u64 i1_;
+-	format_fcontract_second_carry_pass(input);
+-	modulo_carry_top(input);
+-	i0 = input[0];
+-	i1 = input[1];
+-	i0_ = i0 & 0x7ffffffffffffLLU;
+-	i1_ = i1 + (i0 >> 51);
+-	input[0] = i0_;
+-	input[1] = i1_;
+-}
+-
+-static __always_inline void format_fcontract_trim(u64 *input)
+-{
+-	u64 a0 = input[0];
+-	u64 a1 = input[1];
+-	u64 a2 = input[2];
+-	u64 a3 = input[3];
+-	u64 a4 = input[4];
+-	u64 mask0 = u64_gte_mask(a0, 0x7ffffffffffedLLU);
+-	u64 mask1 = u64_eq_mask(a1, 0x7ffffffffffffLLU);
+-	u64 mask2 = u64_eq_mask(a2, 0x7ffffffffffffLLU);
+-	u64 mask3 = u64_eq_mask(a3, 0x7ffffffffffffLLU);
+-	u64 mask4 = u64_eq_mask(a4, 0x7ffffffffffffLLU);
+-	u64 mask = (((mask0 & mask1) & mask2) & mask3) & mask4;
+-	u64 a0_ = a0 - (0x7ffffffffffedLLU & mask);
+-	u64 a1_ = a1 - (0x7ffffffffffffLLU & mask);
+-	u64 a2_ = a2 - (0x7ffffffffffffLLU & mask);
+-	u64 a3_ = a3 - (0x7ffffffffffffLLU & mask);
+-	u64 a4_ = a4 - (0x7ffffffffffffLLU & mask);
+-	input[0] = a0_;
+-	input[1] = a1_;
+-	input[2] = a2_;
+-	input[3] = a3_;
+-	input[4] = a4_;
+-}
+-
+-static __always_inline void format_fcontract_store(u8 *output, u64 *input)
+-{
+-	u64 t0 = input[0];
+-	u64 t1 = input[1];
+-	u64 t2 = input[2];
+-	u64 t3 = input[3];
+-	u64 t4 = input[4];
+-	u64 o0 = t1 << 51 | t0;
+-	u64 o1 = t2 << 38 | t1 >> 13;
+-	u64 o2 = t3 << 25 | t2 >> 26;
+-	u64 o3 = t4 << 12 | t3 >> 39;
+-	u8 *b0 = output;
+-	u8 *b1 = output + 8;
+-	u8 *b2 = output + 16;
+-	u8 *b3 = output + 24;
+-	put_unaligned_le64(o0, b0);
+-	put_unaligned_le64(o1, b1);
+-	put_unaligned_le64(o2, b2);
+-	put_unaligned_le64(o3, b3);
+-}
+-
+-static __always_inline void format_fcontract(u8 *output, u64 *input)
+-{
+-	format_fcontract_first_carry_full(input);
+-	format_fcontract_second_carry_full(input);
+-	format_fcontract_trim(input);
+-	format_fcontract_store(output, input);
+-}
+-
+-static __always_inline void format_scalar_of_point(u8 *scalar, u64 *point)
+-{
+-	u64 *x = point;
+-	u64 *z = point + 5;
+-	u64 buf[10] __aligned(32) = { 0 };
+-	u64 *zmone = buf;
+-	u64 *sc = buf + 5;
+-	crecip(zmone, z);
+-	fmul(sc, x, zmone);
+-	format_fcontract(scalar, sc);
+-}
+-
+-void curve25519_generic(u8 mypublic[CURVE25519_KEY_SIZE],
+-			const u8 secret[CURVE25519_KEY_SIZE],
+-			const u8 basepoint[CURVE25519_KEY_SIZE])
+-{
+-	u64 buf0[10] __aligned(32) = { 0 };
+-	u64 *x0 = buf0;
+-	u64 *z = buf0 + 5;
+-	u64 *q;
+-	format_fexpand(x0, basepoint);
+-	z[0] = 1;
+-	q = buf0;
+-	{
+-		u8 e[32] __aligned(32) = { 0 };
+-		u8 *scalar;
+-		memcpy(e, secret, 32);
+-		curve25519_clamp_secret(e);
+-		scalar = e;
+-		{
+-			u64 buf[15] = { 0 };
+-			u64 *nq = buf;
+-			u64 *x = nq;
+-			x[0] = 1;
+-			ladder_cmult(nq, scalar, q);
+-			format_scalar_of_point(mypublic, nq);
+-			memzero_explicit(buf, sizeof(buf));
+-		}
+-		memzero_explicit(e, sizeof(e));
+-	}
+-	memzero_explicit(buf0, sizeof(buf0));
+-}
+--- a/lib/crypto/curve25519-hacl64_rust.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/lib/crypto/curve25519-hacl64_rust.rs	2026-12-22 04:15:23.851251536 +0000
+@@ -0,0 +1,968 @@
++// SPDX-License-Identifier: GPL-2.0 OR MIT
++/*
++ * Copyright (C) 2016-2017 INRIA and Microsoft Corporation.
++ * Copyright (C) 2018-2019 Jason A. Donenfeld <Jason@zx2c4.com>. All Rights Reserved.
++ *
++ * Rust 1:1 transcription of lib/crypto/curve25519-hacl64.c.
++ *
++ * This is a machine-generated formally verified implementation of Curve25519
++ * ECDH from: <https://github.com/mitls/hacl-star>. Though originally machine
++ * generated, it has been tweaked to be suitable for use in the kernel. It is
++ * optimized for 64-bit machines that can efficiently work with 128-bit
++ * integer types.
++ *
++ * Generic software path only; architecture acceleration is not claimed.
++ */
++
++//! HACL64 Curve25519 scalar multiplication backend.
++
++
++#[repr(align(32))]
++struct AlignedU64x10([u64; 10]);
++
++#[repr(align(32))]
++struct AlignedU8x32([u8; 32]);
++
++#[inline(always)]
++unsafe fn memcpy_u8(dst: *mut u8, src: *const u8, n: usize) {
++    unsafe {
++    core::ptr::copy_nonoverlapping(src, dst, n);
++    }
++}
++
++#[inline(always)]
++unsafe fn memzero_explicit_u8(ptr: *mut u8, len: usize) {
++    unsafe {
++    let mut i: usize = 0;
++    while i < len {
++        core::ptr::write_volatile(ptr.add(i), 0u8);
++        i += 1;
++    }
++    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
++    }
++}
++
++#[inline(always)]
++unsafe fn copy_u64(dst: *mut u64, src: *const u64, count: usize) {
++    unsafe {
++    core::ptr::copy_nonoverlapping(src, dst, count);
++    }
++}
++
++#[inline(always)]
++unsafe fn get_unaligned_le64(ptr: *const u8) -> u64 {
++    unsafe {
++    let mut tmp = [0u8; 8];
++    memcpy_u8(tmp.as_mut_ptr(), ptr, 8);
++    u64::from_le_bytes(tmp)
++    }
++}
++
++#[inline(always)]
++unsafe fn put_unaligned_le64(val: u64, ptr: *mut u8) {
++    unsafe {
++    let bytes = val.to_le_bytes();
++    memcpy_u8(ptr, bytes.as_ptr(), 8);
++    }
++}
++
++#[inline(always)]
++unsafe fn curve25519_clamp_secret(secret: *mut u8) {
++    unsafe {
++    *secret.add(0) &= 248u8;
++    *secret.add(31) = (*secret.add(31) & 127u8) | 64u8;
++    }
++}
++
++#[inline(always)]
++fn u64_eq_mask(a: u64, b: u64) -> u64 {
++    let x: u64 = a ^ b;
++    let minus_x: u64 = (!x).wrapping_add(1u64);
++    let x_or_minus_x: u64 = x | minus_x;
++    let xnx: u64 = x_or_minus_x >> 63u32;
++    let c: u64 = xnx.wrapping_sub(1u64);
++    c
++}
++
++#[inline(always)]
++fn u64_gte_mask(a: u64, b: u64) -> u64 {
++    let x: u64 = a;
++    let y: u64 = b;
++    let x_xor_y: u64 = x ^ y;
++    let x_sub_y: u64 = x.wrapping_sub(y);
++    let x_sub_y_xor_y: u64 = x_sub_y ^ y;
++    let q: u64 = x_xor_y | x_sub_y_xor_y;
++    let x_xor_q: u64 = x ^ q;
++    let x_xor_q_: u64 = x_xor_q >> 63u32;
++    let c: u64 = x_xor_q_.wrapping_sub(1u64);
++    c
++}
++
++#[inline(always)]
++unsafe fn modulo_carry_top(b: *mut u64) {
++    unsafe {
++    let b4: u64 = *b.add(4);
++    let b0: u64 = *b.add(0);
++    let b4_: u64 = b4 & 0x7ffffffffffffu64;
++    let b0_: u64 = b0.wrapping_add(19u64.wrapping_mul(b4 >> 51));
++    *b.add(4) = b4_;
++    *b.add(0) = b0_;
++    }
++}
++
++#[inline(always)]
++unsafe fn fproduct_copy_from_wide_(output: *mut u64, input: *const u128) {
++    unsafe {
++    {
++        let xi: u128 = *input.add(0);
++        *output.add(0) = xi as u64;
++    }
++    {
++        let xi: u128 = *input.add(1);
++        *output.add(1) = xi as u64;
++    }
++    {
++        let xi: u128 = *input.add(2);
++        *output.add(2) = xi as u64;
++    }
++    {
++        let xi: u128 = *input.add(3);
++        *output.add(3) = xi as u64;
++    }
++    {
++        let xi: u128 = *input.add(4);
++        *output.add(4) = xi as u64;
++    }
++    }
++}
++
++#[inline(always)]
++unsafe fn fproduct_sum_scalar_multiplication_(output: *mut u128, input: *const u64, s: u64) {
++    unsafe {
++    *output.add(0) = (*output.add(0)).wrapping_add((*input.add(0) as u128).wrapping_mul(s as u128));
++    *output.add(1) = (*output.add(1)).wrapping_add((*input.add(1) as u128).wrapping_mul(s as u128));
++    *output.add(2) = (*output.add(2)).wrapping_add((*input.add(2) as u128).wrapping_mul(s as u128));
++    *output.add(3) = (*output.add(3)).wrapping_add((*input.add(3) as u128).wrapping_mul(s as u128));
++    *output.add(4) = (*output.add(4)).wrapping_add((*input.add(4) as u128).wrapping_mul(s as u128));
++    }
++}
++
++#[inline(always)]
++unsafe fn fproduct_carry_wide_(tmp: *mut u128) {
++    unsafe {
++    {
++        let ctr: u32 = 0;
++        let tctr: u128 = *tmp.add(ctr as usize);
++        let tctrp1: u128 = *tmp.add((ctr + 1) as usize);
++        let r0: u64 = (tctr as u64) & 0x7ffffffffffffu64;
++        let c: u128 = tctr >> 51;
++        *tmp.add(ctr as usize) = r0 as u128;
++        *tmp.add((ctr + 1) as usize) = tctrp1.wrapping_add(c);
++    }
++    {
++        let ctr: u32 = 1;
++        let tctr: u128 = *tmp.add(ctr as usize);
++        let tctrp1: u128 = *tmp.add((ctr + 1) as usize);
++        let r0: u64 = (tctr as u64) & 0x7ffffffffffffu64;
++        let c: u128 = tctr >> 51;
++        *tmp.add(ctr as usize) = r0 as u128;
++        *tmp.add((ctr + 1) as usize) = tctrp1.wrapping_add(c);
++    }
++    {
++        let ctr: u32 = 2;
++        let tctr: u128 = *tmp.add(ctr as usize);
++        let tctrp1: u128 = *tmp.add((ctr + 1) as usize);
++        let r0: u64 = (tctr as u64) & 0x7ffffffffffffu64;
++        let c: u128 = tctr >> 51;
++        *tmp.add(ctr as usize) = r0 as u128;
++        *tmp.add((ctr + 1) as usize) = tctrp1.wrapping_add(c);
++    }
++    {
++        let ctr: u32 = 3;
++        let tctr: u128 = *tmp.add(ctr as usize);
++        let tctrp1: u128 = *tmp.add((ctr + 1) as usize);
++        let r0: u64 = (tctr as u64) & 0x7ffffffffffffu64;
++        let c: u128 = tctr >> 51;
++        *tmp.add(ctr as usize) = r0 as u128;
++        *tmp.add((ctr + 1) as usize) = tctrp1.wrapping_add(c);
++    }
++    }
++}
++
++#[inline(always)]
++unsafe fn fmul_shift_reduce(output: *mut u64) {
++    unsafe {
++    let tmp: u64 = *output.add(4);
++    let b0: u64;
++    {
++        let ctr: usize = 5 - 0 - 1;
++        let z: u64 = *output.add(ctr - 1);
++        *output.add(ctr) = z;
++    }
++    {
++        let ctr: usize = 5 - 1 - 1;
++        let z: u64 = *output.add(ctr - 1);
++        *output.add(ctr) = z;
++    }
++    {
++        let ctr: usize = 5 - 2 - 1;
++        let z: u64 = *output.add(ctr - 1);
++        *output.add(ctr) = z;
++    }
++    {
++        let ctr: usize = 5 - 3 - 1;
++        let z: u64 = *output.add(ctr - 1);
++        *output.add(ctr) = z;
++    }
++    *output.add(0) = tmp;
++    b0 = *output.add(0);
++    *output.add(0) = 19u64.wrapping_mul(b0);
++    }
++}
++
++#[inline(always)]
++unsafe fn fmul_mul_shift_reduce_(output: *mut u128, input: *mut u64, input21: *const u64) {
++    unsafe {
++    let i: u32;
++    let input2i: u64;
++    {
++        let input2i_0: u64 = *input21.add(0);
++        fproduct_sum_scalar_multiplication_(output, input as *const u64, input2i_0);
++        fmul_shift_reduce(input);
++    }
++    {
++        let input2i_1: u64 = *input21.add(1);
++        fproduct_sum_scalar_multiplication_(output, input as *const u64, input2i_1);
++        fmul_shift_reduce(input);
++    }
++    {
++        let input2i_2: u64 = *input21.add(2);
++        fproduct_sum_scalar_multiplication_(output, input as *const u64, input2i_2);
++        fmul_shift_reduce(input);
++    }
++    {
++        let input2i_3: u64 = *input21.add(3);
++        fproduct_sum_scalar_multiplication_(output, input as *const u64, input2i_3);
++        fmul_shift_reduce(input);
++    }
++    i = 4;
++    input2i = *input21.add(i as usize);
++    fproduct_sum_scalar_multiplication_(output, input as *const u64, input2i);
++    }
++}
++
++#[inline(always)]
++unsafe fn fmul_fmul(output: *mut u64, input: *const u64, input21: *const u64) {
++    unsafe {
++    let mut tmp: [u64; 5] = [*input.add(0), *input.add(1), *input.add(2), *input.add(3), *input.add(4)];
++    {
++        let b4: u128;
++        let b0: u128;
++        let b4_: u128;
++        let b0_: u128;
++        let i0: u64;
++        let i1: u64;
++        let i0_: u64;
++        let i1_: u64;
++        let mut t: [u128; 5] = [0u128; 5];
++        fmul_mul_shift_reduce_(t.as_mut_ptr(), tmp.as_mut_ptr(), input21);
++        fproduct_carry_wide_(t.as_mut_ptr());
++        b4 = t[4];
++        b0 = t[0];
++        b4_ = b4 & (0x7ffffffffffffu64 as u128);
++        b0_ = b0.wrapping_add((19u64 as u128).wrapping_mul(((b4 >> 51) as u64) as u128));
++        t[4] = b4_;
++        t[0] = b0_;
++        fproduct_copy_from_wide_(output, t.as_ptr());
++        i0 = *output.add(0);
++        i1 = *output.add(1);
++        i0_ = i0 & 0x7ffffffffffffu64;
++        i1_ = i1.wrapping_add(i0 >> 51);
++        *output.add(0) = i0_;
++        *output.add(1) = i1_;
++    }
++    }
++}
++
++#[inline(always)]
++unsafe fn fsquare_fsquare__(tmp: *mut u128, output: *const u64) {
++    unsafe {
++    let r0: u64 = *output.add(0);
++    let r1: u64 = *output.add(1);
++    let r2: u64 = *output.add(2);
++    let r3: u64 = *output.add(3);
++    let r4: u64 = *output.add(4);
++    let d0: u64 = r0.wrapping_mul(2);
++    let d1: u64 = r1.wrapping_mul(2);
++    let d2: u64 = r2.wrapping_mul(2).wrapping_mul(19);
++    let d419: u64 = r4.wrapping_mul(19);
++    let d4: u64 = d419.wrapping_mul(2);
++    let s0: u128 = ((r0 as u128).wrapping_mul(r0 as u128))
++        .wrapping_add((d4 as u128).wrapping_mul(r1 as u128))
++        .wrapping_add((d2 as u128).wrapping_mul(r3 as u128));
++    let s1: u128 = ((d0 as u128).wrapping_mul(r1 as u128))
++        .wrapping_add((d4 as u128).wrapping_mul(r2 as u128))
++        .wrapping_add((r3.wrapping_mul(19) as u128).wrapping_mul(r3 as u128));
++    let s2: u128 = ((d0 as u128).wrapping_mul(r2 as u128))
++        .wrapping_add((r1 as u128).wrapping_mul(r1 as u128))
++        .wrapping_add((d4 as u128).wrapping_mul(r3 as u128));
++    let s3: u128 = ((d0 as u128).wrapping_mul(r3 as u128))
++        .wrapping_add((d1 as u128).wrapping_mul(r2 as u128))
++        .wrapping_add((r4 as u128).wrapping_mul(d419 as u128));
++    let s4: u128 = ((d0 as u128).wrapping_mul(r4 as u128))
++        .wrapping_add((d1 as u128).wrapping_mul(r3 as u128))
++        .wrapping_add((r2 as u128).wrapping_mul(r2 as u128));
++    *tmp.add(0) = s0;
++    *tmp.add(1) = s1;
++    *tmp.add(2) = s2;
++    *tmp.add(3) = s3;
++    *tmp.add(4) = s4;
++    }
++}
++
++#[inline(always)]
++unsafe fn fsquare_fsquare_(tmp: *mut u128, output: *mut u64) {
++    unsafe {
++    let b4: u128;
++    let b0: u128;
++    let b4_: u128;
++    let b0_: u128;
++    let i0: u64;
++    let i1: u64;
++    let i0_: u64;
++    let i1_: u64;
++    fsquare_fsquare__(tmp, output as *const u64);
++    fproduct_carry_wide_(tmp);
++    b4 = *tmp.add(4);
++    b0 = *tmp.add(0);
++    b4_ = b4 & (0x7ffffffffffffu64 as u128);
++    b0_ = b0.wrapping_add((19u64 as u128).wrapping_mul(((b4 >> 51) as u64) as u128));
++    *tmp.add(4) = b4_;
++    *tmp.add(0) = b0_;
++    fproduct_copy_from_wide_(output, tmp as *const u128);
++    i0 = *output.add(0);
++    i1 = *output.add(1);
++    i0_ = i0 & 0x7ffffffffffffu64;
++    i1_ = i1.wrapping_add(i0 >> 51);
++    *output.add(0) = i0_;
++    *output.add(1) = i1_;
++    }
++}
++
++#[inline(always)]
++unsafe fn fsquare_fsquare_times_(output: *mut u64, tmp: *mut u128, count1: u32) {
++    unsafe {
++    let mut i: u32;
++    fsquare_fsquare_(tmp, output);
++    i = 1;
++    while i < count1 {
++        fsquare_fsquare_(tmp, output);
++        i += 1;
++    }
++    }
++}
++
++#[inline(always)]
++unsafe fn fsquare_fsquare_times(output: *mut u64, input: *const u64, count1: u32) {
++    unsafe {
++    let mut t: [u128; 5] = [0u128; 5];
++    copy_u64(output, input, 5);
++    fsquare_fsquare_times_(output, t.as_mut_ptr(), count1);
++    }
++}
++
++#[inline(always)]
++unsafe fn fsquare_fsquare_times_inplace(output: *mut u64, count1: u32) {
++    unsafe {
++    let mut t: [u128; 5] = [0u128; 5];
++    fsquare_fsquare_times_(output, t.as_mut_ptr(), count1);
++    }
++}
++
++#[inline(always)]
++unsafe fn crecip_crecip(out: *mut u64, z: *const u64) {
++    unsafe {
++    let mut buf: [u64; 20] = [0u64; 20];
++    let a0: *mut u64 = buf.as_mut_ptr();
++    let t00: *mut u64 = buf.as_mut_ptr().add(5);
++    let b0: *mut u64 = buf.as_mut_ptr().add(10);
++    let t01: *mut u64;
++    let b1: *mut u64;
++    let c0: *mut u64;
++    let a: *mut u64;
++    let t0: *mut u64;
++    let b: *mut u64;
++    let c: *mut u64;
++    fsquare_fsquare_times(a0, z, 1);
++    fsquare_fsquare_times(t00, a0 as *const u64, 2);
++    fmul_fmul(b0, t00 as *const u64, z);
++    fmul_fmul(a0, b0 as *const u64, a0 as *const u64);
++    fsquare_fsquare_times(t00, a0 as *const u64, 1);
++    fmul_fmul(b0, t00 as *const u64, b0 as *const u64);
++    fsquare_fsquare_times(t00, b0 as *const u64, 5);
++    t01 = buf.as_mut_ptr().add(5);
++    b1 = buf.as_mut_ptr().add(10);
++    c0 = buf.as_mut_ptr().add(15);
++    fmul_fmul(b1, t01 as *const u64, b1 as *const u64);
++    fsquare_fsquare_times(t01, b1 as *const u64, 10);
++    fmul_fmul(c0, t01 as *const u64, b1 as *const u64);
++    fsquare_fsquare_times(t01, c0 as *const u64, 20);
++    fmul_fmul(t01, t01 as *const u64, c0 as *const u64);
++    fsquare_fsquare_times_inplace(t01, 10);
++    fmul_fmul(b1, t01 as *const u64, b1 as *const u64);
++    fsquare_fsquare_times(t01, b1 as *const u64, 50);
++    a = buf.as_mut_ptr();
++    t0 = buf.as_mut_ptr().add(5);
++    b = buf.as_mut_ptr().add(10);
++    c = buf.as_mut_ptr().add(15);
++    fmul_fmul(c, t0 as *const u64, b as *const u64);
++    fsquare_fsquare_times(t0, c as *const u64, 100);
++    fmul_fmul(t0, t0 as *const u64, c as *const u64);
++    fsquare_fsquare_times_inplace(t0, 50);
++    fmul_fmul(t0, t0 as *const u64, b as *const u64);
++    fsquare_fsquare_times_inplace(t0, 5);
++    fmul_fmul(out, t0 as *const u64, a as *const u64);
++    }
++}
++
++#[inline(always)]
++unsafe fn fsum(a: *mut u64, b: *const u64) {
++    unsafe {
++    *a.add(0) = (*a.add(0)).wrapping_add(*b.add(0));
++    *a.add(1) = (*a.add(1)).wrapping_add(*b.add(1));
++    *a.add(2) = (*a.add(2)).wrapping_add(*b.add(2));
++    *a.add(3) = (*a.add(3)).wrapping_add(*b.add(3));
++    *a.add(4) = (*a.add(4)).wrapping_add(*b.add(4));
++    }
++}
++
++#[inline(always)]
++unsafe fn fdifference(a: *mut u64, b: *const u64) {
++    unsafe {
++    let mut tmp: [u64; 5] = [0u64; 5];
++    let b0v: u64;
++    let b1v: u64;
++    let b2v: u64;
++    let b3v: u64;
++    let b4v: u64;
++    copy_u64(tmp.as_mut_ptr(), b, 5);
++    b0v = tmp[0];
++    b1v = tmp[1];
++    b2v = tmp[2];
++    b3v = tmp[3];
++    b4v = tmp[4];
++    tmp[0] = b0v.wrapping_add(0x3fffffffffff68u64);
++    tmp[1] = b1v.wrapping_add(0x3ffffffffffff8u64);
++    tmp[2] = b2v.wrapping_add(0x3ffffffffffff8u64);
++    tmp[3] = b3v.wrapping_add(0x3ffffffffffff8u64);
++    tmp[4] = b4v.wrapping_add(0x3ffffffffffff8u64);
++    {
++        let xi: u64 = *a.add(0);
++        let yi: u64 = tmp[0];
++        *a.add(0) = yi.wrapping_sub(xi);
++    }
++    {
++        let xi: u64 = *a.add(1);
++        let yi: u64 = tmp[1];
++        *a.add(1) = yi.wrapping_sub(xi);
++    }
++    {
++        let xi: u64 = *a.add(2);
++        let yi: u64 = tmp[2];
++        *a.add(2) = yi.wrapping_sub(xi);
++    }
++    {
++        let xi: u64 = *a.add(3);
++        let yi: u64 = tmp[3];
++        *a.add(3) = yi.wrapping_sub(xi);
++    }
++    {
++        let xi: u64 = *a.add(4);
++        let yi: u64 = tmp[4];
++        *a.add(4) = yi.wrapping_sub(xi);
++    }
++    }
++}
++
++#[inline(always)]
++unsafe fn fscalar(output: *mut u64, b: *const u64, s: u64) {
++    unsafe {
++    let mut tmp: [u128; 5] = [0u128; 5];
++    let b4: u128;
++    let b0: u128;
++    let b4_: u128;
++    let b0_: u128;
++    {
++        let xi: u64 = *b.add(0);
++        tmp[0] = (xi as u128).wrapping_mul(s as u128);
++    }
++    {
++        let xi: u64 = *b.add(1);
++        tmp[1] = (xi as u128).wrapping_mul(s as u128);
++    }
++    {
++        let xi: u64 = *b.add(2);
++        tmp[2] = (xi as u128).wrapping_mul(s as u128);
++    }
++    {
++        let xi: u64 = *b.add(3);
++        tmp[3] = (xi as u128).wrapping_mul(s as u128);
++    }
++    {
++        let xi: u64 = *b.add(4);
++        tmp[4] = (xi as u128).wrapping_mul(s as u128);
++    }
++    fproduct_carry_wide_(tmp.as_mut_ptr());
++    b4 = tmp[4];
++    b0 = tmp[0];
++    b4_ = b4 & (0x7ffffffffffffu64 as u128);
++    b0_ = b0.wrapping_add((19u64 as u128).wrapping_mul(((b4 >> 51) as u64) as u128));
++    tmp[4] = b4_;
++    tmp[0] = b0_;
++    fproduct_copy_from_wide_(output, tmp.as_ptr());
++    }
++}
++
++#[inline(always)]
++unsafe fn fmul(output: *mut u64, a: *const u64, b: *const u64) {
++    unsafe {
++    fmul_fmul(output, a, b);
++    }
++}
++
++#[inline(always)]
++unsafe fn crecip(output: *mut u64, input: *const u64) {
++    unsafe {
++    crecip_crecip(output, input);
++    }
++}
++
++#[inline(always)]
++unsafe fn point_swap_conditional_step(a: *mut u64, b: *mut u64, swap1: u64, ctr: u32) {
++    unsafe {
++    let i: u32 = ctr.wrapping_sub(1);
++    let ai: u64 = *a.add(i as usize);
++    let bi: u64 = *b.add(i as usize);
++    let x: u64 = swap1 & (ai ^ bi);
++    let ai1: u64 = ai ^ x;
++    let bi1: u64 = bi ^ x;
++    *a.add(i as usize) = ai1;
++    *b.add(i as usize) = bi1;
++    }
++}
++
++#[inline(always)]
++unsafe fn point_swap_conditional5(a: *mut u64, b: *mut u64, swap1: u64) {
++    unsafe {
++    point_swap_conditional_step(a, b, swap1, 5);
++    point_swap_conditional_step(a, b, swap1, 4);
++    point_swap_conditional_step(a, b, swap1, 3);
++    point_swap_conditional_step(a, b, swap1, 2);
++    point_swap_conditional_step(a, b, swap1, 1);
++    }
++}
++
++#[inline(always)]
++unsafe fn point_swap_conditional(a: *mut u64, b: *mut u64, iswap: u64) {
++    unsafe {
++    let swap1: u64 = (0u64).wrapping_sub(iswap);
++    point_swap_conditional5(a, b, swap1);
++    point_swap_conditional5(a.add(5), b.add(5), swap1);
++    }
++}
++
++#[inline(always)]
++unsafe fn point_copy(output: *mut u64, input: *const u64) {
++    unsafe {
++    copy_u64(output, input, 5);
++    copy_u64(output.add(5), input.add(5), 5);
++    }
++}
++
++#[inline(always)]
++unsafe fn addanddouble_fmonty(
++    pp: *mut u64,
++    ppq: *mut u64,
++    p: *mut u64,
++    pq: *mut u64,
++    qmqp: *const u64,
++) {
++    unsafe {
++    let qx: *const u64 = qmqp;
++    let x2: *mut u64 = pp;
++    let z2: *mut u64 = pp.add(5);
++    let x3: *mut u64 = ppq;
++    let z3: *mut u64 = ppq.add(5);
++    let x: *mut u64 = p;
++    let z: *mut u64 = p.add(5);
++    let xprime: *mut u64 = pq;
++    let zprime: *mut u64 = pq.add(5);
++    let mut buf: [u64; 40] = [0u64; 40];
++    let origx: *mut u64 = buf.as_mut_ptr();
++    let origxprime0: *mut u64 = buf.as_mut_ptr().add(5);
++    let xxprime0: *mut u64;
++    let zzprime0: *mut u64;
++    let origxprime: *mut u64;
++    xxprime0 = buf.as_mut_ptr().add(25);
++    zzprime0 = buf.as_mut_ptr().add(30);
++    copy_u64(origx, x as *const u64, 5);
++    fsum(x, z as *const u64);
++    fdifference(z, origx as *const u64);
++    copy_u64(origxprime0, xprime as *const u64, 5);
++    fsum(xprime, zprime as *const u64);
++    fdifference(zprime, origxprime0 as *const u64);
++    fmul(xxprime0, xprime as *const u64, z as *const u64);
++    fmul(zzprime0, x as *const u64, zprime as *const u64);
++    origxprime = buf.as_mut_ptr().add(5);
++    {
++        let xx0: *mut u64;
++        let zz0: *mut u64;
++        let xxprime: *mut u64;
++        let zzprime: *mut u64;
++        let zzzprime: *mut u64;
++        xx0 = buf.as_mut_ptr().add(15);
++        zz0 = buf.as_mut_ptr().add(20);
++        xxprime = buf.as_mut_ptr().add(25);
++        zzprime = buf.as_mut_ptr().add(30);
++        zzzprime = buf.as_mut_ptr().add(35);
++        copy_u64(origxprime, xxprime as *const u64, 5);
++        fsum(xxprime, zzprime as *const u64);
++        fdifference(zzprime, origxprime as *const u64);
++        fsquare_fsquare_times(x3, xxprime as *const u64, 1);
++        fsquare_fsquare_times(zzzprime, zzprime as *const u64, 1);
++        fmul(z3, zzzprime as *const u64, qx);
++        fsquare_fsquare_times(xx0, x as *const u64, 1);
++        fsquare_fsquare_times(zz0, z as *const u64, 1);
++        {
++            let zzz: *mut u64;
++            let xx: *mut u64;
++            let zz: *mut u64;
++            let scalar: u64;
++            zzz = buf.as_mut_ptr().add(10);
++            xx = buf.as_mut_ptr().add(15);
++            zz = buf.as_mut_ptr().add(20);
++            fmul(x2, xx as *const u64, zz as *const u64);
++            fdifference(zz, xx as *const u64);
++            scalar = 121665u64;
++            fscalar(zzz, zz as *const u64, scalar);
++            fsum(zzz, xx as *const u64);
++            fmul(z2, zzz as *const u64, zz as *const u64);
++        }
++    }
++    }
++}
++
++#[inline(always)]
++unsafe fn ladder_smallloop_cmult_small_loop_step(
++    nq: *mut u64,
++    nqpq: *mut u64,
++    nq2: *mut u64,
++    nqpq2: *mut u64,
++    q: *const u64,
++    byt: u8,
++) {
++    unsafe {
++    let bit0: u64 = (byt >> 7) as u64;
++    let bit: u64;
++    point_swap_conditional(nq, nqpq, bit0);
++    addanddouble_fmonty(nq2, nqpq2, nq, nqpq, q);
++    bit = (byt >> 7) as u64;
++    point_swap_conditional(nq2, nqpq2, bit);
++    }
++}
++
++#[inline(always)]
++unsafe fn ladder_smallloop_cmult_small_loop_double_step(
++    nq: *mut u64,
++    nqpq: *mut u64,
++    nq2: *mut u64,
++    nqpq2: *mut u64,
++    q: *const u64,
++    byt: u8,
++) {
++    unsafe {
++    let byt1: u8;
++    ladder_smallloop_cmult_small_loop_step(nq, nqpq, nq2, nqpq2, q, byt);
++    byt1 = byt << 1;
++    ladder_smallloop_cmult_small_loop_step(nq2, nqpq2, nq, nqpq, q, byt1);
++    }
++}
++
++#[inline(always)]
++unsafe fn ladder_smallloop_cmult_small_loop(
++    nq: *mut u64,
++    nqpq: *mut u64,
++    nq2: *mut u64,
++    nqpq2: *mut u64,
++    q: *const u64,
++    byt: u8,
++    mut i: u32,
++) {
++    unsafe {
++    let mut byt_local: u8 = byt;
++    while i != 0 {
++        i -= 1;
++        ladder_smallloop_cmult_small_loop_double_step(nq, nqpq, nq2, nqpq2, q, byt_local);
++        byt_local = byt_local << 2;
++    }
++    }
++}
++
++#[inline(always)]
++unsafe fn ladder_bigloop_cmult_big_loop(
++    n1: *const u8,
++    nq: *mut u64,
++    nqpq: *mut u64,
++    nq2: *mut u64,
++    nqpq2: *mut u64,
++    q: *const u64,
++    mut i: u32,
++) {
++    unsafe {
++    while i != 0 {
++        i -= 1;
++        let byte: u8 = *n1.add(i as usize);
++        ladder_smallloop_cmult_small_loop(nq, nqpq, nq2, nqpq2, q, byte, 4);
++    }
++    }
++}
++
++#[inline(always)]
++unsafe fn ladder_cmult(result: *mut u64, n1: *const u8, q: *const u64) {
++    unsafe {
++    let mut point_buf: [u64; 40] = [0u64; 40];
++    let nq: *mut u64 = point_buf.as_mut_ptr();
++    let nqpq: *mut u64 = point_buf.as_mut_ptr().add(10);
++    let nq2: *mut u64 = point_buf.as_mut_ptr().add(20);
++    let nqpq2: *mut u64 = point_buf.as_mut_ptr().add(30);
++    point_copy(nqpq, q);
++    *nq.add(0) = 1;
++    ladder_bigloop_cmult_big_loop(n1, nq, nqpq, nq2, nqpq2, q, 32);
++    point_copy(result, nq as *const u64);
++    }
++}
++
++#[inline(always)]
++unsafe fn format_fexpand(output: *mut u64, input: *const u8) {
++    unsafe {
++    let x00: *const u8 = input.add(6);
++    let x01: *const u8 = input.add(12);
++    let x02: *const u8 = input.add(19);
++    let x0: *const u8 = input.add(24);
++    let i0: u64;
++    let i1: u64;
++    let i2: u64;
++    let i3: u64;
++    let i4: u64;
++    let output0: u64;
++    let output1: u64;
++    let output2: u64;
++    let output3: u64;
++    let output4: u64;
++    i0 = get_unaligned_le64(input);
++    i1 = get_unaligned_le64(x00);
++    i2 = get_unaligned_le64(x01);
++    i3 = get_unaligned_le64(x02);
++    i4 = get_unaligned_le64(x0);
++    output0 = i0 & 0x7ffffffffffffu64;
++    output1 = (i1 >> 3) & 0x7ffffffffffffu64;
++    output2 = (i2 >> 6) & 0x7ffffffffffffu64;
++    output3 = (i3 >> 1) & 0x7ffffffffffffu64;
++    output4 = (i4 >> 12) & 0x7ffffffffffffu64;
++    *output.add(0) = output0;
++    *output.add(1) = output1;
++    *output.add(2) = output2;
++    *output.add(3) = output3;
++    *output.add(4) = output4;
++    }
++}
++
++#[inline(always)]
++unsafe fn format_fcontract_first_carry_pass(input: *mut u64) {
++    unsafe {
++    let t0: u64 = *input.add(0);
++    let t1: u64 = *input.add(1);
++    let t2: u64 = *input.add(2);
++    let t3: u64 = *input.add(3);
++    let t4: u64 = *input.add(4);
++    let t1_: u64 = t1.wrapping_add(t0 >> 51);
++    let t0_: u64 = t0 & 0x7ffffffffffffu64;
++    let t2_: u64 = t2.wrapping_add(t1_ >> 51);
++    let t1__: u64 = t1_ & 0x7ffffffffffffu64;
++    let t3_: u64 = t3.wrapping_add(t2_ >> 51);
++    let t2__: u64 = t2_ & 0x7ffffffffffffu64;
++    let t4_: u64 = t4.wrapping_add(t3_ >> 51);
++    let t3__: u64 = t3_ & 0x7ffffffffffffu64;
++    *input.add(0) = t0_;
++    *input.add(1) = t1__;
++    *input.add(2) = t2__;
++    *input.add(3) = t3__;
++    *input.add(4) = t4_;
++    }
++}
++
++#[inline(always)]
++unsafe fn format_fcontract_first_carry_full(input: *mut u64) {
++    unsafe {
++    format_fcontract_first_carry_pass(input);
++    modulo_carry_top(input);
++    }
++}
++
++#[inline(always)]
++unsafe fn format_fcontract_second_carry_pass(input: *mut u64) {
++    unsafe {
++    let t0: u64 = *input.add(0);
++    let t1: u64 = *input.add(1);
++    let t2: u64 = *input.add(2);
++    let t3: u64 = *input.add(3);
++    let t4: u64 = *input.add(4);
++    let t1_: u64 = t1.wrapping_add(t0 >> 51);
++    let t0_: u64 = t0 & 0x7ffffffffffffu64;
++    let t2_: u64 = t2.wrapping_add(t1_ >> 51);
++    let t1__: u64 = t1_ & 0x7ffffffffffffu64;
++    let t3_: u64 = t3.wrapping_add(t2_ >> 51);
++    let t2__: u64 = t2_ & 0x7ffffffffffffu64;
++    let t4_: u64 = t4.wrapping_add(t3_ >> 51);
++    let t3__: u64 = t3_ & 0x7ffffffffffffu64;
++    *input.add(0) = t0_;
++    *input.add(1) = t1__;
++    *input.add(2) = t2__;
++    *input.add(3) = t3__;
++    *input.add(4) = t4_;
++    }
++}
++
++#[inline(always)]
++unsafe fn format_fcontract_second_carry_full(input: *mut u64) {
++    unsafe {
++    let i0: u64;
++    let i1: u64;
++    let i0_: u64;
++    let i1_: u64;
++    format_fcontract_second_carry_pass(input);
++    modulo_carry_top(input);
++    i0 = *input.add(0);
++    i1 = *input.add(1);
++    i0_ = i0 & 0x7ffffffffffffu64;
++    i1_ = i1.wrapping_add(i0 >> 51);
++    *input.add(0) = i0_;
++    *input.add(1) = i1_;
++    }
++}
++
++#[inline(always)]
++unsafe fn format_fcontract_trim(input: *mut u64) {
++    unsafe {
++    let a0: u64 = *input.add(0);
++    let a1: u64 = *input.add(1);
++    let a2: u64 = *input.add(2);
++    let a3: u64 = *input.add(3);
++    let a4: u64 = *input.add(4);
++    let mask0: u64 = u64_gte_mask(a0, 0x7ffffffffffedu64);
++    let mask1: u64 = u64_eq_mask(a1, 0x7ffffffffffffu64);
++    let mask2: u64 = u64_eq_mask(a2, 0x7ffffffffffffu64);
++    let mask3: u64 = u64_eq_mask(a3, 0x7ffffffffffffu64);
++    let mask4: u64 = u64_eq_mask(a4, 0x7ffffffffffffu64);
++    let mask: u64 = (((mask0 & mask1) & mask2) & mask3) & mask4;
++    let a0_: u64 = a0.wrapping_sub(0x7ffffffffffedu64 & mask);
++    let a1_: u64 = a1.wrapping_sub(0x7ffffffffffffu64 & mask);
++    let a2_: u64 = a2.wrapping_sub(0x7ffffffffffffu64 & mask);
++    let a3_: u64 = a3.wrapping_sub(0x7ffffffffffffu64 & mask);
++    let a4_: u64 = a4.wrapping_sub(0x7ffffffffffffu64 & mask);
++    *input.add(0) = a0_;
++    *input.add(1) = a1_;
++    *input.add(2) = a2_;
++    *input.add(3) = a3_;
++    *input.add(4) = a4_;
++    }
++}
++
++#[inline(always)]
++unsafe fn format_fcontract_store(output: *mut u8, input: *const u64) {
++    unsafe {
++    let t0: u64 = *input.add(0);
++    let t1: u64 = *input.add(1);
++    let t2: u64 = *input.add(2);
++    let t3: u64 = *input.add(3);
++    let t4: u64 = *input.add(4);
++    let o0: u64 = (t1 << 51) | t0;
++    let o1: u64 = (t2 << 38) | (t1 >> 13);
++    let o2: u64 = (t3 << 25) | (t2 >> 26);
++    let o3: u64 = (t4 << 12) | (t3 >> 39);
++    let b0: *mut u8 = output;
++    let b1: *mut u8 = output.add(8);
++    let b2: *mut u8 = output.add(16);
++    let b3: *mut u8 = output.add(24);
++    put_unaligned_le64(o0, b0);
++    put_unaligned_le64(o1, b1);
++    put_unaligned_le64(o2, b2);
++    put_unaligned_le64(o3, b3);
++    }
++}
++
++#[inline(always)]
++unsafe fn format_fcontract(output: *mut u8, input: *mut u64) {
++    unsafe {
++    format_fcontract_first_carry_full(input);
++    format_fcontract_second_carry_full(input);
++    format_fcontract_trim(input);
++    format_fcontract_store(output, input as *const u64);
++    }
++}
++
++#[inline(always)]
++unsafe fn format_scalar_of_point(scalar: *mut u8, point: *const u64) {
++    unsafe {
++    let x: *const u64 = point;
++    let z: *const u64 = point.add(5);
++    let mut buf: AlignedU64x10 = AlignedU64x10([0u64; 10]);
++    let zmone: *mut u64 = buf.0.as_mut_ptr();
++    let sc: *mut u64 = buf.0.as_mut_ptr().add(5);
++    crecip(zmone, z);
++    fmul(sc, x, zmone as *const u64);
++    format_fcontract(scalar, sc);
++    }
++}
++
++/// Compute the generic HACL64 Curve25519 scalar multiplication.
++#[no_mangle]
++pub unsafe extern "C" fn curve25519_generic(
++    mypublic: *mut u8,
++    secret: *const u8,
++    basepoint: *const u8,
++) {
++    unsafe {
++    let mut buf0: AlignedU64x10 = AlignedU64x10([0u64; 10]);
++    let x0: *mut u64 = buf0.0.as_mut_ptr();
++    let z: *mut u64 = buf0.0.as_mut_ptr().add(5);
++    let q: *mut u64;
++    format_fexpand(x0, basepoint);
++    *z.add(0) = 1;
++    q = buf0.0.as_mut_ptr();
++    {
++        let mut e: AlignedU8x32 = AlignedU8x32([0u8; 32]);
++        let scalar: *mut u8;
++        memcpy_u8(e.0.as_mut_ptr(), secret, 32);
++        curve25519_clamp_secret(e.0.as_mut_ptr());
++        scalar = e.0.as_mut_ptr();
++        {
++            let mut buf: [u64; 15] = [0u64; 15];
++            let nq: *mut u64 = buf.as_mut_ptr();
++            let x: *mut u64 = nq;
++            *x.add(0) = 1;
++            ladder_cmult(nq, scalar as *const u8, q as *const u64);
++            format_scalar_of_point(mypublic, nq as *const u64);
++            memzero_explicit_u8(
++                buf.as_mut_ptr() as *mut u8,
++                core::mem::size_of::<[u64; 15]>(),
++            );
++        }
++        memzero_explicit_u8(e.0.as_mut_ptr(), 32);
++    }
++    memzero_explicit_u8(
++        buf0.0.as_mut_ptr() as *mut u8,
++        core::mem::size_of::<[u64; 10]>(),
++    );
++    }
++}
+--- a/lib/crypto/curve25519.c	2026-12-22 04:15:23.846251542 +0000
++++ b/lib/crypto/curve25519.c	1970-01-01 00:00:00.000000000 +0000
+@@ -1,78 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0 OR MIT
+-/*
+- * Copyright (C) 2015-2019 Jason A. Donenfeld <Jason@zx2c4.com>. All Rights Reserved.
+- *
+- * This is an implementation of the Curve25519 ECDH algorithm, using either an
+- * architecture-optimized implementation or a generic implementation. The
+- * generic implementation is either 32-bit, or 64-bit with 128-bit integers,
+- * depending on what is supported by the target compiler.
+- *
+- * Information: https://cr.yp.to/ecdh.html
+- */
+-
+-#include <crypto/curve25519.h>
+-#include <crypto/utils.h>
+-#include <linux/export.h>
+-#include <linux/init.h>
+-#include <linux/module.h>
+-
+-static const u8 curve25519_null_point[CURVE25519_KEY_SIZE] __aligned(32) = { 0 };
+-static const u8 curve25519_base_point[CURVE25519_KEY_SIZE] __aligned(32) = { 9 };
+-
+-#ifdef CONFIG_CRYPTO_LIB_CURVE25519_ARCH
+-#include "curve25519.h" /* $(SRCARCH)/curve25519.h */
+-#else
+-static void curve25519_arch(u8 mypublic[CURVE25519_KEY_SIZE],
+-			    const u8 secret[CURVE25519_KEY_SIZE],
+-			    const u8 basepoint[CURVE25519_KEY_SIZE])
+-{
+-	curve25519_generic(mypublic, secret, basepoint);
+-}
+-
+-static void curve25519_base_arch(u8 pub[CURVE25519_KEY_SIZE],
+-				 const u8 secret[CURVE25519_KEY_SIZE])
+-{
+-	curve25519_generic(pub, secret, curve25519_base_point);
+-}
+-#endif
+-
+-bool __must_check
+-curve25519(u8 mypublic[CURVE25519_KEY_SIZE],
+-	   const u8 secret[CURVE25519_KEY_SIZE],
+-	   const u8 basepoint[CURVE25519_KEY_SIZE])
+-{
+-	curve25519_arch(mypublic, secret, basepoint);
+-	return crypto_memneq(mypublic, curve25519_null_point,
+-			     CURVE25519_KEY_SIZE);
+-}
+-EXPORT_SYMBOL(curve25519);
+-
+-bool __must_check
+-curve25519_generate_public(u8 pub[CURVE25519_KEY_SIZE],
+-			   const u8 secret[CURVE25519_KEY_SIZE])
+-{
+-	if (unlikely(!crypto_memneq(secret, curve25519_null_point,
+-				    CURVE25519_KEY_SIZE)))
+-		return false;
+-	curve25519_base_arch(pub, secret);
+-	return crypto_memneq(pub, curve25519_null_point, CURVE25519_KEY_SIZE);
+-}
+-EXPORT_SYMBOL(curve25519_generate_public);
+-
+-#ifdef curve25519_mod_init_arch
+-static int __init curve25519_mod_init(void)
+-{
+-	curve25519_mod_init_arch();
+-	return 0;
+-}
+-subsys_initcall(curve25519_mod_init);
+-
+-static void __exit curve25519_mod_exit(void)
+-{
+-}
+-module_exit(curve25519_mod_exit);
+-#endif
+-
+-MODULE_LICENSE("GPL v2");
+-MODULE_DESCRIPTION("Curve25519 algorithm");
+-MODULE_AUTHOR("Jason A. Donenfeld <Jason@zx2c4.com>");
+--- a/lib/crypto/curve25519_rust.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/lib/crypto/curve25519_rust.rs	2026-12-22 04:15:23.849251538 +0000
+@@ -0,0 +1,247 @@
++// SPDX-License-Identifier: GPL-2.0 OR MIT
++/*
++ * Copyright (C) 2015-2019 Jason A. Donenfeld <Jason@zx2c4.com>. All Rights Reserved.
++ *
++ * Rust 1:1 transcription of lib/crypto/curve25519.c.
++ *
++ * This is an implementation of the Curve25519 ECDH algorithm, using the
++ * generic software implementation only. Architecture acceleration is not
++ * claimed by this Rust transcription.
++ *
++ * Information: https://cr.yp.to/ecdh.html
++ */
++
++//! Curve25519 public-key agreement wrapper.
++
++use core::ffi::{c_ulong, c_void};
++use kernel::prelude::*;
++
++const CURVE25519_KEY_SIZE: usize = 32;
++
++#[repr(align(32))]
++struct Aligned32([u8; CURVE25519_KEY_SIZE]);
++
++static CURVE25519_NULL_POINT: Aligned32 = Aligned32([0u8; CURVE25519_KEY_SIZE]);
++static CURVE25519_BASE_POINT: Aligned32 = Aligned32([
++    9u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
++    0,
++]);
++
++extern "C" {
++    fn curve25519_generic(
++        mypublic: *mut u8,
++        secret: *const u8,
++        basepoint: *const u8,
++    );
++}
++
++extern "C" {
++    fn __crypto_memneq(a: *const c_void, b: *const c_void, size: usize) -> c_ulong;
++}
++
++#[inline(always)]
++unsafe fn crypto_memneq(a: *const u8, b: *const u8, size: usize) -> bool {
++    unsafe {
++    // Matches the C static-inline wrapper: nonzero means different.
++    __crypto_memneq(a as *const c_void, b as *const c_void, size) != 0
++    }
++}
++
++#[inline(always)]
++unsafe fn curve25519_arch(
++    mypublic: *mut u8,
++    secret: *const u8,
++    basepoint: *const u8,
++) {
++    unsafe {
++    // Generic software path only; no architecture-optimized path is claimed.
++    curve25519_generic(mypublic, secret, basepoint);
++    }
++}
++
++#[inline(always)]
++unsafe fn curve25519_base_arch(pubkey: *mut u8, secret: *const u8) {
++    unsafe {
++    // Generic software path only; no architecture-optimized path is claimed.
++    curve25519_generic(pubkey, secret, CURVE25519_BASE_POINT.0.as_ptr());
++    }
++}
++
++/// Compute X25519 and report whether the result is non-null.
++#[no_mangle]
++pub unsafe extern "C" fn curve25519(
++    mypublic: *mut u8,
++    secret: *const u8,
++    basepoint: *const u8,
++) -> bool {
++    unsafe {
++    curve25519_arch(mypublic, secret, basepoint);
++    crypto_memneq(
++        mypublic as *const u8,
++        CURVE25519_NULL_POINT.0.as_ptr(),
++        CURVE25519_KEY_SIZE,
++    )
++    }
++}
++kernel::export_c_symbol!(curve25519);
++
++/// Generate a public key and report whether inputs/outputs are non-null.
++#[no_mangle]
++pub unsafe extern "C" fn curve25519_generate_public(
++    pubkey: *mut u8,
++    secret: *const u8,
++) -> bool {
++    unsafe {
++    if !crypto_memneq(
++        secret,
++        CURVE25519_NULL_POINT.0.as_ptr(),
++        CURVE25519_KEY_SIZE,
++    ) {
++        return false;
++    }
++    curve25519_base_arch(pubkey, secret);
++    crypto_memneq(
++        pubkey as *const u8,
++        CURVE25519_NULL_POINT.0.as_ptr(),
++        CURVE25519_KEY_SIZE,
++    )
++    }
++}
++kernel::export_c_symbol!(curve25519_generate_public);
++
++#[kunit_tests(curve25519_rust)]
++mod tests {
++    use super::*;
++
++    #[inline(always)]
++    fn hex_to_bytes32(hex: &[u8; 64]) -> [u8; 32] {
++        fn nibble(c: u8) -> u8 {
++            match c {
++                b'0'..=b'9' => c - b'0',
++                b'a'..=b'f' => c - b'a' + 10,
++                b'A'..=b'F' => c - b'A' + 10,
++                _ => 0,
++            }
++        }
++        let mut out = [0u8; 32];
++        let mut i = 0usize;
++        while i < 32 {
++            out[i] = (nibble(hex[i * 2]) << 4) | nibble(hex[i * 2 + 1]);
++            i += 1;
++        }
++        out
++    }
++
++    #[test]
++    fn rfc7748_vector1() {
++        // RFC 7748, Section 6.1, first test vector.
++        let alice_private = hex_to_bytes32(
++            b"77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a",
++        );
++        let alice_public_expected = hex_to_bytes32(
++            b"8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a",
++        );
++        let bob_public = hex_to_bytes32(
++            b"de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f",
++        );
++        let shared_expected = hex_to_bytes32(
++            b"4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742",
++        );
++
++        let mut alice_public = [0u8; 32];
++        let ok = unsafe {
++            curve25519_generate_public(alice_public.as_mut_ptr(), alice_private.as_ptr())
++        };
++        assert!(ok);
++        assert_eq!(alice_public, alice_public_expected);
++
++        let mut shared = [0u8; 32];
++        let ok = unsafe {
++            curve25519(shared.as_mut_ptr(), alice_private.as_ptr(), bob_public.as_ptr())
++        };
++        assert!(ok);
++        assert_eq!(shared, shared_expected);
++    }
++
++    #[test]
++    fn rfc7748_vector2() {
++        // RFC 7748, Section 6.1, second test vector.
++        let bob_private = hex_to_bytes32(
++            b"5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb",
++        );
++        let bob_public_expected = hex_to_bytes32(
++            b"de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f",
++        );
++        let alice_public = hex_to_bytes32(
++            b"8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a",
++        );
++        let shared_expected = hex_to_bytes32(
++            b"4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742",
++        );
++
++        let mut bob_public = [0u8; 32];
++        let ok = unsafe {
++            curve25519_generate_public(bob_public.as_mut_ptr(), bob_private.as_ptr())
++        };
++        assert!(ok);
++        assert_eq!(bob_public, bob_public_expected);
++
++        let mut shared = [0u8; 32];
++        let ok = unsafe {
++            curve25519(shared.as_mut_ptr(), bob_private.as_ptr(), alice_public.as_ptr())
++        };
++        assert!(ok);
++        assert_eq!(shared, shared_expected);
++    }
++
++    #[test]
++    fn null_secret_rejected() {
++        let zero_secret = [0u8; 32];
++        let mut pubkey = [0x5au8; 32];
++        let ok = unsafe {
++            curve25519_generate_public(pubkey.as_mut_ptr(), zero_secret.as_ptr())
++        };
++        assert!(!ok);
++    }
++
++    #[test]
++    fn null_basepoint_behavior() {
++        // A non-zero secret with an all-zero basepoint should produce the null point
++        // and curve25519() must return false.
++        let secret = hex_to_bytes32(
++            b"77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a",
++        );
++        let basepoint = [0u8; 32];
++        let mut out = [0u8; 32];
++        let ok = unsafe { curve25519(out.as_mut_ptr(), secret.as_ptr(), basepoint.as_ptr()) };
++        assert!(!ok);
++        assert_eq!(out, [0u8; 32]);
++    }
++
++    #[test]
++    fn basepoint_and_consistency() {
++        let secret = hex_to_bytes32(
++            b"0900000000000000000000000000000000000000000000000000000000000000",
++        );
++        let mut pub1 = [0u8; 32];
++        let mut pub2 = [0u8; 32];
++        let ok1 = unsafe { curve25519_generate_public(pub1.as_mut_ptr(), secret.as_ptr()) };
++        let ok2 = unsafe { curve25519_generate_public(pub2.as_mut_ptr(), secret.as_ptr()) };
++        assert!(ok1);
++        assert!(ok2);
++        assert_eq!(pub1, pub2);
++
++        // Repeated scalar multiplication consistency: (secret * base) then
++        // (secret2 * pub1) should be deterministic across repeated calls.
++        let secret2 = hex_to_bytes32(
++            b"0a00000000000000000000000000000000000000000000000000000000000000",
++        );
++        let mut shared_a = [0u8; 32];
++        let mut shared_b = [0u8; 32];
++        let ok_a = unsafe { curve25519(shared_a.as_mut_ptr(), secret2.as_ptr(), pub1.as_ptr()) };
++        let ok_b = unsafe { curve25519(shared_b.as_mut_ptr(), secret2.as_ptr(), pub1.as_ptr()) };
++        assert!(ok_a);
++        assert!(ok_b);
++        assert_eq!(shared_a, shared_b);
++    }
++}
