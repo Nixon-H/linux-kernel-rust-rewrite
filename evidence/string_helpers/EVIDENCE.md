@@ -62,3 +62,11 @@ Full adjudication in `audit-adjudication.md` with empirical link evidence for th
 CONFIG_FORTIFY_SOURCE=y runtime fortify-diagnostic execution (validation config has FORTIFY off; the
 section is compile-validated only through the cfg gate), 32-bit/non-x86 runtime, lockdep configurations,
 fuzzing, performance parity, get_options range-expansion inputs beyond the comma-list matrix exercised.
+
+## Rolling reconstruction proof (post-commit, canonical a340f44)
+
+`reconstruct_baseline.py` against the committed 118-patch series: **status PASS** —
+165/165 artifact rows verified, 69/69 control files verified, 162/162 deleted C sources
+verified, zero errors; observed patch failures exactly equal the eight documented historical
+anomalies (0107/0109/0110/0111/0114/0123/0124/0132). Machine summary:
+`reconstruction-0147-summary.json`.
