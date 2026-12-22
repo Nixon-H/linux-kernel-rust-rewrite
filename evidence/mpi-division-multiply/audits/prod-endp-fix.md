@@ -1,0 +1,9 @@
+**Verdict:** No remaining BLOCKER/MAJOR in this specific `prod_endp` correction.
+
+**Reasoning (adversarial):**
+- **Evaluation/order:** `prod_end_offset`/`prod_endp` are computed before the `if vsize < KARATSUBA_THRESHOLD` branch, matching C's `prod_endp = ...` statement placement. No side effects are reordered.
+- **Arithmetic domain:** `usize_.wrapping_add(vsize).wrapping_sub(1)` computes in `MpiSize` (`c_int`/`i32`) with explicit two's-complement wrapping, so it cannot panic under Rust overflow checks and it matches 32-bit modular signed arithmetic. The prior isize-domain plain `+`/`-` was weaker on overflow-check/debug/32-bit grounds.
+- **C semantic match:** C's `prodp + usize + vsize - 1` is stepwise pointer arithmetic (no standalone `mpi_size_t` sum). The new form collapses this into one 32-bit integer offset, but the result is equivalent for every case where the final end index is representable as `MpiSize`/`i32` (including the transient `usize==0, vsize==0 => -1` case), because two's-complement wrapping is modular: the wrapped 32-bit result sign-extends via `as isize` to the same offset. Any case where the true end index is outside `i32` range is not representable by the `MpiSize`-indexed limb-buffer contract anyway.
+- **Pointer formation:** `wrapping_offset` is the correct Rust primitive for a potentially transient one-before pointer that is not dereferenced on the small-`vsize` path.
+
+**Residual note (not BLOCKER/MAJOR):** An isize-domain wrapping form (`(usize_ as isize).wrapping_add(vsize as isize).wrapping_sub(1)`) would also avoid the theoretical 32-bit-wrap/64-bit-sign-extension mismatch and align more literally with stepwise pointer arithmetic, but it is not functionally distinguishable for valid `MpiSize`-indexed inputs.

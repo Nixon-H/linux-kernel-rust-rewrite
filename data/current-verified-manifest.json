@@ -323,6 +323,13 @@
       "source_path": "lib/crypto/mpi/mpi-cmp.c"
     },
     {
+      "artifact_path": "kernel-rust/lib/crypto/mpi/mpi-div.c.rs",
+      "integrated_path": "lib/crypto/mpi/mpi-div_rust.rs",
+      "kind": "c_source",
+      "sha256": "edc6a35afe8fe87bded4adb7f3ca1e317d66780191c5e1b47118e32fe9f255ac",
+      "source_path": "lib/crypto/mpi/mpi-div.c"
+    },
+    {
       "artifact_path": "kernel-rust/lib/crypto-mpi-mpi-mod.c.rs",
       "integrated_path": "lib/crypto/mpi/mpi-mod_rust.rs",
       "kind": "c_source",
@@ -349,6 +356,20 @@
       "kind": "c_source",
       "sha256": "8cf2b0be2d51082eae632a8d4bc33d4a85b2557f15a7afb81be06cbd05056607",
       "source_path": "lib/crypto/mpi/mpih-cmp.c"
+    },
+    {
+      "artifact_path": "kernel-rust/lib/crypto/mpi/mpih-div.c.rs",
+      "integrated_path": "lib/crypto/mpi/mpih-div_rust.rs",
+      "kind": "c_source",
+      "sha256": "fc9556962b0db014d669183efb7699c93fba42b95a395f06dc7f1be7ef3f4761",
+      "source_path": "lib/crypto/mpi/mpih-div.c"
+    },
+    {
+      "artifact_path": "kernel-rust/lib/crypto/mpi/mpih-mul.c.rs",
+      "integrated_path": "lib/crypto/mpi/mpih-mul_rust.rs",
+      "kind": "c_source",
+      "sha256": "6202bcbe2e0aa2acb8b0c657f8dafc8354a8f0f1c31a839e26bf44c58986c14c",
+      "source_path": "lib/crypto/mpi/mpih-mul.c"
     },
     {
       "artifact_path": "kernel-rust/lib/crypto/mpi/mpiutil.c.rs",
@@ -1041,8 +1062,12 @@
       "sha256": "0ea9fe829ade26585520d45f084585391d6029ed5a88eff66044600995d756d5"
     },
     "lib/crypto/mpi/Makefile": {
-      "bytes": 571,
-      "sha256": "a67f7eb8545fb59410385edc48d60bce14d9978774975474ea19c0ae3599094e"
+      "bytes": 586,
+      "sha256": "23dbbad98fb1d01fe2c1612444cb50b21186d74729a9ebd4ef56e017383fcbba"
+    },
+    "lib/crypto/mpi/longlong_rust.rs": {
+      "bytes": 5068,
+      "sha256": "d809676a9d421049196c33337a2aa5fb78f83eda698e1fc9922be382663b919e"
     },
     "lib/ctype.c": {
       "bytes": 1426,
@@ -1278,10 +1303,13 @@
     "lib/crypto/mpi/mpi-add.c",
     "lib/crypto/mpi/mpi-bit.c",
     "lib/crypto/mpi/mpi-cmp.c",
+    "lib/crypto/mpi/mpi-div.c",
     "lib/crypto/mpi/mpi-mod.c",
     "lib/crypto/mpi/mpi-mul.c",
     "lib/crypto/mpi/mpi-sub-ui.c",
     "lib/crypto/mpi/mpih-cmp.c",
+    "lib/crypto/mpi/mpih-div.c",
+    "lib/crypto/mpi/mpih-mul.c",
     "lib/crypto/mpi/mpiutil.c",
     "lib/crypto/nh.c",
     "lib/crypto/poly1305.c",
@@ -1394,7 +1422,8 @@
     "lib/ctype.c and lib/cmdline.c are retained solely because arch/x86/boot/compressed/kaslr.c textually includes them into the pre-boot decompressor build; they are not linked as the kernel proper implementation.",
     "lib/bsearch.c and include/linux/bsearch.h intentionally share one implementation artifact because the header inline caller and exported implementation were migrated together.",
     "The five mpi-add/mpi-sub-ui/mpi-bit/mpi-mul/mpiutil artifacts use hierarchical canonical paths matching their inventory target paths; older MPI rows retain historical flat artifact paths pending deliberate normalization.",
-    "Patch 0132 is binding/foundation infrastructure only: it repairs primitive bindgen/helper surfaces and must not be counted as a migrated C source file."
+    "Patch 0132 is binding/foundation infrastructure only: it repairs primitive bindgen/helper surfaces and must not be counted as a migrated C source file.",
+    "lib/crypto/mpi/longlong.h remains upstream C because mpi-pow.c still textually includes it; longlong_rust.rs is migration-support transcription used by the migrated Rust objects and is tracked as an integration control, not counted as a migrated header."
   ],
   "patch_series": [
     "0001-crc8-rust.patch",
@@ -1499,7 +1528,8 @@
     "0129-btree-helper-config-guard.patch",
     "0130-once-kthread-lifetime-fix.patch",
     "0131-mpi-arithmetic-util-rust.patch",
-    "0132-bindings-foundation-surface.patch"
+    "0132-bindings-foundation-surface.patch",
+    "0133-mpi-division-multiply-rust.patch"
   ],
   "patch_touched_missing": [
     "lib/argv_split.c",

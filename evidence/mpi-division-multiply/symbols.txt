@@ -1,0 +1,32 @@
+# object defined global MPI symbols
+[mpi-div_rust.o]
+mpi_fdiv_r
+mpi_tdiv_qr
+mpi_tdiv_r
+[mpih-div_rust.o]
+mpihelp_divmod_1
+mpihelp_divrem
+mpihelp_mod_1
+[mpih-mul_rust.o]
+mpih_sqr_n
+mpih_sqr_n_basecase
+mpihelp_mul
+mpihelp_mul_karatsuba_case
+mpihelp_release_karatsuba_ctx
+
+# vmlinux MPI division/multiplication symbols
+ffffffff811c0077 T mpihelp_mul_1
+ffffffff811cabaf T mpi_fdiv_r
+ffffffff811cac51 T mpi_tdiv_qr
+ffffffff811cb0d5 T mpi_tdiv_r
+ffffffff811cf529 T mpihelp_divmod_1
+ffffffff811cf80b T mpihelp_divrem
+ffffffff811cff6d T mpihelp_mod_1
+ffffffff811d1e8c T mpih_sqr_n
+ffffffff811d20cf T mpih_sqr_n_basecase
+ffffffff811d21b3 T mpihelp_mul
+ffffffff811d2324 T mpihelp_mul_karatsuba_case
+ffffffff811d2563 T mpihelp_release_karatsuba_ctx
+
+# Module.symvers unexpected MPI division/multiplication exports
+none
