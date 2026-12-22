@@ -1,0 +1,11 @@
+NO FINDINGS
+
+Checked against the provided upstream C (Linux 7.3.7 `lib/scatterlist.c` segment) for the requested focus areas:
+
+- **Arithmetic width/signedness/wrapping:** No mismatches found. Notable checked cases match C intent: `sg_nents_for_len` accumulates `u64` total from `sg->length`; `sg_alloc_append_table_from_pages` computes `next_pfn` in wider phys-addr arithmetic before narrowing to `unsigned long`; chunk-size min/subtraction uses unsigned-long width before truncation to `unsigned int` for `sg_set_page`; `sgl_alloc_order` preserves C’s 32-bit-wrapping overflow check (`nent << (PAGE_SHIFT + order)` evaluated in `unsigned int` width, then compared to `u64` length) and the `nalloc + 1` overflow guard.
+- **Bit-level chain encoding:** No mismatches found. `SG_CHAIN=0x01`, `SG_END=0x02`, mask `0x03`; `sg_is_chain/sg_is_last/sg_chain_ptr` mask/test identical; `__sg_chain` stores `(sgl | SG_CHAIN) & ~SG_END` and clears `offset/length`; `sg_assign_page` preserves low flag bits and rejects misaligned page pointers.
+- **Allocation/free ordering and unwinding:** No mismatches found. `__sg_alloc_table` failure adjusts `orig_nents/nents` only when a previous chunk exists, returns `-ENOMEM`, and `sg_alloc_table` performs cleanup via `sg_free_table` on error (same as C). `__sg_free_table` walks chunks using `curr_max_ents`/`nents_first_chunk` handoff, skips freeing the first preallocated chunk, and NULLs `table->sgl`. Append-table merge error restores previous `prv->length` before returning.
+- **Off-by-one/boundary/termination:** No mismatches found. End markers set at `nents-1` / `sg_size-1`; `for_each_sg`-equivalent loops visit `sglen/nents` entries and advance with `sg_next`; `get_next_sg` reuses the last slot only when `!sg_is_last(next_sg) || needed_sges == 1`, otherwise chains and allocates a new chunk with `total_nents += alloc_size - 1`.
+- **Fragment-visible unsafe/soundness:** No actionable defect found. Null/invalid pointer cases follow the same upstream contracts (e.g., `sg_last` BUGs if no last/end-marked entry; `sg_is_last`/`sg_next` require valid non-NULL sg entries as in C). The `sgl_free_order` call is external but consistent with the stated compiling/linking fragment.
+
+No validation was performed by me; this is a source-level semantic review only.

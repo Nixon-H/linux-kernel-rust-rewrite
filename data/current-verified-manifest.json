@@ -1140,6 +1140,13 @@
    "kind": "c_source",
    "sha256": "7ed5faac4e9e434ab028f6db3b626773d402fe93f56ed5df0b49376936ad0c0e",
    "source_path": "lib/group_cpus.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/scatterlist.c.rs",
+   "integrated_path": "lib/scatterlist_rust.rs",
+   "kind": "c_source",
+   "sha256": "c1721fdd28251262c61cc1b614b79c4c4dd7e7d63e5c28148b7686e16dc6c2cd",
+   "source_path": "lib/scatterlist.c"
   }
  ],
  "control_files": {
@@ -1164,8 +1171,8 @@
    "sha256": "d7aff0db85a3dd9e83a9e067779cc5cd686d6bf221a18305dd6e9f202b00db9d"
   },
   "lib/Makefile": {
-   "bytes": 12768,
-   "sha256": "5c8f52c82e23f30575d9ec84facdbb3dac36e87c797ea27de4dcd6db4070539e"
+   "bytes": 12773,
+   "sha256": "e73a544729b668f94b949ce3cf40610852883d66a62f49f95a2c91caa1a29a77"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -1410,6 +1417,10 @@
   "rust/helpers/group_cpus.c": {
    "bytes": 4314,
    "sha256": "6106b264cf30fec4c4078b0af2b60bbd7777d874ed53f225812ebee480feb8fa"
+  },
+  "rust/helpers/scatterlist.c": {
+   "bytes": 11073,
+   "sha256": "94a052de23f39fa65d202b7e61a9991f385e558a39b288ef9eb6cfdd27c2f7cb"
   }
  },
  "deleted_c_sources": [
@@ -1572,7 +1583,8 @@
   "lib/uuid.c",
   "lib/win_minmax.c",
   "lib/xarray.c",
-  "lib/xxhash.c"
+  "lib/xxhash.c",
+  "lib/scatterlist.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -1719,7 +1731,8 @@
   "0142-simd-dim-rust.patch",
   "0143-dim-consumers-rust.patch",
   "0144-percpu-refcount-rust.patch",
-  "0145-group-cpus-rust.patch"
+  "0145-group-cpus-rust.patch",
+  "0146-scatterlist-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
