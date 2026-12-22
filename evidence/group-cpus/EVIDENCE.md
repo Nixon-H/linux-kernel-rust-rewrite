@@ -131,3 +131,16 @@ matching upstream's single `EXPORT_SYMBOL_GPL(group_cpus_evenly)` (upstream line
    in the percpu-refcount batch (`CONFIG_AIO`/`CONFIG_IO_URING` unset there).
 3. 32-bit/non-x86 validation, lockdep configurations, loadable-module behavior,
    fuzzing, and performance parity remain unclaimed.
+
+## Stage 3: rolling reconstruction proof
+
+`tools/reconstruct_baseline.py` (full-series strict mode) run against the committed
+series including patch 0145: **status PASS, zero errors** — 163/163 artifact rows
+verified byte-exact, 160/160 deleted upstream C sources absent, 67/67 integration
+control files byte-exact, 116 patches applied with observed patch failures exactly
+matching the 8 documented expected anchor-collision cases
+(`reconstruction-0145-summary.json`). The proof initially FAILED for a bookkeeping
+reason unrelated to the artifacts: the batch-0144 commit had not added 0144 to the
+manifest `patch_series` array, so strict reconstruction never applied it; this was
+root-caused, fixed in commit `9161bd5` (series/manifest verified mechanically
+identical, 116 entries), and the passing proof postdates the fix.
