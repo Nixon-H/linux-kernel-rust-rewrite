@@ -1,0 +1,18 @@
+**BLOCKER — raw-pointer/reference type mismatches make `rdma_dim_rust.rs` fail to compile**
+- `rdma_dim_step()`/`rdma_dim_decision()` rebind `dim` to `&mut bindings::dim` (`let dim = unsafe { &mut *dim };`) but then pass that reference to APIs declared as taking raw pointers: `bindings::dim_turn(dim)` and `rdma_dim_step(dim)` in `rdma_dim_decision()` (`rdma_dim_rust.rs`, decision function), and `rdma_dim_decision(core::ptr::addr_of!(curr_stats), dim)` in `rdma_dim()` where `dim` is also rebound to `&mut bindings::dim`.
+- `rdma_dim_decision()` also rebinds `curr_stats` to `&bindings::dim_stats` and passes it to `rdma_dim_stats_compare(curr_stats, core::ptr::addr_of!(dim.prev_stats))`, but `rdma_dim_stats_compare()` takes `*const bindings::dim_stats`.
+- Rust does not implicitly coerce `&T`/`&mut T` to `*const T`/`*mut T` in these calls, so this is a compile error.
+- Exact correction: keep raw pointers at FFI/call boundaries (or cast explicitly at each call site). For example, keep `dim: *mut bindings::dim` as the pointer used for calls and only derive references for field access in the smallest needed scope, e.g. `let stats_res = unsafe { rdma_dim_stats_compare(curr_stats, core::ptr::addr_of!((*dim).prev_stats)) };`, `unsafe { bindings::dim_turn(dim) };`, `let step_res = unsafe { rdma_dim_step(dim) };`, and from `rdma_dim()` pass the original `dim` pointer to `rdma_dim_decision(...)`.
+
+**BLOCKER — static-inline C dependencies are called as nonexistent/mismatched bindings; the only provided helper is insufficient**
+- The only new helper provided is `rust_helper_schedule_work()` in `rust/helpers/workqueue.c`, but the Rust code calls `bindings::schedule_work(core::ptr::addr_of_mut!(dim.work))`. `schedule_work()` is a C `static inline` in upstream workqueue headers, so bindgen does not provide a callable `bindings::schedule_work`; the helper symbol would be exposed as `rust_helper_schedule_work`.
+- The Rust code also calls `bindings::dim_turn(dim)` twice. Upstream `dim_turn()` is `static inline` in `include/linux/dim.h`; no helper is provided and no Rust reimplementation is present.
+- The Rust code also calls `bindings::ktime_get()` in `dim_update_sample_with_comps()`. Upstream `ktime_get()` is also a `static inline` wrapper; no helper is provided.
+- Exact correction: either add primitive-only helpers for each static-inline dependency actually used (`ktime_get`, `dim_turn`, and keep `schedule_work`) and call their bound helper symbols consistently, or reimplement `dim_turn`/sample timestamp acquisition using already-bound primitive APIs available in this tree. The existing `schedule_work` helper itself is primitive-only, but it is not the only helper required by this artifact.
+
+**No other concrete control-flow/semantics defect found in the audited paths.**
+- The `DIM_STATS_WORSE -> turn -> step -> edge-turn` sequence matches upstream, including the deliberate fallthrough.
+- `rdma_dim()` preserves the upstream `MEASURE_IN_PROGRESS` early-return/break behavior and the fallthrough into start-measure reset behavior; the duplicated reset body is behaviorally equivalent.
+- `IS_SIGNIFICANT_DIFF` preserves the zero-reference guard and the unsigned-long scaled comparison for valid `int` inputs; `event_ctr`/`nevents`/completion arithmetic uses the same truncation/wrapping width effects as the C unsigned conversions.
+- Sample update order is preserved (`time`, `pkt_ctr`, `byte_ctr`, `event_ctr`, then `comp_ctr`), and `prev_stats` copies all five scalar fields.
+- SPDX/export surface is present (`GPL-2.0 OR Linux-OpenIB`, `#[no_mangle] extern "C" rdma_dim`, `export_c_symbol!`) and there is no module metadata; no module-metadata defect evidenced.

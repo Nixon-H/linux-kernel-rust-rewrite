@@ -1,0 +1,1861 @@
+--- a/lib/dim/Makefile
++++ b/lib/dim/Makefile
+@@ -4,6 +4,6 @@
+ 
+ obj-$(CONFIG_DIMLIB) += dimlib.o
+ 
+-dimlib-y := dim_rust.o net_dim.o rdma_dim.o
++dimlib-y := dim_rust.o net_dim_rust.o rdma_dim_rust.o
+ 
+ obj-$(CONFIG_DIMLIB_KUNIT_TEST) += dim_kunit.o
+--- a/lib/dim/net_dim.c
++++ /dev/null
+@@ -1,379 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0 OR Linux-OpenIB
+-/*
+- * Copyright (c) 2018, Mellanox Technologies inc.  All rights reserved.
+- */
+-
+-#include <linux/dim.h>
+-#include <linux/rtnetlink.h>
+-
+-/*
+- * Net DIM profiles:
+- *        There are different set of profiles for each CQ period mode.
+- *        There are different set of profiles for RX/TX CQs.
+- *        Each profile size must be of NET_DIM_PARAMS_NUM_PROFILES
+- */
+-#define NET_DIM_RX_EQE_PROFILES { \
+-	{.usec = 1,   .pkts = NET_DIM_DEFAULT_RX_CQ_PKTS_FROM_EQE,}, \
+-	{.usec = 8,   .pkts = NET_DIM_DEFAULT_RX_CQ_PKTS_FROM_EQE,}, \
+-	{.usec = 64,  .pkts = NET_DIM_DEFAULT_RX_CQ_PKTS_FROM_EQE,}, \
+-	{.usec = 128, .pkts = NET_DIM_DEFAULT_RX_CQ_PKTS_FROM_EQE,}, \
+-	{.usec = 256, .pkts = NET_DIM_DEFAULT_RX_CQ_PKTS_FROM_EQE,}  \
+-}
+-
+-#define NET_DIM_RX_CQE_PROFILES { \
+-	{.usec = 2,  .pkts = 256,},             \
+-	{.usec = 8,  .pkts = 128,},             \
+-	{.usec = 16, .pkts = 64,},              \
+-	{.usec = 32, .pkts = 64,},              \
+-	{.usec = 64, .pkts = 64,}               \
+-}
+-
+-#define NET_DIM_TX_EQE_PROFILES { \
+-	{.usec = 1,   .pkts = NET_DIM_DEFAULT_TX_CQ_PKTS_FROM_EQE,},  \
+-	{.usec = 8,   .pkts = NET_DIM_DEFAULT_TX_CQ_PKTS_FROM_EQE,},  \
+-	{.usec = 32,  .pkts = NET_DIM_DEFAULT_TX_CQ_PKTS_FROM_EQE,},  \
+-	{.usec = 64,  .pkts = NET_DIM_DEFAULT_TX_CQ_PKTS_FROM_EQE,},  \
+-	{.usec = 128, .pkts = NET_DIM_DEFAULT_TX_CQ_PKTS_FROM_EQE,}   \
+-}
+-
+-#define NET_DIM_TX_CQE_PROFILES { \
+-	{.usec = 5,  .pkts = 128,},  \
+-	{.usec = 8,  .pkts = 64,},  \
+-	{.usec = 16, .pkts = 32,},  \
+-	{.usec = 32, .pkts = 32,},  \
+-	{.usec = 64, .pkts = 32,}   \
+-}
+-
+-static const struct dim_cq_moder
+-rx_profile[DIM_CQ_PERIOD_NUM_MODES][NET_DIM_PARAMS_NUM_PROFILES] = {
+-	NET_DIM_RX_EQE_PROFILES,
+-	NET_DIM_RX_CQE_PROFILES,
+-};
+-
+-static const struct dim_cq_moder
+-tx_profile[DIM_CQ_PERIOD_NUM_MODES][NET_DIM_PARAMS_NUM_PROFILES] = {
+-	NET_DIM_TX_EQE_PROFILES,
+-	NET_DIM_TX_CQE_PROFILES,
+-};
+-
+-struct dim_cq_moder
+-net_dim_get_rx_moderation(u8 cq_period_mode, int ix)
+-{
+-	struct dim_cq_moder cq_moder = rx_profile[cq_period_mode][ix];
+-
+-	cq_moder.cq_period_mode = cq_period_mode;
+-	return cq_moder;
+-}
+-EXPORT_SYMBOL(net_dim_get_rx_moderation);
+-
+-struct dim_cq_moder
+-net_dim_get_def_rx_moderation(u8 cq_period_mode)
+-{
+-	u8 profile_ix = cq_period_mode == DIM_CQ_PERIOD_MODE_START_FROM_CQE ?
+-			NET_DIM_DEF_PROFILE_CQE : NET_DIM_DEF_PROFILE_EQE;
+-
+-	return net_dim_get_rx_moderation(cq_period_mode, profile_ix);
+-}
+-EXPORT_SYMBOL(net_dim_get_def_rx_moderation);
+-
+-struct dim_cq_moder
+-net_dim_get_tx_moderation(u8 cq_period_mode, int ix)
+-{
+-	struct dim_cq_moder cq_moder = tx_profile[cq_period_mode][ix];
+-
+-	cq_moder.cq_period_mode = cq_period_mode;
+-	return cq_moder;
+-}
+-EXPORT_SYMBOL(net_dim_get_tx_moderation);
+-
+-struct dim_cq_moder
+-net_dim_get_def_tx_moderation(u8 cq_period_mode)
+-{
+-	u8 profile_ix = cq_period_mode == DIM_CQ_PERIOD_MODE_START_FROM_CQE ?
+-			NET_DIM_DEF_PROFILE_CQE : NET_DIM_DEF_PROFILE_EQE;
+-
+-	return net_dim_get_tx_moderation(cq_period_mode, profile_ix);
+-}
+-EXPORT_SYMBOL(net_dim_get_def_tx_moderation);
+-
+-int net_dim_init_irq_moder(struct net_device *dev, u8 profile_flags,
+-			   u8 coal_flags, u8 rx_mode, u8 tx_mode,
+-			   void (*rx_dim_work)(struct work_struct *work),
+-			   void (*tx_dim_work)(struct work_struct *work))
+-{
+-	struct dim_cq_moder *rxp = NULL, *txp;
+-	struct dim_irq_moder *moder;
+-	int len;
+-
+-	dev->irq_moder = kzalloc_obj(*dev->irq_moder);
+-	if (!dev->irq_moder)
+-		return -ENOMEM;
+-
+-	moder = dev->irq_moder;
+-	len = NET_DIM_PARAMS_NUM_PROFILES * sizeof(*moder->rx_profile);
+-
+-	moder->coal_flags = coal_flags;
+-	moder->profile_flags = profile_flags;
+-
+-	if (profile_flags & DIM_PROFILE_RX) {
+-		moder->rx_dim_work = rx_dim_work;
+-		moder->dim_rx_mode = rx_mode;
+-		rxp = kmemdup(rx_profile[rx_mode], len, GFP_KERNEL);
+-		if (!rxp)
+-			goto free_moder;
+-
+-		rcu_assign_pointer(moder->rx_profile, rxp);
+-	}
+-
+-	if (profile_flags & DIM_PROFILE_TX) {
+-		moder->tx_dim_work = tx_dim_work;
+-		moder->dim_tx_mode = tx_mode;
+-		txp = kmemdup(tx_profile[tx_mode], len, GFP_KERNEL);
+-		if (!txp)
+-			goto free_rxp;
+-
+-		rcu_assign_pointer(moder->tx_profile, txp);
+-	}
+-
+-	return 0;
+-
+-free_rxp:
+-	kfree(rxp);
+-free_moder:
+-	kfree(moder);
+-	return -ENOMEM;
+-}
+-EXPORT_SYMBOL(net_dim_init_irq_moder);
+-
+-/* RTNL lock is held. */
+-void net_dim_free_irq_moder(struct net_device *dev)
+-{
+-	struct dim_cq_moder *rxp, *txp;
+-
+-	if (!dev->irq_moder)
+-		return;
+-
+-	rxp = rtnl_dereference(dev->irq_moder->rx_profile);
+-	txp = rtnl_dereference(dev->irq_moder->tx_profile);
+-
+-	rcu_assign_pointer(dev->irq_moder->rx_profile, NULL);
+-	rcu_assign_pointer(dev->irq_moder->tx_profile, NULL);
+-
+-	kfree_rcu(rxp, rcu);
+-	kfree_rcu(txp, rcu);
+-	kfree(dev->irq_moder);
+-}
+-EXPORT_SYMBOL(net_dim_free_irq_moder);
+-
+-void net_dim_setting(struct net_device *dev, struct dim *dim, bool is_tx)
+-{
+-	struct dim_irq_moder *irq_moder = dev->irq_moder;
+-
+-	if (!irq_moder)
+-		return;
+-
+-	if (is_tx) {
+-		INIT_WORK(&dim->work, irq_moder->tx_dim_work);
+-		dim->mode = READ_ONCE(irq_moder->dim_tx_mode);
+-		return;
+-	}
+-
+-	INIT_WORK(&dim->work, irq_moder->rx_dim_work);
+-	dim->mode = READ_ONCE(irq_moder->dim_rx_mode);
+-}
+-EXPORT_SYMBOL(net_dim_setting);
+-
+-void net_dim_work_cancel(struct dim *dim)
+-{
+-	cancel_work_sync(&dim->work);
+-}
+-EXPORT_SYMBOL(net_dim_work_cancel);
+-
+-struct dim_cq_moder net_dim_get_rx_irq_moder(struct net_device *dev,
+-					     struct dim *dim)
+-{
+-	struct dim_cq_moder res, *profile;
+-
+-	rcu_read_lock();
+-	profile = rcu_dereference(dev->irq_moder->rx_profile);
+-	res = profile[dim->profile_ix];
+-	rcu_read_unlock();
+-
+-	res.cq_period_mode = dim->mode;
+-
+-	return res;
+-}
+-EXPORT_SYMBOL(net_dim_get_rx_irq_moder);
+-
+-struct dim_cq_moder net_dim_get_tx_irq_moder(struct net_device *dev,
+-					     struct dim *dim)
+-{
+-	struct dim_cq_moder res, *profile;
+-
+-	rcu_read_lock();
+-	profile = rcu_dereference(dev->irq_moder->tx_profile);
+-	res = profile[dim->profile_ix];
+-	rcu_read_unlock();
+-
+-	res.cq_period_mode = dim->mode;
+-
+-	return res;
+-}
+-EXPORT_SYMBOL(net_dim_get_tx_irq_moder);
+-
+-void net_dim_set_rx_mode(struct net_device *dev, u8 rx_mode)
+-{
+-	WRITE_ONCE(dev->irq_moder->dim_rx_mode, rx_mode);
+-}
+-EXPORT_SYMBOL(net_dim_set_rx_mode);
+-
+-void net_dim_set_tx_mode(struct net_device *dev, u8 tx_mode)
+-{
+-	WRITE_ONCE(dev->irq_moder->dim_tx_mode, tx_mode);
+-}
+-EXPORT_SYMBOL(net_dim_set_tx_mode);
+-
+-static int net_dim_step(struct dim *dim)
+-{
+-	if (dim->tired == (NET_DIM_PARAMS_NUM_PROFILES * 2))
+-		return DIM_TOO_TIRED;
+-
+-	switch (dim->tune_state) {
+-	case DIM_PARKING_ON_TOP:
+-	case DIM_PARKING_TIRED:
+-		break;
+-	case DIM_GOING_RIGHT:
+-		if (dim->profile_ix == (NET_DIM_PARAMS_NUM_PROFILES - 1))
+-			return DIM_ON_EDGE;
+-		dim->profile_ix++;
+-		dim->steps_right++;
+-		break;
+-	case DIM_GOING_LEFT:
+-		if (dim->profile_ix == 0)
+-			return DIM_ON_EDGE;
+-		dim->profile_ix--;
+-		dim->steps_left++;
+-		break;
+-	}
+-
+-	dim->tired++;
+-	return DIM_STEPPED;
+-}
+-
+-static void net_dim_exit_parking(struct dim *dim)
+-{
+-	dim->tune_state = dim->profile_ix ? DIM_GOING_LEFT : DIM_GOING_RIGHT;
+-	net_dim_step(dim);
+-}
+-
+-static int net_dim_stats_compare(struct dim_stats *curr,
+-				 struct dim_stats *prev)
+-{
+-	if (!prev->bpms)
+-		return curr->bpms ? DIM_STATS_BETTER : DIM_STATS_SAME;
+-
+-	if (IS_SIGNIFICANT_DIFF(curr->bpms, prev->bpms))
+-		return (curr->bpms > prev->bpms) ? DIM_STATS_BETTER :
+-						   DIM_STATS_WORSE;
+-
+-	if (!prev->ppms)
+-		return curr->ppms ? DIM_STATS_BETTER :
+-				    DIM_STATS_SAME;
+-
+-	if (IS_SIGNIFICANT_DIFF(curr->ppms, prev->ppms))
+-		return (curr->ppms > prev->ppms) ? DIM_STATS_BETTER :
+-						   DIM_STATS_WORSE;
+-
+-	if (!prev->epms)
+-		return DIM_STATS_SAME;
+-
+-	if (IS_SIGNIFICANT_DIFF(curr->epms, prev->epms))
+-		return (curr->epms < prev->epms) ? DIM_STATS_BETTER :
+-						   DIM_STATS_WORSE;
+-
+-	return DIM_STATS_SAME;
+-}
+-
+-static bool net_dim_decision(struct dim_stats *curr_stats, struct dim *dim)
+-{
+-	int prev_state = dim->tune_state;
+-	int prev_ix = dim->profile_ix;
+-	int stats_res;
+-	int step_res;
+-
+-	switch (dim->tune_state) {
+-	case DIM_PARKING_ON_TOP:
+-		stats_res = net_dim_stats_compare(curr_stats,
+-						  &dim->prev_stats);
+-		if (stats_res != DIM_STATS_SAME)
+-			net_dim_exit_parking(dim);
+-		break;
+-
+-	case DIM_PARKING_TIRED:
+-		dim->tired--;
+-		if (!dim->tired)
+-			net_dim_exit_parking(dim);
+-		break;
+-
+-	case DIM_GOING_RIGHT:
+-	case DIM_GOING_LEFT:
+-		stats_res = net_dim_stats_compare(curr_stats,
+-						  &dim->prev_stats);
+-		if (stats_res != DIM_STATS_BETTER)
+-			dim_turn(dim);
+-
+-		if (dim_on_top(dim)) {
+-			dim_park_on_top(dim);
+-			break;
+-		}
+-
+-		step_res = net_dim_step(dim);
+-		switch (step_res) {
+-		case DIM_ON_EDGE:
+-			dim_park_on_top(dim);
+-			break;
+-		case DIM_TOO_TIRED:
+-			dim_park_tired(dim);
+-			break;
+-		}
+-
+-		break;
+-	}
+-
+-	if (prev_state != DIM_PARKING_ON_TOP ||
+-	    dim->tune_state != DIM_PARKING_ON_TOP)
+-		dim->prev_stats = *curr_stats;
+-
+-	return dim->profile_ix != prev_ix;
+-}
+-
+-void net_dim(struct dim *dim, const struct dim_sample *end_sample)
+-{
+-	struct dim_stats curr_stats;
+-	u16 nevents;
+-
+-	switch (dim->state) {
+-	case DIM_MEASURE_IN_PROGRESS:
+-		nevents = BIT_GAP(BITS_PER_TYPE(u16),
+-				  end_sample->event_ctr,
+-				  dim->start_sample.event_ctr);
+-		if (nevents < DIM_NEVENTS)
+-			break;
+-		if (!dim_calc_stats(&dim->start_sample, end_sample, &curr_stats))
+-			break;
+-		if (net_dim_decision(&curr_stats, dim)) {
+-			dim->state = DIM_APPLY_NEW_PROFILE;
+-			schedule_work(&dim->work);
+-			break;
+-		}
+-		fallthrough;
+-	case DIM_START_MEASURE:
+-		dim_update_sample(end_sample->event_ctr, end_sample->pkt_ctr,
+-				  end_sample->byte_ctr, &dim->start_sample);
+-		dim->state = DIM_MEASURE_IN_PROGRESS;
+-		break;
+-	case DIM_APPLY_NEW_PROFILE:
+-		break;
+-	}
+-}
+-EXPORT_SYMBOL(net_dim);
+--- /dev/null
++++ b/lib/dim/net_dim_rust.rs
+@@ -0,0 +1,879 @@
++// SPDX-License-Identifier: GPL-2.0 OR Linux-OpenIB
++
++//! Pure-Rust migration of `lib/dim/net_dim.c`.
++//!
++//! This implements the network Dynamic Interrupt Moderation consumer exactly as upstream.
++//! The DIM core is a separate Rust object and `rdma_dim` is a separate consumer object in the
++//! `dimlib` composite. No C implementation fallback or export shim is used. Primitive-only
++//! helpers expose kernel RCU/workqueue/memory accessor operations that bindgen cannot call.
++
++use kernel::bindings;
++use kernel::ffi::{c_int, c_ulong, c_void};
++use kernel::prelude::*;
++
++const NET_DIM_PARAMS_NUM_PROFILES: usize = bindings::NET_DIM_PARAMS_NUM_PROFILES as usize;
++const DIM_CQ_PERIOD_NUM_MODES: usize = bindings::dim_cq_period_mode_DIM_CQ_PERIOD_NUM_MODES as usize;
++const NET_DIM_DEFAULT_RX_CQ_PKTS_FROM_EQE: u16 =
++    bindings::NET_DIM_DEFAULT_RX_CQ_PKTS_FROM_EQE as u16;
++const NET_DIM_DEFAULT_TX_CQ_PKTS_FROM_EQE: u16 =
++    bindings::NET_DIM_DEFAULT_TX_CQ_PKTS_FROM_EQE as u16;
++const NET_DIM_DEF_PROFILE_CQE: u8 = bindings::NET_DIM_DEF_PROFILE_CQE as u8;
++const NET_DIM_DEF_PROFILE_EQE: u8 = bindings::NET_DIM_DEF_PROFILE_EQE as u8;
++const DIM_NEVENTS: u16 = bindings::DIM_NEVENTS as u16;
++
++// Upstream `#define DIM_PROFILE_RX BIT(0)` and `#define DIM_PROFILE_TX BIT(1)`;
++// bindgen does not materialize the BIT() macro forms, so the exact values are spelled out.
++const DIM_PROFILE_RX: u8 = 1;
++const DIM_PROFILE_TX: u8 = 2;
++
++const DIM_CQ_PERIOD_MODE_START_FROM_CQE: u8 =
++    bindings::dim_cq_period_mode_DIM_CQ_PERIOD_MODE_START_FROM_CQE as u8;
++
++const DIM_START_MEASURE: u8 = bindings::dim_state_DIM_START_MEASURE as u8;
++const DIM_MEASURE_IN_PROGRESS: u8 = bindings::dim_state_DIM_MEASURE_IN_PROGRESS as u8;
++const DIM_APPLY_NEW_PROFILE: u8 = bindings::dim_state_DIM_APPLY_NEW_PROFILE as u8;
++
++const DIM_PARKING_ON_TOP: u8 = bindings::dim_tune_state_DIM_PARKING_ON_TOP as u8;
++const DIM_PARKING_TIRED: u8 = bindings::dim_tune_state_DIM_PARKING_TIRED as u8;
++const DIM_GOING_RIGHT: u8 = bindings::dim_tune_state_DIM_GOING_RIGHT as u8;
++const DIM_GOING_LEFT: u8 = bindings::dim_tune_state_DIM_GOING_LEFT as u8;
++
++const DIM_STATS_WORSE: i32 = bindings::dim_stats_state_DIM_STATS_WORSE as i32;
++const DIM_STATS_SAME: i32 = bindings::dim_stats_state_DIM_STATS_SAME as i32;
++const DIM_STATS_BETTER: i32 = bindings::dim_stats_state_DIM_STATS_BETTER as i32;
++
++const DIM_STEPPED: i32 = bindings::dim_step_result_DIM_STEPPED as i32;
++const DIM_TOO_TIRED: i32 = bindings::dim_step_result_DIM_TOO_TIRED as i32;
++const DIM_ON_EDGE: i32 = bindings::dim_step_result_DIM_ON_EDGE as i32;
++
++const fn empty_rcu_head() -> bindings::callback_head {
++    bindings::callback_head {
++        next: core::ptr::null_mut(),
++        func: None,
++    }
++}
++
++const fn cq_moder(usec: u16, pkts: u16) -> bindings::dim_cq_moder {
++    bindings::dim_cq_moder {
++        usec,
++        pkts,
++        comps: 0,
++        cq_period_mode: 0,
++        rcu: empty_rcu_head(),
++    }
++}
++
++struct ProfileTable(
++    [[bindings::dim_cq_moder; NET_DIM_PARAMS_NUM_PROFILES]; DIM_CQ_PERIOD_NUM_MODES],
++);
++
++// SAFETY: the tables are immutable for the lifetime of the kernel image, exactly like the
++// upstream `static const` arrays. The embedded zeroed `rcu_head` members in the shared table
++// are never accessed through the static; RCU operations only ever run on the per-device copies
++// produced by `kmemdup`.
++unsafe impl Sync for ProfileTable {}
++
++static RX_PROFILE: ProfileTable = ProfileTable([
++    [
++        cq_moder(1, NET_DIM_DEFAULT_RX_CQ_PKTS_FROM_EQE),
++        cq_moder(8, NET_DIM_DEFAULT_RX_CQ_PKTS_FROM_EQE),
++        cq_moder(64, NET_DIM_DEFAULT_RX_CQ_PKTS_FROM_EQE),
++        cq_moder(128, NET_DIM_DEFAULT_RX_CQ_PKTS_FROM_EQE),
++        cq_moder(256, NET_DIM_DEFAULT_RX_CQ_PKTS_FROM_EQE),
++    ],
++    [
++        cq_moder(2, 256),
++        cq_moder(8, 128),
++        cq_moder(16, 64),
++        cq_moder(32, 64),
++        cq_moder(64, 64),
++    ],
++]);
++
++static TX_PROFILE: ProfileTable = ProfileTable([
++    [
++        cq_moder(1, NET_DIM_DEFAULT_TX_CQ_PKTS_FROM_EQE),
++        cq_moder(8, NET_DIM_DEFAULT_TX_CQ_PKTS_FROM_EQE),
++        cq_moder(32, NET_DIM_DEFAULT_TX_CQ_PKTS_FROM_EQE),
++        cq_moder(64, NET_DIM_DEFAULT_TX_CQ_PKTS_FROM_EQE),
++        cq_moder(128, NET_DIM_DEFAULT_TX_CQ_PKTS_FROM_EQE),
++    ],
++    [
++        cq_moder(5, 128),
++        cq_moder(8, 64),
++        cq_moder(16, 32),
++        cq_moder(32, 32),
++        cq_moder(64, 32),
++    ],
++]);
++
++/// Upstream `IS_SIGNIFICANT_DIFF(val, ref)` macro.
++///
++/// The multiplication/division are unsigned-long operations after C's usual arithmetic
++/// conversions. Valid upstream inputs do not overflow the signed subtraction; wrapping here only
++/// avoids a Rust panic at the same undefined-input boundary.
++#[inline]
++fn is_significant_diff(val: i32, reference: i32) -> bool {
++    if reference == 0 {
++        return false;
++    }
++
++    let diff = val.wrapping_sub(reference).wrapping_abs();
++    let numerator = (100 as c_ulong).wrapping_mul(diff as c_ulong);
++    numerator / (reference as c_ulong) > 10
++}
++
++/// Upstream `dim_update_sample()` inline helper, implemented in Rust rather than delegated to C.
++///
++/// # Safety
++///
++/// `s` must be a valid writable sample pointer, exactly as in the upstream inline helper.
++#[inline]
++unsafe fn dim_update_sample(
++    event_ctr: u16,
++    packets: u64,
++    bytes: u64,
++    s: *mut bindings::dim_sample,
++) {
++    // SAFETY: forwarded from the upstream helper contract.
++    unsafe {
++        (*s).time = bindings::ktime_get();
++        (*s).pkt_ctr = packets as u32;
++        (*s).byte_ctr = bytes as u32;
++        (*s).event_ctr = event_ctr;
++    }
++}
++
++/// Return an RX moderation profile.
++///
++/// # Safety
++///
++/// As in upstream, `cq_period_mode` and `ix` must be valid profile-table indices.
++#[no_mangle]
++pub unsafe extern "C" fn net_dim_get_rx_moderation(
++    cq_period_mode: u8,
++    ix: c_int,
++) -> bindings::dim_cq_moder {
++    let mut cq_moder = RX_PROFILE.0[cq_period_mode as usize][ix as usize];
++    cq_moder.cq_period_mode = cq_period_mode;
++    cq_moder
++}
++
++kernel::export_c_symbol!(net_dim_get_rx_moderation);
++
++/// Return the default RX moderation profile for a period mode.
++///
++/// # Safety
++///
++/// `cq_period_mode` must be valid, as in upstream.
++#[no_mangle]
++pub unsafe extern "C" fn net_dim_get_def_rx_moderation(
++    cq_period_mode: u8,
++) -> bindings::dim_cq_moder {
++    let profile_ix = if cq_period_mode == DIM_CQ_PERIOD_MODE_START_FROM_CQE {
++        NET_DIM_DEF_PROFILE_CQE
++    } else {
++        NET_DIM_DEF_PROFILE_EQE
++    };
++    // SAFETY: the selected constant index is inside the upstream profile table.
++    unsafe { net_dim_get_rx_moderation(cq_period_mode, c_int::from(profile_ix)) }
++}
++
++kernel::export_c_symbol!(net_dim_get_def_rx_moderation);
++
++/// Return a TX moderation profile.
++///
++/// # Safety
++///
++/// As in upstream, `cq_period_mode` and `ix` must be valid profile-table indices.
++#[no_mangle]
++pub unsafe extern "C" fn net_dim_get_tx_moderation(
++    cq_period_mode: u8,
++    ix: c_int,
++) -> bindings::dim_cq_moder {
++    let mut cq_moder = TX_PROFILE.0[cq_period_mode as usize][ix as usize];
++    cq_moder.cq_period_mode = cq_period_mode;
++    cq_moder
++}
++
++kernel::export_c_symbol!(net_dim_get_tx_moderation);
++
++/// Return the default TX moderation profile for a period mode.
++///
++/// # Safety
++///
++/// `cq_period_mode` must be valid, as in upstream.
++#[no_mangle]
++pub unsafe extern "C" fn net_dim_get_def_tx_moderation(
++    cq_period_mode: u8,
++) -> bindings::dim_cq_moder {
++    let profile_ix = if cq_period_mode == DIM_CQ_PERIOD_MODE_START_FROM_CQE {
++        NET_DIM_DEF_PROFILE_CQE
++    } else {
++        NET_DIM_DEF_PROFILE_EQE
++    };
++    // SAFETY: the selected constant index is inside the upstream profile table.
++    unsafe { net_dim_get_tx_moderation(cq_period_mode, c_int::from(profile_ix)) }
++}
++
++kernel::export_c_symbol!(net_dim_get_def_tx_moderation);
++
++/// Initialize the DIM irq-moderation state hanging off a network device.
++///
++/// # Safety
++///
++/// `dev` must be a valid writable network-device pointer and the function pointers must obey
++/// the upstream work-callback contracts.
++#[no_mangle]
++pub unsafe extern "C" fn net_dim_init_irq_moder(
++    dev: *mut bindings::net_device,
++    profile_flags: u8,
++    coal_flags: u8,
++    rx_mode: u8,
++    tx_mode: u8,
++    rx_dim_work: bindings::work_func_t,
++    tx_dim_work: bindings::work_func_t,
++) -> c_int {
++    // SAFETY: primitive helper performs the upstream typed zeroed allocation and assignment.
++    let moder = unsafe { bindings::dim_alloc_irq_moder(dev) };
++    if moder.is_null() {
++        return -(bindings::ENOMEM as c_int);
++    }
++
++    let len = NET_DIM_PARAMS_NUM_PROFILES * core::mem::size_of::<bindings::dim_cq_moder>();
++    // SAFETY: the allocation was just successfully created.
++    unsafe {
++        (*moder).coal_flags = coal_flags;
++        (*moder).profile_flags = profile_flags;
++    }
++
++    let mut rxp = core::ptr::null_mut::<bindings::dim_cq_moder>();
++    if profile_flags & DIM_PROFILE_RX != 0 {
++        // SAFETY: the moderator object is valid and the callback contract is upstream's.
++        unsafe {
++            (*moder).rx_dim_work = rx_dim_work;
++            (*moder).dim_rx_mode = rx_mode;
++            rxp = bindings::dim_kmemdup(
++                RX_PROFILE.0[rx_mode as usize].as_ptr().cast::<c_void>(),
++                len,
++                bindings::GFP_KERNEL,
++            )
++            .cast::<bindings::dim_cq_moder>();
++        }
++        if rxp.is_null() {
++            // SAFETY: `moder` came from the allocation above. Upstream intentionally leaves
++            // `dev->irq_moder` unchanged on this error path; preserve that exact behavior.
++            unsafe { bindings::kfree(moder.cast::<c_void>()) };
++            return -(bindings::ENOMEM as c_int);
++        }
++        // SAFETY: primitive RCU assignment to the valid moderator field.
++        unsafe {
++            bindings::dim_rcu_assign_cq_moder(
++                core::ptr::addr_of_mut!((*moder).rx_profile),
++                rxp,
++            )
++        };
++    }
++
++    if profile_flags & DIM_PROFILE_TX != 0 {
++        // SAFETY: the moderator object is valid and the callback contract is upstream's.
++        let txp = unsafe {
++            (*moder).tx_dim_work = tx_dim_work;
++            (*moder).dim_tx_mode = tx_mode;
++            bindings::dim_kmemdup(
++                TX_PROFILE.0[tx_mode as usize].as_ptr().cast::<c_void>(),
++                len,
++                bindings::GFP_KERNEL,
++            )
++            .cast::<bindings::dim_cq_moder>()
++        };
++        if txp.is_null() {
++            // SAFETY: upstream uses plain kfree for the not-yet-published RX copy on this
++            // failure path and plain kfree for the moderator.
++            unsafe {
++                bindings::kfree(rxp.cast::<c_void>());
++                bindings::kfree(moder.cast::<c_void>());
++            }
++            return -(bindings::ENOMEM as c_int);
++        }
++        // SAFETY: primitive RCU assignment to the valid moderator field.
++        unsafe {
++            bindings::dim_rcu_assign_cq_moder(
++                core::ptr::addr_of_mut!((*moder).tx_profile),
++                txp,
++            )
++        };
++    }
++
++    0
++}
++
++kernel::export_c_symbol!(net_dim_init_irq_moder);
++
++/// Free DIM irq-moderation state. The caller must hold RTNL, exactly as upstream.
++///
++/// # Safety
++///
++/// `dev` must be a valid network-device pointer and RTNL must be held.
++#[no_mangle]
++pub unsafe extern "C" fn net_dim_free_irq_moder(dev: *mut bindings::net_device) {
++    // SAFETY: primitive net_device field access; validity/RTNL contract is upstream's.
++    let moder = unsafe { bindings::dim_dev_irq_moder(dev) };
++    if moder.is_null() {
++        return;
++    }
++
++    // SAFETY: primitive RTNL dereferences of the two profile fields.
++    let (rxp, txp) = unsafe {
++        (
++            bindings::dim_rtnl_dereference_cq_moder(core::ptr::addr_of_mut!((*moder).rx_profile)),
++            bindings::dim_rtnl_dereference_cq_moder(core::ptr::addr_of_mut!((*moder).tx_profile)),
++        )
++    };
++
++    // SAFETY: primitive RCU assignments clear both fields before deferred frees.
++    unsafe {
++        bindings::dim_rcu_assign_cq_moder(
++            core::ptr::addr_of_mut!((*moder).rx_profile),
++            core::ptr::null_mut(),
++        );
++        bindings::dim_rcu_assign_cq_moder(
++            core::ptr::addr_of_mut!((*moder).tx_profile),
++            core::ptr::null_mut(),
++        );
++        bindings::dim_kfree_rcu_cq_moder(rxp);
++        bindings::dim_kfree_rcu_cq_moder(txp);
++        bindings::kfree(moder.cast::<c_void>());
++    }
++}
++
++kernel::export_c_symbol!(net_dim_free_irq_moder);
++
++/// Initialize a DIM instance's work and mode for the selected direction.
++///
++/// # Safety
++///
++/// `dev` and `dim` must be valid and the device must have initialized moderation state when
++/// required by the upstream caller contract.
++#[no_mangle]
++pub unsafe extern "C" fn net_dim_setting(
++    dev: *mut bindings::net_device,
++    dim: *mut bindings::dim,
++    is_tx: bool,
++) {
++    // SAFETY: primitive field access under the upstream caller contract.
++    let irq_moder = unsafe { bindings::dim_dev_irq_moder(dev) };
++    if irq_moder.is_null() {
++        return;
++    }
++
++    // SAFETY: both objects are valid for the duration of the call.
++    unsafe {
++        if is_tx {
++            bindings::dim_init_work(
++                core::ptr::addr_of_mut!((*dim).work),
++                (*irq_moder).tx_dim_work,
++            );
++            (*dim).mode = bindings::dim_read_once_u8(core::ptr::addr_of!(
++                (*irq_moder).dim_tx_mode
++            ));
++            return;
++        }
++
++        bindings::dim_init_work(
++            core::ptr::addr_of_mut!((*dim).work),
++            (*irq_moder).rx_dim_work,
++        );
++        (*dim).mode = bindings::dim_read_once_u8(core::ptr::addr_of!(
++            (*irq_moder).dim_rx_mode
++        ));
++    }
++}
++
++kernel::export_c_symbol!(net_dim_setting);
++
++/// Cancel a DIM instance's work synchronously.
++///
++/// # Safety
++///
++/// `dim` must be valid and its embedded work must have been initialized.
++#[no_mangle]
++pub unsafe extern "C" fn net_dim_work_cancel(dim: *mut bindings::dim) {
++    // SAFETY: forwarded from upstream; the return value is deliberately ignored upstream.
++    unsafe {
++        bindings::cancel_work_sync(core::ptr::addr_of_mut!((*dim).work));
++    }
++}
++
++kernel::export_c_symbol!(net_dim_work_cancel);
++
++/// Read the currently selected RX irq-moderation profile under RCU.
++///
++/// # Safety
++///
++/// `dev` and `dim` must be valid and the RX profile must exist, as in upstream.
++#[no_mangle]
++pub unsafe extern "C" fn net_dim_get_rx_irq_moder(
++    dev: *mut bindings::net_device,
++    dim: *mut bindings::dim,
++) -> bindings::dim_cq_moder {
++    // SAFETY: the upstream caller contract supplies valid objects/profile.
++    unsafe {
++        bindings::rcu_read_lock();
++        let moder = bindings::dim_dev_irq_moder(dev);
++        let profile = bindings::dim_rcu_dereference_cq_moder(core::ptr::addr_of_mut!((*moder).rx_profile));
++        let mut res = *profile.add((*dim).profile_ix as usize);
++        bindings::rcu_read_unlock();
++
++        res.cq_period_mode = (*dim).mode;
++        res
++    }
++}
++
++kernel::export_c_symbol!(net_dim_get_rx_irq_moder);
++
++/// Read the currently selected TX irq-moderation profile under RCU.
++///
++/// # Safety
++///
++/// `dev` and `dim` must be valid and the TX profile must exist, as in upstream.
++#[no_mangle]
++pub unsafe extern "C" fn net_dim_get_tx_irq_moder(
++    dev: *mut bindings::net_device,
++    dim: *mut bindings::dim,
++) -> bindings::dim_cq_moder {
++    // SAFETY: the upstream caller contract supplies valid objects/profile.
++    unsafe {
++        bindings::rcu_read_lock();
++        let moder = bindings::dim_dev_irq_moder(dev);
++        let profile = bindings::dim_rcu_dereference_cq_moder(core::ptr::addr_of_mut!((*moder).tx_profile));
++        let mut res = *profile.add((*dim).profile_ix as usize);
++        bindings::rcu_read_unlock();
++
++        res.cq_period_mode = (*dim).mode;
++        res
++    }
++}
++
++kernel::export_c_symbol!(net_dim_get_tx_irq_moder);
++
++/// Set the RX DIM period mode with upstream `WRITE_ONCE` semantics.
++///
++/// # Safety
++///
++/// `dev` and its moderation object must be valid.
++#[no_mangle]
++pub unsafe extern "C" fn net_dim_set_rx_mode(dev: *mut bindings::net_device, rx_mode: u8) {
++    // SAFETY: forwarded from the upstream caller contract.
++    unsafe {
++        let moder = bindings::dim_dev_irq_moder(dev);
++        bindings::dim_write_once_u8(core::ptr::addr_of_mut!((*moder).dim_rx_mode), rx_mode);
++    }
++}
++
++kernel::export_c_symbol!(net_dim_set_rx_mode);
++
++/// Set the TX DIM period mode with upstream `WRITE_ONCE` semantics.
++///
++/// # Safety
++///
++/// `dev` and its moderation object must be valid.
++#[no_mangle]
++pub unsafe extern "C" fn net_dim_set_tx_mode(dev: *mut bindings::net_device, tx_mode: u8) {
++    // SAFETY: forwarded from the upstream caller contract.
++    unsafe {
++        let moder = bindings::dim_dev_irq_moder(dev);
++        bindings::dim_write_once_u8(core::ptr::addr_of_mut!((*moder).dim_tx_mode), tx_mode);
++    }
++}
++
++kernel::export_c_symbol!(net_dim_set_tx_mode);
++
++/// Move one network moderation-profile step in the current direction.
++///
++/// # Safety
++///
++/// `dim` must be valid and writable.
++unsafe fn net_dim_step(dim: &mut bindings::dim) -> i32 {
++    if dim.tired == (NET_DIM_PARAMS_NUM_PROFILES as u8) * 2 {
++        return DIM_TOO_TIRED;
++    }
++
++    match dim.tune_state {
++        DIM_PARKING_ON_TOP | DIM_PARKING_TIRED => {}
++        DIM_GOING_RIGHT => {
++            if dim.profile_ix == (NET_DIM_PARAMS_NUM_PROFILES as u8) - 1 {
++                return DIM_ON_EDGE;
++            }
++            dim.profile_ix = dim.profile_ix.wrapping_add(1);
++            dim.steps_right = dim.steps_right.wrapping_add(1);
++        }
++        DIM_GOING_LEFT => {
++            if dim.profile_ix == 0 {
++                return DIM_ON_EDGE;
++            }
++            dim.profile_ix = dim.profile_ix.wrapping_sub(1);
++            dim.steps_left = dim.steps_left.wrapping_add(1);
++        }
++        _ => {}
++    }
++
++    dim.tired = dim.tired.wrapping_add(1);
++    DIM_STEPPED
++}
++
++/// Leave a parking state in the direction implied by the current profile index.
++///
++/// # Safety
++///
++/// `dim` must be valid and writable.
++unsafe fn net_dim_exit_parking(dim: &mut bindings::dim) {
++    dim.tune_state = if dim.profile_ix != 0 {
++        DIM_GOING_LEFT
++    } else {
++        DIM_GOING_RIGHT
++    };
++    unsafe { net_dim_step(dim) };
++}
++
++fn net_dim_stats_compare(
++    curr: &bindings::dim_stats,
++    prev: &bindings::dim_stats,
++) -> i32 {
++    if prev.bpms == 0 {
++        return if curr.bpms != 0 {
++            DIM_STATS_BETTER
++        } else {
++            DIM_STATS_SAME
++        };
++    }
++
++    if is_significant_diff(curr.bpms, prev.bpms) {
++        return if curr.bpms > prev.bpms {
++            DIM_STATS_BETTER
++        } else {
++            DIM_STATS_WORSE
++        };
++    }
++
++    if prev.ppms == 0 {
++        return if curr.ppms != 0 {
++            DIM_STATS_BETTER
++        } else {
++            DIM_STATS_SAME
++        };
++    }
++
++    if is_significant_diff(curr.ppms, prev.ppms) {
++        return if curr.ppms > prev.ppms {
++            DIM_STATS_BETTER
++        } else {
++            DIM_STATS_WORSE
++        };
++    }
++
++    if prev.epms == 0 {
++        return DIM_STATS_SAME;
++    }
++
++    if is_significant_diff(curr.epms, prev.epms) {
++        return if curr.epms < prev.epms {
++            DIM_STATS_BETTER
++        } else {
++            DIM_STATS_WORSE
++        };
++    }
++
++    DIM_STATS_SAME
++}
++
++/// Apply the network DIM decision state machine.
++///
++/// # Safety
++///
++/// `dim` must be valid and writable.
++unsafe fn net_dim_decision(
++    curr_stats: &bindings::dim_stats,
++    dim: *mut bindings::dim,
++) -> bool {
++    // SAFETY: forwarded from the upstream static-function contract.
++    let dim = unsafe { &mut *dim };
++    let prev_state = dim.tune_state;
++    let prev_ix = dim.profile_ix;
++
++    match dim.tune_state {
++        DIM_PARKING_ON_TOP => {
++            let stats_res = net_dim_stats_compare(curr_stats, &dim.prev_stats);
++            if stats_res != DIM_STATS_SAME {
++                unsafe { net_dim_exit_parking(dim) };
++            }
++        }
++        DIM_PARKING_TIRED => {
++            dim.tired = dim.tired.wrapping_sub(1);
++            if dim.tired == 0 {
++                unsafe { net_dim_exit_parking(dim) };
++            }
++        }
++        DIM_GOING_RIGHT | DIM_GOING_LEFT => {
++            let stats_res = net_dim_stats_compare(curr_stats, &dim.prev_stats);
++            if stats_res != DIM_STATS_BETTER {
++                unsafe { bindings::dim_turn(dim) };
++            }
++
++            if unsafe { bindings::dim_on_top(dim) } {
++                unsafe { bindings::dim_park_on_top(dim) };
++            } else {
++                let step_res = unsafe { net_dim_step(dim) };
++                if step_res == DIM_ON_EDGE {
++                    unsafe { bindings::dim_park_on_top(dim) };
++                } else if step_res == DIM_TOO_TIRED {
++                    unsafe { bindings::dim_park_tired(dim) };
++                }
++            }
++        }
++        _ => {}
++    }
++
++    if prev_state != DIM_PARKING_ON_TOP || dim.tune_state != DIM_PARKING_ON_TOP {
++        dim.prev_stats = *curr_stats;
++    }
++
++    dim.profile_ix != prev_ix
++}
++
++/// Copy the end-sample counters into the start sample, then enter measurement state.
++///
++/// # Safety
++///
++/// Both objects must be valid.
++unsafe fn net_dim_start_measure(
++    dim: *mut bindings::dim,
++    end_sample: *const bindings::dim_sample,
++) {
++    // SAFETY: forwarded from the upstream control-flow contract.
++    unsafe {
++        dim_update_sample(
++            (*end_sample).event_ctr,
++            u64::from((*end_sample).pkt_ctr),
++            u64::from((*end_sample).byte_ctr),
++            core::ptr::addr_of_mut!((*dim).start_sample),
++        );
++        (*dim).state = DIM_MEASURE_IN_PROGRESS;
++    }
++}
++
++/// Network DIM main algorithm entry point.
++///
++/// # Safety
++///
++/// `dim` and `end_sample` must be valid, and the embedded work item must have been initialized
++/// by the consumer, exactly as required upstream.
++#[no_mangle]
++pub unsafe extern "C" fn net_dim(
++    dim: *mut bindings::dim,
++    end_sample: *const bindings::dim_sample,
++) {
++    // SAFETY: forwarded from the upstream exported-function contract.
++    unsafe {
++        match (*dim).state {
++            DIM_MEASURE_IN_PROGRESS => {
++                // BIT_GAP(BITS_PER_TYPE(u16), end, start) is modulo-2^16 subtraction.
++                let nevents = (*end_sample)
++                    .event_ctr
++                    .wrapping_sub((*dim).start_sample.event_ctr);
++                if nevents < DIM_NEVENTS {
++                    return;
++                }
++
++                let mut curr_stats = bindings::dim_stats {
++                    ppms: 0,
++                    bpms: 0,
++                    epms: 0,
++                    cpms: 0,
++                    cpe_ratio: 0,
++                };
++                if !bindings::dim_calc_stats(
++                    core::ptr::addr_of!((*dim).start_sample),
++                    end_sample,
++                    core::ptr::addr_of_mut!(curr_stats),
++                ) {
++                    return;
++                }
++
++                if net_dim_decision(&curr_stats, dim) {
++                    (*dim).state = DIM_APPLY_NEW_PROFILE;
++                    bindings::schedule_work(core::ptr::addr_of_mut!((*dim).work));
++                    return;
++                }
++
++                // Deliberate upstream fallthrough to DIM_START_MEASURE.
++                net_dim_start_measure(dim, end_sample);
++            }
++            DIM_START_MEASURE => {
++                net_dim_start_measure(dim, end_sample);
++            }
++            DIM_APPLY_NEW_PROFILE => {}
++            _ => {}
++        }
++    }
++}
++
++kernel::export_c_symbol!(net_dim);
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(net_dim_rust)]
++mod tests {
++    use super::*;
++
++    fn stats(bpms: i32, ppms: i32, epms: i32) -> bindings::dim_stats {
++        bindings::dim_stats {
++            ppms,
++            bpms,
++            epms,
++            cpms: 0,
++            cpe_ratio: 0,
++        }
++    }
++
++    unsafe fn zeroed_dim() -> bindings::dim {
++        // SAFETY: `struct dim` is C POD storage for these tests. The embedded work object is
++        // not initialized because these tests do not reach the scheduling path.
++        unsafe { core::mem::zeroed() }
++    }
++
++    #[test]
++    fn profile_tables_and_defaults_match_upstream() {
++        let rx0 = unsafe { net_dim_get_rx_moderation(0, 0) };
++        assert_eq!((rx0.usec, rx0.pkts, rx0.cq_period_mode), (1, 256, 0));
++        let rx_cqe = unsafe { net_dim_get_rx_moderation(1, 4) };
++        assert_eq!((rx_cqe.usec, rx_cqe.pkts, rx_cqe.cq_period_mode), (64, 64, 1));
++        let tx0 = unsafe { net_dim_get_tx_moderation(0, 0) };
++        assert_eq!((tx0.usec, tx0.pkts, tx0.cq_period_mode), (1, 128, 0));
++        let tx_cqe = unsafe { net_dim_get_tx_moderation(1, 4) };
++        assert_eq!((tx_cqe.usec, tx_cqe.pkts, tx_cqe.cq_period_mode), (64, 32, 1));
++
++        let def_rx = unsafe { net_dim_get_def_rx_moderation(1) };
++        assert_eq!((def_rx.usec, def_rx.pkts, def_rx.cq_period_mode), (8, 128, 1));
++        let def_tx = unsafe { net_dim_get_def_tx_moderation(0) };
++        assert_eq!((def_tx.usec, def_tx.pkts, def_tx.cq_period_mode), (8, 128, 0));
++    }
++
++    #[test]
++    fn stats_compare_uses_bandwidth_then_packets_then_events() {
++        let prev = stats(1000, 100, 100);
++        assert_eq!(net_dim_stats_compare(&stats(1120, 100, 100), &prev), DIM_STATS_BETTER);
++        assert_eq!(net_dim_stats_compare(&stats(880, 100, 100), &prev), DIM_STATS_WORSE);
++        assert_eq!(net_dim_stats_compare(&stats(1000, 112, 100), &prev), DIM_STATS_BETTER);
++        assert_eq!(net_dim_stats_compare(&stats(1000, 100, 88), &prev), DIM_STATS_BETTER);
++        assert_eq!(net_dim_stats_compare(&stats(1000, 100, 112), &prev), DIM_STATS_WORSE);
++        assert_eq!(net_dim_stats_compare(&stats(1000, 100, 100), &prev), DIM_STATS_SAME);
++
++        let zero = stats(0, 0, 0);
++        assert_eq!(net_dim_stats_compare(&stats(1, 0, 0), &zero), DIM_STATS_BETTER);
++        assert_eq!(net_dim_stats_compare(&stats(0, 0, 0), &zero), DIM_STATS_SAME);
++    }
++
++    #[test]
++    fn step_parking_and_tired_edges_match_upstream() {
++        let mut dim = unsafe { zeroed_dim() };
++        let p = core::ptr::addr_of_mut!(dim);
++
++        dim.tune_state = DIM_GOING_RIGHT;
++        dim.profile_ix = 3;
++        assert_eq!(unsafe { net_dim_step(&mut *p) }, DIM_STEPPED);
++        assert_eq!(dim.profile_ix, 4);
++        assert_eq!(dim.steps_right, 1);
++        assert_eq!(dim.tired, 1);
++        assert_eq!(unsafe { net_dim_step(&mut *p) }, DIM_ON_EDGE);
++
++        dim.tune_state = DIM_GOING_LEFT;
++        dim.profile_ix = 1;
++        dim.tired = 0;
++        assert_eq!(unsafe { net_dim_step(&mut *p) }, DIM_STEPPED);
++        assert_eq!(dim.profile_ix, 0);
++        assert_eq!(dim.steps_left, 1);
++        assert_eq!(unsafe { net_dim_step(&mut *p) }, DIM_ON_EDGE);
++
++        // Move off the left edge before exercising the tired counter: at index 0 in
++        // DIM_GOING_LEFT the correct result is DIM_ON_EDGE regardless of tiredness.
++        dim.profile_ix = 2;
++        dim.tired = 9;
++        assert_eq!(unsafe { net_dim_step(&mut *p) }, DIM_STEPPED);
++        assert_eq!(dim.tired, 10);
++        assert_eq!(unsafe { net_dim_step(&mut *p) }, DIM_TOO_TIRED);
++
++        dim.tired = 0;
++        dim.profile_ix = 2;
++        dim.tune_state = DIM_PARKING_ON_TOP;
++        unsafe { net_dim_exit_parking(&mut *p) };
++        assert_eq!(dim.tune_state, DIM_GOING_LEFT);
++        assert_eq!(dim.profile_ix, 1);
++    }
++
++    #[test]
++    fn start_measure_uses_end_sample_then_sets_state() {
++        let mut dim = unsafe { zeroed_dim() };
++        let end = bindings::dim_sample {
++            time: 0,
++            pkt_ctr: 123,
++            byte_ctr: 456,
++            event_ctr: 7,
++            comp_ctr: 0,
++        };
++
++        dim.state = DIM_START_MEASURE;
++        unsafe { net_dim(core::ptr::addr_of_mut!(dim), &end) };
++        assert_eq!(dim.state, DIM_MEASURE_IN_PROGRESS);
++        assert_eq!(dim.start_sample.event_ctr, 7);
++        assert_eq!(dim.start_sample.pkt_ctr, 123);
++        assert_eq!(dim.start_sample.byte_ctr, 456);
++    }
++    #[test]
++    fn init_setting_get_and_free_lifecycle() {
++        unsafe {
++            let size = bindings::dim_net_device_size();
++            let dev = bindings::kzalloc(size, bindings::GFP_KERNEL) as *mut bindings::net_device;
++            assert!(!dev.is_null());
++
++            let rc = net_dim_init_irq_moder(
++                dev,
++                DIM_PROFILE_RX | DIM_PROFILE_TX,
++                0,
++                0,
++                0,
++                None,
++                None,
++            );
++            assert_eq!(rc, 0);
++
++            let moder = bindings::dim_dev_irq_moder(dev);
++            assert!(!moder.is_null());
++            assert!(!(*moder).rx_profile.is_null());
++            assert!(!(*moder).tx_profile.is_null());
++
++            net_dim_set_rx_mode(dev, 1);
++            net_dim_set_tx_mode(dev, 1);
++            assert_eq!((*moder).dim_rx_mode, 1);
++            assert_eq!((*moder).dim_tx_mode, 1);
++
++            let mut dim = zeroed_dim();
++            dim.profile_ix = 2;
++            dim.mode = 1;
++            let rxm = net_dim_get_rx_irq_moder(dev, core::ptr::addr_of_mut!(dim));
++            assert_eq!((rxm.usec, rxm.pkts, rxm.cq_period_mode), (64, 256, 1));
++            let txm = net_dim_get_tx_irq_moder(dev, core::ptr::addr_of_mut!(dim));
++            assert_eq!((txm.usec, txm.pkts, txm.cq_period_mode), (32, 128, 1));
++
++            net_dim_setting(dev, core::ptr::addr_of_mut!(dim), false);
++            assert_eq!(dim.mode, 1);
++            net_dim_work_cancel(core::ptr::addr_of_mut!(dim));
++
++            bindings::dim_rtnl_lock();
++            net_dim_free_irq_moder(dev);
++            bindings::dim_rtnl_unlock();
++
++            bindings::kfree(dev.cast::<c_void>());
++        }
++    }
++}
++
+--- a/lib/dim/rdma_dim.c
++++ /dev/null
+@@ -1,109 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0 OR Linux-OpenIB
+-/*
+- * Copyright (c) 2019, Mellanox Technologies inc.  All rights reserved.
+- */
+-
+-#include <linux/dim.h>
+-
+-static int rdma_dim_step(struct dim *dim)
+-{
+-	if (dim->tune_state == DIM_GOING_RIGHT) {
+-		if (dim->profile_ix == (RDMA_DIM_PARAMS_NUM_PROFILES - 1))
+-			return DIM_ON_EDGE;
+-		dim->profile_ix++;
+-		dim->steps_right++;
+-	}
+-	if (dim->tune_state == DIM_GOING_LEFT) {
+-		if (dim->profile_ix == 0)
+-			return DIM_ON_EDGE;
+-		dim->profile_ix--;
+-		dim->steps_left++;
+-	}
+-
+-	return DIM_STEPPED;
+-}
+-
+-static int rdma_dim_stats_compare(struct dim_stats *curr,
+-				  struct dim_stats *prev)
+-{
+-	/* first stat */
+-	if (!prev->cpms)
+-		return DIM_STATS_SAME;
+-
+-	if (IS_SIGNIFICANT_DIFF(curr->cpms, prev->cpms))
+-		return (curr->cpms > prev->cpms) ? DIM_STATS_BETTER :
+-						DIM_STATS_WORSE;
+-
+-	if (IS_SIGNIFICANT_DIFF(curr->cpe_ratio, prev->cpe_ratio))
+-		return (curr->cpe_ratio > prev->cpe_ratio) ? DIM_STATS_BETTER :
+-						DIM_STATS_WORSE;
+-
+-	return DIM_STATS_SAME;
+-}
+-
+-static bool rdma_dim_decision(struct dim_stats *curr_stats, struct dim *dim)
+-{
+-	int prev_ix = dim->profile_ix;
+-	u8 state = dim->tune_state;
+-	int stats_res;
+-	int step_res;
+-
+-	if (state != DIM_PARKING_ON_TOP && state != DIM_PARKING_TIRED) {
+-		stats_res = rdma_dim_stats_compare(curr_stats,
+-						   &dim->prev_stats);
+-
+-		switch (stats_res) {
+-		case DIM_STATS_SAME:
+-			if (curr_stats->cpe_ratio <= 50 * prev_ix)
+-				dim->profile_ix = 0;
+-			break;
+-		case DIM_STATS_WORSE:
+-			dim_turn(dim);
+-			fallthrough;
+-		case DIM_STATS_BETTER:
+-			step_res = rdma_dim_step(dim);
+-			if (step_res == DIM_ON_EDGE)
+-				dim_turn(dim);
+-			break;
+-		}
+-	}
+-
+-	dim->prev_stats = *curr_stats;
+-
+-	return dim->profile_ix != prev_ix;
+-}
+-
+-void rdma_dim(struct dim *dim, u64 completions)
+-{
+-	struct dim_sample *curr_sample = &dim->measuring_sample;
+-	struct dim_stats curr_stats;
+-	u32 nevents;
+-
+-	dim_update_sample_with_comps(curr_sample->event_ctr + 1, 0, 0,
+-				     curr_sample->comp_ctr + completions,
+-				     &dim->measuring_sample);
+-
+-	switch (dim->state) {
+-	case DIM_MEASURE_IN_PROGRESS:
+-		nevents = curr_sample->event_ctr - dim->start_sample.event_ctr;
+-		if (nevents < DIM_NEVENTS)
+-			break;
+-		if (!dim_calc_stats(&dim->start_sample, curr_sample, &curr_stats))
+-			break;
+-		if (rdma_dim_decision(&curr_stats, dim)) {
+-			dim->state = DIM_APPLY_NEW_PROFILE;
+-			schedule_work(&dim->work);
+-			break;
+-		}
+-		fallthrough;
+-	case DIM_START_MEASURE:
+-		dim->state = DIM_MEASURE_IN_PROGRESS;
+-		dim_update_sample_with_comps(curr_sample->event_ctr, 0, 0,
+-					     curr_sample->comp_ctr,
+-					     &dim->start_sample);
+-		break;
+-	case DIM_APPLY_NEW_PROFILE:
+-		break;
+-	}
+-}
+-EXPORT_SYMBOL(rdma_dim);
+--- /dev/null
++++ b/lib/dim/rdma_dim_rust.rs
+@@ -0,0 +1,363 @@
++// SPDX-License-Identifier: GPL-2.0 OR Linux-OpenIB
++
++//! Pure-Rust migration of `lib/dim/rdma_dim.c`.
++//!
++//! This implements the RDMA Dynamic Interrupt Moderation consumer state machine exactly as
++//! upstream. The DIM core and `net_dim` consumer remain separate translation units in the
++//! `dimlib` composite. No C implementation fallback or export shim is used.
++
++use kernel::bindings;
++use kernel::ffi::c_ulong;
++use kernel::prelude::*;
++
++const DIM_PARKING_ON_TOP: u8 = bindings::dim_tune_state_DIM_PARKING_ON_TOP as u8;
++const DIM_PARKING_TIRED: u8 = bindings::dim_tune_state_DIM_PARKING_TIRED as u8;
++const DIM_GOING_RIGHT: u8 = bindings::dim_tune_state_DIM_GOING_RIGHT as u8;
++const DIM_GOING_LEFT: u8 = bindings::dim_tune_state_DIM_GOING_LEFT as u8;
++const DIM_START_MEASURE: u8 = bindings::dim_state_DIM_START_MEASURE as u8;
++const DIM_MEASURE_IN_PROGRESS: u8 = bindings::dim_state_DIM_MEASURE_IN_PROGRESS as u8;
++const DIM_APPLY_NEW_PROFILE: u8 = bindings::dim_state_DIM_APPLY_NEW_PROFILE as u8;
++const DIM_STATS_WORSE: i32 = bindings::dim_stats_state_DIM_STATS_WORSE as i32;
++const DIM_STATS_SAME: i32 = bindings::dim_stats_state_DIM_STATS_SAME as i32;
++const DIM_STATS_BETTER: i32 = bindings::dim_stats_state_DIM_STATS_BETTER as i32;
++const DIM_STEPPED: i32 = bindings::dim_step_result_DIM_STEPPED as i32;
++const DIM_ON_EDGE: i32 = bindings::dim_step_result_DIM_ON_EDGE as i32;
++const DIM_NEVENTS: u32 = bindings::DIM_NEVENTS;
++const RDMA_DIM_PARAMS_NUM_PROFILES: u8 = bindings::RDMA_DIM_PARAMS_NUM_PROFILES as u8;
++
++/// Upstream `IS_SIGNIFICANT_DIFF(val, ref)` macro.
++///
++/// The multiplication and division are unsigned-long operations after C's usual arithmetic
++/// conversions. Valid upstream inputs do not overflow the signed `val - ref` subtraction; the
++/// wrapping subtraction here only avoids a Rust panic at the same undefined-input boundary.
++#[inline]
++fn is_significant_diff(val: i32, reference: i32) -> bool {
++    if reference == 0 {
++        return false;
++    }
++
++    let diff = val.wrapping_sub(reference).wrapping_abs();
++    let numerator = (100 as c_ulong).wrapping_mul(diff as c_ulong);
++    numerator / (reference as c_ulong) > 10
++}
++
++/// Upstream `dim_update_sample()` followed by the completion-counter assignment.
++///
++/// # Safety
++///
++/// `s` must be a valid writable sample pointer, exactly as in the upstream inline helper.
++#[inline]
++unsafe fn dim_update_sample_with_comps(
++    event_ctr: u16,
++    packets: u64,
++    bytes: u64,
++    comps: u64,
++    s: *mut bindings::dim_sample,
++) {
++    // SAFETY: forwarded from the upstream helper contract.
++    unsafe {
++        (*s).time = bindings::ktime_get();
++        (*s).pkt_ctr = packets as u32;
++        (*s).byte_ctr = bytes as u32;
++        (*s).event_ctr = event_ctr;
++        (*s).comp_ctr = comps as u32;
++    }
++}
++
++/// Move one RDMA moderation-profile step in the current direction.
++///
++/// # Safety
++///
++/// `dim` must be a valid writable DIM object, exactly as in upstream.
++unsafe fn rdma_dim_step(dim: &mut bindings::dim) -> i32 {
++    if dim.tune_state == DIM_GOING_RIGHT {
++        if dim.profile_ix == RDMA_DIM_PARAMS_NUM_PROFILES - 1 {
++            return DIM_ON_EDGE;
++        }
++        dim.profile_ix = dim.profile_ix.wrapping_add(1);
++        dim.steps_right = dim.steps_right.wrapping_add(1);
++    }
++
++    if dim.tune_state == DIM_GOING_LEFT {
++        if dim.profile_ix == 0 {
++            return DIM_ON_EDGE;
++        }
++        dim.profile_ix = dim.profile_ix.wrapping_sub(1);
++        dim.steps_left = dim.steps_left.wrapping_add(1);
++    }
++
++    DIM_STEPPED
++}
++
++/// Compare current and previous RDMA rate statistics.
++///
++/// # Safety
++///
++/// Both pointers must reference valid statistics objects, exactly as in upstream.
++unsafe fn rdma_dim_stats_compare(
++    curr: *const bindings::dim_stats,
++    prev: *const bindings::dim_stats,
++) -> i32 {
++    // SAFETY: forwarded from the upstream function contract.
++    let (curr, prev) = unsafe { (&*curr, &*prev) };
++
++    if prev.cpms == 0 {
++        return DIM_STATS_SAME;
++    }
++
++    if is_significant_diff(curr.cpms, prev.cpms) {
++        return if curr.cpms > prev.cpms {
++            DIM_STATS_BETTER
++        } else {
++            DIM_STATS_WORSE
++        };
++    }
++
++    if is_significant_diff(curr.cpe_ratio, prev.cpe_ratio) {
++        return if curr.cpe_ratio > prev.cpe_ratio {
++            DIM_STATS_BETTER
++        } else {
++            DIM_STATS_WORSE
++        };
++    }
++
++    DIM_STATS_SAME
++}
++
++/// Apply the RDMA DIM decision state machine.
++///
++/// # Safety
++///
++/// Both pointers must reference valid writable objects, exactly as in upstream.
++unsafe fn rdma_dim_decision(
++    curr_stats: *const bindings::dim_stats,
++    dim: &mut bindings::dim,
++) -> bool {
++    // SAFETY: forwarded from the upstream function contract.
++    let curr_stats = unsafe { &*curr_stats };
++    let prev_ix = dim.profile_ix;
++    let state = dim.tune_state;
++
++    if state != DIM_PARKING_ON_TOP && state != DIM_PARKING_TIRED {
++        let stats_res = unsafe {
++            rdma_dim_stats_compare(curr_stats, core::ptr::addr_of!(dim.prev_stats))
++        };
++
++        if stats_res == DIM_STATS_SAME {
++            if curr_stats.cpe_ratio <= 50 * i32::from(prev_ix) {
++                dim.profile_ix = 0;
++            }
++        } else {
++            if stats_res == DIM_STATS_WORSE {
++                unsafe { bindings::dim_turn(dim) };
++            }
++            // Upstream `DIM_STATS_WORSE` deliberately falls through into the
++            // `DIM_STATS_BETTER` case after turning.
++            let step_res = unsafe { rdma_dim_step(dim) };
++            if step_res == DIM_ON_EDGE {
++                unsafe { bindings::dim_turn(dim) };
++            }
++        }
++    }
++
++    // `struct dim_stats` is a C POD object; copy all five scalar fields as upstream's struct
++    // assignment does. Explicit fields avoid any Rust move/raw-pointer ownership ambiguity.
++    dim.prev_stats.ppms = curr_stats.ppms;
++    dim.prev_stats.bpms = curr_stats.bpms;
++    dim.prev_stats.epms = curr_stats.epms;
++    dim.prev_stats.cpms = curr_stats.cpms;
++    dim.prev_stats.cpe_ratio = curr_stats.cpe_ratio;
++
++    dim.profile_ix != prev_ix
++}
++
++/// RDMA DIM main algorithm entry point.
++///
++/// # Safety
++///
++/// `dim` must be a valid writable DIM object whose embedded work item has been initialized by
++/// its consumer, exactly as required by upstream.
++#[no_mangle]
++pub unsafe extern "C" fn rdma_dim(dim: *mut bindings::dim, completions: u64) {
++    // SAFETY: forwarded from the upstream exported-function contract.
++    let dim = unsafe { &mut *dim };
++    let curr_sample = core::ptr::addr_of_mut!(dim.measuring_sample);
++    let mut curr_stats = bindings::dim_stats {
++        ppms: 0,
++        bpms: 0,
++        epms: 0,
++        cpms: 0,
++        cpe_ratio: 0,
++    };
++
++    // SAFETY: `curr_sample` is the embedded measuring sample of the valid DIM object.
++    unsafe {
++        dim_update_sample_with_comps(
++            (*curr_sample).event_ctr.wrapping_add(1),
++            0,
++            0,
++            u64::from((*curr_sample).comp_ctr).wrapping_add(completions),
++            core::ptr::addr_of_mut!(dim.measuring_sample),
++        );
++    }
++
++    match dim.state {
++        DIM_MEASURE_IN_PROGRESS => {
++            // The C operands are promoted to `int` and the result is converted to u32. For
++            // all representable u16 inputs this is the same modulo-2^32 value as this wrapping
++            // subtraction.
++            let nevents = u32::from(unsafe { (*curr_sample).event_ctr })
++                .wrapping_sub(u32::from(dim.start_sample.event_ctr));
++            if nevents < DIM_NEVENTS {
++                return;
++            }
++
++            // SAFETY: all three objects are valid embedded/local objects as required upstream.
++            if !unsafe {
++                bindings::dim_calc_stats(
++                    core::ptr::addr_of!(dim.start_sample),
++                    curr_sample,
++                    core::ptr::addr_of_mut!(curr_stats),
++                )
++            } {
++                return;
++            }
++
++            // SAFETY: both objects remain valid for the duration of the call.
++            if unsafe {
++                rdma_dim_decision(core::ptr::addr_of!(curr_stats), dim)
++            } {
++                dim.state = DIM_APPLY_NEW_PROFILE;
++                // SAFETY: upstream requires the consumer to initialize the embedded work item
++                // before passing the DIM object to this function.
++                unsafe { bindings::schedule_work(core::ptr::addr_of_mut!(dim.work)) };
++                return;
++            }
++
++            // Deliberate upstream fallthrough from `DIM_MEASURE_IN_PROGRESS` to
++            // `DIM_START_MEASURE` when no new profile must be applied.
++            dim.state = DIM_MEASURE_IN_PROGRESS;
++            // SAFETY: both sample objects are valid embedded objects.
++            unsafe {
++                dim_update_sample_with_comps(
++                    (*curr_sample).event_ctr,
++                    0,
++                    0,
++                    u64::from((*curr_sample).comp_ctr),
++                    core::ptr::addr_of_mut!(dim.start_sample),
++                );
++            }
++        }
++        DIM_START_MEASURE => {
++            dim.state = DIM_MEASURE_IN_PROGRESS;
++            // SAFETY: both sample objects are valid embedded objects.
++            unsafe {
++                dim_update_sample_with_comps(
++                    (*curr_sample).event_ctr,
++                    0,
++                    0,
++                    u64::from((*curr_sample).comp_ctr),
++                    core::ptr::addr_of_mut!(dim.start_sample),
++                );
++            }
++        }
++        DIM_APPLY_NEW_PROFILE => {}
++        _ => {}
++    }
++}
++
++kernel::export_c_symbol!(rdma_dim);
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(rdma_dim_rust)]
++mod tests {
++    use super::*;
++
++    fn stats(cpms: i32, cpe_ratio: i32) -> bindings::dim_stats {
++        bindings::dim_stats {
++            ppms: 0,
++            bpms: 0,
++            epms: 0,
++            cpms,
++            cpe_ratio,
++        }
++    }
++
++    unsafe fn zeroed_dim() -> bindings::dim {
++        // SAFETY: `struct dim` is C POD storage for these tests. The embedded work object is
++        // not initialized because none of these tests reaches the scheduling path.
++        unsafe { core::mem::zeroed() }
++    }
++
++    #[test]
++    fn significant_diff_uses_reference_scaled_unsigned_arithmetic() {
++        assert!(is_significant_diff(112, 100));
++        assert!(is_significant_diff(88, 100));
++        assert!(!is_significant_diff(110, 100));
++        assert!(!is_significant_diff(90, 100));
++        assert!(!is_significant_diff(1, 0));
++    }
++
++    #[test]
++    fn step_and_stats_comparison_match_upstream() {
++        let mut dim = unsafe { zeroed_dim() };
++        let p = core::ptr::addr_of_mut!(dim);
++
++        dim.tune_state = DIM_GOING_RIGHT;
++        dim.profile_ix = 3;
++        assert_eq!(unsafe { rdma_dim_step(&mut *p) }, DIM_STEPPED);
++        assert_eq!(dim.profile_ix, 4);
++        assert_eq!(dim.steps_right, 1);
++
++        dim.profile_ix = RDMA_DIM_PARAMS_NUM_PROFILES - 1;
++        assert_eq!(unsafe { rdma_dim_step(&mut *p) }, DIM_ON_EDGE);
++
++        dim.tune_state = DIM_GOING_LEFT;
++        dim.profile_ix = 1;
++        assert_eq!(unsafe { rdma_dim_step(&mut *p) }, DIM_STEPPED);
++        assert_eq!(dim.profile_ix, 0);
++        assert_eq!(dim.steps_left, 1);
++        assert_eq!(unsafe { rdma_dim_step(&mut *p) }, DIM_ON_EDGE);
++
++        let zero_prev = stats(0, 0);
++        let hundred = stats(100, 100);
++        let better = stats(112, 100);
++        let worse = stats(88, 100);
++        assert_eq!(
++            unsafe { rdma_dim_stats_compare(&hundred, &zero_prev) },
++            DIM_STATS_SAME
++        );
++        assert_eq!(
++            unsafe { rdma_dim_stats_compare(&better, &hundred) },
++            DIM_STATS_BETTER
++        );
++        assert_eq!(
++            unsafe { rdma_dim_stats_compare(&worse, &hundred) },
++            DIM_STATS_WORSE
++        );
++    }
++
++    #[test]
++    fn decision_and_start_measure_preserve_control_flow() {
++        let mut dim = unsafe { zeroed_dim() };
++        let p = core::ptr::addr_of_mut!(dim);
++        let current = stats(100, 100);
++
++        dim.tune_state = DIM_GOING_RIGHT;
++        dim.profile_ix = 2;
++        dim.prev_stats = current;
++        assert!(unsafe { rdma_dim_decision(&current, &mut *p) });
++        assert_eq!(dim.profile_ix, 0);
++        assert_eq!(dim.prev_stats.cpms, 100);
++        assert_eq!(dim.prev_stats.cpe_ratio, 100);
++
++        dim.state = DIM_START_MEASURE;
++        dim.measuring_sample.event_ctr = 7;
++        dim.measuring_sample.comp_ctr = 70;
++        unsafe { rdma_dim(p, 0) };
++        assert_eq!(dim.state, DIM_MEASURE_IN_PROGRESS);
++        assert_eq!(dim.measuring_sample.event_ctr, 8);
++        assert_eq!(dim.start_sample.event_ctr, 8);
++        assert_eq!(dim.start_sample.comp_ctr, 70);
++    }
++}
+--- a/rust/helpers/helpers.c
++++ b/rust/helpers/helpers.c
+@@ -58,6 +58,7 @@
+ #include "cpumask.c"
+ #include "cred.c"
+ #include "device.c"
++#include "dim.c"
+ #include "dma.c"
+ #ifdef CONFIG_DMA_SHARED_BUFFER
+ #include "dma-resv.c"
+--- /dev/null
++++ b/rust/helpers/dim.c
+@@ -0,0 +1,85 @@
++// SPDX-License-Identifier: GPL-2.0
++
++#include <linux/dim.h>
++#include <linux/netdevice.h>
++#include <linux/rtnetlink.h>
++#include <linux/rcupdate.h>
++#include <linux/slab.h>
++#include <linux/workqueue.h>
++
++/*
++ * Primitive-only accessors for the net_dim Rust migration. These expose field
++ * access, allocation hooks, and RCU ordering operations that bindgen cannot
++ * reproduce for the opaque `struct net_device` and the __rcu profile pointers.
++ * All moderation logic lives in Rust.
++ */
++
++__rust_helper struct dim_irq_moder *rust_helper_dim_alloc_irq_moder(struct net_device *dev)
++{
++	dev->irq_moder = kzalloc_obj(*dev->irq_moder);
++	return dev->irq_moder;
++}
++
++__rust_helper struct dim_irq_moder *rust_helper_dim_dev_irq_moder(struct net_device *dev)
++{
++	return dev->irq_moder;
++}
++
++__rust_helper size_t rust_helper_dim_net_device_size(void)
++{
++	return sizeof(struct net_device);
++}
++
++__rust_helper void *rust_helper_dim_kmemdup(const void *src, size_t len, gfp_t gfp)
++{
++	return kmemdup(src, len, gfp);
++}
++
++__rust_helper void rust_helper_dim_kfree_rcu_cq_moder(struct dim_cq_moder *p)
++{
++	kfree_rcu(p, rcu);
++}
++
++__rust_helper void rust_helper_dim_rcu_assign_cq_moder(struct dim_cq_moder **p,
++						       struct dim_cq_moder *v)
++{
++	rcu_assign_pointer(*p, v);
++}
++
++__rust_helper struct dim_cq_moder *
++rust_helper_dim_rcu_dereference_cq_moder(struct dim_cq_moder **p)
++{
++	return rcu_dereference(*p);
++}
++
++__rust_helper struct dim_cq_moder *
++rust_helper_dim_rtnl_dereference_cq_moder(struct dim_cq_moder **p)
++{
++	return rtnl_dereference(*p);
++}
++
++__rust_helper void rust_helper_dim_init_work(struct work_struct *work,
++					     work_func_t func)
++{
++	INIT_WORK(work, func);
++}
++
++__rust_helper u8 rust_helper_dim_read_once_u8(const u8 *p)
++{
++	return READ_ONCE(*p);
++}
++
++__rust_helper void rust_helper_dim_write_once_u8(u8 *p, u8 v)
++{
++	WRITE_ONCE(*p, v);
++}
++
++__rust_helper void rust_helper_dim_rtnl_lock(void)
++{
++	rtnl_lock();
++}
++
++__rust_helper void rust_helper_dim_rtnl_unlock(void)
++{
++	rtnl_unlock();
++}
+--- a/rust/helpers/workqueue.c
++++ b/rust/helpers/workqueue.c
+@@ -14,3 +14,8 @@
+ 	INIT_LIST_HEAD(&work->entry);
+ 	work->func = func;
+ }
++
++__rust_helper bool rust_helper_schedule_work(struct work_struct *work)
++{
++	return schedule_work(work);
++}

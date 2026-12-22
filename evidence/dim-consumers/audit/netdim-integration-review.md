@@ -1,0 +1,9 @@
+**MAJOR — overlapping `&mut` aliases in net DIM decision helpers (Rust UB)**
+
+- Evidence: `net_dim_decision()` creates `let dim = unsafe { &mut *dim };` and then calls `unsafe { net_dim_exit_parking(dim) };` / `unsafe { net_dim_step(dim) };` while that mutable reference is still live (`lib/dim/net_dim.rs`, decision paths for `DIM_PARKING_*` and `DIM_GOING_*`). Because `net_dim_exit_parking(dim: *mut bindings::dim)` and `net_dim_step(dim: *mut bindings::dim)` both take raw pointers, the `&mut` is coerced to `*mut` but remains active; each helper then creates another `&mut` from the same pointer (`let dim = unsafe { &mut *dim };`), and `net_dim_exit_parking()` also forwards to `net_dim_step()`, creating a third alias. This is undefined behavior under Rust aliasing rules on reachable control-flow paths.
+- Exact correction: make the internal helpers borrow the existing mutable reference instead of reconstructing one from a raw pointer. For example:
+  - change to `unsafe fn net_dim_step(dim: &mut bindings::dim) -> i32 { ... }` and `unsafe fn net_dim_exit_parking(dim: &mut bindings::dim) { dim.tune_state = ...; unsafe { net_dim_step(dim) }; }`
+  - keep `net_dim_decision()`'s single `let dim = unsafe { &mut *dim };` and pass reborrows (`net_dim_exit_parking(dim)`, `net_dim_step(dim)`); for C bindings continue passing `dim as *mut bindings::dim`
+  - update KUnit calls to pass `&mut *p` (e.g. `unsafe { net_dim_step(&mut *p) }`).
+
+No other concrete findings in the requested audit areas (control flow/fallthrough, integer/wrapping/significance semantics, RCU/RTNL ordering, init/free failure-path quirk preservation including uncleared `dev->irq_moder`, kmemdup/kfree_rcu usage, work init/cancel/schedule ordering, `prev_stats` update condition, profile tables, 13 plain `export_c_symbol!` exports, no module metadata, by-value `dim_cq_moder` return ABI shape, and primitive-only C helpers).

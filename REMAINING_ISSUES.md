@@ -2,7 +2,7 @@
 
 ## Current verified scope
 
-The authoritative checkpoint is branch `zcode/parallel-lib-batch-20261205`. The machine-readable inventory records **159 VERIFIED inventory rows** and **65,781 C/header/assembly implementation files still NOT_STARTED**; 30,153 inventory rows are upstream Rust or otherwise outside the C/header/assembly migration count. The verified files are narrow x86-64 Linux 7.3.7 QEMU/KUnit validations, not subsystem completion and not a bootable predominantly-Rust kernel.
+The authoritative checkpoint is branch `zcode/parallel-lib-batch-20261205`. The machine-readable inventory records **161 VERIFIED inventory rows** and **65,779 C/header/assembly implementation files still NOT_STARTED**; 30,153 inventory rows are upstream Rust or otherwise outside the C/header/assembly migration count. The verified files are narrow x86-64 Linux 7.3.7 QEMU/KUnit validations, not subsystem completion and not a bootable predominantly-Rust kernel.
 
 This file is the current blocker list. Historical wave notes below are retained as evidence context; where they conflict with this section, this section and the machine-readable inventory are authoritative.
 
@@ -10,7 +10,7 @@ As of the 2026-12-21 baseline audit, the 137-row tree is reproducibly reconstruc
 
 ## Not yet complete
 
-- 65,781 upstream C/header/assembly implementation files still have no project Rust implementation.
+- 65,779 upstream C/header/assembly implementation files still have no project Rust implementation.
 - No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated as a subsystem.
 - Verification is limited primarily to x86-64 and small KUnit-oriented configurations; other architectures, broad distro configurations, production workloads, and full-system interoperability remain untested.
 - Many verified leaf files used forced-link or narrowly configured KUnit validation because their upstream Kconfig symbols are not selected in the gate configuration. Real `=y/m` link paths, module loading, downstream consumers, and broad ABI coverage remain open for those files.
