@@ -50,3 +50,18 @@
 - iov_iter extraction paths are compile/link/export validated; no in-tree consumer
   exercises them in the validation config's KUnit scope beyond the embedded tests
   (which cover chain/alloc/copy/miter invariants directly).
+
+## Rolling reconstruction proof — PASS
+- `reconstruct_baseline.py` against the committed 117-patch series: **status PASS**
+  (`reconstruction-0146-summary.json`): 164/164 artifact rows verified, 161/161
+  deleted C sources, 68/68 control files, zero errors; observed patch-application
+  failures exactly match the 8 documented historical evidence-bearing anomalies
+  (0107/0109/0110/0111/0114/0123/0124/0132) — patch 0146 applies cleanly.
+- Patch-generation defect caught by this proof and fixed before acceptance
+  (commit 8f9bdd4): the first generated patch represented the migration helper
+  file as a new-file addition, but upstream 7.3.7 already ships
+  `rust/helpers/scatterlist.c` (602 bytes, kernel-crate helpers) and already
+  includes it from `helpers.c`. Corrected patch carries a modification diff
+  (pristine sha256 0a6edb79... → migration sha256 94a052de...) and no
+  helpers.c hunk; corrected patch sha256
+  `ce33575976009b35f4eb90f5cb91e7d45290e0de87b1926850674d248819f85e`, 142,008 bytes.
