@@ -1,0 +1,50 @@
+# gf128mul clean-tree export/object matrix
+validated at 2026-12-22T05:22:28Z
+
+## config
+CONFIG_RUST=y
+CONFIG_CRYPTO=y
+CONFIG_CRYPTO_LRW=y
+CONFIG_CRYPTO_LIB_GF128MUL=y
+CONFIG_KUNIT=y
+
+## objects
+present /home/ubuntu/gf-clean-build-0138/lib/crypto/gf128mul_rust.o
+absent /home/ubuntu/gf-clean-build-0138/lib/crypto/gf128mul.o
+
+## Module.symvers
+0x00000000	gf128mul_x8_ble	vmlinux	EXPORT_SYMBOL	
+0x00000000	gf128mul_free_64k	vmlinux	EXPORT_SYMBOL	
+0x00000000	gf128mul_init_64k_bbe	vmlinux	EXPORT_SYMBOL	
+0x00000000	gf128mul_64k_bbe	vmlinux	EXPORT_SYMBOL	
+0x00000000	gf128mul_lle	vmlinux	EXPORT_SYMBOL	
+
+## duplicate export check
+gf128mul_x8_ble 1
+gf128mul_lle 1
+gf128mul_free_64k 1
+gf128mul_init_64k_bbe 1
+gf128mul_64k_bbe 1
+
+## vmlinux definitions
+ffffffff811cac5c T gf128mul_64k_bbe
+ffffffff811caca3 T gf128mul_free_64k
+ffffffff811cacd2 T gf128mul_init_64k_bbe
+ffffffff811caea5 T gf128mul_lle
+ffffffff811cb13c T gf128mul_x8_ble
+
+## unexpected gf128mul exports
+none
+
+## build/image hashes
+f30879646e64ecb575ccd0724ce0b9754bc3f59ce16824f20398640ac6e02a19  /home/ubuntu/gf-clean-build-0138/arch/x86/boot/bzImage
+400a688246744c14415618bfc40a53d3fce0b6853ec4b9c4d7c71fb55a4249e3  /home/ubuntu/gf-clean-build-0138/vmlinux
+6012ecda6350d71837d58aed6c15b9c12f13973e89682b3f868e17c00e067ade  /home/ubuntu/gf-clean-build-0138/lib/crypto/gf128mul_rust.o
+-rw-r--r-- 1 ubuntu ubuntu 1840128 Dec 22 05:21 /home/ubuntu/gf-clean-build-0138/arch/x86/boot/bzImage
+
+## source hashes
+ba25bdf3753cc632378f6b990a38fc0ebfa9f8d6dd8e2950b5b5d27ecdf27d42  /home/ubuntu/gf-patch-test-0138/lib/crypto/gf128mul_rust.rs
+
+## warning/error counts
+non_bindgen_warnings 0
+errors 0

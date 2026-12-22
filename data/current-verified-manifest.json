@@ -246,6 +246,13 @@
       "source_path": "lib/crypto/curve25519.c"
     },
     {
+      "artifact_path": "kernel-rust/lib/crypto/gf128mul.c.rs",
+      "integrated_path": "lib/crypto/gf128mul_rust.rs",
+      "kind": "c_source",
+      "sha256": "ba25bdf3753cc632378f6b990a38fc0ebfa9f8d6dd8e2950b5b5d27ecdf27d42",
+      "source_path": "lib/crypto/gf128mul.c"
+    },
+    {
       "artifact_path": "kernel-rust/lib/crypto/hash_info.c.rs",
       "integrated_path": "lib/crypto/hash_info_rust.rs",
       "kind": "c_source",
@@ -1107,8 +1114,8 @@
       "sha256": "e04480e61d4d70f56141bc366e770b63006d2b8ee284970d0bc4935640ef9f76"
     },
     "lib/crypto/Makefile": {
-      "bytes": 12879,
-      "sha256": "a72382c2ddde90bed1e61b0ba4be8c5c0c509208f282775c4c460b4fd6d51965"
+      "bytes": 12884,
+      "sha256": "5cd2360224a897d460cdedae950b5c481a6f499bbe97754212b449c1e9790601"
     },
     "lib/crypto/mpi/Makefile": {
       "bytes": 596,
@@ -1275,8 +1282,8 @@
       "sha256": "fdc189fa7c2c47adf74e8ee61aba9e10f9c7854b87cbe171b731c20fe7ddfd27"
     },
     "rust/helpers/slab.c": {
-      "bytes": 682,
-      "sha256": "8355bacb65136b6df39a53413b49ab36888792cd6419553f95c0c9d50766e828"
+      "bytes": 812,
+      "sha256": "047ef537688a1694de64608f643c4b10286f3d11a86d269ee03ab9969c74bc68"
     },
     "rust/helpers/spinlock.c": {
       "bytes": 2565,
@@ -1341,6 +1348,7 @@
     "lib/crypto/chacha20poly1305.c",
     "lib/crypto/curve25519-hacl64.c",
     "lib/crypto/curve25519.c",
+    "lib/crypto/gf128mul.c",
     "lib/crypto/hash_info.c",
     "lib/crypto/md5.c",
     "lib/crypto/memneq.c",
@@ -1592,7 +1600,8 @@
     "0134-mpi-pow-coder-rust.patch",
     "0135-sha512-poly1305-donna64-rust.patch",
     "0136-sha3-rust.patch",
-    "0137-curve25519-rust.patch"
+    "0137-curve25519-rust.patch",
+    "0138-gf128mul-rust.patch"
   ],
   "patch_touched_missing": [
     "lib/argv_split.c",
