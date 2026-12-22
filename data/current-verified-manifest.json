@@ -1126,6 +1126,13 @@
    "kind": "c_source",
    "sha256": "65396c36feca3e1f8de6068483236c3aa7bc19da15cc3a3c6cf572901ae4dfe9",
    "source_path": "lib/xxhash.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/percpu-refcount.c.rs",
+   "integrated_path": "lib/percpu-refcount_rust.rs",
+   "kind": "c_source",
+   "sha256": "4000e3805ae849c7f2a5ab114ab785e3fba26a8993d73b9dd3e6a1e3d35d4e95",
+   "source_path": "lib/percpu-refcount.c"
   }
  ],
  "control_files": {
@@ -1150,8 +1157,8 @@
    "sha256": "d7aff0db85a3dd9e83a9e067779cc5cd686d6bf221a18305dd6e9f202b00db9d"
   },
   "lib/Makefile": {
-   "bytes": 12758,
-   "sha256": "3fc3d711cfb2d8c285c369af70697f28691292668607c4d45bcb91f1a0c8b984"
+   "bytes": 12763,
+   "sha256": "ed80240a47d2efb0fbe979b08db44a76b73f1bc48a0096495fb792b3c5180e1d"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -1262,8 +1269,8 @@
    "sha256": "8d34c5730b3dfa2949a6003379204fcfb2f5141f72b93d11ed2245903f6b86a7"
   },
   "rust/helpers/helpers.c": {
-   "bytes": 3624,
-   "sha256": "c018e489cc46d19d5189cbc84f8cf717df58ca582d4049b231a7aa2488031c5b"
+   "bytes": 3648,
+   "sha256": "eb72a712b743fff839d6aa9233880ad648db9f5bc6959ec29f547ccb84a21faa"
   },
   "rust/helpers/io.c": {
    "bytes": 3838,
@@ -1388,6 +1395,10 @@
   "rust/kernel/lib.rs": {
    "bytes": 8191,
    "sha256": "bed44f0fd4fefe9b15d5696207538fce6023dcb0e98163c3e98acc06c7ec1512"
+  },
+  "rust/helpers/percpu_ref.c": {
+   "bytes": 4694,
+   "sha256": "d931b11aa30fb6ddeb7a0101b859f9b84f70ef13f52f6b4641329cb83adf1701"
   }
  },
  "deleted_c_sources": [
@@ -1524,6 +1535,7 @@
   "lib/packing.c",
   "lib/parman.c",
   "lib/parser.c",
+  "lib/percpu-refcount.c",
   "lib/percpu_counter.c",
   "lib/plist.c",
   "lib/radix-tree.c",

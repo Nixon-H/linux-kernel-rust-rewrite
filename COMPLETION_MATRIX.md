@@ -1,7 +1,7 @@
 # Completion Matrix
 
 Statuses: `NOT_STARTED`, `IN_PROGRESS`, `IMPLEMENTED`, `TESTING`, `VERIFIED`, `BLOCKED`, `NOT_APPLICABLE`.
-- VERIFIED: **161**
+- VERIFIED: **162**
 - NOT_STARTED: **65,779**
 ## Master requirements
 
