@@ -3916,17 +3916,11 @@
 +        }
 +    }
 +}
---- a/rust/helpers/helpers.c
-+++ b/rust/helpers/helpers.c
-@@ -111,4 +111,5 @@
- #include "rcuref.c"
- #include "regulator.c"
-+#include "scatterlist.c"
- #include "security.c"
- #include "seqlock.c"
---- /dev/null
+--- a/rust/helpers/scatterlist.c
 +++ b/rust/helpers/scatterlist.c
-@@ -0,0 +1,505 @@
+@@ -1,17 +1,37 @@
+-// SPDX-License-Identifier: GPL-2.0
+-
 +/*
 + * Primitive-only helpers for the Rust migration of lib/scatterlist.c.
 + *
@@ -3936,7 +3930,7 @@
 + * lib/scatterlist.c lives here.
 + */
 +#include <linux/bug.h>
-+#include <linux/dma-direction.h>
+ #include <linux/dma-direction.h>
 +#include <linux/err.h>
 +#include <linux/folio_queue.h>
 +#include <linux/gfp.h>
@@ -3954,25 +3948,25 @@
 +#include <linux/uio.h>
 +#include <linux/vmalloc.h>
 +#include <linux/xarray.h>
-+
+ 
 +/* Upstream rust/helpers/scatterlist.c content required by rust/kernel/scatterlist.rs */
-+__rust_helper dma_addr_t rust_helper_sg_dma_address(struct scatterlist *sg)
-+{
-+	return sg_dma_address(sg);
-+}
-+
-+__rust_helper struct scatterlist *rust_helper_sg_next(struct scatterlist *sg)
-+{
-+	return sg_next(sg);
-+}
-+
-+__rust_helper void rust_helper_dma_unmap_sgtable(struct device *dev,
-+						 struct sg_table *sgt,
-+						 enum dma_data_direction dir,
-+						 unsigned long attrs)
-+{
-+	return dma_unmap_sgtable(dev, sgt, dir, attrs);
-+}
+ __rust_helper dma_addr_t rust_helper_sg_dma_address(struct scatterlist *sg)
+ {
+ 	return sg_dma_address(sg);
+ }
+ 
+-__rust_helper unsigned int rust_helper_sg_dma_len(struct scatterlist *sg)
+-{
+-	return sg_dma_len(sg);
+-}
+-
+ __rust_helper struct scatterlist *rust_helper_sg_next(struct scatterlist *sg)
+ {
+ 	return sg_next(sg);
+@@ -24,3 +44,462 @@
+ {
+ 	return dma_unmap_sgtable(dev, sgt, dir, attrs);
+ }
 +
 +__rust_helper void rust_helper_bug(void)
 +{
