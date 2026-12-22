@@ -274,6 +274,13 @@
       "source_path": "lib/crypto/memneq.c"
     },
     {
+      "artifact_path": "kernel-rust/lib/crypto/mldsa.c.rs",
+      "integrated_path": "lib/crypto/mldsa_rust.rs",
+      "kind": "c_source",
+      "sha256": "f6c43e637c5b1de35ca5a73021c9b46a1748e3e8534af25e1d3d335600b4753c",
+      "source_path": "lib/crypto/mldsa.c"
+    },
+    {
       "artifact_path": "kernel-rust/lib/crypto-mpi-generic_mpih-add1.c.rs",
       "integrated_path": "lib/crypto/mpi/generic_mpih-add1_rust.rs",
       "kind": "c_source",
@@ -1114,8 +1121,8 @@
       "sha256": "e04480e61d4d70f56141bc366e770b63006d2b8ee284970d0bc4935640ef9f76"
     },
     "lib/crypto/Makefile": {
-      "bytes": 12884,
-      "sha256": "5cd2360224a897d460cdedae950b5c481a6f499bbe97754212b449c1e9790601"
+      "bytes": 12889,
+      "sha256": "4b38bc19f3fb0fbe0b0d43d2e6bf17418ff352f4bca8a999e07c570f46dc2bec"
     },
     "lib/crypto/mpi/Makefile": {
       "bytes": 596,
@@ -1162,8 +1169,8 @@
       "sha256": "3d06a05bd322370e45b194fe28b42a431312b856f3e7f0a530becba201411d54"
     },
     "rust/bindings/bindings_helper.h": {
-      "bytes": 9191,
-      "sha256": "cdb5e2f23420a7a8a41d646c260f2eb1c1c0f4a0591cd41ab0787596448b0050"
+      "bytes": 9216,
+      "sha256": "224ea91852613935274fd8ee5044884de2228f1f7157597699a149e0c1da462d"
     },
     "rust/helpers/bucket_locks.c": {
       "bytes": 1365,
@@ -1282,8 +1289,8 @@
       "sha256": "fdc189fa7c2c47adf74e8ee61aba9e10f9c7854b87cbe171b731c20fe7ddfd27"
     },
     "rust/helpers/slab.c": {
-      "bytes": 812,
-      "sha256": "047ef537688a1694de64608f643c4b10286f3d11a86d269ee03ab9969c74bc68"
+      "bytes": 942,
+      "sha256": "0b6d15cdc1800b6b94f7b8687e61242eea0ee36b8f98d019faa7de78997ff94f"
     },
     "rust/helpers/spinlock.c": {
       "bytes": 2565,
@@ -1352,6 +1359,7 @@
     "lib/crypto/hash_info.c",
     "lib/crypto/md5.c",
     "lib/crypto/memneq.c",
+    "lib/crypto/mldsa.c",
     "lib/crypto/mpi/generic_mpih-add1.c",
     "lib/crypto/mpi/generic_mpih-lshift.c",
     "lib/crypto/mpi/generic_mpih-mul1.c",
@@ -1601,7 +1609,8 @@
     "0135-sha512-poly1305-donna64-rust.patch",
     "0136-sha3-rust.patch",
     "0137-curve25519-rust.patch",
-    "0138-gf128mul-rust.patch"
+    "0138-gf128mul-rust.patch",
+    "0139-mldsa-rust.patch"
   ],
   "patch_touched_missing": [
     "lib/argv_split.c",

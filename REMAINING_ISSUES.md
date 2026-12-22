@@ -240,10 +240,11 @@ Suggested next migration candidates, in rough order of readiness:
   - `lib/prime_numbers.c` relies on RCU readers and `kfree_rcu` reclamation for its global
     sieve. A spinlock/mutex substitute would either serialize atomic readers or leak; this
     is a semantic change, not a 1:1 port.
-  - Kernel Rust here has no const-initializable static spinlock/mutex path. Patch
-    `0138-gf128mul-rust.patch` adds only the exact `rust_helper_kzalloc` primitive
-    needed by GF128MUL; several remaining files still need `__kmalloc_noprof`
-    wrappers or other allocation/zeroing forms.
+  - Kernel Rust here has no const-initializable static spinlock/mutex path. Patches
+    `0138-gf128mul-rust.patch` and `0139-mldsa-rust.patch` add only the exact
+    `rust_helper_kzalloc` and `rust_helper_kmalloc` primitives needed by those
+    migrations; several remaining files still need `__kmalloc_noprof` wrappers or
+    other allocation/zeroing forms.
   - Next engineering step is a reusable Rust RCU/list/module-ref foundation (and the
     corresponding `bindings_helper.h` includes), then these files can be ported without
     weakening semantics. The exploratory `linux/textsearch.h` bindings change was reverted
