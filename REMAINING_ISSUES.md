@@ -8,6 +8,22 @@ This file is the current blocker list. Historical wave notes below are retained 
 
 As of the 2026-12-21 baseline audit, the 137-row tree is reproducibly reconstructable and narrow-boot validated in Devin cloud (`evidence/baseline-137/`). That audit corrected btree helper configuration linkage, exact decompressor-boundary restoration, and a once KUnit task-lifetime race. It did not increase the verified inventory count and did not close the coverage gaps below.
 
+## Candidate triage notes (2026-12-22, dim-consumers batch audit)
+
+The following small `lib/` files look like easy leaf migrations but were analyzed and rejected or deferred for the recorded reasons; do not re-investigate them blindly:
+
+- `lib/hweight.c` — **arch-override trap**: x86 provides its own `arch/x86/lib/hweight.o` implementing only `__sw_hweight32`/`__sw_hweight64`; `CONFIG_GENERIC_HWEIGHT` is unset on x86-64 and the generic file is never compiled, so x86 QEMU validation cannot exercise a migration of it. `__sw_hweight8`/`__sw_hweight16` do not exist in x86 builds at all. Only migrate together with a multi-arch validation strategy.
+- `lib/iomem_copy.c` — **arch-override trap**: every function is wrapped in `#ifndef memset_io`/`#ifndef memcpy_fromio`/`#ifndef memcpy_toio` guards; x86 self-defines `memcpy_toio`/`memset_io` macros in `asm/io.h`, so most of the file compiles to nothing on x86. Requires per-arch analysis of which functions the generic file actually provides on the validation architecture.
+- `lib/list_debug.c` — `CONFIG_LIST_HARDENED` is not set in the validation configuration (and `CONFIG_DEBUG_LIST` is unset), so the object does not link through ordinary paths. Also depends on the configurable `CHECK_DATA_CORRUPTION` warning machinery and `%px` printing. Defer until the validation config enables the consumer config or a documented forced-link scope is accepted.
+- `lib/irq_poll.c` — `CONFIG_IRQ_POLL` is not set in the validation configuration.
+- `lib/dynamic_queue_limits.c` — no `dql` object or exports in the validation build.
+- `lib/sg_pool.c` — `CONFIG_SGL_ALLOC=y` but the object does not appear in the validation build; investigate consumer linkage before migrating.
+- `lib/atomic64.c`, `lib/checksum.c`, `lib/cmpxchg-emu.c` — generic fallbacks for functionality x86 provides natively; same arch-override trap class as hweight.
+- `lib/fdt*.c` — two-line libfdt include wrappers, not real migration targets; the implementation meat is in the libfdt sources they include.
+- `lib/iomap_copy.c` — already migrated (`kernel-rust/lib/iomap_copy.c.rs`); do not confuse with `lib/iomem_copy.c`.
+
+Iceman swarm leaf-draft batches produced drafts for several of these traps (`hweight`, `iomem_copy`, `list_debug`, `debug_info`, `stmp`). The drafts are volumetrically useful but validation-context-blind: batch candidate selection must start from objects actually linked in the validation kernel (`ls` the object in the build tree) before any implementation work.
+
 ## Not yet complete
 
 - 65,779 upstream C/header/assembly implementation files still have no project Rust implementation.
