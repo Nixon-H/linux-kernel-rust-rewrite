@@ -1,16 +1,16 @@
 # Completion Matrix
 
 Statuses: `NOT_STARTED`, `IN_PROGRESS`, `IMPLEMENTED`, `TESTING`, `VERIFIED`, `BLOCKED`, `NOT_APPLICABLE`.
-- VERIFIED: **149**
-- NOT_STARTED: **65,791**
+- VERIFIED: **150**
+- NOT_STARTED: **65,790**
 ## Master requirements
 
 | Requirement | Status | Evidence/files | Outstanding work / next action |
 |---|---|---|---|
 | Fetch and pin upstream kernel baseline | VERIFIED | `data/source_manifest.json`; Linux 7.3.7 SHA256 recorded | Keep tarball and version metadata reproducible |
 | Inventory every upstream file and assign Rust target names | IMPLEMENTED | `data/rust_migration_targets.jsonl.gz`, `data/rust_migration_targets_summary.json` | Keep inventory synchronized as files migrate; distinguish target names from implementations |
-| File-by-file Rust counterpart tree | IN_PROGRESS | `kernel-rust/`; genuine implementations for 146 verified implementation files in narrow recorded scopes | 65,794 C/header/assembly implementation files remain `NOT_STARTED` in the inventory |
-| Genuine in-kernel Rust replacements | VERIFIED for 146 implementation files in narrow recorded scopes only | `kernel-integration/linux-7.3.7/series`, per-file `evidence/` directories, and machine-readable inventory scopes | Extend to additional coherent dependency groups, then larger subsystems |
+| File-by-file Rust counterpart tree | IN_PROGRESS | `kernel-rust/`; genuine implementations for 147 verified implementation files in narrow recorded scopes | 65,793 C/header/assembly implementation files remain `NOT_STARTED` in the inventory |
+| Genuine in-kernel Rust replacements | VERIFIED for 147 implementation files in narrow recorded scopes only | `kernel-integration/linux-7.3.7/series`, per-file `evidence/` directories, and machine-readable inventory scopes | Extend to additional coherent dependency groups, then larger subsystems |
 | Kernel build integration | VERIFIED for the recorded 137-file x86-64 narrow baseline | `evidence/baseline-137/`; reconstruction `PASS`, clean `BUILD_RC=0`, zero warnings/errors; `kernel-integration/linux-7.3.7/series` plus `tools/reconstruct_baseline.py` reconstructs the integration | Test broader configs, consumer paths, module paths, and architectures; 47/136 unique row-derived objects are config/consumer-disabled in the exact baseline build |
 | Loadable-module ABI compatibility | VERIFIED only for recorded module-capable subsets | `evidence/crc-family/module-symvers-crc-leaf.txt` plus per-file export matrices | Validate real `=y/m` paths, downstream consumers, and additional module configurations for later migrations |
 | QEMU execution/KUnit validation | VERIFIED for the recorded 137-file narrow scope | Per-wave evidence plus `evidence/baseline-137/`: three reconstructed-tree boots, each 91 suites and 531/0/6 KUnit totals | Add native-consumer, configuration-matrix, fault-injection, cross-architecture, full-system, and repeat stress tests; the baseline boot does not exercise every verified artifact |
