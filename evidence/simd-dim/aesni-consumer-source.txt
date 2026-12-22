@@ -1,0 +1,70 @@
+AESNI_CONSUMER_SOURCE_EVIDENCE
+--- arch/x86/crypto/aesni-intel_glue.c lines 96-108 ---
+}
+
+static int aes_set_key_common(struct crypto_aes_ctx *ctx,
+			      const u8 *in_key, unsigned int key_len)
+{
+	int err;
+
+	if (!crypto_simd_usable())
+		return aes_expandkey(ctx, in_key, key_len);
+
+	err = aes_check_keylen(key_len);
+	if (err)
+		return err;
+--- arch/x86/crypto/aesni-intel_glue.c lines 1196-1207 ---
+
+	err = aes_prepareenckey(&key->aes_key, raw_key, keylen);
+	if (err)
+		return err;
+
+	if (likely(crypto_simd_usable())) {
+		kernel_fpu_begin();
+		aes_gcm_precompute(key, flags);
+		kernel_fpu_end();
+	} else {
+		static const u8 x_to_the_minus1[16] __aligned(__alignof__(be128)) = {
+			[0] = 0xc2, [15] = 1
+--- include/crypto/internal/simd.h lines 20-43 ---
+			   struct simd_aead_alg **simd_algs);
+
+/*
+ * crypto_simd_usable() - is it allowed at this time to use SIMD instructions or
+ *			  access the SIMD register file?
+ *
+ * This delegates to may_use_simd(), except that this also returns false if SIMD
+ * in crypto code has been temporarily disabled on this CPU by the crypto
+ * self-tests, in order to test the no-SIMD fallback code.  This override is
+ * currently limited to configurations where the "full" self-tests are enabled,
+ * because it might be a bit too invasive to be part of the "fast" self-tests.
+ */
+#ifdef CONFIG_CRYPTO_SELFTESTS_FULL
+DECLARE_PER_CPU(bool, crypto_simd_disabled_for_test);
+#define crypto_simd_usable() \
+	(may_use_simd() && !this_cpu_read(crypto_simd_disabled_for_test))
+#else
+#define crypto_simd_usable() may_use_simd()
+#endif
+
+#endif /* _CRYPTO_INTERNAL_SIMD_H */
+--- crypto/testmgr.c lines 1180-1198 ---
+}
+
+static void crypto_disable_simd_for_test(void)
+{
+#ifdef CONFIG_CRYPTO_SELFTESTS_FULL
+	migrate_disable();
+	__this_cpu_write(crypto_simd_disabled_for_test, true);
+#endif
+}
+
+static void crypto_reenable_simd_for_test(void)
+{
+#ifdef CONFIG_CRYPTO_SELFTESTS_FULL
+	__this_cpu_write(crypto_simd_disabled_for_test, false);
+	migrate_enable();
+#endif
+}
+
+/*

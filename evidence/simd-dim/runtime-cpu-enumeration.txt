@@ -1,0 +1,15 @@
+RUNTIME_CPU_ENUMERATION
+QEMU was invoked with -smp 2, but the exact boot log shows only one CPU enumerated. Therefore this validation proves SMP-enabled compilation/linkage and CPU0 runtime behavior only; it does not prove independent multi-CPU runtime behavior.
+
+CPU topo: Allowing 1 present CPUs plus 0 hotplug CPUs
+setup_percpu: NR_CPUS:2 nr_cpumask_bits:1 nr_cpu_ids:1 nr_node_ids:1
+rcu: 	RCU restricting CPUs from NR_CPUS=2 to nr_cpu_ids=1.
+smpboot: CPU0: Intel(R) Xeon(R) Processor (family: 0x6, model: 0x5e, stepping: 0x3)
+smp: Bringing up secondary CPUs ...
+smp: Brought up 1 node, 1 CPU
+smpboot: Total of 1 processors activated (6770.68 BogoMIPS)
+
+Relevant config lines:
+CONFIG_SMP=y
+CONFIG_NR_CPUS=2
+CONFIG_ACPI absent

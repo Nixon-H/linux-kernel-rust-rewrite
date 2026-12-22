@@ -1,0 +1,18 @@
+CRYPTO_SELFTEST_SCAN
+alg_lines=5
+aesni_lines=1
+full_crypto_tests_enabled=1
+comparison_skip_lines=1
+crypto_failure_lines=0
+
+COMPARISON_SKIPS
+150:alg: skcipher: skipping comparison tests for xctr-aes-aesni-avx because xctr(aes-lib) is unavailable
+
+FAILURE_MATCHES
+
+ALL_ALG_OR_AESNI_LINES
+146:alg: full crypto tests enabled.  This is intended for developer use only.
+147:alg: No test for mldsa87 (mldsa87-lib)
+148:alg: No test for mldsa65 (mldsa65-lib)
+149:alg: No test for mldsa44 (mldsa44-lib)
+150:alg: skcipher: skipping comparison tests for xctr-aes-aesni-avx because xctr(aes-lib) is unavailable

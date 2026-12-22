@@ -1,0 +1,3 @@
+**Final remaining evidence-consistency MINOR (resolved):** `audit-adjudication.md` and `EVIDENCE.md` claim the generated literal `pub const USEC_PER_MSEC: u32 = 1000;`; `usec-binding-excerpt.txt` now preserves that exact literal from `rust/bindings/bindings_generated.rs` (and the corresponding uapi excerpt) and records the generated-bindings file hash, closing the previously cited packaging gap.
+
+**New blocker/major inconsistency:** No findings.

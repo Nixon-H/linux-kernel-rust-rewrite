@@ -1,0 +1,25 @@
+BINDGEN_CONTROL_SCAN
+raw_bytes=28356500
+raw_sha256=f368344feaab1c3bb23082bad5fc84f1847b0d891d647245d7084ab7090db459
+lines=150804
+bindgen_warn=149910
+compiler_warning=0
+compiler_error=0
+rust_warning=0
+make_error=0
+rust_exports_line=1
+rust_builtin_ar_line=1
+
+TAIL
+[2026-12-22T10:17:26Z WARN  bindgen::codegen] Guessing type of enum! Forward declarations of enums shouldn't be legal!
+[2026-12-22T10:17:26Z WARN  bindgen::codegen] Type release_pages_arg has an unknown attribute that may affect layout
+[2026-12-22T10:17:26Z WARN  bindgen::codegen] Guessing type of enum! Forward declarations of enums shouldn't be legal!
+[2026-12-22T10:17:26Z WARN  bindgen::codegen] invalid enum decl: signed: true, size: 0
+  RUSTC L rust/uapi.o
+  RUSTC L rust/zerocopy.o
+  RUSTC P rust/libzerocopy_derive.so
+  RUSTC L rust/kernel.o
+  EXPORTS rust/exports_kernel_generated.h
+  CC      rust/exports.o
+  AR      rust/built-in.a
+make[1]: Leaving directory '/home/ubuntu/bindgen-control-build'

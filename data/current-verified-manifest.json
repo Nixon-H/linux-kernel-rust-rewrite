@@ -1098,6 +1098,20 @@
       "kind": "c_source",
       "sha256": "65396c36feca3e1f8de6068483236c3aa7bc19da15cc3a3c6cf572901ae4dfe9",
       "source_path": "lib/xxhash.c"
+    },
+    {
+      "artifact_path": "kernel-rust/lib/crypto/simd.c.rs",
+      "integrated_path": "lib/crypto/simd_rust.rs",
+      "kind": "c_source",
+      "sha256": "64ee4c787f87539f004731126b384ce4228e6da02eacbbb305f6dd35a075380b",
+      "source_path": "lib/crypto/simd.c"
+    },
+    {
+      "artifact_path": "kernel-rust/lib/dim/dim.c.rs",
+      "integrated_path": "lib/dim/dim_rust.rs",
+      "kind": "c_source",
+      "sha256": "f2c3dbd11c62bba6cb83f094dad37b5b7c451d6e00176d6d889cbf91f0524a1b",
+      "source_path": "lib/dim/dim.c"
     }
   ],
   "control_files": {
@@ -1142,8 +1156,8 @@
       "sha256": "e04480e61d4d70f56141bc366e770b63006d2b8ee284970d0bc4935640ef9f76"
     },
     "lib/crypto/Makefile": {
-      "bytes": 12899,
-      "sha256": "953de8033cca74c91f32ca7100118ed258b10702b32c6ccc0ae066e44ea9c0b2"
+      "bytes": 12904,
+      "sha256": "cab3a68baf28bef54e2fba8b8e85065c816c125afd5dd71beb525f37ca12c38a"
     },
     "lib/crypto/mpi/Makefile": {
       "bytes": 596,
@@ -1156,6 +1170,10 @@
     "lib/ctype.c": {
       "bytes": 1426,
       "sha256": "1675d7654e76e66979b031d05570f73438f1f3808fca8c6f1d51274181ad2d59"
+    },
+    "lib/dim/Makefile": {
+      "bytes": 174,
+      "sha256": "4356d3bc056a8672c27a2c6b53269f2cff0f14fccea178ee1556de7af0e10000"
     },
     "lib/math/Kconfig": {
       "bytes": 466,
@@ -1190,8 +1208,8 @@
       "sha256": "3d06a05bd322370e45b194fe28b42a431312b856f3e7f0a530becba201411d54"
     },
     "rust/bindings/bindings_helper.h": {
-      "bytes": 9341,
-      "sha256": "1e2acb94150722759da0ed279f10f7e7b1bfd63a7fc3328d5470f9ddecc1b8f6"
+      "bytes": 9364,
+      "sha256": "e0751b28b477a6ad4f13c53e5d9e2e88d4676f6094de3ad9add11ba77804711d"
     },
     "rust/helpers/bucket_locks.c": {
       "bytes": 1365,
@@ -1504,7 +1522,9 @@
     "lib/uuid.c",
     "lib/win_minmax.c",
     "lib/xarray.c",
-    "lib/xxhash.c"
+    "lib/xxhash.c",
+    "lib/crypto/simd.c",
+    "lib/dim/dim.c"
   ],
   "explicit_c_boundary": [
     "lib/ctype.c",
@@ -1647,7 +1667,8 @@
     "0138-gf128mul-rust.patch",
     "0139-mldsa-rust.patch",
     "0140-des-rust.patch",
-    "0141-asn1-rust.patch"
+    "0141-asn1-rust.patch",
+    "0142-simd-dim-rust.patch"
   ],
   "patch_touched_missing": [
     "lib/argv_split.c",

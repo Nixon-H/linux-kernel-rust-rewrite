@@ -1,0 +1,71 @@
+/tmp/simd_scan.py:27: SyntaxWarning: invalid escape sequence '\.'
+  print(subprocess.check_output('readelf -S /home/ubuntu/simd-dim-net-clean-build/vmlinux | grep -E "\.data\.\.percpu" | head -3',shell=True,text=True),end='')
+BUILD_LOGS
+/tmp/simd_dim_net_build_final2.log bytes 28420290 sha256 4435a10f6c75e870943ecbdeb3bab6c767e119a09f0322e639942c7a290ed53d lines 152411 compiler_warning 0 compiler_error 0 rust_warning 0 bindgen_warn 149934 make_error 0 libclang_notice 1
+/tmp/simd_dim_final_incremental_build.log bytes 2179 sha256 1190c9e8ee04ae8a72fd473aa91d58fe4f5b937f1f23dbbbb5a2034ae12beacf lines 63 compiler_warning 0 compiler_error 0 rust_warning 0 bindgen_warn 0 make_error 0 libclang_notice 1
+/tmp/simd_dim_final_incremental2_build.log bytes 1924 sha256 62fbc3dc9fdbaf329e9264482616dec3cee45e3efba52be99370128b932ea884 lines 60 compiler_warning 0 compiler_error 0 rust_warning 0 bindgen_warn 0 make_error 0 libclang_notice 1
+FILES
+arch/x86/boot/bzImage True 2442240 9bd20ae6b7c46003d8671ef74fc67ac9297ada5a4514ef3847dddcbaa4e28dea
+vmlinux True 17943416 77b83f19a24203e625a58ddccff4947fc1686094a61cb32e9fde0782b8050b05
+lib/crypto/simd_rust.o True 10568 f008fcf56ddb65ee5f475b233e7b71cfd9ba5954fde5bebec936848006513e52
+lib/dim/dim_rust.o True 35216 74b36d3e62975d862ca7e65032e6a3fcc5f5a6384fd96d955a4e262635ecf106
+lib/dim/net_dim.o True 8104 a5e896feae2d1384b5dd7c125b9bd024bf31a0b7ad021446441c75606b56ea97
+lib/dim/rdma_dim.o True 2192 c7ea265c763b3f752c358f086da861efb5403cad7ac191cfd2b77a787813e972
+lib/dim/dim_kunit.o True 7648 6d75c7b2ab93b32f494e5858d434afe800348cf087ce89c3ddf2fb9e950b5d5f
+arch/x86/crypto/aesni-intel_glue.o True 46440 c69e1a6a2128bca1ee910abd4cf5671441566f11ced002ff95880f56f5db9cde
+crypto/aes.o True 21144 c4f864a48e690c28569dd5d16f53510a363f246fb87474c607981c83fd180603
+crypto/cbc.o True 4536 4e39f7bcf555ebdb0cf68648fe9268125780af4327e089ca4effeede981e9e4c
+crypto/ctr.o True 7016 317361f24b83b3d0b6ecd13b52eb4bdd2e891b3ef85f3e7fa63f15633c3e3f8f
+crypto/cts.o True 7592 e69e05ad8ea69f6e5d6ecf3bb7de9972231376ca90f71d15d1ace38d2faef23d
+crypto/xts.o True 8624 5ff54792af2abaab92e0121dc3e9c796ca10f66fc9895c4fa9eb0f58bb9daf39
+ABSENT
+lib/crypto/simd.o False
+lib/dim/dim.o False
+DIM_ARCHIVE_MEMBERS
+/home/ubuntu/simd-dim-net-clean-build/lib/dim/dim_rust.o
+/home/ubuntu/simd-dim-net-clean-build/lib/dim/net_dim.o
+/home/ubuntu/simd-dim-net-clean-build/lib/dim/rdma_dim.o
+/home/ubuntu/simd-dim-net-clean-build/lib/dim/dim_kunit.o
+CONFIGS
+CONFIG_RUST=y
+CONFIG_RUST_OVERFLOW_CHECKS=y
+CONFIG_KUNIT=y
+CONFIG_KUNIT_DEFAULT_ENABLED=y
+CONFIG_CRYPTO_SELFTESTS=y
+CONFIG_CRYPTO_SELFTESTS_FULL=y
+CONFIG_CRYPTO_MANAGER=y
+CONFIG_CRYPTO_MANAGER2=y
+CONFIG_NET=y
+CONFIG_DIMLIB=y
+CONFIG_DIMLIB_KUNIT_TEST=y
+CONFIG_CRYPTO_AES_NI_INTEL=y
+CONFIG_CRYPTO_AES=y
+CONFIG_CRYPTO_CBC=y
+CONFIG_CRYPTO_CTR=y
+CONFIG_CRYPTO_CTS=y
+CONFIG_CRYPTO_XCTR absent
+CONFIG_CRYPTO_XTS=y
+CONFIG_CRYPTO_GCM=y
+CONFIG_CRYPTO_LIB_AES=y
+CONFIG_CRYPTO_LIB_AES_ARCH=y
+CONFIG_CRYPTO_SIMD absent
+CONFIG_SMP=y
+CONFIG_NR_CPUS=2
+EXPORTS
+0x00000000	crypto_simd_disabled_for_test	vmlinux	EXPORT_SYMBOL_GPL
+0x00000000	dim_on_top	vmlinux	EXPORT_SYMBOL
+0x00000000	dim_park_on_top	vmlinux	EXPORT_SYMBOL
+0x00000000	dim_park_tired	vmlinux	EXPORT_SYMBOL
+0x00000000	dim_calc_stats	vmlinux	EXPORT_SYMBOL
+0x00000000	dim_turn	vmlinux	EXPORT_SYMBOL
+VMLINUX
+ffffffff819998d0 D crypto_simd_disabled_for_test
+ffffffff8129a61a T dim_calc_stats
+ffffffff8129a6df T dim_on_top
+ffffffff8129a70d T dim_park_on_top
+ffffffff8129a719 T dim_park_tired
+ffffffff8129a728 T dim_turn
+SIMD_SECTION
+  [26] .data..percpu     PROGBITS         ffffffff81980000  00b80000
+QEMU_AUDIT qemu_rc=124 initramfs_alive=1 initramfs_tests_complete=1 top_level_ok_suites=144 kunit_pass=809 kunit_fail=0 kunit_skip=14 kunit_total=823
+QEMU_FAILURE_PATTERNS Kernel panic:0 BUG::0 WARNING::0 Oops:0 not ok:0 Call Trace:0 RIP::0 general protection:0
