@@ -264,3 +264,32 @@ Template similarity evidence (exact v7.3.7 diff analysis): the notifier-error-in
 enum list, the debugfs name string, and the register/unregister call. One verified template
 migration plus per-member instantiation covers the family. These tiny files are also ideal
 pipeline-validation pilots: low per-file verification cost, immediate similarity ground truth.
+
+
+### Desk-authoring workflow (proven repeatable pre-VM pipeline phase, batches 0148–0151)
+
+The cloud-quota outage forced development of a VM-independent authoring pipeline that converts
+blocked time into integration-ready inventory. Per-file sequence, ~2–4h depending on size:
+
+1. Fetch exact v7.3.7 sources (git.kernel.org stable mirror — cgit plain-file URLs; byte-verify
+   against known-good copies where available). Capture upstream KUnit consumers at the same time —
+   they are the differential validation assets (`lib/math/tests/`, `lib/tests/`).
+2. Classify machinery: file-scope statics, struct layout replication needs (private headers are
+   outside the bindgen surface), RCU/mutex/locking primitives, allocation sites, bitops,
+   config-conditional branches. Map each to an established precedent pattern from the integrated
+   tree (`bindings::` direct for real bound symbols, `rust_helper_*` for inlines/macros/type-dependent
+   operations, direct links to already-migrated Rust exports).
+3. Author artifact + primitive-only helper C file + integration script (exact Makefile sed form —
+   VERIFY token position: mid-continuation vs line-final) + embedded KUnit tests with independently
+   computed reference values.
+4. Desk verification passes (each has caught real bugs): line-by-line upstream comparison of the
+   highest-risk conversions; error-pointer algebra polarity; wrapping arithmetic at overflow-load-
+   bearing sites; extern-surface duality (declared == defined, zero orphans); static-inline linkage
+   class scan; unsafe-op-in-unsafe-fn idiom; cfg branch structural validity (statement-form, not
+   tail-position blocks); memset/memcpy byte-vs-element semantics.
+5. Preserve with sha256 hashes + running notes documenting every decision, caught bug, and
+   compile-risk item for the VM iteration.
+
+Integration then batches multiple files per VM session: per-object compile isolation attributes
+errors to their batch, followed by one shared kernel build and one boot-validation pass scanning
+all suites. This amortizes the expensive full-build/boot cycles across the queue.
