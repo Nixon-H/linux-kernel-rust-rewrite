@@ -2,7 +2,7 @@
 
 ## Current verified scope
 
-The authoritative checkpoint is branch `zcode/parallel-lib-batch-20261205`. The machine-readable inventory records **161 VERIFIED inventory rows** and **65,779 C/header/assembly implementation files still NOT_STARTED**; 30,153 inventory rows are upstream Rust or otherwise outside the C/header/assembly migration count. The verified files are narrow x86-64 Linux 7.3.7 QEMU/KUnit validations, not subsystem completion and not a bootable predominantly-Rust kernel.
+The authoritative checkpoint is branch `zcode/parallel-lib-batch-20261205`. The machine-readable inventory records **172 verified implementation files** and **65,768 C/header/assembly implementation files still NOT_STARTED** (2026-12-23 batch-0154 state); 30,153 inventory rows are upstream Rust or otherwise outside the C/header/assembly migration count. The verified files are narrow x86-64 Linux 7.3.7 QEMU/KUnit validations, not subsystem completion and not a bootable predominantly-Rust kernel.
 
 This file is the current blocker list. Historical wave notes below are retained as evidence context; where they conflict with this section, this section and the machine-readable inventory are authoritative.
 
@@ -12,7 +12,7 @@ As of the 2026-12-21 baseline audit, the 137-row tree is reproducibly reconstruc
 
 The following small `lib/` files look like easy leaf migrations but were analyzed and rejected or deferred for the recorded reasons; do not re-investigate them blindly:
 
-- `lib/hweight.c` — **arch-override trap**: x86 provides its own `arch/x86/lib/hweight.o` implementing only `__sw_hweight32`/`__sw_hweight64`; `CONFIG_GENERIC_HWEIGHT` is unset on x86-64 and the generic file is never compiled, so x86 QEMU validation cannot exercise a migration of it. `__sw_hweight8`/`__sw_hweight16` do not exist in x86 builds at all. Only migrate together with a multi-arch validation strategy.
+- `lib/hweight.c` — **arch-override trap**: x86 provides its own `arch/x86/lib/hweight.o` implementing only `__sw_hweight32`/`__sw_hweight64`; `CONFIG_GENERIC_HWEIGHT` is unset on x86-64 and the generic file is never compiled, so x86 QEMU validation cannot exercise a migration of it. `__sw_hweight8`/`__sw_hweight16` do not exist in x86 builds at all. Only migrate together with a multi-arch validation strategy. **NOTE: migrated 2026-12-23 (batch 0151) as compile+export-matrix-verified with the validation ceiling explicitly documented; runtime validation on GENERIC_HWEIGHT platforms remains open exactly as analyzed here.**
 - `lib/iomem_copy.c` — **arch-override trap**: every function is wrapped in `#ifndef memset_io`/`#ifndef memcpy_fromio`/`#ifndef memcpy_toio` guards; x86 self-defines `memcpy_toio`/`memset_io` macros in `asm/io.h`, so most of the file compiles to nothing on x86. Requires per-arch analysis of which functions the generic file actually provides on the validation architecture.
 - `lib/list_debug.c` — `CONFIG_LIST_HARDENED` is not set in the validation configuration (and `CONFIG_DEBUG_LIST` is unset), so the object does not link through ordinary paths. Also depends on the configurable `CHECK_DATA_CORRUPTION` warning machinery and `%px` printing. Defer until the validation config enables the consumer config or a documented forced-link scope is accepted.
 - `lib/irq_poll.c` — `CONFIG_IRQ_POLL` is not set in the validation configuration.
@@ -24,9 +24,13 @@ The following small `lib/` files look like easy leaf migrations but were analyze
 
 Iceman swarm leaf-draft batches produced drafts for several of these traps (`hweight`, `iomem_copy`, `list_debug`, `debug_info`, `stmp`). The drafts are volumetrically useful but validation-context-blind: batch candidate selection must start from objects actually linked in the validation kernel (`ls` the object in the build tree) before any implementation work.
 
+## Objtool residual (2026-12-23, batch 0155 follow-up)
+
+The cross-language user-access migration family (usercopy/iov_iter/userstr begin-helpers) required objtool safe-listing — fixed architecturally in patch 0155. Residual open research: 6 `.altinstr_replacement` objtool warnings (3 "recursive UACCESS enable" + 3 "redundant UACCESS disable", one pair per begin-helper) firing in objtool's standalone analysis of the alternatives section. It is unresolved whether these are an objtool false-positive class on cross-language alternative layouts or require deeper state-tracking repair. They are static-analysis hygiene only — runtime uaccess pairing is behaviorally proven by passing fault-injection KUnit tests under SMAP enforcement. Investigate objtool's alt-group uaccess_stack tracking against clang-generated alternative layouts before claiming warning-free vmlinux validation for the uaccess family. Full audit chain in IMPLEMENTATION_LOG 2026-12-23 (0155-0156 entry).
+
 ## Not yet complete
 
-- 65,779 upstream C/header/assembly implementation files still have no project Rust implementation.
+- 65,768 upstream C/header/assembly implementation files still have no project Rust implementation.
 - No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated as a subsystem.
 - Verification is limited primarily to x86-64 and small KUnit-oriented configurations; other architectures, broad distro configurations, production workloads, and full-system interoperability remain untested.
 - Many verified leaf files used forced-link or narrowly configured KUnit validation because their upstream Kconfig symbols are not selected in the gate configuration. Real `=y/m` link paths, module loading, downstream consumers, and broad ABI coverage remain open for those files.
@@ -36,7 +40,7 @@ Iceman swarm leaf-draft batches produced drafts for several of these traps (`hwe
 - The migrated MPI `mpi_powm` intentionally preserves a latent upstream `assign_rp` alias-growth memory-safety defect for strict parity. It is documented in `evidence/mpi-pow-coder/` and remains uncovered by KUnit because deliberately triggering it would corrupt the test kernel; fixing it would be a deliberate upstream divergence, not part of the strict migration batch.
 - LOCKDEP runtime validation remains blocked because PROVE_LOCKING selects DEBUG_SPINLOCK and multiple foreign zeroed-spinlock Rust ports fail to build. UBSAN, KFENCE, KMEMLEAK, syzkaller/fuzzing, 32-bit and non-x86 validation, and meaningful benchmarks remain open.
 - `div64` still lacks a faithful Rust weak-symbol strategy and 32-bit validation; zero-divisor behavior is a Rust panic/abort rather than the C trap mechanism.
-- `prime_numbers` remains blocked on a faithful const-initializable static mutex/RCU reclamation strategy; substituting another locking discipline would not be a 1:1 migration.
+- ~~`prime_numbers` remains blocked on a faithful const-initializable static mutex/RCU reclamation strategy~~ **RESOLVED 2026-12-23 (batch 0150)**: migrated and boot-validated with upstream math-prime_numbers KUnit pass; the mutex/RCU concern was solved within the transcription (see evidence/prime-numbers/).
 - Wave 14/16 bulk draft experiments demonstrate that implementation volume without a bindings/foundation repair pipeline is ineffective: Wave 16 produced zero compile survivors from 64 buildable-first drafts. Bulk generation must not resume as acceptance-oriented work until foundation gaps are closed.
 - Symbol-level call graphs and configuration-dependent reachability remain unimplemented; dependency analysis is still include-level.
 - Twelve verified rows have actual integrated artifact names that diverge from their canonical target paths (the flat `kernel-rust/lib/crypto-mpi-*`/`crypto-arc4` naming and the combined bsearch header/source artifact). The artifacts are traceable through inventory metadata, but the tree should eventually be normalized without invalidating patch reconstruction evidence.

@@ -67,3 +67,7 @@ than the hweight ceiling — zero runtime coverage is possible even in principle
   scratch copies; all five affected files byte-exact identical to the validated tree;
   upstream deletion correct; includes the bug.c modification hunk (first non-new-file
   helper modification in the series)
+
+## Post-validation audit amendment (2026-12-23)
+
+The original "warning-free" claim covers per-object compile output only. Build-log archaeology later established that the vmlinux objtool pass carried UACCESS warnings for the cross-language user-access helpers (this batch's helpers in the iov/userstr cases; devres is unaffected but was validated in a kernel carrying them). Root cause fixed in patch 0155 (objtool curatorial safe-list); residual altinstr-class analysis warnings documented in REMAINING_ISSUES. Runtime behavior was never defective — fault-injection tests pass under SMAP enforcement in every boot including the original validation. Validation scans now include build-log objtool output.

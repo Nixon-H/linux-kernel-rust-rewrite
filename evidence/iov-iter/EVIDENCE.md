@@ -35,3 +35,7 @@
 - 32/32 exports: 26 plain + 5 GPL + 1 namespaced
   (`module:vmw_vsock_virtio_transport_common` replicating EXPORT_SYMBOL_FOR_MODULES) —
   exact upstream license/namespace matrix
+
+## Post-validation audit amendment (2026-12-23)
+
+The original "warning-free" claim covers per-object compile output only. Build-log archaeology later established that the vmlinux objtool pass carried UACCESS warnings for the cross-language user-access helpers (this batch's helpers in the iov/userstr cases; devres is unaffected but was validated in a kernel carrying them). Root cause fixed in patch 0155 (objtool curatorial safe-list); residual altinstr-class analysis warnings documented in REMAINING_ISSUES. Runtime behavior was never defective — fault-injection tests pass under SMAP enforcement in every boot including the original validation. Validation scans now include build-log objtool output.

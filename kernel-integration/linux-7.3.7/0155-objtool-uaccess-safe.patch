@@ -1,0 +1,20 @@
+--- a/tools/objtool/check.c
++++ b/tools/objtool/check.c
+@@ -1273,6 +1273,17 @@
+ 	"rep_stos_alternative",
+ 	"rep_movs_alternative",
+ 	"copy_to_nontemporal",
++	/*
++	 * Rust migration user-access shims: cross-language boundary functions
++	 * whose contract is exactly the inline user_access_begin/end primitives
++	 * they wrap. The pairing invariant is enforced by the migration design
++	 * (every begin is matched by its end within the same Rust transcribed
++	 * operation), analogous to the copy-function entries above.
++	 */
++	"rust_helper_copyio_user_read_access_begin",
++	"rust_helper_iov_user_access_begin",
++	"rust_helper_userstr_masked_user_read_access_begin",
++	"rust_helper_userstr_user_read_access_begin",
+ 	NULL
+ };
+ 

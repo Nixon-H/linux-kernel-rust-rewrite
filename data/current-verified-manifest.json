@@ -1234,8 +1234,8 @@
    "sha256": "d7aff0db85a3dd9e83a9e067779cc5cd686d6bf221a18305dd6e9f202b00db9d"
   },
   "lib/Makefile": {
-   "bytes": 12778,
-   "sha256": "771c031cb4a5cf02b7c7fd487217d96c1618d5225073a09d55dc4550cd183631"
+   "bytes": 12813,
+   "sha256": "0e8c67c6bba00e234f229fb571d74fbe1c34ab4b10fe748284c016079b4bd629"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -1278,8 +1278,8 @@
    "sha256": "a01ebade9238602b7ca855687ae5727f36baf9eb05a62845a2e76ca18bc2cb0b"
   },
   "lib/math/Makefile": {
-   "bytes": 670,
-   "sha256": "e79728930b828de9fe749b7b24eee0e7c1519d523a0e448e1d1872ca8cc58bdb"
+   "bytes": 675,
+   "sha256": "ce3f9d04344d828e4067e3c624de0ce7d9681fb1119db2c1cd03ddc011dbcb33"
   },
   "lib/math/tests/Makefile": {
    "bytes": 450,
@@ -1288,10 +1288,6 @@
   "lib/radix_tree_support.c": {
    "bytes": 459,
    "sha256": "f50850142690f52e1c3a29ca60c945a760cf80c30cd19ad07b6d532d4603f57c"
-  },
-  "lib/usercopy.c": {
-   "bytes": 2016,
-   "sha256": "61eb16b41b25b8b3b9a77e74acf0bc491ba470528a24104bc079f79679d407d4"
   },
   "lib/xarray_api.rs": {
    "bytes": 25370,
@@ -1314,8 +1310,8 @@
    "sha256": "515c849f73973b9e0444ad044409ffdd7b6f5b470a5f9c1ce7f7f7df7254c27d"
   },
   "rust/helpers/bug.c": {
-   "bytes": 319,
-   "sha256": "c2febadc03f1975989f76cf1fea73f9cc77f7dadb7f40c5c56c369bfc44d71ea"
+   "bytes": 402,
+   "sha256": "5a4ea632e1d23bec72f6f520b8fd65c25ef3cc85827163a429aa1f63eecd4500"
   },
   "rust/helpers/cpumask.c": {
    "bytes": 2626,
@@ -1346,8 +1342,8 @@
    "sha256": "8d34c5730b3dfa2949a6003379204fcfb2f5141f72b93d11ed2245903f6b86a7"
   },
   "rust/helpers/helpers.c": {
-   "bytes": 3700,
-   "sha256": "cfe36b9c981219289700c20d5c61d0a46163c34e3e328531f2dd548b34972312"
+   "bytes": 3814,
+   "sha256": "c62c78d727228189fef5f2feb023d40e65e8fdf54106873f1d89642efc5d00ab"
   },
   "rust/helpers/io.c": {
    "bytes": 3838,
@@ -1454,8 +1450,8 @@
    "sha256": "ec7db3478faac7eda6a66457610a973e4b295ec92d24b44aed409e41d2a79ad6"
   },
   "rust/helpers/uaccess.c": {
-   "bytes": 701,
-   "sha256": "a242a96e9351494a95b8f4471bcb5beced26ff7837090cfc9ff567f2f6ca1790"
+   "bytes": 2796,
+   "sha256": "963fca98cd817c414d6a5fe2ba052458c9bd63c50ccd649f7a020f9b2d6107d2"
   },
   "rust/helpers/workqueue.c": {
    "bytes": 542,
@@ -1654,8 +1650,6 @@
   "lib/scatterlist.c",
   "lib/string_helpers.c",
   "lib/usercopy.c",
-  "lib/cmdline.c",
-  "lib/ctype.c",
   "lib/rhashtable.c",
   "lib/iov_iter.c",
   "lib/math/prime_numbers.c",
@@ -1817,7 +1811,9 @@
   "0150-prime-numbers-rust.patch",
   "0151-hweight-rust.patch",
   "0153-userstr-rust.patch",
-  "0154-devres-rust.patch"
+  "0154-devres-rust.patch",
+  "0155-objtool-uaccess-safe.patch",
+  "0156-usercopy-remigration.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
