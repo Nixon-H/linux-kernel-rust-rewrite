@@ -1210,6 +1210,13 @@
    "kind": "c_source",
    "sha256": "9cb3b95e2c941025affdebda608f08f8b43eb13618cecd8059f36956358bc7a6",
    "source_path": "lib/devres.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/list_debug.c.rs",
+   "integrated_path": "lib/list_debug_rust.rs",
+   "kind": "c_source",
+   "sha256": "da227c294c53cc2ff0bd3fcc08cd3f27fa9b2dc9442be6065c3434da6926cec8",
+   "source_path": "lib/list_debug.c"
   }
  ],
  "control_files": {
@@ -1234,8 +1241,8 @@
    "sha256": "d7aff0db85a3dd9e83a9e067779cc5cd686d6bf221a18305dd6e9f202b00db9d"
   },
   "lib/Makefile": {
-   "bytes": 12813,
-   "sha256": "0e8c67c6bba00e234f229fb571d74fbe1c34ab4b10fe748284c016079b4bd629"
+   "bytes": 12818,
+   "sha256": "d403e9fdbe97eab64a817aad46fa3bba7003976a4071a605391ae459e87383f1"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -1342,8 +1349,8 @@
    "sha256": "8d34c5730b3dfa2949a6003379204fcfb2f5141f72b93d11ed2245903f6b86a7"
   },
   "rust/helpers/helpers.c": {
-   "bytes": 3814,
-   "sha256": "c62c78d727228189fef5f2feb023d40e65e8fdf54106873f1d89642efc5d00ab"
+   "bytes": 3837,
+   "sha256": "ba6b6c394ccc2c864b81c41082ae490f5c488f2d27ebb25e4d63ca677a929987"
   },
   "rust/helpers/io.c": {
    "bytes": 3838,
@@ -1484,6 +1491,10 @@
   "rust/helpers/string_helpers.c": {
    "bytes": 3192,
    "sha256": "03dc31fa05de134f6fc1eb27d1a9445b4394a915bac9fec434987936b819083c"
+  },
+  "rust/helpers/listdebug.c": {
+   "bytes": 3185,
+   "sha256": "b0fbb2592f0dfea01d33f4bdf91abf5afe4c93160a7cd423578269962a1f1597"
   }
  },
  "deleted_c_sources": [
@@ -1656,7 +1667,8 @@
   "lib/hweight.c",
   "lib/strncpy_from_user.c",
   "lib/strnlen_user.c",
-  "lib/devres.c"
+  "lib/devres.c",
+  "lib/list_debug.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -1813,7 +1825,8 @@
   "0153-userstr-rust.patch",
   "0154-devres-rust.patch",
   "0155-objtool-uaccess-safe.patch",
-  "0156-usercopy-remigration.patch"
+  "0156-usercopy-remigration.patch",
+  "0157-list-debug-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
