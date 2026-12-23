@@ -1343,6 +1343,20 @@
    "kind": "c_source",
    "sha256": "046839ed8366d2f9e102d52d65521b3d59a8ef85b5e26fec28738a3cdb62c7af",
    "source_path": "lib/tests/cpumask_kunit.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/tests/uuid_kunit.c.rs",
+   "integrated_path": "lib/tests/uuid_kunit_rust.rs",
+   "kind": "c_source",
+   "sha256": "98d43a1246c7c6d56df1d96bc45ff5ae92a90acf6aaf8bf0ac05ede212578535",
+   "source_path": "lib/tests/uuid_kunit.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/tests/base64_kunit.c.rs",
+   "integrated_path": "lib/tests/base64_kunit_rust.rs",
+   "kind": "c_source",
+   "sha256": "802fc7634b6a1bc811664098ba8996eb5c911e6fb14d80c74cc8224c7daf43d6",
+   "source_path": "lib/tests/base64_kunit.c"
   }
  ],
  "control_files": {
@@ -1623,8 +1637,8 @@
    "sha256": "b0fbb2592f0dfea01d33f4bdf91abf5afe4c93160a7cd423578269962a1f1597"
   },
   "lib/tests/Makefile": {
-   "bytes": 3027,
-   "sha256": "72ae625e46a62a400d602b48fd6c0646969a7c2cb7596e93a9a1639e2323fcb1"
+   "bytes": 3037,
+   "sha256": "280697c9325055af2269382293d59946e87f5e8ee7fc90aa11fcd59349efbc6b"
   }
  },
  "deleted_c_sources": [
@@ -1816,7 +1830,9 @@
   "lib/tests/seq_buf_kunit.c",
   "lib/tests/kfifo_kunit.c",
   "lib/tests/cmdline_kunit.c",
-  "lib/tests/cpumask_kunit.c"
+  "lib/tests/cpumask_kunit.c",
+  "lib/tests/uuid_kunit.c",
+  "lib/tests/base64_kunit.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -1986,7 +2002,8 @@
   "0166-linear-random32-kunit-rust.patch",
   "0167-seq-buf-kunit-rust.patch",
   "0168-kfifo-kunit-rust.patch",
-  "0169-cmdline-cpumask-kunit-rust.patch"
+  "0169-cmdline-cpumask-kunit-rust.patch",
+  "0170-uuid-base64-kunit-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

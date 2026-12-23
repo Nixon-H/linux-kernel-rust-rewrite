@@ -1,0 +1,1088 @@
+diff --git a/lib/tests/Makefile b/lib/tests/Makefile
+index a831ee1..6d88003 100644
+--- a/lib/tests/Makefile
++++ b/lib/tests/Makefile
+@@ -4,7 +4,7 @@
+ 
+ # KUnit tests
+ CFLAGS_bitfield_kunit.o := $(DISABLE_STRUCTLEAK_PLUGIN)
+-obj-$(CONFIG_BASE64_KUNIT) += base64_kunit.o
++obj-$(CONFIG_BASE64_KUNIT) += base64_kunit_rust.o
+ obj-$(CONFIG_BITOPS_KUNIT) += bitops_kunit.o
+ obj-$(CONFIG_BITFIELD_KUNIT) += bitfield_kunit.o
+ obj-$(CONFIG_BITS_TEST) += test_bits.o
+@@ -56,6 +56,6 @@ obj-$(CONFIG_STRING_HELPERS_KUNIT_TEST) += string_helpers_kunit.o
+ obj-$(CONFIG_USERCOPY_KUNIT_TEST) += usercopy_kunit.o
+ obj-$(CONFIG_UTIL_MACROS_KUNIT) += util_macros_kunit.o
+ obj-$(CONFIG_RATELIMIT_KUNIT_TEST) += test_ratelimit.o
+-obj-$(CONFIG_UUID_KUNIT_TEST) += uuid_kunit.o
++obj-$(CONFIG_UUID_KUNIT_TEST) += uuid_kunit_rust.o
+ 
+ obj-$(CONFIG_TEST_RUNTIME_MODULE)		+= module/
+diff --git a/lib/tests/base64_kunit.c b/lib/tests/base64_kunit.c
+deleted file mode 100644
+index f725207..0000000
+--- a/lib/tests/base64_kunit.c
++++ /dev/null
+@@ -1,294 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * base64_kunit_test.c - KUnit tests for base64 encoding and decoding functions
+- *
+- * Copyright (c) 2025, Guan-Chun Wu <409411716@gms.tku.edu.tw>
+- */
+-
+-#include <kunit/test.h>
+-#include <linux/base64.h>
+-
+-/* ---------- Benchmark helpers ---------- */
+-static u64 bench_encode_ns(const u8 *data, int len, char *dst, int reps,
+-			   enum base64_variant variant)
+-{
+-	u64 t0, t1;
+-
+-	t0 = ktime_get_ns();
+-	for (int i = 0; i < reps; i++)
+-		base64_encode(data, len, dst, true, variant);
+-	t1 = ktime_get_ns();
+-
+-	return div64_u64(t1 - t0, (u64)reps);
+-}
+-
+-static u64 bench_decode_ns(const char *data, int len, u8 *dst, int reps,
+-			   enum base64_variant variant)
+-{
+-	u64 t0, t1;
+-
+-	t0 = ktime_get_ns();
+-	for (int i = 0; i < reps; i++)
+-		base64_decode(data, len, dst, true, variant);
+-	t1 = ktime_get_ns();
+-
+-	return div64_u64(t1 - t0, (u64)reps);
+-}
+-
+-static void run_perf_and_check(struct kunit *test, const char *label, int size,
+-			       enum base64_variant variant)
+-{
+-	const int reps = 1000;
+-	size_t outlen = DIV_ROUND_UP(size, 3) * 4;
+-	u8 *in = kmalloc(size, GFP_KERNEL);
+-	char *enc = kmalloc(outlen, GFP_KERNEL);
+-	u8 *decoded = kmalloc(size, GFP_KERNEL);
+-
+-	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, in);
+-	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, enc);
+-	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, decoded);
+-
+-	get_random_bytes(in, size);
+-	int enc_len = base64_encode(in, size, enc, true, variant);
+-	int dec_len = base64_decode(enc, enc_len, decoded, true, variant);
+-
+-	/* correctness sanity check */
+-	KUNIT_EXPECT_EQ(test, dec_len, size);
+-	KUNIT_EXPECT_MEMEQ(test, decoded, in, size);
+-
+-	/* benchmark encode */
+-
+-	u64 t1 = bench_encode_ns(in, size, enc, reps, variant);
+-
+-	kunit_info(test, "[%s] encode run : %lluns", label, t1);
+-
+-	u64 t2 = bench_decode_ns(enc, enc_len, decoded, reps, variant);
+-
+-	kunit_info(test, "[%s] decode run : %lluns", label, t2);
+-
+-	kfree(in);
+-	kfree(enc);
+-	kfree(decoded);
+-}
+-
+-static void base64_performance_tests(struct kunit *test)
+-{
+-	/* run on STD variant only */
+-	run_perf_and_check(test, "64B", 64, BASE64_STD);
+-	run_perf_and_check(test, "1KB", 1024, BASE64_STD);
+-}
+-
+-/* ---------- Helpers for encode ---------- */
+-static void expect_encode_ok(struct kunit *test, const u8 *src, int srclen,
+-			     const char *expected, bool padding,
+-			     enum base64_variant variant)
+-{
+-	char buf[128];
+-	int encoded_len = base64_encode(src, srclen, buf, padding, variant);
+-
+-	buf[encoded_len] = '\0';
+-
+-	KUNIT_EXPECT_EQ(test, encoded_len, strlen(expected));
+-	KUNIT_EXPECT_STREQ(test, buf, expected);
+-}
+-
+-/* ---------- Helpers for decode ---------- */
+-static void expect_decode_ok(struct kunit *test, const char *src,
+-			     const u8 *expected, int expected_len, bool padding,
+-			     enum base64_variant variant)
+-{
+-	u8 buf[128];
+-	int decoded_len = base64_decode(src, strlen(src), buf, padding, variant);
+-
+-	KUNIT_EXPECT_EQ(test, decoded_len, expected_len);
+-	KUNIT_EXPECT_MEMEQ(test, buf, expected, expected_len);
+-}
+-
+-static void expect_decode_err(struct kunit *test, const char *src,
+-			      int srclen, bool padding,
+-			      enum base64_variant variant)
+-{
+-	u8 buf[64];
+-	int decoded_len = base64_decode(src, srclen, buf, padding, variant);
+-
+-	KUNIT_EXPECT_EQ(test, decoded_len, -1);
+-}
+-
+-/* ---------- Encode Tests ---------- */
+-static void base64_std_encode_tests(struct kunit *test)
+-{
+-	/* With padding */
+-	expect_encode_ok(test, (const u8 *)"", 0, "", true, BASE64_STD);
+-	expect_encode_ok(test, (const u8 *)"f", 1, "Zg==", true, BASE64_STD);
+-	expect_encode_ok(test, (const u8 *)"fo", 2, "Zm8=", true, BASE64_STD);
+-	expect_encode_ok(test, (const u8 *)"foo", 3, "Zm9v", true, BASE64_STD);
+-	expect_encode_ok(test, (const u8 *)"foob", 4, "Zm9vYg==", true, BASE64_STD);
+-	expect_encode_ok(test, (const u8 *)"fooba", 5, "Zm9vYmE=", true, BASE64_STD);
+-	expect_encode_ok(test, (const u8 *)"foobar", 6, "Zm9vYmFy", true, BASE64_STD);
+-
+-	/* Extra cases with padding */
+-	expect_encode_ok(test, (const u8 *)"Hello, world!", 13, "SGVsbG8sIHdvcmxkIQ==",
+-			 true, BASE64_STD);
+-	expect_encode_ok(test, (const u8 *)"ABCDEFGHIJKLMNOPQRSTUVWXYZ", 26,
+-			 "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=", true, BASE64_STD);
+-	expect_encode_ok(test, (const u8 *)"abcdefghijklmnopqrstuvwxyz", 26,
+-			 "YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo=", true, BASE64_STD);
+-	expect_encode_ok(test, (const u8 *)"0123456789+/", 12, "MDEyMzQ1Njc4OSsv",
+-			 true, BASE64_STD);
+-
+-	/* Without padding */
+-	expect_encode_ok(test, (const u8 *)"", 0, "", false, BASE64_STD);
+-	expect_encode_ok(test, (const u8 *)"f", 1, "Zg", false, BASE64_STD);
+-	expect_encode_ok(test, (const u8 *)"fo", 2, "Zm8", false, BASE64_STD);
+-	expect_encode_ok(test, (const u8 *)"foo", 3, "Zm9v", false, BASE64_STD);
+-	expect_encode_ok(test, (const u8 *)"foob", 4, "Zm9vYg", false, BASE64_STD);
+-	expect_encode_ok(test, (const u8 *)"fooba", 5, "Zm9vYmE", false, BASE64_STD);
+-	expect_encode_ok(test, (const u8 *)"foobar", 6, "Zm9vYmFy", false, BASE64_STD);
+-
+-	/* Extra cases without padding */
+-	expect_encode_ok(test, (const u8 *)"Hello, world!", 13, "SGVsbG8sIHdvcmxkIQ",
+-			 false, BASE64_STD);
+-	expect_encode_ok(test, (const u8 *)"ABCDEFGHIJKLMNOPQRSTUVWXYZ", 26,
+-			 "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo", false, BASE64_STD);
+-	expect_encode_ok(test, (const u8 *)"abcdefghijklmnopqrstuvwxyz", 26,
+-			 "YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo", false, BASE64_STD);
+-	expect_encode_ok(test, (const u8 *)"0123456789+/", 12, "MDEyMzQ1Njc4OSsv",
+-			 false, BASE64_STD);
+-}
+-
+-/* ---------- Decode Tests ---------- */
+-static void base64_std_decode_tests(struct kunit *test)
+-{
+-	/* -------- With padding --------*/
+-	expect_decode_ok(test, "", (const u8 *)"", 0, true, BASE64_STD);
+-	expect_decode_ok(test, "Zg==", (const u8 *)"f", 1, true, BASE64_STD);
+-	expect_decode_ok(test, "Zm8=", (const u8 *)"fo", 2, true, BASE64_STD);
+-	expect_decode_ok(test, "Zm9v", (const u8 *)"foo", 3, true, BASE64_STD);
+-	expect_decode_ok(test, "Zm9vYg==", (const u8 *)"foob", 4, true, BASE64_STD);
+-	expect_decode_ok(test, "Zm9vYmE=", (const u8 *)"fooba", 5, true, BASE64_STD);
+-	expect_decode_ok(test, "Zm9vYmFy", (const u8 *)"foobar", 6, true, BASE64_STD);
+-	expect_decode_ok(test, "SGVsbG8sIHdvcmxkIQ==", (const u8 *)"Hello, world!", 13,
+-			 true, BASE64_STD);
+-	expect_decode_ok(test, "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=",
+-			 (const u8 *)"ABCDEFGHIJKLMNOPQRSTUVWXYZ", 26, true, BASE64_STD);
+-	expect_decode_ok(test, "YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo=",
+-			 (const u8 *)"abcdefghijklmnopqrstuvwxyz", 26, true, BASE64_STD);
+-
+-	/* Error cases */
+-	expect_decode_err(test, "Zg=!", 4, true, BASE64_STD);
+-	expect_decode_err(test, "Zm$=", 4, true, BASE64_STD);
+-	expect_decode_err(test, "Z===", 4, true, BASE64_STD);
+-	expect_decode_err(test, "Zg", 2, true, BASE64_STD);
+-	expect_decode_err(test, "Zm9v====", 8, true, BASE64_STD);
+-	expect_decode_err(test, "Zm==A", 5, true, BASE64_STD);
+-
+-	{
+-		char with_nul[4] = { 'Z', 'g', '\0', '=' };
+-
+-		expect_decode_err(test, with_nul, 4, true, BASE64_STD);
+-	}
+-
+-	/* -------- Without padding --------*/
+-	expect_decode_ok(test, "", (const u8 *)"", 0, false, BASE64_STD);
+-	expect_decode_ok(test, "Zg", (const u8 *)"f", 1, false, BASE64_STD);
+-	expect_decode_ok(test, "Zm8", (const u8 *)"fo", 2, false, BASE64_STD);
+-	expect_decode_ok(test, "Zm9v", (const u8 *)"foo", 3, false, BASE64_STD);
+-	expect_decode_ok(test, "Zm9vYg", (const u8 *)"foob", 4, false, BASE64_STD);
+-	expect_decode_ok(test, "Zm9vYmE", (const u8 *)"fooba", 5, false, BASE64_STD);
+-	expect_decode_ok(test, "Zm9vYmFy", (const u8 *)"foobar", 6, false, BASE64_STD);
+-	expect_decode_ok(test, "TWFu", (const u8 *)"Man", 3, false, BASE64_STD);
+-	expect_decode_ok(test, "SGVsbG8sIHdvcmxkIQ", (const u8 *)"Hello, world!", 13,
+-			 false, BASE64_STD);
+-	expect_decode_ok(test, "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo",
+-			 (const u8 *)"ABCDEFGHIJKLMNOPQRSTUVWXYZ", 26, false, BASE64_STD);
+-	expect_decode_ok(test, "YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo",
+-			 (const u8 *)"abcdefghijklmnopqrstuvwxyz", 26, false, BASE64_STD);
+-	expect_decode_ok(test, "MDEyMzQ1Njc4OSsv", (const u8 *)"0123456789+/", 12,
+-			 false, BASE64_STD);
+-
+-	/* Error cases */
+-	expect_decode_err(test, "Zg=!", 4, false, BASE64_STD);
+-	expect_decode_err(test, "Zm$=", 4, false, BASE64_STD);
+-	expect_decode_err(test, "Z===", 4, false, BASE64_STD);
+-	expect_decode_err(test, "Zg=", 3, false, BASE64_STD);
+-	expect_decode_err(test, "Zm9v====", 8, false, BASE64_STD);
+-	expect_decode_err(test, "Zm==v", 4, false, BASE64_STD);
+-
+-	{
+-		char with_nul[4] = { 'Z', 'g', '\0', '=' };
+-
+-		expect_decode_err(test, with_nul, 4, false, BASE64_STD);
+-	}
+-}
+-
+-/* ---------- Variant tests (URLSAFE / IMAP) ---------- */
+-static void base64_variant_tests(struct kunit *test)
+-{
+-	const u8 sample1[] = { 0x00, 0xfb, 0xff, 0x7f, 0x80 };
+-	char std_buf[128], url_buf[128], imap_buf[128];
+-	u8 back[128];
+-	int n_std, n_url, n_imap, m;
+-	int i;
+-
+-	n_std = base64_encode(sample1, sizeof(sample1), std_buf, false, BASE64_STD);
+-	n_url = base64_encode(sample1, sizeof(sample1), url_buf, false, BASE64_URLSAFE);
+-	std_buf[n_std] = '\0';
+-	url_buf[n_url] = '\0';
+-
+-	for (i = 0; i < n_std; i++) {
+-		if (std_buf[i] == '+')
+-			std_buf[i] = '-';
+-		else if (std_buf[i] == '/')
+-			std_buf[i] = '_';
+-	}
+-	KUNIT_EXPECT_STREQ(test, std_buf, url_buf);
+-
+-	m = base64_decode(url_buf, n_url, back, false, BASE64_URLSAFE);
+-	KUNIT_EXPECT_EQ(test, m, (int)sizeof(sample1));
+-	KUNIT_EXPECT_MEMEQ(test, back, sample1, sizeof(sample1));
+-
+-	n_std  = base64_encode(sample1, sizeof(sample1), std_buf, false, BASE64_STD);
+-	n_imap = base64_encode(sample1, sizeof(sample1), imap_buf, false, BASE64_IMAP);
+-	std_buf[n_std]   = '\0';
+-	imap_buf[n_imap] = '\0';
+-
+-	for (i = 0; i < n_std; i++)
+-		if (std_buf[i] == '/')
+-			std_buf[i] = ',';
+-	KUNIT_EXPECT_STREQ(test, std_buf, imap_buf);
+-
+-	m = base64_decode(imap_buf, n_imap, back, false, BASE64_IMAP);
+-	KUNIT_EXPECT_EQ(test, m, (int)sizeof(sample1));
+-	KUNIT_EXPECT_MEMEQ(test, back, sample1, sizeof(sample1));
+-
+-	{
+-		const char *bad = "Zg==";
+-		u8 tmp[8];
+-
+-		m = base64_decode(bad, strlen(bad), tmp, false, BASE64_URLSAFE);
+-		KUNIT_EXPECT_EQ(test, m, -1);
+-
+-		m = base64_decode(bad, strlen(bad), tmp, false, BASE64_IMAP);
+-		KUNIT_EXPECT_EQ(test, m, -1);
+-	}
+-}
+-
+-/* ---------- Test registration ---------- */
+-static struct kunit_case base64_test_cases[] = {
+-	KUNIT_CASE(base64_performance_tests),
+-	KUNIT_CASE(base64_std_encode_tests),
+-	KUNIT_CASE(base64_std_decode_tests),
+-	KUNIT_CASE(base64_variant_tests),
+-	{}
+-};
+-
+-static struct kunit_suite base64_test_suite = {
+-	.name = "base64",
+-	.test_cases = base64_test_cases,
+-};
+-
+-kunit_test_suite(base64_test_suite);
+-
+-MODULE_AUTHOR("Guan-Chun Wu <409411716@gms.tku.edu.tw>");
+-MODULE_DESCRIPTION("KUnit tests for Base64 encoding/decoding, including performance checks");
+-MODULE_LICENSE("GPL");
+diff --git a/lib/tests/base64_kunit_rust.rs b/lib/tests/base64_kunit_rust.rs
+new file mode 100644
+index 0000000..6814a5f
+--- /dev/null
++++ b/lib/tests/base64_kunit_rust.rs
+@@ -0,0 +1,345 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * KUnit tests for base64 encoding and decoding, migrated from
++ * lib/tests/base64_kunit.c.
++ *
++ * Transcription adaptations (documented):
++ * - KUNIT expectations transcribed as per-test failure counters; check
++ *   coverage identical. KUNIT_EXPECT_STREQ transcribed as byte-wise
++ *   comparison over the encoded length plus terminator.
++ * - The performance test's kmalloc/kfree transcribed as fixed stack
++ *   arrays (max 1024 bytes input / 1368 bytes output — the largest
++ *   upstream case); allocation semantics irrelevant to what is measured.
++ * - ktime_get_ns transcribed as ktime_get (ktime_t is the nanosecond
++ *   scalar on this platform); div64_u64 transcribed as native u64
++ *   division. Timings are informational only — no assertion depends on
++ *   them.
++ * - CONFIG_BASE64_KUNIT flipped from m to y for boot validation, same
++ *   enablement pattern as batches 0157/0166.
++ */
++
++//! KUnit tests for base64.
++
++use kernel::bindings;
++use kernel::ffi::{c_char, c_int};
++use kernel::prelude::*;
++
++const STD: u32 = bindings::base64_variant_BASE64_STD;
++const URLSAFE: u32 = bindings::base64_variant_BASE64_URLSAFE;
++const IMAP: u32 = bindings::base64_variant_BASE64_IMAP;
++
++unsafe fn expect_encode_ok(src: &[u8], expected: &str, padding: bool, variant: u32) -> u32 {
++    unsafe {
++        let mut failures = 0u32;
++        let mut buf = [0u8; 128];
++        let encoded_len = bindings::base64_encode(
++            src.as_ptr(),
++            src.len() as c_int,
++            buf.as_mut_ptr(),
++            padding,
++            variant,
++        );
++        if encoded_len < 0 || encoded_len as usize >= 128 {
++            return failures + 2;
++        }
++        *buf.as_mut_ptr().add(encoded_len as usize) = 0;
++        if encoded_len as usize != expected.len() {
++            failures += 1;
++        }
++        for (i, &b) in expected.as_bytes().iter().enumerate() {
++            if i >= encoded_len as usize || buf[i] != b {
++                failures += 1;
++                break;
++            }
++        }
++        // terminator-position byte must be NUL (i.e. string equality)
++        if buf[encoded_len as usize] != 0 {
++            failures += 1;
++        }
++        failures
++    }
++}
++
++unsafe fn expect_decode_ok(src: &[u8], expected: &[u8], padding: bool, variant: u32) -> u32 {
++    unsafe {
++        let mut failures = 0u32;
++        let mut buf = [0u8; 128];
++        let decoded_len = bindings::base64_decode(
++            src.as_ptr() as *const c_char,
++            src.len() as c_int,
++            buf.as_mut_ptr(),
++            padding,
++            variant,
++        );
++        if decoded_len as usize != expected.len() || decoded_len < 0 {
++            failures += 1;
++        } else {
++            for i in 0..expected.len() {
++                if buf[i] != expected[i] {
++                    failures += 1;
++                    break;
++                }
++            }
++        }
++        failures
++    }
++}
++
++unsafe fn expect_decode_err(src: &[u8], srclen: c_int, padding: bool, variant: u32) -> u32 {
++    unsafe {
++        let mut failures = 0u32;
++        let mut buf = [0u8; 64];
++        let decoded_len = bindings::base64_decode(
++            src.as_ptr() as *const c_char,
++            srclen,
++            buf.as_mut_ptr(),
++            padding,
++            variant,
++        );
++        if decoded_len != -1 {
++            failures += 1;
++        }
++        failures
++    }
++}
++
++fn memeq(a: &[u8], b: &[u8]) -> bool {
++    a == b
++}
++
++#[kunit_tests(base64_kunit_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn base64_performance_tests() {
++        // STD variant only, 64B and 1KB — identical structure to upstream.
++        for size in [64usize, 1024] {
++            let outlen = size.div_ceil(3) * 4;
++            unsafe {
++                let mut inbuf = [0u8; 1024];
++                let mut enc = [0u8; 1368];
++                let mut decoded = [0u8; 1024];
++                bindings::get_random_bytes(inbuf.as_mut_ptr() as *mut core::ffi::c_void, size);
++                let enc_len = bindings::base64_encode(
++                    inbuf.as_ptr(),
++                    size as c_int,
++                    enc.as_mut_ptr(),
++                    true,
++                    STD,
++                );
++                let dec_len = bindings::base64_decode(
++                    enc.as_ptr(),
++                    enc_len,
++                    decoded.as_mut_ptr(),
++                    true,
++                    STD,
++                );
++                let mut failures = 0u32;
++                if dec_len != size as c_int {
++                    failures += 1;
++                }
++                if !memeq(&decoded[..size], &inbuf[..size]) {
++                    failures += 1;
++                }
++                assert_eq!(failures, 0);
++
++                // Benchmark encode/decode — informational only.
++                let reps: u64 = 1000;
++                let t0 = bindings::ktime_get();
++                for _ in 0..reps {
++                    bindings::base64_encode(inbuf.as_ptr(), size as c_int, enc.as_mut_ptr(), true, STD);
++                }
++                let t1 = bindings::ktime_get();
++                let enc_ns = (t1 - t0) as u64 / reps;
++
++                let t0 = bindings::ktime_get();
++                for _ in 0..reps {
++                    bindings::base64_decode(enc.as_ptr(), enc_len, decoded.as_mut_ptr(), true, STD);
++                }
++                let t1 = bindings::ktime_get();
++                let dec_ns = (t1 - t0) as u64 / reps;
++                let _ = outlen;
++                pr_info!("base64_kunit size {} encode {}ns decode {}ns\n", size, enc_ns, dec_ns);
++            }
++        }
++    }
++
++    #[test]
++    fn base64_std_encode_tests() {
++        let mut failures = 0u32;
++        unsafe {
++            // With padding.
++            failures += expect_encode_ok(b"", "", true, STD);
++            failures += expect_encode_ok(b"f", "Zg==", true, STD);
++            failures += expect_encode_ok(b"fo", "Zm8=", true, STD);
++            failures += expect_encode_ok(b"foo", "Zm9v", true, STD);
++            failures += expect_encode_ok(b"foob", "Zm9vYg==", true, STD);
++            failures += expect_encode_ok(b"fooba", "Zm9vYmE=", true, STD);
++            failures += expect_encode_ok(b"foobar", "Zm9vYmFy", true, STD);
++
++            failures += expect_encode_ok(b"Hello, world!", "SGVsbG8sIHdvcmxkIQ==", true, STD);
++            failures += expect_encode_ok(b"ABCDEFGHIJKLMNOPQRSTUVWXYZ", "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=", true, STD);
++            failures += expect_encode_ok(b"abcdefghijklmnopqrstuvwxyz", "YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo=", true, STD);
++            failures += expect_encode_ok(b"0123456789+/", "MDEyMzQ1Njc4OSsv", true, STD);
++
++            // Without padding.
++            failures += expect_encode_ok(b"", "", false, STD);
++            failures += expect_encode_ok(b"f", "Zg", false, STD);
++            failures += expect_encode_ok(b"fo", "Zm8", false, STD);
++            failures += expect_encode_ok(b"foo", "Zm9v", false, STD);
++            failures += expect_encode_ok(b"foob", "Zm9vYg", false, STD);
++            failures += expect_encode_ok(b"fooba", "Zm9vYmE", false, STD);
++            failures += expect_encode_ok(b"foobar", "Zm9vYmFy", false, STD);
++
++            failures += expect_encode_ok(b"Hello, world!", "SGVsbG8sIHdvcmxkIQ", false, STD);
++            failures += expect_encode_ok(b"ABCDEFGHIJKLMNOPQRSTUVWXYZ", "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo", false, STD);
++            failures += expect_encode_ok(b"abcdefghijklmnopqrstuvwxyz", "YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo", false, STD);
++            failures += expect_encode_ok(b"0123456789+/", "MDEyMzQ1Njc4OSsv", false, STD);
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn base64_std_decode_tests() {
++        let mut failures = 0u32;
++        unsafe {
++            // With padding.
++            failures += expect_decode_ok(b"", b"", true, STD);
++            failures += expect_decode_ok(b"Zg==", b"f", true, STD);
++            failures += expect_decode_ok(b"Zm8=", b"fo", true, STD);
++            failures += expect_decode_ok(b"Zm9v", b"foo", true, STD);
++            failures += expect_decode_ok(b"Zm9vYg==", b"foob", true, STD);
++            failures += expect_decode_ok(b"Zm9vYmE=", b"fooba", true, STD);
++            failures += expect_decode_ok(b"Zm9vYmFy", b"foobar", true, STD);
++            failures += expect_decode_ok(b"SGVsbG8sIHdvcmxkIQ==", b"Hello, world!", true, STD);
++            failures += expect_decode_ok(b"QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=", b"ABCDEFGHIJKLMNOPQRSTUVWXYZ", true, STD);
++            failures += expect_decode_ok(b"YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo=", b"abcdefghijklmnopqrstuvwxyz", true, STD);
++
++            // Error cases.
++            failures += expect_decode_err(b"Zg=!", 4, true, STD);
++            failures += expect_decode_err(b"Zm$=", 4, true, STD);
++            failures += expect_decode_err(b"Z===", 4, true, STD);
++            failures += expect_decode_err(b"Zg", 2, true, STD);
++            failures += expect_decode_err(b"Zm9v====", 8, true, STD);
++            failures += expect_decode_err(b"Zm==A", 5, true, STD);
++            failures += expect_decode_err(&[b'Z', b'g', 0, b'='], 4, true, STD);
++
++            // Without padding.
++            failures += expect_decode_ok(b"", b"", false, STD);
++            failures += expect_decode_ok(b"Zg", b"f", false, STD);
++            failures += expect_decode_ok(b"Zm8", b"fo", false, STD);
++            failures += expect_decode_ok(b"Zm9v", b"foo", false, STD);
++            failures += expect_decode_ok(b"Zm9vYg", b"foob", false, STD);
++            failures += expect_decode_ok(b"Zm9vYmE", b"fooba", false, STD);
++            failures += expect_decode_ok(b"Zm9vYmFy", b"foobar", false, STD);
++            failures += expect_decode_ok(b"TWFu", b"Man", false, STD);
++            failures += expect_decode_ok(b"SGVsbG8sIHdvcmxkIQ", b"Hello, world!", false, STD);
++            failures += expect_decode_ok(b"QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo", b"ABCDEFGHIJKLMNOPQRSTUVWXYZ", false, STD);
++            failures += expect_decode_ok(b"YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo", b"abcdefghijklmnopqrstuvwxyz", false, STD);
++            failures += expect_decode_ok(b"MDEyMzQ1Njc4OSsv", b"0123456789+/", false, STD);
++
++            // Error cases.
++            failures += expect_decode_err(b"Zg=!", 4, false, STD);
++            failures += expect_decode_err(b"Zm$=", 4, false, STD);
++            failures += expect_decode_err(b"Z===", 4, false, STD);
++            failures += expect_decode_err(b"Zg=", 3, false, STD);
++            failures += expect_decode_err(b"Zm9v====", 8, false, STD);
++            failures += expect_decode_err(b"Zm==v", 4, false, STD);
++            failures += expect_decode_err(&[b'Z', b'g', 0, b'='], 4, false, STD);
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn base64_variant_tests() {
++        let sample1: [u8; 5] = [0x00, 0xfb, 0xff, 0x7f, 0x80];
++        let mut failures = 0u32;
++        unsafe {
++            let mut std_buf = [0u8; 128];
++            let mut url_buf = [0u8; 128];
++            let mut imap_buf = [0u8; 128];
++            let mut back = [0u8; 128];
++
++            let n_std = bindings::base64_encode(sample1.as_ptr(), 5, std_buf.as_mut_ptr(), false, STD);
++            let n_url = bindings::base64_encode(sample1.as_ptr(), 5, url_buf.as_mut_ptr(), false, URLSAFE);
++            *std_buf.as_mut_ptr().add(n_std as usize) = 0;
++            *url_buf.as_mut_ptr().add(n_url as usize) = 0;
++
++            for i in 0..n_std as usize {
++                if std_buf[i] == b'+' {
++                    std_buf[i] = b'-';
++                } else if std_buf[i] == b'/' {
++                    std_buf[i] = b'_';
++                }
++            }
++            for i in 0..=(n_std.max(n_url)) as usize {
++                if std_buf[i] != url_buf[i] {
++                    failures += 1;
++                    break;
++                }
++            }
++
++            let m = bindings::base64_decode(url_buf.as_ptr(), n_url, back.as_mut_ptr(), false, URLSAFE);
++            if m != 5 {
++                failures += 1;
++            }
++            if !memeq(&back[..5], &sample1) {
++                failures += 1;
++            }
++
++            let n_std = bindings::base64_encode(sample1.as_ptr(), 5, std_buf.as_mut_ptr(), false, STD);
++            let n_imap = bindings::base64_encode(sample1.as_ptr(), 5, imap_buf.as_mut_ptr(), false, IMAP);
++            *std_buf.as_mut_ptr().add(n_std as usize) = 0;
++            *imap_buf.as_mut_ptr().add(n_imap as usize) = 0;
++
++            for i in 0..n_std as usize {
++                if std_buf[i] == b'/' {
++                    std_buf[i] = b',';
++                }
++            }
++            for i in 0..=(n_std.max(n_imap)) as usize {
++                if std_buf[i] != imap_buf[i] {
++                    failures += 1;
++                    break;
++                }
++            }
++
++            let m = bindings::base64_decode(imap_buf.as_ptr(), n_imap, back.as_mut_ptr(), false, IMAP);
++            if m != 5 {
++                failures += 1;
++            }
++            if !memeq(&back[..5], &sample1) {
++                failures += 1;
++            }
++
++            let bad = b"Zg==";
++            let mut tmp = [0u8; 8];
++            let m = bindings::base64_decode(bad.as_ptr() as *const c_char, 4, tmp.as_mut_ptr(), false, URLSAFE);
++            if m != -1 {
++                failures += 1;
++            }
++            let m = bindings::base64_decode(bad.as_ptr() as *const c_char, 4, tmp.as_mut_ptr(), false, IMAP);
++            if m != -1 {
++                failures += 1;
++            }
++        }
++        assert_eq!(failures, 0);
++    }
++}
++
++struct Base64KunitRust;
++
++impl kernel::Module for Base64KunitRust {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Base64KunitRust)
++    }
++}
++
++module! {
++    type: Base64KunitRust,
++    name: "base64_kunit",
++    authors: ["Guan-Chun Wu <409411716@gms.tku.edu.tw>"],
++    description: "KUnit tests for Base64 encoding/decoding, including performance checks",
++    license: "GPL",
++}
+diff --git a/lib/tests/uuid_kunit.c b/lib/tests/uuid_kunit.c
+deleted file mode 100644
+index 2ef64fb..0000000
+--- a/lib/tests/uuid_kunit.c
++++ /dev/null
+@@ -1,162 +0,0 @@
+-// SPDX-License-Identifier: BSD-3-Clause OR GPL-2.0
+-/*
+- * Test cases for lib/uuid.c module.
+- */
+-
+-#include <kunit/test.h>
+-#include <linux/uuid.h>
+-
+-struct test_uuid_data {
+-	const char *uuid;
+-	guid_t le;
+-	uuid_t be;
+-};
+-
+-static const struct test_uuid_data test_uuid_test_data[] = {
+-	{
+-		.uuid = "c33f4995-3701-450e-9fbf-206a2e98e576",
+-		.le = GUID_INIT(0xc33f4995, 0x3701, 0x450e, 0x9f, 0xbf, 0x20, 0x6a, 0x2e, 0x98, 0xe5, 0x76),
+-		.be = UUID_INIT(0xc33f4995, 0x3701, 0x450e, 0x9f, 0xbf, 0x20, 0x6a, 0x2e, 0x98, 0xe5, 0x76),
+-	},
+-	{
+-		.uuid = "64b4371c-77c1-48f9-8221-29f054fc023b",
+-		.le = GUID_INIT(0x64b4371c, 0x77c1, 0x48f9, 0x82, 0x21, 0x29, 0xf0, 0x54, 0xfc, 0x02, 0x3b),
+-		.be = UUID_INIT(0x64b4371c, 0x77c1, 0x48f9, 0x82, 0x21, 0x29, 0xf0, 0x54, 0xfc, 0x02, 0x3b),
+-	},
+-	{
+-		.uuid = "0cb4ddff-a545-4401-9d06-688af53e7f84",
+-		.le = GUID_INIT(0x0cb4ddff, 0xa545, 0x4401, 0x9d, 0x06, 0x68, 0x8a, 0xf5, 0x3e, 0x7f, 0x84),
+-		.be = UUID_INIT(0x0cb4ddff, 0xa545, 0x4401, 0x9d, 0x06, 0x68, 0x8a, 0xf5, 0x3e, 0x7f, 0x84),
+-	},
+-};
+-
+-static const char * const test_uuid_wrong_data[] = {
+-	"c33f4995-3701-450e-9fbf206a2e98e576 ",	/* no hyphen(s) */
+-	"64b4371c-77c1-48f9-8221-29f054XX023b",	/* invalid character(s) */
+-	"0cb4ddff-a545-4401-9d06-688af53e",	/* not enough data */
+-};
+-
+-static void uuid_test_guid_valid(struct kunit *test)
+-{
+-	unsigned int i;
+-	const struct test_uuid_data *data;
+-	guid_t le;
+-
+-	for (i = 0; i < ARRAY_SIZE(test_uuid_test_data); i++) {
+-		data = &test_uuid_test_data[i];
+-		KUNIT_EXPECT_EQ(test, guid_parse(data->uuid, &le), 0);
+-		KUNIT_EXPECT_TRUE(test, guid_equal(&data->le, &le));
+-	}
+-}
+-
+-static void uuid_test_uuid_valid(struct kunit *test)
+-{
+-	unsigned int i;
+-	const struct test_uuid_data *data;
+-	uuid_t be;
+-
+-	for (i = 0; i < ARRAY_SIZE(test_uuid_test_data); i++) {
+-		data = &test_uuid_test_data[i];
+-		KUNIT_EXPECT_EQ(test, uuid_parse(data->uuid, &be), 0);
+-		KUNIT_EXPECT_TRUE(test, uuid_equal(&data->be, &be));
+-	}
+-}
+-
+-static void uuid_test_guid_invalid(struct kunit *test)
+-{
+-	unsigned int i;
+-	const char *uuid;
+-	guid_t le;
+-
+-	for (i = 0; i < ARRAY_SIZE(test_uuid_wrong_data); i++) {
+-		uuid = test_uuid_wrong_data[i];
+-		KUNIT_EXPECT_EQ(test, guid_parse(uuid, &le), -EINVAL);
+-	}
+-}
+-
+-static void uuid_test_uuid_invalid(struct kunit *test)
+-{
+-	unsigned int i;
+-	const char *uuid;
+-	uuid_t be;
+-
+-	for (i = 0; i < ARRAY_SIZE(test_uuid_wrong_data); i++) {
+-		uuid = test_uuid_wrong_data[i];
+-		KUNIT_EXPECT_EQ(test, uuid_parse(uuid, &be), -EINVAL);
+-	}
+-}
+-
+-/*
+- * RFC 4122 section 4.4 says random UUIDs/GUIDs (version 4) must have:
+- *   - version 4 in the high nibble of the version byte,
+- *   - variant DCE 1.1 (binary 10x) in the high bits of byte 8.
+- *
+- * The version byte is byte 6 in the "wire" uuid_t layout and byte 7 in
+- * the byte-swapped guid_t layout.
+- */
+-static void uuid_test_uuid_gen(struct kunit *test)
+-{
+-	uuid_t u;
+-
+-	for (unsigned int i = 0; i < 8; i++) {
+-		uuid_gen(&u);
+-		KUNIT_EXPECT_EQ(test, u.b[6] & 0xf0, 0x40);
+-		KUNIT_EXPECT_EQ(test, u.b[8] & 0xc0, 0x80);
+-	}
+-}
+-
+-static void uuid_test_guid_gen(struct kunit *test)
+-{
+-	guid_t g;
+-
+-	for (unsigned int i = 0; i < 8; i++) {
+-		guid_gen(&g);
+-		KUNIT_EXPECT_EQ(test, g.b[7] & 0xf0, 0x40);
+-		KUNIT_EXPECT_EQ(test, g.b[8] & 0xc0, 0x80);
+-	}
+-}
+-
+-static void uuid_test_generate_random_uuid(struct kunit *test)
+-{
+-	unsigned char buf[16];
+-
+-	for (unsigned int i = 0; i < 8; i++) {
+-		generate_random_uuid(buf);
+-		KUNIT_EXPECT_EQ(test, buf[6] & 0xf0, 0x40);
+-		KUNIT_EXPECT_EQ(test, buf[8] & 0xc0, 0x80);
+-	}
+-}
+-
+-static void uuid_test_generate_random_guid(struct kunit *test)
+-{
+-	unsigned char buf[16];
+-
+-	for (unsigned int i = 0; i < 8; i++) {
+-		generate_random_guid(buf);
+-		KUNIT_EXPECT_EQ(test, buf[7] & 0xf0, 0x40);
+-		KUNIT_EXPECT_EQ(test, buf[8] & 0xc0, 0x80);
+-	}
+-}
+-
+-static struct kunit_case uuid_test_cases[] = {
+-	KUNIT_CASE(uuid_test_guid_valid),
+-	KUNIT_CASE(uuid_test_uuid_valid),
+-	KUNIT_CASE(uuid_test_guid_invalid),
+-	KUNIT_CASE(uuid_test_uuid_invalid),
+-	KUNIT_CASE(uuid_test_uuid_gen),
+-	KUNIT_CASE(uuid_test_guid_gen),
+-	KUNIT_CASE(uuid_test_generate_random_uuid),
+-	KUNIT_CASE(uuid_test_generate_random_guid),
+-	{},
+-};
+-
+-static struct kunit_suite uuid_test_suite = {
+-	.name = "uuid",
+-	.test_cases = uuid_test_cases,
+-};
+-
+-kunit_test_suite(uuid_test_suite);
+-
+-MODULE_AUTHOR("Andy Shevchenko <andriy.shevchenko@linux.intel.com>");
+-MODULE_DESCRIPTION("Test cases for lib/uuid.c module");
+-MODULE_LICENSE("Dual BSD/GPL");
+diff --git a/lib/tests/uuid_kunit_rust.rs b/lib/tests/uuid_kunit_rust.rs
+new file mode 100644
+index 0000000..7878ef4
+--- /dev/null
++++ b/lib/tests/uuid_kunit_rust.rs
+@@ -0,0 +1,242 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Test cases for lib/uuid.c, migrated from lib/tests/uuid_kunit.c.
++ *
++ * Transcription adaptations (documented):
++ * - GUID_INIT/UUID_INIT byte-order-shuffling macros transcribed as
++ *   const-evaluable constructor functions with identical byte layout.
++ * - guid_equal/uuid_equal static inlines transcribed as 16-byte memory
++ *   comparison, matching upstream memcmp semantics.
++ * - KUNIT expectations transcribed as per-test failure counters; check
++ *   coverage identical.
++ */
++
++//! KUnit tests for uuid.
++
++use kernel::bindings;
++use kernel::prelude::*;
++
++const fn guid_init(a: u32, b: u32, c: u32, d0: u8, d1: u8, d2: u8, d3: u8, d4: u8, d5: u8, d6: u8, d7: u8) -> bindings::guid_t {
++    bindings::guid_t {
++        b: [
++            (a & 0xff) as u8,
++            ((a >> 8) & 0xff) as u8,
++            ((a >> 16) & 0xff) as u8,
++            ((a >> 24) & 0xff) as u8,
++            (b & 0xff) as u8,
++            ((b >> 8) & 0xff) as u8,
++            (c & 0xff) as u8,
++            ((c >> 8) & 0xff) as u8,
++            d0, d1, d2, d3, d4, d5, d6, d7,
++        ],
++    }
++}
++
++const fn uuid_init(a: u32, b: u32, c: u32, d0: u8, d1: u8, d2: u8, d3: u8, d4: u8, d5: u8, d6: u8, d7: u8) -> bindings::uuid_t {
++    bindings::uuid_t {
++        b: [
++            ((a >> 24) & 0xff) as u8,
++            ((a >> 16) & 0xff) as u8,
++            ((a >> 8) & 0xff) as u8,
++            (a & 0xff) as u8,
++            ((b >> 8) & 0xff) as u8,
++            (b & 0xff) as u8,
++            ((c >> 8) & 0xff) as u8,
++            (c & 0xff) as u8,
++            d0, d1, d2, d3, d4, d5, d6, d7,
++        ],
++    }
++}
++
++struct TestUuidData {
++    uuid: &'static core::ffi::CStr,
++    le: bindings::guid_t,
++    be: bindings::uuid_t,
++}
++
++static TEST_DATA: &[TestUuidData] = &[
++    TestUuidData {
++        uuid: c"c33f4995-3701-450e-9fbf-206a2e98e576",
++        le: guid_init(0xc33f4995, 0x3701, 0x450e, 0x9f, 0xbf, 0x20, 0x6a, 0x2e, 0x98, 0xe5, 0x76),
++        be: uuid_init(0xc33f4995, 0x3701, 0x450e, 0x9f, 0xbf, 0x20, 0x6a, 0x2e, 0x98, 0xe5, 0x76),
++    },
++    TestUuidData {
++        uuid: c"64b4371c-77c1-48f9-8221-29f054fc023b",
++        le: guid_init(0x64b4371c, 0x77c1, 0x48f9, 0x82, 0x21, 0x29, 0xf0, 0x54, 0xfc, 0x02, 0x3b),
++        be: uuid_init(0x64b4371c, 0x77c1, 0x48f9, 0x82, 0x21, 0x29, 0xf0, 0x54, 0xfc, 0x02, 0x3b),
++    },
++    TestUuidData {
++        uuid: c"0cb4ddff-a545-4401-9d06-688af53e7f84",
++        le: guid_init(0x0cb4ddff, 0xa545, 0x4401, 0x9d, 0x06, 0x68, 0x8a, 0xf5, 0x3e, 0x7f, 0x84),
++        be: uuid_init(0x0cb4ddff, 0xa545, 0x4401, 0x9d, 0x06, 0x68, 0x8a, 0xf5, 0x3e, 0x7f, 0x84),
++    },
++];
++
++static WRONG_DATA: &[&core::ffi::CStr] = &[
++    c"c33f4995-3701-450e-9fbf206a2e98e576 ", // no hyphen(s)
++    c"64b4371c-77c1-48f9-8221-29f054XX023b", // invalid character(s)
++    c"0cb4ddff-a545-4401-9d06-688af53e",     // not enough data
++];
++
++fn bytes_eq(a: &[u8; 16], b: &[u8; 16]) -> bool {
++    a == b
++}
++
++const EINVAL: i32 = 22;
++
++#[kunit_tests(uuid_kunit_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn uuid_test_guid_valid() {
++        let mut failures = 0u32;
++        for data in TEST_DATA {
++            unsafe {
++                let mut le = bindings::guid_t::default();
++                if bindings::guid_parse(data.uuid.as_ptr() as *const kernel::ffi::c_char, &mut le) != 0 {
++                    failures += 1;
++                }
++                if !bytes_eq(&data.le.b, &le.b) {
++                    failures += 1;
++                }
++            }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn uuid_test_uuid_valid() {
++        let mut failures = 0u32;
++        for data in TEST_DATA {
++            unsafe {
++                let mut be = bindings::uuid_t::default();
++                if bindings::uuid_parse(data.uuid.as_ptr() as *const kernel::ffi::c_char, &mut be) != 0 {
++                    failures += 1;
++                }
++                if !bytes_eq(&data.be.b, &be.b) {
++                    failures += 1;
++                }
++            }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn uuid_test_guid_invalid() {
++        let mut failures = 0u32;
++        for uuid in WRONG_DATA {
++            unsafe {
++                let mut le = bindings::guid_t::default();
++                if bindings::guid_parse(uuid.as_ptr() as *const kernel::ffi::c_char, &mut le) != -EINVAL {
++                    failures += 1;
++                }
++            }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn uuid_test_uuid_invalid() {
++        let mut failures = 0u32;
++        for uuid in WRONG_DATA {
++            unsafe {
++                let mut be = bindings::uuid_t::default();
++                if bindings::uuid_parse(uuid.as_ptr() as *const kernel::ffi::c_char, &mut be) != -EINVAL {
++                    failures += 1;
++                }
++            }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn uuid_test_uuid_gen() {
++        let mut failures = 0u32;
++        for _ in 0..8 {
++            unsafe {
++                let mut u = bindings::uuid_t::default();
++                bindings::uuid_gen(&mut u);
++                // Version byte is byte 6 in the wire uuid_t layout.
++                if u.b[6] & 0xf0 != 0x40 {
++                    failures += 1;
++                }
++                if u.b[8] & 0xc0 != 0x80 {
++                    failures += 1;
++                }
++            }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn uuid_test_guid_gen() {
++        let mut failures = 0u32;
++        for _ in 0..8 {
++            unsafe {
++                let mut g = bindings::guid_t::default();
++                bindings::guid_gen(&mut g);
++                // Version byte is byte 7 in the byte-swapped guid_t layout.
++                if g.b[7] & 0xf0 != 0x40 {
++                    failures += 1;
++                }
++                if g.b[8] & 0xc0 != 0x80 {
++                    failures += 1;
++                }
++            }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn uuid_test_generate_random_uuid() {
++        let mut failures = 0u32;
++        for _ in 0..8 {
++            unsafe {
++                let mut buf = [0u8; 16];
++                bindings::generate_random_uuid(buf.as_mut_ptr());
++                if buf[6] & 0xf0 != 0x40 {
++                    failures += 1;
++                }
++                if buf[8] & 0xc0 != 0x80 {
++                    failures += 1;
++                }
++            }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn uuid_test_generate_random_guid() {
++        let mut failures = 0u32;
++        for _ in 0..8 {
++            unsafe {
++                let mut buf = [0u8; 16];
++                bindings::generate_random_guid(buf.as_mut_ptr());
++                if buf[7] & 0xf0 != 0x40 {
++                    failures += 1;
++                }
++                if buf[8] & 0xc0 != 0x80 {
++                    failures += 1;
++                }
++            }
++        }
++        assert_eq!(failures, 0);
++    }
++}
++
++struct UuidKunitRust;
++
++impl kernel::Module for UuidKunitRust {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(UuidKunitRust)
++    }
++}
++
++module! {
++    type: UuidKunitRust,
++    name: "uuid_kunit",
++    authors: ["Andy Shevchenko <andriy.shevchenko@linux.intel.com>"],
++    description: "Test cases for lib/uuid.c module",
++    license: "GPL",
++}
