@@ -46,3 +46,31 @@ test_clump8, test_bitmap_read_write, plus memcmp/const-eval checks.
 This is THE definitive validation of the migrated bitmap subsystem —
 the machinery cpumask/list/bitops infrastructure depends on
 kernel-wide. Highest-priority large batch.
+
+## Confirmed migration completeness (audit finding)
+- lib/bitmap.c -> bitmap.c.rs (1044 lines): core ops complete incl.
+  remap/cut/arr32/arr64/find_next_zero_area_off/alloc family. NOT a gap:
+  scatter/gather/region ops are header-inline upstream (linux/bitmap.h
+  lines 599-631), not missing migration.
+- lib/bitmap-str.c -> bitmap-str.c.rs (1277 lines): parselist/parse/
+  parse_user/print_bitmask_to_buf/print_list_to_buf all exported.
+  Upstream split bitmap string ops into bitmap-str.c in 7.x — the
+  migration tracked the split correctly.
+- FALSE-GAP lesson: verify upstream inline-vs-export split before
+  flagging missing functionality; bindgen absence of header-inline
+  functions is expected, not a migration gap.
+
+## expect_eq_pbl coupling (load-bearing transcription decision)
+Most tests validate by formatting through the %*pbl printk path and
+string-comparing — every test thereby cross-validates
+bitmap_print_bitmask_to_buf. Options: (a) transcribe via the exported
+bitmap_print_bitmask_to_buf directly (same machinery, no vsprintf
+dependency) — RECOMMENDED since vsprintf itself is still C;
+(b) full printk path. Document choice in artifact header.
+
+## __set_bit/__clear_bit dependency
+test bodies use the non-atomic single-bit ops pervasively. Precedent:
+check how cpumask_kunit batch 0169 transcribed bitmap bit manipulation;
+if unresolved, transcribe __set_bit/__clear_bit as simple masking
+word ops per upstream non-atomic semantics (no bus locking — plain
+RMW on the containing word).
