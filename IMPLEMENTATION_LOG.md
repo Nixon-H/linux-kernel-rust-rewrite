@@ -911,3 +911,28 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
 - 13/13 tests pass incl. live console-capture do_printk test end-to-end; variadic seq_buf_printf through migrated implementation; header inline layer transcribed into artifact.
 - Validation: compile RC=0 zero warnings; full build RC=0; QEMU zero failures, no regressions.
 - Patch 0167 byte-exact forward/reverse; manifest 189 artifacts / 186 deletions / 137 series entries.
+
+## Batch 0168 — lib/tests/kfifo_kunit.c (2026-05-15)
+- 10/10 upstream cases pass incl. core round-trip through migrated __kfifo_in/out core and macro-layer open-coded masked indexing transcribed exactly.
+- Validation harness caught a genuine Rust transcription defect pre-closure: move semantics vs self-referential fifo data pointer — upstream DEFINE_KFIFO initializes data at the variable's final address, but a Rust constructor returning the struct by value leaves data pointing at dead stack memory. Fixed by in-place initialization at final binding; documented as a transcription- trap class.
+- Validation: compiles RC=0 zero warnings; full build RC=0; QEMU zero failures.
+- Patch 0168 byte-exact forward/reverse; manifest 190 artifacts / 187 deletions / 138 series entries.
+
+## Batch 0169 — lib/tests/cmdline_kunit.c + cpumask_kunit.c (2026-05-15)
+- cmdline 9/9, cpumask 6/6 in QEMU boot validation. cpumask is the deepest static-inline chain transcription to date: cpumask → bitmap → find-bit ops with exact small_const_nbits compile-time dispatch transcribed per-callsite (single-word inline paths for constant sizes, exported _find_* for runtime sizes, constant propagation through the always_inline chain preserved).
+- cmdline: variadic sprintf through FFI with explicit C argument promotions; next_arg in-place mutation on fixed byte arrays; memparse 30-vector table incl. overflow saturation.
+- Validation: compiles RC=0 zero warnings; full build RC=0; QEMU zero failures.
+- Patch 0169 byte-exact forward/reverse; manifest 192 artifacts / 189 deletions / 139 series entries.
+
+## Batch 0170 — lib/tests/uuid_kunit.c + base64_kunit.c (2026-05-15)
+- uuid 8/8, base64 4/4 in QEMU boot validation; CONFIG_BASE64_KUNIT flipped m→y (documented enablement precedent).
+- base64 covers STD/URLSAFE/IMAP variant tables incl. embedded-NUL error inputs and the upstream perf harness; uuid covers parse byte-order round-trips and version/variant generation invariants.
+- usercopy_kunit descoped from this batch: x86 get_user/put_user inline-asm exception-table machinery is a new infrastructure class — deferred.
+- Validation: compiles RC=0 zero warnings; full build RC=0; QEMU zero failures.
+- Patch 0170 byte-exact forward/reverse; manifest 194 artifacts / 191 deletions / 140 series entries.
+
+## Batch 0171 — lib/math/tests/prime_numbers_kunit.c (2026-05-15)
+- Full 2..65536 slow/fast primality cross-validation plus next_prime chaining over all 6542 primes passes in QEMU boot validation; deepest single-test validation in the math vein.
+- Private-header test hooks (slow_is_prime_number/with_primes) exported by the migrated implementation itself, declared extern in the artifact exactly as upstream includes the private header.
+- Validation: compile RC=0 zero warnings; full build RC=0; QEMU zero failures.
+- Patch 0171 byte-exact forward/reverse; manifest 195 artifacts / 192 deletions / 141 series entries.
