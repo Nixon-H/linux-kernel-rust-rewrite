@@ -847,3 +847,7 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
 - Upstream quirks transcribed faithfully rather than corrected: test_ida's deliberately inverted init return documented in artifact + evidence.
 - Process incident root-caused: kbuild single-object targets are cwd-relative — "No rule to make target" failures traced to missing `cd` in nohup firing chains, not kbuild state. All build invocations now scripted with explicit cd. Also: incremental no-op rebuilds produce misleading zero-warning logs — warning counts only valid from forced recompiles.
 - Toolchain pinning and cwd discipline are now the two mandatory invariants of the firing harness.
+
+## 2026-12-23 (cont.) — continuous-audit reconstruction PASS through 0158
+
+- `reconstruct_baseline.py` against series through 0158: **STATUS: PASS, zero errors** — 128 patches, 176 unique canonical artifacts, 69 control files verified; expected_patch_failures/integration_repairs remain the documented overlapping-anchor reality the auditor handles explicitly. Series determinism holds across the two new batch closures.
