@@ -86,3 +86,32 @@ RMW on the containing word).
 - Bindings confirmed: _find_first_bit/_find_next_bit/__find_nth_bit
   (c_ulong args), __bitmap_weight (c_uint), __bitmap_set/clear
   (start c_uint, len c_int), __bitmap_equal bool.
+
+## Final semantic details captured (implementation-ready)
+- `__bitmap_replace(dst, old, new, mask, nbits)` — parameter order
+  OLD then NEW (verified upstream bitmap.c line 284). The test's
+  positional call pattern must map exactly: exp2[0]=old-side (~mask),
+  exp2[1]=new-side (mask). Verify the bitmap_replace inline macro
+  argument passthrough before finalizing that section.
+- bitmap_allocate_region: -EBUSY(-16) if region not free, else set+0.
+  find_free_region scans pos += BIT(order), returns -ENOMEM(-12).
+  release_region = bitmap_clear(pos, BIT(order)).
+- scatter/gather: zero dst, iterate for_each_set_bit over mask,
+  assign/test bit mapping — exact loops in /tmp/b0176/PART2.rs.
+- `alloc` crate is NOT available in test artifacts (kernel crate Vec
+  needs explicit allocator params) — string formatting must use fixed
+  stack buffers with manual u32-to-decimal conversion. Do NOT use
+  alloc::format!/String.
+- print coupling decision FINAL: expect_eq_pbl transcribed via in-test
+  list-formatter (range compression, single bits bare) — upstream's
+  own expected strings in the test tables are the format spec
+  ("0-22","9-1023","64-78,98-1023",...). bitmap_print_list_to_buf
+  machinery validated separately in test_bitmap_printlist section
+  through the migrated export (off=0,count=8192, trailing-newline
+  semantics per bitmap-str.c print_to_buf must be matched exactly —
+  read bitmap_print_to_buf implementation before transcribing that
+  section).
+- Foundation drafts: /tmp/b0176/PART1.rs (inline dispatch layer),
+  /tmp/b0176/PART2.rs (helpers + scatter/gather/region machinery).
+  Not yet compile-verified; PART2 has known alloc-crate issue in
+  format_list to fix per above.
