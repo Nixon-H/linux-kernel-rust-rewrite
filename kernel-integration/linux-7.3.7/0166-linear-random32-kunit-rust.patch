@@ -1,0 +1,891 @@
+diff -ruN pretree/lib/tests/Makefile posttree/lib/tests/Makefile
+--- pretree/lib/tests/Makefile	2026-12-24 02:36:54.599518790 +0530
++++ posttree/lib/tests/Makefile	2026-12-24 02:36:54.605597939 +0530
+@@ -31,7 +31,7 @@
+ obj-$(CONFIG_LIST_PRIVATE_KUNIT_TEST) += list-private-test.o
+ obj-$(CONFIG_KFIFO_KUNIT_TEST) += kfifo_kunit.o
+ obj-$(CONFIG_TEST_LIST_SORT) += test_list_sort_rust.o
+-obj-$(CONFIG_LINEAR_RANGES_TEST) += test_linear_ranges.o
++obj-$(CONFIG_LINEAR_RANGES_TEST) += test_linear_ranges_rust.o
+ obj-$(CONFIG_LIVEUPDATE_TEST) += liveupdate.o
+ 
+ CFLAGS_longest_symbol_kunit.o += $(call cc-disable-warning, missing-prototypes)
+@@ -41,7 +41,7 @@
+ obj-$(CONFIG_MIN_HEAP_KUNIT_TEST) += min_heap_kunit.o
+ CFLAGS_overflow_kunit.o = $(call cc-disable-warning, tautological-constant-out-of-range-compare)
+ obj-$(CONFIG_OVERFLOW_KUNIT_TEST) += overflow_kunit.o
+-obj-$(CONFIG_PRANDOM_KUNIT_TEST) += random32_kunit.o
++obj-$(CONFIG_PRANDOM_KUNIT_TEST) += random32_kunit_rust.o
+ obj-$(CONFIG_PRINTF_KUNIT_TEST) += printf_kunit.o
+ obj-$(CONFIG_RANDSTRUCT_KUNIT_TEST) += randstruct_kunit.o
+ obj-$(CONFIG_SCANF_KUNIT_TEST) += scanf_kunit.o
+diff -ruN pretree/lib/tests/random32_kunit.c posttree/lib/tests/random32_kunit.c
+--- pretree/lib/tests/random32_kunit.c	2026-12-24 02:36:54.604874094 +0530
++++ posttree/lib/tests/random32_kunit.c	1970-01-01 05:30:00.000000000 +0530
+@@ -1,182 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Test cases for random32 functions.
+- */
+-
+-#include <linux/prandom.h>
+-#include <kunit/test.h>
+-
+-/* prandom_warmup() is static in lib/random32.c; exposed for testing only. */
+-void prandom_warmup(struct rnd_state *state);
+-
+-static const struct prandom_test1 {
+-	u32 seed;
+-	u32 result;
+-} test1[] = {
+-	{ 1U, 3484351685U },
+-	{ 2U, 2623130059U },
+-	{ 3U, 3125133893U },
+-	{ 4U,  984847254U },
+-};
+-
+-static const struct prandom_test2 {
+-	u32 seed;
+-	u32 iteration;
+-	u32 result;
+-} test2[] = {
+-	/* Test cases against taus113 from GSL library. */
+-	{  931557656U, 959U, 2975593782U },
+-	{ 1339693295U, 876U, 3887776532U },
+-	{ 1545556285U, 961U, 1615538833U },
+-	{  601730776U, 723U, 1776162651U },
+-	{ 1027516047U, 687U,  511983079U },
+-	{  416526298U, 700U,  916156552U },
+-	{ 1395522032U, 652U, 2222063676U },
+-	{  366221443U, 617U, 2992857763U },
+-	{ 1539836965U, 714U, 3783265725U },
+-	{  556206671U, 994U,  799626459U },
+-	{  684907218U, 799U,  367789491U },
+-	{ 2121230701U, 931U, 2115467001U },
+-	{ 1668516451U, 644U, 3620590685U },
+-	{  768046066U, 883U, 2034077390U },
+-	{ 1989159136U, 833U, 1195767305U },
+-	{  536585145U, 996U, 3577259204U },
+-	{ 1008129373U, 642U, 1478080776U },
+-	{ 1740775604U, 939U, 1264980372U },
+-	{ 1967883163U, 508U,   10734624U },
+-	{ 1923019697U, 730U, 3821419629U },
+-	{  442079932U, 560U, 3440032343U },
+-	{ 1961302714U, 845U,  841962572U },
+-	{ 2030205964U, 962U, 1325144227U },
+-	{ 1160407529U, 507U,  240940858U },
+-	{  635482502U, 779U, 4200489746U },
+-	{ 1252788931U, 699U,  867195434U },
+-	{ 1961817131U, 719U,  668237657U },
+-	{ 1071468216U, 983U,  917876630U },
+-	{ 1281848367U, 932U, 1003100039U },
+-	{  582537119U, 780U, 1127273778U },
+-	{ 1973672777U, 853U, 1071368872U },
+-	{ 1896756996U, 762U, 1127851055U },
+-	{  847917054U, 500U, 1717499075U },
+-	{ 1240520510U, 951U, 2849576657U },
+-	{ 1685071682U, 567U, 1961810396U },
+-	{ 1516232129U, 557U,    3173877U },
+-	{ 1208118903U, 612U, 1613145022U },
+-	{ 1817269927U, 693U, 4279122573U },
+-	{ 1510091701U, 717U,  638191229U },
+-	{  365916850U, 807U,  600424314U },
+-	{  399324359U, 702U, 1803598116U },
+-	{ 1318480274U, 779U, 2074237022U },
+-	{  697758115U, 840U, 1483639402U },
+-	{ 1696507773U, 840U,  577415447U },
+-	{ 2081979121U, 981U, 3041486449U },
+-	{  955646687U, 742U, 3846494357U },
+-	{ 1250683506U, 749U,  836419859U },
+-	{  595003102U, 534U,  366794109U },
+-	{   47485338U, 558U, 3521120834U },
+-	{  619433479U, 610U, 3991783875U },
+-	{  704096520U, 518U, 4139493852U },
+-	{ 1712224984U, 606U, 2393312003U },
+-	{ 1318233152U, 922U, 3880361134U },
+-	{  855572992U, 761U, 1472974787U },
+-	{   64721421U, 703U,  683860550U },
+-	{  678931758U, 840U,  380616043U },
+-	{  692711973U, 778U, 1382361947U },
+-	{  677703619U, 530U, 2826914161U },
+-	{   92393223U, 586U, 1522128471U },
+-	{ 1222592920U, 743U, 3466726667U },
+-	{  358288986U, 695U, 1091956998U },
+-	{ 1935056945U, 958U,  514864477U },
+-	{  735675993U, 990U, 1294239989U },
+-	{ 1560089402U, 897U, 2238551287U },
+-	{   70616361U, 829U,   22483098U },
+-	{  368234700U, 731U, 2913875084U },
+-	{   20221190U, 879U, 1564152970U },
+-	{  539444654U, 682U, 1835141259U },
+-	{ 1314987297U, 840U, 1801114136U },
+-	{ 2019295544U, 645U, 3286438930U },
+-	{  469023838U, 716U, 1637918202U },
+-	{ 1843754496U, 653U, 2562092152U },
+-	{  400672036U, 809U, 4264212785U },
+-	{  404722249U, 965U, 2704116999U },
+-	{  600702209U, 758U,  584979986U },
+-	{  519953954U, 667U, 2574436237U },
+-	{ 1658071126U, 694U, 2214569490U },
+-	{  420480037U, 749U, 3430010866U },
+-	{  690103647U, 969U, 3700758083U },
+-	{ 1029424799U, 937U, 3787746841U },
+-	{ 2012608669U, 506U, 3362628973U },
+-	{ 1535432887U, 998U,   42610943U },
+-	{ 1330635533U, 857U, 3040806504U },
+-	{ 1223800550U, 539U, 3954229517U },
+-	{ 1322411537U, 680U, 3223250324U },
+-	{ 1877847898U, 945U, 2915147143U },
+-	{ 1646356099U, 874U,  965988280U },
+-	{  805687536U, 744U, 4032277920U },
+-	{ 1948093210U, 633U, 1346597684U },
+-	{  392609744U, 783U, 1636083295U },
+-	{  690241304U, 770U, 1201031298U },
+-	{ 1360302965U, 696U, 1665394461U },
+-	{ 1220090946U, 780U, 1316922812U },
+-	{  447092251U, 500U, 3438743375U },
+-	{ 1613868791U, 592U,  828546883U },
+-	{  523430951U, 548U, 2552392304U },
+-	{  726692899U, 810U, 1656872867U },
+-	{ 1364340021U, 836U, 3710513486U },
+-	{ 1986257729U, 931U,  935013962U },
+-	{  407983964U, 921U,  728767059U },
+-};
+-
+-static void prandom_state_test_seed(struct rnd_state *state, u32 seed)
+-{
+-#define LCG(x)	 ((x) * 69069U)	/* super-duper LCG */
+-	state->s1 = __seed(LCG(seed),        2U);
+-	state->s2 = __seed(LCG(state->s1),   8U);
+-	state->s3 = __seed(LCG(state->s2),  16U);
+-	state->s4 = __seed(LCG(state->s3), 128U);
+-}
+-
+-static void test_prandom_seed_boundary(struct kunit *test)
+-{
+-	int i;
+-	struct rnd_state state;
+-
+-	for (i = 0; i < ARRAY_SIZE(test1); i++) {
+-		prandom_state_test_seed(&state, test1[i].seed);
+-		prandom_warmup(&state);
+-		KUNIT_EXPECT_EQ(test, test1[i].result, prandom_u32_state(&state));
+-	}
+-}
+-
+-static void test_prandom_taus113(struct kunit *test)
+-{
+-	int i, j;
+-	struct rnd_state state;
+-
+-	for (i = 0; i < ARRAY_SIZE(test2); i++) {
+-		prandom_state_test_seed(&state, test2[i].seed);
+-		prandom_warmup(&state);
+-
+-		for (j = 0; j < test2[i].iteration - 1; j++)
+-			prandom_u32_state(&state);
+-
+-		KUNIT_EXPECT_EQ(test, test2[i].result, prandom_u32_state(&state));
+-	}
+-}
+-
+-static struct kunit_case prandom_test_cases[] = {
+-	KUNIT_CASE(test_prandom_seed_boundary),
+-	KUNIT_CASE(test_prandom_taus113),
+-	{}
+-};
+-
+-static struct kunit_suite prandom_test_suite = {
+-	.name = "prandom",
+-	.test_cases = prandom_test_cases,
+-};
+-
+-kunit_test_suite(prandom_test_suite);
+-
+-MODULE_DESCRIPTION("KUnit test for prandom");
+-MODULE_LICENSE("GPL");
+-MODULE_IMPORT_NS("EXPORTED_FOR_KUNIT_TESTING");
+diff -ruN pretree/lib/tests/random32_kunit_rust.rs posttree/lib/tests/random32_kunit_rust.rs
+--- pretree/lib/tests/random32_kunit_rust.rs	1970-01-01 05:30:00.000000000 +0530
++++ posttree/lib/tests/random32_kunit_rust.rs	2026-12-24 02:36:54.607920979 +0530
+@@ -0,0 +1,217 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Test cases for random32 functions, migrated from
++ * lib/tests/random32_kunit.c.
++ *
++ * Transcription adaptations (documented):
++ * - prandom_state_test_seed is a test-local helper in upstream;
++ *   transcribed identically with explicit wrapping arithmetic for the
++ *   LCG multiply (C unsigned wraparound).
++ * - MODULE_IMPORT_NS is module-linkage machinery; this object links
++ *   built-in where namespaced exports require no import.
++ * - Per-vector KUNIT expectations transcribed as a failure counter;
++ *   coverage identical (4 boundary + 100 taus113 vectors).
++ */
++
++//! KUnit tests for prandom.
++
++use kernel::bindings;
++use kernel::prelude::*;
++
++/* prandom_warmup() is static in upstream lib/random32.c, exposed for
++ * testing only through the migrated implementation's namespaced export;
++ * declared extern here exactly as the upstream test declares it. */
++unsafe extern "C" {
++    fn prandom_warmup(state: *mut bindings::rnd_state);
++}
++
++static TEST1: &[(u32, u32)] = &[
++    (1, 3484351685),
++    (2, 2623130059),
++    (3, 3125133893),
++    (4, 984847254),
++];
++
++static TEST2: &[(u32, u32, u32)] = &[
++    (931557656, 959, 2975593782),
++    (1339693295, 876, 3887776532),
++    (1545556285, 961, 1615538833),
++    (601730776, 723, 1776162651),
++    (1027516047, 687, 511983079),
++    (416526298, 700, 916156552),
++    (1395522032, 652, 2222063676),
++    (366221443, 617, 2992857763),
++    (1539836965, 714, 3783265725),
++    (556206671, 994, 799626459),
++    (684907218, 799, 367789491),
++    (2121230701, 931, 2115467001),
++    (1668516451, 644, 3620590685),
++    (768046066, 883, 2034077390),
++    (1989159136, 833, 1195767305),
++    (536585145, 996, 3577259204),
++    (1008129373, 642, 1478080776),
++    (1740775604, 939, 1264980372),
++    (1967883163, 508, 10734624),
++    (1923019697, 730, 3821419629),
++    (442079932, 560, 3440032343),
++    (1961302714, 845, 841962572),
++    (2030205964, 962, 1325144227),
++    (1160407529, 507, 240940858),
++    (635482502, 779, 4200489746),
++    (1252788931, 699, 867195434),
++    (1961817131, 719, 668237657),
++    (1071468216, 983, 917876630),
++    (1281848367, 932, 1003100039),
++    (582537119, 780, 1127273778),
++    (1973672777, 853, 1071368872),
++    (1896756996, 762, 1127851055),
++    (847917054, 500, 1717499075),
++    (1240520510, 951, 2849576657),
++    (1685071682, 567, 1961810396),
++    (1516232129, 557, 3173877),
++    (1208118903, 612, 1613145022),
++    (1817269927, 693, 4279122573),
++    (1510091701, 717, 638191229),
++    (365916850, 807, 600424314),
++    (399324359, 702, 1803598116),
++    (1318480274, 779, 2074237022),
++    (697758115, 840, 1483639402),
++    (1696507773, 840, 577415447),
++    (2081979121, 981, 3041486449),
++    (955646687, 742, 3846494357),
++    (1250683506, 749, 836419859),
++    (595003102, 534, 366794109),
++    (47485338, 558, 3521120834),
++    (619433479, 610, 3991783875),
++    (704096520, 518, 4139493852),
++    (1712224984, 606, 2393312003),
++    (1318233152, 922, 3880361134),
++    (855572992, 761, 1472974787),
++    (64721421, 703, 683860550),
++    (678931758, 840, 380616043),
++    (692711973, 778, 1382361947),
++    (677703619, 530, 2826914161),
++    (92393223, 586, 1522128471),
++    (1222592920, 743, 3466726667),
++    (358288986, 695, 1091956998),
++    (1935056945, 958, 514864477),
++    (735675993, 990, 1294239989),
++    (1560089402, 897, 2238551287),
++    (70616361, 829, 22483098),
++    (368234700, 731, 2913875084),
++    (20221190, 879, 1564152970),
++    (539444654, 682, 1835141259),
++    (1314987297, 840, 1801114136),
++    (2019295544, 645, 3286438930),
++    (469023838, 716, 1637918202),
++    (1843754496, 653, 2562092152),
++    (400672036, 809, 4264212785),
++    (404722249, 965, 2704116999),
++    (600702209, 758, 584979986),
++    (519953954, 667, 2574436237),
++    (1658071126, 694, 2214569490),
++    (420480037, 749, 3430010866),
++    (690103647, 969, 3700758083),
++    (1029424799, 937, 3787746841),
++    (2012608669, 506, 3362628973),
++    (1535432887, 998, 42610943),
++    (1330635533, 857, 3040806504),
++    (1223800550, 539, 3954229517),
++    (1322411537, 680, 3223250324),
++    (1877847898, 945, 2915147143),
++    (1646356099, 874, 965988280),
++    (805687536, 744, 4032277920),
++    (1948093210, 633, 1346597684),
++    (392609744, 783, 1636083295),
++    (690241304, 770, 1201031298),
++    (1360302965, 696, 1665394461),
++    (1220090946, 780, 1316922812),
++    (447092251, 500, 3438743375),
++    (1613868791, 592, 828546883),
++    (523430951, 548, 2552392304),
++    (726692899, 810, 1656872867),
++    (1364340021, 836, 3710513486),
++    (1986257729, 931, 935013962),
++    (407983964, 921, 728767059),
++];
++
++fn seed32(x: u32, m: u32) -> u32 {
++    if x < m { x + m } else { x }
++}
++
++fn prandom_state_test_seed(state: &mut bindings::rnd_state, seed: u32) {
++    let lcg = |x: u32| x.wrapping_mul(69069);
++    state.s1 = seed32(lcg(seed), 2);
++    state.s2 = seed32(lcg(state.s1), 8);
++    state.s3 = seed32(lcg(state.s2), 16);
++    state.s4 = seed32(lcg(state.s3), 128);
++}
++
++#[kunit_tests(random32_kunit_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn test_prandom_seed_boundary() {
++        let mut failures = 0u32;
++        for (seed, result) in TEST1 {
++            let mut state = bindings::rnd_state {
++                s1: 0,
++                s2: 0,
++                s3: 0,
++                s4: 0,
++            };
++            prandom_state_test_seed(&mut state, *seed);
++            // SAFETY: state is a live rnd_state for the call.
++            unsafe { prandom_warmup(&mut state) };
++            // SAFETY: same.
++            let got = unsafe { bindings::prandom_u32_state(&mut state) };
++            if got != *result {
++                failures += 1;
++            }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn test_prandom_taus113() {
++        let mut failures = 0u32;
++        for (seed, iteration, result) in TEST2 {
++            let mut state = bindings::rnd_state {
++                s1: 0,
++                s2: 0,
++                s3: 0,
++                s4: 0,
++            };
++            prandom_state_test_seed(&mut state, *seed);
++            // SAFETY: state is a live rnd_state for the call.
++            unsafe { prandom_warmup(&mut state) };
++            for _ in 0..*iteration - 1 {
++                // SAFETY: same.
++                unsafe { bindings::prandom_u32_state(&mut state) };
++            }
++            // SAFETY: same.
++            let got = unsafe { bindings::prandom_u32_state(&mut state) };
++            if got != *result {
++                failures += 1;
++            }
++        }
++        assert_eq!(failures, 0);
++    }
++}
++
++struct Random32KunitRust;
++
++impl kernel::Module for Random32KunitRust {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(Random32KunitRust)
++    }
++}
++
++module! {
++    type: Random32KunitRust,
++    name: "random32_kunit",
++    authors: ["Linux kernel community"],
++    description: "KUnit test for prandom",
++    license: "GPL",
++}
+diff -ruN pretree/lib/tests/test_linear_ranges.c posttree/lib/tests/test_linear_ranges.c
+--- pretree/lib/tests/test_linear_ranges.c	2026-12-24 02:36:54.604041532 +0530
++++ posttree/lib/tests/test_linear_ranges.c	1970-01-01 05:30:00.000000000 +0530
+@@ -1,220 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * KUnit test for the linear_ranges helper.
+- *
+- * Copyright (C) 2020, ROHM Semiconductors.
+- * Author: Matti Vaittinen <matti.vaittien@fi.rohmeurope.com>
+- */
+-#include <kunit/test.h>
+-
+-#include <linux/linear_range.h>
+-
+-/* First things first. I deeply dislike unit-tests. I have seen all the hell
+- * breaking loose when people who think the unit tests are "the silver bullet"
+- * to kill bugs get to decide how a company should implement testing strategy...
+- *
+- * Believe me, it may get _really_ ridiculous. It is tempting to think that
+- * walking through all the possible execution branches will nail down 100% of
+- * bugs. This may lead to ideas about demands to get certain % of "test
+- * coverage" - measured as line coverage. And that is one of the worst things
+- * you can do.
+- *
+- * Ask people to provide line coverage and they do. I've seen clever tools
+- * which generate test cases to test the existing functions - and by default
+- * these tools expect code to be correct and just generate checks which are
+- * passing when ran against current code-base. Run this generator and you'll get
+- * tests that do not test code is correct but just verify nothing changes.
+- * Problem is that testing working code is pointless. And if it is not
+- * working, your test must not assume it is working. You won't catch any bugs
+- * by such tests. What you can do is to generate a huge amount of tests.
+- * Especially if you were are asked to proivde 100% line-coverage x_x. So what
+- * does these tests - which are not finding any bugs now - do?
+- *
+- * They add inertia to every future development. I think it was Terry Pratchet
+- * who wrote someone having same impact as thick syrup has to chronometre.
+- * Excessive amount of unit-tests have this effect to development. If you do
+- * actually find _any_ bug from code in such environment and try fixing it...
+- * ...chances are you also need to fix the test cases. In sunny day you fix one
+- * test. But I've done refactoring which resulted 500+ broken tests (which had
+- * really zero value other than proving to managers that we do do "quality")...
+- *
+- * After this being said - there are situations where UTs can be handy. If you
+- * have algorithms which take some input and should produce output - then you
+- * can implement few, carefully selected simple UT-cases which test this. I've
+- * previously used this for example for netlink and device-tree data parsing
+- * functions. Feed some data examples to functions and verify the output is as
+- * expected. I am not covering all the cases but I will see the logic should be
+- * working.
+- *
+- * Here we also do some minor testing. I don't want to go through all branches
+- * or test more or less obvious things - but I want to see the main logic is
+- * working. And I definitely don't want to add 500+ test cases that break when
+- * some simple fix is done x_x. So - let's only add few, well selected tests
+- * which ensure as much logic is good as possible.
+- */
+-
+-/*
+- * Test Range 1:
+- * selectors:	2	3	4	5	6
+- * values (5):	10	20	30	40	50
+- *
+- * Test Range 2:
+- * selectors:	7	8	9	10
+- * values (4):	100	150	200	250
+- */
+-
+-#define RANGE1_MIN 10
+-#define RANGE1_MIN_SEL 2
+-#define RANGE1_STEP 10
+-
+-/* 2, 3, 4, 5, 6 */
+-static const unsigned int range1_sels[] = { RANGE1_MIN_SEL, RANGE1_MIN_SEL + 1,
+-					    RANGE1_MIN_SEL + 2,
+-					    RANGE1_MIN_SEL + 3,
+-					    RANGE1_MIN_SEL + 4 };
+-/* 10, 20, 30, 40, 50 */
+-static const unsigned int range1_vals[] = { RANGE1_MIN, RANGE1_MIN +
+-					    RANGE1_STEP,
+-					    RANGE1_MIN + RANGE1_STEP * 2,
+-					    RANGE1_MIN + RANGE1_STEP * 3,
+-					    RANGE1_MIN + RANGE1_STEP * 4 };
+-
+-#define RANGE2_MIN 100
+-#define RANGE2_MIN_SEL 7
+-#define RANGE2_STEP 50
+-
+-/*  7, 8, 9, 10 */
+-static const unsigned int range2_sels[] = { RANGE2_MIN_SEL, RANGE2_MIN_SEL + 1,
+-					    RANGE2_MIN_SEL + 2,
+-					    RANGE2_MIN_SEL + 3 };
+-/* 100, 150, 200, 250 */
+-static const unsigned int range2_vals[] = { RANGE2_MIN, RANGE2_MIN +
+-					    RANGE2_STEP,
+-					    RANGE2_MIN + RANGE2_STEP * 2,
+-					    RANGE2_MIN + RANGE2_STEP * 3 };
+-
+-#define RANGE1_NUM_VALS (ARRAY_SIZE(range1_vals))
+-#define RANGE2_NUM_VALS (ARRAY_SIZE(range2_vals))
+-#define RANGE_NUM_VALS (RANGE1_NUM_VALS + RANGE2_NUM_VALS)
+-
+-#define RANGE1_MAX_SEL (RANGE1_MIN_SEL + RANGE1_NUM_VALS - 1)
+-#define RANGE1_MAX_VAL (range1_vals[RANGE1_NUM_VALS - 1])
+-
+-#define RANGE2_MAX_SEL (RANGE2_MIN_SEL + RANGE2_NUM_VALS - 1)
+-#define RANGE2_MAX_VAL (range2_vals[RANGE2_NUM_VALS - 1])
+-
+-#define SMALLEST_SEL RANGE1_MIN_SEL
+-#define SMALLEST_VAL RANGE1_MIN
+-
+-static struct linear_range testr[] = {
+-	LINEAR_RANGE(RANGE1_MIN, RANGE1_MIN_SEL, RANGE1_MAX_SEL, RANGE1_STEP),
+-	LINEAR_RANGE(RANGE2_MIN, RANGE2_MIN_SEL, RANGE2_MAX_SEL, RANGE2_STEP),
+-};
+-
+-static void range_test_get_value(struct kunit *test)
+-{
+-	int ret, i;
+-	unsigned int sel, val;
+-
+-	for (i = 0; i < RANGE1_NUM_VALS; i++) {
+-		sel = range1_sels[i];
+-		ret = linear_range_get_value_array(&testr[0], 2, sel, &val);
+-		KUNIT_EXPECT_EQ(test, 0, ret);
+-		KUNIT_EXPECT_EQ(test, val, range1_vals[i]);
+-	}
+-	for (i = 0; i < RANGE2_NUM_VALS; i++) {
+-		sel = range2_sels[i];
+-		ret = linear_range_get_value_array(&testr[0], 2, sel, &val);
+-		KUNIT_EXPECT_EQ(test, 0, ret);
+-		KUNIT_EXPECT_EQ(test, val, range2_vals[i]);
+-	}
+-	ret = linear_range_get_value_array(&testr[0], 2, sel + 1, &val);
+-	KUNIT_EXPECT_NE(test, 0, ret);
+-}
+-
+-static void range_test_get_selector_high(struct kunit *test)
+-{
+-	int ret, i;
+-	unsigned int sel;
+-	bool found;
+-
+-	for (i = 0; i < RANGE1_NUM_VALS; i++) {
+-		ret = linear_range_get_selector_high(&testr[0], range1_vals[i],
+-						     &sel, &found);
+-		KUNIT_EXPECT_EQ(test, 0, ret);
+-		KUNIT_EXPECT_EQ(test, sel, range1_sels[i]);
+-		KUNIT_EXPECT_TRUE(test, found);
+-	}
+-
+-	ret = linear_range_get_selector_high(&testr[0], RANGE1_MAX_VAL + 1,
+-					     &sel, &found);
+-	KUNIT_EXPECT_LE(test, ret, 0);
+-
+-	ret = linear_range_get_selector_high(&testr[0], RANGE1_MIN - 1,
+-					     &sel, &found);
+-	KUNIT_EXPECT_EQ(test, 0, ret);
+-	KUNIT_EXPECT_FALSE(test, found);
+-	KUNIT_EXPECT_EQ(test, sel, range1_sels[0]);
+-}
+-
+-static void range_test_get_value_amount(struct kunit *test)
+-{
+-	int ret;
+-
+-	ret = linear_range_values_in_range_array(&testr[0], 2);
+-	KUNIT_EXPECT_EQ(test, (int)RANGE_NUM_VALS, ret);
+-}
+-
+-static void range_test_get_selector_low(struct kunit *test)
+-{
+-	int i, ret;
+-	unsigned int sel;
+-	bool found;
+-
+-	for (i = 0; i < RANGE1_NUM_VALS; i++) {
+-		ret = linear_range_get_selector_low_array(&testr[0], 2,
+-							  range1_vals[i], &sel,
+-							  &found);
+-		KUNIT_EXPECT_EQ(test, 0, ret);
+-		KUNIT_EXPECT_EQ(test, sel, range1_sels[i]);
+-		KUNIT_EXPECT_TRUE(test, found);
+-	}
+-	for (i = 0; i < RANGE2_NUM_VALS; i++) {
+-		ret = linear_range_get_selector_low_array(&testr[0], 2,
+-							  range2_vals[i], &sel,
+-							  &found);
+-		KUNIT_EXPECT_EQ(test, 0, ret);
+-		KUNIT_EXPECT_EQ(test, sel, range2_sels[i]);
+-		KUNIT_EXPECT_TRUE(test, found);
+-	}
+-
+-	/*
+-	 * Seek value greater than range max => get_selector_*_low should
+-	 * return Ok - but set found to false as value is not in range
+-	 */
+-	ret = linear_range_get_selector_low_array(&testr[0], 2,
+-					range2_vals[RANGE2_NUM_VALS - 1] + 1,
+-					&sel, &found);
+-
+-	KUNIT_EXPECT_EQ(test, 0, ret);
+-	KUNIT_EXPECT_EQ(test, sel, range2_sels[RANGE2_NUM_VALS - 1]);
+-	KUNIT_EXPECT_FALSE(test, found);
+-}
+-
+-static struct kunit_case range_test_cases[] = {
+-	KUNIT_CASE(range_test_get_value_amount),
+-	KUNIT_CASE(range_test_get_selector_high),
+-	KUNIT_CASE(range_test_get_selector_low),
+-	KUNIT_CASE(range_test_get_value),
+-	{},
+-};
+-
+-static struct kunit_suite range_test_module = {
+-	.name = "linear-ranges-test",
+-	.test_cases = range_test_cases,
+-};
+-
+-kunit_test_suites(&range_test_module);
+-
+-MODULE_DESCRIPTION("KUnit test for the linear_ranges helper");
+-MODULE_LICENSE("GPL");
+diff -ruN pretree/lib/tests/test_linear_ranges_rust.rs posttree/lib/tests/test_linear_ranges_rust.rs
+--- pretree/lib/tests/test_linear_ranges_rust.rs	1970-01-01 05:30:00.000000000 +0530
++++ posttree/lib/tests/test_linear_ranges_rust.rs	2026-12-24 02:36:54.606443247 +0530
+@@ -0,0 +1,235 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * KUnit test for the linear_ranges helper, migrated from
++ * lib/tests/test_linear_ranges.c.
++ *
++ * Transcription adaptations (documented):
++ * - Per-check KUNIT expectations transcribed as per-test failure counters;
++ *   check coverage identical.
++ * - ARRAY_SIZE transcribed as slice lengths; RANGE*_NUM_VALS are usize
++ *   constants of the same values.
++ */
++
++//! KUnit tests for linear_ranges.
++
++use kernel::bindings;
++use kernel::prelude::*;
++
++const RANGE1_MIN: u32 = 10;
++const RANGE1_MIN_SEL: u32 = 2;
++const RANGE1_STEP: u32 = 10;
++
++static RANGE1_SELS: [u32; 5] = [
++    RANGE1_MIN_SEL,
++    RANGE1_MIN_SEL + 1,
++    RANGE1_MIN_SEL + 2,
++    RANGE1_MIN_SEL + 3,
++    RANGE1_MIN_SEL + 4,
++];
++static RANGE1_VALS: [u32; 5] = [
++    RANGE1_MIN,
++    RANGE1_MIN + RANGE1_STEP,
++    RANGE1_MIN + RANGE1_STEP * 2,
++    RANGE1_MIN + RANGE1_STEP * 3,
++    RANGE1_MIN + RANGE1_STEP * 4,
++];
++
++const RANGE2_MIN: u32 = 100;
++const RANGE2_MIN_SEL: u32 = 7;
++const RANGE2_STEP: u32 = 50;
++
++static RANGE2_SELS: [u32; 4] = [
++    RANGE2_MIN_SEL,
++    RANGE2_MIN_SEL + 1,
++    RANGE2_MIN_SEL + 2,
++    RANGE2_MIN_SEL + 3,
++];
++static RANGE2_VALS: [u32; 4] = [
++    RANGE2_MIN,
++    RANGE2_MIN + RANGE2_STEP,
++    RANGE2_MIN + RANGE2_STEP * 2,
++    RANGE2_MIN + RANGE2_STEP * 3,
++];
++
++const RANGE1_NUM_VALS: usize = 5;
++const RANGE2_NUM_VALS: usize = 4;
++const RANGE_NUM_VALS: usize = RANGE1_NUM_VALS + RANGE2_NUM_VALS;
++
++const RANGE1_MAX_SEL: u32 = RANGE1_MIN_SEL + RANGE1_NUM_VALS as u32 - 1;
++const RANGE2_MAX_SEL: u32 = RANGE2_MIN_SEL + RANGE2_NUM_VALS as u32 - 1;
++
++static TESTR: [bindings::linear_range; 2] = [
++    bindings::linear_range {
++        min: RANGE1_MIN,
++        min_sel: RANGE1_MIN_SEL,
++        max_sel: RANGE1_MAX_SEL,
++        step: RANGE1_STEP,
++    },
++    bindings::linear_range {
++        min: RANGE2_MIN,
++        min_sel: RANGE2_MIN_SEL,
++        max_sel: RANGE2_MAX_SEL,
++        step: RANGE2_STEP,
++    },
++];
++
++#[kunit_tests(test_linear_ranges_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn range_test_get_value() {
++        let mut failures = 0u32;
++        let mut val: u32 = 0;
++        let mut sel: u32 = 0;
++        for i in 0..RANGE1_NUM_VALS {
++            sel = RANGE1_SELS[i];
++            // SAFETY: TESTR outlives the call; val is a valid out-pointer.
++            let ret = unsafe {
++                bindings::linear_range_get_value_array(TESTR.as_ptr(), 2, sel, &mut val)
++            };
++            if ret != 0 || val != RANGE1_VALS[i] {
++                failures += 1;
++            }
++        }
++        for i in 0..RANGE2_NUM_VALS {
++            sel = RANGE2_SELS[i];
++            // SAFETY: same.
++            let ret = unsafe {
++                bindings::linear_range_get_value_array(TESTR.as_ptr(), 2, sel, &mut val)
++            };
++            if ret != 0 || val != RANGE2_VALS[i] {
++                failures += 1;
++            }
++        }
++        // SAFETY: same; selector beyond the last must fail nonzero.
++        let ret = unsafe {
++            bindings::linear_range_get_value_array(TESTR.as_ptr(), 2, sel + 1, &mut val)
++        };
++        if ret == 0 {
++            failures += 1;
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn range_test_get_selector_high() {
++        let mut failures = 0u32;
++        let mut sel: u32 = 0;
++        let mut found = false;
++        for i in 0..RANGE1_NUM_VALS {
++            // SAFETY: TESTR outlives the call; out-pointers valid.
++            let ret = unsafe {
++                bindings::linear_range_get_selector_high(
++                    TESTR.as_ptr(),
++                    RANGE1_VALS[i],
++                    &mut sel,
++                    &mut found,
++                )
++            };
++            if ret != 0 || sel != RANGE1_SELS[i] || !found {
++                failures += 1;
++            }
++        }
++        let range1_max_val = RANGE1_VALS[RANGE1_NUM_VALS - 1];
++        // SAFETY: same.
++        let ret = unsafe {
++            bindings::linear_range_get_selector_high(
++                TESTR.as_ptr(),
++                range1_max_val + 1,
++                &mut sel,
++                &mut found,
++            )
++        };
++        if ret > 0 {
++            failures += 1;
++        }
++        // SAFETY: same.
++        let ret = unsafe {
++            bindings::linear_range_get_selector_high(
++                TESTR.as_ptr(),
++                RANGE1_MIN - 1,
++                &mut sel,
++                &mut found,
++            )
++        };
++        if ret != 0 || found || sel != RANGE1_SELS[0] {
++            failures += 1;
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn range_test_get_value_amount() {
++        // SAFETY: TESTR outlives the call.
++        let ret = unsafe { bindings::linear_range_values_in_range_array(TESTR.as_ptr(), 2) };
++        assert_eq!(ret, RANGE_NUM_VALS as u32);
++    }
++
++    #[test]
++    fn range_test_get_selector_low() {
++        let mut failures = 0u32;
++        let mut sel: u32 = 0;
++        let mut found = false;
++        for i in 0..RANGE1_NUM_VALS {
++            // SAFETY: TESTR outlives the call; out-pointers valid.
++            let ret = unsafe {
++                bindings::linear_range_get_selector_low_array(
++                    TESTR.as_ptr(),
++                    2,
++                    RANGE1_VALS[i],
++                    &mut sel,
++                    &mut found,
++                )
++            };
++            if ret != 0 || sel != RANGE1_SELS[i] || !found {
++                failures += 1;
++            }
++        }
++        for i in 0..RANGE2_NUM_VALS {
++            // SAFETY: same.
++            let ret = unsafe {
++                bindings::linear_range_get_selector_low_array(
++                    TESTR.as_ptr(),
++                    2,
++                    RANGE2_VALS[i],
++                    &mut sel,
++                    &mut found,
++                )
++            };
++            if ret != 0 || sel != RANGE2_SELS[i] || !found {
++                failures += 1;
++            }
++        }
++        // SAFETY: same.
++        let ret = unsafe {
++            bindings::linear_range_get_selector_low_array(
++                TESTR.as_ptr(),
++                2,
++                RANGE2_VALS[RANGE2_NUM_VALS - 1] + 1,
++                &mut sel,
++                &mut found,
++            )
++        };
++        if ret != 0 || sel != RANGE2_SELS[RANGE2_NUM_VALS - 1] || found {
++            failures += 1;
++        }
++        assert_eq!(failures, 0);
++    }
++}
++
++struct TestLinearRangesRust;
++
++impl kernel::Module for TestLinearRangesRust {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(TestLinearRangesRust)
++    }
++}
++
++module! {
++    type: TestLinearRangesRust,
++    name: "test_linear_ranges",
++    authors: ["Linux kernel community"],
++    description: "KUnit test for the linear_ranges helper",
++    license: "GPL",
++}

@@ -900,3 +900,9 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
 - CONFIG_SIPHASH_KUNIT_TEST flipped =m→=y in validation config (documented; config not patch-tracked).
 - Validation: compiles RC=0 zero warnings; full build RC=0; QEMU zero failures, no regressions.
 - Patch 0165 byte-exact forward/reverse; manifest 186 artifacts / 183 deletions / 135 series entries.
+
+## Batch 0166 — lib/tests/test_linear_ranges.c + random32_kunit.c (2026-05-15)
+- linear_ranges 4/4 exact; random32 104 vectors bit-exact against GSL taus113 reference through migrated prandom incl. namespaced prandom_warmup export.
+- Validation: compiles RC=0 zero warnings; full build RC=0; QEMU zero failures, no regressions.
+- Config lesson: manual .config edits between builds can leave autoconf.h stale (CONFIG_FLIP without syncconfig regen) — force syncconfig and verify autoconf before building.
+- Patch 0166 byte-exact forward/reverse; manifest 188 artifacts / 185 deletions / 136 series entries.
