@@ -37,3 +37,24 @@ exported by the migrated implementation itself.
   explicitly (single-tab line preserved).
 - Manifest: patch_series 141, artifacts 195, deletions 192, control file
   `lib/math/tests/Makefile` bytes+sha256 refreshed.
+
+## Addendum — anchor-collision closure lesson
+
+First reconstruction audit FAILED: the series patch's Makefile hunk
+carried context lines assuming sibling rust wirings (int_log/int_pow/
+polynomial) whose own series patches are in the reconstruction tool's
+documented eight-patch overlapping-anchor expected-failure set. At
+0171 application time those wirings are absent (they arrive via the
+tool's deterministic integration repairs), so the context mismatched
+and the hunk rejected — even though the patch applied cleanly to the
+final converged state in isolation.
+
+Fix: regenerated the Makefile hunk zero-context (`git diff -U0`), so
+application depends only on the prime_numbers line itself, which no
+other patch touches. Verified: applies at the true anchor-drifted
+application-time state, converges byte-exactly after repairs, reverse
+application restores pristine bytes exactly. Closure lesson for all
+future batches touching anchor-collision files (lib/math/tests/Makefile,
+lib/Makefile ts_bm/ts_fsm region, bindings_helper.h): derive context
+requirements from the reconstruction-time state, not the converged
+state — or use zero-context hunks.
