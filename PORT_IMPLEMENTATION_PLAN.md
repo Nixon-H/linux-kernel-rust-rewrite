@@ -206,3 +206,48 @@ This plan does not claim that 66k files can be mechanically converted, that all 
 portable, that 50–60 workers will be stable without measurement, or that the resulting kernel is
 production-ready. It defines the wave machinery, the realistic scope, the failure model and the
 evidence standard under which such claims could later be made.
+
+
+## 11. lib/ root inventory analysis (2026-06 session, batch 0148/0149 era)
+
+Exact v7.3.7 scan of `lib/*.c` root: 212 files. 103 migrated, 38 test/harness (excluded —
+they validate rather than migrate), 2 pending integration (`rhashtable.c` batch 0148,
+`iov_iter.c` batch 0149 — both desk-complete awaiting VM quota), leaving **79 migration
+candidates** in the root plus subdirectory inventory (`lib/math`, `lib/crc`, `lib/crypto`,
+`lib/raid` etc. — separate scan needed).
+
+### Template families (bulk-pipeline wave candidates — same-shape files processable in parallel)
+
+| Family | Files | Notes |
+| --- | --- | --- |
+| decompress | `decompress_bunzip2.c` `decompress_inflate.c` `decompress_unlz4.c` `decompress_unlzma.c` `decompress_unlzo.c` `decompress_unxz.c` `decompress_unzstd.c` `inflate.c` | self-contained wrappers; shared shape; boot-critical only via initramfs configs |
+| fdt | `fdt.c` `fdt_addresses.c` `fdt_empty_tree.c` `fdt_ro.c` `fdt_rw.c` `fdt_strerror.c` `fdt_sw.c` `fdt_wip.c` | libfdt-derived pure computation over flat trees; no mm/concurrency coupling |
+| notifier-error-inject | 5 files `*-notifier-error-inject.c` + `notifier-error-inject.c` | near-identical trivial notifier hooks — ideal template batch |
+| usercopy-str | `strncpy_from_user.c` `strnlen_user.c` | small, uaccess-coupled (usercopy.c precedent exists) |
+
+### Heavy-coupling tier (hand-crafted batches with execution validation — the 0148/0149 process)
+
+`maple_tree.c` (largest remaining lib file — intricate RCU tree), `string.c` + `vsprintf.c`
+(core, subtle semantics, heavy consumer surface), `kobject.c`/`kobject_uevent.c` (object model),
+`debugobjects.c`, `stackdepot.c`, `sbitmap.c`, `iomap.c`, `bootconfig.c`, `genalloc.c`,
+`assoc_array.c`, `closure.c`, `sg_pool.c`, `irq_poll.c`, `objagg.c`, `lru_cache.c`,
+`dynamic_debug.c`, `devres.c`, `fw_table.c`, `nlattr.c`, `bch.c`, `cpu_rmap.c`.
+
+### Moderate tier (standard batch process, mostly pure computation)
+
+`hweight.c` `checksum.c` `cmpxchg-emu.c` `atomic64.c` `logic_pio.c` `logic_iomem.c`
+`stmp_device.c` `smp_processor_id.c` `dump_stack.c` `ubsan.c` `audit.c` `compat_audit.c`
+`buildid.c` `iomem_copy.c` `syscall.c` `trace_readwrite.c` `nmi_backtrace.c` `cache_maint.c`
+`codetag.c` `debug_info.c` `list_debug.c` `ref_tracker.c` `dynamic_queue_limits.c`
+`error-inject.c` `fault-inject.c` `fault-inject-usercopy.c` `digsig.c` `bug.c`.
+
+### Low-value/defer tier
+
+`dhry_1.c` `dhry_2.c` `dhry_run.c` (benchmark), `find_bit_benchmark.c`,
+`region_alloc_benchmark.c` (benchmark), `locking-selftest.c` (selftest harness),
+`compat_audit.c` (trivial). These are validation-adjacent rather than functional.
+
+Pipeline implication: the template families (21 files) are the first true bulk-parallel wave —
+one careful migration of the family shape, then mechanical replication with per-file verification.
+Heavy-tier files continue the proven hand-crafted batch process (0148/0149 pattern: desk authoring
++ upstream byte-exact verification + VM compile + execution validation + upstream KUnit where present).
