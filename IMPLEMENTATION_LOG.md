@@ -894,3 +894,9 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
 - First lib/tests/ migrations; both suites =y boot-running; validate already-migrated sort/list_sort through exact upstream oracles incl. stability/poison/phantom/linkage invariants.
 - Validation: compiles RC=0 zero warnings; full build RC=0; QEMU ok 1 test_sort + ok 1 list_sort_test, zero failures, no regressions.
 - lib/tests/Makefile newly controlled (70 control files); patch 0164 byte-exact forward/reverse; manifest 184 artifacts / 181 deletions / 134 series entries.
+
+## Batch 0165 — lib/tests/glob_kunit.c + siphash_kunit.c (2026-05-15)
+- glob 64/64 vectors exact; siphash full reference-vector matrix bit-exact through migrated implementation (256 length checks + 12 variant checks).
+- CONFIG_SIPHASH_KUNIT_TEST flipped =m→=y in validation config (documented; config not patch-tracked).
+- Validation: compiles RC=0 zero warnings; full build RC=0; QEMU zero failures, no regressions.
+- Patch 0165 byte-exact forward/reverse; manifest 186 artifacts / 183 deletions / 135 series entries.

@@ -1,0 +1,687 @@
+diff -ruN pretree/lib/tests/glob_kunit.c posttree/lib/tests/glob_kunit.c
+--- pretree/lib/tests/glob_kunit.c	2026-12-24 02:15:37.237581864 +0530
++++ posttree/lib/tests/glob_kunit.c	1970-01-01 05:30:00.000000000 +0530
+@@ -1,125 +0,0 @@
+-// SPDX-License-Identifier: MIT OR GPL-2.0
+-/*
+- * Test cases for glob functions.
+- */
+-
+-#include <kunit/test.h>
+-#include <linux/glob.h>
+-#include <linux/module.h>
+-
+-/**
+- * struct glob_test_case - Test case for glob matching.
+- * @pat: Pattern to match.
+- * @str: String to match against.
+- * @expected: Expected glob_match result, true if matched.
+- */
+-struct glob_test_case {
+-	const char *pat;
+-	const char *str;
+-	bool expected;
+-};
+-
+-static const struct glob_test_case glob_test_cases[] = {
+-	/* Some basic tests */
+-	{ .pat = "a", .str = "a", .expected = true },
+-	{ .pat = "a", .str = "b", .expected = false },
+-	{ .pat = "a", .str = "aa", .expected = false },
+-	{ .pat = "a", .str = "", .expected = false },
+-	{ .pat = "", .str = "", .expected = true },
+-	{ .pat = "", .str = "a", .expected = false },
+-	/* Simple character class tests */
+-	{ .pat = "[a]", .str = "a", .expected = true },
+-	{ .pat = "[a]", .str = "b", .expected = false },
+-	{ .pat = "[!a]", .str = "a", .expected = false },
+-	{ .pat = "[!a]", .str = "b", .expected = true },
+-	{ .pat = "[ab]", .str = "a", .expected = true },
+-	{ .pat = "[ab]", .str = "b", .expected = true },
+-	{ .pat = "[ab]", .str = "c", .expected = false },
+-	{ .pat = "[!ab]", .str = "c", .expected = true },
+-	{ .pat = "[a-c]", .str = "b", .expected = true },
+-	{ .pat = "[a-c]", .str = "d", .expected = false },
+-	/* Corner cases in character class parsing */
+-	{ .pat = "[a-c-e-g]", .str = "-", .expected = true },
+-	{ .pat = "[a-c-e-g]", .str = "d", .expected = false },
+-	{ .pat = "[a-c-e-g]", .str = "f", .expected = true },
+-	{ .pat = "[]a-ceg-ik[]", .str = "a", .expected = true },
+-	{ .pat = "[]a-ceg-ik[]", .str = "]", .expected = true },
+-	{ .pat = "[]a-ceg-ik[]", .str = "[", .expected = true },
+-	{ .pat = "[]a-ceg-ik[]", .str = "h", .expected = true },
+-	{ .pat = "[]a-ceg-ik[]", .str = "f", .expected = false },
+-	{ .pat = "[!]a-ceg-ik[]", .str = "h", .expected = false },
+-	{ .pat = "[!]a-ceg-ik[]", .str = "]", .expected = false },
+-	{ .pat = "[!]a-ceg-ik[]", .str = "f", .expected = true },
+-	/* Simple wild cards */
+-	{ .pat = "?", .str = "a", .expected = true },
+-	{ .pat = "?", .str = "aa", .expected = false },
+-	{ .pat = "??", .str = "a", .expected = false },
+-	{ .pat = "?x?", .str = "axb", .expected = true },
+-	{ .pat = "?x?", .str = "abx", .expected = false },
+-	{ .pat = "?x?", .str = "xab", .expected = false },
+-	/* Asterisk wild cards (backtracking) */
+-	{ .pat = "*??", .str = "a", .expected = false },
+-	{ .pat = "*??", .str = "ab", .expected = true },
+-	{ .pat = "*??", .str = "abc", .expected = true },
+-	{ .pat = "*??", .str = "abcd", .expected = true },
+-	{ .pat = "??*", .str = "a", .expected = false },
+-	{ .pat = "??*", .str = "ab", .expected = true },
+-	{ .pat = "??*", .str = "abc", .expected = true },
+-	{ .pat = "??*", .str = "abcd", .expected = true },
+-	{ .pat = "?*?", .str = "a", .expected = false },
+-	{ .pat = "?*?", .str = "ab", .expected = true },
+-	{ .pat = "?*?", .str = "abc", .expected = true },
+-	{ .pat = "?*?", .str = "abcd", .expected = true },
+-	{ .pat = "*b", .str = "b", .expected = true },
+-	{ .pat = "*b", .str = "ab", .expected = true },
+-	{ .pat = "*b", .str = "ba", .expected = false },
+-	{ .pat = "*b", .str = "bb", .expected = true },
+-	{ .pat = "*b", .str = "abb", .expected = true },
+-	{ .pat = "*b", .str = "bab", .expected = true },
+-	{ .pat = "*bc", .str = "abbc", .expected = true },
+-	{ .pat = "*bc", .str = "bc", .expected = true },
+-	{ .pat = "*bc", .str = "bbc", .expected = true },
+-	{ .pat = "*bc", .str = "bcbc", .expected = true },
+-	/* Multiple asterisks (complex backtracking) */
+-	{ .pat = "*ac*", .str = "abacadaeafag", .expected = true },
+-	{ .pat = "*ac*ae*ag*", .str = "abacadaeafag", .expected = true },
+-	{ .pat = "*a*b*[bc]*[ef]*g*", .str = "abacadaeafag", .expected = true },
+-	{ .pat = "*a*b*[ef]*[cd]*g*", .str = "abacadaeafag", .expected = false },
+-	{ .pat = "*abcd*", .str = "abcabcabcabcdefg", .expected = true },
+-	{ .pat = "*ab*cd*", .str = "abcabcabcabcdefg", .expected = true },
+-	{ .pat = "*abcd*abcdef*", .str = "abcabcdabcdeabcdefg", .expected = true },
+-	{ .pat = "*abcd*", .str = "abcabcabcabcefg", .expected = false },
+-	{ .pat = "*ab*cd*", .str = "abcabcabcabcefg", .expected = false },
+-};
+-
+-static void glob_case_to_desc(const struct glob_test_case *t, char *desc)
+-{
+-	snprintf(desc, KUNIT_PARAM_DESC_SIZE, "pat:\"%s\" str:\"%s\"", t->pat, t->str);
+-}
+-
+-KUNIT_ARRAY_PARAM(glob, glob_test_cases, glob_case_to_desc);
+-
+-static void glob_test_match(struct kunit *test)
+-{
+-	const struct glob_test_case *params = test->param_value;
+-
+-	KUNIT_EXPECT_EQ_MSG(test,
+-			    glob_match(params->pat, params->str),
+-			    params->expected,
+-			    "Pattern: \"%s\", String: \"%s\", Expected: %d",
+-			    params->pat, params->str, params->expected);
+-}
+-
+-static struct kunit_case glob_kunit_test_cases[] = {
+-	KUNIT_CASE_PARAM(glob_test_match, glob_gen_params),
+-	{}
+-};
+-
+-static struct kunit_suite glob_test_suite = {
+-	.name = "glob",
+-	.test_cases = glob_kunit_test_cases,
+-};
+-
+-kunit_test_suite(glob_test_suite);
+-MODULE_DESCRIPTION("Test cases for glob functions");
+-MODULE_LICENSE("Dual MIT/GPL");
+diff -ruN pretree/lib/tests/glob_kunit_rust.rs posttree/lib/tests/glob_kunit_rust.rs
+--- pretree/lib/tests/glob_kunit_rust.rs	1970-01-01 05:30:00.000000000 +0530
++++ posttree/lib/tests/glob_kunit_rust.rs	2026-12-24 02:15:37.240541142 +0530
+@@ -0,0 +1,116 @@
++// SPDX-License-Identifier: MIT OR GPL-2.0
++/*
++ * Test cases for glob functions, migrated from lib/tests/glob_kunit.c.
++ *
++ * Transcription adaptations (documented):
++ * - KUnit parameterized-case machinery collapsed into in-test iteration
++ *   over the static case table (validated precedent); case coverage
++ *   identical, per-case subtest attribution absent.
++ */
++
++//! KUnit tests for glob_match().
++
++use kernel::bindings;
++use kernel::prelude::*;
++
++static CASES: &[(&core::ffi::CStr, &core::ffi::CStr, bool)] = &[
++    (c"a", c"a", true),
++    (c"a", c"b", false),
++    (c"a", c"aa", false),
++    (c"a", c"", false),
++    (c"", c"", true),
++    (c"", c"a", false),
++    (c"[a]", c"a", true),
++    (c"[a]", c"b", false),
++    (c"[!a]", c"a", false),
++    (c"[!a]", c"b", true),
++    (c"[ab]", c"a", true),
++    (c"[ab]", c"b", true),
++    (c"[ab]", c"c", false),
++    (c"[!ab]", c"c", true),
++    (c"[a-c]", c"b", true),
++    (c"[a-c]", c"d", false),
++    (c"[a-c-e-g]", c"-", true),
++    (c"[a-c-e-g]", c"d", false),
++    (c"[a-c-e-g]", c"f", true),
++    (c"[]a-ceg-ik[]", c"a", true),
++    (c"[]a-ceg-ik[]", c"]", true),
++    (c"[]a-ceg-ik[]", c"[", true),
++    (c"[]a-ceg-ik[]", c"h", true),
++    (c"[]a-ceg-ik[]", c"f", false),
++    (c"[!]a-ceg-ik[]", c"h", false),
++    (c"[!]a-ceg-ik[]", c"]", false),
++    (c"[!]a-ceg-ik[]", c"f", true),
++    (c"?", c"a", true),
++    (c"?", c"aa", false),
++    (c"??", c"a", false),
++    (c"?x?", c"axb", true),
++    (c"?x?", c"abx", false),
++    (c"?x?", c"xab", false),
++    (c"*??", c"a", false),
++    (c"*??", c"ab", true),
++    (c"*??", c"abc", true),
++    (c"*??", c"abcd", true),
++    (c"??*", c"a", false),
++    (c"??*", c"ab", true),
++    (c"??*", c"abc", true),
++    (c"??*", c"abcd", true),
++    (c"?*?", c"a", false),
++    (c"?*?", c"ab", true),
++    (c"?*?", c"abc", true),
++    (c"?*?", c"abcd", true),
++    (c"*b", c"b", true),
++    (c"*b", c"ab", true),
++    (c"*b", c"ba", false),
++    (c"*b", c"bb", true),
++    (c"*b", c"abb", true),
++    (c"*b", c"bab", true),
++    (c"*bc", c"abbc", true),
++    (c"*bc", c"bc", true),
++    (c"*bc", c"bbc", true),
++    (c"*bc", c"bcbc", true),
++    (c"*ac*", c"abacadaeafag", true),
++    (c"*ac*ae*ag*", c"abacadaeafag", true),
++    (c"*a*b*[bc]*[ef]*g*", c"abacadaeafag", true),
++    (c"*a*b*[ef]*[cd]*g*", c"abacadaeafag", false),
++    (c"*abcd*", c"abcabcabcabcdefg", true),
++    (c"*ab*cd*", c"abcabcabcabcdefg", true),
++    (c"*abcd*abcdef*", c"abcabcdabcdeabcdefg", true),
++    (c"*abcd*", c"abcabcabcabcefg", false),
++    (c"*ab*cd*", c"abcabcabcabcefg", false),
++];
++
++#[kunit_tests(glob_kunit_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn glob_test_match() {
++        let mut failures = 0u32;
++        for (pat, s, expected) in CASES {
++            // SAFETY: both are valid NUL-terminated C strings for the
++            // duration of the call.
++            let got = unsafe { bindings::glob_match(pat.as_ptr() as *const u8, s.as_ptr() as *const u8) };
++            if got != *expected {
++                failures += 1;
++            }
++        }
++        assert_eq!(failures, 0);
++    }
++}
++
++struct GlobKunitRust;
++
++impl kernel::Module for GlobKunitRust {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(GlobKunitRust)
++    }
++}
++
++module! {
++    type: GlobKunitRust,
++    name: "glob_kunit",
++    authors: ["Linux kernel community"],
++    description: "Test cases for glob functions",
++    license: "Dual MIT/GPL",
++}
+diff -ruN pretree/lib/tests/Makefile posttree/lib/tests/Makefile
+--- pretree/lib/tests/Makefile	2026-12-24 02:15:25.202625558 +0530
++++ posttree/lib/tests/Makefile	2026-12-24 02:15:37.239568822 +0530
+@@ -21,7 +21,7 @@
+ obj-$(CONFIG_FORTIFY_KUNIT_TEST) += fortify_kunit.o
+ CFLAGS_test_fprobe.o += $(CC_FLAGS_FTRACE)
+ obj-$(CONFIG_FPROBE_SANITY_TEST) += test_fprobe.o
+-obj-$(CONFIG_GLOB_KUNIT_TEST) += glob_kunit.o
++obj-$(CONFIG_GLOB_KUNIT_TEST) += glob_kunit_rust.o
+ obj-$(CONFIG_HASHTABLE_KUNIT_TEST) += hashtable_test.o
+ obj-$(CONFIG_HASH_KUNIT_TEST) += test_hash.o
+ obj-$(CONFIG_TEST_IOV_ITER) += kunit_iov_iter.o
+@@ -46,7 +46,7 @@
+ obj-$(CONFIG_RANDSTRUCT_KUNIT_TEST) += randstruct_kunit.o
+ obj-$(CONFIG_SCANF_KUNIT_TEST) += scanf_kunit.o
+ obj-$(CONFIG_SEQ_BUF_KUNIT_TEST) += seq_buf_kunit.o
+-obj-$(CONFIG_SIPHASH_KUNIT_TEST) += siphash_kunit.o
++obj-$(CONFIG_SIPHASH_KUNIT_TEST) += siphash_kunit_rust.o
+ obj-$(CONFIG_SLUB_KUNIT_TEST) += slub_kunit.o
+ obj-$(CONFIG_TEST_SORT) += test_sort_rust.o
+ CFLAGS_stackinit_kunit.o += $(call cc-disable-warning, switch-unreachable)
+diff -ruN pretree/lib/tests/siphash_kunit.c posttree/lib/tests/siphash_kunit.c
+--- pretree/lib/tests/siphash_kunit.c	2026-12-24 02:15:37.238644246 +0530
++++ posttree/lib/tests/siphash_kunit.c	1970-01-01 05:30:00.000000000 +0530
+@@ -1,198 +0,0 @@
+-// SPDX-License-Identifier: (GPL-2.0-only OR BSD-3-Clause)
+-/* Copyright (C) 2016-2022 Jason A. Donenfeld <Jason@zx2c4.com>. All Rights Reserved.
+- *
+- * Test cases for siphash.c
+- *
+- * SipHash: a fast short-input PRF
+- * https://131002.net/siphash/
+- *
+- * This implementation is specifically for SipHash2-4 for a secure PRF
+- * and HalfSipHash1-3/SipHash1-3 for an insecure PRF only suitable for
+- * hashtables.
+- */
+-
+-#define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
+-
+-#include <kunit/test.h>
+-#include <linux/siphash.h>
+-#include <linux/kernel.h>
+-#include <linux/string.h>
+-#include <linux/errno.h>
+-#include <linux/module.h>
+-
+-/* Test vectors taken from reference source available at:
+- *     https://github.com/veorq/SipHash
+- */
+-
+-static const siphash_key_t test_key_siphash =
+-	{{ 0x0706050403020100ULL, 0x0f0e0d0c0b0a0908ULL }};
+-
+-static const u64 test_vectors_siphash[64] = {
+-	0x726fdb47dd0e0e31ULL, 0x74f839c593dc67fdULL, 0x0d6c8009d9a94f5aULL,
+-	0x85676696d7fb7e2dULL, 0xcf2794e0277187b7ULL, 0x18765564cd99a68dULL,
+-	0xcbc9466e58fee3ceULL, 0xab0200f58b01d137ULL, 0x93f5f5799a932462ULL,
+-	0x9e0082df0ba9e4b0ULL, 0x7a5dbbc594ddb9f3ULL, 0xf4b32f46226bada7ULL,
+-	0x751e8fbc860ee5fbULL, 0x14ea5627c0843d90ULL, 0xf723ca908e7af2eeULL,
+-	0xa129ca6149be45e5ULL, 0x3f2acc7f57c29bdbULL, 0x699ae9f52cbe4794ULL,
+-	0x4bc1b3f0968dd39cULL, 0xbb6dc91da77961bdULL, 0xbed65cf21aa2ee98ULL,
+-	0xd0f2cbb02e3b67c7ULL, 0x93536795e3a33e88ULL, 0xa80c038ccd5ccec8ULL,
+-	0xb8ad50c6f649af94ULL, 0xbce192de8a85b8eaULL, 0x17d835b85bbb15f3ULL,
+-	0x2f2e6163076bcfadULL, 0xde4daaaca71dc9a5ULL, 0xa6a2506687956571ULL,
+-	0xad87a3535c49ef28ULL, 0x32d892fad841c342ULL, 0x7127512f72f27cceULL,
+-	0xa7f32346f95978e3ULL, 0x12e0b01abb051238ULL, 0x15e034d40fa197aeULL,
+-	0x314dffbe0815a3b4ULL, 0x027990f029623981ULL, 0xcadcd4e59ef40c4dULL,
+-	0x9abfd8766a33735cULL, 0x0e3ea96b5304a7d0ULL, 0xad0c42d6fc585992ULL,
+-	0x187306c89bc215a9ULL, 0xd4a60abcf3792b95ULL, 0xf935451de4f21df2ULL,
+-	0xa9538f0419755787ULL, 0xdb9acddff56ca510ULL, 0xd06c98cd5c0975ebULL,
+-	0xe612a3cb9ecba951ULL, 0xc766e62cfcadaf96ULL, 0xee64435a9752fe72ULL,
+-	0xa192d576b245165aULL, 0x0a8787bf8ecb74b2ULL, 0x81b3e73d20b49b6fULL,
+-	0x7fa8220ba3b2eceaULL, 0x245731c13ca42499ULL, 0xb78dbfaf3a8d83bdULL,
+-	0xea1ad565322a1a0bULL, 0x60e61c23a3795013ULL, 0x6606d7e446282b93ULL,
+-	0x6ca4ecb15c5f91e1ULL, 0x9f626da15c9625f3ULL, 0xe51b38608ef25f57ULL,
+-	0x958a324ceb064572ULL
+-};
+-
+-#if BITS_PER_LONG == 64
+-static const hsiphash_key_t test_key_hsiphash =
+-	{{ 0x0706050403020100ULL, 0x0f0e0d0c0b0a0908ULL }};
+-
+-static const u32 test_vectors_hsiphash[64] = {
+-	0x050fc4dcU, 0x7d57ca93U, 0x4dc7d44dU,
+-	0xe7ddf7fbU, 0x88d38328U, 0x49533b67U,
+-	0xc59f22a7U, 0x9bb11140U, 0x8d299a8eU,
+-	0x6c063de4U, 0x92ff097fU, 0xf94dc352U,
+-	0x57b4d9a2U, 0x1229ffa7U, 0xc0f95d34U,
+-	0x2a519956U, 0x7d908b66U, 0x63dbd80cU,
+-	0xb473e63eU, 0x8d297d1cU, 0xa6cce040U,
+-	0x2b45f844U, 0xa320872eU, 0xdae6c123U,
+-	0x67349c8cU, 0x705b0979U, 0xca9913a5U,
+-	0x4ade3b35U, 0xef6cd00dU, 0x4ab1e1f4U,
+-	0x43c5e663U, 0x8c21d1bcU, 0x16a7b60dU,
+-	0x7a8ff9bfU, 0x1f2a753eU, 0xbf186b91U,
+-	0xada26206U, 0xa3c33057U, 0xae3a36a1U,
+-	0x7b108392U, 0x99e41531U, 0x3f1ad944U,
+-	0xc8138825U, 0xc28949a6U, 0xfaf8876bU,
+-	0x9f042196U, 0x68b1d623U, 0x8b5114fdU,
+-	0xdf074c46U, 0x12cc86b3U, 0x0a52098fU,
+-	0x9d292f9aU, 0xa2f41f12U, 0x43a71ed0U,
+-	0x73f0bce6U, 0x70a7e980U, 0x243c6d75U,
+-	0xfdb71513U, 0xa67d8a08U, 0xb7e8f148U,
+-	0xf7a644eeU, 0x0f1837f2U, 0x4b6694e0U,
+-	0xb7bbb3a8U
+-};
+-#else
+-static const hsiphash_key_t test_key_hsiphash =
+-	{{ 0x03020100U, 0x07060504U }};
+-
+-static const u32 test_vectors_hsiphash[64] = {
+-	0x5814c896U, 0xe7e864caU, 0xbc4b0e30U,
+-	0x01539939U, 0x7e059ea6U, 0x88e3d89bU,
+-	0xa0080b65U, 0x9d38d9d6U, 0x577999b1U,
+-	0xc839caedU, 0xe4fa32cfU, 0x959246eeU,
+-	0x6b28096cU, 0x66dd9cd6U, 0x16658a7cU,
+-	0xd0257b04U, 0x8b31d501U, 0x2b1cd04bU,
+-	0x06712339U, 0x522aca67U, 0x911bb605U,
+-	0x90a65f0eU, 0xf826ef7bU, 0x62512debU,
+-	0x57150ad7U, 0x5d473507U, 0x1ec47442U,
+-	0xab64afd3U, 0x0a4100d0U, 0x6d2ce652U,
+-	0x2331b6a3U, 0x08d8791aU, 0xbc6dda8dU,
+-	0xe0f6c934U, 0xb0652033U, 0x9b9851ccU,
+-	0x7c46fb7fU, 0x732ba8cbU, 0xf142997aU,
+-	0xfcc9aa1bU, 0x05327eb2U, 0xe110131cU,
+-	0xf9e5e7c0U, 0xa7d708a6U, 0x11795ab1U,
+-	0x65671619U, 0x9f5fff91U, 0xd89c5267U,
+-	0x007783ebU, 0x95766243U, 0xab639262U,
+-	0x9c7e1390U, 0xc368dda6U, 0x38ddc455U,
+-	0xfa13d379U, 0x979ea4e8U, 0x53ecd77eU,
+-	0x2ee80657U, 0x33dbb66aU, 0xae3f0577U,
+-	0x88b4c4ccU, 0x3e7f480bU, 0x74c1ebf8U,
+-	0x87178304U
+-};
+-#endif
+-
+-#define chk(hash, vector, fmt...)			\
+-	KUNIT_EXPECT_EQ_MSG(test, hash, vector, fmt)
+-
+-static void siphash_test(struct kunit *test)
+-{
+-	u8 in[64] __aligned(SIPHASH_ALIGNMENT);
+-	u8 in_unaligned[65] __aligned(SIPHASH_ALIGNMENT);
+-	u8 i;
+-
+-	for (i = 0; i < 64; ++i) {
+-		in[i] = i;
+-		in_unaligned[i + 1] = i;
+-		chk(siphash(in, i, &test_key_siphash),
+-		    test_vectors_siphash[i],
+-		    "siphash self-test aligned %u: FAIL", i + 1);
+-		chk(siphash(in_unaligned + 1, i, &test_key_siphash),
+-		    test_vectors_siphash[i],
+-		    "siphash self-test unaligned %u: FAIL", i + 1);
+-		chk(hsiphash(in, i, &test_key_hsiphash),
+-		    test_vectors_hsiphash[i],
+-		    "hsiphash self-test aligned %u: FAIL", i + 1);
+-		chk(hsiphash(in_unaligned + 1, i, &test_key_hsiphash),
+-		    test_vectors_hsiphash[i],
+-		    "hsiphash self-test unaligned %u: FAIL", i + 1);
+-	}
+-	chk(siphash_1u64(0x0706050403020100ULL, &test_key_siphash),
+-	    test_vectors_siphash[8],
+-	    "siphash self-test 1u64: FAIL");
+-	chk(siphash_2u64(0x0706050403020100ULL, 0x0f0e0d0c0b0a0908ULL,
+-			 &test_key_siphash),
+-	    test_vectors_siphash[16],
+-	    "siphash self-test 2u64: FAIL");
+-	chk(siphash_3u64(0x0706050403020100ULL, 0x0f0e0d0c0b0a0908ULL,
+-			 0x1716151413121110ULL, &test_key_siphash),
+-	    test_vectors_siphash[24],
+-	    "siphash self-test 3u64: FAIL");
+-	chk(siphash_4u64(0x0706050403020100ULL, 0x0f0e0d0c0b0a0908ULL,
+-			 0x1716151413121110ULL, 0x1f1e1d1c1b1a1918ULL,
+-			 &test_key_siphash),
+-	    test_vectors_siphash[32],
+-	    "siphash self-test 4u64: FAIL");
+-	chk(siphash_1u32(0x03020100U, &test_key_siphash),
+-	    test_vectors_siphash[4],
+-	    "siphash self-test 1u32: FAIL");
+-	chk(siphash_2u32(0x03020100U, 0x07060504U, &test_key_siphash),
+-	    test_vectors_siphash[8],
+-	    "siphash self-test 2u32: FAIL");
+-	chk(siphash_3u32(0x03020100U, 0x07060504U,
+-			 0x0b0a0908U, &test_key_siphash),
+-	    test_vectors_siphash[12],
+-	    "siphash self-test 3u32: FAIL");
+-	chk(siphash_4u32(0x03020100U, 0x07060504U,
+-			 0x0b0a0908U, 0x0f0e0d0cU, &test_key_siphash),
+-	    test_vectors_siphash[16],
+-	    "siphash self-test 4u32: FAIL");
+-	chk(hsiphash_1u32(0x03020100U, &test_key_hsiphash),
+-	    test_vectors_hsiphash[4],
+-	    "hsiphash self-test 1u32: FAIL");
+-	chk(hsiphash_2u32(0x03020100U, 0x07060504U, &test_key_hsiphash),
+-	    test_vectors_hsiphash[8],
+-	    "hsiphash self-test 2u32: FAIL");
+-	chk(hsiphash_3u32(0x03020100U, 0x07060504U,
+-			  0x0b0a0908U, &test_key_hsiphash),
+-	    test_vectors_hsiphash[12],
+-	    "hsiphash self-test 3u32: FAIL");
+-	chk(hsiphash_4u32(0x03020100U, 0x07060504U,
+-			  0x0b0a0908U, 0x0f0e0d0cU, &test_key_hsiphash),
+-	    test_vectors_hsiphash[16],
+-	    "hsiphash self-test 4u32: FAIL");
+-}
+-
+-static struct kunit_case siphash_test_cases[] = {
+-	KUNIT_CASE(siphash_test),
+-	{}
+-};
+-
+-static struct kunit_suite siphash_test_suite = {
+-	.name = "siphash",
+-	.test_cases = siphash_test_cases,
+-};
+-
+-kunit_test_suite(siphash_test_suite);
+-
+-MODULE_AUTHOR("Jason A. Donenfeld <Jason@zx2c4.com>");
+-MODULE_DESCRIPTION("Test cases for siphash.c");
+-MODULE_LICENSE("Dual BSD/GPL");
+diff -ruN pretree/lib/tests/siphash_kunit_rust.rs posttree/lib/tests/siphash_kunit_rust.rs
+--- pretree/lib/tests/siphash_kunit_rust.rs	1970-01-01 05:30:00.000000000 +0530
++++ posttree/lib/tests/siphash_kunit_rust.rs	2026-12-24 02:15:37.241458637 +0530
+@@ -0,0 +1,211 @@
++// SPDX-License-Identifier: (GPL-2.0-only OR BSD-3-Clause)
++/*
++ * Test cases for siphash.c, migrated from lib/tests/siphash_kunit.c.
++ *
++ * Test vectors taken from reference source available at:
++ *     https://github.com/veorq/SipHash
++ *
++ * Transcription adaptations (documented):
++ * - siphash()/hsiphash() are upstream static inlines dispatching on
++ *   CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS and pointer alignment. On the
++ *   validation architecture (x86-64) the config is set, so both the
++ *   "aligned" and "unaligned" upstream invocations reach
++ *   __siphash_unaligned / __hsiphash_unaligned; the dispatch structure is
++ *   transcribed faithfully with the config as a documented constant.
++ * - The len-specialized fast paths inside ___siphash_aligned never trigger
++ *   in this test because len is runtime-variable; the aligned fallback is
++ *   therefore transcribed as a direct __siphash_aligned call.
++ * - siphash_2u32/siphash_4u32 are upstream static-inline compositions of
++ *   exported primitives; transcribed as the same compositions.
++ * - BITS_PER_LONG == 64 branch transcribed (x86-64 validation target);
++ *   hsiphash key/vectors are the 64-bit variants.
++ * - Per-check KUNIT expectations transcribed as a failure counter;
++ *   check coverage identical (64 aligned + 64 unaligned per algorithm,
++ *   plus all Nu64/Nu32 variant vectors).
++ */
++
++//! KUnit tests for siphash.
++
++use kernel::bindings;
++use kernel::prelude::*;
++
++static TEST_KEY_SIPHASH: bindings::siphash_key_t = bindings::siphash_key_t {
++    key: [0x0706050403020100, 0x0f0e0d0c0b0a0908],
++};
++
++static TEST_VECTORS_SIPHASH: [u64; 64] = [
++    0x726fdb47dd0e0e31, 0x74f839c593dc67fd, 0x0d6c8009d9a94f5a,
++    0x85676696d7fb7e2d, 0xcf2794e0277187b7, 0x18765564cd99a68d,
++    0xcbc9466e58fee3ce, 0xab0200f58b01d137, 0x93f5f5799a932462,
++    0x9e0082df0ba9e4b0, 0x7a5dbbc594ddb9f3, 0xf4b32f46226bada7,
++    0x751e8fbc860ee5fb, 0x14ea5627c0843d90, 0xf723ca908e7af2ee,
++    0xa129ca6149be45e5, 0x3f2acc7f57c29bdb, 0x699ae9f52cbe4794,
++    0x4bc1b3f0968dd39c, 0xbb6dc91da77961bd, 0xbed65cf21aa2ee98,
++    0xd0f2cbb02e3b67c7, 0x93536795e3a33e88, 0xa80c038ccd5ccec8,
++    0xb8ad50c6f649af94, 0xbce192de8a85b8ea, 0x17d835b85bbb15f3,
++    0x2f2e6163076bcfad, 0xde4daaaca71dc9a5, 0xa6a2506687956571,
++    0xad87a3535c49ef28, 0x32d892fad841c342, 0x7127512f72f27cce,
++    0xa7f32346f95978e3, 0x12e0b01abb051238, 0x15e034d40fa197ae,
++    0x314dffbe0815a3b4, 0x027990f029623981, 0xcadcd4e59ef40c4d,
++    0x9abfd8766a33735c, 0x0e3ea96b5304a7d0, 0xad0c42d6fc585992,
++    0x187306c89bc215a9, 0xd4a60abcf3792b95, 0xf935451de4f21df2,
++    0xa9538f0419755787, 0xdb9acddff56ca510, 0xd06c98cd5c0975eb,
++    0xe612a3cb9ecba951, 0xc766e62cfcadaf96, 0xee64435a9752fe72,
++    0xa192d576b245165a, 0x0a8787bf8ecb74b2, 0x81b3e73d20b49b6f,
++    0x7fa8220ba3b2ecea, 0x245731c13ca42499, 0xb78dbfaf3a8d83bd,
++    0xea1ad565322a1a0b, 0x60e61c23a3795013, 0x6606d7e446282b93,
++    0x6ca4ecb15c5f91e1, 0x9f626da15c9625f3, 0xe51b38608ef25f57,
++    0x958a324ceb064572,
++];
++
++static TEST_KEY_HSIPHASH: bindings::hsiphash_key_t = bindings::hsiphash_key_t {
++    key: [0x0706050403020100, 0x0f0e0d0c0b0a0908],
++};
++
++static TEST_VECTORS_HSIPHASH: [u32; 64] = [
++    0x050fc4dc, 0x7d57ca93, 0x4dc7d44d,
++    0xe7ddf7fb, 0x88d38328, 0x49533b67,
++    0xc59f22a7, 0x9bb11140, 0x8d299a8e,
++    0x6c063de4, 0x92ff097f, 0xf94dc352,
++    0x57b4d9a2, 0x1229ffa7, 0xc0f95d34,
++    0x2a519956, 0x7d908b66, 0x63dbd80c,
++    0xb473e63e, 0x8d297d1c, 0xa6cce040,
++    0x2b45f844, 0xa320872e, 0xdae6c123,
++    0x67349c8c, 0x705b0979, 0xca9913a5,
++    0x4ade3b35, 0xef6cd00d, 0x4ab1e1f4,
++    0x43c5e663, 0x8c21d1bc, 0x16a7b60d,
++    0x7a8ff9bf, 0x1f2a753e, 0xbf186b91,
++    0xada26206, 0xa3c33057, 0xae3a36a1,
++    0x7b108392, 0x99e41531, 0x3f1ad944,
++    0xc8138825, 0xc28949a6, 0xfaf8876b,
++    0x9f042196, 0x68b1d623, 0x8b5114fd,
++    0xdf074c46, 0x12cc86b3, 0x0a52098f,
++    0x9d292f9a, 0xa2f41f12, 0x43a71ed0,
++    0x73f0bce6, 0x70a7e980, 0x243c6d75,
++    0xfdb71513, 0xa67d8a08, 0xb7e8f148,
++    0xf7a644ee, 0x0f1837f2, 0x4b6694e0,
++    0xb7bbb3a8,
++];
++
++const HAVE_EFFICIENT_UNALIGNED_ACCESS: bool = true;
++const SIPHASH_ALIGNMENT: usize = 8;
++const HSIPHASH_ALIGNMENT: usize = 8;
++
++unsafe fn siphash(data: *const u8, len: usize, key: *const bindings::siphash_key_t) -> u64 {
++    if HAVE_EFFICIENT_UNALIGNED_ACCESS || (data as usize) % SIPHASH_ALIGNMENT != 0 {
++        unsafe { bindings::__siphash_unaligned(data as *const core::ffi::c_void, len, key) }
++    } else {
++        unsafe { bindings::__siphash_aligned(data as *const core::ffi::c_void, len, key) }
++    }
++}
++
++unsafe fn hsiphash(data: *const u8, len: usize, key: *const bindings::hsiphash_key_t) -> u32 {
++    if HAVE_EFFICIENT_UNALIGNED_ACCESS || (data as usize) % HSIPHASH_ALIGNMENT != 0 {
++        unsafe { bindings::__hsiphash_unaligned(data as *const core::ffi::c_void, len, key) }
++    } else {
++        unsafe { bindings::__hsiphash_aligned(data as *const core::ffi::c_void, len, key) }
++    }
++}
++
++unsafe fn siphash_2u32(a: u32, b: u32, key: *const bindings::siphash_key_t) -> u64 {
++    unsafe { bindings::siphash_1u64(((b as u64) << 32) | (a as u64), key) }
++}
++
++unsafe fn siphash_4u32(a: u32, b: u32, c: u32, d: u32, key: *const bindings::siphash_key_t) -> u64 {
++    unsafe { bindings::siphash_2u64(((b as u64) << 32) | (a as u64), ((d as u64) << 32) | (c as u64), key) }
++}
++
++#[kunit_tests(siphash_kunit_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn siphash_test() {
++        let mut failures = 0u32;
++        #[repr(align(8))]
++        struct Aligned64([u8; 64]);
++        #[repr(align(8))]
++        struct Aligned65([u8; 65]);
++        let mut inbuf = Aligned64([0u8; 64]);
++        let mut in_unaligned = Aligned65([0u8; 65]);
++
++        for i in 0..64usize {
++            inbuf.0[i] = i as u8;
++            in_unaligned.0[i + 1] = i as u8;
++            let key = &TEST_KEY_SIPHASH as *const bindings::siphash_key_t;
++            let hkey = &TEST_KEY_HSIPHASH as *const bindings::hsiphash_key_t;
++            unsafe {
++                if siphash(inbuf.0.as_ptr(), i, key) != TEST_VECTORS_SIPHASH[i] {
++                    failures += 1;
++                }
++                if siphash(in_unaligned.0.as_ptr().add(1), i, key) != TEST_VECTORS_SIPHASH[i] {
++                    failures += 1;
++                }
++                if hsiphash(inbuf.0.as_ptr(), i, hkey) != TEST_VECTORS_HSIPHASH[i] {
++                    failures += 1;
++                }
++                if hsiphash(in_unaligned.0.as_ptr().add(1), i, hkey) != TEST_VECTORS_HSIPHASH[i] {
++                    failures += 1;
++                }
++            }
++        }
++
++        let key = &TEST_KEY_SIPHASH as *const bindings::siphash_key_t;
++        let hkey = &TEST_KEY_HSIPHASH as *const bindings::hsiphash_key_t;
++        unsafe {
++            if bindings::siphash_1u64(0x0706050403020100, key) != TEST_VECTORS_SIPHASH[8] {
++                failures += 1;
++            }
++            if bindings::siphash_2u64(0x0706050403020100, 0x0f0e0d0c0b0a0908, key) != TEST_VECTORS_SIPHASH[16] {
++                failures += 1;
++            }
++            if bindings::siphash_3u64(0x0706050403020100, 0x0f0e0d0c0b0a0908, 0x1716151413121110, key) != TEST_VECTORS_SIPHASH[24] {
++                failures += 1;
++            }
++            if bindings::siphash_4u64(0x0706050403020100, 0x0f0e0d0c0b0a0908, 0x1716151413121110, 0x1f1e1d1c1b1a1918, key) != TEST_VECTORS_SIPHASH[32] {
++                failures += 1;
++            }
++            if bindings::siphash_1u32(0x03020100, key) != TEST_VECTORS_SIPHASH[4] {
++                failures += 1;
++            }
++            if siphash_2u32(0x03020100, 0x07060504, key) != TEST_VECTORS_SIPHASH[8] {
++                failures += 1;
++            }
++            if bindings::siphash_3u32(0x03020100, 0x07060504, 0x0b0a0908, key) != TEST_VECTORS_SIPHASH[12] {
++                failures += 1;
++            }
++            if siphash_4u32(0x03020100, 0x07060504, 0x0b0a0908, 0x0f0e0d0c, key) != TEST_VECTORS_SIPHASH[16] {
++                failures += 1;
++            }
++            if bindings::hsiphash_1u32(0x03020100, hkey) != TEST_VECTORS_HSIPHASH[4] {
++                failures += 1;
++            }
++            if bindings::hsiphash_2u32(0x03020100, 0x07060504, hkey) != TEST_VECTORS_HSIPHASH[8] {
++                failures += 1;
++            }
++            if bindings::hsiphash_3u32(0x03020100, 0x07060504, 0x0b0a0908, hkey) != TEST_VECTORS_HSIPHASH[12] {
++                failures += 1;
++            }
++            if bindings::hsiphash_4u32(0x03020100, 0x07060504, 0x0b0a0908, 0x0f0e0d0c, hkey) != TEST_VECTORS_HSIPHASH[16] {
++                failures += 1;
++            }
++        }
++        assert_eq!(failures, 0);
++    }
++}
++
++struct SiphashKunitRust;
++
++impl kernel::Module for SiphashKunitRust {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(SiphashKunitRust)
++    }
++}
++
++module! {
++    type: SiphashKunitRust,
++    name: "siphash_kunit",
++    authors: ["Jason A. Donenfeld <Jason@zx2c4.com>"],
++    description: "Test cases for siphash.c",
++    license: "Dual BSD/GPL",
++}
