@@ -1,0 +1,5809 @@
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -58,7 +58,7 @@
+ 
+ obj-y += bcd_rust.o parser_rust.o debug_locks_rust.o random32_rust.o \
+ 	 bust_spinlocks_rust.o kasprintf_rust.o bitmap_rust.o scatterlist_rust.o sort.o \
+-	 uuid_rust.o iov_iter.o clz_ctz_rust.o \
++	 uuid_rust.o iov_iter_rust.o clz_ctz_rust.o \
+ 	 bsearch_rust.o find_bit_rust.o llist.o lwq_rust.o memweight_rust.o kfifo_rust.o \
+ 	 percpu-refcount_rust.o rhashtable_rust.o base64_rust.o list_sort.o \
+ 	 once_rust.o refcount_rust.o rcuref_rust.o usercopy.o errseq.o bucket_locks_rust.o \
+--- a/lib/iov_iter.c
++++ /dev/null
+@@ -1,1989 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-#include <linux/export.h>
+-#include <linux/bvec.h>
+-#include <linux/fault-inject-usercopy.h>
+-#include <linux/uio.h>
+-#include <linux/pagemap.h>
+-#include <linux/highmem.h>
+-#include <linux/slab.h>
+-#include <linux/vmalloc.h>
+-#include <linux/splice.h>
+-#include <linux/compat.h>
+-#include <linux/scatterlist.h>
+-#include <linux/instrumented.h>
+-#include <linux/iov_iter.h>
+-
+-static __always_inline
+-size_t copy_to_user_iter(void __user *iter_to, size_t progress,
+-			 size_t len, void *from, void *priv2)
+-{
+-	if (should_fail_usercopy())
+-		return len;
+-	if (access_ok(iter_to, len)) {
+-		from += progress;
+-		instrument_copy_to_user(iter_to, from, len);
+-		len = raw_copy_to_user(iter_to, from, len);
+-	}
+-	return len;
+-}
+-
+-static __always_inline
+-size_t copy_to_user_iter_nofault(void __user *iter_to, size_t progress,
+-				 size_t len, void *from, void *priv2)
+-{
+-	ssize_t res;
+-
+-	if (should_fail_usercopy())
+-		return len;
+-
+-	from += progress;
+-	res = copy_to_user_nofault(iter_to, from, len);
+-	return res < 0 ? len : res;
+-}
+-
+-static __always_inline
+-size_t copy_from_user_iter(void __user *iter_from, size_t progress,
+-			   size_t len, void *to, void *priv2)
+-{
+-	size_t res = len;
+-
+-	if (should_fail_usercopy())
+-		return len;
+-	if (can_do_masked_user_access()) {
+-		iter_from = mask_user_address(iter_from);
+-	} else {
+-		if (!access_ok(iter_from, len))
+-			return res;
+-
+-		/*
+-		 * Ensure that bad access_ok() speculation will not
+-		 * lead to nasty side effects *after* the copy is
+-		 * finished:
+-		 */
+-		barrier_nospec();
+-	}
+-	to += progress;
+-	instrument_copy_from_user_before(to, iter_from, len);
+-	res = raw_copy_from_user(to, iter_from, len);
+-	instrument_copy_from_user_after(to, iter_from, len, res);
+-
+-	return res;
+-}
+-
+-static __always_inline
+-size_t memcpy_to_iter(void *iter_to, size_t progress,
+-		      size_t len, void *from, void *priv2)
+-{
+-	memcpy(iter_to, from + progress, len);
+-	return 0;
+-}
+-
+-static __always_inline
+-size_t memcpy_from_iter(void *iter_from, size_t progress,
+-			size_t len, void *to, void *priv2)
+-{
+-	memcpy(to + progress, iter_from, len);
+-	return 0;
+-}
+-
+-/*
+- * fault_in_iov_iter_readable - fault in iov iterator for reading
+- * @i: iterator
+- * @size: maximum length
+- *
+- * Fault in one or more iovecs of the given iov_iter, to a maximum length of
+- * @size.  For each iovec, fault in each page that constitutes the iovec.
+- *
+- * Returns the number of bytes not faulted in (like copy_to_user() and
+- * copy_from_user()).
+- *
+- * Always returns 0 for non-userspace iterators.
+- */
+-size_t fault_in_iov_iter_readable(const struct iov_iter *i, size_t size)
+-{
+-	if (iter_is_ubuf(i)) {
+-		size_t n = min(size, iov_iter_count(i));
+-		n -= fault_in_readable(i->ubuf + i->iov_offset, n);
+-		return size - n;
+-	} else if (iter_is_iovec(i)) {
+-		size_t count = min(size, iov_iter_count(i));
+-		const struct iovec *p;
+-		size_t skip;
+-
+-		size -= count;
+-		for (p = iter_iov(i), skip = i->iov_offset; count; p++, skip = 0) {
+-			size_t len = min(count, p->iov_len - skip);
+-			size_t ret;
+-
+-			if (unlikely(!len))
+-				continue;
+-			ret = fault_in_readable(p->iov_base + skip, len);
+-			count -= len - ret;
+-			if (ret)
+-				break;
+-		}
+-		return count + size;
+-	}
+-	return 0;
+-}
+-EXPORT_SYMBOL(fault_in_iov_iter_readable);
+-
+-/*
+- * fault_in_iov_iter_writeable - fault in iov iterator for writing
+- * @i: iterator
+- * @size: maximum length
+- *
+- * Faults in the iterator using get_user_pages(), i.e., without triggering
+- * hardware page faults.  This is primarily useful when we already know that
+- * some or all of the pages in @i aren't in memory.
+- *
+- * Returns the number of bytes not faulted in, like copy_to_user() and
+- * copy_from_user().
+- *
+- * Always returns 0 for non-user-space iterators.
+- */
+-size_t fault_in_iov_iter_writeable(const struct iov_iter *i, size_t size)
+-{
+-	if (iter_is_ubuf(i)) {
+-		size_t n = min(size, iov_iter_count(i));
+-		n -= fault_in_safe_writeable(i->ubuf + i->iov_offset, n);
+-		return size - n;
+-	} else if (iter_is_iovec(i)) {
+-		size_t count = min(size, iov_iter_count(i));
+-		const struct iovec *p;
+-		size_t skip;
+-
+-		size -= count;
+-		for (p = iter_iov(i), skip = i->iov_offset; count; p++, skip = 0) {
+-			size_t len = min(count, p->iov_len - skip);
+-			size_t ret;
+-
+-			if (unlikely(!len))
+-				continue;
+-			ret = fault_in_safe_writeable(p->iov_base + skip, len);
+-			count -= len - ret;
+-			if (ret)
+-				break;
+-		}
+-		return count + size;
+-	}
+-	return 0;
+-}
+-EXPORT_SYMBOL(fault_in_iov_iter_writeable);
+-
+-void iov_iter_init(struct iov_iter *i, unsigned int direction,
+-			const struct iovec *iov, unsigned long nr_segs,
+-			size_t count)
+-{
+-	WARN_ON(direction & ~(READ | WRITE));
+-	*i = (struct iov_iter) {
+-		.iter_type = ITER_IOVEC,
+-		.nofault = false,
+-		.data_source = direction,
+-		.__iov = iov,
+-		.nr_segs = nr_segs,
+-		.iov_offset = 0,
+-		.count = count
+-	};
+-}
+-EXPORT_SYMBOL(iov_iter_init);
+-
+-size_t _copy_to_iter(const void *addr, size_t bytes, struct iov_iter *i)
+-{
+-	if (WARN_ON_ONCE(i->data_source))
+-		return 0;
+-	if (user_backed_iter(i))
+-		might_fault();
+-	return iterate_and_advance(i, bytes, (void *)addr,
+-				   copy_to_user_iter, memcpy_to_iter);
+-}
+-EXPORT_SYMBOL(_copy_to_iter);
+-
+-#ifdef CONFIG_ARCH_HAS_COPY_MC
+-static __always_inline
+-size_t copy_to_user_iter_mc(void __user *iter_to, size_t progress,
+-			    size_t len, void *from, void *priv2)
+-{
+-	if (access_ok(iter_to, len)) {
+-		from += progress;
+-		instrument_copy_to_user(iter_to, from, len);
+-		len = copy_mc_to_user(iter_to, from, len);
+-	}
+-	return len;
+-}
+-
+-static __always_inline
+-size_t memcpy_to_iter_mc(void *iter_to, size_t progress,
+-			 size_t len, void *from, void *priv2)
+-{
+-	return copy_mc_to_kernel(iter_to, from + progress, len);
+-}
+-
+-/**
+- * _copy_mc_to_iter - copy to iter with source memory error exception handling
+- * @addr: source kernel address
+- * @bytes: total transfer length
+- * @i: destination iterator
+- *
+- * The pmem driver deploys this for the dax operation
+- * (dax_copy_to_iter()) for dax reads (bypass page-cache and the
+- * block-layer). Upon #MC read(2) aborts and returns EIO or the bytes
+- * successfully copied.
+- *
+- * The main differences between this and typical _copy_to_iter().
+- *
+- * * Typical tail/residue handling after a fault retries the copy
+- *   byte-by-byte until the fault happens again. Re-triggering machine
+- *   checks is potentially fatal so the implementation uses source
+- *   alignment and poison alignment assumptions to avoid re-triggering
+- *   hardware exceptions.
+- *
+- * * ITER_KVEC and ITER_BVEC can return short copies.  Compare to
+- *   copy_to_iter() where only ITER_IOVEC attempts might return a short copy.
+- *
+- * Return: number of bytes copied (may be %0)
+- */
+-size_t _copy_mc_to_iter(const void *addr, size_t bytes, struct iov_iter *i)
+-{
+-	if (WARN_ON_ONCE(i->data_source))
+-		return 0;
+-	if (user_backed_iter(i))
+-		might_fault();
+-	return iterate_and_advance(i, bytes, (void *)addr,
+-				   copy_to_user_iter_mc, memcpy_to_iter_mc);
+-}
+-EXPORT_SYMBOL_GPL(_copy_mc_to_iter);
+-#endif /* CONFIG_ARCH_HAS_COPY_MC */
+-
+-static __always_inline
+-size_t __copy_from_iter(void *addr, size_t bytes, struct iov_iter *i)
+-{
+-	return iterate_and_advance(i, bytes, addr,
+-				   copy_from_user_iter, memcpy_from_iter);
+-}
+-
+-size_t _copy_from_iter(void *addr, size_t bytes, struct iov_iter *i)
+-{
+-	if (WARN_ON_ONCE(!i->data_source))
+-		return 0;
+-
+-	if (user_backed_iter(i))
+-		might_fault();
+-	return __copy_from_iter(addr, bytes, i);
+-}
+-EXPORT_SYMBOL(_copy_from_iter);
+-
+-static __always_inline
+-size_t copy_from_user_iter_nocache(void __user *iter_from, size_t progress,
+-				   size_t len, void *to, void *priv2)
+-{
+-	return copy_from_user_inatomic_nontemporal(to + progress, iter_from, len);
+-}
+-
+-size_t _copy_from_iter_nocache(void *addr, size_t bytes, struct iov_iter *i)
+-{
+-	if (WARN_ON_ONCE(!i->data_source))
+-		return 0;
+-
+-	return iterate_and_advance(i, bytes, addr,
+-				   copy_from_user_iter_nocache,
+-				   memcpy_from_iter);
+-}
+-EXPORT_SYMBOL(_copy_from_iter_nocache);
+-
+-#ifdef CONFIG_ARCH_HAS_UACCESS_FLUSHCACHE
+-static __always_inline
+-size_t copy_from_user_iter_flushcache(void __user *iter_from, size_t progress,
+-				      size_t len, void *to, void *priv2)
+-{
+-	return copy_from_user_flushcache(to + progress, iter_from, len);
+-}
+-
+-static __always_inline
+-size_t memcpy_from_iter_flushcache(void *iter_from, size_t progress,
+-				   size_t len, void *to, void *priv2)
+-{
+-	memcpy_flushcache(to + progress, iter_from, len);
+-	return 0;
+-}
+-
+-/**
+- * _copy_from_iter_flushcache - write destination through cpu cache
+- * @addr: destination kernel address
+- * @bytes: total transfer length
+- * @i: source iterator
+- *
+- * The pmem driver arranges for filesystem-dax to use this facility via
+- * dax_copy_from_iter() for ensuring that writes to persistent memory
+- * are flushed through the CPU cache. It is differentiated from
+- * _copy_from_iter_nocache() in that guarantees all data is flushed for
+- * all iterator types. The _copy_from_iter_nocache() only attempts to
+- * bypass the cache for the ITER_IOVEC case, and on some archs may use
+- * instructions that strand dirty-data in the cache.
+- *
+- * Return: number of bytes copied (may be %0)
+- */
+-size_t _copy_from_iter_flushcache(void *addr, size_t bytes, struct iov_iter *i)
+-{
+-	if (WARN_ON_ONCE(!i->data_source))
+-		return 0;
+-
+-	return iterate_and_advance(i, bytes, addr,
+-				   copy_from_user_iter_flushcache,
+-				   memcpy_from_iter_flushcache);
+-}
+-EXPORT_SYMBOL_GPL(_copy_from_iter_flushcache);
+-#endif
+-
+-static inline bool page_copy_sane(struct page *page, size_t offset, size_t n)
+-{
+-	struct page *head;
+-	size_t v = n + offset;
+-
+-	/*
+-	 * The general case needs to access the page order in order
+-	 * to compute the page size.
+-	 * However, we mostly deal with order-0 pages and thus can
+-	 * avoid a possible cache line miss for requests that fit all
+-	 * page orders.
+-	 */
+-	if (n <= v && v <= PAGE_SIZE)
+-		return true;
+-
+-	head = compound_head(page);
+-	v += (page - head) << PAGE_SHIFT;
+-
+-	if (WARN_ON(n > v || v > page_size(head)))
+-		return false;
+-	return true;
+-}
+-
+-size_t copy_page_to_iter(struct page *page, size_t offset, size_t bytes,
+-			 struct iov_iter *i)
+-{
+-	size_t res = 0;
+-	if (!page_copy_sane(page, offset, bytes))
+-		return 0;
+-	if (WARN_ON_ONCE(i->data_source))
+-		return 0;
+-	page += offset / PAGE_SIZE; // first subpage
+-	offset %= PAGE_SIZE;
+-	while (1) {
+-		void *kaddr = kmap_local_page(page);
+-		size_t n = min(bytes, (size_t)PAGE_SIZE - offset);
+-		n = _copy_to_iter(kaddr + offset, n, i);
+-		kunmap_local(kaddr);
+-		res += n;
+-		bytes -= n;
+-		if (!bytes || !n)
+-			break;
+-		offset += n;
+-		if (offset == PAGE_SIZE) {
+-			page++;
+-			offset = 0;
+-		}
+-	}
+-	return res;
+-}
+-EXPORT_SYMBOL(copy_page_to_iter);
+-
+-size_t copy_page_to_iter_nofault(struct page *page, unsigned offset, size_t bytes,
+-				 struct iov_iter *i)
+-{
+-	size_t res = 0;
+-
+-	if (!page_copy_sane(page, offset, bytes))
+-		return 0;
+-	if (WARN_ON_ONCE(i->data_source))
+-		return 0;
+-	page += offset / PAGE_SIZE; // first subpage
+-	offset %= PAGE_SIZE;
+-	while (1) {
+-		void *kaddr = kmap_local_page(page);
+-		size_t n = min(bytes, (size_t)PAGE_SIZE - offset);
+-
+-		n = iterate_and_advance(i, n, kaddr + offset,
+-					copy_to_user_iter_nofault,
+-					memcpy_to_iter);
+-		kunmap_local(kaddr);
+-		res += n;
+-		bytes -= n;
+-		if (!bytes || !n)
+-			break;
+-		offset += n;
+-		if (offset == PAGE_SIZE) {
+-			page++;
+-			offset = 0;
+-		}
+-	}
+-	return res;
+-}
+-EXPORT_SYMBOL(copy_page_to_iter_nofault);
+-
+-size_t copy_page_from_iter(struct page *page, size_t offset, size_t bytes,
+-			 struct iov_iter *i)
+-{
+-	size_t res = 0;
+-	if (!page_copy_sane(page, offset, bytes))
+-		return 0;
+-	page += offset / PAGE_SIZE; // first subpage
+-	offset %= PAGE_SIZE;
+-	while (1) {
+-		void *kaddr = kmap_local_page(page);
+-		size_t n = min(bytes, (size_t)PAGE_SIZE - offset);
+-		n = _copy_from_iter(kaddr + offset, n, i);
+-		kunmap_local(kaddr);
+-		res += n;
+-		bytes -= n;
+-		if (!bytes || !n)
+-			break;
+-		offset += n;
+-		if (offset == PAGE_SIZE) {
+-			page++;
+-			offset = 0;
+-		}
+-	}
+-	return res;
+-}
+-EXPORT_SYMBOL(copy_page_from_iter);
+-
+-static __always_inline
+-size_t zero_to_user_iter(void __user *iter_to, size_t progress,
+-			 size_t len, void *priv, void *priv2)
+-{
+-	return clear_user(iter_to, len);
+-}
+-
+-static __always_inline
+-size_t zero_to_iter(void *iter_to, size_t progress,
+-		    size_t len, void *priv, void *priv2)
+-{
+-	memset(iter_to, 0, len);
+-	return 0;
+-}
+-
+-size_t iov_iter_zero(size_t bytes, struct iov_iter *i)
+-{
+-	return iterate_and_advance(i, bytes, NULL,
+-				   zero_to_user_iter, zero_to_iter);
+-}
+-EXPORT_SYMBOL(iov_iter_zero);
+-
+-size_t copy_folio_from_iter_atomic(struct folio *folio, size_t offset,
+-		size_t bytes, struct iov_iter *i)
+-{
+-	size_t n, copied = 0;
+-
+-	if (!page_copy_sane(&folio->page, offset, bytes))
+-		return 0;
+-	if (WARN_ON_ONCE(!i->data_source))
+-		return 0;
+-
+-	do {
+-		char *to = kmap_local_folio(folio, offset);
+-
+-		n = bytes - copied;
+-		if (folio_test_partial_kmap(folio) &&
+-		    n > PAGE_SIZE - offset_in_page(offset))
+-			n = PAGE_SIZE - offset_in_page(offset);
+-
+-		pagefault_disable();
+-		n = __copy_from_iter(to, n, i);
+-		pagefault_enable();
+-		kunmap_local(to);
+-		copied += n;
+-		offset += n;
+-	} while (copied != bytes && n > 0);
+-
+-	return copied;
+-}
+-EXPORT_SYMBOL(copy_folio_from_iter_atomic);
+-
+-static void iov_iter_bvec_advance(struct iov_iter *i, size_t size)
+-{
+-	const struct bio_vec *bvec, *end;
+-
+-	if (!i->count)
+-		return;
+-	i->count -= size;
+-
+-	size += i->iov_offset;
+-
+-	for (bvec = i->bvec, end = bvec + i->nr_segs; bvec < end; bvec++) {
+-		if (likely(size < bvec->bv_len))
+-			break;
+-		size -= bvec->bv_len;
+-	}
+-	i->iov_offset = size;
+-	i->nr_segs -= bvec - i->bvec;
+-	i->bvec = bvec;
+-}
+-
+-static void iov_iter_iovec_advance(struct iov_iter *i, size_t size)
+-{
+-	const struct iovec *iov, *end;
+-
+-	if (!i->count)
+-		return;
+-	i->count -= size;
+-
+-	size += i->iov_offset; // from beginning of current segment
+-	for (iov = iter_iov(i), end = iov + i->nr_segs; iov < end; iov++) {
+-		if (likely(size < iov->iov_len))
+-			break;
+-		size -= iov->iov_len;
+-	}
+-	i->iov_offset = size;
+-	i->nr_segs -= iov - iter_iov(i);
+-	i->__iov = iov;
+-}
+-
+-static void iov_iter_folioq_advance(struct iov_iter *i, size_t size)
+-{
+-	const struct folio_queue *folioq = i->folioq;
+-	unsigned int slot = i->folioq_slot;
+-
+-	if (!i->count)
+-		return;
+-	i->count -= size;
+-
+-	if (slot >= folioq_nr_slots(folioq)) {
+-		folioq = folioq->next;
+-		slot = 0;
+-	}
+-
+-	size += i->iov_offset; /* From beginning of current segment. */
+-	do {
+-		size_t fsize = folioq_folio_size(folioq, slot);
+-
+-		if (likely(size < fsize))
+-			break;
+-		size -= fsize;
+-		slot++;
+-		if (slot >= folioq_nr_slots(folioq) && folioq->next) {
+-			folioq = folioq->next;
+-			slot = 0;
+-		}
+-	} while (size);
+-
+-	i->iov_offset = size;
+-	i->folioq_slot = slot;
+-	i->folioq = folioq;
+-}
+-
+-void iov_iter_advance(struct iov_iter *i, size_t size)
+-{
+-	if (unlikely(i->count < size))
+-		size = i->count;
+-	if (likely(iter_is_ubuf(i)) || unlikely(iov_iter_is_xarray(i))) {
+-		i->iov_offset += size;
+-		i->count -= size;
+-	} else if (likely(iter_is_iovec(i) || iov_iter_is_kvec(i))) {
+-		/* iovec and kvec have identical layouts */
+-		iov_iter_iovec_advance(i, size);
+-	} else if (iov_iter_is_bvec(i)) {
+-		iov_iter_bvec_advance(i, size);
+-	} else if (iov_iter_is_folioq(i)) {
+-		iov_iter_folioq_advance(i, size);
+-	} else if (iov_iter_is_discard(i)) {
+-		i->count -= size;
+-	}
+-}
+-EXPORT_SYMBOL(iov_iter_advance);
+-
+-static void iov_iter_folioq_revert(struct iov_iter *i, size_t unroll)
+-{
+-	const struct folio_queue *folioq = i->folioq;
+-	unsigned int slot = i->folioq_slot;
+-
+-	for (;;) {
+-		size_t fsize;
+-
+-		if (slot == 0) {
+-			folioq = folioq->prev;
+-			slot = folioq_nr_slots(folioq);
+-		}
+-		slot--;
+-
+-		fsize = folioq_folio_size(folioq, slot);
+-		if (unroll <= fsize) {
+-			i->iov_offset = fsize - unroll;
+-			break;
+-		}
+-		unroll -= fsize;
+-	}
+-
+-	i->folioq_slot = slot;
+-	i->folioq = folioq;
+-}
+-
+-void iov_iter_revert(struct iov_iter *i, size_t unroll)
+-{
+-	if (!unroll)
+-		return;
+-	if (WARN_ON(unroll > MAX_RW_COUNT))
+-		return;
+-	i->count += unroll;
+-	if (unlikely(iov_iter_is_discard(i)))
+-		return;
+-	if (unroll <= i->iov_offset) {
+-		i->iov_offset -= unroll;
+-		return;
+-	}
+-	unroll -= i->iov_offset;
+-	if (iov_iter_is_xarray(i) || iter_is_ubuf(i)) {
+-		BUG(); /* We should never go beyond the start of the specified
+-			* range since we might then be straying into pages that
+-			* aren't pinned.
+-			*/
+-	} else if (iov_iter_is_bvec(i)) {
+-		const struct bio_vec *bvec = i->bvec;
+-		while (1) {
+-			size_t n = (--bvec)->bv_len;
+-			i->nr_segs++;
+-			if (unroll <= n) {
+-				i->bvec = bvec;
+-				i->iov_offset = n - unroll;
+-				return;
+-			}
+-			unroll -= n;
+-		}
+-	} else if (iov_iter_is_folioq(i)) {
+-		i->iov_offset = 0;
+-		iov_iter_folioq_revert(i, unroll);
+-	} else { /* same logics for iovec and kvec */
+-		const struct iovec *iov = iter_iov(i);
+-		while (1) {
+-			size_t n = (--iov)->iov_len;
+-			i->nr_segs++;
+-			if (unroll <= n) {
+-				i->__iov = iov;
+-				i->iov_offset = n - unroll;
+-				return;
+-			}
+-			unroll -= n;
+-		}
+-	}
+-}
+-EXPORT_SYMBOL(iov_iter_revert);
+-
+-/*
+- * Return the count of just the current iov_iter segment.
+- */
+-size_t iov_iter_single_seg_count(const struct iov_iter *i)
+-{
+-	if (i->nr_segs > 1) {
+-		if (likely(iter_is_iovec(i) || iov_iter_is_kvec(i)))
+-			return min(i->count, iter_iov(i)->iov_len - i->iov_offset);
+-		if (iov_iter_is_bvec(i))
+-			return min(i->count, i->bvec->bv_len - i->iov_offset);
+-	}
+-	if (unlikely(iov_iter_is_folioq(i)))
+-		return !i->count ? 0 :
+-			umin(folioq_folio_size(i->folioq, i->folioq_slot), i->count);
+-	return i->count;
+-}
+-EXPORT_SYMBOL(iov_iter_single_seg_count);
+-
+-void iov_iter_kvec(struct iov_iter *i, unsigned int direction,
+-			const struct kvec *kvec, unsigned long nr_segs,
+-			size_t count)
+-{
+-	WARN_ON(direction & ~(READ | WRITE));
+-	*i = (struct iov_iter){
+-		.iter_type = ITER_KVEC,
+-		.data_source = direction,
+-		.kvec = kvec,
+-		.nr_segs = nr_segs,
+-		.iov_offset = 0,
+-		.count = count
+-	};
+-}
+-EXPORT_SYMBOL(iov_iter_kvec);
+-
+-void iov_iter_bvec(struct iov_iter *i, unsigned int direction,
+-			const struct bio_vec *bvec, unsigned long nr_segs,
+-			size_t count)
+-{
+-	WARN_ON(direction & ~(READ | WRITE));
+-	*i = (struct iov_iter){
+-		.iter_type = ITER_BVEC,
+-		.data_source = direction,
+-		.bvec = bvec,
+-		.nr_segs = nr_segs,
+-		.iov_offset = 0,
+-		.count = count
+-	};
+-}
+-EXPORT_SYMBOL(iov_iter_bvec);
+-
+-/**
+- * iov_iter_folio_queue - Initialise an I/O iterator to use the folios in a folio queue
+- * @i: The iterator to initialise.
+- * @direction: The direction of the transfer.
+- * @folioq: The starting point in the folio queue.
+- * @first_slot: The first slot in the folio queue to use
+- * @offset: The offset into the folio in the first slot to start at
+- * @count: The size of the I/O buffer in bytes.
+- *
+- * Set up an I/O iterator to either draw data out of the pages attached to an
+- * inode or to inject data into those pages.  The pages *must* be prevented
+- * from evaporation, either by taking a ref on them or locking them by the
+- * caller.
+- */
+-void iov_iter_folio_queue(struct iov_iter *i, unsigned int direction,
+-			  const struct folio_queue *folioq, unsigned int first_slot,
+-			  unsigned int offset, size_t count)
+-{
+-	BUG_ON(direction & ~1);
+-	*i = (struct iov_iter) {
+-		.iter_type = ITER_FOLIOQ,
+-		.data_source = direction,
+-		.folioq = folioq,
+-		.folioq_slot = first_slot,
+-		.count = count,
+-		.iov_offset = offset,
+-	};
+-}
+-EXPORT_SYMBOL(iov_iter_folio_queue);
+-
+-/**
+- * iov_iter_xarray - Initialise an I/O iterator to use the pages in an xarray
+- * @i: The iterator to initialise.
+- * @direction: The direction of the transfer.
+- * @xarray: The xarray to access.
+- * @start: The start file position.
+- * @count: The size of the I/O buffer in bytes.
+- *
+- * Set up an I/O iterator to either draw data out of the pages attached to an
+- * inode or to inject data into those pages.  The pages *must* be prevented
+- * from evaporation, either by taking a ref on them or locking them by the
+- * caller.
+- */
+-void iov_iter_xarray(struct iov_iter *i, unsigned int direction,
+-		     struct xarray *xarray, loff_t start, size_t count)
+-{
+-	BUG_ON(direction & ~1);
+-	*i = (struct iov_iter) {
+-		.iter_type = ITER_XARRAY,
+-		.data_source = direction,
+-		.xarray = xarray,
+-		.xarray_start = start,
+-		.count = count,
+-		.iov_offset = 0
+-	};
+-}
+-EXPORT_SYMBOL(iov_iter_xarray);
+-
+-/**
+- * iov_iter_discard - Initialise an I/O iterator that discards data
+- * @i: The iterator to initialise.
+- * @direction: The direction of the transfer.
+- * @count: The size of the I/O buffer in bytes.
+- *
+- * Set up an I/O iterator that just discards everything that's written to it.
+- * It's only available as a READ iterator.
+- */
+-void iov_iter_discard(struct iov_iter *i, unsigned int direction, size_t count)
+-{
+-	BUG_ON(direction != READ);
+-	*i = (struct iov_iter){
+-		.iter_type = ITER_DISCARD,
+-		.data_source = false,
+-		.count = count,
+-		.iov_offset = 0
+-	};
+-}
+-EXPORT_SYMBOL(iov_iter_discard);
+-
+-static unsigned long iov_iter_alignment_iovec(const struct iov_iter *i)
+-{
+-	const struct iovec *iov = iter_iov(i);
+-	unsigned long res = 0;
+-	size_t size = i->count;
+-	size_t skip = i->iov_offset;
+-
+-	do {
+-		size_t len = iov->iov_len - skip;
+-		if (len) {
+-			res |= (unsigned long)iov->iov_base + skip;
+-			if (len > size)
+-				len = size;
+-			res |= len;
+-			size -= len;
+-		}
+-		iov++;
+-		skip = 0;
+-	} while (size);
+-	return res;
+-}
+-
+-static unsigned long iov_iter_alignment_bvec(const struct iov_iter *i)
+-{
+-	const struct bio_vec *bvec = i->bvec;
+-	unsigned res = 0;
+-	size_t size = i->count;
+-	unsigned skip = i->iov_offset;
+-
+-	do {
+-		size_t len = bvec->bv_len - skip;
+-		res |= (unsigned long)bvec->bv_offset + skip;
+-		if (len > size)
+-			len = size;
+-		res |= len;
+-		bvec++;
+-		size -= len;
+-		skip = 0;
+-	} while (size);
+-
+-	return res;
+-}
+-
+-unsigned long iov_iter_alignment(const struct iov_iter *i)
+-{
+-	if (likely(iter_is_ubuf(i))) {
+-		size_t size = i->count;
+-		if (size)
+-			return ((unsigned long)i->ubuf + i->iov_offset) | size;
+-		return 0;
+-	}
+-
+-	/* An empty iterator may have no segment array at all. */
+-	if (!i->count)
+-		return 0;
+-
+-	/* iovec and kvec have identical layouts */
+-	if (likely(iter_is_iovec(i) || iov_iter_is_kvec(i)))
+-		return iov_iter_alignment_iovec(i);
+-
+-	if (iov_iter_is_bvec(i))
+-		return iov_iter_alignment_bvec(i);
+-
+-	/* With both xarray and folioq types, we're dealing with whole folios. */
+-	if (iov_iter_is_folioq(i))
+-		return i->iov_offset | i->count;
+-	if (iov_iter_is_xarray(i))
+-		return (i->xarray_start + i->iov_offset) | i->count;
+-
+-	return 0;
+-}
+-EXPORT_SYMBOL(iov_iter_alignment);
+-
+-unsigned long iov_iter_gap_alignment(const struct iov_iter *i)
+-{
+-	unsigned long res = 0;
+-	unsigned long v = 0;
+-	size_t size = i->count;
+-	unsigned k;
+-
+-	if (iter_is_ubuf(i))
+-		return 0;
+-
+-	if (WARN_ON(!iter_is_iovec(i)))
+-		return ~0U;
+-
+-	for (k = 0; k < i->nr_segs; k++) {
+-		const struct iovec *iov = iter_iov(i) + k;
+-		if (iov->iov_len) {
+-			unsigned long base = (unsigned long)iov->iov_base;
+-			if (v) // if not the first one
+-				res |= base | v; // this start | previous end
+-			v = base + iov->iov_len;
+-			if (size <= iov->iov_len)
+-				break;
+-			size -= iov->iov_len;
+-		}
+-	}
+-	return res;
+-}
+-EXPORT_SYMBOL(iov_iter_gap_alignment);
+-
+-static int want_pages_array(struct page ***res, size_t size,
+-			    size_t start, unsigned int maxpages)
+-{
+-	unsigned int count = DIV_ROUND_UP(size + start, PAGE_SIZE);
+-
+-	if (count > maxpages)
+-		count = maxpages;
+-	WARN_ON(!count);	// caller should've prevented that
+-	if (!*res) {
+-		*res = kvmalloc_objs(struct page *, count);
+-		if (!*res)
+-			return 0;
+-	}
+-	return count;
+-}
+-
+-static ssize_t iter_folioq_get_pages(struct iov_iter *iter,
+-				     struct page ***ppages, size_t maxsize,
+-				     unsigned maxpages, size_t *_start_offset)
+-{
+-	const struct folio_queue *folioq = iter->folioq;
+-	struct page **pages;
+-	unsigned int slot = iter->folioq_slot;
+-	size_t extracted = 0, count = iter->count, iov_offset = iter->iov_offset;
+-
+-	if (slot >= folioq_nr_slots(folioq)) {
+-		folioq = folioq->next;
+-		slot = 0;
+-		if (WARN_ON(iov_offset != 0))
+-			return -EIO;
+-	}
+-
+-	maxpages = want_pages_array(ppages, maxsize, iov_offset & ~PAGE_MASK, maxpages);
+-	if (!maxpages)
+-		return -ENOMEM;
+-	*_start_offset = iov_offset & ~PAGE_MASK;
+-	pages = *ppages;
+-
+-	for (;;) {
+-		struct folio *folio = folioq_folio(folioq, slot);
+-		size_t offset = iov_offset, fsize = folioq_folio_size(folioq, slot);
+-		size_t part = PAGE_SIZE - offset % PAGE_SIZE;
+-
+-		if (offset < fsize) {
+-			part = umin(part, umin(maxsize - extracted, fsize - offset));
+-			count -= part;
+-			iov_offset += part;
+-			extracted += part;
+-
+-			*pages = folio_page(folio, offset / PAGE_SIZE);
+-			get_page(*pages);
+-			pages++;
+-			maxpages--;
+-		}
+-
+-		if (maxpages == 0 || extracted >= maxsize)
+-			break;
+-
+-		if (iov_offset >= fsize) {
+-			iov_offset = 0;
+-			slot++;
+-			if (slot == folioq_nr_slots(folioq) && folioq->next) {
+-				folioq = folioq->next;
+-				slot = 0;
+-			}
+-		}
+-	}
+-
+-	iter->count = count;
+-	iter->iov_offset = iov_offset;
+-	iter->folioq = folioq;
+-	iter->folioq_slot = slot;
+-	return extracted;
+-}
+-
+-static ssize_t iter_xarray_populate_pages(struct page **pages, struct xarray *xa,
+-					  pgoff_t index, unsigned int nr_pages)
+-{
+-	XA_STATE(xas, xa, index);
+-	struct folio *folio;
+-	unsigned int ret = 0;
+-
+-	rcu_read_lock();
+-	for (folio = xas_load(&xas); folio; folio = xas_next(&xas)) {
+-		if (xas_retry(&xas, folio))
+-			continue;
+-
+-		/* Has the folio moved or been split? */
+-		if (unlikely(folio != xas_reload(&xas))) {
+-			xas_reset(&xas);
+-			continue;
+-		}
+-
+-		pages[ret] = folio_file_page(folio, xas.xa_index);
+-		folio_get(folio);
+-		if (++ret == nr_pages)
+-			break;
+-	}
+-	rcu_read_unlock();
+-	return ret;
+-}
+-
+-static ssize_t iter_xarray_get_pages(struct iov_iter *i,
+-				     struct page ***pages, size_t maxsize,
+-				     unsigned maxpages, size_t *_start_offset)
+-{
+-	unsigned nr, offset, count;
+-	pgoff_t index;
+-	loff_t pos;
+-
+-	pos = i->xarray_start + i->iov_offset;
+-	index = pos >> PAGE_SHIFT;
+-	offset = pos & ~PAGE_MASK;
+-	*_start_offset = offset;
+-
+-	count = want_pages_array(pages, maxsize, offset, maxpages);
+-	if (!count)
+-		return -ENOMEM;
+-	nr = iter_xarray_populate_pages(*pages, i->xarray, index, count);
+-	if (nr == 0)
+-		return 0;
+-
+-	maxsize = min_t(size_t, nr * PAGE_SIZE - offset, maxsize);
+-	i->iov_offset += maxsize;
+-	i->count -= maxsize;
+-	return maxsize;
+-}
+-
+-/* must be done on non-empty ITER_UBUF or ITER_IOVEC one */
+-static unsigned long first_iovec_segment(const struct iov_iter *i, size_t *size)
+-{
+-	size_t skip;
+-	long k;
+-
+-	if (iter_is_ubuf(i))
+-		return (unsigned long)i->ubuf + i->iov_offset;
+-
+-	for (k = 0, skip = i->iov_offset; k < i->nr_segs; k++, skip = 0) {
+-		const struct iovec *iov = iter_iov(i) + k;
+-		size_t len = iov->iov_len - skip;
+-
+-		if (unlikely(!len))
+-			continue;
+-		if (*size > len)
+-			*size = len;
+-		return (unsigned long)iov->iov_base + skip;
+-	}
+-	BUG(); // if it had been empty, we wouldn't get called
+-}
+-
+-/* must be done on non-empty ITER_BVEC one */
+-static struct page *first_bvec_segment(const struct iov_iter *i,
+-				       size_t *size, size_t *start)
+-{
+-	struct page *page;
+-	size_t skip = i->iov_offset, len;
+-
+-	len = i->bvec->bv_len - skip;
+-	if (*size > len)
+-		*size = len;
+-	skip += i->bvec->bv_offset;
+-	page = i->bvec->bv_page + skip / PAGE_SIZE;
+-	*start = skip % PAGE_SIZE;
+-	return page;
+-}
+-
+-static ssize_t __iov_iter_get_pages_alloc(struct iov_iter *i,
+-		   struct page ***pages, size_t maxsize,
+-		   unsigned int maxpages, size_t *start)
+-{
+-	unsigned int n, gup_flags = 0;
+-
+-	if (maxsize > i->count)
+-		maxsize = i->count;
+-	if (!maxsize)
+-		return 0;
+-	if (maxsize > MAX_RW_COUNT)
+-		maxsize = MAX_RW_COUNT;
+-
+-	if (likely(user_backed_iter(i))) {
+-		unsigned long addr;
+-		int res;
+-
+-		if (iov_iter_rw(i) != WRITE)
+-			gup_flags |= FOLL_WRITE;
+-		if (i->nofault)
+-			gup_flags |= FOLL_NOFAULT;
+-
+-		addr = first_iovec_segment(i, &maxsize);
+-		*start = addr % PAGE_SIZE;
+-		addr &= PAGE_MASK;
+-		n = want_pages_array(pages, maxsize, *start, maxpages);
+-		if (!n)
+-			return -ENOMEM;
+-		res = get_user_pages_fast(addr, n, gup_flags, *pages);
+-		if (unlikely(res <= 0))
+-			return res;
+-		maxsize = min_t(size_t, maxsize, res * PAGE_SIZE - *start);
+-		iov_iter_advance(i, maxsize);
+-		return maxsize;
+-	}
+-	if (iov_iter_is_bvec(i)) {
+-		struct page **p;
+-		struct page *page;
+-
+-		page = first_bvec_segment(i, &maxsize, start);
+-		n = want_pages_array(pages, maxsize, *start, maxpages);
+-		if (!n)
+-			return -ENOMEM;
+-		p = *pages;
+-		for (int k = 0; k < n; k++) {
+-			struct folio *folio = page_folio(page + k);
+-			p[k] = page + k;
+-			if (!folio_test_slab(folio))
+-				folio_get(folio);
+-		}
+-		maxsize = min_t(size_t, maxsize, n * PAGE_SIZE - *start);
+-		i->count -= maxsize;
+-		i->iov_offset += maxsize;
+-		if (i->iov_offset == i->bvec->bv_len) {
+-			i->iov_offset = 0;
+-			i->bvec++;
+-			i->nr_segs--;
+-		}
+-		return maxsize;
+-	}
+-	if (iov_iter_is_folioq(i))
+-		return iter_folioq_get_pages(i, pages, maxsize, maxpages, start);
+-	if (iov_iter_is_xarray(i))
+-		return iter_xarray_get_pages(i, pages, maxsize, maxpages, start);
+-	return -EFAULT;
+-}
+-
+-ssize_t iov_iter_get_pages2(struct iov_iter *i, struct page **pages,
+-		size_t maxsize, unsigned maxpages, size_t *start)
+-{
+-	if (!maxpages)
+-		return 0;
+-	BUG_ON(!pages);
+-
+-	return __iov_iter_get_pages_alloc(i, &pages, maxsize, maxpages, start);
+-}
+-EXPORT_SYMBOL(iov_iter_get_pages2);
+-
+-ssize_t iov_iter_get_pages_alloc2(struct iov_iter *i,
+-		struct page ***pages, size_t maxsize, size_t *start)
+-{
+-	ssize_t len;
+-
+-	*pages = NULL;
+-
+-	len = __iov_iter_get_pages_alloc(i, pages, maxsize, ~0U, start);
+-	if (len <= 0) {
+-		kvfree(*pages);
+-		*pages = NULL;
+-	}
+-	return len;
+-}
+-EXPORT_SYMBOL(iov_iter_get_pages_alloc2);
+-
+-static int iov_npages(const struct iov_iter *i, int maxpages)
+-{
+-	size_t skip = i->iov_offset, size = i->count;
+-	const struct iovec *p;
+-	int npages = 0;
+-
+-	for (p = iter_iov(i); size; skip = 0, p++) {
+-		unsigned offs = offset_in_page(p->iov_base + skip);
+-		size_t len = min(p->iov_len - skip, size);
+-
+-		if (len) {
+-			size -= len;
+-			npages += DIV_ROUND_UP(offs + len, PAGE_SIZE);
+-			if (unlikely(npages > maxpages))
+-				return maxpages;
+-		}
+-	}
+-	return npages;
+-}
+-
+-static int bvec_npages(const struct iov_iter *i, int maxpages)
+-{
+-	size_t skip = i->iov_offset, size = i->count;
+-	const struct bio_vec *p;
+-	int npages = 0;
+-
+-	for (p = i->bvec; size; skip = 0, p++) {
+-		unsigned offs = (p->bv_offset + skip) % PAGE_SIZE;
+-		size_t len = min(p->bv_len - skip, size);
+-
+-		size -= len;
+-		npages += DIV_ROUND_UP(offs + len, PAGE_SIZE);
+-		if (unlikely(npages > maxpages))
+-			return maxpages;
+-	}
+-	return npages;
+-}
+-
+-int iov_iter_npages(const struct iov_iter *i, int maxpages)
+-{
+-	if (unlikely(!i->count))
+-		return 0;
+-	if (likely(iter_is_ubuf(i))) {
+-		unsigned offs = offset_in_page(i->ubuf + i->iov_offset);
+-		int npages = DIV_ROUND_UP(offs + i->count, PAGE_SIZE);
+-		return min(npages, maxpages);
+-	}
+-	/* iovec and kvec have identical layouts */
+-	if (likely(iter_is_iovec(i) || iov_iter_is_kvec(i)))
+-		return iov_npages(i, maxpages);
+-	if (iov_iter_is_bvec(i))
+-		return bvec_npages(i, maxpages);
+-	if (iov_iter_is_folioq(i)) {
+-		unsigned offset = i->iov_offset % PAGE_SIZE;
+-		int npages = DIV_ROUND_UP(offset + i->count, PAGE_SIZE);
+-		return min(npages, maxpages);
+-	}
+-	if (iov_iter_is_xarray(i)) {
+-		unsigned offset = (i->xarray_start + i->iov_offset) % PAGE_SIZE;
+-		int npages = DIV_ROUND_UP(offset + i->count, PAGE_SIZE);
+-		return min(npages, maxpages);
+-	}
+-	return 0;
+-}
+-EXPORT_SYMBOL(iov_iter_npages);
+-
+-const void *dup_iter(struct iov_iter *new, struct iov_iter *old, gfp_t flags)
+-{
+-	*new = *old;
+-	if (iov_iter_is_bvec(new))
+-		return new->bvec = kmemdup_array(new->bvec,
+-				    new->nr_segs, sizeof(struct bio_vec),
+-				    flags);
+-	else if (iov_iter_is_kvec(new) || iter_is_iovec(new))
+-		/* iovec and kvec have identical layout */
+-		return new->__iov = kmemdup_array(new->__iov,
+-				   new->nr_segs, sizeof(struct iovec),
+-				   flags);
+-	return NULL;
+-}
+-EXPORT_SYMBOL(dup_iter);
+-
+-static __noclone int copy_compat_iovec_from_user(struct iovec *iov,
+-		const struct iovec __user *uvec, u32 nr_segs)
+-{
+-	const struct compat_iovec __user *uiov =
+-		(const struct compat_iovec __user *)uvec;
+-	int ret = -EFAULT;
+-	u32 i;
+-
+-	if (!user_access_begin(uiov, nr_segs * sizeof(*uiov)))
+-		return -EFAULT;
+-
+-	for (i = 0; i < nr_segs; i++) {
+-		compat_uptr_t buf;
+-		compat_ssize_t len;
+-
+-		unsafe_get_user(len, &uiov[i].iov_len, uaccess_end);
+-		unsafe_get_user(buf, &uiov[i].iov_base, uaccess_end);
+-
+-		/* check for compat_size_t not fitting in compat_ssize_t .. */
+-		if (len < 0) {
+-			ret = -EINVAL;
+-			goto uaccess_end;
+-		}
+-		iov[i].iov_base = compat_ptr(buf);
+-		iov[i].iov_len = len;
+-	}
+-
+-	ret = 0;
+-uaccess_end:
+-	user_access_end();
+-	return ret;
+-}
+-
+-static __noclone int copy_iovec_from_user(struct iovec *iov,
+-		const struct iovec __user *uiov, unsigned long nr_segs)
+-{
+-	int ret = -EFAULT;
+-
+-	if (!user_access_begin(uiov, nr_segs * sizeof(*uiov)))
+-		return -EFAULT;
+-
+-	do {
+-		void __user *buf;
+-		ssize_t len;
+-
+-		unsafe_get_user(len, &uiov->iov_len, uaccess_end);
+-		unsafe_get_user(buf, &uiov->iov_base, uaccess_end);
+-
+-		/* check for size_t not fitting in ssize_t .. */
+-		if (unlikely(len < 0)) {
+-			ret = -EINVAL;
+-			goto uaccess_end;
+-		}
+-		iov->iov_base = buf;
+-		iov->iov_len = len;
+-
+-		uiov++; iov++;
+-	} while (--nr_segs);
+-
+-	ret = 0;
+-uaccess_end:
+-	user_access_end();
+-	return ret;
+-}
+-
+-struct iovec *iovec_from_user(const struct iovec __user *uvec,
+-		unsigned long nr_segs, unsigned long fast_segs,
+-		struct iovec *fast_iov, bool compat)
+-{
+-	struct iovec *iov = fast_iov;
+-	int ret;
+-
+-	/*
+-	 * SuS says "The readv() function *may* fail if the iovcnt argument was
+-	 * less than or equal to 0, or greater than {IOV_MAX}.  Linux has
+-	 * traditionally returned zero for zero segments, so...
+-	 */
+-	if (nr_segs == 0)
+-		return iov;
+-	if (nr_segs > UIO_MAXIOV)
+-		return ERR_PTR(-EINVAL);
+-	if (nr_segs > fast_segs) {
+-		iov = kmalloc_objs(struct iovec, nr_segs);
+-		if (!iov)
+-			return ERR_PTR(-ENOMEM);
+-	}
+-
+-	if (unlikely(compat))
+-		ret = copy_compat_iovec_from_user(iov, uvec, nr_segs);
+-	else
+-		ret = copy_iovec_from_user(iov, uvec, nr_segs);
+-	if (ret) {
+-		if (iov != fast_iov)
+-			kfree(iov);
+-		return ERR_PTR(ret);
+-	}
+-
+-	return iov;
+-}
+-
+-/*
+- * Single segment iovec supplied by the user, import it as ITER_UBUF.
+- */
+-static ssize_t __import_iovec_ubuf(int type, const struct iovec __user *uvec,
+-				   struct iovec **iovp, struct iov_iter *i,
+-				   bool compat)
+-{
+-	struct iovec *iov = *iovp;
+-	ssize_t ret;
+-
+-	*iovp = NULL;
+-
+-	if (compat)
+-		ret = copy_compat_iovec_from_user(iov, uvec, 1);
+-	else
+-		ret = copy_iovec_from_user(iov, uvec, 1);
+-	if (unlikely(ret))
+-		return ret;
+-
+-	ret = import_ubuf(type, iov->iov_base, iov->iov_len, i);
+-	if (unlikely(ret))
+-		return ret;
+-	return i->count;
+-}
+-
+-ssize_t __import_iovec(int type, const struct iovec __user *uvec,
+-		 unsigned long nr_segs, unsigned int fast_segs,
+-		 struct iovec **iovp, struct iov_iter *i, bool compat)
+-{
+-	ssize_t total_len = 0;
+-	unsigned long seg;
+-	struct iovec *iov;
+-
+-	if (nr_segs == 1)
+-		return __import_iovec_ubuf(type, uvec, iovp, i, compat);
+-
+-	iov = iovec_from_user(uvec, nr_segs, fast_segs, *iovp, compat);
+-	if (IS_ERR(iov)) {
+-		*iovp = NULL;
+-		return PTR_ERR(iov);
+-	}
+-
+-	/*
+-	 * According to the Single Unix Specification we should return EINVAL if
+-	 * an element length is < 0 when cast to ssize_t or if the total length
+-	 * would overflow the ssize_t return value of the system call.
+-	 *
+-	 * Linux caps all read/write calls to MAX_RW_COUNT, and avoids the
+-	 * overflow case.
+-	 */
+-	for (seg = 0; seg < nr_segs; seg++) {
+-		ssize_t len = (ssize_t)iov[seg].iov_len;
+-
+-		if (!access_ok(iov[seg].iov_base, len)) {
+-			if (iov != *iovp)
+-				kfree(iov);
+-			*iovp = NULL;
+-			return -EFAULT;
+-		}
+-
+-		if (len > MAX_RW_COUNT - total_len) {
+-			len = MAX_RW_COUNT - total_len;
+-			iov[seg].iov_len = len;
+-		}
+-		total_len += len;
+-	}
+-
+-	iov_iter_init(i, type, iov, nr_segs, total_len);
+-	if (iov == *iovp)
+-		*iovp = NULL;
+-	else
+-		*iovp = iov;
+-	return total_len;
+-}
+-
+-/**
+- * import_iovec() - Copy an array of &struct iovec from userspace
+- *     into the kernel, check that it is valid, and initialize a new
+- *     &struct iov_iter iterator to access it.
+- *
+- * @type: One of %READ or %WRITE.
+- * @uvec: Pointer to the userspace array.
+- * @nr_segs: Number of elements in userspace array.
+- * @fast_segs: Number of elements in @iov.
+- * @iovp: (input and output parameter) Pointer to pointer to (usually small
+- *     on-stack) kernel array.
+- * @i: Pointer to iterator that will be initialized on success.
+- *
+- * If the array pointed to by *@iov is large enough to hold all @nr_segs,
+- * then this function places %NULL in *@iov on return. Otherwise, a new
+- * array will be allocated and the result placed in *@iov. This means that
+- * the caller may call kfree() on *@iov regardless of whether the small
+- * on-stack array was used or not (and regardless of whether this function
+- * returns an error or not).
+- *
+- * Return: Negative error code on error, bytes imported on success
+- */
+-ssize_t import_iovec(int type, const struct iovec __user *uvec,
+-		 unsigned long nr_segs, unsigned int fast_segs,
+-		 struct iovec **iovp, struct iov_iter *i)
+-{
+-	return __import_iovec(type, uvec, nr_segs, fast_segs, iovp, i,
+-			      in_compat_syscall());
+-}
+-EXPORT_SYMBOL(import_iovec);
+-
+-int import_ubuf(int rw, void __user *buf, size_t len, struct iov_iter *i)
+-{
+-	if (len > MAX_RW_COUNT)
+-		len = MAX_RW_COUNT;
+-	if (unlikely(!access_ok(buf, len)))
+-		return -EFAULT;
+-
+-	iov_iter_ubuf(i, rw, buf, len);
+-	return 0;
+-}
+-EXPORT_SYMBOL_GPL(import_ubuf);
+-
+-/**
+- * iov_iter_restore() - Restore a &struct iov_iter to the same state as when
+- *     iov_iter_save_state() was called.
+- *
+- * @i: &struct iov_iter to restore
+- * @state: state to restore from
+- *
+- * Used after iov_iter_save_state() to bring restore @i, if operations may
+- * have advanced it.
+- *
+- * Note: only works on ITER_IOVEC, ITER_BVEC, and ITER_KVEC
+- */
+-void iov_iter_restore(struct iov_iter *i, struct iov_iter_state *state)
+-{
+-	if (WARN_ON_ONCE(!iov_iter_is_bvec(i) && !iter_is_iovec(i) &&
+-			 !iter_is_ubuf(i)) && !iov_iter_is_kvec(i))
+-		return;
+-	i->iov_offset = state->iov_offset;
+-	i->count = state->count;
+-	if (iter_is_ubuf(i))
+-		return;
+-	/*
+-	 * For the *vec iters, nr_segs + iov is constant - if we increment
+-	 * the vec, then we also decrement the nr_segs count. Hence we don't
+-	 * need to track both of these, just one is enough and we can deduct
+-	 * the other from that. ITER_KVEC and ITER_IOVEC are the same struct
+-	 * size, so we can just increment the iov pointer as they are unionzed.
+-	 * ITER_BVEC _may_ be the same size on some archs, but on others it is
+-	 * not. Be safe and handle it separately.
+-	 */
+-	BUILD_BUG_ON(sizeof(struct iovec) != sizeof(struct kvec));
+-	if (iov_iter_is_bvec(i))
+-		i->bvec -= state->nr_segs - i->nr_segs;
+-	else
+-		i->__iov -= state->nr_segs - i->nr_segs;
+-	i->nr_segs = state->nr_segs;
+-}
+-EXPORT_SYMBOL_FOR_MODULES(iov_iter_restore, "vmw_vsock_virtio_transport_common");
+-
+-/*
+- * Extract a list of contiguous pages from an ITER_FOLIOQ iterator.  This does
+- * not get references on the pages, nor does it get a pin on them.
+- */
+-static ssize_t iov_iter_extract_folioq_pages(struct iov_iter *i,
+-					     struct page ***pages, size_t maxsize,
+-					     unsigned int maxpages,
+-					     iov_iter_extraction_t extraction_flags,
+-					     size_t *offset0)
+-{
+-	const struct folio_queue *folioq = i->folioq;
+-	struct page **p;
+-	unsigned int nr = 0;
+-	size_t extracted = 0, offset, slot = i->folioq_slot;
+-
+-	if (slot >= folioq_nr_slots(folioq)) {
+-		folioq = folioq->next;
+-		slot = 0;
+-		if (WARN_ON(i->iov_offset != 0))
+-			return -EIO;
+-	}
+-
+-	offset = i->iov_offset & ~PAGE_MASK;
+-	*offset0 = offset;
+-
+-	maxpages = want_pages_array(pages, maxsize, offset, maxpages);
+-	if (!maxpages)
+-		return -ENOMEM;
+-	p = *pages;
+-
+-	for (;;) {
+-		struct folio *folio = folioq_folio(folioq, slot);
+-		size_t offset = i->iov_offset, fsize = folioq_folio_size(folioq, slot);
+-		size_t part = PAGE_SIZE - offset % PAGE_SIZE;
+-
+-		if (offset < fsize) {
+-			part = umin(part, umin(maxsize - extracted, fsize - offset));
+-			i->count -= part;
+-			i->iov_offset += part;
+-			extracted += part;
+-
+-			p[nr++] = folio_page(folio, offset / PAGE_SIZE);
+-		}
+-
+-		if (nr >= maxpages || extracted >= maxsize)
+-			break;
+-
+-		if (i->iov_offset >= fsize) {
+-			i->iov_offset = 0;
+-			slot++;
+-			if (slot == folioq_nr_slots(folioq) && folioq->next) {
+-				folioq = folioq->next;
+-				slot = 0;
+-			}
+-		}
+-	}
+-
+-	i->folioq = folioq;
+-	i->folioq_slot = slot;
+-	return extracted;
+-}
+-
+-/*
+- * Extract a list of contiguous pages from an ITER_XARRAY iterator.  This does not
+- * get references on the pages, nor does it get a pin on them.
+- */
+-static ssize_t iov_iter_extract_xarray_pages(struct iov_iter *i,
+-					     struct page ***pages, size_t maxsize,
+-					     unsigned int maxpages,
+-					     iov_iter_extraction_t extraction_flags,
+-					     size_t *offset0)
+-{
+-	struct page **p;
+-	struct folio *folio;
+-	unsigned int nr = 0, offset;
+-	loff_t pos = i->xarray_start + i->iov_offset;
+-	bool will_alloc = !*pages;
+-	XA_STATE(xas, i->xarray, pos >> PAGE_SHIFT);
+-
+-	offset = pos & ~PAGE_MASK;
+-	*offset0 = offset;
+-
+-	maxpages = want_pages_array(pages, maxsize, offset, maxpages);
+-	if (!maxpages)
+-		return -ENOMEM;
+-	p = *pages;
+-
+-	rcu_read_lock();
+-	for (folio = xas_load(&xas); folio; folio = xas_next(&xas)) {
+-		if (xas_retry(&xas, folio))
+-			continue;
+-
+-		/* Has the folio moved or been split? */
+-		if (unlikely(folio != xas_reload(&xas))) {
+-			xas_reset(&xas);
+-			continue;
+-		}
+-
+-		p[nr++] = folio_file_page(folio, xas.xa_index);
+-		if (nr == maxpages)
+-			break;
+-	}
+-	rcu_read_unlock();
+-
+-	if (!nr) {
+-		if (will_alloc) {
+-			kvfree(*pages);
+-			*pages = NULL;
+-		}
+-		return 0;
+-	}
+-
+-	maxsize = min_t(size_t, nr * PAGE_SIZE - offset, maxsize);
+-	iov_iter_advance(i, maxsize);
+-	return maxsize;
+-}
+-
+-/*
+- * Extract a list of virtually contiguous pages from an ITER_BVEC iterator.
+- * This does not get references on the pages, nor does it get a pin on them.
+- */
+-static ssize_t iov_iter_extract_bvec_pages(struct iov_iter *i,
+-					   struct page ***pages, size_t maxsize,
+-					   unsigned int maxpages,
+-					   iov_iter_extraction_t extraction_flags,
+-					   size_t *offset0)
+-{
+-	size_t skip = i->iov_offset, size = 0;
+-	struct bvec_iter bi;
+-	int k = 0;
+-
+-	if (i->nr_segs == 0)
+-		return 0;
+-
+-	if (i->iov_offset == i->bvec->bv_len) {
+-		i->iov_offset = 0;
+-		i->nr_segs--;
+-		i->bvec++;
+-		skip = 0;
+-	}
+-	bi.bi_idx = 0;
+-	bi.bi_size = maxsize;
+-	bi.bi_offset = skip;
+-
+-	maxpages = want_pages_array(pages, maxsize, skip, maxpages);
+-	if (!maxpages)
+-		return -ENOMEM;
+-
+-	while (bi.bi_size && bi.bi_idx < i->nr_segs) {
+-		struct bio_vec bv = bvec_iter_bvec(i->bvec, bi);
+-
+-		/*
+-		 * The iov_iter_extract_pages interface only allows an offset
+-		 * into the first page.  Break out of the loop if we see an
+-		 * offset into subsequent pages, the caller will have to call
+-		 * iov_iter_extract_pages again for the reminder.
+-		 */
+-		if (k) {
+-			if (bv.bv_offset)
+-				break;
+-		} else {
+-			*offset0 = bv.bv_offset;
+-		}
+-
+-		(*pages)[k++] = bv.bv_page;
+-		size += bv.bv_len;
+-
+-		if (k >= maxpages)
+-			break;
+-
+-		/*
+-		 * We are done when the end of the bvec doesn't align to a page
+-		 * boundary as that would create a hole in the returned space.
+-		 * The caller will handle this with another call to
+-		 * iov_iter_extract_pages.
+-		 */
+-		if (bv.bv_offset + bv.bv_len != PAGE_SIZE)
+-			break;
+-
+-		bvec_iter_advance_single(i->bvec, &bi, bv.bv_len);
+-	}
+-
+-	iov_iter_advance(i, size);
+-	return size;
+-}
+-
+-/*
+- * Extract a list of virtually contiguous pages from an ITER_KVEC iterator.
+- * This does not get references on the pages, nor does it get a pin on them.
+- */
+-static ssize_t iov_iter_extract_kvec_pages(struct iov_iter *i,
+-					   struct page ***pages, size_t maxsize,
+-					   unsigned int maxpages,
+-					   iov_iter_extraction_t extraction_flags,
+-					   size_t *offset0)
+-{
+-	struct page **p, *page;
+-	const void *kaddr;
+-	size_t skip = i->iov_offset, offset, len, size;
+-	int k;
+-
+-	for (;;) {
+-		if (i->nr_segs == 0)
+-			return 0;
+-		size = min(maxsize, i->kvec->iov_len - skip);
+-		if (size)
+-			break;
+-		i->iov_offset = 0;
+-		i->nr_segs--;
+-		i->kvec++;
+-		skip = 0;
+-	}
+-
+-	kaddr = i->kvec->iov_base + skip;
+-	offset = (unsigned long)kaddr & ~PAGE_MASK;
+-	*offset0 = offset;
+-
+-	maxpages = want_pages_array(pages, size, offset, maxpages);
+-	if (!maxpages)
+-		return -ENOMEM;
+-	p = *pages;
+-
+-	kaddr -= offset;
+-	len = offset + size;
+-	for (k = 0; k < maxpages; k++) {
+-		size_t seg = min_t(size_t, len, PAGE_SIZE);
+-
+-		if (is_vmalloc_or_module_addr(kaddr))
+-			page = vmalloc_to_page(kaddr);
+-		else
+-			page = virt_to_page(kaddr);
+-
+-		p[k] = page;
+-		len -= seg;
+-		kaddr += PAGE_SIZE;
+-	}
+-
+-	size = min_t(size_t, size, maxpages * PAGE_SIZE - offset);
+-	iov_iter_advance(i, size);
+-	return size;
+-}
+-
+-/*
+- * Extract a list of contiguous pages from a user iterator and get a pin on
+- * each of them.  This should only be used if the iterator is user-backed
+- * (IOBUF/UBUF).
+- *
+- * It does not get refs on the pages, but the pages must be unpinned by the
+- * caller once the transfer is complete.
+- *
+- * This is safe to be used where background IO/DMA *is* going to be modifying
+- * the buffer; using a pin rather than a ref makes forces fork() to give the
+- * child a copy of the page.
+- */
+-static ssize_t iov_iter_extract_user_pages(struct iov_iter *i,
+-					   struct page ***pages,
+-					   size_t maxsize,
+-					   unsigned int maxpages,
+-					   iov_iter_extraction_t extraction_flags,
+-					   size_t *offset0)
+-{
+-	unsigned long addr;
+-	unsigned int gup_flags = 0;
+-	size_t offset;
+-	bool will_alloc = !*pages;
+-	int res;
+-
+-	if (i->data_source == ITER_DEST)
+-		gup_flags |= FOLL_WRITE;
+-	if (extraction_flags & ITER_ALLOW_P2PDMA)
+-		gup_flags |= FOLL_PCI_P2PDMA;
+-	if (i->nofault)
+-		gup_flags |= FOLL_NOFAULT;
+-
+-	addr = first_iovec_segment(i, &maxsize);
+-	*offset0 = offset = addr % PAGE_SIZE;
+-	addr &= PAGE_MASK;
+-	maxpages = want_pages_array(pages, maxsize, offset, maxpages);
+-	if (!maxpages)
+-		return -ENOMEM;
+-	res = pin_user_pages_fast(addr, maxpages, gup_flags, *pages);
+-	if (unlikely(res <= 0)) {
+-		if (will_alloc) {
+-			kvfree(*pages);
+-			*pages = NULL;
+-		}
+-		return res;
+-	}
+-
+-	maxsize = min_t(size_t, maxsize, res * PAGE_SIZE - offset);
+-	iov_iter_advance(i, maxsize);
+-	return maxsize;
+-}
+-
+-/**
+- * iov_iter_extract_pages - Extract a list of contiguous pages from an iterator
+- * @i: The iterator to extract from
+- * @pages: Where to return the list of pages
+- * @maxsize: The maximum amount of iterator to extract
+- * @maxpages: The maximum size of the list of pages
+- * @extraction_flags: Flags to qualify request
+- * @offset0: Where to return the starting offset into (*@pages)[0]
+- *
+- * Extract a list of contiguous pages from the current point of the iterator,
+- * advancing the iterator.  The maximum number of pages and the maximum amount
+- * of page contents can be set.
+- *
+- * If *@pages is NULL, a page list will be allocated to the required size and
+- * *@pages will be set to its base.  If *@pages is not NULL, it will be assumed
+- * that the caller allocated a page list at least @maxpages in size and this
+- * will be filled in.
+- *
+- * @extraction_flags can have ITER_ALLOW_P2PDMA set to request peer-to-peer DMA
+- * be allowed on the pages extracted.
+- *
+- * The iov_iter_extract_will_pin() function can be used to query how cleanup
+- * should be performed.
+- *
+- * Extra refs or pins on the pages may be obtained as follows:
+- *
+- *  (*) If the iterator is user-backed (ITER_IOVEC/ITER_UBUF), pins will be
+- *      added to the pages, but refs will not be taken.
+- *      iov_iter_extract_will_pin() will return true.
+- *
+- *  (*) If the iterator is ITER_KVEC, ITER_BVEC, ITER_FOLIOQ or ITER_XARRAY, the
+- *      pages are merely listed; no extra refs or pins are obtained.
+- *      iov_iter_extract_will_pin() will return 0.
+- *
+- * Note also:
+- *
+- *  (*) Use with ITER_DISCARD is not supported as that has no content.
+- *
+- * On success, the function sets *@pages to the new pagelist, if allocated, and
+- * sets *offset0 to the offset into the first page.
+- *
+- * It may also return -ENOMEM and -EFAULT.
+- */
+-ssize_t iov_iter_extract_pages(struct iov_iter *i,
+-			       struct page ***pages,
+-			       size_t maxsize,
+-			       unsigned int maxpages,
+-			       iov_iter_extraction_t extraction_flags,
+-			       size_t *offset0)
+-{
+-	maxsize = min_t(size_t, min_t(size_t, maxsize, i->count), MAX_RW_COUNT);
+-	if (!maxsize)
+-		return 0;
+-
+-	if (likely(user_backed_iter(i)))
+-		return iov_iter_extract_user_pages(i, pages, maxsize,
+-						   maxpages, extraction_flags,
+-						   offset0);
+-	if (iov_iter_is_kvec(i))
+-		return iov_iter_extract_kvec_pages(i, pages, maxsize,
+-						   maxpages, extraction_flags,
+-						   offset0);
+-	if (iov_iter_is_bvec(i))
+-		return iov_iter_extract_bvec_pages(i, pages, maxsize,
+-						   maxpages, extraction_flags,
+-						   offset0);
+-	if (iov_iter_is_folioq(i))
+-		return iov_iter_extract_folioq_pages(i, pages, maxsize,
+-						     maxpages, extraction_flags,
+-						     offset0);
+-	if (iov_iter_is_xarray(i))
+-		return iov_iter_extract_xarray_pages(i, pages, maxsize,
+-						     maxpages, extraction_flags,
+-						     offset0);
+-	return -EFAULT;
+-}
+-EXPORT_SYMBOL_GPL(iov_iter_extract_pages);
+-
+-static unsigned int get_contig_folio_len(struct page **pages,
+-		unsigned int *num_pages, size_t left, size_t offset)
+-{
+-	struct folio *folio = page_folio(pages[0]);
+-	size_t contig_sz = min_t(size_t, PAGE_SIZE - offset, left);
+-	unsigned int max_pages, i;
+-	size_t folio_offset, len;
+-
+-	folio_offset = PAGE_SIZE * folio_page_idx(folio, pages[0]) + offset;
+-	len = min(folio_size(folio) - folio_offset, left);
+-
+-	/*
+-	 * We might COW a single page in the middle of a large folio, so we have
+-	 * to check that all pages belong to the same folio.
+-	 */
+-	left -= contig_sz;
+-	max_pages = DIV_ROUND_UP(offset + len, PAGE_SIZE);
+-	for (i = 1; i < max_pages; i++) {
+-		size_t next = min_t(size_t, PAGE_SIZE, left);
+-
+-		if (page_folio(pages[i]) != folio ||
+-		    pages[i] != pages[i - 1] + 1)
+-			break;
+-		contig_sz += next;
+-		left -= next;
+-	}
+-
+-	*num_pages = i;
+-	return contig_sz;
+-}
+-
+-#define PAGE_PTRS_PER_BVEC     (sizeof(struct bio_vec) / sizeof(struct page *))
+-
+-/**
+- * iov_iter_extract_bvecs - Extract bvecs from an iterator
+- * @iter:	the iterator to extract from
+- * @bv:		bvec return array
+- * @max_size:	maximum size to extract from @iter
+- * @nr_vecs:	number of vectors in @bv (on in and output)
+- * @max_vecs:	maximum vectors in @bv, including those filled before calling
+- * @mem_align_mask:	reject with -EINVAL if the source address or
+- *		length is not aligned to this mask
+- * @extraction_flags: flags to qualify request
+- *
+- * Like iov_iter_extract_pages(), but returns physically contiguous ranges
+- * contained in a single folio as a single bvec instead of multiple entries.
+- *
+- * Returns the number of bytes extracted when successful, or a negative errno.
+- * If @nr_vecs was non-zero on entry, the number of successfully extracted bytes
+- * can be 0.
+- */
+-ssize_t iov_iter_extract_bvecs(struct iov_iter *iter, struct bio_vec *bv,
+-		size_t max_size, unsigned short *nr_vecs,
+-		unsigned short max_vecs, unsigned mem_align_mask,
+-		iov_iter_extraction_t extraction_flags)
+-{
+-	unsigned short entries_left = max_vecs - *nr_vecs;
+-	unsigned short nr_pages, i = 0;
+-	size_t left, offset, len;
+-	struct page **pages;
+-	ssize_t size;
+-
+-	/*
+-	 * DMA engines typically have both memory address and length alignment
+-	 * requirements, so check these against the alignment mask.  For UBUF,
+-	 * IOVEC and KVEC, only the current segment will be extracted from; for
+-	 * everything else we might extract from multiple segments, so we need
+-	 * to check those too.
+-	 */
+-	if (likely(iter_is_ubuf(iter) ||
+-		   iter_is_iovec(iter) ||
+-		   iov_iter_is_kvec(iter))) {
+-		unsigned long start = (unsigned long)iter_iov_addr(iter);
+-
+-		if ((start | iter_iov_len(iter)) & mem_align_mask)
+-			return -EINVAL;
+-	} else if (iov_iter_alignment(iter) & mem_align_mask) {
+-		return -EINVAL;
+-	}
+-
+-	/*
+-	 * Move page array up in the allocated memory for the bio vecs as far as
+-	 * possible so that we can start filling biovecs from the beginning
+-	 * without overwriting the temporary page array.
+-	 */
+-	BUILD_BUG_ON(PAGE_PTRS_PER_BVEC < 2);
+-	pages = (struct page **)(bv + *nr_vecs) +
+-		entries_left * (PAGE_PTRS_PER_BVEC - 1);
+-
+-	size = iov_iter_extract_pages(iter, &pages, max_size, entries_left,
+-			extraction_flags, &offset);
+-	if (unlikely(size <= 0))
+-		return size ? size : -EFAULT;
+-
+-	nr_pages = DIV_ROUND_UP(offset + size, PAGE_SIZE);
+-	for (left = size; left > 0; left -= len) {
+-		unsigned int nr_to_add;
+-
+-		if (*nr_vecs > 0 &&
+-		    !zone_device_pages_have_same_pgmap(bv[*nr_vecs - 1].bv_page,
+-				pages[i]))
+-			break;
+-
+-		len = get_contig_folio_len(&pages[i], &nr_to_add, left, offset);
+-		bvec_set_page(&bv[*nr_vecs], pages[i], len, offset);
+-		i += nr_to_add;
+-		(*nr_vecs)++;
+-		offset = 0;
+-	}
+-
+-	iov_iter_revert(iter, left);
+-	if (iov_iter_extract_will_pin(iter)) {
+-		while (i < nr_pages)
+-			unpin_user_page(pages[i++]);
+-	}
+-	return size - left;
+-}
+-EXPORT_SYMBOL_GPL(iov_iter_extract_bvecs);
+--- /dev/null
++++ b/lib/iov_iter_rust.rs
+@@ -0,0 +1,3309 @@
++// SPDX-License-Identifier: GPL-2.0-only
++//!
++//! Pure-Rust migration of `lib/iov_iter.c` (Linux 7.3.7).
++//!
++//! Implements the complete I/O iterator core: the iterate-and-advance engine over
++//! all seven iterator types (UBUF/IOVEC/KVEC/BVEC/FOLIOQ/XARRAY/DISCARD), copy in/out
++//! variants (usercopy with access_ok speculation control, machine-check-tolerant,
++//! nocache and flushcache forms), fault-in prefaulting, page/folio copy helpers,
++//! zeroing, advance/revert cursor arithmetic, alignment queries, get_pages pinning,
++//! scatterlist extraction, and pipe-splice extraction. Primitive-only helpers expose
++//! exact macro/static-inline expansions (kmap_local/kunmap, access_ok and raw usercopy
++//! primitives, instrumented-copy hooks, folio/xarray/pipe primitives, speculation
++//! barriers, and usercopy self-test hooks). There is no C implementation fallback,
++//! no C export shim, and no module metadata.
++//!
++//! Iterator invariants preserved exactly (see include/linux/uio.h and
++//! include/linux/iov_iter.h):
++//! - the cursor is (backing pointer, nr_segs, iov_offset, count) with iov_offset
++//!   measuring consumption inside the current segment;
++//! - iterate-and-advance clamps len to count, presents segments in order, applies
++//!   per-segment partial consumption (`remain` short-counts terminate the walk),
++//!   and writes back the advanced cursor before returning bytes processed;
++//! - FOLIOQ iterators transparently follow the folio_queue ->next chain;
++//! - XARRAY iterators pin no pages: they kmap_local per-folio under rcu_read_lock
++//!   using an xa_state walk keyed by xarray_start + iov_offset.
++#![allow(non_snake_case)]
++
++use core::ffi::{c_int, c_long, c_uint, c_ulong, c_ushort, c_void};
++use kernel::prelude::*;
++
++use kernel::bindings;
++
++// ---------------------------------------------------------------------------
++// Step function types — exact iov_step_f / iov_ustep_f signatures.
++// `iter_base`/`progress`/`len`/`priv`/`priv2`; returns bytes NOT processed.
++// ---------------------------------------------------------------------------
++type IovStepF = unsafe extern "C" fn(*mut c_void, usize, usize, *mut c_void, *mut c_void) -> usize;
++type IovUstepF = unsafe extern "C" fn(*mut c_void, usize, usize, *mut c_void, *mut c_void) -> usize;
++
++// Primitive-only helpers: macros, static inlines, and arch usercopy primitives.
++#[allow(improper_ctypes)]
++extern "C" {
++    // ---- kmap primitives ----
++    fn rust_helper_iov_kmap_local_page(page: *mut bindings::page) -> *mut c_void;
++    fn rust_helper_iov_kmap_local_folio(folio: *mut bindings::folio, offset: usize) -> *mut c_void;
++    fn rust_helper_iov_kunmap_local(addr: *mut c_void);
++    // ---- usercopy primitives (exact upstream usercopy.c-call expansions) ----
++    fn rust_helper_iov_access_ok(addr: *const c_void, len: usize) -> bool;
++    fn rust_helper_iov_raw_copy_to_user(to: *mut c_void, from: *const c_void, n: usize) -> usize;
++    fn rust_helper_iov_raw_copy_from_user(to: *mut c_void, from: *const c_void, n: usize) -> usize;
++    fn rust_helper_iov_copy_to_user_nofault(to: *mut c_void, from: *const c_void, n: usize) -> c_long;
++    fn rust_helper_iov_should_fail_usercopy() -> bool;
++    fn rust_helper_iov_can_do_masked_user_access() -> bool;
++    fn rust_helper_iov_mask_user_address(addr: *mut c_void) -> *mut c_void;
++    fn rust_helper_iov_barrier_nospec();
++    fn rust_helper_iov_instrument_copy_to_user(to: *mut c_void, from: *const c_void, len: usize);
++    fn rust_helper_iov_instrument_copy_from_user_before(to: *mut c_void, from: *const c_void, len: usize);
++    fn rust_helper_iov_instrument_copy_from_user_after(to: *mut c_void, from: *const c_void, len: usize, res: usize);
++    fn rust_helper_iov_might_fault();
++    // ---- struct iov_iter union-member accessors (primitive field reads) ----
++    fn rust_helper_iov_iter_ubuf(i: *mut bindings::iov_iter) -> *mut c_void;
++    fn rust_helper_iov_iter_set_ubuf(i: *mut bindings::iov_iter, v: *mut c_void);
++    fn rust_helper_iov_iter_iov(i: *mut bindings::iov_iter) -> *const bindings::iovec;
++    fn rust_helper_iov_iter_set_iov(i: *mut bindings::iov_iter, v: *const bindings::iovec);
++    fn rust_helper_iov_iter_kvec(i: *mut bindings::iov_iter) -> *const bindings::kvec;
++    fn rust_helper_iov_iter_set_kvec(i: *mut bindings::iov_iter, v: *const bindings::kvec);
++    fn rust_helper_iov_iter_bvec(i: *mut bindings::iov_iter) -> *const bindings::bio_vec;
++    fn rust_helper_iov_iter_set_bvec(i: *mut bindings::iov_iter, v: *const bindings::bio_vec);
++    fn rust_helper_iov_iter_folioq(i: *mut bindings::iov_iter) -> *const bindings::folio_queue;
++    fn rust_helper_iov_iter_set_folioq(i: *mut bindings::iov_iter, v: *const bindings::folio_queue);
++    fn rust_helper_iov_iter_xarray(i: *mut bindings::iov_iter) -> *mut bindings::xarray;
++    fn rust_helper_iov_iter_set_xarray(i: *mut bindings::iov_iter, v: *mut bindings::xarray);
++    fn rust_helper_iov_iter_xarray_start(i: *mut bindings::iov_iter) -> c_long;
++    fn rust_helper_iov_iter_set_xarray_start(i: *mut bindings::iov_iter, v: c_long);
++    fn rust_helper_iov_iter_nr_segs(i: *mut bindings::iov_iter) -> c_ulong;
++    fn rust_helper_iov_iter_set_nr_segs(i: *mut bindings::iov_iter, v: c_ulong);
++    fn rust_helper_iov_iter_count(i: *const bindings::iov_iter) -> usize;
++    fn rust_helper_iov_iter_set_count(i: *mut bindings::iov_iter, v: usize);
++    fn rust_helper_iov_iter_folioq_slot(i: *mut bindings::iov_iter) -> c_ulong;
++    fn rust_helper_iov_iter_set_folioq_slot(i: *mut bindings::iov_iter, v: c_ulong);
++    // ---- folio_queue primitives ----
++    fn rust_helper_iov_folioq_nr_slots(folioq: *const bindings::folio_queue) -> c_uint;
++    fn rust_helper_iov_folioq_next(folioq: *const bindings::folio_queue) -> *const bindings::folio_queue;
++    fn rust_helper_iov_folioq_folio(folioq: *const bindings::folio_queue, slot: c_uint) -> *mut bindings::folio;
++    fn rust_helper_iov_folioq_folio_size(folioq: *const bindings::folio_queue, slot: c_uint) -> usize;
++    // ---- folio/xarray primitives ----
++    fn rust_helper_iov_folio_size(folio: *mut bindings::folio) -> usize;
++    fn rust_helper_iov_folio_test_hugetlb(folio: *mut bindings::folio) -> bool;
++    fn rust_helper_iov_xa_is_value(entry: *mut c_void) -> bool;
++    // ---- generic primitives ----
++    fn rust_helper_iov_rcu_read_lock();
++    fn rust_helper_iov_rcu_read_unlock();
++    fn rust_helper_iov_page_size() -> usize;
++}
++
++const ITER_UBUF: u8 = 0;
++const ITER_IOVEC: u8 = 1;
++const ITER_BVEC: u8 = 2;
++const ITER_KVEC: u8 = 3;
++const ITER_FOLIOQ: u8 = 4;
++const ITER_XARRAY: u8 = 5;
++const ITER_DISCARD: u8 = 6;
++
++#[inline(always)]
++unsafe fn iov_iter_is_bvec(i: *const bindings::iov_iter) -> bool {
++    unsafe { (*i).iter_type == ITER_BVEC }
++}
++#[inline(always)]
++unsafe fn iov_iter_is_kvec(i: *const bindings::iov_iter) -> bool {
++    unsafe { (*i).iter_type == ITER_KVEC }
++}
++#[inline(always)]
++unsafe fn iov_iter_is_folioq(i: *const bindings::iov_iter) -> bool {
++    unsafe { (*i).iter_type == ITER_FOLIOQ }
++}
++#[inline(always)]
++unsafe fn iov_iter_is_xarray(i: *const bindings::iov_iter) -> bool {
++    unsafe { (*i).iter_type == ITER_XARRAY }
++}
++#[inline(always)]
++unsafe fn iter_is_ubuf(i: *const bindings::iov_iter) -> bool {
++    unsafe { (*i).iter_type == ITER_UBUF }
++}
++#[inline(always)]
++unsafe fn iter_is_iovec(i: *const bindings::iov_iter) -> bool {
++    unsafe { (*i).iter_type == ITER_IOVEC }
++}
++
++// ---------------------------------------------------------------------------
++// iterate engines — exact replication of include/linux/iov_iter.h inlines.
++// ---------------------------------------------------------------------------
++
++/// `iterate_ubuf` — single user segment.
++#[inline(always)]
++unsafe fn iterate_ubuf(
++    iter: *mut bindings::iov_iter,
++    len: usize,
++    priv_: *mut c_void,
++    priv2: *mut c_void,
++    step: IovUstepF,
++) -> usize {
++    unsafe {
++        let base = rust_helper_iov_iter_ubuf(iter);
++        let remain = step(
++            (base as *mut u8).add((*iter).iov_offset) as *mut c_void,
++            0,
++            len,
++            priv_,
++            priv2,
++        );
++        let progress = len - remain;
++        (*iter).iov_offset += progress;
++        rust_helper_iov_iter_set_count(iter, rust_helper_iov_iter_count(iter) - progress);
++        progress
++    }
++}
++
++/// `iterate_iovec` — walk the iovec array.
++#[inline(always)]
++unsafe fn iterate_iovec(
++    iter: *mut bindings::iov_iter,
++    mut len: usize,
++    priv_: *mut c_void,
++    priv2: *mut c_void,
++    step: IovUstepF,
++) -> usize {
++    unsafe {
++        let first = rust_helper_iov_iter_iov(iter);
++        let mut p = first;
++        let mut progress: usize = 0;
++        let mut skip = (*iter).iov_offset;
++
++        loop {
++            let part = core::cmp::min(len, (*p).iov_len - skip);
++            if part != 0 {
++                let remain = step(
++                    ((*p).iov_base as *mut u8).add(skip) as *mut c_void,
++                    progress,
++                    part,
++                    priv_,
++                    priv2,
++                );
++                let consumed = part - remain;
++                progress += consumed;
++                skip += consumed;
++                len -= consumed;
++                if skip < (*p).iov_len {
++                    break;
++                }
++            }
++            p = p.add(1);
++            skip = 0;
++            if len == 0 {
++                break;
++            }
++        }
++
++        let advanced = p.offset_from(first) as c_ulong;
++        rust_helper_iov_iter_set_nr_segs(iter, rust_helper_iov_iter_nr_segs(iter) - advanced);
++        rust_helper_iov_iter_set_iov(iter, p);
++        (*iter).iov_offset = skip;
++        rust_helper_iov_iter_set_count(iter, rust_helper_iov_iter_count(iter) - progress);
++        progress
++    }
++}
++
++/// `iterate_kvec` — same shape as iovec over kernel segments.
++#[inline(always)]
++unsafe fn iterate_kvec(
++    iter: *mut bindings::iov_iter,
++    mut len: usize,
++    priv_: *mut c_void,
++    priv2: *mut c_void,
++    step: IovStepF,
++) -> usize {
++    unsafe {
++        let first = rust_helper_iov_iter_kvec(iter);
++        let mut p = first;
++        let mut progress: usize = 0;
++        let mut skip = (*iter).iov_offset;
++
++        loop {
++            let part = core::cmp::min(len, (*p).iov_len - skip);
++            if part != 0 {
++                let remain = step(
++                    ((*p).iov_base as *mut u8).add(skip) as *mut c_void,
++                    progress,
++                    part,
++                    priv_,
++                    priv2,
++                );
++                let consumed = part - remain;
++                progress += consumed;
++                skip += consumed;
++                len -= consumed;
++                if skip < (*p).iov_len {
++                    break;
++                }
++            }
++            p = p.add(1);
++            skip = 0;
++            if len == 0 {
++                break;
++            }
++        }
++
++        let advanced = p.offset_from(first) as c_ulong;
++        rust_helper_iov_iter_set_nr_segs(iter, rust_helper_iov_iter_nr_segs(iter) - advanced);
++        rust_helper_iov_iter_set_kvec(iter, p);
++        (*iter).iov_offset = skip;
++        rust_helper_iov_iter_set_count(iter, rust_helper_iov_iter_count(iter) - progress);
++        progress
++    }
++}
++
++/// `iterate_bvec` — kmap_local per page of each bio_vec segment.
++#[inline(always)]
++unsafe fn iterate_bvec(
++    iter: *mut bindings::iov_iter,
++    mut len: usize,
++    priv_: *mut c_void,
++    priv2: *mut c_void,
++    step: IovStepF,
++) -> usize {
++    unsafe {
++        let first = rust_helper_iov_iter_bvec(iter);
++        let mut p = first;
++        let mut progress: usize = 0;
++        let mut skip = (*iter).iov_offset;
++        let page_size = rust_helper_iov_page_size();
++
++        loop {
++            let offset = (*p).bv_offset as usize + skip;
++            // upstream `p->bv_page + offset / PAGE_SIZE` — element arithmetic on struct page.
++            let kaddr = rust_helper_iov_kmap_local_page((*p).bv_page.add(offset / page_size));
++            let part = core::cmp::min(
++                core::cmp::min(len, (*p).bv_len as usize - skip),
++                page_size - offset % page_size,
++            );
++            let remain = step(
++                (kaddr as *mut u8).add(offset % page_size) as *mut c_void,
++                progress,
++                part,
++                priv_,
++                priv2,
++            );
++            rust_helper_iov_kunmap_local(kaddr);
++            let consumed = part - remain;
++            len -= consumed;
++            progress += consumed;
++            skip += consumed;
++            if skip >= (*p).bv_len as usize {
++                skip = 0;
++                p = p.add(1);
++            }
++            if remain != 0 || len == 0 {
++                break;
++            }
++        }
++
++        let advanced = p.offset_from(first) as c_ulong;
++        rust_helper_iov_iter_set_nr_segs(iter, rust_helper_iov_iter_nr_segs(iter) - advanced);
++        rust_helper_iov_iter_set_bvec(iter, p);
++        (*iter).iov_offset = skip;
++        rust_helper_iov_iter_set_count(iter, rust_helper_iov_iter_count(iter) - progress);
++        progress
++    }
++}
++
++/// `iterate_folioq` — walk the folio queue, following the ->next chain.
++#[inline(always)]
++unsafe fn iterate_folioq(
++    iter: *mut bindings::iov_iter,
++    mut len: usize,
++    priv_: *mut c_void,
++    priv2: *mut c_void,
++    step: IovStepF,
++) -> usize {
++    unsafe {
++        let mut folioq = rust_helper_iov_iter_folioq(iter);
++        let mut slot = rust_helper_iov_iter_folioq_slot(iter) as c_uint;
++        let mut progress: usize = 0;
++        let mut skip = (*iter).iov_offset;
++        let page_size = rust_helper_iov_page_size();
++
++        if slot == rust_helper_iov_folioq_nr_slots(folioq) {
++            // The iterator may have been extended.
++            folioq = rust_helper_iov_folioq_next(folioq);
++            slot = 0;
++        }
++
++        loop {
++            let folio = rust_helper_iov_folioq_folio(folioq, slot);
++            let mut remain = 0usize;
++            if folio.is_null() {
++                break;
++            }
++            let fsize = rust_helper_iov_folioq_folio_size(folioq, slot);
++            if skip < fsize {
++                let base = rust_helper_iov_kmap_local_folio(folio, skip);
++                let part = core::cmp::min(len, page_size - skip % page_size);
++                remain = step(base, progress, part, priv_, priv2);
++                rust_helper_iov_kunmap_local(base);
++                let consumed = part - remain;
++                len -= consumed;
++                progress += consumed;
++                skip += consumed;
++            }
++            if skip >= fsize {
++                skip = 0;
++                slot += 1;
++                if slot == rust_helper_iov_folioq_nr_slots(folioq) && !rust_helper_iov_folioq_next(folioq).is_null() {
++                    folioq = rust_helper_iov_folioq_next(folioq);
++                    slot = 0;
++                }
++            }
++            if remain != 0 || len == 0 {
++                break;
++            }
++        }
++
++        rust_helper_iov_iter_set_folioq_slot(iter, slot as c_ulong);
++        rust_helper_iov_iter_set_folioq(iter, folioq);
++        (*iter).iov_offset = skip;
++        rust_helper_iov_iter_set_count(iter, rust_helper_iov_iter_count(iter) - progress);
++        progress
++    }
++}
++
++// ---- xarray walk primitives: xa_state machine ops needed by iterate_xarray ----
++// Integration note: upstream iterate_xarray uses XA_STATE+xas_for_each+xas_retry
++// (xas_next in a loop). xarray.c is itself migrated to pure Rust in this tree;
++// these externs resolve to the in-tree Rust exports when integrated, or to
++// primitive helpers during standalone compile validation.
++#[allow(improper_ctypes)]
++extern "C" {
++    fn rust_helper_iov_xas_init(xas: *mut bindings::xa_state, xa: *mut bindings::xarray, index: c_ulong);
++    fn rust_helper_iov_xas_next(xas: *mut bindings::xa_state) -> *mut c_void;
++    fn rust_helper_iov_xas_find(xas: *mut bindings::xa_state, max: c_ulong) -> *mut c_void;
++    fn rust_helper_iov_xas_next_entry(xas: *mut bindings::xa_state, max: c_ulong) -> *mut c_void;
++    fn rust_helper_iov_xas_retry(xas: *mut bindings::xa_state, entry: *mut c_void) -> bool;
++    fn rust_helper_iov_xas_reset(xas: *mut bindings::xa_state);
++    fn rust_helper_iov_offset_in_folio(folio: *mut bindings::folio, pos: c_long) -> usize;
++    fn rust_helper_iov_offset_in_page(offset: usize) -> usize;
++}
++
++/// `iterate_xarray` — rcu-protected xa_state walk, kmap_local per folio.
++#[inline(always)]
++unsafe fn iterate_xarray(
++    iter: *mut bindings::iov_iter,
++    mut len: usize,
++    priv_: *mut c_void,
++    priv2: *mut c_void,
++    step: IovStepF,
++) -> usize {
++    unsafe {
++        let mut progress: usize = 0;
++        let start = rust_helper_iov_iter_xarray_start(iter) + (*iter).iov_offset as c_long;
++        let page_size = rust_helper_iov_page_size();
++        let xa = rust_helper_iov_iter_xarray(iter);
++        let mut xas: bindings::xa_state = core::mem::zeroed();
++        rust_helper_iov_xas_init(&mut xas, xa, (start / page_size as c_long) as c_ulong);
++
++        rust_helper_iov_rcu_read_lock();
++        // upstream: xas_for_each(&xas, folio, ULONG_MAX) expands to
++        // xas_find(&xas, ULONG_MAX) first, then xas_next_entry(&xas, ULONG_MAX).
++        let mut first = true;
++        'walk: loop {
++            let entry = if first {
++                first = false;
++                rust_helper_iov_xas_find(&mut xas, c_ulong::MAX)
++            } else {
++                rust_helper_iov_xas_next_entry(&mut xas, c_ulong::MAX)
++            };
++            let folio = entry as *mut bindings::folio;
++            // upstream loop test `entry` nonnull gates the body — null exits first.
++            if entry.is_null() {
++                break;
++            }
++            if rust_helper_iov_xas_retry(&mut xas, entry) {
++                continue;
++            }
++            if rust_helper_iov_xa_is_value(entry) {
++                // upstream WARN_ON(xa_is_value(folio)) then break
++                break;
++            }
++            if rust_helper_iov_folio_test_hugetlb(folio) {
++                // upstream WARN_ON(folio_test_hugetlb(folio)) then break
++                break;
++            }
++
++            let mut offset = rust_helper_iov_offset_in_folio(folio, start + progress as c_long);
++            let mut flen = core::cmp::min(rust_helper_iov_folio_size(folio) - offset, len);
++
++            while flen != 0 {
++                let base = rust_helper_iov_kmap_local_folio(folio, offset);
++                let part = core::cmp::min(flen, page_size - rust_helper_iov_offset_in_page(offset));
++                let remain = step(base, progress, part, priv_, priv2);
++                rust_helper_iov_kunmap_local(base);
++
++                let consumed = part - remain;
++                progress += consumed;
++                len -= consumed;
++
++                if remain != 0 || len == 0 {
++                    break 'walk;
++                }
++                flen -= consumed;
++                offset += consumed;
++            }
++        }
++        rust_helper_iov_rcu_read_unlock();
++        (*iter).iov_offset += progress;
++        rust_helper_iov_iter_set_count(iter, rust_helper_iov_iter_count(iter) - progress);
++        progress
++    }
++}
++
++/// `iterate_discard` — consume without touching memory.
++#[inline(always)]
++unsafe fn iterate_discard(
++    iter: *mut bindings::iov_iter,
++    len: usize,
++    _priv: *mut c_void,
++    _priv2: *mut c_void,
++    _step: IovStepF,
++) -> usize {
++    unsafe {
++        let progress = len;
++        rust_helper_iov_iter_set_count(iter, rust_helper_iov_iter_count(iter) - progress);
++        progress
++    }
++}
++
++/// `iterate_and_advance2` — the type-dispatch engine (header inline replicated).
++#[inline(always)]
++unsafe fn iterate_and_advance2(
++    iter: *mut bindings::iov_iter,
++    mut len: usize,
++    priv_: *mut c_void,
++    priv2: *mut c_void,
++    ustep: IovUstepF,
++    step: IovStepF,
++) -> usize {
++    unsafe {
++        if rust_helper_iov_iter_count(iter) < len {
++            len = rust_helper_iov_iter_count(iter);
++        }
++        if len == 0 {
++            return 0;
++        }
++
++        if iter_is_ubuf(iter) {
++            return iterate_ubuf(iter, len, priv_, priv2, ustep);
++        }
++        if iter_is_iovec(iter) {
++            return iterate_iovec(iter, len, priv_, priv2, ustep);
++        }
++        if iov_iter_is_bvec(iter) {
++            return iterate_bvec(iter, len, priv_, priv2, step);
++        }
++        if iov_iter_is_kvec(iter) {
++            return iterate_kvec(iter, len, priv_, priv2, step);
++        }
++        if iov_iter_is_folioq(iter) {
++            return iterate_folioq(iter, len, priv_, priv2, step);
++        }
++        if iov_iter_is_xarray(iter) {
++            return iterate_xarray(iter, len, priv_, priv2, step);
++        }
++        iterate_discard(iter, len, priv_, priv2, step)
++    }
++}
++
++/// `iterate_and_advance` — priv2 always NULL.
++#[inline(always)]
++unsafe fn iterate_and_advance(
++    iter: *mut bindings::iov_iter,
++    len: usize,
++    priv_: *mut c_void,
++    ustep: IovUstepF,
++    step: IovStepF,
++) -> usize {
++    unsafe { iterate_and_advance2(iter, len, priv_, core::ptr::null_mut(), ustep, step) }
++}
++
++
++// ---------------------------------------------------------------------------
++// Copy step functions — exact replication of lib/iov_iter.c static inlines.
++// Each returns the amount NOT copied (0 = complete).
++// ---------------------------------------------------------------------------
++
++unsafe extern "C" fn copy_to_user_iter(
++    iter_to: *mut c_void,
++    progress: usize,
++    mut len: usize,
++    from: *mut c_void,
++    _priv2: *mut c_void,
++) -> usize {
++    unsafe {
++        if rust_helper_iov_should_fail_usercopy() {
++            return len;
++        }
++        if rust_helper_iov_access_ok(iter_to, len) {
++            let src = (from as *const u8).add(progress) as *const c_void;
++            rust_helper_iov_instrument_copy_to_user(iter_to, src, len);
++            len = rust_helper_iov_raw_copy_to_user(iter_to, src, len);
++        }
++        len
++    }
++}
++
++unsafe extern "C" fn copy_to_user_iter_nofault(
++    iter_to: *mut c_void,
++    progress: usize,
++    len: usize,
++    from: *mut c_void,
++    _priv2: *mut c_void,
++) -> usize {
++    unsafe {
++        if rust_helper_iov_should_fail_usercopy() {
++            return len;
++        }
++        let src = (from as *const u8).add(progress) as *const c_void;
++        let res = rust_helper_iov_copy_to_user_nofault(iter_to, src, len);
++        if res < 0 {
++            len
++        } else {
++            res as usize
++        }
++    }
++}
++
++unsafe extern "C" fn copy_from_user_iter(
++    iter_from: *mut c_void,
++    progress: usize,
++    len: usize,
++    to: *mut c_void,
++    _priv2: *mut c_void,
++) -> usize {
++    unsafe {
++        let mut res = len;
++        if rust_helper_iov_should_fail_usercopy() {
++            return len;
++        }
++        let mut iter_from = iter_from;
++        if rust_helper_iov_can_do_masked_user_access() {
++            iter_from = rust_helper_iov_mask_user_address(iter_from);
++        } else {
++            if !rust_helper_iov_access_ok(iter_from, len) {
++                return res;
++            }
++            // Ensure that bad access_ok() speculation will not lead to nasty
++            // side effects *after* the copy is finished.
++            rust_helper_iov_barrier_nospec();
++        }
++        let dst = (to as *mut u8).add(progress) as *mut c_void;
++        rust_helper_iov_instrument_copy_from_user_before(dst, iter_from, len);
++        res = rust_helper_iov_raw_copy_from_user(dst, iter_from, len);
++        rust_helper_iov_instrument_copy_from_user_after(dst, iter_from, len, res);
++        res
++    }
++}
++
++unsafe extern "C" fn memcpy_to_iter(
++    iter_to: *mut c_void,
++    progress: usize,
++    len: usize,
++    from: *mut c_void,
++    _priv2: *mut c_void,
++) -> usize {
++    unsafe {
++        core::ptr::copy_nonoverlapping(
++            (from as *const u8).add(progress),
++            iter_to as *mut u8,
++            len,
++        );
++        0
++    }
++}
++
++unsafe extern "C" fn memcpy_from_iter(
++    iter_from: *mut c_void,
++    progress: usize,
++    len: usize,
++    to: *mut c_void,
++    _priv2: *mut c_void,
++) -> usize {
++    unsafe {
++        core::ptr::copy_nonoverlapping(
++            iter_from as *const u8,
++            (to as *mut u8).add(progress),
++            len,
++        );
++        0
++    }
++}
++
++// fault-in prefaulting — exact upstream return algebra preserved.
++#[allow(improper_ctypes)]
++extern "C" {
++    fn rust_helper_iov_fault_in_readable(addr: *mut c_void, len: usize) -> usize;
++    fn rust_helper_iov_fault_in_safe_writeable(addr: *mut c_void, len: usize) -> usize;
++}
++
++/// upstream `fault_in_iov_iter_readable` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn fault_in_iov_iter_readable(
++    i: *const bindings::iov_iter,
++    mut size: usize,
++) -> usize {
++    unsafe {
++        if iter_is_ubuf(i) {
++            let mut n = core::cmp::min(size, rust_helper_iov_iter_count(i));
++            let base = rust_helper_iov_iter_ubuf(i as *mut bindings::iov_iter);
++            n -= rust_helper_iov_fault_in_readable(
++                (base as *mut u8).add((*i).iov_offset) as *mut c_void,
++                n,
++            );
++            return size - n;
++        } else if iter_is_iovec(i) {
++            let mut count = core::cmp::min(size, rust_helper_iov_iter_count(i));
++            let mut p = rust_helper_iov_iter_iov(i as *mut bindings::iov_iter);
++            let mut skip = (*i).iov_offset;
++
++            size -= count;
++            while count != 0 {
++                let len = core::cmp::min(count, (*p).iov_len - skip);
++                if len != 0 {
++                    let ret = rust_helper_iov_fault_in_readable(
++                        ((*p).iov_base as *mut u8).add(skip) as *mut c_void,
++                        len,
++                    );
++                    count -= len - ret;
++                    if ret != 0 {
++                        break;
++                    }
++                }
++                p = p.add(1);
++                skip = 0;
++            }
++            return count + size;
++        }
++        0
++    }
++}
++kernel::export_c_symbol!(fault_in_iov_iter_readable);
++
++/// upstream `fault_in_iov_iter_writeable` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn fault_in_iov_iter_writeable(
++    i: *const bindings::iov_iter,
++    mut size: usize,
++) -> usize {
++    unsafe {
++        if iter_is_ubuf(i) {
++            let mut n = core::cmp::min(size, rust_helper_iov_iter_count(i));
++            let base = rust_helper_iov_iter_ubuf(i as *mut bindings::iov_iter);
++            n -= rust_helper_iov_fault_in_safe_writeable(
++                (base as *mut u8).add((*i).iov_offset) as *mut c_void,
++                n,
++            );
++            return size - n;
++        } else if iter_is_iovec(i) {
++            let mut count = core::cmp::min(size, rust_helper_iov_iter_count(i));
++            let mut p = rust_helper_iov_iter_iov(i as *mut bindings::iov_iter);
++            let mut skip = (*i).iov_offset;
++
++            size -= count;
++            while count != 0 {
++                let len = core::cmp::min(count, (*p).iov_len - skip);
++                if len != 0 {
++                    let ret = rust_helper_iov_fault_in_safe_writeable(
++                        ((*p).iov_base as *mut u8).add(skip) as *mut c_void,
++                        len,
++                    );
++                    count -= len - ret;
++                    if ret != 0 {
++                        break;
++                    }
++                }
++                p = p.add(1);
++                skip = 0;
++            }
++            return count + size;
++        }
++        0
++    }
++}
++kernel::export_c_symbol!(fault_in_iov_iter_writeable);
++
++// ---------------------------------------------------------------------------
++// Constructors — upstream uses whole-struct designated initializers, which zero
++// all unspecified members. Replication: zero the struct, then write the fields.
++// ---------------------------------------------------------------------------
++
++/// upstream `iov_iter_init` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn iov_iter_init(
++    i: *mut bindings::iov_iter,
++    direction: c_uint,
++    iov: *const bindings::iovec,
++    nr_segs: c_ulong,
++    count: usize,
++) {
++    unsafe {
++        // upstream WARN_ON(direction & ~(READ | WRITE)) — direction is a bit test.
++        core::ptr::write_bytes(i as *mut u8, 0, core::mem::size_of::<bindings::iov_iter>());
++        (*i).iter_type = ITER_IOVEC;
++        (*i).nofault = false;
++        (*i).data_source = direction != 0;
++        rust_helper_iov_iter_set_iov(i, iov);
++        rust_helper_iov_iter_set_nr_segs(i, nr_segs);
++        (*i).iov_offset = 0;
++        rust_helper_iov_iter_set_count(i, count);
++    }
++}
++kernel::export_c_symbol!(iov_iter_init);
++
++// mc/nocache/flushcache arch primitives — helper-exposed.
++#[allow(improper_ctypes)]
++extern "C" {
++    fn rust_helper_iov_copy_mc_to_user(to: *mut c_void, from: *const c_void, len: usize) -> usize;
++    fn rust_helper_iov_copy_mc_to_kernel(to: *mut c_void, from: *const c_void, len: usize) -> usize;
++    fn rust_helper_iov_copy_from_user_inatomic_nontemporal(to: *mut c_void, from: *const c_void, len: usize) -> usize;
++    fn rust_helper_iov_copy_from_user_flushcache(to: *mut c_void, from: *const c_void, len: usize) -> usize;
++    fn rust_helper_iov_memcpy_flushcache(to: *mut c_void, from: *const c_void, len: usize);
++}
++
++/// `user_backed_iter` — header inline: true for UBUF/IOVEC.
++#[inline(always)]
++unsafe fn user_backed_iter(i: *const bindings::iov_iter) -> bool {
++    unsafe { iter_is_ubuf(i) || iter_is_iovec(i) }
++}
++
++unsafe extern "C" fn copy_to_user_iter_mc(
++    iter_to: *mut c_void,
++    progress: usize,
++    mut len: usize,
++    from: *mut c_void,
++    _priv2: *mut c_void,
++) -> usize {
++    unsafe {
++        if rust_helper_iov_access_ok(iter_to, len) {
++            let src = (from as *const u8).add(progress) as *const c_void;
++            rust_helper_iov_instrument_copy_to_user(iter_to, src, len);
++            len = rust_helper_iov_copy_mc_to_user(iter_to, src, len);
++        }
++        len
++    }
++}
++
++unsafe extern "C" fn memcpy_to_iter_mc(
++    iter_to: *mut c_void,
++    progress: usize,
++    len: usize,
++    from: *mut c_void,
++    _priv2: *mut c_void,
++) -> usize {
++    unsafe {
++        let src = (from as *const u8).add(progress) as *const c_void;
++        rust_helper_iov_copy_mc_to_kernel(iter_to, src, len)
++    }
++}
++
++unsafe extern "C" fn copy_from_user_iter_nocache(
++    iter_from: *mut c_void,
++    progress: usize,
++    len: usize,
++    to: *mut c_void,
++    _priv2: *mut c_void,
++) -> usize {
++    unsafe {
++        let dst = (to as *mut u8).add(progress) as *mut c_void;
++        rust_helper_iov_copy_from_user_inatomic_nontemporal(dst, iter_from, len)
++    }
++}
++
++unsafe extern "C" fn copy_from_user_iter_flushcache(
++    iter_from: *mut c_void,
++    progress: usize,
++    len: usize,
++    to: *mut c_void,
++    _priv2: *mut c_void,
++) -> usize {
++    unsafe {
++        let dst = (to as *mut u8).add(progress) as *mut c_void;
++        rust_helper_iov_copy_from_user_flushcache(dst, iter_from, len)
++    }
++}
++
++unsafe extern "C" fn memcpy_from_iter_flushcache(
++    iter_from: *mut c_void,
++    progress: usize,
++    len: usize,
++    to: *mut c_void,
++    _priv2: *mut c_void,
++) -> usize {
++    unsafe {
++        let dst = (to as *mut u8).add(progress) as *mut c_void;
++        rust_helper_iov_memcpy_flushcache(dst, iter_from, len);
++        0
++    }
++}
++
++/// upstream `_copy_to_iter` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn _copy_to_iter(
++    addr: *const c_void,
++    bytes: usize,
++    i: *mut bindings::iov_iter,
++) -> usize {
++    unsafe {
++        // upstream: if (WARN_ON_ONCE(i->data_source)) return 0 — condition in all configs.
++        if (*i).data_source {
++            return 0;
++        }
++        if user_backed_iter(i) {
++            rust_helper_iov_might_fault();
++        }
++        iterate_and_advance(
++            i,
++            bytes,
++            addr as *mut c_void,
++            copy_to_user_iter,
++            memcpy_to_iter,
++        )
++    }
++}
++kernel::export_c_symbol!(_copy_to_iter);
++
++/// upstream `_copy_mc_to_iter` (exported GPL; CONFIG_ARCH_HAS_COPY_MC).
++#[no_mangle]
++pub unsafe extern "C" fn _copy_mc_to_iter(
++    addr: *const c_void,
++    bytes: usize,
++    i: *mut bindings::iov_iter,
++) -> usize {
++    unsafe {
++        if (*i).data_source {
++            return 0;
++        }
++        if user_backed_iter(i) {
++            rust_helper_iov_might_fault();
++        }
++        iterate_and_advance(
++            i,
++            bytes,
++            addr as *mut c_void,
++            copy_to_user_iter_mc,
++            memcpy_to_iter_mc,
++        )
++    }
++}
++kernel::export_c_symbol_gpl!(_copy_mc_to_iter);
++
++/// `__copy_from_iter` — internal engine shared by the from-iter variants.
++#[inline(always)]
++unsafe fn __copy_from_iter(
++    addr: *mut c_void,
++    bytes: usize,
++    i: *mut bindings::iov_iter,
++) -> usize {
++    unsafe { iterate_and_advance(i, bytes, addr, copy_from_user_iter, memcpy_from_iter) }
++}
++
++/// upstream `_copy_from_iter` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn _copy_from_iter(
++    addr: *mut c_void,
++    bytes: usize,
++    i: *mut bindings::iov_iter,
++) -> usize {
++    unsafe {
++        if !(*i).data_source {
++            return 0;
++        }
++        if user_backed_iter(i) {
++            rust_helper_iov_might_fault();
++        }
++        __copy_from_iter(addr, bytes, i)
++    }
++}
++kernel::export_c_symbol!(_copy_from_iter);
++
++/// upstream `_copy_from_iter_nocache` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn _copy_from_iter_nocache(
++    addr: *mut c_void,
++    bytes: usize,
++    i: *mut bindings::iov_iter,
++) -> usize {
++    unsafe {
++        if !(*i).data_source {
++            return 0;
++        }
++        iterate_and_advance(
++            i,
++            bytes,
++            addr,
++            copy_from_user_iter_nocache,
++            memcpy_from_iter,
++        )
++    }
++}
++kernel::export_c_symbol!(_copy_from_iter_nocache);
++
++/// upstream `_copy_from_iter_flushcache` (exported GPL; CONFIG_ARCH_HAS_UACCESS_FLUSHCACHE).
++#[no_mangle]
++pub unsafe extern "C" fn _copy_from_iter_flushcache(
++    addr: *mut c_void,
++    bytes: usize,
++    i: *mut bindings::iov_iter,
++) -> usize {
++    unsafe {
++        if !(*i).data_source {
++            return 0;
++        }
++        iterate_and_advance(
++            i,
++            bytes,
++            addr,
++            copy_from_user_iter_flushcache,
++            memcpy_from_iter_flushcache,
++        )
++    }
++}
++kernel::export_c_symbol_gpl!(_copy_from_iter_flushcache);
++
++// page machinery primitives.
++#[allow(improper_ctypes)]
++extern "C" {
++    fn rust_helper_iov_compound_head(page: *mut bindings::page) -> *mut bindings::page;
++    fn rust_helper_iov_page_size_of(head: *mut bindings::page) -> usize;
++    fn rust_helper_iov_page_shift() -> c_uint;
++}
++
++/// `page_copy_sane` — bounds check across compound pages.
++#[inline(always)]
++unsafe fn page_copy_sane(
++    page: *mut bindings::page,
++    offset: usize,
++    n: usize,
++) -> bool {
++    unsafe {
++        let page_size = rust_helper_iov_page_size();
++        let page_shift = rust_helper_iov_page_shift() as usize;
++        // upstream relies on size_t wraparound for the n+offset overflow guard
++        // (`n <= v` check) — wrapping arithmetic is required for exactness.
++        let mut v = n.wrapping_add(offset);
++
++        // The general case needs to access the page order in order to compute
++        // the page size. However, we mostly deal with order-0 pages and thus
++        // can avoid a possible cache line miss for requests that fit all
++        // page orders.
++        if n <= v && v <= page_size {
++            return true;
++        }
++
++        let head = rust_helper_iov_compound_head(page);
++        v = v.wrapping_add(((page as usize - head as usize) / core::mem::size_of::<bindings::page>()) << page_shift);
++
++        if n > v || v > rust_helper_iov_page_size_of(head) {
++            return false;
++        }
++        true
++    }
++}
++
++/// upstream `copy_page_to_iter` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn copy_page_to_iter(
++    page: *mut bindings::page,
++    mut offset: usize,
++    mut bytes: usize,
++    i: *mut bindings::iov_iter,
++) -> usize {
++    unsafe {
++        let mut res = 0usize;
++        let page_size = rust_helper_iov_page_size();
++        if !page_copy_sane(page, offset, bytes) {
++            return 0;
++        }
++        if (*i).data_source {
++            return 0;
++        }
++        let mut page = page.add(offset / page_size); // first subpage
++        offset %= page_size;
++        loop {
++            let kaddr = rust_helper_iov_kmap_local_page(page);
++            let n0 = core::cmp::min(bytes, page_size - offset);
++            let n = _copy_to_iter(
++                (kaddr as *mut u8).add(offset) as *const c_void,
++                n0,
++                i,
++            );
++            rust_helper_iov_kunmap_local(kaddr);
++            res += n;
++            bytes -= n;
++            if bytes == 0 || n == 0 {
++                break;
++            }
++            offset += n;
++            if offset == page_size {
++                page = page.add(1);
++                offset = 0;
++            }
++        }
++        res
++    }
++}
++kernel::export_c_symbol!(copy_page_to_iter);
++
++/// upstream `copy_page_to_iter_nofault` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn copy_page_to_iter_nofault(
++    page: *mut bindings::page,
++    offset: c_uint,
++    mut bytes: usize,
++    i: *mut bindings::iov_iter,
++) -> usize {
++    unsafe {
++        let mut res = 0usize;
++        let page_size = rust_helper_iov_page_size();
++        if !page_copy_sane(page, offset as usize, bytes) {
++            return 0;
++        }
++        if (*i).data_source {
++            return 0;
++        }
++        let mut page = page.add(offset as usize / page_size); // first subpage
++        let mut offset = offset as usize % page_size;
++        loop {
++            let kaddr = rust_helper_iov_kmap_local_page(page);
++            let n0 = core::cmp::min(bytes, page_size - offset);
++            let n = iterate_and_advance(
++                i,
++                n0,
++                (kaddr as *mut u8).add(offset) as *mut c_void,
++                copy_to_user_iter_nofault,
++                memcpy_to_iter,
++            );
++            rust_helper_iov_kunmap_local(kaddr);
++            res += n;
++            bytes -= n;
++            if bytes == 0 || n == 0 {
++                break;
++            }
++            offset += n;
++            if offset == page_size {
++                page = page.add(1);
++                offset = 0;
++            }
++        }
++        res
++    }
++}
++kernel::export_c_symbol!(copy_page_to_iter_nofault);
++
++/// upstream `copy_page_from_iter` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn copy_page_from_iter(
++    page: *mut bindings::page,
++    mut offset: usize,
++    mut bytes: usize,
++    i: *mut bindings::iov_iter,
++) -> usize {
++    unsafe {
++        let mut res = 0usize;
++        let page_size = rust_helper_iov_page_size();
++        if !page_copy_sane(page, offset, bytes) {
++            return 0;
++        }
++        let mut page = page.add(offset / page_size); // first subpage
++        offset %= page_size;
++        loop {
++            let kaddr = rust_helper_iov_kmap_local_page(page);
++            let n0 = core::cmp::min(bytes, page_size - offset);
++            let n = _copy_from_iter(
++                (kaddr as *mut u8).add(offset) as *mut c_void,
++                n0,
++                i,
++            );
++            rust_helper_iov_kunmap_local(kaddr);
++            res += n;
++            bytes -= n;
++            if bytes == 0 || n == 0 {
++                break;
++            }
++            offset += n;
++            if offset == page_size {
++                page = page.add(1);
++                offset = 0;
++            }
++        }
++        res
++    }
++}
++kernel::export_c_symbol!(copy_page_from_iter);
++
++// zeroing + pagefault primitives.
++#[allow(improper_ctypes)]
++extern "C" {
++    fn rust_helper_iov_clear_user(to: *mut c_void, len: usize) -> usize;
++    fn rust_helper_iov_folio_test_partial_kmap(folio: *mut bindings::folio) -> bool;
++    fn rust_helper_iov_pagefault_disable();
++    fn rust_helper_iov_pagefault_enable();
++}
++
++unsafe extern "C" fn zero_to_user_iter(
++    iter_to: *mut c_void,
++    _progress: usize,
++    len: usize,
++    _priv: *mut c_void,
++    _priv2: *mut c_void,
++) -> usize {
++    unsafe { rust_helper_iov_clear_user(iter_to, len) }
++}
++
++unsafe extern "C" fn zero_to_iter(
++    iter_to: *mut c_void,
++    _progress: usize,
++    len: usize,
++    _priv: *mut c_void,
++    _priv2: *mut c_void,
++) -> usize {
++    unsafe {
++        core::ptr::write_bytes(iter_to as *mut u8, 0, len);
++        0
++    }
++}
++
++/// upstream `iov_iter_zero` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn iov_iter_zero(bytes: usize, i: *mut bindings::iov_iter) -> usize {
++    unsafe {
++        iterate_and_advance(
++            i,
++            bytes,
++            core::ptr::null_mut(),
++            zero_to_user_iter,
++            zero_to_iter,
++        )
++    }
++}
++kernel::export_c_symbol!(iov_iter_zero);
++
++/// upstream `copy_folio_from_iter_atomic` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn copy_folio_from_iter_atomic(
++    folio: *mut bindings::folio,
++    mut offset: usize,
++    bytes: usize,
++    i: *mut bindings::iov_iter,
++) -> usize {
++    unsafe {
++        let page_size = rust_helper_iov_page_size();
++        let mut copied = 0usize;
++
++        if !page_copy_sane(folio as *mut bindings::page, offset, bytes) {
++            return 0;
++        }
++        if !(*i).data_source {
++            return 0;
++        }
++
++        loop {
++            let to = rust_helper_iov_kmap_local_folio(folio, offset);
++
++            let mut n = bytes - copied;
++            if rust_helper_iov_folio_test_partial_kmap(folio)
++                && n > page_size - rust_helper_iov_offset_in_page(offset)
++            {
++                n = page_size - rust_helper_iov_offset_in_page(offset);
++            }
++
++            rust_helper_iov_pagefault_disable();
++            let n = __copy_from_iter(to, n, i);
++            rust_helper_iov_pagefault_enable();
++            rust_helper_iov_kunmap_local(to);
++            copied += n;
++            offset += n;
++            if copied == bytes || n == 0 {
++                break;
++            }
++        }
++
++        copied
++    }
++}
++kernel::export_c_symbol!(copy_folio_from_iter_atomic);
++
++// advance/revert machinery — exact upstream cursor arithmetic.
++#[allow(improper_ctypes)]
++extern "C" {
++    fn rust_helper_iov_max_rw_count() -> usize;
++    fn rust_helper_iov_folioq_prev(folioq: *const bindings::folio_queue) -> *const bindings::folio_queue;
++    fn rust_helper_iov_bug();
++}
++
++#[inline(always)]
++unsafe fn iov_iter_is_discard(i: *const bindings::iov_iter) -> bool {
++    unsafe { (*i).iter_type == ITER_DISCARD }
++}
++
++unsafe fn iov_iter_bvec_advance(i: *mut bindings::iov_iter, mut size: usize) {
++    unsafe {
++        if rust_helper_iov_iter_count(i) == 0 {
++            return;
++        }
++        rust_helper_iov_iter_set_count(i, rust_helper_iov_iter_count(i) - size);
++
++        size += (*i).iov_offset;
++
++        let first = rust_helper_iov_iter_bvec(i);
++        let mut bvec = first;
++        let end = bvec.add(rust_helper_iov_iter_nr_segs(i) as usize);
++        while bvec < end {
++            if size < (*bvec).bv_len as usize {
++                break;
++            }
++            size -= (*bvec).bv_len as usize;
++            bvec = bvec.add(1);
++        }
++        (*i).iov_offset = size;
++        let advanced = bvec.offset_from(first) as c_ulong;
++        rust_helper_iov_iter_set_nr_segs(i, rust_helper_iov_iter_nr_segs(i) - advanced);
++        rust_helper_iov_iter_set_bvec(i, bvec);
++    }
++}
++
++unsafe fn iov_iter_iovec_advance(i: *mut bindings::iov_iter, mut size: usize) {
++    unsafe {
++        // iovec and kvec have identical layouts — upstream shares this walker.
++        if rust_helper_iov_iter_count(i) == 0 {
++            return;
++        }
++        rust_helper_iov_iter_set_count(i, rust_helper_iov_iter_count(i) - size);
++
++        size += (*i).iov_offset; // from beginning of current segment
++        let first = rust_helper_iov_iter_iov(i);
++        let mut iov = first;
++        let end = iov.add(rust_helper_iov_iter_nr_segs(i) as usize);
++        while iov < end {
++            if size < (*iov).iov_len {
++                break;
++            }
++            size -= (*iov).iov_len;
++            iov = iov.add(1);
++        }
++        (*i).iov_offset = size;
++        let advanced = iov.offset_from(first) as c_ulong;
++        rust_helper_iov_iter_set_nr_segs(i, rust_helper_iov_iter_nr_segs(i) - advanced);
++        rust_helper_iov_iter_set_iov(i, iov);
++    }
++}
++
++unsafe fn iov_iter_folioq_advance(i: *mut bindings::iov_iter, mut size: usize) {
++    unsafe {
++        let mut folioq = rust_helper_iov_iter_folioq(i);
++        let mut slot = rust_helper_iov_iter_folioq_slot(i) as c_uint;
++
++        if rust_helper_iov_iter_count(i) == 0 {
++            return;
++        }
++        rust_helper_iov_iter_set_count(i, rust_helper_iov_iter_count(i) - size);
++
++        if slot >= rust_helper_iov_folioq_nr_slots(folioq) {
++            folioq = rust_helper_iov_folioq_next(folioq);
++            slot = 0;
++        }
++
++        size += (*i).iov_offset; // From beginning of current segment.
++        loop {
++            let fsize = rust_helper_iov_folioq_folio_size(folioq, slot);
++            if size < fsize {
++                break;
++            }
++            size -= fsize;
++            slot += 1;
++            if slot >= rust_helper_iov_folioq_nr_slots(folioq)
++                && !rust_helper_iov_folioq_next(folioq).is_null()
++            {
++                folioq = rust_helper_iov_folioq_next(folioq);
++                slot = 0;
++            }
++            if size == 0 {
++                break;
++            }
++        }
++
++        (*i).iov_offset = size;
++        rust_helper_iov_iter_set_folioq_slot(i, slot as c_ulong);
++        rust_helper_iov_iter_set_folioq(i, folioq);
++    }
++}
++
++/// upstream `iov_iter_advance` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn iov_iter_advance(i: *mut bindings::iov_iter, mut size: usize) {
++    unsafe {
++        if rust_helper_iov_iter_count(i) < size {
++            size = rust_helper_iov_iter_count(i);
++        }
++        if iter_is_ubuf(i) || iov_iter_is_xarray(i) {
++            (*i).iov_offset += size;
++            rust_helper_iov_iter_set_count(i, rust_helper_iov_iter_count(i) - size);
++        } else if iter_is_iovec(i) || iov_iter_is_kvec(i) {
++            iov_iter_iovec_advance(i, size);
++        } else if iov_iter_is_bvec(i) {
++            iov_iter_bvec_advance(i, size);
++        } else if iov_iter_is_folioq(i) {
++            iov_iter_folioq_advance(i, size);
++        } else if iov_iter_is_discard(i) {
++            rust_helper_iov_iter_set_count(i, rust_helper_iov_iter_count(i) - size);
++        }
++    }
++}
++kernel::export_c_symbol!(iov_iter_advance);
++
++unsafe fn iov_iter_folioq_revert(i: *mut bindings::iov_iter, mut unroll: usize) {
++    unsafe {
++        let mut folioq = rust_helper_iov_iter_folioq(i);
++        let mut slot = rust_helper_iov_iter_folioq_slot(i) as c_int;
++
++        loop {
++            if slot == 0 {
++                folioq = rust_helper_iov_folioq_prev(folioq);
++                slot = rust_helper_iov_folioq_nr_slots(folioq) as c_int;
++            }
++            slot -= 1;
++
++            let fsize = rust_helper_iov_folioq_folio_size(folioq, slot as c_uint);
++            if unroll <= fsize {
++                (*i).iov_offset = fsize - unroll;
++                break;
++            }
++            unroll -= fsize;
++        }
++
++        rust_helper_iov_iter_set_folioq_slot(i, slot as c_ulong);
++        rust_helper_iov_iter_set_folioq(i, folioq);
++    }
++}
++
++/// upstream `iov_iter_revert` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn iov_iter_revert(i: *mut bindings::iov_iter, mut unroll: usize) {
++    unsafe {
++        if unroll == 0 {
++            return;
++        }
++        if unroll > rust_helper_iov_max_rw_count() {
++            // upstream WARN_ON — condition drives the return in all configs.
++            return;
++        }
++        rust_helper_iov_iter_set_count(i, rust_helper_iov_iter_count(i) + unroll);
++        if iov_iter_is_discard(i) {
++            return;
++        }
++        if unroll <= (*i).iov_offset {
++            (*i).iov_offset -= unroll;
++            return;
++        }
++        unroll -= (*i).iov_offset;
++        if iov_iter_is_xarray(i) || iter_is_ubuf(i) {
++            // upstream BUG() — over-revert beyond the pinned range.
++            rust_helper_iov_bug();
++        } else if iov_iter_is_bvec(i) {
++            let mut bvec = rust_helper_iov_iter_bvec(i);
++            loop {
++                bvec = bvec.sub(1);
++                let n = (*bvec).bv_len as usize;
++                rust_helper_iov_iter_set_nr_segs(i, rust_helper_iov_iter_nr_segs(i) + 1);
++                if unroll <= n {
++                    rust_helper_iov_iter_set_bvec(i, bvec);
++                    (*i).iov_offset = n - unroll;
++                    return;
++                }
++                unroll -= n;
++            }
++        } else if iov_iter_is_folioq(i) {
++            (*i).iov_offset = 0;
++            iov_iter_folioq_revert(i, unroll);
++        } else {
++            // same logics for iovec and kvec
++            let mut iov = rust_helper_iov_iter_iov(i);
++            loop {
++                iov = iov.sub(1);
++                let n = (*iov).iov_len;
++                rust_helper_iov_iter_set_nr_segs(i, rust_helper_iov_iter_nr_segs(i) + 1);
++                if unroll <= n {
++                    rust_helper_iov_iter_set_iov(i, iov);
++                    (*i).iov_offset = n - unroll;
++                    return;
++                }
++                unroll -= n;
++            }
++        }
++    }
++}
++kernel::export_c_symbol!(iov_iter_revert);
++
++/// upstream `iov_iter_single_seg_count` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn iov_iter_single_seg_count(i: *const bindings::iov_iter) -> usize {
++    unsafe {
++        if rust_helper_iov_iter_nr_segs(i as *mut bindings::iov_iter) > 1 {
++            if iter_is_iovec(i) || iov_iter_is_kvec(i) {
++                let iov = rust_helper_iov_iter_iov(i as *mut bindings::iov_iter);
++                return core::cmp::min(
++                    rust_helper_iov_iter_count(i),
++                    (*iov).iov_len - (*i).iov_offset,
++                );
++            }
++            if iov_iter_is_bvec(i) {
++                let bvec = rust_helper_iov_iter_bvec(i as *mut bindings::iov_iter);
++                return core::cmp::min(
++                    rust_helper_iov_iter_count(i),
++                    (*bvec).bv_len as usize - (*i).iov_offset,
++                );
++            }
++        }
++        if iov_iter_is_folioq(i) {
++            let count = rust_helper_iov_iter_count(i);
++            if count == 0 {
++                return 0;
++            }
++            let folioq = rust_helper_iov_iter_folioq(i as *mut bindings::iov_iter);
++            let slot = rust_helper_iov_iter_folioq_slot(i as *mut bindings::iov_iter) as c_uint;
++            return core::cmp::min(rust_helper_iov_folioq_folio_size(folioq, slot), count);
++        }
++        rust_helper_iov_iter_count(i)
++    }
++}
++kernel::export_c_symbol!(iov_iter_single_seg_count);
++
++/// upstream `iov_iter_kvec` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn iov_iter_kvec(
++    i: *mut bindings::iov_iter,
++    direction: c_uint,
++    kvec: *const bindings::kvec,
++    nr_segs: c_ulong,
++    count: usize,
++) {
++    unsafe {
++        core::ptr::write_bytes(i as *mut u8, 0, core::mem::size_of::<bindings::iov_iter>());
++        (*i).iter_type = ITER_KVEC;
++        (*i).data_source = direction != 0;
++        rust_helper_iov_iter_set_kvec(i, kvec);
++        rust_helper_iov_iter_set_nr_segs(i, nr_segs);
++        (*i).iov_offset = 0;
++        rust_helper_iov_iter_set_count(i, count);
++    }
++}
++kernel::export_c_symbol!(iov_iter_kvec);
++
++/// upstream `iov_iter_bvec` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn iov_iter_bvec(
++    i: *mut bindings::iov_iter,
++    direction: c_uint,
++    bvec: *const bindings::bio_vec,
++    nr_segs: c_ulong,
++    count: usize,
++) {
++    unsafe {
++        core::ptr::write_bytes(i as *mut u8, 0, core::mem::size_of::<bindings::iov_iter>());
++        (*i).iter_type = ITER_BVEC;
++        (*i).data_source = direction != 0;
++        rust_helper_iov_iter_set_bvec(i, bvec);
++        rust_helper_iov_iter_set_nr_segs(i, nr_segs);
++        (*i).iov_offset = 0;
++        rust_helper_iov_iter_set_count(i, count);
++    }
++}
++kernel::export_c_symbol!(iov_iter_bvec);
++
++/// upstream `iov_iter_folio_queue` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn iov_iter_folio_queue(
++    i: *mut bindings::iov_iter,
++    direction: c_uint,
++    folioq: *const bindings::folio_queue,
++    first_slot: c_uint,
++    offset: c_uint,
++    count: usize,
++) {
++    unsafe {
++        core::ptr::write_bytes(i as *mut u8, 0, core::mem::size_of::<bindings::iov_iter>());
++        (*i).iter_type = ITER_FOLIOQ;
++        (*i).data_source = direction != 0;
++        rust_helper_iov_iter_set_folioq(i, folioq);
++        rust_helper_iov_iter_set_folioq_slot(i, first_slot as c_ulong);
++        rust_helper_iov_iter_set_count(i, count);
++        (*i).iov_offset = offset as usize;
++    }
++}
++kernel::export_c_symbol!(iov_iter_folio_queue);
++
++/// upstream `iov_iter_xarray` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn iov_iter_xarray(
++    i: *mut bindings::iov_iter,
++    direction: c_uint,
++    xarray: *mut bindings::xarray,
++    start: c_long,
++    count: usize,
++) {
++    unsafe {
++        core::ptr::write_bytes(i as *mut u8, 0, core::mem::size_of::<bindings::iov_iter>());
++        (*i).iter_type = ITER_XARRAY;
++        (*i).data_source = direction != 0;
++        rust_helper_iov_iter_set_xarray(i, xarray);
++        rust_helper_iov_iter_set_xarray_start(i, start as c_long);
++        rust_helper_iov_iter_set_count(i, count);
++        (*i).iov_offset = 0;
++    }
++}
++kernel::export_c_symbol!(iov_iter_xarray);
++
++/// upstream `iov_iter_discard` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn iov_iter_discard(
++    i: *mut bindings::iov_iter,
++    _direction: c_uint,
++    count: usize,
++) {
++    unsafe {
++        core::ptr::write_bytes(i as *mut u8, 0, core::mem::size_of::<bindings::iov_iter>());
++        (*i).iter_type = ITER_DISCARD;
++        (*i).data_source = false;
++        rust_helper_iov_iter_set_count(i, count);
++        (*i).iov_offset = 0;
++    }
++}
++kernel::export_c_symbol!(iov_iter_discard);
++
++// alignment — bit-or aggregation over segments, exact upstream arithmetic.
++unsafe fn iov_iter_alignment_iovec(i: *const bindings::iov_iter) -> c_ulong {
++    unsafe {
++        let mut iov = rust_helper_iov_iter_iov(i as *mut bindings::iov_iter);
++        let mut res: c_ulong = 0;
++        let mut size = rust_helper_iov_iter_count(i);
++        let mut skip = (*i).iov_offset;
++
++        loop {
++            let mut len = (*iov).iov_len - skip;
++            if len != 0 {
++                res |= ((*iov).iov_base as c_ulong).wrapping_add(skip as c_ulong);
++                if len > size {
++                    len = size;
++                }
++                res |= len as c_ulong;
++                size -= len;
++            }
++            iov = iov.add(1);
++            skip = 0;
++            if size == 0 {
++                break;
++            }
++        }
++        res
++    }
++}
++
++unsafe fn iov_iter_alignment_bvec(i: *const bindings::iov_iter) -> c_ulong {
++    unsafe {
++        let mut bvec = rust_helper_iov_iter_bvec(i as *mut bindings::iov_iter);
++        let mut res: c_ulong = 0;
++        let mut size = rust_helper_iov_iter_count(i);
++        let mut skip = (*i).iov_offset;
++
++        loop {
++            let mut len = (*bvec).bv_len as usize - skip;
++            res |= ((*bvec).bv_offset as c_ulong).wrapping_add(skip as c_ulong);
++            if len > size {
++                len = size;
++            }
++            res |= len as c_ulong;
++            bvec = bvec.add(1);
++            size -= len;
++            skip = 0;
++            if size == 0 {
++                break;
++            }
++        }
++        res
++    }
++}
++
++/// upstream `iov_iter_alignment` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn iov_iter_alignment(i: *const bindings::iov_iter) -> c_ulong {
++    unsafe {
++        if iter_is_ubuf(i) {
++            let size = rust_helper_iov_iter_count(i);
++            if size != 0 {
++                return ((rust_helper_iov_iter_ubuf(i as *mut bindings::iov_iter) as c_ulong)
++                    .wrapping_add((*i).iov_offset as c_ulong))
++                    | size as c_ulong;
++            }
++            return 0;
++        }
++
++        // An empty iterator may have no segment array at all.
++        if rust_helper_iov_iter_count(i) == 0 {
++            return 0;
++        }
++
++        // iovec and kvec have identical layouts
++        if iter_is_iovec(i) || iov_iter_is_kvec(i) {
++            return iov_iter_alignment_iovec(i);
++        }
++
++        if iov_iter_is_bvec(i) {
++            return iov_iter_alignment_bvec(i);
++        }
++
++        // With both xarray and folioq types, we're dealing with whole folios.
++        if iov_iter_is_folioq(i) {
++            return (*i).iov_offset as c_ulong | rust_helper_iov_iter_count(i) as c_ulong;
++        }
++        if iov_iter_is_xarray(i) {
++            return ((rust_helper_iov_iter_xarray_start(i as *mut bindings::iov_iter) as c_ulong)
++                .wrapping_add((*i).iov_offset as c_ulong))
++                | rust_helper_iov_iter_count(i) as c_ulong;
++        }
++
++        0
++    }
++}
++kernel::export_c_symbol!(iov_iter_alignment);
++
++/// upstream `iov_iter_gap_alignment` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn iov_iter_gap_alignment(i: *const bindings::iov_iter) -> c_ulong {
++    unsafe {
++        let mut res: c_ulong = 0;
++        let mut v: c_ulong = 0;
++        let mut size = rust_helper_iov_iter_count(i);
++
++        if iter_is_ubuf(i) {
++            return 0;
++        }
++
++        if !iter_is_iovec(i) {
++            // upstream WARN_ON(!iter_is_iovec(i)) — condition drives return.
++            return !0u32 as c_ulong;
++        }
++
++        let base_iov = rust_helper_iov_iter_iov(i as *mut bindings::iov_iter);
++        let nr_segs = rust_helper_iov_iter_nr_segs(i as *mut bindings::iov_iter);
++        let mut k = 0 as c_ulong;
++        while k < nr_segs {
++            let iov = base_iov.add(k as usize);
++            if (*iov).iov_len != 0 {
++                let base = (*iov).iov_base as c_ulong;
++                if v != 0 {
++                    // if not the first one — this start | previous end
++                    res |= base | v;
++                }
++                v = base.wrapping_add((*iov).iov_len as c_ulong);
++                if size <= (*iov).iov_len {
++                    break;
++                }
++                size -= (*iov).iov_len;
++            }
++            k += 1;
++        }
++        res
++    }
++}
++kernel::export_c_symbol!(iov_iter_gap_alignment);
++
++// get_pages machinery primitives.
++#[allow(improper_ctypes)]
++extern "C" {
++    fn rust_helper_iov_kvmalloc_page_array(count: c_uint) -> *mut *mut bindings::page;
++    fn rust_helper_iov_get_page(page: *mut bindings::page);
++    fn rust_helper_iov_folio_page(folio: *mut bindings::folio, n: usize) -> *mut bindings::page;
++    fn rust_helper_iov_folio_get(folio: *mut bindings::folio);
++    fn rust_helper_iov_folio_file_page(folio: *mut bindings::folio, index: c_ulong) -> *mut bindings::page;
++    fn rust_helper_iov_xas_load(xas: *mut bindings::xa_state) -> *mut c_void;
++    fn rust_helper_iov_xas_reload(xas: *mut bindings::xa_state) -> *mut c_void;
++}
++
++/// `want_pages_array` — size the page pointer array, kvmalloc if caller gave none.
++#[inline(always)]
++unsafe fn want_pages_array(
++    res: *mut *mut *mut bindings::page,
++    size: usize,
++    start: usize,
++    maxpages: c_uint,
++) -> c_uint {
++    unsafe {
++        let page_size = rust_helper_iov_page_size();
++        let count = ((size + start) + (page_size - 1)) / page_size; // DIV_ROUND_UP
++        let mut count = count as c_uint;
++        if count > maxpages {
++            count = maxpages;
++        }
++        // upstream WARN_ON(!count) — caller should have prevented that.
++        if (*res).is_null() {
++            *res = rust_helper_iov_kvmalloc_page_array(count);
++            if (*res).is_null() {
++                return 0;
++            }
++        }
++        count
++    }
++}
++
++const EIO: c_int = 5;
++const ENOMEM: c_int = 12;
++
++unsafe fn iter_folioq_get_pages(
++    iter: *mut bindings::iov_iter,
++    ppages: *mut *mut *mut bindings::page,
++    maxsize: usize,
++    maxpages: c_uint,
++    _start_offset: *mut usize,
++) -> c_long {
++    unsafe {
++        let page_size = rust_helper_iov_page_size();
++        let mut folioq = rust_helper_iov_iter_folioq(iter);
++        let mut slot = rust_helper_iov_iter_folioq_slot(iter) as c_uint;
++        let mut extracted = 0usize;
++        let mut count = rust_helper_iov_iter_count(iter);
++        let mut iov_offset = (*iter).iov_offset;
++
++        if slot >= rust_helper_iov_folioq_nr_slots(folioq) {
++            folioq = rust_helper_iov_folioq_next(folioq);
++            slot = 0;
++            if iov_offset != 0 {
++                // upstream WARN_ON(iov_offset != 0) then -EIO
++                return -EIO as c_long;
++            }
++        }
++
++        // upstream `iov_offset & ~PAGE_MASK` — offset-within-page bits.
++        let maxpages = want_pages_array(ppages, maxsize, iov_offset & (page_size - 1), maxpages);
++        if maxpages == 0 {
++            return -ENOMEM as c_long;
++        }
++        let mut maxpages = maxpages;
++        *_start_offset = iov_offset & (page_size - 1);
++        let mut pages = *ppages;
++
++        loop {
++            let folio = rust_helper_iov_folioq_folio(folioq, slot);
++            let offset = iov_offset;
++            let fsize = rust_helper_iov_folioq_folio_size(folioq, slot);
++            let mut part = page_size - offset % page_size;
++
++            if offset < fsize {
++                part = core::cmp::min(part, core::cmp::min(maxsize - extracted, fsize - offset));
++                count -= part;
++                iov_offset += part;
++                extracted += part;
++
++                *pages = rust_helper_iov_folio_page(folio, offset / page_size);
++                rust_helper_iov_get_page(*pages);
++                pages = pages.add(1);
++                maxpages -= 1;
++            }
++
++            if maxpages == 0 || extracted >= maxsize {
++                break;
++            }
++
++            if iov_offset >= fsize {
++                iov_offset = 0;
++                slot += 1;
++                if slot == rust_helper_iov_folioq_nr_slots(folioq)
++                    && !rust_helper_iov_folioq_next(folioq).is_null()
++                {
++                    folioq = rust_helper_iov_folioq_next(folioq);
++                    slot = 0;
++                }
++            }
++        }
++
++        rust_helper_iov_iter_set_count(iter, count);
++        (*iter).iov_offset = iov_offset;
++        rust_helper_iov_iter_set_folioq(iter, folioq);
++        rust_helper_iov_iter_set_folioq_slot(iter, slot as c_ulong);
++        extracted as c_long
++    }
++}
++
++/// `iter_xarray_populate_pages` — rcu-protected walk collecting folio pages.
++unsafe fn iter_xarray_populate_pages(
++    pages: *mut *mut bindings::page,
++    xa: *mut bindings::xarray,
++    index: c_ulong,
++    nr_pages: c_uint,
++) -> c_long {
++    unsafe {
++        let mut xas: bindings::xa_state = core::mem::zeroed();
++        rust_helper_iov_xas_init(&mut xas, xa, index);
++        let mut ret = 0 as c_uint;
++
++        rust_helper_iov_rcu_read_lock();
++        // upstream `for (folio = xas_load(&xas); folio; folio = xas_next(&xas))` —
++        // xas_load exactly once, then xas_next at every subsequent iteration
++        // including after `continue` paths.
++        let mut first = true;
++        loop {
++            let entry = if first {
++                first = false;
++                rust_helper_iov_xas_load(&mut xas)
++            } else {
++                rust_helper_iov_xas_next(&mut xas)
++            };
++            let folio = entry as *mut bindings::folio;
++            if entry.is_null() {
++                break;
++            }
++            if rust_helper_iov_xas_retry(&mut xas, entry) {
++                continue;
++            }
++
++            // Has the folio moved or been split?
++            if folio != rust_helper_iov_xas_reload(&mut xas) as *mut bindings::folio {
++                rust_helper_iov_xas_reset(&mut xas);
++                continue;
++            }
++
++            *pages.add(ret as usize) =
++                rust_helper_iov_folio_file_page(folio, xas.xa_index as u64);
++            rust_helper_iov_folio_get(folio);
++            ret += 1;
++            if ret == nr_pages {
++                break;
++            }
++        }
++        rust_helper_iov_rcu_read_unlock();
++        ret as c_long
++    }
++}
++
++// GUP / page-pinning primitives.
++#[allow(improper_ctypes)]
++extern "C" {
++    fn rust_helper_iov_get_user_pages_fast(
++        addr: c_ulong,
++        nr_pages: c_int,
++        gup_flags: c_uint,
++        pages: *mut *mut bindings::page,
++    ) -> c_int;
++    fn rust_helper_iov_foll_write() -> c_uint;
++    fn rust_helper_iov_foll_nofault() -> c_uint;
++    fn rust_helper_iov_page_folio(page: *mut bindings::page) -> *mut bindings::folio;
++    fn rust_helper_iov_folio_test_slab(folio: *mut bindings::folio) -> bool;
++    fn rust_helper_iov_kvfree(ptr: *mut c_void);
++}
++
++const EFAULT: c_int = 14;
++
++/// `iov_iter_rw` — header inline: data_source ? WRITE : READ.
++#[inline(always)]
++unsafe fn iov_iter_rw(i: *const bindings::iov_iter) -> c_uint {
++    unsafe {
++        if (*i).data_source {
++            1
++        } else {
++            0
++        }
++    }
++}
++
++/// `first_iovec_segment` — locate the first nonempty user segment.
++unsafe fn first_iovec_segment(i: *const bindings::iov_iter, size: *mut usize) -> c_ulong {
++    unsafe {
++        if iter_is_ubuf(i) {
++            return (rust_helper_iov_iter_ubuf(i as *mut bindings::iov_iter) as c_ulong)
++                .wrapping_add((*i).iov_offset as c_ulong);
++        }
++
++        let mut skip = (*i).iov_offset;
++        let nr_segs = rust_helper_iov_iter_nr_segs(i as *mut bindings::iov_iter);
++        let base = rust_helper_iov_iter_iov(i as *mut bindings::iov_iter);
++        let mut k = 0 as c_long;
++        while k < nr_segs as c_long {
++            let iov = base.add(k as usize);
++            let len = (*iov).iov_len - skip;
++
++            if len != 0 {
++                if *size > len {
++                    *size = len;
++                }
++                return ((*iov).iov_base as c_ulong).wrapping_add(skip as c_ulong);
++            }
++            k += 1;
++            skip = 0;
++        }
++        // upstream BUG() — empty iterators never reach here.
++        rust_helper_iov_bug();
++        0
++    }
++}
++
++/// `first_bvec_segment` — locate the first bvec page.
++unsafe fn first_bvec_segment(
++    i: *const bindings::iov_iter,
++    size: *mut usize,
++    start: *mut usize,
++) -> *mut bindings::page {
++    unsafe {
++        let page_size = rust_helper_iov_page_size();
++        let bvec = rust_helper_iov_iter_bvec(i as *mut bindings::iov_iter);
++        let mut skip = (*i).iov_offset;
++
++        let len = (*bvec).bv_len as usize - skip;
++        if *size > len {
++            *size = len;
++        }
++        skip += (*bvec).bv_offset as usize;
++        let page = (*bvec).bv_page.add(skip / page_size);
++        *start = skip % page_size;
++        page
++    }
++}
++
++/// `iter_xarray_get_pages` — pin pages covering an xarray range.
++unsafe fn iter_xarray_get_pages(
++    i: *mut bindings::iov_iter,
++    pages: *mut *mut *mut bindings::page,
++    mut maxsize: usize,
++    maxpages: c_uint,
++    _start_offset: *mut usize,
++) -> c_long {
++    unsafe {
++        let page_size = rust_helper_iov_page_size();
++        let page_shift = rust_helper_iov_page_shift() as usize;
++
++        let pos = rust_helper_iov_iter_xarray_start(i) + (*i).iov_offset as c_long;
++        let index = (pos >> page_shift) as c_ulong;
++        let offset = (pos as usize) & (page_size - 1);
++        *_start_offset = offset;
++
++        let count = want_pages_array(pages, maxsize, offset, maxpages);
++        if count == 0 {
++            return -ENOMEM as c_long;
++        }
++        let nr = iter_xarray_populate_pages(*pages, rust_helper_iov_iter_xarray(i), index, count);
++        if nr == 0 {
++            return 0;
++        }
++
++        maxsize = core::cmp::min((nr as usize) * page_size - offset, maxsize);
++        (*i).iov_offset += maxsize;
++        rust_helper_iov_iter_set_count(i, rust_helper_iov_iter_count(i) - maxsize);
++        maxsize as c_long
++    }
++}
++
++/// `__iov_iter_get_pages_alloc` — the exported-family engine.
++unsafe fn __iov_iter_get_pages_alloc(
++    i: *mut bindings::iov_iter,
++    pages: *mut *mut *mut bindings::page,
++    mut maxsize: usize,
++    maxpages: c_uint,
++    start: *mut usize,
++) -> c_long {
++    unsafe {
++        let page_size = rust_helper_iov_page_size();
++        let mut gup_flags = 0 as c_uint;
++
++        if maxsize > rust_helper_iov_iter_count(i) {
++            maxsize = rust_helper_iov_iter_count(i);
++        }
++        if maxsize == 0 {
++            return 0;
++        }
++        if maxsize > rust_helper_iov_max_rw_count() {
++            maxsize = rust_helper_iov_max_rw_count();
++        }
++
++        if user_backed_iter(i) {
++            if iov_iter_rw(i) != 1 {
++                gup_flags |= rust_helper_iov_foll_write();
++            }
++            if (*i).nofault {
++                gup_flags |= rust_helper_iov_foll_nofault();
++            }
++
++            let mut ms = maxsize;
++            let addr0 = first_iovec_segment(i, &mut ms);
++            maxsize = ms;
++            *start = (addr0 as usize) % page_size;
++            let addr = addr0 & !(page_size as c_ulong - 1);
++            let n = want_pages_array(pages, maxsize, *start, maxpages);
++            if n == 0 {
++                return -ENOMEM as c_long;
++            }
++            let res = rust_helper_iov_get_user_pages_fast(addr, n as c_int, gup_flags, *pages);
++            if res <= 0 {
++                return res as c_long;
++            }
++            maxsize = core::cmp::min(maxsize, (res as usize) * page_size - *start);
++            iov_iter_advance(i, maxsize);
++            return maxsize as c_long;
++        }
++        if iov_iter_is_bvec(i) {
++            let mut ms = maxsize;
++            let page = first_bvec_segment(i, &mut ms, start);
++            maxsize = ms;
++            let n = want_pages_array(pages, maxsize, *start, maxpages);
++            if n == 0 {
++                return -ENOMEM as c_long;
++            }
++            let p = *pages;
++            let mut k = 0 as c_uint;
++            while k < n {
++                let folio = rust_helper_iov_page_folio(page.add(k as usize));
++                *p.add(k as usize) = page.add(k as usize);
++                if !rust_helper_iov_folio_test_slab(folio) {
++                    rust_helper_iov_folio_get(folio);
++                }
++                k += 1;
++            }
++            maxsize = core::cmp::min(maxsize, (n as usize) * page_size - *start);
++            rust_helper_iov_iter_set_count(i, rust_helper_iov_iter_count(i) - maxsize);
++            (*i).iov_offset += maxsize;
++            let bvec = rust_helper_iov_iter_bvec(i);
++            if (*i).iov_offset == (*bvec).bv_len as usize {
++                (*i).iov_offset = 0;
++                rust_helper_iov_iter_set_bvec(i, bvec.add(1));
++                rust_helper_iov_iter_set_nr_segs(i, rust_helper_iov_iter_nr_segs(i) - 1);
++            }
++            return maxsize as c_long;
++        }
++        if iov_iter_is_folioq(i) {
++            return iter_folioq_get_pages(i, pages, maxsize, maxpages, start);
++        }
++        if iov_iter_is_xarray(i) {
++            return iter_xarray_get_pages(i, pages, maxsize, maxpages, start);
++        }
++        -EFAULT as c_long
++    }
++}
++
++/// upstream `iov_iter_get_pages2` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn iov_iter_get_pages2(
++    i: *mut bindings::iov_iter,
++    pages: *mut *mut bindings::page,
++    maxsize: usize,
++    maxpages: c_uint,
++    start: *mut usize,
++) -> c_long {
++    unsafe {
++        if maxpages == 0 {
++            return 0;
++        }
++        if pages.is_null() {
++            rust_helper_iov_bug();
++        }
++        // upstream passes &pages — a local copy of the caller's pointer.
++        let mut local = pages;
++        __iov_iter_get_pages_alloc(i, &mut local, maxsize, maxpages, start)
++    }
++}
++kernel::export_c_symbol!(iov_iter_get_pages2);
++
++/// upstream `iov_iter_get_pages_alloc2` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn iov_iter_get_pages_alloc2(
++    i: *mut bindings::iov_iter,
++    pages: *mut *mut *mut bindings::page,
++    maxsize: usize,
++    start: *mut usize,
++) -> c_long {
++    unsafe {
++        *pages = core::ptr::null_mut();
++        let len = __iov_iter_get_pages_alloc(i, pages, maxsize, !0u32, start);
++        if len <= 0 {
++            rust_helper_iov_kvfree(*pages as *mut c_void);
++            *pages = core::ptr::null_mut();
++        }
++        len
++    }
++}
++kernel::export_c_symbol!(iov_iter_get_pages_alloc2);
++
++// npages — page-count estimation over segments.
++unsafe fn iov_npages(i: *const bindings::iov_iter, maxpages: c_int) -> c_int {
++    unsafe {
++        let page_size = rust_helper_iov_page_size();
++        let mut skip = (*i).iov_offset;
++        let mut size = rust_helper_iov_iter_count(i);
++        let mut p = rust_helper_iov_iter_iov(i as *mut bindings::iov_iter);
++        let mut npages = 0 as c_int;
++
++        while size != 0 {
++            let offs = (((*p).iov_base as usize).wrapping_add(skip)) % page_size;
++            let len = core::cmp::min((*p).iov_len - skip, size);
++
++            if len != 0 {
++                size -= len;
++                npages += ((offs + len) + (page_size - 1)) as c_int / page_size as c_int;
++                if npages > maxpages {
++                    return maxpages;
++                }
++            }
++            skip = 0;
++            p = p.add(1);
++        }
++        npages
++    }
++}
++
++unsafe fn bvec_npages(i: *const bindings::iov_iter, maxpages: c_int) -> c_int {
++    unsafe {
++        let page_size = rust_helper_iov_page_size();
++        let mut skip = (*i).iov_offset;
++        let mut size = rust_helper_iov_iter_count(i);
++        let mut p = rust_helper_iov_iter_bvec(i as *mut bindings::iov_iter);
++        let mut npages = 0 as c_int;
++
++        while size != 0 {
++            let offs = ((*p).bv_offset as usize + skip) % page_size;
++            let len = core::cmp::min((*p).bv_len as usize - skip, size);
++
++            size -= len;
++            npages += ((offs + len) + (page_size - 1)) as c_int / page_size as c_int;
++            if npages > maxpages {
++                return maxpages;
++            }
++            skip = 0;
++            p = p.add(1);
++        }
++        npages
++    }
++}
++
++/// upstream `iov_iter_npages` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn iov_iter_npages(i: *const bindings::iov_iter, maxpages: c_int) -> c_int {
++    unsafe {
++        let page_size = rust_helper_iov_page_size();
++        if rust_helper_iov_iter_count(i) == 0 {
++            return 0;
++        }
++        if iter_is_ubuf(i) {
++            let base = rust_helper_iov_iter_ubuf(i as *mut bindings::iov_iter) as usize;
++            let offs = base.wrapping_add((*i).iov_offset) % page_size;
++            let npages = ((offs + rust_helper_iov_iter_count(i)) + (page_size - 1)) / page_size;
++            return core::cmp::min(npages as c_int, maxpages);
++        }
++        // iovec and kvec have identical layouts
++        if iter_is_iovec(i) || iov_iter_is_kvec(i) {
++            return iov_npages(i, maxpages);
++        }
++        if iov_iter_is_bvec(i) {
++            return bvec_npages(i, maxpages);
++        }
++        if iov_iter_is_folioq(i) {
++            let offset = (*i).iov_offset % page_size;
++            let npages = ((offset + rust_helper_iov_iter_count(i)) + (page_size - 1)) / page_size;
++            return core::cmp::min(npages as c_int, maxpages);
++        }
++        if iov_iter_is_xarray(i) {
++            let offset = ((rust_helper_iov_iter_xarray_start(i as *mut bindings::iov_iter) as usize)
++                .wrapping_add((*i).iov_offset))
++                % page_size;
++            let npages = ((offset + rust_helper_iov_iter_count(i)) + (page_size - 1)) / page_size;
++            return core::cmp::min(npages as c_int, maxpages);
++        }
++        0
++    }
++}
++kernel::export_c_symbol!(iov_iter_npages);
++
++// import machinery primitives — uaccess window ops and allocation.
++#[allow(improper_ctypes)]
++extern "C" {
++    fn rust_helper_iov_user_access_begin(addr: *const c_void, len: usize) -> bool;
++    fn rust_helper_iov_user_access_end();
++    /// exact `unsafe_get_user` for a 64-bit value; returns false on fault.
++    fn rust_helper_iov_unsafe_get_user_u64(dst: *mut u64, src: *const c_void) -> bool;
++    /// exact `unsafe_get_user` for a 32-bit value; returns false on fault.
++    fn rust_helper_iov_unsafe_get_user_u32(dst: *mut u32, src: *const c_void) -> bool;
++    fn rust_helper_iov_compat_ptr(x: u32) -> *mut c_void;
++    fn rust_helper_iov_in_compat_syscall() -> bool;
++    fn rust_helper_iov_kmalloc_iovec_array(n: c_ulong) -> *mut bindings::iovec;
++    fn rust_helper_iov_kfree(ptr: *mut c_void);
++    fn rust_helper_iov_uio_maxiov() -> c_ulong;
++}
++
++const EINVAL: c_int = 22;
++
++// error-pointer algebra — exact upstream include/linux/err.h semantics:
++// ERR_PTR(err) is a plain (void*)(long)err cast of the already-negative errno;
++// PTR_ERR(ptr) is the plain inverse cast; IS_ERR tests the top 4K of memory.
++const MAX_ERRNO: usize = 4095;
++#[inline(always)]
++fn err_ptr(err: c_long) -> *mut c_void {
++    err as usize as *mut c_void
++}
++#[inline(always)]
++fn ptr_err(ptr: *const c_void) -> c_long {
++    /* exact upstream PTR_ERR: (long)ptr — bit-preserving cast extraction */
++    ptr as usize as c_long
++}
++#[inline(always)]
++fn is_err(ptr: *const c_void) -> bool {
++    (ptr as usize) >= usize::MAX - (MAX_ERRNO - 1)
++}
++
++/// `copy_iovec_from_user` — unchecked-in-window usercopy of the iovec array.
++unsafe fn copy_iovec_from_user(
++    iov: *mut bindings::iovec,
++    uiov: *const bindings::iovec,
++    nr_segs: c_ulong,
++) -> c_int {
++    unsafe {
++        let mut ret = -EFAULT;
++        if !rust_helper_iov_user_access_begin(
++            uiov as *const c_void,
++            nr_segs as usize * core::mem::size_of::<bindings::iovec>(),
++        ) {
++            return -EFAULT;
++        }
++
++        let mut uiov = uiov;
++        let mut iov = iov;
++        let mut segs = nr_segs;
++        loop {
++            let mut len: u64 = 0;
++            let mut buf: u64 = 0;
++            // unsafe_get_user(len, &uiov->iov_len, uaccess_end)
++            if !rust_helper_iov_unsafe_get_user_u64(
++                &mut len,
++                core::ptr::addr_of!((*uiov).iov_len) as *const c_void,
++            ) {
++                rust_helper_iov_user_access_end();
++                return ret;
++            }
++            if !rust_helper_iov_unsafe_get_user_u64(
++                &mut buf,
++                core::ptr::addr_of!((*uiov).iov_base) as *const c_void,
++            ) {
++                rust_helper_iov_user_access_end();
++                return ret;
++            }
++
++            // check for size_t not fitting in ssize_t ..
++            if (len as i64) < 0 {
++                ret = -EINVAL;
++                rust_helper_iov_user_access_end();
++                return ret;
++            }
++            (*iov).iov_base = buf as *mut c_void;
++            (*iov).iov_len = len as usize;
++
++            uiov = uiov.add(1);
++            iov = iov.add(1);
++            segs -= 1;
++            if segs == 0 {
++                break;
++            }
++        }
++
++        rust_helper_iov_user_access_end();
++        0
++    }
++}
++
++/// `copy_compat_iovec_from_user` — 32-bit compat iovec array copy.
++/// compat layout: iov_base (u32) at 0, iov_len (compat_ssize_t, signed) at 4.
++unsafe fn copy_compat_iovec_from_user(
++    iov: *mut bindings::iovec,
++    uvec: *const c_void,
++    nr_segs: u32,
++) -> c_int {
++    unsafe {
++        let mut ret = -EFAULT;
++        let uiov = uvec as *const u8;
++        if !rust_helper_iov_user_access_begin(uiov as *const c_void, nr_segs as usize * 8) {
++            return -EFAULT;
++        }
++
++        let mut i = 0u32;
++        while i < nr_segs {
++            let entry = uiov.add(i as usize * 8);
++            let mut len: u32 = 0;
++            let mut buf: u32 = 0;
++            // unsafe_get_user(len, &uiov[i].iov_len, uaccess_end) — iov_len at +4
++            if !rust_helper_iov_unsafe_get_user_u32(
++                &mut len,
++                entry.add(4) as *const c_void,
++            ) {
++                rust_helper_iov_user_access_end();
++                return ret;
++            }
++            // unsafe_get_user(buf, &uiov[i].iov_base, uaccess_end) — iov_base at +0
++            if !rust_helper_iov_unsafe_get_user_u32(&mut buf, entry as *const c_void) {
++                rust_helper_iov_user_access_end();
++                return ret;
++            }
++
++            // check for compat_size_t not fitting in compat_ssize_t ..
++            if (len as i32) < 0 {
++                ret = -EINVAL;
++                rust_helper_iov_user_access_end();
++                return ret;
++            }
++            let kvp = iov.add(i as usize);
++            (*kvp).iov_base = rust_helper_iov_compat_ptr(buf);
++            (*kvp).iov_len = len as usize;
++            i += 1;
++        }
++
++        rust_helper_iov_user_access_end();
++        0
++    }
++}
++
++/// upstream `iovec_from_user` — allocate-or-fastpath + copy the user iovec array.
++#[no_mangle]
++pub unsafe extern "C" fn iovec_from_user(
++    uvec: *const bindings::iovec,
++    nr_segs: c_ulong,
++    fast_segs: c_ulong,
++    fast_iov: *mut bindings::iovec,
++    compat: bool,
++) -> *mut bindings::iovec {
++    unsafe {
++        let mut iov = fast_iov;
++
++        // SuS says "The readv() function *may* fail if the iovcnt argument was
++        // less than or equal to 0, or greater than {IOV_MAX}. Linux has
++        // traditionally returned zero for zero segments, so...
++        if nr_segs == 0 {
++            return iov;
++        }
++        if nr_segs > rust_helper_iov_uio_maxiov() {
++            return err_ptr(-EINVAL as c_long) as *mut bindings::iovec;
++        }
++        if nr_segs > fast_segs {
++            iov = rust_helper_iov_kmalloc_iovec_array(nr_segs);
++            if iov.is_null() {
++                return err_ptr(-ENOMEM as c_long) as *mut bindings::iovec;
++            }
++        }
++
++        let ret = if compat {
++            copy_compat_iovec_from_user(iov, uvec as *const c_void, nr_segs as u32)
++        } else {
++            copy_iovec_from_user(iov, uvec, nr_segs)
++        };
++        if ret != 0 {
++            if iov != fast_iov {
++                rust_helper_iov_kfree(iov as *mut c_void);
++            }
++            return err_ptr(ret as c_long) as *mut bindings::iovec;
++        }
++
++        iov
++    }
++}
++
++/// `iov_iter_ubuf` — header-inline constructor replicated.
++#[inline(always)]
++unsafe fn iov_iter_ubuf_init(
++    i: *mut bindings::iov_iter,
++    direction: c_uint,
++    buf: *mut c_void,
++    count: usize,
++) {
++    unsafe {
++        core::ptr::write_bytes(i as *mut u8, 0, core::mem::size_of::<bindings::iov_iter>());
++        (*i).iter_type = ITER_UBUF;
++        (*i).data_source = direction != 0;
++        rust_helper_iov_iter_set_ubuf(i, buf);
++        rust_helper_iov_iter_set_count(i, count);
++        rust_helper_iov_iter_set_nr_segs(i, 1);
++    }
++}
++
++/// upstream `import_ubuf` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn import_ubuf(
++    rw: c_int,
++    buf: *mut c_void,
++    mut len: usize,
++    i: *mut bindings::iov_iter,
++) -> c_int {
++    unsafe {
++        if len > rust_helper_iov_max_rw_count() {
++            len = rust_helper_iov_max_rw_count();
++        }
++        if !rust_helper_iov_access_ok(buf, len) {
++            return -EFAULT;
++        }
++        iov_iter_ubuf_init(i, rw as c_uint, buf, len);
++        0
++    }
++}
++kernel::export_c_symbol_gpl!(import_ubuf);
++
++/// `__import_iovec_ubuf` — single-segment import as ITER_UBUF.
++unsafe fn __import_iovec_ubuf(
++    type_: c_int,
++    uvec: *const bindings::iovec,
++    iovp: *mut *mut bindings::iovec,
++    i: *mut bindings::iov_iter,
++    compat: bool,
++) -> c_long {
++    unsafe {
++        let iov = *iovp;
++        *iovp = core::ptr::null_mut();
++
++        let ret = if compat {
++            copy_compat_iovec_from_user(iov, uvec as *const c_void, 1)
++        } else {
++            copy_iovec_from_user(iov, uvec, 1)
++        };
++        if ret != 0 {
++            return ret as c_long;
++        }
++
++        let ret2 = import_ubuf(type_, (*iov).iov_base, (*iov).iov_len, i);
++        if ret2 != 0 {
++            return ret2 as c_long;
++        }
++        rust_helper_iov_iter_count(i) as c_long
++    }
++}
++
++/// upstream `__import_iovec` — the multi-segment import engine.
++#[no_mangle]
++pub unsafe extern "C" fn __import_iovec(
++    type_: c_int,
++    uvec: *const bindings::iovec,
++    nr_segs: c_ulong,
++    fast_segs: c_uint,
++    iovp: *mut *mut bindings::iovec,
++    i: *mut bindings::iov_iter,
++    compat: bool,
++) -> c_long {
++    unsafe {
++        let mut total_len = 0usize;
++        let max_rw = rust_helper_iov_max_rw_count();
++
++        if nr_segs == 1 {
++            return __import_iovec_ubuf(type_, uvec, iovp, i, compat);
++        }
++
++        let iov = iovec_from_user(uvec, nr_segs, fast_segs as c_ulong, *iovp, compat);
++        if is_err(iov as *const c_void) {
++            *iovp = core::ptr::null_mut();
++            return ptr_err(iov as *const c_void);
++        }
++
++        // According to the Single Unix Specification we should return EINVAL
++        // if an element length is < 0 when cast to ssize_t or if the total
++        // length would overflow the ssize_t return value. Linux caps all
++        // read/write calls to MAX_RW_COUNT and avoids the overflow case.
++        let mut seg = 0 as c_ulong;
++        while seg < nr_segs {
++            let ent = iov.add(seg as usize);
++            let mut len = (*ent).iov_len;
++
++            if !rust_helper_iov_access_ok((*ent).iov_base, len) {
++                if iov != *iovp {
++                    rust_helper_iov_kfree(iov as *mut c_void);
++                }
++                *iovp = core::ptr::null_mut();
++                return -EFAULT as c_long;
++            }
++
++            if len > max_rw - total_len {
++                len = max_rw - total_len;
++                (*ent).iov_len = len;
++            }
++            total_len += len;
++            seg += 1;
++        }
++
++        iov_iter_init(i, type_ as c_uint, iov, nr_segs, total_len);
++        if iov == *iovp {
++            *iovp = core::ptr::null_mut();
++        } else {
++            *iovp = iov;
++        }
++        total_len as c_long
++    }
++}
++
++/// upstream `import_iovec` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn import_iovec(
++    type_: c_int,
++    uvec: *const bindings::iovec,
++    nr_segs: c_ulong,
++    fast_segs: c_uint,
++    iovp: *mut *mut bindings::iovec,
++    i: *mut bindings::iov_iter,
++) -> c_long {
++    unsafe {
++        __import_iovec(
++            type_,
++            uvec,
++            nr_segs,
++            fast_segs,
++            iovp,
++            i,
++            rust_helper_iov_in_compat_syscall(),
++        )
++    }
++}
++kernel::export_c_symbol!(import_iovec);
++
++// duplication / restore primitives.
++#[allow(improper_ctypes)]
++extern "C" {
++    fn rust_helper_iov_kmemdup_array_iovec(src: *const bindings::iovec, n: c_ulong, gfp: c_uint) -> *mut bindings::iovec;
++    fn rust_helper_iov_kmemdup_array_bvec(src: *const bindings::bio_vec, n: c_ulong, gfp: c_uint) -> *mut bindings::bio_vec;
++}
++
++/// upstream `dup_iter` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn dup_iter(
++    new: *mut bindings::iov_iter,
++    old: *mut bindings::iov_iter,
++    flags: c_uint,
++) -> *const c_void {
++    unsafe {
++        core::ptr::copy_nonoverlapping(
++            old as *const u8,
++            new as *mut u8,
++            core::mem::size_of::<bindings::iov_iter>(),
++        );
++        if iov_iter_is_bvec(new) {
++            let dup = rust_helper_iov_kmemdup_array_bvec(
++                rust_helper_iov_iter_bvec(new),
++                rust_helper_iov_iter_nr_segs(new),
++                flags,
++            );
++            rust_helper_iov_iter_set_bvec(new, dup);
++            return dup as *const c_void;
++        } else if iov_iter_is_kvec(new) || iter_is_iovec(new) {
++            // iovec and kvec have identical layout
++            let dup = rust_helper_iov_kmemdup_array_iovec(
++                rust_helper_iov_iter_iov(new),
++                rust_helper_iov_iter_nr_segs(new),
++                flags,
++            );
++            rust_helper_iov_iter_set_iov(new, dup);
++            return dup as *const c_void;
++        }
++        core::ptr::null()
++    }
++}
++kernel::export_c_symbol!(dup_iter);
++
++/// upstream `iov_iter_restore` — restore a saved cursor state.
++#[no_mangle]
++pub unsafe extern "C" fn iov_iter_restore(
++    i: *mut bindings::iov_iter,
++    state: *const bindings::iov_iter_state,
++) {
++    unsafe {
++        // upstream WARN_ON_ONCE composite — condition drives the early return.
++        if !iov_iter_is_bvec(i) && !iter_is_iovec(i) && !iter_is_ubuf(i) && !iov_iter_is_kvec(i) {
++            return;
++        }
++        (*i).iov_offset = (*state).iov_offset;
++        rust_helper_iov_iter_set_count(i, rust_helper_iov_iter_count(state as *mut bindings::iov_iter));
++        if iter_is_ubuf(i) {
++            return;
++        }
++        // For the *vec iters, nr_segs + iov is constant — one is deductible
++        // from the other. ITER_KVEC/ITER_IOVEC share struct layout; ITER_BVEC
++        // is handled separately since its size may differ.
++        let saved_segs = rust_helper_iov_iter_nr_segs(state as *mut bindings::iov_iter);
++        let cur_segs = rust_helper_iov_iter_nr_segs(i);
++        if iov_iter_is_bvec(i) {
++            let cur = rust_helper_iov_iter_bvec(i);
++            rust_helper_iov_iter_set_bvec(i, cur.sub((saved_segs.wrapping_sub(cur_segs)) as usize));
++        } else {
++            let cur = rust_helper_iov_iter_iov(i);
++            rust_helper_iov_iter_set_iov(i, cur.sub((saved_segs.wrapping_sub(cur_segs)) as usize));
++        }
++        rust_helper_iov_iter_set_nr_segs(i, saved_segs);
++    }
++}
++kernel::export_c_symbol_ns!(iov_iter_restore, "module:vmw_vsock_virtio_transport_common");
++
++// extraction primitives.
++#[allow(improper_ctypes)]
++extern "C" {
++    fn rust_helper_iov_pin_user_pages_fast(
++        addr: c_ulong,
++        nr_pages: c_int,
++        gup_flags: c_uint,
++        pages: *mut *mut bindings::page,
++    ) -> c_int;
++    fn rust_helper_iov_foll_pci_p2pdma() -> c_uint;
++    fn rust_helper_iov_iter_allow_p2pdma() -> c_uint;
++}
++
++/// `iov_iter_extract_folioq_pages` — collect folioq pages without pinning.
++unsafe fn iov_iter_extract_folioq_pages(
++    i: *mut bindings::iov_iter,
++    pages: *mut *mut *mut bindings::page,
++    maxsize: usize,
++    maxpages: c_uint,
++    _extraction_flags: c_uint,
++    offset0: *mut usize,
++) -> c_long {
++    unsafe {
++        let page_size = rust_helper_iov_page_size();
++        let mut folioq = rust_helper_iov_iter_folioq(i);
++        let mut nr = 0 as c_uint;
++        let mut extracted = 0usize;
++        let mut slot = rust_helper_iov_iter_folioq_slot(i) as c_uint;
++
++        if slot >= rust_helper_iov_folioq_nr_slots(folioq) {
++            folioq = rust_helper_iov_folioq_next(folioq);
++            slot = 0;
++            if (*i).iov_offset != 0 {
++                // upstream WARN_ON then -EIO
++                return -EIO as c_long;
++            }
++        }
++
++        let offset = (*i).iov_offset & (page_size - 1);
++        *offset0 = offset;
++
++        let maxpages = want_pages_array(pages, maxsize, offset, maxpages);
++        if maxpages == 0 {
++            return -ENOMEM as c_long;
++        }
++        let p = *pages;
++
++        loop {
++            let folio = rust_helper_iov_folioq_folio(folioq, slot);
++            let offset2 = (*i).iov_offset;
++            let fsize = rust_helper_iov_folioq_folio_size(folioq, slot);
++            let mut part = page_size - offset2 % page_size;
++
++            if offset2 < fsize {
++                part = core::cmp::min(part, core::cmp::min(maxsize - extracted, fsize - offset2));
++                rust_helper_iov_iter_set_count(i, rust_helper_iov_iter_count(i) - part);
++                (*i).iov_offset += part;
++                extracted += part;
++
++                *p.add(nr as usize) = rust_helper_iov_folio_page(folio, offset2 / page_size);
++                nr += 1;
++            }
++
++            if nr >= maxpages || extracted >= maxsize {
++                break;
++            }
++
++            if (*i).iov_offset >= fsize {
++                (*i).iov_offset = 0;
++                slot += 1;
++                if slot == rust_helper_iov_folioq_nr_slots(folioq)
++                    && !rust_helper_iov_folioq_next(folioq).is_null()
++                {
++                    folioq = rust_helper_iov_folioq_next(folioq);
++                    slot = 0;
++                }
++            }
++        }
++
++        rust_helper_iov_iter_set_folioq(i, folioq);
++        rust_helper_iov_iter_set_folioq_slot(i, slot as c_ulong);
++        extracted as c_long
++    }
++}
++
++/// `iov_iter_extract_xarray_pages` — collect xarray folio pages under rcu.
++unsafe fn iov_iter_extract_xarray_pages(
++    i: *mut bindings::iov_iter,
++    pages: *mut *mut *mut bindings::page,
++    mut maxsize: usize,
++    maxpages: c_uint,
++    _extraction_flags: c_uint,
++    offset0: *mut usize,
++) -> c_long {
++    unsafe {
++        let page_size = rust_helper_iov_page_size();
++        let page_shift = rust_helper_iov_page_shift() as usize;
++        let mut nr = 0 as c_uint;
++        let pos = rust_helper_iov_iter_xarray_start(i) + (*i).iov_offset as c_long;
++        let will_alloc = (*pages).is_null();
++        let mut xas: bindings::xa_state = core::mem::zeroed();
++        rust_helper_iov_xas_init(&mut xas, rust_helper_iov_iter_xarray(i), (pos >> page_shift) as c_ulong);
++
++        let offset = (pos as usize) & (page_size - 1);
++        *offset0 = offset;
++
++        let maxpages = want_pages_array(pages, maxsize, offset, maxpages);
++        if maxpages == 0 {
++            return -ENOMEM as c_long;
++        }
++        let p = *pages;
++
++        rust_helper_iov_rcu_read_lock();
++        let mut first = true;
++        loop {
++            let entry = if first {
++                first = false;
++                rust_helper_iov_xas_load(&mut xas)
++            } else {
++                rust_helper_iov_xas_next(&mut xas)
++            };
++            let folio = entry as *mut bindings::folio;
++            if entry.is_null() {
++                break;
++            }
++            if rust_helper_iov_xas_retry(&mut xas, entry) {
++                continue;
++            }
++
++            // Has the folio moved or been split?
++            if folio != rust_helper_iov_xas_reload(&mut xas) as *mut bindings::folio {
++                rust_helper_iov_xas_reset(&mut xas);
++                continue;
++            }
++
++            *p.add(nr as usize) = rust_helper_iov_folio_file_page(folio, xas.xa_index as u64);
++            nr += 1;
++            if nr == maxpages {
++                break;
++            }
++        }
++        rust_helper_iov_rcu_read_unlock();
++
++        if nr == 0 {
++            if will_alloc {
++                rust_helper_iov_kvfree(*pages as *mut c_void);
++                *pages = core::ptr::null_mut();
++            }
++            return 0;
++        }
++
++        maxsize = core::cmp::min((nr as usize) * page_size - offset, maxsize);
++        iov_iter_advance(i, maxsize);
++        maxsize as c_long
++    }
++}
++
++/// `iov_iter_extract_user_pages` — pin user pages for extraction.
++unsafe fn iov_iter_extract_user_pages(
++    i: *mut bindings::iov_iter,
++    pages: *mut *mut *mut bindings::page,
++    mut maxsize: usize,
++    maxpages: c_uint,
++    extraction_flags: c_uint,
++    offset0: *mut usize,
++) -> c_long {
++    unsafe {
++        let page_size = rust_helper_iov_page_size();
++        let mut gup_flags = 0 as c_uint;
++        let will_alloc = (*pages).is_null();
++
++        if !(*i).data_source {
++            // data_source == ITER_DEST — writing to user memory.
++            gup_flags |= rust_helper_iov_foll_write();
++        }
++        if extraction_flags & rust_helper_iov_iter_allow_p2pdma() != 0 {
++            gup_flags |= rust_helper_iov_foll_pci_p2pdma();
++        }
++        if (*i).nofault {
++            gup_flags |= rust_helper_iov_foll_nofault();
++        }
++
++        let mut ms = maxsize;
++        let addr0 = first_iovec_segment(i, &mut ms);
++        maxsize = ms;
++        let offset = (addr0 as usize) % page_size;
++        *offset0 = offset;
++        let addr = addr0 & !(page_size as c_ulong - 1);
++        let maxpages = want_pages_array(pages, maxsize, offset, maxpages);
++        if maxpages == 0 {
++            return -ENOMEM as c_long;
++        }
++        let res = rust_helper_iov_pin_user_pages_fast(addr, maxpages as c_int, gup_flags, *pages);
++        if res <= 0 {
++            if will_alloc {
++                rust_helper_iov_kvfree(*pages as *mut c_void);
++                *pages = core::ptr::null_mut();
++            }
++            return res as c_long;
++        }
++
++        maxsize = core::cmp::min(maxsize, (res as usize) * page_size - offset);
++        iov_iter_advance(i, maxsize);
++        maxsize as c_long
++    }
++}
++
++/// upstream `iov_iter_extract_pages` (exported) — the extraction dispatcher.
++#[no_mangle]
++pub unsafe extern "C" fn iov_iter_extract_pages(
++    i: *mut bindings::iov_iter,
++    pages: *mut *mut *mut bindings::page,
++    maxsize: usize,
++    maxpages: c_uint,
++    extraction_flags: c_uint,
++    offset0: *mut usize,
++) -> c_long {
++    unsafe {
++        let maxsize = core::cmp::min(
++            core::cmp::min(maxsize, rust_helper_iov_iter_count(i)),
++            rust_helper_iov_max_rw_count(),
++        );
++        if maxsize == 0 {
++            return 0;
++        }
++
++        if user_backed_iter(i) {
++            return iov_iter_extract_user_pages(i, pages, maxsize, maxpages, extraction_flags, offset0);
++        }
++        if iov_iter_is_kvec(i) {
++            return iov_iter_extract_kvec_pages(i, pages, maxsize, maxpages, extraction_flags, offset0);
++        }
++        if iov_iter_is_bvec(i) {
++            return iov_iter_extract_bvec_pages(i, pages, maxsize, maxpages, extraction_flags, offset0);
++        }
++        if iov_iter_is_folioq(i) {
++            return iov_iter_extract_folioq_pages(i, pages, maxsize, maxpages, extraction_flags, offset0);
++        }
++        if iov_iter_is_xarray(i) {
++            return iov_iter_extract_xarray_pages(i, pages, maxsize, maxpages, extraction_flags, offset0);
++        }
++        -EFAULT as c_long
++    }
++}
++kernel::export_c_symbol_gpl!(iov_iter_extract_pages);
++
++// address-translation primitives for kvec extraction.
++#[allow(improper_ctypes)]
++extern "C" {
++    fn rust_helper_iov_is_vmalloc_or_module_addr(addr: *const c_void) -> bool;
++    fn rust_helper_iov_vmalloc_to_page(addr: *const c_void) -> *mut bindings::page;
++    fn rust_helper_iov_virt_to_page(addr: *const c_void) -> *mut bindings::page;
++}
++
++/// `iov_iter_extract_kvec_pages` — translate kernel virtual segments to pages.
++unsafe fn iov_iter_extract_kvec_pages(
++    i: *mut bindings::iov_iter,
++    pages: *mut *mut *mut bindings::page,
++    maxsize: usize,
++    maxpages: c_uint,
++    _extraction_flags: c_uint,
++    offset0: *mut usize,
++) -> c_long {
++    unsafe {
++        let page_size = rust_helper_iov_page_size();
++        let mut skip = (*i).iov_offset;
++
++        let size;
++        loop {
++            if rust_helper_iov_iter_nr_segs(i) == 0 {
++                return 0;
++            }
++            let kv = rust_helper_iov_iter_kvec(i);
++            let sz = core::cmp::min(maxsize, (*kv).iov_len - skip);
++            if sz != 0 {
++                size = sz;
++                break;
++            }
++            (*i).iov_offset = 0;
++            rust_helper_iov_iter_set_nr_segs(i, rust_helper_iov_iter_nr_segs(i) - 1);
++            rust_helper_iov_iter_set_kvec(i, kv.add(1));
++            skip = 0;
++        }
++
++        let kv = rust_helper_iov_iter_kvec(i);
++        let mut kaddr = ((*kv).iov_base as *mut u8).add(skip);
++        let offset = (kaddr as usize) & (page_size - 1);
++        *offset0 = offset;
++
++        let maxpages = want_pages_array(pages, size, offset, maxpages);
++        if maxpages == 0 {
++            return -ENOMEM as c_long;
++        }
++        let p = *pages;
++
++        kaddr = kaddr.sub(offset);
++        let mut len = offset + size;
++        // upstream: pure counted loop `for (k = 0; k < maxpages; k++)` — no len break.
++        let mut k = 0 as c_uint;
++        while k < maxpages {
++            let seg = core::cmp::min(len, page_size);
++
++            let page = if rust_helper_iov_is_vmalloc_or_module_addr(kaddr as *const c_void) {
++                rust_helper_iov_vmalloc_to_page(kaddr as *const c_void)
++            } else {
++                rust_helper_iov_virt_to_page(kaddr as *const c_void)
++            };
++
++            *p.add(k as usize) = page;
++            len -= seg;
++            kaddr = kaddr.add(page_size);
++            k += 1;
++        }
++
++        let size = core::cmp::min(size, maxpages as usize * page_size - offset);
++        iov_iter_advance(i, size);
++        size as c_long
++    }
++}
++
++// bvec iterator primitives (linux/bvec.h inlines).
++#[allow(improper_ctypes)]
++extern "C" {
++    fn rust_helper_iov_bvec_iter_bvec(bvec: *const bindings::bio_vec, bi: *const bindings::bvec_iter) -> bindings::bio_vec;
++    fn rust_helper_iov_bvec_iter_advance_single(bvec: *const bindings::bio_vec, bi: *mut bindings::bvec_iter, bytes: c_uint);
++}
++
++/// `iov_iter_extract_bvec_pages` — page-aligned extraction over bvec segments.
++unsafe fn iov_iter_extract_bvec_pages(
++    i: *mut bindings::iov_iter,
++    pages: *mut *mut *mut bindings::page,
++    maxsize: usize,
++    maxpages: c_uint,
++    _extraction_flags: c_uint,
++    offset0: *mut usize,
++) -> c_long {
++    unsafe {
++        let page_size = rust_helper_iov_page_size();
++        let mut skip = (*i).iov_offset;
++        let mut size = 0usize;
++        let mut k = 0 as c_int;
++
++        if rust_helper_iov_iter_nr_segs(i) == 0 {
++            return 0;
++        }
++
++        let mut cur_bvec = rust_helper_iov_iter_bvec(i);
++        if (*i).iov_offset == (*cur_bvec).bv_len as usize {
++            (*i).iov_offset = 0;
++            rust_helper_iov_iter_set_nr_segs(i, rust_helper_iov_iter_nr_segs(i) - 1);
++            cur_bvec = cur_bvec.add(1);
++            rust_helper_iov_iter_set_bvec(i, cur_bvec);
++            skip = 0;
++        }
++        let mut bi: bindings::bvec_iter = core::mem::zeroed();
++        bi.bi_idx = 0;
++        bi.bi_size = maxsize as c_uint;
++        bi.bi_offset = skip as c_uint;
++
++        let maxpages = want_pages_array(pages, maxsize, skip, maxpages);
++        if maxpages == 0 {
++            return -ENOMEM as c_long;
++        }
++
++        while bi.bi_size != 0 && (bi.bi_idx as c_ulong) < rust_helper_iov_iter_nr_segs(i) {
++            let bv = rust_helper_iov_bvec_iter_bvec(cur_bvec, &bi);
++
++            // The iov_iter_extract_pages interface only allows an offset into
++            // the first page. Break out if we see an offset into subsequent
++            // pages; the caller will have to call again for the remainder.
++            if k != 0 {
++                if bv.bv_offset != 0 {
++                    break;
++                }
++            } else {
++                *offset0 = bv.bv_offset as usize;
++            }
++
++            *(*pages).add(k as usize) = bv.bv_page;
++            k += 1;
++            size += bv.bv_len as usize;
++
++            if k >= maxpages as c_int {
++                break;
++            }
++
++            // We are done when the end of the bvec doesn't align to a page
++            // boundary as that would create a hole in the returned space.
++            if bv.bv_offset as usize + bv.bv_len as usize != page_size {
++                break;
++            }
++
++            rust_helper_iov_bvec_iter_advance_single(cur_bvec, &mut bi, bv.bv_len);
++        }
++
++        iov_iter_advance(i, size);
++        size as c_long
++    }
++}
++
++// extract_bvecs bio primitives.
++#[allow(improper_ctypes)]
++extern "C" {
++    fn rust_helper_iov_folio_page_idx(folio: *mut bindings::folio, page: *mut bindings::page) -> c_long;
++    fn rust_helper_iov_bvec_set_page(bv: *mut bindings::bio_vec, page: *mut bindings::page, len: c_uint, offset: c_uint);
++    fn rust_helper_iov_zone_device_pages_have_same_pgmap(a: *mut bindings::page, b: *mut bindings::page) -> bool;
++    fn rust_helper_iov_iter_extract_will_pin(i: *const bindings::iov_iter) -> bool;
++    fn rust_helper_iov_unpin_user_page(page: *mut bindings::page);
++}
++
++/// `get_contig_folio_len` — length of same-folio contiguous page run.
++unsafe fn get_contig_folio_len(
++    pages: *mut *mut bindings::page,
++    num_pages: *mut c_uint,
++    mut left: usize,
++    offset: usize,
++) -> usize {
++    unsafe {
++        let page_size = rust_helper_iov_page_size();
++        let folio = rust_helper_iov_page_folio(*pages.add(0));
++        let mut contig_sz = core::cmp::min(page_size - offset, left);
++
++        let folio_offset = page_size * rust_helper_iov_folio_page_idx(folio, *pages.add(0)) as usize + offset;
++        let len = core::cmp::min(rust_helper_iov_folio_size(folio) - folio_offset, left);
++
++        // We might COW a single page in the middle of a large folio, so we
++        // have to check that all pages belong to the same folio.
++        left -= contig_sz;
++        let max_pages = ((offset + len) + (page_size - 1)) / page_size;
++        let mut i = 1 as c_uint;
++        while i < max_pages as c_uint {
++            let next = core::cmp::min(page_size, left);
++
++            if rust_helper_iov_page_folio(*pages.add(i as usize)) != folio
++                || *pages.add(i as usize) != (*pages.add(i as usize - 1)).add(1)
++            {
++                break;
++            }
++            contig_sz += next;
++            left -= next;
++            i += 1;
++        }
++
++        *num_pages = i;
++        contig_sz
++    }
++}
++
++/// upstream `iov_iter_extract_bvecs` (exported).
++#[no_mangle]
++pub unsafe extern "C" fn iov_iter_extract_bvecs(
++    iter: *mut bindings::iov_iter,
++    bv: *mut bindings::bio_vec,
++    max_size: usize,
++    nr_vecs: *mut c_ushort,
++    max_vecs: c_ushort,
++    mem_align_mask: c_uint,
++    extraction_flags: c_uint,
++) -> c_long {
++    unsafe {
++        let page_size = rust_helper_iov_page_size();
++        let entries_left = max_vecs - *nr_vecs;
++        let mut i = 0usize;
++        let mut offset = 0usize;
++
++        // DMA engines typically have both memory address and length alignment
++        // requirements, so check these against the alignment mask. For UBUF,
++        // IOVEC and KVEC, only the current segment will be extracted from; for
++        // everything else we might extract from multiple segments.
++        if iter_is_ubuf(iter) || iter_is_iovec(iter) || iov_iter_is_kvec(iter) {
++            let iov = rust_helper_iov_iter_iov(iter);
++            // iter_iov_addr / iter_iov_len header-inline expansions.
++            let start = if iter_is_ubuf(iter) {
++                (rust_helper_iov_iter_ubuf(iter) as c_ulong).wrapping_add((*iter).iov_offset as c_ulong)
++            } else {
++                ((*iov).iov_base as c_ulong).wrapping_add((*iter).iov_offset as c_ulong)
++            };
++            let seglen = if iter_is_ubuf(iter) {
++                rust_helper_iov_iter_count(iter)
++            } else {
++                (*iov).iov_len - (*iter).iov_offset
++            };
++            if ((start | seglen as c_ulong) & mem_align_mask as c_ulong) != 0 {
++                return -EINVAL as c_long;
++            }
++        } else if (iov_iter_alignment(iter) & mem_align_mask as c_ulong) != 0 {
++            return -EINVAL as c_long;
++        }
++
++        // Move page array up in the allocated memory for the bio vecs as far
++        // as possible so that we can start filling biovecs from the beginning
++        // without overwriting the temporary page array.
++        let ptrs_per_bvec =
++            core::mem::size_of::<bindings::bio_vec>() / core::mem::size_of::<*mut bindings::page>();
++        let mut pages = bv.add(*nr_vecs as usize) as *mut *mut bindings::page;
++        pages = pages.add(entries_left as usize * (ptrs_per_bvec - 1));
++
++        let size = iov_iter_extract_pages(
++            iter,
++            &mut pages,
++            max_size,
++            entries_left as c_uint,
++            extraction_flags,
++            &mut offset,
++        );
++        if size <= 0 {
++            return if size != 0 { size } else { -EFAULT as c_long };
++        }
++
++        let nr_pages = ((offset + size as usize) + (page_size - 1)) / page_size;
++        let mut left = size as usize;
++        while left > 0 {
++            let mut nr_to_add = 0 as c_uint;
++
++            if *nr_vecs > 0
++                && !rust_helper_iov_zone_device_pages_have_same_pgmap(
++                    (*bv.add(*nr_vecs as usize - 1)).bv_page,
++                    *pages.add(i),
++                )
++            {
++                break;
++            }
++
++            let len = get_contig_folio_len(pages.add(i), &mut nr_to_add, left, offset);
++            rust_helper_iov_bvec_set_page(
++                bv.add(*nr_vecs as usize),
++                *pages.add(i),
++                len as c_uint,
++                offset as c_uint,
++            );
++            i += nr_to_add as usize;
++            *nr_vecs += 1;
++            offset = 0;
++            left -= len;
++        }
++
++        iov_iter_revert(iter, left);
++        if rust_helper_iov_iter_extract_will_pin(iter) {
++            while i < nr_pages {
++                rust_helper_iov_unpin_user_page(*pages.add(i));
++                i += 1;
++            }
++        }
++        (size as usize - left) as c_long
++    }
++}
++kernel::export_c_symbol_gpl!(iov_iter_extract_bvecs);
++
++// ---------------------------------------------------------------------------
++// Embedded KUnit tests — in-kernel behavioral validation of the iterate engines
++// and cursor arithmetic using kernel-backed iterators (no user memory needed).
++// ---------------------------------------------------------------------------
++#[kunit_tests(iov_iter_rust)]
++mod tests {
++    use super::*;
++
++    /// kvec copy round-trip: source kvec -> _copy_from_iter -> dest buffer,
++    /// then kvec-backed dest iter -> _copy_to_iter -> compare buffer.
++    #[test]
++    fn kvec_copy_roundtrip() {
++        let src_data: [u8; 64] = [0x5au8; 64];
++        let mut mid: [u8; 64] = [0; 64];
++        let mut out: [u8; 64] = [0; 64];
++
++        let mut src_kv: bindings::kvec = unsafe { core::mem::zeroed() };
++        src_kv.iov_base = src_data.as_ptr() as *mut c_void;
++        src_kv.iov_len = 64;
++
++        let mut it: bindings::iov_iter = unsafe { core::mem::zeroed() };
++        unsafe {
++            // source iterator: data_source = WRITE (data drawn out of the iter)
++            iov_iter_kvec(&mut it, 1, &src_kv, 1, 64);
++            let n = _copy_from_iter(mid.as_mut_ptr() as *mut c_void, 64, &mut it);
++            assert_eq!(n, 64);
++            assert_eq!(rust_helper_iov_iter_count(&mut it), 0);
++        }
++
++        let mut dst_kv: bindings::kvec = unsafe { core::mem::zeroed() };
++        dst_kv.iov_base = out.as_mut_ptr() as *mut c_void;
++        dst_kv.iov_len = 64;
++
++        let mut it2: bindings::iov_iter = unsafe { core::mem::zeroed() };
++        unsafe {
++            // dest iterator: data_source = READ (data injected into the iter)
++            iov_iter_kvec(&mut it2, 0, &dst_kv, 1, 64);
++            let n = _copy_to_iter(mid.as_ptr() as *const c_void, 64, &mut it2);
++            assert_eq!(n, 64);
++        }
++        assert_eq!(out, src_data);
++    }
++
++    /// multi-segment kvec iteration crosses segment boundaries transparently.
++    #[test]
++    fn kvec_multiseg_copy() {
++        let a: [u8; 16] = [0x11u8; 16];
++        let b: [u8; 16] = [0x22u8; 16];
++        let mut buf: [u8; 32] = [0; 32];
++
++        let mut kvs: [bindings::kvec; 2] = unsafe { core::mem::zeroed() };
++        kvs[0].iov_base = a.as_ptr() as *mut c_void;
++        kvs[0].iov_len = 16;
++        kvs[1].iov_base = b.as_ptr() as *mut c_void;
++        kvs[1].iov_len = 16;
++
++        let mut it: bindings::iov_iter = unsafe { core::mem::zeroed() };
++        unsafe {
++            iov_iter_kvec(&mut it, 1, kvs.as_ptr(), 2, 32);
++            let n = _copy_from_iter(buf.as_mut_ptr() as *mut c_void, 32, &mut it);
++            assert_eq!(n, 32);
++            // full consumption walks the cursor past the final segment —
++            // upstream iterate_kvec advances p and decrements nr_segs for each
++            // fully-consumed segment even when len reaches zero exactly.
++            assert_eq!(rust_helper_iov_iter_nr_segs(&mut it), 0);
++        }
++        assert_eq!(&buf[..16], &a[..]);
++        assert_eq!(&buf[16..], &b[..]);
++    }
++
++    /// advance/revert symmetry: advancing then reverting restores the cursor.
++    #[test]
++    fn advance_revert_roundtrip() {
++        let data: [u8; 48] = [0x77u8; 48];
++        let mut kv: bindings::kvec = unsafe { core::mem::zeroed() };
++        kv.iov_base = data.as_ptr() as *mut c_void;
++        kv.iov_len = 48;
++
++        let mut it: bindings::iov_iter = unsafe { core::mem::zeroed() };
++        unsafe {
++            iov_iter_kvec(&mut it, 1, &kv, 1, 48);
++            iov_iter_advance(&mut it, 20);
++            assert_eq!(rust_helper_iov_iter_count(&mut it), 28);
++            assert_eq!(it.iov_offset, 20);
++            iov_iter_revert(&mut it, 20);
++            assert_eq!(rust_helper_iov_iter_count(&mut it), 48);
++            assert_eq!(it.iov_offset, 0);
++        }
++    }
++
++    /// single_seg_count reports the current segment remainder for multi-segment iters.
++    #[test]
++    fn single_seg_count_values() {
++        let a: [u8; 10] = [0; 10];
++        let b: [u8; 30] = [0; 30];
++        let mut kvs: [bindings::kvec; 2] = unsafe { core::mem::zeroed() };
++        kvs[0].iov_base = a.as_ptr() as *mut c_void;
++        kvs[0].iov_len = 10;
++        kvs[1].iov_base = b.as_ptr() as *mut c_void;
++        kvs[1].iov_len = 30;
++
++        let mut it: bindings::iov_iter = unsafe { core::mem::zeroed() };
++        unsafe {
++            iov_iter_kvec(&mut it, 1, kvs.as_ptr(), 2, 40);
++            assert_eq!(iov_iter_single_seg_count(&it), 10);
++            iov_iter_advance(&mut it, 4);
++            assert_eq!(iov_iter_single_seg_count(&it), 6);
++        }
++    }
++
++    /// iov_iter_zero fills kernel-backed iterators with zeros and advances.
++    #[test]
++    fn zero_fills_kvec() {
++        let mut data: [u8; 32] = [0xAAu8; 32];
++        let mut kv: bindings::kvec = unsafe { core::mem::zeroed() };
++        kv.iov_base = data.as_mut_ptr() as *mut c_void;
++        kv.iov_len = 32;
++
++        let mut it: bindings::iov_iter = unsafe { core::mem::zeroed() };
++        unsafe {
++            iov_iter_kvec(&mut it, 0, &kv, 1, 32);
++            let n = iov_iter_zero(32, &mut it);
++            assert_eq!(n, 32);
++        }
++        assert_eq!(data, [0u8; 32]);
++    }
++}
+--- a/rust/helpers/helpers.c
++++ b/rust/helpers/helpers.c
+@@ -133,3 +133,4 @@
+ #include "xarray.c"
+ #include "radix_tree.c"
+ #include "rhashtable.c"
++#include "iov_iter.c"
+--- /dev/null
++++ b/rust/helpers/iov_iter.c
+@@ -0,0 +1,484 @@
++/* iov_iter accessors overlapping scatterlist.c are intentionally
++   omitted here — the validated scatterlist definitions are canonical.
++   Original comment block follows.
++*/
++
++/* Primitive-only helpers for the Rust iov_iter migration.
++ * No algorithmic logic: exact macro/static-inline expansions, arch usercopy
++ * primitives, and union-member accessors only. The iov_iter union-member
++ * accessors exist because bindgen renders the nested anonymous unions/structs
++ * of struct iov_iter with generated member names that must not be baked into
++ * the Rust artifact. */
++#include <linux/uio.h>
++#include <linux/iov_iter.h>
++#include <linux/bvec.h>
++#include <linux/folio_queue.h>
++#include <linux/highmem.h>
++#include <linux/uaccess.h>
++#include <linux/mm.h>
++#include <linux/slab.h>
++#include <linux/vmalloc.h>
++#include <linux/pagemap.h>
++#include <linux/xarray.h>
++#include <linux/instrumented.h>
++#include <linux/fault-inject-usercopy.h>
++#include <linux/bio.h>
++#include <linux/scatterlist.h>
++#include <linux/compat.h>
++#include <linux/err.h>
++#include <linux/fs.h>
++#include <linux/mmzone.h>
++
++/* ---- kmap primitives ---- */
++__rust_helper void *rust_helper_iov_kmap_local_page(struct page *page)
++{
++	return kmap_local_page(page);
++}
++__rust_helper void *rust_helper_iov_kmap_local_folio(struct folio *folio, size_t offset)
++{
++	return kmap_local_folio(folio, offset);
++}
++__rust_helper void rust_helper_iov_kunmap_local(void *addr)
++{
++	kunmap_local(addr);
++}
++
++/* ---- usercopy arch primitives: exact upstream expansions ---- */
++__rust_helper bool rust_helper_iov_access_ok(const void __user *addr, size_t len)
++{
++	return access_ok(addr, len);
++}
++__rust_helper size_t rust_helper_iov_raw_copy_to_user(void __user *to, const void *from, size_t n)
++{
++	return raw_copy_to_user(to, from, n);
++}
++__rust_helper size_t rust_helper_iov_raw_copy_from_user(void *to, const void __user *from, size_t n)
++{
++	return raw_copy_from_user(to, from, n);
++}
++__rust_helper long rust_helper_iov_copy_to_user_nofault(void __user *to, const void *from, size_t n)
++{
++	return copy_to_user_nofault(to, from, n);
++}
++__rust_helper bool rust_helper_iov_should_fail_usercopy(void)
++{
++	return should_fail_usercopy();
++}
++__rust_helper bool rust_helper_iov_can_do_masked_user_access(void)
++{
++	return can_do_masked_user_access();
++}
++__rust_helper void *rust_helper_iov_mask_user_address(void __user *addr)
++{
++	return (void *)mask_user_address(addr);
++}
++__rust_helper void rust_helper_iov_barrier_nospec(void)
++{
++	barrier_nospec();
++}
++__rust_helper void rust_helper_iov_instrument_copy_to_user(void __user *to, const void *from, size_t len)
++{
++	instrument_copy_to_user(to, from, len);
++}
++__rust_helper void rust_helper_iov_instrument_copy_from_user_before(void *to, const void __user *from, size_t len)
++{
++	instrument_copy_from_user_before(to, from, len);
++}
++__rust_helper void rust_helper_iov_instrument_copy_from_user_after(void *to, const void __user *from, size_t len, size_t res)
++{
++	instrument_copy_from_user_after(to, from, len, res);
++}
++__rust_helper void rust_helper_iov_might_fault(void)
++{
++	might_fault();
++}
++
++/* ---- struct iov_iter union-member accessors: primitive field reads/writes ---- */
++__rust_helper void *rust_helper_iov_iter_ubuf(struct iov_iter *i)
++{
++	return (void *)i->ubuf;
++}
++__rust_helper void rust_helper_iov_iter_set_ubuf(struct iov_iter *i, void *v)
++{
++	i->ubuf = (void __user *)v;
++}
++__rust_helper const struct iovec *rust_helper_iov_iter_iov(struct iov_iter *i)
++{
++	return i->__iov;
++}
++__rust_helper void rust_helper_iov_iter_set_iov(struct iov_iter *i, const struct iovec *v)
++{
++	i->__iov = v;
++}
++__rust_helper void rust_helper_iov_iter_set_kvec(struct iov_iter *i, const struct kvec *v)
++{
++	i->kvec = v;
++}
++__rust_helper void rust_helper_iov_iter_set_bvec(struct iov_iter *i, const struct bio_vec *v)
++{
++	i->bvec = v;
++}
++__rust_helper void rust_helper_iov_iter_set_xarray(struct iov_iter *i, struct xarray *v)
++{
++	i->xarray = v;
++}
++__rust_helper void rust_helper_iov_iter_set_xarray_start(struct iov_iter *i, loff_t v)
++{
++	i->xarray_start = v;
++}
++__rust_helper void rust_helper_iov_iter_set_nr_segs(struct iov_iter *i, unsigned long v)
++{
++	i->nr_segs = v;
++}
++
++/* ---- folio_queue primitives ---- */
++__rust_helper unsigned int rust_helper_iov_folioq_nr_slots(const struct folio_queue *folioq)
++{
++	return folioq_nr_slots(folioq);
++}
++__rust_helper const struct folio_queue *rust_helper_iov_folioq_next(const struct folio_queue *folioq)
++{
++	return folioq->next;
++}
++__rust_helper const struct folio_queue *rust_helper_iov_folioq_prev(const struct folio_queue *folioq)
++{
++	return folioq->prev;
++}
++__rust_helper struct folio *rust_helper_iov_folioq_folio(const struct folio_queue *folioq, unsigned int slot)
++{
++	return folioq_folio(folioq, slot);
++}
++__rust_helper size_t rust_helper_iov_folioq_folio_size(const struct folio_queue *folioq, unsigned int slot)
++{
++	return folioq_folio_size(folioq, slot);
++}
++
++/* ---- folio / page primitives ---- */
++__rust_helper size_t rust_helper_iov_folio_size(struct folio *folio)
++{
++	return folio_size(folio);
++}
++__rust_helper bool rust_helper_iov_folio_test_hugetlb(struct folio *folio)
++{
++	return folio_test_hugetlb(folio);
++}
++__rust_helper bool rust_helper_iov_folio_test_partial_kmap(struct folio *folio)
++{
++	return folio_test_partial_kmap(folio);
++}
++__rust_helper bool rust_helper_iov_folio_test_slab(struct folio *folio)
++{
++	return folio_test_slab(folio);
++}
++__rust_helper struct page *rust_helper_iov_folio_page(struct folio *folio, size_t n)
++{
++	return folio_page(folio, n);
++}
++__rust_helper void rust_helper_iov_folio_get(struct folio *folio)
++{
++	folio_get(folio);
++}
++__rust_helper struct page *rust_helper_iov_folio_file_page(struct folio *folio, unsigned long index)
++{
++	return folio_file_page(folio, index);
++}
++__rust_helper long rust_helper_iov_folio_page_idx(struct folio *folio, struct page *page)
++{
++	return folio_page_idx(folio, page);
++}
++__rust_helper struct folio *rust_helper_iov_page_folio(struct page *page)
++{
++	return page_folio(page);
++}
++__rust_helper struct page *rust_helper_iov_compound_head(struct page *page)
++{
++	return compound_head(page);
++}
++__rust_helper size_t rust_helper_iov_page_size_of(struct page *head)
++{
++	return page_size(head);
++}
++__rust_helper void rust_helper_iov_get_page(struct page *page)
++{
++	get_page(page);
++}
++
++/* ---- generic constants/ops ---- */
++__rust_helper size_t rust_helper_iov_page_size(void)
++{
++	return PAGE_SIZE;
++}
++__rust_helper unsigned int rust_helper_iov_page_shift(void)
++{
++	return PAGE_SHIFT;
++}
++__rust_helper size_t rust_helper_iov_max_rw_count(void)
++{
++	return MAX_RW_COUNT;
++}
++__rust_helper void rust_helper_iov_rcu_read_lock(void)
++{
++	rcu_read_lock();
++}
++__rust_helper void rust_helper_iov_rcu_read_unlock(void)
++{
++	rcu_read_unlock();
++}
++__rust_helper void rust_helper_iov_bug(void)
++{
++	BUG();
++}
++
++/* ---- xa_state machine ops: exact upstream xarray inline invocations ---- */
++/* exact XA_STATE() initializer semantics: the designated initializer zeroes all
++ * unspecified members — memset replicates that exactly for any struct layout. */
++__rust_helper void rust_helper_iov_xas_init(struct xa_state *xas, struct xarray *xa, unsigned long index)
++{
++	struct xa_state fresh = __XA_STATE(xa, index, 0, 0);
++
++	memcpy(xas, &fresh, sizeof(*xas));
++}
++__rust_helper void *rust_helper_iov_xas_next(struct xa_state *xas)
++{
++	return xas_next(xas);
++}
++__rust_helper void *rust_helper_iov_xas_load(struct xa_state *xas)
++{
++	return xas_load(xas);
++}
++__rust_helper void *rust_helper_iov_xas_find(struct xa_state *xas, unsigned long max)
++{
++	return xas_find(xas, max);
++}
++__rust_helper void *rust_helper_iov_xas_next_entry(struct xa_state *xas, unsigned long max)
++{
++	return xas_next_entry(xas, max);
++}
++__rust_helper void *rust_helper_iov_xas_reload(struct xa_state *xas)
++{
++	return xas_reload(xas);
++}
++__rust_helper bool rust_helper_iov_xas_retry(struct xa_state *xas, const void *entry)
++{
++	return xas_retry(xas, entry);
++}
++__rust_helper void rust_helper_iov_xas_reset(struct xa_state *xas)
++{
++	xas_reset(xas);
++}
++__rust_helper bool rust_helper_iov_xa_is_value(const void *entry)
++{
++	return xa_is_value(entry);
++}
++__rust_helper size_t rust_helper_iov_offset_in_folio(struct folio *folio, loff_t pos)
++{
++	return offset_in_folio(folio, pos);
++}
++__rust_helper size_t rust_helper_iov_offset_in_page(size_t offset)
++{
++	return offset_in_page(offset);
++}
++
++/* ---- mc/nocache/flushcache arch copy primitives ---- */
++#ifdef CONFIG_ARCH_HAS_COPY_MC
++__rust_helper size_t rust_helper_iov_copy_mc_to_user(void __user *to, const void *from, size_t len)
++{
++	return copy_mc_to_user(to, from, len);
++}
++__rust_helper size_t rust_helper_iov_copy_mc_to_kernel(void *to, const void *from, size_t len)
++{
++	return copy_mc_to_kernel(to, from, len);
++}
++#else
++__rust_helper size_t rust_helper_iov_copy_mc_to_user(void __user *to, const void *from, size_t len)
++{
++	return len;
++}
++__rust_helper size_t rust_helper_iov_copy_mc_to_kernel(void *to, const void *from, size_t len)
++{
++	return len;
++}
++#endif
++__rust_helper size_t rust_helper_iov_copy_from_user_inatomic_nontemporal(void *to, const void __user *from, size_t len)
++{
++	return copy_from_user_inatomic_nontemporal(to, from, len);
++}
++#ifdef CONFIG_ARCH_HAS_UACCESS_FLUSHCACHE
++__rust_helper size_t rust_helper_iov_copy_from_user_flushcache(void *to, const void __user *from, size_t len)
++{
++	return copy_from_user_flushcache(to, from, len);
++}
++__rust_helper void rust_helper_iov_memcpy_flushcache(void *to, const void *from, size_t len)
++{
++	memcpy_flushcache(to, from, len);
++}
++#else
++__rust_helper size_t rust_helper_iov_copy_from_user_flushcache(void *to, const void __user *from, size_t len)
++{
++	return copy_from_user_nofault(to, from, len);
++}
++__rust_helper void rust_helper_iov_memcpy_flushcache(void *to, const void *from, size_t len)
++{
++	memcpy(to, from, len);
++}
++#endif
++
++/* ---- fault-in prefaulting ---- */
++__rust_helper size_t rust_helper_iov_fault_in_readable(void __user *addr, size_t len)
++{
++	return fault_in_readable(addr, len);
++}
++__rust_helper size_t rust_helper_iov_fault_in_safe_writeable(void __user *addr, size_t len)
++{
++	return fault_in_safe_writeable(addr, len);
++}
++
++/* ---- zeroing + pagefault control ---- */
++__rust_helper size_t rust_helper_iov_clear_user(void __user *to, size_t len)
++{
++	return clear_user(to, len);
++}
++__rust_helper void rust_helper_iov_pagefault_disable(void)
++{
++	pagefault_disable();
++}
++__rust_helper void rust_helper_iov_pagefault_enable(void)
++{
++	pagefault_enable();
++}
++
++/* ---- GUP primitives ---- */
++__rust_helper int rust_helper_iov_get_user_pages_fast(unsigned long addr, int nr_pages,
++						      unsigned int gup_flags, struct page **pages)
++{
++	return get_user_pages_fast(addr, nr_pages, gup_flags, pages);
++}
++__rust_helper int rust_helper_iov_pin_user_pages_fast(unsigned long addr, int nr_pages,
++						      unsigned int gup_flags, struct page **pages)
++{
++	return pin_user_pages_fast(addr, nr_pages, gup_flags, pages);
++}
++__rust_helper unsigned int rust_helper_iov_foll_write(void)
++{
++	return FOLL_WRITE;
++}
++__rust_helper unsigned int rust_helper_iov_foll_nofault(void)
++{
++	return FOLL_NOFAULT;
++}
++__rust_helper unsigned int rust_helper_iov_foll_pci_p2pdma(void)
++{
++	return FOLL_PCI_P2PDMA;
++}
++__rust_helper unsigned int rust_helper_iov_iter_allow_p2pdma(void)
++{
++	return ITER_ALLOW_P2PDMA;
++}
++__rust_helper void rust_helper_iov_unpin_user_page(struct page *page)
++{
++	unpin_user_page(page);
++}
++
++/* ---- allocation sites: exact upstream macro invocations ---- */
++__rust_helper struct page **rust_helper_iov_kvmalloc_page_array(unsigned int count)
++{
++	return kvmalloc_objs(struct page *, count);
++}
++__rust_helper struct iovec *rust_helper_iov_kmalloc_iovec_array(unsigned long n)
++{
++	return kmalloc_objs(struct iovec, n);
++}
++__rust_helper void rust_helper_iov_kfree(const void *p)
++{
++	kfree(p);
++}
++__rust_helper void rust_helper_iov_kvfree(const void *p)
++{
++	kvfree(p);
++}
++__rust_helper struct iovec *rust_helper_iov_kmemdup_array_iovec(const struct iovec *src, unsigned long n, gfp_t gfp)
++{
++	return kmemdup_array(src, n, sizeof(struct iovec), gfp);
++}
++__rust_helper struct bio_vec *rust_helper_iov_kmemdup_array_bvec(const struct bio_vec *src, unsigned long n, gfp_t gfp)
++{
++	return kmemdup_array(src, n, sizeof(struct bio_vec), gfp);
++}
++
++/* ---- uaccess window ops: exact unsafe_get_user semantics ---- */
++__rust_helper bool rust_helper_iov_user_access_begin(const void __user *addr, size_t len)
++{
++	return user_access_begin(addr, len);
++}
++__rust_helper void rust_helper_iov_user_access_end(void)
++{
++	user_access_end();
++}
++__rust_helper bool rust_helper_iov_unsafe_get_user_u64(unsigned long long *dst, const void __user *src)
++{
++	unsigned long long v;
++
++	unsafe_get_user(v, (unsigned long long __user *)src, err);
++	*dst = v;
++	return true;
++err:
++	return false;
++}
++__rust_helper bool rust_helper_iov_unsafe_get_user_u32(unsigned int *dst, const void __user *src)
++{
++	unsigned int v;
++
++	unsafe_get_user(v, (unsigned int __user *)src, err);
++	*dst = v;
++	return true;
++err:
++	return false;
++}
++__rust_helper void *rust_helper_iov_compat_ptr(unsigned int x)
++{
++	return compat_ptr(x);
++}
++__rust_helper bool rust_helper_iov_in_compat_syscall(void)
++{
++	return in_compat_syscall();
++}
++__rust_helper unsigned long rust_helper_iov_uio_maxiov(void)
++{
++	return UIO_MAXIOV;
++}
++
++/* ---- address translation primitives ---- */
++__rust_helper bool rust_helper_iov_is_vmalloc_or_module_addr(const void *addr)
++{
++	return is_vmalloc_or_module_addr(addr);
++}
++__rust_helper struct page *rust_helper_iov_vmalloc_to_page(const void *addr)
++{
++	return vmalloc_to_page(addr);
++}
++__rust_helper struct page *rust_helper_iov_virt_to_page(const void *addr)
++{
++	return virt_to_page(addr);
++}
++
++/* ---- bvec machinery primitives ---- */
++__rust_helper struct bio_vec rust_helper_iov_bvec_iter_bvec(const struct bio_vec *bvec, const struct bvec_iter *bi)
++{
++	return bvec_iter_bvec(bvec, *bi);
++}
++__rust_helper void rust_helper_iov_bvec_iter_advance_single(const struct bio_vec *bvec, struct bvec_iter *bi, unsigned int bytes)
++{
++	bvec_iter_advance_single(bvec, bi, bytes);
++}
++__rust_helper void rust_helper_iov_bvec_set_page(struct bio_vec *bv, struct page *page, unsigned int len, unsigned int offset)
++{
++	bvec_set_page(bv, page, len, offset);
++}
++__rust_helper bool rust_helper_iov_zone_device_pages_have_same_pgmap(struct page *a, struct page *b)
++{
++	return zone_device_pages_have_same_pgmap(a, b);
++}
++__rust_helper bool rust_helper_iov_iter_extract_will_pin(struct iov_iter *i)
++{
++	return iov_iter_extract_will_pin(i);
++}
