@@ -1266,6 +1266,13 @@
    "kind": "c_source",
    "sha256": "a5728020005bde99ce28b7e196a520d1be18d578ba6b4846aef2880138af026c",
    "source_path": "lib/test_parman.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/packing_test.c.rs",
+   "integrated_path": "lib/packing_test_rust.rs",
+   "kind": "c_source",
+   "sha256": "127bfc1487775ae467516184e300c557bc8d755e2435b75a8af66932b3183fdb",
+   "source_path": "lib/packing_test.c"
   }
  ],
  "control_files": {
@@ -1290,8 +1297,8 @@
    "sha256": "d7aff0db85a3dd9e83a9e067779cc5cd686d6bf221a18305dd6e9f202b00db9d"
   },
   "lib/Makefile": {
-   "bytes": 12848,
-   "sha256": "44f60b26c2760a4e2916ba7804b26eae777fee7f29bcc924e710188c81e91520"
+   "bytes": 12858,
+   "sha256": "7d6e40bbe700f697729fa09a96374d4a1d7fdfbd1e2dce61a3baaa15b4bbc28f"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -1724,7 +1731,8 @@
   "lib/interval_tree_test.c",
   "lib/rbtree_test.c",
   "lib/test-kstrtox.c",
-  "lib/test_parman.c"
+  "lib/test_parman.c",
+  "lib/packing_test.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -1887,7 +1895,8 @@
   "0159-interval-tree-test-rust.patch",
   "0160-rbtree-test-rust.patch",
   "0161-test-kstrtox-rust.patch",
-  "0162-test-parman-rust.patch"
+  "0162-test-parman-rust.patch",
+  "0163-packing-test-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

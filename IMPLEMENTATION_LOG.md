@@ -882,3 +882,10 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
 - Migrated upstream parman priority-array-manager test harness to Rust (module init/exit, deterministic rnd_state, embedded priority/item arrays, resize/move callbacks, ERR_PTR machine-word semantics).
 - Validation: compile RC=0 zero warnings; full build RC=0; QEMU boot — upstream_parman_lsort_passes ok, 29.88s deterministic run exact, priority array check successful twice, zero failures, 792 pass lines.
 - Patch 0162 byte-exact forward/reverse; manifest 181 artifacts / 178 deletions; series 132 entries.
+
+## Batch 0163 — lib/packing_test.c (2026-05-15)
+- Migrated upstream packing KUnit suite to Rust; 34 case vectors mechanically extracted; PACKED_FIELD layout via core::mem::offset_of! on repr(C) struct.
+- Validation: compile RC=0 zero warnings; full build RC=0; QEMU boot 4/4 packing tests pass, zero failures, no regressions.
+- rustc literal-range checking caught a real transcription error (field6 u16 not u8) before build — type strictness as oracle.
+- Patch 0163 byte-exact forward/reverse; manifest 182 artifacts / 179 deletions / 133 series entries.
+- Closure-procedure repair: 0162 had omitted manifest patch_series entry (recon audit caught); closure checklist now includes it.
