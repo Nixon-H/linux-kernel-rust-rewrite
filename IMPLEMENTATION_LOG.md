@@ -877,3 +877,8 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
 - Validation passed first boot: every upstream vector produces exactly upstream's result through the migrated kstrtox implementation — overflow boundaries, base autodetection, fixed-point dec64 scales, rejection classes all exact. This is differential validation of the implementation batch done long before harness infrastructure existed.
 - kernel-c_char (u8) vs core-c_char (i8) type mismatch at the FFI boundary resolved by pointer cast — type-level only, bit-identical.
 - Reconstruction audit PASS through 0160 recorded during this batch (178+1 artifacts, zero errors) — audit chain unbroken through four consecutive batches.
+
+## Batch 0162 — lib/test_parman.c (2026-05-15)
+- Migrated upstream parman priority-array-manager test harness to Rust (module init/exit, deterministic rnd_state, embedded priority/item arrays, resize/move callbacks, ERR_PTR machine-word semantics).
+- Validation: compile RC=0 zero warnings; full build RC=0; QEMU boot — upstream_parman_lsort_passes ok, 29.88s deterministic run exact, priority array check successful twice, zero failures, 792 pass lines.
+- Patch 0162 byte-exact forward/reverse; manifest 181 artifacts / 178 deletions; series 132 entries.
