@@ -74,3 +74,15 @@ check how cpumask_kunit batch 0169 transcribed bitmap bit manipulation;
 if unresolved, transcribe __set_bit/__clear_bit as simple masking
 word ops per upstream non-atomic semantics (no bus locking — plain
 RMW on the containing word).
+
+## Work-in-progress state (handoff)
+- Foundation inline-layer draft at `/tmp/b0176/PART1.rs` (195 lines):
+  bit ops, region ops, find ops dispatching uniformly to migrated
+  exports (equivalence contract documented), last-word-mask helper.
+  NOT yet compile-verified. Next steps: transcribe test bodies in file
+  order (test_zero_clear ... weight/for_each loops), the expect_eq_pbl
+  formatting helper via bitmap_print_bitmask_to_buf, then compile/
+  iterate/close per standard batch discipline.
+- Bindings confirmed: _find_first_bit/_find_next_bit/__find_nth_bit
+  (c_ulong args), __bitmap_weight (c_uint), __bitmap_set/clear
+  (start c_uint, len c_int), __bitmap_equal bool.
