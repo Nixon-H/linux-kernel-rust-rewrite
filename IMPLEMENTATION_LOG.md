@@ -889,3 +889,8 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
 - rustc literal-range checking caught a real transcription error (field6 u16 not u8) before build — type strictness as oracle.
 - Patch 0163 byte-exact forward/reverse; manifest 182 artifacts / 179 deletions / 133 series entries.
 - Closure-procedure repair: 0162 had omitted manifest patch_series entry (recon audit caught); closure checklist now includes it.
+
+## Batch 0164 — lib/tests/test_sort.c + test_list_sort.c (2026-05-15)
+- First lib/tests/ migrations; both suites =y boot-running; validate already-migrated sort/list_sort through exact upstream oracles incl. stability/poison/phantom/linkage invariants.
+- Validation: compiles RC=0 zero warnings; full build RC=0; QEMU ok 1 test_sort + ok 1 list_sort_test, zero failures, no regressions.
+- lib/tests/Makefile newly controlled (70 control files); patch 0164 byte-exact forward/reverse; manifest 184 artifacts / 181 deletions / 134 series entries.

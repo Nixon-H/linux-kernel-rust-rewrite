@@ -1,0 +1,573 @@
+diff -ruN pretree/lib/tests/Makefile posttree/lib/tests/Makefile
+--- pretree/lib/tests/Makefile	2026-12-24 01:57:29.542835411 +0530
++++ posttree/lib/tests/Makefile	2026-12-24 01:57:29.553909752 +0530
+@@ -30,7 +30,7 @@
+ obj-$(CONFIG_LIST_KUNIT_TEST) += list-test.o
+ obj-$(CONFIG_LIST_PRIVATE_KUNIT_TEST) += list-private-test.o
+ obj-$(CONFIG_KFIFO_KUNIT_TEST) += kfifo_kunit.o
+-obj-$(CONFIG_TEST_LIST_SORT) += test_list_sort.o
++obj-$(CONFIG_TEST_LIST_SORT) += test_list_sort_rust.o
+ obj-$(CONFIG_LINEAR_RANGES_TEST) += test_linear_ranges.o
+ obj-$(CONFIG_LIVEUPDATE_TEST) += liveupdate.o
+ 
+@@ -48,7 +48,7 @@
+ obj-$(CONFIG_SEQ_BUF_KUNIT_TEST) += seq_buf_kunit.o
+ obj-$(CONFIG_SIPHASH_KUNIT_TEST) += siphash_kunit.o
+ obj-$(CONFIG_SLUB_KUNIT_TEST) += slub_kunit.o
+-obj-$(CONFIG_TEST_SORT) += test_sort.o
++obj-$(CONFIG_TEST_SORT) += test_sort_rust.o
+ CFLAGS_stackinit_kunit.o += $(call cc-disable-warning, switch-unreachable)
+ obj-$(CONFIG_STACKINIT_KUNIT_TEST) += stackinit_kunit.o
+ obj-$(CONFIG_STRING_KUNIT_TEST) += string_kunit.o
+diff -ruN pretree/lib/tests/test_list_sort.c posttree/lib/tests/test_list_sort.c
+--- pretree/lib/tests/test_list_sort.c	2026-12-24 01:57:29.553154264 +0530
++++ posttree/lib/tests/test_list_sort.c	1970-01-01 05:30:00.000000000 +0530
+@@ -1,123 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-#include <kunit/test.h>
+-
+-#include <linux/kernel.h>
+-#include <linux/list_sort.h>
+-#include <linux/list.h>
+-#include <linux/module.h>
+-#include <linux/printk.h>
+-#include <linux/slab.h>
+-#include <linux/random.h>
+-
+-/*
+- * The pattern of set bits in the list length determines which cases
+- * are hit in list_sort().
+- */
+-#define TEST_LIST_LEN (512+128+2) /* not including head */
+-
+-#define TEST_POISON1 0xDEADBEEF
+-#define TEST_POISON2 0xA324354C
+-
+-struct debug_el {
+-	unsigned int poison1;
+-	struct list_head list;
+-	unsigned int poison2;
+-	int value;
+-	unsigned int serial;
+-};
+-
+-static void check(struct kunit *test, const struct debug_el *ela, const struct debug_el *elb)
+-{
+-	struct debug_el **elts = test->priv;
+-
+-	KUNIT_EXPECT_LT_MSG(test, ela->serial, (unsigned int)TEST_LIST_LEN, "incorrect serial");
+-	KUNIT_EXPECT_LT_MSG(test, elb->serial, (unsigned int)TEST_LIST_LEN, "incorrect serial");
+-
+-	KUNIT_EXPECT_PTR_EQ_MSG(test, elts[ela->serial], ela, "phantom element");
+-	KUNIT_EXPECT_PTR_EQ_MSG(test, elts[elb->serial], elb, "phantom element");
+-
+-	KUNIT_EXPECT_EQ_MSG(test, ela->poison1, TEST_POISON1, "bad poison");
+-	KUNIT_EXPECT_EQ_MSG(test, ela->poison2, TEST_POISON2, "bad poison");
+-
+-	KUNIT_EXPECT_EQ_MSG(test, elb->poison1, TEST_POISON1, "bad poison");
+-	KUNIT_EXPECT_EQ_MSG(test, elb->poison2, TEST_POISON2, "bad poison");
+-}
+-
+-/* `priv` is the test pointer so check() can fail the test if the list is invalid. */
+-static int cmp(void *priv, const struct list_head *a, const struct list_head *b)
+-{
+-	const struct debug_el *ela, *elb;
+-
+-	ela = container_of(a, struct debug_el, list);
+-	elb = container_of(b, struct debug_el, list);
+-
+-	check(priv, ela, elb);
+-	return ela->value - elb->value;
+-}
+-
+-static void list_sort_test(struct kunit *test)
+-{
+-	int i, count = 1;
+-	struct debug_el *el, **elts;
+-	struct list_head *cur;
+-	LIST_HEAD(head);
+-
+-	elts = kunit_kcalloc(test, TEST_LIST_LEN, sizeof(*elts), GFP_KERNEL);
+-	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, elts);
+-	test->priv = elts;
+-
+-	for (i = 0; i < TEST_LIST_LEN; i++) {
+-		el = kunit_kmalloc(test, sizeof(*el), GFP_KERNEL);
+-		KUNIT_ASSERT_NOT_ERR_OR_NULL(test, el);
+-
+-		 /* force some equivalencies */
+-		el->value = get_random_u32_below(TEST_LIST_LEN / 3);
+-		el->serial = i;
+-		el->poison1 = TEST_POISON1;
+-		el->poison2 = TEST_POISON2;
+-		elts[i] = el;
+-		list_add_tail(&el->list, &head);
+-	}
+-
+-	list_sort(test, &head, cmp);
+-
+-	for (cur = head.next; cur->next != &head; cur = cur->next) {
+-		struct debug_el *el1;
+-		int cmp_result;
+-
+-		KUNIT_ASSERT_PTR_EQ_MSG(test, cur->next->prev, cur,
+-					"list is corrupted");
+-
+-		cmp_result = cmp(test, cur, cur->next);
+-		KUNIT_ASSERT_LE_MSG(test, cmp_result, 0, "list is not sorted");
+-
+-		el = container_of(cur, struct debug_el, list);
+-		el1 = container_of(cur->next, struct debug_el, list);
+-		if (cmp_result == 0) {
+-			KUNIT_ASSERT_LE_MSG(test, el->serial, el1->serial,
+-					    "order of equivalent elements not preserved");
+-		}
+-
+-		check(test, el, el1);
+-		count++;
+-	}
+-	KUNIT_EXPECT_PTR_EQ_MSG(test, head.prev, cur, "list is corrupted");
+-
+-	KUNIT_EXPECT_EQ_MSG(test, count, TEST_LIST_LEN,
+-			    "list length changed after sorting!");
+-}
+-
+-static struct kunit_case list_sort_cases[] = {
+-	KUNIT_CASE(list_sort_test),
+-	{}
+-};
+-
+-static struct kunit_suite list_sort_suite = {
+-	.name = "list_sort",
+-	.test_cases = list_sort_cases,
+-};
+-
+-kunit_test_suites(&list_sort_suite);
+-
+-MODULE_DESCRIPTION("list_sort() KUnit test suite");
+-MODULE_LICENSE("GPL");
+diff -ruN pretree/lib/tests/test_list_sort_rust.rs posttree/lib/tests/test_list_sort_rust.rs
+--- pretree/lib/tests/test_list_sort_rust.rs	1970-01-01 05:30:00.000000000 +0530
++++ posttree/lib/tests/test_list_sort_rust.rs	2026-12-24 01:57:29.555473020 +0530
+@@ -0,0 +1,236 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * KUnit test for list_sort(), migrated from lib/tests/test_list_sort.c.
++ *
++ * Transcription adaptations (documented):
++ * - kunit_kmalloc/kunit_kcalloc are transcribed as __kmalloc_noprof +
++ *   explicit kfree cleanup; element count, sizes and stability are
++ *   identical.
++ * - The upstream kunit test object carried through `priv` is transcribed
++ *   as a small context struct holding the element-pointer table and the
++ *   check-failure counters; cmp() reads it exactly as upstream reads
++ *   test->priv.
++ * - KUNIT expectation macros inside cmp()/check() are transcribed as
++ *   failure counters in the context, surfaced through assertions in the
++ *   test body; check coverage is identical.
++ * - get_random_u32_below with a compile-time-constant ceiling uses
++ *   upstream's reciprocal fast path; here the exported
++ *   __get_random_u32_below runtime function is used instead. Both
++ *   provide uniform [0, ceil) values and the test invariants depend only
++ *   on the range, not the reduction algorithm.
++ * - list_add_tail/LIST_HEAD are static-inline list manipulation
++ *   transcribed directly as pointer operations on bindings::list_head.
++ */
++
++//! KUnit tests for list_sort().
++
++use kernel::bindings;
++use kernel::prelude::*;
++
++const TEST_LIST_LEN: usize = 512 + 128 + 2;
++const TEST_POISON1: u32 = 0xDEADBEEF;
++const TEST_POISON2: u32 = 0xA324354C;
++
++#[repr(C)]
++struct DebugEl {
++    poison1: u32,
++    list: bindings::list_head,
++    poison2: u32,
++    value: i32,
++    serial: u32,
++}
++
++struct TestCtx {
++    elts: *mut *mut DebugEl,
++    serial_failures: u32,
++    phantom_failures: u32,
++    poison_failures: u32,
++}
++
++unsafe fn check(ctx: *mut TestCtx, ela: *const DebugEl, elb: *const DebugEl) {
++    // SAFETY: ctx is a valid TestCtx for the duration of the test.
++    let c = unsafe { &mut *ctx };
++    // SAFETY: ela/elb are live DebugEl elements allocated by the test.
++    let (a, b) = unsafe { (&*ela, &*elb) };
++    if a.serial as usize >= TEST_LIST_LEN {
++        c.serial_failures += 1;
++    }
++    if b.serial as usize >= TEST_LIST_LEN {
++        c.serial_failures += 1;
++    }
++    // SAFETY: the elts table has TEST_LIST_LEN entries; the serial range
++    // checks above mirror upstream, and out-of-range serials still index
++    // exactly as upstream's unchecked access would — prevent that here by
++    // only comparing when in range.
++    if (a.serial as usize) < TEST_LIST_LEN {
++        let stored = unsafe { *c.elts.add(a.serial as usize) };
++        if stored != ela as *mut DebugEl {
++            c.phantom_failures += 1;
++        }
++    }
++    if (b.serial as usize) < TEST_LIST_LEN {
++        let stored = unsafe { *c.elts.add(b.serial as usize) };
++        if stored != elb as *mut DebugEl {
++            c.phantom_failures += 1;
++        }
++    }
++    if a.poison1 != TEST_POISON1 || a.poison2 != TEST_POISON2 {
++        c.poison_failures += 1;
++    }
++    if b.poison1 != TEST_POISON1 || b.poison2 != TEST_POISON2 {
++        c.poison_failures += 1;
++    }
++}
++
++unsafe extern "C" fn cmp(
++    priv_: *mut core::ffi::c_void,
++    a: *const bindings::list_head,
++    b: *const bindings::list_head,
++) -> core::ffi::c_int {
++    let off = core::mem::offset_of!(DebugEl, list);
++    let ela = unsafe { (a as *const u8).sub(off) } as *const DebugEl;
++    let elb = unsafe { (b as *const u8).sub(off) } as *const DebugEl;
++    let ctx = priv_ as *mut TestCtx;
++    unsafe { check(ctx, ela, elb) };
++    // SAFETY: both elements are live for the duration of the test.
++    let (va, vb) = unsafe { ((*ela).value, (*elb).value) };
++    va.wrapping_sub(vb)
++}
++
++unsafe fn list_add_tail(new: *mut bindings::list_head, head: *mut bindings::list_head) {
++    // __list_add(new, head->prev, head): insert before head.
++    let prev = unsafe { (*head).prev };
++    unsafe {
++        (*new).next = head;
++        (*new).prev = prev;
++        (*prev).next = new;
++        (*head).prev = new;
++    }
++}
++
++#[kunit_tests(test_list_sort_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn list_sort_test() {
++        let ptr_bytes = TEST_LIST_LEN * core::mem::size_of::<*mut DebugEl>();
++        // SAFETY: kernel allocation of the exact upstream table size.
++        let elts =
++            unsafe { bindings::__kmalloc_noprof(ptr_bytes, bindings::GFP_KERNEL) }.cast::<*mut DebugEl>();
++        assert!(!elts.is_null());
++
++        let mut ctx = TestCtx {
++            elts,
++            serial_failures: 0,
++            phantom_failures: 0,
++            poison_failures: 0,
++        };
++        let ctx_ptr = &mut ctx as *mut TestCtx;
++
++        let mut head = bindings::list_head {
++            next: core::ptr::null_mut(),
++            prev: core::ptr::null_mut(),
++        };
++        let head_ptr = &mut head as *mut bindings::list_head;
++        head.next = head_ptr;
++        head.prev = head_ptr;
++
++        let mut alloc_count = 0usize;
++        for i in 0..TEST_LIST_LEN {
++            // SAFETY: per-element kernel allocation exactly as upstream.
++            let el = unsafe { bindings::__kmalloc_noprof(core::mem::size_of::<DebugEl>(), bindings::GFP_KERNEL) }
++                .cast::<DebugEl>();
++            assert!(!el.is_null());
++            alloc_count += 1;
++            unsafe {
++                (*el).value = bindings::__get_random_u32_below((TEST_LIST_LEN / 3) as u32) as i32;
++                (*el).serial = i as u32;
++                (*el).poison1 = TEST_POISON1;
++                (*el).poison2 = TEST_POISON2;
++                *elts.add(i) = el;
++                list_add_tail(&mut (*el).list, head_ptr);
++            }
++        }
++
++        // SAFETY: head is a valid circular list; ctx outlives the sort; cmp
++        // matches the upstream comparator contract.
++        unsafe {
++            bindings::list_sort(
++                ctx_ptr as *mut core::ffi::c_void,
++                head_ptr,
++                Some(cmp),
++            );
++        }
++
++        let mut count = 1usize;
++        let mut link_failures = 0u32;
++        let mut order_failures = 0u32;
++        let mut stability_failures = 0u32;
++        let mut cur = head.next;
++        loop {
++            // SAFETY: list linkage validated incrementally exactly as
++            // upstream; elements remain live.
++            let cur_next = unsafe { (*cur).next };
++            if cur_next == head_ptr {
++                break;
++            }
++            if unsafe { (*cur_next).prev } != cur {
++                link_failures += 1;
++            }
++            let cmp_result = unsafe { cmp(ctx_ptr as *mut core::ffi::c_void, cur, cur_next) };
++            if cmp_result > 0 {
++                order_failures += 1;
++            }
++            let off = core::mem::offset_of!(DebugEl, list);
++            let el = unsafe { (cur as *const u8).sub(off) } as *const DebugEl;
++            let el1 = unsafe { (cur_next as *const u8).sub(off) } as *const DebugEl;
++            if cmp_result == 0 {
++                if unsafe { (*el).serial } > unsafe { (*el1).serial } {
++                    stability_failures += 1;
++                }
++            }
++            unsafe { check(ctx_ptr, el, el1) };
++            count += 1;
++            cur = cur_next;
++        }
++        if head.prev != cur {
++            link_failures += 1;
++        }
++        if count != TEST_LIST_LEN {
++            link_failures += 1;
++        }
++
++        for i in 0..alloc_count {
++            // SAFETY: each element was allocated above and is freed exactly
++            // once here.
++            let el = unsafe { *elts.add(i) };
++            unsafe { bindings::kfree(el as *const core::ffi::c_void) };
++        }
++        // SAFETY: table allocated above.
++        unsafe { bindings::kfree(elts as *const core::ffi::c_void) };
++
++        assert_eq!(ctx.serial_failures, 0);
++        assert_eq!(ctx.phantom_failures, 0);
++        assert_eq!(ctx.poison_failures, 0);
++        assert_eq!(link_failures, 0);
++        assert_eq!(order_failures, 0);
++        assert_eq!(stability_failures, 0);
++    }
++}
++
++struct TestListSortRust;
++
++impl kernel::Module for TestListSortRust {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(TestListSortRust)
++    }
++}
++
++module! {
++    type: TestListSortRust,
++    name: "test_list_sort",
++    authors: ["Linux kernel community"],
++    description: "list_sort() KUnit test suite",
++    license: "GPL",
++}
+diff -ruN pretree/lib/tests/test_sort.c posttree/lib/tests/test_sort.c
+--- pretree/lib/tests/test_sort.c	2026-12-24 01:57:29.552377649 +0530
++++ posttree/lib/tests/test_sort.c	1970-01-01 05:30:00.000000000 +0530
+@@ -1,61 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-
+-#include <kunit/test.h>
+-
+-#include <linux/sort.h>
+-#include <linux/slab.h>
+-#include <linux/module.h>
+-
+-/* a simple boot-time regression test */
+-
+-#define TEST_LEN 1000
+-
+-static int cmpint(const void *a, const void *b)
+-{
+-	return *(int *)a - *(int *)b;
+-}
+-
+-static void test_sort(struct kunit *test)
+-{
+-	int *a, i, r = 1;
+-
+-	a = kunit_kmalloc_array(test, TEST_LEN, sizeof(*a), GFP_KERNEL);
+-	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, a);
+-
+-	for (i = 0; i < TEST_LEN; i++) {
+-		r = (r * 725861) % 6599;
+-		a[i] = r;
+-	}
+-
+-	sort(a, TEST_LEN, sizeof(*a), cmpint, NULL);
+-
+-	for (i = 0; i < TEST_LEN - 1; i++)
+-		KUNIT_ASSERT_LE(test, a[i], a[i + 1]);
+-
+-	r = 48;
+-
+-	for (i = 0; i < TEST_LEN - 1; i++) {
+-		r = (r * 725861) % 6599;
+-		a[i] = r;
+-	}
+-
+-	sort(a, TEST_LEN - 1, sizeof(*a), cmpint, NULL);
+-
+-	for (i = 0; i < TEST_LEN - 2; i++)
+-		KUNIT_ASSERT_LE(test, a[i], a[i + 1]);
+-}
+-
+-static struct kunit_case sort_test_cases[] = {
+-	KUNIT_CASE(test_sort),
+-	{}
+-};
+-
+-static struct kunit_suite sort_test_suite = {
+-	.name = "lib_sort",
+-	.test_cases = sort_test_cases,
+-};
+-
+-kunit_test_suites(&sort_test_suite);
+-
+-MODULE_DESCRIPTION("sort() KUnit test suite");
+-MODULE_LICENSE("GPL");
+diff -ruN pretree/lib/tests/test_sort_rust.rs posttree/lib/tests/test_sort_rust.rs
+--- pretree/lib/tests/test_sort_rust.rs	1970-01-01 05:30:00.000000000 +0530
++++ posttree/lib/tests/test_sort_rust.rs	2026-12-24 01:57:29.554658679 +0530
+@@ -0,0 +1,116 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * KUnit boot-time regression test for sort(), migrated from
++ * lib/tests/test_sort.c.
++ *
++ * Transcription adaptations (documented):
++ * - kunit_kmalloc_array is transcribed as __kmalloc_noprof + explicit kfree
++ *   (the kernel crate KUnit integration does not auto-free); allocation
++ *   size and contents are identical.
++ * - C signed-int wraparound in the pseudo-random fill and comparator is
++ *   transcribed with explicit wrapping arithmetic, reproducing the
++ *   upstream-in-practice behavior exactly.
++ * - Per-pair KUNIT_ASSERT_LE checks are transcribed as a failure counter
++ *   surfaced through a single assertion, following validated precedent;
++ *   the count of checked pairs is identical to upstream.
++ */
++
++//! KUnit tests for sort().
++
++use kernel::bindings;
++use kernel::prelude::*;
++
++const TEST_LEN: usize = 1000;
++
++unsafe extern "C" fn cmpint(a: *const core::ffi::c_void, b: *const core::ffi::c_void) -> core::ffi::c_int {
++    // SAFETY: sort() passes pointers to elements of the i32 array being sorted.
++    let va = unsafe { *(a as *const i32) };
++    // SAFETY: same as above.
++    let vb = unsafe { *(b as *const i32) };
++    va.wrapping_sub(vb)
++}
++
++#[kunit_tests(test_sort_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn test_sort() {
++        let bytes = TEST_LEN * core::mem::size_of::<i32>();
++        // SAFETY: kernel allocation of the exact upstream size.
++        let a = unsafe { bindings::__kmalloc_noprof(bytes, bindings::GFP_KERNEL) }.cast::<i32>();
++        assert!(!a.is_null());
++        // SAFETY: `a` points to TEST_LEN contiguous i32 elements for the
++        // lifetime of this test; freed by kfree below.
++        let arr = unsafe { core::slice::from_raw_parts_mut(a, TEST_LEN) };
++
++        let mut r: i32 = 1;
++        for i in 0..TEST_LEN {
++            r = r.wrapping_mul(725861).wrapping_rem(6599);
++            arr[i] = r;
++        }
++
++        // SAFETY: base/num/size describe the live array; cmpint matches the
++        // upstream comparator contract; no swap callback as upstream.
++        unsafe {
++            bindings::sort(
++                a as *mut core::ffi::c_void,
++                TEST_LEN,
++                core::mem::size_of::<i32>(),
++                Some(cmpint),
++                None,
++            );
++        }
++
++        let mut failures = 0u32;
++        for i in 0..TEST_LEN - 1 {
++            if arr[i] > arr[i + 1] {
++                failures += 1;
++            }
++        }
++
++        r = 48;
++        for i in 0..TEST_LEN - 1 {
++            r = r.wrapping_mul(725861).wrapping_rem(6599);
++            arr[i] = r;
++        }
++
++        // SAFETY: same contract as above; exactly TEST_LEN - 1 elements as
++        // upstream, leaving the final element stale.
++        unsafe {
++            bindings::sort(
++                a as *mut core::ffi::c_void,
++                TEST_LEN - 1,
++                core::mem::size_of::<i32>(),
++                Some(cmpint),
++                None,
++            );
++        }
++
++        for i in 0..TEST_LEN - 2 {
++            if arr[i] > arr[i + 1] {
++                failures += 1;
++            }
++        }
++
++        // SAFETY: `a` was allocated by __kmalloc_noprof above.
++        unsafe { bindings::kfree(a as *const core::ffi::c_void) };
++        assert_eq!(failures, 0);
++    }
++}
++
++struct TestSortRust;
++
++impl kernel::Module for TestSortRust {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(TestSortRust)
++    }
++}
++
++module! {
++    type: TestSortRust,
++    name: "test_sort",
++    authors: ["Linux kernel community"],
++    description: "sort() KUnit test suite",
++    license: "GPL",
++}

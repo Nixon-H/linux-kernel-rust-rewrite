@@ -1273,6 +1273,20 @@
    "kind": "c_source",
    "sha256": "127bfc1487775ae467516184e300c557bc8d755e2435b75a8af66932b3183fdb",
    "source_path": "lib/packing_test.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/tests/test_sort.c.rs",
+   "integrated_path": "lib/tests/test_sort_rust.rs",
+   "kind": "c_source",
+   "sha256": "103a9d89f98742e3cff5bd1d8aaec528d170a479c1667778be100f8912ab76ff",
+   "source_path": "lib/tests/test_sort.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/tests/test_list_sort.c.rs",
+   "integrated_path": "lib/tests/test_list_sort_rust.rs",
+   "kind": "c_source",
+   "sha256": "0b06ccf958b3ba3eb49d1a6fc110042017ed0fa546bc1a9760d2788af3b6f399",
+   "source_path": "lib/tests/test_list_sort.c"
   }
  ],
  "control_files": {
@@ -1551,6 +1565,10 @@
   "rust/helpers/listdebug.c": {
    "bytes": 3185,
    "sha256": "b0fbb2592f0dfea01d33f4bdf91abf5afe4c93160a7cd423578269962a1f1597"
+  },
+  "lib/tests/Makefile": {
+   "bytes": 2987,
+   "sha256": "204ac43ea49d46502cd9fc8513d6a6987e0c16294a5ca451b3db11c534620ae5"
   }
  },
  "deleted_c_sources": [
@@ -1732,7 +1750,9 @@
   "lib/rbtree_test.c",
   "lib/test-kstrtox.c",
   "lib/test_parman.c",
-  "lib/packing_test.c"
+  "lib/packing_test.c",
+  "lib/tests/test_sort.c",
+  "lib/tests/test_list_sort.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -1896,7 +1916,8 @@
   "0160-rbtree-test-rust.patch",
   "0161-test-kstrtox-rust.patch",
   "0162-test-parman-rust.patch",
-  "0163-packing-test-rust.patch"
+  "0163-packing-test-rust.patch",
+  "0164-sort-tests-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
