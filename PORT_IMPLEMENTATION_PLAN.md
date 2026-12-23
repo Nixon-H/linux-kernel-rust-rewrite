@@ -258,3 +258,9 @@ Pipeline implication: the template families (21 files) are the first true bulk-p
 one careful migration of the family shape, then mechanical replication with per-file verification.
 Heavy-tier files continue the proven hand-crafted batch process (0148/0149 pattern: desk authoring
 + upstream byte-exact verification + VM compile + execution validation + upstream KUnit where present).
+
+Template similarity evidence (exact v7.3.7 diff analysis): the notifier-error-inject family
+(49–56 lines each) differs ONLY in mechanical substitutions — the subsystem include, the action
+enum list, the debugfs name string, and the register/unregister call. One verified template
+migration plus per-member instantiation covers the family. These tiny files are also ideal
+pipeline-validation pilots: low per-file verification cost, immediate similarity ground truth.
