@@ -1364,6 +1364,13 @@
    "kind": "c_source",
    "sha256": "afbe1bf8b4dd2c65a8520e9a637c2869ea0819adee0ef106ff13152f3d17601c",
    "source_path": "lib/math/tests/prime_numbers_kunit.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/tests/test_bits.c.rs",
+   "integrated_path": "lib/tests/test_bits_rust.rs",
+   "kind": "c_source",
+   "sha256": "b00e90f7c96dfe8ba4629e04ed1f2146503f3a9bbcde9f8d8eaf295c2f57a784",
+   "source_path": "lib/tests/test_bits.c"
   }
  ],
  "control_files": {
@@ -1443,6 +1450,10 @@
    "bytes": 459,
    "sha256": "f50850142690f52e1c3a29ca60c945a760cf80c30cd19ad07b6d532d4603f57c"
   },
+  "lib/tests/Makefile": {
+   "bytes": 3042,
+   "sha256": "bbcc966eae10f0687d40bef956927b4b470bbe115033e70fcd26de66a386a9c0"
+  },
   "lib/xarray_api.rs": {
    "bytes": 25370,
    "sha256": "3e34900c316e09bf1813943538301f5eab997c6780514aa5abf444816f5b891c"
@@ -1495,6 +1506,10 @@
    "bytes": 1394,
    "sha256": "8d34c5730b3dfa2949a6003379204fcfb2f5141f72b93d11ed2245903f6b86a7"
   },
+  "rust/helpers/group_cpus.c": {
+   "bytes": 4314,
+   "sha256": "6106b264cf30fec4c4078b0af2b60bbd7777d874ed53f225812ebee480feb8fa"
+  },
   "rust/helpers/helpers.c": {
    "bytes": 3877,
    "sha256": "6f4d5a0aea30a01c9950839c58ce173c91551b9541a62ec0892250659ba314a9"
@@ -1526,6 +1541,10 @@
   "rust/helpers/list.c": {
    "bytes": 1013,
    "sha256": "3a2031d308ca7670b7e820e44e963f886cabc3ed2ac9582adb0f5f6b616956ec"
+  },
+  "rust/helpers/listdebug.c": {
+   "bytes": 3185,
+   "sha256": "b0fbb2592f0dfea01d33f4bdf91abf5afe4c93160a7cd423578269962a1f1597"
   },
   "rust/helpers/lockref.c": {
    "bytes": 1697,
@@ -1559,6 +1578,10 @@
    "bytes": 3320,
    "sha256": "7fdb35620cb1a43718afff1a2a875a4eed58565f0fb751db9af849c54f9f5566"
   },
+  "rust/helpers/percpu_ref.c": {
+   "bytes": 4694,
+   "sha256": "d931b11aa30fb6ddeb7a0101b859f9b84f70ef13f52f6b4641329cb83adf1701"
+  },
   "rust/helpers/radix_tree.c": {
    "bytes": 3936,
    "sha256": "050757e65d19babf8e74219776854bf46f1baf9ae857636bdd4c748fc71af599"
@@ -1583,6 +1606,10 @@
    "bytes": 156,
    "sha256": "b1c6eec9b1c74f8242f9cae07964e93a90b0c2a285f12419839e16fc9731163c"
   },
+  "rust/helpers/scatterlist.c": {
+   "bytes": 11073,
+   "sha256": "94a052de23f39fa65d202b7e61a9991f385e558a39b288ef9eb6cfdd27c2f7cb"
+  },
   "rust/helpers/seqlock.c": {
    "bytes": 669,
    "sha256": "fdc189fa7c2c47adf74e8ee61aba9e10f9c7854b87cbe171b731c20fe7ddfd27"
@@ -1594,6 +1621,10 @@
   "rust/helpers/spinlock.c": {
    "bytes": 2565,
    "sha256": "edae0d3204a7776fbbe91c5bd0d12b089b342623f7cce0d691a90b7e31b4a0c2"
+  },
+  "rust/helpers/string_helpers.c": {
+   "bytes": 3192,
+   "sha256": "03dc31fa05de134f6fc1eb27d1a9445b4394a915bac9fec434987936b819083c"
   },
   "rust/helpers/task.c": {
    "bytes": 1321,
@@ -1622,30 +1653,6 @@
   "rust/kernel/lib.rs": {
    "bytes": 8191,
    "sha256": "bed44f0fd4fefe9b15d5696207538fce6023dcb0e98163c3e98acc06c7ec1512"
-  },
-  "rust/helpers/percpu_ref.c": {
-   "bytes": 4694,
-   "sha256": "d931b11aa30fb6ddeb7a0101b859f9b84f70ef13f52f6b4641329cb83adf1701"
-  },
-  "rust/helpers/group_cpus.c": {
-   "bytes": 4314,
-   "sha256": "6106b264cf30fec4c4078b0af2b60bbd7777d874ed53f225812ebee480feb8fa"
-  },
-  "rust/helpers/scatterlist.c": {
-   "bytes": 11073,
-   "sha256": "94a052de23f39fa65d202b7e61a9991f385e558a39b288ef9eb6cfdd27c2f7cb"
-  },
-  "rust/helpers/string_helpers.c": {
-   "bytes": 3192,
-   "sha256": "03dc31fa05de134f6fc1eb27d1a9445b4394a915bac9fec434987936b819083c"
-  },
-  "rust/helpers/listdebug.c": {
-   "bytes": 3185,
-   "sha256": "b0fbb2592f0dfea01d33f4bdf91abf5afe4c93160a7cd423578269962a1f1597"
-  },
-  "lib/tests/Makefile": {
-   "bytes": 3037,
-   "sha256": "280697c9325055af2269382293d59946e87f5e8ee7fc90aa11fcd59349efbc6b"
   }
  },
  "deleted_c_sources": [
@@ -1840,7 +1847,8 @@
   "lib/tests/cpumask_kunit.c",
   "lib/tests/uuid_kunit.c",
   "lib/tests/base64_kunit.c",
-  "lib/math/tests/prime_numbers_kunit.c"
+  "lib/math/tests/prime_numbers_kunit.c",
+  "lib/tests/test_bits.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2012,7 +2020,8 @@
   "0168-kfifo-kunit-rust.patch",
   "0169-cmdline-cpumask-kunit-rust.patch",
   "0170-uuid-base64-kunit-rust.patch",
-  "0171-prime-numbers-kunit-rust.patch"
+  "0171-prime-numbers-kunit-rust.patch",
+  "0172-test-bits-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

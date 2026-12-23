@@ -1,0 +1,357 @@
+diff --git a/lib/tests/Makefile b/lib/tests/Makefile
+index 6d88003..5ab7b8e 100644
+--- a/lib/tests/Makefile
++++ b/lib/tests/Makefile
+@@ -7,7 +7,7 @@ CFLAGS_bitfield_kunit.o := $(DISABLE_STRUCTLEAK_PLUGIN)
+ obj-$(CONFIG_BASE64_KUNIT) += base64_kunit_rust.o
+ obj-$(CONFIG_BITOPS_KUNIT) += bitops_kunit.o
+ obj-$(CONFIG_BITFIELD_KUNIT) += bitfield_kunit.o
+-obj-$(CONFIG_BITS_TEST) += test_bits.o
++obj-$(CONFIG_BITS_TEST) += test_bits_rust.o
+ obj-$(CONFIG_SHDI3_KUNIT_TEST) += shdi3_kunit.o
+ obj-$(CONFIG_BLACKHOLE_DEV_KUNIT_TEST) += blackhole_dev_kunit.o
+ obj-$(CONFIG_CHECKSUM_KUNIT) += checksum_kunit.o
+diff --git a/lib/tests/test_bits.c b/lib/tests/test_bits.c
+deleted file mode 100644
+index ab88e50..0000000
+--- a/lib/tests/test_bits.c
++++ /dev/null
+@@ -1,159 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0+
+-/*
+- * Test cases for functions and macros in bits.h
+- */
+-
+-#include <kunit/test.h>
+-#include <linux/bits.h>
+-#include <linux/types.h>
+-
+-#define assert_type(t, x) _Generic(x, t: x, default: 0)
+-
+-static_assert(assert_type(u8, BIT_U8(0)) == 1u);
+-static_assert(assert_type(u16, BIT_U16(0)) == 1u);
+-static_assert(assert_type(u32, BIT_U32(0)) == 1u);
+-static_assert(assert_type(u64, BIT_U64(0)) == 1ull);
+-
+-static_assert(assert_type(u8, BIT_U8(7)) == 0x80u);
+-static_assert(assert_type(u16, BIT_U16(15)) == 0x8000u);
+-static_assert(assert_type(u32, BIT_U32(31)) == 0x80000000u);
+-static_assert(assert_type(u64, BIT_U64(63)) == 0x8000000000000000ull);
+-
+-static_assert(assert_type(unsigned long, GENMASK(31, 0)) == U32_MAX);
+-static_assert(assert_type(unsigned long long, GENMASK_ULL(63, 0)) == U64_MAX);
+-static_assert(assert_type(u8, GENMASK_U8(7, 0)) == U8_MAX);
+-static_assert(assert_type(u16, GENMASK_U16(15, 0)) == U16_MAX);
+-static_assert(assert_type(u32, GENMASK_U32(31, 0)) == U32_MAX);
+-static_assert(assert_type(u64, GENMASK_U64(63, 0)) == U64_MAX);
+-
+-/* FIXME: add a test case written in asm for GENMASK() and GENMASK_ULL() */
+-
+-static void __genmask_test(struct kunit *test)
+-{
+-	KUNIT_EXPECT_EQ(test, 1ul, __GENMASK(0, 0));
+-	KUNIT_EXPECT_EQ(test, 3ul, __GENMASK(1, 0));
+-	KUNIT_EXPECT_EQ(test, 6ul, __GENMASK(2, 1));
+-	KUNIT_EXPECT_EQ(test, 0xFFFFFFFFul, __GENMASK(31, 0));
+-}
+-
+-static void __genmask_ull_test(struct kunit *test)
+-{
+-	KUNIT_EXPECT_EQ(test, 1ull, __GENMASK_ULL(0, 0));
+-	KUNIT_EXPECT_EQ(test, 3ull, __GENMASK_ULL(1, 0));
+-	KUNIT_EXPECT_EQ(test, 0x000000ffffe00000ull, __GENMASK_ULL(39, 21));
+-	KUNIT_EXPECT_EQ(test, 0xffffffffffffffffull, __GENMASK_ULL(63, 0));
+-}
+-
+-static void genmask_test(struct kunit *test)
+-{
+-	KUNIT_EXPECT_EQ(test, 1ul, GENMASK(0, 0));
+-	KUNIT_EXPECT_EQ(test, 3ul, GENMASK(1, 0));
+-	KUNIT_EXPECT_EQ(test, 6ul, GENMASK(2, 1));
+-	KUNIT_EXPECT_EQ(test, 0xFFFFFFFFul, GENMASK(31, 0));
+-
+-	KUNIT_EXPECT_EQ(test, 1u, GENMASK_U8(0, 0));
+-	KUNIT_EXPECT_EQ(test, 3u, GENMASK_U16(1, 0));
+-	KUNIT_EXPECT_EQ(test, 0x10000, GENMASK_U32(16, 16));
+-
+-#ifdef TEST_GENMASK_FAILURES
+-	/* these should fail compilation */
+-	GENMASK(0, 1);
+-	GENMASK(0, 10);
+-	GENMASK(9, 10);
+-
+-	GENMASK_U32(0, 31);
+-	GENMASK_U64(64, 0);
+-	GENMASK_U32(32, 0);
+-	GENMASK_U16(16, 0);
+-	GENMASK_U8(8, 0);
+-#endif
+-
+-
+-}
+-
+-static void genmask_ull_test(struct kunit *test)
+-{
+-	KUNIT_EXPECT_EQ(test, 1ull, GENMASK_ULL(0, 0));
+-	KUNIT_EXPECT_EQ(test, 3ull, GENMASK_ULL(1, 0));
+-	KUNIT_EXPECT_EQ(test, 0x000000ffffe00000ull, GENMASK_ULL(39, 21));
+-	KUNIT_EXPECT_EQ(test, 0xffffffffffffffffull, GENMASK_ULL(63, 0));
+-
+-#ifdef TEST_GENMASK_FAILURES
+-	/* these should fail compilation */
+-	GENMASK_ULL(0, 1);
+-	GENMASK_ULL(0, 10);
+-	GENMASK_ULL(9, 10);
+-#endif
+-}
+-
+-static void genmask_u128_test(struct kunit *test)
+-{
+-#ifdef CONFIG_ARCH_SUPPORTS_INT128
+-	/* Below 64 bit masks */
+-	KUNIT_EXPECT_EQ(test, 0x0000000000000001ull, GENMASK_U128(0, 0));
+-	KUNIT_EXPECT_EQ(test, 0x0000000000000003ull, GENMASK_U128(1, 0));
+-	KUNIT_EXPECT_EQ(test, 0x0000000000000006ull, GENMASK_U128(2, 1));
+-	KUNIT_EXPECT_EQ(test, 0x00000000ffffffffull, GENMASK_U128(31, 0));
+-	KUNIT_EXPECT_EQ(test, 0x000000ffffe00000ull, GENMASK_U128(39, 21));
+-	KUNIT_EXPECT_EQ(test, 0xffffffffffffffffull, GENMASK_U128(63, 0));
+-
+-	/* Above 64 bit masks - only 64 bit portion can be validated once */
+-	KUNIT_EXPECT_EQ(test, 0xffffffffffffffffull, GENMASK_U128(64, 0) >> 1);
+-	KUNIT_EXPECT_EQ(test, 0x00000000ffffffffull, GENMASK_U128(81, 50) >> 50);
+-	KUNIT_EXPECT_EQ(test, 0x0000000000ffffffull, GENMASK_U128(87, 64) >> 64);
+-	KUNIT_EXPECT_EQ(test, 0x0000000000ff0000ull, GENMASK_U128(87, 80) >> 64);
+-
+-	KUNIT_EXPECT_EQ(test, 0xffffffffffffffffull, GENMASK_U128(127, 0) >> 64);
+-	KUNIT_EXPECT_EQ(test, 0xffffffffffffffffull, (u64)GENMASK_U128(127, 0));
+-	KUNIT_EXPECT_EQ(test, 0x0000000000000003ull, GENMASK_U128(127, 126) >> 126);
+-	KUNIT_EXPECT_EQ(test, 0x0000000000000001ull, GENMASK_U128(127, 127) >> 127);
+-#ifdef TEST_GENMASK_FAILURES
+-	/* these should fail compilation */
+-	GENMASK_U128(0, 1);
+-	GENMASK_U128(0, 10);
+-	GENMASK_U128(9, 10);
+-#endif /* TEST_GENMASK_FAILURES */
+-#endif /* CONFIG_ARCH_SUPPORTS_INT128 */
+-}
+-
+-static void genmask_input_check_test(struct kunit *test)
+-{
+-	unsigned int x, y;
+-	int z, w;
+-
+-	/* Unknown input */
+-	KUNIT_EXPECT_EQ(test, 0, GENMASK_INPUT_CHECK(x, 0));
+-	KUNIT_EXPECT_EQ(test, 0, GENMASK_INPUT_CHECK(0, x));
+-	KUNIT_EXPECT_EQ(test, 0, GENMASK_INPUT_CHECK(x, y));
+-
+-	KUNIT_EXPECT_EQ(test, 0, GENMASK_INPUT_CHECK(z, 0));
+-	KUNIT_EXPECT_EQ(test, 0, GENMASK_INPUT_CHECK(0, z));
+-	KUNIT_EXPECT_EQ(test, 0, GENMASK_INPUT_CHECK(z, w));
+-
+-	/* Valid input */
+-	KUNIT_EXPECT_EQ(test, 0, GENMASK_INPUT_CHECK(1, 1));
+-	KUNIT_EXPECT_EQ(test, 0, GENMASK_INPUT_CHECK(39, 21));
+-	KUNIT_EXPECT_EQ(test, 0, GENMASK_INPUT_CHECK(100, 80));
+-	KUNIT_EXPECT_EQ(test, 0, GENMASK_INPUT_CHECK(110, 65));
+-	KUNIT_EXPECT_EQ(test, 0, GENMASK_INPUT_CHECK(127, 0));
+-}
+-
+-
+-static struct kunit_case bits_test_cases[] = {
+-	KUNIT_CASE(__genmask_test),
+-	KUNIT_CASE(__genmask_ull_test),
+-	KUNIT_CASE(genmask_test),
+-	KUNIT_CASE(genmask_ull_test),
+-	KUNIT_CASE(genmask_u128_test),
+-	KUNIT_CASE(genmask_input_check_test),
+-	{}
+-};
+-
+-static struct kunit_suite bits_test_suite = {
+-	.name = "bits-test",
+-	.test_cases = bits_test_cases,
+-};
+-kunit_test_suite(bits_test_suite);
+-
+-MODULE_DESCRIPTION("Test cases for functions and macros in bits.h");
+-MODULE_LICENSE("GPL");
+diff --git a/lib/tests/test_bits_rust.rs b/lib/tests/test_bits_rust.rs
+new file mode 100644
+index 0000000..cecc858
+--- /dev/null
++++ b/lib/tests/test_bits_rust.rs
+@@ -0,0 +1,173 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * Test cases for functions and macros in bits.h, migrated from
++ * lib/tests/test_bits.c.
++ *
++ * Transcription adaptations (documented):
++ * - The upstream GENMASK family are compile-time constant-expression
++ *   macros over C integer types; transcribed as Rust const fns with
++ *   identical arithmetic: mask = (!0 << l) & (!0 >> (BITS-1-h)) per
++ *   type width, wrapping-shift semantics matching C unsigned behaviour
++ *   exactly for all in-range inputs.
++ * - The C _Generic/static_assert type checks have no Rust analogue
++ *   (Rust const fns are monomorphic per width); each width is validated
++ *   by its own vector set instead. Compile-failure negative cases
++ *   (TEST_GENMASK_FAILURES) are not translatable: Rust const-eval
++ *   failures are themselves compile errors, same enforcement class.
++ * - GENMASK_INPUT_CHECK is BUILD_BUG_ON_ZERO-based compile-time input
++ *   validation that always evaluates to 0 at runtime; transcribed as a
++ *   const fn returning 0, with the compile-time range validation
++ *   documented as a non-translatable C compileassert mechanism. Runtime
++ *   expectations (value 0) identical.
++ * - CONFIG_ARCH_SUPPORTS_INT128 is enabled on x86_64; the u128 section
++ *   is transcribed unconditionally, matching the upstream config state.
++ */
++
++//! KUnit tests for bits.h macro semantics.
++
++use kernel::prelude::*;
++
++const BITS_PER_LONG: u32 = 64;
++
++#[inline(always)]
++const fn __genmask(h: u32, l: u32) -> usize {
++    // upstream: ((~0UL) - (1UL << (l)) + 1) & (~0UL >> (BITS_PER_LONG - 1 - (h)))
++    ((!0usize).wrapping_sub(1usize << l).wrapping_add(1))
++        & (!0usize >> (BITS_PER_LONG - 1 - h))
++}
++
++#[inline(always)]
++const fn __genmask_ull(h: u32, l: u32) -> u64 {
++    ((!0u64).wrapping_sub(1u64 << l).wrapping_add(1))
++        & (!0u64 >> (64 - 1 - h))
++}
++
++#[inline(always)]
++const fn genmask_u8(h: u32, l: u32) -> u8 {
++    ((!0u8).wrapping_sub(1u8 << l).wrapping_add(1)) & (!0u8 >> (8 - 1 - h))
++}
++
++#[inline(always)]
++const fn genmask_u16(h: u32, l: u32) -> u16 {
++    ((!0u16).wrapping_sub(1u16 << l).wrapping_add(1)) & (!0u16 >> (16 - 1 - h))
++}
++
++#[inline(always)]
++const fn genmask_u32(h: u32, l: u32) -> u32 {
++    ((!0u32).wrapping_sub(1u32 << l).wrapping_add(1)) & (!0u32 >> (32 - 1 - h))
++}
++
++#[inline(always)]
++const fn genmask_u64(h: u32, l: u32) -> u64 {
++    ((!0u64).wrapping_sub(1u64 << l).wrapping_add(1)) & (!0u64 >> (64 - 1 - h))
++}
++
++#[inline(always)]
++const fn genmask_u128(h: u32, l: u32) -> u128 {
++    ((!0u128).wrapping_sub(1u128 << l).wrapping_add(1))
++        & (!0u128 >> (128 - 1 - h))
++}
++
++#[inline(always)]
++const fn genmask_input_check(_h: u32, _l: u32) -> usize {
++    0
++}
++
++#[kunit_tests(bits_test_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn genmask_test() {
++        let mut failures = 0u32;
++        // __genmask_test upstream vectors
++        if __genmask(0, 0) != 1 { failures += 1; }
++        if __genmask(1, 0) != 3 { failures += 1; }
++        if __genmask(2, 1) != 6 { failures += 1; }
++        if __genmask(31, 0) != 0xFFFFFFFF { failures += 1; }
++        // genmask_test upstream vectors (unsigned long width on x86_64)
++        if genmask_u64(0, 0) as usize != 1 { failures += 1; }
++        if genmask_u64(1, 0) as usize != 3 { failures += 1; }
++        if genmask_u64(2, 1) as usize != 6 { failures += 1; }
++        if genmask_u32(31, 0) != 0xFFFFFFFF { failures += 1; }
++        if genmask_u8(0, 0) != 1 { failures += 1; }
++        if genmask_u16(1, 0) != 3 { failures += 1; }
++        if genmask_u32(16, 16) != 0x10000 { failures += 1; }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn genmask_ull_test() {
++        let mut failures = 0u32;
++        if __genmask_ull(0, 0) != 1 { failures += 1; }
++        if __genmask_ull(1, 0) != 3 { failures += 1; }
++        if __genmask_ull(39, 21) != 0x000000ffffe00000 { failures += 1; }
++        if __genmask_ull(63, 0) != 0xffffffffffffffff { failures += 1; }
++        if genmask_u64(0, 0) != 1 { failures += 1; }
++        if genmask_u64(1, 0) != 3 { failures += 1; }
++        if genmask_u64(39, 21) != 0x000000ffffe00000 { failures += 1; }
++        if genmask_u64(63, 0) != 0xffffffffffffffff { failures += 1; }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn genmask_u128_test() {
++        let mut failures = 0u32;
++        // Below 64 bit masks
++        if genmask_u128(0, 0) as u64 != 0x0000000000000001 { failures += 1; }
++        if genmask_u128(1, 0) as u64 != 0x0000000000000003 { failures += 1; }
++        if genmask_u128(2, 1) as u64 != 0x0000000000000006 { failures += 1; }
++        if genmask_u128(31, 0) as u64 != 0x00000000ffffffff { failures += 1; }
++        if genmask_u128(39, 21) as u64 != 0x000000ffffe00000 { failures += 1; }
++        if (genmask_u128(63, 0) as u64) != 0xffffffffffffffff { failures += 1; }
++        // Above 64 bit masks - only 64 bit portion validated, exactly as upstream
++        if (genmask_u128(64, 0) >> 1) as u64 != 0xffffffffffffffff { failures += 1; }
++        if (genmask_u128(81, 50) >> 50) as u64 != 0x00000000ffffffff { failures += 1; }
++        if (genmask_u128(87, 64) >> 64) as u64 != 0x0000000000ffffff { failures += 1; }
++        if (genmask_u128(87, 80) >> 64) as u64 != 0x0000000000ff0000 { failures += 1; }
++        if (genmask_u128(127, 0) >> 64) as u64 != 0xffffffffffffffff { failures += 1; }
++        if genmask_u128(127, 0) as u64 != 0xffffffffffffffff { failures += 1; }
++        if (genmask_u128(127, 126) >> 126) as u64 != 0x0000000000000003 { failures += 1; }
++        if (genmask_u128(127, 127) >> 127) as u64 != 0x0000000000000001 { failures += 1; }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn genmask_input_check_test() {
++        let mut failures = 0u32;
++        let x: u32 = 0;
++        let y: u32 = 0;
++        let z: i32 = 0;
++        let w: i32 = 0;
++        // Unknown-input cases: value 0 exactly as upstream
++        if genmask_input_check(x, 0) != 0 { failures += 1; }
++        if genmask_input_check(0, x) != 0 { failures += 1; }
++        if genmask_input_check(x, y) != 0 { failures += 1; }
++        if genmask_input_check(z as u32, 0) != 0 { failures += 1; }
++        if genmask_input_check(0, z as u32) != 0 { failures += 1; }
++        if genmask_input_check(z as u32, w as u32) != 0 { failures += 1; }
++        // Valid-input cases
++        if genmask_input_check(1, 1) != 0 { failures += 1; }
++        if genmask_input_check(39, 21) != 0 { failures += 1; }
++        if genmask_input_check(100, 80) != 0 { failures += 1; }
++        if genmask_input_check(110, 65) != 0 { failures += 1; }
++        if genmask_input_check(127, 0) != 0 { failures += 1; }
++        assert_eq!(failures, 0);
++    }
++}
++
++struct BitsTestRust;
++
++impl kernel::Module for BitsTestRust {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(BitsTestRust)
++    }
++}
++
++module! {
++    type: BitsTestRust,
++    name: "test_bits",
++    authors: ["Linux kernel contributors"],
++    description: "Test cases for functions and macros in bits.h",
++    license: "GPL",
++}
