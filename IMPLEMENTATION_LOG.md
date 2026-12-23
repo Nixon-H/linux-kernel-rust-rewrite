@@ -870,3 +870,10 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
 
 - Continuous-audit reconstruction with repaired manifest: **STATUS PASS** — 178 artifacts, 69/69 control files, 175/175 deletions, zero errors. The audit-repair cycle formally closed: the audit caught the defect, the repair was verified byte-exact, the rerun passes.
 - Kakuji investigation completed (goal-mandated, KAKUJI-EVALUATION.md). Key finding: kakuji is machine-code-level static binary translation (aarch64 lifter emitting safe Rust) for userspace execution — NOT source migration. Complementary prior art validating feasibility of safe-Rust Linux execution, but produces no maintainable/upstreamable/hardware-bootable kernel codebase. This project's manual transcription pipeline remains the only approach serving the migration goal. Reusable intelligence extracted (specialized hot paths, stale-code versioning parallel to our altinstr residual, config-minimality insight).
+
+## 2026-12-24 — batch 0161: test-kstrtox migration (mechanical table transcription)
+
+- First use of mechanical table conversion: 591 test rows across 24 tables extracted programmatically from upstream C with literal-form preservation (octal/hex/symbolic constants), row count verified 591/591. Table-heavy harnesses are efficiently transcribed this way with lower human-error surface than hand copying.
+- Validation passed first boot: every upstream vector produces exactly upstream's result through the migrated kstrtox implementation — overflow boundaries, base autodetection, fixed-point dec64 scales, rejection classes all exact. This is differential validation of the implementation batch done long before harness infrastructure existed.
+- kernel-c_char (u8) vs core-c_char (i8) type mismatch at the FFI boundary resolved by pointer cast — type-level only, bit-identical.
+- Reconstruction audit PASS through 0160 recorded during this batch (178+1 artifacts, zero errors) — audit chain unbroken through four consecutive batches.

@@ -1252,6 +1252,13 @@
    "kind": "c_source",
    "sha256": "cc1ab1c75fe8917173c3e81e231d0b7a0583bd1eee734c187da467c5b6835785",
    "source_path": "lib/rbtree_test.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/test-kstrtox.c.rs",
+   "integrated_path": "lib/test_kstrtox_rust.rs",
+   "kind": "c_source",
+   "sha256": "a4bebdb02c3b9e4016a59f75ad91016145e5257cdb71aaed067df25b89729625",
+   "source_path": "lib/test-kstrtox.c"
   }
  ],
  "control_files": {
@@ -1276,8 +1283,8 @@
    "sha256": "d7aff0db85a3dd9e83a9e067779cc5cd686d6bf221a18305dd6e9f202b00db9d"
   },
   "lib/Makefile": {
-   "bytes": 12843,
-   "sha256": "96aee02b4b2dd247e599b32901590626b9e88bc331e6596e2efbbbaaa7ceb209"
+   "bytes": 12848,
+   "sha256": "1570bde7cd5257a2a1b465b09bb31de42e8e3cb6c431a9098bfcbaeca2c3b590"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -1708,7 +1715,8 @@
   "lib/test_ida.c",
   "lib/test_hexdump.c",
   "lib/interval_tree_test.c",
-  "lib/rbtree_test.c"
+  "lib/rbtree_test.c",
+  "lib/test-kstrtox.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -1869,7 +1877,8 @@
   "0157-list-debug-rust.patch",
   "0158-test-harness-rust.patch",
   "0159-interval-tree-test-rust.patch",
-  "0160-rbtree-test-rust.patch"
+  "0160-rbtree-test-rust.patch",
+  "0161-test-kstrtox-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
