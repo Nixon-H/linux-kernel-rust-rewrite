@@ -1245,6 +1245,13 @@
    "kind": "c_source",
    "sha256": "edbc3b0e6f0e2c0a8d7e4de0881607b95cdb194cec647058e27dc05a005de612",
    "source_path": "lib/interval_tree_test.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/rbtree_test.c.rs",
+   "integrated_path": "lib/rbtree_test_rust.rs",
+   "kind": "c_source",
+   "sha256": "cc1ab1c75fe8917173c3e81e231d0b7a0583bd1eee734c187da467c5b6835785",
+   "source_path": "lib/rbtree_test.c"
   }
  ],
  "control_files": {
@@ -1269,8 +1276,8 @@
    "sha256": "d7aff0db85a3dd9e83a9e067779cc5cd686d6bf221a18305dd6e9f202b00db9d"
   },
   "lib/Makefile": {
-   "bytes": 12838,
-   "sha256": "e5e5f46f40e5b7446fb252262d6ffe6af4307ccec03182d24bd4a5c75d8697df"
+   "bytes": 12843,
+   "sha256": "96aee02b4b2dd247e599b32901590626b9e88bc331e6596e2efbbbaaa7ceb209"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -1700,7 +1707,8 @@
   "lib/test_memcat_p.c",
   "lib/test_ida.c",
   "lib/test_hexdump.c",
-  "lib/interval_tree_test.c"
+  "lib/interval_tree_test.c",
+  "lib/rbtree_test.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -1860,7 +1868,8 @@
   "0156-usercopy-remigration.patch",
   "0157-list-debug-rust.patch",
   "0158-test-harness-rust.patch",
-  "0159-interval-tree-test-rust.patch"
+  "0159-interval-tree-test-rust.patch",
+  "0160-rbtree-test-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
