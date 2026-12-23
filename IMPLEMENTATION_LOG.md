@@ -754,3 +754,20 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
 - 153 initial compile errors were resolved without semantic compromise: 129 unsafe-op wrapping in the five extract functions per project idiom, macro constants via helpers, and 18 width corrections to exact upstream unsigned-int arithmetic (Rust overflow checks would panic where C wraps; widths verified against upstream definitions). Independent chunk audits produced findings whose dispositions are recorded in `evidence/scatterlist/audit-adjudication.md`, including two refuted false positives verified against exact upstream text (xarray unsigned division; folioq double next-read). The `sg_nents_for_dma` len==0 division-fault case is adjudicated in writing: upstream relies on a hardware division fault for an impossible input; Rust panics instead — accepted as a controlled failure mode for an input no caller can produce.
 - Warning-free final build #17. The final bzImage booted to INITRAMFS_TESTS_COMPLETE with KUnit aggregate 253 suites, 1669 pass / 0 fail / 28 skip / 1697 total, zero not-ok/BUG/WARNING/Oops/panic. Embedded `scatterlist_rust` passed 8/8, covering chain encoding and walk termination, `sg_set_page` field exactness, small and chained (132-entry, chunk-crossing) table alloc/walk/free, copy/zero roundtrip through real pages, skip-offset placement, miter total length consumption, and `sg_nents_for_len` boundary semantics. No upstream scatterlist KUnit harness exists; the embedded suite is the runtime validation.
 - Three independent post-correction chunk reviews (iceman-contributor-free) all returned NO FINDINGS with evidence-backed verification; outputs preserved in `evidence/scatterlist/reviews-swarm-20261222-230114/`. Patch 0146 reverse-applies exactly against the validated tree. Inventory: 164 verified implementation files; 65,776 NOT_STARTED. CONFIG_ARCH_NO_SG_CHAIN runtime path, iov_iter extraction consumer execution beyond compile/link/export validation, 32-bit/non-x86 runtime, lockdep configurations, fuzzing, and performance parity are not claimed. Full evidence is in `evidence/scatterlist/`.
+
+
+## 2026-06 — cross-cutting audit: static-inline direct-linkage bug class (tree-wide scan)
+
+- Independently audited all integrated `kernel-rust/lib/**/*.rs` artifacts for direct extern
+  linkage of upstream static-inline functions (the bug class surfaced by the batch-0148 jhash
+  catch, where `jhash` became header-inline-only in 7.3.7 with no linkable symbol). Method:
+  extracted every non-`rust_helper_` extern fn declaration tree-wide and classified each.
+  Result: zero defects — all direct links resolve to real linkable symbols, either exports of
+  already-migrated Rust artifacts (mpi*/radix-tree/xarray/find_bit/math family) or remaining
+  upstream C objects (kernel_vsnprintf, decompressor entries, poly1305-donna cores). No
+  upstream static-inline function is directly linked anywhere in the integrated tree.
+- The same scan applied to the pending desk-authored batches 0148/0149 artifacts: clean.
+- Batch 0150 (prime_numbers, desk-authored during the cloud-quota outage) initially contained
+  exactly this defect — direct extern declarations of `rcu_read_lock`/`rcu_read_unlock`, which
+  are static inlines upstream; corrected before integration to the verified
+  `bindings::rcu_read_lock` precedent form (percpu-refcount).
