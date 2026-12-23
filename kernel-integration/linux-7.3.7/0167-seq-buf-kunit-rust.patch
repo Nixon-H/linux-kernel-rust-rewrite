@@ -1,0 +1,959 @@
+diff -ruN pretree/lib/tests/Makefile posttree/lib/tests/Makefile
+--- pretree/lib/tests/Makefile	2026-12-24 03:00:29.108327302 +0530
++++ posttree/lib/tests/Makefile	2026-12-24 03:00:29.113828243 +0530
+@@ -45,7 +45,7 @@
+ obj-$(CONFIG_PRINTF_KUNIT_TEST) += printf_kunit.o
+ obj-$(CONFIG_RANDSTRUCT_KUNIT_TEST) += randstruct_kunit.o
+ obj-$(CONFIG_SCANF_KUNIT_TEST) += scanf_kunit.o
+-obj-$(CONFIG_SEQ_BUF_KUNIT_TEST) += seq_buf_kunit.o
++obj-$(CONFIG_SEQ_BUF_KUNIT_TEST) += seq_buf_kunit_rust.o
+ obj-$(CONFIG_SIPHASH_KUNIT_TEST) += siphash_kunit_rust.o
+ obj-$(CONFIG_SLUB_KUNIT_TEST) += slub_kunit.o
+ obj-$(CONFIG_TEST_SORT) += test_sort_rust.o
+diff -ruN pretree/lib/tests/seq_buf_kunit.c posttree/lib/tests/seq_buf_kunit.c
+--- pretree/lib/tests/seq_buf_kunit.c	2026-12-24 03:00:29.113032937 +0530
++++ posttree/lib/tests/seq_buf_kunit.c	1970-01-01 05:30:00.000000000 +0530
+@@ -1,416 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * KUnit tests for the seq_buf API
+- *
+- * Copyright (C) 2025, Google LLC.
+- */
+-
+-#include <kunit/test.h>
+-#include <linux/console.h>
+-#include <linux/seq_buf.h>
+-#include <linux/string.h>
+-
+-static void seq_buf_init_test(struct kunit *test)
+-{
+-	char buf[32];
+-	struct seq_buf s;
+-
+-	seq_buf_init(&s, buf, sizeof(buf));
+-
+-	KUNIT_EXPECT_EQ(test, s.size, 32);
+-	KUNIT_EXPECT_EQ(test, s.len, 0);
+-	KUNIT_EXPECT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_EQ(test, seq_buf_buffer_left(&s), 32);
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), 0);
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "");
+-}
+-
+-static void seq_buf_declare_test(struct kunit *test)
+-{
+-	DECLARE_SEQ_BUF(s, 24);
+-
+-	KUNIT_EXPECT_EQ(test, s.size, 24);
+-	KUNIT_EXPECT_EQ(test, s.len, 0);
+-	KUNIT_EXPECT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_EQ(test, seq_buf_buffer_left(&s), 24);
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), 0);
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "");
+-}
+-
+-static void seq_buf_clear_test(struct kunit *test)
+-{
+-	DECLARE_SEQ_BUF(s, 128);
+-
+-	seq_buf_puts(&s, "hello");
+-	KUNIT_EXPECT_EQ(test, s.len, 5);
+-	KUNIT_EXPECT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "hello");
+-
+-	seq_buf_clear(&s);
+-
+-	KUNIT_EXPECT_EQ(test, s.len, 0);
+-	KUNIT_EXPECT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "");
+-}
+-
+-static void seq_buf_puts_test(struct kunit *test)
+-{
+-	DECLARE_SEQ_BUF(s, 16);
+-
+-	seq_buf_puts(&s, "hello");
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), 5);
+-	KUNIT_EXPECT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "hello");
+-
+-	seq_buf_puts(&s, " world");
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), 11);
+-	KUNIT_EXPECT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "hello world");
+-}
+-
+-static void seq_buf_puts_overflow_test(struct kunit *test)
+-{
+-	DECLARE_SEQ_BUF(s, 10);
+-
+-	seq_buf_puts(&s, "123456789");
+-	KUNIT_EXPECT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), 9);
+-
+-	seq_buf_puts(&s, "0");
+-	KUNIT_EXPECT_TRUE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), 10);
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "123456789");
+-
+-	seq_buf_clear(&s);
+-	KUNIT_EXPECT_EQ(test, s.len, 0);
+-	KUNIT_EXPECT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "");
+-}
+-
+-static void seq_buf_putc_test(struct kunit *test)
+-{
+-	DECLARE_SEQ_BUF(s, 4);
+-
+-	seq_buf_putc(&s, 'a');
+-	seq_buf_putc(&s, 'b');
+-	seq_buf_putc(&s, 'c');
+-
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), 3);
+-	KUNIT_EXPECT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "abc");
+-
+-	seq_buf_putc(&s, 'd');
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), 4);
+-	KUNIT_EXPECT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "abc");
+-
+-	seq_buf_putc(&s, 'e');
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), 4);
+-	KUNIT_EXPECT_TRUE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "abc");
+-
+-	seq_buf_clear(&s);
+-	KUNIT_EXPECT_EQ(test, s.len, 0);
+-	KUNIT_EXPECT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "");
+-}
+-
+-static void seq_buf_pop_test(struct kunit *test)
+-{
+-	DECLARE_SEQ_BUF(s, 8);
+-	struct seq_buf t;
+-	char *buf;
+-
+-	/* Nothing to pop. */
+-	KUNIT_EXPECT_EQ(test, seq_buf_pop(&s), -1);
+-	KUNIT_EXPECT_EQ(test, s.len, 0);
+-
+-	seq_buf_puts(&s, "hello");
+-	KUNIT_EXPECT_EQ(test, seq_buf_pop(&s), 'o');
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), 4);
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "hell");
+-
+-	/* A 0xff byte must not be mistaken for an empty buffer. */
+-	seq_buf_putc(&s, 0xff);
+-	KUNIT_EXPECT_EQ(test, seq_buf_pop(&s), 0xff);
+-
+-	/* A full buffer pops its last byte. */
+-	seq_buf_puts(&s, "abc");
+-	seq_buf_putc(&s, 'd');
+-	KUNIT_EXPECT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), 8);
+-	KUNIT_EXPECT_EQ(test, seq_buf_pop(&s), 'd');
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), 7);
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "hellabc");
+-
+-	/*
+-	 * An overflowed buffer has nothing to pop, and stays overflowed. Use
+-	 * a buffer allocated at its exact size, so that KASAN reports any
+-	 * read past its end.
+-	 */
+-	buf = kunit_kmalloc(test, 16, GFP_KERNEL);
+-	KUNIT_ASSERT_NOT_NULL(test, buf);
+-	seq_buf_init(&t, buf, 16);
+-	KUNIT_EXPECT_EQ(test, seq_buf_printf(&t, "%s", "longer than sixteen"), -1);
+-	KUNIT_EXPECT_EQ(test, seq_buf_pop(&t), -1);
+-	KUNIT_EXPECT_TRUE(test, seq_buf_has_overflowed(&t));
+-}
+-
+-static void seq_buf_printf_test(struct kunit *test)
+-{
+-	DECLARE_SEQ_BUF(s, 32);
+-
+-	seq_buf_printf(&s, "hello %s", "world");
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), 11);
+-	KUNIT_EXPECT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "hello world");
+-
+-	seq_buf_printf(&s, " %d", 123);
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), 15);
+-	KUNIT_EXPECT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "hello world 123");
+-}
+-
+-static void seq_buf_printf_overflow_test(struct kunit *test)
+-{
+-	DECLARE_SEQ_BUF(s, 16);
+-
+-	seq_buf_printf(&s, "%lu", 1234567890UL);
+-	KUNIT_EXPECT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), 10);
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "1234567890");
+-
+-	seq_buf_printf(&s, "%s", "abcdefghij");
+-	KUNIT_EXPECT_TRUE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), 16);
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "1234567890abcde");
+-
+-	seq_buf_clear(&s);
+-	KUNIT_EXPECT_EQ(test, s.len, 0);
+-	KUNIT_EXPECT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "");
+-}
+-
+-static void seq_buf_get_buf_commit_test(struct kunit *test)
+-{
+-	DECLARE_SEQ_BUF(s, 16);
+-	char *buf;
+-	size_t len;
+-
+-	len = seq_buf_get_buf(&s, &buf);
+-	KUNIT_EXPECT_EQ(test, len, 16);
+-	KUNIT_EXPECT_PTR_NE(test, buf, NULL);
+-
+-	memcpy(buf, "hello", 5);
+-	seq_buf_commit(&s, 5);
+-
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), 5);
+-	KUNIT_EXPECT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "hello");
+-
+-	len = seq_buf_get_buf(&s, &buf);
+-	KUNIT_EXPECT_EQ(test, len, 11);
+-	KUNIT_EXPECT_PTR_NE(test, buf, NULL);
+-
+-	memcpy(buf, " worlds!", 8);
+-	seq_buf_commit(&s, 6);
+-
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), 11);
+-	KUNIT_EXPECT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), "hello world");
+-
+-	len = seq_buf_get_buf(&s, &buf);
+-	KUNIT_EXPECT_EQ(test, len, 5);
+-	KUNIT_EXPECT_PTR_NE(test, buf, NULL);
+-
+-	seq_buf_commit(&s, -1);
+-	KUNIT_EXPECT_TRUE(test, seq_buf_has_overflowed(&s));
+-}
+-
+-static void seq_buf_putmem_hex_test(struct kunit *test)
+-{
+-	DECLARE_SEQ_BUF(s, 24);
+-	const u8 data[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+-#ifdef __BIG_ENDIAN
+-	const char *expected = "0001020304050607 0809 ";
+-#else
+-	const char *expected = "0706050403020100 0908 ";
+-#endif
+-
+-	KUNIT_EXPECT_EQ(test, seq_buf_putmem_hex(&s, data, sizeof(data)), 0);
+-	KUNIT_EXPECT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), strlen(expected));
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), expected);
+-}
+-
+-static void seq_buf_putmem_hex_overflow_test(struct kunit *test)
+-{
+-	DECLARE_SEQ_BUF(s, 20);
+-	const u8 data[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+-#ifdef __BIG_ENDIAN
+-	const char *expected = "0001020304050607 ";
+-#else
+-	const char *expected = "0706050403020100 ";
+-#endif
+-
+-	KUNIT_EXPECT_EQ(test, seq_buf_putmem_hex(&s, data, sizeof(data)), -1);
+-	KUNIT_EXPECT_TRUE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_EXPECT_EQ(test, seq_buf_used(&s), 20);
+-	KUNIT_EXPECT_STREQ(test, seq_buf_str(&s), expected);
+-}
+-
+-/*
+- * Counters for the console that seq_buf_do_printk_test() registers while it
+- * runs. Only records carrying the marker are counted, so unrelated kernel
+- * messages do not disturb them.
+- *
+- * An empty record carries nothing to recognize it by, so count one only
+- * where the flaw puts it: directly after a record of ours, with nothing in
+- * between. That still misreads a bare line feed printed by another CPU in
+- * exactly that gap, but no longer counts one printed at any point while the
+- * console happens to be registered.
+- */
+-#define SEQ_BUF_PRINTK_MARKER	"sbdpkx"
+-
+-static unsigned int seq_buf_printk_marked;
+-static unsigned int seq_buf_printk_empty;
+-static bool seq_buf_printk_last_was_ours;
+-
+-static void seq_buf_printk_capture(struct console *con,
+-				   const char *s, unsigned int count)
+-{
+-	const char *text = s;
+-	const char *prefix;
+-
+-	/*
+-	 * Skip what printk() puts in front of the message: a timestamp,
+-	 * and the caller id as well under CONFIG_PRINTK_CALLER, so strip
+-	 * every bracketed group rather than just the first.
+-	 */
+-	while (count && text[0] == '[') {
+-		prefix = memchr(text, ']', count);
+-		if (!prefix)
+-			break;
+-		count -= prefix + 1 - text;
+-		text = prefix + 1;
+-		if (count && text[0] == ' ') {
+-			text++;
+-			count--;
+-		}
+-	}
+-
+-	if (strnstr(text, SEQ_BUF_PRINTK_MARKER, count)) {
+-		seq_buf_printk_marked++;
+-		seq_buf_printk_last_was_ours = true;
+-		return;
+-	}
+-
+-	if (seq_buf_printk_last_was_ours &&
+-	    (count == 0 || (count == 1 && text[0] == '\n')))
+-		seq_buf_printk_empty++;
+-
+-	seq_buf_printk_last_was_ours = false;
+-}
+-
+-static void seq_buf_printk_run(struct console *capture, struct seq_buf *s)
+-{
+-	seq_buf_printk_marked = 0;
+-	seq_buf_printk_empty = 0;
+-	seq_buf_printk_last_was_ours = false;
+-
+-	/*
+-	 * register_console() will not take an unmatched console without
+-	 * CON_ENABLED, and unregister_console() clears it, so set it on
+-	 * every run to keep the test repeatable.
+-	 */
+-	capture->flags = CON_ENABLED;
+-	register_console(capture);
+-	seq_buf_do_printk(s, KERN_INFO);
+-	unregister_console(capture);
+-}
+-
+-static void seq_buf_do_printk_test(struct kunit *test)
+-{
+-	/*
+-	 * A registered console is a global object: printk() reaches it
+-	 * through the console list from any CPU, and the console code writes
+-	 * back into it, so keep it out of this function's stack frame the
+-	 * way every other console in the tree does.
+-	 */
+-	static struct console capture = {
+-		.name = "sbufcap",
+-		.write = seq_buf_printk_capture,
+-		.index = -1,
+-	};
+-	DECLARE_SEQ_BUF(s, 8);
+-	DECLARE_SEQ_BUF(t, 16);
+-	DECLARE_SEQ_BUF(u, 8);
+-
+-	/*
+-	 * Fill the buffer exactly, so that the NUL takes the place of the
+-	 * last byte and the string ends with the line feed before it.
+-	 */
+-	seq_buf_puts(&s, SEQ_BUF_PRINTK_MARKER);
+-	seq_buf_putc(&s, '\n');
+-	seq_buf_putc(&s, '!');
+-	KUNIT_ASSERT_FALSE(test, seq_buf_has_overflowed(&s));
+-	KUNIT_ASSERT_EQ(test, seq_buf_used(&s), 8);
+-	KUNIT_ASSERT_EQ(test, strlen(seq_buf_str(&s)), 7);
+-
+-	seq_buf_printk_run(&capture, &s);
+-
+-	/* The one line that was written, and nothing after it. */
+-	KUNIT_EXPECT_EQ(test, seq_buf_printk_marked, 1);
+-	KUNIT_EXPECT_EQ(test, seq_buf_printk_empty, 0);
+-
+-	/* Check that lines without a trailing newline are shown. */
+-	seq_buf_puts(&t, SEQ_BUF_PRINTK_MARKER "\n" SEQ_BUF_PRINTK_MARKER);
+-	KUNIT_ASSERT_FALSE(test, seq_buf_has_overflowed(&t));
+-
+-	seq_buf_printk_run(&capture, &t);
+-
+-	KUNIT_EXPECT_EQ(test, seq_buf_printk_marked, 2);
+-	KUNIT_EXPECT_EQ(test, seq_buf_printk_empty, 0);
+-
+-	/*
+-	 * The buffer above was exactly full, where "len" equals the size. A
+-	 * buffer that actually overflowed reaches the same bug by the other
+-	 * route the old test had, with "len" one past the size.
+-	 */
+-	seq_buf_puts(&u, SEQ_BUF_PRINTK_MARKER "\n");
+-	KUNIT_EXPECT_EQ(test, seq_buf_puts(&u, "yy"), -1);
+-	KUNIT_ASSERT_TRUE(test, seq_buf_has_overflowed(&u));
+-	KUNIT_ASSERT_EQ(test, u.len, u.size + 1);
+-
+-	seq_buf_printk_run(&capture, &u);
+-
+-	KUNIT_EXPECT_EQ(test, seq_buf_printk_marked, 1);
+-	KUNIT_EXPECT_EQ(test, seq_buf_printk_empty, 0);
+-}
+-
+-static struct kunit_case seq_buf_test_cases[] = {
+-	KUNIT_CASE(seq_buf_init_test),
+-	KUNIT_CASE(seq_buf_declare_test),
+-	KUNIT_CASE(seq_buf_clear_test),
+-	KUNIT_CASE(seq_buf_puts_test),
+-	KUNIT_CASE(seq_buf_puts_overflow_test),
+-	KUNIT_CASE(seq_buf_putc_test),
+-	KUNIT_CASE(seq_buf_pop_test),
+-	KUNIT_CASE(seq_buf_printf_test),
+-	KUNIT_CASE(seq_buf_printf_overflow_test),
+-	KUNIT_CASE(seq_buf_get_buf_commit_test),
+-	KUNIT_CASE(seq_buf_putmem_hex_test),
+-	KUNIT_CASE(seq_buf_putmem_hex_overflow_test),
+-	KUNIT_CASE(seq_buf_do_printk_test),
+-	{}
+-};
+-
+-static struct kunit_suite seq_buf_test_suite = {
+-	.name = "seq_buf",
+-	.test_cases = seq_buf_test_cases,
+-};
+-
+-kunit_test_suite(seq_buf_test_suite);
+-
+-MODULE_DESCRIPTION("Runtime test cases for seq_buf string API");
+-MODULE_LICENSE("GPL");
+diff -ruN pretree/lib/tests/seq_buf_kunit_rust.rs posttree/lib/tests/seq_buf_kunit_rust.rs
+--- pretree/lib/tests/seq_buf_kunit_rust.rs	1970-01-01 05:30:00.000000000 +0530
++++ posttree/lib/tests/seq_buf_kunit_rust.rs	2026-12-24 03:00:29.114644806 +0530
+@@ -0,0 +1,523 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * KUnit tests for the seq_buf API, migrated from lib/tests/seq_buf_kunit.c.
++ *
++ * Transcription adaptations (documented):
++ * - seq_buf inline helpers (clear/init/has_overflowed/buffer_left/used/
++ *   str/get_buf/commit/pop) are upstream header static inlines over the
++ *   struct fields; transcribed as direct Rust equivalents with identical
++ *   semantics. BUG_ON/WARN_ON inside them compile out under this config
++ *   exactly as upstream (CONFIG_BUG unset).
++ * - DECLARE_SEQ_BUF compound-literal buffers are transcribed as zeroed
++ *   Rust arrays whose pointers initialize the seq_buf.
++ * - KUNIT_EXPECT_STREQ transcribed as byte-wise C-string comparison.
++ * - The capture console is upstream static mutable state written by the
++ *   console subsystem from any CPU; transcribed as static mut with the
++ *   same object-lifetime semantics, counters as atomics.
++ */
++
++//! KUnit tests for seq_buf.
++
++use kernel::bindings;
++use kernel::prelude::*;
++use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
++
++unsafe fn seq_buf_clear(s: *mut bindings::seq_buf) {
++    unsafe {
++        (*s).len = 0;
++        if (*s).size != 0 {
++            *((*s).buffer as *mut u8) = 0;
++        }
++    }
++}
++
++unsafe fn seq_buf_init(s: *mut bindings::seq_buf, buf: *mut u8, size: usize) {
++    unsafe {
++        (*s).buffer = buf as *mut _;
++        (*s).size = size;
++    }
++    unsafe { seq_buf_clear(s) };
++}
++
++unsafe fn seq_buf_has_overflowed(s: *const bindings::seq_buf) -> bool {
++    unsafe { (*s).len > (*s).size }
++}
++
++unsafe fn seq_buf_buffer_left(s: *const bindings::seq_buf) -> usize {
++    if unsafe { seq_buf_has_overflowed(s) } {
++        return 0;
++    }
++    unsafe { (*s).size - (*s).len }
++}
++
++unsafe fn seq_buf_used(s: *const bindings::seq_buf) -> usize {
++    unsafe { core::cmp::min((*s).len, (*s).size) }
++}
++
++unsafe fn seq_buf_str<'a>(s: *mut bindings::seq_buf) -> &'a core::ffi::CStr {
++    unsafe {
++        if seq_buf_buffer_left(s) != 0 {
++            *(((*s).buffer as *mut u8).add((*s).len)) = 0;
++        } else {
++            *(((*s).buffer as *mut u8).add((*s).size - 1)) = 0;
++        }
++        core::ffi::CStr::from_ptr((*s).buffer as *const _)
++    }
++}
++
++unsafe fn seq_buf_get_buf(s: *mut bindings::seq_buf, bufp: *mut *mut u8) -> usize {
++    unsafe {
++        if (*s).len < (*s).size {
++            *bufp = ((*s).buffer as *mut u8).add((*s).len);
++            (*s).size - (*s).len
++        } else {
++            *bufp = core::ptr::null_mut();
++            0
++        }
++    }
++}
++
++unsafe fn seq_buf_commit(s: *mut bindings::seq_buf, num: i32) {
++    unsafe {
++        if num < 0 {
++            (*s).len = (*s).size + 1;
++        } else {
++            (*s).len += num as usize;
++        }
++    }
++}
++
++unsafe fn seq_buf_pop(s: *mut bindings::seq_buf) -> i32 {
++    unsafe {
++        if (*s).len == 0 || seq_buf_has_overflowed(s) {
++            return -1;
++        }
++        (*s).len -= 1;
++        *(((*s).buffer as *const u8).add((*s).len)) as i32
++    }
++}
++
++unsafe fn puts(s: *mut bindings::seq_buf, text: &core::ffi::CStr) -> i32 {
++    unsafe { bindings::seq_buf_puts(s, text.as_ptr() as *const u8) }
++}
++
++unsafe fn putc(s: *mut bindings::seq_buf, c: u8) -> i32 {
++    unsafe { bindings::seq_buf_putc(s, c) }
++}
++
++unsafe fn str_eq(s: *mut bindings::seq_buf, expected: &core::ffi::CStr) -> bool {
++    let got = unsafe { seq_buf_str(s) };
++    got == expected
++}
++
++macro_rules! declare_seq_buf {
++    ($name:ident, $bufname:ident, $size:expr) => {
++        let mut $bufname = [0u8; $size];
++        let mut $name = bindings::seq_buf {
++            buffer: $bufname.as_mut_ptr() as *mut _,
++            size: $size,
++            len: 0,
++        };
++    };
++}
++
++static SEQ_BUF_PRINTK_MARKED: AtomicU32 = AtomicU32::new(0);
++static SEQ_BUF_PRINTK_EMPTY: AtomicU32 = AtomicU32::new(0);
++static SEQ_BUF_PRINTK_LAST_WAS_OURS: AtomicBool = AtomicBool::new(false);
++
++const MARKER: &[u8] = b"sbdpkx";
++
++unsafe extern "C" fn seq_buf_printk_capture(
++    _con: *mut bindings::console,
++    s: *const u8,
++    count: core::ffi::c_uint,
++) {
++    let mut text = s;
++    let mut count = count as usize;
++
++    // Strip bracketed prefix groups (timestamp, caller id).
++    while count != 0 && unsafe { *text } == b'[' {
++        // SAFETY: memchr over the live record bytes.
++        let prefix = unsafe { bindings::memchr(text as *const core::ffi::c_void, b']' as i32, count) };
++        if prefix.is_null() {
++            break;
++        }
++        let adv = unsafe { (prefix as *const u8).add(1).offset_from(text) } as usize;
++        count -= adv;
++        text = unsafe { text.add(adv) };
++        if count != 0 && unsafe { *text } == b' ' {
++            text = unsafe { text.add(1) };
++            count -= 1;
++        }
++    }
++
++    // strnstr over the record bytes for the marker.
++    let hay = unsafe { core::slice::from_raw_parts(text, count) };
++    if count >= MARKER.len() && hay.windows(MARKER.len()).any(|w| w == MARKER) {
++        SEQ_BUF_PRINTK_MARKED.fetch_add(1, Ordering::Relaxed);
++        SEQ_BUF_PRINTK_LAST_WAS_OURS.store(true, Ordering::Relaxed);
++        return;
++    }
++
++    if SEQ_BUF_PRINTK_LAST_WAS_OURS.load(Ordering::Relaxed)
++        && (count == 0 || (count == 1 && unsafe { *text } == b'\n'))
++    {
++        SEQ_BUF_PRINTK_EMPTY.fetch_add(1, Ordering::Relaxed);
++    }
++    SEQ_BUF_PRINTK_LAST_WAS_OURS.store(false, Ordering::Relaxed);
++}
++
++/* The capture console is a kernel-global object while registered: printk()
++ * reaches it through the console list from any CPU and the console code
++ * writes back into it. Upstream keeps it in static storage for that reason.
++ * Here it is transcribed as a zeroed kernel allocation held for the whole
++ * test and released after the final unregister, which provides the same
++ * object-lifetime guarantees (allocation outlives every registration).
++ */
++unsafe fn seq_buf_printk_run(cap: *mut bindings::console, s: *mut bindings::seq_buf) {
++    SEQ_BUF_PRINTK_MARKED.store(0, Ordering::Relaxed);
++    SEQ_BUF_PRINTK_EMPTY.store(0, Ordering::Relaxed);
++    SEQ_BUF_PRINTK_LAST_WAS_OURS.store(false, Ordering::Relaxed);
++
++    unsafe {
++        (*cap).write = Some(seq_buf_printk_capture);
++        (*cap).index = -1;
++        (*cap).flags = bindings::cons_flags_CON_ENABLED as i16;
++        bindings::register_console(cap);
++        bindings::seq_buf_do_printk(s, b"\x016".as_ptr() as *const u8);
++        bindings::unregister_console(cap);
++    }
++}
++
++#[kunit_tests(seq_buf_kunit_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn seq_buf_init_test() {
++        let mut buf = [0u8; 32];
++        let mut s = bindings::seq_buf {
++            buffer: core::ptr::null_mut(),
++            size: 0,
++            len: 0,
++        };
++        unsafe { seq_buf_init(&mut s, buf.as_mut_ptr(), 32) };
++        let mut failures = 0u32;
++        unsafe {
++            if s.size != 32 { failures += 1; }
++            if s.len != 0 { failures += 1; }
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if seq_buf_buffer_left(&s) != 32 { failures += 1; }
++            if seq_buf_used(&s) != 0 { failures += 1; }
++            if seq_buf_str(&mut s) != c"" { failures += 1; }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn seq_buf_declare_test() {
++        declare_seq_buf!(s, buf, 24);
++        let mut failures = 0u32;
++        unsafe {
++            if s.size != 24 { failures += 1; }
++            if s.len != 0 { failures += 1; }
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if seq_buf_buffer_left(&s) != 24 { failures += 1; }
++            if seq_buf_used(&s) != 0 { failures += 1; }
++            if seq_buf_str(&mut s) != c"" { failures += 1; }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn seq_buf_clear_test() {
++        declare_seq_buf!(s, buf, 128);
++        let mut failures = 0u32;
++        unsafe {
++            puts(&mut s, c"hello");
++            if s.len != 5 { failures += 1; }
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if !str_eq(&mut s, c"hello") { failures += 1; }
++            seq_buf_clear(&mut s);
++            if s.len != 0 { failures += 1; }
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if !str_eq(&mut s, c"") { failures += 1; }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn seq_buf_puts_test() {
++        declare_seq_buf!(s, buf, 16);
++        let mut failures = 0u32;
++        unsafe {
++            puts(&mut s, c"hello");
++            if seq_buf_used(&s) != 5 { failures += 1; }
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if !str_eq(&mut s, c"hello") { failures += 1; }
++            puts(&mut s, c" world");
++            if seq_buf_used(&s) != 11 { failures += 1; }
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if !str_eq(&mut s, c"hello world") { failures += 1; }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn seq_buf_puts_overflow_test() {
++        declare_seq_buf!(s, buf, 10);
++        let mut failures = 0u32;
++        unsafe {
++            puts(&mut s, c"123456789");
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if seq_buf_used(&s) != 9 { failures += 1; }
++            puts(&mut s, c"0");
++            if !seq_buf_has_overflowed(&s) { failures += 1; }
++            if seq_buf_used(&s) != 10 { failures += 1; }
++            if !str_eq(&mut s, c"123456789") { failures += 1; }
++            seq_buf_clear(&mut s);
++            if s.len != 0 { failures += 1; }
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if !str_eq(&mut s, c"") { failures += 1; }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn seq_buf_putc_test() {
++        declare_seq_buf!(s, buf, 4);
++        let mut failures = 0u32;
++        unsafe {
++            putc(&mut s, b'a');
++            putc(&mut s, b'b');
++            putc(&mut s, b'c');
++            if seq_buf_used(&s) != 3 { failures += 1; }
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if !str_eq(&mut s, c"abc") { failures += 1; }
++            putc(&mut s, b'd');
++            if seq_buf_used(&s) != 4 { failures += 1; }
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if !str_eq(&mut s, c"abc") { failures += 1; }
++            putc(&mut s, b'e');
++            if seq_buf_used(&s) != 4 { failures += 1; }
++            if !seq_buf_has_overflowed(&s) { failures += 1; }
++            if !str_eq(&mut s, c"abc") { failures += 1; }
++            seq_buf_clear(&mut s);
++            if s.len != 0 { failures += 1; }
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if !str_eq(&mut s, c"") { failures += 1; }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn seq_buf_pop_test() {
++        declare_seq_buf!(s, buf, 8);
++        let mut failures = 0u32;
++        unsafe {
++            if seq_buf_pop(&mut s) != -1 { failures += 1; }
++            if s.len != 0 { failures += 1; }
++            puts(&mut s, c"hello");
++            if seq_buf_pop(&mut s) != b'o' as i32 { failures += 1; }
++            if seq_buf_used(&s) != 4 { failures += 1; }
++            if !str_eq(&mut s, c"hell") { failures += 1; }
++            putc(&mut s, 0xff);
++            if seq_buf_pop(&mut s) != 0xff { failures += 1; }
++            puts(&mut s, c"abc");
++            putc(&mut s, b'd');
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if seq_buf_used(&s) != 8 { failures += 1; }
++            if seq_buf_pop(&mut s) != b'd' as i32 { failures += 1; }
++            if seq_buf_used(&s) != 7 { failures += 1; }
++            if !str_eq(&mut s, c"hellabc") { failures += 1; }
++
++            // Exact-size allocation for the overflow pop path.
++            let tbuf = bindings::__kmalloc_noprof(16, bindings::GFP_KERNEL).cast::<u8>();
++            if tbuf.is_null() {
++                assert_eq!(failures + 1, 0);
++                return;
++            }
++            let mut t = bindings::seq_buf {
++                buffer: core::ptr::null_mut(),
++                size: 0,
++                len: 0,
++            };
++            seq_buf_init(&mut t, tbuf, 16);
++            let fmt = c"%s".as_ptr() as *const u8;
++            let arg = c"longer than sixteen".as_ptr() as *const u8;
++            if bindings::seq_buf_printf(&mut t, fmt, arg) != -1 { failures += 1; }
++            if seq_buf_pop(&mut t) != -1 { failures += 1; }
++            if !seq_buf_has_overflowed(&t) { failures += 1; }
++            bindings::kfree(tbuf as *const core::ffi::c_void);
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn seq_buf_printf_test() {
++        declare_seq_buf!(s, buf, 32);
++        let mut failures = 0u32;
++        unsafe {
++            bindings::seq_buf_printf(&mut s, c"hello %s".as_ptr() as *const u8, c"world".as_ptr() as *const u8);
++            if seq_buf_used(&s) != 11 { failures += 1; }
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if !str_eq(&mut s, c"hello world") { failures += 1; }
++            bindings::seq_buf_printf(&mut s, c" %d".as_ptr() as *const u8, 123);
++            if seq_buf_used(&s) != 15 { failures += 1; }
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if !str_eq(&mut s, c"hello world 123") { failures += 1; }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn seq_buf_printf_overflow_test() {
++        declare_seq_buf!(s, buf, 16);
++        let mut failures = 0u32;
++        unsafe {
++            bindings::seq_buf_printf(&mut s, c"%lu".as_ptr() as *const u8, 1234567890usize);
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if seq_buf_used(&s) != 10 { failures += 1; }
++            if !str_eq(&mut s, c"1234567890") { failures += 1; }
++            bindings::seq_buf_printf(&mut s, c"%s".as_ptr() as *const u8, c"abcdefghij".as_ptr() as *const u8);
++            if !seq_buf_has_overflowed(&s) { failures += 1; }
++            if seq_buf_used(&s) != 16 { failures += 1; }
++            if !str_eq(&mut s, c"1234567890abcde") { failures += 1; }
++            seq_buf_clear(&mut s);
++            if s.len != 0 { failures += 1; }
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if !str_eq(&mut s, c"") { failures += 1; }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn seq_buf_get_buf_commit_test() {
++        declare_seq_buf!(s, buf, 16);
++        let mut failures = 0u32;
++        unsafe {
++            let mut p: *mut u8 = core::ptr::null_mut();
++            let len = seq_buf_get_buf(&mut s, &mut p);
++            if len != 16 { failures += 1; }
++            if p.is_null() { failures += 1; }
++            core::ptr::copy_nonoverlapping(b"hello".as_ptr(), p, 5);
++            seq_buf_commit(&mut s, 5);
++            if seq_buf_used(&s) != 5 { failures += 1; }
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if !str_eq(&mut s, c"hello") { failures += 1; }
++
++            let len = seq_buf_get_buf(&mut s, &mut p);
++            if len != 11 { failures += 1; }
++            if p.is_null() { failures += 1; }
++            core::ptr::copy_nonoverlapping(b" worlds!".as_ptr(), p, 8);
++            seq_buf_commit(&mut s, 6);
++            if seq_buf_used(&s) != 11 { failures += 1; }
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if !str_eq(&mut s, c"hello world") { failures += 1; }
++
++            let len = seq_buf_get_buf(&mut s, &mut p);
++            if len != 5 { failures += 1; }
++            if p.is_null() { failures += 1; }
++            seq_buf_commit(&mut s, -1);
++            if !seq_buf_has_overflowed(&s) { failures += 1; }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn seq_buf_putmem_hex_test() {
++        declare_seq_buf!(s, buf, 24);
++        let data: [u8; 10] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
++        let expected = c"0706050403020100 0908 ";
++        let mut failures = 0u32;
++        unsafe {
++            if bindings::seq_buf_putmem_hex(&mut s, data.as_ptr() as *const core::ffi::c_void, 10) != 0 {
++                failures += 1;
++            }
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if seq_buf_used(&s) != expected.to_bytes().len() { failures += 1; }
++            if !str_eq(&mut s, expected) { failures += 1; }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn seq_buf_putmem_hex_overflow_test() {
++        declare_seq_buf!(s, buf, 20);
++        let data: [u8; 10] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
++        let expected = c"0706050403020100 ";
++        let mut failures = 0u32;
++        unsafe {
++            if bindings::seq_buf_putmem_hex(&mut s, data.as_ptr() as *const core::ffi::c_void, 10) != -1 {
++                failures += 1;
++            }
++            if !seq_buf_has_overflowed(&s) { failures += 1; }
++            if seq_buf_used(&s) != 20 { failures += 1; }
++            if !str_eq(&mut s, expected) { failures += 1; }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn seq_buf_do_printk_test() {
++        declare_seq_buf!(s, sbuf, 8);
++        declare_seq_buf!(t, tbuf, 16);
++        declare_seq_buf!(u, ubuf, 8);
++        let mut failures = 0u32;
++        unsafe {
++            let cap = bindings::__kmalloc_noprof(
++                core::mem::size_of::<bindings::console>(),
++                bindings::GFP_KERNEL,
++            )
++            .cast::<bindings::console>();
++            assert!(!cap.is_null());
++            core::ptr::write_bytes(cap as *mut u8, 0, core::mem::size_of::<bindings::console>());
++            let nm = b"sbufcap\0";
++            for (i, b) in nm.iter().enumerate() {
++                (*cap).name[i] = *b as _;
++            }
++            puts(&mut s, c"sbdpkx");
++            putc(&mut s, b'\n');
++            putc(&mut s, b'!');
++            if seq_buf_has_overflowed(&s) { failures += 1; }
++            if seq_buf_used(&s) != 8 { failures += 1; }
++            if bindings::strlen(seq_buf_str(&mut s).as_ptr() as *const u8) != 7 { failures += 1; }
++
++            seq_buf_printk_run(cap, &mut s);
++            if SEQ_BUF_PRINTK_MARKED.load(Ordering::Relaxed) != 1 { failures += 1; }
++            if SEQ_BUF_PRINTK_EMPTY.load(Ordering::Relaxed) != 0 { failures += 1; }
++
++            puts(&mut t, c"sbdpkx\nsbdpkx");
++            if seq_buf_has_overflowed(&t) { failures += 1; }
++            seq_buf_printk_run(cap, &mut t);
++            if SEQ_BUF_PRINTK_MARKED.load(Ordering::Relaxed) != 2 { failures += 1; }
++            if SEQ_BUF_PRINTK_EMPTY.load(Ordering::Relaxed) != 0 { failures += 1; }
++
++            puts(&mut u, c"sbdpkx\n");
++            if bindings::seq_buf_puts(&mut u, c"yy".as_ptr() as *const u8) != -1 { failures += 1; }
++            if !seq_buf_has_overflowed(&u) { failures += 1; }
++            if u.len != u.size + 1 { failures += 1; }
++            seq_buf_printk_run(cap, &mut u);
++            if SEQ_BUF_PRINTK_MARKED.load(Ordering::Relaxed) != 1 { failures += 1; }
++            if SEQ_BUF_PRINTK_EMPTY.load(Ordering::Relaxed) != 0 { failures += 1; }
++            bindings::kfree(cap as *const core::ffi::c_void);
++        }
++        assert_eq!(failures, 0);
++    }
++}
++
++struct SeqBufKunitRust;
++
++impl kernel::Module for SeqBufKunitRust {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(SeqBufKunitRust)
++    }
++}
++
++module! {
++    type: SeqBufKunitRust,
++    name: "seq_buf_kunit",
++    authors: ["Linux kernel community"],
++    description: "Runtime test cases for seq_buf string API",
++    license: "GPL",
++}

@@ -1315,6 +1315,13 @@
    "kind": "c_source",
    "sha256": "c8ebd6c79a57cca25608203dbd0a2bbb385636bde080cf0e5e74f3895e9dcd4f",
    "source_path": "lib/tests/random32_kunit.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/tests/seq_buf_kunit.c.rs",
+   "integrated_path": "lib/tests/seq_buf_kunit_rust.rs",
+   "kind": "c_source",
+   "sha256": "46f95598e918c2d3ecc78e05a750df9374c9855028c48e61c11e9fd54c8e9564",
+   "source_path": "lib/tests/seq_buf_kunit.c"
   }
  ],
  "control_files": {
@@ -1595,8 +1602,8 @@
    "sha256": "b0fbb2592f0dfea01d33f4bdf91abf5afe4c93160a7cd423578269962a1f1597"
   },
   "lib/tests/Makefile": {
-   "bytes": 3007,
-   "sha256": "5f21b316e2d759c80de6a6b58246da7d085ca3e3d149295923fd214425eb9d3d"
+   "bytes": 3012,
+   "sha256": "51b5714dcd259976ed14c2409b69bf1f1114de4fb39a37f39097b19cf32d7f5a"
   }
  },
  "deleted_c_sources": [
@@ -1784,7 +1791,8 @@
   "lib/tests/glob_kunit.c",
   "lib/tests/siphash_kunit.c",
   "lib/tests/test_linear_ranges.c",
-  "lib/tests/random32_kunit.c"
+  "lib/tests/random32_kunit.c",
+  "lib/tests/seq_buf_kunit.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -1951,7 +1959,8 @@
   "0163-packing-test-rust.patch",
   "0164-sort-tests-rust.patch",
   "0165-glob-siphash-kunit-rust.patch",
-  "0166-linear-random32-kunit-rust.patch"
+  "0166-linear-random32-kunit-rust.patch",
+  "0167-seq-buf-kunit-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

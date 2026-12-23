@@ -906,3 +906,8 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
 - Validation: compiles RC=0 zero warnings; full build RC=0; QEMU zero failures, no regressions.
 - Config lesson: manual .config edits between builds can leave autoconf.h stale (CONFIG_FLIP without syncconfig regen) — force syncconfig and verify autoconf before building.
 - Patch 0166 byte-exact forward/reverse; manifest 188 artifacts / 185 deletions / 136 series entries.
+
+## Batch 0167 — lib/tests/seq_buf_kunit.c (2026-05-15)
+- 13/13 tests pass incl. live console-capture do_printk test end-to-end; variadic seq_buf_printf through migrated implementation; header inline layer transcribed into artifact.
+- Validation: compile RC=0 zero warnings; full build RC=0; QEMU zero failures, no regressions.
+- Patch 0167 byte-exact forward/reverse; manifest 189 artifacts / 186 deletions / 137 series entries.
