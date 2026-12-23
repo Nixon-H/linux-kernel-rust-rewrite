@@ -54,6 +54,50 @@ def parse_makefile(path):
                 entries.append((obj, 'y-always', i))
     return joined, entries
 
+
+# --- kconfig arch/prompt analysis (batch 0175 enhancement) ---
+_KSYMS = None
+def kconfig_symbols():
+    global _KSYMS
+    if _KSYMS is not None:
+        return _KSYMS
+    syms = {}
+    for root, dirs, files in os.walk(TREE):
+        for f in files:
+            if not f.startswith('Kconfig'):
+                continue
+            try:
+                text = open(os.path.join(root, f), errors='ignore').read()
+            except OSError:
+                continue
+            for b in re.split(r'(?m)^(?=(?:menu)?config )', text):
+                m = re.match(r'(?:menu)?config\s+([A-Z0-9_]+)', b)
+                if not m:
+                    continue
+                e = syms.setdefault(m.group(1), {'depends': [], 'prompt': False})
+                e['depends'].extend(d.strip() for d in re.findall(r'^\s*depends on (.+)$', b, re.M))
+                e['prompt'] = e['prompt'] or bool(re.search(r'^\s*(?:tristate|bool)\s+"', b, re.M))
+    _KSYMS = syms
+    return syms
+
+def arch_gate_classes(gate):
+    """Trap classes learned in batches 0172-0173: x86-excluded arch deps,
+    promptless (not user-enableable) config symbols."""
+    if not gate or gate == 'y-always':
+        return []
+    info = kconfig_symbols().get(gate)
+    if info is None:
+        return []
+    out = []
+    joined = ' && '.join(info['depends'])
+    arch_names = ['ARM64','ARM','XTENSA','MICROBLAZE','RISCV','SPARC','MIPS','PPC','S390','ALPHA','M68K','SH','ARC','LOONGARCH','PARISC','X86']
+    mentioned = [a for a in arch_names if re.search(r'\b' + a + r'\b', joined)]
+    if mentioned and 'X86' not in mentioned:
+        out.append('x86-arch-excluded')
+    if not info['prompt']:
+        out.append('promptless-config')
+    return out
+
 def composite_objects(joined):
     """Objects with X-y multi-source composition."""
     comp = {}
@@ -110,6 +154,7 @@ def classify_dir(subdir):
             cls.append('always-built')
         elif wired is None:
             cls.append('not-wired')
+        cls.extend(arch_gate_classes(gate))
         rows.append({
             'file': f'{subdir}/{f}',
             'state': state,
@@ -127,9 +172,9 @@ def main():
         allrows.extend(classify_dir(d))
     unmig = [r for r in allrows if r['state'] == 'unmigrated']
     avail = [r for r in unmig if any(c.startswith('config-enabled') or c == 'always-built' for c in r['classes'])
-             and not any('arch-shadowed' in c or 'composite' in c for c in r['classes'])]
+             and not any('arch-shadowed' in c or 'composite' in c or 'x86-arch-excluded' in c or 'promptless' in c for c in r['classes'])]
     ceiling = [r for r in unmig if any('config-disabled' in c for c in r['classes'])
-               and not any('arch-shadowed' in c or 'composite' in c for c in r['classes'])]
+               and not any('arch-shadowed' in c or 'composite' in c or 'x86-arch-excluded' in c or 'promptless' in c for c in r['classes'])]
     shadow = [r for r in unmig if any('arch-shadowed' in c for c in r['classes'])]
     print(f"total scanned: {len(allrows)}  unmigrated: {len(unmig)}")
     print(f"  available-in-validation-config: {len(avail)}")

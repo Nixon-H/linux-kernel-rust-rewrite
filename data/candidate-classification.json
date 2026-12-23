@@ -5,7 +5,8 @@
   "wired_obj": "assoc_array.o",
   "gate": "ASSOCIATIVE_ARRAY",
   "classes": [
-   "config-disabled(ASSOCIATIVE_ARRAY)"
+   "config-disabled(ASSOCIATIVE_ARRAY)",
+   "promptless-config"
   ],
   "loc": 1807
  },
@@ -15,7 +16,8 @@
   "wired_obj": "atomic64.o",
   "gate": "GENERIC_ATOMIC64",
   "classes": [
-   "config-disabled(GENERIC_ATOMIC64)"
+   "config-disabled(GENERIC_ATOMIC64)",
+   "promptless-config"
   ],
   "loc": 207
  },
@@ -35,7 +37,8 @@
   "wired_obj": "audit.o",
   "gate": "AUDIT_GENERIC",
   "classes": [
-   "config-disabled(AUDIT_GENERIC)"
+   "config-disabled(AUDIT_GENERIC)",
+   "promptless-config"
   ],
   "loc": 89
  },
@@ -45,7 +48,8 @@
   "wired_obj": "bch.o",
   "gate": "BCH",
   "classes": [
-   "config-disabled(BCH)"
+   "config-disabled(BCH)",
+   "promptless-config"
   ],
   "loc": 1402
  },
@@ -85,7 +89,8 @@
   "wired_obj": "cache_maint.o",
   "gate": "GENERIC_CPU_CACHE_MAINTENANCE",
   "classes": [
-   "config-disabled(GENERIC_CPU_CACHE_MAINTENANCE)"
+   "config-disabled(GENERIC_CPU_CACHE_MAINTENANCE)",
+   "promptless-config"
   ],
   "loc": 138
  },
@@ -95,7 +100,8 @@
   "wired_obj": "checksum.o",
   "gate": "GENERIC_CSUM",
   "classes": [
-   "config-disabled(GENERIC_CSUM)"
+   "config-disabled(GENERIC_CSUM)",
+   "promptless-config"
   ],
   "loc": 164
  },
@@ -105,7 +111,8 @@
   "wired_obj": "closure.o",
   "gate": "CLOSURES",
   "classes": [
-   "config-disabled(CLOSURES)"
+   "config-disabled(CLOSURES)",
+   "promptless-config"
   ],
   "loc": 297
  },
@@ -115,7 +122,8 @@
   "wired_obj": "cmpxchg-emu.o",
   "gate": "ARCH_NEED_CMPXCHG_1_EMU",
   "classes": [
-   "config-disabled(ARCH_NEED_CMPXCHG_1_EMU)"
+   "config-disabled(ARCH_NEED_CMPXCHG_1_EMU)",
+   "promptless-config"
   ],
   "loc": 45
  },
@@ -125,7 +133,8 @@
   "wired_obj": "codetag.o",
   "gate": "CODE_TAGGING",
   "classes": [
-   "config-disabled(CODE_TAGGING)"
+   "config-disabled(CODE_TAGGING)",
+   "promptless-config"
   ],
   "loc": 425
  },
@@ -135,7 +144,8 @@
   "wired_obj": "compat_audit.o",
   "gate": "AUDIT_COMPAT_GENERIC",
   "classes": [
-   "config-disabled(AUDIT_COMPAT_GENERIC)"
+   "config-disabled(AUDIT_COMPAT_GENERIC)",
+   "promptless-config"
   ],
   "loc": 56
  },
@@ -145,7 +155,8 @@
   "wired_obj": "cpu_rmap.o",
   "gate": "CPU_RMAP",
   "classes": [
-   "config-disabled(CPU_RMAP)"
+   "config-disabled(CPU_RMAP)",
+   "promptless-config"
   ],
   "loc": 339
  },
@@ -275,7 +286,8 @@
   "wired_obj": "digsig.o",
   "gate": "SIGNATURE",
   "classes": [
-   "config-disabled(SIGNATURE)"
+   "config-disabled(SIGNATURE)",
+   "promptless-config"
   ],
   "loc": 244
  },
@@ -305,7 +317,8 @@
   "wired_obj": "dynamic_queue_limits.o",
   "gate": "DQL",
   "classes": [
-   "config-disabled(DQL)"
+   "config-disabled(DQL)",
+   "promptless-config"
   ],
   "loc": 217
  },
@@ -437,7 +450,8 @@
   "wired_obj": "fw_table.o",
   "gate": "FIRMWARE_TABLE",
   "classes": [
-   "config-disabled(FIRMWARE_TABLE)"
+   "config-disabled(FIRMWARE_TABLE)",
+   "promptless-config"
   ],
   "loc": 232
  },
@@ -447,7 +461,8 @@
   "wired_obj": "genalloc.o",
   "gate": "GENERIC_ALLOCATOR",
   "classes": [
-   "config-disabled(GENERIC_ALLOCATOR)"
+   "config-disabled(GENERIC_ALLOCATOR)",
+   "promptless-config"
   ],
   "loc": 912
  },
@@ -462,22 +477,13 @@
   "loc": 1309
  },
  {
-  "file": "lib/interval_tree_test.c",
-  "state": "unmigrated",
-  "wired_obj": "interval_tree_test.o",
-  "gate": "INTERVAL_TREE_TEST",
-  "classes": [
-   "config-enabled(INTERVAL_TREE_TEST=m)"
-  ],
-  "loc": 369
- },
- {
   "file": "lib/iomap.c",
   "state": "unmigrated",
   "wired_obj": "iomap.o",
   "gate": "GENERIC_IOMAP",
   "classes": [
-   "config-enabled(GENERIC_IOMAP=y)"
+   "config-enabled(GENERIC_IOMAP=y)",
+   "promptless-config"
   ],
   "loc": 429
  },
@@ -557,7 +563,8 @@
   "wired_obj": "lru_cache.o",
   "gate": "LRU_CACHE",
   "classes": [
-   "config-disabled(LRU_CACHE)"
+   "config-disabled(LRU_CACHE)",
+   "promptless-config"
   ],
   "loc": 622
  },
@@ -597,7 +604,8 @@
   "wired_obj": "nlattr.o",
   "gate": "NLATTR",
   "classes": [
-   "config-enabled(NLATTR=y)"
+   "config-enabled(NLATTR=y)",
+   "promptless-config"
   ],
   "loc": 1169
  },
@@ -643,10 +651,11 @@
  },
  {
   "file": "lib/packing_test.c",
-  "state": "unmigrated",
-  "wired_obj": "packing_test.o",
+  "state": "migrated",
+  "wired_obj": "packing_test_rust.o",
   "gate": "PACKING_KUNIT_TEST",
   "classes": [
+   "already-migrated",
    "config-enabled(PACKING_KUNIT_TEST=y)"
   ],
   "loc": 474
@@ -683,11 +692,12 @@
  },
  {
   "file": "lib/rbtree_test.c",
-  "state": "unmigrated",
-  "wired_obj": "rbtree_test.o",
+  "state": "migrated",
+  "wired_obj": "rbtree_test_rust.o",
   "gate": "RBTREE_TEST",
   "classes": [
-   "config-enabled(RBTREE_TEST=m)"
+   "already-migrated",
+   "config-enabled(RBTREE_TEST=y)"
   ],
   "loc": 426
  },
@@ -697,7 +707,8 @@
   "wired_obj": "ref_tracker.o",
   "gate": "REF_TRACKER",
   "classes": [
-   "config-disabled(REF_TRACKER)"
+   "config-disabled(REF_TRACKER)",
+   "promptless-config"
   ],
   "loc": 533
  },
@@ -717,7 +728,8 @@
   "wired_obj": "sbitmap.o",
   "gate": "SBITMAP",
   "classes": [
-   "config-disabled(SBITMAP)"
+   "config-disabled(SBITMAP)",
+   "promptless-config"
   ],
   "loc": 802
  },
@@ -727,7 +739,8 @@
   "wired_obj": "sg_pool.o",
   "gate": "SG_POOL",
   "classes": [
-   "config-disabled(SG_POOL)"
+   "config-disabled(SG_POOL)",
+   "promptless-config"
   ],
   "loc": 180
  },
@@ -747,7 +760,8 @@
   "wired_obj": "stackdepot.o",
   "gate": "STACKDEPOT",
   "classes": [
-   "config-disabled(STACKDEPOT)"
+   "config-disabled(STACKDEPOT)",
+   "promptless-config"
   ],
   "loc": 878
  },
@@ -757,7 +771,8 @@
   "wired_obj": "stmp_device.o",
   "gate": "STMP_DEVICE",
   "classes": [
-   "config-disabled(STMP_DEVICE)"
+   "config-disabled(STMP_DEVICE)",
+   "promptless-config"
   ],
   "loc": 77
  },
@@ -777,17 +792,18 @@
   "wired_obj": "syscall.o",
   "gate": "HAVE_ARCH_TRACEHOOK",
   "classes": [
-   "config-enabled(HAVE_ARCH_TRACEHOOK=y)"
+   "config-enabled(HAVE_ARCH_TRACEHOOK=y)",
+   "promptless-config"
   ],
   "loc": 88
  },
  {
   "file": "lib/test-kstrtox.c",
   "state": "unmigrated",
-  "wired_obj": "test-kstrtox.o",
-  "gate": "TEST_KSTRTOX",
+  "wired_obj": null,
+  "gate": null,
   "classes": [
-   "config-enabled(TEST_KSTRTOX=m)"
+   "not-wired"
   ],
   "loc": 924
  },
@@ -892,16 +908,6 @@
   "loc": 48
  },
  {
-  "file": "lib/test_hexdump.c",
-  "state": "unmigrated",
-  "wired_obj": "test_hexdump.o",
-  "gate": "TEST_HEXDUMP",
-  "classes": [
-   "config-enabled(TEST_HEXDUMP=m)"
-  ],
-  "loc": 257
- },
- {
   "file": "lib/test_hmm.c",
   "state": "unmigrated",
   "wired_obj": "test_hmm.o",
@@ -910,16 +916,6 @@
    "config-disabled(TEST_HMM)"
   ],
   "loc": 1973
- },
- {
-  "file": "lib/test_ida.c",
-  "state": "unmigrated",
-  "wired_obj": "test_ida.o",
-  "gate": "TEST_IDA",
-  "classes": [
-   "config-enabled(TEST_IDA=y)"
-  ],
-  "loc": 288
  },
  {
   "file": "lib/test_kho.c",
@@ -960,16 +956,6 @@
    "config-disabled(TEST_MAPLE_TREE)"
   ],
   "loc": 4026
- },
- {
-  "file": "lib/test_memcat_p.c",
-  "state": "unmigrated",
-  "wired_obj": "test_memcat_p.o",
-  "gate": "TEST_MEMCAT_P",
-  "classes": [
-   "config-enabled(TEST_MEMCAT_P=m)"
-  ],
-  "loc": 116
  },
  {
   "file": "lib/test_meminit.c",
@@ -1013,10 +999,11 @@
  },
  {
   "file": "lib/test_parman.c",
-  "state": "unmigrated",
-  "wired_obj": "test_parman.o",
+  "state": "migrated",
+  "wired_obj": "test_parman_rust.o",
   "gate": "TEST_PARMAN",
   "classes": [
+   "already-migrated",
    "config-enabled(TEST_PARMAN=y)"
   ],
   "loc": 395
@@ -1140,5 +1127,462 @@
    "not-wired"
   ],
   "loc": 3750
+ },
+ {
+  "file": "lib/tests/base64_kunit.c",
+  "state": "migrated",
+  "wired_obj": "base64_kunit_rust.o",
+  "gate": "BASE64_KUNIT",
+  "classes": [
+   "already-migrated",
+   "config-enabled(BASE64_KUNIT=y)"
+  ],
+  "loc": 294
+ },
+ {
+  "file": "lib/tests/bitfield_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "bitfield_kunit.o",
+  "gate": "BITFIELD_KUNIT",
+  "classes": [
+   "config-disabled(BITFIELD_KUNIT)"
+  ],
+  "loc": 155
+ },
+ {
+  "file": "lib/tests/bitops_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "bitops_kunit.o",
+  "gate": "BITOPS_KUNIT",
+  "classes": [
+   "config-disabled(BITOPS_KUNIT)"
+  ],
+  "loc": 205
+ },
+ {
+  "file": "lib/tests/blackhole_dev_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "blackhole_dev_kunit.o",
+  "gate": "BLACKHOLE_DEV_KUNIT_TEST",
+  "classes": [
+   "config-disabled(BLACKHOLE_DEV_KUNIT_TEST)"
+  ],
+  "loc": 85
+ },
+ {
+  "file": "lib/tests/checksum_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "checksum_kunit.o",
+  "gate": "CHECKSUM_KUNIT",
+  "classes": [
+   "config-disabled(CHECKSUM_KUNIT)"
+  ],
+  "loc": 640
+ },
+ {
+  "file": "lib/tests/cmdline_kunit.c",
+  "state": "migrated",
+  "wired_obj": "cmdline_kunit_rust.o",
+  "gate": "CMDLINE_KUNIT_TEST",
+  "classes": [
+   "already-migrated",
+   "config-enabled(CMDLINE_KUNIT_TEST=y)"
+  ],
+  "loc": 314
+ },
+ {
+  "file": "lib/tests/cpumask_kunit.c",
+  "state": "migrated",
+  "wired_obj": "cpumask_kunit_rust.o",
+  "gate": "CPUMASK_KUNIT_TEST",
+  "classes": [
+   "already-migrated",
+   "config-enabled(CPUMASK_KUNIT_TEST=y)"
+  ],
+  "loc": 156
+ },
+ {
+  "file": "lib/tests/ffs_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "ffs_kunit.o",
+  "gate": "FFS_KUNIT_TEST",
+  "classes": [
+   "config-disabled(FFS_KUNIT_TEST)"
+  ],
+  "loc": 566
+ },
+ {
+  "file": "lib/tests/fortify_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "fortify_kunit.o",
+  "gate": "FORTIFY_KUNIT_TEST",
+  "classes": [
+   "config-disabled(FORTIFY_KUNIT_TEST)"
+  ],
+  "loc": 1069
+ },
+ {
+  "file": "lib/tests/glob_kunit.c",
+  "state": "migrated",
+  "wired_obj": "glob_kunit_rust.o",
+  "gate": "GLOB_KUNIT_TEST",
+  "classes": [
+   "already-migrated",
+   "config-enabled(GLOB_KUNIT_TEST=y)"
+  ],
+  "loc": 125
+ },
+ {
+  "file": "lib/tests/hashtable_test.c",
+  "state": "migrated",
+  "wired_obj": "hashtable_test_rust.o",
+  "gate": "HASHTABLE_KUNIT_TEST",
+  "classes": [
+   "already-migrated",
+   "config-enabled(HASHTABLE_KUNIT_TEST=y)"
+  ],
+  "loc": 318
+ },
+ {
+  "file": "lib/tests/is_signed_type_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "is_signed_type_kunit.o",
+  "gate": "IS_SIGNED_TYPE_KUNIT_TEST",
+  "classes": [
+   "config-disabled(IS_SIGNED_TYPE_KUNIT_TEST)"
+  ],
+  "loc": 50
+ },
+ {
+  "file": "lib/tests/kfifo_kunit.c",
+  "state": "migrated",
+  "wired_obj": "kfifo_kunit_rust.o",
+  "gate": "KFIFO_KUNIT_TEST",
+  "classes": [
+   "already-migrated",
+   "config-enabled(KFIFO_KUNIT_TEST=y)"
+  ],
+  "loc": 224
+ },
+ {
+  "file": "lib/tests/kunit_iov_iter.c",
+  "state": "unmigrated",
+  "wired_obj": "kunit_iov_iter.o",
+  "gate": "TEST_IOV_ITER",
+  "classes": [
+   "config-enabled(TEST_IOV_ITER=y)"
+  ],
+  "loc": 1250
+ },
+ {
+  "file": "lib/tests/list-private-test.c",
+  "state": "unmigrated",
+  "wired_obj": "list-private-test.o",
+  "gate": "LIST_PRIVATE_KUNIT_TEST",
+  "classes": [
+   "config-disabled(LIST_PRIVATE_KUNIT_TEST)"
+  ],
+  "loc": 76
+ },
+ {
+  "file": "lib/tests/list-test.c",
+  "state": "unmigrated",
+  "wired_obj": "list-test.o",
+  "gate": "LIST_KUNIT_TEST",
+  "classes": [
+   "config-disabled(LIST_KUNIT_TEST)"
+  ],
+  "loc": 1505
+ },
+ {
+  "file": "lib/tests/liveupdate.c",
+  "state": "unmigrated",
+  "wired_obj": "liveupdate.o",
+  "gate": "LIVEUPDATE_TEST",
+  "classes": [
+   "config-disabled(LIVEUPDATE_TEST)"
+  ],
+  "loc": 143
+ },
+ {
+  "file": "lib/tests/longest_symbol_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "longest_symbol_kunit.o",
+  "gate": "LONGEST_SYM_KUNIT_TEST",
+  "classes": [
+   "config-disabled(LONGEST_SYM_KUNIT_TEST)"
+  ],
+  "loc": 81
+ },
+ {
+  "file": "lib/tests/memcpy_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "memcpy_kunit.o",
+  "gate": "MEMCPY_KUNIT_TEST",
+  "classes": [
+   "config-disabled(MEMCPY_KUNIT_TEST)"
+  ],
+  "loc": 514
+ },
+ {
+  "file": "lib/tests/min_heap_kunit.c",
+  "state": "migrated",
+  "wired_obj": "min_heap_kunit_rust.o",
+  "gate": "MIN_HEAP_KUNIT_TEST",
+  "classes": [
+   "already-migrated",
+   "config-enabled(MIN_HEAP_KUNIT_TEST=y)"
+  ],
+  "loc": 209
+ },
+ {
+  "file": "lib/tests/overflow_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "overflow_kunit.o",
+  "gate": "OVERFLOW_KUNIT_TEST",
+  "classes": [
+   "config-disabled(OVERFLOW_KUNIT_TEST)"
+  ],
+  "loc": 1262
+ },
+ {
+  "file": "lib/tests/printf_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "printf_kunit.o",
+  "gate": "PRINTF_KUNIT_TEST",
+  "classes": [
+   "config-enabled(PRINTF_KUNIT_TEST=y)"
+  ],
+  "loc": 878
+ },
+ {
+  "file": "lib/tests/random32_kunit.c",
+  "state": "migrated",
+  "wired_obj": "random32_kunit_rust.o",
+  "gate": "PRANDOM_KUNIT_TEST",
+  "classes": [
+   "already-migrated",
+   "config-enabled(PRANDOM_KUNIT_TEST=y)"
+  ],
+  "loc": 182
+ },
+ {
+  "file": "lib/tests/randstruct_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "randstruct_kunit.o",
+  "gate": "RANDSTRUCT_KUNIT_TEST",
+  "classes": [
+   "config-disabled(RANDSTRUCT_KUNIT_TEST)"
+  ],
+  "loc": 334
+ },
+ {
+  "file": "lib/tests/scanf_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "scanf_kunit.o",
+  "gate": "SCANF_KUNIT_TEST",
+  "classes": [
+   "config-enabled(SCANF_KUNIT_TEST=m)"
+  ],
+  "loc": 815
+ },
+ {
+  "file": "lib/tests/seq_buf_kunit.c",
+  "state": "migrated",
+  "wired_obj": "seq_buf_kunit_rust.o",
+  "gate": "SEQ_BUF_KUNIT_TEST",
+  "classes": [
+   "already-migrated",
+   "config-enabled(SEQ_BUF_KUNIT_TEST=y)"
+  ],
+  "loc": 416
+ },
+ {
+  "file": "lib/tests/shdi3_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "shdi3_kunit.o",
+  "gate": "SHDI3_KUNIT_TEST",
+  "classes": [
+   "config-disabled(SHDI3_KUNIT_TEST)",
+   "x86-arch-excluded"
+  ],
+  "loc": 175
+ },
+ {
+  "file": "lib/tests/siphash_kunit.c",
+  "state": "migrated",
+  "wired_obj": "siphash_kunit_rust.o",
+  "gate": "SIPHASH_KUNIT_TEST",
+  "classes": [
+   "already-migrated",
+   "config-enabled(SIPHASH_KUNIT_TEST=y)"
+  ],
+  "loc": 198
+ },
+ {
+  "file": "lib/tests/slub_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "slub_kunit.o",
+  "gate": "SLUB_KUNIT_TEST",
+  "classes": [
+   "config-disabled(SLUB_KUNIT_TEST)"
+  ],
+  "loc": 509
+ },
+ {
+  "file": "lib/tests/stackinit_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "stackinit_kunit.o",
+  "gate": "STACKINIT_KUNIT_TEST",
+  "classes": [
+   "config-disabled(STACKINIT_KUNIT_TEST)"
+  ],
+  "loc": 586
+ },
+ {
+  "file": "lib/tests/string_helpers_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "string_helpers_kunit.o",
+  "gate": "STRING_HELPERS_KUNIT_TEST",
+  "classes": [
+   "config-disabled(STRING_HELPERS_KUNIT_TEST)"
+  ],
+  "loc": 640
+ },
+ {
+  "file": "lib/tests/string_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "string_kunit.o",
+  "gate": "STRING_KUNIT_TEST",
+  "classes": [
+   "config-disabled(STRING_KUNIT_TEST)"
+  ],
+  "loc": 924
+ },
+ {
+  "file": "lib/tests/test_bits.c",
+  "state": "migrated",
+  "wired_obj": "test_bits_rust.o",
+  "gate": "BITS_TEST",
+  "classes": [
+   "already-migrated",
+   "config-enabled(BITS_TEST=y)"
+  ],
+  "loc": 159
+ },
+ {
+  "file": "lib/tests/test_fprobe.c",
+  "state": "unmigrated",
+  "wired_obj": "test_fprobe.o",
+  "gate": "FPROBE_SANITY_TEST",
+  "classes": [
+   "config-disabled(FPROBE_SANITY_TEST)"
+  ],
+  "loc": 327
+ },
+ {
+  "file": "lib/tests/test_hash.c",
+  "state": "unmigrated",
+  "wired_obj": "test_hash.o",
+  "gate": "HASH_KUNIT_TEST",
+  "classes": [
+   "config-disabled(HASH_KUNIT_TEST)"
+  ],
+  "loc": 239
+ },
+ {
+  "file": "lib/tests/test_kprobes.c",
+  "state": "unmigrated",
+  "wired_obj": "test_kprobes.o",
+  "gate": "KPROBES_SANITY_TEST",
+  "classes": [
+   "config-disabled(KPROBES_SANITY_TEST)"
+  ],
+  "loc": 411
+ },
+ {
+  "file": "lib/tests/test_linear_ranges.c",
+  "state": "migrated",
+  "wired_obj": "test_linear_ranges_rust.o",
+  "gate": "LINEAR_RANGES_TEST",
+  "classes": [
+   "already-migrated",
+   "config-enabled(LINEAR_RANGES_TEST=y)"
+  ],
+  "loc": 220
+ },
+ {
+  "file": "lib/tests/test_list_sort.c",
+  "state": "migrated",
+  "wired_obj": "test_list_sort_rust.o",
+  "gate": "TEST_LIST_SORT",
+  "classes": [
+   "already-migrated",
+   "config-enabled(TEST_LIST_SORT=y)"
+  ],
+  "loc": 123
+ },
+ {
+  "file": "lib/tests/test_ratelimit.c",
+  "state": "unmigrated",
+  "wired_obj": "test_ratelimit.o",
+  "gate": "RATELIMIT_KUNIT_TEST",
+  "classes": [
+   "config-disabled(RATELIMIT_KUNIT_TEST)"
+  ],
+  "loc": 153
+ },
+ {
+  "file": "lib/tests/test_sort.c",
+  "state": "migrated",
+  "wired_obj": "test_sort_rust.o",
+  "gate": "TEST_SORT",
+  "classes": [
+   "already-migrated",
+   "config-enabled(TEST_SORT=y)"
+  ],
+  "loc": 61
+ },
+ {
+  "file": "lib/tests/usercopy_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "usercopy_kunit.o",
+  "gate": "USERCOPY_KUNIT_TEST",
+  "classes": [
+   "config-enabled(USERCOPY_KUNIT_TEST=y)"
+  ],
+  "loc": 336
+ },
+ {
+  "file": "lib/tests/util_macros_kunit.c",
+  "state": "unmigrated",
+  "wired_obj": "util_macros_kunit.o",
+  "gate": "UTIL_MACROS_KUNIT",
+  "classes": [
+   "config-disabled(UTIL_MACROS_KUNIT)"
+  ],
+  "loc": 240
+ },
+ {
+  "file": "lib/tests/uuid_kunit.c",
+  "state": "migrated",
+  "wired_obj": "uuid_kunit_rust.o",
+  "gate": "UUID_KUNIT_TEST",
+  "classes": [
+   "already-migrated",
+   "config-enabled(UUID_KUNIT_TEST=y)"
+  ],
+  "loc": 162
+ },
+ {
+  "file": "lib/math/tests/prime_numbers_kunit.c",
+  "state": "migrated",
+  "wired_obj": "prime_numbers_kunit_rust.o",
+  "gate": "PRIME_NUMBERS_KUNIT_TEST",
+  "classes": [
+   "already-migrated",
+   "config-enabled(PRIME_NUMBERS_KUNIT_TEST=y)"
+  ],
+  "loc": 57
  }
 ]
