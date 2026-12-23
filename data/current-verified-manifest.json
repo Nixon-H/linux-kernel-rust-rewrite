@@ -1238,6 +1238,13 @@
    "kind": "c_source",
    "sha256": "8a9da73f1cb71d85f3ca1c6dce451b8026c9d75535a106f52c2582a7c2c6223b",
    "source_path": "lib/test_hexdump.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/interval_tree_test.c.rs",
+   "integrated_path": "lib/interval_tree_test_rust.rs",
+   "kind": "c_source",
+   "sha256": "edbc3b0e6f0e2c0a8d7e4de0881607b95cdb194cec647058e27dc05a005de612",
+   "source_path": "lib/interval_tree_test.c"
   }
  ],
  "control_files": {
@@ -1692,7 +1699,8 @@
   "lib/list_debug.c",
   "lib/test_memcat_p.c",
   "lib/test_ida.c",
-  "lib/test_hexdump.c"
+  "lib/test_hexdump.c",
+  "lib/interval_tree_test.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -1851,7 +1859,8 @@
   "0155-objtool-uaccess-safe.patch",
   "0156-usercopy-remigration.patch",
   "0157-list-debug-rust.patch",
-  "0158-test-harness-rust.patch"
+  "0158-test-harness-rust.patch",
+  "0159-interval-tree-test-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
