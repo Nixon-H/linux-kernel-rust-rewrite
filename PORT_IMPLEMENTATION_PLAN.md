@@ -247,6 +247,13 @@ candidates** in the root plus subdirectory inventory (`lib/math`, `lib/crc`, `li
 `region_alloc_benchmark.c` (benchmark), `locking-selftest.c` (selftest harness),
 `compat_audit.c` (trivial). These are validation-adjacent rather than functional.
 
+Subdirectory completion state (exact v7.3.7 cross-reference): `lib/math` 10/11 done
+(prime_numbers.c remaining); `lib/crc` 6/10 (crc32-main.c crc64-main.c crc64-neon.c
+crc-t10dif-main.c remaining — the mains are table-driven shared-shape files);
+`lib/crypto` 23/29 (aes.c aescfb.c arc4.c curve25519-fiat32.c gf128hash.c
+poly1305-donna32.c remaining). Subdirectories are nearly complete — the root inventory
+above is the dominant remaining lib work.
+
 Pipeline implication: the template families (21 files) are the first true bulk-parallel wave —
 one careful migration of the family shape, then mechanical replication with per-file verification.
 Heavy-tier files continue the proven hand-crafted batch process (0148/0149 pattern: desk authoring
