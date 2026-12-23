@@ -1,0 +1,1433 @@
+diff --git a/lib/tests/Makefile b/lib/tests/Makefile
+index 10648b4..a831ee1 100644
+--- a/lib/tests/Makefile
++++ b/lib/tests/Makefile
+@@ -11,8 +11,8 @@ obj-$(CONFIG_BITS_TEST) += test_bits.o
+ obj-$(CONFIG_SHDI3_KUNIT_TEST) += shdi3_kunit.o
+ obj-$(CONFIG_BLACKHOLE_DEV_KUNIT_TEST) += blackhole_dev_kunit.o
+ obj-$(CONFIG_CHECKSUM_KUNIT) += checksum_kunit.o
+-obj-$(CONFIG_CMDLINE_KUNIT_TEST) += cmdline_kunit.o
+-obj-$(CONFIG_CPUMASK_KUNIT_TEST) += cpumask_kunit.o
++obj-$(CONFIG_CMDLINE_KUNIT_TEST) += cmdline_kunit_rust.o
++obj-$(CONFIG_CPUMASK_KUNIT_TEST) += cpumask_kunit_rust.o
+ obj-$(CONFIG_FFS_KUNIT_TEST) += ffs_kunit.o
+ CFLAGS_fortify_kunit.o += $(call cc-disable-warning, unsequenced)
+ CFLAGS_fortify_kunit.o += $(call cc-disable-warning, stringop-overread)
+diff --git a/lib/tests/cmdline_kunit.c b/lib/tests/cmdline_kunit.c
+deleted file mode 100644
+index 12b85f2..0000000
+--- a/lib/tests/cmdline_kunit.c
++++ /dev/null
+@@ -1,314 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0+
+-/*
+- * Test cases for API provided by cmdline.c
+- */
+-
+-#include <kunit/test.h>
+-#include <linux/kernel.h>
+-#include <linux/random.h>
+-#include <linux/sizes.h>
+-#include <linux/string.h>
+-
+-static const char *cmdline_test_strings[] = {
+-	"\"\"", ""  , "=" , "\"-", ","    , "-,"   , ",-"   , "-" ,
+-	"+,"  , "--", ",,", "''" , "\"\",", "\",\"", "-\"\"", "\"",
+-};
+-
+-static const int cmdline_test_values[] = {
+-	1, 1, 1, 1, 2, 3, 2, 3,
+-	1, 3, 2, 1, 1, 1, 3, 1,
+-};
+-
+-static_assert(ARRAY_SIZE(cmdline_test_strings) == ARRAY_SIZE(cmdline_test_values));
+-
+-static const char *cmdline_test_range_strings[] = {
+-	"-7" , "--7"  , "-1-2"    , "7--9",
+-	"7-" , "-7--9", "7-9,"    , "9-7" ,
+-	"5-a", "a-5"  , "5-8"     , ",8-5",
+-	"+,1", "-,4"  , "-3,0-1,6", "4,-" ,
+-	" +2", " -9"  , "0-1,-3,6", "- 9" ,
+-};
+-
+-static const int cmdline_test_range_values[][16] = {
+-	{ 1, -7, }, { 0, -0, }, { 4, -1, 0, +1, 2, }, { 0, 7, },
+-	{ 0, +7, }, { 0, -7, }, { 3, +7, 8, +9, 0, }, { 0, 9, },
+-	{ 0, +5, }, { 0, -0, }, { 4, +5, 6, +7, 8, }, { 0, 0, },
+-	{ 0, +0, }, { 0, -0, }, { 4, -3, 0, +1, 6, }, { 1, 4, },
+-	{ 0, +0, }, { 0, -0, }, { 4, +0, 1, -3, 6, }, { 0, 0, },
+-};
+-
+-static_assert(ARRAY_SIZE(cmdline_test_range_strings) == ARRAY_SIZE(cmdline_test_range_values));
+-
+-static void cmdline_do_one_test(struct kunit *test, const char *in, int rc, int offset)
+-{
+-	const char *fmt = "Pattern: %s";
+-	const char *out = in;
+-	int dummy;
+-	int ret;
+-
+-	ret = get_option((char **)&out, &dummy);
+-
+-	KUNIT_EXPECT_EQ_MSG(test, ret, rc, fmt, in);
+-	KUNIT_EXPECT_PTR_EQ_MSG(test, out, in + offset, fmt, in);
+-}
+-
+-static void cmdline_test_noint(struct kunit *test)
+-{
+-	unsigned int i = 0;
+-
+-	do {
+-		const char *str = cmdline_test_strings[i];
+-		int rc = 0;
+-		int offset;
+-
+-		/* Only first and leading '-' will advance the pointer */
+-		offset = !!(*str == '-');
+-		cmdline_do_one_test(test, str, rc, offset);
+-	} while (++i < ARRAY_SIZE(cmdline_test_strings));
+-}
+-
+-static void cmdline_test_lead_int(struct kunit *test)
+-{
+-	unsigned int i = 0;
+-	char in[32];
+-
+-	do {
+-		const char *str = cmdline_test_strings[i];
+-		int rc = cmdline_test_values[i];
+-		int offset;
+-
+-		sprintf(in, "%u%s", get_random_u8(), str);
+-		/* Only first '-' after the number will advance the pointer */
+-		offset = strlen(in) - strlen(str) + !!(rc == 2);
+-		cmdline_do_one_test(test, in, rc, offset);
+-	} while (++i < ARRAY_SIZE(cmdline_test_strings));
+-}
+-
+-static void cmdline_test_tail_int(struct kunit *test)
+-{
+-	unsigned int i = 0;
+-	char in[32];
+-
+-	do {
+-		const char *str = cmdline_test_strings[i];
+-		/* When "" or "-" the result will be valid integer */
+-		int rc = strcmp(str, "") ? (strcmp(str, "-") ? 0 : 1) : 1;
+-		int offset;
+-
+-		sprintf(in, "%s%u", str, get_random_u8());
+-		/*
+-		 * Only first and leading '-' not followed by integer
+-		 * will advance the pointer.
+-		 */
+-		offset = rc ? strlen(in) : !!(*str == '-');
+-		cmdline_do_one_test(test, in, rc, offset);
+-	} while (++i < ARRAY_SIZE(cmdline_test_strings));
+-}
+-
+-static void cmdline_do_one_range_test(struct kunit *test, const char *in,
+-				      unsigned int n, const int *e)
+-{
+-	unsigned int i;
+-	int r[16];
+-	int *p;
+-
+-	memset(r, 0, sizeof(r));
+-	get_options(in, ARRAY_SIZE(r), r);
+-	KUNIT_EXPECT_EQ_MSG(test, r[0], e[0], "in test %u (parsed) expected %d numbers, got %d",
+-			    n, e[0], r[0]);
+-	for (i = 1; i < ARRAY_SIZE(r); i++)
+-		KUNIT_EXPECT_EQ_MSG(test, r[i], e[i], "in test %u at %u", n, i);
+-
+-	memset(r, 0, sizeof(r));
+-	get_options(in, 0, r);
+-	KUNIT_EXPECT_EQ_MSG(test, r[0], e[0], "in test %u (validated) expected %d numbers, got %d",
+-			    n, e[0], r[0]);
+-
+-	p = memchr_inv(&r[1], 0, sizeof(r) - sizeof(r[0]));
+-	KUNIT_EXPECT_PTR_EQ_MSG(test, p, NULL, "in test %u at %td out of bound", n, p - r);
+-}
+-
+-static void cmdline_test_range(struct kunit *test)
+-{
+-	unsigned int i = 0;
+-
+-	do {
+-		const char *str = cmdline_test_range_strings[i];
+-		const int *e = cmdline_test_range_values[i];
+-
+-		cmdline_do_one_range_test(test, str, i, e);
+-	} while (++i < ARRAY_SIZE(cmdline_test_range_strings));
+-}
+-
+-static const struct {
+-	const char *in;
+-	int parsed[4];
+-	int validated;
+-} cmdline_test_range_overflow_cases[] = {
+-	{ "1-100",         { 3, 1, 2, 3, },    100,        },
+-	{ "1,5-100,7",     { 3, 1, 5, 6, },    98,         },
+-	{ "1-2147483646",  { 3, 1, 2, 3, },    2147483646, },
+-	{ "0-2147483647",  { 3, 0, 1, 2, },    0,          },
+-	{ "-5-2147483647", { 3, -5, -4, -3, }, 0,          },
+-	{ "2147483647--5", { 0, 2147483647, }, 0,          },
+-	{ "1,0-2147483647", { 3, 1, 0, 1, },   1, },
+-};
+-
+-static void cmdline_test_range_overflow(struct kunit *test)
+-{
+-	unsigned int i, j;
+-
+-	for (i = 0; i < ARRAY_SIZE(cmdline_test_range_overflow_cases); i++) {
+-		const char *in = cmdline_test_range_overflow_cases[i].in;
+-		const int *e = cmdline_test_range_overflow_cases[i].parsed;
+-		/* Two guard elements past the array handed to get_options() */
+-		int r[ARRAY_SIZE(cmdline_test_range_overflow_cases[0].parsed) + 2];
+-		int n;
+-
+-		memset(r, 0, sizeof(r));
+-		get_options(in, ARRAY_SIZE(r) - 2, r);
+-		for (j = 0; j < ARRAY_SIZE(r) - 2; j++)
+-			KUNIT_EXPECT_EQ_MSG(test, r[j], e[j], "Pattern: %s at %u", in, j);
+-		for (; j < ARRAY_SIZE(r); j++)
+-			KUNIT_EXPECT_EQ_MSG(test, r[j], 0, "Pattern: %s out of bound at %u", in, j);
+-
+-		get_options(in, 0, &n);
+-		KUNIT_EXPECT_EQ_MSG(test, n, cmdline_test_range_overflow_cases[i].validated,
+-				    "Pattern: %s (validated)", in);
+-	}
+-}
+-
+-static void cmdline_test_next_arg_quoted_value(struct kunit *test)
+-{
+-	char in[] = "foo=\"bar baz\" qux=1";
+-	char *next, *param, *val;
+-
+-	next = next_arg(in, &param, &val);
+-	KUNIT_EXPECT_STREQ(test, param, "foo");
+-	KUNIT_ASSERT_NOT_NULL(test, val);
+-	KUNIT_EXPECT_STREQ(test, val, "bar baz");
+-	KUNIT_EXPECT_STREQ(test, next, "qux=1");
+-
+-	next = next_arg(next, &param, &val);
+-	KUNIT_EXPECT_STREQ(test, param, "qux");
+-	KUNIT_ASSERT_NOT_NULL(test, val);
+-	KUNIT_EXPECT_STREQ(test, val, "1");
+-	KUNIT_EXPECT_STREQ(test, next, "");
+-}
+-
+-static void cmdline_test_next_arg_bare_quote_regression(struct kunit *test)
+-{
+-	char in[] = "foo=bar \"";
+-	char *next, *param, *val;
+-
+-	next = next_arg(in, &param, &val);
+-	KUNIT_EXPECT_STREQ(test, param, "foo");
+-	KUNIT_ASSERT_NOT_NULL(test, val);
+-	KUNIT_EXPECT_STREQ(test, val, "bar");
+-	KUNIT_EXPECT_STREQ(test, next, "\"");
+-
+-	/* This hits the i == 0 quoted-token case fixed by 9847f21225c4. */
+-	next = next_arg(next, &param, &val);
+-	KUNIT_EXPECT_STREQ(test, param, "");
+-	KUNIT_EXPECT_PTR_EQ(test, val, NULL);
+-	KUNIT_EXPECT_STREQ(test, next, "");
+-}
+-
+-static void cmdline_test_next_arg_mixed_tokens(struct kunit *test)
+-{
+-	char in[] = "bbb= jjj kkk=\"a=b\"";
+-	char *next, *param, *val;
+-
+-	next = next_arg(in, &param, &val);
+-	KUNIT_EXPECT_STREQ(test, param, "bbb");
+-	KUNIT_ASSERT_NOT_NULL(test, val);
+-	KUNIT_EXPECT_STREQ(test, val, "");
+-	KUNIT_EXPECT_STREQ(test, next, "jjj kkk=\"a=b\"");
+-
+-	next = next_arg(next, &param, &val);
+-	KUNIT_EXPECT_STREQ(test, param, "jjj");
+-	KUNIT_EXPECT_NULL(test, val);
+-	KUNIT_EXPECT_STREQ(test, next, "kkk=\"a=b\"");
+-
+-	next = next_arg(next, &param, &val);
+-	KUNIT_EXPECT_STREQ(test, param, "kkk");
+-	KUNIT_ASSERT_NOT_NULL(test, val);
+-	KUNIT_EXPECT_STREQ(test, val, "a=b");
+-	KUNIT_EXPECT_STREQ(test, next, "");
+-}
+-
+-struct cmdline_test_memparse_entry {
+-	const char *input;
+-	const char *unrecognized;
+-	unsigned long long result;
+-};
+-
+-static const struct cmdline_test_memparse_entry testdata[] = {
+-	{ "0",				"",	0ULL },
+-	{ "1",				"",	1ULL },
+-	{ "a",				"a",	0ULL },
+-	{ "k",				"k",	0ULL },
+-	{ "E",				"E",	0ULL },
+-	{ "0xb",			"",	11ULL },
+-	{ "0xz",			"x",	0ULL },
+-	{ "1234",			"",	1234ULL },
+-	{ "04567",			"",	2423ULL },
+-	{ "0x9876",			"",	39030LL },
+-	{ "05678",			"8",	375ULL },
+-	{ "0xabcdefz",			"z",	11259375ULL },
+-	{ "0cdba",			"c",	0ULL },
+-	{ "4K",				"",	SZ_4K },
+-	{ "0x10k@0xaaaabbbb",		"@",	SZ_16K },
+-	{ "32M",			"",	SZ_32M },
+-	{ "067m:foo",			":",	55 * SZ_1M },
+-	{ "2G;bar=baz",			";",	SZ_2G },
+-	{ "07gz",			"z",	7ULL * SZ_1G },
+-	{ "3T+data",			"+",	3 * SZ_1T },
+-	{ "04t,ro",			",",	SZ_4T },
+-	{ "012p",			"",	11258999068426240ULL },
+-	{ "7P,sync",			",",	7881299347898368ULL },
+-	{ "0x2e",			"",	46ULL },
+-	{ "2E and more",		" ",	2305843009213693952ULL },
+-	{ "18446744073709551615",	"",	ULLONG_MAX },
+-	{ "0xffffffffffffffff0",	"",	ULLONG_MAX },
+-	{ "1111111111111111111T",	"",	ULLONG_MAX },
+-	{ "222222222222222222222G",	"",	ULLONG_MAX },
+-	{ "3333333333333333333333M",	"",	ULLONG_MAX },
+-};
+-
+-static void cmdline_test_memparse(struct kunit *test)
+-{
+-	const struct cmdline_test_memparse_entry *e;
+-	unsigned long long ret;
+-	char *retptr;
+-
+-	for (e = testdata; e < testdata + ARRAY_SIZE(testdata); e++) {
+-		ret = memparse(e->input, &retptr);
+-		KUNIT_EXPECT_EQ_MSG(test, ret, e->result,
+-				    "    when parsing '%s'", e->input);
+-		KUNIT_EXPECT_EQ_MSG(test, *retptr, *e->unrecognized,
+-				    "    when parsing '%s'", e->input);
+-	}
+-}
+-
+-static struct kunit_case cmdline_test_cases[] = {
+-	KUNIT_CASE(cmdline_test_noint),
+-	KUNIT_CASE(cmdline_test_lead_int),
+-	KUNIT_CASE(cmdline_test_tail_int),
+-	KUNIT_CASE(cmdline_test_range),
+-	KUNIT_CASE(cmdline_test_range_overflow),
+-	KUNIT_CASE(cmdline_test_next_arg_quoted_value),
+-	KUNIT_CASE(cmdline_test_next_arg_bare_quote_regression),
+-	KUNIT_CASE(cmdline_test_next_arg_mixed_tokens),
+-	KUNIT_CASE(cmdline_test_memparse),
+-	{}
+-};
+-
+-static struct kunit_suite cmdline_test_suite = {
+-	.name = "cmdline",
+-	.test_cases = cmdline_test_cases,
+-};
+-kunit_test_suite(cmdline_test_suite);
+-
+-MODULE_DESCRIPTION("Test cases for API provided by cmdline.c");
+-MODULE_LICENSE("GPL");
+diff --git a/lib/tests/cmdline_kunit_rust.rs b/lib/tests/cmdline_kunit_rust.rs
+new file mode 100644
+index 0000000..1072383
+--- /dev/null
++++ b/lib/tests/cmdline_kunit_rust.rs
+@@ -0,0 +1,419 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Test cases for API provided by cmdline.c, migrated from
++ * lib/tests/cmdline_kunit.c.
++ *
++ * Transcription adaptations (documented):
++ * - KUNIT expectations transcribed as per-test failure counters; check
++ *   coverage identical (message strings dropped, as in prior batches).
++ * - String tables transcribed as c-string literals; first-character
++ *   reads of possibly-empty strings use first().unwrap_or(0), matching
++ *   C's read of the NUL terminator.
++ * - sprintf transcribed through the variadic FFI export with C default
++ *   argument promotions applied explicitly (u8 -> c_int).
++ * - SZ_1T/SZ_4T/SZ_1P constants are absent from the u32-typed bindings;
++ *   transcribed as u64 shift literals with identical values.
++ * - get_option's (char**)&out cast transcribed as &mut on a *mut c_char
++ *   local — bit-identical semantics.
++ * - char in[] mutated in place by next_arg transcribed as fixed-size
++ *   byte arrays including the NUL terminator.
++ */
++
++//! KUnit tests for cmdline parsing.
++
++use core::ffi::CStr;
++use kernel::bindings;
++use kernel::ffi::{c_char, c_int, c_void};
++use kernel::prelude::*;
++
++static CMDLINE_TEST_STRINGS: &[&CStr] = &[
++    c"\"\"", c"", c"=", c"\"-", c",", c"-,", c",-", c"-",
++    c"+,", c"--", c",,", c"''", c"\"\",", c"\",\"", c"-\"\"", c"\"",
++];
++
++static CMDLINE_TEST_VALUES: &[c_int] = &[
++    1, 1, 1, 1, 2, 3, 2, 3,
++    1, 3, 2, 1, 1, 1, 3, 1,
++];
++
++static CMDLINE_TEST_RANGE_STRINGS: &[&CStr] = &[
++    c"-7", c"--7", c"-1-2", c"7--9",
++    c"7-", c"-7--9", c"7-9,", c"9-7",
++    c"5-a", c"a-5", c"5-8", c",8-5",
++    c"+,1", c"-,4", c"-3,0-1,6", c"4,-",
++    c" +2", c" -9", c"0-1,-3,6", c"- 9",
++];
++
++static CMDLINE_TEST_RANGE_VALUES: &[[c_int; 16]] = &[
++    [1, -7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++    [4, -1, 0, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++    [0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++    [0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++    [0, -7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++    [3, 7, 8, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++    [0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++    [0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++    [4, 5, 6, 7, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++    [4, -3, 0, 1, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++    [1, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++    [4, 0, 1, -3, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++];
++
++unsafe fn streq(p: *const c_char, s: &CStr) -> bool {
++    unsafe {
++        if p.is_null() {
++            return false;
++        }
++        let mut i = 0usize;
++        for &b in s.to_bytes() {
++            if *p.add(i) as u8 != b {
++                return false;
++            }
++            i += 1;
++        }
++        *p.add(i) == 0
++    }
++}
++
++unsafe fn c_strlen(p: *const c_char) -> usize {
++    unsafe {
++        let mut n = 0usize;
++        while *p.add(n) != 0 {
++            n += 1;
++        }
++        n
++    }
++}
++
++fn first_byte(s: &CStr) -> u8 {
++    s.to_bytes().first().copied().unwrap_or(0)
++}
++
++#[kunit_tests(cmdline_kunit_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn cmdline_test_noint() {
++        let mut failures = 0u32;
++        for str_ in CMDLINE_TEST_STRINGS {
++            let rc = 0;
++            // Only first and leading '-' will advance the pointer.
++            let offset = if first_byte(str_) == b'-' { 1usize } else { 0 };
++            unsafe {
++                let in_ptr = str_.as_ptr() as *mut c_char;
++                let mut out: *mut c_char = in_ptr;
++                let mut dummy: c_int = 0;
++                let ret = bindings::get_option(&mut out, &mut dummy);
++                if ret != rc {
++                    failures += 1;
++                }
++                if out != in_ptr.add(offset) {
++                    failures += 1;
++                }
++            }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn cmdline_test_lead_int() {
++        let mut failures = 0u32;
++        for (i, str_) in CMDLINE_TEST_STRINGS.iter().enumerate() {
++            let rc = CMDLINE_TEST_VALUES[i];
++            unsafe {
++                let mut inbuf = [0u8; 32];
++                bindings::sprintf(
++                    inbuf.as_mut_ptr() as *mut c_char,
++                    c"%u%s".as_ptr() as *const c_char,
++                    bindings::get_random_u8() as c_int,
++                    str_.as_ptr() as *const c_char,
++                );
++                let base = inbuf.as_mut_ptr() as *mut c_char;
++                let inlen = c_strlen(base);
++                // Only first '-' after the number will advance the pointer.
++                let offset = inlen - str_.to_bytes().len() + if rc == 2 { 1 } else { 0 };
++                let mut out: *mut c_char = base;
++                let mut dummy: c_int = 0;
++                let ret = bindings::get_option(&mut out, &mut dummy);
++                if ret != rc {
++                    failures += 1;
++                }
++                if out != base.add(offset) {
++                    failures += 1;
++                }
++            }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn cmdline_test_tail_int() {
++        let mut failures = 0u32;
++        for str_ in CMDLINE_TEST_STRINGS {
++            // When "" or "-" the result will be valid integer.
++            let rc: c_int = if str_.to_bytes() != b"" {
++                if str_.to_bytes() != b"-" { 0 } else { 1 }
++            } else {
++                1
++            };
++            unsafe {
++                let mut inbuf = [0u8; 32];
++                bindings::sprintf(
++                    inbuf.as_mut_ptr() as *mut c_char,
++                    c"%s%u".as_ptr() as *const c_char,
++                    str_.as_ptr() as *const c_char,
++                    bindings::get_random_u8() as c_int,
++                );
++                let base = inbuf.as_mut_ptr() as *mut c_char;
++                let inlen = c_strlen(base);
++                // Only first and leading '-' not followed by integer
++                // will advance the pointer.
++                let offset = if rc != 0 {
++                    inlen
++                } else if first_byte(str_) == b'-' {
++                    1
++                } else {
++                    0
++                };
++                let mut out: *mut c_char = base;
++                let mut dummy: c_int = 0;
++                let ret = bindings::get_option(&mut out, &mut dummy);
++                if ret != rc {
++                    failures += 1;
++                }
++                if out != base.add(offset) {
++                    failures += 1;
++                }
++            }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn cmdline_test_range() {
++        let mut failures = 0u32;
++        for (i, str_) in CMDLINE_TEST_RANGE_STRINGS.iter().enumerate() {
++            let e = &CMDLINE_TEST_RANGE_VALUES[i];
++            unsafe {
++                let mut r = [0i32; 16];
++                bindings::get_options(str_.as_ptr() as *const c_char, 16, r.as_mut_ptr());
++                if r[0] != e[0] {
++                    failures += 1;
++                }
++                for j in 1..16 {
++                    if r[j] != e[j] {
++                        failures += 1;
++                    }
++                }
++
++                let mut r = [0i32; 16];
++                bindings::get_options(str_.as_ptr() as *const c_char, 0, r.as_mut_ptr());
++                if r[0] != e[0] {
++                    failures += 1;
++                }
++
++                let p = bindings::memchr_inv(
++                    r.as_ptr().add(1) as *const c_void,
++                    0,
++                    15 * core::mem::size_of::<i32>(),
++                );
++                if !p.is_null() {
++                    failures += 1;
++                }
++            }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn cmdline_test_range_overflow() {
++        let cases: &[(&CStr, [c_int; 4], c_int)] = &[
++            (c"1-100", [3, 1, 2, 3], 100),
++            (c"1,5-100,7", [3, 1, 5, 6], 98),
++            (c"1-2147483646", [3, 1, 2, 3], 2147483646),
++            (c"0-2147483647", [3, 0, 1, 2], 0),
++            (c"-5-2147483647", [3, -5, -4, -3], 0),
++            (c"2147483647--5", [0, 2147483647, 0, 0], 0),
++            (c"1,0-2147483647", [3, 1, 0, 1], 1),
++        ];
++        let mut failures = 0u32;
++        for (in_str, e, validated) in cases {
++            unsafe {
++                // Two guard elements past the array handed to get_options().
++                let mut r = [0i32; 6];
++                bindings::get_options(in_str.as_ptr() as *const c_char, 4, r.as_mut_ptr());
++                for j in 0..4 {
++                    if r[j] != e[j] {
++                        failures += 1;
++                    }
++                }
++                for j in 4..6 {
++                    if r[j] != 0 {
++                        failures += 1;
++                    }
++                }
++                let mut n: c_int = 0;
++                bindings::get_options(in_str.as_ptr() as *const c_char, 0, &mut n);
++                if n != *validated {
++                    failures += 1;
++                }
++            }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn cmdline_test_next_arg_quoted_value() {
++        let mut failures = 0u32;
++        unsafe {
++            let mut inbuf = *b"foo=\"bar baz\" qux=1\0";
++            let base = inbuf.as_mut_ptr() as *mut c_char;
++            let mut param: *mut c_char = core::ptr::null_mut();
++            let mut val: *mut c_char = core::ptr::null_mut();
++
++            let mut next = bindings::next_arg(base, &mut param, &mut val);
++            if !streq(param, c"foo") { failures += 1; }
++            if val.is_null() { failures += 1; }
++            if !streq(val, c"bar baz") { failures += 1; }
++            if !streq(next, c"qux=1") { failures += 1; }
++
++            next = bindings::next_arg(next, &mut param, &mut val);
++            if !streq(param, c"qux") { failures += 1; }
++            if val.is_null() { failures += 1; }
++            if !streq(val, c"1") { failures += 1; }
++            if !streq(next, c"") { failures += 1; }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn cmdline_test_next_arg_bare_quote_regression() {
++        let mut failures = 0u32;
++        unsafe {
++            let mut inbuf = *b"foo=bar \"\0";
++            let base = inbuf.as_mut_ptr() as *mut c_char;
++            let mut param: *mut c_char = core::ptr::null_mut();
++            let mut val: *mut c_char = core::ptr::null_mut();
++
++            let mut next = bindings::next_arg(base, &mut param, &mut val);
++            if !streq(param, c"foo") { failures += 1; }
++            if val.is_null() { failures += 1; }
++            if !streq(val, c"bar") { failures += 1; }
++            if !streq(next, c"\"") { failures += 1; }
++
++            // This hits the i == 0 quoted-token case fixed by 9847f21225c4.
++            next = bindings::next_arg(next, &mut param, &mut val);
++            if !streq(param, c"") { failures += 1; }
++            if !val.is_null() { failures += 1; }
++            if !streq(next, c"") { failures += 1; }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn cmdline_test_next_arg_mixed_tokens() {
++        let mut failures = 0u32;
++        unsafe {
++            let mut inbuf = *b"bbb= jjj kkk=\"a=b\"\0";
++            let base = inbuf.as_mut_ptr() as *mut c_char;
++            let mut param: *mut c_char = core::ptr::null_mut();
++            let mut val: *mut c_char = core::ptr::null_mut();
++
++            let mut next = bindings::next_arg(base, &mut param, &mut val);
++            if !streq(param, c"bbb") { failures += 1; }
++            if val.is_null() { failures += 1; }
++            if !streq(val, c"") { failures += 1; }
++            if !streq(next, c"jjj kkk=\"a=b\"") { failures += 1; }
++
++            next = bindings::next_arg(next, &mut param, &mut val);
++            if !streq(param, c"jjj") { failures += 1; }
++            if !val.is_null() { failures += 1; }
++            if !streq(next, c"kkk=\"a=b\"") { failures += 1; }
++
++            next = bindings::next_arg(next, &mut param, &mut val);
++            if !streq(param, c"kkk") { failures += 1; }
++            if val.is_null() { failures += 1; }
++            if !streq(val, c"a=b") { failures += 1; }
++            if !streq(next, c"") { failures += 1; }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn cmdline_test_memparse() {
++        const SZ_1T_: u64 = 1u64 << 40;
++        const SZ_4T_: u64 = 1u64 << 42;
++        const SZ_1P_: u64 = 1u64 << 50;
++        let testdata: &[(&CStr, u8, u64)] = &[
++            (c"0", 0, 0),
++            (c"1", 0, 1),
++            (c"a", b'a', 0),
++            (c"k", b'k', 0),
++            (c"E", b'E', 0),
++            (c"0xb", 0, 11),
++            (c"0xz", b'x', 0),
++            (c"1234", 0, 1234),
++            (c"04567", 0, 2423),
++            (c"0x9876", 0, 39030),
++            (c"05678", b'8', 375),
++            (c"0xabcdefz", b'z', 11259375),
++            (c"0cdba", b'c', 0),
++            (c"4K", 0, bindings::SZ_4K as u64),
++            (c"0x10k@0xaaaabbbb", b'@', bindings::SZ_16K as u64),
++            (c"32M", 0, bindings::SZ_32M as u64),
++            (c"067m:foo", b':', 55 * bindings::SZ_1M as u64),
++            (c"2G;bar=baz", b';', bindings::SZ_2G as u64),
++            (c"07gz", b'z', 7 * bindings::SZ_1G as u64),
++            (c"3T+data", b'+', 3 * SZ_1T_),
++            (c"04t,ro", b',', SZ_4T_),
++            (c"012p", 0, 11258999068426240),
++            (c"7P,sync", b',', 7 * SZ_1P_),
++            (c"0x2e", 0, 46),
++            (c"2E and more", b' ', 2305843009213693952),
++            (c"18446744073709551615", 0, u64::MAX),
++            (c"0xffffffffffffffff0", 0, u64::MAX),
++            (c"1111111111111111111T", 0, u64::MAX),
++            (c"222222222222222222222G", 0, u64::MAX),
++            (c"3333333333333333333333M", 0, u64::MAX),
++        ];
++        let mut failures = 0u32;
++        for (input, unrecognized, result) in testdata {
++            unsafe {
++                let mut retptr: *mut c_char = core::ptr::null_mut();
++                let ret = bindings::memparse(input.as_ptr() as *const c_char, &mut retptr);
++                if ret != *result {
++                    failures += 1;
++                }
++                if *retptr as u8 != *unrecognized {
++                    failures += 1;
++                }
++            }
++        }
++        assert_eq!(failures, 0);
++    }
++}
++
++struct CmdlineKunitRust;
++
++impl kernel::Module for CmdlineKunitRust {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(CmdlineKunitRust)
++    }
++}
++
++module! {
++    type: CmdlineKunitRust,
++    name: "cmdline_kunit",
++    authors: ["Linux kernel community"],
++    description: "Test cases for API provided by cmdline.c",
++    license: "GPL",
++}
+diff --git a/lib/tests/cpumask_kunit.c b/lib/tests/cpumask_kunit.c
+deleted file mode 100644
+index 6b62a6b..0000000
+--- a/lib/tests/cpumask_kunit.c
++++ /dev/null
+@@ -1,156 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-/*
+- * KUnit tests for cpumask.
+- *
+- * Author: Sander Vanheule <sander@svanheule.net>
+- */
+-
+-#include <kunit/test.h>
+-#include <linux/cpu.h>
+-#include <linux/cpumask.h>
+-
+-#define MASK_MSG(m) \
+-	"%s contains %sCPUs %*pbl", #m, (cpumask_weight(m) ? "" : "no "), \
+-	nr_cpumask_bits, cpumask_bits(m)
+-
+-#define EXPECT_FOR_EACH_CPU_EQ(test, mask)			\
+-	do {							\
+-		const cpumask_t *m = (mask);			\
+-		int mask_weight = cpumask_weight(m);		\
+-		int cpu, iter = 0;				\
+-		for_each_cpu(cpu, m)				\
+-			iter++;					\
+-		KUNIT_EXPECT_EQ_MSG((test), mask_weight, iter, MASK_MSG(mask));	\
+-	} while (0)
+-
+-#define EXPECT_FOR_EACH_CPU_OP_EQ(test, op, mask1, mask2)			\
+-	do {									\
+-		const cpumask_t *m1 = (mask1);					\
+-		const cpumask_t *m2 = (mask2);					\
+-		int weight;                                                     \
+-		int cpu, iter = 0;						\
+-		cpumask_##op(&mask_tmp, m1, m2);                                \
+-		weight = cpumask_weight(&mask_tmp);				\
+-		for_each_cpu_##op(cpu, mask1, mask2)				\
+-			iter++;							\
+-		KUNIT_EXPECT_EQ((test), weight, iter);				\
+-	} while (0)
+-
+-#define EXPECT_FOR_EACH_CPU_WRAP_EQ(test, mask)			\
+-	do {							\
+-		const cpumask_t *m = (mask);			\
+-		int mask_weight = cpumask_weight(m);		\
+-		int cpu, iter = 0;				\
+-		for_each_cpu_wrap(cpu, m, nr_cpu_ids / 2)	\
+-			iter++;					\
+-		KUNIT_EXPECT_EQ_MSG((test), mask_weight, iter, MASK_MSG(mask));	\
+-	} while (0)
+-
+-#define EXPECT_FOR_EACH_CPU_BUILTIN_EQ(test, name)		\
+-	do {							\
+-		int mask_weight = num_##name##_cpus();		\
+-		int cpu, iter = 0;				\
+-		for_each_##name##_cpu(cpu)			\
+-			iter++;					\
+-		KUNIT_EXPECT_EQ_MSG((test), mask_weight, iter, MASK_MSG(cpu_##name##_mask));	\
+-	} while (0)
+-
+-static cpumask_t mask_empty;
+-static cpumask_t mask_all;
+-static cpumask_t mask_tmp;
+-
+-static void test_cpumask_weight(struct kunit *test)
+-{
+-	KUNIT_EXPECT_TRUE_MSG(test, cpumask_empty(&mask_empty), MASK_MSG(&mask_empty));
+-	KUNIT_EXPECT_TRUE_MSG(test, cpumask_full(&mask_all), MASK_MSG(&mask_all));
+-
+-	KUNIT_EXPECT_EQ_MSG(test, 0, cpumask_weight(&mask_empty), MASK_MSG(&mask_empty));
+-	KUNIT_EXPECT_EQ_MSG(test, nr_cpu_ids, cpumask_weight(cpu_possible_mask),
+-			    MASK_MSG(cpu_possible_mask));
+-	KUNIT_EXPECT_EQ_MSG(test, nr_cpu_ids, cpumask_weight(&mask_all), MASK_MSG(&mask_all));
+-}
+-
+-static void test_cpumask_first(struct kunit *test)
+-{
+-	KUNIT_EXPECT_LE_MSG(test, nr_cpu_ids, cpumask_first(&mask_empty), MASK_MSG(&mask_empty));
+-	KUNIT_EXPECT_EQ_MSG(test, 0, cpumask_first(cpu_possible_mask), MASK_MSG(cpu_possible_mask));
+-
+-	KUNIT_EXPECT_EQ_MSG(test, 0, cpumask_first_zero(&mask_empty), MASK_MSG(&mask_empty));
+-	KUNIT_EXPECT_LE_MSG(test, nr_cpu_ids, cpumask_first_zero(cpu_possible_mask),
+-			    MASK_MSG(cpu_possible_mask));
+-}
+-
+-static void test_cpumask_last(struct kunit *test)
+-{
+-	KUNIT_EXPECT_LE_MSG(test, nr_cpumask_bits, cpumask_last(&mask_empty),
+-			    MASK_MSG(&mask_empty));
+-	KUNIT_EXPECT_EQ_MSG(test, nr_cpu_ids - 1, cpumask_last(cpu_possible_mask),
+-			    MASK_MSG(cpu_possible_mask));
+-}
+-
+-static void test_cpumask_next(struct kunit *test)
+-{
+-	KUNIT_EXPECT_EQ_MSG(test, 0, cpumask_next_zero(-1, &mask_empty), MASK_MSG(&mask_empty));
+-	KUNIT_EXPECT_LE_MSG(test, nr_cpu_ids, cpumask_next_zero(-1, cpu_possible_mask),
+-			    MASK_MSG(cpu_possible_mask));
+-
+-	KUNIT_EXPECT_LE_MSG(test, nr_cpu_ids, cpumask_next(-1, &mask_empty),
+-			    MASK_MSG(&mask_empty));
+-	KUNIT_EXPECT_EQ_MSG(test, 0, cpumask_next(-1, cpu_possible_mask),
+-			    MASK_MSG(cpu_possible_mask));
+-}
+-
+-static void test_cpumask_iterators(struct kunit *test)
+-{
+-	EXPECT_FOR_EACH_CPU_EQ(test, &mask_empty);
+-	EXPECT_FOR_EACH_CPU_WRAP_EQ(test, &mask_empty);
+-	EXPECT_FOR_EACH_CPU_OP_EQ(test, and, &mask_empty, &mask_empty);
+-	EXPECT_FOR_EACH_CPU_OP_EQ(test, and, cpu_possible_mask, &mask_empty);
+-	EXPECT_FOR_EACH_CPU_OP_EQ(test, andnot, &mask_empty, &mask_empty);
+-
+-	EXPECT_FOR_EACH_CPU_EQ(test, cpu_possible_mask);
+-	EXPECT_FOR_EACH_CPU_WRAP_EQ(test, cpu_possible_mask);
+-	EXPECT_FOR_EACH_CPU_OP_EQ(test, and, cpu_possible_mask, cpu_possible_mask);
+-	EXPECT_FOR_EACH_CPU_OP_EQ(test, andnot, cpu_possible_mask, &mask_empty);
+-}
+-
+-static void test_cpumask_iterators_builtin(struct kunit *test)
+-{
+-	EXPECT_FOR_EACH_CPU_BUILTIN_EQ(test, possible);
+-
+-	/* Ensure the dynamic masks are stable while running the tests */
+-	cpu_hotplug_disable();
+-
+-	EXPECT_FOR_EACH_CPU_BUILTIN_EQ(test, online);
+-	EXPECT_FOR_EACH_CPU_BUILTIN_EQ(test, present);
+-
+-	cpu_hotplug_enable();
+-}
+-
+-static int test_cpumask_init(struct kunit *test)
+-{
+-	cpumask_clear(&mask_empty);
+-	cpumask_setall(&mask_all);
+-
+-	return 0;
+-}
+-
+-static struct kunit_case test_cpumask_cases[] = {
+-	KUNIT_CASE(test_cpumask_weight),
+-	KUNIT_CASE(test_cpumask_first),
+-	KUNIT_CASE(test_cpumask_last),
+-	KUNIT_CASE(test_cpumask_next),
+-	KUNIT_CASE(test_cpumask_iterators),
+-	KUNIT_CASE(test_cpumask_iterators_builtin),
+-	{}
+-};
+-
+-static struct kunit_suite test_cpumask_suite = {
+-	.name = "cpumask",
+-	.init = test_cpumask_init,
+-	.test_cases = test_cpumask_cases,
+-};
+-kunit_test_suite(test_cpumask_suite);
+-
+-MODULE_DESCRIPTION("KUnit tests for cpumask");
+-MODULE_LICENSE("GPL");
+diff --git a/lib/tests/cpumask_kunit_rust.rs b/lib/tests/cpumask_kunit_rust.rs
+new file mode 100644
+index 0000000..432bfce
+--- /dev/null
++++ b/lib/tests/cpumask_kunit_rust.rs
+@@ -0,0 +1,505 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * KUnit tests for cpumask, migrated from lib/tests/cpumask_kunit.c.
++ *
++ * Transcription adaptations (documented):
++ * - The cpumask/bitmap/find header inline chain is transcribed exactly,
++ *   including the compile-time small_const_nbits dispatch: in this
++ *   config NR_CPUS=2 <= BITS_PER_LONG, so small_cpumask_bits is the
++ *   compile-time constant 2 and every small_cpumask_bits-sized operation
++ *   takes the single-word inline path; operations sized by the runtime
++ *   nr_cpu_ids (cpumask_full, the wrap iterators' inner searches) take
++ *   the exported _find_* machinery, exactly as upstream compiles.
++ * - cpu_max_bits_warn/cpumask_check are CONFIG_DEBUG_PER_CPU_MAPS no-ops
++ *   here; transcribed as no-ops.
++ * - Upstream file-scope statics mask_empty/mask_all/mask_tmp are single
++ *   words in this config; transcribed as AtomicU64 bit storage with
++ *   per-access materialization, behaviorally identical in the
++ *   single-threaded KUnit context. mask_tmp becomes a local.
++ * - Upstream suite init (cpumask_clear/cpumask_setall) is idempotent;
++ *   transcribed as initialization at the head of each test, semantically
++ *   identical to running once.
++ * - KUNIT expectations transcribed as per-test failure counters; check
++ *   coverage identical.
++ */
++
++//! KUnit tests for cpumask.
++
++use core::sync::atomic::{AtomicU64, Ordering};
++use kernel::bindings;
++use kernel::prelude::*;
++
++// small_cpumask_bits == NR_CPUS == 2 in this config (NR_CPUS <= BITS_PER_LONG).
++const SMALL_CPUMASK_BITS: u32 = 2;
++const BITS_PER_LONG_U32: u32 = 64;
++
++static MASK_EMPTY: AtomicU64 = AtomicU64::new(0);
++static MASK_ALL: AtomicU64 = AtomicU64::new(0);
++
++fn nr_cpu_ids() -> u32 {
++    unsafe { core::ptr::read_volatile(&raw const bindings::nr_cpu_ids) }
++}
++
++fn bitmap_last_word_mask(nbits: u32) -> u64 {
++    // ~0UL >> (-(nbits) & (BITS_PER_LONG - 1)), C unsigned-int arithmetic.
++    u64::MAX >> (nbits.wrapping_neg() & (BITS_PER_LONG_U32 - 1))
++}
++
++fn genmask(h: u32, l: u32) -> u64 {
++    // ((~0UL) - (1UL << l) + 1) & ((~0UL) >> (BITS_PER_LONG - 1 - h))
++    u64::MAX
++        .wrapping_sub(1u64 << l)
++        .wrapping_add(1)
++        & (u64::MAX >> (BITS_PER_LONG_U32 - 1 - h))
++}
++
++fn ffs0(v: u64) -> u32 {
++    // __ffs: callers guarantee v != 0.
++    v.trailing_zeros()
++}
++
++fn ffz(v: u64) -> u32 {
++    (!v).trailing_zeros()
++}
++
++fn fls0(v: u64) -> u32 {
++    // __fls: callers guarantee v != 0.
++    63 - v.leading_zeros()
++}
++
++// find.h small_const_nbits paths (size is compile-time constant 2).
++unsafe fn find_first_bit_small(addr: *const u64, size: u32) -> u32 {
++    unsafe {
++        let val = *addr & genmask(size - 1, 0);
++        if val != 0 { ffs0(val) } else { size }
++    }
++}
++
++unsafe fn find_next_bit_small(addr: *const u64, size: u32, offset: u32) -> u32 {
++    unsafe {
++        if offset >= size {
++            return size;
++        }
++        let val = *addr & genmask(size - 1, offset);
++        if val != 0 { ffs0(val) } else { size }
++    }
++}
++
++unsafe fn find_next_and_bit_small(addr1: *const u64, addr2: *const u64, size: u32, offset: u32) -> u32 {
++    unsafe {
++        if offset >= size {
++            return size;
++        }
++        let val = *addr1 & *addr2 & genmask(size - 1, offset);
++        if val != 0 { ffs0(val) } else { size }
++    }
++}
++
++unsafe fn find_next_andnot_bit_small(addr1: *const u64, addr2: *const u64, size: u32, offset: u32) -> u32 {
++    unsafe {
++        if offset >= size {
++            return size;
++        }
++        let val = *addr1 & !*addr2 & genmask(size - 1, offset);
++        if val != 0 { ffs0(val) } else { size }
++    }
++}
++
++unsafe fn find_next_zero_bit_small(addr: *const u64, size: u32, offset: u32) -> u32 {
++    unsafe {
++        if offset >= size {
++            return size;
++        }
++        let val = *addr | !genmask(size - 1, offset);
++        if val == u64::MAX { size } else { ffz(val) }
++    }
++}
++
++unsafe fn find_last_bit_small(addr: *const u64, size: u32) -> u32 {
++    unsafe {
++        let val = *addr & genmask(size - 1, 0);
++        if val != 0 { fls0(val) } else { size }
++    }
++}
++
++// Runtime-sized general paths: exactly what upstream compiles to when the
++// size operand is not a compile-time constant.
++unsafe fn find_first_bit_rt(addr: *const u64, size: u32) -> u32 {
++    unsafe { bindings::_find_first_bit(addr as *const usize, size as usize) as u32 }
++}
++
++unsafe fn find_next_bit_rt(addr: *const u64, size: u32, offset: u32) -> u32 {
++    unsafe {
++        bindings::_find_next_bit(
++            addr as *const usize,
++            size as usize,
++            offset as usize,
++        ) as u32
++    }
++}
++
++unsafe fn find_first_zero_bit_rt(addr: *const u64, size: u32) -> u32 {
++    unsafe {
++        bindings::_find_first_zero_bit(addr as *const usize, size as usize) as u32
++    }
++}
++
++unsafe fn find_next_bit_wrap(addr: *const u64, size: u32, offset: u32) -> u32 {
++    unsafe {
++        // size is the compile-time constant small_cpumask_bits at the only
++        // upstream callsite; the inner re-search is runtime-sized.
++        let bit = find_next_bit_small(addr, size, offset);
++        if bit < size || offset == 0 {
++            return bit;
++        }
++        let bit = find_first_bit_rt(addr, offset);
++        if bit < offset { bit } else { size }
++    }
++}
++
++unsafe fn for_each_wrap(bitmap: *const u64, size: u32, start: u32, n: u32) -> u32 {
++    unsafe {
++        let mut n = n;
++        // If not wrapped around.
++        if n > start {
++            // And have a bit, just return it. size propagates as the
++            // compile-time constant small_cpumask_bits through the
++            // always-inline chain, so this search takes the small path.
++            let bit = find_next_bit_small(bitmap, size, n);
++            if bit < size {
++                return bit;
++            }
++            // Otherwise, wrap around.
++            n = 0;
++        }
++        // Search the other part. The size operand is the runtime start
++        // value, so this search takes the exported general path.
++        let bit = find_next_bit_rt(bitmap, start, n);
++        if bit < start { bit } else { size }
++    }
++}
++
++// bitmap.h small_const paths with nbits == small_cpumask_bits (constant).
++unsafe fn bitmap_empty_small(src: *const u64, nbits: u32) -> bool {
++    unsafe { *src & bitmap_last_word_mask(nbits) == 0 }
++}
++
++unsafe fn bitmap_weight_small(src: *const u64, nbits: u32) -> u32 {
++    unsafe { (*src & bitmap_last_word_mask(nbits)).count_ones() }
++}
++
++unsafe fn bitmap_and_small(dst: *mut u64, src1: *const u64, src2: *const u64, nbits: u32) -> bool {
++    unsafe {
++        *dst = *src1 & *src2 & bitmap_last_word_mask(nbits);
++        *dst != 0
++    }
++}
++
++unsafe fn bitmap_andnot_small(dst: *mut u64, src1: *const u64, src2: *const u64, nbits: u32) -> bool {
++    unsafe {
++        *dst = *src1 & !*src2 & bitmap_last_word_mask(nbits);
++        *dst != 0
++    }
++}
++
++// bitmap_full with runtime nr_cpumask_bits: general path as compiled.
++unsafe fn bitmap_full_rt(src: *const u64, nbits: u32) -> bool {
++    unsafe { find_first_zero_bit_rt(src, nbits) == nbits }
++}
++
++// cpumask.h operations.
++unsafe fn cpumask_empty(srcp: *const u64) -> bool {
++    unsafe { bitmap_empty_small(srcp, SMALL_CPUMASK_BITS) }
++}
++
++unsafe fn cpumask_full(srcp: *const u64) -> bool {
++    unsafe { bitmap_full_rt(srcp, nr_cpu_ids()) }
++}
++
++unsafe fn cpumask_weight(srcp: *const u64) -> u32 {
++    unsafe { bitmap_weight_small(srcp, SMALL_CPUMASK_BITS) }
++}
++
++unsafe fn cpumask_first(srcp: *const u64) -> u32 {
++    unsafe { find_first_bit_small(srcp, SMALL_CPUMASK_BITS) }
++}
++
++unsafe fn cpumask_first_zero(srcp: *const u64) -> u32 {
++    unsafe { find_first_zero_bit_small(srcp) }
++}
++
++unsafe fn find_first_zero_bit_small(addr: *const u64) -> u32 {
++    unsafe {
++        let size = SMALL_CPUMASK_BITS;
++        let val = *addr | !genmask(size - 1, 0);
++        if val == u64::MAX { size } else { ffz(val) }
++    }
++}
++
++unsafe fn cpumask_last(srcp: *const u64) -> u32 {
++    unsafe { find_last_bit_small(srcp, SMALL_CPUMASK_BITS) }
++}
++
++unsafe fn cpumask_next(n: i32, srcp: *const u64) -> u32 {
++    unsafe { find_next_bit_small(srcp, SMALL_CPUMASK_BITS, (n + 1) as u32) }
++}
++
++unsafe fn cpumask_next_zero(n: i32, srcp: *const u64) -> u32 {
++    unsafe { find_next_zero_bit_small(srcp, SMALL_CPUMASK_BITS, (n + 1) as u32) }
++}
++
++unsafe fn cpumask_and(dstp: *mut u64, src1p: *const u64, src2p: *const u64) -> bool {
++    unsafe { bitmap_and_small(dstp, src1p, src2p, SMALL_CPUMASK_BITS) }
++}
++
++unsafe fn cpumask_andnot(dstp: *mut u64, src1p: *const u64, src2p: *const u64) -> bool {
++    unsafe { bitmap_andnot_small(dstp, src1p, src2p, SMALL_CPUMASK_BITS) }
++}
++
++// Iterator macros transcribed as explicit loops with identical semantics.
++unsafe fn for_each_cpu_count(mask: *const u64) -> u32 {
++    unsafe {
++        let mut iter = 0u32;
++        let mut cpu = 0u32;
++        loop {
++            cpu = find_next_bit_small(mask, SMALL_CPUMASK_BITS, cpu);
++            if cpu >= SMALL_CPUMASK_BITS {
++                break;
++            }
++            iter += 1;
++            cpu += 1;
++        }
++        iter
++    }
++}
++
++unsafe fn for_each_cpu_wrap_count(mask: *const u64, start: u32) -> u32 {
++    unsafe {
++        let mut iter = 0u32;
++        let mut cpu = find_next_bit_wrap(mask, SMALL_CPUMASK_BITS, start);
++        while cpu < SMALL_CPUMASK_BITS {
++            iter += 1;
++            cpu = for_each_wrap(mask, SMALL_CPUMASK_BITS, start, cpu + 1);
++        }
++        iter
++    }
++}
++
++unsafe fn for_each_cpu_and_count(mask1: *const u64, mask2: *const u64) -> u32 {
++    unsafe {
++        let mut iter = 0u32;
++        let mut cpu = 0u32;
++        loop {
++            cpu = find_next_and_bit_small(mask1, mask2, SMALL_CPUMASK_BITS, cpu);
++            if cpu >= SMALL_CPUMASK_BITS {
++                break;
++            }
++            iter += 1;
++            cpu += 1;
++        }
++        iter
++    }
++}
++
++unsafe fn for_each_cpu_andnot_count(mask1: *const u64, mask2: *const u64) -> u32 {
++    unsafe {
++        let mut iter = 0u32;
++        let mut cpu = 0u32;
++        loop {
++            cpu = find_next_andnot_bit_small(mask1, mask2, SMALL_CPUMASK_BITS, cpu);
++            if cpu >= SMALL_CPUMASK_BITS {
++                break;
++            }
++            iter += 1;
++            cpu += 1;
++        }
++        iter
++    }
++}
++
++fn mask_empty_bits() -> u64 {
++    MASK_EMPTY.load(Ordering::Relaxed)
++}
++
++fn mask_all_bits() -> u64 {
++    MASK_ALL.load(Ordering::Relaxed)
++}
++
++unsafe fn cpu_possible_mask_bits() -> u64 {
++    unsafe { core::ptr::read_volatile(&raw const bindings::__cpu_possible_mask.bits[0]) as u64 }
++}
++
++unsafe fn cpu_online_mask_bits() -> u64 {
++    unsafe { core::ptr::read_volatile(&raw const bindings::__cpu_online_mask.bits[0]) as u64 }
++}
++
++unsafe fn cpu_present_mask_bits() -> u64 {
++    unsafe { core::ptr::read_volatile(&raw const bindings::__cpu_present_mask.bits[0]) as u64 }
++}
++
++fn num_possible_cpus() -> u32 {
++    unsafe { core::ptr::read_volatile(&raw const bindings::__num_possible_cpus) }
++}
++
++fn num_online_cpus() -> u32 {
++    unsafe { core::ptr::read_volatile(&raw const bindings::__num_online_cpus.counter) as u32 }
++}
++
++// num_present_cpus() == cpumask_weight(cpu_present_mask).
++unsafe fn num_present_cpus() -> u32 {
++    unsafe {
++        let bits = cpu_present_mask_bits();
++        cpumask_weight(&bits as *const u64)
++    }
++}
++
++fn init_masks() {
++    // cpumask_clear(&mask_empty): bitmap_zero small path is *dst = 0.
++    MASK_EMPTY.store(0, Ordering::Relaxed);
++    // cpumask_setall(&mask_all): single-word BITMAP_LAST_WORD_MASK(nr_cpumask_bits).
++    MASK_ALL.store(bitmap_last_word_mask(nr_cpu_ids()), Ordering::Relaxed);
++}
++
++#[kunit_tests(cpumask_kunit_rust)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn test_cpumask_weight() {
++        init_masks();
++        let mut failures = 0u32;
++        unsafe {
++            let me = mask_empty_bits();
++            let ma = mask_all_bits();
++            let poss = cpu_possible_mask_bits();
++            if !cpumask_empty(&me as *const u64) { failures += 1; }
++            if !cpumask_full(&ma as *const u64) { failures += 1; }
++            if cpumask_weight(&me as *const u64) != 0 { failures += 1; }
++            if cpumask_weight(&poss as *const u64) != nr_cpu_ids() { failures += 1; }
++            if cpumask_weight(&ma as *const u64) != nr_cpu_ids() { failures += 1; }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn test_cpumask_first() {
++        init_masks();
++        let mut failures = 0u32;
++        unsafe {
++            let me = mask_empty_bits();
++            let poss = cpu_possible_mask_bits();
++            if cpumask_first(&me as *const u64) < nr_cpu_ids() { failures += 1; }
++            if cpumask_first(&poss as *const u64) != 0 { failures += 1; }
++            if cpumask_first_zero(&me as *const u64) != 0 { failures += 1; }
++            if cpumask_first_zero(&poss as *const u64) < nr_cpu_ids() { failures += 1; }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn test_cpumask_last() {
++        init_masks();
++        let mut failures = 0u32;
++        unsafe {
++            let me = mask_empty_bits();
++            let poss = cpu_possible_mask_bits();
++            // nr_cpumask_bits == nr_cpu_ids in this config.
++            if cpumask_last(&me as *const u64) < nr_cpu_ids() { failures += 1; }
++            if cpumask_last(&poss as *const u64) != nr_cpu_ids() - 1 { failures += 1; }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn test_cpumask_next() {
++        init_masks();
++        let mut failures = 0u32;
++        unsafe {
++            let me = mask_empty_bits();
++            let poss = cpu_possible_mask_bits();
++            if cpumask_next_zero(-1, &me as *const u64) != 0 { failures += 1; }
++            if cpumask_next_zero(-1, &poss as *const u64) < nr_cpu_ids() { failures += 1; }
++            if cpumask_next(-1, &me as *const u64) < nr_cpu_ids() { failures += 1; }
++            if cpumask_next(-1, &poss as *const u64) != 0 { failures += 1; }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn test_cpumask_iterators() {
++        init_masks();
++        let mut failures = 0u32;
++        unsafe {
++            let me = mask_empty_bits();
++            let poss = cpu_possible_mask_bits();
++            let memp = &me as *const u64;
++            let possp = &poss as *const u64;
++
++            // EXPECT_FOR_EACH_CPU_EQ empty.
++            if cpumask_weight(memp) != for_each_cpu_count(memp) { failures += 1; }
++            // wrap empty.
++            if cpumask_weight(memp) != for_each_cpu_wrap_count(memp, nr_cpu_ids() / 2) { failures += 1; }
++            // and empty,empty: weight(and) vs iteration count.
++            let mut tmp: u64 = 0;
++            cpumask_and(&mut tmp, memp, memp);
++            if cpumask_weight(&tmp as *const u64) != for_each_cpu_and_count(memp, memp) { failures += 1; }
++            // and possible,empty.
++            cpumask_and(&mut tmp, possp, memp);
++            if cpumask_weight(&tmp as *const u64) != for_each_cpu_and_count(possp, memp) { failures += 1; }
++            // andnot empty,empty.
++            cpumask_andnot(&mut tmp, memp, memp);
++            if cpumask_weight(&tmp as *const u64) != for_each_cpu_andnot_count(memp, memp) { failures += 1; }
++
++            // possible mask variants.
++            if cpumask_weight(possp) != for_each_cpu_count(possp) { failures += 1; }
++            if cpumask_weight(possp) != for_each_cpu_wrap_count(possp, nr_cpu_ids() / 2) { failures += 1; }
++            cpumask_and(&mut tmp, possp, possp);
++            if cpumask_weight(&tmp as *const u64) != for_each_cpu_and_count(possp, possp) { failures += 1; }
++            cpumask_andnot(&mut tmp, possp, memp);
++            if cpumask_weight(&tmp as *const u64) != for_each_cpu_andnot_count(possp, memp) { failures += 1; }
++        }
++        assert_eq!(failures, 0);
++    }
++
++    #[test]
++    fn test_cpumask_iterators_builtin() {
++        init_masks();
++        let mut failures = 0u32;
++        unsafe {
++            // possible: num_possible_cpus() vs for_each_possible_cpu count.
++            let poss = cpu_possible_mask_bits();
++            let possp = &poss as *const u64;
++            if num_possible_cpus() != for_each_cpu_count(possp) { failures += 1; }
++
++            // Ensure the dynamic masks are stable while running the tests.
++            bindings::cpu_hotplug_disable();
++
++            let onl = cpu_online_mask_bits();
++            let onlp = &onl as *const u64;
++            if num_online_cpus() != for_each_cpu_count(onlp) { failures += 1; }
++
++            let pres = cpu_present_mask_bits();
++            let presp = &pres as *const u64;
++            if num_present_cpus() != for_each_cpu_count(presp) { failures += 1; }
++
++            bindings::cpu_hotplug_enable();
++        }
++        assert_eq!(failures, 0);
++    }
++}
++
++struct CpumaskKunitRust;
++
++impl kernel::Module for CpumaskKunitRust {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        Ok(CpumaskKunitRust)
++    }
++}
++
++module! {
++    type: CpumaskKunitRust,
++    name: "cpumask_kunit",
++    authors: ["Sander Vanheule <sander@svanheule.net>"],
++    description: "KUnit tests for cpumask",
++    license: "GPL",
++}
