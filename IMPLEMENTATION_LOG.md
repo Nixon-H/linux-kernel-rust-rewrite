@@ -953,3 +953,9 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
 - hashtable_rust 9/9 in QEMU boot validation: init/empty/hashed/add/del plus safe-iteration-with-deletion and possible-bucket iteration semantics of the intrusive hlist layer, golden-ratio hash_32 bucket selection exact.
 - Intrusive hlist machinery transcribed as unsafe fns mirroring list.h (WRITE_ONCE as plain writes — single-threaded context); DEFINE_HASHTABLE static zero-init mirrored with fixed const arrays.
 - Patch 0174 byte-exact forward/reverse; manifest 198 artifacts / 195 deletions / 144 series entries.
+
+## Batch 0175 — lib/tests/bitfield_kunit.c (2026-05-15)
+- bitfields_rust 2/2 in QEMU boot validation: constants matrix across u/le/be widths (x86 le=identity, be=bswap) plus exhaustive variable identity loops over 17 masks.
+- Desk-check defect caught pre-compile: field_multiplier is the lowbit itself (field & -field) not field/lowbit — corrected with Python model cross-verification; upstream u64-compute-then-truncate width chain transcribed exactly.
+- Candidate classifier enhanced with kconfig trap analysis (x86-arch-excluded, promptless-config detection — the two trap classes from batches 0171-0173) and full lib inventory audit committed to data/candidate-classification.json.
+- Patch 0175 byte-exact forward/reverse; manifest 199 artifacts / 196 deletions / 145 series entries.

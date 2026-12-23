@@ -32,3 +32,34 @@ The lib/tests leaf vein is nearly exhausted. Next phases: (1) the
 large remaining tests above, (2) the bulk-migration pipeline the goal
 mandates for non-test inventory, (3) arch infrastructure batches that
 unblock whole classes (atomic bitops, uaccess, concurrency).
+
+
+## Classifier-validated inventory state (post-0175 audit)
+Available-in-validation-config unmigrated files (buildable now):
+- test_rhashtable (890) — target migrated, strong candidate
+- test_bitmap (1606) — target migrated, strong candidate
+- test_xarray (2278) — target migrated, strong candidate
+- kunit_iov_iter (1250) — target migrated, strong candidate
+- scanf/printf_kunit — unmigrated-target coupled (circular)
+- usercopy_kunit — uaccess infrastructure needed
+- test_objpool — kthread/hrtimer infrastructure needed
+
+Config-ceilinged small remainder: mostly infrastructure-coupled
+(notifier-error-inject family, test_static_keys, test_debug_virtual,
+test_ubsan, test_dynamic_debug) or low-validation-value compile-smoke
+tests (list-private-test). ref_tracker target unmigrated — test
+validates nothing Rust.
+
+## Next-phase guidance for continuation
+The micro-batch vein is exhausted. Recommended priority order:
+1. test_bitmap (1606) — deepest validation of the migrated bitmap
+   machinery that cpumask/bitops infrastructure depends on kernel-wide.
+   Mostly mechanical table/macro extraction.
+2. overflow_kunit (1262) — extraction analysis already complete (see
+   above); pure arithmetic, zero infrastructure blockers.
+3. test_rhashtable (890) — concurrency-adjacent validation of migrated
+   rhashtable.
+4. kunit_iov_iter (1250) — validates migrated iov_iter.
+5. Infrastructure batches: x86 atomic bitops (unblocks bitops_kunit +
+   kernel-wide migration), uaccess exception tables (unblocks
+   usercopy), kthread (unblocks objpool/ratelimit-stress).
