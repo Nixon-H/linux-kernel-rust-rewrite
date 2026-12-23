@@ -1357,6 +1357,13 @@
    "kind": "c_source",
    "sha256": "802fc7634b6a1bc811664098ba8996eb5c911e6fb14d80c74cc8224c7daf43d6",
    "source_path": "lib/tests/base64_kunit.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/math/tests/prime_numbers_kunit.c.rs",
+   "integrated_path": "lib/math/tests/prime_numbers_kunit_rust.rs",
+   "kind": "c_source",
+   "sha256": "afbe1bf8b4dd2c65a8520e9a637c2869ea0819adee0ef106ff13152f3d17601c",
+   "source_path": "lib/math/tests/prime_numbers_kunit.c"
   }
  ],
  "control_files": {
@@ -1429,8 +1436,8 @@
    "sha256": "ce3f9d04344d828e4067e3c624de0ce7d9681fb1119db2c1cd03ddc011dbcb33"
   },
   "lib/math/tests/Makefile": {
-   "bytes": 450,
-   "sha256": "f6ccf26711c64a6581a874270f2a2f3cb89fcb8742fa909dfd0393416e579f7c"
+   "bytes": 455,
+   "sha256": "cc4238f562e3e1c6404dfdd3d4142376edc936964a5cb91dd35e4f7805486e48"
   },
   "lib/radix_tree_support.c": {
    "bytes": 459,
@@ -1832,7 +1839,8 @@
   "lib/tests/cmdline_kunit.c",
   "lib/tests/cpumask_kunit.c",
   "lib/tests/uuid_kunit.c",
-  "lib/tests/base64_kunit.c"
+  "lib/tests/base64_kunit.c",
+  "lib/math/tests/prime_numbers_kunit.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2003,7 +2011,8 @@
   "0167-seq-buf-kunit-rust.patch",
   "0168-kfifo-kunit-rust.patch",
   "0169-cmdline-cpumask-kunit-rust.patch",
-  "0170-uuid-base64-kunit-rust.patch"
+  "0170-uuid-base64-kunit-rust.patch",
+  "0171-prime-numbers-kunit-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
