@@ -936,3 +936,20 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
 - Private-header test hooks (slow_is_prime_number/with_primes) exported by the migrated implementation itself, declared extern in the artifact exactly as upstream includes the private header.
 - Validation: compile RC=0 zero warnings; full build RC=0; QEMU zero failures.
 - Patch 0171 byte-exact forward/reverse; manifest 195 artifacts / 192 deletions / 141 series entries.
+
+## Batch 0172 — lib/tests/test_bits.c (2026-05-15)
+- bits_test_rust 4/4 in QEMU boot validation: GENMASK family const-eval vectors (genmask/genmask_ull/genmask_u128/input_check) exact, arithmetic model cross-verified in Python against upstream vectors pre-compile.
+- Desk-check caught a mask-arithmetic mistranslation pre-compile — fixed before first build.
+- Scoping decisions documented: shdi3_kunit arch-inapplicable (CONFIG_SHDI3_KUNIT_TEST depends on ARM||XTENSA||MICROBLAZE||((RISCV||SPARC)&&!64BIT) — can never boot-validate on x86_64); is_signed_type_kunit tautological-in-Rust (tests C type-system signedness incl. -funsigned-char coupling); bitops_kunit deferred pending x86 atomic bitops inline-asm infrastructure batch.
+- Patch 0172 byte-exact forward/reverse; zero-context hunk lesson from 0171 applied where relevant; manifest 196 artifacts / 193 deletions / 142 series entries.
+
+## Batch 0173 — lib/tests/min_heap_kunit.c (2026-05-15)
+- min_heap_rust 4/4 in QEMU boot validation: heapify/push/pop_push/del ordering verification in both min and max modes, known + random data, exercising the migrated byte-level heap machinery through exported __min_heap_* symbols.
+- Integration adaptation (documented): `select MIN_HEAP` added to MIN_HEAP_KUNIT_TEST — upstream has no select because the C test uses only static-inline macros; Rust separate compilation requires the symbols. Corrects a latent dead-code gap: the migrated min_heap library was previously never linked in the validation config.
+- Config trap documented: promptless bool Kconfig symbols cannot be user-enabled in .config — olddefconfig drops them; select is the mechanism.
+- Patch 0173 byte-exact forward/reverse; manifest 197 artifacts / 194 deletions / 143 series entries.
+
+## Batch 0174 — lib/tests/hashtable_test.c (2026-05-15)
+- hashtable_rust 9/9 in QEMU boot validation: init/empty/hashed/add/del plus safe-iteration-with-deletion and possible-bucket iteration semantics of the intrusive hlist layer, golden-ratio hash_32 bucket selection exact.
+- Intrusive hlist machinery transcribed as unsafe fns mirroring list.h (WRITE_ONCE as plain writes — single-threaded context); DEFINE_HASHTABLE static zero-init mirrored with fixed const arrays.
+- Patch 0174 byte-exact forward/reverse; manifest 198 artifacts / 195 deletions / 144 series entries.
