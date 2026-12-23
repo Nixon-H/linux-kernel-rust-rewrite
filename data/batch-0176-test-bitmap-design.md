@@ -115,3 +115,44 @@ RMW on the containing word).
   /tmp/b0176/PART2.rs (helpers + scatter/gather/region machinery).
   Not yet compile-verified; PART2 has known alloc-crate issue in
   format_list to fix per above.
+
+## Remaining-section implementation notes (final, complete)
+- parselist table (~60 vectors incl "all"/"N" syntax): mechanical
+  extraction into Rust table of (errno, &CStr, expected ptr idx,
+  nbits, flags); exp1 entries are single u64 per element on x86_64
+  (step=1). errno: EINVAL=22, ERANGE=34, EOVERFLOW=75.
+- parse table (~20 vectors): hex-parse machinery, NO_LEN uses
+  UINT_MAX length. parse_test/parse_test2 tables small.
+- print_buf: bitmap_print_bitmask/list_to_buf OUTPUT INCLUDES
+  trailing newline; return n == strlen(expected)+1 (incl newline).
+  Test expected strings are exact spec incl >4KB large_list — extract
+  mechanically as byte arrays. Non-zero-offset partial case validated.
+- printlist section: kmalloc PAGE_SIZE bitmap filled -1, format is
+  "0-32767" — adapt per print decision (bitmap_print_list_to_buf
+  off=0 count=PAGE_SIZE).
+- arr32/arr64: round-trip loops over nbits 1..960 with tail-clear
+  validation — transcribe exactly; arr64 has extra tail-mask check.
+- mem_optimisations: exhaustive start×nbits cross-validation of
+  bitmap_set/clear inline vs __bitmap_set/clear exports over 1024
+  bits (~16K combos) — strong validation, transcribe fully.
+- clump8: for_each_set_clump8 iteration — transcribe clump machinery
+  from find.h (8-bit windows with alignment); clump_exp table given.
+- for_each_set/clear_bit(range)(_from) iterators: transcribe loops
+  with find_next_bit/find_next_zero_bit/find_bitrange semantics.
+- const_eval section: BUILD_BUG_ON compile-time-constant enforcement
+  is C-compiler machinery — untranslatable class (same as bits.h);
+  transcribe the runtime arithmetic equivalently, document.
+- cut table: 14 rows mechanical; in/out partial-overlap arrangement
+  load-bearing (in = &b[1], out = &b[0]).
+- read/write: bitmap_write/bitmap_read are bitmap.h inline machinery
+  (merge across word boundaries) — transcribe exact semantics from
+  bitmap.h lines ~640-750. NULL-bitmap zero-length calls must not
+  crash — transcribe the early-return guards exactly.
+- read_perf: timing-only, informational — may transcribe as functional
+  correctness loop without timing assertion (documented).
+- weight_from: region weight inline — semantics at bitmap.h:502-509.
+- Harness: single init fn running all sections in upstream order with
+  total/failed counting printed pr_info style; KUnit harness optional
+  — module-init execution at boot is the validation path (this is a
+  kselftest module — precedent: test_div64 "real test module
+  identity").
