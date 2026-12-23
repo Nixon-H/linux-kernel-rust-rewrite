@@ -1203,6 +1203,13 @@
    "kind": "c_source",
    "sha256": "91663a788ed4d979410432c0cf276635cea186572e6cb9767f56a2a43c239238",
    "source_path": "lib/strnlen_user.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/devres.c.rs",
+   "integrated_path": "lib/devres_rust.rs",
+   "kind": "c_source",
+   "sha256": "9cb3b95e2c941025affdebda608f08f8b43eb13618cecd8059f36956358bc7a6",
+   "source_path": "lib/devres.c"
   }
  ],
  "control_files": {
@@ -1654,7 +1661,8 @@
   "lib/math/prime_numbers.c",
   "lib/hweight.c",
   "lib/strncpy_from_user.c",
-  "lib/strnlen_user.c"
+  "lib/strnlen_user.c",
+  "lib/devres.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -1808,7 +1816,8 @@
   "0149-iov-iter-rust.patch",
   "0150-prime-numbers-rust.patch",
   "0151-hweight-rust.patch",
-  "0153-userstr-rust.patch"
+  "0153-userstr-rust.patch",
+  "0154-devres-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
