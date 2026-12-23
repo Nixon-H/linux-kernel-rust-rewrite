@@ -1217,6 +1217,27 @@
    "kind": "c_source",
    "sha256": "da227c294c53cc2ff0bd3fcc08cd3f27fa9b2dc9442be6065c3434da6926cec8",
    "source_path": "lib/list_debug.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/test_memcat_p.c.rs",
+   "integrated_path": "lib/test_memcat_p_rust.rs",
+   "kind": "c_source",
+   "sha256": "7dce015f592e4d9516a5b92a787b6a337ad2943d5183eb46488d0a00f25de2de",
+   "source_path": "lib/test_memcat_p.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/test_ida.c.rs",
+   "integrated_path": "lib/test_ida_rust.rs",
+   "kind": "c_source",
+   "sha256": "0fab97a36f6cf641c19d048316a30b44cf743258d57bc6718e6fb7f2b61a1bb1",
+   "source_path": "lib/test_ida.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/test_hexdump.c.rs",
+   "integrated_path": "lib/test_hexdump_rust.rs",
+   "kind": "c_source",
+   "sha256": "8a9da73f1cb71d85f3ca1c6dce451b8026c9d75535a106f52c2582a7c2c6223b",
+   "source_path": "lib/test_hexdump.c"
   }
  ],
  "control_files": {
@@ -1241,8 +1262,8 @@
    "sha256": "d7aff0db85a3dd9e83a9e067779cc5cd686d6bf221a18305dd6e9f202b00db9d"
   },
   "lib/Makefile": {
-   "bytes": 12818,
-   "sha256": "d403e9fdbe97eab64a817aad46fa3bba7003976a4071a605391ae459e87383f1"
+   "bytes": 12833,
+   "sha256": "44bbed4f91eb5d0165815bdcea8cbdc18332b663f85bfd470f69cec14f0bc1ba"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -1668,7 +1689,10 @@
   "lib/strncpy_from_user.c",
   "lib/strnlen_user.c",
   "lib/devres.c",
-  "lib/list_debug.c"
+  "lib/list_debug.c",
+  "lib/test_memcat_p.c",
+  "lib/test_ida.c",
+  "lib/test_hexdump.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -1826,7 +1850,8 @@
   "0154-devres-rust.patch",
   "0155-objtool-uaccess-safe.patch",
   "0156-usercopy-remigration.patch",
-  "0157-list-debug-rust.patch"
+  "0157-list-debug-rust.patch",
+  "0158-test-harness-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

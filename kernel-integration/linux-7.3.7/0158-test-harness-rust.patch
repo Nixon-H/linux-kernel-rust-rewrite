@@ -1,0 +1,1772 @@
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -65,7 +65,7 @@
+ 	 generic_radix_tree_rust.o bitmap-str_rust.o
+ obj-y += string_helpers_rust.o
+ obj-y += hexdump_rust.o
+-obj-$(CONFIG_TEST_HEXDUMP) += test_hexdump.o
++obj-$(CONFIG_TEST_HEXDUMP) += test_hexdump_rust.o
+ obj-y += kstrtox_rust.o
+ obj-$(CONFIG_FIND_BIT_BENCHMARK) += find_bit_benchmark.o
+ obj-$(CONFIG_REGION_ALLOC_BENCHMARK) += region_alloc_benchmark.o
+@@ -77,7 +77,7 @@
+ obj-$(CONFIG_TEST_BITOPS) += test_bitops.o
+ CFLAGS_test_bitops.o += -Werror
+ obj-$(CONFIG_TEST_SYSCTL) += test_sysctl.o
+-obj-$(CONFIG_TEST_IDA) += test_ida.o
++obj-$(CONFIG_TEST_IDA) += test_ida_rust.o
+ obj-$(CONFIG_TEST_UBSAN) += test_ubsan.o
+ CFLAGS_test_ubsan.o += $(call cc-disable-warning, unused-but-set-variable)
+ UBSAN_SANITIZE_test_ubsan.o := y
+@@ -101,7 +101,7 @@
+ obj-$(CONFIG_TEST_PARMAN) += test_parman.o
+ obj-$(CONFIG_TEST_KMOD) += test_kmod.o
+ obj-$(CONFIG_TEST_DEBUG_VIRTUAL) += test_debug_virtual.o
+-obj-$(CONFIG_TEST_MEMCAT_P) += test_memcat_p.o
++obj-$(CONFIG_TEST_MEMCAT_P) += test_memcat_p_rust.o
+ obj-$(CONFIG_TEST_OBJAGG) += test_objagg.o
+ obj-$(CONFIG_TEST_MEMINIT) += test_meminit.o
+ obj-$(CONFIG_TEST_LOCKUP) += test_lockup.o
+--- a/lib/test_memcat_p.c
++++ /dev/null
+@@ -1,116 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Test cases for memcat_p() in lib/memcat_p.c
+- */
+-#define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
+-
+-#include <linux/string.h>
+-#include <linux/slab.h>
+-#include <linux/module.h>
+-
+-struct test_struct {
+-	int		num;
+-	unsigned int	magic;
+-};
+-
+-#define MAGIC		0xf00ff00f
+-/* Size of each of the NULL-terminated input arrays */
+-#define INPUT_MAX	128
+-/* Expected number of non-NULL elements in the output array */
+-#define EXPECT		(INPUT_MAX * 2 - 2)
+-
+-static int __init test_memcat_p_init(void)
+-{
+-	struct test_struct **in0, **in1, **out, **p;
+-	int err = -ENOMEM, i, r, total = 0;
+-
+-	in0 = kzalloc_objs(*in0, INPUT_MAX);
+-	if (!in0)
+-		return err;
+-
+-	in1 = kzalloc_objs(*in1, INPUT_MAX);
+-	if (!in1)
+-		goto err_free_in0;
+-
+-	for (i = 0, r = 1; i < INPUT_MAX - 1; i++) {
+-		in0[i] = kmalloc_obj(**in0);
+-		if (!in0[i])
+-			goto err_free_elements;
+-
+-		in1[i] = kmalloc_obj(**in1);
+-		if (!in1[i]) {
+-			kfree(in0[i]);
+-			goto err_free_elements;
+-		}
+-
+-		/* lifted from test_sort.c */
+-		r = (r * 725861) % 6599;
+-		in0[i]->num = r;
+-		in1[i]->num = -r;
+-		in0[i]->magic = MAGIC;
+-		in1[i]->magic = MAGIC;
+-	}
+-
+-	in0[i] = in1[i] = NULL;
+-
+-	out = memcat_p(in0, in1);
+-	if (!out)
+-		goto err_free_all_elements;
+-
+-	err = -EINVAL;
+-	for (i = 0, p = out; *p && (i < INPUT_MAX * 2 - 1); p++, i++) {
+-		total += (*p)->num;
+-
+-		if ((*p)->magic != MAGIC) {
+-			pr_err("test failed: wrong magic at %d: %u\n", i,
+-			       (*p)->magic);
+-			goto err_free_out;
+-		}
+-	}
+-
+-	if (total) {
+-		pr_err("test failed: expected zero total, got %d\n", total);
+-		goto err_free_out;
+-	}
+-
+-	if (i != EXPECT) {
+-		pr_err("test failed: expected output size %d, got %d\n",
+-		       EXPECT, i);
+-		goto err_free_out;
+-	}
+-
+-	for (i = 0; i < INPUT_MAX - 1; i++)
+-		if (out[i] != in0[i] || out[i + INPUT_MAX - 1] != in1[i]) {
+-			pr_err("test failed: wrong element order at %d\n", i);
+-			goto err_free_out;
+-		}
+-
+-	err = 0;
+-	pr_info("test passed\n");
+-
+-err_free_out:
+-	kfree(out);
+-err_free_all_elements:
+-	i = INPUT_MAX;
+-err_free_elements:
+-	for (i--; i >= 0; i--) {
+-		kfree(in1[i]);
+-		kfree(in0[i]);
+-	}
+-
+-	kfree(in1);
+-err_free_in0:
+-	kfree(in0);
+-
+-	return err;
+-}
+-
+-static void __exit test_memcat_p_exit(void)
+-{
+-}
+-
+-module_init(test_memcat_p_init);
+-module_exit(test_memcat_p_exit);
+-
+-MODULE_DESCRIPTION("Test cases for memcat_p() in lib/memcat_p.c");
+-MODULE_LICENSE("GPL");
+--- a/lib/test_ida.c
++++ /dev/null
+@@ -1,288 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0+
+-/*
+- * test_ida.c: Test the IDA API
+- * Copyright (c) 2016-2018 Microsoft Corporation
+- * Copyright (c) 2018 Oracle Corporation
+- * Author: Matthew Wilcox <willy@infradead.org>
+- */
+-
+-#include <linux/idr.h>
+-#include <linux/module.h>
+-
+-static unsigned int tests_run;
+-static unsigned int tests_passed;
+-
+-#ifdef __KERNEL__
+-static void ida_dump(struct ida *ida) { }
+-#endif
+-#define IDA_BUG_ON(ida, x) do {						\
+-	tests_run++;							\
+-	if (x) {							\
+-		ida_dump(ida);						\
+-		dump_stack();						\
+-	} else {							\
+-		tests_passed++;						\
+-	}								\
+-} while (0)
+-
+-/*
+- * Straightforward checks that allocating and freeing IDs work.
+- */
+-static void ida_check_alloc(struct ida *ida)
+-{
+-	int i, id;
+-
+-	for (i = 0; i < 10000; i++)
+-		IDA_BUG_ON(ida, ida_alloc(ida, GFP_KERNEL) != i);
+-
+-	ida_free(ida, 20);
+-	ida_free(ida, 21);
+-	for (i = 0; i < 3; i++) {
+-		id = ida_alloc(ida, GFP_KERNEL);
+-		IDA_BUG_ON(ida, id < 0);
+-		if (i == 2)
+-			IDA_BUG_ON(ida, id != 10000);
+-	}
+-
+-	for (i = 0; i < 5000; i++)
+-		ida_free(ida, i);
+-
+-	IDA_BUG_ON(ida, ida_alloc_min(ida, 5000, GFP_KERNEL) != 10001);
+-	ida_destroy(ida);
+-
+-	IDA_BUG_ON(ida, !ida_is_empty(ida));
+-}
+-
+-/* Destroy an IDA with a single entry at @base */
+-static void ida_check_destroy_1(struct ida *ida, unsigned int base)
+-{
+-	IDA_BUG_ON(ida, ida_alloc_min(ida, base, GFP_KERNEL) != base);
+-	IDA_BUG_ON(ida, ida_is_empty(ida));
+-	ida_destroy(ida);
+-	IDA_BUG_ON(ida, !ida_is_empty(ida));
+-}
+-
+-/* Check that ida_destroy and ida_is_empty work */
+-static void ida_check_destroy(struct ida *ida)
+-{
+-	/* Destroy an already-empty IDA */
+-	IDA_BUG_ON(ida, !ida_is_empty(ida));
+-	ida_destroy(ida);
+-	IDA_BUG_ON(ida, !ida_is_empty(ida));
+-
+-	ida_check_destroy_1(ida, 0);
+-	ida_check_destroy_1(ida, 1);
+-	ida_check_destroy_1(ida, 1023);
+-	ida_check_destroy_1(ida, 1024);
+-	ida_check_destroy_1(ida, 12345678);
+-}
+-
+-/*
+- * Check what happens when we fill a leaf and then delete it.  This may
+- * discover mishandling of IDR_FREE.
+- */
+-static void ida_check_leaf(struct ida *ida, unsigned int base)
+-{
+-	unsigned long i;
+-
+-	for (i = 0; i < IDA_BITMAP_BITS; i++) {
+-		IDA_BUG_ON(ida, ida_alloc_min(ida, base, GFP_KERNEL) !=
+-				base + i);
+-	}
+-
+-	ida_destroy(ida);
+-	IDA_BUG_ON(ida, !ida_is_empty(ida));
+-
+-	IDA_BUG_ON(ida, ida_alloc(ida, GFP_KERNEL) != 0);
+-	IDA_BUG_ON(ida, ida_is_empty(ida));
+-	ida_free(ida, 0);
+-	IDA_BUG_ON(ida, !ida_is_empty(ida));
+-}
+-
+-/*
+- * Check allocations up to and slightly above the maximum allowed (2^31-1) ID.
+- * Allocating up to 2^31-1 should succeed, and then allocating the next one
+- * should fail.
+- */
+-static void ida_check_max(struct ida *ida)
+-{
+-	unsigned long i, j;
+-
+-	for (j = 1; j < 65537; j *= 2) {
+-		unsigned long base = (1UL << 31) - j;
+-		for (i = 0; i < j; i++) {
+-			IDA_BUG_ON(ida, ida_alloc_min(ida, base, GFP_KERNEL) !=
+-					base + i);
+-		}
+-		IDA_BUG_ON(ida, ida_alloc_min(ida, base, GFP_KERNEL) !=
+-				-ENOSPC);
+-		ida_destroy(ida);
+-		IDA_BUG_ON(ida, !ida_is_empty(ida));
+-	}
+-}
+-
+-/*
+- * Check handling of conversions between exceptional entries and full bitmaps.
+- */
+-static void ida_check_conv(struct ida *ida)
+-{
+-	unsigned long i;
+-
+-	for (i = 0; i < IDA_BITMAP_BITS * 2; i += IDA_BITMAP_BITS) {
+-		IDA_BUG_ON(ida, ida_alloc_min(ida, i + 1, GFP_KERNEL) != i + 1);
+-		IDA_BUG_ON(ida, ida_alloc_min(ida, i + BITS_PER_LONG,
+-					GFP_KERNEL) != i + BITS_PER_LONG);
+-		ida_free(ida, i + 1);
+-		ida_free(ida, i + BITS_PER_LONG);
+-		IDA_BUG_ON(ida, !ida_is_empty(ida));
+-	}
+-
+-	for (i = 0; i < IDA_BITMAP_BITS * 2; i++)
+-		IDA_BUG_ON(ida, ida_alloc(ida, GFP_KERNEL) != i);
+-	for (i = IDA_BITMAP_BITS * 2; i > 0; i--)
+-		ida_free(ida, i - 1);
+-	IDA_BUG_ON(ida, !ida_is_empty(ida));
+-
+-	for (i = 0; i < IDA_BITMAP_BITS + BITS_PER_LONG - 4; i++)
+-		IDA_BUG_ON(ida, ida_alloc(ida, GFP_KERNEL) != i);
+-	for (i = IDA_BITMAP_BITS + BITS_PER_LONG - 4; i > 0; i--)
+-		ida_free(ida, i - 1);
+-	IDA_BUG_ON(ida, !ida_is_empty(ida));
+-}
+-
+-/*
+- * Check various situations where we attempt to free an ID we don't own.
+- */
+-static void ida_check_bad_free(struct ida *ida)
+-{
+-	unsigned long i;
+-
+-	printk("vvv Ignore \"not allocated\" warnings\n");
+-	/* IDA is empty; all of these will fail */
+-	ida_free(ida, 0);
+-	for (i = 0; i < 31; i++)
+-		ida_free(ida, 1 << i);
+-
+-	/* IDA contains a single value entry */
+-	IDA_BUG_ON(ida, ida_alloc_min(ida, 3, GFP_KERNEL) != 3);
+-	ida_free(ida, 0);
+-	for (i = 0; i < 31; i++)
+-		ida_free(ida, 1 << i);
+-
+-	/* IDA contains a single bitmap */
+-	IDA_BUG_ON(ida, ida_alloc_min(ida, 1023, GFP_KERNEL) != 1023);
+-	ida_free(ida, 0);
+-	for (i = 0; i < 31; i++)
+-		ida_free(ida, 1 << i);
+-
+-	/* IDA contains a tree */
+-	IDA_BUG_ON(ida, ida_alloc_min(ida, (1 << 20) - 1, GFP_KERNEL) != (1 << 20) - 1);
+-	ida_free(ida, 0);
+-	for (i = 0; i < 31; i++)
+-		ida_free(ida, 1 << i);
+-	printk("^^^ \"not allocated\" warnings over\n");
+-
+-	ida_free(ida, 3);
+-	ida_free(ida, 1023);
+-	ida_free(ida, (1 << 20) - 1);
+-
+-	IDA_BUG_ON(ida, !ida_is_empty(ida));
+-}
+-
+-/*
+- * Check ida_find_first_range() and varriants.
+- */
+-static void ida_check_find_first(struct ida *ida)
+-{
+-	/* IDA is empty; all of the below should be not exist */
+-	IDA_BUG_ON(ida, ida_exists(ida, 0));
+-	IDA_BUG_ON(ida, ida_exists(ida, 3));
+-	IDA_BUG_ON(ida, ida_exists(ida, 63));
+-	IDA_BUG_ON(ida, ida_exists(ida, 1023));
+-	IDA_BUG_ON(ida, ida_exists(ida, (1 << 20) - 1));
+-
+-	/* IDA contains a single value entry */
+-	IDA_BUG_ON(ida, ida_alloc_min(ida, 3, GFP_KERNEL) != 3);
+-	IDA_BUG_ON(ida, ida_exists(ida, 0));
+-	IDA_BUG_ON(ida, !ida_exists(ida, 3));
+-	IDA_BUG_ON(ida, ida_exists(ida, 63));
+-	IDA_BUG_ON(ida, ida_exists(ida, 1023));
+-	IDA_BUG_ON(ida, ida_exists(ida, (1 << 20) - 1));
+-
+-	IDA_BUG_ON(ida, ida_alloc_min(ida, 63, GFP_KERNEL) != 63);
+-	IDA_BUG_ON(ida, ida_exists(ida, 0));
+-	IDA_BUG_ON(ida, !ida_exists(ida, 3));
+-	IDA_BUG_ON(ida, !ida_exists(ida, 63));
+-	IDA_BUG_ON(ida, ida_exists(ida, 1023));
+-	IDA_BUG_ON(ida, ida_exists(ida, (1 << 20) - 1));
+-
+-	/* IDA contains a single bitmap */
+-	IDA_BUG_ON(ida, ida_alloc_min(ida, 1023, GFP_KERNEL) != 1023);
+-	IDA_BUG_ON(ida, ida_exists(ida, 0));
+-	IDA_BUG_ON(ida, !ida_exists(ida, 3));
+-	IDA_BUG_ON(ida, !ida_exists(ida, 63));
+-	IDA_BUG_ON(ida, !ida_exists(ida, 1023));
+-	IDA_BUG_ON(ida, ida_exists(ida, (1 << 20) - 1));
+-
+-	/* IDA contains a tree */
+-	IDA_BUG_ON(ida, ida_alloc_min(ida, (1 << 20) - 1, GFP_KERNEL) != (1 << 20) - 1);
+-	IDA_BUG_ON(ida, ida_exists(ida, 0));
+-	IDA_BUG_ON(ida, !ida_exists(ida, 3));
+-	IDA_BUG_ON(ida, !ida_exists(ida, 63));
+-	IDA_BUG_ON(ida, !ida_exists(ida, 1023));
+-	IDA_BUG_ON(ida, !ida_exists(ida, (1 << 20) - 1));
+-
+-	/* Now try to find first */
+-	IDA_BUG_ON(ida, ida_find_first(ida) != 3);
+-	IDA_BUG_ON(ida, ida_find_first_range(ida, -1, 2) != -EINVAL);
+-	IDA_BUG_ON(ida, ida_find_first_range(ida, 0, 2) != -ENOENT); // no used ID
+-	IDA_BUG_ON(ida, ida_find_first_range(ida, 0, 3) != 3);
+-	IDA_BUG_ON(ida, ida_find_first_range(ida, 1, 3) != 3);
+-	IDA_BUG_ON(ida, ida_find_first_range(ida, 3, 3) != 3);
+-	IDA_BUG_ON(ida, ida_find_first_range(ida, 2, 4) != 3);
+-	IDA_BUG_ON(ida, ida_find_first_range(ida, 4, 3) != -ENOENT); // min > max, fail
+-	IDA_BUG_ON(ida, ida_find_first_range(ida, 4, 60) != -ENOENT); // no used ID
+-	IDA_BUG_ON(ida, ida_find_first_range(ida, 4, 64) != 63);
+-	IDA_BUG_ON(ida, ida_find_first_range(ida, 63, 63) != 63);
+-	IDA_BUG_ON(ida, ida_find_first_range(ida, 64, 1026) != 1023);
+-	IDA_BUG_ON(ida, ida_find_first_range(ida, 1023, 1023) != 1023);
+-	IDA_BUG_ON(ida, ida_find_first_range(ida, 1023, (1 << 20) - 1) != 1023);
+-	IDA_BUG_ON(ida, ida_find_first_range(ida, 1024, (1 << 20) - 1) != (1 << 20) - 1);
+-	IDA_BUG_ON(ida, ida_find_first_range(ida, (1 << 20), INT_MAX) != -ENOENT);
+-
+-	ida_free(ida, 3);
+-	ida_free(ida, 63);
+-	ida_free(ida, 1023);
+-	ida_free(ida, (1 << 20) - 1);
+-
+-	IDA_BUG_ON(ida, !ida_is_empty(ida));
+-}
+-
+-static DEFINE_IDA(ida);
+-
+-static int ida_checks(void)
+-{
+-	IDA_BUG_ON(&ida, !ida_is_empty(&ida));
+-	ida_check_alloc(&ida);
+-	ida_check_destroy(&ida);
+-	ida_check_leaf(&ida, 0);
+-	ida_check_leaf(&ida, 1024);
+-	ida_check_leaf(&ida, 1024 * 64);
+-	ida_check_max(&ida);
+-	ida_check_conv(&ida);
+-	ida_check_bad_free(&ida);
+-	ida_check_find_first(&ida);
+-
+-	printk("IDA: %u of %u tests passed\n", tests_passed, tests_run);
+-	return (tests_run != tests_passed) ? 0 : -EINVAL;
+-}
+-
+-static void ida_exit(void)
+-{
+-}
+-
+-module_init(ida_checks);
+-module_exit(ida_exit);
+-MODULE_AUTHOR("Matthew Wilcox <willy@infradead.org>");
+-MODULE_DESCRIPTION("Test the IDA API");
+-MODULE_LICENSE("GPL");
+--- a/lib/test_hexdump.c
++++ /dev/null
+@@ -1,257 +0,0 @@
+-/*
+- * Test cases for lib/hexdump.c module.
+- */
+-#define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
+-
+-#include <linux/init.h>
+-#include <linux/kernel.h>
+-#include <linux/module.h>
+-#include <linux/random.h>
+-#include <linux/string.h>
+-
+-static const unsigned char data_b[] = {
+-	'\xbe', '\x32', '\xdb', '\x7b', '\x0a', '\x18', '\x93', '\xb2',	/* 00 - 07 */
+-	'\x70', '\xba', '\xc4', '\x24', '\x7d', '\x83', '\x34', '\x9b',	/* 08 - 0f */
+-	'\xa6', '\x9c', '\x31', '\xad', '\x9c', '\x0f', '\xac', '\xe9',	/* 10 - 17 */
+-	'\x4c', '\xd1', '\x19', '\x99', '\x43', '\xb1', '\xaf', '\x0c',	/* 18 - 1f */
+-};
+-
+-static const unsigned char data_a[] = ".2.{....p..$}.4...1.....L...C...";
+-
+-static const char * const test_data_1[] __initconst = {
+-	"be", "32", "db", "7b", "0a", "18", "93", "b2",
+-	"70", "ba", "c4", "24", "7d", "83", "34", "9b",
+-	"a6", "9c", "31", "ad", "9c", "0f", "ac", "e9",
+-	"4c", "d1", "19", "99", "43", "b1", "af", "0c",
+-};
+-
+-static const char * const test_data_2_le[] __initconst = {
+-	"32be", "7bdb", "180a", "b293",
+-	"ba70", "24c4", "837d", "9b34",
+-	"9ca6", "ad31", "0f9c", "e9ac",
+-	"d14c", "9919", "b143", "0caf",
+-};
+-
+-static const char * const test_data_2_be[] __initconst = {
+-	"be32", "db7b", "0a18", "93b2",
+-	"70ba", "c424", "7d83", "349b",
+-	"a69c", "31ad", "9c0f", "ace9",
+-	"4cd1", "1999", "43b1", "af0c",
+-};
+-
+-static const char * const test_data_4_le[] __initconst = {
+-	"7bdb32be", "b293180a", "24c4ba70", "9b34837d",
+-	"ad319ca6", "e9ac0f9c", "9919d14c", "0cafb143",
+-};
+-
+-static const char * const test_data_4_be[] __initconst = {
+-	"be32db7b", "0a1893b2", "70bac424", "7d83349b",
+-	"a69c31ad", "9c0face9", "4cd11999", "43b1af0c",
+-};
+-
+-static const char * const test_data_8_le[] __initconst = {
+-	"b293180a7bdb32be", "9b34837d24c4ba70",
+-	"e9ac0f9cad319ca6", "0cafb1439919d14c",
+-};
+-
+-static const char * const test_data_8_be[] __initconst = {
+-	"be32db7b0a1893b2", "70bac4247d83349b",
+-	"a69c31ad9c0face9", "4cd1199943b1af0c",
+-};
+-
+-#define FILL_CHAR	'#'
+-
+-static unsigned total_tests __initdata;
+-static unsigned failed_tests __initdata;
+-
+-static void __init test_hexdump_prepare_test(size_t len, int rowsize,
+-					     int groupsize, char *test,
+-					     size_t testlen, bool ascii)
+-{
+-	char *p;
+-	const char * const *result;
+-	size_t l = len;
+-	int gs = groupsize, rs = rowsize;
+-	unsigned int i;
+-	const bool is_be = IS_ENABLED(CONFIG_CPU_BIG_ENDIAN);
+-
+-	if (rs != 16 && rs != 32)
+-		rs = 16;
+-
+-	if (l > rs)
+-		l = rs;
+-
+-	if (!is_power_of_2(gs) || gs > 8 || (len % gs != 0))
+-		gs = 1;
+-
+-	if (gs == 8)
+-		result = is_be ? test_data_8_be : test_data_8_le;
+-	else if (gs == 4)
+-		result = is_be ? test_data_4_be : test_data_4_le;
+-	else if (gs == 2)
+-		result = is_be ? test_data_2_be : test_data_2_le;
+-	else
+-		result = test_data_1;
+-
+-	/* hex dump */
+-	p = test;
+-	for (i = 0; i < l / gs; i++) {
+-		const char *q = *result++;
+-		size_t amount = strlen(q);
+-
+-		memcpy(p, q, amount);
+-		p += amount;
+-
+-		*p++ = ' ';
+-	}
+-	if (i)
+-		p--;
+-
+-	/* ASCII part */
+-	if (ascii) {
+-		do {
+-			*p++ = ' ';
+-		} while (p < test + rs * 2 + rs / gs + 1);
+-
+-		memcpy(p, data_a, l);
+-		p += l;
+-	}
+-
+-	*p = '\0';
+-}
+-
+-#define TEST_HEXDUMP_BUF_SIZE		(32 * 3 + 2 + 32 + 1)
+-
+-static void __init test_hexdump(size_t len, int rowsize, int groupsize,
+-				bool ascii)
+-{
+-	char test[TEST_HEXDUMP_BUF_SIZE];
+-	char real[TEST_HEXDUMP_BUF_SIZE];
+-
+-	total_tests++;
+-
+-	memset(real, FILL_CHAR, sizeof(real));
+-	hex_dump_to_buffer(data_b, len, rowsize, groupsize, real, sizeof(real),
+-			   ascii);
+-
+-	memset(test, FILL_CHAR, sizeof(test));
+-	test_hexdump_prepare_test(len, rowsize, groupsize, test, sizeof(test),
+-				  ascii);
+-
+-	if (memcmp(test, real, TEST_HEXDUMP_BUF_SIZE)) {
+-		pr_err("Len: %zu row: %d group: %d\n", len, rowsize, groupsize);
+-		pr_err("Result: '%s'\n", real);
+-		pr_err("Expect: '%s'\n", test);
+-		failed_tests++;
+-	}
+-}
+-
+-static void __init test_hexdump_set(int rowsize, bool ascii)
+-{
+-	size_t d = min_t(size_t, sizeof(data_b), rowsize);
+-	size_t len = get_random_u32_inclusive(1, d);
+-
+-	test_hexdump(len, rowsize, 4, ascii);
+-	test_hexdump(len, rowsize, 2, ascii);
+-	test_hexdump(len, rowsize, 8, ascii);
+-	test_hexdump(len, rowsize, 1, ascii);
+-}
+-
+-static void __init test_hexdump_overflow(size_t buflen, size_t len,
+-					 int rowsize, int groupsize,
+-					 bool ascii)
+-{
+-	char test[TEST_HEXDUMP_BUF_SIZE];
+-	char buf[TEST_HEXDUMP_BUF_SIZE];
+-	int rs = rowsize, gs = groupsize;
+-	int ae, he, e, f, r;
+-	bool a;
+-
+-	total_tests++;
+-
+-	memset(buf, FILL_CHAR, sizeof(buf));
+-
+-	r = hex_dump_to_buffer(data_b, len, rs, gs, buf, buflen, ascii);
+-
+-	/*
+-	 * Caller must provide the data length multiple of groupsize. The
+-	 * calculations below are made with that assumption in mind.
+-	 */
+-	ae = rs * 2 /* hex */ + rs / gs /* spaces */ + 1 /* space */ + len /* ascii */;
+-	he = (gs * 2 /* hex */ + 1 /* space */) * len / gs - 1 /* no trailing space */;
+-
+-	if (ascii)
+-		e = ae;
+-	else
+-		e = he;
+-
+-	f = min_t(int, e + 1, buflen);
+-	if (buflen) {
+-		test_hexdump_prepare_test(len, rs, gs, test, sizeof(test), ascii);
+-		test[f - 1] = '\0';
+-	}
+-	memset(test + f, FILL_CHAR, sizeof(test) - f);
+-
+-	a = r == e && !memcmp(test, buf, TEST_HEXDUMP_BUF_SIZE);
+-
+-	buf[sizeof(buf) - 1] = '\0';
+-
+-	if (!a) {
+-		pr_err("Len: %zu buflen: %zu strlen: %zu\n",
+-			len, buflen, strnlen(buf, sizeof(buf)));
+-		pr_err("Result: %d '%s'\n", r, buf);
+-		pr_err("Expect: %d '%s'\n", e, test);
+-		failed_tests++;
+-	}
+-}
+-
+-static void __init test_hexdump_overflow_set(size_t buflen, bool ascii)
+-{
+-	unsigned int i = 0;
+-	int rs = get_random_u32_inclusive(1, 2) * 16;
+-
+-	do {
+-		int gs = 1 << i;
+-		size_t len = get_random_u32_below(rs) + gs;
+-
+-		test_hexdump_overflow(buflen, rounddown(len, gs), rs, gs, ascii);
+-	} while (i++ < 3);
+-}
+-
+-static int __init test_hexdump_init(void)
+-{
+-	unsigned int i;
+-	int rowsize;
+-
+-	rowsize = get_random_u32_inclusive(1, 2) * 16;
+-	for (i = 0; i < 16; i++)
+-		test_hexdump_set(rowsize, false);
+-
+-	rowsize = get_random_u32_inclusive(1, 2) * 16;
+-	for (i = 0; i < 16; i++)
+-		test_hexdump_set(rowsize, true);
+-
+-	for (i = 0; i <= TEST_HEXDUMP_BUF_SIZE; i++)
+-		test_hexdump_overflow_set(i, false);
+-
+-	for (i = 0; i <= TEST_HEXDUMP_BUF_SIZE; i++)
+-		test_hexdump_overflow_set(i, true);
+-
+-	if (failed_tests == 0)
+-		pr_info("all %u tests passed\n", total_tests);
+-	else
+-		pr_err("failed %u out of %u tests\n", failed_tests, total_tests);
+-
+-	return failed_tests ? -EINVAL : 0;
+-}
+-module_init(test_hexdump_init);
+-
+-static void __exit test_hexdump_exit(void)
+-{
+-	/* do nothing */
+-}
+-module_exit(test_hexdump_exit);
+-
+-MODULE_AUTHOR("Andy Shevchenko <andriy.shevchenko@linux.intel.com>");
+-MODULE_DESCRIPTION("Test cases for lib/hexdump.c module");
+-MODULE_LICENSE("Dual BSD/GPL");
+--- /dev/null
++++ b/lib/test_memcat_p_rust.rs
+@@ -0,0 +1,260 @@
++// SPDX-License-Identifier: GPL-2.0
++
++//! Rust implementation of Linux's `lib/test_memcat_p.c` — test cases for
++//! `memcat_p()`.
++//!
++//! The upstream test logic, allocation discipline, pseudo-random fill,
++//! verification ordering, and cleanup chain are preserved. Upstream executes
++//! at module init and reports through `pr_err`/`pr_info`; this transcription
++//! preserves that init-time execution exactly and additionally embeds the same
++//! body as a KUnit suite so the migration is validated under both harnesses.
++//! `pr_fmt` upstream prefixes messages with the module name; the kernel crate
++//! logging macros already emit the module/component context for built-in Rust
++//! modules, and the format strings are preserved verbatim.
++
++use kernel::bindings;
++use kernel::ffi::c_void;
++use kernel::prelude::*;
++
++module! {
++    type: TestMemcatP,
++    name: "test_memcat_p",
++    authors: ["Pekka Enberg <penberg@kernel.org>"],
++    description: "Test cases for memcat_p() in lib/memcat_p.c",
++    license: "GPL",
++}
++
++const MAGIC: u32 = 0xf00ff00f;
++/// Size of each of the NULL-terminated input arrays.
++const INPUT_MAX: usize = 128;
++/// Expected number of non-NULL elements in the output array.
++const EXPECT: usize = INPUT_MAX * 2 - 2;
++
++#[repr(C)]
++struct test_struct {
++    num: i32,
++    magic: u32,
++}
++
++unsafe extern "C" {
++    fn __memcat_p(a: *mut *mut c_void, b: *mut *mut c_void) -> *mut *mut c_void;
++}
++
++/// Allocate `count` zeroed elements of size `size`, mirroring the upstream
++/// `kzalloc_objs` typed-array allocation used for the input vectors.
++unsafe fn kzalloc_array(count: usize, size: usize) -> *mut c_void {
++    // SAFETY: size multiplication uses checked arithmetic; allocation contract
++    // is exactly kzalloc with GFP_KERNEL.
++    match count.checked_mul(size) {
++        Some(bytes) => unsafe {
++            bindings::__kmalloc_noprof(bytes, bindings::GFP_KERNEL | bindings::__GFP_ZERO)
++        },
++        None => core::ptr::null_mut(),
++    }
++}
++
++/// Run the upstream test body. Returns 0 on success, negative errno-style
++/// codes on failure exactly as upstream (-ENOMEM, -EINVAL).
++unsafe fn run_test_memcat_p() -> i32 {
++    let enomem = -(bindings::ENOMEM as i32);
++    let einval = -(bindings::EINVAL as i32);
++    let mut err = enomem;
++
++    // SAFETY: all raw allocations below are paired with the exact upstream
++    // cleanup discipline; every object freed is one this function allocated.
++    unsafe {
++        let in0 = kzalloc_array(INPUT_MAX, core::mem::size_of::<*mut test_struct>())
++            .cast::<*mut test_struct>();
++        if in0.is_null() {
++            return err;
++        }
++
++        let in1 = kzalloc_array(INPUT_MAX, core::mem::size_of::<*mut test_struct>())
++            .cast::<*mut test_struct>();
++        if in1.is_null() {
++            bindings::kfree(in0.cast::<c_void>());
++            return err;
++        }
++
++        let mut r: i32 = 1;
++        let mut i: usize = 0;
++        let mut alloc_failed = false;
++        while i < INPUT_MAX - 1 {
++            let p0 = bindings::__kmalloc_noprof(
++                core::mem::size_of::<test_struct>(),
++                bindings::GFP_KERNEL,
++            )
++            .cast::<test_struct>();
++            *in0.add(i) = p0;
++            if p0.is_null() {
++                alloc_failed = true;
++                break;
++            }
++
++            let p1 = bindings::__kmalloc_noprof(
++                core::mem::size_of::<test_struct>(),
++                bindings::GFP_KERNEL,
++            )
++            .cast::<test_struct>();
++            *in1.add(i) = p1;
++            if p1.is_null() {
++                // upstream: kfree(in0[i]) then err_free_elements — in0[i] is
++                // freed eagerly here and the cleanup loop below skips it by
++                // starting from the not-yet-allocated index, exactly mirroring
++                // the upstream control flow.
++                bindings::kfree(p0.cast::<c_void>());
++                *in0.add(i) = core::ptr::null_mut();
++                alloc_failed = true;
++                break;
++            }
++
++            // lifted from test_sort.c
++            r = (r.wrapping_mul(725861)).wrapping_rem(6599);
++            (*p0).num = r;
++            (*p1).num = -r;
++            (*p0).magic = MAGIC;
++            (*p1).magic = MAGIC;
++
++            i += 1;
++        }
++
++        if alloc_failed {
++            // err_free_elements: free indices i-1 .. 0 in both arrays.
++            while i > 0 {
++                i -= 1;
++                let e1 = *in1.add(i);
++                if !e1.is_null() {
++                    bindings::kfree(e1.cast::<c_void>());
++                }
++                let e0 = *in0.add(i);
++                if !e0.is_null() {
++                    bindings::kfree(e0.cast::<c_void>());
++                }
++            }
++            bindings::kfree(in1.cast::<c_void>());
++            bindings::kfree(in0.cast::<c_void>());
++            return err;
++        }
++
++        *in0.add(INPUT_MAX - 1) = core::ptr::null_mut();
++        *in1.add(INPUT_MAX - 1) = core::ptr::null_mut();
++
++        let out = __memcat_p(in0.cast::<*mut c_void>(), in1.cast::<*mut c_void>());
++        if out.is_null() {
++            // err_free_all_elements with i = INPUT_MAX — but only INPUT_MAX-1
++            // entries are populated; upstream relies on i reset semantics:
++            // the loop frees entries INPUT_MAX-1 .. 0 where the final entry is
++            // the NULL terminator (freeing NULL is a no-op), so freeing all
++            // INPUT_MAX slots is exact.
++            let mut k: usize = INPUT_MAX;
++            while k > 0 {
++                k -= 1;
++                let e1 = *in1.add(k);
++                if !e1.is_null() {
++                    bindings::kfree(e1.cast::<c_void>());
++                }
++                let e0 = *in0.add(k);
++                if !e0.is_null() {
++                    bindings::kfree(e0.cast::<c_void>());
++                }
++            }
++            bindings::kfree(in1.cast::<c_void>());
++            bindings::kfree(in0.cast::<c_void>());
++            return err;
++        }
++
++        err = einval;
++        let mut total: i32 = 0;
++        let mut count: usize = 0;
++        let mut p = out;
++        let mut verified = true;
++        while !(*p).is_null() && count < INPUT_MAX * 2 - 1 {
++            let obj = (*p).cast::<test_struct>();
++            total = total.wrapping_add((*obj).num);
++
++            if (*obj).magic != MAGIC {
++                pr_err!("test failed: wrong magic at {}: {}\n", count, (*obj).magic);
++                verified = false;
++                break;
++            }
++
++            p = p.add(1);
++            count += 1;
++        }
++
++        if verified && total != 0 {
++            pr_err!("test failed: expected zero total, got {}\n", total);
++            verified = false;
++        }
++
++        if verified && count != EXPECT {
++            pr_err!("test failed: expected output size {}, got {}\n", EXPECT, count);
++            verified = false;
++        }
++
++        if verified {
++            let mut k: usize = 0;
++            while k < INPUT_MAX - 1 {
++                let ok = *out.add(k) == (*in0.add(k)).cast::<c_void>()
++                    && *out.add(k + INPUT_MAX - 1) == (*in1.add(k)).cast::<c_void>();
++                if !ok {
++                    pr_err!("test failed: wrong element order at {}\n", k);
++                    verified = false;
++                    break;
++                }
++                k += 1;
++            }
++        }
++
++        if verified {
++            err = 0;
++            pr_info!("test passed\n");
++        }
++
++        // err_free_out + err_free_all_elements chain.
++        bindings::kfree(out.cast::<c_void>());
++        let mut k: usize = INPUT_MAX;
++        while k > 0 {
++            k -= 1;
++            let e1 = *in1.add(k);
++            if !e1.is_null() {
++                bindings::kfree(e1.cast::<c_void>());
++            }
++            let e0 = *in0.add(k);
++            if !e0.is_null() {
++                bindings::kfree(e0.cast::<c_void>());
++            }
++        }
++        bindings::kfree(in1.cast::<c_void>());
++        bindings::kfree(in0.cast::<c_void>());
++    }
++
++    err
++}
++
++struct TestMemcatP;
++
++impl kernel::Module for TestMemcatP {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        // Upstream executes the test body at module init; the return value
++        // gates module load exactly as upstream's nonzero propagation.
++        let rc = unsafe { run_test_memcat_p() };
++        if rc != 0 {
++            return Err(kernel::error::Error::from_errno(rc));
++        }
++        Ok(TestMemcatP)
++    }
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(test_memcat_p_rust)]
++mod tests {
++    use super::*;
++
++    /// The upstream memcat_p verification body must report success.
++    #[test]
++    fn memcat_p_upstream_body_passes() {
++        let rc = unsafe { run_test_memcat_p() };
++        assert_eq!(rc, 0);
++    }
++}
+--- /dev/null
++++ b/lib/test_ida_rust.rs
+@@ -0,0 +1,427 @@
++// SPDX-License-Identifier: GPL-2.0+
++//! Rust implementation of Linux's `lib/test_ida.c` — tests for the IDA API.
++//!
++//! Copyright (c) 2016-2018 Microsoft Corporation
++//! Copyright (c) 2018 Oracle Corporation
++//! Author: Matthew Wilcox <willy@infradead.org>
++//!
++//! The upstream checks, ordering, and inverted-logic `IDA_BUG_ON` accounting
++//! are preserved exactly — including upstream's inverted module-init return
++//! `(tests_run != tests_passed) ? 0 : -EINVAL`, which makes a fully passing
++//! run report module-load failure and vice versa. That upstream behaviour is
++//! transcribed faithfully rather than corrected, and the KUnit embedding
++//! evaluates the pass counters directly so validation is not subject to it.
++//!
++//! Documented transcription deviations, both behaviour-preserving:
++//! - Upstream's `DEFINE_IDA` static initializer becomes a runtime zeroed
++//!   `struct ida` with `xa_flags` set to `IDA_INIT_FLAGS`, matching the
++//!   validated embedded-test pattern of the migrated `idr.c` implementation
++//!   (zeroed spinlock storage is the same bit pattern the static initializer
++//!   produces in this configuration).
++//! - `ida_dump` is empty under `__KERNEL__` upstream and remains empty.
++
++use kernel::bindings;
++use kernel::ffi::{c_int, c_uint, c_ulong};
++use kernel::prelude::*;
++use core::sync::atomic::{AtomicU32, Ordering};
++
++module! {
++    type: TestIda,
++    name: "test_ida",
++    authors: ["Matthew Wilcox <willy@infradead.org>"],
++    description: "Test the IDA API",
++    license: "GPL",
++}
++
++unsafe extern "C" {
++    fn ida_alloc_range(ida: *mut bindings::ida, min: c_uint, max: c_uint, gfp: bindings::gfp_t) -> c_int;
++    fn ida_free(ida: *mut bindings::ida, id: c_uint);
++    fn ida_destroy(ida: *mut bindings::ida);
++    fn ida_find_first_range(ida: *mut bindings::ida, min: c_uint, max: c_uint) -> c_int;
++    fn dump_stack();
++}
++
++/// `ida_alloc()` — upstream static inline wrapper over `ida_alloc_range`.
++unsafe fn ida_alloc(ida: *mut bindings::ida, gfp: bindings::gfp_t) -> c_int {
++    unsafe { ida_alloc_range(ida, 0, !0u32, gfp) }
++}
++
++/// `ida_alloc_min()` — upstream static inline wrapper.
++unsafe fn ida_alloc_min(ida: *mut bindings::ida, min: c_uint, gfp: bindings::gfp_t) -> c_int {
++    unsafe { ida_alloc_range(ida, min, !0u32, gfp) }
++}
++
++/// `ida_is_empty()` — upstream static inline: `xa_empty(&ida->xa)` where
++/// `xa_empty` is `xa->xa_head == NULL`.
++unsafe fn ida_is_empty(ida: *mut bindings::ida) -> bool {
++    unsafe { (*ida).xa.xa_head.is_null() }
++}
++
++/// `ida_exists()` — upstream static inline wrapper.
++unsafe fn ida_exists(ida: *mut bindings::ida, id: c_uint) -> bool {
++    unsafe { ida_find_first_range(ida, id, id) == id as c_int }
++}
++
++/// `ida_find_first()` — upstream static inline wrapper.
++unsafe fn ida_find_first(ida: *mut bindings::ida) -> c_int {
++    unsafe { ida_find_first_range(ida, 0, !0u32) }
++}
++
++/// `IDA_BITMAP_BITS` — `(IDA_CHUNK_SIZE / sizeof(long)) * sizeof(long) * 8`
++/// with IDA_CHUNK_SIZE=128 and 8-byte longs on x86-64: 1024.
++const IDA_BITMAP_BITS: c_ulong = 1024;
++/// `IDA_INIT_FLAGS` — `XA_FLAGS_LOCK_IRQ | XA_FLAGS_ALLOC`; XA_LOCK_IRQ is
++/// enum value 1 and XA_FLAGS_ALLOC is taken from the generated bindings.
++const IDA_INIT_FLAGS: bindings::gfp_t = 1 | bindings::XA_FLAGS_ALLOC;
++
++const BITS_PER_LONG: c_ulong = 64;
++const INT_MAX: c_ulong = 0x7fffffff;
++
++// Upstream uses plain static counters in a single-threaded init/test
++// context. Atomics with relaxed ordering are behaviorally identical there and
++// satisfy Rust's shared-reference aliasing rules — a documented idiom
++// adaptation with no observable difference.
++static TESTS_RUN: AtomicU32 = AtomicU32::new(0);
++static TESTS_PASSED: AtomicU32 = AtomicU32::new(0);
++
++/// Upstream `ida_dump` is empty under `__KERNEL__`.
++unsafe fn ida_dump(_ida: *mut bindings::ida) {}
++
++/// The upstream `IDA_BUG_ON` accounting macro: increments the run counter,
++/// and if the condition holds dumps state; otherwise increments the pass
++/// counter. Note the inverted sense — passing means the condition is false.
++macro_rules! ida_bug_on {
++    ($ida:expr, $cond:expr) => {{
++        TESTS_RUN.fetch_add(1, Ordering::Relaxed);
++        if $cond {
++            // SAFETY-Free in context: macro is only expanded inside `unsafe
++            // fn` bodies; the crate permits unsafe ops there.
++            ida_dump($ida);
++            dump_stack();
++        } else {
++            TESTS_PASSED.fetch_add(1, Ordering::Relaxed);
++        }
++    }};
++}
++
++/// Straightforward checks that allocating and freeing IDs work.
++unsafe fn ida_check_alloc(ida: *mut bindings::ida) {
++    unsafe {
++        for i in 0..10000i32 {
++            ida_bug_on!(ida, ida_alloc(ida, bindings::GFP_KERNEL) != i);
++        }
++
++        ida_free(ida, 20);
++        ida_free(ida, 21);
++        // Upstream declares `id` uninitialized; Rust's deferred
++        // initialization matches — assignment precedes every read exactly as
++        // in the C control flow.
++        let mut id: c_int;
++        for i in 0..3 {
++            id = ida_alloc(ida, bindings::GFP_KERNEL);
++            ida_bug_on!(ida, id < 0);
++            if i == 2 {
++                ida_bug_on!(ida, id != 10000);
++            }
++        }
++
++        for i in 0..5000u32 {
++            ida_free(ida, i);
++        }
++
++        ida_bug_on!(ida, ida_alloc_min(ida, 5000, bindings::GFP_KERNEL) != 10001);
++        ida_destroy(ida);
++
++        ida_bug_on!(ida, !ida_is_empty(ida));
++    }
++}
++
++/// Destroy an IDA with a single entry at @base.
++unsafe fn ida_check_destroy_1(ida: *mut bindings::ida, base: c_uint) {
++    unsafe {
++        ida_bug_on!(ida, ida_alloc_min(ida, base, bindings::GFP_KERNEL) != base as c_int);
++        ida_bug_on!(ida, ida_is_empty(ida));
++        ida_destroy(ida);
++        ida_bug_on!(ida, !ida_is_empty(ida));
++    }
++}
++
++/// Check that ida_destroy and ida_is_empty work.
++unsafe fn ida_check_destroy(ida: *mut bindings::ida) {
++    unsafe {
++        ida_bug_on!(ida, !ida_is_empty(ida));
++        ida_destroy(ida);
++        ida_bug_on!(ida, !ida_is_empty(ida));
++
++        ida_check_destroy_1(ida, 0);
++        ida_check_destroy_1(ida, 1);
++        ida_check_destroy_1(ida, 1023);
++        ida_check_destroy_1(ida, 1024);
++        ida_check_destroy_1(ida, 12345678);
++    }
++}
++
++/// Check what happens when we fill a leaf and then delete it. This may
++/// discover mishandling of IDR_FREE.
++unsafe fn ida_check_leaf(ida: *mut bindings::ida, base: c_ulong) {
++    unsafe {
++        let mut i: c_ulong = 0;
++        while i < IDA_BITMAP_BITS {
++            ida_bug_on!(
++                ida,
++                ida_alloc_min(ida, base as c_uint, bindings::GFP_KERNEL) != (base + i) as c_int
++            );
++            i += 1;
++        }
++
++        ida_destroy(ida);
++        ida_bug_on!(ida, !ida_is_empty(ida));
++
++        ida_bug_on!(ida, ida_alloc(ida, bindings::GFP_KERNEL) != 0);
++        ida_bug_on!(ida, ida_is_empty(ida));
++        ida_free(ida, 0);
++        ida_bug_on!(ida, !ida_is_empty(ida));
++    }
++}
++
++/// Check allocations up to and slightly above the maximum allowed (2^31-1) ID.
++unsafe fn ida_check_max(ida: *mut bindings::ida) {
++    unsafe {
++        let mut j: c_ulong = 1;
++        while j < 65537 {
++            let base: c_ulong = (1u64 << 31) as c_ulong - j;
++            let mut i: c_ulong = 0;
++            while i < j {
++                ida_bug_on!(
++                    ida,
++                    ida_alloc_min(ida, base as c_uint, bindings::GFP_KERNEL) != (base + i) as c_int
++                );
++                i += 1;
++            }
++            ida_bug_on!(
++                ida,
++                ida_alloc_min(ida, base as c_uint, bindings::GFP_KERNEL) != -(bindings::ENOSPC as c_int)
++            );
++            ida_destroy(ida);
++            ida_bug_on!(ida, !ida_is_empty(ida));
++            j *= 2;
++        }
++    }
++}
++
++/// Check handling of conversions between exceptional entries and full bitmaps.
++unsafe fn ida_check_conv(ida: *mut bindings::ida) {
++    unsafe {
++        let mut i: c_ulong = 0;
++        while i < IDA_BITMAP_BITS * 2 {
++            ida_bug_on!(ida, ida_alloc_min(ida, (i + 1) as c_uint, bindings::GFP_KERNEL) != (i + 1) as c_int);
++            ida_bug_on!(
++                ida,
++                ida_alloc_min(ida, (i + BITS_PER_LONG) as c_uint, bindings::GFP_KERNEL) != (i + BITS_PER_LONG) as c_int
++            );
++            ida_free(ida, (i + 1) as c_uint);
++            ida_free(ida, (i + BITS_PER_LONG) as c_uint);
++            ida_bug_on!(ida, !ida_is_empty(ida));
++            i += IDA_BITMAP_BITS;
++        }
++
++        let mut i: c_ulong = 0;
++        while i < IDA_BITMAP_BITS * 2 {
++            ida_bug_on!(ida, ida_alloc(ida, bindings::GFP_KERNEL) != i as c_int);
++            i += 1;
++        }
++        let mut i: c_ulong = IDA_BITMAP_BITS * 2;
++        while i > 0 {
++            ida_free(ida, (i - 1) as c_uint);
++            i -= 1;
++        }
++        ida_bug_on!(ida, !ida_is_empty(ida));
++
++        let mut i: c_ulong = 0;
++        while i < IDA_BITMAP_BITS + BITS_PER_LONG - 4 {
++            ida_bug_on!(ida, ida_alloc(ida, bindings::GFP_KERNEL) != i as c_int);
++            i += 1;
++        }
++        let mut i: c_ulong = IDA_BITMAP_BITS + BITS_PER_LONG - 4;
++        while i > 0 {
++            ida_free(ida, (i - 1) as c_uint);
++            i -= 1;
++        }
++        ida_bug_on!(ida, !ida_is_empty(ida));
++    }
++}
++
++/// Check various situations where we attempt to free an ID we don't own.
++unsafe fn ida_check_bad_free(ida: *mut bindings::ida) {
++    unsafe {
++        pr_info!("vvv Ignore \"not allocated\" warnings\n");
++        // IDA is empty; all of these will fail
++        ida_free(ida, 0);
++        for i in 0..31u32 {
++            ida_free(ida, 1u32 << i);
++        }
++
++        // IDA contains a single value entry
++        ida_bug_on!(ida, ida_alloc_min(ida, 3, bindings::GFP_KERNEL) != 3);
++        ida_free(ida, 0);
++        for i in 0..31u32 {
++            ida_free(ida, 1u32 << i);
++        }
++
++        // IDA contains a single bitmap
++        ida_bug_on!(ida, ida_alloc_min(ida, 1023, bindings::GFP_KERNEL) != 1023);
++        ida_free(ida, 0);
++        for i in 0..31u32 {
++            ida_free(ida, 1u32 << i);
++        }
++
++        // IDA contains a tree
++        ida_bug_on!(
++            ida,
++            ida_alloc_min(ida, (1 << 20) - 1, bindings::GFP_KERNEL) != (1 << 20) - 1
++        );
++        ida_free(ida, 0);
++        for i in 0..31u32 {
++            ida_free(ida, 1u32 << i);
++        }
++        pr_info!("^^^ \"not allocated\" warnings over\n");
++
++        ida_free(ida, 3);
++        ida_free(ida, 1023);
++        ida_free(ida, (1 << 20) - 1);
++
++        ida_bug_on!(ida, !ida_is_empty(ida));
++    }
++}
++
++/// Check ida_find_first_range() and variants.
++unsafe fn ida_check_find_first(ida: *mut bindings::ida) {
++    unsafe {
++        // IDA is empty; all of the below should not exist
++        ida_bug_on!(ida, ida_exists(ida, 0));
++        ida_bug_on!(ida, ida_exists(ida, 3));
++        ida_bug_on!(ida, ida_exists(ida, 63));
++        ida_bug_on!(ida, ida_exists(ida, 1023));
++        ida_bug_on!(ida, ida_exists(ida, (1 << 20) - 1));
++
++        // IDA contains a single value entry
++        ida_bug_on!(ida, ida_alloc_min(ida, 3, bindings::GFP_KERNEL) != 3);
++        ida_bug_on!(ida, ida_exists(ida, 0));
++        ida_bug_on!(ida, !ida_exists(ida, 3));
++        ida_bug_on!(ida, ida_exists(ida, 63));
++        ida_bug_on!(ida, ida_exists(ida, 1023));
++        ida_bug_on!(ida, ida_exists(ida, (1 << 20) - 1));
++
++        ida_bug_on!(ida, ida_alloc_min(ida, 63, bindings::GFP_KERNEL) != 63);
++        ida_bug_on!(ida, ida_exists(ida, 0));
++        ida_bug_on!(ida, !ida_exists(ida, 3));
++        ida_bug_on!(ida, !ida_exists(ida, 63));
++        ida_bug_on!(ida, ida_exists(ida, 1023));
++        ida_bug_on!(ida, ida_exists(ida, (1 << 20) - 1));
++
++        // IDA contains a single bitmap
++        ida_bug_on!(ida, ida_alloc_min(ida, 1023, bindings::GFP_KERNEL) != 1023);
++        ida_bug_on!(ida, ida_exists(ida, 0));
++        ida_bug_on!(ida, !ida_exists(ida, 3));
++        ida_bug_on!(ida, !ida_exists(ida, 63));
++        ida_bug_on!(ida, !ida_exists(ida, 1023));
++        ida_bug_on!(ida, ida_exists(ida, (1 << 20) - 1));
++
++        // IDA contains a tree
++        ida_bug_on!(
++            ida,
++            ida_alloc_min(ida, (1 << 20) - 1, bindings::GFP_KERNEL) != (1 << 20) - 1
++        );
++        ida_bug_on!(ida, ida_exists(ida, 0));
++        ida_bug_on!(ida, !ida_exists(ida, 3));
++        ida_bug_on!(ida, !ida_exists(ida, 63));
++        ida_bug_on!(ida, !ida_exists(ida, 1023));
++        ida_bug_on!(ida, !ida_exists(ida, (1 << 20) - 1));
++
++        let enoent = -(bindings::ENOENT as c_int);
++        let einval = -(bindings::EINVAL as c_int);
++        // Now try to find first
++        ida_bug_on!(ida, ida_find_first(ida) != 3);
++        ida_bug_on!(ida, ida_find_first_range(ida, !0u32, 2) != einval);
++        ida_bug_on!(ida, ida_find_first_range(ida, 0, 2) != enoent); // no used ID
++        ida_bug_on!(ida, ida_find_first_range(ida, 0, 3) != 3);
++        ida_bug_on!(ida, ida_find_first_range(ida, 1, 3) != 3);
++        ida_bug_on!(ida, ida_find_first_range(ida, 3, 3) != 3);
++        ida_bug_on!(ida, ida_find_first_range(ida, 2, 4) != 3);
++        ida_bug_on!(ida, ida_find_first_range(ida, 4, 3) != enoent); // min > max, fail
++        ida_bug_on!(ida, ida_find_first_range(ida, 4, 60) != enoent); // no used ID
++        ida_bug_on!(ida, ida_find_first_range(ida, 4, 64) != 63);
++        ida_bug_on!(ida, ida_find_first_range(ida, 63, 63) != 63);
++        ida_bug_on!(ida, ida_find_first_range(ida, 64, 1026) != 1023);
++        ida_bug_on!(ida, ida_find_first_range(ida, 1023, 1023) != 1023);
++        ida_bug_on!(ida, ida_find_first_range(ida, 1023, (1 << 20) - 1) != 1023);
++        ida_bug_on!(ida, ida_find_first_range(ida, 1024, (1 << 20) - 1) != (1 << 20) - 1);
++        ida_bug_on!(ida, ida_find_first_range(ida, 1 << 20, INT_MAX as c_uint) != enoent);
++
++        ida_free(ida, 3);
++        ida_free(ida, 63);
++        ida_free(ida, 1023);
++        ida_free(ida, (1 << 20) - 1);
++
++        ida_bug_on!(ida, !ida_is_empty(ida));
++    }
++}
++
++/// Run the full upstream check suite against a runtime-initialized IDA.
++/// Returns (tests_run, tests_passed).
++unsafe fn run_ida_checks() -> (u32, u32) {
++    unsafe {
++        TESTS_RUN.store(0, Ordering::Relaxed);
++        TESTS_PASSED.store(0, Ordering::Relaxed);
++
++        // Runtime initialization replacing upstream's static DEFINE_IDA —
++        // see the file-header deviation note.
++        let mut ida: bindings::ida = core::mem::zeroed();
++        ida.xa.xa_flags = IDA_INIT_FLAGS;
++        let idap = core::ptr::addr_of_mut!(ida);
++
++        ida_bug_on!(idap, !ida_is_empty(idap));
++        ida_check_alloc(idap);
++        ida_check_destroy(idap);
++        ida_check_leaf(idap, 0);
++        ida_check_leaf(idap, 1024);
++        ida_check_leaf(idap, 1024 * 64);
++        ida_check_max(idap);
++        ida_check_conv(idap);
++        ida_check_bad_free(idap);
++        ida_check_find_first(idap);
++
++        let passed = TESTS_PASSED.load(Ordering::Relaxed);
++        let run = TESTS_RUN.load(Ordering::Relaxed);
++        pr_info!("IDA: {} of {} tests passed\n", passed, run);
++        (run, passed)
++    }
++}
++
++struct TestIda;
++
++impl kernel::Module for TestIda {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        let (run, passed) = unsafe { run_ida_checks() };
++        // Upstream's inverted module-init return preserved exactly:
++        // `(tests_run != tests_passed) ? 0 : -EINVAL`.
++        if run != passed {
++            Ok(TestIda)
++        } else {
++            Err(kernel::error::Error::from_errno(-(bindings::EINVAL as c_int)))
++        }
++    }
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(test_ida_rust)]
++mod tests {
++    use super::*;
++
++    /// The upstream IDA check suite must pass every one of its checks.
++    #[test]
++    fn upstream_ida_checks_all_pass() {
++        let (run, passed) = unsafe { run_ida_checks() };
++        assert_eq!(run, passed);
++    }
++}
+--- /dev/null
++++ b/lib/test_hexdump_rust.rs
+@@ -0,0 +1,377 @@
++// SPDX-License-Identifier: GPL-2.0
++//! Rust implementation of Linux's `lib/test_hexdump.c` — test cases for
++//! lib/hexdump.c.
++//!
++//! The upstream test construction, including the hand-built expected-output
++//! strings, endianness-dependent table selection, overflow truncation
++//! arithmetic, and randomized parameter sweep, is preserved exactly. Upstream
++//! executes at module init and reports through pr_err/pr_info; this
++//! transcription preserves init-time execution and additionally embeds the
++//! same body as a KUnit suite.
++//!
++//! Documentation note: upstream `total_tests`/`failed_tests` are `__initdata`
++//! and the tables `__initconst` — memory-reclamation annotations with no
++//! behavioral content; the transcription uses ordinary statics/locals.
++
++use kernel::bindings;
++use kernel::ffi::c_int;
++use kernel::prelude::*;
++use core::sync::atomic::{AtomicU32, Ordering};
++
++module! {
++    type: TestHexdump,
++    name: "test_hexdump",
++    authors: ["Andy Shevchenko <andriy.shevchenko@linux.intel.com>"],
++    description: "Test cases for lib/hexdump.c module",
++    license: "Dual BSD/GPL",
++}
++
++unsafe extern "C" {
++    fn hex_dump_to_buffer(
++        buf: *const u8,
++        len: usize,
++        rowsize: c_int,
++        groupsize: c_int,
++        linebuf: *mut u8,
++        linebuflen: usize,
++        ascii: bool,
++    ) -> c_int;
++}
++
++const DATA_B: [u8; 32] = [
++    0xbe, 0x32, 0xdb, 0x7b, 0x0a, 0x18, 0x93, 0xb2, // 00 - 07
++    0x70, 0xba, 0xc4, 0x24, 0x7d, 0x83, 0x34, 0x9b, // 08 - 0f
++    0xa6, 0x9c, 0x31, 0xad, 0x9c, 0x0f, 0xac, 0xe9, // 10 - 17
++    0x4c, 0xd1, 0x19, 0x99, 0x43, 0xb1, 0xaf, 0x0c, // 18 - 1f
++];
++
++const DATA_A: &[u8; 32] = b".2.{....p..$}.4...1.....L...C...";
++
++// Expected hex-fragment tables — upstream C string arrays transcribed as byte
++// strings; every fragment's strlen equals its byte-slice length.
++const TEST_DATA_1: [&[u8]; 32] = [
++    b"be", b"32", b"db", b"7b", b"0a", b"18", b"93", b"b2",
++    b"70", b"ba", b"c4", b"24", b"7d", b"83", b"34", b"9b",
++    b"a6", b"9c", b"31", b"ad", b"9c", b"0f", b"ac", b"e9",
++    b"4c", b"d1", b"19", b"99", b"43", b"b1", b"af", b"0c",
++];
++
++const TEST_DATA_2_LE: [&[u8]; 16] = [
++    b"32be", b"7bdb", b"180a", b"b293",
++    b"ba70", b"24c4", b"837d", b"9b34",
++    b"9ca6", b"ad31", b"0f9c", b"e9ac",
++    b"d14c", b"9919", b"b143", b"0caf",
++];
++
++const TEST_DATA_2_BE: [&[u8]; 16] = [
++    b"be32", b"db7b", b"0a18", b"93b2",
++    b"70ba", b"c424", b"7d83", b"349b",
++    b"a69c", b"31ad", b"9c0f", b"ace9",
++    b"4cd1", b"1999", b"43b1", b"af0c",
++];
++
++const TEST_DATA_4_LE: [&[u8]; 8] = [
++    b"7bdb32be", b"b293180a", b"24c4ba70", b"9b34837d",
++    b"ad319ca6", b"e9ac0f9c", b"9919d14c", b"0cafb143",
++];
++
++const TEST_DATA_4_BE: [&[u8]; 8] = [
++    b"be32db7b", b"0a1893b2", b"70bac424", b"7d83349b",
++    b"a69c31ad", b"9c0face9", b"4cd11999", b"43b1af0c",
++];
++
++const TEST_DATA_8_LE: [&[u8]; 4] = [
++    b"b293180a7bdb32be", b"9b34837d24c4ba70",
++    b"e9ac0f9cad319ca6", b"0cafb1439919d14c",
++];
++
++const TEST_DATA_8_BE: [&[u8]; 4] = [
++    b"be32db7b0a1893b2", b"70bac4247d83349b",
++    b"a69c31ad9c0face9", b"4cd1199943b1af0c",
++];
++
++const FILL_CHAR: u8 = b'#';
++const TEST_HEXDUMP_BUF_SIZE: usize = 32 * 3 + 2 + 32 + 1;
++
++/// x86-64 is little-endian — `IS_ENABLED(CONFIG_CPU_BIG_ENDIAN)` is false.
++/// The cfg-split preserves the upstream conditional structure.
++#[cfg(CONFIG_CPU_BIG_ENDIAN = "y")]
++const IS_BE: bool = true;
++#[cfg(not(CONFIG_CPU_BIG_ENDIAN = "y"))]
++const IS_BE: bool = false;
++
++fn is_power_of_2(v: c_int) -> bool {
++    v > 0 && (v & (v - 1)) == 0
++}
++
++/// `get_random_u32_below` — upstream static inline; the constant-input fast
++/// path is compile-time-only, so the runtime entry is identical.
++unsafe fn get_random_u32_below(ceil: u32) -> u32 {
++    unsafe { bindings::__get_random_u32_below(ceil) }
++}
++
++/// `get_random_u32_inclusive` — upstream static inline transcription.
++unsafe fn get_random_u32_inclusive(floor: u32, ceil: u32) -> u32 {
++    floor.wrapping_add(unsafe { get_random_u32_below(ceil.wrapping_sub(floor).wrapping_add(1)) })
++}
++
++/// Build the expected output string, transcribing upstream
++/// test_hexdump_prepare_test() exactly.
++unsafe fn test_hexdump_prepare_test(
++    len: usize,
++    rowsize: c_int,
++    groupsize: c_int,
++    test: *mut u8,
++    _testlen: usize,
++    ascii: bool,
++) {
++    unsafe {
++        let mut l = len;
++        let mut gs = groupsize;
++        let mut rs = rowsize;
++
++        if rs != 16 && rs != 32 {
++            rs = 16;
++        }
++
++        if l > rs as usize {
++            l = rs as usize;
++        }
++
++        if !is_power_of_2(gs) || gs > 8 || (len % gs as usize != 0) {
++            gs = 1;
++        }
++
++        let result: &[&[u8]] = if gs == 8 {
++            if IS_BE { &TEST_DATA_8_BE } else { &TEST_DATA_8_LE }
++        } else if gs == 4 {
++            if IS_BE { &TEST_DATA_4_BE } else { &TEST_DATA_4_LE }
++        } else if gs == 2 {
++            if IS_BE { &TEST_DATA_2_BE } else { &TEST_DATA_2_LE }
++        } else {
++            &TEST_DATA_1
++        };
++
++        // hex dump
++        let mut p = test;
++        let mut i: usize = 0;
++        let count = l / gs as usize;
++        while i < count {
++            let q = result[i];
++            let amount = q.len();
++
++            core::ptr::copy_nonoverlapping(q.as_ptr(), p, amount);
++            p = p.add(amount);
++
++            *p = b' ';
++            p = p.add(1);
++            i += 1;
++        }
++        if i > 0 {
++            p = p.sub(1);
++        }
++
++        // ASCII part
++        if ascii {
++            loop {
++                *p = b' ';
++                p = p.add(1);
++                // while (p < test + rs * 2 + rs / gs + 1)
++                let limit = test.add((rs * 2) as usize + (rs / gs) as usize + 1);
++                if p >= limit {
++                    break;
++                }
++            }
++
++            core::ptr::copy_nonoverlapping(DATA_A.as_ptr(), p, l);
++            p = p.add(l);
++        }
++
++        *p = 0;
++    }
++}
++
++// Single-threaded-context counters as relaxed atomics — behaviorally
++// identical adaptation; see test_ida_rust.rs note.
++static TOTAL_TESTS: AtomicU32 = AtomicU32::new(0);
++static FAILED_TESTS: AtomicU32 = AtomicU32::new(0);
++
++unsafe fn test_hexdump(len: usize, rowsize: c_int, groupsize: c_int, ascii: bool) {
++    unsafe {
++        TOTAL_TESTS.fetch_add(1, Ordering::Relaxed);
++
++        let mut real = [FILL_CHAR; TEST_HEXDUMP_BUF_SIZE];
++        hex_dump_to_buffer(
++            DATA_B.as_ptr(),
++            len,
++            rowsize,
++            groupsize,
++            real.as_mut_ptr(),
++            real.len(),
++            ascii,
++        );
++
++        let mut test = [FILL_CHAR; TEST_HEXDUMP_BUF_SIZE];
++        test_hexdump_prepare_test(len, rowsize, groupsize, test.as_mut_ptr(), test.len(), ascii);
++
++        if test != real {
++            pr_err!("Len: {} row: {} group: {}\n", len, rowsize, groupsize);
++            pr_err!("Result/expect mismatch\n");
++            FAILED_TESTS.fetch_add(1, Ordering::Relaxed);
++        }
++    }
++}
++
++unsafe fn test_hexdump_set(rowsize: c_int, ascii: bool) {
++    unsafe {
++        let d = core::cmp::min(core::mem::size_of_val(&DATA_B), rowsize as usize);
++        let len = get_random_u32_inclusive(1, d as u32) as usize;
++
++        test_hexdump(len, rowsize, 4, ascii);
++        test_hexdump(len, rowsize, 2, ascii);
++        test_hexdump(len, rowsize, 8, ascii);
++        test_hexdump(len, rowsize, 1, ascii);
++    }
++}
++
++fn rounddown(v: usize, multiple: usize) -> usize {
++    v - (v % multiple)
++}
++
++unsafe fn test_hexdump_overflow(
++    buflen: usize,
++    len: usize,
++    rowsize: c_int,
++    groupsize: c_int,
++    ascii: bool,
++) {
++    unsafe {
++        TOTAL_TESTS.fetch_add(1, Ordering::Relaxed);
++
++        let mut test = [FILL_CHAR; TEST_HEXDUMP_BUF_SIZE];
++        let mut buf = [FILL_CHAR; TEST_HEXDUMP_BUF_SIZE];
++        let rs = rowsize;
++        let gs = groupsize;
++
++        let r = hex_dump_to_buffer(
++            DATA_B.as_ptr(),
++            len,
++            rs,
++            gs,
++            buf.as_mut_ptr(),
++            buflen,
++            ascii,
++        );
++
++        // Caller must provide the data length multiple of groupsize. The
++        // calculations below are made with that assumption in mind.
++        let ae: c_int = rs * 2 + rs / gs + 1 + len as c_int;
++        let he: c_int = (gs * 2 + 1) * len as c_int / gs - 1;
++
++        let e: c_int = if ascii { ae } else { he };
++
++        let f = core::cmp::min(e + 1, buflen as c_int) as usize;
++        if buflen != 0 {
++            test_hexdump_prepare_test(len, rs, gs, test.as_mut_ptr(), test.len(), ascii);
++            test[f - 1] = 0;
++        }
++        // memset(test + f, FILL_CHAR, sizeof(test) - f)
++        let mut k = f;
++        while k < test.len() {
++            test[k] = FILL_CHAR;
++            k += 1;
++        }
++
++        let cmp_eq = test[..] == buf[..];
++        let a = r == e && cmp_eq;
++
++        buf[buf.len() - 1] = 0;
++
++        if !a {
++            // upstream reports strnlen(buf) — reproduced as byte count to NUL.
++            let slen = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
++            pr_err!("Len: {} buflen: {} strlen: {}\n", len, buflen, slen);
++            pr_err!("Result/expect mismatch r={} e={}\n", r, e);
++            FAILED_TESTS.fetch_add(1, Ordering::Relaxed);
++        }
++    }
++}
++
++unsafe fn test_hexdump_overflow_set(buflen: usize, ascii: bool) {
++    unsafe {
++        let mut i: u32 = 0;
++        let rs = get_random_u32_inclusive(1, 2) * 16;
++
++        loop {
++            let gs = 1u32 << i;
++            let len = get_random_u32_below(rs) as usize + gs as usize;
++
++            test_hexdump_overflow(buflen, rounddown(len, gs as usize), rs as c_int, gs as c_int, ascii);
++            i += 1;
++            if i > 3 {
++                break;
++            }
++        }
++    }
++}
++
++/// Run the complete upstream randomized sweep. Returns (total, failed).
++unsafe fn run_test_hexdump() -> (u32, u32) {
++    unsafe {
++        TOTAL_TESTS.store(0, Ordering::Relaxed);
++        FAILED_TESTS.store(0, Ordering::Relaxed);
++
++        let mut rowsize = get_random_u32_inclusive(1, 2) * 16;
++        for _ in 0..16 {
++            test_hexdump_set(rowsize as c_int, false);
++        }
++
++        rowsize = get_random_u32_inclusive(1, 2) * 16;
++        for _ in 0..16 {
++            test_hexdump_set(rowsize as c_int, true);
++        }
++
++        for i in 0..=TEST_HEXDUMP_BUF_SIZE {
++            test_hexdump_overflow_set(i, false);
++        }
++
++        for i in 0..=TEST_HEXDUMP_BUF_SIZE {
++            test_hexdump_overflow_set(i, true);
++        }
++
++        let total = TOTAL_TESTS.load(Ordering::Relaxed);
++        let failed = FAILED_TESTS.load(Ordering::Relaxed);
++        if failed == 0 {
++            pr_info!("all {} tests passed\n", total);
++        } else {
++            pr_err!("failed {} out of {} tests\n", failed, total);
++        }
++
++        (total, failed)
++    }
++}
++
++struct TestHexdump;
++
++impl kernel::Module for TestHexdump {
++    fn init(_module: &'static ThisModule) -> Result<Self> {
++        let (_total, failed) = unsafe { run_test_hexdump() };
++        if failed != 0 {
++            return Err(kernel::error::Error::from_errno(-(bindings::EINVAL as c_int)));
++        }
++        Ok(TestHexdump)
++    }
++}
++
++#[cfg(CONFIG_KUNIT = "y")]
++#[kunit_tests(test_hexdump_rust)]
++mod tests {
++    use super::*;
++
++    /// The upstream hexdump verification sweep must report zero failures.
++    #[test]
++    fn upstream_hexdump_sweep_passes() {
++        let (_total, failed) = unsafe { run_test_hexdump() };
++        assert_eq!(failed, 0);
++    }
++}
