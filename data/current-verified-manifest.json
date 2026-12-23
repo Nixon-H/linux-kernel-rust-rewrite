@@ -1378,6 +1378,13 @@
    "kind": "c_source",
    "sha256": "ff1f2c89f901391d156d8d7ec942f6677ad75107b113b1acaf2a27c54736bf60",
    "source_path": "lib/tests/min_heap_kunit.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/tests/hashtable_test.c.rs",
+   "integrated_path": "lib/tests/hashtable_test_rust.rs",
+   "kind": "c_source",
+   "sha256": "5a704dd4829f2146478d5abd796bf6bd10b237f889c995941e5ed4b2cf4b74f3",
+   "source_path": "lib/tests/hashtable_test.c"
   }
  ],
  "control_files": {
@@ -1458,8 +1465,8 @@
    "sha256": "f50850142690f52e1c3a29ca60c945a760cf80c30cd19ad07b6d532d4603f57c"
   },
   "lib/tests/Makefile": {
-   "bytes": 3047,
-   "sha256": "04d2663d3b7dd07d44ede0a4d71dd7f9057730477dd8030dc7d6db7e704bb5e2"
+   "bytes": 3052,
+   "sha256": "8adac4b84b561bc0286812d302209f57f0063f6f8085779fd083325e71266280"
   },
   "lib/xarray_api.rs": {
    "bytes": 25370,
@@ -1856,7 +1863,8 @@
   "lib/tests/base64_kunit.c",
   "lib/math/tests/prime_numbers_kunit.c",
   "lib/tests/test_bits.c",
-  "lib/tests/min_heap_kunit.c"
+  "lib/tests/min_heap_kunit.c",
+  "lib/tests/hashtable_test.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2030,7 +2038,8 @@
   "0170-uuid-base64-kunit-rust.patch",
   "0171-prime-numbers-kunit-rust.patch",
   "0172-test-bits-rust.patch",
-  "0173-min-heap-kunit-rust.patch"
+  "0173-min-heap-kunit-rust.patch",
+  "0174-hashtable-test-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
