@@ -1371,6 +1371,13 @@
    "kind": "c_source",
    "sha256": "b00e90f7c96dfe8ba4629e04ed1f2146503f3a9bbcde9f8d8eaf295c2f57a784",
    "source_path": "lib/tests/test_bits.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/tests/min_heap_kunit.c.rs",
+   "integrated_path": "lib/tests/min_heap_kunit_rust.rs",
+   "kind": "c_source",
+   "sha256": "ff1f2c89f901391d156d8d7ec942f6677ad75107b113b1acaf2a27c54736bf60",
+   "source_path": "lib/tests/min_heap_kunit.c"
   }
  ],
  "control_files": {
@@ -1391,8 +1398,8 @@
    "sha256": "1a4ac84f94ab2eaad1b24a308fec553471c4d249045471d1df31d98ce00a66ac"
   },
   "lib/Kconfig.debug": {
-   "bytes": 122176,
-   "sha256": "d7aff0db85a3dd9e83a9e067779cc5cd686d6bf221a18305dd6e9f202b00db9d"
+   "bytes": 122193,
+   "sha256": "b00a640b8d970b154dc3bd1be9414e400881f52fd8809ca89f0f163990cd73c9"
   },
   "lib/Makefile": {
    "bytes": 12858,
@@ -1451,8 +1458,8 @@
    "sha256": "f50850142690f52e1c3a29ca60c945a760cf80c30cd19ad07b6d532d4603f57c"
   },
   "lib/tests/Makefile": {
-   "bytes": 3042,
-   "sha256": "bbcc966eae10f0687d40bef956927b4b470bbe115033e70fcd26de66a386a9c0"
+   "bytes": 3047,
+   "sha256": "04d2663d3b7dd07d44ede0a4d71dd7f9057730477dd8030dc7d6db7e704bb5e2"
   },
   "lib/xarray_api.rs": {
    "bytes": 25370,
@@ -1848,7 +1855,8 @@
   "lib/tests/uuid_kunit.c",
   "lib/tests/base64_kunit.c",
   "lib/math/tests/prime_numbers_kunit.c",
-  "lib/tests/test_bits.c"
+  "lib/tests/test_bits.c",
+  "lib/tests/min_heap_kunit.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2021,7 +2029,8 @@
   "0169-cmdline-cpumask-kunit-rust.patch",
   "0170-uuid-base64-kunit-rust.patch",
   "0171-prime-numbers-kunit-rust.patch",
-  "0172-test-bits-rust.patch"
+  "0172-test-bits-rust.patch",
+  "0173-min-heap-kunit-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
