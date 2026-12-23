@@ -2,13 +2,9 @@ diff --git a/lib/math/tests/Makefile b/lib/math/tests/Makefile
 index 9f6d6f1..086f9ba 100644
 --- a/lib/math/tests/Makefile
 +++ b/lib/math/tests/Makefile
-@@ -5,5 +5,5 @@ obj-$(CONFIG_INT_LOG_KUNIT_TEST)	+= int_log_kunit_rust.o
- obj-$(CONFIG_INT_POW_KUNIT_TEST)	+= int_pow_kunit_rust.o
- obj-$(CONFIG_INT_SQRT_KUNIT_TEST)	+= int_sqrt_kunit_rust.o
- obj-$(CONFIG_POLYNOMIAL_KUNIT_TEST)	+= polynomial_kunit_rust.o
+@@ -8 +8 @@ obj-$(CONFIG_POLYNOMIAL_KUNIT_TEST)	+= polynomial_kunit_rust.o
 -obj-$(CONFIG_PRIME_NUMBERS_KUNIT_TEST)	+= prime_numbers_kunit.o
 +obj-$(CONFIG_PRIME_NUMBERS_KUNIT_TEST)	+= prime_numbers_kunit_rust.o
- obj-$(CONFIG_RATIONAL_KUNIT_TEST)	+= rational_kunit_rust.o
 diff --git a/lib/math/tests/prime_numbers_kunit.c b/lib/math/tests/prime_numbers_kunit.c
 deleted file mode 100644
 index 55ac160..0000000
