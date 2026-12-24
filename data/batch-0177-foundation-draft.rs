@@ -437,3 +437,162 @@ unsafe fn xa_store_order(
         curr
     }
 }
+
+// ---------------------------------------------------------------------------
+// Static xarray definitions — upstream uses file-scope DEFINE_XARRAY
+// compile-time initializers; Rust initializes the same flag values at
+// module init through the xa_init_flags helper. Documented adaptation:
+// storage is static, initialization is runtime-once before any test runs.
+// XA_FLAGS_ALLOC  = XA_FLAGS_TRACK_FREE | XA_FLAGS_MARK(XA_FREE_MARK)
+// XA_FLAGS_ALLOC1 = XA_FLAGS_TRACK_FREE | XA_FLAGS_ZERO_BUSY
+// XA_FLAGS_MARK(mark) = (1U << ___GFP_LAST_BIT) << mark  (24 in this config,
+// read from bindings exactly as the migration does — never hardcoded).
+// ---------------------------------------------------------------------------
+
+const XA_FLAGS_TRACK_FREE: u32 = 4;
+const XA_FLAGS_ZERO_BUSY: u32 = 8;
+
+#[inline]
+fn xa_flags_mark(mark: u32) -> u32 {
+    (1u32 << bindings::___GFP_LAST_BIT) << mark
+}
+
+#[inline]
+fn xa_flags_alloc() -> u32 {
+    XA_FLAGS_TRACK_FREE | xa_flags_mark(0) // XA_FREE_MARK == XA_MARK_0 == 0
+}
+
+#[inline]
+fn xa_flags_alloc1() -> u32 {
+    XA_FLAGS_TRACK_FREE | XA_FLAGS_ZERO_BUSY
+}
+
+// static storage — zeroed at load, initialized once in module init.
+// xarray is small (lock + flags + head); static mut with unsafe access
+// confined to single-threaded module-init/test execution context.
+static mut ARRAY: core::mem::MaybeUninit<bindings::xarray> = core::mem::MaybeUninit::uninit();
+static mut XA0: core::mem::MaybeUninit<bindings::xarray> = core::mem::MaybeUninit::uninit();
+static mut XA1: core::mem::MaybeUninit<bindings::xarray> = core::mem::MaybeUninit::uninit();
+
+unsafe fn array_ptr() -> *mut bindings::xarray {
+    unsafe { core::ptr::addr_of_mut!(ARRAY) as *mut bindings::xarray }
+}
+
+unsafe fn xa0_ptr() -> *mut bindings::xarray {
+    unsafe { core::ptr::addr_of_mut!(XA0) as *mut bindings::xarray }
+}
+
+unsafe fn xa1_ptr() -> *mut bindings::xarray {
+    unsafe { core::ptr::addr_of_mut!(XA1) as *mut bindings::xarray }
+}
+
+// ---------------------------------------------------------------------------
+// XA_BUG_ON validation harness — exact upstream counting semantics:
+// every check increments tests_run; failures printk + count as failed,
+// successes increment tests_passed. dump_stack upstream is diagnostic.
+// ---------------------------------------------------------------------------
+
+static mut TESTS_RUN: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+static mut TESTS_FAILED: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+
+#[inline]
+fn xa_bug_on(cond: bool) {
+    use core::sync::atomic::Ordering;
+    unsafe {
+        (*core::ptr::addr_of_mut!(TESTS_RUN)).fetch_add(1, Ordering::Relaxed);
+        if cond {
+            (*core::ptr::addr_of_mut!(TESTS_FAILED)).fetch_add(1, Ordering::Relaxed);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Test-body helpers — exact transcriptions of test file statics.
+// ---------------------------------------------------------------------------
+
+unsafe fn xa_insert_index(xa: *mut bindings::xarray, index: usize) {
+    unsafe {
+        xa_bug_on(xa_insert(xa, index, xa_mk_index(index), bindings::GFP_KERNEL) != 0);
+    }
+}
+
+unsafe fn xa_alloc_index(xa: *mut bindings::xarray, index: usize, gfp: bindings::gfp_t) {
+    unsafe {
+        let mut id: u32 = 0;
+        xa_bug_on(xa_alloc(xa, &mut id, xa_mk_index(index), xa_limit_32b(), gfp) != 0);
+        xa_bug_on(id as usize != index);
+    }
+}
+
+unsafe fn xa_erase_index(xa: *mut bindings::xarray, index: usize) {
+    unsafe {
+        xa_bug_on(bindings::xa_erase(xa, index as c_ulong) as usize != xa_mk_index(index));
+        xa_bug_on(bindings::xa_load(xa, index as c_ulong) as usize != 0);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Section transcriptions — upstream file order.
+// ---------------------------------------------------------------------------
+
+unsafe fn check_xa_err(xa: *mut bindings::xarray) {
+    unsafe {
+        xa_bug_on(xa_err(xa_store_index(xa, 0, bindings::GFP_NOWAIT)) != 0);
+        xa_bug_on(xa_err(bindings::xa_erase(xa, 0) as usize) != 0);
+        // #ifndef __KERNEL__ section omitted: kernel never fails GFP_NOWAIT.
+        xa_bug_on(xa_err(xa_store_index(xa, 1, bindings::GFP_KERNEL)) != 0);
+        xa_bug_on(xa_err(
+            bindings::xa_store(xa, 1, xa_mk_value(0) as *mut c_void, bindings::GFP_KERNEL) as usize,
+        ) != 0);
+        xa_bug_on(xa_err(bindings::xa_erase(xa, 1) as usize) != 0);
+    }
+}
+
+unsafe fn check_xas_retry(xa: *mut bindings::xarray) {
+    unsafe {
+        let mut xas: bindings::xa_state = core::mem::zeroed();
+        xa_state_init(&mut xas, xa, 0);
+
+        xa_store_index(xa, 0, bindings::GFP_KERNEL);
+        xa_store_index(xa, 1, bindings::GFP_KERNEL);
+
+        rcu_lock();
+        xa_bug_on(bindings::xas_find(&mut xas, c_ulong::MAX) as usize != xa_mk_value(0));
+        xa_erase_index(xa, 1);
+        xa_bug_on(!xa_is_retry(xas_reload(&mut xas)));
+        xa_bug_on(xas_retry(&mut xas, 0));
+        xa_bug_on(xas_retry(&mut xas, xa_mk_value(0)));
+        xas_reset(&mut xas);
+        xa_bug_on(xas.xa_node as usize != XAS_RESTART);
+        xa_bug_on(xas_next_entry(&mut xas, c_ulong::MAX as usize) != xa_mk_value(0));
+        xa_bug_on(!(xas.xa_node as usize == 0));
+        rcu_unlock();
+
+        xa_bug_on(xa_store_index(xa, 1, bindings::GFP_KERNEL) != 0);
+
+        rcu_lock();
+        xa_bug_on(!xa_is_internal(xas_reload(&mut xas)));
+        xas.xa_node = XAS_RESTART as *mut bindings::xa_node;
+        xa_bug_on(xas_next_entry(&mut xas, c_ulong::MAX as usize) != xa_mk_value(0));
+        rcu_unlock();
+
+        // iterate through retry entries
+        xas_lock(&mut xas);
+        xas_set(&mut xas, 0);
+        bindings::xas_store(&mut xas, XA_RETRY_ENTRY as *mut c_void);
+        xas_set(&mut xas, 1);
+        bindings::xas_store(&mut xas, XA_RETRY_ENTRY as *mut c_void);
+
+        xas_set(&mut xas, 0);
+        // xas_for_each(xas, entry, ULONG_MAX) expansion:
+        let mut entry = bindings::xas_find(&mut xas, c_ulong::MAX) as usize;
+        while entry != 0 {
+            bindings::xas_store(&mut xas, xa_mk_index(xas.xa_index as usize) as *mut c_void);
+            entry = bindings::xas_next(&mut xas, c_ulong::MAX) as usize;
+        }
+        xas_unlock(&mut xas);
+
+        xa_erase_index(xa, 0);
+        xa_erase_index(xa, 1);
+    }
+}

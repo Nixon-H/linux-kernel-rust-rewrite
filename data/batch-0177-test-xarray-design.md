@@ -143,3 +143,23 @@ REMAINING for authoring (next session):
 - xas_for_each / xas_for_each_marked macro idioms — expand manually.
 - xas_find_marked/xas_next_marked transcription (marked iteration).
 - harness: tests_run/tests_passed counting + KUnit wrapper.
+
+## Transcription progress update (598 lines draft)
+DONE: xa_init_flags discovered BOUND in helpers — the hand-transcribed
+xa_init_flags in the draft can delegate to bindings::xa_init_flags instead
+(desk-check item at assembly time; migration tests use the binding).
+Transcribed in file order: xa_insert_index/xa_alloc_index/xa_erase_index
+helpers, check_xa_err, check_xas_retry (including manual xas_for_each
+expansion). Static array definitions (ARRAY/XA0/XA1) via static mut +
+runtime xa_init_flags — flags: alloc()=TRACK_FREE|(1<<___GFP_LAST_BIT)<<0,
+alloc1()=TRACK_FREE|ZERO_BUSY; ___GFP_LAST_BIT read from bindings (=24
+here), never hardcoded (migration rule).
+XA_BUG_ON harness: atomic tests_run/tests_failed counters.
+TRAP LOG: inverted-condition class struck once already (xa_erase_index
+NULL check) — every XA_BUG_ON transcription must be double-checked for
+polarity; upstream macro fires on TRUE condition being the BUG.
+NEXT: check_xa_load (1024x1024 double loop), check_xa_mark_1/2/3,
+check_xa_shrink — continuing in file order from upstream line ~175.
+Compile-smoke not yet run; foundation signatures verified against
+bindings by hand. c_ulong::MAX usage: verify Rust type inference
+accepts c_ulong::MAX as usize-domain constant — may need cast.
