@@ -65,3 +65,22 @@ dependency depth), workqueue/cond_resched usage in stress sections.
 - Encoding helpers already migrated in xarray_encoding.rs (xa_mk_value/
   xa_to_value/xa_is_value) — reuse or re-transcribe consistently.
 - 75 check functions total; locking minimal (xa_lock at 2 sites).
+
+## XARRAY_MULTI decision analysis (resolution path)
+- Migration gates multi-order behind `#[cfg(CONFIG_XARRAY_MULTI)]` —
+  faithful compile-time matching of upstream. With the symbol unset,
+  those paths are not compiled and cannot be validated.
+- Upstream XARRAY_MULTI is selected by TRANSPARENT_HUGEPAGE (off in
+  validation config). It is production-proven upstream configuration
+  (every THP-enabled distro kernel runs it).
+- DECISION: test Kconfig entry `select XARRAY_MULTI` + flip
+  TEST_XARRAY to =y, documented adaptation. Rationale: validation
+  coverage of the multi-order machinery is the majority of the test's
+  value (multi_store/multi_find/advanced/split sections); the config
+  change enables upstream-proven behavior rather than any semantic
+  deviation. Alternative (non-multi-only transcription) was rejected
+  as losing most validation value; TRANSPARENT_HUGEPAGE enablement
+  rejected as too invasive to mm behavior.
+- RISK NOTE: xarray is core mm/page-cache infrastructure — enabling
+  MULTI changes its behavior kernel-wide. Boot validation must verify
+  zero regressions across all existing suites, not just the new test.
