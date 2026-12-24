@@ -1,0 +1,27 @@
+diff --git a/lib/xarray_api.rs b/lib/xarray_api.rs
+index efdca87..5b4eb95 100644
+--- a/lib/xarray_api.rs
++++ b/lib/xarray_api.rs
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: GPL-2.0+
+ //! XArray public API — exact transcription of the xa_* layer of
+-//! lib/xarray.c for Linux 7.3.7. Draft component: NOT build-validated.
++//! lib/xarray.c for Linux 7.3.7. Build-validated as a component of the
++//! verified xarray migration — see the batch-0057/0177 closure chain.
+ 
+ use kernel::bindings;
+ use kernel::ffi::{c_int, c_uint, c_ulong, c_void};
+diff --git a/lib/xarray_xas.rs b/lib/xarray_xas.rs
+index 21d632f..20bae63 100644
+--- a/lib/xarray_xas.rs
++++ b/lib/xarray_xas.rs
+@@ -3,7 +3,8 @@
+ //! marks, iteration, multi-index split machinery and the advanced `xas_*`
+ //! API — exact transcription of lib/xarray.c for Linux 7.3.7.
+ //!
+-//! Draft component: NOT build-validated. Union field accesses in bindgen
++//! Build-validated as a component of the verified xarray migration
++//! (batch-0057/0177 closure chain). Union field accesses in bindgen
+ //! types (`private_list`/`rcu_head`, `tags`/`marks`) are isolated in the
+ //! `union_access` macros at the top so they are single-point fixes once the
+ //! exact generated binding names are confirmed — see REPORT.md.

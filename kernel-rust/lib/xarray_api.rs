@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0+
 //! XArray public API — exact transcription of the xa_* layer of
-//! lib/xarray.c for Linux 7.3.7. Draft component: NOT build-validated.
+//! lib/xarray.c for Linux 7.3.7. Build-validated as a component of the
+//! verified xarray migration — see the batch-0057/0177 closure chain.
 
 use kernel::bindings;
 use kernel::ffi::{c_int, c_uint, c_ulong, c_void};

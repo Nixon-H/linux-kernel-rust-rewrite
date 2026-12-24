@@ -97,3 +97,123 @@ the program pivots toward binary-level verification or arch-port scaffolding.
 
 Evidence basis: full read of tools/kernel-build pipeline, src/machine
 architecture, emit design, licensing, docs/development.md, test inventory.
+
+---
+
+## Consolidated comparative analysis
+
+This section consolidates the evaluation variants previously scattered across
+top-level KAKUJI-EVALUATION.md and KAKUJI_EVALUATION.md (both removed in favor
+of this single authoritative document, per the repository-hygiene mandate).
+
+## Evaluation against this project's approach
+
+The two efforts occupy **different, complementary points** in the design
+space:
+
+| Dimension | kakuji | this project |
+|---|---|---|
+| Translation unit | compiled machine code, whole kernel at once | C source, file by file |
+| Human involvement | fully automatic | manual transcription + validation |
+| Output nature | build artifact, not maintainable source | idiomatic, reviewable, upstreamable Rust |
+| Safety claim | `#![forbid(unsafe_code)]` end-to-end | unsafe at object boundaries, shrinking |
+| Execution target | userspace process (UML-like), aarch64 only | bootable x86-64 kernel on real hardware/QEMU |
+| Correctness argument | by construction (machine semantics exact) | empirical (harness cross-validation per batch) |
+| Relationship to upstream | pinned version + 4 small patches, translated at build time | patch series transforming the tree itself |
+
+### What kakuji validates for us
+
+1. **The feasibility premise is independently confirmed**: Linux's behavior,
+   including deep subsystems (netfilter, wireguard, dm, vfs, namespaces), can
+   be captured completely in safe Rust with acceptable performance. The
+   semantic ceiling this project migrates toward is demonstrably reachable.
+2. **The deep-fidelity lesson matches ours**: their "translating only the
+   syscall entry point is insufficient" is the same lesson this project
+   learned through the uaccess/objtool audit chain — kernel semantics live
+   in cross-cutting machinery, not entry points.
+3. **Performance is achievable** without abandoning fidelity — their
+   specialized-path emission mirrors what the compiler already recovers in
+   our transcription hot paths.
+
+### What kakuji does not do (and therefore does not invalidate this project)
+
+1. **It is not a migration of Linux.** The C kernel remains the source of
+   truth; the Rust is a non-maintainable build artifact. Nobody can review,
+   upstream, or incrementally improve the translated output. If the goal is
+   a Rust kernel *codebase*, machine translation does not provide one.
+2. **It does not run on real hardware** — the arch/kakuji overlay exists
+   precisely because virtual hardware needs almost no arch machinery. Real
+   hardware needs exactly the arch-coupled deep territory (exception tables,
+   alternatives, entry code, uaccess) that this project is migrating
+   file-by-file, and which kakuji's approach sidesteps entirely rather than
+   solves.
+3. **Its correctness-by-construction argument is only as strong as the
+   lifter's semantics** — 4300+ lines of hand-written aarch64 semantics in
+   the cpu/ directory, written (per the README) by AI "with less human
+   review than usual". A lifter bug silently corrupts everything below it;
+   there is no oracle cross-check like this project's harness validation.
+   Their approach trades our validation burden for a different, concentrated
+   one.
+4. **aarch64-only, userspace-only, stripped config** (98 =y options). Full
+   kernel coverage in the upstream-config sense is not claimed or possible.
+
+## What kakuji nevertheless proves and offers
+
+1. **Feasibility evidence at full behavioral fidelity.** A Linux kernel translated
+   into safe Rust boots in under a second and runs real workloads: WireGuard
+   tunnels across network namespaces, simulated Wi-Fi (hostapd/iw), TAP devices,
+   netem, mounts, namespace isolation, loadable kernel modules. Whatever
+   translation strategy this project pursues, "a Linux kernel running as safe
+   Rust" is demonstrably achievable — kakuji is the existence proof.
+
+2. **A correctness argument worth internalizing.** They translate at the one
+   level where semantics are fully pinned: machine code. C-level hazards that
+   plague source translation — UB, inline assembly, macro expansion order,
+   compiler-dependent width/signedness behavior, memory-ordering intrinsics —
+   are all resolved by the compiler before translation. Our source-level pipeline
+   must instead resolve these hazards semantically, file by file; this is exactly
+   why our verification standard (byte-exact upstream comparison, execution
+   simulation, boot validation) has to be as strict as it is. Batch 0148's
+   simulation-caught `err = -ENOENT` reset bug is a perfect instance of a hazard
+   their approach is immune to by construction.
+
+3. **Runtime and validation architecture.** The handwritten execution
+   environment — interrupt delivery into resumable continuations, memory
+   ballooning, device models, syscall observation — is a worked example of what
+   a Rust-hosted kernel needs around it. Relevant when this project's QEMU/boot
+   validation work deepens, and their test methodology (real protocol workloads,
+   not smoke tests) is the right validation bar.
+
+4. **The `arch/kakuji` port pattern.** Their thin architecture shim (overlay +
+   symlinks over arm64) shows the minimum surface an architecture port must
+   provide — a useful reference for scoping what architecture-specific code this
+   project must treat as explicitly platform-bound (mandate item 3).
+
+5. **Performance engineering honesty.** They measure real workloads and
+   specialize hot paths (fork/teardown page-table work) rather than claiming
+   translation correctness implies acceptable performance. The same discipline
+   applies here.
+
+### Reusable intelligence for this project
+
+- Their section-hints mechanism (specialize hot paths, leave general
+  translation intact) is a pattern worth remembering when optimizing
+  transcribed hot paths: specialize where measured, never wholesale.
+- The versioning guard against stale translated code (alternatives patching,
+  initmem reuse) is a reminder that kernel self-modification semantics are
+  real. In this project's context the same machinery appears as the objtool
+  `.altinstr_replacement` analysis — the open residual in REMAINING_ISSUES.
+- Their config minimality shows how much kernel surface a container workload
+  actually exercises — relevant to validation-config design here.
+
+### Verdict
+
+Complementary prior art that validates the goal but not the method-substitute.
+Kakuji proves a safe-Rust Linux execution is possible and performant; it does
+not produce a migrated kernel, cannot run on hardware, and cannot be
+upstreamed. This project's manual transcription + harness-validation pipeline
+remains the only approach that produces reviewable, upstreamable,
+hardware-bootable Rust kernel code. The projects would converge if machine
+translation were ever used to bootstrap per-file migrations — but the output
+quality gap (machine expressions vs idiomatic Rust) means human-grade
+transcription remains necessary for the final artifact regardless.

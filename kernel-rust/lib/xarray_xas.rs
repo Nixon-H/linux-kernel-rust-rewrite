@@ -3,7 +3,8 @@
 //! marks, iteration, multi-index split machinery and the advanced `xas_*`
 //! API — exact transcription of lib/xarray.c for Linux 7.3.7.
 //!
-//! Draft component: NOT build-validated. Union field accesses in bindgen
+//! Build-validated as a component of the verified xarray migration
+//! (batch-0057/0177 closure chain). Union field accesses in bindgen
 //! types (`private_list`/`rcu_head`, `tags`/`marks`) are isolated in the
 //! `union_access` macros at the top so they are single-point fixes once the
 //! exact generated binding names are confirmed — see REPORT.md.

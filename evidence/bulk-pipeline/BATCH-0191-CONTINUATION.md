@@ -1,4 +1,4 @@
-# Batch 0190 continuation surface — folio-compat.c (scoped, not started)
+# Batch 0191 continuation surface — folio-compat.c (scoped, not started)
 
 ## Strategic context
 
@@ -9,7 +9,7 @@ the object-linked validation surface (861 linked C objects, 734 unmigrated,
 (build/boot/verify/audit) amortizes across files; group files of SIMILAR risk
 so one hard file cannot block easy wins.
 
-## Batch 0190 scope decision: mm/folio-compat.c (88 lines)
+## Batch 0191 scope decision: mm/folio-compat.c (88 lines)
 
 Thin delegation wrappers over the folio API — heavily exercised kernel-wide
 during boot (mm paths are boot-critical), so boot regression has REAL teeth
@@ -89,7 +89,7 @@ folio-compat — batch separately after investigation.
 
 ## Session-end assessment
 
-Batch 0190 transcription NOT started — clean handoff. The mm inline-chain
+Batch 0191 transcription NOT started — clean handoff. The mm inline-chain
 depth confirms mm files are a distinct migration class: multi-level union
 hierarchies, config-variant resolution, memdesc flag machinery. Recommend
 fresh-session careful extraction with the model-verification discipline;
