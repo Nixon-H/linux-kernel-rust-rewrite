@@ -8,6 +8,8 @@
 #[allow(improper_ctypes)]
 unsafe extern "C" {
     fn rust_helper_rht_rcu_dereference_all(slot: *mut core::ffi::c_void) -> *mut core::ffi::c_void;
+    fn rust_helper_rht_rcu_dereference_protected(slot: *mut core::ffi::c_void) -> *mut core::ffi::c_void;
+    fn rust_helper_rht_dereference(slot: *mut core::ffi::c_void, ht: *mut bindings::rhashtable) -> *mut core::ffi::c_void;
     fn rust_helper_rht_dereference_bucket(slot: *mut core::ffi::c_void, tbl: *mut bindings::bucket_table, hash: u32) -> *mut core::ffi::c_void;
     fn rust_helper_rht_dereference_bucket_rcu(slot: *mut core::ffi::c_void, tbl: *mut bindings::bucket_table, hash: u32) -> *mut core::ffi::c_void;
     fn rust_helper_rht_dereference_rcu(slot: *mut core::ffi::c_void, ht: *mut bindings::rhashtable) -> *mut core::ffi::c_void;
@@ -596,4 +598,81 @@ unsafe fn rhashtable_remove_fast(
     params: &bindings::rhashtable_params,
 ) -> i32 {
     unsafe { __rhashtable_remove_fast(ht, obj, params, false) }
+}
+
+// ---------------------------------------------------------------------------
+// init compositions + rhltable wrappers — exact transcription
+// ---------------------------------------------------------------------------
+
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    fn __rhashtable_init_noprof(ht: *mut bindings::rhashtable, params: *const bindings::rhashtable_params, key: *mut core::ffi::c_void) -> i32;
+    fn __rhltable_init_noprof(hlt: *mut bindings::rhltable, params: *const bindings::rhashtable_params, key: *mut core::ffi::c_void) -> i32;
+    fn rhashtable_destroy(ht: *mut bindings::rhashtable) -> i32;
+    fn rhltable_destroy(hlt: *mut bindings::rhltable) -> i32;
+}
+
+/// `rhashtable_init` — exact composition: alloc_hooks instrumentation is
+/// allocation-tracking-only (documented behavior-neutral adaptation); the
+/// static lock_class_key is lockdep metadata — NULL-adapted on this
+/// non-lockdep build configuration.
+unsafe fn rhashtable_init(ht: *mut bindings::rhashtable, params: *const bindings::rhashtable_params) -> i32 {
+    unsafe { __rhashtable_init_noprof(ht, params, core::ptr::null_mut()) }
+}
+
+/// `rhltable_init` — same composition for the list variant.
+unsafe fn rhltable_init(hlt: *mut bindings::rhltable, params: *const bindings::rhashtable_params) -> i32 {
+    unsafe { __rhltable_init_noprof(hlt, params, core::ptr::null_mut()) }
+}
+
+/// `rhltable_insert_key` — exact: PTR_ERR of the raw insert result. In the
+/// rhlist path non-null non-error returns are impossible (duplicates splice
+/// and return NULL), so the PTR_ERR idiom is exact: NULL→0, ERR_PTR→errno.
+unsafe fn rhltable_insert_key(
+    hlt: *mut bindings::rhltable,
+    key: *const core::ffi::c_void,
+    list: *mut bindings::rhlist_head,
+    params: &bindings::rhashtable_params,
+) -> i32 {
+    unsafe {
+        rust_helper_PTR_ERR(__rhashtable_insert_fast(&mut (*hlt).ht, key, &mut (*list).rhead, params, true)) as i32
+    }
+}
+
+/// `rhltable_insert` — exact: key computed from the object at key_offset.
+unsafe fn rhltable_insert(
+    hlt: *mut bindings::rhltable,
+    list: *mut bindings::rhlist_head,
+    params: &bindings::rhashtable_params,
+) -> i32 {
+    unsafe {
+        let key = (rht_obj(&(*hlt).ht, &(*list).rhead) as *const u8).add(params.key_offset as usize) as *const core::ffi::c_void;
+        rhltable_insert_key(hlt, key, list, params)
+    }
+}
+
+/// `rhltable_lookup` — exact: container_of on the matched head. Must be
+/// called under rcu_read_lock per upstream __must_hold_shared(RCU).
+unsafe fn rhltable_lookup(
+    hlt: *mut bindings::rhltable,
+    key: *const core::ffi::c_void,
+    params: &bindings::rhashtable_params,
+) -> *mut bindings::rhlist_head {
+    unsafe {
+        let he = __rhashtable_lookup(&mut (*hlt).ht, key, params);
+        if !he.is_null() {
+            (he as *mut u8).sub(core::mem::offset_of!(bindings::rhlist_head, rhead)) as *mut bindings::rhlist_head
+        } else {
+            core::ptr::null_mut()
+        }
+    }
+}
+
+/// `rhltable_remove` — exact: rhlist=true removal.
+unsafe fn rhltable_remove(
+    hlt: *mut bindings::rhltable,
+    list: *mut bindings::rhlist_head,
+    params: &bindings::rhashtable_params,
+) -> i32 {
+    unsafe { __rhashtable_remove_fast(&mut (*hlt).ht, &mut (*list).rhead, params, true) }
 }

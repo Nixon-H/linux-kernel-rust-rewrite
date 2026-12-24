@@ -289,3 +289,22 @@ REMAINING (next session):
    are migration-exported; usage pattern from upstream test
 4. Test bodies in upstream order; threadfunc last
 5. Harness + validation
+
+## Defect class: C usual-arithmetic-conversion sign mixing (NEW — banked)
+
+Caught by boot validation 0180: `rht_grow_above_max` upstream compares
+`atomic_read(&ht->nelems) >= ht->max_elems` — int vs unsigned int, so C
+converts BOTH to unsigned. max_elems defaults to 1u<<31 (0x80000000).
+Transcribing as signed i32 comparison makes max_elems negative →
+`0 >= negative` always true → every fast-path insert fails -E2BIG at
+element 0. Slow path unaffected (no grow_above_max check), which made
+the signature distinctive: fast-only failure, first element.
+
+Rule: ANY C comparison mixing signed/unsigned operands must be
+transcribed with the C conversion applied explicitly — when either
+operand is unsigned, compare in the unsigned type. Audit pattern:
+`atomic_read(...) [<>]= expr as i32` is a red flag whenever expr can
+exceed i32::MAX or the other operand is unsigned in C.
+
+Also fixed same-class comparisons in grow_above_100/75/shrink_below_30
+for exactness (small-positive values made them behaviorally benign).

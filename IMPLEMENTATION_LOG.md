@@ -1048,6 +1048,47 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
 - Boot validation: pass:4 fail:0 — zero failures.
 - Inventory: 202 artifacts, 199 deleted C sources, 148 series patches.
 
+## Batch 0180: test_rhashtable — full concurrent hash-table validation
+- lib/test_rhashtable.c (890 lines) -> lib/test_rhashtable_rust.rs (2201
+  lines): validates the migrated lib/rhashtable.c end-to-end — the deepest
+  public-API inline layer in the program (lookup/insert/remove chains with
+  nulls-marker lock-bit pointer encoding, rhlist duplicate splicing,
+  elasticity accounting, future_tbl resize chasing, walk/iter machinery).
+- Coverage validated: 4x single-threaded runs x 50000 entries with
+  insert/lookup/remove cycles, all 8 bucket-walk traversals conforming
+  exactly (counted=50000 nelems=50000 entries=50000); max_size boundary
+  with -E2BIG expectation; keyed insert-duplicates family (fast+slow x
+  cnt 2/3) exercising obj_hashfn/obj_cmpfn keyed compare paths and rhlist
+  duplicate-chain splicing; rhashtable_next_key full-coverage iteration
+  plus ERR_PTR(-ENOENT) on missing prev_key; the 10-thread concurrent
+  access test with the upstream startup-barrier protocol (atomic
+  decrement-and-test, wait_event_interruptible release at -1, stepped
+  remove/relookup verification); rhltable random add/delete bitmap
+  cross-validation.
+- Harness caught one genuine transcription defect pre-closure: C
+  usual-arithmetic-conversion sign mixing — upstream rht_grow_above_max
+  compares int nelems against unsigned max_elems (default 1u<<31), so C
+  converts both operands unsigned; the transcription compared signed i32,
+  making max_elems negative and every fast-path insert fail -E2BIG at
+  element 0 (slow path unaffected — no grow check — making the signature
+  distinctive). Rule banked in the scaffold: any C comparison mixing
+  signed/unsigned operands must apply the conversion explicitly; audit
+  pattern `atomic_read(...) cmp expr as i32` is a red flag when expr can
+  exceed i32::MAX. Same-class comparisons corrected in
+  grow_above_100/75/shrink_below_30 for exactness.
+- Public-API transcription notes: jhash is header-inline only (exact
+  transcription with wrapping arithmetic); insert/lookup/remove chains
+  compose over the migration rust_helper_rht_* accessor layer; raw
+  chain-advance discipline (rcu_dereference_all) vs decoded-entry
+  comparison preserved exactly; remove err-state machine (-ENOENT/1/0)
+  with rhlist sub-scan do-while semantics; wait_event_interruptible
+  interrupt path skips finish_wait per upstream goto __out flow.
+- Validation: QEMU boot zero Test-failed lines, zero element errors,
+  zero WARN/BUG/panic, "test_rhashtable: all tests passed",
+  rhashtable_next_key pass, max_size boundary correct.
+- Closure: compile zero-warning; patch byte-exact both directions;
+  full build RC=0; manifest 204 artifacts / 201 deleted / 70 control.
+
 ## Batch 0179: kunit_iov_iter — 17-case migrated-iterator validation
 - lib/tests/kunit_iov_iter.c (1250 lines) -> kunit_iov_iter_rust.rs (1781
   lines): the highest-validation-value remaining test — exercises the

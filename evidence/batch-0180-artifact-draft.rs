@@ -40,8 +40,7 @@ unsafe extern "C" {
     fn kthread_should_stop() -> bool;
     fn wake_up_process(p: *mut core::ffi::c_void) -> i32;
     // scheduler hints
-    fn _cond_resched() -> i32;
-    fn __might_resched(file: *const core::ffi::c_char, line: i32, preempt_offset: i32);
+    fn rust_helper_rht_cond_resched();
 }
 
 // ---------------------------------------------------------------------------
@@ -324,14 +323,9 @@ unsafe fn is_err(ptr: *mut core::ffi::c_void) -> bool {
     (ptr as usize) >= usize::MAX - 4095
 }
 
-/// upstream cond_resched() — __might_resched + _cond_resched composition.
-/// The might_resched half is debug/instrumentation; transcribed faithfully.
-unsafe fn cond_resched_compose() {
-    unsafe {
-        __might_resched(core::ptr::null(), 0, 0);
-        _cond_resched();
-    }
-}
+// upstream cond_resched() — transcribed as rust_helper_rht_cond_resched,
+// the migration helper that is the exact upstream inline expansion
+// (including the internal might_resched machinery).
 
 // ---------------------------------------------------------------------------
 // rhashtable public-API inline layer — exact transcription of upstream
@@ -620,7 +614,7 @@ unsafe extern "C" {
     fn rust_helper_ERR_PTR(err: i64) -> *mut core::ffi::c_void;
     fn rust_helper_PTR_ERR(ptr: *const core::ffi::c_void) -> i64;
     fn rust_helper_IS_ERR(ptr: *const core::ffi::c_void) -> bool;
-    fn rust_helper_rcu_access_pointer(slot: *mut core::ffi::c_void) -> *mut core::ffi::c_void;
+    fn rust_helper_rht_rcu_access_pointer(slot: *mut core::ffi::c_void) -> *mut core::ffi::c_void;
     fn rhashtable_insert_slow(ht: *mut bindings::rhashtable, key: *const core::ffi::c_void, obj: *mut bindings::rhash_head) -> *mut core::ffi::c_void;
     fn __rht_bucket_nested(tbl: *mut bindings::bucket_table, hash: u32) -> *mut core::ffi::c_void;
 }
@@ -629,13 +623,13 @@ const RHT_ELASTICITY: i32 = 16; // upstream 16u
 
 /// `rht_grow_above_max` — exact.
 unsafe fn rht_grow_above_max(ht: *const bindings::rhashtable, _tbl: *const bindings::bucket_table) -> bool {
-    unsafe { rust_helper_atomic_read(&(*ht).nelems as *const _ as *mut _) >= (*ht).max_elems as i32 }
+    unsafe { (rust_helper_atomic_read(&(*ht).nelems as *const _ as *mut _) as u32) >= (*ht).max_elems }
 }
 
 /// `rht_grow_above_100` — exact.
 unsafe fn rht_grow_above_100(ht: *const bindings::rhashtable, tbl: *const bindings::bucket_table) -> bool {
     unsafe {
-        rust_helper_atomic_read(&(*ht).nelems as *const _ as *mut _) > rust_helper_rht_tbl_size(tbl) as i32
+        (rust_helper_atomic_read(&(*ht).nelems as *const _ as *mut _) as u32) > rust_helper_rht_tbl_size(tbl)
             && ((*ht).p.max_size == 0 || rust_helper_rht_tbl_size(tbl) < (*ht).p.max_size)
     }
 }
@@ -643,7 +637,7 @@ unsafe fn rht_grow_above_100(ht: *const bindings::rhashtable, tbl: *const bindin
 /// `rht_grow_above_75` — exact: expand when exceeding 75% load.
 unsafe fn rht_grow_above_75(ht: *const bindings::rhashtable, tbl: *const bindings::bucket_table) -> bool {
     unsafe {
-        rust_helper_atomic_read(&(*ht).nelems as *const _ as *mut _) > (rust_helper_rht_tbl_size(tbl) / 4 * 3) as i32
+        (rust_helper_atomic_read(&(*ht).nelems as *const _ as *mut _) as u32) > rust_helper_rht_tbl_size(tbl) / 4 * 3
             && ((*ht).p.max_size == 0 || rust_helper_rht_tbl_size(tbl) < (*ht).p.max_size)
     }
 }
@@ -682,7 +676,7 @@ unsafe fn __rhashtable_insert_fast(
 
         // expansion-in-flight escape — exact upstream slow_path semantics
         let future_slot = rust_helper_rht_tbl_future_slot(tbl);
-        if !rust_helper_rcu_access_pointer(future_slot).is_null() {
+        if !rust_helper_rht_rcu_access_pointer(future_slot).is_null() {
             rust_helper_rht_unlock(tbl, bkt, flags);
             rust_helper_rcu_read_unlock();
             return rhashtable_insert_slow(ht, key, obj);
@@ -801,7 +795,7 @@ unsafe extern "C" {
 /// `rht_shrink_below_30` — exact: shrink beneath 30% load.
 unsafe fn rht_shrink_below_30(ht: *const bindings::rhashtable, tbl: *const bindings::bucket_table) -> bool {
     unsafe {
-        rust_helper_atomic_read(&(*ht).nelems as *const _ as *mut _) < (rust_helper_rht_tbl_size(tbl) * 3 / 10) as i32
+        (rust_helper_atomic_read(&(*ht).nelems as *const _ as *mut _) as u32) < rust_helper_rht_tbl_size(tbl) * 3 / 10
             && rust_helper_rht_tbl_size(tbl) > (*ht).p.min_size as u32
     }
 }
@@ -944,7 +938,7 @@ unsafe extern "C" {
     fn __rhashtable_init_noprof(ht: *mut bindings::rhashtable, params: *const bindings::rhashtable_params, key: *mut core::ffi::c_void) -> i32;
     fn __rhltable_init_noprof(hlt: *mut bindings::rhltable, params: *const bindings::rhashtable_params, key: *mut core::ffi::c_void) -> i32;
     fn rhashtable_destroy(ht: *mut bindings::rhashtable) -> i32;
-    fn rhltable_destroy(hlt: *mut bindings::rhltable) -> i32;
+    fn rhashtable_free_and_destroy(ht: *mut bindings::rhashtable, free_fn: *mut core::ffi::c_void, arg: *mut core::ffi::c_void);
 }
 
 /// `rhashtable_init` — exact composition: alloc_hooks instrumentation is
@@ -953,6 +947,12 @@ unsafe extern "C" {
 /// non-lockdep build configuration.
 unsafe fn rhashtable_init(ht: *mut bindings::rhashtable, params: *const bindings::rhashtable_params) -> i32 {
     unsafe { __rhashtable_init_noprof(ht, params, core::ptr::null_mut()) }
+}
+
+/// `rhltable_destroy` — exact inline composition:
+/// rhltable_free_and_destroy(hlt, NULL, NULL) → rhashtable_free_and_destroy(&hlt->ht, ...).
+unsafe fn rhltable_destroy(hlt: *mut bindings::rhltable) {
+    unsafe { rhashtable_free_and_destroy(&mut (*hlt).ht, core::ptr::null_mut(), core::ptr::null_mut()) }
 }
 
 /// `rhltable_init` — same composition for the list variant.
@@ -1126,7 +1126,7 @@ unsafe fn ktime_get_ns() -> i64 {
 unsafe fn cond_resched_rcu() {
     unsafe {
         rust_helper_rcu_read_unlock();
-        _cond_resched();
+        rust_helper_rht_cond_resched();
         rust_helper_rcu_read_lock();
     }
 }
@@ -1140,7 +1140,7 @@ unsafe fn insert_retry(ht: *mut bindings::rhashtable, obj: *mut TestObj, params:
         let mut err;
         loop {
             retries += 1;
-            _cond_resched();
+            rust_helper_rht_cond_resched();
             err = rhashtable_insert_fast(ht, &mut (*obj).node, params);
             if err == -(bindings::ENOMEM as i32) && ENOMEM_RETRY {
                 enomem_retries += 1;
@@ -1270,7 +1270,7 @@ unsafe fn test_rhashtable(ht: *mut bindings::rhashtable, array: *mut TestObj, en
                 rhashtable_remove_fast(ht, &mut (*obj).node, test_rht_params_ref());
             }
 
-            _cond_resched();
+            rust_helper_rht_cond_resched();
             j += 1;
         }
 
@@ -1497,7 +1497,7 @@ unsafe fn test_rhltable(entries_in: u32) -> i32 {
             let mut ii = get_random_u32_below(entries);
             let prand = get_random_u32_below(4);
 
-            _cond_resched();
+            rust_helper_rht_cond_resched();
 
             err = rhltable_remove(&mut RHLT, &mut (*rhl_test_objects.add(ii as usize)).list_node, test_rht_params_ref());
             if bm_test_bit(ii, obj_in_table) {
@@ -1549,7 +1549,7 @@ unsafe fn test_rhltable(entries_in: u32) -> i32 {
 
         i = 0;
         while i < entries {
-            _cond_resched();
+            rust_helper_rht_cond_resched();
             err = rhltable_remove(&mut RHLT, &mut (*rhl_test_objects.add(i as usize)).list_node, test_rht_params_ref());
             if bm_test_bit(i, obj_in_table) {
                 if warn_cond!(err != 0, "cannot remove element at slot") {
@@ -1724,7 +1724,8 @@ unsafe fn test_insert_dup(rhl_test_objects: *mut TestObjRhl, cnt: u32, slow: boo
             } else {
                 err = rhltable_insert(rhlt, &mut (*rhl_test_objects.add(i as usize)).list_node, test_rht_params_dup_ref());
             }
-            if warn_cond!(err != 0, "error on element") {
+            if err != 0 {
+                pr_warn!("error {} on element {}/{} ({})\n", err, i, cnt, if slow { "slow" } else { "fast" });
                 rhltable_destroy(rhlt);
                 bindings::kfree(rhlt as *const core::ffi::c_void);
                 return 0;
@@ -1903,7 +1904,7 @@ unsafe fn thread_lookup_test(tdata: *mut ThreadData) -> i32 {
                 err += 1;
             }
 
-            _cond_resched();
+            rust_helper_rht_cond_resched();
             i += 1;
         }
         err
@@ -1973,7 +1974,7 @@ unsafe extern "C" fn threadfunc(data: *mut core::ffi::c_void) -> i32 {
                         }
                         (*objs.add(i as usize)).value.id = TEST_INSERT_FAIL;
 
-                        _cond_resched();
+                        rust_helper_rht_cond_resched();
                         i += step as u32;
                     }
                     if failed {
