@@ -1560,3 +1560,19 @@ creation/teardown at boot: among the highest-traffic paths in the kernel.
 Stage-3 review PASS (copy ordering, config exclusions, union offset
 equivalences verified pointwise). Audit: 237/237 artifacts, 84/84 controls,
 235/235 deletions, zero errors.
+
+## Batch 0206 — mm/init-mm.c — CLOSED audit-clean
+
+The master mm_struct static. Strongest validation in the program to date:
+byte-for-byte object-level equality against the pristine C object across
+the entire 1160-byte upstream extent, relocations identical. Two real
+ground-truth catches fixed pre-boot: swapper_pg_dir is a macro alias for
+init_top_pgt (relocation target corrected exactly), and the flexible-array
+cpumask tail extension initially missed. Rust capability established:
+self-referential static addresses in const-eval initializers compile under
+rustc 1.100.1 and emit C-identical self-relocations — the LIST_HEAD static
+class is now migratable shim-free kernel-wide. Documented size adaptation
+(1216 vs 1160, inert trailing slack from Rust alignment rules). Boot
+1231/0 — the entire memory-management initialization ran on the
+Rust-constructed init_mm. Audit: 238/238 artifacts, 84/84 controls,
+236/236 deletions, zero errors.
