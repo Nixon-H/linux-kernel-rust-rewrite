@@ -83,3 +83,20 @@ Each child re-pays bootstrap (~30-90 min estimated) — acceptable for
 batches of 4+ hours of transcription work, wasteful for small ones.
 Batch sizing must respect the fixed-cost amortization. ACU spend is the
 explicit goal-authorized tradeoff for critical-path compression.
+
+## BLOCKER STATUS (pilot launch attempt)
+
+Pilot launch via `devin cloud drs sandbox-create` failed with
+**403 out_of_quota — organization billing-restricted**. The multi-session
+pathway is fully designed and mechanically ready (branch pushed current,
+instruction documents in-repo, bootstrap pathway validated) but execution
+requires the org quota to be restored — a user-side action.
+
+The interface discovery is banked: `devin cloud drs sandbox-create --repo
+Nixon-H/linux-kernel-rust-rewrite --prompt ...` is the launch mechanism;
+the launch prompt references the in-repo instruction document directly.
+
+Until quota restores, throughput is sequential single-session only. The
+pilot remains the correct first action of any future session the moment
+quota is available; alternatively the user can launch additional local
+`devin` CLI sessions manually pointed at the same instruction documents.
