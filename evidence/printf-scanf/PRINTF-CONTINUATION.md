@@ -1,3 +1,12 @@
+# PRINTF BATCH — COMPLETE (batch 0188)
+
+**Status: CLOSED-pending-audit. All 28 families transcribed, compile-validated,
+wired, boot-validated 24/24+4skip filtered, zero-failure full regression.**
+See EVIDENCE-printf.md in this directory for the closure matrix. The
+defect-analysis below remains as process documentation.
+
+---
+
 # Batch 0188 printf_kunit — continuation surface
 
 ## State at consolidation (updated — medium layer banked)

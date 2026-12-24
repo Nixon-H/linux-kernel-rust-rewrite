@@ -1399,6 +1399,40 @@ Defects caught pre-closure:
 
 Manifest: 211 artifacts / 208 deleted / 156 patches / 73 controls.
 
+## Batch 0188 — printf_kunit: complete vsprintf validation surface (28 cases)
+
+The deepest validation harness in the program migrated with zero reduction:
+the upstream printf KUnit suite validates the migrated vsprintf through its
+widest behavioral surface — making the validation fully circular (Rust
+vsprintf validated by Rust printf tests through the real variadic ABI).
+
+**Validation**: filtered boot 24 pass / 4 skip / 0 fail — the 4 skips are the
+exact upstream CRNG-readiness-gated cases (hash_pointer, invalid_pointer,
+kernel_ptr, errptr) exercising the kunit_skip composition through
+kunit_try_catch_throw. Full boot regression pending.
+
+**Implementation content**:
+- C-variadic six-check validation core exact: canary-padded writes, random
+  truncation through get_random_u32_inclusive, kvasprintf allocation pass
+- 28 case families: simple formats, narrowing matrices, hash/null/error/
+  invalid pointers, resource/range, network (in4/in6/socket), time/date,
+  uuid, hex strings, mac, bitmap, fourcc, dentry, fwnode, flags
+- dentry runtime-fixture construction: upstream's self-referential static
+  array cannot exist in Rust — constructed at runtime with byte-identical
+  memory semantics (qstr union + d_shortname back-pointers)
+- kunit_skip exact composition: WRITE_ONCE status + scnprintf comment +
+  diverging kunit_try_catch_throw — no adaptation
+
+**Defect caught by the harness (working as designed)**: __GFP_BITS_MASK
+hardcoded as 0x7fffff — one bit short. The numeric-fallback %pGg cases
+failed ret!=elen because vsprintf correctly decoded bit 23 (ZEROTAGS) as a
+named flag. Config audit: LOCKDEP/KASAN_HW_TAGS absent, enum ends at
+ZEROTAGS(23), LAST_BIT=24, mask=0xffffff. The audit red flag documented in
+the continuation surface was exactly right — the composite constants
+(GFP_TRANSHUGE etc.) only touched low bits and could not validate the mask
+top. Lesson banked: config-derived enum arithmetic must be computed from
+the actual enum order with explicit config verification, never assumed.
+
 ## Batch 0187 (SCOPED) — printf_kunit + scanf_kunit validation pair
 
 Both validate the batch-0182 migrated vsprintf/vsscanf. Machinery surface

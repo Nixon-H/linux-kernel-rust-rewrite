@@ -36,6 +36,8 @@
 #![allow(unused_unsafe)]
 
 use core::ffi::{c_char, c_int, c_void, VaList};
+#[allow(unused_imports)]
+use kernel::prelude::kunit_tests;
 
 const __LOG_PREFIX: &[u8] = b"printf_kunit\0";
 
@@ -110,6 +112,8 @@ unsafe fn do_test(
         let ret = vsnprintf(tb, bufsize, fmt, ap.clone());
 
         if ret != elen {
+            kernel::pr_err!("printf_kunit ret mismatch: fmt={} bufsize={} ret={} elen={}\n",
+                core::ffi::CStr::from_ptr(fmt), bufsize as c_int, ret, elen);
             *failures += 1;
             return;
         }
@@ -153,6 +157,9 @@ unsafe fn do_test(
             return;
         }
         if memcmp(tb as *const c_void, expect as *const c_void, written) != 0 {
+            // upstream KUNIT_FAIL diagnostic exact: wrote X expected Y
+            kernel::pr_err!("printf_kunit mismatch: wrote '{}', expected '{}'\n",
+                core::ffi::CStr::from_ptr(tb), core::ffi::CStr::from_ptr(expect));
             *failures += 1;
         }
     }
@@ -339,7 +346,7 @@ unsafe fn error_pointer_body(failures: *mut u32) {
 // kunit_try_catch_throw diverging, kunit_get_current_test.
 
 extern "C" {
-    fn kunit_get_current_test() -> *mut kernel::bindings::kunit;
+    fn rust_helper_kunit_get_current_test() -> *mut kernel::bindings::kunit;
     fn kunit_try_catch_throw(try_catch: *mut kernel::bindings::kunit_try_catch) -> !;
     fn scnprintf(buf: *mut c_char, size: usize, fmt: *const c_char, ...) -> c_int;
 }
@@ -347,7 +354,7 @@ extern "C" {
 /// upstream kunit_skip exact — diverging nonlocal exit.
 unsafe fn kunit_skip(reason: *const c_char) -> ! {
     unsafe {
-        let test = kunit_get_current_test();
+        let test = rust_helper_kunit_get_current_test();
         core::ptr::write_volatile(
             core::ptr::addr_of_mut!((*test).status),
             kernel::bindings::kunit_status_KUNIT_SKIPPED,
@@ -812,4 +819,324 @@ unsafe fn bitmap_body(failures: *mut u32) {
         *failures += test!(c"0-19|0-19", "%20pbl|%*pbl", bp as *const c_void, 20 as c_int, bp as *const c_void);
         large_bitmap_body(failures);
     }
+}
+
+// ---------- flags — upstream exact with validated layout constants ----------
+//
+// pft table constants for THIS config anchored against the validated
+// vsprintf migration: SECTIONS/NODES/LAST_CPUPID/KASAN width 0;
+// ZONES width 2 shift 62 mask 3. GFP constant chain verified against
+// bindings anchors: GFP_ATOMIC=0x820 ✓ GFP_KERNEL=0xCC0 ✓.
+
+struct PftRow {
+    width: u32,
+    shift: u32,
+    mask: u64,
+    fmt_hex: bool, // false="%d" true="%#x"
+    name: &'static core::ffi::CStr,
+}
+
+const PFT: &[PftRow] = &[
+    PftRow { width: 0, shift: 0, mask: 0, fmt_hex: false, name: c"section" },
+    PftRow { width: 0, shift: 0, mask: 0, fmt_hex: false, name: c"node" },
+    PftRow { width: 2, shift: 62, mask: 3, fmt_hex: false, name: c"zone" },
+    PftRow { width: 0, shift: 0, mask: 0, fmt_hex: true, name: c"lastcpupid" },
+    PftRow { width: 0, shift: 0, mask: 0, fmt_hex: true, name: c"kasantag" },
+];
+
+const NR_PAGEFLAGS_V: u32 = 21;
+const PAGEFLAGS_MASK_V: u64 = 0x1fffff;
+const PG_UPTODATE: u32 = 3;
+const PG_DIRTY: u32 = 4;
+const PG_LRU: u32 = 5;
+const PG_ACTIVE: u32 = 8;
+const PG_SWAPBACKED: u32 = 17;
+
+/// upstream page_flags_test exact — builds cmp_buf with the same layout
+/// constants, then validates %pGp output against it (self-consistent
+/// construction exact).
+unsafe fn page_flags_test(
+    section: u64, node: u64, zone: u64, last_cpupid: u64, kasan_tag: u64,
+    mut flags: u64, name: *const c_char, cmp_buf: *mut c_char,
+    failures: *mut u32,
+) {
+    unsafe {
+        let values = [section, node, zone, last_cpupid, kasan_tag];
+        for i in 0..5 {
+            flags |= (values[i] & PFT[i].mask) << PFT[i].shift;
+        }
+        let mut size = snprintf(cmp_buf, BUF_SIZE, c"%#lx(".as_ptr(), flags);
+        let mut append = false;
+        if flags & PAGEFLAGS_MASK_V != 0 {
+            size += snprintf(cmp_buf.offset(size as isize), (BUF_SIZE as c_int - size) as usize, c"%s".as_ptr(), name);
+            append = true;
+        }
+        for i in 0..5 {
+            if PFT[i].width == 0 {
+                continue;
+            }
+            if append {
+                size += snprintf(cmp_buf.offset(size as isize), (BUF_SIZE as c_int - size) as usize, c"|".as_ptr());
+            }
+            size += snprintf(cmp_buf.offset(size as isize), (BUF_SIZE as c_int - size) as usize,
+                c"%s=".as_ptr(), PFT[i].name.as_ptr());
+            let v = (values[i] & PFT[i].mask) as c_int;
+            if PFT[i].fmt_hex {
+                size += snprintf(cmp_buf.offset(size as isize), (BUF_SIZE as c_int - size) as usize,
+                    c"%#x".as_ptr(), v as u32);
+            } else {
+                size += snprintf(cmp_buf.offset(size as isize), (BUF_SIZE as c_int - size) as usize,
+                    c"%d".as_ptr(), v);
+            }
+            append = true;
+        }
+        snprintf(cmp_buf.offset(size as isize), (BUF_SIZE as c_int - size) as usize, c")".as_ptr());
+        // validate %pGp output against the constructed expectation
+        let elen = core::ffi::CStr::from_ptr(cmp_buf).count_bytes() as c_int;
+        *failures += test_passes(cmp_buf, elen, c"%pGp".as_ptr(), &flags as *const u64 as *const c_void);
+    }
+}
+
+// GFP constants — chain arithmetic verified against bindings anchors.
+const VM_READ_V: u64 = 1;
+const VM_EXEC_V: u64 = 4;
+const VM_MAYREAD_V: u64 = 16;
+const VM_MAYWRITE_V: u64 = 32;
+const VM_MAYEXEC_V: u64 = 64;
+const GFP_TRANSHUGE_V: u32 = 0x1c24ca;
+const GFP_ATOMIC_V: u32 = 0x820;
+const __GFP_DMA_V: u32 = 0x1;
+const __GFP_HIGH_V: u32 = 0x20;
+const __GFP_BITS_MASK_V: u32 = 0xffffff;
+
+/// upstream flags exact — kunit_kmalloc precedent: plain allocation
+/// composition per the string_helpers migration.
+unsafe fn flags_body(failures: *mut u32) {
+    unsafe {
+        let cmp_buffer = rust_helper_kzalloc(BUF_SIZE, GFP_KERNEL_VAL) as *mut c_char;
+        if cmp_buffer.is_null() {
+            *failures += 1;
+            return;
+        }
+        let mut flags: u64 = 0;
+        page_flags_test(0, 0, 0, 0, 0, flags, c"".as_ptr(), cmp_buffer, failures);
+        flags = 1u64 << NR_PAGEFLAGS_V;
+        page_flags_test(0, 0, 0, 0, 0, flags, c"".as_ptr(), cmp_buffer, failures);
+        flags |= (1u64 << PG_UPTODATE) | (1u64 << PG_DIRTY) | (1u64 << PG_LRU)
+            | (1u64 << PG_ACTIVE) | (1u64 << PG_SWAPBACKED);
+        page_flags_test(1, 1, 1, 0x1fffff, 1, flags,
+            c"uptodate|dirty|lru|active|swapbacked".as_ptr(), cmp_buffer, failures);
+        flags = VM_READ_V | VM_EXEC_V | VM_MAYREAD_V | VM_MAYWRITE_V | VM_MAYEXEC_V;
+        *failures += test!(c"read|exec|mayread|maywrite|mayexec", "%pGv", &flags as *const u64 as *const c_void);
+        let mut gfp: u32 = GFP_TRANSHUGE_V;
+        *failures += test!(c"GFP_TRANSHUGE", "%pGg", &gfp as *const u32 as *const c_void);
+        gfp = GFP_ATOMIC_V | __GFP_DMA_V;
+        *failures += test!(c"GFP_ATOMIC|GFP_DMA", "%pGg", &gfp as *const u32 as *const c_void);
+        gfp = __GFP_HIGH_V;
+        *failures += test!(c"__GFP_HIGH", "%pGg", &gfp as *const u32 as *const c_void);
+        // untranslated flags remain numeric
+        gfp = !__GFP_BITS_MASK_V;
+        snprintf(cmp_buffer, BUF_SIZE, c"%#lx".as_ptr(), gfp as u64);
+        let elen = core::ffi::CStr::from_ptr(cmp_buffer).count_bytes() as c_int;
+        *failures += test_passes(cmp_buffer, elen, c"%pGg".as_ptr(), &gfp as *const u32 as *const c_void);
+        snprintf(cmp_buffer, BUF_SIZE, c"__GFP_HIGH|%#lx".as_ptr(), gfp as u64);
+        gfp |= __GFP_HIGH_V;
+        let elen2 = core::ffi::CStr::from_ptr(cmp_buffer).count_bytes() as c_int;
+        *failures += test_passes(cmp_buffer, elen2, c"%pGg".as_ptr(), &gfp as *const u32 as *const c_void);
+        kfree(cmp_buffer as *const c_void);
+    }
+}
+
+// ---------- dentry — runtime fixture construction, upstream exact ----------
+//
+// Upstream's test_dentry[4] is a self-referential static array: qstr.name
+// points at each entry's own d_iname storage and d_parent links entries.
+// Rust statics cannot self-reference; the fixture is constructed at runtime
+// with byte-identical memory semantics — documented adaptation, validation
+// content exact.
+
+/// construct one dentry: zeroed, d_iname copied, qstr{name→own d_iname, len},
+/// d_parent linkage. Exact upstream fixture semantics.
+unsafe fn init_test_dentry(d: *mut kernel::bindings::dentry, name: &[u8], parent: *mut kernel::bindings::dentry) {
+    unsafe {
+        core::ptr::write_bytes(d as *mut u8, 0, core::mem::size_of::<kernel::bindings::dentry>());
+        // d_iname = d_shortname.string — copy name bytes
+        let shortname = core::ptr::addr_of_mut!((*d).d_shortname);
+        let string_ptr = core::ptr::addr_of_mut!((*shortname).string) as *mut u8;
+        core::ptr::copy_nonoverlapping(name.as_ptr(), string_ptr, name.len());
+        *string_ptr.add(name.len()) = 0;
+        // qstr: len in the nested anon struct, name → own d_iname
+        let qstr_ptr = core::ptr::addr_of_mut!((*d).__bindgen_anon_1.d_name);
+        (*qstr_ptr).__bindgen_anon_1.__bindgen_anon_1.len = name.len() as u32;
+        (*qstr_ptr).__bindgen_anon_1.__bindgen_anon_1.hash = 0;
+        (*qstr_ptr).name = string_ptr;
+        (*d).d_parent = parent;
+    }
+}
+
+/// upstream dentry exact.
+unsafe fn dentry_body(failures: *mut u32) {
+    unsafe {
+        // fixture: 4 dentries — foo/bravo self-parented at [0]/[1],
+        // alfa parented to bravo, romeo to alfa — upstream exact topology:
+        // [0] foo parent self, [1] bravo parent [0]?? — NO: upstream [1]
+        // parent is &test_dentry[0]. Verify: extraction lines 498-511.
+        let layout = core::alloc::Layout::array::<kernel::bindings::dentry>(4).unwrap();
+        let base = rust_helper_kzalloc(4 * core::mem::size_of::<kernel::bindings::dentry>(), GFP_KERNEL_VAL)
+            as *mut kernel::bindings::dentry;
+        let _ = layout;
+        if base.is_null() {
+            *failures += 1;
+            return;
+        }
+        init_test_dentry(base, b"foo", base);
+        init_test_dentry(base.add(1), b"bravo", base);
+        init_test_dentry(base.add(2), b"alfa", base.add(1));
+        init_test_dentry(base.add(3), b"romeo", base.add(2));
+
+        let d0 = base as *const c_void;
+        let d2 = base.add(2) as *const c_void;
+        let d3 = base.add(3) as *const c_void;
+        *failures += test!(c"foo", "%pd", d0);
+        *failures += test!(c"foo", "%pd2", d0);
+        *failures += test!(c"(null)", "%pd", core::ptr::null::<c_void>());
+        *failures += test!(c"(efault)", "%pd", 0x000000abusize as *const c_void);
+        *failures += test!(c"(null)", "%pD", core::ptr::null::<c_void>());
+        *failures += test!(c"(efault)", "%pD", 0x000000abusize as *const c_void);
+        *failures += test!(c"romeo", "%pd", d3);
+        *failures += test!(c"alfa/romeo", "%pd2", d3);
+        *failures += test!(c"bravo/alfa/romeo", "%pd3", d3);
+        *failures += test!(c"/bravo/alfa/romeo", "%pd4", d3);
+        *failures += test!(c"/bravo/alfa", "%pd4", d2);
+        *failures += test!(c"bravo/alfa  |bravo/alfa  ", "%-12pd2|%*pd2", d2, -12 as c_int, d2);
+        *failures += test!(c"  bravo/alfa|  bravo/alfa", "%12pd2|%*pd2", d2, 12 as c_int, d2);
+        kfree(base as *const c_void);
+    }
+}
+
+// ---------- fwnode_pointer — upstream exact ----------
+
+extern "C" {
+    fn software_node_register_node_group(group: *const *const kernel::bindings::software_node) -> c_int;
+    fn software_node_unregister_node_group(group: *const *const kernel::bindings::software_node);
+    fn software_node_fwnode(node: *const kernel::bindings::software_node) -> *mut c_void;
+}
+
+/// upstream fwnode_pointer exact — software-node registration with the
+/// kunit_skip composition on failure.
+unsafe fn fwnode_pointer_body(failures: *mut u32) {
+    unsafe {
+        let mut first: kernel::bindings::software_node = core::mem::zeroed();
+        first.name = c"first".as_ptr() as *const u8;
+        let mut second: kernel::bindings::software_node = core::mem::zeroed();
+        second.name = c"second".as_ptr() as *const u8;
+        second.parent = &first;
+        let mut third: kernel::bindings::software_node = core::mem::zeroed();
+        third.name = c"third".as_ptr() as *const u8;
+        third.parent = &second;
+        let group: [*const kernel::bindings::software_node; 4] = [&first, &second, &third, core::ptr::null()];
+
+        let rval = software_node_register_node_group(group.as_ptr());
+        if rval != 0 {
+            kunit_skip(c"cannot register softnodes".as_ptr());
+        }
+        let second_fw = software_node_fwnode(&second) as *const c_void;
+        let third_fw = software_node_fwnode(&third) as *const c_void;
+        *failures += test!(c"first/second", "%pfw", second_fw);
+        *failures += test!(c"first/second/third", "%pfw", third_fw);
+        *failures += test!(c"first/second/third", "%pfwf", third_fw);
+        *failures += test!(c"second", "%pfwP", second_fw);
+        *failures += test!(c"third", "%pfwP", third_fw);
+        software_node_unregister_node_group(group.as_ptr());
+    }
+}
+
+// ---------- case registration — exact upstream case table ----------
+
+/// shared case runner — buffer init lazily, failure accumulation exact.
+fn run_case(body: unsafe fn(*mut u32), failures_check: bool) {
+    let mut failures: u32 = 0;
+    unsafe {
+        if core::ptr::read_volatile(core::ptr::addr_of!(ALLOCED_BUFFER)).is_null() {
+            assert!(suite_buffers_init(), "printf suite buffer allocation");
+        }
+        body(&mut failures);
+    }
+    if failures_check {
+        assert_eq!(failures, 0);
+    }
+}
+
+#[cfg(CONFIG_KUNIT = "y")]
+#[kunit_tests(printf)]
+mod tests {
+    use super::run_case;
+    use super::{
+        test_basic_body, test_number_body, test_string_body, hash_pointer_body,
+        null_pointer_body, error_pointer_body, invalid_pointer_body, symbol_ptr_body,
+        kernel_ptr_body, struct_resource_body, struct_range_body, addr_body,
+        escaped_str_body, hex_string_body, mac_body, ip4_body, ip6_body, uuid_body,
+        dentry_body, struct_va_format_body, time_and_date_body, struct_clk_body,
+        bitmap_body, netdev_features_body, flags_body, errptr_body,
+        fwnode_pointer_body, fourcc_pointer_body,
+    };
+
+    /// upstream case order exact — literal registration per the batch-0184
+    /// syntactic-registration constraint.
+    #[test]
+    fn test_basic() { run_case(test_basic_body, true); }
+    #[test]
+    fn test_number() { run_case(test_number_body, true); }
+    #[test]
+    fn test_string() { run_case(test_string_body, true); }
+    #[test]
+    fn hash_pointer() { run_case(hash_pointer_body, true); }
+    #[test]
+    fn null_pointer() { run_case(null_pointer_body, true); }
+    #[test]
+    fn error_pointer() { run_case(error_pointer_body, true); }
+    #[test]
+    fn invalid_pointer() { run_case(invalid_pointer_body, true); }
+    #[test]
+    fn symbol_ptr() { run_case(symbol_ptr_body, true); }
+    #[test]
+    fn kernel_ptr() { run_case(kernel_ptr_body, true); }
+    #[test]
+    fn struct_resource() { run_case(struct_resource_body, true); }
+    #[test]
+    fn struct_range() { run_case(struct_range_body, true); }
+    #[test]
+    fn addr() { run_case(addr_body, true); }
+    #[test]
+    fn escaped_str() { run_case(escaped_str_body, true); }
+    #[test]
+    fn hex_string() { run_case(hex_string_body, true); }
+    #[test]
+    fn mac() { run_case(mac_body, true); }
+    #[test]
+    fn ip4() { run_case(ip4_body, true); }
+    #[test]
+    fn ip6() { run_case(ip6_body, true); }
+    #[test]
+    fn uuid() { run_case(uuid_body, true); }
+    #[test]
+    fn dentry() { run_case(dentry_body, true); }
+    #[test]
+    fn struct_va_format() { run_case(struct_va_format_body, true); }
+    #[test]
+    fn time_and_date() { run_case(time_and_date_body, true); }
+    #[test]
+    fn struct_clk() { run_case(struct_clk_body, true); }
+    #[test]
+    fn bitmap() { run_case(bitmap_body, true); }
+    #[test]
+    fn netdev_features() { run_case(netdev_features_body, true); }
+    #[test]
+    fn flags() { run_case(flags_body, true); }
+    #[test]
+    fn errptr() { run_case(errptr_body, true); }
+    #[test]
+    fn fwnode_pointer() { run_case(fwnode_pointer_body, true); }
+    #[test]
+    fn fourcc_pointer() { run_case(fourcc_pointer_body, true); }
 }

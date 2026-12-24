@@ -1483,6 +1483,13 @@
    "kind": "c_source",
    "sha256": "e9c180823c6ad809339567909f84c8985cca9e6fd962336524c28575b7774632",
    "source_path": "lib/tests/scanf_kunit.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/tests/printf_kunit.c.rs",
+   "integrated_path": "lib/tests/printf_kunit_rust.rs",
+   "kind": "c_source",
+   "sha256": "01e673269b28cce75403c6adb0914ebe911e27097e155e6bae582579c5028a04",
+   "source_path": "lib/tests/printf_kunit.c"
   }
  ],
  "control_files": {
@@ -1988,7 +1995,8 @@
   "lib/tests/test_ratelimit.c",
   "lib/string.c",
   "lib/tests/string_kunit.c",
-  "lib/tests/scanf_kunit.c"
+  "lib/tests/scanf_kunit.c",
+  "lib/tests/printf_kunit.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2176,7 +2184,8 @@
   "0184-overflow-kunit-rust.patch",
   "0185-test-ratelimit-rust.patch",
   "0186-string-and-kunit-rust.patch",
-  "0187-scanf-kunit-rust.patch"
+  "0187-scanf-kunit-rust.patch",
+  "kernel-integration/linux-7.3.7/0188-printf-kunit-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
