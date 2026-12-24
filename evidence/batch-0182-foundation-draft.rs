@@ -3580,3 +3580,438 @@ pub unsafe extern "C" fn sprintf(
 ) -> c_int {
     unsafe { vsnprintf(buf, i32::MAX as usize, fmt, args) }
 }
+
+// ---------------------------------------------------------------------------
+// scanf half — vsscanf/sscanf (upstream 3440-3750)
+//
+// Bit operations transcribed instruction-exact per the validated batch-0181
+// bitops layer; bitmap_complement composes the migrated bitmap_rust export
+// exactly as the upstream header inline does.
+// ---------------------------------------------------------------------------
+
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    fn __bitmap_complement(dst: *mut usize, src: *const usize, bits: u32);
+}
+
+/// `arch___set_bit` — non-atomic bts, instruction-exact.
+#[inline(always)]
+unsafe fn arch___set_bit(nr: u64, addr: *mut usize) {
+    unsafe {
+        core::arch::asm!(
+            "btsq {nr}, ({addr})",
+            addr = in(reg) addr,
+            nr = in(reg) nr,
+            options(att_syntax)
+        );
+    }
+}
+
+/// `arch___clear_bit` — non-atomic btr, instruction-exact.
+#[inline(always)]
+unsafe fn arch___clear_bit(nr: u64, addr: *mut usize) {
+    unsafe {
+        core::arch::asm!(
+            "btrq {nr}, ({addr})",
+            addr = in(reg) addr,
+            nr = in(reg) nr,
+            options(att_syntax)
+        );
+    }
+}
+
+/// `test_bit` — non-atomic bt carry-return, exact composition.
+#[inline(always)]
+unsafe fn test_bit(nr: u64, addr: *const usize) -> bool {
+    unsafe {
+        let word = *addr.add((nr / 64) as usize);
+        (word >> (nr % 64)) & 1 != 0
+    }
+}
+
+/// `bitmap_complement` — exact header-inline composition over the migrated
+/// bitmap worker.
+#[inline(always)]
+unsafe fn bitmap_complement(dst: *mut usize, src: *const usize, bits: u32) {
+    unsafe { __bitmap_complement(dst, src, bits) }
+}
+
+/// `skip_spaces` — exact static-inline.
+#[inline(always)]
+unsafe fn skip_spaces(str_: *const c_char) -> *const c_char {
+    unsafe {
+        let mut s = str_;
+        while isspace(*s as u8) {
+            s = s.add(1);
+        }
+        s
+    }
+}
+
+#[inline(always)]
+fn isspace(c: u8) -> bool {
+    c == b' ' || (0x09..=0x0d).contains(&c)
+}
+#[inline(always)]
+fn isxdigit(c: u8) -> bool {
+    isdigit(c) || (c | 0x20).wrapping_sub(b'a') <= 5
+}
+#[inline(always)]
+fn isodigit(c: u8) -> bool {
+    c.wrapping_sub(b'0') <= 7
+}
+#[inline(always)]
+fn tolower(c: u8) -> u8 {
+    if c.wrapping_sub(b'A') <= 25 {
+        c + 32
+    } else {
+        c
+    }
+}
+
+const SHRT_MAX: i16 = 32767;
+
+/// `vsscanf` — exact transcription of the full scan engine.
+///
+/// # Safety
+/// Variadic argument pointers must match the format conversions exactly,
+/// as upstream.
+#[no_mangle]
+pub unsafe extern "C" fn vsscanf(
+    buf: *const c_char,
+    fmt: *const c_char,
+    mut args: VaList<'_>,
+) -> c_int {
+    unsafe {
+        let mut str_ = buf;
+        let mut next: *mut c_char = core::ptr::null_mut();
+        let mut digit: u8;
+        let mut num = 0i32;
+        let mut qualifier: u8;
+        let mut base: u32;
+        let mut val_s: i64;
+        let mut val_u: u64;
+        let mut field_width: i16;
+        let mut is_sign: bool;
+        let mut fmt = fmt;
+
+        while *fmt != 0 {
+            // skip any white space in format; white space in format matches
+            // any amount of white space, including none, in the input
+            if isspace(*fmt as u8) {
+                fmt = skip_spaces(fmt.add(1));
+                str_ = skip_spaces(str_);
+            }
+
+            // anything that is not a conversion must match exactly
+            if *fmt as u8 != b'%' && *fmt != 0 {
+                let f = *fmt as u8;
+                fmt = fmt.add(1);
+                let s = *str_ as u8;
+                str_ = str_.add(1);
+                if f != s {
+                    break;
+                }
+                continue;
+            }
+
+            if *fmt == 0 {
+                break;
+            }
+            fmt = fmt.add(1);
+
+            // skip this conversion: advance both strings to next white space
+            if *fmt as u8 == b'*' {
+                if *str_ == 0 {
+                    break;
+                }
+                while !isspace(*fmt as u8) && *fmt as u8 != b'%' && *fmt != 0 {
+                    // '%*[' not yet supported, invalid format
+                    if *fmt as u8 == b'[' {
+                        return num;
+                    }
+                    fmt = fmt.add(1);
+                }
+                while !isspace(*str_ as u8) && *str_ != 0 {
+                    str_ = str_.add(1);
+                }
+                continue;
+            }
+
+            // get field width
+            field_width = -1;
+            if isdigit(*fmt as u8) {
+                field_width = skip_atoi(&mut fmt) as i16;
+                if field_width <= 0 {
+                    break;
+                }
+            }
+
+            // get conversion qualifier
+            qualifier = 0xff; // -1 exact
+            if *fmt as u8 == b'h' || tolower(*fmt as u8) == b'l' || *fmt as u8 == b'z' {
+                qualifier = *fmt as u8;
+                fmt = fmt.add(1);
+                if qualifier == *fmt as u8 {
+                    if qualifier == b'h' {
+                        qualifier = b'H';
+                        fmt = fmt.add(1);
+                    } else if qualifier == b'l' {
+                        qualifier = b'L';
+                        fmt = fmt.add(1);
+                    }
+                }
+            }
+
+            if *fmt == 0 {
+                break;
+            }
+
+            if *fmt as u8 == b'n' {
+                // return number of characters read so far
+                let p = args.next_arg::<*mut i32>();
+                *p = str_.offset_from(buf) as i32;
+                fmt = fmt.add(1);
+                continue;
+            }
+
+            if *str_ == 0 {
+                break;
+            }
+
+            base = 10;
+            is_sign = false;
+
+            let conv = *fmt as u8;
+            fmt = fmt.add(1);
+            match conv {
+                b'c' => {
+                    let mut s = args.next_arg::<*mut c_char>();
+                    if field_width == -1 {
+                        field_width = 1;
+                    }
+                    loop {
+                        *s = *str_;
+                        s = s.add(1);
+                        str_ = str_.add(1);
+                        field_width -= 1;
+                        if !(field_width > 0 && *str_ != 0) {
+                            break;
+                        }
+                    }
+                    num += 1;
+                    continue;
+                }
+                b's' => {
+                    let mut s = args.next_arg::<*mut c_char>();
+                    if field_width == -1 {
+                        field_width = SHRT_MAX;
+                    }
+                    // first, skip leading white space in buffer
+                    str_ = skip_spaces(str_);
+
+                    // now copy until next white space
+                    while *str_ != 0 && !isspace(*str_ as u8) && {
+                        let fw = field_width;
+                        field_width -= 1;
+                        fw != 0
+                    } {
+                        *s = *str_;
+                        s = s.add(1);
+                        str_ = str_.add(1);
+                    }
+                    *s = 0;
+                    num += 1;
+                    continue;
+                }
+                b'[' => {
+                    let mut s = args.next_arg::<*mut c_char>();
+                    // DECLARE_BITMAP(set, 256) = {0}
+                    let mut set = [0usize; 4];
+                    let mut len = 0u32;
+                    let negate = *fmt as u8 == b'^';
+
+                    // field width is required
+                    if field_width == -1 {
+                        return num;
+                    }
+
+                    if negate {
+                        fmt = fmt.add(1);
+                    }
+
+                    while *fmt != 0 && *fmt as u8 != b']' {
+                        arch___set_bit(*fmt as u8 as u64, set.as_mut_ptr());
+                        fmt = fmt.add(1);
+                        len += 1;
+                    }
+
+                    // no ']' or no character set found
+                    if *fmt == 0 || len == 0 {
+                        return num;
+                    }
+                    fmt = fmt.add(1);
+
+                    if negate {
+                        bitmap_complement(set.as_mut_ptr(), set.as_ptr(), 256);
+                        // exclude null '\0' byte
+                        arch___clear_bit(0, set.as_mut_ptr());
+                    }
+
+                    // match must be non-empty
+                    if !test_bit(*str_ as u8 as u64, set.as_ptr()) {
+                        return num;
+                    }
+
+                    while test_bit(*str_ as u8 as u64, set.as_ptr()) && {
+                        let fw = field_width;
+                        field_width -= 1;
+                        fw != 0
+                    } {
+                        *s = *str_;
+                        s = s.add(1);
+                        str_ = str_.add(1);
+                    }
+                    *s = 0;
+                    num += 1;
+                    continue;
+                }
+                b'o' => {
+                    base = 8;
+                }
+                b'x' | b'X' => {
+                    base = 16;
+                }
+                b'i' => {
+                    base = 0;
+                    is_sign = true;
+                }
+                b'd' => {
+                    is_sign = true;
+                }
+                b'u' => {}
+                b'%' => {
+                    // looking for '%' in str
+                    let s = *str_ as u8;
+                    str_ = str_.add(1);
+                    if s != b'%' {
+                        return num;
+                    }
+                    continue;
+                }
+                _ => {
+                    // invalid format; stop here
+                    return num;
+                }
+            }
+
+            // have some sort of integer conversion.
+            // first, skip white space in buffer
+            str_ = skip_spaces(str_);
+
+            digit = *str_ as u8;
+            if is_sign && digit == b'-' {
+                if field_width == 1 {
+                    break;
+                }
+                digit = *str_.add(1) as u8;
+            }
+
+            if digit == 0
+                || (base == 16 && !isxdigit(digit))
+                || (base == 10 && !isdigit(digit))
+                || (base == 8 && !isodigit(digit))
+                || (base == 0 && !isdigit(digit))
+            {
+                break;
+            }
+
+            let max = if field_width >= 0 {
+                field_width as usize
+            } else {
+                i32::MAX as usize
+            };
+            if is_sign {
+                val_s = simple_strntoll(str_, &mut next, base, max);
+                val_u = val_s as u64;
+            } else {
+                val_u = simple_strntoull(str_, &mut next, base, max);
+                val_s = val_u as i64;
+            }
+
+            match qualifier {
+                b'H' => {
+                    // that's 'hh' in format
+                    if is_sign {
+                        let p = args.next_arg::<*mut i8>();
+                        *p = val_s as i8;
+                    } else {
+                        let p = args.next_arg::<*mut u8>();
+                        *p = val_u as u8;
+                    }
+                }
+                b'h' => {
+                    if is_sign {
+                        let p = args.next_arg::<*mut i16>();
+                        *p = val_s as i16;
+                    } else {
+                        let p = args.next_arg::<*mut u16>();
+                        *p = val_u as u16;
+                    }
+                }
+                b'l' => {
+                    if is_sign {
+                        let p = args.next_arg::<*mut i64>();
+                        *p = val_s;
+                    } else {
+                        let p = args.next_arg::<*mut u64>();
+                        *p = val_u;
+                    }
+                }
+                b'L' => {
+                    if is_sign {
+                        let p = args.next_arg::<*mut i64>();
+                        *p = val_s;
+                    } else {
+                        let p = args.next_arg::<*mut u64>();
+                        *p = val_u;
+                    }
+                }
+                b'z' => {
+                    let p = args.next_arg::<*mut usize>();
+                    *p = val_u as usize;
+                }
+                _ => {
+                    if is_sign {
+                        let p = args.next_arg::<*mut i32>();
+                        *p = val_s as i32;
+                    } else {
+                        let p = args.next_arg::<*mut u32>();
+                        *p = val_u as u32;
+                    }
+                }
+            }
+            num += 1;
+
+            if next.is_null() {
+                break;
+            }
+            str_ = next;
+        }
+
+        num
+    }
+}
+
+/// `sscanf` — exact variadic entry.
+///
+/// # Safety
+/// Same contract as `vsscanf`.
+#[no_mangle]
+pub unsafe extern "C" fn sscanf(
+    buf: *const c_char,
+    fmt: *const c_char,
+    mut args: ...
+) -> c_int {
+    unsafe { vsscanf(buf, fmt, args) }
+}
