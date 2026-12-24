@@ -31,11 +31,20 @@ def c_function_surface(path):
     exports = set(re.findall(r'EXPORT_SYMBOL(?:_GPL)?\s*\(\s*([A-Za-z_]\w*)\s*\)', text))
     return {'functions': funcs, 'exports': exports}
 
-def rust_surface(path):
-    """extract implemented fn names + export registrations from a Rust artifact."""
+def rust_surface(path, _depth=0):
+    """extract implemented fn names + export registrations from a Rust artifact,
+    following `mod x;` sibling includes one level (modular artifact components
+    like the xarray migration carry the implementation surface)."""
     if not os.path.exists(path):
         return None
     text = open(path, errors='replace').read()
+    if _depth == 0:
+        for mod in set(re.findall(r'^\s*mod\s+(\w+)\s*;', text, re.M)):
+            for cand in (os.path.join(os.path.dirname(path), mod + '.rs'),):
+                sub = rust_surface(cand, _depth + 1)
+                if sub:
+                    text += '\n' + open(cand, errors='replace').read()
+                    break
     funcs = set()
     for m in re.finditer(r'(?:pub\s+)?(?:unsafe\s+)?(?:extern\s+"C"\s+)?fn\s+([A-Za-z_]\w*)', text):
         funcs.add(m.group(1))

@@ -2,11 +2,11 @@
  "generated": "audit_structural_correspondence",
  "artifacts_analyzed": 215,
  "c_functions_total": 1824,
- "functions_covered": 1470,
- "coverage_pct": 80.6,
+ "functions_covered": 1530,
+ "coverage_pct": 83.9,
  "exports_total": 828,
- "exports_covered": 777,
- "export_pct": 93.8,
+ "exports_covered": 818,
+ "export_pct": 98.8,
  "rows_with_gaps": 88,
  "rows": [
   {
@@ -1803,33 +1803,17 @@
   {
    "artifact": "kernel-rust/lib/xarray.c.rs",
    "c_functions": 65,
-   "covered": 0,
+   "covered": 60,
    "missing_names": [
-    "__xa_alloc",
-    "__xa_alloc_cyclic",
-    "__xa_clear_mark",
-    "__xa_insert",
-    "__xa_set_mark",
-    "__xas_init_node_for_split",
-    "__xas_nomem",
-    "get_offset",
-    "max_index",
-    "node_any_mark",
-    "node_clear_mark",
-    "node_get_mark"
+    "xa_dump",
+    "xa_dump_entry",
+    "xa_dump_index",
+    "xa_dump_node",
+    "xas_sibling"
    ],
    "c_exports": 41,
-   "exports_covered": 0,
-   "exports_missing": [
-    "__xa_alloc",
-    "__xa_alloc_cyclic",
-    "__xa_clear_mark",
-    "__xa_cmpxchg",
-    "__xa_erase",
-    "__xa_insert",
-    "__xa_set_mark",
-    "__xa_store"
-   ],
+   "exports_covered": 41,
+   "exports_missing": [],
    "status": "analyzed"
   },
   {
