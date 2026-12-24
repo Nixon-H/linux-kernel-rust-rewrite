@@ -1,0 +1,2543 @@
+{
+ "generated": "audit_structural_correspondence",
+ "artifacts_analyzed": 215,
+ "c_functions_total": 1824,
+ "functions_covered": 1470,
+ "coverage_pct": 80.6,
+ "exports_total": 828,
+ "exports_covered": 777,
+ "export_pct": 93.8,
+ "rows_with_gaps": 88,
+ "rows": [
+  {
+   "artifact": "kernel-rust/crypto/ecdh_helper.c.rs",
+   "c_functions": 3,
+   "covered": 3,
+   "missing_names": [],
+   "c_exports": 3,
+   "exports_covered": 3,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/time/timeconv.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/argv_split.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/ashldi3.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/ashrdi3.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/asn1_decoder.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/asn1_encoder.c.rs",
+   "c_functions": 8,
+   "covered": 8,
+   "missing_names": [],
+   "c_exports": 6,
+   "exports_covered": 6,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/base64.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/bcd.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/bitmap-str.c.rs",
+   "c_functions": 12,
+   "covered": 11,
+   "missing_names": [
+    "__end_of_region"
+   ],
+   "c_exports": 6,
+   "exports_covered": 6,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/bitmap.c.rs",
+   "c_functions": 33,
+   "covered": 32,
+   "missing_names": [
+    "for_each_clear_bit_from"
+   ],
+   "c_exports": 34,
+   "exports_covered": 34,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/bitrev.c.rs",
+   "c_functions": 0,
+   "covered": 0,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/bsearch.c.rs",
+   "c_functions": 0,
+   "covered": 0,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/bsearch.c.rs",
+   "c_functions": 0,
+   "covered": 0,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/btree.c.rs",
+   "c_functions": 32,
+   "covered": 26,
+   "missing_names": [
+    "__btree_for_each",
+    "__btree_init",
+    "btree_module_exit",
+    "btree_module_init",
+    "empty",
+    "merge"
+   ],
+   "c_exports": 21,
+   "exports_covered": 21,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/bucket_locks.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/bust_spinlocks.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/check_signature.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/clz_ctz.c.rs",
+   "c_functions": 4,
+   "covered": 0,
+   "missing_names": [
+    "__clzdi2",
+    "__clzsi2",
+    "__ctzdi2",
+    "__ctzsi2"
+   ],
+   "c_exports": 4,
+   "exports_covered": 4,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/clz_tab.c.rs",
+   "c_functions": 0,
+   "covered": 0,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/cmdline.c.rs",
+   "c_functions": 4,
+   "covered": 4,
+   "missing_names": [],
+   "c_exports": 4,
+   "exports_covered": 4,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/cmpdi2.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/cpumask.c.rs",
+   "c_functions": 7,
+   "covered": 7,
+   "missing_names": [],
+   "c_exports": 5,
+   "exports_covered": 5,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crc/crc-ccitt.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crc/crc-itu-t.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crc/crc16.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crc/crc4.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crc/crc7.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crc/crc8.c.rs",
+   "c_functions": 3,
+   "covered": 3,
+   "missing_names": [],
+   "c_exports": 3,
+   "exports_covered": 3,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto-arc4.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto-mpi-generic_mpih-add1.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto-mpi-generic_mpih-lshift.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto-mpi-generic_mpih-mul1.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto-mpi-generic_mpih-mul2.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto-mpi-generic_mpih-mul3.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto-mpi-generic_mpih-rshift.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto-mpi-generic_mpih-sub1.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto-mpi-mpi-cmp.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto-mpi-mpi-mod.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto-mpi-mpih-cmp.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/blake2b.c.rs",
+   "c_functions": 7,
+   "covered": 5,
+   "missing_names": [
+    "blake2b_mod_exit",
+    "blake2b_mod_init"
+   ],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/blake2s.c.rs",
+   "c_functions": 6,
+   "covered": 4,
+   "missing_names": [
+    "blake2s_mod_init",
+    "blake2s_set_lastblock"
+   ],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/chacha-block-generic.c.rs",
+   "c_functions": 3,
+   "covered": 3,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/chacha.c.rs",
+   "c_functions": 5,
+   "covered": 3,
+   "missing_names": [
+    "chacha_mod_exit",
+    "chacha_mod_init"
+   ],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/chacha20poly1305.c.rs",
+   "c_functions": 11,
+   "covered": 11,
+   "missing_names": [],
+   "c_exports": 6,
+   "exports_covered": 6,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/curve25519-hacl64.c.rs",
+   "c_functions": 40,
+   "covered": 40,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/curve25519.c.rs",
+   "c_functions": 6,
+   "covered": 4,
+   "missing_names": [
+    "curve25519_mod_exit",
+    "curve25519_mod_init"
+   ],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/des.c.rs",
+   "c_functions": 8,
+   "covered": 8,
+   "missing_names": [],
+   "c_exports": 6,
+   "exports_covered": 6,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/gf128mul.c.rs",
+   "c_functions": 6,
+   "covered": 6,
+   "missing_names": [],
+   "c_exports": 5,
+   "exports_covered": 5,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/hash_info.c.rs",
+   "c_functions": 0,
+   "covered": 0,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/md5.c.rs",
+   "c_functions": 14,
+   "covered": 12,
+   "missing_names": [
+    "__hmac_md5_preparekey",
+    "__md5_final"
+   ],
+   "c_exports": 10,
+   "exports_covered": 10,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/memneq.c.rs",
+   "c_functions": 3,
+   "covered": 3,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/mldsa.c.rs",
+   "c_functions": 14,
+   "covered": 11,
+   "missing_names": [
+    "Zq_mult",
+    "mldsa_mod_exit",
+    "mldsa_mod_init"
+   ],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/mpi/mpi-add.c.rs",
+   "c_functions": 4,
+   "covered": 4,
+   "missing_names": [],
+   "c_exports": 4,
+   "exports_covered": 4,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/mpi/mpi-bit.c.rs",
+   "c_functions": 5,
+   "covered": 5,
+   "missing_names": [],
+   "c_exports": 4,
+   "exports_covered": 4,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/mpi/mpi-div.c.rs",
+   "c_functions": 3,
+   "covered": 3,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/mpi/mpi-mul.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/mpi/mpi-pow.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/mpi/mpi-sub-ui.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/mpi/mpicoder.c.rs",
+   "c_functions": 6,
+   "covered": 6,
+   "missing_names": [],
+   "c_exports": 6,
+   "exports_covered": 6,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/mpi/mpih-div.c.rs",
+   "c_functions": 3,
+   "covered": 3,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/mpi/mpih-mul.c.rs",
+   "c_functions": 7,
+   "covered": 7,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/mpi/mpiutil.c.rs",
+   "c_functions": 7,
+   "covered": 7,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/nh.c.rs",
+   "c_functions": 4,
+   "covered": 2,
+   "missing_names": [
+    "nh_mod_exit",
+    "nh_mod_init"
+   ],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/poly1305-donna64.c.rs",
+   "c_functions": 3,
+   "covered": 3,
+   "missing_names": [],
+   "c_exports": 3,
+   "exports_covered": 3,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/poly1305.c.rs",
+   "c_functions": 5,
+   "covered": 3,
+   "missing_names": [
+    "poly1305_mod_exit",
+    "poly1305_mod_init"
+   ],
+   "c_exports": 3,
+   "exports_covered": 3,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/sha1.c.rs",
+   "c_functions": 16,
+   "covered": 14,
+   "missing_names": [
+    "sha1_mod_exit",
+    "sha1_mod_init"
+   ],
+   "c_exports": 10,
+   "exports_covered": 10,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/sha256.c.rs",
+   "c_functions": 33,
+   "covered": 23,
+   "missing_names": [
+    "BLEND_OP",
+    "LOAD_OP",
+    "__hmac_sha256_final",
+    "__sha256_final",
+    "__sha256_init",
+    "sha256_blocks_generic",
+    "sha256_finup_2x_arch",
+    "sha256_finup_2x_is_optimized_arch",
+    "sha256_mod_exit",
+    "sha256_mod_init"
+   ],
+   "c_exports": 20,
+   "exports_covered": 20,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/sha3.c.rs",
+   "c_functions": 18,
+   "covered": 12,
+   "missing_names": [
+    "sha3_224_arch",
+    "sha3_256_arch",
+    "sha3_384_arch",
+    "sha3_512_arch",
+    "sha3_mod_exit",
+    "sha3_mod_init"
+   ],
+   "c_exports": 9,
+   "exports_covered": 9,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/sha512.c.rs",
+   "c_functions": 26,
+   "covered": 24,
+   "missing_names": [
+    "sha512_mod_exit",
+    "sha512_mod_init"
+   ],
+   "c_exports": 18,
+   "exports_covered": 18,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/simd.c.rs",
+   "c_functions": 0,
+   "covered": 0,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/sm3.c.rs",
+   "c_functions": 9,
+   "covered": 5,
+   "missing_names": [
+    "P1",
+    "__sm3_final",
+    "sm3_mod_exit",
+    "sm3_mod_init"
+   ],
+   "c_exports": 4,
+   "exports_covered": 4,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/crypto/utils.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/ctype.c.rs",
+   "c_functions": 0,
+   "covered": 0,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/debug_locks.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 3,
+   "exports_covered": 3,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/dec_and_lock.c.rs",
+   "c_functions": 4,
+   "covered": 4,
+   "missing_names": [],
+   "c_exports": 4,
+   "exports_covered": 4,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/decompress.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/devmem_is_allowed.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/dim/dim.c.rs",
+   "c_functions": 5,
+   "covered": 5,
+   "missing_names": [],
+   "c_exports": 5,
+   "exports_covered": 5,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/dim/net_dim.c.rs",
+   "c_functions": 17,
+   "covered": 17,
+   "missing_names": [],
+   "c_exports": 13,
+   "exports_covered": 13,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/dim/rdma_dim.c.rs",
+   "c_functions": 4,
+   "covered": 4,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/earlycpio.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/errname.c.rs",
+   "c_functions": 0,
+   "covered": 0,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/errseq.c.rs",
+   "c_functions": 4,
+   "covered": 4,
+   "missing_names": [],
+   "c_exports": 4,
+   "exports_covered": 4,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/extable.c.rs",
+   "c_functions": 7,
+   "covered": 7,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/find_bit.c.rs",
+   "c_functions": 19,
+   "covered": 19,
+   "missing_names": [],
+   "c_exports": 19,
+   "exports_covered": 19,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/flex_proportions.c.rs",
+   "c_functions": 9,
+   "covered": 9,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/generic-radix-tree.c.rs",
+   "c_functions": 3,
+   "covered": 3,
+   "missing_names": [],
+   "c_exports": 6,
+   "exports_covered": 6,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/glob.c.rs",
+   "c_functions": 3,
+   "covered": 2,
+   "missing_names": [
+    "glob_match_str"
+   ],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/hexdump.c.rs",
+   "c_functions": 4,
+   "covered": 4,
+   "missing_names": [],
+   "c_exports": 7,
+   "exports_covered": 7,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/idr.c.rs",
+   "c_functions": 11,
+   "covered": 8,
+   "missing_names": [
+    "ida_dump",
+    "ida_dump_entry",
+    "radix_tree_for_each_slot"
+   ],
+   "c_exports": 13,
+   "exports_covered": 13,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/interval_tree.c.rs",
+   "c_functions": 4,
+   "covered": 3,
+   "missing_names": [
+    "interval_tree_span_iter_next_gap"
+   ],
+   "c_exports": 8,
+   "exports_covered": 8,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/iomap_copy.c.rs",
+   "c_functions": 3,
+   "covered": 3,
+   "missing_names": [],
+   "c_exports": 3,
+   "exports_covered": 3,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/iommu-helper.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/irq_regs.c.rs",
+   "c_functions": 0,
+   "covered": 0,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/is_single_threaded.c.rs",
+   "c_functions": 2,
+   "covered": 1,
+   "missing_names": [
+    "for_each_thread"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/kasprintf.c.rs",
+   "c_functions": 0,
+   "covered": 0,
+   "missing_names": [],
+   "c_exports": 3,
+   "exports_covered": 3,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/kfifo.c.rs",
+   "c_functions": 33,
+   "covered": 31,
+   "missing_names": [
+    "__kfifo_peek_n",
+    "__kfifo_poke_n"
+   ],
+   "c_exports": 23,
+   "exports_covered": 23,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/klist.c.rs",
+   "c_functions": 20,
+   "covered": 20,
+   "missing_names": [],
+   "c_exports": 13,
+   "exports_covered": 13,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/kstrtox.c.rs",
+   "c_functions": 17,
+   "covered": 9,
+   "missing_names": [
+    "_kstrtoudec64",
+    "_kstrtoull",
+    "kstrtoint",
+    "kstrtos16",
+    "kstrtos8",
+    "kstrtou16",
+    "kstrtou8",
+    "kstrtouint"
+   ],
+   "c_exports": 15,
+   "exports_covered": 14,
+   "exports_missing": [
+    "f"
+   ],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/linear_ranges.c.rs",
+   "c_functions": 10,
+   "covered": 10,
+   "missing_names": [],
+   "c_exports": 10,
+   "exports_covered": 10,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/list_sort.c.rs",
+   "c_functions": 1,
+   "covered": 0,
+   "missing_names": [
+    "__attribute__"
+   ],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/llist.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 3,
+   "exports_covered": 3,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/lockref.c.rs",
+   "c_functions": 6,
+   "covered": 6,
+   "missing_names": [],
+   "c_exports": 6,
+   "exports_covered": 6,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/lshrdi3.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/lwq.c.rs",
+   "c_functions": 2,
+   "covered": 0,
+   "missing_names": [
+    "lwq_exercise",
+    "lwq_test"
+   ],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/cordic.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/div64.c.rs",
+   "c_functions": 10,
+   "covered": 9,
+   "missing_names": [
+    "__attribute__"
+   ],
+   "c_exports": 8,
+   "exports_covered": 8,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/gcd.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/int_log.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/int_pow.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/int_sqrt.c.rs",
+   "c_functions": 2,
+   "covered": 1,
+   "missing_names": [
+    "int_sqrt64"
+   ],
+   "c_exports": 2,
+   "exports_covered": 1,
+   "exports_missing": [
+    "int_sqrt64"
+   ],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/lcm.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/polynomial.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/rational.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/reciprocal_div.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/test_div64.c.rs",
+   "c_functions": 4,
+   "covered": 1,
+   "missing_names": [
+    "test_div64",
+    "test_div64_exit",
+    "test_div64_init"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/test_mul_u64_u64_div_u64.c.rs",
+   "c_functions": 3,
+   "covered": 0,
+   "missing_names": [
+    "test_exit",
+    "test_init",
+    "test_run"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/tests/gcd_kunit.c.rs",
+   "c_functions": 2,
+   "covered": 1,
+   "missing_names": [
+    "get_desc"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/tests/int_log_kunit.c.rs",
+   "c_functions": 3,
+   "covered": 2,
+   "missing_names": [
+    "get_desc"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/tests/int_pow_kunit.c.rs",
+   "c_functions": 2,
+   "covered": 1,
+   "missing_names": [
+    "get_desc"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/tests/int_sqrt_kunit.c.rs",
+   "c_functions": 2,
+   "covered": 1,
+   "missing_names": [
+    "get_desc"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/tests/polynomial_kunit.c.rs",
+   "c_functions": 2,
+   "covered": 1,
+   "missing_names": [
+    "get_desc"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/tests/rational_kunit.c.rs",
+   "c_functions": 2,
+   "covered": 1,
+   "missing_names": [
+    "get_desc"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/memcat_p.c.rs",
+   "c_functions": 0,
+   "covered": 0,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/memregion.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/memweight.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/min_heap.c.rs",
+   "c_functions": 9,
+   "covered": 9,
+   "missing_names": [],
+   "c_exports": 10,
+   "exports_covered": 10,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/muldi3.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/net_utils.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/objpool.c.rs",
+   "c_functions": 7,
+   "covered": 4,
+   "missing_names": [
+    "objpool_fini_percpu_slots",
+    "objpool_init_percpu_slot",
+    "objpool_init_percpu_slots"
+   ],
+   "c_exports": 4,
+   "exports_covered": 4,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/oid_registry.c.rs",
+   "c_functions": 3,
+   "covered": 3,
+   "missing_names": [],
+   "c_exports": 3,
+   "exports_covered": 3,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/once.c.rs",
+   "c_functions": 6,
+   "covered": 6,
+   "missing_names": [],
+   "c_exports": 4,
+   "exports_covered": 4,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/packing.c.rs",
+   "c_functions": 12,
+   "covered": 6,
+   "missing_names": [
+    "__pack",
+    "__unpack",
+    "pack_fields_u16",
+    "pack_fields_u8",
+    "unpack_fields_u16",
+    "unpack_fields_u8"
+   ],
+   "c_exports": 7,
+   "exports_covered": 7,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/parman.c.rs",
+   "c_functions": 18,
+   "covered": 16,
+   "missing_names": [
+    "__parman_prio_move",
+    "list_for_each"
+   ],
+   "c_exports": 6,
+   "exports_covered": 6,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/parser.c.rs",
+   "c_functions": 11,
+   "covered": 8,
+   "missing_names": [
+    "match_number",
+    "match_one",
+    "match_u64int"
+   ],
+   "c_exports": 9,
+   "exports_covered": 9,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/percpu_counter.c.rs",
+   "c_functions": 15,
+   "covered": 13,
+   "missing_names": [
+    "for_each_cpu_or",
+    "percpu_counter_startup"
+   ],
+   "c_exports": 8,
+   "exports_covered": 8,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/plist.c.rs",
+   "c_functions": 10,
+   "covered": 3,
+   "missing_names": [
+    "plist_check_head",
+    "plist_check_list",
+    "plist_check_prev_next",
+    "plist_for_each_continue",
+    "plist_test",
+    "plist_test_check",
+    "plist_test_requeue"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/radix-tree.c.rs",
+   "c_functions": 57,
+   "covered": 46,
+   "missing_names": [
+    "radix_tree_descend",
+    "radix_tree_find_next_bit",
+    "radix_tree_for_each_slot",
+    "radix_tree_for_each_tagged",
+    "root_tag_clear",
+    "root_tag_get",
+    "root_tag_set",
+    "root_tags_get",
+    "tag_clear",
+    "tag_get",
+    "tag_set"
+   ],
+   "c_exports": 20,
+   "exports_covered": 20,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/random32.c.rs",
+   "c_functions": 5,
+   "covered": 4,
+   "missing_names": [
+    "for_each_possible_cpu"
+   ],
+   "c_exports": 3,
+   "exports_covered": 3,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/ratelimit.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/rbtree.c.rs",
+   "c_functions": 14,
+   "covered": 11,
+   "missing_names": [
+    "____rb_erase_color",
+    "__rb_insert",
+    "__rb_rotate_set_parents"
+   ],
+   "c_exports": 11,
+   "exports_covered": 11,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/rcuref.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/refcount.c.rs",
+   "c_functions": 6,
+   "covered": 6,
+   "missing_names": [],
+   "c_exports": 6,
+   "exports_covered": 6,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/seq_buf.c.rs",
+   "c_functions": 13,
+   "covered": 13,
+   "missing_names": [],
+   "c_exports": 5,
+   "exports_covered": 5,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/sg_split.c.rs",
+   "c_functions": 5,
+   "covered": 4,
+   "missing_names": [
+    "for_each_sg"
+   ],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/siphash.c.rs",
+   "c_functions": 14,
+   "covered": 10,
+   "missing_names": [
+    "siphash_1u64",
+    "siphash_2u64",
+    "siphash_3u64",
+    "siphash_4u64"
+   ],
+   "c_exports": 14,
+   "exports_covered": 14,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/sort.c.rs",
+   "c_functions": 12,
+   "covered": 10,
+   "missing_names": [
+    "__sort_r",
+    "do_cmp"
+   ],
+   "c_exports": 4,
+   "exports_covered": 4,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/sys_info.c.rs",
+   "c_functions": 8,
+   "covered": 7,
+   "missing_names": [
+    "for_each_set_bit"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/textsearch.c.rs",
+   "c_functions": 5,
+   "covered": 5,
+   "missing_names": [],
+   "c_exports": 5,
+   "exports_covered": 5,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/timerqueue.c.rs",
+   "c_functions": 5,
+   "covered": 3,
+   "missing_names": [
+    "__timerqueue_less",
+    "__tq_linked_less"
+   ],
+   "c_exports": 4,
+   "exports_covered": 4,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/ts_bm.c.rs",
+   "c_functions": 7,
+   "covered": 5,
+   "missing_names": [
+    "exit_bm",
+    "init_bm"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/ts_fsm.c.rs",
+   "c_functions": 5,
+   "covered": 3,
+   "missing_names": [
+    "exit_fsm",
+    "init_fsm"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/ts_kmp.c.rs",
+   "c_functions": 5,
+   "covered": 3,
+   "missing_names": [
+    "exit_kmp",
+    "init_kmp"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/ucmpdi2.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/ucs2_string.c.rs",
+   "c_functions": 7,
+   "covered": 7,
+   "missing_names": [],
+   "c_exports": 7,
+   "exports_covered": 7,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/union_find.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/uuid.c.rs",
+   "c_functions": 9,
+   "covered": 7,
+   "missing_names": [
+    "__uuid_gen_common",
+    "__uuid_parse"
+   ],
+   "c_exports": 9,
+   "exports_covered": 9,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/win_minmax.c.rs",
+   "c_functions": 3,
+   "covered": 2,
+   "missing_names": [
+    "minmax_subwin_update"
+   ],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/xarray.c.rs",
+   "c_functions": 65,
+   "covered": 0,
+   "missing_names": [
+    "__xa_alloc",
+    "__xa_alloc_cyclic",
+    "__xa_clear_mark",
+    "__xa_insert",
+    "__xa_set_mark",
+    "__xas_init_node_for_split",
+    "__xas_nomem",
+    "get_offset",
+    "max_index",
+    "node_any_mark",
+    "node_clear_mark",
+    "node_get_mark"
+   ],
+   "c_exports": 41,
+   "exports_covered": 0,
+   "exports_missing": [
+    "__xa_alloc",
+    "__xa_alloc_cyclic",
+    "__xa_clear_mark",
+    "__xa_cmpxchg",
+    "__xa_erase",
+    "__xa_insert",
+    "__xa_set_mark",
+    "__xa_store"
+   ],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/xxhash.c.rs",
+   "c_functions": 8,
+   "covered": 8,
+   "missing_names": [],
+   "c_exports": 5,
+   "exports_covered": 5,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/percpu-refcount.c.rs",
+   "c_functions": 16,
+   "covered": 16,
+   "missing_names": [],
+   "c_exports": 9,
+   "exports_covered": 9,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/group_cpus.c.rs",
+   "c_functions": 13,
+   "covered": 11,
+   "missing_names": [
+    "for_each_node",
+    "for_each_node_mask"
+   ],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/scatterlist.c.rs",
+   "c_functions": 41,
+   "covered": 39,
+   "missing_names": [
+    "for_each_sg",
+    "xas_for_each"
+   ],
+   "c_exports": 32,
+   "exports_covered": 32,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/string_helpers.c.rs",
+   "c_functions": 25,
+   "covered": 25,
+   "missing_names": [],
+   "c_exports": 23,
+   "exports_covered": 23,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/usercopy.c.rs",
+   "c_functions": 3,
+   "covered": 3,
+   "missing_names": [],
+   "c_exports": 3,
+   "exports_covered": 3,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/rhashtable.c.rs",
+   "c_functions": 30,
+   "covered": 28,
+   "missing_names": [
+    "rht_for_each_from",
+    "rht_for_each_rcu"
+   ],
+   "c_exports": 17,
+   "exports_covered": 17,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/iov_iter.c.rs",
+   "c_functions": 69,
+   "covered": 69,
+   "missing_names": [],
+   "c_exports": 31,
+   "exports_covered": 31,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/prime_numbers.c.rs",
+   "c_functions": 9,
+   "covered": 8,
+   "missing_names": [
+    "primes_exit"
+   ],
+   "c_exports": 4,
+   "exports_covered": 4,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/hweight.c.rs",
+   "c_functions": 4,
+   "covered": 4,
+   "missing_names": [],
+   "c_exports": 4,
+   "exports_covered": 4,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/strncpy_from_user.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/strnlen_user.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/devres.c.rs",
+   "c_functions": 11,
+   "covered": 10,
+   "missing_names": [
+    "__devm_ioremap_resource"
+   ],
+   "c_exports": 11,
+   "exports_covered": 11,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/list_debug.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/test_memcat_p.c.rs",
+   "c_functions": 2,
+   "covered": 0,
+   "missing_names": [
+    "test_memcat_p_exit",
+    "test_memcat_p_init"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/test_ida.c.rs",
+   "c_functions": 11,
+   "covered": 9,
+   "missing_names": [
+    "ida_checks",
+    "ida_exit"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/test_hexdump.c.rs",
+   "c_functions": 7,
+   "covered": 5,
+   "missing_names": [
+    "test_hexdump_exit",
+    "test_hexdump_init"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/interval_tree_test.c.rs",
+   "c_functions": 10,
+   "covered": 7,
+   "missing_names": [
+    "interval_tree_for_each_span",
+    "interval_tree_test_exit",
+    "interval_tree_test_init"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/rbtree_test.c.rs",
+   "c_functions": 19,
+   "covered": 16,
+   "missing_names": [
+    "RB_DECLARE_CALLBACKS_MAX",
+    "rbtree_test_exit",
+    "rbtree_test_init"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/test-kstrtox.c.rs",
+   "c_functions": 25,
+   "covered": 0,
+   "missing_names": [
+    "test_kstrtodec64_fail",
+    "test_kstrtodec64_ok",
+    "test_kstrtoll_fail",
+    "test_kstrtoll_ok",
+    "test_kstrtos16_fail",
+    "test_kstrtos16_ok",
+    "test_kstrtos32_fail",
+    "test_kstrtos32_ok",
+    "test_kstrtos64_fail",
+    "test_kstrtos64_ok",
+    "test_kstrtos8_fail",
+    "test_kstrtos8_ok"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/test_parman.c.rs",
+   "c_functions": 16,
+   "covered": 14,
+   "missing_names": [
+    "test_parman_exit",
+    "test_parman_init"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/packing_test.c.rs",
+   "c_functions": 4,
+   "covered": 4,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/test_sort.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/test_list_sort.c.rs",
+   "c_functions": 3,
+   "covered": 3,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/glob_kunit.c.rs",
+   "c_functions": 2,
+   "covered": 1,
+   "missing_names": [
+    "glob_case_to_desc"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/siphash_kunit.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/test_linear_ranges.c.rs",
+   "c_functions": 4,
+   "covered": 4,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/random32_kunit.c.rs",
+   "c_functions": 3,
+   "covered": 3,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/seq_buf_kunit.c.rs",
+   "c_functions": 15,
+   "covered": 15,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/kfifo_kunit.c.rs",
+   "c_functions": 10,
+   "covered": 10,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/cmdline_kunit.c.rs",
+   "c_functions": 11,
+   "covered": 9,
+   "missing_names": [
+    "cmdline_do_one_range_test",
+    "cmdline_do_one_test"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/cpumask_kunit.c.rs",
+   "c_functions": 7,
+   "covered": 6,
+   "missing_names": [
+    "test_cpumask_init"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/uuid_kunit.c.rs",
+   "c_functions": 8,
+   "covered": 8,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/base64_kunit.c.rs",
+   "c_functions": 10,
+   "covered": 7,
+   "missing_names": [
+    "bench_decode_ns",
+    "bench_encode_ns",
+    "run_perf_and_check"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/math/tests/prime_numbers_kunit.c.rs",
+   "c_functions": 3,
+   "covered": 1,
+   "missing_names": [
+    "dump_primes",
+    "kunit_suite_exit"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/test_bits.c.rs",
+   "c_functions": 6,
+   "covered": 4,
+   "missing_names": [
+    "__genmask_test",
+    "__genmask_ull_test"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/min_heap_kunit.c.rs",
+   "c_functions": 7,
+   "covered": 7,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/hashtable_test.c.rs",
+   "c_functions": 10,
+   "covered": 9,
+   "missing_names": [
+    "hash_for_each"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/bitfield_kunit.c.rs",
+   "c_functions": 3,
+   "covered": 2,
+   "missing_names": [
+    "test_bitfields_compile"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/test_bitmap.c.rs",
+   "c_functions": 40,
+   "covered": 33,
+   "missing_names": [
+    "__check_eq_bitmap",
+    "__check_eq_clump8",
+    "__check_eq_pbl",
+    "__check_eq_str",
+    "__check_eq_ulong",
+    "for_each_set_bit",
+    "selftest"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/test_xarray.c.rs",
+   "c_functions": 75,
+   "covered": 70,
+   "missing_names": [
+    "xa_dump",
+    "xa_for_each",
+    "xarray_exit",
+    "xas_for_each",
+    "xas_for_each_conflict"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/string_helpers_kunit.c.rs",
+   "c_functions": 12,
+   "covered": 4,
+   "missing_names": [
+    "__strchrcut",
+    "__test_string_get_size",
+    "__test_string_get_size_one",
+    "test_escape",
+    "test_string_check_buf",
+    "test_string_escape_overflow",
+    "test_string_get_size_check",
+    "test_unescape"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/kunit_iov_iter.c.rs",
+   "c_functions": 29,
+   "covered": 27,
+   "missing_names": [
+    "iov_kunit_destroy_xarray",
+    "iov_kunit_unmap"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/test_rhashtable.c.rs",
+   "c_functions": 17,
+   "covered": 15,
+   "missing_names": [
+    "rhl_for_each_entry_rcu",
+    "test_rht_exit"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/bitops_kunit.c.rs",
+   "c_functions": 6,
+   "covered": 0,
+   "missing_names": [
+    "test_change_bit",
+    "test_get_count_order",
+    "test_get_count_order_long",
+    "test_set_bit_clear_bit",
+    "test_test_and_change_bit",
+    "test_test_and_set_bit_test_and_clear_bit"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/vsprintf.c.rs",
+   "c_functions": 37,
+   "covered": 32,
+   "missing_names": [
+    "for_each_set_bitrange",
+    "of_property_for_each_string",
+    "put_dec_full4",
+    "put_dec_helper4",
+    "subsys_initcall"
+   ],
+   "c_exports": 14,
+   "exports_covered": 12,
+   "exports_missing": [
+    "bstr_printf",
+    "vbin_printf"
+   ],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/test_objpool.c.rs",
+   "c_functions": 23,
+   "covered": 20,
+   "missing_names": [
+    "for_each_possible_cpu",
+    "ot_mod_exit",
+    "ot_mod_init"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/overflow_kunit.c.rs",
+   "c_functions": 12,
+   "covered": 0,
+   "missing_names": [
+    "DEFINE_FLEX_test",
+    "bump_counter",
+    "castable_to_type_test",
+    "get_index",
+    "overflow_allocation_test",
+    "overflow_size_helpers_test",
+    "overflows_type_test",
+    "same_type_test",
+    "shift_nonsense_test",
+    "shift_overflow_test",
+    "shift_sane_test",
+    "shift_truncate_test"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/test_ratelimit.c.rs",
+   "c_functions": 3,
+   "covered": 3,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/string.c.rs",
+   "c_functions": 12,
+   "covered": 12,
+   "missing_names": [],
+   "c_exports": 33,
+   "exports_covered": 27,
+   "exports_missing": [
+    "memcpy",
+    "memmove",
+    "memset",
+    "memset16",
+    "memset32",
+    "memset64"
+   ],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/string_kunit.c.rs",
+   "c_functions": 31,
+   "covered": 30,
+   "missing_names": [
+    "fill_random_string"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/scanf_kunit.c.rs",
+   "c_functions": 43,
+   "covered": 13,
+   "missing_names": [
+    "__printf",
+    "__scanf",
+    "check_char",
+    "check_int",
+    "check_ll",
+    "check_long",
+    "check_short",
+    "check_uchar",
+    "check_uint",
+    "check_ull",
+    "check_ulong",
+    "check_ushort"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/lib/tests/printf_kunit.c.rs",
+   "c_functions": 35,
+   "covered": 30,
+   "missing_names": [
+    "__printf",
+    "fourcc_pointer_test",
+    "large_bitmap",
+    "printf_suite_exit",
+    "printf_suite_init"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/time/timecounter.c.rs",
+   "c_functions": 3,
+   "covered": 3,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/mm/folio-compat.c.rs",
+   "c_functions": 10,
+   "covered": 10,
+   "missing_names": [],
+   "c_exports": 11,
+   "exports_covered": 11,
+   "exports_missing": [],
+   "status": "analyzed"
+  }
+ ]
+}
