@@ -1,11 +1,26 @@
 # Batch 0188 printf_kunit — continuation surface
 
-## State at consolidation
+## State at consolidation (updated — medium layer banked)
 
-- Harness foundation COMPILE-VALIDATED zero-error zero-warning in
-  lib/tests/printf_kunit_rust.rs (220 lines, unwired — no Makefile entry,
-  C source intact)
+- Harness foundation + simple families + medium pointer families
+  COMPILE-VALIDATED zero-error zero-warning in lib/tests/printf_kunit_rust.rs
+  (494 lines, unwired — no Makefile entry, C source intact)
 - scanf half CLOSED audit-clean as batch 0187
+- kunit_skip RESOLVED EXACTLY: bindings has struct kunit layout,
+  kunit_try_catch_throw (diverging), kunit_get_current_test; composition is
+  WRITE_ONCE status + scnprintf status_comment + throw. The documented
+  blocker is cleared.
+
+## Compile-validated case families so far
+
+- test_basic, test_number, test_string — simple format validation exact
+  (including the narrowing %hh* matrix with exact integer promotion)
+- null_pointer, error_pointer — constant expectations exact
+- invalid_pointer — test_hashed macro exact
+- hash_pointer — CRNG skip gate exact; hash is 32-bit so top-8 zeros
+  MEMEQ semantics verified
+- kernel_ptr — kptr_restrict case analysis exact
+- symbol_ptr — trivially empty upstream
 
 ## What the foundation contains (validated machinery)
 
@@ -31,16 +46,14 @@ SIMPLE (no fixtures — transcribe first):
 - null_pointer, error_pointer, invalid_pointer — constant expectations
   (ZEROS/ONES 64-bit constants; PTR/PTR_STR/PTR_VAL_NO_CRNG exact)
 
-MEDIUM (global-state reads):
-- hash_pointer — needs kunit_skip machinery when CRNG uninitialized:
-  INVESTIGATE skip semantics first (kunit_try_catch_throw); alternative
-  documented adaptation: treat skip as early-return pass with documentation.
-  no_hash_pointers static read — bindings has it.
-- kernel_ptr — kptr_restrict static (bindings has it); case analysis exact
-- symbol_ptr — empty upstream, trivial
+REMAINING (next session — extract then transcribe in this order):
 - struct_resource, struct_range — struct resource layout from bindings
+  (start/end/flags fields; IORESOURCE_MEM constant)
+- errptr — IS_ERR/PTR_ERR composition
+- flags, bitmap — bitmap machinery (migrated bitmap layer exists)
+- struct_va_format — va_format struct trivial
 
-DEEP (fixtures — last):
+DEEP FIXTURES (highest trap risk — never transcribe from memory):
 - addr, escaped_str, hex_string, mac, ip4, ip6, uuid — socket/inet layouts
 - dentry — dentry/vfsmount construction fixtures (deepest)
 - struct_va_format, time_and_date, struct_clk, bitmap, netdev_features,
