@@ -35,3 +35,31 @@ migration, kernel-wide. This is the highest-validation-value remaining lib file.
 5. printf validation is HIGHEST sensitivity: printk powers every boot log
    line — defects are immediately visible in boot output. The harness is
    validation-of-record but boot-log sanity is a free cross-check.
+
+## Foundation draft banked (compile-validated zero-error)
+
+`evidence/batch-0182-foundation-draft.rs` — parser layer compile-validated:
+simple_strntoull/strtoull/strtoul/strtol/strntoll/strtoll + skip_atoi over
+the migrated kstrtox `_parse_integer_limit` composition (upstream variadic
+_parse_integer macro = _parse_integer_limit(...,0) — no separate export).
+
+### Type-discipline findings banked (critical for continuation)
+1. `#[export]` proc macro TYPE-VERIFIES the implementation signature against
+   bindgen at compile time via if/else unification — mismatches surface as
+   E0308 "if/else incompatible types" pointing at the whole function.
+2. kernel::ffi concrete types on x86-64: c_ulong=usize, c_long=isize,
+   c_ulonglong=u64, c_longlong=i64, c_char=u8 (!). Exported signatures must
+   use kernel::ffi type names verbatim.
+3. simple_strtoul truncation: upstream returns unsigned long; Rust requires
+   explicit `as c_ulong` cast — width-identical on x86-64, truncation exact.
+4. Export idiom per kstrtox precedent: #[export] + #[inline(never)] on
+   pub unsafe extern "C" fn, plus kernel::export_c_symbol!(name) at end.
+5. skip_atoi is do-while: first char consumed unconditionally.
+
+### Remaining transcription order (file order)
+put_dec machinery (decpair table + trunc8/full8 + the 64-bit helper4 variant),
+num_to_str, number() core, special_hex_number, move_right/widen_string,
+string family, err_ptr/error_string, check_pointer, ptr-key hashing
+(notifier + siphash), restricted_pointer, then the %p zoo in file order,
+format_decode/vsnprintf/vprintf family, then the scanf half. Full dependency
+checklist lives in the upstream pointer() dispatch — extract next session.
