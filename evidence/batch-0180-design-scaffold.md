@@ -208,3 +208,27 @@ OPEN ITEMS for next session (in order):
 5. Harness: module-init style per test_xarray_rust.rs pattern + boot-log
    comparison validation (C baseline output exists in prior boot logs:
    "test 3125 random rhlist add/delete operations / Started 10 threads").
+
+## Inline-layer concrete guidance (session 2 final extraction)
+
+The migration exposes a COMPLETE rust_helper accessor layer for every
+RCU-dereference flavor (rhashtable_rust.rs lines 66-112):
+- rust_helper_rht_rcu_dereference / _raw / _protected / _all (slot-based)
+- rust_helper_rht_dereference / _rcu (slot + ht, lockdep-checked flavors)
+- rust_helper_rht_dereference_bucket / _rcu (slot + tbl + hash)
+- rust_helper_rht_rcu_dereference_protected_lockdep
+
+The test's inline-layer transcription composes over these helpers directly
+— NO re-derivation of dereference semantics needed. Pattern reference:
+rhashtable_rust.rs line 211 (`rht_ptr_rcu` composition) and line 518
+(`tbl_future` composition) show the exact usage idiom. Remaining
+transcription work for the public-API layer is mechanical composition:
+rht_key_hashfn/rht_bucket/rht_obj arithmetic + the chain-walk loops +
+bit-lock machinery (rht_lock — extract bit-spinlock helpers the migration
+uses for its rehash engine, same primitives).
+
+The insert/remove chains additionally need: elasticity accounting
+(RHT_ELASTICITY constant — extract value), rht_bucket_insert composition,
+nulls-marker encode/decode (RHT_NULLS_MARKER — extract exact encoding
+from reference), RCU_INIT_POINTER assignments (plain volatile stores per
+migration precedent).
