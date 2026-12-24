@@ -1528,3 +1528,12 @@ resolved: separate object crates require rust_helper_-prefixed symbols.
 First va_list-passing migration with documented SysV ABI reasoning.
 Boot 1231/0. Audit: 233/233 artifacts, 83/83 controls, 231/231 deletions,
 zero errors.
+
+## Batch 0203 — kernel/entry/syscall-common.c + mm/mmzone.c — CLOSED audit-clean
+
+First mm/ core migration. Object-level ground truth methodology: upstream's
+own compiled objects confirm exact config-collapse (endbr64;ret empty
+bodies). Macro dead-argument exactness pinned (textually-discarded macro
+arguments are never evaluated upstream). WRITE_ONCE volatility recurrence
+handled correctly in list_del. Boot 1231/0. Audit: 235/235 artifacts,
+84/84 controls, 233/233 deletions, zero errors.
