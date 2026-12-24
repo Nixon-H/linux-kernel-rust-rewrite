@@ -1753,6 +1753,9 @@ unsafe fn ipv6_addr_is_isatap(addr: *const bindings::in6_addr) -> bool {
 
 /// `ip6_compressed_string` — exact transcription: longest zero-run
 /// compression, word emit without leading zeros, v4 tail composition.
+/// The needcolon=false mid-iteration store is dead exactly as upstream
+/// (unconditional true-store at iteration end) — fidelity preserved.
+#[allow(unused_assignments)]
 unsafe fn ip6_compressed_string(mut p: *mut c_char, addr: *const c_char) -> *mut c_char {
     unsafe {
         let mut zerolength = [0u8; 8];
@@ -1902,5 +1905,855 @@ unsafe fn ip4_addr_string(
         let mut ip4_addr = [0u8; 16];
         ip4_string(ip4_addr.as_mut_ptr() as *mut c_char, addr, fmt);
         string_nocheck(buf, end, ip4_addr.as_ptr() as *const c_char, spec)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// sockaddr handlers + ip dispatch + escaped_string + va_format + uuid +
+// netdev/fourcc (upstream 1560-1830)
+// ---------------------------------------------------------------------------
+
+/// ESCAPE flags — exact bit values.
+const ESCAPE_SPACE_F: u32 = 1 << 0;
+const ESCAPE_SPECIAL_F: u32 = 1 << 1;
+const ESCAPE_NULL_F: u32 = 1 << 2;
+const ESCAPE_OCTAL_F: u32 = 1 << 3;
+const ESCAPE_ANY_F: u32 = ESCAPE_SPACE_F | ESCAPE_SPECIAL_F | ESCAPE_NULL_F | ESCAPE_OCTAL_F;
+const ESCAPE_NP_F: u32 = 1 << 4;
+const ESCAPE_ANY_NP_F: u32 = ESCAPE_ANY_F | ESCAPE_NP_F;
+const ESCAPE_HEX_F: u32 = 1 << 5;
+
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    fn string_escape_mem(
+        op: *const u8,
+        osize: usize,
+        buf: *mut u8,
+        bufsize: usize,
+        flags: u32,
+        only: *const u8,
+    ) -> usize;
+    #[link_name = "uuid_index"]
+    static UUID_INDEX: [u8; 16];
+    #[link_name = "guid_index"]
+    static GUID_INDEX: [u8; 16];
+}
+
+/// isalpha exact composition.
+#[inline(always)]
+fn isalpha(c: u8) -> bool {
+    c.is_ascii_alphabetic()
+}
+
+/// `ip6_addr_string_sa` — exact: p/f/s/c modifier scan, bracket wrapping,
+/// port/flowinfo/scope suffixes.
+unsafe fn ip6_addr_string_sa(
+    buf: *mut c_char,
+    end: *mut c_char,
+    sa: *const bindings::sockaddr_in6,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let mut have_p = false;
+        let mut have_s = false;
+        let mut have_f = false;
+        let mut have_c = false;
+        // sizeof composite buffer per upstream
+        let mut ip6_addr = [0u8; 48 + 7 + 11 + 11];
+        let mut p = ip6_addr.as_mut_ptr() as *mut c_char;
+        let pend = p.add(ip6_addr.len());
+        let addr = core::ptr::addr_of!((*sa).sin6_addr) as *const u8;
+        let mut fmt6 = [0u8; 2];
+        fmt6[0] = *fmt as u8;
+        fmt6[1] = b'6';
+        let mut off = 0usize;
+
+        let mut fmt = fmt.add(1);
+        loop {
+            fmt = fmt.add(1);
+            let c = *fmt as u8;
+            if !isalpha(c) {
+                break;
+            }
+            match c {
+                b'p' => have_p = true,
+                b'f' => have_f = true,
+                b's' => have_s = true,
+                b'c' => have_c = true,
+                _ => {}
+            }
+        }
+
+        if have_p || have_s || have_f {
+            *p = b'[' as c_char;
+            off = 1;
+        }
+
+        if fmt6[0] == b'I' && have_c {
+            p = ip6_compressed_string(p.add(off), addr as *const c_char);
+        } else {
+            p = ip6_string(p.add(off), addr as *const c_char, fmt6.as_ptr() as *const c_char);
+        }
+
+        if have_p || have_s || have_f {
+            *p = b']' as c_char;
+            p = p.add(1);
+        }
+
+        if have_p {
+            *p = b':' as c_char;
+            p = p.add(1);
+            p = number(p, pend, ntohs((*sa).sin6_port) as u64, spec);
+        }
+        if have_f {
+            *p = b'/' as c_char;
+            p = p.add(1);
+            // IPV6_FLOWINFO_MASK = cpu_to_be32(0x0FFFFFFF)
+            p = number(p, pend, (ntohl((*sa).sin6_flowinfo & htonl(0x0FFFFFFF))) as u64, spec);
+        }
+        if have_s {
+            *p = b'%' as c_char;
+            p = p.add(1);
+            p = number(p, pend, (*sa).sin6_scope_id as u64, spec);
+        }
+        *p = 0;
+
+        string_nocheck(buf, end, ip6_addr.as_ptr() as *const c_char, spec)
+    }
+}
+
+/// ntohl exact composition.
+#[inline(always)]
+fn ntohl(x: u32) -> u32 {
+    x.to_be()
+}
+
+/// `ip4_addr_string_sa` — exact.
+unsafe fn ip4_addr_string_sa(
+    buf: *mut c_char,
+    end: *mut c_char,
+    sa: *const bindings::sockaddr_in,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let mut have_p = false;
+        // sizeof("255.255.255.255") + sizeof(":12345")
+        let mut ip4_addr = [0u8; 16 + 6];
+        let pend = ip4_addr.as_mut_ptr().add(ip4_addr.len()) as *mut c_char;
+        let addr = core::ptr::addr_of!((*sa).sin_addr.s_addr) as *const u8;
+        let mut fmt4 = [*fmt as u8, b'4', 0];
+
+        let mut fmt = fmt.add(1);
+        loop {
+            fmt = fmt.add(1);
+            let c = *fmt as u8;
+            if !isalpha(c) {
+                break;
+            }
+            match c {
+                b'p' => have_p = true,
+                b'h' | b'l' | b'n' | b'b' => fmt4[2] = c,
+                _ => {}
+            }
+        }
+
+        let mut p = ip4_string(ip4_addr.as_mut_ptr() as *mut c_char, addr, fmt4.as_ptr() as *const c_char);
+        if have_p {
+            *p = b':' as c_char;
+            p = p.add(1);
+            p = number(p, pend, ntohs((*sa).sin_port) as u64, spec);
+        }
+        *p = 0;
+
+        string_nocheck(buf, end, ip4_addr.as_ptr() as *const c_char, spec)
+    }
+}
+
+/// `ip_addr_string` — exact dispatch including the %pIS family union
+/// decode and error fallbacks.
+unsafe fn ip_addr_string(
+    buf: *mut c_char,
+    end: *mut c_char,
+    ptr: *const c_void,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let mut buf = buf;
+        if check_pointer(&mut buf, end, ptr, spec) != 0 {
+            return buf;
+        }
+
+        match *fmt.add(1) as u8 {
+            b'6' => return ip6_addr_string(buf, end, ptr as *const u8, spec, fmt),
+            b'4' => return ip4_addr_string(buf, end, ptr as *const u8, spec, fmt),
+            b'S' => {
+                // union sockaddr decode — family field is at offset 0 in all members
+                let sa = ptr as *const bindings::sockaddr;
+                match (*sa).sa_family as u32 {
+                    x if x == bindings::AF_INET => {
+                        return ip4_addr_string_sa(buf, end, ptr as *const bindings::sockaddr_in, spec, fmt);
+                    }
+                    x if x == bindings::AF_INET6 => {
+                        return ip6_addr_string_sa(buf, end, ptr as *const bindings::sockaddr_in6, spec, fmt);
+                    }
+                    _ => {
+                        return error_string(buf, end, b"(einval)\0".as_ptr() as *const c_char, spec);
+                    }
+                }
+            }
+            _ => {}
+        }
+
+        let err_fmt_msg = if *fmt as u8 == b'i' {
+            b"(%pi?)\0".as_ptr() as *const c_char
+        } else {
+            b"(%pI?)\0".as_ptr() as *const c_char
+        };
+        error_string(buf, end, err_fmt_msg, spec)
+    }
+}
+
+/// `escaped_string` — exact: modifier scan with count-position indexing,
+/// string_escape_mem composition with the buf<end width clamp.
+unsafe fn escaped_string(
+    buf: *mut c_char,
+    end: *mut c_char,
+    addr: *const u8,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let mut found = true;
+        let mut count = 1usize;
+        let mut flags: u32 = 0;
+
+        if spec.field_width == 0 {
+            return buf; // nothing to print
+        }
+
+        let mut buf = buf;
+        if check_pointer(&mut buf, end, addr as *const c_void, spec) != 0 {
+            return buf;
+        }
+
+        loop {
+            let c = *fmt.add(count) as u8;
+            count += 1;
+            match c {
+                b'a' => flags |= ESCAPE_ANY_F,
+                b'c' => flags |= ESCAPE_SPECIAL_F,
+                b'h' => flags |= ESCAPE_HEX_F,
+                b'n' => flags |= ESCAPE_NULL_F,
+                b'o' => flags |= ESCAPE_OCTAL_F,
+                b'p' => flags |= ESCAPE_NP_F,
+                b's' => flags |= ESCAPE_SPACE_F,
+                _ => found = false,
+            }
+            if !found {
+                break;
+            }
+        }
+
+        if flags == 0 {
+            flags = ESCAPE_ANY_NP_F;
+        }
+
+        let len = if spec.field_width < 0 { 1 } else { spec.field_width as usize };
+
+        // string_escape_mem writes as much as fits and returns the total
+        // size had the buffer been big enough
+        let avail = if buf < end { end as usize - buf as usize } else { 0 };
+        let written = string_escape_mem(addr, len, buf as *mut u8, avail, flags, core::ptr::null());
+        buf = buf.add(written);
+
+        buf
+    }
+}
+
+/// `uuid_string` — exact: index tables, case selection, dash positions.
+unsafe fn uuid_string(
+    buf: *mut c_char,
+    end: *mut c_char,
+    addr: *const u8,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let mut uuid = [0u8; 36 + 1]; // UUID_STRING_LEN + 1
+        let mut p = uuid.as_mut_ptr() as *mut c_char;
+        let mut index = UUID_INDEX.as_ptr();
+        let mut uc = false;
+
+        let mut buf = buf;
+        if check_pointer(&mut buf, end, addr as *const c_void, spec) != 0 {
+            return buf;
+        }
+
+        let fmt = fmt.add(1);
+        match *fmt as u8 {
+            b'L' => {
+                uc = true;
+                index = GUID_INDEX.as_ptr();
+            }
+            b'l' => {
+                index = GUID_INDEX.as_ptr();
+            }
+            b'B' => {
+                uc = true;
+            }
+            _ => {}
+        }
+
+        let mut i = 0;
+        while i < 16 {
+            if uc {
+                p = hex_byte_pack_upper(p, *addr.add(*index.add(i) as usize));
+            } else {
+                p = hex_byte_pack(p, *addr.add(*index.add(i) as usize));
+            }
+            match i {
+                3 | 5 | 7 | 9 => {
+                    *p = b'-' as c_char;
+                    p = p.add(1);
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+
+        *p = 0;
+
+        string_nocheck(buf, end, uuid.as_ptr() as *const c_char, spec)
+    }
+}
+
+/// `netdev_bits` — exact: %pNF netdev_features_t sized hex.
+unsafe fn netdev_bits(
+    buf: *mut c_char,
+    end: *mut c_char,
+    addr: *const c_void,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let mut buf = buf;
+        if check_pointer(&mut buf, end, addr, spec) != 0 {
+            return buf;
+        }
+
+        if *fmt.add(1) as u8 == b'F' {
+            // netdev_features_t is u64
+            let num = *(addr as *const u64);
+            let size = core::mem::size_of::<u64>() as i32;
+            return special_hex_number(buf, end, num, size);
+        }
+        error_string(buf, end, b"(%pN?)\0".as_ptr() as *const c_char, spec)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// fourcc/address_val/date-time/clock/flags (upstream 1810-2170)
+//
+// Struct transcriptions: rtc_time/tm/timespec64/trace_print_flags are not
+// bindgen-visible (not referenced by the kernel crate) — transcribed here
+// as exact repr(C) layouts verified against upstream.
+// ---------------------------------------------------------------------------
+
+/// `struct rtc_time` — exact uapi layout (9 ints).
+#[repr(C)]
+struct RtcTime {
+    tm_sec: i32,
+    tm_min: i32,
+    tm_hour: i32,
+    tm_mday: i32,
+    tm_mon: i32,
+    tm_year: i32,
+    tm_wday: i32,
+    tm_yday: i32,
+    tm_isdst: i32,
+}
+
+/// `struct tm` — exact kernel layout (note tm_year is long upstream).
+#[repr(C)]
+struct Tm {
+    tm_sec: i32,
+    tm_min: i32,
+    tm_hour: i32,
+    tm_mday: i32,
+    tm_mon: i32,
+    tm_year: kernel::ffi::c_long,
+    tm_wday: i32,
+    tm_yday: i32,
+}
+
+/// `struct timespec64` — exact.
+#[repr(C)]
+struct Timespec64 {
+    tv_sec: i64,
+    tv_nsec: kernel::ffi::c_long,
+}
+
+/// `struct trace_print_flags` — exact.
+#[repr(C)]
+struct TracePrintFlags {
+    mask: kernel::ffi::c_ulong,
+    name: *const c_char,
+}
+
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    fn strcpy(dest: *mut c_char, src: *const c_char) -> *mut c_char;
+    fn time64_to_tm(time: i64, offset: i32, tm: *mut Tm);
+    #[link_name = "pageflag_names"]
+    static PAGEFLAG_NAMES: [TracePrintFlags; 0];
+    #[link_name = "vmaflag_names"]
+    static VMAFLAG_NAMES: [TracePrintFlags; 0];
+    #[link_name = "gfpflag_names"]
+    static GFPFLAG_NAMES: [TracePrintFlags; 0];
+}
+
+/// swab32 exact composition.
+#[inline(always)]
+fn swab32(x: u32) -> u32 {
+    x.swap_bytes()
+}
+/// isascii/isprint exact.
+#[inline(always)]
+fn isascii(c: u8) -> bool {
+    c <= 0x7f
+}
+#[inline(always)]
+fn isprint(c: u8) -> bool {
+    (0x20..=0x7e).contains(&c)
+}
+
+/// `fourcc_string` — exact transcription including the pixel-format
+/// endianness annotation path.
+unsafe fn fourcc_string(
+    buf: *mut c_char,
+    end: *mut c_char,
+    fourcc: *const u32,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        // sizeof("0123 little-endian (0x01234567)")
+        let mut output = [0u8; 32];
+        let mut p = output.as_mut_ptr() as *mut c_char;
+
+        if *fmt.add(1) as u8 != b'c' {
+            return error_string(buf, end, b"(%p4?)\0".as_ptr() as *const c_char, spec);
+        }
+
+        let mut buf = buf;
+        if check_pointer(&mut buf, end, fourcc as *const c_void, spec) != 0 {
+            return buf;
+        }
+
+        // get_unaligned exact
+        let mut orig = core::ptr::read_unaligned(fourcc);
+        let mut pixel_fmt = false;
+        match *fmt.add(2) as u8 {
+            b'h' => {
+                if *fmt.add(3) as u8 == b'R' {
+                    orig = swab32(orig);
+                }
+            }
+            b'l' => {
+                // cpu_to_le32 — identity on x86-64
+                orig = orig;
+            }
+            b'b' => {
+                // cpu_to_be32 — byte swap on x86-64
+                orig = swab32(orig);
+            }
+            b'c' => {
+                // Pixel formats are printed LSB-first
+                pixel_fmt = true;
+            }
+            _ => {
+                return error_string(buf, end, b"(%p4?)\0".as_ptr() as *const c_char, spec);
+            }
+        }
+
+        let val = if pixel_fmt { swab32(orig & !(1u32 << 31)) } else { orig };
+
+        let mut i = 0u32;
+        while i < 4 {
+            let c = (val >> ((3 - i) * 8)) as u8;
+            // Print non-control ASCII characters as-is, dot otherwise
+            *p = (if isascii(c) && isprint(c) { c } else { b'.' }) as c_char;
+            p = p.add(1);
+            i += 1;
+        }
+
+        if pixel_fmt {
+            *p = b' ' as c_char;
+            p = p.add(1);
+            let s = if orig & (1u32 << 31) != 0 {
+                b"big-endian\0".as_ptr() as *const c_char
+            } else {
+                b"little-endian\0".as_ptr() as *const c_char
+            };
+            strcpy(p, s);
+            p = p.add(strlen(p as *const core::ffi::c_char));
+        }
+
+        *p = b' ' as c_char;
+        p = p.add(1);
+        *p = b'(' as c_char;
+        p = p.add(1);
+        p = special_hex_number(p, output.as_mut_ptr().add(32 - 2) as *mut c_char, orig as u64, 4);
+        *p = b')' as c_char;
+        p = p.add(1);
+        *p = 0;
+
+        string(buf, end, output.as_ptr() as *const c_char, spec)
+    }
+}
+
+/// `address_val` — exact: dma_addr_t/phys_addr_t sized hex (both u64 here).
+unsafe fn address_val(
+    buf: *mut c_char,
+    end: *mut c_char,
+    addr: *const c_void,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let mut buf = buf;
+        if check_pointer(&mut buf, end, addr, spec) != 0 {
+            return buf;
+        }
+        // dma_addr_t and phys_addr_t are both u64 in this build
+        let num = *(addr as *const u64);
+        let size = core::mem::size_of::<u64>() as i32;
+        let _ = fmt;
+        special_hex_number(buf, end, num, size)
+    }
+}
+
+/// `date_str` — exact.
+unsafe fn date_str(buf: *mut c_char, end: *mut c_char, tm: *const RtcTime, r: bool) -> *mut c_char {
+    unsafe {
+        let year = (*tm).tm_year + if r { 0 } else { 1900 };
+        let mon = (*tm).tm_mon + if r { 0 } else { 1 };
+
+        let mut buf = number(buf, end, year as i64 as u64, DEFAULT_DEC04_SPEC);
+        if buf < end {
+            *buf = b'-' as c_char;
+        }
+        buf = buf.add(1);
+
+        buf = number(buf, end, mon as i64 as u64, DEFAULT_DEC02_SPEC);
+        if buf < end {
+            *buf = b'-' as c_char;
+        }
+        buf = buf.add(1);
+
+        number(buf, end, (*tm).tm_mday as i64 as u64, DEFAULT_DEC02_SPEC)
+    }
+}
+
+/// `time_str` — exact.
+unsafe fn time_str(buf: *mut c_char, end: *mut c_char, tm: *const RtcTime, _r: bool) -> *mut c_char {
+    unsafe {
+        let mut buf = number(buf, end, (*tm).tm_hour as i64 as u64, DEFAULT_DEC02_SPEC);
+        if buf < end {
+            *buf = b':' as c_char;
+        }
+        buf = buf.add(1);
+
+        buf = number(buf, end, (*tm).tm_min as i64 as u64, DEFAULT_DEC02_SPEC);
+        if buf < end {
+            *buf = b':' as c_char;
+        }
+        buf = buf.add(1);
+
+        number(buf, end, (*tm).tm_sec as i64 as u64, DEFAULT_DEC02_SPEC)
+    }
+}
+
+/// `rtc_str` — exact: modifier scan, date/time composition.
+unsafe fn rtc_str(
+    buf: *mut c_char,
+    end: *mut c_char,
+    tm: *const RtcTime,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let mut have_t = true;
+        let mut have_d = true;
+        let mut raw = false;
+        let mut iso8601_separator = true;
+        let mut found = true;
+        let mut count = 2usize;
+
+        let mut buf = buf;
+        let _ = spec;
+
+        match *fmt.add(count) as u8 {
+            b'd' => {
+                have_t = false;
+                count += 1;
+            }
+            b't' => {
+                have_d = false;
+                count += 1;
+            }
+            _ => {}
+        }
+
+        loop {
+            let c = *fmt.add(count) as u8;
+            count += 1;
+            match c {
+                b'r' => raw = true,
+                b's' => iso8601_separator = false,
+                _ => found = false,
+            }
+            if !found {
+                break;
+            }
+        }
+
+        if have_d {
+            buf = date_str(buf, end, tm, raw);
+        }
+        if have_d && have_t {
+            if buf < end {
+                *buf = if iso8601_separator { b'T' } else { b' ' } as c_char;
+            }
+            buf = buf.add(1);
+        }
+        if have_t {
+            buf = time_str(buf, end, tm, raw);
+        }
+
+        buf
+    }
+}
+
+/// `time64_str` — exact: time64_to_tm conversion into rtc fields.
+unsafe fn time64_str(
+    buf: *mut c_char,
+    end: *mut c_char,
+    time: i64,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let mut rtc_time: RtcTime = core::mem::zeroed();
+        let mut tm: Tm = core::mem::zeroed();
+
+        time64_to_tm(time, 0, &mut tm);
+
+        rtc_time.tm_sec = tm.tm_sec;
+        rtc_time.tm_min = tm.tm_min;
+        rtc_time.tm_hour = tm.tm_hour;
+        rtc_time.tm_mday = tm.tm_mday;
+        rtc_time.tm_mon = tm.tm_mon;
+        rtc_time.tm_year = tm.tm_year as i32;
+        rtc_time.tm_wday = tm.tm_wday;
+        rtc_time.tm_yday = tm.tm_yday;
+        rtc_time.tm_isdst = 0;
+
+        rtc_str(buf, end, &rtc_time, spec, fmt)
+    }
+}
+
+/// `timespec64_str` — exact.
+unsafe fn timespec64_str(
+    buf: *mut c_char,
+    end: *mut c_char,
+    ts: *const Timespec64,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let default_dec09_spec = PrintfSpec { base: 10, field_width: 9, precision: -1, flags: ZEROPAD };
+
+        let mut buf = buf;
+        if *fmt.add(2) as u8 == b'p' {
+            buf = number(buf, end, (*ts).tv_sec as u64, DEFAULT_DEC_SPEC);
+        } else {
+            buf = time64_str(buf, end, (*ts).tv_sec, spec, fmt);
+        }
+        if buf < end {
+            *buf = b'.' as c_char;
+        }
+        buf = buf.add(1);
+
+        number(buf, end, (*ts).tv_nsec as i64 as u64, default_dec09_spec)
+    }
+}
+
+/// `time_and_date` — exact dispatch.
+unsafe fn time_and_date(
+    buf: *mut c_char,
+    end: *mut c_char,
+    ptr: *mut c_void,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let mut buf = buf;
+        if check_pointer(&mut buf, end, ptr as *const c_void, spec) != 0 {
+            return buf;
+        }
+
+        match *fmt.add(1) as u8 {
+            b'R' => rtc_str(buf, end, ptr as *const RtcTime, spec, fmt),
+            b'S' => timespec64_str(buf, end, ptr as *const Timespec64, spec, fmt),
+            b'T' => time64_str(buf, end, *(ptr as *const i64), spec, fmt),
+            _ => error_string(buf, end, b"(%pt?)\0".as_ptr() as *const c_char, spec),
+        }
+    }
+}
+
+/// `format_flags` — exact: walk names table emitting matches with '|'.
+unsafe fn format_flags(
+    buf: *mut c_char,
+    end: *mut c_char,
+    mut flags: kernel::ffi::c_ulong,
+    names: *const TracePrintFlags,
+) -> *mut c_char {
+    unsafe {
+        let mut buf = buf;
+        let mut names = names;
+        while flags != 0 && !(*names).name.is_null() {
+            let mask = (*names).mask;
+            if flags & mask != mask {
+                names = names.add(1);
+                continue;
+            }
+
+            buf = string(buf, end, (*names).name, DEFAULT_STR_SPEC);
+
+            flags &= !mask;
+            if flags != 0 {
+                if buf < end {
+                    *buf = b'|' as c_char;
+                }
+                buf = buf.add(1);
+            }
+            names = names.add(1);
+        }
+
+        if flags != 0 {
+            buf = number(buf, end, flags as u64, DEFAULT_FLAG_SPEC);
+        }
+
+        buf
+    }
+}
+
+/// page_flags_fields — exact layout. The static table shares immutable
+/// pointers exactly as upstream's const array — Sync is sound here because
+/// the pointees are read-only constants for the kernel lifetime.
+struct PageFlagsFields {
+    width: i32,
+    shift: i32,
+    mask: i64,
+    spec: *const PrintfSpec,
+    name: *const c_char,
+}
+
+unsafe impl Sync for PageFlagsFields {}
+
+// pff table exact — config values: ZONES_WIDTH=2 nonzero, others 0.
+// ZONES_PGOFF = NR_PAGEFLAGS(21) on the layout chain; zero-width fields
+// are skipped at runtime regardless of shift value (upstream semantics).
+static PFF: [PageFlagsFields; 5] = [
+    PageFlagsFields { width: 0, shift: 0, mask: 0, spec: &DEFAULT_DEC_SPEC, name: b"section\0".as_ptr() as *const c_char },
+    PageFlagsFields { width: 0, shift: 0, mask: 0, spec: &DEFAULT_DEC_SPEC, name: b"node\0".as_ptr() as *const c_char },
+    PageFlagsFields { width: 2, shift: 21, mask: 3, spec: &DEFAULT_DEC_SPEC, name: b"zone\0".as_ptr() as *const c_char },
+    PageFlagsFields { width: 0, shift: 0, mask: 0, spec: &DEFAULT_FLAG_SPEC, name: b"lastcpupid\0".as_ptr() as *const c_char },
+    PageFlagsFields { width: 0, shift: 0, mask: 0, spec: &DEFAULT_FLAG_SPEC, name: b"kasantag\0".as_ptr() as *const c_char },
+];
+
+/// `format_page_flags` — exact: main flags then field-decomposition loop.
+unsafe fn format_page_flags(buf: *mut c_char, end: *mut c_char, flags: kernel::ffi::c_ulong) -> *mut c_char {
+    unsafe {
+        let main_flags = flags & bindings::PAGEFLAGS_MASK as usize;
+        let mut append = false;
+
+        let mut buf = number(buf, end, flags as u64, DEFAULT_FLAG_SPEC);
+        if buf < end {
+            *buf = b'(' as c_char;
+        }
+        buf = buf.add(1);
+
+        // Page flags from the main area
+        if main_flags != 0 {
+            buf = format_flags(buf, end, main_flags, PAGEFLAG_NAMES.as_ptr());
+            append = true;
+        }
+
+        // Page flags from the fields area
+        let mut i = 0;
+        while i < 5 {
+            // Skip undefined fields
+            if PFF[i].width == 0 {
+                i += 1;
+                continue;
+            }
+
+            if append {
+                if buf < end {
+                    *buf = b'|' as c_char;
+                }
+                buf = buf.add(1);
+            }
+
+            buf = string(buf, end, PFF[i].name, DEFAULT_STR_SPEC);
+            if buf < end {
+                *buf = b'=' as c_char;
+            }
+            buf = buf.add(1);
+            buf = number(buf, end, (flags >> PFF[i].shift) as u64 & PFF[i].mask as u64, *PFF[i].spec);
+
+            append = true;
+            i += 1;
+        }
+        if buf < end {
+            *buf = b')' as c_char;
+        }
+        buf = buf.add(1);
+
+        buf
+    }
+}
+
+/// `flags_string` — exact dispatch.
+unsafe fn flags_string(
+    buf: *mut c_char,
+    end: *mut c_char,
+    flags_ptr: *mut c_void,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let mut buf = buf;
+        if check_pointer(&mut buf, end, flags_ptr as *const c_void, spec) != 0 {
+            return buf;
+        }
+
+        match *fmt.add(1) as u8 {
+            b'p' => format_page_flags(buf, end, *(flags_ptr as *const kernel::ffi::c_ulong)),
+            b'v' => {
+                let flags = *(flags_ptr as *const kernel::ffi::c_ulong);
+                format_flags(buf, end, flags, VMAFLAG_NAMES.as_ptr())
+            }
+            b'g' => {
+                let flags = *(flags_ptr as *const u32) as kernel::ffi::c_ulong;
+                format_flags(buf, end, flags, GFPFLAG_NAMES.as_ptr())
+            }
+            _ => error_string(buf, end, b"(%pG?)\0".as_ptr() as *const c_char, spec),
+        }
     }
 }
