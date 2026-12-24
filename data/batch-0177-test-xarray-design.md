@@ -84,3 +84,21 @@ dependency depth), workqueue/cond_resched usage in stress sections.
 - RISK NOTE: xarray is core mm/page-cache infrastructure — enabling
   MULTI changes its behavior kernel-wide. Boot validation must verify
   zero regressions across all existing suites, not just the new test.
+
+## Machinery extraction state (banked)
+- data/batch-0177-inline-reference.c: 314+ lines of exact upstream inline
+  definitions — encoding predicates, xas_reload/retry/reset/next_entry,
+  xa_insert/xa_alloc/xa_cmpxchg compositions, lock/iteration macros,
+  xa_state layout notes. THE reference for transcription.
+- Migration reference implementations exist in xarray_xas.rs (xas_retry/
+  xas_reload/xas_next_entry semantics) — desk-check transcription against
+  those AND the upstream reference.
+- Test artifact links through kernel::bindings like test_bitmap — only
+  BOUND symbols available; all header-inline machinery transcribed in-test.
+- BOUND: xa_store/load/erase/find/find_after/get_mark/set_mark/clear_mark/
+  store_range/destroy/xas_find/xas_store/xas_pause/xas_set_mark/xas_next.
+  TRANSCRIBE-IN-TEST: xas_reload/retry/reset/next_entry/set/lock/unlock/
+  error/set_err/create, xa_err/empty/cmpxchg/insert/alloc/reserve/release/
+  get_order compositions, xas_next_marked.
+- XA_STATE_ORDER init: index aligned down, shift = order - (order %
+  XA_CHUNK_SHIFT), sibs = (1 << (order % XA_CHUNK_SHIFT)) - 1.
