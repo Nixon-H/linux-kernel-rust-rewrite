@@ -78,3 +78,15 @@ extraction required at execution time.
 - Remaining: shift-test tables extraction (TEST_ONE_SHIFT rows — different
   format), allocation-family surface, compile-time machinery tests,
   test-body transcription, KUnit wiring.
+
+## Shift-model milestone
+- All 113 TEST_ONE_SHIFT rows extracted across sane(36)/overflow(25)/
+  truncate(27)/nonsense(25) with per-row input-literal type analysis
+  (ULL/u/int suffix typing + width-based promotion).
+- EXACT upstream shl decomposition decoded and host-verified 0/113:
+  shift in u64 space, truncate on store; overflow = invalid count
+  (negative or >= result width bits) OR negative stored result OR
+  negative input OR truncated roundtrip mismatch. The naive mathematical
+  model is WRONG (sign-bit results count as overflow; truncated shifts
+  are detected via roundtrip not representability).
+- Layer corrected: evidence/batch-0184-overflow-layer-draft.rs.

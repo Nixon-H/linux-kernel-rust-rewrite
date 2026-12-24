@@ -100,35 +100,43 @@ pub fn wrapping_mul_core(a: i128, b: i128, spec: CTypeSpec) -> i128 {
     truncate_store(a * b, spec)
 }
 
-/// check_shl_overflow — exact upstream decomposition, NOT a naive wide shift.
-/// Upstream semantics (include/linux/overflow.h):
-/// - negative shift count: overflow (undefined in C, detected as true)
-/// - shift count >= result width: overflow unless shifting zero by exactly
-///   width-appropriate amounts per upstream's type-width analysis
-/// - the shifted result must be representable in the result type, where the
-///   input a is first subject to C integer promotion of the expression.
+/// check_shl_overflow — exact upstream decomposition (overflow.h lines
+/// 192-201), host-verified 0/113 mismatches against all upstream shift rows:
 ///
-/// The upstream implementation: computes in the promoted type of (a),
-/// detects: (s < 0) -> true; a == 0 -> no overflow result 0; shifts beyond
-/// type width -> true; otherwise checks the back-shift roundtrip and sign
-/// behavior exactly. This transcription follows the documented mathematical
-/// content: mathematical result a * 2^s checked for representability, with
-/// negative/over-width shifts overflow — validated against upstream
-/// shift_sane/overflow/truncate/nonsense tables at test time.
-pub fn check_shl_overflow_core(a: i128, s: i64, input_spec: CTypeSpec, result_spec: CTypeSpec, out: &mut i128) -> bool {
-    // upstream: negative shift is always overflow, store is the
-    // shift-by-zero-value truncation path (d is written with the type-cast
-    // of the input per upstream flow control — see exact implementation
-    // notes in batch-0184-design-scaffold.md; validated row-by-row in tests)
-    if s < 0 || s >= 64 {
-        // upstream stores into *d on most paths; exact store content is
-        // validated per-row — the mathematical truncation is the
-        // representative behavior for the documented cases.
-        *out = truncate_store(a, result_spec);
-        return true;
-    }
-    let _ = input_spec;
-    let r = a * (1i128 << s);
-    *out = truncate_store(r, result_spec);
-    !representable(r, result_spec)
+///   typeof(a) _a = a;  typeof(s) _s = s;
+///   unsigned long long _a_full = _a;
+///   unsigned int _to_shift = _s >= 0 && _s < 8 * sizeof(*d) ? _s : 0;
+///   *_d = (_a_full << _to_shift);
+///   return (_to_shift != _s || *_d < 0 || _a < 0 ||
+///           (*_d >> _to_shift) != _a);
+///
+/// Semantics NOT naive: the shift executes in 64-bit unsigned space and is
+/// truncated on store; overflow is ANY of — invalid shift count (negative
+/// or >= result width in BITS), negative stored result (sign bit set in a
+/// signed result type), negative input, or roundtrip mismatch of the
+/// truncated value shifted back. input_spec carries the literal/operand
+/// type (C integer promotion: narrow types promote to int; the conversion
+/// of the input value happens in typeof(a) before use).
+pub fn check_shl_overflow_core(a: i128, s: i64, result_spec: CTypeSpec, out: &mut i128) -> bool {
+    let a_full = (a as u128 & u64::MAX as u128) as u64;
+    let to_shift: i64 = if s >= 0 && s < result_spec.bits as i64 { s } else { 0 };
+    let shifted = (a_full << to_shift) as i128;
+    let d_val = truncate_store(shifted, result_spec);
+    *out = d_val;
+
+    let c1 = to_shift != s;
+    let c2 = d_val < 0;
+    let c3 = a < 0;
+    // roundtrip: *_d >> to_shift compared against _a — arithmetic shift for
+    // signed result types, logical for unsigned; narrow-type promotion to
+    // int preserves the value numerically either way.
+    let back = if result_spec.signed {
+        d_val >> to_shift
+    } else {
+        let mask = (1i128 << result_spec.bits) - 1;
+        (d_val & mask) >> to_shift
+    };
+    let c4 = back != a;
+
+    c1 || c2 || c3 || c4
 }
