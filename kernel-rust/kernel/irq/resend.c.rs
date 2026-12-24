@@ -141,14 +141,17 @@ unsafe fn hlist_entry_resend(ptr: *mut bindings::hlist_node) -> *mut bindings::i
 /// h->first = n; n->pprev = &h->first;
 #[inline]
 unsafe fn hlist_add_head(n: *mut bindings::hlist_node, h: *mut bindings::hlist_head) {
+    // All four writes are WRITE_ONCE upstream — volatile exactness
+    // (Stage-3 correction: plain writes are reorderable/coalesceable and
+    // diverge from the upstream volatile semantics).
     unsafe {
         let first = (*h).first;
-        (*n).next = first;
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*n).next), first);
         if !first.is_null() {
-            (*first).pprev = core::ptr::addr_of_mut!((*n).next);
+            core::ptr::write_volatile(core::ptr::addr_of_mut!((*first).pprev), core::ptr::addr_of_mut!((*n).next));
         }
-        (*h).first = n;
-        (*n).pprev = core::ptr::addr_of_mut!((*h).first);
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*h).first), n);
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*n).pprev), core::ptr::addr_of_mut!((*h).first));
     }
 }
 
@@ -156,12 +159,13 @@ unsafe fn hlist_add_head(n: *mut bindings::hlist_node, h: *mut bindings::hlist_h
 /// next = n->next; pprev = n->pprev; *pprev = next; if (next) next->pprev = pprev;
 #[inline]
 unsafe fn __hlist_del(n: *mut bindings::hlist_node) {
+    // Both writes are WRITE_ONCE upstream — volatile exactness.
     unsafe {
         let next = (*n).next;
         let pprev = (*n).pprev;
-        *pprev = next;
+        core::ptr::write_volatile(pprev, next);
         if !next.is_null() {
-            (*next).pprev = pprev;
+            core::ptr::write_volatile(core::ptr::addr_of_mut!((*next).pprev), pprev);
         }
     }
 }
