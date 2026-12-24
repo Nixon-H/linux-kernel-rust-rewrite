@@ -1392,6 +1392,13 @@
    "kind": "c_source",
    "sha256": "7a1e5515a41422e9fc44943ea4cd18d9fdf9648f8b97f211bedc25fa88a11baf",
    "source_path": "lib/tests/bitfield_kunit.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/test_bitmap.c.rs",
+   "integrated_path": "lib/test_bitmap_rust.rs",
+   "kind": "c_source",
+   "sha256": "d66e7cf278fc550bfc5a83201c9a0958db9b4842a0095f8e586af98bc58999a6",
+   "source_path": "lib/test_bitmap.c"
   }
  ],
  "control_files": {
@@ -1416,8 +1423,8 @@
    "sha256": "b00a640b8d970b154dc3bd1be9414e400881f52fd8809ca89f0f163990cd73c9"
   },
   "lib/Makefile": {
-   "bytes": 12858,
-   "sha256": "7d6e40bbe700f697729fa09a96374d4a1d7fdfbd1e2dce61a3baaa15b4bbc28f"
+   "bytes": 12863,
+   "sha256": "9f3c00a89a525ec78c5e4708200e9b3742433f9aa01c56b42b2f2bd263af06b7"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -1872,7 +1879,8 @@
   "lib/tests/test_bits.c",
   "lib/tests/min_heap_kunit.c",
   "lib/tests/hashtable_test.c",
-  "lib/tests/bitfield_kunit.c"
+  "lib/tests/bitfield_kunit.c",
+  "lib/test_bitmap.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2048,7 +2056,8 @@
   "0172-test-bits-rust.patch",
   "0173-min-heap-kunit-rust.patch",
   "0174-hashtable-test-rust.patch",
-  "0175-bitfield-kunit-rust.patch"
+  "0175-bitfield-kunit-rust.patch",
+  "0176-test-bitmap-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

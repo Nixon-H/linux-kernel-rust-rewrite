@@ -156,3 +156,15 @@ RMW on the containing word).
   — module-init execution at boot is the validation path (this is a
   kselftest module — precedent: test_div64 "real test module
   identity").
+
+## Build-hygiene incident during validation (documented for closure)
+- Two concurrent full builds in one output directory corrupted
+  incremental state (rust/core.o missing at archive time). Root causes
+  compounded: (1) a build fired without env.sh sourcing hit the known
+  c_variadic/1.95.0 trap, (2) relative `O=build` with `-C tree` resolved
+  into a stray tree/build directory scattering 7104 files across two
+  output trees. Recovery: deleted stray tree/build, olddefconfig with
+  absolute paths, single canonical build. RULE (reinforced): all build
+  invocations must source env.sh AND use absolute -C/-O paths; never
+  fire overlapping full builds; pgrep self-matching on the make command
+  string can misreport liveness — check pgrep -af "make -C" instead.
