@@ -1539,6 +1539,13 @@
    "kind": "c_source",
    "sha256": "81262b2837728adf30de7f8bb661847150fd24b3602c507003b194aa683b79a9",
    "source_path": "kernel/irq/handle.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/irq/spurious.c.rs",
+   "integrated_path": "kernel/irq/spurious_rust.rs",
+   "kind": "c_source",
+   "sha256": "6604c6c5528356835cf32605dfbdd26d9a2ddd33a565a50d58cff57fa4d272a4",
+   "source_path": "kernel/irq/spurious.c"
   }
  ],
  "control_files": {
@@ -1553,6 +1560,10 @@
   "include/linux/objpool.h": {
    "bytes": 6797,
    "sha256": "65895fc1e273f3dfd92717f01c4a2b54414e0e94ccbdcd2d87fc6c3cf714ffd1"
+  },
+  "kernel/irq/Makefile": {
+   "bytes": 874,
+   "sha256": "db25bdbdf8281e28b8c80fc5d8ab5cd0065f8fcef9c49844f7209e70afa73e51"
   },
   "kernel/time/Makefile": {
    "bytes": 1276,
@@ -1634,9 +1645,21 @@
    "bytes": 62381,
    "sha256": "2414933569da90f6911c3b262d856e248c51ba51a791bfe2b1183d0ead905209"
   },
+  "mm/Makefile": {
+   "bytes": 5493,
+   "sha256": "fb14b198e3551e263ae94f1ec5278d954f37d3d70c08c15ba9841474aee47f3c"
+  },
   "rust/bindings/bindings_helper.h": {
    "bytes": 9364,
    "sha256": "e0751b28b477a6ad4f13c53e5d9e2e88d4676f6094de3ad9add11ba77804711d"
+  },
+  "rust/helpers/atomic.c": {
+   "bytes": 20016,
+   "sha256": "6985d1dd53e46735d4c8be94ffdab9d33137846e07948ddd78cb88a063170fbc"
+  },
+  "rust/helpers/bitops.c": {
+   "bytes": 1751,
+   "sha256": "80b6869d73f651d2792aa9a8fd4bd3e533e5ad8b93308a4281256c09c188285c"
   },
   "rust/helpers/bucket_locks.c": {
    "bytes": 1365,
@@ -1687,8 +1710,8 @@
    "sha256": "5a1f2af2b01a61c00a4ec9be3b788acad6e9ddef9dceb2735357b4675259bb77"
   },
   "rust/helpers/irq.c": {
-   "bytes": 2230,
-   "sha256": "3b6a5eb681e28219d1322b8790fc7da4325b76137a3c991d8337a55e9454f7fb"
+   "bytes": 2310,
+   "sha256": "d49fddfd4ccb9e867919d6b5c0a744f14fc3ad170136ab5fe3c5b9cc47aa3546"
   },
   "rust/helpers/irqregs.c": {
    "bytes": 849,
@@ -1790,6 +1813,10 @@
    "bytes": 2773,
    "sha256": "9964755316ca8419d2dbe2dff52449c03985806835b25e3459db1bcb4ad397b3"
   },
+  "rust/helpers/string.c": {
+   "bytes": 320,
+   "sha256": "44a7e4606e9bcafff03c4ed34fc4bb0a83139e22dc78220951b10f187ce4bbce"
+  },
   "rust/helpers/string_helpers.c": {
    "bytes": 3192,
    "sha256": "03dc31fa05de134f6fc1eb27d1a9445b4394a915bac9fec434987936b819083c"
@@ -1806,6 +1833,10 @@
    "bytes": 2796,
    "sha256": "963fca98cd817c414d6a5fe2ba052458c9bd63c50ccd649f7a020f9b2d6107d2"
   },
+  "rust/helpers/vmalloc.c": {
+   "bytes": 537,
+   "sha256": "05ca6604386ab647d10af0f85cb6bc22c3401d5da71e944c7fd91e4c5eaad925"
+  },
   "rust/helpers/workqueue.c": {
    "bytes": 542,
    "sha256": "72cb12e3c36f7d1c0d8603afe59a90ac4b1a45bcfb2ead13225c0b8faeeac3a9"
@@ -1821,30 +1852,6 @@
   "rust/kernel/lib.rs": {
    "bytes": 8191,
    "sha256": "bed44f0fd4fefe9b15d5696207538fce6023dcb0e98163c3e98acc06c7ec1512"
-  },
-  "rust/helpers/vmalloc.c": {
-   "bytes": 537,
-   "sha256": "05ca6604386ab647d10af0f85cb6bc22c3401d5da71e944c7fd91e4c5eaad925"
-  },
-  "rust/helpers/atomic.c": {
-   "bytes": 20016,
-   "sha256": "6985d1dd53e46735d4c8be94ffdab9d33137846e07948ddd78cb88a063170fbc"
-  },
-  "rust/helpers/string.c": {
-   "bytes": 320,
-   "sha256": "44a7e4606e9bcafff03c4ed34fc4bb0a83139e22dc78220951b10f187ce4bbce"
-  },
-  "mm/Makefile": {
-   "bytes": 5493,
-   "sha256": "fb14b198e3551e263ae94f1ec5278d954f37d3d70c08c15ba9841474aee47f3c"
-  },
-  "kernel/irq/Makefile": {
-   "bytes": 869,
-   "sha256": "551fb4c41e8a243049d54524eba415ac9b152ccfa433efc50434a024ef969dc0"
-  },
-  "rust/helpers/bitops.c": {
-   "bytes": 1751,
-   "sha256": "80b6869d73f651d2792aa9a8fd4bd3e533e5ad8b93308a4281256c09c188285c"
   }
  },
  "deleted_c_sources": [
@@ -2065,7 +2072,8 @@
   "kernel/irq/affinity.c",
   "kernel/irq/cpuhotplug.c",
   "kernel/irq/resend.c",
-  "kernel/irq/handle.c"
+  "kernel/irq/handle.c",
+  "kernel/irq/spurious.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2261,7 +2269,8 @@
   "0192-dummychip-rust.patch",
   "0193-irq-migration-affinity-rust.patch",
   "0194-irq-cpuhotplug-resend-rust.patch",
-  "0195-irq-handle-rust.patch"
+  "0195-irq-handle-rust.patch",
+  "0196-irq-spurious-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
