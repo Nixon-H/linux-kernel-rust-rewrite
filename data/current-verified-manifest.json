@@ -1504,6 +1504,13 @@
    "kind": "c_source",
    "sha256": "3018d6e8afdfad23840b3d4b1d9aff31a9f69b7ce9db01171726b5e461999009",
    "source_path": "mm/folio-compat.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/irq/dummychip.c.rs",
+   "integrated_path": "kernel/irq/dummychip_rust.rs",
+   "kind": "c_source",
+   "sha256": "e65718f40ab3f89033a565def099bfc7b0f24d2384050a14877d27d775b03ad1",
+   "source_path": "kernel/irq/dummychip.c"
   }
  ],
  "control_files": {
@@ -1802,6 +1809,10 @@
   "mm/Makefile": {
    "bytes": 5493,
    "sha256": "fb14b198e3551e263ae94f1ec5278d954f37d3d70c08c15ba9841474aee47f3c"
+  },
+  "kernel/irq/Makefile": {
+   "bytes": 844,
+   "sha256": "a8a731256925060ed590411e12130f0861114f48d4aaf3b4ab66f6da703dac88"
   }
  },
  "deleted_c_sources": [
@@ -2016,7 +2027,8 @@
   "lib/tests/scanf_kunit.c",
   "lib/tests/printf_kunit.c",
   "kernel/time/timecounter.c",
-  "mm/folio-compat.c"
+  "mm/folio-compat.c",
+  "kernel/irq/dummychip.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2208,7 +2220,8 @@
   "0188-printf-kunit-rust.patch",
   "0189-timecounter-rust.patch",
   "0190-xarray-component-header-truth.patch",
-  "0191-folio-compat-rust.patch"
+  "0191-folio-compat-rust.patch",
+  "0192-dummychip-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
