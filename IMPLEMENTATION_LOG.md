@@ -1576,3 +1576,17 @@ class is now migratable shim-free kernel-wide. Documented size adaptation
 1231/0 — the entire memory-management initialization ran on the
 Rust-constructed init_mm. Audit: 238/238 artifacts, 84/84 controls,
 236/236 deletions, zero errors.
+
+## Batch 0207 — mm/page_frag_cache.c — CLOSED audit-clean
+
+The page fragment allocator — network-stack sk_buff backing. New kernel-wide
+composition classes banked: the x86 memory-model arithmetic chain
+(__pa carry-trick, vmemmap translation, page_to_virt inverse), page-refcount
+API with the DEBUG_PAGE_REF tracepoint collapse, the folio/page union
+navigation paths (reused from folio-compat). The goto-refill state machine
+transcribed as an explicit loop with exact re-entry semantics. Three
+self-review catches pre/post-compile: wrong goto-duplication structure
+(restructured before compile), compiled-out VM_BUG helpers eliminated as
+exact, 32-bit width semantics of the overflow comparison corrected with
+full revalidation cycle. Boot 1231/0 on the final artifact. Audit:
+239/239 artifacts, 84/84 controls, 237/237 deletions, zero errors.
