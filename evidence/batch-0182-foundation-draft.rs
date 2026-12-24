@@ -2306,6 +2306,7 @@ struct TracePrintFlags {
 #[allow(improper_ctypes)]
 unsafe extern "C" {
     fn strcpy(dest: *mut c_char, src: *const c_char) -> *mut c_char;
+    fn strcmp(s1: *const c_char, s2: *const c_char) -> i32;
     fn time64_to_tm(time: i64, offset: i32, tm: *mut Tm);
     #[link_name = "pageflag_names"]
     static PAGEFLAG_NAMES: [TracePrintFlags; 0];
@@ -2755,5 +2756,218 @@ unsafe fn flags_string(
             }
             _ => error_string(buf, end, b"(%pG?)\0".as_ptr() as *const c_char, spec),
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// fwnode/device_node/clock/hash-pointers (upstream 2170-2560)
+//
+// Config resolution (verified against build .config):
+//   CONFIG_OF unset        — device_node_string reduces to the (%pOF?) error
+//                            path exactly as IS_ENABLED(CONFIG_OF) compiles it
+//   CONFIG_HAVE_CLK unset  — clock() reduces to the (%pC?) error path
+//   CONFIG_BLOCK unset     — bdev_name compiled out upstream (kept here as
+//                            dead transcription for cross-config fidelity)
+// ---------------------------------------------------------------------------
+
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    fn fwnode_count_parents(fwnode: *const bindings::fwnode_handle) -> i32;
+    fn fwnode_get_nth_parent(fwnode: *const bindings::fwnode_handle, depth: u32) -> *mut bindings::fwnode_handle;
+    fn fwnode_get_name_prefix(fwnode: *const bindings::fwnode_handle) -> *const c_char;
+    fn fwnode_get_name(fwnode: *const bindings::fwnode_handle) -> *const c_char;
+}
+
+/// `fwnode_handle_put` — exact static-inline composition:
+/// fwnode_call_void_op(fwnode, put) dispatches through ops when present.
+unsafe fn fwnode_handle_put(fwnode: *mut bindings::fwnode_handle) {
+    unsafe {
+        if fwnode.is_null() {
+            return;
+        }
+        let ops = (*fwnode).ops;
+        if !ops.is_null() {
+            if let Some(put) = (*ops).put {
+                put(fwnode);
+            }
+        }
+    }
+}
+
+/// `fwnode_full_name_string` — exact: root-to-node walk with ref drops.
+unsafe fn fwnode_full_name_string(
+    fwnode: *mut bindings::fwnode_handle,
+    buf: *mut c_char,
+    end: *mut c_char,
+) -> *mut c_char {
+    unsafe {
+        let mut buf = buf;
+        // Loop starting from the root node to the current node.
+        let mut depth = fwnode_count_parents(fwnode);
+        while depth >= 0 {
+            // Only get a reference for other nodes (i.e. parent nodes).
+            // fwnode refcount may be 0 here.
+            let __fwnode = if depth != 0 {
+                fwnode_get_nth_parent(fwnode, depth as u32)
+            } else {
+                fwnode
+            };
+
+            buf = string(buf, end, fwnode_get_name_prefix(__fwnode), DEFAULT_STR_SPEC);
+            buf = string(buf, end, fwnode_get_name(__fwnode), DEFAULT_STR_SPEC);
+
+            if depth != 0 {
+                fwnode_handle_put(__fwnode);
+            }
+            depth -= 1;
+        }
+        buf
+    }
+}
+
+/// `fwnode_string` — exact (%pfw).
+unsafe fn fwnode_string(
+    buf: *mut c_char,
+    end: *mut c_char,
+    fwnode: *mut bindings::fwnode_handle,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let mut str_spec = spec;
+        let buf_start = buf;
+
+        str_spec.field_width = -1;
+
+        if *fmt as u8 != b'w' {
+            return error_string(buf, end, b"(%pf?)\0".as_ptr() as *const c_char, spec);
+        }
+
+        let mut buf = buf;
+        if check_pointer(&mut buf, end, fwnode as *const c_void, spec) != 0 {
+            return buf;
+        }
+
+        let fmt = fmt.add(1);
+        match *fmt as u8 {
+            b'P' => {
+                // name
+                buf = string(buf, end, fwnode_get_name(fwnode), str_spec);
+            }
+            _ => {
+                // full_name (case 'f' and default)
+                buf = fwnode_full_name_string(fwnode, buf, end);
+            }
+        }
+
+        widen_string(buf, buf.offset_from(buf_start) as usize as i32, end, spec)
+    }
+}
+
+/// `device_node_string` — config-reduced exact transcription.
+///
+/// With CONFIG_OF unset, IS_ENABLED(CONFIG_OF) compiles the entire OF body
+/// away; only the fmt[0] validation and error path survive. The strcspn
+/// specifier-scan logic and all per-specifier handlers are dead upstream in
+/// this exact configuration.
+unsafe fn device_node_string(
+    buf: *mut c_char,
+    end: *mut c_char,
+    dn: *mut c_void,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let _ = dn;
+        if *fmt as u8 != b'F' {
+            return error_string(buf, end, b"(%pO?)\0".as_ptr() as *const c_char, spec);
+        }
+        // !IS_ENABLED(CONFIG_OF) — exact
+        error_string(buf, end, b"(%pOF?)\0".as_ptr() as *const c_char, spec)
+    }
+}
+
+/// `clock` — config-reduced exact transcription.
+///
+/// With CONFIG_HAVE_CLK unset the entire body compiles to the error path.
+unsafe fn clock(
+    buf: *mut c_char,
+    end: *mut c_char,
+    clk: *mut c_void,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let _ = clk;
+        let _ = fmt;
+        // !IS_ENABLED(CONFIG_HAVE_CLK) — exact
+        error_string(buf, end, b"(%pC?)\0".as_ptr() as *const c_char, spec)
+    }
+}
+
+/// `resource_or_range` — exact dispatch helper.
+unsafe fn resource_or_range(
+    fmt: *const c_char,
+    buf: *mut c_char,
+    end: *mut c_char,
+    ptr: *mut c_void,
+    spec: PrintfSpec,
+) -> *mut c_char {
+    unsafe {
+        if *fmt as u8 == b'r' && *fmt.add(1) as u8 == b'a' {
+            return range_string(buf, end, ptr as *const bindings::range, spec, fmt);
+        }
+        resource_string(buf, end, ptr as *mut bindings::resource, spec, fmt)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// hash_pointers boot-parameter machinery (upstream 2475-2560)
+//
+// The logic functions transcribed exactly; the early_param registration is
+// init-wiring deferred to the final wiring phase per the direction doc.
+// ---------------------------------------------------------------------------
+
+/// hash_pointers mode enum values.
+const HASH_PTR_AUTO: i32 = 0;
+const HASH_PTR_ALWAYS: i32 = 1;
+const HASH_PTR_NEVER: i32 = 2;
+
+/// `hash_pointers_finalize` decision logic — exact state machine.
+///
+/// The pr_warn notice body is deferred to the wiring phase where the
+/// migration's print idiom is established; this composition preserves the
+/// complete decision semantics.
+fn hash_pointers_finalize_decide(slub_debug: bool, mode: i32) -> bool {
+    let no_hash = match mode {
+        HASH_PTR_ALWAYS => false,
+        HASH_PTR_NEVER => true,
+        // HASH_PTR_AUTO and default
+        _ => slub_debug,
+    };
+    no_hash
+}
+
+/// `hash_pointers_mode_parse` — exact logic: parse mode string, update state.
+/// Returns (mode, no_hash_pointers) pair; logging deferred to wiring.
+unsafe fn hash_pointers_mode_parse_logic(str_: *const c_char) -> (i32, bool) {
+    unsafe {
+        let mut no_hash_pointers = false;
+        let mode;
+
+        if str_.is_null() {
+            mode = HASH_PTR_AUTO;
+        } else if strcmp(str_, b"auto\0".as_ptr() as *const core::ffi::c_char) == 0 {
+            mode = HASH_PTR_AUTO;
+        } else if strcmp(str_, b"never\0".as_ptr() as *const core::ffi::c_char) == 0 {
+            mode = HASH_PTR_NEVER;
+            no_hash_pointers = true;
+        } else if strcmp(str_, b"always\0".as_ptr() as *const core::ffi::c_char) == 0 {
+            mode = HASH_PTR_ALWAYS;
+        } else {
+            mode = HASH_PTR_AUTO;
+        }
+
+        (mode, no_hash_pointers)
     }
 }
