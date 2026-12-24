@@ -1399,6 +1399,29 @@ Defects caught pre-closure:
 
 Manifest: 211 artifacts / 208 deleted / 156 patches / 73 controls.
 
+## Bulk-pipeline pivot (batch 0189, 2026-12-24)
+
+The lib/ validation vein is exhausted in the validation configuration: zero
+available candidates per the classifier — everything remaining is
+config-ceilinged test modules or arch-shadowed. The inventory-scale mandate
+required the pivot to kernel-wide object-linked surface analysis.
+
+**validation-eligible-inventory.json**: 861 linked C objects in the tiny
+validation config, 734 unmigrated with source (~782K lines), 215 small
+(<=200-line) candidates. Selection rule enforced: objects must be linked in
+the validation kernel (the dim-consumers audit rule).
+
+**The supplementary-validation pattern** (established in batch 0189): most
+remaining inventory lacks upstream test suites AND validation-config
+consumers — boot regression alone is validation-blind for such content.
+The pattern: embedded KUnit validation exercising exact arithmetic/behavioral
+semantics against model-verified vectors, clearly marked additive. This is
+the quality bar that makes bulk migration meaningful rather than mechanical.
+
+Batch 0189 (timecounter) as the proving instance: exact mult/shift scaling
+with fractional accumulation validated in-kernel against hand-verified
+vectors on first boot.
+
 ## Batch 0188 — printf_kunit: complete vsprintf validation surface (28 cases)
 
 The deepest validation harness in the program migrated with zero reduction:
