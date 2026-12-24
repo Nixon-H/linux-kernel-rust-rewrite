@@ -959,3 +959,36 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
 - Desk-check defect caught pre-compile: field_multiplier is the lowbit itself (field & -field) not field/lowbit — corrected with Python model cross-verification; upstream u64-compute-then-truncate width chain transcribed exactly.
 - Candidate classifier enhanced with kconfig trap analysis (x86-arch-excluded, promptless-config detection — the two trap classes from batches 0171-0173) and full lib inventory audit committed to data/candidate-classification.json.
 - Patch 0175 byte-exact forward/reverse; manifest 199 artifacts / 196 deletions / 145 series entries.
+
+## Batch 0176: test_bitmap (largest single-file validation to date)
+- lib/test_bitmap.c (1606 lines) -> test_bitmap_rust.rs (1747 lines Rust):
+  complete bitmap API validation suite — 32 test sections covering zero/
+  clear/fill/copy/region/replace/scatter-gather/parselist/parse/print/
+  arr32/arr64/clump8/all for_each iterator families/weight/cut/read-write/
+  zero-nbits edge cases/mem-optimisation cross-validation.
+- Harness caught two genuine transcription defects pre-closure:
+  (1) kernel stack overflow — page-sized scratch buffers cannot live on
+  the 16KB kernel stack; upstream uses statics for exactly this reason
+  (double-fault boot panic diagnosed via RIP symbol);
+  (2) bitmap_fill whole-word round-up semantics vs tail-masking —
+  isolated by per-section failure instrumentation.
+- Boot validation: ok 42 test_bitmap_rust, upstream_bitmap_checks_pass
+  ok 1/1, zero correctness failures, zero not-ok boot-wide.
+- Tables mechanically extracted exact: parselist 69/69, parse 21/21,
+  cut 16/16 rows.
+- Reconstruction audit PASS: 200 artifacts, 197 deletions, 146 patches,
+  70/70 control files, zero errors.
+- Build-hygiene lesson reinforced: concurrent full builds corrupt
+  incremental state; relative O= with -C scatters into tree/build;
+  env.sh sourcing is mandatory (c_variadic/1.95 trap repeat).
+- Inventory: 200 artifacts, 197 deleted C sources, 146 series patches.
+
+## Batch 0177 committed: test_xarray design scaffold
+- lib/test_xarray.c (2278 lines) — deepest remaining validation target;
+  xarray core is migrated (xarray.c.rs + api/encoding/xas companions).
+- 75 check functions, XARRAY_MULTI Kconfig-gated multi-order sections.
+- CONFIG_TEST_XARRAY currently =m — needs =y flip (documented precedent).
+- Binding surface: core exports bound; inline layer (xa_insert/xa_alloc/
+  xa_cmpxchg/xa_init/encoding compositions) transcribed in-test per
+  bitmap precedent; encoding helpers exist in xarray_encoding.rs.
+- Design scaffold: data/batch-0177-test-xarray-design.md.
