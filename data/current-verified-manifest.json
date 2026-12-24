@@ -1448,6 +1448,13 @@
    "kind": "c_source",
    "sha256": "1db08dc31cf1ac7b94bf25a4be5bf9d216ff81f39397b652468984e7bb1a84d3",
    "source_path": "lib/test_objpool.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/tests/overflow_kunit.c.rs",
+   "integrated_path": "lib/tests/overflow_kunit_rust.rs",
+   "kind": "c_source",
+   "sha256": "6fc50417bfe1e9e9652f35c2c33b82c1fba0c897839e6a402c28db2fbf9ca48a",
+   "source_path": "lib/tests/overflow_kunit.c"
   }
  ],
  "control_files": {
@@ -1528,8 +1535,8 @@
    "sha256": "f50850142690f52e1c3a29ca60c945a760cf80c30cd19ad07b6d532d4603f57c"
   },
   "lib/tests/Makefile": {
-   "bytes": 3072,
-   "sha256": "87fd2f7ac49824ece4edf81c951e947f7591742c9cc2f8205325cfaf2e0072f8"
+   "bytes": 3077,
+   "sha256": "2f2c9befba71478884d735e8290dc1a60c401dfcf7b21199afbf97aee8e12280"
   },
   "lib/xarray_api.rs": {
    "bytes": 25370,
@@ -1692,8 +1699,8 @@
    "sha256": "fdc189fa7c2c47adf74e8ee61aba9e10f9c7854b87cbe171b731c20fe7ddfd27"
   },
   "rust/helpers/slab.c": {
-   "bytes": 942,
-   "sha256": "0b6d15cdc1800b6b94f7b8687e61242eea0ee36b8f98d019faa7de78997ff94f"
+   "bytes": 1715,
+   "sha256": "25bba21a53b5dafe5f21cf73bd8a87b5acca09cf86de7ede30b13b973bc65859"
   },
   "rust/helpers/spinlock.c": {
    "bytes": 2565,
@@ -1730,6 +1737,10 @@
   "rust/kernel/lib.rs": {
    "bytes": 8191,
    "sha256": "bed44f0fd4fefe9b15d5696207538fce6023dcb0e98163c3e98acc06c7ec1512"
+  },
+  "rust/helpers/vmalloc.c": {
+   "bytes": 537,
+   "sha256": "05ca6604386ab647d10af0f85cb6bc22c3401d5da71e944c7fd91e4c5eaad925"
   }
  },
  "deleted_c_sources": [
@@ -1936,7 +1947,8 @@
   "lib/test_rhashtable.c",
   "lib/tests/bitops_kunit.c",
   "lib/vsprintf.c",
-  "lib/test_objpool.c"
+  "lib/test_objpool.c",
+  "lib/tests/overflow_kunit.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2120,7 +2132,8 @@
   "0180-test-rhashtable-rust.patch",
   "0181-bitops-kunit-rust.patch",
   "0182-vsprintf-rust.patch",
-  "0183-test-objpool-rust.patch"
+  "0183-test-objpool-rust.patch",
+  "0184-overflow-kunit-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

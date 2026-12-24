@@ -1048,6 +1048,52 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
 - Boot validation: pass:4 fail:0 — zero failures.
 - Inventory: 202 artifacts, 199 deleted C sources, 148 series patches.
 
+## Batch 0184: overflow_kunit — complete arithmetic-overflow validation suite, allocator saturation validation
+- lib/tests/overflow_kunit.c (1262 lines) -> lib/tests/overflow_kunit_rust.rs
+  (1404 lines): the complete upstream overflow-validation suite — all 22
+  upstream test cases transcribed and validated in-kernel. Establishes the
+  canonical Rust overflow layer (include/linux/overflow.h machinery):
+  check_add/sub/mul_overflow exact mathematical cores over an i128
+  infinite-precision model with per-type truncation/representability,
+  check_shl_overflow exact upstream decomposition (roundtrip + sign +
+  in-range shift validation), wrapping op family, saturating size helpers
+  size_mul/size_add/size_sub with SIZE_MAX forcing, flex_array_size/
+  struct_size arithmetic.
+- Mechanically extracted row data with model verification BEFORE kernel
+  validation: 154 arithmetic rows across 12 type-combination tables (0
+  mismatches across 770 op-checks), 113 shift rows across 4 families (0
+  mismatches), 163 overflows_type rows (0 mismatches), castable_to_type
+  matrix expanded from the upstream VAR/RANGE macro families.
+- overflow_allocation_test validated end-to-end: eleven allocator families
+  (kmalloc/kmalloc_node/kzalloc/kzalloc_node/__vmalloc/kvmalloc/
+  kvmalloc_node/kvzalloc/kvzalloc_node/devm_kmalloc/devm_kzalloc) with exact
+  tiny/wrapped(16384)/saturated(SIZE_MAX) sequencing — saturation must fail,
+  wrap-sized allocation must succeed. Required and delivered six new
+  rust_helpers shims (node variants, kvzalloc family, __vmalloc) plus the
+  root_device composition for devm tests (kunit_device_register substitute,
+  documented infra substitution).
+- Validation: full build RC=0 zero-warning; QEMU overflow-filtered boot
+  22/22 pass; full boot zero not-ok boot-wide, zero WARN/BUG/Oops/panic,
+  INITRAMFS_ALIVE completion.
+- Defects caught pre-closure: (1) u64 x u64 products need 128 bits exceeding
+  i128 positive range — the naive infinite-precision model panicked in
+  checked arithmetic (KUnit internal error -4); rewritten with u128
+  magnitude decomposition, sign applied only at truncation/comparison,
+  python model re-verified 0/308 mul checks. FOURTH documented instance of
+  the C-total-vs-Rust-checked-arithmetic class. (2) KUnit test registration
+  is SYNTACTIC — macro-generated #[test] functions never enter the kunit
+  inventory; arithmetic suites must expand as plain functions (banked as
+  audit rule for all future KUnit migrations).
+- Closure: compile zero-warning; patch byte-exact both directions (five
+  files: tests Makefile wiring, C deletion, rust artifact, two helper
+  extensions); full build RC=0; boot validation above; manifest 208
+  artifacts / 205 deleted / 154 patches / 71 control files.
+- Process lessons banked: reconstruction-state reference for closure
+  patches is the reconstructor output, NOT raw series application (the 8
+  expected overlap rejects alter bytes); before-states must be
+  reconstruction-verbatim. Python Makefile edits must not introduce
+  trailing blank lines — closure diffs are byte-sensitive.
+
 ## Batch 0183: test_objpool — first loadable-module migration, concurrent objpool stress validation
 - lib/test_objpool.c (681 lines) -> lib/test_objpool_rust.rs (~1030 lines):
   the first LOADABLE-MODULE migration in the program. Required and delivered
