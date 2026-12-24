@@ -1510,3 +1510,11 @@ hundreds of blocking-wait sites. The GP state machine exactness verified
 pointwise. Harness catch: raw_spin_* macro pass-throughs to exported
 _raw_spin_* symbols — link_name composition documented. Boot 1231/0.
 Audit: 228/228 artifacts, 79/79 controls, 226/226 deletions, zero errors.
+
+## Batch 0201 — kernel/static_call.c + dma.c + dma/remap.c — CLOSED audit-clean
+
+xchg composition-exactness through the atomic_xchg chain identity (same
+arch primitive, offset-0 layout); CONFIG_BUG-unset WARN collapse extended
+to emission-free exactness; vm_struct opaque-layout reconstruction;
+established kvmalloc shim reuse. Boot 1231/0 first-pass. Audit: 231/231
+artifacts, 80/80 controls, 229/229 deletions, zero errors.
