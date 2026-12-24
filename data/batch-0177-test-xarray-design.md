@@ -47,3 +47,21 @@ dependency depth), workqueue/cond_resched usage in stress sections.
 2. XA_DEBUG state — affects xa_dump and XA_BUG_ON expansion.
 3. CONFIG_XARRAY_MULTI state — gates multi-order sections.
 4. xarray struct layout in bindings vs xarray_xas.rs migration.
+
+## Pre-check results (completed)
+- CONFIG_TEST_XARRAY=m in validation config — must flip to =y for boot
+  validation (documented adaptation precedent: prior test batches =y).
+- XARRAY_MULTI: promptless bool, NOT set in validation config (no
+  in-tree consumer selects it). 23 references in the test — multi-order
+  sections are a large fraction of validation value (check_multi_store,
+  check_multi_find, advanced store tests, splits). ACTION: verify how
+  the xarray migration handles multi-order (config-gated compile-time
+  vs unconditional runtime) — if the migration transcribed multi-order
+  unconditionally (Rust has no CONFIG pruning of transcribed logic),
+  then the test can exercise it regardless; if gated, apply the
+  min_heap-style select adaptation. DECIDE BEFORE AUTHORING.
+- XA_DEBUG unset — xa_dump is the empty stub path; XA_BUG_ON uses the
+  tests_run/tests_passed counting expansion.
+- Encoding helpers already migrated in xarray_encoding.rs (xa_mk_value/
+  xa_to_value/xa_is_value) — reuse or re-transcribe consistently.
+- 75 check functions total; locking minimal (xa_lock at 2 sites).
