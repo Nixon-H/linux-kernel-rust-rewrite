@@ -144,6 +144,19 @@ unsafe fn rht_head_hashfn(ht: *mut bindings::rhashtable, tbl: *const bindings::b
     }
 }
 
+/// `rht_bucket_var` — the mutable/non-allocating variant: nested path uses
+/// `__rht_bucket_nested` (non-insert export) exactly as upstream.
+#[inline(always)]
+unsafe fn rht_bucket_var(tbl: *mut bindings::bucket_table, hash: u32) -> *mut core::ffi::c_void {
+    unsafe {
+        if rust_helper_rht_tbl_nest(tbl) != 0 {
+            __rht_bucket_nested(tbl, hash)
+        } else {
+            rust_helper_rht_tbl_bucket_addr(tbl, hash)
+        }
+    }
+}
+
 /// upstream `rhashtable_compare` inline — memcmp at key_offset.
 unsafe fn rhashtable_compare_inline(arg: *mut bindings::rhashtable_compare_arg, obj: *const core::ffi::c_void) -> i32 {
     unsafe {
@@ -257,4 +270,330 @@ unsafe fn rhashtable_lookup_fast(
         rust_helper_rcu_read_unlock();
         obj
     }
+}
+
+// ---------------------------------------------------------------------------
+// insert chain — exact transcription of upstream __rhashtable_insert_fast.
+// Growth-decision inlines transcribed verbatim; slow-path escapes to the
+// migration-exported rhashtable_insert_slow exactly as upstream does.
+// ---------------------------------------------------------------------------
+
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    fn rust_helper_ERR_PTR(err: i64) -> *mut core::ffi::c_void;
+    fn rust_helper_PTR_ERR(ptr: *const core::ffi::c_void) -> i64;
+    fn rust_helper_IS_ERR(ptr: *const core::ffi::c_void) -> bool;
+    fn rust_helper_rcu_access_pointer(slot: *mut core::ffi::c_void) -> *mut core::ffi::c_void;
+    fn rhashtable_insert_slow(ht: *mut bindings::rhashtable, key: *const core::ffi::c_void, obj: *mut bindings::rhash_head) -> *mut core::ffi::c_void;
+    fn __rht_bucket_nested(tbl: *mut bindings::bucket_table, hash: u32) -> *mut core::ffi::c_void;
+}
+
+const RHT_ELASTICITY: i32 = 16; // upstream 16u
+
+/// `rht_grow_above_max` — exact.
+unsafe fn rht_grow_above_max(ht: *const bindings::rhashtable, _tbl: *const bindings::bucket_table) -> bool {
+    unsafe { rust_helper_atomic_read(&(*ht).nelems as *const _ as *mut _) >= (*ht).max_elems as i32 }
+}
+
+/// `rht_grow_above_100` — exact.
+unsafe fn rht_grow_above_100(ht: *const bindings::rhashtable, tbl: *const bindings::bucket_table) -> bool {
+    unsafe {
+        rust_helper_atomic_read(&(*ht).nelems as *const _ as *mut _) > rust_helper_rht_tbl_size(tbl) as i32
+            && ((*ht).p.max_size == 0 || rust_helper_rht_tbl_size(tbl) < (*ht).p.max_size)
+    }
+}
+
+/// `rht_grow_above_75` — exact: expand when exceeding 75% load.
+unsafe fn rht_grow_above_75(ht: *const bindings::rhashtable, tbl: *const bindings::bucket_table) -> bool {
+    unsafe {
+        rust_helper_atomic_read(&(*ht).nelems as *const _ as *mut _) > (rust_helper_rht_tbl_size(tbl) / 4 * 3) as i32
+            && ((*ht).p.max_size == 0 || rust_helper_rht_tbl_size(tbl) < (*ht).p.max_size)
+    }
+}
+
+/// `__rhashtable_insert_fast` — exact transcription. Returns NULL on
+/// success, the colliding object on duplicate (non-rhlist), or ERR_PTR.
+/// Upstream returns void* with these three meanings exactly.
+unsafe fn __rhashtable_insert_fast(
+    ht: *mut bindings::rhashtable,
+    key: *const core::ffi::c_void,
+    obj: *mut bindings::rhash_head,
+    params: &bindings::rhashtable_params,
+    rhlist: bool,
+) -> *mut core::ffi::c_void {
+    unsafe {
+        let mut arg: bindings::rhashtable_compare_arg = core::mem::zeroed();
+        arg.ht = ht;
+        arg.key = key;
+        let mut data: *mut core::ffi::c_void;
+
+        rust_helper_rcu_read_lock();
+
+        let tbl = rust_helper_rht_dereference_rcu(
+            &mut (*ht).tbl as *mut *mut bindings::bucket_table as *mut core::ffi::c_void, ht,
+        ) as *mut bindings::bucket_table;
+        let hash = rht_head_hashfn(ht, tbl, obj, params);
+        let mut elasticity = RHT_ELASTICITY;
+        let bkt = rht_bucket_insert(ht, tbl, hash);
+        data = rust_helper_ERR_PTR(-(bindings::ENOMEM as i64));
+        if bkt.is_null() {
+            rust_helper_rcu_read_unlock();
+            return data;
+        }
+        let mut pprev: *mut *mut bindings::rhash_head = core::ptr::null_mut();
+        let flags = rust_helper_rht_lock(tbl, bkt);
+
+        // expansion-in-flight escape — exact upstream slow_path semantics
+        let future_slot = rust_helper_rht_tbl_future_slot(tbl);
+        if !rust_helper_rcu_access_pointer(future_slot).is_null() {
+            rust_helper_rht_unlock(tbl, bkt, flags);
+            rust_helper_rcu_read_unlock();
+            return rhashtable_insert_slow(ht, key, obj);
+        }
+
+        // chain walk — duplicate detection + elasticity accounting.
+        // Initial entry decoded via rht_ptr; iteration RAW per lookup-chain
+        // discipline (rht_dereference_bucket flavor here — upstream uses
+        // rht_for_each_from which advances with rht_dereference_bucket).
+        let mut head = rht_ptr(bkt, tbl, hash);
+        while !rht_is_a_nulls(head) {
+            elasticity -= 1;
+            let hobj = rht_obj(ht, head);
+            let mismatched_or_no_key = key.is_null() || if let Some(cmp) = params.obj_cmpfn {
+                cmp(&mut arg, hobj) != 0
+            } else {
+                rhashtable_compare_inline(&mut arg, hobj) != 0
+            };
+            if mismatched_or_no_key {
+                pprev = &mut (*head).next;
+                let next_slot = &mut (*head).next as *mut _ as *mut core::ffi::c_void;
+                head = rust_helper_rht_dereference_bucket(next_slot, tbl, hash) as *mut bindings::rhash_head;
+                continue;
+            }
+
+            // duplicate found
+            data = hobj;
+            if !rhlist {
+                // goto out_unlock — return colliding object
+                rust_helper_rht_unlock(tbl, bkt, flags);
+                rust_helper_rcu_read_unlock();
+                return data;
+            }
+
+            // rhlist splice: insert obj after the duplicate head exactly
+            // per upstream — list/plist are the rhlist containers.
+            let list = (obj as *mut u8).sub(core::mem::offset_of!(bindings::rhlist_head, rhead)) as *mut bindings::rhlist_head;
+            let plist = (head as *mut u8).sub(core::mem::offset_of!(bindings::rhlist_head, rhead)) as *mut bindings::rhlist_head;
+            rust_helper_rht_rcu_init_pointer(&mut (*list).next as *mut _ as *mut core::ffi::c_void, plist as *mut core::ffi::c_void);
+            let next = rust_helper_rht_dereference_bucket(&mut (*head).next as *mut _ as *mut core::ffi::c_void, tbl, hash);
+            rust_helper_rht_rcu_init_pointer(&mut (*list).rhead.next as *mut _ as *mut core::ffi::c_void, next);
+            if !pprev.is_null() {
+                rust_helper_rht_rcu_assign_pointer(pprev as *mut core::ffi::c_void, obj as *mut core::ffi::c_void);
+                rust_helper_rht_unlock(tbl, bkt, flags);
+            } else {
+                rust_helper_rht_assign_unlock(tbl, bkt, obj as *mut core::ffi::c_void, flags);
+            }
+            rust_helper_rcu_read_unlock();
+            return core::ptr::null_mut();
+        }
+
+        // end-of-chain insertion path
+        if elasticity <= 0 && !params.insecure_elasticity {
+            rust_helper_rht_unlock(tbl, bkt, flags);
+            rust_helper_rcu_read_unlock();
+            return rhashtable_insert_slow(ht, key, obj);
+        }
+
+        data = rust_helper_ERR_PTR(-(bindings::E2BIG as i64));
+        if rht_grow_above_max(ht, tbl) {
+            rust_helper_rht_unlock(tbl, bkt, flags);
+            rust_helper_rcu_read_unlock();
+            return data;
+        }
+
+        if rht_grow_above_100(ht, tbl) && !params.insecure_elasticity {
+            rust_helper_rht_unlock(tbl, bkt, flags);
+            rust_helper_rcu_read_unlock();
+            return rhashtable_insert_slow(ht, key, obj);
+        }
+
+        // insert at head of list — exact upstream
+        head = rht_ptr(bkt, tbl, hash);
+        rust_helper_rht_rcu_init_pointer(&mut (*obj).next as *mut _ as *mut core::ffi::c_void, head as *mut core::ffi::c_void);
+        if rhlist {
+            let list = (obj as *mut u8).sub(core::mem::offset_of!(bindings::rhlist_head, rhead)) as *mut bindings::rhlist_head;
+            rust_helper_rht_rcu_init_pointer(&mut (*list).next as *mut _ as *mut core::ffi::c_void, core::ptr::null_mut());
+        }
+        rust_helper_atomic_inc(&mut (*ht).nelems);
+        rust_helper_rht_assign_unlock(tbl, bkt, obj as *mut core::ffi::c_void, flags);
+
+        if rht_grow_above_75(ht, tbl) {
+            rust_helper_rht_irq_work_queue(&mut (*ht).run_irq_work);
+        }
+
+        rust_helper_rcu_read_unlock();
+        core::ptr::null_mut()
+    }
+}
+
+/// `rhashtable_insert_fast` — exact upstream public wrapper:
+/// IS_ERR → PTR_ERR; NULL → 0; collision object → -EEXIST.
+unsafe fn rhashtable_insert_fast(
+    ht: *mut bindings::rhashtable,
+    obj: *mut bindings::rhash_head,
+    params: &bindings::rhashtable_params,
+) -> i32 {
+    unsafe {
+        let ret = __rhashtable_insert_fast(ht, core::ptr::null(), obj, params, false);
+        if rust_helper_IS_ERR(ret) {
+            return rust_helper_PTR_ERR(ret) as i32;
+        }
+        if ret.is_null() { 0 } else { -(bindings::EEXIST as i32) }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// remove chain — exact transcription
+// ---------------------------------------------------------------------------
+
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    fn rust_helper_atomic_dec(v: *mut bindings::atomic_t);
+}
+
+/// `rht_shrink_below_30` — exact: shrink beneath 30% load.
+unsafe fn rht_shrink_below_30(ht: *const bindings::rhashtable, tbl: *const bindings::bucket_table) -> bool {
+    unsafe {
+        rust_helper_atomic_read(&(*ht).nelems as *const _ as *mut _) < (rust_helper_rht_tbl_size(tbl) * 3 / 10) as i32
+            && rust_helper_rht_tbl_size(tbl) > (*ht).p.min_size as u32
+    }
+}
+
+/// `__rhashtable_remove_fast_one` — exact transcription of the err-state
+/// machine: initial -ENOENT; 1 signals removed-needs-decrement; 0 done.
+unsafe fn __rhashtable_remove_fast_one(
+    ht: *mut bindings::rhashtable,
+    tbl: *mut bindings::bucket_table,
+    obj: *mut bindings::rhash_head,
+    params: &bindings::rhashtable_params,
+    rhlist: bool,
+) -> i32 {
+    unsafe {
+        let mut obj = obj;
+        let hash = rht_head_hashfn(ht, tbl, obj, params);
+        let bkt = rht_bucket_var(tbl, hash);
+        if bkt.is_null() {
+            return -(bindings::ENOENT as i32);
+        }
+        let mut pprev: *mut *mut bindings::rhash_head = core::ptr::null_mut();
+        let flags = rust_helper_rht_lock(tbl, bkt);
+        let mut err = -(bindings::ENOENT as i32);
+
+        let mut he = rht_ptr(bkt, tbl, hash);
+        'walk: while !rht_is_a_nulls(he) {
+            let mut list = (he as *mut u8).sub(core::mem::offset_of!(bindings::rhlist_head, rhead)) as *mut bindings::rhlist_head;
+
+            if he != obj {
+                pprev = &mut (*he).next;
+                if rhlist {
+                    // rhlist sub-chain scan for obj within this hash entry
+                    let mut lpprev;
+                    loop {
+                        lpprev = &mut (*list).next;
+                        list = rust_helper_rht_dereference_bucket(&mut (*list).next as *mut _ as *mut core::ffi::c_void, tbl, hash) as *mut bindings::rhlist_head;
+                        if list.is_null() || obj == &mut (*list).rhead {
+                            break;
+                        }
+                    }
+                    if !list.is_null() {
+                        let next = rust_helper_rht_dereference_bucket(&mut (*list).next as *mut _ as *mut core::ffi::c_void, tbl, hash);
+                        rust_helper_rht_rcu_init_pointer(lpprev as *mut *mut bindings::rhlist_head as *mut core::ffi::c_void, next);
+                        err = 0;
+                        break 'walk;
+                    }
+                }
+                // advance raw per chain discipline
+                let next_slot = &mut (*he).next as *mut _ as *mut core::ffi::c_void;
+                he = rust_helper_rht_dereference_bucket(next_slot, tbl, hash) as *mut bindings::rhash_head;
+                continue 'walk;
+            }
+
+            // he == obj — the removal splice
+            obj = rust_helper_rht_dereference_bucket(&mut (*obj).next as *mut _ as *mut core::ffi::c_void, tbl, hash) as *mut bindings::rhash_head;
+            err = 1;
+
+            if rhlist {
+                list = rust_helper_rht_dereference_bucket(&mut (*list).next as *mut _ as *mut core::ffi::c_void, tbl, hash) as *mut bindings::rhlist_head;
+                if !list.is_null() {
+                    rust_helper_rht_rcu_init_pointer(&mut (*list).rhead.next as *mut _ as *mut core::ffi::c_void, obj as *mut core::ffi::c_void);
+                    obj = &mut (*list).rhead;
+                    err = 0;
+                }
+            }
+
+            if !pprev.is_null() {
+                rust_helper_rht_rcu_assign_pointer(pprev as *mut core::ffi::c_void, obj as *mut core::ffi::c_void);
+                rust_helper_rht_unlock(tbl, bkt, flags);
+            } else {
+                rust_helper_rht_assign_unlock(tbl, bkt, obj as *mut core::ffi::c_void, flags);
+            }
+            // goto unlocked — skip the trailing unlock
+            if err > 0 {
+                rust_helper_atomic_dec(&mut (*ht).nelems);
+                if (*ht).p.automatic_shrinking && rht_shrink_below_30(ht, tbl) {
+                    rust_helper_rht_irq_work_queue(&mut (*ht).run_irq_work);
+                }
+                err = 0;
+            }
+            return err;
+        }
+
+        rust_helper_rht_unlock(tbl, bkt, flags);
+        // unlocked:
+        if err > 0 {
+            rust_helper_atomic_dec(&mut (*ht).nelems);
+            if (*ht).p.automatic_shrinking && rht_shrink_below_30(ht, tbl) {
+                rust_helper_rht_irq_work_queue(&mut (*ht).run_irq_work);
+            }
+            err = 0;
+        }
+        err
+    }
+}
+
+/// `__rhashtable_remove_fast` — exact: future_tbl chase loop.
+unsafe fn __rhashtable_remove_fast(
+    ht: *mut bindings::rhashtable,
+    obj: *mut bindings::rhash_head,
+    params: &bindings::rhashtable_params,
+    rhlist: bool,
+) -> i32 {
+    unsafe {
+        rust_helper_rcu_read_lock();
+        let mut tbl = rust_helper_rht_dereference_rcu(
+            &mut (*ht).tbl as *mut *mut bindings::bucket_table as *mut core::ffi::c_void, ht,
+        ) as *mut bindings::bucket_table;
+        let mut err;
+        loop {
+            err = __rhashtable_remove_fast_one(ht, tbl, obj, params, rhlist);
+            if err == 0 {
+                break;
+            }
+            tbl = tbl_future_rcu(tbl, ht);
+            if tbl.is_null() {
+                break;
+            }
+        }
+        rust_helper_rcu_read_unlock();
+        err
+    }
+}
+
+/// `rhashtable_remove_fast` — public non-rhlist wrapper, exact.
+unsafe fn rhashtable_remove_fast(
+    ht: *mut bindings::rhashtable,
+    obj: *mut bindings::rhash_head,
+    params: &bindings::rhashtable_params,
+) -> i32 {
+    unsafe { __rhashtable_remove_fast(ht, obj, params, false) }
 }

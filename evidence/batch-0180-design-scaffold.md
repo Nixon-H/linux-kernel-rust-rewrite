@@ -263,3 +263,29 @@ REMAINING (next session, in order):
 3. rhashtable_init/rhltable_init compositions over __*_noprof exports.
 4. rhltable_lookup/insert/remove wrappers (list-node variants).
 5. Test bodies in upstream order; threadfunc last; harness + validation.
+
+## Inline-layer complete (session 3 continued)
+
+`evidence/batch-0180-inline-layer-draft.rs` now 585+ lines, compile-validated
+zero-error: complete lookup + insert + remove chains. Key fidelity notes
+banked:
+- insert walk iteration: RAW advance (no re-decode) matching upstream
+  rht_for_each_from exactly
+- insert_fast key=NULL means duplicate-compare never runs for plain inserts
+  (upstream semantics — duplicates insert freely; compare only for keyed
+  rhltable inserts)
+- remove chain err-state machine: -ENOENT initial, 1=removed-needs-decrement,
+  0=done; rhlist sub-scan is do-while (runs at least once); rht_bucket_var
+  uses non-allocating __rht_bucket_nested (migration export, NOT in bindgen —
+  extern-declare)
+- public wrapper exact: IS_ERR→PTR_ERR, NULL→0, collision→-EEXIST
+
+REMAINING (next session):
+1. rhashtable_init/rhltable_init compositions over __*_noprof (alloc-hooks
+   adaptation documented); rhashtable_destroy is migration-exported
+2. rhltable_lookup/insert/remove wrappers (rhashtable_insert_key_fast etc —
+   keyed variants; extract exact upstream before writing)
+3. walk/iter usage for print_ht — rhashtable_walk_enter/exit/start/stop/next
+   are migration-exported; usage pattern from upstream test
+4. Test bodies in upstream order; threadfunc last
+5. Harness + validation
