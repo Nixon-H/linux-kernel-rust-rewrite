@@ -123,3 +123,20 @@ or_reset cleanup. Transcribe faithfully with extern declarations.
 Zero structural unknowns remain; remaining risk is concentrated in exact
 iov_iter struct field semantics (iter.count/nr_segs assertions) and the
 xarray-backed iterator's folio extraction.
+
+## Struct access details (partially resolved — finish with compiler feedback)
+
+iov_iter bindgen layout (7.3.7 memdesc-era shape):
+- iter.count access path: nested through __bindgen_anon_1/__bindgen_anon_2
+  unions — resolve exact path at first compile. iter_type/nofault/
+  data_source/iov_offset are direct fields.
+- iov_iter_kvec signature confirmed: (i, direction: c_uint, kvec: *const,
+  nr_segs: c_ulong, count: usize).
+- kvec fields: iov_base (*mut c_void), iov_len (usize) — direct.
+- READ/WRITE direction constants: upstream uio.h — READ=0 WRITE=1 (verify
+  against uapi; they're enum values in iter types).
+
+Foundation draft banked at evidence/batch-0179-foundation-draft.rs (99
+lines: externs, constants, size_mul/kzalloc_objs/copy_to_iter/copy_from_iter
+compositions, pattern(), KVEC_TEST_RANGES — byte-exact hand transcription).
+NOT yet compile-checked; expect minor type adjustments (gfp_t/c_void paths).
