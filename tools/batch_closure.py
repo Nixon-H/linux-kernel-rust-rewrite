@@ -80,6 +80,13 @@ def cmd_compile(args):
         obj = build(args) / target
         src_marker = tree(args) / target.replace(".o", ".rs")
         if src_marker.exists():
+            # empty or truncated sources compile cleanly as empty crates —
+            # the disk-exhaustion write-truncation trap passed this gate once
+            if src_marker.stat().st_size < 200:
+                print(f"{target}: source missing or suspiciously small "
+                      f"({src_marker.stat().st_size} bytes) — FAILED")
+                failures.append(target)
+                continue
             src_marker.touch()
         if obj.exists():
             obj.unlink()
@@ -245,6 +252,10 @@ def cmd_verify(args):
         else:
             raise SystemExit(f"patch not found: {args.patch}")
     work = Path(tempfile.mkdtemp(prefix=f"verify-{batch}-", dir=str(BUILDENV)))
+    # scratch trees consume ~1.9G each; always clean up on exit paths —
+    # disk exhaustion from accumulated verify scratch has broken audits
+    import atexit
+    atexit.register(lambda: shutil.rmtree(work, ignore_errors=True))
     shutil.copytree(recon, work / "tree", dirs_exist_ok=True)
     wt = work / "tree"
     T = tree(args)
@@ -294,6 +305,7 @@ def cmd_verify(args):
     if not ok:
         raise SystemExit(1)
     print("verify gate: PASS (byte-exact both directions)")
+    shutil.rmtree(work, ignore_errors=True)
 
 
 # ---------------- manifest ----------------
