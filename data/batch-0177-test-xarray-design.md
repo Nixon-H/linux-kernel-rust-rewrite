@@ -163,3 +163,21 @@ check_xa_shrink — continuing in file order from upstream line ~175.
 Compile-smoke not yet run; foundation signatures verified against
 bindings by hand. c_ulong::MAX usage: verify Rust type inference
 accepts c_ulong::MAX as usize-domain constant — may need cast.
+
+## COMPILE-VALIDATION MILESTONE (foundation compile-clean, zero warnings)
+Smoke-compile of foundation + first sections against real bindings PASSED
+with zero batch warnings after fixes. Corrections applied during smoke:
+1. xas_next is INLINE not exported — design doc binding list was wrong
+   (xas_next was listed BOUND; actual: missing). Transcribed as xas_next1
+   fast-path over BOUND __xas_next. NOTE: upstream xas_next takes ONE
+   argument (xas only, no max) — iteration expansions must use xas_next1.
+2. unnecessary-unsafe warnings in ptr helpers fixed.
+3. c_uint import removed.
+Smoke wiring fully reverted — tree Makefile matches series state again;
+scratch object removed. Kconfig select-XARRAY_MULTI edit RETAINED as the
+intended batch-0177 adaptation. Foundation compile-validated sections:
+encoding, state init, locking, node accessors, xas machinery (incl.
+xas_find_chunk/xas_next_marked), compositions, helpers, harness counters,
+check_xa_err/check_xas_retry/check_xa_load/check_xa_mark_1.
+NEXT SECTIONS: check_xa_mark_2 (upstream line ~254), check_xa_mark_3,
+check_xa_shrink — file order continuation.

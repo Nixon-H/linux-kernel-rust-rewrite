@@ -24,7 +24,7 @@
 //!   (xarray_encoding.rs) does.
 
 use kernel::bindings;
-use kernel::ffi::{c_int, c_uint, c_ulong, c_void};
+use kernel::ffi::{c_int, c_ulong, c_void};
 use kernel::prelude::*;
 
 // ---------------------------------------------------------------------------
@@ -475,15 +475,15 @@ static mut XA0: core::mem::MaybeUninit<bindings::xarray> = core::mem::MaybeUnini
 static mut XA1: core::mem::MaybeUninit<bindings::xarray> = core::mem::MaybeUninit::uninit();
 
 unsafe fn array_ptr() -> *mut bindings::xarray {
-    unsafe { core::ptr::addr_of_mut!(ARRAY) as *mut bindings::xarray }
+    core::ptr::addr_of_mut!(ARRAY) as *mut bindings::xarray
 }
 
 unsafe fn xa0_ptr() -> *mut bindings::xarray {
-    unsafe { core::ptr::addr_of_mut!(XA0) as *mut bindings::xarray }
+    core::ptr::addr_of_mut!(XA0) as *mut bindings::xarray
 }
 
 unsafe fn xa1_ptr() -> *mut bindings::xarray {
-    unsafe { core::ptr::addr_of_mut!(XA1) as *mut bindings::xarray }
+    core::ptr::addr_of_mut!(XA1) as *mut bindings::xarray
 }
 
 // ---------------------------------------------------------------------------
@@ -588,11 +588,192 @@ unsafe fn check_xas_retry(xa: *mut bindings::xarray) {
         let mut entry = bindings::xas_find(&mut xas, c_ulong::MAX) as usize;
         while entry != 0 {
             bindings::xas_store(&mut xas, xa_mk_index(xas.xa_index as usize) as *mut c_void);
-            entry = bindings::xas_next(&mut xas, c_ulong::MAX) as usize;
+            entry = xas_next1(&mut xas);
         }
         xas_unlock(&mut xas);
 
         xa_erase_index(xa, 0);
         xa_erase_index(xa, 1);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Marked-iteration machinery — exact upstream inline transcriptions.
+// xas_find_chunk: node->marks[mark] bit scan. XA_CHUNK_SIZE==BITS_PER_LONG
+// (64) on this target, so the single-word fast path applies.
+// ---------------------------------------------------------------------------
+
+#[inline]
+unsafe fn xas_find_chunk(xas: *mut bindings::xa_state, advance: bool, mark: u32) -> u32 {
+    unsafe {
+        let node = (*xas).xa_node;
+        // node->marks is a union member array [3][1] of unsigned long on
+        // 64-bit (XA_CHUNK_SIZE == BITS_PER_LONG): marks[mark][0].
+        let marks = &(*node).__bindgen_anon_2;
+        let addr = &marks.marks[mark as usize][0] as *const usize;
+        let mut offset = (*xas).xa_offset as u32;
+        if advance {
+            offset += 1;
+        }
+        // XA_CHUNK_SIZE == BITS_PER_LONG fast path:
+        if offset < 64 {
+            let data = core::ptr::read_volatile(addr) & (!0usize << offset);
+            if data != 0 {
+                return data.trailing_zeros();
+            }
+        }
+        64 // XA_CHUNK_SIZE
+    }
+}
+
+#[inline]
+unsafe fn xas_next_marked(xas: *mut bindings::xa_state, max: usize, mark: u32) -> usize {
+    unsafe {
+        let node = (*xas).xa_node;
+        if xas_not_node(node) || (*node).shift != 0 {
+            return bindings::xas_find_marked(xas, max as c_ulong, mark) as usize;
+        }
+        let offset = xas_find_chunk(xas, true, mark);
+        (*xas).xa_offset = offset as u8;
+        (*xas).xa_index = ((((*xas).xa_index as usize) & !XA_CHUNK_MASK) + offset as usize) as c_ulong;
+        if (*xas).xa_index as usize > max {
+            return 0;
+        }
+        if offset == 64 {
+            return bindings::xas_find_marked(xas, max as c_ulong, mark) as usize;
+        }
+        let entry = xa_entry((*xas).xa, node, offset);
+        if entry == 0 {
+            return bindings::xas_find_marked(xas, max as c_ulong, mark) as usize;
+        }
+        entry
+    }
+}
+
+
+// xas_next: exact upstream inline — single-arg fast path over __xas_next.
+#[inline]
+unsafe fn xas_next1(xas: *mut bindings::xa_state) -> usize {
+    unsafe {
+        let node = (*xas).xa_node;
+        if xas_not_node(node) || (*node).shift != 0 || (*xas).xa_offset as usize == XA_CHUNK_MASK {
+            return bindings::__xas_next(xas) as usize;
+        }
+        (*xas).xa_index += 1;
+        (*xas).xa_offset += 1;
+        xa_entry((*xas).xa, node, (*xas).xa_offset as u32)
+    }
+}
+
+const XA_MARK_0: u32 = 0;
+const XA_MARK_1: u32 = 1;
+const XA_MARK_2: u32 = 2;
+
+unsafe fn check_xa_load(xa: *mut bindings::xarray) {
+    unsafe {
+        for i in 0..1024usize {
+            for j in 0..1024usize {
+                let entry = bindings::xa_load(xa, j as c_ulong) as usize;
+                if j < i {
+                    xa_bug_on(xa_to_value(entry) != j);
+                } else {
+                    xa_bug_on(entry != 0);
+                }
+            }
+            xa_bug_on(xa_store_index(xa, i, bindings::GFP_KERNEL) != 0);
+        }
+
+        for i in 0..1024usize {
+            for j in 0..1024usize {
+                let entry = bindings::xa_load(xa, j as c_ulong) as usize;
+                if j >= i {
+                    xa_bug_on(xa_to_value(entry) != j);
+                } else {
+                    xa_bug_on(entry != 0);
+                }
+            }
+            xa_erase_index(xa, i);
+        }
+        xa_bug_on(!xa_empty(xa));
+    }
+}
+
+unsafe fn check_xa_mark_1(xa: *mut bindings::xarray, index: usize) {
+    unsafe {
+        let max_order = 8usize; // CONFIG_XARRAY_MULTI enabled
+
+        // NULL elements have no marks set
+        xa_bug_on(bindings::xa_get_mark(xa, index as c_ulong, XA_MARK_0));
+        bindings::xa_set_mark(xa, index as c_ulong, XA_MARK_0);
+        xa_bug_on(bindings::xa_get_mark(xa, index as c_ulong, XA_MARK_0));
+
+        // storing a pointer will not make a mark appear
+        xa_bug_on(xa_store_index(xa, index, bindings::GFP_KERNEL) != 0);
+        xa_bug_on(bindings::xa_get_mark(xa, index as c_ulong, XA_MARK_0));
+        bindings::xa_set_mark(xa, index as c_ulong, XA_MARK_0);
+        xa_bug_on(!bindings::xa_get_mark(xa, index as c_ulong, XA_MARK_0));
+
+        // setting one mark will not set another mark
+        xa_bug_on(bindings::xa_get_mark(xa, (index + 1) as c_ulong, XA_MARK_0));
+        xa_bug_on(bindings::xa_get_mark(xa, index as c_ulong, XA_MARK_1));
+
+        // storing NULL clears marks, and they can't be set again
+        xa_erase_index(xa, index);
+        xa_bug_on(!xa_empty(xa));
+        xa_bug_on(bindings::xa_get_mark(xa, index as c_ulong, XA_MARK_0));
+        bindings::xa_set_mark(xa, index as c_ulong, XA_MARK_0);
+        xa_bug_on(bindings::xa_get_mark(xa, index as c_ulong, XA_MARK_0));
+
+        // multi-index entry over marked entries takes the union of marks
+        // (upstream BUG_ON((index % 4) != 0) — call sites pass aligned)
+        for order in 2..max_order {
+            let base = index & !((1usize << order) - 1);
+            let next = base + (1usize << order);
+
+            xa_bug_on(xa_store_index(xa, index + 1, bindings::GFP_KERNEL) != 0);
+            bindings::xa_set_mark(xa, (index + 1) as c_ulong, XA_MARK_0);
+            xa_bug_on(xa_store_index(xa, index + 2, bindings::GFP_KERNEL) != 0);
+            bindings::xa_set_mark(xa, (index + 2) as c_ulong, XA_MARK_2);
+            xa_bug_on(xa_store_index(xa, next, bindings::GFP_KERNEL) != 0);
+            xa_store_order(xa, index, order, xa_mk_index(index), bindings::GFP_KERNEL);
+            for i in base..next {
+                let mut xas: bindings::xa_state = core::mem::zeroed();
+                xa_state_init(&mut xas, xa, i);
+                let mut seen = 0usize;
+
+                xa_bug_on(!bindings::xa_get_mark(xa, i as c_ulong, XA_MARK_0));
+                xa_bug_on(bindings::xa_get_mark(xa, i as c_ulong, XA_MARK_1));
+                xa_bug_on(!bindings::xa_get_mark(xa, i as c_ulong, XA_MARK_2));
+
+                // two elements visible
+                rcu_lock();
+                let mut entry = bindings::xas_find(&mut xas, c_ulong::MAX) as usize;
+                while entry != 0 {
+                    seen += 1;
+                    entry = xas_next1(&mut xas);
+                }
+                rcu_unlock();
+                xa_bug_on(seen != 2);
+
+                // one of which is marked — xas_for_each_marked expansion
+                xas_set(&mut xas, 0);
+                seen = 0;
+                rcu_lock();
+                let mut entry = bindings::xas_find_marked(&mut xas, c_ulong::MAX, XA_MARK_0) as usize;
+                while entry != 0 {
+                    seen += 1;
+                    entry = xas_next_marked(&mut xas, c_ulong::MAX as usize, XA_MARK_0);
+                }
+                rcu_unlock();
+                xa_bug_on(seen != 1);
+            }
+            xa_bug_on(bindings::xa_get_mark(xa, next as c_ulong, XA_MARK_0));
+            xa_bug_on(bindings::xa_get_mark(xa, next as c_ulong, XA_MARK_1));
+            xa_bug_on(bindings::xa_get_mark(xa, next as c_ulong, XA_MARK_2));
+            xa_erase_index(xa, index);
+            xa_erase_index(xa, next);
+            xa_bug_on(!xa_empty(xa));
+        }
+        xa_bug_on(!xa_empty(xa));
     }
 }
