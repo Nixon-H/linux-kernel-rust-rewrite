@@ -1472,3 +1472,12 @@ kernel-wide reusable infrastructure. Boot 1231/0, zero irq-adverse events.
 Reconstruction audit: 221/221 artifacts, 76/76 controls, 219/219 deletions,
 zero errors. Stage-3 expansion-chain reviews PASS for both spurious.c and
 retroactively handle.c (0195a).
+
+## Batch 0197 — kernel small-cluster (exec_domain + regset + ksyms_common) — CLOSED audit-clean
+
+First userspace-interface infrastructure batch. The SYSCALL_DEFINE
+composition chain (__do_sys/__se_sys/sys_/__x64_sys) established as
+reusable infrastructure for the entire ~450-syscall surface — the first
+Rust syscall is linked into the syscall table. Boot 1231/0. Audit:
+224/224 artifacts, 77/77 controls, 222/222 deletions, zero errors.
+Honest coverage: syscall body not provably invoked at boot — documented.
