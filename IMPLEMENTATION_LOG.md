@@ -1047,3 +1047,35 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
   or suite filtering. The targeted boot is definitive per-suite validation.
 - Boot validation: pass:4 fail:0 — zero failures.
 - Inventory: 202 artifacts, 199 deleted C sources, 148 series patches.
+
+## Batch 0179: kunit_iov_iter — 17-case migrated-iterator validation
+- lib/tests/kunit_iov_iter.c (1250 lines) -> kunit_iov_iter_rust.rs (1781
+  lines): the highest-validation-value remaining test — exercises the
+  migrated lib/iov_iter.c implementation end-to-end. 17 cases: copy to/from
+  x {kvec,bvec,folioq,xarray}, extract-pages x 4, iter-to-sg x 5 (incl.
+  ubuf through kunit_vm_mmap user-memory GUP/pin extraction).
+- Harness caught three genuine transcription defects pre-closure:
+  (1) iterator-constructor shadowing — rust_helper_iov_iter_ubuf was
+  extern-declared with an invented constructor signature, but the real
+  helper symbol is the ubuf field ACCESSOR; wrong-signature externs link
+  silently under C linkage and corrupt at runtime (iterator left zeroed,
+  count=0, extraction short-circuits). Fixed by transcribing the upstream
+  iov_iter_ubuf header-inline constructor exactly. Lesson: helper externs
+  must be signature-checked against the helper source, never invented;
+  (2) dropped for-update advances in four expected-image loops — upstream
+  for-init/test/update transcribed as while loops missing the update;
+  exposed at compile time by Rust unused-mut analysis — zero-warning
+  discipline directly caught an infinite-loop class;
+  (3) folio_test_large/folio_large_order/alloc_pages_bulk are upstream
+  header-inline/macro compositions, not exported symbols — link failure
+  surfaced this; transcribed as exact compositions (PG_head bit-6 memdesc
+  test; _flags_1 & 0xff; alloc_pages_bulk_noprof with numa_mem_id()=0 under
+  !CONFIG_NUMA).
+- Runtime diagnosis method advance: staged pr_info probes within the
+  failure-counting harness localized the ubuf failure to count=0 at
+  extraction entry without a single recompile cycle wasted — probes
+  stripped for the validation-of-record.
+- Boot validation: 17/17 cases ok, suite-level ok, zero not-ok boot-wide
+  (targeted kunit.filter_glob boot per the documented coverage-regression
+  methodology).
+- Inventory: 203 artifacts, 200 deleted C sources, 149 series patches.
