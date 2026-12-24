@@ -190,9 +190,9 @@ Rust inline arithmetic (reference: upstream jhash.h, 176 lines) and pass
 it as an extern "C" fn pointer in params. DO NOT extern-declare jhash.
 
 OPEN ITEMS for next session (in order):
-1. Verify exact wait_event interrupt-path finish_wait flow against the
-   7.3.7 macro — draft currently calls finish_wait on the interrupt path;
-   upstream `goto __out` appears to skip it. Reconcile exactly.
+1. ~~wait_event finish_wait flow~~ RESOLVED: upstream `goto __out` jumps
+   PAST finish_wait — interrupt path skips it (autoremove-on-wake already
+   dequeued the entry). Foundation corrected accordingly.
 2. Transcribe jhash inline (mechanical, from jhash.h).
 3. Transcribe the rhashtable public-API inline layer — mirror the
    migration's own dereference/bucket-walk patterns (rhashtable_rust.rs)

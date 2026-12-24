@@ -195,13 +195,10 @@ unsafe fn wait_event_interruptible_compose(
             // ___wait_is_interruptible(TASK_INTERRUPTIBLE) is true
             if int_ret != 0 {
                 ret = int_ret;
-                // upstream goto __out skips finish_wait in the macro flow —
-                // but note: finish_wait IS reached via fallthrough in the
-                // exact upstream macro (the goto jumps PAST the loop but
-                // BEFORE finish_wait? no — re-read: the macro's finish_wait
-                // is inside the label-less flow; verify exact semantics in
-                // final transcription against the reference).
-                finish_wait(wq, &mut entry);
+                // upstream exact flow verified against 7.3.7 wait.h:
+                // `goto __out` jumps PAST finish_wait — the interrupt path
+                // does NOT call finish_wait (the signal wakeup's autoremove
+                // semantics already dequeued the entry).
                 return ret;
             }
             schedule();
