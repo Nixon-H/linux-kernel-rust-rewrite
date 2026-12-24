@@ -2957,12 +2957,12 @@ unsafe fn hash_pointers_mode_parse_logic(str_: *const c_char) -> (i32, bool) {
 
         if str_.is_null() {
             mode = HASH_PTR_AUTO;
-        } else if strcmp(str_, b"auto\0".as_ptr() as *const core::ffi::c_char) == 0 {
+        } else if strcmp(str_, b"auto\0".as_ptr() as *const c_char) == 0 {
             mode = HASH_PTR_AUTO;
-        } else if strcmp(str_, b"never\0".as_ptr() as *const core::ffi::c_char) == 0 {
+        } else if strcmp(str_, b"never\0".as_ptr() as *const c_char) == 0 {
             mode = HASH_PTR_NEVER;
             no_hash_pointers = true;
-        } else if strcmp(str_, b"always\0".as_ptr() as *const core::ffi::c_char) == 0 {
+        } else if strcmp(str_, b"always\0".as_ptr() as *const c_char) == 0 {
             mode = HASH_PTR_ALWAYS;
         } else {
             mode = HASH_PTR_AUTO;
