@@ -492,3 +492,206 @@ unsafe fn kernel_ptr_body(failures: *mut u32) {
 
 /// upstream symbol_ptr — empty case, trivial exact.
 unsafe fn symbol_ptr_body(_failures: *mut u32) {}
+
+// ---------- struct_resource / struct_range — upstream fixtures exact ----------
+//
+// C designated-initializer semantics: unmentioned fields zero-init —
+// bindings Default then field assignment reproduces exactly.
+
+/// struct resource composition — exact zero-init + designated fields.
+macro_rules! make_resource {
+    ($start:expr, $end:expr, $flags:expr) => {{
+        let mut r: kernel::bindings::resource = unsafe { core::mem::zeroed() };
+        r.start = $start;
+        r.end = $end;
+        r.flags = $flags;
+        r
+    }};
+}
+
+const IORESOURCE_MEM_V: usize = 0x200;
+const IORESOURCE_IO_V: usize = 0x100;
+const IORESOURCE_DISABLED_V: usize = 0x10000000;
+const IORESOURCE_UNSET_V: usize = 0x20000000;
+
+/// upstream struct_resource exact.
+unsafe fn struct_resource_body(failures: *mut u32) {
+    unsafe {
+        let mut test_resource = make_resource!(0xc0ffee00u64, 0xc0ffee00u64, IORESOURCE_MEM_V);
+        *failures += test!(c"[mem 0xc0ffee00 flags 0x200]", "%pr", &test_resource as *const _ as *const c_void);
+        test_resource = make_resource!(0xc0ffeeu64, 0xba5eba11u64, IORESOURCE_MEM_V);
+        *failures += test!(c"[mem 0x00c0ffee-0xba5eba11 flags 0x200]", "%pr", &test_resource as *const _ as *const c_void);
+        test_resource = make_resource!(0xba5eba11u64, 0xc0ffeeu64, IORESOURCE_MEM_V);
+        *failures += test!(c"[mem 0xba5eba11-0x00c0ffee flags 0x200]", "%pr", &test_resource as *const _ as *const c_void);
+        test_resource = make_resource!(0xba5eba11u64, 0xba5eca11u64, IORESOURCE_MEM_V);
+        *failures += test!(c"[mem 0xba5eba11-0xba5eca11 flags 0x200]", "%pr", &test_resource as *const _ as *const c_void);
+        test_resource = make_resource!(0xba11u64, 0xca10u64,
+            IORESOURCE_IO_V | IORESOURCE_DISABLED_V | IORESOURCE_UNSET_V);
+        *failures += test!(c"[io  size 0x1000 disabled]", "%pR", &test_resource as *const _ as *const c_void);
+    }
+}
+
+/// upstream struct_range exact.
+unsafe fn struct_range_body(failures: *mut u32) {
+    unsafe {
+        let mut test_range = kernel::bindings::range {
+            start: 0xc0ffee00ba5eba11u64,
+            end: 0xc0ffee00ba5eba11u64,
+        };
+        *failures += test!(c"[range 0xc0ffee00ba5eba11]", "%pra", &test_range as *const _ as *const c_void);
+        test_range = kernel::bindings::range { start: 0xc0ffeeu64, end: 0xba5eba11u64 };
+        *failures += test!(c"[range 0x0000000000c0ffee-0x00000000ba5eba11]", "%pra", &test_range as *const _ as *const c_void);
+        test_range = kernel::bindings::range { start: 0xba5eba11u64, end: 0xc0ffeeu64 };
+        *failures += test!(c"[range 0x00000000ba5eba11-0x0000000000c0ffee]", "%pra", &test_range as *const _ as *const c_void);
+    }
+}
+
+// ---------- moderate data-fixture families — upstream exact extraction ----------
+
+/// upstream errptr exact — CONFIG_SYMBOLIC_ERRNAME unset in the live config;
+/// the errname block is config-gated out upstream (documented).
+unsafe fn errptr_body(failures: *mut u32) {
+    unsafe {
+        let err = (-1234i64) as usize as *mut c_void;
+        *failures += test!(c"-1234", "%pe", err);
+        // upstream: %pe with non-ERR_PTR treated as ordinary %p — hashed
+        let ptr = PTR_VAL as *const c_void;
+        test_hashed!("%pe", ptr, failures);
+    }
+}
+
+/// upstream hex_string exact.
+unsafe fn hex_string_body(failures: *mut u32) {
+    unsafe {
+        let buf: [u8; 3] = [0xc0, 0xff, 0xee];
+        let bp = buf.as_ptr() as *const c_void;
+        *failures += test!(c"c0 ff ee|c0:ff:ee|c0-ff-ee|c0ffee",
+            "%3ph|%3phC|%3phD|%3phN", bp, bp, bp, bp);
+        *failures += test!(c"c0 ff ee|c0:ff:ee|c0-ff-ee|c0ffee",
+            "%*ph|%*phC|%*phD|%*phN",
+            3 as c_int, bp, 3 as c_int, bp, 3 as c_int, bp, 3 as c_int, bp);
+    }
+}
+
+/// upstream mac exact.
+unsafe fn mac_body(failures: *mut u32) {
+    unsafe {
+        let addr: [u8; 6] = [0x2d, 0x48, 0xd6, 0xfc, 0x7a, 0x05];
+        let ap = addr.as_ptr() as *const c_void;
+        *failures += test!(c"2d:48:d6:fc:7a:05", "%pM", ap);
+        *failures += test!(c"05:7a:fc:d6:48:2d", "%pMR", ap);
+        *failures += test!(c"05:7A:FC:D6:48:2D", "%pMRU", ap);
+        *failures += test!(c"2d-48-d6-fc-7a-05", "%pMF", ap);
+        *failures += test!(c"2d48d6fc7a05", "%pm", ap);
+        *failures += test!(c"2D48D6FC7A05", "%pmU", ap);
+        *failures += test!(c"057afcd6482d", "%pmR", ap);
+    }
+}
+
+/// upstream uuid exact.
+unsafe fn uuid_body(failures: *mut u32) {
+    unsafe {
+        let uuid: [u8; 16] = [0x0, 0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7,
+                              0x8, 0x9, 0xa, 0xb, 0xc, 0xd, 0xe, 0xf];
+        let up = uuid.as_ptr() as *const c_void;
+        *failures += test!(c"00010203-0405-0607-0809-0a0b0c0d0e0f", "%pUb", up);
+        *failures += test!(c"00010203-0405-0607-0809-0A0B0C0D0E0F", "%pUB", up);
+        *failures += test!(c"03020100-0504-0706-0809-0a0b0c0d0e0f", "%pUl", up);
+        *failures += test!(c"03020100-0504-0706-0809-0A0B0C0D0E0F", "%pUL", up);
+    }
+}
+
+/// upstream struct_va_format — empty case, trivial exact.
+unsafe fn struct_va_format_body(_failures: *mut u32) {}
+
+/// upstream escaped_str — empty case in this version, trivial exact.
+unsafe fn escaped_str_body(_failures: *mut u32) {}
+
+/// upstream addr — empty case in this version, trivial exact.
+unsafe fn addr_body(_failures: *mut u32) {}
+
+// ---------- ip4/ip6/time families — upstream exact extraction ----------
+
+/// upstream ip4 exact.
+unsafe fn ip4_body(failures: *mut u32) {
+    unsafe {
+        let mut sa: kernel::bindings::sockaddr_in = core::mem::zeroed();
+        sa.sin_family = 2; // AF_INET exact
+        sa.sin_port = (12345u16).to_be();
+        sa.sin_addr.s_addr = (0x7f000001u32).to_be();
+        let sap = &sa.sin_addr as *const _ as *const c_void;
+        let sp = &sa as *const _ as *const c_void;
+        *failures += test!(c"127.000.000.001|127.0.0.1", "%pi4|%pI4", sap, sap);
+        *failures += test!(c"127.000.000.001|127.0.0.1", "%piS|%pIS", sp, sp);
+        sa.sin_addr.s_addr = (0x01020304u32).to_be();
+        let sp2 = &sa as *const _ as *const c_void;
+        *failures += test!(c"001.002.003.004:12345|1.2.3.4:12345", "%piSp|%pISp", sp2, sp2);
+    }
+}
+
+/// upstream ip6 exact.
+unsafe fn ip6_body(failures: *mut u32) {
+    unsafe {
+        let addr_bytes: [u8; 16] = [0x00, 0x01, 0x00, 0x02, 0x00, 0x03, 0x00, 0x04,
+                                    0x00, 0x05, 0x00, 0x06, 0x00, 0x07, 0x00, 0x08];
+        let sz_bytes: [u8; 16] = [0x00, 0x01, 0x00, 0x00, 0x00, 0x03, 0x00, 0x04,
+                                  0x00, 0x05, 0x00, 0x06, 0x00, 0x07, 0x00, 0x08];
+        let addr: kernel::bindings::in6_addr = core::mem::transmute(addr_bytes);
+        let single_zero: kernel::bindings::in6_addr = core::mem::transmute(sz_bytes);
+        let mut sa: kernel::bindings::sockaddr_in6 = core::mem::zeroed();
+        sa.sin6_family = 10; // AF_INET6 exact
+        sa.sin6_port = (12345u16).to_be();
+        sa.sin6_addr = addr;
+        let ap = &addr as *const _ as *const c_void;
+        let szp = &single_zero as *const _ as *const c_void;
+        let sp = &sa as *const _ as *const c_void;
+        *failures += test!(c"00010002000300040005000600070008|0001:0002:0003:0004:0005:0006:0007:0008",
+            "%pi6|%pI6", ap, ap);
+        *failures += test!(c"00010002000300040005000600070008|0001:0002:0003:0004:0005:0006:0007:0008",
+            "%piS|%pIS", sp, sp);
+        *failures += test!(c"1:2:3:4:5:6:7:8", "%pI6c", ap);
+        *failures += test!(c"1:0:3:4:5:6:7:8", "%pI6c", szp);
+        *failures += test!(c"[1:2:3:4:5:6:7:8]:12345", "%pISpc", sp);
+    }
+}
+
+/// upstream time_and_date exact.
+unsafe fn time_and_date_body(failures: *mut u32) {
+    unsafe {
+        let mut tm: kernel::bindings::rtc_time = core::mem::zeroed();
+        tm.tm_sec = 43;
+        tm.tm_min = 35;
+        tm.tm_hour = 5;
+        tm.tm_mday = 26;
+        tm.tm_mon = 10;
+        tm.tm_year = 118;
+        let t: i64 = 1546615943;
+        let ts = kernel::bindings::timespec64 { tv_sec: t, tv_nsec: 11235813 };
+        let tmp = &tm as *const _ as *const c_void;
+        let tp = &t as *const _ as *const c_void;
+        let tsp = &ts as *const _ as *const c_void;
+        *failures += test!(c"(%pt?)", "%pt", tmp);
+        *failures += test!(c"2018-11-26T05:35:43", "%ptR", tmp);
+        *failures += test!(c"0118-10-26T05:35:43", "%ptRr", tmp);
+        *failures += test!(c"05:35:43|2018-11-26", "%ptRt|%ptRd", tmp, tmp);
+        *failures += test!(c"05:35:43|0118-10-26", "%ptRtr|%ptRdr", tmp, tmp);
+        *failures += test!(c"05:35:43|2018-11-26", "%ptRttr|%ptRdtr", tmp, tmp);
+        *failures += test!(c"05:35:43 tr|2018-11-26 tr", "%ptRt tr|%ptRd tr", tmp, tmp);
+        *failures += test!(c"2019-01-04T15:32:23", "%ptT", tp);
+        *failures += test!(c"0119-00-04T15:32:23", "%ptTr", tp);
+        *failures += test!(c"15:32:23|2019-01-04", "%ptTt|%ptTd", tp, tp);
+        *failures += test!(c"15:32:23|0119-00-04", "%ptTtr|%ptTdr", tp, tp);
+        *failures += test!(c"2019-01-04 15:32:23", "%ptTs", tp);
+        *failures += test!(c"0119-00-04 15:32:23", "%ptTsr", tp);
+        *failures += test!(c"15:32:23|2019-01-04", "%ptTts|%ptTds", tp, tp);
+        *failures += test!(c"15:32:23|0119-00-04", "%ptTtrs|%ptTdrs", tp, tp);
+        *failures += test!(c"2019-01-04T15:32:23.011235813", "%ptS", tsp);
+        *failures += test!(c"1546615943.011235813", "%ptSp", tsp);
+    }
+}
+
+/// upstream struct_clk — empty case in this version, trivial exact.
+unsafe fn struct_clk_body(_failures: *mut u32) {}
+
+/// upstream netdev_features — empty case in this version, trivial exact.
+unsafe fn netdev_features_body(_failures: *mut u32) {}

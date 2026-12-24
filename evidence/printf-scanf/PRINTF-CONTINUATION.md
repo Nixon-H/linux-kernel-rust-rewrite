@@ -46,7 +46,44 @@ SIMPLE (no fixtures — transcribe first):
 - null_pointer, error_pointer, invalid_pointer — constant expectations
   (ZEROS/ONES 64-bit constants; PTR/PTR_STR/PTR_VAL_NO_CRNG exact)
 
-REMAINING (next session — extract then transcribe in this order):
+COMPILE-VALIDATED SINCE (23 of 28 cases in artifact, zero-warning):
+- struct_resource, struct_range — fixtures exact, ulong type discipline
+- errptr — CONFIG_SYMBOLIC_ERRNAME unset, errname block documented gated
+- hex_string, mac, uuid — data fixtures exact
+- ip4, ip6 — sockaddr layouts, transmute byte-array composition for in6_addr
+- time_and_date — rtc_time/timespec64 exact
+- struct_clk, netdev_features — trivially empty upstream
+
+REMAINING 5 families — extraction COMPLETE in this doc, transcription pending:
+
+1. bitmap: bitmap_zero/fill/set are INLINE compositions over __bitmap_set/
+   __bitmap_zero/__bitmap_fill exports. set_bit is x86 header asm — use the
+   batch-0181 migrated bitops composition (check how bitops_kunit_rust.rs
+   invokes it). large_bitmap uses bitmap_zalloc(1<<16)/bitmap_set(1,20)/
+   bitmap_set(60000,15)/bitmap_free. Test matrix extracted verbatim in the
+   upstream file lines 583-617.
+
+2. fourcc_pointer: five static tables extracted verbatim (try_cc 4 rows,
+   try_ch/chR/cl/cb 1 row each), format family %p4cc/ch/chR/cl/cb. Simple
+   data-driven — easiest remaining family.
+
+3. dentry: fixture is self-referential static array test_dentry[4] —
+   d_parent links + QSTR_INIT pointing name at each entry's own d_iname
+   (d_shortname.string union access in 7.3.7). Rust statics cannot
+   self-reference — construct at RUNTIME in the test body (stack or
+   leaked allocation): semantically identical validation content,
+   documented adaptation. qstr layout: anon union {hash,len},name.
+   Width-format cases %-12pd2/%12pd2 included.
+
+4. flags: needs page_flags_test helper extraction (in upstream file) +
+   kunit_kmalloc or fixture buffer + NR_PAGEFLAGS/PG_*/VM_*/GFP constants
+   from bindings. Deepest constant surface — verify each against bindings.
+
+5. fwnode_pointer: software_node fixtures + software_node_register_
+   node_group/software_node_fwnode/unregister exports + kunit_skip on
+   registration failure (machinery now available exactly).
+
+ORIGINAL EXTRACTION-BASED PLAN (superseded by the above):
 - struct_resource, struct_range — struct resource layout from bindings
   (start/end/flags fields; IORESOURCE_MEM constant)
 - errptr — IS_ERR/PTR_ERR composition
