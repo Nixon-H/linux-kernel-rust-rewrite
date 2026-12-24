@@ -1574,6 +1574,20 @@
    "kind": "c_source",
    "sha256": "692d14bfb45ac136e2fa4d8dcb91cd326c2e7d971371128bf8f30b5b08aee0f9",
    "source_path": "kernel/exec_state.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/range.c.rs",
+   "integrated_path": "kernel/range_rust.rs",
+   "kind": "c_source",
+   "sha256": "959cb31808000c5890fd83d2210f25408de624c54639eb1b735af850ef572d9b",
+   "source_path": "kernel/range.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/extable.c.rs",
+   "integrated_path": "kernel/extable_rust.rs",
+   "kind": "c_source",
+   "sha256": "b8a02f538f84c0729b47c8050866bed2dc6b9878128dd954e91b3355724ada0f",
+   "source_path": "kernel/extable.c"
   }
  ],
  "control_files": {
@@ -1590,8 +1604,8 @@
    "sha256": "65895fc1e273f3dfd92717f01c4a2b54414e0e94ccbdcd2d87fc6c3cf714ffd1"
   },
   "kernel/Makefile": {
-   "bytes": 7110,
-   "sha256": "50fedd4884e8e06d80644d4adaa6231b728604ab25fd59a69baf13a2da85afc9"
+   "bytes": 7120,
+   "sha256": "f210928d7dd4ce1e15d3b318d99cf0ced9f8d573b0c9a7c685add628cfc75dea"
   },
   "kernel/irq/Makefile": {
    "bytes": 874,
@@ -2113,7 +2127,9 @@
   "kernel/exec_domain.c",
   "kernel/regset.c",
   "kernel/ksyms_common.c",
-  "kernel/exec_state.c"
+  "kernel/exec_state.c",
+  "kernel/range.c",
+  "kernel/extable.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2312,7 +2328,8 @@
   "0195-irq-handle-rust.patch",
   "0196-irq-spurious-rust.patch",
   "0197-kernel-small-cluster-rust.patch",
-  "0198-kernel-exec-state-rust.patch"
+  "0198-kernel-exec-state-rust.patch",
+  "0199-kernel-range-extable-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
