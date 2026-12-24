@@ -1679,6 +1679,13 @@
    "kind": "c_source",
    "sha256": "4fe9227e7bbb9e52c70429f4003e81052d15b2c29581ffef770e47084044ceba",
    "source_path": "mm/interval_tree.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/task_work.c.rs",
+   "integrated_path": "kernel/task_work_rust.rs",
+   "kind": "c_source",
+   "sha256": "13d664fe8398593b0e98ac027b200c76e61fef08ca894913ac064630fe0612b3",
+   "source_path": "kernel/task_work.c"
   }
  ],
  "control_files": {
@@ -1695,8 +1702,8 @@
    "sha256": "65895fc1e273f3dfd92717f01c4a2b54414e0e94ccbdcd2d87fc6c3cf714ffd1"
   },
   "kernel/Makefile": {
-   "bytes": 7130,
-   "sha256": "1c9206e029eb0a10361f233171c11ef5667ad2ffb79ea00afe58254ea8e6c5bd"
+   "bytes": 7135,
+   "sha256": "c936b39f277efe2c94e40b99e7185610703878a059780488603fa8dee870d3aa"
   },
   "kernel/dma/Makefile": {
    "bytes": 470,
@@ -1811,8 +1818,8 @@
    "sha256": "e0751b28b477a6ad4f13c53e5d9e2e88d4676f6094de3ad9add11ba77804711d"
   },
   "rust/helpers/atomic.c": {
-   "bytes": 20016,
-   "sha256": "6985d1dd53e46735d4c8be94ffdab9d33137846e07948ddd78cb88a063170fbc"
+   "bytes": 20139,
+   "sha256": "ca89adfa1729db99c0fdfbbc713ddb67e9658e8d873b84de25252a7195091044"
   },
   "rust/helpers/bitops.c": {
    "bytes": 1751,
@@ -2017,6 +2024,10 @@
   "rust/kernel/lib.rs": {
    "bytes": 8191,
    "sha256": "bed44f0fd4fefe9b15d5696207538fce6023dcb0e98163c3e98acc06c7ec1512"
+  },
+  "rust/helpers/cpu.c": {
+   "bytes": 405,
+   "sha256": "e0da7fc1fc5d3a56bf80cd98d206a4f56c8acbefff2dff6a5d601b0bc2986c45"
   }
  },
  "deleted_c_sources": [
@@ -2257,7 +2268,8 @@
   "mm/vma_init.c",
   "mm/init-mm.c",
   "mm/page_frag_cache.c",
-  "mm/interval_tree.c"
+  "mm/interval_tree.c",
+  "kernel/task_work.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2466,7 +2478,8 @@
   "0205-mm-vmainit-rust.patch",
   "0206-mm-initmm-rust.patch",
   "0207-mm-pagefrag-rust.patch",
-  "0208-mm-intervaltree-rust.patch"
+  "0208-mm-intervaltree-rust.patch",
+  "0209-kernel-taskwork-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
