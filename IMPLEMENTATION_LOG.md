@@ -1547,3 +1547,16 @@ counting, the nested anonymous-union vma/mm layout access patterns,
 DECLARE_VMA_BIT flag positions. goto-cascade lock-state restructure exact.
 Boot 1231/0. Audit: 236/236 artifacts, 84/84 controls, 234/234 deletions,
 zero errors.
+
+## Batch 0205 — mm/vma_init.c — CLOSED audit-clean
+
+The VMA allocation lifecycle: slab-cache creation and vm_area alloc/dup/free.
+7.3.7's bitmap-flags representation cracked (single-word vma_flags_t),
+the hi/lo anon-pgoff split, the alloc-profiler collapse
+(MEM_ALLOC_PROFILING unset → alloc_hooks = direct noprof call — the
+recurring static-inline-not-a-symbol class). Refcount WRITE_ONCE volatility
+exact. Boot 1231/0 — vm_area_alloc/dup/free execute on every process VMA
+creation/teardown at boot: among the highest-traffic paths in the kernel.
+Stage-3 review PASS (copy ordering, config exclusions, union offset
+equivalences verified pointwise). Audit: 237/237 artifacts, 84/84 controls,
+235/235 deletions, zero errors.
