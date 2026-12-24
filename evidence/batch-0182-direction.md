@@ -143,3 +143,31 @@ default_pointer/no_hash_pointers.
 Foundation: 1134 lines compile-validated. Validation path: printf_kunit
 + scanf_kunit both already config-enabled; Makefile swap + artifact wiring
 at closure, printk correctness cross-checked by boot-log sanity.
+
+## restricted_pointer layer banked — per-cpu primitive established (PROGRAM-WIDE)
+
+**Per-cpu access transcription breakthrough**: `movq %gs:sym(%rip), {out}`
+with options(nostack, att_syntax) compiles and emits byte-identical encoding
+to kernel C (65 48 8b 05 00 00 00 mov %gs:0x0(%rip),%rax + R_X86_64_PC32
+relocation against the per-cpu symbol — matches init/main.o emission).
+Per-cpu machinery is pervasive kernel-wide; this primitive unblocks exact
+transcription of current/preempt_count/this_cpu ops for the whole program.
+CAUTION banked: Rust asm! defaults to Intel syntax — AT&T templates REQUIRE
+options(att_syntax) or LLVM rejects segment-override operands with
+'unknown token in expression' (bitops artifact had it, probe initially didn't).
+
+restricted_pointer complete: preempt_count composition exact (MSB
+need-resched mask, HARDIRQ bits 24-27, NMI bits 28-31, SOFTIRQ_OFFSET 0x100
+— matches the compiler's merged test 0xff000100 in upstream emission),
+current_task per-cpu read, current_cred READ_ONCE composition, uid_eq/
+gid_eq field comparisons.
+
+**CONFIG finding banked**: CONFIG_MULTIUSER is UNSET in the validation
+kernel — has_capability_noaudit is the capability.h stub returning true,
+no capability machinery exists in the build (capability.c lines 32-436
+ifdef'd out entirely). Transcription uses the documented constant-true
+stub; uid/gid comparisons remain live. Also CONFIG_SECURITY off
+(DEFAULT_SECURITY_DAC only), CONFIG_LTO_NONE=y.
+
+Coverage now through upstream ~900. Remaining: dentry_name and the %p zoo
+(902-2400), format_decode/vsnprintf core, scanf half.

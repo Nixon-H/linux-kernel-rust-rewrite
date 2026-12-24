@@ -827,3 +827,134 @@ unsafe fn default_pointer(buf: *mut c_char, end: *mut c_char, ptr: *const c_void
         ptr_to_id(buf, end, ptr, spec)
     }
 }
+
+// ---------------------------------------------------------------------------
+// preempt-count machinery + restricted_pointer (upstream 852-900)
+//
+// COMPOSITION NOTES:
+// - x86-64 preempt_count: per-cpu __preempt_count read via %gs segment —
+//   transcribed as exact asm matching the kernel's own emission
+//   (objdump-verified: mov %gs:0x0(%rip),%rax with R_X86_64_PC32 relocation,
+//   byte-identical encoding to kernel C per-cpu accesses).
+// - PREEMPT_NEED_RESCHED is the MSB (inverted need-resched); preempt_count()
+//   masks it off per upstream.
+// - Bit layout exact: SOFTIRQ_MASK=0xff00 (bits 8-15), SOFTIRQ_OFFSET=0x100,
+//   HARDIRQ_MASK=0x0f000000 (bits 24-27), NMI_MASK=0xf0000000 (bits 28-31,
+//   NMI_BITS=4 with CONFIG_HAS_SEPARATE_PREEMPT_RESCHED_BITS=y).
+// - CONFIG_MULTIUSER is UNSET in this build: has_capability_noaudit is the
+//   capability.h header stub returning true — transcribed as the constant,
+//   documented here. uid_eq/gid_eq remain genuine cred field comparisons.
+// ---------------------------------------------------------------------------
+
+/// raw per-cpu u64 read — exact x86-64 emission form.
+macro_rules! raw_cpu_read64 {
+    ($sym:literal) => {{
+        let val: u64;
+        core::arch::asm!(
+            concat!("movq %gs:", $sym, "(%rip), {out}"),
+            out = out(reg) val,
+            options(nostack, att_syntax),
+        );
+        val
+    }};
+}
+
+const PREEMPT_NEED_RESCHED: u64 = !(u64::MAX >> 1); // MSB
+
+/// `preempt_count` — exact: per-cpu read with the need-resched bit masked.
+#[inline(always)]
+unsafe fn preempt_count() -> u32 {
+    let raw = unsafe { raw_cpu_read64!("__preempt_count") };
+    (raw & !PREEMPT_NEED_RESCHED) as u32
+}
+
+const NMI_MASK: u32 = 0xf << 28;
+const HARDIRQ_MASK: u32 = 0xf << 24;
+const SOFTIRQ_MASK: u32 = 0xff << 8;
+const SOFTIRQ_OFFSET: u32 = 1 << 8;
+
+#[inline(always)]
+unsafe fn in_nmi() -> u32 {
+    unsafe { preempt_count() & NMI_MASK }
+}
+#[inline(always)]
+unsafe fn in_hardirq() -> u32 {
+    unsafe { preempt_count() & HARDIRQ_MASK }
+}
+#[inline(always)]
+unsafe fn in_serving_softirq() -> u32 {
+    unsafe { preempt_count() & SOFTIRQ_MASK & SOFTIRQ_OFFSET }
+}
+
+/// `current` — per-cpu current_task read, exact x86-64 composition.
+#[inline(always)]
+unsafe fn current_task() -> *mut bindings::task_struct {
+    unsafe { raw_cpu_read64!("current_task") as *mut bindings::task_struct }
+}
+
+/// `current_cred` — rcu_dereference_protected(current->cred, 1) composes
+/// to a READ_ONCE of the cred pointer (non-PROVE_RCU build).
+#[inline(always)]
+unsafe fn current_cred() -> *const bindings::cred {
+    unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*current_task()).cred)) }
+}
+
+/// `uid_eq`/`gid_eq` — exact header inline: kuid_t/kgid_t val comparison.
+#[inline(always)]
+fn uid_eq(left: bindings::kuid_t, right: bindings::kuid_t) -> bool {
+    left.val == right.val
+}
+#[inline(always)]
+fn gid_eq(left: bindings::kgid_t, right: bindings::kgid_t) -> bool {
+    left.val == right.val
+}
+
+/// kptr_restrict — upstream `int kptr_restrict __read_mostly` with
+/// EXPORT_SYMBOL_FOR_MODULES(kptr_restrict, "printf_kunit"). Transcribed
+/// as exported mutable static; the export wiring completes at integration.
+#[no_mangle]
+pub static mut kptr_restrict: i32 = 0;
+
+/// `restricted_pointer` — exact transcription. CONFIG_MULTIUSER=n stub
+/// semantics documented above: the capability predicate is constant true,
+/// so `!has_capability_noaudit(...)` is false; the uid/gid comparisons
+/// remain live exactly as upstream.
+unsafe fn restricted_pointer(buf: *mut c_char, end: *mut c_char, ptr: *const c_void, mut spec: PrintfSpec) -> *mut c_char {
+    unsafe {
+        let mut ptr = ptr;
+        match core::ptr::read_volatile(core::ptr::addr_of!(kptr_restrict)) {
+            0 => {
+                // Handle as %p, hash and do _not_ leak addresses
+                return default_pointer(buf, end, ptr, spec);
+            }
+            1 => {
+                // kptr_restrict==1 cannot be used in IRQ context because
+                // its test for CAP_SYSLOG would be meaningless
+                if in_hardirq() != 0 || in_serving_softirq() != 0 || in_nmi() != 0 {
+                    if spec.field_width == -1 {
+                        spec.field_width = (2 * core::mem::size_of::<*const c_void>()) as i32;
+                    }
+                    return error_string(buf, end, b"pK-error\0".as_ptr() as *const c_char, spec);
+                }
+
+                // Only print the real pointer value if the current process
+                // has CAP_SYSLOG and is running with the same credentials
+                // it started with.
+                let cred = current_cred();
+                let cap_ok = true; // has_capability_noaudit — CONFIG_MULTIUSER=n header stub
+                if !cap_ok
+                    || !uid_eq((*cred).euid, (*cred).uid)
+                    || !gid_eq((*cred).egid, (*cred).gid)
+                {
+                    ptr = core::ptr::null();
+                }
+            }
+            _ => {
+                // case 2 / default: always print 0's for %pK
+                ptr = core::ptr::null();
+            }
+        }
+
+        pointer_string(buf, end, ptr, spec)
+    }
+}
