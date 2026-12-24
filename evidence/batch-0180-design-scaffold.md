@@ -232,3 +232,34 @@ The insert/remove chains additionally need: elasticity accounting
 nulls-marker encode/decode (RHT_NULLS_MARKER — extract exact encoding
 from reference), RCU_INIT_POINTER assignments (plain volatile stores per
 migration precedent).
+
+## Inline-layer progress (session 3)
+
+`evidence/batch-0180-inline-layer-draft.rs` — 260 lines appended-section
+draft, COMPILE-VALIDATED zero-error in combination with the foundation.
+Completed: nulls/lock-bit encoding, rht_ptr family, rht_obj/bucket_index/
+bucket/bucket_insert (opaque bucket_table handled via the migration's
+rust_helper_rht_tbl_bucket_addr idiom — NEVER sizeof arithmetic on opaque
+types), key/head hashfn compositions with constant-folding documented,
+rhashtable_compare inline, the full lookup chain (__rhashtable_lookup with
+correct raw/decoded pointer discipline, disturbed-chain retry, future_tbl
+chase) + rhashtable_lookup + lookup_fast.
+
+KEY pointer-discipline note for the remaining chains: initial chain entry
+decodes through __rht_ptr_rcu (NULL→nulls marker); iteration advances RAW
+(rcu_dereference_all of pos->next, no re-decode); termination is bit-0
+test on the raw pointer; post-walk terminal must equal RHT_NULLS_MARKER(bkt)
+or the chain was disturbed and the walk retries (upstream do/while).
+
+REMAINING (next session, in order):
+1. insert chain: __rhashtable_insert_fast — elasticity accounting, the
+   duplicate-detection chain walk, rhlist splice logic, growth triggers
+   (rht_grow_above_max/100/75 extracted verbatim in scaffold), the
+   rht_assign_unlock fused publish (helper exists), irq_work_queue on
+   75% growth, slow-path escape to exported rhashtable_insert_slow.
+   Upstream verbatim in the reference file lines ~756-864.
+2. remove chain: __rhashtable_remove_fast — similar lock/walk/unlink
+   structure with shrink triggers; extract from reference before writing.
+3. rhashtable_init/rhltable_init compositions over __*_noprof exports.
+4. rhltable_lookup/insert/remove wrappers (list-node variants).
+5. Test bodies in upstream order; threadfunc last; harness + validation.
