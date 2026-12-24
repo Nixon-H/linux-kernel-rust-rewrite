@@ -54,16 +54,19 @@ COMPILE-VALIDATED SINCE (23 of 28 cases in artifact, zero-warning):
 - time_and_date — rtc_time/timespec64 exact
 - struct_clk, netdev_features — trivially empty upstream
 
-REMAINING 5 families — extraction COMPLETE in this doc, transcription pending:
+REMAINING 3 families — extraction COMPLETE in this doc, transcription pending
+(bitmap and fourcc DONE compile-validated since — inline compositions exact:
+bitmap_zero/fill small-const paths transcribed as direct word writes, NOT
+externs — __bitmap_zero/__bitmap_fill have no symbols; __bitmap_set exported):
 
-1. bitmap: bitmap_zero/fill/set are INLINE compositions over __bitmap_set/
+1. bitmap: DONE — compile-validated. Original notes: bitmap_zero/fill/set are INLINE compositions over __bitmap_set/
    __bitmap_zero/__bitmap_fill exports. set_bit is x86 header asm — use the
    batch-0181 migrated bitops composition (check how bitops_kunit_rust.rs
    invokes it). large_bitmap uses bitmap_zalloc(1<<16)/bitmap_set(1,20)/
    bitmap_set(60000,15)/bitmap_free. Test matrix extracted verbatim in the
    upstream file lines 583-617.
 
-2. fourcc_pointer: five static tables extracted verbatim (try_cc 4 rows,
+2. fourcc_pointer: DONE — compile-validated. Original notes: five static tables extracted verbatim (try_cc 4 rows,
    try_ch/chR/cl/cb 1 row each), format family %p4cc/ch/chR/cl/cb. Simple
    data-driven — easiest remaining family.
 
@@ -75,9 +78,21 @@ REMAINING 5 families — extraction COMPLETE in this doc, transcription pending:
    documented adaptation. qstr layout: anon union {hash,len},name.
    Width-format cases %-12pd2/%12pd2 included.
 
-4. flags: needs page_flags_test helper extraction (in upstream file) +
-   kunit_kmalloc or fixture buffer + NR_PAGEFLAGS/PG_*/VM_*/GFP constants
-   from bindings. Deepest constant surface — verify each against bindings.
+4. flags: page_flags_test fully extracted upstream lines 620-680 — builds
+   cmp_buf with the SAME pft layout constants then validates %pGp against it
+   (self-consistent construction). pft constants for THIS config already
+   solved in vsprintf_rust.rs lines 2703-2720: SECTIONS/NODES/LAST_CPUPID/
+   KASAN width 0, ZONES width 2 shift 62 mask 3. NR_PAGEFLAGS=21,
+   PAGEFLAGS_MASK=0x1fffff, PG_uptodate=3/dirty=4/lru=5/active=8/
+   swapbacked=17 all in bindings. VM_READ=1/EXEC=4/MAYREAD=16/MAYWRITE=32/
+   MAYEXEC=64 in bindings. GFP constants NOT in bindings — enum-order chain
+   in include/linux/gfp_types.h lines 27-67: extract ___GFP_DMA_BIT/
+   ___GFP_HIGH_BIT positions and __GFP_BITS_SHIFT carefully; GFP_ATOMIC=2080
+   in bindings as anchor verification. GFP_TRANSHUGE =
+   GFP_TRANSHUGE_LIGHT|__GFP_DIRECT_RECLAIM chain needs full resolution.
+   kunit_kmalloc precedent: plain kzalloc composition per string_helpers
+   migration. The numeric-remainder cases use snprintf into cmp_buffer with
+   %#lx runtime formatting — transcribe exactly.
 
 5. fwnode_pointer: software_node fixtures + software_node_register_
    node_group/software_node_fwnode/unregister exports + kunit_skip on

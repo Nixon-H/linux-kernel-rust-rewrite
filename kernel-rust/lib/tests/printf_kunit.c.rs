@@ -695,3 +695,121 @@ unsafe fn struct_clk_body(_failures: *mut u32) {}
 
 /// upstream netdev_features — empty case in this version, trivial exact.
 unsafe fn netdev_features_body(_failures: *mut u32) {}
+
+// ---------- fourcc_pointer — upstream tables exact ----------
+
+struct FourccRow {
+    code: u32,
+    str_: &'static core::ffi::CStr,
+}
+
+const TRY_CC: &[FourccRow] = &[
+    FourccRow { code: 0x3231564e, str_: c"NV12 little-endian (0x3231564e)" },
+    FourccRow { code: 0xb231564e, str_: c"NV12 big-endian (0xb231564e)" },
+    FourccRow { code: 0x10111213, str_: c".... little-endian (0x10111213)" },
+    FourccRow { code: 0x20303159, str_: c"Y10  little-endian (0x20303159)" },
+];
+const TRY_CH: &[FourccRow] = &[
+    FourccRow { code: 0x41424344, str_: c"ABCD (0x41424344)" },
+];
+const TRY_CHR: &[FourccRow] = &[
+    FourccRow { code: 0x41424344, str_: c"DCBA (0x44434241)" },
+];
+const TRY_CL: &[FourccRow] = &[
+    FourccRow { code: 0x41424344u32.to_le(), str_: c"ABCD (0x41424344)" },
+];
+const TRY_CB: &[FourccRow] = &[
+    FourccRow { code: 0x41424344u32.to_be(), str_: c"ABCD (0x41424344)" },
+];
+
+/// upstream fourcc_pointer_test + fourcc_pointer exact.
+unsafe fn fourcc_test_rows(rows: &[FourccRow], fmt: *const c_char, failures: *mut u32) {
+    unsafe {
+        for row in rows {
+            *failures += test_passes(
+                row.str_.as_ptr(),
+                row.str_.count_bytes() as c_int,
+                fmt,
+                &row.code as *const u32 as *const c_void,
+            );
+        }
+    }
+}
+
+unsafe fn fourcc_pointer_body(failures: *mut u32) {
+    unsafe {
+        fourcc_test_rows(TRY_CC, c"%p4cc".as_ptr(), failures);
+        fourcc_test_rows(TRY_CH, c"%p4ch".as_ptr(), failures);
+        fourcc_test_rows(TRY_CHR, c"%p4chR".as_ptr(), failures);
+        fourcc_test_rows(TRY_CL, c"%p4cl".as_ptr(), failures);
+        fourcc_test_rows(TRY_CB, c"%p4cb".as_ptr(), failures);
+    }
+}
+
+// ---------- bitmap — upstream exact with migrated-bitops composition ----------
+
+extern "C" {
+    fn __bitmap_set(bits: *mut u64, start: c_int, len: c_int);
+    fn bitmap_zalloc(nbits: c_int, gfp: u32) -> *mut u64;
+    fn bitmap_free(bits: *const u64);
+}
+
+/// upstream bitmap_zero small-const inline composition exact (nbits=20 < 64).
+unsafe fn bitmap_zero_20(dst: *mut u64) {
+    unsafe { *dst = 0; }
+}
+
+/// upstream bitmap_fill small-const inline composition exact: fills the
+/// whole word — the %20pb format masks to nbits at print time.
+unsafe fn bitmap_fill_20(dst: *mut u64) {
+    unsafe { *dst = !0u64; }
+}
+
+/// arch set_bit — LOCK-prefixed bts exact per the batch-0181 composition.
+#[inline(always)]
+unsafe fn arch_set_bit(nr: i64, addr: *mut c_void) {
+    unsafe {
+        core::arch::asm!(
+            "lock btsq {nr}, ({addr})",
+            addr = in(reg) addr,
+            nr = in(reg) nr,
+            options(att_syntax)
+        );
+    }
+}
+
+/// upstream large_bitmap exact.
+unsafe fn large_bitmap_body(failures: *mut u32) {
+    unsafe {
+        let nbits: c_int = 1 << 16;
+        let bits = bitmap_zalloc(nbits, GFP_KERNEL_VAL);
+        if bits.is_null() {
+            return;
+        }
+        __bitmap_set(bits, 1, 20);
+        __bitmap_set(bits, 60000, 15);
+        *failures += test!(c"1-20,60000-60014", "%*pbl", nbits, bits as *const c_void);
+        bitmap_free(bits);
+    }
+}
+
+/// upstream bitmap exact — DECLARE_BITMAP(bits, 20) is one u64 word.
+unsafe fn bitmap_body(failures: *mut u32) {
+    unsafe {
+        let mut bits: [u64; 1] = [0];
+        let primes: [c_int; 8] = [2, 3, 5, 7, 11, 13, 17, 19];
+        let bp = bits.as_mut_ptr();
+        bitmap_zero_20(bp);
+        *failures += test!(c"00000|00000", "%20pb|%*pb", bp as *const c_void, 20 as c_int, bp as *const c_void);
+        *failures += test!(c"|", "%20pbl|%*pbl", bp as *const c_void, 20 as c_int, bp as *const c_void);
+        for i in 0..8 {
+            arch_set_bit(primes[i] as i64, bp as *mut c_void);
+        }
+        *failures += test!(c"a28ac|a28ac", "%20pb|%*pb", bp as *const c_void, 20 as c_int, bp as *const c_void);
+        *failures += test!(c"2-3,5,7,11,13,17,19|2-3,5,7,11,13,17,19", "%20pbl|%*pbl", bp as *const c_void, 20 as c_int, bp as *const c_void);
+        bitmap_fill_20(bp);
+        *failures += test!(c"fffff|fffff", "%20pb|%*pb", bp as *const c_void, 20 as c_int, bp as *const c_void);
+        *failures += test!(c"0-19|0-19", "%20pbl|%*pbl", bp as *const c_void, 20 as c_int, bp as *const c_void);
+        large_bitmap_body(failures);
+    }
+}
