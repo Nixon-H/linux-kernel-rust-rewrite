@@ -1048,6 +1048,15 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
 - Boot validation: pass:4 fail:0 — zero failures.
 - Inventory: 202 artifacts, 199 deleted C sources, 148 series patches.
 
+## Kakuji evaluation completed (user-requested)
+- Full evaluation of nwtgck/kakuji at evidence/kakuji-evaluation.md.
+  Verdict: NOT ADOPTED — it is a machine-code-level static binary
+  translator (ARM64 vmlinux -> Rust CPU-semantics emulation) with a
+  permanent C-build dependency, single-core interpreter concurrency
+  model, and no C-source correspondence in its output. None of the
+  program requirements (1:1 source traceability, zero C dependency,
+  x86-64 SMP bare-metal) are served by its approach or artifacts.
+
 ## Batch 0180: test_rhashtable — full concurrent hash-table validation
 - lib/test_rhashtable.c (890 lines) -> lib/test_rhashtable_rust.rs (2201
   lines): validates the migrated lib/rhashtable.c end-to-end — the deepest
