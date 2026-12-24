@@ -1537,3 +1537,13 @@ bodies). Macro dead-argument exactness pinned (textually-discarded macro
 arguments are never evaluated upstream). WRITE_ONCE volatility recurrence
 handled correctly in list_del. Boot 1231/0. Audit: 235/235 artifacts,
 84/84 controls, 233/233 deletions, zero errors.
+
+## Batch 0204 — mm/msync.c — CLOSED audit-clean
+
+Second syscall migration, first mm syscall. Thin-but-deep solo batch per
+the anti-shallow mandate (vma_init deferred with resolution state
+captured). 7.3.7's modern compositions cracked: file_ref_t reference
+counting, the nested anonymous-union vma/mm layout access patterns,
+DECLARE_VMA_BIT flag positions. goto-cascade lock-state restructure exact.
+Boot 1231/0. Audit: 236/236 artifacts, 84/84 controls, 234/234 deletions,
+zero errors.
