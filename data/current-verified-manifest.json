@@ -1672,6 +1672,13 @@
    "kind": "c_source",
    "sha256": "46d8f17ce9e527aa43eab1aa7b79181a7720b52cfc25513dc14d66e2572435bc",
    "source_path": "mm/page_frag_cache.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/interval_tree.c.rs",
+   "integrated_path": "mm/interval_tree_rust.rs",
+   "kind": "c_source",
+   "sha256": "4fe9227e7bbb9e52c70429f4003e81052d15b2c29581ffef770e47084044ceba",
+   "source_path": "mm/interval_tree.c"
   }
  ],
  "control_files": {
@@ -1796,8 +1803,8 @@
    "sha256": "2414933569da90f6911c3b262d856e248c51ba51a791bfe2b1183d0ead905209"
   },
   "mm/Makefile": {
-   "bytes": 5523,
-   "sha256": "51f7c9374f5031073408e76e8dcf524a18d9f2c2e1757787e5712c9c733c53f3"
+   "bytes": 5528,
+   "sha256": "dd477eb1971320d24bc803a33c980d587e716a3a06e93927a24355e262715e87"
   },
   "rust/bindings/bindings_helper.h": {
    "bytes": 9364,
@@ -2249,7 +2256,8 @@
   "mm/msync.c",
   "mm/vma_init.c",
   "mm/init-mm.c",
-  "mm/page_frag_cache.c"
+  "mm/page_frag_cache.c",
+  "mm/interval_tree.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2457,7 +2465,8 @@
   "0204-mm-msync-rust.patch",
   "0205-mm-vmainit-rust.patch",
   "0206-mm-initmm-rust.patch",
-  "0207-mm-pagefrag-rust.patch"
+  "0207-mm-pagefrag-rust.patch",
+  "0208-mm-intervaltree-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
