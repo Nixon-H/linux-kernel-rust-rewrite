@@ -1094,6 +1094,20 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
   reconstruction-verbatim. Python Makefile edits must not introduce
   trailing blank lines — closure diffs are byte-sensitive.
 
+## Batch 0184 closure addendum — working-tree hygiene correction
+- Discovered 24 C sources recorded as deleted in the manifest were physically
+  present in the working build tree (inert dead text — zero Makefile wiring,
+  verified per-file before removal). All 24 removed; tree now matches the
+  canonical deletion state. No build impact: the objects were never compiled.
+  Root cause class: tree-state divergence accumulates when closure deletions
+  are validated through reconstruction but not enforced in the working tree;
+  the divergence is cosmetic for builds but violates byte-discipline. Banked
+  as a closure-checklist item: verify manifest-deleted files are physically
+  absent from the working tree at each batch boundary.
+- Disk-pressure incident during closure: /tmp is a 3.8G tmpfs — kernel-tree
+  scratch copies must go to root-backed paths; recon-0179..0182 scratch trees
+  (regenerable) reclaimed, restoring 11G root headroom.
+
 ## Batch 0183: test_objpool — first loadable-module migration, concurrent objpool stress validation
 - lib/test_objpool.c (681 lines) -> lib/test_objpool_rust.rs (~1030 lines):
   the first LOADABLE-MODULE migration in the program. Required and delivered
