@@ -1644,6 +1644,13 @@
    "kind": "c_source",
    "sha256": "2c50d81067de482274b587576fba4741b352c03a7199923389c4c2086b872d8b",
    "source_path": "mm/mmzone.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/msync.c.rs",
+   "integrated_path": "mm/msync_rust.rs",
+   "kind": "c_source",
+   "sha256": "24f33795b6b8b99664313cb362d5d5d73febf58e74465f54d4d904a0dea86ec1",
+   "source_path": "mm/msync.c"
   }
  ],
  "control_files": {
@@ -1768,8 +1775,8 @@
    "sha256": "2414933569da90f6911c3b262d856e248c51ba51a791bfe2b1183d0ead905209"
   },
   "mm/Makefile": {
-   "bytes": 5498,
-   "sha256": "ef03a80d2f44619d724fa2902a3d21621ce6f4b829a77af1714b126ecb713461"
+   "bytes": 5503,
+   "sha256": "203f91e4ebcf2bda75b2e908c19b932682afd1433b2758599bb35a6db3d72452"
   },
   "rust/bindings/bindings_helper.h": {
    "bytes": 9364,
@@ -2217,7 +2224,8 @@
   "kernel/locking/qrwlock.c",
   "kernel/printk/printk_safe.c",
   "kernel/entry/syscall-common.c",
-  "mm/mmzone.c"
+  "mm/mmzone.c",
+  "mm/msync.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2421,7 +2429,8 @@
   "0200-kernel-rcu-sync-rust.patch",
   "0201-kernel-staticcall-dma-remap-rust.patch",
   "0202-kernel-qrwlock-printksafe-rust.patch",
-  "0203-mm-mmzone-syscallcommon-rust.patch"
+  "0203-mm-mmzone-syscallcommon-rust.patch",
+  "0204-mm-msync-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
