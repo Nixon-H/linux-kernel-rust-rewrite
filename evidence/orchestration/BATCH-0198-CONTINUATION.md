@@ -1,6 +1,6 @@
 # Batch 0198 continuation — exec_state.c: the first RCU-class migration
 
-Status: RESOLUTION ~70% COMPLETE, transcription not started. kernel/exec_state.c (119 lines)
+Status: TRANSCRIBED — in validation/closure (this document now historical; see evidence/kernel-exec-state/EVIDENCE.md) kernel/exec_state.c (119 lines)
 is the gateway to the RCU composition class — the highest memory-ordering
 risk in the kernel. Hundreds of files use RCU; this infrastructure is
 kernel-wide reusable.

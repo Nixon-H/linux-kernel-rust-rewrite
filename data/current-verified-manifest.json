@@ -1567,6 +1567,13 @@
    "kind": "c_source",
    "sha256": "871250aaa3483433c0ea2c487aca0bc7d44e7cf3b9c43745762d694477c86b16",
    "source_path": "kernel/ksyms_common.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/exec_state.c.rs",
+   "integrated_path": "kernel/exec_state_rust.rs",
+   "kind": "c_source",
+   "sha256": "692d14bfb45ac136e2fa4d8dcb91cd326c2e7d971371128bf8f30b5b08aee0f9",
+   "source_path": "kernel/exec_state.c"
   }
  ],
  "control_files": {
@@ -1583,8 +1590,8 @@
    "sha256": "65895fc1e273f3dfd92717f01c4a2b54414e0e94ccbdcd2d87fc6c3cf714ffd1"
   },
   "kernel/Makefile": {
-   "bytes": 7105,
-   "sha256": "d83445e81f34c6065adcc05cd1a8cbf421260f62de8f86630a7a37f1646b08f7"
+   "bytes": 7110,
+   "sha256": "50fedd4884e8e06d80644d4adaa6231b728604ab25fd59a69baf13a2da85afc9"
   },
   "kernel/irq/Makefile": {
    "bytes": 874,
@@ -1727,8 +1734,8 @@
    "sha256": "6106b264cf30fec4c4078b0af2b60bbd7777d874ed53f225812ebee480feb8fa"
   },
   "rust/helpers/helpers.c": {
-   "bytes": 3877,
-   "sha256": "6f4d5a0aea30a01c9950839c58ce173c91551b9541a62ec0892250659ba314a9"
+   "bytes": 3897,
+   "sha256": "3ce8cdfca8150fbf7ae34f1fc1f203186963f861d190915e361df8a5c9c84c08"
   },
   "rust/helpers/io.c": {
    "bytes": 3838,
@@ -1857,6 +1864,10 @@
   "rust/helpers/uaccess.c": {
    "bytes": 2796,
    "sha256": "963fca98cd817c414d6a5fe2ba052458c9bd63c50ccd649f7a020f9b2d6107d2"
+  },
+  "rust/helpers/userns.c": {
+   "bytes": 311,
+   "sha256": "ede8acd6e84bebde2270566e127f3a653fd88dc37eed4c4d55af169bd6ba7d76"
   },
   "rust/helpers/vmalloc.c": {
    "bytes": 537,
@@ -2101,7 +2112,8 @@
   "kernel/irq/spurious.c",
   "kernel/exec_domain.c",
   "kernel/regset.c",
-  "kernel/ksyms_common.c"
+  "kernel/ksyms_common.c",
+  "kernel/exec_state.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2299,7 +2311,8 @@
   "0194-irq-cpuhotplug-resend-rust.patch",
   "0195-irq-handle-rust.patch",
   "0196-irq-spurious-rust.patch",
-  "0197-kernel-small-cluster-rust.patch"
+  "0197-kernel-small-cluster-rust.patch",
+  "0198-kernel-exec-state-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
