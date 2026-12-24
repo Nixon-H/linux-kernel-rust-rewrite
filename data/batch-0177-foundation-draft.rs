@@ -1129,3 +1129,157 @@ unsafe fn check_xas_erase(xa: *mut bindings::xarray) {
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// Multi-order store sections — CONFIG_XARRAY_MULTI compiled in.
+// ---------------------------------------------------------------------------
+
+unsafe fn check_multi_store_1(xa: *mut bindings::xarray, index: usize, order: u32) {
+    unsafe {
+        let mut xas: bindings::xa_state = core::mem::zeroed();
+        xa_state_init(&mut xas, xa, index);
+        let min = index & !((1usize << order) - 1);
+        let max = min + (1usize << order);
+
+        xa_store_order(xa, index, order as usize, xa_mk_index(index), bindings::GFP_KERNEL);
+        xa_bug_on(bindings::xa_load(xa, min as c_ulong) as usize != xa_mk_index(index));
+        xa_bug_on(bindings::xa_load(xa, (max - 1) as c_ulong) as usize != xa_mk_index(index));
+        xa_bug_on(bindings::xa_load(xa, max as c_ulong) as usize != 0);
+        xa_bug_on(bindings::xa_load(xa, (min.wrapping_sub(1)) as c_ulong) as usize != 0);
+
+        xas_lock(&mut xas);
+        xa_bug_on(bindings::xas_store(&mut xas, xa_mk_index(min) as *mut c_void) as usize != xa_mk_index(index));
+        xas_unlock(&mut xas);
+        xa_bug_on(bindings::xa_load(xa, min as c_ulong) as usize != xa_mk_index(min));
+        xa_bug_on(bindings::xa_load(xa, (max - 1) as c_ulong) as usize != xa_mk_index(min));
+        xa_bug_on(bindings::xa_load(xa, max as c_ulong) as usize != 0);
+        xa_bug_on(bindings::xa_load(xa, (min.wrapping_sub(1)) as c_ulong) as usize != 0);
+
+        xa_erase_index(xa, min);
+        xa_bug_on(!xa_empty(xa));
+    }
+}
+
+unsafe fn check_multi_store_2(xa: *mut bindings::xarray, index: usize, order: u32) {
+    unsafe {
+        let mut xas: bindings::xa_state = core::mem::zeroed();
+        xa_state_init(&mut xas, xa, index);
+        xa_store_order(xa, index, order as usize, xa_mk_value(0), bindings::GFP_KERNEL);
+
+        xas_lock(&mut xas);
+        xa_bug_on(bindings::xas_store(&mut xas, xa_mk_value(1) as *mut c_void) as usize != xa_mk_value(0));
+        xa_bug_on(xas.xa_index as usize != index);
+        xa_bug_on(bindings::xas_store(&mut xas, core::ptr::null_mut()) as usize != xa_mk_value(1));
+        xas_unlock(&mut xas);
+        xa_bug_on(!xa_empty(xa));
+    }
+}
+
+unsafe fn check_multi_store_3(xa: *mut bindings::xarray, index: usize, order: u32) {
+    unsafe {
+        let mut xas: bindings::xa_state = core::mem::zeroed();
+        xa_state_init(&mut xas, xa, 0);
+        let mut n = 0i32;
+
+        xa_store_order(xa, index, order as usize, xa_mk_index(index), bindings::GFP_KERNEL);
+
+        xas_lock(&mut xas);
+        let mut entry = bindings::xas_find(&mut xas, c_ulong::MAX) as usize;
+        while entry != 0 {
+            xa_bug_on(entry != xa_mk_index(index));
+            n += 1;
+            entry = xas_next1(&mut xas);
+        }
+        xa_bug_on(n != 1);
+        xas_set(&mut xas, index + 1);
+        let mut entry = bindings::xas_find(&mut xas, c_ulong::MAX) as usize;
+        while entry != 0 {
+            xa_bug_on(entry != xa_mk_index(index));
+            n += 1;
+            entry = xas_next1(&mut xas);
+        }
+        xa_bug_on(n != 2);
+        xas_unlock(&mut xas);
+
+        bindings::xa_destroy(xa);
+    }
+}
+
+unsafe fn check_multi_store(xa: *mut bindings::xarray) {
+    unsafe {
+        let max_order = 60usize; // sizeof(long) == 8
+
+        // loading from any position returns the same value
+        xa_store_order(xa, 0, 1, xa_mk_value(0), bindings::GFP_KERNEL);
+        xa_bug_on(bindings::xa_load(xa, 0) as usize != xa_mk_value(0));
+        xa_bug_on(bindings::xa_load(xa, 1) as usize != xa_mk_value(0));
+        xa_bug_on(bindings::xa_load(xa, 2) as usize != 0);
+        rcu_lock();
+        xa_bug_on((*(xa_to_node(xa_head(xa)) as *const bindings::xa_node)).count != 2);
+        xa_bug_on((*(xa_to_node(xa_head(xa)) as *const bindings::xa_node)).nr_values != 2);
+        rcu_unlock();
+
+        // storing adjacent does not alter the value
+        bindings::xa_store(xa, 3, xa as *mut c_void, bindings::GFP_KERNEL);
+        xa_bug_on(bindings::xa_load(xa, 0) as usize != xa_mk_value(0));
+        xa_bug_on(bindings::xa_load(xa, 1) as usize != xa_mk_value(0));
+        xa_bug_on(bindings::xa_load(xa, 2) as usize != 0);
+        rcu_lock();
+        xa_bug_on((*(xa_to_node(xa_head(xa)) as *const bindings::xa_node)).count != 3);
+        xa_bug_on((*(xa_to_node(xa_head(xa)) as *const bindings::xa_node)).nr_values != 2);
+        rcu_unlock();
+
+        // overwriting multiple indexes works
+        xa_store_order(xa, 0, 2, xa_mk_value(1), bindings::GFP_KERNEL);
+        xa_bug_on(bindings::xa_load(xa, 0) as usize != xa_mk_value(1));
+        xa_bug_on(bindings::xa_load(xa, 1) as usize != xa_mk_value(1));
+        xa_bug_on(bindings::xa_load(xa, 2) as usize != xa_mk_value(1));
+        xa_bug_on(bindings::xa_load(xa, 3) as usize != xa_mk_value(1));
+        xa_bug_on(bindings::xa_load(xa, 4) as usize != 0);
+        rcu_lock();
+        xa_bug_on((*(xa_to_node(xa_head(xa)) as *const bindings::xa_node)).count != 4);
+        xa_bug_on((*(xa_to_node(xa_head(xa)) as *const bindings::xa_node)).nr_values != 4);
+        rcu_unlock();
+
+        // erase multiple values with a single store
+        xa_store_order(xa, 0, 63, 0, bindings::GFP_KERNEL); // BITS_PER_LONG - 1
+        xa_bug_on(!xa_empty(xa));
+
+        // even when first slot empty but others not
+        xa_store_index(xa, 1, bindings::GFP_KERNEL);
+        xa_store_index(xa, 2, bindings::GFP_KERNEL);
+        xa_store_order(xa, 0, 2, 0, bindings::GFP_KERNEL);
+        xa_bug_on(!xa_empty(xa));
+
+        for i in 0..max_order {
+            for j in 0..max_order {
+                xa_store_order(xa, 0, i, xa_mk_index(i), bindings::GFP_KERNEL);
+                xa_store_order(xa, 0, j, xa_mk_index(j), bindings::GFP_KERNEL);
+
+                for k in 0..max_order {
+                    let entry = bindings::xa_load(xa, ((1usize << k) - 1) as c_ulong) as usize;
+                    if i < k && j < k {
+                        xa_bug_on(entry != 0);
+                    } else {
+                        xa_bug_on(entry != xa_mk_index(j));
+                    }
+                }
+
+                bindings::xa_erase(xa, 0);
+                xa_bug_on(!xa_empty(xa));
+            }
+        }
+
+        for i in 0..20u32 {
+            check_multi_store_1(xa, 200, i);
+            check_multi_store_1(xa, 0, i);
+            check_multi_store_1(xa, (1usize << i) + 1, i);
+        }
+        check_multi_store_2(xa, 4095, 9);
+
+        for i in 1..20u32 {
+            check_multi_store_3(xa, 0, i);
+            check_multi_store_3(xa, 1usize << i, i);
+        }
+    }
+}
