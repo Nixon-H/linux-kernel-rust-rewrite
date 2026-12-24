@@ -1283,3 +1283,447 @@ unsafe fn check_multi_store(xa: *mut bindings::xarray) {
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// IRQ locking + order-set machinery.
+// ---------------------------------------------------------------------------
+
+#[inline]
+unsafe fn xas_lock_irq(xas: *mut bindings::xa_state) {
+    unsafe { bindings::xa_lock_irq(core::ptr::addr_of_mut!((*(*xas).xa).xa_lock)) }
+}
+
+#[inline]
+unsafe fn xas_unlock_irq(xas: *mut bindings::xa_state) {
+    unsafe { bindings::xa_unlock_irq(core::ptr::addr_of_mut!((*(*xas).xa).xa_lock)) }
+}
+
+#[inline]
+unsafe fn xa_lock_irq_xa(xa: *mut bindings::xarray) {
+    unsafe { bindings::xa_lock_irq(core::ptr::addr_of_mut!((*xa).xa_lock)) }
+}
+
+#[inline]
+unsafe fn xa_unlock_irq_xa(xa: *mut bindings::xarray) {
+    unsafe { bindings::xa_unlock_irq(core::ptr::addr_of_mut!((*xa).xa_lock)) }
+}
+
+// xas_set_order: exact upstream inline (CONFIG_XARRAY_MULTI compiled in).
+#[inline]
+unsafe fn xas_set_order(xas: *mut bindings::xa_state, index: usize, order: u32) {
+    unsafe {
+        (*xas).xa_index = (if order < 64 { (index >> order) << order } else { 0 }) as c_ulong;
+        (*xas).xa_shift = (order - order % XA_CHUNK_SHIFT as u32) as u8;
+        (*xas).xa_sibs = ((1u32 << (order % XA_CHUNK_SHIFT as u32)) - 1) as u8;
+        (*xas).xa_node = XAS_RESTART as *mut bindings::xa_node;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Advanced multi-store sections — page-cache usage mimics.
+// ---------------------------------------------------------------------------
+
+unsafe fn check_xa_multi_store_adv_add(
+    xa: *mut bindings::xarray,
+    index: usize,
+    order: u32,
+    p: usize,
+) {
+    unsafe {
+        let mut xas: bindings::xa_state = core::mem::zeroed();
+        xa_state_init(&mut xas, xa, index);
+        let nrpages = 1usize << order;
+
+        // users are responsible for index alignment when adding
+        xa_bug_on(index & (nrpages - 1) != 0);
+
+        xas_set_order(&mut xas, index, order);
+
+        loop {
+            xas_lock_irq(&mut xas);
+            bindings::xas_store(&mut xas, p as *mut c_void);
+            xas_unlock_irq(&mut xas);
+            // only ENOMEM is acceptable mid-loop
+            let enomem = bindings::ENOMEM as c_int;
+            xa_bug_on(xas_error(&mut xas) != 0 && xas_error(&mut xas) != -enomem as i64);
+            if !bindings::xas_nomem(&mut xas, bindings::GFP_KERNEL) {
+                break;
+            }
+        }
+
+        xa_bug_on(xas_error(&mut xas) != 0);
+        xa_bug_on(bindings::xa_load(xa, index as c_ulong) as usize != p);
+    }
+}
+
+unsafe fn check_xa_multi_store_adv_del_entry(
+    xa: *mut bindings::xarray,
+    index: usize,
+    order: u32,
+) {
+    unsafe {
+        let mut xas: bindings::xa_state = core::mem::zeroed();
+        xa_state_init(&mut xas, xa, index);
+
+        xas_set_order(&mut xas, index, order);
+        bindings::xas_store(&mut xas, core::ptr::null_mut());
+        bindings::xas_init_marks(&mut xas);
+    }
+}
+
+unsafe fn check_xa_multi_store_adv_delete(
+    xa: *mut bindings::xarray,
+    index: usize,
+    order: u32,
+) {
+    unsafe {
+        xa_lock_irq_xa(xa);
+        check_xa_multi_store_adv_del_entry(xa, index, order);
+        xa_unlock_irq_xa(xa);
+    }
+}
+
+// mimics page cache filemap_get_entry()
+static mut LOOPS: u32 = 0;
+
+unsafe fn test_get_entry(xa: *mut bindings::xarray, index: usize) -> usize {
+    unsafe {
+        let mut xas: bindings::xa_state = core::mem::zeroed();
+        xa_state_init(&mut xas, xa, index);
+
+        rcu_lock();
+        let mut p;
+        loop {
+            xas_reset(&mut xas);
+            p = bindings::xas_load(&mut xas) as usize;
+            if !xas_retry(&mut xas, p) {
+                break;
+            }
+        }
+        rcu_unlock();
+
+        // soft-lockup avoidance: schedule every XA_CHECK_SCHED loops
+        LOOPS += 1;
+        if LOOPS % 4096 == 0 {
+            bindings::schedule();
+        }
+
+        p
+    }
+}
+
+static mut SOME_VAL: usize = 0xdeadbeef;
+static mut SOME_VAL_2: usize = 0xdeaddead;
+
+const PAGE_SHIFT: usize = 12;
+
+// mimics the page cache usage
+unsafe fn check_xa_multi_store_adv(xa: *mut bindings::xarray, pos: usize, order: u32) {
+    unsafe {
+        let nrpages = 1usize << order;
+        let index = pos >> PAGE_SHIFT;
+        let base = index & !(nrpages - 1);
+        let next_index = (base + nrpages) & !(nrpages - 1);
+        let next_next_index = (next_index + nrpages) & !(nrpages - 1);
+
+        let some_val = core::ptr::addr_of_mut!(SOME_VAL) as usize;
+        let some_val_2 = core::ptr::addr_of_mut!(SOME_VAL_2) as usize;
+
+        check_xa_multi_store_adv_add(xa, base, order, some_val);
+
+        for i in 0..nrpages {
+            xa_bug_on(test_get_entry(xa, base + i) != some_val);
+        }
+
+        xa_bug_on(test_get_entry(xa, next_index) != 0);
+
+        // order 0 for the next item
+        check_xa_multi_store_adv_add(xa, next_index, 0, some_val_2);
+        xa_bug_on(test_get_entry(xa, next_index) != some_val_2);
+
+        // remove the next item
+        check_xa_multi_store_adv_delete(xa, next_index, 0);
+
+        // now use order for a new pointer
+        check_xa_multi_store_adv_add(xa, next_index, order, some_val_2);
+
+        for i in 0..nrpages {
+            xa_bug_on(test_get_entry(xa, next_index + i) != some_val_2);
+        }
+
+        check_xa_multi_store_adv_delete(xa, next_index, order);
+        check_xa_multi_store_adv_delete(xa, base, order);
+        xa_bug_on(!xa_empty(xa));
+
+        // holes: base and next_next empty
+        check_xa_multi_store_adv_add(xa, next_index, order, some_val_2);
+
+        for i in 0..nrpages {
+            xa_bug_on(test_get_entry(xa, base + i) != 0);
+        }
+        for i in 0..nrpages {
+            xa_bug_on(test_get_entry(xa, next_index + i) != some_val_2);
+        }
+        for i in 0..nrpages {
+            xa_bug_on(test_get_entry(xa, next_next_index + i) != 0);
+        }
+
+        check_xa_multi_store_adv_delete(xa, next_index, order);
+        xa_bug_on(!xa_empty(xa));
+
+        // holes: base and next empty
+        check_xa_multi_store_adv_add(xa, next_next_index, order, some_val_2);
+
+        for i in 0..nrpages {
+            xa_bug_on(test_get_entry(xa, base + i) != 0);
+        }
+        for i in 0..nrpages {
+            xa_bug_on(test_get_entry(xa, next_index + i) != 0);
+        }
+        for i in 0..nrpages {
+            xa_bug_on(test_get_entry(xa, next_next_index + i) != some_val_2);
+        }
+
+        check_xa_multi_store_adv_delete(xa, next_next_index, order);
+        xa_bug_on(!xa_empty(xa));
+    }
+}
+
+unsafe fn check_multi_store_advanced(xa: *mut bindings::xarray) {
+    unsafe {
+        let max_order = 20u32; // CONFIG_XARRAY_MULTI enabled
+        let end = usize::MAX / 2;
+
+        // upstream note: about 117 million tests below — pos grows
+        // quadratically, so few outer iterations each spanning orders 0..20.
+        let mut pos = 7usize;
+        while pos < end {
+            for i in 0..max_order {
+                check_xa_multi_store_adv(xa, pos, i);
+                check_xa_multi_store_adv(xa, pos + 157, i);
+            }
+            let next = pos.wrapping_mul(pos).wrapping_add(564);
+            if next <= pos {
+                break; // overflow guard — upstream relies on unsigned wrap
+            }
+            pos = next;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// xa_alloc validation sections.
+// ---------------------------------------------------------------------------
+
+unsafe fn check_xa_alloc_1(xa: *mut bindings::xarray, base: u32) {
+    unsafe {
+        let ebusy = bindings::EBUSY as c_int;
+        xa_bug_on(!xa_empty(xa));
+        // empty array assigns base to first alloc
+        xa_alloc_index(xa, base as usize, bindings::GFP_KERNEL);
+
+        xa_erase_index(xa, base as usize);
+        xa_bug_on(!xa_empty(xa));
+
+        xa_alloc_index(xa, base as usize, bindings::GFP_KERNEL);
+
+        // alloc/erase a lot should not lose base
+        for i in (base + 1)..(2 * 64) {
+            xa_alloc_index(xa, i as usize, bindings::GFP_KERNEL);
+        }
+        for i in base..(2 * 64) {
+            xa_erase_index(xa, i as usize);
+        }
+        xa_alloc_index(xa, base as usize, bindings::GFP_KERNEL);
+
+        bindings::xa_destroy(xa);
+
+        xa_alloc_index(xa, base as usize, bindings::GFP_KERNEL);
+
+        xa_alloc_index(xa, base as usize + 1, bindings::GFP_KERNEL);
+        xa_erase_index(xa, base as usize + 1);
+
+        xa_store_index(xa, base as usize + 1, bindings::GFP_KERNEL);
+        xa_alloc_index(xa, base as usize + 2, bindings::GFP_KERNEL);
+
+        xa_erase_index(xa, base as usize);
+        xa_alloc_index(xa, base as usize, bindings::GFP_KERNEL);
+
+        xa_erase_index(xa, base as usize + 1);
+        xa_erase_index(xa, base as usize + 2);
+
+        for i in 1..5000usize {
+            xa_alloc_index(xa, base as usize + i, bindings::GFP_KERNEL);
+        }
+
+        bindings::xa_destroy(xa);
+
+        // limit-of-allocation behavior
+        let mut id: u32 = 0;
+        xa_bug_on(xa_alloc(xa, &mut id, xa_mk_index(u32::MAX as usize - 1),
+            xa_limit(u32::MAX - 1, u32::MAX), bindings::GFP_KERNEL) != 0);
+        xa_bug_on(id != 0xfffffffe);
+        xa_bug_on(xa_alloc(xa, &mut id, xa_mk_index(u32::MAX as usize),
+            xa_limit(u32::MAX - 1, u32::MAX), bindings::GFP_KERNEL) != 0);
+        xa_bug_on(id != 0xffffffff);
+        id = 3;
+        xa_bug_on(xa_alloc(xa, &mut id, xa_mk_index(0),
+            xa_limit(u32::MAX - 1, u32::MAX), bindings::GFP_KERNEL) != -ebusy);
+        xa_bug_on(id != 3);
+        bindings::xa_destroy(xa);
+
+        xa_bug_on(xa_alloc(xa, &mut id, xa_mk_index(10), xa_limit(10, 5),
+            bindings::GFP_KERNEL) != -ebusy);
+        xa_bug_on(xa_store_index(xa, 3, bindings::GFP_KERNEL) != 0);
+        xa_bug_on(xa_alloc(xa, &mut id, xa_mk_index(10), xa_limit(10, 5),
+            bindings::GFP_KERNEL) != -ebusy);
+        xa_erase_index(xa, 3);
+        xa_bug_on(!xa_empty(xa));
+    }
+}
+
+unsafe fn check_xa_alloc_2(xa: *mut bindings::xarray, base: u32) {
+    unsafe {
+        xa_bug_on(!xa_empty(xa));
+        let mut id: u32 = 0;
+        xa_bug_on(xa_alloc(xa, &mut id, 0, xa_limit_32b(), bindings::GFP_KERNEL) != 0);
+        xa_bug_on(id != base);
+        xa_bug_on(xa_empty(xa));
+        xa_bug_on(bindings::xa_erase(xa, id as c_ulong) as usize != 0);
+        xa_bug_on(!xa_empty(xa));
+
+        xa_bug_on(!xa_empty(xa));
+        xa_bug_on(xa_alloc(xa, &mut id, 0, xa_limit_32b(), bindings::GFP_KERNEL) != 0);
+        xa_bug_on(id != base);
+        xa_bug_on(xa_empty(xa));
+        bindings::xa_destroy(xa);
+        xa_bug_on(!xa_empty(xa));
+
+        for i in base..(base + 10) {
+            xa_bug_on(xa_alloc(xa, &mut id, 0, xa_limit_32b(), bindings::GFP_KERNEL) != 0);
+            xa_bug_on(id != i);
+        }
+
+        xa_bug_on(bindings::xa_store(xa, 3, xa_mk_index(3) as *mut c_void, bindings::GFP_KERNEL) as usize != 0);
+        xa_bug_on(bindings::xa_store(xa, 4, xa_mk_index(4) as *mut c_void, bindings::GFP_KERNEL) as usize != 0);
+        xa_bug_on(bindings::xa_store(xa, 4, core::ptr::null_mut(), bindings::GFP_KERNEL) as usize != xa_mk_index(4));
+        xa_bug_on(bindings::xa_erase(xa, 5) as usize != 0);
+        xa_bug_on(xa_alloc(xa, &mut id, 0, xa_limit_32b(), bindings::GFP_KERNEL) != 0);
+        xa_bug_on(id != 5);
+
+        // xa_for_each erase-all expansion
+        let mut index: c_ulong = 0;
+        let mut entry = bindings::xa_find(xa, &mut index, c_ulong::MAX, XA_PRESENT) as usize;
+        while entry != 0 {
+            xa_erase_index(xa, index as usize);
+            entry = bindings::xa_find_after(xa, &mut index, c_ulong::MAX, XA_PRESENT) as usize;
+        }
+
+        for i in base..(base + 9) {
+            xa_bug_on(bindings::xa_erase(xa, i as c_ulong) as usize != 0);
+            xa_bug_on(xa_empty(xa));
+        }
+        xa_bug_on(bindings::xa_erase(xa, 8) as usize != 0);
+        xa_bug_on(xa_empty(xa));
+        xa_bug_on(bindings::xa_erase(xa, (base + 9) as c_ulong) as usize != 0);
+        xa_bug_on(!xa_empty(xa));
+
+        bindings::xa_destroy(xa);
+    }
+}
+
+// xa_alloc_cyclic: exact upstream lock-wrapped composition.
+#[inline]
+unsafe fn xa_alloc_cyclic(
+    xa: *mut bindings::xarray,
+    id: *mut u32,
+    entry: usize,
+    limit: bindings::xa_limit,
+    next: *mut u32,
+    gfp: bindings::gfp_t,
+) -> c_int {
+    unsafe {
+        xa_lock(xa);
+        let err = bindings::__xa_alloc_cyclic(xa, id, entry as *mut c_void, limit, next, gfp);
+        xa_unlock(xa);
+        // upstream clamps positive wrap-around returns to 0
+        if err < 0 { err } else { 0 }
+    }
+}
+
+unsafe fn check_xa_alloc_3(xa: *mut bindings::xarray, base: u32) {
+    unsafe {
+        let limit = xa_limit(1, 0x3fff);
+        let mut next: u32 = 0;
+        let mut id: u32 = 0;
+
+        xa_bug_on(xa_alloc_cyclic(xa, &mut id, xa_mk_index(1), limit, &mut next, bindings::GFP_KERNEL) != 0);
+        xa_bug_on(id != 1);
+
+        next = 0x3ffd;
+        xa_bug_on(xa_alloc_cyclic(xa, &mut id, xa_mk_index(0x3ffd), limit, &mut next, bindings::GFP_KERNEL) != 0);
+        xa_bug_on(id != 0x3ffd);
+        xa_erase_index(xa, 0x3ffd);
+        xa_erase_index(xa, 1);
+        xa_bug_on(!xa_empty(xa));
+
+        for i in 0x3ffe..0x4003u32 {
+            let entry = if i < 0x4000 { xa_mk_index(i as usize) } else { xa_mk_index((i - 0x3fff) as usize) };
+            xa_bug_on(xa_alloc_cyclic(xa, &mut id, entry, limit, &mut next, bindings::GFP_KERNEL) != 0);
+            xa_bug_on(xa_mk_index(id as usize) != entry);
+        }
+
+        // wrap-around handling
+        if base != 0 {
+            xa_erase_index(xa, base as usize);
+        }
+        xa_erase_index(xa, base as usize + 1);
+        next = u32::MAX;
+        xa_bug_on(xa_alloc_cyclic(xa, &mut id, xa_mk_index(u32::MAX as usize),
+            xa_limit_32b(), &mut next, bindings::GFP_KERNEL) != 0);
+        xa_bug_on(id != u32::MAX);
+        xa_bug_on(xa_alloc_cyclic(xa, &mut id, xa_mk_index(base as usize),
+            xa_limit_32b(), &mut next, bindings::GFP_KERNEL) != 0);
+        xa_bug_on(id != base);
+        xa_bug_on(xa_alloc_cyclic(xa, &mut id, xa_mk_index(base as usize + 1),
+            xa_limit_32b(), &mut next, bindings::GFP_KERNEL) != 0);
+        xa_bug_on(id != base + 1);
+
+        // xa_for_each erase-all
+        let mut index: c_ulong = 0;
+        let mut entry = bindings::xa_find(xa, &mut index, c_ulong::MAX, XA_PRESENT) as usize;
+        while entry != 0 {
+            xa_erase_index(xa, index as usize);
+            entry = bindings::xa_find_after(xa, &mut index, c_ulong::MAX, XA_PRESENT) as usize;
+        }
+        xa_bug_on(!xa_empty(xa));
+
+        // wrap-around return of __xa_alloc_cyclic()
+        next = u32::MAX;
+        xa_bug_on(xa_alloc_cyclic(xa, &mut id, xa_mk_index(u32::MAX as usize),
+            xa_limit_32b(), &mut next, bindings::GFP_KERNEL) != 0);
+        xa_lock(xa);
+        let ret = bindings::__xa_alloc_cyclic(xa, &mut id, xa_mk_index(base as usize) as *mut c_void,
+            xa_limit_32b(), &mut next, bindings::GFP_KERNEL);
+        xa_unlock(xa);
+        xa_bug_on(ret != 1);
+        let mut index: c_ulong = 0;
+        let mut entry = bindings::xa_find(xa, &mut index, c_ulong::MAX, XA_PRESENT) as usize;
+        while entry != 0 {
+            xa_erase_index(xa, index as usize);
+            entry = bindings::xa_find_after(xa, &mut index, c_ulong::MAX, XA_PRESENT) as usize;
+        }
+        xa_bug_on(!xa_empty(xa));
+    }
+}
+
+unsafe fn check_xa_alloc() {
+    unsafe {
+        check_xa_alloc_1(xa0_ptr(), 0);
+        check_xa_alloc_1(xa1_ptr(), 1);
+        check_xa_alloc_2(xa0_ptr(), 0);
+        check_xa_alloc_2(xa1_ptr(), 1);
+        check_xa_alloc_3(xa0_ptr(), 0);
+        check_xa_alloc_3(xa1_ptr(), 1);
+    }
+}
