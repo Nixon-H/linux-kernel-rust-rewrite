@@ -193,7 +193,13 @@ OPEN ITEMS for next session (in order):
 1. ~~wait_event finish_wait flow~~ RESOLVED: upstream `goto __out` jumps
    PAST finish_wait — interrupt path skips it (autoremove-on-wake already
    dequeued the entry). Foundation corrected accordingly.
-2. Transcribe jhash inline (mechanical, from jhash.h).
+2. ~~jhash inline~~ DONE — exact transcription in the foundation draft,
+   compile-validated. wrapping arithmetic, rotate_left for rol32,
+   fallthrough tail as cumulative descending-case adds. NOTE: jhash
+   correctness is NOT independently validated by the rhashtable test
+   (hash self-consistency suffices for table operation) — fidelity rests
+   on the mechanical transcription alone; consider adding one reference
+   vector to the test harness if cheap.
 3. Transcribe the rhashtable public-API inline layer — mirror the
    migration's own dereference/bucket-walk patterns (rhashtable_rust.rs)
    rather than re-deriving. The insert chain needs rht_lock bit-spinlock

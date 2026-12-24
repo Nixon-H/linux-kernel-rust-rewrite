@@ -104,6 +104,76 @@ struct ThreadData {
     objs: *mut TestObj,
 }
 
+
+// ---------------------------------------------------------------------------
+// jhash — exact transcription of upstream include/linux/jhash.h static
+// inline. All arithmetic wrapping (C unsigned); rol32 = rotate_left.
+// get_unaligned((u32*)k) on x86 is a plain little-endian unaligned load.
+// ---------------------------------------------------------------------------
+
+const JHASH_INITVAL: u32 = 0xdeadbeef;
+
+macro_rules! jhash_mix {
+    ($a:ident, $b:ident, $c:ident) => {
+        $a = $a.wrapping_sub($c); $a ^= $c.rotate_left(4);  $c = $c.wrapping_add($b);
+        $b = $b.wrapping_sub($a); $b ^= $a.rotate_left(6);  $a = $a.wrapping_add($c);
+        $c = $c.wrapping_sub($b); $c ^= $b.rotate_left(8);  $b = $b.wrapping_add($a);
+        $a = $a.wrapping_sub($c); $a ^= $c.rotate_left(16); $c = $c.wrapping_add($b);
+        $b = $b.wrapping_sub($a); $b ^= $a.rotate_left(19); $a = $a.wrapping_add($c);
+        $c = $c.wrapping_sub($b); $c ^= $b.rotate_left(4);  $b = $b.wrapping_add($a);
+    };
+}
+
+macro_rules! jhash_final {
+    ($a:ident, $b:ident, $c:ident) => {
+        $c ^= $b; $c = $c.wrapping_sub($b.rotate_left(14));
+        $a ^= $c; $a = $a.wrapping_sub($c.rotate_left(11));
+        $b ^= $a; $b = $b.wrapping_sub($a.rotate_left(25));
+        $c ^= $b; $c = $c.wrapping_sub($b.rotate_left(16));
+        $a ^= $c; $a = $a.wrapping_sub($c.rotate_left(4));
+        $b ^= $a; $b = $b.wrapping_sub($a.rotate_left(14));
+        $c ^= $b; $c = $c.wrapping_sub($b.rotate_left(24));
+    };
+}
+
+/// upstream jhash — exact transcription. Unsigned wrapping arithmetic
+/// throughout (C unsigned overflow semantics); the tail switch transcribes
+/// upstream's fallthrough as cumulative adds ordered by case descent.
+unsafe fn jhash(key: *const core::ffi::c_void, mut length: u32, initval: u32) -> u32 {
+    unsafe {
+        let mut k = key as *const u8;
+        let mut a = JHASH_INITVAL.wrapping_add(length).wrapping_add(initval);
+        let mut b = a;
+        let mut c = a;
+
+        while length > 12 {
+            a = a.wrapping_add((k as *const u32).read_unaligned());
+            b = b.wrapping_add((k.add(4) as *const u32).read_unaligned());
+            c = c.wrapping_add((k.add(8) as *const u32).read_unaligned());
+            jhash_mix!(a, b, c);
+            length -= 12;
+            k = k.add(12);
+        }
+        // upstream fallthrough tail — cumulative by descending case
+        if length >= 12 { c = c.wrapping_add((*k.add(11) as u32) << 24); }
+        if length >= 11 { c = c.wrapping_add((*k.add(10) as u32) << 16); }
+        if length >= 10 { c = c.wrapping_add((*k.add(9) as u32) << 8); }
+        if length >= 9 { c = c.wrapping_add(*k.add(8) as u32); }
+        if length >= 8 { b = b.wrapping_add((*k.add(7) as u32) << 24); }
+        if length >= 7 { b = b.wrapping_add((*k.add(6) as u32) << 16); }
+        if length >= 6 { b = b.wrapping_add((*k.add(5) as u32) << 8); }
+        if length >= 5 { b = b.wrapping_add(*k.add(4) as u32); }
+        if length >= 4 { a = a.wrapping_add((*k.add(3) as u32) << 24); }
+        if length >= 3 { a = a.wrapping_add((*k.add(2) as u32) << 16); }
+        if length >= 2 { a = a.wrapping_add((*k.add(1) as u32) << 8); }
+        if length >= 1 {
+            a = a.wrapping_add(*k);
+            jhash_final!(a, b, c);
+        }
+        c
+    }
+}
+
 // ---------------------------------------------------------------------------
 // atomic helpers — direct bindgen declarations exist; wrap for exact upstream
 // semantics naming. Signatures verified against bindings at compile time.
