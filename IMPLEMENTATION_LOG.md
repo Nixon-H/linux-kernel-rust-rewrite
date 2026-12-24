@@ -1398,3 +1398,11 @@ Defects caught pre-closure:
 - vfree is a direct exported symbol, no shim required
 
 Manifest: 211 artifacts / 208 deleted / 156 patches / 73 controls.
+
+## Batch 0187 (SCOPED) — printf_kunit + scanf_kunit validation pair
+
+Both validate the batch-0182 migrated vsprintf/vsscanf. Machinery surface
+fully analyzed in evidence/printf-scanf/CONTINUATION.md: two-layer variadic
+forwarding (VaList precedent complete from batch 0182), kunit_skip throw
+machinery investigation needed for hash-pointer cases, random-truncation
+multi-pass verification exact. Not yet started.
