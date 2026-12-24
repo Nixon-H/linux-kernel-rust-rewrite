@@ -1434,6 +1434,13 @@
    "kind": "c_source",
    "sha256": "5b62829875b373fc185664dfeab40090fdf971c7a0374db722ff1c98a1039a03",
    "source_path": "lib/tests/bitops_kunit.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/vsprintf.c.rs",
+   "integrated_path": "lib/vsprintf_rust.rs",
+   "kind": "c_source",
+   "sha256": "a07557e6b3585c886858d49cc33f650b8efd7e31845617c2f8123083a7f093d3",
+   "source_path": "lib/vsprintf.c"
   }
  ],
  "control_files": {
@@ -1458,8 +1465,8 @@
    "sha256": "035be7a760462142893813b9226ba03cd81cff6a72a25566b097d26ee8daa7ce"
   },
   "lib/Makefile": {
-   "bytes": 12873,
-   "sha256": "4f503204c6692b349077aaa9b2e83eb359934ec984c559902b0d50906b01afce"
+   "bytes": 12878,
+   "sha256": "644dca655560d8188c9dea0af0fe1f75569ac8aea2cd1abb9e1559522d6f52a6"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -1920,7 +1927,8 @@
   "lib/tests/string_helpers_kunit.c",
   "lib/tests/kunit_iov_iter.c",
   "lib/test_rhashtable.c",
-  "lib/tests/bitops_kunit.c"
+  "lib/tests/bitops_kunit.c",
+  "lib/vsprintf.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2102,7 +2110,8 @@
   "0178-string-helpers-kunit-rust.patch",
   "0179-kunit-iov-iter-rust.patch",
   "0180-test-rhashtable-rust.patch",
-  "0181-bitops-kunit-rust.patch"
+  "0181-bitops-kunit-rust.patch",
+  "0182-vsprintf-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

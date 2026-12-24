@@ -1048,6 +1048,66 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
 - Boot validation: pass:4 fail:0 — zero failures.
 - Inventory: 202 artifacts, 199 deleted C sources, 148 series patches.
 
+## Batch 0182: vsprintf — the kernel printf/scanf engine migrated to pure Rust
+- lib/vsprintf.c (3750 lines) -> lib/vsprintf_rust.rs (4542 lines): the
+  largest lib migration in the program and the closure of the circular
+  validation gap — PRINTF_KUNIT_TEST and SCANF_KUNIT_TEST now validate
+  the Rust implementation instead of the C implementation they shipped
+  with. Complete coverage: simple_strto* parsers over the migrated
+  kstrtox `_parse_integer_limit` composition; put_dec decimal machinery
+  with exact goto-cascade semantics; number() core with sign/prefix/
+  zero-pad interplay; string widening; the complete %p pointer-format
+  zoo (symbol/ip/mac/uuid/dentry/file/bdev/fwnode/clk/fourcc/time/flags/
+  bitmap/hex/escaped/ptrval families); siphash ptr-key hashing with
+  WRITE_ONCE/smp barrier compositions; format_decode state machine;
+  vsnprintf/vscnprintf/snprintf/scnprintf/vsprintf/sprintf/vbin_printf/
+  bstr_printf entry family with x86-64 SysV va_arg transcription
+  (validated precedent from the kasprintf migration); the complete
+  vsscanf/sscanf engine with exact bit-operations transcriptions.
+- Validation: full kernel build RC=0 — vmlinux links with the Rust
+  vsprintf as the ONLY printf/scanf implementation (zero C fallback);
+  QEMU boot to INITRAMFS_TESTS_COMPLETE with printf: pass:24 fail:0
+  skip:4 total:28 (the 4 skips are upstream-expected crng-not-ready
+  environmental skips) and scanf: pass:10 fail:0 skip:0 total:10 —
+  both unmodified upstream KUnit harnesses running entirely against
+  the Rust engine; zero EXPECTATION FAILED boot-wide; zero not-ok;
+  zero panic/BUG/WARNING. The boot additionally passes every prior
+  batch suite (rhashtable/bitops/iov_iter/xarray/...) through Rust-
+  formatted printk output kernel-wide.
+- Three defect classes surfaced and fixed pre-closure, each banked as
+  a documented audit rule:
+  (1) Rust ptr.add() overflow is UB — LLVM DELETED the `end < buf`
+      wrap-guard in vsnprintf as dead code, so every sprintf-family
+      call (size=INT_MAX) with a high-memory buffer wrapped `end` to
+      low memory and faulted on the terminator write. Forensically
+      isolated via gdb-stub capture (TCG; KVM lacks hardware-breakpoint
+      support) — vmlinux disassembly showed the cmp/cmovb pair absent.
+      Fixed with total wrapping arithmetic (wrapping_add/offset_minus)
+      throughout the output-cursor discipline; guard verified present
+      in the emitted code post-fix. Audit rule: ANY upstream
+      pointer-overflow-checking arithmetic must be transcribed with
+      wrapping semantics — Rust's UB-on-overflow model licenses LLVM
+      to eliminate the checks C depends on.
+  (2) dentry_name loop-structure fidelity: transcribing upstream's
+      for(n=0; n!=precision; n++, buf++) with the increment at loop
+      top counted the unwritten NUL-terminator iteration, producing
+      width-padding off-by-one in %pd formats (printf_kunit dentry
+      expectations failed by exactly one space). Fixed to end-of-
+      iteration increment matching upstream exactly.
+  (3) page-flags field layout: fields occupy the TOP of the word
+      counting down (mmzone.h: SECTIONS_PGOFF=64-SECTIONS_WIDTH, chain
+      descends) — NOT stacked upward from NR_PAGEFLAGS. ZONES_PGSHIFT
+      is 62 in this config (SPARSEMEM_VMEMMAP => SECTIONS_WIDTH=0,
+      !NUMA => NODES_WIDTH=0); my initial shift=21 extraction decoded
+      zone=1 for the printf_kunit %pGp fixture where 0 is correct.
+- Closure: compile zero-warning; patch byte-exact both directions
+  (forward+reverse verified in sandbox); full build RC=0; boot
+  validation above; manifest 206 artifacts / 203 deleted / 152 patches.
+- Patch-format lesson banked: GNU patch interprets an all-zero left
+  hash in the index line as a file creation — deletion/creation hunks
+  must carry real git blob hashes in the index lines or patch -f
+  misapplies them.
+
 ## Batch 0181: bitops_kunit — x86-64 atomic bitops infrastructure layer
 - lib/tests/bitops_kunit.c (205 lines) -> lib/tests/bitops_kunit_rust.rs
   (691 lines): the x86 bitops infrastructure pivot batch. The canonical

@@ -1125,11 +1125,13 @@ unsafe fn dentry_name(
         i -= 1;
         let mut s = array[i as usize];
         let mut n: i32 = 0;
+        // upstream for(n = 0; n != spec.precision; n++, buf++) — both
+        // increments happen at iteration end exactly; the break on the final
+        // unwritten NUL skips them, so n counts written characters only
         loop {
             if n == spec.precision as i32 {
                 break;
             }
-            n += 1;
             let mut c = *s as u8;
             s = s.wrapping_add(1);
             if c == 0 {
@@ -1144,6 +1146,7 @@ unsafe fn dentry_name(
                 *buf = c as c_char;
             }
             buf = buf.wrapping_add(1);
+            n += 1;
         }
         rcu_read_unlock();
         widen_string(buf, n, end, spec)
@@ -2700,10 +2703,15 @@ unsafe impl Sync for PageFlagsFields {}
 // pff table exact — config values: ZONES_WIDTH=2 nonzero, others 0.
 // ZONES_PGOFF = NR_PAGEFLAGS(21) on the layout chain; zero-width fields
 // are skipped at runtime regardless of shift value (upstream semantics).
+// Layout correction: page-flag fields occupy the TOP of the word counting
+// down (mmzone.h: SECTIONS_PGOFF=64-SECTIONS_WIDTH, NODES/ZONES chain down
+// from there) — NOT stacked upward from NR_PAGEFLAGS. This config:
+// SPARSEMEM_VMEMMAP => SECTIONS_WIDTH=0, !NUMA => NODES_WIDTH=0,
+// ZONES_WIDTH=2 => ZONES_PGOFF=62. Validated by printf_kunit %pGp.
 static PFF: [PageFlagsFields; 5] = [
     PageFlagsFields { width: 0, shift: 0, mask: 0, spec: &DEFAULT_DEC_SPEC, name: b"section\0".as_ptr() as *const c_char },
     PageFlagsFields { width: 0, shift: 0, mask: 0, spec: &DEFAULT_DEC_SPEC, name: b"node\0".as_ptr() as *const c_char },
-    PageFlagsFields { width: 2, shift: 21, mask: 3, spec: &DEFAULT_DEC_SPEC, name: b"zone\0".as_ptr() as *const c_char },
+    PageFlagsFields { width: 2, shift: 62, mask: 3, spec: &DEFAULT_DEC_SPEC, name: b"zone\0".as_ptr() as *const c_char },
     PageFlagsFields { width: 0, shift: 0, mask: 0, spec: &DEFAULT_FLAG_SPEC, name: b"lastcpupid\0".as_ptr() as *const c_char },
     PageFlagsFields { width: 0, shift: 0, mask: 0, spec: &DEFAULT_FLAG_SPEC, name: b"kasantag\0".as_ptr() as *const c_char },
 ];
