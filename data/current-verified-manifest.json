@@ -1651,6 +1651,13 @@
    "kind": "c_source",
    "sha256": "24f33795b6b8b99664313cb362d5d5d73febf58e74465f54d4d904a0dea86ec1",
    "source_path": "mm/msync.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/vma_init.c.rs",
+   "integrated_path": "mm/vma_init_rust.rs",
+   "kind": "c_source",
+   "sha256": "7c139f9f870892cf198c454abf14fd640f3aaa0cc0322d5e00d3d8045985002b",
+   "source_path": "mm/vma_init.c"
   }
  ],
  "control_files": {
@@ -2225,7 +2232,8 @@
   "kernel/printk/printk_safe.c",
   "kernel/entry/syscall-common.c",
   "mm/mmzone.c",
-  "mm/msync.c"
+  "mm/msync.c",
+  "mm/vma_init.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2430,7 +2438,8 @@
   "0201-kernel-staticcall-dma-remap-rust.patch",
   "0202-kernel-qrwlock-printksafe-rust.patch",
   "0203-mm-mmzone-syscallcommon-rust.patch",
-  "0204-mm-msync-rust.patch"
+  "0204-mm-msync-rust.patch",
+  "0205-mm-vmainit-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
