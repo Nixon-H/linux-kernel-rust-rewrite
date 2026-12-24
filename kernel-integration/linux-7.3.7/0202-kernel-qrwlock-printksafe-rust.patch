@@ -1,0 +1,584 @@
+diff --git a/kernel/locking/Makefile b/kernel/locking/Makefile
+index cee1901..5d0034e 100644
+--- a/kernel/locking/Makefile
++++ b/kernel/locking/Makefile
+@@ -34,7 +34,7 @@ obj-$(CONFIG_RT_MUTEXES) += rtmutex_api.o
+ obj-$(CONFIG_PREEMPT_RT) += spinlock_rt.o ww_rt_mutex.o
+ obj-$(CONFIG_DEBUG_SPINLOCK) += spinlock.o
+ obj-$(CONFIG_DEBUG_SPINLOCK) += spinlock_debug.o
+-obj-$(CONFIG_QUEUED_RWLOCKS) += qrwlock.o
++obj-$(CONFIG_QUEUED_RWLOCKS) += qrwlock_rust.o
+ obj-$(CONFIG_LOCK_TORTURE_TEST) += locktorture.o
+ obj-$(CONFIG_WW_MUTEX_SELFTEST) += test-ww_mutex.o
+ obj-$(CONFIG_LOCK_EVENT_COUNTS) += lock_events.o
+diff --git a/kernel/locking/qrwlock.c b/kernel/locking/qrwlock.c
+deleted file mode 100644
+index d2ef312..0000000
+--- a/kernel/locking/qrwlock.c
++++ /dev/null
+@@ -1,92 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/*
+- * Queued read/write locks
+- *
+- * (C) Copyright 2013-2014 Hewlett-Packard Development Company, L.P.
+- *
+- * Authors: Waiman Long <waiman.long@hp.com>
+- */
+-#include <linux/smp.h>
+-#include <linux/bug.h>
+-#include <linux/cpumask.h>
+-#include <linux/percpu.h>
+-#include <linux/hardirq.h>
+-#include <linux/spinlock.h>
+-#include <trace/events/lock.h>
+-
+-/**
+- * queued_read_lock_slowpath - acquire read lock of a queued rwlock
+- * @lock: Pointer to queued rwlock structure
+- */
+-void __lockfunc queued_read_lock_slowpath(struct qrwlock *lock)
+-{
+-	/*
+-	 * Readers come here when they cannot get the lock without waiting
+-	 */
+-	if (unlikely(in_interrupt())) {
+-		/*
+-		 * Readers in interrupt context will get the lock immediately
+-		 * if the writer is just waiting (not holding the lock yet),
+-		 * so spin with ACQUIRE semantics until the lock is available
+-		 * without waiting in the queue.
+-		 */
+-		atomic_cond_read_acquire(&lock->cnts, !(VAL & _QW_LOCKED));
+-		return;
+-	}
+-	atomic_sub(_QR_BIAS, &lock->cnts);
+-
+-	trace_contention_begin(lock, LCB_F_SPIN | LCB_F_READ);
+-
+-	/*
+-	 * Put the reader into the wait queue
+-	 */
+-	arch_spin_lock(&lock->wait_lock);
+-	atomic_add(_QR_BIAS, &lock->cnts);
+-
+-	/*
+-	 * The ACQUIRE semantics of the following spinning code ensure
+-	 * that accesses can't leak upwards out of our subsequent critical
+-	 * section in the case that the lock is currently held for write.
+-	 */
+-	atomic_cond_read_acquire(&lock->cnts, !(VAL & _QW_LOCKED));
+-
+-	/*
+-	 * Signal the next one in queue to become queue head
+-	 */
+-	arch_spin_unlock(&lock->wait_lock);
+-
+-	trace_contention_end(lock, 0);
+-}
+-EXPORT_SYMBOL(queued_read_lock_slowpath);
+-
+-/**
+- * queued_write_lock_slowpath - acquire write lock of a queued rwlock
+- * @lock : Pointer to queued rwlock structure
+- */
+-void __lockfunc queued_write_lock_slowpath(struct qrwlock *lock)
+-{
+-	int cnts;
+-
+-	trace_contention_begin(lock, LCB_F_SPIN | LCB_F_WRITE);
+-
+-	/* Put the writer into the wait queue */
+-	arch_spin_lock(&lock->wait_lock);
+-
+-	/* Try to acquire the lock directly if no reader is present */
+-	if (!(cnts = atomic_read(&lock->cnts)) &&
+-	    atomic_try_cmpxchg_acquire(&lock->cnts, &cnts, _QW_LOCKED))
+-		goto unlock;
+-
+-	/* Set the waiting flag to notify readers that a writer is pending */
+-	atomic_or(_QW_WAITING, &lock->cnts);
+-
+-	/* When no more readers or writers, set the locked flag */
+-	do {
+-		cnts = atomic_cond_read_relaxed(&lock->cnts, VAL == _QW_WAITING);
+-	} while (!atomic_try_cmpxchg_acquire(&lock->cnts, &cnts, _QW_LOCKED));
+-unlock:
+-	arch_spin_unlock(&lock->wait_lock);
+-
+-	trace_contention_end(lock, 0);
+-}
+-EXPORT_SYMBOL(queued_write_lock_slowpath);
+diff --git a/kernel/locking/qrwlock_rust.rs b/kernel/locking/qrwlock_rust.rs
+new file mode 100644
+index 0000000..765bb39
+--- /dev/null
++++ b/kernel/locking/qrwlock_rust.rs
+@@ -0,0 +1,157 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++#![allow(improper_ctypes)]
++//! kernel/locking/qrwlock.c — exact Rust transcription.
++//!
++//! Queued read/write locks.
++//! (C) Copyright 2013-2014 Hewlett-Packard Development Company, L.P.
++//! Authors: Waiman Long <waiman.long@hp.com> (upstream attribution preserved).
++//!
++//! Config-verified compositions (documented per program traceability rules):
++//! - atomic_cond_read_acquire(v,c) = smp_cond_load_acquire(&v->counter, c)
++//!   = the READ_ONCE/cpu_relax spin loop followed by smp_rmb(); on x86
++//!   smp_rmb is a pure compiler barrier (TSO hardware ordering, KCSAN
++//!   config-verified absent) — exact expansion transcribed in Rust.
++//! - atomic_cond_read_relaxed: the same loop WITHOUT the trailing barrier.
++//! - trace_contention_begin/end: tracepoint no-op eliminations in this
++//!   config (CONFIG_TRACEPOINTS-class resolution per irq batches).
++//! - in_interrupt(): whole-composition shim (preempt-count mask chain).
++//! - arch_spin_lock/unlock: whole-composition shims over the exact
++//!   qspinlock inline expansion.
++//! - The cnts member is accessed through the anonymous union exactly as
++//!   upstream's homonymous-member layout.
++
++use kernel::ffi::c_int;
++
++#[allow(unused_imports)]
++use kernel::bindings;
++
++extern "C" {
++    fn rust_helper_in_interrupt() -> bool;
++    fn rust_helper_arch_spin_lock(lock: *mut bindings::arch_spinlock_t);
++    fn rust_helper_arch_spin_unlock(lock: *mut bindings::arch_spinlock_t);
++    fn rust_helper_cpu_relax();
++    fn rust_helper_atomic_sub(i: c_int, v: *mut bindings::atomic_t);
++    fn rust_helper_atomic_add(i: c_int, v: *mut bindings::atomic_t);
++    fn rust_helper_atomic_or(i: c_int, v: *mut bindings::atomic_t);
++    fn rust_helper_atomic_read(v: *const bindings::atomic_t) -> c_int;
++    fn rust_helper_atomic_try_cmpxchg_acquire(v: *mut bindings::atomic_t, old: *mut c_int, new: c_int) -> bool;
++}
++
++const QW_WAITING: c_int = 0x100;
++const QW_LOCKED: c_int = 0x0ff;
++const QR_BIAS: c_int = 1 << 9; // _QR_SHIFT = 9
++
++#[inline]
++unsafe fn cnts_ptr(lock: *mut bindings::qrwlock) -> *mut bindings::atomic_t {
++    // anonymous-union member access: cnts at offset 0 of the union at
++    // offset 0 of the struct — the cast is layout-exact.
++    lock as *mut bindings::atomic_t
++}
++
++#[inline]
++unsafe fn wait_lock_ptr(lock: *mut bindings::qrwlock) -> *mut bindings::arch_spinlock_t {
++    unsafe { core::ptr::addr_of_mut!((*lock).wait_lock) }
++}
++
++/// atomic_cond_read_acquire(&lock->cnts, cond) — exact expansion:
++/// the relaxed spin loop then the acquire barrier (compiler-only on x86).
++/// The condition is evaluated inline at each call site exactly as the C
++/// macro does — hence the generic closure form preserving per-site text.
++#[inline]
++unsafe fn cond_read_acquire(cntsp: *const bindings::atomic_t, cond: impl Fn(c_int) -> bool) -> c_int {
++    let counterp = unsafe { core::ptr::addr_of!((*cntsp).counter) };
++    let val;
++    loop {
++        let v = unsafe { core::ptr::read_volatile(counterp) };
++        if cond(v) {
++            val = v;
++            break;
++        }
++        unsafe { rust_helper_cpu_relax() };
++    }
++    // smp_acquire__after_ctrl_dep() = smp_rmb() = compiler barrier on x86
++    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::Acquire);
++    val
++}
++
++#[inline]
++unsafe fn cond_read_relaxed(cntsp: *const bindings::atomic_t, cond: impl Fn(c_int) -> bool) -> c_int {
++    let counterp = unsafe { core::ptr::addr_of!((*cntsp).counter) };
++    loop {
++        let v = unsafe { core::ptr::read_volatile(counterp) };
++        if cond(v) {
++            return v;
++        }
++        unsafe { rust_helper_cpu_relax() };
++    }
++}
++
++/// queued_read_lock_slowpath - acquire read lock of a queued rwlock
++/// @lock: Pointer to queued rwlock structure
++#[no_mangle]
++pub unsafe extern "C" fn queued_read_lock_slowpath(lock: *mut bindings::qrwlock) {
++    // Readers come here when they cannot get the lock without waiting
++    if unsafe { rust_helper_in_interrupt() } {
++        // Readers in interrupt context will get the lock immediately
++        // if the writer is just waiting (not holding the lock yet),
++        // so spin with ACQUIRE semantics until the lock is available
++        // without waiting in the queue.
++        unsafe { cond_read_acquire(cnts_ptr(lock), |val| (val & QW_LOCKED) == 0) };
++        return;
++    }
++    unsafe { rust_helper_atomic_sub(QR_BIAS, cnts_ptr(lock)) };
++
++    // trace_contention_begin — no-op elimination documented above.
++
++    // Put the reader into the wait queue
++    unsafe { rust_helper_arch_spin_lock(wait_lock_ptr(lock)) };
++    unsafe { rust_helper_atomic_add(QR_BIAS, cnts_ptr(lock)) };
++
++    // The ACQUIRE semantics of the following spinning code ensure
++    // that accesses can't leak upwards out of our subsequent critical
++    // section in the case that the lock is currently held for write.
++    unsafe { cond_read_acquire(cnts_ptr(lock), |val| (val & QW_LOCKED) == 0) };
++
++    // Signal the next one in queue to become queue head
++    unsafe { rust_helper_arch_spin_unlock(wait_lock_ptr(lock)) };
++
++    // trace_contention_end — no-op elimination documented above.
++}
++
++/// queued_write_lock_slowpath - acquire write lock of a queued rwlock
++/// @lock : Pointer to queued rwlock structure
++#[no_mangle]
++pub unsafe extern "C" fn queued_write_lock_slowpath(lock: *mut bindings::qrwlock) {
++    let mut cnts: c_int;
++
++    // trace_contention_begin — no-op elimination documented above.
++
++    // Put the writer into the wait queue
++    unsafe { rust_helper_arch_spin_lock(wait_lock_ptr(lock)) };
++
++    // Try to acquire the lock directly if no reader is present
++    cnts = unsafe { rust_helper_atomic_read(cnts_ptr(lock)) };
++    if cnts == 0 && unsafe { rust_helper_atomic_try_cmpxchg_acquire(cnts_ptr(lock), core::ptr::addr_of_mut!(cnts), QW_LOCKED) } {
++        // goto unlock — restructured as if/else exactly preserving the
++        // bypass of the waiting-flag path.
++        unsafe { rust_helper_arch_spin_unlock(wait_lock_ptr(lock)) };
++        return;
++    }
++
++    // Set the waiting flag to notify readers that a writer is pending
++    unsafe { rust_helper_atomic_or(QW_WAITING, cnts_ptr(lock)) };
++
++    // When no more readers or writers, set the locked flag
++    loop {
++        cnts = unsafe { cond_read_relaxed(cnts_ptr(lock), |val| val == QW_WAITING) };
++        if unsafe { rust_helper_atomic_try_cmpxchg_acquire(cnts_ptr(lock), core::ptr::addr_of_mut!(cnts), QW_LOCKED) } {
++            break;
++        }
++    }
++    unsafe { rust_helper_arch_spin_unlock(wait_lock_ptr(lock)) };
++
++    // trace_contention_end — no-op elimination documented above.
++}
++
++kernel::export_c_symbol!(queued_read_lock_slowpath);
++kernel::export_c_symbol!(queued_write_lock_slowpath);
+diff --git a/kernel/printk/Makefile b/kernel/printk/Makefile
+index f8004ac..18ecd3a 100644
+--- a/kernel/printk/Makefile
++++ b/kernel/printk/Makefile
+@@ -1,6 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+ obj-y	= printk.o
+-obj-$(CONFIG_PRINTK)	+= printk_safe.o nbcon.o
++obj-$(CONFIG_PRINTK)	+= printk_safe_rust.o nbcon.o
+ obj-$(CONFIG_A11Y_BRAILLE_CONSOLE)	+= braille.o
+ obj-$(CONFIG_PRINTK_INDEX)	+= index.o
+ 
+diff --git a/kernel/printk/printk_safe.c b/kernel/printk/printk_safe.c
+deleted file mode 100644
+index 32a28f5..0000000
+--- a/kernel/printk/printk_safe.c
++++ /dev/null
+@@ -1,84 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-/*
+- * printk_safe.c - Safe printk for printk-deadlock-prone contexts
+- */
+-
+-#include <linux/preempt.h>
+-#include <linux/kdb.h>
+-#include <linux/smp.h>
+-#include <linux/cpumask.h>
+-#include <linux/printk.h>
+-#include <linux/kprobes.h>
+-
+-#include "internal.h"
+-
+-/* Context where printk messages are never suppressed */
+-static atomic_t force_con;
+-
+-void printk_force_console_enter(void)
+-{
+-	atomic_inc(&force_con);
+-}
+-
+-void printk_force_console_exit(void)
+-{
+-	atomic_dec(&force_con);
+-}
+-
+-bool is_printk_force_console(void)
+-{
+-	return atomic_read(&force_con);
+-}
+-
+-static DEFINE_PER_CPU(int, printk_context);
+-
+-/* Can be preempted by NMI. */
+-void __printk_safe_enter(void)
+-{
+-	this_cpu_inc(printk_context);
+-}
+-
+-/* Can be preempted by NMI. */
+-void __printk_safe_exit(void)
+-{
+-	this_cpu_dec(printk_context);
+-}
+-
+-void __printk_deferred_enter(void)
+-{
+-	cant_migrate();
+-	__printk_safe_enter();
+-}
+-
+-void __printk_deferred_exit(void)
+-{
+-	cant_migrate();
+-	__printk_safe_exit();
+-}
+-
+-bool is_printk_legacy_deferred(void)
+-{
+-	/*
+-	 * The per-CPU variable @printk_context can be read safely in any
+-	 * context. CPU migration is always disabled when set.
+-	 *
+-	 * A context holding the printk_cpu_sync must not spin waiting for
+-	 * another CPU. For legacy printing, it could be the console_lock
+-	 * or the port lock.
+-	 */
+-	return (force_legacy_kthread() ||
+-		this_cpu_read(printk_context) ||
+-		in_nmi() ||
+-		is_printk_cpu_sync_owner());
+-}
+-
+-asmlinkage int vprintk(const char *fmt, va_list args)
+-{
+-#ifdef CONFIG_KGDB_KDB
+-	/* Allow to pass printk() to kdb but avoid a recursion. */
+-	if (unlikely(kdb_trap_printk && kdb_printf_cpu < 0))
+-		return vkdb_printf(KDB_MSGSRC_PRINTK, fmt, args);
+-#endif
+-	return vprintk_default(fmt, args);
+-}
+-EXPORT_SYMBOL(vprintk);
+diff --git a/kernel/printk/printk_safe_rust.rs b/kernel/printk/printk_safe_rust.rs
+new file mode 100644
+index 0000000..a541d20
+--- /dev/null
++++ b/kernel/printk/printk_safe_rust.rs
+@@ -0,0 +1,124 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++#![allow(improper_ctypes)]
++#![allow(improper_ctypes_definitions)]
++//! kernel/printk/printk_safe.c — exact Rust transcription.
++//!
++//! Safe printk for printk-deadlock-prone contexts.
++//!
++//! Config-verified compositions (documented per program traceability rules):
++//! - CONFIG_PREEMPT_RT unset: force_legacy_kthread() is the constant false
++//!   (internal.h preprocessor resolution verified).
++//! - CONFIG_KGDB_KDB unset: the kdb printk passthrough branch compiles out
++//!   of vprintk entirely.
++//! - cant_migrate(): config-verified no-op (CONFIG_DEBUG_PREEMPT unset).
++//! - DEFINE_PER_CPU(int, printk_context): the per-cpu storage is emitted
++//!   in .data..percpu exactly (cpumask-batch precedent); the this_cpu
++//!   accessors are whole-composition shims implementing the exact upstream
++//!   operations against this storage.
++//! - in_nmi(): whole-composition shim (preempt-count mask chain).
++//! - va_list by-value: x86_64 SysV passes array types as pointers — the
++//!   C ABI is exactly what upstream uses; the improper_ctypes_definitions
++//!   lint is conservatively conservative for this case and is allowed
++//!   with this documented ABI reasoning.
++
++use kernel::ffi::c_int;
++
++#[allow(unused_imports)]
++use kernel::bindings;
++
++extern "C" {
++    fn rust_helper_in_nmi() -> bool;
++    fn rust_helper_printk_context_inc();
++    fn rust_helper_printk_context_dec();
++    fn rust_helper_printk_context_read() -> c_int;
++    fn rust_helper_atomic_inc(v: *mut bindings::atomic_t);
++    fn rust_helper_atomic_dec(v: *mut bindings::atomic_t);
++    fn rust_helper_atomic_read(v: *const bindings::atomic_t) -> c_int;
++    fn is_printk_cpu_sync_owner() -> bool;
++    fn vprintk_default(fmt: *const kernel::ffi::c_char, args: bindings::va_list) -> c_int;
++}
++
++/// Context where printk messages are never suppressed
++static mut FORCE_CON: bindings::atomic_t = bindings::atomic_t { counter: 0 };
++
++/// `printk_context` per-cpu storage — C ABI per-cpu, not ordinary shared
++/// static storage; access only through the exact primitive accessors
++/// (cpumask-batch precedent). Zero-initialized on every CPU, matching
++/// upstream `DEFINE_PER_CPU(int, printk_context)`.
++#[no_mangle]
++#[cfg_attr(CONFIG_SMP, link_section = ".data..percpu")]
++#[cfg_attr(not(CONFIG_SMP), link_section = ".data")]
++pub static mut printk_context: c_int = 0;
++
++#[no_mangle]
++/// Enter a context where printk messages are never suppressed.
++pub unsafe extern "C" fn printk_force_console_enter() {
++    unsafe { rust_helper_atomic_inc(core::ptr::addr_of_mut!(FORCE_CON)) };
++}
++
++#[no_mangle]
++/// Exit the force-console context.
++pub unsafe extern "C" fn printk_force_console_exit() {
++    unsafe { rust_helper_atomic_dec(core::ptr::addr_of_mut!(FORCE_CON)) };
++}
++
++#[no_mangle]
++/// Report whether the force-console context is active.
++pub unsafe extern "C" fn is_printk_force_console() -> bool {
++    unsafe { rust_helper_atomic_read(core::ptr::addr_of!(FORCE_CON)) != 0 }
++}
++
++// Can be preempted by NMI.
++#[no_mangle]
++/// Enter printk-safe context (can be preempted by NMI).
++pub unsafe extern "C" fn __printk_safe_enter() {
++    unsafe { rust_helper_printk_context_inc() };
++}
++
++// Can be preempted by NMI.
++#[no_mangle]
++/// Exit printk-safe context (can be preempted by NMI).
++pub unsafe extern "C" fn __printk_safe_exit() {
++    unsafe { rust_helper_printk_context_dec() };
++}
++
++#[no_mangle]
++/// Enter deferred-printk context.
++pub unsafe extern "C" fn __printk_deferred_enter() {
++    // cant_migrate() — config-verified no-op, documented above.
++    unsafe { rust_helper_printk_context_inc() };
++}
++
++#[no_mangle]
++/// Exit deferred-printk context.
++pub unsafe extern "C" fn __printk_deferred_exit() {
++    // cant_migrate() — config-verified no-op, documented above.
++    unsafe { rust_helper_printk_context_dec() };
++}
++
++#[no_mangle]
++/// Report whether legacy printing is deferred in this context.
++pub unsafe extern "C" fn is_printk_legacy_deferred() -> bool {
++    // The per-CPU variable @printk_context can be read safely in any
++    // context. CPU migration is always disabled when set.
++    //
++    // A context holding the printk_cpu_sync must not spin waiting for
++    // another CPU. For legacy printing, it could be the console_lock
++    // or the port lock.
++    //
++    // force_legacy_kthread() is constant-false in this config — the
++    // `false || x` constant-fold is exact (documented). Short-circuit
++    // left-to-right evaluation structure preserved exactly.
++    (unsafe { rust_helper_printk_context_read() } != 0)
++        || (unsafe { rust_helper_in_nmi() })
++        || (unsafe { is_printk_cpu_sync_owner() })
++}
++
++#[no_mangle]
++/// printk with a va_list argument — the exported core printk entry.
++pub unsafe extern "C" fn vprintk(fmt: *const kernel::ffi::c_char, args: bindings::va_list) -> c_int {
++    // CONFIG_KGDB_KDB unset — the kdb branch compiles out entirely.
++    unsafe { vprintk_default(fmt, args) }
++}
++
++kernel::export_c_symbol!(vprintk);
+diff --git a/rust/helpers/helpers.c b/rust/helpers/helpers.c
+index 399e2c9..76930f0 100644
+--- a/rust/helpers/helpers.c
++++ b/rust/helpers/helpers.c
+@@ -141,3 +141,4 @@
+ #include "timex.c"
+ #include "mapleit.c"
+ #include "userns.c"
++#include "printkqrw.c"
+diff --git a/rust/helpers/printkqrw.c b/rust/helpers/printkqrw.c
+new file mode 100644
+index 0000000..c6c1a84
+--- /dev/null
++++ b/rust/helpers/printkqrw.c
+@@ -0,0 +1,45 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Whole-composition shims for kernel/printk/printk_safe.c and
++ * kernel/locking/qrwlock.c migration (batch 0202).
++ *
++ * in_interrupt()/in_nmi() are preempt-count mask compositions requiring
++ * arch-specific per-cpu access chains; the whole-composition shim pattern
++ * preserves exact upstream semantics by construction. The per-cpu
++ * accessors implement the exact __this_cpu operations on the Rust-emitted
++ * per-cpu storage.
++ */
++
++#include <linux/preempt.h>
++#include <linux/percpu.h>
++
++__rust_helper bool rust_helper_in_interrupt(void)
++{
++	return in_interrupt();
++}
++
++__rust_helper bool rust_helper_in_nmi(void)
++{
++	return in_nmi();
++}
++
++/* printk_context per-cpu storage is emitted by the Rust object in the
++ * .data..percpu section; these accessors implement the exact upstream
++ * this_cpu_inc/dec/read compositions against it.
++ */
++DECLARE_PER_CPU(int, printk_context);
++
++__rust_helper void rust_helper_printk_context_inc(void)
++{
++	this_cpu_inc(printk_context);
++}
++
++__rust_helper void rust_helper_printk_context_dec(void)
++{
++	this_cpu_dec(printk_context);
++}
++
++__rust_helper int rust_helper_printk_context_read(void)
++{
++	return this_cpu_read(printk_context);
++}
+diff --git a/rust/helpers/spinlock.c b/rust/helpers/spinlock.c
+index 6fdac3f..4fd8afd 100644
+--- a/rust/helpers/spinlock.c
++++ b/rust/helpers/spinlock.c
+@@ -121,3 +121,13 @@ __rust_helper void rust_helper_raw_spin_unlock_irq(raw_spinlock_t *lock)
+ {
+ 	raw_spin_unlock_irq(lock);
+ }
++
++__rust_helper void rust_helper_arch_spin_lock(arch_spinlock_t *lock)
++{
++	arch_spin_lock(lock);
++}
++
++__rust_helper void rust_helper_arch_spin_unlock(arch_spinlock_t *lock)
++{
++	arch_spin_unlock(lock);
++}

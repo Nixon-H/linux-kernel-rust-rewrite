@@ -1616,6 +1616,20 @@
    "kind": "c_source",
    "sha256": "977dde5cddba33bc7a2af632bbf35e89d0c6e604c4b9b183510ad59c144e971a",
    "source_path": "kernel/dma/remap.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/locking/qrwlock.c.rs",
+   "integrated_path": "kernel/locking/qrwlock_rust.rs",
+   "kind": "c_source",
+   "sha256": "8a81c6b58315363356a09e5de2135bc98920af08e4174e25f7a11d02938f3c76",
+   "source_path": "kernel/locking/qrwlock.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/printk/printk_safe.c.rs",
+   "integrated_path": "kernel/printk/printk_safe_rust.rs",
+   "kind": "c_source",
+   "sha256": "d8b17bfce4cf660d5cdf6096a06e727f3364f2be58ac7f53bda6d413a49e5f5c",
+   "source_path": "kernel/printk/printk_safe.c"
   }
  ],
  "control_files": {
@@ -1642,6 +1656,14 @@
   "kernel/irq/Makefile": {
    "bytes": 874,
    "sha256": "db25bdbdf8281e28b8c80fc5d8ab5cd0065f8fcef9c49844f7209e70afa73e51"
+  },
+  "kernel/locking/Makefile": {
+   "bytes": 1435,
+   "sha256": "681c12410bc9ee31b25387eebd41f44c6d2d9c24782224e34b325972663a1f1e"
+  },
+  "kernel/printk/Makefile": {
+   "bytes": 432,
+   "sha256": "359b130702bc0923359b00b7ca8515cfa15078744f5479b8ef63359e41f950b5"
   },
   "kernel/rcu/Makefile": {
    "bytes": 610,
@@ -2169,7 +2191,9 @@
   "kernel/rcu/sync.c",
   "kernel/static_call.c",
   "kernel/dma.c",
-  "kernel/dma/remap.c"
+  "kernel/dma/remap.c",
+  "kernel/locking/qrwlock.c",
+  "kernel/printk/printk_safe.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2371,7 +2395,8 @@
   "0198-kernel-exec-state-rust.patch",
   "0199-kernel-range-extable-rust.patch",
   "0200-kernel-rcu-sync-rust.patch",
-  "0201-kernel-staticcall-dma-remap-rust.patch"
+  "0201-kernel-staticcall-dma-remap-rust.patch",
+  "0202-kernel-qrwlock-printksafe-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
