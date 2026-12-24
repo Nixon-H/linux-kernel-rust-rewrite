@@ -1497,6 +1497,13 @@
    "kind": "c_source",
    "sha256": "f2be1812599f0c542ddbeaf8d9e0a472815049f41b2e99a965b16d789006f1cf",
    "source_path": "kernel/time/timecounter.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/folio-compat.c.rs",
+   "integrated_path": "mm/folio_compat_rust.rs",
+   "kind": "c_source",
+   "sha256": "3018d6e8afdfad23840b3d4b1d9aff31a9f69b7ce9db01171726b5e461999009",
+   "source_path": "mm/folio-compat.c"
   }
  ],
  "control_files": {
@@ -1791,6 +1798,10 @@
   "rust/helpers/string.c": {
    "bytes": 320,
    "sha256": "44a7e4606e9bcafff03c4ed34fc4bb0a83139e22dc78220951b10f187ce4bbce"
+  },
+  "mm/Makefile": {
+   "bytes": 5493,
+   "sha256": "fb14b198e3551e263ae94f1ec5278d954f37d3d70c08c15ba9841474aee47f3c"
   }
  },
  "deleted_c_sources": [
@@ -2004,7 +2015,8 @@
   "lib/tests/string_kunit.c",
   "lib/tests/scanf_kunit.c",
   "lib/tests/printf_kunit.c",
-  "kernel/time/timecounter.c"
+  "kernel/time/timecounter.c",
+  "mm/folio-compat.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2195,7 +2207,8 @@
   "0187-scanf-kunit-rust.patch",
   "0188-printf-kunit-rust.patch",
   "0189-timecounter-rust.patch",
-  "0190-xarray-component-header-truth.patch"
+  "0190-xarray-component-header-truth.patch",
+  "0191-folio-compat-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
