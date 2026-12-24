@@ -1595,6 +1595,27 @@
    "kind": "c_source",
    "sha256": "cd6568eefbc179d4a3017f99150aec128a6ca3192a40b3a12529b9ecaf86c1df",
    "source_path": "kernel/rcu/sync.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/static_call.c.rs",
+   "integrated_path": "kernel/static_call_rust.rs",
+   "kind": "c_source",
+   "sha256": "4a7ecfca626d87adecaced2d6dda0f806acf0342e7a2b4c042c5bf107aca965d",
+   "source_path": "kernel/static_call.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/dma.c.rs",
+   "integrated_path": "kernel/dma_rust.rs",
+   "kind": "c_source",
+   "sha256": "aea30cc29dbd18b30b99ad549c042c0fbafa1d6e0a523ccaec269f63053e0da8",
+   "source_path": "kernel/dma.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/dma/remap.c.rs",
+   "integrated_path": "kernel/dma/remap_rust.rs",
+   "kind": "c_source",
+   "sha256": "977dde5cddba33bc7a2af632bbf35e89d0c6e604c4b9b183510ad59c144e971a",
+   "source_path": "kernel/dma/remap.c"
   }
  ],
  "control_files": {
@@ -1611,8 +1632,12 @@
    "sha256": "65895fc1e273f3dfd92717f01c4a2b54414e0e94ccbdcd2d87fc6c3cf714ffd1"
   },
   "kernel/Makefile": {
-   "bytes": 7120,
-   "sha256": "f210928d7dd4ce1e15d3b318d99cf0ced9f8d573b0c9a7c685add628cfc75dea"
+   "bytes": 7130,
+   "sha256": "1c9206e029eb0a10361f233171c11ef5667ad2ffb79ea00afe58254ea8e6c5bd"
+  },
+  "kernel/dma/Makefile": {
+   "bytes": 470,
+   "sha256": "a5bb3de836f58a7974dc85efcdc1fd4f16d45cbd8950cef36500d21bed1b8001"
   },
   "kernel/irq/Makefile": {
    "bytes": 874,
@@ -2141,7 +2166,10 @@
   "kernel/exec_state.c",
   "kernel/range.c",
   "kernel/extable.c",
-  "kernel/rcu/sync.c"
+  "kernel/rcu/sync.c",
+  "kernel/static_call.c",
+  "kernel/dma.c",
+  "kernel/dma/remap.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2342,7 +2370,8 @@
   "0197-kernel-small-cluster-rust.patch",
   "0198-kernel-exec-state-rust.patch",
   "0199-kernel-range-extable-rust.patch",
-  "0200-kernel-rcu-sync-rust.patch"
+  "0200-kernel-rcu-sync-rust.patch",
+  "0201-kernel-staticcall-dma-remap-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

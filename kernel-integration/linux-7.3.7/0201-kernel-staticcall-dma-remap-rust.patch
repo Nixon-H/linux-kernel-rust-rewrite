@@ -1,0 +1,571 @@
+diff --git a/kernel/Makefile b/kernel/Makefile
+index b4ce5ec..f7356a8 100644
+--- a/kernel/Makefile
++++ b/kernel/Makefile
+@@ -66,7 +66,7 @@ obj-$(CONFIG_PROFILING) += profile.o
+ obj-$(CONFIG_STACKTRACE) += stacktrace.o
+ obj-y += time/
+ obj-$(CONFIG_FUTEX) += futex/
+-obj-$(CONFIG_GENERIC_ISA_DMA) += dma.o
++obj-$(CONFIG_GENERIC_ISA_DMA) += dma_rust.o
+ obj-$(CONFIG_SMP) += smp.o
+ ifneq ($(CONFIG_SMP),y)
+ obj-y += up.o
+@@ -123,7 +123,7 @@ obj-$(CONFIG_CPU_PM) += cpu_pm.o
+ obj-$(CONFIG_BPF) += bpf/
+ obj-$(CONFIG_KCSAN) += kcsan/
+ obj-$(CONFIG_SHADOW_CALL_STACK) += scs.o
+-obj-$(CONFIG_HAVE_STATIC_CALL) += static_call.o
++obj-$(CONFIG_HAVE_STATIC_CALL) += static_call_rust.o
+ obj-$(CONFIG_HAVE_STATIC_CALL_INLINE) += static_call_inline.o
+ obj-$(CONFIG_CFI) += cfi.o
+ 
+diff --git a/kernel/dma.c b/kernel/dma.c
+deleted file mode 100644
+index 40f1529..0000000
+--- a/kernel/dma.c
++++ /dev/null
+@@ -1,149 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * linux/kernel/dma.c: A DMA channel allocator. Inspired by linux/kernel/irq.c.
+- *
+- * Written by Hennus Bergman, 1992.
+- *
+- * 1994/12/26: Changes by Alex Nash to fix a minor bug in /proc/dma.
+- *   In the previous version the reported device could end up being wrong,
+- *   if a device requested a DMA channel that was already in use.
+- *   [It also happened to remove the sizeof(char *) == sizeof(int)
+- *   assumption introduced because of those /proc/dma patches. -- Hennus]
+- */
+-#include <linux/export.h>
+-#include <linux/kernel.h>
+-#include <linux/errno.h>
+-#include <linux/spinlock.h>
+-#include <linux/string.h>
+-#include <linux/seq_file.h>
+-#include <linux/proc_fs.h>
+-#include <linux/init.h>
+-#include <asm/dma.h>
+-
+-
+-
+-/* A note on resource allocation:
+- *
+- * All drivers needing DMA channels, should allocate and release them
+- * through the public routines `request_dma()' and `free_dma()'.
+- *
+- * In order to avoid problems, all processes should allocate resources in
+- * the same sequence and release them in the reverse order.
+- *
+- * So, when allocating DMAs and IRQs, first allocate the IRQ, then the DMA.
+- * When releasing them, first release the DMA, then release the IRQ.
+- * If you don't, you may cause allocation requests to fail unnecessarily.
+- * This doesn't really matter now, but it will once we get real semaphores
+- * in the kernel.
+- */
+-
+-
+-DEFINE_SPINLOCK(dma_spin_lock);
+-
+-/*
+- *	If our port doesn't define this it has no PC like DMA
+- */
+-
+-#ifdef MAX_DMA_CHANNELS
+-
+-
+-/* Channel n is busy iff dma_chan_busy[n].lock != 0.
+- * DMA0 used to be reserved for DRAM refresh, but apparently not any more...
+- * DMA4 is reserved for cascading.
+- */
+-
+-struct dma_chan {
+-	int  lock;
+-	const char *device_id;
+-};
+-
+-static struct dma_chan dma_chan_busy[MAX_DMA_CHANNELS] = {
+-	[4] = { 1, "cascade" },
+-};
+-
+-
+-/**
+- * request_dma - request and reserve a system DMA channel
+- * @dmanr: DMA channel number
+- * @device_id: reserving device ID string, used in /proc/dma
+- */
+-int request_dma(unsigned int dmanr, const char * device_id)
+-{
+-	if (dmanr >= MAX_DMA_CHANNELS)
+-		return -EINVAL;
+-
+-	if (xchg(&dma_chan_busy[dmanr].lock, 1) != 0)
+-		return -EBUSY;
+-
+-	dma_chan_busy[dmanr].device_id = device_id;
+-
+-	/* old flag was 0, now contains 1 to indicate busy */
+-	return 0;
+-} /* request_dma */
+-
+-/**
+- * free_dma - free a reserved system DMA channel
+- * @dmanr: DMA channel number
+- */
+-void free_dma(unsigned int dmanr)
+-{
+-	if (dmanr >= MAX_DMA_CHANNELS) {
+-		printk(KERN_WARNING "Trying to free DMA%d\n", dmanr);
+-		return;
+-	}
+-
+-	if (xchg(&dma_chan_busy[dmanr].lock, 0) == 0) {
+-		printk(KERN_WARNING "Trying to free free DMA%d\n", dmanr);
+-		return;
+-	}
+-
+-} /* free_dma */
+-
+-#else
+-
+-int request_dma(unsigned int dmanr, const char *device_id)
+-{
+-	return -EINVAL;
+-}
+-
+-void free_dma(unsigned int dmanr)
+-{
+-}
+-
+-#endif
+-
+-#ifdef CONFIG_PROC_FS
+-
+-#ifdef MAX_DMA_CHANNELS
+-static int proc_dma_show(struct seq_file *m, void *v)
+-{
+-	int i;
+-
+-	for (i = 0 ; i < MAX_DMA_CHANNELS ; i++) {
+-		if (dma_chan_busy[i].lock) {
+-			seq_printf(m, "%2d: %s\n", i,
+-				   dma_chan_busy[i].device_id);
+-		}
+-	}
+-	return 0;
+-}
+-#else
+-static int proc_dma_show(struct seq_file *m, void *v)
+-{
+-	seq_puts(m, "No DMA\n");
+-	return 0;
+-}
+-#endif /* MAX_DMA_CHANNELS */
+-
+-static int __init proc_dma_init(void)
+-{
+-	proc_create_single("dma", 0, NULL, proc_dma_show);
+-	return 0;
+-}
+-
+-__initcall(proc_dma_init);
+-#endif
+-
+-EXPORT_SYMBOL(request_dma);
+-EXPORT_SYMBOL(free_dma);
+-EXPORT_SYMBOL(dma_spin_lock);
+diff --git a/kernel/dma/Makefile b/kernel/dma/Makefile
+index 6977033..686a481 100644
+--- a/kernel/dma/Makefile
++++ b/kernel/dma/Makefile
+@@ -8,5 +8,5 @@ obj-$(CONFIG_DMA_DECLARE_COHERENT)	+= coherent.o
+ obj-$(CONFIG_DMA_API_DEBUG)		+= debug.o
+ obj-$(CONFIG_SWIOTLB)			+= swiotlb.o
+ obj-$(CONFIG_DMA_COHERENT_POOL)		+= pool.o
+-obj-$(CONFIG_MMU)			+= remap.o
++obj-$(CONFIG_MMU)			+= remap_rust.o
+ obj-$(CONFIG_DMA_MAP_BENCHMARK)		+= map_benchmark.o
+diff --git a/kernel/dma/remap.c b/kernel/dma/remap.c
+deleted file mode 100644
+index 205c0c0..0000000
+--- a/kernel/dma/remap.c
++++ /dev/null
+@@ -1,72 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Copyright (c) 2014 The Linux Foundation
+- */
+-#include <linux/dma-map-ops.h>
+-#include <linux/slab.h>
+-#include <linux/vmalloc.h>
+-
+-struct page **dma_common_find_pages(void *cpu_addr)
+-{
+-	struct vm_struct *area = find_vm_area(cpu_addr);
+-
+-	if (!area || !(area->flags & VM_DMA_COHERENT))
+-		return NULL;
+-	WARN(area->flags != VM_DMA_COHERENT,
+-	     "unexpected flags in area: %p\n", cpu_addr);
+-	return area->pages;
+-}
+-
+-/*
+- * Remaps an array of PAGE_SIZE pages into another vm_area.
+- * Cannot be used in non-sleeping contexts
+- */
+-void *dma_common_pages_remap(struct page **pages, size_t size,
+-			 pgprot_t prot, const void *caller)
+-{
+-	void *vaddr;
+-
+-	vaddr = vmap(pages, PAGE_ALIGN(size) >> PAGE_SHIFT,
+-		     VM_DMA_COHERENT, prot);
+-	if (vaddr)
+-		find_vm_area(vaddr)->pages = pages;
+-	return vaddr;
+-}
+-
+-/*
+- * Remaps an allocated contiguous region into another vm_area.
+- * Cannot be used in non-sleeping contexts
+- */
+-void *dma_common_contiguous_remap(struct page *page, size_t size,
+-			pgprot_t prot, const void *caller)
+-{
+-	int count = PAGE_ALIGN(size) >> PAGE_SHIFT;
+-	struct page **pages;
+-	void *vaddr;
+-	int i;
+-
+-	pages = kvmalloc_objs(struct page *, count);
+-	if (!pages)
+-		return NULL;
+-	for (i = 0; i < count; i++)
+-		pages[i] = page++;
+-	vaddr = vmap(pages, count, VM_DMA_COHERENT, prot);
+-	kvfree(pages);
+-
+-	return vaddr;
+-}
+-
+-/*
+- * Unmaps a range previously mapped by dma_common_*_remap
+- */
+-void dma_common_free_remap(void *cpu_addr, size_t size)
+-{
+-	struct vm_struct *area = find_vm_area(cpu_addr);
+-
+-	if (!area || !(area->flags & VM_DMA_COHERENT)) {
+-		WARN(1, "trying to free invalid coherent area: %p\n", cpu_addr);
+-		return;
+-	}
+-
+-	vunmap(cpu_addr);
+-}
+diff --git a/kernel/dma/remap_rust.rs b/kernel/dma/remap_rust.rs
+new file mode 100644
+index 0000000..d671c97
+--- /dev/null
++++ b/kernel/dma/remap_rust.rs
+@@ -0,0 +1,145 @@
++// SPDX-License-Identifier: GPL-2.0
++#![allow(improper_ctypes)]
++//! kernel/dma/remap.c — exact Rust transcription.
++//!
++//! Copyright (c) 2014 The Linux Foundation (upstream attribution preserved).
++//!
++//! Config-verified compositions (documented per program traceability rules):
++//! - struct vm_struct is opaque in bindgen; the layout is reconstructed
++//!   field-exactly from linux/vmalloc.h: union{next/llnode}@0, addr@8,
++//!   size@16, flags@24, pages@32 — all pointer/ulong members on x86_64
++//!   (documented adaptation, header-verified; CONFIG_HAVE_ARCH_HUGE_VMALLOC
++//!   places page_order after pages and does not affect these offsets).
++//! - CONFIG_BUG unset (asm-generic/bug.h verified): WARN(cond, fmt)
++//!   collapses to pure condition-value evaluation with ZERO emission.
++//!   Both WARN instances here have side-effect-free conditions whose values
++//!   are discarded — the exact transcription is no code at all, documented
++//!   rather than silently dropped.
++//! - kvmalloc_objs composition: the rust_helper_kvmalloc whole-composition
++//!   shim (established batch bucket_locks/iov_iter) implementing the exact
++//!   kvmalloc chain; the size_mul saturation semantics are in Rust here
++//!   exactly as in batch 0193.
++//! - The `caller`/`size` upstream-unused parameters are preserved for ABI
++//!   exactness.
++
++use kernel::ffi::{c_int, c_ulong, c_void};
++
++#[allow(unused_imports)]
++use kernel::bindings;
++
++extern "C" {
++    fn find_vm_area(addr: *const c_void) -> *mut vm_struct_c;
++    fn vmap(pages: *mut *mut bindings::page, count: c_ulong, flags: c_ulong,
++            prot: bindings::pgprot_t) -> *mut c_void;
++    fn vunmap(addr: *const c_void);
++    fn kvfree(addr: *const c_void);
++    // established whole-composition shim: exact kvmalloc primitive chain
++    fn rust_helper_kvmalloc(size: usize, flags: bindings::gfp_t) -> *mut c_void;
++}
++
++const VM_DMA_COHERENT: c_ulong = 0x00000010;
++const PAGE_SHIFT_C: c_ulong = 12;
++const PAGE_MASK_C: c_ulong = (1 << PAGE_SHIFT_C) - 1;
++
++/// struct vm_struct — layout-exact reconstruction (header-verified).
++/// Only flags/pages are accessed; remaining members preserved for fidelity.
++#[repr(C)]
++struct vm_struct_c {
++    next_llnode_union: *mut c_void, // union { next, llnode } — pointer-sized
++    addr: *mut c_void,
++    size: c_ulong,
++    flags: c_ulong,
++    pages: *mut *mut bindings::page,
++    nr_pages: c_ulong,
++    phys_addr: u64,
++    caller: *const c_void,
++    requested_size: c_ulong,
++}
++
++/// kvmalloc_objs(struct page *, count) — batch-0193 composition: size_mul
++/// saturation in size_t, then the exact kvmalloc primitive with GFP_KERNEL
++/// (the default_gfp() resolution with no variadic argument).
++unsafe fn kvmalloc_page_ptr_array(count: usize) -> *mut *mut bindings::page {
++    let bytes = count.saturating_mul(core::mem::size_of::<*mut bindings::page>());
++    unsafe { rust_helper_kvmalloc(bytes, bindings::GFP_KERNEL) as *mut *mut bindings::page }
++}
++
++/// Find the pages backing a dma-coherent vmalloc area.
++#[no_mangle]
++pub unsafe extern "C" fn dma_common_find_pages(cpu_addr: *mut c_void) -> *mut *mut bindings::page {
++    let area = unsafe { find_vm_area(cpu_addr) };
++
++    if area.is_null() || (unsafe { (*area).flags } & VM_DMA_COHERENT) == 0 {
++        return core::ptr::null_mut();
++    }
++    // WARN(area->flags != VM_DMA_COHERENT, "unexpected flags in area: %p\n",
++    //      cpu_addr) — CONFIG_BUG-unset collapse: zero emission, condition
++    // side-effect-free, value discarded — exact transcription is nothing.
++    unsafe { (*area).pages }
++}
++
++/// Remaps an array of PAGE_SIZE pages into another vm_area.
++/// Cannot be used in non-sleeping contexts
++#[no_mangle]
++pub unsafe extern "C" fn dma_common_pages_remap(
++    pages: *mut *mut bindings::page,
++    size: usize,
++    prot: bindings::pgprot_t,
++    _caller: *const c_void,
++) -> *mut c_void {
++    // PAGE_ALIGN(size) >> PAGE_SHIFT
++    let count = ((size as c_ulong).wrapping_add(PAGE_MASK_C) & !PAGE_MASK_C) >> PAGE_SHIFT_C;
++    let vaddr = unsafe { vmap(pages, count, VM_DMA_COHERENT, prot) };
++    if !vaddr.is_null() {
++        unsafe { (*find_vm_area(vaddr)).pages = pages };
++    }
++    vaddr
++}
++
++/// Remaps an allocated contiguous region into another vm_area.
++/// Cannot be used in non-sleeping contexts
++#[no_mangle]
++pub unsafe extern "C" fn dma_common_contiguous_remap(
++    mut page: *mut bindings::page,
++    size: usize,
++    prot: bindings::pgprot_t,
++    _caller: *const c_void,
++) -> *mut c_void {
++    let count = (((size as c_ulong).wrapping_add(PAGE_MASK_C) & !PAGE_MASK_C) >> PAGE_SHIFT_C) as c_int;
++    let pages: *mut *mut bindings::page;
++    let vaddr: *mut c_void;
++
++    pages = unsafe { kvmalloc_page_ptr_array(count as usize) };
++    if pages.is_null() {
++        return core::ptr::null_mut();
++    }
++    let mut i: c_int = 0;
++    while i < count {
++        // pages[i] = page++  — postfix-increment exactness: store the
++        // current page pointer, then advance.
++        unsafe {
++            *pages.add(i as usize) = page;
++            page = page.add(1);
++        }
++        i += 1;
++    }
++    vaddr = unsafe { vmap(pages, count as c_ulong, VM_DMA_COHERENT, prot) };
++    unsafe { kvfree(pages as *const c_void) };
++
++    vaddr
++}
++
++/// Unmaps a range previously mapped by dma_common_*_remap
++#[no_mangle]
++pub unsafe extern "C" fn dma_common_free_remap(cpu_addr: *mut c_void, _size: usize) {
++    let area = unsafe { find_vm_area(cpu_addr) };
++
++    if area.is_null() || (unsafe { (*area).flags } & VM_DMA_COHERENT) == 0 {
++        // WARN(1, "trying to free invalid coherent area: %p\n", cpu_addr)
++        // — CONFIG_BUG-unset collapse: zero emission even for the constant
++        // condition — exact transcription is nothing.
++        return;
++    }
++
++    unsafe { vunmap(cpu_addr) };
++}
+diff --git a/kernel/dma_rust.rs b/kernel/dma_rust.rs
+new file mode 100644
+index 0000000..e0e7679
+--- /dev/null
++++ b/kernel/dma_rust.rs
+@@ -0,0 +1,112 @@
++// SPDX-License-Identifier: GPL-2.0
++#![allow(improper_ctypes)]
++//! kernel/dma.c — exact Rust transcription.
++//!
++//! A DMA channel allocator. Inspired by linux/kernel/irq.c.
++//! Written by Hennus Bergman, 1992 (upstream attribution preserved).
++//!
++//! Config-verified compositions (documented per program traceability rules):
++//! - MAX_DMA_CHANNELS = 8 on x86 (asm/dma.h).
++//! - DEFINE_SPINLOCK(dma_spin_lock): qspinlock zero-is-unlocked — the
++//!   upstream static lands in BSS (vmlinux-verified), so a zeroed static
++//!   is byte-exact in this config.
++//! - CONFIG_PROC_FS unset (batch-0197 verification): the proc_dma_show /
++//!   proc_dma_init section compiles out entirely.
++//! - printk(KERN_WARNING ...) composition: _printk with the "\x014"
++//!   level-prefix concatenation exactly as the C macro produces.
++//! - xchg(ptr, 1/0) on a 4-byte int: whole-composition shim implementing
++//!   the exact x86 xchg-instruction semantics (lockless xchg is already
++//!   serializing on x86 per the architecture definition).
++
++use kernel::ffi::{c_int, c_uint, c_char};
++
++#[allow(unused_imports)]
++use kernel::bindings;
++
++extern "C" {
++    fn _printk(fmt: *const c_char, ...);
++    // xchg(ptr, v) composition: arch_xchg IS the primitive, and
++    // atomic_xchg = arch_xchg(&v->counter, new) with atomic_t being
++    // struct{int counter} at offset 0 (chain verified against
++    // atomic.h/cmpxchg.h). Calling the established atomic_xchg helper on
++    // the cast int pointer is therefore composition-exact — same xchg
++    // instruction, same ordering semantics.
++    fn rust_helper_atomic_xchg(v: *mut bindings::atomic_t, new: c_int) -> c_int;
++}
++
++const EINVAL: c_int = 22;
++const EBUSY: c_int = 16;
++const MAX_DMA_CHANNELS: usize = 8;
++
++/// struct dma_chan — file-local upstream layout.
++#[repr(C)]
++struct dma_chan {
++    lock: c_int,
++    device_id: *const c_char,
++}
++
++/// Zeroed spinlock layout for the DEFINE_SPINLOCK composition. — zeroed exact in this config
++/// (BSS-verified). Layout: spinlock_t union wrapping raw_spinlock —
++/// 4 bytes in this config (no lockdep/debug members).
++#[repr(C)]
++pub struct spinlock_zeroed {
++    blob: u32,
++}
++
++/// Exported symbol — zero-initialized exactly as upstream BSS.
++#[no_mangle]
++pub static mut dma_spin_lock: spinlock_zeroed = spinlock_zeroed { blob: 0 };
++
++static DMA4_DEVICE_ID: &[u8] = b"cascade\0";
++
++/// Channel n is busy iff DMA_CHAN_BUSY\[n\].lock != 0.
++/// DMA4 is reserved for cascading — the designated initializer
++/// [4] = { 1, "cascade" } with all other entries zeroed exactly.
++static mut DMA_CHAN_BUSY: [dma_chan; MAX_DMA_CHANNELS] = [
++    dma_chan { lock: 0, device_id: core::ptr::null() },
++    dma_chan { lock: 0, device_id: core::ptr::null() },
++    dma_chan { lock: 0, device_id: core::ptr::null() },
++    dma_chan { lock: 0, device_id: core::ptr::null() },
++    dma_chan { lock: 1, device_id: DMA4_DEVICE_ID.as_ptr() as *const c_char },
++    dma_chan { lock: 0, device_id: core::ptr::null() },
++    dma_chan { lock: 0, device_id: core::ptr::null() },
++    dma_chan { lock: 0, device_id: core::ptr::null() },
++];
++
++/// request_dma - request and reserve a system DMA channel
++/// @dmanr: DMA channel number
++/// @device_id: reserving device ID string, used in /proc/dma
++#[no_mangle]
++#[allow(non_snake_case)]
++pub unsafe extern "C" fn request_dma(dmanr: c_uint, device_id: *const c_char) -> c_int {
++    if dmanr as usize >= MAX_DMA_CHANNELS {
++        return -EINVAL;
++    }
++
++    if unsafe { rust_helper_atomic_xchg(core::ptr::addr_of_mut!(DMA_CHAN_BUSY[dmanr as usize].lock) as *mut bindings::atomic_t, 1) } != 0 {
++        return -EBUSY;
++    }
++
++    unsafe { DMA_CHAN_BUSY[dmanr as usize].device_id = device_id };
++
++    // old flag was 0, now contains 1 to indicate busy
++    0
++}
++
++/// free_dma - free a reserved system DMA channel
++/// @dmanr: DMA channel number
++#[no_mangle]
++pub unsafe extern "C" fn free_dma(dmanr: c_uint) {
++    if dmanr as usize >= MAX_DMA_CHANNELS {
++        unsafe { _printk(c"\x014Trying to free DMA%d\n".as_ptr().cast(), dmanr) };
++        return;
++    }
++
++    if unsafe { rust_helper_atomic_xchg(core::ptr::addr_of_mut!(DMA_CHAN_BUSY[dmanr as usize].lock) as *mut bindings::atomic_t, 0) } == 0 {
++        unsafe { _printk(c"\x014Trying to free free DMA%d\n".as_ptr().cast(), dmanr) };
++    }
++}
++
++kernel::export_c_symbol!(request_dma);
++kernel::export_c_symbol!(free_dma);
++kernel::export_c_symbol!(dma_spin_lock);
+diff --git a/kernel/static_call.c b/kernel/static_call.c
+deleted file mode 100644
+index e9c3e69..0000000
+--- a/kernel/static_call.c
++++ /dev/null
+@@ -1,8 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-#include <linux/static_call.h>
+-
+-long __static_call_return0(void)
+-{
+-	return 0;
+-}
+-EXPORT_SYMBOL_GPL(__static_call_return0);
+diff --git a/kernel/static_call_rust.rs b/kernel/static_call_rust.rs
+new file mode 100644
+index 0000000..933862f
+--- /dev/null
++++ b/kernel/static_call_rust.rs
+@@ -0,0 +1,16 @@
++// SPDX-License-Identifier: GPL-2.0
++#![allow(improper_ctypes)]
++//! kernel/static_call.c — exact Rust transcription.
++//!
++//! The static-call return-zero trampolines. The bulk of static-call
++//! machinery lives in static_call_inline.c (separate future batch).
++
++use kernel::ffi::c_long;
++
++/// Return-zero trampoline target for static-call sites.
++#[no_mangle]
++pub extern "C" fn __static_call_return0() -> c_long {
++    0
++}
++
++kernel::export_c_symbol_gpl!(__static_call_return0);
