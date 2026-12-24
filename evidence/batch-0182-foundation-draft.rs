@@ -659,3 +659,171 @@ unsafe fn check_pointer(buf: *mut *mut c_char, end: *mut c_char, ptr: *const c_v
         0
     }
 }
+
+// ---------------------------------------------------------------------------
+// pointer_string + ptr-key hashing + ptr_to_id/default_pointer
+// (upstream 722-850). Composition decisions documented inline.
+// ---------------------------------------------------------------------------
+
+/// `string` — exact: check_pointer gate then string_nocheck.
+unsafe fn string(buf: *mut c_char, end: *mut c_char, s: *const c_char, spec: PrintfSpec) -> *mut c_char {
+    unsafe {
+        let mut buf = buf;
+        if check_pointer(&mut buf, end, s as *const c_void, spec) != 0 {
+            return buf;
+        }
+        string_nocheck(buf, end, s, spec)
+    }
+}
+
+/// `pointer_string` — exact: base 16 small, width default 2*sizeof(ptr)
+/// with zeropad.
+unsafe fn pointer_string(buf: *mut c_char, end: *mut c_char, ptr: *const c_void, mut spec: PrintfSpec) -> *mut c_char {
+    unsafe {
+        spec.base = 16;
+        spec.flags |= SMALL;
+        if spec.field_width == -1 {
+            spec.field_width = (2 * core::mem::size_of::<*const c_void>()) as i32;
+            spec.flags |= ZEROPAD;
+        }
+        number(buf, end, ptr as usize as u64, spec)
+    }
+}
+
+// Make pointers available for printing early in the boot sequence.
+// __ro_after_init composition: mutable statics behind unsafe access,
+// matching upstream lifetime (written only during init/param parsing).
+static mut DEBUG_BOOT_WEAK_HASH: i32 = 0;
+
+static mut FILLED_RANDOM_PTR_KEY: bool = false;
+static mut PTR_KEY: bindings::siphash_key_t = bindings::siphash_key_t { key: [0; 2] };
+
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    fn get_random_bytes(buf: *mut c_void, len: usize);
+    fn siphash_1u64(first: u64, key: *const bindings::siphash_key_t) -> u64;
+}
+
+/// WRITE_ONCE composition — volatile write, exact kernel semantics.
+#[inline(always)]
+unsafe fn write_once_bool(slot: *mut bool, val: bool) {
+    unsafe { core::ptr::write_volatile(slot, val) }
+}
+
+/// READ_ONCE composition — volatile read.
+#[inline(always)]
+unsafe fn read_once_bool(slot: *const bool) -> bool {
+    unsafe { core::ptr::read_volatile(slot) }
+}
+
+/// smp_wmb/smp_rmb composition — on x86-64 these are compiler barriers
+/// (TSO hardware ordering); upstream asm barrier() transcribed as
+/// compiler_fence. Exact architectural semantics.
+#[inline(always)]
+fn smp_wmb() {
+    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+}
+#[inline(always)]
+fn smp_rmb() {
+    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+}
+
+/// `fill_ptr_key` — exact notifier callback.
+unsafe extern "C" fn fill_ptr_key(
+    _nb: *mut bindings::notifier_block,
+    _action: kernel::ffi::c_ulong,
+    _data: *mut c_void,
+) -> i32 {
+    unsafe {
+        get_random_bytes(
+            core::ptr::addr_of_mut!(PTR_KEY) as *mut c_void,
+            core::mem::size_of::<bindings::siphash_key_t>(),
+        );
+        // Pairs with smp_rmb() before reading ptr_key
+        smp_wmb();
+        write_once_bool(core::ptr::addr_of_mut!(FILLED_RANDOM_PTR_KEY), true);
+        0 // NOTIFY_DONE
+    }
+}
+
+/// `hash_long` composition — x86-64: hash_64_generic = multiply by
+/// GOLDEN_RATIO_64 (wrapping) and take the high bits.
+#[inline(always)]
+fn hash_long(val: u64, bits: u32) -> u64 {
+    (val.wrapping_mul(bindings::GOLDEN_RATIO_64) >> (64 - bits)) as u32 as u64
+}
+
+/// `__ptr_to_hashval` — exact CONFIG_64BIT branch: siphash masked to 32
+/// bits. Returns -EBUSY when the key is unfilled.
+unsafe fn __ptr_to_hashval(ptr: *const c_void, hashval_out: *mut u64) -> i32 {
+    unsafe {
+        if !read_once_bool(core::ptr::addr_of!(FILLED_RANDOM_PTR_KEY)) {
+            return -(bindings::EBUSY as i32);
+        }
+        // Pairs with smp_wmb() after writing ptr_key
+        smp_rmb();
+        // CONFIG_64BIT branch
+        let mut hashval = siphash_1u64(ptr as u64, core::ptr::addr_of!(PTR_KEY));
+        // Mask off the first 32 bits — explicit address modification,
+        // 32 bits is plenty for a unique ID
+        hashval &= 0xffffffff;
+        *hashval_out = hashval;
+        0
+    }
+}
+
+/// `ptr_to_hashval` — exported pass-through, exact.
+#[export]
+#[inline(never)]
+pub unsafe extern "C" fn ptr_to_hashval(ptr: *const c_void, hashval_out: *mut kernel::ffi::c_ulong) -> i32 {
+    unsafe { __ptr_to_hashval(ptr, hashval_out as *mut u64) }
+}
+
+/// `ptr_to_id` — exact: IS_ERR_OR_NULL passthrough, weak-hash debug path,
+/// unready-key error string, otherwise hashed pointer_string.
+unsafe fn ptr_to_id(buf: *mut c_char, end: *mut c_char, ptr: *const c_void, mut spec: PrintfSpec) -> *mut c_char {
+    unsafe {
+        // sizeof(ptr) == 8 on x86-64
+        let str8 = b"(____ptrval____)\0".as_ptr() as *const c_char;
+        let mut hashval: u64 = 0;
+
+        // Print the real pointer value for NULL and error pointers,
+        // as they are not actual addresses
+        let uptr = ptr as usize;
+        let is_err_or_null = ptr.is_null() || uptr >= (0usize).wrapping_sub(bindings::MAX_ERRNO as usize);
+        if is_err_or_null {
+            return pointer_string(buf, end, ptr, spec);
+        }
+
+        // When debugging early boot use non-cryptographically secure hash
+        if core::ptr::addr_of!(DEBUG_BOOT_WEAK_HASH).read_volatile() != 0 {
+            hashval = hash_long(uptr as u64, 32);
+            return pointer_string(buf, end, hashval as *const c_void, spec);
+        }
+
+        let ret = __ptr_to_hashval(ptr, &mut hashval);
+        if ret != 0 {
+            spec.field_width = (2 * core::mem::size_of::<*const c_void>()) as i32;
+            // string length must be less than default_width
+            return error_string(buf, end, str8, spec);
+        }
+
+        pointer_string(buf, end, hashval as *const c_void, spec)
+    }
+}
+
+/// no_hash_pointers — upstream static __ro_after_init, written by the
+/// early param / initcall path (transcribed with the init machinery).
+static mut NO_HASH_POINTERS: bool = false;
+
+/// `default_pointer` — exact: hash unless no_hash_pointers.
+unsafe fn default_pointer(buf: *mut c_char, end: *mut c_char, ptr: *const c_void, spec: PrintfSpec) -> *mut c_char {
+    unsafe {
+        // default is to _not_ leak addresses, so hash before printing,
+        // unless no_hash_pointers is specified on the command line
+        if core::ptr::addr_of!(NO_HASH_POINTERS).read_volatile() {
+            return pointer_string(buf, end, ptr, spec);
+        }
+        ptr_to_id(buf, end, ptr, spec)
+    }
+}

@@ -111,3 +111,35 @@ move_right/widen_string/string_nocheck/err_ptr/error_string/check_pointer.
 Next: ptr-key hashing (fill_ptr_key notifier + siphash + ptr_to_id),
 restricted_pointer/kptr_restrict, then the %p dispatch zoo. Upstream
 lines 723-900 extraction recommended next.
+
+## Pointer-hashing layer banked (compile-validated zero-warning)
+
+Coverage now through upstream ~850: string(), pointer_string, ptr_key
+siphash machinery (fill_ptr_key notifier callback, WRITE_ONCE/READ_ONCE
+volatile composition, smp_wmb/smp_rmb compiler-fence composition exact
+for x86-64 TSO), hash_long golden-ratio composition, __ptr_to_hashval/
+ptr_to_hashval (exported), ptr_to_id with IS_ERR_OR_NULL passthrough,
+default_pointer/no_hash_pointers.
+
+### Composition decisions banked
+- WRITE_ONCE/READ_ONCE: volatile read/write — exact kernel semantics.
+- smp_wmb/smp_rmb x86-64: compiler_fence(SeqCst) — upstream asm barrier().
+- hash_long: wrapping_mul(GOLDEN_RATIO_64) >> (64-bits), u32 truncation.
+- static mut + addr_of_mut!/read_volatile for __ro_after_init/__read_mostly
+  idiom — upstream statics written only in init paths.
+
+### Blocking surfaces for next session (documented, not yet resolved)
+1. restricted_pointer (upstream 855-900): in_hardirq/in_serving_softirq/
+   in_nmi preempt-count composition (header-inline machinery), current_cred/
+   has_capability_noaudit/uid_eq/gid_eq/CAP_SYSLOG credential surface,
+   kptr_restrict export (EXPORT_SYMBOL_FOR_MODULES printf_kunit variant).
+2. %p dispatch zoo (upstream 902-2400): cross-subsystem struct extraction —
+   dentry/file/bdev/uuid/netdev/clk/fwnode/device_node name fields.
+3. format_decode + vsnprintf/vprintf core (upstream ~2400-2900).
+4. scanf half (upstream ~2900-3750) — vsscanf/sscanf family.
+5. Init machinery: early_param/subsys_initcall/execute_with_initialized_rng
+   wiring — fill_ptr_key callback transcribed but registration path pending.
+
+Foundation: 1134 lines compile-validated. Validation path: printf_kunit
++ scanf_kunit both already config-enabled; Makefile swap + artifact wiring
+at closure, printk correctness cross-checked by boot-log sanity.
