@@ -303,3 +303,359 @@ pub unsafe extern "C" fn num_to_str(
         (len + width) as i32
     }
 }
+
+// ---------------------------------------------------------------------------
+// printf_spec, format flags, number() core (upstream 419-585)
+// ---------------------------------------------------------------------------
+
+// format flags — exact upstream values with semantic constraints noted
+pub(crate) const SIGN: u8 = 1; // unsigned/signed
+pub(crate) const LEFT: u8 = 2; // left justified
+pub(crate) const PLUS: u8 = 4; // show plus
+pub(crate) const SPACE: u8 = 8; // space if plus
+pub(crate) const ZEROPAD: u8 = 16; // pad with zero, must be 16 == '0' - ' '
+pub(crate) const SMALL: u8 = 32; // lowercase hex (must be 32 == 0x20)
+pub(crate) const SPECIAL: u8 = 64; // prefix hex "0x", octal "0"
+
+const _: () = assert!(ZEROPAD == b'0' - b' ');
+const _: () = assert!(SMALL == (b'a' ^ b'A'));
+
+pub(crate) const FIELD_WIDTH_MAX: i32 = (1 << 23) - 1;
+pub(crate) const PRECISION_MAX: i32 = (1 << 15) - 1;
+
+/// `struct printf_spec` — exact upstream packed layout, static_assert
+/// size 8. Fields are copied to locals at use sites per upstream practice;
+/// packed-field references are never materialized.
+#[repr(C, packed)]
+#[derive(Copy, Clone)]
+pub(crate) struct PrintfSpec {
+    pub(crate) flags: u8,   // flags to number()
+    pub(crate) base: u8,    // number base, 8, 10 or 16 only
+    pub(crate) precision: i16, // # of digits/chars
+    pub(crate) field_width: i32, // width of output field
+}
+const _: () = assert!(core::mem::size_of::<PrintfSpec>() == 8);
+
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    /// Uppercase hex digit table — migration-defined in hexdump_rust.rs
+    /// (no_mangle exact type); bindgen declares the incomplete-array form
+    /// which Rust cannot index — declared here with the exact object type.
+    static hex_asc_upper: [u8; 17];
+}
+
+/// `number` — the formatting core, exact transcription. All padding loops
+/// preserve the upstream pre-decrement iteration (off-by-one semantics
+/// included: `--field_width >= 0` iterates field_width+1 decrements worth
+/// of body executions only while the pre-decremented value stays >= 0).
+unsafe fn number(buf: *mut c_char, end: *mut c_char, mut num: u64, spec: PrintfSpec) -> *mut c_char {
+    unsafe {
+        // put_dec requires 2-byte alignment of the buffer
+        let mut tmp = [0u8; 24];
+        let locase: u8;
+        let mut sign: u8 = 0;
+        let need_pfx = (spec.flags & SPECIAL) != 0 && spec.base != 10;
+        let mut i: i32;
+        let is_zero = num == 0;
+        let mut field_width: i32 = spec.field_width;
+        let mut precision: i32 = spec.precision as i32;
+
+        // locase = 0 or 0x20. ORing digits or letters with 'locase'
+        // produces same digits or (maybe lowercased) letters
+        locase = spec.flags & SMALL;
+        let mut flags = spec.flags;
+        if flags & LEFT != 0 {
+            flags &= !ZEROPAD;
+        }
+        if flags & SIGN != 0 {
+            if (num as i64) < 0 {
+                sign = b'-';
+                num = (num as i64).wrapping_neg() as u64;
+                field_width -= 1;
+            } else if flags & PLUS != 0 {
+                sign = b'+';
+                field_width -= 1;
+            } else if flags & SPACE != 0 {
+                sign = b' ';
+                field_width -= 1;
+            }
+        }
+        if need_pfx {
+            if spec.base == 16 {
+                field_width -= 2;
+            } else if !is_zero {
+                field_width -= 1;
+            }
+        }
+
+        // generate full string in tmp[], in reverse order
+        i = 0;
+        let hex_base = hex_asc_upper.as_ptr();
+        if num < spec.base as u64 {
+            tmp[i as usize] = *hex_base.add(num as usize) | locase;
+            i += 1;
+        } else if spec.base != 10 {
+            // 8 or 16
+            let mask = (spec.base as u64) - 1;
+            let shift = if spec.base == 16 { 4 } else { 3 };
+            loop {
+                tmp[i as usize] = *hex_base.add((num as u8 & mask as u8) as usize) | locase;
+                i += 1;
+                num >>= shift;
+                if num == 0 {
+                    break;
+                }
+            }
+        } else {
+            // base 10
+            let tmp_ptr = tmp.as_mut_ptr() as *mut c_char;
+            i = (put_dec(tmp_ptr, num) as usize - tmp_ptr as usize) as i32;
+        }
+
+        // printing 100 using %2d gives "100", not "00"
+        if i > precision {
+            precision = i;
+        }
+        // leading space padding
+        field_width -= precision;
+        let mut buf = buf;
+        if flags & (ZEROPAD | LEFT) == 0 {
+            loop {
+                field_width -= 1;
+                if field_width < 0 {
+                    break;
+                }
+                if buf < end {
+                    *buf = b' ' as c_char;
+                }
+                buf = buf.add(1);
+            }
+        }
+        // sign
+        if sign != 0 {
+            if buf < end {
+                *buf = sign as c_char;
+            }
+            buf = buf.add(1);
+        }
+        // "0x" / "0" prefix
+        if need_pfx {
+            if spec.base == 16 || !is_zero {
+                if buf < end {
+                    *buf = b'0' as c_char;
+                }
+                buf = buf.add(1);
+            }
+            if spec.base == 16 {
+                if buf < end {
+                    *buf = (b'X' | locase) as c_char;
+                }
+                buf = buf.add(1);
+            }
+        }
+        // zero or space padding
+        if flags & LEFT == 0 {
+            let c = (b' ' + (flags & ZEROPAD)) as c_char;
+            loop {
+                field_width -= 1;
+                if field_width < 0 {
+                    break;
+                }
+                if buf < end {
+                    *buf = c;
+                }
+                buf = buf.add(1);
+            }
+        }
+        // hmm even more zero padding?
+        loop {
+            precision -= 1;
+            if i > precision {
+                break;
+            }
+            if buf < end {
+                *buf = b'0' as c_char;
+            }
+            buf = buf.add(1);
+        }
+        // actual digits of result
+        loop {
+            i -= 1;
+            if i < 0 {
+                break;
+            }
+            if buf < end {
+                *buf = tmp[i as usize] as c_char;
+            }
+            buf = buf.add(1);
+        }
+        // trailing space padding
+        loop {
+            field_width -= 1;
+            if field_width < 0 {
+                break;
+            }
+            if buf < end {
+                *buf = b' ' as c_char;
+            }
+            buf = buf.add(1);
+        }
+
+        buf
+    }
+}
+
+// ---------------------------------------------------------------------------
+// move_right / widen_string / string family (upstream 593-720)
+// ---------------------------------------------------------------------------
+
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    fn memset(s: *mut c_void, c: i32, n: usize) -> *mut c_void;
+    fn memmove(dest: *mut c_void, src: *const c_void, count: usize) -> *mut c_void;
+    fn errname(err: i32) -> *const c_char;
+}
+
+/// `move_right` — exact: nowhere-to-put guard, size<=spaces fill,
+/// len clamp, memmove, space fill.
+unsafe fn move_right(buf: *mut c_char, end: *mut c_char, len: u32, spaces: u32) {
+    unsafe {
+        if buf >= end {
+            // nowhere to put anything
+            return;
+        }
+        let size = end as usize - buf as usize;
+        if size <= spaces as usize {
+            memset(buf as *mut c_void, b' ' as i32, size);
+            return;
+        }
+        let mut len = len as usize;
+        if len != 0 {
+            if len > size - spaces as usize {
+                len = size - spaces as usize;
+            }
+            memmove(
+                buf.add(spaces as usize) as *mut c_void,
+                buf as *const c_void,
+                len,
+            );
+        }
+        memset(buf as *mut c_void, b' ' as i32, spaces as usize);
+    }
+}
+
+/// `widen_string` — exact: early return on fit, move_right for right
+/// justification, post-decrement space loop for left.
+unsafe fn widen_string(buf: *mut c_char, n: i32, end: *mut c_char, spec: PrintfSpec) -> *mut c_char {
+    unsafe {
+        let mut buf = buf;
+        if n >= spec.field_width {
+            // upstream likely() — behavior identical
+            return buf;
+        }
+        // we want to pad the sucker
+        let mut spaces: u32 = (spec.field_width - n) as u32;
+        if spec.flags & LEFT == 0 {
+            move_right(buf.sub(n as usize), end, n as u32, spaces);
+            return buf.add(spaces as usize);
+        }
+        loop {
+            let cur = spaces;
+            spaces = spaces.wrapping_sub(1);
+            if cur == 0 {
+                break;
+            }
+            if buf < end {
+                *buf = b' ' as c_char;
+            }
+            buf = buf.add(1);
+        }
+        buf
+    }
+}
+
+/// `string_nocheck` — exact including the post-decrement precision loop:
+/// precision -1 scans until NUL by design (lim never compares equal to
+/// zero on the unlimited path before the terminator).
+unsafe fn string_nocheck(buf: *mut c_char, end: *mut c_char, s: *const c_char, spec: PrintfSpec) -> *mut c_char {
+    unsafe {
+        let mut len: i32 = 0;
+        let mut lim: i32 = spec.precision as i32;
+        let mut buf = buf;
+        let mut s = s;
+        loop {
+            let cur = lim;
+            lim = lim.wrapping_sub(1);
+            if cur == 0 {
+                break;
+            }
+            let c = *s;
+            s = s.add(1);
+            if c == 0 {
+                break;
+            }
+            if buf < end {
+                *buf = c;
+            }
+            buf = buf.add(1);
+            len += 1;
+        }
+        widen_string(buf, len, end, spec)
+    }
+}
+
+/// `err_ptr` — exact: symbolic errname fallback to signed decimal.
+unsafe fn err_ptr(buf: *mut c_char, end: *mut c_char, ptr: *mut c_void, mut spec: PrintfSpec) -> *mut c_char {
+    unsafe {
+        let err = ptr as isize as i32;
+        let sym = errname(err);
+        if !sym.is_null() {
+            return string_nocheck(buf, end, sym, spec);
+        }
+        // Somebody passed ERR_PTR(-1234) or some other non-existing
+        // Efoo — fall back to decimal representation
+        spec.flags |= SIGN;
+        spec.base = 10;
+        // exact C conversion: int -> unsigned long long sign-extends
+        number(buf, end, err as i64 as u64, spec)
+    }
+}
+
+/// `error_string` — exact: the insane-message hard limit.
+unsafe fn error_string(buf: *mut c_char, end: *mut c_char, s: *const c_char, mut spec: PrintfSpec) -> *mut c_char {
+    unsafe {
+        // Hard limit to avoid a completely insane messages
+        if spec.precision == -1 {
+            spec.precision = (2 * core::mem::size_of::<*const c_void>()) as i16;
+        }
+        string_nocheck(buf, end, s, spec)
+    }
+}
+
+/// `check_pointer_msg` — exact. PAGE_SIZE bound plus IS_ERR_VALUE
+/// composition (unsigned comparison against -MAX_ERRNO).
+unsafe fn check_pointer_msg(ptr: *const c_void) -> *const c_char {
+    {
+        if ptr.is_null() {
+            return b"(null)\0".as_ptr() as *const c_char;
+        }
+        let uptr = ptr as usize;
+        // IS_ERR_VALUE(x): x >= (unsigned long)-MAX_ERRNO
+        if uptr < bindings::PAGE_SIZE as usize || uptr >= (0usize).wrapping_sub(bindings::MAX_ERRNO as usize) {
+            return b"(efault)\0".as_ptr() as *const c_char;
+        }
+        core::ptr::null()
+    }
+}
+
+/// `check_pointer` — exact: error-string substitution returns -EFAULT.
+unsafe fn check_pointer(buf: *mut *mut c_char, end: *mut c_char, ptr: *const c_void, spec: PrintfSpec) -> i32 {
+    unsafe {
+        let err_msg = check_pointer_msg(ptr);
+        if !err_msg.is_null() {
+            *buf = error_string(*buf, end, err_msg, spec);
+            return -(bindings::EFAULT as i32);
+        }
+        0
+    }
+}

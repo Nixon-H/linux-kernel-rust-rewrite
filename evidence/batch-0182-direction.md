@@ -89,3 +89,25 @@ bit-convert, never sign-extend) now has two independent instances.
 number() core (upstream 458-585) — sign/locase/pfx logic, zero-padding
 interplay, precision truncation, width-padding loop. printf_spec struct
 (packed, size 8) and FORMAT_STATE enum at upstream lines 424-455.
+
+## number() core + string family banked (compile-validated zero-warning)
+
+Coverage now extends through upstream line ~720: printf_spec packed struct
+(size-8 static_asserted), format flags with semantic constraints, number()
+core (sign/pfx/zero-pad interplay exact, pre-decrement loop semantics),
+move_right/widen_string/string_nocheck/err_ptr/error_string/check_pointer.
+
+### Transcription notes banked
+- hex_asc_upper: migration-defined static in hexdump_rust.rs (no_mangle);
+  extern-declared with exact [u8; 17] type — bindgen incomplete array
+  unusable for indexing (batch-0178 class).
+- while(lim--) post-decrement loops transcribed as cur/lim pattern;
+  precision -1 scans to NUL by design.
+- err_ptr number() call: int err converts to u64 via sign-extension
+  (`err as i64 as u64`) — exact C conversion semantics.
+- IS_ERR_VALUE composition: unsigned >= (0usize).wrapping_sub(MAX_ERRNO).
+
+### Continuation
+Next: ptr-key hashing (fill_ptr_key notifier + siphash + ptr_to_id),
+restricted_pointer/kptr_restrict, then the %p dispatch zoo. Upstream
+lines 723-900 extraction recommended next.
