@@ -1630,6 +1630,20 @@
    "kind": "c_source",
    "sha256": "d8b17bfce4cf660d5cdf6096a06e727f3364f2be58ac7f53bda6d413a49e5f5c",
    "source_path": "kernel/printk/printk_safe.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/entry/syscall-common.c.rs",
+   "integrated_path": "kernel/entry/syscall_common_rust.rs",
+   "kind": "c_source",
+   "sha256": "f2fdc6dc04e964f82ec7b67840606a883648401005fa05cb3bc0d596b9c927e5",
+   "source_path": "kernel/entry/syscall-common.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/mmzone.c.rs",
+   "integrated_path": "mm/mmzone_rust.rs",
+   "kind": "c_source",
+   "sha256": "2c50d81067de482274b587576fba4741b352c03a7199923389c4c2086b872d8b",
+   "source_path": "mm/mmzone.c"
   }
  ],
  "control_files": {
@@ -1652,6 +1666,10 @@
   "kernel/dma/Makefile": {
    "bytes": 470,
    "sha256": "a5bb3de836f58a7974dc85efcdc1fd4f16d45cbd8950cef36500d21bed1b8001"
+  },
+  "kernel/entry/Makefile": {
+   "bytes": 672,
+   "sha256": "9afd8fc9df81317d30a0e003777705e1732bf1d0a0192e97c160b04baf54bc3d"
   },
   "kernel/irq/Makefile": {
    "bytes": 874,
@@ -1750,8 +1768,8 @@
    "sha256": "2414933569da90f6911c3b262d856e248c51ba51a791bfe2b1183d0ead905209"
   },
   "mm/Makefile": {
-   "bytes": 5493,
-   "sha256": "fb14b198e3551e263ae94f1ec5278d954f37d3d70c08c15ba9841474aee47f3c"
+   "bytes": 5498,
+   "sha256": "ef03a80d2f44619d724fa2902a3d21621ce6f4b829a77af1714b126ecb713461"
   },
   "rust/bindings/bindings_helper.h": {
    "bytes": 9364,
@@ -2197,7 +2215,9 @@
   "kernel/dma.c",
   "kernel/dma/remap.c",
   "kernel/locking/qrwlock.c",
-  "kernel/printk/printk_safe.c"
+  "kernel/printk/printk_safe.c",
+  "kernel/entry/syscall-common.c",
+  "mm/mmzone.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2400,7 +2420,8 @@
   "0199-kernel-range-extable-rust.patch",
   "0200-kernel-rcu-sync-rust.patch",
   "0201-kernel-staticcall-dma-remap-rust.patch",
-  "0202-kernel-qrwlock-printksafe-rust.patch"
+  "0202-kernel-qrwlock-printksafe-rust.patch",
+  "0203-mm-mmzone-syscallcommon-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
