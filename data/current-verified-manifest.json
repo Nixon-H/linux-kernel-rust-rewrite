@@ -1511,6 +1511,20 @@
    "kind": "c_source",
    "sha256": "e65718f40ab3f89033a565def099bfc7b0f24d2384050a14877d27d775b03ad1",
    "source_path": "kernel/irq/dummychip.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/irq/migration.c.rs",
+   "integrated_path": "kernel/irq/migration_rust.rs",
+   "kind": "c_source",
+   "sha256": "8da922a89e4e20699fb58d99fd23eca51fe1bda89e5b0fc77652eb05b76d3776",
+   "source_path": "kernel/irq/migration.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/irq/affinity.c.rs",
+   "integrated_path": "kernel/irq/affinity_rust.rs",
+   "kind": "c_source",
+   "sha256": "97a6df3493fce3400ce499655c89303531ddcd0a411495e12d88e41d363f7050",
+   "source_path": "kernel/irq/affinity.c"
   }
  ],
  "control_files": {
@@ -1615,12 +1629,12 @@
    "sha256": "515c849f73973b9e0444ad044409ffdd7b6f5b470a5f9c1ce7f7f7df7254c27d"
   },
   "rust/helpers/bug.c": {
-   "bytes": 402,
-   "sha256": "5a4ea632e1d23bec72f6f520b8fd65c25ef3cc85827163a429aa1f63eecd4500"
+   "bytes": 994,
+   "sha256": "1de30e02a85d573926dbf8f47331be40e32cfb7af4e7642c9b5173e6e25d725f"
   },
   "rust/helpers/cpumask.c": {
-   "bytes": 2626,
-   "sha256": "cc96feb8a9c09d0aea5abf1345c14a1ba5fefecf09103ef1b9e8f627a6ba84df"
+   "bytes": 2875,
+   "sha256": "14862ee43dedf77950578a3f55712a13521226707a939c895e691a378c7e34f1"
   },
   "rust/helpers/decompress_diag.c": {
    "bytes": 403,
@@ -1811,8 +1825,8 @@
    "sha256": "fb14b198e3551e263ae94f1ec5278d954f37d3d70c08c15ba9841474aee47f3c"
   },
   "kernel/irq/Makefile": {
-   "bytes": 844,
-   "sha256": "a8a731256925060ed590411e12130f0861114f48d4aaf3b4ab66f6da703dac88"
+   "bytes": 854,
+   "sha256": "bf57927aff07e0c6a80859e0bf2fea286a6294e26f69fa21325471636575fcea"
   }
  },
  "deleted_c_sources": [
@@ -2028,7 +2042,9 @@
   "lib/tests/printf_kunit.c",
   "kernel/time/timecounter.c",
   "mm/folio-compat.c",
-  "kernel/irq/dummychip.c"
+  "kernel/irq/dummychip.c",
+  "kernel/irq/migration.c",
+  "kernel/irq/affinity.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2221,7 +2237,8 @@
   "0189-timecounter-rust.patch",
   "0190-xarray-component-header-truth.patch",
   "0191-folio-compat-rust.patch",
-  "0192-dummychip-rust.patch"
+  "0192-dummychip-rust.patch",
+  "0193-irq-migration-affinity-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

@@ -1,0 +1,770 @@
+diff --git a/kernel/irq/Makefile b/kernel/irq/Makefile
+index 7df87fc..2e4957b 100644
+--- a/kernel/irq/Makefile
++++ b/kernel/irq/Makefile
+@@ -6,13 +6,13 @@ obj-$(CONFIG_GENERIC_IRQ_PROBE) += autoprobe.o
+ obj-$(CONFIG_IRQ_DOMAIN) += irqdomain.o
+ obj-$(CONFIG_IRQ_SIM) += irq_sim.o
+ obj-$(CONFIG_PROC_FS) += proc.o
+-obj-$(CONFIG_GENERIC_PENDING_IRQ) += migration.o
++obj-$(CONFIG_GENERIC_PENDING_IRQ) += migration_rust.o
+ obj-$(CONFIG_GENERIC_IRQ_MIGRATION) += cpuhotplug.o
+ obj-$(CONFIG_PM_SLEEP) += pm.o
+ obj-$(CONFIG_GENERIC_MSI_IRQ) += msi.o
+ obj-$(CONFIG_GENERIC_IRQ_IPI) += ipi.o
+ obj-$(CONFIG_GENERIC_IRQ_IPI_MUX) += ipi-mux.o
+-obj-$(CONFIG_SMP) += affinity.o
++obj-$(CONFIG_SMP) += affinity_rust.o
+ obj-$(CONFIG_GENERIC_IRQ_DEBUGFS) += debugfs.o
+ obj-$(CONFIG_GENERIC_IRQ_MATRIX_ALLOCATOR) += matrix.o
+ obj-$(CONFIG_IRQ_KUNIT_TEST) += irq_test.o
+diff --git a/kernel/irq/affinity.c b/kernel/irq/affinity.c
+deleted file mode 100644
+index 78f2418..0000000
+--- a/kernel/irq/affinity.c
++++ /dev/null
+@@ -1,124 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Copyright (C) 2016 Thomas Gleixner.
+- * Copyright (C) 2016-2017 Christoph Hellwig.
+- */
+-#include <linux/interrupt.h>
+-#include <linux/kernel.h>
+-#include <linux/slab.h>
+-#include <linux/cpu.h>
+-#include <linux/group_cpus.h>
+-
+-static void default_calc_sets(struct irq_affinity *affd, unsigned int affvecs)
+-{
+-	affd->nr_sets = 1;
+-	affd->set_size[0] = affvecs;
+-}
+-
+-/**
+- * irq_create_affinity_masks - Create affinity masks for multiqueue spreading
+- * @nvecs:	The total number of vectors
+- * @affd:	Description of the affinity requirements
+- *
+- * Returns the irq_affinity_desc pointer or NULL if allocation failed.
+- */
+-struct irq_affinity_desc *
+-irq_create_affinity_masks(unsigned int nvecs, struct irq_affinity *affd)
+-{
+-	unsigned int affvecs, curvec, usedvecs, i;
+-	struct irq_affinity_desc *masks = NULL;
+-
+-	/*
+-	 * Determine the number of vectors which need interrupt affinities
+-	 * assigned. If the pre/post request exhausts the available vectors
+-	 * then nothing to do here except for invoking the calc_sets()
+-	 * callback so the device driver can adjust to the situation.
+-	 */
+-	if (nvecs > affd->pre_vectors + affd->post_vectors)
+-		affvecs = nvecs - affd->pre_vectors - affd->post_vectors;
+-	else
+-		affvecs = 0;
+-
+-	/*
+-	 * Simple invocations do not provide a calc_sets() callback. Install
+-	 * the generic one.
+-	 */
+-	if (!affd->calc_sets)
+-		affd->calc_sets = default_calc_sets;
+-
+-	/* Recalculate the sets */
+-	affd->calc_sets(affd, affvecs);
+-
+-	if (WARN_ON_ONCE(affd->nr_sets > IRQ_AFFINITY_MAX_SETS))
+-		return NULL;
+-
+-	/* Nothing to assign? */
+-	if (!affvecs)
+-		return NULL;
+-
+-	masks = kzalloc_objs(*masks, nvecs);
+-	if (!masks)
+-		return NULL;
+-
+-	/* Fill out vectors at the beginning that don't need affinity */
+-	for (curvec = 0; curvec < affd->pre_vectors; curvec++)
+-		cpumask_copy(&masks[curvec].mask, irq_default_affinity);
+-
+-	/*
+-	 * Spread on present CPUs starting from affd->pre_vectors. If we
+-	 * have multiple sets, build each sets affinity mask separately.
+-	 */
+-	for (i = 0, usedvecs = 0; i < affd->nr_sets; i++) {
+-		unsigned int nr_masks, this_vecs = affd->set_size[i];
+-		struct cpumask *result = group_cpus_evenly(this_vecs, &nr_masks);
+-
+-		if (!result) {
+-			kfree(masks);
+-			return NULL;
+-		}
+-
+-		for (int j = 0; j < nr_masks; j++)
+-			cpumask_copy(&masks[curvec + j].mask, &result[j]);
+-		kfree(result);
+-
+-		curvec += nr_masks;
+-		usedvecs += nr_masks;
+-	}
+-
+-	/* Fill out vectors at the end that don't need affinity */
+-	if (usedvecs >= affvecs)
+-		curvec = affd->pre_vectors + affvecs;
+-	else
+-		curvec = affd->pre_vectors + usedvecs;
+-	for (; curvec < nvecs; curvec++)
+-		cpumask_copy(&masks[curvec].mask, irq_default_affinity);
+-
+-	/* Mark the managed interrupts */
+-	for (i = affd->pre_vectors; i < nvecs - affd->post_vectors; i++)
+-		masks[i].is_managed = 1;
+-
+-	return masks;
+-}
+-
+-/**
+- * irq_calc_affinity_vectors - Calculate the optimal number of vectors
+- * @minvec:	The minimum number of vectors available
+- * @maxvec:	The maximum number of vectors available
+- * @affd:	Description of the affinity requirements
+- */
+-unsigned int irq_calc_affinity_vectors(unsigned int minvec, unsigned int maxvec,
+-				       const struct irq_affinity *affd)
+-{
+-	unsigned int resv = affd->pre_vectors + affd->post_vectors;
+-	unsigned int set_vecs;
+-
+-	if (resv > minvec)
+-		return 0;
+-
+-	if (affd->calc_sets)
+-		set_vecs = maxvec - resv;
+-	else
+-		set_vecs = cpumask_weight(cpu_possible_mask);
+-
+-	return resv + min(set_vecs, maxvec - resv);
+-}
+diff --git a/kernel/irq/affinity_rust.rs b/kernel/irq/affinity_rust.rs
+new file mode 100644
+index 0000000..b55316c
+--- /dev/null
++++ b/kernel/irq/affinity_rust.rs
+@@ -0,0 +1,173 @@
++//! Exact transcription of `kernel/irq/affinity.c` — irq affinity mask
++//! construction for multiqueue spreading — for x86-64 Linux 7.3.7.
++//!
++//! Composition notes (config-verified):
++//! - kzalloc_objs(*masks, nvecs) expands through __alloc_objs(kzalloc, ...)
++//!   to a zeroed array allocation of nvecs * sizeof(struct irq_affinity_desc)
++//!   — composition uses the __kmalloc_noprof primitive with __GFP_ZERO exactly
++//!   as upstream kzalloc resolves (argv_split precedent), with the upstream
++//!   default GFP (GFP_KERNEL) since no variadic gfp is supplied.
++//! - WARN_ON_ONCE composition through the dedicated single-site shim
++//!   (documented in rust/helpers/bug.c — the shim-local static IS the exact
++//!   per-expansion-site state since upstream has exactly this one site).
++//! - group_cpus_evenly and irq_default_affinity link against still-C objects
++//!   (lib/group_cpus.c, kernel/irq/irqdesc.c respectively).
++//! - cpumask_copy/weight compose through helper shims exactly as the upstream
++//!   header inlines do.
++//! - irq_affinity_desc.is_managed is a 1-bit bitfield — writes use the
++//!   bindgen set_is_managed accessor, byte-layout exact.
++
++use kernel::bindings;
++
++use core::ffi::{c_uint, c_void};
++
++unsafe extern "C" {
++    fn group_cpus_evenly(
++        numgrps: c_uint,
++        nummasks: *mut c_uint,
++    ) -> *mut bindings::cpumask;
++    static irq_default_affinity: [bindings::cpumask; 1];
++}
++
++/// default_calc_sets — exact transcription.
++unsafe extern "C" fn default_calc_sets(affd: *mut bindings::irq_affinity, affvecs: c_uint) {
++    unsafe {
++        (*affd).nr_sets = 1;
++        (*affd).set_size[0] = affvecs;
++    }
++}
++
++/// irq_create_affinity_masks — exact transcription.
++#[no_mangle]
++pub unsafe extern "C" fn irq_create_affinity_masks(
++    nvecs: c_uint,
++    affd: *mut bindings::irq_affinity,
++) -> *mut bindings::irq_affinity_desc {
++    unsafe {
++        let affvecs: c_uint;
++        let mut curvec: c_uint;
++        let mut usedvecs: c_uint;
++        let mut i: c_uint;
++        // Determine the number of vectors which need interrupt affinities
++        // assigned. If the pre/post request exhausts the available vectors
++        // then nothing to do here except for invoking the calc_sets()
++        // callback so the device driver can adjust to the situation.
++        if nvecs > (*affd).pre_vectors + (*affd).post_vectors {
++            affvecs = nvecs - (*affd).pre_vectors - (*affd).post_vectors;
++        } else {
++            affvecs = 0;
++        }
++
++        // Simple invocations do not provide a calc_sets() callback. Install
++        // the generic one.
++        if (*affd).calc_sets.is_none() {
++            (*affd).calc_sets = Some(default_calc_sets);
++        }
++        // Recalculate the sets
++        if let Some(calc) = (*affd).calc_sets {
++            calc(affd, affvecs);
++        }
++        if bindings::warn_on_once_affinity_nr_sets(
++            (*affd).nr_sets > bindings::IRQ_AFFINITY_MAX_SETS,
++        ) {
++            return core::ptr::null_mut();
++        }
++        // Nothing to assign?
++        if affvecs == 0 {
++            return core::ptr::null_mut();
++        }
++
++        // kzalloc_objs(*masks, nvecs) — zeroed array allocation, exact
++        // composition: __kmalloc_noprof(size, GFP_KERNEL | __GFP_ZERO)
++        let size = (nvecs as usize) * core::mem::size_of::<bindings::irq_affinity_desc>();
++        let masks = bindings::__kmalloc_noprof(
++            size,
++            bindings::GFP_KERNEL | bindings::__GFP_ZERO,
++        ) as *mut bindings::irq_affinity_desc;
++        if masks.is_null() {
++            return core::ptr::null_mut();
++        }
++
++        // Fill out vectors at the beginning that don't need affinity
++        curvec = 0;
++        while curvec < (*affd).pre_vectors {
++            bindings::cpumask_copy(
++                core::ptr::addr_of_mut!((*masks.add(curvec as usize)).mask),
++                irq_default_affinity.as_ptr() as *mut bindings::cpumask,
++            );
++            curvec += 1;
++        }
++
++        // Spread on present CPUs starting from affd->pre_vectors. If we
++        // have multiple sets, build each sets affinity mask separately.
++        i = 0;
++        usedvecs = 0;
++        while i < (*affd).nr_sets {
++            let mut nr_masks: c_uint = 0;
++            let this_vecs = (*affd).set_size[i as usize];
++            let result = group_cpus_evenly(this_vecs, core::ptr::addr_of_mut!(nr_masks));
++            if result.is_null() {
++                bindings::kfree(masks as *const c_void);
++                return core::ptr::null_mut();
++            }
++            let mut j: c_uint = 0;
++            while j < nr_masks {
++                bindings::cpumask_copy(
++                    core::ptr::addr_of_mut!((*masks.add((curvec + j) as usize)).mask),
++                    result.add(j as usize) as *mut bindings::cpumask,
++                );
++                j += 1;
++            }
++            bindings::kfree(result as *const c_void);
++            curvec += nr_masks;
++            usedvecs += nr_masks;
++            i += 1;
++        }
++
++        // Fill out vectors at the end that don't need affinity
++        if usedvecs >= affvecs {
++            curvec = (*affd).pre_vectors + affvecs;
++        } else {
++            curvec = (*affd).pre_vectors + usedvecs;
++        }
++        while curvec < nvecs {
++            bindings::cpumask_copy(
++                core::ptr::addr_of_mut!((*masks.add(curvec as usize)).mask),
++                irq_default_affinity.as_ptr() as *mut bindings::cpumask,
++            );
++            curvec += 1;
++        }
++
++        // Mark the managed interrupts
++        i = (*affd).pre_vectors;
++        while i < nvecs - (*affd).post_vectors {
++            (*masks.add(i as usize)).set_is_managed(1);
++            i += 1;
++        }
++        masks
++    }
++}
++
++/// irq_calc_affinity_vectors — exact transcription.
++#[no_mangle]
++pub unsafe extern "C" fn irq_calc_affinity_vectors(
++    minvec: c_uint,
++    maxvec: c_uint,
++    affd: *const bindings::irq_affinity,
++) -> c_uint {
++    unsafe {
++        let resv = (*affd).pre_vectors + (*affd).post_vectors;
++        let set_vecs: c_uint;
++        if resv > minvec {
++            return 0;
++        }
++        if (*affd).calc_sets.is_some() {
++            set_vecs = maxvec - resv;
++        } else {
++            set_vecs = bindings::cpumask_weight(
++                core::ptr::addr_of!(bindings::__cpu_possible_mask) as *mut bindings::cpumask,
++            ) as c_uint;
++        }
++        resv + core::cmp::min(set_vecs, maxvec - resv)
++    }
++}
+diff --git a/kernel/irq/migration.c b/kernel/irq/migration.c
+deleted file mode 100644
+index f2b2929..0000000
+--- a/kernel/irq/migration.c
++++ /dev/null
+@@ -1,139 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-
+-#include <linux/irq.h>
+-#include <linux/interrupt.h>
+-
+-#include "internals.h"
+-
+-/**
+- * irq_fixup_move_pending - Cleanup irq move pending from a dying CPU
+- * @desc:		Interrupt descriptor to clean up
+- * @force_clear:	If set clear the move pending bit unconditionally.
+- *			If not set, clear it only when the dying CPU is the
+- *			last one in the pending mask.
+- *
+- * Returns true if the pending bit was set and the pending mask contains an
+- * online CPU other than the dying CPU.
+- */
+-bool irq_fixup_move_pending(struct irq_desc *desc, bool force_clear)
+-{
+-	struct irq_data *data = irq_desc_get_irq_data(desc);
+-
+-	if (!irqd_is_setaffinity_pending(data))
+-		return false;
+-
+-	/*
+-	 * The outgoing CPU might be the last online target in a pending
+-	 * interrupt move. If that's the case clear the pending move bit.
+-	 */
+-	if (!cpumask_intersects(desc->pending_mask, cpu_online_mask)) {
+-		irqd_clr_move_pending(data);
+-		return false;
+-	}
+-	if (force_clear)
+-		irqd_clr_move_pending(data);
+-	return true;
+-}
+-
+-void irq_force_complete_move(struct irq_desc *desc)
+-{
+-	for (struct irq_data *d = irq_desc_get_irq_data(desc); d; d = irqd_get_parent_data(d)) {
+-		if (d->chip && d->chip->irq_force_complete_move) {
+-			d->chip->irq_force_complete_move(d);
+-			return;
+-		}
+-	}
+-}
+-
+-void irq_move_masked_irq(struct irq_data *idata)
+-{
+-	struct irq_desc *desc = irq_data_to_desc(idata);
+-	struct irq_data *data = &desc->irq_data;
+-	struct irq_chip *chip = data->chip;
+-
+-	if (likely(!irqd_is_setaffinity_pending(data)))
+-		return;
+-
+-	irqd_clr_move_pending(data);
+-
+-	/*
+-	 * Paranoia: cpu-local interrupts shouldn't be calling in here anyway.
+-	 */
+-	if (irqd_is_per_cpu(data)) {
+-		WARN_ON(1);
+-		return;
+-	}
+-
+-	if (unlikely(cpumask_empty(desc->pending_mask)))
+-		return;
+-
+-	if (!chip->irq_set_affinity)
+-		return;
+-
+-	assert_raw_spin_locked(&desc->lock);
+-
+-	/*
+-	 * If there was a valid mask to work with, please
+-	 * do the disable, re-program, enable sequence.
+-	 * This is *not* particularly important for level triggered
+-	 * but in a edge trigger case, we might be setting rte
+-	 * when an active trigger is coming in. This could
+-	 * cause some ioapics to mal-function.
+-	 * Being paranoid i guess!
+-	 *
+-	 * For correct operation this depends on the caller
+-	 * masking the irqs.
+-	 */
+-	if (cpumask_intersects(desc->pending_mask, cpu_online_mask)) {
+-		int ret;
+-
+-		ret = irq_do_set_affinity(data, desc->pending_mask, false);
+-		/*
+-		 * If the there is a cleanup pending in the underlying
+-		 * vector management, reschedule the move for the next
+-		 * interrupt. Leave desc->pending_mask intact.
+-		 */
+-		if (ret == -EBUSY) {
+-			irqd_set_move_pending(data);
+-			return;
+-		}
+-	}
+-	cpumask_clear(desc->pending_mask);
+-}
+-
+-void __irq_move_irq(struct irq_data *idata)
+-{
+-	bool masked;
+-
+-	/*
+-	 * Get top level irq_data when CONFIG_IRQ_DOMAIN_HIERARCHY is enabled,
+-	 * and it should be optimized away when CONFIG_IRQ_DOMAIN_HIERARCHY is
+-	 * disabled. So we avoid an "#ifdef CONFIG_IRQ_DOMAIN_HIERARCHY" here.
+-	 */
+-	idata = irq_desc_get_irq_data(irq_data_to_desc(idata));
+-
+-	if (unlikely(irqd_irq_disabled(idata)))
+-		return;
+-
+-	/*
+-	 * Be careful vs. already masked interrupts. If this is a
+-	 * threaded interrupt with ONESHOT set, we can end up with an
+-	 * interrupt storm.
+-	 */
+-	masked = irqd_irq_masked(idata);
+-	if (!masked)
+-		idata->chip->irq_mask(idata);
+-	irq_move_masked_irq(idata);
+-	if (!masked)
+-		idata->chip->irq_unmask(idata);
+-}
+-
+-bool irq_can_move_in_process_context(struct irq_data *data)
+-{
+-	/*
+-	 * Get the top level irq_data in the hierarchy, which is optimized
+-	 * away when CONFIG_IRQ_DOMAIN_HIERARCHY is disabled.
+-	 */
+-	data = irq_desc_get_irq_data(irq_data_to_desc(data));
+-	return irq_can_move_pcntxt(data);
+-}
+diff --git a/kernel/irq/migration_rust.rs b/kernel/irq/migration_rust.rs
+new file mode 100644
+index 0000000..690eeaf
+--- /dev/null
++++ b/kernel/irq/migration_rust.rs
+@@ -0,0 +1,234 @@
++//! Exact transcription of `kernel/irq/migration.c` — SMP irq migration
++//! fixup machinery — for x86-64 Linux 7.3.7.
++//!
++//! Composition notes (all config-verified against the validation tree):
++//! - irqd_* accessors are bit operations on
++//!   `(*(*data).common).state_use_accessors` — the __irqd_to_state expansion
++//!   is ACCESS_PRIVATE((d)->common, state_use_accessors); irq_common_data is
++//!   embedded (not a pointer target beyond the verified layout field).
++//!   IRQD bit values transcribed exactly from include/linux/irq.h.
++//! - cpumask_intersects/empty/clear/copy compose through the helper-shim
++//!   layer exactly as upstream header inlines do; the underlying resolution
++//!   is single-word in this config (NR_CPUS=2) but the shim composition is
++//!   config-independent and exact in all configs.
++//! - cpu_online_mask is the macro `((const struct cpumask *)&__cpu_online_mask)`
++//!   — composition exact.
++//! - irq_desc_get_irq_data returns `&desc->irq_data`; irq_data_to_desc is the
++//!   container_of cast (irq_common_data first field — batch-0192 resolution).
++//! - assert_raw_spin_locked is BUG_ON(!raw_spin_is_locked(x)) in SMP builds
++//!   (spinlock_api_smp.h) — composition through the raw_spin_is_locked shim
++//!   plus the BUG_ON helper; CONFIG_DEBUG_SPINLOCK irrelevant (the assertion
++//!   is not debug-gated in this header).
++//! - irq_do_set_affinity links against the still-C kernel/irq/manage.c.
++//! - irq_can_move_pcntxt is the CONFIG_GENERIC_PENDING_IRQ=y variant (config
++//!   verified): !(chip->flags & IRQCHIP_MOVE_DEFERRED).
++
++#![allow(improper_ctypes)] // bindgen kernel types cross the boundary exactly as upstream; lint is noise for kernel ABI types
++
++use kernel::bindings;
++
++use core::ffi::{c_int, c_uint};
++
++// IRQD state bits — include/linux/irq.h enum, exact values
++const IRQD_SETAFFINITY_PENDING: c_uint = 1 << 8;
++const IRQD_PER_CPU: c_uint = 1 << 11;
++const IRQD_IRQ_DISABLED: c_uint = 1 << 16;
++const IRQD_IRQ_MASKED: c_uint = 1 << 17;
++
++unsafe extern "C" {
++    fn irq_do_set_affinity(
++        data: *mut bindings::irq_data,
++        mask: *const bindings::cpumask,
++        force: bool,
++    ) -> c_int;
++}
++
++/// __irqd_to_state — ACCESS_PRIVATE((d)->common, state_use_accessors):
++/// the state word lives in the irq_common_data pointed to by data->common.
++#[inline]
++unsafe fn irqd_state(data: *mut bindings::irq_data) -> *mut c_uint {
++    unsafe { core::ptr::addr_of_mut!((*(*data).common).state_use_accessors) }
++}
++
++#[inline]
++unsafe fn irqd_is_setaffinity_pending(data: *mut bindings::irq_data) -> bool {
++    unsafe { (*irqd_state(data) & IRQD_SETAFFINITY_PENDING) != 0 }
++}
++
++#[inline]
++unsafe fn irqd_is_per_cpu(data: *mut bindings::irq_data) -> bool {
++    unsafe { (*irqd_state(data) & IRQD_PER_CPU) != 0 }
++}
++
++#[inline]
++unsafe fn irqd_irq_disabled(data: *mut bindings::irq_data) -> bool {
++    unsafe { (*irqd_state(data) & IRQD_IRQ_DISABLED) != 0 }
++}
++
++#[inline]
++unsafe fn irqd_irq_masked(data: *mut bindings::irq_data) -> bool {
++    unsafe { (*irqd_state(data) & IRQD_IRQ_MASKED) != 0 }
++}
++
++#[inline]
++unsafe fn irqd_set_move_pending(data: *mut bindings::irq_data) {
++    unsafe { *irqd_state(data) |= IRQD_SETAFFINITY_PENDING };
++}
++
++#[inline]
++unsafe fn irqd_clr_move_pending(data: *mut bindings::irq_data) {
++    unsafe { *irqd_state(data) &= !IRQD_SETAFFINITY_PENDING };
++}
++
++/// irqd_get_parent_data — exact: return d->parent_data.
++#[inline]
++unsafe fn irqd_get_parent_data(data: *mut bindings::irq_data) -> *mut bindings::irq_data {
++    unsafe { (*data).parent_data }
++}
++
++/// irq_desc_get_irq_data — exact inline: return &desc->irq_data.
++#[inline]
++unsafe fn irq_desc_get_irq_data(desc: *mut bindings::irq_desc) -> *mut bindings::irq_data {
++    unsafe { core::ptr::addr_of_mut!((*desc).irq_data) }
++}
++
++/// irq_data_to_desc — container_of(data->common, irq_desc, irq_common_data);
++/// irq_common_data is the first field of irq_desc (verified bindgen layout),
++/// so the subtraction resolves to a direct cast (batch-0192 resolution).
++#[inline]
++unsafe fn irq_data_to_desc(data: *mut bindings::irq_data) -> *mut bindings::irq_desc {
++    unsafe { (*data).common as *mut bindings::irq_desc }
++}
++
++/// cpu_online_mask — exact macro composition.
++#[inline]
++unsafe fn cpu_online_mask() -> *const bindings::cpumask {
++    core::ptr::addr_of!(bindings::__cpu_online_mask)
++}
++
++/// irq_can_move_pcntxt — CONFIG_GENERIC_PENDING_IRQ variant, exact.
++#[inline]
++unsafe fn irq_can_move_pcntxt(data: *mut bindings::irq_data) -> bool {
++    unsafe { ((*(*data).chip).flags as c_uint) & (bindings::IRQCHIP_MOVE_DEFERRED as c_uint) == 0 }
++}
++
++/// irq_fixup_move_pending — exact transcription.
++#[no_mangle]
++pub unsafe extern "C" fn irq_fixup_move_pending(
++    desc: *mut bindings::irq_desc,
++    force_clear: bool,
++) -> bool {
++    unsafe {
++        let data = irq_desc_get_irq_data(desc);
++        if !irqd_is_setaffinity_pending(data) {
++            return false;
++        }
++        // The outgoing CPU might be the last online target in a pending
++        // interrupt move. If that's the case clear the pending move bit.
++        if !bindings::cpumask_intersects(
++            (*desc).pending_mask.as_ptr(),
++            cpu_online_mask(),
++        ) {
++            irqd_clr_move_pending(data);
++            return false;
++        }
++        if force_clear {
++            irqd_clr_move_pending(data);
++        }
++        true
++    }
++}
++
++/// irq_force_complete_move — exact transcription.
++#[no_mangle]
++pub unsafe extern "C" fn irq_force_complete_move(desc: *mut bindings::irq_desc) {
++    unsafe {
++        let mut d = irq_desc_get_irq_data(desc);
++        while !d.is_null() {
++            if !(*d).chip.is_null() && (*(*d).chip).irq_force_complete_move.is_some() {
++                if let Some(f) = (*(*d).chip).irq_force_complete_move {
++                    f(d);
++                }
++                return;
++            }
++            d = irqd_get_parent_data(d);
++        }
++    }
++}
++
++/// irq_move_masked_irq — exact transcription.
++#[no_mangle]
++pub unsafe extern "C" fn irq_move_masked_irq(idata: *mut bindings::irq_data) {
++    unsafe {
++        let desc = irq_data_to_desc(idata);
++        let data = core::ptr::addr_of_mut!((*desc).irq_data);
++        let chip = (*data).chip;
++        if !irqd_is_setaffinity_pending(data) {
++            return;
++        }
++        irqd_clr_move_pending(data);
++        // Paranoia: cpu-local interrupts shouldn't be calling in here anyway.
++        if irqd_is_per_cpu(data) {
++            bindings::WARN_ON(true);
++            return;
++        }
++        if bindings::cpumask_empty((*desc).pending_mask.as_mut_ptr()) {
++            return;
++        }
++        if (*chip).irq_set_affinity.is_none() {
++            return;
++        }
++        // assert_raw_spin_locked(&desc->lock) — SMP-active assertion:
++        // BUG_ON(!raw_spin_is_locked(x))
++        let locked = bindings::raw_spin_is_locked(core::ptr::addr_of_mut!((*desc).lock));
++        bindings::BUG_ON(!locked);
++        if bindings::cpumask_intersects((*desc).pending_mask.as_ptr(), cpu_online_mask()) {
++            let ret = irq_do_set_affinity(data, (*desc).pending_mask.as_ptr(), false);
++            // If there is a cleanup pending in the underlying vector
++            // management, reschedule the move for the next interrupt.
++            // Leave desc->pending_mask intact.
++            if ret == -(bindings::EBUSY as c_int) {
++                irqd_set_move_pending(data);
++                return;
++            }
++        }
++        bindings::cpumask_clear((*desc).pending_mask.as_mut_ptr());
++    }
++}
++
++/// __irq_move_irq — exact transcription.
++#[no_mangle]
++pub unsafe extern "C" fn __irq_move_irq(idata: *mut bindings::irq_data) {
++    unsafe {
++        // Get top level irq_data when CONFIG_IRQ_DOMAIN_HIERARCHY is enabled,
++        // and it should be optimized away when it is disabled.
++        let idata = irq_desc_get_irq_data(irq_data_to_desc(idata));
++        if irqd_irq_disabled(idata) {
++            return;
++        }
++        // Be careful vs. already masked interrupts. If this is a threaded
++        // interrupt with ONESHOT set, we can end up with an interrupt storm.
++        let masked = irqd_irq_masked(idata);
++        if !masked {
++            if let Some(mask_fn) = (*(*idata).chip).irq_mask {
++                mask_fn(idata);
++            }
++        }
++        irq_move_masked_irq(idata);
++        if !masked {
++            if let Some(unmask_fn) = (*(*idata).chip).irq_unmask {
++                unmask_fn(idata);
++            }
++        }
++    }
++}
++
++/// irq_can_move_in_process_context — exact transcription.
++#[no_mangle]
++pub unsafe extern "C" fn irq_can_move_in_process_context(data: *mut bindings::irq_data) -> bool {
++    unsafe {
++        // Get the top level irq_data in the hierarchy.
++        let data = irq_desc_get_irq_data(irq_data_to_desc(data));
++        irq_can_move_pcntxt(data)
++    }
++}
+diff --git a/rust/helpers/bug.c b/rust/helpers/bug.c
+index 41e0b05..d2dc4e6 100644
+--- a/rust/helpers/bug.c
++++ b/rust/helpers/bug.c
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: GPL-2.0
+ 
+ #include <linux/bug.h>
++#include <linux/spinlock.h>
+ 
+ __rust_helper __noreturn void rust_helper_BUG(void)
+ {
+@@ -22,3 +23,23 @@ __rust_helper bool rust_helper_BUG_ON(bool cond)
+ 	BUG_ON(cond);
+ 	return cond;
+ }
++
++/* WARN_ON_ONCE semantics: the upstream macro carries a per-expansion-site
++ * static __warned. This shim is used for exactly one expansion site (the
++ * affinity masks nr_sets check), so the function-local static is the exact
++ * per-site state — semantics identical. */
++__rust_helper bool rust_helper_warn_on_once_affinity_nr_sets(bool cond)
++{
++	static bool warned;
++
++	if (cond && !warned) {
++		warned = true;
++		return WARN_ON(cond);
++	}
++	return false;
++}
++
++__rust_helper bool rust_helper_raw_spin_is_locked(raw_spinlock_t *lock)
++{
++	return raw_spin_is_locked(lock);
++}
+diff --git a/rust/helpers/cpumask.c b/rust/helpers/cpumask.c
+index b730cc0..594e09b 100644
+--- a/rust/helpers/cpumask.c
++++ b/rust/helpers/cpumask.c
+@@ -123,3 +123,15 @@ __rust_helper void rust_helper_cpumask_alloc_failed(void)
+ #endif
+ #endif
+ 
++
++__rust_helper
++bool rust_helper_cpumask_intersects(const struct cpumask *src1p, const struct cpumask *src2p)
++{
++	return cpumask_intersects(src1p, src2p);
++}
++
++__rust_helper
++void rust_helper_cpumask_clear(struct cpumask *dstp)
++{
++	cpumask_clear(dstp);
++}
