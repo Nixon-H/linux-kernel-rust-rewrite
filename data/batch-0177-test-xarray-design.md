@@ -181,3 +181,19 @@ xas_find_chunk/xas_next_marked), compositions, helpers, harness counters,
 check_xa_err/check_xas_retry/check_xa_load/check_xa_mark_1.
 NEXT SECTIONS: check_xa_mark_2 (upstream line ~254), check_xa_mark_3,
 check_xa_shrink — file order continuation.
+
+## TRANSCRIPTION COMPLETE — full artifact compile-clean (3141 lines)
+All 28 upstream check sections + helpers + entry sequence transcribed in
+file order. Zero errors, zero warnings after removing two genuinely-unused
+encoding helpers (xa_limit_31b, xa_is_node — upstream test never exercises
+them). Harness: module+KUnit pattern per test_bitmap precedent — module
+init runs full sequence then EAGAIN-unloads; KUnit wrapper re-runs and
+asserts zero failures. NOTE: upstream suite runs twice per boot in this
+pattern; multi_store_advanced is upstream-documented as ~117M tests —
+watch boot time in validation.
+Desk-check corrections applied during transcription: xa_alloc_cyclic
+positive-clamp, XA_PRESENT=8 in xa_for_each (not 0), inverted xa_erase_index
+polarity, xas_next single-arg inline, xas_next_entry exact fast-path walk.
+Boot-validation watch items: xas_find_chunk marks union access, container_of
+shadow-node arithmetic, RETRY/RESTART/BOUNDS protocol states, order-20
+multi-index spans (1M entries each).
