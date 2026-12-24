@@ -1342,3 +1342,22 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
   (targeted kunit.filter_glob boot per the documented coverage-regression
   methodology).
 - Inventory: 203 artifacts, 200 deleted C sources, 149 series patches.
+
+## Batch 0186 (IN PROGRESS) — lib/string.c + lib/tests/string_kunit.c coupled migration
+
+State at session consolidation: string.c migration COMPLETE compile-validated
+zero-warning (unwired checkpoint committed); string_kunit transcription not yet
+started. Full continuation surface in evidence/string-migration/CONTINUATION.md.
+
+Durable findings banked:
+- Authoritative toolchain is rustc 1.100.1 via env.sh; direct builds without
+  it silently use the wrong compiler.
+- rustc 1.100.1 runtime-symbol lints (suspicious/invalid_runtime_symbol_definitions)
+  guard compiler-runtime symbols; migrations defining strlen/memcmp/memchr need
+  the documented crate-level allow.
+- LLVM idiom-recognition recursion hazard for string-function migrations:
+  volatile access discipline required in byte loops.
+- extable-carrying asm primitives (load_unaligned_zeropad) cannot be emitted
+  from Rust asm — helper-shim composition is the established resolution.
+- batch_closure.py parser double-count fixed; driver compile gate is the
+  authoritative zero-warning check.
