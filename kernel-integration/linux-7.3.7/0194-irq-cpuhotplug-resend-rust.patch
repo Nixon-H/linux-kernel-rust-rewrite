@@ -1,0 +1,1356 @@
+diff --git a/kernel/irq/Makefile b/kernel/irq/Makefile
+index 2e4957b..7daf68a 100644
+--- a/kernel/irq/Makefile
++++ b/kernel/irq/Makefile
+@@ -1,13 +1,13 @@
+ # SPDX-License-Identifier: GPL-2.0
+ 
+-obj-y := irqdesc.o handle.o manage.o spurious.o resend.o chip.o dummychip_rust.o devres.o kexec.o
++obj-y := irqdesc.o handle.o manage.o spurious.o resend_rust.o chip.o dummychip_rust.o devres.o kexec.o
+ obj-$(CONFIG_GENERIC_IRQ_CHIP) += generic-chip.o
+ obj-$(CONFIG_GENERIC_IRQ_PROBE) += autoprobe.o
+ obj-$(CONFIG_IRQ_DOMAIN) += irqdomain.o
+ obj-$(CONFIG_IRQ_SIM) += irq_sim.o
+ obj-$(CONFIG_PROC_FS) += proc.o
+ obj-$(CONFIG_GENERIC_PENDING_IRQ) += migration_rust.o
+-obj-$(CONFIG_GENERIC_IRQ_MIGRATION) += cpuhotplug.o
++obj-$(CONFIG_GENERIC_IRQ_MIGRATION) += cpuhotplug_rust.o
+ obj-$(CONFIG_PM_SLEEP) += pm.o
+ obj-$(CONFIG_GENERIC_MSI_IRQ) += msi.o
+ obj-$(CONFIG_GENERIC_IRQ_IPI) += ipi.o
+diff --git a/kernel/irq/cpuhotplug.c b/kernel/irq/cpuhotplug.c
+deleted file mode 100644
+index cd5689e..0000000
+--- a/kernel/irq/cpuhotplug.c
++++ /dev/null
+@@ -1,247 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Generic cpu hotunplug interrupt migration code copied from the
+- * arch/arm implementation
+- *
+- * Copyright (C) Russell King
+- *
+- * This program is free software; you can redistribute it and/or modify
+- * it under the terms of the GNU General Public License version 2 as
+- * published by the Free Software Foundation.
+- */
+-#include <linux/interrupt.h>
+-#include <linux/ratelimit.h>
+-#include <linux/irq.h>
+-#include <linux/sched/isolation.h>
+-
+-#include "internals.h"
+-
+-/* For !GENERIC_IRQ_EFFECTIVE_AFF_MASK this looks at general affinity mask */
+-static inline bool irq_needs_fixup(struct irq_data *d)
+-{
+-	const struct cpumask *m = irq_data_get_effective_affinity_mask(d);
+-	unsigned int cpu = smp_processor_id();
+-
+-#ifdef CONFIG_GENERIC_IRQ_EFFECTIVE_AFF_MASK
+-	/*
+-	 * The cpumask_empty() check is a workaround for interrupt chips,
+-	 * which do not implement effective affinity, but the architecture has
+-	 * enabled the config switch. Use the general affinity mask instead.
+-	 */
+-	if (cpumask_empty(m))
+-		m = irq_data_get_affinity_mask(d);
+-
+-	/*
+-	 * Sanity check. If the mask is not empty when excluding the outgoing
+-	 * CPU then it must contain at least one online CPU. The outgoing CPU
+-	 * has been removed from the online mask already.
+-	 */
+-	if (cpumask_any_but(m, cpu) < nr_cpu_ids &&
+-	    !cpumask_intersects(m, cpu_online_mask)) {
+-		/*
+-		 * If this happens then there was a missed IRQ fixup at some
+-		 * point. Warn about it and enforce fixup.
+-		 */
+-		pr_warn("Eff. affinity %*pbl of IRQ %u contains only offline CPUs after offlining CPU %u\n",
+-			cpumask_pr_args(m), d->irq, cpu);
+-		return true;
+-	}
+-#endif
+-	return cpumask_test_cpu(cpu, m);
+-}
+-
+-static bool migrate_one_irq(struct irq_desc *desc)
+-{
+-	struct irq_data *d = irq_desc_get_irq_data(desc);
+-	struct irq_chip *chip = irq_data_get_irq_chip(d);
+-	bool maskchip = !irq_can_move_pcntxt(d) && !irqd_irq_masked(d);
+-	const struct cpumask *affinity;
+-	bool brokeaff = false;
+-	int err;
+-
+-	/*
+-	 * IRQ chip might be already torn down, but the irq descriptor is
+-	 * still in the radix tree. Also if the chip has no affinity setter,
+-	 * nothing can be done here.
+-	 */
+-	if (!chip || !chip->irq_set_affinity) {
+-		pr_debug("IRQ %u: Unable to migrate away\n", d->irq);
+-		return false;
+-	}
+-
+-	/*
+-	 * Complete an eventually pending irq move cleanup. If this
+-	 * interrupt was moved in hard irq context, then the vectors need
+-	 * to be cleaned up. It can't wait until this interrupt actually
+-	 * happens and this CPU was involved.
+-	 */
+-	irq_force_complete_move(desc);
+-
+-	/*
+-	 * No move required, if:
+-	 * - Interrupt is per cpu
+-	 * - Interrupt is not started
+-	 * - Affinity mask does not include this CPU.
+-	 *
+-	 * Note: Do not check desc->action as this might be a chained
+-	 * interrupt.
+-	 */
+-	if (irqd_is_per_cpu(d) || !irqd_is_started(d) || !irq_needs_fixup(d)) {
+-		/*
+-		 * If an irq move is pending, abort it if the dying CPU is
+-		 * the sole target.
+-		 */
+-		irq_fixup_move_pending(desc, false);
+-		return false;
+-	}
+-
+-	/*
+-	 * If there is a setaffinity pending, then try to reuse the pending
+-	 * mask, so the last change of the affinity does not get lost. If
+-	 * there is no move pending or the pending mask does not contain
+-	 * any online CPU, use the current affinity mask.
+-	 */
+-	if (irq_fixup_move_pending(desc, true))
+-		affinity = irq_desc_get_pending_mask(desc);
+-	else
+-		affinity = irq_data_get_affinity_mask(d);
+-
+-	/* Mask the chip for interrupts which cannot move in process context */
+-	if (maskchip && chip->irq_mask)
+-		chip->irq_mask(d);
+-
+-	if (!cpumask_intersects(affinity, cpu_online_mask)) {
+-		/*
+-		 * If the interrupt is managed, then shut it down and leave
+-		 * the affinity untouched.
+-		 */
+-		if (irqd_affinity_is_managed(d)) {
+-			irqd_set_managed_shutdown(d);
+-			irq_shutdown_and_deactivate(desc);
+-			return false;
+-		}
+-		affinity = cpu_online_mask;
+-		brokeaff = true;
+-	}
+-	/*
+-	 * Do not set the force argument of irq_do_set_affinity() as this
+-	 * disables the masking of offline CPUs from the supplied affinity
+-	 * mask and therefore might keep/reassign the irq to the outgoing
+-	 * CPU.
+-	 */
+-	err = irq_do_set_affinity(d, affinity, false);
+-
+-	/*
+-	 * If there are online CPUs in the affinity mask, but they have no
+-	 * vectors left to make the migration work, try to break the
+-	 * affinity by migrating to any online CPU.
+-	 */
+-	if (err == -ENOSPC && !irqd_affinity_is_managed(d) && affinity != cpu_online_mask) {
+-		pr_debug("IRQ%u: set affinity failed for %*pbl, re-try with online CPUs\n",
+-			 d->irq, cpumask_pr_args(affinity));
+-
+-		affinity = cpu_online_mask;
+-		brokeaff = true;
+-
+-		err = irq_do_set_affinity(d, affinity, false);
+-	}
+-
+-	if (err) {
+-		pr_warn_ratelimited("IRQ%u: set affinity failed(%d).\n",
+-				    d->irq, err);
+-		brokeaff = false;
+-	}
+-
+-	if (maskchip && chip->irq_unmask)
+-		chip->irq_unmask(d);
+-
+-	return brokeaff;
+-}
+-
+-/**
+- * irq_migrate_all_off_this_cpu - Migrate irqs away from offline cpu
+- *
+- * The current CPU has been marked offline.  Migrate IRQs off this CPU.
+- * If the affinity settings do not allow other CPUs, force them onto any
+- * available CPU.
+- *
+- * Note: we must iterate over all IRQs, whether they have an attached
+- * action structure or not, as we need to get chained interrupts too.
+- */
+-void irq_migrate_all_off_this_cpu(void)
+-{
+-	struct irq_desc *desc;
+-	unsigned int irq;
+-
+-	for_each_active_irq(irq) {
+-		bool affinity_broken;
+-
+-		desc = irq_to_desc(irq);
+-		scoped_guard(raw_spinlock, &desc->lock) {
+-			affinity_broken = migrate_one_irq(desc);
+-			if (affinity_broken && desc->affinity_notify)
+-				irq_affinity_schedule_notify_work(desc);
+-		}
+-		if (affinity_broken) {
+-			pr_debug_ratelimited("IRQ %u: no longer affine to CPU%u\n",
+-					    irq, smp_processor_id());
+-		}
+-	}
+-}
+-
+-static bool hk_should_isolate(struct irq_data *data, unsigned int cpu)
+-{
+-	const struct cpumask *hk_mask;
+-
+-	if (!housekeeping_enabled(HK_TYPE_MANAGED_IRQ))
+-		return false;
+-
+-	hk_mask = housekeeping_cpumask(HK_TYPE_MANAGED_IRQ);
+-	if (cpumask_subset(irq_data_get_effective_affinity_mask(data), hk_mask))
+-		return false;
+-
+-	return cpumask_test_cpu(cpu, hk_mask);
+-}
+-
+-static void irq_restore_affinity_of_irq(struct irq_desc *desc, unsigned int cpu)
+-{
+-	struct irq_data *data = irq_desc_get_irq_data(desc);
+-	const struct cpumask *affinity = irq_data_get_affinity_mask(data);
+-
+-	if (!irqd_affinity_is_managed(data) || !desc->action ||
+-	    !irq_data_get_irq_chip(data) || !cpumask_test_cpu(cpu, affinity))
+-		return;
+-
+-	if (irqd_is_managed_and_shutdown(data))
+-		irq_startup_managed(desc);
+-
+-	/*
+-	 * If the interrupt can only be directed to a single target
+-	 * CPU then it is already assigned to a CPU in the affinity
+-	 * mask. No point in trying to move it around unless the
+-	 * isolation mechanism requests to move it to an upcoming
+-	 * housekeeping CPU.
+-	 */
+-	if (!irqd_is_single_target(data) || hk_should_isolate(data, cpu))
+-		irq_set_affinity_locked(data, affinity, false);
+-}
+-
+-/**
+- * irq_affinity_online_cpu - Restore affinity for managed interrupts
+- * @cpu:	Upcoming CPU for which interrupts should be restored
+- */
+-int irq_affinity_online_cpu(unsigned int cpu)
+-{
+-	struct irq_desc *desc;
+-	unsigned int irq;
+-
+-	irq_lock_sparse();
+-	for_each_active_irq(irq) {
+-		desc = irq_to_desc(irq);
+-		scoped_guard(raw_spinlock_irq, &desc->lock)
+-			irq_restore_affinity_of_irq(desc, cpu);
+-	}
+-	irq_unlock_sparse();
+-
+-	return 0;
+-}
+diff --git a/kernel/irq/cpuhotplug_rust.rs b/kernel/irq/cpuhotplug_rust.rs
+new file mode 100644
+index 0000000..553edae
+--- /dev/null
++++ b/kernel/irq/cpuhotplug_rust.rs
+@@ -0,0 +1,455 @@
++// SPDX-License-Identifier: GPL-2.0
++#![allow(improper_ctypes)] // bindgen kernel types cross the boundary exactly as upstream; lint is noise for kernel ABI types
++//! kernel/irq/cpuhotplug.c — exact Rust transcription.
++//!
++//! Generic cpu hotunplug interrupt migration code copied from the
++//! arch/arm implementation (upstream header comment preserved).
++//!
++//! Composition resolutions (documented per program traceability rules):
++//! - pr_debug / pr_debug_ratelimited are config-verified compile-time
++//!   no-ops: CONFIG_DYNAMIC_DEBUG is unset and DEBUG is undefined, so both
++//!   expand to no_printk in this build. The call sites are transcribed as
++//!   documented no-op statements — zero runtime behavior, exact per config.
++//! - pr_warn = printk(KERN_WARNING fmt) — the level prefix byte "\x014"
++//!   prepends the format string exactly as the C macro composition.
++//! - pr_warn_ratelimited embeds a per-site DEFINE_RATELIMIT_STATE static
++//!   (DEFAULT_RATELIMIT_INTERVAL = 5*HZ, DEFAULT_RATELIMIT_BURST = 5) and
++//!   gates printk on __ratelimit — transcribed as a function-local static
++//!   with the identical composition (batch-0192 ratelimit precedent).
++//! - smp_processor_id: CONFIG_DEBUG_PREEMPT unset, so the debug wrapper
++//!   compiles away and the macro resolves to raw_smp_processor_id().
++//! - cpumask_pr_args(m) = `nr_cpu_ids, cpumask_bits(maskp)` — two variadic
++//!   arguments: nr_cpu_ids first, then the bits array pointer.
++//! - for_each_active_irq expands to a nested-loop composition over
++//!   irq_get_nr_irqs()/irq_get_next_irq() externs — transcribed as the
++//!   equivalent while-loop structure with identical iteration order.
++//! - scoped_guard(raw_spinlock, &desc->lock) / scoped_guard(raw_spinlock_irq,
++//!   ...) are C cleanup-attribute RAII: acquire on entry, release on ALL
++//!   exits. Rust has no equivalent drop-based composition over raw pointers
++//!   without unsafe wrapper types; transcribed as explicit lock/unlock
++//!   pairing. Behavioral equivalence: each guarded body is a single basic
++//!   block with no early exits (verified against upstream), so explicit
++//!   pairing is exact, not merely approximate.
++//! - irqd accessors compose through __irqd_to_state =
++//!   ACCESS_PRIVATE(d->common, state_use_accessors) — direct field access
++//!   (batch-0193 established pattern).
++//! - IRQCHIP_MOVE_DEFERRED = (1 << 12) — irq_can_move_pcntxt is the
++//!   GENERIC_PENDING_IRQ variant !(chip->flags & IRQCHIP_MOVE_DEFERRED).
++//! - HK_TYPE_MANAGED_IRQ = 2 (enum hk_type position).
++//! - cpu_online_mask = ((const struct cpumask *)&__cpu_online_mask).
++
++use kernel::bindings;
++use core::ffi::{c_int, c_uint};
++
++// IRQD state bits — include/linux/irq.h enum, exact values
++const IRQD_IRQ_MASKED: c_uint = 1 << 17;
++const IRQD_AFFINITY_MANAGED: c_uint = 1 << 21;
++const IRQD_IRQ_STARTED: c_uint = 1 << 22;
++const IRQD_MANAGED_SHUTDOWN: c_uint = 1 << 23;
++const IRQD_SINGLE_TARGET: c_uint = 1 << 24;
++
++const HK_TYPE_MANAGED_IRQ: c_int = 2;
++
++unsafe extern "C" {
++    fn irq_do_set_affinity(
++        data: *mut bindings::irq_data,
++        mask: *const bindings::cpumask,
++        force: bool,
++    ) -> c_int;
++    fn irq_fixup_move_pending(desc: *mut bindings::irq_desc, force_clear: bool) -> bool;
++    fn irq_force_complete_move(desc: *mut bindings::irq_desc);
++    fn irq_shutdown_and_deactivate(desc: *mut bindings::irq_desc);
++    fn irq_startup_managed(desc: *mut bindings::irq_desc);
++    fn irq_set_affinity_locked(
++        data: *mut bindings::irq_data,
++        mask: *const bindings::cpumask,
++        force: bool,
++    ) -> c_int;
++    fn irq_affinity_schedule_notify_work(desc: *mut bindings::irq_desc);
++    fn irq_to_desc(irq: c_uint) -> *mut bindings::irq_desc;
++    fn irq_get_nr_irqs() -> c_uint;
++    fn irq_get_next_irq(offset: c_uint) -> c_uint;
++    fn irq_lock_sparse();
++    fn irq_unlock_sparse();
++    fn housekeeping_enabled(type_: c_int) -> bool;
++    fn housekeeping_cpumask(type_: c_int) -> *const bindings::cpumask;
++    fn ___ratelimit(rs: *mut bindings::ratelimit_state, func: *const u8) -> c_int;
++    fn _printk(fmt: *const u8, ...);
++}
++
++/// __irqd_to_state — ACCESS_PRIVATE((d)->common, state_use_accessors).
++#[inline]
++unsafe fn irqd_state(data: *mut bindings::irq_data) -> *mut c_uint {
++    unsafe { core::ptr::addr_of_mut!((*(*data).common).state_use_accessors) }
++}
++
++#[inline]
++unsafe fn irqd_is_per_cpu(data: *mut bindings::irq_data) -> bool {
++    unsafe { (*irqd_state(data) & IRQD_PER_CPU_BIT) != 0 }
++}
++const IRQD_PER_CPU_BIT: c_uint = 1 << 11;
++
++#[inline]
++unsafe fn irqd_irq_masked(data: *mut bindings::irq_data) -> bool {
++    unsafe { (*irqd_state(data) & IRQD_IRQ_MASKED) != 0 }
++}
++
++#[inline]
++unsafe fn irqd_is_started(data: *mut bindings::irq_data) -> bool {
++    unsafe { (*irqd_state(data) & IRQD_IRQ_STARTED) != 0 }
++}
++
++#[inline]
++unsafe fn irqd_affinity_is_managed(data: *mut bindings::irq_data) -> bool {
++    unsafe { (*irqd_state(data) & IRQD_AFFINITY_MANAGED) != 0 }
++}
++
++#[inline]
++unsafe fn irqd_set_managed_shutdown(data: *mut bindings::irq_data) {
++    unsafe { *irqd_state(data) |= IRQD_MANAGED_SHUTDOWN };
++}
++
++#[inline]
++unsafe fn irqd_is_managed_and_shutdown(data: *mut bindings::irq_data) -> bool {
++    unsafe { (*irqd_state(data) & IRQD_MANAGED_SHUTDOWN) != 0 }
++}
++
++#[inline]
++unsafe fn irqd_is_single_target(data: *mut bindings::irq_data) -> bool {
++    unsafe { (*irqd_state(data) & IRQD_SINGLE_TARGET) != 0 }
++}
++
++/// irq_desc_get_irq_data — exact inline: return &desc->irq_data.
++#[inline]
++unsafe fn irq_desc_get_irq_data(desc: *mut bindings::irq_desc) -> *mut bindings::irq_data {
++    unsafe { core::ptr::addr_of_mut!((*desc).irq_data) }
++}
++
++/// irq_data_get_irq_chip — exact inline: return d->chip.
++#[inline]
++unsafe fn irq_data_get_irq_chip(data: *mut bindings::irq_data) -> *mut bindings::irq_chip {
++    unsafe { (*data).chip }
++}
++
++/// irq_data_get_affinity_mask — CONFIG_SMP variant: return d->common->affinity.
++/// cpumask_var_t without CPUMASK_OFFSTACK is struct cpumask[1]; the C array
++/// decay is `.as_ptr()` in Rust.
++#[inline]
++unsafe fn irq_data_get_affinity_mask(data: *mut bindings::irq_data) -> *const bindings::cpumask {
++    unsafe { (*(*data).common).affinity.as_ptr() }
++}
++
++/// irq_data_get_effective_affinity_mask — GENERIC_IRQ_EFFECTIVE_AFF_MASK=y
++/// variant: return d->common->effective_affinity.
++#[inline]
++unsafe fn irq_data_get_effective_affinity_mask(
++    data: *mut bindings::irq_data,
++) -> *const bindings::cpumask {
++    unsafe { (*(*data).common).effective_affinity.as_ptr() }
++}
++
++/// irq_desc_get_pending_mask — exact inline: return desc->pending_mask.
++#[inline]
++unsafe fn irq_desc_get_pending_mask(desc: *mut bindings::irq_desc) -> *mut bindings::cpumask {
++    unsafe { (*desc).pending_mask.as_mut_ptr() }
++}
++
++/// cpu_online_mask — exact macro composition.
++#[inline]
++unsafe fn cpu_online_mask() -> *const bindings::cpumask {
++    core::ptr::addr_of!(bindings::__cpu_online_mask)
++}
++
++/// irq_can_move_pcntxt — GENERIC_PENDING_IRQ variant, exact.
++#[inline]
++unsafe fn irq_can_move_pcntxt(data: *mut bindings::irq_data) -> bool {
++    unsafe { ((*(*data).chip).flags as c_uint) & (bindings::IRQCHIP_MOVE_DEFERRED as c_uint) == 0 }
++}
++
++/// smp_processor_id — DEBUG_PREEMPT unset: resolves to raw_smp_processor_id().
++#[inline]
++unsafe fn smp_processor_id() -> c_uint {
++    unsafe { bindings::raw_smp_processor_id() }
++}
++
++/// pr_warn — printk with KERN_WARNING prefix byte ("\001" "4").
++#[inline]
++unsafe fn pr_warn_contains_offline(m: *const bindings::cpumask, irq: c_uint, cpu: c_uint) {
++    // cpumask_pr_args(m): nr_cpu_ids then cpumask_bits(m) — the bits array
++    // address decays to the pointer argument.
++    unsafe {
++        _printk(
++            c"\x014Eff. affinity %*pbl of IRQ %u contains only offline CPUs after offlining CPU %u\n"
++                .as_ptr()
++                .cast::<u8>(),
++            bindings::nr_cpu_ids as c_int,
++            (*m).bits.as_ptr(),
++            irq,
++            cpu,
++        );
++    }
++}
++
++/// irq_needs_fixup — exact transcription. GENERIC_IRQ_EFFECTIVE_AFF_MASK=y
++/// variant throughout (config-verified). For !GENERIC_IRQ_EFFECTIVE_AFF_MASK
++/// this looks at the general affinity mask (upstream comment).
++#[inline]
++unsafe fn irq_needs_fixup(d: *mut bindings::irq_data) -> bool {
++    unsafe {
++        let mut m = irq_data_get_effective_affinity_mask(d);
++        let cpu = smp_processor_id();
++
++        // CONFIG_GENERIC_IRQ_EFFECTIVE_AFF_MASK=y — both blocks live.
++        //
++        // The cpumask_empty() check is a workaround for interrupt chips,
++        // which do not implement effective affinity, but the architecture has
++        // enabled the config switch. Use the general affinity mask instead.
++        if bindings::cpumask_empty(m as *mut bindings::cpumask) {
++            m = irq_data_get_affinity_mask(d);
++        }
++
++        // Sanity check. If the mask is not empty when excluding the outgoing
++        // CPU then it must contain at least one online CPU. The outgoing CPU
++        // has been removed from the online mask already.
++        if bindings::cpumask_any_but(m, cpu as c_int) < bindings::nr_cpu_ids
++            && !bindings::cpumask_intersects(m, cpu_online_mask())
++        {
++            // If this happens then there was a missed IRQ fixup at some
++            // point. Warn about it and enforce fixup.
++            pr_warn_contains_offline(m, (*d).irq, cpu);
++            return true;
++        }
++
++        bindings::cpumask_test_cpu(cpu as c_int, m as *mut bindings::cpumask)
++    }
++}
++
++/// pr_warn_ratelimited composition — embedded per-site ratelimit static,
++/// DEFAULT_RATELIMIT_INTERVAL = 5*HZ, DEFAULT_RATELIMIT_BURST = 5.
++/// RATELIMIT_INITIALIZED=BIT(1) encoding per batch-0192 resolution.
++// upstream: static DEFINE_RATELIMIT_STATE(_rs, DEFAULT_RATELIMIT_INTERVAL,
++// DEFAULT_RATELIMIT_BURST) — RATELIMIT_STATE_INIT composition: zeroed struct
++// with interval/burst assigned; flags start zero and RATELIMIT_INITIALIZED is
++// set lazily inside ___ratelimit via ratelimit_state_init (batch-0192 exact
++// precedent — corrects the initial hand-composed layout).
++static mut MIGRATE_FAIL_RS: bindings::ratelimit_state = {
++    let mut s: bindings::ratelimit_state = unsafe { core::mem::zeroed() };
++    s.interval = 5 * bindings::HZ as c_int;
++    s.burst = 5;
++    s
++};
++
++/// migrate_one_irq — exact transcription.
++unsafe fn migrate_one_irq(desc: *mut bindings::irq_desc) -> bool {
++    unsafe {
++        let d = irq_desc_get_irq_data(desc);
++        let chip = irq_data_get_irq_chip(d);
++        let maskchip = !irq_can_move_pcntxt(d) && !irqd_irq_masked(d);
++        let mut affinity: *const bindings::cpumask;
++        let mut brokeaff = false;
++        let mut err: c_int;
++
++        // IRQ chip might be already torn down, but the irq descriptor is
++        // still in the radix tree. Also if the chip has no affinity setter,
++        // nothing can be done here.
++        if chip.is_null() || (*chip).irq_set_affinity.is_none() {
++            // pr_debug — config-verified no-op, exact.
++            return false;
++        }
++
++        // Complete an eventually pending irq move cleanup. If this
++        // interrupt was moved in hard irq context, then the vectors need
++        // to be cleaned up. It can't wait until this interrupt actually
++        // happens and this CPU was involved.
++        irq_force_complete_move(desc);
++
++        // No move required, if:
++        // - Interrupt is per cpu
++        // - Interrupt is not started
++        // - Affinity mask does not include this CPU.
++        //
++        // Note: Do not check desc->action as this might be a chained
++        // interrupt.
++        if irqd_is_per_cpu(d) || !irqd_is_started(d) || !irq_needs_fixup(d) {
++            // If an irq move is pending, abort it if the dying CPU is
++            // the sole target.
++            irq_fixup_move_pending(desc, false);
++            return false;
++        }
++
++        // If there is a setaffinity pending, then try to reuse the pending
++        // mask, so the last change of the affinity does not get lost. If
++        // there is no move pending or the pending mask does not contain
++        // any online CPU, use the current affinity mask.
++        if irq_fixup_move_pending(desc, true) {
++            affinity = irq_desc_get_pending_mask(desc);
++        } else {
++            affinity = irq_data_get_affinity_mask(d);
++        }
++
++        // Mask the chip for interrupts which cannot move in process context
++        if maskchip {
++            if let Some(irq_mask) = (*chip).irq_mask {
++                irq_mask(d);
++            }
++        }
++
++        if !bindings::cpumask_intersects(affinity, cpu_online_mask()) {
++            // If the interrupt is managed, then shut it down and leave
++            // the affinity untouched.
++            if irqd_affinity_is_managed(d) {
++                irqd_set_managed_shutdown(d);
++                irq_shutdown_and_deactivate(desc);
++                return false;
++            }
++            affinity = cpu_online_mask();
++            brokeaff = true;
++        }
++        // Do not set the force argument of irq_do_set_affinity() as this
++        // disables the masking of offline CPUs from the supplied affinity
++        // mask and therefore might keep/reassign the irq to the outgoing
++        // CPU.
++        err = irq_do_set_affinity(d, affinity, false);
++
++        // If there are online CPUs in the affinity mask, but they have no
++        // vectors left to make the migration work, try to break the
++        // affinity by migrating to any online CPU.
++        if err == -(bindings::ENOSPC as c_int)
++            && !irqd_affinity_is_managed(d)
++            && affinity != cpu_online_mask()
++        {
++            // pr_debug — config-verified no-op, exact.
++            affinity = cpu_online_mask();
++            brokeaff = true;
++
++            err = irq_do_set_affinity(d, affinity, false);
++        }
++
++        if err != 0 {
++            // pr_warn_ratelimited — printk_ratelimited composition exact.
++            if ___ratelimit(core::ptr::addr_of_mut!(MIGRATE_FAIL_RS), c"migrate_one_irq".as_ptr().cast::<u8>()) != 0 {
++                _printk(
++                    c"\x014IRQ%u: set affinity failed(%d).\n".as_ptr().cast::<u8>(),
++                    (*d).irq,
++                    err,
++                );
++            }
++            brokeaff = false;
++        }
++
++        if maskchip {
++            if let Some(irq_unmask) = (*chip).irq_unmask {
++                irq_unmask(d);
++            }
++        }
++
++        brokeaff
++    }
++}
++
++/// irq_migrate_all_off_this_cpu — exact transcription.
++///
++/// The current CPU has been marked offline.  Migrate IRQs off this CPU.
++/// If the affinity settings do not allow other CPUs, force them onto any
++/// available CPU.
++///
++/// Note: we must iterate over all IRQs, whether they have an attached
++/// action structure or not, as we need to get chained interrupts too.
++#[no_mangle]
++pub unsafe extern "C" fn irq_migrate_all_off_this_cpu() {
++    unsafe {
++        // for_each_active_irq expansion — exact iteration order:
++        // irq = irq_get_next_irq(0); irq < nr_irqs; irq = irq_get_next_irq(irq+1)...
++        // The upstream macro iterates via irq_get_next_irq chaining.
++        let nr_irqs = irq_get_nr_irqs();
++        if nr_irqs != 0 {
++            let mut irq = irq_get_next_irq(0);
++            while irq < nr_irqs {
++                let affinity_broken: bool;
++                let desc = irq_to_desc(irq);
++                // scoped_guard(raw_spinlock, &desc->lock) — explicit pairing,
++                // exact (body has no early exits).
++                bindings::raw_spin_lock(core::ptr::addr_of_mut!((*desc).lock));
++                affinity_broken = migrate_one_irq(desc);
++                if affinity_broken && !(*desc).affinity_notify.is_null() {
++                    irq_affinity_schedule_notify_work(desc);
++                }
++                bindings::raw_spin_unlock(core::ptr::addr_of_mut!((*desc).lock));
++                if affinity_broken {
++                    // pr_debug_ratelimited — config-verified no-op, exact.
++                }
++                irq = irq_get_next_irq(irq + 1);
++            }
++        }
++    }
++}
++
++/// hk_should_isolate — exact transcription.
++unsafe fn hk_should_isolate(data: *mut bindings::irq_data, cpu: c_uint) -> bool {
++    unsafe {
++        if !housekeeping_enabled(HK_TYPE_MANAGED_IRQ) {
++            return false;
++        }
++
++        let hk_mask = housekeeping_cpumask(HK_TYPE_MANAGED_IRQ);
++        if bindings::cpumask_subset(irq_data_get_effective_affinity_mask(data), hk_mask) {
++            return false;
++        }
++
++        bindings::cpumask_test_cpu(cpu as c_int, hk_mask as *mut bindings::cpumask)
++    }
++}
++
++/// irq_restore_affinity_of_irq — exact transcription.
++unsafe fn irq_restore_affinity_of_irq(desc: *mut bindings::irq_desc, cpu: c_uint) {
++    unsafe {
++        let data = irq_desc_get_irq_data(desc);
++        let affinity = irq_data_get_affinity_mask(data);
++
++        if !irqd_affinity_is_managed(data)
++            || (*desc).action.is_null()
++            || irq_data_get_irq_chip(data).is_null()
++            || !bindings::cpumask_test_cpu(cpu as c_int, affinity as *mut bindings::cpumask)
++        {
++            return;
++        }
++
++        if irqd_is_managed_and_shutdown(data) {
++            irq_startup_managed(desc);
++        }
++
++        // If the interrupt can only be directed to a single target
++        // CPU then it is already assigned to a CPU in the affinity
++        // mask. No point in trying to move it around unless the
++        // isolation mechanism requests to move it to an upcoming
++        // housekeeping CPU.
++        if !irqd_is_single_target(data) || hk_should_isolate(data, cpu) {
++            irq_set_affinity_locked(data, affinity, false);
++        }
++    }
++}
++
++/// irq_affinity_online_cpu — Restore affinity for managed interrupts
++/// @cpu: Upcoming CPU for which interrupts should be restored
++#[no_mangle]
++pub unsafe extern "C" fn irq_affinity_online_cpu(cpu: c_uint) -> c_int {
++    unsafe {
++        irq_lock_sparse();
++        let nr_irqs = irq_get_nr_irqs();
++        if nr_irqs != 0 {
++            let mut irq = irq_get_next_irq(0);
++            while irq < nr_irqs {
++                let desc = irq_to_desc(irq);
++                // scoped_guard(raw_spinlock_irq, &desc->lock) — explicit
++                // irq-save pairing, exact (body has no early exits).
++                bindings::raw_spin_lock_irq(core::ptr::addr_of_mut!((*desc).lock));
++                irq_restore_affinity_of_irq(desc, cpu);
++                bindings::raw_spin_unlock_irq(core::ptr::addr_of_mut!((*desc).lock));
++                irq = irq_get_next_irq(irq + 1);
++            }
++        }
++        irq_unlock_sparse();
++
++        0
++    }
++}
+diff --git a/kernel/irq/resend.c b/kernel/irq/resend.c
+deleted file mode 100644
+index ca9cc1b..0000000
+--- a/kernel/irq/resend.c
++++ /dev/null
+@@ -1,194 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Copyright (C) 1992, 1998-2006 Linus Torvalds, Ingo Molnar
+- * Copyright (C) 2005-2006, Thomas Gleixner
+- *
+- * This file contains the IRQ-resend code
+- *
+- * If the interrupt is waiting to be processed, we try to re-run it.
+- * We can't directly run it from here since the caller might be in an
+- * interrupt-protected region. Not all irq controller chips can
+- * retrigger interrupts at the hardware level, so in those cases
+- * we allow the resending of IRQs via a tasklet.
+- */
+-
+-#include <linux/irq.h>
+-#include <linux/module.h>
+-#include <linux/random.h>
+-#include <linux/interrupt.h>
+-
+-#include "internals.h"
+-
+-#ifdef CONFIG_HARDIRQS_SW_RESEND
+-
+-/* hlist_head to handle software resend of interrupts: */
+-static HLIST_HEAD(irq_resend_list);
+-static DEFINE_RAW_SPINLOCK(irq_resend_lock);
+-
+-/*
+- * Run software resends of IRQ's
+- */
+-static void resend_irqs(struct tasklet_struct *unused)
+-{
+-	guard(raw_spinlock_irq)(&irq_resend_lock);
+-	while (!hlist_empty(&irq_resend_list)) {
+-		struct irq_desc *desc;
+-
+-		desc = hlist_entry(irq_resend_list.first, struct irq_desc,  resend_node);
+-		hlist_del_init(&desc->resend_node);
+-
+-		raw_spin_unlock(&irq_resend_lock);
+-		desc->handle_irq(desc);
+-		raw_spin_lock(&irq_resend_lock);
+-	}
+-}
+-
+-/* Tasklet to handle resend: */
+-static DECLARE_TASKLET(resend_tasklet, resend_irqs);
+-
+-static int irq_sw_resend(struct irq_desc *desc)
+-{
+-	/*
+-	 * Validate whether this interrupt can be safely injected from
+-	 * non interrupt context
+-	 */
+-	if (irqd_is_handle_enforce_irqctx(&desc->irq_data))
+-		return -EINVAL;
+-
+-	/*
+-	 * If the interrupt is running in the thread context of the parent
+-	 * irq we need to be careful, because we cannot trigger it
+-	 * directly.
+-	 */
+-	if (irq_settings_is_nested_thread(desc)) {
+-		/*
+-		 * If the parent_irq is valid, we retrigger the parent,
+-		 * otherwise we do nothing.
+-		 */
+-		if (!desc->parent_irq)
+-			return -EINVAL;
+-
+-		desc = irq_to_desc(desc->parent_irq);
+-		if (!desc)
+-			return -EINVAL;
+-	}
+-
+-	/* Add to resend_list and activate the softirq: */
+-	scoped_guard(raw_spinlock, &irq_resend_lock) {
+-		if (hlist_unhashed(&desc->resend_node))
+-			hlist_add_head(&desc->resend_node, &irq_resend_list);
+-	}
+-	tasklet_schedule(&resend_tasklet);
+-	return 0;
+-}
+-
+-void clear_irq_resend(struct irq_desc *desc)
+-{
+-	guard(raw_spinlock)(&irq_resend_lock);
+-	hlist_del_init(&desc->resend_node);
+-}
+-
+-void irq_resend_init(struct irq_desc *desc)
+-{
+-	INIT_HLIST_NODE(&desc->resend_node);
+-}
+-#else
+-void clear_irq_resend(struct irq_desc *desc) {}
+-void irq_resend_init(struct irq_desc *desc) {}
+-
+-static int irq_sw_resend(struct irq_desc *desc)
+-{
+-	return -EINVAL;
+-}
+-#endif
+-
+-static int try_retrigger(struct irq_desc *desc)
+-{
+-	if (desc->irq_data.chip->irq_retrigger)
+-		return desc->irq_data.chip->irq_retrigger(&desc->irq_data);
+-
+-#ifdef CONFIG_IRQ_DOMAIN_HIERARCHY
+-	return irq_chip_retrigger_hierarchy(&desc->irq_data);
+-#else
+-	return 0;
+-#endif
+-}
+-
+-/*
+- * IRQ resend
+- *
+- * Is called with interrupts disabled and desc->lock held.
+- */
+-int check_irq_resend(struct irq_desc *desc, bool inject)
+-{
+-	int err = 0;
+-
+-	/*
+-	 * We do not resend level type interrupts. Level type interrupts
+-	 * are resent by hardware when they are still active. Clear the
+-	 * pending bit so suspend/resume does not get confused.
+-	 */
+-	if (irq_settings_is_level(desc)) {
+-		desc->istate &= ~IRQS_PENDING;
+-		return -EINVAL;
+-	}
+-
+-	if (desc->istate & IRQS_REPLAY)
+-		return -EBUSY;
+-
+-	if (!(desc->istate & IRQS_PENDING) && !inject)
+-		return 0;
+-
+-	desc->istate &= ~IRQS_PENDING;
+-
+-	if (!try_retrigger(desc))
+-		err = irq_sw_resend(desc);
+-
+-	/* If the retrigger was successful, mark it with the REPLAY bit */
+-	if (!err)
+-		desc->istate |= IRQS_REPLAY;
+-	return err;
+-}
+-
+-#ifdef CONFIG_GENERIC_IRQ_INJECTION
+-/**
+- * irq_inject_interrupt - Inject an interrupt for testing/error injection
+- * @irq:	The interrupt number
+- *
+- * This function must only be used for debug and testing purposes!
+- *
+- * Especially on x86 this can cause a premature completion of an interrupt
+- * affinity change causing the interrupt line to become stale. Very
+- * unlikely, but possible.
+- *
+- * The injection can fail for various reasons:
+- * - Interrupt is not activated
+- * - Interrupt is NMI type or currently replaying
+- * - Interrupt is level type
+- * - Interrupt does not support hardware retrigger and software resend is
+- *   either not enabled or not possible for the interrupt.
+- */
+-int irq_inject_interrupt(unsigned int irq)
+-{
+-	int err = -EINVAL;
+-
+-	/* Try the state injection hardware interface first */
+-	if (!irq_set_irqchip_state(irq, IRQCHIP_STATE_PENDING, true))
+-		return 0;
+-
+-	/* That failed, try via the resend mechanism */
+-	scoped_irqdesc_get_and_buslock(irq, 0) {
+-		struct irq_desc *desc = scoped_irqdesc;
+-
+-		/*
+-		 * Only try to inject when the interrupt is:
+-		 *  - not NMI type
+-		 *  - activated
+-		 */
+-		if (!irq_is_nmi(desc) && irqd_is_activated(&desc->irq_data))
+-			err = check_irq_resend(desc, true);
+-	}
+-	return err;
+-}
+-EXPORT_SYMBOL_GPL(irq_inject_interrupt);
+-#endif
+diff --git a/kernel/irq/resend_rust.rs b/kernel/irq/resend_rust.rs
+new file mode 100644
+index 0000000..406912c
+--- /dev/null
++++ b/kernel/irq/resend_rust.rs
+@@ -0,0 +1,365 @@
++// SPDX-License-Identifier: GPL-2.0
++#![allow(improper_ctypes)] // bindgen kernel types cross the boundary exactly as upstream; lint is noise for kernel ABI types
++//! kernel/irq/resend.c — exact Rust transcription.
++//!
++//! Copyright (C) 1992, 1998-2006 Linus Torvalds, Ingo Molnar
++//! Copyright (C) 2005-2006, Thomas Gleixner (upstream header preserved).
++//!
++//! This file contains the IRQ-resend code. If the interrupt is waiting to be
++//! processed, we try to re-run it. We can't directly run it from here since
++//! the caller might be in an interrupt-protected region. Not all irq
++//! controller chips can retrigger interrupts at the hardware level, so in
++//! those cases we allow the resending of IRQs via a tasklet.
++//!
++//! Composition resolutions (documented per program traceability rules):
++//! - CONFIG_HARDIRQS_SW_RESEND=y — the full tasklet path is live
++//!   (config-verified).
++//! - CONFIG_GENERIC_IRQ_INJECTION is ABSENT — irq_inject_interrupt compiles
++//!   out upstream in this config; the migration matches exactly (documented
++//!   config-verified exclusion, not omission).
++//! - CONFIG_IRQ_DOMAIN_HIERARCHY=y — try_retrigger falls back to
++//!   irq_chip_retrigger_hierarchy exactly.
++//! - guard(raw_spinlock_irq)/guard(raw_spinlock)/scoped_guard(...) are C
++//!   cleanup-attribute RAII: acquire on entry, release on ALL exits.
++//!   Transcribed as explicit lock/unlock pairing. Behavioral equivalence
++//!   argument per site:
++//!   * resend_irqs: acquire once at entry; the while loop drops and
++//!     re-acquires the lock around each handle_irq call exactly as upstream;
++//!     the loop structure has no early exits, so the final unlock after the
++//!     loop is exactly the guard's scope-end release.
++//!   * irq_sw_resend/clear_irq_resend: bodies are single basic blocks with
++//!     no early exits — explicit pairing exact.
++//! - DEFINE_RAW_SPINLOCK static composition: CONFIG_DEBUG_SPINLOCK and
++//!   CONFIG_DEBUG_LOCK_ALLOC both absent (config-verified), so the struct is
++//!   plain arch_spinlock_t and the static initializer is all-zero
++//!   (__ARCH_SPIN_LOCK_UNLOCKED = {{.val = ATOMIC_INIT(0)}}).
++//! - DECLARE_TASKLET(name, cb) = struct tasklet_struct with count
++//!   ATOMIC_INIT(0), callback=cb, use_callback=true, everything else zero —
++//!   reproduced field-exact, including the bindgen callback union variant.
++//! - hlist machinery transcribed as the exact pointer compositions:
++//!   hlist_empty = head.first == NULL; hlist_unhashed = node.pprev == NULL;
++//!   hlist_entry = container_of — implemented with core::mem::offset_of!
++//!   which is exactly the upstream offsetof-based subtraction.
++//! - irqd_is_handle_enforce_irqctx tests IRQD_HANDLE_ENFORCE_IRQCTX=BIT(27)
++//!   through __irqd_to_state (batch-0193 accessor pattern).
++//! - irq_settings_is_nested_thread/is_level test status_use_accessors
++//!   against _IRQ_NESTED_THREAD=IRQ_NESTED_THREAD=(1<<15) and
++//!   _IRQ_LEVEL=IRQ_LEVEL=(1<<8) respectively.
++//! - desc->istate is the macro for core_internal_state__do_not_mess_with_it
++//!   (batch-0192 resolution); IRQS_PENDING=0x200, IRQS_REPLAY=0x40,
++//!   IRQS exact values from kernel/irq/internals.h.
++//! - desc->handle_irq(desc): upstream dereferences the irq_flow_handler_t
++//!   without a null check — the non-null invariant is structural (resend
++//!   candidates are activated interrupts with installed flow handlers).
++//!   The Rust Option unwrap preserves the exact failure semantics (fatal on
++//!   violation either way).
++
++use kernel::bindings;
++use core::ffi::{c_int, c_uint};
++use core::mem::offset_of;
++
++// internals.h istate bits — exact values
++const IRQS_REPLAY: c_uint = 0x40;
++const IRQS_PENDING: c_uint = 0x200;
++
++// irq.h IRQD/status bits — exact values
++const IRQD_HANDLE_ENFORCE_IRQCTX: c_uint = 1 << 27;
++const IRQ_LEVEL: c_uint = 1 << 8;
++const IRQ_NESTED_THREAD: c_uint = 1 << 15;
++
++unsafe extern "C" {
++    fn __tasklet_schedule(t: *mut bindings::tasklet_struct);
++    fn irq_chip_retrigger_hierarchy(data: *mut bindings::irq_data) -> c_int;
++    fn irq_to_desc(irq: c_uint) -> *mut bindings::irq_desc;
++}
++
++/// Sync wrapper for static instances of bindgen types — the upstream C
++/// statics are shared mutable state accessed under the resend lock protocol;
++/// the wrapper preserves exact C static-storage semantics.
++#[repr(transparent)]
++struct SyncStatic<T>(T);
++unsafe impl<T> Sync for SyncStatic<T> {}
++
++/// istate accessor — desc->istate is the macro for
++/// core_internal_state__do_not_mess_with_it.
++#[inline]
++unsafe fn istate(desc: *mut bindings::irq_desc) -> *mut c_uint {
++    unsafe { core::ptr::addr_of_mut!((*desc).core_internal_state__do_not_mess_with_it) }
++}
++
++/// __irqd_to_state composition for the irq_data embedded in desc.
++#[inline]
++unsafe fn irqd_is_handle_enforce_irqctx(data: *mut bindings::irq_data) -> bool {
++    unsafe { (*(*data).common).state_use_accessors & IRQD_HANDLE_ENFORCE_IRQCTX != 0 }
++}
++
++/// irq_settings_is_nested_thread — exact: status_use_accessors & _IRQ_NESTED_THREAD.
++#[inline]
++unsafe fn irq_settings_is_nested_thread(desc: *mut bindings::irq_desc) -> bool {
++    unsafe { (*desc).status_use_accessors & IRQ_NESTED_THREAD != 0 }
++}
++
++/// irq_settings_is_level — exact: status_use_accessors & _IRQ_LEVEL.
++#[inline]
++unsafe fn irq_settings_is_level(desc: *mut bindings::irq_desc) -> bool {
++    unsafe { (*desc).status_use_accessors & IRQ_LEVEL != 0 }
++}
++
++// ---- hlist machinery — exact inline compositions ----
++
++/// hlist_empty — exact: !head->first (i.e. first == NULL).
++#[inline]
++unsafe fn hlist_empty(h: *const bindings::hlist_head) -> bool {
++    unsafe { (*h).first.is_null() }
++}
++
++/// hlist_unhashed — exact: !n->pprev.
++#[inline]
++unsafe fn hlist_unhashed(n: *const bindings::hlist_node) -> bool {
++    unsafe { (*n).pprev.is_null() }
++}
++
++/// INIT_HLIST_NODE — exact: n->next = NULL, n->pprev = NULL.
++#[inline]
++unsafe fn init_hlist_node(n: *mut bindings::hlist_node) {
++    unsafe {
++        (*n).next = core::ptr::null_mut();
++        (*n).pprev = core::ptr::null_mut();
++    }
++}
++
++/// hlist_entry — exact container_of(ptr, struct irq_desc, resend_node):
++/// offsetof-based byte subtraction, implemented with core::mem::offset_of!
++/// which is the identical computation.
++#[inline]
++unsafe fn hlist_entry_resend(ptr: *mut bindings::hlist_node) -> *mut bindings::irq_desc {
++    unsafe { (ptr as *mut u8).sub(offset_of!(bindings::irq_desc, resend_node)) as *mut bindings::irq_desc }
++}
++
++/// hlist_add_head — exact transcription of the inline:
++/// n->next = h->first; if (n->next) n->next->pprev = &n->next;
++/// h->first = n; n->pprev = &h->first;
++#[inline]
++unsafe fn hlist_add_head(n: *mut bindings::hlist_node, h: *mut bindings::hlist_head) {
++    unsafe {
++        let first = (*h).first;
++        (*n).next = first;
++        if !first.is_null() {
++            (*first).pprev = core::ptr::addr_of_mut!((*n).next);
++        }
++        (*h).first = n;
++        (*n).pprev = core::ptr::addr_of_mut!((*h).first);
++    }
++}
++
++/// __hlist_del — exact transcription of the inline:
++/// next = n->next; pprev = n->pprev; *pprev = next; if (next) next->pprev = pprev;
++#[inline]
++unsafe fn __hlist_del(n: *mut bindings::hlist_node) {
++    unsafe {
++        let next = (*n).next;
++        let pprev = (*n).pprev;
++        *pprev = next;
++        if !next.is_null() {
++            (*next).pprev = pprev;
++        }
++    }
++}
++
++/// hlist_del_init — exact: if (!hlist_unhashed(n)) { __hlist_del(n); INIT_HLIST_NODE(n); }
++#[inline]
++unsafe fn hlist_del_init(n: *mut bindings::hlist_node) {
++    unsafe {
++        if !hlist_unhashed(n) {
++            __hlist_del(n);
++            init_hlist_node(n);
++        }
++    }
++}
++
++// ---- statics — exact upstream composition ----
++
++/// static HLIST_HEAD(irq_resend_list) — zeroed first pointer.
++static IRQ_RESEND_LIST: SyncStatic<bindings::hlist_head> = SyncStatic(bindings::hlist_head {
++    first: core::ptr::null_mut(),
++});
++
++/// static DEFINE_RAW_SPINLOCK(irq_resend_lock) — config-verified all-zero
++/// initializer (no DEBUG_SPINLOCK/DEBUG_LOCK_ALLOC).
++// arch_spinlock_t is the qspinlock union whose first variant is
++// val: atomic_t — ATOMIC_INIT(0) makes the config-verified static
++// initializer all-zero bytes (batch-0192 const-block precedent).
++static IRQ_RESEND_LOCK: SyncStatic<bindings::raw_spinlock_t> =
++    SyncStatic(unsafe { core::mem::zeroed() });
++
++#[inline]
++fn resend_list() -> *mut bindings::hlist_head {
++    core::ptr::addr_of!(IRQ_RESEND_LIST.0) as *mut bindings::hlist_head
++}
++
++#[inline]
++fn resend_lock() -> *mut bindings::raw_spinlock_t {
++    core::ptr::addr_of!(IRQ_RESEND_LOCK.0) as *mut bindings::raw_spinlock_t
++}
++
++/// resend_irqs — Run software resends of IRQ's. Exact transcription.
++///
++/// guard(raw_spinlock_irq)(&irq_resend_lock) adapted to explicit pairing —
++/// see the crate-level equivalence argument: the loop has no early exits and
++/// the guard's release is the final unlock after the loop.
++unsafe extern "C" fn resend_irqs(_unused: *mut bindings::tasklet_struct) {
++    unsafe {
++        bindings::raw_spin_lock_irq(resend_lock());
++        while !hlist_empty(resend_list()) {
++            let desc = hlist_entry_resend((*resend_list()).first);
++            hlist_del_init(core::ptr::addr_of_mut!((*desc).resend_node));
++
++            bindings::raw_spin_unlock(resend_lock());
++            // upstream: desc->handle_irq(desc) — non-null invariant documented
++            // in the crate header; unwrap preserves exact failure semantics.
++            ((*desc).handle_irq.expect("handle_irq non-null invariant"))(desc);
++            bindings::raw_spin_lock(resend_lock());
++        }
++        bindings::raw_spin_unlock_irq(resend_lock());
++    }
++}
++
++/// static DECLARE_TASKLET(resend_tasklet, resend_irqs) — exact composition:
++/// count = ATOMIC_INIT(0), callback = resend_irqs, use_callback = true,
++/// everything else zero.
++static RESEND_TASKLET: SyncStatic<bindings::tasklet_struct> =
++    SyncStatic(bindings::tasklet_struct {
++        next: core::ptr::null_mut(),
++        state: 0,
++        count: bindings::atomic_t { counter: 0 },
++        use_callback: true,
++        __bindgen_anon_1: bindings::tasklet_struct__bindgen_ty_1 {
++            callback: Some(resend_irqs),
++        },
++        data: 0,
++    });
++
++#[inline]
++fn resend_tasklet() -> *mut bindings::tasklet_struct {
++    core::ptr::addr_of!(RESEND_TASKLET.0) as *mut bindings::tasklet_struct
++}
++
++/// tasklet_schedule — exact static-inline composition:
++/// if (!test_and_set_bit(TASKLET_STATE_SCHED, &t->state)) __tasklet_schedule(t);
++/// TASKLET_STATE_SCHED = 0 (first member of the anonymous interrupt.h enum).
++#[inline]
++unsafe fn tasklet_schedule(t: *mut bindings::tasklet_struct) {
++    unsafe {
++        if !bindings::test_and_set_bit(0, core::ptr::addr_of_mut!((*t).state)) {
++            __tasklet_schedule(t);
++        }
++    }
++}
++
++/// irq_sw_resend — exact transcription.
++unsafe fn irq_sw_resend(desc: *mut bindings::irq_desc) -> c_int {
++    unsafe {
++        let mut desc = desc;
++        // Validate whether this interrupt can be safely injected from
++        // non interrupt context
++        if irqd_is_handle_enforce_irqctx(core::ptr::addr_of_mut!((*desc).irq_data)) {
++            return -(bindings::EINVAL as c_int);
++        }
++
++        // If the interrupt is running in the thread context of the parent
++        // irq we need to be careful, because we cannot trigger it
++        // directly.
++        if irq_settings_is_nested_thread(desc) {
++            // If the parent_irq is valid, we retrigger the parent,
++            // otherwise we do nothing.
++            if (*desc).parent_irq == 0 {
++                return -(bindings::EINVAL as c_int);
++            }
++
++            desc = irq_to_desc((*desc).parent_irq as c_uint);
++            if desc.is_null() {
++                return -(bindings::EINVAL as c_int);
++            }
++        }
++
++        // Add to resend_list and activate the softirq:
++        // scoped_guard(raw_spinlock, &irq_resend_lock) — explicit pairing,
++        // exact (no early exits in the body).
++        bindings::raw_spin_lock(resend_lock());
++        if hlist_unhashed(core::ptr::addr_of!((*desc).resend_node)) {
++            hlist_add_head(core::ptr::addr_of_mut!((*desc).resend_node), resend_list());
++        }
++        bindings::raw_spin_unlock(resend_lock());
++        tasklet_schedule(resend_tasklet());
++        0
++    }
++}
++
++/// clear_irq_resend — exact transcription.
++/// guard(raw_spinlock) adapted to explicit pairing (no early exits).
++#[no_mangle]
++pub unsafe extern "C" fn clear_irq_resend(desc: *mut bindings::irq_desc) {
++    unsafe {
++        bindings::raw_spin_lock(resend_lock());
++        hlist_del_init(core::ptr::addr_of_mut!((*desc).resend_node));
++        bindings::raw_spin_unlock(resend_lock());
++    }
++}
++
++/// irq_resend_init — exact transcription.
++#[no_mangle]
++pub unsafe extern "C" fn irq_resend_init(desc: *mut bindings::irq_desc) {
++    unsafe {
++        init_hlist_node(core::ptr::addr_of_mut!((*desc).resend_node));
++    }
++}
++
++/// try_retrigger — exact transcription.
++/// CONFIG_IRQ_DOMAIN_HIERARCHY=y variant (config-verified).
++unsafe fn try_retrigger(desc: *mut bindings::irq_desc) -> c_int {
++    unsafe {
++        if let Some(irq_retrigger) = (*(*desc).irq_data.chip).irq_retrigger {
++            return irq_retrigger(core::ptr::addr_of_mut!((*desc).irq_data));
++        }
++
++        irq_chip_retrigger_hierarchy(core::ptr::addr_of_mut!((*desc).irq_data))
++    }
++}
++
++/// check_irq_resend — IRQ resend. Exact transcription.
++///
++/// Is called with interrupts disabled and desc->lock held.
++#[no_mangle]
++pub unsafe extern "C" fn check_irq_resend(desc: *mut bindings::irq_desc, inject: bool) -> c_int {
++    unsafe {
++        let mut err: c_int = 0;
++
++        // We do not resend level type interrupts. Level type interrupts
++        // are resent by hardware when they are still active. Clear the
++        // pending bit so suspend/resume does not get confused.
++        if irq_settings_is_level(desc) {
++            *istate(desc) &= !IRQS_PENDING;
++            return -(bindings::EINVAL as c_int);
++        }
++
++        if *istate(desc) & IRQS_REPLAY != 0 {
++            return -(bindings::EBUSY as c_int);
++        }
++
++        if *istate(desc) & IRQS_PENDING == 0 && !inject {
++            return 0;
++        }
++
++        *istate(desc) &= !IRQS_PENDING;
++
++        if try_retrigger(desc) == 0 {
++            err = irq_sw_resend(desc);
++        }
++
++        // If the retrigger was successful, mark it with the REPLAY bit
++        if err == 0 {
++            *istate(desc) |= IRQS_REPLAY;
++        }
++        err
++    }
++}
+diff --git a/rust/helpers/bitops.c b/rust/helpers/bitops.c
+index 271b8a7..9a25c8e 100644
+--- a/rust/helpers/bitops.c
++++ b/rust/helpers/bitops.c
+@@ -67,3 +67,8 @@ unsigned long _find_next_bit(const unsigned long *addr, unsigned long size,
+ 	return find_next_bit(addr, size, offset);
+ }
+ #endif /* find_next_bit */
++
++__rust_helper bool rust_helper_test_and_set_bit(long nr, volatile unsigned long *addr)
++{
++	return test_and_set_bit(nr, addr);
++}
+diff --git a/rust/helpers/cpumask.c b/rust/helpers/cpumask.c
+index 594e09b..dc580a4 100644
+--- a/rust/helpers/cpumask.c
++++ b/rust/helpers/cpumask.c
+@@ -135,3 +135,15 @@ void rust_helper_cpumask_clear(struct cpumask *dstp)
+ {
+ 	cpumask_clear(dstp);
+ }
++
++__rust_helper
++unsigned int rust_helper_cpumask_any_but(const struct cpumask *mask, int cpu)
++{
++	return cpumask_any_but(mask, cpu);
++}
++
++__rust_helper
++bool rust_helper_cpumask_subset(const struct cpumask *src1p, const struct cpumask *src2p)
++{
++	return cpumask_subset(src1p, src2p);
++}
+diff --git a/rust/helpers/spinlock.c b/rust/helpers/spinlock.c
+index 037d9d1..6fdac3f 100644
+--- a/rust/helpers/spinlock.c
++++ b/rust/helpers/spinlock.c
+@@ -111,3 +111,13 @@ __rust_helper void rust_helper_raw_spin_unlock_irqrestore(raw_spinlock_t *lock,
+ {
+ 	raw_spin_unlock_irqrestore(lock, flags);
+ }
++
++__rust_helper void rust_helper_raw_spin_lock_irq(raw_spinlock_t *lock)
++{
++	raw_spin_lock_irq(lock);
++}
++
++__rust_helper void rust_helper_raw_spin_unlock_irq(raw_spinlock_t *lock)
++{
++	raw_spin_unlock_irq(lock);
++}

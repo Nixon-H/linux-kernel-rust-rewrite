@@ -1518,6 +1518,20 @@
    "kind": "c_source",
    "sha256": "48af7b623b4a45ff70c88e2cc0ac339edc0f61ed46d11a7081d3e8d7464b5aa1",
    "source_path": "kernel/irq/affinity.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/irq/cpuhotplug.c.rs",
+   "integrated_path": "kernel/irq/cpuhotplug_rust.rs",
+   "kind": "c_source",
+   "sha256": "4652ea8974538b24744816d01fcb7ae749bde679d52ebe0ebcacbca07c009675",
+   "source_path": "kernel/irq/cpuhotplug.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/irq/resend.c.rs",
+   "integrated_path": "kernel/irq/resend_rust.rs",
+   "kind": "c_source",
+   "sha256": "b20b7014b6bd4b3806a2830f116f429f73446aeb006087e4745a9d698b217103",
+   "source_path": "kernel/irq/resend.c"
   }
  ],
  "control_files": {
@@ -1626,8 +1640,8 @@
    "sha256": "1de30e02a85d573926dbf8f47331be40e32cfb7af4e7642c9b5173e6e25d725f"
   },
   "rust/helpers/cpumask.c": {
-   "bytes": 2875,
-   "sha256": "14862ee43dedf77950578a3f55712a13521226707a939c895e691a378c7e34f1"
+   "bytes": 3155,
+   "sha256": "83cc22ee84fb0bf62b782ce112638d47d62fa4b012991a966299632e9e9834ab"
   },
   "rust/helpers/decompress_diag.c": {
    "bytes": 403,
@@ -1766,8 +1780,8 @@
    "sha256": "25bba21a53b5dafe5f21cf73bd8a87b5acca09cf86de7ede30b13b973bc65859"
   },
   "rust/helpers/spinlock.c": {
-   "bytes": 2565,
-   "sha256": "edae0d3204a7776fbbe91c5bd0d12b089b342623f7cce0d691a90b7e31b4a0c2"
+   "bytes": 2773,
+   "sha256": "9964755316ca8419d2dbe2dff52449c03985806835b25e3459db1bcb4ad397b3"
   },
   "rust/helpers/string_helpers.c": {
    "bytes": 3192,
@@ -1820,6 +1834,10 @@
   "kernel/irq/Makefile": {
    "bytes": 854,
    "sha256": "bf57927aff07e0c6a80859e0bf2fea286a6294e26f69fa21325471636575fcea"
+  },
+  "rust/helpers/bitops.c": {
+   "bytes": 1751,
+   "sha256": "80b6869d73f651d2792aa9a8fd4bd3e533e5ad8b93308a4281256c09c188285c"
   }
  },
  "deleted_c_sources": [
@@ -2037,7 +2055,9 @@
   "mm/folio-compat.c",
   "kernel/irq/dummychip.c",
   "kernel/irq/migration.c",
-  "kernel/irq/affinity.c"
+  "kernel/irq/affinity.c",
+  "kernel/irq/cpuhotplug.c",
+  "kernel/irq/resend.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2231,7 +2251,8 @@
   "0190-xarray-component-header-truth.patch",
   "0191-folio-compat-rust.patch",
   "0192-dummychip-rust.patch",
-  "0193-irq-migration-affinity-rust.patch"
+  "0193-irq-migration-affinity-rust.patch",
+  "0194-irq-cpuhotplug-resend-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
