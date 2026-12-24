@@ -1481,3 +1481,13 @@ reusable infrastructure for the entire ~450-syscall surface — the first
 Rust syscall is linked into the syscall table. Boot 1231/0. Audit:
 224/224 artifacts, 77/77 controls, 222/222 deletions, zero errors.
 Honest coverage: syscall body not provably invoked at boot — documented.
+
+## Batch 0198 — kernel/exec_state.c — CLOSED audit-clean
+
+First RCU-class migration: exact memory-ordering compositions established
+(compiler-barrier+volatile on x86 TSO; no CPU fences). The fork/clone hot
+path now runs through Rust on every process creation. Boot 1231/0. Audit:
+225/225 artifacts, 78/78 controls, 223/223 deletions, zero errors.
+Infrastructure banked: RCU compositions, slab-cache creation chain, ns_ref
+shim pattern, the CONFIG_BUG warn-collapse resolution. Process hardening:
+toolchain-leakage lesson documented (RUSTUP_TOOLCHAIN load-bearing).

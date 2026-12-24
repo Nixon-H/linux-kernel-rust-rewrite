@@ -56,3 +56,20 @@ artifact traced to unsourced direct `make` invocations: rustc 1.95.0
 env.sh is load-bearing. Lesson: ALL build/compile invocations must source
 env.sh in the same shell command; direct make invocations without it are
 invalid diagnostics. Documented as a hard rule for future sessions.
+
+## Stage-3 review results — PASS
+
+- get_dumpable read window: dereference+dumpable read inside lock scope in
+  both upstream RAII and explicit pairing — ordering exact
+- rcu_assign_pointer branch analysis: v is never compile-time-null at any
+  call site — unconditional release-store path exact per upstream expansion
+- copy vs replace composition distinction verified: copy uses direct
+  assign, replace composes protected-read+assign — matches macro expansion
+- container_of offset 16 verified against refcount_struct{atomic_t{c_int}}
+  layout chain (4+4+8+16=32, align 8)
+- Harness catches this batch: (1) toolchain leakage on unsourced makes —
+  env.sh RUSTUP_TOOLCHAIN=1.100.1 load-bearing, documented as hard rule;
+  (2) __kmem_cache_create inline composition (not a symbol) — root-caused
+  to _Generic default branch and replicated exactly;
+  (3) exec_state_init __init section missed in first draft — caught in
+  self-review post-build, corrected and full revalidation executed
