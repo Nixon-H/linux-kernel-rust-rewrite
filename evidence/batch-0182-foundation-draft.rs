@@ -142,3 +142,164 @@ unsafe fn skip_atoi(s: *mut *const c_char) -> i32 {
         i
     }
 }
+
+// ---------------------------------------------------------------------------
+// put_dec decimal-conversion machinery (upstream lines 214-417)
+// x86-64 branch: BITS_PER_LONG == 64 && BITS_PER_LONG_LONG == 64
+// ---------------------------------------------------------------------------
+
+/// `decpair` — digit pairs as little-endian ASCII u16. On x86-64
+/// cpu_to_le16 is the identity: low byte = units ASCII, high byte = tens.
+const fn decpair_entry(x: u16) -> u16 {
+    ((x % 10) | ((x / 10) << 8)) + 0x3030
+}
+
+static DECPAIR: [u16; 100] = {
+    let mut t = [0u16; 100];
+    let mut i = 0;
+    while i < 100 {
+        t[i] = decpair_entry(i as u16);
+        i += 1;
+    }
+    t
+};
+
+#[inline(always)]
+unsafe fn write_decpair(buf: *mut c_char, idx: u32) {
+    unsafe {
+        core::ptr::write_unaligned(buf as *mut u16, DECPAIR[idx as usize]);
+    }
+}
+
+/// `put_dec_trunc8` — exact transcription of the goto cascade as nested
+/// conditional flow. Write order and arithmetic exact. Caller contract:
+/// 1 <= r < 10^8 (prints a single '0' even if r == 0 per upstream comment).
+unsafe fn put_dec_trunc8(buf: *mut c_char, mut r: u32) -> *mut c_char {
+    unsafe {
+        let mut buf = buf;
+        if r >= 100 {
+            let q1 = ((r as u64 * 0x28f5c29u64) >> 32) as u32;
+            write_decpair(buf, r - 100 * q1);
+            buf = buf.add(2);
+
+            if q1 >= 100 {
+                let r2 = ((q1 as u64 * 0x28f5c29u64) >> 32) as u32;
+                write_decpair(buf, q1 - 100 * r2);
+                buf = buf.add(2);
+
+                if r2 >= 100 {
+                    let q3 = (r2 * 0x147b) >> 19;
+                    write_decpair(buf, r2 - 100 * q3);
+                    buf = buf.add(2);
+                    r = q3;
+                } else {
+                    r = r2;
+                }
+            } else {
+                r = q1;
+            }
+        }
+        // out_r: 1 <= r < 100
+        write_decpair(buf, r);
+        buf = buf.add(if r < 10 { 1 } else { 2 });
+        buf
+    }
+}
+
+/// `put_dec_full8` — exact: four unconditional pair writes, 0 <= r < 10^8.
+unsafe fn put_dec_full8(buf: *mut c_char, r: u32) -> *mut c_char {
+    unsafe {
+        let mut buf = buf;
+        let q = ((r as u64 * 0x28f5c29u64) >> 32) as u32;
+        write_decpair(buf, r - 100 * q);
+        buf = buf.add(2);
+
+        let r2 = ((q as u64 * 0x28f5c29u64) >> 32) as u32;
+        write_decpair(buf, q - 100 * r2);
+        buf = buf.add(2);
+
+        let q3 = (r2 * 0x147b) >> 19;
+        write_decpair(buf, r2 - 100 * q3);
+        buf = buf.add(2);
+
+        write_decpair(buf, q3);
+        buf = buf.add(2);
+        buf
+    }
+}
+
+/// `do_div` semantics on the x86-64 branch: in-place divide returning
+/// remainder.
+#[inline(always)]
+fn do_div(n: &mut u64, base: u64) -> u64 {
+    let rem = *n % base;
+    *n /= base;
+    rem
+}
+
+/// `put_dec` — exact x86-64 branch.
+unsafe fn put_dec(buf: *mut c_char, mut n: u64) -> *mut c_char {
+    unsafe {
+        let mut buf = buf;
+        if n >= 100 * 1000 * 1000 {
+            let rem = do_div(&mut n, 100 * 1000 * 1000);
+            buf = put_dec_full8(buf, rem as u32);
+        }
+        if n >= 100 * 1000 * 1000 {
+            let rem = do_div(&mut n, 100 * 1000 * 1000);
+            buf = put_dec_full8(buf, rem as u32);
+        }
+        put_dec_trunc8(buf, n as u32)
+    }
+}
+
+/// `num_to_str` — exact including the num <= 9 special case, size/width
+/// overflow returns, space-padding loop, and reversed copy.
+#[export]
+#[inline(never)]
+pub unsafe extern "C" fn num_to_str(
+    buf: *mut c_char,
+    size: i32,
+    num: u64,
+    width: u32,
+) -> i32 {
+    unsafe {
+        let mut tmp = [0u8; 24];
+        let tmp_ptr = tmp.as_mut_ptr() as *mut c_char;
+
+        let len: usize;
+        if num <= 9 {
+            tmp[0] = b'0' + num as u8;
+            len = 1;
+        } else {
+            len = put_dec(tmp_ptr, num) as usize - tmp_ptr as usize;
+        }
+
+        // exact C usual-conversion semantics: `len > size` compares int vs
+        // int (signed); `width > size` compares unsigned vs int — size
+        // bit-converts to unsigned, so negative size becomes huge positive
+        if len as i32 > size || width > size as u32 {
+            return 0;
+        }
+
+        let mut width = width as usize;
+        if width > len {
+            width -= len;
+            let mut idx = 0;
+            while idx < width {
+                *buf.add(idx) = b' ' as c_char;
+                idx += 1;
+            }
+        } else {
+            width = 0;
+        }
+
+        let mut idx = 0;
+        while idx < len {
+            *buf.add(idx + width) = tmp[len - idx - 1] as c_char;
+            idx += 1;
+        }
+
+        (len + width) as i32
+    }
+}

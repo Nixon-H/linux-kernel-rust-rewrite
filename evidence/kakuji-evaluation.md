@@ -93,3 +93,31 @@ per-guest. It is not a C-to-Rust source migration and cannot become one
 depends on the C kernel permanently. **Not adopted. No artifacts,
 approaches, or machinery are carried into this program.** The evaluation
 is recorded so the question is not re-litigated.
+
+## Addendum — architecture details from the project's own AGENTS.md
+
+The Kakuji repository's AGENTS.md (reviewed after the initial evaluation) states:
+
+- "Kakuji runs a separate instance of Linux translated to Safe Rust for each
+  guest. Keep Linux in charge of kernel behavior."
+- "When a feature is missing, trace the Linux implementation and extend the
+  translation to cover the logic and state it needs. Translating only the
+  syscall entry point is insufficient."
+- "Use handwritten Rust for the execution environment and its interfaces to
+  Linux."
+
+This confirms and sharpens the original verdict:
+
+1. The design center is a *runtime* — a per-guest translated kernel executing
+   under a handwritten Rust execution environment — not a source-level port.
+   Its goal is executing unmodified guest binaries with kernel behavior
+   provided by machine-code translation, which is architecturally disjoint
+   from producing a reviewable 1:1 C-to-Rust source port.
+2. "Translated to Safe Rust" refers to the runtime representation of kernel
+   execution semantics (emulated CPU state transitions), not to Rust source
+   corresponding to kernel C functions. Traceability requirement 2 remains
+   unsatisfiable by design.
+3. Their own engineering discipline (trace the C implementation, cover full
+   logic and state rather than entry points) is methodologically aligned with
+   this program's transcription discipline — but applied to a different
+   artifact. Verdict unchanged: NOT ADOPTED, question closed.

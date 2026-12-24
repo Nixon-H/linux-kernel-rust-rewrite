@@ -63,3 +63,29 @@ string family, err_ptr/error_string, check_pointer, ptr-key hashing
 (notifier + siphash), restricted_pointer, then the %p zoo in file order,
 format_decode/vsnprintf/vprintf family, then the scanf half. Full dependency
 checklist lives in the upstream pointer() dispatch — extract next session.
+
+## put_dec layer banked (compile-validated zero-error)
+
+Foundation now covers: parsers, skip_atoi, decpair table (const-fn computed,
+cpu_to_le16 x86-64 identity), write_decpair unaligned-u16 byte semantics,
+put_dec_trunc8 (goto cascade transcribed as nested conditionals — exact
+write order), put_dec_full8, do_div in-place divide semantics, put_dec
+x86-64 branch, num_to_str exported with bindgen-verified signature.
+
+### Additional defect-class instance documented
+num_to_str size/width check: `width > size` mixes unsigned width against
+int size — C usual conversions compare in the unsigned domain. Initial
+transcription `width as i32 > size` was wrong for negative size; fixed to
+`width > size as u32` bit-conversion. Same class as the batch-0180
+max_elems defect — the audit rule (unsigned-mixed comparisons must
+bit-convert, never sign-extend) now has two independent instances.
+
+### num_to_str semantics notes for continuation
+- put_dec tmp buffer is 24 bytes (3*sizeof(u64)) with 2-byte alignment.
+- Upstream doc: put_dec(0) generates "" not "0" — num_to_str special-cases
+  num <= 9. Callers of number() rely on the is_zero upstream handling.
+
+### Next continuation target
+number() core (upstream 458-585) — sign/locase/pfx logic, zero-padding
+interplay, precision truncation, width-padding loop. printf_spec struct
+(packed, size 8) and FORMAT_STATE enum at upstream lines 424-455.
