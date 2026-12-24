@@ -171,3 +171,34 @@ stub; uid/gid comparisons remain live. Also CONFIG_SECURITY off
 
 Coverage now through upstream ~900. Remaining: dentry_name and the %p zoo
 (902-2400), format_decode/vsnprintf core, scanf half.
+
+## preempt/RCU machinery + dentry/file/bdev layer banked (zero-warning, 1174 lines)
+
+preempt_disable/enable exact for CONFIG_PREEMPTION=y x86-64 (per-cpu RMW
+inc, decq+setz dec-and-test matching upstream GEN_UNARY_RMWcc,
+preempt_schedule T-symbol call). rcu_read_lock/unlock TREE_RCU
+non-PREEMPT_RCU composition. dentry_name exact (union-anon access paths
+through bindgen: __bindgen_anon_1.d_name / .f_path), file_dentry_name,
+bdev_name (7.3 composition: partno = atomic_read(&__bd_flags) & BD_PARTNO
+255 — no struct field; verified against upstream blk_types.h).
+
+### Config facts banked
+CONFIG_PREEMPT unset but PREEMPT_LAZY=y + PREEMPTION=y — kernel preemption
+active in lazy model; preempt_enable includes the schedule path.
+CONFIG_TREE_RCU=y, RCU_STRICT unset. CONFIG_KALLSYMS=y.
+
+### Fix notes for continuation
+- strlen extern: use core::ffi::c_char (i8) — the compiler warns on the
+  kernel-crate u8 c_char for runtime symbols; ABI identical.
+- union-member access in bindgen structs: (*x).__bindgen_anon_N.field.
+  read_volatile of *mut fields into *const locals needs result coercion.
+
+### Remaining (file order)
+symbol_string+KALLSYMS (~985-1060), then the zoo: io_resource/resource,
+hex/dma/virt addr families, uuid/guid, netdev, clk, bitmap, time64,
+device_node/fwnode, then vsscanf is NOT needed for pointer() — the big
+pointer() dispatch (~2400), format_decode, vsnprintf/vprintf family,
+scanf half. Extern inventory for these is already visible in vsprintf.o
+relocations: sprint_symbol family, time64_to_tm, skip_spaces, strcmp,
+strcpy, string_escape_mem, uuid_index/guid_index, fwnode_* family,
+gfpflag/pageflag/vmaflag_names, __bitmap_complement, _find_next_bit*.

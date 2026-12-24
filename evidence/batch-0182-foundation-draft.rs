@@ -896,7 +896,7 @@ unsafe fn current_task() -> *mut bindings::task_struct {
 /// to a READ_ONCE of the cred pointer (non-PROVE_RCU build).
 #[inline(always)]
 unsafe fn current_cred() -> *const bindings::cred {
-    unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*current_task()).cred)) }
+    unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*current_task()).cred) as *const *const bindings::cred) }
 }
 
 /// `uid_eq`/`gid_eq` — exact header inline: kuid_t/kgid_t val comparison.
@@ -956,5 +956,219 @@ unsafe fn restricted_pointer(buf: *mut c_char, end: *mut c_char, ptr: *const c_v
         }
 
         pointer_string(buf, end, ptr, spec)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// preempt/RCU machinery + dentry_name/file_dentry_name/bdev_name
+// (upstream 902-985)
+//
+// COMPOSITION NOTES:
+// - preempt_disable/enable exact for CONFIG_PREEMPTION=y x86-64:
+//   inc/dec are per-cpu RMW on __preempt_count; dec-and-test uses the
+//   zero flag exactly as upstream GEN_UNARY_RMWcc (decq + setz).
+//   __preempt_schedule resolves to preempt_schedule (exported T symbol).
+//   barrier() = compiler_fence exact.
+// - rcu_read_lock/unlock for TREE_RCU non-PREEMPT_RCU: preempt_disable/
+//   enable with RCU_STRICT_GRACE_PERIOD unset (no strict unlock call).
+// ---------------------------------------------------------------------------
+
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    fn preempt_schedule();
+    fn strlen(s: *const core::ffi::c_char) -> usize;
+}
+
+/// compiler barrier — exact upstream barrier().
+#[inline(always)]
+fn barrier() {
+    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+}
+
+/// `preempt_count_inc` — exact per-cpu increment RMW.
+#[inline(always)]
+unsafe fn preempt_count_inc() {
+    unsafe {
+        core::arch::asm!(
+            "addq $1, %gs:__preempt_count(%rip)",
+            options(nostack, att_syntax),
+        );
+    }
+}
+
+/// `preempt_count_dec_and_test` — exact GEN_UNARY_RMWcc composition:
+//  decq the per-cpu counter, capture the zero flag. Upstream's inverted
+//  need-resched design makes zero mean "count zero AND resched needed".
+#[inline(always)]
+unsafe fn preempt_count_dec_and_test() -> bool {
+    let zf: u8;
+    unsafe {
+        core::arch::asm!(
+            "decq %gs:__preempt_count(%rip)",
+            "setz {zf}",
+            zf = out(reg_byte) zf,
+            options(nostack, att_syntax),
+        );
+    }
+    zf != 0
+}
+
+/// `preempt_disable` — exact.
+#[inline(always)]
+unsafe fn preempt_disable() {
+    unsafe {
+        preempt_count_inc();
+        barrier();
+    }
+}
+
+/// `preempt_enable` — exact CONFIG_PREEMPTION composition.
+#[inline(always)]
+unsafe fn preempt_enable() {
+    unsafe {
+        barrier();
+        if preempt_count_dec_and_test() {
+            preempt_schedule();
+        }
+    }
+}
+
+/// `rcu_read_lock`/`rcu_read_unlock` — exact non-PREEMPT_RCU composition.
+#[inline(always)]
+unsafe fn rcu_read_lock() {
+    unsafe { preempt_disable() }
+}
+#[inline(always)]
+unsafe fn rcu_read_unlock() {
+    unsafe {
+        // CONFIG_RCU_STRICT_GRACE_PERIOD unset — no strict unlock call
+        preempt_enable()
+    }
+}
+
+/// `dentry_name` — exact transcription: depth-parse, rcu-protected parent
+/// walk with READ_ONCE, the root self-parent break, precision-bounded
+/// reverse emit with '/' substitution.
+unsafe fn dentry_name(
+    buf: *mut c_char,
+    end: *mut c_char,
+    mut d: *const bindings::dentry,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let mut array: [*const c_char; 4] = [core::ptr::null(); 4];
+        let depth: i32;
+        let mut buf = buf;
+
+        match *fmt.add(1) as u8 {
+            b'2' | b'3' | b'4' => depth = (*fmt.add(1) as u8 - b'0') as i32,
+            _ => depth = 1,
+        }
+
+        rcu_read_lock();
+        let mut i: i32 = 0;
+        let mut p: *const bindings::dentry;
+        loop {
+            if check_pointer(&mut buf, end, d as *const c_void, spec) != 0 {
+                rcu_read_unlock();
+                return buf;
+            }
+
+            p = core::ptr::read_volatile(core::ptr::addr_of!((*d).d_parent) as *const *mut bindings::dentry) as *const bindings::dentry;
+            // d_name is a qstr member — access its name field exactly
+            array[i as usize] = core::ptr::read_volatile(core::ptr::addr_of!((*d).__bindgen_anon_1.d_name.name) as *const *const u8) as *const c_char;
+            if p == d {
+                if i != 0 {
+                    array[i as usize] = b"\0".as_ptr() as *const c_char;
+                }
+                i += 1;
+                break;
+            }
+            i += 1;
+            d = p;
+            if i >= depth {
+                break;
+            }
+        }
+        i -= 1;
+        let mut s = array[i as usize];
+        let mut n: i32 = 0;
+        loop {
+            if n == spec.precision as i32 {
+                break;
+            }
+            n += 1;
+            let mut c = *s as u8;
+            s = s.add(1);
+            if c == 0 {
+                if i == 0 {
+                    break;
+                }
+                c = b'/';
+                i -= 1;
+                s = array[i as usize];
+            }
+            if buf < end {
+                *buf = c as c_char;
+            }
+            buf = buf.add(1);
+        }
+        rcu_read_unlock();
+        widen_string(buf, n, end, spec)
+    }
+}
+
+/// `file_dentry_name` — exact.
+unsafe fn file_dentry_name(
+    buf: *mut c_char,
+    end: *mut c_char,
+    f: *const bindings::file,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let mut buf = buf;
+        if check_pointer(&mut buf, end, f as *const c_void, spec) != 0 {
+            return buf;
+        }
+        dentry_name(buf, end, (*f).__bindgen_anon_1.f_path.dentry, spec, fmt)
+    }
+}
+
+/// `bdev_name` — exact CONFIG_BLOCK transcription.
+/// bdev_is_partition/bdev_partno compose over bd_partno/bd_disk fields.
+unsafe fn bdev_name(
+    buf: *mut c_char,
+    end: *mut c_char,
+    bdev: *mut bindings::block_device,
+    spec: PrintfSpec,
+    _fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let mut buf = buf;
+        if check_pointer(&mut buf, end, bdev as *const c_void, spec) != 0 {
+            return buf;
+        }
+
+        let hd = (*bdev).bd_disk;
+        buf = string(buf, end, (*hd).disk_name.as_ptr(), spec);
+        // bdev_partno exact: atomic_read(&__bd_flags) & BD_PARTNO (255,
+        // lower 8 bits, assign-once) — 7.3 composition, no struct field
+        let partno = core::ptr::read_volatile(core::ptr::addr_of!((*bdev).__bd_flags.counter) as *const i32) & 255;
+        // bdev_is_partition: bdev_partno != 0
+        if partno != 0 {
+            let name_len = strlen((*hd).disk_name.as_ptr() as *const core::ffi::c_char);
+            // isdigit exact
+            let last = *(*hd).disk_name.as_ptr().add(name_len - 1) as u8;
+            if (b'0'..=b'9').contains(&last) {
+                if buf < end {
+                    *buf = b'p' as c_char;
+                }
+                buf = buf.add(1);
+            }
+            buf = number(buf, end, partno as u64, spec);
+        }
+        buf
     }
 }
