@@ -219,6 +219,7 @@ pub unsafe extern "C" fn strcpy(dest: *mut c_char, src: *const c_char) -> *mut c
 /// in this tree (arch header arrangement), so signature verification is
 /// against the exact upstream prototype documented here:
 /// `char *stpcpy(char *dest, const char *src)`.
+#[no_mangle]
 pub unsafe extern "C" fn stpcpy(dest: *mut c_char, src: *const c_char) -> *mut c_char {
     unsafe {
         let mut d = dest as *mut c_uchar;
@@ -736,4 +737,35 @@ pub unsafe extern "C" fn memchr_inv(start: *const c_void, c: c_int, bytes: usize
     }
 }
 
+// EXPORT_SYMBOL registrations — exact upstream set for the live x86-64
+// surface (memcpy/memmove/memset/memset16/32/64 are arch-provided and not
+// part of this file; strnchrnul is unexported upstream). #[export] provides
+// symbol visibility; export_c_symbol! registers the ksymtab entry that
+// module linkage (modpost) requires.
+kernel::export_c_symbol!(bcmp);
+kernel::export_c_symbol!(memchr);
+kernel::export_c_symbol!(memchr_inv);
+kernel::export_c_symbol!(memcmp);
+kernel::export_c_symbol!(memscan);
+kernel::export_c_symbol!(sized_strscpy);
 kernel::export_c_symbol!(stpcpy);
+kernel::export_c_symbol!(strcasecmp);
+kernel::export_c_symbol!(strcat);
+kernel::export_c_symbol!(strchr);
+kernel::export_c_symbol!(strchrnul);
+kernel::export_c_symbol!(strcmp);
+kernel::export_c_symbol!(strcpy);
+kernel::export_c_symbol!(strcspn);
+kernel::export_c_symbol!(strlcat);
+kernel::export_c_symbol!(strlen);
+kernel::export_c_symbol!(strncasecmp);
+kernel::export_c_symbol!(strncat);
+kernel::export_c_symbol!(strnchr);
+kernel::export_c_symbol!(strncmp);
+kernel::export_c_symbol!(strnlen);
+kernel::export_c_symbol!(strnstr);
+kernel::export_c_symbol!(strpbrk);
+kernel::export_c_symbol!(strrchr);
+kernel::export_c_symbol!(strsep);
+kernel::export_c_symbol!(strspn);
+kernel::export_c_symbol!(strstr);

@@ -1462,6 +1462,20 @@
    "kind": "c_source",
    "sha256": "328532f269786c3b000ddf9c1442be6d6f34d016207462502fb685446c5e1a7c",
    "source_path": "lib/tests/test_ratelimit.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/string.c.rs",
+   "integrated_path": "lib/string_rust.rs",
+   "kind": "c_source",
+   "sha256": "faaaff9430de7d6e07a1bd0d2b6e0a0017ae3331827beb5c044d7797a3eb0a54",
+   "source_path": "lib/string.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/tests/string_kunit.c.rs",
+   "integrated_path": "lib/tests/string_kunit_rust.rs",
+   "kind": "c_source",
+   "sha256": "437a19164734b12221ca11e2fd12d3c0b75f84817d4ed63acd444ba4d2e4dc33",
+   "source_path": "lib/tests/string_kunit.c"
   }
  ],
  "control_files": {
@@ -1486,8 +1500,8 @@
    "sha256": "035be7a760462142893813b9226ba03cd81cff6a72a25566b097d26ee8daa7ce"
   },
   "lib/Makefile": {
-   "bytes": 12883,
-   "sha256": "01822a9de4c86d18bf03005cd5e332e81031ceb8be0ecfcc507b68acbd943113"
+   "bytes": 12888,
+   "sha256": "05c71dfc57cf304d2e881e2d67dcfaed19089c4035d4cf36308e7eb0bf7d9d06"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -1542,8 +1556,8 @@
    "sha256": "f50850142690f52e1c3a29ca60c945a760cf80c30cd19ad07b6d532d4603f57c"
   },
   "lib/tests/Makefile": {
-   "bytes": 3082,
-   "sha256": "4099afe86f3edab463d41920f322d6d28addf5944e1297198379b5bb05ece860"
+   "bytes": 3087,
+   "sha256": "e85d28b8bb6d66dae9e623d51e76b1ae8bb8651526c8703a707e643ffab4edf6"
   },
   "lib/xarray_api.rs": {
    "bytes": 25370,
@@ -1752,6 +1766,10 @@
   "rust/helpers/atomic.c": {
    "bytes": 20016,
    "sha256": "6985d1dd53e46735d4c8be94ffdab9d33137846e07948ddd78cb88a063170fbc"
+  },
+  "rust/helpers/string.c": {
+   "bytes": 320,
+   "sha256": "44a7e4606e9bcafff03c4ed34fc4bb0a83139e22dc78220951b10f187ce4bbce"
   }
  },
  "deleted_c_sources": [
@@ -1960,7 +1978,9 @@
   "lib/vsprintf.c",
   "lib/test_objpool.c",
   "lib/tests/overflow_kunit.c",
-  "lib/tests/test_ratelimit.c"
+  "lib/tests/test_ratelimit.c",
+  "lib/string.c",
+  "lib/tests/string_kunit.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2146,7 +2166,8 @@
   "0182-vsprintf-rust.patch",
   "0183-test-objpool-rust.patch",
   "0184-overflow-kunit-rust.patch",
-  "0185-test-ratelimit-rust.patch"
+  "0185-test-ratelimit-rust.patch",
+  "0186-string-and-kunit-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

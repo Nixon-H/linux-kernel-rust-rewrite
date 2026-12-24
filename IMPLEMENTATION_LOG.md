@@ -1361,3 +1361,40 @@ Durable findings banked:
   from Rust asm — helper-shim composition is the established resolution.
 - batch_closure.py parser double-count fixed; driver compile gate is the
   authoritative zero-warning check.
+
+## Batch 0186 — lib/string.c + lib/tests/string_kunit.c coupled migration — CLOSED
+
+The core string/memory infrastructure migration: lib/string.c (the generic
+string function family) plus its complete upstream validation suite migrated
+and validated end-to-end.
+
+Validation matrix:
+- Filtered boot: 28/28 string suite cases pass (memset16/32/64 rep-stos
+  matrices ~33M assertions each, strscpy poison-pad verification, strtomem/
+  memtostr canary-wrap checks, full comparison/concat/search families)
+- Full boot: zero not-ok boot-wide, zero WARN/BUG/Oops/panic, clean completion
+  with string suite passing in the unfiltered run
+- The entire kernel boot itself exercises the migrated functions — strlen/
+  strcmp/strcpy are kernel-wide hot paths
+- Patch byte-exact both directions (driver-verified)
+
+Key implementation content:
+- x86 memset16/32/64 rep-stosw/stosl/stosq instruction-exact transcription
+- sized_strscpy with complete little-endian word-at-a-time machinery; the
+  extable-carrying zeropad load composed through rust_helper shim
+- memcmp/memchr_inv exact unaligned-word-accelerated compositions
+- Export surface exact: 27 EXPORT_SYMBOL registrations — modpost caught the
+  missing ksymtab entries (modules reference strlen et al); the #[export]
+  visibility vs export_c_symbol! ksymtab distinction is now documented
+  program knowledge: BOTH are required for upstream-EXPORT_SYMBOL'd functions
+- Bench cases: documented config-gate adaptation (CONFIG_STRING_KUNIT_BENCH
+  non-default-off; upstream compiles them to kunit_skip; correctness-neutral)
+
+Defects caught pre-closure:
+- c"" literals produce *const i8 (core::ffi::c_char) while kernel::ffi::c_char
+  is u8 — systematic E0308 across ~100 call sites, resolved by using
+  core::ffi::c_char in test extern declarations (true x86 signedness)
+- stpcpy needed explicit #[no_mangle] for the ksymtab reference
+- vfree is a direct exported symbol, no shim required
+
+Manifest: 211 artifacts / 208 deleted / 156 patches / 73 controls.
