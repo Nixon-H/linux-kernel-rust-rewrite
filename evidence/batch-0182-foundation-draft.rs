@@ -2971,3 +2971,612 @@ unsafe fn hash_pointers_mode_parse_logic(str_: *const c_char) -> (i32, bool) {
         (mode, no_hash_pointers)
     }
 }
+
+// ---------------------------------------------------------------------------
+// pointer() — the master %p dispatch (upstream 2534-2630)
+//
+// Config resolution: CONFIG_HAVE_FUNCTION_DESCRIPTORS unset on x86-64, so
+// dereference_symbol_descriptor is the identity function exactly. CONFIG_RUST
+// is set — the %pA path is live; rust_fmt_argument is provided by the
+// kernel's own rust/kernel/print.rs.
+// ---------------------------------------------------------------------------
+
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    fn rust_fmt_argument(buf: *mut c_char, end: *mut c_char, ptr: *mut c_void) -> *mut c_char;
+}
+
+/// IS_ERR exact — unsigned comparison against -MAX_ERRNO.
+#[inline(always)]
+fn is_err(ptr: *const c_void) -> bool {
+    (ptr as usize) >= (0usize).wrapping_sub(bindings::MAX_ERRNO as usize)
+}
+
+/// `va_format` — exact transcription. va_copy is memcpy of the tag on this
+/// target (LLVM lowers VACOPY to memcpy exactly); the copied bytes transmute
+/// to the ABI-identical VaList representation, and the move into vsnprintf
+/// is the ownership-model va_end.
+unsafe fn va_format(
+    buf: *mut c_char,
+    end: *mut c_char,
+    va_fmt: *const bindings::va_format,
+    spec: PrintfSpec,
+) -> *mut c_char {
+    unsafe {
+        let mut buf = buf;
+        if check_pointer(&mut buf, end, va_fmt as *const c_void, spec) != 0 {
+            return buf;
+        }
+
+        // va_copy(va, *va_fmt->va) — tag memcpy exact
+        let tag: bindings::__va_list_tag =
+            core::ptr::read((*va_fmt).va as *const bindings::__va_list_tag);
+        let va: VaList = core::mem::transmute(tag);
+        let n = vsnprintf(buf, if end > buf { end.offset_from(buf) as usize } else { 0 }, (*va_fmt).fmt, va);
+        buf = buf.add(n as usize);
+
+        buf
+    }
+}
+
+/// `dereference_symbol_descriptor` — identity exactly (no function
+/// descriptors on this architecture).
+#[inline(always)]
+fn dereference_symbol_descriptor(ptr: *mut c_void) -> *mut c_void {
+    ptr
+}
+
+/// `pointer` — exact transcription of the master dispatch switch.
+unsafe fn pointer(
+    fmt: *const c_char,
+    buf: *mut c_char,
+    end: *mut c_char,
+    ptr: *mut c_void,
+    spec: PrintfSpec,
+) -> *mut c_char {
+    unsafe {
+        match *fmt as u8 {
+            b'S' | b's' => {
+                let ptr = dereference_symbol_descriptor(ptr);
+                // fallthrough into 'B'
+                symbol_string(buf, end, ptr, spec, fmt)
+            }
+            b'B' => symbol_string(buf, end, ptr, spec, fmt),
+            b'R' | b'r' => resource_or_range(fmt, buf, end, ptr, spec),
+            b'h' => hex_string(buf, end, ptr as *const u8, spec, fmt),
+            b'b' => match *fmt.add(1) as u8 {
+                b'l' => bitmap_list_string(buf, end, ptr as *const usize, spec, fmt),
+                _ => bitmap_string(buf, end, ptr as *const usize, spec, fmt),
+            },
+            b'M' | b'm' => mac_address_string(buf, end, ptr as *const u8, spec, fmt),
+            b'I' | b'i' => ip_addr_string(buf, end, ptr as *const c_void, spec, fmt),
+            b'E' => escaped_string(buf, end, ptr as *const u8, spec, fmt),
+            b'U' => uuid_string(buf, end, ptr as *const u8, spec, fmt),
+            b'V' => va_format(buf, end, ptr as *const bindings::va_format, spec),
+            b'K' => restricted_pointer(buf, end, ptr, spec),
+            b'N' => netdev_bits(buf, end, ptr as *const c_void, spec, fmt),
+            b'4' => fourcc_string(buf, end, ptr as *const u32, spec, fmt),
+            b'a' => address_val(buf, end, ptr as *const c_void, spec, fmt),
+            b'd' => dentry_name(buf, end, ptr as *const bindings::dentry, spec, fmt),
+            b't' => time_and_date(buf, end, ptr, spec, fmt),
+            b'C' => clock(buf, end, ptr, spec, fmt),
+            b'D' => file_dentry_name(buf, end, ptr as *const bindings::file, spec, fmt),
+            // CONFIG_BLOCK unset — case 'g' (bdev_name) compiled out upstream
+            b'G' => flags_string(buf, end, ptr, spec, fmt),
+            b'O' => device_node_string(buf, end, ptr, spec, fmt.add(1)),
+            b'f' => fwnode_string(buf, end, ptr as *mut bindings::fwnode_handle, spec, fmt.add(1)),
+            b'A' => {
+                // IS_ENABLED(CONFIG_RUST) is true in this build
+                rust_fmt_argument(buf, end, ptr)
+            }
+            b'x' => pointer_string(buf, end, ptr as *const c_void, spec),
+            b'e' => {
+                // %pe with a non-ERR_PTR gets treated as plain %p
+                if !is_err(ptr as *const c_void) {
+                    return default_pointer(buf, end, ptr as *const c_void, spec);
+                }
+                err_ptr(buf, end, ptr, spec)
+            }
+            b'u' | b'k' => match *fmt.add(1) as u8 {
+                b's' => string(buf, end, ptr as *const c_char, spec),
+                _ => error_string(buf, end, b"(einval)\0".as_ptr() as *const c_char, spec),
+            },
+            _ => default_pointer(buf, end, ptr as *const c_void, spec),
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// format_decode + vsnprintf core engine + entry-point family
+// (upstream 2631-3160)
+//
+// va_list discipline per the validated kasprintf migration precedent:
+// core::ffi::VaList is the ABI-compatible C va_list representation;
+// next_arg is va_arg; clone is va_copy; drop is va_end.
+// ---------------------------------------------------------------------------
+
+use core::ffi::VaList;
+
+/// format_state enum values — exact.
+const FORMAT_STATE_NONE: u8 = 0;
+const FORMAT_STATE_NUM: u8 = 1;
+const FORMAT_STATE_WIDTH: u8 = 2;
+const FORMAT_STATE_PRECISION: u8 = 3;
+const FORMAT_STATE_CHAR: u8 = 4;
+const FORMAT_STATE_STR: u8 = 5;
+const FORMAT_STATE_PTR: u8 = 6;
+const FORMAT_STATE_PERCENT_CHAR: u8 = 7;
+const FORMAT_STATE_INVALID: u8 = 8;
+
+/// `struct fmt` — exact.
+#[derive(Clone, Copy)]
+struct Fmt {
+    str_: *const c_char,
+    state: u8,
+    size: u8,
+}
+
+/// `spec_flag` — exact lookup-table semantics (only ' ','#','+','-','0'
+/// nonzero, indexed by c-32).
+fn spec_flag(c: u8) -> u8 {
+    // table size is one past the highest nonzero entry ('0'-32 = 16)
+    let idx = c.wrapping_sub(32);
+    if idx > (b'0' - 32) {
+        return 0;
+    }
+    match c {
+        b' ' => SPACE,
+        b'#' => SPECIAL,
+        b'+' => PLUS,
+        b'-' => LEFT,
+        b'0' => ZEROPAD,
+        _ => 0,
+    }
+}
+
+/// clamp exact composition.
+fn clamp_i32(val: i32, lo: i32, hi: i32) -> i32 {
+    if val < lo {
+        lo
+    } else if val > hi {
+        hi
+    } else {
+        val
+    }
+}
+
+/// warn-once per callsite — established migration pattern (min_heap precedent).
+fn warn_once(fired: &core::sync::atomic::AtomicBool) {
+    if !fired.swap(true, core::sync::atomic::Ordering::Relaxed) {
+        let _ = kernel::warn_on!(true);
+    }
+}
+
+/// `set_field_width` — exact clamp + out-of-range warn.
+fn set_field_width(spec: &mut PrintfSpec, width: i32) {
+    static FIRED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+    spec.field_width = clamp_i32(width, -FIELD_WIDTH_MAX, FIELD_WIDTH_MAX);
+    if spec.field_width != width {
+        warn_once(&FIRED);
+    }
+}
+
+/// `set_precision` — exact clamp + too-large warn.
+fn set_precision(spec: &mut PrintfSpec, prec: i32) {
+    static FIRED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+    // upstream assigns the clamped int to the s16 precision bitfield; the
+    // clamp bound PRECISION_MAX = 2^15-1 fits exactly, no truncation occurs
+    spec.precision = clamp_i32(prec, 0, PRECISION_MAX) as i16;
+    if (spec.precision as i32) < prec {
+        warn_once(&FIRED);
+    }
+}
+
+/// lookup_state table entry — exact.
+fn lookup_state(c: u8) -> (u8, u8, u8, u8) {
+    // (state, size, flags_or_double_size, base) — sizes exact for x86-64:
+    // int=4 long=8 longlong=8 short=2 char=1 size_t=8 ptrdiff_t=8
+    match c {
+        b'l' => (0, 8, 8, 0),
+        b'L' => (0, 8, 0, 0),
+        b'h' => (0, 2, 1, 0),
+        b'H' => (0, 1, 0, 0),
+        b'z' => (0, 8, 0, 0),
+        b't' => (0, 8, 0, 0),
+        b'c' => (FORMAT_STATE_CHAR, 0, 0, 0),
+        b's' => (FORMAT_STATE_STR, 0, 0, 0),
+        b'p' => (FORMAT_STATE_PTR, 0, 0, 0),
+        b'%' => (FORMAT_STATE_PERCENT_CHAR, 0, 0, 0),
+        b'o' => (FORMAT_STATE_NUM, 0, 0, 8),
+        b'x' => (FORMAT_STATE_NUM, 0, SMALL, 16),
+        b'X' => (FORMAT_STATE_NUM, 0, 0, 16),
+        b'd' => (FORMAT_STATE_NUM, 0, SIGN, 10),
+        b'i' => (FORMAT_STATE_NUM, 0, SIGN, 10),
+        b'u' => (FORMAT_STATE_NUM, 0, 0, 10),
+        _ => (0, 0, 0, 0),
+    }
+}
+
+#[inline(always)]
+fn isdigit(c: u8) -> bool {
+    c.wrapping_sub(b'0') <= 9
+}
+#[inline(always)]
+fn isalnum(c: u8) -> bool {
+    isdigit(c) || (c | 0x20).wrapping_sub(b'a') <= 25
+}
+
+/// `format_decode` — exact transcription of the goto-structured state
+/// machine. The width/precision early-entry paths are transcribed as
+/// structured section-skips with identical semantics.
+unsafe fn format_decode(mut fmt: Fmt, spec: &mut PrintfSpec) -> Fmt {
+    unsafe {
+        let start = fmt.str_;
+        let mut entry_precision = false;
+        let mut entry_qualifier = false;
+
+        // we finished early by reading the field width
+        if fmt.state == FORMAT_STATE_WIDTH {
+            if spec.field_width < 0 {
+                spec.field_width = -spec.field_width;
+                spec.flags |= LEFT;
+            }
+            fmt.state = FORMAT_STATE_NONE;
+            entry_precision = true;
+        } else if fmt.state == FORMAT_STATE_PRECISION {
+            // we finished early by reading the precision
+            if spec.precision < 0 {
+                spec.precision = 0;
+            }  // i16 exact
+            fmt.state = FORMAT_STATE_NONE;
+            entry_qualifier = true;
+        }
+
+        if !entry_precision && !entry_qualifier {
+            // By default
+            fmt.state = FORMAT_STATE_NONE;
+
+            while *fmt.str_ != 0 {
+                if *fmt.str_ as u8 == b'%' {
+                    break;
+                }
+                fmt.str_ = fmt.str_.add(1);
+            }
+
+            // Return the current non-format string
+            if fmt.str_ != start || *fmt.str_ == 0 {
+                return fmt;
+            }
+
+            // Process flags. This also skips the first '%'
+            spec.flags = 0;
+            loop {
+                // this also skips first '%'
+                fmt.str_ = fmt.str_.add(1);
+                let flag = spec_flag(*fmt.str_ as u8);
+                spec.flags |= flag;
+                if flag == 0 {
+                    break;
+                }
+            }
+
+            // get field width
+            spec.field_width = -1;
+
+            if isdigit(*fmt.str_ as u8) {
+                let w = skip_atoi(&mut fmt.str_);
+                set_field_width(spec, w);
+            } else if *fmt.str_ as u8 == b'*' {
+                // it's the next argument
+                fmt.state = FORMAT_STATE_WIDTH;
+                fmt.str_ = fmt.str_.add(1);
+                return fmt;
+            }
+        }
+
+        if !entry_qualifier {
+            // precision: get the precision
+            spec.precision = -1;
+            if *fmt.str_ as u8 == b'.' {
+                fmt.str_ = fmt.str_.add(1);
+                if isdigit(*fmt.str_ as u8) {
+                    let p = skip_atoi(&mut fmt.str_);
+                    set_precision(spec, p);
+                } else if *fmt.str_ as u8 == b'*' {
+                    // it's the next argument
+                    fmt.state = FORMAT_STATE_PRECISION;
+                    fmt.str_ = fmt.str_.add(1);
+                    return fmt;
+                }
+            }
+        }
+
+        // qualifier: Set up default numeric format
+        spec.base = 10; // u8 exact
+        fmt.state = FORMAT_STATE_NUM;
+        fmt.size = core::mem::size_of::<i32>() as u8;
+
+        let mut c = *fmt.str_ as u8;
+        let mut p = lookup_state(c);
+        if p.1 != 0 {
+            fmt.size = p.1;
+            if p.2 != 0 && *fmt.str_ as u8 == *fmt.str_.add(1) as u8 {
+                fmt.size = p.2;
+                fmt.str_ = fmt.str_.add(1);
+            }
+            fmt.str_ = fmt.str_.add(1);
+            c = *fmt.str_ as u8;
+            p = lookup_state(c);
+        }
+        if p.0 != 0 {
+            if p.3 != 0 {
+                spec.base = p.3;
+            }
+            spec.flags |= p.2;
+            fmt.state = p.0;
+            fmt.str_ = fmt.str_.add(1);
+            return fmt;
+        }
+
+        static UNSUPPORTED_FIRED: core::sync::atomic::AtomicBool =
+            core::sync::atomic::AtomicBool::new(false);
+        warn_once(&UNSUPPORTED_FIRED);
+        fmt.state = FORMAT_STATE_INVALID;
+        fmt
+    }
+}
+
+/// `convert_num_spec` — exact truncation/sign semantics.
+fn convert_num_spec(val: u32, size: u8, spec: PrintfSpec) -> u64 {
+    let shift = 32u32 - size as u32 * 8;
+
+    let val = val << shift;
+    if spec.flags & SIGN == 0 {
+        return (val >> shift) as u64;
+    }
+    ((val as i32) >> shift) as i64 as u64
+}
+
+/// `vsnprintf` — exact transcription of the core engine.
+///
+/// Exported with the C ABI exactly; `VaList` is the ABI-compatible va_list
+/// representation per the validated kasprintf migration precedent.
+///
+/// # Safety
+///
+/// `buf` must be valid for `size` bytes (or null when size is zero), `fmt_str`
+/// a valid NUL-terminated kernel printf format string, and `args` must carry
+/// exactly the arguments the format consumes.
+#[no_mangle]
+pub unsafe extern "C" fn vsnprintf(
+    buf: *mut c_char,
+    size: usize,
+    fmt_str: *const c_char,
+    mut args: VaList<'_>,
+) -> c_int {
+    unsafe {
+        let mut spec = PrintfSpec {
+            base: 0,
+            field_width: 0,
+            precision: 0,
+            flags: 0,
+        };
+        let mut fmt = Fmt {
+            str_: fmt_str,
+            state: FORMAT_STATE_NONE,
+            size: 0,
+        };
+
+        // Reject out-of-range values early. Large positive sizes are
+        // used for unknown buffer sizes.
+        if size > i32::MAX as usize {
+            static SIZE_FIRED: core::sync::atomic::AtomicBool =
+                core::sync::atomic::AtomicBool::new(false);
+            warn_once(&SIZE_FIRED);
+            return 0;
+        }
+
+        let mut str_ = buf;
+        let mut end = buf.add(size);
+
+        // Make sure end is always >= buf
+        if end < buf {
+            end = !0usize as *mut c_char;
+        }
+
+        while *fmt.str_ != 0 {
+            let old_fmt = fmt.str_;
+
+            fmt = format_decode(fmt, &mut spec);
+
+            match fmt.state {
+                FORMAT_STATE_NONE => {
+                    let read = fmt.str_.offset_from(old_fmt) as usize as i32;
+                    if str_ < end {
+                        let mut copy = read as usize;
+                        if copy > end.offset_from(str_) as usize {
+                            copy = end.offset_from(str_) as usize;
+                        }
+                        core::ptr::copy_nonoverlapping(old_fmt, str_, copy);
+                    }
+                    str_ = str_.add(read as usize);
+                    continue;
+                }
+                FORMAT_STATE_NUM => {
+                    let num: u64;
+                    if fmt.size as usize > core::mem::size_of::<i32>() {
+                        num = args.next_arg::<i64>() as u64;
+                    } else {
+                        num = convert_num_spec(args.next_arg::<i32>() as u32, fmt.size, spec);
+                    }
+                    str_ = number(str_, end, num, spec);
+                    continue;
+                }
+                FORMAT_STATE_WIDTH => {
+                    let w = args.next_arg::<i32>();
+                    set_field_width(&mut spec, w);
+                    continue;
+                }
+                FORMAT_STATE_PRECISION => {
+                    let p = args.next_arg::<i32>();
+                    set_precision(&mut spec, p);
+                    continue;
+                }
+                FORMAT_STATE_CHAR => {
+                    if spec.flags & LEFT == 0 {
+                        spec.field_width -= 1;
+                        while spec.field_width > 0 {
+                            if str_ < end {
+                                *str_ = b' ' as c_char;
+                            }
+                            str_ = str_.add(1);
+                            spec.field_width -= 1;
+                        }
+                    }
+                    let c = args.next_arg::<i32>() as u8;
+                    if str_ < end {
+                        *str_ = c as c_char;
+                    }
+                    str_ = str_.add(1);
+                    spec.field_width -= 1;
+                    while spec.field_width > 0 {
+                        if str_ < end {
+                            *str_ = b' ' as c_char;
+                        }
+                        str_ = str_.add(1);
+                        spec.field_width -= 1;
+                    }
+                    continue;
+                }
+                FORMAT_STATE_STR => {
+                    let s = args.next_arg::<*mut c_char>();
+                    str_ = string(str_, end, s, spec);
+                    continue;
+                }
+                FORMAT_STATE_PTR => {
+                    let p = args.next_arg::<*mut c_void>();
+                    str_ = pointer(fmt.str_, str_, end, p, spec);
+                    while isalnum(*fmt.str_ as u8) {
+                        fmt.str_ = fmt.str_.add(1);
+                    }
+                    continue;
+                }
+                FORMAT_STATE_PERCENT_CHAR => {
+                    if str_ < end {
+                        *str_ = b'%' as c_char;
+                    }
+                    str_ = str_.add(1);
+                    continue;
+                }
+                _ => {
+                    // Presumably the arguments passed gcc's type checking,
+                    // but there is no safe or sane way for us to continue
+                    // parsing the format and fetching from the va_list; the
+                    // remaining specifiers and arguments would be out of
+                    // sync.
+                    break;
+                }
+            }
+        }
+
+        if size > 0 {
+            if str_ < end {
+                *str_ = 0;
+            } else {
+                *end.sub(1) = 0;
+            }
+        }
+
+        // the trailing null byte doesn't count towards the total
+        let mut ret_size = str_.offset_from(buf) as usize;
+
+        // Make sure the return value is within the positive integer range
+        if ret_size > i32::MAX as usize {
+            static RET_FIRED: core::sync::atomic::AtomicBool =
+                core::sync::atomic::AtomicBool::new(false);
+            warn_once(&RET_FIRED);
+            ret_size = i32::MAX as usize;
+        }
+        ret_size as c_int
+    }
+}
+
+/// `vscnprintf` — exact.
+///
+/// # Safety
+/// Same contract as `vsnprintf`.
+#[no_mangle]
+pub unsafe extern "C" fn vscnprintf(
+    buf: *mut c_char,
+    size: usize,
+    fmt: *const c_char,
+    args: VaList<'_>,
+) -> c_int {
+    unsafe {
+        if size == 0 {
+            return 0;
+        }
+
+        let i = vsnprintf(buf, size, fmt, args);
+
+        if (i as usize) < size {
+            return i;
+        }
+
+        size as c_int - 1
+    }
+}
+
+/// `snprintf` — exact variadic entry.
+///
+/// # Safety
+/// Same contract as `vsnprintf`; variadic arguments must match the format.
+#[no_mangle]
+pub unsafe extern "C" fn snprintf(
+    buf: *mut c_char,
+    size: usize,
+    fmt: *const c_char,
+    mut args: ...
+) -> c_int {
+    unsafe { vsnprintf(buf, size, fmt, args) }
+}
+
+/// `scnprintf` — exact variadic entry.
+///
+/// # Safety
+/// Same contract as `vsnprintf`; variadic arguments must match the format.
+#[no_mangle]
+pub unsafe extern "C" fn scnprintf(
+    buf: *mut c_char,
+    size: usize,
+    fmt: *const c_char,
+    mut args: ...
+) -> c_int {
+    unsafe { vscnprintf(buf, size, fmt, args) }
+}
+
+/// `vsprintf` — exact.
+///
+/// # Safety
+/// Same contract as `vsnprintf` with unbounded output buffer.
+#[no_mangle]
+pub unsafe extern "C" fn vsprintf(
+    buf: *mut c_char,
+    fmt: *const c_char,
+    args: VaList<'_>,
+) -> c_int {
+    unsafe { vsnprintf(buf, i32::MAX as usize, fmt, args) }
+}
+
+/// `sprintf` — exact variadic entry.
+///
+/// # Safety
+/// Same contract as `vsnprintf` with unbounded output buffer.
+#[no_mangle]
+pub unsafe extern "C" fn sprintf(
+    buf: *mut c_char,
+    fmt: *const c_char,
+    mut args: ...
+) -> c_int {
+    unsafe { vsnprintf(buf, i32::MAX as usize, fmt, args) }
+}
