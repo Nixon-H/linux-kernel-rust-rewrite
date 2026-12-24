@@ -77,9 +77,18 @@ pub unsafe extern "C" fn irq_create_affinity_masks(
             return core::ptr::null_mut();
         }
 
-        // kzalloc_objs(*masks, nvecs) — zeroed array allocation, exact
-        // composition: __kmalloc_noprof(size, GFP_KERNEL | __GFP_ZERO)
-        let size = (nvecs as usize) * core::mem::size_of::<bindings::irq_affinity_desc>();
+        // kzalloc_objs(*masks, nvecs) — exact expansion chain (stage-3 review
+        // correction): __alloc_objs uses size_mul SATURATING multiplication
+        // (overflow yields SIZE_MAX, which kmalloc then fails), kzalloc adds
+        // __GFP_ZERO through _kzalloc_noprof, default_gfp() with no variadic
+        // args is GFP_KERNEL, alloc_hooks is pass-through with
+        // CONFIG_MEM_ALLOC_PROFILING unset (config-verified).
+        let size = match core::mem::size_of::<bindings::irq_affinity_desc>()
+            .checked_mul(nvecs as usize)
+        {
+            Some(b) => b,
+            None => usize::MAX, // size_mul saturation semantics exact
+        };
         let masks = bindings::__kmalloc_noprof(
             size,
             bindings::GFP_KERNEL | bindings::__GFP_ZERO,
