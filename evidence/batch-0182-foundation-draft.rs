@@ -4015,3 +4015,422 @@ pub unsafe extern "C" fn sscanf(
 ) -> c_int {
     unsafe { vsscanf(buf, fmt, args) }
 }
+
+// ---------------------------------------------------------------------------
+// binary printf (upstream 3140-3460) — CONFIG_BINARY_PRINTF unset in this
+// build: transcribed for cross-config completeness exactly, not exported.
+//
+// init machinery (upstream 840-870, 2326-2420): kptr_restrict export,
+// vsprintf_init_hashval subsys_initcall, early_param registrations.
+// ---------------------------------------------------------------------------
+
+/// PTR_ALIGN exact composition.
+#[inline(always)]
+fn ptr_align(p: *mut c_char, a: usize) -> *mut c_char {
+    (((p as usize) + a - 1) & !(a - 1)) as *mut c_char
+}
+#[inline(always)]
+fn ptr_align_const(p: *const c_char, a: usize) -> *const c_char {
+    (((p as usize) + a - 1) & !(a - 1)) as *const c_char
+}
+
+/// save_arg for 8-byte types — exact: u32-align, split store.
+unsafe fn save_arg8(str_: &mut *mut c_char, end: *mut c_char, args: &mut VaList) -> u64 {
+    unsafe {
+        *str_ = ptr_align(*str_, 4);
+        let val8 = args.next_arg::<u64>();
+        if (*str_).add(8) <= end {
+            *(*str_ as *mut u32) = val8 as u32;
+            *(*str_ as *mut u32).add(1) = (val8 >> 32) as u32;
+        }
+        *str_ = (*str_).add(8);
+        val8
+    }
+}
+
+/// save_arg for sub-8-byte types — exact: natural align, typed store of the
+/// sign-extended int read.
+unsafe fn save_arg4(str_: &mut *mut c_char, end: *mut c_char, args: &mut VaList, size: usize) -> u64 {
+    unsafe {
+        *str_ = ptr_align(*str_, size);
+        let val4 = args.next_arg::<i32>() as u32;
+        if (*str_).add(size) <= end {
+            match size {
+                1 => *(*str_ as *mut u8) = val4 as i64 as u8,
+                2 => *(*str_ as *mut u16) = val4 as i64 as u16,
+                _ => *(*str_ as *mut u32) = val4,
+            }
+        }
+        *str_ = (*str_).add(size);
+        val4 as u64
+    }
+}
+
+/// `vbin_printf` — exact transcription.
+///
+/// # Safety
+/// Same contract as `vsnprintf`; output is the packed binary argument buffer.
+#[allow(dead_code)] // CONFIG_BINARY_PRINTF unset — cross-config completeness
+unsafe fn vbin_printf(
+    bin_buf: *mut u32,
+    size: usize,
+    fmt_str: *const c_char,
+    mut args: VaList<'_>,
+) -> c_int {
+    unsafe {
+        let mut fmt = Fmt {
+            str_: fmt_str,
+            state: FORMAT_STATE_NONE,
+            size: 0,
+        };
+        let mut spec = PrintfSpec { base: 0, field_width: 0, precision: 0, flags: 0 };
+        let mut str_ = bin_buf as *mut c_char;
+        let end = (bin_buf.add(size)) as *mut c_char;
+
+        'outer: while *fmt.str_ != 0 {
+            fmt = format_decode(fmt, &mut spec);
+
+            match fmt.state {
+                FORMAT_STATE_NONE | FORMAT_STATE_PERCENT_CHAR => {}
+                FORMAT_STATE_INVALID => break 'outer,
+                FORMAT_STATE_WIDTH | FORMAT_STATE_PRECISION => {
+                    let width = save_arg4(&mut str_, end, &mut args, 4) as i32;
+                    // Pointers may require the width
+                    if *fmt.str_ as u8 == b'p' {
+                        set_field_width(&mut spec, width);
+                    }
+                }
+                FORMAT_STATE_CHAR => {
+                    save_arg4(&mut str_, end, &mut args, 1);
+                }
+                FORMAT_STATE_STR => {
+                    let mut save_str = args.next_arg::<*const c_char>();
+                    let err_msg = check_pointer_msg(save_str as *const c_void);
+                    if !err_msg.is_null() {
+                        save_str = err_msg;
+                    }
+                    let len = strlen(save_str as *const core::ffi::c_char) + 1;
+                    if str_.add(len) < end {
+                        core::ptr::copy_nonoverlapping(save_str, str_, len);
+                    }
+                    str_ = str_.add(len);
+                }
+                FORMAT_STATE_PTR => {
+                    // Dereferenced pointers must be done now
+                    let c = *fmt.str_ as u8;
+                    let direct = matches!(c, b'S' | b's' | b'x' | b'K' | b'e') || !isalnum(c);
+                    if direct {
+                        save_arg4(&mut str_, end, &mut args, 8);
+                    } else {
+                        let p = args.next_arg::<*mut c_void>();
+                        str_ = pointer(fmt.str_, str_, end, p, spec);
+                        if str_.add(1) < end {
+                            *str_ = 0;
+                            str_ = str_.add(1);
+                        } else {
+                            *end.sub(1) = 0; // Must be nul terminated
+                        }
+                    }
+                    // skip all alphanumeric pointer suffixes
+                    while isalnum(*fmt.str_ as u8) {
+                        fmt.str_ = fmt.str_.add(1);
+                    }
+                }
+                FORMAT_STATE_NUM => {
+                    if fmt.size as usize > core::mem::size_of::<i32>() {
+                        save_arg8(&mut str_, end, &mut args);
+                    } else {
+                        save_arg4(&mut str_, end, &mut args, 4);
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        (ptr_align(str_, 4) as *mut u32).offset_from(bin_buf) as c_int
+    }
+}
+
+/// get_arg for 8-byte types — exact: u32-align, split load.
+unsafe fn get_arg8(args: &mut *const c_char) -> u64 {
+    unsafe {
+        *args = ptr_align_const(*args, 4);
+        let lo = *(*args as *const u32) as u64;
+        let hi = *((*args as *const u32).add(1)) as u64;
+        *args = (*args).add(8);
+        lo | (hi << 32)
+    }
+}
+
+/// get_arg for sub-8-byte types — exact.
+unsafe fn get_arg4(args: &mut *const c_char, size: usize) -> u32 {
+    unsafe {
+        *args = ptr_align_const(*args, size);
+        let v = match size {
+            1 => *(*args as *const u8) as u32,
+            2 => *(*args as *const u16) as u32,
+            _ => *(*args as *const u32),
+        };
+        *args = (*args).add(size);
+        v
+    }
+}
+
+/// `bstr_printf` — exact transcription.
+///
+/// # Safety
+/// `bin_buf` must be a buffer produced by `vbin_printf`.
+#[allow(dead_code)] // CONFIG_BINARY_PRINTF unset — cross-config completeness
+unsafe fn bstr_printf(
+    buf: *mut c_char,
+    size: usize,
+    fmt_str: *const c_char,
+    bin_buf: *const u32,
+) -> c_int {
+    unsafe {
+        let mut fmt = Fmt {
+            str_: fmt_str,
+            state: FORMAT_STATE_NONE,
+            size: 0,
+        };
+        let mut spec = PrintfSpec { base: 0, field_width: 0, precision: 0, flags: 0 };
+        let mut args = bin_buf as *const c_char;
+
+        if size > i32::MAX as usize {
+            static SIZE_FIRED: core::sync::atomic::AtomicBool =
+                core::sync::atomic::AtomicBool::new(false);
+            warn_once(&SIZE_FIRED);
+            return 0;
+        }
+
+        let mut str_ = buf;
+        let mut end = buf.add(size);
+
+        // Make sure end is always >= buf
+        if end < buf {
+            end = !0usize as *mut c_char;
+        }
+
+        'outer: while *fmt.str_ != 0 {
+            let old_fmt = fmt.str_;
+
+            fmt = format_decode(fmt, &mut spec);
+            match fmt.state {
+                FORMAT_STATE_NONE => {
+                    let read = fmt.str_.offset_from(old_fmt) as usize;
+                    if str_ < end {
+                        let mut copy = read;
+                        if copy > end.offset_from(str_) as usize {
+                            copy = end.offset_from(str_) as usize;
+                        }
+                        core::ptr::copy_nonoverlapping(old_fmt, str_, copy);
+                    }
+                    str_ = str_.add(read);
+                    continue;
+                }
+                FORMAT_STATE_WIDTH => {
+                    let w = get_arg4(&mut args, 4) as i32;
+                    set_field_width(&mut spec, w);
+                    continue;
+                }
+                FORMAT_STATE_PRECISION => {
+                    let p = get_arg4(&mut args, 4) as i32;
+                    set_precision(&mut spec, p);
+                    continue;
+                }
+                FORMAT_STATE_CHAR => {
+                    if spec.flags & LEFT == 0 {
+                        spec.field_width -= 1;
+                        while spec.field_width > 0 {
+                            if str_ < end {
+                                *str_ = b' ' as c_char;
+                            }
+                            str_ = str_.add(1);
+                            spec.field_width -= 1;
+                        }
+                    }
+                    let c = get_arg4(&mut args, 1) as u8;
+                    if str_ < end {
+                        *str_ = c as c_char;
+                    }
+                    str_ = str_.add(1);
+                    spec.field_width -= 1;
+                    while spec.field_width > 0 {
+                        if str_ < end {
+                            *str_ = b' ' as c_char;
+                        }
+                        str_ = str_.add(1);
+                        spec.field_width -= 1;
+                    }
+                    continue;
+                }
+                FORMAT_STATE_STR => {
+                    let str_arg = args;
+                    args = args.add(strlen(str_arg as *const core::ffi::c_char) + 1);
+                    str_ = string(str_, end, str_arg, spec);
+                    continue;
+                }
+                FORMAT_STATE_PTR => {
+                    let c = *fmt.str_ as u8;
+                    let mut process = matches!(c, b'S' | b's' | b'x' | b'K' | b'e');
+                    if !process && !isalnum(c) {
+                        process = true;
+                    }
+                    if !process {
+                        // Pointer dereference was already processed
+                        if str_ < end {
+                            let len = strlen(args as *const core::ffi::c_char);
+                            let mut copy = len;
+                            if copy > end.offset_from(str_) as usize {
+                                copy = end.offset_from(str_) as usize;
+                            }
+                            core::ptr::copy_nonoverlapping(args, str_, copy);
+                            str_ = str_.add(len);
+                            args = args.add(len + 1);
+                        }
+                    }
+                    if process {
+                        let p = get_arg8(&mut args) as *mut c_void;
+                        str_ = pointer(fmt.str_, str_, end, p, spec);
+                    }
+
+                    while isalnum(*fmt.str_ as u8) {
+                        fmt.str_ = fmt.str_.add(1);
+                    }
+                    continue;
+                }
+                FORMAT_STATE_PERCENT_CHAR => {
+                    if str_ < end {
+                        *str_ = b'%' as c_char;
+                    }
+                    str_ = str_.add(1);
+                    continue;
+                }
+                FORMAT_STATE_INVALID => break 'outer,
+                FORMAT_STATE_NUM => {
+                    let num: u64;
+                    if fmt.size as usize > core::mem::size_of::<i32>() {
+                        num = get_arg8(&mut args);
+                    } else {
+                        num = convert_num_spec(get_arg4(&mut args, 4), fmt.size, spec);
+                    }
+                    str_ = number(str_, end, num, spec);
+                    continue;
+                }
+                _ => break 'outer,
+            }
+        }
+
+        if size > 0 {
+            if str_ < end {
+                *str_ = 0;
+            } else {
+                *end.sub(1) = 0;
+            }
+        }
+
+        // the trailing null byte doesn't count towards the total
+        let mut ret_size = str_.offset_from(buf) as usize;
+        if ret_size > i32::MAX as usize {
+            static RET_FIRED: core::sync::atomic::AtomicBool =
+                core::sync::atomic::AtomicBool::new(false);
+            warn_once(&RET_FIRED);
+            ret_size = i32::MAX as usize;
+        }
+        ret_size as c_int
+    }
+}
+
+// ---------------------------------------------------------------------------
+// init machinery
+// ---------------------------------------------------------------------------
+
+/// `hash_pointers_mode` — exact mutable static.
+static mut HASH_POINTERS_MODE: i32 = HASH_PTR_AUTO;
+
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    fn execute_with_initialized_rng(nb: *mut bindings::notifier_block);
+}
+
+/// `debug_boot_weak_hash_enable` — exact param handler.
+unsafe extern "C" fn debug_boot_weak_hash_enable(_str_: *mut c_char) -> c_int {
+    unsafe {
+        DEBUG_BOOT_WEAK_HASH = 1;
+    }
+    0
+}
+
+/// `hash_pointers_mode_parse` — exact param handler composition.
+unsafe extern "C" fn hash_pointers_mode_parse(str_: *mut c_char) -> c_int {
+    unsafe {
+        // Avoid stale no_hash_pointers state when hash_pointers overrides it
+        NO_HASH_POINTERS = false;
+
+        let (mode, no_hash) = hash_pointers_mode_parse_logic(str_);
+        HASH_POINTERS_MODE = mode;
+        NO_HASH_POINTERS = no_hash;
+    }
+    0
+}
+
+/// `no_hash_pointers_enable` — exact param handler.
+unsafe extern "C" fn no_hash_pointers_enable(_str_: *mut c_char) -> c_int {
+    unsafe { hash_pointers_mode_parse(b"never\0".as_ptr() as *mut c_char) }
+}
+
+/// `vsprintf_init_hashval` — exact initcall body.
+unsafe extern "C" fn vsprintf_init_hashval() -> c_int {
+    unsafe {
+        static mut FILL_PTR_KEY_NB: bindings::notifier_block = bindings::notifier_block {
+            notifier_call: Some(fill_ptr_key),
+            next: core::ptr::null_mut(),
+            priority: 0,
+        };
+        execute_with_initialized_rng(core::ptr::addr_of_mut!(FILL_PTR_KEY_NB));
+    }
+    0
+}
+
+// subsys_initcall(vsprintf_init_hashval) — exact section entry per the
+// validated sys_info migration pattern (.long sym - . prel32 relocation).
+core::arch::global_asm!(
+    ".pushsection .initcall4.init, \"a\"",
+    ".balign 4",
+    ".long vsprintf_init_hashval - .",
+    ".popsection",
+);
+
+// early_param registrations — struct obs_kernel_param layout exact:
+// { const char *str; int (*setup_func)(char *); int early; }
+#[repr(C)]
+struct ObsKernelParam {
+    str_: *const c_char,
+    setup_func: Option<unsafe extern "C" fn(*mut c_char) -> c_int>,
+    early: i32,
+}
+unsafe impl Sync for ObsKernelParam {}
+
+#[used]
+#[link_section = ".init.setup"]
+static SETUP_HASH_POINTERS: ObsKernelParam = ObsKernelParam {
+    str_: b"hash_pointers\0".as_ptr() as *const c_char,
+    setup_func: Some(hash_pointers_mode_parse),
+    early: 1,
+};
+
+#[used]
+#[link_section = ".init.setup"]
+static SETUP_NO_HASH_POINTERS: ObsKernelParam = ObsKernelParam {
+    str_: b"no_hash_pointers\0".as_ptr() as *const c_char,
+    setup_func: Some(no_hash_pointers_enable),
+    early: 1,
+};
+
+#[used]
+#[link_section = ".init.setup"]
+static SETUP_DEBUG_BOOT_WEAK_HASH: ObsKernelParam = ObsKernelParam {
+    str_: b"debug_boot_weak_hash\0".as_ptr() as *const c_char,
+    setup_func: Some(debug_boot_weak_hash_enable),
+    early: 1,
+};
