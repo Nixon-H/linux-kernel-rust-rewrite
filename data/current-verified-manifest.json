@@ -1588,6 +1588,13 @@
    "kind": "c_source",
    "sha256": "b8a02f538f84c0729b47c8050866bed2dc6b9878128dd954e91b3355724ada0f",
    "source_path": "kernel/extable.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/rcu/sync.c.rs",
+   "integrated_path": "kernel/rcu/sync_rust.rs",
+   "kind": "c_source",
+   "sha256": "cd6568eefbc179d4a3017f99150aec128a6ca3192a40b3a12529b9ecaf86c1df",
+   "source_path": "kernel/rcu/sync.c"
   }
  ],
  "control_files": {
@@ -1610,6 +1617,10 @@
   "kernel/irq/Makefile": {
    "bytes": 874,
    "sha256": "db25bdbdf8281e28b8c80fc5d8ab5cd0065f8fcef9c49844f7209e70afa73e51"
+  },
+  "kernel/rcu/Makefile": {
+   "bytes": 610,
+   "sha256": "f3424aec9d33a1702ee07ef9dc9c8e275c65ad7abfa4b41fb2231f5c2d6c42c9"
   },
   "kernel/time/Makefile": {
    "bytes": 1276,
@@ -2129,7 +2140,8 @@
   "kernel/ksyms_common.c",
   "kernel/exec_state.c",
   "kernel/range.c",
-  "kernel/extable.c"
+  "kernel/extable.c",
+  "kernel/rcu/sync.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2329,7 +2341,8 @@
   "0196-irq-spurious-rust.patch",
   "0197-kernel-small-cluster-rust.patch",
   "0198-kernel-exec-state-rust.patch",
-  "0199-kernel-range-extable-rust.patch"
+  "0199-kernel-range-extable-rust.patch",
+  "0200-kernel-rcu-sync-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
