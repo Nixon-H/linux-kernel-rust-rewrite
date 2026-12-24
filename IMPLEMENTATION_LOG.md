@@ -1491,3 +1491,12 @@ path now runs through Rust on every process creation. Boot 1231/0. Audit:
 Infrastructure banked: RCU compositions, slab-cache creation chain, ns_ref
 shim pattern, the CONFIG_BUG warn-collapse resolution. Process hardening:
 toolchain-leakage lesson documented (RUSTUP_TOOLCHAIN load-bearing).
+
+## Batch 0199 — kernel/range.c + extable.c — CLOSED audit-clean
+
+Boot-critical utility pair. Milestone: range.c consumes sort/memmove
+through already-Rust symbols — cross-Rust linkage with zero C path.
+First DEFINE_MUTEX static composition (kernel-wide reusable). extable
+brings linker-section-symbol and the RCU-watch/ct_nmi compositions.
+Boot 1231/0. Audit: 227/227 artifacts, 78/78 controls, 225/225 deletions,
+zero errors. Harness catch: kprobe slot inline composition root-caused.
