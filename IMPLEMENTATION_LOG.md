@@ -1500,3 +1500,13 @@ First DEFINE_MUTEX static composition (kernel-wide reusable). extable
 brings linker-section-symbol and the RCU-watch/ct_nmi compositions.
 Boot 1231/0. Audit: 227/227 artifacts, 78/78 controls, 225/225 deletions,
 zero errors. Harness catch: kprobe slot inline composition root-caused.
+
+## Batch 0200 — kernel/rcu/sync.c — CLOSED audit-clean
+
+First waitqueue-class migration: the wait_event macro expansion
+(init_wait_entry/prepare_to_wait_event/schedule/finish_wait loop with
+exact double condition-check ordering) is kernel-wide reusable across
+hundreds of blocking-wait sites. The GP state machine exactness verified
+pointwise. Harness catch: raw_spin_* macro pass-throughs to exported
+_raw_spin_* symbols — link_name composition documented. Boot 1231/0.
+Audit: 228/228 artifacts, 79/79 controls, 226/226 deletions, zero errors.

@@ -42,3 +42,15 @@ machine executes when those subsystems flip reader fastpaths during boot.
    must use real symbols or explicit shims.
 3. Crate-attribute convention: kernel objects take ONLY
    #![allow(improper_ctypes)] — the crate framework provides no_std.
+
+## Stage-3 review — PASS
+
+- gp_count pre-decrement-then-test exactness (`if (!--rsp->gp_count)`)
+  verified pointwise — decrement inside lock, test on new value
+- WRITE_ONCE/READ_ONCE volatility audit: all 7 WRITE_ONCE sites volatile,
+  wait-condition reads volatile, in-lock plain reads plain — exact
+- spinlock union-member-at-offset-0 layout cast verified against
+  spinlock_types.h — single-member union in this config
+- wait_event double condition-check ordering verified against wait.h
+  macro expansion including the pre-check fast path
+- interruptible-branch elimination correct for TASK_UNINTERRUPTIBLE
