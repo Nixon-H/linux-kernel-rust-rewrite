@@ -1094,6 +1094,32 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
   reconstruction-verbatim. Python Makefile edits must not introduce
   trailing blank lines — closure diffs are byte-sensitive.
 
+## Batch 0185: test_ratelimit + batch closure driver — pipeline investment delivered
+- tools/batch_closure.py — the bulk-pipeline closure driver mandated by the
+  program goal. Automates the hand-operated closure mechanics proven across
+  batches 0175-0184: compile gate (zero-error zero-warning per object),
+  full build gate RC=0, boot validation with KUnit/pass-fail/not-ok/panic
+  analysis, closure patch generation with reconstruction-verbatim
+  before-states and real git blob hashes, byte-exact forward+reverse
+  verification, surgical manifest update, reconstruction audit. Each phase
+  an independent subcommand for incremental batch driving. This batch was
+  closed entirely through the driver as its end-to-end validation.
+- lib/tests/test_ratelimit.c (153 lines) -> lib/tests/test_ratelimit_rust.rs
+  (~300 lines): validation of the migrated lib/ratelimit.c end-to-end.
+  Both upstream cases pass: smoke 23.121s exact timing matrix (the live
+  suppression protocol evidenced by "2 callbacks suppressed" during the
+  test itself) + stress 2.016s concurrent kthread protocol with
+  outcomes==attempts and misses==limits cross-validation.
+- Machinery banked: static ratelimit_state const-init through the bindgen
+  chain exactly per RATELIMIT_STATE_INIT; raw_atomic_read shim;
+  rust_helper_get_current; variadic-name pre-format composition;
+  kzalloc_objs array-allocation composition.
+- Driver-validation outcomes: compile gate caught three real defects
+  pre-closure (alloc format, binding absence, current access); link stage
+  caught kzalloc inline-symbol absence — all documented existing classes.
+- Closure: all gates driver-driven; patch byte-exact both directions;
+  manifest 209 artifacts / 206 deleted / 155 patches / 72 controls.
+
 ## Batch 0184 closure addendum — working-tree hygiene correction
 - Discovered 24 C sources recorded as deleted in the manifest were physically
   present in the working build tree (inert dead text — zero Makefile wiring,

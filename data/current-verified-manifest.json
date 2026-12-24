@@ -1455,6 +1455,13 @@
    "kind": "c_source",
    "sha256": "6fc50417bfe1e9e9652f35c2c33b82c1fba0c897839e6a402c28db2fbf9ca48a",
    "source_path": "lib/tests/overflow_kunit.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/tests/test_ratelimit.c.rs",
+   "integrated_path": "lib/tests/test_ratelimit_rust.rs",
+   "kind": "c_source",
+   "sha256": "328532f269786c3b000ddf9c1442be6d6f34d016207462502fb685446c5e1a7c",
+   "source_path": "lib/tests/test_ratelimit.c"
   }
  ],
  "control_files": {
@@ -1535,8 +1542,8 @@
    "sha256": "f50850142690f52e1c3a29ca60c945a760cf80c30cd19ad07b6d532d4603f57c"
   },
   "lib/tests/Makefile": {
-   "bytes": 3077,
-   "sha256": "2f2c9befba71478884d735e8290dc1a60c401dfcf7b21199afbf97aee8e12280"
+   "bytes": 3082,
+   "sha256": "4099afe86f3edab463d41920f322d6d28addf5944e1297198379b5bb05ece860"
   },
   "lib/xarray_api.rs": {
    "bytes": 25370,
@@ -1741,6 +1748,10 @@
   "rust/helpers/vmalloc.c": {
    "bytes": 537,
    "sha256": "05ca6604386ab647d10af0f85cb6bc22c3401d5da71e944c7fd91e4c5eaad925"
+  },
+  "rust/helpers/atomic.c": {
+   "bytes": 20016,
+   "sha256": "6985d1dd53e46735d4c8be94ffdab9d33137846e07948ddd78cb88a063170fbc"
   }
  },
  "deleted_c_sources": [
@@ -1948,7 +1959,8 @@
   "lib/tests/bitops_kunit.c",
   "lib/vsprintf.c",
   "lib/test_objpool.c",
-  "lib/tests/overflow_kunit.c"
+  "lib/tests/overflow_kunit.c",
+  "lib/tests/test_ratelimit.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2133,7 +2145,8 @@
   "0181-bitops-kunit-rust.patch",
   "0182-vsprintf-rust.patch",
   "0183-test-objpool-rust.patch",
-  "0184-overflow-kunit-rust.patch"
+  "0184-overflow-kunit-rust.patch",
+  "0185-test-ratelimit-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
