@@ -84,8 +84,8 @@ def cmd_compile(args):
         if obj.exists():
             obj.unlink()
         r = sh(f"make -C {tree(args)} O={build(args)} LLVM=1 {target} 2>&1", check=False)
-        nerr = len(re.findall(r"^error", r.stdout, re.M))
-        nwarn = len(re.findall(r"^warning(?=:)", r.stdout, re.M))
+        nerr = len([l for l in re.findall(r"^error.*", r.stdout, re.M) if "aborting due to" not in l])
+        nwarn = len([l for l in re.findall(r"^warning(?=:.*)", r.stdout, re.M) if "warning emitted" not in l and "warnings emitted" not in l])
         status = "clean" if (nerr == 0 and nwarn == 0 and obj.exists()) else "FAILED"
         print(f"{target}: errors={nerr} warnings={nwarn} object={'yes' if obj.exists() else 'no'} — {status}")
         if status != "clean":
