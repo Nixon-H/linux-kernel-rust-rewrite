@@ -56,3 +56,26 @@ note_interrupt runs for every interrupt at boot. The state machine's
 deferral logic is exercised by threaded handlers in the boot workload.
 Zero-tolerance adverse lines: "nobody cared", "Disabling IRQ", "bogus
 return value", "long duration", misrouted-irq reports.
+
+## Stage-3 review results — expansion-chain verification complete
+
+**spurious.c (batch 0196)**: PASS
+- Volatile-access audit: exactly 2 READ_ONCE points upstream, both volatile
+  in transcription; istate |=/&= manipulations plain upstream, plain in
+  transcription; jiffies volatile throughout
+- note_interrupt ordering verified statement-by-statement against upstream:
+  unhandled-count reset/increment, time_after signed-wrap composition,
+  misrouted subtraction before threshold check, irq_count increment →
+  early-return → reset ordering, kill-path sequence exact
+- for_each_irq_desc iteration: macro-expansion structure exact (i/desc
+  advance together, null-skip else-guard, one-shot outer loop)
+
+**handle.c (batch 0195a) retroactive review**: PASS
+- __handle_irq_event_percpu control flow verified: switch-case break
+  semantics correctly transcribed as if/else (warn_no_thread breaks before
+  __irq_wake_thread — transcription equivalent); retval bitwise-or
+  accumulation of RAW res exact; loop traversal exact
+- WARN_ONCE polarity verified: shim returns true when irqs enabled,
+  print-once/condition-always semantics exact
+- static_branch composition: key starts disabled, runtime-patched enable,
+  else-path boot behavior validated by 1231/0 boot

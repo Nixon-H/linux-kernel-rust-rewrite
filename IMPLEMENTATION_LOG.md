@@ -1463,3 +1463,12 @@ fully analyzed in evidence/printf-scanf/CONTINUATION.md: two-layer variadic
 forwarding (VaList precedent complete from batch 0182), kunit_skip throw
 machinery investigation needed for hash-pointer cases, random-truncation
 multi-pass verification exact. Not yet started.
+
+## Batch 0196 — kernel/irq/spurious.c — CLOSED audit-clean
+
+The spurious-detection state machine: note_interrupt executes for every
+interrupt at boot. First module_param + DEFINE_TIMER emission in Rust —
+kernel-wide reusable infrastructure. Boot 1231/0, zero irq-adverse events.
+Reconstruction audit: 221/221 artifacts, 76/76 controls, 219/219 deletions,
+zero errors. Stage-3 expansion-chain reviews PASS for both spurious.c and
+retroactively handle.c (0195a).
