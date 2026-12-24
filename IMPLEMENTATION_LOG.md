@@ -992,3 +992,32 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
   xa_cmpxchg/xa_init/encoding compositions) transcribed in-test per
   bitmap precedent; encoding helpers exist in xarray_encoding.rs.
 - Design scaffold: data/batch-0177-test-xarray-design.md.
+
+## Batch 0177: test_xarray — deepest validation in the program
+- lib/test_xarray.c (2278 lines, 75 check functions) -> test_xarray_rust.rs
+  (3158 lines Rust): complete upstream xarray validation suite — 28 check
+  sections covering err/retry/load/mark/shrink/insert/cmpxchg/reserve/
+  xas_erase/multi-store (+advanced page-cache-mimic family)/alloc family/
+  store_iter/find family/pause/account/destroy/move/create_range/
+  store_range/align/split/workingset shadow-node machinery.
+- Validation scale: **125,269,282 of 125,269,282 upstream checks passed**
+  — the largest validation surface in the migration program by orders of
+  magnitude (multi_store_advanced alone is upstream-documented ~117M).
+- XARRAY_MULTI adaptation: test Kconfig entry `select XARRAY_MULTI` so
+  the migration's compile-time-gated multi-order paths are compiled and
+  validatable (upstream production-proven config, selected by THP);
+  TEST_XARRAY flipped m->y. XArray core behavior is kernel-wide — boot
+  validation verified zero regressions across all existing suites.
+- Harness-adaptation: cached-result pattern — the upstream-scale suite
+  runs once at module init (exact upstream semantics); the KUnit wrapper
+  asserts the recorded outcome. Double execution exceeds the boot window.
+- Harness caught two genuine transcription defects pre-closure:
+  (1) xas_for_each iteration used bare xas_next instead of the skipping
+  xas_next_entry — upstream macro expansion mis-transcribed;
+  (2) polarity inversion in check_xa_mark_2 — upstream's deliberately
+  obtuse `!xa_get_mark(...) == 0` parses as fire-when-set.
+  Plus the Rust overflow-check trap class: C unsigned wraparound in
+  check_pause index accumulation panics under Rust overflow checks —
+  exact-value-preserving wrapping arithmetic applied.
+- Boot validation: ok 43 test_xarray_rust, zero not-ok boot-wide.
+- Inventory: 201 artifacts, 198 deleted C sources, 147 series patches.
