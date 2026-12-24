@@ -171,3 +171,34 @@ re-deriving from C semantics.
 3. rhashtable_params exact constant tables in the test (test_rht_params)
 4. walk/iter machinery usage in print_ht
 5. module-init harness pattern copy from test_xarray artifact
+
+## Foundation status (session 2 close)
+
+`evidence/batch-0180-foundation-draft.rs` — 247 lines, COMPILE-VALIDATED
+zero-error zero-warning (smoke wiring reverted; tree Makefile restored
+byte-exact ecd0b3cd...). Contents: externs, constants, test structs
+(layout-corrected: test_obj_val is {id,tid} NOT {tid,id}; test_obj_rhl
+member is list_node; thread_data field order entries/id/task/objs),
+genuine atomic-RMW compositions (core::sync::atomic — obligatory for the
+concurrent startup_count), wait_event_interruptible full macro expansion,
+kthread_run composition (pre-formatted name + "%s" varargs adaptation),
+cond_resched composition.
+
+KEY LINK FACT: jhash has NO exported/global symbol in 7.3.7 — it is
+header-inline only (vmlinux shows local 't' clones). Transcribe jhash as
+Rust inline arithmetic (reference: upstream jhash.h, 176 lines) and pass
+it as an extern "C" fn pointer in params. DO NOT extern-declare jhash.
+
+OPEN ITEMS for next session (in order):
+1. Verify exact wait_event interrupt-path finish_wait flow against the
+   7.3.7 macro — draft currently calls finish_wait on the interrupt path;
+   upstream `goto __out` appears to skip it. Reconcile exactly.
+2. Transcribe jhash inline (mechanical, from jhash.h).
+3. Transcribe the rhashtable public-API inline layer — mirror the
+   migration's own dereference/bucket-walk patterns (rhashtable_rust.rs)
+   rather than re-deriving. The insert chain needs rht_lock bit-spinlock
+   machinery — extract from reference file before writing.
+4. Test bodies in upstream order; threadfunc last.
+5. Harness: module-init style per test_xarray_rust.rs pattern + boot-log
+   comparison validation (C baseline output exists in prior boot logs:
+   "test 3125 random rhlist add/delete operations / Started 10 threads").
