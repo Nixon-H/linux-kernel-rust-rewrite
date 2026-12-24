@@ -323,9 +323,13 @@ def cmd_manifest(args):
             m["deleted_c_sources"].append(d)
             print(f"deletion recorded: {d}")
 
-    if args.patch and args.patch not in m["patch_series"]:
-        m["patch_series"].append(args.patch)
-        print(f"patch series: {args.patch}")
+    if args.patch:
+        # series entries are bare filenames — the reconstruction joins them
+        # with the integration directory; storing a prefixed path breaks it
+        patch_entry = os.path.basename(args.patch)
+        if patch_entry not in m["patch_series"]:
+            m["patch_series"].append(patch_entry)
+            print(f"patch series: {patch_entry}")
 
     for cf in args.control_files or []:
         p = T / cf
