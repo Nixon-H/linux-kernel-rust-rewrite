@@ -71,3 +71,26 @@ folio-compat — batch separately after investigation.
 - kunit_tests needs `use kernel::prelude::kunit_tests` import.
 - export_c_symbol_gpl! for EXPORT_SYMBOL_GPL, takes bare ident.
 - both #[no_mangle]/export visibility AND the ksymtab macro are required.
+
+## Inline-chain extraction completed this session (folio_file_page only needed for pagecache_get_page)
+
+- `folio_page(folio, n)` = `&(folio)->page + n` — pure pointer arithmetic (page-flags.h:313)
+- `folio_nr_pages` = folio_test_large ? folio_large_nr_pages : 1
+- `folio_test_large` = folio_test_head = test_bit(PG_head, const_folio_flags(folio, FOLIO_PF_ANY))
+- `folio_large_nr_pages` — CONFIG VARIANT: `#ifdef NR_PAGES_IN_LARGE_FOLIO` reads folio->_nr_pages
+  else `1L << folio_large_order(folio)` — resolve which variant the validation config compiles
+  BEFORE transcription; folio_large_order itself needs extraction if the else variant applies
+- struct folio is a FOUR-union bindgen hierarchy; page sits in __bindgen_anon_1.page
+- struct page union access RESOLVED: compound_info at
+  `page.__bindgen_anon_1.__bindgen_anon_3.compound_info` (c_ulong)
+- memdesc flags: folio flag access goes through nested union type memdesc_flags_t
+  (the `folio->flags.f` pattern in mmzone's cpupid code) — test_bit composition
+  against this layout is the remaining binding design question
+
+## Session-end assessment
+
+Batch 0190 transcription NOT started — clean handoff. The mm inline-chain
+depth confirms mm files are a distinct migration class: multi-level union
+hierarchies, config-variant resolution, memdesc flag machinery. Recommend
+fresh-session careful extraction with the model-verification discipline;
+do not rush this surface.
