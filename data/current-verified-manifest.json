@@ -1406,6 +1406,13 @@
    "kind": "c_source",
    "sha256": "8a335fe70a9e688779240a1faa3e1217dd0df63bb8e1c075953a509276f2b4dc",
    "source_path": "lib/test_xarray.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/tests/string_helpers_kunit.c.rs",
+   "integrated_path": "lib/tests/string_helpers_kunit_rust.rs",
+   "kind": "c_source",
+   "sha256": "5e5f1a8c27ce59ced56da841f510e33f49119bc6e63fa1edd9261dbb4a5be26a",
+   "source_path": "lib/tests/string_helpers_kunit.c"
   }
  ],
  "control_files": {
@@ -1486,8 +1493,8 @@
    "sha256": "f50850142690f52e1c3a29ca60c945a760cf80c30cd19ad07b6d532d4603f57c"
   },
   "lib/tests/Makefile": {
-   "bytes": 3057,
-   "sha256": "750ec41fc69863d4fbde4543ce6aa897cceeee4cde44fd749e2aaf62a653fbba"
+   "bytes": 3062,
+   "sha256": "6fe3f639a0b082b5708681e53fec06a9eecb78dd4051ce0336b22a40a55d308f"
   },
   "lib/xarray_api.rs": {
    "bytes": 25370,
@@ -1888,7 +1895,8 @@
   "lib/tests/hashtable_test.c",
   "lib/tests/bitfield_kunit.c",
   "lib/test_bitmap.c",
-  "lib/test_xarray.c"
+  "lib/test_xarray.c",
+  "lib/tests/string_helpers_kunit.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2066,7 +2074,8 @@
   "0174-hashtable-test-rust.patch",
   "0175-bitfield-kunit-rust.patch",
   "0176-test-bitmap-rust.patch",
-  "0177-test-xarray-rust.patch"
+  "0177-test-xarray-rust.patch",
+  "0178-string-helpers-kunit-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

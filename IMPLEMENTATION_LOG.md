@@ -1021,3 +1021,29 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
   exact-value-preserving wrapping arithmetic applied.
 - Boot validation: ok 43 test_xarray_rust, zero not-ok boot-wide.
 - Inventory: 201 artifacts, 198 deleted C sources, 147 series patches.
+
+## Batch 0178: string_helpers_kunit — exhaustive escape/unescape matrix validation
+- lib/tests/string_helpers_kunit.c (640 lines) -> string_helpers_kunit_rust.rs:
+  exhaustive flag-matrix validation of the migrated string_helpers
+  implementation — unescape (16 flag combinations + random-flags inplace),
+  escape (512 flag combinations x 2 tables incl. NULL injection, dictionary,
+  priority resolution, overflow size-query), string_get_size SI/IEC unit
+  formatting incl. U64_MAX edge cases, upper/lower case conversion.
+- Mechanical extraction: C string literals converted byte-exact via a
+  purpose-built converter implementing full C escape semantics (octal max-3,
+  greedy hex, GNU \e) — eliminating the manual-transcription error class
+  for the dense escape tables. Struct/flags tables parsed structurally.
+- Harness caught two genuine transcription defects pre-closure:
+  (1) bindings::_ctype is typed [u8; 0] (incomplete extern array) — Rust
+  indexing panics on the constant bounds check; upstream C has no bounds
+  concept — fixed with base-address pointer arithmetic exactly matching C;
+  (2) toupper/tolower case-predicate inversion — upstream toupper tests
+  islower, tolower tests isupper; both were inverted.
+- Validation methodology advance: targeted kunit.filter_glob boot — the
+  accumulated full-suite runtime (dominated by xarray's 125M checks) now
+  exceeds the standard boot window, so late-link-order suites never execute
+  in unfiltered boots. Documented program-level concern: full-boot coverage
+  regression — periodic full-boot validation needs either a longer window
+  or suite filtering. The targeted boot is definitive per-suite validation.
+- Boot validation: pass:4 fail:0 — zero failures.
+- Inventory: 202 artifacts, 199 deleted C sources, 148 series patches.
