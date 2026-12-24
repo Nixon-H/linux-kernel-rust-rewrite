@@ -1,0 +1,173 @@
+# Batch 0180 design scaffold — lib/test_rhashtable.c (890 lines)
+
+## Target and value
+
+Upstream `lib/test_rhashtable.c` — concurrency-adjacent validation of the
+MIGRATED `lib/rhashtable.c` (rhashtable_rust.o already linked). Priority
+per candidate-survey-0175plus.md item 3. Validates insert/lookup/remove/
+expand/shrink/duplicates/walk-iteration against the migration under
+10-thread concurrency.
+
+Config state: `CONFIG_TEST_RHASHTABLE=y` already live; upstream wiring
+`obj-$(CONFIG_TEST_RHASHTABLE) += test_rhashtable.o` at lib/Makefile:88.
+The C test currently RUNS in the validation kernel (boot log shows
+"test 3125 random rhlist add/delete operations / Started 10 threads,
+0 failed") — direct before/after comparison possible.
+
+## Test shape (NOT KUnit — module init/exit style)
+
+Harness pattern: per test_xarray/test_bitmap — `__init test_rht_init` /
+`__exit test_rht_exit` become the established Rust module-init harness.
+Module params become compile-time constants (built-in =y): entries=50000
+(parm_entries), runs=4, tcount=10, size=8, max_size=0, shrinking=false,
+enomem_retry=false.
+
+Structure:
+- test_rhashtable() — single-threaded insert/lookup/remove with expand/
+  shrink stats (runs × entries loop)
+- test_rhltable() — rhltable API incl duplicates + print_ht walk
+- test_insert_dup(s) — duplicate insertion matrix (2/3 x nulls/non)
+- threadfunc × tcount — concurrent insert/lookup/remove with
+  insert_retry ENOMEM handling
+- test_rhashtable_max — max_size enforcement
+- test_rhashtable_next_key — next-key iteration
+- thread_data/test_obj/test_obj_rhl structs
+
+## Export surface verified — migration complete
+
+Upstream exports exactly match migration exports (17 GPL exports incl
+__rhashtable_init_noprof, __rhltable_init_noprof, insert_slow, walk
+machinery, destroy, next_key, bucket helpers). Public API is upstream
+`static __always_inline` header machinery — transcribe per established
+inline-composition pattern:
+- rhashtable_lookup_fast = rcu_read_lock + rhashtable_lookup +
+  rcu_read_unlock (rhashtable.h:703)
+- rhashtable_insert_fast = __rhashtable_insert_fast composition (:880)
+- rhashtable_remove_fast, rhltable_insert/lookup/remove compositions
+- rhashtable_init/rhltable_init = __*_noprof + alloc-hooks adaptation
+  (profiling behavior-neutral, documented precedent)
+RCU helpers exist: rust_helper_rcu_read_lock/unlock.
+
+## Binding inventory
+
+RESOLVED:
+- kthread_create_on_node EXPORT_SYMBOL; kthread_should_stop EXPORT_SYMBOL;
+  kthread_stop EXPORT_SYMBOL (verify exact export name)
+- kthread_run = macro: kthread_create(...) + wake_up_process — composition
+- kthread_create itself is a macro over kthread_create_on_node —
+  extract exact arg composition (node=-1/NUMA_NO_NODE)
+- wake_up_process: present in bindings_generated (5 hits)
+- wake_up/wake_up_all: EXPORT_SYMBOL upstream — extern-declare
+  (__wake_up is the real symbol — wake_up is a macro: __wake_up(x,1,1,NULL))
+- atomic_t ops: migration uses atomics — check helpers for
+  atomic_dec_and_test/atomic_read/atomic_set/atomic_dec
+- cond_resched/schedule/set_current_state: scheduler — check bindings;
+  TASK_INTERRUPTIBLE constant; set_current_state is inline composition
+
+RISK / DEEP MACHINERY:
+- wait_event_interruptible — multi-layer macro expansion
+  (___wait_event: wait_queue_entry init + prepare_to_wait_event loop +
+  finish_wait). prepare_to_wait_event/finish_wait are EXPORT_SYMBOL
+  upstream; autoremove_wake_function default waker; WQ_FLAG_EXCLUSIVE.
+  Transcribe the macro expansion exactly per upstream wait.h.
+- DECLARE_WAIT_QUEUE_HEAD — static initializer; transcribe as runtime
+  init_waitqueue_head composition (init_waitqueue_head is inline over
+  __init_waitqueue_head EXPORT) — document initializer-vs-runtime
+  adaptation.
+- rhashtable_params struct: bindgen layout check needed; hashfn/cmpfn
+  are extern "C" callback fn pointers — Rust fns with C ABI.
+- my_hashfn = jhash composition (jhash exported? check — rhashtable
+  migration has rhashtable_jhash internal); my_cmpfn uses
+  rhashtable_compare_arg struct.
+- insert_retry ENOMEM-retry semantics: uses gfpflags/retry loop.
+- print_ht uses rhashtable_walk machinery incl. iter — walk_enter/exit
+  state machine care.
+- RCU-head free semantics: test objects freed after remove — check
+  upstream test memory management (kfree after remove or at exit).
+
+## Execution order
+
+1. Foundation: structs, params tables, hashfn/cmpfn callbacks, atomic
+   helpers, wait-queue init + wait_event_interruptible machinery,
+   kthread composition layer — compile-smoke early.
+2. Single-threaded paths: test_rhashtable + test_insert_dup family.
+3. rhltable paths incl print_ht walk.
+4. Concurrency: threadfunc + kthread harness + startup synchronization.
+5. test_rhashtable_next_key + max.
+6. Harness + validation: boot-log comparison against the C baseline
+   output already present in validation logs.
+
+## Inline-machinery extraction complete (session 2 additions)
+
+Verbatim reference banked at `evidence/batch-0180-inline-reference.c`
+(1097 lines — the full upstream inline region). Key transcription notes:
+
+### Lookup chain (deepest surface)
+- `rhashtable_lookup_fast` = rcu_read_lock + rhashtable_lookup + unlock
+- `rhashtable_lookup` = `__rhashtable_lookup(ht,key,params,RHT_LOOKUP_NORMAL)`
+  + `rht_obj` = `(char*)he - ht->p.head_offset`
+- `__rhashtable_lookup`: restart-loop walking `tbl` then `tbl->future_tbl`
+  (expansion/shrinking chase) with `smp_rmb()` barrier between;
+  per-bucket chain walk `rht_for_each_rcu_from`; compare dispatch
+  `params.obj_cmpfn ? obj_cmpfn(&arg, rht_obj) : rhashtable_compare(&arg, rht_obj)`
+  — rhashtable_compare itself is header-inline memcmp composition (needs
+  memcmp binding — kernel memcmp exported/bound)
+- loop-termination subtlety: `while (he != RHT_NULLS_MARKER(bkt))` —
+  object-moved retry semantics; RHT_NULLS_MARKER(bkt) encodes the bucket
+  pointer as a nulls marker — extract exact form from reference (grep
+  RHT_NULLS_MARKER — it's in rhashtable-types region or rhashtable.c)
+- nulls test: `rht_is_a_nulls(ptr) = ((unsigned long)ptr & 1)`
+- `__rht_ptr_rcu(bkt, freq)` = `__rht_ptr(rcu_dereference_all(*bkt), bkt, freq)`
+  — freq-conditional (RHT_LOOKUP_NORMAL vs LIKELY) nulls decoding
+- `rht_bucket(tbl, hash)` = nested-bucket dispatch (`tbl->nest` unlikely)
+  calling EXPORTED `rht_bucket_nested` — migration has it
+- `rht_key_hashfn` = `rht_key_get_hash(ht, key, params, tbl->hash_rnd)` then
+  `rht_bucket_index(tbl, hash)` — get_hash dispatches params.key_len==0 ?
+  obj_hashfn : key hashfn w/ jhash composition — extract exact from reference
+- rcu_dereference_all_check / rcu_dereference_all / rcu_dereference:
+  on non-debug non-preempt builds these reduce to volatile/dependency-
+  ordered loads — the rust-helper RCU layer or plain volatile reads;
+  check how the migration itself implements dereferences in rhashtable_rust.rs
+  and FOLLOW THE MIGRATION'S OWN PATTERN (it walks the same structures!)
+- lockdep_rht_bucket_is_held exported by migration — the check composition
+  is lockdep-only; on this config likely compile-time false — verify
+
+### KEY INSIGHT — mirror the migration
+`lib/rhashtable_rust.rs` internally implements insert/rehash/walk against
+the SAME bucket-table layout with the SAME dereference needs. Before
+transcribing any dereference/nulls/bucket primitive, read how the
+migration does it and replicate its exact accessor pattern — consistency
+with the migrated implementation is both easier and more correct than
+re-deriving from C semantics.
+
+### Insert/remove chains
+- `rhashtable_insert_fast` = `__rhashtable_insert_fast(ht, NULL, obj, params, false)`
+  — the internal is header-inline: takes mutex? No — lockless try_insert
+  loop with rhashtable_try_insert (migration-internal! not exported) —
+  CHECK: upstream try_insert is static-in-c or inline? If static-in-c,
+  the migration's rhashtable_try_insert is static-in-rust and the header
+  inline CANNOT be transcribed directly — this is the critical composition
+  question. Resolve first: grep upstream rhashtable.c for try_insert export
+  status. If unexported, the test must compose differently — possibly the
+  migration needs extension (extend-the-translation mandate) to export the
+  needed layer, exactly as upstream's header/c compilation does.
+- `rhashtable_remove_fast` similar chain through `__rhashtable_remove_fast`.
+
+### Binding resolutions confirmed
+- atomics: direct bindgen fns + rust_helper variants both exist
+- jhash: NOT bound — extern-declare (non-static upstream lib/jhash.c,
+  links built-in)
+- __might_resched/_cond_resched: extern-declare (non-static, built-in links)
+- init_wait_entry/prepare_to_wait_event/finish_wait/schedule/__wake_up:
+  all non-static upstream — extern or direct bindings
+- init_waitqueue_head: upstream inline over __init_waitqueue_head (exported)
+- kthread_create = macro over kthread_create_on_node (exact args: extract)
+- TASK_INTERRUPTIBLE constant: extract value from sched.h (bit mask)
+- WQ_FLAG_EXCLUSIVE, wait_queue_entry init flags: extract constants
+
+### Remaining extraction needed next session
+1. insert/remove inline chains from the reference file
+2. test struct layouts (test_obj etc are test-local, simple)
+3. rhashtable_params exact constant tables in the test (test_rht_params)
+4. walk/iter machinery usage in print_ht
+5. module-init harness pattern copy from test_xarray artifact
