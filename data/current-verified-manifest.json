@@ -1490,6 +1490,13 @@
    "kind": "c_source",
    "sha256": "01e673269b28cce75403c6adb0914ebe911e27097e155e6bae582579c5028a04",
    "source_path": "lib/tests/printf_kunit.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/time/timecounter.c.rs",
+   "integrated_path": "kernel/time/timecounter_rust.rs",
+   "kind": "c_source",
+   "sha256": "f2be1812599f0c542ddbeaf8d9e0a472815049f41b2e99a965b16d789006f1cf",
+   "source_path": "kernel/time/timecounter.c"
   }
  ],
  "control_files": {
@@ -1506,8 +1513,8 @@
    "sha256": "65895fc1e273f3dfd92717f01c4a2b54414e0e94ccbdcd2d87fc6c3cf714ffd1"
   },
   "kernel/time/Makefile": {
-   "bytes": 1271,
-   "sha256": "1a4ac84f94ab2eaad1b24a308fec553471c4d249045471d1df31d98ce00a66ac"
+   "bytes": 1276,
+   "sha256": "f6ccae03162ac871a7a6e3e3ba520ed947ca67665aac7d8d2e0447ac221d5504"
   },
   "lib/Kconfig.debug": {
    "bytes": 122214,
@@ -1996,7 +2003,8 @@
   "lib/string.c",
   "lib/tests/string_kunit.c",
   "lib/tests/scanf_kunit.c",
-  "lib/tests/printf_kunit.c"
+  "lib/tests/printf_kunit.c",
+  "kernel/time/timecounter.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2185,7 +2193,8 @@
   "0185-test-ratelimit-rust.patch",
   "0186-string-and-kunit-rust.patch",
   "0187-scanf-kunit-rust.patch",
-  "0188-printf-kunit-rust.patch"
+  "0188-printf-kunit-rust.patch",
+  "0189-timecounter-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
