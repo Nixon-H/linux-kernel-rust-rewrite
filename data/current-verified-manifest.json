@@ -1532,6 +1532,13 @@
    "kind": "c_source",
    "sha256": "87556b11e1756b7fb8b442238061c0f4f523fc9be12c1de7f5a1d6c8cc36fda7",
    "source_path": "kernel/irq/resend.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/irq/handle.c.rs",
+   "integrated_path": "kernel/irq/handle_rust.rs",
+   "kind": "c_source",
+   "sha256": "81262b2837728adf30de7f8bb661847150fd24b3602c507003b194aa683b79a9",
+   "source_path": "kernel/irq/handle.c"
   }
  ],
  "control_files": {
@@ -1680,8 +1687,8 @@
    "sha256": "5a1f2af2b01a61c00a4ec9be3b788acad6e9ddef9dceb2735357b4675259bb77"
   },
   "rust/helpers/irq.c": {
-   "bytes": 536,
-   "sha256": "87590d8d066cd5820c3f8694016021dc9417a395a0f5240620e78a9e81fe1a95"
+   "bytes": 2230,
+   "sha256": "3b6a5eb681e28219d1322b8790fc7da4325b76137a3c991d8337a55e9454f7fb"
   },
   "rust/helpers/irqregs.c": {
    "bytes": 849,
@@ -1832,8 +1839,8 @@
    "sha256": "fb14b198e3551e263ae94f1ec5278d954f37d3d70c08c15ba9841474aee47f3c"
   },
   "kernel/irq/Makefile": {
-   "bytes": 864,
-   "sha256": "5f13ab6c80ec7bab9264fca22a4e2e84efc8a82f4c95752674eabfc1541fe28e"
+   "bytes": 869,
+   "sha256": "551fb4c41e8a243049d54524eba415ac9b152ccfa433efc50434a024ef969dc0"
   },
   "rust/helpers/bitops.c": {
    "bytes": 1751,
@@ -2057,7 +2064,8 @@
   "kernel/irq/migration.c",
   "kernel/irq/affinity.c",
   "kernel/irq/cpuhotplug.c",
-  "kernel/irq/resend.c"
+  "kernel/irq/resend.c",
+  "kernel/irq/handle.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2252,7 +2260,8 @@
   "0191-folio-compat-rust.patch",
   "0192-dummychip-rust.patch",
   "0193-irq-migration-affinity-rust.patch",
-  "0194-irq-cpuhotplug-resend-rust.patch"
+  "0194-irq-cpuhotplug-resend-rust.patch",
+  "0195-irq-handle-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
