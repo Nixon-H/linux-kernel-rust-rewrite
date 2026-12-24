@@ -1518,3 +1518,13 @@ arch primitive, offset-0 layout); CONFIG_BUG-unset WARN collapse extended
 to emission-free exactness; vm_struct opaque-layout reconstruction;
 established kvmalloc shim reuse. Boot 1231/0 first-pass. Audit: 231/231
 artifacts, 80/80 controls, 229/229 deletions, zero errors.
+
+## Batch 0202 — kernel/locking/qrwlock.c + kernel/printk/printk_safe.c — CLOSED audit-clean
+
+vprintk migrated: every printk in the boot now flows through Rust — the
+entire boot log is the differential validation. qrwlock slowpaths with
+exact smp_cond_load expansion. Helper-linkage semantics definitively
+resolved: separate object crates require rust_helper_-prefixed symbols.
+First va_list-passing migration with documented SysV ABI reasoning.
+Boot 1231/0. Audit: 233/233 artifacts, 83/83 controls, 231/231 deletions,
+zero errors.
