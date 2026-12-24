@@ -1048,6 +1048,39 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
 - Boot validation: pass:4 fail:0 — zero failures.
 - Inventory: 202 artifacts, 199 deleted C sources, 148 series patches.
 
+## Batch 0183: test_objpool — first loadable-module migration, concurrent objpool stress validation
+- lib/test_objpool.c (681 lines) -> lib/test_objpool_rust.rs (~1030 lines):
+  the first LOADABLE-MODULE migration in the program. Required and delivered
+  the module-validation harness extension (tools/run_qemu_module_validation.sh):
+  in-initramfs insmod via gen_init_cpio spec with ordered load markers,
+  validated pre-migration against the C reference (golden output captured).
+  Validates the migrated lib/objpool.c end-to-end under concurrent stress:
+  ten upstream testcases (sync / sync+hrtimer / sync-overrun / async /
+  async+hrtimer x kmalloc/vmalloc-sized objects) driving per-cpu kthread
+  workers plus hrtimer irq-context consumers against shared pools.
+- Machinery layer banked as reusable transcription inventory: rwsem ops
+  (real exports), completion init exact inline composition, hrtimer family
+  compositions over real exports, ktime s64 arithmetic, kthread_run_on_cpu
+  composition (non-variadic kthread_create_on_cpu — cpu formatting internal),
+  static per-cpu storage (irq_regs pattern) + per_cpu_ptr asm-generic exact
+  byte-wise offset addition, cpumask bit tests, get/put_cpu over the
+  vsprintf-0182 validated preempt layer, msecs_to_jiffies HZ=250 branch.
+- Validation: full build RC=0 with the module linking against exported
+  Rust objpool symbols and rust_helper shims (all EXPORT_SYMBOL_GPL);
+  QEMU boot: insmod_rc=11 (EAGAIN self-unload exact), all 10 testcase
+  summaries with exact upstream signatures — sync miss=0; overrun
+  hits==miss exactly; async exactly-10 hits; memory reports balanced
+  (kmalloc 96-96=0, vmalloc 0-0=0 across all 20 reports, zero leaks);
+  zero WARN/Oops/panic/BUG boot-wide; INITRAMFS_TESTS_COMPLETE.
+- Defect caught pre-closure: per_cpu_ptr RELOC_HIDE semantics require
+  modulo-2^64 wrapping addition — Rust checked arithmetic panicked in
+  boot ("attempt to add with overflow", exact file:line in Oops). THIRD
+  instance of the C-total-vs-Rust-checked arithmetic class; audit rule
+  extended: all C address computations must use wrapping_* ops.
+- Closure: compile zero-warning; patch byte-exact both directions; full
+  build RC=0; boot validation above; manifest 207 artifacts / 204 deleted /
+  153 patches.
+
 ## Batch 0182: vsprintf — the kernel printf/scanf engine migrated to pure Rust
 - lib/vsprintf.c (3750 lines) -> lib/vsprintf_rust.rs (4542 lines): the
   largest lib migration in the program and the closure of the circular
