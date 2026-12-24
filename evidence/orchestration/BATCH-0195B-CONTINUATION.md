@@ -15,7 +15,8 @@ composition inventory ~90% resolved. Transcription not started.
 
 IRQF_SHARED=0x80, __IRQF_TIMER=0x200, IRQF_IRQPOLL=0x1000,
 IRQS_SPURIOUS_DISABLED=0x2, IRQS_POLL_INPROGRESS=0x8, IRQS_PENDING=0x200,
-IRQ_PER_CPU=(1<<9) for irq_settings_is_per_cpu, SPURIOUS_DEFERRED=0x80000000,
+IRQ_PER_CPU=(1<<9) for irq_settings_is_per_cpu, IRQ_IS_POLLED=(1<<18) for
+irq_settings_is_polled, SPURIOUS_DEFERRED=0x80000000,
 IRQ_NONE=0/IRQ_HANDLED=1/IRQ_WAKE_THREAD=2 (irqreturn_t .0 values),
 POLL_SPURIOUS_IRQ_INTERVAL=(HZ/10).
 desc fields verified in bindgen: depth, irq_count, irqs_unhandled,
@@ -30,15 +31,18 @@ SOLVED PATTERNS (reuse exact):
   releases on all exits — the explicit-pairing adaptation needs care here:
   transcribe with unlock before EACH return or restructure to single-exit —
   document whichever is chosen with equivalence argument)
-- for_each_irq_desc — DIFFERENT from for_each_active_irq: iterates
-  irq_to_desc with null-skipping — extract exact expansion from irqnr.h
+- for_each_irq_desc — RESOLVED: iterates ALL irq numbers 0..nr_irqs-1 via
+  irq_to_desc with null-desc skips (NOT the irq_get_next_irq active chain);
+  transcribe as index loop with null-continue
 - smp_processor_id, irqd accessors, istate access, print compositions
 - atomic_inc_return/atomic_dec/atomic_read — check helpers first
 - READ_ONCE volatile reads (istate, desc->action) — read_volatile exact
 - pr_err/pr_emerg/pr_info/pr_cont level prefixes: 3/0/6/6-cont/4 — pr_cont
   has NO level prefix (KERN_CONT = empty string "")
 - time_after(jiffies, x) = ((long)((b)-(a)) < 0) signed-wrap comparison
-- jiffies extern (global in bindings?)
+- jiffies extern — RESOLVED: mutable static in bindings (access volatile
+  read semantics — jiffies is volatile-qualified upstream: use read_volatile
+  on the binding static)
 
 NEW INFRASTRUCTURE REQUIRED:
 1. timer machinery: DEFINE_TIMER static composition (timer_list layout,
@@ -51,8 +55,7 @@ NEW INFRASTRUCTURE REQUIRED:
 3. irq_disable extern (internals cross-link, still-C manage.o)
 4. dump_stack extern (main bindings)
 5. local_irq_enable shim needed (disable exists; add enable counterpart)
-6. irq_settings_is_polled — _IRQ_IS_POLLED bit — IRQ_IS_POLLED value still
-   needed from irq.h enum extraction
+6. irq_settings_is_polled — RESOLVED: IRQ_IS_POLLED=(1<<18)
 7. __read_mostly section annotation — link_section .data..read_mostly?
    verify exact section name
 8. misrouted_irq/poll loops use for_each_irq_desc — see above
@@ -80,3 +83,20 @@ MAXIMUM boot teeth: note_interrupt executes for EVERY interrupt at boot.
 The boot regression interrupt workload exercises the state machine
 comprehensively. Watch adverse lines: "nobody cared", "Disabling IRQ",
 "bogus return value", spurious counts — zero tolerance.
+
+
+## Final resolutions appended
+
+- timer_list bindgen layout: entry(hlist_node), expires(c_ulong),
+  function(Option<fn>), flags(u32_) — DEFINE_TIMER static init:
+  entry.next = TIMER_ENTRY_STATIC (special sentinel — extract its value
+  before writing: likely (void*)-1-ish poison), function=cb, flags=0;
+  TIMER_ENTRY_STATIC extraction REQUIRED at transcription time
+- CONFIG_MODULES=y — full module_param infrastructure required:
+  kernel_param struct layout captured (name/mod/ops/perm:u16/level:s8/
+  flags:u8/union arg), emitted into __param section; param_ops_bool/
+  param_ops_int externs; __MODULE_PARM_TYPE info section emission.
+  This is half-session infrastructure — build it FIRST, then transcribe.
+- irq_disable/dump_stack: irq_disable ABSENT from bindings (manual extern,
+  still-C manage.o); dump_stack present in main bindings
+- mod_timer present in main bindings
