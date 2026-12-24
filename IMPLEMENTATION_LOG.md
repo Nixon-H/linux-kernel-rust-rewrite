@@ -1048,6 +1048,40 @@ No code, tooling, or translation output from kakuji is adopted. This evaluation 
 - Boot validation: pass:4 fail:0 — zero failures.
 - Inventory: 202 artifacts, 199 deleted C sources, 148 series patches.
 
+## Batch 0181: bitops_kunit — x86-64 atomic bitops infrastructure layer
+- lib/tests/bitops_kunit.c (205 lines) -> lib/tests/bitops_kunit_rust.rs
+  (691 lines): the x86 bitops infrastructure pivot batch. The canonical
+  arch/x86/include/asm/bitops.h transcription layer is established
+  instruction-exact with Rust asm! — LOCK-prefixed bts/btr/btc/bt with
+  register-indirect memory operands preserving x86 bit-string semantics
+  (arbitrary bit index into multi-word bitmaps, the property pure-Rust
+  atomics cannot express without compositional divergence).
+- Documented transcription decisions: flag capture via setc byte-register
+  reads (Rust asm! cannot name condition-code outputs — exact architectural
+  read of the same flag); constant-p fast paths omitted (compile-time-only
+  optimization, observable bit semantics identical — callers pass runtime
+  indices); AT&T syntax retained for upstream template traceability;
+  upstream double-underscore names preserved verbatim (non_snake_case
+  allow documented as traceability requirement).
+- Emitted-instruction verification: objdump confirms lock bts/btr/btc
+  (%reg),(%reg) memory-operand forms and the bsr/bsf -1 input-seeding
+  pattern exactly as upstream (mov $0xffffffff before bsr materializes).
+- Coverage: all five parameter bit positions (4/7/11/31/88) x four RMW
+  families (set/clear/change/test_and_*) with carry-flag return validation,
+  find_first_bit empty-map boundary, get_count_order(_long) 14 vectors
+  incl. 64-bit high-word orders. KUNIT_CASE_PARAM transcribed as inner
+  loops per established convention (coverage identical).
+- Validation: CONFIG_BITOPS_KUNIT=y enablement (build-lineage config
+  state); targeted kunit.filter_glob=bitops* boot — 6/6 pass, suite-level
+  ok 1 bitops, pass:6 fail:0, zero not-ok boot-wide, zero WARN/BUG/panic,
+  INITRAMFS_TESTS_COMPLETE.
+- Defect class surfaced and fixed in compile iteration: 32-bit
+  instruction forms (bsfl/bsrl) require explicit dword register width
+  modifiers in Rust asm! ({op:e}) where GCC infers width from operand
+  types — banked for future asm transcriptions.
+- Closure: compile zero-warning; patch byte-exact both directions;
+  full build RC=0; manifest 205 artifacts / 202 deleted / 151 patches.
+
 ## Kakuji evaluation completed (user-requested)
 - Full evaluation of nwtgck/kakuji at evidence/kakuji-evaluation.md.
   Verdict: NOT ADOPTED — it is a machine-code-level static binary

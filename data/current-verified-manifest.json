@@ -1427,6 +1427,13 @@
    "kind": "c_source",
    "sha256": "427270a2190fde4aa810f87e6a5ad3511e870ccb8349b894d4d626d76ec8f8ee",
    "source_path": "lib/test_rhashtable.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/tests/bitops_kunit.c.rs",
+   "integrated_path": "lib/tests/bitops_kunit_rust.rs",
+   "kind": "c_source",
+   "sha256": "5b62829875b373fc185664dfeab40090fdf971c7a0374db722ff1c98a1039a03",
+   "source_path": "lib/tests/bitops_kunit.c"
   }
  ],
  "control_files": {
@@ -1507,8 +1514,8 @@
    "sha256": "f50850142690f52e1c3a29ca60c945a760cf80c30cd19ad07b6d532d4603f57c"
   },
   "lib/tests/Makefile": {
-   "bytes": 3067,
-   "sha256": "ecd0b3cdea4bf33dd5746cc5ad301f08501f29f22ee0c467cb7549cd9439f30e"
+   "bytes": 3072,
+   "sha256": "87fd2f7ac49824ece4edf81c951e947f7591742c9cc2f8205325cfaf2e0072f8"
   },
   "lib/xarray_api.rs": {
    "bytes": 25370,
@@ -1912,7 +1919,8 @@
   "lib/test_xarray.c",
   "lib/tests/string_helpers_kunit.c",
   "lib/tests/kunit_iov_iter.c",
-  "lib/test_rhashtable.c"
+  "lib/test_rhashtable.c",
+  "lib/tests/bitops_kunit.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2093,7 +2101,8 @@
   "0177-test-xarray-rust.patch",
   "0178-string-helpers-kunit-rust.patch",
   "0179-kunit-iov-iter-rust.patch",
-  "0180-test-rhashtable-rust.patch"
+  "0180-test-rhashtable-rust.patch",
+  "0181-bitops-kunit-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
