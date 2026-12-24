@@ -1658,6 +1658,13 @@
    "kind": "c_source",
    "sha256": "7c139f9f870892cf198c454abf14fd640f3aaa0cc0322d5e00d3d8045985002b",
    "source_path": "mm/vma_init.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/init-mm.c.rs",
+   "integrated_path": "mm/init_mm_rust.rs",
+   "kind": "c_source",
+   "sha256": "33a0cb9f5d494a945004d59b31045fbac9059affbb11588e73bed1562334cffa",
+   "source_path": "mm/init-mm.c"
   }
  ],
  "control_files": {
@@ -1782,8 +1789,8 @@
    "sha256": "2414933569da90f6911c3b262d856e248c51ba51a791bfe2b1183d0ead905209"
   },
   "mm/Makefile": {
-   "bytes": 5508,
-   "sha256": "41d96380ebedcb92d2b2c95f52aa4c29741e050dbb8934f31827688fab1aad85"
+   "bytes": 5518,
+   "sha256": "412fe8baff2a647e9b49db6d7ed15482e5a0e3f9f165712ed2d46ecd724e12cb"
   },
   "rust/bindings/bindings_helper.h": {
    "bytes": 9364,
@@ -2233,7 +2240,8 @@
   "kernel/entry/syscall-common.c",
   "mm/mmzone.c",
   "mm/msync.c",
-  "mm/vma_init.c"
+  "mm/vma_init.c",
+  "mm/init-mm.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2439,7 +2447,8 @@
   "0202-kernel-qrwlock-printksafe-rust.patch",
   "0203-mm-mmzone-syscallcommon-rust.patch",
   "0204-mm-msync-rust.patch",
-  "0205-mm-vmainit-rust.patch"
+  "0205-mm-vmainit-rust.patch",
+  "0206-mm-initmm-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
