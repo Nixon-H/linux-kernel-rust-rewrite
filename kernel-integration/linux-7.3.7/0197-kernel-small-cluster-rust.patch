@@ -1,0 +1,492 @@
+diff --git a/kernel/Makefile b/kernel/Makefile
+index 1e1a316..90686e4 100644
+--- a/kernel/Makefile
++++ b/kernel/Makefile
+@@ -3,14 +3,14 @@
+ # Makefile for the linux kernel.
+ #
+ 
+-obj-y     = fork.o exec_domain.o exec_state.o panic.o \
++obj-y     = fork.o exec_domain_rust.o exec_state.o panic.o \
+ 	    cpu.o exit.o softirq.o resource.o \
+ 	    sysctl.o capability.o ptrace.o user.o \
+ 	    signal.o sys.o umh.o workqueue.o pid.o task_work.o \
+ 	    extable.o params.o \
+ 	    kthread.o sys_ni.o nsproxy.o nstree.o nscommon.o \
+ 	    notifier.o ksysfs.o cred.o reboot.o \
+-	    async.o range.o smpboot.o ucount.o regset.o ksyms_common.o
++	    async.o range.o smpboot.o ucount.o regset_rust.o ksyms_common_rust.o
+ 
+ obj-$(CONFIG_MULTIUSER) += groups.o
+ obj-$(CONFIG_VHOST_TASK) += vhost_task.o
+diff --git a/kernel/exec_domain.c b/kernel/exec_domain.c
+deleted file mode 100644
+index 33f07c5..0000000
+--- a/kernel/exec_domain.c
++++ /dev/null
+@@ -1,46 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Handling of different ABIs (personalities).
+- *
+- * We group personalities into execution domains which have their
+- * own handlers for kernel entry points, signal mapping, etc...
+- *
+- * 2001-05-06	Complete rewrite,  Christoph Hellwig (hch@infradead.org)
+- */
+-
+-#include <linux/init.h>
+-#include <linux/kernel.h>
+-#include <linux/kmod.h>
+-#include <linux/module.h>
+-#include <linux/personality.h>
+-#include <linux/proc_fs.h>
+-#include <linux/sched.h>
+-#include <linux/seq_file.h>
+-#include <linux/syscalls.h>
+-#include <linux/sysctl.h>
+-#include <linux/types.h>
+-
+-#ifdef CONFIG_PROC_FS
+-static int execdomains_proc_show(struct seq_file *m, void *v)
+-{
+-	seq_puts(m, "0-0\tLinux           \t[kernel]\n");
+-	return 0;
+-}
+-
+-static int __init proc_execdomains_init(void)
+-{
+-	proc_create_single("execdomains", 0, NULL, execdomains_proc_show);
+-	return 0;
+-}
+-module_init(proc_execdomains_init);
+-#endif
+-
+-SYSCALL_DEFINE1(personality, unsigned int, personality)
+-{
+-	unsigned int old = current->personality;
+-
+-	if (personality != 0xffffffff)
+-		set_personality(personality);
+-
+-	return old;
+-}
+diff --git a/kernel/exec_domain_rust.rs b/kernel/exec_domain_rust.rs
+new file mode 100644
+index 0000000..e8563d0
+--- /dev/null
++++ b/kernel/exec_domain_rust.rs
+@@ -0,0 +1,74 @@
++// SPDX-License-Identifier: GPL-2.0
++#![allow(improper_ctypes)]
++//! kernel/exec_domain.c — exact Rust transcription.
++//!
++//! Handling of different ABIs (personalities). 2001-05-06 rewrite by
++//! Christoph Hellwig (upstream attribution preserved).
++//!
++//! FIRST SYSCALL MIGRATION — the SYSCALL_DEFINE machinery composition is
++//! established here for the entire kernel syscall surface:
++//!
++//! SYSCALL_DEFINE1(personality, unsigned int, personality) expands through:
++//!   SYSCALL_DEFINEx → SYSCALL_METADATA + __SYSCALL_DEFINEx
++//! - SYSCALL_METADATA: config-verified NO-OP (CONFIG_FTRACE_SYSCALLS unset)
++//! - __SYSCALL_DEFINEx emits: sys_personality ALIASED to __se_sys_personality;
++//!   __se_sys_personality(unsigned long) — type-sanitized trampoline casting
++//!   to the declared types and calling __do_sys_personality;
++//!   __do_sys_personality(unsigned int) — the body proper.
++//! - x86 SYSCALL_WRAPPER layer (CONFIG_ARCH_HAS_SYSCALL_WRAPPER=y): the x64
++//!   stub __x64_sys_personality(const struct pt_regs *) extracts regs->di
++//!   and calls __se_sys_personality — THIS is the syscall-table entry.
++//! - CONFIG_IA32_EMULATION unset — no ia32 stub (vmlinux-verified: only
++//!   __x64_sys_personality exists upstream).
++//! - asmlinkage on x86-64: regparm(0) is a no-op on this ABI — extern "C"
++//!   exact. ALLOW_ERROR_INJECTION config-verified no-op.
++//! - ALIAS adaptation (documented): C symbol aliases are linker-level
++//!   identity; Rust has no alias mechanism. sys_personality is emitted as a
++//!   separate function with the identical trampoline body. Behavioral
++//!   equivalence argument: both symbols implement the identical operation;
++//!   the table consumes only __x64_sys_personality; no in-tree consumer
++//!   depends on address identity between sys_ and __se_sys_ symbols.
++//! - CONFIG_PROC_FS is UNSET in the validation config — the entire procfs
++//!   portion (execdomains_proc_show/proc_execdomains_init/module_init)
++//!   compiles out upstream. This transcription covers exactly the active
++//!   object surface; the proc path is documented as config-excluded, not
++//!   dropped.
++//! - set_personality = plain assignment macro to current->personality.
++//! - get_current composition via the established binding shim.
++
++use kernel::bindings;
++use kernel::ffi::{c_long, c_uint, c_ulong};
++
++/// __do_sys_personality — exact transcription of the syscall body.
++#[inline]
++unsafe fn __do_sys_personality(personality: c_uint) -> c_long {
++    unsafe {
++        let old: c_uint = (*bindings::get_current()).personality;
++        if personality != 0xffffffff {
++            (*bindings::get_current()).personality = personality;
++        }
++        old as c_long
++    }
++}
++
++/// __se_sys_personality — exact type-sanitizing trampoline: takes the
++/// long-ified argument, casts to the declared type, calls __do.
++#[no_mangle]
++pub unsafe extern "C" fn __se_sys_personality(personality: c_ulong) -> c_long {
++    unsafe { __do_sys_personality(personality as c_uint) }
++}
++
++/// sys_personality — upstream an exact alias of __se_sys_personality.
++/// Separate-but-identical emission; see header adaptation note.
++#[no_mangle]
++pub unsafe extern "C" fn sys_personality(personality: c_ulong) -> c_long {
++    unsafe { __se_sys_personality(personality) }
++}
++
++/// __x64_sys_personality — the x86 syscall-table entry: extracts the first
++/// argument register (di) from pt_regs and invokes the trampoline. Exact
++/// SC_X86_64_REGS_TO_ARGS composition for one argument.
++#[no_mangle]
++pub unsafe extern "C" fn __x64_sys_personality(regs: *const bindings::pt_regs) -> c_long {
++    unsafe { __se_sys_personality((*regs).di) }
++}
+diff --git a/kernel/ksyms_common.c b/kernel/ksyms_common.c
+deleted file mode 100644
+index cf1a73c..0000000
+--- a/kernel/ksyms_common.c
++++ /dev/null
+@@ -1,43 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-/*
+- * ksyms_common.c: A split of kernel/kallsyms.c
+- * Contains a few generic function definations independent of config KALLSYMS.
+- */
+-#include <linux/kallsyms.h>
+-#include <linux/security.h>
+-
+-static inline int kallsyms_for_perf(void)
+-{
+-#ifdef CONFIG_PERF_EVENTS
+-	extern int sysctl_perf_event_paranoid;
+-
+-	if (sysctl_perf_event_paranoid <= 1)
+-		return 1;
+-#endif
+-	return 0;
+-}
+-
+-/*
+- * We show kallsyms information even to normal users if we've enabled
+- * kernel profiling and are explicitly not paranoid (so kptr_restrict
+- * is clear, and sysctl_perf_event_paranoid isn't set).
+- *
+- * Otherwise, require CAP_SYSLOG (assuming kptr_restrict isn't set to
+- * block even that).
+- */
+-bool kallsyms_show_value(const struct cred *cred)
+-{
+-	switch (kptr_restrict) {
+-	case 0:
+-		if (kallsyms_for_perf())
+-			return true;
+-		fallthrough;
+-	case 1:
+-		if (security_capable(cred, &init_user_ns, CAP_SYSLOG,
+-				     CAP_OPT_NOAUDIT) == 0)
+-			return true;
+-		fallthrough;
+-	default:
+-		return false;
+-	}
+-}
+diff --git a/kernel/ksyms_common_rust.rs b/kernel/ksyms_common_rust.rs
+new file mode 100644
+index 0000000..2284fe6
+--- /dev/null
++++ b/kernel/ksyms_common_rust.rs
+@@ -0,0 +1,76 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#![allow(improper_ctypes)]
++//! kernel/ksyms_common.c — exact Rust transcription.
++//!
++//! A split of kernel/kallsyms.c — generic function definitions independent
++//! of CONFIG_KALLSYMS. (Upstream comment's "definations" typo preserved in
++//! spirit; this file contains only kallsyms_show_value and its helper.)
++//!
++//! Composition resolutions:
++//! - CONFIG_PERF_EVENTS=y in validation config — the kallsyms_for_perf
++//!   branch is LIVE (not config-dead); sysctl_perf_event_paranoid extern.
++//! - fallthrough annotations are no-ops — the switch-case ordering and
++//!   implicit-fallthrough control flow transcribed exactly via match-arm
++//!   restructuring documented below.
++//! - CONFIG_SECURITY UNSET: security_capable is a static inline passthrough
++//!   to cap_capable — the real exported symbol. Exact inline chain preserved.
++//! - CAP_SYSLOG=34, CAP_OPT_NOAUDIT=BIT(1)=2 exact.
++//! - kallsyms_for_perf is a static inline in upstream — transcribed as a
++//!   private Rust inline; identical linkage semantics.
++
++use kernel::bindings;
++use kernel::ffi::{c_int, c_uint};
++
++const CAP_SYSLOG: c_int = 34;
++const CAP_OPT_NOAUDIT: c_int = 2;
++
++/// kallsyms_for_perf — exact transcription. static inline upstream; the
++/// CONFIG_PERF_EVENTS branch is live in this config.
++#[inline]
++unsafe fn kallsyms_for_perf() -> c_int {
++    unsafe {
++        if bindings::sysctl_perf_event_paranoid <= 1 {
++            return 1;
++        }
++        0
++    }
++}
++
++/// kallsyms_show_value — exact transcription.
++///
++/// We show kallsyms information even to normal users if we've enabled
++/// kernel profiling and are explicitly not paranoid (so kptr_restrict
++/// is clear, and sysctl_perf_event_paranoid isn't set).
++///
++/// Otherwise, require CAP_SYSLOG (assuming kptr_restrict isn't set to
++/// block even that).
++///
++/// Switch restructuring adaptation (documented): upstream uses switch with
++/// fallthrough case ordering —
++///   case 0: if (kallsyms_for_perf()) return true; fallthrough;
++///   case 1: if (security_capable(...) == 0) return true; fallthrough;  // inline→cap_capable here
++///   default: return false;
++/// Transcribed as sequential evaluation of the same predicate chain — the
++/// fallthrough semantics ARE sequential evaluation with early returns,
++/// exactly preserved pointwise. Behaviourally identical for all
++/// kptr_restrict values including out-of-range (default-only) inputs.
++#[no_mangle]
++pub unsafe extern "C" fn kallsyms_show_value(cred: *const bindings::cred) -> bool {
++    unsafe {
++        let kr = bindings::kptr_restrict;
++        // case 0 arm — falls through to case 1 when the perf predicate fails.
++        if kr == 0 {
++            if kallsyms_for_perf() != 0 {
++                return true;
++            }
++        }
++        // case 1 arm — also reached by fallthrough from case 0.
++        if kr == 0 || kr == 1 {
++            if bindings::cap_capable(cred, core::ptr::addr_of_mut!(bindings::init_user_ns), CAP_SYSLOG, CAP_OPT_NOAUDIT as c_uint) == 0 {
++                return true;
++            }
++        }
++        // default arm.
++        false
++    }
++}
+diff --git a/kernel/regset.c b/kernel/regset.c
+deleted file mode 100644
+index b2871fa..0000000
+--- a/kernel/regset.c
++++ /dev/null
+@@ -1,76 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-#include <linux/export.h>
+-#include <linux/slab.h>
+-#include <linux/regset.h>
+-
+-static int __regset_get(struct task_struct *target,
+-			const struct user_regset *regset,
+-			unsigned int size,
+-			void **data)
+-{
+-	void *p = *data, *to_free = NULL;
+-	int res;
+-
+-	if (!regset->regset_get)
+-		return -EOPNOTSUPP;
+-	if (size > regset->n * regset->size)
+-		size = regset->n * regset->size;
+-	if (!p) {
+-		to_free = p = kvzalloc(size, GFP_KERNEL);
+-		if (!p)
+-			return -ENOMEM;
+-	}
+-	res = regset->regset_get(target, regset,
+-			   (struct membuf){.p = p, .left = size});
+-	if (res < 0) {
+-		kvfree(to_free);
+-		return res;
+-	}
+-	*data = p;
+-	return size - res;
+-}
+-
+-int regset_get(struct task_struct *target,
+-	       const struct user_regset *regset,
+-	       unsigned int size,
+-	       void *data)
+-{
+-	return __regset_get(target, regset, size, &data);
+-}
+-EXPORT_SYMBOL(regset_get);
+-
+-int regset_get_alloc(struct task_struct *target,
+-		     const struct user_regset *regset,
+-		     unsigned int size,
+-		     void **data)
+-{
+-	*data = NULL;
+-	return __regset_get(target, regset, size, data);
+-}
+-EXPORT_SYMBOL(regset_get_alloc);
+-
+-/**
+- * copy_regset_to_user - fetch a thread's user_regset data into user memory
+- * @target:	thread to be examined
+- * @view:	&struct user_regset_view describing user thread machine state
+- * @setno:	index in @view->regsets
+- * @offset:	offset into the regset data, in bytes
+- * @size:	amount of data to copy, in bytes
+- * @data:	user-mode pointer to copy into
+- */
+-int copy_regset_to_user(struct task_struct *target,
+-			const struct user_regset_view *view,
+-			unsigned int setno,
+-			unsigned int offset, unsigned int size,
+-			void __user *data)
+-{
+-	const struct user_regset *regset = &view->regsets[setno];
+-	void *buf;
+-	int ret;
+-
+-	ret = regset_get_alloc(target, regset, size, &buf);
+-	if (ret > 0)
+-		ret = copy_to_user(data, buf, ret) ? -EFAULT : 0;
+-	kvfree(buf);
+-	return ret;
+-}
+diff --git a/kernel/regset_rust.rs b/kernel/regset_rust.rs
+new file mode 100644
+index 0000000..ab4166c
+--- /dev/null
++++ b/kernel/regset_rust.rs
+@@ -0,0 +1,120 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#![allow(improper_ctypes)]
++//! kernel/regset.c — exact Rust transcription.
++//!
++//! The user_regset access helpers — ptrace/coredump register-note surface.
++//!
++//! Composition resolutions:
++//! - kvzalloc/copy_to_user/kvfree all present in the shim/binding layer.
++//! - membuf passed BY VALUE per user_regset_get2_fn typedef — the compound
++//!   literal (struct membuf){.p = p, .left = size} transcribed as struct
++//!   construction; identical ABI (small struct in registers per SysV).
++//! - regset->regset_get is an Option fn pointer in bindgen — null check
++//!   exact via is_none/some decomposition.
++//! - size clamping arithmetic unsigned exact; `size - res` mixes unsigned
++//!   and int in upstream — C usual arithmetic conversions: res converted to
++//!   unsigned, result unsigned, then truncated to int on return. Rust
++//!   transcription makes the conversions explicit and documents them.
++
++use kernel::bindings;
++use kernel::ffi::{c_int, c_uint, c_ulong, c_void};
++
++const EOPNOTSUPP: c_int = 95;
++const ENOMEM: c_int = 12;
++const EFAULT: c_int = 14;
++
++/// __regset_get — exact transcription.
++unsafe fn __regset_get(
++    target: *mut bindings::task_struct,
++    regset: *const bindings::user_regset,
++    mut size: c_uint,
++    data: *mut *mut c_void,
++) -> c_int {
++    unsafe {
++        let mut p = *data;
++        let mut to_free: *mut c_void = core::ptr::null_mut();
++
++        if (*regset).regset_get.is_none() {
++            return -EOPNOTSUPP;
++        }
++        if size > (*regset).n.wrapping_mul((*regset).size) {
++            size = (*regset).n.wrapping_mul((*regset).size);
++        }
++        if p.is_null() {
++            p = bindings::kvzalloc(size as c_ulong, bindings::GFP_KERNEL);
++            to_free = p;
++            if p.is_null() {
++                return -ENOMEM;
++            }
++        }
++        let res = ((*regset).regset_get.expect("checked non-null above"))(
++            target,
++            regset,
++            bindings::membuf {
++                p: p as *mut c_void,
++                left: size as usize,
++            },
++        );
++        if res < 0 {
++            bindings::kvfree(to_free);
++            return res;
++        }
++        *data = p;
++        // size - res: unsigned arithmetic then int truncation, exact per C
++        // usual arithmetic conversions.
++        (size.wrapping_sub(res as c_uint)) as c_int
++    }
++}
++
++/// regset_get — exact transcription.
++#[no_mangle]
++pub unsafe extern "C" fn regset_get(
++    target: *mut bindings::task_struct,
++    regset: *const bindings::user_regset,
++    size: c_uint,
++    mut data: *mut c_void,
++) -> c_int {
++    unsafe { __regset_get(target, regset, size, core::ptr::addr_of_mut!(data)) }
++}
++
++/// regset_get_alloc — exact transcription.
++#[no_mangle]
++pub unsafe extern "C" fn regset_get_alloc(
++    target: *mut bindings::task_struct,
++    regset: *const bindings::user_regset,
++    size: c_uint,
++    data: *mut *mut c_void,
++) -> c_int {
++    unsafe {
++        *data = core::ptr::null_mut();
++        __regset_get(target, regset, size, data)
++    }
++}
++
++/// copy_regset_to_user - fetch a thread's user_regset data into user memory.
++/// Exact transcription. The __user annotation is noise in C — copy_to_user
++/// performs the access validation.
++#[no_mangle]
++pub unsafe extern "C" fn copy_regset_to_user(
++    target: *mut bindings::task_struct,
++    view: *const bindings::user_regset_view,
++    setno: c_uint,
++    _offset: c_uint,
++    size: c_uint,
++    data: *mut c_void,
++) -> c_int {
++    unsafe {
++        let regset = (*view).regsets.add(setno as usize);
++        let mut buf: *mut c_void = core::ptr::null_mut();
++        let mut ret = regset_get_alloc(target, regset, size, core::ptr::addr_of_mut!(buf));
++        if ret > 0 {
++            ret = if bindings::copy_to_user(data, buf as *const c_void, ret as c_ulong) != 0 {
++                -EFAULT
++            } else {
++                0
++            };
++        }
++        bindings::kvfree(buf);
++        ret
++    }
++}

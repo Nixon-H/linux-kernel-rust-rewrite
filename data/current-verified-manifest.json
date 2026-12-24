@@ -1546,6 +1546,27 @@
    "kind": "c_source",
    "sha256": "6604c6c5528356835cf32605dfbdd26d9a2ddd33a565a50d58cff57fa4d272a4",
    "source_path": "kernel/irq/spurious.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/exec_domain.c.rs",
+   "integrated_path": "kernel/exec_domain_rust.rs",
+   "kind": "c_source",
+   "sha256": "e5376b45cc21b9166fe52cd2f55f5bcd6d00bcc3b4e3a1dca09b63f1b9065cb0",
+   "source_path": "kernel/exec_domain.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/regset.c.rs",
+   "integrated_path": "kernel/regset_rust.rs",
+   "kind": "c_source",
+   "sha256": "774022cecc9da203d616dd029b3f192b7f625a9bc4ac79c13da4e482007d87c0",
+   "source_path": "kernel/regset.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/ksyms_common.c.rs",
+   "integrated_path": "kernel/ksyms_common_rust.rs",
+   "kind": "c_source",
+   "sha256": "871250aaa3483433c0ea2c487aca0bc7d44e7cf3b9c43745762d694477c86b16",
+   "source_path": "kernel/ksyms_common.c"
   }
  ],
  "control_files": {
@@ -1560,6 +1581,10 @@
   "include/linux/objpool.h": {
    "bytes": 6797,
    "sha256": "65895fc1e273f3dfd92717f01c4a2b54414e0e94ccbdcd2d87fc6c3cf714ffd1"
+  },
+  "kernel/Makefile": {
+   "bytes": 7105,
+   "sha256": "d83445e81f34c6065adcc05cd1a8cbf421260f62de8f86630a7a37f1646b08f7"
   },
   "kernel/irq/Makefile": {
    "bytes": 874,
@@ -2073,7 +2098,10 @@
   "kernel/irq/cpuhotplug.c",
   "kernel/irq/resend.c",
   "kernel/irq/handle.c",
-  "kernel/irq/spurious.c"
+  "kernel/irq/spurious.c",
+  "kernel/exec_domain.c",
+  "kernel/regset.c",
+  "kernel/ksyms_common.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2270,7 +2298,8 @@
   "0193-irq-migration-affinity-rust.patch",
   "0194-irq-cpuhotplug-resend-rust.patch",
   "0195-irq-handle-rust.patch",
-  "0196-irq-spurious-rust.patch"
+  "0196-irq-spurious-rust.patch",
+  "0197-kernel-small-cluster-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
