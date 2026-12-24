@@ -102,3 +102,44 @@ dependency depth), workqueue/cond_resched usage in stress sections.
   get_order compositions, xas_next_marked.
 - XA_STATE_ORDER init: index aligned down, shift = order - (order %
   XA_CHUNK_SHIFT), sibs = (1 << (order % XA_CHUNK_SHIFT)) - 1.
+
+## Foundation draft state (data/batch-0177-foundation-draft.rs, 439 lines)
+BANKED AND SIGNATURE-VERIFIED against bindings:
+- encoding layer complete (mk/is internal,err,zero,retry,sibling,node,
+  value; xa_mk_index; constants XA_CHUNK_SHIFT=6, XAS_BOUNDS/RESTART,
+  XA_ZERO/RETRY_ENTRY).
+- xa_state init exact __XA_STATE/XA_STATE_ORDER semantics.
+- locking/RCU via helper-glue (xaspin_lock/unlock, rcu_read_lock/unlock —
+  all verified in bindings_helpers_generated.rs).
+- xa_head/xa_entry via xa_head_check/xa_slot_check helpers (same as
+  migration internal implementation).
+- xas machinery: reset/error/set_err/retry/reload/set/not_node/
+  next_entry — xas_next_entry is the exact upstream fast-path walk
+  (an initial simplified do-while draft was WRONG; corrected to the
+  precise node-walk with xas_find fallbacks — desk-check lesson).
+- compositions: xa_init_flags/xa_init/xa_empty/xa_insert/xa_cmpxchg/
+  xa_alloc/xa_reserve/xa_release/xa_limit_32b/31b — thin lock-wrapped
+  underscore calls, all underscore cores verified BOUND.
+- test helpers: xa_store_index, xa_store_order (XA_STATE_ORDER +
+  xas_nomem do/while loop).
+- c_char cast trap applied preemptively to __spin_lock_init name arg.
+
+REMAINING for authoring (next session):
+- XA_FLAGS_ALLOC value computation (XA_FLAGS_TRACK_FREE|XA_FLAGS_MARK(0);
+  __GFP_BITS_SHIFT=___GFP_LAST_BIT — compute exact value or check how
+  migration represents it).
+- static xarray definitions: test uses DEFINE_XARRAY(array) at line 2229
+  plus DEFINE_XARRAY_ALLOC(xa0)/ALLOC1(xa1) at 1100-1101 — statics with
+  spinlock init; check static-spinlock-init precedent or init at runtime
+  in module init (upstream uses static initializer — adaptation needed
+  since Rust can't statically initialize spinlocks the same way; the
+  migration likely has a solved pattern — check xarray_api.rs tests).
+- 75 check functions transcription in file order: check_xa_err,
+  check_xas_retry, check_xa_load, check_xa_mark_1/2/3, check_xa_shrink,
+  check_insert, check_cmpxchg(+order), check_reserve, check_xas_erase,
+  check_multi_store_1/2/3(+advanced family), check_xa_alloc_1/2/3,
+  check_store_iter, check_multi_find_1/2/3, check_find_*,
+  check_split/align, test_update_node, plus xarray_tests entry.
+- xas_for_each / xas_for_each_marked macro idioms — expand manually.
+- xas_find_marked/xas_next_marked transcription (marked iteration).
+- harness: tests_run/tests_passed counting + KUnit wrapper.
