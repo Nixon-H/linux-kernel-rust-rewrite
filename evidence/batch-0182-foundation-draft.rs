@@ -1172,3 +1172,735 @@ unsafe fn bdev_name(
         buf
     }
 }
+
+// ---------------------------------------------------------------------------
+// symbol_string + default specs + hex_range/resource/range/hex/bitmap
+// (upstream 986-1297)
+// ---------------------------------------------------------------------------
+
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    fn sprint_symbol(buffer: *mut c_char, address: kernel::ffi::c_ulong) -> i32;
+    fn sprint_symbol_build_id(buffer: *mut c_char, address: kernel::ffi::c_ulong) -> i32;
+    fn sprint_symbol_no_offset(buffer: *mut c_char, address: kernel::ffi::c_ulong) -> i32;
+    fn sprint_backtrace(buffer: *mut c_char, address: kernel::ffi::c_ulong) -> i32;
+    fn sprint_backtrace_build_id(buffer: *mut c_char, address: kernel::ffi::c_ulong) -> i32;
+    fn _find_next_bit(addr: *const kernel::ffi::c_ulong, nbits: kernel::ffi::c_ulong, start: kernel::ffi::c_ulong) -> kernel::ffi::c_ulong;
+    fn _find_next_zero_bit(addr: *const kernel::ffi::c_ulong, nbits: kernel::ffi::c_ulong, start: kernel::ffi::c_ulong) -> kernel::ffi::c_ulong;
+}
+
+/// KSYM_SYMBOL_LEN exact composition:
+/// sizeof("%s+%#lx/%#lx [%s %s]") + (KSYM_NAME_LEN-1) + 2*(BITS_PER_LONG*3/10)
+/// + (MODULE_NAME_LEN-1) + (BUILD_ID_SIZE_MAX*2) + 1
+/// x86-64: 23 + 511 + 38 + 55 + 41 = 668
+const KSYM_SYMBOL_LEN: usize = 23 + (512 - 1) + 2 * (64 * 3 / 10) + ((64 - 8) - 1) + (20 * 2) + 1;
+
+/// hex_asc_hi/lo — exact header-inline composition over the migration's
+/// lowercase hex table.
+#[inline(always)]
+unsafe fn hex_asc_hi(byte: u8) -> u8 {
+    unsafe { HEX_ASC[(byte >> 4) as usize] }
+}
+#[inline(always)]
+unsafe fn hex_asc_lo(byte: u8) -> u8 {
+    unsafe { HEX_ASC[(byte & 0x0f) as usize] }
+}
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    #[link_name = "hex_asc"]
+    static HEX_ASC: [u8; 17];
+}
+
+/// `symbol_string` — exact CONFIG_KALLSYMS transcription. The 'R' return
+/// address extraction composes to identity on x86-64 (no MCSAFE mangling
+/// of return addresses) — documented.
+unsafe fn symbol_string(
+    buf: *mut c_char,
+    end: *mut c_char,
+    mut ptr: *mut c_void,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let mut sym = [0u8; KSYM_SYMBOL_LEN];
+        let symp = sym.as_mut_ptr() as *mut c_char;
+
+        // fmt[1]=='R': __builtin_extract_return_addr — identity on x86-64
+        let value = ptr as kernel::ffi::c_ulong;
+        let _ = &mut ptr;
+
+        let f0 = *fmt as u8;
+        let f1 = *fmt.add(1) as u8;
+        let f2 = *fmt.add(2) as u8;
+
+        if f0 == b'B' && f1 == b'b' {
+            sprint_backtrace_build_id(symp, value);
+        } else if f0 == b'B' {
+            sprint_backtrace(symp, value);
+        } else if f0 == b'S' && (f1 == b'b' || (f1 == b'R' && f2 == b'b')) {
+            sprint_symbol_build_id(symp, value);
+        } else if f0 != b's' {
+            sprint_symbol(symp, value);
+        } else {
+            sprint_symbol_no_offset(symp, value);
+        }
+
+        string_nocheck(buf, end, symp, spec)
+    }
+}
+
+/// Default printf_spec constants — exact upstream initializers.
+const DEFAULT_STR_SPEC: PrintfSpec = PrintfSpec { flags: 0, base: 0, precision: -1, field_width: -1 };
+const DEFAULT_FLAG_SPEC: PrintfSpec = PrintfSpec { flags: SPECIAL | SMALL, base: 16, precision: -1, field_width: 0 };
+const DEFAULT_DEC_SPEC: PrintfSpec = PrintfSpec { flags: 0, base: 10, precision: -1, field_width: 0 };
+const DEFAULT_DEC02_SPEC: PrintfSpec = PrintfSpec { flags: ZEROPAD, base: 10, precision: -1, field_width: 2 };
+const DEFAULT_DEC04_SPEC: PrintfSpec = PrintfSpec { flags: ZEROPAD, base: 10, precision: -1, field_width: 4 };
+
+/// `special_hex_number` — exact: number() with the special hex spec
+/// composition (0x + hex width for the size).
+unsafe fn special_hex_number(buf: *mut c_char, end: *mut c_char, num: u64, size: i32) -> *mut c_char {
+    unsafe {
+        let spec = PrintfSpec {
+            field_width: 2 + 2 * size, // 0x + hex
+            flags: SPECIAL | SMALL | ZEROPAD,
+            base: 16,
+            precision: -1,
+        };
+        number(buf, end, num, spec)
+    }
+}
+
+/// `hex_range` — exact: start, '-' separator only when different, end.
+unsafe fn hex_range(buf: *mut c_char, end: *mut c_char, start_val: u64, end_val: u64, spec: PrintfSpec) -> *mut c_char {
+    unsafe {
+        let mut buf = number(buf, end, start_val, spec);
+        if start_val == end_val {
+            return buf;
+        }
+        if buf < end {
+            *buf = b'-' as c_char;
+        }
+        buf = buf.add(1);
+        number(buf, end, end_val, spec)
+    }
+}
+
+/// `resource_size` — exact inline: end - start + 1.
+#[inline(always)]
+fn resource_size(res: *const bindings::resource) -> u64 {
+    unsafe { ((*res).end - (*res).start + 1) as u64 }
+}
+
+/// `resource_string` — exact transcription including the decode/raw branch
+/// structure and the intermediate sym buffer build.
+unsafe fn resource_string(
+    buf: *mut c_char,
+    end: *mut c_char,
+    res: *mut bindings::resource,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        const IO_RSRC_PRINTK_SIZE: i32 = 6;
+        const MEM_RSRC_PRINTK_SIZE: i32 = 10;
+        let io_spec = PrintfSpec { base: 16, field_width: IO_RSRC_PRINTK_SIZE, precision: -1, flags: SPECIAL | SMALL | ZEROPAD };
+        let mem_spec = PrintfSpec { base: 16, field_width: MEM_RSRC_PRINTK_SIZE, precision: -1, flags: SPECIAL | SMALL | ZEROPAD };
+        let bus_spec = PrintfSpec { base: 16, field_width: 2, precision: -1, flags: SMALL | ZEROPAD };
+        let str_spec = PrintfSpec { field_width: -1, precision: 10, flags: LEFT, base: 0 };
+
+        // 32-bit res: 10 chars dec, 10 hex; 64-bit: 20 dec, 18 hex
+        const RSRC_BUF_SIZE: usize = 2 * 8 + 4;
+        const FLAG_BUF_SIZE: usize = 2 * 4;
+        const DECODED_BUF_SIZE: usize = 36; // sizeof("[mem - 64bit pref window disabled]")
+        const RAW_BUF_SIZE: usize = 16; // sizeof("[mem - flags 0x]")
+        const SYM_SIZE: usize = if 2 * RSRC_BUF_SIZE + DECODED_BUF_SIZE > 2 * RSRC_BUF_SIZE + FLAG_BUF_SIZE + RAW_BUF_SIZE {
+            2 * RSRC_BUF_SIZE + DECODED_BUF_SIZE
+        } else {
+            2 * RSRC_BUF_SIZE + FLAG_BUF_SIZE + RAW_BUF_SIZE
+        };
+
+        let mut sym = [0u8; SYM_SIZE];
+        let mut p = sym.as_mut_ptr() as *mut c_char;
+        let pend = p.add(SYM_SIZE);
+        let mut decode = *fmt as u8 == b'R';
+        let specp: PrintfSpec;
+
+        let mut buf = buf;
+        if check_pointer(&mut buf, end, res as *const c_void, spec) != 0 {
+            return buf;
+        }
+
+        *p = b'[' as c_char;
+        p = p.add(1);
+        let flags = (*res).flags;
+        if flags & bindings::IORESOURCE_IO as usize != 0 {
+            p = string_nocheck(p, pend, b"io  \0".as_ptr() as *const c_char, str_spec);
+            specp = io_spec;
+        } else if flags & bindings::IORESOURCE_MEM as usize != 0 {
+            p = string_nocheck(p, pend, b"mem \0".as_ptr() as *const c_char, str_spec);
+            specp = mem_spec;
+        } else if flags & bindings::IORESOURCE_IRQ as usize != 0 {
+            p = string_nocheck(p, pend, b"irq \0".as_ptr() as *const c_char, str_spec);
+            specp = DEFAULT_DEC_SPEC;
+        } else if flags & bindings::IORESOURCE_DMA as usize != 0 {
+            p = string_nocheck(p, pend, b"dma \0".as_ptr() as *const c_char, str_spec);
+            specp = DEFAULT_DEC_SPEC;
+        } else if flags & bindings::IORESOURCE_BUS as usize != 0 {
+            p = string_nocheck(p, pend, b"bus \0".as_ptr() as *const c_char, str_spec);
+            specp = bus_spec;
+        } else {
+            p = string_nocheck(p, pend, b"??? \0".as_ptr() as *const c_char, str_spec);
+            specp = mem_spec;
+            decode = false;
+        }
+        if decode && flags & bindings::IORESOURCE_UNSET as usize != 0 {
+            p = string_nocheck(p, pend, b"size \0".as_ptr() as *const c_char, str_spec);
+            p = number(p, pend, resource_size(res), specp);
+        } else {
+            p = hex_range(p, pend, (*res).start as u64, (*res).end as u64, specp);
+        }
+        if decode {
+            if flags & bindings::IORESOURCE_MEM_64 as usize != 0 {
+                p = string_nocheck(p, pend, b" 64bit\0".as_ptr() as *const c_char, str_spec);
+            }
+            if flags & bindings::IORESOURCE_PREFETCH as usize != 0 {
+                p = string_nocheck(p, pend, b" pref\0".as_ptr() as *const c_char, str_spec);
+            }
+            if flags & bindings::IORESOURCE_WINDOW as usize != 0 {
+                p = string_nocheck(p, pend, b" window\0".as_ptr() as *const c_char, str_spec);
+            }
+            if flags & bindings::IORESOURCE_DISABLED as usize != 0 {
+                p = string_nocheck(p, pend, b" disabled\0".as_ptr() as *const c_char, str_spec);
+            }
+        } else {
+            p = string_nocheck(p, pend, b" flags \0".as_ptr() as *const c_char, str_spec);
+            p = number(p, pend, flags as usize as u64, DEFAULT_FLAG_SPEC);
+        }
+        *p = b']' as c_char;
+        p = p.add(1);
+        *p = 0;
+
+        string_nocheck(buf, end, sym.as_ptr() as *const c_char, spec)
+    }
+}
+
+/// `range_string` — exact.
+unsafe fn range_string(
+    buf: *mut c_char,
+    end: *mut c_char,
+    range: *const bindings::range,
+    spec: PrintfSpec,
+    _fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        // sizeof("[range 0x0123456789abcdef-0x0123456789abcdef]")
+        let mut sym = [0u8; 46];
+        let mut p = sym.as_mut_ptr() as *mut c_char;
+        let pend = p.add(46);
+
+        let mut buf = buf;
+        if check_pointer(&mut buf, end, range as *const c_void, spec) != 0 {
+            return buf;
+        }
+
+        p = string_nocheck(p, pend, b"[range \0".as_ptr() as *const c_char, DEFAULT_STR_SPEC);
+        let size = core::mem::size_of_val(&(*range).start) as i32;
+        p = hex_range(p, pend, (*range).start as u64, (*range).end as u64, {
+            let s = PrintfSpec { field_width: 2 + 2 * size, flags: SPECIAL | SMALL | ZEROPAD, base: 16, precision: -1 };
+            s
+        });
+        *p = b']' as c_char;
+        p = p.add(1);
+        *p = 0;
+
+        string_nocheck(buf, end, sym.as_ptr() as *const c_char, spec)
+    }
+}
+
+/// `hex_string` — exact: separators by fmt[1], width cap at 64, hex pairs.
+unsafe fn hex_string(
+    buf: *mut c_char,
+    end: *mut c_char,
+    addr: *const u8,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let mut len: i32 = 1; // negative field width falls back to default
+        let separator: u8;
+
+        if spec.field_width == 0 {
+            // nothing to print
+            return buf;
+        }
+
+        let mut buf = buf;
+        if check_pointer(&mut buf, end, addr as *const c_void, spec) != 0 {
+            return buf;
+        }
+
+        match *fmt.add(1) as u8 {
+            b'C' => separator = b':',
+            b'D' => separator = b'-',
+            b'N' => separator = 0,
+            _ => separator = b' ',
+        }
+
+        if spec.field_width > 0 {
+            len = if spec.field_width < 64 { spec.field_width } else { 64 };
+        }
+
+        let mut i = 0;
+        while i < len {
+            if buf < end {
+                *buf = hex_asc_hi(*addr.add(i as usize)) as c_char;
+            }
+            buf = buf.add(1);
+            if buf < end {
+                *buf = hex_asc_lo(*addr.add(i as usize)) as c_char;
+            }
+            buf = buf.add(1);
+
+            if separator != 0 && i != len - 1 {
+                if buf < end {
+                    *buf = separator as c_char;
+                }
+                buf = buf.add(1);
+            }
+            i += 1;
+        }
+
+        buf
+    }
+}
+
+/// `bitmap_string` — exact: 32-bit chunks high-to-low, comma separated.
+unsafe fn bitmap_string(
+    buf: *mut c_char,
+    end: *mut c_char,
+    bitmap: *const kernel::ffi::c_ulong,
+    spec: PrintfSpec,
+    _fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        const CHUNKSZ: i32 = 32;
+        let nr_bits = if spec.field_width > 0 { spec.field_width } else { 0 };
+        let mut first = true;
+
+        let mut buf = buf;
+        if check_pointer(&mut buf, end, bitmap as *const c_void, spec) != 0 {
+            return buf;
+        }
+
+        // reused to print numbers
+        let mut spec = PrintfSpec { flags: SMALL | ZEROPAD, base: 16, precision: 0, field_width: 0 };
+
+        let mut chunksz = nr_bits & (CHUNKSZ - 1);
+        if chunksz == 0 {
+            chunksz = CHUNKSZ;
+        }
+
+        // ALIGN(nr_bits, CHUNKSZ) - CHUNKSZ
+        let mut i = ((nr_bits + CHUNKSZ - 1) & !(CHUNKSZ - 1)) - CHUNKSZ;
+        while i >= 0 {
+            let chunkmask = ((1u64 << chunksz) - 1) as u32;
+            let word = (i / 64) as usize; // BITS_PER_LONG = 64
+            let bit = i % 64;
+            let val = (((*bitmap.add(word)) as u64 >> bit) as u32) & chunkmask;
+
+            if !first {
+                if buf < end {
+                    *buf = b',' as c_char;
+                }
+                buf = buf.add(1);
+            }
+            first = false;
+
+            spec.field_width = (chunksz + 3) / 4; // DIV_ROUND_UP(chunksz, 4)
+            buf = number(buf, end, val as u64, spec);
+
+            chunksz = CHUNKSZ;
+            i -= CHUNKSZ;
+        }
+        buf
+    }
+}
+
+/// `bitmap_list_string` — exact: set-bit ranges with '-' continuation.
+/// find_next_bit/find_next_zero_bit runtime-size path composes to the
+/// exported underscored symbols (upstream inline small-size fast path is
+/// compile-time-only; behavior identical — documented).
+unsafe fn bitmap_list_string(
+    buf: *mut c_char,
+    end: *mut c_char,
+    bitmap: *const kernel::ffi::c_ulong,
+    spec: PrintfSpec,
+    _fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let nr_bits = if spec.field_width > 0 { spec.field_width } else { 0 };
+        let mut first = true;
+
+        let mut buf = buf;
+        if check_pointer(&mut buf, end, bitmap as *const c_void, spec) != 0 {
+            return buf;
+        }
+
+        // for_each_set_bitrange exact expansion
+        let size = nr_bits as kernel::ffi::c_ulong;
+        let mut rbot: kernel::ffi::c_ulong = 0;
+        loop {
+            rbot = _find_next_bit(bitmap, size, rbot);
+            let rtop = _find_next_zero_bit(bitmap, size, rbot + 1);
+            if rbot >= size {
+                break;
+            }
+            if !first {
+                if buf < end {
+                    *buf = b',' as c_char;
+                }
+                buf = buf.add(1);
+            }
+            first = false;
+
+            buf = number(buf, end, rbot as u64, DEFAULT_DEC_SPEC);
+            if rtop == rbot + 1 {
+                rbot = rtop + 1;
+                continue;
+            }
+
+            if buf < end {
+                *buf = b'-' as c_char;
+            }
+            buf = number(buf.add(1), end, (rtop - 1) as u64, DEFAULT_DEC_SPEC);
+            rbot = rtop + 1;
+        }
+        buf
+    }
+}
+
+// ---------------------------------------------------------------------------
+// mac/ip address handlers (upstream 1297-1560)
+// ---------------------------------------------------------------------------
+
+/// hex_byte_pack/upper — exact header-inline composition.
+#[inline(always)]
+unsafe fn hex_byte_pack(buf: *mut c_char, byte: u8) -> *mut c_char {
+    unsafe {
+        *buf = hex_asc_hi(byte) as c_char;
+        *buf.add(1) = hex_asc_lo(byte) as c_char;
+        buf.add(2)
+    }
+}
+#[inline(always)]
+unsafe fn hex_byte_pack_upper(buf: *mut c_char, byte: u8) -> *mut c_char {
+    unsafe {
+        *buf = HEX_ASC_UPPER[(byte >> 4) as usize] as c_char;
+        *buf.add(1) = HEX_ASC_UPPER[(byte & 0x0f) as usize] as c_char;
+        buf.add(2)
+    }
+}
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    #[link_name = "hex_asc_upper"]
+    static HEX_ASC_UPPER: [u8; 17];
+}
+
+/// `mac_address_string` — exact.
+unsafe fn mac_address_string(
+    buf: *mut c_char,
+    end: *mut c_char,
+    addr: *const u8,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        let mut mac_addr = [0u8; 18]; // sizeof("xx:xx:xx:xx:xx:xx")
+        let mut p = mac_addr.as_mut_ptr() as *mut c_char;
+        let mut separator: u8 = b':';
+        let mut reversed = false;
+        let mut uc = false;
+
+        let mut buf = buf;
+        if check_pointer(&mut buf, end, addr as *const c_void, spec) != 0 {
+            return buf;
+        }
+
+        match *fmt.add(1) as u8 {
+            b'F' => {
+                uc = *fmt.add(2) as u8 == b'U';
+                separator = b'-';
+            }
+            b'R' => {
+                uc = *fmt.add(2) as u8 == b'U';
+                reversed = true;
+            }
+            b'U' => {
+                uc = true;
+            }
+            _ => {}
+        }
+
+        let mut i = 0;
+        while i < 6 {
+            let byte = if reversed { *addr.add(5 - i) } else { *addr.add(i) };
+            if uc {
+                p = hex_byte_pack_upper(p, byte);
+            } else {
+                p = hex_byte_pack(p, byte);
+            }
+            if *fmt as u8 == b'M' && i != 5 {
+                *p = separator as c_char;
+                p = p.add(1);
+            }
+            i += 1;
+        }
+        *p = 0;
+
+        string_nocheck(buf, end, mac_addr.as_ptr() as *const c_char, spec)
+    }
+}
+
+/// `ip4_string` — exact: endian-dependent index order, leading zeros for
+/// 'i' fmt, reverse-order digit emit using put_dec_trunc8.
+unsafe fn ip4_string(mut p: *mut c_char, addr: *const u8, fmt: *const c_char) -> *mut c_char {
+    unsafe {
+        let leading_zeros = *fmt as u8 == b'i';
+        let mut index: i32;
+        let step: i32;
+
+        match *fmt.add(2) as u8 {
+            b'h' => {
+                // little-endian branch (x86-64)
+                index = 3;
+                step = -1;
+            }
+            b'l' => {
+                index = 3;
+                step = -1;
+            }
+            _ => {
+                // 'n', 'b', default
+                index = 0;
+                step = 1;
+            }
+        }
+        let mut i = 0;
+        while i < 4 {
+            let mut temp = [0u8; 4]; // hold each IP quad in reverse order, aligned(2)
+            let temp_ptr = temp.as_mut_ptr() as *mut c_char;
+            let mut digits = put_dec_trunc8(temp_ptr, *addr.add(index as usize) as u32) as usize - temp_ptr as usize;
+            if leading_zeros {
+                if digits < 3 {
+                    *p = b'0' as c_char;
+                    p = p.add(1);
+                }
+                if digits < 2 {
+                    *p = b'0' as c_char;
+                    p = p.add(1);
+                }
+            }
+            // reverse the digits in the quad
+            while digits > 0 {
+                digits -= 1;
+                *p = temp[digits] as c_char;
+                p = p.add(1);
+            }
+            if i < 3 {
+                *p = b'.' as c_char;
+                p = p.add(1);
+            }
+            index += step;
+            i += 1;
+        }
+        *p = 0;
+
+        p
+    }
+}
+
+/// ntohs exact composition — x86-64 little-endian: byte swap.
+#[inline(always)]
+fn ntohs(x: u16) -> u16 {
+    x.to_be()
+}
+/// htonl exact composition.
+#[inline(always)]
+fn htonl(x: u32) -> u32 {
+    x.to_be()
+}
+
+/// ipv6_addr_v4mapped — exact CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS+64bit
+/// branch: unaligned u64 read of first 8 bytes OR'd with the xor-checked
+/// third be32 word.
+#[inline(always)]
+unsafe fn ipv6_addr_v4mapped(a: *const bindings::in6_addr) -> bool {
+    unsafe {
+        let first = core::ptr::read_unaligned(a as *const u64);
+        let w2 = (*a).in6_u.u6_addr32[2];
+        let be_ffff = htonl(0x0000ffff);
+        (first | (w2 ^ be_ffff) as u64) == 0
+    }
+}
+
+/// ipv6_addr_is_isatap — exact.
+#[inline(always)]
+unsafe fn ipv6_addr_is_isatap(addr: *const bindings::in6_addr) -> bool {
+    unsafe {
+        ((*addr).in6_u.u6_addr32[2] | htonl(0x02000000)) == htonl(0x02005EFE)
+    }
+}
+
+/// `ip6_compressed_string` — exact transcription: longest zero-run
+/// compression, word emit without leading zeros, v4 tail composition.
+unsafe fn ip6_compressed_string(mut p: *mut c_char, addr: *const c_char) -> *mut c_char {
+    unsafe {
+        let mut zerolength = [0u8; 8];
+        let mut longest: i32 = 1;
+        let mut colonpos: i32 = -1;
+        let mut needcolon = false;
+
+        let mut in6: bindings::in6_addr = core::mem::zeroed();
+        core::ptr::copy_nonoverlapping(addr as *const bindings::in6_addr, &mut in6, 1);
+
+        let useipv4 = ipv6_addr_v4mapped(&in6) || ipv6_addr_is_isatap(&in6);
+
+        let range = if useipv4 { 6 } else { 8 };
+
+        // find position of longest 0 run
+        let mut i = 0;
+        while i < range {
+            let mut j = i;
+            while j < range {
+                if in6.in6_u.u6_addr16[j] != 0 {
+                    break;
+                }
+                zerolength[i] += 1;
+                j += 1;
+            }
+            i += 1;
+        }
+        let mut i = 0;
+        while i < range {
+            if zerolength[i] as i32 > longest {
+                longest = zerolength[i] as i32;
+                colonpos = i as i32;
+            }
+            i += 1;
+        }
+        if longest == 1 {
+            // don't compress a single 0
+            colonpos = -1;
+        }
+
+        // emit address
+        let mut i: i32 = 0;
+        while i < range as i32 {
+            if i == colonpos {
+                if needcolon || i == 0 {
+                    *p = b':' as c_char;
+                    p = p.add(1);
+                }
+                *p = b':' as c_char;
+                p = p.add(1);
+                needcolon = false;
+                i += longest - 1;
+                i += 1;
+                continue;
+            }
+            if needcolon {
+                *p = b':' as c_char;
+                p = p.add(1);
+                needcolon = false;
+            }
+            // hex u16 without leading 0s — ntohs exact on the be16 word
+            let word = ntohs(in6.in6_u.u6_addr16[i as usize]);
+            let hi = (word >> 8) as u8;
+            let lo = (word & 0xff) as u8;
+            if hi != 0 {
+                if hi > 0x0f {
+                    p = hex_byte_pack(p, hi);
+                } else {
+                    *p = hex_asc_lo(hi) as c_char;
+                    p = p.add(1);
+                }
+                p = hex_byte_pack(p, lo);
+            } else if lo > 0x0f {
+                p = hex_byte_pack(p, lo);
+            } else {
+                *p = hex_asc_lo(lo) as c_char;
+                p = p.add(1);
+            }
+            needcolon = true;
+            i += 1;
+        }
+
+        if useipv4 {
+            if needcolon {
+                *p = b':' as c_char;
+                p = p.add(1);
+            }
+            p = ip4_string(p, in6.in6_u.u6_addr8.as_ptr().add(12), b"I4\0".as_ptr() as *const c_char);
+        }
+        *p = 0;
+
+        p
+    }
+}
+
+/// `ip6_string` — exact.
+unsafe fn ip6_string(mut p: *mut c_char, mut addr: *const c_char, fmt: *const c_char) -> *mut c_char {
+    unsafe {
+        let mut i = 0;
+        while i < 8 {
+            p = hex_byte_pack(p, *addr as u8);
+            addr = addr.add(1);
+            p = hex_byte_pack(p, *addr as u8);
+            addr = addr.add(1);
+            if *fmt as u8 == b'I' && i != 7 {
+                *p = b':' as c_char;
+                p = p.add(1);
+            }
+            i += 1;
+        }
+        *p = 0;
+
+        p
+    }
+}
+
+/// `ip6_addr_string` — exact.
+unsafe fn ip6_addr_string(
+    buf: *mut c_char,
+    end: *mut c_char,
+    addr: *const u8,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        // sizeof("xxxx:xxxx:xxxx:xxxx:xxxx:xxxx:255.255.255.255")
+        let mut ip6_addr = [0u8; 46];
+        if *fmt as u8 == b'I' && *fmt.add(2) as u8 == b'c' {
+            ip6_compressed_string(ip6_addr.as_mut_ptr() as *mut c_char, addr as *const c_char);
+        } else {
+            ip6_string(ip6_addr.as_mut_ptr() as *mut c_char, addr as *const c_char, fmt);
+        }
+        string_nocheck(buf, end, ip6_addr.as_ptr() as *const c_char, spec)
+    }
+}
+
+/// `ip4_addr_string` — exact.
+unsafe fn ip4_addr_string(
+    buf: *mut c_char,
+    end: *mut c_char,
+    addr: *const u8,
+    spec: PrintfSpec,
+    fmt: *const c_char,
+) -> *mut c_char {
+    unsafe {
+        // sizeof("255.255.255.255")
+        let mut ip4_addr = [0u8; 16];
+        ip4_string(ip4_addr.as_mut_ptr() as *mut c_char, addr, fmt);
+        string_nocheck(buf, end, ip4_addr.as_ptr() as *const c_char, spec)
+    }
+}
