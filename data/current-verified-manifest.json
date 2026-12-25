@@ -1714,6 +1714,13 @@
    "kind": "c_source",
    "sha256": "a073b3e8de093140139af9994e49a2566e2837f63e0466546b90219a1d2a7882",
    "source_path": "kernel/ksysfs.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/notifier.c.rs",
+   "integrated_path": "kernel/notifier_rust.rs",
+   "kind": "c_source",
+   "sha256": "1ec6606602c1f897d4ab09632836119a96b4ad0008253172731b311a385fd04e",
+   "source_path": "kernel/notifier.c"
   }
  ],
  "control_files": {
@@ -1730,8 +1737,8 @@
    "sha256": "65895fc1e273f3dfd92717f01c4a2b54414e0e94ccbdcd2d87fc6c3cf714ffd1"
   },
   "kernel/Makefile": {
-   "bytes": 7160,
-   "sha256": "1fc862abac03716248d589a37261a3fbfead0772fb1c3e714e41246c8dc065b1"
+   "bytes": 7165,
+   "sha256": "1b3e8717eeef080ff6bdf1407d9af264d5ff7b8995bbd499ce1b3601db1c7863"
   },
   "kernel/dma/Makefile": {
    "bytes": 470,
@@ -2305,7 +2312,8 @@
   "mm/msync.c",
   "mm/page_frag_cache.c",
   "mm/vma_init.c",
-  "kernel/ksysfs.c"
+  "kernel/ksysfs.c",
+  "kernel/notifier.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2523,7 +2531,8 @@
   "0214-export-license-refinement.patch",
   "0215-int-sqrt64-crossconfig.patch",
   "0216-kernel-iomem-rust.patch",
-  "0217-kernel-ksysfs-rust.patch"
+  "0217-kernel-ksysfs-rust.patch",
+  "0218-kernel-notifier-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

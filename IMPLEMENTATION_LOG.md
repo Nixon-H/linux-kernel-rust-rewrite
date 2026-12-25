@@ -1785,3 +1785,21 @@ entries absent from banked export macros — zero runtime impact).
 Validation: compile zero-warning, build PASS, boot 1231/0, byte-exact
 closure both directions. Audit: 245/245 artifacts, 86/86 controls,
 243/243 deletions, zero errors.
+
+## Batch 0218 — kernel/notifier.c — CLOSED audit-clean
+
+Notifier chain core — 26 functions across atomic/blocking/raw/srcu
+variants plus the die chain. First-in-program NOKPROBE_SYMBOL emission:
+exact upstream shape via global_asm (LOCAL 8-byte objects in merged
+_kprobe_blacklist "aw" section). Key resolutions: BUG() compiles to ud2
+even without CONFIG_BUG (object-verified — distinct from WARN's
+zero-byte collapse); spin irqsave as direct extern calls; boot-time
+system_state locking bypasses live in three variants; die_chain all-zero
+bss composition. Review catches: panic-on-overflow from plain subtraction
+(wrapping_sub correction), unconditional fn-pointer call composition,
+fragmented kbl sections replaced with exact global_asm emission. Object
+verification: identical undefineds (16), identical exported set (21 GPL),
+identical 0x130 export sections, die_chain 16B LOCAL both. Validation:
+compile zero-warning, build PASS, boot 1231/0, byte-exact closure both
+directions. Audit: 246/246 artifacts, 86/86 controls, 244/244 deletions,
+zero errors.
