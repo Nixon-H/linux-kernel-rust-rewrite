@@ -261,17 +261,31 @@ pub unsafe extern "C" fn kunit_try_catch_run(
     }
 }
 
-kernel::export_c_symbol_gpl!(kunit_try_catch_throw);
-kernel::export_c_symbol_gpl!(kunit_try_catch_run);
-
-// __ADDRESSABLE entries emitted by upstream EXPORT_SYMBOL_GPL. One ordered
-// global_asm block preserves the pristine reverse export order.
+// Export records and __ADDRESSABLE entries are emitted in one ordered
+// global_asm block matching the pristine object.
 core::arch::global_asm!(
+    // Emit export and addressable records in this one ordered block rather
+    // than relying on the relative order of independent global_asm items.
+    ".section \".export_symbol\", \"a\"",
+    "__export_symbol_kunit_try_catch_throw:",
+    ".asciz \"GPL\"",
+    ".ascii \"\\0\"",
+    ".balign 8",
+    ".quad kunit_try_catch_throw",
+    "__export_symbol_kunit_try_catch_run:",
+    ".asciz \"GPL\"",
+    ".ascii \"\\0\"",
+    ".balign 8",
+    ".quad kunit_try_catch_run",
     ".section \".discard.addressable\", \"aw\"",
     ".balign 8",
-    "__UNIQUE_ID_addressable_kunit_try_catch_run:",
+    ".type __UNIQUE_ID_addressable_kunit_try_catch_run_258, @object",
+    "__UNIQUE_ID_addressable_kunit_try_catch_run_258:",
     ".quad kunit_try_catch_run",
-    "__UNIQUE_ID_addressable_kunit_try_catch_throw:",
+    ".size __UNIQUE_ID_addressable_kunit_try_catch_run_258, 8",
+    ".type __UNIQUE_ID_addressable_kunit_try_catch_throw_257, @object",
+    "__UNIQUE_ID_addressable_kunit_try_catch_throw_257:",
     ".quad kunit_try_catch_throw",
+    ".size __UNIQUE_ID_addressable_kunit_try_catch_throw_257, 8",
     ".previous",
 );

@@ -49,11 +49,12 @@ pub struct KunitSuppressedWarning {
 }
 
 
-/// suppressed_warnings — LIST_HEAD static, exact self-referential initializer.
-static mut SUPPRESSED_WARNINGS: bindings::list_head = bindings::list_head {
-    next: core::ptr::addr_of_mut!(SUPPRESSED_WARNINGS),
-    prev: core::ptr::addr_of_mut!(SUPPRESSED_WARNINGS),
-};
+// The self-referential list head is emitted in .data by global_asm so its
+// 16-byte section alignment exactly matches the pristine object.
+unsafe extern "C" {
+    #[link_name = "suppressed_warnings"]
+    static mut SUPPRESSED_WARNINGS: bindings::list_head;
+}
 
 /// suppressed_warnings_lock — DEFINE_SPINLOCK zero-init composition exact.
 static mut SUPPRESSED_WARNINGS_LOCK: bindings::spinlock_t = unsafe { core::mem::zeroed() };
@@ -261,7 +262,8 @@ unsafe fn list_del_rcu(entry: *mut bindings::list_head) {
             let next = (*entry).next;
             let prev = (*entry).prev;
             (*next).prev = prev;
-            (*prev).next = next;
+            // __list_del uses WRITE_ONCE(prev->next, next).
+            core::ptr::write_volatile(core::ptr::addr_of_mut!((*prev).next), next);
         }
         (*entry).prev = LIST_POISON2 as *mut bindings::list_head;
     }
@@ -505,6 +507,16 @@ pub unsafe extern "C" fn __kunit_is_suppressed_warning_impl(count: bool) -> bool
 // a guaranteed relative order in rustc, while upstream export order is part of
 // the object ABI shape.
 core::arch::global_asm!(
+    // Exact self-referential LIST_HEAD object, including pristine .data
+    // alignment 16. Local references are section-relative as upstream.
+    ".section \".data\", \"aw\"",
+    ".balign 16",
+    ".type suppressed_warnings, @object",
+    "suppressed_warnings:",
+    ".quad suppressed_warnings",
+    ".quad suppressed_warnings",
+    ".size suppressed_warnings, 16",
+    ".previous",
     // Exact ordered C string literals; local labels are reduced by the
     // assembler to section-relative relocations, just like upstream.
     ".section \".rodata.str1.1\", \"aMS\", @progbits, 1",
@@ -563,15 +575,25 @@ core::arch::global_asm!(
     ".balign 8",
     // __ADDRESSABLE entries appear in reverse export order in the pristine
     // object because GCC lays out these static pointer objects that way.
-    "__UNIQUE_ID_addressable_kunit_suppressed_warning_count:",
+    ".type __UNIQUE_ID_addressable_kunit_suppressed_warning_count_267, @object",
+    "__UNIQUE_ID_addressable_kunit_suppressed_warning_count_267:",
     ".quad kunit_suppressed_warning_count",
-    "__UNIQUE_ID_addressable___kunit_suppress_auto_cleanup:",
+    ".size __UNIQUE_ID_addressable_kunit_suppressed_warning_count_267, 8",
+    ".type __UNIQUE_ID_addressable___kunit_suppress_auto_cleanup_266, @object",
+    "__UNIQUE_ID_addressable___kunit_suppress_auto_cleanup_266:",
     ".quad __kunit_suppress_auto_cleanup",
-    "__UNIQUE_ID_addressable_kunit_end_suppress_warning:",
+    ".size __UNIQUE_ID_addressable___kunit_suppress_auto_cleanup_266, 8",
+    ".type __UNIQUE_ID_addressable_kunit_end_suppress_warning_265, @object",
+    "__UNIQUE_ID_addressable_kunit_end_suppress_warning_265:",
     ".quad kunit_end_suppress_warning",
-    "__UNIQUE_ID_addressable_kunit_start_suppress_warning:",
+    ".size __UNIQUE_ID_addressable_kunit_end_suppress_warning_265, 8",
+    ".type __UNIQUE_ID_addressable_kunit_start_suppress_warning_264, @object",
+    "__UNIQUE_ID_addressable_kunit_start_suppress_warning_264:",
     ".quad kunit_start_suppress_warning",
-    "__UNIQUE_ID_addressable_kunit_has_active_suppress_warning:",
+    ".size __UNIQUE_ID_addressable_kunit_start_suppress_warning_264, 8",
+    ".type __UNIQUE_ID_addressable_kunit_has_active_suppress_warning_257, @object",
+    "__UNIQUE_ID_addressable_kunit_has_active_suppress_warning_257:",
     ".quad kunit_has_active_suppress_warning",
+    ".size __UNIQUE_ID_addressable_kunit_has_active_suppress_warning_257, 8",
     ".previous",
 );

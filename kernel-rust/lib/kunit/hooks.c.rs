@@ -37,33 +37,46 @@ pub struct KunitHooksTable {
     is_suppressed_warning: *mut core::ffi::c_void,
 }
 
-/// Static key if KUnit is running any tests.
-#[no_mangle]
-pub static mut kunit_running: StaticKeyFalse = StaticKeyFalse {
-    key: StaticKey {
-        enabled: AtomicT { counter: 0 },
-    },
-};
-
-/// Function pointers for hooks, filled in when KUnit loads.
-#[no_mangle]
-pub static mut kunit_hooks: KunitHooksTable = KunitHooksTable {
-    fail_current_test: core::ptr::null_mut(),
-    get_static_stub_address: core::ptr::null_mut(),
-    is_suppressed_warning: core::ptr::null_mut(),
-};
-
-kernel::export_c_symbol!(kunit_running);
-kernel::export_c_symbol!(kunit_hooks);
-
-// __ADDRESSABLE entries emitted by upstream EXPORT_SYMBOL. One ordered
-// global_asm block preserves the pristine reverse export order.
+// Zero data, export records, and __ADDRESSABLE entries are emitted in one
+// ordered global_asm block matching the pristine object.
 core::arch::global_asm!(
+    // GCC places the larger hooks object first and gives .bss alignment 16;
+    // emitting the two zero objects directly preserves that exact ABI shape.
+    ".section \".bss\", \"aw\", @nobits",
+    ".balign 16",
+    ".globl kunit_hooks",
+    ".type kunit_hooks, @object",
+    "kunit_hooks:",
+    ".zero 24",
+    ".size kunit_hooks, 24",
+    ".globl kunit_running",
+    ".type kunit_running, @object",
+    "kunit_running:",
+    ".zero 4",
+    ".size kunit_running, 4",
+    ".previous",
+    // Emit export and addressable records in this one ordered block rather
+    // than relying on the relative order of independent global_asm items.
+    ".section \".export_symbol\", \"a\"",
+    "__export_symbol_kunit_running:",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 8",
+    ".quad kunit_running",
+    "__export_symbol_kunit_hooks:",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 8",
+    ".quad kunit_hooks",
     ".section \".discard.addressable\", \"aw\"",
     ".balign 8",
-    "__UNIQUE_ID_addressable_kunit_hooks:",
+    ".type __UNIQUE_ID_addressable_kunit_hooks_71, @object",
+    "__UNIQUE_ID_addressable_kunit_hooks_71:",
     ".quad kunit_hooks",
-    "__UNIQUE_ID_addressable_kunit_running:",
+    ".size __UNIQUE_ID_addressable_kunit_hooks_71, 8",
+    ".type __UNIQUE_ID_addressable_kunit_running_70, @object",
+    "__UNIQUE_ID_addressable_kunit_running_70:",
     ".quad kunit_running",
+    ".size __UNIQUE_ID_addressable_kunit_running_70, 8",
     ".previous",
 );

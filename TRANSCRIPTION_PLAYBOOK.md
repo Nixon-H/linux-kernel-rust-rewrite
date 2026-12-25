@@ -164,3 +164,8 @@ the commit, not the source comments.
   anti-elimination scaffolding in reverse export order with UNIQUE_ID
   numbers. Byte-exact fidelity requires emitting it in one ordered
   global_asm block.
+- **ARTIFACT FREEZE AT REPORT**: once a file is reported complete it is
+  frozen. Post-report fidelity improvements require parent coordination —
+  unilateral post-integration rewrites corrupt the audit hash chain even
+  when strictly beneficial. Parent verifies improvements and re-hashes
+  through the integration pipeline.

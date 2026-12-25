@@ -273,23 +273,35 @@ pub unsafe extern "C" fn kunit_vm_mmap(
     0
 }
 
-kernel::export_c_symbol_gpl!(kunit_attach_mm);
-kernel::export_c_symbol_gpl!(kunit_vm_mmap);
-
-// __ADDRESSABLE entries emitted by upstream EXPORT_SYMBOL_GPL. One ordered
-// global_asm block preserves the pristine reverse export order.
+// Emit modinfo, export, and addressable records in one ordered block rather
+// than relying on the relative order of independent global_asm items.
 core::arch::global_asm!(
+    ".section \".modinfo\", \"a\"",
+    ".type __UNIQUE_ID_modinfo_350, @object",
+    "__UNIQUE_ID_modinfo_350:",
+    ".asciz \"kunit.import_ns=EXPORTED_FOR_KUNIT_TESTING\"",
+    ".size __UNIQUE_ID_modinfo_350, 43",
+    ".previous",
+    ".section \".export_symbol\", \"a\"",
+    "__export_symbol_kunit_attach_mm:",
+    ".asciz \"GPL\"",
+    ".ascii \"\\0\"",
+    ".balign 8",
+    ".quad kunit_attach_mm",
+    "__export_symbol_kunit_vm_mmap:",
+    ".asciz \"GPL\"",
+    ".ascii \"\\0\"",
+    ".balign 8",
+    ".quad kunit_vm_mmap",
     ".section \".discard.addressable\", \"aw\"",
     ".balign 8",
-    "__UNIQUE_ID_addressable_kunit_vm_mmap:",
+    ".type __UNIQUE_ID_addressable_kunit_vm_mmap_349, @object",
+    "__UNIQUE_ID_addressable_kunit_vm_mmap_349:",
     ".quad kunit_vm_mmap",
-    "__UNIQUE_ID_addressable_kunit_attach_mm:",
+    ".size __UNIQUE_ID_addressable_kunit_vm_mmap_349, 8",
+    ".type __UNIQUE_ID_addressable_kunit_attach_mm_348, @object",
+    "__UNIQUE_ID_addressable_kunit_attach_mm_348:",
     ".quad kunit_attach_mm",
+    ".size __UNIQUE_ID_addressable_kunit_attach_mm_348, 8",
     ".previous",
 );
-
-// Exact concatenated .modinfo bytes from the pristine built-in object.
-#[used]
-#[link_section = ".modinfo"]
-static KUNIT_USER_ALLOC_MODINFO: [u8; 43] =
-    *b"kunit.import_ns=EXPORTED_FOR_KUNIT_TESTING\0";

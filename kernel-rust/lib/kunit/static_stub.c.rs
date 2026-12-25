@@ -584,9 +584,13 @@ core::arch::global_asm!(
     ".balign 8",
     // __ADDRESSABLE entries appear in reverse export order in the pristine
     // object because GCC lays out these static pointer objects that way.
-    "__UNIQUE_ID_addressable___kunit_activate_static_stub:",
+    ".type __UNIQUE_ID_addressable___kunit_activate_static_stub_227, @object",
+    "__UNIQUE_ID_addressable___kunit_activate_static_stub_227:",
     ".quad __kunit_activate_static_stub",
-    "__UNIQUE_ID_addressable_kunit_deactivate_static_stub:",
+    ".size __UNIQUE_ID_addressable___kunit_activate_static_stub_227, 8",
+    ".type __UNIQUE_ID_addressable_kunit_deactivate_static_stub_222, @object",
+    "__UNIQUE_ID_addressable_kunit_deactivate_static_stub_222:",
     ".quad kunit_deactivate_static_stub",
+    ".size __UNIQUE_ID_addressable_kunit_deactivate_static_stub_222, 8",
     ".previous",
 );

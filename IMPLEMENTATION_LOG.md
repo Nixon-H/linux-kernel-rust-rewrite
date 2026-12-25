@@ -2525,3 +2525,14 @@ __kmalloc_large_noprof + 0x40c0. (3) Post-integration artifact mutations must
 flow through re-verification + manifest update — subagent E's legitimate
 .discard.addressable fidelity improvements were verified and accepted through
 the pipeline. (4) gen_batch_patch must not emit deletions for boundary files.
+
+## Batch 0247 — wave-3 second merge (306 artifacts)
+
+Nine files: kunit fwnode+resource+device, lib iomem_copy+nmi_backtrace,
+time jiffies+sleep_timeout, locking osq_lock, irq devres. Boot 1224/224/0
+identical. Audit 306/306 zero errors. Subagents E+F completed with
+section-byte-exact fidelity (.export_symbol/.discard.addressable/.rodata/
+.modinfo/.data..percpu/altinstructions all byte-identical) — post-integration
+drift resolved through verification + re-hash pipeline; artifact-freeze
+lesson banked. nmi_backtrace: first module_param/altinstructions/preempt-
+count gs-relative compositions. decompress_inflate/unlz4 staged as boundary.

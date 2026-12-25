@@ -1,0 +1,2289 @@
+diff --git a/lib/kunit/Makefile b/lib/kunit/Makefile
+index 5223c15..589f559 100644
+--- a/lib/kunit/Makefile
++++ b/lib/kunit/Makefile
+@@ -1,7 +1,7 @@
+ obj-$(CONFIG_KUNIT) +=			kunit.o
+ 
+ kunit-objs +=				test.o \
+-					resource.o \
++					resource_rust.o \
+ 					user_alloc_rust.o \
+ 					static_stub_rust.o \
+ 					string-stream.o \
+@@ -9,9 +9,9 @@ kunit-objs +=				test.o \
+ 					try-catch_rust.o \
+ 					executor.o \
+ 					attributes.o \
+-					device.o \
++					device_rust.o \
+ 					platform.o \
+-					fwnode.o \
++					fwnode_rust.o \
+ 					bug_rust.o
+ 
+ ifeq ($(CONFIG_KUNIT_DEBUGFS),y)
+diff --git a/lib/kunit/fwnode.c b/a/lib/kunit/fwnode.c
+deleted file mode 100644
+index a58ce09..0000000
+--- a/lib/kunit/fwnode.c
++++ /dev/null
+@@ -1,146 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Copyright (C) Qualcomm Technologies, Inc. and/or its subsidiaries
+- */
+-
+-#include <kunit/fwnode.h>
+-#include <kunit/test.h>
+-
+-#include <linux/fwnode.h>
+-#include <linux/property.h>
+-
+-KUNIT_DEFINE_ACTION_WRAPPER(fwnode_remove_software_node_wrapper,
+-			    fwnode_remove_software_node,
+-			    struct fwnode_handle *);
+-
+-/**
+- * kunit_fwnode_create_software_node() - Create a kunit-managed software node
+- * @test: Test context
+- * @properties: Properties to use to create the new software node
+- * @parent: Parent of this software node
+- *
+- * Create a test-managed software node and return its firmware node handle.
+- * The software node is removed after the test case completes.
+- *
+- * Returns:
+- * Firmware node handle of the newly created software node or IS_ERR() on
+- * failure.
+- */
+-struct fwnode_handle *
+-kunit_fwnode_create_software_node(struct kunit *test,
+-				  const struct property_entry *properties,
+-				  const struct fwnode_handle *parent)
+-{
+-	struct fwnode_handle *fwnode;
+-	int ret;
+-
+-	fwnode = fwnode_create_software_node(properties, parent);
+-	if (IS_ERR(fwnode))
+-		return fwnode;
+-
+-	ret = kunit_add_action_or_reset(test, fwnode_remove_software_node_wrapper,
+-					fwnode);
+-	if (ret)
+-		return ERR_PTR(ret);
+-
+-	return fwnode;
+-}
+-EXPORT_SYMBOL_GPL(kunit_fwnode_create_software_node);
+-
+-KUNIT_DEFINE_ACTION_WRAPPER(software_node_unregister_wrapper,
+-			    software_node_unregister,
+-			    const struct software_node *);
+-
+-/**
+- * kunit_software_node_register() - Register a kunit-managed software node
+- * @test: Test context
+- * @swnode: Software node to register
+- *
+- * Register a test-managed software node and return its firmware node handle.
+- * The software node is unregistered after the test case completes.
+- *
+- * Returns:
+- * Firmware node handle of the registered software node or IS_ERR() on failure.
+- */
+-struct fwnode_handle *
+-kunit_software_node_register(struct kunit *test,
+-			     const struct software_node *swnode)
+-{
+-	struct fwnode_handle *fwnode;
+-	int ret;
+-
+-	ret = software_node_register(swnode);
+-	if (ret)
+-		return ERR_PTR(ret);
+-
+-	fwnode = software_node_fwnode(swnode);
+-	if (WARN_ON(!fwnode))
+-		return ERR_PTR(-ENOENT);
+-
+-	ret = kunit_add_action_or_reset(test, software_node_unregister_wrapper,
+-					(void *)swnode);
+-	if (ret)
+-		return ERR_PTR(ret);
+-
+-	return fwnode;
+-}
+-EXPORT_SYMBOL_GPL(kunit_software_node_register);
+-
+-KUNIT_DEFINE_ACTION_WRAPPER(software_node_unregister_node_group_wrapper,
+-			    software_node_unregister_node_group,
+-			    const struct software_node *const *);
+-
+-/**
+- * kunit_software_node_register_node_group() - Register a kunit-managed software node group
+- * @test: Test context
+- * @nodes: Software node group to register
+- *
+- * Register a test-managed software node group. The nodes are unregistered
+- * after the test case completes.
+- *
+- * Returns:
+- * 0 on success, negative error number on failure.
+- */
+-int kunit_software_node_register_node_group(struct kunit *test,
+-					    const struct software_node *const *nodes)
+-{
+-	int ret;
+-
+-	ret = software_node_register_node_group(nodes);
+-	if (ret)
+-		return ret;
+-
+-	return kunit_add_action_or_reset(test, software_node_unregister_node_group_wrapper,
+-					 (void *)nodes);
+-}
+-EXPORT_SYMBOL_GPL(kunit_software_node_register_node_group);
+-
+-KUNIT_DEFINE_ACTION_WRAPPER(device_remove_software_node_wrapper,
+-			    device_remove_software_node,
+-			    struct device *);
+-
+-/**
+- * kunit_device_add_software_node() - Assign a kunit-managed software node to a device
+- * @test: Test context
+- * @dev: Device to assign the software node for
+- * @node: The software node to assign
+- *
+- * Make @node the secondary firmware node of @dev. If @dev has no primary
+- * firmware node, @node will become the primary node. The software node will
+- * be automatically removed from @dev when the test case completes.
+- *
+- * Returns:
+- * 0 on success, negative error number on failure.
+- */
+-int kunit_device_add_software_node(struct kunit *test, struct device *dev,
+-				   const struct software_node *node)
+-{
+-	int ret;
+-
+-	ret = device_add_software_node(dev, node);
+-	if (ret)
+-		return ret;
+-
+-	return kunit_add_action_or_reset(test, device_remove_software_node_wrapper, dev);
+-}
+-EXPORT_SYMBOL_GPL(kunit_device_add_software_node);
+diff --git a/lib/kunit/resource.c b/a/lib/kunit/resource.c
+deleted file mode 100644
+index 45e5523..0000000
+--- a/lib/kunit/resource.c
++++ /dev/null
+@@ -1,178 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * KUnit resource API for test managed resources (allocations, etc.).
+- *
+- * Copyright (C) 2022, Google LLC.
+- * Author: Daniel Latypov <dlatypov@google.com>
+- */
+-
+-#include <kunit/resource.h>
+-#include <kunit/test.h>
+-#include <linux/kref.h>
+-
+-/*
+- * Used for static resources and when a kunit_resource * has been created by
+- * kunit_alloc_resource().  When an init function is supplied, @data is passed
+- * into the init function; otherwise, we simply set the resource data field to
+- * the data value passed in. Doesn't initialize res->should_kfree.
+- */
+-int __kunit_add_resource(struct kunit *test,
+-			 kunit_resource_init_t init,
+-			 kunit_resource_free_t free,
+-			 struct kunit_resource *res,
+-			 void *data)
+-{
+-	int ret = 0;
+-	unsigned long flags;
+-
+-	res->free = free;
+-	kref_init(&res->refcount);
+-
+-	if (init) {
+-		ret = init(res, data);
+-		if (ret)
+-			return ret;
+-	} else {
+-		res->data = data;
+-	}
+-
+-	spin_lock_irqsave(&test->lock, flags);
+-	list_add_tail(&res->node, &test->resources);
+-	/* refcount for list is established by kref_init() */
+-	spin_unlock_irqrestore(&test->lock, flags);
+-
+-	return ret;
+-}
+-EXPORT_SYMBOL_GPL(__kunit_add_resource);
+-
+-void kunit_remove_resource(struct kunit *test, struct kunit_resource *res)
+-{
+-	unsigned long flags;
+-	bool was_linked;
+-
+-	spin_lock_irqsave(&test->lock, flags);
+-	was_linked = !list_empty(&res->node);
+-	list_del_init(&res->node);
+-	spin_unlock_irqrestore(&test->lock, flags);
+-
+-	if (was_linked)
+-		kunit_put_resource(res);
+-}
+-EXPORT_SYMBOL_GPL(kunit_remove_resource);
+-
+-int kunit_destroy_resource(struct kunit *test, kunit_resource_match_t match,
+-			   void *match_data)
+-{
+-	struct kunit_resource *res = kunit_find_resource(test, match,
+-							 match_data);
+-
+-	if (!res)
+-		return -ENOENT;
+-
+-	kunit_remove_resource(test, res);
+-
+-	/* We have a reference also via _find(); drop it. */
+-	kunit_put_resource(res);
+-
+-	return 0;
+-}
+-EXPORT_SYMBOL_GPL(kunit_destroy_resource);
+-
+-struct kunit_action_ctx {
+-	struct kunit_resource res;
+-	kunit_action_t *func;
+-	void *ctx;
+-};
+-
+-static void __kunit_action_free(struct kunit_resource *res)
+-{
+-	struct kunit_action_ctx *action_ctx = container_of(res, struct kunit_action_ctx, res);
+-
+-	action_ctx->func(action_ctx->ctx);
+-}
+-
+-
+-int kunit_add_action(struct kunit *test, void (*action)(void *), void *ctx)
+-{
+-	struct kunit_action_ctx *action_ctx;
+-
+-	KUNIT_ASSERT_NOT_NULL_MSG(test, action, "Tried to action a NULL function!");
+-
+-	action_ctx = kzalloc_obj(*action_ctx);
+-	if (!action_ctx)
+-		return -ENOMEM;
+-
+-	action_ctx->func = action;
+-	action_ctx->ctx = ctx;
+-
+-	action_ctx->res.should_kfree = true;
+-	/* As init is NULL, this cannot fail. */
+-	__kunit_add_resource(test, NULL, __kunit_action_free, &action_ctx->res, action_ctx);
+-
+-	return 0;
+-}
+-EXPORT_SYMBOL_GPL(kunit_add_action);
+-
+-int kunit_add_action_or_reset(struct kunit *test, void (*action)(void *),
+-			      void *ctx)
+-{
+-	int res = kunit_add_action(test, action, ctx);
+-
+-	if (res)
+-		action(ctx);
+-	return res;
+-}
+-EXPORT_SYMBOL_GPL(kunit_add_action_or_reset);
+-
+-static bool __kunit_action_match(struct kunit *test,
+-				struct kunit_resource *res, void *match_data)
+-{
+-	struct kunit_action_ctx *match_ctx = (struct kunit_action_ctx *)match_data;
+-	struct kunit_action_ctx *res_ctx = container_of(res, struct kunit_action_ctx, res);
+-
+-	/* Make sure this is a free function. */
+-	if (res->free != __kunit_action_free)
+-		return false;
+-
+-	/* Both the function and context data should match. */
+-	return (match_ctx->func == res_ctx->func) && (match_ctx->ctx == res_ctx->ctx);
+-}
+-
+-void kunit_remove_action(struct kunit *test,
+-			kunit_action_t *action,
+-			void *ctx)
+-{
+-	struct kunit_action_ctx match_ctx;
+-	struct kunit_resource *res;
+-
+-	match_ctx.func = action;
+-	match_ctx.ctx = ctx;
+-
+-	res = kunit_find_resource(test, __kunit_action_match, &match_ctx);
+-	if (res) {
+-		/* Remove the free function so we don't run the action. */
+-		res->free = NULL;
+-		kunit_remove_resource(test, res);
+-		kunit_put_resource(res);
+-	}
+-}
+-EXPORT_SYMBOL_GPL(kunit_remove_action);
+-
+-void kunit_release_action(struct kunit *test,
+-			 kunit_action_t *action,
+-			 void *ctx)
+-{
+-	struct kunit_action_ctx match_ctx;
+-	struct kunit_resource *res;
+-
+-	match_ctx.func = action;
+-	match_ctx.ctx = ctx;
+-
+-	res = kunit_find_resource(test, __kunit_action_match, &match_ctx);
+-	if (res) {
+-		kunit_remove_resource(test, res);
+-		/* We have to put() this here, else free won't be called. */
+-		kunit_put_resource(res);
+-	}
+-}
+-EXPORT_SYMBOL_GPL(kunit_release_action);
+diff --git a/lib/kunit/device.c b/a/lib/kunit/device.c
+deleted file mode 100644
+index 85d57ad..0000000
+--- a/lib/kunit/device.c
++++ /dev/null
+@@ -1,201 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * KUnit-managed device implementation
+- *
+- * Implementation of struct kunit_device helpers for fake devices whose
+- * lifecycle is managed by KUnit.
+- *
+- * Copyright (C) 2023, Google LLC.
+- * Author: David Gow <davidgow@google.com>
+- */
+-
+-#include <linux/device.h>
+-#include <linux/dma-mapping.h>
+-
+-#include <kunit/test.h>
+-#include <kunit/device.h>
+-#include <kunit/resource.h>
+-
+-#include "device-impl.h"
+-
+-/* Wrappers for use with kunit_add_action() */
+-KUNIT_DEFINE_ACTION_WRAPPER(device_unregister_wrapper, device_unregister, struct device *);
+-KUNIT_DEFINE_ACTION_WRAPPER(driver_unregister_wrapper, driver_unregister, struct device_driver *);
+-
+-/* The root device for the KUnit bus, parent of all kunit_devices. */
+-static struct device *kunit_bus_device;
+-
+-/* A device owned by a KUnit test. */
+-struct kunit_device {
+-	struct device dev;
+-	/* The KUnit test which owns this device. */
+-	struct kunit *owner;
+-	/* If the driver is managed by KUnit and unique to this device. */
+-	const struct device_driver *driver;
+-};
+-
+-#define to_kunit_device(d) container_of_const(d, struct kunit_device, dev)
+-
+-static const struct bus_type kunit_bus_type = {
+-	.name		= "kunit",
+-};
+-
+-/* Register the 'kunit_bus' used for fake devices. */
+-int kunit_bus_init(void)
+-{
+-	int error;
+-
+-	kunit_bus_device = root_device_register("kunit");
+-	if (IS_ERR(kunit_bus_device))
+-		return PTR_ERR(kunit_bus_device);
+-
+-	error = bus_register(&kunit_bus_type);
+-	if (error)
+-		root_device_unregister(kunit_bus_device);
+-	return error;
+-}
+-
+-/* Unregister the 'kunit_bus' in case the KUnit module is unloaded. */
+-void kunit_bus_shutdown(void)
+-{
+-	/* Make sure the bus exists before we unregister it. */
+-	if (IS_ERR_OR_NULL(kunit_bus_device))
+-		return;
+-
+-	bus_unregister(&kunit_bus_type);
+-
+-	root_device_unregister(kunit_bus_device);
+-
+-	kunit_bus_device = NULL;
+-}
+-
+-/* Release a 'fake' KUnit device. */
+-static void kunit_device_release(struct device *d)
+-{
+-	kfree(to_kunit_device(d));
+-}
+-
+-/*
+- * Create and register a KUnit-managed struct device_driver on the kunit_bus.
+- * Returns an error pointer on failure.
+- */
+-struct device_driver *kunit_driver_create(struct kunit *test, const char *name)
+-{
+-	struct device_driver *driver;
+-	int err = -ENOMEM;
+-
+-	driver = kunit_kzalloc(test, sizeof(*driver), GFP_KERNEL);
+-
+-	if (!driver)
+-		return ERR_PTR(err);
+-
+-	driver->name = kunit_kstrdup_const(test, name, GFP_KERNEL);
+-	driver->bus = &kunit_bus_type;
+-	driver->owner = THIS_MODULE;
+-
+-	err = driver_register(driver);
+-	if (err) {
+-		kunit_kfree(test, driver);
+-		return ERR_PTR(err);
+-	}
+-
+-	kunit_add_action(test, driver_unregister_wrapper, driver);
+-	return driver;
+-}
+-EXPORT_SYMBOL_GPL(kunit_driver_create);
+-
+-/* Helper which creates a kunit_device, attaches it to the kunit_bus*/
+-static struct kunit_device *kunit_device_register_internal(struct kunit *test,
+-							   const char *name)
+-{
+-	struct kunit_device *kunit_dev;
+-	int err = -ENOMEM;
+-
+-	kunit_dev = kzalloc_obj(*kunit_dev);
+-	if (!kunit_dev)
+-		return ERR_PTR(err);
+-
+-	kunit_dev->owner = test;
+-
+-	err = dev_set_name(&kunit_dev->dev, "%s.%s", test->name, name);
+-	if (err) {
+-		kfree(kunit_dev);
+-		return ERR_PTR(err);
+-	}
+-
+-	kunit_dev->dev.release = kunit_device_release;
+-	kunit_dev->dev.bus = &kunit_bus_type;
+-	kunit_dev->dev.parent = kunit_bus_device;
+-
+-	err = device_register(&kunit_dev->dev);
+-	if (err) {
+-		put_device(&kunit_dev->dev);
+-		return ERR_PTR(err);
+-	}
+-
+-	kunit_dev->dev.dma_mask = &kunit_dev->dev.coherent_dma_mask;
+-	kunit_dev->dev.coherent_dma_mask = DMA_BIT_MASK(32);
+-
+-	kunit_add_action(test, device_unregister_wrapper, &kunit_dev->dev);
+-
+-	return kunit_dev;
+-}
+-
+-/*
+- * Create and register a new KUnit-managed device, using the user-supplied device_driver.
+- * On failure, returns an error pointer.
+- */
+-struct device *kunit_device_register_with_driver(struct kunit *test,
+-						 const char *name,
+-						 const struct device_driver *drv)
+-{
+-	struct kunit_device *kunit_dev = kunit_device_register_internal(test, name);
+-
+-	if (IS_ERR_OR_NULL(kunit_dev))
+-		return ERR_CAST(kunit_dev);
+-
+-	return &kunit_dev->dev;
+-}
+-EXPORT_SYMBOL_GPL(kunit_device_register_with_driver);
+-
+-/*
+- * Create and register a new KUnit-managed device, including a matching device_driver.
+- * On failure, returns an error pointer.
+- */
+-struct device *kunit_device_register(struct kunit *test, const char *name)
+-{
+-	struct device_driver *drv;
+-	struct kunit_device *dev;
+-
+-	drv = kunit_driver_create(test, name);
+-	if (IS_ERR(drv))
+-		return ERR_CAST(drv);
+-
+-	dev = kunit_device_register_internal(test, name);
+-	if (IS_ERR(dev)) {
+-		kunit_release_action(test, driver_unregister_wrapper, (void *)drv);
+-		return ERR_CAST(dev);
+-	}
+-
+-	/* Request the driver be freed. */
+-	dev->driver = drv;
+-
+-
+-	return &dev->dev;
+-}
+-EXPORT_SYMBOL_GPL(kunit_device_register);
+-
+-/* Unregisters a KUnit-managed device early (including the driver, if automatically created). */
+-void kunit_device_unregister(struct kunit *test, struct device *dev)
+-{
+-	const struct device_driver *driver = to_kunit_device(dev)->driver;
+-
+-	kunit_release_action(test, device_unregister_wrapper, dev);
+-	if (driver) {
+-		const char *driver_name = driver->name;
+-		kunit_release_action(test, driver_unregister_wrapper, (void *)driver);
+-		kunit_kfree_const(test, driver_name);
+-	}
+-}
+-EXPORT_SYMBOL_GPL(kunit_device_unregister);
+-
+diff --git a/lib/Makefile b/lib/Makefile
+index bda227f..eb2e0e7 100644
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -39,8 +39,8 @@ lib-y := ctype_rust.o string_rust.o vsprintf_rust.o cmdline_rust.o \
+ 	 flex_proportions_rust.o ratelimit_rust.o \
+ 	 is_single_threaded_rust.o plist_rust.o decompress_rust.o kobject_uevent.o \
+ 	 earlycpio_rust.o seq_buf_rust.o siphash_rust.o dec_and_lock_rust.o \
+-	 nmi_backtrace.o win_minmax_rust.o memcat_p_rust.o \
+-	 buildid.o objpool_rust.o iomem_copy.o sys_info_rust.o
++	 nmi_backtrace_rust.o win_minmax_rust.o memcat_p_rust.o \
++	 buildid.o objpool_rust.o iomem_copy_rust.o sys_info_rust.o
+ 
+ lib-$(CONFIG_UNION_FIND) += union_find_rust.o
+ lib-$(CONFIG_PRINTK) += dump_stack.o
+diff --git a/lib/iomem_copy.c b/a/lib/iomem_copy.c
+deleted file mode 100644
+index dec7eae..0000000
+--- a/lib/iomem_copy.c
++++ /dev/null
+@@ -1,136 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-/*
+- * Copyright 2024 Kalray, Inc.  All Rights Reserved.
+- */
+-
+-#include <linux/align.h>
+-#include <linux/export.h>
+-#include <linux/io.h>
+-#include <linux/types.h>
+-#include <linux/unaligned.h>
+-
+-#ifndef memset_io
+-/**
+- * memset_io() - Set a range of I/O memory to a constant value
+- * @addr: The beginning of the I/O-memory range to set
+- * @val: The value to set the memory to
+- * @count: The number of bytes to set
+- *
+- * Set a range of I/O memory to a given value.
+- */
+-void memset_io(volatile void __iomem *addr, int val, size_t count)
+-{
+-	long qc = (u8)val;
+-
+-	qc *= ~0UL / 0xff;
+-
+-	while (count && !IS_ALIGNED((long)addr, sizeof(long))) {
+-		__raw_writeb(val, addr);
+-		addr++;
+-		count--;
+-	}
+-
+-	while (count >= sizeof(long)) {
+-#ifdef CONFIG_64BIT
+-		__raw_writeq(qc, addr);
+-#else
+-		__raw_writel(qc, addr);
+-#endif
+-
+-		addr += sizeof(long);
+-		count -= sizeof(long);
+-	}
+-
+-	while (count) {
+-		__raw_writeb(val, addr);
+-		addr++;
+-		count--;
+-	}
+-}
+-EXPORT_SYMBOL(memset_io);
+-#endif
+-
+-#ifndef memcpy_fromio
+-/**
+- * memcpy_fromio() - Copy a block of data from I/O memory
+- * @dst: The (RAM) destination for the copy
+- * @src: The (I/O memory) source for the data
+- * @count: The number of bytes to copy
+- *
+- * Copy a block of data from I/O memory.
+- */
+-void memcpy_fromio(void *dst, const volatile void __iomem *src, size_t count)
+-{
+-	while (count && !IS_ALIGNED((long)src, sizeof(long))) {
+-		*(u8 *)dst = __raw_readb(src);
+-		src++;
+-		dst++;
+-		count--;
+-	}
+-
+-	while (count >= sizeof(long)) {
+-#ifdef CONFIG_64BIT
+-		long val = __raw_readq(src);
+-#else
+-		long val = __raw_readl(src);
+-#endif
+-		put_unaligned(val, (long *)dst);
+-
+-
+-		src += sizeof(long);
+-		dst += sizeof(long);
+-		count -= sizeof(long);
+-	}
+-
+-	while (count) {
+-		*(u8 *)dst = __raw_readb(src);
+-		src++;
+-		dst++;
+-		count--;
+-	}
+-}
+-EXPORT_SYMBOL(memcpy_fromio);
+-#endif
+-
+-#ifndef memcpy_toio
+-/**
+- * memcpy_toio() -Copy a block of data into I/O memory
+- * @dst: The (I/O memory) destination for the copy
+- * @src: The (RAM) source for the data
+- * @count: The number of bytes to copy
+- *
+- * Copy a block of data to I/O memory.
+- */
+-void memcpy_toio(volatile void __iomem *dst, const void *src, size_t count)
+-{
+-	while (count && !IS_ALIGNED((long)dst, sizeof(long))) {
+-		__raw_writeb(*(u8 *)src, dst);
+-		src++;
+-		dst++;
+-		count--;
+-	}
+-
+-	while (count >= sizeof(long)) {
+-		long val = get_unaligned((long *)src);
+-#ifdef CONFIG_64BIT
+-		__raw_writeq(val, dst);
+-#else
+-		__raw_writel(val, dst);
+-#endif
+-
+-		src += sizeof(long);
+-		dst += sizeof(long);
+-		count -= sizeof(long);
+-	}
+-
+-	while (count) {
+-		__raw_writeb(*(u8 *)src, dst);
+-		src++;
+-		dst++;
+-		count--;
+-	}
+-}
+-EXPORT_SYMBOL(memcpy_toio);
+-#endif
+-
+-
+diff --git a/lib/nmi_backtrace.c b/a/lib/nmi_backtrace.c
+deleted file mode 100644
+index f39c9ec..0000000
+--- a/lib/nmi_backtrace.c
++++ /dev/null
+@@ -1,139 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- *  NMI backtrace support
+- *
+- * Gratuitously copied from arch/x86/kernel/apic/hw_nmi.c by Russell King,
+- * with the following header:
+- *
+- *  HW NMI watchdog support
+- *
+- *  started by Don Zickus, Copyright (C) 2010 Red Hat, Inc.
+- *
+- *  Arch specific calls to support NMI watchdog
+- *
+- *  Bits copied from original nmi.c file
+- */
+-#include <linux/cpumask.h>
+-#include <linux/delay.h>
+-#include <linux/kprobes.h>
+-#include <linux/stringify.h>
+-#include <linux/nmi.h>
+-#include <linux/cpu.h>
+-#include <linux/export.h>
+-#include <linux/sched/debug.h>
+-
+-#ifdef arch_trigger_cpumask_backtrace
+-/* For reliability, we're prepared to waste bits here. */
+-static DECLARE_BITMAP(backtrace_mask, NR_CPUS) __read_mostly;
+-
+-/* "in progress" flag of arch_trigger_cpumask_backtrace */
+-static unsigned long backtrace_flag;
+-
+-#define NMI_BT_TIMEOUT_SEC	10
+-
+-/*
+- * When raise() is called it will be passed a pointer to the
+- * backtrace_mask. Architectures that call nmi_cpu_backtrace()
+- * directly from their raise() functions may rely on the mask
+- * they are passed being updated as a side effect of this call.
+- */
+-void nmi_trigger_cpumask_backtrace(const cpumask_t *mask,
+-				   int exclude_cpu,
+-				   void (*raise)(cpumask_t *mask))
+-{
+-	int i, this_cpu = get_cpu();
+-
+-	if (test_and_set_bit(0, &backtrace_flag)) {
+-		/*
+-		 * If there is already a trigger_all_cpu_backtrace() in progress
+-		 * (backtrace_flag == 1), don't output double cpu dump infos.
+-		 */
+-		put_cpu();
+-		return;
+-	}
+-
+-	cpumask_copy(to_cpumask(backtrace_mask), mask);
+-	if (exclude_cpu != -1)
+-		cpumask_clear_cpu(exclude_cpu, to_cpumask(backtrace_mask));
+-
+-	/*
+-	 * Don't try to send an NMI to this cpu; it may work on some
+-	 * architectures, but on others it may not, and we'll get
+-	 * information at least as useful just by doing a dump_stack() here.
+-	 * Note that nmi_cpu_backtrace(NULL) will clear the cpu bit.
+-	 */
+-	if (cpumask_test_cpu(this_cpu, to_cpumask(backtrace_mask)))
+-		nmi_cpu_backtrace(NULL);
+-
+-	if (!cpumask_empty(to_cpumask(backtrace_mask))) {
+-		pr_info("Sending NMI from CPU %d to CPUs %*pbl:\n",
+-			this_cpu, nr_cpumask_bits, to_cpumask(backtrace_mask));
+-		nmi_backtrace_stall_snap(to_cpumask(backtrace_mask));
+-		raise(to_cpumask(backtrace_mask));
+-	}
+-
+-	/* Wait for up to NMI_BT_TIMEOUT_SEC seconds for all CPUs to do the backtrace */
+-	for (i = 0; i < NMI_BT_TIMEOUT_SEC * 1000; i++) {
+-		if (cpumask_empty(to_cpumask(backtrace_mask)))
+-			break;
+-		mdelay(1);
+-		touch_softlockup_watchdog();
+-	}
+-
+-	if (!cpumask_empty(to_cpumask(backtrace_mask))) {
+-		pr_warn("After " __stringify(NMI_BT_TIMEOUT_SEC) " seconds, these CPUS still haven't responded to the NMI: %*pbl\n",
+-			cpumask_pr_args(to_cpumask(backtrace_mask)));
+-
+-		nmi_backtrace_stall_check(to_cpumask(backtrace_mask));
+-	}
+-
+-	/*
+-	 * Force flush any remote buffers that might be stuck in IRQ context
+-	 * and therefore could not run their irq_work.
+-	 */
+-	printk_trigger_flush();
+-
+-	clear_bit_unlock(0, &backtrace_flag);
+-	put_cpu();
+-}
+-
+-// Dump stacks even for idle CPUs.
+-static bool backtrace_idle;
+-module_param(backtrace_idle, bool, 0644);
+-
+-bool nmi_cpu_backtrace(struct pt_regs *regs)
+-{
+-	int cpu = smp_processor_id();
+-	unsigned long flags;
+-
+-	if (cpumask_test_cpu(cpu, to_cpumask(backtrace_mask))) {
+-		/*
+-		 * Allow nested NMI backtraces while serializing
+-		 * against other CPUs.
+-		 */
+-		printk_cpu_sync_get_irqsave(flags);
+-		if (!READ_ONCE(backtrace_idle) && regs && cpu_in_idle(instruction_pointer(regs))) {
+-			pr_warn("NMI backtrace for cpu %d skipped: idling at %pS\n",
+-				cpu, (void *)instruction_pointer(regs));
+-		} else {
+-			pr_warn("NMI backtrace for cpu %d\n", cpu);
+-			if (regs)
+-				show_regs(regs);
+-			else
+-				dump_stack();
+-		}
+-		printk_cpu_sync_put_irqrestore(flags);
+-		cpumask_clear_cpu(cpu, to_cpumask(backtrace_mask));
+-		return true;
+-	}
+-
+-	return false;
+-}
+-NOKPROBE_SYMBOL(nmi_cpu_backtrace);
+-
+-void cpumask_backtrace(const cpumask_t *mask, int exclude_cpu)
+-{
+-	arch_trigger_cpumask_backtrace(mask, exclude_cpu);
+-}
+-EXPORT_SYMBOL_GPL(cpumask_backtrace);
+-#endif
+diff --git a/kernel/time/Makefile b/kernel/time/Makefile
+index 435d459..875e6e2 100644
+--- a/kernel/time/Makefile
++++ b/kernel/time/Makefile
+@@ -5,8 +5,8 @@ ifdef CONFIG_TRACE_BRANCH_PROFILING
+ CFLAGS_sched_clock.o += -DDISABLE_BRANCH_PROFILING
+ endif
+ 
+-obj-y += time.o timer.o hrtimer.o sleep_timeout.o
+-obj-y += timekeeping.o ntp.o clocksource.o jiffies.o timer_list.o
++obj-y += time.o timer.o hrtimer.o sleep_timeout_rust.o
++obj-y += timekeeping.o ntp.o clocksource.o jiffies_rust.o timer_list.o
+ obj-y += timeconv_rust.o timecounter_rust.o alarmtimer.o
+ 
+ ifeq ($(CONFIG_POSIX_TIMERS),y)
+diff --git a/kernel/time/jiffies.c b/a/kernel/time/jiffies.c
+deleted file mode 100644
+index 9b3487d..0000000
+--- a/kernel/time/jiffies.c
++++ /dev/null
+@@ -1,343 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0+
+-/*
+- * This file contains the jiffies based clocksource.
+- *
+- * Copyright (C) 2004, 2005 IBM, John Stultz (johnstul@us.ibm.com)
+- */
+-#include <linux/clocksource.h>
+-#include <linux/jiffies.h>
+-#include <linux/module.h>
+-#include <linux/init.h>
+-
+-#include "timekeeping.h"
+-#include "tick-internal.h"
+-
+-
+-static u64 jiffies_read(struct clocksource *cs)
+-{
+-	return (u64) jiffies;
+-}
+-
+-/*
+- * The Jiffies based clocksource is the lowest common
+- * denominator clock source which should function on
+- * all systems. It has the same coarse resolution as
+- * the timer interrupt frequency HZ and it suffers
+- * inaccuracies caused by missed or lost timer
+- * interrupts and the inability for the timer
+- * interrupt hardware to accurately tick at the
+- * requested HZ value. It is also not recommended
+- * for "tick-less" systems.
+- */
+-static struct clocksource clocksource_jiffies = {
+-	.name			= "jiffies",
+-	.rating			= 1, /* lowest valid rating*/
+-	.read			= jiffies_read,
+-	.mask			= CLOCKSOURCE_MASK(32),
+-	.mult			= TICK_NSEC << JIFFIES_SHIFT, /* details above */
+-	.shift			= JIFFIES_SHIFT,
+-	.max_cycles		= 10,
+-};
+-
+-__cacheline_aligned_in_smp DEFINE_RAW_SPINLOCK(jiffies_lock);
+-__cacheline_aligned_in_smp seqcount_raw_spinlock_t jiffies_seq =
+-	SEQCNT_RAW_SPINLOCK_ZERO(jiffies_seq, &jiffies_lock);
+-
+-#if (BITS_PER_LONG < 64)
+-u64 get_jiffies_64(void)
+-{
+-	unsigned int seq;
+-	u64 ret;
+-
+-	do {
+-		seq = read_seqcount_begin(&jiffies_seq);
+-		ret = jiffies_64;
+-	} while (read_seqcount_retry(&jiffies_seq, seq));
+-	return ret;
+-}
+-EXPORT_SYMBOL(get_jiffies_64);
+-#endif
+-
+-EXPORT_SYMBOL(jiffies);
+-
+-static bool cs_jiffies_registered __initdata;
+-
+-struct clocksource * __init __weak clocksource_default_clock(void)
+-{
+-	if (!cs_jiffies_registered) {
+-		__clocksource_register(&clocksource_jiffies);
+-		cs_jiffies_registered = true;
+-	}
+-	return &clocksource_jiffies;
+-}
+-
+-static struct clocksource refined_jiffies;
+-
+-void __init register_refined_jiffies(long cycles_per_second)
+-{
+-	u64 nsec_per_tick, shift_hz;
+-	long cycles_per_tick;
+-
+-	refined_jiffies = clocksource_jiffies;
+-	refined_jiffies.name = "refined-jiffies";
+-	refined_jiffies.rating++;
+-
+-	/* Calc cycles per tick */
+-	cycles_per_tick = (cycles_per_second + HZ/2)/HZ;
+-	/* shift_hz stores hz<<8 for extra accuracy */
+-	shift_hz = (u64)cycles_per_second << 8;
+-	shift_hz += cycles_per_tick/2;
+-	do_div(shift_hz, cycles_per_tick);
+-	/* Calculate nsec_per_tick using shift_hz */
+-	nsec_per_tick = (u64)NSEC_PER_SEC << 8;
+-	nsec_per_tick += (u32)shift_hz/2;
+-	do_div(nsec_per_tick, (u32)shift_hz);
+-
+-	refined_jiffies.mult = ((u32)nsec_per_tick) << JIFFIES_SHIFT;
+-
+-	__clocksource_register(&refined_jiffies);
+-}
+-
+-#ifdef CONFIG_SYSCTL
+-static ulong mult_hz(const ulong val)
+-{
+-	if (val >= ULONG_MAX / HZ)
+-		return ULONG_MAX;
+-	return val * HZ;
+-}
+-
+-static ulong div_hz(const ulong val)
+-{
+-	return val / HZ;
+-}
+-
+-static int sysctl_u2k_int_conv_hz(const bool *negp, const ulong *u_ptr, int *k_ptr)
+-{
+-	return proc_int_u2k_conv_uop(u_ptr, k_ptr, negp, mult_hz);
+-}
+-
+-static int sysctl_k2u_int_conv_hz(bool *negp, ulong *u_ptr, const int *k_ptr)
+-{
+-	return proc_int_k2u_conv_kop(u_ptr, k_ptr, negp, div_hz);
+-}
+-
+-static int sysctl_u2k_int_conv_userhz(const bool *negp, const ulong *u_ptr, int *k_ptr)
+-{
+-	return proc_int_u2k_conv_uop(u_ptr, k_ptr, negp, clock_t_to_jiffies);
+-}
+-
+-static ulong sysctl_jiffies_to_clock_t(const ulong val)
+-{
+-	return jiffies_to_clock_t(val);
+-}
+-
+-static int sysctl_k2u_int_conv_userhz(bool *negp, ulong *u_ptr, const int *k_ptr)
+-{
+-	return proc_int_k2u_conv_kop(u_ptr, k_ptr, negp, sysctl_jiffies_to_clock_t);
+-}
+-
+-static ulong sysctl_msecs_to_jiffies(const ulong val)
+-{
+-	if (val > jiffies_to_msecs(MAX_JIFFY_OFFSET))
+-		return MAX_JIFFY_OFFSET;
+-	return msecs_to_jiffies(val);
+-}
+-
+-static int sysctl_u2k_int_conv_ms(const bool *negp, const ulong *u_ptr, int *k_ptr)
+-{
+-	return proc_int_u2k_conv_uop(u_ptr, k_ptr, negp, sysctl_msecs_to_jiffies);
+-}
+-
+-static ulong sysctl_jiffies_to_msecs(const ulong val)
+-{
+-	return jiffies_to_msecs(val);
+-}
+-
+-static int sysctl_k2u_int_conv_ms(bool *negp, ulong *u_ptr, const int *k_ptr)
+-{
+-	return proc_int_k2u_conv_kop(u_ptr, k_ptr, negp, sysctl_jiffies_to_msecs);
+-}
+-
+-static int do_proc_int_conv_jiffies(bool *negp, ulong *u_ptr, int *k_ptr,
+-				    int dir, const struct ctl_table *tbl)
+-{
+-	return proc_int_conv(negp, u_ptr, k_ptr, dir, tbl, false,
+-			     sysctl_u2k_int_conv_hz, sysctl_k2u_int_conv_hz);
+-}
+-
+-static int do_proc_int_conv_userhz_jiffies(bool *negp, ulong *u_ptr,
+-					   int *k_ptr, int dir,
+-					   const struct ctl_table *tbl)
+-{
+-	return proc_int_conv(negp, u_ptr, k_ptr, dir, tbl, false,
+-			     sysctl_u2k_int_conv_userhz,
+-			     sysctl_k2u_int_conv_userhz);
+-}
+-
+-static int do_proc_int_conv_ms_jiffies(bool *negp, ulong *u_ptr, int *k_ptr,
+-				       int dir, const struct ctl_table *tbl)
+-{
+-	return proc_int_conv(negp, u_ptr, k_ptr, dir, tbl, false,
+-			     sysctl_u2k_int_conv_ms, sysctl_k2u_int_conv_ms);
+-}
+-
+-static int do_proc_int_conv_ms_jiffies_minmax(bool *negp, ulong *u_ptr,
+-					      int *k_ptr, int dir,
+-					      const struct ctl_table *tbl)
+-{
+-	return proc_int_conv(negp, u_ptr, k_ptr, dir, tbl, true,
+-			     sysctl_u2k_int_conv_ms, sysctl_k2u_int_conv_ms);
+-}
+-
+-static int sysctl_u2k_ulong_conv_ms(const ulong *u_ptr, ulong *k_ptr)
+-{
+-	return proc_ulong_u2k_conv_uop(u_ptr, k_ptr, sysctl_msecs_to_jiffies);
+-}
+-
+-static int sysctl_k2u_ulong_conv_ms(ulong *u_ptr, const ulong *k_ptr)
+-{
+-	return proc_ulong_k2u_conv_kop(u_ptr, k_ptr, sysctl_jiffies_to_msecs);
+-}
+-
+-static int do_proc_ulong_conv_ms_jiffies_minmax(bool *negp, ulong *u_ptr, ulong *k_ptr,
+-						int dir, const struct ctl_table *tbl)
+-{
+-	return proc_ulong_conv(u_ptr, k_ptr, dir, tbl, true,
+-			       sysctl_u2k_ulong_conv_ms, sysctl_k2u_ulong_conv_ms);
+-}
+-
+-#else // CONFIG_SYSCTL
+-static int do_proc_int_conv_jiffies(bool *negp, ulong *u_ptr, int *k_ptr,
+-				    int dir, const struct ctl_table *tbl)
+-{
+-	return -ENOSYS;
+-}
+-
+-static int do_proc_int_conv_userhz_jiffies(bool *negp, ulong *u_ptr,
+-					   int *k_ptr, int dir,
+-					   const struct ctl_table *tbl)
+-{
+-	return -ENOSYS;
+-}
+-
+-static int do_proc_int_conv_ms_jiffies(bool *negp, ulong *u_ptr, int *k_ptr,
+-				       int dir, const struct ctl_table *tbl)
+-{
+-	return -ENOSYS;
+-}
+-
+-static int do_proc_int_conv_ms_jiffies_minmax(bool *negp, ulong *u_ptr,
+-					      int *k_ptr, int dir,
+-					      const struct ctl_table *tbl)
+-{
+-	return -ENOSYS;
+-}
+-
+-static int do_proc_ulong_conv_ms_jiffies_minmax(bool *negp, ulong *u_ptr, ulong *k_ptr,
+-						int dir, const struct ctl_table *tbl)
+-{
+-	return -ENOSYS;
+-}
+-#endif
+-
+-/**
+- * proc_dointvec_jiffies - read a vector of integers as seconds
+- * @table: the sysctl table
+- * @dir: %TRUE if this is a write to the sysctl file
+- * @buffer: the user buffer
+- * @lenp: the size of the user buffer
+- * @ppos: file position
+- *
+- * Reads/writes up to table->maxlen/sizeof(unsigned int) integer
+- * values from/to the user buffer, treated as an ASCII string.
+- * The values read are assumed to be in seconds, and are converted into
+- * jiffies.
+- *
+- * Returns 0 on success.
+- */
+-int proc_dointvec_jiffies(const struct ctl_table *table, int dir,
+-			  void *buffer, size_t *lenp, loff_t *ppos)
+-{
+-	return proc_dointvec_conv(table, dir, buffer, lenp, ppos,
+-				  do_proc_int_conv_jiffies);
+-}
+-EXPORT_SYMBOL(proc_dointvec_jiffies);
+-
+-/**
+- * proc_dointvec_userhz_jiffies - read a vector of integers as 1/USER_HZ seconds
+- * @table: the sysctl table
+- * @dir: %TRUE if this is a write to the sysctl file
+- * @buffer: the user buffer
+- * @lenp: the size of the user buffer
+- * @ppos: pointer to the file position
+- *
+- * Reads/writes up to table->maxlen/sizeof(unsigned int) integer
+- * values from/to the user buffer, treated as an ASCII string.
+- * The values read are assumed to be in 1/USER_HZ seconds, and
+- * are converted into jiffies.
+- *
+- * Returns 0 on success.
+- */
+-int proc_dointvec_userhz_jiffies(const struct ctl_table *table, int dir,
+-				 void *buffer, size_t *lenp, loff_t *ppos)
+-{
+-	return proc_dointvec_conv(table, dir, buffer, lenp, ppos,
+-				  do_proc_int_conv_userhz_jiffies);
+-}
+-EXPORT_SYMBOL(proc_dointvec_userhz_jiffies);
+-
+-/**
+- * proc_dointvec_ms_jiffies - read a vector of integers as 1 milliseconds
+- * @table: the sysctl table
+- * @dir: %TRUE if this is a write to the sysctl file
+- * @buffer: the user buffer
+- * @lenp: the size of the user buffer
+- * @ppos: the current position in the file
+- *
+- * Reads/writes up to table->maxlen/sizeof(unsigned int) integer
+- * values from/to the user buffer, treated as an ASCII string.
+- * The values read are assumed to be in 1/1000 seconds, and
+- * are converted into jiffies.
+- *
+- * Returns 0 on success.
+- */
+-int proc_dointvec_ms_jiffies(const struct ctl_table *table, int dir, void *buffer,
+-		size_t *lenp, loff_t *ppos)
+-{
+-	return proc_dointvec_conv(table, dir, buffer, lenp, ppos,
+-				  do_proc_int_conv_ms_jiffies);
+-}
+-EXPORT_SYMBOL(proc_dointvec_ms_jiffies);
+-
+-int proc_dointvec_ms_jiffies_minmax(const struct ctl_table *table, int dir,
+-			  void *buffer, size_t *lenp, loff_t *ppos)
+-{
+-	return proc_dointvec_conv(table, dir, buffer, lenp, ppos,
+-				  do_proc_int_conv_ms_jiffies_minmax);
+-}
+-
+-/**
+- * proc_doulongvec_ms_jiffies_minmax - read a vector of millisecond values with min/max values
+- * @table: the sysctl table
+- * @dir: %TRUE if this is a write to the sysctl file
+- * @buffer: the user buffer
+- * @lenp: the size of the user buffer
+- * @ppos: file position
+- *
+- * Reads/writes up to table->maxlen/sizeof(unsigned long) unsigned long
+- * values from/to the user buffer, treated as an ASCII string. The values
+- * are treated as milliseconds, and converted to jiffies when they are stored.
+- *
+- * This routine will ensure the values are within the range specified by
+- * table->extra1 (min) and table->extra2 (max).
+- *
+- * Returns 0 on success.
+- */
+-int proc_doulongvec_ms_jiffies_minmax(const struct ctl_table *table, int dir,
+-				      void *buffer, size_t *lenp, loff_t *ppos)
+-{
+-	return proc_doulongvec_conv(table, dir, buffer, lenp, ppos,
+-				    do_proc_ulong_conv_ms_jiffies_minmax);
+-}
+-EXPORT_SYMBOL(proc_doulongvec_ms_jiffies_minmax);
+-
+diff --git a/kernel/time/sleep_timeout.c b/a/kernel/time/sleep_timeout.c
+deleted file mode 100644
+index 3c90574..0000000
+--- a/kernel/time/sleep_timeout.c
++++ /dev/null
+@@ -1,377 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- *  Kernel internal schedule timeout and sleeping functions
+- */
+-
+-#include <linux/delay.h>
+-#include <linux/jiffies.h>
+-#include <linux/timer.h>
+-#include <linux/sched/signal.h>
+-#include <linux/sched/debug.h>
+-
+-#include "tick-internal.h"
+-
+-/*
+- * Since schedule_timeout()'s timer is defined on the stack, it must store
+- * the target task on the stack as well.
+- */
+-struct process_timer {
+-	struct timer_list timer;
+-	struct task_struct *task;
+-};
+-
+-static void process_timeout(struct timer_list *t)
+-{
+-	struct process_timer *timeout = timer_container_of(timeout, t, timer);
+-
+-	wake_up_process(timeout->task);
+-}
+-
+-/**
+- * schedule_timeout - sleep until timeout
+- * @timeout: timeout value in jiffies
+- *
+- * Make the current task sleep until @timeout jiffies have elapsed.
+- * The function behavior depends on the current task state
+- * (see also set_current_state() description):
+- *
+- * %TASK_RUNNING - the scheduler is called, but the task does not sleep
+- * at all. That happens because sched_submit_work() does nothing for
+- * tasks in %TASK_RUNNING state.
+- *
+- * %TASK_UNINTERRUPTIBLE - at least @timeout jiffies are guaranteed to
+- * pass before the routine returns unless the current task is explicitly
+- * woken up, (e.g. by wake_up_process()).
+- *
+- * %TASK_INTERRUPTIBLE - the routine may return early if a signal is
+- * delivered to the current task or the current task is explicitly woken
+- * up.
+- *
+- * The current task state is guaranteed to be %TASK_RUNNING when this
+- * routine returns.
+- *
+- * Specifying a @timeout value of %MAX_SCHEDULE_TIMEOUT will schedule
+- * the CPU away without a bound on the timeout. In this case the return
+- * value will be %MAX_SCHEDULE_TIMEOUT.
+- *
+- * Returns: 0 when the timer has expired otherwise the remaining time in
+- * jiffies will be returned. In all cases the return value is guaranteed
+- * to be non-negative.
+- */
+-signed long __sched schedule_timeout(signed long timeout)
+-{
+-	struct process_timer timer;
+-	unsigned long expire;
+-
+-	switch (timeout) {
+-	case MAX_SCHEDULE_TIMEOUT:
+-		/*
+-		 * These two special cases are useful to be comfortable
+-		 * in the caller. Nothing more. We could take
+-		 * MAX_SCHEDULE_TIMEOUT from one of the negative value
+-		 * but I' d like to return a valid offset (>=0) to allow
+-		 * the caller to do everything it want with the retval.
+-		 */
+-		schedule();
+-		goto out;
+-	default:
+-		/*
+-		 * Another bit of PARANOID. Note that the retval will be
+-		 * 0 since no piece of kernel is supposed to do a check
+-		 * for a negative retval of schedule_timeout() (since it
+-		 * should never happens anyway). You just have the printk()
+-		 * that will tell you if something is gone wrong and where.
+-		 */
+-		if (timeout < 0) {
+-			pr_err("%s: wrong timeout value %lx\n", __func__, timeout);
+-			dump_stack();
+-			__set_current_state(TASK_RUNNING);
+-			goto out;
+-		}
+-	}
+-
+-	expire = timeout + jiffies;
+-
+-	timer.task = current;
+-	timer_setup_on_stack(&timer.timer, process_timeout, 0);
+-	timer.timer.expires = expire;
+-	add_timer(&timer.timer);
+-	schedule();
+-	timer_delete_sync(&timer.timer);
+-
+-	/* Remove the timer from the object tracker */
+-	timer_destroy_on_stack(&timer.timer);
+-
+-	timeout = expire - jiffies;
+-
+- out:
+-	return timeout < 0 ? 0 : timeout;
+-}
+-EXPORT_SYMBOL(schedule_timeout);
+-
+-/*
+- * __set_current_state() can be used in schedule_timeout_*() functions, because
+- * schedule_timeout() calls schedule() unconditionally.
+- */
+-
+-/**
+- * schedule_timeout_interruptible - sleep until timeout (interruptible)
+- * @timeout: timeout value in jiffies
+- *
+- * See schedule_timeout() for details.
+- *
+- * Task state is set to TASK_INTERRUPTIBLE before starting the timeout.
+- */
+-signed long __sched schedule_timeout_interruptible(signed long timeout)
+-{
+-	__set_current_state(TASK_INTERRUPTIBLE);
+-	return schedule_timeout(timeout);
+-}
+-EXPORT_SYMBOL(schedule_timeout_interruptible);
+-
+-/**
+- * schedule_timeout_killable - sleep until timeout (killable)
+- * @timeout: timeout value in jiffies
+- *
+- * See schedule_timeout() for details.
+- *
+- * Task state is set to TASK_KILLABLE before starting the timeout.
+- */
+-signed long __sched schedule_timeout_killable(signed long timeout)
+-{
+-	__set_current_state(TASK_KILLABLE);
+-	return schedule_timeout(timeout);
+-}
+-EXPORT_SYMBOL(schedule_timeout_killable);
+-
+-/**
+- * schedule_timeout_uninterruptible - sleep until timeout (uninterruptible)
+- * @timeout: timeout value in jiffies
+- *
+- * See schedule_timeout() for details.
+- *
+- * Task state is set to TASK_UNINTERRUPTIBLE before starting the timeout.
+- */
+-signed long __sched schedule_timeout_uninterruptible(signed long timeout)
+-{
+-	__set_current_state(TASK_UNINTERRUPTIBLE);
+-	return schedule_timeout(timeout);
+-}
+-EXPORT_SYMBOL(schedule_timeout_uninterruptible);
+-
+-/**
+- * schedule_timeout_idle - sleep until timeout (idle)
+- * @timeout: timeout value in jiffies
+- *
+- * See schedule_timeout() for details.
+- *
+- * Task state is set to TASK_IDLE before starting the timeout. It is similar to
+- * schedule_timeout_uninterruptible(), except this task will not contribute to
+- * load average.
+- */
+-signed long __sched schedule_timeout_idle(signed long timeout)
+-{
+-	__set_current_state(TASK_IDLE);
+-	return schedule_timeout(timeout);
+-}
+-EXPORT_SYMBOL(schedule_timeout_idle);
+-
+-/**
+- * schedule_hrtimeout_range_clock - sleep until timeout
+- * @expires:	timeout value (ktime_t)
+- * @delta:	slack in expires timeout (ktime_t)
+- * @mode:	timer mode
+- * @clock_id:	timer clock to be used
+- *
+- * Details are explained in schedule_hrtimeout_range() function description as
+- * this function is commonly used.
+- */
+-int __sched schedule_hrtimeout_range_clock(ktime_t *expires, u64 delta,
+-					   const enum hrtimer_mode mode, clockid_t clock_id)
+-{
+-	struct hrtimer_sleeper t;
+-
+-	/*
+-	 * Optimize when a zero timeout value is given. It does not
+-	 * matter whether this is an absolute or a relative time.
+-	 */
+-	if (expires && *expires == 0) {
+-		__set_current_state(TASK_RUNNING);
+-		return 0;
+-	}
+-
+-	/*
+-	 * A NULL parameter means "infinite"
+-	 */
+-	if (!expires) {
+-		schedule();
+-		return -EINTR;
+-	}
+-
+-	hrtimer_setup_sleeper_on_stack(&t, clock_id, mode);
+-	hrtimer_set_expires_range_ns(&t.timer, *expires, delta);
+-	hrtimer_sleeper_start_expires(&t, mode);
+-
+-	if (likely(t.task))
+-		schedule();
+-
+-	hrtimer_cancel(&t.timer);
+-	destroy_hrtimer_on_stack(&t.timer);
+-
+-	__set_current_state(TASK_RUNNING);
+-
+-	return !t.task ? 0 : -EINTR;
+-}
+-EXPORT_SYMBOL_GPL(schedule_hrtimeout_range_clock);
+-
+-/**
+- * schedule_hrtimeout_range - sleep until timeout
+- * @expires:	timeout value (ktime_t)
+- * @delta:	slack in expires timeout (ktime_t)
+- * @mode:	timer mode
+- *
+- * Make the current task sleep until the given expiry time has
+- * elapsed. The routine will return immediately unless
+- * the current task state has been set (see set_current_state()).
+- *
+- * The @delta argument gives the kernel the freedom to schedule the
+- * actual wakeup to a time that is both power and performance friendly
+- * for regular (non RT/DL) tasks.
+- * The kernel give the normal best effort behavior for "@expires+@delta",
+- * but may decide to fire the timer earlier, but no earlier than @expires.
+- *
+- * You can set the task state as follows -
+- *
+- * %TASK_UNINTERRUPTIBLE - at least @timeout time is guaranteed to
+- * pass before the routine returns unless the current task is explicitly
+- * woken up, (e.g. by wake_up_process()).
+- *
+- * %TASK_INTERRUPTIBLE - the routine may return early if a signal is
+- * delivered to the current task or the current task is explicitly woken
+- * up.
+- *
+- * The current task state is guaranteed to be TASK_RUNNING when this
+- * routine returns.
+- *
+- * Returns: 0 when the timer has expired. If the task was woken before the
+- * timer expired by a signal (only possible in state TASK_INTERRUPTIBLE) or
+- * by an explicit wakeup, it returns -EINTR.
+- */
+-int __sched schedule_hrtimeout_range(ktime_t *expires, u64 delta,
+-				     const enum hrtimer_mode mode)
+-{
+-	return schedule_hrtimeout_range_clock(expires, delta, mode,
+-					      CLOCK_MONOTONIC);
+-}
+-EXPORT_SYMBOL_GPL(schedule_hrtimeout_range);
+-
+-/**
+- * schedule_hrtimeout - sleep until timeout
+- * @expires:	timeout value (ktime_t)
+- * @mode:	timer mode
+- *
+- * See schedule_hrtimeout_range() for details. @delta argument of
+- * schedule_hrtimeout_range() is set to 0 and has therefore no impact.
+- */
+-int __sched schedule_hrtimeout(ktime_t *expires, const enum hrtimer_mode mode)
+-{
+-	return schedule_hrtimeout_range(expires, 0, mode);
+-}
+-EXPORT_SYMBOL_GPL(schedule_hrtimeout);
+-
+-/**
+- * msleep - sleep safely even with waitqueue interruptions
+- * @msecs:	Requested sleep duration in milliseconds
+- *
+- * msleep() uses jiffy based timeouts for the sleep duration. Because of the
+- * design of the timer wheel, the maximum additional percentage delay (slack) is
+- * 12.5%. This is only valid for timers which will end up in level 1 or a higher
+- * level of the timer wheel. For explanation of those 12.5% please check the
+- * detailed description about the basics of the timer wheel.
+- *
+- * The slack of timers which will end up in level 0 depends on sleep duration
+- * (msecs) and HZ configuration and can be calculated in the following way (with
+- * the timer wheel design restriction that the slack is not less than 12.5%):
+- *
+- *   ``slack = MSECS_PER_TICK / msecs``
+- *
+- * When the allowed slack of the callsite is known, the calculation could be
+- * turned around to find the minimal allowed sleep duration to meet the
+- * constraints. For example:
+- *
+- * * ``HZ=1000`` with ``slack=25%``: ``MSECS_PER_TICK / slack = 1 / (1/4) = 4``:
+- *   all sleep durations greater or equal 4ms will meet the constraints.
+- * * ``HZ=1000`` with ``slack=12.5%``: ``MSECS_PER_TICK / slack = 1 / (1/8) = 8``:
+- *   all sleep durations greater or equal 8ms will meet the constraints.
+- * * ``HZ=250`` with ``slack=25%``: ``MSECS_PER_TICK / slack = 4 / (1/4) = 16``:
+- *   all sleep durations greater or equal 16ms will meet the constraints.
+- * * ``HZ=250`` with ``slack=12.5%``: ``MSECS_PER_TICK / slack = 4 / (1/8) = 32``:
+- *   all sleep durations greater or equal 32ms will meet the constraints.
+- *
+- * See also the signal aware variant msleep_interruptible().
+- */
+-void msleep(unsigned int msecs)
+-{
+-	unsigned long timeout = msecs_to_jiffies(msecs);
+-
+-	while (timeout)
+-		timeout = schedule_timeout_uninterruptible(timeout);
+-}
+-EXPORT_SYMBOL(msleep);
+-
+-/**
+- * msleep_interruptible - sleep waiting for signals
+- * @msecs:	Requested sleep duration in milliseconds
+- *
+- * See msleep() for some basic information.
+- *
+- * The difference between msleep() and msleep_interruptible() is that the sleep
+- * could be interrupted by a signal delivery and then returns early.
+- *
+- * Returns: The remaining time of the sleep duration transformed to msecs (see
+- * schedule_timeout() for details).
+- */
+-unsigned long msleep_interruptible(unsigned int msecs)
+-{
+-	unsigned long timeout = msecs_to_jiffies(msecs);
+-
+-	while (timeout && !signal_pending(current))
+-		timeout = schedule_timeout_interruptible(timeout);
+-	return jiffies_to_msecs(timeout);
+-}
+-EXPORT_SYMBOL(msleep_interruptible);
+-
+-/**
+- * usleep_range_state - Sleep for an approximate time in a given state
+- * @min:	Minimum time in usecs to sleep
+- * @max:	Maximum time in usecs to sleep
+- * @state:	State of the current task that will be while sleeping
+- *
+- * usleep_range_state() sleeps at least for the minimum specified time but not
+- * longer than the maximum specified amount of time. The range might reduce
+- * power usage by allowing hrtimers to coalesce an already scheduled interrupt
+- * with this hrtimer. In the worst case, an interrupt is scheduled for the upper
+- * bound.
+- *
+- * The sleeping task is set to the specified state before starting the sleep.
+- *
+- * In non-atomic context where the exact wakeup time is flexible, use
+- * usleep_range() or its variants instead of udelay(). The sleep improves
+- * responsiveness by avoiding the CPU-hogging busy-wait of udelay().
+- */
+-void __sched usleep_range_state(unsigned long min, unsigned long max, unsigned int state)
+-{
+-	ktime_t exp = ktime_add_us(ktime_get(), min);
+-	u64 delta = (u64)(max - min) * NSEC_PER_USEC;
+-
+-	if (WARN_ON_ONCE(max < min))
+-		delta = 0;
+-
+-	for (;;) {
+-		__set_current_state(state);
+-		/* Do not return before the requested sleep time has elapsed */
+-		if (!schedule_hrtimeout_range(&exp, delta, HRTIMER_MODE_ABS))
+-			break;
+-	}
+-}
+-EXPORT_SYMBOL(usleep_range_state);
+diff --git a/kernel/locking/Makefile b/kernel/locking/Makefile
+index 5d0034e..1064aa9 100644
+--- a/kernel/locking/Makefile
++++ b/kernel/locking/Makefile
+@@ -27,7 +27,7 @@ ifeq ($(CONFIG_PROC_FS),y)
+ obj-$(CONFIG_LOCKDEP) += lockdep_proc.o
+ endif
+ obj-$(CONFIG_SMP) += spinlock.o
+-obj-$(CONFIG_LOCK_SPIN_ON_OWNER) += osq_lock.o
++obj-$(CONFIG_LOCK_SPIN_ON_OWNER) += osq_lock_rust.o
+ obj-$(CONFIG_PROVE_LOCKING) += spinlock.o
+ obj-$(CONFIG_QUEUED_SPINLOCKS) += qspinlock.o
+ obj-$(CONFIG_RT_MUTEXES) += rtmutex_api.o
+diff --git a/kernel/locking/osq_lock.c b/a/kernel/locking/osq_lock.c
+deleted file mode 100644
+index 2bcc148..0000000
+--- a/kernel/locking/osq_lock.c
++++ /dev/null
+@@ -1,264 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-#include <linux/percpu.h>
+-#include <linux/sched.h>
+-#include <linux/osq_lock.h>
+-
+-/*
+- * An MCS like lock especially tailored for optimistic spinning for sleeping
+- * lock implementations (mutex, rwsem, etc).
+- *
+- * Using a single mcs node per CPU is safe because sleeping locks should not be
+- * called from interrupt context and we have preemption disabled while
+- * spinning.
+- */
+-
+-struct optimistic_spin_node {
+-	struct optimistic_spin_node *next, *prev;
+-	int locked; /* 1 if lock acquired */
+-	int cpu; /* encoded CPU # + 1 value */
+-};
+-
+-static DEFINE_PER_CPU_SHARED_ALIGNED(struct optimistic_spin_node, osq_node);
+-
+-/*
+- * We use the value 0 to represent "no CPU", thus the encoded value
+- * will be the CPU number incremented by 1.
+- */
+-static inline int encode_cpu(int cpu_nr)
+-{
+-	return cpu_nr + 1;
+-}
+-
+-static inline int node_cpu(struct optimistic_spin_node *node)
+-{
+-	return node->cpu - 1;
+-}
+-
+-static inline struct optimistic_spin_node *decode_cpu(int encoded_cpu_val)
+-{
+-	int cpu_nr = encoded_cpu_val - 1;
+-
+-	return per_cpu_ptr(&osq_node, cpu_nr);
+-}
+-
+-/*
+- * Get a stable @node->next pointer, either for unlock() or unqueue() purposes.
+- * Can return NULL in case we were the last queued and we updated @lock instead.
+- *
+- * If osq_lock() is being cancelled there must be a previous node
+- * and 'old_cpu' is its CPU #.
+- * For osq_unlock() there is never a previous node and old_cpu is
+- * set to OSQ_UNLOCKED_VAL.
+- */
+-static inline struct optimistic_spin_node *
+-osq_wait_next(struct optimistic_spin_queue *lock,
+-	      struct optimistic_spin_node *node,
+-	      int old_cpu)
+-{
+-	int curr = encode_cpu(smp_processor_id());
+-
+-	for (;;) {
+-		if (atomic_read(&lock->tail) == curr &&
+-		    atomic_cmpxchg_release(&lock->tail, curr, old_cpu) == curr) {
+-			/*
+-			 * We were the last queued, we moved @lock back. @prev
+-			 * will now observe @lock and will complete its
+-			 * unlock()/unqueue().
+-			 */
+-			return NULL;
+-		}
+-
+-		/*
+-		 * We must xchg() the @node->next value, because if we were to
+-		 * leave it in, a concurrent unlock()/unqueue() from
+-		 * @node->next might complete Step-A and think its @prev is
+-		 * still valid.
+-		 *
+-		 * If the concurrent unlock()/unqueue() wins the race, we'll
+-		 * wait for either @lock to point to us, through its Step-B, or
+-		 * wait for a new @node->next from its Step-C.
+-		 */
+-		if (node->next) {
+-			struct optimistic_spin_node *next;
+-
+-			next = xchg(&node->next, NULL);
+-			if (next)
+-				return next;
+-		}
+-
+-		cpu_relax();
+-	}
+-}
+-
+-/*
+- * Set prev->next; this is the counterpart of osq_wait_next() in that
+- * by setting ->next the wait is terminated and progress is resumed.
+- */
+-static inline void osq_link_next(struct optimistic_spin_node *prev,
+-				 struct optimistic_spin_node *next)
+-{
+-	/*
+-	 * Suppose:
+-	 *
+-	 *                   tail
+-	 *                    |
+-	 *                    V
+-	 *   CPU1 -> CPU2 -> CPU3:
+-	 *   n: 2    n: 3    n: nil
+-	 *   p: nil  p: 1    p: 2
+-	 *
+-	 * And this is CPU2 doing the self-unqueue concurrent against CPU1s
+-	 * unlock()/unqueue(). Since 'prev->next == NULL' and CPU1 will be
+-	 * stuck in osq_wait_next() until the below store of 'prev->next'.
+-	 *
+-	 * CPU2				CPU1
+-	 *
+-	 * next->prev = prev;		osq_wait_next()
+-	 * WMB				MB
+-	 * prev->next = next;		next->prev = prev
+-	 *
+-	 * Without the WMB it would be possible to have conflicting stores
+-	 * like:
+-	 *
+-	 * CPU2				CPU1
+-	 *
+-	 * prev->next = next // CPU1.n = 3
+-	 *				next = osq_wait_next() // = 3
+-	 *				next->prev = prev // CPU3.p = nil
+-	 * next->prev = prev // CPU3.p = 1
+-	 *
+-	 * Which would result in list corruption.
+-	 */
+-	smp_wmb();
+-	WRITE_ONCE(prev->next, next);
+-}
+-
+-bool osq_lock(struct optimistic_spin_queue *lock)
+-{
+-	struct optimistic_spin_node *node = this_cpu_ptr(&osq_node);
+-	struct optimistic_spin_node *prev, *next;
+-	int curr = encode_cpu(smp_processor_id());
+-	int old;
+-
+-	node->locked = 0;
+-	node->next = NULL;
+-	node->cpu = curr;
+-
+-	/*
+-	 * We need both ACQUIRE (pairs with corresponding RELEASE in
+-	 * unlock() uncontended, or fastpath) and RELEASE (to publish
+-	 * the node fields we just initialised) semantics when updating
+-	 * the lock tail.
+-	 */
+-	old = atomic_xchg(&lock->tail, curr);
+-	if (old == OSQ_UNLOCKED_VAL)
+-		return true;
+-
+-	prev = decode_cpu(old);
+-	node->prev = prev;
+-	osq_link_next(prev, node);
+-
+-	/*
+-	 * Normally @prev is untouchable after the above store; because at that
+-	 * moment unlock can proceed and wipe the node element from stack.
+-	 *
+-	 * However, since our nodes are static per-cpu storage, we're
+-	 * guaranteed their existence -- this allows us to apply
+-	 * cmpxchg in an attempt to undo our queueing.
+-	 */
+-
+-	/*
+-	 * Wait to acquire the lock or cancellation. Note that need_resched()
+-	 * will come with an IPI, which will wake smp_cond_load_relaxed() if it
+-	 * is implemented with a monitor-wait. vcpu_is_preempted() relies on
+-	 * polling, be careful.
+-	 */
+-	if (smp_cond_load_relaxed(&node->locked, VAL || need_resched() ||
+-				  vcpu_is_preempted(node_cpu(node->prev))))
+-		return true;
+-
+-	/* unqueue */
+-	/*
+-	 * Step - A  -- stabilize @prev
+-	 *
+-	 * Undo our @prev->next assignment; this will make @prev's
+-	 * unlock()/unqueue() wait for a next pointer since @lock points to us
+-	 * (or later).
+-	 */
+-
+-	for (;;) {
+-		/*
+-		 * cpu_relax() below implies a compiler barrier which would
+-		 * prevent this comparison being optimized away.
+-		 */
+-		if (data_race(prev->next) == node &&
+-		    cmpxchg(&prev->next, node, NULL) == node)
+-			break;
+-
+-		/*
+-		 * We can only fail the cmpxchg() racing against an unlock(),
+-		 * in which case we should observe @node->locked becoming
+-		 * true.
+-		 */
+-		if (smp_load_acquire(&node->locked))
+-			return true;
+-
+-		cpu_relax();
+-
+-		/*
+-		 * Or we race against a concurrent unqueue()'s step-B, in which
+-		 * case its step-C will write us a new @node->prev pointer.
+-		 */
+-		prev = READ_ONCE(node->prev);
+-	}
+-
+-	/*
+-	 * Step - B -- stabilize @next
+-	 *
+-	 * Similar to unlock(), wait for @node->next or move @lock from @node
+-	 * back to @prev.
+-	 */
+-
+-	next = osq_wait_next(lock, node, prev->cpu);
+-	if (!next)
+-		return false;
+-
+-	/*
+-	 * Step - C -- unlink
+-	 *
+-	 * @prev is stable because its still waiting for a new @prev->next
+-	 * pointer, @next is stable because our @node->next pointer is NULL and
+-	 * it will wait in Step-A.
+-	 */
+-
+-	WRITE_ONCE(next->prev, prev);
+-	osq_link_next(prev, next);
+-
+-	return false;
+-}
+-
+-void osq_unlock(struct optimistic_spin_queue *lock)
+-{
+-	struct optimistic_spin_node *node, *next;
+-	int curr = encode_cpu(smp_processor_id());
+-
+-	/*
+-	 * Fast path for the uncontended case.
+-	 */
+-	if (atomic_try_cmpxchg_release(&lock->tail, &curr, OSQ_UNLOCKED_VAL))
+-		return;
+-
+-	/*
+-	 * Second most likely case.
+-	 */
+-	node = this_cpu_ptr(&osq_node);
+-	next = xchg(&node->next, NULL);
+-	if (next) {
+-		WRITE_ONCE(next->locked, 1);
+-		return;
+-	}
+-
+-	next = osq_wait_next(lock, node, OSQ_UNLOCKED_VAL);
+-	if (next)
+-		WRITE_ONCE(next->locked, 1);
+-}
+diff --git a/kernel/irq/Makefile b/kernel/irq/Makefile
+index 2b1004c..9431741 100644
+--- a/kernel/irq/Makefile
++++ b/kernel/irq/Makefile
+@@ -1,6 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0
+ 
+-obj-y := irqdesc.o handle_rust.o manage.o spurious_rust.o resend_rust.o chip.o dummychip_rust.o devres.o kexec_rust.o
++obj-y := irqdesc.o handle_rust.o manage.o spurious_rust.o resend_rust.o chip.o dummychip_rust.o devres_rust.o kexec_rust.o
+ obj-$(CONFIG_GENERIC_IRQ_CHIP) += generic-chip.o
+ obj-$(CONFIG_GENERIC_IRQ_PROBE) += autoprobe_rust.o
+ obj-$(CONFIG_IRQ_DOMAIN) += irqdomain.o
+diff --git a/kernel/irq/devres.c b/a/kernel/irq/devres.c
+deleted file mode 100644
+index b411886..0000000
+--- a/kernel/irq/devres.c
++++ /dev/null
+@@ -1,371 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-#include <linux/module.h>
+-#include <linux/interrupt.h>
+-#include <linux/irqdomain.h>
+-#include <linux/device.h>
+-#include <linux/gfp.h>
+-#include <linux/irq.h>
+-
+-#include "internals.h"
+-
+-/*
+- * Device resource management aware IRQ request/free implementation.
+- */
+-struct irq_devres {
+-	unsigned int irq;
+-	void *dev_id;
+-};
+-
+-static void devm_irq_release(struct device *dev, void *res)
+-{
+-	struct irq_devres *this = res;
+-
+-	free_irq(this->irq, this->dev_id);
+-}
+-
+-static int devm_irq_match(struct device *dev, void *res, void *data)
+-{
+-	struct irq_devres *this = res, *match = data;
+-
+-	return this->irq == match->irq && this->dev_id == match->dev_id;
+-}
+-
+-static int devm_request_result(struct device *dev, int rc, unsigned int irq,
+-			       irq_handler_t handler, irq_handler_t thread_fn,
+-			       const char *devname)
+-{
+-	if (rc >= 0)
+-		return rc;
+-
+-	return dev_err_probe(dev, rc, "request_irq(%u) %ps %ps %s\n",
+-			     irq, handler, thread_fn, devname ? : "");
+-}
+-
+-static int __devm_request_threaded_irq(struct device *dev, unsigned int irq,
+-				       irq_handler_t handler,
+-				       irq_handler_t thread_fn,
+-				       unsigned long irqflags,
+-				       const char *devname, void *dev_id)
+-{
+-	struct irq_devres *dr;
+-	int rc;
+-
+-	dr = devres_alloc(devm_irq_release, sizeof(struct irq_devres),
+-			  GFP_KERNEL);
+-	if (!dr)
+-		return -ENOMEM;
+-
+-	if (!devname)
+-		devname = dev_name(dev);
+-
+-	rc = request_threaded_irq(irq, handler, thread_fn, irqflags, devname,
+-				  dev_id);
+-	if (rc) {
+-		devres_free(dr);
+-		return rc;
+-	}
+-
+-	dr->irq = irq;
+-	dr->dev_id = dev_id;
+-	devres_add(dev, dr);
+-
+-	return 0;
+-}
+-
+-/**
+- * devm_request_threaded_irq - allocate an interrupt line for a managed device with error logging
+- * @dev:	Device to request interrupt for
+- * @irq:	Interrupt line to allocate
+- * @handler:	Function to be called when the interrupt occurs
+- * @thread_fn:	Function to be called in a threaded interrupt context. NULL
+- *		for devices which handle everything in @handler
+- * @irqflags:	Interrupt type flags
+- * @devname:	An ascii name for the claiming device, dev_name(dev) if NULL
+- * @dev_id:	A cookie passed back to the handler function
+- *
+- * Except for the extra @dev argument, this function takes the same
+- * arguments and performs the same function as request_threaded_irq().
+- * Interrupts requested with this function will be automatically freed on
+- * driver detach.
+- *
+- * If an interrupt allocated with this function needs to be freed
+- * separately, devm_free_irq() must be used.
+- *
+- * When the request fails, an error message is printed with contextual
+- * information (device name, interrupt number, handler functions and
+- * error code). Don't add extra error messages at the call sites.
+- *
+- * Return: 0 on success or a negative error number.
+- */
+-int devm_request_threaded_irq(struct device *dev, unsigned int irq,
+-			      irq_handler_t handler, irq_handler_t thread_fn,
+-			      unsigned long irqflags, const char *devname,
+-			      void *dev_id)
+-{
+-	int rc = __devm_request_threaded_irq(dev, irq, handler, thread_fn,
+-					     irqflags, devname, dev_id);
+-
+-	return devm_request_result(dev, rc, irq, handler, thread_fn, devname);
+-}
+-EXPORT_SYMBOL(devm_request_threaded_irq);
+-
+-static int __devm_request_any_context_irq(struct device *dev, unsigned int irq,
+-					  irq_handler_t handler,
+-					  unsigned long irqflags,
+-					  const char *devname, void *dev_id)
+-{
+-	struct irq_devres *dr;
+-	int rc;
+-
+-	dr = devres_alloc(devm_irq_release, sizeof(struct irq_devres),
+-			  GFP_KERNEL);
+-	if (!dr)
+-		return -ENOMEM;
+-
+-	if (!devname)
+-		devname = dev_name(dev);
+-
+-	rc = request_any_context_irq(irq, handler, irqflags, devname, dev_id);
+-	if (rc < 0) {
+-		devres_free(dr);
+-		return rc;
+-	}
+-
+-	dr->irq = irq;
+-	dr->dev_id = dev_id;
+-	devres_add(dev, dr);
+-
+-	return rc;
+-}
+-
+-/**
+- * devm_request_any_context_irq - allocate an interrupt line for a managed device with error logging
+- * @dev:	Device to request interrupt for
+- * @irq:	Interrupt line to allocate
+- * @handler:	Function to be called when the interrupt occurs
+- * @irqflags:	Interrupt type flags
+- * @devname:	An ascii name for the claiming device, dev_name(dev) if NULL
+- * @dev_id:	A cookie passed back to the handler function
+- *
+- * Except for the extra @dev argument, this function takes the same
+- * arguments and performs the same function as request_any_context_irq().
+- * Interrupts requested with this function will be automatically freed on
+- * driver detach.
+- *
+- * If an interrupt allocated with this function needs to be freed
+- * separately, devm_free_irq() must be used.
+- *
+- * When the request fails, an error message is printed with contextual
+- * information (device name, interrupt number, handler functions and
+- * error code). Don't add extra error messages at the call sites.
+- *
+- * Return: IRQC_IS_HARDIRQ or IRQC_IS_NESTED on success, or a negative error
+- * number.
+- */
+-int devm_request_any_context_irq(struct device *dev, unsigned int irq,
+-				 irq_handler_t handler, unsigned long irqflags,
+-				 const char *devname, void *dev_id)
+-{
+-	int rc = __devm_request_any_context_irq(dev, irq, handler, irqflags,
+-						devname, dev_id);
+-
+-	return devm_request_result(dev, rc, irq, handler, NULL, devname);
+-}
+-EXPORT_SYMBOL(devm_request_any_context_irq);
+-
+-/**
+- *	devm_free_irq - free an interrupt
+- *	@dev: device to free interrupt for
+- *	@irq: Interrupt line to free
+- *	@dev_id: Device identity to free
+- *
+- *	Except for the extra @dev argument, this function takes the
+- *	same arguments and performs the same function as free_irq().
+- *	This function instead of free_irq() should be used to manually
+- *	free IRQs allocated with devm_request_irq().
+- */
+-void devm_free_irq(struct device *dev, unsigned int irq, void *dev_id)
+-{
+-	struct irq_devres match_data = { irq, dev_id };
+-
+-	WARN_ON(devres_release(dev, devm_irq_release, devm_irq_match,
+-			       &match_data));
+-}
+-EXPORT_SYMBOL(devm_free_irq);
+-
+-struct irq_desc_devres {
+-	unsigned int from;
+-	unsigned int cnt;
+-};
+-
+-static void devm_irq_desc_release(struct device *dev, void *res)
+-{
+-	struct irq_desc_devres *this = res;
+-
+-	irq_free_descs(this->from, this->cnt);
+-}
+-
+-/**
+- * __devm_irq_alloc_descs - Allocate and initialize a range of irq descriptors
+- *			    for a managed device
+- * @dev:	Device to allocate the descriptors for
+- * @irq:	Allocate for specific irq number if irq >= 0
+- * @from:	Start the search from this irq number
+- * @cnt:	Number of consecutive irqs to allocate
+- * @node:	Preferred node on which the irq descriptor should be allocated
+- * @owner:	Owning module (can be NULL)
+- * @affinity:	Optional pointer to an irq_affinity_desc array of size @cnt
+- *		which hints where the irq descriptors should be allocated
+- *		and which default affinities to use
+- *
+- * Returns the first irq number or error code.
+- *
+- * Note: Use the provided wrappers (devm_irq_alloc_desc*) for simplicity.
+- */
+-int __devm_irq_alloc_descs(struct device *dev, int irq, unsigned int from,
+-			   unsigned int cnt, int node, struct module *owner,
+-			   const struct irq_affinity_desc *affinity)
+-{
+-	struct irq_desc_devres *dr;
+-	int base;
+-
+-	dr = devres_alloc(devm_irq_desc_release, sizeof(*dr), GFP_KERNEL);
+-	if (!dr)
+-		return -ENOMEM;
+-
+-	base = __irq_alloc_descs(irq, from, cnt, node, owner, affinity);
+-	if (base < 0) {
+-		devres_free(dr);
+-		return base;
+-	}
+-
+-	dr->from = base;
+-	dr->cnt = cnt;
+-	devres_add(dev, dr);
+-
+-	return base;
+-}
+-EXPORT_SYMBOL_GPL(__devm_irq_alloc_descs);
+-
+-#ifdef CONFIG_GENERIC_IRQ_CHIP
+-/**
+- * devm_irq_alloc_generic_chip - Allocate and initialize a generic chip
+- *                               for a managed device
+- * @dev:	Device to allocate the generic chip for
+- * @name:	Name of the irq chip
+- * @num_ct:	Number of irq_chip_type instances associated with this
+- * @irq_base:	Interrupt base nr for this chip
+- * @reg_base:	Register base address (virtual)
+- * @handler:	Default flow handler associated with this chip
+- *
+- * Returns an initialized irq_chip_generic structure. The chip defaults
+- * to the primary (index 0) irq_chip_type and @handler
+- */
+-struct irq_chip_generic *
+-devm_irq_alloc_generic_chip(struct device *dev, const char *name, int num_ct,
+-			    unsigned int irq_base, void __iomem *reg_base,
+-			    irq_flow_handler_t handler)
+-{
+-	struct irq_chip_generic *gc;
+-
+-	gc = devm_kzalloc(dev, struct_size(gc, chip_types, num_ct), GFP_KERNEL);
+-	if (gc)
+-		irq_init_generic_chip(gc, name, num_ct,
+-				      irq_base, reg_base, handler);
+-
+-	return gc;
+-}
+-EXPORT_SYMBOL_GPL(devm_irq_alloc_generic_chip);
+-
+-struct irq_generic_chip_devres {
+-	struct irq_chip_generic *gc;
+-	u32 msk;
+-	unsigned int clr;
+-	unsigned int set;
+-};
+-
+-static void devm_irq_remove_generic_chip(struct device *dev, void *res)
+-{
+-	struct irq_generic_chip_devres *this = res;
+-
+-	irq_remove_generic_chip(this->gc, this->msk, this->clr, this->set);
+-}
+-
+-/**
+- * devm_irq_setup_generic_chip - Setup a range of interrupts with a generic
+- *                               chip for a managed device
+- *
+- * @dev:	Device to setup the generic chip for
+- * @gc:		Generic irq chip holding all data
+- * @msk:	Bitmask holding the irqs to initialize relative to gc->irq_base
+- * @flags:	Flags for initialization
+- * @clr:	IRQ_* bits to clear
+- * @set:	IRQ_* bits to set
+- *
+- * Set up max. 32 interrupts starting from gc->irq_base. Note, this
+- * initializes all interrupts to the primary irq_chip_type and its
+- * associated handler.
+- */
+-int devm_irq_setup_generic_chip(struct device *dev, struct irq_chip_generic *gc,
+-				u32 msk, enum irq_gc_flags flags,
+-				unsigned int clr, unsigned int set)
+-{
+-	struct irq_generic_chip_devres *dr;
+-
+-	dr = devres_alloc(devm_irq_remove_generic_chip,
+-			  sizeof(*dr), GFP_KERNEL);
+-	if (!dr)
+-		return -ENOMEM;
+-
+-	irq_setup_generic_chip(gc, msk, flags, clr, set);
+-
+-	dr->gc = gc;
+-	dr->msk = msk;
+-	dr->clr = clr;
+-	dr->set = set;
+-	devres_add(dev, dr);
+-
+-	return 0;
+-}
+-EXPORT_SYMBOL_GPL(devm_irq_setup_generic_chip);
+-#endif /* CONFIG_GENERIC_IRQ_CHIP */
+-
+-#ifdef CONFIG_IRQ_DOMAIN
+-static void devm_irq_domain_remove(struct device *dev, void *res)
+-{
+-	struct irq_domain **domain = res;
+-
+-	irq_domain_remove(*domain);
+-}
+-
+-/**
+- * devm_irq_domain_instantiate() - Instantiate a new irq domain data for a
+- *                                 managed device.
+- * @dev:	Device to instantiate the domain for
+- * @info:	Domain information pointer pointing to the information for this
+- *		domain
+- *
+- * Return: A pointer to the instantiated irq domain or an ERR_PTR value.
+- */
+-struct irq_domain *devm_irq_domain_instantiate(struct device *dev,
+-					       const struct irq_domain_info *info)
+-{
+-	struct irq_domain *domain;
+-	struct irq_domain **dr;
+-
+-	dr = devres_alloc(devm_irq_domain_remove, sizeof(*dr), GFP_KERNEL);
+-	if (!dr)
+-		return ERR_PTR(-ENOMEM);
+-
+-	domain = irq_domain_instantiate(info);
+-	if (!IS_ERR(domain)) {
+-		*dr = domain;
+-		devres_add(dev, dr);
+-	} else {
+-		devres_free(dr);
+-	}
+-
+-	return domain;
+-}
+-EXPORT_SYMBOL_GPL(devm_irq_domain_instantiate);
+-#endif /* CONFIG_IRQ_DOMAIN */
