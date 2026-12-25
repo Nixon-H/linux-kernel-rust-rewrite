@@ -2306,3 +2306,48 @@ Validation: compile zero-warning (1.100.1), build PASS (#157), boot
 653/139/0 identical to baseline with ahash machinery live, byte-exact
 closure both directions.
 Audit: 265/265 artifacts, 94/94 controls, 263/263 deletions, zero errors.
+
+## Batch 0238: crypto/algapi.c — audit-clean (266 artifacts)
+
+The crypto registry capstone — 1140 lines, the largest batch of the vein:
+algorithm registration/unregistration core, spawn-graph removal machinery,
+template family, instance registration, attribute parsing, queue operations,
+crypto_inc, boot-time selftest scheduling. 31/31 exports exact. This is the
+most-exercised file in the subsystem at boot — every algorithm registration
+(100+) flows through crypto_register_alg.
+
+Verification highlights:
+
+- Second-half completeness catch: initial transcription covered only the
+  first 640 lines; export-parity gate (31 vs 20) caught the missing
+  attribute/queue/inc/init machinery — transcribed and re-verified exact
+- Static-key composition object-decoded: __crypto_boot_test_finished is a
+  DATA symbol (static key 4-byte count) — static_branch_likely compiles to
+  plain load+signed-test, enable to movl $0x1 store (JUMP_LABEL unset);
+  my initial extern-function declaration corrected before closure
+- initcall7 PREL32 composition: .long label-. emission (4 bytes align-2**0)
+  matching pristine exactly — banked batch-0228 lesson applied
+- modinfo byte-exact via single concatenated static in pristine order
+  (softdep/description/license/file, 0x9e bytes) — multi-static emission
+  ordering is not guaranteed in rustc
+- list machinery: two distinct deletion compositions in this kernel —
+  list_del_init inlines valid_or_report+conditional surgery per call site;
+  pristine sizes smaller due to clang outlining dedup of repeated inline
+  sequences (documented emission variance class, semantics exact)
+- hlist composition corrected mid-transcription against header truth:
+  n->next=first; first->pprev=&n->next ordering exact
+- remove_spawns DFS entry point corrected (&top not &alg->cra_users) plus
+  destroy_instance_workfn local-hlist composition — both caught by careful
+  source re-reading before object verification
+- template struct layout corrected for 7.3.7: no separate free member,
+  free_work@0x28, create@0x48, name@0x50
+- undefineds exact except memcpy (documented LLVM lowering variance);
+  zero warnings, zero panic machinery
+- crypto_queue offsets (backlog@0x10 qlen@0x18 max_qlen@0x1c) derived
+  from algapi.h layout
+
+Validation: compile zero-warning (1.100.1), build PASS (#158), boot
+case-passes/suites/failures identical to batch 0237 baseline (139/139
+suite rows, 0 failures) with 100+ algorithm registrations flowing through
+the migrated registry core, byte-exact closure both directions.
+Audit: 266/266 artifacts, 94/94 controls, 264/264 deletions, zero errors.
