@@ -1895,3 +1895,26 @@ discipline exists for. HIGHMEM compile-outs documented per precedent.
 Validation: compile zero-warning, build PASS, boot 1231/0, byte-exact
 closure both directions. Audit: 253/253 artifacts, 86/86 controls,
 251/251 deletions, zero errors.
+
+## Batch 0226 — crypto/api.c — CLOSED audit-clean — the crypto core capstone
+
+The cryptographic core API (687 lines): algorithm registry, larval
+lifecycle, tfm allocation, refcounted references — 19 exports. Eliminates
+the extern boundary for the entire migrated crypto family: cipher/kpp/
+sig/rng/akcipher/aead now consume Rust implementations of
+crypto_alloc_tfm_node/crypto_register paths rather than C (zero-C-
+dependency objective advanced).
+
+Deepest composition verification yet: refcount xaddl instruction-
+identical, module state-check exact, fatal_signal_pending bit
+composition object-verified, kzalloc cache chain byte-identical in
+helper object, full crypto_alg layout cross-verified at 7 offsets.
+
+Cross-batch audit find: SYS-COMPLETION-KEY — completion-init lockdep
+key composition diverges in akcipher/test_objpool (NULL vs bss key
+pointer) — logged for batch-0227 sweep.
+
+Validation: compile zero-warning, build PASS, boot 1231/0 with migrated
+crypto core executing boot-time self-tests (SELFTESTS_FULL=y),
+byte-exact closure both directions. Audit: 254/254 artifacts, 86/86
+controls, 252/252 deletions, zero errors.

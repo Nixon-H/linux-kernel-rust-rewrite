@@ -465,3 +465,20 @@ entry per export. Verified in pristine ksysfs.o (one entry for
 kernel_kobj). Fix path: extend banked macros with the discard-section
 emission — uniform since every artifact uses the same macros; refinement
 sweep would re-verify emission shape across the corpus.
+
+## SYS-COMPLETION-KEY — completion-init lockdep key composition
+
+**Found batch 0226** (crypto/api.c object verification). The
+`init_swait_queue_head` macro declares a function-scope static
+`lock_class_key` (1-byte bss object) and passes its address to
+`__init_swait_queue_head` even with LOCKDEP unset — object-verified in
+pristine crypto/api.o, crypto/akcipher.o, lib/test_objpool.o (LOCAL bss
+`init_completion.__key` / `ot_init_data.__key` + real pointer in rdx).
+
+Affected artifacts passing NULL instead:
+- kernel-rust/crypto/akcipher.c.rs (batch 0223)
+- kernel-rust/lib/test_objpool.c.rs (earlier batch)
+
+crypto/api.c.rs (0226) emits the correct composition. Refinement sweep:
+emit the 1-byte bss static and pass its address in the two affected
+artifacts; object-verify rdx relocation against .bss in each.
