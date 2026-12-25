@@ -466,19 +466,22 @@ kernel_kobj). Fix path: extend banked macros with the discard-section
 emission — uniform since every artifact uses the same macros; refinement
 sweep would re-verify emission shape across the corpus.
 
-## SYS-COMPLETION-KEY — completion-init lockdep key composition
+## SYS-COMPLETION-KEY — CLOSED: false alarm, verified correct
 
-**Found batch 0226** (crypto/api.c object verification). The
-`init_swait_queue_head` macro declares a function-scope static
-`lock_class_key` (1-byte bss object) and passes its address to
-`__init_swait_queue_head` even with LOCKDEP unset — object-verified in
-pristine crypto/api.o, crypto/akcipher.o, lib/test_objpool.o (LOCAL bss
-`init_completion.__key` / `ot_init_data.__key` + real pointer in rdx).
+**Raised batch 0226, resolved batch 0227.** The sweep's object-level
+verification disproved the central claim: all three artifacts already
+emit the correct composition — a real bss key pointer (not NULL) with
+1-byte LOCAL key objects byte-matching pristine:
 
-Affected artifacts passing NULL instead:
-- kernel-rust/crypto/akcipher.c.rs (batch 0223)
-- kernel-rust/lib/test_objpool.c.rs (earlier batch)
+- akcipher_rust.o: `.bss` rdx relocation identical to pristine; key
+  object 1 byte both (rustc emits the zero-length-array static as a
+  1-byte minimum object — object-level convergence regardless)
+- test_objpool_rust.o: `.bss+0x1` relocation identical to pristine at
+  both call sites; 1-byte keys both
+- api_rust.o: 1-byte key exactly as pristine
 
-crypto/api.c.rs (0226) emits the correct composition. Refinement sweep:
-emit the 1-byte bss static and pass its address in the two affected
-artifacts; object-verify rdx relocation against .bss in each.
+Root cause of the false positive: misreading of batch-0223 evidence
+notation ("zero-static key" meant zero-initialized static, not NULL).
+Audit discipline note: verification-before-correction prevented an
+unneeded artifact modification. No action required — entry retained as
+a diligence record.

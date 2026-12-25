@@ -1918,3 +1918,14 @@ Validation: compile zero-warning, build PASS, boot 1231/0 with migrated
 crypto core executing boot-time self-tests (SELFTESTS_FULL=y),
 byte-exact closure both directions. Audit: 254/254 artifacts, 86/86
 controls, 252/252 deletions, zero errors.
+
+## Batch 0227a — SYS-COMPLETION-KEY sweep resolution: FALSE ALARM closed
+
+The batch-0226 systematic finding was object-verified before correction
+and disproved: all three completion-consuming artifacts (akcipher,
+test_objpool, api) already emit the correct composition — real bss key
+pointers with 1-byte LOCAL objects byte-matching pristine at every call
+site. The false positive traced to misreading batch-0223 evidence
+notation. REMAINING_ISSUES entry corrected; no artifact changes needed.
+Audit-diligence record: verification-before-correction prevented
+unwarranted modification of correct artifacts.
