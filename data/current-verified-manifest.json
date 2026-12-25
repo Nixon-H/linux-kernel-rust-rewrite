@@ -2232,6 +2232,55 @@
    "kind": "rust_source",
    "sha256": "77ab3deaac4b03924c52a5cec5e8510626d1a23426943dcc3f1b9b8e7f603fea",
    "source_path": "lib/decompress_unzstd.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/logic_pio.c.rs",
+   "integrated_path": "lib/logic_pio_rust.rs",
+   "kind": "c_source",
+   "sha256": "af92b55f3b17a8a30976fbdd5669208ea7e43f23a014e84366ec1d2bb97edabf",
+   "source_path": "lib/logic_pio.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/iomap.c.rs",
+   "integrated_path": "lib/iomap_rust.rs",
+   "kind": "c_source",
+   "sha256": "99ba8fff0b4fb4d89d21f757ca12d5749319e2d8d35f364a38b143f741065dd1",
+   "source_path": "lib/iomap.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/time/clockevents.c.rs",
+   "integrated_path": "kernel/time/clockevents_rust.rs",
+   "kind": "c_source",
+   "sha256": "ae4785f76f66ade2177a010dec2ee144c04b45cf75a44fe09119097a8dcb29ec",
+   "source_path": "kernel/time/clockevents.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/vma_exec.c.rs",
+   "integrated_path": "mm/vma_exec_rust.rs",
+   "kind": "c_source",
+   "sha256": "3888da64f7082a2dad5a37d372ccc3c8ece3b410bf3617c25f0785972eedb98a",
+   "source_path": "mm/vma_exec.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/fadvise.c.rs",
+   "integrated_path": "mm/fadvise_rust.rs",
+   "kind": "c_source",
+   "sha256": "ea3448598e9714a03be225541eeea9049a696b28d382bcc4737abb9fca6234fc",
+   "source_path": "mm/fadvise.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/locking/qspinlock.c.rs",
+   "integrated_path": "kernel/locking/qspinlock_rust.rs",
+   "kind": "c_source",
+   "sha256": "21ec7e47e254b146e9f1c1f48dc185686ca5d8190e86ebe06bf10e1e57edd84e",
+   "source_path": "kernel/locking/qspinlock.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/decompress_unlzma.c.rs",
+   "integrated_path": "lib/decompress_unlzma_rust.rs",
+   "kind": "c_source",
+   "sha256": "5406f8eadc405284ca698b51d845b7349ce7ea3cfa7e0488596846b412477f34",
+   "source_path": "lib/decompress_unlzma.c"
   }
  ],
  "control_files": {
@@ -2264,8 +2313,8 @@
    "sha256": "5ab3fa2423174d49c32ee6cc8de84871f1a926ec9dddfdb9e6747afb594989b9"
   },
   "kernel/locking/Makefile": {
-   "bytes": 1450,
-   "sha256": "10a790bda92f1ac28aeed3b537c21199f02a771b26314e7ac6fe184a5af5d313"
+   "bytes": 1455,
+   "sha256": "df7ae6ff5a4464765e79e13faa77921ffe970cdfb4c2a1b760b0e30bf6b2384e"
   },
   "kernel/printk/Makefile": {
    "bytes": 432,
@@ -2276,16 +2325,16 @@
    "sha256": "f3424aec9d33a1702ee07ef9dc9c8e275c65ad7abfa4b41fb2231f5c2d6c42c9"
   },
   "kernel/time/Makefile": {
-   "bytes": 1296,
-   "sha256": "7201169809b9d21ee373baa41bd6eb7a3ecb1a25eabb678d614f42faa277921b"
+   "bytes": 1301,
+   "sha256": "7c8d4ae8e08d42daae6075e2f9fa6bf34eaaa70a7731aa685c5a4250b3351dad"
   },
   "lib/Kconfig.debug": {
    "bytes": 122214,
    "sha256": "035be7a760462142893813b9226ba03cd81cff6a72a25566b097d26ee8daa7ce"
   },
   "lib/Makefile": {
-   "bytes": 12938,
-   "sha256": "fd16b54d0058d75c79cb866399b75f00de7e651fa6ff0d7c1640885d6b07ce3b"
+   "bytes": 12953,
+   "sha256": "a81d4c80f6774ef64744ab7d7e194f6bbb65a719f99d36a24d4bcab6919a773a"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -2352,8 +2401,8 @@
    "sha256": "2414933569da90f6911c3b262d856e248c51ba51a791bfe2b1183d0ead905209"
   },
   "mm/Makefile": {
-   "bytes": 5533,
-   "sha256": "8376dbb3d96abd211ebd3afe02bd63925d4788cea674ec508ba6a64704aa8b65"
+   "bytes": 5543,
+   "sha256": "9e16c70195b2999ee7c1029e873ad9f883cc3c4113dcf635267cbf29d707a3ec"
   },
   "rust/bindings/bindings_helper.h": {
    "bytes": 9364,
@@ -2936,7 +2985,13 @@
   "kernel/irq/matrix.c",
   "lib/kunit/platform.c",
   "lib/kunit/attributes.c",
-  "mm/mseal.c"
+  "mm/mseal.c",
+  "lib/logic_pio.c",
+  "lib/iomap.c",
+  "kernel/time/clockevents.c",
+  "mm/vma_exec.c",
+  "mm/fadvise.c",
+  "kernel/locking/qspinlock.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2970,6 +3025,10 @@
   "lib/decompress_unzstd.c": {
    "bytes": 10527,
    "sha256": "a2ec8f555857a6e93303c2da58c5892ba3a303f4c3b9cd150dfe517520855b91"
+  },
+  "lib/decompress_unlzma.c": {
+   "bytes": 16227,
+   "sha256": "186e2a8be080c7c65512e4fcec043096a6d93a6d30355c3aec448095cab432aa"
   }
  },
  "format": 1,
@@ -3206,7 +3265,8 @@
   "0246-wave3-kunit-irq-time-decompress-rust.patch",
   "0247-wave3-kunit-time-locking-irq-rust.patch",
   "0248-wave3-dumpstack-kunit-decompress-rust.patch",
-  "0249-wave4-locking-irq-kunit-mm-rust.patch"
+  "0249-wave4-locking-irq-kunit-mm-rust.patch",
+  "0250-wave4b-lib-time-mm-locking-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

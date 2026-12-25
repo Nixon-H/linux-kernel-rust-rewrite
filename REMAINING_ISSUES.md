@@ -526,3 +526,11 @@ instructions with wrong immediates pass size comparison silently.
 Root cause: the constant was transcribed from memory during the ecb
 batch rather than header-verified; the object-verification composition
 checks in that batch did not cover the setkey propagation immediates.
+
+## qrwlock artifact REJECTED at integration verification (batch 0250)
+Subagent G's qrwlock_rust.rs uses `rust_helper_*` extern wrappers
+(rust_helper_arch_spin_lock etc) — symbols of the upstream Rust-for-Linux
+framework that do not exist in this transcription architecture. Correct
+composition: inline cmpxchg fast path + queued_spin_lock_slowpath extern +
+__preempt_count, as the verified qspinlock artifact demonstrates.
+Needs retranscription from the qspinlock pattern.

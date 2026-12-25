@@ -174,3 +174,48 @@ the commit, not the source comments.
   silently truncates and produces phantom patch-application failures.
   Check df before any reconstruction/copy step; the audit needs ~2.5GB
   headroom.
+- **pr_err/pr_warn/pr_info carry KERN_SOH prefixes**: "\x01" + level digit
+  ('3' err, '4' warn, '6' info, '7' debug) prepended to the format string.
+  printk/pr_* string pools will mismatch pristine byte-content without them.
+  _printk direct calls with raw strings (no level) have no prefix.
+- **rcu_read_lock/unlock are inline preempt-count compositions** in this
+  config: lock = incq %gs:__preempt_count only; unlock = decq + zero-test +
+  preempt_schedule_thunk slow path. Never declare them as extern fns —
+  they don't exist as symbols in vmlinux.
+- **LIST_HEAD statics**: self-referential quad pairs in .data — emit via
+  global_asm (.quad sym / .quad sym, balign 16), never zeroed Rust statics.
+- **CONFIG_BUG is NOT SET in this kernel**: WARN/WARN_ON/BUG compile out
+  entirely — no ud2, no exception tables, no printk, NOTHING. Only the
+  surrounding non-WARN control flow survives (e.g. bad_io_access keeps only
+  its counter decrement). Never transcribe WARN bodies as calls.
+
+## HARD RULE — wiring is central-only, no exceptions
+Subagents must NEVER edit Makefiles, NEVER delete C files, NEVER add
+CFLAGS lines. Three violations occurred in wave 4 (qrwlock defective +
+self-wired; init-mm/folio-compat dash-names mangled in Makefile;
+timeconv/timecounter defective + self-wired + C deleted). Every violation
+was caught by independent integration verification — but only because the
+parent sweeps wiring against the manifest before every closure.
+- **Sweep command class**: compare live Makefile `_rust.o` entries against
+  the manifest artifact set before EVERY build closure; investigate any
+  wired object not in the verified set or the current batch.
+- **Dash-named files keep their dashes**: init-mm.c -> init-mm_rust.rs /
+  init-mm_rust.o. Never rename dashes to underscores — the object name in
+  the Makefile must match a file that exists.
+- **Artifact rejection is normal**: qrwlock (rust_helper_* wrappers),
+  timeconv/timecounter (panics) rejected at integration. Rejected artifacts
+  go back for retranscription; they are not fixed ad hoc at integration.
+- **Tree freeze during closure**: no wiring changes between build start
+  and boot completion — mid-build wiring caused the stale-object trap twice.
+- **NEVER emit rust_helper_* externs**: those belong to the upstream
+  Rust-for-Linux framework which does not exist in this kernel. Every
+  primitive (spin_lock_init, atomic ops, cpu_relax, in_interrupt) must be
+  transcribed as its exact inline composition or as the real kernel extern
+  the pristine object references. Presence of any rust_helper_* undefined
+  = automatic rejection (caught in qrwlock, mmzone, and others).
+- **The reconstruction reads manifest["patch_series"], NOT the series file**:
+  both must be updated at every batch closure. A series-only update produces
+  a reconstruction missing the batch entirely — the control-hash failures
+  then mislead you into suspecting the patch. Symptom-key: control mismatches
+  on exactly the batch's Makefiles + "C sources still present" despite a
+  verified patch = missing manifest patch_series entry.

@@ -2554,3 +2554,29 @@ mm/mseal (FIRST mm migration — the mm vein opened), decompressor unzstd
 1224/224/0 identical. Audit 319/319 zero errors. Subagents E/F/J all complete
 with frozen byte-exact artifacts; wave-4 subagents K (mm small files) + L
 (unlzma/bunzip2 decoders) in flight.
+
+## Batch 0250 — wave-4b lib/time/mm/locking merge (326 artifacts)
+
+Seven NEW migrations: lib/logic_pio (PIO registry; LIST_HEAD self-referential
+global_asm emission, rcu-as-preempt-count inline compositions decoded),
+lib/iomap (26/26 exports byte-exact; port-IO in/out compositions; CONFIG_BUG-off
+discovery — WARN evaporates entirely), kernel/time/clockevents, mm/vma_exec,
+mm/fadvise, kernel/locking/qspinlock (MCS slowpath + prefetchw alternatives
+machinery), lib/decompress_unlzma boundary (Subagent L: 90-case fuzz clean).
+Boot identical to baseline (only build banner differs). Audit 326/326 zero errors.
+
+### Process archaeology — critical session lessons
+- Discovered batches 0202-0209 had already migrated msync/mmzone/interval_tree/
+  vma_init/init-mm/page_frag/qrwlock/timeconv/timecounter/task_work — the
+  underscore object names (init_mm_rust.o) are historical convention, NOT
+  violations. Initial misdiagnosis led to reverting legitimate wiring; full
+  recovery executed from reconstruction ground truth.
+- manifest-vs-tree integrity sweep now standard: found+fixed drift in mseal
+  (subagent post-integration edit), autoprobe, tick-common. Sweep result after
+  repair: 0 drift, 0 missing across all 319+7 artifacts.
+- Reconstruction reads manifest["patch_series"] not the series file — a
+  series-only update silently omits the whole batch from reconstruction.
+- Subagent L completed both big decompressors with 724-case bit-flip fuzz +
+  full-output-hash equivalence; bunzip2 staged for 0251.
+- Subagents G/I/J complete: spinlock (32/32 byte-exact), generic-chip (17/17
+  byte-exact) verified independently and staged for 0251.
