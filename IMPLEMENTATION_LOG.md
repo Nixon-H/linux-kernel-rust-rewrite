@@ -2036,3 +2036,52 @@ Validation: compile zero-warning (~1400 lines Rust), build PASS, boot
 sg walking loop exercised by boot-time crypto self-tests, byte-exact
 closure both directions (forward+reverse patch -R verified).
 Audit: 259/259 artifacts, 90/90 controls, 257/257 deletions, zero errors.
+
+## Batch 0232 — crypto/ctr.c — CLOSED audit-clean
+
+CTR mode + RFC3686 counter mode templates — 360 lines, first array-of-templates
+static in the program (crypto_ctr_tmpls[2] = {"ctr"}/{rfc3686}), standalone
+object wiring (obj-$(CONFIG_CRYPTO_CTR) += ctr_rust.o).
+
+Composition highlights — all object-verified against pristine:
+- skcipher-family instance machinery: spawn at inst+0x200 (sizeof
+  skcipher_instance probe-verified 0x200); init_tfm spawn arithmetic
+  movl $0x1a0/addq 0x20(%rbx) algebra closed — crt_alg in skcipher-space at
+  +0x20 (base tfm embedded at +0x8); init_tfm/free/exit_tfm EXACT size matches
+  (57=57, 29=29, 17=17); module init/exit exact (21=21).
+- rfc3686_crypt subreq assembly decoded wholesale: compiler uses iv pointer
+  as base register for ALL subreq stores (iv = subreq-0x10) — the apparent
+  self-referential movq %rsi, 0x18(%rsi) is the iv store itself; base@
+  req+0x20 layout cross-verified at tfm+0x40/complete+0x30/data+0x38/
+  flags+0x48; flags copied RAW unmasked (object-verified — no masking
+  upstream); be32(1) counter init movl $0x1000000 instruction-identical;
+  PTR_ALIGN arithmetic addq $0x50 identical.
+- setkey flags propagation instruction-exact per the SYS-REQ-MASK sweep
+  lesson: movl $0xfff00 / movl $0xfff000ff both objects — flag-mask
+  immediates verified explicitly, not just sizes.
+- ctr_create zero-stores + cra_blocksize=1 write at inst+0x84 identical;
+  extern call inventory in ctr_crypt IDENTICAL; .data template array
+  0x1a0=2*0xd0 bytes both objects with relocation offsets byte-identical
+  (0x48/0x118); .rodata.str1.1 rfc3686(%s) 0xc bytes both.
+- initcall6 section PROGBITS align-1 — the batch-0228 corruption check
+  class passes at object level.
+- modinfo: all 8 entries content-identical (file/license/description/
+  alias x4/import_ns) — emission order fragmented per the audited corpus
+  pattern; .discard.addressable clang-only section absent (not load-bearing,
+  discarded at link).
+- MaybeUninit exact transcription for the aligned keystream stack buffers
+  in final/inplace walkers (31-byte tmp + PTR_ALIGN).
+- shim: rust/helpers/crypto_ctr.c — constant-size 0x230 kzalloc through the
+  kmem_buckets chain (sizeof skcipher_instance 0x200 + skcipher_spawn 0x30);
+  control count 90 → 91.
+
+Environment catch: full-build failure in seq_buf_rust.rs traced to unsourced
+env.sh in operator shell — RUSTUP_TOOLCHAIN=1.100.1 is pinned; stable 1.95.0
+lacks c_variadic stability for seq_buf's variadic definition. Object verified
+and rebuilt with correct toolchain; batch_closure.py driver sources env.sh
+internally (operator error, not toolchain drift).
+
+Validation: compile zero-warning (1.100.1), build PASS (#151), vmlinux
+exactly-one-copy verification, boot 1231/0 with CTR self-test vectors
+exercised through the migrated templates, byte-exact closure both directions
+(reverse restores pristine ctr.c byte-exactly).
