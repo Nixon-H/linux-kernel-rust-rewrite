@@ -1845,3 +1845,16 @@ callbacks. prepare_alg default-installation branch structure exact.
 Validation: compile zero-warning, build PASS, boot 1231/0, byte-exact
 closure both directions. Audit: 249/249 artifacts, 86/86 controls,
 247/247 deletions, zero errors.
+
+## Batch 0222 — crypto/rng.c — CLOSED audit-clean
+
+RNG type registration + default-stdrng global state machinery. Key
+resolutions: CONFIG_CRYPTO_RNG stub compile-out (real del_default_rng
+absent from both objects exactly, rng_exit empty in .exit.text);
+get_random_bytes_wait two-extern composition object-verified; DEFINE_MUTEX
+all-zero statics with shapes identical (24/8/4 LOCAL bss); mutex-protected
+singleton with IS_ERR/PTR_ERR exact. Boot validation exercises the
+migrated stdrng path (crypto self-tests consume it). Review catches:
+wrapping arithmetic, modinfo length. Validation: compile zero-warning,
+build PASS, boot 1231/0, byte-exact closure both directions. Audit:
+250/250 artifacts, 86/86 controls, 248/248 deletions, zero errors.
