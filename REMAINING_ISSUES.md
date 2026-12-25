@@ -317,3 +317,29 @@ and silently breaks in costly ways when any piece is missing:
 6. Helper bindings: bindgen exposes `rust_helper_foo` as `bindings::foo` — the
    `rust_helper_` prefix is stripped in the Rust-visible name but kept as the
    link symbol. Artifacts must call the stripped names.
+
+## 2026-12-22 — preempt_enable composition divergence in banked artifacts (batch-0210 find)
+
+Object-level comparison during batch 0210 (kernel/irq_work.c) established
+that x86 `preempt_enable()`'s conditional schedule is the inline-asm call
+`asm volatile("call preempt_schedule_thunk" : ASM_CALL_CONSTRAINT)`, NOT
+a C function call. The composition banked in lib/vsprintf.c.rs and
+lib/test_objpool.c.rs uses an extern call to `preempt_schedule` — a real
+vmlinux symbol but the wrong entry discipline (the thunk exists for
+asm-level calling-convention reasons). Boot-tolerated because the
+conditional-schedule path rarely fires in exercised paths and the two
+symbols converge in practice, but object-level divergent. Refinement
+queued: replicate the asm-call-thunk form in both banked artifacts and
+revalidate. Same caution applies to any future preempt_enable consumer.
+
+## 2026-12-22 — WARN_ON_ONCE collapse refinement (batch-0210 find)
+
+The batch-0200 resolution "discarded side-effect-free WARN conditions
+transcribe to no code at all" is partially wrong: object-level evidence
+in kernel/irq_work.o shows pure memory-reading conditions (cpu_is_offline,
+in_nmi) DO survive in upstream's compiled object (the __cpu_online_mask
+undefined reference proves it). Correct resolution: the warn machinery
+collapses but the condition evaluation is emitted and discarded. Audit
+note: task_work.c.rs (batch 0209) transcribed WARN_ON_ONCE(in_nmi()) as
+zero code — behaviorally inert (pure reads) but object-shape divergent;
+queued for refinement alongside the preempt composition.
