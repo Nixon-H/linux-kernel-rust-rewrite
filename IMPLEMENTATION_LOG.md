@@ -1858,3 +1858,16 @@ migrated stdrng path (crypto self-tests consume it). Review catches:
 wrapping arithmetic, modinfo length. Validation: compile zero-warning,
 build PASS, boot 1231/0, byte-exact closure both directions. Audit:
 250/250 artifacts, 86/86 controls, 248/248 deletions, zero errors.
+
+## Batch 0223 — crypto/akcipher.c — CLOSED audit-clean
+
+Public Key Encryption type registration + synchronous request machinery.
+First-in-program classes banked: completion/swait composition
+(init/reinit inline exactness, "&x->wait" stringification), scatterlist
+consumption (bindgen-exposed, no mirrors), crypto_async_request/
+akcipher_request layouts object-verified (0x30/0x48), kzalloc GFP
+composition 0xdc0. Instruction-level convergence in sync_prep (leal
+0x48 identical, immediates exact). maskset=AHASH_MASK family variance
+caught and verified. Validation: compile zero-warning, build PASS, boot
+1231/0, byte-exact closure both directions. Audit: 251/251 artifacts,
+86/86 controls, 249/249 deletions, zero errors.
