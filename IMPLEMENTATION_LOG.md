@@ -2256,3 +2256,53 @@ Validation: compile zero-warning (1.100.1), build PASS (#156), boot 1231/0
 with hash self-tests through the migrated type registration, byte-exact
 closure both directions.
 Audit: 264/264 artifacts, 94/94 controls, 262/262 deletions, zero errors.
+
+## Batch 0237 — crypto/ahash.c — CLOSED audit-clean
+
+Asynchronous hash type hub — 1023 lines, the largest hash-family file:
+request chaining machinery, block-only buffering, fallback state migration
+(export/import through the fallback tfm), shash-adapter family, hash walk
+machinery. Composite crypto_hash-y wiring (fifth composite batch). Deep
+Rust-to-Rust consumption: crypto_shash_* API and crypto_shash_type static
+consumed from the batch-0236 shash artifact; memcpy_from_sglist from
+batch-0225 scatterwalk.
+
+Object-verification highlights:
+- crypto_type mirror correction with cross-batch significance: 7.3.7 has
+  SEVEN fn pointers (ctxsize/extsize/init_tfm/show/report/free/destroy)
+  and type-FIRST scalar ordering — rodata byte-identical after correction,
+  reloc offsets 0x8/0x10/0x28 exact. (Comment-level banked layouts in
+  earlier artifacts were misleading but rustc-computed layouts were
+  correct — arrays align-1 so cra_name@0x3c truth emerged naturally.)
+- init_tfm algebra decoded wholesale: statesize load at crt_alg-0x4,
+  reqsize store tfm-0x8, using_shash tfm-0x10, ctx tfm+0x20, cra_name
+  crt_alg+0x3c, setkey cmp crt_alg-0x20 vs ahash_nosetkey + testb $0x40
+  at crt_alg+0x21, orb $0x1 NEED_KEY bit-0 correct (SYS-NEEDKEY lesson),
+  cmp $0x209 MAX_SYNC_HASH probe-confirmed, movl $0x171 store exact
+- hash_digest composition decoded wholesale: single merged flags store
+  0x801 (ON_STACK|REQ_VIRT), fb double-cast cancellation (req->base.tfm
+  = tfm->fb direct 0x18 load), rep-stos memzero through fb tfm reqsize
+- verification-driven completion pass: initial transcription missed
+  crypto_ahash_init, crypto_has_ahash, crypto_hash_alg_has_setkey,
+  ahash_free_singlespawn_instance, crypto_alloc_ahash — caught by
+  export/undefined parity gates, transcribed, re-verified 26/26 exports
+- crypto_alloc_tfm_node 5-arity vs crypto_create_tfm_node 3-arity —
+  distinct functions, both object-verified (extern-arity lesson class)
+- crypto_grab_ahash frontend store at spawn+0x20 object-verified;
+  ahash_instance_ctx lea 0x210 exact
+- undefineds parity exact except memcpy/memset (documented LLVM
+  canonicalization variance — pristine fully inlines, rustc externs;
+  pure functions semantically identical)
+- modinfo content parity exact (crypto_hash composite prefix); emission
+  splits per-static sections merged at link — accepted emission variance
+
+Boot-counting correction of record: the "1231/225" figure propagated in
+prior summaries was a miscount from an earlier epoch — uniform methodology
+across boot logs 0220-0237 shows the true invariant 653 case-passes / 139
+suite rows / 0 failures. Batch-to-batch identity is the validation
+invariant; batch 0237 matches exactly with zero failures.
+
+Validation: compile zero-warning (1.100.1), build PASS (#157), boot
+653/139/0 identical to baseline with ahash machinery live, byte-exact
+closure both directions.
+Audit: 265/265 artifacts, 94/94 controls, 263/263 deletions, zero errors.

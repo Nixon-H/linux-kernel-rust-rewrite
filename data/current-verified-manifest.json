@@ -1847,12 +1847,19 @@
    "kind": "c_source",
    "sha256": "7022181af20acffcd88d4cc57f76f730007094dfc35a2c7b882f11853756a5f8",
    "source_path": "crypto/skcipher.c"
+  },
+  {
+   "artifact_path": "kernel-rust/crypto/ahash.c.rs",
+   "integrated_path": "crypto/ahash_rust.rs",
+   "kind": "c_source",
+   "sha256": "5e8e0e3db875126032d141aeb2f98bc2c0371ace4107a24957aebdb2a59a96f0",
+   "source_path": "crypto/ahash.c"
   }
  ],
  "control_files": {
   "crypto/Makefile": {
-   "bytes": 7601,
-   "sha256": "6f5c198046bf1474800f59d2e4a79e0e2e819e2da6f0b1e8bb493c26a2881997"
+   "bytes": 7606,
+   "sha256": "7aec18df982a7361ae070e6326c211a46e179350bc86df0f89808d7d82c14ff6"
   },
   "include/linux/bsearch.h": {
    "bytes": 279,
@@ -2489,7 +2496,8 @@
   "crypto/cts.c",
   "crypto/xts.c",
   "crypto/skcipher.c",
-  "crypto/shash.c"
+  "crypto/shash.c",
+  "crypto/ahash.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2726,7 +2734,8 @@
   "0233-crypto-cts-rust.patch",
   "0234-crypto-xts-rust.patch",
   "0235-crypto-skcipher-rust.patch",
-  "0236-crypto-shash-rust.patch"
+  "0236-crypto-shash-rust.patch",
+  "0237-crypto-ahash-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
