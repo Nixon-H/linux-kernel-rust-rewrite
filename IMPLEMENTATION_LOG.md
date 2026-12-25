@@ -2468,3 +2468,20 @@ static names per same-named crate pair. Corrective sweep applied to batch
 0241's artifact (hash refreshed in manifest); playbook updated. Exactly the
 latent-integration-defect class the continuous audit exists for — surfaced
 by stage-2 vmlinux linking, root-caused, fixed at source.
+
+## Batch 0243 — wave-1 parallel merge: 8 lib files — CLOSED
+
+First parallel-wave integration: crc family completed (crc32-main 105,
+crc64-main 93, crc-t10dif-main 89 — alongside prior crc4/7/8/16/ccitt/itu-t,
+the crc vein is fully migrated), xz_dec_syms, zstd common support (debug,
+error_private, zstd_common), lib/syscall. Transcription parallelized across
+subagents under TRANSCRIPTION_PLAYBOOK discipline; every artifact passed
+independent stage-3 review at integration (zero warnings/panics, exports
+exact, undefineds exact per file). Subagent A additionally ran userspace
+differential sweeps (lengths 0-2049, varying seeds) with identical outputs.
+CONFIG_CRC_OPTIMIZATIONS unset — no arch hooks exist in pristine objects;
+subagent correctly transcribed generic paths only. Boot: 1224/224/0
+identical — first parallel-wave boot validation. Integration harness
+(integrate_batch.sh) + multi-file patch generator (gen_batch_patch.sh) now
+banked infrastructure: parallel transcription, merged closure — one
+build/boot/audit per wave instead of per file.

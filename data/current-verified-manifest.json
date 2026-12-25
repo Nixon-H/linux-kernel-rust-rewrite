@@ -1889,6 +1889,62 @@
    "kind": "rust_source",
    "sha256": "66a6307f9a9d0a60548e8cfa370dedf5c60d8251d4b6da717abceacd7f94d891",
    "source_path": "crypto/aes.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/crc/crc32-main.c.rs",
+   "integrated_path": "lib/crc/crc32-main_rust.rs",
+   "kind": "rust_source",
+   "sha256": "e5986d31dc658a910145196357e4279c0a9191875dfb40601bcaa29c89b6dac0",
+   "source_path": "lib/crc/crc32-main.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/crc/crc64-main.c.rs",
+   "integrated_path": "lib/crc/crc64-main_rust.rs",
+   "kind": "rust_source",
+   "sha256": "13c4819df481e77b47d47c6d52f218ad5d524c66810835bb6f3d0f9f87725c04",
+   "source_path": "lib/crc/crc64-main.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/crc/crc-t10dif-main.c.rs",
+   "integrated_path": "lib/crc/crc-t10dif-main_rust.rs",
+   "kind": "rust_source",
+   "sha256": "842dba7a36ae67fbb1cb3cf54b15d9c0c9af06ed332081407eb91f0c94b77fbc",
+   "source_path": "lib/crc/crc-t10dif-main.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/xz/xz_dec_syms.c.rs",
+   "integrated_path": "lib/xz/xz_dec_syms_rust.rs",
+   "kind": "rust_source",
+   "sha256": "54d6e609dc1d83f92937f99f8c12a8b7ccdcf856481e3e058d1a52256083ba5c",
+   "source_path": "lib/xz/xz_dec_syms.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/zstd/common/debug.c.rs",
+   "integrated_path": "lib/zstd/common/debug_rust.rs",
+   "kind": "rust_source",
+   "sha256": "45b09d0ed120304a44af5b0326b3eb2e1cbf68d40558a83ed24e4e5b5d14f22f",
+   "source_path": "lib/zstd/common/debug.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/zstd/common/error_private.c.rs",
+   "integrated_path": "lib/zstd/common/error_private_rust.rs",
+   "kind": "rust_source",
+   "sha256": "9d9c5957e1125b5f45c9df2954f7d59b5f8a396b9ca497f5af3a330b5383b3ae",
+   "source_path": "lib/zstd/common/error_private.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/zstd/common/zstd_common.c.rs",
+   "integrated_path": "lib/zstd/common/zstd_common_rust.rs",
+   "kind": "rust_source",
+   "sha256": "8a3f808847585ee3c8024237a3a2b0e2dc4805229037da0c863449122b11cd63",
+   "source_path": "lib/zstd/common/zstd_common.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/syscall.c.rs",
+   "integrated_path": "lib/syscall_rust.rs",
+   "kind": "rust_source",
+   "sha256": "40958d05fcbe2d83ad5aabebad71b75eb063cdd157439abbc18449a93f050073",
+   "source_path": "lib/syscall.c"
   }
  ],
  "control_files": {
@@ -1941,8 +1997,8 @@
    "sha256": "035be7a760462142893813b9226ba03cd81cff6a72a25566b097d26ee8daa7ce"
   },
   "lib/Makefile": {
-   "bytes": 12888,
-   "sha256": "05c71dfc57cf304d2e881e2d67dcfaed19089c4035d4cf36308e7eb0bf7d9d06"
+   "bytes": 12893,
+   "sha256": "49add2d997cf36c94cde196d4e469117a97a33e5b2d1f3437388fa35a006339e"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -1953,8 +2009,8 @@
    "sha256": "4d16471066a6d6da0050493ae8f2e4d41eaadc00c83b97418fc0c324a3990589"
   },
   "lib/crc/Makefile": {
-   "bytes": 2420,
-   "sha256": "d035b6c4e80ccbf1b4b04b1cd99630ec0c77d9bbb95c7ad41ab872cd5c648b85"
+   "bytes": 2445,
+   "sha256": "a09e9bdbec4ffe1c228eaff4a371fb72a609db25b5c99a71ddcba34c4fc93fa9"
   },
   "lib/crc/tests/crc_kunit.c": {
    "bytes": 15740,
@@ -2267,6 +2323,14 @@
   "rust/helpers/crypto_skcipher.c": {
    "bytes": 529,
    "sha256": "11db24aad14684768c20ef3799efa51bc68b90142aa26ede13ddce90715aac72"
+  },
+  "lib/xz/Makefile": {
+   "bytes": 223,
+   "sha256": "d48b3a9db6d8e94b0d77a080fc37e6bf7e3d1ab28f70623101627af20780d234"
+  },
+  "lib/zstd/Makefile": {
+   "bytes": 1498,
+   "sha256": "054075775036cc4832a570bbb521eff15409c2ce9b023849e216fa65a85a6970"
   }
  },
  "deleted_c_sources": [
@@ -2537,7 +2601,15 @@
   "crypto/scompress.c",
   "crypto/acompress.c",
   "lib/crypto/aes.c",
-  "crypto/aes.c"
+  "crypto/aes.c",
+  "lib/crc/crc32-main.c",
+  "lib/crc/crc64-main.c",
+  "lib/crc/crc-t10dif-main.c",
+  "lib/xz/xz_dec_syms.c",
+  "lib/zstd/common/debug.c",
+  "lib/zstd/common/error_private.c",
+  "lib/zstd/common/zstd_common.c",
+  "lib/syscall.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2780,7 +2852,8 @@
   "0239-crypto-scompress-rust.patch",
   "0240-crypto-acompress-rust.patch",
   "0241-lib-crypto-aes-rust.patch",
-  "0242-crypto-aes-glue-rust.patch"
+  "0242-crypto-aes-glue-rust.patch",
+  "0243-wave1-lib-family-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
