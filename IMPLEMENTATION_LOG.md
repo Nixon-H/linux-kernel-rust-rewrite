@@ -1962,3 +1962,20 @@ CRYPTO_LSKCIPHER_FLAG_FINAL constant (SYS-ECB-FINAL-CONST, cosmetic,
 logged). Validation: compile zero-warning, build PASS, boot 1231/0,
 byte-exact closure both directions. Audit: 256/256 artifacts, 88/88
 controls, 254/254 deletions, zero errors.
+
+## Batch 0229 — crypto/algboss.c — CLOSED audit-clean
+
+Crypto algorithm manager — first-in-program composite-object wiring
+(cryptomgr-y := algboss_rust.o testmgr.o; KBUILD_MODNAME cryptomgr).
+Probe-thread composition near instruction-identical: larval arithmetic
+(0x1220/0x188/0x190/orb $0x20), tmpl create indirect *0x48 (fixed the
+Option-null-check divergence — upstream dereferences unconditionally),
+packed rtattr write movl $0x10084 instruction-identical, layout algebra
+closed via object immediates (param 0x1230, test_param 0x104 — object
+corrected the initial transcription). Parser: ctype table composition,
+nested-parenthesis scan with wrapping arithmetic (three panic-overflow
+fixes). Boot validation genuinely functional: cryptomgr probe/test
+threads execute for boot-time algorithm registrations. Validation:
+compile zero-warning, build PASS, boot 1231/0, byte-exact closure both
+directions. Audit: 257/257 artifacts, 89/89 controls, 255/255 deletions,
+zero errors.
