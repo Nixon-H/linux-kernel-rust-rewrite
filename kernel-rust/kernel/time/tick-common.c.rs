@@ -226,7 +226,10 @@ unsafe fn cpu_relax() {
 
 #[inline(always)]
 unsafe fn user_mode(regs: *const bindings::pt_regs) -> c_int {
-    unsafe { (((*regs).__bindgen_anon_1.cs as c_ulong) & 3) as c_int }
+    /* x86 user_mode() is a boolean: update_process_times() documents its
+     * argument as exactly 1 for user ticks and 0 for system ticks.  Do not
+     * leak the raw RPL value 3 into that API. */
+    unsafe { ((((*regs).__bindgen_anon_1.cs as c_ulong) & 3) != 0) as c_int }
 }
 
 #[inline(always)]

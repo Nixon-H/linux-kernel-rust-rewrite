@@ -1,0 +1,1475 @@
+diff --git a/kernel/Makefile b/kernel/Makefile
+index 7e1ee7a..4d4b0e9 100644
+--- a/kernel/Makefile
++++ b/kernel/Makefile
+@@ -8,7 +8,7 @@ obj-y     = fork.o exec_domain_rust.o exec_state_rust.o panic.o \
+ 	    sysctl.o capability.o ptrace.o user.o \
+ 	    signal.o sys.o umh.o workqueue.o pid.o task_work_rust.o \
+ 	    extable_rust.o params.o \
+-	    kthread.o sys_ni.o nsproxy.o nstree.o nscommon.o \
++	    kthread.o sys_ni.o nsproxy.o nstree.o nscommon_rust.o \
+ 	    notifier_rust.o ksysfs_rust.o cred.o reboot.o \
+ 	    async_rust.o range_rust.o smpboot.o ucount.o regset_rust.o ksyms_common_rust.o
+ 
+diff --git a/kernel/nscommon.c b/a/kernel/nscommon.c
+deleted file mode 100644
+index 3166c1f..0000000
+--- a/kernel/nscommon.c
++++ /dev/null
+@@ -1,317 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-/* Copyright (c) 2025 Christian Brauner <brauner@kernel.org> */
+-
+-#include <linux/ns_common.h>
+-#include <linux/nstree.h>
+-#include <linux/proc_ns.h>
+-#include <linux/user_namespace.h>
+-#include <linux/vfsdebug.h>
+-
+-#ifdef CONFIG_DEBUG_VFS
+-static void ns_debug(struct ns_common *ns, const struct proc_ns_operations *ops)
+-{
+-	switch (ns->ns_type) {
+-#ifdef CONFIG_CGROUPS
+-	case CLONE_NEWCGROUP:
+-		VFS_WARN_ON_ONCE(ops != &cgroupns_operations);
+-		break;
+-#endif
+-#ifdef CONFIG_IPC_NS
+-	case CLONE_NEWIPC:
+-		VFS_WARN_ON_ONCE(ops != &ipcns_operations);
+-		break;
+-#endif
+-	case CLONE_NEWNS:
+-		VFS_WARN_ON_ONCE(ops != &mntns_operations);
+-		break;
+-#ifdef CONFIG_NET_NS
+-	case CLONE_NEWNET:
+-		VFS_WARN_ON_ONCE(ops != &netns_operations);
+-		break;
+-#endif
+-#ifdef CONFIG_PID_NS
+-	case CLONE_NEWPID:
+-		VFS_WARN_ON_ONCE(ops != &pidns_operations);
+-		break;
+-#endif
+-#ifdef CONFIG_TIME_NS
+-	case CLONE_NEWTIME:
+-		VFS_WARN_ON_ONCE(ops != &timens_operations);
+-		break;
+-#endif
+-#ifdef CONFIG_USER_NS
+-	case CLONE_NEWUSER:
+-		VFS_WARN_ON_ONCE(ops != &userns_operations);
+-		break;
+-#endif
+-#ifdef CONFIG_UTS_NS
+-	case CLONE_NEWUTS:
+-		VFS_WARN_ON_ONCE(ops != &utsns_operations);
+-		break;
+-#endif
+-	}
+-}
+-#endif
+-
+-int __ns_common_init(struct ns_common *ns, u32 ns_type, const struct proc_ns_operations *ops, int inum)
+-{
+-	int ret = 0;
+-
+-	refcount_set(&ns->__ns_ref, 1);
+-	ns->stashed = NULL;
+-	ns->ops = ops;
+-	ns->ns_id = 0;
+-	ns->ns_type = ns_type;
+-	ns_tree_node_init(&ns->ns_tree_node);
+-	ns_tree_node_init(&ns->ns_unified_node);
+-	ns_tree_node_init(&ns->ns_owner_node);
+-	ns_tree_root_init(&ns->ns_owner_root);
+-
+-#ifdef CONFIG_DEBUG_VFS
+-	ns_debug(ns, ops);
+-#endif
+-
+-	if (inum)
+-		ns->inum = inum;
+-	else
+-		ret = proc_alloc_inum(&ns->inum);
+-	if (ret)
+-		return ret;
+-	/*
+-	 * Tree ref starts at 0. It's incremented when namespace enters
+-	 * active use (installed in nsproxy) and decremented when all
+-	 * active uses are gone. Initial namespaces are always active.
+-	 */
+-	if (is_ns_init_inum(ns))
+-		atomic_set(&ns->__ns_ref_active, 1);
+-	else
+-		atomic_set(&ns->__ns_ref_active, 0);
+-	return 0;
+-}
+-
+-void __ns_common_free(struct ns_common *ns)
+-{
+-	proc_free_inum(ns->inum);
+-}
+-
+-struct ns_common *__must_check ns_owner(struct ns_common *ns)
+-{
+-	struct user_namespace *owner;
+-
+-	if (unlikely(!ns->ops))
+-		return NULL;
+-	VFS_WARN_ON_ONCE(!ns->ops->owner);
+-	owner = ns->ops->owner(ns);
+-	VFS_WARN_ON_ONCE(!owner && ns != to_ns_common(&init_user_ns));
+-	if (!owner)
+-		return NULL;
+-	/* Skip init_user_ns as it's always active */
+-	if (owner == &init_user_ns)
+-		return NULL;
+-	return to_ns_common(owner);
+-}
+-
+-/*
+- * The active reference count works by having each namespace that gets
+- * created take a single active reference on its owning user namespace.
+- * That single reference is only released once the child namespace's
+- * active count itself goes down.
+- *
+- * A regular namespace tree might look as follow:
+- * Legend:
+- * + : adding active reference
+- * - : dropping active reference
+- * x : always active (initial namespace)
+- *
+- *
+- *                 net_ns          pid_ns
+- *                       \        /
+- *                        +      +
+- *                        user_ns1 (2)
+- *                            |
+- *                 ipc_ns     |     uts_ns
+- *                       \    |    /
+- *                        +   +   +
+- *                        user_ns2 (3)
+- *                            |
+- *            cgroup_ns       |       mnt_ns
+- *                     \      |      /
+- *                      x     x     x
+- *                      init_user_ns (1)
+- *
+- * If both net_ns and pid_ns put their last active reference on
+- * themselves it will cascade to user_ns1 dropping its own active
+- * reference and dropping one active reference on user_ns2:
+- *
+- *                 net_ns          pid_ns
+- *                       \        /
+- *                        -      -
+- *                        user_ns1 (0)
+- *                            |
+- *                 ipc_ns     |     uts_ns
+- *                       \    |    /
+- *                        +   -   +
+- *                        user_ns2 (2)
+- *                            |
+- *            cgroup_ns       |       mnt_ns
+- *                     \      |      /
+- *                      x     x     x
+- *                      init_user_ns (1)
+- *
+- * The iteration stops once we reach a namespace that still has active
+- * references.
+- */
+-void __ns_ref_active_put(struct ns_common *ns)
+-{
+-	/* Initial namespaces are always active. */
+-	if (is_ns_init_id(ns))
+-		return;
+-
+-	if (!atomic_dec_and_test(&ns->__ns_ref_active)) {
+-		VFS_WARN_ON_ONCE(__ns_ref_active_read(ns) < 0);
+-		return;
+-	}
+-
+-	VFS_WARN_ON_ONCE(is_ns_init_id(ns));
+-	VFS_WARN_ON_ONCE(!__ns_ref_read(ns));
+-
+-	for (;;) {
+-		ns = ns_owner(ns);
+-		if (!ns)
+-			return;
+-		VFS_WARN_ON_ONCE(is_ns_init_id(ns));
+-		if (!atomic_dec_and_test(&ns->__ns_ref_active)) {
+-			VFS_WARN_ON_ONCE(__ns_ref_active_read(ns) < 0);
+-			return;
+-		}
+-	}
+-}
+-
+-/*
+- * The active reference count works by having each namespace that gets
+- * created take a single active reference on its owning user namespace.
+- * That single reference is only released once the child namespace's
+- * active count itself goes down. This makes it possible to efficiently
+- * resurrect a namespace tree:
+- *
+- * A regular namespace tree might look as follow:
+- * Legend:
+- * + : adding active reference
+- * - : dropping active reference
+- * x : always active (initial namespace)
+- *
+- *
+- *                 net_ns          pid_ns
+- *                       \        /
+- *                        +      +
+- *                        user_ns1 (2)
+- *                            |
+- *                 ipc_ns     |     uts_ns
+- *                       \    |    /
+- *                        +   +   +
+- *                        user_ns2 (3)
+- *                            |
+- *            cgroup_ns       |       mnt_ns
+- *                     \      |      /
+- *                      x     x     x
+- *                      init_user_ns (1)
+- *
+- * If both net_ns and pid_ns put their last active reference on
+- * themselves it will cascade to user_ns1 dropping its own active
+- * reference and dropping one active reference on user_ns2:
+- *
+- *                 net_ns          pid_ns
+- *                       \        /
+- *                        -      -
+- *                        user_ns1 (0)
+- *                            |
+- *                 ipc_ns     |     uts_ns
+- *                       \    |    /
+- *                        +   -   +
+- *                        user_ns2 (2)
+- *                            |
+- *            cgroup_ns       |       mnt_ns
+- *                     \      |      /
+- *                      x     x     x
+- *                      init_user_ns (1)
+- *
+- * Assume the whole tree is dead but all namespaces are still active:
+- *
+- *                 net_ns          pid_ns
+- *                       \        /
+- *                        -      -
+- *                        user_ns1 (0)
+- *                            |
+- *                 ipc_ns     |     uts_ns
+- *                       \    |    /
+- *                        -   -   -
+- *                        user_ns2 (0)
+- *                            |
+- *            cgroup_ns       |       mnt_ns
+- *                     \      |      /
+- *                      x     x     x
+- *                      init_user_ns (1)
+- *
+- * Now assume the net_ns gets resurrected (.e.g., via the SIOCGSKNS ioctl()):
+- *
+- *                 net_ns          pid_ns
+- *                       \        /
+- *                        +      -
+- *                        user_ns1 (0)
+- *                            |
+- *                 ipc_ns     |     uts_ns
+- *                       \    |    /
+- *                        -   +   -
+- *                        user_ns2 (0)
+- *                            |
+- *            cgroup_ns       |       mnt_ns
+- *                     \      |      /
+- *                      x     x     x
+- *                      init_user_ns (1)
+- *
+- * If net_ns had a zero reference count and we bumped it we also need to
+- * take another reference on its owning user namespace. Similarly, if
+- * pid_ns had a zero reference count it also needs to take another
+- * reference on its owning user namespace. So both net_ns and pid_ns
+- * will each have their own reference on the owning user namespace.
+- *
+- * If the owning user namespace user_ns1 had a zero reference count then
+- * it also needs to take another reference on its owning user namespace
+- * and so on.
+- */
+-void __ns_ref_active_get(struct ns_common *ns)
+-{
+-	int prev;
+-
+-	/* Initial namespaces are always active. */
+-	if (is_ns_init_id(ns))
+-		return;
+-
+-	/* If we didn't resurrect the namespace we're done. */
+-	prev = atomic_fetch_add(1, &ns->__ns_ref_active);
+-	VFS_WARN_ON_ONCE(prev < 0);
+-	if (likely(prev))
+-		return;
+-
+-	/*
+-	 * We did resurrect it. Walk the ownership hierarchy upwards
+-	 * until we found an owning user namespace that is active.
+-	 */
+-	for (;;) {
+-		ns = ns_owner(ns);
+-		if (!ns)
+-			return;
+-
+-		VFS_WARN_ON_ONCE(is_ns_init_id(ns));
+-		prev = atomic_fetch_add(1, &ns->__ns_ref_active);
+-		VFS_WARN_ON_ONCE(prev < 0);
+-		if (likely(prev))
+-			return;
+-	}
+-}
+-
+-bool may_see_all_namespaces(void)
+-{
+-	return (task_active_pid_ns(current) == &init_pid_ns) &&
+-	       ns_capable_noaudit(init_pid_ns.user_ns, CAP_SYS_ADMIN);
+-}
+diff --git a/kernel/time/Makefile b/kernel/time/Makefile
+index 235868d..067552e 100644
+--- a/kernel/time/Makefile
++++ b/kernel/time/Makefile
+@@ -6,7 +6,7 @@ CFLAGS_sched_clock.o += -DDISABLE_BRANCH_PROFILING
+ endif
+ 
+ obj-y += time.o timer.o hrtimer.o sleep_timeout_rust.o
+-obj-y += timekeeping.o ntp.o clocksource.o jiffies_rust.o timer_list.o
++obj-y += timekeeping.o ntp.o clocksource.o jiffies_rust.o timer_list_rust.o
+ obj-y += timeconv_rust.o timecounter_rust.o alarmtimer.o
+ 
+ ifeq ($(CONFIG_POSIX_TIMERS),y)
+@@ -26,7 +26,7 @@ obj-$(CONFIG_LEGACY_TIMER_TICK)			+= tick-legacy.o
+ ifeq ($(CONFIG_SMP),y)
+  obj-$(CONFIG_NO_HZ_COMMON)			+= timer_migration.o
+ endif
+-obj-$(CONFIG_GENERIC_GETTIMEOFDAY)		+= vsyscall.o
++obj-$(CONFIG_GENERIC_GETTIMEOFDAY)		+= vsyscall_rust.o
+ obj-$(CONFIG_DEBUG_FS)				+= timekeeping_debug.o
+ obj-$(CONFIG_TEST_UDELAY)			+= test_udelay.o
+ obj-$(CONFIG_TIME_NS)				+= namespace.o
+diff --git a/kernel/time/vsyscall.c b/a/kernel/time/vsyscall.c
+deleted file mode 100644
+index 0e4b499..0000000
+--- a/kernel/time/vsyscall.c
++++ /dev/null
+@@ -1,209 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Copyright 2019 ARM Ltd.
+- *
+- * Generic implementation of update_vsyscall and update_vsyscall_tz.
+- *
+- * Based on the x86 specific implementation.
+- */
+-
+-#include <linux/hrtimer.h>
+-#include <linux/timekeeper_internal.h>
+-#include <vdso/datapage.h>
+-#include <vdso/helpers.h>
+-#include <vdso/vsyscall.h>
+-
+-#include "timekeeping_internal.h"
+-
+-static inline void fill_clock_configuration(struct vdso_clock *vc, const struct tk_read_base *base)
+-{
+-	vc->cycle_last	= base->cycle_last;
+-#ifdef CONFIG_GENERIC_VDSO_OVERFLOW_PROTECT
+-	vc->max_cycles	= base->clock->max_cycles;
+-#endif
+-	vc->mask	= base->mask;
+-	vc->mult	= base->mult;
+-	vc->shift	= base->shift;
+-}
+-
+-static inline void update_vdso_time_data(struct vdso_time_data *vdata, struct timekeeper *tk)
+-{
+-	struct vdso_clock *vc = vdata->clock_data;
+-	struct vdso_timestamp *vdso_ts;
+-	u64 nsec, sec;
+-
+-	fill_clock_configuration(&vc[CS_HRES_COARSE],	&tk->tkr_mono);
+-	fill_clock_configuration(&vc[CS_RAW],		&tk->tkr_raw);
+-
+-	/* CLOCK_MONOTONIC */
+-	vdso_ts		= &vc[CS_HRES_COARSE].basetime[CLOCK_MONOTONIC];
+-	vdso_ts->sec	= tk->xtime_sec + tk->wall_to_monotonic.tv_sec;
+-
+-	nsec = tk->tkr_mono.xtime_nsec;
+-	nsec += ((u64)tk->wall_to_monotonic.tv_nsec << tk->tkr_mono.shift);
+-	vdso_ts->sec	+= __iter_div64_u64_rem(nsec, (u64)NSEC_PER_SEC << tk->tkr_mono.shift,
+-						&vdso_ts->nsec);
+-
+-	/* Copy MONOTONIC time for BOOTTIME */
+-	sec	= vdso_ts->sec;
+-	nsec	= vdso_ts->nsec;
+-	/* Add the boot offset */
+-	sec	+= tk->monotonic_to_boot.tv_sec;
+-	nsec	+= (u64)tk->monotonic_to_boot.tv_nsec << tk->tkr_mono.shift;
+-
+-	/* CLOCK_BOOTTIME */
+-	vdso_ts		= &vc[CS_HRES_COARSE].basetime[CLOCK_BOOTTIME];
+-	vdso_ts->sec	= sec;
+-	vdso_ts->sec	+= __iter_div64_u64_rem(nsec, (u64)NSEC_PER_SEC << tk->tkr_mono.shift,
+-						&vdso_ts->nsec);
+-
+-	/* CLOCK_MONOTONIC_RAW */
+-	vdso_ts		= &vc[CS_RAW].basetime[CLOCK_MONOTONIC_RAW];
+-	vdso_ts->sec	= tk->raw_sec;
+-	vdso_ts->nsec	= tk->tkr_raw.xtime_nsec;
+-
+-	/* CLOCK_TAI */
+-	vdso_ts		= &vc[CS_HRES_COARSE].basetime[CLOCK_TAI];
+-	vdso_ts->sec	= tk->xtime_sec + (s64)tk->tai_offset;
+-	vdso_ts->nsec	= tk->tkr_mono.xtime_nsec;
+-}
+-
+-void update_vsyscall(struct timekeeper *tk)
+-{
+-	struct vdso_time_data *vdata = vdso_k_time_data;
+-	struct vdso_clock *vc = vdata->clock_data;
+-	struct vdso_timestamp *vdso_ts;
+-	s32 clock_mode;
+-	u64 nsec;
+-
+-	/* copy vsyscall data */
+-	vdso_write_begin(vdata);
+-
+-	clock_mode = tk->tkr_mono.clock->vdso_clock_mode;
+-	vc[CS_HRES_COARSE].clock_mode	= clock_mode;
+-	vc[CS_RAW].clock_mode		= clock_mode;
+-
+-	/* CLOCK_REALTIME also required for time() */
+-	vdso_ts		= &vc[CS_HRES_COARSE].basetime[CLOCK_REALTIME];
+-	vdso_ts->sec	= tk->xtime_sec;
+-	vdso_ts->nsec	= tk->tkr_mono.xtime_nsec;
+-
+-	/* CLOCK_REALTIME_COARSE */
+-	vdso_ts		= &vc[CS_HRES_COARSE].basetime[CLOCK_REALTIME_COARSE];
+-	vdso_ts->sec	= tk->xtime_sec;
+-	vdso_ts->nsec	= tk->coarse_nsec;
+-
+-	/* CLOCK_MONOTONIC_COARSE */
+-	vdso_ts		= &vc[CS_HRES_COARSE].basetime[CLOCK_MONOTONIC_COARSE];
+-	vdso_ts->sec	= tk->xtime_sec + tk->wall_to_monotonic.tv_sec;
+-	nsec		= tk->coarse_nsec;
+-	nsec		= nsec + tk->wall_to_monotonic.tv_nsec;
+-	vdso_ts->sec	+= __iter_div_u64_rem(nsec, NSEC_PER_SEC, &vdso_ts->nsec);
+-
+-	/*
+-	 * Read without the seqlock held by clock_getres().
+-	 */
+-	WRITE_ONCE(vdata->hrtimer_res, hrtimer_resolution);
+-
+-	/*
+-	 * If the current clocksource is not VDSO capable, then spare the
+-	 * update of the high resolution parts.
+-	 */
+-	if (clock_mode != VDSO_CLOCKMODE_NONE)
+-		update_vdso_time_data(vdata, tk);
+-
+-	__arch_update_vdso_clock(&vc[CS_HRES_COARSE]);
+-	__arch_update_vdso_clock(&vc[CS_RAW]);
+-
+-	vdso_write_end(vdata);
+-
+-	__arch_sync_vdso_time_data(vdata);
+-}
+-
+-void update_vsyscall_tz(void)
+-{
+-	struct vdso_time_data *vdata = vdso_k_time_data;
+-
+-	vdata->tz_minuteswest = sys_tz.tz_minuteswest;
+-	vdata->tz_dsttime = sys_tz.tz_dsttime;
+-
+-	__arch_sync_vdso_time_data(vdata);
+-}
+-
+-#ifdef CONFIG_POSIX_AUX_CLOCKS
+-void vdso_time_update_aux(struct timekeeper *tk)
+-{
+-	struct vdso_time_data *vdata = vdso_k_time_data;
+-	struct vdso_timestamp *vdso_ts;
+-	struct vdso_clock *vc;
+-	s32 clock_mode;
+-	u64 nsec;
+-
+-	vc = &vdata->aux_clock_data[tk->id - TIMEKEEPER_AUX_FIRST];
+-	vdso_ts = &vc->basetime[VDSO_BASE_AUX];
+-	clock_mode = tk->tkr_mono.clock->vdso_clock_mode;
+-	if (!tk->clock_valid)
+-		clock_mode = VDSO_CLOCKMODE_NONE;
+-
+-	/* copy vsyscall data */
+-	vdso_write_begin_clock(vc);
+-
+-	vc->clock_mode = clock_mode;
+-
+-	if (clock_mode != VDSO_CLOCKMODE_NONE) {
+-		fill_clock_configuration(vc, &tk->tkr_mono);
+-
+-		vdso_ts->sec = tk->xtime_sec + tk->monotonic_to_aux.tv_sec;
+-
+-		nsec = tk->tkr_mono.xtime_nsec;
+-		nsec += (u64)tk->monotonic_to_aux.tv_nsec << tk->tkr_mono.shift;
+-		vdso_ts->sec += __iter_div64_u64_rem(nsec,
+-						     (u64)NSEC_PER_SEC << tk->tkr_mono.shift,
+-						     &vdso_ts->nsec);
+-	}
+-
+-	__arch_update_vdso_clock(vc);
+-
+-	vdso_write_end_clock(vc);
+-
+-	__arch_sync_vdso_time_data(vdata);
+-}
+-#endif
+-
+-/**
+- * vdso_update_begin - Start of a VDSO update section
+- *
+- * Allows architecture code to safely update the architecture specific VDSO
+- * data. Disables interrupts, acquires timekeeper lock to serialize against
+- * concurrent updates from timekeeping and invalidates the VDSO data
+- * sequence counter to prevent concurrent readers from accessing
+- * inconsistent data.
+- *
+- * Returns: Saved interrupt flags which need to be handed in to
+- * vdso_update_end().
+- */
+-unsigned long vdso_update_begin(void)
+-{
+-	struct vdso_time_data *vdata = vdso_k_time_data;
+-	unsigned long flags = timekeeper_lock_irqsave();
+-
+-	vdso_write_begin(vdata);
+-	return flags;
+-}
+-
+-/**
+- * vdso_update_end - End of a VDSO update section
+- * @flags:	Interrupt flags as returned from vdso_update_begin()
+- *
+- * Pairs with vdso_update_begin(). Marks vdso data consistent, invokes data
+- * synchronization if the architecture requires it, drops timekeeper lock
+- * and restores interrupt flags.
+- */
+-void vdso_update_end(unsigned long flags)
+-{
+-	struct vdso_time_data *vdata = vdso_k_time_data;
+-
+-	vdso_write_end(vdata);
+-	__arch_sync_vdso_time_data(vdata);
+-	timekeeper_unlock_irqrestore(flags);
+-}
+diff --git a/kernel/time/timer_list.c b/a/kernel/time/timer_list.c
+deleted file mode 100644
+index 0406bf4..0000000
+--- a/kernel/time/timer_list.c
++++ /dev/null
+@@ -1,358 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * List pending timers
+- *
+- * Copyright(C) 2006, Red Hat, Inc., Ingo Molnar
+- */
+-
+-#include <linux/proc_fs.h>
+-#include <linux/module.h>
+-#include <linux/spinlock.h>
+-#include <linux/sched.h>
+-#include <linux/seq_file.h>
+-#include <linux/kallsyms.h>
+-#include <linux/nmi.h>
+-
+-#include <linux/uaccess.h>
+-
+-#include "tick-internal.h"
+-
+-struct timer_list_iter {
+-	int cpu;
+-	bool second_pass;
+-	ktime_t now;
+-};
+-
+-/*
+- * This allows printing both to /proc/timer_list and
+- * to the console (on SysRq-Q):
+- */
+-__printf(2, 3)
+-static void SEQ_printf(struct seq_file *m, const char *fmt, ...)
+-{
+-	va_list args;
+-
+-	va_start(args, fmt);
+-
+-	if (m)
+-		seq_vprintf(m, fmt, args);
+-	else
+-		vprintk(fmt, args);
+-
+-	va_end(args);
+-}
+-
+-static void
+-print_timer(struct seq_file *m, struct hrtimer *taddr, struct hrtimer *timer,
+-	    int idx, ktime_t now)
+-{
+-	SEQ_printf(m, " #%d: <%p>, %ps", idx, taddr, ACCESS_PRIVATE(timer, function));
+-	SEQ_printf(m, ", S:%02x", timer->is_queued);
+-	SEQ_printf(m, "\n");
+-	SEQ_printf(m, " # expires at %lld-%lld nsecs [in %lld to %lld nsecs]\n",
+-		(long long)hrtimer_get_softexpires(timer),
+-		(long long)hrtimer_get_expires(timer),
+-		(long long)ktime_sub(hrtimer_get_softexpires(timer), now),
+-		(long long)ktime_sub(hrtimer_get_expires(timer), now));
+-}
+-
+-static void print_active_timers(struct seq_file *m, struct hrtimer_clock_base *base, ktime_t now)
+-{
+-	struct timerqueue_linked_node *curr;
+-	struct hrtimer *timer, tmp;
+-	unsigned long next = 0, i;
+-	unsigned long flags;
+-
+-next_one:
+-	i = 0;
+-
+-	touch_nmi_watchdog();
+-
+-	raw_spin_lock_irqsave(&base->cpu_base->lock, flags);
+-
+-	curr = timerqueue_linked_first(&base->active);
+-	/*
+-	 * Crude but we have to do this O(N*N) thing, because
+-	 * we have to unlock the base when printing:
+-	 */
+-	while (curr && i < next) {
+-		curr = timerqueue_linked_next(curr);
+-		i++;
+-	}
+-
+-	if (curr) {
+-
+-		timer = container_of(curr, struct hrtimer, node);
+-		tmp = *timer;
+-		raw_spin_unlock_irqrestore(&base->cpu_base->lock, flags);
+-
+-		print_timer(m, timer, &tmp, i, now);
+-		next++;
+-		goto next_one;
+-	}
+-	raw_spin_unlock_irqrestore(&base->cpu_base->lock, flags);
+-}
+-
+-static void
+-print_base(struct seq_file *m, struct hrtimer_clock_base *base, ktime_t now)
+-{
+-	SEQ_printf(m, "  .base:       %p\n", base);
+-	SEQ_printf(m, "  .index:      %d\n", base->index);
+-
+-	SEQ_printf(m, "  .resolution: %u nsecs\n", hrtimer_resolution);
+-#ifdef CONFIG_HIGH_RES_TIMERS
+-	SEQ_printf(m, "  .offset:     %lld nsecs\n",
+-		   (long long) base->offset);
+-#endif
+-	SEQ_printf(m,   "active timers:\n");
+-	print_active_timers(m, base, ktime_add(now, base->offset));
+-}
+-
+-static void print_cpu(struct seq_file *m, int cpu, ktime_t now)
+-{
+-	struct hrtimer_cpu_base *cpu_base = &per_cpu(hrtimer_bases, cpu);
+-	int i;
+-
+-	SEQ_printf(m, "cpu: %d\n", cpu);
+-	for (i = 0; i < HRTIMER_MAX_CLOCK_BASES; i++) {
+-		SEQ_printf(m, " clock %d:\n", i);
+-		print_base(m, cpu_base->clock_base + i, now);
+-	}
+-
+-#define DIAG_READ(x) data_race(READ_ONCE(x))
+-
+-#define P(x)				     \
+-	SEQ_printf(m, "  .%-15s: %llu\n", #x, \
+-		   (unsigned long long)DIAG_READ(cpu_base->x))
+-#define P_ktime(x) \
+-	SEQ_printf(m, "  .%-15s: %lld nsecs\n", #x, (long long)DIAG_READ(cpu_base->x))
+-
+-#ifdef CONFIG_HIGH_RES_TIMERS
+-	P_ktime(expires_next);
+-	P(hres_active);
+-	P(nr_events);
+-	P(nr_retries);
+-	P(nr_hangs);
+-	P(max_hang_time);
+-#endif
+-#undef P
+-#undef P_ktime
+-
+-#ifdef CONFIG_TICK_ONESHOT
+-# define P(x) \
+-	SEQ_printf(m, "  .%-15s: %llu\n", #x, \
+-		   (unsigned long long)DIAG_READ(ts->x))
+-# define P_ktime(x) \
+-	SEQ_printf(m, "  .%-15s: %lld nsecs\n", #x, (long long)DIAG_READ(ts->x))
+-# define P_flag(x, f)			    \
+-	SEQ_printf(m, "  .%-15s: %d\n", #x, !!(DIAG_READ(ts->flags) & (f)))
+-
+-	{
+-		struct tick_sched *ts = tick_get_tick_sched(cpu);
+-		P_flag(nohz, TS_FLAG_NOHZ);
+-		P_flag(highres, TS_FLAG_HIGHRES);
+-		P_ktime(last_tick);
+-		P_flag(tick_stopped, TS_FLAG_STOPPED);
+-		P(idle_calls);
+-		P(idle_sleeps);
+-		P_ktime(idle_entrytime);
+-		P_ktime(idle_waketime);
+-		P(last_jiffies);
+-		P(next_timer);
+-		P_ktime(idle_expires);
+-		SEQ_printf(m, "jiffies: %llu\n",
+-			   (unsigned long long)jiffies);
+-	}
+-#endif
+-
+-#undef P
+-#undef P_ktime
+-#undef P_flag
+-#undef DIAG_READ
+-	SEQ_printf(m, "\n");
+-}
+-
+-#ifdef CONFIG_GENERIC_CLOCKEVENTS
+-static void
+-print_tickdevice(struct seq_file *m, struct tick_device *td, int cpu)
+-{
+-	struct clock_event_device *dev = td->evtdev;
+-
+-	touch_nmi_watchdog();
+-
+-	SEQ_printf(m, "Tick Device: mode:     %d\n", td->mode);
+-	if (cpu < 0)
+-		SEQ_printf(m, "Broadcast device\n");
+-	else
+-		SEQ_printf(m, "Per CPU device: %d\n", cpu);
+-
+-	SEQ_printf(m, "Clock Event Device: ");
+-	if (!dev) {
+-		SEQ_printf(m, "<NULL>\n");
+-		return;
+-	}
+-	SEQ_printf(m, "%s\n", dev->name);
+-	SEQ_printf(m, " max_delta_ns:   %llu\n",
+-		   (unsigned long long) dev->max_delta_ns);
+-	SEQ_printf(m, " min_delta_ns:   %llu\n",
+-		   (unsigned long long) dev->min_delta_ns);
+-	SEQ_printf(m, " mult:           %u\n", dev->mult);
+-	SEQ_printf(m, " shift:          %u\n", dev->shift);
+-	SEQ_printf(m, " mode:           %d\n", clockevent_get_state(dev));
+-	SEQ_printf(m, " next_event:     %lld nsecs\n", (long long)dev->next_event);
+-
+-	SEQ_printf(m, " set_next_event: %ps\n", dev->set_next_event);
+-
+-	if (dev->set_state_shutdown)
+-		SEQ_printf(m, " shutdown:       %ps\n",
+-			dev->set_state_shutdown);
+-
+-	if (dev->set_state_periodic)
+-		SEQ_printf(m, " periodic:       %ps\n",
+-			dev->set_state_periodic);
+-
+-	if (dev->set_state_oneshot)
+-		SEQ_printf(m, " oneshot:        %ps\n",
+-			dev->set_state_oneshot);
+-
+-	if (dev->set_state_oneshot_stopped)
+-		SEQ_printf(m, " oneshot stopped: %ps\n",
+-			dev->set_state_oneshot_stopped);
+-
+-	if (dev->tick_resume)
+-		SEQ_printf(m, " resume:         %ps\n",
+-			dev->tick_resume);
+-
+-	SEQ_printf(m, " event_handler:  %ps\n", dev->event_handler);
+-	SEQ_printf(m, "\n");
+-	SEQ_printf(m, " retries:        %lu\n", dev->retries);
+-
+-#ifdef CONFIG_GENERIC_CLOCKEVENTS_BROADCAST
+-	if (cpu >= 0) {
+-		const struct clock_event_device *wd = tick_get_wakeup_device(cpu);
+-
+-		SEQ_printf(m, "Wakeup Device: %s\n", wd ? wd->name : "<NULL>");
+-	}
+-#endif
+-	SEQ_printf(m, "\n");
+-}
+-
+-static void timer_list_show_tickdevices_header(struct seq_file *m)
+-{
+-#ifdef CONFIG_GENERIC_CLOCKEVENTS_BROADCAST
+-	print_tickdevice(m, tick_get_broadcast_device(), -1);
+-	SEQ_printf(m, "tick_broadcast_mask: %*pb\n",
+-		   cpumask_pr_args(tick_get_broadcast_mask()));
+-#ifdef CONFIG_TICK_ONESHOT
+-	SEQ_printf(m, "tick_broadcast_oneshot_mask: %*pb\n",
+-		   cpumask_pr_args(tick_get_broadcast_oneshot_mask()));
+-#endif
+-	SEQ_printf(m, "\n");
+-#endif
+-}
+-#endif
+-
+-static inline void timer_list_header(struct seq_file *m, ktime_t now)
+-{
+-	SEQ_printf(m, "Timer List Version: v0.11\n");
+-	SEQ_printf(m, "HRTIMER_MAX_CLOCK_BASES: %d\n", HRTIMER_MAX_CLOCK_BASES);
+-	SEQ_printf(m, "now at %lld nsecs\n", (long long)now);
+-	SEQ_printf(m, "\n");
+-}
+-
+-void sysrq_timer_list_show(void)
+-{
+-	ktime_t now = ktime_get();
+-	int cpu;
+-
+-	timer_list_header(NULL, now);
+-
+-	for_each_online_cpu(cpu)
+-		print_cpu(NULL, cpu, now);
+-
+-#ifdef CONFIG_GENERIC_CLOCKEVENTS
+-	timer_list_show_tickdevices_header(NULL);
+-	for_each_online_cpu(cpu)
+-		print_tickdevice(NULL, tick_get_device(cpu), cpu);
+-#endif
+-	return;
+-}
+-
+-#ifdef CONFIG_PROC_FS
+-static int timer_list_show(struct seq_file *m, void *v)
+-{
+-	struct timer_list_iter *iter = v;
+-
+-	if (iter->cpu == -1 && !iter->second_pass)
+-		timer_list_header(m, iter->now);
+-	else if (!iter->second_pass)
+-		print_cpu(m, iter->cpu, iter->now);
+-#ifdef CONFIG_GENERIC_CLOCKEVENTS
+-	else if (iter->cpu == -1 && iter->second_pass)
+-		timer_list_show_tickdevices_header(m);
+-	else
+-		print_tickdevice(m, tick_get_device(iter->cpu), iter->cpu);
+-#endif
+-	return 0;
+-}
+-
+-static void *move_iter(struct timer_list_iter *iter, loff_t offset)
+-{
+-	for (; offset; offset--) {
+-		iter->cpu = cpumask_next(iter->cpu, cpu_online_mask);
+-		if (iter->cpu >= nr_cpu_ids) {
+-#ifdef CONFIG_GENERIC_CLOCKEVENTS
+-			if (!iter->second_pass) {
+-				iter->cpu = -1;
+-				iter->second_pass = true;
+-			} else
+-				return NULL;
+-#else
+-			return NULL;
+-#endif
+-		}
+-	}
+-	return iter;
+-}
+-
+-static void *timer_list_start(struct seq_file *file, loff_t *offset)
+-{
+-	struct timer_list_iter *iter = file->private;
+-
+-	if (!*offset)
+-		iter->now = ktime_get();
+-	iter->cpu = -1;
+-	iter->second_pass = false;
+-	return move_iter(iter, *offset);
+-}
+-
+-static void *timer_list_next(struct seq_file *file, void *v, loff_t *offset)
+-{
+-	struct timer_list_iter *iter = file->private;
+-	++*offset;
+-	return move_iter(iter, 1);
+-}
+-
+-static void timer_list_stop(struct seq_file *seq, void *v)
+-{
+-}
+-
+-static const struct seq_operations timer_list_sops = {
+-	.start = timer_list_start,
+-	.next = timer_list_next,
+-	.stop = timer_list_stop,
+-	.show = timer_list_show,
+-};
+-
+-static int __init init_timer_list_procfs(void)
+-{
+-	struct proc_dir_entry *pe;
+-
+-	pe = proc_create_seq_private("timer_list", 0400, NULL, &timer_list_sops,
+-			sizeof(struct timer_list_iter), NULL);
+-	if (!pe)
+-		return -ENOMEM;
+-	return 0;
+-}
+-__initcall(init_timer_list_procfs);
+-#endif
+diff --git a/kernel/entry/Makefile b/kernel/entry/Makefile
+index 0751606..aabc779 100644
+--- a/kernel/entry/Makefile
++++ b/kernel/entry/Makefile
+@@ -12,7 +12,7 @@ ccflags-$(CONFIG_TRACE_BRANCH_PROFILING) += -DDISABLE_BRANCH_PROFILING
+ CFLAGS_REMOVE_common.o	 = -fstack-protector -fstack-protector-strong
+ CFLAGS_common.o		+= -fno-stack-protector
+ 
+-obj-$(CONFIG_GENERIC_IRQ_ENTRY) 	+= common.o
++obj-$(CONFIG_GENERIC_IRQ_ENTRY) 	+= common_rust.o
+ obj-$(CONFIG_GENERIC_SYSCALL) 		+= syscall_common_rust.o
+ obj-$(CONFIG_SYSCALL_USER_DISPATCH)	+= syscall_user_dispatch.o
+ obj-$(CONFIG_VIRT_XFER_TO_GUEST_WORK)	+= virt.o
+diff --git a/kernel/entry/common.c b/a/kernel/entry/common.c
+deleted file mode 100644
+index e3d381f..0000000
+--- a/kernel/entry/common.c
++++ /dev/null
+@@ -1,205 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-
+-#include <linux/futex.h>
+-#include <linux/highmem.h>
+-#include <linux/irq-entry-common.h>
+-#include <linux/jump_label.h>
+-#include <linux/kmsan.h>
+-#include <linux/livepatch.h>
+-#include <linux/resume_user_mode.h>
+-#include <linux/tick.h>
+-
+-/* Workaround to allow gradual conversion of architecture code */
+-void __weak arch_do_signal_or_restart(struct pt_regs *regs) { }
+-
+-#ifdef CONFIG_HAVE_GENERIC_TIF_BITS
+-#define EXIT_TO_USER_MODE_WORK_LOOP	(EXIT_TO_USER_MODE_WORK & ~_TIF_RSEQ)
+-#else
+-#define EXIT_TO_USER_MODE_WORK_LOOP	(EXIT_TO_USER_MODE_WORK)
+-#endif
+-
+-/* TIF bits, which prevent a time slice extension. */
+-#ifdef CONFIG_PREEMPT_RT
+-/*
+- * Since rseq slice ext has a direct correlation to the worst case
+- * scheduling latency (schedule is delayed after all), only have it affect
+- * LAZY reschedules on PREEMPT_RT for now.
+- *
+- * However, since this delay is only applicable to userspace, a value
+- * for rseq_slice_extension_nsec that is strictly less than the worst case
+- * kernel space preempt_disable() region, should mean the scheduling latency
+- * is not affected, even for !LAZY.
+- *
+- * However, since this value depends on the hardware at hand, it cannot be
+- * pre-determined in any sensible way. Hence punt on this problem for now.
+- */
+-# define TIF_SLICE_EXT_SCHED	(_TIF_NEED_RESCHED_LAZY)
+-#else
+-# define TIF_SLICE_EXT_SCHED	(_TIF_NEED_RESCHED | _TIF_NEED_RESCHED_LAZY)
+-#endif
+-#define TIF_SLICE_EXT_DENY	(EXIT_TO_USER_MODE_WORK & ~TIF_SLICE_EXT_SCHED)
+-
+-static __always_inline unsigned long __exit_to_user_mode_loop(struct pt_regs *regs,
+-							      unsigned long ti_work)
+-{
+-	/*
+-	 * Before returning to user space ensure that all pending work
+-	 * items have been completed.
+-	 */
+-	while (ti_work & EXIT_TO_USER_MODE_WORK_LOOP) {
+-
+-		local_irq_enable();
+-
+-		if (ti_work & (_TIF_NEED_RESCHED | _TIF_NEED_RESCHED_LAZY)) {
+-			if (!rseq_grant_slice_extension(ti_work, TIF_SLICE_EXT_DENY))
+-				schedule();
+-		}
+-
+-		if (ti_work & _TIF_UPROBE)
+-			uprobe_notify_resume(regs);
+-
+-		if (ti_work & _TIF_PATCH_PENDING)
+-			klp_update_patch_state(current);
+-
+-		if (ti_work & (_TIF_SIGPENDING | _TIF_NOTIFY_SIGNAL)) {
+-			futex_fixup_robust_unlock(regs);
+-			arch_do_signal_or_restart(regs);
+-		}
+-
+-		if (ti_work & _TIF_NOTIFY_RESUME)
+-			resume_user_mode_work(regs);
+-
+-		/* Architecture specific TIF work */
+-		arch_exit_to_user_mode_work(regs, ti_work);
+-
+-		/*
+-		 * Disable interrupts and reevaluate the work flags as they
+-		 * might have changed while interrupts and preemption was
+-		 * enabled above.
+-		 */
+-		local_irq_disable();
+-
+-		/* Check if any of the above work has queued a deferred wakeup */
+-		tick_nohz_user_enter_prepare();
+-
+-		ti_work = read_thread_flags();
+-	}
+-
+-	/* Return the latest work state for arch_exit_to_user_mode() */
+-	return ti_work;
+-}
+-
+-/**
+- * exit_to_user_mode_loop - do any pending work before leaving to user space
+- * @regs:	Pointer to pt_regs on entry stack
+- * @ti_work:	TIF work flags as read by the caller
+- */
+-__always_inline unsigned long exit_to_user_mode_loop(struct pt_regs *regs,
+-						     unsigned long ti_work)
+-{
+-	for (;;) {
+-		ti_work = __exit_to_user_mode_loop(regs, ti_work);
+-
+-		if (likely(!rseq_exit_to_user_mode_restart(regs, ti_work)))
+-			return ti_work;
+-		ti_work = read_thread_flags();
+-	}
+-}
+-
+-noinstr irqentry_state_t irqentry_enter(struct pt_regs *regs)
+-{
+-	if (user_mode(regs)) {
+-		irqentry_state_t ret = {
+-			.exit_rcu = false,
+-		};
+-
+-		irqentry_enter_from_user_mode(regs);
+-		return ret;
+-	}
+-
+-	return irqentry_enter_from_kernel_mode(regs);
+-}
+-
+-/**
+- * arch_irqentry_exit_need_resched - Architecture specific need resched function
+- *
+- * Invoked from raw_irqentry_exit_cond_resched() to check if resched is needed.
+- * Defaults return true.
+- *
+- * The main purpose is to permit arch to avoid preemption of a task from an IRQ.
+- */
+-static inline bool arch_irqentry_exit_need_resched(void);
+-
+-#ifndef arch_irqentry_exit_need_resched
+-static inline bool arch_irqentry_exit_need_resched(void) { return true; }
+-#endif
+-
+-void raw_irqentry_exit_cond_resched(void)
+-{
+-	if (!preempt_count()) {
+-		/* Sanity check RCU and thread stack */
+-		rcu_irq_exit_check_preempt();
+-		if (IS_ENABLED(CONFIG_DEBUG_ENTRY))
+-			WARN_ON_ONCE(!on_thread_stack());
+-		if (need_resched() && arch_irqentry_exit_need_resched())
+-			preempt_schedule_irq();
+-	}
+-}
+-#ifdef CONFIG_PREEMPT_DYNAMIC
+-#if defined(CONFIG_HAVE_PREEMPT_DYNAMIC_CALL)
+-DEFINE_STATIC_CALL(irqentry_exit_cond_resched, raw_irqentry_exit_cond_resched);
+-#elif defined(CONFIG_HAVE_PREEMPT_DYNAMIC_KEY)
+-DEFINE_STATIC_KEY_TRUE(sk_dynamic_irqentry_exit_cond_resched);
+-void dynamic_irqentry_exit_cond_resched(void)
+-{
+-	if (!static_branch_unlikely(&sk_dynamic_irqentry_exit_cond_resched))
+-		return;
+-	raw_irqentry_exit_cond_resched();
+-}
+-#endif
+-#endif
+-
+-noinstr void irqentry_exit(struct pt_regs *regs, irqentry_state_t state)
+-{
+-	if (user_mode(regs))
+-		irqentry_exit_to_user_mode(regs);
+-	else
+-		irqentry_exit_to_kernel_mode(regs, state);
+-}
+-
+-irqentry_state_t noinstr irqentry_nmi_enter(struct pt_regs *regs)
+-{
+-	irqentry_state_t irq_state;
+-
+-	irq_state.lockdep = lockdep_hardirqs_enabled();
+-
+-	__nmi_enter();
+-	lockdep_hardirqs_off(CALLER_ADDR0);
+-	lockdep_hardirq_enter();
+-	ct_nmi_enter();
+-
+-	instrumentation_begin();
+-	kmsan_unpoison_entry_regs(regs);
+-	trace_hardirqs_off_finish();
+-	ftrace_nmi_enter();
+-	instrumentation_end();
+-
+-	return irq_state;
+-}
+-
+-void noinstr irqentry_nmi_exit(struct pt_regs *regs, irqentry_state_t irq_state)
+-{
+-	instrumentation_begin();
+-	ftrace_nmi_exit();
+-	if (irq_state.lockdep) {
+-		trace_hardirqs_on_prepare();
+-		lockdep_hardirqs_on_prepare();
+-	}
+-	instrumentation_end();
+-
+-	ct_nmi_exit();
+-	lockdep_hardirq_exit();
+-	if (irq_state.lockdep)
+-		lockdep_hardirqs_on(CALLER_ADDR0);
+-	__nmi_exit();
+-}
+diff --git a/lib/lzo/Makefile b/lib/lzo/Makefile
+index fc7b2b7..21f6f46 100644
+--- a/lib/lzo/Makefile
++++ b/lib/lzo/Makefile
+@@ -1,6 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+ lzo_compress-objs := lzo1x_compress.o lzo1x_compress_safe.o
+-lzo_decompress-objs := lzo1x_decompress_safe.o
++lzo_decompress-objs := lzo1x_decompress_safe_rust.o
+ 
+ obj-$(CONFIG_LZO_COMPRESS) += lzo_compress.o
+ obj-$(CONFIG_LZO_DECOMPRESS) += lzo_decompress.o
+diff --git a/lib/lzo/lzo1x_decompress_safe.c b/a/lib/lzo/lzo1x_decompress_safe.c
+deleted file mode 100644
+index 318abb8..0000000
+--- a/lib/lzo/lzo1x_decompress_safe.c
++++ /dev/null
+@@ -1,296 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-/*
+- *  LZO1X Decompressor from LZO
+- *
+- *  Copyright (C) 1996-2012 Markus F.X.J. Oberhumer <markus@oberhumer.com>
+- *
+- *  The full LZO package can be found at:
+- *  http://www.oberhumer.com/opensource/lzo/
+- *
+- *  Changed for Linux kernel use by:
+- *  Nitin Gupta <nitingupta910@gmail.com>
+- *  Richard Purdie <rpurdie@openedhand.com>
+- */
+-
+-#ifndef STATIC
+-#include <linux/module.h>
+-#include <linux/kernel.h>
+-#endif
+-#include <linux/unaligned.h>
+-#include <linux/lzo.h>
+-#include "lzodefs.h"
+-
+-#define HAVE_IP(x)      ((size_t)(ip_end - ip) >= (size_t)(x))
+-#define HAVE_OP(x)      ((size_t)(op_end - op) >= (size_t)(x))
+-#define NEED_IP(x)      if (unlikely(!HAVE_IP(x))) goto input_overrun
+-#define NEED_OP(x)      if (unlikely(!HAVE_OP(x))) goto output_overrun
+-#define TEST_LB(m_pos)  if (unlikely((m_pos) < out)) goto lookbehind_overrun
+-
+-/* This MAX_255_COUNT is the maximum number of times we can add 255 to a base
+- * count without overflowing an integer. The multiply will overflow when
+- * multiplying 255 by more than MAXINT/255. The sum will overflow earlier
+- * depending on the base count. Since the base count is taken from a u8
+- * and a few bits, it is safe to assume that it will always be lower than
+- * or equal to 2*255, thus we can always prevent any overflow by accepting
+- * two less 255 steps. See Documentation/staging/lzo.rst for more information.
+- */
+-#define MAX_255_COUNT      ((((size_t)~0) / 255) - 2)
+-
+-int lzo1x_decompress_safe(const unsigned char *in, size_t in_len,
+-			  unsigned char *out, size_t *out_len)
+-{
+-	unsigned char *op;
+-	const unsigned char *ip;
+-	size_t t, next;
+-	size_t state = 0;
+-	const unsigned char *m_pos;
+-	const unsigned char * const ip_end = in + in_len;
+-	unsigned char * const op_end = out + *out_len;
+-
+-	unsigned char bitstream_version;
+-
+-	op = out;
+-	ip = in;
+-
+-	if (unlikely(in_len < 3))
+-		goto input_overrun;
+-
+-	if (likely(in_len >= 5) && likely(*ip == 17)) {
+-		bitstream_version = ip[1];
+-		ip += 2;
+-	} else {
+-		bitstream_version = 0;
+-	}
+-
+-	if (*ip > 17) {
+-		t = *ip++ - 17;
+-		if (t < 4) {
+-			next = t;
+-			goto match_next;
+-		}
+-		goto copy_literal_run;
+-	}
+-
+-	for (;;) {
+-		t = *ip++;
+-		if (t < 16) {
+-			if (likely(state == 0)) {
+-				if (unlikely(t == 0)) {
+-					size_t offset;
+-					const unsigned char *ip_last = ip;
+-
+-					while (unlikely(*ip == 0)) {
+-						ip++;
+-						NEED_IP(1);
+-					}
+-					offset = ip - ip_last;
+-					if (unlikely(offset > MAX_255_COUNT))
+-						return LZO_E_ERROR;
+-
+-					offset = (offset << 8) - offset;
+-					t += offset + 15 + *ip++;
+-				}
+-				t += 3;
+-copy_literal_run:
+-#if defined(CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS)
+-				if (likely(HAVE_IP(t + 15) && HAVE_OP(t + 15))) {
+-					const unsigned char *ie = ip + t;
+-					unsigned char *oe = op + t;
+-					do {
+-						COPY8(op, ip);
+-						op += 8;
+-						ip += 8;
+-						COPY8(op, ip);
+-						op += 8;
+-						ip += 8;
+-					} while (ip < ie);
+-					ip = ie;
+-					op = oe;
+-				} else
+-#endif
+-				{
+-					NEED_OP(t);
+-					NEED_IP(t + 3);
+-					do {
+-						*op++ = *ip++;
+-					} while (--t > 0);
+-				}
+-				state = 4;
+-				continue;
+-			} else if (state != 4) {
+-				next = t & 3;
+-				m_pos = op - 1;
+-				m_pos -= t >> 2;
+-				m_pos -= *ip++ << 2;
+-				TEST_LB(m_pos);
+-				NEED_OP(2);
+-				op[0] = m_pos[0];
+-				op[1] = m_pos[1];
+-				op += 2;
+-				goto match_next;
+-			} else {
+-				next = t & 3;
+-				m_pos = op - (1 + M2_MAX_OFFSET);
+-				m_pos -= t >> 2;
+-				m_pos -= *ip++ << 2;
+-				t = 3;
+-			}
+-		} else if (t >= 64) {
+-			next = t & 3;
+-			m_pos = op - 1;
+-			m_pos -= (t >> 2) & 7;
+-			m_pos -= *ip++ << 3;
+-			t = (t >> 5) - 1 + (3 - 1);
+-		} else if (t >= 32) {
+-			t = (t & 31) + (3 - 1);
+-			if (unlikely(t == 2)) {
+-				size_t offset;
+-				const unsigned char *ip_last = ip;
+-
+-				while (unlikely(*ip == 0)) {
+-					ip++;
+-					NEED_IP(1);
+-				}
+-				offset = ip - ip_last;
+-				if (unlikely(offset > MAX_255_COUNT))
+-					return LZO_E_ERROR;
+-
+-				offset = (offset << 8) - offset;
+-				t += offset + 31 + *ip++;
+-				NEED_IP(2);
+-			}
+-			m_pos = op - 1;
+-			next = get_unaligned_le16(ip);
+-			ip += 2;
+-			m_pos -= next >> 2;
+-			next &= 3;
+-		} else {
+-			NEED_IP(2);
+-			next = get_unaligned_le16(ip);
+-			if (((next & 0xfffc) == 0xfffc) &&
+-			    ((t & 0xf8) == 0x18) &&
+-			    likely(bitstream_version)) {
+-				NEED_IP(3);
+-				t &= 7;
+-				t |= ip[2] << 3;
+-				t += MIN_ZERO_RUN_LENGTH;
+-				NEED_OP(t);
+-				memset(op, 0, t);
+-				op += t;
+-				next &= 3;
+-				ip += 3;
+-				goto match_next;
+-			} else {
+-				m_pos = op;
+-				m_pos -= (t & 8) << 11;
+-				t = (t & 7) + (3 - 1);
+-				if (unlikely(t == 2)) {
+-					size_t offset;
+-					const unsigned char *ip_last = ip;
+-
+-					while (unlikely(*ip == 0)) {
+-						ip++;
+-						NEED_IP(1);
+-					}
+-					offset = ip - ip_last;
+-					if (unlikely(offset > MAX_255_COUNT))
+-						return LZO_E_ERROR;
+-
+-					offset = (offset << 8) - offset;
+-					t += offset + 7 + *ip++;
+-					NEED_IP(2);
+-					next = get_unaligned_le16(ip);
+-				}
+-				ip += 2;
+-				m_pos -= next >> 2;
+-				next &= 3;
+-				if (m_pos == op)
+-					goto eof_found;
+-				m_pos -= 0x4000;
+-			}
+-		}
+-		TEST_LB(m_pos);
+-#if defined(CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS)
+-		if (op - m_pos >= 8) {
+-			unsigned char *oe = op + t;
+-			if (likely(HAVE_OP(t + 15))) {
+-				do {
+-					COPY8(op, m_pos);
+-					op += 8;
+-					m_pos += 8;
+-					COPY8(op, m_pos);
+-					op += 8;
+-					m_pos += 8;
+-				} while (op < oe);
+-				op = oe;
+-				if (HAVE_IP(6)) {
+-					state = next;
+-					COPY4(op, ip);
+-					op += next;
+-					ip += next;
+-					continue;
+-				}
+-			} else {
+-				NEED_OP(t);
+-				do {
+-					*op++ = *m_pos++;
+-				} while (op < oe);
+-			}
+-		} else
+-#endif
+-		{
+-			unsigned char *oe = op + t;
+-			NEED_OP(t);
+-			op[0] = m_pos[0];
+-			op[1] = m_pos[1];
+-			op += 2;
+-			m_pos += 2;
+-			do {
+-				*op++ = *m_pos++;
+-			} while (op < oe);
+-		}
+-match_next:
+-		state = next;
+-		t = next;
+-#if defined(CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS)
+-		if (likely(HAVE_IP(6) && HAVE_OP(4))) {
+-			COPY4(op, ip);
+-			op += t;
+-			ip += t;
+-		} else
+-#endif
+-		{
+-			NEED_IP(t + 3);
+-			NEED_OP(t);
+-			while (t > 0) {
+-				*op++ = *ip++;
+-				t--;
+-			}
+-		}
+-	}
+-
+-eof_found:
+-	*out_len = op - out;
+-	return (t != 3       ? LZO_E_ERROR :
+-		ip == ip_end ? LZO_E_OK :
+-		ip <  ip_end ? LZO_E_INPUT_NOT_CONSUMED : LZO_E_INPUT_OVERRUN);
+-
+-input_overrun:
+-	*out_len = op - out;
+-	return LZO_E_INPUT_OVERRUN;
+-
+-output_overrun:
+-	*out_len = op - out;
+-	return LZO_E_OUTPUT_OVERRUN;
+-
+-lookbehind_overrun:
+-	*out_len = op - out;
+-	return LZO_E_LOOKBEHIND_OVERRUN;
+-}
+-#ifndef STATIC
+-EXPORT_SYMBOL_GPL(lzo1x_decompress_safe);
+-
+-MODULE_LICENSE("GPL");
+-MODULE_DESCRIPTION("LZO1X Decompressor");
+-
+-#endif

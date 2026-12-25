@@ -2592,3 +2592,27 @@ exception-table machinery byte-exact), mm/early_ioremap (fixmap compositions),
 mm/mincore (softleaf extraction, walk machinery). Boot identical to baseline
 (only timing-calibration noise). Audit 332/332 zero errors. Subagent K final
 report confirms all six mm artifacts with independent scratch-rebuild hashes.
+
+## Batch 0252 — vdso/datastore + buildid + unwind/user — CLOSED audit-clean (335 artifacts)
+
+Three parent-transcribed files. vdso/datastore: vvar/vdso data pages.
+lib/buildid: ELF build-id note parser — freader folio machinery + GCC-inlined
+GNU constant compare decoded as immediate u32 (strings byte-exact).
+kernel/unwind/user: first unwind migration — fp chain walker, task/pt_regs
+compositions object-verified (regs at stack+0x3f58, cs@+0x88, user_mode cs&3),
+CONFIG_UPROBES-unset dead branch collapsed exactly, undefineds exact.
+STEP ZERO lesson (second recurrence — rcu/sync redundant retranscription
+overwrote canonical, recovered from git): pre-flight manifest check mandatory;
+authoritative enabled-unmigrated worklist committed (149 files).
+Boot 2444/2444 identical, zero failures. Audit PASS zero errors. (9a1a21b)
+
+### Inventory strategic analysis (post-0252)
+149 enabled unmigrated files / ~306k lines. Size distribution inverts the
+program's early phase: 48 huge (2k+ lines — sched/fair 16k, mm/slub 10k,
+mm/memory scale) + 54 large dominate; the small/mid parallel sweet spot is
+nearly exhausted (9 small <200 lines). Subsystem concentration: mm 43,
+kernel/ 47, kernel/time 10. Implication: wave-6+ planning shifts to
+extended single-file subagent engagements with internal function-family
+decomposition; compile-error iteration incremental, object verification
+final. The zstd decompressor family (S) is the first large-file test of
+the scaled model.

@@ -563,6 +563,7 @@ unsafe fn switch_state_impl(dev: *mut ClockEventDevice, state: c_int) -> c_int {
 /// Must be called with interrupts disabled and a valid device, exactly as
 /// upstream.
 #[no_mangle]
+#[inline(never)]
 pub unsafe extern "C" fn clockevents_switch_state(
     dev: *mut ClockEventDevice,
     state: c_int,
@@ -587,6 +588,7 @@ pub unsafe extern "C" fn clockevents_switch_state(
 ///
 /// `dev` must be a valid clock-event device in the upstream locking context.
 #[no_mangle]
+#[inline(never)]
 pub unsafe extern "C" fn clockevents_shutdown(dev: *mut ClockEventDevice) {
     unsafe {
         clockevents_switch_state(dev, CLOCK_EVT_STATE_SHUTDOWN);

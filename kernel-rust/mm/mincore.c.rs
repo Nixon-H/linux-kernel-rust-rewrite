@@ -129,6 +129,7 @@ unsafe extern "C" {
 // symbol is local, exactly like the compiler's outlined static helper.
 core::arch::global_asm!(
     ".section .text,\"ax\",@progbits",
+    ".balign 16",
     ".type __access_ok,@function",
     "__access_ok:",
     "xor %eax,%eax",

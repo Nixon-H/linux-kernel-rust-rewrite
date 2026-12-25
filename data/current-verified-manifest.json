@@ -2167,7 +2167,7 @@
    "artifact_path": "kernel-rust/kernel/time/tick-common.c.rs",
    "integrated_path": "kernel/time/tick-common_rust.rs",
    "kind": "rust_source",
-   "sha256": "9637ceb9a6c94d3f163a9d4c694da6878f14642e3451628662518b539c7a5541",
+   "sha256": "2f845cb6c72887b38f958d8ea5a2784533fc0ac36f3b261ac8e8834e1124ddcf",
    "source_path": "kernel/time/tick-common.c"
   },
   {
@@ -2251,7 +2251,7 @@
    "artifact_path": "kernel-rust/kernel/time/clockevents.c.rs",
    "integrated_path": "kernel/time/clockevents_rust.rs",
    "kind": "c_source",
-   "sha256": "ae4785f76f66ade2177a010dec2ee144c04b45cf75a44fe09119097a8dcb29ec",
+   "sha256": "87092deb53d063783a0691f71eeb3fb7255f3229767329268dcdcf5684883fbe",
    "source_path": "kernel/time/clockevents.c"
   },
   {
@@ -2321,7 +2321,7 @@
    "artifact_path": "kernel-rust/mm/mincore.c.rs",
    "integrated_path": "mm/mincore_rust.rs",
    "kind": "c_source",
-   "sha256": "47b6d4742fb3f2e7767af7cf2db2b5f9f71718ddd039340eccff7f92bcc39c49",
+   "sha256": "8eff749a66ba417b56246741b4f047b2799613b422a4a126ae08c634bd60c11b",
    "source_path": "mm/mincore.c"
   },
   {
@@ -2344,6 +2344,41 @@
    "kind": "c_source",
    "sha256": "969af61df02c93f79d7307ea4629313f041ffefd840c72f00df3c8e8408533b5",
    "source_path": "kernel/unwind/user.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/nscommon.c.rs",
+   "integrated_path": "kernel/nscommon_rust.rs",
+   "kind": "c_source",
+   "sha256": "04931facabb39d29fe57dcf944df7c5ae2b3408b16a8f6c3d88a35a4356c7905",
+   "source_path": "kernel/nscommon.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/time/vsyscall.c.rs",
+   "integrated_path": "kernel/time/vsyscall_rust.rs",
+   "kind": "c_source",
+   "sha256": "2460afd78069f8b16fd1c171f68069300c098dc47f460cad9b84556324eab549",
+   "source_path": "kernel/time/vsyscall.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/time/timer_list.c.rs",
+   "integrated_path": "kernel/time/timer_list_rust.rs",
+   "kind": "c_source",
+   "sha256": "e072ad0e07e9de0a975463e0e70567e821e18d396d4b81b046313e49225fbd15",
+   "source_path": "kernel/time/timer_list.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/entry/common.c.rs",
+   "integrated_path": "kernel/entry/common_rust.rs",
+   "kind": "c_source",
+   "sha256": "ea473c8dae7685bef9c6eda5dee7f718150ac4b98bae5aa5b5ec2c9cbce18b8e",
+   "source_path": "kernel/entry/common.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/lzo/lzo1x_decompress_safe.c.rs",
+   "integrated_path": "lib/lzo/lzo1x_decompress_safe_rust.rs",
+   "kind": "c_source",
+   "sha256": "fe346bb780f4cd2dac036cecb6aef2aaacfe4f1711bcaab79d2086f000c5ef54",
+   "source_path": "lib/lzo/lzo1x_decompress_safe.c"
   }
  ],
  "control_files": {
@@ -2360,16 +2395,16 @@
    "sha256": "65895fc1e273f3dfd92717f01c4a2b54414e0e94ccbdcd2d87fc6c3cf714ffd1"
   },
   "kernel/Makefile": {
-   "bytes": 7165,
-   "sha256": "1b3e8717eeef080ff6bdf1407d9af264d5ff7b8995bbd499ce1b3601db1c7863"
+   "bytes": 7170,
+   "sha256": "519487a49e66159f85f92f744f48706b82c1eeac42d078aed1c01b7d3a5943d3"
   },
   "kernel/dma/Makefile": {
    "bytes": 470,
    "sha256": "a5bb3de836f58a7974dc85efcdc1fd4f16d45cbd8950cef36500d21bed1b8001"
   },
   "kernel/entry/Makefile": {
-   "bytes": 672,
-   "sha256": "9afd8fc9df81317d30a0e003777705e1732bf1d0a0192e97c160b04baf54bc3d"
+   "bytes": 677,
+   "sha256": "7c3acf441152a3e4b976a9777040651e89650e33a3864305b7020907efcd48b4"
   },
   "kernel/irq/Makefile": {
    "bytes": 899,
@@ -2388,8 +2423,8 @@
    "sha256": "f3424aec9d33a1702ee07ef9dc9c8e275c65ad7abfa4b41fb2231f5c2d6c42c9"
   },
   "kernel/time/Makefile": {
-   "bytes": 1301,
-   "sha256": "7c8d4ae8e08d42daae6075e2f9fa6bf34eaaa70a7731aa685c5a4250b3351dad"
+   "bytes": 1311,
+   "sha256": "d421a1ad39b31c42d3a3c97ee0af4958c94e72ca88645c4ea3c2a05f83f05782"
   },
   "lib/Kconfig.debug": {
    "bytes": 122214,
@@ -2742,6 +2777,10 @@
   "kernel/unwind/Makefile": {
    "bytes": 53,
    "sha256": "eecf22a2820bc4c4ac14f2ea4d7743db80e38b32121401b48c40743bc8b8f95d"
+  },
+  "lib/lzo/Makefile": {
+   "bytes": 247,
+   "sha256": "0e5e15652adbdb7ed6c9d59bd6684df9f3cf639e8e7f7e3e3a6d73ca3f45a281"
   }
  },
  "deleted_c_sources": [
@@ -3070,7 +3109,12 @@
   "mm/mincore.c",
   "lib/vdso/datastore.c",
   "lib/buildid.c",
-  "kernel/unwind/user.c"
+  "kernel/unwind/user.c",
+  "kernel/nscommon.c",
+  "kernel/time/vsyscall.c",
+  "kernel/time/timer_list.c",
+  "kernel/entry/common.c",
+  "lib/lzo/lzo1x_decompress_safe.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -3351,7 +3395,8 @@
   "0249-wave4-locking-irq-kunit-mm-rust.patch",
   "0250-wave4b-lib-time-mm-locking-rust.patch",
   "0251-wave4c-locking-irq-mm-decompress-rust.patch",
-  "0252-wave5a-vdso-buildid-unwind-rust.patch"
+  "0252-wave5a-vdso-buildid-unwind-rust.patch",
+  "0253-wave5b-entry-time-lzo-nscommon-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
