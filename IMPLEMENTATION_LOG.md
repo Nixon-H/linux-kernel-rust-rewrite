@@ -1803,3 +1803,16 @@ identical 0x130 export sections, die_chain 16B LOCAL both. Validation:
 compile zero-warning, build PASS, boot 1231/0, byte-exact closure both
 directions. Audit: 246/246 artifacts, 86/86 controls, 244/244 deletions,
 zero errors.
+
+## Batch 0219 — crypto/cipher.c — CLOSED audit-clean
+
+Single-block cipher operations. First-in-program EXPORT_SYMBOL_NS_GPL
+with plain (non-module) namespace: exact record emission verified
+byte-identical in export hex dumps. Crypto structs not bindgen-exposed —
+exact-layout repr(C) mirrors with object-verified offsets throughout
+(0x18/0x24/0x2c/0x148-0x160 all match pristine immediates). kmalloc
+dynamic-size path is direct __kmalloc_noprof (distinct from constant-size
+kmem_buckets chain). Review catch: panic-on-overflow wrapping corrections.
+Validation: compile zero-warning, build PASS, boot 1231/0, byte-exact
+closure both directions. Audit: 247/247 artifacts, 86/86 controls,
+245/245 deletions, zero errors.
