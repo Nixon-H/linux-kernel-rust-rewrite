@@ -1,0 +1,212 @@
+diff --git a/kernel/async_rust.rs b/kernel/async_rust.rs
+index ce8bf6c..6bbcc1e 100644
+--- a/kernel/async_rust.rs
++++ b/kernel/async_rust.rs
+@@ -233,14 +233,17 @@ unsafe fn init_list_head(list: *mut bindings::list_head) {
+     }
+ }
+ 
+-/// list_del_init — exact with the live DEBUG_LIST guard.
++/// list_del_init — exact with the live DEBUG_LIST guard. The validity
++/// gate scopes ONLY the unlink (upstream's early return is inner to
++/// __list_del_entry); INIT_LIST_HEAD executes unconditionally exactly —
++/// object-verified control flow in the pristine async.o (the je skips
++/// only the unlink block).
+ #[inline]
+ unsafe fn list_del_init(entry: *mut bindings::list_head) {
+     unsafe {
+-        if !__list_del_entry_valid_or_report(entry) {
+-            return;
++        if __list_del_entry_valid_or_report(entry) {
++            list_del_raw((*entry).prev, (*entry).next);
+         }
+-        list_del_raw((*entry).prev, (*entry).next);
+         init_list_head(entry);
+     }
+ }
+diff --git a/lib/plist_rust.rs b/lib/plist_rust.rs
+index e30f267..3744646 100644
+--- a/lib/plist_rust.rs
++++ b/lib/plist_rust.rs
+@@ -10,6 +10,13 @@
+ use kernel::bindings;
+ use kernel::prelude::*;
+ 
++extern "C" {
++    #[link_name = "__list_add_valid_or_report"]
++    fn list_add_valid_or_report(new: *mut bindings::list_head, prev: *mut bindings::list_head, next: *mut bindings::list_head) -> bool;
++    #[link_name = "__list_del_entry_valid_or_report"]
++    fn list_del_entry_valid_or_report(entry: *mut bindings::list_head) -> bool;
++}
++
+ type List = *mut bindings::list_head;
+ type PNode = *mut bindings::plist_node;
+ 
+@@ -39,35 +46,59 @@ fn set_prev(list: List, value: List) {
+ 
+ #[inline]
+ fn list_empty(head: List) -> bool {
+-    next(head) == head
++    // READ_ONCE(head->next) == head — volatile read exactly.
++    unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*head).next)) == head }
+ }
+ 
+ #[inline]
+ fn list_add(new: List, head: List) {
++    // __list_add(new, head, head->next) exact composition,
++    // CONFIG_DEBUG_LIST=y: live validity gate, then exact ordering —
++    // next->prev = new; new->next = next; new->prev = prev;
++    // WRITE_ONCE(prev->next, new) — the final store volatile exactly.
+     let n = next(head);
+-    set_next(new, n);
+-    set_prev(new, head);
+-    set_prev(n, new);
+-    set_next(head, new);
++    unsafe {
++        if !list_add_valid_or_report(new, head, n) {
++            return;
++        }
++        (*n).prev = new;
++        (*new).next = n;
++        (*new).prev = head;
++        core::ptr::write_volatile(core::ptr::addr_of_mut!((*head).next), new);
++    }
+ }
+ 
+ #[inline]
+ fn list_add_tail(new: List, head: List) {
++    // __list_add(new, head->prev, head) exact composition — same
++    // ordering/volatility/guard discipline as list_add.
+     let p = prev(head);
+-    set_next(new, head);
+-    set_prev(new, p);
+-    set_next(p, new);
+-    set_prev(head, new);
++    unsafe {
++        if !list_add_valid_or_report(new, p, head) {
++            return;
++        }
++        (*head).prev = new;
++        (*new).next = head;
++        (*new).prev = p;
++        core::ptr::write_volatile(core::ptr::addr_of_mut!((*p).next), new);
++    }
+ }
+ 
+ #[inline]
+ fn list_del_init(entry: List) {
+-    let p = prev(entry);
+-    let n = next(entry);
+-    set_next(p, n);
+-    set_prev(n, p);
+-    set_next(entry, entry);
+-    set_prev(entry, entry);
++    // list_del_init exact composition: the validity gate scopes ONLY the
++    // unlink (upstream's early return is inner to __list_del_entry);
++    // INIT_LIST_HEAD executes unconditionally exactly.
++    unsafe {
++        if list_del_entry_valid_or_report(entry) {
++            let p = prev(entry);
++            let n = next(entry);
++            (*n).prev = p;
++            core::ptr::write_volatile(core::ptr::addr_of_mut!((*p).next), n);
++        }
++        (*entry).next = entry;
++        (*entry).prev = entry;
++    }
+ }
+ 
+ #[inline]
+diff --git a/lib/test_xarray_rust.rs b/lib/test_xarray_rust.rs
+index a62f2e9..b46a456 100644
+--- a/lib/test_xarray_rust.rs
++++ b/lib/test_xarray_rust.rs
+@@ -27,6 +27,10 @@ use kernel::bindings;
+ use kernel::ffi::{c_int, c_ulong, c_void};
+ use kernel::prelude::*;
+ 
++extern "C" {
++    fn __list_del_entry_valid_or_report(entry: *mut bindings::list_head) -> bool;
++}
++
+ // ---------------------------------------------------------------------------
+ // Encoding layer — exact transcriptions of include/linux/xarray.h inlines.
+ // Entries are usize-valued bit patterns; FFI casts at call boundaries.
+diff --git a/lib/tests/test_list_sort_rust.rs b/lib/tests/test_list_sort_rust.rs
+index c864cac..9b82fdd 100644
+--- a/lib/tests/test_list_sort_rust.rs
++++ b/lib/tests/test_list_sort_rust.rs
+@@ -27,6 +27,10 @@
+ use kernel::bindings;
+ use kernel::prelude::*;
+ 
++extern "C" {
++    fn __list_add_valid_or_report(new: *mut bindings::list_head, prev: *mut bindings::list_head, next: *mut bindings::list_head) -> bool;
++}
++
+ const TEST_LIST_LEN: usize = 512 + 128 + 2;
+ const TEST_POISON1: u32 = 0xDEADBEEF;
+ const TEST_POISON2: u32 = 0xA324354C;
+@@ -98,13 +102,19 @@ unsafe extern "C" fn cmp(
+ }
+ 
+ unsafe fn list_add_tail(new: *mut bindings::list_head, head: *mut bindings::list_head) {
+-    // __list_add(new, head->prev, head): insert before head.
++    // __list_add(new, head->prev, head) exact composition,
++    // CONFIG_DEBUG_LIST=y: live validity gate, then exact ordering —
++    // next->prev = new; new->next = next; new->prev = prev;
++    // WRITE_ONCE(prev->next, new) — final store volatile exactly.
+     let prev = unsafe { (*head).prev };
+     unsafe {
++        if !__list_add_valid_or_report(new, prev, head) {
++            return;
++        }
++        (*head).prev = new;
+         (*new).next = head;
+         (*new).prev = prev;
+-        (*prev).next = new;
+-        (*head).prev = new;
++        core::ptr::write_volatile(core::ptr::addr_of_mut!((*prev).next), new);
+     }
+ }
+ 
+diff --git a/mm/mmzone_rust.rs b/mm/mmzone_rust.rs
+index 69b48e3..498ee84 100644
+--- a/mm/mmzone_rust.rs
++++ b/mm/mmzone_rust.rs
+@@ -28,6 +28,7 @@ use kernel::ffi::{c_int, c_ulong, c_void};
+ use kernel::bindings;
+ 
+ extern "C" {
++    fn __list_del_entry_valid_or_report(entry: *mut bindings::list_head) -> bool;
+     static mut contig_page_data: bindings::pglist_data;
+     fn memset(s: *mut c_void, c: c_int, n: c_ulong) -> *mut c_void;
+     #[link_name = "rust_helper___spin_lock_init"]
+@@ -138,13 +139,20 @@ pub unsafe extern "C" fn __next_zones_zonelist(
+ #[inline]
+ unsafe fn list_del_exact(entry: *mut bindings::list_head) {
+     unsafe {
+-        // __list_del_entry(entry) = __list_del(entry->prev, entry->next):
+-        //   next->prev = prev;              — plain write
+-        //   WRITE_ONCE(prev->next, next);   — volatile write (list.h exact)
+-        let next = (*entry).next;
+-        let prev = (*entry).prev;
+-        (*next).prev = prev;
+-        core::ptr::write_volatile(core::ptr::addr_of_mut!((*prev).next), next);
++        // list_del(entry) exact composition, CONFIG_DEBUG_LIST=y:
++        // __list_del_entry guards the unlink with the live validity check
++        // (early return is INNER-scoped); the poison writes afterwards are
++        // unconditional exactly as upstream — object-verified control-flow
++        // shape (batch-0212/0213 evidence).
++        //   if valid: next->prev = prev;    — plain write
++        //             WRITE_ONCE(prev->next, next);  — volatile write
++        //   always:   entry->next = LIST_POISON1; entry->prev = LIST_POISON2;
++        if __list_del_entry_valid_or_report(entry) {
++            let next = (*entry).next;
++            let prev = (*entry).prev;
++            (*next).prev = prev;
++            core::ptr::write_volatile(core::ptr::addr_of_mut!((*prev).next), next);
++        }
+         (*entry).next = LIST_POISON1 as *mut bindings::list_head;
+         (*entry).prev = LIST_POISON2 as *mut bindings::list_head;
+     }

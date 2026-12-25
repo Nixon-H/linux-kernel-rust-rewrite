@@ -233,14 +233,17 @@ unsafe fn init_list_head(list: *mut bindings::list_head) {
     }
 }
 
-/// list_del_init — exact with the live DEBUG_LIST guard.
+/// list_del_init — exact with the live DEBUG_LIST guard. The validity
+/// gate scopes ONLY the unlink (upstream's early return is inner to
+/// __list_del_entry); INIT_LIST_HEAD executes unconditionally exactly —
+/// object-verified control flow in the pristine async.o (the je skips
+/// only the unlink block).
 #[inline]
 unsafe fn list_del_init(entry: *mut bindings::list_head) {
     unsafe {
-        if !__list_del_entry_valid_or_report(entry) {
-            return;
+        if __list_del_entry_valid_or_report(entry) {
+            list_del_raw((*entry).prev, (*entry).next);
         }
-        list_del_raw((*entry).prev, (*entry).next);
         init_list_head(entry);
     }
 }

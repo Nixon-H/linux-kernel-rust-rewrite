@@ -10,6 +10,13 @@
 use kernel::bindings;
 use kernel::prelude::*;
 
+extern "C" {
+    #[link_name = "__list_add_valid_or_report"]
+    fn list_add_valid_or_report(new: *mut bindings::list_head, prev: *mut bindings::list_head, next: *mut bindings::list_head) -> bool;
+    #[link_name = "__list_del_entry_valid_or_report"]
+    fn list_del_entry_valid_or_report(entry: *mut bindings::list_head) -> bool;
+}
+
 type List = *mut bindings::list_head;
 type PNode = *mut bindings::plist_node;
 
@@ -39,35 +46,59 @@ fn set_prev(list: List, value: List) {
 
 #[inline]
 fn list_empty(head: List) -> bool {
-    next(head) == head
+    // READ_ONCE(head->next) == head — volatile read exactly.
+    unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*head).next)) == head }
 }
 
 #[inline]
 fn list_add(new: List, head: List) {
+    // __list_add(new, head, head->next) exact composition,
+    // CONFIG_DEBUG_LIST=y: live validity gate, then exact ordering —
+    // next->prev = new; new->next = next; new->prev = prev;
+    // WRITE_ONCE(prev->next, new) — the final store volatile exactly.
     let n = next(head);
-    set_next(new, n);
-    set_prev(new, head);
-    set_prev(n, new);
-    set_next(head, new);
+    unsafe {
+        if !list_add_valid_or_report(new, head, n) {
+            return;
+        }
+        (*n).prev = new;
+        (*new).next = n;
+        (*new).prev = head;
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*head).next), new);
+    }
 }
 
 #[inline]
 fn list_add_tail(new: List, head: List) {
+    // __list_add(new, head->prev, head) exact composition — same
+    // ordering/volatility/guard discipline as list_add.
     let p = prev(head);
-    set_next(new, head);
-    set_prev(new, p);
-    set_next(p, new);
-    set_prev(head, new);
+    unsafe {
+        if !list_add_valid_or_report(new, p, head) {
+            return;
+        }
+        (*head).prev = new;
+        (*new).next = head;
+        (*new).prev = p;
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*p).next), new);
+    }
 }
 
 #[inline]
 fn list_del_init(entry: List) {
-    let p = prev(entry);
-    let n = next(entry);
-    set_next(p, n);
-    set_prev(n, p);
-    set_next(entry, entry);
-    set_prev(entry, entry);
+    // list_del_init exact composition: the validity gate scopes ONLY the
+    // unlink (upstream's early return is inner to __list_del_entry);
+    // INIT_LIST_HEAD executes unconditionally exactly.
+    unsafe {
+        if list_del_entry_valid_or_report(entry) {
+            let p = prev(entry);
+            let n = next(entry);
+            (*n).prev = p;
+            core::ptr::write_volatile(core::ptr::addr_of_mut!((*p).next), n);
+        }
+        (*entry).next = entry;
+        (*entry).prev = entry;
+    }
 }
 
 #[inline]

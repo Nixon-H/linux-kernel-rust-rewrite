@@ -1682,3 +1682,27 @@ class logged in REMAINING_ISSUES with program-wide sweep queued; async.c
 uses export_c_symbol_gpl! correctly (object-verified byte-identical).
 Compile zero-warning, build PASS, boot 1231/0 across 225 suite rows,
 byte-exact closure both directions. (This commit.)
+
+
+## Batch 0213 — SYS-DEBUG-LIST refinement sweep — CLOSED audit-clean
+
+The audit-discipline sweep: systematic divergence found in batch 0212
+corrected across the corpus. Corpus-wide adjudication: artifacts using
+bindings:: list shims (klist/parman/percpu_counter) exact by construction
+— the shims compile upstream macros verbatim including guards; hlist/llist
+files not applicable. Five files delta-patched with exact primitives:
+guard insertion with correct inner-scoping semantics (upstream's early
+return is inner to __list_del_entry — the poison/reinit writes execute
+unconditionally, object-verified control flow), exact __list_add ordering
+(next->prev first, WRITE_ONCE final store), READ_ONCE volatility in
+list_empty, poison-free list_del_init composition. Self-catch: batch 0212's
+own async.c.rs list_del_init had the guard scoping wrong — corrected in
+the same sweep. Object verification: pristine plist.o exactly 6
+valid_or_report references vs corrected plist_rust.o exactly 6. Harness
+catch: manifest --artifacts appends duplicates for refinement batches —
+deduplicated with hash verification against canonical files. Disk
+exhaustion incident: stale recon trees (1.8GB × 5) plus scratch reclaimed
+(9.8GB) — regenerable harness artifacts only, series-in-git remains the
+source of truth. Validation: compile zero-warning all five objects,
+build PASS, boot 1231/0, byte-exact closure both directions. Audit:
+243/243 artifacts, 86/86 controls, 241/241 deletions, zero errors.

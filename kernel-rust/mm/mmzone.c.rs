@@ -28,6 +28,7 @@ use kernel::ffi::{c_int, c_ulong, c_void};
 use kernel::bindings;
 
 extern "C" {
+    fn __list_del_entry_valid_or_report(entry: *mut bindings::list_head) -> bool;
     static mut contig_page_data: bindings::pglist_data;
     fn memset(s: *mut c_void, c: c_int, n: c_ulong) -> *mut c_void;
     #[link_name = "rust_helper___spin_lock_init"]
@@ -138,13 +139,20 @@ pub unsafe extern "C" fn __next_zones_zonelist(
 #[inline]
 unsafe fn list_del_exact(entry: *mut bindings::list_head) {
     unsafe {
-        // __list_del_entry(entry) = __list_del(entry->prev, entry->next):
-        //   next->prev = prev;              — plain write
-        //   WRITE_ONCE(prev->next, next);   — volatile write (list.h exact)
-        let next = (*entry).next;
-        let prev = (*entry).prev;
-        (*next).prev = prev;
-        core::ptr::write_volatile(core::ptr::addr_of_mut!((*prev).next), next);
+        // list_del(entry) exact composition, CONFIG_DEBUG_LIST=y:
+        // __list_del_entry guards the unlink with the live validity check
+        // (early return is INNER-scoped); the poison writes afterwards are
+        // unconditional exactly as upstream — object-verified control-flow
+        // shape (batch-0212/0213 evidence).
+        //   if valid: next->prev = prev;    — plain write
+        //             WRITE_ONCE(prev->next, next);  — volatile write
+        //   always:   entry->next = LIST_POISON1; entry->prev = LIST_POISON2;
+        if __list_del_entry_valid_or_report(entry) {
+            let next = (*entry).next;
+            let prev = (*entry).prev;
+            (*next).prev = prev;
+            core::ptr::write_volatile(core::ptr::addr_of_mut!((*prev).next), next);
+        }
         (*entry).next = LIST_POISON1 as *mut bindings::list_head;
         (*entry).prev = LIST_POISON2 as *mut bindings::list_head;
     }

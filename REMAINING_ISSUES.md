@@ -364,7 +364,7 @@ upstream uses EXPORT_SYMBOL_GPL — implemented in batch 0212 (async.c);
 batch (same mechanism as batch-0211 preempt refinement). Audit scope:
 every `.rs` artifact's export set vs upstream EXPORT_SYMBOL*_GPL lines.
 
-## SYS-DEBUG-LIST — missing valid-check guards across list consumers (2025-12 batch-0212 audit find)
+## SYS-DEBUG-LIST — missing valid-check guards across list consumers (2025-12 batch-0212 audit find) — RESOLVED batch 0213
 
 **Class**: systematic, object-level observable, behaviorally observable
 under memory corruption (upstream reports+skips insertion/deletion;
@@ -392,3 +392,20 @@ route through the checked paths in upstream 7.3.7; (3) delta-patch
 exact guards (+ volatility confirmation) using the batch-0211
 series-consistent mechanism with object-level verification against
 pristine objects; (4) full revalidation per file.
+
+
+### SYS-DEBUG-LIST resolution record (batch 0213)
+Full corpus inventory adjudicated: klist/parman/percpu_counter use
+bindings:: shims compiling exact upstream macros (exact by construction);
+hlist/llist consumers (resend/irq_work/lwq/hashtable_test) not applicable
+(DEBUG_LIST covers circular list_head only). Five files delta-patched:
+async.c.rs (guard-scoping correction — INIT_LIST_HEAD unconditional),
+mmzone.c.rs (guard inserted), plist.c.rs (three primitives rewritten to
+exact ordering/WRITE_ONCE/guards; list_empty READ_ONCE volatility),
+test_xarray.c.rs (list_del_init poison-free exact composition + READ_ONCE),
+test_list_sort.c.rs (exact ordering/WRITE_ONCE/guard). Object-verified:
+pristine plist.o has exactly 6 valid_or_report references; corrected
+plist_rust.o exactly 6. Boot 1231/0 on refined artifacts; byte-exact
+closure both directions. Composition note: CONFIG_DEBUG_LIST=y compiles
+out the CONFIG_LIST_HARDENED fast-path inline checks — the or_report
+symbols are called directly exactly as transcribed.

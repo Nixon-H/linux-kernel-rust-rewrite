@@ -27,6 +27,10 @@ use kernel::bindings;
 use kernel::ffi::{c_int, c_ulong, c_void};
 use kernel::prelude::*;
 
+extern "C" {
+    fn __list_del_entry_valid_or_report(entry: *mut bindings::list_head) -> bool;
+}
+
 // ---------------------------------------------------------------------------
 // Encoding layer — exact transcriptions of include/linux/xarray.h inlines.
 // Entries are usize-valued bit patterns; FFI casts at call boundaries.

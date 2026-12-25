@@ -27,6 +27,10 @@
 use kernel::bindings;
 use kernel::prelude::*;
 
+extern "C" {
+    fn __list_add_valid_or_report(new: *mut bindings::list_head, prev: *mut bindings::list_head, next: *mut bindings::list_head) -> bool;
+}
+
 const TEST_LIST_LEN: usize = 512 + 128 + 2;
 const TEST_POISON1: u32 = 0xDEADBEEF;
 const TEST_POISON2: u32 = 0xA324354C;
@@ -98,13 +102,19 @@ unsafe extern "C" fn cmp(
 }
 
 unsafe fn list_add_tail(new: *mut bindings::list_head, head: *mut bindings::list_head) {
-    // __list_add(new, head->prev, head): insert before head.
+    // __list_add(new, head->prev, head) exact composition,
+    // CONFIG_DEBUG_LIST=y: live validity gate, then exact ordering —
+    // next->prev = new; new->next = next; new->prev = prev;
+    // WRITE_ONCE(prev->next, new) — final store volatile exactly.
     let prev = unsafe { (*head).prev };
     unsafe {
+        if !__list_add_valid_or_report(new, prev, head) {
+            return;
+        }
+        (*head).prev = new;
         (*new).next = head;
         (*new).prev = prev;
-        (*prev).next = new;
-        (*head).prev = new;
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*prev).next), new);
     }
 }
 
