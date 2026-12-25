@@ -197,7 +197,7 @@ struct work_struct_mirror {
 const CRYPTO_ALG_TYPE_MASK: u32 = 0x0000000f;
 const CRYPTO_ALG_TYPE_CIPHER: u32 = 0x00000001;
 const CRYPTO_ALG_TYPE_LSKCIPHER: u32 = 0x00000004;
-const CRYPTO_TFM_REQ_MASK: u32 = 0x00000700;
+const CRYPTO_TFM_REQ_MASK: u32 = 0x000fff00;
 const CRYPTO_LSKCIPHER_FLAG_FINAL: u32 = 0x1;
 
 #[allow(improper_ctypes)]

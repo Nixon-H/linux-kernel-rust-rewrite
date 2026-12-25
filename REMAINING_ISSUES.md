@@ -496,3 +496,33 @@ verified object is unaffected. Discovered in batch 0228 when the
 inherited definition collided with cbc's correct load-bearing use
 (pristine object-verified testb $0x2). Fix class: single-line correction
 to ecb.c.rs; no object impact; do with any future ecb-adjacent batch.
+
+## SYS-REQ-MASK — RESOLVED: wrong CRYPTO_TFM_REQ_MASK in four closed artifacts
+
+Found during batch 0231 (lskcipher) constant cross-verification: the
+ecb-derived shared infrastructure carried CRYPTO_TFM_REQ_MASK =
+0x00000700 vs the header-authoritative 0x000fff00 (include/linux/
+crypto.h:149). Impact assessment:
+- **ecb.c.rs: LOAD-BEARING** — lskcipher_setkey_simple2 is ecb-local
+  upstream machinery emitted in the object; the wrong mask produced
+  movl $0x700/movl $0xfffff8ff vs pristine movl $0xfff00/
+  movl $0xfff000ff — a real semantic divergence in flags propagation
+  (bits 0x800-0xff000 incorrectly stripped/passed). Boot passed because
+  the flags exercised in practice (MAY_SLEEP 0x200 family) sit within
+  the wrong mask's coverage — latent, not benign.
+- cbc/algboss/crypto_null: dead constants (cbc/crypto_null use the
+  shared-simple machinery from lskcipher.c, not local copies) —
+  cosmetic, zero object effect.
+Resolution (same-day corrective sweep amending the already-pushed series): all four artifacts corrected to
+0x000fff00; ecb object re-verified instruction-identical to pristine
+(both immediates); patches 0227-0230 embedded artifact content
+surgically corrected (content-only, hunk structure unchanged);
+manifest shas updated; full rebuild + boot revalidation; reconstruction
+audit re-run. Also fixed pre-existing latent algboss unnecessary-unsafe
+warnings surfaced during the rebuild.
+**Verification-gap lesson banked**: object comparison spot-checks must
+include flag-mask immediates, not just sizes/offsets — same-length
+instructions with wrong immediates pass size comparison silently.
+Root cause: the constant was transcribed from memory during the ecb
+batch rather than header-verified; the object-verification composition
+checks in that batch did not cover the setkey propagation immediates.

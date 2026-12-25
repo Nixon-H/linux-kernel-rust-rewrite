@@ -203,7 +203,7 @@ struct work_struct_mirror {
 const CRYPTO_ALG_TYPE_MASK: u32 = 0x0000000f;
 const CRYPTO_ALG_TYPE_CIPHER: u32 = 0x00000001;
 const CRYPTO_ALG_TYPE_LSKCIPHER: u32 = 0x00000004;
-const CRYPTO_TFM_REQ_MASK: u32 = 0x00000700;
+const CRYPTO_TFM_REQ_MASK: u32 = 0x000fff00;
 
 #[allow(improper_ctypes)]
 extern "C" {
@@ -662,7 +662,7 @@ unsafe fn cryptomgr_schedule_probe(larval: *mut crypto_larval) -> c_int {
         }
     }
 
-    let mut len = unsafe { (p as usize).wrapping_sub(name as usize) };
+    let mut len = (p as usize).wrapping_sub(name as usize);
     if len == 0 || unsafe { *p } as u8 != b'(' {
         unsafe {
             kfree(param as *const c_void);
@@ -711,7 +711,7 @@ unsafe fn cryptomgr_schedule_probe(larval: *mut crypto_larval) -> c_int {
             }
         }
 
-        len = unsafe { (p as usize).wrapping_sub(attr_name as usize) };
+        len = (p as usize).wrapping_sub(attr_name as usize);
         if len == 0 {
             unsafe {
                 kfree(param as *const c_void);
