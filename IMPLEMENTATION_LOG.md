@@ -1871,3 +1871,15 @@ composition 0xdc0. Instruction-level convergence in sync_prep (leal
 caught and verified. Validation: compile zero-warning, build PASS, boot
 1231/0, byte-exact closure both directions. Audit: 251/251 artifacts,
 86/86 controls, 249/249 deletions, zero errors.
+
+## Batch 0224 — crypto/aead.c — CLOSED audit-clean
+
+AEAD type registration + NEED_KEY flags front-end machinery. Deepest
+convergence yet: init_tfm instruction-identical composition sequence
+(orb NEED_KEY, cra_reqsize/maxauthsize stores at exact offsets).
+setauthsize/encrypt/decrypt validation gates exact, alloc_sync_aead
+ASYNC inversion composition object-verified. The crypto type-registration
+family is now complete across five files with shared mirror/composition
+infrastructure. Validation: compile zero-warning, build PASS, boot
+1231/0, byte-exact closure both directions. Audit: 252/252 artifacts,
+86/86 controls, 250/250 deletions, zero errors.

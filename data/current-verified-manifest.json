@@ -1756,12 +1756,19 @@
    "kind": "c_source",
    "sha256": "f0d01c294fed4acff377ad35671470ebe07f2c67437b721b7c106db740fab114",
    "source_path": "crypto/akcipher.c"
+  },
+  {
+   "artifact_path": "kernel-rust/crypto/aead.c.rs",
+   "integrated_path": "crypto/aead_rust.rs",
+   "kind": "c_source",
+   "sha256": "a1ac2160de181fe1be2fa70b0aaabf8100758c6fe1a59a3c0930b15b39e20ce5",
+   "source_path": "crypto/aead.c"
   }
  ],
  "control_files": {
   "crypto/Makefile": {
-   "bytes": 7536,
-   "sha256": "73fedbbe3643606864293370b399b54febfa8024ec68ed24a58bdd5c6b896658"
+   "bytes": 7541,
+   "sha256": "74387772916bb82e82d956e86f7334415306fb2031befb41717086c66a725c50"
   },
   "include/linux/bsearch.h": {
    "bytes": 279,
@@ -2353,7 +2360,8 @@
   "crypto/kpp.c",
   "crypto/sig.c",
   "crypto/rng.c",
-  "crypto/akcipher.c"
+  "crypto/akcipher.c",
+  "crypto/aead.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2577,7 +2585,8 @@
   "0220-crypto-kpp-rust.patch",
   "0221-crypto-sig-rust.patch",
   "0222-crypto-rng-rust.patch",
-  "0223-crypto-akcipher-rust.patch"
+  "0223-crypto-akcipher-rust.patch",
+  "0224-crypto-aead-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
