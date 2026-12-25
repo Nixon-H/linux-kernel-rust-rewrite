@@ -1,0 +1,2187 @@
+diff --git a/kernel/locking/Makefile b/kernel/locking/Makefile
+index 88b3d36..7b3f26f 100644
+--- a/kernel/locking/Makefile
++++ b/kernel/locking/Makefile
+@@ -26,13 +26,13 @@ obj-$(CONFIG_LOCKDEP) += lockdep.o
+ ifeq ($(CONFIG_PROC_FS),y)
+ obj-$(CONFIG_LOCKDEP) += lockdep_proc.o
+ endif
+-obj-$(CONFIG_SMP) += spinlock.o
++obj-$(CONFIG_SMP) += spinlock_rust.o
+ obj-$(CONFIG_LOCK_SPIN_ON_OWNER) += osq_lock_rust.o
+-obj-$(CONFIG_PROVE_LOCKING) += spinlock.o
++obj-$(CONFIG_PROVE_LOCKING) += spinlock_rust.o
+ obj-$(CONFIG_QUEUED_SPINLOCKS) += qspinlock_rust.o
+ obj-$(CONFIG_RT_MUTEXES) += rtmutex_api.o
+ obj-$(CONFIG_PREEMPT_RT) += spinlock_rt.o ww_rt_mutex.o
+-obj-$(CONFIG_DEBUG_SPINLOCK) += spinlock.o
++obj-$(CONFIG_DEBUG_SPINLOCK) += spinlock_rust.o
+ obj-$(CONFIG_DEBUG_SPINLOCK) += spinlock_debug.o
+ obj-$(CONFIG_QUEUED_RWLOCKS) += qrwlock_rust.o
+ obj-$(CONFIG_LOCK_TORTURE_TEST) += locktorture.o
+diff --git a/kernel/locking/spinlock.c b/a/kernel/locking/spinlock.c
+deleted file mode 100644
+index 83a17ea..0000000
+--- a/kernel/locking/spinlock.c
++++ /dev/null
+@@ -1,458 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Copyright (2004) Linus Torvalds
+- *
+- * Author: Zwane Mwaikambo <zwane@fsmlabs.com>
+- *
+- * Copyright (2004, 2005) Ingo Molnar
+- *
+- * This file contains the spinlock/rwlock implementations for the
+- * SMP and the DEBUG_SPINLOCK cases. (UP-nondebug inlines them)
+- *
+- * Note that some architectures have special knowledge about the
+- * stack frames of these functions in their profile_pc. If you
+- * change anything significant here that could change the stack
+- * frame contact the architecture maintainers.
+- */
+-
+-#include <linux/linkage.h>
+-#include <linux/preempt.h>
+-#include <linux/spinlock.h>
+-#include <linux/interrupt.h>
+-#include <linux/debug_locks.h>
+-#include <linux/export.h>
+-
+-#ifdef CONFIG_MMIOWB
+-#ifndef arch_mmiowb_state
+-DEFINE_PER_CPU(struct mmiowb_state, __mmiowb_state);
+-EXPORT_PER_CPU_SYMBOL(__mmiowb_state);
+-#endif
+-#endif
+-
+-/*
+- * If lockdep is enabled then we use the non-preemption spin-ops
+- * even on CONFIG_PREEMPT, because lockdep assumes that interrupts are
+- * not re-enabled during lock-acquire (which the preempt-spin-ops do):
+- */
+-#if !defined(CONFIG_GENERIC_LOCKBREAK) || defined(CONFIG_DEBUG_LOCK_ALLOC)
+-/*
+- * The __lock_function inlines are taken from
+- * spinlock : include/linux/spinlock_api_smp.h
+- * rwlock   : include/linux/rwlock_api_smp.h
+- */
+-#else
+-
+-/*
+- * Some architectures can relax in favour of the CPU owning the lock.
+- */
+-#ifndef arch_read_relax
+-# define arch_read_relax(l)	cpu_relax()
+-#endif
+-#ifndef arch_write_relax
+-# define arch_write_relax(l)	cpu_relax()
+-#endif
+-#ifndef arch_spin_relax
+-# define arch_spin_relax(l)	cpu_relax()
+-#endif
+-
+-/*
+- * We build the __lock_function inlines here. They are too large for
+- * inlining all over the place, but here is only one user per function
+- * which embeds them into the calling _lock_function below.
+- *
+- * This could be a long-held lock. We both prepare to spin for a long
+- * time (making _this_ CPU preemptible if possible), and we also signal
+- * towards that other CPU that it should break the lock ASAP.
+- */
+-#define BUILD_LOCK_OPS(op, locktype, lock_ctx_op)			\
+-static void __lockfunc __raw_##op##_lock(locktype##_t *lock)		\
+-	lock_ctx_op(lock)						\
+-{									\
+-	for (;;) {							\
+-		preempt_disable();					\
+-		if (likely(do_raw_##op##_trylock(lock)))		\
+-			break;						\
+-		preempt_enable();					\
+-									\
+-		arch_##op##_relax(&lock->raw_lock);			\
+-	}								\
+-}									\
+-									\
+-static unsigned long __lockfunc __raw_##op##_lock_irqsave(locktype##_t *lock) \
+-	lock_ctx_op(lock)						\
+-{									\
+-	unsigned long flags;						\
+-									\
+-	for (;;) {							\
+-		preempt_disable();					\
+-		local_irq_save(flags);					\
+-		if (likely(do_raw_##op##_trylock(lock)))		\
+-			break;						\
+-		local_irq_restore(flags);				\
+-		preempt_enable();					\
+-									\
+-		arch_##op##_relax(&lock->raw_lock);			\
+-	}								\
+-									\
+-	return flags;							\
+-}									\
+-									\
+-static void __lockfunc __raw_##op##_lock_irq(locktype##_t *lock)	\
+-	lock_ctx_op(lock)						\
+-{									\
+-	_raw_##op##_lock_irqsave(lock);					\
+-}									\
+-									\
+-static void __lockfunc __raw_##op##_lock_bh(locktype##_t *lock)		\
+-	lock_ctx_op(lock)						\
+-{									\
+-	unsigned long flags;						\
+-									\
+-	/*							*/	\
+-	/* Careful: we must exclude softirqs too, hence the	*/	\
+-	/* irq-disabling. We use the generic preemption-aware	*/	\
+-	/* function:						*/	\
+-	/**/								\
+-	flags = _raw_##op##_lock_irqsave(lock);				\
+-	local_bh_disable();						\
+-	local_irq_restore(flags);					\
+-}									\
+-
+-/*
+- * Build preemption-friendly versions of the following
+- * lock-spinning functions:
+- *
+- *         __[spin|read|write]_lock()
+- *         __[spin|read|write]_lock_irq()
+- *         __[spin|read|write]_lock_irqsave()
+- *         __[spin|read|write]_lock_bh()
+- */
+-BUILD_LOCK_OPS(spin, raw_spinlock, __acquires);
+-
+-/* No rwlock_t variants for now, so just build this function by hand */
+-static void __lockfunc __raw_spin_lock_irq_disable(raw_spinlock_t *lock)
+-{
+-	for (;;) {
+-		preempt_disable();
+-		local_interrupt_disable();
+-		if (likely(do_raw_spin_trylock(lock)))
+-			break;
+-		local_interrupt_enable();
+-		preempt_enable();
+-
+-		arch_spin_relax(&lock->raw_lock);
+-	}
+-}
+-
+-#ifndef CONFIG_PREEMPT_RT
+-BUILD_LOCK_OPS(read, rwlock, __acquires_shared);
+-BUILD_LOCK_OPS(write, rwlock, __acquires);
+-#endif
+-
+-#endif
+-
+-#ifndef CONFIG_INLINE_SPIN_TRYLOCK
+-noinline int __lockfunc _raw_spin_trylock(raw_spinlock_t *lock)
+-{
+-	return __raw_spin_trylock(lock);
+-}
+-EXPORT_SYMBOL(_raw_spin_trylock);
+-#endif
+-
+-#ifndef CONFIG_INLINE_SPIN_TRYLOCK_BH
+-noinline int __lockfunc _raw_spin_trylock_bh(raw_spinlock_t *lock)
+-{
+-	return __raw_spin_trylock_bh(lock);
+-}
+-EXPORT_SYMBOL(_raw_spin_trylock_bh);
+-#endif
+-
+-#ifndef CONFIG_INLINE_SPIN_LOCK
+-noinline void __lockfunc _raw_spin_lock(raw_spinlock_t *lock)
+-{
+-	__raw_spin_lock(lock);
+-}
+-EXPORT_SYMBOL(_raw_spin_lock);
+-#endif
+-
+-#ifndef CONFIG_INLINE_SPIN_LOCK_IRQSAVE
+-noinline unsigned long __lockfunc _raw_spin_lock_irqsave(raw_spinlock_t *lock)
+-{
+-	return __raw_spin_lock_irqsave(lock);
+-}
+-EXPORT_SYMBOL(_raw_spin_lock_irqsave);
+-#endif
+-
+-#ifndef CONFIG_INLINE_SPIN_LOCK_IRQ
+-noinline void __lockfunc _raw_spin_lock_irq(raw_spinlock_t *lock)
+-{
+-	__raw_spin_lock_irq(lock);
+-}
+-EXPORT_SYMBOL(_raw_spin_lock_irq);
+-#endif
+-
+-#ifndef CONFIG_INLINE_SPIN_LOCK_IRQ
+-noinline void __lockfunc _raw_spin_lock_irq_disable(raw_spinlock_t *lock)
+-{
+-	__raw_spin_lock_irq_disable(lock);
+-}
+-EXPORT_SYMBOL_GPL(_raw_spin_lock_irq_disable);
+-#endif
+-
+-#ifndef CONFIG_INLINE_SPIN_LOCK_BH
+-noinline void __lockfunc _raw_spin_lock_bh(raw_spinlock_t *lock)
+-{
+-	__raw_spin_lock_bh(lock);
+-}
+-EXPORT_SYMBOL(_raw_spin_lock_bh);
+-#endif
+-
+-#ifdef CONFIG_UNINLINE_SPIN_UNLOCK
+-noinline void __lockfunc _raw_spin_unlock(raw_spinlock_t *lock)
+-{
+-	__raw_spin_unlock(lock);
+-}
+-EXPORT_SYMBOL(_raw_spin_unlock);
+-#endif
+-
+-#ifndef CONFIG_INLINE_SPIN_UNLOCK_IRQRESTORE
+-noinline void __lockfunc _raw_spin_unlock_irqrestore(raw_spinlock_t *lock, unsigned long flags)
+-{
+-	__raw_spin_unlock_irqrestore(lock, flags);
+-}
+-EXPORT_SYMBOL(_raw_spin_unlock_irqrestore);
+-#endif
+-
+-#ifndef CONFIG_INLINE_SPIN_UNLOCK_IRQ
+-noinline void __lockfunc _raw_spin_unlock_irq(raw_spinlock_t *lock)
+-{
+-	__raw_spin_unlock_irq(lock);
+-}
+-EXPORT_SYMBOL(_raw_spin_unlock_irq);
+-#endif
+-
+-#ifndef CONFIG_INLINE_SPIN_UNLOCK_IRQ
+-noinline void __lockfunc _raw_spin_unlock_irq_enable(raw_spinlock_t *lock)
+-{
+-	__raw_spin_unlock_irq_enable(lock);
+-}
+-EXPORT_SYMBOL_GPL(_raw_spin_unlock_irq_enable);
+-#endif
+-
+-#ifndef CONFIG_INLINE_SPIN_UNLOCK_BH
+-noinline void __lockfunc _raw_spin_unlock_bh(raw_spinlock_t *lock)
+-{
+-	__raw_spin_unlock_bh(lock);
+-}
+-EXPORT_SYMBOL(_raw_spin_unlock_bh);
+-#endif
+-
+-#ifndef CONFIG_PREEMPT_RT
+-
+-#ifndef CONFIG_INLINE_READ_TRYLOCK
+-noinline int __lockfunc _raw_read_trylock(rwlock_t *lock)
+-{
+-	return __raw_read_trylock(lock);
+-}
+-EXPORT_SYMBOL(_raw_read_trylock);
+-#endif
+-
+-#ifndef CONFIG_INLINE_READ_LOCK
+-noinline void __lockfunc _raw_read_lock(rwlock_t *lock)
+-{
+-	__raw_read_lock(lock);
+-}
+-EXPORT_SYMBOL(_raw_read_lock);
+-#endif
+-
+-#ifndef CONFIG_INLINE_READ_LOCK_IRQSAVE
+-noinline unsigned long __lockfunc _raw_read_lock_irqsave(rwlock_t *lock)
+-{
+-	return __raw_read_lock_irqsave(lock);
+-}
+-EXPORT_SYMBOL(_raw_read_lock_irqsave);
+-#endif
+-
+-#ifndef CONFIG_INLINE_READ_LOCK_IRQ
+-noinline void __lockfunc _raw_read_lock_irq(rwlock_t *lock)
+-{
+-	__raw_read_lock_irq(lock);
+-}
+-EXPORT_SYMBOL(_raw_read_lock_irq);
+-#endif
+-
+-#ifndef CONFIG_INLINE_READ_LOCK_BH
+-noinline void __lockfunc _raw_read_lock_bh(rwlock_t *lock)
+-{
+-	__raw_read_lock_bh(lock);
+-}
+-EXPORT_SYMBOL(_raw_read_lock_bh);
+-#endif
+-
+-#ifndef CONFIG_INLINE_READ_UNLOCK
+-noinline void __lockfunc _raw_read_unlock(rwlock_t *lock)
+-{
+-	__raw_read_unlock(lock);
+-}
+-EXPORT_SYMBOL(_raw_read_unlock);
+-#endif
+-
+-#ifndef CONFIG_INLINE_READ_UNLOCK_IRQRESTORE
+-noinline void __lockfunc _raw_read_unlock_irqrestore(rwlock_t *lock, unsigned long flags)
+-{
+-	__raw_read_unlock_irqrestore(lock, flags);
+-}
+-EXPORT_SYMBOL(_raw_read_unlock_irqrestore);
+-#endif
+-
+-#ifndef CONFIG_INLINE_READ_UNLOCK_IRQ
+-noinline void __lockfunc _raw_read_unlock_irq(rwlock_t *lock)
+-{
+-	__raw_read_unlock_irq(lock);
+-}
+-EXPORT_SYMBOL(_raw_read_unlock_irq);
+-#endif
+-
+-#ifndef CONFIG_INLINE_READ_UNLOCK_BH
+-noinline void __lockfunc _raw_read_unlock_bh(rwlock_t *lock)
+-{
+-	__raw_read_unlock_bh(lock);
+-}
+-EXPORT_SYMBOL(_raw_read_unlock_bh);
+-#endif
+-
+-#ifndef CONFIG_INLINE_WRITE_TRYLOCK
+-noinline int __lockfunc _raw_write_trylock(rwlock_t *lock)
+-{
+-	return __raw_write_trylock(lock);
+-}
+-EXPORT_SYMBOL(_raw_write_trylock);
+-#endif
+-
+-#ifndef CONFIG_INLINE_WRITE_LOCK
+-noinline void __lockfunc _raw_write_lock(rwlock_t *lock)
+-{
+-	__raw_write_lock(lock);
+-}
+-EXPORT_SYMBOL(_raw_write_lock);
+-
+-#ifndef CONFIG_DEBUG_LOCK_ALLOC
+-#define __raw_write_lock_nested(lock, subclass)	__raw_write_lock(((void)(subclass), (lock)))
+-#endif
+-
+-void __lockfunc _raw_write_lock_nested(rwlock_t *lock, int subclass)
+-{
+-	__raw_write_lock_nested(lock, subclass);
+-}
+-EXPORT_SYMBOL(_raw_write_lock_nested);
+-#endif
+-
+-#ifndef CONFIG_INLINE_WRITE_LOCK_IRQSAVE
+-noinline unsigned long __lockfunc _raw_write_lock_irqsave(rwlock_t *lock)
+-{
+-	return __raw_write_lock_irqsave(lock);
+-}
+-EXPORT_SYMBOL(_raw_write_lock_irqsave);
+-#endif
+-
+-#ifndef CONFIG_INLINE_WRITE_LOCK_IRQ
+-noinline void __lockfunc _raw_write_lock_irq(rwlock_t *lock)
+-{
+-	__raw_write_lock_irq(lock);
+-}
+-EXPORT_SYMBOL(_raw_write_lock_irq);
+-#endif
+-
+-#ifndef CONFIG_INLINE_WRITE_LOCK_BH
+-noinline void __lockfunc _raw_write_lock_bh(rwlock_t *lock)
+-{
+-	__raw_write_lock_bh(lock);
+-}
+-EXPORT_SYMBOL(_raw_write_lock_bh);
+-#endif
+-
+-#ifndef CONFIG_INLINE_WRITE_UNLOCK
+-noinline void __lockfunc _raw_write_unlock(rwlock_t *lock)
+-{
+-	__raw_write_unlock(lock);
+-}
+-EXPORT_SYMBOL(_raw_write_unlock);
+-#endif
+-
+-#ifndef CONFIG_INLINE_WRITE_UNLOCK_IRQRESTORE
+-noinline void __lockfunc _raw_write_unlock_irqrestore(rwlock_t *lock, unsigned long flags)
+-{
+-	__raw_write_unlock_irqrestore(lock, flags);
+-}
+-EXPORT_SYMBOL(_raw_write_unlock_irqrestore);
+-#endif
+-
+-#ifndef CONFIG_INLINE_WRITE_UNLOCK_IRQ
+-noinline void __lockfunc _raw_write_unlock_irq(rwlock_t *lock)
+-{
+-	__raw_write_unlock_irq(lock);
+-}
+-EXPORT_SYMBOL(_raw_write_unlock_irq);
+-#endif
+-
+-#ifndef CONFIG_INLINE_WRITE_UNLOCK_BH
+-noinline void __lockfunc _raw_write_unlock_bh(rwlock_t *lock)
+-{
+-	__raw_write_unlock_bh(lock);
+-}
+-EXPORT_SYMBOL(_raw_write_unlock_bh);
+-#endif
+-
+-#endif /* !CONFIG_PREEMPT_RT */
+-
+-#ifdef CONFIG_DEBUG_LOCK_ALLOC
+-
+-void __lockfunc _raw_spin_lock_nested(raw_spinlock_t *lock, int subclass)
+-{
+-	preempt_disable();
+-	spin_acquire(&lock->dep_map, subclass, 0, _RET_IP_);
+-	LOCK_CONTENDED(lock, do_raw_spin_trylock, do_raw_spin_lock);
+-}
+-EXPORT_SYMBOL(_raw_spin_lock_nested);
+-
+-unsigned long __lockfunc _raw_spin_lock_irqsave_nested(raw_spinlock_t *lock,
+-						   int subclass)
+-{
+-	unsigned long flags;
+-
+-	local_irq_save(flags);
+-	preempt_disable();
+-	spin_acquire(&lock->dep_map, subclass, 0, _RET_IP_);
+-	LOCK_CONTENDED(lock, do_raw_spin_trylock, do_raw_spin_lock);
+-	return flags;
+-}
+-EXPORT_SYMBOL(_raw_spin_lock_irqsave_nested);
+-
+-void __lockfunc _raw_spin_lock_nest_lock(raw_spinlock_t *lock,
+-				     struct lockdep_map *nest_lock)
+-{
+-	preempt_disable();
+-	spin_acquire_nest(&lock->dep_map, 0, 0, nest_lock, _RET_IP_);
+-	LOCK_CONTENDED(lock, do_raw_spin_trylock, do_raw_spin_lock);
+-}
+-EXPORT_SYMBOL(_raw_spin_lock_nest_lock);
+-
+-#endif
+-
+-notrace int in_lock_functions(unsigned long addr)
+-{
+-	/* Linker adds these: start and end of __lockfunc functions */
+-	extern char __lock_text_start[], __lock_text_end[];
+-
+-	return addr >= (unsigned long)__lock_text_start
+-	&& addr < (unsigned long)__lock_text_end;
+-}
+-EXPORT_SYMBOL(in_lock_functions);
+-
+-#if defined(CONFIG_PROVE_LOCKING) && defined(CONFIG_PREEMPT_RT)
+-void notrace lockdep_assert_in_softirq_func(void)
+-{
+-	lockdep_assert_in_softirq();
+-}
+-EXPORT_SYMBOL(lockdep_assert_in_softirq_func);
+-#endif
+diff --git a/kernel/irq/Makefile b/kernel/irq/Makefile
+index d20266a..42c68d7 100644
+--- a/kernel/irq/Makefile
++++ b/kernel/irq/Makefile
+@@ -1,7 +1,7 @@
+ # SPDX-License-Identifier: GPL-2.0
+ 
+ obj-y := irqdesc.o handle_rust.o manage.o spurious_rust.o resend_rust.o chip.o dummychip_rust.o devres_rust.o kexec_rust.o
+-obj-$(CONFIG_GENERIC_IRQ_CHIP) += generic-chip.o
++obj-$(CONFIG_GENERIC_IRQ_CHIP) += generic-chip_rust.o
+ obj-$(CONFIG_GENERIC_IRQ_PROBE) += autoprobe_rust.o
+ obj-$(CONFIG_IRQ_DOMAIN) += irqdomain.o
+ obj-$(CONFIG_IRQ_SIM) += irq_sim.o
+diff --git a/kernel/irq/generic-chip.c b/a/kernel/irq/generic-chip.c
+deleted file mode 100644
+index 2c8bc6c..0000000
+--- a/kernel/irq/generic-chip.c
++++ /dev/null
+@@ -1,727 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Library implementing the most common irq chip callback functions
+- *
+- * Copyright (C) 2011, Thomas Gleixner
+- */
+-#include <linux/io.h>
+-#include <linux/irq.h>
+-#include <linux/slab.h>
+-#include <linux/export.h>
+-#include <linux/irqdomain.h>
+-#include <linux/interrupt.h>
+-#include <linux/kernel_stat.h>
+-#include <linux/syscore_ops.h>
+-
+-#include "internals.h"
+-
+-static LIST_HEAD(gc_list);
+-static DEFINE_RAW_SPINLOCK(gc_lock);
+-
+-/**
+- * irq_gc_noop - NOOP function
+- * @d: irq_data
+- */
+-void irq_gc_noop(struct irq_data *d)
+-{
+-}
+-EXPORT_SYMBOL_GPL(irq_gc_noop);
+-
+-/**
+- * irq_gc_mask_disable_reg - Mask chip via disable register
+- * @d: irq_data
+- *
+- * Chip has separate enable/disable registers instead of a single mask
+- * register.
+- */
+-void irq_gc_mask_disable_reg(struct irq_data *d)
+-{
+-	struct irq_chip_generic *gc = irq_data_get_irq_chip_data(d);
+-	struct irq_chip_type *ct = irq_data_get_chip_type(d);
+-	u32 mask = d->mask;
+-
+-	guard(raw_spinlock)(&gc->lock);
+-	irq_reg_writel(gc, mask, ct->regs.disable);
+-	*ct->mask_cache &= ~mask;
+-}
+-EXPORT_SYMBOL_GPL(irq_gc_mask_disable_reg);
+-
+-/**
+- * irq_gc_mask_set_bit - Mask chip via setting bit in mask register
+- * @d: irq_data
+- *
+- * Chip has a single mask register. Values of this register are cached
+- * and protected by gc->lock
+- */
+-void irq_gc_mask_set_bit(struct irq_data *d)
+-{
+-	struct irq_chip_generic *gc = irq_data_get_irq_chip_data(d);
+-	struct irq_chip_type *ct = irq_data_get_chip_type(d);
+-	u32 mask = d->mask;
+-
+-	guard(raw_spinlock)(&gc->lock);
+-	*ct->mask_cache |= mask;
+-	irq_reg_writel(gc, *ct->mask_cache, ct->regs.mask);
+-}
+-EXPORT_SYMBOL_GPL(irq_gc_mask_set_bit);
+-
+-/**
+- * irq_gc_mask_clr_bit - Mask chip via clearing bit in mask register
+- * @d: irq_data
+- *
+- * Chip has a single mask register. Values of this register are cached
+- * and protected by gc->lock
+- */
+-void irq_gc_mask_clr_bit(struct irq_data *d)
+-{
+-	struct irq_chip_generic *gc = irq_data_get_irq_chip_data(d);
+-	struct irq_chip_type *ct = irq_data_get_chip_type(d);
+-	u32 mask = d->mask;
+-
+-	guard(raw_spinlock)(&gc->lock);
+-	*ct->mask_cache &= ~mask;
+-	irq_reg_writel(gc, *ct->mask_cache, ct->regs.mask);
+-}
+-EXPORT_SYMBOL_GPL(irq_gc_mask_clr_bit);
+-
+-/**
+- * irq_gc_unmask_enable_reg - Unmask chip via enable register
+- * @d: irq_data
+- *
+- * Chip has separate enable/disable registers instead of a single mask
+- * register.
+- */
+-void irq_gc_unmask_enable_reg(struct irq_data *d)
+-{
+-	struct irq_chip_generic *gc = irq_data_get_irq_chip_data(d);
+-	struct irq_chip_type *ct = irq_data_get_chip_type(d);
+-	u32 mask = d->mask;
+-
+-	guard(raw_spinlock)(&gc->lock);
+-	irq_reg_writel(gc, mask, ct->regs.enable);
+-	*ct->mask_cache |= mask;
+-}
+-EXPORT_SYMBOL_GPL(irq_gc_unmask_enable_reg);
+-
+-/**
+- * irq_gc_ack_set_bit - Ack pending interrupt via setting bit
+- * @d: irq_data
+- */
+-void irq_gc_ack_set_bit(struct irq_data *d)
+-{
+-	struct irq_chip_generic *gc = irq_data_get_irq_chip_data(d);
+-	struct irq_chip_type *ct = irq_data_get_chip_type(d);
+-	u32 mask = d->mask;
+-
+-	guard(raw_spinlock)(&gc->lock);
+-	irq_reg_writel(gc, mask, ct->regs.ack);
+-}
+-EXPORT_SYMBOL_GPL(irq_gc_ack_set_bit);
+-
+-/**
+- * irq_gc_ack_clr_bit - Ack pending interrupt via clearing bit
+- * @d: irq_data
+- */
+-void irq_gc_ack_clr_bit(struct irq_data *d)
+-{
+-	struct irq_chip_generic *gc = irq_data_get_irq_chip_data(d);
+-	struct irq_chip_type *ct = irq_data_get_chip_type(d);
+-	u32 mask = ~d->mask;
+-
+-	guard(raw_spinlock)(&gc->lock);
+-	irq_reg_writel(gc, mask, ct->regs.ack);
+-}
+-
+-/**
+- * irq_gc_mask_disable_and_ack_set - Mask and ack pending interrupt
+- * @d: irq_data
+- *
+- * This generic implementation of the irq_mask_ack method is for chips
+- * with separate enable/disable registers instead of a single mask
+- * register and where a pending interrupt is acknowledged by setting a
+- * bit.
+- *
+- * Note: This is the only permutation currently used.  Similar generic
+- * functions should be added here if other permutations are required.
+- */
+-void irq_gc_mask_disable_and_ack_set(struct irq_data *d)
+-{
+-	struct irq_chip_generic *gc = irq_data_get_irq_chip_data(d);
+-	struct irq_chip_type *ct = irq_data_get_chip_type(d);
+-	u32 mask = d->mask;
+-
+-	guard(raw_spinlock)(&gc->lock);
+-	irq_reg_writel(gc, mask, ct->regs.disable);
+-	*ct->mask_cache &= ~mask;
+-	irq_reg_writel(gc, mask, ct->regs.ack);
+-}
+-EXPORT_SYMBOL_GPL(irq_gc_mask_disable_and_ack_set);
+-
+-/**
+- * irq_gc_eoi - EOI interrupt
+- * @d: irq_data
+- */
+-void irq_gc_eoi(struct irq_data *d)
+-{
+-	struct irq_chip_generic *gc = irq_data_get_irq_chip_data(d);
+-	struct irq_chip_type *ct = irq_data_get_chip_type(d);
+-	u32 mask = d->mask;
+-
+-	guard(raw_spinlock)(&gc->lock);
+-	irq_reg_writel(gc, mask, ct->regs.eoi);
+-}
+-
+-/**
+- * irq_gc_set_wake - Set/clr wake bit for an interrupt
+- * @d:  irq_data
+- * @on: Indicates whether the wake bit should be set or cleared
+- *
+- * For chips where the wake from suspend functionality is not
+- * configured in a separate register and the wakeup active state is
+- * just stored in a bitmask.
+- */
+-int irq_gc_set_wake(struct irq_data *d, unsigned int on)
+-{
+-	struct irq_chip_generic *gc = irq_data_get_irq_chip_data(d);
+-	u32 mask = d->mask;
+-
+-	if (!(mask & gc->wake_enabled))
+-		return -EINVAL;
+-
+-	guard(raw_spinlock)(&gc->lock);
+-	if (on)
+-		gc->wake_active |= mask;
+-	else
+-		gc->wake_active &= ~mask;
+-	return 0;
+-}
+-EXPORT_SYMBOL_GPL(irq_gc_set_wake);
+-
+-static u32 irq_readl_be(void __iomem *addr)
+-{
+-	return ioread32be(addr);
+-}
+-
+-static void irq_writel_be(u32 val, void __iomem *addr)
+-{
+-	iowrite32be(val, addr);
+-}
+-
+-void irq_init_generic_chip(struct irq_chip_generic *gc, const char *name,
+-			   int num_ct, unsigned int irq_base,
+-			   void __iomem *reg_base, irq_flow_handler_t handler)
+-{
+-	struct irq_chip_type *ct = gc->chip_types;
+-	int i;
+-
+-	raw_spin_lock_init(&gc->lock);
+-	gc->num_ct = num_ct;
+-	gc->irq_base = irq_base;
+-	gc->reg_base = reg_base;
+-	for (i = 0; i < num_ct; i++)
+-		ct[i].chip.name = name;
+-	gc->chip_types->handler = handler;
+-}
+-
+-/**
+- * irq_alloc_generic_chip - Allocate a generic chip and initialize it
+- * @name:	Name of the irq chip
+- * @num_ct:	Number of irq_chip_type instances associated with this
+- * @irq_base:	Interrupt base nr for this chip
+- * @reg_base:	Register base address (virtual)
+- * @handler:	Default flow handler associated with this chip
+- *
+- * Returns an initialized irq_chip_generic structure. The chip defaults
+- * to the primary (index 0) irq_chip_type and @handler
+- */
+-struct irq_chip_generic *
+-irq_alloc_generic_chip(const char *name, int num_ct, unsigned int irq_base,
+-		       void __iomem *reg_base, irq_flow_handler_t handler)
+-{
+-	struct irq_chip_generic *gc;
+-
+-	gc = kzalloc_flex(*gc, chip_types, num_ct);
+-	if (gc) {
+-		irq_init_generic_chip(gc, name, num_ct, irq_base, reg_base,
+-				      handler);
+-	}
+-	return gc;
+-}
+-EXPORT_SYMBOL_GPL(irq_alloc_generic_chip);
+-
+-static void
+-irq_gc_init_mask_cache(struct irq_chip_generic *gc, enum irq_gc_flags flags)
+-{
+-	struct irq_chip_type *ct = gc->chip_types;
+-	u32 *mskptr = &gc->mask_cache, mskreg = ct->regs.mask;
+-	int i;
+-
+-	for (i = 0; i < gc->num_ct; i++) {
+-		if (flags & IRQ_GC_MASK_CACHE_PER_TYPE) {
+-			mskptr = &ct[i].mask_cache_priv;
+-			mskreg = ct[i].regs.mask;
+-		}
+-		ct[i].mask_cache = mskptr;
+-		if (flags & IRQ_GC_INIT_MASK_CACHE)
+-			*mskptr = irq_reg_readl(gc, mskreg);
+-	}
+-}
+-
+-/**
+- * irq_domain_alloc_generic_chips - Allocate generic chips for an irq domain
+- * @d:		irq domain for which to allocate chips
+- * @info:	Generic chip information
+- *
+- * Return: 0 on success, negative error code on failure
+- */
+-int irq_domain_alloc_generic_chips(struct irq_domain *d,
+-				   const struct irq_domain_chip_generic_info *info)
+-{
+-	struct irq_domain_chip_generic *dgc;
+-	struct irq_chip_generic *gc;
+-	int numchips, i;
+-	size_t dgc_sz;
+-	size_t gc_sz;
+-	size_t sz;
+-	void *tmp;
+-	int ret;
+-
+-	if (d->gc)
+-		return -EBUSY;
+-
+-	numchips = DIV_ROUND_UP(d->revmap_size, info->irqs_per_chip);
+-	if (!numchips)
+-		return -EINVAL;
+-
+-	/* Allocate a pointer, generic chip and chiptypes for each chip */
+-	gc_sz = struct_size(gc, chip_types, info->num_ct);
+-	dgc_sz = struct_size(dgc, gc, numchips);
+-	sz = dgc_sz + numchips * gc_sz;
+-
+-	tmp = dgc = kzalloc(sz, GFP_KERNEL);
+-	if (!dgc)
+-		return -ENOMEM;
+-	dgc->irqs_per_chip = info->irqs_per_chip;
+-	dgc->num_chips = numchips;
+-	dgc->irq_flags_to_set = info->irq_flags_to_set;
+-	dgc->irq_flags_to_clear = info->irq_flags_to_clear;
+-	dgc->gc_flags = info->gc_flags;
+-	dgc->exit = info->exit;
+-	d->gc = dgc;
+-
+-	/* Calc pointer to the first generic chip */
+-	tmp += dgc_sz;
+-	for (i = 0; i < numchips; i++) {
+-		/* Store the pointer to the generic chip */
+-		dgc->gc[i] = gc = tmp;
+-		irq_init_generic_chip(gc, info->name, info->num_ct,
+-				      i * dgc->irqs_per_chip, NULL,
+-				      info->handler);
+-
+-		gc->domain = d;
+-		if (dgc->gc_flags & IRQ_GC_BE_IO) {
+-			gc->reg_readl = &irq_readl_be;
+-			gc->reg_writel = &irq_writel_be;
+-		}
+-
+-		if (info->init) {
+-			ret = info->init(gc);
+-			if (ret)
+-				goto err;
+-		}
+-
+-		scoped_guard (raw_spinlock_irqsave, &gc_lock)
+-			list_add_tail(&gc->list, &gc_list);
+-		/* Calc pointer to the next generic chip */
+-		tmp += gc_sz;
+-	}
+-	return 0;
+-
+-err:
+-	while (i--) {
+-		if (dgc->exit)
+-			dgc->exit(dgc->gc[i]);
+-		irq_remove_generic_chip(dgc->gc[i], ~0U, 0, 0);
+-	}
+-	d->gc = NULL;
+-	kfree(dgc);
+-	return ret;
+-}
+-EXPORT_SYMBOL_GPL(irq_domain_alloc_generic_chips);
+-
+-/**
+- * irq_domain_remove_generic_chips - Remove generic chips from an irq domain
+- * @d: irq domain for which generic chips are to be removed
+- */
+-void irq_domain_remove_generic_chips(struct irq_domain *d)
+-{
+-	struct irq_domain_chip_generic *dgc = d->gc;
+-	unsigned int i;
+-
+-	if (!dgc)
+-		return;
+-
+-	for (i = 0; i < dgc->num_chips; i++) {
+-		if (dgc->exit)
+-			dgc->exit(dgc->gc[i]);
+-		irq_remove_generic_chip(dgc->gc[i], ~0U, 0, 0);
+-	}
+-	d->gc = NULL;
+-	kfree(dgc);
+-}
+-EXPORT_SYMBOL_GPL(irq_domain_remove_generic_chips);
+-
+-/**
+- * __irq_alloc_domain_generic_chips - Allocate generic chips for an irq domain
+- * @d:			irq domain for which to allocate chips
+- * @irqs_per_chip:	Number of interrupts each chip handles (max 32)
+- * @num_ct:		Number of irq_chip_type instances associated with this
+- * @name:		Name of the irq chip
+- * @handler:		Default flow handler associated with these chips
+- * @clr:		IRQ_* bits to clear in the mapping function
+- * @set:		IRQ_* bits to set in the mapping function
+- * @gcflags:		Generic chip specific setup flags
+- */
+-int __irq_alloc_domain_generic_chips(struct irq_domain *d, int irqs_per_chip,
+-				     int num_ct, const char *name,
+-				     irq_flow_handler_t handler,
+-				     unsigned int clr, unsigned int set,
+-				     enum irq_gc_flags gcflags)
+-{
+-	struct irq_domain_chip_generic_info info = {
+-		.irqs_per_chip		= irqs_per_chip,
+-		.num_ct			= num_ct,
+-		.name			= name,
+-		.handler		= handler,
+-		.irq_flags_to_clear	= clr,
+-		.irq_flags_to_set	= set,
+-		.gc_flags		= gcflags,
+-	};
+-
+-	return irq_domain_alloc_generic_chips(d, &info);
+-}
+-EXPORT_SYMBOL_GPL(__irq_alloc_domain_generic_chips);
+-
+-static struct irq_chip_generic *
+-__irq_get_domain_generic_chip(struct irq_domain *d, unsigned int hw_irq)
+-{
+-	struct irq_domain_chip_generic *dgc = d->gc;
+-	int idx;
+-
+-	if (!dgc)
+-		return ERR_PTR(-ENODEV);
+-	idx = hw_irq / dgc->irqs_per_chip;
+-	if (idx >= dgc->num_chips)
+-		return ERR_PTR(-EINVAL);
+-	return dgc->gc[idx];
+-}
+-
+-/**
+- * irq_get_domain_generic_chip - Get a pointer to the generic chip of a hw_irq
+- * @d:			irq domain pointer
+- * @hw_irq:		Hardware interrupt number
+- */
+-struct irq_chip_generic *
+-irq_get_domain_generic_chip(struct irq_domain *d, unsigned int hw_irq)
+-{
+-	struct irq_chip_generic *gc = __irq_get_domain_generic_chip(d, hw_irq);
+-
+-	return !IS_ERR(gc) ? gc : NULL;
+-}
+-EXPORT_SYMBOL_GPL(irq_get_domain_generic_chip);
+-
+-/*
+- * Separate lockdep classes for interrupt chip which can nest irq_desc
+- * lock and request mutex.
+- */
+-static struct lock_class_key irq_nested_lock_class;
+-static struct lock_class_key irq_nested_request_class;
+-
+-/*
+- * irq_map_generic_chip - Map a generic chip for an irq domain
+- */
+-int irq_map_generic_chip(struct irq_domain *d, unsigned int virq,
+-			 irq_hw_number_t hw_irq)
+-{
+-	struct irq_data *data = irq_domain_get_irq_data(d, virq);
+-	struct irq_domain_chip_generic *dgc = d->gc;
+-	struct irq_chip_generic *gc;
+-	struct irq_chip_type *ct;
+-	struct irq_chip *chip;
+-	int idx;
+-
+-	gc = __irq_get_domain_generic_chip(d, hw_irq);
+-	if (IS_ERR(gc))
+-		return PTR_ERR(gc);
+-
+-	idx = hw_irq % dgc->irqs_per_chip;
+-
+-	if (test_bit(idx, &gc->unused))
+-		return -ENOTSUPP;
+-
+-	if (test_bit(idx, &gc->installed))
+-		return -EBUSY;
+-
+-	ct = gc->chip_types;
+-	chip = &ct->chip;
+-
+-	/* We only init the cache for the first mapping of a generic chip */
+-	if (!gc->installed) {
+-		guard(raw_spinlock_irqsave)(&gc->lock);
+-		irq_gc_init_mask_cache(gc, dgc->gc_flags);
+-	}
+-
+-	/* Mark the interrupt as installed */
+-	set_bit(idx, &gc->installed);
+-
+-	if (dgc->gc_flags & IRQ_GC_INIT_NESTED_LOCK)
+-		irq_set_lockdep_class(virq, &irq_nested_lock_class,
+-				      &irq_nested_request_class);
+-
+-	if (chip->irq_calc_mask)
+-		chip->irq_calc_mask(data);
+-	else
+-		data->mask = 1 << idx;
+-
+-	irq_domain_set_info(d, virq, hw_irq, chip, gc, ct->handler, NULL, NULL);
+-	irq_modify_status(virq, dgc->irq_flags_to_clear, dgc->irq_flags_to_set);
+-	return 0;
+-}
+-
+-void irq_unmap_generic_chip(struct irq_domain *d, unsigned int virq)
+-{
+-	struct irq_data *data = irq_domain_get_irq_data(d, virq);
+-	struct irq_domain_chip_generic *dgc = d->gc;
+-	unsigned int hw_irq = data->hwirq;
+-	struct irq_chip_generic *gc;
+-	int irq_idx;
+-
+-	gc = irq_get_domain_generic_chip(d, hw_irq);
+-	if (!gc)
+-		return;
+-
+-	irq_idx = hw_irq % dgc->irqs_per_chip;
+-
+-	clear_bit(irq_idx, &gc->installed);
+-	irq_domain_set_info(d, virq, hw_irq, &no_irq_chip, NULL, NULL, NULL,
+-			    NULL);
+-
+-}
+-
+-const struct irq_domain_ops irq_generic_chip_ops = {
+-	.map	= irq_map_generic_chip,
+-	.unmap  = irq_unmap_generic_chip,
+-	.xlate	= irq_domain_xlate_onetwocell,
+-};
+-EXPORT_SYMBOL_GPL(irq_generic_chip_ops);
+-
+-/**
+- * irq_setup_generic_chip - Setup a range of interrupts with a generic chip
+- * @gc:		Generic irq chip holding all data
+- * @msk:	Bitmask holding the irqs to initialize relative to gc->irq_base
+- * @flags:	Flags for initialization
+- * @clr:	IRQ_* bits to clear
+- * @set:	IRQ_* bits to set
+- *
+- * Set up max. 32 interrupts starting from gc->irq_base. Note, this
+- * initializes all interrupts to the primary irq_chip_type and its
+- * associated handler.
+- */
+-void irq_setup_generic_chip(struct irq_chip_generic *gc, u32 msk,
+-			    enum irq_gc_flags flags, unsigned int clr,
+-			    unsigned int set)
+-{
+-	struct irq_chip_type *ct = gc->chip_types;
+-	struct irq_chip *chip = &ct->chip;
+-	unsigned int i;
+-
+-	scoped_guard (raw_spinlock, &gc_lock)
+-		list_add_tail(&gc->list, &gc_list);
+-
+-	irq_gc_init_mask_cache(gc, flags);
+-
+-	for (i = gc->irq_base; msk; msk >>= 1, i++) {
+-		if (!(msk & 0x01))
+-			continue;
+-
+-		if (flags & IRQ_GC_INIT_NESTED_LOCK)
+-			irq_set_lockdep_class(i, &irq_nested_lock_class,
+-					      &irq_nested_request_class);
+-
+-		if (!(flags & IRQ_GC_NO_MASK)) {
+-			struct irq_data *d = irq_get_irq_data(i);
+-
+-			if (chip->irq_calc_mask)
+-				chip->irq_calc_mask(d);
+-			else
+-				d->mask = 1 << (i - gc->irq_base);
+-		}
+-		irq_set_chip_and_handler(i, chip, ct->handler);
+-		irq_set_chip_data(i, gc);
+-		irq_modify_status(i, clr, set);
+-	}
+-	gc->irq_cnt = i - gc->irq_base;
+-}
+-EXPORT_SYMBOL_GPL(irq_setup_generic_chip);
+-
+-/**
+- * irq_setup_alt_chip - Switch to alternative chip
+- * @d:		irq_data for this interrupt
+- * @type:	Flow type to be initialized
+- *
+- * Only to be called from chip->irq_set_type() callbacks.
+- */
+-int irq_setup_alt_chip(struct irq_data *d, unsigned int type)
+-{
+-	struct irq_chip_generic *gc = irq_data_get_irq_chip_data(d);
+-	struct irq_chip_type *ct = gc->chip_types;
+-	unsigned int i;
+-
+-	for (i = 0; i < gc->num_ct; i++, ct++) {
+-		if (ct->type & type) {
+-			d->chip = &ct->chip;
+-			irq_data_to_desc(d)->handle_irq = ct->handler;
+-			return 0;
+-		}
+-	}
+-	return -EINVAL;
+-}
+-EXPORT_SYMBOL_GPL(irq_setup_alt_chip);
+-
+-/**
+- * irq_remove_generic_chip - Remove a chip
+- * @gc:		Generic irq chip holding all data
+- * @msk:	Bitmask holding the irqs to initialize relative to gc->irq_base
+- * @clr:	IRQ_* bits to clear
+- * @set:	IRQ_* bits to set
+- *
+- * Remove up to 32 interrupts starting from gc->irq_base.
+- */
+-void irq_remove_generic_chip(struct irq_chip_generic *gc, u32 msk,
+-			     unsigned int clr, unsigned int set)
+-{
+-	unsigned int i, virq;
+-
+-	scoped_guard (raw_spinlock, &gc_lock)
+-		list_del(&gc->list);
+-
+-	for (i = 0; msk; msk >>= 1, i++) {
+-		if (!(msk & 0x01))
+-			continue;
+-
+-		/*
+-		 * Interrupt domain based chips store the base hardware
+-		 * interrupt number in gc::irq_base. Otherwise gc::irq_base
+-		 * contains the base Linux interrupt number.
+-		 */
+-		if (gc->domain) {
+-			virq = irq_find_mapping(gc->domain, gc->irq_base + i);
+-			if (!virq)
+-				continue;
+-		} else {
+-			virq = gc->irq_base + i;
+-		}
+-
+-		/* Remove handler first. That will mask the irq line */
+-		irq_set_handler(virq, NULL);
+-		irq_set_chip(virq, &no_irq_chip);
+-		irq_set_chip_data(virq, NULL);
+-		irq_modify_status(virq, clr, set);
+-	}
+-}
+-EXPORT_SYMBOL_GPL(irq_remove_generic_chip);
+-
+-static struct irq_data *irq_gc_get_irq_data(struct irq_chip_generic *gc)
+-{
+-	unsigned int virq;
+-
+-	if (!gc->domain)
+-		return irq_get_irq_data(gc->irq_base);
+-
+-	/*
+-	 * We don't know which of the irqs has been actually
+-	 * installed. Use the first one.
+-	 */
+-	if (!gc->installed)
+-		return NULL;
+-
+-	virq = irq_find_mapping(gc->domain, gc->irq_base + __ffs(gc->installed));
+-	return virq ? irq_get_irq_data(virq) : NULL;
+-}
+-
+-#ifdef CONFIG_PM
+-static int irq_gc_suspend(void *data)
+-{
+-	struct irq_chip_generic *gc;
+-
+-	list_for_each_entry(gc, &gc_list, list) {
+-		struct irq_chip_type *ct = gc->chip_types;
+-
+-		if (ct->chip.irq_suspend) {
+-			struct irq_data *data = irq_gc_get_irq_data(gc);
+-
+-			if (data)
+-				ct->chip.irq_suspend(data);
+-		}
+-
+-		if (gc->suspend)
+-			gc->suspend(gc);
+-	}
+-	return 0;
+-}
+-
+-static void irq_gc_resume(void *data)
+-{
+-	struct irq_chip_generic *gc;
+-
+-	list_for_each_entry(gc, &gc_list, list) {
+-		struct irq_chip_type *ct = gc->chip_types;
+-
+-		if (gc->resume)
+-			gc->resume(gc);
+-
+-		if (ct->chip.irq_resume) {
+-			struct irq_data *data = irq_gc_get_irq_data(gc);
+-
+-			if (data)
+-				ct->chip.irq_resume(data);
+-		}
+-	}
+-}
+-#else
+-#define irq_gc_suspend NULL
+-#define irq_gc_resume NULL
+-#endif
+-
+-static void irq_gc_shutdown(void *data)
+-{
+-	struct irq_chip_generic *gc;
+-
+-	list_for_each_entry(gc, &gc_list, list) {
+-		struct irq_chip_type *ct = gc->chip_types;
+-
+-		if (ct->chip.irq_pm_shutdown) {
+-			struct irq_data *data = irq_gc_get_irq_data(gc);
+-
+-			if (data)
+-				ct->chip.irq_pm_shutdown(data);
+-		}
+-	}
+-}
+-
+-static const struct syscore_ops irq_gc_syscore_ops = {
+-	.suspend = irq_gc_suspend,
+-	.resume = irq_gc_resume,
+-	.shutdown = irq_gc_shutdown,
+-};
+-
+-static struct syscore irq_gc_syscore = {
+-	.ops = &irq_gc_syscore_ops,
+-};
+-
+-static int __init irq_gc_init_ops(void)
+-{
+-	register_syscore(&irq_gc_syscore);
+-	return 0;
+-}
+-device_initcall(irq_gc_init_ops);
+diff --git a/mm/Makefile b/mm/Makefile
+index 84ddfcf..b5ec069 100644
+--- a/mm/Makefile
++++ b/mm/Makefile
+@@ -34,7 +34,7 @@ KCOV_INSTRUMENT_failslab.o := n
+ CFLAGS_init_mm_rust.o += -Wno-override-init
+ 
+ mmu-y			:= nommu.o
+-mmu-$(CONFIG_MMU)	:= highmem.o memory.o mincore.o \
++mmu-$(CONFIG_MMU)	:= highmem.o memory.o mincore_rust.o \
+ 			   mlock.o mmap.o mmu_gather.o mprotect.o mremap.o \
+ 			   msync_rust.o page_vma_mapped.o pagewalk.o \
+ 			   pgtable-generic.o rmap.o vmalloc.o vma.o vma_exec_rust.o
+@@ -49,7 +49,7 @@ mmu-$(CONFIG_MMU)	+= mseal_rust.o
+ endif
+ 
+ obj-y			:= filemap.o mempool.o oom_kill.o fadvise_rust.o \
+-			   maccess.o page-writeback.o folio_compat_rust.o \
++			   maccess_rust.o page-writeback.o folio_compat_rust.o \
+ 			   readahead.o folio.o truncate.o vmscan.o shrinker.o \
+ 			   shmem.o util.o mmzone_rust.o vmstat.o backing-dev.o \
+ 			   mm_init.o percpu.o slab_common.o \
+@@ -117,7 +117,7 @@ obj-$(CONFIG_DEBUG_VM_PGTABLE) += debug_vm_pgtable.o
+ obj-$(CONFIG_PAGE_OWNER) += page_owner.o
+ obj-$(CONFIG_MEMORY_ISOLATION) += page_isolation.o
+ obj-$(CONFIG_ZSMALLOC)	+= zsmalloc.o
+-obj-$(CONFIG_GENERIC_EARLY_IOREMAP) += early_ioremap.o
++obj-$(CONFIG_GENERIC_EARLY_IOREMAP) += early_ioremap_rust.o
+ obj-$(CONFIG_CMA)	+= cma.o
+ obj-$(CONFIG_NUMA) += numa.o
+ obj-$(CONFIG_NUMA_MEMBLKS) += numa_memblks.o
+diff --git a/mm/maccess.c b/a/mm/maccess.c
+deleted file mode 100644
+index 486559d..0000000
+--- a/mm/maccess.c
++++ /dev/null
+@@ -1,236 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-/*
+- * Access kernel or user memory without faulting.
+- */
+-#include <linux/export.h>
+-#include <linux/mm.h>
+-#include <linux/uaccess.h>
+-#include <asm/tlb.h>
+-
+-bool __weak copy_from_kernel_nofault_allowed(const void *unsafe_src,
+-		size_t size)
+-{
+-	return true;
+-}
+-
+-/*
+- * The below only uses kmsan_check_memory() to ensure uninitialized kernel
+- * memory isn't leaked.
+- */
+-#define copy_from_kernel_nofault_loop(dst, src, len, type, err_label)	\
+-	while (len >= sizeof(type)) {					\
+-		__get_kernel_nofault(dst, src, type, err_label);	\
+-		kmsan_check_memory(src, sizeof(type));			\
+-		dst += sizeof(type);					\
+-		src += sizeof(type);					\
+-		len -= sizeof(type);					\
+-	}
+-
+-long copy_from_kernel_nofault(void *dst, const void *src, size_t size)
+-{
+-	unsigned long align = 0;
+-
+-	if (!IS_ENABLED(CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS))
+-		align = (unsigned long)dst | (unsigned long)src;
+-
+-	if (!copy_from_kernel_nofault_allowed(src, size))
+-		return -ERANGE;
+-
+-	pagefault_disable();
+-	if (!(align & 7))
+-		copy_from_kernel_nofault_loop(dst, src, size, u64, Efault);
+-	if (!(align & 3))
+-		copy_from_kernel_nofault_loop(dst, src, size, u32, Efault);
+-	if (!(align & 1))
+-		copy_from_kernel_nofault_loop(dst, src, size, u16, Efault);
+-	copy_from_kernel_nofault_loop(dst, src, size, u8, Efault);
+-	pagefault_enable();
+-	return 0;
+-Efault:
+-	pagefault_enable();
+-	return -EFAULT;
+-}
+-EXPORT_SYMBOL_GPL(copy_from_kernel_nofault);
+-
+-#define copy_to_kernel_nofault_loop(dst, src, len, type, err_label)	\
+-	while (len >= sizeof(type)) {					\
+-		__put_kernel_nofault(dst, src, type, err_label);	\
+-		instrument_write(dst, sizeof(type));			\
+-		dst += sizeof(type);					\
+-		src += sizeof(type);					\
+-		len -= sizeof(type);					\
+-	}
+-
+-long copy_to_kernel_nofault(void *dst, const void *src, size_t size)
+-{
+-	unsigned long align = 0;
+-
+-	if (!IS_ENABLED(CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS))
+-		align = (unsigned long)dst | (unsigned long)src;
+-
+-	pagefault_disable();
+-	if (!(align & 7))
+-		copy_to_kernel_nofault_loop(dst, src, size, u64, Efault);
+-	if (!(align & 3))
+-		copy_to_kernel_nofault_loop(dst, src, size, u32, Efault);
+-	if (!(align & 1))
+-		copy_to_kernel_nofault_loop(dst, src, size, u16, Efault);
+-	copy_to_kernel_nofault_loop(dst, src, size, u8, Efault);
+-	pagefault_enable();
+-	return 0;
+-Efault:
+-	pagefault_enable();
+-	return -EFAULT;
+-}
+-
+-long strncpy_from_kernel_nofault(char *dst, const void *unsafe_addr, long count)
+-{
+-	const void *src = unsafe_addr;
+-
+-	if (unlikely(count <= 0))
+-		return 0;
+-	if (!copy_from_kernel_nofault_allowed(unsafe_addr, count))
+-		return -ERANGE;
+-
+-	pagefault_disable();
+-	do {
+-		__get_kernel_nofault(dst, src, u8, Efault);
+-		dst++;
+-		src++;
+-	} while (dst[-1] && src - unsafe_addr < count);
+-	pagefault_enable();
+-
+-	dst[-1] = '\0';
+-	return src - unsafe_addr;
+-Efault:
+-	pagefault_enable();
+-	dst[0] = '\0';
+-	return -EFAULT;
+-}
+-
+-/**
+- * copy_from_user_nofault(): safely attempt to read from a user-space location
+- * @dst: pointer to the buffer that shall take the data
+- * @src: address to read from. This must be a user address.
+- * @size: size of the data chunk
+- *
+- * Safely read from user address @src to the buffer at @dst. If a kernel fault
+- * happens, handle that and return -EFAULT.
+- */
+-long copy_from_user_nofault(void *dst, const void __user *src, size_t size)
+-{
+-	long ret = -EFAULT;
+-
+-	if (!__access_ok(src, size))
+-		return ret;
+-
+-	if (!nmi_uaccess_okay())
+-		return ret;
+-
+-	pagefault_disable();
+-	ret = __copy_from_user_inatomic(dst, src, size);
+-	pagefault_enable();
+-
+-	if (ret)
+-		return -EFAULT;
+-	return 0;
+-}
+-EXPORT_SYMBOL_GPL(copy_from_user_nofault);
+-
+-/**
+- * copy_to_user_nofault(): safely attempt to write to a user-space location
+- * @dst: address to write to
+- * @src: pointer to the data that shall be written
+- * @size: size of the data chunk
+- *
+- * Safely write to address @dst from the buffer at @src.  If a kernel fault
+- * happens, handle that and return -EFAULT.
+- */
+-long copy_to_user_nofault(void __user *dst, const void *src, size_t size)
+-{
+-	long ret = -EFAULT;
+-
+-	if (access_ok(dst, size)) {
+-		pagefault_disable();
+-		ret = __copy_to_user_inatomic(dst, src, size);
+-		pagefault_enable();
+-	}
+-
+-	if (ret)
+-		return -EFAULT;
+-	return 0;
+-}
+-EXPORT_SYMBOL_GPL(copy_to_user_nofault);
+-
+-/**
+- * strncpy_from_user_nofault: - Copy a NUL terminated string from unsafe user
+- *				address.
+- * @dst:   Destination address, in kernel space.  This buffer must be at
+- *         least @count bytes long.
+- * @unsafe_addr: Unsafe user address.
+- * @count: Maximum number of bytes to copy, including the trailing NUL.
+- *
+- * Copies a NUL-terminated string from unsafe user address to kernel buffer.
+- *
+- * On success, returns the length of the string INCLUDING the trailing NUL.
+- *
+- * If access fails, returns -EFAULT (some data may have been copied
+- * and the trailing NUL added).
+- *
+- * If @count is smaller than the length of the string, copies @count-1 bytes,
+- * sets the last byte of @dst buffer to NUL and returns @count.
+- */
+-long strncpy_from_user_nofault(char *dst, const void __user *unsafe_addr,
+-			      long count)
+-{
+-	long ret;
+-
+-	if (unlikely(count <= 0))
+-		return 0;
+-
+-	pagefault_disable();
+-	ret = strncpy_from_user(dst, unsafe_addr, count);
+-	pagefault_enable();
+-
+-	if (ret >= count) {
+-		ret = count;
+-		dst[ret - 1] = '\0';
+-	} else if (ret >= 0) {
+-		ret++;
+-	}
+-
+-	return ret;
+-}
+-
+-/**
+- * strnlen_user_nofault: - Get the size of a user string INCLUDING final NUL.
+- * @unsafe_addr: The string to measure.
+- * @count: Maximum count (including NUL)
+- *
+- * Get the size of a NUL-terminated string in user space without pagefault.
+- *
+- * Returns the size of the string INCLUDING the terminating NUL.
+- *
+- * If the string is too long, returns a number larger than @count. User
+- * has to check the return value against "> count".
+- * On exception (or invalid count), returns 0.
+- *
+- * Unlike strnlen_user, this can be used from IRQ handler etc. because
+- * it disables pagefaults.
+- */
+-long strnlen_user_nofault(const void __user *unsafe_addr, long count)
+-{
+-	int ret;
+-
+-	pagefault_disable();
+-	ret = strnlen_user(unsafe_addr, count);
+-	pagefault_enable();
+-
+-	return ret;
+-}
+-
+-void __copy_overflow(int size, unsigned long count)
+-{
+-	WARN(1, "Buffer overflow detected (%d < %lu)!\n", size, count);
+-}
+-EXPORT_SYMBOL(__copy_overflow);
+diff --git a/mm/early_ioremap.c b/a/mm/early_ioremap.c
+deleted file mode 100644
+index 6215b90..0000000
+--- a/mm/early_ioremap.c
++++ /dev/null
+@@ -1,315 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Provide common bits of early_ioremap() support for architectures needing
+- * temporary mappings during boot before ioremap() is available.
+- *
+- * This is mostly a direct copy of the x86 early_ioremap implementation.
+- *
+- * (C) Copyright 1995 1996, 2014 Linus Torvalds
+- *
+- */
+-#include <linux/kernel.h>
+-#include <linux/init.h>
+-#include <linux/io.h>
+-#include <linux/module.h>
+-#include <linux/slab.h>
+-#include <linux/mm.h>
+-#include <linux/vmalloc.h>
+-#include <asm/fixmap.h>
+-#include <asm/early_ioremap.h>
+-#include "internal.h"
+-
+-#ifdef CONFIG_MMU
+-static int early_ioremap_debug __initdata;
+-
+-static int __init early_ioremap_debug_setup(char *str)
+-{
+-	early_ioremap_debug = 1;
+-
+-	return 0;
+-}
+-early_param("early_ioremap_debug", early_ioremap_debug_setup);
+-
+-#define early_ioremap_dbg(fmt, args...)			\
+-	do {						\
+-		if (unlikely(early_ioremap_debug)) {	\
+-			pr_warn(fmt, ##args);		\
+-			dump_stack();			\
+-		}					\
+-	} while (0)
+-
+-static int after_paging_init __initdata;
+-
+-pgprot_t __init __weak early_memremap_pgprot_adjust(resource_size_t phys_addr,
+-						    unsigned long size,
+-						    pgprot_t prot)
+-{
+-	return prot;
+-}
+-
+-/*
+- * Only architectures whose early_ioremap() must stop using __early_set_fixmap()
+- * after paging_init() need to call this.
+- */
+-void __init early_ioremap_reset(void)
+-{
+-	after_paging_init = 1;
+-}
+-
+-/*
+- * Only architectures that call early_ioremap_reset() need to define
+- * __late_set_fixmap() and __late_clear_fixmap(), which early_ioremap() uses
+- * instead of __early_set_fixmap() after the reset.
+- */
+-#ifndef __late_set_fixmap
+-static inline void __init __late_set_fixmap(enum fixed_addresses idx,
+-					    phys_addr_t phys, pgprot_t prot)
+-{
+-	BUG();
+-}
+-#endif
+-
+-#ifndef __late_clear_fixmap
+-static inline void __init __late_clear_fixmap(enum fixed_addresses idx)
+-{
+-	BUG();
+-}
+-#endif
+-
+-static void __iomem *prev_map[FIX_BTMAPS_SLOTS] __initdata;
+-static unsigned long prev_size[FIX_BTMAPS_SLOTS] __initdata;
+-static unsigned long slot_virt[FIX_BTMAPS_SLOTS] __initdata;
+-
+-void __init early_ioremap_setup(void)
+-{
+-	int i;
+-
+-	for (i = 0; i < FIX_BTMAPS_SLOTS; i++) {
+-		WARN_ON_ONCE(prev_map[i]);
+-		slot_virt[i] = __fix_to_virt(FIX_BTMAP_BEGIN - NR_FIX_BTMAPS*i);
+-	}
+-}
+-
+-static int __init check_early_ioremap_leak(void)
+-{
+-	int count = 0;
+-	int i;
+-
+-	for (i = 0; i < FIX_BTMAPS_SLOTS; i++)
+-		if (prev_map[i])
+-			count++;
+-
+-	if (WARN(count, KERN_WARNING
+-		 "Debug warning: early ioremap leak of %d areas detected.\n"
+-		 "please boot with early_ioremap_debug and report the dmesg.\n",
+-		 count))
+-		return 1;
+-	return 0;
+-}
+-late_initcall(check_early_ioremap_leak);
+-
+-static void __init __iomem *
+-__early_ioremap(resource_size_t phys_addr, unsigned long size, pgprot_t prot)
+-{
+-	unsigned long offset;
+-	resource_size_t last_addr;
+-	unsigned int nrpages;
+-	enum fixed_addresses idx;
+-	int i, slot;
+-
+-	WARN_ON(system_state >= SYSTEM_RUNNING);
+-
+-	slot = -1;
+-	for (i = 0; i < FIX_BTMAPS_SLOTS; i++) {
+-		if (!prev_map[i]) {
+-			slot = i;
+-			break;
+-		}
+-	}
+-
+-	if (WARN(slot < 0, "%s(%pa, %08lx) not found slot\n",
+-		 __func__, &phys_addr, size))
+-		return NULL;
+-
+-	/* Don't allow wraparound or zero size */
+-	last_addr = phys_addr + size - 1;
+-	if (WARN_ON(!size || last_addr < phys_addr))
+-		return NULL;
+-
+-	prev_size[slot] = size;
+-	/*
+-	 * Mappings have to be page-aligned
+-	 */
+-	offset = offset_in_page(phys_addr);
+-	phys_addr &= PAGE_MASK;
+-	size = PAGE_ALIGN(last_addr + 1) - phys_addr;
+-
+-	/*
+-	 * Mappings have to fit in the FIX_BTMAP area.
+-	 */
+-	nrpages = size >> PAGE_SHIFT;
+-	if (WARN_ON(nrpages > NR_FIX_BTMAPS))
+-		return NULL;
+-
+-	early_ioremap_dbg("%s(%pa, %08lx) [%d] => %08lx + %08lx\n",
+-			  __func__, &phys_addr, size, slot, slot_virt[slot], offset);
+-
+-	/*
+-	 * Ok, go for it..
+-	 */
+-	idx = FIX_BTMAP_BEGIN - NR_FIX_BTMAPS*slot;
+-	while (nrpages > 0) {
+-		if (after_paging_init)
+-			__late_set_fixmap(idx, phys_addr, prot);
+-		else
+-			__early_set_fixmap(idx, phys_addr, prot);
+-		phys_addr += PAGE_SIZE;
+-		--idx;
+-		--nrpages;
+-	}
+-
+-	prev_map[slot] = (void __iomem *)(offset + slot_virt[slot]);
+-	return prev_map[slot];
+-}
+-
+-void __init early_iounmap(void __iomem *addr, unsigned long size)
+-{
+-	unsigned long virt_addr;
+-	unsigned long offset;
+-	unsigned int nrpages;
+-	enum fixed_addresses idx;
+-	int i, slot;
+-
+-	slot = -1;
+-	for (i = 0; i < FIX_BTMAPS_SLOTS; i++) {
+-		if (prev_map[i] == addr) {
+-			slot = i;
+-			break;
+-		}
+-	}
+-
+-	if (WARN(slot < 0, "%s(%p, %08lx) not found slot\n",
+-		  __func__, addr, size))
+-		return;
+-
+-	if (WARN(prev_size[slot] != size,
+-		 "%s(%p, %08lx) [%d] size not consistent %08lx\n",
+-		  __func__, addr, size, slot, prev_size[slot]))
+-		return;
+-
+-	early_ioremap_dbg("%s(%p, %08lx) [%d]\n", __func__, addr, size, slot);
+-
+-	virt_addr = (unsigned long)addr;
+-	if (WARN_ON(virt_addr < fix_to_virt(FIX_BTMAP_BEGIN)))
+-		return;
+-
+-	offset = offset_in_page(virt_addr);
+-	nrpages = PAGE_ALIGN(offset + size) >> PAGE_SHIFT;
+-
+-	idx = FIX_BTMAP_BEGIN - NR_FIX_BTMAPS*slot;
+-	while (nrpages > 0) {
+-		if (after_paging_init)
+-			__late_clear_fixmap(idx);
+-		else
+-			__early_set_fixmap(idx, 0, FIXMAP_PAGE_CLEAR);
+-		--idx;
+-		--nrpages;
+-	}
+-	prev_map[slot] = NULL;
+-}
+-
+-/* Remap an IO device */
+-void __init __iomem *
+-early_ioremap(resource_size_t phys_addr, unsigned long size)
+-{
+-	return __early_ioremap(phys_addr, size, FIXMAP_PAGE_IO);
+-}
+-
+-/* Remap memory */
+-void __init *
+-early_memremap(resource_size_t phys_addr, unsigned long size)
+-{
+-	pgprot_t prot = early_memremap_pgprot_adjust(phys_addr, size,
+-						     FIXMAP_PAGE_NORMAL);
+-
+-	return (__force void *)__early_ioremap(phys_addr, size, prot);
+-}
+-#ifdef FIXMAP_PAGE_RO
+-void __init *
+-early_memremap_ro(resource_size_t phys_addr, unsigned long size)
+-{
+-	pgprot_t prot = early_memremap_pgprot_adjust(phys_addr, size,
+-						     FIXMAP_PAGE_RO);
+-
+-	return (__force void *)__early_ioremap(phys_addr, size, prot);
+-}
+-#endif
+-
+-#ifdef CONFIG_ARCH_USE_MEMREMAP_PROT
+-void __init *
+-early_memremap_prot(resource_size_t phys_addr, unsigned long size,
+-		    unsigned long prot_val)
+-{
+-	return (__force void *)__early_ioremap(phys_addr, size,
+-					       __pgprot(prot_val));
+-}
+-#endif
+-
+-#define MAX_MAP_CHUNK	(NR_FIX_BTMAPS << PAGE_SHIFT)
+-
+-/*
+- * If no empty slot, handle that and return -ENOMEM.
+- */
+-int __init copy_from_early_mem(void *dest, phys_addr_t src, unsigned long size)
+-{
+-	unsigned long slop, clen;
+-	char *p;
+-
+-	while (size) {
+-		slop = offset_in_page(src);
+-		clen = size;
+-		if (clen > MAX_MAP_CHUNK - slop)
+-			clen = MAX_MAP_CHUNK - slop;
+-		p = early_memremap(src & PAGE_MASK, clen + slop);
+-		if (!p)
+-			return -ENOMEM;
+-		memcpy(dest, p + slop, clen);
+-		early_memunmap(p, clen + slop);
+-		dest += clen;
+-		src += clen;
+-		size -= clen;
+-	}
+-	return 0;
+-}
+-
+-#else /* CONFIG_MMU */
+-
+-void __init __iomem *
+-early_ioremap(resource_size_t phys_addr, unsigned long size)
+-{
+-	return (__force void __iomem *)phys_addr;
+-}
+-
+-/* Remap memory */
+-void __init *
+-early_memremap(resource_size_t phys_addr, unsigned long size)
+-{
+-	return (void *)phys_addr;
+-}
+-void __init *
+-early_memremap_ro(resource_size_t phys_addr, unsigned long size)
+-{
+-	return (void *)phys_addr;
+-}
+-
+-void __init early_iounmap(void __iomem *addr, unsigned long size)
+-{
+-}
+-
+-#endif /* CONFIG_MMU */
+-
+-
+-void __init early_memunmap(void *addr, unsigned long size)
+-{
+-	early_iounmap((__force void __iomem *)addr, size);
+-}
+diff --git a/mm/mincore.c b/a/mm/mincore.c
+deleted file mode 100644
+index ff4ac82..0000000
+--- a/mm/mincore.c
++++ /dev/null
+@@ -1,343 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- *	linux/mm/mincore.c
+- *
+- * Copyright (C) 1994-2006  Linus Torvalds
+- */
+-
+-/*
+- * The mincore() system call.
+- */
+-#include <linux/pagemap.h>
+-#include <linux/gfp.h>
+-#include <linux/pagewalk.h>
+-#include <linux/mman.h>
+-#include <linux/slab.h>
+-#include <linux/syscalls.h>
+-#include <linux/swap.h>
+-#include <linux/leafops.h>
+-#include <linux/shmem_fs.h>
+-#include <linux/hugetlb.h>
+-#include <linux/pgtable.h>
+-
+-#include <linux/uaccess.h>
+-#include "swap.h"
+-#include "internal.h"
+-
+-static int mincore_hugetlb(pte_t *pte, unsigned long hmask, unsigned long addr,
+-			unsigned long end, struct mm_walk *walk)
+-{
+-#ifdef CONFIG_HUGETLB_PAGE
+-	const unsigned long nr = (end - addr) >> PAGE_SHIFT;
+-	unsigned char resident;
+-	spinlock_t *ptl;
+-	pte_t ptep;
+-
+-	ptl = huge_pte_lock(hstate_vma(walk->vma), walk->mm, pte);
+-	ptep = huge_ptep_get(walk->mm, addr, pte);
+-	resident = !huge_pte_none(ptep) && !pte_is_marker(ptep);
+-	memset(walk->private, resident, nr);
+-	walk->private += nr;
+-	spin_unlock(ptl);
+-#else
+-	BUG();
+-#endif
+-	return 0;
+-}
+-
+-static unsigned char mincore_swap(swp_entry_t entry, bool shmem)
+-{
+-	struct swap_info_struct *si;
+-	struct folio *folio = NULL;
+-	unsigned char present = 0;
+-
+-	/*
+-	 * Shmem mapping may contain swapin error entries, which are
+-	 * absent. Page table may contain migration or hwpoison
+-	 * entries which are always uptodate.
+-	 */
+-	if (!softleaf_is_swap(entry))
+-		return !shmem;
+-
+-	if (!IS_ENABLED(CONFIG_SWAP)) {
+-		WARN_ON(1);
+-		return 0;
+-	}
+-
+-	/*
+-	 * Shmem mapping lookup is lockless, so we need to grab the swap
+-	 * device. mincore page table walk locks the PTL, and the swap
+-	 * device is stable, avoid touching the si for better performance.
+-	 */
+-	if (shmem) {
+-		si = get_swap_device(entry);
+-		if (!si)
+-			return 0;
+-	}
+-	folio = swap_cache_get_folio(entry);
+-	if (shmem)
+-		put_swap_device(si);
+-	if (folio) {
+-		present = folio_test_uptodate(folio);
+-		folio_put(folio);
+-	}
+-
+-	return present;
+-}
+-
+-/*
+- * Later we can get more picky about what "in core" means precisely.
+- * For now, simply check to see if the page is in the page cache,
+- * and is up to date; i.e. that no page-in operation would be required
+- * at this time if an application were to map and access this page.
+- */
+-static unsigned char mincore_page(struct address_space *mapping, pgoff_t index)
+-{
+-	unsigned char present;
+-	struct folio *folio;
+-
+-	/*
+-	 * When tmpfs swaps out a page from a file, any process mapping that
+-	 * file will not get a swp_entry_t in its pte, but rather it is like
+-	 * any other file mapping (ie. marked !present and faulted in with
+-	 * tmpfs's .fault). So swapped out tmpfs mappings are tested here.
+-	 */
+-	folio = filemap_get_entry(mapping, index);
+-	if (!folio)
+-		return 0;
+-
+-	if (xa_is_value(folio)) {
+-		if (!shmem_mapping(mapping))
+-			return 0;
+-		return mincore_swap(radix_to_swp_entry(folio), true);
+-	}
+-	present = folio_test_uptodate(folio);
+-	folio_put(folio);
+-
+-	return present;
+-}
+-
+-static int __mincore_unmapped_range(unsigned long addr, unsigned long end,
+-				struct vm_area_struct *vma, unsigned char *vec)
+-{
+-	unsigned long nr = (end - addr) >> PAGE_SHIFT;
+-	int i;
+-
+-	if (vma->vm_file) {
+-		pgoff_t pgoff;
+-
+-		pgoff = linear_page_index(vma, addr);
+-		for (i = 0; i < nr; i++, pgoff++)
+-			vec[i] = mincore_page(vma->vm_file->f_mapping, pgoff);
+-	} else {
+-		for (i = 0; i < nr; i++)
+-			vec[i] = 0;
+-	}
+-	return nr;
+-}
+-
+-static int mincore_unmapped_range(unsigned long addr, unsigned long end,
+-				   __always_unused int depth,
+-				   struct mm_walk *walk)
+-{
+-	walk->private += __mincore_unmapped_range(addr, end,
+-						  walk->vma, walk->private);
+-	return 0;
+-}
+-
+-static int mincore_pud_entry(pud_t *pudp, unsigned long addr, unsigned long end,
+-		struct mm_walk *walk)
+-{
+-	if (pud_is_huge(pudp_get(pudp))) {
+-		const unsigned long nr = (end - addr) >> PAGE_SHIFT;
+-
+-		memset(walk->private, 1, nr);
+-		walk->private += nr;
+-		walk->action = ACTION_CONTINUE;
+-	}
+-
+-	return 0;
+-}
+-
+-static int mincore_pte_range(pmd_t *pmd, unsigned long addr, unsigned long end,
+-			struct mm_walk *walk)
+-{
+-	spinlock_t *ptl;
+-	struct vm_area_struct *vma = walk->vma;
+-	pte_t *ptep;
+-	unsigned char *vec = walk->private;
+-	int nr = (end - addr) >> PAGE_SHIFT;
+-	int step, i;
+-
+-	ptl = pmd_trans_huge_lock(pmd, vma);
+-	if (ptl) {
+-		memset(vec, 1, nr);
+-		spin_unlock(ptl);
+-		goto out;
+-	}
+-
+-	ptep = pte_offset_map_lock(walk->mm, pmd, addr, &ptl);
+-	if (!ptep) {
+-		walk->action = ACTION_AGAIN;
+-		return 0;
+-	}
+-	for (; addr != end; ptep += step, addr += step * PAGE_SIZE) {
+-		pte_t pte = ptep_get(ptep);
+-
+-		step = 1;
+-		/* We need to do cache lookup too for markers */
+-		if (pte_none(pte) || pte_is_marker(pte))
+-			__mincore_unmapped_range(addr, addr + PAGE_SIZE,
+-						 vma, vec);
+-		else if (pte_present(pte)) {
+-			unsigned int batch = pte_batch_hint(ptep, pte);
+-
+-			if (batch > 1) {
+-				unsigned int max_nr = (end - addr) >> PAGE_SHIFT;
+-
+-				step = min_t(unsigned int, batch, max_nr);
+-			}
+-
+-			for (i = 0; i < step; i++)
+-				vec[i] = 1;
+-		} else { /* pte is a swap entry */
+-			const softleaf_t entry = softleaf_from_pte(pte);
+-
+-			*vec = mincore_swap(entry, false);
+-		}
+-		vec += step;
+-	}
+-	pte_unmap_unlock(ptep - 1, ptl);
+-out:
+-	walk->private += nr;
+-	cond_resched();
+-	return 0;
+-}
+-
+-static inline bool can_do_mincore(struct vm_area_struct *vma)
+-{
+-	if (vma_is_anonymous(vma))
+-		return true;
+-	if (!vma->vm_file)
+-		return false;
+-	/*
+-	 * Reveal pagecache information only for non-anonymous mappings that
+-	 * correspond to the files the calling process could (if tried) open
+-	 * for writing; otherwise we'd be including shared non-exclusive
+-	 * mappings, which opens a side channel.
+-	 */
+-	return file_owner_or_capable(vma->vm_file) ||
+-	       file_permission(vma->vm_file, MAY_WRITE) == 0;
+-}
+-
+-static const struct mm_walk_ops mincore_walk_ops = {
+-	.pud_entry		= mincore_pud_entry,
+-	.pmd_entry		= mincore_pte_range,
+-	.pte_hole		= mincore_unmapped_range,
+-	.hugetlb_entry		= mincore_hugetlb,
+-	.walk_lock		= PGWALK_RDLOCK,
+-};
+-
+-/*
+- * Do a chunk of "sys_mincore()". We've already checked
+- * all the arguments, we hold the mmap semaphore: we should
+- * just return the amount of info we're asked for.
+- */
+-static long do_mincore(unsigned long addr, unsigned long pages, unsigned char *vec)
+-{
+-	struct vm_area_struct *vma;
+-	unsigned long end;
+-	int err;
+-
+-	vma = vma_lookup(current->mm, addr);
+-	if (!vma)
+-		return -ENOMEM;
+-	end = min(vma->vm_end, addr + (pages << PAGE_SHIFT));
+-	if (!can_do_mincore(vma)) {
+-		unsigned long pages = DIV_ROUND_UP(end - addr, PAGE_SIZE);
+-		memset(vec, 1, pages);
+-		return pages;
+-	}
+-
+-	err = walk_page_range_vma(vma, addr, end, &mincore_walk_ops, vec);
+-	if (err < 0)
+-		return err;
+-	return (end - addr) >> PAGE_SHIFT;
+-}
+-
+-/*
+- * The mincore(2) system call.
+- *
+- * mincore() returns the memory residency status of the pages in the
+- * current process's address space specified by [addr, addr + len).
+- * The status is returned in a vector of bytes.  The least significant
+- * bit of each byte is 1 if the referenced page is in memory, otherwise
+- * it is zero.
+- *
+- * Because the status of a page can change after mincore() checks it
+- * but before it returns to the application, the returned vector may
+- * contain stale information.  Only locked pages are guaranteed to
+- * remain in memory.
+- *
+- * return values:
+- *  zero    - success
+- *  -EFAULT - vec points to an illegal address
+- *  -EINVAL - addr is not a multiple of PAGE_SIZE
+- *  -ENOMEM - Addresses in the range [addr, addr + len] are
+- *		invalid for the address space of this process, or
+- *		specify one or more pages which are not currently
+- *		mapped
+- *  -EAGAIN - A kernel resource was temporarily unavailable.
+- */
+-SYSCALL_DEFINE3(mincore, unsigned long, start, size_t, len,
+-		unsigned char __user *, vec)
+-{
+-	long retval;
+-	unsigned long pages;
+-	unsigned char *tmp;
+-
+-	start = untagged_addr(start);
+-
+-	/* Check the start address: needs to be page-aligned.. */
+-	if (unlikely(start & ~PAGE_MASK))
+-		return -EINVAL;
+-
+-	/* ..and we need to be passed a valid user-space range */
+-	if (!access_ok((void __user *) start, len))
+-		return -ENOMEM;
+-
+-	/* This also avoids any overflows on PAGE_ALIGN */
+-	pages = len >> PAGE_SHIFT;
+-	pages += (offset_in_page(len)) != 0;
+-
+-	if (!access_ok(vec, pages))
+-		return -EFAULT;
+-
+-	tmp = kmalloc(PAGE_SIZE, GFP_KERNEL);
+-	if (!tmp)
+-		return -EAGAIN;
+-
+-	retval = 0;
+-	while (pages) {
+-		/*
+-		 * Do at most PAGE_SIZE entries per iteration, due to
+-		 * the temporary buffer size.
+-		 */
+-		mmap_read_lock(current->mm);
+-		retval = do_mincore(start, min(pages, PAGE_SIZE), tmp);
+-		mmap_read_unlock(current->mm);
+-
+-		if (retval <= 0)
+-			break;
+-		if (copy_to_user(vec, tmp, retval)) {
+-			retval = -EFAULT;
+-			break;
+-		}
+-		pages -= retval;
+-		vec += retval;
+-		start += retval << PAGE_SHIFT;
+-		retval = 0;
+-	}
+-	kfree(tmp);
+-	return retval;
+-}
+diff --git a/lib/Makefile b/lib/Makefile
+index 240d522..402132a 100644
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -176,7 +176,7 @@ obj-$(CONFIG_ZSTD_DECOMPRESS) += zstd/
+ obj-$(CONFIG_XZ_DEC) += xz/
+ 
+ lib-$(CONFIG_DECOMPRESS_GZIP) += decompress_inflate_rust.o
+-lib-$(CONFIG_DECOMPRESS_BZIP2) += decompress_bunzip2.o
++lib-$(CONFIG_DECOMPRESS_BZIP2) += decompress_bunzip2_rust.o
+ lib-$(CONFIG_DECOMPRESS_LZMA) += decompress_unlzma_rust.o
+ lib-$(CONFIG_DECOMPRESS_XZ) += decompress_unxz_rust.o
+ lib-$(CONFIG_DECOMPRESS_LZO) += decompress_unlzo_rust.o

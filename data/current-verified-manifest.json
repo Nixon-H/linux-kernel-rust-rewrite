@@ -2281,6 +2281,48 @@
    "kind": "c_source",
    "sha256": "5406f8eadc405284ca698b51d845b7349ce7ea3cfa7e0488596846b412477f34",
    "source_path": "lib/decompress_unlzma.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/locking/spinlock.c.rs",
+   "integrated_path": "kernel/locking/spinlock_rust.rs",
+   "kind": "c_source",
+   "sha256": "4aeade70e8b4a2a840b0afbba08d783632473e891349ad9bafea936357c804df",
+   "source_path": "kernel/locking/spinlock.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/irq/generic-chip.c.rs",
+   "integrated_path": "kernel/irq/generic-chip_rust.rs",
+   "kind": "c_source",
+   "sha256": "d1059a02201b772b2b84dabbb73bb0296fc92f31f2b37c140d3d0e355a6ff390",
+   "source_path": "kernel/irq/generic-chip.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/decompress_bunzip2.c.rs",
+   "integrated_path": "lib/decompress_bunzip2_rust.rs",
+   "kind": "c_source",
+   "sha256": "394205eb11bc48dbd86d377aa18c0ad2566ab0152de019df8a8ec69b2a658d87",
+   "source_path": "lib/decompress_bunzip2.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/maccess.c.rs",
+   "integrated_path": "mm/maccess_rust.rs",
+   "kind": "c_source",
+   "sha256": "640e41478b98dcb0f4e9139dc03a91dec0643802e930d8340e5661d3644ab263",
+   "source_path": "mm/maccess.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/early_ioremap.c.rs",
+   "integrated_path": "mm/early_ioremap_rust.rs",
+   "kind": "c_source",
+   "sha256": "56c82742af25c22f7549ae343a01b9030dc0d13360064921db702f33b285ddb7",
+   "source_path": "mm/early_ioremap.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/mincore.c.rs",
+   "integrated_path": "mm/mincore_rust.rs",
+   "kind": "c_source",
+   "sha256": "47b6d4742fb3f2e7767af7cf2db2b5f9f71718ddd039340eccff7f92bcc39c49",
+   "source_path": "mm/mincore.c"
   }
  ],
  "control_files": {
@@ -2309,12 +2351,12 @@
    "sha256": "9afd8fc9df81317d30a0e003777705e1732bf1d0a0192e97c160b04baf54bc3d"
   },
   "kernel/irq/Makefile": {
-   "bytes": 894,
-   "sha256": "5ab3fa2423174d49c32ee6cc8de84871f1a926ec9dddfdb9e6747afb594989b9"
+   "bytes": 899,
+   "sha256": "0151b5789f4fc6b150d9049b141901970fea212fc818860ad0d2734cff481acb"
   },
   "kernel/locking/Makefile": {
-   "bytes": 1455,
-   "sha256": "df7ae6ff5a4464765e79e13faa77921ffe970cdfb4c2a1b760b0e30bf6b2384e"
+   "bytes": 1470,
+   "sha256": "dfe6d371c55fd1ce63d591db93f64874994547d6c0aed922d83a08d7047a40d1"
   },
   "kernel/printk/Makefile": {
    "bytes": 432,
@@ -2333,8 +2375,8 @@
    "sha256": "035be7a760462142893813b9226ba03cd81cff6a72a25566b097d26ee8daa7ce"
   },
   "lib/Makefile": {
-   "bytes": 12953,
-   "sha256": "a81d4c80f6774ef64744ab7d7e194f6bbb65a719f99d36a24d4bcab6919a773a"
+   "bytes": 12958,
+   "sha256": "71f373eaee64a65e1b6aa70e306073a3f5dbc30799957079b7442984fa0d8adb"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -2401,8 +2443,8 @@
    "sha256": "2414933569da90f6911c3b262d856e248c51ba51a791bfe2b1183d0ead905209"
   },
   "mm/Makefile": {
-   "bytes": 5543,
-   "sha256": "9e16c70195b2999ee7c1029e873ad9f883cc3c4113dcf635267cbf29d707a3ec"
+   "bytes": 5558,
+   "sha256": "d49d5122c38789c7fddcc1bd89f819b53f98706da7ebc80360fc322a7ac5b08e"
   },
   "rust/bindings/bindings_helper.h": {
    "bytes": 9364,
@@ -2991,7 +3033,12 @@
   "kernel/time/clockevents.c",
   "mm/vma_exec.c",
   "mm/fadvise.c",
-  "kernel/locking/qspinlock.c"
+  "kernel/locking/qspinlock.c",
+  "kernel/locking/spinlock.c",
+  "kernel/irq/generic-chip.c",
+  "mm/maccess.c",
+  "mm/early_ioremap.c",
+  "mm/mincore.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -3029,6 +3076,10 @@
   "lib/decompress_unlzma.c": {
    "bytes": 16227,
    "sha256": "186e2a8be080c7c65512e4fcec043096a6d93a6d30355c3aec448095cab432aa"
+  },
+  "lib/decompress_bunzip2.c": {
+   "bytes": 24183,
+   "sha256": "1d4d4cf7165e46021a6a4975803ba3d5ece9e56986cb717011be0c6f34d4b87c"
   }
  },
  "format": 1,
@@ -3266,7 +3317,8 @@
   "0247-wave3-kunit-time-locking-irq-rust.patch",
   "0248-wave3-dumpstack-kunit-decompress-rust.patch",
   "0249-wave4-locking-irq-kunit-mm-rust.patch",
-  "0250-wave4b-lib-time-mm-locking-rust.patch"
+  "0250-wave4b-lib-time-mm-locking-rust.patch",
+  "0251-wave4c-locking-irq-mm-decompress-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

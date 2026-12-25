@@ -2580,3 +2580,15 @@ Boot identical to baseline (only build banner differs). Audit 326/326 zero error
   full-output-hash equivalence; bunzip2 staged for 0251.
 - Subagents G/I/J complete: spinlock (32/32 byte-exact), generic-chip (17/17
   byte-exact) verified independently and staged for 0251.
+
+## Batch 0251 — wave-4c locking/irq/mm/decompress merge (332 artifacts)
+
+Six NEW migrations: kernel/locking/spinlock (32/32 exports byte-exact — the
+raw spinlock family every kernel lock flows through; preempt-count xadd ladder,
+saved-flags compositions, MCS/qspinlock integration), kernel/irq/generic-chip
+(17/17 exports byte-exact, export section byte-identical), lib/decompress_bunzip2
+boundary (Subagent L: 724-case bit-flip fuzz zero-mismatch), mm/maccess (uaccess
+exception-table machinery byte-exact), mm/early_ioremap (fixmap compositions),
+mm/mincore (softleaf extraction, walk machinery). Boot identical to baseline
+(only timing-calibration noise). Audit 332/332 zero errors. Subagent K final
+report confirms all six mm artifacts with independent scratch-rebuild hashes.
