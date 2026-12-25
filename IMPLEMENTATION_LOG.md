@@ -2351,3 +2351,44 @@ case-passes/suites/failures identical to batch 0237 baseline (139/139
 suite rows, 0 failures) with 100+ algorithm registrations flowing through
 the migrated registry core, byte-exact closure both directions.
 Audit: 266/266 artifacts, 94/94 controls, 264/264 deletions, zero errors.
+
+## Batch 0239: crypto/scompress.c — audit-clean (267 artifacts)
+
+The final crypto subsystem file — synchronous compression type, 402 lines:
+per-cpu scratch buffers with spinlock protection, mutex-protected global
+scratch lifetime management, workqueue-based lazy allocation, sg/kmap page
+machinery, acomp stream interop. 4/4 exports exact. The crypto subsystem
+core is now fully migrated.
+
+Verification highlights:
+
+- First-in-program DEFINE_PER_CPU emission: .data..percpu section, 16 bytes
+  all-zero content (spinlock unlocked compiles to zero) — object-verified
+- DECLARE_WORK static composition decoded: data bits 0x000fffffffe00000,
+  entry self-referential relocs at .data+8/+0x10, func reloc — emitted via
+  the banked async.c.rs unsafe-wrapped field-addr_of_mut pattern
+- raw_smp_processor_id object-decoded: movslq %gs:cpu_number composition,
+  Intel-syntax asm with sym operand (banked skcipher in_hardirq class)
+- cpu_to_node compile-time 0 object-verified (xor %edi,%edi — NUMA off);
+  my initial -1 guess corrected before closure
+- __crt_alg at tfm+0x18 object-verified; streams lea -0x40 algebra closed
+  (base - 0x50 + 0x10); init store order object-verified: exit@tfm+0x10,
+  compress@crt+0, decompress@crt+8, ctx store tfm+0x20 LAST
+- x86_64 no-HIGHMEM eliminations object-verified: kmap_local_page is the
+  lowmem page_address composition, kunmap_local compiles to nothing,
+  flush_dcache_page empty inline (extern removed), PageHighMem compile-time
+  false dead-branch
+- register flags immediate instruction-identical: orl $0x4000b (REQ_VIRT|
+  SCOMPRESS constant-folded merge identical in both objects)
+- type static rodata correct: extsize reloc direct to extern (shim
+  indirection eliminated after object comparison caught it), modinfo
+  byte-exact, undefineds EXACT (empty diff), zero warnings/panics/unwrap
+- recon-0238 prestate lost to a command-ordering bug — recovered by
+  reconstructing the pre-state Makefile and verifying byte-exact against
+  the manifest-recorded control hash (the verification anchor working as
+  designed)
+
+Validation: compile zero-warning (1.100.1), build PASS (#159), boot
+validation with compression self-tests through migrated machinery,
+byte-exact closure both directions.
+Audit: 267/267 artifacts, 94/94 controls, 265/265 deletions, zero errors.
