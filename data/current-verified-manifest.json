@@ -1693,6 +1693,13 @@
    "kind": "c_source",
    "sha256": "bd01d33bc5c91f5ec3704bf647b04d47e9f3cea8efbeee4f42844ba9ab7b3384",
    "source_path": "kernel/irq_work.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/async.c.rs",
+   "integrated_path": "kernel/async_rust.rs",
+   "kind": "c_source",
+   "sha256": "7b2ffc66710a4a8bf52940426704140efdd697eb4d82571f4c4aabe7ac6a4e37",
+   "source_path": "kernel/async.c"
   }
  ],
  "control_files": {
@@ -1709,8 +1716,8 @@
    "sha256": "65895fc1e273f3dfd92717f01c4a2b54414e0e94ccbdcd2d87fc6c3cf714ffd1"
   },
   "kernel/Makefile": {
-   "bytes": 7145,
-   "sha256": "bc1ad298d729f13bba7504300a5a3e84bd3c2ad56b3de898ced7a00b1e9d1987"
+   "bytes": 7150,
+   "sha256": "b23f7c79d336245d53b6710a9f11e9404028ffdce9b8a10d0164d2b29befa988"
   },
   "kernel/dma/Makefile": {
    "bytes": 470,
@@ -1873,8 +1880,8 @@
    "sha256": "6106b264cf30fec4c4078b0af2b60bbd7777d874ed53f225812ebee480feb8fa"
   },
   "rust/helpers/helpers.c": {
-   "bytes": 3920,
-   "sha256": "924c4d6a3192674dd4c13a2b877acf74d3ad806025cc66ff263de77720738204"
+   "bytes": 3939,
+   "sha256": "ad98e43215c54c6c39005bf69a0f685993679001eb51ad834260366ea7349e4e"
   },
   "rust/helpers/io.c": {
    "bytes": 3838,
@@ -2035,6 +2042,10 @@
   "rust/helpers/cpu.c": {
    "bytes": 788,
    "sha256": "c613b8496054375a49ca5e5bcacb5258d8b7611df1c8ad7bfa73f90914aa1aab"
+  },
+  "rust/helpers/async.c": {
+   "bytes": 1122,
+   "sha256": "2c2c997f79f5a08f5a6b72d2de00fea0f69dc3967508228d7a4b42d664466f91"
   }
  },
  "deleted_c_sources": [
@@ -2277,7 +2288,8 @@
   "mm/page_frag_cache.c",
   "mm/interval_tree.c",
   "kernel/task_work.c",
-  "kernel/irq_work.c"
+  "kernel/irq_work.c",
+  "kernel/async.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2489,7 +2501,8 @@
   "0208-mm-intervaltree-rust.patch",
   "0209-kernel-taskwork-rust.patch",
   "0210-kernel-irqwork-rust.patch",
-  "0211-preempt-composition-refinement.patch"
+  "0211-preempt-composition-refinement.patch",
+  "0212-kernel-async-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

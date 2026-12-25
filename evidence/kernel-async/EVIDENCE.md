@@ -84,3 +84,66 @@ Solo batch. Wire as kernel/async_rust.rs, object kernel/async_rust.o.
 Validate compile zero-warning/build/boot 1231-0/closure byte-exact.
 Object-level comparison available: upstream kernel/async.o for symbol
 inventory and static-data shapes.
+
+## Batch 0212 closure segment — object-verified resolutions (pristine clang-23 ground truth)
+
+Pristine object compiled with exact build flags; disassembly adjudicated
+every open composition question before transcription:
+
+1. **ktime_get survival — exactly 2 calls object-wide** (one per function).
+   `calltime/starttime = ktime_get()` are real surviving statements; the
+   microseconds_since expressions inside dead pr_debug are eliminated as
+   UNREACHABLE code (no_printk's argument context), taking even the
+   non-pure nested ktime_get with them. Transcription mirrors with
+   `if false {}` unreachable contexts — verified final count exactly 2.
+   (First draft with reachable dead expressions emitted 4 — caught and
+   corrected pre-deletion.)
+
+2. **DEBUG_LIST=y valid-checks are LIVE**: `__list_add_valid_or_report` /
+   `__list_del_entry_valid_or_report` conditional guards on every list
+   insertion/deletion — real calls in the pristine object, exact ordering
+   transcribed. NOTE: this is a systematic audit consideration — other
+   artifacts consuming list_add/list_del must carry these guards;
+   spot-check queued.
+
+3. **`__list_del` exact ordering**: `next->prev = prev` (plain) THEN
+   `WRITE_ONCE(prev->next, next)` — first draft had them reversed; caught
+   against the upstream header pre-compile.
+
+4. **`__init_work` zero-code**: LOCKDEP-off empty header inline — pristine
+   reloc inventory contains NO __init_work reference despite the exported
+   symbol existing. INIT_WORK = data/entry/func assignments only.
+
+5. **kzalloc constant-size fast path** inlines the kmem_buckets chain
+   (`kmalloc_caches` + `__kmalloc_cache_noprof` relocs) — composition-exact
+   C shim rust/helpers/async.c compiles the literal upstream expression
+   with a mirror-layout struct (96 bytes, offsets 0/16/32/64/72/80/88
+   object-verified).
+
+6. **Unconditional indirect func call** — pristine `callq *0x28(%r14)`
+   with no NULL test; if-let forms are object-level wrong here. Transmute
+   form transcribed.
+
+7. **wake_up = `__wake_up(wq, TASK_NORMAL=3, 1, NULL)`** — immediates
+   object-verified; prepare_to_wait_event state is c_int (`movl $0x2`).
+
+8. **File-statics are local-binding**: first draft's `#[no_mangle]`
+   emitted globals — corrected; final object has local `d`/`b` symbols
+   exactly as pristine.
+
+9. **Section convergence verified**: `.data` exactly 0x48 bytes in both
+   objects with 6 self-referential list-head relocations in identical
+   structural arrangement; `.bss` exactly 0x10 in both; `.export_symbol`
+   hex dumps byte-identical including GPL license strings.
+
+10. **SYS-EXPORT-GPL systematic find**: upstream uses EXPORT_SYMBOL_GPL
+    but prior artifacts emitted plain exports — divergence class logged
+    in REMAINING_ISSUES.md with program-wide sweep queued; async.c uses
+    export_c_symbol_gpl! correctly (object-verified).
+
+11. `newcookie = entry->cookie = next_cookie++` chained assignment
+    transcribed with exact value flow; sync-fallback ordering exact
+    (kfree BEFORE cookie allocation inside the lock).
+
+12. alloc_workqueue_noprof direct call (alloc_hooks collapse) —
+    `.rodata.str1.1` "async" string present in both objects.

@@ -345,3 +345,21 @@ WARN sites are the value-used WARN_ON_ONCE(task != current) (correctly
 transcribed) and the constant WARN_ON_ONCE(1) (genuinely zero code). The
 refined rule applies only to memory-reading discarded conditions;
 task_work needs no change.
+
+## SYS-EXPORT-GPL — export license-string divergence (2025-12 batch-0212 audit find)
+
+**Class**: systematic, object-level observable, boot-tolerated.
+**Finding**: upstream `kernel/irq_work.c` (and the majority of migrated
+files) use `EXPORT_SYMBOL_GPL`, whose `.export_symbol` records carry the
+license string `"GPL"`. Migrated artifacts emit plain
+`kernel::export_c_symbol!` records with an empty license string. Verified
+for irq_work_queue/run/sync; very probably program-wide wherever the
+macro was applied. `kernel::export_c_symbol_gpl!` exists in
+rust/kernel/export.rs and emits the correct `"GPL"` record.
+**Impact**: module-linkage semantics only (GPL-only symbol resolution);
+built-in boot unaffected — validated by 1231/0 across all batches.
+**Treatment**: (1) all new migrations must use the GPL variant where
+upstream uses EXPORT_SYMBOL_GPL — implemented in batch 0212 (async.c);
+(2) program-wide sweep + delta-patch refinement queued as a standalone
+batch (same mechanism as batch-0211 preempt refinement). Audit scope:
+every `.rs` artifact's export set vs upstream EXPORT_SYMBOL*_GPL lines.

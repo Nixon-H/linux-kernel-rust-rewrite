@@ -1590,3 +1590,95 @@ self-review catches pre/post-compile: wrong goto-duplication structure
 exact, 32-bit width semantics of the overflow comparison corrected with
 full revalidation cycle. Boot 1231/0 on the final artifact. Audit:
 239/239 artifacts, 84/84 controls, 237/237 deletions, zero errors.
+
+## Batch 0208 — mm/interval_tree.c — CLOSED audit-clean
+
+The rmap interval trees — largest macro-expansion transcription of the
+program (~835 lines). Both INTERVAL_TREE_DEFINE instantiations plus nine
+public wrappers; the locally-replicated __rb_erase_augmented header-inline
+composition with exact WRITE_ONCE volatility; manual layout reconstruction
+of bindgen-opaque anon_vma_chain/anon_vma composing layout-tested bindgen
+types. Exactness preserved on the subtle points: case-3 successor do-while
+ordering, insert_after's plain-root (non-cached) insertion, iter_next's
+ascent inversion, strictly-less-than subtree_last updates. Compile
+zero-warning, build PASS first attempt, boot 1231/0, byte-exact closure
+both directions. Audit: 240/240 artifacts, 84/84 controls, 238/238
+deletions, zero errors. (Pushed dd933b9.)
+
+## Batch 0209 — kernel/task_work.c — CLOSED audit-clean
+
+The exit-to-user callback subsystem. task_work_run's cmpxchg detach loop
+executes on every return-to-userspace transition through the entire boot
+and KUnit run — among the hottest paths yet migrated. New banked machinery:
+pointer-width try_cmpxchg shim composition, per-cpu irq_work static
+emission with the anonymous-union initializer, 7.3.x's generic TIF
+numbering (TIF_NOTIFY_RESUME=0, TIF_NOTIFY_SIGNAL=2), the cond_resched
+zero-code collapse (PREEMPTION=y, PREEMPT_DYNAMIC unset), two-form
+WARN_ON_ONCE transcription rule. Control-file lesson applied: Makefile
+wiring changes need control hash updates (controls 84→85). Compile
+zero-warning, build PASS first attempt, boot 1231/0. Audit: 241/241
+artifacts, 85/85 controls, 239/239 deletions, zero errors. (Pushed da68f44.)
+
+## Batch 0210 — kernel/irq_work.c — CLOSED audit-clean
+
+The NMI-safe hardirq callback framework — completing the subsystem chain
+whose consumer side was migrated in 0209. First initcall migration in the
+program: .initcallearly.init emission via global_asm produces the exact
+PREL32 shape (4-byte section, R_X86_64_PC32 relocation), object-verified
+identical to pristine; .data..percpu exactly 16 bytes in both objects,
+proving the PREEMPT_RT thread-machinery elimination matches upstream.
+Initcall machinery now banked for the hundreds of initcall-carrying files
+ahead. Object-verified resolutions: smp_store_mb is the locked xchg on
+x86 (not store-plus-fence); arch_irq_work_has_interrupt is a genuine
+runtime capability test; guard(rcu) collapses to the preempt pair
+(PREEMPT_RCU unset); %gs:cpu_number direct per-cpu read composition.
+Two systematic catches in already-closed work logged in REMAINING_ISSUES:
+the preempt_schedule_thunk calling divergence (vsprintf/test_objpool)
+and the WARN_ON_ONCE memory-reading-condition collapse refinement.
+Compile zero-warning, build PASS, boot 1231/0, byte-exact closure both
+directions. Audit: 242/242 artifacts, 85/85 controls, 240/240 deletions,
+zero errors. (Pushed 309e553.)
+
+## Batch 0211 — preempt composition refinement — CLOSED audit-clean
+
+The audit-discipline requirement applied backward: batch 0210's systematic
+find corrected in already-closed work. vsprintf.c.rs and test_objpool.c.rs
+migrated from the divergent extern-call to preempt_schedule to the exact
+x86 asm form `call preempt_schedule_thunk` — object-verified: both objects
+now reference preempt_schedule_thunk exactly as upstream. Revalidation
+complete: compile zero-warning both objects, build PASS, boot 1231/0,
+byte-exact closure both directions. Re-audit of task_work.c proved no
+divergence there — REMAINING_ISSUES note corrected (repository reflects
+actual state). Series-consistent delta-patch mechanism established for
+post-closure refinements. Audit PASS, counts unchanged (242/85/240).
+(Pushed 788cb90.)
+
+## Batch 0212 — kernel/async.c — CLOSED audit-clean
+
+The asynchronous function-call machinery (boot-time parallel driver
+probing). Deepest object-verification deployment of the program: pristine
+clang-23 object compiled with exact build flags and every composition
+question adjudicated against disassembly BEFORE transcription finalization.
+Catches: (1) ktime_get survival count — exactly 2 object-wide; dead
+pr_debug argument expressions are eliminated as unreachable code taking
+even non-pure nested calls — first draft emitted 4, corrected with
+if-false unreachable-context mirrors; (2) DEBUG_LIST=y valid-checks are
+live conditional guards (__list_add/del_entry_valid_or_report) — exact
+ordering transcribed, systematic spot-check of other list consumers
+queued; (3) __list_del ordering (next->prev plain store BEFORE
+WRITE_ONCE(prev->next)) — reversed in first draft; (4) __init_work
+zero-code despite exported symbol existing (LOCKDEP-off empty inline,
+pristine reloc inventory confirms); (5) kzalloc constant-size fast path
+inlines the kmem_buckets chain — composition-exact shim compiling the
+literal upstream expression with mirror-layout struct; (6) unconditional
+indirect func call (no NULL test — if-let forms are object-level wrong);
+(7) file-statics are local-binding — #[no_mangle] removed. Final object
+convergence: ktime count exactly 2 matching pristine, .data exactly 0x48
+bytes in both with 6 self-referential list-head relocations in identical
+structural arrangement, .bss exactly 0x10 in both, .export_symbol hex
+dumps byte-identical. SYS-EXPORT-GPL systematic find: upstream uses
+EXPORT_SYMBOL_GPL but prior artifacts emit plain exports — divergence
+class logged in REMAINING_ISSUES with program-wide sweep queued; async.c
+uses export_c_symbol_gpl! correctly (object-verified byte-identical).
+Compile zero-warning, build PASS, boot 1231/0 across 225 suite rows,
+byte-exact closure both directions. (This commit.)
