@@ -2127,3 +2127,43 @@ Validation: compile zero-warning (1.100.1), build PASS (#152), boot 1231/0
 with CTS self-test vectors exercised through the migrated machinery,
 byte-exact closure both directions.
 Audit: 261/261 artifacts, 92/92 controls, 259/259 deletions, zero errors.
+
+## Batch 0234 — crypto/xts.c — CLOSED audit-clean
+
+XEX-based tweaked-codebook mode with ciphertext stealing — 477 lines, the
+most intricate skcipher template migrated: dual-spawn instance (skcipher
+data cipher + cipher tweak cipher), gf128mul tweak progression, async
+chaining through shared cts-final machinery, ecb-name mangling parser.
+
+Composition highlights — object-verified against pristine:
+- le128 memory-order criticality: upstream struct { __le64 b, a } — b first —
+  transcription exact; gf128mul_x_ble constant-time mask arithmetic exact
+  (gf128mul_mask_from_bit sign-shift composition)
+- dual-spawn layout algebra: skcipher spawn at inst+0x200, cipher tweak
+  spawn at inst+0x230 — object arithmetic leaq 0x1a0/0x1d0 through crt_alg
+  LLVM-fused equivalent; spawn_tfm 3-arity with type=1/mask=0xf immediates
+  instruction-identical
+- sizeof(xts_request_ctx)=0xa8 object-confirmed (init_tfm addl $0xa8);
+  alloc size 0x260 object-confirmed (movl $0x260) — instance 0x200 +
+  dual-spawn ctx 0x60
+- xts_verify_key composition: fips_enabled compile-time 0 (CONFIG_CRYPTO_FIPS
+  unset) — dead-branch elimination exact; FORBID_WEAK_KEYS 0x100 flag test;
+  memneq weak-key comparison normalized != 0 ? 1 : 0
+- setkey flag immediates $0xfff00/$0xfff000ff instruction-exact (sweep lesson)
+- ecb( name-mangling parser: sized_strscpy extern (strscpy macro expansion
+  decoded), trailing-paren validation, snprintf recomposition
+- xor_tweak walk loop: cts edge arithmetic, second-pass tweak restoration,
+  le128_xor direct-store composition, skcipher_walk machinery reused from
+  the ctr/cts banking
+- MAY_BACKLOG masking in encrypt/decrypt_done chaining; panic machinery
+  eliminated through exact wrapping arithmetic
+- memcmp LLVM canonicalization variance documented: rustc/LLVM inlines the
+  constant-size-4 memcmp as word compares where clang externs — semantically
+  identical pure function, accepted composition variance class
+- softdep=pre: ecb and import_ns modinfo entries — xts carries more module
+  metadata than prior templates; content-verified complete
+
+Validation: compile zero-warning (1.100.1), build PASS (#153), boot 1231/0
+with XTS self-test vectors exercised (xts(aes) is a primary FIPS-mode test
+vector), byte-exact closure both directions.
+Audit: 262/262 artifacts, 93/93 controls, 260/260 deletions, zero errors.
