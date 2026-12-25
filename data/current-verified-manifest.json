@@ -2183,6 +2183,55 @@
    "kind": "rust_source",
    "sha256": "bf9be911e539fac0b1ebf55c078f695848229e087a4106cb2f8a3bcf954f71de",
    "source_path": "lib/decompress_inflate.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/locking/percpu-rwsem.c.rs",
+   "integrated_path": "kernel/locking/percpu-rwsem_rust.rs",
+   "kind": "rust_source",
+   "sha256": "866b6bf5f9e3efb0c6a1eb9f86bd39ad659e6b20b16b3c31c1ac2e981fb9bfb1",
+   "source_path": "kernel/locking/percpu-rwsem.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/locking/semaphore.c.rs",
+   "integrated_path": "kernel/locking/semaphore_rust.rs",
+   "kind": "rust_source",
+   "sha256": "8d1ffa4e7818db906dcf8a6fe8630cfa4bf0e856625c217bc973c78d54ab8014",
+   "source_path": "kernel/locking/semaphore.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/irq/matrix.c.rs",
+   "integrated_path": "kernel/irq/matrix_rust.rs",
+   "kind": "rust_source",
+   "sha256": "d1cdbd393a34b7cd8a71485740c5e92bd3d23a7c91964136afa285e33cf8315a",
+   "source_path": "kernel/irq/matrix.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/kunit/platform.c.rs",
+   "integrated_path": "lib/kunit/platform_rust.rs",
+   "kind": "rust_source",
+   "sha256": "312366cd0137c0ff5103322c358630ceb035f6ac0f876fc0d617d040161097c0",
+   "source_path": "lib/kunit/platform.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/kunit/attributes.c.rs",
+   "integrated_path": "lib/kunit/attributes_rust.rs",
+   "kind": "rust_source",
+   "sha256": "bbee2e0840bd98c56fcbcb6caa5f6ff76ad0f3f5a9311dc4f80ed1719841c1b2",
+   "source_path": "lib/kunit/attributes.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/mseal.c.rs",
+   "integrated_path": "mm/mseal_rust.rs",
+   "kind": "rust_source",
+   "sha256": "386cda83e392f936eea6dcdc7f0cb35927acbaae17bf436e0ceb576e811c215a",
+   "source_path": "mm/mseal.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/decompress_unzstd.c.rs",
+   "integrated_path": "lib/decompress_unzstd_rust.rs",
+   "kind": "rust_source",
+   "sha256": "77ab3deaac4b03924c52a5cec5e8510626d1a23426943dcc3f1b9b8e7f603fea",
+   "source_path": "lib/decompress_unzstd.c"
   }
  ],
  "control_files": {
@@ -2211,12 +2260,12 @@
    "sha256": "9afd8fc9df81317d30a0e003777705e1732bf1d0a0192e97c160b04baf54bc3d"
   },
   "kernel/irq/Makefile": {
-   "bytes": 889,
-   "sha256": "574ada52bc0ad2044073d61eb98a806c3e60eb1a69a1cda36196499f5c31429d"
+   "bytes": 894,
+   "sha256": "5ab3fa2423174d49c32ee6cc8de84871f1a926ec9dddfdb9e6747afb594989b9"
   },
   "kernel/locking/Makefile": {
-   "bytes": 1440,
-   "sha256": "b21d0677d8dccae02b86e7bc4ce9efa53837b7246e186c7b8538fcfb3de484ae"
+   "bytes": 1450,
+   "sha256": "10a790bda92f1ac28aeed3b537c21199f02a771b26314e7ac6fe184a5af5d313"
   },
   "kernel/printk/Makefile": {
    "bytes": 432,
@@ -2235,8 +2284,8 @@
    "sha256": "035be7a760462142893813b9226ba03cd81cff6a72a25566b097d26ee8daa7ce"
   },
   "lib/Makefile": {
-   "bytes": 12933,
-   "sha256": "97e2b2bbb03de058b9ffe142ddba9235814a0c0c5714a506605527c2cc863d87"
+   "bytes": 12938,
+   "sha256": "fd16b54d0058d75c79cb866399b75f00de7e651fa6ff0d7c1640885d6b07ce3b"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -2303,8 +2352,8 @@
    "sha256": "2414933569da90f6911c3b262d856e248c51ba51a791bfe2b1183d0ead905209"
   },
   "mm/Makefile": {
-   "bytes": 5528,
-   "sha256": "dd477eb1971320d24bc803a33c980d587e716a3a06e93927a24355e262715e87"
+   "bytes": 5533,
+   "sha256": "8376dbb3d96abd211ebd3afe02bd63925d4788cea674ec508ba6a64704aa8b65"
   },
   "rust/bindings/bindings_helper.h": {
    "bytes": 9364,
@@ -2571,8 +2620,8 @@
    "sha256": "92c80b46ad2ee0563f305cd6129c8dad7ca37fdc4868334fd6d1365690a697cf"
   },
   "lib/kunit/Makefile": {
-   "bytes": 880,
-   "sha256": "ea894b55a018390f120fb3fe3f604ef7414eb2b0e477b350b949033812156ce4"
+   "bytes": 890,
+   "sha256": "7f21b5f82f077cf2e42dc2908addad686bf6a559f486327bdfc3f8adb62505b0"
   }
  },
  "deleted_c_sources": [
@@ -2881,7 +2930,13 @@
   "lib/dump_stack.c",
   "lib/kunit/string-stream.c",
   "lib/kunit/assert.c",
-  "kernel/time/tick-common.c"
+  "kernel/time/tick-common.c",
+  "kernel/locking/percpu-rwsem.c",
+  "kernel/locking/semaphore.c",
+  "kernel/irq/matrix.c",
+  "lib/kunit/platform.c",
+  "lib/kunit/attributes.c",
+  "mm/mseal.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -3150,7 +3205,8 @@
   "0245-wave2b-gcm-kunit-smalllib-rust.patch",
   "0246-wave3-kunit-irq-time-decompress-rust.patch",
   "0247-wave3-kunit-time-locking-irq-rust.patch",
-  "0248-wave3-dumpstack-kunit-decompress-rust.patch"
+  "0248-wave3-dumpstack-kunit-decompress-rust.patch",
+  "0249-wave4-locking-irq-kunit-mm-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

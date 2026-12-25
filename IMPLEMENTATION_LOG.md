@@ -2545,3 +2545,12 @@ Audit 312/312 zero errors. decompress family now 4/7 migrated kernel-side;
 unzstd completed parent-side same turn (zstd exports consumed Rust-to-Rust
 from batch 0245 — the decompressor chain closing). Disk-full copy-truncation
 lesson banked: verify-apply tests use minimal affected-path copies only.
+
+## Batch 0249 — wave-4 first merge (319 artifacts)
+
+Seven files: locking percpu-rwsem+semaphore, irq matrix, kunit platform+attributes,
+mm/mseal (FIRST mm migration — the mm vein opened), decompressor unzstd
+(boundary; zstd exports consumed Rust-to-Rust from batch 0245). Boot
+1224/224/0 identical. Audit 319/319 zero errors. Subagents E/F/J all complete
+with frozen byte-exact artifacts; wave-4 subagents K (mm small files) + L
+(unlzma/bunzip2 decoders) in flight.

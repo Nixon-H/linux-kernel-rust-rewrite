@@ -1,0 +1,2278 @@
+diff --git a/kernel/locking/Makefile b/kernel/locking/Makefile
+index 1064aa9..3998073 100644
+--- a/kernel/locking/Makefile
++++ b/kernel/locking/Makefile
+@@ -8,7 +8,7 @@ CONTEXT_ANALYSIS_rtmutex_api.o := y
+ CONTEXT_ANALYSIS_ww_rt_mutex.o := y
+ CONTEXT_ANALYSIS_rwsem.o := y
+ 
+-obj-y += mutex.o semaphore.o rwsem.o percpu-rwsem.o
++obj-y += mutex.o semaphore_rust.o rwsem.o percpu-rwsem_rust.o
+ 
+ # Avoid recursion lockdep -> sanitizer -> ... -> lockdep & improve performance.
+ KASAN_SANITIZE_lockdep.o := n
+diff --git a/kernel/locking/percpu-rwsem.c b/a/kernel/locking/percpu-rwsem.c
+deleted file mode 100644
+index 6c78961..0000000
+--- a/kernel/locking/percpu-rwsem.c
++++ /dev/null
+@@ -1,319 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-#include <linux/atomic.h>
+-#include <linux/percpu.h>
+-#include <linux/wait.h>
+-#include <linux/lockdep.h>
+-#include <linux/percpu-rwsem.h>
+-#include <linux/rcupdate.h>
+-#include <linux/sched.h>
+-#include <linux/sched/task.h>
+-#include <linux/sched/debug.h>
+-#include <linux/errno.h>
+-#include <trace/events/lock.h>
+-
+-int __percpu_init_rwsem(struct percpu_rw_semaphore *sem,
+-			const char *name, struct lock_class_key *key)
+-{
+-	sem->read_count = alloc_percpu(int);
+-	if (unlikely(!sem->read_count))
+-		return -ENOMEM;
+-
+-	rcu_sync_init(&sem->rss);
+-	rcuwait_init(&sem->writer);
+-	init_waitqueue_head(&sem->waiters);
+-	atomic_set(&sem->block, 0);
+-#ifdef CONFIG_DEBUG_LOCK_ALLOC
+-	debug_check_no_locks_freed((void *)sem, sizeof(*sem));
+-	lockdep_init_map(&sem->dep_map, name, key, 0);
+-#endif
+-	return 0;
+-}
+-EXPORT_SYMBOL_GPL(__percpu_init_rwsem);
+-
+-void percpu_free_rwsem(struct percpu_rw_semaphore *sem)
+-{
+-	/*
+-	 * XXX: temporary kludge. The error path in alloc_super()
+-	 * assumes that percpu_free_rwsem() is safe after kzalloc().
+-	 */
+-	if (!sem->read_count)
+-		return;
+-
+-	rcu_sync_dtor(&sem->rss);
+-	free_percpu(sem->read_count);
+-	sem->read_count = NULL; /* catch use after free bugs */
+-}
+-EXPORT_SYMBOL_GPL(percpu_free_rwsem);
+-
+-static bool __percpu_down_read_trylock(struct percpu_rw_semaphore *sem)
+-{
+-	this_cpu_inc(*sem->read_count);
+-
+-	/*
+-	 * Due to having preemption disabled the decrement happens on
+-	 * the same CPU as the increment, avoiding the
+-	 * increment-on-one-CPU-and-decrement-on-another problem.
+-	 *
+-	 * If the reader misses the writer's assignment of sem->block, then the
+-	 * writer is guaranteed to see the reader's increment.
+-	 *
+-	 * Conversely, any readers that increment their sem->read_count after
+-	 * the writer looks are guaranteed to see the sem->block value, which
+-	 * in turn means that they are guaranteed to immediately decrement
+-	 * their sem->read_count, so that it doesn't matter that the writer
+-	 * missed them.
+-	 */
+-
+-	smp_mb(); /* A matches D */
+-
+-	/*
+-	 * If !sem->block the critical section starts here, matched by the
+-	 * release in percpu_up_write().
+-	 */
+-	if (likely(!atomic_read_acquire(&sem->block)))
+-		return true;
+-
+-	this_cpu_dec(*sem->read_count);
+-
+-	/* Prod writer to re-evaluate readers_active_check() */
+-	rcuwait_wake_up(&sem->writer);
+-
+-	return false;
+-}
+-
+-static inline bool __percpu_down_write_trylock(struct percpu_rw_semaphore *sem)
+-{
+-	if (atomic_read(&sem->block))
+-		return false;
+-
+-	return atomic_xchg(&sem->block, 1) == 0;
+-}
+-
+-static bool __percpu_rwsem_trylock(struct percpu_rw_semaphore *sem, bool reader)
+-{
+-	if (reader) {
+-		bool ret;
+-
+-		preempt_disable();
+-		ret = __percpu_down_read_trylock(sem);
+-		preempt_enable();
+-
+-		return ret;
+-	}
+-	return __percpu_down_write_trylock(sem);
+-}
+-
+-/*
+- * The return value of wait_queue_entry::func means:
+- *
+- *  <0 - error, wakeup is terminated and the error is returned
+- *   0 - no wakeup, a next waiter is tried
+- *  >0 - woken, if EXCLUSIVE, counted towards @nr_exclusive.
+- *
+- * We use EXCLUSIVE for both readers and writers to preserve FIFO order,
+- * and play games with the return value to allow waking multiple readers.
+- *
+- * Specifically, we wake readers until we've woken a single writer, or until a
+- * trylock fails.
+- */
+-static int percpu_rwsem_wake_function(struct wait_queue_entry *wq_entry,
+-				      unsigned int mode, int wake_flags,
+-				      void *key)
+-{
+-	bool reader = wq_entry->flags & WQ_FLAG_CUSTOM;
+-	struct percpu_rw_semaphore *sem = key;
+-	struct task_struct *p;
+-
+-	/* concurrent against percpu_down_write(), can get stolen */
+-	if (!__percpu_rwsem_trylock(sem, reader))
+-		return 1;
+-
+-	p = get_task_struct(wq_entry->private);
+-	list_del_init(&wq_entry->entry);
+-	smp_store_release(&wq_entry->private, NULL);
+-
+-	wake_up_process(p);
+-	put_task_struct(p);
+-
+-	return !reader; /* wake (readers until) 1 writer */
+-}
+-
+-static void percpu_rwsem_wait(struct percpu_rw_semaphore *sem, bool reader,
+-			      bool freeze)
+-{
+-	DEFINE_WAIT_FUNC(wq_entry, percpu_rwsem_wake_function);
+-	bool wait;
+-
+-	spin_lock_irq(&sem->waiters.lock);
+-	/*
+-	 * Serialize against the wakeup in percpu_up_write(), if we fail
+-	 * the trylock, the wakeup must see us on the list.
+-	 */
+-	wait = !__percpu_rwsem_trylock(sem, reader);
+-	if (wait) {
+-		wq_entry.flags |= WQ_FLAG_EXCLUSIVE | reader * WQ_FLAG_CUSTOM;
+-		__add_wait_queue_entry_tail(&sem->waiters, &wq_entry);
+-	}
+-	spin_unlock_irq(&sem->waiters.lock);
+-
+-	while (wait) {
+-		set_current_state(TASK_UNINTERRUPTIBLE |
+-				  (freeze ? TASK_FREEZABLE : 0));
+-		if (!smp_load_acquire(&wq_entry.private))
+-			break;
+-		schedule();
+-	}
+-	__set_current_state(TASK_RUNNING);
+-}
+-
+-bool __sched __percpu_down_read(struct percpu_rw_semaphore *sem, bool try,
+-				bool freeze)
+-{
+-	if (__percpu_down_read_trylock(sem))
+-		return true;
+-
+-	if (try)
+-		return false;
+-
+-	trace_contention_begin(sem, LCB_F_PERCPU | LCB_F_READ);
+-	preempt_enable();
+-	percpu_rwsem_wait(sem, /* .reader = */ true, freeze);
+-	preempt_disable();
+-	trace_contention_end(sem, 0);
+-
+-	return true;
+-}
+-EXPORT_SYMBOL_GPL(__percpu_down_read);
+-
+-#define per_cpu_sum(var)						\
+-({									\
+-	TYPEOF_UNQUAL(var) __sum = 0;					\
+-	int cpu;							\
+-	compiletime_assert_atomic_type(__sum);				\
+-	for_each_possible_cpu(cpu)					\
+-		__sum += per_cpu(var, cpu);				\
+-	__sum;								\
+-})
+-
+-bool percpu_is_read_locked(struct percpu_rw_semaphore *sem)
+-{
+-	return per_cpu_sum(*sem->read_count) != 0 && !atomic_read(&sem->block);
+-}
+-EXPORT_SYMBOL_GPL(percpu_is_read_locked);
+-
+-/*
+- * Return true if the modular sum of the sem->read_count per-CPU variable is
+- * zero.  If this sum is zero, then it is stable due to the fact that if any
+- * newly arriving readers increment a given counter, they will immediately
+- * decrement that same counter.
+- *
+- * Assumes sem->block is set.
+- */
+-static bool readers_active_check(struct percpu_rw_semaphore *sem)
+-{
+-	if (data_race(per_cpu_sum(*sem->read_count)) != 0)
+-		return false;
+-
+-	/*
+-	 * If we observed the decrement; ensure we see the entire critical
+-	 * section.
+-	 */
+-
+-	smp_mb(); /* C matches B */
+-
+-	return true;
+-}
+-
+-void __sched percpu_down_write(struct percpu_rw_semaphore *sem)
+-{
+-	bool contended = false;
+-
+-	might_sleep();
+-	rwsem_acquire(&sem->dep_map, 0, 0, _RET_IP_);
+-
+-	/* Notify readers to take the slow path. */
+-	rcu_sync_enter(&sem->rss);
+-
+-	/*
+-	 * Try set sem->block; this provides writer-writer exclusion.
+-	 * Having sem->block set makes new readers block.
+-	 */
+-	if (!__percpu_down_write_trylock(sem)) {
+-		trace_contention_begin(sem, LCB_F_PERCPU | LCB_F_WRITE);
+-		percpu_rwsem_wait(sem, /* .reader = */ false, false);
+-		contended = true;
+-	}
+-
+-	/* smp_mb() implied by __percpu_down_write_trylock() on success -- D matches A */
+-
+-	/*
+-	 * If they don't see our store of sem->block, then we are guaranteed to
+-	 * see their sem->read_count increment, and therefore will wait for
+-	 * them.
+-	 */
+-
+-	/* Wait for all active readers to complete. */
+-	rcuwait_wait_event(&sem->writer, readers_active_check(sem), TASK_UNINTERRUPTIBLE);
+-	if (contended)
+-		trace_contention_end(sem, 0);
+-}
+-EXPORT_SYMBOL_GPL(percpu_down_write);
+-
+-void percpu_up_write(struct percpu_rw_semaphore *sem)
+-{
+-	rwsem_release(&sem->dep_map, _RET_IP_);
+-
+-	if (trace_contended_release_enabled() && wq_has_sleeper(&sem->waiters))
+-		trace_call__contended_release(sem);
+-
+-	/*
+-	 * Signal the writer is done, no fast path yet.
+-	 *
+-	 * One reason that we cannot just immediately flip to readers_fast is
+-	 * that new readers might fail to see the results of this writer's
+-	 * critical section.
+-	 *
+-	 * Therefore we force it through the slow path which guarantees an
+-	 * acquire and thereby guarantees the critical section's consistency.
+-	 */
+-	atomic_set_release(&sem->block, 0);
+-
+-	/*
+-	 * Prod any pending reader/writer to make progress.
+-	 */
+-	__wake_up(&sem->waiters, TASK_NORMAL, 1, sem);
+-
+-	/*
+-	 * Once this completes (at least one RCU-sched grace period hence) the
+-	 * reader fast path will be available again. Safe to use outside the
+-	 * exclusive write lock because its counting.
+-	 */
+-	rcu_sync_exit(&sem->rss);
+-}
+-EXPORT_SYMBOL_GPL(percpu_up_write);
+-
+-void __percpu_up_read(struct percpu_rw_semaphore *sem)
+-{
+-	lockdep_assert_preemption_disabled();
+-	/*
+-	 * After percpu_up_write() completes, rcu_sync_is_idle() can still
+-	 * return false during the grace period, forcing readers into this
+-	 * slowpath. Only trace when a writer is actually waiting for
+-	 * readers to drain.
+-	 */
+-	if (trace_contended_release_enabled() && rcuwait_active(&sem->writer))
+-		trace_call__contended_release(sem);
+-	/*
+-	 * slowpath; reader will only ever wake a single blocked
+-	 * writer.
+-	 */
+-	smp_mb(); /* B matches C */
+-	/*
+-	 * In other words, if they see our decrement (presumably to
+-	 * aggregate zero, as that is the only time it matters) they
+-	 * will also see our critical section.
+-	 */
+-	this_cpu_dec(*sem->read_count);
+-	rcuwait_wake_up(&sem->writer);
+-}
+-EXPORT_SYMBOL_GPL(__percpu_up_read);
+diff --git a/kernel/locking/semaphore.c b/a/kernel/locking/semaphore.c
+deleted file mode 100644
+index 233730c..0000000
+--- a/kernel/locking/semaphore.c
++++ /dev/null
+@@ -1,354 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-/*
+- * Copyright (c) 2008 Intel Corporation
+- * Author: Matthew Wilcox <willy@linux.intel.com>
+- *
+- * This file implements counting semaphores.
+- * A counting semaphore may be acquired 'n' times before sleeping.
+- * See mutex.c for single-acquisition sleeping locks which enforce
+- * rules which allow code to be debugged more easily.
+- */
+-
+-/*
+- * Some notes on the implementation:
+- *
+- * The spinlock controls access to the other members of the semaphore.
+- * down_trylock() and up() can be called from interrupt context, so we
+- * have to disable interrupts when taking the lock.  It turns out various
+- * parts of the kernel expect to be able to use down() on a semaphore in
+- * interrupt context when they know it will succeed, so we have to use
+- * irqsave variants for down(), down_interruptible() and down_killable()
+- * too.
+- *
+- * The ->count variable represents how many more tasks can acquire this
+- * semaphore.  If it's zero, there may be waiters.
+- */
+-
+-#include <linux/compiler.h>
+-#include <linux/kernel.h>
+-#include <linux/export.h>
+-#include <linux/sched.h>
+-#include <linux/sched/debug.h>
+-#include <linux/sched/wake_q.h>
+-#include <linux/semaphore.h>
+-#include <linux/spinlock.h>
+-#include <linux/ftrace.h>
+-#include <trace/events/lock.h>
+-#include <linux/hung_task.h>
+-
+-static noinline void __down(struct semaphore *sem);
+-static noinline int __down_interruptible(struct semaphore *sem);
+-static noinline int __down_killable(struct semaphore *sem);
+-static noinline int __down_timeout(struct semaphore *sem, long timeout);
+-static noinline void __up(struct semaphore *sem, struct wake_q_head *wake_q);
+-
+-#ifdef CONFIG_DETECT_HUNG_TASK_BLOCKER
+-static inline void hung_task_sem_set_holder(struct semaphore *sem)
+-{
+-	WRITE_ONCE((sem)->last_holder, (unsigned long)current);
+-}
+-
+-static inline void hung_task_sem_clear_if_holder(struct semaphore *sem)
+-{
+-	if (READ_ONCE((sem)->last_holder) == (unsigned long)current)
+-		WRITE_ONCE((sem)->last_holder, 0UL);
+-}
+-
+-unsigned long sem_last_holder(struct semaphore *sem)
+-{
+-	return READ_ONCE(sem->last_holder);
+-}
+-#else
+-static inline void hung_task_sem_set_holder(struct semaphore *sem)
+-{
+-}
+-static inline void hung_task_sem_clear_if_holder(struct semaphore *sem)
+-{
+-}
+-unsigned long sem_last_holder(struct semaphore *sem)
+-{
+-	return 0UL;
+-}
+-#endif
+-
+-static inline void __sem_acquire(struct semaphore *sem)
+-{
+-	sem->count--;
+-	hung_task_sem_set_holder(sem);
+-}
+-
+-/**
+- * down - acquire the semaphore
+- * @sem: the semaphore to be acquired
+- *
+- * Acquires the semaphore.  If no more tasks are allowed to acquire the
+- * semaphore, calling this function will put the task to sleep until the
+- * semaphore is released.
+- *
+- * Use of this function is deprecated, please use down_interruptible() or
+- * down_killable() instead.
+- */
+-void __sched down(struct semaphore *sem)
+-{
+-	unsigned long flags;
+-
+-	might_sleep();
+-	raw_spin_lock_irqsave(&sem->lock, flags);
+-	if (likely(sem->count > 0))
+-		__sem_acquire(sem);
+-	else
+-		__down(sem);
+-	raw_spin_unlock_irqrestore(&sem->lock, flags);
+-}
+-EXPORT_SYMBOL(down);
+-
+-/**
+- * down_interruptible - acquire the semaphore unless interrupted
+- * @sem: the semaphore to be acquired
+- *
+- * Attempts to acquire the semaphore.  If no more tasks are allowed to
+- * acquire the semaphore, calling this function will put the task to sleep.
+- * If the sleep is interrupted by a signal, this function will return -EINTR.
+- * If the semaphore is successfully acquired, this function returns 0.
+- */
+-int __sched down_interruptible(struct semaphore *sem)
+-{
+-	unsigned long flags;
+-	int result = 0;
+-
+-	might_sleep();
+-	raw_spin_lock_irqsave(&sem->lock, flags);
+-	if (likely(sem->count > 0))
+-		__sem_acquire(sem);
+-	else
+-		result = __down_interruptible(sem);
+-	raw_spin_unlock_irqrestore(&sem->lock, flags);
+-
+-	return result;
+-}
+-EXPORT_SYMBOL(down_interruptible);
+-
+-/**
+- * down_killable - acquire the semaphore unless killed
+- * @sem: the semaphore to be acquired
+- *
+- * Attempts to acquire the semaphore.  If no more tasks are allowed to
+- * acquire the semaphore, calling this function will put the task to sleep.
+- * If the sleep is interrupted by a fatal signal, this function will return
+- * -EINTR.  If the semaphore is successfully acquired, this function returns
+- * 0.
+- */
+-int __sched down_killable(struct semaphore *sem)
+-{
+-	unsigned long flags;
+-	int result = 0;
+-
+-	might_sleep();
+-	raw_spin_lock_irqsave(&sem->lock, flags);
+-	if (likely(sem->count > 0))
+-		__sem_acquire(sem);
+-	else
+-		result = __down_killable(sem);
+-	raw_spin_unlock_irqrestore(&sem->lock, flags);
+-
+-	return result;
+-}
+-EXPORT_SYMBOL(down_killable);
+-
+-/**
+- * down_trylock - try to acquire the semaphore, without waiting
+- * @sem: the semaphore to be acquired
+- *
+- * Try to acquire the semaphore atomically.  Returns 0 if the semaphore has
+- * been acquired successfully or 1 if it cannot be acquired.
+- *
+- * NOTE: This return value is inverted from both spin_trylock and
+- * mutex_trylock!  Be careful about this when converting code.
+- *
+- * Unlike mutex_trylock, this function can be used from interrupt context,
+- * and the semaphore can be released by any task or interrupt.
+- */
+-int __sched down_trylock(struct semaphore *sem)
+-{
+-	unsigned long flags;
+-	int count;
+-
+-	raw_spin_lock_irqsave(&sem->lock, flags);
+-	count = sem->count - 1;
+-	if (likely(count >= 0))
+-		__sem_acquire(sem);
+-	raw_spin_unlock_irqrestore(&sem->lock, flags);
+-
+-	return (count < 0);
+-}
+-EXPORT_SYMBOL(down_trylock);
+-
+-/**
+- * down_timeout - acquire the semaphore within a specified time
+- * @sem: the semaphore to be acquired
+- * @timeout: how long to wait before failing
+- *
+- * Attempts to acquire the semaphore.  If no more tasks are allowed to
+- * acquire the semaphore, calling this function will put the task to sleep.
+- * If the semaphore is not released within the specified number of jiffies,
+- * this function returns -ETIME.  It returns 0 if the semaphore was acquired.
+- */
+-int __sched down_timeout(struct semaphore *sem, long timeout)
+-{
+-	unsigned long flags;
+-	int result = 0;
+-
+-	might_sleep();
+-	raw_spin_lock_irqsave(&sem->lock, flags);
+-	if (likely(sem->count > 0))
+-		__sem_acquire(sem);
+-	else
+-		result = __down_timeout(sem, timeout);
+-	raw_spin_unlock_irqrestore(&sem->lock, flags);
+-
+-	return result;
+-}
+-EXPORT_SYMBOL(down_timeout);
+-
+-/**
+- * up - release the semaphore
+- * @sem: the semaphore to release
+- *
+- * Release the semaphore.  Unlike mutexes, up() may be called from any
+- * context and even by tasks which have never called down().
+- */
+-void __sched up(struct semaphore *sem)
+-{
+-	unsigned long flags;
+-	DEFINE_WAKE_Q(wake_q);
+-
+-	raw_spin_lock_irqsave(&sem->lock, flags);
+-
+-	hung_task_sem_clear_if_holder(sem);
+-
+-	if (likely(!sem->first_waiter))
+-		sem->count++;
+-	else
+-		__up(sem, &wake_q);
+-
+-	if (trace_contended_release_enabled() && !wake_q_empty(&wake_q))
+-		trace_call__contended_release(sem);
+-
+-	raw_spin_unlock_irqrestore(&sem->lock, flags);
+-	if (!wake_q_empty(&wake_q))
+-		wake_up_q(&wake_q);
+-}
+-EXPORT_SYMBOL(up);
+-
+-/* Functions for the contended case */
+-
+-struct semaphore_waiter {
+-	struct list_head list;
+-	struct task_struct *task;
+-	bool up;
+-};
+-
+-static inline
+-void sem_del_waiter(struct semaphore *sem, struct semaphore_waiter *waiter)
+-{
+-	if (list_empty(&waiter->list)) {
+-		sem->first_waiter = NULL;
+-		return;
+-	}
+-
+-	if (sem->first_waiter == waiter) {
+-		sem->first_waiter = list_first_entry(&waiter->list,
+-						     struct semaphore_waiter, list);
+-	}
+-	list_del(&waiter->list);
+-}
+-
+-/*
+- * Because this function is inlined, the 'state' parameter will be
+- * constant, and thus optimised away by the compiler.  Likewise the
+- * 'timeout' parameter for the cases without timeouts.
+- */
+-static inline int __sched ___down_common(struct semaphore *sem, long state,
+-								long timeout)
+-{
+-	struct semaphore_waiter waiter, *first;
+-
+-	first = sem->first_waiter;
+-	if (first) {
+-		list_add_tail(&waiter.list, &first->list);
+-	} else {
+-		INIT_LIST_HEAD(&waiter.list);
+-		sem->first_waiter = &waiter;
+-	}
+-	waiter.task = current;
+-	waiter.up = false;
+-
+-	for (;;) {
+-		if (signal_pending_state(state, current))
+-			goto interrupted;
+-		if (unlikely(timeout <= 0))
+-			goto timed_out;
+-		__set_current_state(state);
+-		raw_spin_unlock_irq(&sem->lock);
+-		timeout = schedule_timeout(timeout);
+-		raw_spin_lock_irq(&sem->lock);
+-		if (waiter.up) {
+-			hung_task_sem_set_holder(sem);
+-			return 0;
+-		}
+-	}
+-
+- timed_out:
+-	sem_del_waiter(sem, &waiter);
+-	return -ETIME;
+-
+- interrupted:
+-	sem_del_waiter(sem, &waiter);
+-	return -EINTR;
+-}
+-
+-static inline int __sched __down_common(struct semaphore *sem, long state,
+-					long timeout)
+-{
+-	int ret;
+-
+-	hung_task_set_blocker(sem, BLOCKER_TYPE_SEM);
+-
+-	trace_contention_begin(sem, 0);
+-	ret = ___down_common(sem, state, timeout);
+-	trace_contention_end(sem, ret);
+-
+-	hung_task_clear_blocker();
+-
+-	return ret;
+-}
+-
+-static noinline void __sched __down(struct semaphore *sem)
+-{
+-	__down_common(sem, TASK_UNINTERRUPTIBLE, MAX_SCHEDULE_TIMEOUT);
+-}
+-
+-static noinline int __sched __down_interruptible(struct semaphore *sem)
+-{
+-	return __down_common(sem, TASK_INTERRUPTIBLE, MAX_SCHEDULE_TIMEOUT);
+-}
+-
+-static noinline int __sched __down_killable(struct semaphore *sem)
+-{
+-	return __down_common(sem, TASK_KILLABLE, MAX_SCHEDULE_TIMEOUT);
+-}
+-
+-static noinline int __sched __down_timeout(struct semaphore *sem, long timeout)
+-{
+-	return __down_common(sem, TASK_UNINTERRUPTIBLE, timeout);
+-}
+-
+-static noinline void __sched __up(struct semaphore *sem,
+-				  struct wake_q_head *wake_q)
+-{
+-	struct semaphore_waiter *waiter = sem->first_waiter;
+-
+-	sem_del_waiter(sem, waiter);
+-	waiter->up = true;
+-	wake_q_add(wake_q, waiter->task);
+-}
+diff --git a/kernel/irq/Makefile b/kernel/irq/Makefile
+index 9431741..d20266a 100644
+--- a/kernel/irq/Makefile
++++ b/kernel/irq/Makefile
+@@ -14,6 +14,6 @@ obj-$(CONFIG_GENERIC_IRQ_IPI) += ipi.o
+ obj-$(CONFIG_GENERIC_IRQ_IPI_MUX) += ipi-mux.o
+ obj-$(CONFIG_SMP) += affinity_rust.o
+ obj-$(CONFIG_GENERIC_IRQ_DEBUGFS) += debugfs.o
+-obj-$(CONFIG_GENERIC_IRQ_MATRIX_ALLOCATOR) += matrix.o
++obj-$(CONFIG_GENERIC_IRQ_MATRIX_ALLOCATOR) += matrix_rust.o
+ obj-$(CONFIG_IRQ_KUNIT_TEST) += irq_test.o
+ obj-$(CONFIG_REFCOUNT_INTERRUPT_KUNIT_TEST) += refcount_interrupt_test.o
+diff --git a/kernel/irq/matrix.c b/a/kernel/irq/matrix.c
+deleted file mode 100644
+index faafb43..0000000
+--- a/kernel/irq/matrix.c
++++ /dev/null
+@@ -1,519 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-// Copyright (C) 2017 Linutronix GmbH, Thomas Gleixner <tglx@kernel.org>
+-
+-#include <linux/spinlock.h>
+-#include <linux/seq_file.h>
+-#include <linux/bitmap.h>
+-#include <linux/percpu.h>
+-#include <linux/cpu.h>
+-#include <linux/irq.h>
+-
+-struct cpumap {
+-	unsigned int		available;
+-	unsigned int		allocated;
+-	unsigned int		managed;
+-	unsigned int		managed_allocated;
+-	bool			initialized;
+-	bool			online;
+-	unsigned long		*managed_map;
+-	unsigned long		alloc_map[];
+-};
+-
+-struct irq_matrix {
+-	unsigned int		matrix_bits;
+-	unsigned int		alloc_start;
+-	unsigned int		alloc_end;
+-	unsigned int		alloc_size;
+-	unsigned int		global_available;
+-	unsigned int		global_reserved;
+-	unsigned int		systembits_inalloc;
+-	unsigned int		total_allocated;
+-	unsigned int		online_maps;
+-	struct cpumap __percpu	*maps;
+-	unsigned long		*system_map;
+-	unsigned long		scratch_map[];
+-};
+-
+-#define CREATE_TRACE_POINTS
+-#include <trace/events/irq_matrix.h>
+-
+-/**
+- * irq_alloc_matrix - Allocate a irq_matrix structure and initialize it
+- * @matrix_bits:	Number of matrix bits
+- * @alloc_start:	From which bit the allocation search starts
+- * @alloc_end:		At which bit the allocation search ends, i.e first
+- *			invalid bit
+- */
+-__init struct irq_matrix *irq_alloc_matrix(unsigned int matrix_bits,
+-					   unsigned int alloc_start,
+-					   unsigned int alloc_end)
+-{
+-	unsigned int cpu, matrix_size = BITS_TO_LONGS(matrix_bits);
+-	struct irq_matrix *m;
+-
+-	m = kzalloc_flex(*m, scratch_map, matrix_size * 2);
+-	if (!m)
+-		return NULL;
+-
+-	m->system_map = &m->scratch_map[matrix_size];
+-
+-	m->matrix_bits = matrix_bits;
+-	m->alloc_start = alloc_start;
+-	m->alloc_end = alloc_end;
+-	m->alloc_size = alloc_end - alloc_start;
+-	m->maps = __alloc_percpu(struct_size(m->maps, alloc_map, matrix_size * 2),
+-				 __alignof__(*m->maps));
+-	if (!m->maps) {
+-		kfree(m);
+-		return NULL;
+-	}
+-
+-	for_each_possible_cpu(cpu) {
+-		struct cpumap *cm = per_cpu_ptr(m->maps, cpu);
+-
+-		cm->managed_map = &cm->alloc_map[matrix_size];
+-	}
+-
+-	return m;
+-}
+-
+-/**
+- * irq_matrix_online - Bring the local CPU matrix online
+- * @m:		Matrix pointer
+- */
+-void irq_matrix_online(struct irq_matrix *m)
+-{
+-	struct cpumap *cm = this_cpu_ptr(m->maps);
+-
+-	BUG_ON(cm->online);
+-
+-	if (!cm->initialized) {
+-		cm->available = m->alloc_size;
+-		cm->available -= cm->managed + m->systembits_inalloc;
+-		cm->initialized = true;
+-	}
+-	m->global_available += cm->available;
+-	cm->online = true;
+-	m->online_maps++;
+-	trace_irq_matrix_online(m);
+-}
+-
+-/**
+- * irq_matrix_offline - Bring the local CPU matrix offline
+- * @m:		Matrix pointer
+- */
+-void irq_matrix_offline(struct irq_matrix *m)
+-{
+-	struct cpumap *cm = this_cpu_ptr(m->maps);
+-
+-	/* Update the global available size */
+-	m->global_available -= cm->available;
+-	cm->online = false;
+-	m->online_maps--;
+-	trace_irq_matrix_offline(m);
+-}
+-
+-static unsigned int matrix_alloc_area(struct irq_matrix *m, struct cpumap *cm,
+-				      unsigned int num, bool managed)
+-{
+-	unsigned int area, start = m->alloc_start;
+-	unsigned int end = m->alloc_end;
+-
+-	bitmap_or(m->scratch_map, cm->managed_map, m->system_map, end);
+-	bitmap_or(m->scratch_map, m->scratch_map, cm->alloc_map, end);
+-	area = bitmap_find_next_zero_area(m->scratch_map, end, start, num, 0);
+-	if (area >= end)
+-		return area;
+-	if (managed)
+-		bitmap_set(cm->managed_map, area, num);
+-	else
+-		bitmap_set(cm->alloc_map, area, num);
+-	return area;
+-}
+-
+-/* Find the best CPU which has the lowest vector allocation count */
+-static unsigned int matrix_find_best_cpu(struct irq_matrix *m,
+-					const struct cpumask *msk)
+-{
+-	unsigned int cpu, best_cpu, maxavl = 0;
+-	struct cpumap *cm;
+-
+-	best_cpu = UINT_MAX;
+-
+-	for_each_cpu(cpu, msk) {
+-		cm = per_cpu_ptr(m->maps, cpu);
+-
+-		if (!cm->online || cm->available <= maxavl)
+-			continue;
+-
+-		best_cpu = cpu;
+-		maxavl = cm->available;
+-	}
+-	return best_cpu;
+-}
+-
+-/* Find the best CPU which has the lowest number of managed IRQs allocated */
+-static unsigned int matrix_find_best_cpu_managed(struct irq_matrix *m,
+-						const struct cpumask *msk)
+-{
+-	unsigned int cpu, best_cpu, allocated = UINT_MAX;
+-	struct cpumap *cm;
+-
+-	best_cpu = UINT_MAX;
+-
+-	for_each_cpu(cpu, msk) {
+-		cm = per_cpu_ptr(m->maps, cpu);
+-
+-		if (!cm->online || cm->managed_allocated > allocated)
+-			continue;
+-
+-		best_cpu = cpu;
+-		allocated = cm->managed_allocated;
+-	}
+-	return best_cpu;
+-}
+-
+-/**
+- * irq_matrix_assign_system - Assign system wide entry in the matrix
+- * @m:		Matrix pointer
+- * @bit:	Which bit to reserve
+- * @replace:	Replace an already allocated vector with a system
+- *		vector at the same bit position.
+- *
+- * The BUG_ON()s below are on purpose. If this goes wrong in the
+- * early boot process, then the chance to survive is about zero.
+- * If this happens when the system is life, it's not much better.
+- */
+-void irq_matrix_assign_system(struct irq_matrix *m, unsigned int bit,
+-			      bool replace)
+-{
+-	struct cpumap *cm = this_cpu_ptr(m->maps);
+-
+-	BUG_ON(bit > m->matrix_bits);
+-	BUG_ON(m->online_maps > 1 || (m->online_maps && !replace));
+-
+-	set_bit(bit, m->system_map);
+-	if (replace) {
+-		BUG_ON(!test_and_clear_bit(bit, cm->alloc_map));
+-		cm->allocated--;
+-		m->total_allocated--;
+-	}
+-	if (bit >= m->alloc_start && bit < m->alloc_end)
+-		m->systembits_inalloc++;
+-
+-	trace_irq_matrix_assign_system(bit, m);
+-}
+-
+-/**
+- * irq_matrix_reserve_managed - Reserve a managed interrupt in a CPU map
+- * @m:		Matrix pointer
+- * @msk:	On which CPUs the bits should be reserved.
+- *
+- * Can be called for offline CPUs. Note, this will only reserve one bit
+- * on all CPUs in @msk, but it's not guaranteed that the bits are at the
+- * same offset on all CPUs
+- */
+-int irq_matrix_reserve_managed(struct irq_matrix *m, const struct cpumask *msk)
+-{
+-	unsigned int cpu, failed_cpu;
+-
+-	for_each_cpu(cpu, msk) {
+-		struct cpumap *cm = per_cpu_ptr(m->maps, cpu);
+-		unsigned int bit;
+-
+-		bit = matrix_alloc_area(m, cm, 1, true);
+-		if (bit >= m->alloc_end)
+-			goto cleanup;
+-		cm->managed++;
+-		if (cm->online) {
+-			cm->available--;
+-			m->global_available--;
+-		}
+-		trace_irq_matrix_reserve_managed(bit, cpu, m, cm);
+-	}
+-	return 0;
+-cleanup:
+-	failed_cpu = cpu;
+-	for_each_cpu(cpu, msk) {
+-		if (cpu == failed_cpu)
+-			break;
+-		irq_matrix_remove_managed(m, cpumask_of(cpu));
+-	}
+-	return -ENOSPC;
+-}
+-
+-/**
+- * irq_matrix_remove_managed - Remove managed interrupts in a CPU map
+- * @m:		Matrix pointer
+- * @msk:	On which CPUs the bits should be removed
+- *
+- * Can be called for offline CPUs
+- *
+- * This removes not allocated managed interrupts from the map. It does
+- * not matter which one because the managed interrupts free their
+- * allocation when they shut down. If not, the accounting is screwed,
+- * but all what can be done at this point is warn about it.
+- */
+-void irq_matrix_remove_managed(struct irq_matrix *m, const struct cpumask *msk)
+-{
+-	unsigned int cpu;
+-
+-	for_each_cpu(cpu, msk) {
+-		struct cpumap *cm = per_cpu_ptr(m->maps, cpu);
+-		unsigned int bit, end = m->alloc_end;
+-
+-		if (WARN_ON_ONCE(!cm->managed))
+-			continue;
+-
+-		/* Get managed bit which are not allocated */
+-		bitmap_andnot(m->scratch_map, cm->managed_map, cm->alloc_map, end);
+-
+-		bit = find_first_bit(m->scratch_map, end);
+-		if (WARN_ON_ONCE(bit >= end))
+-			continue;
+-
+-		clear_bit(bit, cm->managed_map);
+-
+-		cm->managed--;
+-		if (cm->online) {
+-			cm->available++;
+-			m->global_available++;
+-		}
+-		trace_irq_matrix_remove_managed(bit, cpu, m, cm);
+-	}
+-}
+-
+-/**
+- * irq_matrix_alloc_managed - Allocate a managed interrupt in a CPU map
+- * @m:		Matrix pointer
+- * @msk:	Which CPUs to search in
+- * @mapped_cpu:	Pointer to store the CPU for which the irq was allocated
+- */
+-int irq_matrix_alloc_managed(struct irq_matrix *m, const struct cpumask *msk,
+-			     unsigned int *mapped_cpu)
+-{
+-	unsigned int bit, cpu, end;
+-	struct cpumap *cm;
+-
+-	if (cpumask_empty(msk))
+-		return -EINVAL;
+-
+-	cpu = matrix_find_best_cpu_managed(m, msk);
+-	if (cpu == UINT_MAX)
+-		return -ENOSPC;
+-
+-	cm = per_cpu_ptr(m->maps, cpu);
+-	end = m->alloc_end;
+-	/* Get managed bit which are not allocated */
+-	bitmap_andnot(m->scratch_map, cm->managed_map, cm->alloc_map, end);
+-	bit = find_first_bit(m->scratch_map, end);
+-	if (bit >= end)
+-		return -ENOSPC;
+-	set_bit(bit, cm->alloc_map);
+-	cm->allocated++;
+-	cm->managed_allocated++;
+-	m->total_allocated++;
+-	*mapped_cpu = cpu;
+-	trace_irq_matrix_alloc_managed(bit, cpu, m, cm);
+-	return bit;
+-}
+-
+-/**
+- * irq_matrix_assign - Assign a preallocated interrupt in the local CPU map
+- * @m:		Matrix pointer
+- * @bit:	Which bit to mark
+- *
+- * This should only be used to mark preallocated vectors
+- */
+-void irq_matrix_assign(struct irq_matrix *m, unsigned int bit)
+-{
+-	struct cpumap *cm = this_cpu_ptr(m->maps);
+-
+-	if (WARN_ON_ONCE(bit < m->alloc_start || bit >= m->alloc_end))
+-		return;
+-	if (WARN_ON_ONCE(test_and_set_bit(bit, cm->alloc_map)))
+-		return;
+-	cm->allocated++;
+-	m->total_allocated++;
+-	cm->available--;
+-	m->global_available--;
+-	trace_irq_matrix_assign(bit, smp_processor_id(), m, cm);
+-}
+-
+-/**
+- * irq_matrix_reserve - Reserve interrupts
+- * @m:		Matrix pointer
+- *
+- * This is merely a book keeping call. It increments the number of globally
+- * reserved interrupt bits w/o actually allocating them. This allows to
+- * setup interrupt descriptors w/o assigning low level resources to it.
+- * The actual allocation happens when the interrupt gets activated.
+- */
+-void irq_matrix_reserve(struct irq_matrix *m)
+-{
+-	if (m->global_reserved == m->global_available)
+-		pr_warn("Interrupt reservation exceeds available resources\n");
+-
+-	m->global_reserved++;
+-	trace_irq_matrix_reserve(m);
+-}
+-
+-/**
+- * irq_matrix_remove_reserved - Remove interrupt reservation
+- * @m:		Matrix pointer
+- *
+- * This is merely a book keeping call. It decrements the number of globally
+- * reserved interrupt bits. This is used to undo irq_matrix_reserve() when the
+- * interrupt was never in use and a real vector allocated, which undid the
+- * reservation.
+- */
+-void irq_matrix_remove_reserved(struct irq_matrix *m)
+-{
+-	m->global_reserved--;
+-	trace_irq_matrix_remove_reserved(m);
+-}
+-
+-/**
+- * irq_matrix_alloc - Allocate a regular interrupt in a CPU map
+- * @m:		Matrix pointer
+- * @msk:	Which CPUs to search in
+- * @reserved:	Allocate previously reserved interrupts
+- * @mapped_cpu: Pointer to store the CPU for which the irq was allocated
+- */
+-int irq_matrix_alloc(struct irq_matrix *m, const struct cpumask *msk,
+-		     bool reserved, unsigned int *mapped_cpu)
+-{
+-	unsigned int cpu, bit;
+-	struct cpumap *cm;
+-
+-	/*
+-	 * Not required in theory, but matrix_find_best_cpu() uses
+-	 * for_each_cpu() which ignores the cpumask on UP .
+-	 */
+-	if (cpumask_empty(msk))
+-		return -EINVAL;
+-
+-	cpu = matrix_find_best_cpu(m, msk);
+-	if (cpu == UINT_MAX)
+-		return -ENOSPC;
+-
+-	cm = per_cpu_ptr(m->maps, cpu);
+-	bit = matrix_alloc_area(m, cm, 1, false);
+-	if (bit >= m->alloc_end)
+-		return -ENOSPC;
+-	cm->allocated++;
+-	cm->available--;
+-	m->total_allocated++;
+-	m->global_available--;
+-	if (reserved)
+-		m->global_reserved--;
+-	*mapped_cpu = cpu;
+-	trace_irq_matrix_alloc(bit, cpu, m, cm);
+-	return bit;
+-
+-}
+-
+-/**
+- * irq_matrix_free - Free allocated interrupt in the matrix
+- * @m:		Matrix pointer
+- * @cpu:	Which CPU map needs be updated
+- * @bit:	The bit to remove
+- * @managed:	If true, the interrupt is managed and not accounted
+- *		as available.
+- */
+-void irq_matrix_free(struct irq_matrix *m, unsigned int cpu,
+-		     unsigned int bit, bool managed)
+-{
+-	struct cpumap *cm = per_cpu_ptr(m->maps, cpu);
+-
+-	if (WARN_ON_ONCE(bit < m->alloc_start || bit >= m->alloc_end))
+-		return;
+-
+-	if (WARN_ON_ONCE(!test_and_clear_bit(bit, cm->alloc_map)))
+-		return;
+-
+-	cm->allocated--;
+-	if(managed)
+-		cm->managed_allocated--;
+-
+-	if (cm->online)
+-		m->total_allocated--;
+-
+-	if (!managed) {
+-		cm->available++;
+-		if (cm->online)
+-			m->global_available++;
+-	}
+-	trace_irq_matrix_free(bit, cpu, m, cm);
+-}
+-
+-/**
+- * irq_matrix_available - Get the number of globally available irqs
+- * @m:		Pointer to the matrix to query
+- * @cpudown:	If true, the local CPU is about to go down, adjust
+- *		the number of available irqs accordingly
+- */
+-unsigned int irq_matrix_available(struct irq_matrix *m, bool cpudown)
+-{
+-	struct cpumap *cm = this_cpu_ptr(m->maps);
+-
+-	if (!cpudown)
+-		return m->global_available;
+-	return m->global_available - cm->available;
+-}
+-
+-/**
+- * irq_matrix_reserved - Get the number of globally reserved irqs
+- * @m:		Pointer to the matrix to query
+- */
+-unsigned int irq_matrix_reserved(struct irq_matrix *m)
+-{
+-	return m->global_reserved;
+-}
+-
+-/**
+- * irq_matrix_allocated - Get the number of allocated non-managed irqs on the local CPU
+- * @m:		Pointer to the matrix to search
+- *
+- * This returns number of allocated non-managed interrupts.
+- */
+-unsigned int irq_matrix_allocated(struct irq_matrix *m)
+-{
+-	struct cpumap *cm = this_cpu_ptr(m->maps);
+-
+-	return cm->allocated - cm->managed_allocated;
+-}
+-
+-#ifdef CONFIG_GENERIC_IRQ_DEBUGFS
+-/**
+- * irq_matrix_debug_show - Show detailed allocation information
+- * @sf:		Pointer to the seq_file to print to
+- * @m:		Pointer to the matrix allocator
+- * @ind:	Indentation for the print format
+- *
+- * Note, this is a lockless snapshot.
+- */
+-void irq_matrix_debug_show(struct seq_file *sf, struct irq_matrix *m, int ind)
+-{
+-	unsigned int nsys = bitmap_weight(m->system_map, m->matrix_bits);
+-	int cpu;
+-
+-	seq_printf(sf, "Online bitmaps:   %6u\n", m->online_maps);
+-	seq_printf(sf, "Global available: %6u\n", m->global_available);
+-	seq_printf(sf, "Global reserved:  %6u\n", m->global_reserved);
+-	seq_printf(sf, "Total allocated:  %6u\n", m->total_allocated);
+-	seq_printf(sf, "System: %u: %*pbl\n", nsys, m->matrix_bits,
+-		   m->system_map);
+-	seq_printf(sf, "%*s| CPU | avl | man | mac | act | vectors\n", ind, " ");
+-	cpus_read_lock();
+-	for_each_online_cpu(cpu) {
+-		struct cpumap *cm = per_cpu_ptr(m->maps, cpu);
+-
+-		seq_printf(sf, "%*s %4d  %4u  %4u  %4u %4u  %*pbl\n", ind, " ",
+-			   cpu, cm->available, cm->managed,
+-			   cm->managed_allocated, cm->allocated,
+-			   m->matrix_bits, cm->alloc_map);
+-	}
+-	cpus_read_unlock();
+-}
+-#endif
+diff --git a/lib/kunit/Makefile b/lib/kunit/Makefile
+index 7077111..2a52a70 100644
+--- a/lib/kunit/Makefile
++++ b/lib/kunit/Makefile
+@@ -8,9 +8,9 @@ kunit-objs +=				test.o \
+ 					assert_rust.o \
+ 					try-catch_rust.o \
+ 					executor.o \
+-					attributes.o \
++					attributes_rust.o \
+ 					device_rust.o \
+-					platform.o \
++					platform_rust.o \
+ 					fwnode_rust.o \
+ 					bug_rust.o
+ 
+diff --git a/lib/kunit/platform.c b/a/lib/kunit/platform.c
+deleted file mode 100644
+index 737758d..0000000
+--- a/lib/kunit/platform.c
++++ /dev/null
+@@ -1,366 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * Test managed platform driver
+- */
+-
+-#include <linux/completion.h>
+-#include <linux/device/bus.h>
+-#include <linux/device/driver.h>
+-#include <linux/err.h>
+-#include <linux/platform_device.h>
+-
+-#include <kunit/platform_device.h>
+-#include <kunit/resource.h>
+-
+-struct kunit_platform_device_alloc_params {
+-	const char *name;
+-	int id;
+-};
+-
+-static int kunit_platform_device_alloc_init(struct kunit_resource *res, void *context)
+-{
+-	struct kunit_platform_device_alloc_params *params = context;
+-	struct platform_device *pdev;
+-
+-	pdev = platform_device_alloc(params->name, params->id);
+-	if (!pdev)
+-		return -ENOMEM;
+-
+-	res->data = pdev;
+-
+-	return 0;
+-}
+-
+-static void kunit_platform_device_alloc_exit(struct kunit_resource *res)
+-{
+-	struct platform_device *pdev = res->data;
+-
+-	platform_device_put(pdev);
+-}
+-
+-/**
+- * kunit_platform_device_alloc() - Allocate a KUnit test managed platform device
+- * @test: test context
+- * @name: device name of platform device to alloc
+- * @id: identifier of platform device to alloc.
+- *
+- * Allocate a test managed platform device. The device is put when the test completes.
+- *
+- * Return: Allocated platform device on success, NULL on failure.
+- */
+-struct platform_device *
+-kunit_platform_device_alloc(struct kunit *test, const char *name, int id)
+-{
+-	struct kunit_platform_device_alloc_params params = {
+-		.name = name,
+-		.id = id,
+-	};
+-
+-	return kunit_alloc_resource(test,
+-				    kunit_platform_device_alloc_init,
+-				    kunit_platform_device_alloc_exit,
+-				    GFP_KERNEL, &params);
+-}
+-EXPORT_SYMBOL_GPL(kunit_platform_device_alloc);
+-
+-static void kunit_platform_device_add_exit(struct kunit_resource *res)
+-{
+-	struct platform_device *pdev = res->data;
+-
+-	platform_device_unregister(pdev);
+-}
+-
+-static bool
+-kunit_platform_device_alloc_match(struct kunit *test,
+-				  struct kunit_resource *res, void *match_data)
+-{
+-	struct platform_device *pdev = match_data;
+-
+-	return res->data == pdev && res->free == kunit_platform_device_alloc_exit;
+-}
+-
+-KUNIT_DEFINE_ACTION_WRAPPER(platform_device_unregister_wrapper,
+-			    platform_device_unregister, struct platform_device *);
+-/**
+- * kunit_platform_device_add() - Register a KUnit test managed platform device
+- * @test: test context
+- * @pdev: platform device to add
+- *
+- * Register a test managed platform device. The device is unregistered when the
+- * test completes.
+- *
+- * Return: 0 on success, negative errno on failure.
+- */
+-int kunit_platform_device_add(struct kunit *test, struct platform_device *pdev)
+-{
+-	struct kunit_resource *res;
+-	int ret;
+-
+-	ret = platform_device_add(pdev);
+-	if (ret)
+-		return ret;
+-
+-	res = kunit_find_resource(test, kunit_platform_device_alloc_match, pdev);
+-	if (res) {
+-		/*
+-		 * Transfer the reference count of the platform device if it
+-		 * was allocated with kunit_platform_device_alloc(). In this
+-		 * case, calling platform_device_put() when the test exits from
+-		 * kunit_platform_device_alloc_exit() would lead to reference
+-		 * count underflow because platform_device_unregister_wrapper()
+-		 * calls platform_device_unregister() which also calls
+-		 * platform_device_put().
+-		 *
+-		 * Usually callers transfer the refcount initialized in
+-		 * platform_device_alloc() to platform_device_add() by calling
+-		 * platform_device_unregister() when platform_device_add()
+-		 * succeeds or platform_device_put() when it fails. KUnit has to
+-		 * keep this straight by redirecting the free routine for the
+-		 * resource to the right function. Luckily this only has to
+-		 * account for the success scenario.
+-		 */
+-		res->free = kunit_platform_device_add_exit;
+-		kunit_put_resource(res);
+-	} else {
+-		ret = kunit_add_action_or_reset(test, platform_device_unregister_wrapper, pdev);
+-		if (ret)
+-			return ret;
+-	}
+-
+-	return 0;
+-}
+-EXPORT_SYMBOL_GPL(kunit_platform_device_add);
+-
+-/**
+- * kunit_platform_device_register_full() - Register a KUnit test-managed platform
+- *                                         device described by platform device info
+- * @test: test context
+- * @pdevinfo: platform device information describing the new device
+- *
+- * Register a test-managed platform device. The device is unregistered when the
+- * test completes.
+- *
+- * Return: New platform device on success, IS_ERR() on error.
+- */
+-struct platform_device *
+-kunit_platform_device_register_full(struct kunit *test,
+-				    const struct platform_device_info *pdevinfo)
+-{
+-	struct platform_device *pdev;
+-	int ret;
+-
+-	pdev = platform_device_register_full(pdevinfo);
+-	if (IS_ERR(pdev))
+-		return pdev;
+-
+-	ret = kunit_add_action_or_reset(test, platform_device_unregister_wrapper, pdev);
+-	if (ret)
+-		return ERR_PTR(ret);
+-
+-	return pdev;
+-}
+-EXPORT_SYMBOL_GPL(kunit_platform_device_register_full);
+-
+-static bool
+-kunit_platform_device_add_match(struct kunit *test, struct kunit_resource *res,
+-				void *match_data)
+-{
+-	struct platform_device *pdev = match_data;
+-
+-	return res->data == pdev && res->free == kunit_platform_device_add_exit;
+-}
+-
+-/**
+- * kunit_platform_device_unregister() - Unregister a KUnit-managed platform device
+- * @test: test context
+- * @pdev: platform device to unregister
+- *
+- * Unregister a test-managed platform device and cancel its release action.
+- */
+-void kunit_platform_device_unregister(struct kunit *test,
+-				      struct platform_device *pdev)
+-{
+-	struct kunit_resource *res;
+-
+-	res = kunit_find_resource(test, kunit_platform_device_add_match, pdev);
+-	if (res) {
+-		res->free = NULL;
+-		kunit_put_resource(res);
+-	} else {
+-		kunit_remove_action(test, platform_device_unregister_wrapper, pdev);
+-	}
+-
+-	platform_device_unregister(pdev);
+-}
+-EXPORT_SYMBOL_GPL(kunit_platform_device_unregister);
+-
+-struct kunit_platform_device_probe_nb {
+-	struct completion *x;
+-	struct device *dev;
+-	struct notifier_block nb;
+-};
+-
+-static int kunit_platform_device_probe_notify(struct notifier_block *nb,
+-					      unsigned long event, void *data)
+-{
+-	struct kunit_platform_device_probe_nb *knb;
+-	struct device *dev = data;
+-
+-	knb = container_of(nb, struct kunit_platform_device_probe_nb, nb);
+-	if (event != BUS_NOTIFY_BOUND_DRIVER || knb->dev != dev)
+-		return NOTIFY_DONE;
+-
+-	complete(knb->x);
+-
+-	return NOTIFY_OK;
+-}
+-
+-static void kunit_platform_device_probe_nb_remove(void *nb)
+-{
+-	bus_unregister_notifier(&platform_bus_type, nb);
+-}
+-
+-/**
+- * kunit_platform_device_prepare_wait_for_probe() - Prepare a completion
+- * variable to wait for a platform device to probe
+- * @test: test context
+- * @pdev: platform device to prepare to wait for probe of
+- * @x: completion variable completed when @dev has probed
+- *
+- * Prepare a completion variable @x to wait for @pdev to probe. Waiting on the
+- * completion forces a preemption, allowing the platform driver to probe.
+- *
+- * Example
+- *
+- * .. code-block:: c
+- *
+- *	static int kunit_platform_driver_probe(struct platform_device *pdev)
+- *	{
+- *		return 0;
+- *	}
+- *
+- *	static void kunit_platform_driver_test(struct kunit *test)
+- *	{
+- *		struct platform_device *pdev;
+- *		struct platform_driver *pdrv;
+- *		DECLARE_COMPLETION_ONSTACK(comp);
+- *
+- *		pdev = kunit_platform_device_alloc(test, "kunit-platform", -1);
+- *		KUNIT_ASSERT_NOT_ERR_OR_NULL(test, pdev);
+- *		KUNIT_ASSERT_EQ(test, 0, kunit_platform_device_add(test, pdev));
+- *
+- *		pdrv = kunit_kzalloc(test, sizeof(*pdrv), GFP_KERNEL);
+- *		KUNIT_ASSERT_NOT_ERR_OR_NULL(test, pdrv);
+- *
+- *		pdrv->probe = kunit_platform_driver_probe;
+- *		pdrv->driver.name = "kunit-platform";
+- *		pdrv->driver.owner = THIS_MODULE;
+- *
+- *		KUNIT_ASSERT_EQ(test, 0, kunit_platform_device_prepare_wait_for_probe(test, pdev, &comp));
+- *		KUNIT_ASSERT_EQ(test, 0, kunit_platform_driver_register(test, pdrv));
+- *
+- *		KUNIT_EXPECT_NE(test, 0, wait_for_completion_timeout(&comp, 3 * HZ));
+- *	}
+- *
+- * Return: 0 on success, negative errno on failure.
+- */
+-int kunit_platform_device_prepare_wait_for_probe(struct kunit *test,
+-						 struct platform_device *pdev,
+-						 struct completion *x)
+-{
+-	struct device *dev = &pdev->dev;
+-	struct kunit_platform_device_probe_nb *knb;
+-	bool bound;
+-
+-	knb = kunit_kzalloc(test, sizeof(*knb), GFP_KERNEL);
+-	if (!knb)
+-		return -ENOMEM;
+-
+-	knb->nb.notifier_call = kunit_platform_device_probe_notify;
+-	knb->dev = dev;
+-	knb->x = x;
+-
+-	device_lock(dev);
+-	bound = device_is_bound(dev);
+-	if (bound) {
+-		device_unlock(dev);
+-		complete(x);
+-		kunit_kfree(test, knb);
+-		return 0;
+-	}
+-
+-	bus_register_notifier(&platform_bus_type, &knb->nb);
+-	device_unlock(&pdev->dev);
+-
+-	return kunit_add_action_or_reset(test, kunit_platform_device_probe_nb_remove, &knb->nb);
+-}
+-EXPORT_SYMBOL_GPL(kunit_platform_device_prepare_wait_for_probe);
+-
+-KUNIT_DEFINE_ACTION_WRAPPER(platform_driver_unregister_wrapper,
+-			    platform_driver_unregister, struct platform_driver *);
+-/**
+- * kunit_platform_driver_register() - Register a KUnit test managed platform driver
+- * @test: test context
+- * @drv: platform driver to register
+- *
+- * Register a test managed platform driver. This allows callers to embed the
+- * @drv in a container structure and use container_of() in the probe function
+- * to pass information to KUnit tests.
+- *
+- * Example
+- *
+- * .. code-block:: c
+- *
+- *	struct kunit_test_context {
+- *		struct platform_driver pdrv;
+- *		const char *data;
+- *	};
+- *
+- *	static inline struct kunit_test_context *
+- *	to_test_context(struct platform_device *pdev)
+- *	{
+- *		return container_of(to_platform_driver(pdev->dev.driver),
+- *				    struct kunit_test_context,
+- *				    pdrv);
+- *	}
+- *
+- *	static int kunit_platform_driver_probe(struct platform_device *pdev)
+- *	{
+- *		struct kunit_test_context *ctx;
+- *
+- *		ctx = to_test_context(pdev);
+- *		ctx->data = "test data";
+- *
+- *		return 0;
+- *	}
+- *
+- *	static void kunit_platform_driver_test(struct kunit *test)
+- *	{
+- *		struct kunit_test_context *ctx;
+- *
+- *		ctx = kunit_kzalloc(test, sizeof(*ctx), GFP_KERNEL);
+- *		KUNIT_ASSERT_NOT_ERR_OR_NULL(test, ctx);
+- *
+- *		ctx->pdrv.probe = kunit_platform_driver_probe;
+- *		ctx->pdrv.driver.name = "kunit-platform";
+- *		ctx->pdrv.driver.owner = THIS_MODULE;
+- *
+- *		KUNIT_EXPECT_EQ(test, 0, kunit_platform_driver_register(test, &ctx->pdrv));
+- *		<... wait for driver to probe ...>
+- *		KUNIT_EXPECT_STREQ(test, ctx->data, "test data");
+- *	}
+- *
+- * Return: 0 on success, negative errno on failure.
+- */
+-int kunit_platform_driver_register(struct kunit *test,
+-				   struct platform_driver *drv)
+-{
+-	int ret;
+-
+-	ret = platform_driver_register(drv);
+-	if (ret)
+-		return ret;
+-
+-	return kunit_add_action_or_reset(test, platform_driver_unregister_wrapper, drv);
+-}
+-EXPORT_SYMBOL_GPL(kunit_platform_driver_register);
+diff --git a/lib/kunit/attributes.c b/a/lib/kunit/attributes.c
+deleted file mode 100644
+index 6d7a53a..0000000
+--- a/lib/kunit/attributes.c
++++ /dev/null
+@@ -1,474 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- * KUnit API to save and access test attributes
+- *
+- * Copyright (C) 2023, Google LLC.
+- * Author: Rae Moar <rmoar@google.com>
+- */
+-
+-#include <kunit/test.h>
+-#include <kunit/attributes.h>
+-
+-/* Options for printing attributes:
+- * PRINT_ALWAYS - attribute is printed for every test case and suite if set
+- * PRINT_SUITE - attribute is printed for every suite if set but not for test cases
+- * PRINT_NEVER - attribute is never printed
+- */
+-enum print_ops {
+-	PRINT_ALWAYS,
+-	PRINT_SUITE,
+-	PRINT_NEVER,
+-};
+-
+-/**
+- * struct kunit_attr - represents a test attribute and holds flexible
+- * helper functions to interact with attribute.
+- *
+- * @name: name of test attribute, eg. speed
+- * @get_attr: function to return attribute value given a test
+- * @to_string: function to return string representation of given
+- * attribute value
+- * @filter: function to indicate whether a given attribute value passes a
+- * filter
+- * @attr_default: default attribute value used during filtering
+- * @print: value of enum print_ops to indicate when to print attribute
+- */
+-struct kunit_attr {
+-	const char *name;
+-	void *(*get_attr)(void *test_or_suite, bool is_test);
+-	const char *(*to_string)(void *attr, bool *to_free);
+-	int (*filter)(void *attr, const char *input, int *err);
+-	void *attr_default;
+-	enum print_ops print;
+-};
+-
+-/* String Lists for enum Attributes */
+-
+-static const char * const speed_str_list[] = {"unset", "very_slow", "slow", "normal"};
+-
+-/* To String Methods */
+-
+-static const char *attr_enum_to_string(void *attr, const char * const str_list[], bool *to_free)
+-{
+-	long val = (long)attr;
+-
+-	*to_free = false;
+-	if (!val)
+-		return NULL;
+-	return str_list[val];
+-}
+-
+-static const char *attr_bool_to_string(void *attr, bool *to_free)
+-{
+-	bool val = (bool)attr;
+-
+-	*to_free = false;
+-	if (val)
+-		return "true";
+-	return "false";
+-}
+-
+-static const char *attr_speed_to_string(void *attr, bool *to_free)
+-{
+-	return attr_enum_to_string(attr, speed_str_list, to_free);
+-}
+-
+-static const char *attr_string_to_string(void *attr, bool *to_free)
+-{
+-	*to_free = false;
+-	return (char *) attr;
+-}
+-
+-/* Filter Methods */
+-
+-static const char op_list[] = "<>!=";
+-
+-/*
+- * Returns whether the inputted integer value matches the filter given
+- * by the operation string and inputted integer.
+- */
+-static int int_filter(long val, const char *op, int input, int *err)
+-{
+-	if (!strncmp(op, "<=", 2))
+-		return (val <= input);
+-	else if (!strncmp(op, ">=", 2))
+-		return (val >= input);
+-	else if (!strncmp(op, "!=", 2))
+-		return (val != input);
+-	else if (!strncmp(op, ">", 1))
+-		return (val > input);
+-	else if (!strncmp(op, "<", 1))
+-		return (val < input);
+-	else if (!strncmp(op, "=", 1))
+-		return (val == input);
+-	*err = -EINVAL;
+-	pr_err("kunit executor: invalid filter operation: %s\n", op);
+-	return false;
+-}
+-
+-/*
+- * Returns whether the inputted enum value "attr" matches the filter given
+- * by the input string. Note: the str_list includes the corresponding string
+- * list to the enum values.
+- */
+-static int attr_enum_filter(void *attr, const char *input, int *err,
+-		const char * const str_list[], int max)
+-{
+-	int i, j, input_int = -1;
+-	long test_val = (long)attr;
+-	const char *input_val = NULL;
+-
+-	for (i = 0; input[i]; i++) {
+-		if (!strchr(op_list, input[i])) {
+-			input_val = input + i;
+-			break;
+-		}
+-	}
+-
+-	if (!input_val) {
+-		*err = -EINVAL;
+-		pr_err("kunit executor: filter value not found: %s\n", input);
+-		return false;
+-	}
+-
+-	for (j = 0; j <= max; j++) {
+-		if (!strcmp(input_val, str_list[j]))
+-			input_int = j;
+-	}
+-
+-	if (input_int < 0) {
+-		*err = -EINVAL;
+-		pr_err("kunit executor: invalid filter input: %s\n", input);
+-		return false;
+-	}
+-
+-	return int_filter(test_val, input, input_int, err);
+-}
+-
+-static int attr_speed_filter(void *attr, const char *input, int *err)
+-{
+-	return attr_enum_filter(attr, input, err, speed_str_list, KUNIT_SPEED_MAX);
+-}
+-
+-/*
+- * Returns whether the inputted string value (attr) matches the filter given
+- * by the input string.
+- */
+-static int attr_string_filter(void *attr, const char *input, int *err)
+-{
+-	char *str = attr;
+-
+-	if (!strncmp(input, "<", 1)) {
+-		*err = -EINVAL;
+-		pr_err("kunit executor: invalid filter input: %s\n", input);
+-		return false;
+-	} else if (!strncmp(input, ">", 1)) {
+-		*err = -EINVAL;
+-		pr_err("kunit executor: invalid filter input: %s\n", input);
+-		return false;
+-	} else if (!strncmp(input, "!=", 2)) {
+-		return (strcmp(input + 2, str) != 0);
+-	} else if (!strncmp(input, "=", 1)) {
+-		return (strcmp(input + 1, str) == 0);
+-	}
+-	*err = -EINVAL;
+-	pr_err("kunit executor: invalid filter operation: %s\n", input);
+-	return false;
+-}
+-
+-static int attr_bool_filter(void *attr, const char *input, int *err)
+-{
+-	int i, input_int = -1;
+-	long val = (long)attr;
+-	const char *input_str = NULL;
+-
+-	for (i = 0; input[i]; i++) {
+-		if (!strchr(op_list, input[i])) {
+-			input_str = input + i;
+-			break;
+-		}
+-	}
+-
+-	if (!input_str) {
+-		*err = -EINVAL;
+-		pr_err("kunit executor: filter value not found: %s\n", input);
+-		return false;
+-	}
+-
+-	if (!strcmp(input_str, "true"))
+-		input_int = (int)true;
+-	else if (!strcmp(input_str, "false"))
+-		input_int = (int)false;
+-	else {
+-		*err = -EINVAL;
+-		pr_err("kunit executor: invalid filter input: %s\n", input);
+-		return false;
+-	}
+-
+-	return int_filter(val, input, input_int, err);
+-}
+-
+-/* Get Attribute Methods */
+-
+-static void *attr_speed_get(void *test_or_suite, bool is_test)
+-{
+-	struct kunit_suite *suite = is_test ? NULL : test_or_suite;
+-	struct kunit_case *test = is_test ? test_or_suite : NULL;
+-
+-	if (test)
+-		return ((void *) test->attr.speed);
+-	else
+-		return ((void *) suite->attr.speed);
+-}
+-
+-static void *attr_module_get(void *test_or_suite, bool is_test)
+-{
+-	struct kunit_suite *suite = is_test ? NULL : test_or_suite;
+-	struct kunit_case *test = is_test ? test_or_suite : NULL;
+-
+-	// Suites get their module attribute from their first test_case
+-	if (test)
+-		return ((void *) test->module_name);
+-	else if (kunit_suite_num_test_cases(suite) > 0)
+-		return ((void *) suite->test_cases[0].module_name);
+-	else
+-		return (void *) "";
+-}
+-
+-static void *attr_is_init_get(void *test_or_suite, bool is_test)
+-{
+-	struct kunit_suite *suite = is_test ? NULL : test_or_suite;
+-	struct kunit_case *test = is_test ? test_or_suite : NULL;
+-
+-	if (test)
+-		return ((void *) NULL);
+-	else
+-		return ((void *) suite->is_init);
+-}
+-
+-/* List of all Test Attributes */
+-
+-static struct kunit_attr kunit_attr_list[] = {
+-	{
+-		.name = "speed",
+-		.get_attr = attr_speed_get,
+-		.to_string = attr_speed_to_string,
+-		.filter = attr_speed_filter,
+-		.attr_default = (void *)KUNIT_SPEED_NORMAL,
+-		.print = PRINT_ALWAYS,
+-	},
+-	{
+-		.name = "module",
+-		.get_attr = attr_module_get,
+-		.to_string = attr_string_to_string,
+-		.filter = attr_string_filter,
+-		.attr_default = (void *)"",
+-		.print = PRINT_SUITE,
+-	},
+-	{
+-		.name = "is_init",
+-		.get_attr = attr_is_init_get,
+-		.to_string = attr_bool_to_string,
+-		.filter = attr_bool_filter,
+-		.attr_default = (void *)false,
+-		.print = PRINT_SUITE,
+-	}
+-};
+-
+-/* Helper Functions to Access Attributes */
+-
+-const char *kunit_attr_filter_name(struct kunit_attr_filter filter)
+-{
+-	return filter.attr->name;
+-}
+-
+-void kunit_print_attr(void *test_or_suite, bool is_test, unsigned int test_level)
+-{
+-	int i;
+-	bool to_free = false;
+-	void *attr;
+-	const char *attr_name, *attr_str;
+-	struct kunit_suite *suite = is_test ? NULL : test_or_suite;
+-	struct kunit_case *test = is_test ? test_or_suite : NULL;
+-
+-	for (i = 0; i < ARRAY_SIZE(kunit_attr_list); i++) {
+-		if (kunit_attr_list[i].print == PRINT_NEVER ||
+-				(test && kunit_attr_list[i].print == PRINT_SUITE))
+-			continue;
+-		attr = kunit_attr_list[i].get_attr(test_or_suite, is_test);
+-		if (attr) {
+-			attr_name = kunit_attr_list[i].name;
+-			attr_str = kunit_attr_list[i].to_string(attr, &to_free);
+-			if (test) {
+-				kunit_log(KERN_INFO, test, "%*s# %s.%s: %s",
+-					KUNIT_INDENT_LEN * test_level, "", test->name,
+-					attr_name, attr_str);
+-			} else {
+-				kunit_log(KERN_INFO, suite, "%*s# %s: %s",
+-					KUNIT_INDENT_LEN * test_level, "", attr_name, attr_str);
+-			}
+-
+-			/* Free to_string of attribute if needed */
+-			if (to_free)
+-				kfree(attr_str);
+-		}
+-	}
+-}
+-
+-/* Helper Functions to Filter Attributes */
+-
+-int kunit_get_filter_count(char *input)
+-{
+-	int i, comma_index = 0, count = 0;
+-
+-	for (i = 0; input[i]; i++) {
+-		if (input[i] == ',') {
+-			if ((i - comma_index) > 1)
+-				count++;
+-			comma_index = i;
+-		}
+-	}
+-	if ((i - comma_index) > 0)
+-		count++;
+-	return count;
+-}
+-
+-struct kunit_attr_filter kunit_next_attr_filter(char **filters, int *err)
+-{
+-	struct kunit_attr_filter filter = {};
+-	int i, j, comma_index = 0, new_start_index = 0;
+-	int op_index = -1, attr_index = -1;
+-	char op;
+-	char *input = *filters;
+-
+-	/* Parse input until operation */
+-	for (i = 0; input[i]; i++) {
+-		if (op_index < 0 && strchr(op_list, input[i])) {
+-			op_index = i;
+-		} else if (!comma_index && input[i] == ',') {
+-			comma_index = i;
+-		} else if (comma_index && input[i] != ' ') {
+-			new_start_index = i;
+-			break;
+-		}
+-	}
+-
+-	if (op_index <= 0) {
+-		*err = -EINVAL;
+-		pr_err("kunit executor: filter operation not found: %s\n", input);
+-		return filter;
+-	}
+-
+-	/* Temporarily set operator to \0 character. */
+-	op = input[op_index];
+-	input[op_index] = '\0';
+-
+-	/* Find associated kunit_attr object */
+-	for (j = 0; j < ARRAY_SIZE(kunit_attr_list); j++) {
+-		if (!strcmp(input, kunit_attr_list[j].name)) {
+-			attr_index = j;
+-			break;
+-		}
+-	}
+-
+-	input[op_index] = op;
+-
+-	if (attr_index < 0) {
+-		*err = -EINVAL;
+-		pr_err("kunit executor: attribute not found: %s\n", input);
+-	} else {
+-		filter.attr = &kunit_attr_list[attr_index];
+-	}
+-
+-	if (comma_index > 0) {
+-		input[comma_index] = '\0';
+-		filter.input = input + op_index;
+-		input = input + new_start_index;
+-	} else {
+-		filter.input = input + op_index;
+-		input = NULL;
+-	}
+-
+-	*filters = input;
+-
+-	return filter;
+-}
+-
+-struct kunit_suite *kunit_filter_attr_tests(const struct kunit_suite *const suite,
+-		struct kunit_attr_filter filter, char *action, int *err)
+-{
+-	int n = 0;
+-	struct kunit_case *filtered, *test_case;
+-	struct kunit_suite *copy;
+-	void *suite_val, *test_val;
+-	bool suite_result, test_result, default_result, result;
+-
+-	/* Allocate memory for new copy of suite and list of test cases */
+-	copy = kmemdup(suite, sizeof(*copy), GFP_KERNEL);
+-	if (!copy)
+-		return ERR_PTR(-ENOMEM);
+-
+-	kunit_suite_for_each_test_case(suite, test_case) { n++; }
+-
+-	filtered = kzalloc_objs(*filtered, n + 1);
+-	if (!filtered) {
+-		kfree(copy);
+-		return ERR_PTR(-ENOMEM);
+-	}
+-
+-	n = 0;
+-
+-	/* Save filtering result on default value */
+-	default_result = filter.attr->filter(filter.attr->attr_default, filter.input, err);
+-	if (*err)
+-		goto err;
+-
+-	/* Save suite attribute value and filtering result on that value */
+-	suite_val = filter.attr->get_attr((void *)suite, false);
+-	suite_result = filter.attr->filter(suite_val, filter.input, err);
+-	if (*err)
+-		goto err;
+-
+-	/* For each test case, save test case if passes filtering. */
+-	kunit_suite_for_each_test_case(suite, test_case) {
+-		test_val = filter.attr->get_attr((void *) test_case, true);
+-		test_result = filter.attr->filter(filter.attr->get_attr(test_case, true),
+-				filter.input, err);
+-		if (*err)
+-			goto err;
+-
+-		/*
+-		 * If attribute value of test case is set, filter on that value.
+-		 * If not, filter on suite value if set. If not, filter on
+-		 * default value.
+-		 */
+-		result = false;
+-		if (test_val) {
+-			if (test_result)
+-				result = true;
+-		} else if (suite_val) {
+-			if (suite_result)
+-				result = true;
+-		} else if (default_result) {
+-			result = true;
+-		}
+-
+-		if (result) {
+-			filtered[n++] = *test_case;
+-		} else if (action && strcmp(action, "skip") == 0) {
+-			test_case->status = KUNIT_SKIPPED;
+-			filtered[n++] = *test_case;
+-		}
+-	}
+-
+-err:
+-	if (n == 0 || *err) {
+-		kfree(copy);
+-		kfree(filtered);
+-		return NULL;
+-	}
+-
+-	copy->test_cases = filtered;
+-
+-	return copy;
+-}
+diff --git a/mm/Makefile b/mm/Makefile
+index 234c9ab..62dca73 100644
+--- a/mm/Makefile
++++ b/mm/Makefile
+@@ -45,7 +45,7 @@ mmu-$(CONFIG_MMU)	+= process_vm_access.o
+ endif
+ 
+ ifdef CONFIG_64BIT
+-mmu-$(CONFIG_MMU)	+= mseal.o
++mmu-$(CONFIG_MMU)	+= mseal_rust.o
+ endif
+ 
+ obj-y			:= filemap.o mempool.o oom_kill.o fadvise.o \
+diff --git a/mm/mseal.c b/a/mm/mseal.c
+deleted file mode 100644
+index 7a8ac66..0000000
+--- a/mm/mseal.c
++++ /dev/null
+@@ -1,143 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+- *  Implement mseal() syscall.
+- *
+- *  Copyright (c) 2023,2024 Google, Inc.
+- *
+- *  Author: Jeff Xu <jeffxu@chromium.org>
+- */
+-
+-#include <linux/mempolicy.h>
+-#include <linux/minmax.h>
+-#include <linux/mman.h>
+-#include <linux/mm.h>
+-#include <linux/mm_inline.h>
+-#include <linux/syscalls.h>
+-#include <linux/sched.h>
+-#include "internal.h"
+-
+-static bool range_contains_unmapped(unsigned long start, unsigned long end)
+-{
+-	VMA_ITERATOR(vmi, current->mm, start);
+-	unsigned long prev_end = start;
+-	struct vm_area_struct *vma;
+-
+-	for_each_vma_range(vmi, vma, end) {
+-		if (vma->vm_start > prev_end)
+-			return true;
+-
+-		prev_end = vma->vm_end;
+-	}
+-
+-	return prev_end < end;
+-}
+-
+-static int __mseal_range(unsigned long start, unsigned long end)
+-{
+-	VMA_ITERATOR(vmi, current->mm, start);
+-	struct vm_area_struct *vma, *prev;
+-
+-	/* We know there are no gaps so this will be non-NULL. */
+-	vma = vma_iter_load(&vmi);
+-	prev = vma_prev(&vmi);
+-	if (start > vma->vm_start)
+-		prev = vma;
+-
+-	for_each_vma_range(vmi, vma, end) {
+-		const unsigned long curr_start = max(vma->vm_start, start);
+-		const unsigned long curr_end = min(vma->vm_end, end);
+-
+-		if (!vma_test(vma, VMA_SEALED_BIT)) {
+-			vma_flags_t vma_flags = vma->flags;
+-
+-			vma_flags_set(&vma_flags, VMA_SEALED_BIT);
+-
+-			vma = vma_modify_flags(&vmi, prev, vma, curr_start,
+-					       curr_end, &vma_flags);
+-			if (IS_ERR(vma))
+-				return PTR_ERR(vma);
+-			vma_start_write(vma);
+-			vma_set_flags(vma, VMA_SEALED_BIT);
+-		}
+-
+-		prev = vma;
+-	}
+-
+-	return 0;
+-}
+-
+-static int mseal_range(unsigned long start, unsigned long end)
+-{
+-	int err;
+-
+-	err = mmap_write_lock_killable(current->mm);
+-	if (err)
+-		return err;
+-	if (range_contains_unmapped(start, end))
+-		err = -ENOMEM;
+-	else
+-		err = __mseal_range(start, end);
+-	mmap_write_unlock(current->mm);
+-	return err;
+-}
+-
+-/**
+- * mseal_mmap_page_zero() - If the MMAP_PAGE_ZERO personality is set, mseal()
+- * the page mapped at address zero.
+- */
+-void mseal_mmap_page_zero(void)
+-{
+-	int err;
+-
+-	if (WARN_ON_ONCE(!(current->personality & MMAP_PAGE_ZERO)))
+-		return;
+-
+-	err = mseal_range(0, PAGE_SIZE);
+-	if (err)
+-		pr_warn_ratelimited("pid=%d, couldn't seal address 0, ret=%d.\n",
+-				    task_pid_nr(current), err);
+-}
+-
+-/*
+- * Seal VMAs in the specified input range to prevent an attacker replacing what
+- * is mapped in the range with something else.
+- *
+- * Disallows:
+- * - VMA unmapping, remapping or shrinking.
+- * - Overwriting the VMA with another one via mmap(), mremap() or similar.
+- * - Alteration of properties via mprotect()/pkey_mprotect().
+- * - Destructive madvise() behaviours (like MADV_DONTNEED) on anonymous read-only
+- *   ranges.
+- *
+- * Since unmapped ranges can be mapped at any time, the input range must span
+- * mapped ranges only.
+- *
+- * The flags parameter is currently reserved.
+- */
+-SYSCALL_DEFINE3(mseal, unsigned long, start, size_t, len, unsigned long, flags)
+-{
+-	size_t len_aligned;
+-	unsigned long end;
+-
+-	/* Verify flags not set. */
+-	if (flags)
+-		return -EINVAL;
+-
+-	start = untagged_addr(start);
+-	if (!PAGE_ALIGNED(start))
+-		return -EINVAL;
+-
+-	len_aligned = PAGE_ALIGN(len);
+-	/* Check to see whether len was rounded up from small -ve to zero. */
+-	if (len && !len_aligned)
+-		return -EINVAL;
+-
+-	end = start + len_aligned;
+-	if (end < start)
+-		return -EINVAL;
+-
+-	if (end == start)
+-		return 0;
+-
+-	return mseal_range(start, end);
+-}
+diff --git a/lib/Makefile b/lib/Makefile
+index 65a9588..e4aa588 100644
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -181,7 +181,7 @@ lib-$(CONFIG_DECOMPRESS_LZMA) += decompress_unlzma.o
+ lib-$(CONFIG_DECOMPRESS_XZ) += decompress_unxz_rust.o
+ lib-$(CONFIG_DECOMPRESS_LZO) += decompress_unlzo_rust.o
+ lib-$(CONFIG_DECOMPRESS_LZ4) += decompress_unlz4_rust.o
+-lib-$(CONFIG_DECOMPRESS_ZSTD) += decompress_unzstd.o
++lib-$(CONFIG_DECOMPRESS_ZSTD) += decompress_unzstd_rust.o
+ 
+ obj-$(CONFIG_TEXTSEARCH) += textsearch_rust.o
+ obj-$(CONFIG_TEXTSEARCH_KMP) += ts_kmp_rust.o
