@@ -1875,6 +1875,13 @@
    "kind": "rust_source",
    "sha256": "fbea034a4df3e05cc809ddf57bbe1b2654075f04378283786a02c6ec9f15224a",
    "source_path": "crypto/acompress.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/crypto/aes.c.rs",
+   "integrated_path": "lib/crypto/aes_rust.rs",
+   "kind": "rust_source",
+   "sha256": "2dc0cd76d52c17a7dffc9713198623e6c406981a799e1ab11d4801c31e7d5656",
+   "source_path": "lib/crypto/aes.c"
   }
  ],
  "control_files": {
@@ -1947,8 +1954,8 @@
    "sha256": "e04480e61d4d70f56141bc366e770b63006d2b8ee284970d0bc4935640ef9f76"
   },
   "lib/crypto/Makefile": {
-   "bytes": 12904,
-   "sha256": "cab3a68baf28bef54e2fba8b8e85065c816c125afd5dd71beb525f37ca12c38a"
+   "bytes": 12909,
+   "sha256": "c8582ca60115f0089c2605d71b02ea9ac630608e949f2695d29509f228a075d6"
   },
   "lib/crypto/mpi/Makefile": {
    "bytes": 596,
@@ -2521,7 +2528,8 @@
   "crypto/ahash.c",
   "crypto/algapi.c",
   "crypto/scompress.c",
-  "crypto/acompress.c"
+  "crypto/acompress.c",
+  "lib/crypto/aes.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2762,7 +2770,8 @@
   "0237-crypto-ahash-rust.patch",
   "0238-crypto-algapi-rust.patch",
   "0239-crypto-scompress-rust.patch",
-  "0240-crypto-acompress-rust.patch"
+  "0240-crypto-acompress-rust.patch",
+  "0241-lib-crypto-aes-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

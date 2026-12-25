@@ -1,0 +1,121 @@
+# Transcription Playbook — object-verified C-to-Rust migration
+
+This is the binding discipline for every migration batch. It encodes hard-won
+verification lessons. Follow it exactly; do not improvise.
+
+## Environment
+
+- Build tree: `/home/nixon/kernel-build-env/tree` (Linux 7.3.7, working copy)
+- Build output: `/home/nixon/kernel-build-env/build` — ALWAYS `make O=...`
+- Pristine source for reference: `/home/nixon/kernel-build-env/pristine-7.3.7`
+- `source /home/nixon/kernel-build-env/local-scripts/env.sh` before any build
+  (pins RUSTUP_TOOLCHAIN=1.100.1). Verify: `rustc --version` must say 1.100.1.
+- NEVER edit control files (Makefile/Kconfig) as part of artifact authoring.
+  Integration wiring is done centrally after verification.
+
+## Compile verification without wiring
+
+kbuild has a generic pattern rule: `make O=<build> <dir>/<name>_rust.o` compiles
+ANY `.rs` file without Makefile references. Write your artifact as
+`<dir>/<name>_rust.rs` in the tree and compile that target. The Makefile
+wiring happens centrally later.
+
+## The object-verification method
+
+The pristine object `<name>.o` already exists in the build output (compiled
+from C). Your Rust object is compared against it. Gates, ALL mandatory:
+
+1. **Export parity**: `nm <obj> | grep __export` — symbol-for-symbol exact.
+   Missing or extra exports are defects. Note: functions in the same
+   composite object (check the Makefile for `composite-y` groupings) do NOT
+   need EXPORT_SYMBOL for cross-file references within builtin linkage —
+   check the pristine object, never assume.
+2. **Zero rustc warnings** — recompile after `touch` and count `^warning`.
+3. **Zero panic/unwrap machinery** — `objdump -r` must not reference
+   panic_const_* or unwrap. Use wrapping_add/sub/mul for ALL unsigned
+   arithmetic that rustc cannot prove in-range (loop counters, length math,
+   index arithmetic). C unsigned arithmetic wraps; rustc panics. This is the
+   most common first-compile defect.
+4. **Undefined symbols parity** — `diff <(nm -u pristine | sort) <(nm -u rust
+   | sort)`. Accepted variance: memcpy/memmove/memset residual externs (LLVM
+   lowering difference — rustc inlines what clang externs; document it).
+   Everything else must match exactly. Rust-to-Rust consumables (already
+   migrated exports like crypto_register_alg) must appear as undefineds in
+   BOTH objects identically.
+5. **rodata/data byte-exactness** for tables and type statics:
+   objcopy -O binary --only-section=.rodata both objects and compare the
+   regions at each symbol's address (use nm for addresses, readelf -S for
+   section offsets). Tables must be byte-identical.
+6. **modinfo byte-exactness** — objcopy --only-section=.modinfo and cmp.
+   MUST be a single concatenated static — rustc does not guarantee ordering
+   of multiple statics in one section. Extract the exact bytes from the
+   pristine object with objcopy and embed them; verify with cmp.
+7. **Key composition instruction-level checks** — disassemble both objects
+   for load-bearing functions (objdump -d --disassemble=<fn>) and compare
+   critical immediates/offsets: struct offsets, flag constants, allocation
+   sizes. Register allocation/frame layout variance is acceptable; semantic
+   immediates must match.
+
+## Layout probing
+
+Never guess struct layouts. Two methods:
+- Read the actual header definitions (include/) — primary source.
+- Probe with a compile: write a probe.c storing `sizeof`/`offsetof` results
+  as volatile constants, compile with the exact kbuild flags (get them with
+  `make O=<build> V=1 <target>`), read immediates from objdump. The compile
+  MUST run with cwd=<build output dir> because kbuild uses `-I./include`
+  relative paths.
+- Object algebra: pristine disassembly offsets ARE ground truth —
+  `mov 0x18(%rdi)` tells you the member offset directly. This is the most
+  reliable method and often the fastest.
+
+## Critical banked lessons — do not relearn the hard way
+
+- **FIXES AT PARTS LEVEL**: if you assemble the artifact by concatenating
+  part files, ALL fixes go into the parts, then reassemble. Editing the
+  assembled file then reassembling silently loses fixes.
+- Flag constants: validate against object immediates IN THE EXACT FUNCTION
+  using them. CRYPTO_TFM_NEED_KEY=0x1 not 0x100 — a real divergence class
+  caught in closed work.
+- static keys are DATA symbols not functions: static_branch_likely compiles
+  to a 4-byte load + signed test (positive=enabled); enable is movl $1.
+  `.data..ro_after_init` section for __ro_after_init keys.
+- initcallN sections: PREL32 emission `.long label - .` (4 bytes) via
+  core::arch::global_asm!, NOT .quad. subsys_initcall = level 4.
+- Config gates: check build/.config FIRST. If a file or family is
+  config-disabled, upstream compiles it out entirely — transcribe it as
+  private unreferenced functions (rustc dead-code eliminates identically)
+  or document; NEVER emit no_mangle/pub/export for config-gated-off code.
+- fips_enabled is compile-time 0 (CONFIG_CRYPTO_FIPS unset).
+- WARN_ON_ONCE in this config emits no extern machinery; the condition still
+  evaluates when its value is used in control flow.
+- kernel_fpu_begin() = kernel_fpu_begin_mask(0x2) extern call on x86_64.
+- Unaligned access: get/put_unaligned_le32/64 are plain unaligned
+  loads/stores on x86 (no byte shuffle — LE host).
+- crypto_xor/xor_cpy: constant-size call sites (AES_BLOCK_SIZE literals)
+  compile the wordwise u64 path inline; variable-size call sites invoke the
+  4-arity extern __crypto_xor(dst, src1, src2, size) — for plain xor with
+  dst as src1. c_uint size parameter.
+- Big kernels constants: GFP_KERNEL=0xcc0, GFP_ATOMIC=0x820,
+  __GFP_ZERO=0x100 (0xdc0 = KERNEL|ZERO), EINVAL=22, EBADMSG=74, EOVERFLOW=75.
+- le128 memory order is { b@0, a@8 } — getting this wrong silently corrupts
+  every computation.
+- cpu_to_be/le32/64 are identity or bswap on x86 LE; .to_be()/.to_le() in
+  Rust compile identically.
+- **A green build proves nothing about which objects linked.** After any
+  Makefile sed, grep-verify the control file content.
+- Never `rm` before `cp` in one shell line when preserving prestates.
+- Probe output parsing: concatenated digit strings — validate plausibility.
+
+## What to transcribe
+
+EXACT upstream semantics: control flow, error paths, memory ordering,
+wrapping arithmetic, sign, widths. Not idiomatic Rust — a faithful port.
+`unsafe extern "C"` for exported symbols with #[no_mangle], exact C names.
+Static inline helpers become #[inline(always)] unsafe fns. noinline upstream
+becomes #[inline(never)]. Compile-time-false branches are still transcribed
+(their dead-branch elimination must match upstream's).
+
+The artifact header comment documents: source file, batch id, config gates,
+object-verified compositions discovered. Keep it compact — evidence lives in
+the commit, not the source comments.

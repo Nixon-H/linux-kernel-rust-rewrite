@@ -2426,3 +2426,13 @@ Byte-exact closure both directions. Audit: zero errors.
 Program: 268 artifacts, 266 deletions, 210 patches. acompress+scompress now
 form a self-contained compression core in Rust: streams allocation, locking,
 walk machinery, and the type registration all execute without C.
+
+## Batch 0241 — lib/crypto/aes.c (2148 lines) — CLOSED
+
+Software AES core: tables (byte-exact verified), key expansion, encrypt/
+decrypt, ECB/CBC/CTS/CTR/XCTR/XTS/GCM families, x86 aesni arch dispatch
+(static key + fpu machinery), CCM + CBC-MAC config-gated families transcribed
+as private dead-eliminated functions (upstream preprocessor removes them —
+object-verified zero presence), FIPS test machinery dead-branch mirrored.
+29/29 exports exact. lib/crypto is now FULLY MIGRATED for this config.
+Boot: 1224/224/0 identical to baseline.
