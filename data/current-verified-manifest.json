@@ -1945,6 +1945,48 @@
    "kind": "rust_source",
    "sha256": "40958d05fcbe2d83ad5aabebad71b75eb063cdd157439abbc18449a93f050073",
    "source_path": "lib/syscall.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/zlib_inflate/inffast.c.rs",
+   "integrated_path": "lib/zlib_inflate/inffast_rust.rs",
+   "kind": "rust_source",
+   "sha256": "9c862f0c876111b4882c143efc8b328cebe5616d4a06a6ef0ca3bcae11615469",
+   "source_path": "lib/zlib_inflate/inffast.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/zlib_inflate/inflate.c.rs",
+   "integrated_path": "lib/zlib_inflate/inflate_rust.rs",
+   "kind": "rust_source",
+   "sha256": "7a5809f3f9b5963a11157d86c6c1b20b9720101f23670136c9e97365230aa967",
+   "source_path": "lib/zlib_inflate/inflate.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/zlib_inflate/infutil.c.rs",
+   "integrated_path": "lib/zlib_inflate/infutil_rust.rs",
+   "kind": "rust_source",
+   "sha256": "1e8da260d43f7196d7b28fac8df5b0ecde2e8851ee96614be8fdfbc448dd69b6",
+   "source_path": "lib/zlib_inflate/infutil.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/zlib_inflate/inftrees.c.rs",
+   "integrated_path": "lib/zlib_inflate/inftrees_rust.rs",
+   "kind": "rust_source",
+   "sha256": "6be7b8f9395254fd762f13c810763d50ad0e89e00eb96ab311bcb3e1b1ec83c4",
+   "source_path": "lib/zlib_inflate/inftrees.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/zlib_inflate/inflate_syms.c.rs",
+   "integrated_path": "lib/zlib_inflate/inflate_syms_rust.rs",
+   "kind": "rust_source",
+   "sha256": "95751faf1de30d929bf8488ef63fdb4aa6b11551c699e0e2af6f40a7ad1546ac",
+   "source_path": "lib/zlib_inflate/inflate_syms.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/zstd/zstd_common_module.c.rs",
+   "integrated_path": "lib/zstd/zstd_common_module_rust.rs",
+   "kind": "rust_source",
+   "sha256": "b56e82597752da025b982edab8f3abc7e1228a8191ff87e1cf1edf63193eacab",
+   "source_path": "lib/zstd/zstd_common_module.c"
   }
  ],
  "control_files": {
@@ -2329,8 +2371,12 @@
    "sha256": "d48b3a9db6d8e94b0d77a080fc37e6bf7e3d1ab28f70623101627af20780d234"
   },
   "lib/zstd/Makefile": {
-   "bytes": 1498,
-   "sha256": "054075775036cc4832a570bbb521eff15409c2ce9b023849e216fa65a85a6970"
+   "bytes": 1503,
+   "sha256": "58657dcac1f937840b7bdb66f567b9fae00490610b9eefe9e8108887f563a7a0"
+  },
+  "lib/zlib_inflate/Makefile": {
+   "bytes": 624,
+   "sha256": "92c80b46ad2ee0563f305cd6129c8dad7ca37fdc4868334fd6d1365690a697cf"
   }
  },
  "deleted_c_sources": [
@@ -2609,7 +2655,13 @@
   "lib/zstd/common/debug.c",
   "lib/zstd/common/error_private.c",
   "lib/zstd/common/zstd_common.c",
-  "lib/syscall.c"
+  "lib/syscall.c",
+  "lib/zlib_inflate/inffast.c",
+  "lib/zlib_inflate/inflate.c",
+  "lib/zlib_inflate/infutil.c",
+  "lib/zlib_inflate/inftrees.c",
+  "lib/zlib_inflate/inflate_syms.c",
+  "lib/zstd/zstd_common_module.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2853,7 +2905,8 @@
   "0240-crypto-acompress-rust.patch",
   "0241-lib-crypto-aes-rust.patch",
   "0242-crypto-aes-glue-rust.patch",
-  "0243-wave1-lib-family-rust.patch"
+  "0243-wave1-lib-family-rust.patch",
+  "0244-wave2a-zlib-zstd-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

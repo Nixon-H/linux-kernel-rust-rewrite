@@ -2485,3 +2485,14 @@ identical — first parallel-wave boot validation. Integration harness
 (integrate_batch.sh) + multi-file patch generator (gen_batch_patch.sh) now
 banked infrastructure: parallel transcription, merged closure — one
 build/boot/audit per wave instead of per file.
+
+## Batch 0244 — wave-2a: zlib_inflate family + zstd_common_module — CLOSED
+
+zlib_inflate fully migrated (inffast/inflate/infutil/inftrees/inflate_syms —
+the boot decompressor dependency chain now Rust) plus zstd_common_module
+completing the zstd common layer. zlib composite cross-references
+(inflate→inftrees/inffast/infutil internals) resolve Rust-to-Rust at link;
+inflate_syms holds the 7 exports byte-exact. Subagent verification depth
+notable: export_symbol section bytes+relocations exact, rodata pointer-table
+relocations 108/108 exact, string pools byte-exact, userspace semantic smoke
+tests. Independent stage-3 review confirmed all gates per file before wiring.

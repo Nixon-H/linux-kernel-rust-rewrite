@@ -132,3 +132,9 @@ the commit, not the source comments.
   unique per same-named crate pair — prefix with the module role. Symbol
   names are not upstream verification surface (upstream statics are
   file-local invisible); section bytes are.
+- **EXPORT_SYMBOL vs EXPORT_SYMBOL_GPL emit different .export_symbol
+  content**: GPL exports carry an inline `GPL\0` license string at entry+0;
+  plain exports have a zero first quad. Entry stride 16 with sym reloc at
+  +8. Check pristine bytes — never assume GPL. Export-shim files replicate
+  the section with one global_asm unit in pristine order plus the
+  .discard.addressable section in reverse order with UNIQUE_ID numbers.
