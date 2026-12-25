@@ -119,3 +119,16 @@ becomes #[inline(never)]. Compile-time-false branches are still transcribed
 The artifact header comment documents: source file, batch id, config gates,
 object-verified compositions discovered. Keep it compact — evidence lives in
 the commit, not the source comments.
+- **MODINFO statics: `#[used]` + `#[link_section]`, NEVER `#[no_mangle]`** —
+  no_mangle exports a global `MODINFO` symbol that collides across objects at
+  vmlinux link (`multiple definition of MODINFO`); but removing it without
+  `#[used]` lets rustc dead-eliminate the static entirely (empty .modinfo).
+  The correct emission is exactly `#[used] #[link_section=".modinfo"]`.
+  Same class: generic static names (`alg` etc.) must stay local.
+  CRITICAL: rustc emits #[used] statics with external linkage, mangled by
+  crate name — and the crate name is the FILE name. Two objects built from
+  same-named files (e.g. lib/crypto/aes_rust.rs and crypto/aes_rust.rs)
+  collide EVEN MANGLED (`aes_rust::MODINFO`). Static names must therefore be
+  unique per same-named crate pair — prefix with the module role. Symbol
+  names are not upstream verification surface (upstream statics are
+  file-local invisible); section bytes are.

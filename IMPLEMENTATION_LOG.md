@@ -2436,3 +2436,35 @@ as private dead-eliminated functions (upstream preprocessor removes them —
 object-verified zero presence), FIPS test machinery dead-branch mirrored.
 29/29 exports exact. lib/crypto is now FULLY MIGRATED for this config.
 Boot: 1224/224/0 identical to baseline.
+
+## Batch 0242 — crypto/aes.c glue (1180 lines) — verification object-complete
+
+Crypto API glue binding lib aes (batch 0241) to the type hubs — bare cipher
+alg, 5 skcipher algs (ecb/cbc/cts/ctr/xts), 2 aead algs (gcm/rfc4106), all
+registration machinery. Deep Rust-to-Rust consumption: lib aes exports,
+scatterwalk memcpy sglist, algapi registration family, type hubs.
+
+Object-verified: alg static + all 7 array entries BYTE-IDENTICAL scalar
+regions (registration arrays are the heart of this file); modinfo byte-exact
+(924 bytes — module alias family auto-generated from algorithm names);
+mod_init registration chain instruction-equivalent (`mov $0x5` skcipher count
+immediate exact); crypto_aead_reqtfm container_of composition decoded from
+pristine (`mov 0x20(%rdi)` tfm load, subtract-8 cast, `lea 0x20` ctx — the
+same address reached two ways); aead_request layout object-verified
+(assoclen@0x30 cryptlen@0x34 iv@0x38); crypto_tfm_ctx tail-call composition
+exact (`add $0x20` + jmp). aead_alg mirror corrected to 7.3.7 truth: SIX fn
+pointers no export/import — initial transcription invented two. skcipher_alg
+union 8-alignment padding decoded (walksize@0x38 pad@0x3c co@0x40 — banked
+note confirmed). mac_algs empty in this config — compile-time branch
+elimination matching upstream preprocessor. Zero warnings/panics, undefineds
+exact except memset LLVM variance.
+
+**SYS-MODINFO — link-integration defect class caught in closed work**: the
+#[no_mangle] modinfo static pattern from batch 0241 collides at vmlinux link
+when two same-named crates co-link (`multiple definition of MODINFO`, then
+even mangled `aes_rust::MODINFO` — crate names derive from file names).
+Correct emission decoded: `#[used] #[link_section]` WITHOUT no_mangle, unique
+static names per same-named crate pair. Corrective sweep applied to batch
+0241's artifact (hash refreshed in manifest); playbook updated. Exactly the
+latent-integration-defect class the continuous audit exists for — surfaced
+by stage-2 vmlinux linking, root-caused, fixed at source.
