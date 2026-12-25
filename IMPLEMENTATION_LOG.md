@@ -2392,3 +2392,37 @@ Validation: compile zero-warning (1.100.1), build PASS (#159), boot
 validation with compression self-tests through migrated machinery,
 byte-exact closure both directions.
 Audit: 267/267 artifacts, 94/94 controls, 265/265 deletions, zero errors.
+
+## Batch 0240 — crypto/acompress.c (588 lines) — CLOSED
+
+Async compression type hub: stream machinery (per-cpu allocation, want/filled
+cpumask dance, workqueue handoff), scatterwalk-based walk iterators
+(done/next src+dst), chain/clone machinery, shash-family fallback through
+crypto_init_scomp_ops_async (Rust-to-Rust from batch 0239), registration
+family. 17/17 exports exact.
+
+Verification moments:
+- comp_prepare_alg is NOT exported upstream (same-composite cross-object refs
+  need no EXPORT_SYMBOL — builtin linkage, not module linkage) — initial extra
+  export caught by export parity gate and removed
+- comp_prepare_alg void return (compress.h truth) — the batch-0239 scompress
+  extern declared c_int: cosmetic divergence, no codegen effect (return never
+  read in either caller), documented not re-opened
+- INIT_WORK runtime composition object-verified: mov $0x7fffffff; shl $0x15
+  data store, func reloc at work+0x18, entry self-init at +8/+0x10
+- Makefile `:=` form vs `+=` — first sed missed it and the "successful" build
+  silently relinked the STALE acompress.o; caught because wiring grep
+  post-check showed unchanged content. Lesson banked: always grep-verify the
+  control file after sed edits; a green build proves nothing about which
+  objects linked.
+- type static scalar region byte-identical (type=0xa, maskclear=~0xf,
+  maskset=0xe, tfmsize=0x18, algsize=0x20)
+- memcpy/memset residual externs — documented LLVM lowering variance
+- zero warnings, zero panic machinery, modinfo byte-exact (134 bytes)
+
+Boot: 646 case-passes / 139 suites / 0 failures — identical to baseline.
+Byte-exact closure both directions. Audit: zero errors.
+
+Program: 268 artifacts, 266 deletions, 210 patches. acompress+scompress now
+form a self-contained compression core in Rust: streams allocation, locking,
+walk machinery, and the type registration all execute without C.
