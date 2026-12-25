@@ -2085,3 +2085,45 @@ Validation: compile zero-warning (1.100.1), build PASS (#151), vmlinux
 exactly-one-copy verification, boot 1231/0 with CTR self-test vectors
 exercised through the migrated templates, byte-exact closure both directions
 (reverse restores pristine ctr.c byte-exactly).
+
+## Batch 0233 — crypto/cts.c — CLOSED audit-clean
+
+CTS-CBC ciphertext-stealing mode — 410 lines, the async-completion chaining
+family: two-phase encrypt/decrypt with done-callback chains
+(EINPROGRESS/EBUSY swallow composition), scatterlist ffwd splitting,
+ciphertext-stealing tail assembly. First pure Rust-to-Rust sglist
+consumption: memcpy_from_sglist/memcpy_to_sglist/scatterwalk_ffwd consumed
+from the batch-0225 scatterwalk Rust artifact — zero C involvement in the
+sglist path.
+
+Composition highlights — object-verified against pristine:
+- reqctx layout algebra closed from object immediates: sg[2]@0 (0x20 each),
+  offset@0x40, subreq@0x48; sizeof(skcipher_request)=0x50 derived from
+  init_tfm addl $0x9f = (0x98+7) ALIGN folding — reqctx total 0x98
+- init_tfm reqsize arithmetic transcription-exact: spawn algebra leaq 0x1a0,
+  child crt_alg+0x24 blocksize read, andl $-0x8 both masks, store at
+  skcipher+0
+- setkey flags propagation instruction-exact: movl $0xfff00/movl $0xfff000ff
+  — SYS-REQ-MASK sweep lesson verified at object level
+- strncmp real extern (pristine externs it — hand-unrolled compares would
+  diverge); crypto_inst_setname 1-variant decoded: name passed as both
+  driver and alg-name args (4-arity __crypto_inst_setname per 0231 lesson)
+- MAY_BACKLOG masking in cbc-envelope callback setup; raw-flags passthrough
+  in single-block fast path — both object-verified compositions
+- crypto_cts_reqctx_space PTR_ALIGN composition: child reqsize additive
+  layout [reqctx 0x98][child ctx][aligned space] decoded
+- memcpy/memset transcription through llvm intrinsics (copy_nonoverlapping/
+  write_bytes) not FFI externs — the correct composition class matching
+  upstream's codegen path; residual memcpy/memset externs in the undefined
+  inventory are LLVM's legitimate runtime-size lowering, documented accepted
+  variance (upstream clang inlined the same calls; semantics identical)
+- panic machinery eliminated through exact wrapping arithmetic transcription
+  (bsize±lastn, offset∓bsize chains)
+- module license "Dual BSD/GPL" (not GPL) — modinfo content-verified;
+  template static relocation at 0x48 byte-identical; initcall6 PROGBITS
+  align-1 (0228 class)
+
+Validation: compile zero-warning (1.100.1), build PASS (#152), boot 1231/0
+with CTS self-test vectors exercised through the migrated machinery,
+byte-exact closure both directions.
+Audit: 261/261 artifacts, 92/92 controls, 259/259 deletions, zero errors.
