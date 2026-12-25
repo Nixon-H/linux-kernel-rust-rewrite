@@ -1992,3 +1992,47 @@ vein (scatterwalk batch 0225 implementation consumed by batch 0230) —
 direct zero-C progress inside crypto. Validation: compile zero-warning,
 build PASS, boot 1231/0, byte-exact closure both directions. Audit:
 258/258 artifacts, 89/89 controls, 256/256 deletions, zero errors.
+
+## Batch 0231 — crypto/lskcipher.c — CLOSED audit-clean
+
+Linear symmetric key cipher operations — the crypto cipher-type hub,
+589 lines, 11 exports. This batch eliminates the extern boundary for
+the already-migrated template family: ecb/cbc/algboss consumed
+lskcipher entry points from C; they now consume Rust implementations
+(Rust-to-Rust at link time). Deepest composition convergence yet:
+- setkey EXACT size match (180=180) with the negative-offset idiom
+  instruction-identical (cmpl -0x18/-0x14 min/max keysize reads through
+  the unadjusted crt_alg pointer — co.base container arithmetic).
+- lskcipher_register_instance instruction-identical composition: null
+  free check (WARN_ON compiles to plain branch in this config), alg
+  at inst+0x8, s.base overlay at inst+0x48, tail-call register chain.
+- alloc_instance_simple: spawn arithmetic leaq 0x1e8 instruction-
+  identical, property-copy offsets byte-identical (0x6c blocksize/
+  0x70 ctxsize/0x74 alignmask/0x7c priority + co scalars at
+  0x30/0x34/0x38/0x40 with IDENTICAL access counts), extern inventory
+  identical (6/6: grab/memcmp/snprintf/sized_strscpy/strcmp/
+  __crypto_inst_setname), cra_name write at inst+0x84 in both.
+- crypto_lskcipher_type rodata byte-identical (type=4 maskclear
+  0xfffffff0 maskset 0xf tfmsize 0 algsize 0x40).
+- skcipher_walk layout probe-verified then object-cross-confirmed
+  (nbytes at walk+0x30, total +0x34, src/dst virt addr at +0/+0x18).
+- .export_symbol 11/11 entries matching the 11 EXPORT_SYMBOL_GPL lines;
+  encrypt_sg/decrypt_sg/init_lskcipher_ops_sg global-but-unexported
+  object-verified. No .modinfo in pristine (composite fragment) — none
+  emitted.
+- Object-verification catches fixed pre-closure: uninit ecb_name exact
+  transcription (MaybeUninit — eliminated a spurious memset), bounds-
+  check elimination through exact pointer arithmetic, wrong-arity
+  extern signatures corrected against crypto/internal.h (spawn_tfm2
+  1-arity, create_tfm_node 3-arg, __crypto_inst_setname 4-arg).
+- First-in-program-class wiring repeats the algboss composite pattern:
+  crypto_skcipher-y += lskcipher_rust.o (fragment of composite
+  crypto_skcipher.o with skcipher.o). vmlinux-verified exactly one copy
+  of each function. Shim rust/helpers/crypto_lskcipher.c constant-size
+  allocation chain banked (0x218 object-verified) — undefined-symbol
+  diff is exactly the audited shim-transfer class.
+Validation: compile zero-warning (~1400 lines Rust), build PASS, boot
+1231/0 across 225 suite rows with lskcipher type registration and the
+sg walking loop exercised by boot-time crypto self-tests, byte-exact
+closure both directions (forward+reverse patch -R verified).
+Audit: 259/259 artifacts, 90/90 controls, 257/257 deletions, zero errors.

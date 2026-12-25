@@ -1805,12 +1805,19 @@
    "kind": "c_source",
    "sha256": "c3613f55cbd941c7892468a9529cff736f49ed31e7b2534d2b2875b2b22d7c30",
    "source_path": "crypto/crypto_null.c"
+  },
+  {
+   "artifact_path": "kernel-rust/crypto/lskcipher.c.rs",
+   "integrated_path": "crypto/lskcipher_rust.rs",
+   "kind": "c_source",
+   "sha256": "f17eba6bdf42ea78a05d7dd3c51a7d81f8ae8ff4686daef29aa6650c7d947793",
+   "source_path": "crypto/lskcipher.c"
   }
  ],
  "control_files": {
   "crypto/Makefile": {
-   "bytes": 7571,
-   "sha256": "bde3d89250e7a608b0d1d04535c2bd85513955f2e7b80116f3805be6689f5bad"
+   "sha256": "e246ccac015987dce4a85babf7bcbb93c18231a882eb75f39cedde435715bd25",
+   "bytes": 7576
   },
   "include/linux/bsearch.h": {
    "bytes": 279,
@@ -1985,8 +1992,8 @@
    "sha256": "6106b264cf30fec4c4078b0af2b60bbd7777d874ed53f225812ebee480feb8fa"
   },
   "rust/helpers/helpers.c": {
-   "bytes": 4015,
-   "sha256": "6ebbcfb8732eee4aa6a1de431156a27a84b6d052e40cf4d3cd17e6d0f7bffbe7"
+   "sha256": "b3646150b44b2e4db3f94cbee8102a94e26a54952c9c31eb1ba296909f664f19",
+   "bytes": 4045
   },
   "rust/helpers/io.c": {
    "bytes": 4709,
@@ -2163,6 +2170,10 @@
   "rust/helpers/crypto_algboss.c": {
    "sha256": "f7077523366ccb4ef27756f25f612ee26e06a1507c3b7e9296afc534e8d6cc79",
    "bytes": 872
+  },
+  "rust/helpers/crypto_lskcipher.c": {
+   "sha256": "732a0c49afc1f2e42929ce4d469f966c1bd68fec998ad5a7cb4cd1f30aca77cc",
+   "bytes": 843
   }
  },
  "deleted_c_sources": [
@@ -2421,7 +2432,8 @@
   "crypto/ecb.c",
   "crypto/cbc.c",
   "crypto/algboss.c",
-  "crypto/crypto_null.c"
+  "crypto/crypto_null.c",
+  "crypto/lskcipher.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2652,7 +2664,8 @@
   "0227-crypto-ecb-rust.patch",
   "0228-crypto-cbc-rust.patch",
   "0229-crypto-algboss-rust.patch",
-  "0230-crypto-null-rust.patch"
+  "0230-crypto-null-rust.patch",
+  "0231-crypto-lskcipher-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

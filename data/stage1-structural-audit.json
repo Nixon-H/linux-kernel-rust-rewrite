@@ -1,13 +1,13 @@
 {
  "generated": "audit_structural_correspondence",
- "artifacts_analyzed": 218,
- "c_functions_total": 1835,
- "functions_covered": 1541,
- "coverage_pct": 84.0,
- "exports_total": 829,
- "exports_covered": 819,
- "export_pct": 98.8,
- "rows_with_gaps": 88,
+ "artifacts_analyzed": 259,
+ "c_functions_total": 2200,
+ "functions_covered": 1850,
+ "coverage_pct": 84.1,
+ "exports_total": 957,
+ "exports_covered": 945,
+ "export_pct": 98.7,
+ "rows_with_gaps": 110,
  "rows": [
   {
    "artifact": "kernel-rust/crypto/ecdh_helper.c.rs",
@@ -130,16 +130,6 @@
    "missing_names": [],
    "c_exports": 1,
    "exports_covered": 1,
-   "exports_missing": [],
-   "status": "analyzed"
-  },
-  {
-   "artifact": "kernel-rust/lib/bsearch.c.rs",
-   "c_functions": 0,
-   "covered": 0,
-   "missing_names": [],
-   "c_exports": 0,
-   "exports_covered": 0,
    "exports_missing": [],
    "status": "analyzed"
   },
@@ -1223,15 +1213,11 @@
   {
    "artifact": "kernel-rust/lib/math/int_sqrt.c.rs",
    "c_functions": 2,
-   "covered": 1,
-   "missing_names": [
-    "int_sqrt64"
-   ],
+   "covered": 2,
+   "missing_names": [],
    "c_exports": 2,
-   "exports_covered": 1,
-   "exports_missing": [
-    "int_sqrt64"
-   ],
+   "exports_covered": 2,
+   "exports_missing": [],
    "status": "analyzed"
   },
   {
@@ -2550,6 +2536,510 @@
    "missing_names": [],
    "c_exports": 0,
    "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/irq/cpuhotplug.c.rs",
+   "c_functions": 8,
+   "covered": 6,
+   "missing_names": [
+    "for_each_active_irq",
+    "scoped_guard"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/irq/resend.c.rs",
+   "c_functions": 9,
+   "covered": 6,
+   "missing_names": [
+    "irq_inject_interrupt",
+    "scoped_guard",
+    "scoped_irqdesc_get_and_buslock"
+   ],
+   "c_exports": 1,
+   "exports_covered": 0,
+   "exports_missing": [
+    "irq_inject_interrupt"
+   ],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/irq/handle.c.rs",
+   "c_functions": 12,
+   "covered": 9,
+   "missing_names": [
+    "for_each_action_of_desc",
+    "generic_handle_arch_irq",
+    "set_handle_irq"
+   ],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/irq/spurious.c.rs",
+   "c_functions": 12,
+   "covered": 11,
+   "missing_names": [
+    "for_each_irq_desc"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/exec_domain.c.rs",
+   "c_functions": 3,
+   "covered": 0,
+   "missing_names": [
+    "SYSCALL_DEFINE1",
+    "execdomains_proc_show",
+    "proc_execdomains_init"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/regset.c.rs",
+   "c_functions": 4,
+   "covered": 4,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/ksyms_common.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/exec_state.c.rs",
+   "c_functions": 6,
+   "covered": 6,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/range.c.rs",
+   "c_functions": 6,
+   "covered": 6,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/extable.c.rs",
+   "c_functions": 5,
+   "covered": 5,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 0,
+   "exports_missing": [
+    "dereference_function_descriptor"
+   ],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/rcu/sync.c.rs",
+   "c_functions": 6,
+   "covered": 6,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/static_call.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/dma.c.rs",
+   "c_functions": 4,
+   "covered": 2,
+   "missing_names": [
+    "proc_dma_init",
+    "proc_dma_show"
+   ],
+   "c_exports": 3,
+   "exports_covered": 3,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/dma/remap.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/locking/qrwlock.c.rs",
+   "c_functions": 2,
+   "covered": 2,
+   "missing_names": [],
+   "c_exports": 2,
+   "exports_covered": 2,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/printk/printk_safe.c.rs",
+   "c_functions": 9,
+   "covered": 9,
+   "missing_names": [],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/entry/syscall-common.c.rs",
+   "c_functions": 3,
+   "covered": 2,
+   "missing_names": [
+    "syscall_enter_audit"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/mm/mmzone.c.rs",
+   "c_functions": 3,
+   "covered": 2,
+   "missing_names": [
+    "folio_xchg_last_cpupid"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/mm/msync.c.rs",
+   "c_functions": 1,
+   "covered": 0,
+   "missing_names": [
+    "SYSCALL_DEFINE3"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/mm/vma_init.c.rs",
+   "c_functions": 5,
+   "covered": 3,
+   "missing_names": [
+    "vma_pfnmap_track_ctx_dup",
+    "vma_pfnmap_track_ctx_release"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/mm/init-mm.c.rs",
+   "c_functions": 1,
+   "covered": 1,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/mm/page_frag_cache.c.rs",
+   "c_functions": 5,
+   "covered": 5,
+   "missing_names": [],
+   "c_exports": 4,
+   "exports_covered": 4,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/mm/interval_tree.c.rs",
+   "c_functions": 11,
+   "covered": 9,
+   "missing_names": [
+    "INTERVAL_TREE_DEFINE",
+    "anon_rmap_tree_verify"
+   ],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/task_work.c.rs",
+   "c_functions": 8,
+   "covered": 8,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/irq_work.c.rs",
+   "c_functions": 18,
+   "covered": 12,
+   "missing_names": [
+    "__irq_work_queue_local",
+    "irq_work_wake",
+    "irq_workd_setup",
+    "irq_workd_should_run",
+    "run_irq_workd",
+    "wake_irq_workd"
+   ],
+   "c_exports": 3,
+   "exports_covered": 3,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/async.c.rs",
+   "c_functions": 13,
+   "covered": 12,
+   "missing_names": [
+    "__async_schedule_node_domain"
+   ],
+   "c_exports": 7,
+   "exports_covered": 7,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/iomem.c.rs",
+   "c_functions": 5,
+   "covered": 4,
+   "missing_names": [
+    "arch_memremap_can_ram_remap"
+   ],
+   "c_exports": 4,
+   "exports_covered": 4,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/ksysfs.c.rs",
+   "c_functions": 14,
+   "covered": 1,
+   "missing_names": [
+    "address_bits_show",
+    "cpu_byteorder_show",
+    "fscaps_show",
+    "profiling_show",
+    "profiling_store",
+    "rcu_expedited_show",
+    "rcu_expedited_store",
+    "rcu_normal_show",
+    "rcu_normal_store",
+    "uevent_helper_show",
+    "uevent_helper_store",
+    "uevent_seqnum_show"
+   ],
+   "c_exports": 1,
+   "exports_covered": 1,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/kernel/notifier.c.rs",
+   "c_functions": 26,
+   "covered": 26,
+   "missing_names": [],
+   "c_exports": 19,
+   "exports_covered": 19,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/crypto/cipher.c.rs",
+   "c_functions": 5,
+   "covered": 5,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/crypto/kpp.c.rs",
+   "c_functions": 11,
+   "covered": 9,
+   "missing_names": [
+    "crypto_kpp_report",
+    "crypto_kpp_show"
+   ],
+   "c_exports": 6,
+   "exports_covered": 6,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/crypto/sig.c.rs",
+   "c_functions": 14,
+   "covered": 12,
+   "missing_names": [
+    "crypto_sig_report",
+    "crypto_sig_show"
+   ],
+   "c_exports": 5,
+   "exports_covered": 5,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/crypto/rng.c.rs",
+   "c_functions": 15,
+   "covered": 11,
+   "missing_names": [
+    "crypto_del_default_rng",
+    "crypto_rng_report",
+    "crypto_rng_show",
+    "seedsize"
+   ],
+   "c_exports": 8,
+   "exports_covered": 7,
+   "exports_missing": [
+    "crypto_del_default_rng"
+   ],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/crypto/akcipher.c.rs",
+   "c_functions": 16,
+   "covered": 14,
+   "missing_names": [
+    "crypto_akcipher_report",
+    "crypto_akcipher_show"
+   ],
+   "c_exports": 7,
+   "exports_covered": 7,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/crypto/aead.c.rs",
+   "c_functions": 18,
+   "covered": 16,
+   "missing_names": [
+    "crypto_aead_report",
+    "crypto_aead_show"
+   ],
+   "c_exports": 13,
+   "exports_covered": 13,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/crypto/scatterwalk.c.rs",
+   "c_functions": 6,
+   "covered": 6,
+   "missing_names": [],
+   "c_exports": 7,
+   "exports_covered": 7,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/crypto/api.c.rs",
+   "c_functions": 14,
+   "covered": 13,
+   "missing_names": [
+    "list_for_each_entry"
+   ],
+   "c_exports": 20,
+   "exports_covered": 20,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/crypto/ecb.c.rs",
+   "c_functions": 11,
+   "covered": 11,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/crypto/cbc.c.rs",
+   "c_functions": 9,
+   "covered": 9,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/crypto/algboss.c.rs",
+   "c_functions": 7,
+   "covered": 7,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/crypto/crypto_null.c.rs",
+   "c_functions": 9,
+   "covered": 9,
+   "missing_names": [],
+   "c_exports": 0,
+   "exports_covered": 0,
+   "exports_missing": [],
+   "status": "analyzed"
+  },
+  {
+   "artifact": "kernel-rust/crypto/lskcipher.c.rs",
+   "c_functions": 27,
+   "covered": 25,
+   "missing_names": [
+    "crypto_lskcipher_report",
+    "crypto_lskcipher_show"
+   ],
+   "c_exports": 11,
+   "exports_covered": 11,
    "exports_missing": [],
    "status": "analyzed"
   }
