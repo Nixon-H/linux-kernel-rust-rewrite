@@ -1798,12 +1798,19 @@
    "kind": "c_source",
    "sha256": "e1dea856213ef078a06199e38aefcfb4c4bf953ca3e199da7be17ed5edbf31d0",
    "source_path": "crypto/algboss.c"
+  },
+  {
+   "artifact_path": "kernel-rust/crypto/crypto_null.c.rs",
+   "integrated_path": "crypto/crypto_null_rust.rs",
+   "kind": "c_source",
+   "sha256": "c3613f55cbd941c7892468a9529cff736f49ed31e7b2534d2b2875b2b22d7c30",
+   "source_path": "crypto/crypto_null.c"
   }
  ],
  "control_files": {
   "crypto/Makefile": {
-   "bytes": 7566,
-   "sha256": "1b43a9254bc77b782948ec94cb814f066acc35255dee7816b21b7a87337eb02b"
+   "bytes": 7571,
+   "sha256": "bde3d89250e7a608b0d1d04535c2bd85513955f2e7b80116f3805be6689f5bad"
   },
   "include/linux/bsearch.h": {
    "bytes": 279,
@@ -2413,7 +2420,8 @@
   "crypto/api.c",
   "crypto/ecb.c",
   "crypto/cbc.c",
-  "crypto/algboss.c"
+  "crypto/algboss.c",
+  "crypto/crypto_null.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2643,7 +2651,8 @@
   "0226-crypto-api-rust.patch",
   "0227-crypto-ecb-rust.patch",
   "0228-crypto-cbc-rust.patch",
-  "0229-crypto-algboss-rust.patch"
+  "0229-crypto-algboss-rust.patch",
+  "0230-crypto-null-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

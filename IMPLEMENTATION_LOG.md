@@ -1979,3 +1979,16 @@ threads execute for boot-time algorithm registrations. Validation:
 compile zero-warning, build PASS, boot 1231/0, byte-exact closure both
 directions. Audit: 257/257 artifacts, 89/89 controls, 255/255 deletions,
 zero errors.
+
+## Batch 0230 — crypto/crypto_null.c — CLOSED audit-clean
+
+Null algorithms — deepest static convergence yet: .data sections
+BYTE-IDENTICAL (984 bytes, zero diffs) covering both algorithm statics
+with embedded names/priority/scalars; 9 relocation offsets byte-identical.
+Layout probe method (kernel-compiled offsetof emission) now standard —
+caught the initial shash/skcipher mirror errors pre-boot. memcpy_sglist
+consumption marks the first Rust-to-Rust cross-artifact crypto use in the
+vein (scatterwalk batch 0225 implementation consumed by batch 0230) —
+direct zero-C progress inside crypto. Validation: compile zero-warning,
+build PASS, boot 1231/0, byte-exact closure both directions. Audit:
+258/258 artifacts, 89/89 controls, 256/256 deletions, zero errors.
