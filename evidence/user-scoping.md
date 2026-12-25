@@ -58,3 +58,43 @@ sites (init_user_ns is EXPORT_SYMBOL_GPL; check free_uid/others).
 ## Program state at banking
 245 artifacts audit-clean through batch 0217 (commit e5cff9c).
 recon-0217 preserved as next patchgen reference. Disk 8.4GB free.
+
+## UPDATE — depth reassessment after layout analysis
+
+user.c is NOT a moderate batch. Deep findings:
+1. Bindgen DOES expose user_namespace/user_struct/ns_common/uid_gid_map
+   but with `__bindgen_padding_0` holes exactly where the novel 7.3.x
+   machinery lives — unusable for exact static initialization.
+2. struct ns_common is brand-new 7.3.x architecture: cacheline-aligned
+   anonymous struct holding __ns_ref (hence bindgen repr(align(64)) +
+   padding), plus ns_type/stashed/ops/inum, plus an embedded
+   `struct ns_tree` — the two-tier refcount model (__ns_ref memory
+   lifetime + __ns_ref_active visibility) documented in the header.
+   The ns_tree embedded layout is in nstree_types.h — unresolved.
+3. user_namespace carries __randomize_layout + work_struct + ucounts +
+   rlimit arrays — manual layout reconstruction required for exact
+   static emission, and the ns_tree composition is novel infrastructure
+   shared with the entire namespace vein.
+
+## Vein strategy assessment
+user.c is part of the NAMESPACE VEIN: user.c (261) + ucount.c (374) +
+nsproxy.c (613) + nstree.c (780) + nscommon.c (317) + user_namespace.c —
+all compiled-unmigrated, mutually entangled through the new ns_tree
+architecture. Migrating user.c alone means resolving ns_tree layout
+infrastructure anyway. Recommendation: treat the namespace vein as one
+sequenced campaign (nscommon first as the smallest true leaf of the
+machinery, or user.c first since its object surface is smallest), with
+the ns_tree layout resolution done ONCE as shared infrastructure.
+
+## Alternative batch-0218 candidates if deferring the vein
+- kernel/notifier.c (602) — notifier chains: composition classes mostly
+  banked (spinlocks, RCU, atomics); self-contained mechanism.
+- kernel/sys_ni.c (400) — cond_syscall weak-alias table: mechanical but
+  a first-of-kind emission class (weak aliases in Rust asm).
+- kernel/params.c (998) — boot param parsing: string machinery heavy.
+
+## Decision banked for next turn
+Either commit to the namespace vein starting with user.c (deep but
+foundational — init_user_ns consumed kernel-wide) or sequence
+notifier.c first as a self-contained win. Both scoped; no default
+assumption — evaluate against turn capacity at start.
