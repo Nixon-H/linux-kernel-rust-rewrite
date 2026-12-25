@@ -1765,3 +1765,23 @@ predicted shape; .export_symbol identical 0x40 sections with same four
 records. Validation: compile zero-warning, build PASS, boot 1231/0,
 byte-exact closure both directions. Audit: 244/244 artifacts, 86/86
 controls, 242/242 deletions, zero errors.
+
+## Batch 0217 — kernel/ksysfs.c — CLOSED audit-clean
+
+/sys/kernel attribute infrastructure. Central finding: CONFIG_SYSFS
+unset collapses nearly the entire file — sysfs stubs garbage-collect
+all attribute tables, show/store functions, notes machinery, even
+kobject_put (the stub's constant-zero error return makes its error path
+dead). Survivors: kernel_kobj+GPL export, ksysfs_init, rcu_expedited/
+rcu_normal globals. Object-verified control flow transcribed exactly;
+the config-dead surface documented rather than transcribed (unbanked
+kobj_attribute machinery would produce unverifiable dead weight).
+Review catch: KERN_ERR prefix composition (KERN_SOH + "3") — corrected
+to byte-identical rodata layout. Object verification: identical
+undefineds, .bss 0x10 both, export sections identical, .init.text
+within documented ABI tolerance (Rust zeroes AL for variadic printk).
+Systematic find SYS-EXPORT-ADDRESSABLE logged (.discard.addressable
+entries absent from banked export macros — zero runtime impact).
+Validation: compile zero-warning, build PASS, boot 1231/0, byte-exact
+closure both directions. Audit: 245/245 artifacts, 86/86 controls,
+243/243 deletions, zero errors.

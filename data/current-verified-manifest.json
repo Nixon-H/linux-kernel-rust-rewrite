@@ -1707,6 +1707,13 @@
    "kind": "c_source",
    "sha256": "8bd82a7663cc217a8b76409d2892396d11dbdeb2a7915577931b1895c9b2a50c",
    "source_path": "kernel/iomem.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/ksysfs.c.rs",
+   "integrated_path": "kernel/ksysfs_rust.rs",
+   "kind": "c_source",
+   "sha256": "a073b3e8de093140139af9994e49a2566e2837f63e0466546b90219a1d2a7882",
+   "source_path": "kernel/ksysfs.c"
   }
  ],
  "control_files": {
@@ -1723,8 +1730,8 @@
    "sha256": "65895fc1e273f3dfd92717f01c4a2b54414e0e94ccbdcd2d87fc6c3cf714ffd1"
   },
   "kernel/Makefile": {
-   "bytes": 7155,
-   "sha256": "feedb81f72e7953fbec7c81dd201e69f75a23b0ed98bd730ec60fbc59c1aead8"
+   "bytes": 7160,
+   "sha256": "1fc862abac03716248d589a37261a3fbfead0772fb1c3e714e41246c8dc065b1"
   },
   "kernel/dma/Makefile": {
    "bytes": 470,
@@ -2297,7 +2304,8 @@
   "mm/mmzone.c",
   "mm/msync.c",
   "mm/page_frag_cache.c",
-  "mm/vma_init.c"
+  "mm/vma_init.c",
+  "kernel/ksysfs.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2514,7 +2522,8 @@
   "0213-debug-list-refinement.patch",
   "0214-export-license-refinement.patch",
   "0215-int-sqrt64-crossconfig.patch",
-  "0216-kernel-iomem-rust.patch"
+  "0216-kernel-iomem-rust.patch",
+  "0217-kernel-ksysfs-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

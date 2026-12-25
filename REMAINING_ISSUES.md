@@ -451,3 +451,17 @@ rust_helper_pfn_valid, rust_helper_is_ioremap_addr (batch 0216 iomem).
 global_asm with exact struct alt_instr descriptor format, then refine
 shim-mediated sites (the 0213/0214 sweep pattern). High value — the
 mechanism is pervasive across future arch-facing migration.
+
+## SYS-EXPORT-ADDRESSABLE — .discard.addressable export micro-divergence (batch-0217 find)
+
+**Class**: systematic micro-divergence, zero runtime impact, documented.
+**Finding**: upstream EXPORT_SYMBOL* emits __ADDRESSABLE(sym) with every
+export — a .discard.addressable section entry forcing symbol emission.
+The banked export_c_symbol* macros do not reproduce the section. Impact:
+zero — .discard sections are linker-discarded before vmlinux, and the
+macro's .quad reference already forces emission (the section's only
+purpose). Object-level exactness diverges by one 8-byte discard-section
+entry per export. Verified in pristine ksysfs.o (one entry for
+kernel_kobj). Fix path: extend banked macros with the discard-section
+emission — uniform since every artifact uses the same macros; refinement
+sweep would re-verify emission shape across the corpus.

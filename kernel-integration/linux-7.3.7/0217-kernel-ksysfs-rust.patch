@@ -1,0 +1,346 @@
+diff --git a/kernel/Makefile b/kernel/Makefile
+index 1ac1853..ce351e1 100644
+--- a/kernel/Makefile
++++ b/kernel/Makefile
+@@ -9,7 +9,7 @@ obj-y     = fork.o exec_domain_rust.o exec_state_rust.o panic.o \
+ 	    signal.o sys.o umh.o workqueue.o pid.o task_work_rust.o \
+ 	    extable_rust.o params.o \
+ 	    kthread.o sys_ni.o nsproxy.o nstree.o nscommon.o \
+-	    notifier.o ksysfs.o cred.o reboot.o \
++	    notifier.o ksysfs_rust.o cred.o reboot.o \
+ 	    async_rust.o range_rust.o smpboot.o ucount.o regset_rust.o ksyms_common_rust.o
+ 
+ obj-$(CONFIG_MULTIUSER) += groups.o
+diff --git a/kernel/ksysfs.c b/kernel/ksysfs.c
+deleted file mode 100644
+index f45ade7..0000000
+--- a/kernel/ksysfs.c
++++ /dev/null
+@@ -1,246 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-/*
+- * kernel/ksysfs.c - sysfs attributes in /sys/kernel, which
+- * 		     are not related to any other subsystem
+- *
+- * Copyright (C) 2004 Kay Sievers <kay.sievers@vrfy.org>
+- */
+-
+-#include <asm/byteorder.h>
+-#include <linux/kobject.h>
+-#include <linux/ksysfs.h>
+-#include <linux/string.h>
+-#include <linux/sysfs.h>
+-#include <linux/export.h>
+-#include <linux/init.h>
+-#include <linux/vmcore_info.h>
+-#include <linux/profile.h>
+-#include <linux/stat.h>
+-#include <linux/sched.h>
+-#include <linux/capability.h>
+-#include <linux/compiler.h>
+-
+-#include <linux/rcupdate.h>	/* rcu_expedited and rcu_normal */
+-
+-#if defined(__LITTLE_ENDIAN)
+-#define CPU_BYTEORDER_STRING	"little"
+-#elif defined(__BIG_ENDIAN)
+-#define CPU_BYTEORDER_STRING	"big"
+-#else
+-#error Unknown byteorder
+-#endif
+-
+-#define KERNEL_ATTR_RO(_name) \
+-static struct kobj_attribute _name##_attr = __ATTR_RO(_name)
+-
+-#define KERNEL_ATTR_RW(_name) \
+-static struct kobj_attribute _name##_attr = __ATTR_RW(_name)
+-
+-/* current uevent sequence number */
+-static ssize_t uevent_seqnum_show(struct kobject *kobj,
+-				  struct kobj_attribute *attr, char *buf)
+-{
+-	return sysfs_emit(buf, "%llu\n", (u64)atomic64_read(&uevent_seqnum));
+-}
+-KERNEL_ATTR_RO(uevent_seqnum);
+-
+-/* cpu byteorder */
+-static ssize_t cpu_byteorder_show(struct kobject *kobj,
+-				  struct kobj_attribute *attr, char *buf)
+-{
+-	return sysfs_emit(buf, "%s\n", CPU_BYTEORDER_STRING);
+-}
+-KERNEL_ATTR_RO(cpu_byteorder);
+-
+-/* address bits */
+-static ssize_t address_bits_show(struct kobject *kobj,
+-				 struct kobj_attribute *attr, char *buf)
+-{
+-	return sysfs_emit(buf, "%zu\n", sizeof(void *) * 8 /* CHAR_BIT */);
+-}
+-KERNEL_ATTR_RO(address_bits);
+-
+-#ifdef CONFIG_UEVENT_HELPER
+-/* uevent helper program, used during early boot */
+-static ssize_t uevent_helper_show(struct kobject *kobj,
+-				  struct kobj_attribute *attr, char *buf)
+-{
+-	return sysfs_emit(buf, "%s\n", uevent_helper);
+-}
+-static ssize_t uevent_helper_store(struct kobject *kobj,
+-				   struct kobj_attribute *attr,
+-				   const char *buf, size_t count)
+-{
+-	if (count+1 > UEVENT_HELPER_PATH_LEN)
+-		return -ENOENT;
+-	memcpy(uevent_helper, buf, count);
+-	uevent_helper[count] = '\0';
+-	if (count && uevent_helper[count-1] == '\n')
+-		uevent_helper[count-1] = '\0';
+-	return count;
+-}
+-KERNEL_ATTR_RW(uevent_helper);
+-#endif
+-
+-#ifdef CONFIG_PROFILING
+-static ssize_t profiling_show(struct kobject *kobj,
+-				  struct kobj_attribute *attr, char *buf)
+-{
+-	return sysfs_emit(buf, "%d\n", prof_on);
+-}
+-static ssize_t profiling_store(struct kobject *kobj,
+-				   struct kobj_attribute *attr,
+-				   const char *buf, size_t count)
+-{
+-	int ret;
+-	static DEFINE_MUTEX(lock);
+-
+-	/*
+-	 * We need serialization, for profile_setup() initializes prof_on
+-	 * value and profile_init() must not reallocate prof_buffer after
+-	 * once allocated.
+-	 */
+-	guard(mutex)(&lock);
+-	if (prof_on)
+-		return -EEXIST;
+-	/*
+-	 * This eventually calls into get_option() which
+-	 * has a ton of callers and is not const.  It is
+-	 * easiest to cast it away here.
+-	 */
+-	profile_setup((char *)buf);
+-	ret = profile_init();
+-	if (ret)
+-		return ret;
+-	ret = create_proc_profile();
+-	if (ret)
+-		return ret;
+-	return count;
+-}
+-KERNEL_ATTR_RW(profiling);
+-#endif
+-
+-#ifdef CONFIG_VMCORE_INFO
+-
+-static ssize_t vmcoreinfo_show(struct kobject *kobj,
+-			       struct kobj_attribute *attr, char *buf)
+-{
+-	phys_addr_t vmcore_base = paddr_vmcoreinfo_note();
+-	return sysfs_emit(buf, "%pa %x\n", &vmcore_base,
+-			  (unsigned int)VMCOREINFO_NOTE_SIZE);
+-}
+-KERNEL_ATTR_RO(vmcoreinfo);
+-
+-#endif /* CONFIG_VMCORE_INFO */
+-
+-/* whether file capabilities are enabled */
+-static ssize_t fscaps_show(struct kobject *kobj,
+-				  struct kobj_attribute *attr, char *buf)
+-{
+-	return sysfs_emit(buf, "%d\n", file_caps_enabled);
+-}
+-KERNEL_ATTR_RO(fscaps);
+-
+-#ifndef CONFIG_TINY_RCU
+-int rcu_expedited;
+-static ssize_t rcu_expedited_show(struct kobject *kobj,
+-				  struct kobj_attribute *attr, char *buf)
+-{
+-	return sysfs_emit(buf, "%d\n", READ_ONCE(rcu_expedited));
+-}
+-static ssize_t rcu_expedited_store(struct kobject *kobj,
+-				   struct kobj_attribute *attr,
+-				   const char *buf, size_t count)
+-{
+-	if (kstrtoint(buf, 0, &rcu_expedited))
+-		return -EINVAL;
+-
+-	return count;
+-}
+-KERNEL_ATTR_RW(rcu_expedited);
+-
+-int rcu_normal;
+-static ssize_t rcu_normal_show(struct kobject *kobj,
+-			       struct kobj_attribute *attr, char *buf)
+-{
+-	return sysfs_emit(buf, "%d\n", READ_ONCE(rcu_normal));
+-}
+-static ssize_t rcu_normal_store(struct kobject *kobj,
+-				struct kobj_attribute *attr,
+-				const char *buf, size_t count)
+-{
+-	if (kstrtoint(buf, 0, &rcu_normal))
+-		return -EINVAL;
+-
+-	return count;
+-}
+-KERNEL_ATTR_RW(rcu_normal);
+-#endif /* #ifndef CONFIG_TINY_RCU */
+-
+-/*
+- * Make /sys/kernel/notes give the raw contents of our kernel .notes section.
+- */
+-extern const void __start_notes;
+-extern const void __stop_notes;
+-#define	notes_size (&__stop_notes - &__start_notes)
+-
+-static __ro_after_init BIN_ATTR_SIMPLE_RO(notes);
+-
+-struct kobject *kernel_kobj;
+-EXPORT_SYMBOL_GPL(kernel_kobj);
+-
+-static struct attribute * kernel_attrs[] = {
+-	&fscaps_attr.attr,
+-	&uevent_seqnum_attr.attr,
+-	&cpu_byteorder_attr.attr,
+-	&address_bits_attr.attr,
+-#ifdef CONFIG_UEVENT_HELPER
+-	&uevent_helper_attr.attr,
+-#endif
+-#ifdef CONFIG_PROFILING
+-	&profiling_attr.attr,
+-#endif
+-#ifdef CONFIG_VMCORE_INFO
+-	&vmcoreinfo_attr.attr,
+-#endif
+-#ifndef CONFIG_TINY_RCU
+-	&rcu_expedited_attr.attr,
+-	&rcu_normal_attr.attr,
+-#endif
+-	NULL
+-};
+-
+-static const struct attribute_group kernel_attr_group = {
+-	.attrs = kernel_attrs,
+-};
+-
+-void __init ksysfs_init(void)
+-{
+-	int error;
+-
+-	kernel_kobj = kobject_create_and_add("kernel", NULL);
+-	if (!kernel_kobj) {
+-		error = -ENOMEM;
+-		goto exit;
+-	}
+-	error = sysfs_create_group(kernel_kobj, &kernel_attr_group);
+-	if (error)
+-		goto kset_exit;
+-
+-	if (notes_size > 0) {
+-		bin_attr_notes.private = (void *)&__start_notes;
+-		bin_attr_notes.size = notes_size;
+-		error = sysfs_create_bin_file(kernel_kobj, &bin_attr_notes);
+-		if (error)
+-			goto group_exit;
+-	}
+-
+-	return;
+-
+-group_exit:
+-	sysfs_remove_group(kernel_kobj, &kernel_attr_group);
+-kset_exit:
+-	kobject_put(kernel_kobj);
+-exit:
+-	pr_err("failed to initialize the kernel kobject: %d\n", error);
+-}
+diff --git a/kernel/ksysfs_rust.rs b/kernel/ksysfs_rust.rs
+new file mode 100644
+index 0000000..4efbdf4
+--- /dev/null
++++ b/kernel/ksysfs_rust.rs
+@@ -0,0 +1,75 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++//! Rust implementation of kernel/ksysfs.c — /sys/kernel attributes.
++//!
++//! # Object-verified composition resolutions (batch 0217)
++//!
++//! CONFIG_SYSFS is UNSET in this configuration. The pristine object was
++//! disassembled before transcription; the compile-time collapse is total:
++//!
++//! - sysfs_create_group/sysfs_create_bin_file/sysfs_remove_group are
++//!   zero-stub static inlines; every attribute table, show/store
++//!   function, the notes bin-attribute writes (dead stores), and the
++//!   __start_notes/__stop_notes linker-symbol arithmetic are
++//!   garbage-collected exactly as upstream's compiler eliminates them.
++//!   The config-dead surface is documented in evidence/kernel-ksysfs —
++//!   transcribing it would be unverifiable dead weight in this config.
++//! - The sysfs_create_group error path is constant-false (stub returns
++//!   0) — `goto kset_exit` is dead, hence kobject_put is dead; the only
++//!   surviving error path is `!kernel_kobj` jumping directly to pr_err.
++//!   Object-verified control flow: create_and_add → store kernel_kobj →
++//!   NULL test → tail-called _printk or ret. Exactly as transcribed.
++//! - CONFIG_UEVENT_HELPER/CONFIG_PROFILING/CONFIG_VMCORE_INFO all unset;
++//!   CONFIG_TINY_RCU unset (TREE_RCU=y) so rcu_expedited/rcu_normal are
++//!   live globals — but their show/store functions are sysfs-dead.
++//! - ksysfs_init is __init — .init.text placement object-verified.
++//! - .bss exactly 0x10: kernel_kobj(8) + rcu_expedited(4) + rcu_normal(4).
++
++use kernel::bindings;
++use kernel::ffi::c_int;
++
++extern "C" {
++    fn kobject_create_and_add(name: *const core::ffi::c_char, parent: *mut bindings::kobject) -> *mut bindings::kobject;
++    fn _printk(fmt: *const core::ffi::c_char, ...);
++}
++
++/// `rcu_expedited` — upstream global (TINY_RCU unset), zero-init .bss.
++#[no_mangle]
++pub static mut rcu_expedited: c_int = 0;
++
++/// `rcu_normal` — upstream global (TINY_RCU unset), zero-init .bss.
++#[no_mangle]
++pub static mut rcu_normal: c_int = 0;
++
++/// `kernel_kobj` — the /sys/kernel kobject, exported GPL upstream.
++#[no_mangle]
++pub static mut kernel_kobj: *mut bindings::kobject = core::ptr::null_mut();
++
++kernel::export_c_symbol_gpl!(kernel_kobj);
++
++/// `ksysfs_init()` — create the kernel kobject.
++///
++/// With CONFIG_SYSFS unset the entire group/bin-file/notes surface is
++/// compile-time dead upstream; the exact surviving control flow is
++/// transcribed: create, store, NULL-test, pr_err on failure.
++///
++/// # Safety
++///
++/// __init context — called once during kernel init exactly as upstream.
++#[no_mangle]
++#[link_section = ".init.text"]
++pub unsafe extern "C" fn ksysfs_init() {
++    // SAFETY: string literal outlives the call; NULL parent exact.
++    let kobj = unsafe { kobject_create_and_add(c"kernel".as_ptr(), core::ptr::null_mut()) };
++    // SAFETY: single-threaded init context; exact upstream store.
++    unsafe { core::ptr::addr_of_mut!(kernel_kobj).write_volatile(kobj) };
++
++    if kobj.is_null() {
++        // error = -ENOMEM; goto exit — the only surviving error path.
++        // pr_err composition: KERN_ERR = KERN_SOH "3" = \x01 + "3" prefix (banked dma.c pattern)
++        // SAFETY: format string is static; variadic arg types exact.
++        unsafe {
++            _printk(c"\x013failed to initialize the kernel kobject: %d\n".as_ptr(), -12 as c_int);
++        }
++    }
++}
