@@ -1,0 +1,51 @@
+diff --git a/lib/math/int_sqrt_rust.rs b/lib/math/int_sqrt_rust.rs
+index 915f484..5d29262 100644
+--- a/lib/math/int_sqrt_rust.rs
++++ b/lib/math/int_sqrt_rust.rs
+@@ -38,6 +38,46 @@ pub unsafe extern "C" fn int_sqrt(x: usize) -> usize {
+ 
+ kernel::export_c_symbol!(int_sqrt);
+ 
++// int_sqrt64: upstream is gated `#if BITS_PER_LONG < 64` — compiles out
++// entirely on 64-bit. Exact cross-config transcription under the same
++// gate: x86_64 objects must be bit-for-bit unaffected.
++#[cfg(target_pointer_width = "32")]
++fn int_sqrt64_impl(x: u64) -> u32 {
++    if x <= usize::MAX as u64 {
++        return int_sqrt_impl(x as usize) as u32;
++    }
++
++    let top_bit = u64::BITS - 1 - x.leading_zeros();
++    let mut m = 1u64 << (top_bit & !1u32);
++    let mut x = x;
++    let mut y = 0u64;
++
++    while m != 0 {
++        let b = y.wrapping_add(m);
++        y >>= 1;
++
++        if x >= b {
++            x = x.wrapping_sub(b);
++            y = y.wrapping_add(m);
++        }
++        m >>= 2;
++    }
++
++    y as u32
++}
++
++/// Compute `floor(sqrt(x))` for 64-bit input (32-bit platforms only).
++///
++/// This function has no pointer, lifetime, aliasing, or concurrency requirements.
++#[cfg(target_pointer_width = "32")]
++#[export]
++pub unsafe extern "C" fn int_sqrt64(x: u64) -> u32 {
++    int_sqrt64_impl(x)
++}
++
++#[cfg(target_pointer_width = "32")]
++kernel::export_c_symbol!(int_sqrt64);
++
+ struct IntSqrtModule;
+ 
+ impl kernel::Module for IntSqrtModule {

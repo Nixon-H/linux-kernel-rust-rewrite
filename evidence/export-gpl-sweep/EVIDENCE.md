@@ -96,3 +96,13 @@ Raw output: 798 match, 3 plain-should-be-gpl, 55 missing, 19 spurious.
 - int_sqrt64: upstream int_sqrt.c has a real exported int_sqrt64
   implementation; artifact implements only int_sqrt — missing
   FUNCTIONALITY (not just export). Queued as follow-up.
+
+## int_sqrt64 adjudication CORRECTED (batch 0215)
+
+The sweep's "missing functionality" verdict was wrong: int_sqrt64 is
+upstream-gated `#if BITS_PER_LONG < 64` and compiles out entirely on
+x86_64 — a config-compile-out false positive of the regex scanner, not
+missing functionality. Exact cross-config transcription added to
+int_sqrt.c.rs under cfg(target_pointer_width = "32"), mirroring the
+upstream gate precisely; x86_64 object-level validation confirms zero
+emission change.

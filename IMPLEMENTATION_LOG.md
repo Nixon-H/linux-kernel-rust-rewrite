@@ -1730,3 +1730,16 @@ transcription class). int_sqrt64 identified as missing upstream
 functionality, queued. Validation: compile zero-warning all six objects,
 build PASS, boot 1231/0, byte-exact closure both directions. Audit:
 243/243 artifacts, 86/86 controls, 241/241 deletions, zero errors.
+
+## Batch 0215 — int_sqrt64 cross-config transcription — CLOSED audit-clean
+
+The batch-0214 sweep initially mis-adjudicated int_sqrt64 as missing
+functionality; corrected: it is upstream-gated `#if BITS_PER_LONG < 64`
+and compiles out entirely on x86_64. Exact cross-config transcription
+added under cfg(target_pointer_width = "32") mirroring the upstream
+gate. Object-level validation: .export_symbol exactly 0x10 bytes
+(int_sqrt only) with no int_sqrt64 symbol — emission identical to
+pre-edit, proving the gate mirrors upstream exactly. Validation: compile
+zero-warning, build PASS, boot 1231/0, byte-exact closure both
+directions. Audit: 243/243 artifacts, 86/86 controls, 241/241
+deletions, zero errors.
