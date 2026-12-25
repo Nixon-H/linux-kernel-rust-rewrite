@@ -1816,3 +1816,18 @@ kmem_buckets chain). Review catch: panic-on-overflow wrapping corrections.
 Validation: compile zero-warning, build PASS, boot 1231/0, byte-exact
 closure both directions. Audit: 247/247 artifacts, 86/86 controls,
 245/245 deletions, zero errors.
+
+## Batch 0220 — crypto/kpp.c — CLOSED audit-clean
+
+KPP type registration. First-in-program const-static-struct with
+fn-pointer initializers (crypto_kpp_type — rodata byte-identical,
+relocation structure identical). Instruction-level convergence in
+init_tfm: container_of+NULL-test composition reproduces pristine exactly.
+CONFIG_PROC_FS/CRYPTO_USER compile-outs documented per ksysfs precedent.
+ManuallyDrop union membership for non-Copy mirrors. Review catches:
+unwrap panic machinery corrected to banked transmute composition,
+extern-C ABI for fn-pointer-stored internals. modinfo corpus-standard
+fragmented emission (audited spurious precedent). Validation: compile
+zero-warning, build PASS, boot 1231/0, byte-exact closure both
+directions. Audit: 248/248 artifacts, 86/86 controls, 246/246 deletions,
+zero errors.
