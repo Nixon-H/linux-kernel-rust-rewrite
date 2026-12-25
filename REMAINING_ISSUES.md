@@ -363,3 +363,32 @@ upstream uses EXPORT_SYMBOL_GPL — implemented in batch 0212 (async.c);
 (2) program-wide sweep + delta-patch refinement queued as a standalone
 batch (same mechanism as batch-0211 preempt refinement). Audit scope:
 every `.rs` artifact's export set vs upstream EXPORT_SYMBOL*_GPL lines.
+
+## SYS-DEBUG-LIST — missing valid-check guards across list consumers (2025-12 batch-0212 audit find)
+
+**Class**: systematic, object-level observable, behaviorally observable
+under memory corruption (upstream reports+skips insertion/deletion;
+migrated artifacts corrupt silently). Boot-tolerated in validation so
+far because validation does not inject list corruption.
+**Finding**: CONFIG_DEBUG_LIST=y makes `__list_add_valid_or_report` /
+`__list_del_entry_valid_or_report` live conditional guards in
+`__list_add` / `__list_del_entry` — proven in the pristine async.o
+disassembly (batch 0212 evidence). Spot-check of the corpus shows the
+guards present ONLY in kernel/async.c.rs; missing in at least:
+kernel/irq/resend.c.rs, kernel/irq_work.c.rs, mm/mmzone.c.rs,
+lib/lwq.c.rs, lib/klist.c.rs, lib/parman.c.rs, lib/plist.c.rs,
+lib/test_xarray.c.rs, lib/percpu_counter.c.rs,
+lib/tests/hashtable_test.c.rs (grep-scoped; per-file applicability
+depends on which list primitives each uses — list_splice/llist/
+careful variants carry no checks; __list_add and __list_del_entry
+consumers do). plist.c.rs additionally hand-rolls store ordering
+through a List abstraction — ordering exactness of the plain stores
+is compiler-reorderable but must be re-verified during the sweep;
+WRITE_ONCE volatility of the final store must be confirmed per file.
+**Treatment**: batch 0212 implements exact guards in async.c. A
+dedicated refinement batch must: (1) enumerate every list-operation
+transcription corpus-wide; (2) per file, determine which primitives
+route through the checked paths in upstream 7.3.7; (3) delta-patch
+exact guards (+ volatility confirmation) using the batch-0211
+series-consistent mechanism with object-level verification against
+pristine objects; (4) full revalidation per file.
