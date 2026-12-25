@@ -2323,6 +2323,27 @@
    "kind": "c_source",
    "sha256": "47b6d4742fb3f2e7767af7cf2db2b5f9f71718ddd039340eccff7f92bcc39c49",
    "source_path": "mm/mincore.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/vdso/datastore.c.rs",
+   "integrated_path": "lib/vdso/datastore_rust.rs",
+   "kind": "c_source",
+   "sha256": "90ad3947ce49c8c18e2d60df5bd782e3715ed8604de3a1c6ab578907d3a6021b",
+   "source_path": "lib/vdso/datastore.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/buildid.c.rs",
+   "integrated_path": "lib/buildid_rust.rs",
+   "kind": "c_source",
+   "sha256": "bf615287a58d7ad96f2b4e3cd71df39333e46af61e501a23868c81cf3572d584",
+   "source_path": "lib/buildid.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/unwind/user.c.rs",
+   "integrated_path": "kernel/unwind/user_rust.rs",
+   "kind": "c_source",
+   "sha256": "969af61df02c93f79d7307ea4629313f041ffefd840c72f00df3c8e8408533b5",
+   "source_path": "kernel/unwind/user.c"
   }
  ],
  "control_files": {
@@ -2375,8 +2396,8 @@
    "sha256": "035be7a760462142893813b9226ba03cd81cff6a72a25566b097d26ee8daa7ce"
   },
   "lib/Makefile": {
-   "bytes": 12958,
-   "sha256": "71f373eaee64a65e1b6aa70e306073a3f5dbc30799957079b7442984fa0d8adb"
+   "bytes": 12963,
+   "sha256": "32f1d5627223b5d6cc76fd8e1c5b22ce0d05d4eff10f3f603d2b17cd1324d732"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -2713,6 +2734,14 @@
   "lib/kunit/Makefile": {
    "bytes": 890,
    "sha256": "7f21b5f82f077cf2e42dc2908addad686bf6a559f486327bdfc3f8adb62505b0"
+  },
+  "lib/vdso/Makefile": {
+   "bytes": 90,
+   "sha256": "7838e396e4c02b001eba48f453fe59912702101be745b320158b5a05ed02f9ad"
+  },
+  "kernel/unwind/Makefile": {
+   "bytes": 53,
+   "sha256": "eecf22a2820bc4c4ac14f2ea4d7743db80e38b32121401b48c40743bc8b8f95d"
   }
  },
  "deleted_c_sources": [
@@ -3038,7 +3067,10 @@
   "kernel/irq/generic-chip.c",
   "mm/maccess.c",
   "mm/early_ioremap.c",
-  "mm/mincore.c"
+  "mm/mincore.c",
+  "lib/vdso/datastore.c",
+  "lib/buildid.c",
+  "kernel/unwind/user.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -3318,7 +3350,8 @@
   "0248-wave3-dumpstack-kunit-decompress-rust.patch",
   "0249-wave4-locking-irq-kunit-mm-rust.patch",
   "0250-wave4b-lib-time-mm-locking-rust.patch",
-  "0251-wave4c-locking-irq-mm-decompress-rust.patch"
+  "0251-wave4c-locking-irq-mm-decompress-rust.patch",
+  "0252-wave5a-vdso-buildid-unwind-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

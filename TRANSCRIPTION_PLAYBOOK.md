@@ -219,3 +219,13 @@ parent sweeps wiring against the manifest before every closure.
   then mislead you into suspecting the patch. Symptom-key: control mismatches
   on exactly the batch's Makefiles + "C sources still present" despite a
   verified patch = missing manifest patch_series entry.
+
+## STEP ZERO — mandatory pre-flight manifest check before ANY transcription
+Before transcribing ANY file, check the manifest: is source_path already in
+artifacts or deleted_c_sources? If yes — STOP. The file is already migrated.
+rcu/sync.c was redundantly re-transcribed in wave 5 (the SECOND recurrence
+of this failure class), and the redundant copy overwrote the canonical repo
+artifact — recovered only because git history held the verified bytes.
+The batch-0202-era files (msync, mmzone, interval_tree, vma_init, init-mm,
+page_frag, qrwlock, timeconv, timecounter, task_work, rcu/sync) are the
+usual collision set. Check first. Transcribe second.

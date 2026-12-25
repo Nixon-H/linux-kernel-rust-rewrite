@@ -1,0 +1,748 @@
+diff --git a/lib/vdso/Makefile b/lib/vdso/Makefile
+index ac304de..be5a703 100644
+--- a/lib/vdso/Makefile
++++ b/lib/vdso/Makefile
+@@ -1,3 +1,3 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+ 
+-obj-$(CONFIG_VDSO_DATASTORE) += datastore.o
++obj-$(CONFIG_VDSO_DATASTORE) += datastore_rust.o
+diff --git a/lib/vdso/datastore.c b/a/lib/vdso/datastore.c
+deleted file mode 100644
+index 1426bf4..0000000
+--- a/lib/vdso/datastore.c
++++ /dev/null
+@@ -1,129 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-
+-#include <linux/gfp.h>
+-#include <linux/init.h>
+-#include <linux/mm.h>
+-#include <linux/time_namespace.h>
+-#include <linux/types.h>
+-#include <linux/vdso_datastore.h>
+-#include <vdso/datapage.h>
+-
+-static u8 vdso_initdata[VDSO_NR_PAGES * PAGE_SIZE] __aligned(PAGE_SIZE) __initdata = {};
+-
+-#ifdef CONFIG_GENERIC_GETTIMEOFDAY
+-struct vdso_time_data *vdso_k_time_data __ro_after_init =
+-	(void *)&vdso_initdata[VDSO_TIME_PAGE_OFFSET * PAGE_SIZE];
+-
+-static_assert(sizeof(struct vdso_time_data) <= PAGE_SIZE);
+-#endif /* CONFIG_GENERIC_GETTIMEOFDAY */
+-
+-#ifdef CONFIG_VDSO_GETRANDOM
+-struct vdso_rng_data *vdso_k_rng_data __ro_after_init =
+-	(void *)&vdso_initdata[VDSO_RNG_PAGE_OFFSET * PAGE_SIZE];
+-
+-static_assert(sizeof(struct vdso_rng_data) <= PAGE_SIZE);
+-#endif /* CONFIG_VDSO_GETRANDOM */
+-
+-#ifdef CONFIG_ARCH_HAS_VDSO_ARCH_DATA
+-struct vdso_arch_data *vdso_k_arch_data __ro_after_init =
+-	(void *)&vdso_initdata[VDSO_ARCH_PAGES_START * PAGE_SIZE];
+-#endif /* CONFIG_ARCH_HAS_VDSO_ARCH_DATA */
+-
+-static struct page *vdso_data_pages __ro_after_init;
+-
+-void __init vdso_setup_data_pages(void)
+-{
+-	unsigned int order = get_order(VDSO_NR_PAGES * PAGE_SIZE);
+-
+-	/*
+-	 * Allocate the data pages dynamically. SPARC does not support mapping
+-	 * static pages to be mapped into userspace.
+-	 * It is also a requirement for mlockall() support.
+-	 *
+-	 * Do not use folios. In time namespaces the pages are mapped in a different order
+-	 * to userspace, which is not handled by the folio optimizations in finish_fault().
+-	 */
+-	vdso_data_pages = alloc_pages(GFP_KERNEL, order);
+-	if (!vdso_data_pages)
+-		panic("Unable to allocate VDSO storage pages");
+-
+-	/* The pages are mapped one-by-one into userspace and each one needs to be refcounted. */
+-	split_page(vdso_data_pages, order);
+-
+-	/* Move the data already written by other subsystems to the new pages */
+-	memcpy(page_address(vdso_data_pages), vdso_initdata, VDSO_NR_PAGES * PAGE_SIZE);
+-
+-	if (IS_ENABLED(CONFIG_GENERIC_GETTIMEOFDAY))
+-		vdso_k_time_data = page_address(vdso_data_pages + VDSO_TIME_PAGE_OFFSET);
+-
+-	if (IS_ENABLED(CONFIG_VDSO_GETRANDOM))
+-		vdso_k_rng_data = page_address(vdso_data_pages + VDSO_RNG_PAGE_OFFSET);
+-
+-	if (IS_ENABLED(CONFIG_ARCH_HAS_VDSO_ARCH_DATA))
+-		vdso_k_arch_data = page_address(vdso_data_pages + VDSO_ARCH_PAGES_START);
+-}
+-
+-static vm_fault_t vvar_fault(const struct vm_special_mapping *sm,
+-			     struct vm_area_struct *vma, struct vm_fault *vmf)
+-{
+-	struct page *page, *timens_page;
+-
+-	if (unlikely(vmf->flags & FAULT_FLAG_REMOTE))
+-		return VM_FAULT_SIGBUS;
+-
+-	page = vdso_data_pages + vmf->pgoff;
+-	timens_page = find_timens_vvar_page(vma);
+-
+-	switch (vmf->pgoff) {
+-	case VDSO_TIME_PAGE_OFFSET:
+-		if (!IS_ENABLED(CONFIG_GENERIC_GETTIMEOFDAY) || !timens_page)
+-			break;
+-		/*
+-		 * Fault in VVAR page too, since it will be accessed
+-		 * to get clock data anyway.
+-		 */
+-		unsigned long addr;
+-		vm_fault_t err;
+-
+-		addr = vmf->address + VDSO_TIMENS_PAGE_OFFSET * PAGE_SIZE;
+-		err = vmf_insert_page(vma, addr, page);
+-		if (unlikely(err & VM_FAULT_ERROR))
+-			return err;
+-		page = timens_page;
+-		break;
+-	case VDSO_TIMENS_PAGE_OFFSET:
+-		/*
+-		 * If a task belongs to a time namespace then a namespace
+-		 * specific VVAR is mapped with the VVAR_DATA_PAGE_OFFSET and
+-		 * the real VVAR page is mapped with the VVAR_TIMENS_PAGE_OFFSET
+-		 * offset.
+-		 * See also the comment near timens_setup_vdso_data().
+-		 */
+-		if (!IS_ENABLED(CONFIG_TIME_NS) || !timens_page)
+-			break;
+-		page = vdso_data_pages + VDSO_TIME_PAGE_OFFSET;
+-		break;
+-	case VDSO_RNG_PAGE_OFFSET:
+-	case VDSO_ARCH_PAGES_START ... VDSO_ARCH_PAGES_END:
+-		break;
+-	default:
+-		return VM_FAULT_SIGBUS;
+-	}
+-
+-	get_page(page);
+-	vmf->page = page;
+-	return 0;
+-}
+-
+-const struct vm_special_mapping vdso_vvar_mapping = {
+-	.name	= "[vvar]",
+-	.fault	= vvar_fault,
+-};
+-
+-struct vm_area_struct *vdso_install_vvar_mapping(struct mm_struct *mm, unsigned long addr)
+-{
+-	return _install_special_mapping(mm, addr, VDSO_NR_PAGES * PAGE_SIZE,
+-					VM_READ | VM_MAYREAD | VM_DONTDUMP |
+-					VM_MIXEDMAP | VM_SEALED_SYSMAP,
+-					&vdso_vvar_mapping);
+-}
+diff --git a/lib/Makefile b/lib/Makefile
+index 402132a..dbd2ad8 100644
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -40,7 +40,7 @@ lib-y := ctype_rust.o string_rust.o vsprintf_rust.o cmdline_rust.o \
+ 	 is_single_threaded_rust.o plist_rust.o decompress_rust.o kobject_uevent.o \
+ 	 earlycpio_rust.o seq_buf_rust.o siphash_rust.o dec_and_lock_rust.o \
+ 	 nmi_backtrace_rust.o win_minmax_rust.o memcat_p_rust.o \
+-	 buildid.o objpool_rust.o iomem_copy_rust.o sys_info_rust.o
++	 buildid_rust.o objpool_rust.o iomem_copy_rust.o sys_info_rust.o
+ 
+ lib-$(CONFIG_UNION_FIND) += union_find_rust.o
+ lib-$(CONFIG_PRINTK) += dump_stack_rust.o
+diff --git a/lib/buildid.c b/a/lib/buildid.c
+deleted file mode 100644
+index 995a327..0000000
+--- a/lib/buildid.c
++++ /dev/null
+@@ -1,411 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-
+-#include <linux/buildid.h>
+-#include <linux/cache.h>
+-#include <linux/elf.h>
+-#include <linux/kernel.h>
+-#include <linux/pagemap.h>
+-#include <linux/fs.h>
+-#include <linux/secretmem.h>
+-
+-#define BUILD_ID 3
+-
+-#define MAX_PHDR_CNT 256
+-
+-void freader_init_from_file(struct freader *r, void *buf, u32 buf_sz,
+-			    struct file *file, bool may_fault)
+-{
+-	memset(r, 0, sizeof(*r));
+-	r->buf = buf;
+-	r->buf_sz = buf_sz;
+-	r->file = file;
+-	r->may_fault = may_fault;
+-}
+-
+-void freader_init_from_mem(struct freader *r, const char *data, u64 data_sz)
+-{
+-	memset(r, 0, sizeof(*r));
+-	r->data = data;
+-	r->data_sz = data_sz;
+-}
+-
+-static void freader_put_folio(struct freader *r)
+-{
+-	if (!r->folio)
+-		return;
+-	kunmap_local(r->addr);
+-	folio_put(r->folio);
+-	r->folio = NULL;
+-}
+-
+-static int freader_get_folio(struct freader *r, loff_t file_off)
+-{
+-	/* check if we can just reuse current folio */
+-	if (r->folio && file_off >= r->folio_off &&
+-	    file_off < r->folio_off + folio_size(r->folio))
+-		return 0;
+-
+-	freader_put_folio(r);
+-
+-	/* the page index must fit in pgoff_t */
+-	if (file_off < 0 || file_off > MAX_LFS_FILESIZE)
+-		return -EFAULT;
+-
+-	/* only use page cache lookup - fail if not already cached */
+-	r->folio = filemap_get_folio(r->file->f_mapping, file_off >> PAGE_SHIFT);
+-
+-	if (IS_ERR(r->folio) || !folio_test_uptodate(r->folio)) {
+-		if (!IS_ERR(r->folio))
+-			folio_put(r->folio);
+-		r->folio = NULL;
+-		return -EFAULT;
+-	}
+-
+-	r->folio_off = folio_pos(r->folio);
+-	r->addr = kmap_local_folio(r->folio, 0);
+-
+-	return 0;
+-}
+-
+-const void *freader_fetch(struct freader *r, loff_t file_off, size_t sz)
+-{
+-	size_t folio_sz;
+-
+-	/* provided internal temporary buffer should be sized correctly */
+-	if (WARN_ON(r->buf && sz > r->buf_sz)) {
+-		r->err = -E2BIG;
+-		return NULL;
+-	}
+-
+-	if (unlikely(file_off + sz < file_off)) {
+-		r->err = -EOVERFLOW;
+-		return NULL;
+-	}
+-
+-	/* working with memory buffer is much more straightforward */
+-	if (!r->buf) {
+-		if (file_off + sz > r->data_sz) {
+-			r->err = -ERANGE;
+-			return NULL;
+-		}
+-		return r->data + file_off;
+-	}
+-
+-	/* reject secretmem folios created with memfd_secret() */
+-	if (secretmem_mapping(r->file->f_mapping)) {
+-		r->err = -EFAULT;
+-		return NULL;
+-	}
+-
+-	/* use __kernel_read() for sleepable context */
+-	if (r->may_fault) {
+-		ssize_t ret;
+-
+-		ret = __kernel_read(r->file, r->buf, sz, &file_off);
+-		if (ret != sz) {
+-			r->err = (ret < 0) ? ret : -EIO;
+-			return NULL;
+-		}
+-		return r->buf;
+-	}
+-
+-	/* fetch or reuse folio for given file offset */
+-	r->err = freader_get_folio(r, file_off);
+-	if (r->err)
+-		return NULL;
+-
+-	/* if requested data is crossing folio boundaries, we have to copy
+-	 * everything into our local buffer to keep a simple linear memory
+-	 * access interface
+-	 */
+-	folio_sz = folio_size(r->folio);
+-	if (file_off + sz > r->folio_off + folio_sz) {
+-		u64 part_sz = r->folio_off + folio_sz - file_off, off;
+-
+-		memcpy(r->buf, r->addr + file_off - r->folio_off, part_sz);
+-		off = part_sz;
+-
+-		while (off < sz) {
+-			/* fetch next folio */
+-			r->err = freader_get_folio(r, r->folio_off + folio_sz);
+-			if (r->err)
+-				return NULL;
+-			folio_sz = folio_size(r->folio);
+-			part_sz = min_t(u64, sz - off, folio_sz);
+-			memcpy(r->buf + off, r->addr, part_sz);
+-			off += part_sz;
+-		}
+-
+-		return r->buf;
+-	}
+-
+-	/* if data fits in a single folio, just return direct pointer */
+-	return r->addr + (file_off - r->folio_off);
+-}
+-
+-void freader_cleanup(struct freader *r)
+-{
+-	if (!r->buf)
+-		return; /* non-file-backed mode */
+-
+-	freader_put_folio(r);
+-}
+-
+-/*
+- * Parse build id from the note segment. This logic can be shared between
+- * 32-bit and 64-bit system, because Elf32_Nhdr and Elf64_Nhdr are
+- * identical.
+- */
+-static int parse_build_id(struct freader *r, unsigned char *build_id, __u32 *size,
+-			  loff_t note_off, Elf32_Word note_size)
+-{
+-	const char note_name[] = "GNU";
+-	const size_t note_name_sz = sizeof(note_name);
+-	u32 build_id_off, new_off, note_end, name_sz, desc_sz;
+-	const Elf32_Nhdr *nhdr;
+-	const char *data;
+-
+-	if (check_add_overflow(note_off, note_size, &note_end))
+-		return -EINVAL;
+-
+-	while (note_end - note_off > sizeof(Elf32_Nhdr) + note_name_sz) {
+-		nhdr = freader_fetch(r, note_off, sizeof(Elf32_Nhdr) + note_name_sz);
+-		if (!nhdr)
+-			return r->err;
+-
+-		name_sz = READ_ONCE(nhdr->n_namesz);
+-		desc_sz = READ_ONCE(nhdr->n_descsz);
+-
+-		new_off = note_off + sizeof(Elf32_Nhdr);
+-		if (check_add_overflow(new_off, ALIGN(name_sz, 4), &new_off) ||
+-		    check_add_overflow(new_off, ALIGN(desc_sz, 4), &new_off) ||
+-		    new_off > note_end)
+-			break;
+-
+-		if (nhdr->n_type == BUILD_ID &&
+-		    name_sz == note_name_sz &&
+-		    memcmp(nhdr + 1, note_name, note_name_sz) == 0 &&
+-		    desc_sz > 0 && desc_sz <= BUILD_ID_SIZE_MAX) {
+-			build_id_off = note_off + sizeof(Elf32_Nhdr) + ALIGN(note_name_sz, 4);
+-
+-			/* freader_fetch() will invalidate nhdr pointer */
+-			data = freader_fetch(r, build_id_off, desc_sz);
+-			if (!data)
+-				return r->err;
+-
+-			memcpy(build_id, data, desc_sz);
+-			memset(build_id + desc_sz, 0, BUILD_ID_SIZE_MAX - desc_sz);
+-			if (size)
+-				*size = desc_sz;
+-			return 0;
+-		}
+-
+-		note_off = new_off;
+-	}
+-
+-	return -EINVAL;
+-}
+-
+-/* Parse build ID from 32-bit ELF */
+-static int get_build_id_32(struct freader *r, unsigned char *build_id, __u32 *size)
+-{
+-	const Elf32_Ehdr *ehdr;
+-	const Elf32_Phdr *phdr;
+-	__u32 phnum, phoff, i;
+-
+-	ehdr = freader_fetch(r, 0, sizeof(Elf32_Ehdr));
+-	if (!ehdr)
+-		return r->err;
+-
+-	/* subsequent freader_fetch() calls invalidate pointers, so remember locally */
+-	phnum = READ_ONCE(ehdr->e_phnum);
+-	phoff = READ_ONCE(ehdr->e_phoff);
+-
+-	/* set upper bound on amount of segments (phdrs) we iterate */
+-	if (phnum > MAX_PHDR_CNT)
+-		phnum = MAX_PHDR_CNT;
+-
+-	/* check that phoff is not large enough to cause an overflow */
+-	if (phoff + phnum * sizeof(Elf32_Phdr) < phoff)
+-		return -EINVAL;
+-
+-	for (i = 0; i < phnum; ++i) {
+-		phdr = freader_fetch(r, phoff + i * sizeof(Elf32_Phdr), sizeof(Elf32_Phdr));
+-		if (!phdr)
+-			return r->err;
+-
+-		if (phdr->p_type == PT_NOTE &&
+-		    !parse_build_id(r, build_id, size, READ_ONCE(phdr->p_offset),
+-				    READ_ONCE(phdr->p_filesz)))
+-			return 0;
+-	}
+-	return -EINVAL;
+-}
+-
+-/* Parse build ID from 64-bit ELF */
+-static int get_build_id_64(struct freader *r, unsigned char *build_id, __u32 *size)
+-{
+-	const Elf64_Ehdr *ehdr;
+-	const Elf64_Phdr *phdr;
+-	__u32 phnum, i;
+-	__u64 phoff;
+-
+-	ehdr = freader_fetch(r, 0, sizeof(Elf64_Ehdr));
+-	if (!ehdr)
+-		return r->err;
+-
+-	/* subsequent freader_fetch() calls invalidate pointers, so remember locally */
+-	phnum = READ_ONCE(ehdr->e_phnum);
+-	phoff = READ_ONCE(ehdr->e_phoff);
+-
+-	/* set upper bound on amount of segments (phdrs) we iterate */
+-	if (phnum > MAX_PHDR_CNT)
+-		phnum = MAX_PHDR_CNT;
+-
+-	/* check that phoff is not large enough to cause an overflow */
+-	if (phoff + phnum * sizeof(Elf64_Phdr) < phoff)
+-		return -EINVAL;
+-
+-	for (i = 0; i < phnum; ++i) {
+-		phdr = freader_fetch(r, phoff + i * sizeof(Elf64_Phdr), sizeof(Elf64_Phdr));
+-		if (!phdr)
+-			return r->err;
+-
+-		if (phdr->p_type == PT_NOTE &&
+-		    !parse_build_id(r, build_id, size, READ_ONCE(phdr->p_offset),
+-				    READ_ONCE(phdr->p_filesz)))
+-			return 0;
+-	}
+-
+-	return -EINVAL;
+-}
+-
+-/* enough for Elf64_Ehdr, Elf64_Phdr, and all the smaller requests */
+-#define MAX_FREADER_BUF_SZ 64
+-
+-static int __build_id_parse(struct file *file, unsigned char *build_id,
+-			    __u32 *size, bool may_fault)
+-{
+-	const Elf32_Ehdr *ehdr;
+-	struct freader r;
+-	char buf[MAX_FREADER_BUF_SZ];
+-	int ret;
+-
+-	freader_init_from_file(&r, buf, sizeof(buf), file, may_fault);
+-
+-	/* fetch first 18 bytes of ELF header for checks */
+-	ehdr = freader_fetch(&r, 0, offsetofend(Elf32_Ehdr, e_type));
+-	if (!ehdr) {
+-		ret = r.err;
+-		goto out;
+-	}
+-
+-	ret = -EINVAL;
+-
+-	/* compare magic x7f "ELF" */
+-	if (memcmp(ehdr->e_ident, ELFMAG, SELFMAG) != 0)
+-		goto out;
+-
+-	/* only support executable file and shared object file */
+-	if (ehdr->e_type != ET_EXEC && ehdr->e_type != ET_DYN)
+-		goto out;
+-
+-	if (ehdr->e_ident[EI_CLASS] == ELFCLASS32)
+-		ret = get_build_id_32(&r, build_id, size);
+-	else if (ehdr->e_ident[EI_CLASS] == ELFCLASS64)
+-		ret = get_build_id_64(&r, build_id, size);
+-out:
+-	freader_cleanup(&r);
+-	return ret;
+-}
+-
+-/**
+- * build_id_parse_nofault() - Parse build ID of ELF file mapped to vma
+- * @vma:      vma object
+- * @build_id: buffer to store build id, at least BUILD_ID_SIZE long
+- * @size:     returns actual build id size in case of success
+- *
+- * Assumes no page fault can be taken, so if relevant portions of ELF file are
+- * not already paged in, fetching of build ID fails.
+- *
+- * Return: 0 on success; negative error, otherwise
+- */
+-int build_id_parse_nofault(struct vm_area_struct *vma, unsigned char *build_id, __u32 *size)
+-{
+-	if (!vma->vm_file)
+-		return -EINVAL;
+-
+-	return __build_id_parse(vma->vm_file, build_id, size, false /* !may_fault */);
+-}
+-
+-/**
+- * build_id_parse() - Parse build ID of ELF file mapped to VMA
+- * @vma:      vma object
+- * @build_id: buffer to store build id, at least BUILD_ID_SIZE long
+- * @size:     returns actual build id size in case of success
+- *
+- * Assumes faultable context and can cause page faults to bring in file data
+- * into page cache.
+- *
+- * Return: 0 on success; negative error, otherwise
+- */
+-int build_id_parse(struct vm_area_struct *vma, unsigned char *build_id, __u32 *size)
+-{
+-	if (!vma->vm_file)
+-		return -EINVAL;
+-
+-	return __build_id_parse(vma->vm_file, build_id, size, true /* may_fault */);
+-}
+-
+-/**
+- * build_id_parse_file() - Parse build ID of ELF file
+- * @file:      file object
+- * @build_id: buffer to store build id, at least BUILD_ID_SIZE long
+- * @size:     returns actual build id size in case of success
+- *
+- * Assumes faultable context and can cause page faults to bring in file data
+- * into page cache.
+- *
+- * Return: 0 on success; negative error, otherwise
+- */
+-int build_id_parse_file(struct file *file, unsigned char *build_id, __u32 *size)
+-{
+-	return __build_id_parse(file, build_id, size, true /* may_fault */);
+-}
+-
+-/**
+- * build_id_parse_buf - Get build ID from a buffer
+- * @buf:      ELF note section(s) to parse
+- * @buf_size: Size of @buf in bytes
+- * @build_id: Build ID parsed from @buf, at least BUILD_ID_SIZE_MAX long
+- *
+- * Return: 0 on success, -EINVAL otherwise
+- */
+-int build_id_parse_buf(const void *buf, unsigned char *build_id, u32 buf_size)
+-{
+-	struct freader r;
+-	int err;
+-
+-	freader_init_from_mem(&r, buf, buf_size);
+-
+-	err = parse_build_id(&r, build_id, NULL, 0, buf_size);
+-
+-	freader_cleanup(&r);
+-	return err;
+-}
+-
+-#if IS_ENABLED(CONFIG_STACKTRACE_BUILD_ID) || IS_ENABLED(CONFIG_VMCORE_INFO)
+-unsigned char vmlinux_build_id[BUILD_ID_SIZE_MAX] __ro_after_init;
+-
+-/**
+- * init_vmlinux_build_id - Compute and stash the running kernel's build ID
+- */
+-void __init init_vmlinux_build_id(void)
+-{
+-	extern const void __start_notes;
+-	extern const void __stop_notes;
+-	unsigned int size = &__stop_notes - &__start_notes;
+-
+-	build_id_parse_buf(&__start_notes, vmlinux_build_id, size);
+-}
+-#endif
+diff --git a/kernel/unwind/Makefile b/kernel/unwind/Makefile
+index eae37be..f5909bb 100644
+--- a/kernel/unwind/Makefile
++++ b/kernel/unwind/Makefile
+@@ -1 +1 @@
+- obj-$(CONFIG_UNWIND_USER)	+= user.o deferred.o
++ obj-$(CONFIG_UNWIND_USER)	+= user_rust.o deferred.o
+diff --git a/kernel/unwind/user.c b/a/kernel/unwind/user.c
+deleted file mode 100644
+index 90ab3c1..0000000
+--- a/kernel/unwind/user.c
++++ /dev/null
+@@ -1,161 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0
+-/*
+-* Generic interfaces for unwinding user space
+-*/
+-#include <linux/kernel.h>
+-#include <linux/sched.h>
+-#include <linux/sched/task_stack.h>
+-#include <linux/unwind_user.h>
+-#include <linux/uaccess.h>
+-
+-#define for_each_user_frame(state) \
+-	for (unwind_user_start(state); !(state)->done; unwind_user_next(state))
+-
+-static inline int
+-get_user_word(unsigned long *word, unsigned long base, int off, unsigned int ws)
+-{
+-	unsigned long __user *addr = (void __user *)base + off;
+-#ifdef CONFIG_COMPAT
+-	if (ws == sizeof(int)) {
+-		unsigned int data;
+-		int ret = get_user(data, (unsigned int __user *)addr);
+-		*word = data;
+-		return ret;
+-	}
+-#endif
+-	return get_user(*word, addr);
+-}
+-
+-static int unwind_user_next_common(struct unwind_user_state *state,
+-				   const struct unwind_user_frame *frame)
+-{
+-	unsigned long cfa, fp, ra;
+-
+-	/* Get the Canonical Frame Address (CFA) */
+-	if (frame->use_fp) {
+-		if (state->fp < state->sp)
+-			return -EINVAL;
+-		cfa = state->fp;
+-	} else {
+-		cfa = state->sp;
+-	}
+-	cfa += frame->cfa_off;
+-
+-	/* Make sure that stack is not going in wrong direction */
+-	if (cfa <= state->sp)
+-		return -EINVAL;
+-
+-	/* Make sure that the address is word aligned */
+-	if (cfa & (state->ws - 1))
+-		return -EINVAL;
+-
+-	/* Get the Return Address (RA) */
+-	if (get_user_word(&ra, cfa, frame->ra_off, state->ws))
+-		return -EINVAL;
+-
+-	/* Get the Frame Pointer (FP) */
+-	if (frame->fp_off && get_user_word(&fp, cfa, frame->fp_off, state->ws))
+-		return -EINVAL;
+-
+-	state->ip = ra;
+-	state->sp = cfa;
+-	if (frame->fp_off)
+-		state->fp = fp;
+-	state->topmost = false;
+-	return 0;
+-}
+-
+-static int unwind_user_next_fp(struct unwind_user_state *state)
+-{
+-	struct pt_regs *regs = task_pt_regs(current);
+-
+-	if (state->topmost && unwind_user_at_function_start(regs)) {
+-		const struct unwind_user_frame fp_entry_frame = {
+-			ARCH_INIT_USER_FP_ENTRY_FRAME(state->ws)
+-		};
+-		return unwind_user_next_common(state, &fp_entry_frame);
+-	}
+-
+-	const struct unwind_user_frame fp_frame = {
+-		ARCH_INIT_USER_FP_FRAME(state->ws)
+-	};
+-	return unwind_user_next_common(state, &fp_frame);
+-}
+-
+-static int unwind_user_next(struct unwind_user_state *state)
+-{
+-	unsigned long iter_mask = state->available_types;
+-	unsigned int bit;
+-
+-	if (state->done)
+-		return -EINVAL;
+-
+-	for_each_set_bit(bit, &iter_mask, NR_UNWIND_USER_TYPE_BITS) {
+-		enum unwind_user_type type = BIT(bit);
+-
+-		state->current_type = type;
+-		switch (type) {
+-		case UNWIND_USER_TYPE_FP:
+-			if (!unwind_user_next_fp(state))
+-				return 0;
+-			continue;
+-		default:
+-			WARN_ONCE(1, "Undefined unwind bit %d", bit);
+-			break;
+-		}
+-		break;
+-	}
+-
+-	/* No successful unwind method. */
+-	state->current_type = UNWIND_USER_TYPE_NONE;
+-	state->done = true;
+-	return -EINVAL;
+-}
+-
+-static int unwind_user_start(struct unwind_user_state *state)
+-{
+-	struct pt_regs *regs = task_pt_regs(current);
+-
+-	memset(state, 0, sizeof(*state));
+-
+-	if ((current->flags & PF_KTHREAD) || !user_mode(regs)) {
+-		state->done = true;
+-		return -EINVAL;
+-	}
+-
+-	if (IS_ENABLED(CONFIG_HAVE_UNWIND_USER_FP))
+-		state->available_types |= UNWIND_USER_TYPE_FP;
+-
+-	state->ip = instruction_pointer(regs);
+-	state->sp = user_stack_pointer(regs);
+-	state->fp = frame_pointer(regs);
+-	state->ws = unwind_user_word_size(regs);
+-	if (!state->ws) {
+-		state->done = true;
+-		return -EINVAL;
+-	}
+-	state->topmost = true;
+-
+-	return 0;
+-}
+-
+-int unwind_user(struct unwind_stacktrace *trace, unsigned int max_entries)
+-{
+-	struct unwind_user_state state;
+-
+-	trace->nr = 0;
+-
+-	if (!max_entries)
+-		return -EINVAL;
+-
+-	if (current->flags & PF_KTHREAD)
+-		return 0;
+-
+-	for_each_user_frame(&state) {
+-		trace->entries[trace->nr++] = state.ip;
+-		if (trace->nr >= max_entries)
+-			break;
+-	}
+-
+-	return 0;
+-}
