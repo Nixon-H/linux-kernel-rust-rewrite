@@ -76,6 +76,8 @@ pub unsafe extern "C" fn regset_get(
 ) -> c_int {
     unsafe { __regset_get(target, regset, size, core::ptr::addr_of_mut!(data)) }
 }
+kernel::export_c_symbol!(regset_get);
+
 
 /// regset_get_alloc — exact transcription.
 #[no_mangle]
@@ -90,6 +92,8 @@ pub unsafe extern "C" fn regset_get_alloc(
         __regset_get(target, regset, size, data)
     }
 }
+kernel::export_c_symbol!(regset_get_alloc);
+
 
 /// copy_regset_to_user - fetch a thread's user_regset data into user memory.
 /// Exact transcription. The __user annotation is noise in C — copy_to_user

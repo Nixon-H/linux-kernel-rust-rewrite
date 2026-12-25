@@ -335,7 +335,7 @@ pub unsafe extern "C" fn irq_work_queue(work: *mut bindings::irq_work) -> bool {
     true
 }
 
-kernel::export_c_symbol!(irq_work_queue);
+kernel::export_c_symbol_gpl!(irq_work_queue);
 
 /// irq_work_queue_on — exact SMP-branch transcription.
 #[no_mangle]
@@ -479,7 +479,7 @@ pub unsafe extern "C" fn irq_work_run() {
     }
 }
 
-kernel::export_c_symbol!(irq_work_run);
+kernel::export_c_symbol_gpl!(irq_work_run);
 
 /// irq_work_tick — exact.
 #[no_mangle]
@@ -525,7 +525,7 @@ pub unsafe extern "C" fn irq_work_sync(work: *mut bindings::irq_work) {
     }
 }
 
-kernel::export_c_symbol!(irq_work_sync);
+kernel::export_c_symbol_gpl!(irq_work_sync);
 
 /// irq_work_is_busy — exact composition.
 #[inline]

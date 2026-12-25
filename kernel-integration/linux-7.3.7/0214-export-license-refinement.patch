@@ -1,0 +1,123 @@
+diff --git a/kernel/irq_work_rust.rs b/kernel/irq_work_rust.rs
+index 49fed6a..339435a 100644
+--- a/kernel/irq_work_rust.rs
++++ b/kernel/irq_work_rust.rs
+@@ -335,7 +335,7 @@ pub unsafe extern "C" fn irq_work_queue(work: *mut bindings::irq_work) -> bool {
+     true
+ }
+ 
+-kernel::export_c_symbol!(irq_work_queue);
++kernel::export_c_symbol_gpl!(irq_work_queue);
+ 
+ /// irq_work_queue_on — exact SMP-branch transcription.
+ #[no_mangle]
+@@ -479,7 +479,7 @@ pub unsafe extern "C" fn irq_work_run() {
+     }
+ }
+ 
+-kernel::export_c_symbol!(irq_work_run);
++kernel::export_c_symbol_gpl!(irq_work_run);
+ 
+ /// irq_work_tick — exact.
+ #[no_mangle]
+@@ -525,7 +525,7 @@ pub unsafe extern "C" fn irq_work_sync(work: *mut bindings::irq_work) {
+     }
+ }
+ 
+-kernel::export_c_symbol!(irq_work_sync);
++kernel::export_c_symbol_gpl!(irq_work_sync);
+ 
+ /// irq_work_is_busy — exact composition.
+ #[inline]
+diff --git a/kernel/regset_rust.rs b/kernel/regset_rust.rs
+index ab4166c..6a43e11 100644
+--- a/kernel/regset_rust.rs
++++ b/kernel/regset_rust.rs
+@@ -76,6 +76,8 @@ pub unsafe extern "C" fn regset_get(
+ ) -> c_int {
+     unsafe { __regset_get(target, regset, size, core::ptr::addr_of_mut!(data)) }
+ }
++kernel::export_c_symbol!(regset_get);
++
+ 
+ /// regset_get_alloc — exact transcription.
+ #[no_mangle]
+@@ -90,6 +92,8 @@ pub unsafe extern "C" fn regset_get_alloc(
+         __regset_get(target, regset, size, data)
+     }
+ }
++kernel::export_c_symbol!(regset_get_alloc);
++
+ 
+ /// copy_regset_to_user - fetch a thread's user_regset data into user memory.
+ /// Exact transcription. The __user annotation is noise in C — copy_to_user
+diff --git a/lib/crypto/blake2s_rust.rs b/lib/crypto/blake2s_rust.rs
+index bb6faf7..2bc3bc5 100644
+--- a/lib/crypto/blake2s_rust.rs
++++ b/lib/crypto/blake2s_rust.rs
+@@ -388,9 +388,6 @@ pub unsafe extern "C" fn blake2s(
+ 
+ kernel::export_c_symbol!(blake2s_update);
+ kernel::export_c_symbol!(blake2s_final);
+-kernel::export_c_symbol!(blake2s_init);
+-kernel::export_c_symbol!(blake2s_init_key);
+-kernel::export_c_symbol!(blake2s);
+ 
+ #[kunit_tests(blake2s_rust)]
+ mod tests {
+diff --git a/lib/iov_iter_rust.rs b/lib/iov_iter_rust.rs
+index 5a07f93..2b12307 100644
+--- a/lib/iov_iter_rust.rs
++++ b/lib/iov_iter_rust.rs
+@@ -2630,7 +2630,19 @@ pub unsafe extern "C" fn iov_iter_restore(
+         rust_helper_iov_iter_set_nr_segs(i, saved_segs);
+     }
+ }
+-kernel::export_c_symbol_ns!(iov_iter_restore, "module:vmw_vsock_virtio_transport_common");
++// EXPORT_SYMBOL_FOR_MODULES exact emission: __EXPORT_SYMBOL(sym, "GPL",
++// "module:" mods) — GPL license + module-scoped namespace; no macro
++// variant exists in rust/kernel/export.rs — emitted directly.
++#[cfg(target_pointer_width = "64")]
++core::arch::global_asm!(
++    ".section \".export_symbol\", \"a\"",
++    "__export_symbol_iov_iter_restore:",
++    ".asciz \"GPL\"",
++    ".ascii \"module:vmw_vsock_virtio_transport_common\0\"",
++    ".balign 8",
++    ".quad iov_iter_restore",
++    ".previous",
++);
+ 
+ // extraction primitives.
+ #[allow(improper_ctypes)]
+diff --git a/lib/math/gcd_rust.rs b/lib/math/gcd_rust.rs
+index 1e4bd29..f88552c 100644
+--- a/lib/math/gcd_rust.rs
++++ b/lib/math/gcd_rust.rs
+@@ -140,7 +140,6 @@ pub unsafe extern "C" fn gcd(a: usize, b: usize) -> usize {
+ }
+ 
+ kernel::export_c_symbol_gpl!(gcd);
+-kernel::export_c_symbol_gpl!(efficient_ffs_key);
+ 
+ struct GcdModule;
+ 
+diff --git a/lib/objpool_rust.rs b/lib/objpool_rust.rs
+index 8e16aec..dbb276e 100644
+--- a/lib/objpool_rust.rs
++++ b/lib/objpool_rust.rs
+@@ -786,6 +786,14 @@ pub unsafe extern "C" fn objpool_fini(pool: *mut bindings::objpool_head) {
+     }
+ }
+ 
++// STRUCTURAL DEVIATION (documented, exact fix queued): upstream
++// objpool_pop/push are header-inline static functions compiled inline by
++// every consumer; upstream exports NOTHING for them. This migration
++// transcribed them as real cross-object functions, and test_objpool.ko
++// (a module) resolves them through the export mechanism — removing these
++// exports breaks modpost linkage (verified batch 0214). The exact fix is
++// per-consumer inline composition transcription (objpool.h pop/push +
++// try_get/try_add chains) — see REMAINING_ISSUES SYS-OBJPOOL-INLINE.
+ kernel::export_c_symbol_gpl!(objpool_pop);
+ kernel::export_c_symbol_gpl!(objpool_push);
+ kernel::export_c_symbol_gpl!(objpool_init);

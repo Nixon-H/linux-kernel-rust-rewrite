@@ -140,7 +140,6 @@ pub unsafe extern "C" fn gcd(a: usize, b: usize) -> usize {
 }
 
 kernel::export_c_symbol_gpl!(gcd);
-kernel::export_c_symbol_gpl!(efficient_ffs_key);
 
 struct GcdModule;
 

@@ -786,6 +786,14 @@ pub unsafe extern "C" fn objpool_fini(pool: *mut bindings::objpool_head) {
     }
 }
 
+// STRUCTURAL DEVIATION (documented, exact fix queued): upstream
+// objpool_pop/push are header-inline static functions compiled inline by
+// every consumer; upstream exports NOTHING for them. This migration
+// transcribed them as real cross-object functions, and test_objpool.ko
+// (a module) resolves them through the export mechanism — removing these
+// exports breaks modpost linkage (verified batch 0214). The exact fix is
+// per-consumer inline composition transcription (objpool.h pop/push +
+// try_get/try_add chains) — see REMAINING_ISSUES SYS-OBJPOOL-INLINE.
 kernel::export_c_symbol_gpl!(objpool_pop);
 kernel::export_c_symbol_gpl!(objpool_push);
 kernel::export_c_symbol_gpl!(objpool_init);

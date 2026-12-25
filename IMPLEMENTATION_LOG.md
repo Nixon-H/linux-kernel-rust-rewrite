@@ -1706,3 +1706,27 @@ exhaustion incident: stale recon trees (1.8GB × 5) plus scratch reclaimed
 source of truth. Validation: compile zero-warning all five objects,
 build PASS, boot 1231/0, byte-exact closure both directions. Audit:
 243/243 artifacts, 86/86 controls, 241/241 deletions, zero errors.
+
+
+## Batch 0214 — SYS-EXPORT-GPL refinement sweep — CLOSED audit-clean
+
+The second systematic-debt sweep: bulk per-site analysis of all 856
+upstream export sites across 151 migrated files against artifact
+emissions. Raw diff: 798 matching, 3 license mismatches, 55 missing,
+19 spurious — careful per-site adjudication resolved most of the tail as
+false positives (macro-generated exports in kstrtox, config-compile-out
+exports in string/resend/extable/vsprintf, already-correct IF_KUNIT
+namespace emissions in random32/mldsa). TRUE corrections: irq_work ×3
+plain→GPL (object-verified GPL strings), blake2s ×3 + gcd ×1 spurious
+removed, regset ×2 missing plain exports added, iov_iter_restore license
+corrected to GPL+module-namespace via custom global_asm emission
+(object-verified record layout). Two structural findings documented in
+REMAINING_ISSUES: SYS-OBJPOOL-INLINE (objpool pop/push upstream
+header-inlines transcribed as cross-object symbols — the spurious
+exports are load-bearing for test_objpool.ko module resolution, verified
+by modpost failure on removal; exact fix is per-consumer inline
+composition) and the xarray xas export absence (same header-inline
+transcription class). int_sqrt64 identified as missing upstream
+functionality, queued. Validation: compile zero-warning all six objects,
+build PASS, boot 1231/0, byte-exact closure both directions. Audit:
+243/243 artifacts, 86/86 controls, 241/241 deletions, zero errors.

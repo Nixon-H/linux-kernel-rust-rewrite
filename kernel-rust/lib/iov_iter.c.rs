@@ -2630,7 +2630,19 @@ pub unsafe extern "C" fn iov_iter_restore(
         rust_helper_iov_iter_set_nr_segs(i, saved_segs);
     }
 }
-kernel::export_c_symbol_ns!(iov_iter_restore, "module:vmw_vsock_virtio_transport_common");
+// EXPORT_SYMBOL_FOR_MODULES exact emission: __EXPORT_SYMBOL(sym, "GPL",
+// "module:" mods) — GPL license + module-scoped namespace; no macro
+// variant exists in rust/kernel/export.rs — emitted directly.
+#[cfg(target_pointer_width = "64")]
+core::arch::global_asm!(
+    ".section \".export_symbol\", \"a\"",
+    "__export_symbol_iov_iter_restore:",
+    ".asciz \"GPL\"",
+    ".ascii \"module:vmw_vsock_virtio_transport_common\0\"",
+    ".balign 8",
+    ".quad iov_iter_restore",
+    ".previous",
+);
 
 // extraction primitives.
 #[allow(improper_ctypes)]

@@ -388,9 +388,6 @@ pub unsafe extern "C" fn blake2s(
 
 kernel::export_c_symbol!(blake2s_update);
 kernel::export_c_symbol!(blake2s_final);
-kernel::export_c_symbol!(blake2s_init);
-kernel::export_c_symbol!(blake2s_init_key);
-kernel::export_c_symbol!(blake2s);
 
 #[kunit_tests(blake2s_rust)]
 mod tests {

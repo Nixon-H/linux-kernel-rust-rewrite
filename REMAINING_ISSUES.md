@@ -346,7 +346,7 @@ transcribed) and the constant WARN_ON_ONCE(1) (genuinely zero code). The
 refined rule applies only to memory-reading discarded conditions;
 task_work needs no change.
 
-## SYS-EXPORT-GPL — export license-string divergence (2025-12 batch-0212 audit find)
+## SYS-EXPORT-GPL — export license-string divergence (2025-12 batch-0212 audit find) — RESOLVED batch 0214
 
 **Class**: systematic, object-level observable, boot-tolerated.
 **Finding**: upstream `kernel/irq_work.c` (and the majority of migrated
@@ -409,3 +409,26 @@ plist_rust.o exactly 6. Boot 1231/0 on refined artifacts; byte-exact
 closure both directions. Composition note: CONFIG_DEBUG_LIST=y compiles
 out the CONFIG_LIST_HARDENED fast-path inline checks — the or_report
 symbols are called directly exactly as transcribed.
+
+## SYS-OBJPOOL-INLINE — objpool pop/push header-inline layer unmigrated (batch-0214 find)
+
+**Class**: structural divergence, load-bearing deviation, documented.
+**Finding**: upstream objpool_pop/push are `static inline` header functions
+(include/linux/objpool.h) compiled inline by every consumer; upstream
+exports nothing for them. The migration transcribed them as real
+cross-object functions with EXPORT_SYMBOL_GPL records upstream never has.
+test_objpool.ko (module) resolves them through the export mechanism —
+removing the exports fails modpost (verified). The boot-passing state
+requires this deviation until the exact fix lands.
+**Exact fix path**: transcribe the objpool.h inline layer (pop/push +
+__objpool_try_get_slot/__objpool_try_add_slot chains — cmpxchg_acquire,
+per-cpu wrap iteration, raw_local_irq machinery — all banked composition
+classes) as per-consumer inline compositions in test_objpool and any
+future consumers; then remove the real symbols and spurious exports.
+**Scope note**: this is the general header-inline transcription question
+— functions upstream consumers compile inline vs migration's cross-object
+real symbols. The xarray xas_* "missing exports" finding is the same
+class: upstream exports real xas functions; the migration transcribed
+xas machinery as per-consumer compositions — the exports can't exist
+because the real symbols don't. Both documented here as one structural
+class: HEADER-INLINE TRANSCRIPTION STRATEGY.

@@ -43,3 +43,56 @@ ns-gpl may need adding). Origin: batch-0212 systematic find
   regenerable from series-in-git.
 - Harness note banked in batch-0213 log: manifest --artifacts appends
   duplicates for refinement batches — dedupe step required.
+
+## Batch 0214 execution — adjudication matrix (complete)
+
+Bulk analysis: 856 upstream export sites across 151 migrated files parsed
+(regex on EXPORT_SYMBOL/GPL/NS literals), artifact emissions compared.
+Raw output: 798 match, 3 plain-should-be-gpl, 55 missing, 19 spurious.
+
+### TRUE divergences corrected
+1. irq_work.c.rs ×3 (irq_work_queue/run/sync): plain → GPL. The original
+   batch-0212 find; object-verified GPL strings now present.
+2. blake2s.c.rs ×3 spurious removed (blake2s_init/init_key/blake2s —
+   upstream header-inline only, no such exported symbols).
+3. gcd.c.rs ×1 spurious removed (efficient_ffs_key — upstream exports
+   only gcd).
+4. regset.c.rs ×2 missing added (regset_get/regset_get_alloc — plain,
+   upstream EXPORT_SYMBOL).
+5. iov_iter.c.rs: iov_iter_restore license corrected — FOR_MODULES is
+   __EXPORT_SYMBOL(sym, "GPL", "module:"mods) — custom global_asm
+   emission with GPL license + module-scoped namespace; object-verified
+   record layout (GPL\0 + module:vmw_vsock_virtio_transport_common +
+   aligned quad relocation).
+
+### FALSE POSITIVES adjudicated (no change — already exact)
+- kstrtox 'f' and from_user family: macro-generated exports
+  (kstrto_from_user instantiations expand EXPORT_SYMBOL(f)) — regex
+  artifact; artifact emissions correct.
+- string.c memset/memcpy/memmove family: arch-provided on x86;
+  lib/string.c versions compile out under __HAVE_ARCH_* — correct.
+- resend irq_inject_interrupt: CONFIG_GENERIC_IRQ_INJECTION absent —
+  compiles out upstream.
+- extable dereference_function_descriptor: CONFIG_HAVE_FUNCTION_DESCRIPTORS
+  unset on x86 — compiles out upstream.
+- vsprintf vbin_printf/bstr_printf: CONFIG_BINARY_PRINTF unset — both
+  functions AND their exports compile out upstream; artifact's
+  cross-config-completeness transcriptions correctly export nothing.
+- random32 prandom_warmup / mldsa mldsa_use_hint: EXPORT_SYMBOL_IF_KUNIT
+  = EXPORT_SYMBOL_NS(sym, "EXPORTED_FOR_KUNIT_TESTING") with KUNIT=y —
+  artifacts already emit exactly this. Correct.
+
+### STRUCTURAL findings documented (REMAINING_ISSUES)
+- SYS-OBJPOOL-INLINE: objpool pop/push are upstream header-inlines but
+  migration transcribed as real cross-object symbols; test_objpool.ko
+  module resolution requires the (upstream-spurious) exports — removal
+  fails modpost (verified). Exact fix: per-consumer inline composition
+  transcription. Exports restored with documentation.
+- xarray xas_* "missing" exports: same header-inline transcription
+  class — upstream exports real functions; migration transcribed
+  per-consumer compositions; the real symbols don't exist to export.
+  Documented as one structural class: HEADER-INLINE TRANSCRIPTION
+  STRATEGY.
+- int_sqrt64: upstream int_sqrt.c has a real exported int_sqrt64
+  implementation; artifact implements only int_sqrt — missing
+  FUNCTIONALITY (not just export). Queued as follow-up.
