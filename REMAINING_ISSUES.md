@@ -432,3 +432,22 @@ class: upstream exports real xas functions; the migration transcribed
 xas machinery as per-consumer compositions — the exports can't exist
 because the real symbols don't. Both documented here as one structural
 class: HEADER-INLINE TRANSCRIPTION STRATEGY.
+
+## SYS-ASM-ALTERNATIVES — x86 asm-alternatives transcription infrastructure (batch-0216 find)
+
+**Class**: infrastructure gap, pervasive, documented deviation path exists.
+**Finding**: 7.3.x removed CONFIG_X86_5LEVEL — LA57 detection is
+unconditionally runtime. Every pgtable_l5_enabled() ternary
+(MAX_PHYSMEM_BITS, VMALLOC_SIZE_TB, virtual mask shift) compiles as
+alternative-patched instruction selection with .altinstructions
+descriptors and .altinstr_aux fallback bitmap tests. The same
+static_cpu_has/asm-alternatives machinery underlies hundreds of
+cpu_feature_enabled sites kernel-wide. Rust cannot yet emit these
+sections. **Current path**: shim-mediation (rust/helpers compiles
+upstream inline verbatim — alternatives included, semantics exact,
+documented deviation: extern call vs inline-patched). First consumers:
+rust_helper_pfn_valid, rust_helper_is_ioremap_addr (batch 0216 iomem).
+**Exact fix**: implement .altinstructions/.altinstr_aux emission via
+global_asm with exact struct alt_instr descriptor format, then refine
+shim-mediated sites (the 0213/0214 sweep pattern). High value — the
+mechanism is pervasive across future arch-facing migration.

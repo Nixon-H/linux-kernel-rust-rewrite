@@ -1743,3 +1743,25 @@ pre-edit, proving the gate mirrors upstream exactly. Validation: compile
 zero-warning, build PASS, boot 1231/0, byte-exact closure both
 directions. Audit: 243/243 artifacts, 86/86 controls, 241/241
 deletions, zero errors.
+
+## Batch 0216 — kernel/iomem.c — CLOSED audit-clean
+
+memremap/memunmap + managed devres variants. Original target utsname.c
+rejected at scoping (CONFIG_UTS_NS unset — never compiles, object
+verification impossible); re-scoped to iomem.c as smallest
+compiled-unmigrated kernel file. Key findings: x86 overrides both
+arch_memremap_* (static fallbacks compile out); CONFIG_BUG unset makes
+all WARN emissions zero-byte with surviving control flow; region_intersects
+folded constants object-verified. FIRST-IN-PROGRAM machinery found:
+7.3.x asm-alternatives LA57 constant patching (pgtable_l5_enabled
+ternaries compile to alternative-patched instruction selections with
+.altinstructions descriptors). Decision: shim-mediate the two pervaded
+header inlines (rust_helper_pfn_valid/is_ioremap_addr compile upstream
+verbatim including alternatives — verified: the five consumed symbols
+moved into helpers.o intact, .altinstructions sections present);
+infrastructure batch for exact .altinstructions emission queued as
+SYS-ASM-ALTERNATIVES. Object verification: deviation exactly the
+predicted shape; .export_symbol identical 0x40 sections with same four
+records. Validation: compile zero-warning, build PASS, boot 1231/0,
+byte-exact closure both directions. Audit: 244/244 artifacts, 86/86
+controls, 242/242 deletions, zero errors.
