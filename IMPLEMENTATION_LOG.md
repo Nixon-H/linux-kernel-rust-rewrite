@@ -2210,3 +2210,49 @@ Validation: compile zero-warning (1.100.1), build PASS (#154), boot 1231/0
 with every boot-time skcipher self-test walking through migrated machinery,
 byte-exact closure both directions.
 Audit: 263/263 artifacts, 94/94 controls, 261/261 deletions, zero errors.
+
+## Batch 0236 — crypto/shash.c — CLOSED audit-clean + SYS-NEEDKEY sweep
+
+Synchronous hash type registration — 548 lines, the hash-family hub:
+desc-based API, block-only buffering machinery, export/import state
+management. Composite crypto_hash-y wiring (fourth composite batch).
+
+SYS-NEEDKEY systematic finding — continuous audit catching real divergence
+in closed work: CRYPTO_TFM_NEED_KEY is 0x00000001 (linux/crypto.h:147) but
+the batch-0235 skcipher artifact used 0x00000100 — which is the
+FORBID_WEAK_KEYS bit. Load-bearing in the emitted object: pristine init_tfm
+orl $0x1,(%rdi) vs migrated orb $0x1,0x1(%rdi) — bit 8 instead of bit 0,
+semantic corruption of both needkey marking and weak-key enforcement.
+Latent because boot-time self-tests always set keys before use. The
+previously-migrated aead.c.rs artifact had the correct value — the
+divergence was introduced in batch 0235's fresh constant set. Corrected,
+object re-verified (orb $0x1,(%rdi) — bit 0 correct; byte-width encoding
+is semantically identical LLVM optimization), patch 0235 surgically
+corrected, boot re-validated. Verification-gap lesson: flag constants must
+be cross-checked against object immediates in the SAME function, not just
+flag-mask compositions — the orl immediate IS the constant.
+
+Composition highlights — object-verified:
+- shash_alg layout probe-verified: init@0 update@8 final@0x10 finup@0x18
+  digest@0x20 export@0x28 import@0x30 export_core@0x38 import_core@0x40
+  setkey@0x48 init_tfm@0x50 exit_tfm@0x58 descsize@0x60 digestsize@0x68
+  statesize@0x6c base@0x70; crypto_shash base@0 (no cast adjustment)
+- set_needkey composition object-decoded: cmpq shash_no_setkey at alg+0x48
+  + testb $0x40 at alg+0x91 (OPTIONAL_KEY bit 0x4000 byte-1 test)
+- type static scalar region byte-identical after probe-decode correction:
+  CRYPTO_ALG_TYPE_SHASH=0x0e — the probe output "=$141" was digit
+  concatenation ($14 + next token's leading 1) — probe parsing lesson
+  banked: constants must be validated against object scalars
+- block-only finup machinery: trailing-length-byte arithmetic (blenp at
+  ctx+descsize-1, buf=blenp-bs), nonzero-retention bool semantics
+  (final_nonzero is bool 0/1, NOT the raw flag mask), update() positive-
+  return consumption algebra, export/import length-byte zeroing
+- free_instance subtract 0x78 object-verified (0x70 base + 8 alg head)
+- export/import pairing validation first-emission in prepare_alg;
+  cra_type install + SHASH|REQ_VIRT flag ORs exact
+- SHASH_DESC_ON_STACK 377-byte align-8 backing exact
+
+Validation: compile zero-warning (1.100.1), build PASS (#156), boot 1231/0
+with hash self-tests through the migrated type registration, byte-exact
+closure both directions.
+Audit: 264/264 artifacts, 94/94 controls, 262/262 deletions, zero errors.
