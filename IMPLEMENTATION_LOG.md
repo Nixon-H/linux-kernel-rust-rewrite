@@ -1945,3 +1945,20 @@ required for initcall-referenced init/exit. Validation: compile
 zero-warning, build PASS, boot 1231/0 with ecb template machinery
 exercised by crypto self-tests, byte-exact closure both directions.
 Audit: 255/255 artifacts, 88/88 controls, 253/253 deletions, zero errors.
+
+## Batch 0228 — crypto/cbc.c — CLOSED audit-clean
+
+CBC mode template — xor-chain walking loops + shared-simple lskcipher
+instantiation. Object convergence exceptional: create near instruction-
+identical (blocksize inst+0x6c, statesize inst+0x40, EINVAL immediate,
+encrypt/decrypt stores, free indirect at inst+0); undefineds IDENTICAL
+with zero shim usage — pure extern consumption. Stage-3 failure analysis:
+first boot panicked — zero initcall entry at level-6 start from
+@init_array+align-8 deviation in the global_asm emission; root-caused,
+fixed to the exact banked decompress form, vmlinux-verified pre-boot.
+New object-verification check class banked: initcall sections must be
+PROGBITS/align-1. Also caught: ecb.c.rs carries a dead wrong-value
+CRYPTO_LSKCIPHER_FLAG_FINAL constant (SYS-ECB-FINAL-CONST, cosmetic,
+logged). Validation: compile zero-warning, build PASS, boot 1231/0,
+byte-exact closure both directions. Audit: 256/256 artifacts, 88/88
+controls, 254/254 deletions, zero errors.

@@ -485,3 +485,14 @@ notation ("zero-static key" meant zero-initialized static, not NULL).
 Audit discipline note: verification-before-correction prevented an
 unneeded artifact modification. No action required — entry retained as
 a diligence record.
+
+## SYS-ECB-FINAL-CONST — cosmetic dead-constant error in ecb.c.rs
+
+kernel-rust/crypto/ecb.c.rs carries a dead definition
+`CRYPTO_LSKCIPHER_FLAG_FINAL = 0x1` — the correct upstream value is 0x2
+(CRYPTO_LSKCIPHER_FLAG_FINAL bit 1; CONT is bit 0). Dead code in ecb —
+the constant is never used there (ecb_crypt ignores flags) so the
+verified object is unaffected. Discovered in batch 0228 when the
+inherited definition collided with cbc's correct load-bearing use
+(pristine object-verified testb $0x2). Fix class: single-line correction
+to ecb.c.rs; no object impact; do with any future ecb-adjacent batch.

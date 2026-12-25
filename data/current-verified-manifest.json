@@ -1784,12 +1784,19 @@
    "kind": "c_source",
    "sha256": "7fa5697d194ff80f28e7a37ced63c90e8336c3683a865de79871a03ba7fee43d",
    "source_path": "crypto/ecb.c"
+  },
+  {
+   "artifact_path": "kernel-rust/crypto/cbc.c.rs",
+   "integrated_path": "crypto/cbc_rust.rs",
+   "kind": "c_source",
+   "sha256": "e41f15ace42d3d4d3ceaac7d31c9b2a1810e64192bbdd991ffda6443344dcd42",
+   "source_path": "crypto/cbc.c"
   }
  ],
  "control_files": {
   "crypto/Makefile": {
-   "bytes": 7556,
-   "sha256": "6dc6d64f6a68817201d61f4a2c041000442b4b1f600e75917438904de43757fd"
+   "bytes": 7561,
+   "sha256": "d279c4716f95959ac7f079b01ca27b9fd65c949b49c870125a42790a1c0b6d57"
   },
   "include/linux/bsearch.h": {
    "bytes": 279,
@@ -2393,7 +2400,8 @@
   "crypto/aead.c",
   "crypto/scatterwalk.c",
   "crypto/api.c",
-  "crypto/ecb.c"
+  "crypto/ecb.c",
+  "crypto/cbc.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2621,7 +2629,8 @@
   "0224-crypto-aead-rust.patch",
   "0225-crypto-scatterwalk-rust.patch",
   "0226-crypto-api-rust.patch",
-  "0227-crypto-ecb-rust.patch"
+  "0227-crypto-ecb-rust.patch",
+  "0228-crypto-cbc-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
