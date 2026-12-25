@@ -1,0 +1,65 @@
+diff --git a/lib/test_objpool_rust.rs b/lib/test_objpool_rust.rs
+index cab795b..da40140 100644
+--- a/lib/test_objpool_rust.rs
++++ b/lib/test_objpool_rust.rs
+@@ -198,20 +198,16 @@ unsafe fn preempt_disable() {
+     }
+ }
+ 
+-// preempt_enable composition note: upstream get/put_cpu uses preempt_enable
+-// (which includes the conditional schedule); the dec-and-test then
+-// conditional preempt_schedule composition is the exact CONFIG_PREEMPTION form.
+-#[allow(improper_ctypes)]
+-extern "C" {
+-    fn preempt_schedule();
+-}
++// preempt_enable composition note: upstream get/put_cpu uses preempt_enable;
++// the conditional schedule is the x86 inline-asm thunk call exactly
++// (object-verified batch 0210), not a C extern call.
+ 
+ #[inline(always)]
+ unsafe fn preempt_enable() {
+     unsafe {
+         barrier();
+         if preempt_count_dec_and_test() {
+-            preempt_schedule();
++            core::arch::asm!("call preempt_schedule_thunk", options(att_syntax));
+         }
+     }
+ }
+diff --git a/lib/vsprintf_rust.rs b/lib/vsprintf_rust.rs
+index e58ccc9..a731f47 100644
+--- a/lib/vsprintf_rust.rs
++++ b/lib/vsprintf_rust.rs
+@@ -998,7 +998,8 @@ unsafe fn restricted_pointer(buf: *mut c_char, end: *mut c_char, ptr: *const c_v
+ // - preempt_disable/enable exact for CONFIG_PREEMPTION=y x86-64:
+ //   inc/dec are per-cpu RMW on __preempt_count; dec-and-test uses the
+ //   zero flag exactly as upstream GEN_UNARY_RMWcc (decq + setz).
+-//   __preempt_schedule resolves to preempt_schedule (exported T symbol).
++//   __preempt_schedule is the inline-asm call to preempt_schedule_thunk
++//   exactly (x86 composition, object-verified batch 0210).
+ //   barrier() = compiler_fence exact.
+ // - rcu_read_lock/unlock for TREE_RCU non-PREEMPT_RCU: preempt_disable/
+ //   enable with RCU_STRICT_GRACE_PERIOD unset (no strict unlock call).
+@@ -1006,7 +1007,6 @@ unsafe fn restricted_pointer(buf: *mut c_char, end: *mut c_char, ptr: *const c_v
+ 
+ #[allow(improper_ctypes)]
+ unsafe extern "C" {
+-    fn preempt_schedule();
+     fn strlen(s: *const core::ffi::c_char) -> usize;
+ }
+ 
+@@ -1059,7 +1059,12 @@ unsafe fn preempt_enable() {
+     unsafe {
+         barrier();
+         if preempt_count_dec_and_test() {
+-            preempt_schedule();
++            // exact x86 composition: asm volatile("call
++            // preempt_schedule_thunk" : ASM_CALL_CONSTRAINT) — the
++            // thunk carries the asm-level calling discipline; a plain
++            // extern-call to preempt_schedule is object-level divergent
++            // (batch-0210 ground-truth find).
++            core::arch::asm!("call preempt_schedule_thunk", options(att_syntax));
+         }
+     }
+ }

@@ -340,6 +340,8 @@ in kernel/irq_work.o shows pure memory-reading conditions (cpu_is_offline,
 in_nmi) DO survive in upstream's compiled object (the __cpu_online_mask
 undefined reference proves it). Correct resolution: the warn machinery
 collapses but the condition evaluation is emitted and discarded. Audit
-note: task_work.c.rs (batch 0209) transcribed WARN_ON_ONCE(in_nmi()) as
-zero code — behaviorally inert (pure reads) but object-shape divergent;
-queued for refinement alongside the preempt composition.
+note: re-audit of task_work.c (batch 0209) shows NO divergence — its only
+WARN sites are the value-used WARN_ON_ONCE(task != current) (correctly
+transcribed) and the constant WARN_ON_ONCE(1) (genuinely zero code). The
+refined rule applies only to memory-reading discarded conditions;
+task_work needs no change.

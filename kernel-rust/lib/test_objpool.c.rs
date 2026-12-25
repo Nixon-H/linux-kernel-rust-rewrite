@@ -198,20 +198,16 @@ unsafe fn preempt_disable() {
     }
 }
 
-// preempt_enable composition note: upstream get/put_cpu uses preempt_enable
-// (which includes the conditional schedule); the dec-and-test then
-// conditional preempt_schedule composition is the exact CONFIG_PREEMPTION form.
-#[allow(improper_ctypes)]
-extern "C" {
-    fn preempt_schedule();
-}
+// preempt_enable composition note: upstream get/put_cpu uses preempt_enable;
+// the conditional schedule is the x86 inline-asm thunk call exactly
+// (object-verified batch 0210), not a C extern call.
 
 #[inline(always)]
 unsafe fn preempt_enable() {
     unsafe {
         barrier();
         if preempt_count_dec_and_test() {
-            preempt_schedule();
+            core::arch::asm!("call preempt_schedule_thunk", options(att_syntax));
         }
     }
 }

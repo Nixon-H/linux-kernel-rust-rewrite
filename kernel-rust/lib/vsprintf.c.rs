@@ -998,7 +998,8 @@ unsafe fn restricted_pointer(buf: *mut c_char, end: *mut c_char, ptr: *const c_v
 // - preempt_disable/enable exact for CONFIG_PREEMPTION=y x86-64:
 //   inc/dec are per-cpu RMW on __preempt_count; dec-and-test uses the
 //   zero flag exactly as upstream GEN_UNARY_RMWcc (decq + setz).
-//   __preempt_schedule resolves to preempt_schedule (exported T symbol).
+//   __preempt_schedule is the inline-asm call to preempt_schedule_thunk
+//   exactly (x86 composition, object-verified batch 0210).
 //   barrier() = compiler_fence exact.
 // - rcu_read_lock/unlock for TREE_RCU non-PREEMPT_RCU: preempt_disable/
 //   enable with RCU_STRICT_GRACE_PERIOD unset (no strict unlock call).
@@ -1006,7 +1007,6 @@ unsafe fn restricted_pointer(buf: *mut c_char, end: *mut c_char, ptr: *const c_v
 
 #[allow(improper_ctypes)]
 unsafe extern "C" {
-    fn preempt_schedule();
     fn strlen(s: *const core::ffi::c_char) -> usize;
 }
 
@@ -1059,7 +1059,12 @@ unsafe fn preempt_enable() {
     unsafe {
         barrier();
         if preempt_count_dec_and_test() {
-            preempt_schedule();
+            // exact x86 composition: asm volatile("call
+            // preempt_schedule_thunk" : ASM_CALL_CONSTRAINT) — the
+            // thunk carries the asm-level calling discipline; a plain
+            // extern-call to preempt_schedule is object-level divergent
+            // (batch-0210 ground-truth find).
+            core::arch::asm!("call preempt_schedule_thunk", options(att_syntax));
         }
     }
 }
