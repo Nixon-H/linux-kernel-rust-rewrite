@@ -1883,3 +1883,15 @@ family is now complete across five files with shared mirror/composition
 infrastructure. Validation: compile zero-warning, build PASS, boot
 1231/0, byte-exact closure both directions. Audit: 252/252 artifacts,
 86/86 controls, 250/250 deletions, zero errors.
+
+## Batch 0225 — crypto/scatterwalk.c — CLOSED audit-clean
+
+Scatterlist walking primitives. Deep object convergence: sg_next bit
+composition and the x86 page_address composition both instruction-
+identical (vmemmap PC32 load, shlq 6 phys translation, page_offset_base
+add). Object verification caught an address-of-vs-value transcription
+error in the extern static read — exactly the divergence class the
+discipline exists for. HIGHMEM compile-outs documented per precedent.
+Validation: compile zero-warning, build PASS, boot 1231/0, byte-exact
+closure both directions. Audit: 253/253 artifacts, 86/86 controls,
+251/251 deletions, zero errors.
