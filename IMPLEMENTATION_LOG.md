@@ -2167,3 +2167,46 @@ Validation: compile zero-warning (1.100.1), build PASS (#153), boot 1231/0
 with XTS self-test vectors exercised (xts(aes) is a primary FIPS-mode test
 vector), byte-exact closure both directions.
 Audit: 262/262 artifacts, 93/93 controls, 260/260 deletions, zero errors.
+
+## Batch 0235 — crypto/skcipher.c — CLOSED audit-clean
+
+THE skcipher type hub — 886 lines, the capstone of the template-family vein:
+walk machinery core, type registration, setkey/export/import dispatch,
+simple-instance family. This batch eliminates the largest remaining extern
+boundary: every migrated template (ecb/cbc/ctr/cts/xts) consumed skcipher
+walk + registration entry points from C — they now consume Rust at link time.
+
+Composition highlights — object-verified against pristine:
+- skcipher_walk union-overlay layout probe-confirmed: src/dst consumer view
+  overlays in/out scatter_walk at +0/+0x18; nbytes@0x30 total@0x34
+  page@0x38 buffer@0x40 oiv@0x48 iv@0x50 ivsize@0x58 flags@0x5c
+  blocksize@0x60 stride@0x64 alignmask@0x68
+- walk_done flow correction caught pre-closure: scatterwalk_done_dst runs
+  for fast/DIFF/COPY paths but NOT slow (goto dst_done); res>0 clamp after
+  dst_done; memcpy_to_scatterwalk uses walk->out.addr as slow-path source
+- in_hardirq composition first-in-program: testb $0xf at preempt_count+2
+  (hardirq nibble), gs-relative per-cpu access via Intel-syntax asm with
+  32S relocation — EDEADLK=35 immediate verified 0xffffffdd
+- page-physics in next_fast: sg_page+offset_in_page diff arithmetic through
+  vmemmap — banked scatterwalk inline copies reused exactly
+- variable-size kmalloc → direct __kmalloc_noprof extern (no cache chain —
+  object-verified undefined); constant-size instance alloc 0x230 → shim
+  (movl $0x230 object-confirmed)
+- spawn alg at inst+0x210, tmpl->name at tmpl+0x50, grab type=1/mask|0xf —
+  all instruction-identical to pristine alloc_instance_simple
+- free_instance subtract 0x60 object-corrected (s.base at inst+0x60 — head
+  padding algebra offsetof(skcipher_alg, base)=0x58 + alg@8)
+- crypto_lskcipher_export/import are STATIC in-file functions — not externs;
+  ivs PTR_ALIGN+ivsize copy compositions exact
+- EDEADLK errno literal; ENOKEY=126; GFP_KERNEL=0xcc0/ATOMIC=0x820 probe-
+  verified (kzalloc 0xdc0 = KERNEL|ZERO 0x100 algebra resolved)
+- crypto_type static rodata shape matches aead family precedent;
+  tfmsize=8 algsize=0x58; modinfo crypto_skcipher-prefix composite entries
+  incl description string
+- register_skciphers array stride 0x1e0 = sizeof(skcipher_alg); countdown
+  wrapping arithmetic; panic machinery eliminated throughout
+
+Validation: compile zero-warning (1.100.1), build PASS (#154), boot 1231/0
+with every boot-time skcipher self-test walking through migrated machinery,
+byte-exact closure both directions.
+Audit: 263/263 artifacts, 94/94 controls, 261/261 deletions, zero errors.
