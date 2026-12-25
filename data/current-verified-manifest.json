@@ -1735,12 +1735,19 @@
    "kind": "c_source",
    "sha256": "ddf62e3a8562845994acd476a4db96235a5821e4cc71beed8a87e7668a86ff18",
    "source_path": "crypto/kpp.c"
+  },
+  {
+   "artifact_path": "kernel-rust/crypto/sig.c.rs",
+   "integrated_path": "crypto/sig_rust.rs",
+   "kind": "c_source",
+   "sha256": "0ddb76b101dff23f65fec7e8d3bf336a503c9bcbf3bbb2fa33bfd171239d2203",
+   "source_path": "crypto/sig.c"
   }
  ],
  "control_files": {
   "crypto/Makefile": {
-   "bytes": 7521,
-   "sha256": "98a4af867db467069da4db502840e65b97c7d3bbf8c1df300a1bfdcd7fab9a16"
+   "bytes": 7526,
+   "sha256": "046e6b68b55475a506ab3e84d04cdf8168ac37cb14d6200315c670128f86bc03"
   },
   "include/linux/bsearch.h": {
    "bytes": 279,
@@ -2329,7 +2336,8 @@
   "kernel/ksysfs.c",
   "kernel/notifier.c",
   "crypto/cipher.c",
-  "crypto/kpp.c"
+  "crypto/kpp.c",
+  "crypto/sig.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2550,7 +2558,8 @@
   "0217-kernel-ksysfs-rust.patch",
   "0218-kernel-notifier-rust.patch",
   "0219-crypto-cipher-rust.patch",
-  "0220-crypto-kpp-rust.patch"
+  "0220-crypto-kpp-rust.patch",
+  "0221-crypto-sig-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

@@ -1831,3 +1831,17 @@ fragmented emission (audited spurious precedent). Validation: compile
 zero-warning, build PASS, boot 1231/0, byte-exact closure both
 directions. Audit: 248/248 artifacts, 86/86 controls, 246/246 deletions,
 zero errors.
+
+## Batch 0221 — crypto/sig.c — CLOSED audit-clean
+
+Public Key Signature type registration — near-isomorphic to kpp with
+sig-specific divergences object-verified (base@0 pointer identity,
+0x48/0x50 container arithmetic, type=7). First-in-program macro
+double-evaluation exactness: DIV_ROUND_UP_POW2 evaluates n twice —
+crypto_sig_keysize transcribed as double indirect call exactly as
+upstream (object-verified: exactly 2 callq in both objects); a cached
+single-call transcription would be observably wrong for stateful
+callbacks. prepare_alg default-installation branch structure exact.
+Validation: compile zero-warning, build PASS, boot 1231/0, byte-exact
+closure both directions. Audit: 249/249 artifacts, 86/86 controls,
+247/247 deletions, zero errors.
