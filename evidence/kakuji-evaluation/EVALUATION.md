@@ -217,3 +217,23 @@ hardware-bootable Rust kernel code. The projects would converge if machine
 translation were ever used to bootstrap per-file migrations — but the output
 quality gap (machine expressions vs idiomatic Rust) means human-grade
 transcription remains necessary for the final artifact regardless.
+
+---
+
+## Independent re-verification (parallel-wave epoch, batch 0243+)
+
+Re-inspected during the parallel-wave era with fresh eyes; every load-bearing
+claim confirmed against source:
+
+- `tools/kernel-build/src/command.rs:282` — the translate step objcopies the
+  compiled vmlinux to a flat binary, then runs a probe-generated translator
+  over it: machine code in, Rust out. No C source is ever translated.
+- `src/machine/cpu.rs` — instruction-level decode/emit with explicit
+  `untranslated kernel instruction` / `unsupported instruction` diagnostics;
+  `#![forbid(unsafe_code)]` in the translation probe.
+- The guest execution model is an aarch64 interpreter/translator pair with
+  virtual board hardware — a UML-class runtime, not a kernel-tree port.
+
+Verdict unchanged: orthogonal. The evaluation remains closed — no artifact,
+pipeline component, or verification technique transfers to source-level
+migration beyond the documented validation-philosophy lessons.
