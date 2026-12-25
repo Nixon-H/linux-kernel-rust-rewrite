@@ -1929,3 +1929,19 @@ site. The false positive traced to misreading batch-0223 evidence
 notation. REMAINING_ISSUES entry corrected; no artifact changes needed.
 Audit-diligence record: verification-before-correction prevented
 unwarranted modification of correct artifacts.
+
+## Batch 0227 — crypto/ecb.c — CLOSED audit-clean
+
+ECB mode template — first lskcipher instantiation machinery. Key
+structural decode: the co.base container_of composition — crt_alg/spawn
+pointers reference the crypto_instance alg overlay, not the lskcipher_alg
+start. Object verification caught the initial direct-cast transcription
+(mine emitted 0x1e0 vs pristine 0x1a0 spawn arithmetic); the upstream
+container_of(-0x40) composition reproduces movl $0x1a0 instruction-
+identical. Layout algebra closed via kernel-compiled offsetof probe
+(sizeof crypto_alg 0x188, instance 0x1e8, crypto_instance ctx 0x1a0).
+Also caught: rustc internalizes private functions — no_mangle roots
+required for initcall-referenced init/exit. Validation: compile
+zero-warning, build PASS, boot 1231/0 with ecb template machinery
+exercised by crypto self-tests, byte-exact closure both directions.
+Audit: 255/255 artifacts, 88/88 controls, 253/253 deletions, zero errors.
