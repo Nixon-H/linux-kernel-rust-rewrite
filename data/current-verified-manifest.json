@@ -1999,14 +1999,14 @@
    "artifact_path": "kernel-rust/lib/kunit/hooks.c.rs",
    "integrated_path": "lib/kunit/hooks_rust.rs",
    "kind": "rust_source",
-   "sha256": "0f9b776de12505691caaf1f59be4732eee719af50527fd4b07a5b453796338ec",
+   "sha256": "0df3bbc94b5c76c4abc77aa1f4dae5bf50b35e4ec1fecd6f82d929d405b13884",
    "source_path": "lib/kunit/hooks.c"
   },
   {
    "artifact_path": "kernel-rust/lib/kunit/try-catch.c.rs",
    "integrated_path": "lib/kunit/try-catch_rust.rs",
    "kind": "rust_source",
-   "sha256": "8eb1df8fb3e99547654cc95a702794cbf66198945567816fd860a5e3b56c577b",
+   "sha256": "bd888b5ab9c5460875f6bcd34d8454f73df53e6d07d111cb5b3021084c05ea65",
    "source_path": "lib/kunit/try-catch.c"
   },
   {
@@ -2022,6 +2022,62 @@
    "kind": "rust_source",
    "sha256": "00c3fa08de6b6ee34489031d79d9a8e8d058fe8a3d2bf10229635158d93294bd",
    "source_path": "lib/zstd/zstd_decompress_module.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/kunit/user_alloc.c.rs",
+   "integrated_path": "lib/kunit/user_alloc_rust.rs",
+   "kind": "rust_source",
+   "sha256": "7333d08d88b3386d826f0dc1261b51e63e340a29cb3e3ba08cf4270ec3c18232",
+   "source_path": "lib/kunit/user_alloc.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/kunit/bug.c.rs",
+   "integrated_path": "lib/kunit/bug_rust.rs",
+   "kind": "rust_source",
+   "sha256": "fcb2a63d4ef03a7eebde0e87c37252c885b65403c9a04552caf9d7fb8617563e",
+   "source_path": "lib/kunit/bug.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/kunit/static_stub.c.rs",
+   "integrated_path": "lib/kunit/static_stub_rust.rs",
+   "kind": "rust_source",
+   "sha256": "239752eafa3af1848cbfb7860d241735b92667b161349b22a72662ed98d294ed",
+   "source_path": "lib/kunit/static_stub.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/irq/kexec.c.rs",
+   "integrated_path": "kernel/irq/kexec_rust.rs",
+   "kind": "rust_source",
+   "sha256": "515cf6fe57503b47b5acfd701825795edc3e5f80f649a8ce43ae69e0c7cb2524",
+   "source_path": "kernel/irq/kexec.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/irq/autoprobe.c.rs",
+   "integrated_path": "kernel/irq/autoprobe_rust.rs",
+   "kind": "rust_source",
+   "sha256": "67c4b2339fe69ae76e6c97643464b4253b43924b5eef25ead00a6df755f70d99",
+   "source_path": "kernel/irq/autoprobe.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/time/posix-stubs.c.rs",
+   "integrated_path": "kernel/time/posix-stubs_rust.rs",
+   "kind": "rust_source",
+   "sha256": "1c501a4b03fdf00f120c9442ae5bb3f0c4495f49c5919df67a66070fa89acc95",
+   "source_path": "kernel/time/posix-stubs.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/decompress_unxz.c.rs",
+   "integrated_path": "lib/decompress_unxz_rust.rs",
+   "kind": "rust_source",
+   "sha256": "fd6c839ea28c3a15660a57a82846dcfe6f51f1423d74254896b874668ea792ec",
+   "source_path": "lib/decompress_unxz.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/decompress_unlzo.c.rs",
+   "integrated_path": "lib/decompress_unlzo_rust.rs",
+   "kind": "rust_source",
+   "sha256": "d47968dd593049a0e5529c6eed5d2b7bdd15912396bf4387e31ac1f3fbed69c2",
+   "source_path": "lib/decompress_unlzo.c"
   }
  ],
  "control_files": {
@@ -2050,8 +2106,8 @@
    "sha256": "9afd8fc9df81317d30a0e003777705e1732bf1d0a0192e97c160b04baf54bc3d"
   },
   "kernel/irq/Makefile": {
-   "bytes": 874,
-   "sha256": "db25bdbdf8281e28b8c80fc5d8ab5cd0065f8fcef9c49844f7209e70afa73e51"
+   "bytes": 884,
+   "sha256": "a4c80f133a2006cadbd6c42ce00484a81830e1158bc66514ff823ca10f6a36c8"
   },
   "kernel/locking/Makefile": {
    "bytes": 1435,
@@ -2066,16 +2122,16 @@
    "sha256": "f3424aec9d33a1702ee07ef9dc9c8e275c65ad7abfa4b41fb2231f5c2d6c42c9"
   },
   "kernel/time/Makefile": {
-   "bytes": 1276,
-   "sha256": "f6ccae03162ac871a7a6e3e3ba520ed947ca67665aac7d8d2e0447ac221d5504"
+   "bytes": 1281,
+   "sha256": "3884f919cbf52a7aed79bf89e698022c2bd436d9424da7dd2134a523e4f6a1e6"
   },
   "lib/Kconfig.debug": {
    "bytes": 122214,
    "sha256": "035be7a760462142893813b9226ba03cd81cff6a72a25566b097d26ee8daa7ce"
   },
   "lib/Makefile": {
-   "bytes": 12898,
-   "sha256": "d2cd59cbe156c1ccb395d1f27c62813bdf76d153457ea03e09b65264bd9ae455"
+   "bytes": 12908,
+   "sha256": "bb0422383e2bfe6a8697f5be5ebf2118e7f2cbadfa04da29676cbbfe0decbe8e"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -2408,6 +2464,10 @@
   "lib/zlib_inflate/Makefile": {
    "bytes": 624,
    "sha256": "92c80b46ad2ee0563f305cd6129c8dad7ca37fdc4868334fd6d1365690a697cf"
+  },
+  "lib/kunit/Makefile": {
+   "bytes": 855,
+   "sha256": "d2a281b563aa9c040e4f04493272c19dd5fddea173a563b46e8e465b024f5616"
   }
  },
  "deleted_c_sources": [
@@ -2697,7 +2757,13 @@
   "lib/kunit/hooks.c",
   "lib/kunit/try-catch.c",
   "lib/radix_tree_support.c",
-  "lib/zstd/zstd_decompress_module.c"
+  "lib/zstd/zstd_decompress_module.c",
+  "lib/kunit/user_alloc.c",
+  "lib/kunit/bug.c",
+  "lib/kunit/static_stub.c",
+  "kernel/irq/kexec.c",
+  "kernel/irq/autoprobe.c",
+  "kernel/time/posix-stubs.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2711,6 +2777,14 @@
   "lib/ctype.c": {
    "bytes": 1426,
    "sha256": "1675d7654e76e66979b031d05570f73438f1f3808fca8c6f1d51274181ad2d59"
+  },
+  "lib/decompress_unxz.c": {
+   "bytes": 11362,
+   "sha256": "97b26c43e0c5649dc4f7cf2f82142b28cc2654392b328f14e77bd934c0bde559"
+  },
+  "lib/decompress_unlzo.c": {
+   "bytes": 6543,
+   "sha256": "62fc8fb05170c8225ffa3d5df1a32afd76944623e2dca1919a9d832a7997086f"
   }
  },
  "format": 1,
@@ -2943,7 +3017,8 @@
   "0242-crypto-aes-glue-rust.patch",
   "0243-wave1-lib-family-rust.patch",
   "0244-wave2a-zlib-zstd-rust.patch",
-  "0245-wave2b-gcm-kunit-smalllib-rust.patch"
+  "0245-wave2b-gcm-kunit-smalllib-rust.patch",
+  "0246-wave3-kunit-irq-time-decompress-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

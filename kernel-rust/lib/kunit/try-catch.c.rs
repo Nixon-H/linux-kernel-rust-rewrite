@@ -68,6 +68,9 @@ unsafe fn refcount_dec_and_test(r: *mut bindings::refcount_t) -> bool {
     let old = unsafe { atomic_fetch_sub_release(1, refs) };
 
     if old > 0 && old == 1 {
+        // x86 smp_acquire__after_ctrl_dep() is a compiler barrier; it has no
+        // instruction emission but is part of the exact memory ordering.
+        core::sync::atomic::compiler_fence(Ordering::Acquire);
         return true;
     }
 
@@ -260,3 +263,15 @@ pub unsafe extern "C" fn kunit_try_catch_run(
 
 kernel::export_c_symbol_gpl!(kunit_try_catch_throw);
 kernel::export_c_symbol_gpl!(kunit_try_catch_run);
+
+// __ADDRESSABLE entries emitted by upstream EXPORT_SYMBOL_GPL. One ordered
+// global_asm block preserves the pristine reverse export order.
+core::arch::global_asm!(
+    ".section \".discard.addressable\", \"aw\"",
+    ".balign 8",
+    "__UNIQUE_ID_addressable_kunit_try_catch_run:",
+    ".quad kunit_try_catch_run",
+    "__UNIQUE_ID_addressable_kunit_try_catch_throw:",
+    ".quad kunit_try_catch_throw",
+    ".previous",
+);

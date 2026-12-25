@@ -142,3 +142,25 @@ the commit, not the source comments.
   paths — the reconstruction audit resolves them relative to the patches
   directory; a full-path entry makes the patch "missing" and cascades into
   false deletions-still-present errors. Same for manifest patch_series.
+- **DECOMPRESSOR DUAL-USE CONSTRAINT**: lib/decompress_un*.c files are
+  textually #included by arch/x86/boot/compressed/misc.c for the preboot
+  STATIC environment. They can NEVER be deleted. The correct treatment:
+  migrate the kernel-side object to Rust (Makefile wires _rust.o), keep
+  the pristine C file in-tree as an explicit_c_boundary_files entry.
+  The preboot static instance is a separate compilation unit by upstream
+  design — honest boundary documentation, not a C dependency of the
+  kernel-side implementation.
+- **kmalloc size-class dispatch**: compile-time-constant small allocations
+  (<=8K power-of-2-ish) compile to __kmalloc_cache_noprof with a cache
+  pointer loaded at a size-class-specific offset into kmalloc_caches +
+  GFP 0xcc0; large/variable allocations go to __kmalloc_large_noprof with
+  GFP 0x40c0. Object-verify which per call site — do not assume.
+- **POST-INTEGRATION ARTIFACT MUTATIONS**: artifacts must not change after
+  integration without re-verification + manifest hash update — the audit
+  compares canonical hashes and ANY drift fails the batch. Improvements
+  (like adding .discard.addressable fidelity) are welcome but must flow
+  through the integration pipeline, not silent rewrites.
+- **.discard.addressable**: upstream EXPORT_SYMBOL emits __ADDRESSABLE
+  anti-elimination scaffolding in reverse export order with UNIQUE_ID
+  numbers. Byte-exact fidelity requires emitting it in one ordered
+  global_asm block.

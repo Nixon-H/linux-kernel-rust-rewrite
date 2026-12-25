@@ -55,3 +55,15 @@ pub static mut kunit_hooks: KunitHooksTable = KunitHooksTable {
 
 kernel::export_c_symbol!(kunit_running);
 kernel::export_c_symbol!(kunit_hooks);
+
+// __ADDRESSABLE entries emitted by upstream EXPORT_SYMBOL. One ordered
+// global_asm block preserves the pristine reverse export order.
+core::arch::global_asm!(
+    ".section \".discard.addressable\", \"aw\"",
+    ".balign 8",
+    "__UNIQUE_ID_addressable_kunit_hooks:",
+    ".quad kunit_hooks",
+    "__UNIQUE_ID_addressable_kunit_running:",
+    ".quad kunit_running",
+    ".previous",
+);

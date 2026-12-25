@@ -2507,3 +2507,21 @@ lib/zstd/zstd_decompress_module.c (parent — 17/17 exports exact).
 New lesson: EXPORT_SYMBOL vs EXPORT_SYMBOL_GPL emit different
 .export_symbol content — GPL carries inline license string, plain exports
 zero first quad. Banked in playbook.
+
+## Batch 0246 — wave-3 first merge: kunit/irq/time/decompressors (297 artifacts)
+
+Eight files: kunit user_alloc+bug+static_stub (subagents E/J), irq kexec+autoprobe
+(subagent I), time posix-stubs (subagent H), decompressors unlzo+unxz (parent).
+Boot 1224/224/0 identical. Audit 297/297 zero errors.
+
+New lessons banked: (1) DECOMPRESSOR DUAL-USE — lib/decompress_un*.c are
+textually included by arch/x86/boot/compressed/misc.c for the preboot STATIC
+environment; kernel-side object migrates to Rust, pristine C remains as
+explicit_c_boundary_files entries — honest architectural boundary, first
+decompressor instances. (2) kmalloc compile-time size-class dispatch: small
+constant allocations use __kmalloc_cache_noprof with cache pointer at
+size-class offset into kmalloc_caches (0x5c for 4096) + GFP 0xcc0; large use
+__kmalloc_large_noprof + 0x40c0. (3) Post-integration artifact mutations must
+flow through re-verification + manifest update — subagent E's legitimate
+.discard.addressable fidelity improvements were verified and accepted through
+the pipeline. (4) gen_batch_patch must not emit deletions for boundary files.
