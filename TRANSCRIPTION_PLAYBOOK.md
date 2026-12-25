@@ -138,3 +138,7 @@ the commit, not the source comments.
   +8. Check pristine bytes — never assume GPL. Export-shim files replicate
   the section with one global_asm unit in pristine order plus the
   .discard.addressable section in reverse order with UNIQUE_ID numbers.
+- **Series entries must be BARE filenames** (`0245-foo.patch`), never full
+  paths — the reconstruction audit resolves them relative to the patches
+  directory; a full-path entry makes the patch "missing" and cascades into
+  false deletions-still-present errors. Same for manifest patch_series.

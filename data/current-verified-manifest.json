@@ -1987,12 +1987,47 @@
    "kind": "rust_source",
    "sha256": "b56e82597752da025b982edab8f3abc7e1228a8191ff87e1cf1edf63193eacab",
    "source_path": "lib/zstd/zstd_common_module.c"
+  },
+  {
+   "artifact_path": "kernel-rust/crypto/gcm.c.rs",
+   "integrated_path": "crypto/gcm_rust.rs",
+   "kind": "rust_source",
+   "sha256": "abc7801abc3375495ce9507533d19f185dbb9cfe2acf8b83a93b2fb70c91c063",
+   "source_path": "crypto/gcm.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/kunit/hooks.c.rs",
+   "integrated_path": "lib/kunit/hooks_rust.rs",
+   "kind": "rust_source",
+   "sha256": "0f9b776de12505691caaf1f59be4732eee719af50527fd4b07a5b453796338ec",
+   "source_path": "lib/kunit/hooks.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/kunit/try-catch.c.rs",
+   "integrated_path": "lib/kunit/try-catch_rust.rs",
+   "kind": "rust_source",
+   "sha256": "8eb1df8fb3e99547654cc95a702794cbf66198945567816fd860a5e3b56c577b",
+   "source_path": "lib/kunit/try-catch.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/radix_tree_support.c.rs",
+   "integrated_path": "lib/radix_tree_support_rust.rs",
+   "kind": "rust_source",
+   "sha256": "6a721a74e26474f76c0f13bf0f757f318b87de414d7e326d681ff1a78e075deb",
+   "source_path": "lib/radix_tree_support.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/zstd/zstd_decompress_module.c.rs",
+   "integrated_path": "lib/zstd/zstd_decompress_module_rust.rs",
+   "kind": "rust_source",
+   "sha256": "00c3fa08de6b6ee34489031d79d9a8e8d058fe8a3d2bf10229635158d93294bd",
+   "source_path": "lib/zstd/zstd_decompress_module.c"
   }
  ],
  "control_files": {
   "crypto/Makefile": {
-   "bytes": 7626,
-   "sha256": "2ce9ee770965c53ae2b143d7e271df862e195e402cbe1091937d1ec3243adfe6"
+   "bytes": 7631,
+   "sha256": "e9cdf765d4fb67ae36882281ac18b3293c1523a7e5aa7606ecf124dd4a899815"
   },
   "include/linux/bsearch.h": {
    "bytes": 279,
@@ -2039,8 +2074,8 @@
    "sha256": "035be7a760462142893813b9226ba03cd81cff6a72a25566b097d26ee8daa7ce"
   },
   "lib/Makefile": {
-   "bytes": 12893,
-   "sha256": "49add2d997cf36c94cde196d4e469117a97a33e5b2d1f3437388fa35a006339e"
+   "bytes": 12898,
+   "sha256": "d2cd59cbe156c1ccb395d1f27c62813bdf76d153457ea03e09b65264bd9ae455"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -2089,10 +2124,6 @@
   "lib/math/tests/Makefile": {
    "bytes": 455,
    "sha256": "cc4238f562e3e1c6404dfdd3d4142376edc936964a5cb91dd35e4f7805486e48"
-  },
-  "lib/radix_tree_support.c": {
-   "bytes": 459,
-   "sha256": "f50850142690f52e1c3a29ca60c945a760cf80c30cd19ad07b6d532d4603f57c"
   },
   "lib/tests/Makefile": {
    "bytes": 3097,
@@ -2371,8 +2402,8 @@
    "sha256": "d48b3a9db6d8e94b0d77a080fc37e6bf7e3d1ab28f70623101627af20780d234"
   },
   "lib/zstd/Makefile": {
-   "bytes": 1503,
-   "sha256": "58657dcac1f937840b7bdb66f567b9fae00490610b9eefe9e8108887f563a7a0"
+   "bytes": 1508,
+   "sha256": "219f8c3065839718fbd3c0a369500142186ddbfe376433d9d4ab2846959c25cc"
   },
   "lib/zlib_inflate/Makefile": {
    "bytes": 624,
@@ -2661,7 +2692,12 @@
   "lib/zlib_inflate/infutil.c",
   "lib/zlib_inflate/inftrees.c",
   "lib/zlib_inflate/inflate_syms.c",
-  "lib/zstd/zstd_common_module.c"
+  "lib/zstd/zstd_common_module.c",
+  "crypto/gcm.c",
+  "lib/kunit/hooks.c",
+  "lib/kunit/try-catch.c",
+  "lib/radix_tree_support.c",
+  "lib/zstd/zstd_decompress_module.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2906,7 +2942,8 @@
   "0241-lib-crypto-aes-rust.patch",
   "0242-crypto-aes-glue-rust.patch",
   "0243-wave1-lib-family-rust.patch",
-  "0244-wave2a-zlib-zstd-rust.patch"
+  "0244-wave2a-zlib-zstd-rust.patch",
+  "0245-wave2b-gcm-kunit-smalllib-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

@@ -2496,3 +2496,14 @@ inflate_syms holds the 7 exports byte-exact. Subagent verification depth
 notable: export_symbol section bytes+relocations exact, rodata pointer-table
 relocations 108/108 exact, string pools byte-exact, userspace semantic smoke
 tests. Independent stage-3 review confirmed all gates per file before wiring.
+
+## Batch 0245 — wave-2b merged parallel integration (in flight)
+
+Five files: crypto/gcm.c (GCM AEAD template — Subagent D, parent-verified:
+.data/.rodata/.modinfo byte-exact), lib/kunit/hooks.c + try-catch.c
+(Subagent E), lib/radix_tree_support.c (Subagent F),
+lib/zstd/zstd_decompress_module.c (parent — 17/17 exports exact).
+
+New lesson: EXPORT_SYMBOL vs EXPORT_SYMBOL_GPL emit different
+.export_symbol content — GPL carries inline license string, plain exports
+zero first quad. Banked in playbook.
