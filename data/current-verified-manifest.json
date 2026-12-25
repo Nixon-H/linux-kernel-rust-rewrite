@@ -2141,6 +2141,48 @@
    "kind": "rust_source",
    "sha256": "a517d6495743462f9e859f300edc1641c06b189efd80f6f5fb357a8f1ccba1b0",
    "source_path": "kernel/irq/devres.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/dump_stack.c.rs",
+   "integrated_path": "lib/dump_stack_rust.rs",
+   "kind": "rust_source",
+   "sha256": "5475501853837201cad619be55a9f84a37ced59137252213d631d86c6895a50d",
+   "source_path": "lib/dump_stack.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/kunit/string-stream.c.rs",
+   "integrated_path": "lib/kunit/string-stream_rust.rs",
+   "kind": "rust_source",
+   "sha256": "0fea2aba51b058ddba35f1e717926383c33eca9f0a18638fa925bb0f6bbd26ff",
+   "source_path": "lib/kunit/string-stream.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/kunit/assert.c.rs",
+   "integrated_path": "lib/kunit/assert_rust.rs",
+   "kind": "rust_source",
+   "sha256": "9cb1fa31574e713bcf3326ab4d6462382638eeb9e766cff60c43cd7cb6253ac8",
+   "source_path": "lib/kunit/assert.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/time/tick-common.c.rs",
+   "integrated_path": "kernel/time/tick-common_rust.rs",
+   "kind": "rust_source",
+   "sha256": "9637ceb9a6c94d3f163a9d4c694da6878f14642e3451628662518b539c7a5541",
+   "source_path": "kernel/time/tick-common.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/decompress_unlz4.c.rs",
+   "integrated_path": "lib/decompress_unlz4_rust.rs",
+   "kind": "rust_source",
+   "sha256": "e01ca694e1fbf75468e0471cf6e8c0516eaafdef8cce11671b7c5dc03cce69d0",
+   "source_path": "lib/decompress_unlz4.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/decompress_inflate.c.rs",
+   "integrated_path": "lib/decompress_inflate_rust.rs",
+   "kind": "rust_source",
+   "sha256": "bf9be911e539fac0b1ebf55c078f695848229e087a4106cb2f8a3bcf954f71de",
+   "source_path": "lib/decompress_inflate.c"
   }
  ],
  "control_files": {
@@ -2185,16 +2227,16 @@
    "sha256": "f3424aec9d33a1702ee07ef9dc9c8e275c65ad7abfa4b41fb2231f5c2d6c42c9"
   },
   "kernel/time/Makefile": {
-   "bytes": 1291,
-   "sha256": "a25f8d8f36e5a73b194f619f68794a24c5a41a34982605ac7200f70448adf0f7"
+   "bytes": 1296,
+   "sha256": "7201169809b9d21ee373baa41bd6eb7a3ecb1a25eabb678d614f42faa277921b"
   },
   "lib/Kconfig.debug": {
    "bytes": 122214,
    "sha256": "035be7a760462142893813b9226ba03cd81cff6a72a25566b097d26ee8daa7ce"
   },
   "lib/Makefile": {
-   "bytes": 12918,
-   "sha256": "2102e82d061c4f8eddecf88be264a5cfeeb58d74b4bfe46ee1a21605d06549fd"
+   "bytes": 12933,
+   "sha256": "97e2b2bbb03de058b9ffe142ddba9235814a0c0c5714a506605527c2cc863d87"
   },
   "lib/crc/.kunitconfig": {
    "bytes": 212,
@@ -2529,8 +2571,8 @@
    "sha256": "92c80b46ad2ee0563f305cd6129c8dad7ca37fdc4868334fd6d1365690a697cf"
   },
   "lib/kunit/Makefile": {
-   "bytes": 870,
-   "sha256": "2f99ffccf21a1c4efc61700415ea6328041658cd507faa15af9d80a32ee19454"
+   "bytes": 880,
+   "sha256": "ea894b55a018390f120fb3fe3f604ef7414eb2b0e477b350b949033812156ce4"
   }
  },
  "deleted_c_sources": [
@@ -2835,7 +2877,11 @@
   "kernel/time/jiffies.c",
   "kernel/time/sleep_timeout.c",
   "kernel/locking/osq_lock.c",
-  "kernel/irq/devres.c"
+  "kernel/irq/devres.c",
+  "lib/dump_stack.c",
+  "lib/kunit/string-stream.c",
+  "lib/kunit/assert.c",
+  "kernel/time/tick-common.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -2865,6 +2911,10 @@
   "lib/decompress_inflate.c": {
    "bytes": 4873,
    "sha256": "1f0ef737c3c9978746b84ba252fa365404d8bced3138dd0b170cc929521f9951"
+  },
+  "lib/decompress_unzstd.c": {
+   "bytes": 10527,
+   "sha256": "a2ec8f555857a6e93303c2da58c5892ba3a303f4c3b9cd150dfe517520855b91"
   }
  },
  "format": 1,
@@ -3099,7 +3149,8 @@
   "0244-wave2a-zlib-zstd-rust.patch",
   "0245-wave2b-gcm-kunit-smalllib-rust.patch",
   "0246-wave3-kunit-irq-time-decompress-rust.patch",
-  "0247-wave3-kunit-time-locking-irq-rust.patch"
+  "0247-wave3-kunit-time-locking-irq-rust.patch",
+  "0248-wave3-dumpstack-kunit-decompress-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

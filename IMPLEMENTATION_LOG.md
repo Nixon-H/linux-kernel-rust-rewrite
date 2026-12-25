@@ -2536,3 +2536,12 @@ section-byte-exact fidelity (.export_symbol/.discard.addressable/.rodata/
 drift resolved through verification + re-hash pipeline; artifact-freeze
 lesson banked. nmi_backtrace: first module_param/altinstructions/preempt-
 count gs-relative compositions. decompress_inflate/unlz4 staged as boundary.
+
+## Batch 0248 — wave-3 third merge (312 artifacts)
+
+Six files: dump_stack, kunit string-stream+assert, time tick-common,
+decompressors unlz4+inflate (boundary treatment). Boot 1224/224/0 identical.
+Audit 312/312 zero errors. decompress family now 4/7 migrated kernel-side;
+unzstd completed parent-side same turn (zstd exports consumed Rust-to-Rust
+from batch 0245 — the decompressor chain closing). Disk-full copy-truncation
+lesson banked: verify-apply tests use minimal affected-path copies only.

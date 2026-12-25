@@ -169,3 +169,8 @@ the commit, not the source comments.
   unilateral post-integration rewrites corrupt the audit hash chain even
   when strictly beneficial. Parent verifies improvements and re-hashes
   through the integration pipeline.
+- **DISK-FULL COPY TRUNCATION**: verify-apply tests must copy only the
+  affected paths, never full-tree copies — a 1.8GB cp on a full disk
+  silently truncates and produces phantom patch-application failures.
+  Check df before any reconstruction/copy step; the audit needs ~2.5GB
+  headroom.
