@@ -176,7 +176,12 @@ DONE — Q15 kernel core wired (4 files, batch 0257 open): all byte-exact 0% del
 ordered relocs exact. Config findings: HOTPLUG_CPU=y full cpuhp machinery, POSIX_TIMERS unset,
 cap_task_* remain as LSM hooks not evaporated helpers. objtool mutation lesson banked.
 
-ACTIVE — Q16 printk vein (d92462bc): printk_ringbuffer nbcon printk.c (22KB across 3 files).
+DONE — Q16 printk wired (3 files) + Q17 fork/kprobes/swiotlb wired (3 files) + Q18 mm core
+wired (mprotect/mremap/mmap) — batch 0257 at 13. Harness strengthened twice: (type,target)
+reloc tuples + .rst false-positive fix. Post-wiring revision episode documented: interim
+artifacts can pass weak gates; strict (type,target) comparison is now mandatory standard.
+
+ACTIVE — Q19 mm vein part 2 (d05e1ca4): page-writeback rmap percpu (~25KB across 3 files).
 
 Q16+ candidates profiled (post-0256): exit 7861B/90und, ptrace 5603B/57und, cpu 6255B/81und,
 sys 9549B/72und, swiotlb 3231B/18und, srcutree 7616B/70und. Composition decision at launch —

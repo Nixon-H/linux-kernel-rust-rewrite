@@ -21,3 +21,10 @@ kernel/kprobes.c.rs     : kernel/kprobes_rust.rs     : kernel/kprobes.c     [DEL
 kernel/fork.c.rs        : kernel/fork_rust.rs        : kernel/fork.c        [DELETED]
 
 CONTROL FILES: kernel/Makefile kernel/printk/Makefile kernel/dma/Makefile
+
+WIRED +3 (Q18 mm core):
+mm/mprotect.c.rs : mm/mprotect_rust.rs : mm/mprotect.c [DELETED]
+mm/mremap.c.rs   : mm/mremap_rust.rs   : mm/mremap.c   [DELETED]
+mm/mmap.c.rs     : mm/mmap_rust.rs     : mm/mmap.c     [DELETED]
+
+CONTROL FILES: kernel/Makefile kernel/printk/Makefile kernel/dma/Makefile mm/Makefile

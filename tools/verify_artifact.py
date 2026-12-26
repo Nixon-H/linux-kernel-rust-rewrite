@@ -159,7 +159,9 @@ def main():
         print("panic gate: clean")
 
     # Gate 5: spurious rodata strings (overflow-check artifacts have panic file paths)
-    rod = sh(f"objcopy -O binary --only-section=.rodata.str1.1 {rust} /dev/stdout 2>/dev/null | strings | grep -E '\\.rs|library/core' | head -3")
+    # rust source paths end in .rs (optionally with :line:col); kernel doc paths like
+    # Documentation/mm/remap_file_pages.rst must NOT match (Q18 false-positive class)
+    rod = sh(f"objcopy -O binary --only-section=.rodata.str1.1 {rust} /dev/stdout 2>/dev/null | strings | grep -E '\\.rs(:|$|[^tA-Za-z0-9_])|library/core|library/std' | head -3")
     if rod.strip():
         warns.append(f"rust object rodata contains source-path strings (overflow checks?): {rod.strip()[:100]}")
         print(f"rodata strings: WARN source paths present")
