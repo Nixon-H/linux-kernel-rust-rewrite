@@ -58,7 +58,7 @@ const _: () = assert!(core::mem::size_of::<Clocksource>() == CLOCKSOURCE_SIZE);
 const _: () = assert!(core::mem::align_of::<Clocksource>() == 8);
 
 unsafe extern "C" {
-    static clocksource_jiffies: Clocksource;
+    static mut clocksource_jiffies: Clocksource;
     static mut refined_jiffies: Clocksource;
     static refined_jiffies_name: c_char;
     fn __clocksource_register_scale(cs: *mut Clocksource, scale: u32, freq: u32) -> c_int;
@@ -107,7 +107,8 @@ clocksource_jiffies:
     .section .rodata.str1.1, "aMS", @progbits, 1
 refined_jiffies_name:
     .asciz "refined-jiffies"
-    .balign 16, 0
+    /* The first string is exactly 16 bytes including its NUL, so jiffies_name
+     * is already at object offset 0x10 without raising section alignment. */
 jiffies_name:
     .asciz "jiffies"
 
@@ -143,6 +144,7 @@ jiffies_lock:
 
     /* Weak definitions cannot be represented by stable Rust linkage. */
     .section .init.text, "ax"
+    .balign 16
     .weak clocksource_default_clock
     .type clocksource_default_clock, @function
 clocksource_default_clock:
@@ -158,6 +160,8 @@ clocksource_default_clock:
     movq $clocksource_jiffies, %rax
     ret
     .size clocksource_default_clock, .-clocksource_default_clock
+    /* Keep the following init function on the upstream 16-byte boundary. */
+    nop
 "#,
     options(att_syntax)
 );
@@ -167,24 +171,23 @@ clocksource_default_clock:
 /// division trap as the C object rather than branching to Rust panic code.
 #[inline(always)]
 fn do_div_u64(n: u64, base: u32) -> u64 {
-    if base == 0 {
-        // SAFETY: this is only reachable for a zero C divisor.  It performs
-        // the same x86 unsigned division operation, whose #DE trap is the
-        // upstream behavior; it does not mutate Rust-visible state before
-        // trapping.  The output operands satisfy the instruction form.
-        unsafe {
-            core::arch::asm!(
-                "divq {base}",
-                base = in(reg) 0u64,
-                inout("rax") n => _,
-                inout("rdx") 0u64 => _,
-                options(nostack, att_syntax),
-            );
-        }
-        0
-    } else {
-        n / base as u64
+    let quotient: u64;
+    let remainder: u64;
+    // SAFETY: exact x86-64 unsigned division composition for the kernel's
+    // 64-bit do_div primitive.  A zero divisor raises the same hardware #DE
+    // trap as the C object; no Rust panic branch exists.  The remainder is
+    // produced in rdx exactly as upstream and is intentionally unused here.
+    unsafe {
+        core::arch::asm!(
+            "divq {base}",
+            base = in(reg) base as u64,
+            inout("rax") n => quotient,
+            inout("rdx") 0u64 => remainder,
+            options(nostack, att_syntax),
+        );
     }
+    let _ = remainder;
+    quotient
 }
 
 /// Copy the 216-byte clocksource object with the same `rep movsl` composition
@@ -244,6 +247,12 @@ const fn enosys_int() -> c_int {
     -ENOSYS
 }
 
+/* The five CONFIG_SYSCTL=n conversion stubs are separate local functions in
+ * the C object even though all return -ENOSYS.  Their addresses are passed to
+ * proc_dointvec_conv/proc_doulongvec_conv, so identical-function merging is
+ * part of the object surface here.  These zero-length, no-memory asm operands
+ * only keep LLVM's mergefunc pass from folding the stubs; verified output is
+ * just endbr64/mov $-ENOSYS/ret for each one. */
 unsafe extern "C" fn do_proc_int_conv_jiffies(
     _negp: *mut bool,
     _u_ptr: *mut c_ulong,
@@ -251,6 +260,7 @@ unsafe extern "C" fn do_proc_int_conv_jiffies(
     _dir: c_int,
     _tbl: *const bindings::ctl_table,
 ) -> c_int {
+    unsafe { core::arch::asm!("/* {0} */", in(reg) _negp, options(nostack, nomem, att_syntax)) };
     enosys_int()
 }
 
@@ -261,6 +271,7 @@ unsafe extern "C" fn do_proc_int_conv_userhz_jiffies(
     _dir: c_int,
     _tbl: *const bindings::ctl_table,
 ) -> c_int {
+    unsafe { core::arch::asm!("/* {0} */", in(reg) _u_ptr, options(nostack, nomem, att_syntax)) };
     enosys_int()
 }
 
@@ -271,6 +282,7 @@ unsafe extern "C" fn do_proc_int_conv_ms_jiffies(
     _dir: c_int,
     _tbl: *const bindings::ctl_table,
 ) -> c_int {
+    unsafe { core::arch::asm!("/* {0} */", in(reg) _k_ptr, options(nostack, nomem, att_syntax)) };
     enosys_int()
 }
 
@@ -281,6 +293,7 @@ unsafe extern "C" fn do_proc_int_conv_ms_jiffies_minmax(
     _dir: c_int,
     _tbl: *const bindings::ctl_table,
 ) -> c_int {
+    unsafe { core::arch::asm!("/* {0:e} */", in(reg) _dir, options(nostack, nomem, att_syntax)) };
     enosys_int()
 }
 
@@ -291,6 +304,7 @@ unsafe extern "C" fn do_proc_ulong_conv_ms_jiffies_minmax(
     _dir: c_int,
     _tbl: *const bindings::ctl_table,
 ) -> c_int {
+    unsafe { core::arch::asm!("/* {0} */", in(reg) _tbl, options(nostack, nomem, att_syntax)) };
     enosys_int()
 }
 

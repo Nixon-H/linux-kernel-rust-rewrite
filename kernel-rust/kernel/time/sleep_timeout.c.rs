@@ -71,14 +71,18 @@ unsafe fn write_current_state(state: c_uint) {
 #[inline(always)]
 unsafe fn signal_pending(task: *mut bindings::task_struct) -> bool {
     unsafe {
-        let tif = core::ptr::read_volatile(core::ptr::addr_of!((*task).thread_info.flags));
-        if tif & TIF_NOTIFY_SIGNAL != 0 {
+        /* Upstream performs an independent thread-info read for each flag
+         * test.  Keep them separate: these bits can be changed asynchronously
+         * by signal and job-control paths. */
+        let tif_notify = core::ptr::read_volatile(core::ptr::addr_of!((*task).thread_info.flags));
+        if tif_notify & TIF_NOTIFY_SIGNAL != 0 {
             let task_flags = core::ptr::read_volatile(core::ptr::addr_of!((*task).flags));
             if task_flags & PF_NO_NOTIFY_SIGNAL == 0 {
                 return true;
             }
         }
-        tif & TIF_SIGPENDING != 0
+        let tif_sigpending = core::ptr::read_volatile(core::ptr::addr_of!((*task).thread_info.flags));
+        tif_sigpending & TIF_SIGPENDING != 0
     }
 }
 
@@ -132,21 +136,24 @@ pub unsafe extern "C" fn schedule_timeout(timeout: c_long) -> c_long {
         }
 
         let expire = (timeout as c_ulong).wrapping_add(bindings::jiffies);
-        let mut timer = ProcessTimer {
-            timer: core::mem::zeroed(),
-            task: get_current(),
-        };
+        /* The C object uses uninitialized stack storage here; timer_init_key
+         * and the task store initialize every field consumed by the timer core.
+         * MaybeUninit therefore preserves both the upstream object shape and
+         * the absence of unnecessary zeroing. */
+        let mut timer = core::mem::MaybeUninit::<ProcessTimer>::uninit();
+        let timerp = timer.as_mut_ptr();
+        core::ptr::addr_of_mut!((*timerp).task).write(get_current());
         bindings::timer_init_key(
-            core::ptr::addr_of_mut!(timer.timer),
+            core::ptr::addr_of_mut!((*timerp).timer),
             Some(process_timeout),
             0,
             core::ptr::null(),
             core::ptr::null_mut(),
         );
-        timer.timer.expires = expire;
-        bindings::add_timer(core::ptr::addr_of_mut!(timer.timer));
+        core::ptr::addr_of_mut!((*timerp).timer.expires).write(expire);
+        bindings::add_timer(core::ptr::addr_of_mut!((*timerp).timer));
         bindings::schedule();
-        bindings::timer_delete_sync(core::ptr::addr_of_mut!(timer.timer));
+        bindings::timer_delete_sync(core::ptr::addr_of_mut!((*timerp).timer));
 
         /* timer_destroy_on_stack() is compiled out in this configuration. */
         timeout = expire.wrapping_sub(bindings::jiffies) as c_long;
@@ -161,6 +168,7 @@ pub unsafe extern "C" fn schedule_timeout(timeout: c_long) -> c_long {
 /// Same sleeping-context contract as `schedule_timeout`.
 #[no_mangle]
 #[link_section = ".sched.text"]
+#[inline(never)]
 pub unsafe extern "C" fn schedule_timeout_interruptible(timeout: c_long) -> c_long {
     unsafe {
         write_current_state(TASK_INTERRUPTIBLE);
@@ -175,6 +183,7 @@ pub unsafe extern "C" fn schedule_timeout_interruptible(timeout: c_long) -> c_lo
 /// Same sleeping-context contract as `schedule_timeout`.
 #[no_mangle]
 #[link_section = ".sched.text"]
+#[inline(never)]
 pub unsafe extern "C" fn schedule_timeout_killable(timeout: c_long) -> c_long {
     unsafe {
         write_current_state(TASK_KILLABLE);
@@ -189,6 +198,7 @@ pub unsafe extern "C" fn schedule_timeout_killable(timeout: c_long) -> c_long {
 /// Same sleeping-context contract as `schedule_timeout`.
 #[no_mangle]
 #[link_section = ".sched.text"]
+#[inline(never)]
 pub unsafe extern "C" fn schedule_timeout_uninterruptible(timeout: c_long) -> c_long {
     unsafe {
         write_current_state(TASK_UNINTERRUPTIBLE);
@@ -203,6 +213,7 @@ pub unsafe extern "C" fn schedule_timeout_uninterruptible(timeout: c_long) -> c_
 /// Same sleeping-context contract as `schedule_timeout`.
 #[no_mangle]
 #[link_section = ".sched.text"]
+#[inline(never)]
 pub unsafe extern "C" fn schedule_timeout_idle(timeout: c_long) -> c_long {
     unsafe {
         write_current_state(TASK_IDLE);
@@ -218,6 +229,7 @@ pub unsafe extern "C" fn schedule_timeout_idle(timeout: c_long) -> c_long {
 /// `ktime_t` pointer.  The caller must be in a context where sleeping is legal.
 #[no_mangle]
 #[link_section = ".sched.text"]
+#[inline(never)]
 pub unsafe extern "C" fn schedule_hrtimeout_range_clock(
     expires: *mut bindings::ktime_t,
     delta: u64,
@@ -235,22 +247,27 @@ pub unsafe extern "C" fn schedule_hrtimeout_range_clock(
             return -EINTR;
         }
 
-        let mut t: bindings::hrtimer_sleeper = core::mem::zeroed();
-        bindings::hrtimer_setup_sleeper_on_stack(core::ptr::addr_of_mut!(t), clock_id, mode);
+        /* As in C, the sleeper starts as uninitialized stack storage;
+         * hrtimer_setup_sleeper_on_stack() initializes the timer core state
+         * before the expiry fields below are programmed. */
+        let mut t = core::mem::MaybeUninit::<bindings::hrtimer_sleeper>::uninit();
+        let tp = t.as_mut_ptr();
+        bindings::hrtimer_setup_sleeper_on_stack(tp, clock_id, mode);
 
         /* hrtimer_set_expires_range_ns(&t.timer, *expires, delta). */
         let time = *expires;
-        t.timer._softexpires = time;
-        t.timer.node.expires = bindings::ktime_add_safe(time, delta as bindings::ktime_t);
+        core::ptr::addr_of_mut!((*tp).timer._softexpires).write(time);
+        core::ptr::addr_of_mut!((*tp).timer.node.expires)
+            .write(bindings::ktime_add_safe(time, delta as bindings::ktime_t));
 
-        bindings::hrtimer_sleeper_start_expires(core::ptr::addr_of_mut!(t), mode);
-        if !t.task.is_null() {
+        bindings::hrtimer_sleeper_start_expires(tp, mode);
+        if !core::ptr::addr_of!((*tp).task).read().is_null() {
             bindings::schedule();
         }
-        bindings::hrtimer_cancel(core::ptr::addr_of_mut!(t.timer));
+        bindings::hrtimer_cancel(core::ptr::addr_of_mut!((*tp).timer));
         /* destroy_hrtimer_on_stack() is compiled out. */
         write_current_state(TASK_RUNNING);
-        if t.task.is_null() { 0 } else { -EINTR }
+        if core::ptr::addr_of!((*tp).task).read().is_null() { 0 } else { -EINTR }
     }
 }
 
@@ -261,6 +278,7 @@ pub unsafe extern "C" fn schedule_hrtimeout_range_clock(
 /// Same pointer and sleeping-context contract as upstream.
 #[no_mangle]
 #[link_section = ".sched.text"]
+#[inline(never)]
 pub unsafe extern "C" fn schedule_hrtimeout_range(
     expires: *mut bindings::ktime_t,
     delta: u64,

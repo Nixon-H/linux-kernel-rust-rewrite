@@ -229,3 +229,60 @@ artifact — recovered only because git history held the verified bytes.
 The batch-0202-era files (msync, mmzone, interval_tree, vma_init, init-mm,
 page_frag, qrwlock, timeconv, timecounter, task_work, rcu/sync) are the
 usual collision set. Check first. Transcribe second.
+
+## CONFIG_MULTIUSER is NOT SET — capability checks are constant-true
+capable/ns_capable/ns_capable_noaudit/capable_noaudit and the has_* family
+are all `static inline return true` when CONFIG_MULTIUSER is unset. Every
+`capable(...) &&` or `if (!capable(...))` composition constant-folds: calls
+evaporate entirely. Object-verified in nscommon: may_see_all_namespaces
+collapses to the bare init_pid_ns comparison (cmp+sete+ret). Same class as
+CONFIG_BUG-unset WARN evaporation — check capability usage against this.
+
+## CONFIG_PROC_FS is NOT SET — proc machinery evaporates kernel-wide
+proc_alloc_inum compiles to `*inum = 1; return 0` static inline;
+proc_free_inum is empty. proc_create/proc_remove and the entire procfs
+registration surface similarly compile out or become trivial in every file.
+Never transcribe extern calls for proc machinery — check the header inline
+first. Same discovery class as CONFIG_BUG/CONFIG_MULTIUSER.
+
+### xz decoder trio are dual-use boundary files (batch 0254 lesson)
+
+`lib/decompress_unxz.c` in the preboot environment `#include`s
+`xz/xz_dec_stream.c`, `xz/xz_dec_lzma2.c`, and `xz/xz_dec_bcj.c` as C TEXT
+(plus `xz/xz_crc32.c` which is not an object migration target). Therefore
+these three files get the explicit-boundary treatment: the C file REMAINS
+in the tree for the preboot include path while lib/xz/Makefile wires the
+kernel-side objects to `_rust.o`. Deleting the .c files breaks the
+compressed-boot build with `fatal error: xz/xz_dec_stream.c: No such file
+or directory` — same failure class as the decompress_* files in batch 0246.
+Register all three in manifest `explicit_c_boundary_files` at batch close.
+
+### CFLAGS_ lines for migrated objects are left dangling — harmless
+
+When `obj-y += foo.o` becomes `foo_rust.o`, any `CFLAGS_foo.o += ...` line
+stays untouched (the `\b` boundary in the wiring sed does not match across
+the underscore prefix). kbuild silently ignores CFLAGS for objects it never
+builds. Do not "clean them up" — the patch would then differ from the
+established batch pattern.
+
+### Corrupt-prestate cascade (batch-0254 closeout incident)
+
+A reconstruction prestate built while its filesystem is full does NOT fail —
+it silently writes zero-length/truncated files. Everything downstream then
+lies consistently: patchgen produces hunks whose before-state is the
+truncated garbage, dry-run verification against the same garbage passes
+trivially, and only the real reconstruction audit (which rebuilds from
+pristine) exposes the mismatch as an unexplained patch-application failure.
+
+Mandatory pre-flight before trusting any reconstruction output:
+  - check df of the target filesystem BEFORE building (need ~1.5G headroom
+    beyond the 1.4G the tree consumes)
+  - spot-check file sizes afterward: `kernel/cgroup/Makefile`,
+    `kernel/Makefile`, `mm/Makefile` must be nonzero and match their
+    reconstruction-expectation sizes
+  - if a patch fails in the audit but passed verify, suspect the prestate
+    FIRST, not the patch
+Disk pressure also kills the boot harness silently: qemu rootless script
+heredocs fail with "No space left" producing empty boot logs. Clean
+/tmp/devin-overflows-1000, stale verify copies, and old recon-* outputs
+before any closeout sequence.

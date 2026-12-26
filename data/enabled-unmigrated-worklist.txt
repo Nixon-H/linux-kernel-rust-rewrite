@@ -1,153 +1,120 @@
-# Enabled unmigrated C files — authoritative work list
-# generated from build-object scan vs manifest — DO NOT transcribe anything not on this list
-# without first re-checking the manifest (step zero)
-
-    78  kernel/sched/build_policy.c
-   106  kernel/sched/build_utility.c
-   112  kernel/module/tree_lookup.c
-   126  lib/dim/dim_kunit.c
-   129  lib/vdso/datastore.c
-   144  kernel/cgroup/namespace.c
-   151  kernel/module/strict_rwx.c
-   161  kernel/unwind/user.c
-   180  kernel/module/kmod.c
-   205  kernel/entry/common.c
-   209  kernel/time/vsyscall.c
-   242  lib/zstd/decompress/zstd_ddict.c
-   261  kernel/user.c
-   296  lib/lzo/lzo1x_decompress_safe.c
-   316  lib/zstd/common/fse_decompress.c
-   317  kernel/nscommon.c
-   322  kernel/smpboot.c
-   326  kernel/cgroup/freezer.c
-   330  kernel/events/callchain.c
-   336  lib/tests/usercopy_kunit.c
-   337  kernel/trace/rethook.c
-   341  lib/zstd/common/entropy_common.c
-   354  mm/sparse.c
-   358  kernel/time/timer_list.c
-   365  kernel/unwind/deferred.c
-   365  mm/debug.c
-   374  kernel/ucount.c
-   389  mm/page_vma_mapped.c
-   400  kernel/sys_ni.c
-   411  lib/buildid.c
-   434  lib/crypto/gf128hash.c
-   442  lib/kunit/executor.c
-   467  mm/pgtable-generic.c
-   468  mm/show_mem.c
-   504  kernel/module/kallsyms.c
-   512  lib/crc/tests/crc_kunit.c
-   520  kernel/capability.c
-   527  mm/dmapool.c
-   555  mm/mmu_gather.c
-   566  kernel/static_call_inline.c
-   568  kernel/umh.c
-   599  mm/execmem.c
-   613  kernel/nsproxy.c
-   641  kernel/cred.c
-   642  lib/xz/xz_dec_bcj.c
-   664  mm/mmap_lock.c
-   679  kernel/rcu/rcu_segcblist.c
-   700  kernel/rcu/update.c
-   710  kernel/stop_machine.c
-   711  kernel/context_tracking.c
-   713  mm/list_lru.c
-   719  lib/lz4/lz4_decompress.c
-   771  kernel/cgroup/rstat.c
-   772  mm/mempool.c
-   780  kernel/nstree.c
-   794  kernel/power/qos.c
-   824  mm/shrinker.c
-   826  mm/highmem.c
-   836  lib/xz/xz_dec_stream.c
-   838  mm/mlock.c
-   841  mm/workingset.c
-   851  lib/kobject_uevent.c
-   861  mm/readahead.c
-   865  kernel/dma/direct.c
-   885  kernel/time/alarmtimer.c
-   929  mm/sparse-vmemmap.c
-   937  kernel/kallsyms.c
-   937  mm/truncate.c
-   945  kernel/pid.c
-   981  kernel/events/ring_buffer.c
-   998  kernel/params.c
-  1024  kernel/events/hw_breakpoint.c
-  1030  mm/pagewalk.c
-  1041  kernel/dma/mapping.c
-  1069  kernel/time/time.c
-  1079  mm/mprotect.c
-  1088  kernel/irq/irqdesc.c
-  1098  lib/kunit/test.c
-  1111  lib/kobject.c
-  1159  mm/folio.c
-  1169  lib/nlattr.c
-  1224  kernel/softirq.c
-  1224  mm/backing-dev.c
-  1256  kernel/time/tick-broadcast.c
-  1257  mm/oom_kill.c
-  1282  kernel/panic.c
-  1301  kernel/locking/mutex.c
-  1305  kernel/smp.c
-  1340  lib/xz/xz_dec_lzma2.c
-  1352  kernel/time/ntp.c
-  1376  kernel/cgroup/cgroup-v1.c
-  1464  kernel/sysctl.c
-  1468  kernel/reboot.c
-  1583  kernel/irq/chip.c
-  1593  kernel/ptrace.c
-  1616  kernel/time/clocksource.c
-  1621  mm/util.c
-  1738  kernel/kthread.c
-  1786  kernel/locking/rwsem.c
-  1894  mm/mmap.c
-  1941  lib/zstd/decompress/huf_decompress.c
-  2016  kernel/exit.c
-  2084  kernel/printk/nbcon.c
-  2098  kernel/dma/swiotlb.c
-  2110  mm/mremap.c
-  2164  kernel/irq/irqdomain.c
-  2189  kernel/rcu/srcutree.c
-  2210  lib/zstd/decompress/zstd_decompress_block.c
-  2211  kernel/resource.c
-  2303  lib/zstd/decompress/zstd_decompress.c
-  2304  mm/slab_common.c
-  2416  kernel/printk/printk_ringbuffer.c
-  2453  mm/vmstat.c
-  2583  kernel/time/timer.c
-  2650  kernel/time/hrtimer.c
-  2691  mm/mm_init.c
-  2829  kernel/irq/manage.c
-  2993  mm/memblock.c
-  3077  kernel/sys.c
-  3103  kernel/kprobes.c
-  3112  mm/page-writeback.c
-  3215  mm/rmap.c
-  3339  kernel/cpu.c
-  3363  mm/compaction.c
-  3397  mm/percpu.c
-  3428  kernel/time/timekeeping.c
-  3463  kernel/fork.c
-  3574  mm/vma.c
-  3602  mm/gup.c
-  3626  kernel/bpf/core.c
-  4005  kernel/module/main.c
-  4796  kernel/cgroup/cpuset.c
-  4801  mm/filemap.c
-  5004  kernel/rcu/tree.c
-  5126  kernel/signal.c
-  5214  kernel/printk/printk.c
-  5589  mm/vmalloc.c
-  5723  crypto/testmgr.c
-  6073  mm/shmem.c
-  7163  lib/maple_tree.c
-  7668  kernel/cgroup/cgroup.c
-  7810  mm/memory.c
-  8143  mm/vmscan.c
-  8155  mm/page_alloc.c
-  8644  kernel/workqueue.c
- 10219  mm/slub.c
- 11367  kernel/sched/core.c
- 15627  kernel/events/core.c
- 16002  kernel/sched/fair.c
+# refreshed worklist — excludes manifest + 0254-wired
+78 kernel/sched/build_policy.c
+106 kernel/sched/build_utility.c
+112 kernel/module/tree_lookup.c
+126 lib/dim/dim_kunit.c
+242 lib/zstd/decompress/zstd_ddict.c
+322 kernel/smpboot.c
+330 kernel/events/callchain.c
+336 lib/tests/usercopy_kunit.c
+337 kernel/trace/rethook.c
+365 kernel/unwind/deferred.c
+374 kernel/ucount.c
+389 mm/page_vma_mapped.c
+434 lib/crypto/gf128hash.c
+442 lib/kunit/executor.c
+504 kernel/module/kallsyms.c
+512 lib/crc/tests/crc_kunit.c
+566 kernel/static_call_inline.c
+568 kernel/umh.c
+599 mm/execmem.c
+613 kernel/nsproxy.c
+664 mm/mmap_lock.c
+679 kernel/rcu/rcu_segcblist.c
+700 kernel/rcu/update.c
+719 lib/lz4/lz4_decompress.c
+771 kernel/cgroup/rstat.c
+772 mm/mempool.c
+780 kernel/nstree.c
+794 kernel/power/qos.c
+824 mm/shrinker.c
+826 mm/highmem.c
+838 mm/mlock.c
+841 mm/workingset.c
+851 lib/kobject_uevent.c
+861 mm/readahead.c
+865 kernel/dma/direct.c
+885 kernel/time/alarmtimer.c
+929 mm/sparse-vmemmap.c
+937 kernel/kallsyms.c
+937 mm/truncate.c
+945 kernel/pid.c
+981 kernel/events/ring_buffer.c
+998 kernel/params.c
+1024 kernel/events/hw_breakpoint.c
+1030 mm/pagewalk.c
+1041 kernel/dma/mapping.c
+1069 kernel/time/time.c
+1079 mm/mprotect.c
+1088 kernel/irq/irqdesc.c
+1098 lib/kunit/test.c
+1111 lib/kobject.c
+1159 mm/folio.c
+1169 lib/nlattr.c
+1224 kernel/softirq.c
+1224 mm/backing-dev.c
+1256 kernel/time/tick-broadcast.c
+1257 mm/oom_kill.c
+1282 kernel/panic.c
+1301 kernel/locking/mutex.c
+1305 kernel/smp.c
+1352 kernel/time/ntp.c
+1376 kernel/cgroup/cgroup-v1.c
+1464 kernel/sysctl.c
+1468 kernel/reboot.c
+1583 kernel/irq/chip.c
+1593 kernel/ptrace.c
+1616 kernel/time/clocksource.c
+1621 mm/util.c
+1738 kernel/kthread.c
+1786 kernel/locking/rwsem.c
+1894 mm/mmap.c
+1941 lib/zstd/decompress/huf_decompress.c
+2016 kernel/exit.c
+2084 kernel/printk/nbcon.c
+2098 kernel/dma/swiotlb.c
+2110 mm/mremap.c
+2164 kernel/irq/irqdomain.c
+2189 kernel/rcu/srcutree.c
+2210 lib/zstd/decompress/zstd_decompress_block.c
+2211 kernel/resource.c
+2303 lib/zstd/decompress/zstd_decompress.c
+2304 mm/slab_common.c
+2416 kernel/printk/printk_ringbuffer.c
+2453 mm/vmstat.c
+2583 kernel/time/timer.c
+2650 kernel/time/hrtimer.c
+2691 mm/mm_init.c
+2829 kernel/irq/manage.c
+2993 mm/memblock.c
+3077 kernel/sys.c
+3103 kernel/kprobes.c
+3112 mm/page-writeback.c
+3215 mm/rmap.c
+3339 kernel/cpu.c
+3363 mm/compaction.c
+3397 mm/percpu.c
+3428 kernel/time/timekeeping.c
+3463 kernel/fork.c
+3574 mm/vma.c
+3602 mm/gup.c
+3626 kernel/bpf/core.c
+4005 kernel/module/main.c
+4796 kernel/cgroup/cpuset.c
+4801 mm/filemap.c
+5004 kernel/rcu/tree.c
+5126 kernel/signal.c
+5214 kernel/printk/printk.c
+5589 mm/vmalloc.c
+5723 crypto/testmgr.c
+6073 mm/shmem.c
+7163 lib/maple_tree.c
+7668 kernel/cgroup/cgroup.c
+7810 mm/memory.c
+8143 mm/vmscan.c
+8155 mm/page_alloc.c
+8644 kernel/workqueue.c
+10219 mm/slub.c
+11367 kernel/sched/core.c
+15627 kernel/events/core.c
+16002 kernel/sched/fair.c

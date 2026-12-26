@@ -131,11 +131,11 @@ const _: () = assert!(core::mem::offset_of!(CeUnbind, res) == 8);
 const _: () = assert!(core::mem::size_of::<CeUnbind>() == 16);
 
 unsafe extern "C" {
-    static clockevent_devices: bindings::list_head;
-    static clockevents_released: bindings::list_head;
-    static clockevents_mutex: bindings::mutex;
-    static clockevents_lock: bindings::raw_spinlock_t;
-    static tick_cpu_device: TickDevice;
+    static mut clockevent_devices: bindings::list_head;
+    static mut clockevents_released: bindings::list_head;
+    static mut clockevents_mutex: bindings::mutex;
+    static mut clockevents_lock: bindings::raw_spinlock_t;
+    static mut tick_cpu_device: TickDevice;
 
     static ce_unknown_name: c_char;
     static ce_reprogramming_failure_fmt: c_char;

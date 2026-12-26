@@ -92,8 +92,8 @@ const _: () = assert!(core::mem::offset_of!(TickDevice, mode) == 8);
 const _: () = assert!(core::mem::size_of::<TickDevice>() == 16);
 
 unsafe extern "C" {
-    static tick_cpu_device: TickDevice;
-    static jiffies_lock: c_void;
+    static mut tick_cpu_device: TickDevice;
+    static mut jiffies_lock: c_void;
     static mut jiffies_seq: c_uint;
 
     fn clockevents_exchange_device(old: *mut ClockEventDevice, new: *mut ClockEventDevice);
@@ -661,6 +661,7 @@ pub unsafe extern "C" fn tick_shutdown() {
 /// Called on the local CPU with interrupts disabled and no concurrent device
 /// replacement, as upstream.
 #[no_mangle]
+#[inline(never)]
 pub unsafe extern "C" fn tick_suspend_local() {
     unsafe {
         let td = this_cpu_tick_device();

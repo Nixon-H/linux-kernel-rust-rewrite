@@ -2616,3 +2616,64 @@ extended single-file subagent engagements with internal function-family
 decomposition; compile-error iteration incremental, object verification
 final. The zstd decompressor family (S) is the first large-file test of
 the scaled model.
+
+## Batch 0253 — CLOSED audit-clean (commit f53a4e5): entry/time core + lzo + nscommon — 340 artifacts
+
+Five files: kernel/entry/common.c — the most boot-critical migration of the
+program (irqentry enter/exit + exit_to_user work loop + NMI machinery; noinstr
+placement, .altinstructions/.altinstr_replacement/.altinstr_aux byte-exact,
+weak arch fallback endbr64;ret size-5 exact); kernel/time/vsyscall + timer_list;
+lib/lzo/lzo1x_decompress_safe (subagent Q: 3231 differential+mutation cases
+zero mismatches incl. 1608 exhaustive single-bit-flips; export/modinfo byte-exact);
+kernel/nscommon (namespace two-tier refcount machinery; MULTIUSER/PROC_FS
+evaporation discoveries applied). Boot 2444/2444 identical, zero failures —
+every syscall in boot exercises the migrated entry path. Audit PASS zero errors.
+
+## Wave-5z fleet launch — mass-parallel vein coverage
+
+Per user directive the tractable inventory was mapped into veins and fanned out:
+V kernel-smalls (ucount/sys_ni/capability/static_call_inline/umh),
+W kernel-mid (cred/stop_machine/context_tracking/unwind-deferred/rethook),
+X mm-1 (pgtable-generic/mmap_lock/list_lru/mempool),
+Y mm-2 (shrinker/highmem/mlock/workingset). Prior completions harvested:
+xz decoder trio (subagent P: 3439 differential cases zero mismatches),
+zstd common remainder (subagent T: entropy_common+fse_decompress with
+byte-identical 4160-line differential output), module/cgroup six-file set
+(subagent 28e1657b: kmod/strict_rwx/namespace/user/nscommon/freezer with
+section-byte-exact evidence). xz decoder trio are dual-use boundary files:
+preboot decompress_unxz.c #includes their C text — restored as
+explicit-boundary entries, kernel objects wired Rust.
+
+Serial-subagent constraint adopted going forward (rate-limit carnage on the
+free model). Batch target raised to ~50 files per user directive.
+
+## Batch 0254 — wave-6 fleet harvest: 30 files, largest batch of the program — 370 artifacts
+
+User directive: mass subagent fan-out toward ~50-file batches, serial subagent
+constraint going forward. The wave-6 fleet (V/W/X/Y veins) plus completed
+wave-5 streams delivered 30 verified files in one merged batch:
+
+xz decoder trio (subagent P: 3439 differential cases zero mismatches;
+boundary treatment — preboot decompress_unxz.c #includes their C text,
+restored as explicit-boundary entries); zstd common remainder (subagent T:
+entropy_common+fse_decompress with byte-identical 4160-line differential
+output, 3000+ malformed-stream cases); module/cgroup six-file set
+(kmod/strict_rwx/namespace/user/nscommon/freezer — nscommon was 0253);
+mm orphan quartet (show_mem/dmapool/mmu_gather/execmem — subagent 9ea83518,
+all sections byte-exact incl. .data..ro_after_init and altinstructions);
+fleet-W five (cred/stop_machine/context_tracking/unwind-deferred/rethook —
+stop_machine with local-ELF-alias static-callback emission,
+altinstructions/initcallearly byte-exact); fleet-V (sys_ni/capability/
+static_call_inline/ucount/umh); fleet-X (pgtable-generic/mmap_lock/list_lru/
+mempool); fleet-Y partial (shrinker); plus mm/debug, mm/sparse, mm/execmem.
+
+Every file gated: zero errors/warnings/panics, undefined parity exact
+(memcpy/memset accepted-variance class only), rodata/strings/export/data
+sections byte-exact verified parent-side independent of author reports.
+Build #183/#184 PASS; boot 2444/2444 zero failures. Verify gate byte-exact
+both directions across all 35 patch sections.
+
+Process notes: manifest tool caught author post-copy revision on shrinker
+(canonical-sync discipline validated); mempool/execmem drift toward
+unwrap_unchecked reverted to verified-canonical — batch-close sweep is the
+authoritative gate. highmem/mlock/workingset roll to batch 0255.

@@ -2118,14 +2118,14 @@
    "artifact_path": "kernel-rust/kernel/time/jiffies.c.rs",
    "integrated_path": "kernel/time/jiffies_rust.rs",
    "kind": "rust_source",
-   "sha256": "f6b98374977d1d9e93554b6ccbd63979e207e2d9dfe3618b581c2fd4e0afc3c9",
+   "sha256": "f5d72f8d947cc32bdced9b0e8a1567361cfd0581729c711c6abd13f9b5a445e0",
    "source_path": "kernel/time/jiffies.c"
   },
   {
    "artifact_path": "kernel-rust/kernel/time/sleep_timeout.c.rs",
    "integrated_path": "kernel/time/sleep_timeout_rust.rs",
    "kind": "rust_source",
-   "sha256": "6b97a0a12c1b20efb21492d4e9cf6e519888aaa482c6d96d4efcf8aff4d22467",
+   "sha256": "09152a85099876a09e2a3be80e0b9e4c93aedfd175cb67888c4d1e2487fe8234",
    "source_path": "kernel/time/sleep_timeout.c"
   },
   {
@@ -2167,7 +2167,7 @@
    "artifact_path": "kernel-rust/kernel/time/tick-common.c.rs",
    "integrated_path": "kernel/time/tick-common_rust.rs",
    "kind": "rust_source",
-   "sha256": "2f845cb6c72887b38f958d8ea5a2784533fc0ac36f3b261ac8e8834e1124ddcf",
+   "sha256": "1fdb304cfd39ef958d5d141f16c0d28113cb76270641fdfc29356fc4c6078e9d",
    "source_path": "kernel/time/tick-common.c"
   },
   {
@@ -2251,7 +2251,7 @@
    "artifact_path": "kernel-rust/kernel/time/clockevents.c.rs",
    "integrated_path": "kernel/time/clockevents_rust.rs",
    "kind": "c_source",
-   "sha256": "87092deb53d063783a0691f71eeb3fb7255f3229767329268dcdcf5684883fbe",
+   "sha256": "e5ceed7447de46136ddff3b090ba606a5a40fd2d0b217e05968a1aa4ae77d9c7",
    "source_path": "kernel/time/clockevents.c"
   },
   {
@@ -2379,6 +2379,216 @@
    "kind": "c_source",
    "sha256": "fe346bb780f4cd2dac036cecb6aef2aaacfe4f1711bcaab79d2086f000c5ef54",
    "source_path": "lib/lzo/lzo1x_decompress_safe.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/xz/xz_dec_stream.c.rs",
+   "integrated_path": "lib/xz/xz_dec_stream_rust.rs",
+   "kind": "c_source",
+   "sha256": "9b3715c3cad330487db8f40a00ac5f35c840ffd6b995e3fce178dc37e74cf4ac",
+   "source_path": "lib/xz/xz_dec_stream.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/xz/xz_dec_lzma2.c.rs",
+   "integrated_path": "lib/xz/xz_dec_lzma2_rust.rs",
+   "kind": "c_source",
+   "sha256": "8c42fcc67d09b772b8d4c4474e117f717b9deb901d009ad8cfc952b9c1360b7a",
+   "source_path": "lib/xz/xz_dec_lzma2.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/xz/xz_dec_bcj.c.rs",
+   "integrated_path": "lib/xz/xz_dec_bcj_rust.rs",
+   "kind": "c_source",
+   "sha256": "47fd196afa06c5c22a5ed07e31a99137d58aa04134e4fe8319fdea6e99481459",
+   "source_path": "lib/xz/xz_dec_bcj.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/cgroup/namespace.c.rs",
+   "integrated_path": "kernel/cgroup/namespace_rust.rs",
+   "kind": "c_source",
+   "sha256": "9a994e251db2a43584c29eb8a1e9ea438f8a7f793ad75436d9dcce1938743a5f",
+   "source_path": "kernel/cgroup/namespace.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/module/strict_rwx.c.rs",
+   "integrated_path": "kernel/module/strict_rwx_rust.rs",
+   "kind": "c_source",
+   "sha256": "c51707e37bcf633088d3307df448188e562cca51607be5fd47cfa595950ec8fa",
+   "source_path": "kernel/module/strict_rwx.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/module/kmod.c.rs",
+   "integrated_path": "kernel/module/kmod_rust.rs",
+   "kind": "c_source",
+   "sha256": "0b0fb69201fa5e22bef4ad84354f8f4b7d2924748e164a2543cc88585ffec9b9",
+   "source_path": "kernel/module/kmod.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/user.c.rs",
+   "integrated_path": "kernel/user_rust.rs",
+   "kind": "c_source",
+   "sha256": "fda06f6b2f0b366271e5a6ed1d9f76f23e7ae2adc09015f45b844252022987ce",
+   "source_path": "kernel/user.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/dmapool.c.rs",
+   "integrated_path": "mm/dmapool_rust.rs",
+   "kind": "c_source",
+   "sha256": "fe0b2fd711b696e5a0b183d35451f540d9d650be878c942cbaa25b916171a4cb",
+   "source_path": "mm/dmapool.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/sparse.c.rs",
+   "integrated_path": "mm/sparse_rust.rs",
+   "kind": "c_source",
+   "sha256": "163177e774a68f4b67c0fbcb1895f327179934a4e4cb0b5a9972f605192aede1",
+   "source_path": "mm/sparse.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/show_mem.c.rs",
+   "integrated_path": "mm/show_mem_rust.rs",
+   "kind": "c_source",
+   "sha256": "d0f3c1c9777e634c8b80dcb9a42cb7832ffbbc9e401ccb7e498dbb0b6643ba0d",
+   "source_path": "mm/show_mem.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/debug.c.rs",
+   "integrated_path": "mm/debug_rust.rs",
+   "kind": "c_source",
+   "sha256": "0d7b1e082273a742f0abd6def912177c4094197420ba15c9c9d969e54d512500",
+   "source_path": "mm/debug.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/zstd/common/entropy_common.c.rs",
+   "integrated_path": "lib/zstd/common/entropy_common_rust.rs",
+   "kind": "c_source",
+   "sha256": "7c0c6c409dca624c828309b0c5f1343e6deff434e2de9af61fc13c892bd87090",
+   "source_path": "lib/zstd/common/entropy_common.c"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/zstd/common/fse_decompress.c.rs",
+   "integrated_path": "lib/zstd/common/fse_decompress_rust.rs",
+   "kind": "c_source",
+   "sha256": "2105e25c99d3110e57c2a418085bbbec27e9d8ae22c511b5fbdd64cdc9bbe0ab",
+   "source_path": "lib/zstd/common/fse_decompress.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/cgroup/freezer.c.rs",
+   "integrated_path": "kernel/cgroup/freezer_rust.rs",
+   "kind": "c_source",
+   "sha256": "7ca7413327fc631d88d7e5c0998a6c272d270ff943d711db858397458ddc8402",
+   "source_path": "kernel/cgroup/freezer.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/sys_ni.c.rs",
+   "integrated_path": "kernel/sys_ni_rust.rs",
+   "kind": "c_source",
+   "sha256": "44803070a7e35665af1c96059a72223c1aac2268f2bf4f99d75dd1615c064b37",
+   "source_path": "kernel/sys_ni.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/pgtable-generic.c.rs",
+   "integrated_path": "mm/pgtable-generic_rust.rs",
+   "kind": "c_source",
+   "sha256": "d87be824d31f87e222161c14b3ffd03d61a1a2020077eac9fc38ef8c52732ddf",
+   "source_path": "mm/pgtable-generic.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/mmu_gather.c.rs",
+   "integrated_path": "mm/mmu_gather_rust.rs",
+   "kind": "c_source",
+   "sha256": "e29cc16d4cfaa901ff3b806e54d14b2dfaebde52b2a882a18f3b4e3854242ade",
+   "source_path": "mm/mmu_gather.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/cred.c.rs",
+   "integrated_path": "kernel/cred_rust.rs",
+   "kind": "c_source",
+   "sha256": "60c839449f738f6a4aafa111cab1bf7b3928cf947ee35e9e122db4113d91c7f7",
+   "source_path": "kernel/cred.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/list_lru.c.rs",
+   "integrated_path": "mm/list_lru_rust.rs",
+   "kind": "c_source",
+   "sha256": "5beadf699abf665307e07b22a2bf287c81a3a7be684c32b618de1d47ff85cbfc",
+   "source_path": "mm/list_lru.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/stop_machine.c.rs",
+   "integrated_path": "kernel/stop_machine_rust.rs",
+   "kind": "c_source",
+   "sha256": "a59984b9b7ebf90635aec7c0f7b50f27aa26b32e0d70ed00b2749ef0f28fc07b",
+   "source_path": "kernel/stop_machine.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/context_tracking.c.rs",
+   "integrated_path": "kernel/context_tracking_rust.rs",
+   "kind": "c_source",
+   "sha256": "32a7e73c07b35a24df942b68cfadddcf5309c144ce12e020cb64b60896731890",
+   "source_path": "kernel/context_tracking.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/capability.c.rs",
+   "integrated_path": "kernel/capability_rust.rs",
+   "kind": "c_source",
+   "sha256": "d42e39276472b5adb6e5e3010df8d3f290aeb284bae4ae03305b8c229679f59b",
+   "source_path": "kernel/capability.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/unwind/deferred.c.rs",
+   "integrated_path": "kernel/unwind/deferred_rust.rs",
+   "kind": "c_source",
+   "sha256": "a794ab1c6a9b75240d75c2361f5f6e90c9c96e0cee99913dd10ff524b35ca7d9",
+   "source_path": "kernel/unwind/deferred.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/trace/rethook.c.rs",
+   "integrated_path": "kernel/trace/rethook_rust.rs",
+   "kind": "c_source",
+   "sha256": "8ffe3c6cfc89ff440ca84f70baecf7dd55c7db579100e985a07d04714a91aa24",
+   "source_path": "kernel/trace/rethook.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/mempool.c.rs",
+   "integrated_path": "mm/mempool_rust.rs",
+   "kind": "c_source",
+   "sha256": "e6ec8be9148f2a08e7395be9efa784e103c2b923f53f31467151fc5c64ae8044",
+   "source_path": "mm/mempool.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/ucount.c.rs",
+   "integrated_path": "kernel/ucount_rust.rs",
+   "kind": "c_source",
+   "sha256": "582c3ef661c1b66b8acba0f4145e8c3fa4fbedc6a6eec29045f18c94cd9c3584",
+   "source_path": "kernel/ucount.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/execmem.c.rs",
+   "integrated_path": "mm/execmem_rust.rs",
+   "kind": "c_source",
+   "sha256": "fd7b84b5267eace6ffde027722a2dd660a3124a296939095bde6f99f190b6ed6",
+   "source_path": "mm/execmem.c"
+  },
+  {
+   "artifact_path": "kernel-rust/mm/shrinker.c.rs",
+   "integrated_path": "mm/shrinker_rust.rs",
+   "kind": "c_source",
+   "sha256": "62aca9022317934424774add4f3b7ce108d985c8de723ffe2480827ca2a28903",
+   "source_path": "mm/shrinker.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/umh.c.rs",
+   "integrated_path": "kernel/umh_rust.rs",
+   "kind": "c_source",
+   "sha256": "72ec6f8ecfa24e8391eca4c8dcc0104c8151532443b6d62047a76b2f7f86ad4a",
+   "source_path": "kernel/umh.c"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/static_call_inline.c.rs",
+   "integrated_path": "kernel/static_call_inline_rust.rs",
+   "kind": "c_source",
+   "sha256": "72ddc3458d7a35280ce72171eca153bd4b8ad67547c84b1a101df2dd154cc986",
+   "source_path": "kernel/static_call_inline.c"
   }
  ],
  "control_files": {
@@ -2395,8 +2605,8 @@
    "sha256": "65895fc1e273f3dfd92717f01c4a2b54414e0e94ccbdcd2d87fc6c3cf714ffd1"
   },
   "kernel/Makefile": {
-   "bytes": 7170,
-   "sha256": "519487a49e66159f85f92f744f48706b82c1eeac42d078aed1c01b7d3a5943d3"
+   "bytes": 7215,
+   "sha256": "6e4534cda0c19d5bdcfab5032ca6d4b6f33dd03f877c9c3184b1138b1e72d09d"
   },
   "kernel/dma/Makefile": {
    "bytes": 470,
@@ -2499,8 +2709,8 @@
    "sha256": "2414933569da90f6911c3b262d856e248c51ba51a791bfe2b1183d0ead905209"
   },
   "mm/Makefile": {
-   "bytes": 5558,
-   "sha256": "d49d5122c38789c7fddcc1bd89f819b53f98706da7ebc80360fc322a7ac5b08e"
+   "bytes": 5613,
+   "sha256": "f6ac50229df4ef5ce80ae2a174e3c9752e622d3e9ebf26d6e5d81f72f00ff9f8"
   },
   "rust/bindings/bindings_helper.h": {
    "bytes": 9364,
@@ -2755,12 +2965,12 @@
    "sha256": "11db24aad14684768c20ef3799efa51bc68b90142aa26ede13ddce90715aac72"
   },
   "lib/xz/Makefile": {
-   "bytes": 223,
-   "sha256": "d48b3a9db6d8e94b0d77a080fc37e6bf7e3d1ab28f70623101627af20780d234"
+   "bytes": 238,
+   "sha256": "a699fa0942a46a8cc3d681e077696d37dcd560a6fb977c4d170279eb05158ac1"
   },
   "lib/zstd/Makefile": {
-   "bytes": 1508,
-   "sha256": "219f8c3065839718fbd3c0a369500142186ddbfe376433d9d4ab2846959c25cc"
+   "bytes": 1518,
+   "sha256": "77b1c5631824a9998f30451362c385329a4ba28f44f8d1726f09292a6c1967a8"
   },
   "lib/zlib_inflate/Makefile": {
    "bytes": 624,
@@ -2775,12 +2985,24 @@
    "sha256": "7838e396e4c02b001eba48f453fe59912702101be745b320158b5a05ed02f9ad"
   },
   "kernel/unwind/Makefile": {
-   "bytes": 53,
-   "sha256": "eecf22a2820bc4c4ac14f2ea4d7743db80e38b32121401b48c40743bc8b8f95d"
+   "bytes": 58,
+   "sha256": "735b12bc1f29078cee835812373a356b19d018f47b12713897a779f5dc7602a5"
   },
   "lib/lzo/Makefile": {
    "bytes": 247,
    "sha256": "0e5e15652adbdb7ed6c9d59bd6684df9f3cf639e8e7f7e3e3a6d73ca3f45a281"
+  },
+  "kernel/cgroup/Makefile": {
+   "bytes": 411,
+   "sha256": "deaa2d1a374b7958e37fd1a6faee7841822fe5e0c086eef2f3391bf964c72793"
+  },
+  "kernel/module/Makefile": {
+   "bytes": 844,
+   "sha256": "862bb70130497bf547d6fbb610bf010780e719a50cc0baa15296d3cbcd71f927"
+  },
+  "kernel/trace/Makefile": {
+   "bytes": 6305,
+   "sha256": "768fe1f6c137be4cbe8d4ad2b880e1b4d3cfc2e0a3c0a783e627967c4168bd91"
   }
  },
  "deleted_c_sources": [
@@ -3114,7 +3336,34 @@
   "kernel/time/vsyscall.c",
   "kernel/time/timer_list.c",
   "kernel/entry/common.c",
-  "lib/lzo/lzo1x_decompress_safe.c"
+  "lib/lzo/lzo1x_decompress_safe.c",
+  "kernel/cgroup/namespace.c",
+  "kernel/module/strict_rwx.c",
+  "kernel/module/kmod.c",
+  "kernel/user.c",
+  "mm/dmapool.c",
+  "mm/sparse.c",
+  "mm/show_mem.c",
+  "mm/debug.c",
+  "lib/zstd/common/entropy_common.c",
+  "lib/zstd/common/fse_decompress.c",
+  "kernel/cgroup/freezer.c",
+  "kernel/sys_ni.c",
+  "mm/pgtable-generic.c",
+  "mm/mmu_gather.c",
+  "kernel/cred.c",
+  "mm/list_lru.c",
+  "kernel/stop_machine.c",
+  "kernel/context_tracking.c",
+  "kernel/capability.c",
+  "kernel/unwind/deferred.c",
+  "kernel/trace/rethook.c",
+  "mm/mempool.c",
+  "kernel/ucount.c",
+  "mm/execmem.c",
+  "mm/shrinker.c",
+  "kernel/umh.c",
+  "kernel/static_call_inline.c"
  ],
  "explicit_c_boundary": [
   "lib/ctype.c",
@@ -3156,6 +3405,18 @@
   "lib/decompress_bunzip2.c": {
    "bytes": 24183,
    "sha256": "1d4d4cf7165e46021a6a4975803ba3d5ece9e56986cb717011be0c6f34d4b87c"
+  },
+  "lib/xz/xz_dec_stream.c": {
+   "bytes": 19752,
+   "sha256": "8489b360c2554abe9755ff4879639f0d0e380dec4599323e438e52c7aa6cdc36"
+  },
+  "lib/xz/xz_dec_lzma2.c": {
+   "bytes": 33389,
+   "sha256": "a0ba2f918180fd09df2a330168068321c1ca5c20cdd0af9f0265a5fa59358cb9"
+  },
+  "lib/xz/xz_dec_bcj.c": {
+   "bytes": 14795,
+   "sha256": "da3017cc27d264a1f603e538fab740a74aed50368ca4a0bd1f8f99df0cf366b8"
   }
  },
  "format": 1,
@@ -3396,7 +3657,8 @@
   "0250-wave4b-lib-time-mm-locking-rust.patch",
   "0251-wave4c-locking-irq-mm-decompress-rust.patch",
   "0252-wave5a-vdso-buildid-unwind-rust.patch",
-  "0253-wave5b-entry-time-lzo-nscommon-rust.patch"
+  "0253-wave5b-entry-time-lzo-nscommon-rust.patch",
+  "0254-wave6-fleet-mm-kernel-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
