@@ -3013,3 +3013,24 @@ init_task, calibrate, do_mounts, initramfs.
   entsize metadata (.altinstructions 14, .discard.annotate_data 8).
 - BOOT PASS 16-file state: every percpu allocation system-wide flows through Rust.
 - Batch 0257: 16 files. Q20 mm part 3 (util/folio/slab_common) in flight.
+
+## 0257 segment — mm vein part 3 (files 17-19): slab infrastructure migrated
+
+- Q20 (491d09e9): util/folio/slab_common byte-exact — slab_common split composition exact
+  (.text 5212B + .text.unlikely 68B), .init.text 1239B / 51 relocs exact, .init.rodata 576B/44,
+  .init.setup 96B/8. folio .data..percpu 1568B byte-exact (cpu_fbatches ordering).
+  util/folio/slab common total ordered reloc tuples: 182+141+319 exact.
+- BOOT PASS 19-file final state: slab allocator creation/destruction common paths in Rust.
+
+## BATCH 0257 CLOSED — wave9 core/printk/fork/mm — 19 files
+
+- Heavyweight batch: kernel core (ptrace/cpu/exit/sys), printk subsystem complete,
+  fork/kprobes/swiotlb, mm veins 1-3 (mprotect/mremap/mmap/page-writeback/rmap/percpu/
+  util/folio/slab_common).
+- Program milestones: every boot log line formatted through Rust printk; every memory
+  mapping and percpu allocation system-wide through Rust VM machinery; RCU, locking,
+  fork/exit — the kernel's deepest core machinery now transcriptions.
+- verify gate PASS byte-exact both directions; manifest 440 artifacts / 427 deleted /
+  227 patches / 108 controls.
+- Corrective housekeeping: crypto/lskcipher.c stray missed-deletion removed (inert;
+  manifest already recorded deletion in earlier batch).
