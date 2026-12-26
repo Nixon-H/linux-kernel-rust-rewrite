@@ -1,0 +1,87 @@
+SERIAL QUEUE — launch order after current agents drain (1 at a time per user constraint)
+
+Q1 kernel-misc vein (5 files, 1677 lines): nsproxy smpboot tree_lookup kallsyms dim_kunit
+   — tree_lookup needs manual latch-tree machinery (parent decoded rb compositions)
+   — dim_kunit pioneers kunit test-suite emission machinery
+Q2 small-lib vein (5 files, ~2300 lines): gf128hash lz4_decompress crc_kunit usercopy_kunit executor
+   — usercopy/executor/crc are kunit machinery consumers (dim_kunit pioneers first)
+   — lz4_decompress is a decoder — differential-testable like xz/lzo
+Q3 events+locking vein (5 files): callchain mutex rwsem rcu_segcblist update
+Q4 dma+power vein (3 files): dma/direct dma/mapping power/qos
+Q5 lib-kobject vein (3 files, heavy): kobject_uevent kobject nlattr
+Q6 zstd decompressor family (4 files, 6700 lines, EXTENDED engagement):
+   huf_decompress zstd_decompress zstd_decompress_block zstd_ddict
+   — c2rust raw material in /home/nixon/tmp-c2rust/translated/src/ usable as reference
+   — cpuid ebx-clobber asm must be manually rewritten; libc calls → kernel forms
+Q7 time vein (3+ files): alarmtimer time tick-broadcast
+Q8 mm residuals: page_vma_mapped sparse-vmemmap + workingset if Y fails
+
+### page_vma_mapped decoded layout notes (parent decode, use in Q8 briefing)
+pvmw offsets: pfn@0 nr_pages@8 pgoff@0x10 vma@0x18 address@0x20 pmd@0x28
+pte@0x30 ptl@0x38 flags@0x40(u32) pgoff_is_anon@0x44(bool byte).
+vma: vm_start@0 vm_end@8 vm_mm@0x10 vm_pgoff@0x50 vm_ops@0x48
+__vm_anon_pgoff_lo@0x2c(u32), hi32@0x84 — anon pgoff reassembled as
+(hi<<32)|lo in the nr_pages>1 branch. mm: pgd@0x68.
+Walk composition: pgdir_shift extern, ptrs_per_p4d extern (u32, dec for
+mask), PHYS mask movabs 0xffffffffff000, pmd PSE test 0x80, pmd_present
+0x181, pmd->pte shift 0x12/0x1b/0x27 per level. pte_offset_map_lock and
+pte_offset_map_rw_nolock are EXTERNS in this config. THP unset — transhuge
+paths compile out. hugetlb: is_vm_hugetlb_page inline vma-flags test.
+Object: 4256 bytes, 3 text syms (page_vma_mapped_walk T + step_forward t +
+__rcu_read_unlock t), 10 undefs (boot_cpu_data page_offset_base pgdir_shift
+__preempt_count preempt_schedule_thunk pte_offset_map_lock
+pte_offset_map_rw_nolock ptrs_per_p4d _raw_spin_lock _raw_spin_unlock).
+
+### gf128hash delegate notes (parent-analyzed)
+Arch dispatch ACTIVE: CONFIG_CRYPTO_LIB_GF128HASH_ARCH with x86 gf128hash.h.
+Needs: DEFINE_STATIC_KEY_FALSE x2 (have_pclmul, have_pclmul_avx) in
+ro_after_init with __jump_table emission, static_branch_likely compositions,
+irq_fpu_usable/kernel_fpu_begin/end externs, boot_cpu_has feature checks,
+subsys_initcall emission (gf128hash_mod_init), polyval_mul_x86 dispatcher.
+8 undefs incl ghash_blocks_pclmul/polyval_*_pclmul* extern asm. 6 GPL exports.
+Generic clmul64 is noinline local 0x286 bytes; int128 path active
+(CONFIG_ARCH_SUPPORTS_INT128=y) — use u128 wrapping arithmetic. Reference for
+static keys: lib/once_rust.rs uses bindings::static_key types but NOT the
+DEFINE_STATIC_KEY emission — that must be pioneered from pristine disassembly.
+
+### callchain delegate notes (parent-decoded, verified against pristine disassembly)
+kernel/events/callchain.c (330 lines) — object 1078 bytes text + 7 init.text.
+SYSCTL MACHINERY EVAPORATES: ctl_table array/register_sysctl_init/proc_dointvec
+all compile out (undefs have NO register_sysctl_init/proc_dointvec_minmax).
+init_callchain_sysctls is an EMPTY 7-byte function (endbr64+xor+ret) but its
+core_initcall entry still emits. six_hundred_forty_kb evaporates entirely.
+Sections: .initcall1.init = 4-byte PC32 RELATIVE reloc to .init.text (modern
+relative initcall encoding). .discard.addressable = 8-byte abs ptr to init.text.
+.data..read_mostly 8 bytes align4: max_contexts_per_stack(8)@0 THEN
+max_stack(0x7f)@4 — GCC reordered, BOTH global. .data..percpu 4 bytes zeroed
+callchain_recursion. .bss 0x2c: cpus_entries ptr@0, mutex 24@0x10,
+nr_callchain_events atomic@0x28. NO exports section — all internal.
+WEAK empty functions perf_callchain_kernel/user 5 bytes each (endbr64+ret).
+Text syms: release_callchain_buffers_rcu(t) perf_callchain_store_context.isra.0
+(t, GCC clone — LLVM name may differ, accepted), weak kernel/user, then globals
+get/put_callchain_buffers, get/put_callchain_entry, get_perf_callchain.
+13 undefs: atomic_dec_and_mutex_lock call_rcu const_current_task cpu_number
+__cpu_possible_mask kfree __kmalloc_node_noprof __kmalloc_noprof mutex_lock
+mutex_unlock nr_cpu_ids __preempt_count this_cpu_off. ZERO panics required.
+get_recursion_context composition: preempt-count mask 0xff000000 bit tests —
+decode exact nesting recursion logic from disassembly at get_callchain_entry.
+
+### init/version pair delegate notes (parent-decoded byte-exact)
+version.c #INCLUDES version-timestamp.c — textual merge, weak+strong copies.
+version.o: WEAK init_uts_ns (0x300 .data) + WEAK linux_banner (0x79 rodata,
+content "# SMP PREEMPT " WITHOUT build number/timestamp). version-timestamp.o:
+STRONG same symbols, banner 0x98 bytes WITH "#<build> SMP PREEMPT <timestamp>".
+Both objects' .data identical EXCEPT byte 197ish (version field content).
+utsname layout: sysname"Linux"@0 nodename"(none)"@0x41 release"7.3.7"@0x82
+version@0xc3 machine"x86_64"@0x104 domainname"(none)"@0x145 — fields 65 bytes
+each, user_ns ptr@0x188 (reloc to init_user_ns). Counts: 0x1c0=1, 0x203=04,
+0x218=fe ff ff ef, 0x220=02, 0x228=01. Self-referential list-head relocs at
+0x248/0x250, 0x270/0x278, 0x298/0x2a0, 0x2b0 (pairs point at each other).
+.init.setup 0x18 bytes (early_param obs_kernel_param for "hostname").
+.note.Linux 0x30 (BUILD_SALT). .export_symbol 0x10 (init_uts_ns GPL).
+init.text 0x3e early_hostname with strscpy+pr_warn; pr_warn fmt has 01 34
+prefix in .rodata.str1.1 0x42 bytes. Undefs: sized_strscpy _printk init_user_ns.
+version-timestamp.o undefs: init_user_ns only. Weak emission needs .weak
+directive in global_asm. Banner/proc_banner strings verified in
+/tmp/parent-verify/v-rod.bin — NOTE they are build-timestamped so compare
+against same-build objects only.
