@@ -3096,3 +3096,14 @@ init_task, calibrate, do_mounts, initramfs.
 - BOOT PASS 23-file state: every context switch, wakeup, and scheduling decision in the
   system runs through Rust transcription. CFS + rt/deadline/idle classes migrated.
 - Batch 0258: 23 files. Q28 build_utility/core in flight — completes the scheduler.
+
+## SCHEDULER COMPLETE — program-scale milestone
+
+- Q28 (d97e56bf): build_utility/core byte-exact — core.c 15,682B/745 relocs with
+  __schedule/schedule/preempt_schedule exact, runqueue percpu shared_aligned 0xbc0 bytes
+  exact, noinstr.text composition exact. Whole-family linked validation: core+fair+
+  build_policy+build_utility 1,337 linked symbol tuples exact, post-objtool audit clean.
+- BOOT PASS 25-file state: schedule() — the kernel's hottest function — runs from Rust.
+  The entire scheduler family migrated. Inner composite-include files preserved as
+  textual boundary (17 files across build_policy/build_utility).
+- Batch 0258: 25 files. Q29 cgroup family in flight.
