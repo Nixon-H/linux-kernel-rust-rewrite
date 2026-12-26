@@ -7,3 +7,10 @@ kernel/exit.c.rs   : kernel/exit_rust.rs   : kernel/exit.c   [DELETED]
 kernel/sys.c.rs    : kernel/sys_rust.rs    : kernel/sys.c    [DELETED]
 
 CONTROL FILES: kernel/Makefile
+
+WIRED +3 (Q16 printk vein):
+kernel/printk/printk_ringbuffer.c.rs : kernel/printk/printk_ringbuffer_rust.rs : kernel/printk/printk_ringbuffer.c [DELETED]
+kernel/printk/nbcon.c.rs             : kernel/printk/nbcon_rust.rs             : kernel/printk/nbcon.c             [DELETED]
+kernel/printk/printk.c.rs            : kernel/printk/printk_rust.rs            : kernel/printk/printk.c            [DELETED]
+
+CONTROL FILES: kernel/Makefile kernel/printk/Makefile

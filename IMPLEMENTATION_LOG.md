@@ -2967,3 +2967,16 @@ init_task, calibrate, do_mounts, initramfs.
   .ibt_endbr_seal — canonical artifacts must never be objtool-tested directly. Lesson banked.
 - BOOT PASS 4-file state: cpu hotplug init, process teardown, syscall misc core all Rust.
 - Batch 0257 open at 4 files. Q16 printk vein in flight.
+
+## 0257 segment — printk vein (files 5-7): the self-producing validation
+
+- Q16 (d92462bc): printk_ringbuffer/nbcon/printk ALL byte-exact — printk.c is the largest
+  object yet transcribed: 13.3KB text + 713B text.unlikely + 459KB .data + 135KB .bss,
+  22 nonempty sections, 35 export records, 104 undefs, ALL exact. nbcon atomic ordering
+  contractually preserved (9 lock cmpxchg + fences count-exact — byte-exact payload means
+  the memory-ordering composition is preserved not approximated).
+- BOOT PASS: every line of the 2444-line boot log now formats through Rust printk — the
+  validation evidence is self-producing; output existing at all proves the machinery.
+- Config findings banked: CREATE_TRACE_POINTS present but tracepoint machinery evaporates
+  config-wide; PRINTK_INDEX absent; bootconsole transitions all present byte-exact.
+- Batch 0257: 7 files wired+boot-validated. Q17 fork+kprobes+swiotlb in flight.
