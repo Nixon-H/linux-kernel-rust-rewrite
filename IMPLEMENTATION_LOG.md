@@ -2849,3 +2849,30 @@ init_task, calibrate, do_mounts, initramfs.
 - BOOT PASS 2445 lines, 225 zero-fail kunit lines, zero stalls/oops — RCU tasks machinery,
   synchronize_rcu, call_rcu_tasks all execute from Rust across full boot.
 - Batch 0255: 24 files wired, all boot-validated.
+
+## 0255 CLOSURE — batch closed audit-clean at 397 artifacts (d962a5b)
+
+- dma vein (direct+mapping) completed the batch: direct passed all gates, Q7's post-wiring
+  revision was a genuine semantic fix (LLVM dead-code-eliminated a ud2 guard after the
+  author proved it unreachable — post-wire divergence caught by hash-watch, direction
+  evaluated as improvement, canonical updated deliberately). mapping wired as file 26.
+- Final validation boot: 2445 lines ALIVE+COMPLETE, zero real failures — dma direct+mapping
+  running from Rust across full boot with all device I/O.
+- Banner debt partially discharged: version-timestamp artifact refreshed to closeout build
+  string (#193). Perfect freshness requires generation machinery — remains documented debt.
+  Note: kbuild does not treat version-timestamp_rust.o as a relink dependency (upstream
+  design force-rebuilds it AT link time; only fires when other objects change).
+- Patchgen lesson: --files must include control files (Makefiles + link-vmlinux.sh) —
+  first attempt produced a wiring-less patch (54 entries, zero Makefiles). Authoritative
+  scope validation = systematic tree-vs-recon diff (boundary restoration asymmetry —
+  ctype/cmdline present in recon but not tree — is pre-existing baseline mechanics,
+  NOT contamination; same arrangement passed 0254 verify).
+- Final patch: 66 entries (27 artifacts + 27 deletions + 12 control files), verify
+  byte-exact BOTH DIRECTIONS, installed as 0255-wave7-init-locking-rcu-dma-rust.patch.
+- Manifest: 397 artifacts / 385 deletions / 225 patches / 107 control files.
+  mmap_lock anomaly fully discharged inside this batch (artifact+deletion+manifest entry).
+- AUDIT PASS: 397 artifacts zero errors, controls 107/107, deletions 385/385.
+- Committed d962a5b. Batch content: init vein ×8, locking ×3, rcu ×2, dma ×2, mm ×6,
+  kernel misc ×4, lib ×1, cgroup ×1 — deepest machinery yet: entry-critical initramfs
+  cpio state machine, core locking primitives under real contention, RCU synchronization
+  core kernel-wide, dma ops layer under live device I/O.
