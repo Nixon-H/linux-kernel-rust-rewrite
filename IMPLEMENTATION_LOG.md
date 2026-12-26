@@ -3059,3 +3059,12 @@ init_task, calibrate, do_mounts, initramfs.
   infrastructure all run from Rust. Every memory access system-wide exercises Rust transcription.
 - Wiring lesson banked: verify Makefile substitution per-file — a sed whitespace mismatch left
   filemap.o stale-linked in first build; rebuild after proper wiring validated correctly.
+
+## 0258 segment — mm heavy vein 2 (files 14-16): allocator trinity migrated
+
+- Q24 (d66b19ea): vmalloc/page_alloc/slub byte-exact — vmalloc 24,161B/554 relocs,
+  page_alloc 20,268B/418 relocs with initcall2 boot entry exact, slub 20,419B/483 relocs
+  with percpu cpu_slab byte-exact.
+- BOOT PASS 16-file state: every kernel memory allocation — buddy pages, slab objects,
+  vmalloc areas — flows through Rust. The deepest infrastructure validation in the program.
+- Batch 0258: 16 files. Q25 vmscan/gup in flight — completes the mm subsystem.
