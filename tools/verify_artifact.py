@@ -265,19 +265,22 @@ def deep_compare(pristine, rust):
     def targets(rr):
         out = {}
         for sec, recs in rr.items():
-            tgts = sorted(t.split('+')[0] for _, _, t in recs)
+            # (type,target) tuples — Q17 lesson: wrong reloc TYPE with correct target
+            # is a latent defect (R_X86_64_16-vs-32S mislabel) that target-only
+            # comparison misses. Types are contractual per-position content.
+            tgts = sorted((typ, t.split('+')[0]) for _, typ, t in recs)
             out[sec] = tgts
         return out
     ptt, rtt = targets(pt), targets(rt)
     # compare union of sections present in both reloc maps
     for sec in sorted(set(ptt) & set(rtt)):
         if ptt[sec] == rtt[sec]:
-            rep.append(f"relocs[{sec}]: target multiset exact ({len(ptt[sec])})")
+            rep.append(f"relocs[{sec}]: (type,target) multiset exact ({len(ptt[sec])})")
         else:
             only_p = sorted(set(ptt[sec]) - set(rtt[sec]))
             only_r = sorted(set(rtt[sec]) - set(ptt[sec]))
             if only_p or only_r:
-                warns.append(f"relocs[{sec}]: target divergence pristine-only={only_p[:4]} rust-only={only_r[:4]}")
+                warns.append(f"relocs[{sec}]: divergence pristine-only={only_p[:4]} rust-only={only_r[:4]}")
     return fails, warns, rep
 
 if __name__ == '__main__':

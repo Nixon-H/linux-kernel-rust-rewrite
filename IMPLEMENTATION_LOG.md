@@ -2980,3 +2980,18 @@ init_task, calibrate, do_mounts, initramfs.
 - Config findings banked: CREATE_TRACE_POINTS present but tracepoint machinery evaporates
   config-wide; PRINTK_INDEX absent; bootconsole transitions all present byte-exact.
 - Batch 0257: 7 files wired+boot-validated. Q17 fork+kprobes+swiotlb in flight.
+
+## 0257 segment — fork/kprobes/swiotlb vein (files 8-10): harness gap discovered+closed
+
+- Q17 (6ff9d9e2): swiotlb/kprobes/fork byte-exact — fork.c largest yet at 11228B text +
+  .altinstructions/.altinstr_replacement/.altinstr_aux/__ex_table all exact, 156 undefs.
+  kprobes: initcallearly+initcall4 both exact, _kprobe_blacklist section exact.
+- POST-WIRING REVISION episode: interim artifacts were wired+boot-passed, then the author's
+  strict gate caught a latent defect my harness missed — relocation TYPE mislabel (type 11
+  is R_X86_64_32S not _16) in generated streams. Target-only multiset comparison was blind
+  to type errors. Final versions verified+promoted; objects deterministic-reproduced exact.
+- HARNESS STRENGTHENED: verify_artifact deep gate now compares (type,target) tuples —
+  the teeth that would have caught the interim defect. Regression-validated.
+- also .discard.annotate_data merge sections and entsize metadata (.altinstructions 14,
+  __ex_table 12) banked as contractual composition classes.
+- BOOT PASS 10-file state. Batch 0257: 10 files wired+boot-validated.
