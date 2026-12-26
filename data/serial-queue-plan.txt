@@ -14,14 +14,15 @@ DONE — rstat repair: completed via fresh c6bec80a after resume no-ops; root ca
 (garbled cpu-mask loop in css_rstat_init fully analyzed). Small engagement, high value:
 unblocks the 6th Q2 file and validates the repair-then-boot methodology.
 
-Q6 decoder+test vein: lib/lz4/lz4_decompress.c (17568B obj — BOUNDARY dual-use! decompress_unlz4.c
-   #includes its C text — handle per xz precedent: C text stays, kernel-side object migrates)
-   + kunit consumers in lib/tests/ (usercopy_kunit, crc paths TBD at launch)
+Q6 decoder+test vein [NEXT after Q8]: lib/lz4/lz4_decompress.c (12420B .text measured —
+   BOUNDARY dual-use! decompress_unlz4.c #includes its C text — handle per xz precedent:
+   C text stays, kernel-side object migrates) + kunit consumers TBD at launch
 
-Q7 dma vein (2 files): kernel/dma/direct.c kernel/dma/mapping.c [ACTIVE 163ef362]
+DONE — Q7 dma vein (direct+mapping) wired+boot-validated in batch 0255 closure (397 artifacts).
 
-Q8 time vein: kernel/time/alarmtimer.c kernel/time/time.c kernel/time/tick-broadcast.c
-— WARNING: time.c may be partially migrated already? VERIFY against manifest first.
+ACTIVE — Q8 time vein (0f3d36ed): alarmtimer (839B/12und/.initcall6) time.c (1986B/17und/bss-only)
+tick-broadcast (1678B/15und/.data..once+.cacheline_aligned). Verified ALL OPEN vs manifest.
+Register-lifetime lesson added to standing briefing (#8) — mandate callee-saved loop state.
 
 Q9 locking/atomic residuals + gf128hash (notes below) — static-key machinery pioneering.
 
