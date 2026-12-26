@@ -187,3 +187,21 @@ Q16+ candidates profiled (post-0256): exit 7861B/90und, ptrace 5603B/57und, cpu 
 sys 9549B/72und, swiotlb 3231B/18und, srcutree 7616B/70und. Composition decision at launch —
 kernel-core vein (exit+sys+ptrace+cpu ~29KB) vs balanced split. Deep-craft handles 23KB+ per
 engagement; boot validation gates regardless.
+
+## BATCH 0258 VEIN MAP (post-0257 inventory, ~50 files / ~560KB text)
+
+VEIN: mm mid finish A (Q21 FIRED): oom_kill/pagewalk/truncate/vmstat/backing-dev = 16.5K
+VEIN: mm mid finish B: readahead/memblock/mm_init/shmem/sparse-vmemmap = 7.4K tiny-files
+VEIN: mm heavy 1: memory(27K)/filemap(17.9K)/vma(16.4K) = 61K — HEAVY
+VEIN: mm heavy 2: vmalloc(24.2K)/page_alloc(20.5K)/slub(20.4K) = 65K — HEAVY
+VEIN: mm heavy 3: vmscan(12.4K)/gup(11.4K) = 24K
+VEIN: time finish: timekeeping(10.7K) single
+VEIN: rcu finish: tree(23.9K)/srcutree(8.5K) = 32.4K — HEAVY
+VEIN: sched family: build_policy(30K)/fair(28K)/build_utility(26.2K)/core(15.7K) = 120K — split 2+2
+VEIN: cgroup family: cgroup(26.6K)/cpuset(15.8K)/cgroup-v1(6.3K) = 48.7K
+VEIN: events family: core(57.5K)/ring_buffer(4.6K)/hw_breakpoint(4.3K) = 66K — core alone is huge
+VEIN: zstd family: huf(40.3K)/block(32.6K)/zstd_decompress(11.6K)/ddict(1K) = 85K — pure computation
+VEIN: singletons: workqueue(24.2K)/module-main(12.6K)/signal(15.6K)/bpf-core(15.3K)/maple_tree(24.2K)
+VEIN: kunit family: kunit-test(7.2K)/executor(2.6K)/crc_kunit(8.4K)/usercopy_kunit(6.2K) = 24.4K
+VEIN: finale: panic(2.9K) + init/main(0.8K) — THE kernel entry, save for last
+NOTE: lz4/xz/gf128hash entries in inventory scan are boundary-file false positives
