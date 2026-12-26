@@ -2926,3 +2926,17 @@ init_task, calibrate, do_mounts, initramfs.
 - kernel/time nearly fully migrated: only timekeeping.c (heavy reserve) + posix-timers/
   itimer residuals remain open in the subsystem.
 - Batch 0256: 13 files wired+boot-validated. Q12 kobject vein in flight.
+
+## 0256 segment — irq subsystem complete + kobject vein (files 14-20)
+
+- Q12 kobject vein (8112843b): kobject/kobject_uevent/nlattr byte-exact, CONFIG composition
+  finding banked: SYSFS unset but KERNFS=y — kernfs refs remain in pristine kobject.
+- Q13 irq vein (50b434c5): irqdesc/chip/irqdomain/manage ALL byte-exact — manage.c at 10KB
+  is the largest single file yet transcribed to byte-exactness, 248 ordered .text relocs exact.
+  kernel/irq subsystem now nearly fully Rust (only residuals remain).
+- BOOT PASS 20-file state: every request_irq system-wide now runs through Rust. Interrupt
+  machinery — the machine's nervous system — validated across full boot.
+- Deep-craft throughput inflection: Q12/Q13 completed in under an hour each. The .reloc
+  reapplication pattern is mechanical labor that compounds — transcription is no longer
+  the bottleneck; verification+boot economics now dominate batch cadence.
+- Batch 0256: 20 files wired+boot-validated. Q14 misc remainder in flight.
