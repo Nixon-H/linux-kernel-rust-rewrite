@@ -140,7 +140,7 @@ unsafe fn current_task() -> *mut bindings::task_struct {
 
 #[inline(always)]
 unsafe fn running_helpers_atomic() -> *mut AtomicI32 {
-    unsafe { (&raw const running_helpers).cast_mut().cast::<AtomicI32>() }
+    (&raw const running_helpers).cast_mut().cast::<AtomicI32>()
 }
 
 #[inline(always)]
@@ -153,7 +153,7 @@ unsafe fn read_running_helpers() -> c_int {
 unsafe fn helper_lock() {
     unsafe {
         (*running_helpers_atomic()).fetch_add(1, Ordering::Relaxed);
-        core::sync::atomic::fence(Ordering::SeqCst);
+        core::sync::atomic::compiler_fence(Ordering::SeqCst);
     }
 }
 
@@ -363,13 +363,10 @@ pub unsafe extern "C" fn usermodehelper_read_trylock() -> c_int {
             );
             let disabled = core::ptr::read_volatile(&raw const usermodehelper_disabled);
             if disabled == UMH_ENABLED {
-                ret = 0;
                 break;
             }
             if disabled == UMH_DISABLED {
                 ret = -EAGAIN;
-            } else {
-                ret = 0;
             }
             up_read((&raw const umhelper_sem).cast_mut());
             if ret != 0 {

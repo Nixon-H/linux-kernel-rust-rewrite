@@ -676,9 +676,8 @@ pub unsafe extern "C" fn is_rlimit_overlimit(
 /// # Safety
 ///
 /// initcall context only.
-#[no_mangle]
 #[link_section = ".init.text"]
-pub unsafe extern "C" fn user_namespace_sysctl_init() -> c_int {
+unsafe extern "C" fn user_namespace_sysctl_init_impl() -> c_int {
     unsafe {
         hlist_add_ucounts(&raw const init_ucounts as *mut bindings::ucounts);
         inc_rlimit_ucounts(
@@ -689,6 +688,15 @@ pub unsafe extern "C" fn user_namespace_sysctl_init() -> c_int {
         0
     }
 }
+
+// File-local ELF alias carrying the exact upstream static name.  The Rust
+// implementation remains local/mangled, matching the pristine object's binding
+// and making init references section-relative in the same way as C.
+core::arch::global_asm!(
+    ".type user_namespace_sysctl_init,@function",
+    ".set user_namespace_sysctl_init, {user_namespace_sysctl_init_impl}",
+    user_namespace_sysctl_init_impl = sym user_namespace_sysctl_init_impl,
+);
 
 // ucounts_hashtable: 1024 nulls heads, each initialized to the nulls marker 1.
 // init_ucounts follows immediately at +0x2000; only its init_user_ns pointer
@@ -754,8 +762,11 @@ core::arch::global_asm!(
 core::arch::global_asm!(
     ".section \".discard.addressable\", \"aw\"",
     ".balign 8",
+    "__UNIQUE_ID_addressable_user_namespace_sysctl_init_235:",
     ".quad user_namespace_sysctl_init",
+    "__UNIQUE_ID_addressable_dec_ucount_233:",
     ".quad dec_ucount",
+    "__UNIQUE_ID_addressable_inc_ucount_232:",
     ".quad inc_ucount",
     ".previous",
 );

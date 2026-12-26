@@ -83,14 +83,20 @@ unsafe fn rcu_read_unlock() {
 /// # Safety
 ///
 /// This is the upstream `__setup` callback contract.
-#[no_mangle]
 #[link_section = ".init.text"]
-unsafe extern "C" fn file_caps_disable(_str: *const u8) -> c_int {
+unsafe extern "C" fn file_caps_disable_impl(_str: *const u8) -> c_int {
     unsafe {
         core::ptr::write_volatile(core::ptr::addr_of_mut!(file_caps_enabled), 0);
     }
     1
 }
+
+// File-local ELF alias carrying the exact upstream static setup-callback name.
+core::arch::global_asm!(
+    ".type file_caps_disable,@function",
+    ".set file_caps_disable, {file_caps_disable_impl}",
+    file_caps_disable_impl = sym file_caps_disable_impl,
+);
 
 /// Determine whether the opener of `file` had `cap` in `ns`.
 ///
@@ -208,15 +214,19 @@ core::arch::global_asm!(
 // string and the section-local init function; the final qword (early flag) is zero.
 core::arch::global_asm!(
     ".section .init.rodata,\"a\"",
+    ".type __setup_str_file_caps_disable,@object",
     "__setup_str_file_caps_disable:",
     ".asciz \"no_file_caps\"",
+    ".size __setup_str_file_caps_disable, .-__setup_str_file_caps_disable",
     ".previous",
     ".section .init.setup,\"aw\"",
     ".balign 8",
+    ".type __setup_file_caps_disable,@object",
     "__setup_file_caps_disable:",
     ".quad __setup_str_file_caps_disable",
     ".quad file_caps_disable",
     ".quad 0",
+    ".size __setup_file_caps_disable, .-__setup_file_caps_disable",
     ".previous",
 );
 
@@ -224,7 +234,13 @@ core::arch::global_asm!(
 core::arch::global_asm!(
     ".section \".discard.addressable\", \"aw\"",
     ".balign 8",
+    ".type __UNIQUE_ID_addressable_capable_wrt_inode_uidgid_454,@object",
+    "__UNIQUE_ID_addressable_capable_wrt_inode_uidgid_454:",
     ".quad capable_wrt_inode_uidgid",
+    ".size __UNIQUE_ID_addressable_capable_wrt_inode_uidgid_454,8",
+    ".type __UNIQUE_ID_addressable_file_ns_capable_453,@object",
+    "__UNIQUE_ID_addressable_file_ns_capable_453:",
     ".quad file_ns_capable",
+    ".size __UNIQUE_ID_addressable_file_ns_capable_453,8",
     ".previous",
 );

@@ -2677,3 +2677,62 @@ Process notes: manifest tool caught author post-copy revision on shrinker
 (canonical-sync discipline validated); mempool/execmem drift toward
 unwrap_unchecked reverted to verified-canonical — batch-close sweep is the
 authoritative gate. highmem/mlock/workingset roll to batch 0255.
+
+## Batch 0255 accumulation opened — serial-subagent era
+
+User directive tightened: exactly ONE subagent at a time. Batch composition
+shifts to serial-relay accumulation with parent integration/verification as
+the continuous thread. Parent-side transcription attempted but deprioritized
+— parent context is the scarcest resource; decode notes for complex files
+are banked in /tmp/serial-queue-plan.txt and injected into subagent briefs.
+
+### Post-0254 fidelity corrections (promoted, boot-verified #186)
+
+Fleet-V's post-close polish harvested through the pipeline: umh (fence
+deviation fixed — smp_mb__after_atomic compiles to nothing on x86, correct
+composition is compiler_fence not atomic::fence; two warnings fixed),
+ucount/capability (file-local ELF alias machinery for upstream statics
+user_namespace_sysctl_init/file_caps_disable — pristine binds them LOCAL `t`,
+canonical had defect emitting GLOBAL via bare no_mangle), static_call_inline
+(same alias class + .type/.size object metadata). All four independently
+verified parent-side: zero warnings/panics, undef exact, export byte-exact,
+data sections byte-exact, local binding confirmed. Manifest re-hashed;
+corrections ride into the 0255 patch as tree-diff modifications.
+
+### mmap_lock manifest anomaly — resolved
+
+0254 patch wired mmap_lock_rust.o but silently missed the artifact creation
+and C deletion (audit passed because it validates only manifest-tracked
+files — the untracked gap class). Tree/canonical diverged cosmetically
+(named-const asm operands vs hardcoded — semantically identical). Resolved:
+verified tree version passes all gates, canonical synced; mmap_lock enters
+the manifest fresh at 0255 close where the tree-diff naturally captures
+both artifact creation and C deletion.
+
+### Q1 harvest — kunit test machinery pioneered (5 files wired, boot-verified)
+
+Subagent 4b43499e: nsproxy (namespace lifecycle, kmem_cache rep-stos vs
+discrete-store lowering variance), smpboot (hotplug thread registration;
+tzcnt bit-scan vs bit-test loop-idiom lowering variance, semantically
+identical), module/tree_lookup (latch tree), module/kallsyms (the
+#[inline(never)] is_exported preserving exact __start/__stop___ksymtab
+undefs; weak dereference_module_function_descriptor; .debug string),
+dim_kunit — FIRST kunit test-consumer migration: .kunit_test_suites section
+emission pioneered with exact reloc structure (.data+0 target), 824-byte
+.data/560-byte .rodata/363-byte strings all byte-exact, three test functions
+as assembler-local aliases. Boot #187 behavioral proof: dim_rust/net_dim_rust/
+rdma_dim_rust suites pass 3/5/3 identical to pre-wiring boots.
+
+0255 wired so far: highmem (degenerate empty object, CONFIG_HIGHMEM unset),
+mlock, nsproxy, smpboot, tree_lookup, kallsyms, dim_kunit. Q2 (ac790816)
+transcribing: page_vma_mapped, workingset, nstree, power/qos, rcu_segcblist,
+cgroup/rstat — with parent-decoded layout notes injected into the brief.
+
+### Config discoveries banked this session
+
+SYSCTL machinery evaporates in callchain-class files: ctl_table arrays and
+register_sysctl_init compile out entirely (no register_sysctl_init in
+undefs), initcall emits as empty 7-byte function but .initcall1.init entry
+still emits with 4-byte PC32 RELATIVE reloc (modern relative-initcall
+encoding). smp_mb__after_atomic compiles to NOTHING on x86 (barrier.h
+line 76) — correct transcription is compiler_fence, never atomic::fence.

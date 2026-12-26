@@ -608,8 +608,7 @@ unsafe fn static_call_del_module(module: *mut bindings::module) {
 /// # Safety
 ///
 /// Notifier-chain callback contract.
-#[no_mangle]
-pub unsafe extern "C" fn static_call_module_notify(
+unsafe extern "C" fn static_call_module_notify_impl(
     _nb: *mut bindings::notifier_block,
     val: c_ulong,
     data: *mut c_void,
@@ -731,21 +730,33 @@ core::arch::global_asm!(
     ".type static_call_initialized,@object",
     "static_call_initialized:",
     ".zero 4",
+    ".size static_call_initialized,4",
     ".zero 12",
+    ".type static_call_mutex,@object",
     "static_call_mutex:",
     ".zero 24",
+    ".size static_call_mutex,24",
     ".previous",
+);
+
+// File-local ELF alias for the static notifier callback.
+core::arch::global_asm!(
+    ".type static_call_module_notify,@function",
+    ".set static_call_module_notify, {static_call_module_notify_impl}",
+    static_call_module_notify_impl = sym static_call_module_notify_impl,
 );
 
 // static_call_module_nb = { .notifier_call = static_call_module_notify }.
 core::arch::global_asm!(
     ".section .data,\"aw\"",
     ".balign 16",
+    ".type static_call_module_nb,@object",
     "static_call_module_nb:",
     ".quad static_call_module_notify",
     ".quad 0",
     ".long 0",
     ".long 0",
+    ".size static_call_module_nb, .-static_call_module_nb",
     ".previous",
 );
 
@@ -784,7 +795,13 @@ core::arch::global_asm!(
 core::arch::global_asm!(
     ".section \".discard.addressable\", \"aw\"",
     ".balign 8",
+    ".type __UNIQUE_ID_addressable_static_call_init_236,@object",
+    "__UNIQUE_ID_addressable_static_call_init_236:",
     ".quad static_call_init",
+    ".size __UNIQUE_ID_addressable_static_call_init_236,8",
+    ".type __UNIQUE_ID_addressable___static_call_update_233,@object",
+    "__UNIQUE_ID_addressable___static_call_update_233:",
     ".quad __static_call_update",
+    ".size __UNIQUE_ID_addressable___static_call_update_233,8",
     ".previous",
 );

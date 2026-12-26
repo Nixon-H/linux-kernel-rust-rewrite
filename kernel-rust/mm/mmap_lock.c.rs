@@ -335,7 +335,8 @@ unsafe fn vma_start_read(mm: *mut c_void, vma: *mut c_void) -> *mut c_void {
             rcu_read_unlock();
             // mmgrab: atomic inc of mm_count at mm+0.
             core::arch::asm!(
-                "lock incl 0x0(%rdi)",
+                "lock incl {off}(%rdi)",
+                off = const MM_MM_COUNT,
                 inout("rdi") other_mm => _,
                 options(att_syntax, nostack),
             );
@@ -343,8 +344,9 @@ unsafe fn vma_start_read(mm: *mut c_void, vma: *mut c_void) -> *mut c_void {
             // mmdrop: atomic dec-and-test of mm_count, __mmdrop on zero.
             let zf: u8;
             core::arch::asm!(
-                "lock decl 0x0(%rdi)",
+                "lock decl {off}(%rdi)",
                 "sete %cl",
+                off = const MM_MM_COUNT,
                 inout("rdi") other_mm => _,
                 out("cl") zf,
                 options(att_syntax, nostack),
@@ -415,7 +417,8 @@ unsafe fn set_current_state(state: c_int) {
     unsafe {
         let t = current_task();
         core::arch::asm!(
-            "xchg %eax, 0x18(%rdi)",
+            "xchg %eax, {off}(%rdi)",
+            off = const TASK_STATE,
             inout("rdi") t => _,
             inout("eax") state => _,
             options(att_syntax, nostack),
@@ -471,7 +474,6 @@ unsafe fn vma_start_exclude_readers(ves: *mut VmaExcludeReadersState) -> c_int {
     unsafe {
         let vma = (*ves).vma;
         let tgt_refcnt = get_target_refcnt(ves);
-        let mut err: c_int = 0;
 
         if !refcount_add_not_zero(
             VM_REFCNT_EXCLUDE_READERS_FLAG as c_int,
@@ -506,7 +508,7 @@ unsafe fn vma_start_exclude_readers(ves: *mut VmaExcludeReadersState) -> c_int {
             schedule();
         }
         finish_rcuwait((mm as *mut u8).add(MM_VMA_WRITER_WAIT) as *mut c_void);
-        err = ret as c_int;
+        let err = ret as c_int;
 
         if err != 0 {
             vma_end_exclude_readers(ves);
@@ -611,10 +613,7 @@ unsafe fn vma_next(vmi: *mut bindings::ma_state) -> *mut c_void {
 }
 
 /// vma_range_is_empty — exact upstream: fresh iterator at start, empty iff
-/// !vma_iter_load && vma_iter_end - 1 >= last.  With the iterator running
-/// forward, vma_iter_end is mas.last after the failed load — in the empty
-/// composition this is the ULONG_MAX bound; the upstream composition is
-/// transcribed exactly.
+/// !vma_iter_load && vma_iter_end - 1 >= last.
 #[inline(always)]
 unsafe fn vma_range_is_empty(mm: *mut c_void, start: c_ulong, last: c_ulong) -> bool {
     unsafe {
@@ -623,7 +622,9 @@ unsafe fn vma_range_is_empty(mm: *mut c_void, start: c_ulong, last: c_ulong) -> 
         if !loaded.is_null() {
             return false;
         }
-        mas.last.wrapping_sub(1) >= last
+        // vma_iter_end(&vmi) - 1 >= last algebraically reduces to
+        // mas.last >= last (the +1/-1 cancel even under wrapping).
+        mas.last >= last
     }
 }
 
@@ -688,7 +689,7 @@ pub unsafe extern "C" fn lock_vma_under_rcu(
             }
             // Stable reference: drop rcu, verify range.
             rcu_read_unlock();
-            let vm_start = core::ptr::read_volatile(vma as *const c_ulong);
+            let vm_start = core::ptr::read_volatile((vma as *const u8).add(VMA_VM_START) as *const c_ulong);
             let vm_end = core::ptr::read_volatile(
                 (vma as *const u8).add(VMA_VM_END) as *const c_ulong,
             );
@@ -777,7 +778,7 @@ pub unsafe extern "C" fn lock_next_vma(rvmi: *mut c_void, from_addr: c_ulong) ->
             }
 
             // Verify it was not shrunk / no vma installed ahead.
-            let vm_start = core::ptr::read_volatile(vma as *const c_ulong);
+            let vm_start = core::ptr::read_volatile((vma as *const u8).add(VMA_VM_START) as *const c_ulong);
             if from_addr < vm_start
                 && vma_rcu_iter_may_have_skipped(rvmi, from_addr, vm_start.wrapping_sub(1))
             {
@@ -907,7 +908,7 @@ pub unsafe extern "C" fn lock_mm_and_find_vma(
         let mut vma = find_vma(mm, addr);
         let mut vm_start: c_ulong = 0;
         if !vma.is_null() {
-            vm_start = core::ptr::read_volatile(vma as *const c_ulong);
+            vm_start = core::ptr::read_volatile((vma as *const u8).add(VMA_VM_START) as *const c_ulong);
         }
         if !vma.is_null() && vm_start <= addr {
             return vma;
@@ -940,7 +941,7 @@ pub unsafe extern "C" fn lock_mm_and_find_vma(
             up_write((mm as *mut u8).add(MM_MMAP_LOCK) as *mut c_void);
             return core::ptr::null_mut();
         }
-        vm_start = core::ptr::read_volatile(vma as *const c_ulong);
+        vm_start = core::ptr::read_volatile((vma as *const u8).add(VMA_VM_START) as *const c_ulong);
         let mut expand_needed = true;
         if vm_start <= addr {
             expand_needed = false;
