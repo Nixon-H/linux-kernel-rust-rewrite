@@ -138,9 +138,20 @@ def main():
         if pct > tol:
             warns.append(f"text size delta {pct}% > {tol}%")
 
-    # Gate 4: panic machinery
+    # Gate 4: rust panic machinery.  Kernel-owned identifiers may legitimately
+    # contain "panic" (for example kernel/reboot.c's panic_reboot_mode); the
+    # forbidden surface is rustc/core panic or unwrap machinery specifically.
+    # Rust v0 mangling does not literally contain "core::", so recognize the
+    # mangled core+panicking composition as well as panic_const/unwrap names.
     rd, rw = symbols(rust)
-    panic_refs = [s for s in rd if 'panic' in s or 'unwrap' in s or 'core::' in s]
+    panic_refs = [
+        s for s in rd
+        if 'panic_const' in s
+        or 'unwrap' in s
+        or 'core::panicking' in s
+        or ('core' in s and 'panicking' in s)
+        or s in ('rust_begin_unwind', 'rust_eh_personality')
+    ]
     if panic_refs:
         fails.append(f"rust panic machinery present: {panic_refs[:5]}")
         print(f"panic gate: FAIL {panic_refs[:4]}")
