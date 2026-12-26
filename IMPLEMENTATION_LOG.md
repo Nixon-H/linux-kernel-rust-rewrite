@@ -3068,3 +3068,12 @@ init_task, calibrate, do_mounts, initramfs.
 - BOOT PASS 16-file state: every kernel memory allocation — buddy pages, slab objects,
   vmalloc areas — flows through Rust. The deepest infrastructure validation in the program.
 - Batch 0258: 16 files. Q25 vmscan/gup in flight — completes the mm subsystem.
+
+## MM SUBSYSTEM COMPLETE — program-scale milestone
+
+- Q25 (56cab11c): vmscan/gup byte-exact — vmscan 12,448B/205 relocs, gup 11,355B/128 relocs
+  with __ex_table entsize 12 + .altinstructions entsize 14 preserved exactly.
+- BOOT PASS 18-file state — every config-enabled mm compilation unit now runs from Rust:
+  fault paths, all allocators, VMA/page-cache/reclaim/pin machinery. The kernel's largest
+  subsystem is fully migrated. Remaining mm/*.c files in tree are config-disabled dead text.
+- Batch 0258: 18 files wired. Q26 timekeeping+rcu-finish in flight.
