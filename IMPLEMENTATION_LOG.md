@@ -2876,3 +2876,18 @@ init_task, calibrate, do_mounts, initramfs.
   kernel misc ×4, lib ×1, cgroup ×1 — deepest machinery yet: entry-critical initramfs
   cpio state machine, core locking primitives under real contention, RCU synchronization
   core kernel-wide, dma ops layer under live device I/O.
+
+## 0256 segment — Q8 time vein (3 files wired): harness bug discovery
+
+- Q8 (0f3d36ed) delivered alarmtimer/time/tick-broadcast with strong evidence:
+  byte-exact data/rodata/export/initcall sections, exact normalized reloc multisets.
+- HARNESS BUG discovered via Q8's completion analysis: intra-object PLT32 relocs to
+  self-defined global symbols are NOT undefined externals — representation variance
+  (semantic-interposition conservative emission by rustc vs GCC same-unit binding).
+  verify_artifact.py undef gate fixed: exclude symbols defined in the same object.
+  Regression-validated both directions. My earlier mid-flight smoke "FAIL"s were
+  false positives — the author's PASS verdict confirmed correct after harness fix.
+- tick-broadcast composition notes: #[inline(never)] needed to preserve pristine
+  out-of-line call composition for tick_is_broadcast_device; locked mask-word read
+  composition matched for tick_do_broadcast empty-test+first-cpu selection.
+- All 3 wired into kernel/time/Makefile, C sources deleted. Batch 0256: 3 files.
