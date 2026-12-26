@@ -3041,3 +3041,11 @@ init_task, calibrate, do_mounts, initramfs.
   (ordered reloc tuples 193/83/109/162/159 exact, merge-section metadata exact).
 - BOOT PASS 5-file state. Batch 0258 OPEN per user directive: accumulate ~50 files before
   closeout; serial one-subagent relay continues; inventory exhaustion is the target.
+
+## 0258 segment — mm tiny-files finish (files 6-10): mm mid/micro tier complete
+
+- Q22 (935ce10f): readahead/memblock/mm_init/shmem/sparse-vmemmap — all PASS clean
+  independently verified, wired early-pattern.
+- BOOT PASS 10-file state: memblock early allocator + mm_init orchestration validated —
+  the boot-time memory initialization path runs from Rust. mm mid/micro tier complete;
+  only heavy hitters remain (memory/filemap/vma/vmalloc/page_alloc/slub/vmscan/gup).
