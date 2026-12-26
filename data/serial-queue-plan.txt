@@ -14,9 +14,16 @@ DONE — rstat repair: completed via fresh c6bec80a after resume no-ops; root ca
 (garbled cpu-mask loop in css_rstat_init fully analyzed). Small engagement, high value:
 unblocks the 6th Q2 file and validates the repair-then-boot methodology.
 
-Q6 decoder+test vein [NEXT after Q8]: lib/lz4/lz4_decompress.c (12420B .text measured —
-   BOUNDARY dual-use! decompress_unlz4.c #includes its C text — handle per xz precedent:
-   C text stays, kernel-side object migrates) + kunit consumers TBD at launch
+Q6 lz4 vein [NEXT after Q8] — boundary mechanics FULLY DECODED (xz precedent):
+   - lib/lz4/lz4_decompress.c ONLY config-enabled family member (LZ4_DECOMPRESS=y, RD_LZ4=y;
+     compress/hc_compress EVAPORATED — no objects). 12420B .text, compiled -O3 (ccflags-y!) —
+     transcription target is the -O3 object, NOT -O2 norm.
+   - xz precedent exact: C file STAYS in tree byte-preserved (tracked in explicit_c_boundary_files,
+     NOT deletions); decompress_unlz4.c textually #includes it for preboot; rust artifact sits
+     alongside; Makefile wires lz4_decompress_rust.o replacing lz4_decompress.o in obj-$(CONFIG_LZ4_DECOMPRESS).
+   - closeout manifest treatment: artifact enters normally; C source enters explicit_c_boundary_files
+     (bytes+sha preserved); NOT in deletions list — mirror exactly how xz_dec_stream.c is tracked.
+   - lz4defs.h shared header — transcription may use it freely (it's boundary-stable).
 
 DONE — Q7 dma vein (direct+mapping) wired+boot-validated in batch 0255 closure (397 artifacts).
 
