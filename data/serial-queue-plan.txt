@@ -75,3 +75,36 @@ Object 1078 bytes text + 7 init.text. SYSCTL EVAPORATES. init_callchain_sysctls 
 NO exports. WEAK empty perf_callchain_kernel/user 5B each.
 
 ## page_vma_mapped notes — CONSUMED (wired in Q2)
+
+## Q4 technical findings (banked — apply to ALL future transcriptions)
+- Rust `global_asm!` on x86 uses INTEL syntax: `xor eax, eax` not `xorl %eax,%eax`.
+- Kernel build enables overflow checks: ALL integer arithmetic must use wrapping_* ops or
+  rustc emits panic_const_* refs + spurious .rodata strings. rwsem needed this throughout.
+- EXPORT_SYMBOL record format: `.asciz license` + `.ascii "\0"` + `.balign 8` + `.quad sym`;
+  plain exports empty license; entries in exact source order; .discard.addressable REVERSE order.
+- `#[link_section = ".sched.text"]` correctly reproduces __sched section split.
+
+## update.c decode notes (from Q4 scope-analysis — use for the update.c engagement)
+kernel/rcu/update.c is 700 lines but #includes tasks.h → 2325-line TU. Object: 47 functions,
+71 undefs; .text 0x18a9 + .init.text 0x36f. Contractual sections: .data 0x18c, .bss 0xc,
+.data..percpu 0x160, .data..read_mostly 0x3a, .rodata 0x367, .rodata.str1.1 0x671,
+__param 0x2d0 (18 params x 0x28), .modinfo 0x2f1, .export_symbol 0x170,
+.discard.addressable 0xc8, .initcall1.init 8 (2 initcalls: __initcall__kmod_update__
+379_280_rcu_set_runtime_mode1 / __468_1602_rcu_init_tasks_generic1).
+Config: TREE_RCU=y TASKS_RCU_GENERIC/TASKS_RCU=y; TASKS_RUDE/TASKS_TRACE/PROVE_RCU/
+DEBUG_OBJECTS_RCU_HEAD/RCU_LAZY/TORTURE all unset (large evaporations; rcu_test_sync_prims/
+rcu_early_boot_tests/rcu_async_hurry/rcu_async_relax are 5-byte empties).
+All rcu_segcblist functions are EXTERN — do not reimplement.
+struct kernel_param: name@0 mod@8(NULL) ops@0x10 perm u16@0x18(octal) level s8@0x1a=0xff
+flags@0x1b arg@0x20; param strings in .rodata as rcupdate.<name>.
+struct rcu_tasks 0x130 @ .data+0x20: cbs_wait@0 cbs_gbl_lock@8 tasks_gp_mutex@0x10
+gp_state@0x28 gp_sleep@0x2c init_fract@0x30 gp_jiffies@0x38 gp_start@0x40 tasks_gp_seq@0x48
+n_ipis@0x50 kthread_ptr@0x58 lazy_jiffies@0x60(init 63) gp_func@0x68 call_func@0x98
+wait_state@0xa0(=2) rtpcpu@0xa8 rtpcp_array@0xb0 enqueue_shift@0xb8(=1 NR_CPUS=2) lims 1/1
+barrier_q_seq@0x110(init 0xffffffffffffff38 = -50<<2) name@0x120 kname@0x128.
+struct rcu_tasks_percpu 0x160: cblist@0 lock@0x98 rtp_work@0xe0(data@0xe0 entry@0xe8
+func@0xf8) irq_work func@0x110 barrier_q_head@0x120 rtp_blkd_tasks@0x130 rtp_exit_list@0x140
+cpu@0x150 index@0x154 rtpp@0x158.
+rcu_seq helpers in kernel/rcu/rcu.h lines 103-170 (RCU_SEQ_CTR_SHIFT=2 STATE_MASK=3).
+task_struct scan offsets: on_rq@0x35(u8), rcu_tasks fields 0x340-0x368 + 0x550 ranges.
+Estimated effort: 3-4h. RESUME d7d3e788 for continuation — notes are in its transcript.

@@ -2795,3 +2795,19 @@ init_task, calibrate, do_mounts, initramfs.
   init_task calibrate do_mounts initramfs (+mmap_lock artifact/deletion debt to manifest).
 - Q4 (d7d3e788) in flight: callchain (fully pre-decoded) mutex rwsem rcu/update.
 - rstat repair queued after Q4: resume Q2 (ac790816) with banked css_rstat_init forensics.
+
+## 0255 segment — locking vein milestone: mutex+rwsem+callchain boot-validated (22 files)
+
+- Q4 (d7d3e788) producing: callchain wired file 20 (all data/initcall machinery byte-exact,
+  weak perf_callchain_kernel/user 5B exact, undef exact); mutex wired file 21 (13-export
+  section byte-exact, global-func inventory exact, .sched.text codegen-dense 2856v3299 —
+  accepted variance); rwsem wired file 22 (inventory exact, 11-export byte-exact).
+- BOOT PASS 2445/2445 lines, zero real failures (2 "noops" kunit-name false positives).
+  mutex+rwsem — the kernel's most-contended locking primitives — now execute from Rust
+  across full boot: SMP init, driver probe, all 90+ kunit suites. Both SPIN_ON_OWNER=y
+  compositions active.
+- recon-0254 reference regenerated (audit PASS, 370 artifacts) — closeout dependency restored
+  after housekeeping deletion; regeneration confirmed deterministic from committed state.
+- closeout draft at data/closeout-0255-draft.sh — 21 files validated consistent (regenerate
+  at close time); includes version-timestamp banner-refresh procedure.
+- update.c (rcu) still in Q4 flight — largest file of the vein, boot-criticality highest.
