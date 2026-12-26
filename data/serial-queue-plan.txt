@@ -33,9 +33,37 @@ Register-lifetime lesson added to standing briefing (#8) — mandate callee-save
 
 Q9 locking/atomic residuals + gf128hash (notes below) — static-key machinery pioneering.
 
-Q10+ heavy veins: lib/kobject_uevent.c lib/kobject.c lib/nlattr.c; mm residuals
-(sparse-vmemmap); zstd decompressor family extended engagement (~6700 lines,
-c2rust raw material in /home/nixon/tmp-c2rust/translated/src/).
+Q9 time vein part 2 (natural continuation — warm context): kernel/time/ntp.c (3.4K)
+   kernel/time/timer.c (3.2K) kernel/time/hrtimer.c (4.3K) kernel/time/clocksource.c (4.6K)
+   — timekeeping.c (10.7K) reserved for its own engagement (heavy).
+
+Q10 misc kernel vein: kernel/pid.c (3.2K) kernel/params.c (2.7K) kernel/reboot.c (2.5K)
+   kernel/softirq.c (2.1K) kernel/smp.c (2.5K) kernel/sysctl.c (234B!) kernel/panic.c (1.5K)
+   kernel/kallsyms.c (1.9K) init/main.c (435B — mostly initcall refs) — pick 4-5 per engagement.
+
+Q11 kobject+nlattr vein: lib/kobject.c (3.3K) lib/kobject_uevent.c (2.9K) lib/nlattr.c (4.1K)
+
+Q12 printk vein: printk.c (13.3K) nbcon.c (4.8K) printk_ringbuffer.c (4.1K) — heavy, split if needed.
+
+Q13 irq vein: manage.c (10K) irqdomain.c (6.8K) chip.c (4.9K) irqdesc.c (1.8K)
+
+Q14 kunit vein: lib/kunit/test.c (3.4K) lib/kunit/executor.c (2.3K) + crc_kunit (8.4K)
+   usercopy_kunit (6.2K) — harness-critical, validate twice.
+
+Q15 zstd decompressor family extended engagement (~40K+11.6K+1K across 4 files —
+   c2rust raw material in /home/nixon/tmp-c2rust/translated/src/).
+
+Q16+ FINAL BOSSES (one per engagement, multi-session each): mm/memory.c (27K) mm/vmalloc.c (24K)
+   lib/maple_tree.c (24K) kernel/workqueue.c (21.6K) kernel/rcu/tree.c (21.5K) mm/slub.c (20.4K)
+   mm/page_alloc.c (20K) mm/filemap.c (18K) mm/vma.c (16.4K) kernel/cgroup/cgroup.c (26.6K)
+   cpuset.c (15.8K) kernel/sched/* (30K+28K+26K+15.7K — the final frontier) kernel/signal.c (15.6K)
+   kernel/bpf/core.c (15.3K) kernel/events/core.c (57.5K — single largest) kernel/module/main.c (12.3K)
+   kernel/fork.c (11.2K) kernel/sys.c (9.5K) kernel/exit.c (7.9K) kernel/cpu.c (6.3K)
+   kernel/time/timekeeping.c (10.7K) kernel/rcu/srcutree.c (7.6K) mm residuals (vmscan 12.4K gup 11.4K
+   rmap 8.5K page-writeback 8K mmap 8K mremap 6.4K percpu 8.6K mprotect 6K folio 5.4K slab_common 5.2K
+   util 4.3K pagewalk 4K oom_kill 3.9K truncate 3.7K vmstat 3.1K backing-dev 2.6K readahead 2.4K
+   memblock 1.4K shmem 568B sparse-vmemmap 371B mm_init 298B compaction 0B-measure) — full list in
+   data/endgame-map-post-0255.txt (90 files / 850KB .text as of batch 0255 close).
 
 ## STANDING BRIEFING LESSONS (include in every future launch)
 
