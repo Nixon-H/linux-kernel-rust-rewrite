@@ -3049,3 +3049,13 @@ init_task, calibrate, do_mounts, initramfs.
 - BOOT PASS 10-file state: memblock early allocator + mm_init orchestration validated —
   the boot-time memory initialization path runs from Rust. mm mid/micro tier complete;
   only heavy hitters remain (memory/filemap/vma/vmalloc/page_alloc/slub/vmscan/gup).
+
+## 0258 segment — mm heavy vein 1 (files 11-13): page fault core migrated
+
+- Q23 (1118e986): memory/filemap/vma byte-exact — memory.c 26,965B .text / 414 ordered relocs
+  exact / 303 symbol tuples exact; filemap 17,933B/284 relocs; vma 16,350B/177 relocs exact
+  with merge-section entsize metadata.
+- BOOT PASS 13-file state: THE page fault handling core, page cache machinery, and VMA
+  infrastructure all run from Rust. Every memory access system-wide exercises Rust transcription.
+- Wiring lesson banked: verify Makefile substitution per-file — a sed whitespace mismatch left
+  filemap.o stale-linked in first build; rebuild after proper wiring validated correctly.
