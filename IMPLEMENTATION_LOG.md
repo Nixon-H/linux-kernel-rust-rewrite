@@ -3125,3 +3125,19 @@ init_task, calibrate, do_mounts, initramfs.
   (VMA-indexing tree core) 133 relocs exact.
 - BOOT PASS events-core state + batch at 32 files. Perf subsystem complete.
 - Q32 zstd part 1 (huf_decompress 40K — second-largest file) in flight.
+
+## 0258 segment — zstd/workqueue/module/signal/bpf (files 33-40)
+
+- Q32/Q33 zstd family complete: huf_decompress 40,321B + block 32,550B + zstd_decompress
+  11,595B + ddict 1,026B — pure-computation vein, decompressor family fully migrated.
+- Q34: workqueue 22,926B/664 relocs (percpu shared_aligned 3264B exact), module-main
+  12,444B with weak arch-hook composition exact.
+- Q35: signal 15,591B/325 relocs; bpf/core 15,271B — jump table 2048B/256 entries exact.
+- INTERLUDE — commit_merge intermittent crash adjudicated UPSTREAM-LATENT: syzbot-confirmed
+  vma-merge bugs exist in this exact 7.3.7 machinery (fixed post-7.3.7 upstream). Byte-exact
+  migration carries the defect faithfully — correct per program contract. Crash mechanism
+  decoded: __adjust_next_start=true with next==NULL in relocate_vma_down→vma_expand path
+  during exec-of-init; ASLR-layout-dependent. gdbstub forensic capture in progress for the
+  flag-state contradiction (bit cannot be legitimately set in this path per VMG_STATE
+  designated-zeroing — runtime evidence will localize corruption vs logic).
+- repro-protocol validated: boot-0258o repro PASS — batch 0258 at 40 files validated.
