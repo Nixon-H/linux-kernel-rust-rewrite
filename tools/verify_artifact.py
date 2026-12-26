@@ -30,13 +30,20 @@ def sections(obj):
     return secs
 
 def undefs(obj):
+    """True undefined externals: referenced in relocs but NOT defined in the object.
+    Intra-object PLT32-to-self-defined-global is a representation choice, not an undef."""
     out = sh(f"objdump -r {obj}")
-    syms = set()
+    refs = set()
     for m in re.finditer(r"R_X86_64_(?:PC32|PLT32|GOTPCREL|GOTPCRELX|REX_GOTPCRELX)\s+(?:\.text\+[0-9a-f]+\+)?([A-Za-z_][A-Za-z0-9_.]*)", out):
         s = m.group(1)
         if not s.startswith('.') and s not in ('_GLOBAL_OFFSET_TABLE_',):
-            syms.add(s)
-    return syms
+            refs.add(s)
+    defined = set()
+    for line in sh(f"nm {obj} 2>/dev/null").splitlines():
+        p = line.split()
+        if len(p) >= 3 and p[1] in ('T','D','B','R','t','d','b','r','W','w','V','v'):
+            defined.add(p[2])
+    return refs - defined
 
 def symbols(obj):
     out = sh(f"nm {obj} 2>/dev/null")
