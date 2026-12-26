@@ -30,3 +30,16 @@ kernel/time/hrtimer.c.rs    : kernel/time/hrtimer_rust.rs    : kernel/time/hrtim
 kernel/time/clocksource.c.rs: kernel/time/clocksource_rust.rs: kernel/time/clocksource.c[DELETED]
 
 CONTROL FILES: kernel/time/Makefile lib/lz4/Makefile kernel/Makefile (unchanged set)
+
+WIRED +3 (Q12 kobject vein):
+lib/kobject.c.rs        : lib/kobject_rust.rs        : lib/kobject.c        [DELETED]
+lib/kobject_uevent.c.rs : lib/kobject_uevent_rust.rs : lib/kobject_uevent.c [DELETED]
+lib/nlattr.c.rs         : lib/nlattr_rust.rs         : lib/nlattr.c         [DELETED]
+
+WIRED +4 (Q13 irq vein — subsystem nearly complete):
+kernel/irq/irqdesc.c.rs   : kernel/irq/irqdesc_rust.rs   : kernel/irq/irqdesc.c   [DELETED]
+kernel/irq/chip.c.rs      : kernel/irq/chip_rust.rs      : kernel/irq/chip.c      [DELETED]
+kernel/irq/irqdomain.c.rs : kernel/irq/irqdomain_rust.rs : kernel/irq/irqdomain.c [DELETED]
+kernel/irq/manage.c.rs    : kernel/irq/manage_rust.rs    : kernel/irq/manage.c    [DELETED]
+
+CONTROL FILES: kernel/time/Makefile lib/lz4/Makefile kernel/Makefile lib/Makefile kernel/irq/Makefile
