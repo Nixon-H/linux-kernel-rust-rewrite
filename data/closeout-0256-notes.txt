@@ -1,0 +1,15 @@
+0256 CLOSEOUT PREP NOTES — accumulate as batch grows
+
+WIRED SO FAR (4):
+kernel/time/alarmtimer.c.rs  : kernel/time/alarmtimer_rust.rs  : kernel/time/alarmtimer.c  [DELETED]
+kernel/time/time.c.rs        : kernel/time/time_rust.rs        : kernel/time/time.c        [DELETED]
+kernel/time/tick-broadcast.c.rs : kernel/time/tick-broadcast_rust.rs : kernel/time/tick-broadcast.c [DELETED]
+lib/lz4/lz4_decompress.c.rs  : lib/lz4/lz4_decompress_rust.rs  : lib/lz4/lz4_decompress.c  [BOUNDARY — NOT DELETED]
+
+CRITICAL — lz4 boundary closeout treatment (xz precedent):
+- lib/lz4/lz4_decompress.c is NOT in the deletions list — it stays byte-preserved forever
+- At manifest update it enters explicit_c_boundary_files (bytes+sha256), NOT deleted_c_sources
+- The patch WILL contain the Makefile wiring line but NO deletion of lz4_decompress.c
+- Verify: xz files xz_dec_stream.c etc. still present in tree = the correct endstate model
+
+CONTROL FILES so far: kernel/time/Makefile lib/lz4/Makefile
