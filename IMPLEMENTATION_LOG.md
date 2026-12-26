@@ -3086,3 +3086,13 @@ init_task, calibrate, do_mounts, initramfs.
 - BOOT PASS 21-file state: RCU grace periods, SRCU, wall-clock timekeeping all Rust.
   rcu subsystem config-enabled surface complete; time subsystem complete.
 - Batch 0258: 21 files. Q27 sched family part 1 (build_policy/fair) in flight.
+
+## 0258 segment — sched part 1 (files 22-23): scheduler core migrated
+
+- Q27 (952fd8d0): build_policy/fair byte-exact — build_policy composite 30,099B/688 relocs
+  (subsumes idle/rt/deadline/pelt/cputime/syscalls/cpudeadline — inner files preserved as
+  textual-include boundary, first composite-class boundary treatment), fair 27,963B/446 relocs.
+  Link-level objtool validation: .ibt_endbr_seal exact post-link — strongest evidence class yet.
+- BOOT PASS 23-file state: every context switch, wakeup, and scheduling decision in the
+  system runs through Rust transcription. CFS + rt/deadline/idle classes migrated.
+- Batch 0258: 23 files. Q28 build_utility/core in flight — completes the scheduler.
