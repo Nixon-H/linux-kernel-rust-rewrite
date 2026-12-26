@@ -2891,3 +2891,19 @@ init_task, calibrate, do_mounts, initramfs.
   out-of-line call composition for tick_is_broadcast_device; locked mask-word read
   composition matched for tick_do_broadcast empty-test+first-cpu selection.
 - All 3 wired into kernel/time/Makefile, C sources deleted. Batch 0256: 3 files.
+
+## 0256 segment — lz4 boundary vein (file 4): behavioral-validation milestone
+
+- Q9 (7ccb0ae9) delivered lz4_decompress with the strongest evidence in program history:
+  5.26M behavioral tests zero-fail (220K valid corpus + 5M adversarial malformed + 40K
+  streaming fuzz + edge cases) against the pristine object. objtool clean. Byte-exact
+  rodata/export/addressable/modinfo sections.
+- Compile-flag investigation: rust kbuild canonical is opt-level=s; exploratory opt-level=3
+  object sized closer (+2.81% vs -12.65%) but rejected — canon flags win, no stable perf
+  advantage measured. Documents the opt-level question for future -O3 C files.
+- Boundary mechanics correct: lz4_decompress.c stays byte-preserved (decompress_unlz4.c
+  textually includes it for preboot); Makefile wires lz4_decompress_rust.o. Closeout
+  treatment notes banked in data/closeout-0256-notes.txt.
+- BOOT PASS 2445 lines both validation boots (3-file and 4-file states).
+- Batch 0256: 4 files wired+boot-validated. Q10 misc vein (pid/params/sysctl/kallsyms/reboot)
+  in flight.
