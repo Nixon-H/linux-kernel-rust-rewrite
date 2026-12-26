@@ -22,3 +22,11 @@ kernel/kallsyms.c.rs : kernel/kallsyms_rust.rs : kernel/kallsyms.c [DELETED]
 kernel/reboot.c.rs   : kernel/reboot_rust.rs   : kernel/reboot.c   [DELETED]
 
 CONTROL FILES now: kernel/time/Makefile lib/lz4/Makefile kernel/Makefile
+
+WIRED +4 (Q11 time vein part 2):
+kernel/time/ntp.c.rs        : kernel/time/ntp_rust.rs        : kernel/time/ntp.c        [DELETED]
+kernel/time/timer.c.rs      : kernel/time/timer_rust.rs      : kernel/time/timer.c      [DELETED]
+kernel/time/hrtimer.c.rs    : kernel/time/hrtimer_rust.rs    : kernel/time/hrtimer.c    [DELETED]
+kernel/time/clocksource.c.rs: kernel/time/clocksource_rust.rs: kernel/time/clocksource.c[DELETED]
+
+CONTROL FILES: kernel/time/Makefile lib/lz4/Makefile kernel/Makefile (unchanged set)

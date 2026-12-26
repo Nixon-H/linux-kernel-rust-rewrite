@@ -2907,3 +2907,22 @@ init_task, calibrate, do_mounts, initramfs.
 - BOOT PASS 2445 lines both validation boots (3-file and 4-file states).
 - Batch 0256: 4 files wired+boot-validated. Q10 misc vein (pid/params/sysctl/kallsyms/reboot)
   in flight.
+
+## 0256 segment — timekeeping core migrated (files 5-13): deep-craft standard established
+
+- Q10 misc vein (8d3a9037): pid/params/sysctl/kallsyms/reboot — BYTE-EXACT craft pioneered:
+  0% text delta on every file, ordered relocation streams exact via .reloc reapplication,
+  section payloads byte-exact. Harness panic-gate fix contributed by agent (kernel-owned
+  panic identifiers legitimate; forbidden surface narrowed to rust machinery) — accepted
+  after independent review.
+- Q11 time vein part 2 (8b328039): ntp/timer/hrtimer/clocksource — same byte-exact standard,
+  percpu layouts byte-exact (timer wheel 4736B .data..percpu!), all export records exact.
+  Fastest engagement yet — the deep-craft pattern is mechanical-reapplication labor that
+  compounds: once pioneered, transcription throughput increased dramatically.
+- BOOT PASS 13-file state: clocksource registrations visible in boot log (refined-jiffies,
+  jiffies, tsc-early through Rust machinery), timer vectors init, calibration runs. The
+  kernel's timekeeping heart — timer wheel, hrtimer, clocksource, ntp — now runs from Rust
+  across the entire boot.
+- kernel/time nearly fully migrated: only timekeeping.c (heavy reserve) + posix-timers/
+  itimer residuals remain open in the subsystem.
+- Batch 0256: 13 files wired+boot-validated. Q12 kobject vein in flight.
