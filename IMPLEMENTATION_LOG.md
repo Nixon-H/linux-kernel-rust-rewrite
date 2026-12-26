@@ -3107,3 +3107,11 @@ init_task, calibrate, do_mounts, initramfs.
   The entire scheduler family migrated. Inner composite-include files preserved as
   textual boundary (17 files across build_policy/build_utility).
 - Batch 0258: 25 files. Q29 cgroup family in flight.
+
+## 0258 segment — cgroup family (files 26-28): control groups migrated
+
+- Q29 (22c82cbe): cgroup/cpuset/cgroup-v1 byte-exact — cgroup.c 26,601B/747 relocs,
+  cpuset 15,754B/575 relocs, cgroup-v1 6,309B/253 relocs, initcall1 boot entries exact.
+- BOOT PASS 28-file state: cgroup subsystem complete — the cgroup_init window that was
+  the site of the historic rstat register-lifetime debugging session now runs fully Rust.
+- Batch 0258: 28 files. Q30 events/core in flight — the program's peak file at 57.5K .text.
