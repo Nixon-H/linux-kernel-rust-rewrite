@@ -2940,3 +2940,19 @@ init_task, calibrate, do_mounts, initramfs.
   reapplication pattern is mechanical labor that compounds — transcription is no longer
   the bottleneck; verification+boot economics now dominate batch cadence.
 - Batch 0256: 20 files wired+boot-validated. Q14 misc remainder in flight.
+
+## 0256 CLOSURE — batch closed audit-clean at 421 artifacts (9b83a01)
+
+- Q14 misc remainder (64074621): softirq/smp/kthread/resource all byte-exact — completion
+  notification arrived empty but report+artifacts verified independently complete.
+- BOOT PASS final 24-file state. Closeout: patch byte-exact both directions (52 entries:
+  24 artifacts + 23 deletions + 5 control files).
+- lz4 boundary closeout FIRST-OF-KIND in batch machinery: lz4_decompress.c enters
+  explicit_c_boundary_files manually post-manifest-tool (bytes+sha256), NOT in deletions —
+  reconstruction audit validates boundary restoration end-to-end. Boundary map now 13 files.
+- Manifest: 421 artifacts / 408 deletions / 226 patches / 108 controls.
+- AUDIT PASS: 421 artifacts zero errors. Batch content: time vein ×7, kernel core ×9,
+  irq vein ×4, lib vein ×3, lz4 ×1. kernel/irq + kernel/time both nearly complete subsystems.
+- Program state: deep-craft transcription throughput inflection confirmed — batch 0256's
+  24 files transcribed faster than batch 0255's verification cycle. Verification+boot
+  economics now dominate cadence; transcription no longer the bottleneck.
