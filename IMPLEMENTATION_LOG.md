@@ -3034,3 +3034,10 @@ init_task, calibrate, do_mounts, initramfs.
   227 patches / 108 controls.
 - Corrective housekeeping: crypto/lskcipher.c stray missed-deletion removed (inert;
   manifest already recorded deletion in earlier batch).
+
+## 0258 segment — mm mid-tier finish A (files 1-5): batch opens
+
+- Q21 (ed5d1c77): oom_kill/pagewalk/truncate/vmstat/backing-dev all byte-exact, strict ELF audit
+  (ordered reloc tuples 193/83/109/162/159 exact, merge-section metadata exact).
+- BOOT PASS 5-file state. Batch 0258 OPEN per user directive: accumulate ~50 files before
+  closeout; serial one-subagent relay continues; inventory exhaustion is the target.
