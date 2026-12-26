@@ -3115,3 +3115,13 @@ init_task, calibrate, do_mounts, initramfs.
 - BOOT PASS 28-file state: cgroup subsystem complete — the cgroup_init window that was
   the site of the historic rstat register-lifetime debugging session now runs fully Rust.
 - Batch 0258: 28 files. Q30 events/core in flight — the program's peak file at 57.5K .text.
+
+## 0258 segment — events + maple_tree (files 29-32): perf subsystem complete
+
+- Q30 (b40f9241): kernel/events/core.c — THE PROGRAM PEAK FILE — byte-exact at 57,500B .text,
+  1,388 ordered reloc tuples exact incl offset/type/target/addend, 645 symbol tuples,
+  reloc type distribution exact (PC32 326/PLT32 694/32S 255/64 113).
+- Q31 (9e19abb1): ring_buffer/hw_breakpoint/maple_tree byte-exact — maple_tree 24,194B
+  (VMA-indexing tree core) 133 relocs exact.
+- BOOT PASS events-core state + batch at 32 files. Perf subsystem complete.
+- Q32 zstd part 1 (huf_decompress 40K — second-largest file) in flight.
