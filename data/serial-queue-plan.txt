@@ -168,3 +168,8 @@ cpu@0x150 index@0x154 rtpp@0x158.
 rcu_seq helpers in kernel/rcu/rcu.h lines 103-170 (RCU_SEQ_CTR_SHIFT=2 STATE_MASK=3).
 task_struct scan offsets: on_rq@0x35(u8), rcu_tasks fields 0x340-0x368 + 0x550 ranges.
 Estimated effort: 3-4h. RESUME d7d3e788 for continuation — notes are in its transcript.
+
+Q15 candidates profiled (post-0256): exit 7861B/90und, ptrace 5603B/57und, cpu 6255B/81und,
+sys 9549B/72und, swiotlb 3231B/18und, srcutree 7616B/70und. Composition decision at launch —
+kernel-core vein (exit+sys+ptrace+cpu ~29KB) vs balanced split. Deep-craft handles 23KB+ per
+engagement; boot validation gates regardless.
