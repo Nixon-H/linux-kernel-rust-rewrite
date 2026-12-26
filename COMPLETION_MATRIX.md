@@ -251,3 +251,13 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `IMPLEMENTED`, `TESTING`, `VERIFIED`, `B
 | 0187 | scanf_kunit | lib/tests/scanf_kunit.c | 10/10 in-kernel | CLOSED audit-clean |
 | `lib/tests/printf_kunit.c` | `kernel-rust/lib/tests/printf_kunit.c.rs` | `kernel-rust/lib/tests/printf_kunit.c.rs` | VERIFIED in recorded narrow scope | x86-64 Linux 7.3.7 tiny QEMU/KUnit; pure Rust/no C fallback; all 28 upstream case families through the real variadic ABI; filtered boot pass:24 fail:0 skip:4 (4 skips exact upstream crng-readiness kunit_skip composition through kunit_try_catch_throw); full regression 1224 pass zero-failure boot-wide; six-check canary/truncation/kvasprintf validation core exact; dentry self-referential fixture runtime-constructed byte-identically; GFP numeric-fallback defect caught by harness pre-closure (mask corrected to config-verified 0xffffff); byte-exact patch closure; reconstruction audit 213/213 artifacts zero errors; narrow scope |
 | 0186 | lib/string.c + lib/tests/string_kunit.c | 28/28 string suite; full boot zero-fail | CLOSED audit-pending |
+
+## Batch 0257 — wave9 core/printk/fork/mm — CLOSED (commit 76d4db4)
+
+19 files: ptrace/cpu/exit/sys, printk ringbuffer/nbcon/printk, swiotlb/kprobes/fork,
+mprotect/mremap/mmap, page-writeback/rmap/percpu, util/folio/slab_common.
+Reconstruction audit PASS — 440 unique canonical artifacts, zero errors.
+Program state: 440 artifacts / 427 deleted C sources / 227 patches / 108 controls.
+Remaining: ~50 config-enabled unmigrated files (~560KB .text) — final-boss territory:
+sched family (120K), mm heavy hitters (154K), events/core (57.5K), zstd family (85K),
+cgroup family (48.7K), rcu/tree+srcu (32.4K), workqueue/module/signal/bpf singletons.
