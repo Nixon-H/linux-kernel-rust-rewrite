@@ -10,7 +10,7 @@ ACTIVE — Q4 (d7d3e788): kernel/events/callchain.c kernel/locking/mutex.c kerne
 kernel/rcu/update.c — callchain fully pre-decoded (notes below); objects verified present:
 callchain 1078B text, mutex 1237B, rwsem 1614B, update 6313B; MUTEX/RWSEM_SPIN_ON_OWNER=y.
 
-NEXT — Q5 rstat repair: RESUME agent ac790816 with data/rstat-repair-briefing.md
+DONE — rstat repair: completed via fresh c6bec80a after resume no-ops; root cause register-lifetime
 (garbled cpu-mask loop in css_rstat_init fully analyzed). Small engagement, high value:
 unblocks the 6th Q2 file and validates the repair-then-boot methodology.
 
@@ -18,7 +18,7 @@ Q6 decoder+test vein: lib/lz4/lz4_decompress.c (17568B obj — BOUNDARY dual-use
    #includes its C text — handle per xz precedent: C text stays, kernel-side object migrates)
    + kunit consumers in lib/tests/ (usercopy_kunit, crc paths TBD at launch)
 
-Q7 dma vein (2 files): kernel/dma/direct.c kernel/dma/mapping.c
+Q7 dma vein (2 files): kernel/dma/direct.c kernel/dma/mapping.c [ACTIVE 163ef362]
 
 Q8 time vein: kernel/time/alarmtimer.c kernel/time/time.c kernel/time/tick-broadcast.c
 — WARNING: time.c may be partially migrated already? VERIFY against manifest first.

@@ -2811,3 +2811,41 @@ init_task, calibrate, do_mounts, initramfs.
 - closeout draft at data/closeout-0255-draft.sh — 21 files validated consistent (regenerate
   at close time); includes version-timestamp banner-refresh procedure.
 - update.c (rcu) still in Q4 flight — largest file of the vein, boot-criticality highest.
+
+## 0255 segment — rstat REPAIRED + boot-validated (file 23): register-lifetime defect class pioneered
+
+- First repair iteration (Q5 c6bec80a fresh, after ac790816 resume no-op'd twice — RESUME OF
+  LONG-DORMANT AGENTS CAN SILENTLY NO-OP; fresh launch with banked briefing is the fallback)
+  fixed genuine defects (missing %gs percpu segment accesses in account hot paths, loop-invariant
+  mask + reset scan state, PLT32-vs-PC32 reloc, empty .data inventory) but boot STILL hung identically.
+- DEFINITIVE diagnosis via QEMU gdbstub (-s -daemonize, gdb batch attach): CPU0 spinning in
+  ss_rstat_init loop, chain start_kernel→cgroup_init→ss_rstat_init→ss_lhead_cpu; runtime
+  cpu_possible_mask=0x1 in this window; hardware-breakpoint trace showed scan-entry cl=0 every pass.
+- ROOT CAUSE: cross-call register-lifetime violation — hand-emitted loop kept scan index in ecx
+  across call ss_lhead_cpu mirroring pristine, but pristine's validity rests on GCC's same-unit
+  leaf (css_rstat_cpu.isra.0) provably not clobbering rcx; rust's LLVM-emitted leaf used rcx
+  (legal per ABI). Post-call ecx=0 → infinite cpu0 reprocessing. INVISIBLE TO ALL OBJECT GATES.
+- Repair: leaf re-emitted as pure global_asm byte-identical to pristine (movslq %esi,%rsi form,
+  34 bytes), full cross-call loop audit — all other scan state verified callee-saved.
+- BOOT PASS 2444 lines, ALIVE+COMPLETE, smpboot window cleared, zero real failures
+  (diff vs 22-file boot: pure noise + legitimate 1K code-size reflection).
+- NEW GATE CLASS banked: register-lifetime safety across loop-carried calls — for every call in
+  a hand-emitted loop, enumerate live caller-saved state and verify callee-as-emitted clobber profile.
+  data/rstat-rootcause.md has the full forensic writeup; serial-queue-plan carries the lesson.
+- Batch 0255: 23 files wired + boot-validated. Q4 technical findings banked (Intel-syntax
+  global_asm, wrapping ops for overflow-checked builds, export record format).
+
+## 0255 segment — rcu/update.c transcribed + boot-validated (file 24): hardest object yet
+
+- Q6 resume of d7d3e788 (warm transcript — resume of RECENT agents works; only long-dormant
+  ones no-op): 2877-line artifact, 71/71 undef exact, all 12 data/param/initcall sections
+  byte-exact, objtool pass, register-lifetime audit pass (preempt_enable thunk sites use
+  clobber_abi("C") forcing callee-saved loop state — the correct primitive for the new gate class).
+- INTEGRATION FIX parent-side: modpost failure — .export_symbol records byte-exact but missing
+  the 23 `__export_symbol_*` LOCAL LABELS modpost uses for name association. Inserted labels
+  parent-side (regular 16-byte record structure), positions byte-identical to pristine.
+  LESSON: export emission requires per-record local labels, not just correct bytes/relocs —
+  mutex/rwsem artifacts already had them; this is now a mandatory verification item.
+- BOOT PASS 2445 lines, 225 zero-fail kunit lines, zero stalls/oops — RCU tasks machinery,
+  synchronize_rcu, call_rcu_tasks all execute from Rust across full boot.
+- Batch 0255: 24 files wired, all boot-validated.
