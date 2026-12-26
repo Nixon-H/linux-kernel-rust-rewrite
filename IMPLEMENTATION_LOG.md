@@ -3077,3 +3077,12 @@ init_task, calibrate, do_mounts, initramfs.
   fault paths, all allocators, VMA/page-cache/reclaim/pin machinery. The kernel's largest
   subsystem is fully migrated. Remaining mm/*.c files in tree are config-disabled dead text.
 - Batch 0258: 18 files wired. Q26 timekeeping+rcu-finish in flight.
+
+## 0258 segment — time/rcu finish (files 19-21): synchronization core complete
+
+- Q26 (b6508ef5): timekeeping/tree/srcutree byte-exact — tree.c 22,685B/1652 ordered relocs,
+  per-cpu shared_aligned 560B byte-exact, initcallearly+initcall4 exact; reproducibility
+  proven via clean-rebuild byte-identity.
+- BOOT PASS 21-file state: RCU grace periods, SRCU, wall-clock timekeeping all Rust.
+  rcu subsystem config-enabled surface complete; time subsystem complete.
+- Batch 0258: 21 files. Q27 sched family part 1 (build_policy/fair) in flight.
