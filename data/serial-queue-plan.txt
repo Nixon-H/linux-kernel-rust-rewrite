@@ -238,3 +238,18 @@ THEN: Q35 workqueue(24.2K) + module-main(12.6K)
 THEN: Q36 signal(15.6K) + bpf-core(15.3K)
 THEN: Q37 kunit family test/executor/crc_kunit/usercopy_kunit (24.4K)
 THEN: Q38 FINALE panic + init/main — kernel entry itself, last file migrated
+
+## INTERMITTENT VMA CRASH INVESTIGATION (open, forensic record)
+
+Observed once at batch-0258 zstd-part-1 boot (0258l), repro boot PASSED same kernel.
+Crash: commit_merge+0x26 null deref — vmg->next (rdi+0x20) NULL on flag-tested merge path.
+Path: load_elf_binary → setup_arg_pages → relocate_vma_down → vma_expand → commit_merge.
+Context: PID 1 init exec-time stack relocation; get_random_u64 in trace — ASLR-dependent
+layout sensitivity explains intermittency. Single-threaded exec mm — mm-level race IMPOSSIBLE,
+so inconsistent input state is layout-deterministic, not concurrency-driven.
+zstd veins exonerated by construction: gzip initramfs, zstd never executes at runtime here.
+Prime suspect space: vma.c/expand-merge state machine vs maple tree iteration state under
+specific randomized layouts. Byte-exactness constrains defects to input-sensitive behavior.
+Open theories: (a) upstream-latent 7.3.7 defect exposed by layout randomness, (b) migration-induced
+state divergence in non-contractual dimension. Discriminator candidates: baseline-image bootloop
+(if archived baseline bzImage exists) or gdbstub crash capture inspecting vmg/tree state.
