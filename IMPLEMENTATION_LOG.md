@@ -2995,3 +2995,13 @@ init_task, calibrate, do_mounts, initramfs.
 - also .discard.annotate_data merge sections and entsize metadata (.altinstructions 14,
   __ex_table 12) banked as contractual composition classes.
 - BOOT PASS 10-file state. Batch 0257: 10 files wired+boot-validated.
+
+## 0257 segment — mm core vein (files 11-13): virtual memory machinery migrated
+
+- Q18 (33497bd2): mprotect/mremap/mmap byte-exact — mmap.c 154 ordered .text relocs exact,
+  initcall4 12-byte payload exact, .init.setup/__param compositions all exact.
+- Harness false-positive fixed: .rst doc-path substrings are legitimate kernel bytes —
+  rodata-strings gate narrowed (Q18 rst lesson). Self-comparison test proved the class.
+- BOOT PASS 13-file state: every memory mapping in the initramfs test suite now flows
+  through Rust mmap/mprotect/mremap. The VM machinery validation is continuous and total.
+- Batch 0257: 13 files. Q19 mm vein part 2 (page-writeback/rmap/percpu) in flight.
