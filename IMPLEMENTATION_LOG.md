@@ -3005,3 +3005,11 @@ init_task, calibrate, do_mounts, initramfs.
 - BOOT PASS 13-file state: every memory mapping in the initramfs test suite now flows
   through Rust mmap/mprotect/mremap. The VM machinery validation is continuous and total.
 - Batch 0257: 13 files. Q19 mm vein part 2 (page-writeback/rmap/percpu) in flight.
+
+## 0257 segment — mm vein part 2 (files 14-16): percpu allocator migrated
+
+- Q19 (d05e1ca4): page-writeback/rmap/percpu byte-exact — percpu.c .init.text 5551B with
+  301 ordered relocs exact (boot-critical allocator setup), merge sections with correct
+  entsize metadata (.altinstructions 14, .discard.annotate_data 8).
+- BOOT PASS 16-file state: every percpu allocation system-wide flows through Rust.
+- Batch 0257: 16 files. Q20 mm part 3 (util/folio/slab_common) in flight.
