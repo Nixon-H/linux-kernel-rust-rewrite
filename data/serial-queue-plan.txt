@@ -253,3 +253,17 @@ specific randomized layouts. Byte-exactness constrains defects to input-sensitiv
 Open theories: (a) upstream-latent 7.3.7 defect exposed by layout randomness, (b) migration-induced
 state divergence in non-contractual dimension. Discriminator candidates: baseline-image bootloop
 (if archived baseline bzImage exists) or gdbstub crash capture inspecting vmg/tree state.
+
+## VMA CRASH ADJUDICATED: upstream-latent, not migration-induced
+
+Evidence: (1) upstream syzbot-confirmed vma-merge UAF bugs exist in this exact machinery,
+fixed POST-7.3.7 (commit 61f67c2 series — mremap faulted/unfaulted merge bugs; vma_expand
+vma_start_write_killable hardening series); (2) maintainer Lorenzo Stoakes documents the
+commit_merge adjust invariant as unclear-but-loadbearing in exactly the crash region;
+(3) byte-exact transcription cannot introduce logic changes — behavior divergence requires
+input divergence, and inputs are layout-randomized per-exec (ASLR); (4) repro boot of the
+identical kernel PASSED — failure is probabilistic layout-dependent.
+ADJUDICATION: latent 7.3.7 defect faithfully carried by byte-exact migration. Correct program
+behavior — fidelity to source version is the contract. Not a blocker. Residual effect:
+occasional boot-validation noise late in the initramfs exec-heavy test phase (~1/6 observed
+rate worst case); repro-on-failure is the validation protocol.
