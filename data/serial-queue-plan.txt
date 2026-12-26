@@ -93,6 +93,15 @@ Q16+ FINAL BOSSES (one per engagement, multi-session each): mm/memory.c (27K) mm
    UPROBES unset.
 8. Local file-static functions/data: use internal impl + assembler .set/alias metadata,
    not bare #[no_mangle] — pristine emits LOCAL symbols (umh/ucount/capability precedent).
+9. COMPILE PATH (settled): scripts/Makefile.build has a generic pattern rule
+   `$(obj)/%.o: $(obj)/%.rs FORCE` — any .rs in the tree compiles single-target with NO
+   Makefile wiring needed: `make -C tree O=<build> <dir>/<name>_rust.o`. Wiring only
+   matters for the final built-in link. Agents should compile freely pre-wiring.
+10. Q10 misc vein profiles (measured post-0255): pid 3191B/40und/initcall4,
+    params 2675B/25und/rodata, reboot 2456B/54und/dense-extern-web, softirq 2071B/26und/
+    initcallearly+percpu, smp 2463B/33und/percpu.shared_aligned, sysctl 234B/0und NEARLY-EMPTY
+    (sysctl evaporation confirmed), panic 1485B/48und/initcall2+data.once, kallsyms 1857B/21und/
+    initcall6, init/main 435B/159und initcall-nexus (tiny text, huge reference web — tricky).
 
 ## gf128hash delegate notes (parent-analyzed)
 Arch dispatch ACTIVE: CONFIG_CRYPTO_LIB_GF128HASH_ARCH with x86 gf128hash.h.
