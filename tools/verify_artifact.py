@@ -167,6 +167,15 @@ def main():
             fails.append(f"initcall section mismatch: pristine={pi} rust={ri}")
             print(f"initcall: MISMATCH pristine={pi} rust={ri}")
 
+    # deep gates (opt-in): byte-level data section + reloc-target comparison
+    if '--deep' in sys.argv:
+        dfails, dwarns, drep = deep_compare(pristine, rust)
+        print("--- deep gates")
+        for line in drep: print(f"  {line}")
+        for w in dwarns: print(f"  warn: {w}")
+        fails.extend(dfails)
+        warns.extend(dwarns)
+
     print()
     if fails:
         print(f"VERDICT: FAIL — {len(fails)} hard failures")
@@ -176,6 +185,82 @@ def main():
     print(f"VERDICT: PASS" + (f" ({len(warns)} warnings)" if warns else " — clean"))
     for w in warns: print(f"  warn: {w}")
     sys.exit(0)
+
+
+# ---- deep gates (invoked via --deep) ----
+
+def extract_section(obj, sec):
+    """Extract raw section bytes; None if absent. Caller must use unique output."""
+    import tempfile
+    fd, tmp = tempfile.mkstemp()
+    os.close(fd)
+    os.unlink(tmp)  # objcopy won't truncate preexisting files — start absent
+    r = subprocess.run(f"objcopy -O binary --only-section={sec} {obj} {tmp} 2>/dev/null",
+                       shell=True, capture_output=True)
+    if not os.path.exists(tmp):
+        return None
+    data = open(tmp, 'rb').read()
+    os.unlink(tmp)
+    return data
+
+def deep_compare(pristine, rust):
+    """Byte-compare data/rodata sections; compare reloc target multisets.
+    Returns (fails, warns, report_lines)."""
+    fails, warns, rep = [], [], []
+    ps, rs = sections(pristine), sections(rust)
+    data_secs = sorted(k for k in ps if (k.startswith('.data') or k.startswith('.rodata')
+                       or '.initcall' in k or k == '.init.data') and ps.get(k, 0) > 0
+                       and not k.endswith('.str1.1') and not k.endswith('.str1.8'))
+    for sec in data_secs:
+        pb = extract_section(pristine, sec)
+        rb = extract_section(rust, sec)
+        if pb is None:
+            continue
+        if rb is None:
+            fails.append(f"{sec}: present in pristine ({len(pb)}B) but absent in rust")
+            continue
+        if pb == rb:
+            rep.append(f"{sec}: byte-exact ({len(pb)}B)")
+        else:
+            # relocatable sections legitimately differ at reloc sites — compare with reloc holes masked
+            prel = relocs_by_section(pristine).get(sec, [])
+            rrel = relocs_by_section(rust).get(sec, [])
+            pb2, rb2 = bytearray(pb), bytearray(rb)
+            if len(pb2) == len(rb2):
+                for off, typ, tgt in prel:
+                    o = int(off, 16)
+                    if o + 8 <= len(pb2):
+                        pb2[o:o+8] = b'\x00' * 8
+                for off, typ, tgt in rrel:
+                    o = int(off, 16)
+                    if o + 8 <= len(rb2):
+                        rb2[o:o+8] = b'\x00' * 8
+                if bytes(pb2) == bytes(rb2):
+                    rep.append(f"{sec}: byte-exact modulo reloc sites ({len(pb)}B, {len(prel)}v{len(rrel)} relocs)")
+                    continue
+            # count differing bytes
+            ndiff = sum(1 for a, b in zip(pb, rb) if a != b) + abs(len(pb) - len(rb))
+            warns.append(f"{sec}: {ndiff} bytes differ ({len(pb)}B v {len(rb)}B) — manual review")
+    # reloc target multiset comparison for text
+    pt = relocs_by_section(pristine)
+    rt = relocs_by_section(rust)
+    def targets(rr):
+        out = {}
+        for sec, recs in rr.items():
+            tgts = sorted(t.split('+')[0] for _, _, t in recs)
+            out[sec] = tgts
+        return out
+    ptt, rtt = targets(pt), targets(rt)
+    # compare union of sections present in both reloc maps
+    for sec in sorted(set(ptt) & set(rtt)):
+        if ptt[sec] == rtt[sec]:
+            rep.append(f"relocs[{sec}]: target multiset exact ({len(ptt[sec])})")
+        else:
+            only_p = sorted(set(ptt[sec]) - set(rtt[sec]))
+            only_r = sorted(set(rtt[sec]) - set(ptt[sec]))
+            if only_p or only_r:
+                warns.append(f"relocs[{sec}]: target divergence pristine-only={only_p[:4]} rust-only={only_r[:4]}")
+    return fails, warns, rep
 
 if __name__ == '__main__':
     main()
