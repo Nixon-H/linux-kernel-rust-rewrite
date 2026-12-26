@@ -109,6 +109,9 @@ Q16+ FINAL BOSSES (one per engagement, multi-session each): mm/memory.c (27K) mm
    `$(obj)/%.o: $(obj)/%.rs FORCE` — any .rs in the tree compiles single-target with NO
    Makefile wiring needed: `make -C tree O=<build> <dir>/<name>_rust.o`. Wiring only
    matters for the final built-in link. Agents should compile freely pre-wiring.
+9b. OBJTOOL MUTATION TRAP (Q15 discovery): objtool --ibt MUTATES input objects in place,
+    adding .ibt_endbr_seal — run objtool only on disposable copies, never canonical artifacts.
+    A mutated object silently diverges from pristine with no transcription error.
 10. Q10 misc vein profiles (measured post-0255): pid 3191B/40und/initcall4,
     params 2675B/25und/rodata, reboot 2456B/54und/dense-extern-web, softirq 2071B/26und/
     initcallearly+percpu, smp 2463B/33und/percpu.shared_aligned, sysctl 234B/0und NEARLY-EMPTY
@@ -169,7 +172,11 @@ rcu_seq helpers in kernel/rcu/rcu.h lines 103-170 (RCU_SEQ_CTR_SHIFT=2 STATE_MAS
 task_struct scan offsets: on_rq@0x35(u8), rcu_tasks fields 0x340-0x368 + 0x550 ranges.
 Estimated effort: 3-4h. RESUME d7d3e788 for continuation — notes are in its transcript.
 
-ACTIVE — Q15 kernel core vein (b0bcc630): ptrace cpu exit sys — largest engagement yet (~29KB).
+DONE — Q15 kernel core wired (4 files, batch 0257 open): all byte-exact 0% delta, cpu.c 497
+ordered relocs exact. Config findings: HOTPLUG_CPU=y full cpuhp machinery, POSIX_TIMERS unset,
+cap_task_* remain as LSM hooks not evaporated helpers. objtool mutation lesson banked.
+
+ACTIVE — Q16 printk vein (d92462bc): printk_ringbuffer nbcon printk.c (22KB across 3 files).
 
 Q16+ candidates profiled (post-0256): exit 7861B/90und, ptrace 5603B/57und, cpu 6255B/81und,
 sys 9549B/72und, swiotlb 3231B/18und, srcutree 7616B/70und. Composition decision at launch —
