@@ -534,3 +534,30 @@ framework that do not exist in this transcription architecture. Correct
 composition: inline cmpxchg fast path + queued_spin_lock_slowpath extern +
 __preempt_count, as the verified qspinlock artifact demonstrates.
 Needs retranscription from the qspinlock pattern.
+
+## version-timestamp banner regeneration (documented debt, batch 0255)
+
+The C build regenerates init/version-timestamp.o at final-link time with a
+fresh UTS_VERSION (build number + timestamp) via scripts/link-vmlinux.sh and
+the generated utsversion.h. The Rust transcription emits the banner and the
+init_uts_ns version field as fixed global_asm strings captured at migration
+time (#190). Cosmetic only — uname/banner text; no behavioral impact; boot
+comparisons already filter the banner line. Proper fix: Makefile rule
+generating a per-build asm fragment (parallel to utsversion.h) included by
+the rust global_asm via .include — deferred as build-system machinery work.
+
+## version-timestamp banner regeneration debt (0255, unresolved)
+
+`init/version-timestamp.c` is a hybrid file: real translatable content (init_uts_ns,
+linux_banner composition) but embeds UTS_VERSION which upstream refreshes at final-link
+via regenerated `include/generated/compile.h`+`utsversion.h`. The Rust artifact hardcodes
+the banner (currently #190 while build count is #193+ — observable drift, boot banner
+shows stale number). kbuild freshness mechanism (dependency-triggered rebuild) does not
+propagate generated-header values into rustc compilation.
+
+Proper fix (future): generate a rust-include fragment at final-link time mirroring the C
+mechanism — moderate build-machinery surgery in scripts/link-vmlinux.sh + kbuild rust rules.
+
+Interim mitigation executed at batch closeout: refresh the hardcoded string in
+kernel-rust/init/version-timestamp.c.rs from build/include/generated/utsversion.h so each
+closed batch carries a banner consistent with its own final link.

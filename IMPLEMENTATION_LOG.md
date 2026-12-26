@@ -2736,3 +2736,62 @@ undefs), initcall emits as empty 7-byte function but .initcall1.init entry
 still emits with 4-byte PC32 RELATIVE reloc (modern relative-initcall
 encoding). smp_mb__after_atomic compiles to NOTHING on x86 (barrier.h
 line 76) — correct transcription is compiler_fence, never atomic::fence.
+
+### Q2 harvest — 6 files, one boot-hang caught by validation (rstat quarantined)
+
+Subagent ac790816 delivered 6 files with deep evidence: page_vma_mapped
+(the walk machinery — runtime-constant compositions), workingset (refault/
+lru_gen machinery), rcu_segcblist (RCU callback segmentation), power/qos
+(freq QoS constraint machinery), nstree (the namespace tree — deepest work:
+runtime_const USER_PTR_MAX inline-asm idiom reproduced exactly, hweight32
+alternatives-patch composition with controlled thunk, refcount_inc_not_zero
+cmpxchg loop with pre-increment return semantics, copy_struct_from_user
+decomposition, 4-arg listns syscall with exact pt_regs offsets, nine tree
+roots in pristine .data order byte-exact with all 19 relocs), rstat.
+
+**Boot validation caught a hang the object gates could not**: bisect-proven
+rstat caused deterministic hard-hang after rootfs mount before smpboot CPU0
+line. Parent forensics (banked in data/serial-queue-plan.txt): cpu bit-scan
+iteration in css_rstat_init garbled (rdx reused as both cpu index and offset
+value), this_cpu_off read without %gs: prefix in the accounting hot path.
+rstat REVERTED — restored C, artifact quarantined; fix engagement queued for
+resumed Q2 session. The other five verified byte-exact and boot-healthy.
+Process lesson: boot-validate early per-vein, before batch close — the
+object gates verify composition fidelity but cannot catch all logic-level
+divergences; boot remains the authoritative behavioral gate.
+
+0255 status: 12 files wired boot-validated (highmem, mlock, nsproxy,
+smpboot, tree_lookup, kallsyms, dim_kunit, page_vma_mapped, workingset,
+rcu_segcblist, qos, nstree), build #189 boot 2445/2445 zero failures.
+Q3 (6dcc9707) transcribing init vein: version pair, do_mounts_initrd,
+init_task, calibrate, do_mounts, initramfs.
+
+## 0255 segment — init/initramfs.c RESOLVED + 19-file boot PASS
+
+- Q3 silent completion: initramfs artifact initially defective (trampoline/fixed-position layout).
+- First fix attempt bin-packed bodies but kept `.org` positioning — failed vmlinux link with
+  `objtool: do_skip(): can't find starting instruction`. Root cause: zero-padding gaps after
+  unconditional jmp trampolines decode as misaligned zero-instructions, pushing function entries
+  off instruction boundaries. LESSON BANKED: fixed-position text layouts are fundamentally
+  objtool-incompatible; symbol offsets within .text are NOT contractual — relocations are.
+- Correct emission: sequential functions, natural .p2align NOP sleds, all position resolution
+  via relocations. .init.text 0x118a vs pristine 0x102a (accepted variance class).
+- Final gates: inventory exact; .export_symbol/.initcallrootfs.init/.init.setup/.init.data/
+  .init.rodata/.rodata.str1.1/.data/.text all byte-exact; relocs exact; undef 52v52 exact;
+  zero panics; initcall PC32 reloc lands exactly on populate_rootfs (matches pristine pattern);
+  41-scenario userspace differential harness zero-fail; full release-path vmlinux link PASS (#193).
+- Artifact sha256 7c47036cbc0dbd32... — canonical synced.
+- HARNESS LESSON (banked): objcopy --only-section does NOT error on absent sections and does not
+  truncate preexisting outputs — verify presence via objdump -h first, rm outputs before extraction.
+  ALSO: awk field extraction of objdump -h output can silently truncate the section list — use
+  full-row output for inventory comparisons.
+- BOOT PASS 2445/2445 lines, zero real failures (4 marker hits = cmdline panic=-1 x2 + kunit
+  test names containing "noops" x2). First boot attempt false-alarmed at 1660 lines — slow under
+  Q4 compile load, exactly the established load-sensitive pattern; rerun on idle machine clean.
+- initramfs unpacking (cpio state machine), do_mounts root-mount machinery, version banner,
+  calibrate, init_task all run from Rust at boot now.
+- 19 files wired in batch 0255: highmem mlock nsproxy smpboot tree_lookup kallsyms dim_kunit
+  workingset nstree qos rcu_segcblist page_vma_mapped version version-timestamp do_mounts_initrd
+  init_task calibrate do_mounts initramfs (+mmap_lock artifact/deletion debt to manifest).
+- Q4 (d7d3e788) in flight: callchain (fully pre-decoded) mutex rwsem rcu/update.
+- rstat repair queued after Q4: resume Q2 (ac790816) with banked css_rstat_init forensics.

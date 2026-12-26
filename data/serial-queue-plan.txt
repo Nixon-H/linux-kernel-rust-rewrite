@@ -1,38 +1,61 @@
-SERIAL QUEUE — launch order after current agents drain (1 at a time per user constraint)
+SERIAL QUEUE — updated post-Q3 (one subagent at a time per user constraint)
 
-Q1 kernel-misc vein (5 files, 1677 lines): nsproxy smpboot tree_lookup kallsyms dim_kunit
-   — tree_lookup needs manual latch-tree machinery (parent decoded rb compositions)
-   — dim_kunit pioneers kunit test-suite emission machinery
-Q2 small-lib vein (5 files, ~2300 lines): gf128hash lz4_decompress crc_kunit usercopy_kunit executor
-   — usercopy/executor/crc are kunit machinery consumers (dim_kunit pioneers first)
-   — lz4_decompress is a decoder — differential-testable like xz/lzo
-Q3 events+locking vein (5 files): callchain mutex rwsem rcu_segcblist update
-Q4 dma+power vein (3 files): dma/direct dma/mapping power/qos
-Q5 lib-kobject vein (3 files, heavy): kobject_uevent kobject nlattr
-Q6 zstd decompressor family (4 files, 6700 lines, EXTENDED engagement):
-   huf_decompress zstd_decompress zstd_decompress_block zstd_ddict
-   — c2rust raw material in /home/nixon/tmp-c2rust/translated/src/ usable as reference
-   — cpuid ebx-clobber asm must be manually rewritten; libc calls → kernel forms
-Q7 time vein (3+ files): alarmtimer time tick-broadcast
-Q8 mm residuals: page_vma_mapped sparse-vmemmap + workingset if Y fails
+STATUS LEGEND: [done] integrated/boot-passed, [active] in flight, [queued] awaiting slot
 
-### page_vma_mapped decoded layout notes (parent decode, use in Q8 briefing)
-pvmw offsets: pfn@0 nr_pages@8 pgoff@0x10 vma@0x18 address@0x20 pmd@0x28
-pte@0x30 ptl@0x38 flags@0x40(u32) pgoff_is_anon@0x44(bool byte).
-vma: vm_start@0 vm_end@8 vm_mm@0x10 vm_pgoff@0x50 vm_ops@0x48
-__vm_anon_pgoff_lo@0x2c(u32), hi32@0x84 — anon pgoff reassembled as
-(hi<<32)|lo in the nr_pages>1 branch. mm: pgd@0x68.
-Walk composition: pgdir_shift extern, ptrs_per_p4d extern (u32, dec for
-mask), PHYS mask movabs 0xffffffffff000, pmd PSE test 0x80, pmd_present
-0x181, pmd->pte shift 0x12/0x1b/0x27 per level. pte_offset_map_lock and
-pte_offset_map_rw_nolock are EXTERNS in this config. THP unset — transhuge
-paths compile out. hugetlb: is_vm_hugetlb_page inline vma-flags test.
-Object: 4256 bytes, 3 text syms (page_vma_mapped_walk T + step_forward t +
-__rcu_read_unlock t), 10 undefs (boot_cpu_data page_offset_base pgdir_shift
-__preempt_count preempt_schedule_thunk pte_offset_map_lock
-pte_offset_map_rw_nolock ptrs_per_p4d _raw_spin_lock _raw_spin_unlock).
+CONSUMED: Q1 (nsproxy smpboot tree_lookup kallsyms dim_kunit) Q2 (workingset nstree qos
+rcu_segcblist page_vma_mapped — rstat excluded pending repair) Q3-init (version pair
+do_mounts_initrd init_task calibrate do_mounts initramfs) — ALL boot-validated in 19-file state.
 
-### gf128hash delegate notes (parent-analyzed)
+ACTIVE — Q4 (d7d3e788): kernel/events/callchain.c kernel/locking/mutex.c kernel/locking/rwsem.c
+kernel/rcu/update.c — callchain fully pre-decoded (notes below); objects verified present:
+callchain 1078B text, mutex 1237B, rwsem 1614B, update 6313B; MUTEX/RWSEM_SPIN_ON_OWNER=y.
+
+NEXT — Q5 rstat repair: RESUME agent ac790816 with data/rstat-repair-briefing.md
+(garbled cpu-mask loop in css_rstat_init fully analyzed). Small engagement, high value:
+unblocks the 6th Q2 file and validates the repair-then-boot methodology.
+
+Q6 decoder+test vein: lib/lz4/lz4_decompress.c (17568B obj — BOUNDARY dual-use! decompress_unlz4.c
+   #includes its C text — handle per xz precedent: C text stays, kernel-side object migrates)
+   + kunit consumers in lib/tests/ (usercopy_kunit, crc paths TBD at launch)
+
+Q7 dma vein (2 files): kernel/dma/direct.c kernel/dma/mapping.c
+
+Q8 time vein: kernel/time/alarmtimer.c kernel/time/time.c kernel/time/tick-broadcast.c
+— WARNING: time.c may be partially migrated already? VERIFY against manifest first.
+
+Q9 locking/atomic residuals + gf128hash (notes below) — static-key machinery pioneering.
+
+Q10+ heavy veins: lib/kobject_uevent.c lib/kobject.c lib/nlattr.c; mm residuals
+(sparse-vmemmap); zstd decompressor family extended engagement (~6700 lines,
+c2rust raw material in /home/nixon/tmp-c2rust/translated/src/).
+
+## STANDING BRIEFING LESSONS (include in every future launch)
+
+1. STEP ZERO: verify assignment is unmigrated — check data/current-verified-manifest.json
+   artifact list AND tree for existing _rust.rs before writing anything.
+2. objtool-compatibility: NO fixed-position .org text layouts, NO zero-padding gaps in
+   executable sections. objtool follows control flow — unreachable zero gaps decode as
+   misaligned instructions, pushing entries off boundaries → vmlinux link FAILS
+   (`objtool: can't find starting instruction`). Emit functions sequentially with natural
+   .p2align NOP sleds; positions within .text are NOT contractual — relocations are.
+3. objcopy harness trap: `objcopy --only-section=X` does NOT error when X is absent and does
+   NOT truncate preexisting output — verify section presence via objdump -h first; rm output
+   files before extraction. Also: awk field-extraction of objdump -h rows can silently
+   truncate the section list — compare full rows.
+4. kernel `panic()` references are legitimate if pristine has them (init/do_mounts precedent)
+   — the panic gate scans for RUST panic machinery (core::panicking, panic_const_*, unwrap).
+5. Full-build validation is the real gate for anything touching .init.text or objtool-visible
+   sections — single-target compile cannot catch objtool failures (they appear at vmlinux link).
+6. boot harness: run_qemu_rootless.sh BZIMAGE LOG TIMEOUT — 2 mandatory args; boots are
+   load-sensitive (a stalled-looking boot under rustc load is usually just slow — rerun idle
+   before bisecting); healthy target ~2445 lines with INITRAMFS_ALIVE+COMPLETE markers.
+7. CONFIG evaporations banked: MULTIUSER unset (all capable() checks → true), PROC_FS unset
+   (procfs machinery gone), BUG unset, sysctl machinery compiles out kernel-wide, THP unset,
+   UPROBES unset.
+8. Local file-static functions/data: use internal impl + assembler .set/alias metadata,
+   not bare #[no_mangle] — pristine emits LOCAL symbols (umh/ucount/capability precedent).
+
+## gf128hash delegate notes (parent-analyzed)
 Arch dispatch ACTIVE: CONFIG_CRYPTO_LIB_GF128HASH_ARCH with x86 gf128hash.h.
 Needs: DEFINE_STATIC_KEY_FALSE x2 (have_pclmul, have_pclmul_avx) in
 ro_after_init with __jump_table emission, static_branch_likely compositions,
@@ -44,44 +67,11 @@ Generic clmul64 is noinline local 0x286 bytes; int128 path active
 static keys: lib/once_rust.rs uses bindings::static_key types but NOT the
 DEFINE_STATIC_KEY emission — that must be pioneered from pristine disassembly.
 
-### callchain delegate notes (parent-decoded, verified against pristine disassembly)
-kernel/events/callchain.c (330 lines) — object 1078 bytes text + 7 init.text.
-SYSCTL MACHINERY EVAPORATES: ctl_table array/register_sysctl_init/proc_dointvec
-all compile out (undefs have NO register_sysctl_init/proc_dointvec_minmax).
-init_callchain_sysctls is an EMPTY 7-byte function (endbr64+xor+ret) but its
-core_initcall entry still emits. six_hundred_forty_kb evaporates entirely.
-Sections: .initcall1.init = 4-byte PC32 RELATIVE reloc to .init.text (modern
-relative initcall encoding). .discard.addressable = 8-byte abs ptr to init.text.
-.data..read_mostly 8 bytes align4: max_contexts_per_stack(8)@0 THEN
-max_stack(0x7f)@4 — GCC reordered, BOTH global. .data..percpu 4 bytes zeroed
-callchain_recursion. .bss 0x2c: cpus_entries ptr@0, mutex 24@0x10,
-nr_callchain_events atomic@0x28. NO exports section — all internal.
-WEAK empty functions perf_callchain_kernel/user 5 bytes each (endbr64+ret).
-Text syms: release_callchain_buffers_rcu(t) perf_callchain_store_context.isra.0
-(t, GCC clone — LLVM name may differ, accepted), weak kernel/user, then globals
-get/put_callchain_buffers, get/put_callchain_entry, get_perf_callchain.
-13 undefs: atomic_dec_and_mutex_lock call_rcu const_current_task cpu_number
-__cpu_possible_mask kfree __kmalloc_node_noprof __kmalloc_noprof mutex_lock
-mutex_unlock nr_cpu_ids __preempt_count this_cpu_off. ZERO panics required.
-get_recursion_context composition: preempt-count mask 0xff000000 bit tests —
-decode exact nesting recursion logic from disassembly at get_callchain_entry.
+## callchain decode notes (in Q4 briefing — retained for reference)
+Object 1078 bytes text + 7 init.text. SYSCTL EVAPORATES. init_callchain_sysctls empty
+7-byte but core_initcall entry emits. .initcall1.init = 4-byte PC32 relative.
+.data..read_mostly 8B: max_contexts_per_stack(8)@0 then max_stack(0x7f)@4 (GCC reordered).
+.data..percpu 4B zeroed. .bss 0x2c: cpus_entries@0 mutex@0x10 nr_callchain_events@0x28.
+NO exports. WEAK empty perf_callchain_kernel/user 5B each.
 
-### init/version pair delegate notes (parent-decoded byte-exact)
-version.c #INCLUDES version-timestamp.c — textual merge, weak+strong copies.
-version.o: WEAK init_uts_ns (0x300 .data) + WEAK linux_banner (0x79 rodata,
-content "# SMP PREEMPT " WITHOUT build number/timestamp). version-timestamp.o:
-STRONG same symbols, banner 0x98 bytes WITH "#<build> SMP PREEMPT <timestamp>".
-Both objects' .data identical EXCEPT byte 197ish (version field content).
-utsname layout: sysname"Linux"@0 nodename"(none)"@0x41 release"7.3.7"@0x82
-version@0xc3 machine"x86_64"@0x104 domainname"(none)"@0x145 — fields 65 bytes
-each, user_ns ptr@0x188 (reloc to init_user_ns). Counts: 0x1c0=1, 0x203=04,
-0x218=fe ff ff ef, 0x220=02, 0x228=01. Self-referential list-head relocs at
-0x248/0x250, 0x270/0x278, 0x298/0x2a0, 0x2b0 (pairs point at each other).
-.init.setup 0x18 bytes (early_param obs_kernel_param for "hostname").
-.note.Linux 0x30 (BUILD_SALT). .export_symbol 0x10 (init_uts_ns GPL).
-init.text 0x3e early_hostname with strscpy+pr_warn; pr_warn fmt has 01 34
-prefix in .rodata.str1.1 0x42 bytes. Undefs: sized_strscpy _printk init_user_ns.
-version-timestamp.o undefs: init_user_ns only. Weak emission needs .weak
-directive in global_asm. Banner/proc_banner strings verified in
-/tmp/parent-verify/v-rod.bin — NOTE they are build-timestamped so compare
-against same-build objects only.
+## page_vma_mapped notes — CONSUMED (wired in Q2)
