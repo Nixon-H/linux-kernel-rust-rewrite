@@ -2956,3 +2956,14 @@ init_task, calibrate, do_mounts, initramfs.
 - Program state: deep-craft transcription throughput inflection confirmed — batch 0256's
   24 files transcribed faster than batch 0255's verification cycle. Verification+boot
   economics now dominate cadence; transcription no longer the bottleneck.
+
+## 0257 segment — kernel core vein (files 1-4): heavy-mid era entered
+
+- Q15 (b0bcc630): ptrace/cpu/exit/sys ALL byte-exact — cpu.c 497 ordered relocs exact at
+  6255B, exit.c includes .text.unlikely + __ex_table compositions, sys.c initcall2 exact.
+  HOTPLUG_CPU=y means full cpuhp machinery transcribed — no evaporation shortcuts.
+  cap_task_* composition decoded: they remain as LSM hooks despite MULTIUSER evaporation.
+- OBJTOOL MUTATION TRAP discovered by Q15: objtool --ibt mutates input objects adding
+  .ibt_endbr_seal — canonical artifacts must never be objtool-tested directly. Lesson banked.
+- BOOT PASS 4-file state: cpu hotplug init, process teardown, syscall misc core all Rust.
+- Batch 0257 open at 4 files. Q16 printk vein in flight.
