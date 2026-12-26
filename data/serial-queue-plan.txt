@@ -205,3 +205,36 @@ VEIN: singletons: workqueue(24.2K)/module-main(12.6K)/signal(15.6K)/bpf-core(15.
 VEIN: kunit family: kunit-test(7.2K)/executor(2.6K)/crc_kunit(8.4K)/usercopy_kunit(6.2K) = 24.4K
 VEIN: finale: panic(2.9K) + init/main(0.8K) — THE kernel entry, save for last
 NOTE: lz4/xz/gf128hash entries in inventory scan are boundary-file false positives
+
+## SCHED COMPOSITE-BUILD TRAP (decoded pre-emptively)
+
+kernel/sched/build_policy.c and build_utility.c are COMPOSITE translation units:
+- build_policy.c #includes: idle.c rt.c cpudeadline.c pelt.c cputime.c deadline.c syscalls.c
+- build_utility.c #includes: clock.c debug.c loadavg.c completion.c swait.c wait_bit.c wait.c cpupri.c stop_task.c topology.c
+Consequences:
+1. The single object subsumes inner files — migrating build_policy migrates all of them at once.
+2. INNER .c FILES MUST REMAIN IN TREE (textual-include boundary class, same mechanics as lz4/xz
+   but for composite build not preboot). Only build_policy.c/build_utility.c themselves delete.
+3. Makefile wiring: obj-y += build_policy_rust.o — straightforward substitution.
+4. fair.c and core.c ARE separate compilation units in this config (separate .o files exist).
+5. CFLAGS note: build_policy/utility compile with -DDISABLE_BRANCH_PROFILING — but since we
+   transcribe the pristine object byte-exactly, the rust object inherits nothing; verify
+   pristine composition reflects the flag already.
+
+## ENDGAME RELAY ORDER (user directive: ~50-file batch, serial relay)
+
+DONE: Q21 mm-mid-A(5) Q22 mm-tiny(5) Q23 mm-heavy1 memory/filemap/vma [in flight]
+NEXT: Q24 mm-heavy2 vmalloc/page_alloc/slub — boot-critical allocator cores
+THEN: Q25 mm-heavy3 vmscan/gup — completes mm subsystem
+THEN: Q26 timekeeping(1 small, quick)
+THEN: Q27 rcu-finish tree/srcutree (32.4K heavy)
+THEN: Q28 sched build_policy(30K) + fair(28K) [boundary treatment!]
+THEN: Q29 sched build_utility(26.2K) + core(15.7K) [boundary treatment!]
+THEN: Q30 cgroup family cgroup/cpuset/cgroup-v1 (48.7K)
+THEN: Q31 events-core alone (57.5K — biggest single file)
+THEN: Q32 events ring_buffer/hw_breakpoint + maple_tree (33K)
+THEN: Q33 zstd huf+ddict (41K) / Q34 zstd block+zstd_decompress (44K) — pure computation
+THEN: Q35 workqueue(24.2K) + module-main(12.6K)
+THEN: Q36 signal(15.6K) + bpf-core(15.3K)
+THEN: Q37 kunit family test/executor/crc_kunit/usercopy_kunit (24.4K)
+THEN: Q38 FINALE panic + init/main — kernel entry itself, last file migrated
