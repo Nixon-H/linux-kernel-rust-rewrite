@@ -3174,3 +3174,7 @@ Batch 0259 progress: sweeps 1+2 wired (34 files total). Boot PASS 2444 lines. Q4
 - Batch 0261 opened simultaneously: input core vein wired (4 files), serio vein in flight
 - Batch 0260 reconstruction audit: PASS zero errors — definitively CLOSED
 - Batch 0261: input core (input/input-mt/ff-core/ff-memless) boot-validated
+- INPUT SUBSYSTEM COMPLETE: input core, serio bus, i8042, atkbd, full psmouse composite (base+alps+synaptics+5 small protocols)
+- Scope corrections: pcips2 + ff-memless reverted (never config-enabled); stray build objects cleaned
+- commit_merge crash recurred in 0261d validation boot (same upstream-latent-interaction signature); repro PASS per protocol
+- norandmaps experiment launched: testing whether crash becomes deterministic without ASLR (layout-sensitivity probe)
