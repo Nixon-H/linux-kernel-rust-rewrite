@@ -3153,3 +3153,5 @@ Vein A (Q38): fs/open, read_write, file, stat, fcntl — all deep-gate PASS, wir
 
 ## Batch 0258 CLOSED — reconstruction audit PASS (487/487 artifacts, 474/474 deletions, controls verified, zero errors). Stale crc_kunit control entry removed; verifier hardened. Series through 0258 deterministically reconstructs the validated tree byte-exactly.
 Batch 0259 progress: sweeps 1+2 wired (34 files total). Boot PASS 2444 lines. Q40 agent authored tools/elf_to_rust_transcription.py — general ELF→global_asm skeleton generator now accelerating veins (Q41 drafting visibly faster).
+
+## Batch 0259 CLOSED — audit PASS, fs subsystem complete (59 files, program total 546 artifacts/533 deletions). The entire config-enabled fs/ surface runs byte-exact Rust. Batches 0258+0259 closed the core+fs eras in two ~50-60 file batches per user direction. Batch 0260 opens into drivers.

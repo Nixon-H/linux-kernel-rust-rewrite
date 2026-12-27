@@ -300,3 +300,12 @@ Total: 58 fs files. Batch 0259 target ~50: Q38-Q47ish. Boot validation: fs is he
 - net (83 files): core networking stack
 - security (3): commoncap, device_cgroup, min_addr — append to a net vein
 - crypto/testmgr straggler
+
+## BATCH 0260+ — drivers veins (user: full steam, C-only)
+- Q49 [IN FLIGHT] tiny sweep 1: 20 files 448-1162B — agent c9c44941
+- Q50 tiny sweep 2: remaining <1200B files (~21)
+- Q51+ mid/heavy veins: tty_io(14K), n_tty(10.9K), serial_core(16.5K), 8250_port(15K), vt(22.8K), keyboard(9.9K), input family, hid family, cpufreq, base/core(17K)
+
+## EDGE CASE INTELLIGENCE (banked from Q48)
+- Extended export records: symbols exported with module-field licenses (`GPL\0module:nfsd\0`) produce NON-16-byte-grid records (namei vfs_lookup_open was 24 bytes). Generator handles; hand-verify any `.export_symbol` where stride breaks the 16-byte grid — the stride break is CORRECT if license bytes are longer.
+- Driver files carry `__param` + module metadata even built-in.
