@@ -267,3 +267,36 @@ ADJUDICATION: latent 7.3.7 defect faithfully carried by byte-exact migration. Co
 behavior — fidelity to source version is the contract. Not a blocker. Residual effect:
 occasional boot-validation noise late in the initramfs exec-heavy test phase (~1/6 observed
 rate worst case); repro-on-failure is the validation protocol.
+
+## SCOPE BOUNDARY RULE (user directive, batch-0259 era)
+- C compilation units ONLY. Never migrate arch/ machine-level code.
+- Never migrate .S assembly units anywhere in the tree.
+- Excluded permanently: arch/ (191 config-enabled files), boot/compressed machinery, all assembly.
+- Remaining in-scope surface: fs (58) + drivers (92) + net (83) + security/misc — pure-C units only.
+
+## BATCH 0259+ — fs veins (batch-0259 era, user: full steam fs first)
+Composition from inventory scan (sizes = .text bytes). Serial relay, one subagent at a time.
+
+- Q38 [IN FLIGHT] fs vein A boot-critical mid: open(6700) read_write(8082) file(5523) stat(3672) fcntl(3593) — agent 0f72f021
+- Q39 fs small sweep 1: fs_dirent(84) stack(149) init(0) ramfs/file-mmu(9) bad_inode(474) failfs(504) binfmt_script(435) nullfs(648) anon_inodes(639) filesystems(661) fserror(734) fs_pin(745) kernel_read_file(882) mnt_idmapping(787) — 14 tiny files
+- Q40 fs small-mid sweep 2: utimes(1113) statfs(1168) sync(1322) fs_struct(1347) attr(1666) fs_parser(1511) readdir(1838) d_path(2332) ioctl(2395) char_dev(2413) file_attr(2257) file_table(2240) remap_range(2509) nsfs(3132) — 14 files
+- Q41 fs mid: fs_context(2146) fsopen(2032) pnode(3567) pidfs(4614) seq_file(4569) kernfs/mount(1907) — 6 files
+- Q42 heavy pair 1: dcache(12653) inode(10729)
+- Q43 heavy trio: super(8135) splice(8429) fs-writeback(7159)
+- Q44 exec vein: exec(8084) binfmt_elf(5231) xattr(9770) libfs(8655) — NOTE exec.c includes tests/exec_kunit.c, binfmt_elf.c includes tests/binfmt_elf_kunit.c: transcribe composite objects as-built
+- Q45 kernfs family: kernfs/dir(7504) kernfs/file(4084) kernfs/inode(1856) kernfs/symlink(678) ramfs/inode(1021) devpts/inode(1880) — 6 files
+- Q46 pipe+select: pipe(6770) select(5420)
+- Q47 peak single: namespace(29820) — biggest fs file
+- Q48 peak single: namei(25721)
+
+Total: 58 fs files. Batch 0259 target ~50: Q38-Q47ish. Boot validation: fs is heavily exercised by initramfs unpack + /init exec.
+
+## Core stragglers discovered post-0258 (fold into batch 0259 veins)
+- lib/crypto/gf128hash (2159) — small, join Q39 tiny sweep
+- crypto/testmgr (24130) — heavy single, dedicated engagement after fs veins
+
+## Post-fs pipeline order (user: full steam)
+- drivers (92 files): tty/serial console first (boot-visible), then virtio/net drivers
+- net (83 files): core networking stack
+- security (3): commoncap, device_cgroup, min_addr — append to a net vein
+- crypto/testmgr straggler

@@ -76,6 +76,10 @@ def main():
     if len(sys.argv) < 3:
         print(__doc__); sys.exit(2)
     pristine, rust = sys.argv[1], sys.argv[2]
+    for _a in (pristine, rust):
+        if _a.startswith('-') or not os.path.isfile(_a):
+            print(f'FATAL: input object {_a!r} missing or looks like a flag — positional form is: verify_artifact.py PRISTINE.o RUST.o [--deep]')
+            sys.exit(2)
     tol = 15
     if '--text-tolerance' in sys.argv:
         tol = int(sys.argv[sys.argv.index('--text-tolerance')+1])

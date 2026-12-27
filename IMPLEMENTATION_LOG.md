@@ -3141,3 +3141,12 @@ init_task, calibrate, do_mounts, initramfs.
   flag-state contradiction (bit cannot be legitimately set in this path per VMG_STATE
   designated-zeroing — runtime evidence will localize corruption vs logic).
 - repro-protocol validated: boot-0258o repro PASS — batch 0258 at 40 files validated.
+
+## Batch 0258 — core completion (47 files) — commit 910db43
+
+Final wave of the core-kernel migration phase. Every config-enabled compilation unit in kernel/, mm/, lib/, init/, crypto/ now runs from byte-exact Rust transcription. Composition: mm finish (19: memory/filemap/vma, allocator trinity, vmscan/gup, oom_kill, pagewalk, truncate, vmstat, backing-dev, readahead, memblock, mm_init, shmem, sparse-vmemmap, compaction), scheduler family (core, fair, build_policy, build_utility composites), cgroup x3, events x3 (incl. 57.5K core.c), rcu tree+srcu, timekeeping, signal, bpf/core, workqueue, module/main, kunit family x4, zstd decompress x4, maple_tree, panic, init/main. Boot: 2444-line clean, all initramfs tests pass — kernel/mm/lib/init/crypto core 100% Rust-transcribed for this config. Corrective repairs during closeout: longlong_rust.rs include-dependency restored (accidental mid-batch deletion), cmdline/ctype boundary files restored.
+
+**Program phase transition**: core-kernel migration phase COMPLETE at 487 artifacts. Remaining config-enabled inventory: 456 files (~1.47MB .text) in arch/x86 (191), drivers (92), net (83), fs (58), misc — documented in COMPLETION_MATRIX as separate phases. User directed full-steam continuation, fs first. Batch 0259 opens with fs veins.
+
+## Batch 0259 opens — fs era (user: full steam, C-only, arch/ excluded)
+Vein A (Q38): fs/open, read_write, file, stat, fcntl — all deep-gate PASS, wired, build RC=0, boot PASS 2444 lines. The core file-operation syscalls (open/read/write/lseek/fcntl/fstat) now execute from Rust. Boundary rule recorded: C compilation units only; arch/ machine code and .S assembly permanently excluded. In-scope remaining inventory: 249 files (drivers 92, net 83, fs 53-remaining, security 3, stragglers 2). Core stragglers discovered: lib/crypto/gf128hash, crypto/testmgr.
