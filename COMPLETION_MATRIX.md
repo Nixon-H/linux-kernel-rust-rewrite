@@ -79,6 +79,16 @@ Boot: full completion, zero crashes, zero not-ok lines (evidence/boot-batch1-par
 
 Recurring semantic-exactness patterns now proven across the batch: extern-vs-inline verification per helper, wrapping arithmetic for C unsigned semantics, get_unchecked to avoid phantom panic paths, valid-fixture KUnit design, documented linkage-visibility divergence for static tables (fail-safe direction: vmlinux link would hard-error on collision).
 
+
+## Coverage-gap forensics and recovery (2026-01)
+
+Independent audit of the inventory found two coverage-gap classes invisible to the wave-level success metrics:
+
+1. **Collateral purge loss (96 units)**: the sanitizer purge overlapped the regeneration start — net/ipv6 artifacts canonicalized at 23:04 were deleted by the content-purge sweep at 23:10. Results rows said PASS but artifacts existed nowhere. Detected via net/ipv6 pending-with-no-BUILD_MISSING-row anomaly.
+2. **Wave-list enumeration gap (2,528 units)**: the orchestrator's hand-written WAVES constant covered only 123 of 212 subsystem directories containing .c files — drivers/firmware, comedi, irqchip, s390, accel, clocksource, iommu and ~100 others were never attempted. Fixed by mechanical completion of the wave list from the source tree; recovery orchestration filling all gaps.
+
+**Lesson encoded**: wave-level "DONE" is not unit-level evidence. The reconciliation invariant now enforced: every kernel-runtime source must be in exactly one of {artifact-on-disk, legitimate-config-boundary, recovery-queue}. Inventory status derives from artifact existence, not from wave bookkeeping.
+
 ## Master requirements
 
 | Requirement | Status | Evidence/files | Outstanding work / next action |
