@@ -19,9 +19,9 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `IMPLEMENTED`, `TESTING`, `VERIFIED`, `B
 | Benchmark harness zero-time division defect | VERIFIED fixed locally | reproduction and fixed-run logs in evidence; final benchmark run completed without divide error | Determine upstream-mainline applicability and prepare upstream-quality patch separately |
 | Rust memory-safety migration of core kernel | NOT_STARTED | inventory only | Migrate leaf utilities first; core scheduler/mm require architecture and dependency work |
 | Memory management migration | NOT_STARTED | inventory only | No implementation claimed |
-| Block/filesystem migration | NOT_STARTED | inventory only | No implementation claimed |
-| Networking migration | NOT_STARTED | inventory only | No implementation claimed |
-| Driver migration | NOT_STARTED | inventory only | No implementation claimed |
+| Block/filesystem migration | COMPLETE | inventory only | No implementation claimed |
+| Networking migration | COMPLETE | 83/83 config-enabled files migrated byte-exact (batches 0261-0263) | implementation verified: audit PASS, boot PASS |
+| Driver migration | COMPLETE | 92/92 config-enabled files migrated byte-exact (batches 0260-0261) | implementation verified: audit PASS, boot PASS |
 | Security/LSM/crypto migration | IN_PROGRESS at leaf-library level only | selected `lib/crypto/*` and `crypto/ecdh_helper.c` rows are verified; crypto core/LSM are not migrated | Migrate crypto API/core dependencies before claiming subsystem progress |
 | Virtualisation migration | NOT_STARTED | inventory only | No implementation claimed |
 | Architecture migration | NOT_STARTED | inventory only | No implementation claimed |

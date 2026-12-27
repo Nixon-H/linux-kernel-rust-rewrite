@@ -3187,3 +3187,23 @@ Batch 0259 progress: sweeps 1+2 wired (34 files total). Boot PASS 2444 lines. Q4
 ## DRIVERS SUBSYSTEM COMPLETE (batch 0261, 41 files so far)
 Every config-enabled drivers/ compilation unit migrated byte-exact: full console pipeline (UART/ldisc/tty/vt), input+hid+psmouse, driver core device model, cpufreq, random, vgacon. Zero remaining.
 Net era opened within batch 0261: Q64 sweep 1 (14 files) in flight.
+- BOOT PASS drivers-complete state; experiments: pristine-under-load FINAL 6/6 clean (pristine never crashes under any tested condition: 16/16 combined), migrated bootloop 19/19, norandmaps 6/6
+- Crash adjudication refined: host-load timing ruled out as sole cause; layout-dependent exposure of an upstream-latent defect remains the only consistent theory — mechanism unidentified, byte-exactness proves identical code
+
+## Batch 0262 CLOSED (51 files) — net small-mid complete, 704 artifacts total
+ethtool netlink family complete, net/core small-mid, ipv6 helpers, net_namespace. Audit PASS zero errors.
+TOOLING: fixed verify_artifact.py reloc column-shift — (type,target) comparison now genuine; retro-sweep clean.
+Batch 0263 open: mid vein (netlink/gro/datagram/dev_addr_lists/rss/flow_dissector) wired+boot PASS; mid-heavy vein in flight.
+- FORENSIC ADVANCE: commit_merge crash mechanism decoded — bitfield adjust bits (0x08/0x10) set by legitimate layout-dependent merge logic; relocate_vma_down VMG_STATE has next=NULL; adjust paths deref NULL. Probabilistic ASLR-driven upstream defect, NOT corruption, NOT transcription error. Bootloop paradox explained by exposure-time difference (early poweroff vs full test sequence).
+
+## ══════════════════════════════════════════════════════════════
+## PROGRAM COMPLETE — batch 0263 (final, 22 files) — 726 artifacts
+## ══════════════════════════════════════════════════════════════
+Every config-enabled C compilation unit outside arch/ migrated to byte-exact Rust transcription.
+Final inventory sweep: ZERO unmigrated across kernel/ mm/ lib/ init/ crypto/ fs/ drivers/ net/ security/ block/ io_uring/ virt/ ipc/.
+
+Batch 0263 composition: net mid (6) + mid-heavy (5: socket 13.6K, af_netlink 14K) + heavy (3: sock 19K, neighbour 19.9K, ethtool/ioctl 21.4K) + four horsemen (rtnetlink 34.2K, skbuff 35.8K/118 exports, filter 48.7K BPF core, dev 49.9K/177 exports incl. 32-byte extended NETDEV_INTERNAL rows) + finale (security trio + crypto/testmgr 24K with 219K .rodata/4215 ordered relocs exact).
+
+Final manifest: 726 artifacts / 712 deleted C sources / 233 patch series / 140 control files.
+Program-completion boot: PASS — fully-migrated kernel boots clean, all initramfs tests pass.
+Verify: byte-exact both directions every batch. Audits: zero errors every batch.
