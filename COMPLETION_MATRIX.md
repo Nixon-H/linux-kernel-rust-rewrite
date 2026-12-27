@@ -38,6 +38,21 @@ The first complete transcription→genuine-port upgrade, demonstrating the oracl
 
 **Validation-scope caveats** (honest): no fsstack consumer (overlayfs/ecryptfs) is enabled in the migration config, so no production-call-path coverage exists; validation is embedded-KUnit behavioral plus interface exactness. Boot4 hit the previously adjudicated ASLR-dependent upstream vma/execve defect (`dup_anon_vma` NULL deref in the `relocate_vma_down` path — same family as `commit_merge`, unrelated to the port which never executes in that path). The `#[export]` parity-check bypass (fs_stack.h not yet in bindgen helper allowlist) is recorded as binding-repair debt.
 
+
+## Kernel-wide dependency graph (first structural map, 2026-01)
+
+`data/dependency-graph.json` — derived from the artifact corpus itself (`.globl` definitions + relocation references), 17,777 units, 119,683 defined symbols, 174,037 internal dependency edges, 6,517 boundary symbols.
+
+**Upgrade frontier**: 963 level-0 leaf units (zero internal kernel dependencies) — the natural bottom-up order for tier-upgrades, followed by 372 level-1 and 121 level-2 units.
+
+**Known graph-quality caveats** (honest follow-ups, not yet resolved):
+- Deep-level clustering (thousands of units at levels 340+) reflects long unit-to-unit dependency chains through layered driver/subsystem stacks; level numbers are path lengths, not subsystem distances.
+- Zero cyclic SCCs detected at unit granularity — suspicious for the kernel; edge-extraction completeness needs verification (some units show zero internal deps where symbol references likely exist, e.g. inline-function-only or macro-mediated references leave no relocation).
+- Compiler-generated boundary symbols (`__fentry__`, `__x86_return_thunk`, stack-protector, jump-table) dominate the raw boundary list and must be filtered before deriving the true C-dependency surface.
+- Coverage limited to transcribed units; original-program genuine ports predate the corpus scan.
+
+**Use**: batch planning for tier-upgrades must consume this graph — upgrade leaves first, enabling dependency collapse upward; zero-C-dependency progress is measurable as boundary-symbol count reduction per subsystem.
+
 ## Master requirements
 
 | Requirement | Status | Evidence/files | Outstanding work / next action |
