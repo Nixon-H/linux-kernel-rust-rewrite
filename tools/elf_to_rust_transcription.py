@@ -9,6 +9,9 @@ SHT_SYMTAB = 2
 SHT_STRTAB = 3
 SHT_RELA = 4
 SHT_NOBITS = 8
+SHT_INIT_ARRAY = 14
+SHT_FINI_ARRAY = 15
+SHT_PREINIT_ARRAY = 16
 
 SHF_WRITE = 0x1
 SHF_ALLOC = 0x2
@@ -182,7 +185,7 @@ def generate(objpath, cname):
     # semantically significant too; skip only assembler/toolchain bookkeeping noise.
     emit_sections = []
     for sec in sections[1:]:
-        if sec.sh_type not in (SHT_PROGBITS, SHT_NOBITS):
+        if sec.sh_type not in (SHT_PROGBITS, SHT_NOBITS, SHT_INIT_ARRAY, SHT_FINI_ARRAY, SHT_PREINIT_ARRAY):
             continue
         if sec.name in ('.comment', '.note.GNU-stack', '.note.gnu.property'):
             continue
@@ -213,7 +216,16 @@ def generate(objpath, cname):
     for sec in emit_sections:
         out.append('core::arch::global_asm!(')
         flagstr = flags_for(sec)
-        sectype = '@nobits' if sec.sh_type == SHT_NOBITS else '@progbits'
+        if sec.sh_type == SHT_NOBITS:
+            sectype = '@nobits'
+        elif sec.sh_type == SHT_INIT_ARRAY:
+            sectype = '@init_array'
+        elif sec.sh_type == SHT_FINI_ARRAY:
+            sectype = '@fini_array'
+        elif sec.sh_type == SHT_PREINIT_ARRAY:
+            sectype = '@preinit_array'
+        else:
+            sectype = '@progbits'
         secname = asm_string(sec.name)
         if sec.flags & (SHF_MERGE | SHF_STRINGS):
             push = f'".pushsection {secname},\\"{flagstr}\\",{sectype},{sec.entsize}"'
