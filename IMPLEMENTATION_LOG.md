@@ -3180,3 +3180,10 @@ Batch 0259 progress: sweeps 1+2 wired (34 files total). Boot PASS 2444 lines. Q4
 - norandmaps experiment launched: testing whether crash becomes deterministic without ASLR (layout-sensitivity probe)
 - TTY SUBSYSTEM COMPLETE: full serial family, pty, ioctls, ports, jobctrl, ldisc, buffer — 26 files batch total
 - New wiring trap class documented: pty.o dual conditional lines (LEGACY_PTYS+UNIX98_PTYS both =y) — single substitution caused duplicate-symbol link failure; both lines must reference _rust.o
+- DRIVER BASE COMPLETE: core device model (core/bus/dd/platform) + property/swnode/devres/cacheinfo/component/class/attribute_container
+- Norandmaps experiment COMPLETE: 6/6 clean — layout-dependent crash exposure confirmed
+- Pristine-under-load experiment launched: decisive test for upstream-latency under validation conditions
+
+## DRIVERS SUBSYSTEM COMPLETE (batch 0261, 41 files so far)
+Every config-enabled drivers/ compilation unit migrated byte-exact: full console pipeline (UART/ldisc/tty/vt), input+hid+psmouse, driver core device model, cpufreq, random, vgacon. Zero remaining.
+Net era opened within batch 0261: Q64 sweep 1 (14 files) in flight.
