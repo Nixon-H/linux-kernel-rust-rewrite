@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 #![allow(missing_docs)]
-//! fs/thead,th1520_aon — byte-exact object-level Rust transcription.
+//! fs/thead_th1520_aon — byte-exact object-level Rust transcription.
 //!
 //! Executable and allocated data payloads are emitted sequentially at their
 //! pristine byte positions; symbol metadata and relocation records are

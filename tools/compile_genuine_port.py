@@ -32,7 +32,7 @@ def compile_port(port_rs, outdir, verbose=False):
     # artifact filenames like stack.c.rs produce invalid crate names (dot);
     # rustc derives the crate name from the input filename — inject explicit
     # sanitized crate-name, same fix as the bulk pipeline
-    crate = base.replace('.', '_').replace('-', '_')
+    crate = base.replace('.', '_').replace('-', '_').replace(',', '_')
     if crate in ('core', 'std', 'alloc', 'test'):
         crate = crate + '_unit'
     cmd = cmd.replace(' --crate-name ', f' --crate-name-unused ')  # preserve any existing flag harmlessly

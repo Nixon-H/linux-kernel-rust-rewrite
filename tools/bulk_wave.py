@@ -75,7 +75,7 @@ def process(obj_path: str, workdir: str) -> dict:
         row["verdict"] = "BUILD_MISSING"
         return row
 
-    cname = base.replace("-", "_").replace(".", "_")
+    cname = base.replace("-", "_").replace(".", "_").replace(",", "_")
     # rustc reserves sysroot crate names — core.c/pinctrl core etc collide
     if cname in ("core", "std", "alloc", "test", "proc_macro"):
         cname = "k" + cname
@@ -85,8 +85,21 @@ def process(obj_path: str, workdir: str) -> dict:
         row["error"] = (g.stderr or "")[-300:]
         return row
 
-    cc = compile_cmd(artifact, rust_obj, adir, dep, cname)
+    # rustc --emit parses commas as emit-type separators: filenames containing
+    # commas (e.g. drivers/firmware/thead,th1520-aon) corrupt dep-info/obj paths.
+    # Stage compile outputs to comma-free paths and rename afterward.
+    comma_stage = "," in rust_obj or "," in dep
+    if comma_stage:
+        rust_obj_c = rust_obj.replace(",", "_") + ".staged.o"
+        dep_c = dep.replace(",", "_") + ".staged.d"
+        cc = compile_cmd(artifact, rust_obj_c, adir, dep_c, cname)
+    else:
+        cc = compile_cmd(artifact, rust_obj, adir, dep, cname)
     c = sh(f"cd {MBUILD} && {ENV_PRE} && {cc} 2>/tmp/cc-{tag}.err", timeout=300)
+    if comma_stage and os.path.isfile(rust_obj_c):
+        os.replace(rust_obj_c, rust_obj)
+        if os.path.isfile(dep_c):
+            os.replace(dep_c, dep)
     if c.returncode != 0 or not os.path.isfile(rust_obj):
         row["verdict"] = "COMPILEFAIL"
         row["error"] = (c.stderr or open(f"/tmp/cc-{tag}.err", errors="replace").read() or "")[-300:] if os.path.isfile(f"/tmp/cc-{tag}.err") else (c.stderr or "")[-300:]
