@@ -239,6 +239,14 @@ mod tests {
     fn copy_attr_all_copies_every_field_exact() {
         unsafe {
             let (mut src, mut dst) = inode_pair();
+            // set_nlink (upstream fs/inode.c) decrements i_sb->s_remove_count
+            // when the *destination* inode's current nlink is zero and the new
+            // value is nonzero — a real superblock dereference. The zeroed
+            // test double carries no valid i_sb, so dst starts with nonzero
+            // nlink: exactly the state real stackable filesystems have when
+            // copying attributes onto an already-linked inode. The copy
+            // semantics under test are unaffected.
+            dst.__bindgen_anon_1.i_nlink = 1;
             src.i_mode = 0o100755;
             src.i_uid = bindings::kuid_t { val: 1000 };
             src.i_gid = bindings::kgid_t { val: 1001 };
