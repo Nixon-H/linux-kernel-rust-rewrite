@@ -53,6 +53,32 @@ The first complete transcription→genuine-port upgrade, demonstrating the oracl
 
 **Use**: batch planning for tier-upgrades must consume this graph — upgrade leaves first, enabling dependency collapse upward; zero-C-dependency progress is measurable as boundary-symbol count reduction per subsystem.
 
+
+## Coverage boundary: allyesconfig structural gaps (2026-01)
+
+1,916 BUILD_MISSING objects decompose as legitimate config boundaries, not pipeline failures:
+- **879 drivers/gpu/drm/xe/display**: `CONFIG_DRM_XE_DISPLAY` depends on `DRM_XE=m` (module), but allyesconfig builds `DRM_XE=y` builtin — the objects are structurally unreachable in this config. Coverage requires an allmodconfig-variant pass.
+- **~28 drivers/hid/bpf**: eBPF objects requiring the BPF toolchain, not ordinary rustc transcription.
+- **arch-gated drivers** (Loongson/Octeon/SA1100/Xtensa/MPC5200 etc.): non-x86 hardware impossible in an x86 allyesconfig.
+- Remainder: module-composite members whose single-target builds kbuild cannot resolve standalone (display/composite substructures).
+
+None indicate transcription-pipeline defects. Expanding coverage is a deliberate future decision (second config pass), not a correctness gap.
+
+
+## Batch tier-upgrade wave 1 evidence (2026-01)
+
+Parallel-authorship pipeline proven: subagent authors + mechanical verification harnesses + independent re-verification + boot validation. First 3 of 5 units integrated and boot-validated together (compositional proof — genuine ports coexist with the transcription-heavy kernel):
+
+| unit | compile | oracle | KUnit in boot | notes |
+|---|---|---|---|---|
+| net/core/netevent.c | CLEAN | MATCH | netevent_rust pass:2/2 | binding debt: netevent.h not in bindgen allowlist |
+| drivers/rtc/lib.c | CLEAN | MATCH | rtc_lib_rust pass:7/7 | zero binding debts — all #[export] parity-checked; author ran 400K-case userspace differential beyond required gates |
+| drivers/tty/tty_baudrate.c | CLEAN | MATCH | tty_baudrate_rust pass:6/6 | binding debt: tty-internal header prototype |
+
+Boot: full completion, zero crashes, zero not-ok lines (evidence/boot-batch1-partial.log). All three units are production-exercised at boot (rtc clock init, tty init, netevent chain registration). Independent re-verification ran on every unit — subagent reports were not trusted without re-running both gates plus structural inspection.
+
+Recurring semantic-exactness patterns now proven across the batch: extern-vs-inline verification per helper, wrapping arithmetic for C unsigned semantics, get_unchecked to avoid phantom panic paths, valid-fixture KUnit design, documented linkage-visibility divergence for static tables (fail-safe direction: vmlinux link would hard-error on collision).
+
 ## Master requirements
 
 | Requirement | Status | Evidence/files | Outstanding work / next action |
