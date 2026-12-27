@@ -3178,3 +3178,5 @@ Batch 0259 progress: sweeps 1+2 wired (34 files total). Boot PASS 2444 lines. Q4
 - Scope corrections: pcips2 + ff-memless reverted (never config-enabled); stray build objects cleaned
 - commit_merge crash recurred in 0261d validation boot (same upstream-latent-interaction signature); repro PASS per protocol
 - norandmaps experiment launched: testing whether crash becomes deterministic without ASLR (layout-sensitivity probe)
+- TTY SUBSYSTEM COMPLETE: full serial family, pty, ioctls, ports, jobctrl, ldisc, buffer — 26 files batch total
+- New wiring trap class documented: pty.o dual conditional lines (LEGACY_PTYS+UNIX98_PTYS both =y) — single substitution caused duplicate-symbol link failure; both lines must reference _rust.o
