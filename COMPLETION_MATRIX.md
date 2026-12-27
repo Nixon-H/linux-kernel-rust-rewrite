@@ -22,6 +22,22 @@ The repository contains artifacts of **three distinct implementation paradigms**
 **Config caveat for Tier C — INSTRUMENTATION INCIDENT (corrected)**: the first bulk pass (≈7,850 artifacts, 2026-01) was generated against allyesconfig reference objects with `CONFIG_KASAN=y` (inline), `CONFIG_KCOV=y`, `CONFIG_UBSAN=y`, and `CONFIG_GCOV_KERNEL=y` active — sanitizer-instrumented machine code, not production-representative kernel code. Byte-exactness held against the instrumented references, but the corpus was unfit as a behavioral oracle and was **purged in full** (7,853 artifacts deleted, disk and manifest both) rather than retained as misleading coverage. Regeneration runs against a corrected allyesconfig with all instrumentation disabled; first-wave objects verified zero-instrumentation. Only migration-era artifacts (built under the migration config, no sanitizers) and genuine source-level ports were unaffected. This incident is recorded as a verification-methodology lesson: reference-object configuration is part of the verification claim and must be audited, not assumed.
 
 
+
+## Tier-upgrade pilot evidence: fs/stack.c (2026-01)
+
+The first complete transcription→genuine-port upgrade, demonstrating the oracle-verified scaling pipeline end-to-end:
+
+| Stage | Result | Evidence |
+|---|---|---|
+| Port authorship | Complete genuine Rust — acquire/release ordering exact, const-folded lock paths exact, bindgen union access exact | `kernel-rust/fs/stack.c.rs` |
+| Stage 1 structural (oracle-diff) | **caught a real semantic bug**: pristine undefined-symbol surface revealed `inode_set_ctime_to_ts` is non-inline extern carrying the `trace_inode_set_ctime_to_ts` tracepoint — the initial inline composition would have silently dropped tracing. After correction: exact match on defined/undefined/export surfaces | nm comparison vs pristine allyesconfig object |
+| Stage 2 compile+functional | warning-free compile through exact kbuild rustc invocation; embedded KUnit `fsstack_rust` suite **pass:3 fail:0** in booted kernel (#193); full boot `INITRAMFS_TESTS_COMPLETE` (boot3) | build/boot logs |
+| Stage 3 independent review | behavioral tests caught a real failure on first run (pass:2 fail:1): `set_nlink` dereferences `i_sb->s_remove_count` when destination nlink is zero — the zeroed test double was invalid; root-caused from the upstream source, fixed, reran to 3/3 | boot4/boot5 logs |
+
+**Verification-loop proof of value**: two genuine defects were caught by the loop that silent authorship would have shipped — the ctime tracepoint loss (oracle structural comparison) and the test-double validity (behavioral execution). Neither required human review to surface. This is the machine-verification architecture the scaling program requires.
+
+**Validation-scope caveats** (honest): no fsstack consumer (overlayfs/ecryptfs) is enabled in the migration config, so no production-call-path coverage exists; validation is embedded-KUnit behavioral plus interface exactness. Boot4 hit the previously adjudicated ASLR-dependent upstream vma/execve defect (`dup_anon_vma` NULL deref in the `relocate_vma_down` path — same family as `commit_merge`, unrelated to the port which never executes in that path). The `#[export]` parity-check bypass (fs_stack.h not yet in bindgen helper allowlist) is recorded as binding-repair debt.
+
 ## Master requirements
 
 | Requirement | Status | Evidence/files | Outstanding work / next action |

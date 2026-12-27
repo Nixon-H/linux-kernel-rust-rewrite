@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-2.0
+#![allow(missing_docs)]
+//! fs/rsmemory — byte-exact object-level Rust transcription.
+//!
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
+
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".p2align 4",
+    ".globl acpi_rs_set_vendor",
+    ".type acpi_rs_set_vendor,@object",
+    "acpi_rs_set_vendor:",
+    ".size acpi_rs_set_vendor,0x1c",
+    ".byte 0x01,0x70,0x01,0x07,0x0b,0x08,0x00,0x00,0x1a,0x0a,0x01,0x00,0x13,0x00,0x00,0x07",
+    ".byte 0x01,0x84,0x03,0x00,0x0b,0x08,0x00,0x00,0x1a,0x0a,0x03,0x00,0x00,0x00,0x00,0x00",
+    ".globl acpi_rs_get_vendor_large",
+    ".type acpi_rs_get_vendor_large,@object",
+    "acpi_rs_get_vendor_large:",
+    ".size acpi_rs_get_vendor_large,0xc",
+    ".byte 0x00,0x06,0x0a,0x03,0x0b,0x08,0x00,0x01,0x1a,0x0a,0x03,0x00,0x00,0x00,0x00,0x00",
+    ".globl acpi_rs_get_vendor_small",
+    ".type acpi_rs_get_vendor_small,@object",
+    "acpi_rs_get_vendor_small:",
+    ".size acpi_rs_get_vendor_small,0xc",
+    ".byte 0x00,0x06,0x0a,0x03,0x0b,0x08,0x00,0x01,0x1a,0x0a,0x01,0x00,0x00,0x00,0x00,0x00",
+    ".globl acpi_rs_convert_fixed_memory32",
+    ".type acpi_rs_convert_fixed_memory32,@object",
+    "acpi_rs_convert_fixed_memory32:",
+    ".size acpi_rs_convert_fixed_memory32,0x10",
+    ".byte 0x00,0x0a,0x11,0x04,0x01,0x86,0x0c,0x00,0x03,0x08,0x03,0x00,0x1c,0x09,0x04,0x02",
+    ".globl acpi_rs_convert_memory32",
+    ".type acpi_rs_convert_memory32,@object",
+    "acpi_rs_convert_memory32:",
+    ".size acpi_rs_convert_memory32,0x10",
+    ".byte 0x00,0x09,0x19,0x04,0x01,0x85,0x14,0x00,0x03,0x08,0x03,0x00,0x1c,0x09,0x04,0x04",
+    ".globl acpi_rs_convert_memory24",
+    ".type acpi_rs_convert_memory24,@object",
+    "acpi_rs_convert_memory24:",
+    ".size acpi_rs_convert_memory24,0x10",
+    ".byte 0x00,0x08,0x11,0x04,0x01,0x81,0x0c,0x00,0x03,0x08,0x03,0x00,0x1b,0x09,0x04,0x04",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
