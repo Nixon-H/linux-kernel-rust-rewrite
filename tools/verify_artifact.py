@@ -151,10 +151,17 @@ def main():
     # Rust v0 mangling does not literally contain "core::", so recognize the
     # mangled core+panicking composition as well as panic_const/unwrap names.
     rd, rw = symbols(rust)
+    # 'unwrap' as a bare substring false-positives on legitimate kernel symbols
+    # (e.g. sunrpc's rpcauth_unwrap_resp_decode — proven when a pristine object
+    # failed against itself). Rust panic machinery is only genuinely present in
+    # rustc-mangled forms (_ZN..., or v0 _R...), panic_const_* codegen symbols,
+    # or the exact runtime entry points.
+    def rustc_mangled(sym):
+        return sym.startswith('_ZN') or sym.startswith('_R') or sym.startswith('ZN')
     panic_refs = [
         s for s in rd
         if 'panic_const' in s
-        or 'unwrap' in s
+        or ('unwrap' in s and rustc_mangled(s))
         or 'core::panicking' in s
         or ('core' in s and 'panicking' in s)
         or s in ('rust_begin_unwind', 'rust_eh_personality')

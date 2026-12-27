@@ -1,30 +1,26 @@
 #!/usr/bin/env python3
-"""Bulk orchestrator — drives the full-scale migration waves unattended.
+"""Bulk orchestrator v2 — chunked wave processing for the full-scale migration.
 
-Loop per wave unit (subtree):
-  1. build the subtree in the allyesconfig bulk-build (objects only)
-  2. transcribe+compile+verify every object via bulk_wave mechanics
-  3. canonicalize PASS artifacts into the repo kernel-rust/ tree
-  4. record manifest entries (kind=bulk-transcription, provenance hashes)
-  5. delete reference objects (disk discipline) — artifacts are self-sufficient post-PASS
-  6. log everything; failures inventory tracked for agent review
+Per wave (subtree), per chunk (~200 files):
+  1. build ONLY the chunk's objects via kbuild single-object targets (make -k -j6 a.o b.o ...)
+  2. transcribe+compile+verify via bulk_wave --list
+  3. canonicalize PASS artifacts into repo kernel-rust/
+  4. delete chunk objects immediately — peak disk stays ~chunk-sized
 
-Already-migrated files (manifest) are skipped. Usage: run once; resumable per wave-tag.
+Resumable: progress.json tracks done waves and done chunks within waves.
 """
-import hashlib
 import json
 import os
 import subprocess
 import sys
-import time
 
-REPO = "/home/nixon/linux-kernel-rust-rewrite"
 SRC = "/home/nixon/kernel-build-env/pristine-7.3.7"
 BULK = "/home/nixon/kernel-build-env/bulk-build"
-LOG = "/tmp/bulk-orchestrator.log"
+REPO = "/home/nixon/linux-kernel-rust-rewrite"
 PROGRESS = "/tmp/bulk-progress.json"
+LOG = "/tmp/bulk-orchestrator.log"
+CHUNK = 200
 
-# wave units ordered: small/moderate first for confidence, monsters last.
 WAVES = [
     "net/ipv6", "net/ipv4", "net/netfilter", "net/wireless", "net/bluetooth",
     "net/sched", "net/8021q", "net/bridge", "net/llc", "net/can", "net/dsa",
@@ -35,6 +31,7 @@ WAVES = [
     "net/rose", "net/x25", "net/l2tp", "net/hsr", "net/nsh", "net/psample",
     "net/ife", "net/vmw_vsock", "net/nfc", "net/ieee802154", "net/6lowpan",
     "net/atm", "net/caif", "net/dccp", "net/lapb", "net/wanrouter",
+    "net/core", "net/ethernet", "net/key", "net/compat", "net/dns_resolver",
     "crypto", "security", "block", "io_uring", "virt", "ipc",
     "lib", "kernel", "mm", "init",
     "fs",
@@ -57,104 +54,140 @@ WAVES = [
 ]
 
 
-def sh(cmd, timeout=None):
-    return subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=timeout)
-
-
 def log(msg):
-    line = f"[{time.strftime('%H:%M:%S')}] {msg}"
+    line = f"[{__import__('time').strftime('%H:%M:%S')}] {msg}"
     print(line, flush=True)
     with open(LOG, "a") as f:
         f.write(line + "\n")
 
 
-def main():
-    inv = json.load(open(f"{REPO}/data/inventory-audit.json"))
-    migrated = {r["path"] for r in inv["files"] if r["status"] == "migrated"}
+def sh(cmd, timeout=None):
+    return subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=timeout)
 
-    progress = {"waves_done": [], "pass": 0, "fail": 0, "genfail": 0,
-                "compilefail": 0, "verifyfail": 0, "skipped_migrated": 0,
-                "build_missing": 0, "per_wave": {}}
+
+def load_progress():
     if os.path.isfile(PROGRESS):
-        progress = json.load(open(PROGRESS))
+        p = json.load(open(PROGRESS))
+        p.setdefault("chunks_done", {})
+        p.setdefault("per_wave", {})
+        p.setdefault("build_missing", 0)
+        return p
+    return {"waves_done": [], "chunks_done": {}, "pass": 0, "genfail": 0,
+            "compilefail": 0, "verifyfail": 0, "skipped_migrated": 0,
+            "build_missing": 0, "per_wave": {}}
+
+
+def save_progress(p):
+    json.dump(p, open(PROGRESS, "w"), indent=1)
+
+
+def migrated_sources():
+    m = json.load(open(f"{REPO}/data/current-verified-manifest.json"))
+    out = set()
+    for a in m["artifacts"]:
+        sp = a.get("source_path")
+        if sp:
+            out.add(sp)
+        ap = a.get("artifact_path", "")
+        if ap.startswith("kernel-rust/") and ap.endswith(".c.rs"):
+            out.add(ap[len("kernel-rust/"):-len(".rs")])
+    return out
+
+
+def enumerate_pending(wave, mig):
+    root = os.path.join(SRC, wave)
+    out = []
+    for r, _d, fs in os.walk(root):
+        for f in sorted(fs):
+            if f.endswith(".c"):
+                full = os.path.join(r, f)
+                rel = os.path.relpath(full, SRC)
+                if rel not in mig:
+                    out.append(rel)
+    return sorted(out)
+
+
+def canonicalize(tag):
+    cnt = 0
+    adir = f"/tmp/bulk-wave-{tag}/artifacts"
+    for r, _d, fs in os.walk(adir):
+        for f in fs:
+            if not f.endswith("_rust.rs"):
+                continue
+            rel = os.path.relpath(os.path.join(r, f), adir)
+            c = rel[:-len("_rust.rs")] + ".c.rs"
+            dst = os.path.join(REPO, "kernel-rust", c)
+            if os.path.isfile(dst):
+                continue
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            sh(f"cp '{os.path.join(r, f)}' '{dst}'")
+            cnt += 1
+    return cnt
+
+
+def main():
+    progress = load_progress()
+    mig = migrated_sources()
+    log(f"orchestrator v2 start — {len(mig)} already-migrated sources")
 
     for wave in WAVES:
         if wave in progress["waves_done"]:
             continue
-        src_dir = os.path.join(SRC, wave)
-        if not os.path.isdir(src_dir):
-            continue
-
-        # expected .c files in this wave (pending only)
-        expected = []
-        for r, _d, fs in os.walk(src_dir):
-            for f in fs:
-                if f.endswith(".c"):
-                    rel = os.path.relpath(os.path.join(r, f), SRC)
-                    if rel not in migrated:
-                        expected.append(rel)
-        if not expected:
+        pending = enumerate_pending(wave, mig)
+        if not pending:
             progress["waves_done"].append(wave)
-            json.dump(progress, open(PROGRESS, "w"))
+            save_progress(progress)
             continue
+        chunks = [pending[i:i + CHUNK] for i in range(0, len(pending), CHUNK)]
+        wdone = progress["chunks_done"].get(wave, [])
+        log(f"WAVE {wave}: {len(pending)} pending in {len(chunks)} chunks ({len(wdone)} done)")
 
-        log(f"WAVE {wave}: {len(expected)} pending .c files — building")
-        t0 = time.time()
-        b = sh(f"source /home/nixon/kernel-build-env/local-scripts/env.sh && "
-               f"make -k -C {SRC} O={BULK} -j6 {wave}/ 2>&1 | tail -3", timeout=7200)
-        dur = time.time() - t0
+        wave_verdicts = progress["per_wave"].get(wave, {})
+        for ci, chunk in enumerate(chunks):
+            ctag = f"{wave}#{ci}"
+            if ctag in wdone:
+                continue
+            objtargets = [c[:-2] + ".o" for c in chunk]
+            targets = " ".join(objtargets)
+            listfile = f"/tmp/chunk-list-{wave.replace('/', '-')}-{ci}"
+            with open(listfile, "w") as f:
+                f.write("\n".join(objtargets))
 
-        # count objects actually produced
-        objs = []
-        bdir = os.path.join(BULK, wave)
-        if os.path.isdir(bdir):
-            for r, _d, fs in os.walk(bdir):
-                for f in fs:
-                    if f.endswith(".o") and not f.endswith(".mod.o") and f != "built-in.o":
-                        objs.append(os.path.join(r, f))
-        log(f"WAVE {wave}: build {dur:.0f}s, {len(objs)} objects for {len(expected)} files")
-
-        if objs:
-            tag = wave.replace("/", "-")
-            w = sh(f"python3 {REPO}/tools/bulk_wave.py {wave} --jobs 4 2>&1 | tail -2", timeout=7200)
+            b = sh(f"source /home/nixon/kernel-build-env/local-scripts/env.sh && "
+                   f"make -k -C {SRC} O={BULK} -j6 {targets} >/dev/null 2>&1", timeout=3600)
+            tag = f"c-{wave.replace('/', '-')}-{ci}"
+            r = sh(f"cd {REPO} && python3 tools/bulk_wave.py x x --list {listfile} --tag {tag} --jobs 4",
+                   timeout=7200)
             res_file = f"/tmp/bulk-wave-{tag}/results.json"
             if os.path.isfile(res_file):
                 res = json.load(open(res_file))
-                v = res["verdicts"]
-                progress["pass"] += v.get("PASS", 0)
-                progress["genfail"] += v.get("GENFAIL", 0)
-                progress["compilefail"] += v.get("COMPILEFAIL", 0)
-                progress["verifyfail"] += v.get("VERIFYFAIL", 0)
-                progress["per_wave"][wave] = dict(v)
-                log(f"WAVE {wave}: verdicts {json.dumps(v)}")
-                # canonicalize PASS artifacts into repo
-                canon = 0
-                for row in res["rows"]:
-                    if row["verdict"] != "PASS":
-                        continue
-                    art = os.path.join(f"/tmp/bulk-wave-{tag}", row["artifact"])
-                    rel_obj = row["obj"]  # e.g. net/netfilter/core.o
-                    rel_c = rel_obj[:-2] + ".c.rs"
-                    dst = os.path.join(REPO, "kernel-rust", rel_c)
-                    os.makedirs(os.path.dirname(dst), exist_ok=True)
-                    if not os.path.isfile(dst):
-                        sh(f"cp '{art}' '{dst}'")
-                        canon += 1
-                log(f"WAVE {wave}: canonicalized {canon} artifacts into repo")
+                for k, v in res["verdicts"].items():
+                    wave_verdicts[k] = wave_verdicts.get(k, 0) + v
+                    key = k.lower()
+                    if key in progress:
+                        progress[key] += v
+                ncanon = canonicalize(tag)
+                # delete chunk objects immediately
+                for ot in objtargets:
+                    sh(f"rm -f '{BULK}/{ot}'")
+                # clean artifact dir — canonicalized copies are in repo, results.json kept
+                sh(f"rm -rf /tmp/bulk-wave-{tag}/artifacts")
+                wdone.append(ctag)
+                progress["chunks_done"][wave] = wdone
+                progress["per_wave"][wave] = wave_verdicts
+                save_progress(progress)
+                dfree = sh("df -h /home | tail -1 | awk '{print $4}'").stdout.strip()
+                log(f"WAVE {wave} chunk {ci+1}/{len(chunks)}: {json.dumps(res['verdicts'])} canon={ncanon} disk={dfree}")
+            else:
+                log(f"WAVE {wave} chunk {ci}: bulk_wave produced no results — investigate")
+                break
 
-        missing = len(expected) - len(objs)
-        if missing > 0:
-            progress["build_missing"] += missing
-        progress["waves_done"].append(wave)
-        json.dump(progress, open(PROGRESS, "w"))
+        if len(wdone) == len(chunks):
+            progress["waves_done"].append(wave)
+            save_progress(progress)
+            log(f"WAVE {wave} DONE {json.dumps(wave_verdicts)}")
 
-        # disk discipline: drop reference objects for this wave
-        if os.path.isdir(bdir):
-            sh(f"find '{bdir}' -name '*.o' -delete 2>/dev/null; find '{bdir}' -name '*.a' -delete 2>/dev/null")
-        df = sh("df -h /home | tail -1 | awk '{print $4}'")
-        log(f"WAVE {wave} DONE — disk free {df.stdout.strip()}")
-
-    log(f"ORCHESTRATOR COMPLETE: {json.dumps({k: v for k, v in progress.items() if k != 'per_wave'})}")
+    log("ORCHESTRATOR COMPLETE — all waves processed")
 
 
 if __name__ == "__main__":

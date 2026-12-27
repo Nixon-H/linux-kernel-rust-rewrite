@@ -42,12 +42,15 @@ def sh(cmd, **kw):
     return subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, **kw)
 
 
-def compile_cmd(artifact_src: str, out_obj: str, out_dir: str, dep: str) -> str:
+def compile_cmd(artifact_src: str, out_obj: str, out_dir: str, dep: str, cname: str) -> str:
     c = _cmd_template
     c = c.replace("--out-dir net/core/", f"--out-dir {out_dir}/")
     c = c.replace("--emit=dep-info=net/core/.dev_rust.o.d", f"--emit=dep-info={dep}")
     c = c.replace("--emit=obj=net/core/dev_rust.o", f"--emit=obj={out_obj}")
     c = c.replace("/home/nixon/kernel-build-env/tree/net/core/dev_rust.rs", artifact_src)
+    c = c.replace("--crate-name dev_rust", f"--crate-name {cname}")
+    if "--crate-name" not in c:
+        c = c.replace("rustc", f"rustc --crate-name {cname}", 1)
     return c
 
 
@@ -62,15 +65,24 @@ def process(obj_path: str, workdir: str) -> dict:
     rust_obj = os.path.join(adir, f"{base}_rust.o")
     dep = os.path.join(adir, f".{base}_rust.o.d")
     row = {"obj": rel, "artifact": os.path.relpath(artifact, workdir)}
+    import hashlib as _hl
+    try:
+        row["obj_sha256"] = _hl.sha256(open(obj_path, "rb").read()).hexdigest()
+    except Exception:
+        pass
 
-    cname = base.replace("-", "_")
+    if not os.path.isfile(obj_path):
+        row["verdict"] = "BUILD_MISSING"
+        return row
+
+    cname = base.replace("-", "_").replace(".", "_")
     g = sh(f"{ENV_PRE} && python3 {GEN} '{obj_path}' '{artifact}' '{cname}' 2>/tmp/gen-{tag}.err", timeout=300)
     if g.returncode != 0 or not os.path.isfile(artifact) or os.path.getsize(artifact) < 50:
         row["verdict"] = "GENFAIL"
         row["error"] = (g.stderr or "")[-300:]
         return row
 
-    cc = compile_cmd(artifact, rust_obj, adir, dep)
+    cc = compile_cmd(artifact, rust_obj, adir, dep, cname)
     c = sh(f"cd {MBUILD} && {ENV_PRE} && {cc} 2>/tmp/cc-{tag}.err", timeout=300)
     if c.returncode != 0 or not os.path.isfile(rust_obj):
         row["verdict"] = "COMPILEFAIL"
@@ -85,6 +97,10 @@ def process(obj_path: str, workdir: str) -> dict:
             break
     if "PASS" in verdict_line:
         row["verdict"] = "PASS"
+        try:
+            row["artifact_sha256"] = _hl.sha256(open(artifact, "rb").read()).hexdigest()
+        except Exception:
+            pass
     else:
         row["verdict"] = "VERIFYFAIL"
         row["error"] = verdict_line[:300] or (v.stdout or "")[-300:]
@@ -107,13 +123,18 @@ def main():
     workdir = f"/tmp/bulk-wave-{tag}"
     os.makedirs(workdir, exist_ok=True)
 
-    root = os.path.join(BULK, sub)
-    objs = []
-    for r, _d, fs in os.walk(root):
-        for f in sorted(fs):
-            if f.endswith(".o") and not f.endswith(".mod.o") and f != "built-in.o":
-                objs.append(os.path.join(r, f))
-    objs.sort()
+    if "--list" in sys.argv:
+        listfile = sys.argv[sys.argv.index("--list") + 1]
+        objs = [l.strip() for l in open(listfile) if l.strip()]
+        objs = [o if o.startswith("/") else os.path.join(BULK, o) for o in objs]
+    else:
+        root = os.path.join(BULK, sub)
+        objs = []
+        for r, _d, fs in os.walk(root):
+            for f in sorted(fs):
+                if f.endswith(".o") and not f.endswith(".mod.o") and f != "built-in.o":
+                    objs.append(os.path.join(r, f))
+        objs.sort()
     if limit:
         objs = objs[:limit]
     print(f"objects found: {len(objs)}", flush=True)
