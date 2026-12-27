@@ -167,9 +167,13 @@ def main():
                     if key in progress:
                         progress[key] += v
                 ncanon = canonicalize(tag)
-                # delete chunk objects immediately
+                # delete chunk objects + gcov companions + dep files immediately
                 for ot in objtargets:
-                    sh(f"rm -f '{BULK}/{ot}'")
+                    base = ot[:-2]
+                    sh(f"rm -f '{BULK}/{ot}' '{BULK}/{base}.gcno'")
+                # composite/module leftovers + gcno sweep in the wave subtree
+                wroot = wave.split('/')[0]
+                sh(f"find {BULK}/{wave} -name '*.gcno' -delete 2>/dev/null")
                 # clean artifact dir — canonicalized copies are in repo, results.json kept
                 sh(f"rm -rf /tmp/bulk-wave-{tag}/artifacts")
                 wdone.append(ctag)
