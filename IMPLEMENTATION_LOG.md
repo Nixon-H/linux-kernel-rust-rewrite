@@ -3155,3 +3155,22 @@ Vein A (Q38): fs/open, read_write, file, stat, fcntl — all deep-gate PASS, wir
 Batch 0259 progress: sweeps 1+2 wired (34 files total). Boot PASS 2444 lines. Q40 agent authored tools/elf_to_rust_transcription.py — general ELF→global_asm skeleton generator now accelerating veins (Q41 drafting visibly faster).
 
 ## Batch 0259 CLOSED — audit PASS, fs subsystem complete (59 files, program total 546 artifacts/533 deletions). The entire config-enabled fs/ surface runs byte-exact Rust. Batches 0258+0259 closed the core+fs eras in two ~50-60 file batches per user direction. Batch 0260 opens into drivers.
+
+## Batch 0260 (open) — drivers era: 43 files migrated so far
+- Q49 tiny sweep 1 (20 files): tty/input/base/cpufreq/rtc/misc surface — wire+build+boot PASS
+- Q50 tiny sweep 2 (21 files): ldsem/8250_tegra/syscore/topology/dummycon/hid-generic/serial_ctrl etc — wire+build+boot PASS (41-file state)
+- Q51 tty heavy pair: tty_io (14,005B) + n_tty (10,908B) byte-exact — wire+build PASS, boot validating
+- Pristine-C control experiment: 7/7 boots clean, 0 crashes so far (adjudication pending at 10)
+- Q52 serial heavy pair: serial_core (16,518B) + 8250_port (14,979B, incl. 4x extended GPL\0SERIAL_8250 export records) byte-exact — console UART output in Rust
+- Q53 vt vein: vt.c (22,793B — largest single-file artifact), keyboard, vt_ioctl byte-exact — console display core in Rust
+- Q54 console finish: vc_screen/consolemap/consolemap_deftbl/selection — vt subsystem complete; batch at 52 files, final boot PASS
+- consolemap_deftbl.c identified as build-GENERATED file (absent from pristine tarball) — artifact-only manifest entry, no baseline deletion
+- Pristine-C control experiment COMPLETE: 10/10 boots clean — suggestive but statistically inconclusive evidence against upstream-latent crash theory
+
+## Batch 0260 CLOSED — drivers era opened: 52 files (commit 94fe70f)
+- Composition: 52 artifacts + 51 baseline deletions + 16 control Makefiles; consolemap_deftbl artifact-only (generated file)
+- Verify: byte-exact both directions; patch 58,532 lines; manifest 598/584/230/130
+- Milestone: ENTIRE CONSOLE PIPELINE in Rust — UART tx/rx (8250_port/serial_core), line discipline (n_tty), tty core (tty_io), vt display (vt/keyboard/vt_ioctl)
+- Batch 0261 opened simultaneously: input core vein wired (4 files), serio vein in flight
+- Batch 0260 reconstruction audit: PASS zero errors — definitively CLOSED
+- Batch 0261: input core (input/input-mt/ff-core/ff-memless) boot-validated
