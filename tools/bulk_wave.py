@@ -76,6 +76,9 @@ def process(obj_path: str, workdir: str) -> dict:
         return row
 
     cname = base.replace("-", "_").replace(".", "_")
+    # rustc reserves sysroot crate names — core.c/pinctrl core etc collide
+    if cname in ("core", "std", "alloc", "test", "proc_macro"):
+        cname = "k" + cname
     g = sh(f"{ENV_PRE} && python3 {GEN} '{obj_path}' '{artifact}' '{cname}' 2>/tmp/gen-{tag}.err", timeout=300)
     if g.returncode != 0 or not os.path.isfile(artifact) or os.path.getsize(artifact) < 50:
         row["verdict"] = "GENFAIL"

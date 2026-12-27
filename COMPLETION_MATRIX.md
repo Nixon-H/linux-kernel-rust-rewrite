@@ -3,6 +3,25 @@
 Statuses: `NOT_STARTED`, `IN_PROGRESS`, `IMPLEMENTED`, `TESTING`, `VERIFIED`, `BLOCKED`, `NOT_APPLICABLE`.
 - VERIFIED: **172**
 - NOT_STARTED: **65,768**
+
+## Paradigm classification (authoritative, 2026-01 bulk-era audit)
+
+The repository contains artifacts of **three distinct implementation paradigms** which must never be conflated in progress accounting:
+
+| Tier | Paradigm | Count | Satisfies "genuine Rust implementation" bar? |
+|---|---|---|---|
+| **A** | Genuine source-level pure-Rust ports — logic expressed in idiomatic/kernel Rust, no C fallback, QEMU/KUnit validated | **398** artifacts integrated (of which 172-191 are matrix-VERIFIED implementation files with per-file evidence chains; the remainder are migrated KUnit test/support units in the same verification regime) | **YES** — the only population meeting the objective |
+| **B** | Byte-exact object-level transcriptions, integrated + boot-validated — original machine code embedded as `global_asm!` payloads in Rust containers, wired into the migration kernel | **726** compilation units (config-enabled, outside `arch/`) | **NO** — zero-C-*build*-dependency is real, but the logic is not expressed in Rust; the payload is the C-compiled artifact verbatim |
+| **C** | Byte-exact object-level transcriptions, coverage-only — same technique as B under allyesconfig, not wired into any kernel build | ~8,000+ and growing | **NO** — oracle/inventory value only |
+
+
+**Measured paradigm census (2026-01 content-classified audit, machine-readable in `data/stage1-structural-audit.json`)**: pre-purge census was 8,583 manifest artifacts → 398 source-level-rust / 8,185 object-level-transcription; post-purge honest state is 730 manifest artifacts → 398 source-level-rust / 332 migration-era object-level-transcription integrated+boot-validated, with the corrected bulk regeneration in progress. Classification is content-based (generator header + payload structure), not metadata-based. Genuine-port structural correspondence measured at 78.1% function / 73.4% export surface coverage by regex-level extraction — the residual is dominated by static-inline/macro compositions that legitimately have no Rust fn surface, not implementation gaps, but 212 gap rows remain individually untriaged and are tracked as audit debt. **No source-level artifact may be counted as verified without the matrix evidence chain; the 206 non-matrix-listed source-level artifacts are test/support/binding units, not implementation claims.**
+
+**Role of Tier B/C artifacts in the genuine-port program**: they are perfect differential oracles. Byte-exact machine code is ground truth for the reference implementation's behavior under a given config. A source-level Rust port can be compiled and differentially tested against the oracle (symbol behavior, export matrices, KUnit/boot equivalence). The transcription program's lasting value is this oracle corpus plus inventory accounting infrastructure — **it is not itself migration coverage toward the genuine-port objective** and is not counted as such here.
+
+**Config caveat for Tier C — INSTRUMENTATION INCIDENT (corrected)**: the first bulk pass (≈7,850 artifacts, 2026-01) was generated against allyesconfig reference objects with `CONFIG_KASAN=y` (inline), `CONFIG_KCOV=y`, `CONFIG_UBSAN=y`, and `CONFIG_GCOV_KERNEL=y` active — sanitizer-instrumented machine code, not production-representative kernel code. Byte-exactness held against the instrumented references, but the corpus was unfit as a behavioral oracle and was **purged in full** (7,853 artifacts deleted, disk and manifest both) rather than retained as misleading coverage. Regeneration runs against a corrected allyesconfig with all instrumentation disabled; first-wave objects verified zero-instrumentation. Only migration-era artifacts (built under the migration config, no sanitizers) and genuine source-level ports were unaffected. This incident is recorded as a verification-methodology lesson: reference-object configuration is part of the verification claim and must be audited, not assumed.
+
+
 ## Master requirements
 
 | Requirement | Status | Evidence/files | Outstanding work / next action |

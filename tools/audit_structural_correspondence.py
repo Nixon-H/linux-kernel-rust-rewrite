@@ -74,6 +74,7 @@ def main():
         exp_missing = c['exports'] - (r['exports'] | r['no_mangle'])
         rows.append({
             'artifact': a['artifact_path'],
+            'kind': a.get('kind', 'integrated'),
             'c_functions': len(c['functions']),
             'covered': len(covered),
             'missing_names': sorted(missing)[:12],
@@ -88,6 +89,11 @@ def main():
     exp_total = sum(x['c_exports'] for x in analyzed)
     exp_cov = sum(x['exports_covered'] for x in analyzed)
     gap_rows = [x for x in analyzed if x['missing_names'] or x['exports_missing']]
+    genuine = [x for x in analyzed if x.get('kind') != 'bulk-transcription']
+    g_c = sum(x['c_functions'] for x in genuine)
+    g_cov = sum(x['covered'] for x in genuine)
+    g_e = sum(x['c_exports'] for x in genuine)
+    g_ec = sum(x['exports_covered'] for x in genuine)
     out = {
         'generated': 'audit_structural_correspondence',
         'artifacts_analyzed': len(analyzed),
@@ -98,6 +104,10 @@ def main():
         'exports_covered': exp_cov,
         'export_pct': round(100.0 * exp_cov / max(exp_total, 1), 1),
         'rows_with_gaps': len(gap_rows),
+        'genuine_artifacts_analyzed': len(genuine),
+        'genuine_coverage_pct': round(100.0 * g_cov / max(g_c, 1), 1),
+        'genuine_export_pct': round(100.0 * g_ec / max(g_e, 1), 1),
+        'genuine_rows_with_gaps': len([x for x in genuine if x['missing_names'] or x['exports_missing']]),
         'rows': rows,
     }
     with open(os.path.join(REPO, 'data/stage1-structural-audit.json'), 'w') as f:
@@ -106,6 +116,7 @@ def main():
     print(f"function coverage: {total_cov}/{total_c} ({out['coverage_pct']}%)")
     print(f"export coverage: {exp_cov}/{exp_total} ({out['export_pct']}%)")
     print(f"rows with gaps: {len(gap_rows)}")
+    print(f"GENUINE-only: {len(genuine)} artifacts, function coverage {out['genuine_coverage_pct']}%, export coverage {out['genuine_export_pct']}%, gap rows {out['genuine_rows_with_gaps']}")
 
 if __name__ == '__main__':
     main()

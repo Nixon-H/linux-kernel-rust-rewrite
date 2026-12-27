@@ -3207,3 +3207,10 @@ Batch 0263 composition: net mid (6) + mid-heavy (5: socket 13.6K, af_netlink 14K
 Final manifest: 726 artifacts / 712 deleted C sources / 233 patch series / 140 control files.
 Program-completion boot: PASS — fully-migrated kernel boots clean, all initramfs tests pass.
 Verify: byte-exact both directions every batch. Audits: zero errors every batch.
+
+## BULK ERA — pipeline validated (netfilter pilot: 248/248 PASS, 100% first-generation)
+Inventory: 37,387 total .c files; 28,317 kernel-runtime pending; 4,240 arch-boundary; 3,875 host-tooling; 156 samples.
+Pipeline: allyesconfig reference build (16,262 symbols) → elf_to_rust_transcription.py → standalone rustc compile (byte-identical to kbuild, RUSTC_BOOTSTRAP=1) → positional deep gate. Throughput ~60ms/file wall at jobs=4 — transcription is NOT the bottleneck; reference compilation is.
+Generator fix: INIT_ARRAY/FINI_ARRAY section types (allyesconfig module-init coverage) — silently dropped before.
+Known warning class: __patchable_function_entries relocation representation form (section-relative vs symbol-relative) — link-identical, accepted, documented.
+Storage strategy: individual .rs artifacts in repo kernel-rust/ layout — traceability priority per goal.
