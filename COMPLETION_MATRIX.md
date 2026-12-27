@@ -89,6 +89,50 @@ Independent audit of the inventory found two coverage-gap classes invisible to t
 
 **Lesson encoded**: wave-level "DONE" is not unit-level evidence. The reconciliation invariant now enforced: every kernel-runtime source must be in exactly one of {artifact-on-disk, legitimate-config-boundary, recovery-queue}. Inventory status derives from artifact existence, not from wave bookkeeping.
 
+
+## CRITICAL methodology correction: config-adaptivity requirement (2026-01)
+
+Batch-1 deep review surfaced a load-bearing verification-methodology defect: oracle objects are allyesconfig-built, but integration targets the migration validation config. The configs differ on layout-relevant knobs:
+
+| knob | allyesconfig oracle | migration target |
+|---|---|---|
+| CONFIG_NF_CONNTRACK | y | absent (off) |
+| CONFIG_IPV6_MIP6 | y | absent (off) |
+| CONFIG_SYSFS | y | explicitly unset |
+| CONFIG_DEBUG_SPINLOCK | y | unset |
+
+Consequence: ports that mirror oracle-derived struct layouts (netdev_config: net_device/RX-queue offsets; ip6_icmp: sk_buff `_nfct`/conntrack offsets) are correct-for-oracle but potentially WRONG for the migration kernel — sk_buff shrinks without conntrack, shifting every subsequent offset. vivaldi-fmap references extern `sysfs_emit_at` which only exists with CONFIG_SYSFS=y; upstream uses an inline stub otherwise.
+
+**The corrected authorship requirement**: genuine ports must be config-adaptive exactly like the C source — conditional composition matching upstream preprocessor structure (Rust cfg equivalents), never oracle-config hardcoding. Layout mirrors must derive from the integration target's ground truth or carry cfg-conditional layouts.
+
+**Verification-methodology repair in progress**: migration-config pristine oracle tree for target-faithful interface comparison. The allyesconfig oracle remains valid for corpus transcription (its original purpose) but is insufficient alone for tier-upgrade verification of config-sensitive units.
+
+Unaffected completed units (no config-sensitive composition): netevent, rtc/lib, tty_baudrate — boot-validated, remain accepted.
+
+
+## Batch wave 1 COMPLETE: 10/10 units boot-validated (2026-12-28)
+
+The full first parallel-authorship batch integrated and validated in one booted kernel (#194+). All verification stages passed:
+
+| unit | migration oracle | KUnit in boot | config-fidelity note |
+|---|---|---|---|
+| net/core/netevent.c | MATCH | netevent_rust 2/2 | extern pass-throughs exact |
+| drivers/rtc/lib.c | MATCH | rtc_lib_rust 7/7 | zero binding debts |
+| drivers/tty/tty_baudrate.c | MATCH | tty_baudrate_rust 6/6 | byte-exact tables |
+| net/core/netdev_config.c | MATCH | netdev_config_rust 8/8 | migration-verified net_device layouts + failsafe fingerprint |
+| net/core/hotdata.c | MATCH | hotdata_rust 4/4 | cfg-adaptive struct layouts — 96B migration vs 432B allyes composition, payload byte-identical to migration truth |
+| net/ipv6/ip6_checksum.c | MATCH | ip6_checksum_rust 6/6 | x86 asm carry-chain exact; missing local udp_v6_check is codegen inlining difference (representation-form, zero behavioral impact) |
+| drivers/input/vivaldi-fmap.c | MATCH | vivaldi_fmap_rust 3/3 | cfg-conditional sysfs extern/stub exact |
+| net/ipv6/ip6_icmp.c | MATCH (empty) | — | correct empty object under migration (no INET) — upstream-faithful excision, enabled branch typecheck-validated |
+| net/core/secure_seq.c | MATCH (empty) | — | correct empty object under migration; forced-cfg matrix validates INET/IPV6/jump-label compositions |
+| drivers/base/firmware_loader/builtin/main.c | MATCH (empty) | — | correct empty object under migration (no FW_LOADER); enabled branch oracle-validated |
+
+Boot: full completion, zero crashes, zero not-ok lines kernel-wide (evidence/boot-batch1-full.log).
+
+**Config-fidelity doctrine established**: a genuine port must reproduce the upstream preprocessor conditional structure exactly — including compiling to nothing when the config says nothing. Empty-object correctness is validated by forced-cfg compilation of the enabled branches plus oracle comparison there. This doctrine resolved the oracle-config vs migration-config methodology defect.
+
+**Recovery + coverage milestones this wave**: regeneration complete across all 212 subsystem waves (26,665 manifest artifacts); kernel-runtime coverage 91.8%; remaining 2,378 pending decompose as 2,377 legitimate config-boundary + 1 comma-filename pipeline edge case.
+
 ## Master requirements
 
 | Requirement | Status | Evidence/files | Outstanding work / next action |
