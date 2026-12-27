@@ -133,6 +133,35 @@ Boot: full completion, zero crashes, zero not-ok lines kernel-wide (evidence/boo
 
 **Recovery + coverage milestones this wave**: regeneration complete across all 212 subsystem waves (26,665 manifest artifacts); kernel-runtime coverage 91.8%; remaining 2,378 pending decompose as 2,377 legitimate config-boundary + 1 comma-filename pipeline edge case.
 
+
+## Strategic analysis: the validation envelope is config-bounded (2026-12-28)
+
+Measured population structure of the 26,664 kernel-runtime corpus:
+
+| class | size | validation meaning |
+|---|---|---|
+| units with migration-build objects | ~1,066 (projected from 200-unit random sample: 8/8 nonempty, 192/200 no-object) | integration-validatable in the migration kernel — oracle comparison + boot + KUnit all meaningful |
+| boot-coverable transcription-tier frontier | 314 (levels 0-7 of dependency graph) | the remaining genuine-upgrade pipeline under current config |
+| genuine/upgraded source-level | 609 | validated or in validation |
+| units absent from migration config | ~25,600 | correct migration state is empty/nonexistent — genuine ports of these are compile+allyes-oracle validatable only; integration adds nothing |
+
+**Consequence**: under the current minimal migration config (791 symbols), the deep-validation frontier exhausts at ~314+609 units. The corpus's remaining 96% cannot be validated beyond compile+oracle because the config never builds them.
+
+**The expansion lever**: deliberately growing the migration validation config (INET/IPV6, additional filesystems, driver subsystems) enlarges the validation-meaningful population proportionally. Cost analysis:
+
+1. Transcription objects are config-frozen — an expanded config invalidates the integrated transcription tier for units whose composition changes. Those units must be re-transcribed from objects built under the new config (mechanical but full-corpus).
+2. Genuine ports are config-adaptive BY CONSTRUCTION (the config-fidelity doctrine) — they survive expansion unchanged. This is a structural argument for prioritizing genuine upgrades of config-sensitive units before expansion.
+3. Kernel build/boot times grow; failure-mode surface grows.
+4. Payoff: real integration validation for networking, more filesystems, driver subsystems — the subsystems where the corpus mass actually lives.
+
+**Recommended sequencing** (not yet executed — requires user awareness since it changes validation infrastructure):
+- Phase A (current): exhaust the 314-unit frontier under minimal config — months of pipeline work at current throughput.
+- Phase B: before expansion, prioritize genuine upgrades of the most config-sensitive integrated units (net/core already deep; mm/, kernel/, fs/ cores).
+- Phase C: expand config in deliberate increments (INET+IPV6 first — largest validation-value density), re-transcribe affected integrated units under the new config, re-validate boot.
+- Phase D: repeat expansion as genuine coverage grows.
+
+This analysis supersedes the implicit assumption that the minimal config suffices for the whole program. Recorded for user visibility; execution of Phase C+ awaits either frontier exhaustion or explicit direction.
+
 ## Master requirements
 
 | Requirement | Status | Evidence/files | Outstanding work / next action |
