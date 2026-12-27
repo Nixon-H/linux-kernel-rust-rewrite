@@ -69,7 +69,10 @@ def relocs_by_section(obj):
         elif cursec and 'R_X86_64' in line:
             p = line.split()
             if len(p) >= 3:
-                result[cursec].append((p[0], p[2], ' '.join(p[3:]) if len(p) > 3 else ''))
+                # objdump columns: OFFSET TYPE VALUE — p[1] is the true relocation
+                # type. A column shift here historically stored VALUE in the type
+                # slot, silently defeating the (type,target) gate documented below.
+                result[cursec].append((p[0], p[1], p[2]))
     return result
 
 def main():
