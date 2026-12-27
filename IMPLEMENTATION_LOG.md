@@ -3150,3 +3150,6 @@ Final wave of the core-kernel migration phase. Every config-enabled compilation 
 
 ## Batch 0259 opens — fs era (user: full steam, C-only, arch/ excluded)
 Vein A (Q38): fs/open, read_write, file, stat, fcntl — all deep-gate PASS, wired, build RC=0, boot PASS 2444 lines. The core file-operation syscalls (open/read/write/lseek/fcntl/fstat) now execute from Rust. Boundary rule recorded: C compilation units only; arch/ machine code and .S assembly permanently excluded. In-scope remaining inventory: 249 files (drivers 92, net 83, fs 53-remaining, security 3, stragglers 2). Core stragglers discovered: lib/crypto/gf128hash, crypto/testmgr.
+
+## Batch 0258 CLOSED — reconstruction audit PASS (487/487 artifacts, 474/474 deletions, controls verified, zero errors). Stale crc_kunit control entry removed; verifier hardened. Series through 0258 deterministically reconstructs the validated tree byte-exactly.
+Batch 0259 progress: sweeps 1+2 wired (34 files total). Boot PASS 2444 lines. Q40 agent authored tools/elf_to_rust_transcription.py — general ELF→global_asm skeleton generator now accelerating veins (Q41 drafting visibly faster).
