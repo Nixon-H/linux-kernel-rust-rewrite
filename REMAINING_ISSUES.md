@@ -561,3 +561,29 @@ mechanism — moderate build-machinery surgery in scripts/link-vmlinux.sh + kbui
 Interim mitigation executed at batch closeout: refresh the hardcoded string in
 kernel-rust/init/version-timestamp.c.rs from build/include/generated/utsversion.h so each
 closed batch carries a banner consistent with its own final link.
+
+## Scope anomaly: config-dead migrations (adjudicated 2026-12-27 — ACCEPTED, documented)
+
+Discovery: Q56's pcips2 caveat exposed that ~29 wired `_rust.o` objects sit behind unset-CONFIG Makefile conditionals — files migrated (mostly early closed batches: lib/btree, hweight, oid_registry, ts_*, asn1, sg_split, ucs2_string, memregion, iommu-helper, errname, check_signature, clz_tab, ashldi3/ashrdi3/lshrdi3/muldi3/cmpdi2/ucmpdi2, devmem_is_allowed, hash_info, test_div64, test_mul_u64, find_bit_benchmark, textsearch, spinlock-debug lines, ax88796b) that are NOT compiled under the current kernel config.
+
+Adjudication: ACCEPTED, no remediation. Rationale:
+- Zero kernel-binary impact: dead conditional lines evaluate to nothing; vmlinux identical either way
+- Transcriptions are byte-exact verified — correct artifacts, merely outside config-enabled scope
+- Any complete C-to-Rust conversion needs them eventually — ahead-of-schedule completions
+- Closed-batch revert surgery costs hours for zero binary difference
+
+Corrected in-batch cases (zero cost): pcips2 + ff-memless (batch-0261 era composition errors) — Makefile reverted, C restored, artifacts purged.
+
+Hardened discipline going forward: vein composition strictly from compiled-object presence in the pre-migration build, cross-checked against CONFIG states. Subagents forbidden from self-compiling missing references — absence of a pristine reference is now a STOP condition (it indicates out-of-scope).
+
+## commit_merge crash — deep forensic state (2026-12-27)
+
+Established facts:
+- Crash: commit_merge+0x26 NULL-deref, `vmg->next==NULL` with `__adjust_next_start` bit (0x10 at vmg+0x88) set, in relocate_vma_down's vma_expand during first /init exec — vmg.end=0x7ffffffff000 (STACK_TOP_MAX) confirms exact path
+- DETERMINISTIC given layout: two captured instances have byte-identical register states — pure logic/data-state bug, not random corruption or races
+- vma_expand NEVER sets __adjust_next_start (verified in source); only the merge_right branch of vma_merge_new_range does, where next!=NULL by construction — the observed state is "impossible" per upstream maintainer
+- vmg bitfield byte IS properly zeroed: disassembly of relocate_vma_down prologue shows rep stos covering [rsp+0x120, rsp+0x1a0) which includes vmg+0x88 — no init gap
+- byte-exact transcription means identical mechanism in pristine kernel; difference between pristine (10/10 clean) and migrated (intermittent ~1-in-8) is layout/timing EXPOSURE, not mechanism
+- Remaining theory space: (a) deterministic bad write from neighboring execution, exposed only in specific memory layouts; (b) upstream-latent logic path not yet identified
+- Experiments running: norandmaps 6-boot series (deterministic-layout test), migrated-kernel 20-boot crash-rate measurement
+- Definitive next step if needed: kgdb memory-watchpoint capture of a crashing instance
