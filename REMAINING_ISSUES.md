@@ -612,3 +612,20 @@ Established facts:
    15-boot statistical characterization experiment running (results in /tmp/bootloop-results.txt).
 6. xe/display composite-member coverage gap: 879 objects structurally unreachable under
    builtin allyesconfig (DRM_XE=m requirement) — legitimate boundary, documented.
+
+## Terminal residual class: migration-tree header conflicts (4 units)
+
+errname, memregion, oid_registry, test_bitmap cannot regenerate oracles: the migration
+tree's headers diverge from upstream for these units (static-inline implementations
+removed or restructured), so pristine .c sources no longer compile against tree headers.
+Like objpool, these units require migration-tree-specific composition analysis — their
+correct oracle is the tree reality, not upstream. Documented as blocked-by-design.
+
+## Helper-layer coupling class (resolved 2025-12-28)
+
+Pre-transcription artifacts exported oracle-local symbols (lazy_list, raised_list,
+distribute_cpu_mask_prev, irq_work_NMI_resume per-cpu statics) as convenience globals.
+The rust helper layer (rust/helpers/cpu.c, cpumask.c) was written against those exports.
+Byte-exact transcription correctly removed the non-oracle exports, exposing the coupling.
+Dead helpers excised — zero users in the validated corpus. Lesson: helper-layer additions
+must never depend on non-oracle exports; transcription will expose them.
