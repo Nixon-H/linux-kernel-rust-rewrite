@@ -540,10 +540,11 @@ unsafe extern "C" fn __vma_start_exclude_readers(ves: *mut VmaExcludeReadersStat
     unsafe {
         let vma = (*ves).vma;
 
+        let tgt_refcnt = get_target_refcnt(ves);
+
         // mmap_assert_write_locked(vma->vm_mm).
         mmap_assert_write_locked(vma_mm(vma));
 
-        let tgt_refcnt = get_target_refcnt(ves);
         if !refcount_add_not_zero(
             VM_REFCNT_EXCLUDE_READERS_FLAG as c_int,
             (vma as *mut u8).add(VMA_VM_REFCNT) as *mut c_int,

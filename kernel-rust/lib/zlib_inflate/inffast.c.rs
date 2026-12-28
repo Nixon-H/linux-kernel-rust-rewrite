@@ -276,15 +276,18 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                                     if op < len {
                                         /* some from window */
                                         len = len.wrapping_sub(op);
+                                        /* GCC's oracle composition uses a
+                                           zero-based indexed copy and batches
+                                           the output-pointer advance. */
+                                        let mut copy_index = 0usize;
                                         loop {
-                                            *out = *from;
-                                            out = out.add(1);
-                                            from = from.add(1);
-                                            op = op.wrapping_sub(1);
-                                            if op == 0 {
+                                            *out.add(copy_index) = *from.add(copy_index);
+                                            copy_index = copy_index.wrapping_add(1);
+                                            if copy_index == op as usize {
                                                 break;
                                             }
                                         }
+                                        out = out.add(op as usize);
                                         from = out.sub(dist as usize);
                                     }
                                 } else if write < op {
@@ -296,29 +299,29 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                                     if op < len {
                                         /* some from end of window */
                                         len = len.wrapping_sub(op);
+                                        let mut copy_index = 0usize;
                                         loop {
-                                            *out = *from;
-                                            out = out.add(1);
-                                            from = from.add(1);
-                                            op = op.wrapping_sub(1);
-                                            if op == 0 {
+                                            *out.add(copy_index) = *from.add(copy_index);
+                                            copy_index = copy_index.wrapping_add(1);
+                                            if copy_index == op as usize {
                                                 break;
                                             }
                                         }
+                                        out = out.add(op as usize);
                                         from = window;
                                         if write < len {
                                             /* some from start of window */
                                             op = write;
                                             len = len.wrapping_sub(op);
+                                            let mut copy_index = 0usize;
                                             loop {
-                                                *out = *from;
-                                                out = out.add(1);
-                                                from = from.add(1);
-                                                op = op.wrapping_sub(1);
-                                                if op == 0 {
+                                                *out.add(copy_index) = *from.add(copy_index);
+                                                copy_index = copy_index.wrapping_add(1);
+                                                if copy_index == op as usize {
                                                     break;
                                                 }
                                             }
+                                            out = out.add(op as usize);
                                             from = out.sub(dist as usize);
                                         }
                                     }
@@ -328,15 +331,18 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                                     if op < len {
                                         /* some from window */
                                         len = len.wrapping_sub(op);
+                                        /* GCC's oracle composition uses a
+                                           zero-based indexed copy and batches
+                                           the output-pointer advance. */
+                                        let mut copy_index = 0usize;
                                         loop {
-                                            *out = *from;
-                                            out = out.add(1);
-                                            from = from.add(1);
-                                            op = op.wrapping_sub(1);
-                                            if op == 0 {
+                                            *out.add(copy_index) = *from.add(copy_index);
+                                            copy_index = copy_index.wrapping_add(1);
+                                            if copy_index == op as usize {
                                                 break;
                                             }
                                         }
+                                        out = out.add(op as usize);
                                         from = out.sub(dist as usize);
                                     }
                                 }
@@ -364,7 +370,7 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                             } else {
                                 /* copy direct from output, using the oracle's
                                    CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS u16 path */
-                                let mut sout: *mut u16;
+                                let sout: *mut u16;
                                 let mut loops: u64;
 
                                 from = out.sub(dist as usize);
@@ -381,21 +387,25 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                                    naive per-branch duplicate. */
                                 loops = (len >> 1) as u64;
                                 if dist > 2 {
-                                    let mut sfrom = from as *mut u16;
+                                    let sfrom = from as *mut u16;
+                                    /* Indexed copy plus batched pointer update:
+                                       the exact algebraic form visible in the
+                                       oracle (loop index to `loops`, then
+                                       out/from advance by 2*loops). */
+                                    let mut copy_index = 0u64;
                                     loop {
                                         core::ptr::write_unaligned(
-                                            sout,
-                                            core::ptr::read_unaligned(sfrom),
+                                            sout.add(copy_index as usize),
+                                            core::ptr::read_unaligned(sfrom.add(copy_index as usize)),
                                         );
-                                        sout = sout.add(1);
-                                        sfrom = sfrom.add(1);
-                                        loops = loops.wrapping_sub(1);
-                                        if loops == 0 {
+                                        copy_index = copy_index.wrapping_add(1);
+                                        if copy_index == loops {
                                             break;
                                         }
                                     }
-                                    out = sout as *mut u8;
-                                    from = sfrom as *mut u8;
+                                    let copy_bytes = (loops as usize).wrapping_mul(2);
+                                    out = out.add(copy_bytes);
+                                    from = from.add(copy_bytes);
                                 } else {
                                     /* dist == 1 or dist == 2: repeated pattern */
                                     let mut pat16 = core::ptr::read_unaligned(sout.sub(1));
@@ -405,15 +415,18 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                                         let hi = (pat16 >> 8) & 0xff;
                                         pat16 = (hi << 8) | hi;
                                     }
+                                    let mut copy_index = 0u64;
                                     loop {
-                                        core::ptr::write_unaligned(sout, pat16);
-                                        sout = sout.add(1);
-                                        loops = loops.wrapping_sub(1);
-                                        if loops == 0 {
+                                        core::ptr::write_unaligned(
+                                            sout.add(copy_index as usize),
+                                            pat16,
+                                        );
+                                        copy_index = copy_index.wrapping_add(1);
+                                        if copy_index == loops {
                                             break;
                                         }
                                     }
-                                    out = sout as *mut u8;
+                                    out = out.add((loops as usize).wrapping_mul(2));
                                 }
                                 if len & 1 != 0 {
                                     *out = *from;
