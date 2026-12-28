@@ -92,3 +92,13 @@ rust_helper_kzalloc_* wrappers. Repair path: exact __kvmalloc_node_noprof
 composition with oracle-verified sizes (regset/remap precedent). Sizes must
 be extracted per-type from oracle disassembly immediates. Mechanical but
 per-unit dense.
+
+## crypto kzalloc cluster (8 units) — composition context 2025-12-28
+
+crypto/{algboss,api,ctr,cts,ecb,lskcipher,skcipher,xts}: rust_helper_kzalloc_* whole-logic substitutions.
+Genuine composition: `kzalloc_obj()` → random_kmalloc_seed hash → kmalloc_caches[idx] → __kmalloc_cache_noprof(cache, flags, size).
+Oracle composition for crypto/api crypto_larval_alloc (size 0x1b8, flags 0xdc0):
+  mov kmalloc_caches+0x44(PC32),%rdi; mov $0x1b8,%edx; mov $0xdc0,%esi; call __kmalloc_cache_noprof
+NOTE: corpus-wide the exact composition only exists in transcription-era byte-stream style (.reloc directives).
+The RANDOM_KMALLOC_CACHES seed-hash composition makes idiomatic Rust replication nontrivial —
+transcription-era byte-exact authoring is the proven path (see mm/memory.c.rs pattern).

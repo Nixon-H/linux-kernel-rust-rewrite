@@ -324,6 +324,8 @@ unsafe extern "C" fn kunit_suppress_warning_remove(w: *mut KunitSuppressedWarnin
     }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn kunit_suppress_warning_cleanup(in_: *mut c_void) {
     let arg = in_ as *mut KunitSuppressedWarning;
     // SAFETY: the action wrapper receives the same pointer type it registered.

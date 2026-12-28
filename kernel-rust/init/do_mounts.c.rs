@@ -246,7 +246,9 @@ unsafe fn split_fs_names_impl(page: *mut c_char, size: usize) -> c_int {
 /// # Safety
 /// Init-time mount helper contract; arguments obey the upstream C lifetimes.
 #[link_section = ".init.text"]
-unsafe fn do_mount_root_impl(
+#[inline(never)]
+#[no_mangle]
+unsafe fn do_mount_root(
     name: *const c_char,
     fs: *const c_char,
     flags: c_int,
@@ -389,7 +391,7 @@ pub unsafe extern "C" fn mount_root_generic(
                 let mount_data = unsafe { core::ptr::read(&raw const root_mount_data_storage) };
                 // SAFETY: all strings/allocation lifetimes follow upstream.
                 let err = unsafe {
-                    do_mount_root_impl(name, p, retry_flags, mount_data as *const c_void)
+                    do_mount_root(name, p, retry_flags, mount_data as *const c_void)
                 };
                 if err == 0 {
                     // SAFETY: fs_names is the allocation being released on success.
@@ -509,7 +511,7 @@ unsafe fn mount_nodev_root_impl(root_device_name: *mut c_char) -> c_int {
                 let mount_data = unsafe { core::ptr::read(&raw const root_mount_data_storage) };
                 let mountflags = unsafe { core::ptr::read(&raw const root_mountflags_storage) };
                 err = unsafe {
-                    do_mount_root_impl(
+                    do_mount_root(
                         root_device_name,
                         fstype,
                         mountflags,

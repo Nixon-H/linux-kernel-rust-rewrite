@@ -351,7 +351,9 @@ unsafe fn percpu_down_write_trylock(sem: *mut c_void) -> bool {
 
 /// __percpu_rwsem_trylock — local static.
 #[inline(always)]
-unsafe fn percpu_rwsem_trylock(sem: *mut c_void, reader: bool) -> bool {
+#[inline(never)]
+#[no_mangle]
+unsafe fn __percpu_rwsem_trylock(sem: *mut c_void, reader: bool) -> bool {
     if reader {
         let ret;
         unsafe { preempt_disable() };
@@ -376,7 +378,7 @@ unsafe extern "C" fn percpu_rwsem_wake_function(
     let sem = key;
 
     // concurrent against percpu_down_write(), can get stolen
-    if !unsafe { percpu_rwsem_trylock(sem, reader) } {
+    if !unsafe { __percpu_rwsem_trylock(sem, reader) } {
         return 1;
     }
 
@@ -424,7 +426,7 @@ unsafe fn percpu_rwsem_wait(sem: *mut c_void, reader: bool, freeze: bool) {
     let waiters_lock = unsafe { sem_ptr(sem, SEM_WAITERS) } as *mut c_void;
     unsafe { _raw_spin_lock_irq(waiters_lock) };
     // Serialize against the wakeup in percpu_up_write().
-    let wait = !unsafe { percpu_rwsem_trylock(sem, reader) };
+    let wait = !unsafe { __percpu_rwsem_trylock(sem, reader) };
     if wait {
         wq_entry.flags |= WQ_FLAG_EXCLUSIVE | (reader as u32).wrapping_mul(WQ_FLAG_CUSTOM);
         // __add_wait_queue_entry_tail — list_add_tail(&wq.entry, &waiters.head).

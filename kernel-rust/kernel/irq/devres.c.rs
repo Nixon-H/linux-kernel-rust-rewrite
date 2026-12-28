@@ -140,6 +140,8 @@ struct irq_devres {
     dev_id: *mut c_void,
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn devm_irq_release(_dev: *mut bindings::device, res: *mut c_void) {
     unsafe {
         let this = res as *mut irq_devres;
@@ -147,6 +149,8 @@ unsafe extern "C" fn devm_irq_release(_dev: *mut bindings::device, res: *mut c_v
     }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn devm_irq_match(
     _dev: *mut bindings::device,
     res: *mut c_void,
@@ -327,6 +331,8 @@ struct irq_desc_devres {
     cnt: c_uint,
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn devm_irq_desc_release(_dev: *mut bindings::device, res: *mut c_void) {
     unsafe {
         let this = res as *mut irq_desc_devres;
@@ -411,6 +417,8 @@ struct irq_generic_chip_devres {
     set: c_uint,
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn devm_irq_remove_generic_chip(_dev: *mut bindings::device, res: *mut c_void) {
     unsafe {
         let this = res as *mut irq_generic_chip_devres;
@@ -456,6 +464,8 @@ pub unsafe extern "C" fn devm_irq_setup_generic_chip(
 // irq domain devres — CONFIG_IRQ_DOMAIN=y in this config
 // ---------------------------------------------------------------------------
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn devm_irq_domain_remove(_dev: *mut bindings::device, res: *mut c_void) {
     unsafe {
         let domain = res as *mut *mut bindings::irq_domain;

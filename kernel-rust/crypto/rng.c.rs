@@ -266,6 +266,8 @@ pub unsafe extern "C" fn crypto_rng_reset(
 kernel::export_c_symbol_gpl!(crypto_rng_reset);
 
 /// crypto_rng_init_tfm — exact; upstream-static.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn crypto_rng_init_tfm(_tfm: *mut crypto_tfm) -> c_int {
     0
 }
@@ -352,6 +354,8 @@ pub unsafe extern "C" fn __crypto_stdrng_get_bytes(buf: *mut c_void, len: c_uint
 kernel::export_c_symbol_gpl!(__crypto_stdrng_get_bytes);
 
 /// rng_default_set_ent — exact; upstream-static (empty).
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn rng_default_set_ent(
     _tfm: *mut crypto_rng,
     _data: *const u8,

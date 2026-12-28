@@ -143,6 +143,8 @@ const NMAX: u32 = 5552;
 /// # Safety
 ///
 /// `buf` must be valid for `len` readable bytes unless null.
+#[inline(never)]
+#[no_mangle]
 unsafe fn zlib_adler32(adler: u64, buf: *const u8, len: u32) -> u64 {
     unsafe {
         let mut s1: u64 = adler & 0xffff;
@@ -431,6 +433,8 @@ unsafe fn zlib_fixedtables(state: *mut InflateState) {
 ///
 /// Caller must uphold the upstream contract: `strm` valid with a live state
 /// and window.
+#[inline(never)]
+#[no_mangle]
 unsafe fn zlib_updatewindow(strm: *mut ZStream, out: u32) {
     unsafe {
         let state: *mut InflateState = (*strm).state as *mut InflateState;

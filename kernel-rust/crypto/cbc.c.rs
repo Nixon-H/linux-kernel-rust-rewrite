@@ -479,6 +479,8 @@ unsafe fn crypto_cbc_encrypt_inplace(
 // crypto_cbc_encrypt — dispatch wrapper: in-place vs segment; rem && final
 // error composition.
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn crypto_cbc_encrypt(
     tfm: *mut crypto_lskcipher,
     src: *const u8,
@@ -603,6 +605,8 @@ unsafe fn crypto_cbc_decrypt_inplace(
 // ---------------------------------------------------------------------------
 // crypto_cbc_decrypt — dispatch wrapper.
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn crypto_cbc_decrypt(
     tfm: *mut crypto_lskcipher,
     src: *const u8,
@@ -629,6 +633,8 @@ unsafe extern "C" fn crypto_cbc_decrypt(
     }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn crypto_cbc_create(
     tmpl: *mut crypto_template,
     tb: *mut *mut c_void,

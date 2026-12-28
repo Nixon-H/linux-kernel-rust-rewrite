@@ -120,6 +120,8 @@ unsafe fn krealloc(p: *const c_void, new_size: usize, flags: bindings::gfp_t) ->
 /// Upstream `test_parman_resize` — exact transcription. Note upstream's
 /// ordering: the krealloc happens before the new_count == 0 early return,
 /// which is what frees the array on the zero-count path.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn test_parman_resize(priv_: *mut c_void, new_count: c_ulong) -> c_int {
     unsafe {
         let test_parman = priv_ as *mut TestParman;
@@ -150,6 +152,8 @@ unsafe extern "C" fn test_parman_resize(priv_: *mut c_void, new_count: c_ulong) 
 }
 
 /// Upstream `test_parman_move` — exact transcription.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn test_parman_move(priv_: *mut c_void, from_index: c_ulong, to_index: c_ulong, count: c_ulong) {
     unsafe {
         let test_parman = priv_ as *mut TestParman;

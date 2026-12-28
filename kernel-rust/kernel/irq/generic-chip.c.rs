@@ -478,6 +478,8 @@ pub unsafe extern "C" fn irq_gc_set_wake(d: *mut bindings::irq_data, on: c_uint)
 }
 
 /// irq_readl_be — exact transcription (static upstream).
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn irq_readl_be(addr: *mut c_void) -> u32 {
     unsafe { ioread32be(addr as *const c_void) }
 }
@@ -997,6 +999,8 @@ unsafe fn irq_gc_get_irq_data(gc: *mut bindings::irq_chip_generic) -> *mut bindi
 /// irq_gc_shutdown — exact transcription; list_for_each_entry composition
 /// over gc_list (the suspend/resume variants are compiled out with
 /// CONFIG_PM unset — pristine object verified).
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn irq_gc_shutdown(_data: *mut c_void) {
     unsafe {
         let head = ptr::addr_of!(gc_list) as *mut bindings::list_head;
@@ -1058,6 +1062,8 @@ pub static irq_generic_chip_ops: bindings::irq_domain_ops = bindings::irq_domain
 /// File-local exactly as upstream — referenced only through the initcall
 /// asm sym operand, so rustc emits it as a local symbol identically.
 #[link_section = ".init.text"]
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn irq_gc_init_ops() -> c_int {
     unsafe {
         register_syscore(ptr::addr_of_mut!(IRQ_GC_SYSCORE));

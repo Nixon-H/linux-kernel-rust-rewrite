@@ -110,16 +110,22 @@ unsafe fn bus_device_write(dev: *mut bindings::device) {
     unsafe { core::ptr::write(core::ptr::addr_of_mut!(KUNIT_BUS_DEVICE), dev) }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn device_unregister_wrapper(in_: *mut c_void) {
     // SAFETY: KUnit passes the device registered as this action's context.
     unsafe { bindings::device_unregister(in_ as *mut bindings::device) }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn driver_unregister_wrapper(in_: *mut c_void) {
     // SAFETY: KUnit passes the driver registered as this action's context.
     unsafe { bindings::driver_unregister(in_ as *mut bindings::device_driver) }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn kunit_device_release(dev: *mut bindings::device) {
     // SAFETY: dev is the first member of KunitDevice, so the device pointer
     // and containing allocation pointer are numerically identical.
@@ -189,6 +195,8 @@ pub unsafe extern "C" fn kunit_driver_create(
 
 /// Create a kunit_device and attach it to the KUnit bus.
 #[inline(never)]
+#[inline(never)]
+#[no_mangle]
 unsafe fn kunit_device_register_internal(
     test: *mut bindings::kunit,
     name: *const c_char,
