@@ -5,8 +5,9 @@
 //! CONFIG_LOCK_MM_AND_FIND_VMA=y, CONFIG_VM_EVENT_COUNTERS off,
 //! CONFIG_LOCKDEP off, CONFIG_DEBUG_LOCK_ALLOC off, CONFIG_PROVE_LOCKING off):
 //! - All trace helper functions and tracepoint exports compile out whole.
-//! - count_vm_vma_lock_event/RCU_LOCKDEP_WARN/mmap_assert*/VM_WARN_ON_ONCE
-//!   and every __vma_lockdep_* composition evaporate.
+//! - count_vm_vma_lock_event/RCU_LOCKDEP_WARN/VM_WARN_ON_ONCE and every
+//!   __vma_lockdep_* composition evaporate.  mmap_assert* warn bodies also
+//!   evaporate, but their volatile rwsem-count condition loads remain.
 //! - mmgrab/mmdrop both operate on mm_count at mm+0 (7.3 unified grab/drop).
 //! - Object-verified offsets: vma vm_start +0, vm_end +8, vm_mm +0x10,
 //!   vm_flags +0x20, vm_lock_seq +0x28, vm_refcnt +0x80; mm mm_count +0,

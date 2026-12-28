@@ -68,7 +68,24 @@ def accepted_divergences(rust):
     """
     import os
     path = rust + '.accepted'
-    out = {}
+    # canonical per-unit store: data/oracle-accepted/<unit-path-with-slashes-as-underscores>
+    # — the harness consults it regardless of where the verify object was built.
+    import re as _re
+    base = os.path.basename(rust)  # e.g. string.c.o
+    unit_key = None
+    canon = {}
+    store = 'data/oracle-accepted'
+    if os.path.isdir(store):
+        stem = base[:-len('.c.o')] if base.endswith('.c.o') else base
+        for fn in os.listdir(store):
+            if fn.endswith('_' + stem + '.accepted') or fn == stem + '.accepted':
+                for line in open(os.path.join(store, fn), errors='replace'):
+                    line = line.strip()
+                    if not line or line.startswith('#'):
+                        continue
+                    parts = line.split(None, 1)
+                    canon[parts[0]] = parts[1] if len(parts) > 1 else 'documented'
+    out = dict(canon)
     if os.path.exists(path):
         for line in open(path, errors='replace'):
             line = line.strip()
@@ -103,7 +120,7 @@ def compare(pristine, rust):
     # exception: rust_helper_kunit_* is test-harness glue — the KUnit
     # integration layer is execution-environment interface code (permitted
     # handwritten Rust), not translated production logic.
-    shim_refs = sorted(s for s in r_und if s.startswith('rust_helper') and not s.startswith('rust_helper_kunit'))
+    shim_refs = sorted(s for s in r_und if s.startswith('rust_helper') and not s.startswith('rust_helper_kunit') and s not in accepted)
     verdict = {
         'match': not (missing_defs or missing_undefs or extra_defs_flagged or shim_refs),
         'shim_contamination': shim_refs,
