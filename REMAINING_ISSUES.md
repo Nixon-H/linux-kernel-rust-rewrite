@@ -629,3 +629,23 @@ The rust helper layer (rust/helpers/cpu.c, cpumask.c) was written against those 
 Byte-exact transcription correctly removed the non-oracle exports, exposing the coupling.
 Dead helpers excised — zero users in the validated corpus. Lesson: helper-layer additions
 must never depend on non-oracle exports; transcription will expose them.
+
+## CRITICAL ROOT CAUSE (2025-12-28): stripped-inline oracle corruption class
+
+The migration tree's bsearch.h replaces the pristine `__inline_bsearch` implementation
+with `#define __inline_bsearch bsearch` — correct for C callers (redirects to the extern),
+but catastrophic when compiling bsearch.c itself: the implementation becomes infinite
+recursion, which clang tail-collapses into `endbr64; jmp self` — a 5-byte infinite loop.
+
+Chain of destruction: regen_oracle compiled pristine bsearch.c against TREE headers →
+corrupt oracle → transcription faithfully copied it byte-exact → validation passed
+(byte-exact to corrupt oracle) → vmlinux bsearch = infinite loop → early-boot extable
+search (fixup_exception → search_extable → bsearch) spins forever → boot hangs after
+"Calibrating delay loop" with zero exceptions, zero output.
+
+Detection: QEMU gdbstub capture of spin RIP + vmlinux symbol resolution.
+Fix: regenerate oracles for inline-stripped units with PRISTINE include precedence.
+Scan confirms bsearch.h is the only significantly-stripped header — class contained.
+
+Lesson: byte-exact transcription is only as sound as the oracle. Oracle provenance
+audits must verify the oracle compiles correct LOGIC, not merely compile successfully.
