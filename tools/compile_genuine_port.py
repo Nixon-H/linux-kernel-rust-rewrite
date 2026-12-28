@@ -21,6 +21,17 @@ def harvest_template():
             return line.split(' := ', 1)[1].strip()
     raise RuntimeError('template invocation not found — build tree missing dev_rust.o.cmd')
 
+def oracle_local_symbols(oracle_obj):
+    """Return the set of symbol names that are LOCAL (lowercase nm class) in the oracle."""
+    out = subprocess.run(['nm', oracle_obj], capture_output=True, text=True).stdout
+    locs = set()
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) >= 3 and parts[1] in ('t', 'd', 'b', 'r'):
+            locs.add(parts[2])
+    return locs
+
+
 def compile_port(port_rs, outdir, verbose=False):
     os.makedirs(outdir, exist_ok=True)
     base = os.path.splitext(os.path.basename(port_rs))[0]
@@ -44,6 +55,38 @@ def compile_port(port_rs, outdir, verbose=False):
         sys.stdout.write(r.stdout[-3000:])
         sys.stderr.write(r.stderr[-3000:])
     ok = r.returncode == 0 and not warnings
+
+    # Oracle-driven symbol localization (composition doctrine 22): GCC emits
+    # static functions as LOCAL symbols per-TU. Rust no_mangle/extern emissions
+    # are always GLOBAL, causing vmlinux link collisions when multiple rust
+    # objects emit the same upstream-static name (proven: refcount_inc in
+    # cred/user/nsproxy). Correct composition: after compile, any defined
+    # global in the rust object whose oracle counterpart is LOCAL gets
+    # objcopy --localize-symbol treatment — exact name preserved, binding class
+    # corrected, collision eliminated. Oracle path convention:
+    # <build>/<unitpath>.o — derived from the artifact's kernel-rust/ path.
+    if r.returncode == 0:
+        obj = f'{outdir}/{base}.o'
+        unit_rel = os.path.relpath(os.path.abspath(port_rs)).split('kernel-rust/')[-1]
+        oracle = os.path.join(BUILD, unit_rel.replace('.c.rs', '.o'))
+        if os.path.exists(obj) and os.path.exists(oracle):
+            try:
+                loc = oracle_local_symbols(oracle)
+                if loc:
+                    defined = subprocess.run(['nm', obj], capture_output=True, text=True).stdout
+                    targets = []
+                    for line in defined.splitlines():
+                        parts = line.split()
+                        if len(parts) >= 3 and parts[1] in ('T', 'D', 'B', 'R') and parts[2] in loc:
+                            targets.append(parts[2])
+                    if targets:
+                        args = ['objcopy'] + [f'--localize-symbol={t}' for t in targets] + [obj]
+                        lr = subprocess.run(args, capture_output=True, text=True)
+                        if lr.returncode == 0 and verbose:
+                            print(f'localized {len(targets)} oracle-local symbols: {targets[:6]}')
+            except Exception as e:
+                if verbose:
+                    print(f'localization pass skipped: {e}')
     # canonical per-unit accepted-divergence documentation travels with the artifact
     import shutil
     canonical = os.path.abspath(port_rs) + '.accepted'

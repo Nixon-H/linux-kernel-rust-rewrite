@@ -309,7 +309,9 @@ fn copy_time_ns_off(flags: u64, old_ns: *mut c_void) -> *mut c_void {
 /// put_cgroup_ns inline composition. Initial namespace IDs are never put;
 /// otherwise this is a saturated namespace refcount decrement.
 #[inline(always)]
-unsafe fn put_cgroup_ns_inline(ns: *mut c_void) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn put_cgroup_ns(ns: *mut c_void) {
     if ns.is_null() {
         return;
     }
@@ -353,7 +355,7 @@ unsafe fn create_nsproxy() -> *mut bindings::nsproxy {
 pub unsafe extern "C" fn nsproxy_free(ns: *mut bindings::nsproxy) {
     unsafe {
         put_mnt_ns((*ns).mnt_ns as *mut c_void);
-        put_cgroup_ns_inline((*ns).cgroup_ns as *mut c_void);
+        put_cgroup_ns((*ns).cgroup_ns as *mut c_void);
         let cache = core::ptr::read(&raw const nsproxy_cachep as *const *mut c_void);
         kmem_cache_free(cache, ns as *mut c_void);
     }
@@ -372,14 +374,18 @@ pub unsafe extern "C" fn deactivate_nsproxy(ns: *mut bindings::nsproxy) {
 }
 
 #[inline(always)]
-unsafe fn put_nsproxy(ns: *mut bindings::nsproxy) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn put_nsproxy(ns: *mut bindings::nsproxy) {
     if unsafe { refcount_dec_and_test(ns as *mut i32) } {
         unsafe { deactivate_nsproxy(ns) };
     }
 }
 
 /// create_new_namespaces — exact config-resolved copy/error cascade.
-unsafe fn create_new_namespaces(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn create_new_namespaces(
     flags: u64,
     tsk: *mut bindings::task_struct,
     user_ns: *mut c_void,
@@ -477,7 +483,7 @@ unsafe fn create_new_namespaces(
         }
 
         if cgroup_created {
-            put_cgroup_ns_inline((*new_nsp).cgroup_ns as *mut c_void);
+            put_cgroup_ns((*new_nsp).cgroup_ns as *mut c_void);
         }
         if mnt_created {
             put_mnt_ns((*new_nsp).mnt_ns as *mut c_void);
@@ -698,7 +704,9 @@ fn check_setns_flags(flags: c_ulong) -> c_int {
     0
 }
 
-unsafe fn put_nsset(nsset: *mut Nsset) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn put_nsset(nsset: *mut Nsset) {
     unsafe {
         let flags = (*nsset).flags as u64;
         if flags & CLONE_NEWUSER != 0 {
@@ -758,7 +766,9 @@ type InstallFn = unsafe extern "C" fn(*mut Nsset, *mut c_void) -> c_int;
 
 /// validate_ns — indirect proc-ns install operation.
 #[inline(always)]
-unsafe fn validate_ns(nsset: *mut Nsset, ns: *mut c_void) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn validate_ns(nsset: *mut Nsset, ns: *mut c_void) -> c_int {
     unsafe {
         let ops = core::ptr::read((ns as *const u8).add(0x50) as *const usize);
         let install = core::ptr::read((ops as *const u8).add(PROC_NS_OPS_INSTALL_OFFSET) as *const usize);

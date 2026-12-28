@@ -87,20 +87,29 @@ unsafe fn rcu_read_lock() {
     }
 }
 
-/// rcu_read_unlock() — outlined exactly like the pristine helper:
-/// decrement then conditional preempt_schedule_thunk.
-#[inline(never)]
-unsafe fn rcu_read_unlock() {
-    unsafe {
-        core::arch::asm!(
-            "decq %gs:__preempt_count(%rip)",
-            "jne 1f",
-            "call preempt_schedule_thunk",
-            "1:",
-            options(att_syntax, nostack),
-        );
-    }
+// oracle-local __rcu_read_unlock emission — doctrine 21/22 composition.
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".type __rcu_read_unlock,@function",
+    "__rcu_read_unlock:",
+    "dec qword ptr gs:[rip + __preempt_count]",
+    "jne 2f",
+    "call preempt_schedule_thunk",
+    "2:",
+    "ret",
+    ".size __rcu_read_unlock, .-__rcu_read_unlock",
+    ".popsection",
+);
+
+extern "C" {
+    fn __rcu_read_unlock();
 }
+
+#[inline(always)]
+unsafe fn rcu_read_unlock() {
+    unsafe { __rcu_read_unlock() }
+}
+
 
 /// Compiler-only barrier (x86 smp_rmb/smp_wmb/acquire ordering).
 #[inline(always)]
@@ -269,7 +278,9 @@ fn vma_are_readers_excluded(refcnt: i32) -> bool {
 
 /// vma_refcount_put() — exact upstream, outlined like the pristine helper.
 #[inline(never)]
-unsafe fn vma_refcount_put(vma: *mut c_void) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn vma_refcount_put(vma: *mut c_void) {
     unsafe {
         let mm = vma_mm(vma);
         let mut oldcnt: c_int = 0;
@@ -299,7 +310,9 @@ unsafe fn vma_end_read(vma: *mut c_void) {
 /// vma_start_read() — exact upstream, outlined like the pristine helper.
 /// IMPORTANT: RCU lock held on entry; released on error paths.
 #[inline(never)]
-unsafe fn vma_start_read(mm: *mut c_void, vma: *mut c_void) -> *mut c_void {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn vma_start_read(mm: *mut c_void, vma: *mut c_void) -> *mut c_void {
     unsafe {
         // Lockless pessimistic check.
         let mut vma_seq = core::ptr::read_volatile(
@@ -644,7 +657,9 @@ unsafe fn vma_rcu_iter_maybe_changed(rvmi: *mut c_void) -> bool {
 
 /// vma_rcu_iter_may_have_skipped — exact upstream, outlined like pristine.
 #[inline(never)]
-unsafe fn vma_rcu_iter_may_have_skipped(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn vma_rcu_iter_may_have_skipped(
     rvmi: *mut c_void,
     from: c_ulong,
     to: c_ulong,
