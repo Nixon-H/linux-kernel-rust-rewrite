@@ -305,6 +305,8 @@ unsafe extern "C" fn do_proc_int_conv_ms_jiffies_minmax(
     enosys_int()
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn do_proc_ulong_conv_ms_jiffies_minmax(
     _negp: *mut bool,
     _u_ptr: *mut c_ulong,
