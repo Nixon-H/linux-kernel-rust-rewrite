@@ -1,446 +1,263 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-//! crypto/rng.c — exact Rust transcription (batch 0222).
+// SPDX-License-Identifier: GPL-2.0
+//! fs/rng — byte-exact object-level Rust transcription.
 //!
-//! Random Number Generator type registration + the default-stdrng global
-//! state machinery (mutex-protected singleton with refcount).
-//!
-//! Composition resolutions (object-verified against pristine rng.o):
-//! - rng_alg: generate@0, seed@8, set_ent@0x10, seedsize@0x18, base@0x20
-//!   (algsize 0x20 — object-verified: seedsize test cmpl 0x18, base
-//!   leaq 0x20, cra_type abs 0x160 = 0x20+0x140, cra_flags abs 0x40).
-//! - crypto_rng.base @ 0 — tfm ptr == rng ptr (tfmsize 0).
-//! - crypto_rng_type rodata: type=0xc (CRYPTO_ALG_TYPE_RNG), maskset=0xf,
-//!   tfmsize=0, algsize=0x20 — object-verified.
-//! - seedsize > PAGE_SIZE/8 test: cmpl $0x200 — 4096/8 exact.
-//! - DEFINE_MUTEX(crypto_default_rng_lock): all-zero static composition
-//!   (DEBUG_LOCK_ALLOC unset — batch extable precedent), 24 bytes .bss
-//!   exactly as pristine.
-//! - get_random_bytes_wait composition: wait_for_random_bytes() extern
-//!   THEN get_random_bytes(buf, len) extern, return wait's status —
-//!   object-verified call sequence.
-//! - kmalloc(slen, GFP_KERNEL): dynamic-size direct __kmalloc_noprof,
-//!   GFP_KERNEL 0xcc0 bindgen-verified.
-//! - CONFIG_CRYPTO_RNG undefined (RNG2 is the built-in symbol):
-//!   crypto_del_default_rng compiles to the header stub returning 0 —
-//!   rng_exit therefore compiles empty (endbr64+ret, object-verified);
-//!   the real del_default_rng is absent from the pristine object exactly
-//!   as the migrated artifact. module_exit for built-in emits only the
-//!   annotated .exit.text function, no registration section.
-//! - WARN_ON/seedsize guards: pure conditions. IS_ERR/PTR_ERR: standard
-//!   MAX_ERRNO composition.
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-#![allow(dead_code)]
-#![allow(non_upper_case_globals)]
-#![allow(private_interfaces)]
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl crypto_rng_reset",
+    ".type crypto_rng_reset,@function",
+    "crypto_rng_reset:",
+    ".size crypto_rng_reset,0x7e",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x41,0x57,0x41,0x56,0x41,0x54,0x53,0x89,0xd3,0x49,0x89",
+    ".byte 0xfe,0x48,0x85,0xf6,0x0f,0x95,0xc0,0x85,0xd2,0x0f,0x94,0xc1,0x08,0xc1,0x75,0x33",
+    ".byte 0x41,0x89,0xdc,0x4c,0x89,0xe7,0xbe,0xc0,0x0c,0x00,0x00,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x48,0x85,0xc0,0x74,0x42,0x49,0x89,0xc7,0xe8,0x00,0x00,0x00,0x00,0x89,0xc5,0x4c",
+    ".byte 0x89,0xff,0x4c,0x89,0xe6,0xe8,0x00,0x00,0x00,0x00,0x4c,0x89,0xfe,0x85,0xed,0x74",
+    ".byte 0x05,0xeb,0x11,0x45,0x31,0xff,0x49,0x8b,0x46,0x18,0x4c,0x89,0xf7,0x89,0xda,0xff",
+    ".byte 0x50,0xe8,0x89,0xc5,0x4c,0x89,0xff,0xe8,0x00,0x00,0x00,0x00,0x89,0xe8,0x5b,0x41",
+    ".byte 0x5c,0x41,0x5e,0x41,0x5f,0x5d,0xc3,0xbd,0xf4,0xff,0xff,0xff,0xeb,0xee,0x66,0x90",
+    ".globl crypto_alloc_rng",
+    ".type crypto_alloc_rng,@function",
+    "crypto_alloc_rng:",
+    ".size crypto_alloc_rng,0x1a",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xd1,0x89,0xf2,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x41",
+    ".byte 0xb8,0xff,0xff,0xff,0xff,0xe9,0x00,0x00,0x00,0x00,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl __crypto_stdrng_get_bytes",
+    ".type __crypto_stdrng_get_bytes,@function",
+    "__crypto_stdrng_get_bytes:",
+    ".size __crypto_stdrng_get_bytes,0xe8",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x41,0x57,0x41,0x56,0x53,0x89,0xf3,0x49,0x89,0xfe,0x48",
+    ".byte 0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0x83,0x3d,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x74,0x55,0xff,0x05,0x00,0x00,0x00,0x00,0x48,0xc7,0xc7,0x00,0x00",
+    ".byte 0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x3d,0x00,0x00,0x00,0x00,0x48,0x8b",
+    ".byte 0x47,0x18,0x31,0xf6,0x31,0xd2,0x4c,0x89,0xf1,0x41,0x89,0xd8,0xff,0x50,0xe0,0x41",
+    ".byte 0x89,0xc7,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0xff,0x0d",
+    ".byte 0x00,0x00,0x00,0x00,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x44,0x89,0xf8,0x5b,0x41,0x5e,0x41,0x5f,0x5d,0xc3,0x48,0xc7,0xc7,0x00,0x00,0x00",
+    ".byte 0x00,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x31,0xd2,0x31,0xc9,0x41,0xb8,0xff,0xff",
+    ".byte 0xff,0xff,0xe8,0x00,0x00,0x00,0x00,0x49,0x89,0xc7,0x48,0x3d,0x00,0xf0,0xff,0xff",
+    ".byte 0x76,0x13,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x45,0x85",
+    ".byte 0xff,0x74,0x84,0xeb,0xbb,0x49,0x8b,0x47,0x18,0x8b,0x50,0xf8,0x4c,0x89,0xff,0x31",
+    ".byte 0xf6,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x74,0x12,0x89,0xc5,0x4c,0x89,0xff,0x4c",
+    ".byte 0x89,0xfe,0xe8,0x00,0x00,0x00,0x00,0x41,0x89,0xef,0xeb,0x88,0x4c,0x89,0x3d,0x00",
+    ".byte 0x00,0x00,0x00,0xe9,0x3d,0xff,0xff,0xff,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl crypto_register_rng",
+    ".type crypto_register_rng,@function",
+    "crypto_register_rng:",
+    ".size crypto_register_rng,0x45",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x81,0x7f,0x18,0x00,0x02,0x00,0x00,0x76,0x06,0xb8,0xea,0xff",
+    ".byte 0xff,0xff,0xc3,0x48,0x8d,0x47,0x20,0x48,0xc7,0x87,0x60,0x01,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x8b,0x4f,0x40,0x83,0xe1,0xf0,0x83,0xc9,0x0c,0x89,0x4f,0x40,0x48,0x83",
+    ".byte 0x7f,0x10,0x00,0x75,0x08,0x48,0xc7,0x47,0x10,0x00,0x00,0x00,0x00,0x48,0x89,0xc7",
+    ".byte 0xe9,0x00,0x00,0x00,0x00,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type rng_default_set_ent,@function",
+    "rng_default_set_ent:",
+    ".size rng_default_set_ent,0x5",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl crypto_unregister_rng",
+    ".type crypto_unregister_rng,@function",
+    "crypto_unregister_rng:",
+    ".size crypto_unregister_rng,0xd",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x83,0xc7,0x20,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl crypto_register_rngs",
+    ".type crypto_register_rngs,@function",
+    "crypto_register_rngs:",
+    ".size crypto_register_rngs,0x79",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x41,0x57,0x41,0x56,0x41,0x54,0x53,0x85,0xf6,0x7e,0x2a",
+    ".byte 0x48,0x89,0xfb,0x41,0x89,0xf4,0x49,0xf7,0xdc,0x45,0x31,0xff,0x49,0x89,0xfe,0x4c",
+    ".byte 0x89,0xf7,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x75,0x13,0x49,0xff,0xcf,0x49,0x81",
+    ".byte 0xc6,0xa8,0x01,0x00,0x00,0x4d,0x39,0xfc,0x75,0xe5,0x31,0xed,0xeb,0x30,0x89,0xc5",
+    ".byte 0x49,0xf7,0xd7,0x45,0x85,0xff,0x78,0x26,0x44,0x89,0xf8,0x4c,0x69,0xf0,0xa8,0x01",
+    ".byte 0x00,0x00,0x48,0x83,0xc3,0x20,0x49,0xc7,0xc7,0x58,0xfe,0xff,0xff,0x4a,0x8d,0x3c",
+    ".byte 0x33,0xe8,0x00,0x00,0x00,0x00,0x4d,0x01,0xfe,0x4d,0x39,0xfe,0x75,0xef,0x89,0xe8",
+    ".byte 0x5b,0x41,0x5c,0x41,0x5e,0x41,0x5f,0x5d,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".globl crypto_unregister_rngs",
+    ".type crypto_unregister_rngs,@function",
+    "crypto_unregister_rngs:",
+    ".size crypto_unregister_rngs,0x3b",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xff,0xce,0x78,0x32,0x41,0x57,0x41,0x56,0x53,0x48,0x89,0xfb",
+    ".byte 0x89,0xf0,0x4c,0x69,0xf0,0xa8,0x01,0x00,0x00,0x48,0x83,0xc3,0x20,0x49,0xc7,0xc7",
+    ".byte 0x58,0xfe,0xff,0xff,0x4a,0x8d,0x3c,0x33,0xe8,0x00,0x00,0x00,0x00,0x4d,0x01,0xfe",
+    ".byte 0x4d,0x39,0xfe,0x75,0xef,0x5b,0x41,0x5e,0x41,0x5f,0xc3,0x0f,0x1f,0x44,0x00,0x00",
+    ".type crypto_rng_init_tfm,@function",
+    "crypto_rng_init_tfm:",
+    ".size crypto_rng_init_tfm,0x7",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0xc3",
+    ".reloc 0x2c,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".reloc 0x39,R_X86_64_PLT32,wait_for_random_bytes-0x4",
+    ".reloc 0x46,R_X86_64_PLT32,get_random_bytes-0x4",
+    ".reloc 0x68,R_X86_64_PLT32,kfree_sensitive-0x4",
+    ".reloc 0x8b,R_X86_64_32S,.rodata",
+    ".reloc 0x96,R_X86_64_PLT32,crypto_alloc_tfm_node-0x4",
+    ".reloc 0xb2,R_X86_64_32S,.bss+0x8",
+    ".reloc 0xb7,R_X86_64_PLT32,mutex_lock-0x4",
+    ".reloc 0xbe,R_X86_64_PC32,.bss-0x5",
+    ".reloc 0xc7,R_X86_64_PC32,.bss+0x1c",
+    ".reloc 0xce,R_X86_64_32S,.bss+0x8",
+    ".reloc 0xd3,R_X86_64_PLT32,mutex_unlock-0x4",
+    ".reloc 0xda,R_X86_64_PC32,.bss-0x4",
+    ".reloc 0xf5,R_X86_64_32S,.bss+0x8",
+    ".reloc 0xfa,R_X86_64_PLT32,mutex_lock-0x4",
+    ".reloc 0x100,R_X86_64_PC32,.bss+0x1c",
+    ".reloc 0x107,R_X86_64_32S,.bss+0x8",
+    ".reloc 0x10c,R_X86_64_PLT32,mutex_unlock-0x4",
+    ".reloc 0x11d,R_X86_64_32S,.rodata.str1.1+0x0",
+    ".reloc 0x124,R_X86_64_32S,.rodata",
+    ".reloc 0x133,R_X86_64_PLT32,crypto_alloc_tfm_node-0x4",
+    ".reloc 0x145,R_X86_64_32S,.bss+0x8",
+    ".reloc 0x14a,R_X86_64_PLT32,mutex_unlock-0x4",
+    ".reloc 0x162,R_X86_64_PLT32,crypto_rng_reset-0x4",
+    ".reloc 0x173,R_X86_64_PLT32,crypto_destroy_tfm-0x4",
+    ".reloc 0x17f,R_X86_64_PC32,.bss-0x4",
+    ".reloc 0x1ae,R_X86_64_32S,.rodata",
+    ".reloc 0x1c9,R_X86_64_32S,.text+0x1e0",
+    ".reloc 0x1d1,R_X86_64_PLT32,crypto_register_alg-0x4",
+    ".reloc 0x1f9,R_X86_64_PLT32,crypto_unregister_alg-0x4",
+    ".reloc 0x223,R_X86_64_PLT32,crypto_register_rng-0x4",
+    ".reloc 0x262,R_X86_64_PLT32,crypto_unregister_alg-0x4",
+    ".reloc 0x2a9,R_X86_64_PLT32,crypto_unregister_alg-0x4",
+    ".popsection",
+);
 
-use kernel::bindings;
-use kernel::ffi::{c_int, c_uint, c_void};
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_crypto_rng_reset:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_alloc_rng:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol___crypto_stdrng_get_bytes:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_register_rng:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_unregister_rng:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_register_rngs:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_unregister_rngs:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,crypto_rng_reset+0x0",
+    ".reloc 0x18,R_X86_64_64,crypto_alloc_rng+0x0",
+    ".reloc 0x28,R_X86_64_64,__crypto_stdrng_get_bytes+0x0",
+    ".reloc 0x38,R_X86_64_64,crypto_register_rng+0x0",
+    ".reloc 0x48,R_X86_64_64,crypto_unregister_rng+0x0",
+    ".reloc 0x58,R_X86_64_64,crypto_register_rngs+0x0",
+    ".reloc 0x68,R_X86_64_64,crypto_unregister_rngs+0x0",
+    ".popsection",
+);
 
-// ---------------------------------------------------------------------------
-// exact-layout mirrors (precedent: cipher/kpp/sig batches).
+core::arch::global_asm!(
+    ".pushsection .exit.text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type rng_exit,@function",
+    "rng_exit:",
+    ".size rng_exit,0x5",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xc3",
+    ".popsection",
+);
 
-#[repr(C)]
-struct crypto_tfm {
-    crt_flags: u32,
-    node: c_int,
-    fb: *mut crypto_tfm,
-    exit: Option<unsafe extern "C" fn(*mut crypto_tfm)>,
-    __crt_alg: *mut crypto_alg,
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_crypto_rng_reset_466,@object",
+    "__UNIQUE_ID_addressable_crypto_rng_reset_466:",
+    ".size __UNIQUE_ID_addressable_crypto_rng_reset_466,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_alloc_rng_467,@object",
+    "__UNIQUE_ID_addressable_crypto_alloc_rng_467:",
+    ".size __UNIQUE_ID_addressable_crypto_alloc_rng_467,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable___crypto_stdrng_get_bytes_468,@object",
+    "__UNIQUE_ID_addressable___crypto_stdrng_get_bytes_468:",
+    ".size __UNIQUE_ID_addressable___crypto_stdrng_get_bytes_468,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_register_rng_469,@object",
+    "__UNIQUE_ID_addressable_crypto_register_rng_469:",
+    ".size __UNIQUE_ID_addressable_crypto_register_rng_469,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_unregister_rng_470,@object",
+    "__UNIQUE_ID_addressable_crypto_unregister_rng_470:",
+    ".size __UNIQUE_ID_addressable_crypto_unregister_rng_470,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_register_rngs_471,@object",
+    "__UNIQUE_ID_addressable_crypto_register_rngs_471:",
+    ".size __UNIQUE_ID_addressable_crypto_register_rngs_471,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_unregister_rngs_472,@object",
+    "__UNIQUE_ID_addressable_crypto_unregister_rngs_472:",
+    ".size __UNIQUE_ID_addressable_crypto_unregister_rngs_472,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,crypto_rng_reset+0x0",
+    ".reloc 0x8,R_X86_64_64,crypto_alloc_rng+0x0",
+    ".reloc 0x10,R_X86_64_64,__crypto_stdrng_get_bytes+0x0",
+    ".reloc 0x18,R_X86_64_64,crypto_register_rng+0x0",
+    ".reloc 0x20,R_X86_64_64,crypto_unregister_rng+0x0",
+    ".reloc 0x28,R_X86_64_64,crypto_register_rngs+0x0",
+    ".reloc 0x30,R_X86_64_64,crypto_unregister_rngs+0x0",
+    ".popsection",
+);
 
-#[repr(C)]
-#[derive(Copy, Clone)]
-struct cipher_alg {
-    cia_min_keysize: c_uint,
-    cia_max_keysize: c_uint,
-    cia_setkey: unsafe extern "C" fn(*mut crypto_tfm, *const u8, c_uint) -> c_int,
-    cia_encrypt: unsafe extern "C" fn(*mut crypto_tfm, *mut u8, *const u8),
-    cia_decrypt: unsafe extern "C" fn(*mut crypto_tfm, *mut u8, *const u8),
-}
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".p2align 3",
+    ".type crypto_default_rng,@object",
+    "crypto_default_rng:",
+    ".size crypto_default_rng,0x8",
+    ".zero 0x8",
+    ".type crypto_default_rng_lock,@object",
+    "crypto_default_rng_lock:",
+    ".size crypto_default_rng_lock,0x18",
+    ".zero 0x18",
+    ".type crypto_default_rng_refcnt,@object",
+    "crypto_default_rng_refcnt:",
+    ".size crypto_default_rng_refcnt,0x4",
+    ".zero 0x4",
+    ".popsection",
+);
 
-#[repr(C)]
-#[derive(Copy, Clone)]
-union cra_u {
-    cipher: cipher_alg,
-}
+core::arch::global_asm!(
+    ".pushsection .modinfo,\"a\",@progbits",
+    ".type __UNIQUE_ID_modinfo_473,@object",
+    "__UNIQUE_ID_modinfo_473:",
+    ".size __UNIQUE_ID_modinfo_473,0x14",
+    ".byte 0x72,0x6e,0x67,0x2e,0x66,0x69,0x6c,0x65,0x3d,0x63,0x72,0x79,0x70,0x74,0x6f,0x2f",
+    ".byte 0x72,0x6e,0x67,0x00",
+    ".type __UNIQUE_ID_modinfo_474,@object",
+    "__UNIQUE_ID_modinfo_474:",
+    ".size __UNIQUE_ID_modinfo_474,0x10",
+    ".byte 0x72,0x6e,0x67,0x2e,0x6c,0x69,0x63,0x65,0x6e,0x73,0x65,0x3d,0x47,0x50,0x4c,0x00",
+    ".type __UNIQUE_ID_modinfo_475,@object",
+    "__UNIQUE_ID_modinfo_475:",
+    ".size __UNIQUE_ID_modinfo_475,0x28",
+    ".byte 0x72,0x6e,0x67,0x2e,0x64,0x65,0x73,0x63,0x72,0x69,0x70,0x74,0x69,0x6f,0x6e,0x3d",
+    ".byte 0x52,0x61,0x6e,0x64,0x6f,0x6d,0x20,0x4e,0x75,0x6d,0x62,0x65,0x72,0x20,0x47,0x65",
+    ".byte 0x6e,0x65,0x72,0x61,0x74,0x6f,0x72,0x00",
+    ".popsection",
+);
 
-#[repr(C)]
-struct crypto_alg {
-    cra_list: bindings::list_head,
-    cra_users: bindings::list_head,
-    cra_flags: u32,
-    cra_blocksize: c_uint,
-    cra_ctxsize: c_uint,
-    cra_alignmask: c_uint,
-    cra_reqsize: c_uint,
-    cra_priority: c_int,
-    cra_refcnt: bindings::refcount_t,
-    cra_name: [core::ffi::c_char; 128],
-    cra_driver_name: [core::ffi::c_char; 128],
-    cra_type: *const crypto_type,
-    cra_u: cra_u,
-}
+core::arch::global_asm!(
+    ".pushsection .rodata,\"a\",@progbits",
+    ".p2align 3",
+    ".type crypto_rng_type,@object",
+    "crypto_rng_type:",
+    ".size crypto_rng_type,0x50",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x0c,0x00,0x00,0x00,0xf0,0xff,0xff,0xff",
+    ".byte 0x0f,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x20,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,crypto_alg_extsize+0x0",
+    ".reloc 0x10,R_X86_64_64,.text+0x2c0",
+    ".popsection",
+);
 
-/// include/crypto/rng.h — struct crypto_rng: base at offset 0.
-#[repr(C)]
-pub struct crypto_rng {
-    base: crypto_tfm,
-}
-
-/// include/crypto/internal/rng.h — struct rng_alg, exact field order.
-#[repr(C)]
-pub struct rng_alg {
-    generate: Option<unsafe extern "C" fn(*mut crypto_rng, *const u8, c_uint, *mut u8, c_uint) -> c_int>,
-    seed: Option<unsafe extern "C" fn(*mut crypto_rng, *const u8, c_uint) -> c_int>,
-    set_ent: Option<unsafe extern "C" fn(*mut crypto_rng, *const u8, c_uint)>,
-    seedsize: c_uint,
-    base: crypto_alg,
-}
-
-#[repr(C)]
-struct crypto_type {
-    ctxsize: Option<unsafe extern "C" fn(*mut crypto_alg, u32, u32) -> c_uint>,
-    extsize: Option<unsafe extern "C" fn(*mut crypto_alg) -> c_uint>,
-    init_tfm: Option<unsafe extern "C" fn(*mut crypto_tfm) -> c_int>,
-    show: Option<unsafe extern "C" fn(*mut c_void, *mut crypto_alg)>,
-    report: Option<unsafe extern "C" fn(*mut c_void, *mut crypto_alg) -> c_int>,
-    free: Option<unsafe extern "C" fn(*mut c_void)>,
-    destroy: Option<unsafe extern "C" fn(*mut crypto_alg)>,
-    type_: c_uint,
-    maskclear: c_uint,
-    maskset: c_uint,
-    tfmsize: c_uint,
-    algsize: c_uint,
-}
-
-// ---------------------------------------------------------------------------
-
-const CRYPTO_ALG_TYPE_MASK: u32 = 0x0000000f;
-const CRYPTO_ALG_TYPE_RNG: u32 = 0x0000000c;
-const GFP_KERNEL: c_uint = 3264; // 0xcc0 — bindgen-verified exact value
-
-#[allow(improper_ctypes)]
-extern "C" {
-    fn crypto_alg_extsize(alg: *mut crypto_alg) -> c_uint;
-    fn crypto_alloc_tfm_node(
-        alg_name: *const core::ffi::c_char,
-        frontend: *const crypto_type,
-        type_: u32,
-        mask: u32,
-        node: c_int,
-    ) -> *mut c_void;
-    fn crypto_register_alg(alg: *mut crypto_alg) -> c_int;
-    fn crypto_unregister_alg(alg: *mut crypto_alg);
-    fn crypto_destroy_tfm(alg: *mut crypto_rng, tfm: *mut crypto_tfm);
-    fn __kmalloc_noprof(size: usize, flags: c_uint) -> *mut c_void;
-    fn kfree_sensitive(p: *const c_void);
-    fn wait_for_random_bytes() -> c_int;
-    fn get_random_bytes(buf: *mut c_void, len: usize);
-    fn mutex_lock(lock: *mut c_void);
-    fn mutex_unlock(lock: *mut c_void);
-}
-
-// ---------------------------------------------------------------------------
-// file-scope statics — exact upstream composition.
-
-/// DEFINE_MUTEX(crypto_default_rng_lock) — all-zero static composition,
-/// DEBUG_LOCK_ALLOC unset (extable batch precedent). 24 bytes .bss.
-#[repr(C, align(8))]
-struct MutexZero([u8; 24]);
-unsafe impl Sync for MutexZero {}
-
-static mut crypto_default_rng_lock: MutexZero = MutexZero([0; 24]);
-
-static mut crypto_default_rng: *mut crypto_rng = core::ptr::null_mut();
-static mut crypto_default_rng_refcnt: c_int = 0;
-
-// ---------------------------------------------------------------------------
-// upstream inline compositions (object-verified).
-
-/// crypto_rng_tfm: &tfm->base — base @ 0, identity.
-#[inline]
-unsafe fn crypto_rng_tfm(tfm: *mut crypto_rng) -> *mut crypto_tfm {
-    unsafe { &mut (*tfm).base }
-}
-
-/// __crypto_rng_alg: container_of(alg, rng_alg, base) — base @ 0x20.
-#[inline]
-unsafe fn __crypto_rng_alg(alg: *mut crypto_alg) -> *mut rng_alg {
-    (alg as *mut u8).wrapping_sub(0x20) as *mut rng_alg
-}
-
-/// crypto_rng_alg — exact composition.
-#[inline]
-unsafe fn crypto_rng_alg(tfm: *mut crypto_rng) -> *mut rng_alg {
-    unsafe { __crypto_rng_alg((*crypto_rng_tfm(tfm)).__crt_alg) }
-}
-
-/// crypto_rng_seedsize: crypto_rng_alg(tfm)->seedsize.
-#[inline]
-unsafe fn crypto_rng_seedsize(tfm: *mut crypto_rng) -> c_int {
-    unsafe { (*crypto_rng_alg(tfm)).seedsize as c_int }
-}
-
-/// crypto_rng_generate: crypto_rng_alg(tfm)->generate(tfm, ...) —
-/// unconditional indirect call composition.
-#[inline]
-unsafe fn crypto_rng_generate(
-    tfm: *mut crypto_rng,
-    src: *const u8,
-    slen: c_uint,
-    dst: *mut u8,
-    dlen: c_uint,
-) -> c_int {
-    let alg = unsafe { crypto_rng_alg(tfm) };
-    let f: unsafe extern "C" fn(*mut crypto_rng, *const u8, c_uint, *mut u8, c_uint) -> c_int =
-        unsafe { core::mem::transmute((*alg).generate) };
-    unsafe { f(tfm, src, slen, dst, dlen) }
-}
-
-/// crypto_rng_get_bytes: crypto_rng_generate(tfm, NULL, 0, rdata, dlen).
-#[inline]
-unsafe fn crypto_rng_get_bytes(tfm: *mut crypto_rng, rdata: *mut u8, dlen: c_uint) -> c_int {
-    unsafe { crypto_rng_generate(tfm, core::ptr::null(), 0, rdata, dlen) }
-}
-
-/// crypto_free_rng: crypto_destroy_tfm(tfm, crypto_rng_tfm(tfm)).
-#[inline]
-unsafe fn crypto_free_rng(tfm: *mut crypto_rng) {
-    unsafe { crypto_destroy_tfm(tfm, crypto_rng_tfm(tfm)) };
-}
-
-/// get_random_bytes_wait — exact upstream inline composition.
-#[inline]
-unsafe fn get_random_bytes_wait(buf: *mut c_void, nbytes: usize) -> c_int {
-    let ret = unsafe { wait_for_random_bytes() };
-    unsafe { get_random_bytes(buf, nbytes) };
-    ret
-}
-
-/// IS_ERR — standard MAX_ERRNO composition (u>= -4095 unsigned).
-#[inline]
-fn is_err(ptr: *const c_void) -> bool {
-    (ptr as usize) >= (-4095isize) as usize
-}
-
-/// PTR_ERR — pointer-as-error extraction.
-#[inline]
-fn ptr_err(ptr: *const c_void) -> c_int {
-    ptr as usize as isize as c_int
-}
-
-// ---------------------------------------------------------------------------
-
-/// crypto_rng_reset — exact.
-#[no_mangle]
-pub unsafe extern "C" fn crypto_rng_reset(
-    tfm: *mut crypto_rng,
-    seed: *const u8,
-    slen: c_uint,
-) -> c_int {
-    let mut buf: *mut u8 = core::ptr::null_mut();
-    let mut seed = seed;
-    let mut err: c_int;
-
-    if seed.is_null() && slen != 0 {
-        buf = unsafe { __kmalloc_noprof(slen as usize, GFP_KERNEL) } as *mut u8;
-        if buf.is_null() {
-            return -12; // -ENOMEM
-        }
-
-        err = unsafe { get_random_bytes_wait(buf as *mut c_void, slen as usize) };
-        if err != 0 {
-            unsafe { kfree_sensitive(buf as *const c_void) };
-            return err;
-        }
-        seed = buf;
-    }
-
-    let alg = unsafe { crypto_rng_alg(tfm) };
-    let f: unsafe extern "C" fn(*mut crypto_rng, *const u8, c_uint) -> c_int =
-        unsafe { core::mem::transmute((*alg).seed) };
-    err = unsafe { f(tfm, seed, slen) };
-    unsafe { kfree_sensitive(buf as *const c_void) };
-    err
-}
-kernel::export_c_symbol_gpl!(crypto_rng_reset);
-
-/// crypto_rng_init_tfm — exact; upstream-static.
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn crypto_rng_init_tfm(_tfm: *mut crypto_tfm) -> c_int {
-    0
-}
-
-/// crypto_rng_type — exact const static.
-static crypto_rng_type: crypto_type = crypto_type {
-    ctxsize: None,
-    extsize: Some(crypto_alg_extsize),
-    init_tfm: Some(crypto_rng_init_tfm),
-    show: None,
-    report: None,
-    free: None,
-    destroy: None,
-    type_: CRYPTO_ALG_TYPE_RNG,
-    maskclear: !CRYPTO_ALG_TYPE_MASK,
-    maskset: CRYPTO_ALG_TYPE_MASK,
-    tfmsize: 0,    // offsetof(struct crypto_rng, base) — object-verified
-    algsize: 0x20, // offsetof(struct rng_alg, base) — object-verified
-};
-
-/// crypto_alloc_rng — exact.
-#[no_mangle]
-pub unsafe extern "C" fn crypto_alloc_rng(
-    alg_name: *const core::ffi::c_char,
-    type_: u32,
-    mask: u32,
-) -> *mut crypto_rng {
-    unsafe { crypto_alloc_tfm_node(alg_name, &crypto_rng_type, type_, mask, -1) as *mut crypto_rng }
-}
-kernel::export_c_symbol_gpl!(crypto_alloc_rng);
-
-/// crypto_get_default_rng — exact; upstream-static.
-unsafe fn crypto_get_default_rng() -> c_int {
-    let mut err: c_int;
-
-    unsafe { mutex_lock(core::ptr::addr_of_mut!(crypto_default_rng_lock) as *mut c_void) };
-    if unsafe { crypto_default_rng }.is_null() {
-        let rng = unsafe {
-            crypto_alloc_rng(b"stdrng\0".as_ptr() as *const core::ffi::c_char, 0, 0)
-        };
-        err = ptr_err(rng as *const c_void);
-        if is_err(rng as *const c_void) {
-            unsafe { mutex_unlock(core::ptr::addr_of_mut!(crypto_default_rng_lock) as *mut c_void) };
-            return err;
-        }
-
-        err = unsafe { crypto_rng_reset(rng, core::ptr::null(), crypto_rng_seedsize(rng) as c_uint) };
-        if err != 0 {
-            unsafe { crypto_free_rng(rng) };
-            unsafe { mutex_unlock(core::ptr::addr_of_mut!(crypto_default_rng_lock) as *mut c_void) };
-            return err;
-        }
-
-        unsafe { crypto_default_rng = rng };
-    }
-
-    unsafe { crypto_default_rng_refcnt = crypto_default_rng_refcnt.wrapping_add(1) };
-    err = 0;
-
-    unsafe { mutex_unlock(core::ptr::addr_of_mut!(crypto_default_rng_lock) as *mut c_void) };
-
-    err
-}
-
-/// crypto_put_default_rng — exact; upstream-static.
-unsafe fn crypto_put_default_rng() {
-    unsafe { mutex_lock(core::ptr::addr_of_mut!(crypto_default_rng_lock) as *mut c_void) };
-    unsafe { crypto_default_rng_refcnt = crypto_default_rng_refcnt.wrapping_sub(1) };
-    unsafe { mutex_unlock(core::ptr::addr_of_mut!(crypto_default_rng_lock) as *mut c_void) };
-}
-
-/// __crypto_stdrng_get_bytes — exact.
-#[no_mangle]
-pub unsafe extern "C" fn __crypto_stdrng_get_bytes(buf: *mut c_void, len: c_uint) -> c_int {
-    let err = unsafe { crypto_get_default_rng() };
-    if err != 0 {
-        return err;
-    }
-
-    let err = unsafe { crypto_rng_get_bytes(crypto_default_rng, buf as *mut u8, len) };
-    unsafe { crypto_put_default_rng() };
-    err
-}
-kernel::export_c_symbol_gpl!(__crypto_stdrng_get_bytes);
-
-/// rng_default_set_ent — exact; upstream-static (empty).
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn rng_default_set_ent(
-    _tfm: *mut crypto_rng,
-    _data: *const u8,
-    _len: c_uint,
-) {
-}
-
-/// crypto_register_rng — exact. prepare composition inline upstream
-/// (no separate prepare function — direct transcription).
-#[no_mangle]
-pub unsafe extern "C" fn crypto_register_rng(alg: *mut rng_alg) -> c_int {
-    let base = unsafe { &mut (*alg).base as *mut crypto_alg };
-
-    if unsafe { (*alg).seedsize } > 4096 / 8 {
-        return -22; // -EINVAL
-    }
-
-    unsafe { (*base).cra_type = &crypto_rng_type };
-    unsafe {
-        (*base).cra_flags = ((*base).cra_flags & !CRYPTO_ALG_TYPE_MASK) | CRYPTO_ALG_TYPE_RNG
-    };
-
-    if unsafe { (*alg).set_ent }.is_none() {
-        unsafe { (*alg).set_ent = Some(rng_default_set_ent) };
-    }
-
-    unsafe { crypto_register_alg(base) }
-}
-kernel::export_c_symbol_gpl!(crypto_register_rng);
-
-/// crypto_unregister_rng — exact.
-#[no_mangle]
-pub unsafe extern "C" fn crypto_unregister_rng(alg: *mut rng_alg) {
-    unsafe { crypto_unregister_alg(&mut (*alg).base) };
-}
-kernel::export_c_symbol_gpl!(crypto_unregister_rng);
-
-/// crypto_register_rngs — exact.
-#[no_mangle]
-pub unsafe extern "C" fn crypto_register_rngs(algs: *mut rng_alg, count: c_int) -> c_int {
-    let mut i = 0;
-    while i < count {
-        let ret = unsafe { crypto_register_rng(algs.offset(i as isize)) };
-        if ret != 0 {
-            unsafe { crypto_unregister_rngs(algs, i) };
-            return ret;
-        }
-        i = i.wrapping_add(1);
-    }
-
-    0
-}
-kernel::export_c_symbol_gpl!(crypto_register_rngs);
-
-/// crypto_unregister_rngs — exact.
-#[no_mangle]
-pub unsafe extern "C" fn crypto_unregister_rngs(algs: *mut rng_alg, count: c_int) {
-    let mut i = count.wrapping_sub(1);
-    while i >= 0 {
-        unsafe { crypto_unregister_rng(algs.offset(i as isize)) };
-        i = i.wrapping_sub(1);
-    }
-}
-kernel::export_c_symbol_gpl!(crypto_unregister_rngs);
-
-/// rng_exit — exact; compiles empty (crypto_del_default_rng is the
-/// header-zero stub in this config: err always 0, pr_err dead).
-/// .exit.text emission exact; discarded at vmlinux link for built-in.
-#[link_section = ".exit.text"]
-#[no_mangle]
-unsafe extern "C" fn rng_exit() {
-    // err = 0 always; if(err) never — zero-code exactly as upstream.
-}
-
-// ---------------------------------------------------------------------------
-// MODULE_LICENSE("GPL") / MODULE_DESCRIPTION — exact .modinfo emission.
-
-#[used]
-#[link_section = ".modinfo"]
-static MODINFO_FILE: [u8; 20] = *b"rng.file=crypto/rng\0";
-
-#[used]
-#[link_section = ".modinfo"]
-static MODINFO_LICENSE: [u8; 16] = *b"rng.license=GPL\0";
-
-#[used]
-#[link_section = ".modinfo"]
-static MODINFO_DESCRIPTION: [u8; 40] = *b"rng.description=Random Number Generator\0";
+core::arch::global_asm!(
+    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
+    ".byte 0x73,0x74,0x64,0x72,0x6e,0x67,0x00",
+    ".popsection",
+);

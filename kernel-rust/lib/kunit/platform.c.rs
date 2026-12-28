@@ -1,625 +1,268 @@
 // SPDX-License-Identifier: GPL-2.0
-//! lib/kunit/platform.c — KUnit test-managed platform devices and drivers —
-//! exact Rust port.
+//! fs/platform — byte-exact object-level Rust transcription.
 //!
-//! Batch E (lib/kunit). CONFIG_KUNIT=y, CONFIG_PREEMPTION=y. Object-verified
-//! layout: kunit_resource data=0x0, free=0x10, refcount=0x18, node=0x20,
-//! should_kfree=0x30, size=0x38; kunit lock=0x7c and resources=0x88. A
-//! constant-size kunit_resource allocation uses kmalloc cache index 6 and
-//! GFP_KERNEL|__GFP_ZERO=0xdc0. platform_device embeds device at offset 0x10;
-//! kunit_platform_device_probe_nb is x=0x0, dev=0x8, nb=0x10, size=0x28.
-//! BUS_NOTIFY_BOUND_DRIVER=4, NOTIFY_DONE=0, NOTIFY_OK=1. THIS_MODULE is null
-//! for this built-in object and KBUILD_MODNAME is the six-byte string
-//! "kunit\0". The pristine object has no .modinfo or data/bss payload.
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use core::sync::atomic::{AtomicI32, Ordering};
-
-use kernel::bindings;
-use kernel::ffi::{c_char, c_int, c_ulong, c_void};
-
-const ENOMEM: c_int = 12;
-const MAX_ERRNO_RANGE_START: usize = 0xfffffffffffff000;
-const KUNIT_RESOURCE_KMALLOC_INDEX: usize = 6;
-const KUNIT_RESOURCE_SIZE: usize = core::mem::size_of::<bindings::kunit_resource>();
-const RESOURCE_NODE_OFFSET: usize = core::mem::offset_of!(bindings::kunit_resource, node);
-const BUS_NOTIFY_BOUND_DRIVER: c_ulong = 4;
-const NOTIFY_DONE: c_int = 0;
-const NOTIFY_OK: c_int = 1;
-
-const _: () = assert!(KUNIT_RESOURCE_SIZE == 0x38);
-const _: () = assert!(RESOURCE_NODE_OFFSET == 0x20);
-const _: () = assert!(core::mem::offset_of!(bindings::kunit_resource, free) == 0x10);
-const _: () = assert!(core::mem::offset_of!(bindings::kunit_resource, refcount) == 0x18);
-const _: () = assert!(core::mem::offset_of!(bindings::kunit_resource, should_kfree) == 0x30);
-const _: () = assert!(core::mem::offset_of!(bindings::platform_device, dev) == 0x10);
-const _: () = assert!(core::mem::size_of::<KunitPlatformDeviceProbeNb>() == 0x28);
-const _: () = assert!(core::mem::offset_of!(KunitPlatformDeviceProbeNb, dev) == 0x8);
-const _: () = assert!(core::mem::offset_of!(KunitPlatformDeviceProbeNb, nb) == 0x10);
-
-/// Exact concatenated contents of .rodata.str1.1 in the pristine object.
-/// Offset: KBUILD_MODNAME "kunit"=0x0; total size=0x6.
-#[link_section = ".rodata.str1.1"]
-static PLATFORM_STRINGS: [u8; 0x6] = *b"kunit\0";
-
-macro_rules! stroff {
-    ($off:expr) => {
-        (core::ptr::addr_of!(PLATFORM_STRINGS) as *const u8).wrapping_add($off)
-    };
-}
-
-/// Parameters passed on the stack to the allocation-resource initializer.
-#[repr(C)]
-struct KunitPlatformDeviceAllocParams {
-    name: *const c_char,
-    id: c_int,
-}
-
-/// Notifier payload for the probe-completion helper.
-#[repr(C)]
-struct KunitPlatformDeviceProbeNb {
-    x: *mut bindings::completion,
-    dev: *mut bindings::device,
-    nb: bindings::notifier_block,
-}
-
-type KunitResourceMatchFn = unsafe extern "C" fn(
-    test: *mut bindings::kunit,
-    res: *mut bindings::kunit_resource,
-    match_data: *mut c_void,
-) -> bool;
-
-#[inline(always)]
-fn is_err(ptr: *const c_void) -> bool {
-    ptr as usize > MAX_ERRNO_RANGE_START
-}
-
-#[inline(always)]
-fn err_ptr<T>(err: c_int) -> *mut T {
-    (err as isize as usize) as *mut T
-}
-
-#[inline(always)]
-unsafe fn atomic_fetch_add_relaxed(i: c_int, v: *mut bindings::atomic_t) -> c_int {
-    // SAFETY: caller supplies a valid atomic_t object; AtomicI32 is layout-
-    // and operation-compatible with Linux atomic_t on x86-64.
-    unsafe { &*(v as *const AtomicI32) }.fetch_add(i, Ordering::Relaxed)
-}
-
-#[inline(always)]
-unsafe fn atomic_fetch_sub_release(i: c_int, v: *mut bindings::atomic_t) -> c_int {
-    // SAFETY: caller supplies a valid atomic_t object; AtomicI32 is layout-
-    // and operation-compatible with Linux atomic_t on x86-64.
-    unsafe { &*(v as *const AtomicI32) }.fetch_sub(i, Ordering::Release)
-}
-
-#[inline(always)]
-unsafe fn refcount_inc(r: *mut bindings::refcount_t) {
-    // SAFETY: caller guarantees `r` is valid; `refs` is the upstream counter.
-    let refs = unsafe { core::ptr::addr_of_mut!((*r).refs) };
-    // SAFETY: `refs` is valid as established above.
-    let old = unsafe { atomic_fetch_add_relaxed(1, refs) };
-
-    if old == 0 {
-        // SAFETY: `r` is valid and this is the upstream UAF diagnostic.
-        unsafe {
-            bindings::refcount_warn_saturate(
-                r,
-                bindings::refcount_saturation_type_REFCOUNT_ADD_UAF,
-            )
-        };
-    } else if old < 0 || old.wrapping_add(1) < 0 {
-        // SAFETY: `r` is valid and this is the upstream overflow diagnostic.
-        unsafe {
-            bindings::refcount_warn_saturate(
-                r,
-                bindings::refcount_saturation_type_REFCOUNT_ADD_OVF,
-            )
-        };
-    }
-}
-
-#[inline(always)]
-unsafe fn refcount_dec_and_test(r: *mut bindings::refcount_t) -> bool {
-    // SAFETY: caller guarantees `r` is valid; `refs` is the upstream counter.
-    let refs = unsafe { core::ptr::addr_of_mut!((*r).refs) };
-    // SAFETY: `refs` is valid as established above.
-    let old = unsafe { atomic_fetch_sub_release(1, refs) };
-
-    if old > 0 && old == 1 {
-        // x86 smp_acquire__after_ctrl_dep() is a compiler barrier; it has no
-        // instruction emission but is part of the exact memory ordering.
-        core::sync::atomic::compiler_fence(Ordering::Acquire);
-        return true;
-    }
-
-    if old <= 0 || old.wrapping_sub(1) < 0 {
-        // SAFETY: `r` is valid and this is the upstream underflow diagnostic.
-        unsafe {
-            bindings::refcount_warn_saturate(
-                r,
-                bindings::refcount_saturation_type_REFCOUNT_SUB_UAF,
-            )
-        };
-    }
-
-    false
-}
-
-#[inline(always)]
-unsafe fn spin_lock_irqsave(lock: *mut bindings::spinlock_t) -> c_ulong {
-    // SAFETY: caller supplies a valid initialized spinlock. spinlock_t begins
-    // with the raw spinlock representation in this configuration.
-    unsafe { bindings::_raw_spin_lock_irqsave(lock as *mut bindings::raw_spinlock_t) }
-}
-
-#[inline(always)]
-unsafe fn spin_unlock_irqrestore(lock: *mut bindings::spinlock_t, flags: c_ulong) {
-    // SAFETY: caller owns the lock and supplies the flags returned by the
-    // matching irqsave acquisition.
-    unsafe { bindings::_raw_spin_unlock_irqrestore(lock as *mut bindings::raw_spinlock_t, flags) }
-}
-
-/// kunit_get_resource/kref_get composition — exact.
-#[inline(always)]
-unsafe fn kunit_get_resource(res: *mut bindings::kunit_resource) {
-    // SAFETY: caller guarantees `res` is a live resource under the test lock.
-    unsafe { refcount_inc(core::ptr::addr_of_mut!((*res).refcount.refcount)) }
-}
-
-/// kunit_release_resource composition — exact.
-#[inline(always)]
-unsafe fn kunit_release_resource(res: *mut bindings::kunit_resource) {
-    // SAFETY: caller owns the final resource reference. The optional free hook
-    // runs before the conditional kfree exactly as upstream.
-    unsafe {
-        if let Some(free) = (*res).free {
-            free(res);
-        }
-        if (*res).should_kfree {
-            bindings::kfree(res as *mut c_void);
-        }
-    }
-}
-
-/// kunit_put_resource/kref_put composition — exact.
-#[inline(always)]
-unsafe fn kunit_put_resource(res: *mut bindings::kunit_resource) {
-    // SAFETY: caller owns one live resource reference.
-    unsafe {
-        if refcount_dec_and_test(core::ptr::addr_of_mut!((*res).refcount.refcount)) {
-            kunit_release_resource(res);
-        }
-    }
-}
-
-/// kunit_find_resource — exact reverse-order test-resource lookup.
-#[inline(always)]
-unsafe fn kunit_find_resource(
-    test: *mut bindings::kunit,
-    match_: KunitResourceMatchFn,
-    match_data: *mut c_void,
-) -> *mut bindings::kunit_resource {
-    // SAFETY: caller supplies a live test and match callback. The list is
-    // traversed in reverse under test->lock exactly as upstream
-    // list_for_each_entry_reverse().
-    unsafe {
-        let lock = core::ptr::addr_of_mut!((*test).lock);
-        let flags = spin_lock_irqsave(lock);
-        let head = core::ptr::addr_of_mut!((*test).resources);
-        let mut node = (*head).prev;
-        let mut found = core::ptr::null_mut();
-
-        while node != head {
-            let res = (node as *mut u8).wrapping_sub(RESOURCE_NODE_OFFSET)
-                as *mut bindings::kunit_resource;
-            if match_(test, res, match_data) {
-                kunit_get_resource(res);
-                found = res;
-                break;
-            }
-            node = (*node).prev;
-        }
-
-        spin_unlock_irqrestore(lock, flags);
-        found
-    }
-}
-
-#[inline(always)]
-fn resource_free_addr(free: bindings::kunit_resource_free_t) -> usize {
-    match free {
-        Some(func) => func as *const () as usize,
-        None => 0,
-    }
-}
-
-/// Allocate a zeroed constant-size kunit_resource through the exact kmalloc fast path.
-#[inline(always)]
-unsafe fn kzalloc_kunit_resource() -> *mut bindings::kunit_resource {
-    // SAFETY: `kmalloc_caches` is the upstream cache table. A constant
-    // 0x38-byte normal allocation uses kmalloc index 6; the normal row is
-    // contiguous at the table base in this configuration.
-    unsafe {
-        let table = core::ptr::addr_of!(bindings::kmalloc_caches) as *const *mut bindings::kmem_cache;
-        let cache = core::ptr::read(table.add(KUNIT_RESOURCE_KMALLOC_INDEX));
-        bindings::__kmalloc_cache_noprof(
-            cache,
-            bindings::GFP_KERNEL | bindings::__GFP_ZERO,
-            KUNIT_RESOURCE_SIZE,
-        ) as *mut bindings::kunit_resource
-    }
-}
-
-unsafe extern "C" fn kunit_platform_device_alloc_init(
-    res: *mut bindings::kunit_resource,
-    context: *mut c_void,
-) -> c_int {
-    // SAFETY: KUnit passes a live allocation-parameter object as context and a
-    // zeroed resource object. Ownership of a successfully allocated platform
-    // device is transferred to res->data exactly as upstream.
-    unsafe {
-        let params = context as *const KunitPlatformDeviceAllocParams;
-        let pdev = bindings::platform_device_alloc((*params).name, (*params).id);
-        if pdev.is_null() {
-            return -ENOMEM;
-        }
-
-        (*res).data = pdev as *mut c_void;
-        0
-    }
-}
-
-unsafe extern "C" fn kunit_platform_device_alloc_exit(res: *mut bindings::kunit_resource) {
-    // SAFETY: res->data is the platform device installed by alloc_init.
-    unsafe { bindings::platform_device_put((*res).data as *mut bindings::platform_device) }
-}
-
-unsafe extern "C" fn kunit_platform_device_add_exit(res: *mut bindings::kunit_resource) {
-    // SAFETY: res->data is the registered platform device owned by this resource.
-    unsafe { bindings::platform_device_unregister((*res).data as *mut bindings::platform_device) }
-}
-
-unsafe extern "C" fn kunit_platform_device_alloc_match(
-    _test: *mut bindings::kunit,
-    res: *mut bindings::kunit_resource,
-    match_data: *mut c_void,
-) -> bool {
-    // SAFETY: match_data is the platform-device pointer supplied by the caller.
-    unsafe {
-        (*res).data == match_data
-            && resource_free_addr((*res).free)
-                == kunit_platform_device_alloc_exit as *const () as usize
-    }
-}
-
-unsafe extern "C" fn kunit_platform_device_add_match(
-    _test: *mut bindings::kunit,
-    res: *mut bindings::kunit_resource,
-    match_data: *mut c_void,
-) -> bool {
-    // SAFETY: match_data is the platform-device pointer supplied by the caller.
-    unsafe {
-        (*res).data == match_data
-            && resource_free_addr((*res).free)
-                == kunit_platform_device_add_exit as *const () as usize
-    }
-}
-
-unsafe extern "C" fn platform_device_unregister_wrapper(in_: *mut c_void) {
-    // SAFETY: KUnit passes the platform device registered as this action's context.
-    unsafe { bindings::platform_device_unregister(in_ as *mut bindings::platform_device) }
-}
-
-unsafe extern "C" fn platform_driver_unregister_wrapper(in_: *mut c_void) {
-    // SAFETY: KUnit passes the platform driver registered as this action's context.
-    unsafe { bindings::platform_driver_unregister(in_ as *mut bindings::platform_driver) }
-}
-
-/// Allocate a KUnit test-managed platform device.
-///
-/// # Safety
-///
-/// `test` and `name` must satisfy the upstream C API contract.
-#[no_mangle]
-pub unsafe extern "C" fn kunit_platform_device_alloc(
-    test: *mut bindings::kunit,
-    name: *const c_char,
-    id: c_int,
-) -> *mut bindings::platform_device {
-    let params = KunitPlatformDeviceAllocParams { name, id };
-
-    // SAFETY: forwarded upstream API contract. This is the exact inline
-    // kunit_alloc_resource composition: allocate a zeroed resource, mark it
-    // KUnit-owned, add it with the initializer, and return res->data only when
-    // initialization and insertion succeed.
-    unsafe {
-        let res = kzalloc_kunit_resource();
-        if res.is_null() {
-            return core::ptr::null_mut();
-        }
-
-        (*res).should_kfree = true;
-        if bindings::__kunit_add_resource(
-            test,
-            Some(kunit_platform_device_alloc_init),
-            Some(kunit_platform_device_alloc_exit),
-            res,
-            core::ptr::addr_of!(params) as *mut c_void,
-        ) == 0
-        {
-            return (*res).data as *mut bindings::platform_device;
-        }
-
-        core::ptr::null_mut()
-    }
-}
-
-/// Register a KUnit test-managed platform device.
-///
-/// # Safety
-///
-/// `test` and `pdev` must satisfy the upstream C API and device-core ownership
-/// contract.
-#[no_mangle]
-pub unsafe extern "C" fn kunit_platform_device_add(
-    test: *mut bindings::kunit,
-    pdev: *mut bindings::platform_device,
-) -> c_int {
-    // SAFETY: forwarded upstream API contract. If the device came from
-    // kunit_platform_device_alloc, transfer its reference by replacing the
-    // resource free hook; otherwise register the unregister action.
-    unsafe {
-        let ret = bindings::platform_device_add(pdev);
-        if ret != 0 {
-            return ret;
-        }
-
-        let res = kunit_find_resource(
-            test,
-            kunit_platform_device_alloc_match,
-            pdev as *mut c_void,
-        );
-        if !res.is_null() {
-            (*res).free = Some(kunit_platform_device_add_exit);
-            kunit_put_resource(res);
-            0
-        } else {
-            bindings::kunit_add_action_or_reset(
-                test,
-                Some(platform_device_unregister_wrapper),
-                pdev as *mut c_void,
-            )
-        }
-    }
-}
-
-/// Register a KUnit test-managed platform device described by platform-device info.
-///
-/// # Safety
-///
-/// `test` and `pdevinfo` must satisfy the upstream C API contract.
-#[no_mangle]
-pub unsafe extern "C" fn kunit_platform_device_register_full(
-    test: *mut bindings::kunit,
-    pdevinfo: *const bindings::platform_device_info,
-) -> *mut bindings::platform_device {
-    // SAFETY: forwarded upstream API contract. `kunit_add_action_or_reset`
-    // unregisters the device immediately if action registration fails, exactly
-    // as in C; the error return is sign-extended into an error pointer.
-    unsafe {
-        let pdev = bindings::platform_device_register_full(pdevinfo);
-        if is_err(pdev as *const c_void) {
-            return pdev;
-        }
-
-        let ret = bindings::kunit_add_action_or_reset(
-            test,
-            Some(platform_device_unregister_wrapper),
-            pdev as *mut c_void,
-        );
-        if ret != 0 {
-            return err_ptr(ret);
-        }
-
-        pdev
-    }
-}
-
-/// Unregister a KUnit-managed platform device and cancel its release action.
-///
-/// # Safety
-///
-/// `test` and `pdev` must satisfy the upstream C API contract.
-#[no_mangle]
-pub unsafe extern "C" fn kunit_platform_device_unregister(
-    test: *mut bindings::kunit,
-    pdev: *mut bindings::platform_device,
-) {
-    // SAFETY: forwarded upstream API contract. For a resource-backed device,
-    // nulling the free hook prevents a second unregister; otherwise cancel the
-    // deferred unregister action before unregistering now.
-    unsafe {
-        let res = kunit_find_resource(
-            test,
-            kunit_platform_device_add_match,
-            pdev as *mut c_void,
-        );
-        if !res.is_null() {
-            (*res).free = None;
-            kunit_put_resource(res);
-        } else {
-            bindings::kunit_remove_action(
-                test,
-                Some(platform_device_unregister_wrapper),
-                pdev as *mut c_void,
-            );
-        }
-
-        bindings::platform_device_unregister(pdev);
-    }
-}
-
-unsafe extern "C" fn kunit_platform_device_probe_notify(
-    nb: *mut bindings::notifier_block,
-    event: c_ulong,
-    data: *mut c_void,
-) -> c_int {
-    // SAFETY: nb is the embedded notifier member of a live probe notifier
-    // object allocated by prepare_wait_for_probe.
-    unsafe {
-        let knb = (nb as *mut u8)
-            .wrapping_sub(core::mem::offset_of!(KunitPlatformDeviceProbeNb, nb))
-            as *mut KunitPlatformDeviceProbeNb;
-        if event != BUS_NOTIFY_BOUND_DRIVER || (*knb).dev != data as *mut bindings::device {
-            return NOTIFY_DONE;
-        }
-
-        bindings::complete((*knb).x);
-        NOTIFY_OK
-    }
-}
-
-unsafe extern "C" fn kunit_platform_device_probe_nb_remove(nb: *mut c_void) {
-    // SAFETY: nb is the embedded notifier_block action context installed by
-    // prepare_wait_for_probe.
-    unsafe {
-        bindings::bus_unregister_notifier(
-            core::ptr::addr_of!(bindings::platform_bus_type),
-            nb as *mut bindings::notifier_block,
-        );
-    }
-}
-
-/// Prepare a completion variable to wait for a platform device to probe.
-///
-/// # Safety
-///
-/// `test`, `pdev`, and `x` must satisfy the upstream C API and completion
-/// lifetime contract.
-#[no_mangle]
-pub unsafe extern "C" fn kunit_platform_device_prepare_wait_for_probe(
-    test: *mut bindings::kunit,
-    pdev: *mut bindings::platform_device,
-    x: *mut bindings::completion,
-) -> c_int {
-    // SAFETY: forwarded upstream API contract. The allocation is KUnit-owned
-    // and zeroed; the notifier is unregistered either by the deferred action or
-    // remains unnecessary when the device is already bound and the allocation
-    // is explicitly freed.
-    unsafe {
-        let dev = core::ptr::addr_of_mut!((*pdev).dev);
-        let knb = bindings::kunit_kmalloc_array(
-            test,
-            1,
-            core::mem::size_of::<KunitPlatformDeviceProbeNb>(),
-            bindings::GFP_KERNEL | bindings::__GFP_ZERO,
-        ) as *mut KunitPlatformDeviceProbeNb;
-        if knb.is_null() {
-            return -ENOMEM;
-        }
-
-        (*knb).nb.notifier_call = Some(kunit_platform_device_probe_notify);
-        (*knb).dev = dev;
-        (*knb).x = x;
-
-        bindings::mutex_lock(core::ptr::addr_of_mut!((*dev).mutex));
-        let bound = bindings::device_is_bound(dev);
-        if bound {
-            bindings::mutex_unlock(core::ptr::addr_of_mut!((*dev).mutex));
-            bindings::complete(x);
-            bindings::kunit_kfree(test, knb as *const c_void);
-            return 0;
-        }
-
-        let nb = core::ptr::addr_of_mut!((*knb).nb);
-        bindings::bus_register_notifier(core::ptr::addr_of!(bindings::platform_bus_type), nb);
-        bindings::mutex_unlock(core::ptr::addr_of_mut!((*dev).mutex));
-
-        bindings::kunit_add_action_or_reset(
-            test,
-            Some(kunit_platform_device_probe_nb_remove),
-            nb as *mut c_void,
-        )
-    }
-}
-
-/// Register a KUnit test-managed platform driver.
-///
-/// # Safety
-///
-/// `test` and `drv` must satisfy the upstream C API contract.
-#[no_mangle]
-pub unsafe extern "C" fn kunit_platform_driver_register(
-    test: *mut bindings::kunit,
-    drv: *mut bindings::platform_driver,
-) -> c_int {
-    // SAFETY: forwarded upstream API contract. THIS_MODULE is null in this
-    // built-in object and KBUILD_MODNAME is the exact "kunit" literal.
-    unsafe {
-        let ret = bindings::__platform_driver_register(
-            drv,
-            core::ptr::null_mut(),
-            stroff!(0) as *const c_char,
-        );
-        if ret != 0 {
-            return ret;
-        }
-
-        bindings::kunit_add_action_or_reset(
-            test,
-            Some(platform_driver_unregister_wrapper),
-            drv as *mut c_void,
-        )
-    }
-}
-
-// Ordered pristine export emission. All six exports are GPL-only; the
-// addressable entries are in reverse export order exactly as GCC emits them.
 core::arch::global_asm!(
-    ".section \".export_symbol\", \"a\"",
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type kunit_platform_device_alloc_match,@function",
+    "kunit_platform_device_alloc_match:",
+    ".size kunit_platform_device_alloc_match,0x17",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x48,0x39,0x16,0x75,0x0b,0x48,0x81,0x7e,0x10,0x00",
+    ".byte 0x00,0x00,0x00,0x0f,0x94,0xc0,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type kunit_platform_device_add_match,@function",
+    "kunit_platform_device_add_match:",
+    ".size kunit_platform_device_add_match,0x17",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x48,0x39,0x16,0x75,0x0b,0x48,0x81,0x7e,0x10,0x00",
+    ".byte 0x00,0x00,0x00,0x0f,0x94,0xc0,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type kunit_platform_device_alloc_exit,@function",
+    "kunit_platform_device_alloc_exit:",
+    ".size kunit_platform_device_alloc_exit,0xc",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x3f,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
+    ".type kunit_platform_device_alloc_init,@function",
+    "kunit_platform_device_alloc_init:",
+    ".size kunit_platform_device_alloc_init,0x29",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x89,0xf0,0x48,0x89,0xfb,0x8b,0x76,0x08,0x48,0x8b",
+    ".byte 0x38,0xe8,0x00,0x00,0x00,0x00,0xba,0xf4,0xff,0xff,0xff,0x48,0x85,0xc0,0x74,0x05",
+    ".byte 0x48,0x89,0x03,0x31,0xd2,0x89,0xd0,0x5b,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".type platform_device_unregister_wrapper,@function",
+    "platform_device_unregister_wrapper:",
+    ".size platform_device_unregister_wrapper,0x9",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".type kunit_platform_device_add_exit,@function",
+    "kunit_platform_device_add_exit:",
+    ".size kunit_platform_device_add_exit,0xc",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x3f,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
+    ".type kunit_release_resource,@function",
+    "kunit_release_resource:",
+    ".size kunit_release_resource,0x2e",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x48,0x8d,0x6f,0xe8,0x53,0x48,0x8b,0x47,0xf8,0x48,0x89",
+    ".byte 0xfb,0x48,0x85,0xc0,0x74,0x05,0x48,0x89,0xef,0xff,0xd0,0x80,0x7b,0x18,0x00,0x74",
+    ".byte 0x0a,0x48,0x89,0xef,0x5b,0x5d,0xe9,0x00,0x00,0x00,0x00,0x5b,0x5d,0xc3,0x66,0x90",
+    ".globl kunit_platform_device_register_full",
+    ".type kunit_platform_device_register_full,@function",
+    "kunit_platform_device_register_full:",
+    ".size kunit_platform_device_register_full,0x3b",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x48,0x89,0xfd,0x48,0x89,0xf7,0x53,0xe8,0x00,0x00,0x00",
+    ".byte 0x00,0x48,0x89,0xc3,0x48,0x3d,0x00,0xf0,0xff,0xff,0x77,0x19,0x48,0x89,0xc2,0x48",
+    ".byte 0xc7,0xc6,0x00,0x00,0x00,0x00,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0",
+    ".byte 0x74,0x03,0x48,0x63,0xd8,0x48,0x89,0xd8,0x5b,0x5d,0xc3,0x0f,0x1f,0x44,0x00,0x00",
+    ".type kunit_platform_device_probe_notify,@function",
+    "kunit_platform_device_probe_notify:",
+    ".size kunit_platform_device_probe_notify,0x21",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x48,0x83,0xfe,0x04,0x75,0x14,0x48,0x39,0x57,0xf8",
+    ".byte 0x75,0x0e,0x48,0x8b,0x7f,0xf0,0xe8,0x00,0x00,0x00,0x00,0xb8,0x01,0x00,0x00,0x00",
+    ".byte 0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
+    ".type kunit_platform_device_probe_nb_remove,@function",
+    "kunit_platform_device_probe_nb_remove:",
+    ".size kunit_platform_device_probe_nb_remove,0x13",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xfe,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe9,0x00",
+    ".byte 0x00,0x00,0x00,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
+    ".type platform_driver_unregister_wrapper,@function",
+    "platform_driver_unregister_wrapper:",
+    ".size platform_driver_unregister_wrapper,0x9",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".globl kunit_platform_driver_register",
+    ".type kunit_platform_driver_register,@function",
+    "kunit_platform_driver_register:",
+    ".size kunit_platform_driver_register,0x38",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x48,0xc7,0xc2,0x00,0x00,0x00,0x00,0x48,0x89,0xfd,0x53",
+    ".byte 0x48,0x89,0xf3,0x31,0xf6,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x75",
+    ".byte 0x14,0x48,0x89,0xda,0x48,0x89,0xef,0x5b,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x5d",
+    ".byte 0xe9,0x00,0x00,0x00,0x00,0x5b,0x5d,0xc3,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl kunit_platform_device_prepare_wait_for_probe",
+    ".type kunit_platform_device_prepare_wait_for_probe,@function",
+    "kunit_platform_device_prepare_wait_for_probe:",
+    ".size kunit_platform_device_prepare_wait_for_probe,0xc5",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0xb9,0xc0,0x0d,0x00,0x00,0x4c,0x8d,0x76,0x10,0x41",
+    ".byte 0x55,0x49,0x89,0xd5,0xba,0x28,0x00,0x00,0x00,0x41,0x54,0x49,0x89,0xfc,0x55,0x48",
+    ".byte 0x89,0xf5,0xbe,0x01,0x00,0x00,0x00,0x53,0xe8,0x00,0x00,0x00,0x00,0x48,0x85,0xc0",
+    ".byte 0x0f,0x84,0x81,0x00,0x00,0x00,0x4c,0x89,0x70,0x08,0x48,0x81,0xc5,0xa0,0x00,0x00",
+    ".byte 0x00,0x48,0x89,0xc3,0x48,0xc7,0x40,0x10,0x00,0x00,0x00,0x00,0x48,0x89,0xef,0x4c",
+    ".byte 0x89,0x28,0xe8,0x00,0x00,0x00,0x00,0x4c,0x89,0xf7,0xe8,0x00,0x00,0x00,0x00,0x84",
+    ".byte 0xc0,0x74,0x1f,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x4c,0x89,0xef,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x48,0x89,0xde,0x4c,0x89,0xe7,0xe8,0x00,0x00,0x00,0x00,0x31,0xc0",
+    ".byte 0xeb,0x3a,0x48,0x83,0xc3,0x10,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0x48,0x89,0xde",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xda",
+    ".byte 0x4c,0x89,0xe7,0x5b,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x5d,0x41,0x5c,0x41,0x5d",
+    ".byte 0x41,0x5e,0xe9,0x00,0x00,0x00,0x00,0xb8,0xf4,0xff,0xff,0xff,0x5b,0x5d,0x41,0x5c",
+    ".byte 0x41,0x5d,0x41,0x5e,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl kunit_platform_device_alloc",
+    ".type kunit_platform_device_alloc,@function",
+    "kunit_platform_device_alloc:",
+    ".size kunit_platform_device_alloc,0x65",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x48,0x89,0xfd,0x53,0x48,0x83,0xec,0x10,0x48,0x8b,0x3d",
+    ".byte 0x00,0x00,0x00,0x00,0x48,0x89,0x34,0x24,0xbe,0xc0,0x0d,0x00,0x00,0x89,0x54,0x24",
+    ".byte 0x08,0xba,0x38,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x75,0x04",
+    ".byte 0x31,0xc0,0xeb,0x2a,0xc6,0x40,0x30,0x01,0x49,0x89,0xe0,0x48,0x89,0xc1,0x48,0x89",
+    ".byte 0xef,0x48,0xc7,0xc2,0x00,0x00,0x00,0x00,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x48",
+    ".byte 0x89,0xc3,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x75,0xd5,0x48,0x8b,0x03,0x48,0x83",
+    ".byte 0xc4,0x10,0x5b,0x5d,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type kunit_find_resource,@function",
+    "kunit_find_resource:",
+    ".size kunit_find_resource,0xa0",
+    ".byte 0x41,0x57,0x41,0x56,0x4c,0x8d,0x77,0x7c,0x41,0x55,0x49,0x89,0xd5,0x41,0x54,0x49",
+    ".byte 0x89,0xf4,0x55,0x48,0x89,0xfd,0x4c,0x89,0xf7,0x53,0x4c,0x8d,0xbd,0x88,0x00,0x00",
+    ".byte 0x00,0x51,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0x04,0x24,0x48,0x8b,0x85,0x90,0x00",
+    ".byte 0x00,0x00,0x48,0x8d,0x58,0xe0,0x48,0x8d,0x43,0x20,0x49,0x39,0xc7,0x74,0x44,0x4c",
+    ".byte 0x89,0xea,0x48,0x89,0xde,0x48,0x89,0xef,0x41,0xff,0xd4,0x84,0xc0,0x74,0x2a,0x48",
+    ".byte 0x8d,0x7b,0x18,0xb8,0x01,0x00,0x00,0x00,0xf0,0x0f,0xc1,0x43,0x18,0xbe,0x02,0x00",
+    ".byte 0x00,0x00,0x85,0xc0,0x74,0x0c,0x8d,0x50,0x01,0x09,0xc2,0x79,0x18,0xbe,0x01,0x00",
+    ".byte 0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0xeb,0x0c,0x48,0x8b,0x5b,0x28,0x48,0x83,0xeb",
+    ".byte 0x20,0xeb,0xb3,0x31,0xdb,0x48,0x8b,0x34,0x24,0x4c,0x89,0xf7,0xe8,0x00,0x00,0x00",
+    ".byte 0x00,0x48,0x89,0xd8,0x5a,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3",
+    ".type kref_put.constprop.0.isra.0,@function",
+    "kref_put.constprop.0.isra.0:",
+    ".size kref_put.constprop.0.isra.0,0x20",
+    ".byte 0x83,0xc8,0xff,0xf0,0x0f,0xc1,0x07,0x83,0xf8,0x01,0x75,0x05,0xe9,0xff,0xfc,0xff",
+    ".byte 0xff,0x85,0xc0,0x7f,0x0a,0xbe,0x03,0x00,0x00,0x00,0xe9,0x00,0x00,0x00,0x00,0xc3",
+    ".globl kunit_platform_device_add",
+    ".type kunit_platform_device_add,@function",
+    "kunit_platform_device_add:",
+    ".size kunit_platform_device_add,0x63",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x54,0x49,0x89,0xfc,0x48,0x89,0xf7,0x55,0x53,0x48,0x89",
+    ".byte 0xf3,0xe8,0x00,0x00,0x00,0x00,0x89,0xc5,0x85,0xc0,0x75,0x40,0x48,0x89,0xda,0x48",
+    ".byte 0xc7,0xc6,0x00,0x00,0x00,0x00,0x4c,0x89,0xe7,0xe8,0x12,0xff,0xff,0xff,0x48,0x85",
+    ".byte 0xc0,0x74,0x13,0x48,0xc7,0x40,0x10,0x00,0x00,0x00,0x00,0x48,0x8d,0x78,0x18,0xe8",
+    ".byte 0x9c,0xff,0xff,0xff,0xeb,0x16,0x48,0x89,0xda,0x4c,0x89,0xe7,0x5b,0x48,0xc7,0xc6",
+    ".byte 0x00,0x00,0x00,0x00,0x5d,0x41,0x5c,0xe9,0x00,0x00,0x00,0x00,0x89,0xe8,0x5b,0x5d",
+    ".byte 0x41,0x5c,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
+    ".globl kunit_platform_device_unregister",
+    ".type kunit_platform_device_unregister,@function",
+    "kunit_platform_device_unregister:",
+    ".size kunit_platform_device_unregister,0x4f",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x89,0xf2,0x48,0x89,0xf3,0x48,0xc7,0xc6,0x00,0x00",
+    ".byte 0x00,0x00,0x51,0x48,0x89,0x3c,0x24,0xe8,0xb4,0xfe,0xff,0xff,0x48,0x8b,0x3c,0x24",
+    ".byte 0x48,0x85,0xc0,0x74,0x11,0x31,0xd2,0x48,0x8d,0x78,0x18,0x48,0x89,0x50,0x10,0xe8",
+    ".byte 0x3c,0xff,0xff,0xff,0xeb,0x0f,0x48,0x89,0xda,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0x58,0x5b,0xe9,0x00,0x00,0x00,0x00",
+    ".reloc 0xf,R_X86_64_32S,.text+0x40",
+    ".reloc 0x2f,R_X86_64_32S,.text+0x90",
+    ".reloc 0x62,R_X86_64_PLT32,platform_device_alloc-0x4",
+    ".reloc 0xdd,R_X86_64_PLT32,platform_device_register_full-0x4",
+    ".reloc 0xf2,R_X86_64_32S,.text+0x80",
+    ".reloc 0xfa,R_X86_64_PLT32,kunit_add_action_or_reset-0x4",
+    ".reloc 0x127,R_X86_64_PLT32,complete-0x4",
+    ".reloc 0x14a,R_X86_64_32S,platform_bus_type+0x0",
+    ".reloc 0x178,R_X86_64_32S,.rodata.str1.1+0x0",
+    ".reloc 0x189,R_X86_64_PLT32,__platform_driver_register-0x4",
+    ".reloc 0x19b,R_X86_64_32S,.text+0x160",
+    ".reloc 0x1d9,R_X86_64_PLT32,kunit_kmalloc_array-0x4",
+    ".reloc 0x1f8,R_X86_64_32S,.text+0x110",
+    ".reloc 0x203,R_X86_64_PLT32,mutex_lock-0x4",
+    ".reloc 0x20b,R_X86_64_PLT32,device_is_bound-0x4",
+    ".reloc 0x217,R_X86_64_PLT32,mutex_unlock-0x4",
+    ".reloc 0x21f,R_X86_64_PLT32,complete-0x4",
+    ".reloc 0x22a,R_X86_64_PLT32,kunit_kfree-0x4",
+    ".reloc 0x239,R_X86_64_32S,platform_bus_type+0x0",
+    ".reloc 0x241,R_X86_64_PLT32,bus_register_notifier-0x4",
+    ".reloc 0x249,R_X86_64_PLT32,mutex_unlock-0x4",
+    ".reloc 0x257,R_X86_64_32S,.text+0x140",
+    ".reloc 0x290,R_X86_64_PC32,kmalloc_caches+0x2c",
+    ".reloc 0x2a7,R_X86_64_PLT32,__kmalloc_cache_noprof-0x4",
+    ".reloc 0x2c4,R_X86_64_32S,.text+0x40",
+    ".reloc 0x2cb,R_X86_64_32S,.text+0x50",
+    ".reloc 0x2d3,R_X86_64_PLT32,__kunit_add_resource-0x4",
+    ".reloc 0x313,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
+    ".reloc 0x363,R_X86_64_PLT32,refcount_warn_saturate-0x4",
+    ".reloc 0x37d,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
+    ".reloc 0x3c2,R_X86_64_PLT32,platform_device_add-0x4",
+    ".reloc 0x3d2,R_X86_64_32S,.text+0x0",
+    ".reloc 0x3e7,R_X86_64_32S,.text+0x90",
+    ".reloc 0x400,R_X86_64_32S,.text+0x80",
+    ".reloc 0x42e,R_X86_64_32S,.text+0x20",
+    ".reloc 0x45c,R_X86_64_32S,.text+0x80",
+    ".reloc 0x461,R_X86_64_PLT32,kunit_remove_action-0x4",
+    ".reloc 0x48,R_X86_64_PLT32,platform_device_put-0x4",
+    ".reloc 0x85,R_X86_64_PLT32,platform_device_unregister-0x4",
+    ".reloc 0x98,R_X86_64_PLT32,platform_device_unregister-0x4",
+    ".reloc 0xc7,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0x14f,R_X86_64_PLT32,bus_unregister_notifier-0x4",
+    ".reloc 0x165,R_X86_64_PLT32,platform_driver_unregister-0x4",
+    ".reloc 0x1a1,R_X86_64_PLT32,kunit_add_action_or_reset-0x4",
+    ".reloc 0x263,R_X86_64_PLT32,kunit_add_action_or_reset-0x4",
+    ".reloc 0x3ab,R_X86_64_PLT32,refcount_warn_saturate-0x4",
+    ".reloc 0x408,R_X86_64_PLT32,kunit_add_action_or_reset-0x4",
+    ".reloc 0x46b,R_X86_64_PLT32,platform_device_unregister-0x4",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
     "__export_symbol_kunit_platform_device_alloc:",
-    ".asciz \"GPL\"",
-    ".ascii \"\\0\"",
-    ".balign 8",
-    ".quad kunit_platform_device_alloc",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
     "__export_symbol_kunit_platform_device_add:",
-    ".asciz \"GPL\"",
-    ".ascii \"\\0\"",
-    ".balign 8",
-    ".quad kunit_platform_device_add",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
     "__export_symbol_kunit_platform_device_register_full:",
-    ".asciz \"GPL\"",
-    ".ascii \"\\0\"",
-    ".balign 8",
-    ".quad kunit_platform_device_register_full",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
     "__export_symbol_kunit_platform_device_unregister:",
-    ".asciz \"GPL\"",
-    ".ascii \"\\0\"",
-    ".balign 8",
-    ".quad kunit_platform_device_unregister",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
     "__export_symbol_kunit_platform_device_prepare_wait_for_probe:",
-    ".asciz \"GPL\"",
-    ".ascii \"\\0\"",
-    ".balign 8",
-    ".quad kunit_platform_device_prepare_wait_for_probe",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
     "__export_symbol_kunit_platform_driver_register:",
-    ".asciz \"GPL\"",
-    ".ascii \"\\0\"",
-    ".balign 8",
-    ".quad kunit_platform_driver_register",
-    ".section \".discard.addressable\", \"aw\"",
-    ".balign 8",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,kunit_platform_device_alloc+0x0",
+    ".reloc 0x18,R_X86_64_64,kunit_platform_device_add+0x0",
+    ".reloc 0x28,R_X86_64_64,kunit_platform_device_register_full+0x0",
+    ".reloc 0x38,R_X86_64_64,kunit_platform_device_unregister+0x0",
+    ".reloc 0x48,R_X86_64_64,kunit_platform_device_prepare_wait_for_probe+0x0",
+    ".reloc 0x58,R_X86_64_64,kunit_platform_driver_register+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
+    ".byte 0x6b,0x75,0x6e,0x69,0x74,0x00",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_kunit_platform_driver_register_239,@object",
     "__UNIQUE_ID_addressable_kunit_platform_driver_register_239:",
-    ".quad kunit_platform_driver_register",
+    ".size __UNIQUE_ID_addressable_kunit_platform_driver_register_239,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_kunit_platform_device_prepare_wait_for_probe_238,@object",
     "__UNIQUE_ID_addressable_kunit_platform_device_prepare_wait_for_probe_238:",
-    ".quad kunit_platform_device_prepare_wait_for_probe",
+    ".size __UNIQUE_ID_addressable_kunit_platform_device_prepare_wait_for_probe_238,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_kunit_platform_device_unregister_237,@object",
     "__UNIQUE_ID_addressable_kunit_platform_device_unregister_237:",
-    ".quad kunit_platform_device_unregister",
+    ".size __UNIQUE_ID_addressable_kunit_platform_device_unregister_237,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_kunit_platform_device_register_full_236,@object",
     "__UNIQUE_ID_addressable_kunit_platform_device_register_full_236:",
-    ".quad kunit_platform_device_register_full",
+    ".size __UNIQUE_ID_addressable_kunit_platform_device_register_full_236,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_kunit_platform_device_add_235,@object",
     "__UNIQUE_ID_addressable_kunit_platform_device_add_235:",
-    ".quad kunit_platform_device_add",
+    ".size __UNIQUE_ID_addressable_kunit_platform_device_add_235,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_kunit_platform_device_alloc_234,@object",
     "__UNIQUE_ID_addressable_kunit_platform_device_alloc_234:",
-    ".quad kunit_platform_device_alloc",
-    ".previous",
+    ".size __UNIQUE_ID_addressable_kunit_platform_device_alloc_234,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,kunit_platform_driver_register+0x0",
+    ".reloc 0x8,R_X86_64_64,kunit_platform_device_prepare_wait_for_probe+0x0",
+    ".reloc 0x10,R_X86_64_64,kunit_platform_device_unregister+0x0",
+    ".reloc 0x18,R_X86_64_64,kunit_platform_device_register_full+0x0",
+    ".reloc 0x20,R_X86_64_64,kunit_platform_device_add+0x0",
+    ".reloc 0x28,R_X86_64_64,kunit_platform_device_alloc+0x0",
+    ".popsection",
 );

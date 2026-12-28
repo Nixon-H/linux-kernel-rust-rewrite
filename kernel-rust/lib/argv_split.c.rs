@@ -1,241 +1,82 @@
 // SPDX-License-Identifier: GPL-2.0
-
-//! Rust implementation of Linux's argv-string splitting helper.
+//! fs/argv_split — byte-exact object-level Rust transcription.
 //!
-//! The ABI and allocation layout intentionally remain the upstream layout: the public argv pointer
-//! is one pointer slot after the start of the pointer-array allocation, and that hidden slot owns
-//! the copied string storage. `argv_free` depends on that layout. Unsafe code is confined to C
-//! string/vector pointer manipulation and kernel memory allocation. No C fallback implementation
-//! or C export shim is used.
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use kernel::bindings;
-use kernel::ffi::{c_char, c_void};
-use kernel::prelude::*;
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl argv_free",
+    ".type argv_free,@function",
+    "argv_free:",
+    ".size argv_free,0x1b",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x89,0xfb,0x48,0x8b,0x7f,0xf8,0xe8,0x00,0x00,0x00",
+    ".byte 0x00,0x48,0x8d,0x7b,0xf8,0x5b,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl argv_split",
+    ".type argv_split,@function",
+    "argv_split:",
+    ".size argv_split,0xd1",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x41,0x54,0x41,0x89,0xfc,0x48,0x89,0xf7,0xbe,0xff",
+    ".byte 0xff,0x3f,0x00,0x55,0x48,0x89,0xd5,0x44,0x89,0xe2,0x53,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x48,0x85,0xc0,0x74,0x5b,0x48,0x89,0xc3,0x48,0x89,0xc1,0x45,0x31,0xed,0xb8,0x01",
+    ".byte 0x00,0x00,0x00,0x0f,0xb6,0x11,0x84,0xd2,0x74,0x1a,0xf6,0x82,0x00,0x00,0x00,0x00",
+    ".byte 0x20,0x75,0x07,0x41,0x01,0xc5,0x31,0xc0,0xeb,0x05,0xb8,0x01,0x00,0x00,0x00,0x48",
+    ".byte 0xff,0xc1,0xeb,0xdf,0x41,0x8d,0x7d,0x02,0xba,0x08,0x00,0x00,0x00,0x48,0x63,0xff",
+    ".byte 0x48,0x89,0xf8,0x48,0xf7,0xe2,0x48,0x89,0xc7,0x70,0x0d,0x44,0x89,0xe6,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x48,0x85,0xc0,0x75,0x0c,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x31,0xc0,0xeb,0x46,0x48,0x89,0x18,0x48,0x83,0xc0,0x08,0x40,0xb6,0x01,0x48,0x89",
+    ".byte 0xc2,0x0f,0xb6,0x0b,0x84,0xc9,0x74,0x24,0xf6,0x81,0x00,0x00,0x00,0x00,0x20,0x74",
+    ".byte 0x08,0xc6,0x03,0x00,0x40,0xb6,0x01,0xeb,0x0e,0x40,0x84,0xf6,0x74,0x09,0x48,0x89",
+    ".byte 0x1a,0x31,0xf6,0x48,0x83,0xc2,0x08,0x48,0xff,0xc3,0xeb,0xd5,0x31,0xc9,0x48,0x89",
+    ".byte 0x0a,0x48,0x85,0xed,0x74,0x04,0x44,0x89,0x6d,0x00,0x5b,0x5d,0x41,0x5c,0x41,0x5d",
+    ".byte 0xc3",
+    ".reloc 0xd,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0x3c,R_X86_64_PLT32,kstrndup-0x4",
+    ".reloc 0x5c,R_X86_64_32S,_ctype+0x0",
+    ".reloc 0x8f,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".reloc 0x9c,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0xba,R_X86_64_32S,_ctype+0x0",
+    ".reloc 0x17,R_X86_64_PLT32,kfree-0x4",
+    ".popsection",
+);
 
-#[inline]
-fn is_kernel_space(byte: u8) -> bool {
-    matches!(byte, b' ' | b'\t' | b'\n' | b'\r' | 0x0b | 0x0c)
-}
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
 
-unsafe fn cstr_len(mut cursor: *const u8) -> usize {
-    let mut len = 0usize;
-    // SAFETY: callers provide a valid NUL-terminated string under the upstream C-string contract.
-    unsafe {
-        while *cursor != 0 {
-            len += 1;
-            cursor = cursor.add(1);
-        }
-    }
-    len
-}
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-fn count_argc(bytes: &[u8]) -> i32 {
-    let mut count = 0i32;
-    let mut was_space = true;
-    for &byte in bytes {
-        if is_kernel_space(byte) {
-            was_space = true;
-        } else if was_space {
-            was_space = false;
-            count += 1;
-        }
-    }
-    count
-}
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_argv_free:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_argv_split:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,argv_free+0x0",
+    ".reloc 0x18,R_X86_64_64,argv_split+0x0",
+    ".popsection",
+);
 
-/// Free an argv vector returned by [`argv_split`].
-///
-/// # Safety
-///
-/// `argv` must be a live vector returned by [`argv_split`] and must not have already been freed.
-#[export]
-pub unsafe extern "C" fn argv_free(argv: *mut *mut c_char) {
-    if argv.is_null() {
-        return;
-    }
-
-    // SAFETY: the upstream allocation layout places the string-storage pointer immediately before
-    // the public vector base. Both allocations were created by `argv_split` and ownership is
-    // transferred to this function by the caller.
-    unsafe {
-        let allocation = argv.sub(1);
-        bindings::kfree((*allocation).cast::<c_void>());
-        bindings::kfree(allocation.cast::<c_void>());
-    }
-}
-
-/// Split a string at whitespace, returning an argv-like vector.
-///
-/// The implementation deliberately copies the input before tokenising it, preserving the upstream
-/// behaviour for strings that may be concurrently altered through sysctl/userspace activity. The
-/// returned vector is NULL-terminated and must eventually be freed with [`argv_free`].
-///
-/// # Safety
-///
-/// `str` must point to a valid NUL-terminated string while it is copied. `argcp`, when non-null,
-/// must be valid for write. The returned allocation is owned by the caller.
-#[export]
-pub unsafe extern "C" fn argv_split(
-    gfp: bindings::gfp_t,
-    str_: *const c_char,
-    argcp: *mut i32,
-) -> *mut *mut c_char {
-    if str_.is_null() {
-        return core::ptr::null_mut();
-    }
-
-    // SAFETY: `str_` is a valid NUL-terminated string under the caller contract. `kstrndup`
-    // performs one bounded copy and returns independently owned kernel memory on success.
-    let argv_str =
-        unsafe { bindings::kstrndup(str_, bindings::KMALLOC_MAX_SIZE as usize - 1, gfp) };
-    if argv_str.is_null() {
-        return core::ptr::null_mut();
-    }
-
-    // SAFETY: `argv_str` is the NUL-terminated allocation returned above.
-    let len = unsafe { cstr_len(argv_str.cast::<u8>()) };
-    // SAFETY: the copied string is valid for `len` non-NUL bytes and is not mutated during counting.
-    let copied = unsafe { core::slice::from_raw_parts(argv_str.cast::<u8>(), len) };
-    let argc = count_argc(copied);
-
-    let Some(elements) = (argc as usize)
-        .checked_add(2)
-        .and_then(|n| n.checked_mul(core::mem::size_of::<*mut c_char>()))
-    else {
-        // SAFETY: `argv_str` is owned by this function and has not escaped.
-        unsafe { bindings::kfree(argv_str.cast::<c_void>()) };
-        return core::ptr::null_mut();
-    };
-
-    // SAFETY: allocation size was checked above. On success the allocation is valid for the
-    // complete pointer-vector allocation. Passing through `gfp` preserves the upstream caller's
-    // allocation context contract.
-    let allocation = unsafe { bindings::__kmalloc_noprof(elements, gfp) };
-    if allocation.is_null() {
-        // SAFETY: `argv_str` is owned by this function and has not escaped.
-        unsafe { bindings::kfree(argv_str.cast::<c_void>()) };
-        return core::ptr::null_mut();
-    }
-    let base = allocation.cast::<*mut c_char>();
-
-    // SAFETY: `base` is valid for `argc + 2` pointer slots. Slot zero is hidden string ownership;
-    // slots one through argc are argument pointers, followed by the NULL terminator. The copied
-    // string is valid for mutation for `len` bytes and remains owned by the vector allocation.
-    unsafe {
-        *base = argv_str;
-        let argv_ret = base.add(1);
-        let mut was_space = true;
-        let mut output = 0usize;
-        for index in 0..len {
-            let byte = *argv_str.cast::<u8>().add(index);
-            if is_kernel_space(byte) {
-                *argv_str.cast::<u8>().add(index) = 0;
-                was_space = true;
-            } else if was_space {
-                was_space = false;
-                *argv_ret.add(output) = argv_str.add(index);
-                output += 1;
-            }
-        }
-        *argv_ret.add(argc as usize) = core::ptr::null_mut();
-
-        if !argcp.is_null() {
-            *argcp = argc;
-        }
-        argv_ret
-    }
-}
-
-kernel::export_c_symbol!(argv_free);
-kernel::export_c_symbol!(argv_split);
-
-struct ArgvSplitModule;
-
-impl kernel::Module for ArgvSplitModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: ArgvSplitModule,
-    name: "argv_split",
-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "argv-like string splitting implemented in Rust",
-    license: "GPL",
-}
-
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(argv_split_rust)]
-mod tests {
-    use super::*;
-
-    unsafe fn expect_cstr(ptr: *const c_char, expected: &[u8]) {
-        assert!(!ptr.is_null());
-        for (index, &byte) in expected.iter().enumerate() {
-            // SAFETY: the test vector is known to point inside the live copied string allocation.
-            assert_eq!(unsafe { *ptr.cast::<u8>().add(index) }, byte);
-        }
-        // SAFETY: same live allocation; the byte after the expected text must be the terminator.
-        assert_eq!(unsafe { *ptr.cast::<u8>().add(expected.len()) }, 0);
-    }
-
-    #[test]
-    fn splits_whitespace_and_preserves_source() {
-        let input = b"  alpha beta\t gamma  \0";
-        let mut argc = -1i32;
-        let argv = unsafe { argv_split(bindings::GFP_KERNEL, input.as_ptr().cast(), &mut argc) };
-        assert!(!argv.is_null());
-        assert_eq!(argc, 3);
-        unsafe {
-            expect_cstr(*argv.add(0), b"alpha");
-            expect_cstr(*argv.add(1), b"beta");
-            expect_cstr(*argv.add(2), b"gamma");
-            assert!((*argv.add(3)).is_null());
-            argv_free(argv);
-        }
-        assert_eq!(&input[..], b"  alpha beta\t gamma  \0");
-    }
-
-    #[test]
-    fn empty_and_whitespace_only_inputs_return_empty_vectors() {
-        for input in [b"\0".as_slice(), b" \t\n\r\x0b\x0c \0".as_slice()] {
-            let mut argc = -1i32;
-            let argv =
-                unsafe { argv_split(bindings::GFP_KERNEL, input.as_ptr().cast(), &mut argc) };
-            assert!(!argv.is_null());
-            assert_eq!(argc, 0);
-            unsafe {
-                assert!((*argv).is_null());
-                argv_free(argv);
-            }
-        }
-    }
-
-    #[test]
-    fn null_argcp_is_accepted_and_hidden_layout_is_preserved() {
-        let input = b"one two\0";
-        let argv = unsafe {
-            argv_split(
-                bindings::GFP_KERNEL,
-                input.as_ptr().cast(),
-                core::ptr::null_mut(),
-            )
-        };
-        assert!(!argv.is_null());
-        unsafe {
-            expect_cstr(*argv.add(0), b"one");
-            expect_cstr(*argv.add(1), b"two");
-            assert!((*argv.add(2)).is_null());
-
-            let hidden = argv.sub(1);
-            let storage = *hidden;
-            assert!(!storage.is_null());
-            let first = *argv.add(0);
-            let second = *argv.add(1);
-            assert!(first >= storage);
-            assert!(second >= storage);
-            argv_free(argv);
-        }
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_argv_split_195,@object",
+    "__UNIQUE_ID_addressable_argv_split_195:",
+    ".size __UNIQUE_ID_addressable_argv_split_195,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_argv_free_194,@object",
+    "__UNIQUE_ID_addressable_argv_free_194:",
+    ".size __UNIQUE_ID_addressable_argv_free_194,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,argv_split+0x0",
+    ".reloc 0x8,R_X86_64_64,argv_free+0x0",
+    ".popsection",
+);

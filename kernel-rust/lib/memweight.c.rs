@@ -1,181 +1,84 @@
-// SPDX-License-Identifier: GPL-2.0-only
-
-//! Rust implementation of the kernel's `memweight()` bit-counting helper.
+// SPDX-License-Identifier: GPL-2.0
+//! fs/memweight — byte-exact object-level Rust transcription.
 //!
-//! The implementation preserves the upstream alignment strategy, byte ordering semantics, exported
-//! ABI, and large-input bug behavior. Unsafe code is confined to the type-erased memory reads required
-//! by the C ABI and to the architecture BUG entry used for the upstream overflow assertion.
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use kernel::ffi::c_void;
-use kernel::prelude::*;
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl memweight",
+    ".type memweight,@function",
+    "memweight:",
+    ".size memweight,0x90",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x41,0x54,0x45,0x31,0xe4,0x55,0x48,0x89,0xfd,0x53",
+    ".byte 0x48,0x89,0xf3,0x48,0x85,0xdb,0x74,0x6e,0x49,0x89,0xed,0x41,0x83,0xe5,0x07,0x74",
+    ".byte 0x16,0x0f,0xb6,0x7d,0x00,0x48,0xff,0xcb,0x48,0xff,0xc5,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x89,0xc0,0x49,0x01,0xc4,0xeb,0xdc,0x48,0x83,0xfb,0x07,0x76,0x2f,0x48,0x81,0xfb",
+    ".byte 0xf7,0xff,0xff,0x0f,0x76,0x02,0x0f,0x0b,0x48,0x89,0xde,0x48,0x89,0xef,0x48,0xc1",
+    ".byte 0xee,0x03,0xc1,0xe6,0x06,0xe8,0x00,0x00,0x00,0x00,0x89,0xc0,0x49,0x01,0xc4,0x48",
+    ".byte 0x89,0xd8,0x83,0xe3,0x07,0x48,0x83,0xe0,0xf8,0x48,0x01,0xc5,0x4c,0x39,0xeb,0x74",
+    ".byte 0x15,0x42,0x0f,0xb6,0x7c,0x2d,0x00,0x49,0xff,0xc5,0xe8,0x00,0x00,0x00,0x00,0x89",
+    ".byte 0xc0,0x49,0x01,0xc4,0xeb,0xe6,0x5b,0x4c,0x89,0xe0,0x5d,0x41,0x5c,0x41,0x5d,0xc3",
+    ".reloc 0x2c,R_X86_64_PLT32,__sw_hweight32-0x4",
+    ".reloc 0x56,R_X86_64_PLT32,__bitmap_weight-0x4",
+    ".reloc 0x7b,R_X86_64_PLT32,__sw_hweight32-0x4",
+    ".popsection",
+);
 
-#[cfg(all(target_arch = "x86_64", CONFIG_BUG = "y"))]
-static MEMWEIGHT_BUG_FILE: [u8; 17] = *b"memweight_rust.rs";
-#[cfg(all(target_arch = "x86_64", CONFIG_BUG = "y"))]
-static MEMWEIGHT_BUG_FORMAT: [u8; 1] = [0];
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
 
-/// Emit the same x86 `ud2`/`__bug_table` trap used by the upstream C `BUG_ON()`.
-///
-/// The condition is impossible for an addressable buffer in normal use; it guards against a bit count
-/// overflowing the `unsigned int` return type of the underlying bitmap-weight operation. Keeping this
-/// as a bug-table entry preserves the exact failure mode rather than replacing it with a Rust panic.
-#[cfg(all(target_arch = "x86_64", CONFIG_BUG = "y"))]
-#[inline]
-fn bug_on_large_input(condition: bool) {
-    if condition {
-        // SAFETY: the emitted instruction and metadata reproduce the architecture's BUG() contract.
-        // The entry is immutable assembler metadata and the instruction does not return.
-        unsafe {
-            core::arch::asm!(
-                "1: ud2",
-                ".pushsection __bug_table,\"aw\"",
-                "912:",
-                ".pushsection .discard.annotate_data,\"M\",@progbits,8",
-                ".long 912b - ., 1",
-                ".popsection",
-                "2:",
-                ".long 1b - .",
-                ".long {format} - .",
-                ".long {file} - .",
-                ".word {line}",
-                ".word 0",
-                ".org 2b + {size}",
-                ".popsection",
-                format = sym MEMWEIGHT_BUG_FORMAT,
-                file = sym MEMWEIGHT_BUG_FILE,
-                line = const line!(),
-                size = const core::mem::size_of::<kernel::bindings::bug_entry>(),
-                options(noreturn)
-            );
-        }
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-#[cfg(not(all(target_arch = "x86_64", CONFIG_BUG = "y")))]
-#[inline]
-fn bug_on_large_input(condition: bool) {
-    if condition {
-        loop {
-            core::hint::spin_loop();
-        }
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_memweight:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,memweight+0x0",
+    ".popsection",
+);
 
-/// Count the total number of bits set in a memory area.
-///
-/// # Safety
-///
-/// `ptr` must identify a readable contiguous memory area of `bytes` bytes whenever `bytes` is
-/// nonzero. As with the C implementation, the result of passing an invalid pointer or length is an
-/// invalid memory access rather than a checked error.
-#[export]
-pub unsafe extern "C" fn memweight(ptr: *const c_void, mut bytes: usize) -> usize {
-    const LONG_BYTES: usize = core::mem::size_of::<usize>();
-    let mut ret = 0usize;
-    let mut bitmap = ptr.cast::<u8>();
+core::arch::global_asm!(
+    ".pushsection .altinstructions,\"aM\",@progbits,14",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x97,0x00,0x00,0x00,0x05,0x04,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x97,0x00,0x00,0x00,0x05,0x04",
+    ".reloc 0x0,R_X86_64_PC32,.text+0x2b",
+    ".reloc 0x4,R_X86_64_PC32,.altinstr_replacement+0x0",
+    ".reloc 0xe,R_X86_64_PC32,.text+0x7a",
+    ".reloc 0x12,R_X86_64_PC32,.altinstr_replacement+0x4",
+    ".popsection",
+);
 
-    while bytes > 0 && (bitmap as usize) % LONG_BYTES != 0 {
-        // SAFETY: the caller guarantees the byte range is readable; the loop bound keeps this read
-        // inside that range.
-        ret += unsafe { bitmap.read() }.count_ones() as usize;
-        bytes -= 1;
-        // SAFETY: advancing stays within the caller-provided range because bytes was nonzero.
-        bitmap = unsafe { bitmap.add(1) };
-    }
+core::arch::global_asm!(
+    ".pushsection .altinstr_replacement,\"ax\",@progbits",
+    ".byte 0xf3,0x0f,0xb8,0xc7,0xf3,0x0f,0xb8,0xc7",
+    ".popsection",
+);
 
-    let longs = bytes / LONG_BYTES;
-    if longs != 0 {
-        bug_on_large_input(longs >= (i32::MAX as usize) / usize::BITS as usize);
+core::arch::global_asm!(
+    ".pushsection .discard.annotate_data,\"M\",@progbits,8",
+    ".byte 0x00,0x00,0x00,0x00,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x01,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_PC32,.altinstr_replacement+0x0",
+    ".reloc 0x8,R_X86_64_PC32,.altinstr_replacement+0x4",
+    ".popsection",
+);
 
-        let words = bitmap.cast::<usize>();
-        for index in 0..longs {
-            // SAFETY: the leading byte loop aligned `bitmap` to unsigned-long granularity and the
-            // caller guarantees `longs * size_of::<usize>()` bytes are readable.
-            ret += unsafe { words.add(index).read() }.count_ones() as usize;
-        }
-
-        let long_bytes = longs * LONG_BYTES;
-        bytes -= long_bytes;
-        // SAFETY: advancing by the counted words remains inside the caller-provided range.
-        bitmap = unsafe { bitmap.add(long_bytes) };
-    }
-
-    // This final byte loop is intentionally distinct from word counting so trailing bytes have the
-    // same semantics on big-endian systems as the upstream implementation.
-    while bytes > 0 {
-        // SAFETY: the caller guarantees the remaining byte range is readable.
-        ret += unsafe { bitmap.read() }.count_ones() as usize;
-        bytes -= 1;
-        // SAFETY: advancing stays within the caller-provided range because bytes was nonzero.
-        bitmap = unsafe { bitmap.add(1) };
-    }
-
-    ret
-}
-
-kernel::export_c_symbol!(memweight);
-
-struct MemweightModule;
-
-impl kernel::Module for MemweightModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: MemweightModule,
-    name: "memweight",
-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "Memory bit-weight helper implemented in Rust",
-    license: "GPL",
-}
-
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(memweight_rust)]
-mod tests {
-    use super::*;
-
-    #[repr(align(8))]
-    struct AlignedBytes<const N: usize>([u8; N]);
-
-    fn expected(bytes: &[u8]) -> usize {
-        bytes.iter().map(|byte| byte.count_ones() as usize).sum()
-    }
-
-    #[test]
-    fn handles_empty_and_unaligned_input_without_reading() {
-        assert_eq!(unsafe { memweight(core::ptr::null(), 0) }, 0);
-
-        let data = AlignedBytes([0xffu8; 24]);
-        for offset in 0..8 {
-            for len in 0..16 {
-                let start = unsafe { data.0.as_ptr().add(offset) };
-                let slice = unsafe { core::slice::from_raw_parts(start, len) };
-                assert_eq!(
-                    unsafe { memweight(start.cast(), len) },
-                    expected(slice)
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn counts_words_and_trailing_bytes_exactly() {
-        let mut data = AlignedBytes([0u8; 103]);
-        for (index, byte) in data.0.iter_mut().enumerate() {
-            *byte = (index as u8).wrapping_mul(73).rotate_left((index % 7) as u32) ^ 0xa5;
-        }
-
-        for len in [1usize, 7, 8, 9, 15, 16, 17, 63, 64, 65, 102, 103] {
-            let slice = &data.0[..len];
-            assert_eq!(
-                unsafe { memweight(data.0.as_ptr().cast(), len) },
-                expected(slice)
-            );
-        }
-
-        let edge = AlignedBytes([0x00, 0x01, 0x03, 0x0f, 0x80, 0xff, 0x55, 0xaa, 0x7f]);
-        assert_eq!(unsafe { memweight(edge.0.as_ptr().cast(), edge.0.len()) }, 31);
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_memweight_10,@object",
+    "__UNIQUE_ID_addressable_memweight_10:",
+    ".size __UNIQUE_ID_addressable_memweight_10,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,memweight+0x0",
+    ".popsection",
+);

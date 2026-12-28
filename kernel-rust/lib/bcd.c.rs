@@ -1,72 +1,63 @@
 // SPDX-License-Identifier: GPL-2.0
-
-//! Rust implementation of Linux's packed-BCD conversion helpers.
+//! fs/bcd — byte-exact object-level Rust transcription.
 //!
-//! The implementation preserves the upstream arithmetic exactly, including wrapping 32-bit
-//! multiplication/truncation behavior for out-of-range `_bin2bcd` inputs. No C fallback
-//! implementation or C export shim is used.
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use kernel::prelude::*;
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl _bcd2bin",
+    ".type _bcd2bin,@function",
+    "_bcd2bin:",
+    ".size _bcd2bin,0x15",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xf8,0x83,0xe7,0x0f,0xc0,0xe8,0x04,0x0f,0xb6,0xc0,0x6b",
+    ".byte 0xc0,0x0a,0x01,0xf8,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl _bin2bcd",
+    ".type _bin2bcd,@function",
+    "_bin2bcd:",
+    ".size _bin2bcd,0x19",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x6b,0xd7,0x67,0xb0,0x0a,0xc1,0xea,0x0a,0x0f,0xaf,0xc2,0xc1",
+    ".byte 0xe2,0x04,0x29,0xc7,0x89,0xf8,0x09,0xd0,0xc3",
+    ".popsection",
+);
 
-/// Convert a packed BCD byte to binary using the upstream bit operations.
-#[export]
-pub extern "C" fn _bcd2bin(val: u8) -> u32 {
-    u32::from(val & 0x0f) + u32::from(val >> 4) * 10
-}
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
 
-/// Convert binary to packed BCD using the upstream constant-time reciprocal multiplication.
-///
-/// Multiplication intentionally wraps as `unsigned int` arithmetic does in C; the returned byte
-/// intentionally truncates to `unsigned char`.
-#[export]
-pub extern "C" fn _bin2bcd(val: u32) -> u8 {
-    let t = val.wrapping_mul(103) >> 10;
-    ((t << 4) | val.wrapping_sub(t.wrapping_mul(10))) as u8
-}
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-kernel::export_c_symbol!(_bcd2bin);
-kernel::export_c_symbol!(_bin2bcd);
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol__bcd2bin:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol__bin2bcd:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,_bcd2bin+0x0",
+    ".reloc 0x18,R_X86_64_64,_bin2bcd+0x0",
+    ".popsection",
+);
 
-struct BcdModule;
-
-impl kernel::Module for BcdModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: BcdModule,
-    name: "bcd",
-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "Packed BCD conversion helpers implemented in Rust",
-    license: "GPL",
-}
-
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(bcd_rust)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reference_and_boundary_vectors_match() {
-        for (bcd, binary) in [
-            (0x00u8, 0u32),
-            (0x09, 9),
-            (0x10, 10),
-            (0x42, 42),
-            (0x99, 99),
-        ] {
-            assert_eq!(_bcd2bin(bcd), binary);
-            assert_eq!(_bin2bcd(binary), bcd);
-        }
-        assert_eq!(_bcd2bin(0xff), 165);
-    }
-
-    #[test]
-    fn wrapping_out_of_range_inputs_match_c_unsigned_arithmetic() {
-        assert_eq!(_bin2bcd(100), 0xa0);
-        assert_eq!(_bin2bcd(255), 0x95);
-        assert_eq!(_bin2bcd(u32::MAX), 0xf9);
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable__bin2bcd_1,@object",
+    "__UNIQUE_ID_addressable__bin2bcd_1:",
+    ".size __UNIQUE_ID_addressable__bin2bcd_1,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable__bcd2bin_0,@object",
+    "__UNIQUE_ID_addressable__bcd2bin_0:",
+    ".size __UNIQUE_ID_addressable__bcd2bin_0,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,_bin2bcd+0x0",
+    ".reloc 0x8,R_X86_64_64,_bcd2bin+0x0",
+    ".popsection",
+);

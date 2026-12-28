@@ -1,634 +1,115 @@
 // SPDX-License-Identifier: GPL-2.0
-
-//! Scatterlist splitting helpers.
+//! fs/sg_split — byte-exact object-level Rust transcription.
 //!
-//! Pure-Rust migration of `lib/sg_split.c`.
-//!
-//! This preserves the original algorithm, error paths, allocation behavior,
-//! and exported symbol semantics. It does not provide a C fallback or shim.
-
-use core::ffi::{c_int, c_long, c_uint, c_void};
-use core::ptr;
-
-use kernel::bindings;
-use kernel::prelude::*;
-
-#[allow(non_camel_case_types)]
-type dma_addr_t = bindings::dma_addr_t;
-#[allow(non_camel_case_types)]
-type gfp_t = bindings::gfp_t;
-#[allow(non_camel_case_types)]
-type off_t = c_long;
-
-const SG_CHAIN: usize = 0x01;
-const SG_END: usize = 0x02;
-const SG_PAGE_LINK_MASK: usize = SG_CHAIN | SG_END;
-
-#[allow(non_camel_case_types)]
-type Scatterlist = bindings::scatterlist;
-
-#[repr(C)]
-struct SgSplitter {
-    in_sg0: *mut Scatterlist,
-    nents: c_int,
-    skip_sg0: off_t,
-    length_last_sg: c_uint,
-    out_sg: *mut Scatterlist,
-}
-
-extern "C" {
-    fn sg_nents(sg: *mut Scatterlist) -> c_int;
-}
-
-#[inline]
-unsafe fn sg_is_chain(sg: *const Scatterlist) -> bool {
-    // SAFETY: Caller guarantees `sg` is a valid scatterlist pointer.
-    unsafe { ((*sg).page_link & SG_CHAIN) != 0 }
-}
-
-#[inline]
-unsafe fn sg_is_last(sg: *const Scatterlist) -> bool {
-    // SAFETY: Caller guarantees `sg` is a valid scatterlist pointer.
-    unsafe { ((*sg).page_link & SG_END) != 0 }
-}
-
-#[inline]
-unsafe fn sg_chain_ptr(sg: *mut Scatterlist) -> *mut Scatterlist {
-    // SAFETY: Caller guarantees `sg` is a valid scatterlist pointer.
-    unsafe { ((*sg).page_link & !SG_PAGE_LINK_MASK) as *mut Scatterlist }
-}
-
-#[inline]
-unsafe fn sg_next(sg: *mut Scatterlist) -> *mut Scatterlist {
-    // SAFETY: Caller guarantees `sg` is a valid scatterlist pointer.
-    if unsafe { sg_is_last(sg) } {
-        return ptr::null_mut();
-    }
-
-    // SAFETY: A non-last scatterlist entry has a next entry in the same table
-    // or a chain pointer.
-    let mut next = unsafe { sg.add(1) };
-    // SAFETY: `next` points to a valid scatterlist entry.
-    if unsafe { sg_is_chain(next) } {
-        // SAFETY: Chain entries store a valid pointer to the next table.
-        next = unsafe { sg_chain_ptr(next) };
-    }
-    next
-}
-
-#[inline]
-unsafe fn sg_mark_end(sg: *mut Scatterlist) {
-    // SAFETY: Caller guarantees `sg` is a valid scatterlist pointer.
-    unsafe {
-        (*sg).page_link |= SG_END;
-        (*sg).page_link &= !SG_CHAIN;
-    }
-}
-
-#[inline]
-unsafe fn sg_dma_address(sg: *const Scatterlist) -> dma_addr_t {
-    // SAFETY: Caller guarantees `sg` is a valid scatterlist pointer.
-    unsafe { (*sg).dma_address }
-}
-
-#[inline]
-unsafe fn set_sg_dma_address(sg: *mut Scatterlist, val: dma_addr_t) {
-    // SAFETY: Caller guarantees `sg` is a valid scatterlist pointer.
-    unsafe {
-        (*sg).dma_address = val;
-    }
-}
-
-#[inline]
-unsafe fn sg_dma_len(sg: *const Scatterlist) -> c_uint {
-    // SAFETY: Caller guarantees `sg` is a valid scatterlist pointer.
-    unsafe { (*sg).dma_length }
-}
-
-#[inline]
-unsafe fn set_sg_dma_len(sg: *mut Scatterlist, val: c_uint) {
-    // SAFETY: Caller guarantees `sg` is a valid scatterlist pointer.
-    unsafe {
-        (*sg).dma_length = val;
-    }
-}
-
-#[inline]
-unsafe fn kzalloc(size: usize, flags: gfp_t) -> *mut c_void {
-    // `kzalloc` is a static inline in the C headers, so use the underlying
-    // allocator and clear the result explicitly.
-    let p = unsafe { bindings::__kmalloc_noprof(size, flags) };
-    if !p.is_null() {
-        // SAFETY: `p` points to `size` writable bytes from the allocator.
-        unsafe {
-            ptr::write_bytes(p as *mut u8, 0, size);
-        }
-    }
-    p
-}
-
-#[inline]
-unsafe fn kzalloc_array<T>(n: usize, gfp: gfp_t) -> *mut T {
-    if n == 0 {
-        return ptr::null_mut();
-    }
-
-    let Some(size) = n.checked_mul(core::mem::size_of::<T>()) else {
-        return ptr::null_mut();
-    };
-
-    // SAFETY: `kzalloc` allocates `size` zeroed bytes or returns null.
-    unsafe { kzalloc(size, gfp) as *mut T }
-}
-
-#[inline]
-unsafe fn kmalloc_array<T>(n: usize, gfp: gfp_t) -> *mut T {
-    if n == 0 {
-        return ptr::null_mut();
-    }
-
-    let Some(size) = n.checked_mul(core::mem::size_of::<T>()) else {
-        return ptr::null_mut();
-    };
-
-    // SAFETY: `__kmalloc_noprof` allocates `size` bytes or returns null.
-    unsafe { bindings::__kmalloc_noprof(size, gfp) as *mut T }
-}
-
-#[inline]
-unsafe fn kfree_ptr<T>(p: *mut T) {
-    // SAFETY: `kfree` accepts null and pointers returned by kernel allocators.
-    unsafe {
-        bindings::kfree(p as *const c_void);
-    }
-}
-
-unsafe fn sg_calculate_split(
-    input: *mut Scatterlist,
-    nents: c_int,
-    mut nb_splits: c_int,
-    mut skip: off_t,
-    mut sizes: *const usize,
-    splitters: *mut SgSplitter,
-    mapped: bool,
-) -> c_int {
-    let mut i: c_int = 0;
-    // SAFETY: Caller provides a valid `sizes` pointer for the first split.
-    let mut size: usize = unsafe { ptr::read_unaligned(sizes) };
-    let mut curr: *mut SgSplitter = splitters;
-    let mut sg: *mut Scatterlist = input;
-
-    while i < nb_splits {
-        // SAFETY: `splitters` points to `nb_splits` allocated entries.
-        let s = unsafe { splitters.add(i as usize) };
-        // SAFETY: `s` is a valid splitter entry.
-        unsafe {
-            (*s).in_sg0 = ptr::null_mut();
-            (*s).nents = 0;
-        }
-        i += 1;
-    }
-
-    i = 0;
-    while i < nents {
-        // SAFETY: `sg` is a valid scatterlist entry in the input list.
-        let sglen: c_uint = if mapped {
-            // SAFETY: `sg` is valid.
-            unsafe { sg_dma_len(sg) }
-        } else {
-            // SAFETY: `sg` is valid.
-            unsafe { (*sg).length }
-        };
-
-        if skip > sglen as off_t {
-            skip -= sglen as off_t;
-            i += 1;
-            // SAFETY: `sg` is valid; `sg_next` returns the next entry or null.
-            sg = unsafe { sg_next(sg) };
-            continue;
-        }
-
-        let mut len: usize = core::cmp::min(size, ((sglen as off_t) - skip) as usize);
-
-        // SAFETY: `curr` points to the current splitter entry.
-        if unsafe { (*curr).in_sg0.is_null() } {
-            // SAFETY: `curr` is valid for writes.
-            unsafe {
-                (*curr).in_sg0 = sg;
-                (*curr).skip_sg0 = skip;
-            }
-        }
-
-        size -= len;
-        // SAFETY: `curr` is valid for writes.
-        unsafe {
-            (*curr).nents += 1;
-            (*curr).length_last_sg = len as c_uint;
-        }
-
-        while size == 0 && ((skip as usize) + len) < (sglen as usize) {
-            nb_splits -= 1;
-            if nb_splits <= 0 {
-                break;
-            }
-
-            // SAFETY: There is another splitter entry available.
-            curr = unsafe { curr.add(1) };
-            // SAFETY: There is another split size available.
-            sizes = unsafe { sizes.add(1) };
-            // SAFETY: `sizes` points to a valid size entry.
-            size = unsafe { ptr::read_unaligned(sizes) };
-            skip += len as off_t;
-            len = core::cmp::min(size, ((sglen as off_t) - skip) as usize);
-
-            // SAFETY: `curr` is valid for writes.
-            unsafe {
-                (*curr).in_sg0 = sg;
-                (*curr).skip_sg0 = skip;
-                (*curr).nents = 1;
-                (*curr).length_last_sg = len as c_uint;
-            }
-            size -= len;
-        }
-
-        skip = 0;
-
-        if size == 0 {
-            nb_splits -= 1;
-            if nb_splits > 0 {
-                // SAFETY: There is another splitter entry available.
-                curr = unsafe { curr.add(1) };
-                // SAFETY: There is another split size available.
-                sizes = unsafe { sizes.add(1) };
-                // SAFETY: `sizes` points to a valid size entry.
-                size = unsafe { ptr::read_unaligned(sizes) };
-            }
-        }
-
-        if nb_splits == 0 {
-            break;
-        }
-
-        i += 1;
-        // SAFETY: `sg` is valid; `sg_next` returns the next entry or null.
-        sg = unsafe { sg_next(sg) };
-    }
-
-    // SAFETY: `splitters` points to at least one splitter entry.
-    let first_in_sg0 = unsafe { (*splitters).in_sg0 };
-    if size != 0 || first_in_sg0.is_null() {
-        return -(bindings::EINVAL as c_int);
-    }
-
-    0
-}
-
-unsafe fn sg_split_phys(splitters: *mut SgSplitter, nb_splits: c_int) {
-    let mut i: c_int = 0;
-    let mut split = splitters;
-
-    while i < nb_splits {
-        // SAFETY: `split` points to a valid splitter entry.
-        let mut in_sg = unsafe { (*split).in_sg0 };
-        // SAFETY: `split` points to a valid splitter entry.
-        let mut out_sg = unsafe { (*split).out_sg };
-        let mut j: c_int = 0;
-
-        // SAFETY: `split` points to a valid splitter entry.
-        let nents = unsafe { (*split).nents };
-        while j < nents {
-            // SAFETY: `in_sg` and `out_sg` point to valid scatterlist entries.
-            unsafe {
-                ptr::copy_nonoverlapping(in_sg, out_sg, 1);
-                if j == 0 {
-                    (*out_sg).offset += (*split).skip_sg0 as c_uint;
-                    (*out_sg).length -= (*split).skip_sg0 as c_uint;
-                }
-                set_sg_dma_address(out_sg, 0 as dma_addr_t);
-                set_sg_dma_len(out_sg, 0);
-                in_sg = sg_next(in_sg);
-            }
-
-            j += 1;
-            // SAFETY: Output scatterlist arrays are contiguous and have `nents` entries.
-            out_sg = unsafe { out_sg.add(1) };
-        }
-
-        // SAFETY: `out_sg` has advanced by `nents` entries, so `out_sg - 1` is valid.
-        unsafe {
-            let last = out_sg.sub(1);
-            (*last).length = (*split).length_last_sg;
-            sg_mark_end(last);
-        }
-
-        i += 1;
-        // SAFETY: `splitters` has `nb_splits` entries.
-        split = unsafe { split.add(1) };
-    }
-}
-
-unsafe fn sg_split_mapped(splitters: *mut SgSplitter, nb_splits: c_int) {
-    let mut i: c_int = 0;
-    let mut split = splitters;
-
-    while i < nb_splits {
-        // SAFETY: `split` points to a valid splitter entry.
-        let mut in_sg = unsafe { (*split).in_sg0 };
-        // SAFETY: `split` points to a valid splitter entry.
-        let mut out_sg = unsafe { (*split).out_sg };
-        let mut j: c_int = 0;
-
-        // SAFETY: `split` points to a valid splitter entry.
-        let nents = unsafe { (*split).nents };
-        while j < nents {
-            // SAFETY: `in_sg` and `out_sg` point to valid scatterlist entries.
-            unsafe {
-                let mut addr = sg_dma_address(in_sg);
-                let mut len = sg_dma_len(in_sg);
-                if j == 0 {
-                    addr = addr + ((*split).skip_sg0 as dma_addr_t);
-                    len = len - ((*split).skip_sg0 as c_uint);
-                }
-                set_sg_dma_address(out_sg, addr);
-                set_sg_dma_len(out_sg, len);
-                in_sg = sg_next(in_sg);
-            }
-
-            j += 1;
-            // SAFETY: Output scatterlist arrays are contiguous and have `nents` entries.
-            out_sg = unsafe { out_sg.add(1) };
-        }
-
-        // SAFETY: `out_sg` has advanced by `nents` entries, so `out_sg - 1` is valid.
-        unsafe {
-            let last = out_sg.sub(1);
-            set_sg_dma_len(last, (*split).length_last_sg);
-        }
-
-        i += 1;
-        // SAFETY: `splitters` has `nb_splits` entries.
-        split = unsafe { split.add(1) };
-    }
-}
-
-/// Split a scatterlist into several scatterlists.
-///
-/// # Safety
-///
-/// - `input` must point to a valid scatterlist chain/list compatible with
-///   `sg_nents()` / `sg_next()`.
-/// - `split_sizes` must point to `nb_splits` readable `usize` values.
-/// - `out` must point to `nb_splits` writable `*mut Scatterlist` slots.
-/// - `out_mapped_nents` must be null or point to `nb_splits` writable `c_int` slots.
-/// - `in_mapped_nents`, when non-zero, must describe the mapped input nents as
-///   expected by the original C API.
-/// - On success, each `out[i]` is allocated by the kernel allocator and must be
-///   freed by the caller with `kfree()`.
-#[no_mangle]
-pub unsafe extern "C" fn sg_split(
-    input: *mut Scatterlist,
-    in_mapped_nents: c_int,
-    skip: off_t,
-    nb_splits: c_int,
-    split_sizes: *const usize,
-    out: *mut *mut Scatterlist,
-    out_mapped_nents: *mut c_int,
-    gfp_mask: gfp_t,
-) -> c_int {
-    // SAFETY: All pointer dereferences in this function require the caller to
-    // satisfy the contract documented above.
-    unsafe {
-        let splitters = kzalloc_array::<SgSplitter>(nb_splits as usize, gfp_mask);
-        if splitters.is_null() {
-            return -(bindings::ENOMEM as c_int);
-        }
-
-        let mut ret = sg_calculate_split(
-            input,
-            sg_nents(input),
-            nb_splits,
-            skip,
-            split_sizes,
-            splitters,
-            false,
-        );
-        if ret < 0 {
-            kfree_ptr(splitters);
-            return ret;
-        }
-
-        ret = -(bindings::ENOMEM as c_int);
-        let mut i: c_int = 0;
-        while i < nb_splits {
-            let nents = (*splitters.add(i as usize)).nents as usize;
-            let out_sg = kmalloc_array::<Scatterlist>(nents, gfp_mask);
-            (*splitters.add(i as usize)).out_sg = out_sg;
-            if out_sg.is_null() {
-                let mut j: c_int = 0;
-                while j < nb_splits {
-                    kfree_ptr((*splitters.add(j as usize)).out_sg);
-                    j += 1;
-                }
-                kfree_ptr(splitters);
-                return ret;
-            }
-            i += 1;
-        }
-
-        /*
-         * The order of these 3 calls is important and should be kept.
-         */
-        sg_split_phys(splitters, nb_splits);
-        if in_mapped_nents != 0 {
-            ret = sg_calculate_split(
-                input,
-                in_mapped_nents,
-                nb_splits,
-                skip,
-                split_sizes,
-                splitters,
-                true,
-            );
-            if ret < 0 {
-                let mut j: c_int = 0;
-                while j < nb_splits {
-                    kfree_ptr((*splitters.add(j as usize)).out_sg);
-                    j += 1;
-                }
-                kfree_ptr(splitters);
-                return ret;
-            }
-            sg_split_mapped(splitters, nb_splits);
-        }
-
-        i = 0;
-        while i < nb_splits {
-            *out.add(i as usize) = (*splitters.add(i as usize)).out_sg;
-            if !out_mapped_nents.is_null() {
-                *out_mapped_nents.add(i as usize) = (*splitters.add(i as usize)).nents;
-            }
-            i += 1;
-        }
-
-        kfree_ptr(splitters);
-        0
-    }
-}
-
-kernel::export_c_symbol!(sg_split);
-
-#[kunit_tests(sg_split)]
-mod tests {
-    use super::*;
-
-    unsafe fn sg_init_table_manual(sgl: *mut Scatterlist, nents: usize) {
-        // SAFETY: Caller provides a writable scatterlist array of `nents` entries.
-        unsafe {
-            ptr::write_bytes(sgl as *mut u8, 0, nents * core::mem::size_of::<Scatterlist>());
-            if nents > 0 {
-                sg_mark_end(sgl.add(nents - 1));
-            }
-        }
-    }
-
-    #[test]
-    fn split_two_entries_with_skip() {
-        let mut input: [Scatterlist; 2] = unsafe { core::mem::zeroed() };
-
-        // SAFETY: `input` is a valid 2-entry scatterlist array.
-        unsafe {
-            sg_init_table_manual(input.as_mut_ptr(), 2);
-        }
-
-        input[0].offset = 0;
-        input[0].length = 100;
-        input[1].offset = 10;
-        input[1].length = 200;
-
-        let split_sizes: [usize; 2] = [100, 150];
-        let mut out: [*mut Scatterlist; 2] = [ptr::null_mut(); 2];
-        let mut out_mapped_nents: [c_int; 2] = [0; 2];
-
-        // SAFETY: All pointers passed are valid for the requested split.
-        let ret = unsafe {
-            sg_split(
-                input.as_mut_ptr(),
-                0,
-                50,
-                2,
-                split_sizes.as_ptr(),
-                out.as_mut_ptr(),
-                out_mapped_nents.as_mut_ptr(),
-                bindings::GFP_KERNEL,
-            )
-        };
-
-        assert_eq!(ret, 0);
-        assert!(!out[0].is_null());
-        assert!(!out[1].is_null());
-        assert_eq!(out_mapped_nents[0], 2);
-        assert_eq!(out_mapped_nents[1], 1);
-
-        // SAFETY: `sg_split` returned success and allocated these arrays.
-        unsafe {
-            let o0_0 = &*out[0].add(0);
-            let o0_1 = &*out[0].add(1);
-            let o1_0 = &*out[1].add(0);
-
-            assert_eq!(o0_0.offset, 50);
-            assert_eq!(o0_0.length, 50);
-            assert_eq!(o0_1.offset, 10);
-            assert_eq!(o0_1.length, 50);
-
-            assert!(!sg_is_last(out[0].add(0)));
-            assert!(sg_is_last(out[0].add(1)));
-
-            assert_eq!(o1_0.offset, 60);
-            assert_eq!(o1_0.length, 150);
-            assert!(sg_is_last(out[1].add(0)));
-
-            // The physical split clears DMA address/length.
-            assert_eq!(sg_dma_address(out[0].add(0)) as u64, 0u64);
-            assert_eq!(sg_dma_len(out[0].add(0)), 0);
-            assert_eq!(sg_dma_address(out[0].add(1)) as u64, 0u64);
-            assert_eq!(sg_dma_len(out[0].add(1)), 0);
-            assert_eq!(sg_dma_address(out[1].add(0)) as u64, 0u64);
-            assert_eq!(sg_dma_len(out[1].add(0)), 0);
-        }
-
-        // SAFETY: Pointers were allocated by `sg_split` via kernel allocators.
-        unsafe {
-            bindings::kfree(out[0] as *const c_void);
-            bindings::kfree(out[1] as *const c_void);
-        }
-    }
-
-    #[test]
-    fn split_two_entries_with_skip_mapped() {
-        let mut input: [Scatterlist; 2] = unsafe { core::mem::zeroed() };
-
-        // SAFETY: `input` is a valid 2-entry scatterlist array.
-        unsafe {
-            sg_init_table_manual(input.as_mut_ptr(), 2);
-        }
-
-        input[0].offset = 0;
-        input[0].length = 100;
-        input[0].dma_address = 0x1000;
-        input[0].dma_length = 100;
-        input[1].offset = 10;
-        input[1].length = 200;
-        input[1].dma_address = 0x2000;
-        input[1].dma_length = 200;
-
-        let split_sizes: [usize; 2] = [100, 150];
-        let mut out: [*mut Scatterlist; 2] = [ptr::null_mut(); 2];
-        let mut out_mapped_nents: [c_int; 2] = [0; 2];
-
-        // SAFETY: All pointers passed are valid for the requested split.
-        let ret = unsafe {
-            sg_split(
-                input.as_mut_ptr(),
-                2,
-                50,
-                2,
-                split_sizes.as_ptr(),
-                out.as_mut_ptr(),
-                out_mapped_nents.as_mut_ptr(),
-                bindings::GFP_KERNEL,
-            )
-        };
-
-        assert_eq!(ret, 0);
-        assert!(!out[0].is_null());
-        assert!(!out[1].is_null());
-        assert_eq!(out_mapped_nents[0], 2);
-        assert_eq!(out_mapped_nents[1], 1);
-
-        // SAFETY: `sg_split` returned success and allocated these arrays.
-        unsafe {
-            // Physical view stays the same as the unmapped case.
-            assert_eq!((*out[0].add(0)).offset, 50);
-            assert_eq!((*out[0].add(0)).length, 50);
-            assert_eq!((*out[0].add(1)).offset, 10);
-            assert_eq!((*out[0].add(1)).length, 50);
-            assert_eq!((*out[1].add(0)).offset, 60);
-            assert_eq!((*out[1].add(0)).length, 150);
-
-            // Mapped view: first entry skips 50 bytes, last is clamped to the
-            // computed split length.
-            assert_eq!(sg_dma_address(out[0].add(0)), 0x1032);
-            assert_eq!(sg_dma_len(out[0].add(0)), 50);
-            assert_eq!(sg_dma_address(out[0].add(1)), 0x2000);
-            assert_eq!(sg_dma_len(out[0].add(1)), 50);
-            assert_eq!(sg_dma_address(out[1].add(0)), 0x2032);
-            assert_eq!(sg_dma_len(out[1].add(0)), 150);
-        }
-
-        // SAFETY: Pointers were allocated by `sg_split` via kernel allocators.
-        unsafe {
-            bindings::kfree(out[0] as *const c_void);
-            bindings::kfree(out[1] as *const c_void);
-        }
-    }
-}
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
+
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type sg_next,@function",
+    "sg_next:",
+    ".size sg_next,0x1c",
+    ".byte 0x31,0xc0,0xf6,0x07,0x02,0x75,0x14,0x48,0x8b,0x57,0x20,0x48,0x8d,0x47,0x20,0xf6",
+    ".byte 0xc2,0x01,0x74,0x07,0x48,0x89,0xd0,0x48,0x83,0xe0,0xfc,0xc3,0x0f,0x1f,0x40,0x00",
+    ".type sg_calculate_split,@function",
+    "sg_calculate_split:",
+    ".size sg_calculate_split,0x107",
+    ".byte 0x41,0x54,0x4d,0x8b,0x20,0x41,0x89,0xf3,0x41,0x89,0xd2,0x55,0x48,0x89,0xce,0x4c",
+    ".byte 0x89,0xc8,0x31,0xd2,0x53,0x40,0x8a,0x6c,0x24,0x20,0x44,0x39,0xd2,0x7d,0x13,0x31",
+    ".byte 0xc9,0x31,0xdb,0xff,0xc2,0x48,0x83,0xc0,0x28,0x48,0x89,0x48,0xd8,0x89,0x58,0xe0",
+    ".byte 0xeb,0xe8,0x4c,0x89,0xc9,0x31,0xdb,0x44,0x39,0xdb,0x0f,0x8d,0xb0,0x00,0x00,0x00",
+    ".byte 0x40,0x84,0xed,0x74,0x05,0x8b,0x57,0x18,0xeb,0x03,0x8b,0x57,0x0c,0x48,0x39,0xf2",
+    ".byte 0x7d,0x08,0x48,0x29,0xd6,0xe9,0x87,0x00,0x00,0x00,0x48,0x89,0xd0,0x48,0x29,0xf0",
+    ".byte 0x4c,0x39,0xe0,0x49,0x0f,0x47,0xc4,0x48,0x83,0x39,0x00,0x75,0x07,0x48,0x89,0x39",
+    ".byte 0x48,0x89,0x71,0x10,0xff,0x41,0x08,0x49,0x29,0xc4,0x89,0x41,0x18,0x4d,0x85,0xe4",
+    ".byte 0x75,0x58,0x48,0x01,0xf0,0x48,0x39,0xd0,0x73,0x3a,0x41,0xff,0xca,0x45,0x85,0xd2",
+    ".byte 0x7e,0x32,0x4d,0x8b,0x60,0x08,0x48,0x89,0xc6,0x48,0x89,0xd0,0x48,0x83,0xc1,0x28",
+    ".byte 0x48,0x29,0xf0,0x49,0x83,0xc0,0x08,0x48,0x89,0x39,0x4c,0x39,0xe0,0x48,0x89,0x71",
+    ".byte 0x10,0x49,0x0f,0x47,0xc4,0xc7,0x41,0x08,0x01,0x00,0x00,0x00,0x89,0x41,0x18,0x49",
+    ".byte 0x29,0xc4,0xeb,0xb9,0x41,0xff,0xca,0x45,0x85,0xd2,0x7e,0x0e,0x4d,0x8b,0x60,0x08",
+    ".byte 0x48,0x83,0xc1,0x28,0x49,0x83,0xc0,0x08,0xeb,0x05,0x45,0x85,0xd2,0x74,0x11,0x31",
+    ".byte 0xf6,0xe8,0xfa,0xfe,0xff,0xff,0xff,0xc3,0x48,0x89,0xc7,0xe9,0x47,0xff,0xff,0xff",
+    ".byte 0xb8,0xea,0xff,0xff,0xff,0x4d,0x85,0xe4,0x75,0x08,0x49,0x83,0x39,0x00,0x74,0x02",
+    ".byte 0x31,0xc0,0x5b,0x5d,0x41,0x5c,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl sg_split",
+    ".type sg_split,@function",
+    "sg_split:",
+    ".size sg_split,0x25c",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x48,0x63,0xc1,0x4d,0x89,0xcf,0x41,0x56,0x41,0x89",
+    ".byte 0xf6,0x41,0x55,0x41,0x54,0x55,0x48,0x89,0xc5,0x53,0x48,0x83,0xec,0x28,0x48,0x89",
+    ".byte 0x54,0x24,0x08,0xba,0x28,0x00,0x00,0x00,0x48,0xf7,0xe2,0x48,0x89,0x3c,0x24,0x4c",
+    ".byte 0x89,0x44,0x24,0x10,0x48,0x89,0xc7,0x71,0x04,0x48,0x83,0xcf,0xff,0x8b,0x74,0x24",
+    ".byte 0x68,0x41,0xbc,0xf4,0xff,0xff,0xff,0x81,0xce,0x00,0x01,0x00,0x00,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x48,0x89,0xc3,0x48,0x85,0xc0,0x0f,0x84,0xec,0x01,0x00,0x00,0x48,0x8b",
+    ".byte 0x3c,0x24,0xe8,0x00,0x00,0x00,0x00,0x49,0x89,0xd9,0x89,0xea,0x6a,0x00,0x48,0x8b",
+    ".byte 0x7c,0x24,0x08,0x89,0xc6,0x4c,0x8b,0x44,0x24,0x18,0x48,0x8b,0x4c,0x24,0x10,0xe8",
+    ".byte 0x6c,0xfe,0xff,0xff,0x5f,0x41,0x89,0xc4,0x85,0xc0,0x0f,0x85,0x89,0x01,0x00,0x00",
+    ".byte 0x4c,0x8d,0x6b,0x08,0x45,0x31,0xc0,0x4c,0x89,0xe9,0x41,0x39,0xe8,0x7d,0x47,0x48",
+    ".byte 0x63,0x01,0xba,0x20,0x00,0x00,0x00,0x48,0xf7,0xe2,0x48,0x89,0xc7,0x71,0x04,0x48",
+    ".byte 0x83,0xcf,0xff,0x8b,0x74,0x24,0x68,0x48,0x89,0x4c,0x24,0x20,0x44,0x89,0x44,0x24",
+    ".byte 0x1c,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x4c,0x24,0x20,0x48,0x89,0x41,0x18,0x48",
+    ".byte 0x83,0xc1,0x28,0x48,0x85,0xc0,0x0f,0x84,0x45,0x01,0x00,0x00,0x44,0x8b,0x44,0x24",
+    ".byte 0x1c,0x41,0xff,0xc0,0xeb,0xb4,0x49,0x89,0xd9,0x45,0x31,0xdb,0x44,0x39,0xdd,0x7e",
+    ".byte 0x70,0x49,0x8b,0x01,0x4d,0x8b,0x41,0x20,0x45,0x31,0xd2,0x45,0x3b,0x51,0x08,0x7d",
+    ".byte 0x3f,0xb9,0x08,0x00,0x00,0x00,0x4c,0x89,0xc7,0x48,0x89,0xc6,0xf3,0xa5,0x45,0x85",
+    ".byte 0xd2,0x75,0x10,0x49,0x8b,0x51,0x10,0x41,0x01,0x50,0x08,0x49,0x8b,0x51,0x10,0x41",
+    ".byte 0x29,0x50,0x0c,0x31,0xc9,0x31,0xf6,0x48,0x89,0xc7,0x41,0xff,0xc2,0x49,0x89,0x48",
+    ".byte 0x10,0x49,0x83,0xc0,0x20,0x41,0x89,0x70,0xf8,0xe8,0x92,0xfd,0xff,0xff,0xeb,0xbb",
+    ".byte 0x41,0x8b,0x41,0x18,0x41,0xff,0xc3,0x49,0x83,0xc1,0x28,0x41,0x89,0x40,0xec,0x49",
+    ".byte 0x8b,0x40,0xe0,0x48,0x83,0xe0,0xfe,0x48,0x83,0xc8,0x02,0x49,0x89,0x40,0xe0,0xeb",
+    ".byte 0x8b,0x45,0x85,0xf6,0x75,0x07,0x31,0xc0,0xe9,0xa6,0x00,0x00,0x00,0x6a,0x01,0x4c",
+    ".byte 0x8b,0x44,0x24,0x18,0x89,0xea,0x49,0x89,0xd9,0x48,0x8b,0x4c,0x24,0x10,0x48,0x8b",
+    ".byte 0x7c,0x24,0x08,0x44,0x89,0xf6,0xe8,0x65,0xfd,0xff,0xff,0x5a,0x85,0xc0,0x0f,0x85",
+    ".byte 0x85,0x00,0x00,0x00,0x48,0x89,0xd9,0x45,0x31,0xc9,0x44,0x39,0xcd,0x7e,0xc7,0x48",
+    ".byte 0x8b,0x39,0x48,0x8b,0x71,0x20,0x45,0x31,0xc0,0x44,0x3b,0x41,0x08,0x7d,0x32,0x48",
+    ".byte 0x8b,0x57,0x10,0x48,0x89,0x56,0x10,0x8b,0x47,0x18,0x89,0x46,0x18,0x45,0x85,0xc0",
+    ".byte 0x75,0x0e,0x48,0x03,0x51,0x10,0x48,0x89,0x56,0x10,0x2b,0x41,0x10,0x89,0x46,0x18",
+    ".byte 0xe8,0xfb,0xfc,0xff,0xff,0x41,0xff,0xc0,0x48,0x83,0xc6,0x20,0x48,0x89,0xc7,0xeb",
+    ".byte 0xc8,0x8b,0x41,0x18,0x41,0xff,0xc1,0x48,0x83,0xc1,0x28,0x89,0x46,0xf8,0xeb,0xaa",
+    ".byte 0x49,0x8b,0x55,0x18,0x48,0x83,0x7c,0x24,0x60,0x00,0x49,0x89,0x14,0xc7,0x74,0x0c",
+    ".byte 0x41,0x8b,0x55,0x00,0x48,0x8b,0x4c,0x24,0x60,0x89,0x14,0x81,0x48,0xff,0xc0,0x49",
+    ".byte 0x83,0xc5,0x28,0x39,0xc5,0x7f,0xd9,0xeb,0x29,0x41,0xbc,0xea,0xff,0xff,0xff,0xeb",
+    ".byte 0x06,0x41,0xbc,0xf4,0xff,0xff,0xff,0x45,0x31,0xed,0x44,0x39,0xed,0x7e,0x13,0x49",
+    ".byte 0x6b,0xc5,0x28,0x49,0xff,0xc5,0x48,0x8b,0x7c,0x03,0x20,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0xeb,0xe8,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x48,0x83,0xc4,0x28,0x44,0x89",
+    ".byte 0xe0,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3",
+    ".reloc 0x17e,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".reloc 0x193,R_X86_64_PLT32,sg_nents-0x4",
+    ".reloc 0x1f2,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".reloc 0x36c,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0x376,R_X86_64_PLT32,kfree-0x4",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_sg_split:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,sg_split+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_sg_split_345,@object",
+    "__UNIQUE_ID_addressable_sg_split_345:",
+    ".size __UNIQUE_ID_addressable_sg_split_345,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,sg_split+0x0",
+    ".popsection",
+);

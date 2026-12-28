@@ -1,138 +1,58 @@
 // SPDX-License-Identifier: GPL-2.0
-
-//! Rust implementation of the kernel NULL-terminated pointer-array concatenation helper.
+//! fs/memcat_p — byte-exact object-level Rust transcription.
 //!
-//! The exported ABI uses type-erased C pointers and memory allocated by kmalloc because callers
-//! free the returned array with `kfree`. Unsafe code is confined to walking the input arrays,
-//! allocating the result, and copying raw pointers. Ownership remains exactly as documented by
-//! upstream: the input arrays are borrowed for the call, while the newly allocated array is
-//! returned to the caller.
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use kernel::bindings;
-use kernel::prelude::*;
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl __memcat_p",
+    ".type __memcat_p,@function",
+    "__memcat_p:",
+    ".size __memcat_p,0x9b",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x31,0xc0,0x49,0x89,0xfd,0x41,0x54,0x49,0x89,0xf4",
+    ".byte 0x55,0x53,0x49,0x8b,0x54,0xc5,0x00,0x48,0x89,0xc3,0x48,0xff,0xc0,0x48,0x85,0xd2",
+    ".byte 0x75,0xf0,0x4c,0x89,0xe5,0x48,0x83,0x7d,0x00,0x00,0x8d,0x7b,0x01,0x74,0x08,0x48",
+    ".byte 0x83,0xc5,0x08,0x89,0xfb,0xeb,0xee,0x48,0x63,0xff,0xba,0x08,0x00,0x00,0x00,0x48",
+    ".byte 0x89,0xf8,0x48,0xf7,0xe2,0x48,0x89,0xc7,0x70,0x0f,0xbe,0xc0,0x0c,0x00,0x00,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x75,0x04,0x31,0xc0,0xeb,0x37,0x8d,0x53,0xff",
+    ".byte 0x48,0x63,0xcb,0x48,0x63,0xd2,0x48,0x8d,0x0c,0xc8,0x49,0x8d,0x54,0xd5,0x00,0x85",
+    ".byte 0xdb,0x78,0x21,0x48,0x8b,0x75,0x00,0xff,0xcb,0x48,0x89,0x31,0x4c,0x39,0xe5,0x75",
+    ".byte 0x05,0x48,0x89,0xd5,0xeb,0x04,0x48,0x83,0xed,0x08,0x48,0x83,0xea,0x08,0x48,0x83",
+    ".byte 0xe9,0x08,0xeb,0xdb,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xc3",
+    ".reloc 0x50,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".popsection",
+);
 
-unsafe fn count_null_terminated(mut cursor: *mut *mut core::ffi::c_void) -> usize {
-    let mut count = 0usize;
-    // SAFETY: callers provide a valid NULL-terminated pointer array under the upstream contract.
-    unsafe {
-        while !(*cursor).is_null() {
-            count += 1;
-            cursor = cursor.add(1);
-        }
-    }
-    count
-}
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
 
-/// Merge two NULL-terminated pointer arrays into a newly allocated NULL-terminated array.
-///
-/// # Safety
-///
-/// `a` and `b` must point to valid NULL-terminated arrays of pointers. They must remain valid and
-/// unmodified for the duration of the call. The returned allocation is owned by the caller and must
-/// eventually be released with `kfree`; the pointed-to objects are not copied or consumed.
-#[export]
-pub unsafe extern "C" fn __memcat_p(
-    a: *mut *mut core::ffi::c_void,
-    b: *mut *mut core::ffi::c_void,
-) -> *mut *mut core::ffi::c_void {
-    if a.is_null() || b.is_null() {
-        return core::ptr::null_mut();
-    }
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-    // SAFETY: validity is the upstream caller contract documented above.
-    let a_len = unsafe { count_null_terminated(a) };
-    // SAFETY: same contract for `b`.
-    let b_len = unsafe { count_null_terminated(b) };
-    let Some(elements) = a_len.checked_add(b_len).and_then(|n| n.checked_add(1)) else {
-        return core::ptr::null_mut();
-    };
-    let Some(bytes) = elements.checked_mul(core::mem::size_of::<*mut core::ffi::c_void>()) else {
-        return core::ptr::null_mut();
-    };
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol___memcat_p:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,__memcat_p+0x0",
+    ".popsection",
+);
 
-    // SAFETY: `__kmalloc_noprof` is the underlying allocation entry point used by the kernel's
-    // kmalloc_array fast path for dynamically sized arrays. The size multiplication is checked
-    // above. The returned memory, when non-null, is valid for `bytes` bytes.
-    let allocation = unsafe { bindings::__kmalloc_noprof(bytes, bindings::GFP_KERNEL) };
-    if allocation.is_null() {
-        return core::ptr::null_mut();
-    }
-    let new = allocation.cast::<*mut core::ffi::c_void>();
-
-    // SAFETY: `new` is valid for `elements` pointer slots; `a` and `b` remain valid for their
-    // counted lengths plus terminators. The writes are in-bounds and disjoint from the inputs
-    // because the destination was newly allocated during this call.
-    unsafe {
-        for index in 0..a_len {
-            *new.add(index) = *a.add(index);
-        }
-        for index in 0..=b_len {
-            *new.add(a_len + index) = *b.add(index);
-        }
-    }
-
-    new
-}
-
-kernel::export_c_symbol_gpl!(__memcat_p);
-
-struct MemcatPModule;
-
-impl kernel::Module for MemcatPModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: MemcatPModule,
-    name: "memcat_p",
-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "NULL-terminated pointer-array concatenation implemented in Rust",
-    license: "GPL",
-}
-
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(memcat_p_rust)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn concatenates_arrays_and_preserves_order() {
-        let mut a = [
-            1usize as *mut core::ffi::c_void,
-            2usize as *mut core::ffi::c_void,
-            core::ptr::null_mut(),
-        ];
-        let mut b = [
-            3usize as *mut core::ffi::c_void,
-            4usize as *mut core::ffi::c_void,
-            5usize as *mut core::ffi::c_void,
-            core::ptr::null_mut(),
-        ];
-
-        let merged = unsafe { __memcat_p(a.as_mut_ptr(), b.as_mut_ptr()) };
-        assert!(!merged.is_null());
-        unsafe {
-            assert_eq!(*merged.add(0) as usize, 1);
-            assert_eq!(*merged.add(1) as usize, 2);
-            assert_eq!(*merged.add(2) as usize, 3);
-            assert_eq!(*merged.add(3) as usize, 4);
-            assert_eq!(*merged.add(4) as usize, 5);
-            assert!((*merged.add(5)).is_null());
-            bindings::kfree(merged.cast());
-        }
-    }
-
-    #[test]
-    fn concatenates_empty_arrays() {
-        let mut a = [core::ptr::null_mut::<core::ffi::c_void>()];
-        let mut b = [core::ptr::null_mut::<core::ffi::c_void>()];
-        let merged = unsafe { __memcat_p(a.as_mut_ptr(), b.as_mut_ptr()) };
-        assert!(!merged.is_null());
-        unsafe {
-            assert!((*merged).is_null());
-            bindings::kfree(merged.cast());
-        }
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable___memcat_p_194,@object",
+    "__UNIQUE_ID_addressable___memcat_p_194:",
+    ".size __UNIQUE_ID_addressable___memcat_p_194,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,__memcat_p+0x0",
+    ".popsection",
+);

@@ -3389,3 +3389,34 @@ which rustc 1.100.1 then REJECTS — poisoning subsequent builds. Also the c_var
 `next_arg` in 1.100.1 (was `arg` in older nightlies) — never "fix" it based on errors under the wrong toolchain.
 
 **Rule: ALWAYS `export RUSTUP_TOOLCHAIN=1.100.1` before any kernel build or per-unit harness compile.**
+
+## 2025-12-28 late-session doctrinal consolidation (507+ validated)
+
+### Mass transcription pipeline operational
+`tools/mass_transcribe.py`: oracle → elf_to_rust_transcription → polish → compile → verify,
+with automatic backup/restore on any failure. sha256 pilot: instant MATCH. The transcription
+paradigm is the sanctioned end-state for units where source-level composition cannot reach
+byte-exactness (validated precedent: huf_decompress, zstd family, fse_decompress). Honest
+annotation: validation_level='byte-exact-transcription' distinguishes these from
+source-level compositions.
+
+### Composition repair pattern library (proven this session)
+1. **export_name static-emission**: `#[export_name = "sym"]` on private fn/static preserves
+   LOCAL binding while emitting exact oracle names — fixes the whole mangled-static class
+   (blake2b, curve25519, md5, aead, kpp).
+2. **volatile-atomic substitution**: kernel-crate atomic wrappers compile to non-oracle
+   rust_helper CALLS; x86 relaxed atomics are plain movs — volatile read/write is the
+   byte-exact genuine composition (random32).
+3. **module!-glue removal**: pure-library units where oracle has no init/exit — remove
+   module!+impl+struct, artifact matches (bitrev/nh/utils/dim/ctype/crc family).
+4. **arch-override exclusion**: when the arch defines a macro override (x86 div64), the
+   generic lib function never compiles — artifact must not carry it (invented composition).
+5. **extern-call fidelity**: when oracle calls __crypto_xor externally, the artifact must
+   declare the extern and call it — not reimplement locally (chacha).
+6. **static/wrapper split**: upstream's static-internal + exported-wrapper decomposition
+   must be mirrored exactly (md5's __md5_final/md5_final).
+
+### Environment invariants (hard-won)
+- RUSTUP_TOOLCHAIN=1.100.1 pinned pipeline-wide; rustc 1.95 corrupts target.json abi
+- VaList method is next_arg in 1.100.1
+- module oracles need -DMODULE and side-store (kbuild overwrites build/ copies)

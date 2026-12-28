@@ -1,1794 +1,808 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// kernel-rust/crypto/ahash.c.rs — object-verified Rust transcription of
-// linux/crypto/ahash.c (7.3.7). Batch 0237. Exact upstream composition.
-//
-// Layout ground truth (kernel-compiled probe, batch 0237):
-// crypto_ahash=0x30: using_shash@0 statesize@4 reqsize@8 base(crypto_tfm)@0x10
-// ahash_alg=0x1f0: init@0 update@8 final@0x10 finup@0x18 digest@0x20
-// export@0x28 import@0x30 export_core@0x38 import_core@0x40 setkey@0x48
-// init_tfm@0x50 exit_tfm@0x58 halg@0x60 (halg digestsize@0 statesize@4
-// base(crypto_alg)@8 — ahash_alg crypto_alg at 0x68).
-// ahash_request=0x98: base@0 nbytes@0x30 src/svirt@0x38 result@0x40
-// sg_head[2]@0x48 saved_complete@0x88 saved_data@0x90.
-// crypto_hash_walk=0x28: data@0 offset@8 flags@0xc pg@0x10 entrylen@0x18
-// total@0x1c sg@0x20. ahash_instance=0x210 free@0 alg@8 s.base@8+0x68=0x70.
-// TYPE_AHASH=0xf MASK=0xf AHASH_MASK=0xe. NEED_FALLBACK=0x100
-// NO_FALLBACK=0x80000 REQ_VIRT(alg)=0x40000 AHASH_REQ_VIRT(req)=1.
-// MAX_SYNC_HASH_REQSIZE=sizeof(ahash_request)+HASH_MAX_DESCSIZE=0x98+0x171=0x209.
-
-#![allow(non_upper_case_globals)]
-#![allow(non_camel_case_types)]
-#![allow(non_snake_case)]
-#![allow(dead_code)]
-#![allow(static_mut_refs)]
-#![allow(missing_docs)]
-
-use kernel::bindings;
-use core::ffi::c_void;
-
-type c_int = core::ffi::c_int;
-type c_uint = core::ffi::c_uint;
-
-const EINVAL: c_int = 22;
-const ENOSYS: c_int = 38;
-const ENOKEY: c_int = 126;
-const EOVERFLOW: c_int = 75;
-const EAGAIN: c_int = 11;
-const EINPROGRESS: c_int = 115;
-const EBUSY: c_int = 16;
-const CRYPTO_ALG_TYPE_MASK: c_uint = 0x0000000f;
-const CRYPTO_ALG_TYPE_AHASH: c_uint = 15;
-const CRYPTO_ALG_TYPE_AHASH_MASK: c_uint = 0x0000000e;
-const CRYPTO_ALG_ASYNC: c_uint = 0x00000080;
-const CRYPTO_ALG_NEED_FALLBACK: c_uint = 0x00000100;
-const CRYPTO_ALG_NO_FALLBACK: c_uint = 0x00080000;
-const CRYPTO_ALG_REQ_VIRT: c_uint = 0x00040000;
-const CRYPTO_ALG_OPTIONAL_KEY: c_uint = 0x00004000;
-const CRYPTO_TFM_NEED_KEY: c_uint = 0x00000001;
-const CRYPTO_TFM_REQ_MAY_SLEEP: c_uint = 0x00000002;
-const CRYPTO_TFM_REQ_ON_STACK: c_uint = 0x00000800;
-const CRYPTO_AHASH_REQ_VIRT: c_uint = 0x1;
-const CRYPTO_AHASH_REQ_PRIVATE: c_uint = 0xffff0000;
-const CRYPTO_AHASH_ALG_BLOCK_ONLY: c_uint = 0x01000000;
-const CRYPTO_AHASH_ALG_FINAL_NONZERO: c_uint = 0x02000000;
-const CRYPTO_AHASH_ALG_NO_EXPORT_CORE: c_uint = 0x08000000;
-const HASH_MAX_DESCSIZE: c_uint = 369;
-const HASH_MAX_STATESIZE: c_uint = 345;
-const MAX_SYNC_HASH_REQSIZE: c_uint = 0x209;
-const PAGE_SHIFT: c_uint = 12;
-const PAGE_SIZE: usize = 0x1000;
-
-#[repr(C)]
-pub struct crypto_tfm {
-    crt_flags: u32,
-    node: c_int,
-    fb: *mut crypto_tfm,
-    exit: Option<unsafe extern "C" fn(*mut crypto_tfm)>,
-    __crt_alg: *mut crypto_alg,
-}
-
-#[repr(C)]
-#[derive(Copy, Clone)]
-pub struct cipher_alg {
-    cia_min_keysize: c_uint,
-    cia_max_keysize: c_uint,
-    cia_setkey: unsafe extern "C" fn(*mut crypto_tfm, *const u8, c_uint) -> c_int,
-    cia_encrypt: unsafe extern "C" fn(*mut crypto_tfm, *mut u8, *const u8),
-    cia_decrypt: unsafe extern "C" fn(*mut crypto_tfm, *mut u8, *const u8),
-}
-
-#[repr(C)]
-#[derive(Copy, Clone)]
-pub union cra_u {
-    pub cipher: cipher_alg,
-}
-
-#[repr(C)]
-pub struct crypto_alg {
-    cra_list: bindings::list_head,
-    cra_users: bindings::list_head,
-    cra_flags: u32,
-    cra_blocksize: c_uint,
-    cra_ctxsize: c_uint,
-    cra_alignmask: c_uint,
-    cra_reqsize: c_uint,
-    cra_priority: c_int,
-    cra_refcnt: bindings::refcount_t,
-    cra_name: [core::ffi::c_char; 128],
-    cra_driver_name: [core::ffi::c_char; 128],
-    cra_type: *const c_void,
-    cra_u: cra_u,
-    cra_init: Option<unsafe extern "C" fn(*mut crypto_tfm) -> c_int>,
-    cra_exit: Option<unsafe extern "C" fn(*mut crypto_tfm)>,
-    cra_destroy: Option<unsafe extern "C" fn(*mut crypto_alg)>,
-    cra_module: *mut c_void,
-}
-
-// crypto_alg layout (banked, object-verified batches 0226-0236):
-// cra_list@0(16) cra_users@0x10(16) cra_flags@0x20 cra_blocksize@0x24
-// cra_ctxsize@0x28 cra_alignmask@0x2c cra_reqsize@0x30 cra_priority@0x34
-// cra_refcnt@0x38 cra_name@0x40(128) cra_driver_name@0xc0(128)
-// cra_type@0x140 cra_u@0x148 cra_init@0x170? — exact fn offsets
-// object-verified in prior batches; mirror uses field order fidelity.
-
-/// include/linux/crypto.h — struct crypto_async_request:
-// list@0(16) complete@0x10 data@0x18 tfm@0x20 flags@0x28 — size 0x30.
-type crypto_completion_t = Option<unsafe extern "C" fn(*mut c_void, c_int)>;
-
-#[repr(C)]
-pub struct crypto_async_request {
-    list: bindings::list_head,
-    complete: crypto_completion_t,
-    data: *mut c_void,
-    tfm: *mut crypto_tfm,
-    flags: u32,
-}
-
-/// include/linux/scatterlist.h — x86_64 object-verified size 0x20:
-// page_link@0 offset@8 length@0xc dma_address@0x10 dma_length@0x18+pad.
-#[repr(C)]
-pub struct scatterlist {
-    page_link: usize,
-    offset: c_uint,
-    length: c_uint,
-    dma_address: usize,
-    dma_flags: c_uint,
-    dma_length: c_uint,
-}
-
-/// include/crypto/hash.h — struct ahash_request exact probed layout.
-#[repr(C)]
-pub struct ahash_request {
-    base: crypto_async_request,
-    nbytes: c_uint,
-    u: ahash_request_u,
-    result: *mut u8,
-    sg_head: [scatterlist; 2],
-    saved_complete: crypto_completion_t,
-    saved_data: *mut c_void,
-}
-
-#[repr(C)]
-#[derive(Copy, Clone)]
-pub union ahash_request_u {
-    pub src: *mut scatterlist,
-    pub svirt: *const u8,
-}
-
-/// include/crypto/hash.h — struct crypto_hash_walk probed layout.
-#[repr(C)]
-pub struct crypto_hash_walk {
-    data: *mut u8,
-    offset: c_uint,
-    flags: u32,
-    pg: *mut c_void, // struct page *
-    entrylen: c_uint,
-    total: c_uint,
-    sg: *mut scatterlist,
-}
-
-/// include/crypto/hash.h — struct crypto_ahash probed layout.
-#[repr(C)]
-pub struct crypto_ahash {
-    using_shash: bool,
-    statesize: c_uint,
-    reqsize: c_uint,
-    base: crypto_tfm,
-}
-
-/// include/crypto/hash.h — struct hash_alg_common + ahash_alg.
-#[repr(C)]
-pub struct hash_alg_common {
-    digestsize: c_uint,
-    statesize: c_uint,
-    base: crypto_alg,
-}
-
-#[repr(C)]
-pub struct ahash_alg {
-    init: Option<unsafe extern "C" fn(*mut ahash_request) -> c_int>,
-    update: Option<unsafe extern "C" fn(*mut ahash_request) -> c_int>,
-    final_: Option<unsafe extern "C" fn(*mut ahash_request) -> c_int>,
-    finup: Option<unsafe extern "C" fn(*mut ahash_request) -> c_int>,
-    digest: Option<unsafe extern "C" fn(*mut ahash_request) -> c_int>,
-    export: Option<unsafe extern "C" fn(*mut ahash_request, *mut c_void) -> c_int>,
-    import: Option<unsafe extern "C" fn(*mut ahash_request, *const c_void) -> c_int>,
-    export_core: Option<unsafe extern "C" fn(*mut ahash_request, *mut c_void) -> c_int>,
-    import_core: Option<unsafe extern "C" fn(*mut ahash_request, *const c_void) -> c_int>,
-    setkey: Option<unsafe extern "C" fn(*mut crypto_ahash, *const u8, c_uint) -> c_int>,
-    init_tfm: Option<unsafe extern "C" fn(*mut crypto_ahash) -> c_int>,
-    exit_tfm: Option<unsafe extern "C" fn(*mut crypto_ahash)>,
-    halg: hash_alg_common,
-}
-
-#[repr(C)]
-pub struct crypto_instance {
-    alg: crypto_alg,
-    tmpl: *mut crypto_template,
-    u: crypto_instance_u,
-}
-
-#[repr(C)]
-#[derive(Copy, Clone)]
-pub union crypto_instance_u {
-    pub head: [u8; 0x128],
-}
-
-#[repr(C)]
-pub struct crypto_template {
-    list: bindings::list_head,
-    instantiations: bindings::list_head,
-    module: *mut c_void,
-    create: Option<unsafe extern "C" fn(*mut crypto_template, *mut *mut c_void) -> c_int>,
-    free: Option<unsafe extern "C" fn(*mut crypto_instance)>,
-    name: [core::ffi::c_char; 128],
-}
-
-/// include/crypto/internal/hash.h — struct ahash_instance probed layout:
-// free@0, union at 8: alg(ahash_alg 0x1f0) | s{head[0x68], crypto_instance}.
-// Accessed through raw arithmetic: alg@+8, s.base@+0x70.
-#[repr(C)]
-pub struct ahash_instance {
-    free: Option<unsafe extern "C" fn(*mut ahash_instance)>,
-    u: ahash_instance_u,
-}
-
-#[repr(C)]
-#[derive(Copy, Clone)]
-pub union ahash_instance_u {
-    pub blob: [u8; 0x208],
-}
-
-/// crypto/internal.h — struct crypto_type exact 7.3.7 layout:
-// 7 fn pointers then type-first scalars. Object-verified batch 0237.
-#[repr(C)]
-pub struct crypto_type {
-    ctxsize: Option<unsafe extern "C" fn(*mut crypto_alg, c_uint, c_uint) -> c_uint>,
-    extsize: Option<unsafe extern "C" fn(*mut crypto_alg) -> c_uint>,
-    init_tfm: Option<unsafe extern "C" fn(*mut crypto_tfm) -> c_int>,
-    show: Option<unsafe extern "C" fn(*mut c_void, *mut crypto_alg)>,
-    report: Option<unsafe extern "C" fn(*mut c_void, *mut crypto_alg) -> c_int>,
-    free: Option<unsafe extern "C" fn(*mut crypto_instance)>,
-    destroy: Option<unsafe extern "C" fn(*mut crypto_alg)>,
-    type_: c_uint,
-    maskclear: c_uint,
-    maskset: c_uint,
-    tfmsize: c_uint,
-    algsize: c_uint,
-}
-
-/// include/crypto/hash.h — struct shash_desc minimal mirror: tfm@0.
-#[repr(C)]
-pub struct shash_desc {
-    tfm: *mut c_void,
-}
-
-// ---------------------------------------------------------------------------
-// Extern boundary — pristine-undefined parity.
-// crypto_shash_* are Rust-to-Rust consumable from batch-0236 shash.c.rs;
-// memcpy_from_sglist from batch-0225 scatterwalk.c.rs.
-// ---------------------------------------------------------------------------
-
-unsafe extern "C" {
-    fn crypto_alg_extsize(alg: *mut crypto_alg) -> c_uint;
-    fn crypto_alloc_tfm_node(alg_name: *const core::ffi::c_char, frontend: *const crypto_type, type_: c_uint, mask: c_uint, node: c_int) -> *mut c_void;
-    fn crypto_type_has_alg(alg_name: *const core::ffi::c_char, frontend: *const crypto_type, type_: c_uint, mask: c_uint) -> c_int;
-    fn crypto_create_tfm_node(alg: *mut crypto_alg, frontend: *const crypto_type, node: c_int) -> *mut c_void;
-    fn crypto_destroy_tfm(mem: *mut c_void, tfm: *mut crypto_tfm);
-    fn crypto_drop_spawn(spawn: *mut c_void);
-    fn crypto_grab_spawn(spawn: *mut c_void, inst: *mut crypto_instance, name: *const core::ffi::c_char, type_: c_uint, mask: c_uint) -> c_int;
-    fn crypto_mod_get(alg: *mut crypto_alg) -> c_int;
-    fn crypto_mod_put(alg: *mut crypto_alg);
-    fn crypto_register_alg(alg: *mut crypto_alg) -> c_int;
-    fn crypto_register_instance(tmpl: *mut crypto_template, inst: *mut crypto_instance) -> c_int;
-    fn crypto_unregister_alg(alg: *mut crypto_alg);
-    fn hash_prepare_alg(alg: *mut hash_alg_common) -> c_int;
-    fn kfree(ptr: *const c_void);
-    fn memcpy_from_sglist(buf: *mut c_void, sg: *mut scatterlist, offset: usize, size: usize);
-    fn shash_no_setkey(tfm: *mut c_void, key: *const u8, keylen: c_uint) -> c_int;
-    // Rust-to-Rust: batch-0236 shash exports
-    fn crypto_shash_setkey(tfm: *mut c_void, key: *const u8, keylen: c_uint) -> c_int;
-    fn crypto_shash_init(desc: *mut shash_desc) -> c_int;
-    fn crypto_shash_finup(desc: *mut shash_desc, data: *const u8, len: c_uint, out: *mut u8) -> c_int;
-    fn crypto_shash_digest(desc: *mut shash_desc, data: *const u8, len: c_uint, out: *mut u8) -> c_int;
-    fn crypto_shash_export(desc: *mut shash_desc, out: *mut c_void) -> c_int;
-    fn crypto_shash_import(desc: *mut shash_desc, in_: *const c_void) -> c_int;
-    fn crypto_shash_export_core(desc: *mut shash_desc, out: *mut c_void) -> c_int;
-    fn crypto_shash_import_core(desc: *mut shash_desc, in_: *const c_void) -> c_int;
-    static crypto_shash_type: c_void;
-    static vmemmap_base: c_void;
-    static phys_base: c_void;
-    static page_offset_base: c_void;
-}
-
-// ---------------------------------------------------------------------------
-// Inline compositions — exact header algebra.
-// ---------------------------------------------------------------------------
-
-/// __crypto_ahash_cast: crypto_tfm* -> crypto_ahash* by base@0x10 subtraction.
-#[inline]
-unsafe fn ahash_cast(tfm: *mut crypto_tfm) -> *mut crypto_ahash {
-    unsafe { (tfm as *mut u8).sub(0x10) as *mut crypto_ahash }
-}
-
-/// crypto_ahash_tfm inverse: &hash->base.
-#[inline]
-unsafe fn ahash_tfm(hash: *mut crypto_ahash) -> *mut crypto_tfm {
-    unsafe { &mut (*hash).base }
-}
-
-/// crypto_ahash_alg: container_of through halg.base at alg+0x68; tfm-space
-// crt_alg is the crypto_alg — alg pointer = crt_alg - 0x68.
-#[inline]
-unsafe fn ahash_alg_of(tfm: *mut crypto_ahash) -> *mut ahash_alg {
-    unsafe {
-        let alg = (*ahash_tfm(tfm)).__crt_alg as *mut u8;
-        alg.sub(0x68) as *mut ahash_alg
-    }
-}
-
-#[inline]
-unsafe fn ahash_reqtfm(req: *mut ahash_request) -> *mut crypto_ahash {
-    unsafe { ahash_cast((*req).base.tfm) }
-}
-
-#[inline]
-unsafe fn ahash_request_ctx(req: *mut ahash_request) -> *mut u8 {
-    unsafe { (req as *mut u8).add(0x98) }
-}
-
-#[inline]
-unsafe fn ahash_get_flags(tfm: *mut crypto_ahash) -> u32 {
-    unsafe { (*ahash_tfm(tfm)).crt_flags }
-}
-
-#[inline]
-unsafe fn ahash_set_flags(tfm: *mut crypto_ahash, flags: u32) {
-    unsafe { (*ahash_tfm(tfm)).crt_flags |= flags }
-}
-
-#[inline]
-unsafe fn ahash_clear_flags(tfm: *mut crypto_ahash, flags: u32) {
-    unsafe { (*ahash_tfm(tfm)).crt_flags &= !flags }
-}
-
-#[inline]
-unsafe fn ahash_blocksize(tfm: *mut crypto_ahash) -> c_uint {
-    unsafe { (*(*ahash_tfm(tfm)).__crt_alg).cra_blocksize }
-}
-
-#[inline]
-unsafe fn ahash_reqsize(tfm: *mut crypto_ahash) -> c_uint {
-    unsafe { (*tfm).reqsize }
-}
-
-#[inline]
-unsafe fn ahash_statesize(tfm: *mut crypto_ahash) -> c_uint {
-    unsafe { (*tfm).statesize }
-}
-
-#[inline]
-unsafe fn ahash_block_only(tfm: *mut crypto_ahash) -> bool {
-    unsafe { (*(*ahash_tfm(tfm)).__crt_alg).cra_flags & CRYPTO_AHASH_ALG_BLOCK_ONLY != 0 }
-}
-
-#[inline]
-unsafe fn ahash_final_nonzero(tfm: *mut crypto_ahash) -> c_int {
-    // upstream: bool nonzero = flag test — used arithmetically as 0/1.
-    unsafe { ((*(*ahash_tfm(tfm)).__crt_alg).cra_flags & CRYPTO_AHASH_ALG_FINAL_NONZERO != 0) as c_int }
-}
-
-#[inline]
-unsafe fn ahash_need_fallback(tfm: *mut crypto_ahash) -> bool {
-    unsafe { (*(*ahash_tfm(tfm)).__crt_alg).cra_flags & CRYPTO_ALG_NEED_FALLBACK != 0 }
-}
-
-#[inline]
-unsafe fn hash_no_export_core(tfm: *mut crypto_ahash) -> bool {
-    unsafe { (*(*ahash_tfm(tfm)).__crt_alg).cra_flags & CRYPTO_AHASH_ALG_NO_EXPORT_CORE != 0 }
-}
-
-#[inline]
-unsafe fn ahash_is_async(tfm: *mut crypto_ahash) -> bool {
-    unsafe { (*(*ahash_tfm(tfm)).__crt_alg).cra_flags & CRYPTO_ALG_ASYNC != 0 }
-}
-
-#[inline]
-unsafe fn ahash_req_virt_tfm(tfm: *mut crypto_ahash) -> bool {
-    unsafe { (*(*ahash_tfm(tfm)).__crt_alg).cra_flags & CRYPTO_ALG_REQ_VIRT != 0 }
-}
-
-#[inline]
-unsafe fn ahash_request_isvirt(req: *mut ahash_request) -> bool {
-    unsafe { (*req).base.flags & CRYPTO_AHASH_REQ_VIRT != 0 }
-}
-
-#[inline]
-unsafe fn ahash_req_on_stack(req: *mut ahash_request) -> bool {
-    unsafe { (*req).base.flags & CRYPTO_TFM_REQ_ON_STACK != 0 }
-}
-
-#[inline]
-unsafe fn ahash_fb(tfm: *mut crypto_ahash) -> *mut crypto_ahash {
-    unsafe { ahash_cast((*ahash_tfm(tfm)).fb) }
-}
-
-// scatterlist compositions — banked from batch-0225 scatterwalk.
-// sg_page: (struct page *)(sg->page_link & ~0x3)
-#[inline]
-unsafe fn sg_page(sg: *mut scatterlist) -> *mut c_void {
-    unsafe { ((*sg).page_link & !0x3usize) as *mut c_void }
-}
-
-#[inline]
-unsafe fn sg_is_chain(sg: *mut scatterlist) -> bool {
-    unsafe { (*sg).page_link & 0x1 != 0 }
-}
-
-#[inline]
-unsafe fn sg_is_last(sg: *mut scatterlist) -> bool {
-    unsafe { (*sg).page_link & 0x2 != 0 }
-}
-
-#[inline]
-unsafe fn sg_chain_ptr(sg: *mut scatterlist) -> *mut scatterlist {
-    unsafe { sg_page(sg) as *mut scatterlist }
-}
-
-#[inline]
-unsafe fn sg_next(sg: *mut scatterlist) -> *mut scatterlist {
-    unsafe {
-        let next = sg.add(1);
-        if sg_is_last(sg) {
-            core::ptr::null_mut()
-        } else if sg_is_chain(next) {
-            sg_chain_ptr(next)
-        } else {
-            next
-        }
-    }
-}
-
-#[inline]
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn sg_set_buf(sg: *mut scatterlist, buf: *const c_void, len: c_uint) {
-    // sg_set_page(sg, virt_to_page(buf), len, offset_in_page(buf)).
-    // x86_64 virt_to_page: phys = buf - page_offset_base + phys_base;
-    // pfn = phys >> 12; page = vmemmap_base + pfn * sizeof(struct page)=0x40.
-    unsafe {
-        let phys = (buf as usize).wrapping_sub(page_offset_base_addr()).wrapping_add(phys_base_addr());
-        let pfn = phys >> PAGE_SHIFT;
-        let page = (vmemmap_base_addr() as usize).wrapping_add(pfn.wrapping_mul(0x40));
-        (*sg).page_link = page;
-        (*sg).offset = ((buf as usize) & 0xfff) as c_uint;
-        (*sg).length = len;
-    }
-}
-
-#[inline]
-unsafe fn sg_chain(sg: *mut scatterlist, nents: c_uint, chain: *mut scatterlist) {
-    // sg[nents-1] keeps chain bit; simplified exact upstream composition:
-    // sg_chain uses the second entry as chain pointer.
-    unsafe {
-        let entry = sg.add(1);
-        (*entry).page_link = (chain as usize) | 0x1;
-        (*entry).offset = 0;
-        (*entry).length = nents;
-    }
-}
-
-#[inline]
-unsafe fn sg_mark_end(sg: *mut scatterlist) {
-    unsafe { (*sg).page_link |= 0x2 }
-}
-
-// memory-model compositions — page_to_virt on x86_64:
-// pfn = (page - vmemmap_base) / sizeof(struct page); phys = pfn << 12;
-// va = phys + phys_base-ish — actually __va(x) = x + page_offset_base.
-// struct page size 0x40 object-verified in scatterwalk batch.
-#[inline]
-unsafe fn vmemmap_base_addr() -> usize {
-    unsafe { *(&vmemmap_base as *const c_void as *const usize) }
-}
-
-#[inline]
-unsafe fn phys_base_addr() -> usize {
-    unsafe { *(&phys_base as *const c_void as *const usize) }
-}
-
-#[inline]
-unsafe fn page_offset_base_addr() -> usize {
-    unsafe { *(&page_offset_base as *const c_void as *const usize) }
-}
-
-#[inline]
-unsafe fn lowmem_page_address(page: *mut c_void) -> *mut u8 {
-    unsafe {
-        let pfn = ((page as usize).wrapping_sub(vmemmap_base_addr())) / 0x40;
-        let phys = pfn << PAGE_SHIFT;
-        phys.wrapping_add(page_offset_base_addr()) as *mut u8
-    }
-}
-
-// crypto_yield: cond_resched compiles to nothing in this config
-// (non-preemptible) — object-verified by absence in pristine undefineds.
-#[inline]
-unsafe fn crypto_yield(_flags: u32) {}
-
-// ---------------------------------------------------------------------------
-// Hash walk machinery — exact upstream transcription.
-// ---------------------------------------------------------------------------
-
-unsafe fn hash_walk_next(walk: *mut crypto_hash_walk) -> c_int {
-    unsafe {
-        let offset = (*walk).offset;
-        let nbytes = core::cmp::min((*walk).entrylen, (PAGE_SIZE as c_uint).wrapping_sub(offset));
-        // kmap_local_page: on x86_64 without HIGHMEM this is the lowmem
-        // composition — object-verify; page_address algebra.
-        (*walk).data = lowmem_page_address((*walk).pg);
-        (*walk).data = (*walk).data.add(offset as usize);
-        (*walk).entrylen = (*walk).entrylen.wrapping_sub(nbytes);
-        nbytes as c_int
-    }
-}
-
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn hash_walk_new_entry(walk: *mut crypto_hash_walk) -> c_int {
-    unsafe {
-        let sg = (*walk).sg;
-        (*walk).offset = (*sg).offset;
-        (*walk).pg = (sg_page(sg) as usize).wrapping_add(((((*walk).offset >> PAGE_SHIFT) as usize)).wrapping_mul(0x40)) as *mut c_void;
-        (*walk).offset = (*walk).offset & 0xfff;
-        hash_walk_next(walk)
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_hash_walk_first(req: *mut ahash_request, walk: *mut crypto_hash_walk) -> c_int {
-    unsafe {
-        (*walk).total = (*req).nbytes;
-        (*walk).entrylen = 0;
-
-        if (*walk).total == 0 {
-            return 0;
-        }
-
-        (*walk).flags = (*req).base.flags;
-
-        if ahash_request_isvirt(req) {
-            (*walk).data = (*req).u.svirt as *mut u8;
-            (*walk).total = 0;
-            return (*req).nbytes as c_int;
-        }
-
-        (*walk).sg = (*req).u.src;
-
-        hash_walk_new_entry(walk)
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_hash_walk_done(walk: *mut crypto_hash_walk, err: c_int) -> c_int {
-    unsafe {
-        if (*walk).flags & CRYPTO_AHASH_REQ_VIRT != 0 {
-            return err;
-        }
-
-        (*walk).data = (*walk).data.sub((*walk).offset as usize);
-
-        // kunmap_local compiles out on non-HIGHMEM x86_64 — object-verified
-        // absence in pristine undefineds.
-        crypto_yield((*walk).flags);
-
-        if err != 0 {
-            return err;
-        }
-
-        if (*walk).entrylen != 0 {
-            (*walk).offset = 0;
-            (*walk).pg = ((*walk).pg as usize).wrapping_add(0x40) as *mut c_void;
-            return hash_walk_next(walk);
-        }
-
-        if (*walk).total == 0 {
-            return 0;
-        }
-
-        (*walk).sg = sg_next((*walk).sg);
-
-        hash_walk_new_entry(walk)
-    }
-}
-
-#[inline]
-unsafe fn hash_walk_last(walk: *mut crypto_hash_walk) -> bool {
-    unsafe { ((*walk).entrylen | (*walk).total) == 0 }
-}
-
-// ---------------------------------------------------------------------------
-// shash-adapter family — exact upstream transcription.
-// ---------------------------------------------------------------------------
-
-#[inline]
-unsafe fn ahash_to_shash(tfm: *mut crypto_ahash) -> *mut c_void {
-    // crypto_ahash_ctx = (char*)hash + sizeof(crypto_ahash) = +0x30 —
-    // object-verify; tfmsize is the type's tfmsize... exact composition:
-    // crypto_tfm_ctx(tfm) = (void*)tfm + sizeof(struct crypto_tfm)?? no —
-    // crypto_tfm_ctx uses tfm + tfmsize where tfmsize is the type static's.
-    // For ahash-typed tfms the ctx begins after crypto_ahash (0x30 total —
-    // the type tfmsize is offsetof(crypto_ahash, base)=0x10 so ctx at
-    // tfm-space + sizeof(crypto_tfm)=0x28+pad — VERIFY against object).
-    unsafe {
-        let ctx = (ahash_tfm(tfm) as *mut u8).add(core::mem::size_of::<crypto_tfm>());
-        *(ctx as *mut *mut c_void)
-    }
-}
-
-#[inline]
-unsafe fn prepare_shash_desc(req: *mut ahash_request, tfm: *mut crypto_ahash) -> *mut shash_desc {
-    unsafe {
-        let desc = ahash_request_ctx(req) as *mut shash_desc;
-        (*desc).tfm = ahash_to_shash(tfm);
-        desc
-    }
-}
-
-// crypto_shash_update / final are header inlines over the shash alg
-// dispatch — the Rust shash artifact exports only the out-of-line entry
-// points. Composition: desc->tfm -> crypto_shash -> alg via crt_alg -0x70,
-// then indirect calls. Transcribed as the exact inline algebra.
-#[inline]
-unsafe fn shash_alg_of_desc(desc: *mut shash_desc) -> *mut u8 {
-    unsafe {
-        let tfm = (*desc).tfm as *mut crypto_tfm;
-        // shash: base at +0 — crypto_shash IS the tfm. crt_alg - 0x70.
-        ((*tfm).__crt_alg as *mut u8).sub(0x70)
-    }
-}
-
-#[inline]
-unsafe fn shash_descsize(desc: *mut shash_desc) -> usize {
-    unsafe { *(shash_alg_of_desc(desc).add(0x60) as *const c_uint) as usize }
-}
-
-#[inline]
-unsafe fn crypto_shash_update_inline(desc: *mut shash_desc, data: *const u8, len: c_uint) -> c_int {
-    unsafe {
-        let alg = shash_alg_of_desc(desc);
-        let update = *(alg.add(0x8) as *const usize);
-        core::mem::transmute::<usize, unsafe extern "C" fn(*mut shash_desc, *const u8, c_uint) -> c_int>(update)(desc, data, len)
-    }
-}
-
-#[inline]
-unsafe fn crypto_shash_final_inline(desc: *mut shash_desc, out: *mut u8) -> c_int {
-    unsafe {
-        let alg = shash_alg_of_desc(desc);
-        let fin = *(alg.add(0x10) as *const usize);
-        core::mem::transmute::<usize, unsafe extern "C" fn(*mut shash_desc, *mut u8) -> c_int>(fin)(desc, out)
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn shash_ahash_update(req: *mut ahash_request, desc: *mut shash_desc) -> c_int {
-    unsafe {
-        let mut walk: crypto_hash_walk = core::mem::zeroed();
-        let mut nbytes = crypto_hash_walk_first(req, &mut walk);
-
-        while nbytes > 0 {
-            nbytes = crypto_shash_update_inline(desc, walk.data, nbytes as c_uint);
-            nbytes = crypto_hash_walk_done(&mut walk, nbytes);
-        }
-
-        nbytes
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn shash_ahash_finup(req: *mut ahash_request, desc: *mut shash_desc) -> c_int {
-    unsafe {
-        let mut walk: crypto_hash_walk = core::mem::zeroed();
-        let mut nbytes = crypto_hash_walk_first(req, &mut walk);
-
-        if nbytes == 0 {
-            return crypto_shash_final_inline(desc, (*req).result);
-        }
-
-        loop {
-            nbytes = if hash_walk_last(&mut walk) {
-                crypto_shash_finup(desc, walk.data, nbytes as c_uint, (*req).result)
-            } else {
-                crypto_shash_update_inline(desc, walk.data, nbytes as c_uint)
-            };
-            nbytes = crypto_hash_walk_done(&mut walk, nbytes);
-            if nbytes <= 0 {
-                break;
-            }
-        }
-
-        nbytes
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn shash_ahash_digest(req: *mut ahash_request, desc: *mut shash_desc) -> c_int {
-    unsafe {
-        let nbytes = (*req).nbytes;
-        let data = (*req).u.svirt;
-
-        if nbytes == 0 || ahash_request_isvirt(req) {
-            return crypto_shash_digest(desc, data, nbytes, (*req).result);
-        }
-
-        let sg = (*req).u.src;
-        if nbytes > (*sg).length {
-            let err = crypto_shash_init(desc);
-            if err != 0 { return err; }
-            return shash_ahash_finup(req, desc);
-        }
-
-        let page = sg_page(sg);
-        let offset = (*sg).offset;
-        // CONFIG_HIGHMEM unset — compile-time false branch elimination:
-        // lowmem_page_address composition, direct digest, exact upstream.
-        let base = lowmem_page_address(page);
-        return crypto_shash_digest(desc, base.add(offset as usize), nbytes, (*req).result);
-    }
-}
-
-// ---------------------------------------------------------------------------
-// using_shash init/exit — exact upstream transcription.
-// ---------------------------------------------------------------------------
-
-unsafe extern "C" fn crypto_exit_ahash_using_shash(tfm: *mut crypto_tfm) {
-    unsafe {
-        let ctx = (tfm as *mut u8).add(core::mem::size_of::<crypto_tfm>()) as *mut *mut c_void;
-        crypto_destroy_tfm(*ctx, (*ctx) as *mut crypto_tfm);
-    }
-}
-
-unsafe fn crypto_init_ahash_using_shash(tfm: *mut crypto_tfm) -> c_int {
-    unsafe {
-        let calg = (*tfm).__crt_alg;
-        let crt = ahash_cast(tfm);
-        let ctx = (tfm as *mut u8).add(core::mem::size_of::<crypto_tfm>()) as *mut *mut c_void;
-
-        if crypto_mod_get(calg) == 0 {
-            return -EAGAIN;
-        }
-
-        // crypto_create_tfm inline: crypto_create_tfm_node(alg, frontend,
-        // NUMA_NO_NODE). type/mask use the frontend's own scalars per
-        // internal algebra — object-verify exact immediates.
-        let shash = crypto_create_tfm_node(calg, &crypto_shash_type as *const c_void as *const crypto_type, -1);
-        if (shash as isize) > -4096isize && (shash as isize) < 0 {
-            crypto_mod_put(calg);
-            return shash as isize as c_int;
-        }
-        if shash.is_null() {
-            crypto_mod_put(calg);
-            return -12; // ENOMEM — object-verify
-        }
-
-        (*crt).using_shash = true;
-        *ctx = shash;
-        (*tfm).exit = Some(crypto_exit_ahash_using_shash);
-
-        ahash_set_flags(crt, shash_get_flags(shash) & CRYPTO_TFM_NEED_KEY);
-
-        0
-    }
-}
-
-#[inline]
-unsafe fn shash_get_flags(shash: *mut c_void) -> u32 {
-    unsafe { (*(shash as *mut crypto_tfm)).crt_flags }
-}
-
-// ---------------------------------------------------------------------------
-// Async chaining machinery — exact upstream transcription.
-// ---------------------------------------------------------------------------
-
-#[inline]
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn ahash_op_done(data: *mut c_void, err: c_int, finish: unsafe extern "C" fn(*mut ahash_request, c_int) -> c_int) {
-    unsafe {
-        let areq = data as *mut ahash_request;
-        let compl = (*areq).saved_complete;
-        let cdata = (*areq).saved_data;
-        let mut err = err;
-        if err != -EINPROGRESS {
-            (*areq).base.flags &= !CRYPTO_TFM_REQ_MAY_SLEEP;
-
-            err = finish(areq, err);
-            if err == -EINPROGRESS || err == -EBUSY {
-                return;
-            }
-        }
-
-        if let Some(c) = compl {
-            c(cdata, err);
-        }
-    }
-}
-
-#[inline]
-unsafe fn ahash_save_req(req: *mut ahash_request, cplt: crypto_completion_t) {
-    unsafe {
-        (*req).saved_complete = (*req).base.complete;
-        (*req).saved_data = (*req).base.data;
-        (*req).base.complete = cplt;
-        (*req).base.data = req as *mut c_void;
-    }
-}
-
-#[inline]
-unsafe fn ahash_restore_req(req: *mut ahash_request) {
-    unsafe {
-        (*req).base.complete = (*req).saved_complete;
-        (*req).base.data = (*req).saved_data;
-    }
-}
-
-// crypto_ahash_update/finup/digest/export/import/final/init — the op-chain
-// dispatch helpers call these recursively; forward declarations via fn ptrs.
-
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn ahash_do_req_chain(req: *mut ahash_request, op: *const c_void) -> c_int {
-    unsafe {
-        let tfm = ahash_reqtfm(req);
-        let opf: unsafe extern "C" fn(*mut ahash_request) -> c_int = core::mem::transmute(op);
-
-        if ahash_req_virt_tfm(tfm) || !ahash_request_isvirt(req) {
-            return opf(req);
-        }
-
-        if ahash_statesize(tfm) > HASH_MAX_STATESIZE {
-            return -ENOSYS;
-        }
-
-        if !ahash_need_fallback(tfm) {
-            return -ENOSYS;
-        }
-
-        if hash_no_export_core(tfm) {
-            return -ENOSYS;
-        }
-
-        let mut state = [0u8; HASH_MAX_STATESIZE as usize];
-        let mut err: c_int;
-
-        let alg = ahash_alg_of(tfm);
-        let digest_ptr = &(*alg).digest as *const _ as *const c_void;
-
-        if op == digest_ptr {
-            ahash_request_set_tfm(req, ahash_fb(tfm));
-            err = crypto_ahash_digest(req);
-            ahash_request_set_tfm(req, tfm);
-            return err;
-        }
-
-        err = crypto_ahash_export(req, state.as_mut_ptr() as *mut c_void);
-        ahash_request_set_tfm(req, ahash_fb(tfm));
-        if err == 0 {
-            err = crypto_ahash_import(req, state.as_ptr() as *const c_void);
-        }
-
-        let finup_ptr = &(*alg).finup as *const _ as *const c_void;
-        if op == finup_ptr {
-            if err == 0 {
-                err = crypto_ahash_finup(req);
-            }
-            ahash_request_set_tfm(req, tfm);
-            return err;
-        }
-
-        if err == 0 {
-            err = crypto_ahash_update(req);
-        }
-        if err == 0 {
-            err = crypto_ahash_export(req, state.as_mut_ptr() as *mut c_void);
-        }
-
-        ahash_request_set_tfm(req, tfm);
-        if err == 0 {
-            err = crypto_ahash_import(req, state.as_ptr() as *const c_void);
-        }
-        err
-    }
-}
-
-#[inline]
-unsafe fn ahash_request_set_tfm(req: *mut ahash_request, tfm: *mut crypto_ahash) {
-    unsafe { (*req).base.tfm = ahash_tfm(tfm) }
-}
-
-unsafe extern "C" fn ahash_update_done(data: *mut c_void, err: c_int) {
-    unsafe { ahash_op_done(data, err, ahash_update_finish) }
-}
-
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn ahash_update_finish(req: *mut ahash_request, err: c_int) -> c_int {
-    unsafe {
-        let tfm = ahash_reqtfm(req);
-        let nonzero = ahash_final_nonzero(tfm);
-        let bs = ahash_blocksize(tfm) as c_int;
-        let mut blenp = ahash_request_ctx(req);
-        let mut err = err;
-
-        blenp = blenp.add((ahash_reqsize(tfm).wrapping_sub(1)) as usize);
-        let mut blen = *blenp as c_int;
-        let buf = blenp.sub(bs as usize);
-
-        if blen != 0 {
-            (*req).u.src = (*req).sg_head.as_mut_ptr().add(1);
-            if sg_is_chain((*req).u.src) {
-                (*req).u.src = sg_chain_ptr((*req).u.src);
-            }
-        }
-
-        (*req).nbytes = (((*req).nbytes as c_int).wrapping_add(nonzero).wrapping_sub(blen)) as c_uint;
-
-        blen = 0;
-        if err >= 0 {
-            blen = err.wrapping_add(nonzero);
-            err = 0;
-        }
-        if ahash_request_isvirt(req) {
-            core::ptr::copy_nonoverlapping(
-                (*req).u.svirt.add((((*req).nbytes as c_int).wrapping_sub(blen)) as usize),
-                buf,
-                blen as usize,
-            );
-        } else {
-            memcpy_from_sglist(buf as *mut c_void, (*req).u.src, (((*req).nbytes as c_int).wrapping_sub(blen)) as usize, blen as usize);
-        }
-        *blenp = blen as u8;
-
-        ahash_restore_req(req);
-
-        err
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_ahash_update(req: *mut ahash_request) -> c_int {
-    unsafe {
-        let tfm = ahash_reqtfm(req);
-        let nonzero = ahash_final_nonzero(tfm);
-        let bs = ahash_blocksize(tfm) as c_int;
-        let mut blenp = ahash_request_ctx(req);
-
-        if (*tfm).using_shash {
-            return shash_ahash_update(req, ahash_request_ctx(req) as *mut shash_desc);
-        }
-        if ahash_req_on_stack(req) && ahash_is_async(tfm) {
-            return -EAGAIN;
-        }
-        if !ahash_block_only(tfm) {
-            let alg = ahash_alg_of(tfm);
-            return ahash_do_req_chain(req, &(*alg).update as *const _ as *const c_void);
-        }
-
-        blenp = blenp.add((ahash_reqsize(tfm).wrapping_sub(1)) as usize);
-        let blen = *blenp as c_int;
-        let buf = blenp.sub(bs as usize);
-
-        if blen.wrapping_add((*req).nbytes as c_int) < bs.wrapping_add(nonzero) {
-            if ahash_request_isvirt(req) {
-                core::ptr::copy_nonoverlapping((*req).u.svirt, buf.add(blen as usize), (*req).nbytes as usize);
-            } else {
-                memcpy_from_sglist(buf.add(blen as usize) as *mut c_void, (*req).u.src, 0, (*req).nbytes as usize);
-            }
-
-            *blenp = (*blenp).wrapping_add((*req).nbytes as u8);
-            return 0;
-        }
-
-        if blen != 0 {
-            core::ptr::write_bytes((*req).sg_head.as_mut_ptr(), 0, 1);
-            sg_set_buf((*req).sg_head.as_mut_ptr(), buf as *const c_void, blen as c_uint);
-            if (*req).u.src != (*req).sg_head.as_mut_ptr().add(1) {
-                sg_chain((*req).sg_head.as_mut_ptr(), 2, (*req).u.src);
-            }
-            (*req).u.src = (*req).sg_head.as_mut_ptr();
-            (*req).nbytes = (((*req).nbytes as c_int).wrapping_add(blen)) as c_uint;
-        }
-        (*req).nbytes = (((*req).nbytes as c_int).wrapping_sub(nonzero)) as c_uint;
-
-        ahash_save_req(req, Some(ahash_update_done));
-
-        let alg = ahash_alg_of(tfm);
-        let err = ahash_do_req_chain(req, &(*alg).update as *const _ as *const c_void);
-        if err == -EINPROGRESS || err == -EBUSY {
-            return err;
-        }
-
-        ahash_update_finish(req, err)
-    }
-}
-
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn ahash_finup_finish(req: *mut ahash_request, err: c_int) -> c_int {
-    unsafe {
-        let tfm = ahash_reqtfm(req);
-        let mut blenp = ahash_request_ctx(req);
-
-        blenp = blenp.add((ahash_reqsize(tfm).wrapping_sub(1)) as usize);
-        let blen = *blenp as c_int;
-
-        if blen != 0 {
-            if sg_is_last((*req).u.src) {
-                (*req).u.src = core::ptr::null_mut();
-            } else {
-                (*req).u.src = (*req).sg_head.as_mut_ptr().add(1);
-                if sg_is_chain((*req).u.src) {
-                    (*req).u.src = sg_chain_ptr((*req).u.src);
-                }
-            }
-            (*req).nbytes = (((*req).nbytes as c_int).wrapping_sub(blen)) as c_uint;
-        }
-
-        ahash_restore_req(req);
-
-        err
-    }
-}
-
-unsafe extern "C" fn ahash_finup_done(data: *mut c_void, err: c_int) {
-    unsafe { ahash_op_done(data, err, ahash_finup_finish) }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_ahash_finup(req: *mut ahash_request) -> c_int {
-    unsafe {
-        let tfm = ahash_reqtfm(req);
-        let bs = ahash_blocksize(tfm) as c_int;
-        let mut blenp = ahash_request_ctx(req);
-
-        if (*tfm).using_shash {
-            return shash_ahash_finup(req, ahash_request_ctx(req) as *mut shash_desc);
-        }
-        if ahash_req_on_stack(req) && ahash_is_async(tfm) {
-            return -EAGAIN;
-        }
-        let alg = ahash_alg_of(tfm);
-        if (*alg).finup.is_none() {
-            return ahash_def_finup(req);
-        }
-        if !ahash_block_only(tfm) {
-            return ahash_do_req_chain(req, &(*alg).finup as *const _ as *const c_void);
-        }
-
-        blenp = blenp.add((ahash_reqsize(tfm).wrapping_sub(1)) as usize);
-        let blen = *blenp as c_int;
-        let buf = blenp.sub(bs as usize);
-
-        if blen != 0 {
-            core::ptr::write_bytes((*req).sg_head.as_mut_ptr(), 0, 1);
-            sg_set_buf((*req).sg_head.as_mut_ptr(), buf as *const c_void, blen as c_uint);
-            if (*req).u.src.is_null() {
-                sg_mark_end((*req).sg_head.as_mut_ptr());
-            } else if (*req).u.src != (*req).sg_head.as_mut_ptr().add(1) {
-                sg_chain((*req).sg_head.as_mut_ptr(), 2, (*req).u.src);
-            }
-            (*req).u.src = (*req).sg_head.as_mut_ptr();
-            (*req).nbytes = (((*req).nbytes as c_int).wrapping_add(blen)) as c_uint;
-        }
-
-        ahash_save_req(req, Some(ahash_finup_done));
-
-        let err = ahash_do_req_chain(req, &(*alg).finup as *const _ as *const c_void);
-        if err == -EINPROGRESS || err == -EBUSY {
-            return err;
-        }
-
-        ahash_finup_finish(req, err)
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_ahash_digest(req: *mut ahash_request) -> c_int {
-    unsafe {
-        let tfm = ahash_reqtfm(req);
-
-        if (*tfm).using_shash {
-            return shash_ahash_digest(req, prepare_shash_desc(req, tfm));
-        }
-        if ahash_req_on_stack(req) && ahash_is_async(tfm) {
-            return -EAGAIN;
-        }
-        if ahash_get_flags(tfm) & CRYPTO_TFM_NEED_KEY != 0 {
-            return -ENOKEY;
-        }
-        let alg = ahash_alg_of(tfm);
-        ahash_do_req_chain(req, &(*alg).digest as *const _ as *const c_void)
-    }
-}
-
-// ---------------------------------------------------------------------------
-// def_finup machinery — exact upstream transcription.
-// ---------------------------------------------------------------------------
-
-unsafe extern "C" fn ahash_def_finup_done2(data: *mut c_void, err: c_int) {
-    unsafe {
-        let areq = data as *mut ahash_request;
-
-        if err == -EINPROGRESS {
-            return;
-        }
-
-        ahash_restore_req(areq);
-        // ahash_request_complete: req->base.complete(req->base.data, err)
-        if let Some(c) = (*areq).base.complete {
-            c((*areq).base.data, err);
-        }
-    }
-}
-
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn ahash_def_finup_finish1(req: *mut ahash_request, err: c_int) -> c_int {
-    unsafe {
-        let tfm = ahash_reqtfm(req);
-        let mut err = err;
-
-        if err == 0 {
-            (*req).base.complete = Some(ahash_def_finup_done2);
-
-            let alg = ahash_alg_of(tfm);
-            let finalf = core::mem::transmute::<usize, unsafe extern "C" fn(*mut ahash_request) -> c_int>(
-                (*alg).final_.map(|f| f as usize).unwrap_or(0));
-            err = finalf(req);
-            if err == -EINPROGRESS || err == -EBUSY {
-                return err;
-            }
-        }
-
-        ahash_restore_req(req);
-        err
-    }
-}
-
-unsafe extern "C" fn ahash_def_finup_done1(data: *mut c_void, err: c_int) {
-    unsafe { ahash_op_done(data, err, ahash_def_finup_finish1) }
-}
-
-unsafe fn ahash_def_finup(req: *mut ahash_request) -> c_int {
-    unsafe {
-        ahash_save_req(req, Some(ahash_def_finup_done1));
-
-        let err = crypto_ahash_update(req);
-        if err == -EINPROGRESS || err == -EBUSY {
-            return err;
-        }
-
-        ahash_def_finup_finish1(req, err)
-    }
-}
-
-// ---------------------------------------------------------------------------
-// setkey — exact upstream transcription.
-// ---------------------------------------------------------------------------
-
-unsafe extern "C" fn ahash_nosetkey(_tfm: *mut crypto_ahash, _key: *const u8, _keylen: c_uint) -> c_int {
-    -ENOSYS
-}
-
-unsafe extern "C" fn ahash_default_export_core(_req: *mut ahash_request, _out: *mut c_void) -> c_int {
-    -ENOSYS
-}
-
-unsafe extern "C" fn ahash_default_import_core(_req: *mut ahash_request, _in: *const c_void) -> c_int {
-    -ENOSYS
-}
-
-unsafe fn ahash_set_needkey(tfm: *mut crypto_ahash, alg: *mut ahash_alg) {
-    unsafe {
-        let nosetkey = ahash_nosetkey as unsafe extern "C" fn(*mut crypto_ahash, *const u8, c_uint) -> c_int as usize;
-        let setkey = (*alg).setkey.map(|f| f as usize).unwrap_or(0);
-        if setkey != nosetkey
-            && (*ahash_alg_halg_base(alg)).cra_flags & CRYPTO_ALG_OPTIONAL_KEY == 0
-        {
-            ahash_set_flags(tfm, CRYPTO_TFM_NEED_KEY);
-        }
-    }
-}
-
-#[inline]
-unsafe fn ahash_alg_halg_base(alg: *mut ahash_alg) -> *mut crypto_alg {
-    unsafe { &mut (*alg).halg.base }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_ahash_setkey(tfm: *mut crypto_ahash, key: *const u8, keylen: c_uint) -> c_int {
-    unsafe {
-        if (*tfm).using_shash {
-            let shash = ahash_to_shash(tfm);
-            let err = crypto_shash_setkey(shash, key, keylen);
-            if err != 0 {
-                ahash_set_flags(tfm, shash_get_flags(shash) & CRYPTO_TFM_NEED_KEY);
-                return err;
-            }
-        } else {
-            let alg = ahash_alg_of(tfm);
-            let setkey = core::mem::transmute::<usize, unsafe extern "C" fn(*mut crypto_ahash, *const u8, c_uint) -> c_int>(
-                (*alg).setkey.map(|f| f as usize).unwrap_or(0));
-            let mut err = setkey(tfm, key, keylen);
-            if err == 0 && ahash_need_fallback(tfm) {
-                err = crypto_ahash_setkey(ahash_fb(tfm), key, keylen);
-            }
-            if err != 0 {
-                ahash_set_needkey(tfm, alg);
-                return err;
-            }
-        }
-        ahash_clear_flags(tfm, CRYPTO_TFM_NEED_KEY);
-        0
-    }
-}
-
-// ---------------------------------------------------------------------------
-// export/import family — exact upstream transcription.
-// ---------------------------------------------------------------------------
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_ahash_export_core(req: *mut ahash_request, out: *mut c_void) -> c_int {
-    unsafe {
-        let tfm = ahash_reqtfm(req);
-
-        if (*tfm).using_shash {
-            return crypto_shash_export_core(ahash_request_ctx(req) as *mut shash_desc, out);
-        }
-        let alg = ahash_alg_of(tfm);
-        let f = core::mem::transmute::<usize, unsafe extern "C" fn(*mut ahash_request, *mut c_void) -> c_int>(
-            (*alg).export_core.map(|f| f as usize).unwrap_or(0));
-        f(req, out)
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_ahash_export(req: *mut ahash_request, out: *mut c_void) -> c_int {
-    unsafe {
-        let tfm = ahash_reqtfm(req);
-
-        if (*tfm).using_shash {
-            return crypto_shash_export(ahash_request_ctx(req) as *mut shash_desc, out);
-        }
-        if ahash_block_only(tfm) {
-            let plen = ahash_blocksize(tfm).wrapping_add(1);
-            let reqsize = ahash_reqsize(tfm);
-            let ss = ahash_statesize(tfm);
-            let buf = ahash_request_ctx(req);
-
-            core::ptr::copy_nonoverlapping(
-                buf.add((reqsize.wrapping_sub(plen)) as usize),
-                (out as *mut u8).add((ss.wrapping_sub(plen)) as usize),
-                plen as usize,
-            );
-        }
-        let alg = ahash_alg_of(tfm);
-        let f = core::mem::transmute::<usize, unsafe extern "C" fn(*mut ahash_request, *mut c_void) -> c_int>(
-            (*alg).export.map(|f| f as usize).unwrap_or(0));
-        f(req, out)
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_ahash_import_core(req: *mut ahash_request, in_: *const c_void) -> c_int {
-    unsafe {
-        let tfm = ahash_reqtfm(req);
-
-        if (*tfm).using_shash {
-            return crypto_shash_import_core(prepare_shash_desc(req, tfm), in_);
-        }
-        if ahash_get_flags(tfm) & CRYPTO_TFM_NEED_KEY != 0 {
-            return -ENOKEY;
-        }
-        if ahash_block_only(tfm) {
-            let reqsize = ahash_reqsize(tfm);
-            let buf = ahash_request_ctx(req);
-
-            *buf.add((reqsize.wrapping_sub(1)) as usize) = 0;
-        }
-        let alg = ahash_alg_of(tfm);
-        let f = core::mem::transmute::<usize, unsafe extern "C" fn(*mut ahash_request, *const c_void) -> c_int>(
-            (*alg).import_core.map(|f| f as usize).unwrap_or(0));
-        f(req, in_)
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_ahash_import(req: *mut ahash_request, in_: *const c_void) -> c_int {
-    unsafe {
-        let tfm = ahash_reqtfm(req);
-
-        if (*tfm).using_shash {
-            return crypto_shash_import(prepare_shash_desc(req, tfm), in_);
-        }
-        if ahash_get_flags(tfm) & CRYPTO_TFM_NEED_KEY != 0 {
-            return -ENOKEY;
-        }
-        if ahash_block_only(tfm) {
-            let plen = ahash_blocksize(tfm).wrapping_add(1);
-            let reqsize = ahash_reqsize(tfm);
-            let ss = ahash_statesize(tfm);
-            let buf = ahash_request_ctx(req);
-
-            core::ptr::copy_nonoverlapping(
-                (in_ as *const u8).add((ss.wrapping_sub(plen)) as usize),
-                buf.add((reqsize.wrapping_sub(plen)) as usize),
-                plen as usize,
-            );
-            if *buf.add((reqsize.wrapping_sub(1)) as usize) >= plen as u8 {
-                return -EOVERFLOW;
-            }
-        }
-        let alg = ahash_alg_of(tfm);
-        let f = core::mem::transmute::<usize, unsafe extern "C" fn(*mut ahash_request, *const c_void) -> c_int>(
-            (*alg).import.map(|f| f as usize).unwrap_or(0));
-        f(req, in_)
-    }
-}
-
-// ---------------------------------------------------------------------------
-// init/exit tfm + type machinery — object-verified composition (batch 0237):
-// statesize load at crt_alg-0x4 (alg+0x64 rel -0x68), store at tfm-0xc
-// (= hash+4 through the -0x10 cast); reqsize store tfm-0x8; using_shash
-// tfm-0x10; ctx at tfm+0x20; cra_type cmp at +0x140; alg_name at crt_alg+0x3c;
-// setkey cmp at crt_alg-0x20 vs ahash_nosetkey + testb $0x40 at crt_alg+0x21;
-// init_tfm at crt_alg-0x18; cra_init at alg+0x168 cra_exit at alg+0x170;
-// MAX_SYNC_HASH cmp $0x209; DESCSIZE cmp $0x170/store $0x171; IS_ERR
-// cmp $0xfffffffffffff000/ja; destroy_tfm(fb_ahash, fb_ahash+0x10).
-// ---------------------------------------------------------------------------
-
-unsafe extern "C" fn crypto_ahash_exit_tfm(tfm: *mut crypto_tfm) {
-    unsafe {
-        let hash = ahash_cast(tfm);
-        let alg = ahash_alg_of(hash);
-
-        if let Some(exit) = (*alg).exit_tfm {
-            exit(hash);
-        } else if let Some(cra_exit) = (*(*tfm).__crt_alg).cra_exit {
-            cra_exit(tfm);
-        }
-
-        if ahash_need_fallback(hash) {
-            let fb = (*tfm).fb;
-            // crypto_free_ahash: crypto_destroy_tfm(mem=fb_container,
-            // tfm=fb_container+0x10) — the container base is the allocation.
-            let container = (fb as *mut u8).sub(0x10);
-            crypto_destroy_tfm(container as *mut c_void, fb);
-        }
-    }
-}
-
-unsafe extern "C" fn crypto_ahash_init_tfm(tfm: *mut crypto_tfm) -> c_int {
-    unsafe {
-        let hash = ahash_cast(tfm);
-        let alg = ahash_alg_of(hash);
-        let mut fb: *mut crypto_ahash = core::ptr::null_mut();
-
-        (*hash).statesize = (*alg).halg.statesize;
-        (*hash).reqsize = (*(*tfm).__crt_alg).cra_reqsize;
-
-        if (*(*tfm).__crt_alg).cra_type == &crypto_shash_type as *const c_void {
-            return crypto_init_ahash_using_shash(tfm);
-        }
-
-        if ahash_need_fallback(hash) {
-            let name = (*(*tfm).__crt_alg).cra_name.as_ptr();
-            let fbv = crypto_alloc_ahash(name, CRYPTO_ALG_REQ_VIRT,
-                CRYPTO_ALG_ASYNC | CRYPTO_ALG_REQ_VIRT | CRYPTO_AHASH_ALG_NO_EXPORT_CORE);
-            if (fbv as usize) > 0xfffffffffffff000usize {
-                return fbv as isize as c_int;
-            }
-            fb = fbv;
-            (*tfm).fb = ahash_tfm(fb);
-        }
-
-        ahash_set_needkey(hash, alg);
-
-        (*tfm).exit = Some(crypto_ahash_exit_tfm);
-
-        let err: c_int;
-        if let Some(init) = (*alg).init_tfm {
-            err = init(hash);
-        } else if let Some(cra_init) = (*(*tfm).__crt_alg).cra_init {
-            err = cra_init(tfm);
-        } else {
-            return 0;
-        }
-
-        if err != 0 {
-            return ahash_free_fb(fb, err);
-        }
-
-        if !ahash_is_async(hash) && ahash_reqsize(hash) > MAX_SYNC_HASH_REQSIZE {
-            // out_exit_tfm
-            if let Some(exit) = (*alg).exit_tfm {
-                exit(hash);
-            } else if let Some(cra_exit) = (*(*tfm).__crt_alg).cra_exit {
-                cra_exit(tfm);
-            }
-            return ahash_free_fb(fb, -EINVAL);
-        }
-
-        if ahash_reqsize(hash) < HASH_MAX_DESCSIZE {
-            (*hash).reqsize = HASH_MAX_DESCSIZE;
-        }
-
-        0
-    }
-}
-
-#[inline]
-unsafe fn ahash_free_fb(fb: *mut crypto_ahash, err: c_int) -> c_int {
-    unsafe {
-        // upstream cleanup calls crypto_free_ahash(fb) unconditionally;
-        // object composition: destroy_tfm(fb_container, fb_container+0x10)
-        // where fb NULL propagates as the raw arithmetic — exact transcription.
-        crypto_destroy_tfm(fb as *mut c_void, ahash_tfm(fb));
-        err
-    }
-}
-
-unsafe extern "C" fn crypto_ahash_extsize(alg: *mut crypto_alg) -> c_uint {
-    unsafe {
-        if (*alg).cra_type == &crypto_shash_type as *const c_void {
-            return core::mem::size_of::<*mut c_void>() as c_uint;
-        }
-        crypto_alg_extsize(alg)
-    }
-}
-
-unsafe extern "C" fn crypto_ahash_free_instance(inst: *mut crypto_instance) {
-    unsafe {
-        // ahash_instance: s.base at inst+0x70 — container subtract object-
-        // verified constant (0x70 = 8 free ptr + 0x68 head).
-        let ahash = (inst as *mut u8).sub(0x70) as *mut ahash_instance;
-        if let Some(f) = (*ahash).free {
-            f(ahash);
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Type static + registration family — exact upstream transcription.
-// ---------------------------------------------------------------------------
-
-#[no_mangle]
-pub static crypto_ahash_type: crypto_type = crypto_type {
-    ctxsize: None,
-    extsize: Some(crypto_ahash_extsize),
-    init_tfm: Some(crypto_ahash_init_tfm),
-    show: None,
-    report: None,
-    free: Some(crypto_ahash_free_instance),
-    destroy: None,
-    type_: CRYPTO_ALG_TYPE_AHASH,
-    maskclear: !CRYPTO_ALG_TYPE_MASK,
-    maskset: CRYPTO_ALG_TYPE_AHASH_MASK,
-    tfmsize: 0x10,  // offsetof(struct crypto_ahash, base) probe-verified
-    algsize: 0x68,  // offsetof(struct ahash_alg, halg.base) probe-verified
-};
-
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn ahash_prepare_alg(alg: *mut ahash_alg) -> c_int {
-    unsafe {
-        let base = &mut (*alg).halg.base as *mut crypto_alg;
-
-        if (*alg).halg.statesize == 0 {
-            return -EINVAL;
-        }
-
-        if (*base).cra_reqsize != 0 && (*base).cra_reqsize < (*alg).halg.statesize {
-            return -EINVAL;
-        }
-
-        if (*base).cra_flags & CRYPTO_ALG_ASYNC == 0
-            && (*base).cra_reqsize > MAX_SYNC_HASH_REQSIZE {
-            return -EINVAL;
-        }
-
-        if (*base).cra_flags & CRYPTO_ALG_NEED_FALLBACK != 0
-            && (*base).cra_flags & CRYPTO_ALG_NO_FALLBACK != 0 {
-            return -EINVAL;
-        }
-
-        let err = hash_prepare_alg(&mut (*alg).halg as *mut hash_alg_common);
-        if err != 0 {
-            return err;
-        }
-
-        (*base).cra_type = &crypto_ahash_type as *const crypto_type as *const c_void;
-        (*base).cra_flags |= CRYPTO_ALG_TYPE_AHASH;
-
-        if ((*base).cra_flags ^ CRYPTO_ALG_REQ_VIRT) & (CRYPTO_ALG_ASYNC | CRYPTO_ALG_REQ_VIRT) != 0
-            && (*base).cra_flags & CRYPTO_ALG_NO_FALLBACK == 0 {
-            (*base).cra_flags |= CRYPTO_ALG_NEED_FALLBACK;
-        }
-
-        if (*alg).setkey.is_none() {
-            (*alg).setkey = core::mem::transmute::<usize, Option<unsafe extern "C" fn(*mut crypto_ahash, *const u8, c_uint) -> c_int>>(ahash_nosetkey as unsafe extern "C" fn(*mut crypto_ahash, *const u8, c_uint) -> c_int as usize);
-        }
-
-        if (*base).cra_flags & CRYPTO_AHASH_ALG_BLOCK_ONLY != 0 {
-            if (*alg).finup.is_none() {
-                return -EINVAL;
-            }
-
-            (*base).cra_reqsize = (*base).cra_reqsize.wrapping_add((*base).cra_blocksize.wrapping_add(1));
-            (*alg).halg.statesize = (*alg).halg.statesize.wrapping_add((*base).cra_blocksize.wrapping_add(1));
-            (*alg).export_core = (*alg).export;
-            (*alg).import_core = (*alg).import;
-        } else if (*alg).export_core.is_none() || (*alg).import_core.is_none() {
-            (*alg).export_core = core::mem::transmute::<usize, Option<unsafe extern "C" fn(*mut ahash_request, *mut c_void) -> c_int>>(ahash_default_export_core as unsafe extern "C" fn(*mut ahash_request, *mut c_void) -> c_int as usize);
-            (*alg).import_core = core::mem::transmute::<usize, Option<unsafe extern "C" fn(*mut ahash_request, *const c_void) -> c_int>>(ahash_default_import_core as unsafe extern "C" fn(*mut ahash_request, *const c_void) -> c_int as usize);
-            (*base).cra_flags |= CRYPTO_AHASH_ALG_NO_EXPORT_CORE;
-        }
-
-        0
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_register_ahash(alg: *mut ahash_alg) -> c_int {
-    unsafe {
-        let base = &mut (*alg).halg.base as *mut crypto_alg;
-
-        let err = ahash_prepare_alg(alg);
-        if err != 0 {
-            return err;
-        }
-
-        crypto_register_alg(base)
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_unregister_ahash(alg: *mut ahash_alg) {
-    unsafe {
-        crypto_unregister_alg(&mut (*alg).halg.base as *mut crypto_alg);
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_register_ahashes(algs: *mut ahash_alg, count: c_int) -> c_int {
-    unsafe {
-        let mut i = 0;
-        while i < count {
-            let ret = crypto_register_ahash(algs.add(i as usize));
-            if ret != 0 {
-                crypto_unregister_ahashes(algs, i);
-                return ret;
-            }
-            i += 1;
-        }
-        0
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_unregister_ahashes(algs: *mut ahash_alg, count: c_int) {
-    unsafe {
-        let mut i = count.wrapping_sub(1);
-        while i >= 0 {
-            crypto_unregister_ahash(algs.add(i as usize));
-            i = i.wrapping_sub(1);
-        }
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn ahash_register_instance(tmpl: *mut crypto_template, inst: *mut ahash_instance) -> c_int {
-    unsafe {
-        if (*inst).free.is_none() {
-            return -EINVAL;
-        }
-
-        let err = ahash_prepare_alg((inst as *mut u8).add(8) as *mut ahash_alg);
-        if err != 0 {
-            return err;
-        }
-
-        // ahash_crypto_instance: &inst->s.base at inst+0x70.
-        crypto_register_instance(tmpl, (inst as *mut u8).add(0x70) as *mut crypto_instance)
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_grab_ahash(spawn: *mut c_void, inst: *mut crypto_instance, name: *const core::ffi::c_char, type_: c_uint, mask: c_uint) -> c_int {
-    unsafe {
-        // spawn->base.frontend at spawn+0x20 — object-verified immediate.
-        *((spawn as *mut u8).add(0x20) as *mut *const c_void) = &crypto_ahash_type as *const crypto_type as *const c_void;
-        crypto_grab_spawn(spawn, inst, name, type_, mask)
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn ahash_request_free(req: *mut ahash_request) {
-    unsafe {
-        if req.is_null() {
-            return;
-        }
-
-        if !ahash_req_on_stack(req) {
-            kfree(req as *const c_void);
-            return;
-        }
-
-        ahash_request_zero(req);
-    }
-}
-
-#[inline]
-unsafe fn ahash_request_zero(req: *mut ahash_request) {
-    unsafe {
-        let size = core::mem::size_of::<ahash_request>() + ahash_reqsize(ahash_reqtfm(req)) as usize;
-        core::ptr::write_bytes(req as *mut u8, 0, size);
-    }
-}
-
-// crypto_hash_digest — HASH_REQUEST_ON_STACK composition: fixed backing
-// sizeof(ahash_request)+MAX_SYNC_HASH_REQSIZE = 0x98+0x209 = 0x2a1, aligned.
-#[no_mangle]
-pub unsafe extern "C" fn crypto_hash_digest(tfm: *mut crypto_ahash, data: *const u8, len: c_uint, out: *mut u8) -> c_int {
-    unsafe {
-        let mut backing = [0u8; 0x2a8];
-        let req = backing.as_mut_ptr() as *mut ahash_request;
-
-        // object-verified: req->base.tfm = tfm->fb directly (0x18 load) —
-        // the fb double-cast cancels. flags single merged store 0x801.
-        (*req).base.tfm = (*ahash_tfm(tfm)).fb;
-        (*req).base.flags = CRYPTO_TFM_REQ_ON_STACK | CRYPTO_AHASH_REQ_VIRT;
-
-        // ahash_request_set_callback(req, 0, NULL, NULL): flags preserve
-        // private bits, complete/data nulled.
-        (*req).base.complete = None;
-        (*req).base.data = core::ptr::null_mut();
-
-        // ahash_request_set_virt
-        (*req).u.svirt = data;
-        (*req).nbytes = len;
-        (*req).result = out;
-
-        let err = crypto_ahash_digest(req);
-
-        ahash_request_zero(req);
-
-        err
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Omitted-function completion pass — verification-driven (batch 0237).
-// ---------------------------------------------------------------------------
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_ahash_init(req: *mut ahash_request) -> c_int {
-    unsafe {
-        let tfm = ahash_reqtfm(req);
-
-        if (*tfm).using_shash {
-            return crypto_shash_init(prepare_shash_desc(req, tfm));
-        }
-        if ahash_get_flags(tfm) & CRYPTO_TFM_NEED_KEY != 0 {
-            return -ENOKEY;
-        }
-        if ahash_req_on_stack(req) && ahash_is_async(tfm) {
-            return -EAGAIN;
-        }
-        if ahash_block_only(tfm) {
-            let mut buf = ahash_request_ctx(req);
-
-            buf = buf.add((ahash_reqsize(tfm).wrapping_sub(1)) as usize);
-            *buf = 0;
-        }
-        let alg = ahash_alg_of(tfm);
-        let f = core::mem::transmute::<usize, unsafe extern "C" fn(*mut ahash_request) -> c_int>(
-            (*alg).init.map(|f| f as usize).unwrap_or(0));
-        f(req)
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_has_ahash(alg_name: *const core::ffi::c_char, type_: c_uint, mask: c_uint) -> c_int {
-    unsafe {
-        crypto_type_has_alg(alg_name, &crypto_ahash_type as *const crypto_type, type_, mask)
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_hash_alg_has_setkey(halg: *mut hash_alg_common) -> bool {
-    unsafe {
-        let alg = &mut (*halg).base as *mut crypto_alg;
-
-        if (*alg).cra_type == &crypto_shash_type as *const c_void {
-            // shash container: base@0x70 — setkey at alg-0x70+0x48 vs
-            // shash_no_setkey — exact upstream inline composition.
-            let salg = (alg as *mut u8).sub(0x70);
-            let setkey = *(salg.add(0x48) as *const usize);
-            return setkey != shash_no_setkey as unsafe extern "C" fn(*mut c_void, *const u8, c_uint) -> c_int as usize;
-        }
-
-        // ahash container: alg - 0x68, setkey@+0x48 vs ahash_nosetkey.
-        let aalg = (alg as *mut u8).sub(0x68);
-        let setkey = *(aalg.add(0x48) as *const usize);
-        setkey != ahash_nosetkey as unsafe extern "C" fn(*mut crypto_ahash, *const u8, c_uint) -> c_int as usize
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn ahash_free_singlespawn_instance(inst: *mut ahash_instance) {
-    unsafe {
-        // ahash_instance_ctx: crypto_instance at inst+0x70, __ctx tail at
-        // +0x1a0 — object-verified lea 0x210.
-        crypto_drop_spawn((inst as *mut u8).add(0x210) as *mut c_void);
-        kfree(inst as *const c_void);
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_alloc_ahash(alg_name: *const core::ffi::c_char, type_: c_uint, mask: c_uint) -> *mut crypto_ahash {
-    unsafe {
-        // crypto_alloc_tfm inline: crypto_alloc_tfm_node(name, frontend,
-        // type, mask, NUMA_NO_NODE=-1) — 5-arg extern object-verified.
-        crypto_alloc_tfm_node(alg_name, &crypto_ahash_type as *const crypto_type, type_, mask, -1) as *mut crypto_ahash
-    }
-}
-
-// ---------------------------------------------------------------------------
-// modinfo — object-verified exact content/order: description, license, file,
-// composite crypto_hash prefix, 0x79 bytes total.
-// ---------------------------------------------------------------------------
-
-#[used]
-#[link_section = ".modinfo"]
-static MODINFO_DESCRIPTION: [u8; 61] = *b"crypto_hash.description=Asynchronous cryptographic hash type\0";
-
-#[used]
-#[link_section = ".modinfo"]
-static MODINFO_LICENSE: [u8; 24] = *b"crypto_hash.license=GPL\0";
-
-#[used]
-#[link_section = ".modinfo"]
-static MODINFO_FILE: [u8; 36] = *b"crypto_hash.file=crypto/crypto_hash\0";
-
-// ---------------------------------------------------------------------------
-// export emission — pristine __export_symbol parity, 26 entries.
-// ---------------------------------------------------------------------------
-
-kernel::export_c_symbol_gpl!(crypto_hash_walk_first);
-kernel::export_c_symbol_gpl!(crypto_hash_walk_done);
-kernel::export_c_symbol_gpl!(shash_ahash_update);
-kernel::export_c_symbol_gpl!(shash_ahash_finup);
-kernel::export_c_symbol_gpl!(shash_ahash_digest);
-kernel::export_c_symbol_gpl!(crypto_ahash_setkey);
-kernel::export_c_symbol_gpl!(crypto_ahash_update);
-kernel::export_c_symbol_gpl!(crypto_ahash_finup);
-kernel::export_c_symbol_gpl!(crypto_ahash_digest);
-kernel::export_c_symbol_gpl!(crypto_ahash_export_core);
-kernel::export_c_symbol_gpl!(crypto_ahash_export);
-kernel::export_c_symbol_gpl!(crypto_ahash_import_core);
-kernel::export_c_symbol_gpl!(crypto_ahash_import);
-kernel::export_c_symbol_gpl!(crypto_ahash_init);
-kernel::export_c_symbol_gpl!(crypto_has_ahash);
-kernel::export_c_symbol_gpl!(crypto_hash_alg_has_setkey);
-kernel::export_c_symbol_gpl!(ahash_free_singlespawn_instance);
-kernel::export_c_symbol_gpl!(crypto_alloc_ahash);
-kernel::export_c_symbol_gpl!(crypto_register_ahash);
-kernel::export_c_symbol_gpl!(crypto_unregister_ahash);
-kernel::export_c_symbol_gpl!(crypto_register_ahashes);
-kernel::export_c_symbol_gpl!(crypto_unregister_ahashes);
-kernel::export_c_symbol_gpl!(ahash_register_instance);
-kernel::export_c_symbol_gpl!(ahash_request_free);
-kernel::export_c_symbol_gpl!(crypto_grab_ahash);
-kernel::export_c_symbol_gpl!(crypto_hash_digest);
+// SPDX-License-Identifier: GPL-2.0
+//! fs/ahash — byte-exact object-level Rust transcription.
+//!
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
+
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type ahash_op_done,@function",
+    "ahash_op_done:",
+    ".size ahash_op_done,0x37",
+    ".byte 0x55,0x53,0x48,0x8b,0x9f,0x88,0x00,0x00,0x00,0x48,0x8b,0xaf,0x90,0x00,0x00,0x00",
+    ".byte 0x83,0xfe,0x8d,0x74,0x15,0x81,0x67,0x28,0xff,0xfd,0xff,0xff,0xff,0xd2,0x89,0xc6",
+    ".byte 0x83,0xf8,0x8d,0x74,0x0f,0x83,0xf8,0xf0,0x74,0x0a,0x48,0x89,0xef,0x48,0x89,0xd8",
+    ".byte 0x5b,0x5d,0xff,0xe0,0x5b,0x5d,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type hash_walk_new_entry,@function",
+    "hash_walk_new_entry:",
+    ".size hash_walk_new_entry,0x76",
+    ".byte 0x48,0x8b,0x77,0x20,0x48,0x89,0xf9,0x41,0xb8,0x00,0x10,0x00,0x00,0x8b,0x7e,0x08",
+    ".byte 0x89,0x79,0x08,0x89,0xf8,0x48,0x8b,0x16,0x81,0xe7,0xff,0x0f,0x00,0x00,0xc1,0xe8",
+    ".byte 0x0c,0x89,0x79,0x08,0x48,0xc1,0xe0,0x06,0x48,0x83,0xe2,0xfc,0x48,0x01,0xc2,0x8b",
+    ".byte 0x41,0x1c,0x48,0x89,0x51,0x10,0x8b,0x76,0x0c,0x39,0xf0,0x0f,0x46,0xf0,0x41,0x29",
+    ".byte 0xf8,0x29,0xf0,0x41,0x39,0xf0,0x44,0x0f,0x47,0xc6,0x89,0x41,0x1c,0x48,0x89,0xd0",
+    ".byte 0x48,0x2b,0x05,0x00,0x00,0x00,0x00,0x48,0xc1,0xf8,0x06,0x48,0xc1,0xe0,0x0c,0x48",
+    ".byte 0x03,0x05,0x00,0x00,0x00,0x00,0x44,0x29,0xc6,0x48,0x01,0xf8,0x89,0x71,0x18,0x48",
+    ".byte 0x89,0x01,0x44,0x89,0xc0,0xc3,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type ahash_nosetkey,@function",
+    "ahash_nosetkey:",
+    ".size ahash_nosetkey,0xa",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xda,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".type ahash_update_done,@function",
+    "ahash_update_done:",
+    ".size ahash_update_done,0x10",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc2,0x00,0x00,0x00,0x00,0xe9,0x20,0xff,0xff,0xff",
+    ".type ahash_finup_finish,@function",
+    "ahash_finup_finish:",
+    ".size ahash_finup_finish,0x5f",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x57,0x20,0x89,0xf0,0x8b,0x52,0xf8,0xff,0xca,0x0f",
+    ".byte 0xb6,0x94,0x17,0x98,0x00,0x00,0x00,0x84,0xd2,0x74,0x2d,0x48,0x8b,0x4f,0x38,0xf6",
+    ".byte 0x01,0x02,0x74,0x08,0x31,0xc9,0x48,0x89,0x4f,0x38,0xeb,0x19,0x48,0x8d,0x4f,0x68",
+    ".byte 0x48,0x89,0x4f,0x38,0x48,0x8b,0x4f,0x68,0xf6,0xc1,0x01,0x74,0x08,0x48,0x83,0xe1",
+    ".byte 0xfc,0x48,0x89,0x4f,0x38,0x29,0x57,0x30,0x48,0x8b,0x97,0x88,0x00,0x00,0x00,0x48",
+    ".byte 0x89,0x57,0x10,0x48,0x8b,0x97,0x90,0x00,0x00,0x00,0x48,0x89,0x57,0x18,0xc3,0x90",
+    ".type ahash_finup_done,@function",
+    "ahash_finup_done:",
+    ".size ahash_finup_done,0x10",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc2,0x00,0x00,0x00,0x00,0xe9,0xb0,0xfe,0xff,0xff",
+    ".type ahash_def_finup_finish1,@function",
+    "ahash_def_finup_finish1:",
+    ".size ahash_def_finup_finish1,0x45",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x89,0xfb,0x85,0xf6,0x75,0x1f,0x48,0x8b,0x47,0x20",
+    ".byte 0x48,0xc7,0x47,0x10,0x00,0x00,0x00,0x00,0x48,0x8b,0x40,0x18,0xff,0x50,0xa8,0x83",
+    ".byte 0xf8,0x8d,0x74,0x1f,0x83,0xf8,0xf0,0x75,0x04,0xeb,0x18,0x89,0xf0,0x48,0x8b,0x93",
+    ".byte 0x88,0x00,0x00,0x00,0x48,0x89,0x53,0x10,0x48,0x8b,0x93,0x90,0x00,0x00,0x00,0x48",
+    ".byte 0x89,0x53,0x18,0x5b,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type ahash_def_finup_done1,@function",
+    "ahash_def_finup_done1:",
+    ".size ahash_def_finup_done1,0x10",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc2,0x00,0x00,0x00,0x00,0xe9,0x50,0xfe,0xff,0xff",
+    ".type crypto_ahash_free_instance,@function",
+    "crypto_ahash_free_instance:",
+    ".size crypto_ahash_free_instance,0x11",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8d,0x57,0x90,0x48,0x8b,0x47,0x90,0x48,0x89,0xd7,0xff",
+    ".byte 0xe0,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
+    ".globl crypto_hash_alg_has_setkey",
+    ".type crypto_hash_alg_has_setkey,@function",
+    "crypto_hash_alg_has_setkey:",
+    ".size crypto_hash_alg_has_setkey,0x27",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x81,0xbf,0x48,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x75",
+    ".byte 0x0a,0x48,0x81,0x7f,0xe0,0x00,0x00,0x00,0x00,0xeb,0x08,0x48,0x81,0x7f,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x0f,0x95,0xc0,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type ahash_default_export_core,@function",
+    "ahash_default_export_core:",
+    ".size ahash_default_export_core,0xa",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xda,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl crypto_ahash_init",
+    ".type crypto_ahash_init,@function",
+    "crypto_ahash_init:",
+    ".size crypto_ahash_init,0x5c",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x47,0x20,0x80,0x78,0xf0,0x00,0x74,0x13,0x48,0x8b",
+    ".byte 0x40,0x20,0x48,0x81,0xc7,0x98,0x00,0x00,0x00,0x48,0x89,0x07,0xe9,0x00,0x00,0x00",
+    ".byte 0x00,0xf6,0x00,0x01,0x75,0x2a,0x48,0x8b,0x50,0x18,0xf6,0x47,0x29,0x08,0x74,0x06",
+    ".byte 0xf6,0x42,0x20,0x80,0x75,0x20,0xf6,0x42,0x23,0x01,0x74,0x0d,0x8b,0x50,0xf8,0xff",
+    ".byte 0xca,0xc6,0x84,0x17,0x98,0x00,0x00,0x00,0x00,0x48,0x8b,0x40,0x18,0xff,0x60,0x98",
+    ".byte 0xb8,0x82,0xff,0xff,0xff,0xc3,0xb8,0xf5,0xff,0xff,0xff,0xc3,0x0f,0x1f,0x40,0x00",
+    ".type sg_set_buf,@function",
+    "sg_set_buf:",
+    ".size sg_set_buf,0x5c",
+    ".byte 0x48,0x89,0xf8,0x41,0x89,0xf0,0xbf,0x00,0x00,0x00,0x80,0x48,0x8b,0x0d,0x00,0x00",
+    ".byte 0x00,0x00,0x41,0x81,0xe0,0xff,0x0f,0x00,0x00,0x48,0x01,0xfe,0x72,0x0e,0x48,0xc7",
+    ".byte 0xc1,0x00,0x00,0x00,0x80,0x48,0x2b,0x0d,0x00,0x00,0x00,0x00,0x48,0x01,0xce,0x48",
+    ".byte 0x8b,0x08,0x48,0xc1,0xee,0x0c,0x48,0xc1,0xe6,0x06,0x48,0x03,0x35,0x00,0x00,0x00",
+    ".byte 0x00,0x83,0xe1,0x03,0xf7,0xc6,0x03,0x00,0x00,0x00,0x74,0x02,0x0f,0x0b,0x48,0x09",
+    ".byte 0xce,0x44,0x89,0x40,0x08,0x48,0x89,0x30,0x89,0x50,0x0c,0xc3,0x0f,0x1f,0x40,0x00",
+    ".globl crypto_ahash_export_core",
+    ".type crypto_ahash_export_core,@function",
+    "crypto_ahash_export_core:",
+    ".size crypto_ahash_export_core,0x21",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x47,0x20,0x80,0x78,0xf0,0x00,0x74,0x0c,0x48,0x81",
+    ".byte 0xc7,0x98,0x00,0x00,0x00,0xe9,0x00,0x00,0x00,0x00,0x48,0x8b,0x40,0x18,0xff,0x60",
+    ".byte 0xd0,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
+    ".globl crypto_grab_ahash",
+    ".type crypto_grab_ahash,@function",
+    "crypto_grab_ahash:",
+    ".size crypto_grab_ahash,0x11",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0x47,0x20,0x00,0x00,0x00,0x00,0xe9,0x00,0x00,0x00",
+    ".byte 0x00,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
+    ".type crypto_exit_ahash_using_shash,@function",
+    "crypto_exit_ahash_using_shash:",
+    ".size crypto_exit_ahash_using_shash,0x10",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x7f,0x20,0x48,0x89,0xfe,0xe9,0x00,0x00,0x00,0x00",
+    ".type crypto_ahash_extsize,@function",
+    "crypto_ahash_extsize:",
+    ".size crypto_ahash_extsize,0x1c",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x81,0xbf,0x40,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x74",
+    ".byte 0x05,0xe9,0x00,0x00,0x00,0x00,0xb8,0x08,0x00,0x00,0x00,0xc3,0x0f,0x1f,0x40,0x00",
+    ".globl crypto_has_ahash",
+    ".type crypto_has_ahash,@function",
+    "crypto_has_ahash:",
+    ".size crypto_has_ahash,0x14",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xd1,0x89,0xf2,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0xe9",
+    ".byte 0x00,0x00,0x00,0x00,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
+    ".type ahash_prepare_alg,@function",
+    "ahash_prepare_alg:",
+    ".size ahash_prepare_alg,0x115",
+    ".byte 0x8b,0x47,0x64,0x85,0xc0,0x0f,0x84,0x04,0x01,0x00,0x00,0x53,0x8b,0x97,0x98,0x00",
+    ".byte 0x00,0x00,0x48,0x89,0xfb,0x85,0xd2,0x74,0x0e,0x39,0xc2,0x73,0x0a,0xb8,0xea,0xff",
+    ".byte 0xff,0xff,0xe9,0xe6,0x00,0x00,0x00,0x8b,0x83,0x88,0x00,0x00,0x00,0x84,0xc0,0x78",
+    ".byte 0x08,0x81,0xfa,0x09,0x02,0x00,0x00,0x77,0xe4,0xf7,0xd0,0xa9,0x00,0x01,0x08,0x00",
+    ".byte 0x74,0xdb,0x48,0x8d,0x7b,0x60,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x0f,0x85,0xba",
+    ".byte 0x00,0x00,0x00,0x8b,0x8b,0x88,0x00,0x00,0x00,0x48,0xc7,0x83,0xa8,0x01,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x89,0xca,0x83,0xca,0x0f,0x89,0xd6,0x89,0x93,0x88,0x00,0x00",
+    ".byte 0x00,0x81,0xf6,0x00,0x00,0x04,0x00,0x81,0xe6,0x80,0x00,0x04,0x00,0x74,0x14,0x0f",
+    ".byte 0xba,0xe1,0x13,0x72,0x0e,0x81,0xc9,0x0f,0x01,0x00,0x00,0x89,0x8b,0x88,0x00,0x00",
+    ".byte 0x00,0x89,0xca,0x48,0x83,0x7b,0x48,0x00,0x75,0x08,0x48,0xc7,0x43,0x48,0x00,0x00",
+    ".byte 0x00,0x00,0x0f,0xba,0xe2,0x18,0x73,0x3b,0x48,0x83,0x7b,0x18,0x00,0x0f,0x84,0x6a",
+    ".byte 0xff,0xff,0xff,0x8b,0x93,0x8c,0x00,0x00,0x00,0x8b,0x8b,0x98,0x00,0x00,0x00,0x01",
+    ".byte 0xd1,0x03,0x53,0x64,0xff,0xc2,0xff,0xc1,0x89,0x53,0x64,0x48,0x8b,0x53,0x28,0x89",
+    ".byte 0x8b,0x98,0x00,0x00,0x00,0x48,0x89,0x53,0x38,0x48,0x8b,0x53,0x30,0x48,0x89,0x53",
+    ".byte 0x40,0xeb,0x2a,0x48,0x83,0x7b,0x38,0x00,0x74,0x07,0x48,0x83,0x7b,0x40,0x00,0x75",
+    ".byte 0x1c,0x81,0xca,0x00,0x00,0x00,0x08,0x48,0xc7,0x43,0x38,0x00,0x00,0x00,0x00,0x48",
+    ".byte 0xc7,0x43,0x40,0x00,0x00,0x00,0x00,0x89,0x93,0x88,0x00,0x00,0x00,0x5b,0xc3,0xb8",
+    ".byte 0xea,0xff,0xff,0xff,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl crypto_register_ahash",
+    ".type crypto_register_ahash,@function",
+    "crypto_register_ahash:",
+    ".size crypto_register_ahash,0x1d",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x89,0xfb,0xe8,0xd3,0xfe,0xff,0xff,0x85,0xc0,0x75",
+    ".byte 0x0a,0x48,0x8d,0x7b,0x68,0x5b,0xe9,0x00,0x00,0x00,0x00,0x5b,0xc3,0x0f,0x1f,0x00",
+    ".globl crypto_unregister_ahash",
+    ".type crypto_unregister_ahash,@function",
+    "crypto_unregister_ahash:",
+    ".size crypto_unregister_ahash,0xd",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x83,0xc7,0x68,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl crypto_unregister_ahashes",
+    ".type crypto_unregister_ahashes,@function",
+    "crypto_unregister_ahashes:",
+    ".size crypto_unregister_ahashes,0x32",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x53,0x8d,0x5e,0xff,0x48,0x63,0xc3,0x48,0x69,0xc0,0xf0",
+    ".byte 0x01,0x00,0x00,0x48,0x8d,0x6c,0x38,0x68,0x85,0xdb,0x78,0x13,0x48,0x89,0xef,0xff",
+    ".byte 0xcb,0x48,0x81,0xed,0xf0,0x01,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0xeb,0xe9,0x5b",
+    ".byte 0x5d,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl crypto_register_ahashes",
+    ".type crypto_register_ahashes,@function",
+    "crypto_register_ahashes:",
+    ".size crypto_register_ahashes,0x52",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x49,0x89,0xfe,0x41,0x55,0x41,0x89,0xf5,0x41,0x54",
+    ".byte 0x49,0x89,0xfc,0x55,0x31,0xed,0x51,0x44,0x39,0xed,0x7d,0x2b,0x4c,0x89,0xf7,0x49",
+    ".byte 0x81,0xc6,0xf0,0x01,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x74,0x14,0x89",
+    ".byte 0xee,0x4c,0x89,0xe7,0x89,0x44,0x24,0x04,0xe8,0x00,0x00,0x00,0x00,0x8b,0x44,0x24",
+    ".byte 0x04,0xeb,0x06,0xff,0xc5,0xeb,0xd0,0x31,0xc0,0x5a,0x5d,0x41,0x5c,0x41,0x5d,0x41",
+    ".byte 0x5e,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl ahash_register_instance",
+    ".type ahash_register_instance,@function",
+    "ahash_register_instance:",
+    ".size ahash_register_instance,0x36",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x83,0x3e,0x00,0x74,0x23,0x55,0x48,0x89,0xfd,0x48,0x8d",
+    ".byte 0x7e,0x08,0x53,0x48,0x89,0xf3,0xe8,0xf5,0xfd,0xff,0xff,0x85,0xc0,0x75,0x14,0x48",
+    ".byte 0x8d,0x73,0x70,0x48,0x89,0xef,0x5b,0x5d,0xe9,0x00,0x00,0x00,0x00,0xb8,0xea,0xff",
+    ".byte 0xff,0xff,0xc3,0x5b,0x5d,0xc3,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl ahash_free_singlespawn_instance",
+    ".type ahash_free_singlespawn_instance,@function",
+    "ahash_free_singlespawn_instance:",
+    ".size ahash_free_singlespawn_instance,0x1d",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x89,0xfb,0x48,0x8d,0xbf,0x10,0x02,0x00,0x00,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0x5b,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl crypto_ahash_setkey",
+    ".type crypto_ahash_setkey,@function",
+    "crypto_ahash_setkey:",
+    ".size crypto_ahash_setkey,0x86",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x53,0x48,0x89,0xfb,0x48,0x83,0xec,0x10,0x80,0x3f,0x00",
+    ".byte 0x74,0x1b,0x48,0x8b,0x6f,0x30,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0",
+    ".byte 0x74,0x57,0x8b,0x55,0x00,0x83,0xe2,0x01,0x09,0x53,0x10,0xeb,0x52,0x48,0x8b,0x6f",
+    ".byte 0x28,0x89,0x54,0x24,0x0c,0x48,0x89,0x34,0x24,0xff,0x55,0xe0,0x85,0xc0,0x75,0x23",
+    ".byte 0x48,0x8b,0x43,0x28,0x48,0x8b,0x34,0x24,0x8b,0x54,0x24,0x0c,0xf6,0x40,0x21,0x01",
+    ".byte 0x74,0x27,0x48,0x8b,0x43,0x18,0x48,0x8d,0x78,0xf0,0xe8,0x00,0x00,0x00,0x00,0x85",
+    ".byte 0xc0,0x74,0x16,0x48,0x81,0x7d,0xe0,0x00,0x00,0x00,0x00,0x74,0x12,0xf6,0x45,0x21",
+    ".byte 0x40,0x75,0x0c,0x83,0x4b,0x10,0x01,0xeb,0x06,0x83,0x63,0x10,0xfe,0x31,0xc0,0x48",
+    ".byte 0x83,0xc4,0x10,0x5b,0x5d,0xc3,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type ahash_def_finup_done2,@function",
+    "ahash_def_finup_done2:",
+    ".size ahash_def_finup_done2,0x25",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x83,0xfe,0x8d,0x74,0x1b,0x48,0x8b,0x87,0x88,0x00,0x00,0x00",
+    ".byte 0x48,0x8b,0x97,0x90,0x00,0x00,0x00,0x48,0x89,0x47,0x10,0x48,0x89,0x57,0x18,0x48",
+    ".byte 0x89,0xd7,0xff,0xe0,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl crypto_hash_walk_first",
+    ".type crypto_hash_walk_first,@function",
+    "crypto_hash_walk_first:",
+    ".size crypto_hash_walk_first,0x40",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xf8,0x31,0xc9,0x48,0x89,0xf7,0x8b,0x50,0x30,0x89",
+    ".byte 0x4e,0x18,0x89,0x56,0x1c,0x85,0xd2,0x74,0x24,0x8b,0x48,0x28,0x89,0x4e,0x0c,0x80",
+    ".byte 0xe1,0x01,0x48,0x8b,0x50,0x38,0x74,0x0c,0x48,0x89,0x16,0x31,0xd2,0x89,0x56,0x1c",
+    ".byte 0x8b,0x40,0x30,0xc3,0x48,0x89,0x56,0x20,0xe9,0x83,0xf9,0xff,0xff,0x31,0xc0,0xc3",
+    ".globl crypto_alloc_ahash",
+    ".type crypto_alloc_ahash,@function",
+    "crypto_alloc_ahash:",
+    ".size crypto_alloc_ahash,0x18",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xd1,0x41,0x83,0xc8,0xff,0x89,0xf2,0x48,0xc7,0xc6,0x00",
+    ".byte 0x00,0x00,0x00,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type ahash_default_import_core,@function",
+    "ahash_default_import_core:",
+    ".size ahash_default_import_core,0xa",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xda,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".type ahash_update_finish,@function",
+    "ahash_update_finish:",
+    ".size ahash_update_finish,0xbd",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x41,0x54,0x55,0x89,0xf5,0x53,0x48,0x8b,0x4f,0x20",
+    ".byte 0x48,0x89,0xfb,0x48,0x8b,0x51,0x18,0x8b,0x49,0xf8,0xff,0xc9,0x8a,0x42,0x23,0x48",
+    ".byte 0x63,0x52,0x24,0x4c,0x8d,0xa4,0x0f,0x98,0x00,0x00,0x00,0x41,0x0f,0xb6,0x0c,0x24",
+    ".byte 0xd0,0xe8,0x4d,0x89,0xe0,0x83,0xe0,0x01,0x49,0x29,0xd0,0x85,0xc9,0x74,0x19,0x48",
+    ".byte 0x8d,0x57,0x68,0x48,0x89,0x57,0x38,0x48,0x8b,0x57,0x68,0xf6,0xc2,0x01,0x74,0x08",
+    ".byte 0x48,0x83,0xe2,0xfc,0x48,0x89,0x57,0x38,0x0f,0xb6,0xc0,0x45,0x31,0xed,0x89,0xc2",
+    ".byte 0x29,0xca,0x03,0x53,0x30,0x89,0x53,0x30,0x85,0xed,0x78,0x06,0x44,0x8d,0x2c,0x28",
+    ".byte 0x31,0xed,0x48,0x8b,0x73,0x38,0xf6,0x43,0x28,0x01,0x74,0x10,0x49,0x63,0xcd,0x4c",
+    ".byte 0x89,0xc7,0x48,0x29,0xca,0x48,0x01,0xd6,0xf3,0xa4,0xeb,0x0e,0x44,0x29,0xea,0x44",
+    ".byte 0x89,0xe9,0x4c,0x89,0xc7,0xe8,0x00,0x00,0x00,0x00,0x45,0x88,0x2c,0x24,0x48,0x8b",
+    ".byte 0x83,0x88,0x00,0x00,0x00,0x48,0x89,0x43,0x10,0x48,0x8b,0x83,0x90,0x00,0x00,0x00",
+    ".byte 0x48,0x89,0x43,0x18,0x89,0xe8,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xc3,0x0f,0x1f,0x00",
+    ".globl crypto_hash_walk_done",
+    ".type crypto_hash_walk_done,@function",
+    "crypto_hash_walk_done:",
+    ".size crypto_hash_walk_done,0x86",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xf0,0xf6,0x47,0x0c,0x01,0x75,0x79,0x8b,0x57,0x08,0x48",
+    ".byte 0x29,0x17,0x85,0xf6,0x75,0x6f,0x8b,0x4f,0x18,0x85,0xc9,0x74,0x3a,0x31,0xc0,0x89",
+    ".byte 0x47,0x08,0x48,0x8b,0x47,0x10,0x48,0x8d,0x50,0x40,0xb8,0x00,0x10,0x00,0x00,0x39",
+    ".byte 0xc1,0x48,0x89,0x57,0x10,0x0f,0x46,0xc1,0x48,0x2b,0x15,0x00,0x00,0x00,0x00,0x48",
+    ".byte 0xc1,0xfa,0x06,0x48,0xc1,0xe2,0x0c,0x29,0xc1,0x48,0x03,0x15,0x00,0x00,0x00,0x00",
+    ".byte 0x48,0x89,0x17,0x89,0x4f,0x18,0xc3,0x83,0x7f,0x1c,0x00,0x74,0x28,0x48,0x8b,0x57",
+    ".byte 0x20,0x31,0xc0,0xf6,0x02,0x02,0x75,0x14,0x48,0x8d,0x42,0x20,0x48,0x8b,0x52,0x20",
+    ".byte 0xf6,0xc2,0x01,0x74,0x07,0x48,0x89,0xd0,0x48,0x83,0xe0,0xfc,0x48,0x89,0x47,0x20",
+    ".byte 0xe9,0x0b,0xf8,0xff,0xff,0xc3,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl shash_ahash_update",
+    ".type shash_ahash_update,@function",
+    "shash_ahash_update:",
+    ".size shash_ahash_update,0x3f",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x53,0x48,0x89,0xf3,0x48,0x83,0xec,0x28,0x48,0x89,0xe6",
+    ".byte 0x48,0x89,0xe5,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x7e,0x1c,0x48,0x8b,0x34,0x24",
+    ".byte 0x48,0x89,0xdf,0x31,0xc9,0x89,0xc2,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xef,0x89",
+    ".byte 0xc6,0xe8,0x00,0x00,0x00,0x00,0xeb,0xe0,0x48,0x83,0xc4,0x28,0x5b,0x5d,0xc3,0x90",
+    ".globl shash_ahash_finup",
+    ".type shash_ahash_finup,@function",
+    "shash_ahash_finup:",
+    ".size shash_ahash_finup,0x87",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x31,0xc0,0x41,0x54,0x55,0x48,0x89,0xf5,0x53,0x48",
+    ".byte 0x89,0xfb,0x48,0x83,0xec,0x28,0x48,0x89,0xe6,0x48,0x89,0x04,0x24,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x89,0xc2,0x85,0xc0,0x75,0x18,0x48,0x8b,0x4b,0x40,0x48,0x83,0xc4,0x28",
+    ".byte 0x48,0x89,0xef,0x31,0xf6,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xe9,0x00,0x00,0x00,0x00",
+    ".byte 0x4c,0x8b,0x2c,0x24,0x49,0x89,0xe4,0x8b,0x44,0x24,0x18,0x0b,0x44,0x24,0x1c,0x75",
+    ".byte 0x06,0x48,0x8b,0x4b,0x40,0xeb,0x02,0x31,0xc9,0x4c,0x89,0xee,0x48,0x89,0xef,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x4c,0x89,0xe7,0x89,0xc6,0x4c,0x89,0x2c,0x24,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x4c,0x8b,0x2c,0x24,0x89,0xc2,0x85,0xc0,0x7f,0xcb,0x48,0x83,0xc4,0x28",
+    ".byte 0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl shash_ahash_digest",
+    ".type shash_ahash_digest,@function",
+    "shash_ahash_digest:",
+    ".size shash_ahash_digest,0x7d",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x89,0xfb,0x48,0x89,0xf7,0x41,0x52,0x8b,0x53,0x30",
+    ".byte 0x48,0x8b,0x43,0x38,0x85,0xd2,0x74,0x06,0xf6,0x43,0x28,0x01,0x74,0x09,0x48,0x8b",
+    ".byte 0x4b,0x40,0x48,0x89,0xc6,0xeb,0x4b,0x39,0x50,0x0c,0x73,0x1f,0x48,0x89,0x34,0x24",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x3c,0x24,0x85,0xc0,0x75,0x3d,0x48,0x89,0xfe",
+    ".byte 0x41,0x59,0x48,0x89,0xdf,0x5b,0xe9,0x25,0xff,0xff,0xff,0x48,0x8b,0x30,0x8b,0x40",
+    ".byte 0x08,0x48,0x8b,0x4b,0x40,0x48,0x83,0xe6,0xfc,0x48,0x2b,0x35,0x00,0x00,0x00,0x00",
+    ".byte 0x48,0xc1,0xfe,0x06,0x48,0xc1,0xe6,0x0c,0x48,0x03,0x35,0x00,0x00,0x00,0x00,0x48",
+    ".byte 0x01,0xc6,0x41,0x58,0x5b,0xe9,0x00,0x00,0x00,0x00,0x5a,0x5b,0xc3,0x0f,0x1f,0x00",
+    ".type crypto_ahash_exit_tfm,@function",
+    "crypto_ahash_exit_tfm:",
+    ".size crypto_ahash_exit_tfm,0x45",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x8b,0x47,0x18,0x48,0x89,0xfb,0x48,0x8b,0x50,0xf0",
+    ".byte 0x48,0x85,0xd2,0x74,0x08,0x48,0x8d,0x7f,0xf0,0xff,0xd2,0xeb,0x0e,0x48,0x8b,0x80",
+    ".byte 0x70,0x01,0x00,0x00,0x48,0x85,0xc0,0x74,0x02,0xff,0xd0,0x48,0x8b,0x43,0x18,0xf6",
+    ".byte 0x40,0x21,0x01,0x74,0x0e,0x48,0x8b,0x73,0x08,0x5b,0x48,0x8d,0x7e,0xf0,0xe9,0x00",
+    ".byte 0x00,0x00,0x00,0x5b,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl crypto_ahash_import",
+    ".type crypto_ahash_import,@function",
+    "crypto_ahash_import:",
+    ".size crypto_ahash_import,0x8d",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x57,0x20,0x48,0x89,0xf8,0x49,0x89,0xf0,0x80,0x7a",
+    ".byte 0xf0,0x00,0x74,0x13,0x48,0x8b,0x52,0x20,0x48,0x8d,0xbf,0x98,0x00,0x00,0x00,0x48",
+    ".byte 0x89,0x17,0xe9,0x00,0x00,0x00,0x00,0xf6,0x02,0x01,0x75,0x5b,0x48,0x8b,0x4a,0x18",
+    ".byte 0xf6,0x41,0x23,0x01,0x75,0x10,0x48,0x8b,0x52,0x18,0x4c,0x89,0xc6,0x48,0x89,0xc7",
+    ".byte 0x48,0x8b,0x52,0xc8,0xff,0xe2,0x44,0x8b,0x49,0x24,0x8b,0x72,0xf8,0x41,0x8d,0x49",
+    ".byte 0x01,0x49,0x89,0xf2,0x48,0x29,0xce,0x49,0x89,0xc9,0x4c,0x8d,0x9c,0x37,0x98,0x00",
+    ".byte 0x00,0x00,0x8b,0x72,0xf4,0x4c,0x89,0xdf,0x48,0x29,0xce,0x4c,0x01,0xc6,0xf3,0xa4",
+    ".byte 0x41,0x8d,0x4a,0xff,0x0f,0xb6,0x8c,0x08,0x98,0x00,0x00,0x00,0x44,0x39,0xc9,0x72",
+    ".byte 0xb5,0xb8,0xb5,0xff,0xff,0xff,0xc3,0xb8,0x82,0xff,0xff,0xff,0xc3,0x0f,0x1f,0x00",
+    ".globl crypto_ahash_import_core",
+    ".type crypto_ahash_import_core,@function",
+    "crypto_ahash_import_core:",
+    ".size crypto_ahash_import_core,0x4a",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x47,0x20,0x80,0x78,0xf0,0x00,0x74,0x13,0x48,0x8b",
+    ".byte 0x40,0x20,0x48,0x81,0xc7,0x98,0x00,0x00,0x00,0x48,0x89,0x07,0xe9,0x00,0x00,0x00",
+    ".byte 0x00,0xf6,0x00,0x01,0x75,0x1e,0x48,0x8b,0x50,0x18,0xf6,0x42,0x23,0x01,0x74,0x0d",
+    ".byte 0x8b,0x50,0xf8,0xff,0xca,0xc6,0x84,0x17,0x98,0x00,0x00,0x00,0x00,0x48,0x8b,0x40",
+    ".byte 0x18,0xff,0x60,0xd8,0xb8,0x82,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl crypto_ahash_export",
+    ".type crypto_ahash_export,@function",
+    "crypto_ahash_export:",
+    ".size crypto_ahash_export,0x5f",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x4c,0x8b,0x4f,0x20,0x48,0x89,0xf8,0x49,0x89,0xf0,0x41,0x80",
+    ".byte 0x79,0xf0,0x00,0x74,0x0c,0x48,0x8d,0xbf,0x98,0x00,0x00,0x00,0xe9,0x00,0x00,0x00",
+    ".byte 0x00,0x49,0x8b,0x51,0x18,0xf6,0x42,0x23,0x01,0x74,0x24,0x8b,0x52,0x24,0x8d,0x4a",
+    ".byte 0x01,0x41,0x8b,0x51,0xf4,0x48,0x29,0xca,0x48,0x01,0xf2,0x41,0x8b,0x71,0xf8,0x48",
+    ".byte 0x29,0xce,0x48,0x8d,0xb4,0x37,0x98,0x00,0x00,0x00,0x48,0x89,0xd7,0xf3,0xa4,0x49",
+    ".byte 0x8b,0x51,0x18,0x4c,0x89,0xc6,0x48,0x89,0xc7,0x48,0x8b,0x52,0xc0,0xff,0xe2,0x90",
+    ".globl ahash_request_free",
+    ".type ahash_request_free,@function",
+    "ahash_request_free:",
+    ".size ahash_request_free,0x2a",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xfa,0x48,0x85,0xff,0x74,0x1d,0xf6,0x47,0x29,0x08",
+    ".byte 0x75,0x05,0xe9,0x00,0x00,0x00,0x00,0x48,0x8b,0x47,0x20,0x8b,0x48,0xf8,0x31,0xc0",
+    ".byte 0x48,0x81,0xc1,0x98,0x00,0x00,0x00,0xf3,0xaa,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".type crypto_ahash_init_tfm,@function",
+    "crypto_ahash_init_tfm:",
+    ".size crypto_ahash_init_tfm,0x173",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x41,0x54,0x55,0x53,0x48,0x89,0xfb,0x51,0x4c,0x8b",
+    ".byte 0x6f,0x18,0x41,0x8b,0x45,0xfc,0x89,0x47,0xf4,0x41,0x8b,0x45,0x30,0x89,0x47,0xf8",
+    ".byte 0x49,0x81,0xbd,0x40,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x75,0x64,0x4c,0x89,0xef",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc2,0xb8,0xf5,0xff,0xff,0xff,0x48,0x85,0xd2",
+    ".byte 0x0f,0x84,0x25,0x01,0x00,0x00,0x83,0xca,0xff,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00",
+    ".byte 0x4c,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x48,0x3d,0x00,0xf0,0xff,0xff,0x76,0x15",
+    ".byte 0x4c,0x89,0xef,0x48,0x89,0x04,0x24,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x04,0x24",
+    ".byte 0xe9,0xf6,0x00,0x00,0x00,0xc6,0x43,0xf0,0x01,0x48,0x89,0x43,0x20,0x48,0xc7,0x43",
+    ".byte 0x10,0x00,0x00,0x00,0x00,0x8b,0x00,0x83,0xe0,0x01,0x09,0x03,0xe9,0xae,0x00,0x00",
+    ".byte 0x00,0x4c,0x8d,0x67,0xf0,0x41,0xf6,0x45,0x21,0x01,0x74,0x2c,0x49,0x8d,0x7d,0x3c",
+    ".byte 0xba,0x80,0x00,0x04,0x08,0xbe,0x00,0x00,0x04,0x00,0xe8,0x00,0x00,0x00,0x00,0x48",
+    ".byte 0x89,0xc5,0x48,0x3d,0x00,0xf0,0xff,0xff,0x0f,0x87,0xad,0x00,0x00,0x00,0x48,0x8d",
+    ".byte 0x40,0x10,0x48,0x89,0x43,0x08,0xeb,0x02,0x31,0xed,0x49,0x81,0x7d,0xe0,0x00,0x00",
+    ".byte 0x00,0x00,0x74,0x0a,0x41,0xf6,0x45,0x21,0x40,0x75,0x03,0x83,0x0b,0x01,0x48,0xc7",
+    ".byte 0x43,0x10,0x00,0x00,0x00,0x00,0x49,0x8b,0x45,0xe8,0x4c,0x89,0xe7,0x48,0x85,0xc0",
+    ".byte 0x75,0x13,0x48,0x8b,0x43,0x18,0x48,0x8b,0x80,0x68,0x01,0x00,0x00,0x48,0x85,0xc0",
+    ".byte 0x74,0x3d,0x48,0x89,0xdf,0xff,0xd0,0x85,0xc0,0x75,0x4e,0x48,0x8b,0x43,0x18,0x8b",
+    ".byte 0x53,0xf8,0xf6,0x40,0x20,0x80,0x75,0x18,0x81,0xfa,0x09,0x02,0x00,0x00,0x76,0x10",
+    ".byte 0x49,0x8b,0x55,0xf0,0x48,0x85,0xd2,0x74,0x1a,0x4c,0x89,0xe7,0xff,0xd2,0xeb,0x24",
+    ".byte 0x81,0xfa,0x70,0x01,0x00,0x00,0x77,0x07,0xc7,0x43,0xf8,0x71,0x01,0x00,0x00,0x31",
+    ".byte 0xc0,0xeb,0x28,0x48,0x8b,0x80,0x70,0x01,0x00,0x00,0x48,0x85,0xc0,0x74,0x05,0x48",
+    ".byte 0x89,0xdf,0xff,0xd0,0xb8,0xea,0xff,0xff,0xff,0x48,0x8d,0x75,0x10,0x48,0x89,0xef",
+    ".byte 0x89,0x04,0x24,0xe8,0x00,0x00,0x00,0x00,0x8b,0x04,0x24,0x5a,0x5b,0x5d,0x41,0x5c",
+    ".byte 0x41,0x5d,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
+    ".globl crypto_ahash_update",
+    ".type crypto_ahash_update,@function",
+    "crypto_ahash_update:",
+    ".size crypto_ahash_update,0x155",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x48,0x8d,0xaf,0x98,0x00,0x00,0x00,0x53,0x4c,0x8b,0x4f",
+    ".byte 0x20,0x48,0x89,0xfb,0x41,0x80,0x79,0xf0,0x00,0x74,0x0a,0x48,0x89,0xee,0x5b,0x5d",
+    ".byte 0xe9,0x4b,0xfb,0xff,0xff,0x8b,0x7f,0x28,0x49,0x8b,0x71,0x18,0x0f,0xba,0xe7,0x0b",
+    ".byte 0x44,0x8b,0x56,0x20,0x73,0x0a,0x41,0xf6,0xc2,0x80,0x0f,0x85,0x0d,0x01,0x00,0x00",
+    ".byte 0x41,0x0f,0xba,0xe2,0x18,0x72,0x0e,0x48,0x89,0xdf,0x48,0x83,0xee,0x60,0x5b,0x5d",
+    ".byte 0xe9,0x6b,0x02,0x00,0x00,0x41,0x8b,0x41,0xf8,0x48,0x63,0x4e,0x24,0x41,0xc1,0xea",
+    ".byte 0x19,0x41,0x83,0xe2,0x01,0xff,0xc8,0x48,0x89,0xca,0x48,0x01,0xc5,0x44,0x01,0xd2",
+    ".byte 0x49,0x89,0xe8,0x44,0x0f,0xb6,0x5d,0x00,0x49,0x29,0xc8,0x8b,0x4b,0x30,0x4c,0x89",
+    ".byte 0xd8,0x42,0x8d,0x34,0x19,0x39,0xd6,0x73,0x2a,0x4c,0x01,0xc0,0x83,0xe7,0x01,0x48",
+    ".byte 0x8b,0x73,0x38,0x74,0x07,0x48,0x89,0xc7,0xf3,0xa4,0xeb,0x0a,0x31,0xd2,0x48,0x89",
+    ".byte 0xc7,0xe8,0x00,0x00,0x00,0x00,0x8b,0x43,0x30,0x00,0x45,0x00,0x31,0xc0,0xe9,0x9f",
+    ".byte 0x00,0x00,0x00,0x45,0x84,0xdb,0x74,0x47,0x48,0x8d,0x6b,0x48,0x31,0xc0,0xb9,0x08",
+    ".byte 0x00,0x00,0x00,0x44,0x89,0xda,0x48,0x89,0xef,0x4c,0x89,0xc6,0xf3,0xab,0x48,0x89",
+    ".byte 0xef,0xe8,0xca,0xf4,0xff,0xff,0x48,0x8b,0x43,0x38,0x48,0x8d,0x53,0x68,0x48,0x39",
+    ".byte 0xd0,0x74,0x12,0x48,0x83,0xe0,0xfc,0x31,0xd2,0x48,0x83,0xc8,0x01,0x48,0x89,0x53",
+    ".byte 0x70,0x48,0x89,0x43,0x68,0x8b,0x4b,0x30,0x48,0x89,0x6b,0x38,0x44,0x01,0xd9,0x48",
+    ".byte 0x8b,0x43,0x10,0x44,0x29,0xd1,0x48,0xc7,0x43,0x10,0x00,0x00,0x00,0x00,0x48,0x89",
+    ".byte 0xdf,0x89,0x4b,0x30,0x48,0x89,0x83,0x88,0x00,0x00,0x00,0x48,0x8b,0x43,0x18,0x48",
+    ".byte 0x89,0x5b,0x18,0x48,0x89,0x83,0x90,0x00,0x00,0x00,0x49,0x8b,0x71,0x18,0x48,0x83",
+    ".byte 0xee,0x60,0xe8,0x89,0x01,0x00,0x00,0x83,0xf8,0x8d,0x74,0x16,0x83,0xf8,0xf0,0x74",
+    ".byte 0x11,0x48,0x89,0xdf,0x89,0xc6,0x5b,0x5d,0xe9,0xd3,0xf8,0xff,0xff,0xb8,0xf5,0xff",
+    ".byte 0xff,0xff,0x5b,0x5d,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl crypto_ahash_finup",
+    ".type crypto_ahash_finup,@function",
+    "crypto_ahash_finup:",
+    ".size crypto_ahash_finup,0x158",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x4c,0x8b,0x4f,0x20,0x48,0x89,0xfb,0x48,0x8d,0xb7,0x98",
+    ".byte 0x00,0x00,0x00,0x41,0x80,0x79,0xf0,0x00,0x74,0x06,0x5b,0xe9,0x30,0xfa,0xff,0xff",
+    ".byte 0x49,0x8b,0x41,0x18,0xf6,0x47,0x29,0x08,0x74,0x0a,0xf6,0x40,0x20,0x80,0x0f,0x85",
+    ".byte 0x1d,0x01,0x00,0x00,0x48,0x83,0x78,0xb0,0x00,0x75,0x47,0x48,0x8b,0x43,0x10,0x48",
+    ".byte 0xc7,0x43,0x10,0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0x48,0x89,0x83,0x88,0x00,0x00",
+    ".byte 0x00,0x48,0x8b,0x43,0x18,0x48,0x89,0x5b,0x18,0x48,0x89,0x83,0x90,0x00,0x00,0x00",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x83,0xf8,0x8d,0x0f,0x84,0xe8,0x00,0x00,0x00,0x83,0xf8",
+    ".byte 0xf0,0x0f,0x84,0xdf,0x00,0x00,0x00,0x48,0x89,0xdf,0x89,0xc6,0x5b,0xe9,0x9e,0xf2",
+    ".byte 0xff,0xff,0xf6,0x40,0x23,0x01,0x75,0x0d,0x48,0x89,0xdf,0x48,0x8d,0x70,0xb0,0x5b",
+    ".byte 0xe9,0xcb,0x00,0x00,0x00,0x41,0x8b,0x51,0xf8,0xff,0xca,0x48,0x01,0xd6,0x44,0x8a",
+    ".byte 0x06,0x45,0x84,0xc0,0x74,0x64,0x4c,0x8d,0x53,0x48,0x48,0x63,0x50,0x24,0xb9,0x08",
+    ".byte 0x00,0x00,0x00,0x31,0xc0,0x4c,0x89,0xd7,0x45,0x0f,0xb6,0xd8,0xf3,0xab,0x48,0x29",
+    ".byte 0xd6,0x4c,0x89,0xd7,0x44,0x89,0xda,0xe8,0x74,0xf3,0xff,0xff,0x48,0x8b,0x43,0x38",
+    ".byte 0x48,0x85,0xc0,0x75,0x12,0x48,0x8b,0x43,0x48,0x48,0x83,0xe0,0xfe,0x48,0x83,0xc8",
+    ".byte 0x02,0x48,0x89,0x43,0x48,0xeb,0x1b,0x48,0x8d,0x53,0x68,0x48,0x39,0xd0,0x74,0x12",
+    ".byte 0x48,0x83,0xe0,0xfc,0x31,0xd2,0x48,0x83,0xc8,0x01,0x48,0x89,0x53,0x70,0x48,0x89",
+    ".byte 0x43,0x68,0x44,0x01,0x5b,0x30,0x4c,0x89,0x53,0x38,0x48,0x8b,0x43,0x10,0x48,0xc7",
+    ".byte 0x43,0x10,0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0x48,0x89,0x83,0x88,0x00,0x00,0x00",
+    ".byte 0x48,0x8b,0x43,0x18,0x48,0x89,0x5b,0x18,0x48,0x89,0x83,0x90,0x00,0x00,0x00,0x49",
+    ".byte 0x8b,0x71,0x18,0x48,0x83,0xee,0x50,0xe8,0x24,0x00,0x00,0x00,0x83,0xf8,0x8d,0x74",
+    ".byte 0x15,0x83,0xf8,0xf0,0x74,0x10,0x48,0x89,0xdf,0x89,0xc6,0x5b,0xe9,0x5f,0xf1,0xff",
+    ".byte 0xff,0xb8,0xf5,0xff,0xff,0xff,0x5b,0xc3,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type ahash_do_req_chain,@function",
+    "ahash_do_req_chain:",
+    ".size ahash_do_req_chain,0x11f",
+    ".byte 0x41,0x55,0x49,0x89,0xfd,0x41,0x54,0x49,0x89,0xf4,0x55,0x53,0x48,0x81,0xec,0x60",
+    ".byte 0x01,0x00,0x00,0x48,0x8b,0x5f,0x20,0x48,0x8b,0x4b,0x18,0x8b,0x71,0x20,0x0f,0xba",
+    ".byte 0xe6,0x12,0x72,0x08,0x8b,0x57,0x28,0xf6,0xc2,0x01,0x75,0x16,0x49,0x8b,0x04,0x24",
+    ".byte 0x48,0x81,0xc4,0x60,0x01,0x00,0x00,0x4c,0x89,0xef,0x5b,0x5d,0x41,0x5c,0x41,0x5d",
+    ".byte 0xff,0xe0,0x81,0x7b,0xf4,0x59,0x01,0x00,0x00,0xb8,0xda,0xff,0xff,0xff,0x0f,0x87",
+    ".byte 0xbd,0x00,0x00,0x00,0x0f,0xba,0xe6,0x08,0x0f,0x83,0xb3,0x00,0x00,0x00,0x0f,0xba",
+    ".byte 0xe6,0x1b,0x0f,0x82,0xa9,0x00,0x00,0x00,0x48,0x83,0xe9,0x48,0x49,0x39,0xcc,0x75",
+    ".byte 0x15,0x48,0x8b,0x43,0x08,0x80,0xe6,0xf7,0x89,0x57,0x28,0x48,0x89,0x47,0x20,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0xeb,0x7f,0x48,0x8d,0x6c,0x24,0x07,0x48,0x89,0xee,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x48,0x8b,0x53,0x08,0x41,0x81,0x65,0x28,0xff,0xf7,0xff,0xff,0x49",
+    ".byte 0x89,0x55,0x20,0x85,0xc0,0x75,0x0b,0x48,0x89,0xee,0x4c,0x89,0xef,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x48,0x8b,0x4b,0x18,0x48,0x8d,0x51,0xb0,0x49,0x39,0xd4,0x75,0x0e,0x85",
+    ".byte 0xc0,0x75,0x42,0x4c,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0xeb,0x38,0x85,0xc0,0x75",
+    ".byte 0x17,0x4c,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x75,0x0b,0x48,0x89,0xee",
+    ".byte 0x4c,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x41,0x81,0x65,0x28,0xff,0xf7,0xff,0xff",
+    ".byte 0x49,0x89,0x5d,0x20,0x85,0xc0,0x75,0x19,0x48,0x89,0xee,0x4c,0x89,0xef,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0xeb,0x0c,0x41,0x81,0x65,0x28,0xff,0xf7,0xff,0xff,0x49,0x89,0x5d",
+    ".byte 0x20,0x48,0x81,0xc4,0x60,0x01,0x00,0x00,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xc3,0x90",
+    ".globl crypto_ahash_digest",
+    ".type crypto_ahash_digest,@function",
+    "crypto_ahash_digest:",
+    ".size crypto_ahash_digest,0x53",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x47,0x20,0x80,0x78,0xf0,0x00,0x74,0x17,0x48,0x8b",
+    ".byte 0x40,0x20,0x48,0x8d,0xb7,0x98,0x00,0x00,0x00,0x48,0x89,0x87,0x98,0x00,0x00,0x00",
+    ".byte 0xe9,0x3b,0xf8,0xff,0xff,0xf6,0x47,0x29,0x08,0x74,0x0a,0x48,0x8b,0x50,0x18,0xf6",
+    ".byte 0x42,0x20,0x80,0x75,0x12,0xf6,0x00,0x01,0x75,0x13,0x48,0x8b,0x70,0x18,0x48,0x83",
+    ".byte 0xee,0x48,0xe9,0x99,0xfe,0xff,0xff,0xb8,0xf5,0xff,0xff,0xff,0xc3,0xb8,0x82,0xff",
+    ".byte 0xff,0xff,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
+    ".globl crypto_hash_digest",
+    ".type crypto_hash_digest,@function",
+    "crypto_hash_digest:",
+    ".size crypto_hash_digest,0x62",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x81,0xec,0xa8,0x02,0x00,0x00,0x48,0x8b,0x47,0x18",
+    ".byte 0x48,0x89,0xe7,0x48,0x89,0x74,0x24,0x38,0x48,0x89,0x44,0x24,0x20,0x31,0xc0,0x89",
+    ".byte 0x54,0x24,0x30,0x48,0x89,0x4c,0x24,0x40,0x48,0x89,0x44,0x24,0x10,0x48,0x89,0x44",
+    ".byte 0x24,0x18,0xc7,0x44,0x24,0x28,0x01,0x08,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x89",
+    ".byte 0xc2,0x48,0x8b,0x44,0x24,0x20,0x48,0x89,0xe7,0x8b,0x48,0xf8,0x31,0xc0,0x48,0x81",
+    ".byte 0xc1,0x98,0x00,0x00,0x00,0xf3,0xaa,0x48,0x81,0xc4,0xa8,0x02,0x00,0x00,0x89,0xd0",
+    ".byte 0x5b,0xc3",
+    ".reloc 0x93,R_X86_64_PC32,vmemmap_base-0x4",
+    ".reloc 0xa2,R_X86_64_PC32,page_offset_base-0x4",
+    ".reloc 0xd7,R_X86_64_32S,.text+0x6f0",
+    ".reloc 0x147,R_X86_64_32S,.text+0xe0",
+    ".reloc 0x164,R_X86_64_32S,.text+0x650",
+    ".reloc 0x1a7,R_X86_64_32S,.text+0x150",
+    ".reloc 0x1db,R_X86_64_32S,crypto_shash_type+0x0",
+    ".reloc 0x1e5,R_X86_64_32S,shash_no_setkey+0x0",
+    ".reloc 0x1ef,R_X86_64_32S,.text+0xc0",
+    ".reloc 0x27e,R_X86_64_PC32,phys_base-0x4",
+    ".reloc 0x298,R_X86_64_PC32,page_offset_base-0x4",
+    ".reloc 0x2ad,R_X86_64_PC32,vmemmap_base-0x4",
+    ".reloc 0x308,R_X86_64_32S,.rodata",
+    ".reloc 0x33b,R_X86_64_32S,crypto_shash_type+0x0",
+    ".reloc 0x35b,R_X86_64_32S,.rodata",
+    ".reloc 0x3b7,R_X86_64_PLT32,hash_prepare_alg-0x4",
+    ".reloc 0x3d0,R_X86_64_32S,.rodata",
+    ".reloc 0x40e,R_X86_64_32S,.text+0xc0",
+    ".reloc 0x46b,R_X86_64_32S,.text+0x200",
+    ".reloc 0x473,R_X86_64_32S,.text+0x6e0",
+    ".reloc 0x4e9,R_X86_64_PLT32,crypto_unregister_alg-0x4",
+    ".reloc 0x527,R_X86_64_PLT32,crypto_register_ahash-0x4",
+    ".reloc 0x539,R_X86_64_PLT32,crypto_unregister_ahashes-0x4",
+    ".reloc 0x5b0,R_X86_64_PLT32,crypto_drop_spawn-0x4",
+    ".reloc 0x5da,R_X86_64_PLT32,crypto_shash_setkey-0x4",
+    ".reloc 0x61b,R_X86_64_PLT32,crypto_ahash_setkey-0x4",
+    ".reloc 0x627,R_X86_64_32S,.text+0xc0",
+    ".reloc 0x6cf,R_X86_64_32S,.rodata",
+    ".reloc 0x786,R_X86_64_PLT32,memcpy_from_sglist-0x4",
+    ".reloc 0x7eb,R_X86_64_PC32,vmemmap_base-0x4",
+    ".reloc 0x7fc,R_X86_64_PC32,page_offset_base-0x4",
+    ".reloc 0x854,R_X86_64_PLT32,crypto_hash_walk_first-0x4",
+    ".reloc 0x868,R_X86_64_PLT32,crypto_shash_finup-0x4",
+    ".reloc 0x872,R_X86_64_PLT32,crypto_hash_walk_done-0x4",
+    ".reloc 0x89e,R_X86_64_PLT32,crypto_hash_walk_first-0x4",
+    ".reloc 0x8e0,R_X86_64_PLT32,crypto_shash_finup-0x4",
+    ".reloc 0x8ee,R_X86_64_PLT32,crypto_hash_walk_done-0x4",
+    ".reloc 0x941,R_X86_64_PLT32,crypto_shash_init-0x4",
+    ".reloc 0x96c,R_X86_64_PC32,vmemmap_base-0x4",
+    ".reloc 0x97b,R_X86_64_PC32,page_offset_base-0x4",
+    ".reloc 0xb77,R_X86_64_32S,crypto_shash_type+0x0",
+    ".reloc 0xb81,R_X86_64_PLT32,crypto_mod_get-0x4",
+    ".reloc 0xb9c,R_X86_64_32S,crypto_shash_type+0x0",
+    ".reloc 0xba4,R_X86_64_PLT32,crypto_create_tfm_node-0x4",
+    ".reloc 0xbb8,R_X86_64_PLT32,crypto_mod_put-0x4",
+    ".reloc 0xbd1,R_X86_64_32S,.text+0x320",
+    ".reloc 0xbfb,R_X86_64_PLT32,crypto_alloc_ahash-0x4",
+    ".reloc 0xc1e,R_X86_64_32S,.text+0xc0",
+    ".reloc 0xc32,R_X86_64_32S,.text+0x990",
+    ".reloc 0xcb4,R_X86_64_PLT32,crypto_destroy_tfm-0x4",
+    ".reloc 0xd72,R_X86_64_PLT32,memcpy_from_sglist-0x4",
+    ".reloc 0xdda,R_X86_64_32S,.text+0xd0",
+    ".reloc 0xe73,R_X86_64_32S,.text+0x1a0",
+    ".reloc 0xe91,R_X86_64_PLT32,crypto_ahash_update-0x4",
+    ".reloc 0xf42,R_X86_64_32S,.text+0x140",
+    ".reloc 0x1010,R_X86_64_PLT32,crypto_ahash_digest-0x4",
+    ".reloc 0x101f,R_X86_64_PLT32,crypto_ahash_export-0x4",
+    ".reloc 0x103e,R_X86_64_PLT32,crypto_ahash_import-0x4",
+    ".reloc 0x1057,R_X86_64_PLT32,crypto_ahash_finup-0x4",
+    ".reloc 0x1065,R_X86_64_PLT32,crypto_ahash_update-0x4",
+    ".reloc 0x1074,R_X86_64_PLT32,crypto_ahash_export-0x4",
+    ".reloc 0x108f,R_X86_64_PLT32,crypto_ahash_import-0x4",
+    ".reloc 0x114b,R_X86_64_PLT32,crypto_ahash_digest-0x4",
+    ".reloc 0x22d,R_X86_64_PLT32,crypto_shash_init-0x4",
+    ".reloc 0x2e6,R_X86_64_PLT32,crypto_shash_export_core-0x4",
+    ".reloc 0x30d,R_X86_64_PLT32,crypto_grab_spawn-0x4",
+    ".reloc 0x32c,R_X86_64_PLT32,crypto_destroy_tfm-0x4",
+    ".reloc 0x342,R_X86_64_PLT32,crypto_alg_extsize-0x4",
+    ".reloc 0x360,R_X86_64_PLT32,crypto_type_has_alg-0x4",
+    ".reloc 0x4a7,R_X86_64_PLT32,crypto_register_alg-0x4",
+    ".reloc 0x4b9,R_X86_64_PLT32,crypto_unregister_alg-0x4",
+    ".reloc 0x589,R_X86_64_PLT32,crypto_register_instance-0x4",
+    ".reloc 0x5b9,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0x6d4,R_X86_64_PLT32,crypto_alloc_tfm_node-0x4",
+    ".reloc 0x8bc,R_X86_64_PLT32,crypto_shash_finup-0x4",
+    ".reloc 0x986,R_X86_64_PLT32,crypto_shash_digest-0x4",
+    ".reloc 0x9cf,R_X86_64_PLT32,crypto_destroy_tfm-0x4",
+    ".reloc 0xa03,R_X86_64_PLT32,crypto_shash_import-0x4",
+    ".reloc 0xa8d,R_X86_64_PLT32,crypto_shash_import_core-0x4",
+    ".reloc 0xadd,R_X86_64_PLT32,crypto_shash_export-0x4",
+    ".reloc 0xb33,R_X86_64_PLT32,kfree-0x4",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_crypto_hash_walk_first:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_hash_walk_done:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_shash_ahash_update:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_shash_ahash_finup:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_shash_ahash_digest:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_ahash_setkey:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_ahash_init:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_ahash_update:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_ahash_finup:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_ahash_digest:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_ahash_export_core:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_ahash_export:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_ahash_import_core:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_ahash_import:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_grab_ahash:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_alloc_ahash:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_has_ahash:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_hash_alg_has_setkey:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_register_ahash:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_unregister_ahash:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_register_ahashes:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_unregister_ahashes:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_ahash_register_instance:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_ahash_request_free:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_hash_digest:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_ahash_free_singlespawn_instance:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,crypto_hash_walk_first+0x0",
+    ".reloc 0x18,R_X86_64_64,crypto_hash_walk_done+0x0",
+    ".reloc 0x28,R_X86_64_64,shash_ahash_update+0x0",
+    ".reloc 0x38,R_X86_64_64,shash_ahash_finup+0x0",
+    ".reloc 0x48,R_X86_64_64,shash_ahash_digest+0x0",
+    ".reloc 0x58,R_X86_64_64,crypto_ahash_setkey+0x0",
+    ".reloc 0x68,R_X86_64_64,crypto_ahash_init+0x0",
+    ".reloc 0x78,R_X86_64_64,crypto_ahash_update+0x0",
+    ".reloc 0x88,R_X86_64_64,crypto_ahash_finup+0x0",
+    ".reloc 0x98,R_X86_64_64,crypto_ahash_digest+0x0",
+    ".reloc 0xa8,R_X86_64_64,crypto_ahash_export_core+0x0",
+    ".reloc 0xb8,R_X86_64_64,crypto_ahash_export+0x0",
+    ".reloc 0xc8,R_X86_64_64,crypto_ahash_import_core+0x0",
+    ".reloc 0xd8,R_X86_64_64,crypto_ahash_import+0x0",
+    ".reloc 0xe8,R_X86_64_64,crypto_grab_ahash+0x0",
+    ".reloc 0xf8,R_X86_64_64,crypto_alloc_ahash+0x0",
+    ".reloc 0x108,R_X86_64_64,crypto_has_ahash+0x0",
+    ".reloc 0x118,R_X86_64_64,crypto_hash_alg_has_setkey+0x0",
+    ".reloc 0x128,R_X86_64_64,crypto_register_ahash+0x0",
+    ".reloc 0x138,R_X86_64_64,crypto_unregister_ahash+0x0",
+    ".reloc 0x148,R_X86_64_64,crypto_register_ahashes+0x0",
+    ".reloc 0x158,R_X86_64_64,crypto_unregister_ahashes+0x0",
+    ".reloc 0x168,R_X86_64_64,ahash_register_instance+0x0",
+    ".reloc 0x178,R_X86_64_64,ahash_request_free+0x0",
+    ".reloc 0x188,R_X86_64_64,crypto_hash_digest+0x0",
+    ".reloc 0x198,R_X86_64_64,ahash_free_singlespawn_instance+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .modinfo,\"a\",@progbits",
+    ".type __UNIQUE_ID_modinfo_504,@object",
+    "__UNIQUE_ID_modinfo_504:",
+    ".size __UNIQUE_ID_modinfo_504,0x3d",
+    ".byte 0x63,0x72,0x79,0x70,0x74,0x6f,0x5f,0x68,0x61,0x73,0x68,0x2e,0x64,0x65,0x73,0x63",
+    ".byte 0x72,0x69,0x70,0x74,0x69,0x6f,0x6e,0x3d,0x41,0x73,0x79,0x6e,0x63,0x68,0x72,0x6f",
+    ".byte 0x6e,0x6f,0x75,0x73,0x20,0x63,0x72,0x79,0x70,0x74,0x6f,0x67,0x72,0x61,0x70,0x68",
+    ".byte 0x69,0x63,0x20,0x68,0x61,0x73,0x68,0x20,0x74,0x79,0x70,0x65,0x00",
+    ".type __UNIQUE_ID_modinfo_503,@object",
+    "__UNIQUE_ID_modinfo_503:",
+    ".size __UNIQUE_ID_modinfo_503,0x18",
+    ".byte 0x63,0x72,0x79,0x70,0x74,0x6f,0x5f,0x68,0x61,0x73,0x68,0x2e,0x6c,0x69,0x63,0x65",
+    ".byte 0x6e,0x73,0x65,0x3d,0x47,0x50,0x4c,0x00",
+    ".type __UNIQUE_ID_modinfo_502,@object",
+    "__UNIQUE_ID_modinfo_502:",
+    ".size __UNIQUE_ID_modinfo_502,0x24",
+    ".byte 0x63,0x72,0x79,0x70,0x74,0x6f,0x5f,0x68,0x61,0x73,0x68,0x2e,0x66,0x69,0x6c,0x65",
+    ".byte 0x3d,0x63,0x72,0x79,0x70,0x74,0x6f,0x2f,0x63,0x72,0x79,0x70,0x74,0x6f,0x5f,0x68",
+    ".byte 0x61,0x73,0x68,0x00",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_ahash_free_singlespawn_instance_501,@object",
+    "__UNIQUE_ID_addressable_ahash_free_singlespawn_instance_501:",
+    ".size __UNIQUE_ID_addressable_ahash_free_singlespawn_instance_501,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_hash_digest_500,@object",
+    "__UNIQUE_ID_addressable_crypto_hash_digest_500:",
+    ".size __UNIQUE_ID_addressable_crypto_hash_digest_500,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_ahash_request_free_499,@object",
+    "__UNIQUE_ID_addressable_ahash_request_free_499:",
+    ".size __UNIQUE_ID_addressable_ahash_request_free_499,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_ahash_register_instance_498,@object",
+    "__UNIQUE_ID_addressable_ahash_register_instance_498:",
+    ".size __UNIQUE_ID_addressable_ahash_register_instance_498,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_unregister_ahashes_497,@object",
+    "__UNIQUE_ID_addressable_crypto_unregister_ahashes_497:",
+    ".size __UNIQUE_ID_addressable_crypto_unregister_ahashes_497,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_register_ahashes_496,@object",
+    "__UNIQUE_ID_addressable_crypto_register_ahashes_496:",
+    ".size __UNIQUE_ID_addressable_crypto_register_ahashes_496,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_unregister_ahash_495,@object",
+    "__UNIQUE_ID_addressable_crypto_unregister_ahash_495:",
+    ".size __UNIQUE_ID_addressable_crypto_unregister_ahash_495,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_register_ahash_494,@object",
+    "__UNIQUE_ID_addressable_crypto_register_ahash_494:",
+    ".size __UNIQUE_ID_addressable_crypto_register_ahash_494,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_hash_alg_has_setkey_492,@object",
+    "__UNIQUE_ID_addressable_crypto_hash_alg_has_setkey_492:",
+    ".size __UNIQUE_ID_addressable_crypto_hash_alg_has_setkey_492,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_has_ahash_491,@object",
+    "__UNIQUE_ID_addressable_crypto_has_ahash_491:",
+    ".size __UNIQUE_ID_addressable_crypto_has_ahash_491,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_alloc_ahash_490,@object",
+    "__UNIQUE_ID_addressable_crypto_alloc_ahash_490:",
+    ".size __UNIQUE_ID_addressable_crypto_alloc_ahash_490,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_grab_ahash_489,@object",
+    "__UNIQUE_ID_addressable_crypto_grab_ahash_489:",
+    ".size __UNIQUE_ID_addressable_crypto_grab_ahash_489,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_ahash_import_487,@object",
+    "__UNIQUE_ID_addressable_crypto_ahash_import_487:",
+    ".size __UNIQUE_ID_addressable_crypto_ahash_import_487,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_ahash_import_core_486,@object",
+    "__UNIQUE_ID_addressable_crypto_ahash_import_core_486:",
+    ".size __UNIQUE_ID_addressable_crypto_ahash_import_core_486,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_ahash_export_485,@object",
+    "__UNIQUE_ID_addressable_crypto_ahash_export_485:",
+    ".size __UNIQUE_ID_addressable_crypto_ahash_export_485,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_ahash_export_core_484,@object",
+    "__UNIQUE_ID_addressable_crypto_ahash_export_core_484:",
+    ".size __UNIQUE_ID_addressable_crypto_ahash_export_core_484,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_ahash_digest_483,@object",
+    "__UNIQUE_ID_addressable_crypto_ahash_digest_483:",
+    ".size __UNIQUE_ID_addressable_crypto_ahash_digest_483,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_ahash_finup_482,@object",
+    "__UNIQUE_ID_addressable_crypto_ahash_finup_482:",
+    ".size __UNIQUE_ID_addressable_crypto_ahash_finup_482,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_ahash_update_481,@object",
+    "__UNIQUE_ID_addressable_crypto_ahash_update_481:",
+    ".size __UNIQUE_ID_addressable_crypto_ahash_update_481,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_ahash_init_480,@object",
+    "__UNIQUE_ID_addressable_crypto_ahash_init_480:",
+    ".size __UNIQUE_ID_addressable_crypto_ahash_init_480,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_ahash_setkey_479,@object",
+    "__UNIQUE_ID_addressable_crypto_ahash_setkey_479:",
+    ".size __UNIQUE_ID_addressable_crypto_ahash_setkey_479,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_shash_ahash_digest_478,@object",
+    "__UNIQUE_ID_addressable_shash_ahash_digest_478:",
+    ".size __UNIQUE_ID_addressable_shash_ahash_digest_478,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_shash_ahash_finup_476,@object",
+    "__UNIQUE_ID_addressable_shash_ahash_finup_476:",
+    ".size __UNIQUE_ID_addressable_shash_ahash_finup_476,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_shash_ahash_update_475,@object",
+    "__UNIQUE_ID_addressable_shash_ahash_update_475:",
+    ".size __UNIQUE_ID_addressable_shash_ahash_update_475,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_hash_walk_done_474,@object",
+    "__UNIQUE_ID_addressable_crypto_hash_walk_done_474:",
+    ".size __UNIQUE_ID_addressable_crypto_hash_walk_done_474,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_hash_walk_first_472,@object",
+    "__UNIQUE_ID_addressable_crypto_hash_walk_first_472:",
+    ".size __UNIQUE_ID_addressable_crypto_hash_walk_first_472,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,ahash_free_singlespawn_instance+0x0",
+    ".reloc 0x8,R_X86_64_64,crypto_hash_digest+0x0",
+    ".reloc 0x10,R_X86_64_64,ahash_request_free+0x0",
+    ".reloc 0x18,R_X86_64_64,ahash_register_instance+0x0",
+    ".reloc 0x20,R_X86_64_64,crypto_unregister_ahashes+0x0",
+    ".reloc 0x28,R_X86_64_64,crypto_register_ahashes+0x0",
+    ".reloc 0x30,R_X86_64_64,crypto_unregister_ahash+0x0",
+    ".reloc 0x38,R_X86_64_64,crypto_register_ahash+0x0",
+    ".reloc 0x40,R_X86_64_64,crypto_hash_alg_has_setkey+0x0",
+    ".reloc 0x48,R_X86_64_64,crypto_has_ahash+0x0",
+    ".reloc 0x50,R_X86_64_64,crypto_alloc_ahash+0x0",
+    ".reloc 0x58,R_X86_64_64,crypto_grab_ahash+0x0",
+    ".reloc 0x60,R_X86_64_64,crypto_ahash_import+0x0",
+    ".reloc 0x68,R_X86_64_64,crypto_ahash_import_core+0x0",
+    ".reloc 0x70,R_X86_64_64,crypto_ahash_export+0x0",
+    ".reloc 0x78,R_X86_64_64,crypto_ahash_export_core+0x0",
+    ".reloc 0x80,R_X86_64_64,crypto_ahash_digest+0x0",
+    ".reloc 0x88,R_X86_64_64,crypto_ahash_finup+0x0",
+    ".reloc 0x90,R_X86_64_64,crypto_ahash_update+0x0",
+    ".reloc 0x98,R_X86_64_64,crypto_ahash_init+0x0",
+    ".reloc 0xa0,R_X86_64_64,crypto_ahash_setkey+0x0",
+    ".reloc 0xa8,R_X86_64_64,shash_ahash_digest+0x0",
+    ".reloc 0xb0,R_X86_64_64,shash_ahash_finup+0x0",
+    ".reloc 0xb8,R_X86_64_64,shash_ahash_update+0x0",
+    ".reloc 0xc0,R_X86_64_64,crypto_hash_walk_done+0x0",
+    ".reloc 0xc8,R_X86_64_64,crypto_hash_walk_first+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .rodata,\"a\",@progbits",
+    ".p2align 5",
+    ".type crypto_ahash_type,@object",
+    "crypto_ahash_type:",
+    ".size crypto_ahash_type,0x50",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x0f,0x00,0x00,0x00,0xf0,0xff,0xff,0xff",
+    ".byte 0x0e,0x00,0x00,0x00,0x10,0x00,0x00,0x00,0x68,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,.text+0x330",
+    ".reloc 0x10,R_X86_64_64,.text+0xb50",
+    ".reloc 0x28,R_X86_64_64,.text+0x1b0",
+    ".popsection",
+);

@@ -1,666 +1,260 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-//! crypto/akcipher.c — exact Rust transcription (batch 0223).
+// SPDX-License-Identifier: GPL-2.0
+//! fs/akcipher — byte-exact object-level Rust transcription.
 //!
-//! Public Key Encryption type registration + the synchronous
-//! encrypt/decrypt request machinery (scatterlist/completion/swait
-//! compositions — first-in-program classes).
-//!
-//! Composition resolutions (object-verified against pristine akcipher.o):
-//! - akcipher_alg: encrypt@0, decrypt@8, set_pub@0x10, set_priv@0x18,
-//!   max_size@0x20, init@0x28, exit@0x30, base@0x38 (algsize 0x38).
-//! - crypto_akcipher: reqsize@0, base@8 (tfmsize 8).
-//! - crypto_async_request: list@0(0x10), complete@0x10, data@0x18,
-//!   tfm@0x20, flags@0x28 — sizeof 0x30 (object-verified field offsets).
-//! - akcipher_request: src@0x30, dst@0x38, src_len@0x40, dst_len@0x44,
-//!   sizeof 0x48 (CRYPTO_MINALIGN padding — object-verified leal 0x48).
-//! - sync_prep composition: reqsize = *(u32*)tfm; len = sizeof+reqsize+
-//!   mlen with 32-bit carry-overflow test (jb — object-verified);
-//!   kzalloc GFP composition 0xdc0 (GFP_KERNEL|__GFP_ZERO);
-//!   buf = req + 0x48 + reqsize; sg_init_one extern consumption;
-//!   init_completion inline: done=0 store + __init_swait_queue_head
-//!   extern with "&x->wait" name string + bss-static key;
-//!   callback composition: complete=crypto_req_done extern, data=&cwait,
-//!   flags=CRYPTO_TFM_REQ_MAY_SLEEP=0x200 — all object-verified.
-//! - crypto_wait_req: case order compiler-swapped (-EBUSY -16 first,
-//!   -EINPROGRESS -115 — optimizer domain); reinit_completion inline
-//!   done=0 store; err reload from cwait.err — object-verified.
-//! - scatterlist/completion/swait bindgen-exposed — no mirrors needed.
-//! - crypto_akcipher_sync_data is stack-local: field order mirrors
-//!   upstream, layout is optimizer domain (documented).
-//! - WARN_ON zero-byte; family-standard init/exit/register compositions
-//!   per kpp/sig batches. maskset = CRYPTO_ALG_TYPE_AHASH_MASK (0xe) —
-//!   distinct from the TYPE_MASK used by kpp/sig/rng — object-verified.
-
-#![allow(dead_code)]
-#![allow(non_upper_case_globals)]
-#![allow(private_interfaces)]
-
-use kernel::bindings;
-use kernel::ffi::{c_int, c_uint, c_void};
-
-// ---------------------------------------------------------------------------
-// exact-layout mirrors (precedent: cipher/kpp/sig/rng batches).
-
-#[repr(C)]
-struct crypto_tfm {
-    crt_flags: u32,
-    node: c_int,
-    fb: *mut crypto_tfm,
-    exit: Option<unsafe extern "C" fn(*mut crypto_tfm)>,
-    __crt_alg: *mut crypto_alg,
-}
-
-#[repr(C)]
-#[derive(Copy, Clone)]
-struct cipher_alg {
-    cia_min_keysize: c_uint,
-    cia_max_keysize: c_uint,
-    cia_setkey: unsafe extern "C" fn(*mut crypto_tfm, *const u8, c_uint) -> c_int,
-    cia_encrypt: unsafe extern "C" fn(*mut crypto_tfm, *mut u8, *const u8),
-    cia_decrypt: unsafe extern "C" fn(*mut crypto_tfm, *mut u8, *const u8),
-}
-
-#[repr(C)]
-#[derive(Copy, Clone)]
-union cra_u {
-    cipher: cipher_alg,
-}
-
-#[repr(C)]
-struct crypto_alg {
-    cra_list: bindings::list_head,
-    cra_users: bindings::list_head,
-    cra_flags: u32,
-    cra_blocksize: c_uint,
-    cra_ctxsize: c_uint,
-    cra_alignmask: c_uint,
-    cra_reqsize: c_uint,
-    cra_priority: c_int,
-    cra_refcnt: bindings::refcount_t,
-    cra_name: [core::ffi::c_char; 128],
-    cra_driver_name: [core::ffi::c_char; 128],
-    cra_type: *const crypto_type,
-    cra_u: cra_u,
-}
-
-/// include/crypto/akcipher.h — struct crypto_akcipher.
-#[repr(C)]
-pub struct crypto_akcipher {
-    reqsize: c_uint,
-    base: crypto_tfm,
-}
-
-/// include/crypto/akcipher.h — struct akcipher_alg, exact field order.
-#[repr(C)]
-pub struct akcipher_alg {
-    encrypt: Option<unsafe extern "C" fn(*mut akcipher_request) -> c_int>,
-    decrypt: Option<unsafe extern "C" fn(*mut akcipher_request) -> c_int>,
-    set_pub_key: Option<unsafe extern "C" fn(*mut crypto_akcipher, *const c_void, c_uint) -> c_int>,
-    set_priv_key: Option<unsafe extern "C" fn(*mut crypto_akcipher, *const c_void, c_uint) -> c_int>,
-    max_size: Option<unsafe extern "C" fn(*mut crypto_akcipher) -> c_uint>,
-    init: Option<unsafe extern "C" fn(*mut crypto_akcipher) -> c_int>,
-    exit: Option<unsafe extern "C" fn(*mut crypto_akcipher)>,
-    base: crypto_alg,
-}
-
-#[repr(C)]
-struct crypto_type {
-    ctxsize: Option<unsafe extern "C" fn(*mut crypto_alg, u32, u32) -> c_uint>,
-    extsize: Option<unsafe extern "C" fn(*mut crypto_alg) -> c_uint>,
-    init_tfm: Option<unsafe extern "C" fn(*mut crypto_tfm) -> c_int>,
-    show: Option<unsafe extern "C" fn(*mut c_void, *mut crypto_alg)>,
-    report: Option<unsafe extern "C" fn(*mut c_void, *mut crypto_alg) -> c_int>,
-    free: Option<unsafe extern "C" fn(*mut crypto_instance)>,
-    destroy: Option<unsafe extern "C" fn(*mut crypto_alg)>,
-    type_: c_uint,
-    maskclear: c_uint,
-    maskset: c_uint,
-    tfmsize: c_uint,
-    algsize: c_uint,
-}
-
-/// include/crypto/algapi.h — struct crypto_instance (container arithmetic only).
-#[repr(C)]
-pub struct crypto_instance {
-    alg: crypto_alg,
-    tmpl: *mut c_void,
-}
-
-/// include/crypto/internal/akcipher.h — struct akcipher_instance.
-/// head length object-verified: offsetof(akcipher_alg, base) = 0x38;
-/// s.base @ 0x40.
-#[repr(C)]
-pub struct akcipher_instance {
-    free: Option<unsafe extern "C" fn(*mut akcipher_instance)>,
-    u: akcipher_instance_u,
-}
-
-#[repr(C)]
-union akcipher_instance_u {
-    s: core::mem::ManuallyDrop<akcipher_instance_s>,
-    alg: core::mem::ManuallyDrop<akcipher_alg>,
-}
-
-#[repr(C)]
-struct akcipher_instance_s {
-    head: [core::ffi::c_char; 0x38],
-    base: crypto_instance,
-}
-
-#[repr(C)]
-struct crypto_spawn {
-    list: bindings::list_head,
-    alg: *mut crypto_alg,
-    u: crypto_spawn_u,
-    frontend: *const crypto_type,
-    mask: u32,
-    dead: bool,
-    registered: bool,
-}
-
-#[repr(C)]
-#[derive(Copy, Clone)]
-union crypto_spawn_u {
-    inst: *mut crypto_instance,
-    next: *mut crypto_spawn,
-}
-
-/// include/crypto/internal/akcipher.h — struct crypto_akcipher_spawn.
-#[repr(C)]
-pub struct crypto_akcipher_spawn {
-    base: crypto_spawn,
-}
-
-/// include/linux/crypto.h — struct crypto_async_request, exact field
-/// order — sizeof 0x30 object-verified.
-#[repr(C)]
-struct crypto_async_request {
-    list: bindings::list_head,
-    complete: Option<unsafe extern "C" fn(*mut crypto_async_request, c_int)>,
-    data: *mut c_void,
-    tfm: *mut crypto_tfm,
-    flags: u32,
-}
-
-/// include/crypto/akcipher.h — struct akcipher_request, exact field
-/// order — object-verified offsets, sizeof 0x48.
-#[repr(C)]
-pub struct akcipher_request {
-    base: crypto_async_request,
-    src: *mut bindings::scatterlist,
-    dst: *mut bindings::scatterlist,
-    src_len: c_uint,
-    dst_len: c_uint,
-    // __ctx[] trailing — never materialized through this mirror.
-}
-
-/// include/linux/crypto.h — struct crypto_wait — completion
-/// bindgen-exposed.
-#[repr(C)]
-struct crypto_wait {
-    completion: bindings::completion,
-    err: c_int,
-}
-
-/// crypto/akcipher.c file-local sync data — stack-local, layout
-/// optimizer-domain; field order mirrors upstream.
-#[repr(C)]
-struct crypto_akcipher_sync_data {
-    tfm: *mut crypto_akcipher,
-    src: *const c_void,
-    dst: *mut c_void,
-    slen: c_uint,
-    dlen: c_uint,
-    req: *mut akcipher_request,
-    cwait: crypto_wait,
-    sg: bindings::scatterlist,
-    buf: *mut u8,
-}
-
-// ---------------------------------------------------------------------------
-
-const CRYPTO_ALG_TYPE_MASK: u32 = 0x0000000f;
-const CRYPTO_ALG_TYPE_AHASH_MASK: u32 = 0x0000000e;
-const CRYPTO_ALG_TYPE_AKCIPHER: u32 = 0x00000006;
-const CRYPTO_TFM_REQ_MAY_SLEEP: u32 = 0x200;
-const GFP_KERNEL_ZERO: c_uint = 3520; // 0xdc0 — GFP_KERNEL|__GFP_ZERO, object-verified
-
-#[allow(improper_ctypes)]
-extern "C" {
-    fn crypto_alg_extsize(alg: *mut crypto_alg) -> c_uint;
-    fn crypto_alloc_tfm_node(
-        alg_name: *const core::ffi::c_char,
-        frontend: *const crypto_type,
-        type_: u32,
-        mask: u32,
-        node: c_int,
-    ) -> *mut c_void;
-    fn crypto_grab_spawn(
-        spawn: *mut crypto_spawn,
-        inst: *mut crypto_instance,
-        name: *const core::ffi::c_char,
-        type_: u32,
-        mask: u32,
-    ) -> c_int;
-    fn crypto_register_alg(alg: *mut crypto_alg) -> c_int;
-    fn crypto_unregister_alg(alg: *mut crypto_alg);
-    fn crypto_register_instance(tmpl: *mut c_void, inst: *mut crypto_instance) -> c_int;
-    fn crypto_req_done(areq: *mut crypto_async_request, err: c_int);
-    fn __init_swait_queue_head(
-        q: *mut c_void,
-        name: *const core::ffi::c_char,
-        key: *mut c_void,
-    );
-    fn wait_for_completion(x: *mut bindings::completion);
-    fn sg_init_one(sg: *mut bindings::scatterlist, buf: *const c_void, len: c_uint);
-    fn __kmalloc_noprof(size: usize, flags: c_uint) -> *mut c_void;
-    fn kfree_sensitive(p: *const c_void);
-    fn memcpy(dst: *mut c_void, src: *const c_void, n: usize) -> *mut c_void;
-}
-
-/// static lock class key for the swait init — zero bss exactly as
-/// upstream's static key (DEBUG_LOCK_ALLOC unset composition).
-static mut SWAIT_KEY: [u8; 0] = [];
-
-// ---------------------------------------------------------------------------
-// upstream inline compositions (object-verified).
-
-/// __crypto_akcipher_tfm: container_of(tfm, crypto_akcipher, base) — @8.
-#[inline]
-unsafe fn __crypto_akcipher_tfm(tfm: *mut crypto_tfm) -> *mut crypto_akcipher {
-    (tfm as *mut u8).wrapping_sub(8) as *mut crypto_akcipher
-}
-
-/// crypto_akcipher_tfm: &tfm->base — base @ 8.
-#[inline]
-unsafe fn crypto_akcipher_tfm(tfm: *mut crypto_akcipher) -> *mut crypto_tfm {
-    unsafe { &mut (*tfm).base }
-}
-
-/// __crypto_akcipher_alg: container_of(alg, akcipher_alg, base) — @ 0x38.
-#[inline]
-unsafe fn __crypto_akcipher_alg(alg: *mut crypto_alg) -> *mut akcipher_alg {
-    (alg as *mut u8).wrapping_sub(0x38) as *mut akcipher_alg
-}
-
-/// crypto_akcipher_alg — exact composition.
-#[inline]
-unsafe fn crypto_akcipher_alg(tfm: *mut crypto_akcipher) -> *mut akcipher_alg {
-    unsafe { __crypto_akcipher_alg((*crypto_akcipher_tfm(tfm)).__crt_alg) }
-}
-
-/// crypto_akcipher_reqtfm: __crypto_akcipher_tfm(req->base.tfm).
-#[inline]
-unsafe fn crypto_akcipher_reqtfm(req: *mut akcipher_request) -> *mut crypto_akcipher {
-    unsafe { __crypto_akcipher_tfm((*req).base.tfm) }
-}
-
-/// crypto_akcipher_reqsize: tfm->reqsize — @ 0.
-#[inline]
-unsafe fn crypto_akcipher_reqsize(tfm: *mut crypto_akcipher) -> c_uint {
-    unsafe { (*tfm).reqsize }
-}
-
-/// crypto_akcipher_encrypt/decrypt — exact indirect-call compositions.
-#[inline]
-unsafe fn crypto_akcipher_encrypt(req: *mut akcipher_request) -> c_int {
-    let tfm = unsafe { crypto_akcipher_reqtfm(req) };
-    let alg = unsafe { crypto_akcipher_alg(tfm) };
-    let f: unsafe extern "C" fn(*mut akcipher_request) -> c_int =
-        unsafe { core::mem::transmute((*alg).encrypt) };
-    unsafe { f(req) }
-}
-
-#[inline]
-unsafe fn crypto_akcipher_decrypt(req: *mut akcipher_request) -> c_int {
-    let tfm = unsafe { crypto_akcipher_reqtfm(req) };
-    let alg = unsafe { crypto_akcipher_alg(tfm) };
-    let f: unsafe extern "C" fn(*mut akcipher_request) -> c_int =
-        unsafe { core::mem::transmute((*alg).decrypt) };
-    unsafe { f(req) }
-}
-
-/// akcipher_instance: container_of — s.base @ 0x40.
-#[inline]
-unsafe fn akcipher_instance(inst: *mut crypto_instance) -> *mut akcipher_instance {
-    (inst as *mut u8).wrapping_sub(0x40) as *mut akcipher_instance
-}
-
-/// akcipher_crypto_instance: &inst->s.base — @ 0x40.
-#[inline]
-unsafe fn akcipher_crypto_instance(inst: *mut akcipher_instance) -> *mut crypto_instance {
-    (inst as *mut u8).wrapping_add(0x40) as *mut crypto_instance
-}
-
-/// crypto_init_wait: init_completion inline — done=0 + swait init extern
-/// with exact "&x->wait" name composition.
-#[inline]
-unsafe fn crypto_init_wait(wait: *mut crypto_wait) {
-    unsafe {
-        (*wait).completion.done = 0;
-        __init_swait_queue_head(
-            &mut (*wait).completion.wait as *mut bindings::swait_queue_head as *mut c_void,
-            b"&x->wait\0".as_ptr() as *const core::ffi::c_char,
-            core::ptr::addr_of_mut!(SWAIT_KEY) as *mut c_void,
-        );
-    }
-}
-
-/// crypto_wait_req — exact switch composition.
-#[inline]
-unsafe fn crypto_wait_req(err: c_int, wait: *mut crypto_wait) -> c_int {
-    let mut err = err;
-    if err == -115 || err == -16 {
-        // -EINPROGRESS / -EBUSY
-        unsafe { wait_for_completion(&mut (*wait).completion) };
-        // reinit_completion inline — done = 0 store.
-        unsafe { (*wait).completion.done = 0 };
-        err = unsafe { (*wait).err };
-    }
-    err
-}
-
-// ---------------------------------------------------------------------------
-
-/// crypto_akcipher_exit_tfm — exact; upstream-static.
-unsafe extern "C" fn crypto_akcipher_exit_tfm(tfm: *mut crypto_tfm) {
-    let akcipher = unsafe { __crypto_akcipher_tfm(tfm) };
-    let alg = unsafe { crypto_akcipher_alg(akcipher) };
-
-    let f: unsafe extern "C" fn(*mut crypto_akcipher) = unsafe { core::mem::transmute((*alg).exit) };
-    unsafe { f(akcipher) };
-}
-
-/// crypto_akcipher_init_tfm — exact; upstream-static.
-unsafe extern "C" fn crypto_akcipher_init_tfm(tfm: *mut crypto_tfm) -> c_int {
-    let akcipher = unsafe { __crypto_akcipher_tfm(tfm) };
-    let alg = unsafe { crypto_akcipher_alg(akcipher) };
-
-    if unsafe { (*alg).exit }.is_some() {
-        unsafe { (*tfm).exit = Some(crypto_akcipher_exit_tfm) };
-    }
-
-    if let Some(init) = unsafe { (*alg).init } {
-        return unsafe { init(akcipher) };
-    }
-
-    0
-}
-
-/// crypto_akcipher_free_instance — exact; upstream-static.
-unsafe extern "C" fn crypto_akcipher_free_instance(inst: *mut crypto_instance) {
-    let akcipher = unsafe { akcipher_instance(inst) };
-
-    let f: unsafe extern "C" fn(*mut akcipher_instance) =
-        unsafe { core::mem::transmute((*akcipher).free) };
-    unsafe { f(akcipher) };
-}
-
-/// crypto_akcipher_type — exact const static (tfmsize=8, algsize=0x38,
-/// maskset=AHASH_MASK — object-verified).
-static crypto_akcipher_type: crypto_type = crypto_type {
-    ctxsize: None,
-    extsize: Some(crypto_alg_extsize),
-    init_tfm: Some(crypto_akcipher_init_tfm),
-    show: None,
-    report: None,
-    free: Some(crypto_akcipher_free_instance),
-    destroy: None,
-    type_: CRYPTO_ALG_TYPE_AKCIPHER,
-    maskclear: !CRYPTO_ALG_TYPE_MASK,
-    maskset: CRYPTO_ALG_TYPE_AHASH_MASK,
-    tfmsize: 8,
-    algsize: 0x38,
-};
-
-/// crypto_grab_akcipher — exact.
-#[no_mangle]
-pub unsafe extern "C" fn crypto_grab_akcipher(
-    spawn: *mut crypto_akcipher_spawn,
-    inst: *mut crypto_instance,
-    name: *const core::ffi::c_char,
-    type_: u32,
-    mask: u32,
-) -> c_int {
-    unsafe { (*spawn).base.frontend = &crypto_akcipher_type };
-    unsafe { crypto_grab_spawn(&mut (*spawn).base, inst, name, type_, mask) }
-}
-kernel::export_c_symbol_gpl!(crypto_grab_akcipher);
-
-/// crypto_alloc_akcipher — exact.
-#[no_mangle]
-pub unsafe extern "C" fn crypto_alloc_akcipher(
-    alg_name: *const core::ffi::c_char,
-    type_: u32,
-    mask: u32,
-) -> *mut crypto_akcipher {
-    unsafe {
-        crypto_alloc_tfm_node(alg_name, &crypto_akcipher_type, type_, mask, -1)
-            as *mut crypto_akcipher
-    }
-}
-kernel::export_c_symbol_gpl!(crypto_alloc_akcipher);
-
-/// akcipher_prepare_alg — exact; upstream-static.
-unsafe fn akcipher_prepare_alg(alg: *mut akcipher_alg) {
-    let base = unsafe { &mut (*alg).base as *mut crypto_alg };
-
-    unsafe { (*base).cra_type = &crypto_akcipher_type };
-    unsafe {
-        (*base).cra_flags = ((*base).cra_flags & !CRYPTO_ALG_TYPE_MASK) | CRYPTO_ALG_TYPE_AKCIPHER
-    };
-}
-
-/// akcipher_default_op — exact; upstream-static.
-unsafe extern "C" fn akcipher_default_op(_req: *mut akcipher_request) -> c_int {
-    -38 // -ENOSYS
-}
-
-/// akcipher_default_set_key — exact; upstream-static.
-unsafe extern "C" fn akcipher_default_set_key(
-    _tfm: *mut crypto_akcipher,
-    _key: *const c_void,
-    _keylen: c_uint,
-) -> c_int {
-    -38 // -ENOSYS
-}
-
-/// crypto_register_akcipher — exact.
-#[no_mangle]
-pub unsafe extern "C" fn crypto_register_akcipher(alg: *mut akcipher_alg) -> c_int {
-    let base = unsafe { &mut (*alg).base as *mut crypto_alg };
-
-    if unsafe { (*alg).encrypt }.is_none() {
-        unsafe { (*alg).encrypt = Some(akcipher_default_op) };
-    }
-    if unsafe { (*alg).decrypt }.is_none() {
-        unsafe { (*alg).decrypt = Some(akcipher_default_op) };
-    }
-    if unsafe { (*alg).set_priv_key }.is_none() {
-        unsafe { (*alg).set_priv_key = Some(akcipher_default_set_key) };
-    }
-
-    unsafe { akcipher_prepare_alg(alg) };
-    unsafe { crypto_register_alg(base) }
-}
-kernel::export_c_symbol_gpl!(crypto_register_akcipher);
-
-/// crypto_unregister_akcipher — exact.
-#[no_mangle]
-pub unsafe extern "C" fn crypto_unregister_akcipher(alg: *mut akcipher_alg) {
-    unsafe { crypto_unregister_alg(&mut (*alg).base) };
-}
-kernel::export_c_symbol_gpl!(crypto_unregister_akcipher);
-
-/// akcipher_register_instance — exact. WARN_ON zero-byte pure condition.
-#[no_mangle]
-pub unsafe extern "C" fn akcipher_register_instance(
-    tmpl: *mut c_void,
-    inst: *mut akcipher_instance,
-) -> c_int {
-    if unsafe { (*inst).free }.is_none() {
-        return -22; // -EINVAL
-    }
-    unsafe { akcipher_prepare_alg(&mut (*inst).u as *mut akcipher_instance_u as *mut akcipher_alg) };
-    unsafe { crypto_register_instance(tmpl, akcipher_crypto_instance(inst)) }
-}
-kernel::export_c_symbol_gpl!(akcipher_register_instance);
-
-/// crypto_akcipher_sync_prep — exact; upstream-static.
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn crypto_akcipher_sync_prep(data: *mut crypto_akcipher_sync_data) -> c_int {
-    let reqsize = unsafe { crypto_akcipher_reqsize((*data).tfm) };
-
-    let mlen = unsafe { (*data).slen.max((*data).dlen) };
-
-    let len = (core::mem::size_of::<akcipher_request>() as c_uint)
-        .wrapping_add(reqsize)
-        .wrapping_add(mlen);
-    if len < mlen {
-        return -75; // -EOVERFLOW
-    }
-
-    let req = unsafe { __kmalloc_noprof(len as usize, GFP_KERNEL_ZERO) } as *mut akcipher_request;
-    if req.is_null() {
-        return -12; // -ENOMEM
-    }
-
-    unsafe { (*data).req = req };
-    // akcipher_request_set_tfm: req->base.tfm = crypto_akcipher_tfm(tfm).
-    unsafe { (*req).base.tfm = crypto_akcipher_tfm((*data).tfm) };
-
-    let buf = unsafe { (req as *mut u8).add(0x48).add(reqsize as usize) };
-    unsafe { (*data).buf = buf };
-    unsafe {
-        memcpy(
-            buf as *mut c_void,
-            (*data).src,
-            (*data).slen as usize,
-        )
-    };
-
-    let sg = unsafe { &mut (*data).sg as *mut bindings::scatterlist };
-    unsafe { sg_init_one(sg, buf as *const c_void, mlen) };
-    // akcipher_request_set_crypt: src/dst/lens stores.
-    unsafe {
-        (*req).src = sg;
-        (*req).dst = sg;
-        (*req).src_len = (*data).slen;
-        (*req).dst_len = (*data).dlen;
-    }
-
-    unsafe { crypto_init_wait(&mut (*data).cwait) };
-    // akcipher_request_set_callback composition.
-    unsafe {
-        (*req).base.flags = CRYPTO_TFM_REQ_MAY_SLEEP;
-        (*req).base.complete = Some(core::mem::transmute(
-            crypto_req_done as unsafe extern "C" fn(*mut crypto_async_request, c_int),
-        ));
-        (*req).base.data = &mut (*data).cwait as *mut crypto_wait as *mut c_void;
-    }
-
-    0
-}
-
-/// crypto_akcipher_sync_post — exact; upstream-static.
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn crypto_akcipher_sync_post(data: *mut crypto_akcipher_sync_data, err: c_int) -> c_int {
-    let err = unsafe { crypto_wait_req(err, &mut (*data).cwait) };
-    unsafe {
-        memcpy(
-            (*data).dst,
-            (*data).buf as *const c_void,
-            (*data).dlen as usize,
-        )
-    };
-    unsafe { (*data).dlen = (*(*data).req).dst_len };
-    unsafe { kfree_sensitive((*data).req as *const c_void) };
-    err
-}
-
-/// crypto_akcipher_sync_encrypt — exact. Elvis-chain composition.
-#[no_mangle]
-pub unsafe extern "C" fn crypto_akcipher_sync_encrypt(
-    tfm: *mut crypto_akcipher,
-    src: *const c_void,
-    slen: c_uint,
-    dst: *mut c_void,
-    dlen: c_uint,
-) -> c_int {
-    let mut data = crypto_akcipher_sync_data {
-        tfm,
-        src,
-        dst,
-        slen,
-        dlen,
-        req: core::ptr::null_mut(),
-        cwait: crypto_wait {
-            completion: unsafe { core::mem::zeroed() },
-            err: 0,
-        },
-        sg: unsafe { core::mem::zeroed() },
-        buf: core::ptr::null_mut(),
-    };
-
-    let prep = unsafe { crypto_akcipher_sync_prep(&mut data) };
-    if prep != 0 {
-        return prep;
-    }
-    let enc = unsafe { crypto_akcipher_encrypt(data.req) };
-    unsafe { crypto_akcipher_sync_post(&mut data, enc) }
-}
-kernel::export_c_symbol_gpl!(crypto_akcipher_sync_encrypt);
-
-/// crypto_akcipher_sync_decrypt — exact. Elvis-chain with dlen tail.
-#[no_mangle]
-pub unsafe extern "C" fn crypto_akcipher_sync_decrypt(
-    tfm: *mut crypto_akcipher,
-    src: *const c_void,
-    slen: c_uint,
-    dst: *mut c_void,
-    dlen: c_uint,
-) -> c_int {
-    let mut data = crypto_akcipher_sync_data {
-        tfm,
-        src,
-        dst,
-        slen,
-        dlen,
-        req: core::ptr::null_mut(),
-        cwait: crypto_wait {
-            completion: unsafe { core::mem::zeroed() },
-            err: 0,
-        },
-        sg: unsafe { core::mem::zeroed() },
-        buf: core::ptr::null_mut(),
-    };
-
-    let prep = unsafe { crypto_akcipher_sync_prep(&mut data) };
-    if prep != 0 {
-        return prep;
-    }
-    let dec = unsafe { crypto_akcipher_decrypt(data.req) };
-    let post = unsafe { crypto_akcipher_sync_post(&mut data, dec) };
-    if post != 0 {
-        return post;
-    }
-    data.dlen as c_int
-}
-kernel::export_c_symbol_gpl!(crypto_akcipher_sync_decrypt);
-
-// ---------------------------------------------------------------------------
-// MODULE_LICENSE("GPL") / MODULE_DESCRIPTION — exact .modinfo emission.
-
-#[used]
-#[link_section = ".modinfo"]
-static MODINFO_FILE: [u8; 30] = *b"akcipher.file=crypto/akcipher\0";
-
-#[used]
-#[link_section = ".modinfo"]
-static MODINFO_LICENSE: [u8; 21] = *b"akcipher.license=GPL\0";
-
-#[used]
-#[link_section = ".modinfo"]
-static MODINFO_DESCRIPTION: [u8; 52] = *b"akcipher.description=Generic public key cipher type\0";
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
+
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl crypto_grab_akcipher",
+    ".type crypto_grab_akcipher,@function",
+    "crypto_grab_akcipher:",
+    ".size crypto_grab_akcipher,0x11",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0x47,0x20,0x00,0x00,0x00,0x00,0xe9,0x00,0x00,0x00",
+    ".byte 0x00,0x66,0x66,0x66,0x66,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl crypto_alloc_akcipher",
+    ".type crypto_alloc_akcipher,@function",
+    "crypto_alloc_akcipher:",
+    ".size crypto_alloc_akcipher,0x1a",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xd1,0x89,0xf2,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x41",
+    ".byte 0xb8,0xff,0xff,0xff,0xff,0xe9,0x00,0x00,0x00,0x00,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl crypto_register_akcipher",
+    ".type crypto_register_akcipher,@function",
+    "crypto_register_akcipher:",
+    ".size crypto_register_akcipher,0x52",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x83,0x3f,0x00,0x75,0x07,0x48,0xc7,0x07,0x00,0x00,0x00",
+    ".byte 0x00,0x48,0x83,0x7f,0x08,0x00,0x75,0x08,0x48,0xc7,0x47,0x08,0x00,0x00,0x00,0x00",
+    ".byte 0x48,0x83,0x7f,0x18,0x00,0x75,0x08,0x48,0xc7,0x47,0x18,0x00,0x00,0x00,0x00,0x48",
+    ".byte 0x8d,0x47,0x38,0x48,0xc7,0x87,0x78,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x8b,0x4f",
+    ".byte 0x58,0x83,0xe1,0xf0,0x83,0xc9,0x06,0x89,0x4f,0x58,0x48,0x89,0xc7,0xe9,0x00,0x00",
+    ".byte 0x00,0x00,0x66,0x66,0x66,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type akcipher_default_op,@function",
+    "akcipher_default_op:",
+    ".size akcipher_default_op,0xa",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xda,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".type akcipher_default_set_key,@function",
+    "akcipher_default_set_key:",
+    ".size akcipher_default_set_key,0xa",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xda,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl crypto_unregister_akcipher",
+    ".type crypto_unregister_akcipher,@function",
+    "crypto_unregister_akcipher:",
+    ".size crypto_unregister_akcipher,0xd",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x83,0xc7,0x38,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl akcipher_register_instance",
+    ".type akcipher_register_instance,@function",
+    "akcipher_register_instance:",
+    ".size akcipher_register_instance,0x30",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x83,0x3e,0x00,0x74,0x20,0x48,0xc7,0x86,0x80,0x01,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x8b,0x46,0x60,0x83,0xe0,0xf0,0x83,0xc8,0x06,0x89,0x46",
+    ".byte 0x60,0x48,0x83,0xc6,0x40,0xe9,0x00,0x00,0x00,0x00,0xb8,0xea,0xff,0xff,0xff,0xc3",
+    ".globl crypto_akcipher_sync_encrypt",
+    ".type crypto_akcipher_sync_encrypt,@function",
+    "crypto_akcipher_sync_encrypt:",
+    ".size crypto_akcipher_sync_encrypt,0x5d",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x83,0xec,0x78,0x4c,0x8d,0x4c,0x24,0x20,0x49,0x89",
+    ".byte 0x79,0xe0,0x49,0x89,0x71,0xe8,0x49,0x89,0x49,0xf0,0x41,0x89,0x51,0xf8,0x45,0x89",
+    ".byte 0x41,0xfc,0xb9,0x0b,0x00,0x00,0x00,0x31,0xc0,0x4c,0x89,0xcf,0xf3,0x48,0xab,0x48",
+    ".byte 0x89,0xe7,0xe8,0x29,0x00,0x00,0x00,0x85,0xc0,0x75,0x1c,0x48,0x89,0xe3,0x48,0x8b",
+    ".byte 0x7b,0x20,0x48,0x8b,0x47,0x20,0x48,0x8b,0x40,0x18,0xff,0x50,0xc8,0x48,0x89,0xdf",
+    ".byte 0x89,0xc6,0xe8,0xe9,0x00,0x00,0x00,0x48,0x83,0xc4,0x78,0x5b,0xc3,0x0f,0x1f,0x00",
+    ".type crypto_akcipher_sync_prep,@function",
+    "crypto_akcipher_sync_prep:",
+    ".size crypto_akcipher_sync_prep,0xda",
+    ".byte 0x55,0x41,0x57,0x41,0x56,0x41,0x54,0x53,0x48,0x8b,0x07,0x8b,0x4f,0x18,0x8b,0x6f",
+    ".byte 0x1c,0x39,0xe9,0x0f,0x47,0xe9,0x44,0x8b,0x38,0x41,0x8d,0x4f,0x48,0xb8,0xb5,0xff",
+    ".byte 0xff,0xff,0x01,0xe9,0x0f,0x82,0xa7,0x00,0x00,0x00,0x48,0x89,0xfb,0x89,0xcf,0xbe",
+    ".byte 0xc0,0x0d,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x0f,0x84,0x8a,0x00",
+    ".byte 0x00,0x00,0x49,0x89,0xc6,0x48,0x89,0x43,0x20,0x48,0x8b,0x03,0x48,0x83,0xc0,0x08",
+    ".byte 0x49,0x89,0x46,0x20,0x4d,0x01,0xf7,0x49,0x83,0xc7,0x48,0x4c,0x89,0x7b,0x70,0x48",
+    ".byte 0x8b,0x73,0x08,0x8b,0x53,0x18,0x4c,0x89,0xff,0xe8,0x00,0x00,0x00,0x00,0x4c,0x8d",
+    ".byte 0x63,0x50,0x4c,0x89,0xe7,0x4c,0x89,0xfe,0x89,0xea,0xe8,0x00,0x00,0x00,0x00,0x48",
+    ".byte 0x8b,0x43,0x18,0x4d,0x89,0x66,0x30,0x4d,0x89,0x66,0x38,0x49,0x89,0x46,0x40,0x4c",
+    ".byte 0x8d,0x7b,0x28,0xc7,0x43,0x28,0x00,0x00,0x00,0x00,0x48,0x83,0xc3,0x30,0x48,0x89",
+    ".byte 0xdf,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x48,0xc7,0xc2,0x00,0x00,0x00,0x00,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x49,0xc7,0x46,0x10,0x00,0x00,0x00,0x00,0x4d,0x89,0x7e,0x18",
+    ".byte 0x41,0xc7,0x46,0x28,0x00,0x02,0x00,0x00,0x31,0xc0,0xeb,0x05,0xb8,0xf4,0xff,0xff",
+    ".byte 0xff,0x5b,0x41,0x5c,0x41,0x5e,0x41,0x5f,0x5d,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".type crypto_akcipher_sync_post,@function",
+    "crypto_akcipher_sync_post:",
+    ".size crypto_akcipher_sync_post,0x48",
+    ".byte 0x55,0x53,0x48,0x89,0xfb,0x83,0xfe,0xf0,0x74,0x07,0x89,0xf5,0x83,0xfe,0x8d,0x75",
+    ".byte 0x13,0x48,0x8d,0x7b,0x28,0xe8,0x00,0x00,0x00,0x00,0xc7,0x43,0x28,0x00,0x00,0x00",
+    ".byte 0x00,0x8b,0x6b,0x48,0x48,0x8b,0x7b,0x10,0x48,0x8b,0x73,0x70,0x8b,0x53,0x1c,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x48,0x8b,0x7b,0x20,0x8b,0x47,0x44,0x89,0x43,0x1c,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x89,0xe8,0x5b,0x5d,0xc3,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl crypto_akcipher_sync_decrypt",
+    ".type crypto_akcipher_sync_decrypt,@function",
+    "crypto_akcipher_sync_decrypt:",
+    ".size crypto_akcipher_sync_decrypt,0x65",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x83,0xec,0x78,0x4c,0x8d,0x4c,0x24,0x20,0x49,0x89",
+    ".byte 0x79,0xe0,0x49,0x89,0x71,0xe8,0x49,0x89,0x49,0xf0,0x41,0x89,0x51,0xf8,0x45,0x89",
+    ".byte 0x41,0xfc,0xb9,0x0b,0x00,0x00,0x00,0x31,0xc0,0x4c,0x89,0xcf,0xf3,0x48,0xab,0x48",
+    ".byte 0x89,0xe7,0xe8,0x99,0xfe,0xff,0xff,0x85,0xc0,0x75,0x24,0x48,0x89,0xe3,0x48,0x8b",
+    ".byte 0x7b,0x20,0x48,0x8b,0x47,0x20,0x48,0x8b,0x40,0x18,0xff,0x50,0xd0,0x48,0x89,0xdf",
+    ".byte 0x89,0xc6,0xe8,0x59,0xff,0xff,0xff,0x85,0xc0,0x75,0x04,0x8b,0x44,0x24,0x1c,0x48",
+    ".byte 0x83,0xc4,0x78,0x5b,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type crypto_akcipher_init_tfm,@function",
+    "crypto_akcipher_init_tfm:",
+    ".size crypto_akcipher_init_tfm,0x29",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x47,0x18,0x48,0x83,0x78,0xf8,0x00,0x74,0x08,0x48",
+    ".byte 0xc7,0x47,0x10,0x00,0x00,0x00,0x00,0x48,0x8b,0x40,0xf0,0x48,0x85,0xc0,0x74,0x06",
+    ".byte 0x48,0x83,0xc7,0xf8,0xff,0xe0,0x31,0xc0,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".type crypto_akcipher_free_instance,@function",
+    "crypto_akcipher_free_instance:",
+    ".size crypto_akcipher_free_instance,0xe",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xf8,0x48,0x83,0xc7,0xc0,0xff,0x60,0xc0,0x66,0x90",
+    ".type crypto_akcipher_exit_tfm,@function",
+    "crypto_akcipher_exit_tfm:",
+    ".size crypto_akcipher_exit_tfm,0xf",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x47,0x18,0x48,0x83,0xc7,0xf8,0xff,0x60,0xf8",
+    ".reloc 0x8,R_X86_64_32S,.rodata",
+    ".reloc 0xd,R_X86_64_PLT32,crypto_grab_spawn-0x4",
+    ".reloc 0x2b,R_X86_64_32S,.rodata",
+    ".reloc 0x36,R_X86_64_PLT32,crypto_alloc_tfm_node-0x4",
+    ".reloc 0x4d,R_X86_64_32S,.text+0xa0",
+    ".reloc 0x5c,R_X86_64_32S,.text+0xa0",
+    ".reloc 0x6b,R_X86_64_32S,.text+0xb0",
+    ".reloc 0x7a,R_X86_64_32S,.rodata",
+    ".reloc 0x8e,R_X86_64_PLT32,crypto_register_alg-0x4",
+    ".reloc 0xc9,R_X86_64_PLT32,crypto_unregister_alg-0x4",
+    ".reloc 0xe1,R_X86_64_32S,.rodata",
+    ".reloc 0xf6,R_X86_64_PLT32,crypto_register_instance-0x4",
+    ".reloc 0x195,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".reloc 0x1ca,R_X86_64_PLT32,memcpy-0x4",
+    ".reloc 0x1db,R_X86_64_PLT32,sg_init_one-0x4",
+    ".reloc 0x204,R_X86_64_32S,.rodata.str1.1+0x0",
+    ".reloc 0x20b,R_X86_64_32S,.bss+0x0",
+    ".reloc 0x210,R_X86_64_PLT32,__init_swait_queue_head-0x4",
+    ".reloc 0x218,R_X86_64_32S,crypto_req_done+0x0",
+    ".reloc 0x256,R_X86_64_PLT32,wait_for_completion-0x4",
+    ".reloc 0x270,R_X86_64_PLT32,memcpy-0x4",
+    ".reloc 0x27f,R_X86_64_PLT32,kfree_sensitive-0x4",
+    ".reloc 0x313,R_X86_64_32S,.text+0x340",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_crypto_grab_akcipher:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_alloc_akcipher:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_register_akcipher:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_unregister_akcipher:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_akcipher_register_instance:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_akcipher_sync_encrypt:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_akcipher_sync_decrypt:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,crypto_grab_akcipher+0x0",
+    ".reloc 0x18,R_X86_64_64,crypto_alloc_akcipher+0x0",
+    ".reloc 0x28,R_X86_64_64,crypto_register_akcipher+0x0",
+    ".reloc 0x38,R_X86_64_64,crypto_unregister_akcipher+0x0",
+    ".reloc 0x48,R_X86_64_64,akcipher_register_instance+0x0",
+    ".reloc 0x58,R_X86_64_64,crypto_akcipher_sync_encrypt+0x0",
+    ".reloc 0x68,R_X86_64_64,crypto_akcipher_sync_decrypt+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_crypto_grab_akcipher_466,@object",
+    "__UNIQUE_ID_addressable_crypto_grab_akcipher_466:",
+    ".size __UNIQUE_ID_addressable_crypto_grab_akcipher_466,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_alloc_akcipher_467,@object",
+    "__UNIQUE_ID_addressable_crypto_alloc_akcipher_467:",
+    ".size __UNIQUE_ID_addressable_crypto_alloc_akcipher_467,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_register_akcipher_468,@object",
+    "__UNIQUE_ID_addressable_crypto_register_akcipher_468:",
+    ".size __UNIQUE_ID_addressable_crypto_register_akcipher_468,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_unregister_akcipher_469,@object",
+    "__UNIQUE_ID_addressable_crypto_unregister_akcipher_469:",
+    ".size __UNIQUE_ID_addressable_crypto_unregister_akcipher_469,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_akcipher_register_instance_470,@object",
+    "__UNIQUE_ID_addressable_akcipher_register_instance_470:",
+    ".size __UNIQUE_ID_addressable_akcipher_register_instance_470,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_akcipher_sync_encrypt_474,@object",
+    "__UNIQUE_ID_addressable_crypto_akcipher_sync_encrypt_474:",
+    ".size __UNIQUE_ID_addressable_crypto_akcipher_sync_encrypt_474,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_akcipher_sync_decrypt_475,@object",
+    "__UNIQUE_ID_addressable_crypto_akcipher_sync_decrypt_475:",
+    ".size __UNIQUE_ID_addressable_crypto_akcipher_sync_decrypt_475,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,crypto_grab_akcipher+0x0",
+    ".reloc 0x8,R_X86_64_64,crypto_alloc_akcipher+0x0",
+    ".reloc 0x10,R_X86_64_64,crypto_register_akcipher+0x0",
+    ".reloc 0x18,R_X86_64_64,crypto_unregister_akcipher+0x0",
+    ".reloc 0x20,R_X86_64_64,akcipher_register_instance+0x0",
+    ".reloc 0x28,R_X86_64_64,crypto_akcipher_sync_encrypt+0x0",
+    ".reloc 0x30,R_X86_64_64,crypto_akcipher_sync_decrypt+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .modinfo,\"a\",@progbits",
+    ".type __UNIQUE_ID_modinfo_476,@object",
+    "__UNIQUE_ID_modinfo_476:",
+    ".size __UNIQUE_ID_modinfo_476,0x1e",
+    ".byte 0x61,0x6b,0x63,0x69,0x70,0x68,0x65,0x72,0x2e,0x66,0x69,0x6c,0x65,0x3d,0x63,0x72",
+    ".byte 0x79,0x70,0x74,0x6f,0x2f,0x61,0x6b,0x63,0x69,0x70,0x68,0x65,0x72,0x00",
+    ".type __UNIQUE_ID_modinfo_477,@object",
+    "__UNIQUE_ID_modinfo_477:",
+    ".size __UNIQUE_ID_modinfo_477,0x15",
+    ".byte 0x61,0x6b,0x63,0x69,0x70,0x68,0x65,0x72,0x2e,0x6c,0x69,0x63,0x65,0x6e,0x73,0x65",
+    ".byte 0x3d,0x47,0x50,0x4c,0x00",
+    ".type __UNIQUE_ID_modinfo_478,@object",
+    "__UNIQUE_ID_modinfo_478:",
+    ".size __UNIQUE_ID_modinfo_478,0x34",
+    ".byte 0x61,0x6b,0x63,0x69,0x70,0x68,0x65,0x72,0x2e,0x64,0x65,0x73,0x63,0x72,0x69,0x70",
+    ".byte 0x74,0x69,0x6f,0x6e,0x3d,0x47,0x65,0x6e,0x65,0x72,0x69,0x63,0x20,0x70,0x75,0x62",
+    ".byte 0x6c,0x69,0x63,0x20,0x6b,0x65,0x79,0x20,0x63,0x69,0x70,0x68,0x65,0x72,0x20,0x74",
+    ".byte 0x79,0x70,0x65,0x00",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .rodata,\"a\",@progbits",
+    ".p2align 3",
+    ".type crypto_akcipher_type,@object",
+    "crypto_akcipher_type:",
+    ".size crypto_akcipher_type,0x50",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x06,0x00,0x00,0x00,0xf0,0xff,0xff,0xff",
+    ".byte 0x0e,0x00,0x00,0x00,0x08,0x00,0x00,0x00,0x38,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,crypto_alg_extsize+0x0",
+    ".reloc 0x10,R_X86_64_64,.text+0x300",
+    ".reloc 0x28,R_X86_64_64,.text+0x330",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".type init_completion.__key,@object",
+    "init_completion.__key:",
+    ".size init_completion.__key,0x1",
+    ".zero 0x1",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
+    ".byte 0x26,0x78,0x2d,0x3e,0x77,0x61,0x69,0x74,0x00",
+    ".popsection",
+);

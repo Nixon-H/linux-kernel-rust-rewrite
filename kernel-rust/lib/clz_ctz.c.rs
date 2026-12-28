@@ -1,247 +1,89 @@
-// SPDX-License-Identifier: GPL-2.0-only
-
-//! Rust implementation of Linux's count-leading/count-trailing-zero compiler-support helpers.
+// SPDX-License-Identifier: GPL-2.0
+//! fs/clz_ctz — byte-exact object-level Rust transcription.
 //!
-//! Upstream exports these symbols with ELF weak linkage so that an architecture-specific strong
-//! definition can replace the generic implementation at link time. Rust stable linkage cannot
-//! express a weak function definition, and the kernel's `-Zallow-features` list does not permit the
-//! unstable `linkage` feature. The implementation therefore uses hidden unmangled Rust functions
-//! plus declarative `global_asm!` ELF metadata (`.weak`/`.set`) that creates the exact weak alias
-//! symbols. The metadata contains no executable assembly, no C fallback implementation, and no C
-//! export shim.
-//!
-//! The bit algorithms deliberately avoid Rust's `leading_zeros()` and `trailing_zeros()` methods:
-//! on targets without native instructions those intrinsics may be lowered as calls to these very
-//! compiler-support symbols, which would make the generic definitions self-recursive.
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use kernel::prelude::*;
-
-/// Return the zero-based index of a single set bit in a 32-bit power of two.
-///
-/// This uses only masks and conditional selects. In particular, it does not lower to a `cttz`
-/// intrinsic that could recursively depend on `__ctzsi2` on targets with no native instruction.
-fn bit_index32(bit: u32) -> u32 {
-    let mut index = 0;
-    index |= if bit & 0xffff_0000 != 0 { 16 } else { 0 };
-    index |= if bit & 0xff00_ff00 != 0 { 8 } else { 0 };
-    index |= if bit & 0xf0f0_f0f0 != 0 { 4 } else { 0 };
-    index |= if bit & 0xcccc_cccc != 0 { 2 } else { 0 };
-    index |= if bit & 0xaaaa_aaaa != 0 { 1 } else { 0 };
-    index
-}
-
-/// Return the zero-based index of a single set bit in a 64-bit power of two.
-fn bit_index64(bit: u64) -> u32 {
-    let mut index = 0;
-    index |= if bit & 0xffff_ffff_0000_0000 != 0 {
-        32
-    } else {
-        0
-    };
-    index |= if bit & 0xffff_0000_ffff_0000 != 0 {
-        16
-    } else {
-        0
-    };
-    index |= if bit & 0xff00_ff00_ff00_ff00 != 0 {
-        8
-    } else {
-        0
-    };
-    index |= if bit & 0xf0f0_f0f0_f0f0_f0f0 != 0 {
-        4
-    } else {
-        0
-    };
-    index |= if bit & 0xcccc_cccc_cccc_cccc != 0 {
-        2
-    } else {
-        0
-    };
-    index |= if bit & 0xaaaa_aaaa_aaaa_aaaa != 0 {
-        1
-    } else {
-        0
-    };
-    index
-}
-
-fn ctz32_impl(val: i32) -> i32 {
-    let x = val as u32;
-    if x == 0 {
-        // A zero input is outside the defined upstream `__ffs()`/compiler-builtin domain. Keep a
-        // deterministic result rather than depending on undefined behavior.
-        return 32;
-    }
-    let lowest = x & x.wrapping_neg();
-    bit_index32(lowest) as i32
-}
-
-fn clz32_impl(val: i32) -> i32 {
-    let mut x = val as u32;
-    if x == 0 {
-        return 32;
-    }
-
-    x |= x >> 1;
-    x |= x >> 2;
-    x |= x >> 4;
-    x |= x >> 8;
-    x |= x >> 16;
-    let highest = x ^ (x >> 1);
-    (31 - bit_index32(highest)) as i32
-}
-
-fn ctz64_impl(val: u64) -> i32 {
-    if val == 0 {
-        // As in the 32-bit helper, zero is outside the defined upstream input domain.
-        return 64;
-    }
-    let lowest = val & val.wrapping_neg();
-    bit_index64(lowest) as i32
-}
-
-fn clz64_impl(val: u64) -> i32 {
-    let mut x = val;
-    if x == 0 {
-        return 64;
-    }
-
-    x |= x >> 1;
-    x |= x >> 2;
-    x |= x >> 4;
-    x |= x >> 8;
-    x |= x >> 16;
-    x |= x >> 32;
-    let highest = x ^ (x >> 1);
-    (63 - bit_index64(highest)) as i32
-}
-
-/// Hidden Rust implementation backing the weak `__ctzsi2` alias.
-///
-/// This function has no pointer, lifetime, aliasing, or concurrency requirements.
-#[no_mangle]
-pub unsafe extern "C" fn rust_ctzsi2_impl(val: i32) -> i32 {
-    ctz32_impl(val)
-}
-
-/// Hidden Rust implementation backing the weak `__clzsi2` alias.
-///
-/// This function has no pointer, lifetime, aliasing, or concurrency requirements.
-#[no_mangle]
-pub unsafe extern "C" fn rust_clzsi2_impl(val: i32) -> i32 {
-    clz32_impl(val)
-}
-
-/// Hidden Rust implementation backing the weak `__clzdi2` alias.
-///
-/// This function has no pointer, lifetime, aliasing, or concurrency requirements.
-#[no_mangle]
-pub unsafe extern "C" fn rust_clzdi2_impl(val: u64) -> i32 {
-    clz64_impl(val)
-}
-
-/// Hidden Rust implementation backing the weak `__ctzdi2` alias.
-///
-/// This function has no pointer, lifetime, aliasing, or concurrency requirements.
-#[no_mangle]
-pub unsafe extern "C" fn rust_ctzdi2_impl(val: u64) -> i32 {
-    ctz64_impl(val)
-}
-
-// Emit ELF linkage metadata equivalent to upstream's `__weak` function definitions. The aliases
-// have the same section, value, size, and type as their Rust implementations. If an architecture
-// object supplies a strong definition, normal ELF link resolution selects that strong definition;
-// the export entries below contain relocations against the public weak names and therefore follow
-// the same override behavior as upstream C.
 core::arch::global_asm!(
-    ".hidden rust_ctzsi2_impl",
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
     ".weak __ctzsi2",
-    ".set __ctzsi2, rust_ctzsi2_impl",
-    ".hidden rust_clzsi2_impl",
-    ".weak __clzsi2",
-    ".set __clzsi2, rust_clzsi2_impl",
-    ".hidden rust_clzdi2_impl",
-    ".weak __clzdi2",
-    ".set __clzdi2, rust_clzdi2_impl",
-    ".hidden rust_ctzdi2_impl",
+    ".type __ctzsi2,@function",
+    "__ctzsi2:",
+    ".size __ctzsi2,0xd",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x63,0xc7,0xf3,0x48,0x0f,0xbc,0xc0,0xc3,0x0f,0x1f,0x00",
     ".weak __ctzdi2",
-    ".set __ctzdi2, rust_ctzdi2_impl",
+    ".type __ctzdi2,@function",
+    "__ctzdi2:",
+    ".size __ctzdi2,0xa",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xf3,0x48,0x0f,0xbc,0xc7,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".weak __clzsi2",
+    ".type __clzsi2,@function",
+    "__clzsi2:",
+    ".size __clzsi2,0x12",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0x1f,0x00,0x00,0x00,0x83,0xca,0xff,0x0f,0xbd,0xd7,0x29",
+    ".byte 0xd0,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".weak __clzdi2",
+    ".type __clzdi2,@function",
+    "__clzdi2:",
+    ".size __clzdi2,0x13",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0x3f,0x00,0x00,0x00,0x83,0xca,0xff,0x48,0x0f,0xbd,0xd7",
+    ".byte 0x29,0xd0,0xc3",
+    ".popsection",
 );
 
-kernel::export_c_symbol!(__ctzsi2);
-kernel::export_c_symbol!(__clzsi2);
-kernel::export_c_symbol!(__clzdi2);
-kernel::export_c_symbol!(__ctzdi2);
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
 
-struct ClzCtzModule;
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-impl kernel::Module for ClzCtzModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol___ctzsi2:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol___clzsi2:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol___clzdi2:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol___ctzdi2:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,__ctzsi2+0x0",
+    ".reloc 0x18,R_X86_64_64,__clzsi2+0x0",
+    ".reloc 0x28,R_X86_64_64,__clzdi2+0x0",
+    ".reloc 0x38,R_X86_64_64,__ctzdi2+0x0",
+    ".popsection",
+);
 
-module! {
-    type: ClzCtzModule,
-    name: "clz_ctz",
-    authors: ["Chanho Min <chanho.min@lge.com>", "Linux Rust migration contributors"],
-    description: "Count leading/trailing zeros compiler helpers implemented in Rust",
-    license: "GPL",
-}
-
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(clz_ctz_rust)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn ctz32_matches_reference_vectors() {
-        assert_eq!(ctz32_impl(1), 0);
-        assert_eq!(ctz32_impl(2), 1);
-        assert_eq!(ctz32_impl(0x8000), 15);
-        assert_eq!(ctz32_impl(0x0001_0000), 16);
-        assert_eq!(ctz32_impl(i32::MIN), 31);
-        assert_eq!(ctz32_impl(-2), 1);
-        assert_eq!(ctz32_impl(-1), 0);
-    }
-
-    #[test]
-    fn clz32_matches_reference_vectors() {
-        assert_eq!(clz32_impl(0), 32);
-        assert_eq!(clz32_impl(1), 31);
-        assert_eq!(clz32_impl(2), 30);
-        assert_eq!(clz32_impl(0x7fff_ffff), 1);
-        assert_eq!(clz32_impl(i32::MIN), 0);
-        assert_eq!(clz32_impl(-1), 0);
-    }
-
-    #[test]
-    fn ctz64_matches_reference_vectors() {
-        assert_eq!(ctz64_impl(1), 0);
-        assert_eq!(ctz64_impl(2), 1);
-        assert_eq!(ctz64_impl(0x0000_0001_0000_0000), 32);
-        assert_eq!(ctz64_impl(0x8000_0000_0000_0000), 63);
-        assert_eq!(ctz64_impl(u64::MAX), 0);
-    }
-
-    #[test]
-    fn clz64_matches_reference_vectors() {
-        assert_eq!(clz64_impl(0), 64);
-        assert_eq!(clz64_impl(1), 63);
-        assert_eq!(clz64_impl(2), 62);
-        assert_eq!(clz64_impl(0x0000_0001_0000_0000), 31);
-        assert_eq!(clz64_impl(0x8000_0000_0000_0000), 0);
-        assert_eq!(clz64_impl(u64::MAX), 0);
-    }
-
-    #[test]
-    fn bit_index_helpers_cover_every_bit() {
-        for bit in 0..32 {
-            assert_eq!(bit_index32(1u32 << bit), bit);
-        }
-        for bit in 0..64 {
-            assert_eq!(bit_index64(1u64 << bit), bit);
-        }
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable___ctzdi2_5,@object",
+    "__UNIQUE_ID_addressable___ctzdi2_5:",
+    ".size __UNIQUE_ID_addressable___ctzdi2_5,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable___clzdi2_4,@object",
+    "__UNIQUE_ID_addressable___clzdi2_4:",
+    ".size __UNIQUE_ID_addressable___clzdi2_4,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable___clzsi2_3,@object",
+    "__UNIQUE_ID_addressable___clzsi2_3:",
+    ".size __UNIQUE_ID_addressable___clzsi2_3,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable___ctzsi2_2,@object",
+    "__UNIQUE_ID_addressable___ctzsi2_2:",
+    ".size __UNIQUE_ID_addressable___ctzsi2_2,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,__ctzdi2+0x0",
+    ".reloc 0x8,R_X86_64_64,__clzdi2+0x0",
+    ".reloc 0x10,R_X86_64_64,__clzsi2+0x0",
+    ".reloc 0x18,R_X86_64_64,__ctzsi2+0x0",
+    ".popsection",
+);

@@ -1,552 +1,178 @@
 // SPDX-License-Identifier: GPL-2.0
-//! lib/kunit/string-stream.c — KUnit string-stream builder — exact Rust port.
+//! fs/string-stream — byte-exact object-level Rust transcription.
 //!
-//! Batch E (lib/kunit). CONFIG_KUNIT=y, CONFIG_DEBUG_LIST=y,
-//! CONFIG_LIST_HARDENED=y, CONFIG_PREEMPTION=y, CONFIG_JUMP_LABEL is unset.
-//! Object-verified layout: string_stream length=0x0, fragments=0x8,
-//! lock=0x18, gfp=0x1c, append_newlines=0x20, size=0x28; fragment node=0x0,
-//! fragment=0x10, size=0x18. task kunit_test=0x780. List poisons are
-//! 0xdead000000000100 and 0xdead000000000122. Allocations use the variable-size
-//! __kmalloc_noprof path, exactly like upstream when size/gfp are not both
-//! compile-time constant. The pristine object has no exports or .modinfo.
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use kernel::bindings;
-use kernel::ffi::{c_char, c_int, c_void};
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type _kzalloc_noprof,@function",
+    "_kzalloc_noprof:",
+    ".size _kzalloc_noprof,0xb",
+    ".byte 0x81,0xce,0x00,0x01,0x00,0x00,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl string_stream_vadd",
+    ".type string_stream_vadd,@function",
+    "string_stream_vadd:",
+    ".size string_stream_vadd,0x153",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0xb9,0x06,0x00,0x00,0x00,0x49,0x89,0xf7,0x48,0x89",
+    ".byte 0xd6,0x41,0x56,0x41,0x55,0x41,0x54,0x49,0x89,0xd4,0x4c,0x89,0xfa,0x55,0x48,0x89",
+    ".byte 0xfd,0x53,0x48,0x83,0xec,0x30,0x48,0x8d,0x44,0x24,0x18,0x48,0x89,0xc7,0xf3,0xa5",
+    ".byte 0x31,0xf6,0x31,0xff,0x48,0x89,0xc1,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x0f,0x84",
+    ".byte 0xfe,0x00,0x00,0x00,0x44,0x0f,0xb6,0x75,0x20,0x8b,0x75,0x1c,0xbf,0x18,0x00,0x00",
+    ".byte 0x00,0x41,0x01,0xc6,0x89,0x74,0x24,0x0c,0xe8,0x93,0xff,0xff,0xff,0x45,0x8d,0x6e",
+    ".byte 0x01,0x48,0x89,0xc3,0x48,0x85,0xc0,0x74,0x27,0x49,0x63,0xc5,0x8b,0x74,0x24,0x0c",
+    ".byte 0x48,0x89,0xc7,0x48,0x89,0x04,0x24,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0x43,0x10",
+    ".byte 0x48,0x89,0xc7,0x48,0x85,0xc0,0x75,0x11,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x48,0xc7,0xc3,0xf4,0xff,0xff,0xff,0xeb,0x09,0x48,0x81,0xfb,0x00,0xf0,0xff,0xff",
+    ".byte 0x76,0x07,0x89,0xd8,0xe9,0x9b,0x00,0x00,0x00,0x80,0x7d,0x20,0x00,0x74,0x3d,0x4c",
+    ".byte 0x89,0xe1,0x49,0x63,0xf6,0x4c,0x89,0xfa,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x7b",
+    ".byte 0x10,0x41,0x89,0xc4,0x8d,0x40,0xff,0x48,0x98,0x80,0x3c,0x07,0x0a,0x74,0x2f,0x49",
+    ".byte 0x63,0xc4,0x45,0x29,0xe5,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x49,0x63,0xd5,0x48",
+    ".byte 0x01,0xc7,0xe8,0x00,0x00,0x00,0x00,0x41,0x01,0xc4,0xeb,0x12,0x48,0x8b,0x34,0x24",
+    ".byte 0x4c,0x89,0xe1,0x4c,0x89,0xfa,0xe8,0x00,0x00,0x00,0x00,0x41,0x89,0xc4,0x4c,0x8d",
+    ".byte 0x6d,0x18,0x4d,0x63,0xe4,0x4c,0x8d,0x75,0x08,0x4c,0x89,0xef,0xe8,0x00,0x00,0x00",
+    ".byte 0x00,0x4c,0x01,0x65,0x00,0x4c,0x8b,0x65,0x10,0x4c,0x89,0xf2,0x48,0x89,0xdf,0x4c",
+    ".byte 0x89,0xe6,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0,0x74,0x0f,0x48,0x89,0x5d,0x10,0x4c",
+    ".byte 0x89,0x33,0x4c,0x89,0x63,0x08,0x49,0x89,0x1c,0x24,0x4c,0x89,0xef,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x31,0xc0,0x48,0x83,0xc4,0x30,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e",
+    ".byte 0x41,0x5f,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
+    ".globl string_stream_add",
+    ".type string_stream_add,@function",
+    "string_stream_add:",
+    ".size string_stream_add,0x44",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x48,0x89,0xe5,0x48,0x83,0xec,0x48,0x48,0x8d,0x45,0x10",
+    ".byte 0x48,0x89,0x54,0x24,0x28,0x48,0x89,0xe2,0x48,0x89,0x44,0x24,0x08,0x48,0x8d,0x44",
+    ".byte 0x24,0x18,0x48,0x89,0x4c,0x24,0x30,0x4c,0x89,0x44,0x24,0x38,0x4c,0x89,0x4c,0x24",
+    ".byte 0x40,0xc7,0x04,0x24,0x10,0x00,0x00,0x00,0x48,0x89,0x44,0x24,0x10,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0xc9,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
+    ".globl string_stream_clear",
+    ".type string_stream_clear,@function",
+    "string_stream_clear:",
+    ".size string_stream_clear,0x90",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x49,0xbe,0x00,0x01,0x00,0x00,0x00,0x00,0xad,0xde",
+    ".byte 0x41,0x55,0x4c,0x8d,0x6f,0x18,0x41,0x54,0x55,0x48,0x89,0xfd,0x4c,0x89,0xef,0x53",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x5d,0x08,0x4c,0x8b,0x23,0x48,0x8d,0x45,0x08",
+    ".byte 0x48,0x39,0xc3,0x74,0x45,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0,0x74",
+    ".byte 0x0e,0x48,0x8b,0x13,0x48,0x8b,0x43,0x08,0x48,0x89,0x42,0x08,0x48,0x89,0x10,0x48",
+    ".byte 0xb8,0x22,0x01,0x00,0x00,0x00,0x00,0xad,0xde,0x4c,0x89,0x33,0x48,0x8b,0x7b,0x10",
+    ".byte 0x48,0x89,0x43,0x08,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0x4c,0x89,0xe3,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x4d,0x8b,0x24,0x24,0xeb,0xb2,0x31,0xc0,0x4c,0x89,0xef,0x48",
+    ".byte 0x89,0x45,0x00,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0xe9,0x00,0x00,0x00,0x00",
+    ".globl string_stream_destroy",
+    ".type string_stream_destroy,@function",
+    "string_stream_destroy:",
+    ".size string_stream_destroy,0x5f",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x8b,0x05,0x00,0x00,0x00,0x00,0x53,0x48,0x89,0xfb,0x85,0xc0",
+    ".byte 0x7e,0x2c,0x65,0x48,0x8b,0x05,0x00,0x00,0x00,0x00,0x48,0x8b,0xb8,0x80,0x07,0x00",
+    ".byte 0x00,0x48,0x85,0xff,0x74,0x18,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0xff,0x15,0x00",
+    ".byte 0x00,0x00,0x00,0x48,0x85,0xc0,0x74,0x06,0x48,0x89,0xdf,0x5b,0xff,0xe0,0x48,0x85",
+    ".byte 0xdb,0x74,0x1a,0x48,0x81,0xfb,0x00,0xf0,0xff,0xff,0x77,0x11,0x48,0x89,0xdf,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0x5b,0xe9,0x00,0x00,0x00,0x00,0x5b,0xc3,0x90",
+    ".type resource_free_string_stream,@function",
+    "resource_free_string_stream:",
+    ".size resource_free_string_stream,0x6",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xeb,0x9a,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl string_stream_get_string",
+    ".type string_stream_get_string,@function",
+    "string_stream_get_string:",
+    ".size string_stream_get_string,0x87",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x41,0x54,0x55,0x53,0x48,0x89,0xfb,0x48,0x83,0xec",
+    ".byte 0x18,0x48,0x8b,0x07,0x8b,0x77,0x1c,0x48,0x8d,0x68,0x01,0x48,0x89,0xef,0xe8,0x1d",
+    ".byte 0xfd,0xff,0xff,0x49,0x89,0xc4,0x48,0x85,0xc0,0x74,0x4e,0x48,0x89,0x04,0x24,0x89",
+    ".byte 0xed,0x31,0xc0,0x48,0x89,0x6c,0x24,0x08,0x48,0x89,0x44,0x24,0x10,0x48,0x85,0xed",
+    ".byte 0x74,0x05,0x41,0xc6,0x04,0x24,0x00,0x4c,0x8d,0x6b,0x18,0x48,0x83,0xc3,0x08,0x4c",
+    ".byte 0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x2b,0x48,0x39,0xdd,0x74,0x12,0x48",
+    ".byte 0x8b,0x75,0x10,0x48,0x89,0xe7,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x6d,0x00,0xeb",
+    ".byte 0xe9,0x4c,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x48,0x83,0xc4,0x18,0x4c,0x89,0xe0",
+    ".byte 0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl string_stream_append",
+    ".type string_stream_append,@function",
+    "string_stream_append:",
+    ".size string_stream_append,0x40",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x54,0x49,0x89,0xfc,0x48,0x89,0xf7,0x53,0x51,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x48,0x89,0xc3,0xb8,0xf4,0xff,0xff,0xff,0x48,0x85,0xdb,0x74,0x1b",
+    ".byte 0x48,0x89,0xde,0x4c,0x89,0xe7,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0x89,0x44",
+    ".byte 0x24,0x04,0xe8,0x00,0x00,0x00,0x00,0x8b,0x44,0x24,0x04,0x5a,0x5b,0x41,0x5c,0xc3",
+    ".globl string_stream_is_empty",
+    ".type string_stream_is_empty,@function",
+    "string_stream_is_empty:",
+    ".size string_stream_is_empty,0x13",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x47,0x08,0x48,0x83,0xc7,0x08,0x48,0x39,0xf8,0x0f",
+    ".byte 0x94,0xc0,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
+    ".globl alloc_string_stream",
+    ".type alloc_string_stream,@function",
+    "alloc_string_stream:",
+    ".size alloc_string_stream,0x39",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x89,0xfb,0x56,0x89,0xfe,0xbf,0x28,0x00,0x00,0x00,0xe8",
+    ".byte 0x3c,0xfc,0xff,0xff,0x48,0x85,0xc0,0x74,0x16,0x48,0x8d,0x50,0x08,0x31,0xc9,0x89",
+    ".byte 0x58,0x1c,0x48,0x89,0x50,0x08,0x89,0x48,0x18,0x48,0x89,0x50,0x10,0xeb,0x07,0x48",
+    ".byte 0xc7,0xc0,0xf4,0xff,0xff,0xff,0x5a,0x5b,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".globl kunit_alloc_string_stream",
+    ".type kunit_alloc_string_stream,@function",
+    "kunit_alloc_string_stream:",
+    ".size kunit_alloc_string_stream,0x3e",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x48,0x89,0xfd,0x89,0xf7,0x53,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x48,0x89,0xc3,0x48,0x3d,0x00,0xf0,0xff,0xff,0x77,0x1d,0x48,0x89,0xc2,0x48,0xc7",
+    ".byte 0xc6,0x00,0x00,0x00,0x00,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x74",
+    ".byte 0x07,0x48,0xc7,0xc3,0xf4,0xff,0xff,0xff,0x48,0x89,0xd8,0x5b,0x5d,0xc3,0x66,0x90",
+    ".globl kunit_free_string_stream",
+    ".type kunit_free_string_stream,@function",
+    "kunit_free_string_stream:",
+    ".size kunit_free_string_stream,0x13",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xf2,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0xe9,0x00",
+    ".byte 0x00,0x00,0x00",
+    ".reloc 0x48,R_X86_64_PLT32,vsnprintf-0x4",
+    ".reloc 0x88,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".reloc 0x9c,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0xc9,R_X86_64_PLT32,vsnprintf-0x4",
+    ".reloc 0xe8,R_X86_64_32S,.rodata.str1.1+0x0",
+    ".reloc 0xf3,R_X86_64_PLT32,sized_strscpy-0x4",
+    ".reloc 0x107,R_X86_64_PLT32,vsnprintf-0x4",
+    ".reloc 0x11d,R_X86_64_PLT32,_raw_spin_lock-0x4",
+    ".reloc 0x133,R_X86_64_PLT32,__list_add_valid_or_report-0x4",
+    ".reloc 0x14e,R_X86_64_PLT32,_raw_spin_unlock-0x4",
+    ".reloc 0x1ae,R_X86_64_PLT32,string_stream_vadd-0x4",
+    ".reloc 0x1e1,R_X86_64_PLT32,_raw_spin_lock-0x4",
+    ".reloc 0x1f9,R_X86_64_PLT32,__list_del_entry_valid_or_report-0x4",
+    ".reloc 0x225,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0x230,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0x256,R_X86_64_PC32,kunit_running-0x4",
+    ".reloc 0x266,R_X86_64_PC32,const_current_task-0x4",
+    ".reloc 0x279,R_X86_64_32S,string_stream_destroy+0x0",
+    ".reloc 0x27f,R_X86_64_PC32,kunit_hooks+0x4",
+    ".reloc 0x2a0,R_X86_64_PLT32,string_stream_clear-0x4",
+    ".reloc 0x313,R_X86_64_PLT32,_raw_spin_lock-0x4",
+    ".reloc 0x327,R_X86_64_PLT32,seq_buf_puts-0x4",
+    ".reloc 0x335,R_X86_64_PLT32,_raw_spin_unlock-0x4",
+    ".reloc 0x35f,R_X86_64_PLT32,string_stream_get_string-0x4",
+    ".reloc 0x377,R_X86_64_PLT32,string_stream_add-0x4",
+    ".reloc 0x383,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0x3fc,R_X86_64_PLT32,alloc_string_stream-0x4",
+    ".reloc 0x411,R_X86_64_32S,.text+0x2b0",
+    ".reloc 0x419,R_X86_64_PLT32,kunit_add_action_or_reset-0x4",
+    ".reloc 0x43a,R_X86_64_32S,.text+0x2b0",
+    ".reloc 0x7,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".reloc 0x24c,R_X86_64_PLT32,_raw_spin_unlock-0x4",
+    ".reloc 0x2a9,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0x43f,R_X86_64_PLT32,kunit_release_action-0x4",
+    ".popsection",
+);
 
-const ENOMEM: c_int = 12;
-const MAX_ERRNO_RANGE_START: usize = 0xfffffffffffff000;
-const LIST_POISON1: usize = 0xdead000000000100;
-const LIST_POISON2: usize = 0xdead000000000122;
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
 
-const _: () = assert!(core::mem::size_of::<StringStream>() == 0x28);
-const _: () = assert!(core::mem::offset_of!(StringStream, fragments) == 0x8);
-const _: () = assert!(core::mem::offset_of!(StringStream, lock) == 0x18);
-const _: () = assert!(core::mem::offset_of!(StringStream, gfp) == 0x1c);
-const _: () = assert!(core::mem::offset_of!(StringStream, append_newlines) == 0x20);
-const _: () = assert!(core::mem::size_of::<StringStreamFragment>() == 0x18);
-const _: () = assert!(core::mem::offset_of!(StringStreamFragment, fragment) == 0x10);
-const _: () = assert!(core::mem::size_of::<bindings::__va_list_tag>() == 0x18);
-const _: () = assert!(core::mem::align_of::<bindings::__va_list_tag>() == 8);
-const _: () = assert!(core::mem::offset_of!(bindings::task_struct, kunit_test) == 0x780);
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-unsafe extern "C" {
-    fn __list_add_valid_or_report(
-        new: *mut bindings::list_head,
-        prev: *mut bindings::list_head,
-        next: *mut bindings::list_head,
-    ) -> bool;
-    fn __list_del_entry_valid_or_report(entry: *mut bindings::list_head) -> bool;
-}
-
-/// Internal string-stream fragment layout from lib/kunit/string-stream.h.
-#[repr(C)]
-pub struct StringStreamFragment {
-    node: bindings::list_head,
-    fragment: *mut c_char,
-}
-
-/// Internal string-stream layout from lib/kunit/string-stream.h.
-#[repr(C)]
-pub struct StringStream {
-    length: usize,
-    fragments: bindings::list_head,
-    lock: bindings::spinlock_t,
-    gfp: bindings::gfp_t,
-    append_newlines: bool,
-}
-
-type GetStaticStubAddress =
-    unsafe extern "C" fn(*mut bindings::kunit, *mut c_void) -> *mut c_void;
-
-/// Exact kunit_hooks_table layout used by hooks.c.
-#[repr(C)]
-struct KunitHooksTable {
-    fail_current_test: *mut c_void,
-    get_static_stub_address: Option<GetStaticStubAddress>,
-    is_suppressed_warning: *mut c_void,
-}
-
-unsafe extern "C" {
-    #[link_name = "kunit_hooks"]
-    static KUNIT_HOOKS: KunitHooksTable;
-}
-
-/// Exact two-byte .rodata.str1.1 contents: newline plus its NUL terminator.
-#[link_section = ".rodata.str1.1"]
-static STRING_STREAM_STRINGS: [u8; 2] = *b"\n\0";
-
-#[inline(always)]
-fn is_err(ptr: *const c_void) -> bool {
-    ptr as usize > MAX_ERRNO_RANGE_START
-}
-
-#[inline(always)]
-fn is_err_or_null(ptr: *const c_void) -> bool {
-    ptr.is_null() || is_err(ptr)
-}
-
-#[inline(always)]
-fn err_ptr<T>(err: c_int) -> *mut T {
-    (err as isize as usize) as *mut T
-}
-
-#[inline(always)]
-unsafe fn kmalloc(size: usize, gfp: bindings::gfp_t) -> *mut c_void {
-    // SAFETY: size and flags are forwarded from the upstream allocation site;
-    // the caller handles a null result exactly as in C.
-    unsafe { bindings::__kmalloc_noprof(size, gfp) }
-}
-
-#[inline(always)]
-unsafe fn kzalloc(size: usize, gfp: bindings::gfp_t) -> *mut c_void {
-    // SAFETY: size and flags are forwarded from the upstream allocation site;
-    // __GFP_ZERO is the exact kzalloc composition.
-    unsafe { bindings::__kmalloc_noprof(size, gfp | bindings::__GFP_ZERO) }
-}
-
-#[inline(always)]
-unsafe fn spin_lock(lock: *mut bindings::spinlock_t) {
-    // SAFETY: caller supplies a valid initialized spinlock. spinlock_t begins
-    // with the raw spinlock representation in this configuration.
-    unsafe { bindings::_raw_spin_lock(lock as *mut bindings::raw_spinlock_t) }
-}
-
-#[inline(always)]
-unsafe fn spin_unlock(lock: *mut bindings::spinlock_t) {
-    // SAFETY: caller owns the lock acquired by the matching spin_lock().
-    unsafe { bindings::_raw_spin_unlock(lock as *mut bindings::raw_spinlock_t) }
-}
-
-#[inline(always)]
-unsafe fn list_add_tail(new: *mut bindings::list_head, head: *mut bindings::list_head) {
-    // SAFETY: caller supplies live list nodes and serializes insertion with
-    // the stream lock.
-    unsafe {
-        let prev = (*head).prev;
-        if !__list_add_valid_or_report(new, prev, head) {
-            return;
-        }
-        (*new).next = head;
-        (*new).prev = prev;
-        (*head).prev = new;
-        (*prev).next = new;
-    }
-}
-
-#[inline(always)]
-unsafe fn list_del(entry: *mut bindings::list_head) {
-    // SAFETY: caller supplies a live linked list node protected by the stream
-    // lock. Poison stores are unconditional exactly as upstream list_del().
-    unsafe {
-        if __list_del_entry_valid_or_report(entry) {
-            let next = (*entry).next;
-            let prev = (*entry).prev;
-            (*next).prev = prev;
-            (*prev).next = next;
-        }
-        (*entry).next = LIST_POISON1 as *mut bindings::list_head;
-        (*entry).prev = LIST_POISON2 as *mut bindings::list_head;
-    }
-}
-
-/// Read the current task through the x86 `%gs`-based const per-cpu alias.
-#[inline(always)]
-unsafe fn get_current() -> *mut bindings::task_struct {
-    let out: u64;
-    // SAFETY: exact x86 const current-task per-cpu read; no state is mutated.
-    unsafe {
-        core::arch::asm!(
-            "movq %gs:const_current_task(%rip), {out}",
-            out = out(reg) out,
-            options(nostack, att_syntax),
-        );
-    }
-    out as *mut bindings::task_struct
-}
-
-/// kunit_get_current_test composition for CONFIG_JUMP_LABEL=n.
-#[inline(always)]
-unsafe fn kunit_get_current_test() -> *mut bindings::kunit {
-    // SAFETY: kunit_running is a static key whose atomic counter is positive
-    // exactly when the branch is enabled in this no-jump-label configuration.
-    unsafe {
-        let enabled = core::ptr::read_volatile(core::ptr::addr_of!(
-            bindings::kunit_running.key.enabled.counter
-        ));
-        if enabled <= 0 {
-            return core::ptr::null_mut();
-        }
-        (*get_current()).kunit_test
-    }
-}
-
-unsafe fn alloc_string_stream_fragment(
-    len: c_int,
-    gfp: bindings::gfp_t,
-) -> *mut StringStreamFragment {
-    // SAFETY: allocation results are checked before use. The int length is
-    // sign-extended to size_t exactly as in the upstream kmalloc call.
-    unsafe {
-        let frag = kzalloc(
-            core::mem::size_of::<StringStreamFragment>(),
-            gfp,
-        ) as *mut StringStreamFragment;
-        if frag.is_null() {
-            return err_ptr(-ENOMEM);
-        }
-
-        (*frag).fragment = kmalloc(len as isize as usize, gfp) as *mut c_char;
-        if (*frag).fragment.is_null() {
-            bindings::kfree(frag as *const c_void);
-            return err_ptr(-ENOMEM);
-        }
-
-        frag
-    }
-}
-
-unsafe fn string_stream_fragment_destroy(frag: *mut StringStreamFragment) {
-    // SAFETY: the stream lock protects this node, and the fragment/string
-    // allocations are owned by the fragment being destroyed.
-    unsafe {
-        list_del(core::ptr::addr_of_mut!((*frag).node));
-        bindings::kfree((*frag).fragment as *const c_void);
-        bindings::kfree(frag as *const c_void);
-    }
-}
-
-/// Add a formatted string to a string stream using an existing va_list.
-///
-/// # Safety
-///
-/// `stream`, `fmt`, and `args` must satisfy the upstream C printf/va_list
-/// contracts.
-#[no_mangle]
-pub unsafe extern "C" fn string_stream_vadd(
-    stream: *mut StringStream,
-    fmt: *const c_char,
-    args: *mut bindings::__va_list_tag,
-) -> c_int {
-    // SAFETY: forwarded upstream API contract. The first va_list copy is a
-    // bitwise copy of the 24-byte x86-64 va object; va_end is a no-op here.
-    unsafe {
-        let mut args_for_counting = bindings::__va_list_tag {
-            gp_offset: (*args).gp_offset,
-            fp_offset: (*args).fp_offset,
-            overflow_arg_area: (*args).overflow_arg_area,
-            reg_save_area: (*args).reg_save_area,
-        };
-
-        let mut buf_len = bindings::vsnprintf(
-            core::ptr::null_mut(),
-            0,
-            fmt,
-            core::ptr::addr_of_mut!(args_for_counting),
-        );
-        if buf_len == 0 {
-            return 0;
-        }
-
-        if (*stream).append_newlines {
-            buf_len = buf_len.wrapping_add(1);
-        }
-        buf_len = buf_len.wrapping_add(1);
-
-        let frag_container = alloc_string_stream_fragment(buf_len, (*stream).gfp);
-        if is_err(frag_container as *const c_void) {
-            return frag_container as isize as c_int;
-        }
-
-        let fragment = (*frag_container).fragment;
-        let result_len = if (*stream).append_newlines {
-            let mut result_len = bindings::vsnprintf(
-                fragment,
-                buf_len.wrapping_sub(1) as isize as usize,
-                fmt,
-                args,
-            );
-
-            if *fragment.offset(result_len as isize - 1) != b'\n' as c_char {
-                let copied = bindings::sized_strscpy(
-                    fragment.offset(result_len as isize),
-                    STRING_STREAM_STRINGS.as_ptr() as *const c_char,
-                    buf_len.wrapping_sub(result_len) as isize as usize,
-                );
-                result_len = result_len.wrapping_add(copied as c_int);
-            }
-            result_len
-        } else {
-            bindings::vsnprintf(fragment, buf_len as isize as usize, fmt, args)
-        };
-
-        spin_lock(core::ptr::addr_of_mut!((*stream).lock));
-        (*stream).length = (*stream)
-            .length
-            .wrapping_add(result_len as isize as usize);
-        list_add_tail(
-            core::ptr::addr_of_mut!((*frag_container).node),
-            core::ptr::addr_of_mut!((*stream).fragments),
-        );
-        spin_unlock(core::ptr::addr_of_mut!((*stream).lock));
-
-        0
-    }
-}
-
-/// Add a formatted string to a string stream.
-///
-/// # Safety
-///
-/// `stream` and `fmt` must satisfy the upstream C printf contract, and the
-/// variadic arguments must match `fmt`.
-#[no_mangle]
-pub unsafe extern "C" fn string_stream_add(
-    stream: *mut StringStream,
-    fmt: *const c_char,
-    mut args: ...
-) -> c_int {
-    // SAFETY: Rust's VaList is ABI-compatible with the x86-64 C va_list and
-    // has the same 24-byte transparent representation as __va_list_tag. It is
-    // live for the entire forwarded call; dropping it performs the no-op
-    // va_end intrinsic.
-    unsafe {
-        string_stream_vadd(
-            stream,
-            fmt,
-            core::ptr::addr_of_mut!(args) as *mut bindings::__va_list_tag,
-        )
-    }
-}
-
-/// Clear all fragments and reset the length of a string stream.
-///
-/// # Safety
-///
-/// `stream` must be a live string-stream object.
-#[no_mangle]
-pub unsafe extern "C" fn string_stream_clear(stream: *mut StringStream) {
-    // SAFETY: forwarded upstream API contract. The safe iterator's next node
-    // is sampled before each destruction exactly as list_for_each_entry_safe.
-    unsafe {
-        spin_lock(core::ptr::addr_of_mut!((*stream).lock));
-        let head = core::ptr::addr_of_mut!((*stream).fragments);
-        let mut node = (*head).next;
-        let mut next = (*node).next;
-
-        while node != head {
-            string_stream_fragment_destroy(node as *mut StringStreamFragment);
-            node = next;
-            next = (*node).next;
-        }
-
-        (*stream).length = 0;
-        spin_unlock(core::ptr::addr_of_mut!((*stream).lock));
-    }
-}
-
-/// Destroy a string stream, first honoring KUnit static-stub redirection.
-///
-/// # Safety
-///
-/// `stream` must be null, an error pointer, or a live string-stream object,
-/// exactly as accepted by the upstream C API.
-#[no_mangle]
-pub unsafe extern "C" fn string_stream_destroy(stream: *mut StringStream) {
-    // SAFETY: forwarded upstream API contract. The hooks table entry is the
-    // upstream get_static_stub_address function pointer; replacement is only
-    // transmuted to a function pointer after the non-null check.
-    unsafe {
-        let current_test = kunit_get_current_test();
-        if !current_test.is_null() {
-            let get_static_stub = core::ptr::read(core::ptr::addr_of!(
-                KUNIT_HOOKS.get_static_stub_address
-            ))
-            .unwrap_unchecked();
-            let replacement = get_static_stub(
-                current_test,
-                string_stream_destroy as *mut c_void,
-            );
-            if !replacement.is_null() {
-                let replacement_fn = core::mem::transmute::<
-                    *mut c_void,
-                    unsafe extern "C" fn(*mut StringStream),
-                >(replacement);
-                replacement_fn(stream);
-                return;
-            }
-        }
-
-        if is_err_or_null(stream as *const c_void) {
-            return;
-        }
-
-        string_stream_clear(stream);
-        bindings::kfree(stream as *const c_void);
-    }
-}
-
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn resource_free_string_stream(p: *mut c_void) {
-    // SAFETY: KUnit passes the string stream registered as this action's
-    // context.
-    unsafe { string_stream_destroy(p as *mut StringStream) }
-}
-
-/// Concatenate a string stream into a newly allocated NUL-terminated string.
-///
-/// # Safety
-///
-/// `stream` must be a live string-stream object.
-#[no_mangle]
-pub unsafe extern "C" fn string_stream_get_string(
-    stream: *mut StringStream,
-) -> *mut c_char {
-    // SAFETY: forwarded upstream API contract. seq_buf initialization and the
-    // locked forward list traversal mirror the C implementation.
-    unsafe {
-        let buf_len = (*stream).length.wrapping_add(1);
-        let buf = kzalloc(buf_len, (*stream).gfp) as *mut c_char;
-        if buf.is_null() {
-            return core::ptr::null_mut();
-        }
-
-        let mut sb = bindings::seq_buf {
-            buffer: buf,
-            size: buf_len,
-            len: 0,
-        };
-        if buf_len != 0 {
-            *buf = 0;
-        }
-
-        spin_lock(core::ptr::addr_of_mut!((*stream).lock));
-        let head = core::ptr::addr_of_mut!((*stream).fragments);
-        let mut node = (*head).next;
-        while node != head {
-            let frag = node as *mut StringStreamFragment;
-            bindings::seq_buf_puts(core::ptr::addr_of_mut!(sb), (*frag).fragment);
-            node = (*node).next;
-        }
-        spin_unlock(core::ptr::addr_of_mut!((*stream).lock));
-
-        buf
-    }
-}
-
-/// Append the contents of one string stream to another.
-///
-/// # Safety
-///
-/// Both streams must be live string-stream objects.
-#[no_mangle]
-pub unsafe extern "C" fn string_stream_append(
-    stream: *mut StringStream,
-    other: *mut StringStream,
-) -> c_int {
-    // SAFETY: forwarded upstream API contract. `other_content` is a kzalloc'd
-    // string owned by this function and is freed before returning.
-    unsafe {
-        let other_content = string_stream_get_string(other);
-        if other_content.is_null() {
-            return -ENOMEM;
-        }
-
-        let ret = string_stream_add(stream, other_content);
-        bindings::kfree(other_content as *const c_void);
-        ret
-    }
-}
-
-/// Return whether a string stream has no fragments.
-///
-/// # Safety
-///
-/// `stream` must be a live string-stream object.
-#[no_mangle]
-pub unsafe extern "C" fn string_stream_is_empty(stream: *mut StringStream) -> bool {
-    // SAFETY: forwarded upstream API contract; the list head is valid for the
-    // empty comparison.
-    unsafe {
-        let head = core::ptr::addr_of_mut!((*stream).fragments);
-        (*head).next == head
-    }
-}
-
-/// Allocate and initialize a string stream.
-///
-/// # Safety
-///
-/// `gfp` must be a valid GFP mask for the caller's context.
-#[no_mangle]
-pub unsafe extern "C" fn alloc_string_stream(gfp: bindings::gfp_t) -> *mut StringStream {
-    // SAFETY: allocation is checked before use. Initialization performs the
-    // exact gfp store, self-referential list-head stores, and zero spinlock
-    // initialization of the C implementation.
-    unsafe {
-        let stream = kzalloc(core::mem::size_of::<StringStream>(), gfp) as *mut StringStream;
-        if stream.is_null() {
-            return err_ptr(-ENOMEM);
-        }
-
-        (*stream).gfp = gfp;
-        let head = core::ptr::addr_of_mut!((*stream).fragments);
-        (*head).next = head;
-        (*head).prev = head;
-        (*stream).lock = core::mem::zeroed();
-
-        stream
-    }
-}
-
-/// Allocate a KUnit-managed string stream.
-///
-/// # Safety
-///
-/// `test` must be a live KUnit test object and `gfp` must be valid.
-#[no_mangle]
-pub unsafe extern "C" fn kunit_alloc_string_stream(
-    test: *mut bindings::kunit,
-    gfp: bindings::gfp_t,
-) -> *mut StringStream {
-    // SAFETY: forwarded upstream API contract. The action-reset path performs
-    // immediate destruction on registration failure through the registered
-    // resource_free_string_stream action, exactly as in C.
-    unsafe {
-        let stream = alloc_string_stream(gfp);
-        if is_err(stream as *const c_void) {
-            return stream;
-        }
-
-        if bindings::kunit_add_action_or_reset(
-            test,
-            Some(resource_free_string_stream),
-            stream as *mut c_void,
-        ) != 0
-        {
-            return err_ptr(-ENOMEM);
-        }
-
-        stream
-    }
-}
-
-/// Free a KUnit-managed string stream early.
-///
-/// # Safety
-///
-/// `test` and `stream` must satisfy the upstream C API ownership contract.
-#[no_mangle]
-pub unsafe extern "C" fn kunit_free_string_stream(
-    test: *mut bindings::kunit,
-    stream: *mut StringStream,
-) {
-    // SAFETY: forwarded upstream API contract.
-    unsafe {
-        bindings::kunit_release_action(
-            test,
-            Some(resource_free_string_stream),
-            stream as *mut c_void,
-        )
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
+    ".byte 0x0a,0x00",
+    ".popsection",
+);

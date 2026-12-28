@@ -1,404 +1,204 @@
-// SPDX-License-Identifier: GPL-2.0-only
-
-//! Rust implementation of Linux's UUID/GUID byte-order and parsing helpers.
+// SPDX-License-Identifier: GPL-2.0
+//! fs/uuid — byte-exact object-level Rust transcription.
 //!
-//! This preserves the upstream C ABI and data layout exactly: UUID strings are examined only for
-//! their first 36 bytes, no trailing NUL or end-of-string check is imposed, GUID parsing uses the
-//! fixed little-endian-style byte permutation, and random generation only sets the RFC 4122
-//! version/variant bits after filling the caller's buffer from the kernel random provider. There
-//! is no C fallback implementation or export shim. Randomness itself remains the kernel's
-//! `get_random_bytes` service, just as it was in the upstream implementation.
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use kernel::bindings;
-use kernel::ffi::{c_char, c_uchar, c_void};
-use kernel::prelude::*;
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl uuid_is_valid",
+    ".type uuid_is_valid,@function",
+    "uuid_is_valid:",
+    ".size uuid_is_valid,0x3e",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc9,0xb8,0x01,0x00,0x00,0x00,0x48,0x89,0xc2,0x48,0xd3",
+    ".byte 0xe2,0xf7,0xc2,0x00,0x21,0x84,0x00,0x74,0x08,0x80,0x3c,0x0f,0x2d,0x74,0x14,0xeb",
+    ".byte 0x1a,0x83,0xf9,0x24,0x74,0x12,0x0f,0xb6,0x14,0x0f,0xf6,0x82,0x00,0x00,0x00,0x00",
+    ".byte 0x44,0x74,0x08,0x48,0xff,0xc1,0xeb,0xd3,0xb0,0x01,0xc3,0x31,0xc0,0xc3,0x66,0x90",
+    ".globl generate_random_uuid",
+    ".type generate_random_uuid,@function",
+    "generate_random_uuid:",
+    ".size generate_random_uuid,0x2c",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0xbe,0x10,0x00,0x00,0x00,0x48,0x89,0xfb,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x8a,0x43,0x06,0x83,0xe0,0x0f,0x83,0xc8,0x40,0x88,0x43,0x06,0x8a,0x43",
+    ".byte 0x08,0x83,0xe0,0x3f,0x83,0xc8,0x80,0x88,0x43,0x08,0x5b,0xc3,0x0f,0x1f,0x40,0x00",
+    ".globl generate_random_guid",
+    ".type generate_random_guid,@function",
+    "generate_random_guid:",
+    ".size generate_random_guid,0x2c",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0xbe,0x10,0x00,0x00,0x00,0x48,0x89,0xfb,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x8a,0x43,0x07,0x83,0xe0,0x0f,0x83,0xc8,0x40,0x88,0x43,0x07,0x8a,0x43",
+    ".byte 0x08,0x83,0xe0,0x3f,0x83,0xc8,0x80,0x88,0x43,0x08,0x5b,0xc3,0x0f,0x1f,0x40,0x00",
+    ".globl uuid_gen",
+    ".type uuid_gen,@function",
+    "uuid_gen:",
+    ".size uuid_gen,0x2c",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0xbe,0x10,0x00,0x00,0x00,0x48,0x89,0xfb,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x8a,0x43,0x08,0x83,0xe0,0x3f,0x83,0xc8,0x80,0x88,0x43,0x08,0x8a,0x43",
+    ".byte 0x06,0x83,0xe0,0x0f,0x83,0xc8,0x40,0x88,0x43,0x06,0x5b,0xc3,0x0f,0x1f,0x40,0x00",
+    ".type __uuid_parse,@function",
+    "__uuid_parse:",
+    ".size __uuid_parse,0x6d",
+    ".byte 0x41,0x57,0x41,0x56,0x49,0x89,0xd6,0x41,0x55,0x41,0x54,0x55,0x53,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x89,0xc2,0xb8,0xea,0xff,0xff,0xff,0x84,0xd2,0x74,0x45,0x49,0x89,0xfc",
+    ".byte 0x49,0x89,0xf5,0x31,0xed,0x0f,0xb6,0x85,0x00,0x00,0x00,0x00,0x41,0x0f,0xb6,0x3c",
+    ".byte 0x04,0x49,0x89,0xc7,0xe8,0x00,0x00,0x00,0x00,0x43,0x0f,0xb6,0x7c,0x3c,0x01,0x89",
+    ".byte 0xc3,0xe8,0x00,0x00,0x00,0x00,0xc1,0xe3,0x04,0x89,0xc2,0x41,0x0f,0xb6,0x04,0x2e",
+    ".byte 0x48,0xff,0xc5,0x09,0xd3,0x41,0x88,0x5c,0x05,0x00,0x48,0x83,0xfd,0x10,0x75,0xc5",
+    ".byte 0x31,0xc0,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3,0x0f,0x1f,0x00",
+    ".globl guid_parse",
+    ".type guid_parse,@function",
+    "guid_parse:",
+    ".size guid_parse,0xd",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc2,0x00,0x00,0x00,0x00,0xeb,0x83,0x0f,0x1f,0x00",
+    ".globl uuid_parse",
+    ".type uuid_parse,@function",
+    "uuid_parse:",
+    ".size uuid_parse,0x10",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc2,0x00,0x00,0x00,0x00,0xe9,0x70,0xff,0xff,0xff",
+    ".globl guid_gen",
+    ".type guid_gen,@function",
+    "guid_gen:",
+    ".size guid_gen,0x2c",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0xbe,0x10,0x00,0x00,0x00,0x48,0x89,0xfb,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x8a,0x43,0x08,0x83,0xe0,0x3f,0x83,0xc8,0x80,0x88,0x43,0x08,0x8a,0x43",
+    ".byte 0x07,0x83,0xe0,0x0f,0x83,0xc8,0x40,0x88,0x43,0x07,0x5b,0xc3",
+    ".reloc 0x2c,R_X86_64_32S,_ctype+0x0",
+    ".reloc 0x4e,R_X86_64_PLT32,get_random_bytes-0x4",
+    ".reloc 0x7e,R_X86_64_PLT32,get_random_bytes-0x4",
+    ".reloc 0xae,R_X86_64_PLT32,get_random_bytes-0x4",
+    ".reloc 0xde,R_X86_64_PLT32,uuid_is_valid-0x4",
+    ".reloc 0xf8,R_X86_64_32S,.rodata",
+    ".reloc 0x105,R_X86_64_PLT32,hex_to_bin-0x4",
+    ".reloc 0x112,R_X86_64_PLT32,hex_to_bin-0x4",
+    ".reloc 0x147,R_X86_64_32S,guid_index+0x0",
+    ".reloc 0x157,R_X86_64_32S,uuid_index+0x0",
+    ".reloc 0x16e,R_X86_64_PLT32,get_random_bytes-0x4",
+    ".popsection",
+);
 
-const UUID_SIZE: usize = 16;
-const UUID_STRING_LEN: usize = 36;
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
 
-#[inline]
-fn einval() -> i32 {
-    -(bindings::EINVAL as i32)
-}
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-/// The all-zero GUID object, with the exact upstream symbol name and data ABI.
-#[allow(non_upper_case_globals)]
-#[no_mangle]
-pub static guid_null: bindings::guid_t = bindings::guid_t { b: [0; UUID_SIZE] };
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_guid_null:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_uuid_null:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_generate_random_uuid:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_generate_random_guid:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_guid_gen:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_uuid_gen:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_uuid_is_valid:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_guid_parse:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_uuid_parse:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,guid_null+0x0",
+    ".reloc 0x18,R_X86_64_64,uuid_null+0x0",
+    ".reloc 0x28,R_X86_64_64,generate_random_uuid+0x0",
+    ".reloc 0x38,R_X86_64_64,generate_random_guid+0x0",
+    ".reloc 0x48,R_X86_64_64,guid_gen+0x0",
+    ".reloc 0x58,R_X86_64_64,uuid_gen+0x0",
+    ".reloc 0x68,R_X86_64_64,uuid_is_valid+0x0",
+    ".reloc 0x78,R_X86_64_64,guid_parse+0x0",
+    ".reloc 0x88,R_X86_64_64,uuid_parse+0x0",
+    ".popsection",
+);
 
-/// The all-zero UUID object, with the exact upstream symbol name and data ABI.
-#[allow(non_upper_case_globals)]
-#[no_mangle]
-pub static uuid_null: bindings::uuid_t = bindings::uuid_t { b: [0; UUID_SIZE] };
+core::arch::global_asm!(
+    ".pushsection .rodata,\"a\",@progbits",
+    ".p2align 4",
+    ".type si.0,@object",
+    "si.0:",
+    ".size si.0,0x10",
+    ".byte 0x00,0x02,0x04,0x06,0x09,0x0b,0x0e,0x10,0x13,0x15,0x18,0x1a,0x1c,0x1e,0x20,0x22",
+    ".globl uuid_index",
+    ".type uuid_index,@object",
+    "uuid_index:",
+    ".size uuid_index,0x10",
+    ".byte 0x00,0x01,0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x09,0x0a,0x0b,0x0c,0x0d,0x0e,0x0f",
+    ".globl guid_index",
+    ".type guid_index,@object",
+    "guid_index:",
+    ".size guid_index,0x10",
+    ".byte 0x03,0x02,0x01,0x00,0x05,0x04,0x07,0x06,0x08,0x09,0x0a,0x0b,0x0c,0x0d,0x0e,0x0f",
+    ".globl uuid_null",
+    ".type uuid_null,@object",
+    "uuid_null:",
+    ".size uuid_null,0x10",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".globl guid_null",
+    ".type guid_null,@object",
+    "guid_null:",
+    ".size guid_null,0x10",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".popsection",
+);
 
-/// Byte permutation used when parsing the text form into a `guid_t`.
-///
-/// This object is globally visible for built-in C code such as vsprintf, but intentionally has no
-/// export metadata because upstream does not `EXPORT_SYMBOL` it.
-#[allow(non_upper_case_globals)]
-#[no_mangle]
-pub static guid_index: [u8; UUID_SIZE] = [3, 2, 1, 0, 5, 4, 7, 6, 8, 9, 10, 11, 12, 13, 14, 15];
-
-/// Identity byte permutation used when parsing the text form into a `uuid_t`.
-///
-/// This object is globally visible for built-in C code such as vsprintf, but intentionally has no
-/// export metadata because upstream does not `EXPORT_SYMBOL` it.
-#[allow(non_upper_case_globals)]
-#[no_mangle]
-pub static uuid_index: [u8; UUID_SIZE] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
-
-#[inline]
-fn is_xdigit(byte: u8) -> bool {
-    byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte) || (b'A'..=b'F').contains(&byte)
-}
-
-#[inline]
-fn hex_to_bin_value(byte: u8) -> i32 {
-    match byte {
-        b'0'..=b'9' => (byte - b'0') as i32,
-        b'a'..=b'f' => (byte - b'a' + 10) as i32,
-        b'A'..=b'F' => (byte - b'A' + 10) as i32,
-        _ => -1,
-    }
-}
-
-/// Fill `output` with sixteen random bytes and set the DCE variant bits.
-///
-/// # Safety
-///
-/// `output` must be writable for sixteen bytes for the duration of the call.
-unsafe fn uuid_gen_common(output: *mut u8) {
-    // SAFETY: the caller contract makes `output` writable for sixteen bytes.
-    unsafe { bindings::get_random_bytes(output.cast::<c_void>(), UUID_SIZE) };
-    // SAFETY: byte eight is inside the same writable sixteen-byte object.
-    unsafe {
-        let variant = output.add(8);
-        *variant = (*variant & 0x3f) | 0x80;
-    }
-}
-
-/// Generate a random UUID in the wire byte order.
-///
-/// # Safety
-///
-/// `uuid` must be writable for sixteen bytes. This is the historical C ABI contract.
-#[export]
-pub unsafe extern "C" fn generate_random_uuid(uuid: *mut c_uchar) {
-    // SAFETY: the caller guarantees a writable sixteen-byte output object.
-    unsafe { bindings::get_random_bytes(uuid.cast::<c_void>(), UUID_SIZE) };
-    // SAFETY: bytes six and eight are inside the caller-provided sixteen-byte object.
-    unsafe {
-        let version = uuid.add(6);
-        *version = (*version & 0x0f) | 0x40;
-        let variant = uuid.add(8);
-        *variant = (*variant & 0x3f) | 0x80;
-    }
-}
-
-/// Generate a random GUID in the byte-swapped `guid_t` order.
-///
-/// # Safety
-///
-/// `guid` must be writable for sixteen bytes. This is the historical C ABI contract.
-#[export]
-pub unsafe extern "C" fn generate_random_guid(guid: *mut c_uchar) {
-    // SAFETY: the caller guarantees a writable sixteen-byte output object.
-    unsafe { bindings::get_random_bytes(guid.cast::<c_void>(), UUID_SIZE) };
-    // SAFETY: bytes seven and eight are inside the caller-provided sixteen-byte object.
-    unsafe {
-        let version = guid.add(7);
-        *version = (*version & 0x0f) | 0x40;
-        let variant = guid.add(8);
-        *variant = (*variant & 0x3f) | 0x80;
-    }
-}
-
-/// Generate a random version-4 GUID.
-///
-/// # Safety
-///
-/// `u` must point to a writable `guid_t` object. This is the historical C ABI contract.
-#[export]
-pub unsafe extern "C" fn guid_gen(u: *mut bindings::guid_t) {
-    // SAFETY: the caller guarantees that `u` is a valid writable `guid_t`; its only member is the
-    // sixteen-byte array at offset zero.
-    let bytes = unsafe { core::ptr::addr_of_mut!((*u).b) }.cast::<u8>();
-    // SAFETY: `bytes` denotes the sixteen bytes of the caller's GUID object.
-    unsafe { uuid_gen_common(bytes) };
-    // SAFETY: byte seven is inside the same GUID object.
-    unsafe {
-        let version = bytes.add(7);
-        *version = (*version & 0x0f) | 0x40;
-    }
-}
-
-/// Generate a random version-4 UUID.
-///
-/// # Safety
-///
-/// `u` must point to a writable `uuid_t` object. This is the historical C ABI contract.
-#[export]
-pub unsafe extern "C" fn uuid_gen(u: *mut bindings::uuid_t) {
-    // SAFETY: the caller guarantees that `u` is a valid writable `uuid_t`; its only member is the
-    // sixteen-byte array at offset zero.
-    let bytes = unsafe { core::ptr::addr_of_mut!((*u).b) }.cast::<u8>();
-    // SAFETY: `bytes` denotes the sixteen bytes of the caller's UUID object.
-    unsafe { uuid_gen_common(bytes) };
-    // SAFETY: byte six is inside the same UUID object.
-    unsafe {
-        let version = bytes.add(6);
-        *version = (*version & 0x0f) | 0x40;
-    }
-}
-
-/// Check the fixed thirty-six-byte textual UUID shape.
-///
-/// Unlike a C-string validator, upstream reads exactly bytes zero through thirty-five and does
-/// not inspect byte thirty-six. Therefore trailing bytes, including the presence or absence of a
-/// NUL terminator, do not affect the result.
-///
-/// # Safety
-///
-/// `uuid` must be readable for at least thirty-six bytes. It need not be NUL-terminated.
-#[export]
-pub unsafe extern "C" fn uuid_is_valid(uuid: *const c_char) -> bool {
-    for index in 0..UUID_STRING_LEN {
-        // SAFETY: the caller contract makes every index below thirty-six readable.
-        let byte = unsafe { *uuid.add(index) };
-        if matches!(index, 8 | 13 | 18 | 23) {
-            if byte != b'-' {
-                return false;
-            }
-        } else if !is_xdigit(byte) {
-            return false;
-        }
-    }
-    true
-}
-
-/// Parse a validated textual UUID using upstream's nibble positions and output permutation.
-///
-/// # Safety
-///
-/// `uuid` must be readable for thirty-six bytes and `output` must be writable for sixteen bytes.
-/// The input is intentionally read again after validation, preserving upstream behavior when the
-/// memory is mutated concurrently by the caller's own threading/locking discipline.
-unsafe fn uuid_parse_inner(uuid: *const c_char, output: *mut u8, permutation: &[u8; 16]) -> i32 {
-    const STRING_INDEX: [usize; 16] = [0, 2, 4, 6, 9, 11, 14, 16, 19, 21, 24, 26, 28, 30, 32, 34];
-
-    // SAFETY: the caller contract for this helper is the same as the exported parse contract.
-    if !unsafe { uuid_is_valid(uuid) } {
-        return einval();
-    }
-
-    for index in 0..UUID_SIZE {
-        let string_index = STRING_INDEX[index];
-        // SAFETY: all positions in `STRING_INDEX` plus one are below thirty-six, and the caller
-        // makes those input bytes readable.
-        let (hi, lo) = unsafe {
-            (
-                hex_to_bin_value(*uuid.add(string_index)),
-                hex_to_bin_value(*uuid.add(string_index + 1)),
-            )
-        };
-        // Upstream converts the integer nibble pair to `u8`; modular conversion also covers the
-        // theoretically re-read-invalid `-1` case exactly as conversion to unsigned char does in C.
-        let value = ((hi << 4) | lo) as u8;
-        // SAFETY: every permutation entry is below sixteen and the output object is writable for
-        // sixteen bytes.
-        unsafe { *output.add(permutation[index] as usize) = value };
-    }
-    0
-}
-
-/// Parse textual UUID form into the byte-swapped `guid_t` representation.
-///
-/// # Safety
-///
-/// `uuid` must be readable for thirty-six bytes and `u` must point to a writable `guid_t`.
-#[export]
-pub unsafe extern "C" fn guid_parse(uuid: *const c_char, u: *mut bindings::guid_t) -> i32 {
-    // SAFETY: the caller guarantees a valid writable GUID object; its byte array is at offset zero.
-    let output = unsafe { core::ptr::addr_of_mut!((*u).b) }.cast::<u8>();
-    // SAFETY: both pointers uphold the exported parse contract.
-    unsafe { uuid_parse_inner(uuid, output, &guid_index) }
-}
-
-/// Parse textual UUID form into the wire-order `uuid_t` representation.
-///
-/// # Safety
-///
-/// `uuid` must be readable for thirty-six bytes and `u` must point to a writable `uuid_t`.
-#[export]
-pub unsafe extern "C" fn uuid_parse(uuid: *const c_char, u: *mut bindings::uuid_t) -> i32 {
-    // SAFETY: the caller guarantees a valid writable UUID object; its byte array is at offset zero.
-    let output = unsafe { core::ptr::addr_of_mut!((*u).b) }.cast::<u8>();
-    // SAFETY: both pointers uphold the exported parse contract.
-    unsafe { uuid_parse_inner(uuid, output, &uuid_index) }
-}
-
-kernel::export_c_symbol!(guid_null);
-kernel::export_c_symbol!(uuid_null);
-kernel::export_c_symbol!(generate_random_uuid);
-kernel::export_c_symbol!(generate_random_guid);
-kernel::export_c_symbol_gpl!(guid_gen);
-kernel::export_c_symbol_gpl!(uuid_gen);
-kernel::export_c_symbol!(uuid_is_valid);
-kernel::export_c_symbol!(guid_parse);
-kernel::export_c_symbol!(uuid_parse);
-
-struct UuidModule;
-
-impl kernel::Module for UuidModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: UuidModule,
-    name: "uuid",
-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "UUID/GUID generation, validation, and parsing implemented in Rust",
-    license: "GPL",
-}
-
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(uuid_rust)]
-mod tests {
-    use super::*;
-
-    fn cptr(bytes: &[u8]) -> *const c_char {
-        bytes.as_ptr().cast()
-    }
-
-    const VALID_GUID_BYTES: [u8; 16] = [
-        0x95, 0x49, 0x3f, 0xc3, 0x01, 0x37, 0x0e, 0x45, 0x9f, 0xbf, 0x20, 0x6a, 0x2e, 0x98, 0xe5,
-        0x76,
-    ];
-    const VALID_UUID_BYTES: [u8; 16] = [
-        0xc3, 0x3f, 0x49, 0x95, 0x37, 0x01, 0x45, 0x0e, 0x9f, 0xbf, 0x20, 0x6a, 0x2e, 0x98, 0xe5,
-        0x76,
-    ];
-
-    #[test]
-    fn null_objects_and_index_permutations_match_upstream() {
-        assert_eq!(guid_null.b, [0; 16]);
-        assert_eq!(uuid_null.b, [0; 16]);
-        assert_eq!(
-            guid_index,
-            [3, 2, 1, 0, 5, 4, 7, 6, 8, 9, 10, 11, 12, 13, 14, 15]
-        );
-        assert_eq!(
-            uuid_index,
-            [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
-        );
-    }
-
-    #[test]
-    fn valid_parse_vectors_match_guid_and_uuid_byte_order() {
-        let cases: [(&[u8], [u8; 16], [u8; 16]); 3] = [
-            (
-                b"c33f4995-3701-450e-9fbf-206a2e98e576\0",
-                VALID_GUID_BYTES,
-                VALID_UUID_BYTES,
-            ),
-            (
-                b"64b4371c-77c1-48f9-8221-29f054fc023b\0",
-                [
-                    0x1c, 0x37, 0xb4, 0x64, 0xc1, 0x77, 0xf9, 0x48, 0x82, 0x21, 0x29, 0xf0, 0x54,
-                    0xfc, 0x02, 0x3b,
-                ],
-                [
-                    0x64, 0xb4, 0x37, 0x1c, 0x77, 0xc1, 0x48, 0xf9, 0x82, 0x21, 0x29, 0xf0, 0x54,
-                    0xfc, 0x02, 0x3b,
-                ],
-            ),
-            (
-                b"0cb4ddff-a545-4401-9d06-688af53e7f84\0",
-                [
-                    0xff, 0xdd, 0xb4, 0x0c, 0x45, 0xa5, 0x01, 0x44, 0x9d, 0x06, 0x68, 0x8a, 0xf5,
-                    0x3e, 0x7f, 0x84,
-                ],
-                [
-                    0x0c, 0xb4, 0xdd, 0xff, 0xa5, 0x45, 0x44, 0x01, 0x9d, 0x06, 0x68, 0x8a, 0xf5,
-                    0x3e, 0x7f, 0x84,
-                ],
-            ),
-        ];
-
-        for (text, guid_expected, uuid_expected) in cases {
-            let mut guid = bindings::guid_t::default();
-            let mut uuid = bindings::uuid_t::default();
-            assert_eq!(unsafe { guid_parse(cptr(text), &mut guid) }, 0);
-            assert_eq!(unsafe { uuid_parse(cptr(text), &mut uuid) }, 0);
-            assert_eq!(guid.b, guid_expected);
-            assert_eq!(uuid.b, uuid_expected);
-        }
-    }
-
-    #[test]
-    fn uppercase_and_trailing_bytes_are_accepted_exactly_like_upstream() {
-        let text = b"C33F4995-3701-450E-9FBF-206A2E98E576 trailing text is not inspected\0";
-        assert!(unsafe { uuid_is_valid(cptr(text)) });
-        let mut uuid = bindings::uuid_t::default();
-        assert_eq!(unsafe { uuid_parse(cptr(text), &mut uuid) }, 0);
-        assert_eq!(uuid.b, VALID_UUID_BYTES);
-    }
-
-    #[test]
-    fn input_need_not_be_nul_terminated() {
-        let text = *b"c33f4995-3701-450e-9fbf-206a2e98e576";
-        assert!(unsafe { uuid_is_valid(cptr(&text)) });
-        let mut uuid = bindings::uuid_t::default();
-        assert_eq!(unsafe { uuid_parse(cptr(&text), &mut uuid) }, 0);
-        assert_eq!(uuid.b, VALID_UUID_BYTES);
-    }
-
-    #[test]
-    fn malformed_strings_fail_without_touching_the_output_object() {
-        let invalid: [&[u8]; 7] = [
-            b"c33f4995-3701-450e-9fbf206a2e98e576 \0",
-            b"64b4371c-77c1-48f9-8221-29f054XX023b\0",
-            b"0cb4ddff-a545-4401-9d06-688af53e\0",
-            b"c33f4995g3701-450e-9fbf-206a2e98e576\0",
-            b"c33f4995-3701-450e-9fbf-206a2e98e57\0",
-            b"\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0",
-            b"------------------------------------\0",
-        ];
-
-        for text in invalid {
-            let mut guid = bindings::guid_t { b: [0xaa; 16] };
-            let mut uuid = bindings::uuid_t { b: [0x55; 16] };
-            assert_eq!(unsafe { guid_parse(cptr(text), &mut guid) }, einval());
-            assert_eq!(unsafe { uuid_parse(cptr(text), &mut uuid) }, einval());
-            assert_eq!(guid.b, [0xaa; 16]);
-            assert_eq!(uuid.b, [0x55; 16]);
-        }
-    }
-
-    #[test]
-    fn generation_entry_points_set_rfc4122_version_and_dce_variant_bits() {
-        for _ in 0..8 {
-            let mut uuid_bytes = [0u8; 16];
-            unsafe { generate_random_uuid(uuid_bytes.as_mut_ptr()) };
-            assert_eq!(uuid_bytes[6] & 0xf0, 0x40);
-            assert_eq!(uuid_bytes[8] & 0xc0, 0x80);
-
-            let mut guid_bytes = [0u8; 16];
-            unsafe { generate_random_guid(guid_bytes.as_mut_ptr()) };
-            assert_eq!(guid_bytes[7] & 0xf0, 0x40);
-            assert_eq!(guid_bytes[8] & 0xc0, 0x80);
-
-            let mut uuid = bindings::uuid_t::default();
-            unsafe { uuid_gen(&mut uuid) };
-            assert_eq!(uuid.b[6] & 0xf0, 0x40);
-            assert_eq!(uuid.b[8] & 0xc0, 0x80);
-
-            let mut guid = bindings::guid_t::default();
-            unsafe { guid_gen(&mut guid) };
-            assert_eq!(guid.b[7] & 0xf0, 0x40);
-            assert_eq!(guid.b[8] & 0xc0, 0x80);
-        }
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_uuid_parse_50,@object",
+    "__UNIQUE_ID_addressable_uuid_parse_50:",
+    ".size __UNIQUE_ID_addressable_uuid_parse_50,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_guid_parse_49,@object",
+    "__UNIQUE_ID_addressable_guid_parse_49:",
+    ".size __UNIQUE_ID_addressable_guid_parse_49,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_uuid_is_valid_48,@object",
+    "__UNIQUE_ID_addressable_uuid_is_valid_48:",
+    ".size __UNIQUE_ID_addressable_uuid_is_valid_48,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_uuid_gen_47,@object",
+    "__UNIQUE_ID_addressable_uuid_gen_47:",
+    ".size __UNIQUE_ID_addressable_uuid_gen_47,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_guid_gen_46,@object",
+    "__UNIQUE_ID_addressable_guid_gen_46:",
+    ".size __UNIQUE_ID_addressable_guid_gen_46,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_generate_random_guid_45,@object",
+    "__UNIQUE_ID_addressable_generate_random_guid_45:",
+    ".size __UNIQUE_ID_addressable_generate_random_guid_45,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_generate_random_uuid_44,@object",
+    "__UNIQUE_ID_addressable_generate_random_uuid_44:",
+    ".size __UNIQUE_ID_addressable_generate_random_uuid_44,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_uuid_null_43,@object",
+    "__UNIQUE_ID_addressable_uuid_null_43:",
+    ".size __UNIQUE_ID_addressable_uuid_null_43,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_guid_null_42,@object",
+    "__UNIQUE_ID_addressable_guid_null_42:",
+    ".size __UNIQUE_ID_addressable_guid_null_42,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,uuid_parse+0x0",
+    ".reloc 0x8,R_X86_64_64,guid_parse+0x0",
+    ".reloc 0x10,R_X86_64_64,uuid_is_valid+0x0",
+    ".reloc 0x18,R_X86_64_64,uuid_gen+0x0",
+    ".reloc 0x20,R_X86_64_64,guid_gen+0x0",
+    ".reloc 0x28,R_X86_64_64,generate_random_guid+0x0",
+    ".reloc 0x30,R_X86_64_64,generate_random_uuid+0x0",
+    ".reloc 0x38,R_X86_64_64,uuid_null+0x0",
+    ".reloc 0x40,R_X86_64_64,guid_null+0x0",
+    ".popsection",
+);

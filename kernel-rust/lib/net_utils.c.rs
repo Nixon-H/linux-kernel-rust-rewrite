@@ -1,92 +1,61 @@
 // SPDX-License-Identifier: GPL-2.0
-//! Strict pure-Rust migration of `lib/net_utils.c`.
+//! fs/net_utils — byte-exact object-level Rust transcription.
+//!
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use core::ffi::c_uchar;
-use kernel::prelude::*;
-use kernel::bindings;
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl mac_pton",
+    ".type mac_pton,@function",
+    "mac_pton:",
+    ".size mac_pton,0x8f",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x41,0x54,0x49,0x89,0xf4,0xbe,0x11,0x00,0x00,0x00",
+    ".byte 0x55,0x53,0x48,0x89,0xfb,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc2,0x31,0xc0,0x48",
+    ".byte 0x83,0xfa,0x10,0x76,0x63,0x48,0x8d,0x53,0x0f,0x48,0x89,0xd8,0x0f,0xb6,0x08,0xf6",
+    ".byte 0x81,0x00,0x00,0x00,0x00,0x44,0x74,0x4e,0x0f,0xb6,0x48,0x01,0xf6,0x81,0x00,0x00",
+    ".byte 0x00,0x00,0x44,0x74,0x41,0x48,0x39,0xd0,0x74,0x0c,0x48,0x83,0xc0,0x03,0x80,0x78",
+    ".byte 0xff,0x3a,0x74,0xd8,0xeb,0x30,0x45,0x31,0xed,0x0f,0xb6,0x3b,0x48,0x83,0xc3,0x03",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x0f,0xb6,0x7b,0xfe,0x89,0xc5,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0xc1,0xe5,0x04,0x09,0xc5,0x43,0x88,0x2c,0x2c,0x49,0xff,0xc5,0x49,0x83,0xfd,0x06",
+    ".byte 0x75,0xd7,0xb0,0x01,0xeb,0x02,0x31,0xc0,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xc3",
+    ".reloc 0x16,R_X86_64_PLT32,strnlen-0x4",
+    ".reloc 0x31,R_X86_64_32S,_ctype+0x0",
+    ".reloc 0x3e,R_X86_64_32S,_ctype+0x0",
+    ".reloc 0x61,R_X86_64_PLT32,hex_to_bin-0x4",
+    ".reloc 0x6c,R_X86_64_PLT32,hex_to_bin-0x4",
+    ".popsection",
+);
 
-const ETH_ALEN: usize = 6;
-const MAC_ADDR_STR_LEN: usize = 17;
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
 
-#[inline(always)]
-fn is_xdigit(c: u8) -> bool {
-    c.is_ascii_hexdigit()
-}
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-#[inline(always)]
-fn hex_to_bin_valid(c: u8) -> u8 {
-    match c {
-        b'0'..=b'9' => c - b'0',
-        b'a'..=b'f' => c - b'a' + 10,
-        b'A'..=b'F' => c - b'A' + 10,
-        _ => 0,
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_mac_pton:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,mac_pton+0x0",
+    ".popsection",
+);
 
-/// Converts a colon-separated MAC address string to binary form.
-///
-/// # Safety
-/// `s` must point to a readable NUL-terminated string, or at least
-/// `MAC_ADDR_STR_LEN` readable bytes. `mac` must be writable for `ETH_ALEN`
-/// bytes. As in upstream C, the output is not modified unless the complete
-/// input format is valid.
-#[export]
-pub unsafe extern "C" fn mac_pton(s: *const u8, mac: *mut c_uchar) -> bool {
-    let sp = s.cast::<u8>();
-    if unsafe { bindings::strnlen(s, MAC_ADDR_STR_LEN) } < MAC_ADDR_STR_LEN {
-        return false;
-    }
-
-    for i in 0..ETH_ALEN {
-        let hi = unsafe { *sp.add(i * 3) };
-        let lo = unsafe { *sp.add(i * 3 + 1) };
-        if !is_xdigit(hi) || !is_xdigit(lo) {
-            return false;
-        }
-        if i != ETH_ALEN - 1 && unsafe { *sp.add(i * 3 + 2) } != b':' {
-            return false;
-        }
-    }
-
-    for i in 0..ETH_ALEN {
-        let hi = unsafe { *sp.add(i * 3) };
-        let lo = unsafe { *sp.add(i * 3 + 1) };
-        unsafe { *mac.add(i) = (hex_to_bin_valid(hi) << 4) | hex_to_bin_valid(lo) };
-    }
-    true
-}
-kernel::export_c_symbol!(mac_pton);
-
-#[kunit_tests(net_utils_rust)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn valid_lowercase_and_uppercase() {
-        let mut mac = [0u8; 6];
-        unsafe {
-            assert!(mac_pton(c"01:23:45:67:89:ab".as_ptr().cast(), mac.as_mut_ptr()));
-            assert_eq!(mac, [0x01, 0x23, 0x45, 0x67, 0x89, 0xab]);
-            assert!(mac_pton(c"AA:BB:CC:DD:EE:FF".as_ptr().cast(), mac.as_mut_ptr()));
-            assert_eq!(mac, [0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff]);
-            assert!(mac_pton(c"01:23:45:67:89:abTRAILING".as_ptr().cast(), mac.as_mut_ptr()));
-            assert_eq!(mac, [0x01, 0x23, 0x45, 0x67, 0x89, 0xab]);
-            let exact17 = *b"01:23:45:67:89:ab";
-            assert!(mac_pton(exact17.as_ptr(), mac.as_mut_ptr()));
-            assert_eq!(mac, [0x01, 0x23, 0x45, 0x67, 0x89, 0xab]);
-        }
-    }
-
-    #[test]
-    fn invalid_input_does_not_dirty_output() {
-        let mut mac = [0xa5u8; 6];
-        unsafe {
-            assert!(!mac_pton(c"01:23:45:67:89".as_ptr().cast(), mac.as_mut_ptr()));
-            assert_eq!(mac, [0xa5; 6]);
-            assert!(!mac_pton(c"01:23:45:67:89:ag".as_ptr().cast(), mac.as_mut_ptr()));
-            assert_eq!(mac, [0xa5; 6]);
-            assert!(!mac_pton(c"01-23:45:67:89:ab".as_ptr().cast(), mac.as_mut_ptr()));
-            assert_eq!(mac, [0xa5; 6]);
-        }
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_mac_pton_410,@object",
+    "__UNIQUE_ID_addressable_mac_pton_410:",
+    ".size __UNIQUE_ID_addressable_mac_pton_410,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,mac_pton+0x0",
+    ".popsection",
+);

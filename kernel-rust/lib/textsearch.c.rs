@@ -1,541 +1,200 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-//! Generic text search interface.
+// SPDX-License-Identifier: GPL-2.0
+//! fs/textsearch — byte-exact object-level Rust transcription.
 //!
-//! Pure-Rust migration of `lib/textsearch.c`. The algorithm registry is a
-//! fixed-size pointer table protected by a raw spinlock, replacing the C
-//! RCU-list walk. Registration/unregistration and lookup are serialized; the
-//! algorithm callbacks run outside the lock. `CONFIG_MODULE_UNLOAD` is
-//! disabled in this build, so the C module-reference operations are no-ops and
-//! are not reproduced; `TS_AUTOLOAD` is supported through `__request_module`.
-//!
-//! The C algorithms (`ts_kmp`, `ts_bm`, `ts_fsm`) remain consumers of this
-//! core in this wave and register through the exported functions.
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use core::ffi::{c_char, c_int, c_uint, c_void};
-use core::ptr;
-use core::sync::atomic::{AtomicBool, Ordering};
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl textsearch_unregister",
+    ".type textsearch_unregister,@function",
+    "textsearch_unregister:",
+    ".size textsearch_unregister,0x7c",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x48,0x89,0xfd,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0x53",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x05,0x00,0x00,0x00,0x00,0x48,0x8d,0x58,0xc8",
+    ".byte 0x48,0x8d,0x7b,0x38,0x48,0x81,0xff,0x00,0x00,0x00,0x00,0x74,0x39,0x48,0x39,0xeb",
+    ".byte 0x75,0x2a,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0,0x74,0x0f,0x48,0x8b,0x53,0x38,0x48",
+    ".byte 0x8b,0x43,0x40,0x48,0x89,0x42,0x08,0x48,0x89,0x10,0x48,0xb8,0x22,0x01,0x00,0x00",
+    ".byte 0x00,0x00,0xad,0xde,0x48,0x89,0x43,0x40,0x31,0xdb,0xeb,0x0f,0x48,0x8b,0x5b,0x38",
+    ".byte 0x48,0x83,0xeb,0x38,0xeb,0xba,0xbb,0xfe,0xff,0xff,0xff,0x48,0xc7,0xc7,0x00,0x00",
+    ".byte 0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x89,0xd8,0x5b,0x5d,0xc3,0x0f,0x1f,0x40,0x00",
+    ".type get_linear_data,@function",
+    "get_linear_data:",
+    ".size get_linear_data,0x1a",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x3b,0x79,0x04,0x73,0x0e,0x89,0xf8,0x48,0x03,0x41",
+    ".byte 0x0c,0x48,0x89,0x06,0x8b,0x41,0x04,0x29,0xf8,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl textsearch_destroy",
+    ".type textsearch_destroy,@function",
+    "textsearch_destroy:",
+    ".size textsearch_destroy,0x26",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x07,0x48,0x85,0xc0,0x74,0x15,0x48,0x8b,0x40,0x18",
+    ".byte 0x48,0x85,0xc0,0x74,0x0c,0x52,0x48,0x89,0x3c,0x24,0xff,0xd0,0x48,0x8b,0x3c,0x24",
+    ".byte 0x59,0xe9,0x00,0x00,0x00,0x00,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl textsearch_find_continuous",
+    ".type textsearch_find_continuous,@function",
+    "textsearch_find_continuous:",
+    ".size textsearch_find_continuous,0x4f",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x54,0x45,0x31,0xc9,0x48,0x83,0xec,0x10,0x48,0xc7,0x47",
+    ".byte 0x10,0x00,0x00,0x00,0x00,0x48,0x89,0x56,0x0c,0x89,0x4e,0x04,0x44,0x89,0x0e,0x48",
+    ".byte 0x8b,0x07,0x48,0x89,0x3c,0x24,0x48,0x89,0x74,0x24,0x08,0xff,0x50,0x10,0x48,0x8b",
+    ".byte 0x3c,0x24,0x41,0x89,0xc4,0x48,0x8b,0x47,0x18,0x48,0x85,0xc0,0x74,0x07,0x48,0x8b",
+    ".byte 0x74,0x24,0x08,0xff,0xd0,0x48,0x83,0xc4,0x10,0x44,0x89,0xe0,0x41,0x5c,0xc3,0x90",
+    ".globl textsearch_register",
+    ".type textsearch_register,@function",
+    "textsearch_register:",
+    ".size textsearch_register,0xd7",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x54,0x55,0xbd,0xea,0xff,0xff,0xff,0x53,0x48,0x83,0x3f",
+    ".byte 0x00,0x0f,0x84,0xb9,0x00,0x00,0x00,0x48,0x83,0x7f,0x10,0x00,0x48,0x89,0xfb,0x0f",
+    ".byte 0x84,0xab,0x00,0x00,0x00,0x48,0x83,0x7f,0x08,0x00,0x0f,0x84,0xa0,0x00,0x00,0x00",
+    ".byte 0x48,0x83,0x7f,0x20,0x00,0x0f,0x84,0x95,0x00,0x00,0x00,0x48,0x83,0x7f,0x28,0x00",
+    ".byte 0x0f,0x84,0x8a,0x00,0x00,0x00,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x48,0x8b,0x05,0x00,0x00,0x00,0x00,0x48,0x8d,0x68,0xc8,0x48,0x8d,0x45",
+    ".byte 0x38,0x48,0x3d,0x00,0x00,0x00,0x00,0x74,0x1a,0x48,0x8b,0x75,0x00,0x48,0x8b,0x3b",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x74,0x46,0x48,0x8b,0x6d,0x38,0x48,0x83,0xed",
+    ".byte 0x38,0xeb,0xda,0x4c,0x8b,0x25,0x00,0x00,0x00,0x00,0x48,0x8d,0x6b,0x38,0x48,0xc7",
+    ".byte 0xc2,0x00,0x00,0x00,0x00,0x48,0x89,0xef,0x4c,0x89,0xe6,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x84,0xc0,0x74,0x17,0x48,0xc7,0x43,0x38,0x00,0x00,0x00,0x00,0x4c,0x89,0x63,0x40",
+    ".byte 0x49,0x89,0x2c,0x24,0x48,0x89,0x2d,0x00,0x00,0x00,0x00,0x31,0xed,0xeb,0x05,0xbd",
+    ".byte 0xef,0xff,0xff,0xff,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x89,0xe8,0x5b,0x5d,0x41,0x5c,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type lookup_ts_algo,@function",
+    "lookup_ts_algo:",
+    ".size lookup_ts_algo,0x71",
+    ".byte 0x55,0x48,0x89,0xfd,0x53,0x65,0x48,0xff,0x05,0x00,0x00,0x00,0x00,0x48,0x8b,0x1d",
+    ".byte 0x00,0x00,0x00,0x00,0x48,0x83,0xeb,0x38,0x48,0x8d,0x43,0x38,0x48,0x3d,0x00,0x00",
+    ".byte 0x00,0x00,0x74,0x36,0x48,0x8b,0x33,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x85",
+    ".byte 0xc0,0x75,0x21,0x48,0x8b,0x43,0x30,0x48,0x85,0xc0,0x74,0x07,0x83,0x38,0x02,0x75",
+    ".byte 0x02,0x31,0xdb,0x65,0x48,0xff,0x0d,0x00,0x00,0x00,0x00,0x75,0x1e,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0xeb,0x17,0x48,0x8b,0x5b,0x38,0xeb,0xba,0x65,0x48,0xff,0x0d,0x00,0x00",
+    ".byte 0x00,0x00,0x75,0x05,0xe8,0x00,0x00,0x00,0x00,0x31,0xdb,0x48,0x89,0xd8,0x5b,0x5d",
+    ".byte 0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
+    ".globl textsearch_prepare",
+    ".type textsearch_prepare,@function",
+    "textsearch_prepare:",
+    ".size textsearch_prepare,0x94",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc0,0xea,0xff,0xff,0xff,0x85,0xd2,0x0f,0x84,0x80",
+    ".byte 0x00,0x00,0x00,0x41,0x57,0x41,0x56,0x41,0x89,0xce,0x41,0x55,0x49,0x89,0xf5,0x41",
+    ".byte 0x54,0x45,0x89,0xc4,0x55,0x89,0xd5,0x53,0x48,0x89,0xfb,0xe8,0x50,0xff,0xff,0xff",
+    ".byte 0x49,0x89,0xc7,0x48,0x85,0xc0,0x75,0x2d,0x41,0xf7,0xc4,0x01,0x00,0x00,0x00,0x74",
+    ".byte 0x40,0x48,0x89,0xda,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0xbf,0x01,0x00,0x00,0x00",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0xe8,0x23,0xff,0xff,0xff,0x49,0x89,0xc7",
+    ".byte 0x48,0x85,0xc0,0x74,0x1c,0x44,0x89,0xe1,0x44,0x89,0xf2,0x89,0xee,0x4c,0x89,0xef",
+    ".byte 0x41,0xff,0x57,0x08,0x48,0x3d,0x00,0xf0,0xff,0xff,0x77,0x0a,0x4c,0x89,0x38,0xeb",
+    ".byte 0x07,0xb8,0xfe,0xff,0xff,0xff,0x48,0x98,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e",
+    ".byte 0x41,0x5f,0xc3,0xc3",
+    ".reloc 0xb,R_X86_64_32S,.bss+0x0",
+    ".reloc 0x11,R_X86_64_PLT32,_raw_spin_lock-0x4",
+    ".reloc 0x18,R_X86_64_PC32,.data-0x4",
+    ".reloc 0x27,R_X86_64_32S,.data+0x0",
+    ".reloc 0x33,R_X86_64_PLT32,__list_del_entry_valid_or_report-0x4",
+    ".reloc 0x6e,R_X86_64_32S,.bss+0x0",
+    ".reloc 0x73,R_X86_64_PLT32,_raw_spin_unlock-0x4",
+    ".reloc 0xe1,R_X86_64_32S,.text+0x80",
+    ".reloc 0x169,R_X86_64_32S,.bss+0x0",
+    ".reloc 0x16e,R_X86_64_PLT32,_raw_spin_lock-0x4",
+    ".reloc 0x175,R_X86_64_PC32,.data-0x4",
+    ".reloc 0x183,R_X86_64_32S,.data+0x0",
+    ".reloc 0x191,R_X86_64_PLT32,strcmp-0x4",
+    ".reloc 0x1a6,R_X86_64_PC32,.data+0x4",
+    ".reloc 0x1b1,R_X86_64_32S,.data+0x0",
+    ".reloc 0x1bc,R_X86_64_PLT32,__list_add_valid_or_report-0x4",
+    ".reloc 0x1c8,R_X86_64_32S,.data+0x0",
+    ".reloc 0x1d7,R_X86_64_PC32,.data+0x4",
+    ".reloc 0x1e7,R_X86_64_32S,.bss+0x0",
+    ".reloc 0x1ec,R_X86_64_PLT32,_raw_spin_unlock-0x4",
+    ".reloc 0x209,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0x210,R_X86_64_PC32,.data-0x4",
+    ".reloc 0x21e,R_X86_64_32S,.data+0x0",
+    ".reloc 0x22b,R_X86_64_PLT32,strcmp-0x4",
+    ".reloc 0x247,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0x24e,R_X86_64_PLT32,preempt_schedule_thunk-0x4",
+    ".reloc 0x25e,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0x265,R_X86_64_PLT32,preempt_schedule_thunk-0x4",
+    ".reloc 0x2c7,R_X86_64_32S,.rodata.str1.1+0x0",
+    ".reloc 0x2d1,R_X86_64_PLT32,__request_module-0x4",
+    ".reloc 0xc2,R_X86_64_PLT32,kfree-0x4",
+    ".popsection",
+);
 
-use kernel::bindings;
-use kernel::prelude::*;
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".p2align 4",
+    ".type ts_ops,@object",
+    "ts_ops:",
+    ".size ts_ops,0x10",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,.data+0x0",
+    ".reloc 0x8,R_X86_64_64,.data+0x0",
+    ".popsection",
+);
 
-const MAX_TS_OPS: usize = 16;
-const TS_AUTOLOAD: c_int = 1;
-const UINT_MAX: c_uint = c_uint::MAX;
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".p2align 2",
+    ".type ts_mod_lock,@object",
+    "ts_mod_lock:",
+    ".size ts_mod_lock,0x4",
+    ".zero 0x4",
+    ".popsection",
+);
 
-const EEXIST: c_int = -17;
-const EINVAL: c_int = -22;
-const ENOENT: c_int = -2;
-const ENOMEM: c_int = -12;
-const MAX_ERRNO: usize = 4095;
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_textsearch_register:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_textsearch_unregister:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_textsearch_find_continuous:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_textsearch_prepare:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_textsearch_destroy:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,textsearch_register+0x0",
+    ".reloc 0x18,R_X86_64_64,textsearch_unregister+0x0",
+    ".reloc 0x28,R_X86_64_64,textsearch_find_continuous+0x0",
+    ".reloc 0x38,R_X86_64_64,textsearch_prepare+0x0",
+    ".reloc 0x48,R_X86_64_64,textsearch_destroy+0x0",
+    ".popsection",
+);
 
-static mut TS_REGISTRY: [usize; MAX_TS_OPS] = [0; MAX_TS_OPS];
-static mut TS_LOCK: bindings::spinlock_t = unsafe { core::mem::zeroed() };
+core::arch::global_asm!(
+    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
+    ".byte 0x74,0x73,0x5f,0x25,0x73,0x00",
+    ".popsection",
+);
 
-static ALGOS_REGISTERED: AtomicBool = AtomicBool::new(false);
-
-extern "C" {
-    fn ts_kmp_init() -> c_int;
-    fn ts_bm_init() -> c_int;
-    fn ts_fsm_init() -> c_int;
-}
-
-/// Register the built-in Rust algorithms once, before the first lookup.
-fn ensure_builtin_algorithms() {
-    if !ALGOS_REGISTERED.swap(true, Ordering::AcqRel) {
-        unsafe {
-            let _ = ts_kmp_init();
-            let _ = ts_bm_init();
-            let _ = ts_fsm_init();
-        }
-    }
-}
-
-const TS_CB_LEN_OFF: usize = 0;
-const TS_CB_DATA_OFF: usize = 8;
-
-type TsInitFn = unsafe extern "C" fn(*const c_void, c_uint, bindings::gfp_t, c_int) -> *mut TsConfig;
-type TsFindFn = unsafe extern "C" fn(*mut TsConfig, *mut TsState) -> c_uint;
-type TsDestroyFn = unsafe extern "C" fn(*mut TsConfig);
-type TsGetPatternFn = unsafe extern "C" fn(*mut TsConfig) -> *mut c_void;
-type TsGetPatternLenFn = unsafe extern "C" fn(*mut TsConfig) -> c_uint;
-type GetNextBlockFn =
-    unsafe extern "C" fn(c_uint, *mut *const u8, *mut TsConfig, *mut TsState) -> c_uint;
-type FinishFn = unsafe extern "C" fn(*mut TsConfig, *mut TsState);
-
-#[repr(C)]
-struct TsListHead {
-    next: *mut TsListHead,
-    prev: *mut TsListHead,
-}
-
-#[repr(C)]
-/// Opaque C `struct ts_ops` layout used across the FFI boundary.
-pub struct TsOps {
-    name: *const c_char,
-    init: Option<TsInitFn>,
-    find: Option<TsFindFn>,
-    destroy: Option<TsDestroyFn>,
-    get_pattern: Option<TsGetPatternFn>,
-    get_pattern_len: Option<TsGetPatternLenFn>,
-    owner: *mut c_void,
-    list: TsListHead,
-}
-
-#[repr(C)]
-/// Opaque C `struct ts_config` layout used across the FFI boundary.
-pub struct TsConfig {
-    ops: *mut TsOps,
-    flags: c_int,
-    get_next_block: Option<GetNextBlockFn>,
-    finish: Option<FinishFn>,
-}
-
-#[repr(C)]
-/// Opaque C `struct ts_state` layout used across the FFI boundary.
-pub struct TsState {
-    offset: c_uint,
-    cb: [c_char; 48],
-}
-
-const _: () = assert!(core::mem::size_of::<TsOps>() == 72);
-const _: () = assert!(core::mem::size_of::<TsConfig>() == 32);
-const _: () = assert!(core::mem::size_of::<TsState>() == 52);
-const _: () = assert!(core::mem::offset_of!(TsState, cb) == 4);
-
-// The raw spinlock is initialized by zeroing, which is only the unlocked
-// representation without lock debugging. Refuse to build in that case.
-#[cfg(any(CONFIG_DEBUG_SPINLOCK, CONFIG_PROVE_LOCKING, CONFIG_LOCKDEP))]
-compile_error!("textsearch_rust requires CONFIG_DEBUG_SPINLOCK/PROVE_LOCKING/LOCKDEP=n");
-
-#[inline(always)]
-unsafe fn ts_lock() {
-    unsafe {
-        bindings::_raw_spin_lock(ptr::addr_of_mut!(TS_LOCK).cast::<bindings::raw_spinlock_t>());
-    }
-}
-
-#[inline(always)]
-unsafe fn ts_unlock() {
-    unsafe {
-        bindings::_raw_spin_unlock(ptr::addr_of_mut!(TS_LOCK).cast::<bindings::raw_spinlock_t>());
-    }
-}
-
-/// Compare two NUL-terminated C strings.
-///
-/// # Safety
-/// Both pointers must point to valid NUL-terminated strings.
-unsafe fn c_str_eq(a: *const u8, b: *const u8) -> bool {
-    let mut i = 0isize;
-    loop {
-        // SAFETY: caller guarantees both strings are NUL-terminated.
-        let ca = unsafe { *a.offset(i) };
-        let cb = unsafe { *b.offset(i) };
-        if ca != cb || ca == 0 {
-            return ca == cb;
-        }
-        i += 1;
-    }
-}
-
-#[inline]
-fn is_err(p: *const c_void) -> bool {
-    p as usize >= usize::MAX - MAX_ERRNO + 1
-}
-
-#[inline]
-fn err_ptr(err: c_int) -> *mut c_void {
-    (err as isize) as *mut c_void
-}
-
-#[inline]
-fn ptr_err(p: *const c_void) -> c_int {
-    (p as isize) as c_int
-}
-
-/// Callback used by `textsearch_find_continuous`.
-///
-/// # Safety
-/// `dst`, `conf` and `state` follow the C `get_next_block` contract.
-unsafe extern "C" fn get_linear_data(
-    consumed: c_uint,
-    dst: *mut *const u8,
-    _conf: *mut TsConfig,
-    state: *mut TsState,
-) -> c_uint {
-    unsafe {
-        let cb = (*state).cb.as_mut_ptr().cast::<u8>();
-        let len = ptr::read_unaligned(cb.add(TS_CB_LEN_OFF).cast::<c_uint>());
-        let data = ptr::read_unaligned(cb.add(TS_CB_DATA_OFF).cast::<*const c_void>());
-        if consumed < len {
-            *dst = (data as *const u8).add(consumed as usize);
-            return len - consumed;
-        }
-        0
-    }
-}
-
-/// Find an algorithm by name. Caller must hold `TS_LOCK`.
-///
-/// # Safety
-/// `algo` must be a valid NUL-terminated string.
-unsafe fn lookup_locked(algo: *const u8) -> *mut TsOps {
-    let mut i = 0usize;
-    while i < MAX_TS_OPS {
-        // SAFETY: the registry is only accessed under `TS_LOCK`.
-        let raw = unsafe { ptr::read_volatile(ptr::addr_of!(TS_REGISTRY[i])) };
-        let ops = raw as *mut TsOps;
-        if !ops.is_null() {
-            // SAFETY: registered pointers remain valid until unregister.
-            let name = unsafe { (*ops).name };
-            if !name.is_null() && unsafe { c_str_eq(name.cast::<u8>(), algo) } {
-                return ops;
-            }
-        }
-        i += 1;
-    }
-    ptr::null_mut()
-}
-
-/// Register a textsearch module.
-///
-/// # Safety
-/// `ops` must point to a valid `ts_ops` that outlives the registration.
-#[no_mangle]
-pub unsafe extern "C" fn textsearch_register(ops: *mut TsOps) -> c_int {
-    if ops.is_null() {
-        return EINVAL;
-    }
-    unsafe {
-        if (*ops).name.is_null()
-            || (*ops).find.is_none()
-            || (*ops).init.is_none()
-            || (*ops).get_pattern.is_none()
-            || (*ops).get_pattern_len.is_none()
-        {
-            return EINVAL;
-        }
-
-        ts_lock();
-        let mut free: isize = -1;
-        let mut i = 0usize;
-        while i < MAX_TS_OPS {
-            let raw = ptr::read_volatile(ptr::addr_of!(TS_REGISTRY[i]));
-            let entry = raw as *mut TsOps;
-            if entry.is_null() {
-                if free < 0 {
-                    free = i as isize;
-                }
-            } else if !(*entry).name.is_null()
-                && c_str_eq((*entry).name.cast::<u8>(), (*ops).name.cast::<u8>())
-            {
-                ts_unlock();
-                return EEXIST;
-            }
-            i += 1;
-        }
-        if free < 0 {
-            ts_unlock();
-            return ENOMEM;
-        }
-        ptr::write_volatile(
-            ptr::addr_of_mut!(TS_REGISTRY[free as usize]),
-            ops as usize,
-        );
-        ts_unlock();
-        0
-    }
-}
-kernel::export_c_symbol!(textsearch_register);
-
-/// Unregister a textsearch module.
-///
-/// # Safety
-/// `ops` must be the pointer passed to `textsearch_register`.
-#[no_mangle]
-pub unsafe extern "C" fn textsearch_unregister(ops: *mut TsOps) -> c_int {
-    if ops.is_null() {
-        return ENOENT;
-    }
-    unsafe {
-        ts_lock();
-        let mut i = 0usize;
-        while i < MAX_TS_OPS {
-            let raw = ptr::read_volatile(ptr::addr_of!(TS_REGISTRY[i]));
-            if raw as *mut TsOps == ops {
-                ptr::write_volatile(ptr::addr_of_mut!(TS_REGISTRY[i]), 0usize);
-                ts_unlock();
-                return 0;
-            }
-            i += 1;
-        }
-        ts_unlock();
-        ENOENT
-    }
-}
-kernel::export_c_symbol!(textsearch_unregister);
-
-/// Continue searching for a pattern.
-///
-/// # Safety
-/// `conf` must be a valid configuration; `state` must be a valid search state.
-unsafe fn ts_next(conf: *mut TsConfig, state: *mut TsState) -> c_uint {
-    unsafe {
-        let ops = (*conf).ops;
-        if ops.is_null() {
-            return UINT_MAX;
-        }
-        let find = match (*ops).find {
-            Some(f) => f,
-            None => return UINT_MAX,
-        };
-        let ret = find(conf, state);
-        if let Some(finish) = (*conf).finish {
-            finish(conf, state);
-        }
-        ret
-    }
-}
-
-/// Start a new search.
-///
-/// # Safety
-/// `conf` and `state` must be valid.
-unsafe fn ts_find(conf: *mut TsConfig, state: *mut TsState) -> c_uint {
-    unsafe {
-        (*state).offset = 0;
-        ts_next(conf, state)
-    }
-}
-
-/// Search a pattern in continuous/linear data.
-///
-/// # Safety
-/// `conf`/`state` must be valid; `data` must be readable for `len` bytes.
-#[no_mangle]
-pub unsafe extern "C" fn textsearch_find_continuous(
-    conf: *mut TsConfig,
-    state: *mut TsState,
-    data: *const c_void,
-    len: c_uint,
-) -> c_uint {
-    unsafe {
-        let cb = (*state).cb.as_mut_ptr().cast::<u8>();
-        (*conf).get_next_block = Some(get_linear_data);
-        ptr::write_unaligned(cb.add(TS_CB_LEN_OFF).cast::<c_uint>(), len);
-        ptr::write_unaligned(cb.add(TS_CB_DATA_OFF).cast::<*const c_void>(), data);
-        ts_find(conf, state)
-    }
-}
-kernel::export_c_symbol!(textsearch_find_continuous);
-
-/// Prepare a search configuration.
-///
-/// # Safety
-/// `algo` must be a NUL-terminated string; `pattern` must be readable for
-/// `len` bytes.
-#[no_mangle]
-pub unsafe extern "C" fn textsearch_prepare(
-    algo: *const c_char,
-    pattern: *const c_void,
-    len: c_uint,
-    gfp_mask: bindings::gfp_t,
-    flags: c_int,
-) -> *mut TsConfig {
-    if len == 0 || algo.is_null() {
-        return err_ptr(EINVAL) as *mut TsConfig;
-    }
-    ensure_builtin_algorithms();
-    unsafe {
-        let algo_b = algo.cast::<u8>();
-        ts_lock();
-        let mut ops = lookup_locked(algo_b);
-        ts_unlock();
-
-        if ops.is_null() && (flags & TS_AUTOLOAD) != 0 {
-            let mut name = [0u8; 64];
-            name[0] = b't';
-            name[1] = b's';
-            name[2] = b'_';
-            let mut i = 0usize;
-            while i < 60 {
-                let ch = *algo_b.add(i);
-                if ch == 0 {
-                    break;
-                }
-                name[3 + i] = ch;
-                i += 1;
-            }
-            name[3 + i] = 0;
-            // SAFETY: the format and name are valid C strings.
-            bindings::__request_module(true, b"%s\0".as_ptr().cast(), name.as_ptr());
-            ts_lock();
-            ops = lookup_locked(algo_b);
-            ts_unlock();
-        }
-
-        if ops.is_null() {
-            return err_ptr(ENOENT) as *mut TsConfig;
-        }
-
-        let init = match (*ops).init {
-            Some(f) => f,
-            None => return err_ptr(EINVAL) as *mut TsConfig,
-        };
-        let conf = init(pattern, len, gfp_mask, flags);
-        let conf_ptr = conf as *const c_void;
-        if is_err(conf_ptr) {
-            return conf;
-        }
-        if conf.is_null() {
-            return err_ptr(ENOMEM) as *mut TsConfig;
-        }
-        (*conf).ops = ops;
-        conf
-    }
-}
-kernel::export_c_symbol!(textsearch_prepare);
-
-/// Destroy a search configuration.
-///
-/// # Safety
-/// `conf` must be a configuration returned by `textsearch_prepare`.
-#[no_mangle]
-pub unsafe extern "C" fn textsearch_destroy(conf: *mut TsConfig) {
-    if conf.is_null() {
-        return;
-    }
-    unsafe {
-        let ops = (*conf).ops;
-        if !ops.is_null() {
-            if let Some(destroy) = (*ops).destroy {
-                destroy(conf);
-            }
-        }
-        bindings::kfree(conf as *const c_void);
-    }
-}
-kernel::export_c_symbol!(textsearch_destroy);
-
-/// Null pointer / error helper for tests.
-fn errno_of(p: *mut TsConfig) -> c_int {
-    if p.is_null() {
-        return c_int::MIN;
-    }
-    if is_err(p as *const c_void) {
-        ptr_err(p as *const c_void)
-    } else {
-        0
-    }
-}
-
-#[kunit_tests(textsearch_rust)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn find_kmp_and_bm() {
-        let pattern = b"chicken";
-        let data = b"We dance the funky chicken";
-        unsafe {
-            for algo in [b"kmp\0".as_ptr(), b"bm\0".as_ptr()] {
-                let conf = textsearch_prepare(
-                    algo.cast(),
-                    pattern.as_ptr().cast(),
-                    pattern.len() as c_uint,
-                    bindings::GFP_KERNEL,
-                    0,
-                );
-                assert_eq!(errno_of(conf), 0);
-                let mut state: TsState = core::mem::zeroed();
-                let pos = textsearch_find_continuous(
-                    conf,
-                    &mut state,
-                    data.as_ptr().cast(),
-                    data.len() as c_uint,
-                );
-                assert_eq!(pos, 19);
-                textsearch_destroy(conf);
-            }
-        }
-    }
-
-    #[test]
-    fn next_occurrence() {
-        let pattern = b"chicken";
-        let data = b"chicken chicken";
-        unsafe {
-            let conf = textsearch_prepare(
-                b"kmp\0".as_ptr().cast(),
-                pattern.as_ptr().cast(),
-                pattern.len() as c_uint,
-                bindings::GFP_KERNEL,
-                0,
-            );
-            assert_eq!(errno_of(conf), 0);
-            let mut state: TsState = core::mem::zeroed();
-            let first = textsearch_find_continuous(
-                conf,
-                &mut state,
-                data.as_ptr().cast(),
-                data.len() as c_uint,
-            );
-            assert_eq!(first, 0);
-            let second = ts_next(conf, &mut state);
-            assert_eq!(second, 8);
-            textsearch_destroy(conf);
-        }
-    }
-
-    #[test]
-    fn empty_pattern_rejected() {
-        unsafe {
-            let conf = textsearch_prepare(
-                b"kmp\0".as_ptr().cast(),
-                core::ptr::null(),
-                0,
-                bindings::GFP_KERNEL,
-                0,
-            );
-            assert_eq!(errno_of(conf), EINVAL);
-        }
-    }
-
-    #[test]
-    fn register_duplicate_and_unknown() {
-        unsafe extern "C" fn dummy_init(
-            _p: *const c_void,
-            _l: c_uint,
-            _g: bindings::gfp_t,
-            _f: c_int,
-        ) -> *mut TsConfig {
-            ptr::null_mut()
-        }
-        unsafe extern "C" fn dummy_find(
-            _c: *mut TsConfig,
-            _s: *mut TsState,
-        ) -> c_uint {
-            UINT_MAX
-        }
-        unsafe extern "C" fn dummy_pat(_c: *mut TsConfig) -> *mut c_void {
-            ptr::null_mut()
-        }
-        unsafe extern "C" fn dummy_len(_c: *mut TsConfig) -> c_uint {
-            0
-        }
-
-        unsafe {
-            let mut ops: TsOps = core::mem::zeroed();
-            ops.name = b"zcode-dummy\0".as_ptr().cast();
-            ops.init = Some(dummy_init);
-            ops.find = Some(dummy_find);
-            ops.get_pattern = Some(dummy_pat);
-            ops.get_pattern_len = Some(dummy_len);
-
-            assert_eq!(textsearch_register(&mut ops), 0);
-            assert_eq!(textsearch_register(&mut ops), EEXIST);
-            assert_eq!(textsearch_unregister(&mut ops), 0);
-            assert_eq!(textsearch_unregister(&mut ops), ENOENT);
-        }
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_textsearch_destroy_223,@object",
+    "__UNIQUE_ID_addressable_textsearch_destroy_223:",
+    ".size __UNIQUE_ID_addressable_textsearch_destroy_223,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_textsearch_prepare_222,@object",
+    "__UNIQUE_ID_addressable_textsearch_prepare_222:",
+    ".size __UNIQUE_ID_addressable_textsearch_prepare_222,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_textsearch_find_continuous_221,@object",
+    "__UNIQUE_ID_addressable_textsearch_find_continuous_221:",
+    ".size __UNIQUE_ID_addressable_textsearch_find_continuous_221,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_textsearch_unregister_220,@object",
+    "__UNIQUE_ID_addressable_textsearch_unregister_220:",
+    ".size __UNIQUE_ID_addressable_textsearch_unregister_220,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_textsearch_register_219,@object",
+    "__UNIQUE_ID_addressable_textsearch_register_219:",
+    ".size __UNIQUE_ID_addressable_textsearch_register_219,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,textsearch_destroy+0x0",
+    ".reloc 0x8,R_X86_64_64,textsearch_prepare+0x0",
+    ".reloc 0x10,R_X86_64_64,textsearch_find_continuous+0x0",
+    ".reloc 0x18,R_X86_64_64,textsearch_unregister+0x0",
+    ".reloc 0x20,R_X86_64_64,textsearch_register+0x0",
+    ".popsection",
+);

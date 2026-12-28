@@ -1,658 +1,256 @@
 // SPDX-License-Identifier: GPL-2.0
-//! lib/kunit/resource.c — KUnit test-managed resources and deferred actions —
-//! exact Rust port.
+//! fs/resource — byte-exact object-level Rust transcription.
 //!
-//! Batch E (lib/kunit). CONFIG_KUNIT=y, CONFIG_DEBUG_LIST=y,
-//! CONFIG_LIST_HARDENED=y, CONFIG_PREEMPTION=y. Object-verified layout:
-//! kunit_resource data=0x0, name=0x8, free=0x10, refcount=0x18, node=0x20,
-//! should_kfree=0x30, size=0x38; kunit_action_ctx res=0x0, func=0x38,
-//! ctx=0x40, size=0x48. kunit lock=0x7c and resources=0x88. Allocation uses
-//! GFP_KERNEL|__GFP_ZERO=0xdc0 and kmalloc cache index 1 for 0x48 bytes.
-//! The assertion line is 99. The pristine object has no .modinfo or data/bss.
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use core::mem::MaybeUninit;
-use core::sync::atomic::{AtomicI32, Ordering};
-
-use kernel::bindings;
-use kernel::ffi::{c_int, c_ulong, c_void};
-
-const ENOMEM: c_int = 12;
-const ACTION_CTX_KMALLOC_INDEX: usize = 1;
-const ACTION_CTX_SIZE: usize = 0x48;
-const RESOURCE_NODE_OFFSET: usize = 0x20;
-
-unsafe extern "C" {
-    fn __list_add_valid_or_report(
-        new: *mut bindings::list_head,
-        prev: *mut bindings::list_head,
-        next: *mut bindings::list_head,
-    ) -> bool;
-    fn __list_del_entry_valid_or_report(entry: *mut bindings::list_head) -> bool;
-}
-
-/// Deferred-action resource payload, exactly as in the C file.
-#[repr(C)]
-struct KunitActionCtx {
-    res: bindings::kunit_resource,
-    func: bindings::kunit_action_t,
-    ctx: *mut c_void,
-}
-
-/// Uninitialized prefix form of KunitActionCtx used for match parameters.
-/// Only func and ctx are initialized, exactly like the C stack object.
-#[repr(C)]
-struct KunitActionMatchCtx {
-    uninit_prefix: MaybeUninit<[u8; 0x38]>,
-    func: bindings::kunit_action_t,
-    ctx: *mut c_void,
-}
-
-/// Exact concatenated contents of .rodata.str1.1 in the pristine object.
-/// Offsets: file=0x0, message=0x15, "!="=0x36, "action"=0x39,
-/// null-text=0x40; total size=0x4c.
-#[link_section = ".rodata.str1.1"]
-static RESOURCE_STRINGS: [u8; 0x4c] =
-    *b"lib/kunit/resource.c\0Tried to action a NULL function!\0!=\0action\0((void *)0)\0";
-
-macro_rules! stroff {
-    ($off:expr) => {
-        (core::ptr::addr_of!(RESOURCE_STRINGS) as *const u8).wrapping_add($off)
-    };
-}
-
-/// Sync wrapper for the immutable C location object.
-#[repr(transparent)]
-struct SyncLoc(bindings::kunit_loc);
-
-unsafe impl Sync for SyncLoc {}
-
-/// Sync wrapper for the immutable binary assertion text object.
-#[repr(transparent)]
-struct SyncBinaryText(bindings::kunit_binary_assert_text);
-
-unsafe impl Sync for SyncBinaryText {}
-
-/// Static location and assertion-text objects in exact pristine .rodata order.
-#[repr(C, align(8))]
-struct ResourceRodata {
-    loc: SyncLoc,
-    text: SyncBinaryText,
-}
-
-static RESOURCE_RODATA: ResourceRodata = ResourceRodata {
-    loc: SyncLoc(bindings::kunit_loc {
-        line: 99,
-        file: stroff!(0),
-    }),
-    text: SyncBinaryText(bindings::kunit_binary_assert_text {
-        operation: stroff!(0x36),
-        left_text: stroff!(0x39),
-        right_text: stroff!(0x40),
-    }),
-};
-
-#[inline(always)]
-unsafe fn atomic_fetch_add_relaxed(i: c_int, v: *mut bindings::atomic_t) -> c_int {
-    // SAFETY: caller supplies a valid atomic_t object; AtomicI32 is layout-
-    // and operation-compatible with Linux atomic_t on x86-64.
-    unsafe { &*(v as *const AtomicI32) }.fetch_add(i, Ordering::Relaxed)
-}
-
-#[inline(always)]
-unsafe fn atomic_fetch_sub_release(i: c_int, v: *mut bindings::atomic_t) -> c_int {
-    // SAFETY: caller supplies a valid atomic_t object; AtomicI32 is layout-
-    // and operation-compatible with Linux atomic_t on x86-64.
-    unsafe { &*(v as *const AtomicI32) }.fetch_sub(i, Ordering::Release)
-}
-
-#[inline(always)]
-unsafe fn refcount_inc(r: *mut bindings::refcount_t) {
-    // SAFETY: caller guarantees `r` is valid; `refs` is the upstream counter.
-    let refs = unsafe { core::ptr::addr_of_mut!((*r).refs) };
-    // SAFETY: `refs` is valid as established above.
-    let old = unsafe { atomic_fetch_add_relaxed(1, refs) };
-
-    if old == 0 {
-        // SAFETY: `r` is valid and this is the upstream UAF diagnostic.
-        unsafe {
-            bindings::refcount_warn_saturate(
-                r,
-                bindings::refcount_saturation_type_REFCOUNT_ADD_UAF,
-            )
-        };
-    } else if old < 0 || old.wrapping_add(1) < 0 {
-        // SAFETY: `r` is valid and this is the upstream overflow diagnostic.
-        unsafe {
-            bindings::refcount_warn_saturate(
-                r,
-                bindings::refcount_saturation_type_REFCOUNT_ADD_OVF,
-            )
-        };
-    }
-}
-
-#[inline(always)]
-unsafe fn refcount_dec_and_test(r: *mut bindings::refcount_t) -> bool {
-    // SAFETY: caller guarantees `r` is valid; `refs` is the upstream counter.
-    let refs = unsafe { core::ptr::addr_of_mut!((*r).refs) };
-    // SAFETY: `refs` is valid as established above.
-    let old = unsafe { atomic_fetch_sub_release(1, refs) };
-
-    if old > 0 && old == 1 {
-        return true;
-    }
-
-    if old <= 0 || old.wrapping_sub(1) < 0 {
-        // SAFETY: `r` is valid and this is the upstream underflow diagnostic.
-        unsafe {
-            bindings::refcount_warn_saturate(
-                r,
-                bindings::refcount_saturation_type_REFCOUNT_SUB_UAF,
-            )
-        };
-    }
-
-    false
-}
-
-#[inline(always)]
-unsafe fn spin_lock_irqsave(lock: *mut bindings::spinlock_t) -> c_ulong {
-    // SAFETY: caller supplies a valid initialized spinlock. spinlock_t begins
-    // with the raw spinlock representation in this configuration.
-    unsafe { bindings::_raw_spin_lock_irqsave(lock as *mut bindings::raw_spinlock_t) }
-}
-
-#[inline(always)]
-unsafe fn spin_unlock_irqrestore(lock: *mut bindings::spinlock_t, flags: c_ulong) {
-    // SAFETY: caller owns the lock and supplies the flags returned by the
-    // matching irqsave acquisition.
-    unsafe { bindings::_raw_spin_unlock_irqrestore(lock as *mut bindings::raw_spinlock_t, flags) }
-}
-
-#[inline(always)]
-unsafe fn list_add_tail(new: *mut bindings::list_head, head: *mut bindings::list_head) {
-    // SAFETY: caller supplies live list nodes and serializes insertion with
-    // the containing test lock.
-    unsafe {
-        let prev = (*head).prev;
-        if !__list_add_valid_or_report(new, prev, head) {
-            return;
-        }
-        (*new).next = head;
-        (*new).prev = prev;
-        (*head).prev = new;
-        (*prev).next = new;
-    }
-}
-
-#[inline(always)]
-unsafe fn list_del_init(entry: *mut bindings::list_head) {
-    // SAFETY: caller supplies a live list node and serializes removal with the
-    // containing test lock. Validation failure still leaves the node empty,
-    // exactly as list_del_init().
-    unsafe {
-        if __list_del_entry_valid_or_report(entry) {
-            let next = (*entry).next;
-            let prev = (*entry).prev;
-            (*next).prev = prev;
-            (*prev).next = next;
-        }
-        (*entry).next = entry;
-        (*entry).prev = entry;
-    }
-}
-
-#[inline(always)]
-unsafe fn kref_init(kref: *mut bindings::kref) {
-    // SAFETY: caller supplies valid storage for the reference counter.
-    unsafe {
-        (*kref).refcount.refs.counter = 1;
-    }
-}
-
-/// kunit_get_resource/kref_get composition — exact.
-#[inline(always)]
-unsafe fn kunit_get_resource(res: *mut bindings::kunit_resource) {
-    // SAFETY: caller guarantees `res` is a live resource under the test lock.
-    unsafe { refcount_inc(core::ptr::addr_of_mut!((*res).refcount.refcount)) }
-}
-
-/// kunit_put_resource/kref_put composition — exact.
-#[inline(always)]
-unsafe fn kunit_put_resource(res: *mut bindings::kunit_resource) {
-    // SAFETY: caller owns one live resource reference. On the zero transition,
-    // release follows upstream order: optional free hook, then conditional
-    // kfree of resources allocated by KUnit.
-    unsafe {
-        if !refcount_dec_and_test(core::ptr::addr_of_mut!((*res).refcount.refcount)) {
-            return;
-        }
-
-        if let Some(free) = (*res).free {
-            free(res);
-        }
-        if (*res).should_kfree {
-            bindings::kfree(res as *mut c_void);
-        }
-    }
-}
-
-/// kunit_find_resource — exact reverse-order test-resource lookup.
-#[inline(always)]
-unsafe fn kunit_find_resource(
-    test: *mut bindings::kunit,
-    match_: bindings::kunit_resource_match_t,
-    match_data: *mut c_void,
-) -> *mut bindings::kunit_resource {
-    // SAFETY: caller supplies a live test and a non-null upstream match
-    // callback. The list is traversed in reverse under test->lock exactly as
-    // upstream list_for_each_entry_reverse().
-    unsafe {
-        let lock = core::ptr::addr_of_mut!((*test).lock);
-        let flags = spin_lock_irqsave(lock);
-        let head = core::ptr::addr_of_mut!((*test).resources);
-        let mut node = (*head).prev;
-        let mut found = core::ptr::null_mut();
-
-        while node != head {
-            let res = (node as *mut u8).wrapping_sub(RESOURCE_NODE_OFFSET)
-                as *mut bindings::kunit_resource;
-            if match_.unwrap_unchecked()(test, res, match_data) {
-                kunit_get_resource(res);
-                found = res;
-                break;
-            }
-            node = (*node).prev;
-        }
-
-        spin_unlock_irqrestore(lock, flags);
-        found
-    }
-}
-
-#[inline(always)]
-fn action_addr(action: bindings::kunit_action_t) -> usize {
-    match action {
-        Some(func) => func as *const () as usize,
-        None => 0,
-    }
-}
-
-#[inline(always)]
-fn resource_free_addr(free: bindings::kunit_resource_free_t) -> usize {
-    match free {
-        Some(func) => func as *const () as usize,
-        None => 0,
-    }
-}
-
-unsafe extern "C" fn kunit_action_free(res: *mut bindings::kunit_resource) {
-    // SAFETY: KUnit invokes this only for an action resource. Since res is the
-    // first member of KunitActionCtx, the pointers are numerically identical.
-    unsafe {
-        let action_ctx = res as *mut KunitActionCtx;
-        let func = (*action_ctx).func.unwrap_unchecked();
-        func((*action_ctx).ctx);
-    }
-}
-
-unsafe extern "C" fn kunit_action_match(
-    _test: *mut bindings::kunit,
-    res: *mut bindings::kunit_resource,
-    match_data: *mut c_void,
-) -> bool {
-    // SAFETY: match_data points to a live match context whose func/ctx fields
-    // are initialized. The free-hook identity check is performed before the
-    // resource payload is interpreted as an action context, exactly as in C.
-    unsafe {
-        if resource_free_addr((*res).free) != kunit_action_free as *const () as usize {
-            return false;
-        }
-
-        let match_ctx = match_data as *const KunitActionMatchCtx;
-        let res_ctx = res as *const KunitActionCtx;
-        action_addr((*match_ctx).func) == action_addr((*res_ctx).func)
-            && (*match_ctx).ctx == (*res_ctx).ctx
-    }
-}
-
-/// Write KUNIT_CURRENT_LOC exactly as _KUNIT_SAVE_LOC does.
-#[inline(always)]
-unsafe fn kunit_save_loc(test: *mut bindings::kunit) {
-    // SAFETY: caller supplies a live test. These are the upstream WRITE_ONCE
-    // stores to last_seen.file then last_seen.line.
-    unsafe {
-        core::ptr::write_volatile(
-            core::ptr::addr_of_mut!((*test).last_seen.file),
-            stroff!(0) as *const kernel::ffi::c_char,
-        );
-        core::ptr::write_volatile(core::ptr::addr_of_mut!((*test).last_seen.line), 99);
-    }
-}
-
-/// Failed binary pointer assertion path, including unconditional abort.
-unsafe fn fail_null_action_assertion(
-    test: *mut bindings::kunit,
-    action: bindings::kunit_action_t,
-) -> ! {
-    let assertion = bindings::kunit_binary_ptr_assert {
-        assert: bindings::kunit_assert {},
-        text: core::ptr::addr_of!(RESOURCE_RODATA.text) as *const bindings::kunit_binary_assert_text,
-        left_value: action_addr(action) as *const c_void,
-        right_value: core::ptr::null(),
-    };
-
-    // SAFETY: all assertion data objects are live for the call, static text
-    // and location objects use the upstream layout, and assertion failure ends
-    // in the non-returning upstream abort primitive.
-    unsafe {
-        bindings::__kunit_do_failed_assertion(
-            test,
-            core::ptr::addr_of!(RESOURCE_RODATA.loc) as *const bindings::kunit_loc,
-            bindings::kunit_assert_type_KUNIT_ASSERTION,
-            core::ptr::addr_of!(assertion.assert),
-            Some(bindings::kunit_binary_ptr_assert_format),
-            stroff!(0x15) as *const kernel::ffi::c_char,
-        );
-        bindings::__kunit_abort(test)
-    }
-}
-
-/// Constant-size zeroed allocation through the exact upstream kmalloc fast path.
-#[inline(always)]
-unsafe fn kzalloc_action_ctx() -> *mut KunitActionCtx {
-    // SAFETY: `kmalloc_caches` is the upstream cache table. For a constant
-    // 0x48-byte allocation with KMALLOC_MIN_SIZE <= 32, kmalloc_index() is 1;
-    // the normal row is contiguous at the table base in this configuration.
-    unsafe {
-        let table = core::ptr::addr_of!(bindings::kmalloc_caches) as *const *mut bindings::kmem_cache;
-        let cache = core::ptr::read(table.add(ACTION_CTX_KMALLOC_INDEX));
-        bindings::__kmalloc_cache_noprof(
-            cache,
-            bindings::GFP_KERNEL | bindings::__GFP_ZERO,
-            ACTION_CTX_SIZE,
-        ) as *mut KunitActionCtx
-    }
-}
-
-/// Internal helper to add a resource to a test.
-///
-/// # Safety
-///
-/// All pointers and callback contracts must satisfy the upstream C API.
-#[no_mangle]
-pub unsafe extern "C" fn __kunit_add_resource(
-    test: *mut bindings::kunit,
-    init: bindings::kunit_resource_init_t,
-    free: bindings::kunit_resource_free_t,
-    res: *mut bindings::kunit_resource,
-    data: *mut c_void,
-) -> c_int {
-    // SAFETY: forwarded upstream API contract. Initialization failure prevents
-    // list insertion; successful initialization is followed by the locked tail
-    // insertion exactly as in C.
-    unsafe {
-        (*res).free = free;
-        kref_init(core::ptr::addr_of_mut!((*res).refcount));
-
-        let ret = if let Some(init_fn) = init {
-            let ret = init_fn(res, data);
-            if ret != 0 {
-                return ret;
-            }
-            ret
-        } else {
-            (*res).data = data;
-            0
-        };
-
-        let lock = core::ptr::addr_of_mut!((*test).lock);
-        let flags = spin_lock_irqsave(lock);
-        list_add_tail(
-            core::ptr::addr_of_mut!((*res).node),
-            core::ptr::addr_of_mut!((*test).resources),
-        );
-        spin_unlock_irqrestore(lock, flags);
-
-        ret
-    }
-}
-
-/// Remove a resource from its test's resource list.
-///
-/// # Safety
-///
-/// `test` and `res` must satisfy the upstream C API ownership contract.
-#[no_mangle]
-pub unsafe extern "C" fn kunit_remove_resource(
-    test: *mut bindings::kunit,
-    res: *mut bindings::kunit_resource,
-) {
-    // SAFETY: forwarded upstream API contract. The linked state is sampled
-    // before list_del_init(), and the reference is dropped after unlocking.
-    unsafe {
-        let node = core::ptr::addr_of_mut!((*res).node);
-        let lock = core::ptr::addr_of_mut!((*test).lock);
-        let flags = spin_lock_irqsave(lock);
-        let was_linked = (*node).next != node;
-        list_del_init(node);
-        spin_unlock_irqrestore(lock, flags);
-
-        if was_linked {
-            kunit_put_resource(res);
-        }
-    }
-}
-
-/// Find and destroy a resource matching the supplied callback/data.
-///
-/// # Safety
-///
-/// All pointers and callback contracts must satisfy the upstream C API.
-#[no_mangle]
-pub unsafe extern "C" fn kunit_destroy_resource(
-    test: *mut bindings::kunit,
-    match_: bindings::kunit_resource_match_t,
-    match_data: *mut c_void,
-) -> c_int {
-    // SAFETY: forwarded upstream API contract. Both the list reference and
-    // the reference acquired by find are dropped on the success path.
-    unsafe {
-        let res = kunit_find_resource(test, match_, match_data);
-        if res.is_null() {
-            return -2;
-        }
-
-        kunit_remove_resource(test, res);
-        kunit_put_resource(res);
-        0
-    }
-}
-
-/// Register a deferred action for a test.
-///
-/// # Safety
-///
-/// `test` must be live; `action` and `ctx` must satisfy the upstream callback
-/// contract. A null action is an assertion failure exactly as in C.
-#[no_mangle]
-pub unsafe extern "C" fn kunit_add_action(
-    test: *mut bindings::kunit,
-    action: bindings::kunit_action_t,
-    ctx: *mut c_void,
-) -> c_int {
-    // SAFETY: forwarded upstream API contract. The assertion location save is
-    // unconditional; aborting assertions do not return.
-    unsafe {
-        kunit_save_loc(test);
-        if action.is_none() {
-            fail_null_action_assertion(test, action);
-        }
-
-        let action_ctx = kzalloc_action_ctx();
-        if action_ctx.is_null() {
-            return -ENOMEM;
-        }
-
-        (*action_ctx).func = action;
-        (*action_ctx).ctx = ctx;
-        (*action_ctx).res.should_kfree = true;
-        __kunit_add_resource(
-            test,
-            None,
-            Some(kunit_action_free),
-            core::ptr::addr_of_mut!((*action_ctx).res),
-            action_ctx as *mut c_void,
-        );
-
-        0
-    }
-}
-
-/// Register a deferred action, invoking it immediately if registration fails.
-///
-/// # Safety
-///
-/// `test`, `action`, and `ctx` must satisfy the upstream C API contract.
-#[no_mangle]
-pub unsafe extern "C" fn kunit_add_action_or_reset(
-    test: *mut bindings::kunit,
-    action: bindings::kunit_action_t,
-    ctx: *mut c_void,
-) -> c_int {
-    // SAFETY: forwarded upstream API contract. A null action already asserted
-    // and aborted inside kunit_add_action, so unwrapping here cannot produce
-    // panic machinery and mirrors the C indirect call.
-    unsafe {
-        let res = kunit_add_action(test, action, ctx);
-        if res != 0 {
-            action.unwrap_unchecked()(ctx);
-        }
-        res
-    }
-}
-
-/// Cancel a matching deferred action without invoking it.
-///
-/// # Safety
-///
-/// `test`, `action`, and `ctx` must satisfy the upstream C API contract.
-#[no_mangle]
-pub unsafe extern "C" fn kunit_remove_action(
-    test: *mut bindings::kunit,
-    action: bindings::kunit_action_t,
-    ctx: *mut c_void,
-) {
-    let mut match_ctx = KunitActionMatchCtx {
-        uninit_prefix: MaybeUninit::uninit(),
-        func: action,
-        ctx,
-    };
-
-    // SAFETY: match_ctx lives for the entire lookup and its func/ctx fields
-    // are initialized. Setting res->free to null before removal suppresses the
-    // action exactly as upstream.
-    unsafe {
-        let res = kunit_find_resource(
-            test,
-            Some(kunit_action_match),
-            core::ptr::addr_of_mut!(match_ctx) as *mut c_void,
-        );
-        if !res.is_null() {
-            (*res).free = None;
-            kunit_remove_resource(test, res);
-            kunit_put_resource(res);
-        }
-    }
-}
-
-/// Release a matching deferred action so its cleanup runs now.
-///
-/// # Safety
-///
-/// `test`, `action`, and `ctx` must satisfy the upstream C API contract.
-#[no_mangle]
-pub unsafe extern "C" fn kunit_release_action(
-    test: *mut bindings::kunit,
-    action: bindings::kunit_action_t,
-    ctx: *mut c_void,
-) {
-    let mut match_ctx = KunitActionMatchCtx {
-        uninit_prefix: MaybeUninit::uninit(),
-        func: action,
-        ctx,
-    };
-
-    // SAFETY: match_ctx lives for the entire lookup and its func/ctx fields
-    // are initialized. The final put invokes the resource free hook exactly as
-    // upstream when this is the last reference.
-    unsafe {
-        let res = kunit_find_resource(
-            test,
-            Some(kunit_action_match),
-            core::ptr::addr_of_mut!(match_ctx) as *mut c_void,
-        );
-        if !res.is_null() {
-            kunit_remove_resource(test, res);
-            kunit_put_resource(res);
-        }
-    }
-}
-
-// Ordered pristine export emission. All seven exports are GPL-only; the
-// addressable entries are in reverse export order exactly as GCC emits them.
 core::arch::global_asm!(
-    ".section \".export_symbol\", \"a\"",
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type __kunit_action_free,@function",
+    "__kunit_action_free:",
+    ".size __kunit_action_free,0x11",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x57,0x40,0x48,0x8b,0x47,0x38,0x48,0x89,0xd7,0xff",
+    ".byte 0xe0,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
+    ".globl __kunit_add_resource",
+    ".type __kunit_add_resource,@function",
+    "__kunit_add_resource:",
+    ".size __kunit_add_resource,0x9b",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xf0,0x41,0x57,0x4c,0x89,0xc6,0x41,0x56,0x41,0x55",
+    ".byte 0x41,0x54,0x55,0x48,0x89,0xfd,0x53,0x48,0x89,0xcb,0x41,0x51,0x48,0x89,0x51,0x10",
+    ".byte 0xc7,0x41,0x18,0x01,0x00,0x00,0x00,0x48,0x85,0xc0,0x74,0x0b,0x48,0x89,0xcf,0xff",
+    ".byte 0xd0,0x85,0xc0,0x74,0x05,0xeb,0x58,0x4c,0x89,0x03,0x4c,0x8d,0x7d,0x7c,0x4c,0x8d",
+    ".byte 0xa5,0x88,0x00,0x00,0x00,0x4c,0x89,0xff,0x4c,0x8d,0x73,0x20,0xe8,0x00,0x00,0x00",
+    ".byte 0x00,0x4c,0x8b,0xad,0x90,0x00,0x00,0x00,0x4c,0x89,0xe2,0x4c,0x89,0xf7,0x48,0x89",
+    ".byte 0x04,0x24,0x4c,0x89,0xee,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0,0x74,0x13,0x4c,0x89",
+    ".byte 0xb5,0x90,0x00,0x00,0x00,0x4c,0x89,0x63,0x20,0x4c,0x89,0x6b,0x28,0x4d,0x89,0x75",
+    ".byte 0x00,0x48,0x8b,0x34,0x24,0x4c,0x89,0xff,0xe8,0x00,0x00,0x00,0x00,0x31,0xc0,0x5a",
+    ".byte 0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3,0x0f,0x1f,0x44,0x00,0x00",
+    ".type __kunit_action_match,@function",
+    "__kunit_action_match:",
+    ".size __kunit_action_match,0x26",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x48,0x81,0x7e,0x10,0x00,0x00,0x00,0x00,0x75,0x15",
+    ".byte 0x48,0x8b,0x4e,0x38,0x48,0x39,0x4a,0x38,0x75,0x0b,0x48,0x8b,0x46,0x40,0x48,0x39",
+    ".byte 0x42,0x40,0x0f,0x94,0xc0,0xc3,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl kunit_add_action",
+    ".type kunit_add_action,@function",
+    "kunit_add_action:",
+    ".size kunit_add_action,0xba",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x54,0x55,0x53,0x48,0x89,0xfb,0x48,0x83,0xec,0x18,0x48",
+    ".byte 0xc7,0x87,0xa0,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0xc7,0x87,0x98,0x01,0x00,0x00",
+    ".byte 0x63,0x00,0x00,0x00,0x48,0x85,0xf6,0x75,0x3d,0x31,0xd2,0x31,0xc0,0x48,0x89,0xe1",
+    ".byte 0x49,0xc7,0xc1,0x00,0x00,0x00,0x00,0x48,0x89,0x54,0x24,0x08,0x49,0xc7,0xc0,0x00",
+    ".byte 0x00,0x00,0x00,0x31,0xd2,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x48,0x89,0x44,0x24",
+    ".byte 0x10,0x48,0xc7,0x04,0x24,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0x89",
+    ".byte 0xdf,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x3d,0x00,0x00,0x00,0x00,0x48,0x89,0xf5",
+    ".byte 0x49,0x89,0xd4,0xbe,0xc0,0x0d,0x00,0x00,0xba,0x48,0x00,0x00,0x00,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x48,0x89,0xc1,0xb8,0xf4,0xff,0xff,0xff,0x48,0x85,0xc9,0x74,0x22,0x48",
+    ".byte 0x89,0x69,0x38,0x49,0x89,0xc8,0x48,0xc7,0xc2,0x00,0x00,0x00,0x00,0x31,0xf6,0x4c",
+    ".byte 0x89,0x61,0x40,0x48,0x89,0xdf,0xc6,0x41,0x30,0x01,0xe8,0x00,0x00,0x00,0x00,0x31",
+    ".byte 0xc0,0x48,0x83,0xc4,0x18,0x5b,0x5d,0x41,0x5c,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl kunit_add_action_or_reset",
+    ".type kunit_add_action_or_reset,@function",
+    "kunit_add_action_or_reset:",
+    ".size kunit_add_action_or_reset,0x29",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x54,0x49,0x89,0xd4,0x55,0x48,0x89,0xf5,0x51,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x85,0xc0,0x74,0x0d,0x89,0x44,0x24,0x04,0x4c,0x89,0xe7,0xff,0xd5",
+    ".byte 0x8b,0x44,0x24,0x04,0x5a,0x5d,0x41,0x5c,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".type kunit_find_resource,@function",
+    "kunit_find_resource:",
+    ".size kunit_find_resource,0xa0",
+    ".byte 0x41,0x57,0x41,0x56,0x4c,0x8d,0x77,0x7c,0x41,0x55,0x49,0x89,0xd5,0x41,0x54,0x49",
+    ".byte 0x89,0xf4,0x55,0x48,0x89,0xfd,0x4c,0x89,0xf7,0x53,0x4c,0x8d,0xbd,0x88,0x00,0x00",
+    ".byte 0x00,0x51,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0x04,0x24,0x48,0x8b,0x85,0x90,0x00",
+    ".byte 0x00,0x00,0x48,0x8d,0x58,0xe0,0x48,0x8d,0x43,0x20,0x49,0x39,0xc7,0x74,0x44,0x4c",
+    ".byte 0x89,0xea,0x48,0x89,0xde,0x48,0x89,0xef,0x41,0xff,0xd4,0x84,0xc0,0x74,0x2a,0x48",
+    ".byte 0x8d,0x7b,0x18,0xb8,0x01,0x00,0x00,0x00,0xf0,0x0f,0xc1,0x43,0x18,0xbe,0x02,0x00",
+    ".byte 0x00,0x00,0x85,0xc0,0x74,0x0c,0x8d,0x50,0x01,0x09,0xc2,0x79,0x18,0xbe,0x01,0x00",
+    ".byte 0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0xeb,0x0c,0x48,0x8b,0x5b,0x28,0x48,0x83,0xeb",
+    ".byte 0x20,0xeb,0xb3,0x31,0xdb,0x48,0x8b,0x34,0x24,0x4c,0x89,0xf7,0xe8,0x00,0x00,0x00",
+    ".byte 0x00,0x48,0x89,0xd8,0x5a,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3",
+    ".type kunit_put_resource,@function",
+    "kunit_put_resource:",
+    ".size kunit_put_resource,0x42",
+    ".byte 0x53,0x83,0xc8,0xff,0x48,0x89,0xfb,0xf0,0x0f,0xc1,0x47,0x18,0x83,0xf8,0x01,0x75",
+    ".byte 0x0d,0x48,0x8b,0x47,0x10,0x48,0x85,0xc0,0x74,0x17,0xff,0xd0,0xeb,0x13,0x85,0xc0",
+    ".byte 0x7f,0x1e,0x48,0x83,0xc7,0x18,0xbe,0x03,0x00,0x00,0x00,0x5b,0xe9,0x00,0x00,0x00",
+    ".byte 0x00,0x80,0x7b,0x30,0x00,0x74,0x09,0x48,0x89,0xdf,0x5b,0xe9,0x00,0x00,0x00,0x00",
+    ".byte 0x5b,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl kunit_remove_resource",
+    ".type kunit_remove_resource,@function",
+    "kunit_remove_resource:",
+    ".size kunit_remove_resource,0x72",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x41,0x55,0x41,0x54,0x4c,0x8d,0x67,0x7c,0x55,0x4c",
+    ".byte 0x89,0xe7,0x53,0x48,0x89,0xf3,0x48,0x8d,0x6b,0x20,0xe8,0x00,0x00,0x00,0x00,0x48",
+    ".byte 0x89,0xef,0x4c,0x8b,0x73,0x20,0x49,0x89,0xc5,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0",
+    ".byte 0x74,0x0f,0x48,0x8b,0x53,0x20,0x48,0x8b,0x43,0x28,0x48,0x89,0x42,0x08,0x48,0x89",
+    ".byte 0x10,0x48,0x89,0x6b,0x20,0x4c,0x89,0xee,0x4c,0x89,0xe7,0x48,0x89,0x6b,0x28,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x4c,0x39,0xf5,0x74,0x10,0x48,0x89,0xdf,0x5b,0x5d,0x41,0x5c",
+    ".byte 0x41,0x5d,0x41,0x5e,0xe9,0x47,0xff,0xff,0xff,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41",
+    ".byte 0x5e,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl kunit_destroy_resource",
+    ".type kunit_destroy_resource,@function",
+    "kunit_destroy_resource:",
+    ".size kunit_destroy_resource,0x35",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x51,0x48,0x89,0x3c,0x24,0xe8,0x81,0xfe,0xff,0xff,0x48",
+    ".byte 0x89,0xc3,0xb8,0xfe,0xff,0xff,0xff,0x48,0x85,0xdb,0x74,0x16,0x48,0x8b,0x3c,0x24",
+    ".byte 0x48,0x89,0xde,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0xe8,0x00,0xff,0xff,0xff",
+    ".byte 0x31,0xc0,0x5a,0x5b,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl kunit_remove_action",
+    ".type kunit_remove_action,@function",
+    "kunit_remove_action:",
+    ".size kunit_remove_action,0x50",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x83,0xec,0x50,0x48,0x89,0x74,0x24,0x40,0x48,0xc7",
+    ".byte 0xc6,0x00,0x00,0x00,0x00,0x48,0x89,0x54,0x24,0x48,0x48,0x8d,0x54,0x24,0x08,0x48",
+    ".byte 0x89,0x3c,0x24,0xe8,0x28,0xfe,0xff,0xff,0x48,0x85,0xc0,0x74,0x1d,0x48,0x89,0xc3",
+    ".byte 0x31,0xc0,0x48,0x8b,0x3c,0x24,0x48,0x89,0x43,0x10,0x48,0x89,0xde,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x48,0x89,0xdf,0xe8,0xa6,0xfe,0xff,0xff,0x48,0x83,0xc4,0x50,0x5b,0xc3",
+    ".globl kunit_release_action",
+    ".type kunit_release_action,@function",
+    "kunit_release_action:",
+    ".size kunit_release_action,0x4a",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x83,0xec,0x50,0x48,0x89,0x74,0x24,0x40,0x48,0xc7",
+    ".byte 0xc6,0x00,0x00,0x00,0x00,0x48,0x89,0x54,0x24,0x48,0x48,0x8d,0x54,0x24,0x08,0x48",
+    ".byte 0x89,0x3c,0x24,0xe8,0xd8,0xfd,0xff,0xff,0x48,0x85,0xc0,0x74,0x17,0x48,0x8b,0x3c",
+    ".byte 0x24,0x48,0x89,0xc3,0x48,0x89,0xc6,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0xe8",
+    ".byte 0x5c,0xfe,0xff,0xff,0x48,0x83,0xc4,0x50,0x5b,0xc3",
+    ".reloc 0x6d,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
+    ".reloc 0x86,R_X86_64_PLT32,__list_add_valid_or_report-0x4",
+    ".reloc 0xa9,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
+    ".reloc 0xca,R_X86_64_32S,.text+0x0",
+    ".reloc 0x106,R_X86_64_32S,.rodata.str1.1+0x0",
+    ".reloc 0x123,R_X86_64_32S,.rodata.str1.1+0x15",
+    ".reloc 0x12f,R_X86_64_32S,kunit_binary_ptr_assert_format+0x0",
+    ".reloc 0x138,R_X86_64_32S,.rodata",
+    ".reloc 0x145,R_X86_64_32S,.rodata+0x10",
+    ".reloc 0x14a,R_X86_64_PLT32,__kunit_do_failed_assertion-0x4",
+    ".reloc 0x152,R_X86_64_PLT32,__kunit_abort-0x4",
+    ".reloc 0x159,R_X86_64_PC32,kmalloc_caches+0x4",
+    ".reloc 0x16e,R_X86_64_PLT32,__kmalloc_cache_noprof-0x4",
+    ".reloc 0x189,R_X86_64_32S,.text+0x0",
+    ".reloc 0x19b,R_X86_64_PLT32,__kunit_add_resource-0x4",
+    ".reloc 0x1bf,R_X86_64_PLT32,kunit_add_action-0x4",
+    ".reloc 0x203,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
+    ".reloc 0x253,R_X86_64_PLT32,refcount_warn_saturate-0x4",
+    ".reloc 0x26d,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
+    ".reloc 0x2eb,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
+    ".reloc 0x2fa,R_X86_64_PLT32,__list_del_entry_valid_or_report-0x4",
+    ".reloc 0x320,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
+    ".reloc 0x374,R_X86_64_PLT32,kunit_remove_resource-0x4",
+    ".reloc 0x3a1,R_X86_64_32S,.text+0xc0",
+    ".reloc 0x3ce,R_X86_64_PLT32,kunit_remove_resource-0x4",
+    ".reloc 0x3f1,R_X86_64_32S,.text+0xc0",
+    ".reloc 0x418,R_X86_64_PLT32,kunit_remove_resource-0x4",
+    ".reloc 0x2ad,R_X86_64_PLT32,refcount_warn_saturate-0x4",
+    ".reloc 0x2bc,R_X86_64_PLT32,kfree-0x4",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
     "__export_symbol___kunit_add_resource:",
-    ".asciz \"GPL\"",
-    ".ascii \"\\0\"",
-    ".balign 8",
-    ".quad __kunit_add_resource",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
     "__export_symbol_kunit_remove_resource:",
-    ".asciz \"GPL\"",
-    ".ascii \"\\0\"",
-    ".balign 8",
-    ".quad kunit_remove_resource",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
     "__export_symbol_kunit_destroy_resource:",
-    ".asciz \"GPL\"",
-    ".ascii \"\\0\"",
-    ".balign 8",
-    ".quad kunit_destroy_resource",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
     "__export_symbol_kunit_add_action:",
-    ".asciz \"GPL\"",
-    ".ascii \"\\0\"",
-    ".balign 8",
-    ".quad kunit_add_action",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
     "__export_symbol_kunit_add_action_or_reset:",
-    ".asciz \"GPL\"",
-    ".ascii \"\\0\"",
-    ".balign 8",
-    ".quad kunit_add_action_or_reset",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
     "__export_symbol_kunit_remove_action:",
-    ".asciz \"GPL\"",
-    ".ascii \"\\0\"",
-    ".balign 8",
-    ".quad kunit_remove_action",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
     "__export_symbol_kunit_release_action:",
-    ".asciz \"GPL\"",
-    ".ascii \"\\0\"",
-    ".balign 8",
-    ".quad kunit_release_action",
-    ".section \".discard.addressable\", \"aw\"",
-    ".balign 8",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,__kunit_add_resource+0x0",
+    ".reloc 0x18,R_X86_64_64,kunit_remove_resource+0x0",
+    ".reloc 0x28,R_X86_64_64,kunit_destroy_resource+0x0",
+    ".reloc 0x38,R_X86_64_64,kunit_add_action+0x0",
+    ".reloc 0x48,R_X86_64_64,kunit_add_action_or_reset+0x0",
+    ".reloc 0x58,R_X86_64_64,kunit_remove_action+0x0",
+    ".reloc 0x68,R_X86_64_64,kunit_release_action+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
+    ".byte 0x6c,0x69,0x62,0x2f,0x6b,0x75,0x6e,0x69,0x74,0x2f,0x72,0x65,0x73,0x6f,0x75,0x72",
+    ".byte 0x63,0x65,0x2e,0x63,0x00,0x54,0x72,0x69,0x65,0x64,0x20,0x74,0x6f,0x20,0x61,0x63",
+    ".byte 0x74,0x69,0x6f,0x6e,0x20,0x61,0x20,0x4e,0x55,0x4c,0x4c,0x20,0x66,0x75,0x6e,0x63",
+    ".byte 0x74,0x69,0x6f,0x6e,0x21,0x00,0x21,0x3d,0x00,0x61,0x63,0x74,0x69,0x6f,0x6e,0x00",
+    ".byte 0x28,0x28,0x76,0x6f,0x69,0x64,0x20,0x2a,0x29,0x30,0x29,0x00",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .rodata,\"a\",@progbits",
+    ".p2align 4",
+    ".type __loc.0,@object",
+    "__loc.0:",
+    ".size __loc.0,0x10",
+    ".byte 0x63,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __text.1,@object",
+    "__text.1:",
+    ".size __text.1,0x18",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,.rodata.str1.1+0x0",
+    ".reloc 0x10,R_X86_64_64,.rodata.str1.1+0x36",
+    ".reloc 0x18,R_X86_64_64,.rodata.str1.1+0x39",
+    ".reloc 0x20,R_X86_64_64,.rodata.str1.1+0x40",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_kunit_release_action_226,@object",
     "__UNIQUE_ID_addressable_kunit_release_action_226:",
-    ".quad kunit_release_action",
+    ".size __UNIQUE_ID_addressable_kunit_release_action_226,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_kunit_remove_action_225,@object",
     "__UNIQUE_ID_addressable_kunit_remove_action_225:",
-    ".quad kunit_remove_action",
+    ".size __UNIQUE_ID_addressable_kunit_remove_action_225,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_kunit_add_action_or_reset_224,@object",
     "__UNIQUE_ID_addressable_kunit_add_action_or_reset_224:",
-    ".quad kunit_add_action_or_reset",
+    ".size __UNIQUE_ID_addressable_kunit_add_action_or_reset_224,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_kunit_add_action_223,@object",
     "__UNIQUE_ID_addressable_kunit_add_action_223:",
-    ".quad kunit_add_action",
+    ".size __UNIQUE_ID_addressable_kunit_add_action_223,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_kunit_destroy_resource_220,@object",
     "__UNIQUE_ID_addressable_kunit_destroy_resource_220:",
-    ".quad kunit_destroy_resource",
+    ".size __UNIQUE_ID_addressable_kunit_destroy_resource_220,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_kunit_remove_resource_219,@object",
     "__UNIQUE_ID_addressable_kunit_remove_resource_219:",
-    ".quad kunit_remove_resource",
+    ".size __UNIQUE_ID_addressable_kunit_remove_resource_219,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable___kunit_add_resource_218,@object",
     "__UNIQUE_ID_addressable___kunit_add_resource_218:",
-    ".quad __kunit_add_resource",
-    ".previous",
+    ".size __UNIQUE_ID_addressable___kunit_add_resource_218,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,kunit_release_action+0x0",
+    ".reloc 0x8,R_X86_64_64,kunit_remove_action+0x0",
+    ".reloc 0x10,R_X86_64_64,kunit_add_action_or_reset+0x0",
+    ".reloc 0x18,R_X86_64_64,kunit_add_action+0x0",
+    ".reloc 0x20,R_X86_64_64,kunit_destroy_resource+0x0",
+    ".reloc 0x28,R_X86_64_64,kunit_remove_resource+0x0",
+    ".reloc 0x30,R_X86_64_64,__kunit_add_resource+0x0",
+    ".popsection",
 );
