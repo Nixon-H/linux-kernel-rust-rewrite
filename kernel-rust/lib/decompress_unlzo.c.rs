@@ -24,6 +24,8 @@ const LZO_E_OK: i32 = 0;
 
 #[used]
 #[link_section = ".rodata"]
+#[no_mangle]
+#[export_name = "lzop_magic"]
 static LZOP_MAGIC: [u8; 9] = [0x89, 0x4c, 0x5a, 0x4f, 0x00, 0x0d, 0x0a, 0x1a, 0x0a];
 
 // lzo1x_worst_compress(x) = x + x/16 + 64 + 3 — inline composition, object-verified
