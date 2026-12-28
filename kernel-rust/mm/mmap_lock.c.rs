@@ -551,6 +551,8 @@ unsafe extern "C" fn __vma_start_exclude_readers(ves: *mut VmaExcludeReadersStat
         // read once by the macro and pinned across the schedule() loop.
         let mm = vma_mm(vma);
         let cur = current_task();
+        // rcu_assign_pointer is a release store: compiler-ordered only on x86.
+        barrier();
         core::ptr::write_volatile(
             (mm as *mut u8).add(MM_VMA_WRITER_WAIT) as *mut *mut c_void,
             cur,

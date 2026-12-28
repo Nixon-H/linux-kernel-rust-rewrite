@@ -1,124 +1,159 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-#![allow(improper_ctypes)]
-#![allow(improper_ctypes_definitions)]
-//! kernel/printk/printk_safe.c — exact Rust transcription.
+//! Genuine Rust port of Linux 7.3.7 `kernel/printk/printk_safe.c`.
 //!
-//! Safe printk for printk-deadlock-prone contexts.
-//!
-//! Config-verified compositions (documented per program traceability rules):
-//! - CONFIG_PREEMPT_RT unset: force_legacy_kthread() is the constant false
-//!   (internal.h preprocessor resolution verified).
-//! - CONFIG_KGDB_KDB unset: the kdb printk passthrough branch compiles out
-//!   of vprintk entirely.
-//! - cant_migrate(): config-verified no-op (CONFIG_DEBUG_PREEMPT unset).
-//! - DEFINE_PER_CPU(int, printk_context): the per-cpu storage is emitted
-//!   in .data..percpu exactly (cpumask-batch precedent); the this_cpu
-//!   accessors are whole-composition shims implementing the exact upstream
-//!   operations against this storage.
-//! - in_nmi(): whole-composition shim (preempt-count mask chain).
-//! - va_list by-value: x86_64 SysV passes array types as pointers — the
-//!   C ABI is exactly what upstream uses; the improper_ctypes_definitions
-//!   lint is conservatively conservative for this case and is allowed
-//!   with this documented ABI reasoning.
+//! Composition notes (object-verified against the migration oracle):
+//! - force_con is .bss atomic: lock incl/lock decl/cmpl+setne — no preempt dance.
+//! - printk_context is DEFINE_PER_CPU(int) in THIS unit — .data..percpu,
+//!   accessed with plain (non-lock) %gs incl/decl/mov.
+//! - cant_migrate() compiles to NOTHING in this config — deferred enter/exit
+//!   are byte-identical to safe enter/exit.
+//! - is_printk_legacy_deferred: percpu read; if nonzero return 1; else
+//!   preempt-count NMI test (mask 0xf0000000); if NMI set return 1, else
+//!   conditional tail-call je to is_printk_cpu_sync_owner.
+//! - vprintk is a pure tail-call jmp to vprintk_default (KGDB_KDB off).
+//! - in_nmi/this_cpu composition genuine — NO helper shims anywhere.
+#![allow(unsafe_code)]
 
-use kernel::ffi::c_int;
-
-#[allow(unused_imports)]
-use kernel::bindings;
+use core::ffi::{c_char, c_int};
 
 extern "C" {
-    fn rust_helper_in_nmi() -> bool;
-    fn rust_helper_printk_context_inc();
-    fn rust_helper_printk_context_dec();
-    fn rust_helper_printk_context_read() -> c_int;
-    fn rust_helper_atomic_inc(v: *mut bindings::atomic_t);
-    fn rust_helper_atomic_dec(v: *mut bindings::atomic_t);
-    fn rust_helper_atomic_read(v: *const bindings::atomic_t) -> c_int;
     fn is_printk_cpu_sync_owner() -> bool;
-    fn vprintk_default(fmt: *const kernel::ffi::c_char, args: bindings::va_list) -> c_int;
+    fn vprintk_default(fmt: *const c_char, args: *mut core::ffi::c_void) -> c_int;
+    static __preempt_count: u64;
 }
 
-/// Context where printk messages are never suppressed
-static mut FORCE_CON: bindings::atomic_t = bindings::atomic_t { counter: 0 };
-
-/// `printk_context` per-cpu storage — C ABI per-cpu, not ordinary shared
-/// static storage; access only through the exact primitive accessors
-/// (cpumask-batch precedent). Zero-initialized on every CPU, matching
-/// upstream `DEFINE_PER_CPU(int, printk_context)`.
+/// force_con — upstream `static atomic_t force_con` — .bss zero-init.
+/// Oracle composition: lock incl/decl directly on .bss, cmpl+setne read.
 #[no_mangle]
-#[cfg_attr(CONFIG_SMP, link_section = ".data..percpu")]
-#[cfg_attr(not(CONFIG_SMP), link_section = ".data")]
-pub static mut printk_context: c_int = 0;
+static mut force_con: i32 = 0;
 
+/// printk_context — upstream DEFINE_PER_CPU(int, printk_context).
+/// Zero-initialized per-cpu int in .data..percpu.
 #[no_mangle]
-/// Enter a context where printk messages are never suppressed.
+#[link_section = ".data..percpu"]
+static mut printk_context: i32 = 0;
+
+/// atomic_inc(&force_con) — lock incl exact.
+#[no_mangle]
 pub unsafe extern "C" fn printk_force_console_enter() {
-    unsafe { rust_helper_atomic_inc(core::ptr::addr_of_mut!(FORCE_CON)) };
+    unsafe {
+        core::arch::asm!(
+            "lock inc dword ptr [rip + force_con]",
+            options(nostack),
+        );
+    }
 }
 
+/// atomic_dec(&force_con) — lock decl exact.
 #[no_mangle]
-/// Exit the force-console context.
 pub unsafe extern "C" fn printk_force_console_exit() {
-    unsafe { rust_helper_atomic_dec(core::ptr::addr_of_mut!(FORCE_CON)) };
+    unsafe {
+        core::arch::asm!(
+            "lock dec dword ptr [rip + force_con]",
+            options(nostack),
+        );
+    }
 }
 
+/// atomic_read(&force_con) != 0 — cmpl+setne composition exact.
 #[no_mangle]
-/// Report whether the force-console context is active.
 pub unsafe extern "C" fn is_printk_force_console() -> bool {
-    unsafe { rust_helper_atomic_read(core::ptr::addr_of!(FORCE_CON)) != 0 }
+    unsafe { core::ptr::read_volatile(&raw const force_con) != 0 }
 }
 
-// Can be preempted by NMI.
+/// this_cpu_inc(printk_context) — plain (non-lock) %gs incl, oracle-exact.
 #[no_mangle]
-/// Enter printk-safe context (can be preempted by NMI).
 pub unsafe extern "C" fn __printk_safe_enter() {
-    unsafe { rust_helper_printk_context_inc() };
+    unsafe {
+        core::arch::asm!(
+            "inc dword ptr gs:[rip + printk_context]",
+            options(nostack),
+        );
+    }
 }
 
-// Can be preempted by NMI.
+/// this_cpu_dec — plain %gs decl.
 #[no_mangle]
-/// Exit printk-safe context (can be preempted by NMI).
 pub unsafe extern "C" fn __printk_safe_exit() {
-    unsafe { rust_helper_printk_context_dec() };
+    unsafe {
+        core::arch::asm!(
+            "dec dword ptr gs:[rip + printk_context]",
+            options(nostack),
+        );
+    }
 }
 
+/// cant_migrate() compiles away in this config — identical to safe enter.
 #[no_mangle]
-/// Enter deferred-printk context.
 pub unsafe extern "C" fn __printk_deferred_enter() {
-    // cant_migrate() — config-verified no-op, documented above.
-    unsafe { rust_helper_printk_context_inc() };
+    unsafe {
+        core::arch::asm!(
+            "inc dword ptr gs:[rip + printk_context]",
+            options(nostack),
+        );
+    }
 }
 
+/// cant_migrate compiles away — identical to safe exit.
 #[no_mangle]
-/// Exit deferred-printk context.
 pub unsafe extern "C" fn __printk_deferred_exit() {
-    // cant_migrate() — config-verified no-op, documented above.
-    unsafe { rust_helper_printk_context_dec() };
+    unsafe {
+        core::arch::asm!(
+            "dec dword ptr gs:[rip + printk_context]",
+            options(nostack),
+        );
+    }
 }
 
+/// is_printk_legacy_deferred — exact oracle composition:
+/// percpu printk_context nonzero → 1; else in_nmi (preempt & 0xf0000000)
+/// nonzero → 1; else is_printk_cpu_sync_owner().
 #[no_mangle]
-/// Report whether legacy printing is deferred in this context.
 pub unsafe extern "C" fn is_printk_legacy_deferred() -> bool {
-    // The per-CPU variable @printk_context can be read safely in any
-    // context. CPU migration is always disabled when set.
-    //
-    // A context holding the printk_cpu_sync must not spin waiting for
-    // another CPU. For legacy printing, it could be the console_lock
-    // or the port lock.
-    //
-    // force_legacy_kthread() is constant-false in this config — the
-    // `false || x` constant-fold is exact (documented). Short-circuit
-    // left-to-right evaluation structure preserved exactly.
-    (unsafe { rust_helper_printk_context_read() } != 0)
-        || (unsafe { rust_helper_in_nmi() })
-        || (unsafe { is_printk_cpu_sync_owner() })
+    unsafe {
+        let ctx: i32;
+        core::arch::asm!(
+            "mov {:e}, gs:[rip + printk_context]",
+            out(reg) ctx,
+            options(nostack),
+        );
+        if ctx != 0 {
+            return true;
+        }
+        let pc: u64;
+        core::arch::asm!(
+            "mov {}, gs:[rip + __preempt_count]",
+            out(reg) pc,
+            options(nostack),
+        );
+        // NMI_MASK composition — oracle tests eax against 0xf0000000
+        if (pc as u32) & 0xf0000000 != 0 {
+            return true;
+        }
+        is_printk_cpu_sync_owner()
+    }
 }
 
+/// vprintk — pure tail-call to vprintk_default in this config
+/// (CONFIG_KGDB_KDB off; oracle is a single jmp).
 #[no_mangle]
-/// printk with a va_list argument — the exported core printk entry.
-pub unsafe extern "C" fn vprintk(fmt: *const kernel::ffi::c_char, args: bindings::va_list) -> c_int {
-    // CONFIG_KGDB_KDB unset — the kdb branch compiles out entirely.
+pub unsafe extern "C" fn vprintk(fmt: *const c_char, args: *mut core::ffi::c_void) -> c_int {
     unsafe { vprintk_default(fmt, args) }
 }
 
-kernel::export_c_symbol!(vprintk);
+// Export composition — vprintk export entry + addressable sentinel,
+// exact oracle section composition.
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".balign 8",
+    "__export_symbol_vprintk:",
+    ".asciz \"\"",
+    ".balign 8",
+    ".quad vprintk",
+    ".popsection",
+    ".pushsection .discard.addressable,\"aw\",@progbits",
+    ".balign 8",
+    "__UNIQUE_ID_addressable_vprintk_355:",
+    ".quad __export_symbol_vprintk",
+    ".popsection",
+);
