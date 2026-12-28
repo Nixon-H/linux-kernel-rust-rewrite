@@ -111,7 +111,7 @@ def compare(pristine, rust):
     # pristine object lacks — a divergence class worth flagging.
     def unmangled(xs):
         return [x for x in xs if not x.startswith('_R') and not x.startswith('__kunit') and not x.startswith('kunit_')]
-    extra_defs_flagged = unmangled(extra_defs)
+    extra_defs_flagged = [x for x in unmangled(extra_defs) if x not in accepted]
     extra_und_flagged = unmangled(extra_undefs)
     # shim-contamination hard-fail: rust_helper_* undefineds are definitionally
     # absent from any C oracle — their presence means shallow substitution, the

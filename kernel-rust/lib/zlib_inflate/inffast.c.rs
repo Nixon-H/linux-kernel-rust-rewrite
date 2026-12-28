@@ -22,7 +22,7 @@
 //!   CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS=y (direct u16 copies).
 #![allow(unsafe_code)]
 
-use core::ffi::{c_char, c_void};
+use core::ffi::c_void;
 
 /* z_stream offsets */
 const ZS_NEXT_IN: usize = 0x00;
@@ -76,13 +76,6 @@ unsafe fn store_u32(base: *mut u8, offset: usize, value: u32) {
 }
 
 #[inline(always)]
-unsafe fn load_i32(base: *const u8, offset: usize) -> i32 {
-    // SAFETY: the caller supplies an object pointer for which this oracle-
-    // verified member offset is in bounds and naturally aligned.
-    unsafe { core::ptr::read(base.add(offset) as *const i32) }
-}
-
-#[inline(always)]
 unsafe fn store_i32(base: *mut u8, offset: usize, value: i32) {
     // SAFETY: the caller supplies an object pointer for which this oracle-
     // verified member offset is in bounds and naturally aligned.
@@ -131,20 +124,29 @@ unsafe fn store_const_ptr(base: *mut u8, offset: usize, value: *const u8) {
     unsafe { core::ptr::write(base.add(offset) as *mut *const u8, value) }
 }
 
-/// Read one decoding-table entry as `(op, bits, val)`.
+/// C-layout decoding-table entry mirrored from `inftrees.h`: op+0, bits+1,
+/// val+2, four bytes total with two-byte alignment. This is a fixed zlib ABI
+/// layout, not a kernel randstruct layout.
+#[repr(C)]
+#[derive(Copy, Clone)]
+struct CodeEntry {
+    op: u8,
+    bits: u8,
+    val: u16,
+}
+
+const _: () = assert!(core::mem::size_of::<CodeEntry>() == 4);
+const _: () = assert!(core::mem::align_of::<CodeEntry>() == 2);
+const _: () = assert!(core::mem::offset_of!(CodeEntry, op) == 0);
+const _: () = assert!(core::mem::offset_of!(CodeEntry, bits) == 1);
+const _: () = assert!(core::mem::offset_of!(CodeEntry, val) == 2);
+
+/// Read one decoding-table entry.
 #[inline(always)]
-unsafe fn read_code(entry: *const u8) -> (u8, u8, u16) {
-    // SAFETY: inflate decoding tables are arrays of packed four-byte entries
-    // in the upstream layout; val at +2 is aligned in every real table but is
-    // read unaligned here to make the composition independent of Rust type
-    // layout. x86 lowers this to the same word load as the oracle.
-    unsafe {
-        (
-            core::ptr::read(entry),
-            core::ptr::read(entry.add(1)),
-            core::ptr::read_unaligned(entry.add(2) as *const u16),
-        )
-    }
+unsafe fn read_code(entry: *const u8) -> CodeEntry {
+    // SAFETY: inflate decoding tables are arrays of four-byte `code` entries
+    // with at least two-byte alignment, exactly matching `CodeEntry`.
+    unsafe { core::ptr::read(entry as *const CodeEntry) }
 }
 
 /// Exact upstream `inflate_fast` semantics.
@@ -184,7 +186,7 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
         let dcode = load_const_ptr(state, IS_DISTCODE);
         let lmask = 1u32.wrapping_shl(load_u32(state, IS_LENBITS)).wrapping_sub(1);
         let dmask = 1u32.wrapping_shl(load_u32(state, IS_DISTBITS)).wrapping_sub(1);
-        let mut this: (u8, u8, u16);
+        let mut this: CodeEntry;
         let mut op: u32;
         let mut len: u32;
         let mut dist: u32;
@@ -203,17 +205,17 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
             }
             this = read_code(lcode.add((hold as u32 & lmask) as usize * 4));
             'dolen: loop {
-                op = this.1 as u32;
+                op = this.bits as u32;
                 hold = hold.wrapping_shr(op);
                 bits = bits.wrapping_sub(op);
-                op = this.0 as u32;
+                op = this.op as u32;
                 if op == 0 {
                     /* literal */
-                    *out = this.2 as u8;
+                    *out = this.val as u8;
                     out = out.add(1);
                 } else if op & 16 != 0 {
                     /* length base */
-                    len = this.2 as u32;
+                    len = this.val as u32;
                     op &= 15;
                     if op != 0 {
                         if bits < op {
@@ -238,13 +240,13 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                     this = read_code(dcode.add((hold as u32 & dmask) as usize * 4));
                     /* dodist: */
                     loop {
-                        op = this.1 as u32;
+                        op = this.bits as u32;
                         hold = hold.wrapping_shr(op);
                         bits = bits.wrapping_sub(op);
-                        op = this.0 as u32;
+                        op = this.op as u32;
                         if op & 16 != 0 {
                             /* distance base */
-                            dist = this.2 as u32;
+                            dist = this.val as u32;
                             op &= 15;
                             if bits < op {
                                 hold = hold.wrapping_add((*in_ as u64).wrapping_shl(bits));
@@ -267,8 +269,9 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                                 op = dist.wrapping_sub(op);
                                 if op > whave {
                                     core::arch::asm!(
-                                        "mov qword ptr [{0}+0x30], offset .rodata.str1.1",
+                                        "mov qword ptr [{0}+{off}], offset .rodata.str1.1",
                                         in(reg) strm,
+                                        off = const ZS_MSG,
                                         options(nostack)
                                     );
                                     store_i32(state, IS_MODE, BAD);
@@ -364,7 +367,6 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                                     if len > 1 {
                                         *out = *from;
                                         out = out.add(1);
-                                        from = from.add(1);
                                     }
                                 }
                             } else {
@@ -421,22 +423,22 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                                 if len & 1 != 0 {
                                     *out = *from;
                                     out = out.add(1);
-                                    from = from.add(1);
                                 }
                             }
                             break;
                         } else if op & 64 == 0 {
                             /* second-level distance code */
                             this = read_code(dcode.add(
-                                this.2 as u32 .wrapping_add(
+                                (this.val as u32).wrapping_add(
                                     (hold as u32) & 1u32.wrapping_shl(op).wrapping_sub(1),
                                 ) as usize * 4,
                             ));
                             continue;
                         } else {
                             core::arch::asm!(
-                                "mov qword ptr [{0}+0x30], offset .rodata.str1.1+0x1e",
+                                "mov qword ptr [{0}+{off}], offset .rodata.str1.1+0x1e",
                                 in(reg) strm,
+                                off = const ZS_MSG,
                                 options(nostack)
                             );
                             store_i32(state, IS_MODE, BAD);
@@ -446,7 +448,7 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                 } else if op & 64 == 0 {
                     /* second-level length code */
                     this = read_code(lcode.add(
-                        this.2 as u32 .wrapping_add(
+                        (this.val as u32).wrapping_add(
                             (hold as u32) & 1u32.wrapping_shl(op).wrapping_sub(1),
                         ) as usize * 4,
                     ));
@@ -457,8 +459,9 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                     break 'outer;
                 } else {
                     core::arch::asm!(
-                        "mov qword ptr [{0}+0x30], offset .rodata.str1.1+0x34",
+                        "mov qword ptr [{0}+{off}], offset .rodata.str1.1+0x34",
                         in(reg) strm,
+                        off = const ZS_MSG,
                         options(nostack)
                     );
                     store_i32(state, IS_MODE, BAD);
@@ -496,6 +499,6 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
         };
         store_u64(strm, ZS_AVAIL_OUT, avail_out as u32 as u64);
         store_u64(state, IS_HOLD, hold);
-        store_i32(state, IS_BITS, bits as i32);
+        store_u32(state, IS_BITS, bits);
     }
 }
