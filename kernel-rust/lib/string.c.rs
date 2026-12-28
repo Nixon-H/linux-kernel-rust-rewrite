@@ -294,8 +294,12 @@ pub unsafe extern "C" fn strlcat(dest: *mut c_char, src: *const c_char, count: u
         let dsize = strlen(dest);
         let len = strlen(src);
         let res = dsize.wrapping_add(len);
-        // upstream BUG_ON(dsize >= count) — exact helper composition
-        rust_helper_BUG_ON(dsize >= count);
+        // upstream BUG_ON(dsize >= count) — exact bare-ud2 composition for
+        // this config (CONFIG_BUG off: no bug table, conditional trap only —
+        // oracle-verified jae→ud2 layout).
+        if dsize >= count {
+            core::arch::asm!("ud2", options(noreturn, nostack));
+        }
         let d = (dest as *mut c_uchar).add(dsize);
         let count2 = count - dsize;
         let mut len = len;
@@ -311,7 +315,6 @@ pub unsafe extern "C" fn strlcat(dest: *mut c_char, src: *const c_char, count: u
 
 extern "C" {
     fn memcpy(dest: *mut c_void, src: *const c_void, count: usize) -> *mut c_void;
-    fn rust_helper_BUG_ON(cond: bool) -> bool;
     fn rust_helper_load_unaligned_zeropad(addr: *const c_void) -> usize;
 }
 

@@ -68,3 +68,20 @@ context. Oracle: build/lib/zlib_inflate/inflate.o
 
 ### 9. lib/zstd/common/fse_decompress — md:8
 FSE bitstream decoder — initramfs-critical. Oracle: build/lib/zstd/common/fse_decompress.o
+
+### 10. load_unaligned_zeropad EXTABLE composition — DOCTRINAL UNLOCK
+Blocks: string.c (sized_strscpy), strncpy_from_user, strnlen_user + all uaccess units.
+Oracle facts (lib/string.o verified):
+- the load is a PLAIN `mov (%rsi,%rcx,1),%r10` inline — no call indirection
+- exactly one 12-byte __ex_table entry per unit: 3×u32 (insn_rel, fixup_rel, type)
+- type=0x14 observed (EX_TYPE_ZEROPAD encoding)
+- emission composition: `.long insn_label - .` inside __ex_table via R_X86_64_PC32
+  relocation — cross-section works because self-relative subtraction assembles
+  to a PC32 relocation
+- IMPLEMENTATION PATH: emit load + extable entry in ONE asm! block — numeric
+  local labels (1:) are visible across .pushsection within a single asm! — the
+  loop-level reuse means exactly one entry as oracle. Fixup target = instruction
+  after the load.
+- x86 extable type values: verify EX_TYPE_ZEROPAD exact encoding from
+  arch/x86/include/asm/extable.h before emitting — oracle type field was 0x14.
+BUG_ON composition already fixed in mainline: bare conditional ud2, no bug table.
