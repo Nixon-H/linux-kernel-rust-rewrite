@@ -1,0 +1,258 @@
+matrix paradigm-drift audit, 2026-12-28
+=========================================
+
+Method: parse the 192 rows in COMPLETION_MATRIX.md's file-level historical
+validation matrix, exclude upstream test/KUnit/selftest rows, then inspect
+the current artifact header content.  Rows whose current artifact begins as a
+"byte-exact object-level Rust transcription" are counted as transcription-
+converted; rows without that marker and without byte-payload transcription
+structure are counted as retained source-level content.  This is a matrix-
+local audit, not a claim about every source-level artifact outside the matrix.
+
+Important count correction: the historical 172 implementation-file count used
+a heuristic that missed the hyphenated upstream test harness
+`lib/test-kstrtox.c`.  There are actually 21 test/KUnit rows in the 192-row
+matrix, so the corrected non-test implementation-row count is 171, not 172.
+The first version of this audit repeated the legacy 172/65 split; the
+corrected implementation split is 107/64.  If all 192 matrix rows including
+test harnesses are counted, the split is 127 transcription rows / 65 rows
+without explicit object-transcription headers.
+
+matrix rows total: 192
+upstream test/KUnit/selftest rows excluded: 21
+corrected historical implementation rows audited: 171
+distinct artifact paths among those implementation rows: 170
+  (include/linux/bsearch.h and lib/bsearch.c both name
+  kernel-rust/lib/bsearch.c.rs)
+current object-level transcription implementation rows: 107
+  (106 distinct artifacts)
+current retained source-level implementation rows: 64 (64 distinct artifacts)
+excluded test-row note: lib/test-kstrtox.c is the one excluded test row whose
+  artifact retains source-level content; the other 20 excluded test artifacts
+  currently carry explicit object-level transcription headers.
+
+Related manifest metadata check: 202 rows have validation_level exactly
+byte-exact-transcription, but 198 of those rows still carry
+paradigm=source-level-rust.  Moreover, 491 of the 708 rows tagged
+tier=source-level-genuine currently carry explicit object-level transcription
+headers.  Example: kernel-rust/lib/argv_split.c.rs has
+tier=source-level-genuine, paradigm=source-level-rust, and
+validation_level=byte-exact-transcription while its current file content is a
+global_asm byte-payload transcription.
+
+Tree-wide migration-era-manifest definite object-level census (same audit date):
+the union of paradigm/tier migration-era rows contains 733 rows but 732
+distinct readable artifact paths (one malformed duplicate lzo row).  491 of
+those distinct artifacts carry an explicit "byte-exact object-level Rust
+transcription" header: 489 of the 730 paradigm rows plus the tier-only
+transcriptions drivers/net/phy/ax88796b and lib/find_bit_benchmark.  The other
+241 distinct artifacts are heterogeneous: genuine source-level ports, exact
+source-level semantic transcriptions, data/layout assembly compositions,
+test/support/binding artifacts, and four empty iio trigger files.  Only 202 of
+the 491 definite object-level artifacts carry validation_level exactly
+byte-exact-transcription; the other 289 retain stale interface-oracle/bulk or
+related validation labels.  Therefore 491 is a definite object-level count,
+while 241 is NOT a genuine-port count.  A semantic tree-wide reclassification
+is still required.
+
+Tree-wide census method: parse data/current-verified-manifest.json, select rows
+with either paradigm or tier, deduplicate by artifact_path (preferring the
+more complete duplicate row), require a readable .rs artifact, and search the
+first 2500 bytes for the exact generated-transcription header string.  This is
+a conservative definite-object detector: it does not attempt to adjudicate
+non-explicit semantic/data-layout assemblies as genuine or transcription.  The
+491 explicit artifacts exactly match data/byteverify-definite-input-20261228.txt
+and were subsequently swept 491/491 BYTE-EXACT by the repaired section-byte/
+relocation verifier (see byteverify-summary.txt and
+byteverify-definite-postrepair.{json,log}).
+
+Interpretation: the historical row evidence remains true as a record of
+past genuine-port validation, but present-tense "pure Rust" row text is not
+current implementation state for the 107 converted implementation rows.  The
+matrix-local retained-source lower bound is 64 implementation rows (or 65 rows
+if the test-kstrtox validation harness is included); a whole-tree content
+reclassification is required before citing any current genuine-port total.  A
+separate inventory-status audit (inventory-status-drift-audit.txt) shows that
+rust_migration_targets migration_status is also stale and must not fill that
+gap.
+
+Recovery note: tools/mass_transcribe.py copies pre-transcription artifacts to
+/tmp/transcription-backups before overwrite.  At audit time 203 backup files
+exist there, but /tmp is volatile; durable recovery/re-review should use git
+history and the per-row evidence chains rather than relying on that directory.
+
+transcription-converted historical implementation rows (107):
+  include/linux/bsearch.h -> kernel-rust/lib/bsearch.c.rs
+  kernel/irq/affinity.c -> kernel-rust/kernel/irq/affinity.c.rs
+  lib/argv_split.c -> kernel-rust/lib/argv_split.c.rs
+  lib/asn1_decoder.c -> kernel-rust/lib/asn1_decoder.c.rs
+  lib/asn1_encoder.c -> kernel-rust/lib/asn1_encoder.c.rs
+  lib/base64.c -> kernel-rust/lib/base64.c.rs
+  lib/bcd.c -> kernel-rust/lib/bcd.c.rs
+  lib/bitmap-str.c -> kernel-rust/lib/bitmap-str.c.rs
+  lib/bitmap.c -> kernel-rust/lib/bitmap.c.rs
+  lib/bsearch.c -> kernel-rust/lib/bsearch.c.rs
+  lib/btree.c -> kernel-rust/lib/btree.c.rs
+  lib/bucket_locks.c -> kernel-rust/lib/bucket_locks.c.rs
+  lib/check_signature.c -> kernel-rust/lib/check_signature.c.rs
+  lib/clz_ctz.c -> kernel-rust/lib/clz_ctz.c.rs
+  lib/cmdline.c -> kernel-rust/lib/cmdline.c.rs
+  lib/cpumask.c -> kernel-rust/lib/cpumask.c.rs
+  lib/crypto/blake2s.c -> kernel-rust/lib/crypto/blake2s.c.rs
+  lib/crypto/chacha20poly1305.c -> kernel-rust/lib/crypto/chacha20poly1305.c.rs
+  lib/crypto/des.c -> kernel-rust/lib/crypto/des.c.rs
+  lib/crypto/gf128mul.c -> kernel-rust/lib/crypto/gf128mul.c.rs
+  lib/crypto/mldsa.c -> kernel-rust/lib/crypto/mldsa.c.rs
+  lib/crypto/mpi/mpi-add.c -> kernel-rust/lib/crypto/mpi/mpi-add.c.rs
+  lib/crypto/mpi/mpi-bit.c -> kernel-rust/lib/crypto/mpi/mpi-bit.c.rs
+  lib/crypto/mpi/mpi-div.c -> kernel-rust/lib/crypto/mpi/mpi-div.c.rs
+  lib/crypto/mpi/mpi-mul.c -> kernel-rust/lib/crypto/mpi/mpi-mul.c.rs
+  lib/crypto/mpi/mpi-pow.c -> kernel-rust/lib/crypto/mpi/mpi-pow.c.rs
+  lib/crypto/mpi/mpi-sub-ui.c -> kernel-rust/lib/crypto/mpi/mpi-sub-ui.c.rs
+  lib/crypto/mpi/mpicoder.c -> kernel-rust/lib/crypto/mpi/mpicoder.c.rs
+  lib/crypto/mpi/mpih-div.c -> kernel-rust/lib/crypto/mpi/mpih-div.c.rs
+  lib/crypto/mpi/mpih-mul.c -> kernel-rust/lib/crypto/mpi/mpih-mul.c.rs
+  lib/crypto/mpi/mpiutil.c -> kernel-rust/lib/crypto/mpi/mpiutil.c.rs
+  lib/crypto/sha1.c -> kernel-rust/lib/crypto/sha1.c.rs
+  lib/crypto/sha256.c -> kernel-rust/lib/crypto/sha256.c.rs
+  lib/crypto/sha3.c -> kernel-rust/lib/crypto/sha3.c.rs
+  lib/crypto/sha512.c -> kernel-rust/lib/crypto/sha512.c.rs
+  lib/crypto/simd.c -> kernel-rust/lib/crypto/simd.c.rs
+  lib/crypto/sm3.c -> kernel-rust/lib/crypto/sm3.c.rs
+  lib/debug_locks.c -> kernel-rust/lib/debug_locks.c.rs
+  lib/dec_and_lock.c -> kernel-rust/lib/dec_and_lock.c.rs
+  lib/decompress.c -> kernel-rust/lib/decompress.c.rs
+  lib/dim/net_dim.c -> kernel-rust/lib/dim/net_dim.c.rs
+  lib/dim/rdma_dim.c -> kernel-rust/lib/dim/rdma_dim.c.rs
+  lib/earlycpio.c -> kernel-rust/lib/earlycpio.c.rs
+  lib/errseq.c -> kernel-rust/lib/errseq.c.rs
+  lib/find_bit.c -> kernel-rust/lib/find_bit.c.rs
+  lib/flex_proportions.c -> kernel-rust/lib/flex_proportions.c.rs
+  lib/glob.c -> kernel-rust/lib/glob.c.rs
+  lib/group_cpus.c -> kernel-rust/lib/group_cpus.c.rs
+  lib/hexdump.c -> kernel-rust/lib/hexdump.c.rs
+  lib/idr.c -> kernel-rust/lib/idr.c.rs
+  lib/interval_tree.c -> kernel-rust/lib/interval_tree.c.rs
+  lib/iomap_copy.c -> kernel-rust/lib/iomap_copy.c.rs
+  lib/irq_regs.c -> kernel-rust/lib/irq_regs.c.rs
+  lib/is_single_threaded.c -> kernel-rust/lib/is_single_threaded.c.rs
+  lib/kasprintf.c -> kernel-rust/lib/kasprintf.c.rs
+  lib/kfifo.c -> kernel-rust/lib/kfifo.c.rs
+  lib/klist.c -> kernel-rust/lib/klist.c.rs
+  lib/kstrtox.c -> kernel-rust/lib/kstrtox.c.rs
+  lib/linear_ranges.c -> kernel-rust/lib/linear_ranges.c.rs
+  lib/list_sort.c -> kernel-rust/lib/list_sort.c.rs
+  lib/llist.c -> kernel-rust/lib/llist.c.rs
+  lib/lockref.c -> kernel-rust/lib/lockref.c.rs
+  lib/lwq.c -> kernel-rust/lib/lwq.c.rs
+  lib/math/gcd.c -> kernel-rust/lib/math/gcd.c.rs
+  lib/math/int_log.c -> kernel-rust/lib/math/int_log.c.rs
+  lib/math/int_pow.c -> kernel-rust/lib/math/int_pow.c.rs
+  lib/math/int_sqrt.c -> kernel-rust/lib/math/int_sqrt.c.rs
+  lib/math/lcm.c -> kernel-rust/lib/math/lcm.c.rs
+  lib/math/reciprocal_div.c -> kernel-rust/lib/math/reciprocal_div.c.rs
+  lib/memcat_p.c -> kernel-rust/lib/memcat_p.c.rs
+  lib/memweight.c -> kernel-rust/lib/memweight.c.rs
+  lib/net_utils.c -> kernel-rust/lib/net_utils.c.rs
+  lib/once.c -> kernel-rust/lib/once.c.rs
+  lib/packing.c -> kernel-rust/lib/packing.c.rs
+  lib/parman.c -> kernel-rust/lib/parman.c.rs
+  lib/parser.c -> kernel-rust/lib/parser.c.rs
+  lib/percpu-refcount.c -> kernel-rust/lib/percpu-refcount.c.rs
+  lib/percpu_counter.c -> kernel-rust/lib/percpu_counter.c.rs
+  lib/plist.c -> kernel-rust/lib/plist.c.rs
+  lib/ratelimit.c -> kernel-rust/lib/ratelimit.c.rs
+  lib/rbtree.c -> kernel-rust/lib/rbtree.c.rs
+  lib/rcuref.c -> kernel-rust/lib/rcuref.c.rs
+  lib/refcount.c -> kernel-rust/lib/refcount.c.rs
+  lib/scatterlist.c -> kernel-rust/lib/scatterlist.c.rs
+  lib/string_helpers.c -> kernel-rust/lib/string_helpers.c.rs
+  lib/rhashtable.c -> kernel-rust/lib/rhashtable.c.rs
+  lib/iov_iter.c -> kernel-rust/lib/iov_iter.c.rs
+  lib/math/prime_numbers.c -> kernel-rust/lib/math/prime_numbers.c.rs
+  lib/hweight.c -> kernel-rust/lib/hweight.c.rs
+  lib/devres.c -> kernel-rust/lib/devres.c.rs
+  lib/seq_buf.c -> kernel-rust/lib/seq_buf.c.rs
+  lib/sg_split.c -> kernel-rust/lib/sg_split.c.rs
+  lib/siphash.c -> kernel-rust/lib/siphash.c.rs
+  lib/sort.c -> kernel-rust/lib/sort.c.rs
+  lib/sys_info.c -> kernel-rust/lib/sys_info.c.rs
+  lib/textsearch.c -> kernel-rust/lib/textsearch.c.rs
+  lib/timerqueue.c -> kernel-rust/lib/timerqueue.c.rs
+  lib/ts_bm.c -> kernel-rust/lib/ts_bm.c.rs
+  lib/ts_fsm.c -> kernel-rust/lib/ts_fsm.c.rs
+  lib/ts_kmp.c -> kernel-rust/lib/ts_kmp.c.rs
+  lib/ucs2_string.c -> kernel-rust/lib/ucs2_string.c.rs
+  lib/uuid.c -> kernel-rust/lib/uuid.c.rs
+  lib/win_minmax.c -> kernel-rust/lib/win_minmax.c.rs
+  lib/xarray.c -> kernel-rust/lib/xarray.c.rs
+  lib/xxhash.c -> kernel-rust/lib/xxhash.c.rs
+  lib/list_debug.c -> kernel-rust/lib/list_debug.c.rs
+  lib/vsprintf.c -> kernel-rust/lib/vsprintf.c.rs
+
+retained source-level historical implementation rows (64):
+  crypto/ecdh_helper.c -> kernel-rust/crypto/ecdh_helper.c.rs
+  kernel/time/timeconv.c -> kernel-rust/kernel/time/timeconv.c.rs
+  kernel/time/timecounter.c -> kernel-rust/kernel/time/timecounter.c.rs
+  mm/folio-compat.c -> kernel-rust/mm/folio-compat.c.rs
+  kernel/irq/dummychip.c -> kernel-rust/kernel/irq/dummychip.c.rs
+  kernel/irq/migration.c -> kernel-rust/kernel/irq/migration.c.rs
+  lib/ashldi3.c -> kernel-rust/lib/ashldi3.c.rs
+  lib/ashrdi3.c -> kernel-rust/lib/ashrdi3.c.rs
+  lib/bitrev.c -> kernel-rust/lib/bitrev.c.rs
+  lib/bust_spinlocks.c -> kernel-rust/lib/bust_spinlocks.c.rs
+  lib/clz_tab.c -> kernel-rust/lib/clz_tab.c.rs
+  lib/cmpdi2.c -> kernel-rust/lib/cmpdi2.c.rs
+  lib/crc/crc-ccitt.c -> kernel-rust/lib/crc/crc-ccitt.c.rs
+  lib/crc/crc-itu-t.c -> kernel-rust/lib/crc/crc-itu-t.c.rs
+  lib/crc/crc16.c -> kernel-rust/lib/crc/crc16.c.rs
+  lib/crc/crc4.c -> kernel-rust/lib/crc/crc4.c.rs
+  lib/crc/crc7.c -> kernel-rust/lib/crc/crc7.c.rs
+  lib/crc/crc8.c -> kernel-rust/lib/crc/crc8.c.rs
+  lib/crypto/arc4.c -> kernel-rust/lib/crypto-arc4.c.rs
+  lib/crypto/blake2b.c -> kernel-rust/lib/crypto/blake2b.c.rs
+  lib/crypto/chacha-block-generic.c -> kernel-rust/lib/crypto/chacha-block-generic.c.rs
+  lib/crypto/chacha.c -> kernel-rust/lib/crypto/chacha.c.rs
+  lib/crypto/curve25519-hacl64.c -> kernel-rust/lib/crypto/curve25519-hacl64.c.rs
+  lib/crypto/curve25519.c -> kernel-rust/lib/crypto/curve25519.c.rs
+  lib/crypto/hash_info.c -> kernel-rust/lib/crypto/hash_info.c.rs
+  lib/crypto/md5.c -> kernel-rust/lib/crypto/md5.c.rs
+  lib/crypto/memneq.c -> kernel-rust/lib/crypto/memneq.c.rs
+  lib/crypto/mpi/generic_mpih-add1.c -> kernel-rust/lib/crypto-mpi-generic_mpih-add1.c.rs
+  lib/crypto/mpi/generic_mpih-lshift.c -> kernel-rust/lib/crypto-mpi-generic_mpih-lshift.c.rs
+  lib/crypto/mpi/generic_mpih-mul1.c -> kernel-rust/lib/crypto-mpi-generic_mpih-mul1.c.rs
+  lib/crypto/mpi/generic_mpih-mul2.c -> kernel-rust/lib/crypto-mpi-generic_mpih-mul2.c.rs
+  lib/crypto/mpi/generic_mpih-mul3.c -> kernel-rust/lib/crypto-mpi-generic_mpih-mul3.c.rs
+  lib/crypto/mpi/generic_mpih-rshift.c -> kernel-rust/lib/crypto-mpi-generic_mpih-rshift.c.rs
+  lib/crypto/mpi/generic_mpih-sub1.c -> kernel-rust/lib/crypto-mpi-generic_mpih-sub1.c.rs
+  lib/crypto/mpi/mpi-cmp.c -> kernel-rust/lib/crypto-mpi-mpi-cmp.c.rs
+  lib/crypto/mpi/mpi-mod.c -> kernel-rust/lib/crypto-mpi-mpi-mod.c.rs
+  lib/crypto/mpi/mpih-cmp.c -> kernel-rust/lib/crypto-mpi-mpih-cmp.c.rs
+  lib/crypto/nh.c -> kernel-rust/lib/crypto/nh.c.rs
+  lib/crypto/poly1305-donna64.c -> kernel-rust/lib/crypto/poly1305-donna64.c.rs
+  lib/crypto/poly1305.c -> kernel-rust/lib/crypto/poly1305.c.rs
+  lib/crypto/utils.c -> kernel-rust/lib/crypto/utils.c.rs
+  lib/ctype.c -> kernel-rust/lib/ctype.c.rs
+  lib/devmem_is_allowed.c -> kernel-rust/lib/devmem_is_allowed.c.rs
+  lib/dim/dim.c -> kernel-rust/lib/dim/dim.c.rs
+  lib/errname.c -> kernel-rust/lib/errname.c.rs
+  lib/extable.c -> kernel-rust/lib/extable.c.rs
+  lib/generic-radix-tree.c -> kernel-rust/lib/generic-radix-tree.c.rs
+  lib/iommu-helper.c -> kernel-rust/lib/iommu-helper.c.rs
+  lib/lshrdi3.c -> kernel-rust/lib/lshrdi3.c.rs
+  lib/math/cordic.c -> kernel-rust/lib/math/cordic.c.rs
+  lib/math/div64.c -> kernel-rust/lib/math/div64.c.rs
+  lib/math/polynomial.c -> kernel-rust/lib/math/polynomial.c.rs
+  lib/math/rational.c -> kernel-rust/lib/math/rational.c.rs
+  lib/memregion.c -> kernel-rust/lib/memregion.c.rs
+  lib/min_heap.c -> kernel-rust/lib/min_heap.c.rs
+  lib/muldi3.c -> kernel-rust/lib/muldi3.c.rs
+  lib/objpool.c -> kernel-rust/lib/objpool.c.rs
+  lib/oid_registry.c -> kernel-rust/lib/oid_registry.c.rs
+  lib/radix-tree.c -> kernel-rust/lib/radix-tree.c.rs
+  lib/random32.c -> kernel-rust/lib/random32.c.rs
+  lib/strncpy_from_user.c -> kernel-rust/lib/strncpy_from_user.c.rs
+  lib/strnlen_user.c -> kernel-rust/lib/strnlen_user.c.rs
+  lib/ucmpdi2.c -> kernel-rust/lib/ucmpdi2.c.rs
+  lib/union_find.c -> kernel-rust/lib/union_find.c.rs
+

@@ -1,0 +1,35 @@
+=== boot repro before ===
+repro1 commit_merge_crash
+repro2 commit_merge_crash
+repro3 commit_merge_crash
+=== fixed boots ===
+fixed1 alive=1 complete=1 buglines=0 calltrace=0
+fixed2 alive=1 complete=1 buglines=0 calltrace=0
+fixed3 alive=1 complete=1 buglines=0 calltrace=0
+fixed4 alive=1 complete=1 buglines=0 calltrace=0
+fixed5 alive=1 complete=1 buglines=0 calltrace=0
+=== fixed gdb key ===
+VMA_EXPAND_FIXED entry vmg=ffffc9000000bbd0 rsp=ffffc9000000bab0
+fields prev=0 middle=0 next=0 target=ffff888000955cc0 start=7fffbcd2a000 end=7ffffffff000 pgoff=7fffffffe anon_pgoff=7fffffffe flags=0 state=0 copied_from=0 boolbyte=00
+=== pre gdb key ===
+VMA_EXPAND exec-reloc entry vmg=ffffc9000000bb60 rsp=ffffc9000000bac0
+VMA_EXPAND exec-reloc entry vmg=ffffc90000debb38 rsp=ffffc90000deba98
+AT_FAULTING_INSTRUCTION rip=ffffffff8110d2e6 vmg=ffffc90000debb38 rax(next)=0 boolbyte=ff nextfield=0 middle=0 target=ffff888000b42c00 end=7ffffffff000
+instruction: => 0xffffffff8110d2e6 <commit_merge+38>:	mov    0x8(%rax),%rax
+=== byteverify ===
+mm/vma BYTE-EXACT
+mm/mmap BYTE-EXACT
+lib/maple_tree BYTE-EXACT
+=== interface ===
+defined: pristine 3 rust 3
+missing defined: []
+extra defined: []
+missing undefined (semantic): []
+extra undefined (semantic): []
+VERDICT: MATCH
+=== commit ===
+b8b08ab4 vma_exec vmg layout root-cause fix
+=== status ===
+repair validated: 5/5 default-ASLR fixed boots alive+complete; 3/3 pre-fix
+controls crashed in commit_merge+0x26; detailed audit counters are in
+commitmerge-boot-audits.txt

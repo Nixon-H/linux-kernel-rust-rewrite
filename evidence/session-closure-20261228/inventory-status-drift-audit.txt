@@ -1,0 +1,47 @@
+inventory status drift audit, 2026-12-28/29
+method: compare data/rust_migration_targets.jsonl.gz current rows with the 192-row historical validation matrix in COMPLETION_MATRIX.md
+inventory generated_at summary: 2026-12-22T12:05:00Z (data/rust_migration_targets_summary.json)
+inventory current status counts: {'NOT_APPLICABLE': 30153, 'NOT_STARTED': 65775, 'VERIFIED': 165}
+matrix rows: 192 corrected non-test implementation rows: 171 test/KUnit rows: 21
+all matrix rows inventory statuses: {'VERIFIED': 165, 'NOT_STARTED': 27}
+implementation rows inventory statuses: {'VERIFIED': 157, 'NOT_STARTED': 14}
+test rows inventory statuses: {'VERIFIED': 8, 'NOT_STARTED': 13}
+corrected implementation rows still NOT_STARTED in inventory: 14
+  impl-not-started kernel/time/timecounter.c
+  impl-not-started mm/folio-compat.c
+  impl-not-started kernel/irq/dummychip.c
+  impl-not-started kernel/irq/migration.c
+  impl-not-started kernel/irq/affinity.c
+  impl-not-started lib/rhashtable.c
+  impl-not-started lib/iov_iter.c
+  impl-not-started lib/math/prime_numbers.c
+  impl-not-started lib/hweight.c
+  impl-not-started lib/strncpy_from_user.c
+  impl-not-started lib/strnlen_user.c
+  impl-not-started lib/devres.c
+  impl-not-started lib/list_debug.c
+  impl-not-started lib/vsprintf.c
+test rows marked VERIFIED in inventory: 8
+  test-verified lib/math/test_div64.c
+  test-verified lib/math/test_mul_u64_u64_div_u64.c
+  test-verified lib/math/tests/gcd_kunit.c
+  test-verified lib/math/tests/int_log_kunit.c
+  test-verified lib/math/tests/int_pow_kunit.c
+  test-verified lib/math/tests/int_sqrt_kunit.c
+  test-verified lib/math/tests/polynomial_kunit.c
+  test-verified lib/math/tests/rational_kunit.c
+test rows still NOT_STARTED in inventory: 13
+  test-not-started lib/test_memcat_p.c
+  test-not-started lib/test_ida.c
+  test-not-started lib/test_hexdump.c
+  test-not-started lib/interval_tree_test.c
+  test-not-started lib/rbtree_test.c
+  test-not-started lib/test-kstrtox.c
+  test-not-started lib/tests/kunit_iov_iter.c
+  test-not-started lib/test_rhashtable.c
+  test-not-started lib/tests/bitops_kunit.c
+  test-not-started lib/test_objpool.c
+  test-not-started lib/tests/overflow_kunit.c
+  test-not-started lib/tests/test_ratelimit.c
+  test-not-started lib/tests/printf_kunit.c
+interpretation: the often quoted 172 verified / 65,768 NOT_STARTED pair is a derived historical batch-0154 complement, not the current jsonl status count.  The current jsonl has 165 VERIFIED and 65,775 NOT_STARTED because later matrix rows were never flipped.  Neither count reflects current artifact paradigm: 107 of the 171 corrected implementation rows are now object-level transcriptions.  Treat inventory migration_status as stale accounting metadata pending schema reclassification, not as a genuine-port census.

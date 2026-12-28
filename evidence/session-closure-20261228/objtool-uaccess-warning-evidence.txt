@@ -1,0 +1,20 @@
+objtool UACCESS warning evidence, 2026-12-28
+=============================================
+
+Source: /tmp/kernel-build-vmaexec-fix.log (post-vma_exec repair vmlinux link).
+The link emitted seven UACCESS diagnostics plus a separate IBT note:
+
+  vmlinux.o: warning: objtool: rust_helper_copyio_user_read_access_begin+0x4: call to __access_ok() with UACCESS enabled
+  vmlinux.o: warning: objtool: .altinstr_replacement+0xe4a: redundant UACCESS disable
+  vmlinux.o: warning: objtool: rust_helper_iov_user_access_begin+0x4: call to __access_ok() with UACCESS enabled
+  vmlinux.o: warning: objtool: .altinstr_replacement+0xe7d: redundant UACCESS disable
+  vmlinux.o: warning: objtool: rust_helper_userstr_user_read_access_begin+0x4: call to __access_ok() with UACCESS enabled
+  vmlinux.o: warning: objtool: .altinstr_replacement+0xe86: redundant UACCESS disable
+  vmlinux.o: warning: objtool: .altinstr_replacement+0xe89: recursive UACCESS enable
+  vmlinux.o: warning: objtool: file already has .ibt_endbr_seal, skipping
+
+Interpretation: the first, third, and fifth lines are the three
+__access_ok-with-UACCESS-enabled diagnostics; the redundant-disable lines are
+three; the recursive-enable line is one.  The final .ibt_endbr_seal line is a
+separate objtool note, not an eighth UACCESS diagnostic.  The build continued
+to a ready bzImage.

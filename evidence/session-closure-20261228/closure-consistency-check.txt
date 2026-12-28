@@ -1,0 +1,12 @@
+closure consistency check, 2026-12-28/29
+postrepair byteverify evidence uses the final full per-section ordered relocation tuple comparator (offset,type,target/addend)
+matrix rows 192 testlike 21 implementation 171 implementation object 107 implementation nonexplicit 64
+implementation distinct artifact paths 170 object distinct 106 nonexplicit distinct 64
+union rows 733 distinct readable 732 explicit object 491 explicit annotated byte-exact 202 explicit stale/unannotated 289 nonexplicit 241
+tier source-level-genuine explicit object 491 nonexplicit 216 ; tier source-level-composition nonexplicit 1 ; no-tier nonexplicit 24
+definite input rows 491 unique units 491 result rows 491 keys equal True verdicts {'BYTE-EXACT': 491}
+zero issues all True
+input exactly explicit census True
+original input rows 196 intersection definite 191 orig outside definite ['crypto/aead', 'crypto/kpp', 'lib/crypto/md5', 'lib/math/div64', 'lib/objpool'] expected five True additional definite 300
+original postrepair rows 196 verdicts {'BYTE-EXACT': 191, 'FAIL': 5} fail issue counts {'crypto/aead': 3, 'crypto/kpp': 3, 'lib/crypto/md5': 12, 'lib/math/div64': 7, 'lib/objpool': 13}
+inventory jsonl status counts {'NOT_APPLICABLE': 30153, 'NOT_STARTED': 65775, 'VERIFIED': 165} ; matrix implementation statuses {'VERIFIED': 157, 'NOT_STARTED': 14} ; matrix test statuses {'VERIFIED': 8, 'NOT_STARTED': 13}

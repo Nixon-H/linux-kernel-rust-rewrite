@@ -1,0 +1,54 @@
+rustc attribute-warning evidence, 2026-12-28
+=============================================
+
+Post-repair vma_exec object compile (/tmp/vmaexec-object-build.log):
+
+  warning: `#[inline]` is ignored on externally exported functions
+     --> /home/nixon/kernel-build-env/tree/mm/vma_exec_rust.rs:254:1
+  254 | #[inline(always)]
+
+  warning: unused attribute
+     --> /home/nixon/kernel-build-env/tree/mm/vma_exec_rust.rs:255:1
+  255 | #[inline(never)]
+  note: attribute also specified here
+     --> /home/nixon/kernel-build-env/tree/mm/vma_exec_rust.rs:254:1
+  254 | #[inline(always)]
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+
+  warning: 2 warnings emitted
+
+The vma_exec instance is not isolated.  A scan of /tmp/validation-build.log
+(the 2026-12-28 validation build) counted:
+
+  - 14 "`#[inline]` is ignored on externally exported functions" warnings
+    across 9 files;
+  - 20 duplicate/contradictory-inline "unused attribute" future-hard-error
+    warnings across 11 files;
+  - 4 "`#[no_mangle]` may not be used in combination with `#[export_name]`"
+    warnings across 3 files.
+
+Files in the duplicate/contradictory-inline class:
+
+  kernel/dma/direct_rust.rs
+  kernel/locking/percpu-rwsem_rust.rs
+  kernel/locking/rwsem_rust.rs
+  kernel/nsproxy_rust.rs
+  kernel/time/clockevents_rust.rs
+  mm/dmapool_rust.rs
+  mm/maccess_rust.rs
+  mm/page_frag_cache_rust.rs
+  mm/sparse_rust.rs
+  mm/vma_exec_rust.rs
+  net/ipv6/ip6_checksum_rust.rs
+
+Files in the no_mangle+export_name warning class:
+
+  kernel/irq/dummychip_rust.rs
+  kernel/locking/spinlock_rust.rs
+  mm/mlock_rust.rs
+
+Interpretation: these are oracle-emission/source-composition hygiene defects.
+They do not block the pinned rustc 1.100.1 validation gate, but the duplicate
+attribute diagnostic explicitly warns that it will become a hard error in a
+future compiler.  The class must be swept before claiming warning-free Rust
+compilation or moving the pin forward.

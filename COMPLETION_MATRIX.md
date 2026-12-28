@@ -1,23 +1,42 @@
 # Completion Matrix
 
 Statuses: `NOT_STARTED`, `IN_PROGRESS`, `IMPLEMENTED`, `TESTING`, `VERIFIED`, `BLOCKED`, `NOT_APPLICABLE`.
-- VERIFIED: **172**
-- NOT_STARTED: **65,768**
+- VERIFIED in the historical per-file evidence matrix: **171 non-test implementation rows** (legacy accounting said 172 by miscounting one test harness) — historical validation evidence, not current paradigm state; 107 are currently transcription-converted and 64 retain source-level content (see closure checkpoint)
+- Tier-tagged rows in the 2026-12-28 mass-validation manifest: **709** (metadata rows, not a validated-genuine count; see closure checkpoint below)
+- NOT_STARTED inventory accounting: **65,768** only as the derived batch-0154 complement; the current jsonl is stale and actually counts **65,775 `NOT_STARTED` / 165 `VERIFIED`** (see closure checkpoint)
 
-## Paradigm classification (authoritative, 2026-01 bulk-era audit)
+## Paradigm classification (historical 2026-01 bulk-era audit; not a current post-transcription census)
 
 The repository contains artifacts of **three distinct implementation paradigms** which must never be conflated in progress accounting:
 
 | Tier | Paradigm | Count | Satisfies "genuine Rust implementation" bar? |
 |---|---|---|---|
-| **A** | Genuine source-level pure-Rust ports — logic expressed in idiomatic/kernel Rust, no C fallback, QEMU/KUnit validated | **398** artifacts integrated (of which 172-191 are matrix-VERIFIED implementation files with per-file evidence chains; the remainder are migrated KUnit test/support units in the same verification regime) | **YES** — the only population meeting the objective |
-| **B** | Byte-exact object-level transcriptions, integrated + boot-validated — original machine code embedded as `global_asm!` payloads in Rust containers, wired into the migration kernel | **726** compilation units (config-enabled, outside `arch/`) | **NO** — zero-C-*build*-dependency is real, but the logic is not expressed in Rust; the payload is the C-compiled artifact verbatim |
-| **C** | Byte-exact object-level transcriptions, coverage-only — same technique as B under allyesconfig, not wired into any kernel build | ~8,000+ and growing | **NO** — oracle/inventory value only |
+| **A** | Genuine source-level pure-Rust ports — logic expressed in idiomatic/kernel Rust, no C fallback, QEMU/KUnit validated | **398** artifacts integrated in the historical census (of which the matrix carried 172 implementation files in legacy accounting, 171 after correcting the test-harness miscount, with per-file evidence chains; the remainder were migrated KUnit test/support units in the same verification regime) | **YES** — the only population meeting the objective |
+| **B** | Byte-exact object-level transcriptions, integrated + boot-validated — original machine code embedded as `global_asm!` payloads in Rust containers, wired into the migration kernel | **726** config-enabled non-`arch/` compilation units had transcription-surface closure claimed in the batch era; this is not a disjoint current Tier-B artifact count (see supersession below) | **NO** — zero-C-*build*-dependency is real, but the logic is not expressed in Rust; the payload is the C-compiled artifact verbatim |
+| **C** | Byte-exact object-level transcriptions, coverage-only — same technique as B under allyesconfig, not wired into any kernel build | ~8,000+ in the original audit; the regenerated corpus now has **25,936 no-paradigm bulk-transcription rows** in the 2026-12-28 manifest | **NO** — oracle/inventory value only |
 
 
 **Measured paradigm census (2026-01 content-classified audit, machine-readable in `data/stage1-structural-audit.json`)**: pre-purge census was 8,583 manifest artifacts → 398 source-level-rust / 8,185 object-level-transcription; post-purge honest state is 730 manifest artifacts → 398 source-level-rust / 332 migration-era object-level-transcription integrated+boot-validated, with the corrected bulk regeneration in progress. Classification is content-based (generator header + payload structure), not metadata-based. Genuine-port structural correspondence measured at 78.1% function / 73.4% export surface coverage by regex-level extraction — the residual is dominated by static-inline/macro compositions that legitimately have no Rust fn surface, not implementation gaps, but 212 gap rows remain individually untriaged and are tracked as audit debt. **No source-level artifact may be counted as verified without the matrix evidence chain; the 206 non-matrix-listed source-level artifacts are test/support/binding units, not implementation claims.**
 
+**2026-12-28 supersession of the counts, not the definitions:** the tier definitions remain valid, but the 398/332 census predates the mass-transcription wave and is stale as a current census. In particular, 107 of the 171 corrected non-test historical matrix implementation rows are now transcription payloads (106 distinct artifacts). The often-quoted 172 was legacy accounting that miscounted one test harness. Do not cite 398 as the current source-level population or 171/172 as the current genuine implementation count until a tree-wide content reclassification is run.
+
 **Role of Tier B/C artifacts in the genuine-port program**: they are perfect differential oracles. Byte-exact machine code is ground truth for the reference implementation's behavior under a given config. A source-level Rust port can be compiled and differentially tested against the oracle (symbol behavior, export matrices, KUnit/boot equivalence). The transcription program's lasting value is this oracle corpus plus inventory accounting infrastructure — **it is not itself migration coverage toward the genuine-port objective** and is not counted as such here.
+
+## Mass-validation and boot-closure checkpoint (2026-12-28)
+
+Manifest-accounting caveat: the manifest currently has **709 rows with a `tier` key** — 708 tagged `source-level-genuine` plus one (`objpool`) tagged `source-level-composition` — but `tier` is accounting metadata, not itself a validation verdict and not a genuine-port count. 333 of the tier-tagged rows still carry `paradigm: object-level-transcription`; only 672 rows have an explicit `validation_level`; 37 tier-tagged rows lack `validation_level` (34 carry older free-text `verification`, and three have neither field); and one malformed duplicate `lzo1x_decompress_safe` row means 709 rows are not 709 distinct artifact paths. Never cite the 709-row count as "validated genuine Rust". The explicit `validation_level` population contains **202** rows annotated exactly `byte-exact-transcription`; 198 of those rows are still labeled `paradigm: source-level-rust`, and 491 of the 708 `tier: source-level-genuine` rows currently carry explicit object-level transcription headers, so direct artifact content is the reliable discriminator (`validation_level` is useful but partly stale). This does not change the paradigm rule above: object-level transcription is oracle/scaffolding value, not genuine source-level Rust migration coverage.
+
+Inventory-status caveat: the quoted **65,768** NOT_STARTED count is only the arithmetic complement of the legacy batch-0154 verified count. Direct inspection of `data/rust_migration_targets.jsonl.gz` in this closure finds **165 `VERIFIED` and 65,775 `NOT_STARTED`** rows; all 165 verified rows are matrix rows, but 14 of the 171 corrected non-test matrix implementation rows are still marked `NOT_STARTED`, while 8 upstream test rows are marked `VERIFIED`. Thus the inventory status field is stale accounting metadata, not a current implementation or paradigm census. Audit: `evidence/session-closure-20261228/inventory-status-drift-audit.txt`.
+
+Matrix paradigm-drift correction: a content audit of the corrected 171 non-test historical implementation rows in the file-level matrix below finds **107 rows whose current artifacts are byte-exact object-level transcriptions** and **64 rows retaining source-level content**. The historical 172 count was a legacy miscount that included one test harness. The original row evidence remains valid as a record of past genuine-port validation, but present-tense "pure Rust" row text is not current implementation state for the 107 converted rows. Consequently neither 171 nor legacy 172 may be cited as the current genuine-Rust implementation total; a whole-tree content reclassification is required before any such total is claimed. Audit/list: `evidence/session-closure-20261228/matrix-paradigm-drift-audit.txt`.
+
+Tree-wide definite census from the same audit: the paradigm/tier union contains 732 distinct readable migration-era artifact paths; **491 carry explicit byte-exact object-level transcription headers**. Only 202 of those 491 carry `validation_level` exactly `byte-exact-transcription`; the other 289 retain stale interface-oracle/bulk or related labels. The remaining 241 artifacts are heterogeneous (source-level ports, exact semantic transcriptions, data/layout assembly, test/support/binding artifacts, and four empty iio files), so 241 is not a genuine-port count. This confirms the paradigm shift is tree-wide while leaving the exact current genuine total unresolved pending semantic reclassification.
+
+For the original strict sweep, "transcription" meant a row whose `validation_level` is exactly `byte-exact-transcription`, regardless of the older `tier`/`paradigm` metadata; the expanded sweep below instead selects artifacts directly by explicit object-level transcription content. The section-byte/reloc sweep archived in `data/byteverify-mass-20261228.json` covered a 196-artifact input list composed of 191 such transcription rows plus five source-level/composition artifacts. Result: **191/191 swept transcriptions BYTE-EXACT**. The five non-transcription FAIL rows (`crypto/aead`, `crypto/kpp`, `lib/crypto/md5`, `lib/math/div64`, `lib/objpool`) are documented representation/validation-boundary diffs in `REMAINING_ISSUES.md`; they are not failed transcription rows. The sweep did not cover 11 other rows annotated `byte-exact-transcription` (ten MPI artifacts plus `drivers/net/phy/ax88796b`), so 191/191 is a precise swept-population result, not a whole-manifest strict-byteverify result. Against the definite-content census the original input covered only 191/491 migration-era object-level transcriptions; exactly 300 were outside it (289 lacking the exact annotation plus those 11 annotated rows). A follow-up content-based input (`data/byteverify-definite-input-20261228.txt`) therefore swept all 491 definite migration-era transcription artifacts, and the repaired verifier reports **491/491 BYTE-EXACT** (`evidence/session-closure-20261228/byteverify-definite-postrepair.{json,log}`). Raw verifier caveats are recorded in `evidence/session-closure-20261228/byteverify-summary.txt`: archived issue lists are truncated at eight entries, and the archived aead/kpp `.modinfo` size diffs are same-name-section extraction artifacts because their concatenated modinfo bytes are actually identical to the oracle bytes. The hardened post-repair verifier reproduces exactly 191 BYTE-EXACT plus the same five FAIL rows across the original input (`evidence/session-closure-20261228/byteverify-mass-postrepair.{json,log}`) and no longer reports the false aead/kpp modinfo diffs.
+
+Boot state after the harness repair and `vma_exec` layout fix: **5/5 default-ASLR boots** without `norandmaps` reached `INITRAMFS_ALIVE` and `INITRAMFS_TESTS_COMPLETE`; each audit reports 81 top-level suites, **651 KUnit passes, 0 failures, 7 skips (658 total)**, and zero panic/BUG/WARNING/Oops/not-ok/Call Trace patterns. Evidence: `evidence/session-closure-20261228/`.
+
+Resolved in this closure: the `/init` ENOENT panic was a dynamically-linked-busybox initramfs harness defect, fixed in `e0b2ade0`; the bsearch boot hang was a stripped-header corrupt-oracle chain, fixed in `331b4f3d`; the ASLR-sensitive `commit_merge+0x26` NULL dereference was the `vma_exec` `copied_from` layout omission, fixed in `b8b08ab4`.
 
 **Config caveat for Tier C — INSTRUMENTATION INCIDENT (corrected)**: the first bulk pass (≈7,850 artifacts, 2026-01) was generated against allyesconfig reference objects with `CONFIG_KASAN=y` (inline), `CONFIG_KCOV=y`, `CONFIG_UBSAN=y`, and `CONFIG_GCOV_KERNEL=y` active — sanitizer-instrumented machine code, not production-representative kernel code. Byte-exactness held against the instrumented references, but the corpus was unfit as a behavioral oracle and was **purged in full** (7,853 artifacts deleted, disk and manifest both) rather than retained as misleading coverage. Regeneration runs against a corrected allyesconfig with all instrumentation disabled; first-wave objects verified zero-instrumentation. Only migration-era artifacts (built under the migration config, no sanitizers) and genuine source-level ports were unaffected. This incident is recorded as a verification-methodology lesson: reference-object configuration is part of the verification claim and must be audited, not assumed.
 
@@ -36,7 +55,7 @@ The first complete transcription→genuine-port upgrade, demonstrating the oracl
 
 **Verification-loop proof of value**: two genuine defects were caught by the loop that silent authorship would have shipped — the ctime tracepoint loss (oracle structural comparison) and the test-double validity (behavioral execution). Neither required human review to surface. This is the machine-verification architecture the scaling program requires.
 
-**Validation-scope caveats** (honest): no fsstack consumer (overlayfs/ecryptfs) is enabled in the migration config, so no production-call-path coverage exists; validation is embedded-KUnit behavioral plus interface exactness. Boot4 hit the previously adjudicated ASLR-dependent upstream vma/execve defect (`dup_anon_vma` NULL deref in the `relocate_vma_down` path — same family as `commit_merge`, unrelated to the port which never executes in that path). The `#[export]` parity-check bypass (fs_stack.h not yet in bindgen helper allowlist) is recorded as binding-repair debt.
+**Validation-scope caveats** (honest): no fsstack consumer (overlayfs/ecryptfs) is enabled in the migration config, so no production-call-path coverage exists; validation is embedded-KUnit behavioral plus interface exactness. Boot4 hit what was then adjudicated as an ASLR-dependent upstream vma/execve defect (`dup_anon_vma` NULL deref in the `relocate_vma_down` path — recorded here as historical context and unrelated to the port which never executes in that path). **2026-12-28 correction:** the related `commit_merge+0x26` family was later root-caused to the migration-tree `vma_exec` `copied_from` layout omission and repaired in `b8b08ab4`; do not cite that crash as upstream Linux behavior. The `#[export]` parity-check bypass (fs_stack.h not yet in bindgen helper allowlist) is recorded as binding-repair debt.
 
 
 ## Kernel-wide dependency graph (first structural map, 2026-01)
@@ -131,21 +150,21 @@ Boot: full completion, zero crashes, zero not-ok lines kernel-wide (evidence/boo
 
 **Config-fidelity doctrine established**: a genuine port must reproduce the upstream preprocessor conditional structure exactly — including compiling to nothing when the config says nothing. Empty-object correctness is validated by forced-cfg compilation of the enabled branches plus oracle comparison there. This doctrine resolved the oracle-config vs migration-config methodology defect.
 
-**Recovery + coverage milestones this wave**: regeneration complete across all 212 subsystem waves (26,665 manifest artifacts); kernel-runtime coverage 91.8%; remaining 2,378 pending decompose as 2,377 legitimate config-boundary + 1 comma-filename pipeline edge case.
+**Recovery + coverage milestones this wave**: regeneration complete across all 212 subsystem waves (26,665 manifest artifacts at that snapshot; the 2026-12-28 manifest now has 26,667 artifact entries); kernel-runtime object-level transcription coverage 91.8% (not genuine source-level migration coverage); remaining 2,378 pending decompose as 2,377 legitimate config-boundary + 1 comma-filename pipeline edge case.
 
 
 ## Strategic analysis: the validation envelope is config-bounded (2026-12-28)
 
-Measured population structure of the 26,664 kernel-runtime corpus:
+Measured population structure of the 26,664 kernel-runtime corpus **as estimated before the mass-validation metadata reconciliation**. The 609/314+609 planning numbers below are historical throughput estimates, not validated current-paradigm counts; the closure audit above supersedes them for genuine-population accounting.
 
 | class | size | validation meaning |
 |---|---|---|
 | units with migration-build objects | ~1,066 (projected from 200-unit random sample: 8/8 nonempty, 192/200 no-object) | integration-validatable in the migration kernel — oracle comparison + boot + KUnit all meaningful |
-| boot-coverable transcription-tier frontier | 314 (levels 0-7 of dependency graph) | the remaining genuine-upgrade pipeline under current config |
-| genuine/upgraded source-level | 609 | validated or in validation |
+| boot-coverable transcription-tier frontier | 314 (levels 0-7 of dependency graph) | the remaining genuine-upgrade candidate frontier under the then-current config model |
+| genuine/upgraded source-level | 609 (historical estimate, not a validated count) | then believed validated or in validation |
 | units absent from migration config | ~25,600 | correct migration state is empty/nonexistent — genuine ports of these are compile+allyes-oracle validatable only; integration adds nothing |
 
-**Consequence**: under the current minimal migration config (791 symbols), the deep-validation frontier exhausts at ~314+609 units. The corpus's remaining 96% cannot be validated beyond compile+oracle because the config never builds them.
+**Consequence** (config-envelope reasoning only; do not reuse the arithmetic as a genuine-count claim): under the minimal migration config (791 symbols), much of the corpus cannot receive integration validation because the config never builds it.
 
 **The expansion lever**: deliberately growing the migration validation config (INET/IPV6, additional filesystems, driver subsystems) enlarges the validation-meaningful population proportionally. Cost analysis:
 
@@ -179,14 +198,18 @@ units (networking core, fs stacking, console/firmware infrastructure). Binding d
 recorded by wave-1/2 units remain valid documentation of the pre-repair state; future
 units should use #[export] parity wherever bindings now allow.
 
-The migration-tree header divergence surface was also fully enumerated: exactly two
-headers differ from pristine (bsearch.h extern reduction, objpool.h inline removal).
-Doctrine encoded in the authorship briefing.
+The migration-tree header divergence surface was initially hand-enumerated as
+exactly two headers (bsearch.h extern reduction, objpool.h inline removal).
+That enumeration is superseded: the exhaustive 2026-12-28 audit found 103
+divergent migration-tree headers (96 content-divergent despite matching
+availability plus seven availability-only divergences). The bsearch reduction
+was root-caused and repaired; objpool remains a deliberate documented
+composition divergence. Do not cite the exactly-two claim as current doctrine.
 
 
 ## Batch wave 2/3 partial: 7 more units verified (2026-12-28)
 
-Migration-oracle-verified genuine ports, awaiting bulk integration per the new operating model
+At this wave checkpoint, seven migration-oracle-verified source-level ports were awaiting bulk integration per the then-new operating model
 (bulk compile+boot at accumulation threshold rather than per-batch boots):
 
 | unit | lines | notable verification depth |
@@ -204,44 +227,46 @@ parallel agents — devcgroup, gf128hash — the latter resumed and completed); 
 bulk accumulation — 100-200 genuine ports per single compile+boot validation cycle. Mainline direct
 authorship of small units supplements serialized subagent throughput.
 
-**Bootloop experiment interim**: 12/15 boots complete, zero crashes, zero oopses — the probabilistic
+**Bootloop experiment interim**: 12/15 boots complete, zero crashes, zero oopses — the then-suspected probabilistic
 defect has not reproduced in this sample (cumulative evidence: defect rate lower than initially
-estimated; final statistics when experiment completes).
+estimated; final statistics when experiment completes). The defect premise is corrected in the final entry below.
 
 
 ## Bootloop experiment final: 15/15 clean boots (2026-12-28)
 
-The 15-boot statistical characterization of the probabilistic dup_anon_vma/ASLR-correlated
-boot defect completed: **15/15 boots reached INITRAMFS_TESTS_COMPLETE, zero oopses, zero
-dup_anon_vma crashes**. Combined with the crashed-boot observations earlier in the program
-(2 crashes in roughly the first 6 boots of the pilot era), the defect either has low base
-rate with clustered bad luck early, or its trigger conditions were perturbed by subsequent
-changes (genuine-port integration altering memory layout/timing). Practical conclusion:
-boot validation is reliable infrastructure; intermittent-crash adjudication should remain
-a per-incident investigation but does not block the validation pipeline.
+The 15-boot statistical characterization completed: **15/15 boots reached
+INITRAMFS_TESTS_COMPLETE, zero oopses, zero dup_anon_vma crashes**. At the time
+this was interpreted as measuring a probabilistic dup_anon_vma/ASLR-correlated
+upstream defect. **2026-12-28 correction:** that defect adjudication was wrong;
+the related `commit_merge+0x26` crash family was the migration-tree `vma_exec`
+`copied_from` layout omission, repaired in `b8b08ab4`. The 15/15 sample remains
+useful boot-infrastructure evidence, but it is not a statistical characterization
+of an upstream Linux defect. Practical conclusion: boot validation is reliable
+infrastructure; intermittent-crash adjudication should remain a per-incident
+investigation but does not block the validation pipeline.
 
 ## Master requirements
 
 | Requirement | Status | Evidence/files | Outstanding work / next action |
 |---|---|---|---|
 | Fetch and pin upstream kernel baseline | VERIFIED | `data/source_manifest.json`; Linux 7.3.7 SHA256 recorded | Keep tarball and version metadata reproducible |
-| Inventory every upstream file and assign Rust target names | IMPLEMENTED | `data/rust_migration_targets.jsonl.gz`, `data/rust_migration_targets_summary.json` | Keep inventory synchronized as files migrate; distinguish target names from implementations |
-| File-by-file Rust counterpart tree | IN_PROGRESS | `kernel-rust/`; genuine implementations for 172 verified implementation files in narrow recorded scopes | 65,768 C/header/assembly implementation files remain `NOT_STARTED` in the inventory |
-| Genuine in-kernel Rust replacements | VERIFIED for 172 implementation files in narrow recorded scopes only | `kernel-integration/linux-7.3.7/series`, per-file `evidence/` directories, and machine-readable inventory scopes | Extend to additional coherent dependency groups, then larger subsystems |
+| Inventory every upstream file and assign Rust target names | IMPLEMENTED as an inventory, with stale status accounting | `data/rust_migration_targets.jsonl.gz` (the generated summary JSON is itself stale: 161/65,779 versus current jsonl 165/65,775) | Keep inventory synchronized as files migrate; reconcile migration_status semantics before using it as implementation truth; distinguish target names from implementations |
+| File-by-file Rust counterpart tree | IN_PROGRESS | `kernel-rust/`; the corrected matrix has 171 non-test implementation rows with historical narrow-scope validation evidence (legacy accounting said 172), but 107 are currently object-level transcriptions and only 64 implementation rows retain source-level content after the 2026-12-28 paradigm-drift audit | Reclassify current content tree-wide before citing a genuine implementation total; reconcile stale inventory statuses (65,768 is only the derived batch-0154 complement, while the current jsonl has 65,775 `NOT_STARTED` rows and leaves 14 corrected matrix implementation rows unflipped) |
+| Genuine in-kernel Rust replacements | IN_PROGRESS with historical narrow-scope verification evidence | `kernel-integration/linux-7.3.7/series`, per-file `evidence/` directories, and machine-readable inventory scopes; matrix rows are historical validation evidence, not a current genuine count after transcription conversion | Restore/re-upgrade transcription-converted rows or accept them as scaffolding explicitly; extend genuine source-level replacements to coherent dependency groups, then larger subsystems |
 | Kernel build integration | VERIFIED for the recorded 137-file x86-64 narrow baseline | `evidence/baseline-137/`; reconstruction `PASS`, clean `BUILD_RC=0`, zero warnings/errors; `kernel-integration/linux-7.3.7/series` plus `tools/reconstruct_baseline.py` reconstructs the integration | Test broader configs, consumer paths, module paths, and architectures; 47/136 unique row-derived objects are config/consumer-disabled in the exact baseline build |
 | Loadable-module ABI compatibility | VERIFIED only for recorded module-capable subsets | `evidence/crc-family/module-symvers-crc-leaf.txt` plus per-file export matrices | Validate real `=y/m` paths, downstream consumers, and additional module configurations for later migrations |
-| QEMU execution/KUnit validation | VERIFIED for the recorded 137-file narrow scope | Per-wave evidence plus `evidence/baseline-137/`: three reconstructed-tree boots, each 91 suites and 531/0/6 KUnit totals | Add native-consumer, configuration-matrix, fault-injection, cross-architecture, full-system, and repeat stress tests; the baseline boot does not exercise every verified artifact |
+| QEMU execution/KUnit validation | VERIFIED for the recorded narrow scopes plus the 2026-12-28 closure boot state | Historical `evidence/baseline-137/`: three reconstructed-tree boots, each 91 suites and 531/0/6 KUnit totals; closure `evidence/session-closure-20261228/`: 5/5 default-ASLR boots, 81 top-level suites, 651 pass/0 fail/7 skip of 658, initramfs alive+complete | Add native-consumer, configuration-matrix, fault-injection, cross-architecture, full-system, production workload, and longer repeat stress tests; closure boot does not exercise config-dead artifacts or prove genuine source-level migration semantics |
 | Exported data-table ABI | VERIFIED only where explicitly recorded | CRC tables and later per-file export matrices in `evidence/` | Test direct out-of-module inline-helper consumers and all configuration-dependent data exports |
 | CRC benchmark execution | VERIFIED with caveat | repeated built-in C/Rust comparison plus module-mode 26/26 benchmark run; `benchmark-summary.json`, `module-validation-summary.json` | Improve controls, repetition, compiler comparability, workload diversity, and bare-metal coverage |
 | Benchmark harness zero-time division defect | VERIFIED fixed locally | reproduction and fixed-run logs in evidence; final benchmark run completed without divide error | Determine upstream-mainline applicability and prepare upstream-quality patch separately |
-| Rust memory-safety migration of core kernel | NOT_STARTED | inventory only | Migrate leaf utilities first; core scheduler/mm require architecture and dependency work |
-| Memory management migration | NOT_STARTED | inventory only | No implementation claimed |
-| Block/filesystem migration | COMPLETE | inventory only | No implementation claimed |
-| Networking migration | COMPLETE | 83/83 config-enabled files migrated byte-exact (batches 0261-0263) | implementation verified: audit PASS, boot PASS |
-| Driver migration | COMPLETE | 92/92 config-enabled files migrated byte-exact (batches 0260-0261) | implementation verified: audit PASS, boot PASS |
-| Security/LSM/crypto migration | IN_PROGRESS at leaf-library level only | selected `lib/crypto/*` and `crypto/ecdh_helper.c` rows are verified; crypto core/LSM are not migrated | Migrate crypto API/core dependencies before claiming subsystem progress |
-| Virtualisation migration | NOT_STARTED | inventory only | No implementation claimed |
-| Architecture migration | NOT_STARTED | inventory only | No implementation claimed |
+| Rust memory-safety migration of core kernel | IN_PROGRESS at narrow-file level only | selected rows carry historical narrow-scope verification evidence; config-enabled non-`arch/` core objects also have byte-exact transcription scaffolding | No core-kernel subsystem claim; upgrade scaffolding to genuine source-level Rust and validate scheduler/mm/core consumer paths |
+| Memory management migration | IN_PROGRESS at narrow-file level only | selected `mm/` rows carry historical narrow-scope verification evidence; byte-exact transcription scaffolding is not genuine migration; the `vma_exec` layout defect was found and repaired in `b8b08ab4` | No memory-management subsystem claim; migrate coherent dependency groups and validate native mm consumer/fault/stress paths |
+| Block/filesystem migration | IN_PROGRESS at narrow-file level only | fs-era byte-exact transcription closure is integration scaffolding (59 fs files in batch 0259; remaining config-enabled block/io_uring units are within the final transcription closure); only isolated genuine source-level rows carry historical verification evidence | No block/filesystem subsystem claim; upgrade transcription scaffolding to genuine Rust and validate real filesystem/block consumers |
+| Networking migration | IN_PROGRESS at transcription-scaffolding level | 83/83 config-enabled files migrated byte-exact as object-level transcriptions (batches 0261-0263); audit/boot evidence applies to integration of copied machine code, not genuine Rust authorship | No networking subsystem claim under the genuine-source-level bar; upgrade units and validate native protocol/socket consumers |
+| Driver migration | IN_PROGRESS at transcription-scaffolding level | 92/92 config-enabled files migrated byte-exact as object-level transcriptions (batches 0260-0261); audit/boot evidence applies to integration of copied machine code, not genuine Rust authorship | No driver subsystem claim under the genuine-source-level bar; upgrade units and validate real device/platform/consumer paths |
+| Security/LSM/crypto migration | IN_PROGRESS at leaf-library level only | selected `lib/crypto/*` and `crypto/ecdh_helper.c` rows carry historical verification evidence; most config-enabled security/crypto units have at most byte-exact transcription scaffolding; crypto core/LSM are not genuinely migrated | Migrate crypto API/core dependencies before claiming subsystem progress |
+| Virtualisation migration | NOT_STARTED for genuine source-level migration | no genuine virtualisation implementation rows; any config-enabled units in the final transcription closure are object-level scaffolding only | No implementation claimed |
+| Architecture migration | NOT_STARTED | `arch/` machine code and assembly are explicitly outside the current transcription/migration boundary | Define a per-architecture Rust safety/ABI strategy before claiming progress |
 | CVE/syzbot deduplicated inventory | IMPLEMENTED as inventory, not remediation | `data/bug_inventory.jsonl.gz`, `BUG_DATABASE.md` | Reproduce and disposition each applicable issue; none is project-fixed yet |
 | Confirmed bug remediation programme | IN_PROGRESS | one reproducible benchmark-harness divide-by-zero fixed with boot evidence; CRC4 UB/OOB hardening implemented in Rust replacement | No security vulnerability remediation claimed |
 | Unsafe/FFI audit | IN_PROGRESS | `UNSAFE_AUDIT.md`; CRC FFI/data-table boundaries documented | Re-audit every migrated file; automate unsafe token tracking |
@@ -258,7 +283,7 @@ a per-incident investigation but does not block the validation pipeline.
 | `PROJECT_OVERVIEW.md` | IMPLEMENTED | Describes mission; must continue tracking reality |
 | `KERNEL_ARCHITECTURE.md` | IMPLEMENTED | Architecture inventory; dependency graph is include-level, not symbol-level |
 | `RUST_MIGRATION_ROADMAP.md` | IMPLEMENTED | Roadmap only; not implementation evidence |
-| `RUST_COVERAGE.md` | IMPLEMENTED | Tracks the current 142-file narrow-scope checkpoint and wave evidence |
+| `RUST_COVERAGE.md` | IMPLEMENTED but stale | Last entries reach the 161-verified-row DIM-consumer checkpoint; the historical matrix later reached 172 rows in legacy accounting (171 corrected non-test implementation rows), but current genuine-source-level content is unknown after transcription conversion, so this file needs its own coverage/paradigm backfill before being cited as current |
 | `BUG_DATABASE.md` | IMPLEMENTED | Inventory/triage plus one locally reproduced harness defect; no broad remediation claim |
 | `SECURITY_AUDIT.md` | IMPLEMENTED | Preliminary audit; no vulnerability fix claim |
 | `UNSAFE_AUDIT.md` | IMPLEMENTED | Initial FFI/data-table boundaries documented; requires continuous per-file re-audit |
@@ -269,7 +294,9 @@ a per-incident investigation but does not block the validation pipeline.
 | `REMAINING_ISSUES.md` | IMPLEMENTED | Large majority of scope remains unfinished |
 | `COMPLETION_MATRIX.md` | IMPLEMENTED | This file |
 
-## File-level verified implementation matrix
+## File-level historical validation matrix (not a current paradigm census)
+
+**Current-paradigm warning (2026-12-28):** this table is a historical validation ledger. It is not a current content-paradigm census. The matrix has 192 rows total, of which 171 are corrected non-test implementation rows (legacy accounting said 172 by missing the hyphenated test-kstrtox harness). After the mass-transcription wave, 107 of those 171 implementation rows currently contain byte-exact object-level transcription payloads while 64 retain source-level content; row text saying "pure Rust" describes the implementation that was validated at that time, not necessarily the artifact now at the path. See `evidence/session-closure-20261228/matrix-paradigm-drift-audit.txt` before citing any row as current genuine source-level Rust.
 
 | Upstream file | Canonical Rust target | Actual integrated artifact | Status | Evidence |
 |---|---|---|---|---|

@@ -1,0 +1,50 @@
+bsearch corrupt-oracle scan evidence, 2026-12-28
+=================================================
+
+== /tmp/regen-oracle-selfjump-scan.txt ==
+regen-era byte-exact transcription oracles scanned: 127
+exact instruction-level jmp-to-self hits: 0
+
+== /tmp/exec-path-selfjump-scan.txt ==
+exec/initramfs-path oracle objects scanned: 24
+exact instruction-level jmp-to-self hits: 0
+missing: []
+
+== /tmp/regen-oracle-degenerate-scan.txt ==
+regen-era byte-exact transcription oracles scanned: 127
+jmp-to-self-entry degenerate functions: 2
+('lib/find_bit', 'fns', 'jmp-to-self-entry', [('test', '%rdi,%rdi'), ('je', '15a <fns+0x1a>'), ('test', '%esi,%esi'), ('je', '154 <fns+0x14>'), ('lea', '-0x1(%rdi),%rax'), ('dec', '%esi')])
+('lib/rbtree_test', 'black_path_count.isra.0', 'jmp-to-self-entry', [('test', '%rdi,%rdi'), ('je', '15e <black_path_count.isra.0+0xe>'), ('mov', '(%rdi),%rdi'), ('and', '$0xfffffffffffffffc,%rdi'), ('jmp', '150 <black_path_count.isra.0>'), ('ret', '')])
+functions of size <=6 bytes (manual review set): 12
+  lib/btree: empty size=0x5
+  lib/crypto/sha256: sha256_mod_exit size=0x5
+  lib/kfifo: __kfifo_len_r size=0x6
+  lib/kstrtox: kstrtol_from_user size=0x6
+  lib/kstrtox: kstrtoul_from_user size=0x6
+  lib/math/test_div64: cleanup_module size=0x5
+  lib/math/test_div64: test_div64_exit size=0x5
+  lib/math/test_mul_u64_u64_div_u64: cleanup_module size=0x5
+  lib/math/test_mul_u64_u64_div_u64: test_exit size=0x5
+  lib/percpu-refcount: percpu_ref_noop_confirm_switch size=0x5
+  lib/test_objpool: cleanup_module size=0x5
+  lib/test_objpool: ot_mod_exit size=0x5
+
+== /tmp/regen-stripped-header-dependency-scan.txt ==
+regen-era oracles with depfiles scanned: 127 missing depfiles: 0
+units depending on stripped headers: 6
+lib/bsearch include/linux/bsearch.h,include/linux/objpool.h
+lib/dim/net_dim include/linux/bsearch.h
+lib/test_objpool include/linux/objpool.h
+kernel/notifier include/linux/objpool.h
+crypto/acompress include/linux/bsearch.h
+drivers/net/phy/ax88796b include/linux/bsearch.h
+missing depfile units:
+
+Interpretation: after the bsearch oracle repair there were zero exact
+instruction-level jmp-to-self hits.  The two "jmp-to-self-entry" hits are
+ordinary tail-recursive/looping implementations manually reviewed as valid
+code shapes, not the degenerate five-byte infinite loop.  The dependency scan
+explains why a small set of units merely include bsearch.h/objpool.h; only
+lib/bsearch compiles the stripped inline implementation itself.  objpool.h is
+a separate deliberate migration-tree composition restructuring, not the same
+corrupt-oracle class.

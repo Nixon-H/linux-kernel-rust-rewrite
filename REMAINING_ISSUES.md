@@ -2,9 +2,16 @@
 
 ## Current verified scope
 
-The authoritative checkpoint is branch `zcode/parallel-lib-batch-20261205`. The machine-readable inventory records **172 verified implementation files** and **65,768 C/header/assembly implementation files still NOT_STARTED** (2026-12-23 batch-0154 state); 30,153 inventory rows are upstream Rust or otherwise outside the C/header/assembly migration count. The verified files are narrow x86-64 Linux 7.3.7 QEMU/KUnit validations, not subsystem completion and not a bootable predominantly-Rust kernel.
+The authoritative checkpoint is branch `zcode/parallel-lib-batch-20261205`. Two scopes must not be conflated:
 
-This file is the current blocker list. Historical wave notes below are retained as evidence context; where they conflict with this section, this section and the machine-readable inventory are authoritative.
+- the historical file-level evidence matrix records **171 corrected non-test implementation rows verified in narrow x86-64 Linux 7.3.7 QEMU/KUnit scopes** (legacy accounting said 172 by miscounting one test harness), with **65,768 C/header/assembly implementation files still NOT_STARTED** only as the derived 2026-12-23 batch-0154 complement. The inventory file is itself stale: the current jsonl counts 165 `VERIFIED` and 65,775 `NOT_STARTED`, leaves 14 corrected matrix implementation rows marked `NOT_STARTED`, and marks 8 test rows `VERIFIED` (`evidence/session-closure-20261228/inventory-status-drift-audit.txt`); 30,153 inventory rows are upstream Rust or otherwise outside the C/header/assembly migration count. This is historical validation evidence, not current paradigm state: a 2026-12-28 content audit found 107 of those 171 rows now hold byte-exact object-level transcription payloads and only 64 retain source-level content (`evidence/session-closure-20261228/matrix-paradigm-drift-audit.txt`);
+- the 2026-12-28 mass-validation manifest contains **709 rows with a `tier` key** (708 `source-level-genuine`, one `source-level-composition`), but that is not a validated-genuine count: 333 of those rows still carry `paradigm: object-level-transcription`, only 672 rows have explicit `validation_level`, 37 tier-tagged rows lack it (34 have older free-text `verification`; three have neither field), and one malformed duplicate `lzo1x_decompress_safe` row makes the row count different from distinct artifact-path count. `validation_level` is more informative than `tier`/`paradigm` but still incomplete and partly stale: 202 rows are exactly `byte-exact-transcription`, and object-level transcriptions embed oracle machine code rather than expressing the logic in source-level Rust. Metadata drift is severe enough that 198 of those 202 byte-exact rows are still labeled `paradigm: source-level-rust`; worse, 491 of the 708 rows tagged `tier: source-level-genuine` currently carry explicit object-level transcription headers. Artifact content determines the transcription class; `validation_level` is useful evidence when explicitly annotated but can itself be stale, and neither `paradigm` nor `tier` is reliable.
+
+Tree-wide definite content census: the paradigm/tier union has 732 distinct readable migration-era artifact paths, of which **491 carry explicit byte-exact object-level transcription headers**. Only 202 of those 491 are annotated exactly `byte-exact-transcription`; 289 retain stale validation labels. The other 241 artifacts are heterogeneous source-level/data-layout/test/support/empty artifacts, not a genuine-port count. Thus the transcription conversion is tree-wide and the exact current genuine total remains unknown pending semantic reclassification.
+
+Strict byteverify closure now has two linked results. The original sweep in `data/byteverify-mass-20261228.json` covered 196 artifacts: 191 rows whose `validation_level` is exactly `byte-exact-transcription` plus five source-level/composition artifacts. All **191/191 swept transcription artifacts** are section-byte/reloc `BYTE-EXACT`; the five non-transcription mismatches are documented below and are not failed transcription rows. A follow-up content-based sweep (`data/byteverify-definite-input-20261228.txt`) covered all **491 definite migration-era object-level transcription artifacts** — exactly the original 191 plus the 300 initially unswept definite rows — and the repaired verifier reports **491/491 BYTE-EXACT** (`evidence/session-closure-20261228/byteverify-definite-postrepair.{json,log}`). This closes strict byte/reloc validation for the explicit migration-era transcription population, but not for the coverage-only allyesconfig corpus or genuine source-level authorship. Post-`vma_exec` boot closure is 81 top-level suites with **651 KUnit passes, 0 failures, 7 skips (658 total)**, `INITRAMFS_ALIVE` plus `INITRAMFS_TESTS_COMPLETE`, and **5/5 clean default-ASLR boots** without `norandmaps` (`evidence/session-closure-20261228/`). None of this by itself satisfies the stricter whole-kernel genuine-source-level Rust objective.
+
+This file is the current blocker list. Historical wave notes below are retained as evidence context; where they conflict with this section, this section plus direct artifact content are authoritative. Explicit `validation_level` is useful evidence but can be stale; older `tier`/`paradigm` labels are accounting hints only until the schema/reconciliation pass.
 
 As of the 2026-12-21 baseline audit, the 137-row tree is reproducibly reconstructable and narrow-boot validated in Devin cloud (`evidence/baseline-137/`). That audit corrected btree helper configuration linkage, exact decompressor-boundary restoration, and a once KUnit task-lifetime race. It did not increase the verified inventory count and did not close the coverage gaps below.
 
@@ -12,9 +19,9 @@ As of the 2026-12-21 baseline audit, the 137-row tree is reproducibly reconstruc
 
 The following small `lib/` files look like easy leaf migrations but were analyzed and rejected or deferred for the recorded reasons; do not re-investigate them blindly:
 
-- `lib/hweight.c` — **arch-override trap**: x86 provides its own `arch/x86/lib/hweight.o` implementing only `__sw_hweight32`/`__sw_hweight64`; `CONFIG_GENERIC_HWEIGHT` is unset on x86-64 and the generic file is never compiled, so x86 QEMU validation cannot exercise a migration of it. `__sw_hweight8`/`__sw_hweight16` do not exist in x86 builds at all. Only migrate together with a multi-arch validation strategy. **NOTE: migrated 2026-12-23 (batch 0151) as compile+export-matrix-verified with the validation ceiling explicitly documented; runtime validation on GENERIC_HWEIGHT platforms remains open exactly as analyzed here.**
+- `lib/hweight.c` — **arch-override trap**: x86 provides its own `arch/x86/lib/hweight.o` implementing only `__sw_hweight32`/`__sw_hweight64`; `CONFIG_GENERIC_HWEIGHT` is unset on x86-64 and the generic file is never compiled, so x86 QEMU validation cannot exercise a migration of it. `__sw_hweight8`/`__sw_hweight16` do not exist in x86 builds at all. Only migrate together with a multi-arch validation strategy. **NOTE: historically migrated 2026-12-23 (batch 0151) as compile+export-matrix-verified with the validation ceiling explicitly documented; runtime validation on GENERIC_HWEIGHT platforms remains open exactly as analyzed here. The current artifact was later transcription-converted, so this note is historical validation context rather than current genuine-port state.**
 - `lib/iomem_copy.c` — **arch-override trap**: every function is wrapped in `#ifndef memset_io`/`#ifndef memcpy_fromio`/`#ifndef memcpy_toio` guards; x86 self-defines `memcpy_toio`/`memset_io` macros in `asm/io.h`, so most of the file compiles to nothing on x86. Requires per-arch analysis of which functions the generic file actually provides on the validation architecture.
-- `lib/list_debug.c` — `CONFIG_LIST_HARDENED` is not set in the validation configuration (and `CONFIG_DEBUG_LIST` is unset), so the object does not link through ordinary paths. Also depends on the configurable `CHECK_DATA_CORRUPTION` warning machinery and `%px` printing. Defer until the validation config enables the consumer config or a documented forced-link scope is accepted.
+- `lib/list_debug.c` — at the 2026-12-22 triage, `CONFIG_DEBUG_LIST` was unset and the object looked validation-ceilinged. **SUPERSEDED 2026-12-23 (batch 0157): historically migrated together with CONFIG_DEBUG_LIST=y enablement; kernel-wide list validation is active in boots. Remaining ceiling: the WARN branch is compiled out under CONFIG_BUG=n. The current artifact was later transcription-converted, so this is not current genuine-port state.**
 - `lib/irq_poll.c` — `CONFIG_IRQ_POLL` is not set in the validation configuration.
 - `lib/dynamic_queue_limits.c` — no `dql` object or exports in the validation build.
 - `lib/sg_pool.c` — `CONFIG_SGL_ALLOC=y` but the object does not appear in the validation build; investigate consumer linkage before migrating.
@@ -26,12 +33,29 @@ Iceman swarm leaf-draft batches produced drafts for several of these traps (`hwe
 
 ## Objtool residual (2026-12-23, batch 0155 follow-up)
 
-The cross-language user-access migration family (usercopy/iov_iter/userstr begin-helpers) required objtool safe-listing — fixed architecturally in patch 0155. Residual open research: 6 `.altinstr_replacement` objtool warnings (3 "recursive UACCESS enable" + 3 "redundant UACCESS disable", one pair per begin-helper) firing in objtool's standalone analysis of the alternatives section. It is unresolved whether these are an objtool false-positive class on cross-language alternative layouts or require deeper state-tracking repair. They are static-analysis hygiene only — runtime uaccess pairing is behaviorally proven by passing fault-injection KUnit tests under SMAP enforcement. Investigate objtool's alt-group uaccess_stack tracking against clang-generated alternative layouts before claiming warning-free vmlinux validation for the uaccess family. Full audit chain in IMPLEMENTATION_LOG 2026-12-23 (0155-0156 entry).
+The cross-language user-access migration family (usercopy/iov_iter/userstr begin-helpers) required objtool safe-listing — fixed architecturally in patch 0155. Residual open research remains, but the older "6 altinstr warnings" count is stale. The 2026-12-28 vmlinux link emits seven UACCESS diagnostics: three `rust_helper_{copyio,iov,userstr}_user_read_access_begin+0x4: call to __access_ok() with UACCESS enabled`, three `.altinstr_replacement` redundant UACCESS disables, and one `.altinstr_replacement` recursive UACCESS enable. A separate `file already has .ibt_endbr_seal, skipping` objtool note is not part of the UACCESS class. It is unresolved whether these are an objtool false-positive class on cross-language alternative layouts or require deeper state-tracking repair. They are static-analysis hygiene only — runtime uaccess pairing is behaviorally proven by passing fault-injection KUnit tests under SMAP enforcement — and are known-non-blocking for the current boot gate. Investigate objtool's alt-group uaccess_stack tracking against clang-generated alternative layouts before claiming warning-free vmlinux validation for the uaccess family. Full audit chain in IMPLEMENTATION_LOG 2026-12-23 (0155-0156 entry); exact 2026-12-28 diagnostic extract in `evidence/session-closure-20261228/objtool-uaccess-warning-evidence.txt`.
+
+## Oracle-emission rustc attribute warnings (known-non-blocking, future-hard-error risk)
+
+`kernel-rust/mm/vma_exec.c.rs` lines 254-255 are one visible instance of a broader
+oracle-emission hygiene class: exported `mmap_write_unlock` carries both
+`#[inline(always)]` and `#[inline(never)]`. rustc 1.100.1 emits two warnings there:
+`#[inline]` is ignored on externally exported functions, and the duplicate/
+contradictory inline attribute is a previously-accepted form being phased out.
+The object still compiles and the oracle interface remains MATCH, so this is
+non-blocking for the current validation gate.
+
+Do not treat this as vma_exec-only. A scan of the 2026-12-28 validation build
+found 14 exported-inline-ignore warnings across 9 files, 20 duplicate-inline
+future-hard-error warnings across 11 files, and 4 `#[no_mangle]`+`#[export_name]`
+combination warnings across 3 files. The class must be swept before the pinned
+rustc moves forward or before claiming warning-free Rust compilation. Evidence:
+`evidence/session-closure-20261228/rustc-attribute-warning-evidence.txt`.
 
 ## Not yet complete
 
-- 65,768 upstream C/header/assembly implementation files still have no project Rust implementation.
-- No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated as a subsystem.
+- Inventory status metadata is unreconciled: 65,768 is only the derived batch-0154 NOT_STARTED complement, while the current jsonl actually has 65,775 `NOT_STARTED` and 165 `VERIFIED` rows and leaves 14 corrected matrix implementation rows unflipped. Treat the inventory as stale accounting, not proof of presence or absence of a current genuine implementation; the exact genuine total remains unknown pending semantic reclassification.
+- No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated as a subsystem at the genuine source-level Rust bar. Byte-exact transcription closure of config-enabled non-`arch/` C units is scaffolding/oracle coverage and does not change this subsystem-migration status.
 - Verification is limited primarily to x86-64 and small KUnit-oriented configurations; other architectures, broad distro configurations, production workloads, and full-system interoperability remain untested.
 - Many verified leaf files used forced-link or narrowly configured KUnit validation because their upstream Kconfig symbols are not selected in the gate configuration. Real `=y/m` link paths, module loading, downstream consumers, and broad ABI coverage remain open for those files.
 - Several crypto/library migrations implement generic paths only; architectural acceleration hooks, constant-time timing evidence, native crypto API consumers, and performance parity remain unvalidated.
@@ -44,15 +68,19 @@ The cross-language user-access migration family (usercopy/iov_iter/userstr begin
 - Wave 14/16 bulk draft experiments demonstrate that implementation volume without a bindings/foundation repair pipeline is ineffective: Wave 16 produced zero compile survivors from 64 buildable-first drafts. Bulk generation must not resume as acceptance-oriented work until foundation gaps are closed.
 - Symbol-level call graphs and configuration-dependent reachability remain unimplemented; dependency analysis is still include-level.
 - Twelve verified rows have actual integrated artifact names that diverge from their canonical target paths (the flat `kernel-rust/lib/crypto-mpi-*`/`crypto-arc4` naming and the combined bsearch header/source artifact). The artifacts are traceable through inventory metadata, but the tree should eventually be normalized without invalidating patch reconstruction evidence.
+- The historical genuine-port matrix has paradigm drift: after correcting the legacy 172 count for one miscounted test harness, 171 non-test implementation rows remain; 107 were later converted to byte-exact object-level transcription payloads, leaving only 64 implementation rows with retained source-level content. Those rows are still valid historical validation evidence, but the current genuine-port total is unknown pending whole-tree content reclassification. Either re-upgrade the converted artifacts to genuine Rust or explicitly reclassify them as scaffolding; do not cite 171/172 as the current genuine implementation count. `mass_transcribe.py`'s pre-transcription backups are in volatile `/tmp/transcription-backups` (203 files at audit time), so durable recovery/re-review must use git history and evidence chains.
+- Mass-validation manifest accounting needs a schema/reconciliation pass: 709 `tier`-tagged rows are not distinct validated artifacts (one malformed duplicate `lzo1x_decompress_safe` row), 333 tier-tagged rows still say `paradigm: object-level-transcription`, 37 tier-tagged rows lack `validation_level` (three also lack the older `verification` string), and 289 definite object-level transcriptions lack the exact `byte-exact-transcription` annotation (11 annotated rows were also outside the original byteverify input; the later content-based sweep covered all 491 definite rows regardless). Treat these as accounting debt, not as evidence of new runtime defects.
+- `tools/mass_byteverify.py` was hardened after the archived sweep: future JSON is exhaustive and carries `issue_count`; same-name allocated sections are size-aggregated and byte-compared as ordered concatenations; relocation comparison now uses full `(offset, type, target/addend)` tuples per section, ordered within each relocation section while relocation-container order remains outside the contract; nonallocated relocation/symtab/string-table containers remain outside the byte surface by design. The original-input post-repair sweep reproduces exactly 191 BYTE-EXACT plus the five documented non-transcription FAIL rows (`byteverify-mass-postrepair.{json,log}`), and the expanded definite-content sweep validates all 491 explicit migration-era transcriptions as BYTE-EXACT (`byteverify-definite-postrepair.{json,log}`). The verifier still does not compare section flags, per-section layout identity, or other ELF metadata outside its byte/reloc contract; add a separate whole-object metadata comparator if that stricter claim is ever needed.
 - No CVE or syzbot security defect has been reproduced and fixed by this project.
 - Performance measurements remain smoke evidence only; no controlled C-versus-Rust benchmark programme exists for most migrated files.
 
 ## Exact next actions
 
-1. Broaden the now-reproduced Devin-cloud baseline beyond its narrow configuration: config/consumer matrix validation, 32-bit and non-x86 builds, native consumers, sanitizers, stress, and controlled benchmarks. The reconstructed baseline currently builds and boots reproducibly, but only 89 of 136 unique row-derived objects are present in its exact ordinary build.
+0. Perform the semantic/schema reconciliation before citing any current genuine-port total: classify the 241 non-explicit migration-era artifacts, decide whether the 491 explicit object-level transcriptions are accepted scaffolding or queued for source-level re-upgrade, repair manifest `tier`/`paradigm`/`validation_level` drift and the malformed duplicate lzo row, and reconcile `rust_migration_targets` status metadata (currently 165/65,775 versus the historical derived 172/65,768 complement, with 14 corrected matrix implementation rows still unflipped). Durable re-review must use git/evidence chains, not volatile `/tmp/transcription-backups`.
+1. Broaden validation beyond the narrow x86-64 KUnit-oriented configurations: config/consumer matrix validation, 32-bit and non-x86 builds, native consumers, sanitizers, stress, production workloads, and controlled benchmarks. The historical reconstructed 137-row baseline builds and boots reproducibly, but only 89 of 136 unique row-derived objects are present in its exact ordinary build; the 2026-12-28 closure boot likewise does not exercise config-dead artifacts.
 2. Repair repository state coherence: treat `zcode/parallel-lib-batch-20261205` as authoritative, keep older divergent branches as historical evidence only, and do not import unvalidated artifacts from them without rerunning the full evidence pipeline.
 3. Continue expanding the bindings/foundation repair pipeline now created in patch 0132: callable-symbol inventory, type-layout validation, allocation/RCU/static-lock/module-reference helpers, and automated binding-gap feedback. Do not resume acceptance-oriented bulk drafts merely because the first 17 curated gaps are closed.
-4. Resume strict migrations in coherent dependency groups. After the MPI arithmetic/utility, division/multiplication, and pow/coder batches, no compiled upstream C implementation file remains in the `lib/crypto/mpi/mpi.o` composite; `mpi-internal.h`, `mpi-inline.h`, upstream `longlong.h`, and public MPI headers remain C support artifacts requiring a separate deliberate header/support scope. Patches 0135 through 0142 additionally verify the generic SHA-512/HMAC and 64-bit Poly1305 files, SHA-3/SHAKE, Curve25519 wrapper/HACL64, GF128MUL, ML-DSA verification library, DES/3DES library, ASN.1 decoder/encoder pair, crypto SIMD test-control object, and DIM core in their recorded narrow scopes. Patch 0141 also repairs the latent `hash_info.o` control-file linkage defect left by patch 0112. The next small coherent candidates include the DIM consumers `lib/dim/net_dim.c`/`rdma_dim.c` after workqueue/RCU semantics are corrected; `lib/crypto/aescfb.c` becomes coherent only after its generic AES core dependency is migrated, and `lib/crypto/gf128hash.c` remains blocked pending exact arch-layout/dispatch design. Every candidate must still pass independent audit, compile/QEMU/export/reconstruction gates.
+4. Resume strict source-level migrations or re-upgrades only after the semantic/schema reconciliation in action 0. The pre-closure candidate queue is stale: for example the DIM consumers `lib/dim/net_dim.c`/`rdma_dim.c` were subsequently migrated and are now object-level transcription artifacts rather than pending genuine-port candidates. Select the next coherent dependency groups from the reclassified genuine-content gaps, and require independent audit plus compile/QEMU/export/reconstruction or byteverify gates appropriate to the artifact class.
 5. Extend validation beyond the narrow gate: 32-bit and non-x86 compile/boot, UBSAN/KFENCE/KMEMLEAK, LOCKDEP after spinlock repair, native consumers, differential stress, and controlled benchmarks.
 6. Use external projects only as evidence/oracles after explicit evaluation. In particular, kakuji is not a source-level C-to-Rust translation path and must not be counted as migration coverage.
 
@@ -201,7 +229,7 @@ Pending in this session:
   (`kthread_stop` NULL dereference). It is not part of these waves; the evidence uses
   per-suite `kunit.filter_glob` boots to avoid it.
 
-Suggested next migration candidates, in rough order of readiness:
+Suggested next migration candidates, in rough order of readiness (historical session snapshot, now superseded: prime_numbers/list_debug/sys_info were subsequently migrated and prime_numbers/list_debug/sys_info are among artifacts later affected by the mass-transcription paradigm shift; use the closure-aware "Exact next actions" above rather than treating this as a current queue):
 
 1. `lib/math/prime_numbers.c` (262 lines; test at `lib/math/tests/prime_numbers_kunit.c`;
    `CONFIG_PRIME_NUMBERS` is unset, so the test needs the symbol enabled and the
@@ -576,11 +604,27 @@ Corrected in-batch cases (zero cost): pcips2 + ff-memless (batch-0261 era compos
 
 Hardened discipline going forward: vein composition strictly from compiled-object presence in the pre-migration build, cross-checked against CONFIG states. Subagents forbidden from self-compiling missing references — absence of a pristine reference is now a STOP condition (it indicates out-of-scope).
 
+## /init ENOENT boot failure — RESOLVED as harness defect (2026-12-28)
+
+The boot failure ending in `Kernel panic - not syncing: No working init found`
+was not a kernel exec/binfmt defect. The harness initramfs contained a
+dynamically linked host busybox whose ELF interpreter
+(`/lib64/ld-linux-x86-64.so.2`), libc, and libresolv were absent; every exec
+therefore failed with ENOENT before userspace started. Evidence:
+`evidence/session-closure-20261228/enoent-initramfs-evidence.txt`.
+
+Three positive controls proved the kernel machinery: a static binary as `/init`
+booted, a static-busybox shell-script `/init` booted, and dynamic busybox booted
+when the interpreter and libraries were deliberately included. Commit
+`e0b2ade0` repaired `tools/run_baseline_qemu.sh` to use the project static
+busybox and rootless `gen_init_cpio` device-node generation. Do not treat the
+historical ENOENT panic as an open kernel issue.
+
 ## commit_merge crash — ROOT-CAUSED and repaired (2026-12-28)
 
 The earlier upstream-latent adjudication was wrong.  The crash was a migration
-defect in the source-level `mm/vma_exec.c.rs` transcription, not in the
-byte-exact `mm/vma.c` object payload and not upstream Linux.
+defect in the source-level `mm/vma_exec.c.rs` port, not in the byte-exact
+`mm/vma.c` object payload and not upstream Linux.
 
 Mechanism:
 - upstream `struct vma_merge_struct` is 0x90 bytes in this config;
@@ -607,19 +651,20 @@ Repair and validation:
   `tree/mm/vma_exec_rust.rs`
 - oracle interface comparison remains MATCH; fixed gdb capture shows
   `copied_from=0 boolbyte=00` at `vma_expand` entry
-- default ASLR boots without `norandmaps`: 5/5 clean
-  (`/tmp/commitmerge-fixed-boot-{1..5}.log`), versus 3/3 crashing before the
-  fix (`/tmp/commitmerge-repro-{1..3}.log`)
+- default ASLR boots without `norandmaps`: 5/5 clean, versus 3/3 crashing before
+  the fix. Archived audit summary:
+  `evidence/session-closure-20261228/commitmerge-boot-audits.txt`; forensic
+  extract: `evidence/session-closure-20261228/commitmerge-final-evidence.txt`
 
 
 ## 2026-12-28 consolidation (wave-1/2 era)
 
 ### Resolved this era
-- Object-level corpus instrumented-contamination purge + full clean regeneration (26,666 artifacts)
+- Object-level corpus instrumented-contamination purge + full clean regeneration (26,666 artifacts at that snapshot; the 2026-12-28 manifest now has 26,667 artifact entries)
 - Comma-filename pipeline escaping (staging + crate sanitization) — corpus attempt coverage 100%
 - Config-fidelity doctrine established — oracle-config mirrors vs migration-config reality resolved
 - Bindgen allowlist repair: +25K binding lines; netevent/fsstack/hotdata/secure_seq/vivaldi/consolemap classes bound
-- Migration-tree header divergence enumerated: exactly 2 files (bsearch.h, objpool.h — deliberate inline reductions)
+- Migration-tree header divergence was initially hand-enumerated as exactly 2 files (bsearch.h, objpool.h). That enumeration is superseded: the exhaustive audit found 103 divergent migration-tree headers (96 content-divergent despite matching availability plus seven availability-only divergences). `bsearch.h` was the corrupt-oracle inline-reduction case and was repaired; `objpool.h` remains a deliberate composition divergence.
 
 ### Open — structural
 1. Validation envelope bounded by minimal migration config (~1,066 units meaningful; 314 frontier).
@@ -631,20 +676,142 @@ Repair and validation:
 4. Binding-debt classes remaining: driver-internal headers (drivers/tty/tty.h,
    firmware_loader/firmware.h) are not include/-visible to bindgen without path plumbing;
    sysfs variadic tracepoint macro composition (unrepresentable — documented permanent).
-5. Probabilistic boot defect: dup_anon_vma ASLR-correlated upstream mm crash —
-   15-boot statistical characterization experiment running (results in /tmp/bootloop-results.txt).
+5. ~~Probabilistic boot defect~~ RESOLVED as a pipeline blocker: the 15-boot
+   characterization completed 15/15 clean, and the separate `commit_merge+0x26`
+   ASLR-sensitive crash was root-caused to the `vma_exec` `copied_from` layout
+   omission and repaired in commit `b8b08ab4` (5/5 default-ASLR boots clean).
+   Intermittent boot incidents still require per-incident forensics, but no open
+   statistical boot-crash class remains.
 6. xe/display composite-member coverage gap: 879 objects structurally unreachable under
    builtin allyesconfig (DRM_XE=m requirement) — legitimate boundary, documented.
 
-## Terminal residual class: migration-tree header conflicts (4 units)
+## Terminal residual class for the current byte-exact wave (4 units)
 
-errname, memregion, oid_registry, test_bitmap cannot regenerate oracles: the migration
-tree's headers diverge from upstream for these units (static-inline implementations
-removed or restructured), so pristine .c sources no longer compile against tree headers.
-Like objpool, these units require migration-tree-specific composition analysis — their
-correct oracle is the tree reality, not upstream. Documented as blocked-by-design.
+The earlier blanket explanation ("migration-tree headers diverge for errname,
+memregion, oid_registry, and test_bitmap") was too broad. Direct probes show four
+distinct mechanisms; the probed unit-specific headers named in the evidence are
+byte-identical to pristine 7.3.7. These units remain excluded from the current
+automated wave, but not because of one shared header-conflict class. Full probe
+record:
+`evidence/session-closure-20261228/terminal-residual-probes.txt`.
 
-## Helper-layer coupling class (resolved 2025-12-28)
+- `lib/errname`: `CONFIG_SYMBOLIC_ERRNAME` is unset, so the pristine-identical
+  header activates its fallback `static inline const char *errname(int err)`.
+  Compiling pristine `errname.c` then fails with `redefinition of 'errname'` at
+  `errname.c:217` versus `include/linux/errname.h:10`. A diagnostic
+  `-DCONFIG_SYMBOLIC_ERRNAME` compile succeeds and its transcription can be
+  byte-exact, but that is a hypothetical enabled-config object, not a
+  migration-config-faithful oracle.
+- `lib/memregion`: `CONFIG_MEMREGION` is absent/off, so the pristine-identical
+  header activates fallback static-inline `memregion_alloc`/`memregion_free`.
+  Pristine `memregion.c` fails with redefinitions at `memregion.c:9/15` versus
+  `include/linux/memregion.h:18/22`. As with errname, `-DCONFIG_MEMREGION` is a
+  successful hypothetical-config probe only.
+- `lib/oid_registry`: stock `regen_oracle.py` fails with
+  `fatal error: oid_registry_data.c: No such file or directory` because it does
+  not replicate the kbuild generated-source rule
+  (`build_OID_registry` → `oid_registry_data.c`). This is a generator harness
+  gap, not a header conflict. Manually generating that file in `/tmp` allowed a
+  probe compile and byte-exact transcription, but `CONFIG_OID_REGISTRY` is off,
+  so this is still outside the config-faithful automated oracle pipeline.
+- `lib/test_bitmap`: `CONFIG_TEST_BITMAP=y`, the oracle exists, and a pristine
+  probe compile succeeds; oracle absence is not the blocker. The oracle contains
+  two distinct ELF sections both named `.init.rodata`: one 0x2258-byte
+  `A`/progbits/align-16 section and one 8-byte `AM`/progbits/align-1/entsize-8
+  section. The transcription emits both with `.pushsection .init.rodata`; LLVM's integrated
+  assembler resolves the second by name and rejects it with `changed section
+  flags` and `changed section entsize`. `mass_transcribe` therefore reports
+  `compile-fail-restored`. This is a duplicate-same-name-section representation
+  boundary in the transcription generator/assembler, not a header conflict.
+
+Disposition: no repair was integrated in this closure pass. The first three are
+terminal for the minimal migration config unless that config is deliberately
+expanded or a documented hypothetical-config oracle class is accepted;
+`test_bitmap` requires generator support for same-name sections with different
+flags/entities (or an explicit accepted-divergence policy).
+
+## Strict byteverify sweeps: 491/491 transcriptions BYTE-EXACT; five non-transcription FAIL rows (2026-12-28)
+
+Machine-readable closure data: `data/byteverify-mass-20261228.json` (raw
+results), `data/byteverify-input-20261228.txt` (original input artifact list),
+`data/byteverify-definite-input-20261228.txt` (expanded definite-transcription
+input), and `evidence/session-closure-20261228/byteverify-summary.txt`
+(population split plus harness caveats). The original sweep verdicts are 191
+`BYTE-EXACT` plus five `FAIL`, but the input list was not 196 transcriptions:
+exactly 191 rows carry `validation_level='byte-exact-transcription'`, and all
+191 pass. The five FAIL rows are source-level/composition artifacts included in
+the same file list; strict object byte/reloc equality was never their
+validation claim.
+
+Expanded post-repair closure: the definite-transcription input contains all 491
+migration-era artifacts with explicit object-level transcription headers —
+exactly the original 191 transcription rows plus the 300 rows initially absent
+because validation metadata was stale or the input list omitted them. The
+repaired verifier reports **491/491 BYTE-EXACT** with zero issues
+(`evidence/session-closure-20261228/byteverify-definite-postrepair.{json,log}`).
+This is strict section-byte/relocation validation for the explicit migration-
+era transcription population only; it is not evidence of genuine source-level
+Rust authorship and does not cover the coverage-only allyesconfig corpus.
+
+Two harness caveats are part of the archived result interpretation. First, the
+pre-repair archived JSON truncates each issue list at eight entries, so the
+md5/objpool rows omit later text/relocation scale differences. Second, the
+pre-repair `mass_byteverify.py` extracted sections by name through objcopy and
+could not represent multiple same-name sections. For aead/kpp the Rust
+artifacts emit `.modinfo` as three same-name file/license/description sections
+while the C oracle has one contiguous section; direct ELF extraction shows the
+concatenated modinfo bytes are exactly identical. The archived
+`diff:.modinfo(109vs70)`/`diff:.modinfo(86vs50)` entries are therefore harness
+extraction artifacts, not missing metadata keys. The verifier has since been
+hardened; the original-input post-repair sweep in
+`evidence/session-closure-20261228/byteverify-mass-postrepair.{json,log}`
+reproduces exactly 191 BYTE-EXACT plus these five FAIL rows and removes the
+false aead/kpp modinfo entries. The residual differences are:
+
+- `crypto/aead`: interface-oracle-match source-level artifact. Real strict
+  differences: duplicate-section `.modinfo` layout/flags, missing
+  `.discard.addressable` export-addressable metadata, `.text` 975→884 bytes,
+  relocation count 50→37. The text/reloc deltas are source-level function
+  ordering/codegen representation differences.
+- `crypto/kpp`: same class: duplicate-section `.modinfo` layout/flags, missing
+  `.discard.addressable`, `.text` 287→233, relocations 27→21.
+- `lib/crypto/md5`: source-level artifact with embedded validation content.
+  Strict diff includes `.data` 0→1456, missing `.modinfo` and
+  `.discard.addressable`, extra `.kunit_test_suites`/rodata/`.text.unlikely`
+  content, `.text` 2873→7900, relocations 29→490. The enlarged text/data
+  population is deliberate validation content absent from the production C
+  oracle; missing module metadata/export-addressable emission is a source-level
+  representation divergence.
+- `lib/math/div64`: same embedded-validation/representation class: `.data`
+  0→952, extra `.kunit_test_suites`/rodata sections, `.text` 24→2188,
+  relocations 2→173. The tiny oracle text reflects the x86 arch-override scope;
+  the artifact carries validation and cfg-preserving source-level structure.
+- `lib/objpool`: migration-tree-composition artifact. The migration tree
+  deliberately restructures upstream `include/linux/objpool.h`: pop/push are no
+  longer upstream static-inline bodies and are instead implemented out-of-line
+  by Rust. An upstream-inline-flavored oracle is therefore invalid by design.
+  Strict diff includes `.data` 0→1240, `.export_symbol` 64→96 (the out-of-line
+  pop/push export surface), missing `.discard.addressable`, extra
+  initcall/KUnit/modinfo/rodata/`.text.unlikely` content, `.text` 907→14414,
+  relocations 21→1355.
+
+The archived objpool validation object's `objpool.file=net/core/dev_rust`
+modinfo string was investigated and is a standalone-harness defect, not
+integrated-tree metadata leakage: `compile_genuine_port.py` inherited the
+dev_rust template's `RUST_MODFILE` while the real integrated object correctly
+has `objpool.file=lib/objpool_rust`. The harness is repaired to derive the
+manifest integrated modfile; objpool remains a deliberate non-byte-exact
+composition row for the independent reasons above.
+
+These five rows are documented validation-boundary differences, not newly
+discovered semantic defects and not failures among the swept transcription
+artifacts (191 in the original input, 491 in the expanded definite-content
+sweep). Do not lump them into the separate rbtree/interval-tree
+module-vs-builtin oracle-flavor repair class resolved in `5f0fae35`; the
+inspected mechanisms here are source-level validation content, codegen/section
+representation, and deliberate migration-tree composition.
+
+## Helper-layer coupling class (resolved 2026-12-28)
 
 Pre-transcription artifacts exported oracle-local symbols (lazy_list, raised_list,
 distribute_cpu_mask_prev, irq_work_NMI_resume per-cpu statics) as convenience globals.
@@ -653,7 +820,7 @@ Byte-exact transcription correctly removed the non-oracle exports, exposing the 
 Dead helpers excised — zero users in the validated corpus. Lesson: helper-layer additions
 must never depend on non-oracle exports; transcription will expose them.
 
-## CRITICAL ROOT CAUSE (2025-12-28): stripped-inline oracle corruption class
+## CRITICAL ROOT CAUSE (2026-12-28): stripped-inline oracle corruption class
 
 The migration tree's bsearch.h replaces the pristine `__inline_bsearch` implementation
 with `#define __inline_bsearch bsearch` — correct for C callers (redirects to the extern),
@@ -668,7 +835,8 @@ search (fixup_exception → search_extable → bsearch) spins forever → boot h
 
 Detection: QEMU gdbstub capture of spin RIP + vmlinux symbol resolution.
 Fix: regenerate oracles for inline-stripped units with PRISTINE include precedence.
-Scan confirms bsearch.h is the only significantly-stripped header — class contained.
+Scan confirms bsearch.h is the only significantly-stripped header — class contained
+(`evidence/session-closure-20261228/bsearch-oracle-scan-evidence.txt`).
 
 Lesson: byte-exact transcription is only as sound as the oracle. Oracle provenance
 audits must verify the oracle compiles correct LOGIC, not merely compile successfully.

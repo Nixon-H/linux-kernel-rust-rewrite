@@ -1,0 +1,104 @@
+Terminal-residual probes, 2026-12-28
+=====================================
+
+Scope: cheap empirical probes only; no migration-tree or build-tree files were
+modified.  Oracle compile probes used a temporary output directory.  The probe
+result refines the earlier blanket "migration-tree header conflict" wording:
+these four units have four different current-pipeline blockers, and the first
+three are not caused by tree/pristine header divergence.
+
+Header identity check
+---------------------
+
+sha256 and diff -q show these migration-tree headers are byte-identical to
+pristine 7.3.7:
+
+  include/linux/errname.h
+  include/linux/memregion.h
+  include/linux/oid_registry.h
+  include/linux/bitmap.h
+
+lib/errname
+-----------
+
+Current migration config has `# CONFIG_SYMBOLIC_ERRNAME is not set`, so the
+upstream/pristine-identical header activates its fallback:
+
+  static inline const char *errname(int err)
+
+Compiling pristine lib/errname.c against the migration tree fails exactly as
+expected for a config-inactive compilation unit:
+
+  lib/errname.c:217:13: error: redefinition of 'errname'
+  include/linux/errname.h:10:27: note: previous definition of 'errname'
+
+A diagnostic forced compile with -DCONFIG_SYMBOLIC_ERRNAME succeeds.  As a
+pipeline probe only, elf_to_rust_transcription plus compile_genuine_port on
+that forced object compiled cleanly and the strict section-byte/reloc comparison
+was BYTE-EXACT.  This does not make the object a migration-config-faithful
+oracle: the current validation config does not build CONFIG_SYMBOLIC_ERRNAME.
+
+lib/memregion
+-------------
+
+CONFIG_MEMREGION is absent/off in the migration config, so the upstream/
+pristine-identical header activates its fallback static inline memregion_alloc
+and memregion_free definitions.  Compiling pristine lib/memregion.c fails:
+
+  lib/memregion.c:9:5: error: redefinition of 'memregion_alloc'
+  include/linux/memregion.h:18:19: note: previous definition
+  lib/memregion.c:15:6: error: redefinition of 'memregion_free'
+  include/linux/memregion.h:22:20: note: previous definition
+
+A diagnostic forced compile with -DCONFIG_MEMREGION succeeds.  As a pipeline
+probe only, the forced object's transcription compiled cleanly and strict
+section-byte/reloc comparison was BYTE-EXACT.  Again, that is a hypothetical
+enabled-config oracle, not a migration-config-faithful oracle.
+
+lib/oid_registry
+----------------
+
+CONFIG_OID_REGISTRY is absent/off and there is no oid_registry_data.c in either
+the migration source tree or the object tree.  The stock regen_oracle.py probe
+fails before type checking:
+
+  lib/oid_registry.c:15:10: fatal error: oid_registry_data.c: No such file or directory
+
+The immediate mechanism is not a header conflict.  regen_oracle.py compiles the
+.c file directly but does not replicate lib/Makefile's generated-source rule:
+
+  perl lib/build_OID_registry include/linux/oid_registry.h oid_registry_data.c
+
+When that generated file was produced in /tmp and the compile include path was
+pointed at it, the pristine source compiled successfully in the probe; its
+transcription compiled cleanly and strict section-byte/reloc comparison was
+BYTE-EXACT.  This remains outside the automated, config-faithful oracle pipeline
+because CONFIG_OID_REGISTRY is not enabled in the migration config.
+
+lib/test_bitmap
+---------------
+
+CONFIG_TEST_BITMAP=y and an oracle object exists at
+/home/nixon/kernel-build-env/build/lib/test_bitmap.o.  Oracle availability is
+not the blocker.  Compiling pristine lib/test_bitmap.c with the target's own
+clang .test_bitmap.o.cmd template also succeeds in /tmp.
+
+The blocker is representable section identity in the object-level transcription.
+The oracle contains two distinct ELF sections with the same name but different
+flags/entities:
+
+  [22] .init.rodata PROGBITS size 0x2258 flags A  align 16 entsize 0
+  [27] .init.rodata PROGBITS size 0x8    flags AM align 1  entsize 8
+
+elf_to_rust_transcription emits both through inline assembly.  LLVM's integrated
+assembler resolves .pushsection by section name and rejects the second,
+incompatible declaration:
+
+  error: changed section flags for .init.rodata, expected: 0x2
+  note: .pushsection .init.rodata,"aM",@progbits,8
+  error: changed section entsize for .init.rodata, expected: 0
+
+Consequently mass_transcribe reports `lib/test_bitmap -> compile-fail-restored`
+and restores the prior source-level artifact.  This is an assembler/generator
+representation boundary for duplicate same-name sections, not a migration-tree
+header conflict and not an oracle absence.

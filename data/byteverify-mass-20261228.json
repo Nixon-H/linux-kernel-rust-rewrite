@@ -1,0 +1,822 @@
+{
+ "crypto/acompress": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "crypto/aead": {
+  "verdict": "FAIL",
+  "issues": [
+   "missing:.discard.addressable",
+   "diff:.modinfo(109vs70)",
+   "diff:.text(975vs884)",
+   "reloc:50vs37"
+  ]
+ },
+ "crypto/aes": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "crypto/ahash": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "crypto/akcipher": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "crypto/algapi": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "crypto/algboss": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "crypto/api": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "crypto/cbc": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "crypto/crypto_null": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "crypto/ctr": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "crypto/cts": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "crypto/ecb": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "crypto/gcm": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "crypto/kpp": {
+  "verdict": "FAIL",
+  "issues": [
+   "missing:.discard.addressable",
+   "diff:.modinfo(86vs50)",
+   "diff:.text(287vs233)",
+   "reloc:27vs21"
+  ]
+ },
+ "crypto/lskcipher": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "crypto/rng": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "crypto/scompress": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "crypto/shash": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "crypto/sig": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "crypto/skcipher": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "crypto/xts": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "init/initramfs": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "kernel/async": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "kernel/cgroup/rstat": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "kernel/exec_state": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "kernel/iomem": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "kernel/irq/affinity": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "kernel/irq/cpuhotplug": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "kernel/irq/generic-chip": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "kernel/irq/handle": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "kernel/irq/resend": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "kernel/irq/spurious": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "kernel/irq_work": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "kernel/locking/mutex": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "kernel/locking/semaphore": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "kernel/notifier": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "kernel/rcu/sync": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "kernel/rcu/update": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "kernel/task_work": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "kernel/unwind/deferred": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/argv_split": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/asn1_decoder": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/asn1_encoder": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/base64": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/bcd": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/bitmap-str": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/bitmap": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/bsearch": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/btree": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/bucket_locks": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/buildid": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/check_signature": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/clz_ctz": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/cmdline": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/cpumask": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/crypto/aes": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/crypto/blake2s": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/crypto/chacha20poly1305": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/crypto/des": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/crypto/gf128mul": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/crypto/md5": {
+  "verdict": "FAIL",
+  "issues": [
+   "diff:.data(0vs1456)",
+   "missing:.discard.addressable",
+   "extra:.kunit_test_suites",
+   "missing:.modinfo",
+   "extra:.rodata",
+   "extra:.rodata.cst16",
+   "extra:.rodata.cst4",
+   "extra:.rodata.cst8"
+  ]
+ },
+ "lib/crypto/mldsa": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/crypto/sha1": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/crypto/sha256": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/crypto/sha3": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/crypto/sha512": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/crypto/simd": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/crypto/sm3": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/debug_locks": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/dec_and_lock": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/decompress": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/devres": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/dim/dim_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/dim/net_dim": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/dim/rdma_dim": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/earlycpio": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/errseq": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/find_bit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/find_bit_benchmark": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/flex_proportions": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/glob": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/group_cpus": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/hexdump": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/hweight": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/idr": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/interval_tree": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/interval_tree_test": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/iomap_copy": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/iov_iter": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/irq_regs": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/is_single_threaded": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/kasprintf": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/kfifo": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/klist": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/kstrtox": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/kunit/attributes": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/kunit/platform": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/kunit/resource": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/kunit/static_stub": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/kunit/string-stream": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/linear_ranges": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/list_debug": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/list_sort": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/llist": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/lockref": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/lwq": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/math/div64": {
+  "verdict": "FAIL",
+  "issues": [
+   "diff:.data(0vs952)",
+   "missing:.discard.addressable",
+   "extra:.kunit_test_suites",
+   "extra:.rodata",
+   "extra:.rodata.str1.1",
+   "diff:.text(24vs2188)",
+   "reloc:2vs173"
+  ]
+ },
+ "lib/math/gcd": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/math/int_log": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/math/int_pow": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/math/int_sqrt": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/math/lcm": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/math/prime_numbers": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/math/reciprocal_div": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/math/test_div64": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/math/test_mul_u64_u64_div_u64": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/math/tests/gcd_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/math/tests/int_log_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/math/tests/int_pow_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/math/tests/int_sqrt_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/math/tests/polynomial_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/math/tests/prime_numbers_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/math/tests/rational_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/memcat_p": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/memweight": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/net_utils": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/objpool": {
+  "verdict": "FAIL",
+  "issues": [
+   "diff:.data(0vs1240)",
+   "missing:.discard.addressable",
+   "diff:.export_symbol(64vs96)",
+   "extra:.initcall6.init",
+   "extra:.kunit_test_suites",
+   "extra:.modinfo",
+   "extra:.rodata",
+   "extra:.rodata.cst32"
+  ]
+ },
+ "lib/once": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/packing": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/packing_test": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/parman": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/parser": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/percpu-refcount": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/percpu_counter": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/plist": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/ratelimit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/rbtree": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/rbtree_test": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/rcuref": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/refcount": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/rhashtable": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/scatterlist": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/seq_buf": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/sg_split": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/siphash": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/sort": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/string_helpers": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/sys_info": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/test_hexdump": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/test_ida": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/test_memcat_p": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/test_objpool": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/test_parman": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/test_rhashtable": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/test_xarray": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/base64_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/bitfield_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/bitops_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/cmdline_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/cpumask_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/glob_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/hashtable_test": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/kfifo_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/kunit_iov_iter": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/min_heap_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/overflow_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/printf_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/random32_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/scanf_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/seq_buf_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/siphash_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/string_helpers_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/string_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/test_bits": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/test_linear_ranges": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/test_list_sort": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/test_ratelimit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/test_sort": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/tests/uuid_kunit": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/textsearch": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/timerqueue": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/ts_bm": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/ts_fsm": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/ts_kmp": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/ucs2_string": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/uuid": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/vsprintf": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/win_minmax": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/xarray": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/xxhash": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "lib/xz/xz_dec_stream": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "mm/execmem": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "mm/interval_tree": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "mm/mincore": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ },
+ "mm/workingset": {
+  "verdict": "BYTE-EXACT",
+  "issues": []
+ }
+}

@@ -32,10 +32,51 @@ def oracle_local_symbols(oracle_obj):
     return locs
 
 
+def integrated_modfile(port_rs):
+    """Best-effort RUST_MODFILE for the artifact's integrated kbuild object.
+
+    The standalone compiler command is cloned from net/core/dev_rust.o.cmd.
+    Without correction every proc-macro module! emission inherits
+    RUST_MODFILE=net/core/dev_rust, which is correct for the template object but
+    wrong for validation objects such as objpool. Prefer the manifest's
+    integrated_path; fall back to the conventional <unit>_rust object name.
+    """
+    abspath = os.path.abspath(port_rs)
+    rel = None
+    if '/kernel-rust/' in abspath:
+        rel = abspath.split('/kernel-rust/', 1)[1]
+        artifact_path = 'kernel-rust/' + rel
+        manifest = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                'data', 'current-verified-manifest.json')
+        try:
+            import json
+            data = json.load(open(manifest))
+            for artifact in data.get('artifacts', []):
+                if artifact.get('artifact_path') == artifact_path and artifact.get('integrated_path'):
+                    integrated = artifact['integrated_path']
+                    return integrated[:-3] if integrated.endswith('.rs') else os.path.splitext(integrated)[0]
+        except Exception:
+            pass
+    else:
+        # Keep the full basename here: for foo.c.rs, os.path.splitext alone
+        # would leave foo.c and produce the non-conventional foo.c_rust.
+        rel = os.path.basename(port_rs)
+
+    stem = rel
+    if stem.endswith('.c.rs'):
+        stem = stem[:-5]
+    elif stem.endswith('.rs'):
+        stem = stem[:-3]
+    if stem.endswith('_rust'):
+        return stem
+    return stem + '_rust'
+
+
 def compile_port(port_rs, outdir, verbose=False):
     os.makedirs(outdir, exist_ok=True)
     base = os.path.splitext(os.path.basename(port_rs))[0]
     cmd = harvest_template()
+    cmd = cmd.replace('RUST_MODFILE=net/core/dev_rust', f'RUST_MODFILE={integrated_modfile(port_rs)}')
     cmd = cmd.replace('--out-dir net/core/', f'--out-dir {outdir}/')
     cmd = cmd.replace('--emit=dep-info=net/core/.dev_rust.o.d', f'--emit=dep-info={outdir}/.{base}.d')
     cmd = cmd.replace('--emit=obj=net/core/dev_rust.o', f'--emit=obj={outdir}/{base}.o')

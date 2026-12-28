@@ -1,0 +1,32 @@
+== exact failing uncompressed initramfs /tmp/debug-initramfs.cpio entries ==
+.
+bin
+bin/busybox
+bin/sh
+dev
+dev/console
+init
+proc
+sbin
+sys
+== dynamic properties of archived /bin/busybox (extracted copy) ==
+/tmp/inspect-initramfs-subagent/bin/busybox: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=1549d77ed5fb2cac40b2e33a6a7c53dc2b5c5575, for GNU/Linux 3.2.0, stripped
+      [Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]
+ 0x0000000000000001 (NEEDED)             Shared library: [libresolv.so.2]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+== required paths present in archive? ==
+MISSING lib64/ld-linux-x86-64.so.2
+MISSING lib/x86_64-linux-gnu/libc.so.6
+MISSING lib/x86_64-linux-gnu/libresolv.so.2
+
+== positive controls from the closure investigation ==
+1. static binary as /init: booted
+2. static-busybox shell script as /init: booted
+3. dynamically linked busybox as /init with ld-linux/libc/libresolv deliberately
+   included: booted
+
+These controls isolate the failure to the missing ELF interpreter/library set,
+not kernel exec/binfmt machinery.  Commit e0b2ade0 then switched the harness to
+the project static busybox and rootless gen_init_cpio device-node generation;
+subsequent post-vma_exec boots reached INITRAMFS_ALIVE and
+INITRAMFS_TESTS_COMPLETE 5/5.

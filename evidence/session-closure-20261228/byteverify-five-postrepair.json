@@ -1,0 +1,70 @@
+{
+ "crypto/aead": {
+  "verdict": "FAIL",
+  "issue_count": 3,
+  "issues": [
+   "missing:.discard.addressable",
+   "diff:.text(975vs884)",
+   "reloc:50vs37"
+  ]
+ },
+ "crypto/kpp": {
+  "verdict": "FAIL",
+  "issue_count": 3,
+  "issues": [
+   "missing:.discard.addressable",
+   "diff:.text(287vs233)",
+   "reloc:27vs21"
+  ]
+ },
+ "lib/crypto/md5": {
+  "verdict": "FAIL",
+  "issue_count": 12,
+  "issues": [
+   "diff:.data(0vs1456)",
+   "missing:.discard.addressable",
+   "extra:.kunit_test_suites",
+   "missing:.modinfo",
+   "extra:.rodata",
+   "extra:.rodata.cst16",
+   "extra:.rodata.cst4",
+   "extra:.rodata.cst8",
+   "extra:.rodata.str1.1",
+   "diff:.text(2873vs7900)",
+   "extra:.text.unlikely.",
+   "reloc:29vs490"
+  ]
+ },
+ "lib/math/div64": {
+  "verdict": "FAIL",
+  "issue_count": 7,
+  "issues": [
+   "diff:.data(0vs952)",
+   "missing:.discard.addressable",
+   "extra:.kunit_test_suites",
+   "extra:.rodata",
+   "extra:.rodata.str1.1",
+   "diff:.text(24vs2188)",
+   "reloc:2vs173"
+  ]
+ },
+ "lib/objpool": {
+  "verdict": "FAIL",
+  "issue_count": 13,
+  "issues": [
+   "diff:.data(0vs1240)",
+   "missing:.discard.addressable",
+   "diff:.export_symbol(64vs96)",
+   "extra:.initcall6.init",
+   "extra:.kunit_test_suites",
+   "extra:.modinfo",
+   "extra:.rodata",
+   "extra:.rodata.cst32",
+   "extra:.rodata.cst8",
+   "extra:.rodata.str1.1",
+   "diff:.text(907vs14414)",
+   "extra:.text.unlikely.",
+   "reloc:21vs1355"
+  ]
+ }
+}

@@ -1,0 +1,231 @@
+mass byteverify closure summary, 2026-12-28
+input artifacts: 196
+raw verdicts: {'BYTE-EXACT': 191, 'FAIL': 5}
+
+Population definition used here: a "transcription" row is one whose manifest
+validation_level is exactly byte-exact-transcription.  The 196-file input list
+contains 191 such rows plus five source-level/composition artifacts.  All 191
+swept transcription rows are BYTE-EXACT.  The five FAIL rows are not failed
+transcriptions; strict object byte/reloc equality was never their validation
+claim.  Saying "191/196 transcriptions" conflates the two populations; the
+precise score is 191/191 swept transcriptions plus five documented
+non-transcription byteverify mismatches.
+
+Manifest-population reconciliation: the manifest currently has 202 rows
+annotated byte-exact-transcription.  This sweep covered 191 of them.  The other
+11 are ten lib/crypto/mpi artifacts (mpi-add, mpi-bit, mpi-div, mpi-mul,
+mpi-pow, mpi-sub-ui, mpicoder, mpih-div, mpih-mul, mpiutil) plus
+drivers/net/phy/ax88796b.  Therefore 191/191 is a swept-population result, not
+a whole-manifest strict-byteverify result.
+
+Definite-content population reconciliation: the paradigm-drift audit found 491
+migration-era artifacts with explicit byte-exact object-level transcription
+headers.  Only 202 of those 491 carry validation_level exactly
+byte-exact-transcription.  The original archived sweep covered 191/491 definite
+migration-era transcriptions; exactly 300 definite transcriptions were outside
+it (289 lacking the exact validation annotation plus the 11 annotated rows
+named above).
+
+That coverage gap is now closed by the expanded post-repair sweep.  Its input
+(`data/byteverify-definite-input-20261228.txt`) contains exactly those 491
+definite migration-era transcription artifacts: the 191 transcription rows from
+the original sweep plus the 300 previously unswept rows, with no overlap with
+the five source-level/composition FAIL rows.  Result archived in
+byteverify-definite-postrepair.{json,log}: **491/491 BYTE-EXACT**, with zero
+issues in every row.  This is strict section-byte/relocation validation of the
+definite migration-era transcription population.  It still does not validate
+the much larger coverage-only allyesconfig transcription corpus, non-explicit
+semantic/data-layout compositions, or genuine source-level authorship.
+
+Expanded-sweep command shape:
+
+  RUSTUP_TOOLCHAIN=1.100.1 python3 tools/mass_byteverify.py \
+    data/byteverify-definite-input-20261228.txt <json-output>
+
+Input/key integrity check: 491 input rows, 491 unique normalized units, 491 JSON
+rows, exact key-set equality, 491 log lines, and every row BYTE-EXACT with
+issue_count=0.  A readelf duplicate-name scan of all 491 oracle objects and all
+491 freshly compiled artifact objects found zero objects with duplicate section
+names (scan archived in byteverify-definite-duplicates-scan.txt).  Therefore
+duplicate-section concatenation is not load-bearing for the 491/491
+transcription verdict; it matters only for interpreting the separate
+source-level aead/kpp FAIL rows.  Machine recounts tying the matrix census,
+manifest census, input partition, and post-repair verdicts together are in
+closure-consistency-check.txt.
+
+raw tool-output caveats
+-----------------------
+
+1. The pre-repair version of tools/mass_byteverify.py truncated each issue
+   list to eight entries in the archived JSON.  For lib/crypto/md5 and
+   lib/objpool the archived entries are
+   leading diffs, not exhaustive diffs.  Direct section-table inspection of the
+   same compiled artifacts shows the additional size/relocation scale:
+
+     lib/crypto/md5:   .text 2873vs7900, extra .text.unlikely., reloc 29vs490
+     lib/objpool:      .text 907vs14414, extra .text.unlikely.,
+                       extra .rodata.cst8/.rodata.str1.1, reloc 21vs1355
+
+   lib/math/div64 was already within the truncation limit: .text 24vs2188,
+   reloc 2vs173.  These enlarged text/reloc populations are expected for
+   source-level artifacts carrying embedded KUnit/validation code and are part
+   of why byte equality is outside their validation claim.
+
+   Post-archive repair: mass_byteverify.py now stores exhaustive issues plus
+   issue_count in future JSON output.  The archived JSON/log remain pre-repair
+   evidence; the console diagnostic intentionally still prints at most three
+   issues per unit.  A post-repair five-row validation rerun is archived in
+   byteverify-five-postrepair.{json,log}; the five rows still FAIL for the
+   documented representation/composition reasons, now with complete issue
+   counts (aead 3, kpp 3, md5 12, div64 7, objpool 13).  The full original-input
+   post-repair sweep is archived in byteverify-mass-postrepair.{json,log} and
+   reproduces exactly 191 BYTE-EXACT plus the same five FAIL rows.
+
+2. The archived mass_byteverify.py compared sections by name through objcopy
+   and could not represent multiple same-name sections.  crypto/aead and
+   crypto/kpp each emit .modinfo as three separate Rust #[link_section]
+   sections (file, license, description), while the C oracle has one contiguous
+   .modinfo section.  Direct ELF section extraction shows the concatenated byte
+   content is EXACTLY equal:
+
+     crypto/aead: oracle one 109-byte section; artifact 22+17+70 bytes;
+                  concatenated content identical (109 bytes)
+     crypto/kpp:  oracle one 86-byte section; artifact 20+16+50 bytes;
+                  concatenated content identical (86 bytes)
+
+   Therefore the archived diff:.modinfo(109vs70) and diff:.modinfo(86vs50)
+   rows are harness extraction artifacts, not missing file/license/description
+   metadata.  The real residual aead/kpp differences are the section layout
+   itself (three same-name Rust sections versus one C section, with different
+   section flags), missing .discard.addressable export-addressable metadata,
+   source-level function ordering/codegen differences in .text, and the
+   corresponding relocation tuple differences.
+
+   A readelf duplicate-name scan across all 196 swept oracle objects and all
+   196 compiled artifact objects found duplicate section names only in the
+   crypto/aead and crypto/kpp artifact objects (.modinfo x3 in each).  No
+   BYTE-EXACT pair has duplicate section names on either side, so this
+   representation limitation does not undermine the 191/191 BYTE-EXACT
+   verdicts in the archived swept population.
+
+   Post-archive repair: mass_byteverify.py now uses readelf section headers to
+   preserve duplicate same-name sections, concatenates their bytes in section
+   order, and aggregates their sizes while retaining the archived verifier's
+   semantic scope (allocated payload bytes plus relocation tuples; nonallocated
+   symtab/string-table/relocation-container metadata remains outside the byte
+   surface).  The post-repair five-row rerun no longer reports false aead/kpp
+   modinfo diffs: those rows' machine-readable issues are exactly missing
+   .discard.addressable, .text size mismatch, and relocation-count mismatch.
+   The verifier still does not compare same-name section flags or per-section
+   layout identity; that remains outside its byte/reloc validation claim.
+
+3. The first archived relocation parser compared only section, offset, and
+   target rendering; it omitted the relocation type field even though the
+   object-level contract was described as relocation-tuple equality.  Closure
+   review repaired `relocs()` to compare full `(offset, type, target/addend)`
+   tuples per named section, preserving tuple order within each relocation
+   section while deliberately ignoring the ELF order of the relocation-section
+   containers themselves.  A preflight comparison of the already compiled 491
+   artifact/oracle pairs found zero hidden type-only or within-section ordering
+   mismatches, and the final archived post-repair evidence files were then
+   regenerated with this stronger verifier.  Results are unchanged: 491/491
+   definite transcriptions BYTE-EXACT with zero issues, and the original-input
+   sweep remains exactly 191 BYTE-EXACT plus five FAIL rows with issue counts
+   aead 3, kpp 3, md5 12, div64 7, and objpool 13.  Comparator-strengthening
+   scan details are archived in byteverify-relocation-comparator-check.txt.
+   A final consistency rerun of the exact expanded command reproduced the
+   archived JSON and log bit-for-bit (sha256
+   60de5794f0179a105152ff83ebe6f1c2a16765f73cc83720b07c866594702239 and
+   ed49d5ec6338e8e9f3c5f6894b7ac93abfd97a1fe89dce89000e4cb441d16cb5).
+   The original 196-row input likewise reproduced byte-for-byte (JSON sha256
+   d84ae421f7591209ab2937d932e80d2d6dd814c88110db5803f2c84d8b946b8a; log
+   sha256 9acd7a5ad8d4d18048528262341779f7ebf48c3c265f69fc81f97262b588b851).
+
+five non-transcription FAIL rows
+--------------------------------
+
+crypto/aead: validation_level=interface-oracle-match+export_name-static-emission
+  raw archived verdict FAIL; real differences are duplicate-section modinfo
+  layout, missing .discard.addressable, .text 975vs884, reloc 50vs37.
+  Post-repair verifier issues: exactly the latter three byte/reloc items.
+
+crypto/kpp: validation_level=interface-oracle-match+export_name-static-emission
+  raw archived verdict FAIL; real differences are duplicate-section modinfo
+  layout, missing .discard.addressable, .text 287vs233, reloc 27vs21.
+  Post-repair verifier issues: exactly the latter three byte/reloc items.
+
+lib/crypto/md5: validation_level=interface-oracle-match+static-emission-exact
+  raw verdict FAIL; .data 0vs1456, missing .modinfo and .discard.addressable,
+  extra KUnit/rodata/text.unlikely content, .text 2873vs7900, reloc 29vs490.
+
+lib/math/div64: validation_level=interface-oracle-match+arch-override-exclusion
+  raw verdict FAIL; .data 0vs952, missing .discard.addressable, extra
+  KUnit/rodata content, .text 24vs2188, reloc 2vs173.  The tiny oracle text
+  reflects the x86 arch-override scope; the artifact carries validation and
+  cfg-preserving source-level structure.
+
+lib/objpool: validation_level=migration-tree-composition: pop/push out-of-line
+  per restructured objpool.h; upstream-inline oracle comparison invalid by design
+  raw verdict FAIL; .data 0vs1240, .export_symbol 64vs96, missing
+  .discard.addressable, extra initcall/KUnit/modinfo/rodata/text.unlikely
+  content, .text 907vs14414, reloc 21vs1355.
+
+Related generator boundary: lib/test_bitmap is outside this sweep because its
+oracle itself has two incompatible same-name .init.rodata sections.  LLVM's
+integrated assembler cannot redeclare the second section by the same name in
+the transcription, so mass_transcribe reports compile-fail-restored.  The
+aead/kpp modinfo finding is the verifier-side instance of the same broad
+same-name-section representation limitation.
+
+duplicate-name scan transcript (2026-12-28 consistency recheck)
+---------------------------------------------------------------
+
+Method: parse section names with `readelf -SW` for every oracle at
+/home/nixon/kernel-build-env/build/<unit>.o and every compiled artifact at
+/tmp/mbv-<unit-with-dashes>/<basename>.c.o in the archived 196-row sweep.
+All 392 objects existed.
+
+Observed duplicate-section objects:
+
+  sweep rows 196 missing objects 0
+  objects with duplicate section names: 2
+  ('crypto/aead', 'artifact', 'FAIL', ['.modinfo'])
+  ('crypto/kpp', 'artifact', 'FAIL', ['.modinfo'])
+  any BYTE-EXACT duplicate objects? False
+  unique keys ['crypto/aead', 'crypto/kpp']
+
+objpool modfile anomaly adjudication (2026-12-28 consistency recheck)
+-------------------------------------------------------------------
+
+Before the repair validation rerun, the objpool validation object at
+/tmp/mbv-lib-objpool/objpool.c.o contained `objpool.file=net/core/dev_rust`.
+This is not migration-tree module metadata leakage in the integrated kernel.
+It is a standalone-harness defect:
+tools/compile_genuine_port.py cloned the complete dev_rust.o command, including
+`RUST_MODFILE=net/core/dev_rust`, so proc-macro `module!` emissions in validation
+objects inherited the template object's modfile.  The real integrated object
+/home/nixon/kernel-build-env/build/lib/objpool_rust.o instead carries
+`objpool.file=lib/objpool_rust`.
+
+Repair: compile_genuine_port.py now derives RUST_MODFILE from the manifest
+integrated_path (fallback: conventional <unit>_rust) instead of preserving the
+template value.  Validation after repair:
+
+  python3 tools/compile_genuine_port.py kernel-rust/lib/objpool.c.rs \
+    /tmp/modfile-test-objpool
+  -> COMPILE CLEAN; .modinfo ends `objpool.file=lib/objpool_rust`
+
+  python3 tools/compile_genuine_port.py kernel-rust/lib/argv_split.c.rs \
+    /tmp/modfile-test-argv
+  -> COMPILE CLEAN (non-module transcription regression control)
+
+  python3 tools/compile_genuine_port.py kernel-rust/lib/crc/crc-ccitt.c.rs \
+    /tmp/modfile-test-crcccitt
+  -> COMPILE CLEAN; .modinfo ends `crc_ccitt.file=lib/crc/crc_ccitt_rust`
+     (second proc-macro module! control)
+
+The archived byteverify JSON/log are pre-repair raw evidence and are retained
+unchanged; this anomaly does not affect the 191 BYTE-EXACT transcription
+verdicts because those artifacts do not use proc-macro module! metadata, and
+objpool remains a deliberate non-byte-exact composition row for independent
+reasons.
