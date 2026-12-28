@@ -3352,3 +3352,18 @@ Mass validation of dark frontier: 20 MATCH immediately validated — including
 boot-critical decompress_unlzma, crypto curve25519/poly1305, nmi_backtrace.
 480 validated genuine. Honest dark-frontier assessment: 67 shim-contaminated
 (higher density than first frontier — expected), 93 div, 72 still no-oracle.
+
+## Validation soundness audit + module-oracle repair (2025-12-28 12:00)
+
+CRITICAL SOUNDNESS VERIFICATION: audited all 480 validated units for circular
+oracle contamination — module-built units' build/<unit>.o objects are ld -r
+linked output containing RUST composition, not C oracles. RESULT: zero
+contamination among validated units — all 480 validated against genuine clean
+C-compile oracles. Validation soundness intact.
+
+7 wired units ARE module-contaminated (never validated): crc family + math
+family. Regenerated genuine oracles: regen_oracle.py now handles module compile
+(-DMODULE, bare-quote kbuild escaping — the .cmd files use shell-level single
+quotes not backslash-escaped). Template selection prefers compile-stage cmds
+over ld-link/mod.o pipeline cmds. Genuine oracles expose real divergence in
+these units for the first time (module! macro glue excess) — queued as class.

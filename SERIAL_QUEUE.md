@@ -100,3 +100,14 @@ Oracle composition for crypto/api crypto_larval_alloc (size 0x1b8, flags 0xdc0):
 NOTE: corpus-wide the exact composition only exists in transcription-era byte-stream style (.reloc directives).
 The RANDOM_KMALLOC_CACHES seed-hash composition makes idiomatic Rust replication nontrivial —
 transcription-era byte-exact authoring is the proven path (see mm/memory.c.rs pattern).
+
+### 5. module-glue composition class (7 units)
+lib/crc/{crc4,crc7,crc8,crc16} + lib/math/{rational,polynomial,cordic}.
+Oracles regenerated clean (module compile with -DMODULE, bare-quote kbuild
+escaping). Artifact divergence: kernel-crate module! macro generates
+__unit_init/exit/initcall machinery that pure-library upstream C lacks.
+Upstream crc8.c etc have only MODULE_* metadata, no init/exit functions.
+Repair path: either emit .modinfo manually and drop module!, or find the
+composition that matches oracle exactly. Small units — good first serial task.
+NOTE: these units' early validations were circular (module-linked objects as
+oracles) — the genuine oracle exposes real divergence for the first time.

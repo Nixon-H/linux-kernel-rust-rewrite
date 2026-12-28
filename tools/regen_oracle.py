@@ -32,13 +32,23 @@ def find_template(unit):
     for f in sorted(os.listdir(cmddir)):
         if f.startswith('.') and f.endswith('.o.cmd') and '_rust' not in f:
             cands.append(os.path.join(cmddir, f))
-    # prefer plain-object compile commands over module post-processing steps
+    # prefer templates whose first pipeline stage is an actual C compile
+    def is_compile(c):
+        try:
+            line = open(c).readline()
+            if ':=' not in line: return False
+            comp = line.split(':=',1)[1].strip().split(';')[0].strip()
+            return bool(re.search(r'-c -o \S+ \S+\.c\s*$', comp))
+        except: return False
     for c in cands:
-        if not c.endswith('.mod.o.cmd'):
+        if not c.endswith('.mod.o.cmd') and is_compile(c):
+            return c
+    for c in cands:
+        if is_compile(c):
             return c
     return cands[0] if cands else None
 
-def regen(unit):
+def regen(unit, module=False):
     base = os.path.basename(unit)
     src = os.path.join(PRISTINE, unit + '.c')
     if not os.path.exists(src):
@@ -55,14 +65,16 @@ def regen(unit):
     tbase = os.path.basename(tmpl)[1:-len('.o.cmd')]
     # substitute per-file parameters: dep output, modfile/basename/modname, output, source
     cmd = re.sub(r'-Wp,-MMD,\S+', f'-Wp,-MMD,{os.path.dirname(unit)}/.{base}.o.d', cmd)
-    cmd = re.sub(r'-DKBUILD_MODFILE=\'"[^"]*"\'', f'-DKBUILD_MODFILE=\'"{unit}\'"', cmd)
-    cmd = re.sub(r'-DKBUILD_BASENAME=\'"[^"]*"\'', f'-DKBUILD_BASENAME=\'"{base}\'"', cmd)
-    cmd = re.sub(r'-DKBUILD_MODNAME=\'"[^"]*"\'', f'-DKBUILD_MODNAME=\'"{base}\'"', cmd)
+    cmd = re.sub(r"""-DKBUILD_MODFILE='"[^"]*"'""", f"""-DKBUILD_MODFILE='"{unit}"'""", cmd)
+    cmd = re.sub(r"""-DKBUILD_BASENAME='"[^"]*"'""", f"""-DKBUILD_BASENAME='"{base}"'""", cmd)
+    cmd = re.sub(r"""-DKBUILD_MODNAME='"[^"]*"'""", f"""-DKBUILD_MODNAME='"{base}"'""", cmd)
     cmd = re.sub(r'-D__KBUILD_MODNAME=\S+', f'-D__KBUILD_MODNAME={base}', cmd)
     # the .cmd line is `compile ; objtool` — split the stages
     stages = [st.strip() for st in cmd.split(';')]
     comp = stages[0]
     comp = re.sub(r'-c -o \S+ \S+\.c\s*$', f'-c -o {unit}.o {src}', comp)
+    if module and '-DMODULE' not in comp:
+        comp = comp.replace(' -c -o ', ' -DMODULE -c -o ')
     if src not in comp:
         return ('substitution-failed', None)
     r = subprocess.run(comp, shell=True, cwd=BUILD, capture_output=True, text=True)
