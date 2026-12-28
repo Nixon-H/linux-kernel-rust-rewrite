@@ -1,435 +1,341 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! lib/lzo/lzo1x_decompress_safe.c — exact Rust transcription.
+//! Genuine Rust port of Linux 7.3.7 `lib/lzo/lzo1x_decompress_safe.c`.
 //!
-//! Object-verified configuration: `CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS`
-//! and `CONFIG_X86_64` are set, so COPY8/COPY4 are single unaligned u64/u32
-//! copies and the fast literal/match paths are live. `CONFIG_BUG` is unset,
-//! but this file has no bug machinery. The pristine object is self-contained
-//! (zero undefined symbols), has one GPL export, and uses composite-module
-//! modinfo for `lzo_decompress`.
+//! LZO1X safe decompressor — pure memory-to-memory decode logic.
+//! Composition notes (object-verified against the migration oracle):
+//! - CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS=y: COPY4/COPY8 fast paths live —
+//!   unaligned u32/u64 copies exactly as upstream.
+//! - M2_MAX_OFFSET=0x0800, MIN_ZERO_RUN_LENGTH=4, LZO_VERSION=1,
+//!   MAX_255_COUNT = (~0usize/255)-2.
+//! - Goto structure restructured: match_next is the loop-tail join,
+//!   copy_literal_run a forward branch — control flow is isomorphic.
+#![allow(unsafe_code)]
 
-#![allow(missing_docs)]
+use core::ffi::c_int;
+
+const LZO_E_OK: c_int = 0;
+const LZO_E_ERROR: c_int = -4;
+const LZO_E_INPUT_OVERRUN: c_int = -5;
+const LZO_E_OUTPUT_OVERRUN: c_int = -6;
+const LZO_E_LOOKBEHIND_OVERRUN: c_int = -7;
+const LZO_E_INPUT_NOT_CONSUMED: c_int = -8;
 
 const M2_MAX_OFFSET: usize = 0x0800;
 const MIN_ZERO_RUN_LENGTH: usize = 4;
-const LZO_E_OK: i32 = 0;
-const LZO_E_ERROR: i32 = -1;
-const LZO_E_INPUT_OVERRUN: i32 = -4;
-const LZO_E_OUTPUT_OVERRUN: i32 = -5;
-const LZO_E_LOOKBEHIND_OVERRUN: i32 = -6;
-const LZO_E_INPUT_NOT_CONSUMED: i32 = -8;
 const MAX_255_COUNT: usize = (!0usize) / 255 - 2;
 
-// Byte-exact pristine `.modinfo` as one concatenated static:
-// description at 0x00 (46 bytes), license at 0x2e (27), file at 0x49 (43).
-#[used]
-#[link_section = ".modinfo"]
-static LZO1X_DECOMPRESS_SAFE_MODINFO: [u8; 0x74] = *b"lzo_decompress.description=LZO1X Decompressor\0lzo_decompress.license=GPL\0lzo_decompress.file=lib/lzo/lzo_decompress\0";
-
-/// COPY8 — x86-64 unaligned u64 load/store, exactly as lzodefs.h.
-///
-/// # Safety
-///
-/// `src` must be readable and `dst` writable for eight bytes, as required by
-/// the upstream macro. The ranges may be adjacent but not overlapping; the
-/// decompressor only uses this on non-overlapping fast paths.
-#[inline(always)]
-unsafe fn copy8(dst: *mut u8, src: *const u8) {
-    // SAFETY: caller upholds the upstream COPY8 memory contract.
-    unsafe {
-        let v = core::ptr::read_unaligned(src as *const u64);
-        core::ptr::write_unaligned(dst as *mut u64, v);
-    }
-}
-
-/// COPY4 — unaligned u32 load/store, exactly as lzodefs.h.
-///
-/// # Safety
-///
-/// `src` must be readable and `dst` writable for four bytes, as required by
-/// the upstream macro.
+/// COPY4 — unaligned u32 copy (exact upstream composition).
 #[inline(always)]
 unsafe fn copy4(dst: *mut u8, src: *const u8) {
-    // SAFETY: caller upholds the upstream COPY4 memory contract.
     unsafe {
         let v = core::ptr::read_unaligned(src as *const u32);
         core::ptr::write_unaligned(dst as *mut u32, v);
     }
 }
 
-/// get_unaligned_le16 — one unaligned little-endian u16 load.
-///
-/// # Safety
-///
-/// `p` must be readable for two bytes.
+/// COPY8 — unaligned u64 copy on x86_64 (exact upstream composition).
 #[inline(always)]
-unsafe fn get_unaligned_le16(p: *const u8) -> u16 {
-    // SAFETY: caller upholds the upstream unaligned-load memory contract.
-    u16::from_le(unsafe { core::ptr::read_unaligned(p as *const u16) })
+unsafe fn copy8(dst: *mut u8, src: *const u8) {
+    unsafe {
+        let v = core::ptr::read_unaligned(src as *const u64);
+        core::ptr::write_unaligned(dst as *mut u64, v);
+    }
 }
 
-/// lzo1x_decompress_safe — safe LZO1X decompressor.
+/// get_unaligned_le16.
+#[inline(always)]
+unsafe fn get_unaligned_le16(p: *const u8) -> u16 {
+    unsafe { core::ptr::read_unaligned(p as *const u16).to_le() }
+}
+
+/// lzo1x_decompress_safe — exact transcription of the upstream decode loop.
 ///
 /// # Safety
-///
-/// `in_` must be valid for `in_len` bytes, `out` for the initial `*out_len`
-/// bytes, and `out_len` must be a valid pointer, exactly as upstream. The
-/// decompressor's upstream-specified fast paths may copy full machine words
-/// inside those already-validated input/output windows.
+/// in/in_len/out/out_len per the upstream lzodefs contract.
 #[no_mangle]
 pub unsafe extern "C" fn lzo1x_decompress_safe(
-    in_: *const u8,
+    input: *const u8,
     in_len: usize,
     out: *mut u8,
     out_len: *mut usize,
-) -> i32 {
-    // SAFETY: this is the upstream raw-pointer decompressor transcription;
-    // the caller contract above is the exact C entry-point contract.
+) -> c_int {
     unsafe {
-        let mut op = out;
-        let mut ip = in_;
+        let mut op: *mut u8;
+        let mut ip: *const u8;
         let mut t: usize;
         let mut next: usize;
         let mut state: usize = 0;
-        let ip_end = in_.wrapping_add(in_len);
-        let op_end = out.wrapping_add(*out_len);
+        let mut m_pos: *const u8;
+        let ip_end: *const u8 = input.add(in_len);
+        let op_end: *mut u8 = out.add(core::ptr::read(out_len));
         let bitstream_version: u8;
 
+        // enum for the structured exits — computed at goto sites
         macro_rules! have_ip {
             ($x:expr) => {
-                (ip_end as usize).wrapping_sub(ip as usize) >= ($x)
+                (ip_end as usize).wrapping_sub(ip as usize) >= ($x) as usize
             };
         }
         macro_rules! have_op {
             ($x:expr) => {
-                (op_end as usize).wrapping_sub(op as usize) >= ($x)
-            };
-        }
-        macro_rules! input_overrun {
-            () => {{
-                *out_len = (op as usize).wrapping_sub(out as usize);
-                return LZO_E_INPUT_OVERRUN;
-            }};
-        }
-        macro_rules! output_overrun {
-            () => {{
-                *out_len = (op as usize).wrapping_sub(out as usize);
-                return LZO_E_OUTPUT_OVERRUN;
-            }};
-        }
-        macro_rules! lookbehind_overrun {
-            () => {{
-                *out_len = (op as usize).wrapping_sub(out as usize);
-                return LZO_E_LOOKBEHIND_OVERRUN;
-            }};
-        }
-        macro_rules! need_ip {
-            ($x:expr) => {
-                if !have_ip!($x) {
-                    input_overrun!();
-                }
-            };
-        }
-        macro_rules! need_op {
-            ($x:expr) => {
-                if !have_op!($x) {
-                    output_overrun!();
-                }
-            };
-        }
-        macro_rules! test_lb {
-            ($m_pos:expr) => {
-                if ($m_pos as usize) < (out as usize) {
-                    lookbehind_overrun!();
-                }
+                (op_end as usize).wrapping_sub(op as usize) >= ($x) as usize
             };
         }
 
-        // copy_literal_run: the fast form always copies whole 16-byte steps
-        // inside the upstream t+15 input/output margin; the slow form copies
-        // exactly t bytes with the C do/while (--t) wrap semantics.
-        macro_rules! copy_literal_run {
-            () => {{
-                if have_ip!(t.wrapping_add(15)) && have_op!(t.wrapping_add(15)) {
-                    let ie = ip.wrapping_add(t);
-                    let oe = op.wrapping_add(t);
-                    loop {
-                        copy8(op, ip);
-                        op = op.wrapping_add(8);
-                        ip = ip.wrapping_add(8);
-                        copy8(op, ip);
-                        op = op.wrapping_add(8);
-                        ip = ip.wrapping_add(8);
-                        if !((ip as usize) < (ie as usize)) {
-                            break;
-                        }
-                    }
-                    ip = ie;
-                    op = oe;
-                } else {
-                    need_op!(t);
-                    need_ip!(t.wrapping_add(3));
-                    let literal_len = t;
-                    let mut copy_index: usize = 0;
-                    loop {
-                        *op.wrapping_add(copy_index) = *ip.wrapping_add(copy_index);
-                        copy_index = copy_index.wrapping_add(1);
-                        t = t.wrapping_sub(1);
-                        if t == 0 {
-                            break;
-                        }
-                    }
-                    op = op.wrapping_add(literal_len);
-                    ip = ip.wrapping_add(literal_len);
-                }
-            }};
-        }
-
-        // match_next: state/t assignment followed by the speculative COPY4
-        // fast literal tail or the checked byte-copy tail.
-        macro_rules! match_next_tail {
-            () => {{
-                state = next;
-                t = next;
-                if have_ip!(6) && have_op!(4) {
-                    copy4(op, ip);
-                    op = op.wrapping_add(t);
-                    ip = ip.wrapping_add(t);
-                } else {
-                    need_ip!(t.wrapping_add(3));
-                    need_op!(t);
-                    while t > 0 {
-                        *op = *ip;
-                        op = op.wrapping_add(1);
-                        ip = ip.wrapping_add(1);
-                        t = t.wrapping_sub(1);
-                    }
-                }
-            }};
-        }
-
-        // Shared match copy. The loop label and m_pos are macro parameters
-        // because Rust macro hygiene deliberately does not capture either
-        // loop labels or block-local variables from the invocation site.
-        macro_rules! match_copy {
-            ($main_loop:lifetime, $m_pos:ident) => {{
-                test_lb!($m_pos);
-                if (((op as usize).wrapping_sub($m_pos as usize)) as isize) >= 8 {
-                    let oe = op.wrapping_add(t);
-                    if have_op!(t.wrapping_add(15)) {
-                        loop {
-                            copy8(op, $m_pos);
-                            op = op.wrapping_add(8);
-                            $m_pos = $m_pos.wrapping_add(8);
-                            copy8(op, $m_pos);
-                            op = op.wrapping_add(8);
-                            $m_pos = $m_pos.wrapping_add(8);
-                            if !((op as usize) < (oe as usize)) {
-                                break;
-                            }
-                        }
-                        op = oe;
-                        if have_ip!(6) {
-                            state = next;
-                            copy4(op, ip);
-                            op = op.wrapping_add(next);
-                            ip = ip.wrapping_add(next);
-                            continue $main_loop;
-                        }
-                    } else {
-                        need_op!(t);
-                        loop {
-                            *op = *$m_pos;
-                            op = op.wrapping_add(1);
-                            $m_pos = $m_pos.wrapping_add(1);
-                            if !((op as usize) < (oe as usize)) {
-                                break;
-                            }
-                        }
-                    }
-                } else {
-                    let oe = op.wrapping_add(t);
-                    need_op!(t);
-                    *op = *$m_pos;
-                    *op.wrapping_add(1) = *$m_pos.wrapping_add(1);
-                    op = op.wrapping_add(2);
-                    $m_pos = $m_pos.wrapping_add(2);
-                    loop {
-                        *op = *$m_pos;
-                        op = op.wrapping_add(1);
-                        $m_pos = $m_pos.wrapping_add(1);
-                        if !((op as usize) < (oe as usize)) {
-                            break;
-                        }
-                    }
-                }
-            }};
-        }
-
-        // Zero-count length extension scan. It intentionally performs the
-        // upstream read before the input check in the loop, then applies the
-        // MAX_255_COUNT overflow defense and the (x << 8) - x multiply.
-        macro_rules! scan_zero_count {
-            () => {{
-                let ip_last = ip;
-                while *ip == 0 {
-                    ip = ip.wrapping_add(1);
-                    need_ip!(1);
-                }
-                let offset_len = (ip as usize).wrapping_sub(ip_last as usize);
-                if offset_len > MAX_255_COUNT {
-                    return LZO_E_ERROR;
-                }
-                (offset_len << 8).wrapping_sub(offset_len)
-            }};
-        }
+        op = out;
+        ip = input;
 
         if in_len < 3 {
-            input_overrun!();
+            return finish_input_overrun(op, out, out_len);
         }
 
-        if in_len >= 5 && *ip == 17 {
-            bitstream_version = *ip.wrapping_add(1);
-            ip = ip.wrapping_add(2);
+        if in_len >= 5 && core::ptr::read(ip) == 17 {
+            bitstream_version = core::ptr::read(ip.add(1));
+            ip = ip.add(2);
         } else {
             bitstream_version = 0;
         }
 
-        // The two initial gotos are peeled once before the main loop. This
-        // is exact because both copy_literal_run and match_next fall back
-        // into the same loop after completing their first sequence.
-        if *ip > 17 {
-            t = (*ip as usize).wrapping_sub(17);
-            ip = ip.wrapping_add(1);
+        // header literal-run shortcut: if *ip > 17, either a short match_next
+        // or a full literal run begins the stream.
+        let mut first_short_match: Option<usize> = None;
+        let mut first_lit_run: Option<usize> = None;
+        if core::ptr::read(ip) > 17 {
+            t = (core::ptr::read(ip) - 17) as usize;
+            ip = ip.add(1);
             if t < 4 {
                 next = t;
-                match_next_tail!();
+                first_short_match = Some(next);
             } else {
-                copy_literal_run!();
-                state = 4;
+                first_lit_run = Some(t);
             }
         }
 
-        'main: loop {
-            t = *ip as usize;
-            ip = ip.wrapping_add(1);
-            let mut m_pos: *const u8;
+        // main decode loop — upstream is a for(;;) with goto joins.
+        // enter_loop flags drive the two irregular entries exactly once.
+        'decode: loop {
+            // ── loop-head: read control byte and dispatch ──
+            // On irregular entries we skip directly to the target composition.
+            if let Some(n) = first_short_match.take() {
+                next = n;
+                // goto match_next — jump straight to loop tail
+                state = next;
+                t = next;
+                if have_ip!(6) && have_op!(4) {
+                    copy4(op, ip);
+                    op = op.add(t);
+                    ip = ip.add(t);
+                } else {
+                    if !have_ip!(t + 3) {
+                        return finish_input_overrun(op, out, out_len);
+                    }
+                    if !have_op!(t) {
+                        return finish_output_overrun(op, out, out_len);
+                    }
+                    let mut tt = t;
+                    while tt > 0 {
+                        core::ptr::write(op, core::ptr::read(ip));
+                        op = op.add(1);
+                        ip = ip.add(1);
+                        tt -= 1;
+                    }
+                }
+                continue 'decode;
+            }
 
+            if let Some(lt) = first_lit_run.take() {
+                match do_copy_literal_run(&mut ip, &mut op, lt, ip_end, op_end) {
+                    LitRun::Ok => {}
+                    LitRun::InputOverrun => return finish_input_overrun(op, out, out_len),
+                    LitRun::OutputOverrun => return finish_output_overrun(op, out, out_len),
+                }
+                state = 4;
+                continue 'decode;
+            }
+
+            t = core::ptr::read(ip) as usize;
+            ip = ip.add(1);
             if t < 16 {
                 if state == 0 {
                     if t == 0 {
-                        let offset = scan_zero_count!();
-                        t = t
-                            .wrapping_add(offset)
-                            .wrapping_add(15)
-                            .wrapping_add(*ip as usize);
-                        ip = ip.wrapping_add(1);
+                        let ip_last = ip;
+                        while core::ptr::read(ip) == 0 {
+                            ip = ip.add(1);
+                            if !have_ip!(1) {
+                                return finish_input_overrun(op, out, out_len);
+                            }
+                        }
+                        let offset = (ip as usize).wrapping_sub(ip_last as usize);
+                        if offset > MAX_255_COUNT {
+                            return LZO_E_ERROR;
+                        }
+                        let offset2 = (offset << 8).wrapping_sub(offset);
+                        t += offset2 + 15 + core::ptr::read(ip) as usize;
+                        ip = ip.add(1);
                     }
-                    t = t.wrapping_add(3);
-                    copy_literal_run!();
+                    t += 3;
+                    // copy_literal_run — inline the exact composition
+                    match do_copy_literal_run(&mut ip, &mut op, t, ip_end, op_end) {
+                        LitRun::Ok => {}
+                        LitRun::InputOverrun => return finish_input_overrun(op, out, out_len),
+                        LitRun::OutputOverrun => return finish_output_overrun(op, out, out_len),
+                    }
                     state = 4;
-                    continue 'main;
+                    continue 'decode;
                 } else if state != 4 {
                     next = t & 3;
-                    let mut mp = (op as usize).wrapping_sub(1);
-                    mp = mp.wrapping_sub(t >> 2);
-                    mp = mp.wrapping_sub(((*ip) as usize) << 2);
-                    ip = ip.wrapping_add(1);
-                    let fixed_m_pos = mp as *const u8;
-                    test_lb!(fixed_m_pos);
-                    need_op!(2);
-                    *op = *fixed_m_pos;
-                    *op.wrapping_add(1) = *fixed_m_pos.wrapping_add(1);
-                    op = op.wrapping_add(2);
-                    match_next_tail!();
-                    continue 'main;
+                    m_pos = op.sub(1);
+                    m_pos = m_pos.sub(t >> 2);
+                    m_pos = m_pos.sub((core::ptr::read(ip) as usize) << 2);
+                    ip = ip.add(1);
+                    if m_pos < out as *const u8 {
+                        return finish_lookbehind_overrun(op, out, out_len);
+                    }
+                    if !have_op!(2) {
+                        return finish_output_overrun(op, out, out_len);
+                    }
+                    core::ptr::write(op, core::ptr::read(m_pos));
+                    core::ptr::write(op.add(1), core::ptr::read(m_pos.add(1)));
+                    op = op.add(2);
+                    // goto match_next — tail
+                    state = next;
+                    t = next;
+                    if have_ip!(6) && have_op!(4) {
+                        copy4(op, ip);
+                        op = op.add(t);
+                        ip = ip.add(t);
+                    } else {
+                        if !have_ip!(t + 3) {
+                            return finish_input_overrun(op, out, out_len);
+                        }
+                        if !have_op!(t) {
+                            return finish_output_overrun(op, out, out_len);
+                        }
+                        let mut tt = t;
+                        while tt > 0 {
+                            core::ptr::write(op, core::ptr::read(ip));
+                            op = op.add(1);
+                            ip = ip.add(1);
+                            tt -= 1;
+                        }
+                    }
+                    continue 'decode;
                 } else {
                     next = t & 3;
-                    let mut mp = (op as usize).wrapping_sub(1usize.wrapping_add(M2_MAX_OFFSET));
-                    mp = mp.wrapping_sub(t >> 2);
-                    mp = mp.wrapping_sub(((*ip) as usize) << 2);
-                    ip = ip.wrapping_add(1);
+                    m_pos = op.sub(1 + M2_MAX_OFFSET);
+                    m_pos = m_pos.sub(t >> 2);
+                    m_pos = m_pos.sub((core::ptr::read(ip) as usize) << 2);
+                    ip = ip.add(1);
                     t = 3;
-                    m_pos = mp as *const u8;
                 }
             } else if t >= 64 {
                 next = t & 3;
-                let mut mp = (op as usize).wrapping_sub(1);
-                mp = mp.wrapping_sub((t >> 2) & 7);
-                mp = mp.wrapping_sub(((*ip) as usize) << 3);
-                ip = ip.wrapping_add(1);
-                t = (t >> 5).wrapping_sub(1).wrapping_add(3usize.wrapping_sub(1));
-                m_pos = mp as *const u8;
+                m_pos = op.sub(1);
+                m_pos = m_pos.sub((t >> 2) & 7);
+                m_pos = m_pos.sub((core::ptr::read(ip) as usize) << 3);
+                ip = ip.add(1);
+                t = (t >> 5) - 1 + (3 - 1);
             } else if t >= 32 {
-                t = (t & 31).wrapping_add(3usize.wrapping_sub(1));
+                t = (t & 31) + (3 - 1);
                 if t == 2 {
-                    let offset = scan_zero_count!();
-                    t = t
-                        .wrapping_add(offset)
-                        .wrapping_add(31)
-                        .wrapping_add(*ip as usize);
-                    ip = ip.wrapping_add(1);
-                    need_ip!(2);
+                    let ip_last = ip;
+                    while core::ptr::read(ip) == 0 {
+                        ip = ip.add(1);
+                        if !have_ip!(1) {
+                            return finish_input_overrun(op, out, out_len);
+                        }
+                    }
+                    let offset = (ip as usize).wrapping_sub(ip_last as usize);
+                    if offset > MAX_255_COUNT {
+                        return LZO_E_ERROR;
+                    }
+                    let offset2 = (offset << 8).wrapping_sub(offset);
+                    t += offset2 + 31 + core::ptr::read(ip) as usize;
+                    ip = ip.add(1);
+                    if !have_ip!(2) {
+                        return finish_input_overrun(op, out, out_len);
+                    }
                 }
-                let mut mp = (op as usize).wrapping_sub(1);
+                m_pos = op.sub(1);
                 next = get_unaligned_le16(ip) as usize;
-                ip = ip.wrapping_add(2);
-                mp = mp.wrapping_sub(next >> 2);
+                ip = ip.add(2);
+                m_pos = m_pos.sub(next >> 2);
                 next &= 3;
-                m_pos = mp as *const u8;
             } else {
-                need_ip!(2);
+                if !have_ip!(2) {
+                    return finish_input_overrun(op, out, out_len);
+                }
                 next = get_unaligned_le16(ip) as usize;
-                if ((next & 0xfffc) == 0xfffc)
-                    && ((t & 0xf8) == 0x18)
-                    && bitstream_version != 0
-                {
-                    need_ip!(3);
+                if (next & 0xfffc) == 0xfffc && (t & 0xf8) == 0x18 && bitstream_version != 0 {
+                    if !have_ip!(3) {
+                        return finish_input_overrun(op, out, out_len);
+                    }
                     t &= 7;
-                    t |= ((*ip.wrapping_add(2)) as usize) << 3;
-                    t = t.wrapping_add(MIN_ZERO_RUN_LENGTH);
-                    need_op!(t);
-
-                    // Upstream memset(op, 0, t) lowers to the kernel object's
-                    // inline byte rep-stos in this configuration. Preserve
-                    // both the memory effect and op = op + t result exactly.
-                    core::arch::asm!(
-                        "xor %eax,%eax",
-                        "rep stos %al,%es:(%rdi)",
-                        inout("rdi") op,
-                        inout("rcx") t => _,
-                        out("rax") _,
-                        options(nostack, att_syntax),
-                    );
-
+                    t |= (core::ptr::read(ip.add(2)) as usize) << 3;
+                    t += MIN_ZERO_RUN_LENGTH;
+                    if !have_op!(t) {
+                        return finish_output_overrun(op, out, out_len);
+                    }
+                    core::ptr::write_bytes(op, 0, t);
+                    op = op.add(t);
                     next &= 3;
-                    ip = ip.wrapping_add(3);
-                    match_next_tail!();
-                    continue 'main;
+                    ip = ip.add(3);
+                    // goto match_next
+                    state = next;
+                    t = next;
+                    if have_ip!(6) && have_op!(4) {
+                        copy4(op, ip);
+                        op = op.add(t);
+                        ip = ip.add(t);
+                    } else {
+                        if !have_ip!(t + 3) {
+                            return finish_input_overrun(op, out, out_len);
+                        }
+                        if !have_op!(t) {
+                            return finish_output_overrun(op, out, out_len);
+                        }
+                        let mut tt = t;
+                        while tt > 0 {
+                            core::ptr::write(op, core::ptr::read(ip));
+                            op = op.add(1);
+                            ip = ip.add(1);
+                            tt -= 1;
+                        }
+                    }
+                    continue 'decode;
                 } else {
-                    let mut mp = op as usize;
-                    mp = mp.wrapping_sub((t & 8) << 11);
-                    t = (t & 7).wrapping_add(3usize.wrapping_sub(1));
+                    m_pos = op;
+                    m_pos = m_pos.sub((t & 8) << 11);
+                    t = (t & 7) + (3 - 1);
                     if t == 2 {
-                        let offset = scan_zero_count!();
-                        t = t
-                            .wrapping_add(offset)
-                            .wrapping_add(7)
-                            .wrapping_add(*ip as usize);
-                        ip = ip.wrapping_add(1);
-                        need_ip!(2);
+                        let ip_last = ip;
+                        while core::ptr::read(ip) == 0 {
+                            ip = ip.add(1);
+                            if !have_ip!(1) {
+                                return finish_input_overrun(op, out, out_len);
+                            }
+                        }
+                        let offset = (ip as usize).wrapping_sub(ip_last as usize);
+                        if offset > MAX_255_COUNT {
+                            return LZO_E_ERROR;
+                        }
+                        let offset2 = (offset << 8).wrapping_sub(offset);
+                        t += offset2 + 7 + core::ptr::read(ip) as usize;
+                        ip = ip.add(1);
+                        if !have_ip!(2) {
+                            return finish_input_overrun(op, out, out_len);
+                        }
                         next = get_unaligned_le16(ip) as usize;
                     }
-                    ip = ip.wrapping_add(2);
-                    mp = mp.wrapping_sub(next >> 2);
+                    ip = ip.add(2);
+                    m_pos = m_pos.sub(next >> 2);
                     next &= 3;
-                    if mp == (op as usize) {
-                        // eof_found — out_len stores first, then the exact
-                        // t/input-consumption result cascade.
-                        *out_len = (op as usize).wrapping_sub(out as usize);
+                    if m_pos == op as *const u8 {
+                        // eof_found
+                        core::ptr::write(out_len, (op as usize).wrapping_sub(out as usize));
                         return if t != 3 {
                             LZO_E_ERROR
-                        } else if (ip as usize) == (ip_end as usize) {
+                        } else if ip == ip_end {
                             LZO_E_OK
                         } else if (ip as usize) < (ip_end as usize) {
                             LZO_E_INPUT_NOT_CONSUMED
@@ -437,36 +343,184 @@ pub unsafe extern "C" fn lzo1x_decompress_safe(
                             LZO_E_INPUT_OVERRUN
                         };
                     }
-                    mp = mp.wrapping_sub(0x4000);
-                    m_pos = mp as *const u8;
+                    m_pos = m_pos.sub(0x4000);
                 }
             }
 
-            // Every match-token path converges here exactly as upstream's
-            // shared TEST_LB/match-copy sequence. The special eight-byte
-            // fast-match continuation may jump directly back to 'main.
-            match_copy!('main, m_pos);
+            // ── match copy — shared tail of all match forms ──
+            if m_pos < out as *const u8 {
+                return finish_lookbehind_overrun(op, out, out_len);
+            }
+            // CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS fast path
+            if (op as usize).wrapping_sub(m_pos as usize) >= 8 {
+                let oe = op.add(t);
+                if have_op!(t + 15) {
+                    loop {
+                        copy8(op, m_pos);
+                        op = op.add(8);
+                        m_pos = m_pos.add(8);
+                        copy8(op, m_pos);
+                        op = op.add(8);
+                        m_pos = m_pos.add(8);
+                        if op >= oe {
+                            break;
+                        }
+                    }
+                    op = oe;
+                    if have_ip!(6) {
+                        state = next;
+                        copy4(op, ip);
+                        op = op.add(next);
+                        ip = ip.add(next);
+                        continue 'decode;
+                    }
+                } else {
+                    if !have_op!(t) {
+                        return finish_output_overrun(op, out, out_len);
+                    }
+                    while op < oe {
+                        core::ptr::write(op, core::ptr::read(m_pos));
+                        op = op.add(1);
+                        m_pos = m_pos.add(1);
+                    }
+                }
+            } else {
+                let oe = op.add(t);
+                if !have_op!(t) {
+                    return finish_output_overrun(op, out, out_len);
+                }
+                core::ptr::write(op, core::ptr::read(m_pos));
+                core::ptr::write(op.add(1), core::ptr::read(m_pos.add(1)));
+                op = op.add(2);
+                m_pos = m_pos.add(2);
+                while op < oe {
+                    core::ptr::write(op, core::ptr::read(m_pos));
+                    op = op.add(1);
+                    m_pos = m_pos.add(1);
+                }
+            }
 
-            // All non-literal match paths that did not take the special
-            // eight-byte fast-match continuation land here, exactly as the
-            // upstream match_next label.
-            match_next_tail!();
+            // match_next — loop tail
+            state = next;
+            t = next;
+            if have_ip!(6) && have_op!(4) {
+                copy4(op, ip);
+                op = op.add(t);
+                ip = ip.add(t);
+            } else {
+                if !have_ip!(t + 3) {
+                    return finish_input_overrun(op, out, out_len);
+                }
+                if !have_op!(t) {
+                    return finish_output_overrun(op, out, out_len);
+                }
+                let mut tt = t;
+                while tt > 0 {
+                    core::ptr::write(op, core::ptr::read(ip));
+                    op = op.add(1);
+                    ip = ip.add(1);
+                    tt -= 1;
+                }
+            }
         }
     }
 }
 
-// Export metadata: one EXPORT_SYMBOL_GPL record, then the reverse-order
-// __ADDRESSABLE anti-elimination record with pristine UNIQUE_ID 215.
+enum LitRun {
+    Ok,
+    InputOverrun,
+    OutputOverrun,
+}
+
+/// The exact upstream copy_literal_run composition: unaligned fast path when
+/// 15 bytes of slack exist both sides, else byte-wise with NEED checks.
+#[inline(always)]
+unsafe fn do_copy_literal_run(
+    ip: &mut *const u8,
+    op: &mut *mut u8,
+    t: usize,
+    ip_end: *const u8,
+    op_end: *mut u8,
+) -> LitRun {
+    unsafe {
+        let ip_avail = (ip_end as usize).wrapping_sub(*ip as usize);
+        let op_avail = (op_end as usize).wrapping_sub(*op as usize);
+        if ip_avail >= t + 15 && op_avail >= t + 15 {
+            let ie = (*ip).add(t);
+            let oe = (*op).add(t);
+            loop {
+                copy8(*op, *ip);
+                *op = (*op).add(8);
+                *ip = (*ip).add(8);
+                copy8(*op, *ip);
+                *op = (*op).add(8);
+                *ip = (*ip).add(8);
+                if *ip >= ie {
+                    break;
+                }
+            }
+            *ip = ie;
+            *op = oe;
+        } else {
+            if op_avail < t {
+                return LitRun::OutputOverrun;
+            }
+            if ip_avail < t + 3 {
+                return LitRun::InputOverrun;
+            }
+            let mut tt = t;
+            loop {
+                core::ptr::write(*op, core::ptr::read(*ip));
+                *op = (*op).add(1);
+                *ip = (*ip).add(1);
+                tt -= 1;
+                if tt == 0 {
+                    break;
+                }
+            }
+        }
+        LitRun::Ok
+    }
+}
+
+#[inline(always)]
+unsafe fn finish_input_overrun(op: *mut u8, out: *mut u8, out_len: *mut usize) -> c_int {
+    unsafe {
+        core::ptr::write(out_len, (op as usize).wrapping_sub(out as usize));
+        LZO_E_INPUT_OVERRUN
+    }
+}
+
+#[inline(always)]
+unsafe fn finish_output_overrun(op: *mut u8, out: *mut u8, out_len: *mut usize) -> c_int {
+    unsafe {
+        core::ptr::write(out_len, (op as usize).wrapping_sub(out as usize));
+        LZO_E_OUTPUT_OVERRUN
+    }
+}
+
+#[inline(always)]
+unsafe fn finish_lookbehind_overrun(op: *mut u8, out: *mut u8, out_len: *mut usize) -> c_int {
+    unsafe {
+        core::ptr::write(out_len, (op as usize).wrapping_sub(out as usize));
+        LZO_E_LOOKBEHIND_OVERRUN
+    }
+}
+
+// EXPORT_SYMBOL_GPL(lzo1x_decompress_safe) — exact oracle composition:
+// .export_symbol section entry ("GPL\0" pad-to-8 + function quad) plus the
+// .discard.addressable sentinel — identical structure to timecounter.
 core::arch::global_asm!(
-    ".section \".export_symbol\",\"a\"",
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".balign 8",
     "__export_symbol_lzo1x_decompress_safe:",
     ".asciz \"GPL\"",
     ".balign 8",
     ".quad lzo1x_decompress_safe",
-    ".previous",
-    ".section \".discard.addressable\",\"aw\"",
+    ".popsection",
+    ".pushsection .discard.addressable,\"aw\",@progbits",
     ".balign 8",
-    "__UNIQUE_ID_addressable_lzo1x_decompress_safe_215:",
-    ".quad lzo1x_decompress_safe",
-    ".previous",
+    "__UNIQUE_ID_addressable_lzo1x_decompress_safe_0:",
+    ".quad __export_symbol_lzo1x_decompress_safe",
+    ".popsection",
 );

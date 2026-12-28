@@ -81,8 +81,8 @@ unsafe extern "C" {
 unsafe fn rcu_read_lock() {
     unsafe {
         core::arch::asm!(
-            "incq %gs:__preempt_count(%rip)",
-            options(att_syntax, nostack),
+            "inc qword ptr gs:[rip + __preempt_count]",
+            options(nostack),
         );
     }
 }
@@ -356,21 +356,21 @@ unsafe extern "C" fn vma_start_read(mm: *mut c_void, vma: *mut c_void) -> *mut c
             rcu_read_unlock();
             // mmgrab: atomic inc of mm_count at mm+0.
             core::arch::asm!(
-                "lock incl {off}(%rdi)",
+                "lock inc dword ptr [{mm} + {off}]",
+                mm = in(reg) other_mm,
                 off = const MM_MM_COUNT,
-                inout("rdi") other_mm => _,
-                options(att_syntax, nostack),
+                options(nostack),
             );
             vma_refcount_put(vma);
             // mmdrop: atomic dec-and-test of mm_count, __mmdrop on zero.
             let zf: u8;
             core::arch::asm!(
-                "lock decl {off}(%rdi)",
-                "sete %cl",
+                "lock dec dword ptr [{mm} + {off}]",
+                "sete {zf}",
+                mm = in(reg) other_mm,
                 off = const MM_MM_COUNT,
-                inout("rdi") other_mm => _,
-                out("cl") zf,
-                options(att_syntax, nostack),
+                zf = out(reg_byte) zf,
+                options(nostack),
             );
             if zf != 0 {
                 __mmdrop(other_mm);
@@ -1028,5 +1028,4 @@ core::arch::global_asm!(
     "__UNIQUE_ID_addressable___vma_start_write_495:",
     ".quad __vma_start_write",
     ".previous",
-    options(att_syntax),
 );
