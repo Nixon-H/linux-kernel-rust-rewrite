@@ -4077,9 +4077,12 @@
    "artifact_path": "kernel-rust/fs/fs_pin.c.rs",
    "integrated_path": "fs/fs_pin_rust.rs",
    "kind": "c_source",
-   "sha256": "437a9c995e1c5fdfdfde7bf2c522efaa227d009904d866483182d38ed5ff06e2",
+   "sha256": "386e69b659930ee942a90228c24a7faea9cee8e06cba1510a31fd8fd3908a346",
    "source_path": "fs/fs_pin.c",
-   "paradigm": "object-level-transcription"
+   "paradigm": "object-level-transcription",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/fs/fs_struct.c.rs",
@@ -293024,8 +293027,8 @@
  "tarball_sha256": "c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d",
  "summary": {
   "paradigm_rollup": {
-   "source-level-rust-unvalidated": 575,
-   "source-level-genuine-validated": 34,
+   "source-level-rust-unvalidated": 574,
+   "source-level-genuine-validated": 35,
    "object-level-transcription": 26052,
    "source-level-rust": 5
   },

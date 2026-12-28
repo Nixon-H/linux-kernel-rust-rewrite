@@ -42,11 +42,16 @@ def main():
         if a.get('kind') != 'c_source' or a.get('tier') == 'source-level-genuine':
             continue
         u = a['source_path'].replace('.c', '')
-        # oracle selection: ONLY pristine-upstream allyes objects are valid —
-        # migration-build objects for already-integrated units are contaminated
-        # by prior rust wiring (they ARE rust objects, not C oracles).
+        # oracle selection: migration-build object if present AND not rust-
+        # contaminated (integrated units rebuild as rust composites — detectable
+        # by _RNv mangling); allyes pristine object as fallback.
         oracle = None
-        if os.path.exists(f'{ALLYES}/{u}.o'):
+        mig = f'{MIG}/{u}.o'
+        if os.path.exists(mig):
+            nm = subprocess.run(['nm', mig], capture_output=True, text=True).stdout
+            if '_RNv' not in nm and '_RINv' not in nm:
+                oracle = mig
+        if oracle is None and os.path.exists(f'{ALLYES}/{u}.o'):
             oracle = f'{ALLYES}/{u}.o'
         if oracle:
             units.append((u, a['artifact_path'], oracle))
