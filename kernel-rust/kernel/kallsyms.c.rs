@@ -1267,12 +1267,17 @@ const _: () = assert!(core::mem::size_of::<PiEntry>() == 44);
 unsafe impl Sync for PiEntry {}
 
 #[cfg(all(CONFIG_STACKTRACE_BUILD_ID, CONFIG_PRINTK_INDEX))]
+#[link_section = ".rodata"]
+static APPEND_BUILDID_FUNC_NAME: [u8; 15] = *b"append_buildid\0";
+
+#[cfg(all(CONFIG_STACKTRACE_BUILD_ID, CONFIG_PRINTK_INDEX))]
 #[used]
+#[link_section = ".rodata"]
 static BUILD_ID_PI_ENTRY: PiEntry = PiEntry {
     fmt: c"\u{4}Undefined buildid for the module %s\n"
         .as_ptr()
         .cast::<c_char>(),
-    func: c"append_buildid".as_ptr().cast::<c_char>(),
+    func: APPEND_BUILDID_FUNC_NAME.as_ptr().cast::<c_char>(),
     file: c"kernel/kallsyms.c".as_ptr().cast::<c_char>(),
     line: 448,
     level: core::ptr::null(),
@@ -1286,7 +1291,29 @@ core::arch::global_asm!(
     "_entry_ptr.3:",
     ".quad {entry}",
     ".popsection",
+    ".type __func__.1,@object",
+    ".set __func__.1, {func_name}",
+    ".type _entry.2,@object",
+    ".set _entry.2, {entry}",
+    func_name = sym APPEND_BUILDID_FUNC_NAME,
     entry = sym BUILD_ID_PI_ENTRY,
+);
+
+#[cfg(CONFIG_STACKTRACE_BUILD_ID)]
+core::arch::global_asm!(
+    ".type __already_done.4,@object",
+    ".set __already_done.4, {once}",
+    once = sym BUILD_ID_WARNED,
+);
+
+#[cfg(CONFIG_PROVE_RCU)]
+core::arch::global_asm!(
+    ".type __warned.5,@object",
+    ".set __warned.5, {lock_warned}",
+    ".type __warned.6,@object",
+    ".set __warned.6, {unlock_warned}",
+    lock_warned = sym RCU_READ_LOCK_WARNED,
+    unlock_warned = sym RCU_READ_UNLOCK_WARNED,
 );
 
 #[cfg(CONFIG_STACKTRACE_BUILD_ID)]
@@ -1307,10 +1334,13 @@ unsafe fn append_buildid(
             let warned = BUILD_ID_WARNED.get();
             if !*warned {
                 *warned = true;
+                #[cfg(CONFIG_PRINTK)]
                 bindings::_printk(
                     c"\u{4}Undefined buildid for the module %s\n".as_ptr().cast::<c_char>(),
                     modname,
                 );
+                #[cfg(not(CONFIG_PRINTK))]
+                let _ = modname;
             }
             return 0;
         }
@@ -1761,6 +1791,7 @@ unsafe fn reset_iter(iter: *mut kallsym_iter, new_pos: bindings::loff_t) {
     }
 }
 
+#[inline(never)]
 unsafe fn update_iter_mod(iter: *mut kallsym_iter, pos: bindings::loff_t) -> c_int {
     // SAFETY: `iter` is valid mutable iterator state.
     unsafe {
@@ -2151,6 +2182,48 @@ core::arch::global_asm!(
     init = sym kallsyms_init_impl,
 );
 
+// Proc/BPF/kgdb-enabled configurations genuinely instantiate these upstream
+// static seq/proc operations. Keep their upstream local object names as exact
+// aliases to the Rust implementations/data. They are cfg-gated because the
+// migration configuration legally lets the compiler discard the whole chain.
+#[cfg(any(CONFIG_PROC_FS, CONFIG_BPF_SYSCALL, CONFIG_KGDB_KDB))]
+core::arch::global_asm!(
+    ".type update_iter_mod,@function",
+    ".set update_iter_mod, {update_iter_mod}",
+    ".type update_iter,@function",
+    ".set update_iter, {update_iter}",
+    ".type s_next,@function",
+    ".set s_next, {s_next}",
+    ".type s_start,@function",
+    ".set s_start, {s_start}",
+    ".type s_stop,@function",
+    ".set s_stop, {s_stop}",
+    ".type s_show,@function",
+    ".set s_show, {s_show}",
+    ".type kallsyms_op,@object",
+    ".set kallsyms_op, {kallsyms_op}",
+    ".type kallsyms_open,@function",
+    ".set kallsyms_open, {kallsyms_open}",
+    ".type kallsyms_proc_ops,@object",
+    ".set kallsyms_proc_ops, {kallsyms_proc_ops}",
+    update_iter_mod = sym update_iter_mod,
+    update_iter = sym update_iter,
+    s_next = sym s_next_impl,
+    s_start = sym s_start_impl,
+    s_stop = sym s_stop_impl,
+    s_show = sym s_show_impl,
+    kallsyms_op = sym KALLSYMS_OP,
+    kallsyms_open = sym kallsyms_open,
+    kallsyms_proc_ops = sym KALLSYMS_PROC_OPS,
+);
+
+#[cfg(CONFIG_KGDB_KDB)]
+core::arch::global_asm!(
+    ".type kdb_walk_kallsyms_iter.0,@object",
+    ".set kdb_walk_kallsyms_iter.0, {iter}",
+    iter = sym KDB_WALK_ITER,
+);
+
 // device_initcall(kallsyms_init): upstream's six-level initcall tuple uses the
 // translation unit name, this file's expansion-time __COUNTER__ value, the C
 // line number, and the initcall level. The migration oracle records that exact
@@ -2505,6 +2578,24 @@ mod bpf_iter_ksym_impl {
         "__UNIQUE_ID_addressable_bpf_ksym_iter_register_1423:",
         ".quad bpf_ksym_iter_register",
         ".popsection",
+        ".type bpf_iter_ksym_seq_show,@function",
+        ".set bpf_iter_ksym_seq_show, {seq_show}",
+        ".type bpf_iter_ksym_seq_stop,@function",
+        ".set bpf_iter_ksym_seq_stop, {seq_stop}",
+        ".type bpf_iter_ksym_init,@function",
+        ".set bpf_iter_ksym_init, {init}",
+        ".type bpf_iter_ksym_ops,@object",
+        ".set bpf_iter_ksym_ops, {ops}",
+        ".type ksym_iter_seq_info,@object",
+        ".set ksym_iter_seq_info, {seq_info}",
+        ".type ksym_iter_reg_info,@object",
+        ".set ksym_iter_reg_info, {reg_info}",
+        seq_show = sym bpf_iter_ksym_seq_show_impl,
+        seq_stop = sym bpf_iter_ksym_seq_stop_impl,
+        init = sym bpf_iter_ksym_init_impl,
+        ops = sym BPF_ITER_KSYM_OPS,
+        seq_info = sym KSYM_ITER_SEQ_INFO,
+        reg_info = sym KSYM_ITER_REG_INFO,
         register_impl = sym bpf_ksym_iter_register_impl,
     );
 }

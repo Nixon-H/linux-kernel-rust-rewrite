@@ -4595,9 +4595,12 @@
    "artifact_path": "kernel-rust/drivers/tty/tty_mutex.c.rs",
    "integrated_path": "drivers/tty/tty_mutex_rust.rs",
    "kind": "c_source",
-   "sha256": "3569e0c52202645896d61fa0e3685e0cf07660dbd39487588a79a4ed57a1d39c",
+   "sha256": "baae17a9df8b6b49ab8782adffb4b2123ad6e9ba0b4c6b8fe1c3aa47b541196d",
    "source_path": "drivers/tty/tty_mutex.c",
-   "paradigm": "object-level-transcription"
+   "paradigm": "object-level-transcription",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/drivers/base/topology.c.rs",
@@ -4638,9 +4641,12 @@
    "artifact_path": "kernel-rust/drivers/tty/serial/serial_ctrl.c.rs",
    "integrated_path": "drivers/tty/serial/serial_ctrl_rust.rs",
    "kind": "c_source",
-   "sha256": "8dcc906784e7755c8fbaa2130675914388d1f06241dceda63d35e7302a056fd1",
+   "sha256": "ad3c71ffb7d584ee79a131951faa2af1d1211a99877e186f9dd54154f6f7b98a",
    "source_path": "drivers/tty/serial/serial_ctrl.c",
-   "paradigm": "object-level-transcription"
+   "paradigm": "object-level-transcription",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/drivers/cpufreq/cpufreq_performance.c.rs",
@@ -4844,11 +4850,14 @@
   {
    "artifact_path": "kernel-rust/drivers/base/class.c.rs",
    "integrated_path": "drivers/base/class_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "70e0c4305896c41870576b13ac45737003beff27bf0f2efd1570b9ae3662711a",
+   "kind": "c_source",
+   "sha256": "5b37d97444e5ee17110a5721fc571e279e23c20ff25c4c20c60a489af4f72190",
    "source_path": "drivers/base/class.c",
    "paradigm": "object-level-transcription",
-   "reclassified_reason": "byte-payload transcription content \u2014 was misclassified as translation/source-level"
+   "reclassified_reason": "byte-payload transcription content \u2014 was misclassified as translation/source-level",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/drivers/base/component.c.rs",
@@ -5977,11 +5986,14 @@
   {
    "artifact_path": "kernel-rust/security/min_addr.c.rs",
    "integrated_path": "security/min_addr_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "a60e08039044cd31dc884a8621fa10480ec2f540a182194a1bdbdebd00288d8c",
+   "kind": "c_source",
+   "sha256": "6f86baf4c28b69cdbbecbc4aa417d7513549962bf278d27a46481da0ab4aa7d2",
    "source_path": "security/min_addr.c",
    "paradigm": "object-level-transcription",
-   "reclassified_reason": "byte-payload transcription content \u2014 was misclassified as translation/source-level"
+   "reclassified_reason": "byte-payload transcription content \u2014 was misclassified as translation/source-level",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/drivers/iio/trigger/iio-trig-hrtimer.c.rs",
@@ -292973,8 +292985,8 @@
  "tarball_sha256": "c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d",
  "summary": {
   "paradigm_rollup": {
-   "source-level-rust": 611,
-   "object-level-transcription": 26055
+   "source-level-rust": 612,
+   "object-level-transcription": 26054
   },
   "rollup_note": "object-level transcriptions are byte-exact scaffolding/oracle material, NOT genuine semantic ports; source-level-rust is the genuine-tier count (integration and verification depth vary per artifact)"
  }

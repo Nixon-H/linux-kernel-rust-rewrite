@@ -273,16 +273,20 @@ unsafe fn instrument_atomic_read_write(v: *const kernel::ffi::c_void, size: usiz
 /// are upstream's exact `REFCOUNT_ADD_UAF` and `REFCOUNT_ADD_OVF` cases.
 macro_rules! refcount_inc_body {
     ($r:expr) => {{
+        // `raw_atomic_fetch_add_relaxed()` receives `&r->refs`, not the
+        // enclosing refcount object. Preserve that nested field composition
+        // explicitly even though the field is at offset zero.
+        let refs = core::ptr::addr_of_mut!((*$r).refs);
         instrument_atomic_read_write(
-            $r as *const kernel::ffi::c_void,
+            refs as *const kernel::ffi::c_void,
             core::mem::size_of::<bindings::atomic_t>(),
         );
 
-        // `refcount_t` is a transparently nested 32-bit atomic counter at
-        // offset zero on this target, as asserted above. Atomics are
-        // interior-mutable by design, so a shared atomic view is the correct
-        // type-punned access for the relaxed fetch-add.
-        let atomic = &*($r as *const core::sync::atomic::AtomicI32);
+        // `atomic_t` is a 32-bit atomic counter at offset zero on this target,
+        // as asserted above. Atomics are interior-mutable by design, so a
+        // shared atomic view is the correct type-punned access for the
+        // relaxed fetch-add.
+        let atomic = &*(refs as *const core::sync::atomic::AtomicI32);
         let old = atomic.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
 
         if old == 0 {

@@ -166,7 +166,7 @@ type InitCallFn = unsafe extern "C" fn() -> c_int;
 /// the linker discards the section after resolving it.
 #[used(compiler)]
 #[link_section = ".discard.addressable"]
-static N_NULL_INIT_ADDRESSABLE: InitCallFn = n_null_init_impl;
+static mut N_NULL_INIT_ADDRESSABLE: InitCallFn = n_null_init_impl;
 
 core::arch::global_asm!(
     // Restore the exact local C object interface. The implementations above
@@ -258,10 +258,11 @@ mod tests {
 
     #[test]
     fn read_and_write_always_return_eopnotsupp() {
-        // The functions under test inspect none of their arguments (verified
-        // directly against the complete upstream bodies), so null pointer
-        // fixtures cannot cause a hidden dereference. The varied size, cookie,
-        // and offset values prove that the result is independent of them all.
+        // SAFETY: the functions under test inspect none of their arguments
+        // (verified directly against the complete upstream bodies), so null
+        // pointer fixtures cannot cause a hidden dereference. The varied size,
+        // cookie, and offset values prove that the result is independent of
+        // them all.
         let read_ret = unsafe {
             n_null_read_impl(
                 core::ptr::null_mut(),
@@ -272,6 +273,7 @@ mod tests {
                 c_ulong::MAX,
             )
         };
+        // SAFETY: same no-dereference implementation contract as above.
         let write_ret = unsafe {
             n_null_write_impl(
                 core::ptr::null_mut(),
@@ -315,8 +317,11 @@ mod tests {
             assert!((*ops).receive_buf2.is_none());
             assert!((*ops).lookahead_buf.is_none());
 
-            let name = core::ffi::CStr::from_ptr((*ops).name.cast::<core::ffi::c_char>());
-            assert_eq!(name.to_bytes(), b"n_null");
+            let name = (*ops).name;
+            assert!(!name.is_null());
+            for (index, expected_byte) in b"n_null\0".iter().enumerate() {
+                assert_eq!(*name.add(index), *expected_byte);
+            }
         }
     }
 
@@ -326,10 +331,15 @@ mod tests {
 
         // SAFETY: the operations object is valid static storage. The copied
         // function pointers are present by construction, and the callbacks
-        // themselves never dereference any argument.
+        // themselves never dereference any argument. The infallible fallback
+        // functions are never used when the asserted initializer is correct;
+        // they only keep this test free of an unrelated panic path if a KUnit
+        // assertion is configured to continue after reporting failure.
         unsafe {
-            let read = (*ops).read.expect("read callback must be installed");
-            let write = (*ops).write.expect("write callback must be installed");
+            assert!((*ops).read.is_some());
+            assert!((*ops).write.is_some());
+            let read = (*ops).read.unwrap_or(n_null_read_impl);
+            let write = (*ops).write.unwrap_or(n_null_write_impl);
             assert_eq!(
                 read(
                     core::ptr::null_mut(),

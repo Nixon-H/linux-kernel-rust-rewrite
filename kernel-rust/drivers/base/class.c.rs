@@ -240,9 +240,9 @@ unsafe fn init_list_head(list: *mut bindings::list_head) {
 /// `head` must be a valid initialized list head.
 #[inline(always)]
 unsafe fn list_empty(head: *const bindings::list_head) -> bool {
-    // SAFETY: caller guarantees a valid head; the read of head->next is a
-    // plain scalar load exactly as upstream.
-    unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*head).next)) == head as *mut _ }
+    // SAFETY: caller guarantees a valid head; upstream performs a plain
+    // (non-volatile) scalar load of head->next.
+    unsafe { (*head).next == head as *mut bindings::list_head }
 }
 
 /// Upstream static `__always_inline __list_add()` followed by the public
@@ -379,7 +379,6 @@ unsafe fn to_kset(kobj: *mut bindings::kobject) -> *mut bindings::kset {
 /// # Safety
 ///
 /// `kobj` must be a valid initialized kobject.
-#[cfg(CONFIG_SYSFS)]
 #[inline(always)]
 unsafe fn kobject_name(kobj: *const bindings::kobject) -> *const c_char {
     // SAFETY: caller guarantees a valid kobject; upstream performs the same
@@ -387,12 +386,11 @@ unsafe fn kobject_name(kobj: *const bindings::kobject) -> *const c_char {
     unsafe { (*kobj).name }
 }
 
-/// Upstream static inline `dev_name()` for the sysfs-enabled link helpers.
+/// Upstream static inline `dev_name()`: `kobject_name(&dev->kobj)`.
 ///
 /// # Safety
 ///
 /// `dev` must be a valid device.
-#[cfg(CONFIG_SYSFS)]
 #[inline(always)]
 unsafe fn dev_name(dev: *const bindings::device) -> *const c_char {
     // SAFETY: caller guarantees a valid device; composition is upstream's
@@ -2084,32 +2082,11 @@ pub unsafe extern "C" fn class_compat_create_link(
         sysfs_create_link_inline(
             (*layout).kobj,
             core::ptr::addr_of_mut!((*dev).kobj),
-            compat_dev_name(dev),
+            dev_name(dev),
         )
     }
 }
 kernel::export_c_symbol_gpl!(class_compat_create_link);
-
-/// `dev_name(dev)` evaluated only for the sysfs-enabled link path. In the
-/// migration configuration the argument is unused upstream as well.
-///
-/// # Safety
-///
-/// `dev` must be valid when CONFIG_SYSFS evaluates the name.
-#[inline(always)]
-unsafe fn compat_dev_name(dev: *const bindings::device) -> *const c_char {
-    #[cfg(CONFIG_SYSFS)]
-    // SAFETY: upstream contract.
-    unsafe {
-        dev_name(dev)
-    }
-
-    #[cfg(not(CONFIG_SYSFS))]
-    {
-        let _ = dev;
-        core::ptr::null()
-    }
-}
 
 /// Remove a compatibility class device link to a bus device.
 ///
@@ -2123,7 +2100,7 @@ pub unsafe extern "C" fn class_compat_remove_link(
 ) {
     unsafe {
         let layout = cls as *mut ClassCompatLayout;
-        sysfs_remove_link_inline((*layout).kobj, compat_dev_name(dev));
+        sysfs_remove_link_inline((*layout).kobj, dev_name(dev));
     }
 }
 kernel::export_c_symbol_gpl!(class_compat_remove_link);
@@ -2258,3 +2235,254 @@ core::arch::global_asm!(
     ".p2align 4",
     ".popsection",
 );
+
+#[cfg(CONFIG_KUNIT = "y")]
+#[kunit_tests(class_rust)]
+mod tests {
+    use super::*;
+
+    static TEST_CLASS_NAME: [u8; 18] = *b"rustcls-lifecycle\0";
+    static TEST_VALIDATION_NAME: [u8; 16] = *b"rustcls-invalid\0";
+    static TEST_ITER_NAME: [u8; 13] = *b"rustcls-iter\0";
+    static TEST_COMPAT_NAME: [u8; 15] = *b"rustcls-compat\0";
+
+    unsafe extern "C" fn test_namespace(_dev: *const bindings::device) -> *const bindings::ns_common {
+        core::ptr::null()
+    }
+
+    unsafe extern "C" fn counting_add_dev(_dev: *mut bindings::device) -> c_int {
+        0
+    }
+
+    unsafe extern "C" fn counting_remove_dev(_dev: *mut bindings::device) {}
+
+    unsafe extern "C" fn match_any(_dev: *mut bindings::device, _data: *const c_void) -> c_int {
+        1
+    }
+
+    unsafe extern "C" fn iter_noop(_dev: *mut bindings::device, _data: *mut c_void) -> c_int {
+        0
+    }
+
+    /// Real lifecycle of the ported implementation: create a genuine class
+    /// through the live driver core, interrogate it with the ported lookup,
+    /// iteration, interface, file, and registration-state entry points, then
+    /// destroy it. All operations capture their results before teardown so no
+    /// assertion can leak the registration.
+    #[test]
+    fn class_create_use_destroy_lifecycle() {
+        unsafe {
+            let cls = class_create(TEST_CLASS_NAME.as_ptr().cast::<c_char>());
+            let created = !cls.is_null() && (cls as usize) < (usize::MAX - 4094);
+
+            let mut registered_before = false;
+            let mut lookup_ok = false;
+            let mut iter_next_null = true;
+            let mut for_each_ret: c_int = -1;
+            let mut find_result: *mut bindings::device = core::ptr::null_mut();
+            let mut create_file_ret: c_int = -1;
+            let mut intf_reg_ret: c_int = -1;
+            let mut intf_unreg_completed = false;
+            if created {
+                registered_before = class_is_registered(cls);
+
+                let lookup = class_to_subsys(cls);
+                lookup_ok = !lookup.is_null() && (*lookup).class == cls;
+                if !lookup.is_null() {
+                    subsys_put_impl(lookup);
+                }
+
+                // Empty-class iteration: the first next must report end of the
+                // (empty) klist through the real klist machinery.
+                let mut iter = core::mem::MaybeUninit::<bindings::class_dev_iter>::uninit();
+                let iter_ptr = iter.as_mut_ptr();
+                class_dev_iter_init(iter_ptr, cls, core::ptr::null(), core::ptr::null());
+                iter_next_null = class_dev_iter_next(iter_ptr).is_null();
+                class_dev_iter_exit(iter_ptr);
+
+                for_each_ret = class_for_each_device(
+                    cls,
+                    core::ptr::null(),
+                    core::ptr::null_mut(),
+                    Some(iter_noop),
+                );
+                find_result = class_find_device(
+                    cls,
+                    core::ptr::null(),
+                    core::ptr::null(),
+                    Some(match_any),
+                );
+
+                // With CONFIG_SYSFS=n a registered class is upstream's no-op
+                // success for file creation.
+                let attr: bindings::class_attribute = core::mem::zeroed();
+                create_file_ret = class_create_file_ns(
+                    cls,
+                    core::ptr::addr_of!(attr),
+                    core::ptr::null(),
+                );
+                class_remove_file_ns(cls, core::ptr::addr_of!(attr), core::ptr::null());
+
+                // Real interface registration against the live class. The
+                // callback-bearing interface exercises the mutex-protected
+                // list insertion and the empty-device iteration inside both
+                // register and unregister.
+                let mut intf: bindings::class_interface = core::mem::zeroed();
+                intf.class = cls;
+                intf.add_dev = Some(counting_add_dev);
+                intf.remove_dev = Some(counting_remove_dev);
+                intf_reg_ret = class_interface_register(core::ptr::addr_of_mut!(intf));
+                if intf_reg_ret == 0 {
+                    class_interface_unregister(core::ptr::addr_of_mut!(intf));
+                    intf_unreg_completed = true;
+                }
+
+                class_destroy(cls);
+            }
+            let registered_after = class_is_registered(cls);
+
+            assert!(created);
+            assert!(registered_before);
+            assert!(lookup_ok);
+            assert!(iter_next_null);
+            assert_eq!(for_each_ret, 0);
+            assert!(find_result.is_null());
+            assert_eq!(create_file_ret, 0);
+            assert_eq!(intf_reg_ret, 0);
+            assert!(intf_unreg_completed);
+            assert!(!registered_after);
+        }
+    }
+
+    /// Upstream argument-validation branches of class_register: ns_type
+    /// without namespace and namespace without ns_type are both -EINVAL, and
+    /// neither registration attempt allocates or registers anything.
+    #[test]
+    fn register_rejects_incomplete_namespace_configuration() {
+        unsafe {
+            let mut cls: bindings::class = core::mem::zeroed();
+            cls.name = TEST_VALIDATION_NAME.as_ptr().cast::<c_char>();
+
+            // ns_type non-null, namespace null: the pointer is only tested
+            // for nullness on this path, never dereferenced.
+            cls.ns_type = core::ptr::addr_of!(cls) as *const bindings::kobj_ns_type_operations;
+            assert_eq!(class_register(core::ptr::addr_of!(cls)), einval());
+
+            cls.ns_type = core::ptr::null();
+            cls.namespace = Some(test_namespace);
+            assert_eq!(class_register(core::ptr::addr_of!(cls)), einval());
+        }
+    }
+
+    /// Null and unregistered-class validation across the ported entry points.
+    #[test]
+    fn null_and_unregistered_arguments_follow_upstream_validation() {
+        unsafe {
+            assert!(class_to_subsys(core::ptr::null()).is_null());
+            assert!(!class_is_registered(core::ptr::null()));
+
+            assert_eq!(
+                class_for_each_device(
+                    core::ptr::null(),
+                    core::ptr::null(),
+                    core::ptr::null_mut(),
+                    None,
+                ),
+                einval(),
+            );
+            assert!(class_find_device(
+                core::ptr::null(),
+                core::ptr::null(),
+                core::ptr::null(),
+                None,
+            )
+            .is_null());
+
+            assert_eq!(class_interface_register(core::ptr::null_mut()), enodev());
+            let mut intf: bindings::class_interface = core::mem::zeroed();
+            assert_eq!(
+                class_interface_register(core::ptr::addr_of_mut!(intf)),
+                enodev(),
+            );
+
+            // Unregistered but otherwise valid class: every lookup-dependent
+            // entry point takes its upstream negative path.
+            let mut cls: bindings::class = core::mem::zeroed();
+            cls.name = TEST_ITER_NAME.as_ptr().cast::<c_char>();
+            let cls_ptr = core::ptr::addr_of_mut!(cls) as *const bindings::class;
+
+            assert_eq!(
+                class_for_each_device(
+                    cls_ptr,
+                    core::ptr::null(),
+                    core::ptr::null_mut(),
+                    None,
+                ),
+                einval(),
+            );
+            assert!(class_find_device(cls_ptr, core::ptr::null(), core::ptr::null(), None).is_null());
+            assert_eq!(class_create_file_ns(cls_ptr, core::ptr::null(), core::ptr::null()), einval());
+            class_remove_file_ns(cls_ptr, core::ptr::null(), core::ptr::null());
+            class_unregister(cls_ptr);
+
+            intf.class = cls_ptr;
+            assert_eq!(
+                class_interface_register(core::ptr::addr_of_mut!(intf)),
+                einval(),
+            );
+
+            // class_dev_iter_init on an unregistered class exercises the
+            // pr_crit path and leaves a null-sp iterator whose next/exit are
+            // still upstream-safe.
+            let mut iter = core::mem::MaybeUninit::<bindings::class_dev_iter>::uninit();
+            let iter_ptr = iter.as_mut_ptr();
+            class_dev_iter_init(iter_ptr, cls_ptr, core::ptr::null(), core::ptr::null());
+            let sp_is_null = (*iter_ptr).sp.is_null();
+            let next_is_null = class_dev_iter_next(iter_ptr).is_null();
+            class_dev_iter_exit(iter_ptr);
+            assert!(sp_is_null);
+            assert!(next_is_null);
+
+            // IS_ERR_OR_NULL destroys are upstream no-ops.
+            class_destroy(core::ptr::null());
+            class_destroy((-12i64) as usize as *const bindings::class);
+        }
+    }
+
+    /// Real compat-class round trip through the live kobject core, plus the
+    /// migration-config constant-zero link helpers.
+    #[test]
+    fn compat_class_roundtrip_and_sysfs_stub_semantics() {
+        unsafe {
+            let cls = class_compat_register(TEST_COMPAT_NAME.as_ptr().cast::<c_char>());
+            let created = !cls.is_null();
+            let mut link_ret: c_int = -1;
+            if created {
+                // With CONFIG_SYSFS=n the link helpers are upstream constant
+                // compositions; the device object itself is only read for its
+                // embedded kobject address on enabled configurations.
+                let mut dev: bindings::device = core::mem::zeroed();
+                link_ret = class_compat_create_link(cls, core::ptr::addr_of_mut!(dev));
+                class_compat_remove_link(cls, core::ptr::addr_of_mut!(dev));
+                class_compat_unregister(cls);
+            }
+
+            assert!(created);
+            assert_eq!(link_ret, 0);
+
+            // show_class_attr_string is upstream's constant-zero composition
+            // in this configuration regardless of its arguments' contents, as
+            // long as the attribute container is valid storage.
+            let mut str_attr: bindings::class_attribute_string = core::mem::zeroed();
+            let mut buf = [0u8; 64];
+            assert_eq!(
+                show_class_attr_string(
+                    core::ptr::null(),
+                    core::ptr::addr_of_mut!(str_attr.attr),
+                    buf.as_mut_ptr().cast::<c_char>(),
+                ),
+                0,
+            );
+        }
+    }
+}
