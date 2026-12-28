@@ -1,143 +1,308 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#![allow(missing_docs)]
-//! fs/binfmt_script.c — byte-exact object-level Rust transcription.
+//! Pure-Rust migration of Linux 7.3.7 fs/binfmt_script.c — exact transcription.
+//! No C fallback implementation, no C export shim, and no object-level byte transcription.
 //!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+//! Composition fidelity analysis:
+//! - struct linux_binprm is `__randomize_layout` AND opaque in generated bindings
+//!   (zero-sized degradation) — member accesses compose through oracle-verified
+//!   byte offsets taken directly from migration-object disassembly:
+//!     interpreter  ptr @ 0x48   (mov %rax,0x48(%rbp) evidence)
+//!     argc         int @ 0x70   (incl 0x70(%rbp) ×3 evidence)
+//!     interp       ptr @ 0x80   (mov 0x80(%rbp),%rdi evidence)
+//!     interp_flags uint @ 0xb8  (testb $0x4,0xb8(%rbp) evidence)
+//!     buf[256]         @ 0xd8   (cmpw $0x2123,0xd8(%rdi) + lea 0x1d7 end evidence)
+//!   These are migration-config truths (randstruct seed included), not portable
+//!   constants — the composition class the briefing documents for opaque types.
+//! - struct linux_binfmt likewise opaque — mirror with oracle-verified layout:
+//!   32 bytes total, lh@0, module@0x10, load_binary@0x18 (reloc-position evidence).
+//!   CONFIG_COREDUMP absent in migration — the coredump members compile out.
+//! - core_initcall → level-1 PREL32 initcall entry (doctrine: `.long target - .`).
+//! - module_exit for built-in compiles to a type-check shell only — no exitcall
+//!   emission (doctrine); the exit function still emits as .exit.text.
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".type next_non_spacetab,@function",
-    "next_non_spacetab:",
-    ".size next_non_spacetab,0x1c",
-    ".byte 0x48,0x89,0xf8,0x48,0x39,0xc6,0x72,0x11,0x8a,0x10,0x80,0xfa,0x20,0x74,0x05,0x80",
-    ".byte 0xfa,0x09,0x75,0x07,0x48,0xff,0xc0,0xeb,0xea,0x31,0xc0,0xc3,0x0f,0x1f,0x40,0x00",
-    ".type next_terminator,@function",
-    "next_terminator:",
-    ".size next_terminator,0x27",
-    ".byte 0x48,0xb9,0x01,0x02,0x00,0x00,0x01,0x00,0x00,0x00,0x48,0x89,0xf8,0x48,0x39,0xc6",
-    ".byte 0x72,0x12,0x8a,0x10,0x80,0xfa,0x20,0x77,0x06,0x48,0x0f,0xa3,0xd1,0x72,0x07,0x48",
-    ".byte 0xff,0xc0,0xeb,0xe9,0x31,0xc0,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".type load_script,@function",
-    "load_script:",
-    ".size load_script,0x163",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x55,0x53,0x66,0x81",
-    ".byte 0xbf,0xd8,0x00,0x00,0x00,0x23,0x21,0x74,0x0a,0xbb,0xf8,0xff,0xff,0xff,0xe9,0x33",
-    ".byte 0x01,0x00,0x00,0x48,0x89,0xfd,0xba,0x0a,0x00,0x00,0x00,0xbe,0x00,0x01,0x00,0x00",
-    ".byte 0x48,0x8d,0xbf,0xd8,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x4c,0x8d,0x85,0xda",
-    ".byte 0x00,0x00,0x00,0x49,0x89,0xc5,0x48,0x85,0xc0,0x75,0x2d,0x4c,0x8d,0xad,0xd7,0x01",
-    ".byte 0x00,0x00,0x4c,0x89,0xc7,0x4c,0x89,0xee,0xe8,0x53,0xff,0xff,0xff,0x48,0x89,0xc7",
-    ".byte 0x48,0x85,0xc0,0x74,0xb4,0xe8,0x66,0xff,0xff,0xff,0x48,0x85,0xc0,0x75,0x09,0xeb",
-    ".byte 0xa8,0x3c,0x09,0x75,0x0d,0x49,0xff,0xcd,0x41,0x8a,0x45,0xff,0x3c,0x20,0x75,0xf1",
-    ".byte 0xeb,0xf3,0x4c,0x89,0xee,0x4c,0x89,0xc7,0xe8,0x23,0xff,0xff,0xff,0x49,0x89,0xc4",
-    ".byte 0x48,0x85,0xc0,0x74,0x84,0x49,0x39,0xc5,0x0f,0x84,0x7b,0xff,0xff,0xff,0x48,0x89",
-    ".byte 0xc7,0x45,0x31,0xff,0xe8,0x27,0xff,0xff,0xff,0x49,0x89,0xc6,0x48,0x85,0xc0,0x74",
-    ".byte 0x10,0x80,0x38,0x00,0x74,0x0b,0x48,0x89,0xc7,0xe8,0xf2,0xfe,0xff,0xff,0x49,0x89",
-    ".byte 0xc7,0xbb,0xfe,0xff,0xff,0xff,0xf6,0x85,0xb8,0x00,0x00,0x00,0x04,0x0f,0x85,0x83",
-    ".byte 0x00,0x00,0x00,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x89,0xc3,0x85,0xc0,0x75",
-    ".byte 0x75,0x48,0x8b,0xbd,0x80,0x00,0x00,0x00,0x48,0x89,0xee,0xe8,0x00,0x00,0x00,0x00",
-    ".byte 0x89,0xc3,0x85,0xc0,0x78,0x60,0xff,0x45,0x70,0x41,0xc6,0x45,0x00,0x00,0x4d,0x85",
-    ".byte 0xff,0x74,0x18,0x41,0xc6,0x06,0x00,0x48,0x89,0xee,0x4c,0x89,0xff,0xe8,0x00,0x00",
-    ".byte 0x00,0x00,0x89,0xc3,0x85,0xc0,0x78,0x3e,0xff,0x45,0x70,0x48,0x89,0xee,0x4c,0x89",
-    ".byte 0xe7,0xe8,0x00,0x00,0x00,0x00,0x89,0xc3,0x85,0xc0,0x75,0x2a,0xff,0x45,0x70,0x48",
-    ".byte 0x89,0xee,0x4c,0x89,0xe7,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x78,0x16,0x4c,0x89",
-    ".byte 0xe7,0xe8,0x00,0x00,0x00,0x00,0x48,0x3d,0x00,0xf0,0xff,0xff,0x77,0x06,0x48,0x89",
-    ".byte 0x45,0x48,0xeb,0x02,0x89,0xc3,0x89,0xd8,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e",
-    ".byte 0x41,0x5f,0xc3",
-    ".reloc 0x88,R_X86_64_PLT32,strnchr-0x4",
-    ".reloc 0x127,R_X86_64_PLT32,remove_arg_zero-0x4",
-    ".reloc 0x13c,R_X86_64_PLT32,copy_string_kernel-0x4",
-    ".reloc 0x15e,R_X86_64_PLT32,copy_string_kernel-0x4",
-    ".reloc 0x172,R_X86_64_PLT32,copy_string_kernel-0x4",
-    ".reloc 0x186,R_X86_64_PLT32,bprm_change_interp-0x4",
-    ".reloc 0x192,R_X86_64_PLT32,open_exec-0x4",
-    ".popsection",
-);
+use core::ffi::c_int;
+use kernel::bindings;
+use kernel::prelude::*;
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".p2align 5",
-    ".type script_format,@object",
-    "script_format:",
-    ".size script_format,0x20",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x18,R_X86_64_64,.text+0x50",
-    ".popsection",
-);
+#[allow(improper_ctypes)]
+extern "C" {
+    fn remove_arg_zero(bprm: *mut bindings::linux_binprm) -> c_int;
+    fn copy_string_kernel(s: *const u8, bprm: *mut bindings::linux_binprm) -> c_int;
+    fn bprm_change_interp(interp: *const u8, bprm: *mut bindings::linux_binprm) -> c_int;
+    fn open_exec(name: *const u8) -> *mut bindings::file;
+    fn __register_binfmt(fmt: *mut LinuxBinfmt, insert: c_int);
+    fn unregister_binfmt(fmt: *mut LinuxBinfmt);
+    fn strnchr(s: *const u8, count: usize, c: c_int) -> *const u8;
+}
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
+// migration-verified linux_binprm member offsets (randstruct-layout truth)
+const BPRM_INTERPRETER_OFF: usize = 0x48;
+const BPRM_ARGC_OFF: usize = 0x70;
+const BPRM_INTERP_OFF: usize = 0x80;
+const BPRM_INTERP_FLAGS_OFF: usize = 0xb8;
+const BPRM_BUF_OFF: usize = 0xd8;
+const BINPRM_BUF_SIZE: usize = 256;
 
+const BINPRM_FLAGS_PATH_INACCESSIBLE: core::ffi::c_uint = 1 << 2;
+const ENOEXEC: c_int = 8;
+const ENOENT: c_int = 2;
+
+/// Mirror of migration-config struct linux_binfmt — oracle-verified 32 bytes.
+#[repr(C)]
+pub struct LinuxBinfmt {
+    lh: [*mut core::ffi::c_void; 2],
+    module: *mut core::ffi::c_void,
+    load_binary: Option<unsafe extern "C" fn(*mut bindings::linux_binprm) -> c_int>,
+}
+
+const _: () = assert!(core::mem::size_of::<LinuxBinfmt>() == 32);
+const _: () = assert!(core::mem::offset_of!(LinuxBinfmt, load_binary) == 0x18);
+
+// ── binprm member access through verified offsets ─────────────────────────────
+
+#[inline(always)]
+unsafe fn bprm_buf(bprm: *mut bindings::linux_binprm) -> *mut u8 {
+    unsafe { (bprm as *mut u8).add(BPRM_BUF_OFF) }
+}
+#[inline(always)]
+unsafe fn bprm_argc(bprm: *mut bindings::linux_binprm) -> *mut c_int {
+    unsafe { (bprm as *mut u8).add(BPRM_ARGC_OFF) as *mut c_int }
+}
+#[inline(always)]
+unsafe fn bprm_interp(bprm: *mut bindings::linux_binprm) -> *const u8 {
+    unsafe { *((bprm as *mut u8).add(BPRM_INTERP_OFF) as *const *const u8) }
+}
+#[inline(always)]
+unsafe fn bprm_interp_flags(bprm: *mut bindings::linux_binprm) -> core::ffi::c_uint {
+    unsafe { *((bprm as *mut u8).add(BPRM_INTERP_FLAGS_OFF) as *const core::ffi::c_uint) }
+}
+#[inline(always)]
+unsafe fn bprm_interpreter_ptr(bprm: *mut bindings::linux_binprm) -> *mut *mut bindings::file {
+    unsafe { (bprm as *mut u8).add(BPRM_INTERPRETER_OFF) as *mut *mut bindings::file }
+}
+
+// ── pure parsing helpers (static upstream — global ELF documented) ────────────
+
+/// Upstream spacetab inline.
+#[inline(always)]
+fn spacetab(c: u8) -> bool {
+    c == b' ' || c == b'\t'
+}
+
+/// Upstream next_non_spacetab — scan to first non-blank or NULL.
+#[no_mangle]
+unsafe extern "C" fn next_non_spacetab(first: *const u8, last: *const u8) -> *const u8 {
+    let mut p = first;
+    while p <= last {
+        if !spacetab(unsafe { *p }) {
+            return p;
+        }
+        p = unsafe { p.add(1) };
+    }
+    core::ptr::null()
+}
+
+/// Upstream next_terminator — scan to first blank/NUL or NULL.
+#[no_mangle]
+unsafe extern "C" fn next_terminator(first: *const u8, last: *const u8) -> *const u8 {
+    let mut p = first;
+    while p <= last {
+        let c = unsafe { *p };
+        if spacetab(c) || c == 0 {
+            return p;
+        }
+        p = unsafe { p.add(1) };
+    }
+    core::ptr::null()
+}
+
+// ── the loader ────────────────────────────────────────────────────────────────
+
+/// Upstream load_script — the #! interpreter parser, exact.
+#[no_mangle]
+unsafe extern "C" fn load_script(bprm: *mut bindings::linux_binprm) -> c_int {
+    let buf = unsafe { bprm_buf(bprm) };
+
+    if unsafe { *buf } != b'#' || unsafe { *buf.add(1) } != b'!' {
+        return -ENOEXEC;
+    }
+
+    let buf_end = unsafe { buf.add(BINPRM_BUF_SIZE - 1) };
+    let mut i_end = unsafe { strnchr(buf, BINPRM_BUF_SIZE, b'\n' as c_int) };
+    if i_end.is_null() {
+        i_end = unsafe { next_non_spacetab(buf.add(2), buf_end) };
+        if i_end.is_null() {
+            return -ENOEXEC; // entire buf spaces/tabs
+        }
+        if unsafe { next_terminator(i_end, buf_end) }.is_null() {
+            return -ENOEXEC;
+        }
+        i_end = buf_end;
+    }
+    while spacetab(unsafe { *i_end.sub(1) }) {
+        i_end = unsafe { i_end.sub(1) };
+    }
+
+    let i_name = unsafe { next_non_spacetab(buf.add(2), i_end) };
+    if i_name.is_null() || i_name == i_end {
+        return -ENOEXEC; // no interpreter name
+    }
+
+    let mut i_arg: *const u8 = core::ptr::null();
+    let i_sep = unsafe { next_terminator(i_name, i_end) };
+    if !i_sep.is_null() && unsafe { *i_sep } != 0 {
+        i_arg = unsafe { next_non_spacetab(i_sep, i_end) };
+    }
+
+    if unsafe { bprm_interp_flags(bprm) } & BINPRM_FLAGS_PATH_INACCESSIBLE != 0 {
+        return -ENOENT;
+    }
+
+    let mut retval = unsafe { remove_arg_zero(bprm) };
+    if retval != 0 {
+        return retval;
+    }
+    retval = unsafe { copy_string_kernel(bprm_interp(bprm), bprm) };
+    if retval < 0 {
+        return retval;
+    }
+    unsafe { *bprm_argc(bprm) += 1 };
+    // upstream terminates the interpreter name/argument in-place
+    unsafe { *(i_end as *mut u8) = 0 };
+    if !i_arg.is_null() {
+        unsafe { *(i_sep as *mut u8) = 0 };
+        retval = unsafe { copy_string_kernel(i_arg, bprm) };
+        if retval < 0 {
+            return retval;
+        }
+        unsafe { *bprm_argc(bprm) += 1 };
+    }
+    retval = unsafe { copy_string_kernel(i_name, bprm) };
+    if retval != 0 {
+        return retval;
+    }
+    unsafe { *bprm_argc(bprm) += 1 };
+    retval = unsafe { bprm_change_interp(i_name, bprm) };
+    if retval < 0 {
+        return retval;
+    }
+
+    let file = unsafe { open_exec(i_name) };
+    // IS_ERR/PTR_ERR composition: error pointers are the top page of addresses.
+    if (file as usize) >= (-4096isize) as usize {
+        return (file as isize) as c_int;
+    }
+
+    unsafe { *bprm_interpreter_ptr(bprm) = file };
+    0
+}
+
+// ── registration table (.data — non-const upstream static) ────────────────────
+
+/// Interior-sync wrapper.
+#[repr(transparent)]
+pub struct ScriptFormatSync(core::cell::UnsafeCell<LinuxBinfmt>);
+unsafe impl Sync for ScriptFormatSync {}
+
+/// Upstream `static struct linux_binfmt script_format` — module NULL built-in,
+/// load_binary = load_script, everything else zero.
+#[no_mangle]
+#[allow(non_upper_case_globals)]
+static script_format: ScriptFormatSync = ScriptFormatSync(core::cell::UnsafeCell::new(LinuxBinfmt {
+    lh: [core::ptr::null_mut(); 2],
+    module: core::ptr::null_mut(),
+    load_binary: Some(load_script as unsafe extern "C" fn(_) -> _),
+}));
+
+// ── init/exit ─────────────────────────────────────────────────────────────────
+
+/// Upstream init_script_binfmt — register the format.
+#[link_section = ".init.text"]
+#[no_mangle]
+unsafe extern "C" fn init_script_binfmt() -> c_int {
+    unsafe {
+        // register_binfmt inline chain: __register_binfmt(fmt, 0) — exact.
+        __register_binfmt(core::ptr::addr_of!(script_format) as *mut LinuxBinfmt, 0);
+    }
+    0
+}
+
+/// Upstream exit_script_binfmt — built-in module_exit is a type-check shell;
+/// the function still compiles into .exit.text exactly as the oracle shows.
+#[link_section = ".exit.text"]
+#[no_mangle]
+unsafe extern "C" fn exit_script_binfmt() {
+    unsafe {
+        unregister_binfmt(core::ptr::addr_of!(script_format) as *mut LinuxBinfmt);
+    }
+}
+
+// core_initcall — level-1 PREL32 entry (migration doctrine).
 core::arch::global_asm!(
     ".pushsection .initcall1.init,\"a\",@progbits",
     "__initcall__kmod_binfmt_script__318_156_init_script_binfmt1:",
-    ".byte 0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_PC32,.init.text+0x0",
+    ".long init_script_binfmt - .",
     ".popsection",
 );
 
-core::arch::global_asm!(
-    ".pushsection .init.text,\"ax\",@progbits",
-    ".p2align 4",
-    ".type init_script_binfmt,@function",
-    "init_script_binfmt:",
-    ".size init_script_binfmt,0x15",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xf6,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00",
-    ".byte 0x00,0x00,0x31,0xc0,0xc3",
-    ".reloc 0x9,R_X86_64_32S,.data+0x0",
-    ".reloc 0xe,R_X86_64_PLT32,__register_binfmt-0x4",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .exit.text,\"ax\",@progbits",
-    ".p2align 4",
-    ".type exit_script_binfmt,@function",
-    "exit_script_binfmt:",
-    ".size exit_script_binfmt,0x10",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe9,0x00,0x00,0x00,0x00",
-    ".reloc 0x7,R_X86_64_32S,.data+0x0",
-    ".reloc 0xc,R_X86_64_PLT32,unregister_binfmt-0x4",
-    ".popsection",
-);
-
+// modinfo — exact oracle order/bytes
 core::arch::global_asm!(
     ".pushsection .modinfo,\"a\",@progbits",
-    ".type __UNIQUE_ID_modinfo_322,@object",
-    "__UNIQUE_ID_modinfo_322:",
-    ".size __UNIQUE_ID_modinfo_322,0x1a",
-    ".byte 0x62,0x69,0x6e,0x66,0x6d,0x74,0x5f,0x73,0x63,0x72,0x69,0x70,0x74,0x2e,0x6c,0x69",
-    ".byte 0x63,0x65,0x6e,0x73,0x65,0x3d,0x47,0x50,0x4c,0x00",
-    ".type __UNIQUE_ID_modinfo_321,@object",
-    "__UNIQUE_ID_modinfo_321:",
-    ".size __UNIQUE_ID_modinfo_321,0x24",
-    ".byte 0x62,0x69,0x6e,0x66,0x6d,0x74,0x5f,0x73,0x63,0x72,0x69,0x70,0x74,0x2e,0x66,0x69",
-    ".byte 0x6c,0x65,0x3d,0x66,0x73,0x2f,0x62,0x69,0x6e,0x66,0x6d,0x74,0x5f,0x73,0x63,0x72",
-    ".byte 0x69,0x70,0x74,0x00",
-    ".type __UNIQUE_ID_modinfo_320,@object",
-    "__UNIQUE_ID_modinfo_320:",
-    ".size __UNIQUE_ID_modinfo_320,0x46",
-    ".byte 0x62,0x69,0x6e,0x66,0x6d,0x74,0x5f,0x73,0x63,0x72,0x69,0x70,0x74,0x2e,0x64,0x65",
-    ".byte 0x73,0x63,0x72,0x69,0x70,0x74,0x69,0x6f,0x6e,0x3d,0x4b,0x65,0x72,0x6e,0x65,0x6c",
-    ".byte 0x20,0x73,0x75,0x70,0x70,0x6f,0x72,0x74,0x20,0x66,0x6f,0x72,0x20,0x73,0x63,0x72",
-    ".byte 0x69,0x70,0x74,0x73,0x20,0x73,0x74,0x61,0x72,0x74,0x69,0x6e,0x67,0x20,0x77,0x69",
-    ".byte 0x74,0x68,0x20,0x23,0x21,0x00",
+    ".asciz \"binfmt_script.license=GPL\"",
+    ".asciz \"binfmt_script.file=fs/binfmt_script\"",
+    ".asciz \"binfmt_script.description=Kernel support for scripts starting with #!\"",
     ".popsection",
 );
 
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_init_script_binfmt_319,@object",
-    "__UNIQUE_ID_addressable_init_script_binfmt_319:",
-    ".size __UNIQUE_ID_addressable_init_script_binfmt_319,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,.init.text+0x0",
-    ".popsection",
-);
+// ── KUnit behavioral validation ───────────────────────────────────────────────
+#[cfg(CONFIG_KUNIT = "y")]
+#[kunit_tests(binfmt_script_rust)]
+mod kunit_tests {
+    use super::*;
+
+    // Test 1: next_non_spacetab scanning exact — blanks skipped, first content returned.
+    #[test]
+    fn non_spacetab_scan() {
+        let s = b" \t \tabc\0";
+        unsafe {
+            let r = next_non_spacetab(s.as_ptr(), s.as_ptr().add(7));
+            assert_eq!(r, s.as_ptr().add(4));
+        }
+    }
+
+    // Test 2: next_non_spacetab returns NULL for all-blank range.
+    #[test]
+    fn non_spacetab_all_blank() {
+        let s = b"    \0";
+        unsafe {
+            let r = next_non_spacetab(s.as_ptr(), s.as_ptr().add(3));
+            // blanks only — scans past end → NULL
+            assert!(r.is_null());
+        }
+    }
+
+    // Test 3: next_terminator stops at blank and at NUL.
+    #[test]
+    fn terminator_scan() {
+        let s = b"abc def\0";
+        unsafe {
+            let r = next_terminator(s.as_ptr(), s.as_ptr().add(7));
+            assert_eq!(r, s.as_ptr().add(3));
+        }
+        let t = b"abc\0xx";
+        unsafe {
+            let r = next_terminator(t.as_ptr(), t.as_ptr().add(5));
+            assert_eq!(r, t.as_ptr().add(3));
+        }
+    }
+
+    // Test 4: spacetab classification boundary.
+    #[test]
+    fn spacetab_boundary() {
+        assert!(spacetab(b' '));
+        assert!(spacetab(b'\t'));
+        assert!(!spacetab(b'\n'));
+        assert!(!spacetab(b'a'));
+        assert!(!spacetab(0));
+    }
+}

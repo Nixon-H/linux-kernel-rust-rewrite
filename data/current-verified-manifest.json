@@ -3935,9 +3935,12 @@
    "artifact_path": "kernel-rust/fs/binfmt_script.c.rs",
    "integrated_path": "fs/binfmt_script_rust.rs",
    "kind": "c_source",
-   "sha256": "b180f6e1eab947e58ab54a80545f7d3bf9c23f7be39d19c6b424fff43683e4c1",
+   "sha256": "3f7696f37b41c13f0e25f786ce186d0199d88bd4d262fe8fe93b6a1e22dbf76b",
    "source_path": "fs/binfmt_script.c",
-   "paradigm": "object-level-transcription"
+   "paradigm": "object-level-transcription",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/fs/char_dev.c.rs",
