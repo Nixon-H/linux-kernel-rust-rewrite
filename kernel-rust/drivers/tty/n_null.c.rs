@@ -1,182 +1,381 @@
 // SPDX-License-Identifier: GPL-2.0
-//! Pure-Rust migration of Linux 7.3.7 drivers/tty/n_null.c — exact transcription.
-//! No C fallback implementation, no C export shim, and no object-level byte transcription.
+//! Pure-Rust migration of Linux 7.3.7 drivers/tty/n_null.c — exact source-level
+//! transcription. No C fallback implementation, no C export shim, and no
+//! object-byte payload.
 //!
-//! Composition fidelity analysis:
-//! - `BUG_ON(tty_register_ldisc(&null_ldisc))`: migration config has
-//!   `# CONFIG_BUG is not set`, but x86 `BUG()` is still the bare `ud2` trap —
-//!   the bug TABLE metadata vanishes while the trap remains. Verified against
-//!   the migration object: `test %eax,%eax; je; ud2`. WARN/WARN_ON differ here —
-//!   they go fully no-op without CONFIG_BUG, unlike BUG_ON. Reproduced exactly.
-//! - `THIS_MODULE` in a built-in compilation unit is NULL — the owner member is
-//!   zero, confirmed by the absence of any owner relocation in the oracle.
-//! - modinfo strings carry the module-name prefix `n_null.` in oracle order
-//!   description, alias, author, license, file — byte-exact reproduction.
-//! - `MODULE_ALIAS_LDISC(N_NULL)` composes the string `tty-ldisc-27` (N_NULL=27
-//!   decimal, stringified by the preprocessor).
+//! The null line discipline is the failure-path ldisc. Both operation callbacks
+//! return `-EOPNOTSUPP`; the static `tty_ldisc_ops` object advertises only
+//! those two callbacks; boot-time registration uses `tty_register_ldisc()` and
+//! `BUG_ON()` for an unexpected registration failure.
+//!
+//! Upstream boundary and config verification:
+//!
+//! - `tty_register_ldisc()` and `tty_unregister_ldisc()` are non-inline extern
+//!   functions declared in include/linux/tty_ldisc.h and implemented by the TTY
+//!   core. They remain FFI calls here; they are not recomposed.
+//! - `struct tty_ldisc_ops` has no config-dependent fields. The migration
+//!   bindgen layout is nevertheless fixed by compile-time assertions below:
+//!   144 bytes on x86-64, read at 0x28, write at 0x30, owner at 0x88.
+//! - This compilation unit is built in through `obj-$(CONFIG_TTY)`. It is not
+//!   compiled with `MODULE`, so upstream `THIS_MODULE` is a null owner pointer.
+//! - `module_init()` uses the x86 `CONFIG_HAVE_ARCH_PREL32_RELOCATIONS` form:
+//!   a four-byte PC-relative entry in `.initcall6.init`. `module_exit()` emits
+//!   no `.exitcall.exit` object in the built-in object because its static
+//!   variable is unreferenced; only the `.exit.text` function remains.
+//! - The migration configuration has `CONFIG_BUG` unset. x86 therefore lowers
+//!   `BUG()` in `BUG_ON()` to the bare `ud2` trap with no `__bug_table` entry.
+//!   The trap composition below is the migration-config expansion. The allyes
+//!   object additionally carries ftrace/return-thunk and verbose-bug metadata;
+//!   those are compiler/config instrumentation differences, not ldisc logic.
+//! - Rust has no C `__COUNTER__`. The initcall alias label uses the migration
+//!   object's exact expanded name, `__initcall__kmod_n_null__334_44_n_null_init6`,
+//!   while the genuine function body remains Rust code. Local C symbol names are
+//!   restored with assembler aliases only; no implementation bytes are written
+//!   in assembly.
 
-use core::ffi::c_int;
 use kernel::bindings;
+use kernel::ffi::{c_char, c_int, c_ulong, c_void};
 use kernel::prelude::*;
 
-// ── read/write failure-path handlers (static upstream — global ELF documented) ──
-//
-// ssize_t is isize on x86-64. The exact upstream bodies return -EOPNOTSUPP.
+/// Signed error returned by both null-ldisc operation callbacks.
+const EOPNOTSUPP_ISIZE: isize = -(bindings::EOPNOTSUPP as isize);
 
-/// Upstream `n_null_read` — null ldisc failure-path read.
-#[no_mangle]
-unsafe extern "C" fn n_null_read(
-    _tty: *mut bindings::tty_struct,
-    _file: *mut bindings::file,
-    _buf: *mut u8,
-    _nr: usize,
-    _cookie: *mut *mut core::ffi::c_void,
-    _offset: usize,
+// include/linux/tty_ldisc.h has no cfg-conditional members in this structure.
+// These assertions pin the x86-64 migration-config ABI against accidental
+// bindgen drift; all offsets are byte offsets in the upstream C object.
+const _: () = assert!(core::mem::size_of::<bindings::tty_ldisc_ops>() == 0x90);
+const _: () = assert!(core::mem::align_of::<bindings::tty_ldisc_ops>() == 0x8);
+const _: () = assert!(core::mem::offset_of!(bindings::tty_ldisc_ops, name) == 0x00);
+const _: () = assert!(core::mem::offset_of!(bindings::tty_ldisc_ops, num) == 0x08);
+const _: () = assert!(core::mem::offset_of!(bindings::tty_ldisc_ops, open) == 0x10);
+const _: () = assert!(core::mem::offset_of!(bindings::tty_ldisc_ops, close) == 0x18);
+const _: () = assert!(core::mem::offset_of!(bindings::tty_ldisc_ops, flush_buffer) == 0x20);
+const _: () = assert!(core::mem::offset_of!(bindings::tty_ldisc_ops, read) == 0x28);
+const _: () = assert!(core::mem::offset_of!(bindings::tty_ldisc_ops, write) == 0x30);
+const _: () = assert!(core::mem::offset_of!(bindings::tty_ldisc_ops, ioctl) == 0x38);
+const _: () = assert!(core::mem::offset_of!(bindings::tty_ldisc_ops, compat_ioctl) == 0x40);
+const _: () = assert!(core::mem::offset_of!(bindings::tty_ldisc_ops, set_termios) == 0x48);
+const _: () = assert!(core::mem::offset_of!(bindings::tty_ldisc_ops, poll) == 0x50);
+const _: () = assert!(core::mem::offset_of!(bindings::tty_ldisc_ops, hangup) == 0x58);
+const _: () = assert!(core::mem::offset_of!(bindings::tty_ldisc_ops, receive_buf) == 0x60);
+const _: () = assert!(core::mem::offset_of!(bindings::tty_ldisc_ops, write_wakeup) == 0x68);
+const _: () = assert!(core::mem::offset_of!(bindings::tty_ldisc_ops, dcd_change) == 0x70);
+const _: () = assert!(core::mem::offset_of!(bindings::tty_ldisc_ops, receive_buf2) == 0x78);
+const _: () = assert!(core::mem::offset_of!(bindings::tty_ldisc_ops, lookahead_buf) == 0x80);
+const _: () = assert!(core::mem::offset_of!(bindings::tty_ldisc_ops, owner) == 0x88);
+
+/// Upstream `n_null_read()`: every read on the failure-path ldisc is
+/// unsupported. None of the arguments are inspected by the C implementation.
+///
+/// The implementation symbol is Rust-mangled. The exact upstream-local symbol
+/// `n_null_read` is restored by the alias table near the end of this file.
+#[inline(never)]
+#[allow(unused_variables)]
+unsafe extern "C" fn n_null_read_impl(
+    tty: *mut bindings::tty_struct,
+    file: *mut bindings::file,
+    buf: *mut bindings::u8_,
+    nr: usize,
+    cookie: *mut *mut c_void,
+    offset: c_ulong,
 ) -> isize {
-    -(bindings::EOPNOTSUPP as isize)
+    EOPNOTSUPP_ISIZE
 }
 
-/// Upstream `n_null_write` — null ldisc failure-path write.
-#[no_mangle]
-unsafe extern "C" fn n_null_write(
-    _tty: *mut bindings::tty_struct,
-    _file: *mut bindings::file,
-    _buf: *const u8,
-    _nr: usize,
+/// Upstream `n_null_write()`: every write on the failure-path ldisc is
+/// unsupported. None of the arguments are inspected by the C implementation.
+#[inline(never)]
+#[allow(unused_variables)]
+unsafe extern "C" fn n_null_write_impl(
+    tty: *mut bindings::tty_struct,
+    file: *mut bindings::file,
+    buf: *const bindings::u8_,
+    nr: usize,
 ) -> isize {
-    -(bindings::EOPNOTSUPP as isize)
+    EOPNOTSUPP_ISIZE
 }
 
-// ── null_ldisc static (.data, 144 bytes migration layout) ─────────────────────
-
-/// Interior-sync wrapper — tty_ldisc_ops contains raw pointers.
-/// The object is immutable after static initialization upstream.
-#[repr(transparent)]
-pub struct NullLdiscSync(bindings::tty_ldisc_ops);
-unsafe impl Sync for NullLdiscSync {}
-
-/// Upstream `static struct tty_ldisc_ops null_ldisc` — the null line discipline.
-/// Exactly three nonzero members: name, num, read, write — owner NULL because
-/// THIS_MODULE is null in built-in compilation; every other member zeroed.
-#[no_mangle]
+/// Upstream static `null_ldisc` object. It is mutable static storage in C
+/// (`.data`, not `.rodata`) even though this unit never mutates it. The owner
+/// is null because built-in `THIS_MODULE` is null.
 #[allow(non_upper_case_globals)]
-pub static null_ldisc: NullLdiscSync = {
-    // SAFETY: all-zero valid for every member.
-    let mut ops: bindings::tty_ldisc_ops = unsafe { core::mem::zeroed() };
-    // owner: THIS_MODULE — NULL for built-in (left zero)
-    ops.num = bindings::N_NULL as c_int;
-    ops.name = c"n_null".as_ptr().cast::<u8>() as *mut u8;
-    ops.read = Some(n_null_read as unsafe extern "C" fn(_, _, _, _, _, _) -> _);
-    ops.write = Some(n_null_write as unsafe extern "C" fn(_, _, _, _) -> _);
-    NullLdiscSync(ops)
+static mut NULL_LDISC: bindings::tty_ldisc_ops = bindings::tty_ldisc_ops {
+    // Upstream designated-initializer order: owner, num, name, read, write.
+    // Rust struct expressions are layout-independent; the remaining members
+    // are the upstream zero/NULL defaults written explicitly for exactness.
+    owner: core::ptr::null_mut(),
+    num: bindings::N_NULL as c_int,
+    name: c"n_null".as_ptr().cast::<c_char>().cast_mut(),
+    read: Some(n_null_read_impl),
+    write: Some(n_null_write_impl),
+    open: None,
+    close: None,
+    flush_buffer: None,
+    ioctl: None,
+    compat_ioctl: None,
+    set_termios: None,
+    poll: None,
+    hangup: None,
+    receive_buf: None,
+    write_wakeup: None,
+    dcd_change: None,
+    receive_buf2: None,
+    lookahead_buf: None,
 };
 
-// ── init / exit with exact BUG_ON trap composition ────────────────────────────
+// Upstream compiles this unit with x86 function alignment 16. Rust's custom
+// section override does not inherit that input-section alignment. These empty
+// alignment directives are linkage metadata only: at offset zero they emit no
+// bytes while giving `.init.text` and `.exit.text` the same alignment as C.
+core::arch::global_asm!(
+    ".pushsection .init.text,\"ax\",@progbits",
+    ".p2align 4",
+    ".popsection",
+    ".pushsection .exit.text,\"ax\",@progbits",
+    ".p2align 4",
+    ".popsection",
+);
 
-/// Upstream `n_null_init` — registers the null ldisc, BUG_ON failure.
-///
-/// Exact composition: the registration call always happens; on nonzero return
-/// the bare `ud2` trap executes (x86 BUG() survives CONFIG_BUG=n in trap form,
-/// without bug-table metadata).
-#[link_section = ".init.text"]
-#[no_mangle]
-unsafe extern "C" fn n_null_init() -> c_int {
-    let ret = unsafe {
-        bindings::tty_register_ldisc(
-            core::ptr::addr_of!(null_ldisc) as *mut bindings::tty_ldisc_ops
-        )
-    };
-    if ret != 0 {
-        // BUG() — bare ud2 exactly as x86 emits without CONFIG_BUG metadata.
-        unsafe { core::arch::asm!("ud2", options(noreturn)) };
+/// x86 migration-config `BUG_ON()` composition. With `CONFIG_BUG` unset, the
+/// architecture helper still emits the fatal `ud2` instruction on the taken
+/// branch; execution must never continue after it.
+#[inline(always)]
+fn bug_on(condition: bool) {
+    if condition {
+        // SAFETY: this is the deliberate upstream fatal-trap path. The x86
+        // `ud2` instruction does not return; using it here is the exact
+        // CONFIG_BUG-off lowering of BUG(), not a recoverable Rust operation.
+        unsafe { core::arch::asm!("ud2", options(noreturn, nostack)) };
     }
+}
+
+/// Upstream `n_null_init()` in `.init.text`: register the null ldisc, BUG on
+/// registration failure, and return zero on success.
+#[link_section = ".init.text"]
+#[cold]
+#[inline(never)]
+unsafe extern "C" fn n_null_init_impl() -> c_int {
+    // SAFETY: `NULL_LDISC` is live static storage with the exact upstream
+    // initializer. Registration consumes it by const pointer and does not
+    // require a Rust reference to mutable static state.
+    let ret = unsafe { bindings::tty_register_ldisc(core::ptr::addr_of!(NULL_LDISC)) };
+    bug_on(ret != 0);
     0
 }
 
-/// Upstream `n_null_exit` — unregisters the null ldisc.
+/// Upstream `n_null_exit()` in `.exit.text`: unregister the same static ldisc
+/// object. Built-in linking discards exit text after init, but the object
+/// interface carries it exactly as the C object does.
 #[link_section = ".exit.text"]
-#[no_mangle]
-unsafe extern "C" fn n_null_exit() {
-    unsafe {
-        bindings::tty_unregister_ldisc(
-            core::ptr::addr_of!(null_ldisc) as *mut bindings::tty_ldisc_ops
-        )
-    };
+#[cold]
+#[inline(never)]
+unsafe extern "C" fn n_null_exit_impl() {
+    // SAFETY: this is the same live static object passed to registration.
+    unsafe { bindings::tty_unregister_ldisc(core::ptr::addr_of!(NULL_LDISC)) };
 }
 
-// ── initcall retention — module_init is device_initcall (level 6) ────────────
-//
-// Oracle symbol: __initcall__kmod_n_null__334_44_n_null_init6 in .initcall6.init.
-// Counter digits (334) are GCC __COUNTER__ — deterministic per translation unit.
-// module_exit in built-in compilation is only a type-check wrapper
-// (`static inline exitcall_t __exittest(void) { return exitfn; }`) — it keeps
-// n_null_exit alive but emits NO exitcall entry, exactly as the oracle shows.
+type InitCallFn = unsafe extern "C" fn() -> c_int;
+
+/// `module_init()` upstream also emits `__ADDRESSABLE(n_null_init)` so LTO
+/// cannot discard the init function merely because the initcall record is in
+/// inline assembly. This function-pointer object is the same retention edge;
+/// the linker discards the section after resolving it.
+#[used(compiler)]
+#[link_section = ".discard.addressable"]
+static mut N_NULL_INIT_ADDRESSABLE: InitCallFn = n_null_init_impl;
+
 core::arch::global_asm!(
+    // Restore the exact local C object interface. The implementations above
+    // remain genuine Rust code; these aliases carry no instructions or data
+    // bytes of their own.
+    ".type n_null_read,@function",
+    ".set n_null_read, {}",
+    ".type n_null_write,@function",
+    ".set n_null_write, {}",
+    ".type null_ldisc,@object",
+    ".set null_ldisc, {}",
+    ".type n_null_init,@function",
+    ".set n_null_init, {}",
+    ".type n_null_exit,@function",
+    ".set n_null_exit, {}",
+    // Built-in module_init(n_null_init): device initcall level 6. On x86 the
+    // entry is a PREL32 displacement rather than an eight-byte absolute pointer.
     ".pushsection .initcall6.init,\"a\",@progbits",
-    ".balign 8",
     "__initcall__kmod_n_null__334_44_n_null_init6:",
-    ".quad n_null_init",
+    ".long n_null_init - .",
     ".popsection",
-    ".pushsection .discard.addressable,\"aw\",@progbits",
-    ".balign 8",
-    "__UNIQUE_ID_addressable_n_null_init_335:",
-    ".quad n_null_init",
-    ".popsection",
+    sym n_null_read_impl,
+    sym n_null_write_impl,
+    sym NULL_LDISC,
+    sym n_null_init_impl,
+    sym n_null_exit_impl,
 );
 
-// ── modinfo — byte-exact oracle composition ───────────────────────────────────
-core::arch::global_asm!(
-    ".pushsection .modinfo,\"a\",@progbits",
-    ".asciz \"n_null.description=Null ldisc driver\"",
-    ".asciz \"n_null.alias=tty-ldisc-27\"",
-    ".asciz \"n_null.author=Alan Cox\"",
-    ".asciz \"n_null.license=GPL\"",
-    ".asciz \"n_null.file=drivers/tty/n_null\"",
-    ".popsection",
-);
+const MODINFO_LEN: usize = 0x88;
 
-// ── KUnit behavioral validation ───────────────────────────────────────────────
+/// Concatenate the five modinfo records in the exact byte order present in the
+/// upstream object. GCC emits the independent `MODULE_*` records in reverse
+/// source order for this file, with the kbuild file record last.
+const fn build_modinfo() -> [u8; MODINFO_LEN] {
+    let description = b"n_null.description=Null ldisc driver\0";
+    let alias = b"n_null.alias=tty-ldisc-27\0";
+    let author = b"n_null.author=Alan Cox\0";
+    let license = b"n_null.license=GPL\0";
+    let file = b"n_null.file=drivers/tty/n_null\0";
+    let mut out = [0u8; MODINFO_LEN];
+    let mut pos = 0usize;
+    let mut i = 0usize;
+
+    while i < description.len() {
+        out[pos] = description[i];
+        pos += 1;
+        i += 1;
+    }
+    i = 0;
+    while i < alias.len() {
+        out[pos] = alias[i];
+        pos += 1;
+        i += 1;
+    }
+    i = 0;
+    while i < author.len() {
+        out[pos] = author[i];
+        pos += 1;
+        i += 1;
+    }
+    i = 0;
+    while i < license.len() {
+        out[pos] = license[i];
+        pos += 1;
+        i += 1;
+    }
+    i = 0;
+    while i < file.len() {
+        out[pos] = file[i];
+        pos += 1;
+        i += 1;
+    }
+    out
+}
+
+const _: () = assert!(build_modinfo()[MODINFO_LEN - 1] == 0);
+
+/// Module metadata emitted exactly as upstream `MODULE_LICENSE("GPL")`,
+/// `MODULE_AUTHOR("Alan Cox")`, `MODULE_ALIAS_LDISC(N_NULL)`,
+/// `MODULE_DESCRIPTION("Null ldisc driver")`, and kbuild's file record.
+#[used]
+#[link_section = ".modinfo"]
+static MODINFO: [u8; MODINFO_LEN] = build_modinfo();
+
 #[cfg(CONFIG_KUNIT = "y")]
 #[kunit_tests(n_null_rust)]
-mod kunit_tests {
+mod tests {
     use super::*;
 
-    // Test 1: read/write return exactly -EOPNOTSUPP.
     #[test]
-    fn read_write_return_eopnotsupp() {
+    fn read_and_write_always_return_eopnotsupp() {
+        // SAFETY: the functions under test inspect none of their arguments
+        // (verified directly against the complete upstream bodies), so null
+        // pointer fixtures cannot cause a hidden dereference. The varied size,
+        // cookie, and offset values prove that the result is independent of
+        // them all.
+        let read_ret = unsafe {
+            n_null_read_impl(
+                core::ptr::null_mut(),
+                core::ptr::null_mut(),
+                core::ptr::null_mut(),
+                usize::MAX,
+                core::ptr::null_mut(),
+                c_ulong::MAX,
+            )
+        };
+        // SAFETY: same no-dereference implementation contract as above.
+        let write_ret = unsafe {
+            n_null_write_impl(
+                core::ptr::null_mut(),
+                core::ptr::null_mut(),
+                core::ptr::null(),
+                0,
+            )
+        };
+
+        assert_eq!(read_ret, -95);
+        assert_eq!(write_ret, -95);
+        assert_eq!(read_ret, EOPNOTSUPP_ISIZE);
+        assert_eq!(write_ret, EOPNOTSUPP_ISIZE);
+    }
+
+    #[test]
+    fn null_ldisc_initializer_is_exact() {
+        let ops = core::ptr::addr_of!(NULL_LDISC);
+
+        // SAFETY: `NULL_LDISC` is live static storage initialized before any
+        // test runs. This test reads only plain scalar and pointer fields; it
+        // does not mutate the mutable static or construct a Rust reference.
         unsafe {
-            assert_eq!(
-                n_null_read(
-                    core::ptr::null_mut(),
-                    core::ptr::null_mut(),
-                    core::ptr::null_mut(),
-                    0,
-                    core::ptr::null_mut(),
-                    0
-                ),
-                -(bindings::EOPNOTSUPP as isize)
-            );
-            assert_eq!(
-                n_null_write(
-                    core::ptr::null_mut(),
-                    core::ptr::null_mut(),
-                    core::ptr::null(),
-                    0
-                ),
-                -(bindings::EOPNOTSUPP as isize)
-            );
+            assert_eq!((*ops).num, 27);
+            assert_eq!((*ops).num, bindings::N_NULL as c_int);
+            assert!((*ops).read.is_some());
+            assert!((*ops).write.is_some());
+            assert!((*ops).owner.is_null());
+
+            assert!((*ops).open.is_none());
+            assert!((*ops).close.is_none());
+            assert!((*ops).flush_buffer.is_none());
+            assert!((*ops).ioctl.is_none());
+            assert!((*ops).compat_ioctl.is_none());
+            assert!((*ops).set_termios.is_none());
+            assert!((*ops).poll.is_none());
+            assert!((*ops).hangup.is_none());
+            assert!((*ops).receive_buf.is_none());
+            assert!((*ops).write_wakeup.is_none());
+            assert!((*ops).dcd_change.is_none());
+            assert!((*ops).receive_buf2.is_none());
+            assert!((*ops).lookahead_buf.is_none());
+
+            let name = (*ops).name;
+            assert!(!name.is_null());
+            for (index, expected_byte) in b"n_null\0".iter().enumerate() {
+                assert_eq!(*name.add(index), *expected_byte);
+            }
         }
     }
 
-    // Test 2: the ldisc static carries the exact member composition.
     #[test]
-    fn ldisc_static_composition() {
-        let ops = unsafe { &*(core::ptr::addr_of!(null_ldisc) as *const bindings::tty_ldisc_ops) };
-        assert_eq!(ops.num, bindings::N_NULL as c_int);
-        assert!(!ops.name.is_null());
-        assert!(ops.read.is_some());
-        assert!(ops.write.is_some());
-        assert!(ops.open.is_none());
-        assert!(ops.close.is_none());
+    fn callbacks_stored_in_ldisc_return_eopnotsupp() {
+        let ops = core::ptr::addr_of!(NULL_LDISC);
+
+        // SAFETY: the operations object is valid static storage. The copied
+        // function pointers are present by construction, and the callbacks
+        // themselves never dereference any argument. The infallible fallback
+        // functions are never used when the asserted initializer is correct;
+        // they only keep this test free of an unrelated panic path if a KUnit
+        // assertion is configured to continue after reporting failure.
+        unsafe {
+            assert!((*ops).read.is_some());
+            assert!((*ops).write.is_some());
+            let read = (*ops).read.unwrap_or(n_null_read_impl);
+            let write = (*ops).write.unwrap_or(n_null_write_impl);
+            assert_eq!(
+                read(
+                    core::ptr::null_mut(),
+                    core::ptr::null_mut(),
+                    core::ptr::null_mut(),
+                    17,
+                    core::ptr::null_mut(),
+                    23,
+                ),
+                -95
+            );
+            assert_eq!(
+                write(
+                    core::ptr::null_mut(),
+                    core::ptr::null_mut(),
+                    core::ptr::null(),
+                    19,
+                ),
+                -95
+            );
+        }
     }
 }

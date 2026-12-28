@@ -4631,9 +4631,12 @@
    "artifact_path": "kernel-rust/drivers/hid/hid-generic.c.rs",
    "integrated_path": "drivers/hid/hid-generic_rust.rs",
    "kind": "c_source",
-   "sha256": "5bd23bd272b3002bf740a67c9a132473d4db37a61cc619101fe19c02adbe6f5c",
+   "sha256": "40661965a166c134991766e5698272f32bb83e74029a282fe1367a31fae761ab",
    "source_path": "drivers/hid/hid-generic.c",
-   "paradigm": "object-level-transcription"
+   "paradigm": "object-level-transcription",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/drivers/input/input-compat.c.rs",
