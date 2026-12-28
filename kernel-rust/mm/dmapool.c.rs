@@ -229,7 +229,9 @@ unsafe fn list_add(new: *mut bindings::list_head, head: *mut bindings::list_head
 }
 
 #[inline(always)]
-unsafe fn list_del(entry: *mut bindings::list_head) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn __list_del_entry(entry: *mut bindings::list_head) {
     if unsafe { __list_del_entry_valid_or_report(entry) } {
         let next = unsafe { (*entry).next };
         let prev = unsafe { (*entry).prev };
@@ -386,7 +388,7 @@ pub unsafe extern "C" fn dma_pool_create_node(
             );
             if err != 0 {
                 mutex_lock(pools_lock_ptr());
-                list_del(core::ptr::addr_of_mut!((*pool).pools));
+                __list_del_entry(core::ptr::addr_of_mut!((*pool).pools));
                 mutex_unlock(pools_lock_ptr());
                 mutex_unlock(pools_reg_lock_ptr());
                 bindings::kfree(pool.cast::<c_void>());
@@ -477,7 +479,7 @@ pub unsafe extern "C" fn dma_pool_destroy(pool: *mut DmaPool) {
     unsafe {
         mutex_lock(pools_reg_lock_ptr());
         mutex_lock(pools_lock_ptr());
-        list_del(core::ptr::addr_of_mut!((*pool).pools));
+        __list_del_entry(core::ptr::addr_of_mut!((*pool).pools));
         let dev = (*pool).dev;
         let dev_pools = core::ptr::addr_of_mut!((*dev).dma_pools);
         let empty = list_empty(dev_pools);
@@ -514,7 +516,7 @@ pub unsafe extern "C" fn dma_pool_destroy(pool: *mut DmaPool) {
                     0,
                 );
             }
-            list_del(entry);
+            __list_del_entry(entry);
             bindings::kfree(page.cast::<c_void>());
             entry = next_entry;
         }

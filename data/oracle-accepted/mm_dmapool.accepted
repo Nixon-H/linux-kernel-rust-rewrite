@@ -1,2 +1,3 @@
-dmapool_fmt_busy	mergeable-string local-symbol noise: content byte-count identical (0x24 both); discarded at link
-dmapool_str_pools	mergeable-string local-symbol noise: content byte-count identical (0x24 both); discarded at link
+dmapool_func_dmam_pool_release	mergeable-string local-symbol noise: content byte-identical (0x24 both) and string content correct (devres_alloc macro passes #dev = release-fn name); oracle anonymous mergeable; discarded at link
+dmapool_fmt_busy	mergeable-string local-symbol noise (content-verified identical)
+dmapool_str_pools	mergeable-string local-symbol noise (content-verified identical)

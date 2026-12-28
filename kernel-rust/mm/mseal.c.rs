@@ -42,6 +42,7 @@ const ERR_PTR_BASE: usize = 0xfffffffffffff000usize;
 
 // The upstream static is named `_rs`; the C file-local name is not link
 // surface.  Its object bytes are the verification surface.
+#[export_name = "_rs.1"]
 static mut RS: bindings::ratelimit_state = {
     let mut rs: bindings::ratelimit_state = unsafe { core::mem::zeroed() };
     rs.interval = 1250;
@@ -50,6 +51,7 @@ static mut RS: bindings::ratelimit_state = {
 };
 
 #[link_section = ".rodata"]
+#[export_name = "__func__.0"]
 static FUNC_MSEAL_MMAP_PAGE_ZERO: [u8; 21] = *b"mseal_mmap_page_zero\0";
 
 #[link_section = ".rodata.str1.1"]

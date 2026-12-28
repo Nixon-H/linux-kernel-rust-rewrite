@@ -155,7 +155,7 @@ unsafe fn fse_read_ncount_template(
         // SAFETY: all pointers are forwarded under the same upstream contract;
         // the temporary buffer is readable for exactly eight bytes.
         let count_size = unsafe {
-            fse_read_ncount_body_default(
+            FSE_readNCount_body_default(
                 normalized_counter,
                 max_sv_ptr,
                 table_log_ptr,
@@ -303,7 +303,8 @@ unsafe fn fse_read_ncount_template(
 }
 
 #[inline(never)]
-unsafe fn fse_read_ncount_body_default(
+#[no_mangle]
+unsafe extern "C" fn FSE_readNCount_body_default(
     normalized_counter: *mut i16,
     max_sv_ptr: *mut c_uint,
     table_log_ptr: *mut c_uint,
@@ -323,8 +324,9 @@ unsafe fn fse_read_ncount_body_default(
 }
 
 #[inline(never)]
+#[no_mangle]
 #[target_feature(enable = "lzcnt,bmi1,bmi2")]
-unsafe fn fse_read_ncount_body_bmi2(
+unsafe extern "C" fn FSE_readNCount_body_bmi2(
     normalized_counter: *mut i16,
     max_sv_ptr: *mut c_uint,
     table_log_ptr: *mut c_uint,
@@ -485,7 +487,8 @@ unsafe fn huf_read_stats_template(
 }
 
 #[inline(never)]
-unsafe fn huf_read_stats_body_default(
+#[no_mangle]
+unsafe extern "C" fn HUF_readStats_body_default(
     huff_weight: *mut u8,
     hw_size: usize,
     rank_stats: *mut u32,
@@ -514,8 +517,9 @@ unsafe fn huf_read_stats_body_default(
 }
 
 #[inline(never)]
+#[no_mangle]
 #[target_feature(enable = "lzcnt,bmi1,bmi2")]
-unsafe fn huf_read_stats_body_bmi2(
+unsafe extern "C" fn HUF_readStats_body_bmi2(
     huff_weight: *mut u8,
     hw_size: usize,
     rank_stats: *mut u32,
@@ -605,7 +609,7 @@ pub unsafe extern "C" fn FSE_readNCount_bmi2(
         // SAFETY: arguments are forwarded unchanged; this target-feature body is
         // selected only by the explicit nonzero runtime BMI2 flag, as upstream.
         unsafe {
-            fse_read_ncount_body_bmi2(
+            FSE_readNCount_body_bmi2(
                 normalized_counter,
                 max_sv_ptr,
                 table_log_ptr,
@@ -616,7 +620,7 @@ pub unsafe extern "C" fn FSE_readNCount_bmi2(
     } else {
         // SAFETY: arguments are forwarded unchanged under the upstream contract.
         unsafe {
-            fse_read_ncount_body_default(
+            FSE_readNCount_body_default(
                 normalized_counter,
                 max_sv_ptr,
                 table_log_ptr,
@@ -641,7 +645,7 @@ pub unsafe extern "C" fn FSE_readNCount(
 ) -> usize {
     // SAFETY: upstream selects the non-BMI2 body unconditionally for this wrapper.
     unsafe {
-        fse_read_ncount_body_default(
+        FSE_readNCount_body_default(
             normalized_counter,
             max_sv_ptr,
             table_log_ptr,
@@ -670,7 +674,7 @@ pub unsafe extern "C" fn HUF_readStats(
     // upstream size and at least the required four-byte alignment.  It is exposed
     // only as upstream raw scratch memory; all other pointers forward unchanged.
     unsafe {
-        huf_read_stats_body_default(
+        HUF_readStats_body_default(
             huff_weight,
             hw_size,
             rank_stats,
@@ -705,7 +709,7 @@ pub unsafe extern "C" fn HUF_readStats_wksp(
         // SAFETY: arguments are forwarded unchanged; the target-feature body is
         // selected only when the upstream BMI2 flag bit is present.
         unsafe {
-            huf_read_stats_body_bmi2(
+            HUF_readStats_body_bmi2(
                 huff_weight,
                 hw_size,
                 rank_stats,
@@ -720,7 +724,7 @@ pub unsafe extern "C" fn HUF_readStats_wksp(
     } else {
         // SAFETY: arguments are forwarded unchanged under the upstream contract.
         unsafe {
-            huf_read_stats_body_default(
+            HUF_readStats_body_default(
                 huff_weight,
                 hw_size,
                 rank_stats,
