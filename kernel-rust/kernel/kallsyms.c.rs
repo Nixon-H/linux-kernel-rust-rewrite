@@ -1545,7 +1545,7 @@ unsafe fn sprint_symbol_impl(
 /// isolates the target-specific canonicalization. Both branches perform the
 /// exact source-level write and return the fixed length one.
 #[cfg(not(CONFIG_FORTIFY_SOURCE))]
-#[inline(never)]
+#[inline(always)]
 unsafe fn append_closing_bracket(buffer: *mut c_char, len: c_int) -> c_int {
     // SAFETY: the caller's sprint buffer is writable at the current tail. The
     // explicit x86 ABI call preserves the migration object's strcpy canonicalization.

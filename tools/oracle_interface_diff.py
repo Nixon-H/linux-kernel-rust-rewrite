@@ -25,6 +25,11 @@ NOISE_PATTERNS = [
     r'^__UNIQUE_ID_', r'^__dyndbg', r'^__bug_table$', r'^__jump_table$',
     r'^return_thunk$', r'^srso_', r'^__retpoline', r'^\.L',
     r'^const_current_task$',  # percpu current macro — codegen artifact
+    # GCC/LLVM local clone suffixes — compiler representation artifacts, not
+    # interface: the base function's presence is the semantic surface, and
+    # whether a compiler emits specialized copies is its own business.
+    r'\.isra\.\d+$', r'\.constprop\.\d+$', r'\.part\.\d+$',
+    r'^.*\.isra\.\d+$', r'^.*\.constprop\.\d+$', r'^.*\.part\.\d+$',
 ]
 
 def sh(cmd):

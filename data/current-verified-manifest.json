@@ -4392,9 +4392,12 @@
    "artifact_path": "kernel-rust/drivers/input/touchscreen.c.rs",
    "integrated_path": "drivers/input/touchscreen_rust.rs",
    "kind": "c_source",
-   "sha256": "90d388bec07bf0fe6632f6918373a527b2ff07ada34136feac8914075207aec5",
+   "sha256": "e70234b7ee9b2f1d9e4341b0bdf9d8c0377a438378b82f10fd664e46aa2ddba2",
    "source_path": "drivers/input/touchscreen.c",
-   "paradigm": "object-level-transcription"
+   "paradigm": "object-level-transcription",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/drivers/base/cpu.c.rs",
