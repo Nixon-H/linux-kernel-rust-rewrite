@@ -3292,3 +3292,32 @@ backstop. The two layers compose; neither replaces the other.
   naming (.N suffixes), mergeable-string noise (content-verified acceptance),
   kvmalloc inline composition, identical-code-folded aliases
 - spinlock boot-critical: outlined unlock variants byte-exact with ICF aliases
+
+## Wave-11 regression forensic state (2025-12-28 11:20)
+
+printf_kunit hash-test inversion FIXED: upstream KUNIT_EXPECT_MEMEQ expects
+leading zeros (32-bit hash on 64-bit); artifact counted failure when present.
+Latent bug exposed by crng-ready timing lottery — waves 7-9 skipped those tests.
+
+strncpy_from_user_rust regression (3/4 subtests fail, user-memory write faults):
+forensically eliminated as causes: spinlock (composition behaviorally identical
+pre/post), mmap_lock (byte-identical across window), try-catch/user_alloc
+(emission-only), context_tracking+sleep_timeout (bisect boot: failure persists),
+rwsem (unchanged). The fault is a kernel-mode raw write to fresh anonymous
+user mmap not being demand-paged — mm activation or VMA insertion path.
+One leading theory: kthread mm-attach leak across KUnit tests (current->mm
+already set -> attach skipped -> VMA lands in stale mm). Investigation continues.
+Kernel itself: 170/171 suites pass — composition state sound.
+
+## Mass repair harvest 2025-12-28 morning: 428 -> 459 validated genuine
+
+Systematic classes mechanized and exhausted:
+- emission-repair (no_mangle+inline-never): ~15 units
+- static-local .N naming via dual-label/export_name: mseal/show_mem/vma_init/xz/kmod/kunit-bug/stop_machine
+- mergeable-string noise acceptance (content byte-verified): mm/debug (114 syms), do_mounts, mempool, dmapool, decompress_inflate
+- same-object aliases documented: dual-labeled static data
+- export-section emission: autoprobe
+- genuine composition repairs: vma_init pfnmap+refcount saturation (REAL BUG — artifact wrongly claimed compile-out, refcount leak fixed), dma mapping composition rename
+
+Serial agents: inffast COMPLETE (differential 556 vectors PASS), entropy_common
+COMPLETE (exhaustive 393728 records byte-identical), mmap_lock deep-verified.
