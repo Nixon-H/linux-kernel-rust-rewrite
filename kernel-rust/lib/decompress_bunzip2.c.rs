@@ -162,6 +162,8 @@ unsafe fn dmalloc4k() -> *mut u8 {
 
 /// Upstream fallback input callback.
 #[link_section = ".init.text"]
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn nofill(_buf: *mut c_void, _len: c_ulong) -> c_long {
     -1
 }

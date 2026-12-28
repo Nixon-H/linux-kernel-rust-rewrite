@@ -138,6 +138,8 @@ unsafe fn rcu_sync_call(rsp: *mut bindings::rcu_sync) {
 /// before the grace period ended, re-invoke call_rcu() on behalf of that
 /// rcu_sync_exit().  Otherwise, set all state back to idle so that readers
 /// can again use their fastpaths.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn rcu_sync_func(rhp: *mut bindings::callback_head) {
     // container_of(rhp, struct rcu_sync, cb_head)
     let rsp = unsafe {

@@ -340,6 +340,8 @@ kernel::export_c_symbol_gpl!(crypto_shash_setkey);
 
 
 // __crypto_shash_init — block-only buffer advance composition.
+#[inline(never)]
+#[no_mangle]
 unsafe fn __crypto_shash_init(desc: *mut c_void) -> c_int {
     let tfm = unsafe { desc_tfm(desc) };
 
@@ -501,6 +503,8 @@ kernel::export_c_symbol_gpl!(crypto_shash_finup);
 // ---------------------------------------------------------------------------
 // export/import — exact upstream compositions.
 
+#[inline(never)]
+#[no_mangle]
 unsafe fn __crypto_shash_export(desc: *mut c_void, out: *mut u8, export: usize) -> c_int {
     let tfm = unsafe { desc_tfm(desc) };
     let buf = unsafe { shash_desc_ctx(desc) };
@@ -549,6 +553,8 @@ unsafe extern "C" fn crypto_shash_export(desc: *mut c_void, out: *mut u8) -> c_i
 }
 kernel::export_c_symbol_gpl!(crypto_shash_export);
 
+#[inline(never)]
+#[no_mangle]
 unsafe fn __crypto_shash_import(desc: *mut c_void, in_: *const u8, import: usize) -> c_int {
     let tfm = unsafe { desc_tfm(desc) };
     let buf = unsafe { shash_desc_ctx(desc) };

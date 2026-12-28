@@ -466,6 +466,8 @@ unsafe extern "C" fn list_add_tail(new: *mut list_head, head: *mut list_head) {
 
 /// __list_del_entry(entry) — validation and unlinking, no poisoning.
 #[inline(never)]
+#[inline(never)]
+#[no_mangle]
 unsafe fn __list_del_entry(entry: *mut list_head) {
     unsafe {
         if __list_del_entry_valid_or_report(entry as *mut c_void) {

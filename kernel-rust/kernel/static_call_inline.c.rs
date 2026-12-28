@@ -186,6 +186,8 @@ unsafe fn static_call_set_init(site: *mut bindings::static_call_site) {
     }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn static_call_site_cmp(a_: *const c_void, b_: *const c_void) -> c_int {
     unsafe {
         let a = a_.cast_mut().cast::<bindings::static_call_site>();
@@ -202,6 +204,8 @@ unsafe extern "C" fn static_call_site_cmp(a_: *const c_void, b_: *const c_void) 
     }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn static_call_site_swap(a_: *mut c_void, b_: *mut c_void, _size: c_int) {
     unsafe {
         let a = a_.cast::<bindings::static_call_site>();
@@ -376,6 +380,8 @@ unsafe fn alloc_static_call_mod() -> *mut bindings::static_call_mod {
     }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe fn __static_call_init(
     module: *mut bindings::module,
     start: *mut bindings::static_call_site,
@@ -468,6 +474,8 @@ unsafe fn addr_conflict(
     }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe fn __static_call_text_reserved(
     iter_start: *mut bindings::static_call_site,
     iter_stop: *mut bindings::static_call_site,

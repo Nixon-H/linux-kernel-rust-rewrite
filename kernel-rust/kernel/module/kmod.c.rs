@@ -142,6 +142,8 @@ core::arch::global_asm!(
 );
 
 /// free_modprobe_argv — subprocess cleanup: free argv[3] copy then argv.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn free_modprobe_argv(info: *mut c_void) {
     unsafe {
         let argv = core::ptr::read((info as *mut u8).add(0x30) as *const *mut u8);

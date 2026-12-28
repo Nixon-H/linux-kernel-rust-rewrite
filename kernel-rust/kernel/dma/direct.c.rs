@@ -1101,6 +1101,8 @@ unsafe fn dma_find_range(dev: *mut c_void, start_pfn: u64) -> *const u8 {
 }
 
 /// check_ram_in_range_map — walk_system_ram_range callback.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn check_ram_in_range_map(
     start_pfn: u64,
     nr_pages: u64,

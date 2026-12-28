@@ -790,6 +790,8 @@ pub unsafe extern "C" fn module_get_kallsym(
 }
 
 /// Given a module and symbol name, find its value.
+#[inline(never)]
+#[no_mangle]
 unsafe fn __find_kallsyms_symbol_value(module: *mut c_void, name: *const u8) -> usize {
     unsafe {
         let kallsyms = core::ptr::read_volatile(

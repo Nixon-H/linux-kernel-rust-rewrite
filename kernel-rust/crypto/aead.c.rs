@@ -469,6 +469,8 @@ pub unsafe extern "C" fn crypto_aead_decrypt(req: *mut aead_request) -> c_int {
 kernel::export_c_symbol_gpl!(crypto_aead_decrypt);
 
 /// crypto_aead_exit_tfm — exact; upstream-static.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn crypto_aead_exit_tfm(tfm: *mut crypto_tfm) {
     let aead = unsafe { __crypto_aead_cast(tfm) };
     let alg = unsafe { crypto_aead_alg(aead) };
@@ -479,6 +481,8 @@ unsafe extern "C" fn crypto_aead_exit_tfm(tfm: *mut crypto_tfm) {
 
 /// crypto_aead_init_tfm — exact; upstream-static. Object-verified
 /// composition: NEED_KEY set, reqsize=cra_reqsize, authsize=maxauthsize.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn crypto_aead_init_tfm(tfm: *mut crypto_tfm) -> c_int {
     let aead = unsafe { __crypto_aead_cast(tfm) };
     let alg = unsafe { crypto_aead_alg(aead) };
@@ -500,6 +504,8 @@ unsafe extern "C" fn crypto_aead_init_tfm(tfm: *mut crypto_tfm) -> c_int {
 }
 
 /// crypto_aead_free_instance — exact; upstream-static.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn crypto_aead_free_instance(inst: *mut crypto_instance) {
     let aead = unsafe { aead_instance(inst) };
 

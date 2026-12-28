@@ -493,6 +493,8 @@ unsafe extern "C" fn process_unwind_deferred(task: *mut u8) {
 }
 
 /// unwind_deferred_task_work — task-work callback body.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn unwind_deferred_task_work(_head: *mut c_void) {
     unsafe { process_unwind_deferred(get_current()) };
 }

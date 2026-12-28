@@ -385,6 +385,8 @@ pub unsafe extern "C" fn string_stream_destroy(stream: *mut StringStream) {
     }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn resource_free_string_stream(p: *mut c_void) {
     // SAFETY: KUnit passes the string stream registered as this action's
     // context.

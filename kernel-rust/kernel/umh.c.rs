@@ -243,6 +243,8 @@ impl AtomicUsizeShim {
 }
 
 /// Async worker that execs the usermode application.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn call_usermodehelper_exec_async(data: *mut c_void) -> c_int {
     unsafe {
         let sub_info = data.cast::<bindings::subprocess_info>();
@@ -326,6 +328,8 @@ unsafe fn call_usermodehelper_exec_sync(sub_info: *mut bindings::subprocess_info
 }
 
 /// Workqueue body for usermode-helper execution.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn call_usermodehelper_exec_work(work: *mut bindings::work_struct) {
     unsafe {
         // struct work is the first subprocess_info member, so container_of is identity.

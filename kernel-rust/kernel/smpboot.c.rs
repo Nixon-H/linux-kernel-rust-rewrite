@@ -340,6 +340,8 @@ type CpuVoidFn = unsafe extern "C" fn(c_uint);
 type CpuCleanupFn = unsafe extern "C" fn(c_uint, bool);
 
 /// smpboot_thread_fn — percpu hotplug thread loop.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn smpboot_thread_fn(data: *mut c_void) -> c_int {
     unsafe {
         let td = data as *mut SmpbootThreadData;
@@ -418,6 +420,8 @@ unsafe extern "C" fn smpboot_thread_fn(data: *mut c_void) -> c_int {
 }
 
 /// __smpboot_create_thread — allocate/create/park/store one CPU thread.
+#[inline(never)]
+#[no_mangle]
 unsafe fn __smpboot_create_thread(ht: *mut SmpHotplugThread, cpu: c_uint) -> c_int {
     unsafe {
         let slot = per_cpu_ptr((*ht).store, cpu) as *mut *mut bindings::task_struct;

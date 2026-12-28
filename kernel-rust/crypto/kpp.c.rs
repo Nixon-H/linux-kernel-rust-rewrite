@@ -284,6 +284,8 @@ unsafe fn kpp_crypto_instance(inst: *mut kpp_instance) -> *mut crypto_instance {
 // ---------------------------------------------------------------------------
 
 /// crypto_kpp_exit_tfm — exact; upstream-static.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn crypto_kpp_exit_tfm(tfm: *mut crypto_tfm) {
     let kpp = unsafe { __crypto_kpp_tfm(tfm) };
     let alg = unsafe { crypto_kpp_alg(kpp) };
@@ -296,6 +298,8 @@ unsafe extern "C" fn crypto_kpp_exit_tfm(tfm: *mut crypto_tfm) {
 
 /// crypto_kpp_init_tfm — exact; upstream-static. init/exit NULL-tests are
 /// real conditional branches (object-verified cmpq/testq+je upstream).
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn crypto_kpp_init_tfm(tfm: *mut crypto_tfm) -> c_int {
     let kpp = unsafe { __crypto_kpp_tfm(tfm) };
     let alg = unsafe { crypto_kpp_alg(kpp) };
@@ -312,6 +316,8 @@ unsafe extern "C" fn crypto_kpp_init_tfm(tfm: *mut crypto_tfm) -> c_int {
 }
 
 /// crypto_kpp_free_instance — exact; upstream-static.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn crypto_kpp_free_instance(inst: *mut crypto_instance) {
     let kpp = unsafe { kpp_instance(inst) };
 

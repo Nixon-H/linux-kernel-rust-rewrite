@@ -85,3 +85,10 @@ Oracle facts (lib/string.o verified):
 - x86 extable type values: verify EX_TYPE_ZEROPAD exact encoding from
   arch/x86/include/asm/extable.h before emitting — oracle type field was 0x14.
 BUG_ON composition already fixed in mainline: bare conditional ud2, no bug table.
+
+### 11. crypto kzalloc-typed-wrapper class — 19 units mechanical
+crypto/{algboss,api,ctr,cts,ecb,lskcipher,skcipher,xts,...} use typed
+rust_helper_kzalloc_* wrappers. Repair path: exact __kvmalloc_node_noprof
+composition with oracle-verified sizes (regset/remap precedent). Sizes must
+be extracted per-type from oracle disassembly immediates. Mechanical but
+per-unit dense.

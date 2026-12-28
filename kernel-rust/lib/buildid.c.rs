@@ -450,6 +450,8 @@ unsafe fn get_build_id_64(r: *mut Freader, build_id: *mut u8, size: *mut u32) ->
     }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe fn __build_id_parse(
     file: *mut c_void, build_id: *mut u8, size: *mut u32, may_fault: bool,
 ) -> i32 {

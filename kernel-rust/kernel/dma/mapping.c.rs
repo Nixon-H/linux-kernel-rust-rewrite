@@ -412,6 +412,8 @@ unsafe fn swiotlb_tbl_unmap_single(
 // ---- managed DMA API ---------------------------------------------------------
 
 /// dmam_match — devres match callback (static upstream).
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn dmam_match(
     _dev: *mut c_void,
     res: *mut c_void,
@@ -427,6 +429,8 @@ unsafe extern "C" fn dmam_match(
 }
 
 /// dmam_release — devres release callback (static upstream).
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn dmam_release(dev: *mut c_void, res: *mut c_void) {
     // SAFETY: valid struct dma_devres.
     let size = unsafe { rd64(res, DMARES_SIZE) } as usize;

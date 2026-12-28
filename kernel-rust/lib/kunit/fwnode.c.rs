@@ -23,18 +23,24 @@ fn err_ptr<T>(err: c_int) -> *mut T {
     (err as isize as usize) as *mut T
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn fwnode_remove_software_node_wrapper(in_: *mut c_void) {
     // SAFETY: KUnit passes the fwnode handle registered as this action's
     // context, satisfying the wrapped upstream function contract.
     unsafe { bindings::fwnode_remove_software_node(in_ as *mut bindings::fwnode_handle) }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn software_node_unregister_wrapper(in_: *mut c_void) {
     // SAFETY: KUnit passes the software node registered as this action's
     // context, satisfying the wrapped upstream function contract.
     unsafe { bindings::software_node_unregister(in_ as *const bindings::software_node) }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn software_node_unregister_node_group_wrapper(in_: *mut c_void) {
     // SAFETY: KUnit passes the software-node group registered as this action's
     // context, satisfying the wrapped upstream function contract.
@@ -45,6 +51,8 @@ unsafe extern "C" fn software_node_unregister_node_group_wrapper(in_: *mut c_voi
     }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn device_remove_software_node_wrapper(in_: *mut c_void) {
     // SAFETY: KUnit passes the device registered as this action's context,
     // satisfying the wrapped upstream function contract.

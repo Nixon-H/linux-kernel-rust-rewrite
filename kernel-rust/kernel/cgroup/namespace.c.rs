@@ -304,6 +304,8 @@ pub unsafe extern "C" fn copy_cgroup_ns(
 }
 
 /// cgroupns_install — proc_ns_operations install callback.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn cgroupns_install(nsset: *mut c_void, ns: *mut c_void) -> i32 {
     unsafe {
         let nsproxy = core::ptr::read((nsset as *mut u8).add(NSSET_NSPROXY_OFF) as *const *mut u8);
@@ -319,6 +321,8 @@ unsafe extern "C" fn cgroupns_install(nsset: *mut c_void, ns: *mut c_void) -> i3
 }
 
 /// cgroupns_get — proc_ns_operations get callback.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn cgroupns_get(task: *mut c_void) -> *mut c_void {
     unsafe {
         let lock = (task as *mut u8).add(TASK_ALLOC_LOCK_OFF) as *mut c_void;
@@ -336,6 +340,8 @@ unsafe extern "C" fn cgroupns_get(task: *mut c_void) -> *mut c_void {
 }
 
 /// cgroupns_put — proc_ns_operations put callback.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn cgroupns_put(ns: *mut c_void) {
     unsafe {
         put_cgroup_ns(ns as *mut u8);
@@ -343,6 +349,8 @@ unsafe extern "C" fn cgroupns_put(ns: *mut c_void) {
 }
 
 /// cgroupns_owner — proc_ns_operations owner callback.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn cgroupns_owner(ns: *mut c_void) -> *mut c_void {
     unsafe { core::ptr::read((ns as *mut u8).add(CGN_USER_NS_OFF) as *const *mut c_void) }
 }

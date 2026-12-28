@@ -131,6 +131,8 @@ struct CState {
 
 /// Upstream fallback input callback.
 #[link_section = ".init.text"]
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn nofill(_buffer: *mut c_void, _len: c_ulong) -> c_long {
     -1
 }

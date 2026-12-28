@@ -337,6 +337,8 @@ pub unsafe extern "C" fn tick_get_device(cpu: c_int) -> *mut TickDevice {
 }
 
 /// Periodic tick work, upstream-local helper.
+#[inline(never)]
+#[no_mangle]
 unsafe fn tick_periodic(cpu: c_int) {
     unsafe {
         if core::ptr::read_volatile(core::ptr::addr_of!(tick_do_timer_cpu)) == cpu {
@@ -447,6 +449,8 @@ pub unsafe extern "C" fn tick_setup_periodic(dev: *mut ClockEventDevice, broadca
     }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe fn tick_setup_device(
     td: *mut TickDevice,
     newdev: *mut ClockEventDevice,
