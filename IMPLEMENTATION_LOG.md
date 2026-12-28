@@ -3254,3 +3254,16 @@ emission), kernel/nsproxy (5-fn emission flip), kernel/nstree, mm/mlock,
 mm/page_vma_mapped, mm/msync — syscall-chain inline-folding doctrine.
 
 ### State: 94 validated genuine units. Validated-state tree fully synced.
+
+## Session segment: validation-harvest wave (continuation)
+
+- 123 validated genuine units (from 98 at segment start)
+- Boot waves 6/7: 171/171 pass zero failures both — localization-enabled kernel stable
+- Key wins: huf_decompress (zstd Huffman core, 33/33 functions shim-free),
+  sysctl (boot-critical), crc32/64/t10 byte-exact tables, iomap port-IO byte-exact,
+  regset/printk_safe/qrwlock genuine rewrites eliminating helper-shim violations
+- fs_pin matured serial-subagent version canonical (902 lines, deep-verified)
+- Defect class documented: rust_helper_* shims are shallow translations —
+  qrwlock/printk_safe/regset required genuine rewrites; scan corpus-wide for more
+- Repaired emission classes: table lowercase naming (crc-family),
+  CSWTCH/count.0/function.static GCC symbol naming via export_name attr

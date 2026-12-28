@@ -54,3 +54,17 @@ Oracle has FSE_readNCount_body_{bmi2,default} (~0x270 bytes each) and
 HUF_readStats_body_{bmi2,default}; artifact has only thin stubs. The bit-reading
 logic must be genuinely ported twice per function (bmi2 uses different bit ops).
 INITRAMFS-CRITICAL: zstd decompression path. Oracle: build/lib/zstd/common/entropy_common.o
+
+### 7. lib/usercopy — genuine rewrite required
+Artifact has INVENTED init machinery (__usercopy_init/exit/initcall) absent
+upstream. Genuine unit is: _copy_from_user/_copy_to_user export wrappers
+(INLINE_COPY_USER unset in this config) + check_zeroed_user alignment logic.
+The inline-copy composition references rep_movs_alternative (alternatives
+machinery — the asm alternative patching sites). Oracle: build/lib/usercopy.o
+
+### 8. lib/zlib_inflate/inflate — md:5, the inflate state machine driver
+74KB artifact, 5 missing defined. Sibling of inffast — same struct mirror
+context. Oracle: build/lib/zlib_inflate/inflate.o
+
+### 9. lib/zstd/common/fse_decompress — md:8
+FSE bitstream decoder — initramfs-critical. Oracle: build/lib/zstd/common/fse_decompress.o
