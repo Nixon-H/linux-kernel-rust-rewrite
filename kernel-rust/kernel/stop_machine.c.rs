@@ -1124,6 +1124,7 @@ core::arch::global_asm!(
     ".section .bss,\"aw\",@nobits",
     ".balign 16",
     "stop_cpus_in_progress:",
+    "__key.0:",
     "stop_lock_class_key:",
     ".zero 1",
     ".balign 16",

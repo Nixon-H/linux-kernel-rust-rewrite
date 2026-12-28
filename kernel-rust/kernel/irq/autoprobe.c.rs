@@ -55,6 +55,7 @@ unsafe extern "C" {
 
 /// static DEFINE_MUTEX(probing_active) — all-zero initializer in this
 /// config, exactly as upstream; lands in .bss identically.
+#[export_name = "probing_active"]
 static mut PROBING_ACTIVE: bindings::mutex = unsafe { core::mem::zeroed() };
 
 /// irq_settings_can_probe — exact settings.h inline:
@@ -195,6 +196,7 @@ pub unsafe extern "C" fn probe_irq_mask(val: c_ulong) -> c_uint {
         mask & val as c_uint
     }
 }
+kernel::export_c_symbol!(probe_irq_on);
 kernel::export_c_symbol!(probe_irq_mask);
 
 /// probe_irq_off — exact transcription.
@@ -239,3 +241,4 @@ pub unsafe extern "C" fn probe_irq_off(val: c_ulong) -> c_int {
     }
 }
 kernel::export_c_symbol!(probe_irq_off);
+
