@@ -54,9 +54,11 @@ struct PagetableMoveControl {
 }
 
 /// Exact layout of mm/vma.h's vma_merge_struct in this config.  The empty
-/// userfaultfd member occupies no bytes; the trailing bool bitfield byte is
-/// represented by `bool_bits`, and Rust's repr(C) tail padding completes the
-/// upstream 128-byte object.
+/// userfaultfd member occupies no bytes.  `copied_from` is a real pointer
+/// field at 0x80 and the trailing bool bitfield byte is at 0x88; omitting
+/// either makes vma_expand()/commit_merge() consume uninitialized stack as
+/// merge state.  Rust's repr(C) tail padding completes the upstream
+/// 144-byte object.
 #[repr(C)]
 struct VmaMergeStruct {
     mm: *mut bindings::mm_struct,
@@ -75,8 +77,16 @@ struct VmaMergeStruct {
     policy: *mut c_void,
     anon_name: *mut c_void,
     state: u32,
+    copied_from: *mut bindings::vm_area_struct,
     bool_bits: u8,
 }
+
+const _: () = {
+    assert!(core::mem::size_of::<VmaMergeStruct>() == 0x90);
+    assert!(core::mem::offset_of!(VmaMergeStruct, state) == 0x78);
+    assert!(core::mem::offset_of!(VmaMergeStruct, copied_from) == 0x80);
+    assert!(core::mem::offset_of!(VmaMergeStruct, bool_bits) == 0x88);
+};
 
 /// x86-64/asm-generic mmu_gather storage: 128 bytes, 8-byte alignment in
 /// this configuration (MMIO gather table-free and local batch enabled).

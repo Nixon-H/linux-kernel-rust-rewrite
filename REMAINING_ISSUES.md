@@ -576,17 +576,40 @@ Corrected in-batch cases (zero cost): pcips2 + ff-memless (batch-0261 era compos
 
 Hardened discipline going forward: vein composition strictly from compiled-object presence in the pre-migration build, cross-checked against CONFIG states. Subagents forbidden from self-compiling missing references — absence of a pristine reference is now a STOP condition (it indicates out-of-scope).
 
-## commit_merge crash — deep forensic state (2026-12-27)
+## commit_merge crash — ROOT-CAUSED and repaired (2026-12-28)
 
-Established facts:
-- Crash: commit_merge+0x26 NULL-deref, `vmg->next==NULL` with `__adjust_next_start` bit (0x10 at vmg+0x88) set, in relocate_vma_down's vma_expand during first /init exec — vmg.end=0x7ffffffff000 (STACK_TOP_MAX) confirms exact path
-- DETERMINISTIC given layout: two captured instances have byte-identical register states — pure logic/data-state bug, not random corruption or races
-- vma_expand NEVER sets __adjust_next_start (verified in source); only the merge_right branch of vma_merge_new_range does, where next!=NULL by construction — the observed state is "impossible" per upstream maintainer
-- vmg bitfield byte IS properly zeroed: disassembly of relocate_vma_down prologue shows rep stos covering [rsp+0x120, rsp+0x1a0) which includes vmg+0x88 — no init gap
-- byte-exact transcription means identical mechanism in pristine kernel; difference between pristine (10/10 clean) and migrated (intermittent ~1-in-8) is layout/timing EXPOSURE, not mechanism
-- Remaining theory space: (a) deterministic bad write from neighboring execution, exposed only in specific memory layouts; (b) upstream-latent logic path not yet identified
-- Experiments running: norandmaps 6-boot series (deterministic-layout test), migrated-kernel 20-boot crash-rate measurement
-- Definitive next step if needed: kgdb memory-watchpoint capture of a crashing instance
+The earlier upstream-latent adjudication was wrong.  The crash was a migration
+defect in the source-level `mm/vma_exec.c.rs` transcription, not in the
+byte-exact `mm/vma.c` object payload and not upstream Linux.
+
+Mechanism:
+- upstream `struct vma_merge_struct` is 0x90 bytes in this config;
+  `copied_from` is at 0x80 and the bool-bitfield byte is at 0x88
+  (verified with a migration-config layout probe)
+- the Rust mirror omitted `copied_from`, making the object only 0x80 bytes.
+  `relocate_vma_down()` therefore zeroed only the tail through 0x7f while
+  upstream zeroes through 0x8f.  `copied_from` and the adjust/remove bitfield
+  byte consumed stale kernel-stack memory
+- `vma_expand()` reads `copied_from` at 0x80; `commit_merge()` reads the
+  bitfield at 0x88.  When stale bit 0x10 (`__adjust_next_start`) was set while
+  `next==NULL` (as VMG_STATE correctly leaves it in this path), the
+  `vmg->next->vm_end` load at `commit_merge+0x26` faulted at address 8
+- gdb capture before the fix: one exec had `copied_from=0xffffffff8100134a`,
+  the next had `copied_from` equal to a kernel-stack pointer and
+  `boolbyte=ff` with `next=0` at the faulting instruction
+- mm/vma.c, mm/mmap.c and lib/maple_tree.c all re-verified BYTE-EXACT against
+  their oracles; their oracle objects have no bsearch/objpool relocations, so
+  the stripped-header corruption class is not implicated
+
+Repair and validation:
+- `kernel-rust/mm/vma_exec.c.rs` now represents `copied_from` and carries
+  compile-time size/offset assertions (0x90/0x78/0x80/0x88); synced to
+  `tree/mm/vma_exec_rust.rs`
+- oracle interface comparison remains MATCH; fixed gdb capture shows
+  `copied_from=0 boolbyte=00` at `vma_expand` entry
+- default ASLR boots without `norandmaps`: 5/5 clean
+  (`/tmp/commitmerge-fixed-boot-{1..5}.log`), versus 3/3 crashing before the
+  fix (`/tmp/commitmerge-repro-{1..3}.log`)
 
 
 ## 2026-12-28 consolidation (wave-1/2 era)

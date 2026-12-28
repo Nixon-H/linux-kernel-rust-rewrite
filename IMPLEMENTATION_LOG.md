@@ -3420,3 +3420,31 @@ source-level compositions.
 - RUSTUP_TOOLCHAIN=1.100.1 pinned pipeline-wide; rustc 1.95 corrupts target.json abi
 - VaList method is next_arg in 1.100.1
 - module oracles need -DMODULE and side-store (kbuild overwrites build/ copies)
+
+## commit_merge exec crash root-caused + repaired (2026-12-28)
+
+The intermittent `commit_merge+0x26` boot crash was not upstream-latent.  It was
+a layout transcription defect in the source-level `mm/vma_exec.c.rs` port.  The
+local `VmaMergeStruct` mirror omitted upstream's `copied_from` pointer: the
+real migration-config object is 0x90 bytes (`state` 0x78, `copied_from` 0x80,
+bool-bitfield byte 0x88), while the Rust mirror was 0x80 bytes.  As a result
+`relocate_vma_down()` left `copied_from` and the merge-adjust bitfield byte as
+stale kernel-stack data.  `vma_expand()` consumed the garbage `copied_from`;
+`commit_merge()` consumed the garbage bits.  When bit 0x10
+(`__adjust_next_start`) was set with `next==NULL`, the inlined
+`vmg->next->vm_end` load faulted at address 8.
+
+Evidence chain: 3/3 default-ASLR reproductions crashed before repair; gdbstub
+captured `copied_from`/bitbyte garbage live (`boolbyte=ff`, `next=0`) at the
+faulting instruction; pristine-C and broken/fixed Rust object prologues show
+the exact missing 16-byte tail-zeroing range; `mm/vma.c`, `mm/mmap.c`, and
+`lib/maple_tree.c` re-verified BYTE-EXACT and have no bsearch/objpool
+relocations, eliminating the corrupt-oracle class.  Repair adds `copied_from`
+plus compile-time layout assertions.  `oracle_interface_diff` remains MATCH,
+fixed gdb capture shows `copied_from=0 boolbyte=00`, and default-ASLR boot
+validation is 5/5 clean without `norandmaps`.
+
+Process lesson: layout mirrors for C initializers must include every trailing
+field consumed cross-object, even when the local Rust function never reads it.
+"Byte-exact callee + approximately-shaped source-level caller" is not a safe
+boundary; ABI object size and designated-initializer zeroing are semantic.
