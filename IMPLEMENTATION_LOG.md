@@ -3267,3 +3267,15 @@ mm/page_vma_mapped, mm/msync — syscall-chain inline-folding doctrine.
   qrwlock/printk_safe/regset required genuine rewrites; scan corpus-wide for more
 - Repaired emission classes: table lowercase naming (crc-family),
   CSWTCH/count.0/function.static GCC symbol naming via export_name attr
+
+## Verification-layer lesson (wave-8): interface-match ≠ semantic correctness
+
+The strcasecmp bug: _ctype is a classification BITMASK table, not a lowercase
+mapping. The original composition `_ctype[c]` passed oracle interface-diff
+(the _ctype relocation matched!) but was semantically wrong — folding produced
+garbage. Wave-8 boot tests caught it: 4 test failures + ud2 oopses in the
+string suite. Genuine composition: `(mask << 5) & 0x20` folded add — GCC's
+branchless compilation of isupper?c+32:c. Fixed version emits byte-identical
+instructions (shl $0x5/and $0x20 same registers). DOCTRINE: oracle interface
+matching is necessary but not sufficient — boot validation is the semantic
+backstop. The two layers compose; neither replaces the other.

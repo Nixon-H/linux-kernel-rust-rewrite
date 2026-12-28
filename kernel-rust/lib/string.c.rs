@@ -43,10 +43,18 @@ extern "C" {
     static _ctype: [u8; 256];
 }
 
-/// upstream tolower — exact for all byte values (see module note).
+/// upstream tolower — exact bit-trick composition, oracle-verified:
+/// _ctype[c] is the classification BITMASK; _U (uppercase) is bit 0x01.
+/// (mask << 5) & 0x20 isolates 0x20 exactly when uppercase; adding folds
+/// 'A'→'a' — GCC compiles the isupper?c+32:c select into this branchless
+/// form. NOT a lowercase-mapping table — verified against oracle disassembly
+/// after wave-8 boot caught strcasecmp semantic failures.
 #[inline(always)]
 unsafe fn tolower_lower(c: u8) -> u8 {
-    unsafe { _ctype[c as usize] }
+    unsafe {
+        let mask = _ctype[c as usize];
+        c.wrapping_add((mask << 5) & 0x20)
+    }
 }
 
 // ---------- case-insensitive comparison ----------

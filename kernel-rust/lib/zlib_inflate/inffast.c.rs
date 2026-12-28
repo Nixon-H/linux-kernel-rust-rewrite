@@ -375,9 +375,13 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                                     len = len.wrapping_sub(1);
                                 }
                                 sout = out as *mut u16;
+                                /* GCC hoists the common len>>1 loop count ahead
+                                   of the dist>2 dispatch in the oracle; replicate
+                                   that algebraic composition rather than the
+                                   naive per-branch duplicate. */
+                                loops = (len >> 1) as u64;
                                 if dist > 2 {
                                     let mut sfrom = from as *mut u16;
-                                    loops = (len >> 1) as u64;
                                     loop {
                                         core::ptr::write_unaligned(
                                             sout,
@@ -401,7 +405,6 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                                         let hi = (pat16 >> 8) & 0xff;
                                         pat16 = (hi << 8) | hi;
                                     }
-                                    loops = (len >> 1) as u64;
                                     loop {
                                         core::ptr::write_unaligned(sout, pat16);
                                         sout = sout.add(1);
