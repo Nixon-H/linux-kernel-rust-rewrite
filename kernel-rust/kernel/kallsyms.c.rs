@@ -67,23 +67,13 @@ unsafe extern "C" {
     static __init_begin: c_char;
     static __init_end: c_char;
 
-    // Character-class table used only by the proc seq-display path.
-    static _ctype: c_uchar;
+    // `_ctype` is used through the generated bindings in the proc seq-display path.
 }
 
 #[cfg(CONFIG_PREEMPT_RCU)]
 unsafe extern "C" {
     fn __rcu_read_lock();
     fn __rcu_read_unlock();
-}
-
-#[cfg(all(
-    not(CONFIG_PREEMPT_RCU),
-    CONFIG_RCU_STRICT_GRACE_PERIOD,
-    not(CONFIG_TINY_RCU)
-))]
-unsafe extern "C" {
-    fn rcu_read_unlock_strict();
 }
 
 #[cfg(CONFIG_DEBUG_ATOMIC_SLEEP)]
@@ -153,7 +143,6 @@ unsafe extern "C" {
 
 #[cfg(CONFIG_DEBUG_LOCK_ALLOC)]
 unsafe extern "C" {
-    static rcu_lock_map: u8;
     fn lock_acquire(
         lock: *mut c_void,
         subclass: c_uint,
@@ -174,11 +163,6 @@ unsafe extern "C" {
 #[cfg(all(CONFIG_PROVE_RCU, CONFIG_DEBUG_LOCK_ALLOC))]
 unsafe extern "C" {
     fn debug_lockdep_rcu_enabled() -> c_int;
-}
-
-#[cfg(all(CONFIG_PROVE_RCU, not(CONFIG_TINY_RCU)))]
-unsafe extern "C" {
-    fn rcu_is_watching() -> bool;
 }
 
 /// Compiler barrier used by the non-PREEMPT_RCU preempt-count compositions.
@@ -216,7 +200,7 @@ unsafe fn rcu_lock_acquire_inline() {
     // argument tuple is exactly rcu_lock_acquire(&rcu_lock_map).
     unsafe {
         lock_acquire(
-            (&raw const rcu_lock_map).cast::<c_void>() as *mut c_void,
+            (&raw const bindings::rcu_lock_map).cast::<c_void>() as *mut c_void,
             0,
             0,
             2,
@@ -237,7 +221,7 @@ unsafe fn rcu_lock_release_inline() {
     // SAFETY: same global lockdep-map contract as acquisition.
     unsafe {
         lock_release(
-            (&raw const rcu_lock_map).cast::<c_void>() as *mut c_void,
+            (&raw const bindings::rcu_lock_map).cast::<c_void>() as *mut c_void,
             this_ip(),
         );
     }
@@ -278,7 +262,7 @@ unsafe fn rcu_is_watching_inline() -> bool {
     #[cfg(not(CONFIG_TINY_RCU))]
     {
         // SAFETY: upstream tree-RCU extern predicate.
-        unsafe { rcu_is_watching() }
+        unsafe { bindings::rcu_is_watching() }
     }
 }
 
@@ -358,7 +342,7 @@ unsafe fn rcu_read_lock_core() {
 unsafe fn rcu_read_unlock_strict_inline() {
     // SAFETY: upstream strict-grace-period extern hook.
     unsafe {
-        rcu_read_unlock_strict();
+        bindings::rcu_read_unlock_strict();
     }
 }
 
@@ -2004,8 +1988,9 @@ unsafe fn ctype_mask(c: c_int) -> c_uchar {
 
 #[inline(always)]
 unsafe fn _ctype_ptr() -> *const c_uchar {
-    // Raw address-of only; indexed dereference remains unsafe.
-    &raw const _ctype
+    // SAFETY: taking the head address of the immutable extern table is the
+    // same address-of operation as upstream; indexed dereference remains unsafe.
+    unsafe { bindings::_ctype.as_ptr() }
 }
 
 #[inline(always)]

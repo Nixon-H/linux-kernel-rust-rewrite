@@ -4569,9 +4569,12 @@
    "artifact_path": "kernel-rust/drivers/cpufreq/cpufreq_governor_attr_set.c.rs",
    "integrated_path": "drivers/cpufreq/cpufreq_governor_attr_set_rust.rs",
    "kind": "c_source",
-   "sha256": "276eb0508a3f22a275f8f81d441be2739d47dfccfd9aa51209805f939ea226f9",
+   "sha256": "a93509f19e146985a8cb9817d0d07c66d9e2a1a73996b7df3131a28e4d65eb8c",
    "source_path": "drivers/cpufreq/cpufreq_governor_attr_set.c",
-   "paradigm": "object-level-transcription"
+   "paradigm": "object-level-transcription",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/drivers/tty/serial/8250/8250_early.c.rs",
