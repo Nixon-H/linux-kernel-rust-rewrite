@@ -21,11 +21,12 @@ const PIO_RESERVED: u64 = 0x40000;
 core::arch::global_asm!(
     ".section .data, \"aw\"",
     ".balign 4",
-    "bad_io_access_count:",
+    "count.0:",
     ".long 10",
     ".previous",
 );
 extern "C" {
+    #[link_name = "count.0"]
     static bad_io_access_count: i32;
 }
 

@@ -141,6 +141,16 @@ unsafe extern "C" fn __refcount_sub_and_test(
     oldp: *mut c_int,
 ) -> bool {
     unsafe {
+        // The oracle preserves the refcount pointer in rdi for the rare warn
+        // call before the atomic op overwrites the argument registers.
+        let warn_r: *mut c_int;
+        core::arch::asm!(
+            "mov rdi, rsi",
+            in("rsi") r,
+            lateout("rdi") warn_r,
+            options(nostack),
+        );
+
         let mut val: c_int = i.wrapping_neg();
         core::arch::asm!(
             "lock xadd [{ptr}], {val:e}",
@@ -155,16 +165,31 @@ unsafe extern "C" fn __refcount_sub_and_test(
 
         // Both predicates are data-only in the oracle composition: compute the
         // control dependency first, then use it as the acquire success result.
-        let hit_zero = (old > 0) & (old == i);
-        if hit_zero {
+        // The input copy in r8d is live for the warn-edge test below; rdx has
+        // already discharged its oldp role and is available for sete.
+        let hit_zero: u8;
+        let i_after: c_int;
+        core::arch::asm!(
+            "test ecx, ecx",
+            "setg al",
+            "cmp r8d, ecx",
+            "sete dl",
+            "and al, dl",
+            in("ecx") old,
+            inout("r8d") i => i_after,
+            out("al") hit_zero,
+            out("dl") _,
+            options(nostack),
+        );
+        if hit_zero != 0 {
             // smp_acquire__after_ctrl_dep is a compiler barrier only on x86.
             barrier();
             return true;
         }
         if old <= 0 {
-            refcount_warn_saturate(r as *mut c_void, REFCOUNT_SUB_UAF);
-        } else if old.wrapping_sub(i) < 0 {
-            refcount_warn_saturate(r as *mut c_void, REFCOUNT_SUB_UAF);
+            refcount_warn_saturate(warn_r as *mut c_void, REFCOUNT_SUB_UAF);
+        } else if old.wrapping_sub(i_after) < 0 {
+            refcount_warn_saturate(warn_r as *mut c_void, REFCOUNT_SUB_UAF);
         }
         false
     }
