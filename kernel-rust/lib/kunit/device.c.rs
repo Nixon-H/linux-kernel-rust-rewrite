@@ -54,6 +54,7 @@ unsafe impl Sync for SyncBusType {}
 
 /// The KUnit bus type. Only `.name` is nonzero upstream; all other words and
 /// trailing padding are zero, producing the pristine 0xa8-byte .rodata object.
+#[export_name = "kunit_bus_type"]
 static KUNIT_BUS_TYPE: SyncBusType = SyncBusType(bindings::bus_type {
     name: stroff!(6),
     dev_name: core::ptr::null(),
@@ -79,6 +80,7 @@ static KUNIT_BUS_TYPE: SyncBusType = SyncBusType(bindings::bus_type {
 });
 
 /// Root device for the KUnit bus, parent of all kunit_devices.
+#[export_name = "kunit_bus_device"]
 static mut KUNIT_BUS_DEVICE: *mut bindings::device = core::ptr::null_mut();
 
 #[inline(always)]
@@ -194,7 +196,6 @@ pub unsafe extern "C" fn kunit_driver_create(
 }
 
 /// Create a kunit_device and attach it to the KUnit bus.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe fn kunit_device_register_internal(

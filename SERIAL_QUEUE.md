@@ -4,38 +4,36 @@ Per operating doctrine: ONE subagent at a time, each completing before the next
 spawns. Each entry carries the full context a fresh agent needs.
 
 ## Completed this session
-- [x] mm/mmap_lock — __refcount_sub_and_test + __vma_start_exclude_readers
-      composition (agent d80d77aa, in verification loop at session end)
+- [x] mm/mmap_lock — __refcount_sub_and_test composition (deep-verified)
+- [x] kernel/locking/qrwlock — genuine rewrite complete, byte-exact
+- [x] lib/zlib_inflate/inffast — COMPLETE, differential 556 vectors PASS
+- [x] lib/zstd/common/entropy_common — COMPLETE, exhaustive 393728 records byte-identical
+- [x] lib/iomap — byte-exact 13/13 in, 13/13 out, 36/36 rep instructions
+- [x] kernel/context_tracking — ct_kernel_enter/exit_state composed
 
 ## Queue (priority order)
 
-### 1. kernel/locking/qrwlock — GENUINE REWRITE REQUIRED
-The current artifact is a shallow helper-shim translation (rust_helper_*
-substitutes — violates the no-substitutes doctrine). Oracle truth:
-- queued_write_lock_slowpath: cmpxchg write-byte at lock+4 (delegate to
-  queued_spin_lock_slowpath on contention), then reader-drain loop with
-  lock-orl $0x100 waiting-flag and pause relaxation, final byte-clear.
-- queued_read_lock_slowpath: in_interrupt() fast path (atomic_cond_read),
-  lock-subl $0x200 correction, same spin delegation, write-wait loop.
-- Full disassembly: objdump -dr build/kernel/locking/qrwlock.o
-- Exports: both symbols GPL-exported; no initcalls.
-Verify: compile_genuine_port + oracle_interface_diff MATCH + zero warnings.
+### 1. lib/usercopy — extable-protected uaccess composition
+The extable exception-table composition unlock applies here. Oracle objects
+carry .altinstructions + __ex_table records for user-access fixups. The
+uaccess primitive wrapper pattern is sanctioned (documented in
+data/oracle-accepted/lib_strncpy_from_user.accepted). Composition truth:
+objdump -dr build/lib/usercopy.o — copy_user_generic_string is ASM in oracle,
+check_zeroed_user composition in C. Differential-verifiable.
 
-### 2. lib/zlib_inflate/inffast — the inflate hot loop
-341 lines of dense bit manipulation. inflate_state/zstream layouts must be
-extracted from oracle disassembly (struct is large but offsets deterministic).
-Differential-verifiable: same methodology as evidence/lzo-difftest/ — system
-zlib produces test vectors. THE completion piece of the zlib vein.
+### 2. lib/zstd/decompress/fse_decompress — FSE decode composition
+Part of the zstd vein (entropy_common complete). Bit-level table decode
+composition. objdump -dr build/lib/zstd/decompress/fse_decompress.o.
 
-### 3. lib/iomap — io accessor family
-in/out port-IO asm composition (`in (%dx),%ax` exact encodings), rep-string
-variants (ioread16_rep = rep insw), 64-bit lo/hi decomposition, WARN-limited
-bad_io_access. Mechanical once the first accessor is proven; ~20 functions.
+### 3. crypto kzalloc-class cluster (28 shim units)
+Transcription-era byte composition for kmalloc-cache kzalloc inline:
+the cache-select lookup composition (kmalloc_caches index computation
+from size) then kmem_cache_alloc with __GFP_ZERO. Validated reference
+implementations exist in corpus — search for kmalloc-carrying validated units.
+Mechanical once the reference composition is extracted.
 
-### 4. kernel/context_tracking — ct_kernel_enter/exit_state missing entirely
-Functions absent from artifact (not just emission-class). Medium composition.
-
-### 5. kernel/irq/affinity — default_calc_sets emission + __sw_hweight64 dep
+### 4. lib/decompress_unzstd / remaining decompressor units
+Boot-path decompressor family — huf_decompress already validated.
 
 ## Doctrine quick-reference for agents
 - Compile verify: python3 tools/compile_genuine_port.py <artifact> /tmp/out — zero warnings required

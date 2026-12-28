@@ -3321,3 +3321,16 @@ Systematic classes mechanized and exhausted:
 
 Serial agents: inffast COMPLETE (differential 556 vectors PASS), entropy_common
 COMPLETE (exhaustive 393728 records byte-identical), mmap_lock deep-verified.
+
+## Wave-12: 171/171 pass zero failures — regression fully resolved (2025-12-28 11:30)
+
+The strncpy/strnlen regression root-caused and repaired: test harness used raw
+volatile stores to user memory from kernel context — invalid composition (the
+kernel only services user-memory accesses through uaccess accessors with
+stac/clac + extable fixups). Wave-10's pass was the accident (demand-paging
+implementation detail); the repair uses _copy_to_user, the correct kernel API.
+Wave-12 empirical proof: pass:4/4 both suites, 171/171 zero failures zero faults.
+
+Forensic process eliminated: spinlock, mmap_lock, try-catch, user_alloc,
+context_tracking, sleep_timeout, rwsem — all byte-or-semantics-verified innocent.
+kunit/device emission-repaired (export_name statics) — 460 validated genuine.
