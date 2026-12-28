@@ -43,8 +43,10 @@ def main():
     from collections import Counter
     para = Counter()
     for a in m['artifacts']:
-        if a.get('tier') == 'source-level-genuine' or a.get('kind') in ('c_source', 'rust_source'):
-            para['source-level-rust'] += 1
+        if a.get('tier') == 'source-level-genuine':
+            para['source-level-genuine-validated'] += 1
+        elif a.get('kind') in ('c_source', 'rust_source'):
+            para['source-level-rust-unvalidated'] += 1
         elif a.get('kind') == 'bulk-transcription':
             p = a['artifact_path']
             try:

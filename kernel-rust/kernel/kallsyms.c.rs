@@ -2710,16 +2710,16 @@ mod bpf_iter_ksym_impl {
     }
 
     // With CONFIG_DEBUG_INFO_BTF, BTF_ID_LIST_SINGLE creates the list label
-    // followed by the resolve_btfids-recognized struct/kallsym_iter entry.
+    // followed by the resolve_btfids-recognized struct/kallsym_iter entry (allyes counter/line suffix 1422872).
     #[cfg(CONFIG_DEBUG_INFO_BTF)]
     core::arch::global_asm!(
         ".pushsection .BTF_ids,\"a\",@progbits",
         ".local btf_ksym_iter_id",
         "btf_ksym_iter_id:",
-        ".local __BTF_ID__struct__kallsym_iter__872",
-        ".type __BTF_ID__struct__kallsym_iter__872, STT_OBJECT",
-        ".size __BTF_ID__struct__kallsym_iter__872, 4",
-        "__BTF_ID__struct__kallsym_iter__872:",
+        ".local __BTF_ID__struct__kallsym_iter__1422872",
+        ".type __BTF_ID__struct__kallsym_iter__1422872, STT_OBJECT",
+        ".size __BTF_ID__struct__kallsym_iter__1422872, 4",
+        "__BTF_ID__struct__kallsym_iter__1422872:",
         ".zero 4",
         ".popsection",
     );
