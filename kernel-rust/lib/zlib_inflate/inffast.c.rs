@@ -143,10 +143,10 @@ const _: () = assert!(core::mem::offset_of!(CodeEntry, val) == 2);
 
 /// Read one decoding-table entry.
 #[inline(always)]
-unsafe fn read_code(entry: *const u8) -> CodeEntry {
+unsafe fn read_code(entry: *const CodeEntry) -> CodeEntry {
     // SAFETY: inflate decoding tables are arrays of four-byte `code` entries
     // with at least two-byte alignment, exactly matching `CodeEntry`.
-    unsafe { core::ptr::read(entry as *const CodeEntry) }
+    unsafe { core::ptr::read(entry) }
 }
 
 /// Exact upstream `inflate_fast` semantics.
@@ -182,8 +182,8 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
         let window = load_ptr(state, IS_WINDOW);
         let mut hold = load_u64(state, IS_HOLD);
         let mut bits = load_u32(state, IS_BITS);
-        let lcode = load_const_ptr(state, IS_LENCODE);
-        let dcode = load_const_ptr(state, IS_DISTCODE);
+        let lcode = load_const_ptr(state, IS_LENCODE) as *const CodeEntry;
+        let dcode = load_const_ptr(state, IS_DISTCODE) as *const CodeEntry;
         let lmask = 1u32.wrapping_shl(load_u32(state, IS_LENBITS)).wrapping_sub(1);
         let dmask = 1u32.wrapping_shl(load_u32(state, IS_DISTBITS)).wrapping_sub(1);
         let mut this: CodeEntry;
@@ -203,7 +203,7 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                 in_ = in_.add(1);
                 bits = bits.wrapping_add(8);
             }
-            this = read_code(lcode.add((hold as u32 & lmask) as usize * 4));
+            this = read_code(lcode.add((hold as u32 & lmask) as usize));
             'dolen: loop {
                 op = this.bits as u32;
                 hold = hold.wrapping_shr(op);
@@ -237,7 +237,7 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                         in_ = in_.add(1);
                         bits = bits.wrapping_add(8);
                     }
-                    this = read_code(dcode.add((hold as u32 & dmask) as usize * 4));
+                    this = read_code(dcode.add((hold as u32 & dmask) as usize));
                     /* dodist: */
                     loop {
                         op = this.bits as u32;
@@ -431,7 +431,7 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                             this = read_code(dcode.add(
                                 (this.val as u32).wrapping_add(
                                     (hold as u32) & 1u32.wrapping_shl(op).wrapping_sub(1),
-                                ) as usize * 4,
+                                ) as usize,
                             ));
                             continue;
                         } else {
@@ -450,7 +450,7 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                     this = read_code(lcode.add(
                         (this.val as u32).wrapping_add(
                             (hold as u32) & 1u32.wrapping_shl(op).wrapping_sub(1),
-                        ) as usize * 4,
+                        ) as usize,
                     ));
                     continue 'dolen;
                 } else if op & 32 != 0 {

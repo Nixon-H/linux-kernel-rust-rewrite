@@ -39,6 +39,7 @@ const TIMEX_SIZE: usize = 0xd0;
 
 unsafe extern "C" {
     static mut sys_tz: bindings::timezone;
+    #[link_name = "firsttime.0"]
     static mut firsttime_data_alias: c_int;
 
     fn _copy_from_user(to: *mut c_void, from: *const c_void, len: c_ulong) -> c_ulong;
@@ -70,7 +71,6 @@ sys_tz:
 firsttime.0:
     .long 1
     .size firsttime.0, 4
-    .set firsttime_data_alias, firsttime.0
 "#
 );
 
