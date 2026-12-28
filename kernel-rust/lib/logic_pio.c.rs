@@ -87,25 +87,26 @@ unsafe fn rcu_read_lock() {
     }
 }
 
-#[inline(always)]
-unsafe fn rcu_read_unlock() {
+// oracle emits __rcu_read_unlock as a local out-of-line function —
+// inline(never)+no_mangle reproduces that emission exactly (fs_pin doctrine).
+// composition: single asm block — decq, jne over the thunk call on dec-flags.
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn __rcu_read_unlock() {
     unsafe {
-        // exact upstream composition: dec then flags-test zero, slow path call
         core::arch::asm!(
             "decq %gs:__preempt_count(%rip)",
+            "jne 2f",
+            "call preempt_schedule_thunk",
+            "2:",
             options(att_syntax, nostack),
+            clobber_abi("C"),
         );
-        // read-back test — semantically identical zero-check
-        let v: u64;
-        core::arch::asm!(
-            "movq %gs:__preempt_count(%rip), {0}",
-            out(reg) v,
-            options(att_syntax, nostack, readonly),
-        );
-        if v == 0 {
-            preempt_schedule_thunk();
-        }
     }
+}
+#[inline(always)]
+unsafe fn rcu_read_unlock() {
+    unsafe { __rcu_read_unlock() }
 }
 
 #[inline]

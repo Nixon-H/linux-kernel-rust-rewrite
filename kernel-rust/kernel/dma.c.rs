@@ -62,7 +62,9 @@ static DMA4_DEVICE_ID: &[u8] = b"cascade\0";
 /// Channel n is busy iff DMA_CHAN_BUSY\[n\].lock != 0.
 /// DMA4 is reserved for cascading — the designated initializer
 /// [4] = { 1, "cascade" } with all other entries zeroed exactly.
-static mut DMA_CHAN_BUSY: [dma_chan; MAX_DMA_CHANNELS] = [
+#[no_mangle]
+#[allow(non_upper_case_globals)]
+static mut dma_chan_busy: [dma_chan; MAX_DMA_CHANNELS] = [
     dma_chan { lock: 0, device_id: core::ptr::null() },
     dma_chan { lock: 0, device_id: core::ptr::null() },
     dma_chan { lock: 0, device_id: core::ptr::null() },
@@ -83,11 +85,11 @@ pub unsafe extern "C" fn request_dma(dmanr: c_uint, device_id: *const c_char) ->
         return -EINVAL;
     }
 
-    if unsafe { rust_helper_atomic_xchg(core::ptr::addr_of_mut!(DMA_CHAN_BUSY[dmanr as usize].lock) as *mut bindings::atomic_t, 1) } != 0 {
+    if unsafe { rust_helper_atomic_xchg(core::ptr::addr_of_mut!(dma_chan_busy[dmanr as usize].lock) as *mut bindings::atomic_t, 1) } != 0 {
         return -EBUSY;
     }
 
-    unsafe { DMA_CHAN_BUSY[dmanr as usize].device_id = device_id };
+    unsafe { dma_chan_busy[dmanr as usize].device_id = device_id };
 
     // old flag was 0, now contains 1 to indicate busy
     0
@@ -102,7 +104,7 @@ pub unsafe extern "C" fn free_dma(dmanr: c_uint) {
         return;
     }
 
-    if unsafe { rust_helper_atomic_xchg(core::ptr::addr_of_mut!(DMA_CHAN_BUSY[dmanr as usize].lock) as *mut bindings::atomic_t, 0) } == 0 {
+    if unsafe { rust_helper_atomic_xchg(core::ptr::addr_of_mut!(dma_chan_busy[dmanr as usize].lock) as *mut bindings::atomic_t, 0) } == 0 {
         unsafe { _printk(c"\x014Trying to free free DMA%d\n".as_ptr().cast(), dmanr) };
     }
 }

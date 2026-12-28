@@ -205,7 +205,6 @@ unsafe extern "C" fn mmap_min_addr_init() -> c_int {
 // reproduced rather than treated as noise.
 core::arch::global_asm!(
     ".pushsection .initcall0.init,\"a\",@progbits",
-    ".balign 8",
     "__initcall__kmod_min_addr__444_62_mmap_min_addr_init0:",
     ".long mmap_min_addr_init - .",
     ".popsection",

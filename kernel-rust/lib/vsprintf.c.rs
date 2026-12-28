@@ -4466,7 +4466,6 @@ unsafe extern "C" fn vsprintf_init_hashval() -> c_int {
 // validated sys_info migration pattern (.long sym - . prel32 relocation).
 core::arch::global_asm!(
     ".pushsection .initcall4.init, \"a\"",
-    ".balign 4",
     ".long vsprintf_init_hashval - .",
     ".popsection",
 );

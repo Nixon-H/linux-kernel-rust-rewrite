@@ -206,7 +206,6 @@ unsafe extern "C" fn hid_generic_exit() {
 // initcall6 entry — module_init is device_initcall.
 core::arch::global_asm!(
     ".pushsection .initcall6.init,\"a\",@progbits",
-    ".balign 8",
     "__initcall__kmod_hid_generic__444_94_hid_generic_init6:",
     ".long hid_generic_init - .",
     ".popsection",

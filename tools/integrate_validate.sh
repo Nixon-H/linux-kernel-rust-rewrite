@@ -1,4 +1,7 @@
 #!/bin/bash
+source /home/nixon/kernel-build-env/local-scripts/env.sh
+export RUSTUP_TOOLCHAIN=1.100.1
+export RUSTC_BOOTSTRAP=1
 # integrate_validate.sh — full pipeline: verify → integrate → rebuild → boot → report
 # usage: integrate_validate.sh <unit-path> [<unit-path>...]
 # unit-path like: drivers/tty/vt/ucs (no extension)

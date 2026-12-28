@@ -146,6 +146,9 @@ pub unsafe extern "C" fn subtract_range(
 }
 
 /// cmp_range — exact transcription; cmp_func_t signature exact.
+/// Oracle emits as a local out-of-line (used only as a sort callback).
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn cmp_range(x1: *const c_void, x2: *const c_void) -> c_int {
     unsafe {
         let r1 = x1 as *const bindings::range;

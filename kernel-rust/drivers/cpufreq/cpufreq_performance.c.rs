@@ -124,7 +124,6 @@ unsafe extern "C" fn cpufreq_gov_performance_exit() {
 // core_initcall — level-1 initcall entry, exact oracle symbol naming.
 core::arch::global_asm!(
     ".pushsection .initcall1.init,\"a\",@progbits",
-    ".balign 8",
     "__initcall__kmod_cpufreq_performance__266_44_cpufreq_gov_performance_init1:",
     ".long cpufreq_gov_performance_init - .",
     ".popsection",
