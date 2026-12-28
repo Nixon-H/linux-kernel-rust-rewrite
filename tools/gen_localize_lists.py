@@ -13,7 +13,7 @@ import os, re, subprocess, sys, json
 REPO = '/home/nixon/linux-kernel-rust-rewrite'
 TREE = '/home/nixon/kernel-build-env/tree'
 BUILD = '/home/nixon/kernel-build-env/build'
-OUT = os.path.join(TREE, 'rust-localize')
+OUT = os.path.join(BUILD, 'rust-localize')  # objtree — where kbuild looks
 os.makedirs(OUT, exist_ok=True)
 
 def oracle_locals(oracle):
