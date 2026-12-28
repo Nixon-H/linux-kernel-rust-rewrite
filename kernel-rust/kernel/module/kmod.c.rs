@@ -91,6 +91,7 @@ core::arch::global_asm!(
 // .rodata — the __func__ name string for ___ratelimit (non-mergeable upstream).
 core::arch::global_asm!(
     ".section .rodata,\"a\"",
+    "__func__.1:",
     "kmod_func_name:",
     ".asciz \"__request_module\"",
     ".previous",
@@ -101,11 +102,13 @@ core::arch::global_asm!(
 core::arch::global_asm!(
     ".section .data,\"aw\"",
     ".balign 32",
+    "envp.0:",
     "kmod_envp:",
     ".quad kmod_str_home",
     ".quad kmod_str_term",
     ".quad kmod_str_path",
     ".quad 0",
+    "_rs.2:",
     "kmod_ratelimit_rs:",
     ".long 0",
     ".long 1250",
