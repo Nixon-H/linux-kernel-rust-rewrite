@@ -158,6 +158,8 @@ unsafe fn vma_start_write(vma: *mut bindings::vm_area_struct) {
 
 /// __mseal_range(), exact control-flow transcription.
 #[inline(never)]
+#[inline(never)]
+#[no_mangle]
 unsafe fn __mseal_range(start: c_ulong, end: c_ulong) -> c_int {
     let mm = unsafe { (*get_current()).mm };
     let mut vmi = unsafe { vma_iterator_init(mm, start) };
@@ -256,6 +258,8 @@ unsafe fn mmap_write_unlock(mm: *mut bindings::mm_struct) {
 }
 
 #[inline(never)]
+#[inline(never)]
+#[no_mangle]
 unsafe fn mseal_range(start: c_ulong, end: c_ulong) -> c_int {
     let mm = unsafe { (*get_current()).mm };
     let mut err = unsafe { mmap_write_lock_killable(mm) };

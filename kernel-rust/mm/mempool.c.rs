@@ -218,6 +218,8 @@ unsafe fn page_address(page: *mut c_void) -> *mut c_void {
 /// Exact upstream: fill size-1 bytes with POISON_FREE then mark the final
 /// byte with POISON_END.
 #[inline(never)]
+#[inline(never)]
+#[no_mangle]
 unsafe fn __poison_element(element: *mut c_void, size: usize) {
     unsafe {
         rep_stosb(element, POISON_FREE as usize, size.wrapping_sub(1));
@@ -290,6 +292,8 @@ unsafe fn poison_error(
 /// __check_element(): byte-wise poison verification then the POISON_INUSE
 /// fill.
 #[inline(never)]
+#[inline(never)]
+#[no_mangle]
 unsafe fn __check_element(pool: *mut bindings::mempool, element: *mut c_void, size: usize) {
     unsafe {
         let obj = element as *mut u8;

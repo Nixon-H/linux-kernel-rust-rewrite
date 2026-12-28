@@ -583,11 +583,15 @@ pub unsafe extern "C" fn dma_pool_free(
     }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn dmam_pool_release(_dev: *mut bindings::device, res: *mut c_void) {
     let pool = unsafe { *(res.cast::<*mut DmaPool>()) };
     unsafe { dma_pool_destroy(pool) };
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn dmam_pool_match(
     _dev: *mut bindings::device,
     res: *mut c_void,

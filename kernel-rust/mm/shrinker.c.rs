@@ -474,6 +474,8 @@ pub unsafe extern "C" fn shrinker_register(shrinker: *mut bindings::shrinker) {
 
 /// shrinker_free_rcu_cb() — container_of(rcu, shrinker, rcu) exact offsets.
 #[inline(never)]
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn shrinker_free_rcu_cb(head: *mut bindings::callback_head) {
     unsafe {
         let base = (head as *mut u8).sub(0x48) as *mut bindings::shrinker;

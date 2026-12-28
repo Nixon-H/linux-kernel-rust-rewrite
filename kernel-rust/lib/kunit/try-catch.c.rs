@@ -113,6 +113,8 @@ unsafe fn put_task_struct(t: *mut bindings::task_struct) {
     };
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn kunit_generic_run_threadfn_adapter(data: *mut c_void) -> c_int {
     let try_catch = data as *mut bindings::kunit_try_catch;
 

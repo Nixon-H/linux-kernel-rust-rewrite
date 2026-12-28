@@ -371,7 +371,7 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                                 /* copy direct from output, using the oracle's
                                    CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS u16 path */
                                 let sout: *mut u16;
-                                let mut loops: u64;
+                                let loops: u64;
 
                                 from = out.sub(dist as usize);
                                 if (out as usize).wrapping_sub(1) & 1 == 0 {

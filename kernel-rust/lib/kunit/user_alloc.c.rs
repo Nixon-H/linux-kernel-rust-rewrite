@@ -112,6 +112,8 @@ unsafe fn kzalloc_kunit_resource(gfp: bindings::gfp_t) -> *mut bindings::kunit_r
     }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn kunit_vm_mmap_free(res: *mut bindings::kunit_resource) {
     // SAFETY: the resource core supplies a live resource object. `data` is
     // either null or a kmemdup allocation owned by this resource.
@@ -122,6 +124,8 @@ unsafe extern "C" fn kunit_vm_mmap_free(res: *mut bindings::kunit_resource) {
     }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn kunit_vm_mmap_init(
     res: *mut bindings::kunit_resource,
     context: *mut c_void,

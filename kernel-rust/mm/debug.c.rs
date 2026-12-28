@@ -244,6 +244,8 @@ unsafe fn __dump_folio(folio: *const u8, page: *const u8, pfn: c_ulong, idx: c_u
 
 /// __dump_page — outlined static exactly like upstream.
 #[inline(never)]
+#[inline(never)]
+#[no_mangle]
 unsafe fn __dump_page(page: *const c_void) {
     // struct page_snapshot: 0x158 bytes; force 16-byte frame alignment like
     // the upstream aligned alloca.

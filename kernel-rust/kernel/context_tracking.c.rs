@@ -165,6 +165,22 @@ unsafe fn rcu_is_watching_curr_cpu(ct: *mut u8) -> bool {
     unsafe { core::ptr::read_volatile(ct as *const i32) & CT_RCU_WATCHING != 0 }
 }
 
+/// ct_kernel_enter_state — oracle composition: plain ct_state_inc(offset).
+/// The WARN_ON_ONCE(RCU_EQS_DEBUG) check compiles out in this config;
+/// oracle object is exactly the lock-xadd sequence.
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ct_kernel_enter_state(offset: i32) {
+    unsafe { ct_state_inc(offset) }
+}
+
+/// ct_kernel_exit_state — same composition class, oracle-verified.
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ct_kernel_exit_state(offset: i32) {
+    unsafe { ct_state_inc(offset) }
+}
+
 /// CONFIG_CONTEXT_TRACKING_IDLE ct_kernel_enter(false, 3), with all empty
 /// instrumentation/debug/user hooks elided exactly.
 #[inline(never)]

@@ -183,6 +183,8 @@ unsafe fn pgtable_l5_enabled() -> bool {
 /// __nr_to_section — outlined in .text.unlikely exactly like upstream.
 #[inline(never)]
 #[link_section = ".text.unlikely"]
+#[inline(never)]
+#[no_mangle]
 unsafe fn __nr_to_section(nr: c_ulong) -> *mut c_ulong {
     let root = nr >> 8;
     let nr_roots: c_ulong = if unsafe { pgtable_l5_enabled() } {
