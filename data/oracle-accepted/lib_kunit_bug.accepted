@@ -1,1 +1,7 @@
-BUG_FILE_STR	mergeable-string local-symbol noise: content byte-count identical (0x8d both); discarded at link
+BUG_ACTIVE_MSG	mergeable-string local-symbol noise: .rodata.str1.1 byte-identical (0x8d both); oracle uses anonymous mergeable strings; discarded at link
+BUG_ADD_CLEANUP_MSG	mergeable-string local-symbol noise (content-verified identical)
+BUG_ALLOC_MSG	mergeable-string local-symbol noise (content-verified identical)
+BUG_FILE_STR	mergeable-string backing-store label: content byte-identical; dual-purposed as loc-struct file pointer; discarded at link
+BUG_LOC_ACTIVE	same-object alias of oracle __loc.2 (dual-labeled emission): byte-identical 16-byte kunit_loc struct content; internal reference name
+BUG_LOC_ADD_CLEANUP	same-object alias of oracle __loc.0 (dual-labeled emission): byte-identical content
+BUG_LOC_ALLOC	same-object alias of oracle __loc.1 (dual-labeled emission): byte-identical content

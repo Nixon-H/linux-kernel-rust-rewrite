@@ -57,6 +57,7 @@ unsafe extern "C" {
 }
 
 /// suppressed_warnings_lock — DEFINE_SPINLOCK zero-init composition exact.
+#[export_name = "suppressed_warnings_lock"]
 static mut SUPPRESSED_WARNINGS_LOCK: bindings::spinlock_t = unsafe { core::mem::zeroed() };
 
 /// compiler barrier — exact upstream barrier().
@@ -534,14 +535,17 @@ core::arch::global_asm!(
     // Exact .rodata objects in pristine order: line 76, line 62, line 56.
     ".section \".rodata\", \"a\"",
     ".balign 16",
+    "__loc.0:",
     "BUG_LOC_ADD_CLEANUP:",
     ".long 76",
     ".zero 4",
     ".quad BUG_FILE_STR",
+    "__loc.1:",
     "BUG_LOC_ALLOC:",
     ".long 62",
     ".zero 4",
     ".quad BUG_FILE_STR",
+    "__loc.2:",
     "BUG_LOC_ACTIVE:",
     ".long 56",
     ".zero 4",
