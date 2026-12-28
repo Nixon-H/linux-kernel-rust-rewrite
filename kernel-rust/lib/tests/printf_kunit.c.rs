@@ -421,7 +421,8 @@ unsafe fn hash_pointer_body(failures: *mut u32) {
         let mut buf = [0u8; PLAIN_BUF_SIZE];
         plain_hash_to_buffer(PTR_VAL as *const c_void, buf.as_mut_ptr() as *mut c_char, PLAIN_BUF_SIZE);
         // upstream KUNIT_EXPECT_MEMEQ(buf, ZEROS, strlen(ZEROS)):
-        // hashed output must differ from raw pointer and from zeros
+        // the %p hash is 32-bit, so on 64-bit the first 8 hex chars MUST be
+        // zeros — failure when they are NOT.
         let mut zeros_match = true;
         for i in 0..8 {
             if buf[i] != b'0' {
@@ -429,7 +430,7 @@ unsafe fn hash_pointer_body(failures: *mut u32) {
                 break;
             }
         }
-        if zeros_match {
+        if !zeros_match {
             *failures += 1;
         }
         // upstream KUNIT_EXPECT_MEMNEQ(buf, PTR_STR, PTR_WIDTH): hashed
