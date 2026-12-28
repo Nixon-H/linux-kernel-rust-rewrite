@@ -160,30 +160,30 @@ unsafe extern "C" fn __refcount_sub_and_test(
             barrier();
             return true;
         }
-        if old <= 0 || old.wrapping_sub(i) < 0 {
+        if old <= 0 {
+            refcount_warn_saturate(r as *mut c_void, REFCOUNT_SUB_UAF);
+        } else if old.wrapping_sub(i) < 0 {
             refcount_warn_saturate(r as *mut c_void, REFCOUNT_SUB_UAF);
         }
         false
     }
 }
 
-/// lock cmpxchg dword; returns (actual_old, success).
+/// lock cmpxchg dword; returns the actual old dword in eax.
+/// Equality with the caller's expected value is exactly the success predicate.
 #[inline(always)]
-unsafe fn cmpxchg32(ptr: *mut c_int, expected: c_int, new: c_int) -> (c_int, bool) {
+unsafe fn cmpxchg32(ptr: *mut c_int, expected: c_int, new: c_int) -> c_int {
     let mut eax = expected;
-    let zf: u8;
     unsafe {
         core::arch::asm!(
             "lock cmpxchg [{ptr}], {new:e}",
-            "sete {zf}",
             ptr = in(reg) ptr,
             new = in(reg) new,
-            zf = out(reg_byte) zf,
             inout("eax") eax,
             options(nostack),
         );
     }
-    (eax, zf != 0)
+    eax
 }
 
 /// __refcount_add_not_zero_limited_acquire exact upstream composition.
@@ -207,8 +207,8 @@ unsafe fn refcount_inc_not_zero_limited_acquire(
                 }
                 return false;
             }
-            let (actual, ok) = cmpxchg32(r, old, old.wrapping_add(i));
-            if ok {
+            let actual = cmpxchg32(r, old, old.wrapping_add(i));
+            if actual == old {
                 break;
             }
             old = actual;
@@ -233,13 +233,13 @@ unsafe fn refcount_add_not_zero(i: c_int, r: *mut c_int) -> bool {
             if old == 0 {
                 break;
             }
-            let (actual, ok) = cmpxchg32(r, old, old.wrapping_add(i));
-            if ok {
+            let actual = cmpxchg32(r, old, old.wrapping_add(i));
+            if actual == old {
                 break;
             }
             old = actual;
         }
-        if old < 0 || old.wrapping_add(i) < 0 {
+        if (old | old.wrapping_add(i)) < 0 {
             refcount_warn_saturate(r as *mut c_void, REFCOUNT_ADD_NOT_ZERO_OVF);
         }
         old != 0
@@ -288,7 +288,6 @@ fn vma_are_readers_excluded(refcnt: i32) -> bool {
 
 /// vma_refcount_put() — exact upstream, outlined like the pristine helper.
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn vma_refcount_put(vma: *mut c_void) {
     unsafe {
@@ -319,7 +318,6 @@ unsafe fn vma_end_read(vma: *mut c_void) {
 
 /// vma_start_read() — exact upstream, outlined like the pristine helper.
 /// IMPORTANT: RCU lock held on entry; released on error paths.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn vma_start_read(mm: *mut c_void, vma: *mut c_void) -> *mut c_void {
@@ -466,14 +464,15 @@ unsafe fn signal_pending(p: *mut c_void) -> bool {
 }
 
 /// __fatal_signal_pending: sigismember(&p->pending.signal, SIGKILL) —
-/// bit 8 of the first signal word at task+0x608.
+/// bit 8 of the first signal word at task+0x608, which the oracle tests as
+/// bit 0 of the byte at task+0x609.
 #[inline(always)]
 unsafe fn fatal_signal_pending_test(p: *mut c_void) -> bool {
     unsafe {
-        let sigword = core::ptr::read_volatile(
-            (p as *const u8).add(TASK_PENDING_SIGNAL) as *const u64,
+        let sigbyte = core::ptr::read_volatile(
+            (p as *const u8).add(TASK_PENDING_SIGNAL + 1) as *const u8,
         );
-        sigword & (1u64 << 8) != 0
+        sigbyte & 1 != 0
     }
 }
 
@@ -491,13 +490,23 @@ unsafe fn signal_pending_state(state: u32, p: *mut c_void) -> bool {
     }
 }
 
-/// __vma_start_exclude_readers — exact upstream, outlined.
+/// __vma_start_exclude_readers — exact upstream, oracle-local outlined helper.
 #[inline(never)]
-unsafe fn vma_start_exclude_readers(ves: *mut VmaExcludeReadersState) -> c_int {
+#[no_mangle]
+unsafe extern "C" fn __vma_start_exclude_readers(ves: *mut VmaExcludeReadersState) -> c_int {
     unsafe {
         let vma = (*ves).vma;
-        let tgt_refcnt = get_target_refcnt(ves);
 
+        // mmap_assert_write_locked(vma->vm_mm): CONFIG_BUG is off, so the
+        // warning branch evaporates, but rwsem_assert_held_write_nolockdep's
+        // atomic-long load of mm->mmap_lock.count is a volatile side effect
+        // and remains in the oracle composition.
+        let assert_mm = vma_mm(vma);
+        let _mmap_lock_count = core::ptr::read_volatile(
+            (assert_mm as *const u8).add(MM_MMAP_LOCK) as *const c_ulong,
+        );
+
+        let tgt_refcnt = get_target_refcnt(ves);
         if !refcount_add_not_zero(
             VM_REFCNT_EXCLUDE_READERS_FLAG as c_int,
             (vma as *mut u8).add(VMA_VM_REFCNT) as *mut c_int,
@@ -508,7 +517,8 @@ unsafe fn vma_start_exclude_readers(ves: *mut VmaExcludeReadersState) -> c_int {
 
         // rcuwait_wait_event(&mm->vma_writer_wait,
         //     refcount_read(&vma->vm_refcnt) == tgt_refcnt, ves->state):
-        // prepare_to_rcuwait + wait loop + finish_rcuwait.
+        // prepare_to_rcuwait + wait loop + finish_rcuwait.  `current` is
+        // read once by the macro and pinned across the schedule() loop.
         let mm = vma_mm(vma);
         let cur = current_task();
         core::ptr::write_volatile(
@@ -517,7 +527,7 @@ unsafe fn vma_start_exclude_readers(ves: *mut VmaExcludeReadersState) -> c_int {
         );
         let mut ret: c_long = 0;
         loop {
-            set_current_state((*ves).state);
+            set_task_state(cur, (*ves).state);
             let cnt = core::ptr::read_volatile(
                 (vma as *const u8).add(VMA_VM_REFCNT) as *const u32,
             );
@@ -530,7 +540,9 @@ unsafe fn vma_start_exclude_readers(ves: *mut VmaExcludeReadersState) -> c_int {
             }
             schedule();
         }
-        finish_rcuwait((mm as *mut u8).add(MM_VMA_WRITER_WAIT) as *mut c_void);
+        finish_rcuwait(
+            (vma_mm(vma) as *mut u8).add(MM_VMA_WRITER_WAIT) as *mut c_void,
+        );
         let err = ret as c_int;
 
         if err != 0 {
@@ -558,7 +570,7 @@ pub unsafe extern "C" fn __vma_start_write(vma: *mut c_void, state: c_int) -> c_
             detached: false,
             exclusive: false,
         };
-        let err = vma_start_exclude_readers(core::ptr::addr_of_mut!(ves));
+        let err = __vma_start_exclude_readers(core::ptr::addr_of_mut!(ves));
         if err != 0 {
             return err;
         }
@@ -587,7 +599,7 @@ pub unsafe extern "C" fn __vma_exclude_readers_for_detach(vma: *mut c_void) {
             detached: false,
             exclusive: false,
         };
-        let err = vma_start_exclude_readers(core::ptr::addr_of_mut!(ves));
+        let err = __vma_start_exclude_readers(core::ptr::addr_of_mut!(ves));
         if err == 0 && ves.exclusive {
             vma_end_exclude_readers(core::ptr::addr_of_mut!(ves));
         }
@@ -666,7 +678,6 @@ unsafe fn vma_rcu_iter_maybe_changed(rvmi: *mut c_void) -> bool {
 }
 
 /// vma_rcu_iter_may_have_skipped — exact upstream, outlined like pristine.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn vma_rcu_iter_may_have_skipped(
