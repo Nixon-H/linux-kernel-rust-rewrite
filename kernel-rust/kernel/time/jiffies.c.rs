@@ -253,6 +253,8 @@ const fn enosys_int() -> c_int {
  * part of the object surface here.  These zero-length, no-memory asm operands
  * only keep LLVM's mergefunc pass from folding the stubs; verified output is
  * just endbr64/mov $-ENOSYS/ret for each one. */
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn do_proc_int_conv_jiffies(
     _negp: *mut bool,
     _u_ptr: *mut c_ulong,
@@ -264,6 +266,8 @@ unsafe extern "C" fn do_proc_int_conv_jiffies(
     enosys_int()
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn do_proc_int_conv_userhz_jiffies(
     _negp: *mut bool,
     _u_ptr: *mut c_ulong,
@@ -275,6 +279,8 @@ unsafe extern "C" fn do_proc_int_conv_userhz_jiffies(
     enosys_int()
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn do_proc_int_conv_ms_jiffies(
     _negp: *mut bool,
     _u_ptr: *mut c_ulong,
@@ -286,6 +292,8 @@ unsafe extern "C" fn do_proc_int_conv_ms_jiffies(
     enosys_int()
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn do_proc_int_conv_ms_jiffies_minmax(
     _negp: *mut bool,
     _u_ptr: *mut c_ulong,

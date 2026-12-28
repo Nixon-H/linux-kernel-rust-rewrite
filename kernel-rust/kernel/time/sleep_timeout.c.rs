@@ -26,6 +26,7 @@ const NSEC_PER_USEC: u64 = 1000;
 const MAX_SCHEDULE_TIMEOUT: c_long = c_long::MAX;
 
 unsafe extern "C" {
+    #[link_name = "__func__.0"]
     static schedule_timeout_name: c_char;
     static wrong_timeout_fmt: c_char;
 }
@@ -34,6 +35,7 @@ core::arch::global_asm!(
     r#"
     .section .rodata, "a"
     .balign 16
+__func__.0:
 schedule_timeout_name:
     .asciz "schedule_timeout"
 
@@ -101,6 +103,8 @@ const _: () = assert!(core::mem::offset_of!(ProcessTimer, task) == 0x28);
 ///
 /// `timer` must be the embedded timer member of a live `ProcessTimer`, as
 /// guaranteed by the timer core callback contract.
+#[inline(never)]
+#[no_mangle]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn process_timeout(timer: *mut bindings::timer_list) {

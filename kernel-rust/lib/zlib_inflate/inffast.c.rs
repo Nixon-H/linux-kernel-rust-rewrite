@@ -313,15 +313,15 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                                             /* some from start of window */
                                             op = write;
                                             len = len.wrapping_sub(op);
-                                            let mut copy_index = 0usize;
                                             loop {
-                                                *out.add(copy_index) = *from.add(copy_index);
-                                                copy_index = copy_index.wrapping_add(1);
-                                                if copy_index == op as usize {
+                                                *out = *from;
+                                                out = out.add(1);
+                                                from = from.add(1);
+                                                op = op.wrapping_sub(1);
+                                                if op == 0 {
                                                     break;
                                                 }
                                             }
-                                            out = out.add(op as usize);
                                             from = out.sub(dist as usize);
                                         }
                                     }
