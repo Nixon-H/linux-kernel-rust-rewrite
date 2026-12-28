@@ -3279,3 +3279,16 @@ branchless compilation of isupper?c+32:c. Fixed version emits byte-identical
 instructions (shl $0x5/and $0x20 same registers). DOCTRINE: oracle interface
 matching is necessary but not sufficient — boot validation is the semantic
 backstop. The two layers compose; neither replaces the other.
+
+## Mass-validation milestone (wave-10): 428 genuine units, 57% running-kernel coverage
+
+- bulk_validate.py mass pipeline: 267 units oracle-validated in one automated
+  pass (6 parallel workers over 558-unit wired frontier)
+- KERNEL CORE verified genuine: fork 67fns, mm/memory 142fns, namei 163fns,
+  sched/core 140fns — full function parity, zero shims
+- wave-10 mega-boot: 171/171 pass — the mass-validated state runs clean in-kernel
+- coverage: 423/730 wired units oracle-certified = 57% of the running kernel
+- repair classes mechanized: emission (no_mangle+inline-never), static-local
+  naming (.N suffixes), mergeable-string noise (content-verified acceptance),
+  kvmalloc inline composition, identical-code-folded aliases
+- spinlock boot-critical: outlined unlock variants byte-exact with ICF aliases
