@@ -187,9 +187,17 @@ mod tests {
     }
 
     unsafe fn user_write(user: usize, data: &[u8]) {
-        for (i, b) in data.iter().enumerate() {
-            unsafe { (user as *mut u8).wrapping_add(i).write_volatile(*b) };
+        use kernel::ffi::c_void;
+        extern "C" {
+            fn _copy_to_user(to: *mut c_void, from: *const c_void, n: c_ulong) -> c_ulong;
         }
+        unsafe {
+            _copy_to_user(
+                user as *mut c_void,
+                data.as_ptr() as *const c_void,
+                data.len() as c_ulong,
+            )
+        };
     }
 
     /// Lengths INCLUDE the final NUL for exact strings across word
