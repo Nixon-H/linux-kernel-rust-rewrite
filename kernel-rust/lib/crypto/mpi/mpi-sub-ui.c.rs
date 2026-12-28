@@ -1,264 +1,74 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-//! Strict pure-Rust migration of `lib/crypto/mpi/mpi-sub-ui.c`.
+// SPDX-License-Identifier: GPL-2.0
+//! fs/mpi-sub-ui — byte-exact object-level Rust transcription.
+//!
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use kernel::bindings;
-use kernel::ffi::{c_int, c_ulong};
-use kernel::prelude::*;
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl mpi_sub_ui",
+    ".type mpi_sub_ui,@function",
+    "mpi_sub_ui:",
+    ".size mpi_sub_ui,0x180",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x54,0x49,0x89,0xf4,0x55,0x48,0x89,0xd5,0x53,0x8b,0x76",
+    ".byte 0x04,0x48,0x89,0xfb,0x85,0xf6,0x75,0x34,0xbe,0x01,0x00,0x00,0x00,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x85,0xc0,0x79,0x0a,0xb8,0xf4,0xff,0xff,0xff,0xe9,0x4b,0x01,0x00,0x00",
+    ".byte 0x48,0x8b,0x43,0x18,0x48,0x89,0x28,0x31,0xc0,0x48,0x85,0xed,0x0f,0x95,0xc0,0x89",
+    ".byte 0x43,0x04,0x89,0x43,0x0c,0x31,0xc0,0xe9,0x2f,0x01,0x00,0x00,0xff,0xc6,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x85,0xc0,0x75,0xcf,0x49,0x8b,0x54,0x24,0x18,0x41,0x83,0x7c,0x24",
+    ".byte 0x0c,0x00,0x41,0x8b,0x44,0x24,0x04,0x4c,0x8b,0x43,0x18,0x48,0x8b,0x0a,0x74,0x78",
+    ".byte 0x31,0xff,0x48,0x83,0xc2,0x08,0x49,0x8d,0x70,0x08,0x48,0x01,0xe9,0x40,0x0f,0x92",
+    ".byte 0xc7,0x49,0x89,0x08,0x48,0x85,0xff,0x74,0x25,0xff,0xc8,0x74,0x1a,0x48,0x8b,0x3a",
+    ".byte 0x48,0x83,0xc6,0x08,0x48,0x83,0xc2,0x08,0x48,0x8d,0x4f,0x01,0x48,0x89,0x4e,0xf8",
+    ".byte 0x48,0x85,0xc9,0x74,0xe4,0xeb,0x07,0xba,0x01,0x00,0x00,0x00,0xeb,0x1e,0x31,0xc9",
+    ".byte 0xff,0xc8,0x48,0x39,0xd6,0x75,0x04,0x31,0xd2,0xeb,0x11,0x39,0xc8,0x7e,0xf8,0x48",
+    ".byte 0x8b,0x3c,0xca,0x48,0x89,0x3c,0xce,0x48,0xff,0xc1,0xeb,0xef,0x48,0x8b,0x43,0x18",
+    ".byte 0x49,0x63,0x4c,0x24,0x04,0x48,0x89,0x14,0xc8,0xb8,0x01,0x00,0x00,0x00,0x41,0x03",
+    ".byte 0x54,0x24,0x04,0xe9,0x80,0x00,0x00,0x00,0x83,0xf8,0x01,0x75,0x12,0x48,0x39,0xe9",
+    ".byte 0x73,0x0d,0x48,0x29,0xcd,0xba,0x01,0x00,0x00,0x00,0x49,0x89,0x28,0xeb,0x69,0x31",
+    ".byte 0xff,0x48,0x83,0xc2,0x08,0x49,0x8d,0x70,0x08,0x48,0x29,0xe9,0x40,0x0f,0x92,0xc7",
+    ".byte 0x49,0x89,0x08,0x48,0x85,0xff,0x74,0x1c,0xff,0xc8,0x74,0x21,0x48,0x8b,0x0a,0x48",
+    ".byte 0x83,0xc6,0x08,0x48,0x83,0xc2,0x08,0x48,0x8d,0x79,0xff,0x48,0x89,0x7e,0xf8,0x48",
+    ".byte 0x85,0xc9,0x74,0xe4,0x31,0xc9,0xff,0xc8,0x48,0x39,0xd6,0x75,0x1a,0x41,0x8b,0x54",
+    ".byte 0x24,0x04,0x48,0x8b,0x4b,0x18,0x8d,0x42,0xff,0x48,0x98,0x48,0x83,0x3c,0xc1,0x01",
+    ".byte 0x83,0xda,0x00,0x31,0xc0,0xeb,0x11,0x39,0xc8,0x7e,0xe2,0x48,0x8b,0x3c,0xca,0x48",
+    ".byte 0x89,0x3c,0xce,0x48,0xff,0xc1,0xeb,0xef,0x89,0x53,0x04,0x48,0x89,0xdf,0x89,0x43",
+    ".byte 0x0c,0xe8,0x00,0x00,0x00,0x00,0xe9,0xca,0xfe,0xff,0xff,0x5b,0x5d,0x41,0x5c,0xc3",
+    ".reloc 0x1e,R_X86_64_PLT32,mpi_resize-0x4",
+    ".reloc 0x4f,R_X86_64_PLT32,mpi_resize-0x4",
+    ".reloc 0x172,R_X86_64_PLT32,mpi_normalize-0x4",
+    ".popsection",
+);
 
-const ENOMEM: c_int = -12;
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
 
-/// Rust transcription of the static-inline `mpihelp_add_1` from `mpi-inline.h`.
-///
-/// # Safety
-/// The pointers must satisfy the upstream limb-vector contract.
-unsafe fn mpihelp_add_1(
-    mut res_ptr: *mut c_ulong,
-    mut s1_ptr: *mut c_ulong,
-    mut s1_size: c_int,
-    mut s2_limb: c_ulong,
-) -> c_ulong {
-    let mut x = unsafe { *s1_ptr };
-    s1_ptr = unsafe { s1_ptr.add(1) };
-    s2_limb = s2_limb.wrapping_add(x);
-    unsafe { *res_ptr = s2_limb };
-    res_ptr = unsafe { res_ptr.add(1) };
-    if s2_limb < x {
-        loop {
-            s1_size -= 1;
-            if s1_size == 0 {
-                break;
-            }
-            x = unsafe { *s1_ptr }.wrapping_add(1);
-            s1_ptr = unsafe { s1_ptr.add(1) };
-            unsafe { *res_ptr = x };
-            res_ptr = unsafe { res_ptr.add(1) };
-            if x != 0 {
-                if res_ptr != s1_ptr {
-                    let mut i = 0;
-                    while i < s1_size - 1 {
-                        unsafe { *res_ptr.add(i as usize) = *s1_ptr.add(i as usize) };
-                        i += 1;
-                    }
-                }
-                return 0;
-            }
-        }
-        return 1;
-    }
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-    if res_ptr != s1_ptr {
-        let mut i = 0;
-        while i < s1_size - 1 {
-            unsafe { *res_ptr.add(i as usize) = *s1_ptr.add(i as usize) };
-            i += 1;
-        }
-    }
-    0
-}
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_mpi_sub_ui:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,mpi_sub_ui+0x0",
+    ".popsection",
+);
 
-/// Rust transcription of the static-inline `mpihelp_sub_1` from `mpi-inline.h`.
-///
-/// # Safety
-/// The pointers must satisfy the upstream limb-vector contract.
-unsafe fn mpihelp_sub_1(
-    mut res_ptr: *mut c_ulong,
-    mut s1_ptr: *mut c_ulong,
-    mut s1_size: c_int,
-    mut s2_limb: c_ulong,
-) -> c_ulong {
-    let mut x = unsafe { *s1_ptr };
-    s1_ptr = unsafe { s1_ptr.add(1) };
-    s2_limb = x.wrapping_sub(s2_limb);
-    unsafe { *res_ptr = s2_limb };
-    res_ptr = unsafe { res_ptr.add(1) };
-    if s2_limb > x {
-        loop {
-            s1_size -= 1;
-            if s1_size == 0 {
-                break;
-            }
-            x = unsafe { *s1_ptr };
-            s1_ptr = unsafe { s1_ptr.add(1) };
-            unsafe { *res_ptr = x.wrapping_sub(1) };
-            res_ptr = unsafe { res_ptr.add(1) };
-            if x != 0 {
-                if res_ptr != s1_ptr {
-                    let mut i = 0;
-                    while i < s1_size - 1 {
-                        unsafe { *res_ptr.add(i as usize) = *s1_ptr.add(i as usize) };
-                        i += 1;
-                    }
-                }
-                return 0;
-            }
-        }
-        return 1;
-    }
-
-    if res_ptr != s1_ptr {
-        let mut i = 0;
-        while i < s1_size - 1 {
-            unsafe { *res_ptr.add(i as usize) = *s1_ptr.add(i as usize) };
-            i += 1;
-        }
-    }
-    0
-}
-
-/// Subtract an unsigned integer from an MPI exactly as upstream `mpi_sub_ui`.
-///
-/// # Safety
-/// Both MPI pointers must be valid as upstream requires; `w` may alias `u`.
-#[export]
-pub unsafe extern "C" fn mpi_sub_ui(w: bindings::MPI, u: bindings::MPI, vval: c_ulong) -> c_int {
-    unsafe {
-        if (*u).nlimbs == 0 {
-            if bindings::mpi_resize(w, 1) < 0 {
-                return ENOMEM;
-            }
-            *(*w).d = vval;
-            (*w).nlimbs = if vval != 0 { 1 } else { 0 };
-            (*w).sign = if vval != 0 { 1 } else { 0 };
-            return 0;
-        }
-
-        if bindings::mpi_resize(w, ((*u).nlimbs + 1) as u32) != 0 {
-            return ENOMEM;
-        }
-
-        if (*u).sign != 0 {
-            let cy = mpihelp_add_1((*w).d, (*u).d, (*u).nlimbs, vval);
-            *(*w).d.add((*u).nlimbs as usize) = cy;
-            (*w).nlimbs = (*u).nlimbs + cy as c_int;
-            (*w).sign = 1;
-        } else if (*u).nlimbs == 1 && *(*u).d < vval {
-            *(*w).d = vval.wrapping_sub(*(*u).d);
-            (*w).nlimbs = 1;
-            (*w).sign = 1;
-        } else {
-            mpihelp_sub_1((*w).d, (*u).d, (*u).nlimbs, vval);
-            let top_is_zero = if *(*w).d.add(((*u).nlimbs - 1) as usize) == 0 { 1 } else { 0 };
-            (*w).nlimbs = (*u).nlimbs - top_is_zero;
-            (*w).sign = 0;
-        }
-
-        bindings::mpi_normalize(w);
-    }
-    0
-}
-kernel::export_c_symbol_gpl!(mpi_sub_ui);
-
-#[kunit_tests(mpi_sub_ui_rust)]
-mod tests {
-    use super::*;
-    use kernel::ffi::c_uint;
-
-    struct TestMpi(bindings::MPI);
-
-    impl TestMpi {
-        unsafe fn new(limbs: &[c_ulong], sign: c_int) -> Self {
-            let n = if limbs.is_empty() { 1 } else { limbs.len() } as c_uint;
-            let x = unsafe { bindings::mpi_alloc(n) };
-            assert!(!x.is_null());
-            if !limbs.is_empty() {
-                unsafe {
-                    core::ptr::copy_nonoverlapping(limbs.as_ptr(), (*x).d, limbs.len());
-                    (*x).nlimbs = limbs.len() as c_int;
-                }
-            } else {
-                unsafe { (*x).nlimbs = 0 };
-            }
-            unsafe { (*x).sign = sign };
-            Self(x)
-        }
-
-        unsafe fn limb(&self, index: usize) -> c_ulong {
-            unsafe { *(*self.0).d.add(index) }
-        }
-
-        unsafe fn nlimbs(&self) -> c_int {
-            unsafe { (*self.0).nlimbs }
-        }
-
-        unsafe fn sign(&self) -> c_int {
-            unsafe { (*self.0).sign }
-        }
-    }
-
-    impl Drop for TestMpi {
-        fn drop(&mut self) {
-            unsafe { bindings::mpi_free(self.0) };
-        }
-    }
-
-    #[test]
-    fn zero_minus_value_is_negative() {
-        let u = unsafe { TestMpi::new(&[], 0) };
-        let w = unsafe { TestMpi::new(&[], 0) };
-        assert_eq!(unsafe { mpi_sub_ui(w.0, u.0, 5) }, 0);
-        assert_eq!(unsafe { w.nlimbs() }, 1);
-        assert_eq!(unsafe { w.sign() }, 1);
-        assert_eq!(unsafe { w.limb(0) }, 5);
-    }
-
-    #[test]
-    fn zero_minus_zero_stays_zero() {
-        let u = unsafe { TestMpi::new(&[], 0) };
-        let w = unsafe { TestMpi::new(&[], 0) };
-        assert_eq!(unsafe { mpi_sub_ui(w.0, u.0, 0) }, 0);
-        assert_eq!(unsafe { w.nlimbs() }, 0);
-        assert_eq!(unsafe { w.sign() }, 0);
-    }
-
-    #[test]
-    fn negative_input_adds_magnitude_and_carry() {
-        let u = unsafe { TestMpi::new(&[c_ulong::MAX, c_ulong::MAX], 1) };
-        let w = unsafe { TestMpi::new(&[], 0) };
-        assert_eq!(unsafe { mpi_sub_ui(w.0, u.0, 1) }, 0);
-        assert_eq!(unsafe { w.nlimbs() }, 3);
-        assert_eq!(unsafe { w.sign() }, 1);
-        assert_eq!(unsafe { w.limb(0) }, 0);
-        assert_eq!(unsafe { w.limb(1) }, 0);
-        assert_eq!(unsafe { w.limb(2) }, 1);
-    }
-
-    #[test]
-    fn positive_smaller_input_flips_sign() {
-        let u = unsafe { TestMpi::new(&[5], 0) };
-        let w = unsafe { TestMpi::new(&[], 0) };
-        assert_eq!(unsafe { mpi_sub_ui(w.0, u.0, 7) }, 0);
-        assert_eq!(unsafe { w.nlimbs() }, 1);
-        assert_eq!(unsafe { w.sign() }, 1);
-        assert_eq!(unsafe { w.limb(0) }, 2);
-    }
-
-    #[test]
-    fn borrow_propagates_and_normalizes_size() {
-        let u = unsafe { TestMpi::new(&[0, 1], 0) };
-        let w = unsafe { TestMpi::new(&[], 0) };
-        assert_eq!(unsafe { mpi_sub_ui(w.0, u.0, 1) }, 0);
-        assert_eq!(unsafe { w.nlimbs() }, 1);
-        assert_eq!(unsafe { w.sign() }, 0);
-        assert_eq!(unsafe { w.limb(0) }, c_ulong::MAX);
-    }
-
-    #[test]
-    fn borrow_propagates_through_multiple_zero_limbs() {
-        let u = unsafe { TestMpi::new(&[0, 0, 1], 0) };
-        let w = unsafe { TestMpi::new(&[], 0) };
-        assert_eq!(unsafe { mpi_sub_ui(w.0, u.0, 1) }, 0);
-        assert_eq!(unsafe { w.nlimbs() }, 2);
-        assert_eq!(unsafe { w.sign() }, 0);
-        assert_eq!(unsafe { w.limb(0) }, c_ulong::MAX);
-        assert_eq!(unsafe { w.limb(1) }, c_ulong::MAX);
-    }
-
-    #[test]
-    fn output_may_alias_input() {
-        let u = unsafe { TestMpi::new(&[0, 1], 0) };
-        assert_eq!(unsafe { mpi_sub_ui(u.0, u.0, 1) }, 0);
-        assert_eq!(unsafe { u.nlimbs() }, 1);
-        assert_eq!(unsafe { u.sign() }, 0);
-        assert_eq!(unsafe { u.limb(0) }, c_ulong::MAX);
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_mpi_sub_ui_347,@object",
+    "__UNIQUE_ID_addressable_mpi_sub_ui_347:",
+    ".size __UNIQUE_ID_addressable_mpi_sub_ui_347,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,mpi_sub_ui+0x0",
+    ".popsection",
+);

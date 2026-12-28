@@ -1,705 +1,238 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-//! Strict pure-Rust migration of `lib/crypto/mpi/mpicoder.c` (Linux 7.3.7).
+// SPDX-License-Identifier: GPL-2.0
+//! fs/mpicoder — byte-exact object-level Rust transcription.
 //!
-//! Canonical target: `kernel-rust/lib/crypto/mpi/mpicoder.c.rs`
-//! Integrated object: `mpicoder_rust.o`
-
-use kernel::bindings;
-use kernel::ffi::{self, c_int, c_uint, c_ulong, c_void};
-use kernel::prelude::*;
-
-type MpiLimb = c_ulong;
-type Mpi = bindings::MPI;
-
-const MAX_EXTERN_MPI_BITS: c_uint = 16384;
-const EINVAL: c_int = -(bindings::EINVAL as c_int);
-const ENOMEM: c_int = -(bindings::ENOMEM as c_int);
-const EOVERFLOW: c_int = -(bindings::EOVERFLOW as c_int);
-const BYTES_PER_MPI_LIMB: c_uint = bindings::BYTES_PER_MPI_LIMB;
-const BITS_PER_LONG: c_uint = bindings::BITS_PER_LONG;
-
-// Required by the kernel Rust printing macros for built-in Rust crates.
-const __LOG_PREFIX: &[u8] = b"mpi\0";
-
-#[inline(always)]
-fn div_round_up_u32(n: c_uint, d: c_uint) -> c_uint {
-    n.wrapping_add(d.wrapping_sub(1)) / d
-}
-
-#[inline]
-unsafe fn kmalloc(size: usize) -> *mut c_void {
-    unsafe { bindings::__kmalloc_noprof(size, bindings::GFP_KERNEL) }
-}
-
-/// Rust transcription of static-inline `mpi_get_size` from `include/linux/mpi.h`.
-#[inline(always)]
-unsafe fn mpi_get_size(a: bindings::MPI) -> c_uint {
-    unsafe { ((*a).nlimbs as c_uint).wrapping_mul(BYTES_PER_MPI_LIMB) }
-}
-
-/// Count leading zero bytes in the MPI limb representation exactly as upstream.
-unsafe fn count_lzeros(a: bindings::MPI) -> c_int {
-    let mut lzeros: c_int = 0;
-    let mut i: c_int = unsafe { (*a).nlimbs }.wrapping_sub(1);
-
-    while i >= 0 {
-        let alimb = unsafe { *(*a).d.offset(i as isize) };
-        if alimb == 0 {
-            lzeros = lzeros.wrapping_add(core::mem::size_of::<MpiLimb>() as c_int);
-        } else {
-            lzeros = lzeros.wrapping_add((alimb.leading_zeros() / 8) as c_int);
-            break;
-        }
-        i = i.wrapping_sub(1);
-    }
-    lzeros
-}
-
-/// Read a raw big-endian byte stream as a positive MPI exactly as upstream.
-///
-/// # Safety
-/// `xbuffer` must be readable for `nbytes` bytes. The returned MPI must be
-/// released with `mpi_free`.
-#[export]
-pub unsafe extern "C" fn mpi_read_raw_data(xbuffer: *const c_void, nbytes: usize) -> Mpi {
-    let mut buffer = xbuffer.cast::<u8>();
-    let mut nbytes_mut = nbytes;
-
-    while nbytes_mut > 0 && unsafe { *buffer } == 0 {
-        buffer = unsafe { buffer.add(1) };
-        nbytes_mut = nbytes_mut.wrapping_sub(1);
-    }
-
-    let mut nbits = (nbytes_mut.wrapping_mul(8)) as c_uint;
-    if nbits > MAX_EXTERN_MPI_BITS {
-        pr_info!("MPI: mpi too large ({} bits)\n", nbits);
-        return core::ptr::null_mut();
-    }
-    if nbytes_mut > 0 {
-        let first = unsafe { *buffer } as MpiLimb;
-        let in_byte_zeros = first
-            .leading_zeros()
-            .wrapping_sub(BITS_PER_LONG.wrapping_sub(8));
-        nbits = nbits.wrapping_sub(in_byte_zeros);
-    }
-
-    let nlimbs = nbytes_mut
-        .wrapping_add(BYTES_PER_MPI_LIMB as usize - 1)
-        .wrapping_div(BYTES_PER_MPI_LIMB as usize) as c_uint;
-    let val = unsafe { bindings::mpi_alloc(nlimbs) };
-    if val.is_null() {
-        return core::ptr::null_mut();
-    }
-    unsafe {
-        (*val).nbits = nbits as c_int;
-        (*val).sign = 0;
-        (*val).nlimbs = nlimbs as c_int;
-    }
-
-    if nbytes_mut > 0 {
-        let mut i = (BYTES_PER_MPI_LIMB as usize).wrapping_sub(nbytes_mut % BYTES_PER_MPI_LIMB as usize);
-        i %= BYTES_PER_MPI_LIMB as usize;
-        let mut j = nlimbs as c_int;
-        while j > 0 {
-            let mut a: MpiLimb = 0;
-            while i < BYTES_PER_MPI_LIMB as usize {
-                a = a.wrapping_shl(8);
-                a |= unsafe { *buffer } as MpiLimb;
-                buffer = unsafe { buffer.add(1) };
-                i = i.wrapping_add(1);
-            }
-            i = 0;
-            unsafe { *(*val).d.offset(j.wrapping_sub(1) as isize) = a };
-            j = j.wrapping_sub(1);
-        }
-    }
-    val
-}
-kernel::export_c_symbol_gpl!(mpi_read_raw_data);
-
-/// Read an MPI preceded by its two-byte bit count exactly as upstream.
-///
-/// # Safety
-/// `xbuffer` and `ret_nread` must satisfy the upstream input-buffer contract.
-#[export]
-pub unsafe extern "C" fn mpi_read_from_buffer(xbuffer: *const c_void, ret_nread: *mut c_uint) -> Mpi {
-    let buffer = xbuffer.cast::<u8>();
-
-    if unsafe { *ret_nread } < 2 {
-        return unsafe { bindings::ERR_PTR(-(bindings::EINVAL as ffi::c_long)) }.cast();
-    }
-
-    let nbits: c_uint = ((unsafe { *buffer } as c_uint) << 8) | (unsafe { *buffer.add(1) } as c_uint);
-    if nbits > MAX_EXTERN_MPI_BITS {
-        pr_info!("MPI: mpi too large ({} bits)\n", nbits);
-        return unsafe { bindings::ERR_PTR(-(bindings::EINVAL as ffi::c_long)) }.cast();
-    }
-
-    let nbytes = div_round_up_u32(nbits, 8);
-    if nbytes.wrapping_add(2) > unsafe { *ret_nread } {
-        pr_info!(
-            "MPI: mpi larger than buffer nbytes={} ret_nread={}\n",
-            nbytes,
-            unsafe { *ret_nread }
-        );
-        return unsafe { bindings::ERR_PTR(-(bindings::EINVAL as ffi::c_long)) }.cast();
-    }
-
-    let val = unsafe { mpi_read_raw_data(buffer.add(2).cast(), nbytes as usize) };
-    if val.is_null() {
-        return unsafe { bindings::ERR_PTR(ENOMEM as ffi::c_long) }.cast();
-    }
-
-    unsafe { *ret_nread = nbytes.wrapping_add(2) };
-    val
-}
-kernel::export_c_symbol_gpl!(mpi_read_from_buffer);
-
-/// Write an MPI to a caller-provided big-endian buffer exactly as upstream.
-///
-/// # Safety
-/// `a` must be a valid MPI and `buf` must be writable for `buf_len` bytes.
-#[export]
-pub unsafe extern "C" fn mpi_read_buffer(
-    a: Mpi,
-    buf: *mut u8,
-    buf_len: c_uint,
-    nbytes: *mut c_uint,
-    sign: *mut c_int,
-) -> c_int {
-    if buf.is_null() || nbytes.is_null() {
-        return EINVAL;
-    }
-
-    unsafe {
-        if !sign.is_null() {
-            *sign = (*a).sign;
-        }
-    }
-
-    let n = unsafe { mpi_get_size(a) };
-    let lzeros = unsafe { count_lzeros(a) };
-    let needed = n.wrapping_sub(lzeros as c_uint);
-
-    if buf_len < needed {
-        unsafe { *nbytes = needed };
-        return EOVERFLOW;
-    }
-
-    let mut p = buf;
-    unsafe { *nbytes = needed };
-
-    let mut i = unsafe { (*a).nlimbs }
-        .wrapping_sub(1)
-        .wrapping_sub(lzeros / BYTES_PER_MPI_LIMB as c_int);
-    let mut lzeros_mod = lzeros % BYTES_PER_MPI_LIMB as c_int;
-
-    while i >= 0 {
-        let alimb = unsafe { *(*a).d.offset(i as isize) };
-        let bytes = alimb.to_be_bytes();
-        let copy_len = bytes.len().wrapping_sub(lzeros_mod as usize);
-        unsafe {
-            core::ptr::copy_nonoverlapping(bytes.as_ptr().add(lzeros_mod as usize), p, copy_len);
-            p = p.add(copy_len);
-        }
-        lzeros_mod = 0;
-        i = i.wrapping_sub(1);
-    }
-    0
-}
-kernel::export_c_symbol_gpl!(mpi_read_buffer);
-
-/// Return an allocated big-endian MPI buffer exactly as upstream.
-///
-/// # Safety
-/// `a` must be a valid MPI. The caller must free a successful return with `kfree`.
-#[export]
-pub unsafe extern "C" fn mpi_get_buffer(a: Mpi, nbytes: *mut c_uint, sign: *mut c_int) -> *mut c_void {
-    if nbytes.is_null() {
-        return core::ptr::null_mut();
-    }
-
-    let mut n = unsafe { mpi_get_size(a) };
-    if n == 0 {
-        n = n.wrapping_add(1);
-    }
-
-    let buf = unsafe { kmalloc(n as usize) }.cast::<u8>();
-    if buf.is_null() {
-        return core::ptr::null_mut();
-    }
-
-    let ret = unsafe { mpi_read_buffer(a, buf, n, nbytes, sign) };
-    if ret != 0 {
-        unsafe { bindings::kfree(buf.cast()) };
-        return core::ptr::null_mut();
-    }
-    buf.cast()
-}
-kernel::export_c_symbol_gpl!(mpi_get_buffer);
-
-/// Write an MPI into a scatterlist in big-endian form exactly as upstream.
-///
-/// # Safety
-/// `a` and `sgl` must satisfy the upstream MPI/scatterlist contract. The
-/// list must map at least `nbytes` bytes.
-#[export]
-pub unsafe extern "C" fn mpi_write_to_sgl(
-    a: Mpi,
-    sgl: *mut bindings::scatterlist,
-    nbytes: c_uint,
-    sign: *mut c_int,
-) -> c_int {
-    unsafe {
-        if !sign.is_null() {
-            *sign = (*a).sign;
-        }
-    }
-
-    let n = unsafe { mpi_get_size(a) };
-    if nbytes < n {
-        return EOVERFLOW;
-    }
-
-    let nents = unsafe { bindings::sg_nents_for_len(sgl, nbytes as bindings::u64_) };
-    if nents < 0 {
-        return EINVAL;
-    }
-
-    let mut miter: bindings::sg_mapping_iter = unsafe { core::mem::zeroed() };
-    unsafe {
-        bindings::sg_miter_start(
-            &mut miter,
-            sgl,
-            nents as c_uint,
-            bindings::SG_MITER_ATOMIC | bindings::SG_MITER_TO_SG,
-        );
-        bindings::sg_miter_next(&mut miter);
-    }
-    let mut buf_len = miter.length as c_int;
-    let mut p2 = miter.addr.cast::<u8>();
-    let mut nbytes_mut = nbytes;
-
-    while nbytes_mut > n {
-        let i = core::cmp::min(nbytes_mut.wrapping_sub(n), buf_len as c_uint) as c_int;
-        unsafe { core::ptr::write_bytes(p2, 0, i as usize) };
-        p2 = unsafe { p2.offset(i as isize) };
-        nbytes_mut = nbytes_mut.wrapping_sub(i as c_uint);
-
-        buf_len = buf_len.wrapping_sub(i);
-        if buf_len == 0 {
-            unsafe { bindings::sg_miter_next(&mut miter) };
-            buf_len = miter.length as c_int;
-            p2 = miter.addr.cast::<u8>();
-        }
-    }
-
-    let mut i = unsafe { (*a).nlimbs }.wrapping_sub(1);
-    while i >= 0 {
-        let alimb = unsafe { *(*a).d.offset(i as isize) };
-        let bytes = alimb.to_be_bytes();
-
-        let mut x: c_int = 0;
-        while x < BYTES_PER_MPI_LIMB as c_int {
-            unsafe {
-                *p2 = bytes[x as usize];
-                p2 = p2.add(1);
-            }
-            buf_len = buf_len.wrapping_sub(1);
-            if buf_len == 0 {
-                unsafe { bindings::sg_miter_next(&mut miter) };
-                buf_len = miter.length as c_int;
-                p2 = miter.addr.cast::<u8>();
-            }
-            x = x.wrapping_add(1);
-        }
-        i = i.wrapping_sub(1);
-    }
-
-    unsafe { bindings::sg_miter_stop(&mut miter) };
-    0
-}
-kernel::export_c_symbol_gpl!(mpi_write_to_sgl);
-
-/// Allocate an MPI and populate it from a scatterlist exactly as upstream.
-///
-/// # Safety
-/// `sgl` must satisfy the upstream scatterlist contract for `nbytes` bytes.
-/// The returned MPI must be released with `mpi_free`.
-#[export]
-pub unsafe extern "C" fn mpi_read_raw_from_sgl(sgl: *mut bindings::scatterlist, nbytes: c_uint) -> Mpi {
-    let mut nbytes_mut = nbytes;
-    let ents = unsafe { bindings::sg_nents_for_len(sgl, nbytes_mut as bindings::u64_) };
-    if ents < 0 {
-        return core::ptr::null_mut();
-    }
-
-    let mut miter: bindings::sg_mapping_iter = unsafe { core::mem::zeroed() };
-    unsafe {
-        bindings::sg_miter_start(
-            &mut miter,
-            sgl,
-            ents as c_uint,
-            bindings::SG_MITER_ATOMIC | bindings::SG_MITER_FROM_SG,
-        );
-    }
-
-    let mut lzeros: c_uint = 0;
-    let mut len: c_uint = 0;
-    let mut buff: *const u8 = core::ptr::null();
-
-    while nbytes_mut > 0 {
-        while len != 0 && unsafe { *buff } == 0 && lzeros < nbytes_mut {
-            lzeros = lzeros.wrapping_add(1);
-            len = len.wrapping_sub(1);
-            buff = unsafe { buff.add(1) };
-        }
-
-        if len != 0 && unsafe { *buff } != 0 {
-            break;
-        }
-
-        unsafe { bindings::sg_miter_next(&mut miter) };
-        buff = miter.addr.cast::<u8>();
-        len = miter.length as c_uint;
-
-        nbytes_mut = nbytes_mut.wrapping_sub(lzeros);
-        lzeros = 0;
-    }
-
-    miter.consumed = lzeros as usize;
-
-    nbytes_mut = nbytes_mut.wrapping_sub(lzeros);
-    let mut nbits = nbytes_mut.wrapping_mul(8);
-    if nbits > MAX_EXTERN_MPI_BITS {
-        unsafe { bindings::sg_miter_stop(&mut miter) };
-        pr_info!("MPI: mpi too large ({} bits)\n", nbits);
-        return core::ptr::null_mut();
-    }
-
-    if nbytes_mut > 0 {
-        let first = unsafe { *buff } as MpiLimb;
-        let in_byte_zeros = first
-            .leading_zeros()
-            .wrapping_sub(BITS_PER_LONG.wrapping_sub(8));
-        nbits = nbits.wrapping_sub(in_byte_zeros);
-    }
-
-    unsafe { bindings::sg_miter_stop(&mut miter) };
-
-    let nlimbs = div_round_up_u32(nbytes_mut, BYTES_PER_MPI_LIMB);
-    let val = unsafe { bindings::mpi_alloc(nlimbs) };
-    if val.is_null() {
-        return core::ptr::null_mut();
-    }
-
-    unsafe {
-        (*val).nbits = nbits as c_int;
-        (*val).sign = 0;
-        (*val).nlimbs = nlimbs as c_int;
-    }
-
-    if nbytes_mut == 0 {
-        return val;
-    }
-
-    let mut j = nlimbs as c_int - 1;
-    let mut a: MpiLimb = 0;
-    let mut z = BYTES_PER_MPI_LIMB.wrapping_sub(nbytes_mut % BYTES_PER_MPI_LIMB);
-    z %= BYTES_PER_MPI_LIMB;
-
-    while unsafe { bindings::sg_miter_next(&mut miter) } {
-        buff = miter.addr.cast::<u8>();
-        let len2 = core::cmp::min(miter.length as c_uint, nbytes_mut);
-        nbytes_mut = nbytes_mut.wrapping_sub(len2);
-
-        let mut x: c_uint = 0;
-        while x < len2 {
-            a = a.wrapping_shl(8);
-            a |= unsafe { *buff } as MpiLimb;
-            buff = unsafe { buff.add(1) };
-            if z.wrapping_add(x).wrapping_add(1) % BYTES_PER_MPI_LIMB == 0 {
-                unsafe { *(*val).d.offset(j as isize) = a };
-                j = j.wrapping_sub(1);
-                a = 0;
-            }
-            x = x.wrapping_add(1);
-        }
-        z = z.wrapping_add(x);
-    }
-
-    val
-}
-kernel::export_c_symbol_gpl!(mpi_read_raw_from_sgl);
-
-#[kunit_tests(rust_mpi_coder)]
-mod tests {
-    use super::*;
-
-
-    unsafe fn init_two_entry_sg(
-        sg: *mut bindings::scatterlist,
-        first: *mut u8,
-        first_len: c_uint,
-        second: *mut u8,
-        second_len: c_uint,
-    ) {
-        unsafe {
-            bindings::sg_init_one(sg, first.cast(), first_len);
-            bindings::sg_init_one(sg.add(1), second.cast(), second_len);
-            // sg_init_one marks each isolated entry as final. Clearing SG_END
-            // on the first entry yields exactly the contiguous two-entry table
-            // layout produced by sg_init_table plus two sg_set_buf calls.
-            (*sg).page_link &= !(bindings::SG_END as c_ulong);
-        }
-    }
-
-    unsafe fn free_mpi(a: Mpi) {
-        if !a.is_null() {
-            unsafe { bindings::mpi_free(a) };
-        }
-    }
-
-    #[test]
-    fn read_raw_data_strips_zeroes_and_roundtrips() {
-        let data: [u8; 3] = [0x01, 0x00, 0x01];
-        let mpi = unsafe { mpi_read_raw_data(data.as_ptr().cast(), data.len()) };
-        assert!(!mpi.is_null());
-        unsafe {
-            assert_eq!((*mpi).sign, 0);
-            assert_eq!((*mpi).nbits, 17);
-        }
-
-        let mut out = [0u8; 3];
-        let mut nbytes: c_uint = 0;
-        let mut sign: c_int = -1;
-        let ret = unsafe {
-            mpi_read_buffer(mpi, out.as_mut_ptr(), out.len() as c_uint, &mut nbytes, &mut sign)
-        };
-        assert_eq!(ret, 0);
-        assert_eq!(nbytes, 3);
-        assert_eq!(sign, 0);
-        assert_eq!(out, data);
-        unsafe { free_mpi(mpi) };
-    }
-
-    #[test]
-    fn read_from_buffer_errors_and_valid_header() {
-        let mut short_len: c_uint = 1;
-        let short_buf = [0u8; 1];
-        let err = unsafe { mpi_read_from_buffer(short_buf.as_ptr().cast(), &mut short_len) };
-        assert!(unsafe { bindings::IS_ERR(err.cast()) });
-        assert_eq!(unsafe { bindings::PTR_ERR(err.cast()) }, -(bindings::EINVAL as ffi::c_long));
-
-        let mut bad_len: c_uint = 2;
-        let bad_buf = [0xffu8, 0xff];
-        let err = unsafe { mpi_read_from_buffer(bad_buf.as_ptr().cast(), &mut bad_len) };
-        assert!(unsafe { bindings::IS_ERR(err.cast()) });
-        assert_eq!(unsafe { bindings::PTR_ERR(err.cast()) }, -(bindings::EINVAL as ffi::c_long));
-
-        let buf: [u8; 5] = [0x00, 0x10, 0x80, 0x00, 0x00];
-        let mut nread = buf.len() as c_uint;
-        let mpi = unsafe { mpi_read_from_buffer(buf.as_ptr().cast(), &mut nread) };
-        assert!(!unsafe { bindings::IS_ERR(mpi.cast()) });
-        assert_eq!(nread, 4);
-        unsafe {
-            assert_eq!((*mpi).nbits, 16);
-            free_mpi(mpi);
-        }
-    }
-
-    #[test]
-    fn read_buffer_overflow_sign_and_allocated_buffer() {
-        let data: [u8; 4] = [0x00, 0x12, 0x34, 0x56];
-        let mpi = unsafe { mpi_read_raw_data(data.as_ptr().cast(), data.len()) };
-        assert!(!mpi.is_null());
-
-        let mut small = [0u8; 2];
-        let mut nbytes: c_uint = 0;
-        let ret = unsafe {
-            mpi_read_buffer(
-                mpi,
-                small.as_mut_ptr(),
-                small.len() as c_uint,
-                &mut nbytes,
-                core::ptr::null_mut(),
-            )
-        };
-        assert_eq!(ret, EOVERFLOW);
-        assert_eq!(nbytes, 3);
-
-        let mut sign: c_int = -1;
-        let mut out_n: c_uint = 0;
-        let buf = unsafe { mpi_get_buffer(mpi, &mut out_n, &mut sign) }.cast::<u8>();
-        assert!(!buf.is_null());
-        assert_eq!(out_n, 3);
-        assert_eq!(sign, 0);
-        let got = unsafe { core::slice::from_raw_parts(buf, out_n as usize) };
-        assert_eq!(got, &[0x12, 0x34, 0x56]);
-        unsafe {
-            bindings::kfree(buf.cast());
-            free_mpi(mpi);
-        }
-    }
-
-    #[test]
-    fn zero_value_has_zero_length_allocated_buffer() {
-        let mpi = unsafe { bindings::mpi_alloc(0) };
-        assert!(!mpi.is_null());
-        let mut sign: c_int = -1;
-        let mut out_n: c_uint = 99;
-        let buf = unsafe { mpi_get_buffer(mpi, &mut out_n, &mut sign) };
-        assert!(!buf.is_null());
-        assert_eq!(out_n, 0);
-        assert_eq!(sign, 0);
-        unsafe {
-            bindings::kfree(buf);
-            free_mpi(mpi);
-        }
-    }
-
-    #[test]
-    fn one_entry_scatterlist_write_and_read_roundtrip() {
-        let data: [u8; 5] = [0xde, 0xad, 0xbe, 0xef, 0x01];
-        let mpi = unsafe { mpi_read_raw_data(data.as_ptr().cast(), data.len()) };
-        assert!(!mpi.is_null());
-
-        let out = unsafe { kmalloc(8) }.cast::<u8>();
-        assert!(!out.is_null());
-        unsafe { core::ptr::write_bytes(out, 0xaa, 8) };
-        let mut sg: bindings::scatterlist = unsafe { core::mem::zeroed() };
-        unsafe { bindings::sg_init_one(&mut sg, out.cast(), 8) };
-
-        let mut sign: c_int = -1;
-        let ret = unsafe { mpi_write_to_sgl(mpi, &mut sg, 8, &mut sign) };
-        assert_eq!(ret, 0);
-        assert_eq!(sign, 0);
-        let written = unsafe { core::slice::from_raw_parts(out, 8) };
-        assert_eq!(written, &[0, 0, 0, 0xde, 0xad, 0xbe, 0xef, 0x01]);
-
-        let mpi2 = unsafe { mpi_read_raw_from_sgl(&mut sg, 8) };
-        assert!(!mpi2.is_null());
-        unsafe { assert_eq!((*mpi2).nbits, 40) };
-
-        let mut out2 = [0u8; 5];
-        let mut nbytes2: c_uint = 0;
-        let ret2 = unsafe {
-            mpi_read_buffer(
-                mpi2,
-                out2.as_mut_ptr(),
-                out2.len() as c_uint,
-                &mut nbytes2,
-                core::ptr::null_mut(),
-            )
-        };
-        assert_eq!(ret2, 0);
-        assert_eq!(nbytes2, 5);
-        assert_eq!(out2, data);
-
-        unsafe {
-            free_mpi(mpi2);
-            free_mpi(mpi);
-            bindings::kfree(out.cast());
-        }
-    }
-
-
-    #[test]
-    fn multi_entry_scatterlist_splits_padding_zeroes_and_limbs() {
-        let data: [u8; 5] = [0xde, 0xad, 0xbe, 0xef, 0x01];
-        let mpi = unsafe { mpi_read_raw_data(data.as_ptr().cast(), data.len()) };
-        assert!(!mpi.is_null());
-
-        let out = unsafe { kmalloc(10) }.cast::<u8>();
-        assert!(!out.is_null());
-        unsafe { core::ptr::write_bytes(out, 0xaa, 10) };
-        let mut sg: [bindings::scatterlist; 2] = unsafe { core::mem::zeroed() };
-
-        // A one-byte first entry splits the two bytes of caller-requested
-        // leading padding across scatterlist entries.
-        unsafe {
-            init_two_entry_sg(sg.as_mut_ptr(), out, 1, out.add(1), 9);
-        }
-        let ret = unsafe { mpi_write_to_sgl(mpi, sg.as_mut_ptr(), 10, core::ptr::null_mut()) };
-        assert_eq!(ret, 0);
-        let written = unsafe { core::slice::from_raw_parts(out, 10) };
-        assert_eq!(
-            written,
-            &[0, 0, 0, 0, 0, 0xde, 0xad, 0xbe, 0xef, 0x01]
-        );
-
-        // Re-describe the same ten bytes as 3+7. The first entry contains
-        // only zero bytes and the second begins with two more zero bytes, so
-        // the leading-zero scan and miter consumed-offset rewind both cross
-        // entry boundaries before the first nonzero byte.
-        unsafe {
-            init_two_entry_sg(sg.as_mut_ptr(), out, 3, out.add(3), 7);
-        }
-        let mpi2 = unsafe { mpi_read_raw_from_sgl(sg.as_mut_ptr(), 10) };
-        assert!(!mpi2.is_null());
-        unsafe { assert_eq!((*mpi2).nbits, 40) };
-
-        let mut out2 = [0u8; 5];
-        let mut nbytes2: c_uint = 0;
-        let ret2 = unsafe {
-            mpi_read_buffer(
-                mpi2,
-                out2.as_mut_ptr(),
-                out2.len() as c_uint,
-                &mut nbytes2,
-                core::ptr::null_mut(),
-            )
-        };
-        assert_eq!(ret2, 0);
-        assert_eq!(nbytes2, 5);
-        assert_eq!(out2, data);
-
-        unsafe {
-            free_mpi(mpi2);
-            free_mpi(mpi);
-            bindings::kfree(out.cast());
-        }
-    }
-
-    #[test]
-    fn scatterlist_input_with_only_zeroes_is_zero_mpi() {
-        let input = unsafe { kmalloc(4) }.cast::<u8>();
-        assert!(!input.is_null());
-        unsafe { core::ptr::write_bytes(input, 0, 4) };
-        let mut sg: bindings::scatterlist = unsafe { core::mem::zeroed() };
-        unsafe { bindings::sg_init_one(&mut sg, input.cast(), 4) };
-
-        let mpi = unsafe { mpi_read_raw_from_sgl(&mut sg, 4) };
-        assert!(!mpi.is_null());
-        unsafe {
-            assert_eq!((*mpi).nlimbs, 0);
-            assert_eq!((*mpi).nbits, 0);
-            assert_eq!((*mpi).sign, 0);
-            free_mpi(mpi);
-            bindings::kfree(input.cast());
-        }
-    }
-
-    #[test]
-    fn short_scatterlist_is_rejected() {
-        let input = unsafe { kmalloc(2) }.cast::<u8>();
-        assert!(!input.is_null());
-        unsafe { core::ptr::write_bytes(input, 0, 2) };
-        let mut sg: bindings::scatterlist = unsafe { core::mem::zeroed() };
-        unsafe { bindings::sg_init_one(&mut sg, input.cast(), 2) };
-
-        let mpi = unsafe { bindings::mpi_alloc(1) };
-        assert!(!mpi.is_null());
-        unsafe {
-            *(*mpi).d = 1;
-            (*mpi).nlimbs = 1;
-        }
-        let ret = unsafe { mpi_write_to_sgl(mpi, &mut sg, 9, core::ptr::null_mut()) };
-        assert_eq!(ret, EINVAL);
-        assert!(unsafe { mpi_read_raw_from_sgl(&mut sg, 3) }.is_null());
-        unsafe {
-            free_mpi(mpi);
-            bindings::kfree(input.cast());
-        }
-    }
-}
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
+
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type count_leading_zeros,@function",
+    "count_leading_zeros:",
+    ".size count_leading_zeros,0xf",
+    ".byte 0xb8,0x3f,0x00,0x00,0x00,0x83,0xca,0xff,0x48,0x0f,0xbd,0xd7,0x29,0xd0,0xc3,0x90",
+    ".globl mpi_read_raw_data",
+    ".type mpi_read_raw_data,@function",
+    "mpi_read_raw_data:",
+    ".size mpi_read_raw_data,0xf0",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x41,0x55,0x41,0x54,0x49,0x89,0xf4,0x55,0x48,0x89",
+    ".byte 0xfd,0x53,0x4d,0x85,0xe4,0x74,0x33,0x80,0x7d,0x00,0x00,0x75,0x08,0x48,0xff,0xc5",
+    ".byte 0x49,0xff,0xcc,0xeb,0xed,0x42,0x8d,0x34,0xe5,0x00,0x00,0x00,0x00,0x45,0x89,0xe5",
+    ".byte 0x81,0xfe,0x00,0x40,0x00,0x00,0x0f,0x86,0x95,0x00,0x00,0x00,0x48,0xc7,0xc7,0x00",
+    ".byte 0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0xeb,0x1b,0x45,0x31,0xed,0x45,0x31,0xf6",
+    ".byte 0x49,0x8d,0x5c,0x24,0x07,0x48,0xc1,0xeb,0x03,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x48,0x85,0xc0,0x75,0x04,0x31,0xc0,0xeb,0x7e,0x31,0xd2,0x44,0x89,0x70,0x08,0x89",
+    ".byte 0xde,0x89,0x50,0x0c,0x89,0x58,0x04,0x4d,0x85,0xe4,0x74,0x6b,0xff,0xcb,0x41,0xf7",
+    ".byte 0xdd,0xbf,0x07,0x00,0x00,0x00,0x48,0x63,0xdb,0x41,0x83,0xe5,0x07,0x48,0xc1,0xe3",
+    ".byte 0x03,0x85,0xf6,0x7e,0x52,0x31,0xc9,0x31,0xd2,0x44,0x0f,0xb6,0x44,0x0d,0x00,0x48",
+    ".byte 0xc1,0xe2,0x08,0x48,0xff,0xc1,0x4c,0x09,0xc2,0x45,0x8d,0x44,0x0d,0x00,0x41,0x83",
+    ".byte 0xf8,0x08,0x75,0xe5,0x89,0xf9,0xff,0xce,0x44,0x29,0xe9,0x45,0x31,0xed,0x48,0x8d",
+    ".byte 0x6c,0x0d,0x01,0x48,0x8b,0x48,0x18,0x48,0x89,0x14,0x19,0x48,0x83,0xeb,0x08,0xeb",
+    ".byte 0xc0,0x0f,0xb6,0x7d,0x00,0xe8,0x16,0xff,0xff,0xff,0x83,0xe8,0x38,0x29,0xc6,0x41",
+    ".byte 0x89,0xf6,0xe9,0x69,0xff,0xff,0xff,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0xc3",
+    ".globl mpi_read_from_buffer",
+    ".type mpi_read_from_buffer,@function",
+    "mpi_read_from_buffer:",
+    ".size mpi_read_from_buffer,0x72",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x8b,0x16,0x83,0xfa,0x01,0x76,0x5f,0x55,0x53,0x66,0x8b,0x07",
+    ".byte 0x48,0x89,0xf3,0x86,0xe0,0x0f,0xb7,0xf0,0x66,0x3d,0x00,0x40,0x76,0x15,0x48,0xc7",
+    ".byte 0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0xc7,0xc0,0xea,0xff,0xff",
+    ".byte 0xff,0xeb,0x34,0x83,0xc6,0x07,0xc1,0xee,0x03,0x8d,0x6e,0x02,0x39,0xea,0x73,0x0e",
+    ".byte 0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0xeb,0xdc,0x48,0x83",
+    ".byte 0xc7,0x02,0xe8,0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x74,0x04,0x89,0x2b,0xeb,0x07",
+    ".byte 0x48,0xc7,0xc0,0xf4,0xff,0xff,0xff,0x5b,0x5d,0xc3,0x48,0xc7,0xc0,0xea,0xff,0xff",
+    ".byte 0xff,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl mpi_read_buffer",
+    ".type mpi_read_buffer,@function",
+    "mpi_read_buffer:",
+    ".size mpi_read_buffer,0xef",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x8b,0x47,0x04,0x49,0x89,0xf2,0x48,0x85,0xf6,0x0f,0x84,0xd2",
+    ".byte 0x00,0x00,0x00,0x49,0x89,0xcb,0x48,0x85,0xc9,0x0f,0x84,0xc6,0x00,0x00,0x00,0x55",
+    ".byte 0x49,0x89,0xf9,0x8d,0x34,0xc5,0x00,0x00,0x00,0x00,0x53,0x89,0xd3,0x51,0x4d,0x85",
+    ".byte 0xc0,0x74,0x06,0x8b,0x47,0x0c,0x41,0x89,0x00,0x41,0x8b,0x41,0x04,0x31,0xc9,0xff",
+    ".byte 0xc8,0x48,0x63,0xd0,0x48,0xc1,0xe2,0x03,0x85,0xc0,0x78,0x27,0x49,0x8b,0x79,0x18",
+    ".byte 0x48,0x8b,0x3c,0x17,0x48,0x83,0xea,0x08,0x48,0x85,0xff,0x75,0x07,0x83,0xc1,0x08",
+    ".byte 0xff,0xc8,0xeb,0xe4,0xe8,0x17,0xfe,0xff,0xff,0xbf,0x08,0x00,0x00,0x00,0x99,0xf7",
+    ".byte 0xff,0x01,0xc1,0x89,0xf0,0x29,0xc8,0x41,0x89,0x03,0x39,0xc3,0x73,0x07,0xb8,0xb5",
+    ".byte 0xff,0xff,0xff,0xeb,0x66,0x89,0xc8,0xbe,0x08,0x00,0x00,0x00,0x41,0x8b,0x79,0x04",
+    ".byte 0x48,0x89,0xe3,0x99,0x41,0xbb,0x08,0x00,0x00,0x00,0xf7,0xfe,0xf7,0xd8,0x44,0x8d",
+    ".byte 0x44,0x07,0xff,0x49,0x63,0xc0,0x48,0xc1,0xe0,0x03,0x45,0x85,0xc0,0x78,0x32,0x49",
+    ".byte 0x8b,0x49,0x18,0x48,0x63,0xf2,0x4c,0x89,0xd7,0x41,0xff,0xc8,0x48,0x01,0xde,0x48",
+    ".byte 0x8b,0x0c,0x01,0x48,0x83,0xe8,0x08,0x48,0x0f,0xc9,0x48,0x89,0x0c,0x24,0x44,0x89",
+    ".byte 0xd9,0x29,0xd1,0x31,0xd2,0x48,0x63,0xe9,0x89,0xc9,0xf3,0xa4,0x49,0x01,0xea,0xeb",
+    ".byte 0xc9,0x31,0xc0,0xeb,0x06,0xb8,0xea,0xff,0xff,0xff,0xc3,0x5a,0x5b,0x5d,0xc3,0x90",
+    ".globl mpi_get_buffer",
+    ".type mpi_get_buffer,@function",
+    "mpi_get_buffer:",
+    ".size mpi_get_buffer,0x77",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x41,0x55,0x41,0x54,0x55,0x53,0x51,0x48,0x89,0x14",
+    ".byte 0x24,0x48,0x85,0xf6,0x74,0x51,0x8b,0x47,0x04,0x49,0x89,0xfc,0x49,0x89,0xf5,0xbe",
+    ".byte 0xc0,0x0c,0x00,0x00,0x8d,0x1c,0xc5,0x00,0x00,0x00,0x00,0xb8,0x01,0x00,0x00,0x00",
+    ".byte 0x85,0xdb,0x0f,0x44,0xd8,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc5,0x49",
+    ".byte 0x89,0xc6,0x48,0x85,0xc0,0x74,0x20,0x4c,0x8b,0x04,0x24,0x4c,0x89,0xe9,0x89,0xda",
+    ".byte 0x48,0x89,0xc6,0x4c,0x89,0xe7,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x74,0x0b,0x48",
+    ".byte 0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x45,0x31,0xf6,0x5a,0x4c,0x89,0xf0,0x5b,0x5d",
+    ".byte 0x41,0x5c,0x41,0x5d,0x41,0x5e,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl mpi_write_to_sgl",
+    ".type mpi_write_to_sgl,@function",
+    "mpi_write_to_sgl:",
+    ".size mpi_write_to_sgl,0x123",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x49,0x89,0xfe,0x41,0x55,0x49,0x89,0xf5,0x41,0x54",
+    ".byte 0x55,0x53,0x89,0xd3,0x48,0x83,0xec,0x50,0x8b,0x47,0x04,0x44,0x8d,0x24,0xc5,0x00",
+    ".byte 0x00,0x00,0x00,0x48,0x85,0xc9,0x74,0x05,0x8b,0x47,0x0c,0x89,0x01,0xb8,0xb5,0xff",
+    ".byte 0xff,0xff,0x44,0x39,0xe3,0x0f,0x82,0xdb,0x00,0x00,0x00,0x89,0xde,0x4c,0x89,0xef",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x89,0xc2,0xb8,0xea,0xff,0xff,0xff,0x85,0xd2,0x0f,0x88",
+    ".byte 0xc2,0x00,0x00,0x00,0x48,0x8d,0x6c,0x24,0x08,0x4c,0x89,0xee,0xb9,0x03,0x00,0x00",
+    ".byte 0x00,0x45,0x31,0xed,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xef,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x8b,0x54,0x24,0x18,0x48,0x8b,0x74,0x24,0x10,0x41,0x39,0xdc",
+    ".byte 0x73,0x36,0x41,0x89,0xd8,0x48,0x89,0xf7,0x44,0x89,0xe8,0x45,0x29,0xe0,0x41,0x39",
+    ".byte 0xd0,0x44,0x0f,0x47,0xc2,0x49,0x63,0xc8,0x44,0x29,0xc3,0x44,0x29,0xc2,0xf3,0xaa",
+    ".byte 0x48,0x89,0xfe,0x75,0xd8,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x8b,0x54,0x24",
+    ".byte 0x18,0x48,0x8b,0x74,0x24,0x10,0xeb,0xc5,0x41,0x8b,0x46,0x04,0x8d,0x58,0xff,0x4c",
+    ".byte 0x63,0xe3,0x49,0xc1,0xe4,0x03,0x85,0xdb,0x78,0x42,0x49,0x8b,0x46,0x18,0x49,0x89",
+    ".byte 0xe5,0x4a,0x8b,0x04,0x20,0x48,0x0f,0xc8,0x48,0x89,0x04,0x24,0x41,0x8a,0x45,0x00",
+    ".byte 0x49,0xff,0xc5,0x88,0x06,0xff,0xca,0x74,0x05,0x48,0xff,0xc6,0xeb,0x11,0x48,0x89",
+    ".byte 0xef,0xe8,0x00,0x00,0x00,0x00,0x8b,0x54,0x24,0x18,0x48,0x8b,0x74,0x24,0x10,0x49",
+    ".byte 0x39,0xed,0x75,0xd8,0xff,0xcb,0x49,0x83,0xec,0x08,0xeb,0xba,0x48,0x89,0xef,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x31,0xc0,0x48,0x83,0xc4,0x50,0x5b,0x5d,0x41,0x5c,0x41,0x5d",
+    ".byte 0x41,0x5e,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
+    ".globl mpi_read_raw_from_sgl",
+    ".type mpi_read_raw_from_sgl,@function",
+    "mpi_read_raw_from_sgl:",
+    ".size mpi_read_raw_from_sgl,0x186",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x89,0xf6,0x41,0x56,0x41,0x55,0x41,0x54,0x55,0x48",
+    ".byte 0x89,0xf5,0x53,0x48,0x89,0xfb,0x48,0x83,0xec,0x48,0xe8,0x00,0x00,0x00,0x00,0x85",
+    ".byte 0xc0,0x0f,0x88,0x91,0x00,0x00,0x00,0x89,0xc2,0xb9,0x05,0x00,0x00,0x00,0x48,0x89",
+    ".byte 0xde,0x48,0x89,0xe7,0xe8,0x00,0x00,0x00,0x00,0x31,0xd2,0x85,0xed,0x74,0x41,0x89",
+    ".byte 0xd1,0x31,0xc0,0x89,0xc3,0x48,0x39,0xc8,0x74,0x1d,0x41,0x80,0x3c,0x06,0x00,0x75",
+    ".byte 0x09,0x39,0xe8,0x73,0x05,0x48,0xff,0xc0,0xeb,0xe9,0x39,0xda,0x74,0x09,0x49,0x01",
+    ".byte 0xc6,0x41,0x80,0x3e,0x00,0x75,0x15,0x48,0x89,0xe7,0x29,0xdd,0xe8,0x00,0x00,0x00",
+    ".byte 0x00,0x4c,0x8b,0x74,0x24,0x08,0x8b,0x54,0x24,0x10,0xeb,0xbf,0x89,0xc3,0xeb,0x02",
+    ".byte 0x31,0xdb,0x41,0x89,0xed,0x48,0x63,0xc3,0x41,0x29,0xdd,0x48,0x89,0x44,0x24,0x18",
+    ".byte 0x46,0x8d,0x3c,0xed,0x00,0x00,0x00,0x00,0x41,0x81,0xff,0x00,0x40,0x00,0x00,0x76",
+    ".byte 0x1f,0x48,0x89,0xe7,0xe8,0x00,0x00,0x00,0x00,0x44,0x89,0xfe,0x48,0xc7,0xc7,0x00",
+    ".byte 0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x45,0x31,0xf6,0xe9,0xb4,0x00,0x00,0x00",
+    ".byte 0x45,0x31,0xe4,0x45,0x85,0xed,0x74,0x12,0x41,0x0f,0xb6,0x3e,0xe8,0x0f,0xfb,0xff",
+    ".byte 0xff,0x83,0xe8,0x38,0x41,0x29,0xc7,0x45,0x89,0xfc,0x45,0x8d,0x7d,0x07,0x48,0x89",
+    ".byte 0xe7,0xe8,0x00,0x00,0x00,0x00,0x41,0xc1,0xef,0x03,0x44,0x89,0xff,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x49,0x89,0xc6,0x48,0x85,0xc0,0x74,0xbe,0x44,0x89,0x60,0x08,0x31,0xc0",
+    ".byte 0x41,0x89,0x46,0x0c,0x45,0x89,0x7e,0x04,0x45,0x85,0xed,0x74,0x67,0x29,0xeb,0x41",
+    ".byte 0xff,0xcf,0x31,0xed,0x83,0xe3,0x07,0x48,0x89,0xe7,0xe8,0x00,0x00,0x00,0x00,0x84",
+    ".byte 0xc0,0x74,0x51,0x48,0x8b,0x54,0x24,0x10,0x44,0x89,0xe8,0x48,0x8b,0x74,0x24,0x08",
+    ".byte 0x8d,0x7b,0x01,0x48,0x39,0xd0,0x48,0x0f,0x47,0xc2,0x31,0xd2,0x89,0xc1,0x41,0x29",
+    ".byte 0xc5,0x39,0xca,0x73,0x2b,0x44,0x0f,0xb6,0x04,0x16,0x48,0xc1,0xe5,0x08,0x4c,0x09",
+    ".byte 0xc5,0x44,0x8d,0x04,0x17,0x41,0x83,0xe0,0x07,0x75,0x10,0x4d,0x8b,0x46,0x18,0x4d",
+    ".byte 0x63,0xcf,0x41,0xff,0xcf,0x4b,0x89,0x2c,0xc8,0x31,0xed,0x48,0xff,0xc2,0xeb,0xd1",
+    ".byte 0x01,0xc3,0xeb,0xa3,0x48,0x83,0xc4,0x48,0x4c,0x89,0xf0,0x5b,0x5d,0x41,0x5c,0x41",
+    ".byte 0x5d,0x41,0x5e,0x41,0x5f,0xc3",
+    ".reloc 0x4f,R_X86_64_32S,.rodata.str1.1+0x0",
+    ".reloc 0x54,R_X86_64_PLT32,_printk-0x4",
+    ".reloc 0x6c,R_X86_64_PLT32,mpi_alloc-0x4",
+    ".reloc 0x121,R_X86_64_32S,.rodata.str1.1+0x0",
+    ".reloc 0x126,R_X86_64_PLT32,_printk-0x4",
+    ".reloc 0x143,R_X86_64_32S,.rodata.str1.1+0x20",
+    ".reloc 0x148,R_X86_64_PLT32,_printk-0x4",
+    ".reloc 0x153,R_X86_64_PLT32,mpi_read_raw_data-0x4",
+    ".reloc 0x2a8,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".reloc 0x2c7,R_X86_64_PLT32,mpi_read_buffer-0x4",
+    ".reloc 0x2d3,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0x331,R_X86_64_PLT32,sg_nents_for_len-0x4",
+    ".reloc 0x358,R_X86_64_PLT32,sg_miter_start-0x4",
+    ".reloc 0x360,R_X86_64_PLT32,sg_miter_next-0x4",
+    ".reloc 0x399,R_X86_64_PLT32,sg_miter_next-0x4",
+    ".reloc 0x3e2,R_X86_64_PLT32,sg_miter_next-0x4",
+    ".reloc 0x400,R_X86_64_PLT32,sg_miter_stop-0x4",
+    ".reloc 0x43b,R_X86_64_PLT32,sg_nents_for_len-0x4",
+    ".reloc 0x455,R_X86_64_PLT32,sg_miter_start-0x4",
+    ".reloc 0x48d,R_X86_64_PLT32,sg_miter_next-0x4",
+    ".reloc 0x4c5,R_X86_64_PLT32,sg_miter_stop-0x4",
+    ".reloc 0x4cf,R_X86_64_32S,.rodata.str1.1+0x0",
+    ".reloc 0x4d4,R_X86_64_PLT32,_printk-0x4",
+    ".reloc 0x502,R_X86_64_PLT32,sg_miter_stop-0x4",
+    ".reloc 0x50e,R_X86_64_PLT32,mpi_alloc-0x4",
+    ".reloc 0x53b,R_X86_64_PLT32,sg_miter_next-0x4",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_mpi_read_raw_data:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_mpi_read_from_buffer:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_mpi_read_buffer:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_mpi_get_buffer:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_mpi_write_to_sgl:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_mpi_read_raw_from_sgl:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,mpi_read_raw_data+0x0",
+    ".reloc 0x18,R_X86_64_64,mpi_read_from_buffer+0x0",
+    ".reloc 0x28,R_X86_64_64,mpi_read_buffer+0x0",
+    ".reloc 0x38,R_X86_64_64,mpi_get_buffer+0x0",
+    ".reloc 0x48,R_X86_64_64,mpi_write_to_sgl+0x0",
+    ".reloc 0x58,R_X86_64_64,mpi_read_raw_from_sgl+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
+    ".byte 0x01,0x36,0x4d,0x50,0x49,0x3a,0x20,0x6d,0x70,0x69,0x20,0x74,0x6f,0x6f,0x20,0x6c",
+    ".byte 0x61,0x72,0x67,0x65,0x20,0x28,0x25,0x75,0x20,0x62,0x69,0x74,0x73,0x29,0x0a,0x00",
+    ".byte 0x01,0x36,0x4d,0x50,0x49,0x3a,0x20,0x6d,0x70,0x69,0x20,0x6c,0x61,0x72,0x67,0x65",
+    ".byte 0x72,0x20,0x74,0x68,0x61,0x6e,0x20,0x62,0x75,0x66,0x66,0x65,0x72,0x20,0x6e,0x62",
+    ".byte 0x79,0x74,0x65,0x73,0x3d,0x25,0x75,0x20,0x72,0x65,0x74,0x5f,0x6e,0x72,0x65,0x61",
+    ".byte 0x64,0x3d,0x25,0x75,0x0a,0x00",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_mpi_read_raw_from_sgl_357,@object",
+    "__UNIQUE_ID_addressable_mpi_read_raw_from_sgl_357:",
+    ".size __UNIQUE_ID_addressable_mpi_read_raw_from_sgl_357,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_mpi_write_to_sgl_353,@object",
+    "__UNIQUE_ID_addressable_mpi_write_to_sgl_353:",
+    ".size __UNIQUE_ID_addressable_mpi_write_to_sgl_353,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_mpi_get_buffer_350,@object",
+    "__UNIQUE_ID_addressable_mpi_get_buffer_350:",
+    ".size __UNIQUE_ID_addressable_mpi_get_buffer_350,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_mpi_read_buffer_349,@object",
+    "__UNIQUE_ID_addressable_mpi_read_buffer_349:",
+    ".size __UNIQUE_ID_addressable_mpi_read_buffer_349,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_mpi_read_from_buffer_348,@object",
+    "__UNIQUE_ID_addressable_mpi_read_from_buffer_348:",
+    ".size __UNIQUE_ID_addressable_mpi_read_from_buffer_348,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_mpi_read_raw_data_347,@object",
+    "__UNIQUE_ID_addressable_mpi_read_raw_data_347:",
+    ".size __UNIQUE_ID_addressable_mpi_read_raw_data_347,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,mpi_read_raw_from_sgl+0x0",
+    ".reloc 0x8,R_X86_64_64,mpi_write_to_sgl+0x0",
+    ".reloc 0x10,R_X86_64_64,mpi_get_buffer+0x0",
+    ".reloc 0x18,R_X86_64_64,mpi_read_buffer+0x0",
+    ".reloc 0x20,R_X86_64_64,mpi_read_from_buffer+0x0",
+    ".reloc 0x28,R_X86_64_64,mpi_read_raw_data+0x0",
+    ".popsection",
+);

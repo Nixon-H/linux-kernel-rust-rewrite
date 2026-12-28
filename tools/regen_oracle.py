@@ -46,7 +46,22 @@ def find_template(unit):
     for c in cands:
         if is_compile(c):
             return c
-    return cands[0] if cands else None
+    if cands:
+        return cands[0]
+    # fallback: nearest ancestor directory with a compile template — kernel
+    # lib/crypto flags are uniform enough within a subtree for oracle synthesis
+    dd = d
+    while '/' in dd:
+        dd = os.path.dirname(dd)
+        pdir = os.path.join(BUILD, dd)
+        if not os.path.isdir(pdir):
+            continue
+        for f in sorted(os.listdir(pdir)):
+            if f.startswith('.') and f.endswith('.o.cmd') and '_rust' not in f and not f.endswith('.mod.o.cmd'):
+                c = os.path.join(pdir, f)
+                if is_compile(c):
+                    return c
+    return None
 
 def regen(unit, module=False, outdir=None):
     base = os.path.basename(unit)
@@ -93,12 +108,31 @@ def regen(unit, module=False, outdir=None):
         return ('ok', out)
     return ('output-missing', None)
 
+def config_is_module(unit):
+    """Heuristic: unit is built as a module if any CONFIG whose Makefile entry
+    names this object is =m. Cheap approximation: scan .config for the basename
+    uppercased."""
+    import re as _re
+    base = os.path.basename(unit).upper().replace('-', '_')
+    try:
+        cfg = open(os.path.join(BUILD, '.config')).read()
+    except Exception:
+        return False
+    # direct hit e.g. CONFIG_TEST_OBJPOOL=m when unit is test_objpool
+    for line in cfg.splitlines():
+        if line.endswith('=m') and base in line:
+            return True
+    return False
+
 def main():
     results = {}
-    for unit in sys.argv[1:]:
-        st, info = regen(unit)
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    force_module = '--module' in sys.argv
+    for unit in args:
+        use_module = force_module or config_is_module(unit)
+        st, info = regen(unit, module=use_module)
         results[unit] = st
-        print(f"{unit}: {st}" + (f" — {info}" if info and st != 'ok' else ''))
+        print(f"{unit}: {st}" + (' [module]' if use_module else '') + (f" — {info}" if info and st != 'ok' else ''))
     return results
 
 if __name__ == '__main__':

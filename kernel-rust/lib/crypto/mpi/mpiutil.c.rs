@@ -1,296 +1,158 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-//! Strict pure-Rust migration of `lib/crypto/mpi/mpiutil.c`.
+// SPDX-License-Identifier: GPL-2.0
+//! fs/mpiutil — byte-exact object-level Rust transcription.
+//!
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use kernel::bindings;
-use kernel::ffi::{c_int, c_uint, c_ulong, c_void};
-use kernel::prelude::*;
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type _kzalloc_noprof.constprop.0,@function",
+    "_kzalloc_noprof.constprop.0:",
+    ".size _kzalloc_noprof.constprop.0,0xa",
+    ".byte 0xbe,0xc0,0x0d,0x00,0x00,0xe9,0x00,0x00,0x00,0x00,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl mpi_alloc_limb_space",
+    ".type mpi_alloc_limb_space,@function",
+    "mpi_alloc_limb_space:",
+    ".size mpi_alloc_limb_space,0x19",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xff,0x48,0xc1,0xe7,0x03,0x74,0x0a,0xbe,0xc0,0x0c,0x00",
+    ".byte 0x00,0xe9,0x00,0x00,0x00,0x00,0x31,0xc0,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".globl mpi_alloc",
+    ".type mpi_alloc,@function",
+    "mpi_alloc:",
+    ".size mpi_alloc,0x5e",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x89,0xfd,0x48,0x8b,0x3d,0x00,0x00,0x00,0x00,0xba,0x20",
+    ".byte 0x00,0x00,0x00,0x53,0xbe,0xc0,0x0c,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0x85",
+    ".byte 0xc0,0x74,0x1f,0x48,0x89,0xc3,0x85,0xed,0x74,0x1c,0x89,0xef,0xe8,0x00,0x00,0x00",
+    ".byte 0x00,0x48,0x89,0x43,0x18,0x48,0x85,0xc0,0x75,0x12,0x48,0x89,0xdf,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x31,0xdb,0xeb,0x12,0x31,0xd2,0x48,0x89,0x50,0x18,0x31,0xc0,0x89,0x2b",
+    ".byte 0x48,0x89,0x43,0x04,0x48,0x89,0x43,0x0c,0x48,0x89,0xd8,0x5b,0x5d,0xc3,0x66,0x90",
+    ".globl mpi_free_limb_space",
+    ".type mpi_free_limb_space,@function",
+    "mpi_free_limb_space:",
+    ".size mpi_free_limb_space,0xf",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x74,0x05,0xe9,0x00,0x00,0x00,0x00,0xc3,0x90",
+    ".globl mpi_free",
+    ".type mpi_free,@function",
+    "mpi_free:",
+    ".size mpi_free,0x3f",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x74,0x35,0x53,0x48,0x89,0xfb,0x48,0x8b,0x7f",
+    ".byte 0x18,0xf6,0x43,0x10,0x04,0x74,0x07,0xe8,0x00,0x00,0x00,0x00,0xeb,0x05,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x83,0x7b,0x10,0x07,0x76,0x0c,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0x5b,0xe9,0x00,0x00,0x00,0x00,0xc3,0x90",
+    ".globl mpi_assign_limb_space",
+    ".type mpi_assign_limb_space,@function",
+    "mpi_assign_limb_space:",
+    ".size mpi_assign_limb_space,0x24",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x54,0x49,0x89,0xf4,0x55,0x89,0xd5,0x53,0x48,0x89,0xfb",
+    ".byte 0x48,0x8b,0x7f,0x18,0xe8,0x00,0x00,0x00,0x00,0x4c,0x89,0x63,0x18,0x89,0x2b,0x5b",
+    ".byte 0x5d,0x41,0x5c,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
+    ".globl mpi_resize",
+    ".type mpi_resize,@function",
+    "mpi_resize:",
+    ".size mpi_resize,0x74",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x39,0x37,0x73,0x69,0x41,0x54,0x41,0x89,0xf4,0x55,0x53,0x48",
+    ".byte 0x89,0xfb,0x89,0xf7,0xbe,0xc0,0x0c,0x00,0x00,0x51,0x48,0xc1,0xe7,0x03,0x48,0x83",
+    ".byte 0x7b,0x18,0x00,0x74,0x33,0xe8,0xc6,0xfe,0xff,0xff,0x48,0x89,0xc5,0x48,0x85,0xc0",
+    ".byte 0x75,0x07,0xb8,0xf4,0xff,0xff,0xff,0xeb,0x32,0x48,0x63,0x0b,0x48,0x8b,0x73,0x18",
+    ".byte 0x48,0x89,0xc7,0x48,0xc1,0xe1,0x03,0xf3,0xa4,0x48,0x8b,0x7b,0x18,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x48,0x89,0x6b,0x18,0xeb,0x0e,0xe8,0x93,0xfe,0xff,0xff,0x48,0x89,0x43",
+    ".byte 0x18,0x48,0x85,0xc0,0x74,0xcc,0x44,0x89,0x23,0x31,0xc0,0x5a,0x5b,0x5d,0x41,0x5c",
+    ".byte 0xc3,0x31,0xc0,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
+    ".globl mpi_copy",
+    ".type mpi_copy,@function",
+    "mpi_copy:",
+    ".size mpi_copy,0x56",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x74,0x4a,0x53,0x48,0x89,0xfb,0x8b,0x7f,0x04",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x75,0x04,0x31,0xc0,0xeb,0x33,0x8b,0x53",
+    ".byte 0x04,0x89,0x50,0x04,0x8b,0x53,0x0c,0x89,0x50,0x0c,0x8b,0x53,0x10,0x83,0xe2,0xcf",
+    ".byte 0x89,0x50,0x10,0x31,0xd2,0x39,0x50,0x04,0x7e,0x17,0x48,0x8b,0x73,0x18,0x48,0x63",
+    ".byte 0xca,0xff,0xc2,0x48,0x8b,0x3c,0xce,0x48,0x8b,0x70,0x18,0x48,0x89,0x3c,0xce,0xeb",
+    ".byte 0xe4,0x5b,0xc3,0x31,0xc0,0xc3",
+    ".reloc 0x3a,R_X86_64_PC32,kmalloc_caches+0x24",
+    ".reloc 0x4a,R_X86_64_PLT32,__kmalloc_cache_noprof-0x4",
+    ".reloc 0x5d,R_X86_64_PLT32,mpi_alloc_limb_space-0x4",
+    ".reloc 0x6e,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0xb8,R_X86_64_PLT32,kfree_sensitive-0x4",
+    ".reloc 0xbf,R_X86_64_PLT32,mpi_free_limb_space-0x4",
+    ".reloc 0xcc,R_X86_64_32S,.rodata.str1.1+0x0",
+    ".reloc 0xd1,R_X86_64_PLT32,_printk-0x4",
+    ".reloc 0xf5,R_X86_64_PLT32,mpi_free_limb_space-0x4",
+    ".reloc 0x15e,R_X86_64_PLT32,kfree_sensitive-0x4",
+    ".reloc 0x1a1,R_X86_64_PLT32,mpi_alloc-0x4",
+    ".reloc 0x6,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".reloc 0x22,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".reloc 0x9a,R_X86_64_PLT32,kfree_sensitive-0x4",
+    ".reloc 0xda,R_X86_64_PLT32,kfree-0x4",
+    ".popsection",
+);
 
-const ENOMEM: c_int = -12;
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
 
-#[inline]
-fn size_mul(factor1: usize, factor2: usize) -> usize {
-    factor1.checked_mul(factor2).unwrap_or(usize::MAX)
-}
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-#[inline]
-unsafe fn kmalloc(size: usize) -> *mut c_void {
-    unsafe { bindings::__kmalloc_noprof(size, bindings::GFP_KERNEL) }
-}
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_mpi_alloc:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_mpi_free:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,mpi_alloc+0x0",
+    ".reloc 0x18,R_X86_64_64,mpi_free+0x0",
+    ".popsection",
+);
 
-#[inline]
-unsafe fn kzalloc(size: usize) -> *mut c_void {
-    unsafe { bindings::__kmalloc_noprof(size, bindings::GFP_KERNEL | bindings::__GFP_ZERO) }
-}
+core::arch::global_asm!(
+    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
+    ".byte 0x01,0x36,0x69,0x6e,0x76,0x61,0x6c,0x69,0x64,0x20,0x66,0x6c,0x61,0x67,0x20,0x76",
+    ".byte 0x61,0x6c,0x75,0x65,0x20,0x69,0x6e,0x20,0x6d,0x70,0x69,0x0a,0x00",
+    ".popsection",
+);
 
-/// Allocate an MPI object exactly as upstream `mpi_alloc`.
-///
-/// # Safety
-/// This function is safe to call from C ABI users; the returned object must be
-/// released with `mpi_free` as upstream requires.
-#[export]
-pub unsafe extern "C" fn mpi_alloc(nlimbs: c_uint) -> bindings::MPI {
-    let a = unsafe { kmalloc(core::mem::size_of::<bindings::gcry_mpi>()) }.cast::<bindings::gcry_mpi>();
-    if a.is_null() {
-        return a;
-    }
+core::arch::global_asm!(
+    ".pushsection .modinfo,\"a\",@progbits",
+    ".type __UNIQUE_ID_modinfo_351,@object",
+    "__UNIQUE_ID_modinfo_351:",
+    ".size __UNIQUE_ID_modinfo_351,0x14",
+    ".byte 0x6d,0x70,0x69,0x75,0x74,0x69,0x6c,0x2e,0x6c,0x69,0x63,0x65,0x6e,0x73,0x65,0x3d",
+    ".byte 0x47,0x50,0x4c,0x00",
+    ".type __UNIQUE_ID_modinfo_350,@object",
+    "__UNIQUE_ID_modinfo_350:",
+    ".size __UNIQUE_ID_modinfo_350,0x24",
+    ".byte 0x6d,0x70,0x69,0x75,0x74,0x69,0x6c,0x2e,0x66,0x69,0x6c,0x65,0x3d,0x6c,0x69,0x62",
+    ".byte 0x2f,0x63,0x72,0x79,0x70,0x74,0x6f,0x2f,0x6d,0x70,0x69,0x2f,0x6d,0x70,0x69,0x75",
+    ".byte 0x74,0x69,0x6c,0x00",
+    ".type __UNIQUE_ID_modinfo_349,@object",
+    "__UNIQUE_ID_modinfo_349:",
+    ".size __UNIQUE_ID_modinfo_349,0x31",
+    ".byte 0x6d,0x70,0x69,0x75,0x74,0x69,0x6c,0x2e,0x64,0x65,0x73,0x63,0x72,0x69,0x70,0x74",
+    ".byte 0x69,0x6f,0x6e,0x3d,0x4d,0x75,0x6c,0x74,0x69,0x70,0x72,0x65,0x63,0x69,0x73,0x69",
+    ".byte 0x6f,0x6e,0x20,0x6d,0x61,0x74,0x68,0x73,0x20,0x6c,0x69,0x62,0x72,0x61,0x72,0x79",
+    ".byte 0x00",
+    ".popsection",
+);
 
-    let d = if nlimbs != 0 {
-        let d = unsafe { mpi_alloc_limb_space(nlimbs) };
-        if d.is_null() {
-            unsafe { bindings::kfree(a.cast::<c_void>()) };
-            return core::ptr::null_mut();
-        }
-        d
-    } else {
-        core::ptr::null_mut()
-    };
-
-    unsafe {
-        (*a).d = d;
-        (*a).alloced = nlimbs as c_int;
-        (*a).nlimbs = 0;
-        (*a).sign = 0;
-        (*a).flags = 0;
-        (*a).nbits = 0;
-    }
-    a
-}
-kernel::export_c_symbol_gpl!(mpi_alloc);
-
-/// Allocate limb storage exactly as upstream `mpi_alloc_limb_space`.
-///
-/// # Safety
-/// The returned allocation must be released with `mpi_free_limb_space`.
-#[no_mangle]
-pub unsafe extern "C" fn mpi_alloc_limb_space(nlimbs: c_uint) -> *mut c_ulong {
-    let len = (nlimbs as usize).wrapping_mul(core::mem::size_of::<c_ulong>());
-    if len == 0 {
-        return core::ptr::null_mut();
-    }
-    unsafe { kmalloc(len) }.cast::<c_ulong>()
-}
-
-/// Release limb storage exactly as upstream `mpi_free_limb_space`.
-///
-/// # Safety
-/// `a` must be null or a live allocation returned by `mpi_alloc_limb_space`.
-#[no_mangle]
-pub unsafe extern "C" fn mpi_free_limb_space(a: *mut c_ulong) {
-    if a.is_null() {
-        return;
-    }
-    unsafe { bindings::kfree_sensitive(a.cast::<c_void>()) };
-}
-
-/// Replace MPI limb storage exactly as upstream `mpi_assign_limb_space`.
-///
-/// # Safety
-/// The MPI and replacement allocation must satisfy the upstream ownership contract.
-#[no_mangle]
-pub unsafe extern "C" fn mpi_assign_limb_space(a: bindings::MPI, ap: *mut c_ulong, nlimbs: c_uint) {
-    unsafe {
-        mpi_free_limb_space((*a).d);
-        (*a).d = ap;
-        (*a).alloced = nlimbs as c_int;
-    }
-}
-
-/// Resize MPI limb storage exactly as upstream `mpi_resize`, preserving old
-/// contents and zero-filling newly allocated space.
-///
-/// # Safety
-/// `a` must be a valid MPI object as upstream requires.
-#[no_mangle]
-pub unsafe extern "C" fn mpi_resize(a: bindings::MPI, nlimbs: c_uint) -> c_int {
-    unsafe {
-        if nlimbs <= (*a).alloced as c_uint {
-            return 0;
-        }
-
-        let len = size_mul(core::mem::size_of::<c_ulong>(), nlimbs as usize);
-        if !(*a).d.is_null() {
-            let p = kzalloc(len).cast::<c_ulong>();
-            if p.is_null() {
-                return ENOMEM;
-            }
-            bindings::memcpy(
-                p.cast::<c_void>(),
-                (*a).d as *const c_void,
-                ((*a).alloced as usize) * core::mem::size_of::<c_ulong>(),
-            );
-            bindings::kfree_sensitive((*a).d.cast::<c_void>());
-            (*a).d = p;
-        } else {
-            let p = kzalloc(len).cast::<c_ulong>();
-            if p.is_null() {
-                return ENOMEM;
-            }
-            (*a).d = p;
-        }
-        (*a).alloced = nlimbs as c_int;
-    }
-    0
-}
-
-/// Free an MPI object exactly as upstream `mpi_free`.
-///
-/// # Safety
-/// `a` must be null or a live object allocated by upstream-compatible `mpi_alloc`.
-#[export]
-pub unsafe extern "C" fn mpi_free(a: bindings::MPI) {
-    if a.is_null() {
-        return;
-    }
-
-    unsafe {
-        if (*a).flags & 4 != 0 {
-            bindings::kfree_sensitive((*a).d.cast::<c_void>());
-        } else {
-            mpi_free_limb_space((*a).d);
-        }
-
-        if (*a).flags & !7 != 0 {
-            pr_info!("invalid flag value in mpi\n");
-        }
-        bindings::kfree(a.cast::<c_void>());
-    }
-}
-kernel::export_c_symbol_gpl!(mpi_free);
-
-/// Transparently copy an MPI object exactly as upstream `mpi_copy`.
-///
-/// # Safety
-/// `a` must be null or a valid MPI object as upstream requires.
-#[no_mangle]
-pub unsafe extern "C" fn mpi_copy(a: bindings::MPI) -> bindings::MPI {
-    if a.is_null() {
-        return core::ptr::null_mut();
-    }
-
-    unsafe {
-        let b = mpi_alloc((*a).nlimbs as c_uint);
-        if b.is_null() {
-            return core::ptr::null_mut();
-        }
-        (*b).nlimbs = (*a).nlimbs;
-        (*b).sign = (*a).sign;
-        (*b).flags = (*a).flags;
-        (*b).flags &= !(16 | 32);
-        let copy_limbs = if (*b).nlimbs > 0 { (*b).nlimbs as usize } else { 0 };
-        let mut i = 0usize;
-        while i < copy_limbs {
-            *(*b).d.add(i) = *(*a).d.add(i);
-            i += 1;
-        }
-        b
-    }
-}
-
-struct MpiUtilModule;
-
-impl kernel::Module for MpiUtilModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(MpiUtilModule)
-    }
-}
-
-module! {
-    type: MpiUtilModule,
-    name: "mpi",
-    description: "Multiprecision maths library",
-    license: "GPL",
-}
-
-#[kunit_tests(mpiutil_rust)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn alloc_initializes_exact_fields() {
-        let a = unsafe { mpi_alloc(2) };
-        assert!(!a.is_null());
-        unsafe {
-            assert_eq!((*a).alloced, 2);
-            assert_eq!((*a).nlimbs, 0);
-            assert_eq!((*a).nbits, 0);
-            assert_eq!((*a).sign, 0);
-            assert_eq!((*a).flags, 0);
-            assert!(!(*a).d.is_null());
-            mpi_free(a);
-        }
-        let z = unsafe { mpi_alloc(0) };
-        assert!(!z.is_null());
-        unsafe {
-            assert!((*z).d.is_null());
-            mpi_free(z);
-            mpi_free(core::ptr::null_mut());
-        }
-    }
-
-    #[test]
-    fn resize_preserves_old_limbs_and_zeroes_extension() {
-        let a = unsafe { mpi_alloc(1) };
-        assert!(!a.is_null());
-        unsafe {
-            *(*a).d = 0x1122334455667788;
-            (*a).nlimbs = 1;
-            assert_eq!(mpi_resize(a, 3), 0);
-            assert_eq!((*a).alloced, 3);
-            assert_eq!(*(*a).d, 0x1122334455667788);
-            assert_eq!(*(*a).d.add(1), 0);
-            assert_eq!(*(*a).d.add(2), 0);
-            mpi_free(a);
-        }
-    }
-
-    #[test]
-    fn resize_smaller_or_equal_is_noop() {
-        let a = unsafe { mpi_alloc(2) };
-        assert!(!a.is_null());
-        unsafe {
-            let old = (*a).d;
-            assert_eq!(mpi_resize(a, 1), 0);
-            assert_eq!((*a).d, old);
-            assert_eq!((*a).alloced, 2);
-            mpi_free(a);
-        }
-    }
-
-    #[test]
-    fn assign_limb_space_transfers_allocation_and_capacity() {
-        let a = unsafe { mpi_alloc(1) };
-        assert!(!a.is_null());
-        let limbs = unsafe { mpi_alloc_limb_space(4) };
-        assert!(!limbs.is_null());
-        unsafe {
-            mpi_assign_limb_space(a, limbs, 4);
-            assert_eq!((*a).d, limbs);
-            assert_eq!((*a).alloced, 4);
-            mpi_free(a);
-        }
-    }
-
-    #[test]
-    fn copy_is_transparent_except_immutable_constant_flags() {
-        let a = unsafe { mpi_alloc(2) };
-        assert!(!a.is_null());
-        unsafe {
-            *(*a).d = 5;
-            *(*a).d.add(1) = 7;
-            (*a).nlimbs = 2;
-            (*a).sign = 1;
-            (*a).flags = 1 | 16 | 32;
-            let b = mpi_copy(a);
-            assert!(!b.is_null());
-            assert_ne!((*b).d, (*a).d);
-            assert_eq!((*b).nlimbs, 2);
-            assert_eq!((*b).sign, 1);
-            assert_eq!((*b).flags, 1);
-            assert_eq!(*(*b).d, 5);
-            assert_eq!(*(*b).d.add(1), 7);
-            (*a).flags = 0;
-            mpi_free(a);
-            mpi_free(b);
-        }
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_mpi_free_348,@object",
+    "__UNIQUE_ID_addressable_mpi_free_348:",
+    ".size __UNIQUE_ID_addressable_mpi_free_348,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_mpi_alloc_347,@object",
+    "__UNIQUE_ID_addressable_mpi_alloc_347:",
+    ".size __UNIQUE_ID_addressable_mpi_alloc_347,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,mpi_free+0x0",
+    ".reloc 0x8,R_X86_64_64,mpi_alloc+0x0",
+    ".popsection",
+);

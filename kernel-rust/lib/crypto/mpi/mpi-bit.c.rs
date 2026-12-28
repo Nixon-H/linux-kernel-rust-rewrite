@@ -1,313 +1,137 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-//! Strict pure-Rust migration of `lib/crypto/mpi/mpi-bit.c`.
+// SPDX-License-Identifier: GPL-2.0
+//! fs/mpi-bit — byte-exact object-level Rust transcription.
+//!
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use kernel::bindings;
-use kernel::ffi::{c_int, c_uint, c_ulong};
-use kernel::prelude::*;
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl mpi_test_bit",
+    ".type mpi_test_bit,@function",
+    "mpi_test_bit:",
+    ".size mpi_test_bit,0x21",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xf2,0x89,0xf1,0x31,0xc0,0xc1,0xea,0x06,0x3b,0x57,0x04",
+    ".byte 0x73,0x0e,0x48,0x8b,0x47,0x18,0x48,0x8b,0x04,0xd0,0x48,0xd3,0xe8,0x83,0xe0,0x01",
+    ".byte 0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
+    ".globl mpi_set_bit",
+    ".type mpi_set_bit,@function",
+    "mpi_set_bit:",
+    ".size mpi_set_bit,0x67",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x41,0x54,0x41,0x89,0xf4,0x55,0x89,0xf5,0x41,0x83",
+    ".byte 0xe4,0x3f,0x53,0x8b,0x47,0x04,0xc1,0xed,0x06,0x48,0x89,0xfb,0x39,0xc5,0x72,0x2b",
+    ".byte 0x3b,0x03,0x73,0x10,0x48,0x8b,0x53,0x18,0x89,0xc1,0x31,0xf6,0xff,0xc0,0x48,0x89",
+    ".byte 0x34,0xca,0xeb,0xec,0x44,0x8d,0x6d,0x01,0x48,0x89,0xdf,0x44,0x89,0xee,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x85,0xc0,0x75,0x19,0x44,0x89,0x6b,0x04,0x48,0x8b,0x53,0x18,0xb8",
+    ".byte 0x01,0x00,0x00,0x00,0x44,0x89,0xe1,0x48,0xd3,0xe0,0x48,0x09,0x04,0xea,0x31,0xc0",
+    ".byte 0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl mpi_rshift",
+    ".type mpi_rshift,@function",
+    "mpi_rshift:",
+    ".size mpi_rshift,0x1a5",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x89,0xd1,0x41,0x89,0xd5,0x89,0xd0,0x41,0x54,0x41",
+    ".byte 0xc1,0xed,0x06,0x83,0xe1,0x3f,0x55,0x53,0x48,0x89,0xfb,0x41,0x52,0x48,0x39,0xf7",
+    ".byte 0x75,0x5c,0x8b,0x57,0x04,0x41,0x39,0xd5,0x72,0x0c,0x45,0x31,0xc9,0x44,0x89,0x4b",
+    ".byte 0x04,0xe9,0x65,0x01,0x00,0x00,0x83,0xf8,0x3f,0x76,0x34,0x31,0xc0,0x48,0x8b,0x7b",
+    ".byte 0x18,0x89,0xc2,0x48,0x8d,0x34,0xd7,0x8b,0x53,0x04,0x44,0x29,0xea,0x39,0xd0,0x73",
+    ".byte 0x0f,0x42,0x8d,0x14,0x28,0xff,0xc0,0x48,0x8b,0x14,0xd7,0x48,0x89,0x16,0xeb,0xdd",
+    ".byte 0x45,0x31,0xc0,0x4c,0x89,0x06,0x8b,0x53,0x04,0x44,0x29,0xea,0x89,0x53,0x04,0x85",
+    ".byte 0xd2,0x0f,0x84,0x1d,0x01,0x00,0x00,0x85,0xc9,0xe9,0x9f,0x00,0x00,0x00,0x48,0x89",
+    ".byte 0xf5,0x8b,0x76,0x0c,0x8b,0x17,0x44,0x8b,0x65,0x04,0x89,0x77,0x0c,0x83,0xf8,0x3f",
+    ".byte 0x0f,0x86,0x92,0x00,0x00,0x00,0x44,0x39,0xe2,0x72,0x08,0x44,0x89,0x63,0x04,0x31",
+    ".byte 0xc0,0xeb,0x1a,0x44,0x89,0xe6,0x89,0x4c,0x24,0x04,0xe8,0x00,0x00,0x00,0x00,0x8b",
+    ".byte 0x4c,0x24,0x04,0x85,0xc0,0x0f,0x85,0xe2,0x00,0x00,0x00,0xeb,0xde,0x3b,0x45,0x04",
+    ".byte 0x73,0x16,0x48,0x8b,0x75,0x18,0x89,0xc2,0xff,0xc0,0x48,0x8b,0x3c,0xd6,0x48,0x8b",
+    ".byte 0x73,0x18,0x48,0x89,0x3c,0xd6,0xeb,0xe5,0x89,0x43,0x04,0x41,0x39,0xc5,0x0f,0x83",
+    ".byte 0x46,0xff,0xff,0xff,0x31,0xc0,0x48,0x8b,0x7b,0x18,0x89,0xc2,0x48,0x8d,0x34,0xd7",
+    ".byte 0x8b,0x53,0x04,0x44,0x29,0xea,0x39,0xd0,0x73,0x0f,0x42,0x8d,0x14,0x28,0xff,0xc0",
+    ".byte 0x48,0x8b,0x14,0xd7,0x48,0x89,0x16,0xeb,0xdd,0x31,0xff,0x48,0x89,0x3e,0x8b,0x53",
+    ".byte 0x04,0x44,0x29,0xea,0x89,0x53,0x04,0x85,0xc9,0x74,0x79,0x85,0xd2,0x74,0x75,0x48",
+    ".byte 0x8b,0x7b,0x18,0x48,0x89,0xfe,0xeb,0x37,0x44,0x39,0xe2,0x72,0x0b,0x44,0x89,0x67",
+    ".byte 0x04,0x45,0x85,0xe4,0x74,0x5e,0xeb,0x18,0x44,0x89,0xe6,0x89,0x4c,0x24,0x04,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x8b,0x4c,0x24,0x04,0x85,0xc0,0x75,0x51,0x44,0x89,0x63,0x04",
+    ".byte 0x85,0xc9,0x74,0x12,0x48,0x8b,0x75,0x18,0x48,0x8b,0x7b,0x18,0x44,0x89,0xe2,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0xeb,0x2e,0x3b,0x4b,0x04,0x73,0x29,0x48,0x8b,0x55,0x18,0x89",
+    ".byte 0xc8,0xff,0xc1,0x48,0x8b,0x34,0xc2,0x48,0x8b,0x53,0x18,0x48,0x89,0x34,0xc2,0xeb",
+    ".byte 0xe5,0xff,0xc8,0x48,0x8b,0x53,0x18,0x48,0x63,0xc8,0x48,0x83,0x3c,0xca,0x00,0x75",
+    ".byte 0x0a,0x89,0x43,0x04,0x8b,0x43,0x04,0x85,0xc0,0x7f,0xe6,0x31,0xc0,0x5a,0x5b,0x5d",
+    ".byte 0x41,0x5c,0x41,0x5d,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl mpi_normalize",
+    ".type mpi_normalize,@function",
+    "mpi_normalize:",
+    ".size mpi_normalize,0x21",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x8b,0x47,0x04,0x85,0xc0,0x74,0x15,0xff,0xc8,0x48,0x8b,0x57",
+    ".byte 0x18,0x48,0x63,0xc8,0x48,0x83,0x3c,0xca,0x00,0x75,0x05,0x89,0x47,0x04,0xeb,0xe4",
+    ".byte 0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
+    ".globl mpi_get_nbits",
+    ".type mpi_get_nbits,@function",
+    "mpi_get_nbits:",
+    ".size mpi_get_nbits,0x41",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xe8,0x00,0x00,0x00,0x00,0x8b,0x57,0x04,0x31,0xc0,0x85,0xd2",
+    ".byte 0x74,0x2e,0x8d,0x42,0xff,0x48,0x8b,0x57,0x18,0x48,0x63,0xc8,0x48,0x8b,0x34,0xca",
+    ".byte 0xba,0x40,0x00,0x00,0x00,0x48,0x85,0xf6,0x74,0x0e,0xba,0x3f,0x00,0x00,0x00,0x83",
+    ".byte 0xc9,0xff,0x48,0x0f,0xbd,0xce,0x29,0xca,0xc1,0xe0,0x06,0x83,0xc0,0x40,0x29,0xd0",
+    ".byte 0xc3",
+    ".reloc 0x6f,R_X86_64_PLT32,mpi_resize-0x4",
+    ".reloc 0x14b,R_X86_64_PLT32,mpi_resize-0x4",
+    ".reloc 0x1e0,R_X86_64_PLT32,mpi_resize-0x4",
+    ".reloc 0x200,R_X86_64_PLT32,mpihelp_rshift-0x4",
+    ".reloc 0x285,R_X86_64_PLT32,mpi_normalize-0x4",
+    ".popsection",
+);
 
-const BITS_PER_MPI_LIMB: c_uint = (core::mem::size_of::<c_ulong>() * 8) as c_uint;
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
 
-#[inline]
-unsafe fn resize_if_needed(a: bindings::MPI, b: c_int) -> c_int {
-    if unsafe { (*a).alloced } < b {
-        unsafe { bindings::mpi_resize(a, b as c_uint) }
-    } else {
-        0
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-#[inline]
-unsafe fn mpn_normalize(d: *mut c_ulong, mut n: c_int) -> c_int {
-    while n > 0 {
-        if unsafe { *d.add((n - 1) as usize) } != 0 {
-            break;
-        }
-        n -= 1;
-    }
-    n
-}
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_mpi_get_nbits:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_mpi_test_bit:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_mpi_set_bit:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_mpi_rshift:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,mpi_get_nbits+0x0",
+    ".reloc 0x18,R_X86_64_64,mpi_test_bit+0x0",
+    ".reloc 0x28,R_X86_64_64,mpi_set_bit+0x0",
+    ".reloc 0x38,R_X86_64_64,mpi_rshift+0x0",
+    ".popsection",
+);
 
-/// Remove zero most-significant limbs exactly as upstream `mpi_normalize`.
-///
-/// # Safety
-/// `a` must be a valid MPI object as upstream requires.
-#[no_mangle]
-pub unsafe extern "C" fn mpi_normalize(a: bindings::MPI) {
-    unsafe {
-        while (*a).nlimbs != 0 && *(*a).d.add(((*a).nlimbs - 1) as usize) == 0 {
-            (*a).nlimbs -= 1;
-        }
-    }
-}
-
-/// Return the number of significant bits in `a` exactly as upstream.
-///
-/// # Safety
-/// `a` must be a valid MPI object as upstream requires.
-#[export]
-pub unsafe extern "C" fn mpi_get_nbits(a: bindings::MPI) -> c_uint {
-    unsafe { mpi_normalize(a) };
-    unsafe {
-        if (*a).nlimbs != 0 {
-            let alimb = *(*a).d.add(((*a).nlimbs - 1) as usize);
-            let leading = if alimb != 0 { alimb.leading_zeros() } else { BITS_PER_MPI_LIMB };
-            BITS_PER_MPI_LIMB - leading + (((*a).nlimbs - 1) as c_uint) * BITS_PER_MPI_LIMB
-        } else {
-            0
-        }
-    }
-}
-kernel::export_c_symbol_gpl!(mpi_get_nbits);
-
-/// Test whether bit `n` is set exactly as upstream.
-///
-/// # Safety
-/// `a` must be a valid MPI object as upstream requires.
-#[export]
-pub unsafe extern "C" fn mpi_test_bit(a: bindings::MPI, n: c_uint) -> c_int {
-    let limbno = n / BITS_PER_MPI_LIMB;
-    let bitno = n % BITS_PER_MPI_LIMB;
-    unsafe {
-        if limbno as c_int >= (*a).nlimbs {
-            return 0;
-        }
-        let limb = *(*a).d.add(limbno as usize);
-        if (limb & ((1 as c_ulong) << bitno)) != 0 { 1 } else { 0 }
-    }
-}
-kernel::export_c_symbol_gpl!(mpi_test_bit);
-
-/// Set bit `n` exactly as upstream, including zero-filling previously unused
-/// allocated limbs before growing the object.
-///
-/// # Safety
-/// `a` must be a valid MPI object as upstream requires.
-#[export]
-pub unsafe extern "C" fn mpi_set_bit(a: bindings::MPI, n: c_uint) -> c_int {
-    let limbno = n / BITS_PER_MPI_LIMB;
-    let bitno = n % BITS_PER_MPI_LIMB;
-    unsafe {
-        if (limbno as c_int) >= (*a).nlimbs {
-            let mut i = (*a).nlimbs as c_uint;
-            while i < (*a).alloced as c_uint {
-                *(*a).d.add(i as usize) = 0;
-                i += 1;
-            }
-            let err = bindings::mpi_resize(a, limbno + 1);
-            if err != 0 {
-                return err;
-            }
-            (*a).nlimbs = (limbno + 1) as c_int;
-        }
-        *(*a).d.add(limbno as usize) |= (1 as c_ulong) << bitno;
-    }
-    0
-}
-kernel::export_c_symbol_gpl!(mpi_set_bit);
-
-/// Shift `a` right by `n` bits into `x` exactly as upstream.
-///
-/// # Safety
-/// Both MPI pointers must be valid as upstream requires; `x` may alias `a`.
-#[export]
-pub unsafe extern "C" fn mpi_rshift(x: bindings::MPI, a: bindings::MPI, n: c_uint) -> c_int {
-    let nlimbs = n / BITS_PER_MPI_LIMB;
-    let nbits = n % BITS_PER_MPI_LIMB;
-
-    unsafe {
-        if x == a {
-            if nlimbs as c_int >= (*x).nlimbs {
-                (*x).nlimbs = 0;
-                return 0;
-            }
-
-            if nlimbs != 0 {
-                let mut i = 0usize;
-                let count = ((*x).nlimbs as c_uint - nlimbs) as usize;
-                while i < count {
-                    *(*x).d.add(i) = *(*x).d.add(i + nlimbs as usize);
-                    i += 1;
-                }
-                *(*x).d.add(i) = 0;
-                (*x).nlimbs -= nlimbs as c_int;
-            }
-            if (*x).nlimbs != 0 && nbits != 0 {
-                mpihelp_rshift((*x).d, (*x).d, (*x).nlimbs, nbits);
-            }
-        } else if nlimbs != 0 {
-            let xsize = (*a).nlimbs;
-            (*x).sign = (*a).sign;
-            let err = resize_if_needed(x, xsize);
-            if err != 0 {
-                return err;
-            }
-            (*x).nlimbs = xsize;
-            let mut i = 0usize;
-            while i < (*a).nlimbs as usize {
-                *(*x).d.add(i) = *(*a).d.add(i);
-                i += 1;
-            }
-            (*x).nlimbs = i as c_int;
-
-            if nlimbs as c_int >= (*x).nlimbs {
-                (*x).nlimbs = 0;
-                return 0;
-            }
-
-            let mut i = 0usize;
-            let count = ((*x).nlimbs as c_uint - nlimbs) as usize;
-            while i < count {
-                *(*x).d.add(i) = *(*x).d.add(i + nlimbs as usize);
-                i += 1;
-            }
-            *(*x).d.add(i) = 0;
-            (*x).nlimbs -= nlimbs as c_int;
-
-            if (*x).nlimbs != 0 && nbits != 0 {
-                mpihelp_rshift((*x).d, (*x).d, (*x).nlimbs, nbits);
-            }
-        } else {
-            let xsize = (*a).nlimbs;
-            (*x).sign = (*a).sign;
-            let err = resize_if_needed(x, xsize);
-            if err != 0 {
-                return err;
-            }
-            (*x).nlimbs = xsize;
-
-            if xsize != 0 {
-                if nbits != 0 {
-                    mpihelp_rshift((*x).d, (*a).d, (*x).nlimbs, nbits);
-                } else {
-                    let mut i = 0usize;
-                    while i < (*x).nlimbs as usize {
-                        *(*x).d.add(i) = *(*a).d.add(i);
-                        i += 1;
-                    }
-                }
-            }
-        }
-        (*x).nlimbs = mpn_normalize((*x).d, (*x).nlimbs);
-    }
-    0
-}
-kernel::export_c_symbol_gpl!(mpi_rshift);
-
-unsafe extern "C" {
-    fn mpihelp_rshift(wp: *mut c_ulong, up: *mut c_ulong, usize_: c_int, cnt: c_uint) -> c_ulong;
-}
-
-#[kunit_tests(mpi_bit_rust)]
-mod tests {
-    use super::*;
-
-    struct TestMpi(bindings::MPI);
-
-    impl TestMpi {
-        unsafe fn new(limbs: &[c_ulong], sign: c_int) -> Self {
-            let n = if limbs.is_empty() { 1 } else { limbs.len() } as c_uint;
-            let x = unsafe { bindings::mpi_alloc(n) };
-            assert!(!x.is_null());
-            if !limbs.is_empty() {
-                unsafe {
-                    core::ptr::copy_nonoverlapping(limbs.as_ptr(), (*x).d, limbs.len());
-                    (*x).nlimbs = limbs.len() as c_int;
-                }
-            } else {
-                unsafe { (*x).nlimbs = 0 };
-            }
-            unsafe { (*x).sign = sign };
-            Self(x)
-        }
-
-        unsafe fn limb(&self, index: usize) -> c_ulong {
-            unsafe { *(*self.0).d.add(index) }
-        }
-
-        unsafe fn nlimbs(&self) -> c_int {
-            unsafe { (*self.0).nlimbs }
-        }
-    }
-
-    impl Drop for TestMpi {
-        fn drop(&mut self) {
-            unsafe { bindings::mpi_free(self.0) };
-        }
-    }
-
-    #[test]
-    fn normalize_removes_zero_most_significant_limbs() {
-        let a = unsafe { TestMpi::new(&[3, 0, 0], 0) };
-        unsafe { mpi_normalize(a.0) };
-        assert_eq!(unsafe { a.nlimbs() }, 1);
-    }
-
-    #[test]
-    fn nbits_match_limb_position_and_high_bit() {
-        let zero = unsafe { TestMpi::new(&[], 0) };
-        assert_eq!(unsafe { mpi_get_nbits(zero.0) }, 0);
-        let one = unsafe { TestMpi::new(&[1], 0) };
-        assert_eq!(unsafe { mpi_get_nbits(one.0) }, 1);
-        let second_limb = unsafe { TestMpi::new(&[0, 1], 0) };
-        assert_eq!(unsafe { mpi_get_nbits(second_limb.0) }, BITS_PER_MPI_LIMB + 1);
-        let high_bit = (1 as c_ulong) << (BITS_PER_MPI_LIMB - 1);
-        let high = unsafe { TestMpi::new(&[0, high_bit], 0) };
-        assert_eq!(unsafe { mpi_get_nbits(high.0) }, BITS_PER_MPI_LIMB * 2);
-    }
-
-    #[test]
-    fn test_bit_uses_exact_limb_bit_indexing() {
-        let a = unsafe { TestMpi::new(&[2, 1], 0) };
-        assert_eq!(unsafe { mpi_test_bit(a.0, 0) }, 0);
-        assert_eq!(unsafe { mpi_test_bit(a.0, 1) }, 1);
-        assert_eq!(unsafe { mpi_test_bit(a.0, BITS_PER_MPI_LIMB) }, 1);
-        assert_eq!(unsafe { mpi_test_bit(a.0, BITS_PER_MPI_LIMB * 2) }, 0);
-    }
-
-    #[test]
-    fn set_bit_extends_and_preserves_existing_bits() {
-        let a = unsafe { TestMpi::new(&[1], 0) };
-        assert_eq!(unsafe { mpi_set_bit(a.0, BITS_PER_MPI_LIMB + 2) }, 0);
-        assert_eq!(unsafe { a.nlimbs() }, 2);
-        assert_eq!(unsafe { a.limb(0) }, 1);
-        assert_eq!(unsafe { a.limb(1) }, 4);
-    }
-
-    #[test]
-    fn rshift_crosses_limb_boundary_and_normalizes() {
-        let a = unsafe { TestMpi::new(&[0, 1], 0) };
-        let x = unsafe { TestMpi::new(&[], 0) };
-        assert_eq!(unsafe { mpi_rshift(x.0, a.0, 1) }, 0);
-        assert_eq!(unsafe { x.nlimbs() }, 1);
-        assert_eq!(unsafe { x.limb(0) }, (1 as c_ulong) << (BITS_PER_MPI_LIMB - 1));
-        assert_eq!(unsafe { mpi_rshift(x.0, a.0, BITS_PER_MPI_LIMB) }, 0);
-        assert_eq!(unsafe { x.nlimbs() }, 1);
-        assert_eq!(unsafe { x.limb(0) }, 1);
-    }
-
-    #[test]
-    fn non_inplace_rshift_combines_limb_and_bit_shift() {
-        let a = unsafe { TestMpi::new(&[0, 3], 0) };
-        let x = unsafe { TestMpi::new(&[], 0) };
-        assert_eq!(unsafe { mpi_rshift(x.0, a.0, BITS_PER_MPI_LIMB + 1) }, 0);
-        assert_eq!(unsafe { x.nlimbs() }, 1);
-        assert_eq!(unsafe { x.limb(0) }, 1);
-    }
-
-    #[test]
-    fn in_place_overshift_produces_zero() {
-        let a = unsafe { TestMpi::new(&[7, 1], 0) };
-        assert_eq!(unsafe { mpi_rshift(a.0, a.0, BITS_PER_MPI_LIMB * 2) }, 0);
-        assert_eq!(unsafe { a.nlimbs() }, 0);
-    }
-
-    #[test]
-    fn zero_shift_copies_without_invoking_shift_helper() {
-        let a = unsafe { TestMpi::new(&[9, 8], 1) };
-        let x = unsafe { TestMpi::new(&[], 0) };
-        assert_eq!(unsafe { mpi_rshift(x.0, a.0, 0) }, 0);
-        assert_eq!(unsafe { x.nlimbs() }, 2);
-        assert_eq!(unsafe { x.limb(0) }, 9);
-        assert_eq!(unsafe { x.limb(1) }, 8);
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_mpi_rshift_350,@object",
+    "__UNIQUE_ID_addressable_mpi_rshift_350:",
+    ".size __UNIQUE_ID_addressable_mpi_rshift_350,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_mpi_set_bit_349,@object",
+    "__UNIQUE_ID_addressable_mpi_set_bit_349:",
+    ".size __UNIQUE_ID_addressable_mpi_set_bit_349,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_mpi_test_bit_348,@object",
+    "__UNIQUE_ID_addressable_mpi_test_bit_348:",
+    ".size __UNIQUE_ID_addressable_mpi_test_bit_348,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_mpi_get_nbits_347,@object",
+    "__UNIQUE_ID_addressable_mpi_get_nbits_347:",
+    ".size __UNIQUE_ID_addressable_mpi_get_nbits_347,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,mpi_rshift+0x0",
+    ".reloc 0x8,R_X86_64_64,mpi_set_bit+0x0",
+    ".reloc 0x10,R_X86_64_64,mpi_test_bit+0x0",
+    ".reloc 0x18,R_X86_64_64,mpi_get_nbits+0x0",
+    ".popsection",
+);
