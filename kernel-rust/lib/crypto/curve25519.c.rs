@@ -21,7 +21,9 @@ const CURVE25519_KEY_SIZE: usize = 32;
 #[repr(align(32))]
 struct Aligned32([u8; CURVE25519_KEY_SIZE]);
 
+#[export_name = "curve25519_null_point"]
 static CURVE25519_NULL_POINT: Aligned32 = Aligned32([0u8; CURVE25519_KEY_SIZE]);
+#[export_name = "curve25519_base_point"]
 static CURVE25519_BASE_POINT: Aligned32 = Aligned32([
     9u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0,

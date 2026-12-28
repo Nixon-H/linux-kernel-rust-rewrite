@@ -13,6 +13,12 @@ use kernel::ffi::{c_int, c_uint};
 use kernel::bindings;
 use kernel::prelude::*;
 
+unsafe extern "C" {
+    /// Out-of-line xor implementation provided by the kernel crypto utility
+    /// translation unit, exactly as upstream's non-constant-size fallback.
+    fn __crypto_xor(dst: *mut u8, src1: *const u8, src2: *const u8, len: u32);
+}
+
 const CHACHA_BLOCK_SIZE: usize = 64;
 
 type ChachaState = bindings::chacha_state;
@@ -29,16 +35,35 @@ unsafe extern "C" {
 /// - `src` must be valid for reads of `len` bytes.
 /// - `stream` must be valid for reads of `len` bytes.
 unsafe fn crypto_xor_cpy(dst: *mut u8, src: *const u8, stream: *const u8, len: usize) {
-    let mut i: usize = 0;
-    while i < len {
-        // SAFETY: `i < len` and the caller guarantees all three pointers are
-        // valid for `len` bytes.
-        unsafe {
-            let s = *src.add(i);
-            let k = *stream.add(i);
-            *dst.add(i) = s ^ k;
+    // Composes upstream `crypto_xor_cpy` exactly: compile-time-constant sizes
+    // that are a multiple of `unsigned long` take the unaligned word loop
+    // inline; all other sizes tail-call the out-of-line `__crypto_xor`.
+    // The two call sites in `chacha_crypt_generic` instantiate each path:
+    // `CHACHA_BLOCK_SIZE` (64) is a constant multiple of 8, while the final
+    // `bytes` tail is variable.
+    if len == CHACHA_BLOCK_SIZE {
+        let mut d = dst.cast::<u64>();
+        let mut s1 = src.cast::<u64>();
+        let mut s2 = stream.cast::<u64>();
+        let mut remaining = len;
+        while remaining > 0 {
+            // SAFETY: the caller guarantees all three buffers are valid for
+            // `len` bytes; word-wise access stays within that extent. Reads
+            // and writes use unaligned accessors exactly as upstream's
+            // `get_unaligned`/`put_unaligned`.
+            unsafe {
+                let a = core::ptr::read_unaligned(s1);
+                let b = core::ptr::read_unaligned(s2);
+                core::ptr::write_unaligned(d, a ^ b);
+                s1 = s1.add(1);
+                s2 = s2.add(1);
+                d = d.add(1);
+            }
+            remaining -= core::mem::size_of::<u64>();
         }
-        i += 1;
+    } else {
+        // SAFETY: same validity contract as upstream's fallback path.
+        unsafe { __crypto_xor(dst, src, stream, len as u32) };
     }
 }
 
@@ -133,26 +158,6 @@ pub unsafe extern "C" fn hchacha_block(
 // GPL-only exports, matching upstream `EXPORT_SYMBOL_GPL`.
 kernel::export_c_symbol_gpl!(chacha_crypt);
 kernel::export_c_symbol_gpl!(hchacha_block);
-
-struct LibChacha;
-
-impl kernel::Module for LibChacha {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        // No-op init: upstream only performs runtime initialization when
-        // `CONFIG_CRYPTO_LIB_CHACHA_ARCH` provides `chacha_mod_init_arch()`
-        // (subsys_initcall). Arch acceleration is not available in this
-        // pure-Rust port, so there is no arch init hook to call and the
-        // generic path is always used.
-        Ok(LibChacha)
-    }
-}
-
-module! {
-    type: LibChacha,
-    name: "libchacha",
-    description: "ChaCha stream cipher (RFC7539)",
-    license: "GPL",
-}
 
 #[kunit_tests(rust_chacha)]
 mod tests {

@@ -34,22 +34,6 @@ pub static byte_rev_table: [u8; BYTE_REV_TABLE_SIZE] = generate_byte_rev_table()
 
 kernel::export_c_symbol_gpl!(byte_rev_table);
 
-struct BitrevModule;
-
-impl kernel::Module for BitrevModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: BitrevModule,
-    name: "bitrev",
-    authors: ["Akinobu Mita <akinobu.mita@gmail.com>", "Linux Rust migration contributors"],
-    description: "Bit ordering reversal functions implemented in Rust",
-    license: "GPL",
-}
-
 #[cfg(CONFIG_KUNIT = "y")]
 #[kunit_tests(bitrev_rust)]
 mod tests {

@@ -22,21 +22,6 @@ const _: () = {
     assert!(NH_KEY_WORDS == 268);
 };
 
-module! {
-    type: NhModule,
-    name: "nh",
-    description: "NH almost-universal hash function",
-    license: "GPL",
-}
-
-struct NhModule;
-
-impl kernel::Module for NhModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(NhModule)
-    }
-}
-
 #[inline(always)]
 fn nh_arch(
     _key: *const u32,

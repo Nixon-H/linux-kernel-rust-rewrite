@@ -345,13 +345,6 @@ mod tests {
     }
 }
 
-module! {
-    type: LibCryptoUtils,
-    name: "libcryptoutils",
-    description: "Crypto library utility functions",
-    license: "GPL",
-}
-
 struct LibCryptoUtils;
 
 impl kernel::Module for LibCryptoUtils {

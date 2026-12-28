@@ -139,6 +139,7 @@ fn round(v: &mut [u64; 16], m: &[u64; 16], s: &[u8; 16]) {
     g(v, m, s, 7, 3, 4, 9, 14);
 }
 
+#[export_name = "blake2b_compress_generic"]
 fn blake2b_compress_generic(ctx: &mut Blake2bCtx, mut data: *const u8, mut nblocks: usize, inc: u32) {
     // Mirrors WARN_ON(IS_ENABLED(DEBUG) && (nblocks > 1 && inc != BLAKE2B_BLOCK_SIZE)).
     debug_assert!(!(nblocks > 1 && inc != BLAKE2B_BLOCK_SIZE as u32));

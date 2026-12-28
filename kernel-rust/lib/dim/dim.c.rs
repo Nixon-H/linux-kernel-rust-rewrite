@@ -185,21 +185,6 @@ kernel::export_c_symbol!(dim_park_on_top);
 kernel::export_c_symbol!(dim_park_tired);
 kernel::export_c_symbol!(dim_calc_stats);
 
-struct DimModule;
-
-impl kernel::Module for DimModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: DimModule,
-    name: "dimlib",
-    description: "Dynamic Interrupt Moderation (DIM) library",
-    license: "Dual BSD/GPL",
-}
-
 #[cfg(CONFIG_KUNIT = "y")]
 #[kunit_tests(dim_rust)]
 mod tests {
