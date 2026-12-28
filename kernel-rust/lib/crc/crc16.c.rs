@@ -106,3 +106,10 @@ mod tests {
         assert_eq!(result, 0x5555);
     }
 }
+
+core::arch::global_asm!(
+    ".section \".modinfo\", \"a\"",
+    ".asciz \"license=GPL\"",
+    ".asciz \"description=CRC16 calculations\"",
+    ".previous",
+);

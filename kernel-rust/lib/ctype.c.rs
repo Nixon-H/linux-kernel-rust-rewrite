@@ -19,7 +19,7 @@ const SP: u8 = 0x80;
 
 /// Character classification table indexed by unsigned byte value.
 #[allow(non_upper_case_globals)]
-#[no_mangle]
+#[export_name = "_ctype"]
 pub static _ctype: [u8; 256] = [
     C,
     C,
@@ -280,22 +280,6 @@ pub static _ctype: [u8; 256] = [
 ];
 
 kernel::export_c_symbol!(_ctype);
-
-struct CtypeModule;
-
-impl kernel::Module for CtypeModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: CtypeModule,
-    name: "ctype",
-    authors: ["Linus Torvalds", "Linux Rust migration contributors"],
-    description: "Character classification table implemented in Rust",
-    license: "GPL",
-}
 
 #[cfg(CONFIG_KUNIT = "y")]
 #[kunit_tests(ctype_rust)]

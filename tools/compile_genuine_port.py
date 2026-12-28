@@ -48,7 +48,7 @@ def compile_port(port_rs, outdir, verbose=False):
         crate = crate + '_unit'
     cmd = cmd.replace(' --crate-name ', f' --crate-name-unused ')  # preserve any existing flag harmlessly
     cmd = cmd.replace('rustc ', f'rustc --crate-name {crate} ', 1)
-    env = 'source /home/nixon/kernel-build-env/local-scripts/env.sh && export RUSTC_BOOTSTRAP=1'
+    env = 'source /home/nixon/kernel-build-env/local-scripts/env.sh && export RUSTC_BOOTSTRAP=1 RUSTUP_TOOLCHAIN=1.100.1'
     r = subprocess.run(['bash', '-c', f'{env} && cd {BUILD} && {cmd}'], capture_output=True, text=True)
     warnings = [l for l in (r.stdout + r.stderr).splitlines() if 'warning' in l.lower()]
     if verbose or r.returncode != 0 or warnings:

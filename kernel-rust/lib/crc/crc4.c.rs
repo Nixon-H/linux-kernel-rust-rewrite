@@ -82,3 +82,10 @@ mod tests {
         assert_eq!(crc4_impl(0, low, 32), crc4_impl(0, with_high_bits, 32));
     }
 }
+
+core::arch::global_asm!(
+    ".section \".modinfo\", \"a\"",
+    ".asciz \"license=GPL\"",
+    ".asciz \"description=CRC4 calculations\"",
+    ".previous",
+);

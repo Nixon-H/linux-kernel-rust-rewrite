@@ -3379,3 +3379,13 @@ initcall machinery absent upstream. Removal pattern established (extable first).
 Batch-repaired crc4/7/8/16 + rational/polynomial/cordic: module! removal +
 table emission (export_name statics, byte-verified content) + export records.
 490 validated genuine. crc8's early circular validation now genuinely certified.
+
+## 2025-12-28 toolchain pinning lesson (critical environment fact)
+
+**The project pins `RUSTUP_TOOLCHAIN=1.100.1`** (batch-validate-boot-local.sh line 4). The kernel's
+`generate_rust_target.rs` writes `rustc-abi: softfloat` for rustc>=1.98 and `x86-softfloat` for >=1.86.
+Running bare `make` under the rustup default (stable=1.95) REGENERATES target.json with `x86-softfloat`,
+which rustc 1.100.1 then REJECTS — poisoning subsequent builds. Also the c_variadic VaList method is
+`next_arg` in 1.100.1 (was `arg` in older nightlies) — never "fix" it based on errors under the wrong toolchain.
+
+**Rule: ALWAYS `export RUSTUP_TOOLCHAIN=1.100.1` before any kernel build or per-unit harness compile.**

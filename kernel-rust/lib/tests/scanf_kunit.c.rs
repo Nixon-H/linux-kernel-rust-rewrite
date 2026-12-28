@@ -112,7 +112,7 @@ macro_rules! def_checker {
             unsafe {
                 let expect = check_data as *const $ty;
                 for i in 0..n_args {
-                    let ptr: *mut $ty = ap.arg();
+                    let ptr: *mut $ty = ap.next_arg();
                     let got = core::ptr::read_volatile(ptr);
                     let want = core::ptr::read_volatile(expect.offset(i as isize));
                     if got != want {

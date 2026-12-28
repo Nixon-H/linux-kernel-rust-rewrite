@@ -301,7 +301,11 @@ pub unsafe extern "C" fn check_zeroed_user(from: *const c_void, size: usize) -> 
         "jne 70f",
         "30:",
         "mov rdx, qword ptr [rdi]",
-        x86_extable_uaccess!("30b", "83f"),
+        // The loop load's asm-goto edge enters the shared fault epilogue
+        // directly; only the first load uses the compiler's jump-threading
+        // trampoline at 83. This distinction is visible in the oracle's
+        // __ex_table relocations even though both paths are equivalent.
+        x86_extable_uaccess!("30b", "81f"),
         "add rsi, -8",
         "add rdi, 8",
         "cmp rsi, 8",
@@ -344,6 +348,10 @@ pub unsafe extern "C" fn check_zeroed_user(from: *const c_void, size: usize) -> 
     );
 }
 
+// rustc emits the first top-level `global_asm!` item first and subsequent
+// items in reverse source order. The invocations below are therefore ordered
+// so that the emitted `.export_symbol` records are in the same order as the
+// oracle's C `EXPORT_SYMBOL()` lines: from-user, to-user, check-zeroed.
 kernel::export_c_symbol!(_copy_from_user);
 kernel::export_c_symbol!(check_zeroed_user);
 kernel::export_c_symbol!(_copy_to_user);
@@ -366,5 +374,16 @@ core::arch::global_asm!(
     "__UNIQUE_ID_addressable_check_zeroed_user_239:",
     ".quad check_zeroed_user",
     ".size __UNIQUE_ID_addressable_check_zeroed_user_239,8",
+    ".popsection",
+);
+
+// rustc emits naked-function bodies in a `.text` input section with only
+// four-byte alignment. The oracle translation unit's `.text` input section is
+// 16-byte aligned, which also preserves the intended function placement when
+// the linker concatenates input sections. This empty directive changes only
+// the section alignment requirement; it emits no bytes here.
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
     ".popsection",
 );

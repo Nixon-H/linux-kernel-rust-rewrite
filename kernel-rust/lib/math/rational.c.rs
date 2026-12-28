@@ -141,3 +141,10 @@ mod tests {
         assert_eq!(approximate(31_415, 10_000, 255, 31), (22, 7));
     }
 }
+
+core::arch::global_asm!(
+    ".section \".modinfo\", \"a\"",
+    ".asciz \"license=GPL v2\"",
+    ".asciz \"description=Rational fraction support library\"",
+    ".previous",
+);

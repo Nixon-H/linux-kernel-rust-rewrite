@@ -131,3 +131,11 @@ mod tests {
         }
     }
 }
+
+core::arch::global_asm!(
+    ".section \".modinfo\", \"a\"",
+    ".asciz \"license=Dual BSD/GPL\"",
+    ".asciz \"author=Broadcom Corporation\"",
+    ".asciz \"description=CORDIC algorithm\"",
+    ".previous",
+);

@@ -166,3 +166,11 @@ mod tests {
         assert_eq!(result, CRC8_INIT_VALUE);
     }
 }
+
+core::arch::global_asm!(
+    ".section \".modinfo\", \"a\"",
+    ".asciz \"license=Dual BSD/GPL\"",
+    ".asciz \"author=Broadcom Corporation\"",
+    ".asciz \"description=CRC8 (by Williams, Ross N.) function\"",
+    ".previous",
+);

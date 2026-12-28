@@ -190,3 +190,10 @@ mod tests {
         assert_eq!(unsafe { polynomial_calc(core::ptr::null(), 42) }, 0);
     }
 }
+
+core::arch::global_asm!(
+    ".section \".modinfo\", \"a\"",
+    ".asciz \"license=GPL\"",
+    ".asciz \"description=Generic polynomial calculations\"",
+    ".previous",
+);
