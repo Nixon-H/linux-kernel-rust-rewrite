@@ -2342,10 +2342,6 @@ core::arch::global_asm!(
     ".set s_show, {s_show}",
     ".type kallsyms_op,@object",
     ".set kallsyms_op, {kallsyms_op}",
-    ".type kallsyms_open,@function",
-    ".set kallsyms_open, {kallsyms_open}",
-    ".type kallsyms_proc_ops,@object",
-    ".set kallsyms_proc_ops, {kallsyms_proc_ops}",
     update_iter_mod = sym update_iter_mod,
     update_iter = sym update_iter,
     s_next = sym s_next_impl,
@@ -2353,6 +2349,17 @@ core::arch::global_asm!(
     s_stop = sym s_stop_impl,
     s_show = sym s_show_impl,
     kallsyms_op = sym KALLSYMS_OP,
+);
+
+// The open/proc-ops chain is referenced only when procfs is enabled. BPF and
+// kgdb use the seq operations but leave these proc-only statics discardable,
+// exactly as upstream's unreferenced static objects are compiler-eliminated.
+#[cfg(CONFIG_PROC_FS)]
+core::arch::global_asm!(
+    ".type kallsyms_open,@function",
+    ".set kallsyms_open, {kallsyms_open}",
+    ".type kallsyms_proc_ops,@object",
+    ".set kallsyms_proc_ops, {kallsyms_proc_ops}",
     kallsyms_open = sym kallsyms_open,
     kallsyms_proc_ops = sym KALLSYMS_PROC_OPS,
 );

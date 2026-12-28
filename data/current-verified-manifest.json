@@ -5801,11 +5801,14 @@
   {
    "artifact_path": "kernel-rust/net/ipv6/exthdrs_core.c.rs",
    "integrated_path": "net/ipv6/exthdrs_core_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "dcdd782415999328f19788986077989def84acce2034617d6b7b13cefe9af14d",
+   "kind": "c_source",
+   "sha256": "dca94ae3fd2c420d7f25dbffb4baea06888c55eb6471c1a4b673ce0d17216059",
    "source_path": "net/ipv6/exthdrs_core.c",
    "paradigm": "object-level-transcription",
-   "reclassified_reason": "byte-payload transcription content \u2014 was misclassified as translation/source-level"
+   "reclassified_reason": "byte-payload transcription content \u2014 was misclassified as translation/source-level",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/net/netlink/policy.c.rs",
@@ -293015,8 +293018,8 @@
  "tarball_sha256": "c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d",
  "summary": {
   "paradigm_rollup": {
-   "source-level-rust": 613,
-   "object-level-transcription": 26053
+   "source-level-rust": 614,
+   "object-level-transcription": 26052
   },
   "rollup_note": "object-level transcriptions are byte-exact scaffolding/oracle material, NOT genuine semantic ports; source-level-rust is the genuine-tier count (integration and verification depth vary per artifact)"
  }
