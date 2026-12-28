@@ -351,7 +351,7 @@ unsafe fn list_empty(head: *const bindings::list_head) -> bool {
 unsafe fn list_del_init_careful(entry: *mut bindings::list_head) {
     // SAFETY: Caller supplies valid linked-list storage. The one-argument
     // validator is exactly this kernel's DEBUG_LIST slowpath interface. If it
-    // reports corruption, only the neighbor unlink is suppressed; reinitialization still occurs upstream.
+    // reports corruption, unlinking is suppressed; reinitialization still occurs upstream.
     unsafe {
         if __list_del_entry_valid_or_report(entry) {
             let prev = (*entry).prev;
