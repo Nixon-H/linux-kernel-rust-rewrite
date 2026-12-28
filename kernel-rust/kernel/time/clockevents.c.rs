@@ -405,7 +405,8 @@ unsafe fn list_empty(head: *const bindings::list_head) -> bool {
 /// `__list_del_entry` under CONFIG_DEBUG_LIST: the validator gates only the
 /// unlink, exactly as upstream.
 #[inline(never)]
-unsafe fn list_del_entry(entry: *mut bindings::list_head) {
+#[no_mangle]
+unsafe extern "C" fn __list_del_entry(entry: *mut bindings::list_head) {
     unsafe {
         if !__list_del_entry_valid_or_report(entry) {
             return;
@@ -436,7 +437,7 @@ unsafe fn list_add(new: *mut bindings::list_head, head: *mut bindings::list_head
 #[no_mangle]
 unsafe extern "C" fn list_move(list: *mut bindings::list_head, head: *mut bindings::list_head) {
     unsafe {
-        list_del_entry(list);
+        __list_del_entry(list);
         list_add(list, head);
     }
 }
@@ -444,7 +445,7 @@ unsafe extern "C" fn list_move(list: *mut bindings::list_head, head: *mut bindin
 #[inline(always)]
 unsafe fn list_del_init(entry: *mut bindings::list_head) {
     unsafe {
-        list_del_entry(entry);
+        __list_del_entry(entry);
         (*entry).next = entry;
         (*entry).prev = entry;
     }
@@ -453,7 +454,7 @@ unsafe fn list_del_init(entry: *mut bindings::list_head) {
 #[inline(always)]
 unsafe fn list_del_poison(entry: *mut bindings::list_head) {
     unsafe {
-        list_del_entry(entry);
+        __list_del_entry(entry);
         (*entry).next = LIST_POISON1 as *mut bindings::list_head;
         (*entry).prev = LIST_POISON2 as *mut bindings::list_head;
     }
@@ -509,7 +510,8 @@ pub unsafe extern "C" fn clockevent_delta2ns(
 
 /// `__clockevents_switch_state` — exact state callback selection.
 #[inline(never)]
-unsafe fn switch_state_impl(dev: *mut ClockEventDevice, state: c_int) -> c_int {
+#[no_mangle]
+unsafe extern "C" fn __clockevents_switch_state(dev: *mut ClockEventDevice, state: c_int) -> c_int {
     unsafe {
         if (*dev).features & CLOCK_EVT_FEAT_DUMMY != 0 {
             return 0;
@@ -576,7 +578,7 @@ pub unsafe extern "C" fn clockevents_switch_state(
         if (*dev).state_use_accessors == state {
             return;
         }
-        if switch_state_impl(dev, state) != 0 {
+        if __clockevents_switch_state(dev, state) != 0 {
             return;
         }
         (*dev).state_use_accessors = state;
@@ -863,7 +865,9 @@ unsafe extern "C" fn clockevents_unbind_smp(arg: *mut c_void) {
 
 /// `clockevents_unbind` — issue the single-CPU unbind call.
 #[inline(always)]
-unsafe fn clockevents_unbind(ced: *mut ClockEventDevice, cpu: c_int) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn __clockevents_unbind(ced: *mut ClockEventDevice, cpu: c_int) -> c_int {
     unsafe {
         let mut cu = CeUnbind {
             ce: ced,
@@ -892,7 +896,7 @@ pub unsafe extern "C" fn clockevents_unbind_device(
 ) -> c_int {
     unsafe {
         bindings::mutex_lock(core::ptr::addr_of!(clockevents_mutex).cast_mut());
-        let ret = clockevents_unbind(ced, cpu);
+        let ret = __clockevents_unbind(ced, cpu);
         bindings::mutex_unlock(core::ptr::addr_of!(clockevents_mutex).cast_mut());
         ret
     }
@@ -996,7 +1000,7 @@ pub unsafe extern "C" fn __clockevents_update_freq(
             return clockevents_program_event(dev, (*dev).next_event, false);
         }
         if clockevent_state_periodic(dev) {
-            return switch_state_impl(dev, CLOCK_EVT_STATE_PERIODIC);
+            return __clockevents_switch_state(dev, CLOCK_EVT_STATE_PERIODIC);
         }
         0
     }
