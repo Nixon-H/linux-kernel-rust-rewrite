@@ -33,8 +33,10 @@ unsafe extern "C" {
 // Exact pristine `.rodata` byte sequence (16 bytes): the two x86 filter tables in order.
 core::arch::global_asm!(
     ".section \".rodata\", \"a\"",
+    "mask_to_allowed_status.0:",
     "bcj_mask_to_allowed_status:",
     ".byte 1, 1, 1, 0, 1, 0, 0, 0",
+    "mask_to_bit_num.1:",
     "bcj_mask_to_bit_num:",
     ".byte 0, 1, 2, 2, 3, 3, 3, 3",
     ".previous",
