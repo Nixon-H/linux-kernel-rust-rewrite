@@ -84,6 +84,58 @@ unsafe fn read_input32(base: *const u8, pos: usize) -> u32 {
     unsafe { read_le32(base.add(pos)) }
 }
 
+/// Copy bytes with the same inlined `rep movsb` composition GCC emits for
+/// `ZSTD_memcpy`; introducing a memcpy libcall would diverge from this object.
+/// The x86 kernel ABI guarantees DF is clear on function entry.
+#[inline(always)]
+unsafe fn copy_bytes_rep(dst: *mut u8, src: *const u8, count: usize) {
+    // SAFETY: the caller guarantees that `count` bytes are readable at `src`
+    // and writable at `dst`; non-overlap follows the upstream memcpy contract.
+    unsafe {
+        core::arch::asm!(
+            "rep movsb",
+            inout("rdi") dst => _,
+            inout("rsi") src => _,
+            inout("rcx") count => _,
+            options(att_syntax, preserves_flags, nostack),
+        );
+    }
+}
+
+/// Zero one i16 normalized-counter cell per iteration with inlined string
+/// operations, matching the oracle's memcpy/memset-free composition.
+#[inline(always)]
+unsafe fn zero_i16s_rep(dst: *mut i16, count: usize) {
+    // SAFETY: the caller guarantees that `count` i16 cells are writable at
+    // `dst`.  `ax` is fully overwritten with zero before the string store.
+    unsafe {
+        core::arch::asm!(
+            "rep stosw",
+            inout("rdi") dst => _,
+            inout("rcx") count => _,
+            inout("eax") 0u32 => _,
+            options(att_syntax, preserves_flags, nostack),
+        );
+    }
+}
+
+/// Zero u32 rank cells with the same inlined `rep stosl` composition emitted
+/// by the oracle for the fixed-size rank-statistics memset.
+#[inline(always)]
+unsafe fn zero_u32s_rep(dst: *mut u32, count: usize) {
+    // SAFETY: the caller guarantees that `count` u32 cells are writable at
+    // `dst`.  `eax` is fully overwritten with zero before the string store.
+    unsafe {
+        core::arch::asm!(
+            "rep stosl",
+            inout("rdi") dst => _,
+            inout("rcx") count => _,
+            inout("eax") 0u32 => _,
+            options(att_syntax, preserves_flags, nostack),
+        );
+    }
+}
+
 /// Refill the 32-bit normalized-count bit window at the current byte position.
 ///
 /// This implements the two regular upstream refills, whose cautious-end
@@ -143,14 +195,10 @@ unsafe fn fse_read_ncount_template(
 
     if hb_size < 8 {
         let mut buffer = [0u8; 8];
-        let mut n = 0usize;
-        while n < hb_size {
-            // SAFETY: `n < hb_size`, so the source byte is within the caller's
-            // input buffer and the destination byte is within the 8-byte stack buffer.
-            unsafe {
-                *buffer.as_mut_ptr().add(n) = *istart.add(n);
-            }
-            n = n.wrapping_add(1);
+        // SAFETY: `hb_size < 8` bytes are copied from the caller's readable
+        // header buffer into the non-overlapping eight-byte stack buffer.
+        unsafe {
+            copy_bytes_rep(buffer.as_mut_ptr(), istart, hb_size);
         }
         // SAFETY: all pointers are forwarded under the same upstream contract;
         // the temporary buffer is readable for exactly eight bytes.
@@ -175,7 +223,7 @@ unsafe fn fse_read_ncount_template(
     // SAFETY: the caller contract provides `max_sv + 1` writable i16 cells at
     // `normalized_counter`, exactly the upstream memset extent.
     unsafe {
-        ptr::write_bytes(normalized_counter, 0, max_sv1 as usize);
+        zero_i16s_rep(normalized_counter, max_sv1 as usize);
     }
 
     // SAFETY: `hb_size >= 8` here, so the first four input bytes are readable.
@@ -421,7 +469,7 @@ unsafe fn huf_read_stats_template(
     // SAFETY: upstream requires `rank_stats` to reference at least
     // `HUF_TABLELOG_MAX + 1` (13) writable u32 entries.
     unsafe {
-        ptr::write_bytes(rank_stats, 0, HUF_TABLELOG_MAX as usize + 1);
+        zero_u32s_rep(rank_stats, HUF_TABLELOG_MAX as usize + 1);
     }
 
     let mut weight_total = 0u32;

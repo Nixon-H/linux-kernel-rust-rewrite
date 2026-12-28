@@ -46,6 +46,8 @@ extern "C" {
     // exported symbol — exact composition.
     fn kmem_cache_alloc_noprof(cache: *mut bindings::kmem_cache, flags: bindings::gfp_t) -> *mut c_void;
     fn kmem_cache_free(cache: *mut bindings::kmem_cache, obj: *mut c_void);
+    fn pfnmap_track_ctx_release(ctx: *mut c_void);
+    fn refcount_warn_saturate(refcount: *mut c_void, kind: c_int);
 }
 
 const SLAB_HWCACHE_ALIGN: c_ulong = 1 << 4;
@@ -54,6 +56,7 @@ const SLAB_TYPESAFE_BY_RCU: c_ulong = 1 << 9;
 // SLAB_ACCOUNT = 0 — MEMCG unset (batch-0198 config resolution)
 
 /// SLAB cache for vm_area_struct structures
+#[export_name = "vm_area_cachep"]
 static mut VM_AREA_CACHEP: *mut bindings::kmem_cache = core::ptr::null_mut();
 
 /// vma_lock_init — CONFIG_PER_VMA_LOCK real variant: conditional refcount
@@ -215,8 +218,33 @@ pub unsafe extern "C" fn vm_area_dup(orig: *mut bindings::vm_area_struct) -> *mu
 
     unsafe { vm_area_init_from(orig, new) };
 
-    // vma_pfnmap_track_ctx_dup — empty stub in this config (returns 0),
-    // so the failure branch is dead exactly as upstream compiles it.
+    // vma_pfnmap_track_ctx_dup refcount_inc composition — oracle-exact:
+    // ctx copied orig+0xa8 -> new+0xa8; if non-null: pre-check old unsigned
+    // above 0x7ffffffe warns kind 2 without incrementing; lock-xadd +1;
+    // old==0 -> kind 2; sign(old+1 | old) negative -> kind 1.
+    unsafe {
+        let ctxp = core::ptr::read_volatile((orig as *mut u8).add(0xa8) as *mut *mut c_void);
+        core::ptr::write_volatile((new as *mut u8).add(0xa8) as *mut *mut c_void, ctxp);
+        if !ctxp.is_null() {
+            let pre = core::ptr::read_volatile(ctxp as *const i32);
+            if (pre as u32) > 0x7ffffffe {
+                refcount_warn_saturate(ctxp, 2);
+            } else {
+                let mut one: i32 = 1;
+                core::arch::asm!(
+                    "lock xaddl {one:e}, ({rp})",
+                    rp = in(reg) ctxp,
+                    one = inout(reg) one,
+                    options(nostack, att_syntax),
+                );
+                if one == 0 {
+                    refcount_warn_saturate(ctxp, 2);
+                } else if (one.wrapping_add(1) | one) < 0 {
+                    refcount_warn_saturate(ctxp, 1);
+                }
+            }
+        }
+    }
     unsafe { vma_lock_init(new, true) };
     // INIT_LIST_HEAD(&new->anon_vma_chain)
     unsafe {
@@ -233,7 +261,24 @@ pub unsafe extern "C" fn vm_area_dup(orig: *mut bindings::vm_area_struct) -> *mu
 #[no_mangle]
 pub unsafe extern "C" fn vm_area_free(vma: *mut bindings::vm_area_struct) {
     // vma_assert_detached — compile-time-only elimination documented.
-    // vma_numab_state_free / free_anon_vma_name /
-    // vma_pfnmap_track_ctx_release — empty stubs in this config.
-    unsafe { kmem_cache_free(VM_AREA_CACHEP, vma as *mut c_void) };
+    // vma_pfnmap_track_ctx_release inline composition — oracle-exact: ctx at
+    // vma+0xa8; lock-xadd -1 on ctx+0; old==1 -> release; old<=0 -> warn 3.
+    unsafe {
+        let ctxp = core::ptr::read_volatile((vma as *mut u8).add(0xa8) as *mut *mut c_void);
+        if !ctxp.is_null() {
+            let mut delta: i32 = -1;
+            core::arch::asm!(
+                "lock xaddl {delta:e}, ({rp})",
+                rp = in(reg) ctxp,
+                delta = inout(reg) delta,
+                options(nostack, att_syntax),
+            );
+            if delta == 1 {
+                pfnmap_track_ctx_release(ctxp);
+            } else if delta <= 0 {
+                refcount_warn_saturate(ctxp, 3);
+            }
+        }
+        kmem_cache_free(VM_AREA_CACHEP, vma as *mut c_void)
+    };
 }
