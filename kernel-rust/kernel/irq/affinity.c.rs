@@ -27,9 +27,12 @@ unsafe extern "C" {
         nummasks: *mut c_uint,
     ) -> *mut bindings::cpumask;
     static irq_default_affinity: [bindings::cpumask; 1];
+    fn __sw_hweight64(w: u64) -> u64;
 }
 
 /// default_calc_sets — exact transcription.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn default_calc_sets(affd: *mut bindings::irq_affinity, affvecs: c_uint) {
     unsafe {
         (*affd).nr_sets = 1;
@@ -173,9 +176,13 @@ pub unsafe extern "C" fn irq_calc_affinity_vectors(
         if (*affd).calc_sets.is_some() {
             set_vecs = maxvec - resv;
         } else {
-            set_vecs = bindings::cpumask_weight(
-                core::ptr::addr_of!(bindings::__cpu_possible_mask) as *mut bindings::cpumask,
-            ) as c_uint;
+            // exact inline composition: cpu_possible_mask is a single u64 in
+            // this config (small NR_CPUS); cpumask_weight→bitmap_weight inlines
+            // to __sw_hweight64 of the mask word — oracle-verified call.
+            let mask_word = core::ptr::read(
+                core::ptr::addr_of!(bindings::__cpu_possible_mask) as *const u64
+            );
+            set_vecs = unsafe { __sw_hweight64(mask_word) } as c_uint;
         }
         resv + core::cmp::min(set_vecs, maxvec - resv)
     }

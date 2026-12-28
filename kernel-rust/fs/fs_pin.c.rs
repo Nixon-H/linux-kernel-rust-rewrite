@@ -695,6 +695,11 @@ mod kunit_tests {
 
     unsafe extern "C" fn test_kill_noop(_pin: *mut FsPin) {}
 
+    unsafe extern "C" fn test_kill_mark_done(pin: *mut FsPin) {
+        // SAFETY: The test passes a live exclusively-owned stack pin.
+        unsafe { (*pin).done = -2 };
+    }
+
     // Only super_block.s_pins is consumed by this unit. Fabricating the exact
     // layout prefix avoids putting the full 1280-byte super_block on the small
     // kernel test stack while preserving the accessed field offset exactly.
@@ -706,6 +711,24 @@ mod kunit_tests {
 
     const _: () = assert!(core::mem::offset_of!(SuperBlockPinPrefix, s_pins) == 0x448);
     const _: () = assert!(core::mem::size_of::<SuperBlockPinPrefix>() == 0x450);
+
+    unsafe fn init_test_pin(pin: *mut FsPin, done: c_int) {
+        // SAFETY: The caller provides valid exclusive pin storage for the
+        // duration of the test. Every member consumed by the fast pin_kill
+        // paths is initialized before the pin is used.
+        unsafe {
+            (*pin).wait.lock = bindings::spinlock {
+                _bindgen_opaque_blob: 0,
+            };
+            init_list_head(core::ptr::addr_of_mut!((*pin).wait.head));
+            (*pin).done = done;
+            (*pin).s_list.next = core::ptr::null_mut();
+            (*pin).s_list.pprev = core::ptr::null_mut();
+            (*pin).m_list.next = core::ptr::null_mut();
+            (*pin).m_list.pprev = core::ptr::null_mut();
+            (*pin).kill = test_kill_noop;
+        }
+    }
 
     // Test 1: hlist insertion/removal link surgery and unhashing semantics.
     #[test]
@@ -808,16 +831,7 @@ mod kunit_tests {
             let sb_ptr = sb.as_mut_ptr();
             let vfs_ptr = core::ptr::addr_of_mut!((*mount_ptr).mnt);
 
-            (*pin_ptr).wait.lock = bindings::spinlock {
-                _bindgen_opaque_blob: 0,
-            };
-            init_list_head(core::ptr::addr_of_mut!((*pin_ptr).wait.head));
-            (*pin_ptr).done = 0;
-            (*pin_ptr).s_list.next = core::ptr::null_mut();
-            (*pin_ptr).s_list.pprev = core::ptr::null_mut();
-            (*pin_ptr).m_list.next = core::ptr::null_mut();
-            (*pin_ptr).m_list.pprev = core::ptr::null_mut();
-            (*pin_ptr).kill = test_kill_noop;
+            init_test_pin(pin_ptr, 0);
             (*vfs_ptr).mnt_sb = sb_ptr.cast::<bindings::super_block>();
             (*core::ptr::addr_of_mut!((*mount_ptr).mnt_pins)).first = core::ptr::null_mut();
             (*core::ptr::addr_of_mut!((*sb_ptr).s_pins)).first = core::ptr::null_mut();
@@ -853,6 +867,35 @@ mod kunit_tests {
             assert!((*pin_ptr).s_list.pprev.is_null());
             assert!((*pin_ptr).m_list.next.is_null());
             assert!((*pin_ptr).m_list.pprev.is_null());
+            assert_eq!((*pin_ptr).done, 1);
+        }
+    }
+
+    // Test 4: pin_kill null and fast paths consume exactly one caller-held
+    // RCU lock; done==0 claims the kill and invokes the hook, done>0 returns.
+    #[test]
+    fn pin_kill_fast_paths() {
+        let mut pin = MaybeUninit::<FsPin>::uninit();
+
+        // SAFETY: The pin storage is live across both fast-path calls. Each
+        // call is entered with one RCU read lock, as required by upstream;
+        // pin_kill consumes that lock before returning. The no-op hook cannot
+        // retain or free the stack object, and neither path can sleep.
+        unsafe {
+            let pin_ptr = pin.as_mut_ptr();
+
+            rcu_read_lock();
+            pin_kill(core::ptr::null_mut());
+
+            init_test_pin(pin_ptr, 0);
+            (*pin_ptr).kill = test_kill_mark_done;
+            rcu_read_lock();
+            pin_kill(pin_ptr);
+            assert_eq!((*pin_ptr).done, -2);
+
+            init_test_pin(pin_ptr, 1);
+            rcu_read_lock();
+            pin_kill(pin_ptr);
             assert_eq!((*pin_ptr).done, 1);
         }
     }

@@ -141,13 +141,14 @@ unsafe extern "C" fn __refcount_sub_and_test(
     oldp: *mut c_int,
 ) -> bool {
     unsafe {
-        let mut old: c_int = i.wrapping_neg();
+        let mut val: c_int = i.wrapping_neg();
         core::arch::asm!(
-            "lock xadd [{ptr}], {old:e}",
+            "lock xadd [{ptr}], {val:e}",
             ptr = in(reg) r,
-            old = inout(reg) old,
+            val = inout(reg) val,
             options(nostack),
         );
+        let old = val;
         if !oldp.is_null() {
             core::ptr::write_volatile(oldp, old);
         }
