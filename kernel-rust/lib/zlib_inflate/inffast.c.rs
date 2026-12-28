@@ -410,10 +410,12 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                                     /* dist == 1 or dist == 2: repeated pattern */
                                     let mut pat16 = core::ptr::read_unaligned(sout.sub(1));
                                     if dist == 1 {
-                                        /* Little-endian union byte composition:
-                                           copy the high byte into both bytes. */
-                                        let hi = (pat16 >> 8) & 0xff;
-                                        pat16 = (hi << 8) | hi;
+                                        /* Upstream's union-byte composition:
+                                           copy byte 1 (the high byte on this
+                                           little-endian target) into byte 0. */
+                                        let mut pattern_bytes = pat16.to_ne_bytes();
+                                        pattern_bytes[0] = pattern_bytes[1];
+                                        pat16 = u16::from_ne_bytes(pattern_bytes);
                                     }
                                     let mut copy_index = 0u64;
                                     loop {
