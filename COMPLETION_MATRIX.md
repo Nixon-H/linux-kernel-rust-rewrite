@@ -162,6 +162,27 @@ Measured population structure of the 26,664 kernel-runtime corpus:
 
 This analysis supersedes the implicit assumption that the minimal config suffices for the whole program. Recorded for user visibility; execution of Phase C+ awaits either frontier exhaustion or explicit direction.
 
+
+## Bindgen allowlist repair executed (2026-12-28) — structural accelerator
+
+Extended rust/bindings/bindings_helper.h in the migration tree with 12 debt headers
+(netevent, secure_seq, ip6_checksum, hotdata, aligned_data, protocol, netdev_queues,
+netdev_rx_queue, icmpv6, vivaldi-fmap, fs_stack, firmware, consolemap). Regenerated:
+bindings grew 177,576 → 203,199 lines; full rust/ directory compiles clean.
+
+12/14 target symbols now bound. The two absences are CONFIG-FAITHFUL, not failures:
+icmp6_send is inside CONFIG_IPV6 guards and firmware_request_builtin inside
+CONFIG_FW_LOADER — both correctly absent under migration config.
+
+Impact: eliminates per-unit extern-workaround effort for entire classes of future
+units (networking core, fs stacking, console/firmware infrastructure). Binding debts
+recorded by wave-1/2 units remain valid documentation of the pre-repair state; future
+units should use #[export] parity wherever bindings now allow.
+
+The migration-tree header divergence surface was also fully enumerated: exactly two
+headers differ from pristine (bsearch.h extern reduction, objpool.h inline removal).
+Doctrine encoded in the authorship briefing.
+
 ## Master requirements
 
 | Requirement | Status | Evidence/files | Outstanding work / next action |

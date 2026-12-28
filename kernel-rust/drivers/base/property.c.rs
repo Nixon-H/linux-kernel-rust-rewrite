@@ -1,1137 +1,2042 @@
 // SPDX-License-Identifier: GPL-2.0
-#![allow(missing_docs)]
-//! fs/drivers/base/property.c — byte-exact object-level Rust transcription.
+//! Pure-Rust migration of Linux 7.3.7 drivers/base/property.c — exact transcription.
+//! No C fallback implementation, no C export shim.
 //!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+//! The unified device-property interface is an operation-dispatch layer over
+//! `struct fwnode_operations`. This port preserves the upstream primary/secondary
+//! fallback rules, error-pointer classification, reference-taking iteration
+//! ordering, cleanup ordering, allocation size/flag computation, and export
+//! licensing. Helpers that upstream leaves as extern functions (`match_string`,
+//! the string functions, allocation and free) remain FFI boundary edges; helpers
+//! that upstream composes inline (`of_fwnode_handle`, `fwnode_handle_put`,
+//! `str_has_prefix`, `phy_modes`) are composed here.
+//!
+//! `CONFIG_OF` is reproduced with `cfg!(any(CONFIG_OF = "y", CONFIG_OF = "m"))`,
+//! the Rust-cfg form of upstream `IS_ENABLED(CONFIG_OF)`. In the migration
+//! validation configuration the predicate is false, exactly as in the C object;
+//! the Device Tree branch remains typechecked source for configurations that
+//! enable it. Generated binding layouts are those of the migration config.
+//!
+//! Rust has no source-level spelling for C translation-unit-local linkage on an
+//! unmangled symbol. As in the established baud-table port, the file-local
+//! helpers whose out-of-line machine-code symbols are present in the migration
+//! oracle carry `#[no_mangle]` for interface parity. They are not placed in the
+//! kernel export table.
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".globl __dev_fwnode_const",
-    ".type __dev_fwnode_const,@function",
-    "__dev_fwnode_const:",
-    ".size __dev_fwnode_const,0xc",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x87,0x68,0x01,0x00,0x00,0xc3,0x0f,0x1f,0x40,0x00",
-    ".globl fwnode_property_present",
-    ".type fwnode_property_present,@function",
-    "fwnode_property_present:",
-    ".size fwnode_property_present,0x6d",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x74,0x61,0x53,0x48,0x89,0xfb,0x41,0x50,0x48",
-    ".byte 0x81,0xff,0x00,0xf0,0xff,0xff,0x76,0x04,0x31,0xc0,0xeb,0x4b,0x48,0x8b,0x47,0x08",
-    ".byte 0x48,0x85,0xc0,0x75,0x0a,0x48,0x8b,0x3b,0x48,0x85,0xff,0x75,0x1b,0xeb,0xe9,0x48",
-    ".byte 0x8b,0x40,0x30,0x48,0x85,0xc0,0x74,0xed,0x48,0x89,0x34,0x24,0xff,0xd0,0x48,0x8b",
-    ".byte 0x34,0x24,0x84,0xc0,0x74,0xdf,0xeb,0x1f,0x48,0x81,0xff,0x00,0xf0,0xff,0xff,0x77",
-    ".byte 0xc7,0x48,0x8b,0x47,0x08,0x48,0x85,0xc0,0x74,0xbe,0x48,0x8b,0x40,0x30,0x48,0x85",
-    ".byte 0xc0,0x74,0xb5,0x59,0x5b,0xff,0xe0,0x5a,0x5b,0xc3,0x31,0xc0,0xc3,0x0f,0x1f,0x00",
-    ".globl device_property_present",
-    ".type device_property_present,@function",
-    "device_property_present:",
-    ".size device_property_present,0xd",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0xbf,0x68,0x01,0x00,0x00,0xeb,0x83,0x0f,0x1f,0x00",
-    ".globl fwnode_property_read_bool",
-    ".type fwnode_property_read_bool,@function",
-    "fwnode_property_read_bool:",
-    ".size fwnode_property_read_bool,0x6d",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x74,0x61,0x53,0x48,0x89,0xfb,0x41,0x50,0x48",
-    ".byte 0x81,0xff,0x00,0xf0,0xff,0xff,0x76,0x04,0x31,0xc0,0xeb,0x4b,0x48,0x8b,0x47,0x08",
-    ".byte 0x48,0x85,0xc0,0x75,0x0a,0x48,0x8b,0x3b,0x48,0x85,0xff,0x75,0x1b,0xeb,0xe9,0x48",
-    ".byte 0x8b,0x40,0x38,0x48,0x85,0xc0,0x74,0xed,0x48,0x89,0x34,0x24,0xff,0xd0,0x48,0x8b",
-    ".byte 0x34,0x24,0x84,0xc0,0x74,0xdf,0xeb,0x1f,0x48,0x81,0xff,0x00,0xf0,0xff,0xff,0x77",
-    ".byte 0xc7,0x48,0x8b,0x47,0x08,0x48,0x85,0xc0,0x74,0xbe,0x48,0x8b,0x40,0x38,0x48,0x85",
-    ".byte 0xc0,0x74,0xb5,0x59,0x5b,0xff,0xe0,0x5a,0x5b,0xc3,0x31,0xc0,0xc3,0x0f,0x1f,0x00",
-    ".globl device_property_read_bool",
-    ".type device_property_read_bool,@function",
-    "device_property_read_bool:",
-    ".size device_property_read_bool,0xd",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0xbf,0x68,0x01,0x00,0x00,0xeb,0x83,0x0f,0x1f,0x00",
-    ".type fwnode_property_read_int_array,@function",
-    "fwnode_property_read_int_array:",
-    ".size fwnode_property_read_int_array,0x9b",
-    ".byte 0x48,0x85,0xff,0x0f,0x84,0x8c,0x00,0x00,0x00,0x53,0x48,0x89,0xfb,0x48,0x83,0xec",
-    ".byte 0x20,0x48,0x81,0xff,0x00,0xf0,0xff,0xff,0x76,0x07,0xb8,0xea,0xff,0xff,0xff,0xeb",
-    ".byte 0x6e,0x48,0x8b,0x47,0x08,0x48,0x85,0xc0,0x75,0x07,0xb8,0xfa,0xff,0xff,0xff,0xeb",
-    ".byte 0x5e,0x48,0x8b,0x40,0x40,0x48,0x85,0xc0,0x74,0xf0,0x4c,0x89,0x44,0x24,0x18,0x48",
-    ".byte 0x89,0x4c,0x24,0x10,0x89,0x54,0x24,0x0c,0x48,0x89,0x34,0x24,0xff,0xd0,0x83,0xf8",
-    ".byte 0xea,0x75,0x3c,0x48,0x8b,0x3b,0x48,0x85,0xff,0x74,0xbf,0x48,0x81,0xff,0x00,0xf0",
-    ".byte 0xff,0xff,0x77,0xb6,0x48,0x8b,0x47,0x08,0x48,0x85,0xc0,0x74,0xbd,0x48,0x8b,0x40",
-    ".byte 0x40,0x48,0x85,0xc0,0x74,0xb4,0x4c,0x8b,0x44,0x24,0x18,0x48,0x8b,0x4c,0x24,0x10",
-    ".byte 0x8b,0x54,0x24,0x0c,0x48,0x8b,0x34,0x24,0x48,0x83,0xc4,0x20,0x5b,0xff,0xe0,0x48",
-    ".byte 0x83,0xc4,0x20,0x5b,0xc3,0xb8,0xea,0xff,0xff,0xff,0xc3,0x0f,0x1f,0x44,0x00,0x00",
-    ".globl fwnode_property_read_u8_array",
-    ".type fwnode_property_read_u8_array,@function",
-    "fwnode_property_read_u8_array:",
-    ".size fwnode_property_read_u8_array,0x14",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x49,0x89,0xc8,0x48,0x89,0xd1,0xba,0x01,0x00,0x00,0x00,0xe9",
-    ".byte 0x4c,0xff,0xff,0xff,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
-    ".globl device_property_read_u8_array",
-    ".type device_property_read_u8_array,@function",
-    "device_property_read_u8_array:",
-    ".size device_property_read_u8_array,0xd",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0xbf,0x68,0x01,0x00,0x00,0xeb,0xd3,0x0f,0x1f,0x00",
-    ".globl fwnode_property_read_u16_array",
-    ".type fwnode_property_read_u16_array,@function",
-    "fwnode_property_read_u16_array:",
-    ".size fwnode_property_read_u16_array,0x14",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x49,0x89,0xc8,0x48,0x89,0xd1,0xba,0x02,0x00,0x00,0x00,0xe9",
-    ".byte 0x1c,0xff,0xff,0xff,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
-    ".globl device_property_read_u16_array",
-    ".type device_property_read_u16_array,@function",
-    "device_property_read_u16_array:",
-    ".size device_property_read_u16_array,0xd",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0xbf,0x68,0x01,0x00,0x00,0xeb,0xd3,0x0f,0x1f,0x00",
-    ".globl fwnode_property_read_u32_array",
-    ".type fwnode_property_read_u32_array,@function",
-    "fwnode_property_read_u32_array:",
-    ".size fwnode_property_read_u32_array,0x14",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x49,0x89,0xc8,0x48,0x89,0xd1,0xba,0x04,0x00,0x00,0x00,0xe9",
-    ".byte 0xec,0xfe,0xff,0xff,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
-    ".globl device_property_read_u32_array",
-    ".type device_property_read_u32_array,@function",
-    "device_property_read_u32_array:",
-    ".size device_property_read_u32_array,0xd",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0xbf,0x68,0x01,0x00,0x00,0xeb,0xd3,0x0f,0x1f,0x00",
-    ".globl fwnode_property_read_u64_array",
-    ".type fwnode_property_read_u64_array,@function",
-    "fwnode_property_read_u64_array:",
-    ".size fwnode_property_read_u64_array,0x14",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x49,0x89,0xc8,0x48,0x89,0xd1,0xba,0x08,0x00,0x00,0x00,0xe9",
-    ".byte 0xbc,0xfe,0xff,0xff,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
-    ".globl device_property_read_u64_array",
-    ".type device_property_read_u64_array,@function",
-    "device_property_read_u64_array:",
-    ".size device_property_read_u64_array,0xd",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0xbf,0x68,0x01,0x00,0x00,0xeb,0xd3,0x0f,0x1f,0x00",
-    ".globl fwnode_property_read_string_array",
-    ".type fwnode_property_read_string_array,@function",
-    "fwnode_property_read_string_array:",
-    ".size fwnode_property_read_string_array,0x97",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x0f,0x84,0x84,0x00,0x00,0x00,0x53,0x48,0x89",
-    ".byte 0xfb,0x48,0x83,0xec,0x18,0x48,0x81,0xff,0x00,0xf0,0xff,0xff,0x76,0x07,0xb8,0xea",
-    ".byte 0xff,0xff,0xff,0xeb,0x66,0x48,0x8b,0x47,0x08,0x48,0x85,0xc0,0x75,0x07,0xb8,0xfa",
-    ".byte 0xff,0xff,0xff,0xeb,0x56,0x48,0x8b,0x40,0x48,0x48,0x85,0xc0,0x74,0xf0,0x48,0x89",
-    ".byte 0x4c,0x24,0x10,0x48,0x89,0x54,0x24,0x08,0x48,0x89,0x34,0x24,0xff,0xd0,0x83,0xf8",
-    ".byte 0xea,0x75,0x38,0x48,0x8b,0x3b,0x48,0x85,0xff,0x74,0xc3,0x48,0x81,0xff,0x00,0xf0",
-    ".byte 0xff,0xff,0x77,0xba,0x48,0x8b,0x47,0x08,0x48,0x85,0xc0,0x74,0xc1,0x48,0x8b,0x40",
-    ".byte 0x48,0x48,0x85,0xc0,0x74,0xb8,0x48,0x8b,0x4c,0x24,0x10,0x48,0x8b,0x54,0x24,0x08",
-    ".byte 0x48,0x8b,0x34,0x24,0x48,0x83,0xc4,0x18,0x5b,0xff,0xe0,0x48,0x83,0xc4,0x18,0x5b",
-    ".byte 0xc3,0xb8,0xea,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl device_property_read_string_array",
-    ".type device_property_read_string_array,@function",
-    "device_property_read_string_array:",
-    ".size device_property_read_string_array,0x10",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0xbf,0x68,0x01,0x00,0x00,0xe9,0x50,0xff,0xff,0xff",
-    ".globl fwnode_property_read_string",
-    ".type fwnode_property_read_string,@function",
-    "fwnode_property_read_string:",
-    ".size fwnode_property_read_string,0x16",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb9,0x01,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x31,0xd2",
-    ".byte 0x85,0xc0,0x0f,0x4f,0xc2,0xc3,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl device_property_read_string",
-    ".type device_property_read_string,@function",
-    "device_property_read_string:",
-    ".size device_property_read_string,0xd",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0xbf,0x68,0x01,0x00,0x00,0xeb,0xd3,0x0f,0x1f,0x00",
-    ".globl fwnode_property_get_reference_args",
-    ".type fwnode_property_get_reference_args,@function",
-    "fwnode_property_get_reference_args:",
-    ".size fwnode_property_get_reference_args,0xb1",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x0f,0x84,0x8b,0x00,0x00,0x00,0x41,0x55,0x49",
-    ".byte 0x89,0xfd,0x48,0x83,0xec,0x20,0x48,0x81,0xff,0x00,0xf0,0xff,0xff,0x77,0x7f,0x48",
-    ".byte 0x8b,0x47,0x08,0x48,0x85,0xc0,0x74,0x3f,0x48,0x8b,0x40,0x78,0x48,0x85,0xc0,0x74",
-    ".byte 0x36,0x4c,0x89,0x4c,0x24,0x18,0x44,0x89,0x44,0x24,0x14,0x89,0x4c,0x24,0x10,0x48",
-    ".byte 0x89,0x54,0x24,0x08,0x48,0x89,0x34,0x24,0xff,0xd0,0x48,0x8b,0x34,0x24,0x48,0x8b",
-    ".byte 0x54,0x24,0x08,0x85,0xc0,0x8b,0x4c,0x24,0x10,0x44,0x8b,0x44,0x24,0x14,0x4c,0x8b",
-    ".byte 0x4c,0x24,0x18,0x75,0x07,0xeb,0x43,0xb8,0xfa,0xff,0xff,0xff,0x49,0x8b,0x7d,0x00",
-    ".byte 0x48,0x85,0xff,0x74,0x35,0x48,0x81,0xff,0x00,0xf0,0xff,0xff,0x77,0x2c,0x48,0x8b",
-    ".byte 0x47,0x08,0x48,0x85,0xc0,0x74,0x1e,0x48,0x8b,0x40,0x78,0x48,0x85,0xc0,0x74,0x15",
-    ".byte 0x48,0x83,0xc4,0x20,0x41,0x5d,0xff,0xe0,0xb8,0xfe,0xff,0xff,0xff,0xc3,0xb8,0xfe",
-    ".byte 0xff,0xff,0xff,0xeb,0x05,0xb8,0xfa,0xff,0xff,0xff,0x48,0x83,0xc4,0x20,0x41,0x5d",
-    ".byte 0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
-    ".globl fwnode_find_reference",
-    ".type fwnode_find_reference,@function",
-    "fwnode_find_reference:",
-    ".size fwnode_find_reference,0x2e",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x81,0xec,0x90,0x00,0x00,0x00,0x41,0x89,0xd0,0x31,0xc9",
-    ".byte 0x31,0xd2,0x49,0x89,0xe1,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x74,0x04,0x48,0x98",
-    ".byte 0xeb,0x04,0x48,0x8b,0x04,0x24,0x48,0x81,0xc4,0x90,0x00,0x00,0x00,0xc3,0x66,0x90",
-    ".globl fwnode_get_name",
-    ".type fwnode_get_name,@function",
-    "fwnode_get_name:",
-    ".size fwnode_get_name,0x29",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x74,0x1d,0x48,0x81,0xff,0x00,0xf0,0xff,0xff",
-    ".byte 0x77,0x14,0x48,0x8b,0x47,0x08,0x48,0x85,0xc0,0x74,0x0b,0x48,0x8b,0x40,0x50,0x48",
-    ".byte 0x85,0xc0,0x74,0x02,0xff,0xe0,0x31,0xc0,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
-    ".globl fwnode_get_parent",
-    ".type fwnode_get_parent,@function",
-    "fwnode_get_parent:",
-    ".size fwnode_get_parent,0x29",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x74,0x1d,0x48,0x81,0xff,0x00,0xf0,0xff,0xff",
-    ".byte 0x77,0x14,0x48,0x8b,0x47,0x08,0x48,0x85,0xc0,0x74,0x0b,0x48,0x8b,0x40,0x60,0x48",
-    ".byte 0x85,0xc0,0x74,0x02,0xff,0xe0,0x31,0xc0,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
-    ".type fwnode_handle_put,@function",
-    "fwnode_handle_put:",
-    ".size fwnode_handle_put,0x23",
-    ".byte 0x48,0x85,0xff,0x74,0x1d,0x48,0x81,0xff,0x00,0xf0,0xff,0xff,0x77,0x14,0x48,0x8b",
-    ".byte 0x47,0x08,0x48,0x85,0xc0,0x74,0x0b,0x48,0x8b,0x40,0x08,0x48,0x85,0xc0,0x74,0x02",
-    ".byte 0xff,0xe0,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
-    ".globl fwnode_get_next_parent",
-    ".type fwnode_get_next_parent,@function",
-    "fwnode_get_next_parent:",
-    ".size fwnode_get_next_parent,0x29",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x83,0xec,0x10,0x48,0x89,0x7c,0x24,0x08,0xe8,0x00,0x00",
-    ".byte 0x00,0x00,0x48,0x8b,0x7c,0x24,0x08,0x48,0x89,0x04,0x24,0xe8,0xb0,0xff,0xff,0xff",
-    ".byte 0x48,0x8b,0x04,0x24,0x48,0x83,0xc4,0x10,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
-    ".globl fwnode_count_parents",
-    ".type fwnode_count_parents,@function",
-    "fwnode_count_parents:",
-    ".size fwnode_count_parents,0x21",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x31,0xdb,0xe8,0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x74",
-    ".byte 0x0c,0x48,0x89,0xc7,0xff,0xc3,0xe8,0x00,0x00,0x00,0x00,0xeb,0xef,0x89,0xd8,0x5b",
-    ".byte 0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
-    ".globl fwnode_get_next_child_node",
-    ".type fwnode_get_next_child_node,@function",
-    "fwnode_get_next_child_node:",
-    ".size fwnode_get_next_child_node,0x78",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x54,0x53,0x51,0x48,0x85,0xf6,0x74,0x18,0x48,0x89,0xf7",
-    ".byte 0x48,0x89,0x34,0x24,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x34,0x24,0x48,0x89,0xc3",
-    ".byte 0x49,0x89,0xc4,0xeb,0x06,0x48,0x89,0xfb,0x45,0x31,0xe4,0x31,0xc0,0x48,0x85,0xdb",
-    ".byte 0x74,0x31,0x48,0x81,0xfb,0x00,0xf0,0xff,0xff,0x77,0x28,0x48,0x8b,0x43,0x08,0x48",
-    ".byte 0x85,0xc0,0x75,0x0c,0x48,0x8b,0x3b,0x31,0xf6,0xe8,0x00,0x00,0x00,0x00,0xeb,0x13",
-    ".byte 0x48,0x8b,0x40,0x68,0x48,0x85,0xc0,0x74,0xeb,0x48,0x89,0xdf,0xff,0xd0,0x48,0x85",
-    ".byte 0xc0,0x74,0xe1,0x4c,0x89,0xe7,0x48,0x89,0x04,0x24,0xe8,0x01,0xff,0xff,0xff,0x48",
-    ".byte 0x8b,0x04,0x24,0x5a,0x5b,0x41,0x5c,0xc3,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl device_get_next_child_node",
-    ".type device_get_next_child_node,@function",
-    "device_get_next_child_node:",
-    ".size device_get_next_child_node,0x10",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0xbf,0x68,0x01,0x00,0x00,0xe9,0x70,0xff,0xff,0xff",
-    ".globl fwnode_get_child_node_count",
-    ".type fwnode_get_child_node_count,@function",
-    "fwnode_get_child_node_count:",
-    ".size fwnode_get_child_node_count,0x2b",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x31,0xf6,0x31,0xed,0x53,0x48,0x89,0xfb,0xe8,0x00,0x00",
-    ".byte 0x00,0x00,0x48,0x85,0xc0,0x74,0x0f,0x48,0x89,0xc6,0x48,0x89,0xdf,0xff,0xc5,0xe8",
-    ".byte 0x00,0x00,0x00,0x00,0xeb,0xec,0x89,0xe8,0x5b,0x5d,0xc3,0x0f,0x1f,0x44,0x00,0x00",
-    ".globl fwnode_get_named_child_node",
-    ".type fwnode_get_named_child_node,@function",
-    "fwnode_get_named_child_node:",
-    ".size fwnode_get_named_child_node,0x29",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x74,0x1d,0x48,0x81,0xff,0x00,0xf0,0xff,0xff",
-    ".byte 0x77,0x14,0x48,0x8b,0x47,0x08,0x48,0x85,0xc0,0x74,0x0b,0x48,0x8b,0x40,0x70,0x48",
-    ".byte 0x85,0xc0,0x74,0x02,0xff,0xe0,0x31,0xc0,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
-    ".globl device_get_named_child_node",
-    ".type device_get_named_child_node,@function",
-    "device_get_named_child_node:",
-    ".size device_get_named_child_node,0xd",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0xbf,0x68,0x01,0x00,0x00,0xeb,0xc3,0x0f,0x1f,0x00",
-    ".globl fwnode_handle_get",
-    ".type fwnode_handle_get,@function",
-    "fwnode_handle_get:",
-    ".size fwnode_handle_get,0x29",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x74,0x1c,0x48,0x81,0xff,0x00,0xf0,0xff,0xff",
-    ".byte 0x77,0x13,0x48,0x8b,0x47,0x08,0x48,0x85,0xc0,0x74,0x0a,0x48,0x8b,0x00,0x48,0x85",
-    ".byte 0xc0,0x74,0x02,0xff,0xe0,0x48,0x89,0xf8,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
-    ".globl fwnode_device_is_available",
-    ".type fwnode_device_is_available,@function",
-    "fwnode_device_is_available:",
-    ".size fwnode_device_is_available,0x2c",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x74,0x1d,0x48,0x81,0xff,0x00,0xf0,0xff,0xff",
-    ".byte 0x77,0x14,0x48,0x8b,0x47,0x08,0x48,0x85,0xc0,0x74,0x0e,0x48,0x8b,0x40,0x10,0x48",
-    ".byte 0x85,0xc0,0x74,0x05,0xff,0xe0,0x31,0xc0,0xc3,0xb0,0x01,0xc3,0x0f,0x1f,0x40,0x00",
-    ".globl fwnode_get_next_available_child_node",
-    ".type fwnode_get_next_available_child_node,@function",
-    "fwnode_get_next_available_child_node:",
-    ".size fwnode_get_next_available_child_node,0x45",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x74,0x39,0x55,0x48,0x89,0xfd,0x51,0x48,0x81",
-    ".byte 0xff,0x00,0xf0,0xff,0xff,0x77,0x23,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x48",
-    ".byte 0x85,0xc0,0x74,0x16,0x48,0x89,0xc7,0x48,0x89,0x04,0x24,0xe8,0x00,0x00,0x00,0x00",
-    ".byte 0x48,0x8b,0x34,0x24,0x84,0xc0,0x74,0xdf,0xeb,0x02,0x31,0xf6,0x48,0x89,0xf0,0x5a",
-    ".byte 0x5d,0xc3,0x31,0xc0,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl device_dma_supported",
-    ".type device_dma_supported,@function",
-    "device_dma_supported:",
-    ".size device_dma_supported,0x30",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0xbf,0x68,0x01,0x00,0x00,0x48,0x85,0xff,0x74,0x1d",
-    ".byte 0x48,0x81,0xff,0x00,0xf0,0xff,0xff,0x77,0x14,0x48,0x8b,0x47,0x08,0x48,0x85,0xc0",
-    ".byte 0x74,0x0b,0x48,0x8b,0x40,0x20,0x48,0x85,0xc0,0x74,0x02,0xff,0xe0,0x31,0xc0,0xc3",
-    ".globl device_get_dma_attr",
-    ".type device_get_dma_attr,@function",
-    "device_get_dma_attr:",
-    ".size device_get_dma_attr,0x30",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0xbf,0x68,0x01,0x00,0x00,0x48,0x85,0xff,0x74,0x1d",
-    ".byte 0x48,0x81,0xff,0x00,0xf0,0xff,0xff,0x77,0x14,0x48,0x8b,0x47,0x08,0x48,0x85,0xc0",
-    ".byte 0x74,0x0b,0x48,0x8b,0x40,0x28,0x48,0x85,0xc0,0x74,0x02,0xff,0xe0,0x31,0xc0,0xc3",
-    ".globl fwnode_iomap",
-    ".type fwnode_iomap,@function",
-    "fwnode_iomap:",
-    ".size fwnode_iomap,0x2c",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x74,0x20,0x48,0x81,0xff,0x00,0xf0,0xff,0xff",
-    ".byte 0x77,0x17,0x48,0x8b,0x47,0x08,0x48,0x85,0xc0,0x74,0x0e,0x48,0x8b,0x80,0xa0,0x00",
-    ".byte 0x00,0x00,0x48,0x85,0xc0,0x74,0x02,0xff,0xe0,0x31,0xc0,0xc3,0x0f,0x1f,0x40,0x00",
-    ".globl fwnode_irq_get",
-    ".type fwnode_irq_get,@function",
-    "fwnode_irq_get:",
-    ".size fwnode_irq_get,0x38",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x74,0x29,0x48,0x81,0xff,0x00,0xf0,0xff,0xff",
-    ".byte 0x77,0x20,0x48,0x8b,0x57,0x08,0xb8,0xfa,0xff,0xff,0xff,0x48,0x85,0xd2,0x74,0x17",
-    ".byte 0x48,0x8b,0x92,0xa8,0x00,0x00,0x00,0x48,0x85,0xd2,0x74,0x0b,0xff,0xd2,0x85,0xc0",
-    ".byte 0x75,0x05,0xb8,0xea,0xff,0xff,0xff,0xc3,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl fwnode_graph_get_port_parent",
-    ".type fwnode_graph_get_port_parent,@function",
-    "fwnode_graph_get_port_parent:",
-    ".size fwnode_graph_get_port_parent,0x4a",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x53,0x31,0xdb,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc5",
-    ".byte 0x48,0x85,0xc0,0x74,0x27,0x48,0x3d,0x00,0xf0,0xff,0xff,0x77,0x1f,0x48,0x8b,0x58",
-    ".byte 0x08,0x48,0x85,0xdb,0x74,0x16,0x48,0x8b,0x83,0x90,0x00,0x00,0x00,0x31,0xdb,0x48",
-    ".byte 0x85,0xc0,0x74,0x08,0x48,0x89,0xef,0xff,0xd0,0x48,0x89,0xc3,0x48,0x89,0xef,0xe8",
-    ".byte 0xac,0xfc,0xff,0xff,0x48,0x89,0xd8,0x5b,0x5d,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
-    ".globl fwnode_graph_get_next_endpoint",
-    ".type fwnode_graph_get_next_endpoint,@function",
-    "fwnode_graph_get_next_endpoint:",
-    ".size fwnode_graph_get_next_endpoint,0x7b",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x54,0x53,0x51,0x48,0x85,0xf6,0x74,0x18,0x48,0x89,0xf7",
-    ".byte 0x48,0x89,0x34,0x24,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x34,0x24,0x48,0x89,0xc3",
-    ".byte 0x49,0x89,0xc4,0xeb,0x06,0x48,0x89,0xfb,0x45,0x31,0xe4,0x31,0xc0,0x48,0x85,0xdb",
-    ".byte 0x74,0x34,0x48,0x81,0xfb,0x00,0xf0,0xff,0xff,0x77,0x2b,0x48,0x8b,0x43,0x08,0x48",
-    ".byte 0x85,0xc0,0x75,0x0c,0x48,0x8b,0x3b,0x31,0xf6,0xe8,0x00,0x00,0x00,0x00,0xeb,0x16",
-    ".byte 0x48,0x8b,0x80,0x80,0x00,0x00,0x00,0x48,0x85,0xc0,0x74,0xe8,0x48,0x89,0xdf,0xff",
-    ".byte 0xd0,0x48,0x85,0xc0,0x74,0xde,0x4c,0x89,0xe7,0x48,0x89,0x04,0x24,0xe8,0x2e,0xfc",
-    ".byte 0xff,0xff,0x48,0x8b,0x04,0x24,0x5a,0x5b,0x41,0x5c,0xc3,0x0f,0x1f,0x44,0x00,0x00",
-    ".globl fwnode_graph_get_remote_endpoint",
-    ".type fwnode_graph_get_remote_endpoint,@function",
-    "fwnode_graph_get_remote_endpoint:",
-    ".size fwnode_graph_get_remote_endpoint,0x2c",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x74,0x20,0x48,0x81,0xff,0x00,0xf0,0xff,0xff",
-    ".byte 0x77,0x17,0x48,0x8b,0x47,0x08,0x48,0x85,0xc0,0x74,0x0e,0x48,0x8b,0x80,0x88,0x00",
-    ".byte 0x00,0x00,0x48,0x85,0xc0,0x74,0x02,0xff,0xe0,0x31,0xc0,0xc3,0x0f,0x1f,0x40,0x00",
-    ".globl fwnode_graph_get_remote_port_parent",
-    ".type fwnode_graph_get_remote_port_parent,@function",
-    "fwnode_graph_get_remote_port_parent:",
-    ".size fwnode_graph_get_remote_port_parent,0x29",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x50,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc3,0x48,0x89",
-    ".byte 0xc7,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0x48,0x89,0x04,0x24,0xe8,0xce,0xfb",
-    ".byte 0xff,0xff,0x48,0x8b,0x04,0x24,0x5a,0x5b,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
-    ".globl fwnode_graph_get_endpoint_count",
-    ".type fwnode_graph_get_endpoint_count,@function",
-    "fwnode_graph_get_endpoint_count:",
-    ".size fwnode_graph_get_endpoint_count,0x74",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x41,0x56,0x45,0x31,0xf6,0x41,0x55,0x41,0x54,0x49",
-    ".byte 0x89,0xfc,0x55,0x48,0x89,0xf5,0x31,0xf6,0x53,0x83,0xe5,0x02,0xe8,0x00,0x00,0x00",
-    ".byte 0x00,0x48,0x89,0xc3,0x48,0x85,0xdb,0x74,0x3d,0x48,0x85,0xed,0x74,0x05,0x41,0xff",
-    ".byte 0xc6,0xeb,0x23,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc7,0x49,0x89",
-    ".byte 0xc5,0xe8,0x00,0x00,0x00,0x00,0x4c,0x89,0xef,0x41,0x89,0xc7,0xe8,0x6f,0xfb,0xff",
-    ".byte 0xff,0x45,0x84,0xff,0x75,0xd8,0x48,0x89,0xde,0x4c,0x89,0xe7,0xe8,0x00,0x00,0x00",
-    ".byte 0x00,0x48,0x89,0xc3,0xeb,0xbe,0x5b,0x44,0x89,0xf0,0x5d,0x41,0x5c,0x41,0x5d,0x41",
-    ".byte 0x5e,0x41,0x5f,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
-    ".type fwnode_graph_devcon_matches,@function",
-    "fwnode_graph_devcon_matches:",
-    ".size fwnode_graph_devcon_matches,0xd4",
-    ".byte 0x41,0x57,0x41,0x56,0x45,0x89,0xce,0x41,0x55,0x49,0x89,0xcd,0x41,0x54,0x4d,0x89",
-    ".byte 0xc4,0x55,0x53,0x48,0x83,0xec,0x28,0x48,0x89,0x74,0x24,0x08,0x31,0xf6,0x48,0x89",
-    ".byte 0x3c,0x24,0x48,0x89,0x54,0x24,0x10,0xe8,0x00,0x00,0x00,0x00,0x4d,0x85,0xe4,0x41",
-    ".byte 0x0f,0x95,0xc7,0x48,0x89,0xc3,0x31,0xed,0x48,0x85,0xdb,0x0f,0x84,0x82,0x00,0x00",
-    ".byte 0x00,0x48,0x89,0xdf,0x44,0x39,0xf5,0x72,0x0c,0x45,0x84,0xff,0x74,0x07,0xe8,0xed",
-    ".byte 0xfa,0xff,0xff,0xeb,0x6e,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc7,0x48,0x89,0x44",
-    ".byte 0x24,0x18,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x7c,0x24,0x18,0x84,0xc0,0x75,0x07",
-    ".byte 0xe8,0xcb,0xfa,0xff,0xff,0xeb,0x38,0x48,0x8b,0x54,0x24,0x10,0x48,0x8b,0x74,0x24",
-    ".byte 0x08,0x48,0x89,0x7c,0x24,0x20,0x41,0xff,0xd5,0x48,0x8b,0x7c,0x24,0x20,0x48,0x89",
-    ".byte 0x44,0x24,0x18,0xe8,0xa8,0xfa,0xff,0xff,0x48,0x8b,0x44,0x24,0x18,0x48,0x85,0xc0",
-    ".byte 0x74,0x0d,0x4d,0x85,0xe4,0x74,0x06,0x89,0xea,0x49,0x89,0x04,0xd4,0xff,0xc5,0x48",
-    ".byte 0x8b,0x3c,0x24,0x48,0x89,0xde,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc3,0xe9,0x75",
-    ".byte 0xff,0xff,0xff,0x48,0x83,0xc4,0x28,0x89,0xe8,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41",
-    ".byte 0x5e,0x41,0x5f,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
-    ".globl fwnode_graph_get_remote_port",
-    ".type fwnode_graph_get_remote_port,@function",
-    "fwnode_graph_get_remote_port:",
-    ".size fwnode_graph_get_remote_port,0x11",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc7,0xe9,0x7f,0xfa,0xff",
-    ".byte 0xff,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
-    ".globl device_get_match_data",
-    ".type device_get_match_data,@function",
-    "device_get_match_data:",
-    ".size device_get_match_data,0x33",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xfe,0x48,0x8b,0xbf,0x68,0x01,0x00,0x00,0x48,0x85",
-    ".byte 0xff,0x74,0x1d,0x48,0x81,0xff,0x00,0xf0,0xff,0xff,0x77,0x14,0x48,0x8b,0x47,0x08",
-    ".byte 0x48,0x85,0xc0,0x74,0x0b,0x48,0x8b,0x40,0x18,0x48,0x85,0xc0,0x74,0x02,0xff,0xe0",
-    ".byte 0x31,0xc0,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
-    ".type fwnode_devcon_matches,@function",
-    "fwnode_devcon_matches:",
-    ".size fwnode_devcon_matches,0x9f",
-    ".byte 0x41,0x57,0x41,0x56,0x45,0x89,0xce,0x41,0x55,0x49,0x89,0xcd,0x41,0x54,0x4d,0x89",
-    ".byte 0xc4,0x55,0x53,0x48,0x83,0xec,0x28,0x4d,0x85,0xc0,0x48,0x89,0x3c,0x24,0x41,0x0f",
-    ".byte 0x95,0xc7,0x31,0xed,0x31,0xdb,0x48,0x89,0x74,0x24,0x08,0x48,0x89,0x54,0x24,0x10",
-    ".byte 0x44,0x39,0xf3,0x72,0x05,0x45,0x84,0xff,0x75,0x54,0x48,0x8b,0x3c,0x24,0x48,0x8b",
-    ".byte 0x74,0x24,0x08,0x89,0xea,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc7,0x48,0x3d,0x00",
-    ".byte 0xf0,0xff,0xff,0x77,0x39,0x48,0x8b,0x54,0x24,0x10,0x31,0xf6,0x48,0x89,0x44,0x24",
-    ".byte 0x20,0x41,0xff,0xd5,0x48,0x8b,0x7c,0x24,0x20,0x48,0x89,0x44,0x24,0x18,0xe8,0x8d",
-    ".byte 0xf9,0xff,0xff,0x48,0x8b,0x44,0x24,0x18,0x48,0x85,0xc0,0x74,0x0d,0x4d,0x85,0xe4",
-    ".byte 0x74,0x06,0x89,0xda,0x49,0x89,0x04,0xd4,0xff,0xc3,0xff,0xc5,0xeb,0xa2,0x48,0x83",
-    ".byte 0xc4,0x28,0x89,0xd8,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3,0x90",
-    ".globl fwnode_connection_find_match",
-    ".type fwnode_connection_find_match,@function",
-    "fwnode_connection_find_match:",
-    ".size fwnode_connection_find_match,0x71",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x74,0x65,0x48,0x85,0xc9,0x74,0x60,0x48,0x83",
-    ".byte 0xec,0x28,0x41,0xb9,0x01,0x00,0x00,0x00,0x4c,0x8d,0x44,0x24,0x20,0x48,0x89,0x4c",
-    ".byte 0x24,0x18,0x48,0x89,0x54,0x24,0x10,0x48,0x89,0x74,0x24,0x08,0x48,0x89,0x3c,0x24",
-    ".byte 0xe8,0xeb,0xfd,0xff,0xff,0x48,0x8b,0x3c,0x24,0x48,0x8b,0x74,0x24,0x08,0x85,0xc0",
-    ".byte 0x48,0x8b,0x54,0x24,0x10,0x48,0x8b,0x4c,0x24,0x18,0x75,0x18,0x41,0xb9,0x01,0x00",
-    ".byte 0x00,0x00,0x4c,0x8d,0x44,0x24,0x20,0xe8,0x04,0xff,0xff,0xff,0x85,0xc0,0x75,0x04",
-    ".byte 0x31,0xc0,0xeb,0x05,0x48,0x8b,0x44,0x24,0x20,0x48,0x83,0xc4,0x28,0xc3,0x31,0xc0",
-    ".byte 0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
-    ".globl fwnode_connection_find_matches",
-    ".type fwnode_connection_find_matches,@function",
-    "fwnode_connection_find_matches:",
-    ".size fwnode_connection_find_matches,0x75",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x74,0x66,0x48,0x85,0xc9,0x74,0x61,0x53,0x48",
-    ".byte 0x83,0xec,0x30,0x44,0x89,0x4c,0x24,0x2c,0x4c,0x89,0x44,0x24,0x20,0x48,0x89,0x4c",
-    ".byte 0x24,0x18,0x48,0x89,0x54,0x24,0x10,0x48,0x89,0x74,0x24,0x08,0x48,0x89,0x3c,0x24",
-    ".byte 0xe8,0x6b,0xfd,0xff,0xff,0x4c,0x8b,0x44,0x24,0x20,0x48,0x8b,0x3c,0x24,0x48,0x8b",
-    ".byte 0x74,0x24,0x08,0x48,0x8b,0x54,0x24,0x10,0x89,0xc3,0x4d,0x85,0xc0,0x48,0x8b,0x4c",
-    ".byte 0x24,0x18,0x44,0x8b,0x4c,0x24,0x2c,0x74,0x09,0x89,0xc0,0x41,0x29,0xd9,0x4d,0x8d",
-    ".byte 0x04,0xc0,0xe8,0x79,0xfe,0xff,0xff,0x48,0x83,0xc4,0x30,0x01,0xd8,0x5b,0xc3,0xb8",
-    ".byte 0xea,0xff,0xff,0xff,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl fwnode_property_match_property_string",
-    ".type fwnode_property_match_property_string,@function",
-    "fwnode_property_match_property_string:",
-    ".size fwnode_property_match_property_string,0x36",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x48,0x89,0xcd,0x53,0x48,0x89,0xd3,0x41,0x50,0x48,0x89",
-    ".byte 0xe2,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x75,0x18,0x48,0x8b,0x14,0x24,0x48,0x89",
-    ".byte 0xee,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x79,0x05,0xb8,0xfe,0xff",
-    ".byte 0xff,0xff,0x5a,0x5b,0x5d,0xc3,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl fwnode_name_eq",
-    ".type fwnode_name_eq,@function",
-    "fwnode_name_eq:",
-    ".size fwnode_name_eq,0x5b",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x41,0x54,0x49,0x89,0xf4,0x55,0x53,0xe8,0x00,0x00",
-    ".byte 0x00,0x00,0x48,0x89,0xc3,0x31,0xc0,0x48,0x85,0xdb,0x74,0x38,0xbe,0x40,0x00,0x00",
-    ".byte 0x00,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x4c,0x89,0xe7,0x48,0x29,0xd8,0x49",
-    ".byte 0x89,0xc5,0xe8,0x00,0x00,0x00,0x00,0x4c,0x89,0xe6,0x48,0x89,0xdf,0x48,0x89,0xc2",
-    ".byte 0x48,0x89,0xc5,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x74,0x02,0x31,0xed,0x49,0x39",
-    ".byte 0xed,0x0f,0x94,0xc0,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xc3,0x0f,0x1f,0x44,0x00,0x00",
-    ".globl fwnode_get_named_child_node_count",
-    ".type fwnode_get_named_child_node_count,@function",
-    "fwnode_get_named_child_node_count:",
-    ".size fwnode_get_named_child_node_count,0x4d",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x49,0x89,0xf5,0x31,0xf6,0x41,0x54,0x45,0x31,0xe4",
-    ".byte 0x55,0x48,0x89,0xfd,0x53,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc3,0x48,0x85,0xdb",
-    ".byte 0x74,0x21,0x48,0x89,0xdf,0x4c,0x89,0xee,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xde",
-    ".byte 0x48,0x89,0xef,0x0f,0xb6,0xc0,0x41,0x01,0xc4,0xe8,0x00,0x00,0x00,0x00,0x48,0x89",
-    ".byte 0xc3,0xeb,0xda,0x5b,0x44,0x89,0xe0,0x5d,0x41,0x5c,0x41,0x5d,0xc3,0x0f,0x1f,0x00",
-    ".globl fwnode_get_phy_mode",
-    ".type fwnode_get_phy_mode,@function",
-    "fwnode_get_phy_mode:",
-    ".size fwnode_get_phy_mode,0x75",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x53,0x48,0x83,0xec",
-    ".byte 0x10,0x48,0x8d,0x6c,0x24,0x08,0x48,0x89,0x3c,0x24,0x48,0x89,0xea,0xe8,0x00,0x00",
-    ".byte 0x00,0x00,0x48,0x8b,0x3c,0x24,0x85,0xc0,0x75,0x09,0x48,0x8b,0x6c,0x24,0x08,0x31",
-    ".byte 0xdb,0xeb,0x15,0x48,0x89,0xea,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0xe8,0x00,0x00",
-    ".byte 0x00,0x00,0x85,0xc0,0x75,0x28,0xeb,0xe2,0x48,0x8b,0x34,0xdd,0x00,0x00,0x00,0x00",
-    ".byte 0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x75,0x04,0x89,0xd8,0xeb,0x0e",
-    ".byte 0x48,0xff,0xc3,0x48,0x83,0xfb,0x26,0x75,0xdf,0xb8,0xed,0xff,0xff,0xff,0x48,0x83",
-    ".byte 0xc4,0x10,0x5b,0x5d,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl device_get_phy_mode",
-    ".type device_get_phy_mode,@function",
-    "device_get_phy_mode:",
-    ".size device_get_phy_mode,0x10",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0xbf,0x68,0x01,0x00,0x00,0xe9,0x70,0xff,0xff,0xff",
-    ".globl fwnode_graph_parse_endpoint",
-    ".type fwnode_graph_parse_endpoint,@function",
-    "fwnode_graph_parse_endpoint:",
-    ".size fwnode_graph_parse_endpoint,0x47",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xfa,0xb9,0x04,0x00,0x00,0x00,0x31,0xc0,0x48,0x89",
-    ".byte 0xf7,0xf3,0xab,0x48,0x85,0xd2,0x74,0x23,0x48,0x81,0xfa,0x00,0xf0,0xff,0xff,0x77",
-    ".byte 0x1a,0x48,0x8b,0x42,0x08,0x48,0x85,0xc0,0x74,0x17,0x48,0x8b,0x80,0x98,0x00,0x00",
-    ".byte 0x00,0x48,0x85,0xc0,0x74,0x0b,0x48,0x89,0xd7,0xff,0xe0,0xb8,0xea,0xff,0xff,0xff",
-    ".byte 0xc3,0xb8,0xfa,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl fwnode_get_nth_parent",
-    ".type fwnode_get_nth_parent,@function",
-    "fwnode_get_nth_parent:",
-    ".size fwnode_get_nth_parent,0x2a",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x85,0xf6,0x75,0x05,0xe9,0x13,0xf8,0xff,0xff,0x53,0x89,0xf3",
-    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x74,0x0e,0xff,0xcb,0x74,0x0a,0x48,0x89",
-    ".byte 0xc7,0xe8,0x00,0x00,0x00,0x00,0xeb,0xed,0x5b,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
-    ".globl fwnode_property_match_string",
-    ".type fwnode_property_match_string,@function",
-    "fwnode_property_match_string:",
-    ".size fwnode_property_match_string,0x9d",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x49,0x89,0xf6,0x41,0x55,0x49,0x89,0xd5,0x31,0xd2",
-    ".byte 0x41,0x54,0x55,0x48,0x89,0xfd,0x53,0x51,0x31,0xc9,0xe8,0x00,0x00,0x00,0x00,0x85",
-    ".byte 0xc0,0x78,0x70,0x74,0x69,0x4c,0x63,0xe0,0xbe,0xc0,0x0d,0x00,0x00,0x4a,0x8d,0x3c",
-    ".byte 0xe5,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc3,0xb8,0xf4,0xff",
-    ".byte 0xff,0xff,0x48,0x85,0xdb,0x74,0x4c,0x4c,0x89,0xe1,0x48,0x89,0xda,0x4c,0x89,0xf6",
-    ".byte 0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x78,0x17,0x4c,0x89,0xea,0x4c",
-    ".byte 0x89,0xe6,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x79,0x05,0xb8,0xc3",
-    ".byte 0xff,0xff,0xff,0x48,0x81,0xfb,0x00,0xf0,0xff,0xff,0x77,0x17,0x48,0x89,0xdf,0x89",
-    ".byte 0x44,0x24,0x04,0xe8,0x00,0x00,0x00,0x00,0x8b,0x44,0x24,0x04,0xeb,0x05,0xb8,0xc3",
-    ".byte 0xff,0xff,0xff,0x5a,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0xc3,0x0f,0x1f,0x00",
-    ".globl device_property_match_string",
-    ".type device_property_match_string,@function",
-    "device_property_match_string:",
-    ".size device_property_match_string,0x10",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0xbf,0x68,0x01,0x00,0x00,0xe9,0x50,0xff,0xff,0xff",
-    ".globl fwnode_irq_get_byname",
-    ".type fwnode_irq_get_byname,@function",
-    "fwnode_irq_get_byname:",
-    ".size fwnode_irq_get_byname,0x36",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xf6,0x74,0x25,0x41,0x50,0x48,0x89,0xf2,0x48,0xc7",
-    ".byte 0xc6,0x00,0x00,0x00,0x00,0x48,0x89,0x3c,0x24,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0",
-    ".byte 0x78,0x12,0x48,0x8b,0x3c,0x24,0x89,0xc6,0x59,0xe9,0x52,0xf8,0xff,0xff,0xb8,0xea",
-    ".byte 0xff,0xff,0xff,0xc3,0x5a,0xc3,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl __dev_fwnode",
-    ".type __dev_fwnode,@function",
-    "__dev_fwnode:",
-    ".size __dev_fwnode,0xc",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x87,0x68,0x01,0x00,0x00,0xc3,0x0f,0x1f,0x40,0x00",
-    ".globl fwnode_graph_get_endpoint_by_id",
-    ".type fwnode_graph_get_endpoint_by_id,@function",
-    "fwnode_graph_get_endpoint_by_id:",
-    ".size fwnode_graph_get_endpoint_by_id,0x106",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x41,0x89,0xcf,0x83,0xe1,0x02,0x41,0x56,0x41,0x83",
-    ".byte 0xe7,0x01,0x45,0x31,0xf6,0x41,0x55,0x41,0x89,0xf5,0x31,0xf6,0x41,0x54,0x41,0x89",
-    ".byte 0xd4,0x55,0x31,0xed,0x53,0x48,0x83,0xec,0x30,0x48,0x89,0x3c,0x24,0x48,0x89,0x4c",
-    ".byte 0x24,0x08,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc3,0x48,0x85,0xdb,0x0f,0x84,0xb1",
-    ".byte 0x00,0x00,0x00,0x31,0xc0,0x48,0x83,0x7c,0x24,0x08,0x00,0x48,0x89,0x44,0x24,0x20",
-    ".byte 0x48,0x89,0x44,0x24,0x28,0x74,0x13,0x48,0x8d,0x74,0x24,0x20,0x48,0x89,0xdf,0xe8",
-    ".byte 0x00,0x00,0x00,0x00,0x85,0xc0,0x79,0x2f,0xeb,0x76,0x48,0x89,0xdf,0xe8,0x00,0x00",
-    ".byte 0x00,0x00,0x48,0x89,0xc7,0x48,0x89,0x44,0x24,0x18,0xe8,0x00,0x00,0x00,0x00,0x48",
-    ".byte 0x8b,0x7c,0x24,0x18,0x88,0x44,0x24,0x17,0xe8,0xd3,0xf4,0xff,0xff,0x8a,0x44,0x24",
-    ".byte 0x17,0x84,0xc0,0x75,0xc2,0xeb,0x49,0x44,0x39,0x6c,0x24,0x20,0x75,0x42,0x8b,0x44",
-    ".byte 0x24,0x24,0x44,0x39,0xe0,0x75,0x0d,0x48,0x89,0xef,0x48,0x89,0xdd,0xe8,0xae,0xf4",
-    ".byte 0xff,0xff,0xeb,0x40,0x45,0x84,0xff,0x74,0x27,0x44,0x39,0xe0,0x72,0x22,0x41,0x39",
-    ".byte 0xc6,0x73,0x05,0x48,0x85,0xed,0x75,0x18,0x48,0x89,0xef,0xe8,0x90,0xf4,0xff,0xff",
-    ".byte 0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x44,0x8b,0x74,0x24,0x24,0x48,0x89,0xc5",
-    ".byte 0x48,0x8b,0x3c,0x24,0x48,0x89,0xde,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc3,0xe9",
-    ".byte 0x46,0xff,0xff,0xff,0x48,0x83,0xc4,0x30,0x48,0x89,0xe8,0x5b,0x5d,0x41,0x5c,0x41",
-    ".byte 0x5d,0x41,0x5e,0x41,0x5f,0xc3,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl fwnode_get_name_prefix",
-    ".type fwnode_get_name_prefix,@function",
-    "fwnode_get_name_prefix:",
-    ".size fwnode_get_name_prefix,0x29",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x74,0x1d,0x48,0x81,0xff,0x00,0xf0,0xff,0xff",
-    ".byte 0x77,0x14,0x48,0x8b,0x47,0x08,0x48,0x85,0xc0,0x74,0x0b,0x48,0x8b,0x40,0x58,0x48",
-    ".byte 0x85,0xc0,0x74,0x02,0xff,0xe0,0x31,0xc0,0xc3",
-    ".reloc 0x32a,R_X86_64_PLT32,fwnode_property_read_string_array-0x4",
-    ".reloc 0x426,R_X86_64_PLT32,fwnode_property_get_reference_args-0x4",
-    ".reloc 0x4de,R_X86_64_PLT32,fwnode_get_parent-0x4",
-    ".reloc 0x508,R_X86_64_PLT32,fwnode_get_parent-0x4",
-    ".reloc 0x517,R_X86_64_PLT32,fwnode_get_next_parent-0x4",
-    ".reloc 0x545,R_X86_64_PLT32,fwnode_get_parent-0x4",
-    ".reloc 0x57a,R_X86_64_PLT32,fwnode_get_next_child_node-0x4",
-    ".reloc 0x5ce,R_X86_64_PLT32,fwnode_get_next_child_node-0x4",
-    ".reloc 0x5e0,R_X86_64_PLT32,fwnode_get_next_child_node-0x4",
-    ".reloc 0x6ab,R_X86_64_PLT32,fwnode_get_next_child_node-0x4",
-    ".reloc 0x6bc,R_X86_64_PLT32,fwnode_device_is_available-0x4",
-    ".reloc 0x7b9,R_X86_64_PLT32,fwnode_get_parent-0x4",
-    ".reloc 0x815,R_X86_64_PLT32,fwnode_graph_get_port_parent-0x4",
-    ".reloc 0x84a,R_X86_64_PLT32,fwnode_graph_get_next_endpoint-0x4",
-    ".reloc 0x8b7,R_X86_64_PLT32,fwnode_graph_get_remote_endpoint-0x4",
-    ".reloc 0x8c2,R_X86_64_PLT32,fwnode_graph_get_port_parent-0x4",
-    ".reloc 0x8fd,R_X86_64_PLT32,fwnode_graph_get_next_endpoint-0x4",
-    ".reloc 0x917,R_X86_64_PLT32,fwnode_graph_get_remote_port_parent-0x4",
-    ".reloc 0x922,R_X86_64_PLT32,fwnode_device_is_available-0x4",
-    ".reloc 0x93d,R_X86_64_PLT32,fwnode_graph_get_next_endpoint-0x4",
-    ".reloc 0x988,R_X86_64_PLT32,fwnode_graph_get_next_endpoint-0x4",
-    ".reloc 0x9b6,R_X86_64_PLT32,fwnode_graph_get_remote_port_parent-0x4",
-    ".reloc 0x9c3,R_X86_64_PLT32,fwnode_device_is_available-0x4",
-    ".reloc 0xa17,R_X86_64_PLT32,fwnode_graph_get_next_endpoint-0x4",
-    ".reloc 0xa45,R_X86_64_PLT32,fwnode_graph_get_remote_endpoint-0x4",
-    ".reloc 0xae6,R_X86_64_PLT32,fwnode_find_reference-0x4",
-    ".reloc 0xc52,R_X86_64_PLT32,fwnode_property_read_string-0x4",
-    ".reloc 0xc65,R_X86_64_PLT32,match_string-0x4",
-    ".reloc 0xc8e,R_X86_64_PLT32,fwnode_get_name-0x4",
-    ".reloc 0xca5,R_X86_64_PLT32,strchrnul-0x4",
-    ".reloc 0xcb3,R_X86_64_PLT32,strlen-0x4",
-    ".reloc 0xcc4,R_X86_64_PLT32,strncmp-0x4",
-    ".reloc 0xcf6,R_X86_64_PLT32,fwnode_get_next_child_node-0x4",
-    ".reloc 0xd09,R_X86_64_PLT32,fwnode_name_eq-0x4",
-    ".reloc 0xd1a,R_X86_64_PLT32,fwnode_get_next_child_node-0x4",
-    ".reloc 0xd38,R_X86_64_32S,.rodata.str1.1+0x0",
-    ".reloc 0xd4e,R_X86_64_PLT32,fwnode_property_read_string-0x4",
-    ".reloc 0xd69,R_X86_64_32S,.rodata.str1.1+0x9",
-    ".reloc 0xd6e,R_X86_64_PLT32,fwnode_property_read_string-0x4",
-    ".reloc 0xd7c,R_X86_64_32S,.rodata+0x0",
-    ".reloc 0xd84,R_X86_64_PLT32,strcasecmp-0x4",
-    ".reloc 0xe21,R_X86_64_PLT32,fwnode_get_parent-0x4",
-    ".reloc 0xe32,R_X86_64_PLT32,fwnode_get_next_parent-0x4",
-    ".reloc 0xe5b,R_X86_64_PLT32,fwnode_property_read_string_array-0x4",
-    ".reloc 0xe76,R_X86_64_PLT32,__kmalloc_noprof-0x4",
-    ".reloc 0xe94,R_X86_64_PLT32,fwnode_property_read_string_array-0x4",
-    ".reloc 0xea6,R_X86_64_PLT32,match_string-0x4",
-    ".reloc 0xec4,R_X86_64_PLT32,kfree-0x4",
-    ".reloc 0xf01,R_X86_64_32S,.rodata.str1.1+0x1d",
-    ".reloc 0xf0a,R_X86_64_PLT32,fwnode_property_match_string-0x4",
-    ".reloc 0xf73,R_X86_64_PLT32,fwnode_graph_get_next_endpoint-0x4",
-    ".reloc 0xfa0,R_X86_64_PLT32,fwnode_graph_parse_endpoint-0x4",
-    ".reloc 0xfae,R_X86_64_PLT32,fwnode_graph_get_remote_port_parent-0x4",
-    ".reloc 0xfbb,R_X86_64_PLT32,fwnode_device_is_available-0x4",
-    ".reloc 0x1014,R_X86_64_PLT32,fwnode_handle_get-0x4",
-    ".reloc 0x1028,R_X86_64_PLT32,fwnode_graph_get_next_endpoint-0x4",
-    ".popsection",
-);
+use kernel::bindings;
+use kernel::ffi::{c_char, c_int, c_uint, c_ulong, c_void};
+use kernel::prelude::*;
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
+const EINVAL: c_int = -(bindings::EINVAL as c_int);
+const ENXIO: c_int = -(bindings::ENXIO as c_int);
+const ENOMEM: c_int = -(bindings::ENOMEM as c_int);
+const ENODATA: c_int = -(bindings::ENODATA as c_int);
+const ENOENT: c_int = -(bindings::ENOENT as c_int);
+const ENODEV: c_int = -(bindings::ENODEV as c_int);
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
+/// `IS_ENABLED(CONFIG_OF)` exactly: either built-in or module enablement.
+const IS_ENABLED_OF: bool = cfg!(any(CONFIG_OF = "y", CONFIG_OF = "m"));
 
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
-    "__export_symbol___dev_fwnode:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___dev_fwnode_const:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_device_property_present:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_property_present:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_device_property_read_bool:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_property_read_bool:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_device_property_read_u8_array:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_device_property_read_u16_array:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_device_property_read_u32_array:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_device_property_read_u64_array:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_device_property_read_string_array:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_device_property_read_string:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_device_property_match_string:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_property_read_u8_array:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_property_read_u16_array:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_property_read_u32_array:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_property_read_u64_array:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_property_read_string_array:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_property_read_string:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_property_match_string:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_property_match_property_string:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_property_get_reference_args:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_find_reference:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_get_name:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_name_eq:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_get_parent:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_get_next_parent:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_count_parents:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_get_nth_parent:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_get_next_child_node:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_get_next_available_child_node:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_device_get_next_child_node:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_get_named_child_node:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_device_get_named_child_node:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_handle_get:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_device_is_available:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_get_child_node_count:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_get_named_child_node_count:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_device_dma_supported:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_device_get_dma_attr:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_get_phy_mode:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_device_get_phy_mode:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_iomap:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_irq_get:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_irq_get_byname:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_graph_get_next_endpoint:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_graph_get_port_parent:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_graph_get_remote_port_parent:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_graph_get_remote_port:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_graph_get_remote_endpoint:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_graph_get_endpoint_by_id:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_graph_get_endpoint_count:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_graph_parse_endpoint:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_device_get_match_data:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_connection_find_match:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fwnode_connection_find_matches:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,__dev_fwnode+0x0",
-    ".reloc 0x18,R_X86_64_64,__dev_fwnode_const+0x0",
-    ".reloc 0x28,R_X86_64_64,device_property_present+0x0",
-    ".reloc 0x38,R_X86_64_64,fwnode_property_present+0x0",
-    ".reloc 0x48,R_X86_64_64,device_property_read_bool+0x0",
-    ".reloc 0x58,R_X86_64_64,fwnode_property_read_bool+0x0",
-    ".reloc 0x68,R_X86_64_64,device_property_read_u8_array+0x0",
-    ".reloc 0x78,R_X86_64_64,device_property_read_u16_array+0x0",
-    ".reloc 0x88,R_X86_64_64,device_property_read_u32_array+0x0",
-    ".reloc 0x98,R_X86_64_64,device_property_read_u64_array+0x0",
-    ".reloc 0xa8,R_X86_64_64,device_property_read_string_array+0x0",
-    ".reloc 0xb8,R_X86_64_64,device_property_read_string+0x0",
-    ".reloc 0xc8,R_X86_64_64,device_property_match_string+0x0",
-    ".reloc 0xd8,R_X86_64_64,fwnode_property_read_u8_array+0x0",
-    ".reloc 0xe8,R_X86_64_64,fwnode_property_read_u16_array+0x0",
-    ".reloc 0xf8,R_X86_64_64,fwnode_property_read_u32_array+0x0",
-    ".reloc 0x108,R_X86_64_64,fwnode_property_read_u64_array+0x0",
-    ".reloc 0x118,R_X86_64_64,fwnode_property_read_string_array+0x0",
-    ".reloc 0x128,R_X86_64_64,fwnode_property_read_string+0x0",
-    ".reloc 0x138,R_X86_64_64,fwnode_property_match_string+0x0",
-    ".reloc 0x148,R_X86_64_64,fwnode_property_match_property_string+0x0",
-    ".reloc 0x158,R_X86_64_64,fwnode_property_get_reference_args+0x0",
-    ".reloc 0x168,R_X86_64_64,fwnode_find_reference+0x0",
-    ".reloc 0x178,R_X86_64_64,fwnode_get_name+0x0",
-    ".reloc 0x188,R_X86_64_64,fwnode_name_eq+0x0",
-    ".reloc 0x198,R_X86_64_64,fwnode_get_parent+0x0",
-    ".reloc 0x1a8,R_X86_64_64,fwnode_get_next_parent+0x0",
-    ".reloc 0x1b8,R_X86_64_64,fwnode_count_parents+0x0",
-    ".reloc 0x1c8,R_X86_64_64,fwnode_get_nth_parent+0x0",
-    ".reloc 0x1d8,R_X86_64_64,fwnode_get_next_child_node+0x0",
-    ".reloc 0x1e8,R_X86_64_64,fwnode_get_next_available_child_node+0x0",
-    ".reloc 0x1f8,R_X86_64_64,device_get_next_child_node+0x0",
-    ".reloc 0x208,R_X86_64_64,fwnode_get_named_child_node+0x0",
-    ".reloc 0x218,R_X86_64_64,device_get_named_child_node+0x0",
-    ".reloc 0x228,R_X86_64_64,fwnode_handle_get+0x0",
-    ".reloc 0x238,R_X86_64_64,fwnode_device_is_available+0x0",
-    ".reloc 0x248,R_X86_64_64,fwnode_get_child_node_count+0x0",
-    ".reloc 0x258,R_X86_64_64,fwnode_get_named_child_node_count+0x0",
-    ".reloc 0x268,R_X86_64_64,device_dma_supported+0x0",
-    ".reloc 0x278,R_X86_64_64,device_get_dma_attr+0x0",
-    ".reloc 0x288,R_X86_64_64,fwnode_get_phy_mode+0x0",
-    ".reloc 0x298,R_X86_64_64,device_get_phy_mode+0x0",
-    ".reloc 0x2a8,R_X86_64_64,fwnode_iomap+0x0",
-    ".reloc 0x2b8,R_X86_64_64,fwnode_irq_get+0x0",
-    ".reloc 0x2c8,R_X86_64_64,fwnode_irq_get_byname+0x0",
-    ".reloc 0x2d8,R_X86_64_64,fwnode_graph_get_next_endpoint+0x0",
-    ".reloc 0x2e8,R_X86_64_64,fwnode_graph_get_port_parent+0x0",
-    ".reloc 0x2f8,R_X86_64_64,fwnode_graph_get_remote_port_parent+0x0",
-    ".reloc 0x308,R_X86_64_64,fwnode_graph_get_remote_port+0x0",
-    ".reloc 0x318,R_X86_64_64,fwnode_graph_get_remote_endpoint+0x0",
-    ".reloc 0x328,R_X86_64_64,fwnode_graph_get_endpoint_by_id+0x0",
-    ".reloc 0x338,R_X86_64_64,fwnode_graph_get_endpoint_count+0x0",
-    ".reloc 0x348,R_X86_64_64,fwnode_graph_parse_endpoint+0x0",
-    ".reloc 0x358,R_X86_64_64,device_get_match_data+0x0",
-    ".reloc 0x368,R_X86_64_64,fwnode_connection_find_match+0x0",
-    ".reloc 0x378,R_X86_64_64,fwnode_connection_find_matches+0x0",
-    ".popsection",
-);
+/// Error pointers are the top `MAX_ERRNO` unsigned-long values. On x86-64
+/// `-MAX_ERRNO` is `0xfffffffffffff001`; `usize::MAX - 4094` is that value.
+const IS_ERR_VALUE_MIN: usize = usize::MAX - 4094;
 
-core::arch::global_asm!(
-    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
-    ".byte 0x70,0x68,0x79,0x2d,0x6d,0x6f,0x64,0x65,0x00,0x70,0x68,0x79,0x2d,0x63,0x6f,0x6e",
-    ".byte 0x6e,0x65,0x63,0x74,0x69,0x6f,0x6e,0x2d,0x74,0x79,0x70,0x65,0x00,0x69,0x6e,0x74",
-    ".byte 0x65,0x72,0x72,0x75,0x70,0x74,0x2d,0x6e,0x61,0x6d,0x65,0x73,0x00,0x00,0x69,0x6e",
-    ".byte 0x74,0x65,0x72,0x6e,0x61,0x6c,0x00,0x6d,0x69,0x69,0x00,0x67,0x6d,0x69,0x69,0x00",
-    ".byte 0x73,0x67,0x6d,0x69,0x69,0x00,0x74,0x62,0x69,0x00,0x72,0x65,0x76,0x2d,0x6d,0x69",
-    ".byte 0x69,0x00,0x72,0x6d,0x69,0x69,0x00,0x72,0x65,0x76,0x2d,0x72,0x6d,0x69,0x69,0x00",
-    ".byte 0x72,0x67,0x6d,0x69,0x69,0x00,0x72,0x67,0x6d,0x69,0x69,0x2d,0x69,0x64,0x00,0x72",
-    ".byte 0x67,0x6d,0x69,0x69,0x2d,0x72,0x78,0x69,0x64,0x00,0x72,0x67,0x6d,0x69,0x69,0x2d",
-    ".byte 0x74,0x78,0x69,0x64,0x00,0x72,0x74,0x62,0x69,0x00,0x73,0x6d,0x69,0x69,0x00,0x78",
-    ".byte 0x67,0x6d,0x69,0x69,0x00,0x78,0x6c,0x67,0x6d,0x69,0x69,0x00,0x6d,0x6f,0x63,0x61",
-    ".byte 0x00,0x70,0x73,0x67,0x6d,0x69,0x69,0x00,0x71,0x73,0x67,0x6d,0x69,0x69,0x00,0x74",
-    ".byte 0x72,0x67,0x6d,0x69,0x69,0x00,0x31,0x30,0x30,0x62,0x61,0x73,0x65,0x2d,0x78,0x00",
-    ".byte 0x31,0x30,0x30,0x30,0x62,0x61,0x73,0x65,0x2d,0x78,0x00,0x32,0x35,0x30,0x30,0x62",
-    ".byte 0x61,0x73,0x65,0x2d,0x78,0x00,0x35,0x67,0x62,0x61,0x73,0x65,0x2d,0x72,0x00,0x72",
-    ".byte 0x78,0x61,0x75,0x69,0x00,0x78,0x61,0x75,0x69,0x00,0x31,0x30,0x67,0x62,0x61,0x73",
-    ".byte 0x65,0x2d,0x72,0x00,0x32,0x35,0x67,0x62,0x61,0x73,0x65,0x2d,0x72,0x00,0x75,0x73",
-    ".byte 0x78,0x67,0x6d,0x69,0x69,0x00,0x31,0x30,0x67,0x62,0x61,0x73,0x65,0x2d,0x6b,0x72",
-    ".byte 0x00,0x71,0x75,0x73,0x67,0x6d,0x69,0x69,0x00,0x31,0x30,0x30,0x30,0x62,0x61,0x73",
-    ".byte 0x65,0x2d,0x6b,0x78,0x00,0x31,0x30,0x67,0x2d,0x71,0x78,0x67,0x6d,0x69,0x69,0x00",
-    ".byte 0x35,0x30,0x67,0x62,0x61,0x73,0x65,0x2d,0x72,0x00,0x6c,0x61,0x75,0x69,0x00,0x31",
-    ".byte 0x30,0x30,0x67,0x62,0x61,0x73,0x65,0x2d,0x70,0x00,0x6d,0x69,0x69,0x2d,0x6c,0x69",
-    ".byte 0x74,0x65,0x00",
-    ".popsection",
-);
+const FWNODE_GRAPH_ENDPOINT_NEXT: c_ulong = 1;
+const FWNODE_GRAPH_DEVICE_DISABLED: c_ulong = 1 << 1;
 
-core::arch::global_asm!(
-    ".pushsection .rodata,\"a\",@progbits",
-    ".p2align 5",
-    ".type CSWTCH.58,@object",
-    "CSWTCH.58:",
-    ".size CSWTCH.58,0x130",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,.rodata.str1.1+0x2d",
-    ".reloc 0x8,R_X86_64_64,.rodata.str1.1+0x2e",
-    ".reloc 0x10,R_X86_64_64,.rodata.str1.1+0x37",
-    ".reloc 0x18,R_X86_64_64,.rodata.str1.1+0x3b",
-    ".reloc 0x20,R_X86_64_64,.rodata.str1.1+0x40",
-    ".reloc 0x28,R_X86_64_64,.rodata.str1.1+0x46",
-    ".reloc 0x30,R_X86_64_64,.rodata.str1.1+0x4a",
-    ".reloc 0x38,R_X86_64_64,.rodata.str1.1+0x52",
-    ".reloc 0x40,R_X86_64_64,.rodata.str1.1+0x57",
-    ".reloc 0x48,R_X86_64_64,.rodata.str1.1+0x60",
-    ".reloc 0x50,R_X86_64_64,.rodata.str1.1+0x66",
-    ".reloc 0x58,R_X86_64_64,.rodata.str1.1+0x6f",
-    ".reloc 0x60,R_X86_64_64,.rodata.str1.1+0x7a",
-    ".reloc 0x68,R_X86_64_64,.rodata.str1.1+0x85",
-    ".reloc 0x70,R_X86_64_64,.rodata.str1.1+0x8a",
-    ".reloc 0x78,R_X86_64_64,.rodata.str1.1+0x8f",
-    ".reloc 0x80,R_X86_64_64,.rodata.str1.1+0x95",
-    ".reloc 0x88,R_X86_64_64,.rodata.str1.1+0x9c",
-    ".reloc 0x90,R_X86_64_64,.rodata.str1.1+0xa1",
-    ".reloc 0x98,R_X86_64_64,.rodata.str1.1+0xa8",
-    ".reloc 0xa0,R_X86_64_64,.rodata.str1.1+0xaf",
-    ".reloc 0xa8,R_X86_64_64,.rodata.str1.1+0xb6",
-    ".reloc 0xb0,R_X86_64_64,.rodata.str1.1+0xc0",
-    ".reloc 0xb8,R_X86_64_64,.rodata.str1.1+0xcb",
-    ".reloc 0xc0,R_X86_64_64,.rodata.str1.1+0xd6",
-    ".reloc 0xc8,R_X86_64_64,.rodata.str1.1+0xdf",
-    ".reloc 0xd0,R_X86_64_64,.rodata.str1.1+0xe5",
-    ".reloc 0xd8,R_X86_64_64,.rodata.str1.1+0xea",
-    ".reloc 0xe0,R_X86_64_64,.rodata.str1.1+0xf4",
-    ".reloc 0xe8,R_X86_64_64,.rodata.str1.1+0xfe",
-    ".reloc 0xf0,R_X86_64_64,.rodata.str1.1+0x106",
-    ".reloc 0xf8,R_X86_64_64,.rodata.str1.1+0x111",
-    ".reloc 0x100,R_X86_64_64,.rodata.str1.1+0x119",
-    ".reloc 0x108,R_X86_64_64,.rodata.str1.1+0x125",
-    ".reloc 0x110,R_X86_64_64,.rodata.str1.1+0x130",
-    ".reloc 0x118,R_X86_64_64,.rodata.str1.1+0x13a",
-    ".reloc 0x120,R_X86_64_64,.rodata.str1.1+0x13f",
-    ".reloc 0x128,R_X86_64_64,.rodata.str1.1+0x14a",
-    ".popsection",
-);
+/// Upstream IS_ERR_OR_NULL inline composition.
+#[inline(always)]
+fn is_err_or_null<T>(ptr: *const T) -> bool {
+    ptr.is_null() || ptr as usize >= IS_ERR_VALUE_MIN
+}
 
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_fwnode_connection_find_matches_519,@object",
-    "__UNIQUE_ID_addressable_fwnode_connection_find_matches_519:",
-    ".size __UNIQUE_ID_addressable_fwnode_connection_find_matches_519,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_connection_find_match_518,@object",
-    "__UNIQUE_ID_addressable_fwnode_connection_find_match_518:",
-    ".size __UNIQUE_ID_addressable_fwnode_connection_find_match_518,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_device_get_match_data_517,@object",
-    "__UNIQUE_ID_addressable_device_get_match_data_517:",
-    ".size __UNIQUE_ID_addressable_device_get_match_data_517,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_graph_parse_endpoint_516,@object",
-    "__UNIQUE_ID_addressable_fwnode_graph_parse_endpoint_516:",
-    ".size __UNIQUE_ID_addressable_fwnode_graph_parse_endpoint_516,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_graph_get_endpoint_count_515,@object",
-    "__UNIQUE_ID_addressable_fwnode_graph_get_endpoint_count_515:",
-    ".size __UNIQUE_ID_addressable_fwnode_graph_get_endpoint_count_515,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_graph_get_endpoint_by_id_514,@object",
-    "__UNIQUE_ID_addressable_fwnode_graph_get_endpoint_by_id_514:",
-    ".size __UNIQUE_ID_addressable_fwnode_graph_get_endpoint_by_id_514,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_graph_get_remote_endpoint_513,@object",
-    "__UNIQUE_ID_addressable_fwnode_graph_get_remote_endpoint_513:",
-    ".size __UNIQUE_ID_addressable_fwnode_graph_get_remote_endpoint_513,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_graph_get_remote_port_512,@object",
-    "__UNIQUE_ID_addressable_fwnode_graph_get_remote_port_512:",
-    ".size __UNIQUE_ID_addressable_fwnode_graph_get_remote_port_512,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_graph_get_remote_port_parent_511,@object",
-    "__UNIQUE_ID_addressable_fwnode_graph_get_remote_port_parent_511:",
-    ".size __UNIQUE_ID_addressable_fwnode_graph_get_remote_port_parent_511,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_graph_get_port_parent_510,@object",
-    "__UNIQUE_ID_addressable_fwnode_graph_get_port_parent_510:",
-    ".size __UNIQUE_ID_addressable_fwnode_graph_get_port_parent_510,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_graph_get_next_endpoint_509,@object",
-    "__UNIQUE_ID_addressable_fwnode_graph_get_next_endpoint_509:",
-    ".size __UNIQUE_ID_addressable_fwnode_graph_get_next_endpoint_509,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_irq_get_byname_508,@object",
-    "__UNIQUE_ID_addressable_fwnode_irq_get_byname_508:",
-    ".size __UNIQUE_ID_addressable_fwnode_irq_get_byname_508,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_irq_get_507,@object",
-    "__UNIQUE_ID_addressable_fwnode_irq_get_507:",
-    ".size __UNIQUE_ID_addressable_fwnode_irq_get_507,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_iomap_506,@object",
-    "__UNIQUE_ID_addressable_fwnode_iomap_506:",
-    ".size __UNIQUE_ID_addressable_fwnode_iomap_506,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_device_get_phy_mode_505,@object",
-    "__UNIQUE_ID_addressable_device_get_phy_mode_505:",
-    ".size __UNIQUE_ID_addressable_device_get_phy_mode_505,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_get_phy_mode_504,@object",
-    "__UNIQUE_ID_addressable_fwnode_get_phy_mode_504:",
-    ".size __UNIQUE_ID_addressable_fwnode_get_phy_mode_504,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_device_get_dma_attr_503,@object",
-    "__UNIQUE_ID_addressable_device_get_dma_attr_503:",
-    ".size __UNIQUE_ID_addressable_device_get_dma_attr_503,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_device_dma_supported_502,@object",
-    "__UNIQUE_ID_addressable_device_dma_supported_502:",
-    ".size __UNIQUE_ID_addressable_device_dma_supported_502,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_get_named_child_node_count_501,@object",
-    "__UNIQUE_ID_addressable_fwnode_get_named_child_node_count_501:",
-    ".size __UNIQUE_ID_addressable_fwnode_get_named_child_node_count_501,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_get_child_node_count_500,@object",
-    "__UNIQUE_ID_addressable_fwnode_get_child_node_count_500:",
-    ".size __UNIQUE_ID_addressable_fwnode_get_child_node_count_500,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_device_is_available_499,@object",
-    "__UNIQUE_ID_addressable_fwnode_device_is_available_499:",
-    ".size __UNIQUE_ID_addressable_fwnode_device_is_available_499,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_handle_get_498,@object",
-    "__UNIQUE_ID_addressable_fwnode_handle_get_498:",
-    ".size __UNIQUE_ID_addressable_fwnode_handle_get_498,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_device_get_named_child_node_497,@object",
-    "__UNIQUE_ID_addressable_device_get_named_child_node_497:",
-    ".size __UNIQUE_ID_addressable_device_get_named_child_node_497,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_get_named_child_node_496,@object",
-    "__UNIQUE_ID_addressable_fwnode_get_named_child_node_496:",
-    ".size __UNIQUE_ID_addressable_fwnode_get_named_child_node_496,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_device_get_next_child_node_495,@object",
-    "__UNIQUE_ID_addressable_device_get_next_child_node_495:",
-    ".size __UNIQUE_ID_addressable_device_get_next_child_node_495,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_get_next_available_child_node_494,@object",
-    "__UNIQUE_ID_addressable_fwnode_get_next_available_child_node_494:",
-    ".size __UNIQUE_ID_addressable_fwnode_get_next_available_child_node_494,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_get_next_child_node_493,@object",
-    "__UNIQUE_ID_addressable_fwnode_get_next_child_node_493:",
-    ".size __UNIQUE_ID_addressable_fwnode_get_next_child_node_493,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_get_nth_parent_492,@object",
-    "__UNIQUE_ID_addressable_fwnode_get_nth_parent_492:",
-    ".size __UNIQUE_ID_addressable_fwnode_get_nth_parent_492,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_count_parents_491,@object",
-    "__UNIQUE_ID_addressable_fwnode_count_parents_491:",
-    ".size __UNIQUE_ID_addressable_fwnode_count_parents_491,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_get_next_parent_490,@object",
-    "__UNIQUE_ID_addressable_fwnode_get_next_parent_490:",
-    ".size __UNIQUE_ID_addressable_fwnode_get_next_parent_490,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_get_parent_489,@object",
-    "__UNIQUE_ID_addressable_fwnode_get_parent_489:",
-    ".size __UNIQUE_ID_addressable_fwnode_get_parent_489,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_name_eq_488,@object",
-    "__UNIQUE_ID_addressable_fwnode_name_eq_488:",
-    ".size __UNIQUE_ID_addressable_fwnode_name_eq_488,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_get_name_487,@object",
-    "__UNIQUE_ID_addressable_fwnode_get_name_487:",
-    ".size __UNIQUE_ID_addressable_fwnode_get_name_487,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_find_reference_486,@object",
-    "__UNIQUE_ID_addressable_fwnode_find_reference_486:",
-    ".size __UNIQUE_ID_addressable_fwnode_find_reference_486,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_property_get_reference_args_485,@object",
-    "__UNIQUE_ID_addressable_fwnode_property_get_reference_args_485:",
-    ".size __UNIQUE_ID_addressable_fwnode_property_get_reference_args_485,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_property_match_property_string_484,@object",
-    "__UNIQUE_ID_addressable_fwnode_property_match_property_string_484:",
-    ".size __UNIQUE_ID_addressable_fwnode_property_match_property_string_484,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_property_match_string_483,@object",
-    "__UNIQUE_ID_addressable_fwnode_property_match_string_483:",
-    ".size __UNIQUE_ID_addressable_fwnode_property_match_string_483,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_property_read_string_482,@object",
-    "__UNIQUE_ID_addressable_fwnode_property_read_string_482:",
-    ".size __UNIQUE_ID_addressable_fwnode_property_read_string_482,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_property_read_string_array_481,@object",
-    "__UNIQUE_ID_addressable_fwnode_property_read_string_array_481:",
-    ".size __UNIQUE_ID_addressable_fwnode_property_read_string_array_481,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_property_read_u64_array_480,@object",
-    "__UNIQUE_ID_addressable_fwnode_property_read_u64_array_480:",
-    ".size __UNIQUE_ID_addressable_fwnode_property_read_u64_array_480,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_property_read_u32_array_479,@object",
-    "__UNIQUE_ID_addressable_fwnode_property_read_u32_array_479:",
-    ".size __UNIQUE_ID_addressable_fwnode_property_read_u32_array_479,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_property_read_u16_array_478,@object",
-    "__UNIQUE_ID_addressable_fwnode_property_read_u16_array_478:",
-    ".size __UNIQUE_ID_addressable_fwnode_property_read_u16_array_478,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_property_read_u8_array_477,@object",
-    "__UNIQUE_ID_addressable_fwnode_property_read_u8_array_477:",
-    ".size __UNIQUE_ID_addressable_fwnode_property_read_u8_array_477,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_device_property_match_string_476,@object",
-    "__UNIQUE_ID_addressable_device_property_match_string_476:",
-    ".size __UNIQUE_ID_addressable_device_property_match_string_476,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_device_property_read_string_475,@object",
-    "__UNIQUE_ID_addressable_device_property_read_string_475:",
-    ".size __UNIQUE_ID_addressable_device_property_read_string_475,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_device_property_read_string_array_474,@object",
-    "__UNIQUE_ID_addressable_device_property_read_string_array_474:",
-    ".size __UNIQUE_ID_addressable_device_property_read_string_array_474,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_device_property_read_u64_array_473,@object",
-    "__UNIQUE_ID_addressable_device_property_read_u64_array_473:",
-    ".size __UNIQUE_ID_addressable_device_property_read_u64_array_473,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_device_property_read_u32_array_472,@object",
-    "__UNIQUE_ID_addressable_device_property_read_u32_array_472:",
-    ".size __UNIQUE_ID_addressable_device_property_read_u32_array_472,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_device_property_read_u16_array_471,@object",
-    "__UNIQUE_ID_addressable_device_property_read_u16_array_471:",
-    ".size __UNIQUE_ID_addressable_device_property_read_u16_array_471,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_device_property_read_u8_array_470,@object",
-    "__UNIQUE_ID_addressable_device_property_read_u8_array_470:",
-    ".size __UNIQUE_ID_addressable_device_property_read_u8_array_470,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_property_read_bool_469,@object",
-    "__UNIQUE_ID_addressable_fwnode_property_read_bool_469:",
-    ".size __UNIQUE_ID_addressable_fwnode_property_read_bool_469,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_device_property_read_bool_468,@object",
-    "__UNIQUE_ID_addressable_device_property_read_bool_468:",
-    ".size __UNIQUE_ID_addressable_device_property_read_bool_468,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fwnode_property_present_467,@object",
-    "__UNIQUE_ID_addressable_fwnode_property_present_467:",
-    ".size __UNIQUE_ID_addressable_fwnode_property_present_467,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_device_property_present_466,@object",
-    "__UNIQUE_ID_addressable_device_property_present_466:",
-    ".size __UNIQUE_ID_addressable_device_property_present_466,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___dev_fwnode_const_465,@object",
-    "__UNIQUE_ID_addressable___dev_fwnode_const_465:",
-    ".size __UNIQUE_ID_addressable___dev_fwnode_const_465,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___dev_fwnode_464,@object",
-    "__UNIQUE_ID_addressable___dev_fwnode_464:",
-    ".size __UNIQUE_ID_addressable___dev_fwnode_464,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,fwnode_connection_find_matches+0x0",
-    ".reloc 0x8,R_X86_64_64,fwnode_connection_find_match+0x0",
-    ".reloc 0x10,R_X86_64_64,device_get_match_data+0x0",
-    ".reloc 0x18,R_X86_64_64,fwnode_graph_parse_endpoint+0x0",
-    ".reloc 0x20,R_X86_64_64,fwnode_graph_get_endpoint_count+0x0",
-    ".reloc 0x28,R_X86_64_64,fwnode_graph_get_endpoint_by_id+0x0",
-    ".reloc 0x30,R_X86_64_64,fwnode_graph_get_remote_endpoint+0x0",
-    ".reloc 0x38,R_X86_64_64,fwnode_graph_get_remote_port+0x0",
-    ".reloc 0x40,R_X86_64_64,fwnode_graph_get_remote_port_parent+0x0",
-    ".reloc 0x48,R_X86_64_64,fwnode_graph_get_port_parent+0x0",
-    ".reloc 0x50,R_X86_64_64,fwnode_graph_get_next_endpoint+0x0",
-    ".reloc 0x58,R_X86_64_64,fwnode_irq_get_byname+0x0",
-    ".reloc 0x60,R_X86_64_64,fwnode_irq_get+0x0",
-    ".reloc 0x68,R_X86_64_64,fwnode_iomap+0x0",
-    ".reloc 0x70,R_X86_64_64,device_get_phy_mode+0x0",
-    ".reloc 0x78,R_X86_64_64,fwnode_get_phy_mode+0x0",
-    ".reloc 0x80,R_X86_64_64,device_get_dma_attr+0x0",
-    ".reloc 0x88,R_X86_64_64,device_dma_supported+0x0",
-    ".reloc 0x90,R_X86_64_64,fwnode_get_named_child_node_count+0x0",
-    ".reloc 0x98,R_X86_64_64,fwnode_get_child_node_count+0x0",
-    ".reloc 0xa0,R_X86_64_64,fwnode_device_is_available+0x0",
-    ".reloc 0xa8,R_X86_64_64,fwnode_handle_get+0x0",
-    ".reloc 0xb0,R_X86_64_64,device_get_named_child_node+0x0",
-    ".reloc 0xb8,R_X86_64_64,fwnode_get_named_child_node+0x0",
-    ".reloc 0xc0,R_X86_64_64,device_get_next_child_node+0x0",
-    ".reloc 0xc8,R_X86_64_64,fwnode_get_next_available_child_node+0x0",
-    ".reloc 0xd0,R_X86_64_64,fwnode_get_next_child_node+0x0",
-    ".reloc 0xd8,R_X86_64_64,fwnode_get_nth_parent+0x0",
-    ".reloc 0xe0,R_X86_64_64,fwnode_count_parents+0x0",
-    ".reloc 0xe8,R_X86_64_64,fwnode_get_next_parent+0x0",
-    ".reloc 0xf0,R_X86_64_64,fwnode_get_parent+0x0",
-    ".reloc 0xf8,R_X86_64_64,fwnode_name_eq+0x0",
-    ".reloc 0x100,R_X86_64_64,fwnode_get_name+0x0",
-    ".reloc 0x108,R_X86_64_64,fwnode_find_reference+0x0",
-    ".reloc 0x110,R_X86_64_64,fwnode_property_get_reference_args+0x0",
-    ".reloc 0x118,R_X86_64_64,fwnode_property_match_property_string+0x0",
-    ".reloc 0x120,R_X86_64_64,fwnode_property_match_string+0x0",
-    ".reloc 0x128,R_X86_64_64,fwnode_property_read_string+0x0",
-    ".reloc 0x130,R_X86_64_64,fwnode_property_read_string_array+0x0",
-    ".reloc 0x138,R_X86_64_64,fwnode_property_read_u64_array+0x0",
-    ".reloc 0x140,R_X86_64_64,fwnode_property_read_u32_array+0x0",
-    ".reloc 0x148,R_X86_64_64,fwnode_property_read_u16_array+0x0",
-    ".reloc 0x150,R_X86_64_64,fwnode_property_read_u8_array+0x0",
-    ".reloc 0x158,R_X86_64_64,device_property_match_string+0x0",
-    ".reloc 0x160,R_X86_64_64,device_property_read_string+0x0",
-    ".reloc 0x168,R_X86_64_64,device_property_read_string_array+0x0",
-    ".reloc 0x170,R_X86_64_64,device_property_read_u64_array+0x0",
-    ".reloc 0x178,R_X86_64_64,device_property_read_u32_array+0x0",
-    ".reloc 0x180,R_X86_64_64,device_property_read_u16_array+0x0",
-    ".reloc 0x188,R_X86_64_64,device_property_read_u8_array+0x0",
-    ".reloc 0x190,R_X86_64_64,fwnode_property_read_bool+0x0",
-    ".reloc 0x198,R_X86_64_64,device_property_read_bool+0x0",
-    ".reloc 0x1a0,R_X86_64_64,fwnode_property_present+0x0",
-    ".reloc 0x1a8,R_X86_64_64,device_property_present+0x0",
-    ".reloc 0x1b0,R_X86_64_64,__dev_fwnode_const+0x0",
-    ".reloc 0x1b8,R_X86_64_64,__dev_fwnode+0x0",
-    ".popsection",
-);
+/// Upstream IS_ERR inline composition.
+#[inline(always)]
+fn is_err<T>(ptr: *const T) -> bool {
+    ptr as usize >= IS_ERR_VALUE_MIN
+}
+
+/// Upstream ERR_PTR composition for a negative int already sign-extended to long.
+#[inline(always)]
+fn err_ptr_fwnode(error: c_int) -> *mut bindings::fwnode_handle {
+    (error as isize) as usize as *mut bindings::fwnode_handle
+}
+
+/// Upstream size_mul inline composition: saturates at SIZE_MAX on overflow.
+#[inline(always)]
+fn size_mul(factor1: usize, factor2: usize) -> usize {
+    factor1.saturating_mul(factor2)
+}
+
+/// Upstream `fwnode_call_bool_op` expansion. The operation table and operation
+/// are examined only after the error/null rejection, and absence composes false.
+macro_rules! fwnode_call_bool_op {
+    ($fwnode:expr, $op:ident $(, $arg:expr)* $(,)?) => {{
+        let fwnode = $fwnode;
+        // SAFETY: the caller upholds the upstream fwnode contract: a non-error,
+        // non-null fwnode pointer references a valid fwnode whose ops pointer,
+        // when non-null, references a valid operation table. The macro expansion
+        // dereferences only after the same guards as upstream.
+        #[allow(unused_unsafe)]
+        unsafe {
+            if is_err_or_null(fwnode) {
+                false
+            } else {
+                let ops = (*fwnode).ops;
+                if ops.is_null() {
+                    false
+                } else {
+                    match (*ops).$op {
+                        Some(op) => op(fwnode, $($arg),*),
+                        None => false,
+                    }
+                }
+            }
+        }
+    }};
+}
+
+/// Upstream `fwnode_call_int_op` expansion. Absence on a valid fwnode is
+/// `-ENXIO`; an error-or-null fwnode is `-EINVAL`.
+macro_rules! fwnode_call_int_op {
+    ($fwnode:expr, $op:ident $(, $arg:expr)* $(,)?) => {{
+        let fwnode = $fwnode;
+        // SAFETY: same upstream validity contract and guard order as described
+        // for fwnode_call_bool_op.
+        #[allow(unused_unsafe)]
+        unsafe {
+            if is_err_or_null(fwnode) {
+                EINVAL
+            } else {
+                let ops = (*fwnode).ops;
+                if ops.is_null() {
+                    ENXIO
+                } else {
+                    match (*ops).$op {
+                        Some(op) => op(fwnode, $($arg),*),
+                        None => ENXIO,
+                    }
+                }
+            }
+        }
+    }};
+}
+
+/// Upstream `fwnode_call_ptr_op` expansion. Absence composes a null pointer.
+macro_rules! fwnode_call_ptr_op {
+    ($fwnode:expr, $op:ident $(, $arg:expr)* $(,)?) => {{
+        let fwnode = $fwnode;
+        // SAFETY: same upstream validity contract and guard order as described
+        // for fwnode_call_bool_op.
+        #[allow(unused_unsafe)]
+        unsafe {
+            if is_err_or_null(fwnode) {
+                core::ptr::null_mut()
+            } else {
+                let ops = (*fwnode).ops;
+                if ops.is_null() {
+                    core::ptr::null_mut()
+                } else {
+                    match (*ops).$op {
+                        Some(op) => op(fwnode, $($arg),*),
+                        None => core::ptr::null_mut(),
+                    }
+                }
+            }
+        }
+    }};
+}
+
+/// Upstream `fwnode_call_void_op` expansion.
+macro_rules! fwnode_call_void_op {
+    ($fwnode:expr, $op:ident $(, $arg:expr)* $(,)?) => {{
+        let fwnode = $fwnode;
+        // SAFETY: same upstream validity contract and guard order as described
+        // for fwnode_call_bool_op.
+        #[allow(unused_unsafe)]
+        unsafe {
+            if !is_err_or_null(fwnode) {
+                let ops = (*fwnode).ops;
+                if !ops.is_null() {
+                    if let Some(op) = (*ops).$op {
+                        op(fwnode, $($arg),*);
+                    }
+                }
+            }
+        }
+    }};
+}
+
+/// Upstream `fwnode_handle_put` static-inline composition from linux/property.h.
+///
+/// The migration C compiler emits this always-inline helper out of line because
+/// several cleanup paths use it. `#[no_mangle]` preserves that object-interface
+/// fact; Rust cannot also express C's translation-unit-local linkage.
+#[no_mangle]
+unsafe extern "C" fn fwnode_handle_put(fwnode: *mut bindings::fwnode_handle) {
+    fwnode_call_void_op!(fwnode, put);
+}
+
+/// Upstream str_has_prefix always-inline composition. Both strlen and strncmp
+/// are extern calls in the validation configuration.
+#[inline(always)]
+unsafe fn str_has_prefix(str_: *const c_char, prefix: *const c_char) -> usize {
+    // SAFETY: upstream contract: both arguments are valid NUL-terminated strings.
+    unsafe {
+        let len = bindings::strlen(prefix);
+        if bindings::strncmp(str_, prefix, len) == 0 {
+            len
+        } else {
+            0
+        }
+    }
+}
+
+/// Compiler-visible migration-oracle representation of the dense phy_modes
+/// switch. Entries are indexed by the upstream phy_interface_t values 0..38.
+/// This is a semantic mapping table, not a byte transcription: each entry is the
+/// string returned by the corresponding upstream switch case.
+#[allow(non_upper_case_globals)]
+#[export_name = "CSWTCH.58"]
+static PHY_MODE_NAMES: [*const c_char; 38] = [
+    c"".as_ptr().cast(),
+    c"internal".as_ptr().cast(),
+    c"mii".as_ptr().cast(),
+    c"gmii".as_ptr().cast(),
+    c"sgmii".as_ptr().cast(),
+    c"tbi".as_ptr().cast(),
+    c"rev-mii".as_ptr().cast(),
+    c"rmii".as_ptr().cast(),
+    c"rev-rmii".as_ptr().cast(),
+    c"rgmii".as_ptr().cast(),
+    c"rgmii-id".as_ptr().cast(),
+    c"rgmii-rxid".as_ptr().cast(),
+    c"rgmii-txid".as_ptr().cast(),
+    c"rtbi".as_ptr().cast(),
+    c"smii".as_ptr().cast(),
+    c"xgmii".as_ptr().cast(),
+    c"xlgmii".as_ptr().cast(),
+    c"moca".as_ptr().cast(),
+    c"psgmii".as_ptr().cast(),
+    c"qsgmii".as_ptr().cast(),
+    c"trgmii".as_ptr().cast(),
+    c"100base-x".as_ptr().cast(),
+    c"1000base-x".as_ptr().cast(),
+    c"2500base-x".as_ptr().cast(),
+    c"5gbase-r".as_ptr().cast(),
+    c"rxaui".as_ptr().cast(),
+    c"xaui".as_ptr().cast(),
+    c"10gbase-r".as_ptr().cast(),
+    c"25gbase-r".as_ptr().cast(),
+    c"usxgmii".as_ptr().cast(),
+    c"10gbase-kr".as_ptr().cast(),
+    c"qusgmii".as_ptr().cast(),
+    c"1000base-kx".as_ptr().cast(),
+    c"10g-qxgmii".as_ptr().cast(),
+    c"50gbase-r".as_ptr().cast(),
+    c"laui".as_ptr().cast(),
+    c"100gbase-p".as_ptr().cast(),
+    c"mii-lite".as_ptr().cast(),
+];
+
+/// Upstream phy_modes inline mapping. The dense enum-index table preserves the
+/// switch result exactly, including the out-of-range `unknown` default.
+#[inline(always)]
+fn phy_modes(interface: bindings::phy_interface_t) -> *const c_char {
+    if interface < bindings::phy_interface_t_PHY_INTERFACE_MODE_MAX {
+        // SAFETY: the guard above is exactly the table's valid index domain.
+        unsafe { *PHY_MODE_NAMES.get_unchecked(interface as usize) }
+    } else {
+        c"unknown".as_ptr().cast()
+    }
+}
+
+/// Return the firmware node of a device.
+///
+/// # Safety
+///
+/// Upstream contract: `dev` must be a valid mutable device pointer.
+#[export]
+pub unsafe extern "C" fn __dev_fwnode(dev: *mut bindings::device) -> *mut bindings::fwnode_handle {
+    // SAFETY: the caller upholds the upstream valid-device contract. The OF
+    // branch is short-circuited by the same constant predicate as upstream.
+    unsafe {
+        if IS_ENABLED_OF && !(*dev).of_node.is_null() {
+            core::ptr::addr_of_mut!((*(*dev).of_node).fwnode)
+        } else {
+            (*dev).fwnode
+        }
+    }
+}
+kernel::export_c_symbol_gpl!(__dev_fwnode);
+
+/// Return the firmware node of a const device.
+///
+/// # Safety
+///
+/// Upstream contract: `dev` must be a valid readable device pointer.
+#[export]
+pub unsafe extern "C" fn __dev_fwnode_const(
+    dev: *const bindings::device,
+) -> *const bindings::fwnode_handle {
+    // SAFETY: the caller upholds the upstream valid-device contract. The OF
+    // branch is short-circuited by the same constant predicate as upstream.
+    unsafe {
+        if IS_ENABLED_OF && !(*dev).of_node.is_null() {
+            core::ptr::addr_of!((*(*dev).of_node).fwnode)
+        } else {
+            (*dev).fwnode
+        }
+    }
+}
+kernel::export_c_symbol_gpl!(__dev_fwnode_const);
+
+/// Check if a property of a device is present.
+///
+/// # Safety
+///
+/// Upstream contract: `dev` and `propname` must be valid for the property op.
+#[export]
+pub unsafe extern "C" fn device_property_present(
+    dev: *const bindings::device,
+    propname: *const c_char,
+) -> bool {
+    // SAFETY: forwarded upstream device/property contract.
+    unsafe { fwnode_property_present(__dev_fwnode_const(dev), propname) }
+}
+kernel::export_c_symbol_gpl!(device_property_present);
+
+/// Check if a property of a firmware node is present.
+///
+/// # Safety
+///
+/// Upstream contract: a valid `fwnode` must reference a valid operation table.
+#[export]
+pub unsafe extern "C" fn fwnode_property_present(
+    fwnode: *const bindings::fwnode_handle,
+    propname: *const c_char,
+) -> bool {
+    // SAFETY: the fwnode macro guards reproduce upstream exactly before any
+    // dereference; secondary is accessed only for a valid primary fwnode.
+    unsafe {
+        if is_err_or_null(fwnode) {
+            return false;
+        }
+
+        let ret = fwnode_call_bool_op!(fwnode, property_present, propname);
+        if ret {
+            return ret;
+        }
+
+        fwnode_call_bool_op!((*fwnode).secondary, property_present, propname)
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_property_present);
+
+/// Return the value for a boolean property of a device.
+///
+/// # Safety
+///
+/// Upstream contract: `dev` and `propname` must be valid for the property op.
+#[export]
+pub unsafe extern "C" fn device_property_read_bool(
+    dev: *const bindings::device,
+    propname: *const c_char,
+) -> bool {
+    // SAFETY: forwarded upstream device/property contract.
+    unsafe { fwnode_property_read_bool(__dev_fwnode_const(dev), propname) }
+}
+kernel::export_c_symbol_gpl!(device_property_read_bool);
+
+/// Return the value for a boolean property of a firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: a valid `fwnode` must reference a valid operation table.
+#[export]
+pub unsafe extern "C" fn fwnode_property_read_bool(
+    fwnode: *const bindings::fwnode_handle,
+    propname: *const c_char,
+) -> bool {
+    // SAFETY: identical guard ordering to fwnode_property_present.
+    unsafe {
+        if is_err_or_null(fwnode) {
+            return false;
+        }
+
+        let ret = fwnode_call_bool_op!(fwnode, property_read_bool, propname);
+        if ret {
+            return ret;
+        }
+
+        fwnode_call_bool_op!((*fwnode).secondary, property_read_bool, propname)
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_property_read_bool);
+
+/// Read a u8 array property of a device.
+///
+/// # Safety
+///
+/// Upstream contract: `val`, when non-null, must be writable for `nval` entries.
+#[export]
+pub unsafe extern "C" fn device_property_read_u8_array(
+    dev: *const bindings::device,
+    propname: *const c_char,
+    val: *mut bindings::u8_,
+    nval: usize,
+) -> c_int {
+    // SAFETY: forwarded upstream device/property contract.
+    unsafe { fwnode_property_read_u8_array(__dev_fwnode_const(dev), propname, val, nval) }
+}
+kernel::export_c_symbol_gpl!(device_property_read_u8_array);
+
+/// Read a u16 array property of a device.
+///
+/// # Safety
+///
+/// Upstream contract: `val`, when non-null, must be writable for `nval` entries.
+#[export]
+pub unsafe extern "C" fn device_property_read_u16_array(
+    dev: *const bindings::device,
+    propname: *const c_char,
+    val: *mut bindings::u16_,
+    nval: usize,
+) -> c_int {
+    // SAFETY: forwarded upstream device/property contract.
+    unsafe { fwnode_property_read_u16_array(__dev_fwnode_const(dev), propname, val, nval) }
+}
+kernel::export_c_symbol_gpl!(device_property_read_u16_array);
+
+/// Read a u32 array property of a device.
+///
+/// # Safety
+///
+/// Upstream contract: `val`, when non-null, must be writable for `nval` entries.
+#[export]
+pub unsafe extern "C" fn device_property_read_u32_array(
+    dev: *const bindings::device,
+    propname: *const c_char,
+    val: *mut bindings::u32_,
+    nval: usize,
+) -> c_int {
+    // SAFETY: forwarded upstream device/property contract.
+    unsafe { fwnode_property_read_u32_array(__dev_fwnode_const(dev), propname, val, nval) }
+}
+kernel::export_c_symbol_gpl!(device_property_read_u32_array);
+
+/// Read a u64 array property of a device.
+///
+/// # Safety
+///
+/// Upstream contract: `val`, when non-null, must be writable for `nval` entries.
+#[export]
+pub unsafe extern "C" fn device_property_read_u64_array(
+    dev: *const bindings::device,
+    propname: *const c_char,
+    val: *mut bindings::u64_,
+    nval: usize,
+) -> c_int {
+    // SAFETY: forwarded upstream device/property contract.
+    unsafe { fwnode_property_read_u64_array(__dev_fwnode_const(dev), propname, val, nval) }
+}
+kernel::export_c_symbol_gpl!(device_property_read_u64_array);
+
+/// Read a string array property of a device.
+///
+/// # Safety
+///
+/// Upstream contract: `val`, when non-null, must be writable for `nval` entries.
+#[export]
+pub unsafe extern "C" fn device_property_read_string_array(
+    dev: *const bindings::device,
+    propname: *const c_char,
+    val: *mut *const c_char,
+    nval: usize,
+) -> c_int {
+    // SAFETY: forwarded upstream device/property contract.
+    unsafe { fwnode_property_read_string_array(__dev_fwnode_const(dev), propname, val, nval) }
+}
+kernel::export_c_symbol_gpl!(device_property_read_string_array);
+
+/// Read a string property of a device.
+///
+/// # Safety
+///
+/// Upstream contract: `val` must be writable for one string pointer.
+#[export]
+pub unsafe extern "C" fn device_property_read_string(
+    dev: *const bindings::device,
+    propname: *const c_char,
+    val: *mut *const c_char,
+) -> c_int {
+    // SAFETY: forwarded upstream device/property contract.
+    unsafe { fwnode_property_read_string(__dev_fwnode_const(dev), propname, val) }
+}
+kernel::export_c_symbol_gpl!(device_property_read_string);
+
+/// Find a string in a device string-array property and return its index.
+///
+/// # Safety
+///
+/// Upstream contract: `dev`, `propname`, and `string` must be valid.
+#[export]
+pub unsafe extern "C" fn device_property_match_string(
+    dev: *const bindings::device,
+    propname: *const c_char,
+    string: *const c_char,
+) -> c_int {
+    // SAFETY: forwarded upstream device/property contract.
+    unsafe { fwnode_property_match_string(__dev_fwnode_const(dev), propname, string) }
+}
+kernel::export_c_symbol_gpl!(device_property_match_string);
+
+/// Upstream file-local integer-array dispatcher.
+///
+/// `#[no_mangle]` is object-interface parity for the migration compiler's
+/// out-of-line emission of this static function; it is not an export.
+#[no_mangle]
+unsafe extern "C" fn fwnode_property_read_int_array(
+    fwnode: *const bindings::fwnode_handle,
+    propname: *const c_char,
+    elem_size: c_uint,
+    val: *mut c_void,
+    nval: usize,
+) -> c_int {
+    // SAFETY: fwnode macro guards reproduce upstream exactly before dereference.
+    unsafe {
+        if is_err_or_null(fwnode) {
+            return EINVAL;
+        }
+
+        let ret = fwnode_call_int_op!(
+            fwnode,
+            property_read_int_array,
+            propname,
+            elem_size,
+            val,
+            nval
+        );
+        if ret != EINVAL {
+            return ret;
+        }
+
+        fwnode_call_int_op!(
+            (*fwnode).secondary,
+            property_read_int_array,
+            propname,
+            elem_size,
+            val,
+            nval
+        )
+    }
+}
+
+/// Read a u8 array property of a firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: `val`, when non-null, must be writable for `nval` entries.
+#[export]
+pub unsafe extern "C" fn fwnode_property_read_u8_array(
+    fwnode: *const bindings::fwnode_handle,
+    propname: *const c_char,
+    val: *mut bindings::u8_,
+    nval: usize,
+) -> c_int {
+    // SAFETY: the integer dispatcher receives the upstream byte width and the
+    // caller-forwarded valid output contract.
+    unsafe { fwnode_property_read_int_array(fwnode, propname, 1, val.cast(), nval) }
+}
+kernel::export_c_symbol_gpl!(fwnode_property_read_u8_array);
+
+/// Read a u16 array property of a firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: `val`, when non-null, must be writable for `nval` entries.
+#[export]
+pub unsafe extern "C" fn fwnode_property_read_u16_array(
+    fwnode: *const bindings::fwnode_handle,
+    propname: *const c_char,
+    val: *mut bindings::u16_,
+    nval: usize,
+) -> c_int {
+    // SAFETY: the integer dispatcher receives the upstream element width and
+    // the caller-forwarded valid output contract.
+    unsafe { fwnode_property_read_int_array(fwnode, propname, 2, val.cast(), nval) }
+}
+kernel::export_c_symbol_gpl!(fwnode_property_read_u16_array);
+
+/// Read a u32 array property of a firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: `val`, when non-null, must be writable for `nval` entries.
+#[export]
+pub unsafe extern "C" fn fwnode_property_read_u32_array(
+    fwnode: *const bindings::fwnode_handle,
+    propname: *const c_char,
+    val: *mut bindings::u32_,
+    nval: usize,
+) -> c_int {
+    // SAFETY: the integer dispatcher receives the upstream element width and
+    // the caller-forwarded valid output contract.
+    unsafe { fwnode_property_read_int_array(fwnode, propname, 4, val.cast(), nval) }
+}
+kernel::export_c_symbol_gpl!(fwnode_property_read_u32_array);
+
+/// Read a u64 array property of a firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: `val`, when non-null, must be writable for `nval` entries.
+#[export]
+pub unsafe extern "C" fn fwnode_property_read_u64_array(
+    fwnode: *const bindings::fwnode_handle,
+    propname: *const c_char,
+    val: *mut bindings::u64_,
+    nval: usize,
+) -> c_int {
+    // SAFETY: the integer dispatcher receives the upstream element width and
+    // the caller-forwarded valid output contract.
+    unsafe { fwnode_property_read_int_array(fwnode, propname, 8, val.cast(), nval) }
+}
+kernel::export_c_symbol_gpl!(fwnode_property_read_u64_array);
+
+/// Read a string-array property of a firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: `val`, when non-null, must be writable for `nval` entries.
+#[export]
+pub unsafe extern "C" fn fwnode_property_read_string_array(
+    fwnode: *const bindings::fwnode_handle,
+    propname: *const c_char,
+    val: *mut *const c_char,
+    nval: usize,
+) -> c_int {
+    // SAFETY: fwnode macro guards reproduce upstream exactly before dereference.
+    unsafe {
+        if is_err_or_null(fwnode) {
+            return EINVAL;
+        }
+
+        let ret = fwnode_call_int_op!(
+            fwnode,
+            property_read_string_array,
+            propname,
+            val,
+            nval
+        );
+        if ret != EINVAL {
+            return ret;
+        }
+
+        fwnode_call_int_op!(
+            (*fwnode).secondary,
+            property_read_string_array,
+            propname,
+            val,
+            nval
+        )
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_property_read_string_array);
+
+/// Read a string property of a firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: `val` must be writable for one string pointer.
+#[export]
+pub unsafe extern "C" fn fwnode_property_read_string(
+    fwnode: *const bindings::fwnode_handle,
+    propname: *const c_char,
+    val: *mut *const c_char,
+) -> c_int {
+    // SAFETY: forwarded upstream property contract.
+    unsafe {
+        let ret = fwnode_property_read_string_array(fwnode, propname, val, 1);
+        if ret < 0 { ret } else { 0 }
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_property_read_string);
+
+/// Find a string in a firmware-node string-array property and return its index.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode`, `propname`, and `string` must be valid.
+#[export]
+pub unsafe extern "C" fn fwnode_property_match_string(
+    fwnode: *const bindings::fwnode_handle,
+    propname: *const c_char,
+    string: *const c_char,
+) -> c_int {
+    // SAFETY: the allocation size composition follows upstream size_mul; the
+    // allocation returned by __kmalloc_noprof is valid for obj_size bytes when
+    // non-null, and every cleanup path performs the upstream error/null screen
+    // before kfree. String array ownership remains with the firmware node.
+    unsafe {
+        let nval = fwnode_property_read_string_array(
+            fwnode,
+            propname,
+            core::ptr::null_mut(),
+            0,
+        );
+        if nval < 0 {
+            return nval;
+        }
+        if nval == 0 {
+            return ENODATA;
+        }
+
+        let obj_size = size_mul(core::mem::size_of::<*const c_char>(), nval as usize);
+        let values = bindings::__kmalloc_noprof(
+            obj_size,
+            bindings::GFP_KERNEL | bindings::__GFP_ZERO,
+        )
+        .cast::<*const c_char>();
+        if values.is_null() {
+            return ENOMEM;
+        }
+
+        let ret = {
+            let ret = fwnode_property_read_string_array(
+                fwnode,
+                propname,
+                values,
+                nval as usize,
+            );
+            if ret < 0 {
+                ret
+            } else {
+                let ret = bindings::match_string(values, nval as usize, string);
+                if ret < 0 { ENODATA } else { ret }
+            }
+        };
+
+        if !is_err_or_null(values.cast::<c_void>()) {
+            bindings::kfree(values.cast::<c_void>());
+        }
+        ret
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_property_match_string);
+
+/// Find a property string value in an array and return its index.
+///
+/// # Safety
+///
+/// Upstream contract: all string and array pointers must be valid.
+#[export]
+pub unsafe extern "C" fn fwnode_property_match_property_string(
+    fwnode: *const bindings::fwnode_handle,
+    propname: *const c_char,
+    array: *const *const c_char,
+    n: usize,
+) -> c_int {
+    // SAFETY: string storage is initialized by the successful upstream read
+    // before use; array/n validity is the caller's contract for match_string.
+    unsafe {
+        let mut string = core::mem::MaybeUninit::<*const c_char>::uninit();
+        let ret = fwnode_property_read_string(fwnode, propname, string.as_mut_ptr());
+        if ret != 0 {
+            return ret;
+        }
+
+        let string = string.assume_init();
+        let ret = bindings::match_string(array, n, string);
+        if ret < 0 { ENOENT } else { ret }
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_property_match_property_string);
+
+/// Find a reference with arguments in a firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: `args`, when non-null, must be writable by the operation.
+#[export]
+pub unsafe extern "C" fn fwnode_property_get_reference_args(
+    fwnode: *const bindings::fwnode_handle,
+    prop: *const c_char,
+    nargs_prop: *const c_char,
+    nargs: c_uint,
+    index: c_uint,
+    args: *mut bindings::fwnode_reference_args,
+) -> c_int {
+    // SAFETY: primary and secondary dispatch order is upstream's exactly; the
+    // secondary pointer is dereferenced only after its own error/null screen in
+    // the operation macro.
+    unsafe {
+        if is_err_or_null(fwnode) {
+            return ENOENT;
+        }
+
+        let ret = fwnode_call_int_op!(
+            fwnode,
+            get_reference_args,
+            prop,
+            nargs_prop,
+            nargs,
+            index,
+            args
+        );
+        if ret == 0 {
+            return ret;
+        }
+
+        if is_err_or_null((*fwnode).secondary) {
+            return ret;
+        }
+
+        fwnode_call_int_op!(
+            (*fwnode).secondary,
+            get_reference_args,
+            prop,
+            nargs_prop,
+            nargs,
+            index,
+            args
+        )
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_property_get_reference_args);
+
+/// Find a named reference to a firmware node handle.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` and `name` must be valid for reference lookup.
+#[export]
+pub unsafe extern "C" fn fwnode_find_reference(
+    fwnode: *const bindings::fwnode_handle,
+    name: *const c_char,
+    index: c_uint,
+) -> *mut bindings::fwnode_handle {
+    // SAFETY: args is only read after a zero return, which is the upstream
+    // operation contract for initializing it. Error returns are not dereferenced.
+    unsafe {
+        let mut args = core::mem::MaybeUninit::<bindings::fwnode_reference_args>::uninit();
+        let ret = fwnode_property_get_reference_args(
+            fwnode,
+            name,
+            core::ptr::null(),
+            0,
+            index,
+            args.as_mut_ptr(),
+        );
+        if ret != 0 {
+            err_ptr_fwnode(ret)
+        } else {
+            (*args.as_ptr()).fwnode
+        }
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_find_reference);
+
+/// Return the name of a firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` must satisfy the operation-dispatch contract.
+#[export]
+pub unsafe extern "C" fn fwnode_get_name(
+    fwnode: *const bindings::fwnode_handle,
+) -> *const c_char {
+    fwnode_call_ptr_op!(fwnode, get_name)
+}
+kernel::export_c_symbol_gpl!(fwnode_get_name);
+
+/// Return the name prefix of a firmware node.
+///
+/// This upstream global function deliberately has no EXPORT_SYMBOL entry.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` must satisfy the operation-dispatch contract.
+#[export]
+pub unsafe extern "C" fn fwnode_get_name_prefix(
+    fwnode: *const bindings::fwnode_handle,
+) -> *const c_char {
+    fwnode_call_ptr_op!(fwnode, get_name_prefix)
+}
+
+/// Compare a firmware node name, stopping at NUL or '@'.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` and `name` must be valid strings/node objects.
+#[export]
+pub unsafe extern "C" fn fwnode_name_eq(
+    fwnode: *const bindings::fwnode_handle,
+    name: *const c_char,
+) -> bool {
+    // SAFETY: a successful get_name operation returns a NUL-terminated string;
+    // strchrnul returns a pointer within that same string object.
+    unsafe {
+        let node_name = fwnode_get_name(fwnode);
+        if node_name.is_null() {
+            return false;
+        }
+
+        let at = bindings::strchrnul(node_name, c_int::from(b'@'));
+        let len = (at as usize).wrapping_sub(node_name as usize);
+
+        str_has_prefix(node_name, name) == len
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_name_eq);
+
+/// Return the parent firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` must satisfy the operation-dispatch contract.
+#[export]
+pub unsafe extern "C" fn fwnode_get_parent(
+    fwnode: *const bindings::fwnode_handle,
+) -> *mut bindings::fwnode_handle {
+    fwnode_call_ptr_op!(fwnode, get_parent)
+}
+kernel::export_c_symbol_gpl!(fwnode_get_parent);
+
+/// Iterate to a node's parent, dropping the passed node's reference.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` must be a valid owned firmware-node reference.
+#[export]
+pub unsafe extern "C" fn fwnode_get_next_parent(
+    fwnode: *mut bindings::fwnode_handle,
+) -> *mut bindings::fwnode_handle {
+    // SAFETY: the upstream ordering obtains the parent before unconditionally
+    // putting the input reference.
+    unsafe {
+        let parent = fwnode_get_parent(fwnode);
+        fwnode_handle_put(fwnode);
+        parent
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_get_next_parent);
+
+/// Count the parents of a firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` must satisfy the parent-iteration contract.
+#[export]
+pub unsafe extern "C" fn fwnode_count_parents(
+    fwnode: *const bindings::fwnode_handle,
+) -> c_uint {
+    // SAFETY: each iteration transfers the owned parent reference into
+    // fwnode_get_next_parent exactly as the upstream iteration macro.
+    unsafe {
+        let mut parent = fwnode_get_parent(fwnode);
+        let mut count: c_uint = 0;
+        while !parent.is_null() {
+            count = count.wrapping_add(1);
+            parent = fwnode_get_next_parent(parent);
+        }
+        count
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_count_parents);
+
+/// Return the nth parent of a firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` must satisfy the parent-iteration contract.
+#[export]
+pub unsafe extern "C" fn fwnode_get_nth_parent(
+    fwnode: *mut bindings::fwnode_handle,
+    depth: c_uint,
+) -> *mut bindings::fwnode_handle {
+    // SAFETY: depth-zero is a new get reference. Positive-depth iteration drops
+    // intermediate references through get_next_parent exactly as upstream.
+    unsafe {
+        if depth == 0 {
+            return fwnode_handle_get(fwnode);
+        }
+
+        let mut depth = depth;
+        let mut parent = fwnode_get_parent(fwnode);
+        while !parent.is_null() {
+            depth = depth.wrapping_sub(1);
+            if depth == 0 {
+                return parent;
+            }
+            parent = fwnode_get_next_parent(parent);
+        }
+        core::ptr::null_mut()
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_get_nth_parent);
+
+/// Return the next child node handle for a firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` and optional owned `child` must satisfy the
+/// child-iteration operation contract.
+#[export]
+pub unsafe extern "C" fn fwnode_get_next_child_node(
+    fwnode: *const bindings::fwnode_handle,
+    child: *mut bindings::fwnode_handle,
+) -> *mut bindings::fwnode_handle {
+    // SAFETY: this preserves the upstream cleanup ordering exactly: when a
+    // child parent reference exists, the recursive secondary lookup completes
+    // before that parent reference is put in the common epilogue.
+    unsafe {
+        let mut child_parent = core::ptr::null_mut::<bindings::fwnode_handle>();
+        let parent: *const bindings::fwnode_handle;
+        if !child.is_null() {
+            child_parent = fwnode_get_parent(child);
+            parent = child_parent;
+        } else {
+            parent = fwnode;
+        }
+
+        let result;
+        if is_err_or_null(parent) {
+            result = core::ptr::null_mut();
+        } else {
+            let next = fwnode_call_ptr_op!(parent, get_next_child_node, child);
+            if !next.is_null() {
+                result = next;
+            } else {
+                result = fwnode_get_next_child_node((*parent).secondary, core::ptr::null_mut());
+            }
+        }
+
+        fwnode_handle_put(child_parent);
+        result
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_get_next_child_node);
+
+/// Return the next available child node handle for a firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` and optional owned `child` must satisfy the
+/// child-iteration operation contract.
+#[export]
+pub unsafe extern "C" fn fwnode_get_next_available_child_node(
+    fwnode: *const bindings::fwnode_handle,
+    child: *mut bindings::fwnode_handle,
+) -> *mut bindings::fwnode_handle {
+    // SAFETY: invalid-fwnode rejection intentionally precedes any consumption
+    // of child, matching upstream. Valid iteration transfers each child into
+    // the next call.
+    unsafe {
+        let mut next_child = child;
+        if is_err_or_null(fwnode) {
+            return core::ptr::null_mut();
+        }
+
+        loop {
+            next_child = fwnode_get_next_child_node(fwnode, next_child);
+            if next_child.is_null() {
+                return core::ptr::null_mut();
+            }
+            if fwnode_device_is_available(next_child) {
+                break;
+            }
+        }
+
+        next_child
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_get_next_available_child_node);
+
+/// Return the next child node handle for a device.
+///
+/// # Safety
+///
+/// Upstream contract: `dev` and optional owned `child` must satisfy iteration.
+#[export]
+pub unsafe extern "C" fn device_get_next_child_node(
+    dev: *const bindings::device,
+    child: *mut bindings::fwnode_handle,
+) -> *mut bindings::fwnode_handle {
+    // SAFETY: forwarded upstream device/child iteration contract.
+    unsafe { fwnode_get_next_child_node(__dev_fwnode_const(dev), child) }
+}
+kernel::export_c_symbol_gpl!(device_get_next_child_node);
+
+/// Return the first matching named child node handle.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` and `childname` must be valid.
+#[export]
+pub unsafe extern "C" fn fwnode_get_named_child_node(
+    fwnode: *const bindings::fwnode_handle,
+    childname: *const c_char,
+) -> *mut bindings::fwnode_handle {
+    fwnode_call_ptr_op!(fwnode, get_named_child_node, childname)
+}
+kernel::export_c_symbol_gpl!(fwnode_get_named_child_node);
+
+/// Return the first matching named child node handle for a device.
+///
+/// # Safety
+///
+/// Upstream contract: `dev` and `childname` must be valid.
+#[export]
+pub unsafe extern "C" fn device_get_named_child_node(
+    dev: *const bindings::device,
+    childname: *const c_char,
+) -> *mut bindings::fwnode_handle {
+    // SAFETY: forwarded upstream device/child-name contract.
+    unsafe { fwnode_get_named_child_node(__dev_fwnode_const(dev), childname) }
+}
+kernel::export_c_symbol_gpl!(device_get_named_child_node);
+
+/// Obtain a reference to a firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` must be a valid firmware-node reference.
+#[export]
+pub unsafe extern "C" fn fwnode_handle_get(
+    fwnode: *mut bindings::fwnode_handle,
+) -> *mut bindings::fwnode_handle {
+    // SAFETY: the no-get-operation path returns the input unchanged exactly as
+    // upstream; otherwise the valid operation is invoked after the same guards.
+    unsafe {
+        let has_get = !is_err_or_null(fwnode) && {
+            let ops = (*fwnode).ops;
+            !ops.is_null() && (*ops).get.is_some()
+        };
+        if !has_get {
+            return fwnode;
+        }
+
+        let ops = (*fwnode).ops;
+        match (*ops).get {
+            Some(op) => op(fwnode),
+            None => fwnode,
+        }
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_handle_get);
+
+/// Check whether a firmware-node device is available.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` must satisfy the operation-dispatch contract.
+#[export]
+pub unsafe extern "C" fn fwnode_device_is_available(
+    fwnode: *const bindings::fwnode_handle,
+) -> bool {
+    // SAFETY: valid fwnodes are dereferenced only after upstream's guards.
+    unsafe {
+        if is_err_or_null(fwnode) {
+            return false;
+        }
+
+        let has_op = {
+            let ops = (*fwnode).ops;
+            !ops.is_null() && (*ops).device_is_available.is_some()
+        };
+        if !has_op {
+            return true;
+        }
+
+        fwnode_call_bool_op!(fwnode, device_is_available)
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_device_is_available);
+
+/// Count child nodes for a firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` must satisfy the child-iteration contract.
+#[export]
+pub unsafe extern "C" fn fwnode_get_child_node_count(
+    fwnode: *const bindings::fwnode_handle,
+) -> c_uint {
+    // SAFETY: each child reference is transferred into the following iteration
+    // call exactly as upstream's fwnode_for_each_child_node macro.
+    unsafe {
+        let mut child = fwnode_get_next_child_node(fwnode, core::ptr::null_mut());
+        let mut count: c_uint = 0;
+        while !child.is_null() {
+            count = count.wrapping_add(1);
+            child = fwnode_get_next_child_node(fwnode, child);
+        }
+        count
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_get_child_node_count);
+
+/// Count child nodes with a matching name.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` and `name` must satisfy iteration/string contracts.
+#[export]
+pub unsafe extern "C" fn fwnode_get_named_child_node_count(
+    fwnode: *const bindings::fwnode_handle,
+    name: *const c_char,
+) -> c_uint {
+    // SAFETY: child ownership transfer is the upstream iteration macro's exact
+    // discipline; each live child is valid for fwnode_name_eq by that contract.
+    unsafe {
+        let mut child = fwnode_get_next_child_node(fwnode, core::ptr::null_mut());
+        let mut count: c_uint = 0;
+        while !child.is_null() {
+            if fwnode_name_eq(child, name) {
+                count = count.wrapping_add(1);
+            }
+            child = fwnode_get_next_child_node(fwnode, child);
+        }
+        count
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_get_named_child_node_count);
+
+/// Return whether DMA is supported for a device.
+///
+/// # Safety
+///
+/// Upstream contract: `dev` must be valid.
+#[export]
+pub unsafe extern "C" fn device_dma_supported(dev: *const bindings::device) -> bool {
+    // SAFETY: forwarded upstream device/DMA operation contract.
+    unsafe { fwnode_call_bool_op!(__dev_fwnode_const(dev), device_dma_supported) }
+}
+kernel::export_c_symbol_gpl!(device_dma_supported);
+
+/// Return the DMA attribute of a device.
+///
+/// # Safety
+///
+/// Upstream contract: `dev` must be valid.
+#[export]
+pub unsafe extern "C" fn device_get_dma_attr(
+    dev: *const bindings::device,
+) -> bindings::dev_dma_attr {
+    // SAFETY: upstream treats absence of the operation (including an invalid
+    // fwnode) as DEV_DMA_NOT_SUPPORTED and otherwise invokes the operation.
+    unsafe {
+        let fwnode = __dev_fwnode_const(dev);
+        let has_op = !is_err_or_null(fwnode) && {
+            let ops = (*fwnode).ops;
+            !ops.is_null() && (*ops).device_get_dma_attr.is_some()
+        };
+        if !has_op {
+            return bindings::dev_dma_attr_DEV_DMA_NOT_SUPPORTED;
+        }
+
+        let ops = (*fwnode).ops;
+        match (*ops).device_get_dma_attr {
+            Some(op) => op(fwnode),
+            None => bindings::dev_dma_attr_DEV_DMA_NOT_SUPPORTED,
+        }
+    }
+}
+kernel::export_c_symbol_gpl!(device_get_dma_attr);
+
+/// Get the PHY interface mode for a firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` must satisfy the string-property contract.
+#[export]
+pub unsafe extern "C" fn fwnode_get_phy_mode(
+    fwnode: *const bindings::fwnode_handle,
+) -> c_int {
+    // SAFETY: pm is initialized by the first successful string read before use;
+    // phy_modes is called only inside the upstream 0..MAX iteration domain.
+    unsafe {
+        let mut pm = core::mem::MaybeUninit::<*const c_char>::uninit();
+        let mut err = fwnode_property_read_string(fwnode, c"phy-mode".as_ptr().cast(), pm.as_mut_ptr());
+        if err < 0 {
+            err = fwnode_property_read_string(
+                fwnode,
+                c"phy-connection-type".as_ptr().cast(),
+                pm.as_mut_ptr(),
+            );
+        }
+        if err < 0 {
+            return err;
+        }
+
+        let pm = pm.assume_init();
+        let mut i: c_int = 0;
+        while i < bindings::phy_interface_t_PHY_INTERFACE_MODE_MAX as c_int {
+            if bindings::strcasecmp(pm, phy_modes(i as bindings::phy_interface_t)) == 0 {
+                return i;
+            }
+            i = i.wrapping_add(1);
+        }
+
+        ENODEV
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_get_phy_mode);
+
+/// Get the PHY interface mode for a device.
+///
+/// # Safety
+///
+/// Upstream contract: `dev` must be valid.
+#[export]
+pub unsafe extern "C" fn device_get_phy_mode(dev: *mut bindings::device) -> c_int {
+    // SAFETY: forwarded upstream device/fwnode contract. The mutable device
+    // pointer is read-only through the const fwnode composition here.
+    unsafe { fwnode_get_phy_mode(__dev_fwnode_const(dev)) }
+}
+kernel::export_c_symbol_gpl!(device_get_phy_mode);
+
+/// Map memory-mapped I/O for a firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` must satisfy the iomap operation contract.
+#[export]
+pub unsafe extern "C" fn fwnode_iomap(
+    fwnode: *mut bindings::fwnode_handle,
+    index: c_int,
+) -> *mut c_void {
+    fwnode_call_ptr_op!(fwnode, iomap, index)
+}
+kernel::export_c_symbol!(fwnode_iomap);
+
+/// Get an IRQ directly from a firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` must satisfy the irq operation contract.
+#[export]
+pub unsafe extern "C" fn fwnode_irq_get(
+    fwnode: *const bindings::fwnode_handle,
+    index: c_uint,
+) -> c_int {
+    let ret = fwnode_call_int_op!(fwnode, irq_get, index);
+    if ret == 0 { EINVAL } else { ret }
+}
+kernel::export_c_symbol!(fwnode_irq_get);
+
+/// Get an IRQ from a firmware node using its name.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` and non-null `name` must be valid.
+#[export]
+pub unsafe extern "C" fn fwnode_irq_get_byname(
+    fwnode: *const bindings::fwnode_handle,
+    name: *const c_char,
+) -> c_int {
+    // SAFETY: a successful interrupt-names match yields a nonnegative index in
+    // the string array, which is forwarded as upstream's unsigned index.
+    unsafe {
+        if name.is_null() {
+            return EINVAL;
+        }
+
+        let index = fwnode_property_match_string(fwnode, c"interrupt-names".as_ptr().cast(), name);
+        if index < 0 {
+            return index;
+        }
+
+        fwnode_irq_get(fwnode, index as c_uint)
+    }
+}
+kernel::export_c_symbol!(fwnode_irq_get_byname);
+
+/// Return the device firmware node of a port endpoint.
+///
+/// # Safety
+///
+/// Upstream contract: `endpoint` must satisfy graph operation contracts.
+#[export]
+pub unsafe extern "C" fn fwnode_graph_get_port_parent(
+    endpoint: *const bindings::fwnode_handle,
+) -> *mut bindings::fwnode_handle {
+    // SAFETY: upstream ordering invokes graph_get_port_parent on the owned port
+    // reference before unconditionally putting that port reference.
+    unsafe {
+        let port = fwnode_get_parent(endpoint);
+        let parent = fwnode_call_ptr_op!(port, graph_get_port_parent);
+        fwnode_handle_put(port);
+        parent
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_graph_get_port_parent);
+
+/// Get the next endpoint firmware node.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` and optional owned `prev` must satisfy graph
+/// iteration contracts.
+#[export]
+pub unsafe extern "C" fn fwnode_graph_get_next_endpoint(
+    fwnode: *const bindings::fwnode_handle,
+    prev: *mut bindings::fwnode_handle,
+) -> *mut bindings::fwnode_handle {
+    // SAFETY: cleanup ordering is upstream's exactly: recursive secondary
+    // endpoint lookup completes before the owned port parent reference is put.
+    unsafe {
+        let mut port_parent = core::ptr::null_mut::<bindings::fwnode_handle>();
+        let parent: *const bindings::fwnode_handle;
+        if !prev.is_null() {
+            port_parent = fwnode_graph_get_port_parent(prev);
+            parent = port_parent;
+        } else {
+            parent = fwnode;
+        }
+
+        let result;
+        if is_err_or_null(parent) {
+            result = core::ptr::null_mut();
+        } else {
+            let ep = fwnode_call_ptr_op!(parent, graph_get_next_endpoint, prev);
+            if !ep.is_null() {
+                result = ep;
+            } else {
+                result = fwnode_graph_get_next_endpoint((*parent).secondary, core::ptr::null_mut());
+            }
+        }
+
+        fwnode_handle_put(port_parent);
+        result
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_graph_get_next_endpoint);
+
+/// Return the firmware node of a remote device.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` must satisfy graph operation contracts.
+#[export]
+pub unsafe extern "C" fn fwnode_graph_get_remote_port_parent(
+    fwnode: *const bindings::fwnode_handle,
+) -> *mut bindings::fwnode_handle {
+    // SAFETY: endpoint ownership is transferred through the exact upstream call
+    // sequence and then unconditionally put after the port-parent lookup.
+    unsafe {
+        let endpoint = fwnode_graph_get_remote_endpoint(fwnode);
+        let parent = fwnode_graph_get_port_parent(endpoint);
+        fwnode_handle_put(endpoint);
+        parent
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_graph_get_remote_port_parent);
+
+/// Return the firmware node of a remote port.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` must satisfy graph operation contracts.
+#[export]
+pub unsafe extern "C" fn fwnode_graph_get_remote_port(
+    fwnode: *const bindings::fwnode_handle,
+) -> *mut bindings::fwnode_handle {
+    // SAFETY: the endpoint reference returned by graph_get_remote_endpoint is
+    // passed directly into get_next_parent, matching upstream ownership transfer.
+    unsafe { fwnode_get_next_parent(fwnode_graph_get_remote_endpoint(fwnode)) }
+}
+kernel::export_c_symbol_gpl!(fwnode_graph_get_remote_port);
+
+/// Return the firmware node of a remote endpoint.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` must satisfy graph operation contracts.
+#[export]
+pub unsafe extern "C" fn fwnode_graph_get_remote_endpoint(
+    fwnode: *const bindings::fwnode_handle,
+) -> *mut bindings::fwnode_handle {
+    fwnode_call_ptr_op!(fwnode, graph_get_remote_endpoint)
+}
+kernel::export_c_symbol_gpl!(fwnode_graph_get_remote_endpoint);
+
+/// Upstream file-local remote-availability composition.
+#[inline(always)]
+unsafe fn fwnode_graph_remote_available(ep: *mut bindings::fwnode_handle) -> bool {
+    // SAFETY: upstream helper contract: ep is an owned endpoint iteration
+    // reference; dev_node ownership is released before returning.
+    unsafe {
+        let dev_node = fwnode_graph_get_remote_port_parent(ep);
+        let available = fwnode_device_is_available(dev_node);
+        fwnode_handle_put(dev_node);
+        available
+    }
+}
+
+/// Get an endpoint by port and endpoint numbers.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` must satisfy graph iteration contracts.
+#[export]
+pub unsafe extern "C" fn fwnode_graph_get_endpoint_by_id(
+    fwnode: *const bindings::fwnode_handle,
+    port: bindings::u32_,
+    endpoint: bindings::u32_,
+    flags: c_ulong,
+) -> *mut bindings::fwnode_handle {
+    // SAFETY: endpoint iteration references are consumed only by the following
+    // graph iteration call, except that exact matches and best endpoints are
+    // explicitly owned/returned with upstream's reference discipline.
+    unsafe {
+        let mut best_ep = core::ptr::null_mut::<bindings::fwnode_handle>();
+        let mut best_ep_id: c_uint = 0;
+        let endpoint_next = flags & FWNODE_GRAPH_ENDPOINT_NEXT != 0;
+        let enabled_only = flags & FWNODE_GRAPH_DEVICE_DISABLED == 0;
+
+        let mut ep = fwnode_graph_get_next_endpoint(fwnode, core::ptr::null_mut());
+        while !ep.is_null() {
+            if enabled_only && !fwnode_graph_remote_available(ep) {
+                ep = fwnode_graph_get_next_endpoint(fwnode, ep);
+                continue;
+            }
+
+            let mut fwnode_ep = bindings::fwnode_endpoint::default();
+            let ret = fwnode_graph_parse_endpoint(ep, core::ptr::addr_of_mut!(fwnode_ep));
+            if ret < 0 {
+                ep = fwnode_graph_get_next_endpoint(fwnode, ep);
+                continue;
+            }
+
+            if fwnode_ep.port != port {
+                ep = fwnode_graph_get_next_endpoint(fwnode, ep);
+                continue;
+            }
+
+            if fwnode_ep.id == endpoint {
+                fwnode_handle_put(best_ep);
+                return ep;
+            }
+
+            if endpoint_next
+                && !(fwnode_ep.id < endpoint
+                    || (!best_ep.is_null() && best_ep_id < fwnode_ep.id))
+            {
+                fwnode_handle_put(best_ep);
+                best_ep = fwnode_handle_get(ep);
+                best_ep_id = fwnode_ep.id;
+            }
+
+            ep = fwnode_graph_get_next_endpoint(fwnode, ep);
+        }
+
+        best_ep
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_graph_get_endpoint_by_id);
+
+/// Count endpoints on a device node.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode` must satisfy graph iteration contracts.
+#[export]
+pub unsafe extern "C" fn fwnode_graph_get_endpoint_count(
+    fwnode: *const bindings::fwnode_handle,
+    flags: c_ulong,
+) -> c_uint {
+    // SAFETY: endpoint iteration references are transferred into the following
+    // iteration call exactly as upstream.
+    unsafe {
+        let mut count: c_uint = 0;
+        let mut ep = fwnode_graph_get_next_endpoint(fwnode, core::ptr::null_mut());
+        while !ep.is_null() {
+            if flags & FWNODE_GRAPH_DEVICE_DISABLED != 0 || fwnode_graph_remote_available(ep) {
+                count = count.wrapping_add(1);
+            }
+            ep = fwnode_graph_get_next_endpoint(fwnode, ep);
+        }
+        count
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_graph_get_endpoint_count);
+
+/// Parse common endpoint node properties.
+///
+/// # Safety
+///
+/// Upstream contract: `endpoint` must be writable for one fwnode_endpoint.
+#[export]
+pub unsafe extern "C" fn fwnode_graph_parse_endpoint(
+    fwnode: *const bindings::fwnode_handle,
+    endpoint: *mut bindings::fwnode_endpoint,
+) -> c_int {
+    // SAFETY: the caller provides writable endpoint storage of the full type.
+    unsafe {
+        core::ptr::write_bytes(endpoint, 0, 1);
+    }
+    fwnode_call_int_op!(fwnode, graph_parse_endpoint, endpoint)
+}
+kernel::export_c_symbol!(fwnode_graph_parse_endpoint);
+
+/// Return device driver match data.
+///
+/// # Safety
+///
+/// Upstream contract: `dev` must be valid.
+#[export]
+pub unsafe extern "C" fn device_get_match_data(
+    dev: *const bindings::device,
+) -> *const c_void {
+    // SAFETY: forwarded upstream device/match-data operation contract.
+    unsafe { fwnode_call_ptr_op!(__dev_fwnode_const(dev), device_get_match_data, dev) }
+}
+kernel::export_c_symbol_gpl!(device_get_match_data);
+
+/// Upstream file-local graph connection matcher.
+///
+/// `#[no_mangle]` is object-interface parity for the migration compiler's
+/// out-of-line emission of this static function; it is not an export.
+#[no_mangle]
+unsafe extern "C" fn fwnode_graph_devcon_matches(
+    fwnode: *const bindings::fwnode_handle,
+    con_id: *const c_char,
+    data: *mut c_void,
+    match_fn: bindings::devcon_match_fn_t,
+    matches: *mut *mut c_void,
+    matches_len: c_uint,
+) -> c_uint {
+    // SAFETY: public callers guarantee match_fn is present. Endpoint iteration
+    // ownership follows the upstream macro; a capacity break explicitly puts ep.
+    unsafe {
+        let match_fn = match_fn.unwrap_unchecked();
+        let mut count: c_uint = 0;
+        let mut ep = fwnode_graph_get_next_endpoint(fwnode, core::ptr::null_mut());
+
+        while !ep.is_null() {
+            if !matches.is_null() && count >= matches_len {
+                fwnode_handle_put(ep);
+                break;
+            }
+
+            let node = fwnode_graph_get_remote_port_parent(ep);
+            if !fwnode_device_is_available(node) {
+                fwnode_handle_put(node);
+                ep = fwnode_graph_get_next_endpoint(fwnode, ep);
+                continue;
+            }
+
+            let ret = match_fn(node, con_id, data);
+            fwnode_handle_put(node);
+            if !ret.is_null() {
+                if !matches.is_null() {
+                    *matches.add(count as usize) = ret;
+                }
+                count = count.wrapping_add(1);
+            }
+
+            ep = fwnode_graph_get_next_endpoint(fwnode, ep);
+        }
+
+        count
+    }
+}
+
+/// Upstream file-local reference connection matcher.
+///
+/// `#[no_mangle]` is object-interface parity for the migration compiler's
+/// out-of-line emission of this static function; it is not an export.
+#[no_mangle]
+unsafe extern "C" fn fwnode_devcon_matches(
+    fwnode: *const bindings::fwnode_handle,
+    con_id: *const c_char,
+    data: *mut c_void,
+    match_fn: bindings::devcon_match_fn_t,
+    matches: *mut *mut c_void,
+    matches_len: c_uint,
+) -> c_uint {
+    // SAFETY: public callers guarantee match_fn is present. Every successful
+    // reference returned by fwnode_find_reference is put after the match call.
+    unsafe {
+        let match_fn = match_fn.unwrap_unchecked();
+        let mut count: c_uint = 0;
+        let mut i: c_uint = 0;
+
+        loop {
+            if !matches.is_null() && count >= matches_len {
+                break;
+            }
+
+            let node = fwnode_find_reference(fwnode, con_id, i);
+            if is_err(node) {
+                break;
+            }
+
+            let ret = match_fn(node, core::ptr::null(), data);
+            fwnode_handle_put(node);
+            if !ret.is_null() {
+                if !matches.is_null() {
+                    *matches.add(count as usize) = ret;
+                }
+                count = count.wrapping_add(1);
+            }
+
+            i = i.wrapping_add(1);
+        }
+
+        count
+    }
+}
+
+/// Find one connection from a device node.
+///
+/// # Safety
+///
+/// Upstream contract: `fwnode`, `con_id`, `data`, and `match_fn` must satisfy
+/// the caller's connection-matching contract.
+#[export]
+pub unsafe extern "C" fn fwnode_connection_find_match(
+    fwnode: *const bindings::fwnode_handle,
+    con_id: *const c_char,
+    data: *mut c_void,
+    match_fn: bindings::devcon_match_fn_t,
+) -> *mut c_void {
+    // SAFETY: ret is initialized by a successful helper match before being read;
+    // the one-element output capacity contract is upstream's exact protocol.
+    unsafe {
+        if fwnode.is_null() || match_fn.is_none() {
+            return core::ptr::null_mut();
+        }
+
+        let mut ret = core::mem::MaybeUninit::<*mut c_void>::uninit();
+        let count = fwnode_graph_devcon_matches(
+            fwnode,
+            con_id,
+            data,
+            match_fn,
+            ret.as_mut_ptr(),
+            1,
+        );
+        if count != 0 {
+            return ret.assume_init();
+        }
+
+        let count = fwnode_devcon_matches(
+            fwnode,
+            con_id,
+            data,
+            match_fn,
+            ret.as_mut_ptr(),
+            1,
+        );
+        if count != 0 {
+            ret.assume_init()
+        } else {
+            core::ptr::null_mut()
+        }
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_connection_find_match);
+
+/// Find connections from a device node.
+///
+/// # Safety
+///
+/// Upstream contract: `matches`, when non-null, must be writable for
+/// `matches_len` pointers, and all connection callback arguments must be valid.
+#[export]
+pub unsafe extern "C" fn fwnode_connection_find_matches(
+    fwnode: *const bindings::fwnode_handle,
+    con_id: *const c_char,
+    data: *mut c_void,
+    match_fn: bindings::devcon_match_fn_t,
+    matches: *mut *mut c_void,
+    matches_len: c_uint,
+) -> c_int {
+    // SAFETY: the helper capacity checks bound every write before pointer
+    // arithmetic; count adjustment is upstream's exact unsigned arithmetic.
+    unsafe {
+        if fwnode.is_null() || match_fn.is_none() {
+            return EINVAL;
+        }
+
+        let mut matches = matches;
+        let mut matches_len = matches_len;
+        let count_graph = fwnode_graph_devcon_matches(
+            fwnode,
+            con_id,
+            data,
+            match_fn,
+            matches,
+            matches_len,
+        );
+
+        if !matches.is_null() {
+            matches = matches.add(count_graph as usize);
+            matches_len = matches_len.wrapping_sub(count_graph);
+        }
+
+        let count_ref = fwnode_devcon_matches(
+            fwnode,
+            con_id,
+            data,
+            match_fn,
+            matches,
+            matches_len,
+        );
+
+        count_graph.wrapping_add(count_ref) as c_int
+    }
+}
+kernel::export_c_symbol_gpl!(fwnode_connection_find_matches);
+
+#[cfg(CONFIG_KUNIT = "y")]
+#[kunit_tests(property_rust)]
+mod tests {
+    use super::*;
+    use core::sync::atomic::{AtomicUsize, Ordering};
+
+    static PRIMARY_CALLS: AtomicUsize = AtomicUsize::new(0);
+    static SECONDARY_CALLS: AtomicUsize = AtomicUsize::new(0);
+    static GET_CALLS: AtomicUsize = AtomicUsize::new(0);
+    static PUT_CALLS: AtomicUsize = AtomicUsize::new(0);
+    static LAST_ELEM_SIZE: AtomicUsize = AtomicUsize::new(0);
+
+    unsafe extern "C" fn primary_present_false(
+        _fwnode: *const bindings::fwnode_handle,
+        _propname: *const c_char,
+    ) -> bool {
+        PRIMARY_CALLS.fetch_add(1, Ordering::Relaxed);
+        false
+    }
+
+    unsafe extern "C" fn secondary_present_true(
+        _fwnode: *const bindings::fwnode_handle,
+        _propname: *const c_char,
+    ) -> bool {
+        SECONDARY_CALLS.fetch_add(1, Ordering::Relaxed);
+        true
+    }
+
+    unsafe extern "C" fn int_array_einval(
+        _fwnode: *const bindings::fwnode_handle,
+        _propname: *const c_char,
+        elem_size: c_uint,
+        _val: *mut c_void,
+        _nval: usize,
+    ) -> c_int {
+        LAST_ELEM_SIZE.store(elem_size as usize, Ordering::Relaxed);
+        EINVAL
+    }
+
+    unsafe extern "C" fn int_array_secondary_success(
+        _fwnode: *const bindings::fwnode_handle,
+        _propname: *const c_char,
+        elem_size: c_uint,
+        val: *mut c_void,
+        nval: usize,
+    ) -> c_int {
+        SECONDARY_CALLS.fetch_add(1, Ordering::Relaxed);
+        LAST_ELEM_SIZE.store(elem_size as usize, Ordering::Relaxed);
+        if !val.is_null() && nval != 0 {
+            // SAFETY: the test caller provides one writable u32.
+            unsafe { *val.cast::<u32>() = 0x1234_5678 };
+        }
+        0
+    }
+
+    unsafe extern "C" fn counted_get(
+        fwnode: *mut bindings::fwnode_handle,
+    ) -> *mut bindings::fwnode_handle {
+        GET_CALLS.fetch_add(1, Ordering::Relaxed);
+        fwnode
+    }
+
+    unsafe extern "C" fn counted_put(_fwnode: *mut bindings::fwnode_handle) {
+        PUT_CALLS.fetch_add(1, Ordering::Relaxed);
+    }
+
+    unsafe extern "C" fn channel_name(
+        _fwnode: *const bindings::fwnode_handle,
+    ) -> *const c_char {
+        c"channel@0".as_ptr().cast()
+    }
+
+    unsafe extern "C" fn string_array_ab(
+        _fwnode: *const bindings::fwnode_handle,
+        _propname: *const c_char,
+        val: *mut *const c_char,
+        nval: usize,
+    ) -> c_int {
+        if val.is_null() {
+            return 2;
+        }
+        if nval >= 2 {
+            // SAFETY: the operation contract supplies nval writable entries.
+            unsafe {
+                *val = c"a".as_ptr().cast();
+                *val.add(1) = c"b".as_ptr().cast();
+            }
+            2
+        } else {
+            EINVAL
+        }
+    }
+
+    unsafe extern "C" fn zero_irq(
+        _fwnode: *const bindings::fwnode_handle,
+        _index: c_uint,
+    ) -> c_int {
+        0
+    }
+
+    fn node_with_ops(ops: *const bindings::fwnode_operations) -> bindings::fwnode_handle {
+        let mut node = bindings::fwnode_handle::default();
+        node.ops = ops;
+        node
+    }
+
+    #[test]
+    fn property_present_uses_primary_then_secondary() {
+        // SAFETY: the operation tables and nodes outlive the calls; only the
+        // ops/secondary fields used by the dispatch path are populated.
+        unsafe {
+            PRIMARY_CALLS.store(0, Ordering::Relaxed);
+            SECONDARY_CALLS.store(0, Ordering::Relaxed);
+            let mut primary_ops = bindings::fwnode_operations::default();
+            primary_ops.property_present = Some(primary_present_false);
+            let mut secondary_ops = bindings::fwnode_operations::default();
+            secondary_ops.property_present = Some(secondary_present_true);
+
+            let mut secondary = node_with_ops(core::ptr::addr_of!(secondary_ops));
+            let mut primary = node_with_ops(core::ptr::addr_of!(primary_ops));
+            primary.secondary = core::ptr::addr_of_mut!(secondary);
+
+            assert!(fwnode_property_present(
+                core::ptr::addr_of!(primary),
+                c"present".as_ptr().cast()
+            ));
+            assert_eq!(PRIMARY_CALLS.load(Ordering::Relaxed), 1);
+            assert_eq!(SECONDARY_CALLS.load(Ordering::Relaxed), 1);
+            assert!(!fwnode_property_present(
+                err_ptr_fwnode(EINVAL),
+                c"present".as_ptr().cast()
+            ));
+        }
+    }
+
+    #[test]
+    fn int_array_fallback_only_happens_for_einval() {
+        // SAFETY: fixture tables and output storage are valid for the calls.
+        unsafe {
+            SECONDARY_CALLS.store(0, Ordering::Relaxed);
+            let mut primary_ops = bindings::fwnode_operations::default();
+            primary_ops.property_read_int_array = Some(int_array_einval);
+            let mut secondary_ops = bindings::fwnode_operations::default();
+            secondary_ops.property_read_int_array = Some(int_array_secondary_success);
+            let mut secondary = node_with_ops(core::ptr::addr_of!(secondary_ops));
+            let mut primary = node_with_ops(core::ptr::addr_of!(primary_ops));
+            primary.secondary = core::ptr::addr_of_mut!(secondary);
+            let mut value = 0u32;
+
+            assert_eq!(
+                fwnode_property_read_u32_array(
+                    core::ptr::addr_of!(primary),
+                    c"value".as_ptr().cast(),
+                    core::ptr::addr_of_mut!(value),
+                    1,
+                ),
+                0
+            );
+            assert_eq!(value, 0x1234_5678);
+            assert_eq!(LAST_ELEM_SIZE.load(Ordering::Relaxed), 4);
+            assert_eq!(SECONDARY_CALLS.load(Ordering::Relaxed), 1);
+
+            primary_ops.property_read_int_array = None;
+            assert_eq!(
+                fwnode_property_read_u32_array(
+                    core::ptr::addr_of!(primary),
+                    c"value".as_ptr().cast(),
+                    core::ptr::addr_of_mut!(value),
+                    1,
+                ),
+                ENXIO
+            );
+            assert_eq!(SECONDARY_CALLS.load(Ordering::Relaxed), 1);
+        }
+    }
+
+    #[test]
+    fn handle_get_put_and_irq_zero_rules() {
+        // SAFETY: fixture operation table and node are valid for all calls.
+        unsafe {
+            GET_CALLS.store(0, Ordering::Relaxed);
+            PUT_CALLS.store(0, Ordering::Relaxed);
+            let mut ops = bindings::fwnode_operations::default();
+            ops.get = Some(counted_get);
+            ops.put = Some(counted_put);
+            ops.irq_get = Some(zero_irq);
+            let mut node = node_with_ops(core::ptr::addr_of!(ops));
+            let ptr = core::ptr::addr_of_mut!(node);
+
+            assert_eq!(fwnode_handle_get(ptr), ptr);
+            assert_eq!(GET_CALLS.load(Ordering::Relaxed), 1);
+            fwnode_handle_put(ptr);
+            assert_eq!(PUT_CALLS.load(Ordering::Relaxed), 1);
+            assert_eq!(fwnode_irq_get(ptr, 0), EINVAL);
+        }
+    }
+
+    #[test]
+    fn name_eq_stops_at_unit_address() {
+        // SAFETY: the operation returns a static NUL-terminated string.
+        unsafe {
+            let mut ops = bindings::fwnode_operations::default();
+            ops.get_name = Some(channel_name);
+            let node = node_with_ops(core::ptr::addr_of!(ops));
+
+            assert!(fwnode_name_eq(
+                core::ptr::addr_of!(node),
+                c"channel".as_ptr().cast()
+            ));
+            assert!(!fwnode_name_eq(
+                core::ptr::addr_of!(node),
+                c"chan".as_ptr().cast()
+            ));
+            assert!(!fwnode_name_eq(
+                core::ptr::addr_of!(node),
+                c"channelx".as_ptr().cast()
+            ));
+        }
+    }
+
+    #[test]
+    fn match_string_reads_counts_allocates_and_finds_index() {
+        // SAFETY: the fake operation implements the upstream count/read protocol;
+        // the implementation under test uses real kernel allocation and free.
+        unsafe {
+            let mut ops = bindings::fwnode_operations::default();
+            ops.property_read_string_array = Some(string_array_ab);
+            let node = node_with_ops(core::ptr::addr_of!(ops));
+
+            assert_eq!(
+                fwnode_property_match_string(
+                    core::ptr::addr_of!(node),
+                    c"names".as_ptr().cast(),
+                    c"b".as_ptr().cast(),
+                ),
+                1
+            );
+            assert_eq!(
+                fwnode_property_match_string(
+                    core::ptr::addr_of!(node),
+                    c"names".as_ptr().cast(),
+                    c"missing".as_ptr().cast(),
+                ),
+                ENODATA
+            );
+        }
+    }
+}

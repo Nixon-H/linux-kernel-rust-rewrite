@@ -1,71 +1,150 @@
 // SPDX-License-Identifier: GPL-2.0
-#![allow(missing_docs)]
-//! fs/drivers/base/firmware.c — byte-exact object-level Rust transcription.
+//! Pure-Rust migration of Linux 7.3.7 drivers/base/firmware.c — exact transcription.
+//! No C fallback implementation, no C export shim, and no object-byte payload.
 //!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+//! The unit has no preprocessor conditional of its own and `drivers/base/Makefile`
+//! links `firmware.o` into `obj-y` unconditionally. Its entire interface is
+//! therefore present in both the migration configuration and allyesconfig:
+//! the GPL-exported `firmware_kobj` pointer, the init-only `firmware_init`
+//! function, and one extern call boundary to `kobject_create_and_add`.
+//!
+//! Upstream helper-boundary verification:
+//!
+//! - `kobject_create_and_add` is a non-inline extern function in lib/kobject.c
+//!   (include/linux/kobject.h:103), so it remains an FFI call rather than being
+//!   recomposed here.
+//! - `__init` is materially `.init.text` plus a cold-function annotation in
+//!   this target. Rust represents those as `#[link_section = ".init.text"]`
+//!   and `#[cold]`. The GCC-only latent-entropy and no-kstack-erase spelling in
+//!   the upstream macro is empty or inactive for this translation target.
+//! - `EXPORT_SYMBOL_GPL(firmware_kobj)` is emitted with the kernel crate's GPL
+//!   export-section macro. The accompanying upstream `__ADDRESSABLE` retention
+//!   mechanism is represented by a compiler-retained pointer in
+//!   `.discard.addressable`.
+//!
+//! The branch is deliberately small but exact: the creation result is stored in
+//! `firmware_kobj` before the null test, and the return value is `-ENOMEM` only
+//! for a null stored pointer. `firmware_init_result` is an always-inline Rust
+//! decomposition of that scalar decision so KUnit can exercise both branches
+//! without attempting to create a duplicate top-level firmware kobject.
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".popsection",
-);
+use kernel::bindings;
+use kernel::ffi::{c_int, c_void};
+use kernel::prelude::*;
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
+/// Out-of-memory error number used by the upstream return statement.
+const ENOMEM: c_int = bindings::ENOMEM as c_int;
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".p2align 3",
-    ".globl firmware_kobj",
-    ".type firmware_kobj,@object",
-    "firmware_kobj:",
-    ".size firmware_kobj,0x8",
-    ".zero 0x8",
-    ".popsection",
-);
+/// Upstream global `struct kobject *firmware_kobj`.
+///
+/// The C definition has no initializer, so this is zero-filled BSS and starts
+/// as a null pointer. It is populated once by `firmware_init` during driver-core
+/// initialization and is exported GPL-only to the rest of the kernel.
+#[no_mangle]
+#[allow(non_upper_case_globals)]
+pub static mut firmware_kobj: *mut bindings::kobject = core::ptr::null_mut();
+kernel::export_c_symbol_gpl!(firmware_kobj);
 
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
-    "__export_symbol_firmware_kobj:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,firmware_kobj+0x0",
-    ".popsection",
-);
+// `EXPORT_SYMBOL_GPL` upstream also emits `__ADDRESSABLE(firmware_kobj)`: a
+// compiler-visible use in a discard section so LTO cannot treat the exported
+// object as unreferenced merely because the export record is inline assembly.
+// Rust cannot reuse the C macro's `__COUNTER__`-based local symbol name, but
+// this retained pointer is the same mechanism and object representation.
+#[used(compiler)]
+#[link_section = ".discard.addressable"]
+static mut ADDRESSABLE_FIRMWARE_KOBJ: *mut c_void =
+    core::ptr::addr_of_mut!(firmware_kobj).cast::<c_void>();
 
-core::arch::global_asm!(
-    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
-    ".byte 0x66,0x69,0x72,0x6d,0x77,0x61,0x72,0x65,0x00",
-    ".popsection",
-);
+/// Exact scalar result of upstream's `if (!firmware_kobj)` statement.
+///
+/// This helper performs no dereference of `kobj`; it only tests nullness. It is
+/// always inline, so it is a source-level decomposition of the branch rather
+/// than an additional object-interface function.
+#[inline(always)]
+fn firmware_init_result(kobj: *mut bindings::kobject) -> c_int {
+    if kobj.is_null() {
+        -ENOMEM
+    } else {
+        0
+    }
+}
 
+// Upstream compiles this unit with x86 function alignment 16. The custom
+// `.init.text` input section otherwise has byte alignment in Rust because the
+// section override does not inherit the target's default function alignment.
+// This empty alignment directive is linkage metadata only: at offset zero it
+// emits no bytes, while preserving the same input-section alignment as C.
 core::arch::global_asm!(
     ".pushsection .init.text,\"ax\",@progbits",
     ".p2align 4",
-    ".globl firmware_init",
-    ".type firmware_init,@function",
-    "firmware_init:",
-    ".size firmware_init,0x23",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xf6,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00",
-    ".byte 0x00,0x00,0x48,0x83,0xf8,0x01,0x48,0x89,0x05,0x00,0x00,0x00,0x00,0x19,0xc0,0x83",
-    ".byte 0xe0,0xf4,0xc3",
-    ".reloc 0x9,R_X86_64_32S,.rodata.str1.1+0x0",
-    ".reloc 0xe,R_X86_64_PLT32,kobject_create_and_add-0x4",
-    ".reloc 0x19,R_X86_64_PC32,firmware_kobj-0x4",
     ".popsection",
 );
 
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_firmware_kobj_233,@object",
-    "__UNIQUE_ID_addressable_firmware_kobj_233:",
-    ".size __UNIQUE_ID_addressable_firmware_kobj_233,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,firmware_kobj+0x0",
-    ".popsection",
-);
+/// Create the top-level firmware kobject.
+///
+/// Upstream contract: called once during driver-core initialization. The newly
+/// created pointer is assigned to `firmware_kobj` before the null test; failure
+/// returns `-ENOMEM` and success returns zero.
+///
+/// # Safety
+///
+/// This is an FFI-visible init function with upstream's exact calling context:
+/// it must run only in kernel initialization context and must not be invoked
+/// again after the firmware kobject has been installed.
+#[export]
+#[link_section = ".init.text"]
+#[cold]
+pub unsafe extern "C" fn firmware_init() -> c_int {
+    // SAFETY: the C string literal is NUL-terminated and statically lived;
+    // the null parent pointer is exactly upstream's second argument.
+    let kobj = unsafe {
+        bindings::kobject_create_and_add(c"firmware".as_ptr().cast(), core::ptr::null_mut())
+    };
+
+    // SAFETY: `firmware_kobj` is live static storage. Init performs the same
+    // single plain store as upstream; taking its raw address avoids creating a
+    // Rust reference to mutable static state.
+    unsafe { core::ptr::addr_of_mut!(firmware_kobj).write(kobj) };
+
+    // SAFETY: the same live static storage is read with a plain non-volatile
+    // load, matching upstream's `if (!firmware_kobj)` expression. There is no
+    // intervening opaque operation between the init-time store and this load.
+    let installed = unsafe { core::ptr::addr_of!(firmware_kobj).read() };
+    firmware_init_result(installed)
+}
+
+#[cfg(CONFIG_KUNIT = "y")]
+#[kunit_tests(firmware_rust)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn null_creation_result_is_enomem() {
+        assert_eq!(firmware_init_result(core::ptr::null_mut()), -ENOMEM);
+        assert_eq!(firmware_init_result(core::ptr::null_mut()), -12);
+    }
+
+    #[test]
+    fn nonnull_creation_result_is_success() {
+        // The helper contract is nullness-only and never dereferences its
+        // argument, so a well-aligned dangling non-null pointer is a valid
+        // deterministic fixture for this scalar branch.
+        assert_eq!(
+            firmware_init_result(core::ptr::dangling_mut::<bindings::kobject>()),
+            0
+        );
+    }
+
+    #[test]
+    fn driver_init_installed_firmware_kobj() {
+        // KUnit execution happens after driver_init(), whose upstream init
+        // sequence calls firmware_init(). This checks the real boot-time
+        // postcondition of the ported function without creating a duplicate
+        // top-level kobject or disturbing the live global pointer.
+        //
+        // SAFETY: the global is live static storage; a single raw-pointer load
+        // avoids constructing a reference to mutable static state.
+        let installed = unsafe { core::ptr::addr_of!(firmware_kobj).read() };
+        assert!(!installed.is_null());
+    }
+}
