@@ -34,6 +34,7 @@ const fn generate_crc16_table() -> Crc16Table {
     table
 }
 
+#[export_name = "crc16_table"]
 static CRC16_TABLE: Crc16Table = generate_crc16_table();
 
 fn crc16_impl(mut crc: u16, data: &[u8]) -> u16 {
@@ -66,20 +67,6 @@ pub unsafe extern "C" fn crc16(crc: u16, p: *const u8, len: usize) -> u16 {
 kernel::export_c_symbol!(crc16);
 
 struct Crc16Module;
-
-impl kernel::Module for Crc16Module {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: Crc16Module,
-    name: "crc16",
-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "CRC16 calculations implemented in Rust",
-    license: "GPL",
-}
 
 #[cfg(CONFIG_KUNIT = "y")]
 #[kunit_tests(crc16_rust)]

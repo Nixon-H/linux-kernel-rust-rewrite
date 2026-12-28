@@ -104,20 +104,6 @@ kernel::export_c_symbol!(rational_best_approximation);
 
 struct RationalModule;
 
-impl kernel::Module for RationalModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: RationalModule,
-    name: "rational",
-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "Rational fraction approximation implemented in Rust",
-    license: "GPL",
-}
-
 #[cfg(CONFIG_KUNIT = "y")]
 #[kunit_tests(rational_rust)]
 mod tests {

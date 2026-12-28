@@ -58,20 +58,6 @@ kernel::export_c_symbol_gpl!(polynomial_calc);
 
 struct PolynomialModule;
 
-impl kernel::Module for PolynomialModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: PolynomialModule,
-    name: "polynomial",
-    authors: ["Maxim Kaurkin", "Serge Semin", "Linux Rust migration contributors"],
-    description: "Integer polynomial calculation implemented in Rust",
-    license: "GPL",
-}
-
 #[cfg(CONFIG_KUNIT = "y")]
 #[kunit_tests(polynomial_rust)]
 mod tests {

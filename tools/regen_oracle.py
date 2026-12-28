@@ -48,7 +48,7 @@ def find_template(unit):
             return c
     return cands[0] if cands else None
 
-def regen(unit, module=False):
+def regen(unit, module=False, outdir=None):
     base = os.path.basename(unit)
     src = os.path.join(PRISTINE, unit + '.c')
     if not os.path.exists(src):
@@ -72,7 +72,8 @@ def regen(unit, module=False):
     # the .cmd line is `compile ; objtool` — split the stages
     stages = [st.strip() for st in cmd.split(';')]
     comp = stages[0]
-    comp = re.sub(r'-c -o \S+ \S+\.c\s*$', f'-c -o {unit}.o {src}', comp)
+    outpath = os.path.join(outdir, unit + '.o') if outdir else unit + '.o'
+    comp = re.sub(r'-c -o \S+ \S+\.c\s*$', f'-c -o {outpath} {src}', comp)
     if module and '-DMODULE' not in comp:
         comp = comp.replace(' -c -o ', ' -DMODULE -c -o ')
     if src not in comp:
@@ -87,7 +88,7 @@ def regen(unit, module=False):
         ot = re.sub(r'(\S*objtool\S*)\s+', lambda m: os.path.join(BUILD, 'tools/objtool/objtool') + ' ', ot, count=1) if 'objtool/objtool' not in ot else ot
         r2 = subprocess.run(ot, shell=True, cwd=BUILD, capture_output=True, text=True)
         # objtool failure is non-fatal for interface validation
-    out = os.path.join(BUILD, unit + '.o')
+    out = os.path.join(outdir, unit + '.o') if outdir else os.path.join(BUILD, unit + '.o')
     if os.path.exists(out):
         return ('ok', out)
     return ('output-missing', None)

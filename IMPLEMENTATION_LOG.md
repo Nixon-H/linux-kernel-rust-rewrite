@@ -3367,3 +3367,15 @@ family. Regenerated genuine oracles: regen_oracle.py now handles module compile
 quotes not backslash-escaped). Template selection prefers compile-stage cmds
 over ld-link/mod.o pipeline cmds. Genuine oracles expose real divergence in
 these units for the first time (module! macro glue excess) — queued as class.
+
+## Module-oracle class fully repaired (2025-12-28 12:20)
+
+Root-caused kbuild module-object overwrite: any make invocation re-links
+build/<unit>.o for module units, destroying regenerated C oracles. Solution:
+oracle side-store at kernel-build-env/oracle-objects/ immune to kbuild.
+The module!-macro glue excess identified as systematic transcription-era defect:
+pure-library artifacts wrapped in kernel-crate module! generating init/exit/
+initcall machinery absent upstream. Removal pattern established (extable first).
+Batch-repaired crc4/7/8/16 + rational/polynomial/cordic: module! removal +
+table emission (export_name statics, byte-verified content) + export records.
+490 validated genuine. crc8's early circular validation now genuinely certified.

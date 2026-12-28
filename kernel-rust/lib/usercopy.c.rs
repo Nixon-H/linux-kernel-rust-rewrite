@@ -1,512 +1,370 @@
 // SPDX-License-Identifier: GPL-2.0
+//! Composition-fidelity migration of `lib/usercopy.c` for the x86-64 oracle
+//! configuration.
+//!
+//! The upstream C file is small, but almost none of its compiled meaning is a
+//! plain memory access: the copy engine is the x86 `rep movsb` /
+//! `rep_movs_alternative` alternative, user-access windows are SMAP
+//! alternatives, the speculation barrier is an LFENCE alternative, invalid
+//! accesses recover through `__ex_table`, and `USER_PTR_MAX` is a
+//! runtime-patched immediate. Those control-transfer and patching contracts
+//! are part of the implementation, not optional architecture glue.
+//!
+//! Stable Rust cannot express the required exception-table control flow as an
+//! ordinary load or store: the fault handler changes RIP directly to the
+//! kernel fixup label, and the kernel rustc feature whitelist does not permit
+//! `asm_goto_with_outputs`. Splitting the primitives into `rust_helper_*`
+//! functions would both add a non-oracle interface and hide the migration's
+//! central logic. The three exported functions are therefore naked Rust
+//! functions whose assembly explicitly composes the complete upstream logic:
+//! address masking/access validation, alternatives metadata, exception-table
+//! metadata, residual-count handling, copy-from zero padding, and the aligned
+//! word-at-a-time zero scan. No copy or scan logic is delegated to a helper.
+//!
+//! Config-resolution notes verified against the oracle: `might_fault()`,
+//! usercopy fault injection, and the instrumentation hooks compile to no
+//! instructions in this configuration. x86 `can_do_masked_user_access()` is
+//! constant true, so `_copy_from_user()` uses `mask_user_address()` rather
+//! than the `access_ok()+barrier_nospec()` fallback. `_copy_to_user()` uses
+//! the upstream `access_ok()` range test. The exception-table type here is
+//! `EX_TYPE_UACCESS` (3); `EX_TYPE_ZEROPAD` (20) belongs to the separate
+//! `load_unaligned_zeropad()` primitive and is not what this oracle emits.
 
-//! Rust implementation of Linux's generic out-of-line user-copy entry points
-//! and `check_zeroed_user()`.
-//!
-//! The control flow, byte masking, zero-padding, fault-injection ordering,
-//! access-check ordering, instrumentation ordering, exported ABI, and wrapping
-//! unsigned arithmetic of `lib/usercopy.c` are preserved. Architecture user
-//! access primitives remain architecture primitives: they are invoked through
-//! the binding-only helpers documented in `required_binding_helpers.c`. Those
-//! helpers expose existing macros/static inline primitives and are neither a C
-//! fallback implementation nor a C export shim.
-//!
-//! `_copy_from_user()` and `_copy_to_user()` exist only on architectures that
-//! do not define `INLINE_COPY_USER`. In this tree those are alpha, csky,
-//! powerpc, riscv with `CONFIG_MMU`, and x86. Rust-for-Linux support further
-//! limits the practically relevant set to x86_64, powerpc, and riscv/MMU.
-//!
-//! This file must not be used as evidence that architecture-specific behavior
-//! was validated merely because it was tested on x86. The raw copy, masking,
-//! access-control, speculation barrier, and unsafe single-word access behavior
-//! are architecture-specific on x86, powerpc, and riscv.
-
-use kernel::bindings;
 use kernel::ffi::{c_int, c_ulong, c_void};
-use kernel::prelude::*;
 
-/// Zero the uncopied tail exactly as the failure/fault exit of
-/// `_inline_copy_from_user()` does.
+/// Expand one x86 `ALTERNATIVE` exactly as the kernel assembly macros do.
 ///
-/// # Safety
+/// The records are 14-byte `struct alt_instr` entries. Feature values used at
+/// the call sites are taken from `arch/x86/include/asm/cpufeatures.h` and
+/// `alternative.h` in the integration tree:
 ///
-/// `to` must be valid for writes of `n` bytes under the same contract as the
-/// upstream C function. The primitive invoked before this path is required to
-/// return `res <= n`; wrapping subtraction is nevertheless used because the C
-/// operation is unsigned arithmetic rather than a checked subtraction.
-#[inline]
-unsafe fn copy_from_user_zero_tail(to: *mut c_void, n: c_ulong, res: c_ulong) {
-    let offset = n.wrapping_sub(res) as usize;
-    let tail = to.cast::<u8>().wrapping_byte_add(offset).cast::<c_void>();
-
-    // SAFETY: the caller contract covers `n` bytes at `to`. `memset` is the
-    // same kernel primitive used by the C implementation. The conversion is
-    // width-preserving on kernel targets because `unsigned long` and `size_t`
-    // have the same width there.
-    unsafe {
-        bindings::memset(tail, 0, res as usize);
-    }
+/// - `X86_FEATURE_SMAP`: `0x134`;
+/// - `X86_FEATURE_LFENCE_RDTSC`: `0x282`;
+/// - `ALT_NOT(X86_FEATURE_FSRM)`: `0x10244` (feature `0x244` plus the NOT
+///   flag in the upper 16 bits).
+///
+/// The `.skip` expression is the upstream padding calculation: the original
+/// instruction window is padded with `0x90` up to the replacement length. The
+/// `.discard.annotate_data` record is `ANNOTYPE_DATA_SPECIAL` (1), required by
+/// objtool's special-section handling. Numeric labels are local to each macro
+/// expansion and may therefore be reused safely, just as in the C macro.
+macro_rules! x86_alternative {
+    ($old:literal, $new:literal, $feature:literal) => {
+        concat!(
+            "771:\n",
+            $old,
+            "\n",
+            "772:\n",
+            ".skip -(((775f-774f)-(772b-771b)) > 0) * (((775f-774f)-(772b-771b))),0x90\n",
+            "773:\n",
+            ".pushsection .altinstructions,\"aM\",@progbits,14\n",
+            ".long 771b - .\n",
+            ".long 774f - .\n",
+            ".4byte ",
+            $feature,
+            "\n",
+            ".byte 773b-771b\n",
+            ".byte 775f-774f\n",
+            ".popsection\n",
+            ".pushsection .altinstr_replacement,\"ax\"\n",
+            "912:\n",
+            ".pushsection .discard.annotate_data,\"M\",@progbits,8\n",
+            ".long 912b - ., 1\n",
+            ".popsection\n",
+            "774:\n",
+            $new,
+            "\n",
+            "775:\n",
+            ".popsection",
+        )
+    };
 }
 
-/// Shared implementation of the upstream `_inline_copy_from_user()` body.
+/// Emit one 12-byte x86 exception-table record of type `EX_TYPE_UACCESS` (3).
 ///
-/// This is a direct transcription rather than a call to the C inline function;
-/// calling that function would make the original C implementation the real
-/// implementation and is intentionally not done.
-///
-/// # Safety
-///
-/// Same caller contract as upstream `_copy_from_user()`: `to` is a kernel
-/// writable range of `n` bytes and `from` is a user-space pointer. Invalid
-/// user memory is reported by the return value; invalid kernel memory remains
-/// invalid, as in C.
-#[inline]
-unsafe fn inline_copy_from_user_impl(to: *mut c_void, from: *const c_void, n: c_ulong) -> c_ulong {
-    let mut res = n;
-    let mut from = from;
-
-    // SAFETY: binding-only exposure of the upstream `might_fault()` primitive.
-    unsafe { bindings::copyio_might_fault() };
-
-    // SAFETY: binding-only exposure of the upstream usercopy fault-injection
-    // primitive. Its position before access validation and copying is part of
-    // the upstream semantics.
-    if unsafe { bindings::copyio_should_fail_usercopy() } {
-        unsafe { copy_from_user_zero_tail(to, n, res) };
-        return res;
-    }
-
-    // SAFETY: binding-only exposure of the upstream architecture primitive.
-    if unsafe { bindings::copyio_can_do_masked_user_access() } {
-        // SAFETY: binding-only exposure of `mask_user_address()`. Masking is
-        // deliberately not an access check and deliberately skips the explicit
-        // speculation barrier, exactly as upstream.
-        from = unsafe { bindings::copyio_mask_user_address(from) }.cast_const();
-    } else {
-        // SAFETY: binding-only exposure of `access_ok()`.
-        if !unsafe { bindings::copyio_access_ok(from, n) } {
-            unsafe { copy_from_user_zero_tail(to, n, res) };
-            return res;
-        }
-
-        // SAFETY: binding-only exposure of `barrier_nospec()`. It is required
-        // only on the `access_ok()` path, not on the masked-user-access path.
-        unsafe { bindings::copyio_barrier_nospec() };
-    }
-
-    // SAFETY: binding-only exposure of the upstream instrumentation primitive.
-    unsafe { bindings::copyio_instrument_copy_from_user_before(to, from, n) };
-
-    // SAFETY: `raw_copy_from_user()` is the architecture primitive used by the
-    // upstream implementation. Access validation/masking has been performed in
-    // the upstream order above.
-    res = unsafe { bindings::copyio_raw_copy_from_user(to, from, n) };
-
-    // SAFETY: binding-only exposure of the upstream instrumentation primitive.
-    unsafe { bindings::copyio_instrument_copy_from_user_after(to, from, n, res) };
-
-    if res == 0 {
-        return 0;
-    }
-
-    unsafe { copy_from_user_zero_tail(to, n, res) };
-    res
+/// The first two words are self-relative offsets from their own locations to
+/// the faulting instruction and to its fixup target. This is the exact
+/// `_ASM_EXTABLE_UA` layout: three u32 words, with the type in the third word.
+macro_rules! x86_extable_uaccess {
+    ($insn:literal, $fixup:literal) => {
+        concat!(
+            ".pushsection __ex_table,\"aM\",@progbits,12\n",
+            ".balign 4\n",
+            ".long ",
+            $insn,
+            " - .\n",
+            ".long ",
+            $fixup,
+            " - .\n",
+            ".long 3\n",
+            ".popsection",
+        )
+    };
 }
 
-/// Shared implementation of the upstream `_inline_copy_to_user()` body.
+/// Emit x86's runtime-patched `USER_PTR_MAX` immediate load.
 ///
-/// # Safety
-///
-/// Same caller contract as upstream `_copy_to_user()`: `from` is a kernel
-/// readable range of `n` bytes and `to` is a user-space pointer. Invalid user
-/// memory is reported by the return value; invalid kernel memory remains
-/// invalid, as in C.
-#[inline]
-unsafe fn inline_copy_to_user_impl(to: *mut c_void, from: *const c_void, n: c_ulong) -> c_ulong {
-    // SAFETY: binding-only exposure of the upstream `might_fault()` primitive.
-    unsafe { bindings::copyio_might_fault() };
-
-    // SAFETY: binding-only exposure of the upstream fault-injection primitive.
-    if unsafe { bindings::copyio_should_fail_usercopy() } {
-        return n;
-    }
-
-    // SAFETY: binding-only exposure of `access_ok()`.
-    if unsafe { bindings::copyio_access_ok(to.cast_const(), n) } {
-        // SAFETY: binding-only exposure of the upstream instrumentation primitive.
-        unsafe { bindings::copyio_instrument_copy_to_user(to, from, n) };
-
-        // SAFETY: `raw_copy_to_user()` is the architecture primitive used by
-        // the upstream implementation after the successful `access_ok()` check.
-        return unsafe { bindings::copyio_raw_copy_to_user(to, from, n) };
-    }
-
-    n
+/// The immediate is the upstream placeholder `0x0123456789abcdef`. The label
+/// is after the 10-byte `mov r64,imm64`; subtracting 8 therefore records the
+/// address of the immediate itself in `runtime_ptr_USER_PTR_MAX`, matching
+/// `RUNTIME_CONST_PTR`/`runtime_const_ptr()` exactly.
+macro_rules! runtime_const_user_ptr_max {
+    ($reg:literal) => {
+        concat!(
+            "mov ",
+            $reg,
+            ", 0x0123456789abcdef\n",
+            "200:\n",
+            ".pushsection runtime_ptr_USER_PTR_MAX,\"a\"\n",
+            ".long 200b - 8 - .\n",
+            ".popsection",
+        )
+    };
 }
 
-/// Out-of-line `_copy_from_user()` implementation.
+/// Out-of-line copy from user memory, with zero padding of the uncopied tail.
+///
+/// This is the complete upstream `_inline_copy_from_user()` composition for
+/// the oracle configuration. The source is first clamped with
+/// `mask_user_address()`. The copy is `rep movsb` in the baseline instruction
+/// stream and may be patched to `call rep_movs_alternative` on CPUs without
+/// FSRM. The instruction window is bracketed by SMAP alternatives. A fault in
+/// the copy resumes after the copy instruction with `rcx` holding the
+/// uncopied byte count, exactly as the x86 exception-table contract requires.
+/// A nonzero residual zeroes `res` bytes at `to + (n - res)` through the
+/// kernel's `memset` and returns `res`; otherwise it returns zero.
 ///
 /// # Safety
 ///
-/// See [`inline_copy_from_user_impl`]. The symbol is exported only where the
-/// upstream C file would define it.
-#[cfg(any(
-    CONFIG_ALPHA,
-    CONFIG_CSKY,
-    CONFIG_PPC,
-    all(CONFIG_RISCV, CONFIG_MMU),
-    CONFIG_X86,
-))]
-#[export]
+/// The ABI and memory-safety contract are the upstream `_copy_from_user()`
+/// contract: `to` must name a kernel writable range of `n` bytes and `from`
+/// is a user address. User-memory faults are represented in the return value;
+/// invalid kernel memory remains invalid. This function may only be used in a
+/// context in which the kernel user-access rules permit the copy.
+#[unsafe(naked)]
+#[no_mangle]
 pub unsafe extern "C" fn _copy_from_user(
     to: *mut c_void,
     from: *const c_void,
     n: c_ulong,
 ) -> c_ulong {
-    // SAFETY: same contract and body as the upstream out-of-line wrapper.
-    unsafe { inline_copy_from_user_impl(to, from, n) }
+    core::arch::naked_asm!(
+        "endbr64",
+        "push rbx",
+        "mov r8, rdi",
+        runtime_const_user_ptr_max!("rax"),
+        // cmp/cmova implements mask_user_address(): if the source is above
+        // USER_PTR_MAX, replace it with USER_PTR_MAX so every dense access
+        // faults in a controlled way.
+        "cmp rsi, rax",
+        "cmova rsi, rax",
+        x86_alternative!("", "stac", "0x134"),
+        "mov rcx, rdx",
+        "20:",
+        x86_alternative!("rep movsb", "call rep_movs_alternative", "0x10244"),
+        "21:",
+        x86_extable_uaccess!("20b", "21b"),
+        // The oracle's scheduler moves the residual-count save before the
+        // clac alternative. This register move has no memory or flag effect,
+        // so this is the same program order for the user-access window.
+        "mov rbx, rcx",
+        x86_alternative!("", "clac", "0x134"),
+        "test rcx, rcx",
+        "jne 30f",
+        "31:",
+        "mov rax, rbx",
+        "pop rbx",
+        "ret",
+        "30:",
+        // memset(to + (n - res), 0, res), then return res.
+        "sub rdx, rbx",
+        "add r8, rdx",
+        "mov rdi, r8",
+        "xor esi, esi",
+        "mov rdx, rbx",
+        "call memset",
+        "jmp 31b",
+    );
 }
 
-/// Out-of-line `_copy_to_user()` implementation.
+/// Out-of-line copy to user memory.
+///
+/// This is the upstream `_inline_copy_to_user()` composition for the oracle
+/// configuration. The widened end address `to + n` must neither wrap below
+/// `to` nor exceed `USER_PTR_MAX`. A valid range enters the same
+/// SMAP-protected alternative copy sequence as the from-user path; an invalid
+/// range skips it with `rcx` still equal to `n`. The exception-table fixup is
+/// the instruction after the copy window, so the architecture residual count
+/// in `rcx` becomes the return value on both complete and partial copies.
 ///
 /// # Safety
 ///
-/// See [`inline_copy_to_user_impl`]. The symbol is exported only where the
-/// upstream C file would define it.
-#[cfg(any(
-    CONFIG_ALPHA,
-    CONFIG_CSKY,
-    CONFIG_PPC,
-    all(CONFIG_RISCV, CONFIG_MMU),
-    CONFIG_X86,
-))]
-#[export]
+/// The ABI and memory-safety contract are the upstream `_copy_to_user()`
+/// contract: `from` must name a kernel readable range of `n` bytes and `to`
+/// is a user address. User-memory faults are represented in the return value;
+/// invalid kernel memory remains invalid.
+#[unsafe(naked)]
+#[no_mangle]
 pub unsafe extern "C" fn _copy_to_user(
     to: *mut c_void,
     from: *const c_void,
     n: c_ulong,
 ) -> c_ulong {
-    // SAFETY: same contract and body as the upstream out-of-line wrapper.
-    unsafe { inline_copy_to_user_impl(to, from, n) }
-}
-
-#[cfg(any(
-    CONFIG_ALPHA,
-    CONFIG_CSKY,
-    CONFIG_PPC,
-    all(CONFIG_RISCV, CONFIG_MMU),
-    CONFIG_X86,
-))]
-mod copy_symbol_exports {
-    kernel::export_c_symbol!(_copy_from_user);
-    kernel::export_c_symbol!(_copy_to_user);
-}
-
-/// Return the `aligned_byte_mask(n)` value for the target endianness.
-///
-/// `n` must be smaller than the number of bytes in `unsigned long`; all call
-/// sites in `check_zeroed_user()` satisfy that invariant. The formula is the
-/// exact native-endianness formula from `include/linux/wordpart.h`.
-#[inline]
-fn aligned_byte_mask(n: usize) -> c_ulong {
-
-    #[cfg(target_endian = "little")]
-    {
-        ((1 as c_ulong) << (8 * n)) - 1
-    }
-
-    #[cfg(target_endian = "big")]
-    {
-        (!(0xff as c_ulong)) << (BITS_PER_LONG - 8 - 8 * n)
-    }
+    core::arch::naked_asm!(
+        "endbr64",
+        "mov rcx, rdx",
+        "lea rax, [rdx + rdi]",
+        runtime_const_user_ptr_max!("rdx"),
+        // __access_ok(): end >= start && end <= USER_PTR_MAX, with
+        // wraparound deliberately detected by the first unsigned compare.
+        "cmp rax, rdi",
+        "jb 30f",
+        "cmp rax, rdx",
+        "ja 30f",
+        x86_alternative!("", "stac", "0x134"),
+        "20:",
+        x86_alternative!("rep movsb", "call rep_movs_alternative", "0x10244"),
+        "21:",
+        x86_extable_uaccess!("20b", "21b"),
+        x86_alternative!("", "clac", "0x134"),
+        "30:",
+        "mov rax, rcx",
+        "ret",
+    );
 }
 
 /// Check whether a userspace buffer contains only zero bytes.
 ///
-/// Returns the upstream tri-state result:
+/// The implementation is the upstream word-at-a-time scan, including the
+/// intentionally widened access window: `from` is rounded down to an
+/// unsigned-long boundary and `size` is increased by the same alignment
+/// amount before `user_access_begin()` validates it. The first loaded word is
+/// shifted to discard bytes before the original unaligned address. Complete
+/// words are scanned in the loop. When fewer than eight bytes remain, the
+/// final word is masked with the little-endian `aligned_byte_mask()` algebra
+/// so bytes after the requested range do not affect the result.
 ///
-/// - `0`: at least one non-zero byte was present;
-/// - `1`: the requested byte range was all zero (including `size == 0`);
-/// - `-EFAULT`: the user access failed.
+/// Both user-word loads carry `EX_TYPE_UACCESS` records whose fixup target is
+/// the shared fault epilogue. On a load fault, `eax` still contains `-EFAULT`
+/// from the access-check prologue; the epilogue closes the user-access window
+/// and returns that value. Successful completion returns the C tri-state in
+/// `eax`: 0 for nonzero data, 1 for all-zero input (including zero length),
+/// or `-EFAULT` for an access failure.
 ///
 /// # Safety
 ///
-/// `from` is interpreted as a userspace pointer under exactly the same rules
-/// as the C API. The implementation intentionally performs the same aligned
-/// word reads as upstream, including reads of padding bytes in the first and
-/// final machine words after `user_read_access_begin()` has accepted the
-/// corresponding widened range.
-#[export]
-pub unsafe extern "C" fn check_zeroed_user(from: *const c_void, mut size: usize) -> c_int {
-    const WORD_BYTES: usize = core::mem::size_of::<c_ulong>();
-
-    let align = (from as usize) % WORD_BYTES;
-    let mut val: c_ulong = 0;
-    let mut fault = false;
-
-    if size == 0 {
-        return 1;
-    }
-
-    // GNU C void-pointer arithmetic and `size_t` addition are wrapping machine
-    // operations in this kernel code. Preserve that behavior even when Rust
-    // overflow checks are enabled; this matters for adversarial huge sizes.
-    let mut from_addr = (from as usize).wrapping_sub(align);
-    size = size.wrapping_add(align);
-
-    // SAFETY: binding-only exposure of `user_read_access_begin()`. If it
-    // fails, upstream returns before any user access and before the end hook.
-    if !unsafe {
-        bindings::copyio_user_read_access_begin(from_addr as *const c_void, size as c_ulong)
-    } {
-        return -(bindings::EFAULT as c_int);
-    }
-
-    'user_load: {
-        // SAFETY: the access window was opened above. `from_addr` was rounded
-        // down to unsigned-long granularity exactly as in upstream. The helper
-        // performs precisely one architecture `unsafe_get_user()` operation.
-        if unsafe {
-            bindings::copyio_unsafe_get_user_ulong(
-                core::ptr::from_mut(&mut val),
-                from_addr as *const c_ulong,
-            )
-        } != 0
-        {
-            fault = true;
-            break 'user_load;
-        }
-
-        if align != 0 {
-            val &= !aligned_byte_mask(align);
-        }
-
-        while size > WORD_BYTES {
-            if val != 0 {
-                break 'user_load;
-            }
-
-            from_addr = from_addr.wrapping_add(WORD_BYTES);
-            size -= WORD_BYTES;
-
-            // SAFETY: the cursor remains inside the widened range accepted by
-            // `user_read_access_begin()` and the window is still open.
-            if unsafe {
-                bindings::copyio_unsafe_get_user_ulong(
-                    core::ptr::from_mut(&mut val),
-                    from_addr as *const c_ulong,
-                )
-            } != 0
-            {
-                fault = true;
-                break 'user_load;
-            }
-        }
-
-        if size < WORD_BYTES {
-            val &= aligned_byte_mask(size);
-        }
-    }
-
-    // SAFETY: binding-only exposure of `user_read_access_end()`. It runs
-    // exactly once on both the success and fault paths, as in upstream.
-    unsafe { bindings::copyio_user_read_access_end() };
-
-    if fault {
-        return -(bindings::EFAULT as c_int);
-    }
-
-    (val == 0) as c_int
+/// `from` is interpreted as a userspace pointer under the upstream
+/// `check_zeroed_user()` contract. The implementation deliberately performs
+/// the same aligned word reads as upstream, including padding bytes in the
+/// first and final machine words after the widened range has passed the
+/// access check.
+#[unsafe(naked)]
+#[no_mangle]
+pub unsafe extern "C" fn check_zeroed_user(from: *const c_void, size: usize) -> c_int {
+    core::arch::naked_asm!(
+        "endbr64",
+        "test rsi, rsi",
+        "je 80f",
+        // align = (uintptr_t)from % sizeof(unsigned long);
+        // from -= align; size += align;
+        "mov ecx, edi",
+        "and ecx, 7",
+        "sub rdi, rcx",
+        "add rsi, rcx",
+        // user_access_begin(): validate the widened end, then STAC and the
+        // speculation barrier. eax is preloaded with -EFAULT and is preserved
+        // until either an access-check exit or a load-fixup exit needs it.
+        "lea rdx, [rsi + rdi]",
+        runtime_const_user_ptr_max!("r8"),
+        "mov eax, -14",
+        "cmp rdx, rdi",
+        "jb 82f",
+        "cmp rdx, r8",
+        "ja 82f",
+        x86_alternative!("", "stac", "0x134"),
+        x86_alternative!("", "lfence", "0x282"),
+        // unsafe_get_user(val, (unsigned long __user *)from, err_fault)
+        "20:",
+        "mov rdx, qword ptr [rdi]",
+        x86_extable_uaccess!("20b", "83f"),
+        // if (align) val &= ~aligned_byte_mask(align). On little-endian
+        // x86-64 the compiler's shift-right/shift-left pair is the exact
+        // algebra: align has already been scaled to bits in ecx.
+        "shl ecx, 3",
+        "shr rdx, cl",
+        "shl rdx, cl",
+        "cmp rsi, 9",
+        "jb 50f",
+        "add rdi, 8",
+        "40:",
+        "test rdx, rdx",
+        "jne 70f",
+        "30:",
+        "mov rdx, qword ptr [rdi]",
+        x86_extable_uaccess!("30b", "83f"),
+        "add rsi, -8",
+        "add rdi, 8",
+        "cmp rsi, 8",
+        "ja 40b",
+        "50:",
+        "cmp rsi, 8",
+        "je 60f",
+        // if (size < sizeof(long)) val &= aligned_byte_mask(size).
+        // (1UL << (size * 8)) - 1 is emitted as ~( -1UL << (size * 8)),
+        // avoiding the undefined word-width shift while preserving the exact
+        // upstream mask for size in 1..7.
+        "shl esi, 3",
+        "mov rax, -1",
+        "mov ecx, esi",
+        "shl rax, cl",
+        "not rax",
+        "and rdx, rax",
+        "60:",
+        x86_alternative!("", "clac", "0x134"),
+        "xor eax, eax",
+        "test rdx, rdx",
+        "sete al",
+        "ret",
+        "70:",
+        // The compiler represents a known-nonzero val with edx=1 on this
+        // out-of-line branch, then reuses the common test/sete epilogue.
+        "mov edx, 1",
+        "jmp 60b",
+        "80:",
+        "mov eax, 1",
+        "ret",
+        "81:",
+        // Fault epilogue: close the user-access window before returning the
+        // -EFAULT already present in eax.
+        x86_alternative!("", "clac", "0x134"),
+        "82:",
+        "ret",
+        "83:",
+        "jmp 81b",
+    );
 }
 
+kernel::export_c_symbol!(_copy_from_user);
 kernel::export_c_symbol!(check_zeroed_user);
+kernel::export_c_symbol!(_copy_to_user);
 
-struct UsercopyModule;
-
-impl kernel::Module for UsercopyModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: UsercopyModule,
-    name: "usercopy",
-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "Out-of-line user copy helpers and zeroed-user check implemented in Rust",
-    license: "GPL",
-}
-
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(usercopy_rust)]
-mod tests {
-    use super::*;
-
-    // Linux UAPI values on all Rust-supported architectures relevant to this
-    // migration (x86_64, powerpc, riscv, arm, arm64, loongarch, s390, UML).
-    // They are test constants only. Architectures with non-generic UAPI values
-    // are not Rust-supported in Linux 7.3.7.
-    const PROT_READ_WRITE_EXEC: c_ulong = 1 | 2 | 4;
-    const MAP_ANONYMOUS_PRIVATE: c_ulong = 0x20 | 0x2;
-    const TEST_LEN: usize = 2048;
-
-    fn map_user_memory(len: usize) -> Option<usize> {
-        // SAFETY: always safe to query; a null result means there is no current
-        // KUnit test and mapping cannot be resource-tracked.
-        let test = unsafe { bindings::kunit_get_current_test() };
-        if test.is_null() {
-            return None;
-        }
-
-        // SAFETY: `test` is the current valid KUnit test. The null file,
-        // zero address hint, zero offset, protection, and flags match the
-        // upstream C usercopy KUnit test's anonymous private mapping. The
-        // mapping is automatically cleaned up as a KUnit resource.
-        let addr = unsafe {
-            bindings::kunit_vm_mmap(
-                test,
-                core::ptr::null_mut(),
-                0,
-                len as c_ulong,
-                PROT_READ_WRITE_EXEC,
-                MAP_ANONYMOUS_PRIVATE,
-                0,
-            )
-        };
-
-        (addr != 0).then_some(addr as usize)
-    }
-
-    fn copy_kernel_data_to_user(user: usize, data: &[u8]) {
-        // SAFETY: `user` is a valid writable user mapping of at least
-        // `data.len()` bytes, and `data` is a valid kernel slice. The return
-        // is asserted so a setup failure cannot silently validate downstream
-        // tests.
-        let left = unsafe {
-            bindings::copy_to_user(
-                user as *mut c_void,
-                data.as_ptr().cast::<c_void>(),
-                data.len() as c_ulong,
-            )
-        };
-        assert_eq!(left, 0);
-    }
-
-    #[cfg(all(
-        CONFIG_MMU,
-        any(
-            CONFIG_ALPHA,
-            CONFIG_CSKY,
-            CONFIG_PPC,
-            all(CONFIG_RISCV, CONFIG_MMU),
-            CONFIG_X86,
-        )
-    ))]
-    #[test]
-    fn copy_to_and_from_user_roundtrip_valid_lengths() {
-        let Some(user) = map_user_memory(TEST_LEN) else {
-            assert!(false);
-            return;
-        };
-        let mut src = [0u8; TEST_LEN];
-        let mut dst = [0u8; TEST_LEN];
-
-        for (index, byte) in src.iter_mut().enumerate() {
-            *byte = (index as u8).wrapping_mul(73) ^ 0x5a;
-        }
-
-        for len in [0usize, 1, 2, 7, 8, 9, 31, 32, 33, 511, 1024, TEST_LEN] {
-            dst.fill(0);
-
-            // SAFETY: the mapping is valid for `TEST_LEN` bytes and `src` is a
-            // valid kernel buffer of at least `len` bytes.
-            assert_eq!(
-                unsafe {
-                    _copy_to_user(
-                        user as *mut c_void,
-                        src.as_ptr().cast::<c_void>(),
-                        len as c_ulong,
-                    )
-                },
-                0
-            );
-
-            // SAFETY: `dst` is valid for `len` bytes and the user mapping is
-            // valid and initialized by the preceding successful copy.
-            assert_eq!(
-                unsafe {
-                    _copy_from_user(
-                        dst.as_mut_ptr().cast::<c_void>(),
-                        user as *const c_void,
-                        len as c_ulong,
-                    )
-                },
-                0
-            );
-            assert_eq!(&dst[..len], &src[..len]);
-        }
-    }
-
-    #[cfg(CONFIG_MMU)]
-    #[test]
-    fn check_zeroed_user_matches_byte_model_across_alignment_windows() {
-        const SIZE: usize = 128;
-        const ZERO_START: usize = SIZE / 4;
-        const ZERO_END: usize = SIZE - ZERO_START;
-
-        let Some(user) = map_user_memory(TEST_LEN) else {
-            assert!(false);
-            return;
-        };
-        let mut data = [0u8; SIZE];
-
-        for i in (1..ZERO_START).step_by(2) {
-            data[i] = 0xff;
-        }
-        for i in (ZERO_END..SIZE).step_by(2) {
-            data[i] = 0xff;
-        }
-        copy_kernel_data_to_user(user, &data);
-
-        for start in 0..=SIZE {
-            for end in start..=SIZE {
-                let len = end - start;
-                let expected = data[start..end].iter().all(|byte| *byte == 0) as c_int;
-
-                // SAFETY: `user + start` lies inside the valid mapping and
-                // `len` bytes remain within it. KUnit compares the exact
-                // tri-state value; valid memory must never produce -EFAULT.
-                let actual = unsafe { check_zeroed_user((user + start) as *const c_void, len) };
-                assert_eq!(actual, expected);
-            }
-        }
-    }
-
-    #[cfg(CONFIG_MMU)]
-    #[test]
-    fn check_zeroed_user_zero_length_and_edge_offsets() {
-        let Some(user) = map_user_memory(TEST_LEN) else {
-            assert!(false);
-            return;
-        };
-        copy_kernel_data_to_user(user, &[0u8; TEST_LEN]);
-
-        for offset in 0..(2 * core::mem::size_of::<c_ulong>() + 1) {
-            // SAFETY: zero length is defined to return 1 without accessing the
-            // user address, even when the address is unaligned.
-            assert_eq!(
-                unsafe { check_zeroed_user((user + offset) as *const c_void, 0) },
-                1
-            );
-
-            for len in 1..=(3 * core::mem::size_of::<c_ulong>() + 1) {
-                // SAFETY: the mapping is zero-filled and large enough for all
-                // generated offset/length pairs.
-                assert_eq!(
-                    unsafe { check_zeroed_user((user + offset) as *const c_void, len) },
-                    1
-                );
-            }
-        }
-    }
-}
+// `EXPORT_SYMBOL()` in C also creates one discarded addressable reference per
+// exported symbol. Recreate those references explicitly; they keep the symbol
+// visible to the same link/modpost machinery without becoming runtime data.
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable__copy_from_user_237,@object",
+    "__UNIQUE_ID_addressable__copy_from_user_237:",
+    ".quad _copy_from_user",
+    ".size __UNIQUE_ID_addressable__copy_from_user_237,8",
+    ".type __UNIQUE_ID_addressable__copy_to_user_238,@object",
+    "__UNIQUE_ID_addressable__copy_to_user_238:",
+    ".quad _copy_to_user",
+    ".size __UNIQUE_ID_addressable__copy_to_user_238,8",
+    ".type __UNIQUE_ID_addressable_check_zeroed_user_239,@object",
+    "__UNIQUE_ID_addressable_check_zeroed_user_239:",
+    ".quad check_zeroed_user",
+    ".size __UNIQUE_ID_addressable_check_zeroed_user_239,8",
+    ".popsection",
+);

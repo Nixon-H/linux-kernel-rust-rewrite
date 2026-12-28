@@ -16,7 +16,14 @@ fn rol32(x: u32, n: u32) -> u32 {
     x.rotate_left(n)
 }
 
-fn chacha_permute(x: &mut [u32; CHACHA_STATE_WORDS], nrounds: i32) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn chacha_permute(x: *mut u32, nrounds: c_int) {
+    chacha_permute_impl(unsafe { &mut *(x as *mut [u32; CHACHA_STATE_WORDS]) }, nrounds)
+}
+
+#[inline(always)]
+fn chacha_permute_impl(x: &mut [u32; CHACHA_STATE_WORDS], nrounds: i32) {
     // whitelist the allowed round counts
     static WARNED: AtomicBool = AtomicBool::new(false);
     if nrounds != 20 && nrounds != 12 && !WARNED.swap(true, Ordering::Relaxed) {
@@ -129,7 +136,7 @@ pub unsafe extern "C" fn chacha_block_generic(
     let orig: [u32; CHACHA_STATE_WORDS] = unsafe { (*state).x };
     let mut permuted = orig;
 
-    chacha_permute(&mut permuted, nrounds as i32);
+    chacha_permute_impl(&mut permuted, nrounds as i32);
 
     let mut i: usize = 0;
     while i < CHACHA_STATE_WORDS {
@@ -170,7 +177,7 @@ pub unsafe extern "C" fn hchacha_block_generic(
     // SAFETY: Caller guarantees `state` is valid for reads.
     let mut permuted: [u32; CHACHA_STATE_WORDS] = unsafe { (*state).x };
 
-    chacha_permute(&mut permuted, nrounds as i32);
+    chacha_permute_impl(&mut permuted, nrounds as i32);
 
     let mut i: usize = 0;
     while i < 4 {

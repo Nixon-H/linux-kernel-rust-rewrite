@@ -10,7 +10,8 @@
 
 use kernel::prelude::*;
 
-const CRC4_TABLE: [u8; 16] = [
+#[export_name = "crc4_tab"]
+static CRC4_TABLE: [u8; 16] = [
     0x0, 0x7, 0xe, 0x9, 0xb, 0xc, 0x5, 0x2, 0x1, 0x6, 0xf, 0x8, 0xa, 0xd, 0x4, 0x3,
 ];
 
@@ -51,20 +52,6 @@ pub extern "C" fn crc4(c: u8, x: u64, bits: core::ffi::c_int) -> u8 {
 kernel::export_c_symbol_gpl!(crc4);
 
 struct Crc4Module;
-
-impl kernel::Module for Crc4Module {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: Crc4Module,
-    name: "crc4",
-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "CRC4 calculations implemented in Rust",
-    license: "GPL",
-}
 
 #[cfg(CONFIG_KUNIT = "y")]
 #[kunit_tests(crc4_rust)]

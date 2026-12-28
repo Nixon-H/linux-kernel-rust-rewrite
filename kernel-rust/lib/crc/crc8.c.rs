@@ -119,20 +119,6 @@ kernel::export_c_symbol!(crc8);
 
 struct Crc8Module;
 
-impl kernel::Module for Crc8Module {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: Crc8Module,
-    name: "crc8",
-    authors: ["Broadcom Corporation", "Linux Rust migration contributors"],
-    description: "CRC8 (by Williams, Ross N.) function implemented in Rust",
-    license: "Dual BSD/GPL",
-}
-
 #[cfg(CONFIG_KUNIT = "y")]
 #[kunit_tests(crc8_rust)]
 mod tests {

@@ -33,6 +33,7 @@ const fn generate_crc7_be_table() -> Crc7Table {
     table
 }
 
+#[export_name = "crc7_be_syndrome_table"]
 static CRC7_BE_SYNDROME_TABLE: Crc7Table = generate_crc7_be_table();
 
 fn crc7_be_impl(mut crc: u8, data: &[u8]) -> u8 {
@@ -65,20 +66,6 @@ pub unsafe extern "C" fn crc7_be(crc: u8, buffer: *const u8, len: usize) -> u8 {
 kernel::export_c_symbol!(crc7_be);
 
 struct Crc7Module;
-
-impl kernel::Module for Crc7Module {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: Crc7Module,
-    name: "crc7",
-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "CRC7 calculations implemented in Rust",
-    license: "GPL",
-}
 
 #[cfg(CONFIG_KUNIT = "y")]
 #[kunit_tests(crc7_rust)]

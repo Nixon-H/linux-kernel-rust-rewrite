@@ -8,7 +8,8 @@ use kernel::prelude::*;
 const ANGLE_GEN: i32 = 39797;
 const PRECISION_SHIFT: i32 = 16;
 const NUM_ITER: usize = (PRECISION_SHIFT + 2) as usize;
-const ARCTAN_TABLE: [i32; NUM_ITER] = [
+#[export_name = "arctan_table"]
+static ARCTAN_TABLE: [i32; NUM_ITER] = [
     2949120, 1740967, 919879, 466945, 234379, 117304, 58666, 29335, 14668, 7334, 3667, 1833, 917,
     458, 229, 115, 57, 29,
 ];
@@ -83,20 +84,6 @@ pub unsafe extern "C" fn cordic_calc_iq(theta: i32) -> bindings::cordic_iq {
 kernel::export_c_symbol!(cordic_calc_iq);
 
 struct CordicModule;
-
-impl kernel::Module for CordicModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: CordicModule,
-    name: "cordic",
-    authors: ["Broadcom Corporation", "Linux Rust migration contributors"],
-    description: "Fixed-point CORDIC algorithm implemented in Rust",
-    license: "Dual BSD/GPL",
-}
 
 #[cfg(CONFIG_KUNIT = "y")]
 #[kunit_tests(cordic_rust)]

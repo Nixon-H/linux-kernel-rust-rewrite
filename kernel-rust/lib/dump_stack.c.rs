@@ -54,6 +54,7 @@ unsafe extern "C" {
 struct DumpStackArchDesc([u8; 128]);
 
 #[allow(non_upper_case_globals)]
+#[export_name = "dump_stack_arch_desc_str"]
 static mut dump_stack_arch_desc_str: DumpStackArchDesc = DumpStackArchDesc([0; 128]);
 
 // Mergeable string pool emitted in exact pristine order/offsets:

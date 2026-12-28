@@ -63,6 +63,8 @@ compile_error!("lib/extable.c semantics are not defined for this Rust target arc
     target_arch = "s390x",
     target_arch = "x86_64"
 ))]
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn swap_ex(a: *mut c_void, b: *mut c_void, _size: c_int) {
     let x = a.cast::<bindings::exception_table_entry>();
     let y = b.cast::<bindings::exception_table_entry>();
@@ -115,6 +117,8 @@ unsafe extern "C" fn swap_ex(a: *mut c_void, b: *mut c_void, _size: c_int) {
     }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn cmp_ex_sort(a: *const c_void, b: *const c_void) -> c_int {
     let x = a.cast::<bindings::exception_table_entry>();
     let y = b.cast::<bindings::exception_table_entry>();
@@ -130,6 +134,8 @@ unsafe extern "C" fn cmp_ex_sort(a: *const c_void, b: *const c_void) -> c_int {
     }
 }
 
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn cmp_ex_search(key: *const c_void, element: *const c_void) -> c_int {
     let key = key.cast::<c_ulong>();
     let element = element.cast::<bindings::exception_table_entry>();
@@ -264,22 +270,6 @@ pub unsafe extern "C" fn search_extable(
         )
         .cast::<bindings::exception_table_entry>()
     }
-}
-
-struct ExtableRust;
-
-impl kernel::Module for ExtableRust {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: ExtableRust,
-    name: "extable",
-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "Exception table sorting, trimming, and searching implemented in Rust",
-    license: "GPL",
 }
 
 #[cfg(CONFIG_KUNIT = "y")]
