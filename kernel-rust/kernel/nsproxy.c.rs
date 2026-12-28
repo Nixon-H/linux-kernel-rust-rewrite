@@ -160,22 +160,32 @@ unsafe fn rcu_read_lock() {
     }
 }
 
-/// rcu_read_unlock(): preempt-count decrement and zero-count slow path.
+// oracle emits __rcu_read_unlock as a LOCAL out-of-line function shared per-TU.
+// global_asm emission without .globl — local binding, exact instruction sequence,
+// no cross-object collision (composition doctrine 21).
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".type __rcu_read_unlock,@function",
+    "__rcu_read_unlock:",
+    "dec qword ptr gs:[rip + __preempt_count]",
+    "jne 2f",
+    "call preempt_schedule_thunk",
+    "2:",
+    "ret",
+    ".size __rcu_read_unlock, .-__rcu_read_unlock",
+    ".popsection",
+);
+
+extern "C" {
+    fn __rcu_read_unlock();
+    fn preempt_schedule_thunk();
+}
+
 #[inline(always)]
 unsafe fn rcu_read_unlock() {
-    let zf: u8;
-    unsafe {
-        core::arch::asm!(
-            "decq %gs:__preempt_count(%rip)",
-            "setz {zf}",
-            zf = out(reg_byte) zf,
-            options(nostack, att_syntax),
-        );
-        if zf != 0 {
-            core::arch::asm!("call preempt_schedule_thunk", options(att_syntax));
-        }
-    }
+    unsafe { __rcu_read_unlock() }
 }
+
 
 /// refcount_inc saturated-add composition (object-verified xadd form).
 #[inline(always)]

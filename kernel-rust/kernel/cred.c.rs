@@ -118,22 +118,31 @@ unsafe fn rcu_read_lock() {
     }
 }
 
-/// preempt_enable underpinning rcu_read_unlock in this PREEMPTION config.
+// oracle emits __rcu_read_unlock as a LOCAL out-of-line function shared per-TU.
+// global_asm emission without .globl — local binding, exact instruction sequence,
+// no cross-object collision (composition doctrine 21).
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".type __rcu_read_unlock,@function",
+    "__rcu_read_unlock:",
+    "dec qword ptr gs:[rip + __preempt_count]",
+    "jne 2f",
+    "call preempt_schedule_thunk",
+    "2:",
+    "ret",
+    ".size __rcu_read_unlock, .-__rcu_read_unlock",
+    ".popsection",
+);
+
+extern "C" {
+    fn __rcu_read_unlock();
+}
+
 #[inline(always)]
 unsafe fn rcu_read_unlock() {
-    let zf: u8;
-    unsafe {
-        core::arch::asm!(
-            "decq %gs:__preempt_count(%rip)",
-            "setz {zf}",
-            zf = out(reg_byte) zf,
-            options(nostack, att_syntax),
-        );
-        if zf != 0 {
-            core::arch::asm!("call preempt_schedule_thunk", options(att_syntax));
-        }
-    }
+    unsafe { __rcu_read_unlock() }
 }
+
 
 /// x86 BUG_ON trap composition used even with CONFIG_BUG unset here.
 #[inline(always)]
@@ -143,22 +152,37 @@ unsafe fn bug_on(cond: bool) {
     }
 }
 
-/// refcount_inc saturated-add composition (object-verified xadd form).
-#[inline(always)]
-unsafe fn refcount_inc_saturated(refc: *mut i32) {
-    let mut old: i32 = 1;
-    unsafe {
-        core::arch::asm!(
-            "lock xadd [{1}], {0:e}",
-            inout(reg) old,
-            in(reg) refc,
-        );
-    }
-    if old == 0 {
-        unsafe { refcount_warn_saturate(refc, 2) };
-    } else if (old.wrapping_add(1) | old) < 0 {
-        unsafe { refcount_warn_saturate(refc, 1) };
-    }
+// refcount_inc — oracle composition fully decoded from cred.o disassembly:
+//   mov eax,1; lock xadd [rdi],eax; mov esi,2; test eax,eax; je warn;
+//   lea edx,[rax+1]; or edx,eax; jns done; mov esi,1; warn: jmp
+//   refcount_warn_saturate; done: ret
+// Emitted local-out-of-line in MULTIPLE translation units kernel-wide (static
+// inline from refcount.h) — no_mangle global emission collides at link
+// (user.o/nsproxy.o emit it too — doctrine 21). global_asm local emission is
+// the correct replication: exact instructions, LOCAL binding, no collision.
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".type refcount_inc,@function",
+    "refcount_inc:",
+    "mov eax, 1",
+    "lock xadd [rdi], eax",
+    "mov esi, 2",
+    "test eax, eax",
+    "je 1f",
+    "lea edx, [rax+1]",
+    "or edx, eax",
+    "jns 2f",
+    "mov esi, 1",
+    "1:",
+    "jmp refcount_warn_saturate",
+    "2:",
+    "ret",
+    ".size refcount_inc, .-refcount_inc",
+    ".popsection",
+);
+
+extern "C" {
+    fn refcount_inc(refc: *mut i32);
 }
 
 /// refcount_dec_and_test composition.  REFCOUNT_SUB_UAF is kind 3.
@@ -307,7 +331,9 @@ unsafe fn get_cred_many(cred: *mut u8, nr: i32) -> *mut u8 {
 
 /// put_cred_many() inline composition (file-local helper in the object).
 #[inline(always)]
-unsafe fn put_cred_many(cred: *mut u8, nr: i32) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn put_cred_many(cred: *mut u8, nr: i32) {
     unsafe {
         if !cred.is_null() && atomic_long_sub_and_test(cred, nr as i64) {
             __put_cred(cred);
@@ -317,7 +343,9 @@ unsafe fn put_cred_many(cred: *mut u8, nr: i32) {
 
 /// put_cred() inline composition.
 #[inline(always)]
-unsafe fn put_cred(cred: *mut u8) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn put_cred(cred: *mut u8) {
     unsafe { put_cred_many(cred, 1) };
 }
 
@@ -326,6 +354,8 @@ unsafe fn put_cred(cred: *mut u8) {
 /// # Safety
 ///
 /// RCU callback context; `rcu` must be cred+0x78.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn put_cred_rcu(rcu: *mut c_void) {
     unsafe {
         let rcu_u = rcu as *mut u8;
@@ -465,8 +495,8 @@ pub unsafe extern "C" fn prepare_creds() -> *mut u8 {
         core::ptr::write(new.add(CRED_NON_RCU) as *mut i32, 0);
         core::ptr::write(new as *mut i64, 1);
 
-        refcount_inc_saturated(core::ptr::read(new.add(CRED_GROUP_INFO) as *const *mut i32));
-        refcount_inc_saturated(core::ptr::read(new.add(CRED_USER) as *const *mut i32));
+        refcount_inc(core::ptr::read(new.add(CRED_GROUP_INFO) as *const *mut i32));
+        refcount_inc(core::ptr::read(new.add(CRED_USER) as *const *mut i32));
 
         let ucounts = core::ptr::read(new.add(CRED_UCOUNTS) as *const *mut u8);
         let ucounts = get_ucounts(ucounts);
@@ -746,8 +776,8 @@ pub unsafe extern "C" fn prepare_kernel_cred(daemon: *mut u8) -> *mut u8 {
         core::ptr::write(new.add(CRED_NON_RCU) as *mut i32, 0);
         core::ptr::write(new as *mut i64, 1);
 
-        refcount_inc_saturated(core::ptr::read(new.add(CRED_USER) as *const *mut i32));
-        refcount_inc_saturated(core::ptr::read(new.add(CRED_GROUP_INFO) as *const *mut i32));
+        refcount_inc(core::ptr::read(new.add(CRED_USER) as *const *mut i32));
+        refcount_inc(core::ptr::read(new.add(CRED_GROUP_INFO) as *const *mut i32));
 
         let ucounts = core::ptr::read(new.add(CRED_UCOUNTS) as *const *mut u8);
         let ucounts = get_ucounts(ucounts);

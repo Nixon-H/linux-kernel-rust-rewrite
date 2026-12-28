@@ -202,17 +202,17 @@ unsafe fn __do_sys_msync(mut start: c_ulong, mut len: c_ulong, flags: c_int) -> 
 }
 
 /// __se_sys_msync — type-sanitizing trampoline (batch-0197 template).
-#[no_mangle]
-pub unsafe extern "C" fn __se_sys_msync(start: c_ulong, len: c_ulong, flags: c_ulong) -> c_long {
+// oracle truth: the syscall chain inlines completely — only __x64_sys_msync
+// survives as a symbol. inline(always)+private reproduces that exactly.
+#[inline(always)]
+unsafe fn __se_sys_msync(start: c_ulong, len: c_ulong, flags: c_ulong) -> c_long {
     unsafe { __do_sys_msync(start, len, flags as c_int) }
 }
 
 /// sys_msync — upstream an exact alias of __se_sys_msync.
 /// Separate-but-identical emission; see batch-0197 adaptation note.
-#[no_mangle]
-pub unsafe extern "C" fn sys_msync(start: c_ulong, len: c_ulong, flags: c_ulong) -> c_long {
-    unsafe { __se_sys_msync(start, len, flags) }
-}
+// sys_personality-class note: sys_msys upstream aliases __se_sys_msync;
+// with the full chain inlined, no sys_msync symbol exists in the oracle.
 
 /// __x64_sys_msync — x86 syscall-table entry: di/si/dx extraction exactly
 /// per SC_X86_64_REGS_TO_ARGS for three arguments.

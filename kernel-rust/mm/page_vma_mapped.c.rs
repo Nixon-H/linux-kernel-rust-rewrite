@@ -170,21 +170,32 @@ unsafe fn pgtable_l5_enabled() -> bool {
     out != 0
 }
 
-/// rcu_read_unlock() — preempt-count decrement plus the conditional
-/// preempt_schedule_thunk slow path (banked composition).
+// oracle emits __rcu_read_unlock as a LOCAL out-of-line function shared per-TU.
+// global_asm emission without .globl — local binding, exact instruction sequence,
+// no cross-object collision (composition doctrine 21).
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".type __rcu_read_unlock,@function",
+    "__rcu_read_unlock:",
+    "dec qword ptr gs:[rip + __preempt_count]",
+    "jne 2f",
+    "call preempt_schedule_thunk",
+    "2:",
+    "ret",
+    ".size __rcu_read_unlock, .-__rcu_read_unlock",
+    ".popsection",
+);
+
+extern "C" {
+    fn __rcu_read_unlock();
+    fn preempt_schedule_thunk();
+}
+
 #[inline(always)]
 unsafe fn rcu_read_unlock() {
-    unsafe {
-        core::arch::asm!(
-            "decq %gs:__preempt_count(%rip)",
-            "jne 1f",
-            "call preempt_schedule_thunk",
-            "1:",
-            options(att_syntax, nostack),
-            clobber_abi("C"),
-        );
-    }
+    unsafe { __rcu_read_unlock() }
 }
+
 
 /// pte_unmap() — exactly rcu_read_unlock() with no HIGHPTE.
 #[inline(always)]
@@ -393,8 +404,11 @@ unsafe fn pmd_offset(pud: *mut c_ulong, addr: c_ulong) -> *mut bindings::pmd_t {
 /// step_forward() — exact upstream composition with wrapping arithmetic.
 /// Emitted as an out-of-line local in the pristine object; the local-symbol
 /// emission is not ABI-relevant so it is a plain inline here.
-#[inline(always)]
-unsafe fn step_forward(pvmw: *mut page_vma_mapped_walk, size: c_ulong) {
+// oracle emits step_forward as a local out-of-line — unique to this TU
+// tree-wide, so no_mangle carries no collision risk (verified).
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn step_forward(pvmw: *mut page_vma_mapped_walk, size: c_ulong) {
     unsafe {
         let addr = (*pvmw)
             .address

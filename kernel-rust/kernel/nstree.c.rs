@@ -126,20 +126,32 @@ unsafe fn rcu_read_lock() {
     }
 }
 
-/// rcu_read_unlock().
+// oracle emits __rcu_read_unlock as a LOCAL out-of-line function shared per-TU.
+// global_asm emission without .globl — local binding, exact instruction sequence,
+// no cross-object collision (composition doctrine 21).
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".type __rcu_read_unlock,@function",
+    "__rcu_read_unlock:",
+    "dec qword ptr gs:[rip + __preempt_count]",
+    "jne 2f",
+    "call preempt_schedule_thunk",
+    "2:",
+    "ret",
+    ".size __rcu_read_unlock, .-__rcu_read_unlock",
+    ".popsection",
+);
+
+extern "C" {
+    fn __rcu_read_unlock();
+    fn preempt_schedule_thunk();
+}
+
 #[inline(always)]
 unsafe fn rcu_read_unlock() {
-    unsafe {
-        core::arch::asm!(
-            "decq %gs:__preempt_count(%rip)",
-            "jne 1f",
-            "call preempt_schedule_thunk",
-            "1:",
-            options(att_syntax, nostack),
-            clobber_abi("C"),
-        );
-    }
+    unsafe { __rcu_read_unlock() }
 }
+
 
 /// seqlock pointers — seqcount@0, spinlock@4 of the cacheline-aligned
 /// ns_tree_lock object.
@@ -762,8 +774,11 @@ unsafe fn ns_unified_tree_lookup_rcu(ns_id: u64) -> *mut c_void {
     }
 }
 
-/// __ns_tree_lookup_rcu (upstream static).
-unsafe fn ns_tree_lookup_rcu_impl(ns_id: u64, ns_type: c_int) -> *mut c_void {
+/// __ns_tree_lookup_rcu (upstream static) — oracle emits local out-of-line;
+/// unique name tree-wide, no collision risk.
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn __ns_tree_lookup_rcu(ns_id: u64, ns_type: c_int) -> *mut c_void {
     unsafe {
         let ns_tree = ns_tree_from_type(ns_type);
         if ns_tree.is_null() {
@@ -793,7 +808,7 @@ pub unsafe extern "C" fn ns_tree_lookup_rcu(ns_id: u64, ns_type: c_int) -> *mut 
     unsafe {
         // RCU_LOCKDEP_WARN compiles out in this config.
         if ns_type != 0 {
-            return ns_tree_lookup_rcu_impl(ns_id, ns_type);
+            return __ns_tree_lookup_rcu(ns_id, ns_type);
         }
         ns_unified_tree_lookup_rcu(ns_id)
     }

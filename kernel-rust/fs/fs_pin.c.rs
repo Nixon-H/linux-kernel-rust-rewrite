@@ -28,6 +28,7 @@ extern "C" {
     fn _raw_spin_lock_irq(lock: *mut core::ffi::c_void);
     fn _raw_spin_unlock_irq(lock: *mut core::ffi::c_void);
     fn preempt_schedule_thunk();
+    fn __rcu_read_unlock();
     fn schedule();
     fn default_wake_function(wait: *mut WaitQueueEntry, mode: u32, sync: c_int, key: *mut core::ffi::c_void) -> c_int;
     fn __wake_up_locked(head: *mut core::ffi::c_void, mode: u32, nr: c_int);
@@ -98,26 +99,23 @@ unsafe fn rcu_read_lock() {
     }
 }
 
-/// __rcu_read_unlock — oracle emits this as a LOCAL function in-object:
-/// decq %gs:__preempt_count; jne skip; call preempt_schedule_thunk; ret.
-/// inline(never) preserves the out-of-line emission exactly.
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn __rcu_read_unlock() {
-    unsafe {
-        // single-block composition — byte-exact oracle replication:
-        // decq %gs:__preempt_count; jne over the thunk call. clobber_abi("C")
-        // covers the call's register effects exactly like any extern call.
-        core::arch::asm!(
-            "dec qword ptr gs:[rip + __preempt_count]",
-            "jne 2f",
-            "call preempt_schedule_thunk",
-            "2:",
-            options(nostack),
-            clobber_abi("C"),
-        );
-    }
-}
+// __rcu_read_unlock — oracle emits this as a LOCAL function in-object.
+// Multiple translation units instantiate it independently — a no_mangle
+// (global) emission collides at link time (proven: logic_pio conflict).
+// Correct composition: global_asm local emission — exact instruction
+// sequence, exact LOCAL binding class, no symbol collision.
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".type __rcu_read_unlock,@function",
+    "__rcu_read_unlock:",
+    "dec qword ptr gs:[rip + __preempt_count]",
+    "jne 2f",
+    "call preempt_schedule_thunk",
+    "2:",
+    "ret",
+    ".size __rcu_read_unlock, .-__rcu_read_unlock",
+    ".popsection",
+);
 
 /// set_current_state — xchg composition exactly as the oracle.
 #[inline(always)]

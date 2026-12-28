@@ -87,23 +87,27 @@ unsafe fn rcu_read_lock() {
     }
 }
 
-// oracle emits __rcu_read_unlock as a local out-of-line function —
-// inline(never)+no_mangle reproduces that emission exactly (fs_pin doctrine).
-// composition: single asm block — decq, jne over the thunk call on dec-flags.
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn __rcu_read_unlock() {
-    unsafe {
-        core::arch::asm!(
-            "decq %gs:__preempt_count(%rip)",
-            "jne 2f",
-            "call preempt_schedule_thunk",
-            "2:",
-            options(att_syntax, nostack),
-            clobber_abi("C"),
-        );
-    }
+// oracle emits __rcu_read_unlock as a LOCAL out-of-line function — multiple
+// translation units instantiate it independently, so no_mangle (global binding)
+// collides at link time. Correct composition: global_asm emission without
+// .globl — local binding, exact name, exact instruction sequence.
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".type __rcu_read_unlock,@function",
+    "__rcu_read_unlock:",
+    "dec qword ptr gs:[rip + __preempt_count]",
+    "jne 2f",
+    "call preempt_schedule_thunk",
+    "2:",
+    "ret",
+    ".size __rcu_read_unlock, .-__rcu_read_unlock",
+    ".popsection",
+);
+
+extern "C" {
+    fn __rcu_read_unlock();
 }
+
 #[inline(always)]
 unsafe fn rcu_read_unlock() {
     unsafe { __rcu_read_unlock() }
