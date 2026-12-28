@@ -212,7 +212,9 @@ unsafe fn rcu_read_lock() {
 
 /// Out-of-line __rcu_read_unlock composition used by the C object.
 #[inline(never)]
-unsafe fn __rcu_read_unlock() {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn __rcu_read_unlock() {
     let zf: u8;
     unsafe {
         core::arch::asm!(
@@ -549,7 +551,9 @@ pub unsafe extern "C" fn add_kallsyms(module: *mut c_void, info: *mut c_void) {
 pub unsafe extern "C" fn init_build_id(_module: *mut c_void, _info: *mut c_void) {}
 
 /// Given a module and address, find the closest preceding meaningful symbol.
-unsafe fn find_kallsyms_symbol(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn find_kallsyms_symbol(
     module: *mut c_void,
     addr: usize,
     size: *mut usize,

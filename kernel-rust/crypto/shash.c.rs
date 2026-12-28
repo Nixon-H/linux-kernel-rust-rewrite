@@ -310,7 +310,9 @@ unsafe extern "C" fn shash_no_setkey(_tfm: *mut crypto_tfm, _key: *const u8, _ke
 }
 kernel::export_c_symbol_gpl!(shash_no_setkey);
 
-unsafe fn shash_set_needkey(tfm: *mut crypto_tfm, alg: *mut u8) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn shash_set_needkey(tfm: *mut crypto_tfm, alg: *mut u8) {
     // crypto_shash_alg_needs_key — object-verified: cmpq shash_no_setkey at
     // alg+0x48, testb $0x40 at alg+0x91 (OPTIONAL_KEY bit 0x4000)
     let setkey = unsafe { *((alg as *mut u8).add(0x48) as *const usize) };

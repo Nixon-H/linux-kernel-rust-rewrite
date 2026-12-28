@@ -169,7 +169,9 @@ unsafe fn jiffies() -> c_ulong {
 
 /// try_one_irq — Recovery handler for misrouted interrupts.
 /// Exact transcription; guard adaptation documented in the header.
-unsafe fn try_one_irq(desc: *mut bindings::irq_desc, force: bool) -> bool {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn try_one_irq(desc: *mut bindings::irq_desc, force: bool) -> bool {
     unsafe {
         let mut ret = false;
         bindings::raw_spin_lock(core::ptr::addr_of_mut!((*desc).lock));
@@ -219,7 +221,9 @@ unsafe fn try_one_irq(desc: *mut bindings::irq_desc, force: bool) -> bool {
 }
 
 /// misrouted_irq — exact transcription.
-unsafe fn misrouted_irq(irq: c_int) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn misrouted_irq(irq: c_int) -> c_int {
     unsafe {
         let mut ok: c_int = 0;
         if bindings::atomic_inc_return(core::ptr::addr_of_mut!(IRQ_POLL_ACTIVE)) != 1 {

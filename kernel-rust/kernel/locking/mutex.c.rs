@@ -240,7 +240,9 @@ unsafe fn fatal_signal_pending(p: *mut u8) -> bool {
 
 /// signal_pending_state() exact transcription.
 #[inline(never)]
-unsafe fn signal_pending_state(state: c_uint, p: *mut u8) -> bool {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn signal_pending_state(state: c_uint, p: *mut u8) -> bool {
     unsafe {
         if state & (TASK_INTERRUPTIBLE | TASK_WAKEKILL) == 0 {
             return false;
@@ -393,7 +395,9 @@ struct list_head {
 
 /// list_add_tail(new, head) — __list_add(new, head->prev, head) with validation.
 #[inline(never)]
-unsafe fn list_add_tail(new: *mut list_head, head: *mut list_head) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn list_add_tail(new: *mut list_head, head: *mut list_head) {
     unsafe {
         let prev = (*head).prev;
         if __list_add_valid_or_report(
@@ -1006,7 +1010,9 @@ unsafe fn ww_mutex_spin_on_owner(lock: *mut u8, ww_ctx: *mut u8, waiter: *mut mu
 /// mutex_spin_on_owner() — spin while the owner is running.
 /// "owner" is entirely speculative and not reliable.
 #[inline(never)]
-unsafe fn mutex_spin_on_owner(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn mutex_spin_on_owner(
     lock: *mut u8,
     owner: *mut u8,
     ww_ctx: *mut u8,
@@ -1033,7 +1039,9 @@ unsafe fn mutex_spin_on_owner(
 
 /// mutex_can_spin_on_owner() — initial check for entering the spin loop.
 #[inline(never)]
-unsafe fn mutex_can_spin_on_owner(lock: *mut u8) -> bool {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn mutex_can_spin_on_owner(lock: *mut u8) -> bool {
     unsafe {
         if need_resched() {
             return false;
@@ -1114,7 +1122,9 @@ unsafe fn wake_q_init(head: *mut u64) {
 /// raw_spin_unlock_irqrestore_wake() — preempt-guarded unlock + wake_up_q
 /// + wake_q reinit, exactly per include/linux/sched/wake_q.h.
 #[inline(never)]
-unsafe fn raw_spin_unlock_irqrestore_wake(lock: *mut c_void, flags: c_ulong, wake_q: *mut c_void) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn raw_spin_unlock_irqrestore_wake(lock: *mut c_void, flags: c_ulong, wake_q: *mut c_void) {
     unsafe {
         preempt_disable();
         _raw_spin_unlock_irqrestore(lock, flags);

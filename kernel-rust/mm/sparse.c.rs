@@ -214,7 +214,9 @@ unsafe fn present_section(section: *const c_ulong) -> bool {
 /// next_present_section_nr — outlined in .text.unlikely like upstream.
 #[inline(never)]
 #[link_section = ".text.unlikely"]
-unsafe fn next_present_section_nr(mut section_nr: c_ulong) -> c_ulong {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn next_present_section_nr(mut section_nr: c_ulong) -> c_ulong {
     loop {
         section_nr = section_nr.wrapping_add(1);
         if !(section_nr <= unsafe { highest_present_section_nr_storage }) {
@@ -235,7 +237,9 @@ unsafe fn first_present_section_nr() -> c_ulong {
 /// sparse_index_alloc — noinline __ref composition.
 #[inline(never)]
 #[link_section = ".ref.text"]
-unsafe fn sparse_index_alloc(nid: c_int) -> *mut c_void {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn sparse_index_alloc(nid: c_int) -> *mut c_void {
     if unsafe { slab_is_available() } {
         let cache = unsafe {
             let base = &kmalloc_caches_base as *const u8;
@@ -476,7 +480,9 @@ unsafe fn sparse_usage_fini() {
 /// sparse_init_nid — outlined static exactly like upstream.
 #[inline(never)]
 #[link_section = ".init.text"]
-unsafe fn sparse_init_nid(nid: c_int, pnum_begin: c_ulong, pnum_end: c_ulong, map_count: c_ulong) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn sparse_init_nid(nid: c_int, pnum_begin: c_ulong, pnum_end: c_ulong, map_count: c_ulong) {
     if unsafe { sparse_usage_init(nid, map_count) } != 0 {
         unsafe { panic(&fmt_usemap as *const u8, nid) };
     }

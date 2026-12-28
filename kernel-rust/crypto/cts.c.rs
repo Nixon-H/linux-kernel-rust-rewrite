@@ -626,7 +626,9 @@ unsafe fn rctx_subreq(rctx: *mut u8) -> *mut u8 {
 /// skcipher_request sizeof = 0x58 hmm — object-verified below; placeholder
 /// algebra transcribed literally — LLVM folds identically.
 #[inline]
-unsafe fn crypto_cts_reqctx_space(req: *mut c_void) -> *mut u8 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn crypto_cts_reqctx_space(req: *mut c_void) -> *mut u8 {
     let rctx = unsafe { skcipher_request_ctx_cts(req) };
     let base_tfm = unsafe { *((req as *mut u8).add(0x40) as *mut *mut crypto_tfm) };
     let tfm = (base_tfm as *mut u8).wrapping_sub(0x8) as *mut crypto_skcipher;

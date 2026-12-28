@@ -500,7 +500,9 @@ unsafe fn crypto_scomp_decompress(scomp: *mut c_void, src: *const u8, slen: c_ui
     }
 }
 
-unsafe fn scomp_acomp_comp_decomp(req: *mut acomp_req, dir: c_int) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn scomp_acomp_comp_decomp(req: *mut acomp_req, dir: c_int) -> c_int {
     unsafe {
         // crypto_acomp_reqtfm = __crypto_acomp_tfm(req->base.tfm) —
         // container_of(tfm, crypto_acomp, base) — base@0x18 → tfm - 0x18.

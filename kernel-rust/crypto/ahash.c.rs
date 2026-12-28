@@ -450,7 +450,9 @@ unsafe fn sg_next(sg: *mut scatterlist) -> *mut scatterlist {
 }
 
 #[inline]
-unsafe fn sg_set_buf(sg: *mut scatterlist, buf: *const c_void, len: c_uint) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn sg_set_buf(sg: *mut scatterlist, buf: *const c_void, len: c_uint) {
     // sg_set_page(sg, virt_to_page(buf), len, offset_in_page(buf)).
     // x86_64 virt_to_page: phys = buf - page_offset_base + phys_base;
     // pfn = phys >> 12; page = vmemmap_base + pfn * sizeof(struct page)=0x40.
@@ -531,7 +533,9 @@ unsafe fn hash_walk_next(walk: *mut crypto_hash_walk) -> c_int {
     }
 }
 
-unsafe fn hash_walk_new_entry(walk: *mut crypto_hash_walk) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn hash_walk_new_entry(walk: *mut crypto_hash_walk) -> c_int {
     unsafe {
         let sg = (*walk).sg;
         (*walk).offset = (*sg).offset;
@@ -788,7 +792,9 @@ unsafe fn shash_get_flags(shash: *mut c_void) -> u32 {
 // ---------------------------------------------------------------------------
 
 #[inline]
-unsafe fn ahash_op_done(data: *mut c_void, err: c_int, finish: unsafe fn(*mut ahash_request, c_int) -> c_int) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ahash_op_done(data: *mut c_void, err: c_int, finish: unsafe fn(*mut ahash_request, c_int) -> c_int) {
     unsafe {
         let areq = data as *mut ahash_request;
         let compl = (*areq).saved_complete;
@@ -830,7 +836,9 @@ unsafe fn ahash_restore_req(req: *mut ahash_request) {
 // crypto_ahash_update/finup/digest/export/import/final/init — the op-chain
 // dispatch helpers call these recursively; forward declarations via fn ptrs.
 
-unsafe fn ahash_do_req_chain(req: *mut ahash_request, op: *const c_void) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ahash_do_req_chain(req: *mut ahash_request, op: *const c_void) -> c_int {
     unsafe {
         let tfm = ahash_reqtfm(req);
         let opf: unsafe extern "C" fn(*mut ahash_request) -> c_int = core::mem::transmute(op);
@@ -903,7 +911,9 @@ unsafe extern "C" fn ahash_update_done(data: *mut c_void, err: c_int) {
     unsafe { ahash_op_done(data, err, ahash_update_finish) }
 }
 
-unsafe fn ahash_update_finish(req: *mut ahash_request, err: c_int) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ahash_update_finish(req: *mut ahash_request, err: c_int) -> c_int {
     unsafe {
         let tfm = ahash_reqtfm(req);
         let nonzero = ahash_final_nonzero(tfm);
@@ -1003,7 +1013,9 @@ pub unsafe extern "C" fn crypto_ahash_update(req: *mut ahash_request) -> c_int {
     }
 }
 
-unsafe fn ahash_finup_finish(req: *mut ahash_request, err: c_int) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ahash_finup_finish(req: *mut ahash_request, err: c_int) -> c_int {
     unsafe {
         let tfm = ahash_reqtfm(req);
         let mut blenp = ahash_request_ctx(req);
@@ -1120,7 +1132,9 @@ unsafe extern "C" fn ahash_def_finup_done2(data: *mut c_void, err: c_int) {
     }
 }
 
-unsafe fn ahash_def_finup_finish1(req: *mut ahash_request, err: c_int) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ahash_def_finup_finish1(req: *mut ahash_request, err: c_int) -> c_int {
     unsafe {
         let tfm = ahash_reqtfm(req);
         let mut err = err;
@@ -1465,7 +1479,9 @@ pub static crypto_ahash_type: crypto_type = crypto_type {
     algsize: 0x68,  // offsetof(struct ahash_alg, halg.base) probe-verified
 };
 
-unsafe fn ahash_prepare_alg(alg: *mut ahash_alg) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ahash_prepare_alg(alg: *mut ahash_alg) -> c_int {
     unsafe {
         let base = &mut (*alg).halg.base as *mut crypto_alg;
 

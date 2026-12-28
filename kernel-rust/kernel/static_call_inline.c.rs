@@ -568,7 +568,9 @@ unsafe fn static_call_add_module(module: *mut bindings::module) -> c_int {
     }
 }
 
-unsafe fn static_call_del_module(module: *mut bindings::module) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn static_call_del_module(module: *mut bindings::module) {
     unsafe {
         let start = (*module).static_call_sites;
         let stop = start.offset((*module).num_static_call_sites as isize);

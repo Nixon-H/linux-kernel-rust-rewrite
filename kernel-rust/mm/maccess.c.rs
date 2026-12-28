@@ -47,7 +47,9 @@ unsafe fn get_current() -> *mut bindings::task_struct {
 
 /// pagefault_disable(): increment then compiler barrier.
 #[inline(always)]
-unsafe fn pagefault_disable() {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn pagefault_disable() {
     unsafe {
         // task_struct::pagefault_disabled is at 0x79c in this exact config;
         // use the same memory RMW instruction shape as the C object.
@@ -62,7 +64,9 @@ unsafe fn pagefault_disable() {
 
 /// pagefault_enable(): compiler barrier then decrement.
 #[inline(always)]
-unsafe fn pagefault_enable() {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn pagefault_enable() {
     compiler_fence(Ordering::SeqCst);
     unsafe {
         core::arch::asm!(

@@ -191,7 +191,9 @@ unsafe fn list_first_entry_global() -> *mut AsyncEntry {
 }
 
 /// lowest_in_progress — exact.
-unsafe fn lowest_in_progress(domain: *mut AsyncDomain) -> AsyncCookie {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn lowest_in_progress(domain: *mut AsyncDomain) -> AsyncCookie {
     unsafe {
         let mut first: *mut AsyncEntry = core::ptr::null_mut();
         let mut ret = ASYNC_COOKIE_MAX;

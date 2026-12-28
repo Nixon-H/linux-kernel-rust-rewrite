@@ -171,7 +171,9 @@ unsafe fn freader_put_folio(r: *mut Freader) {
     }
 }
 
-unsafe fn freader_get_folio(r: *mut Freader, file_off: i64) -> i32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn freader_get_folio(r: *mut Freader, file_off: i64) -> i32 {
     unsafe {
         if !(*r).folio.is_null()
             && file_off as u64 >= (*r).folio_off
@@ -299,7 +301,9 @@ unsafe fn read_once_u32(p: *const u32) -> u32 {
     unsafe { core::ptr::read_volatile(p) }
 }
 
-unsafe fn parse_build_id(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn parse_build_id(
     r: *mut Freader, build_id: *mut u8, size: *mut u32, note_off: i64, note_size: u32,
 ) -> i32 {
     unsafe {

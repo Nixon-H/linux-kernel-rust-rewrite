@@ -359,7 +359,9 @@ unsafe fn ot_kfree(test: *mut OtTest, ptr: *mut c_void, size: i64) {
     }
 }
 
-unsafe fn ot_mem_report(test: *mut OtTest) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ot_mem_report(test: *mut OtTest) {
     unsafe {
         let name = core::ffi::CStr::from_ptr((*test).name as *const i8);
         pr_info!("memory allocation summary for {}\n", core::str::from_utf8_unchecked(name.to_bytes()));
@@ -472,7 +474,9 @@ unsafe fn ot_init_hrtimer(item: *mut OtItem, hrtimer_ms: u64) -> i32 {
     0
 }
 
-unsafe fn ot_init_cpu_item(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ot_init_cpu_item(
     item: *mut OtItem,
     test: *mut OtTest,
     pool: *mut bindings::objpool_head,
@@ -526,7 +530,9 @@ unsafe extern "C" fn ot_thread_worker(arg: *mut c_void) -> i32 {
 
 // ---------- performance report ----------
 
-unsafe fn ot_perf_report(test: *mut OtTest, duration: u64) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ot_perf_report(test: *mut OtTest, duration: u64) {
     unsafe {
         let mut normal = OtObjStat { nhits: 0, nmiss: 0 };
         let mut irq = OtObjStat { nhits: 0, nmiss: 0 };
@@ -575,7 +581,9 @@ unsafe fn ot_perf_report(test: *mut OtTest, duration: u64) {
 
 // ---------- synchronous test machinery ----------
 
-unsafe fn ot_init_sync_m0(test: *mut OtTest) -> *mut OtContext {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ot_init_sync_m0(test: *mut OtTest) -> *mut OtContext {
     unsafe {
         let max = (num_possible_cpus() << 3) as i32;
         let mut gfp = bindings::GFP_KERNEL;
@@ -619,7 +627,9 @@ unsafe fn ot_fini_sync(sop: *mut OtContext) {
 
 /// ot_bulk_sync — exact: pop bulk[irq] objects, optional thread-context
 /// delay, then push back with hit/miss accounting.
-unsafe fn ot_bulk_sync(item: *mut OtItem, irq: i32) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ot_bulk_sync(item: *mut OtItem, irq: i32) {
     unsafe {
         let mut nods: [*mut OtNode; OT_NR_MAX_BULK] = [core::ptr::null_mut(); OT_NR_MAX_BULK];
         let mut i: i32 = 0;
@@ -772,7 +782,9 @@ unsafe extern "C" fn ot_objpool_release(head: *mut bindings::objpool_head, conte
     0
 }
 
-unsafe fn ot_init_async_m0(test: *mut OtTest) -> *mut OtContext {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ot_init_async_m0(test: *mut OtTest) -> *mut OtContext {
     unsafe {
         let max = (num_possible_cpus() << 3) as i32;
         let mut gfp = bindings::GFP_KERNEL;
@@ -826,7 +838,9 @@ unsafe fn ot_nod_recycle(on: *mut OtNode, pool: *mut bindings::objpool_head, rel
     }
 }
 
-unsafe fn ot_bulk_async(item: *mut OtItem, irq: i32) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ot_bulk_async(item: *mut OtItem, irq: i32) {
     unsafe {
         let test = (*item).test;
         let mut nods: [*mut OtNode; OT_NR_MAX_BULK] = [core::ptr::null_mut(); OT_NR_MAX_BULK];

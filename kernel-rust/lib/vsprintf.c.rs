@@ -47,7 +47,9 @@ const KSTRTOX_OVERFLOW: u32 = 1 << 31;
 
 /// `simple_strntoull` — exact transcription including the FIXME comment
 /// semantics: cp advances by digits-count masked of the overflow bit.
-unsafe fn simple_strntoull(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn simple_strntoull(
     startp: *const c_char,
     endp: *mut *mut c_char,
     base: u32,
@@ -116,7 +118,9 @@ pub unsafe extern "C" fn simple_strtol(
 }
 
 /// `simple_strntoll` — exact: the documented max_chars edge semantics.
-unsafe fn simple_strntoll(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn simple_strntoll(
     cp: *const c_char,
     endp: *mut *mut c_char,
     base: u32,
@@ -196,7 +200,9 @@ unsafe fn write_decpair(buf: *mut c_char, idx: u32) {
 /// `put_dec_trunc8` — exact transcription of the goto cascade as nested
 /// conditional flow. Write order and arithmetic exact. Caller contract:
 /// 1 <= r < 10^8 (prints a single '0' even if r == 0 per upstream comment).
-unsafe fn put_dec_trunc8(buf: *mut c_char, mut r: u32) -> *mut c_char {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn put_dec_trunc8(buf: *mut c_char, mut r: u32) -> *mut c_char {
     unsafe {
         let mut buf = buf;
         if r >= 100 {
@@ -229,7 +235,9 @@ unsafe fn put_dec_trunc8(buf: *mut c_char, mut r: u32) -> *mut c_char {
 }
 
 /// `put_dec_full8` — exact: four unconditional pair writes, 0 <= r < 10^8.
-unsafe fn put_dec_full8(buf: *mut c_char, r: u32) -> *mut c_char {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn put_dec_full8(buf: *mut c_char, r: u32) -> *mut c_char {
     unsafe {
         let mut buf = buf;
         let q = ((r as u64 * 0x28f5c29u64) >> 32) as u32;
@@ -260,7 +268,9 @@ fn do_div(n: &mut u64, base: u64) -> u64 {
 }
 
 /// `put_dec` — exact x86-64 branch.
-unsafe fn put_dec(buf: *mut c_char, mut n: u64) -> *mut c_char {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn put_dec(buf: *mut c_char, mut n: u64) -> *mut c_char {
     unsafe {
         let mut buf = buf;
         if n >= 100 * 1000 * 1000 {
@@ -370,7 +380,9 @@ unsafe extern "C" {
 /// preserve the upstream pre-decrement iteration (off-by-one semantics
 /// included: `--field_width >= 0` iterates field_width+1 decrements worth
 /// of body executions only while the pre-decremented value stays >= 0).
-unsafe fn number(buf: *mut c_char, end: *mut c_char, mut num: u64, spec: PrintfSpec) -> *mut c_char {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn number(buf: *mut c_char, end: *mut c_char, mut num: u64, spec: PrintfSpec) -> *mut c_char {
     unsafe {
         // put_dec requires 2-byte alignment of the buffer
         let mut tmp = [0u8; 24];
@@ -567,7 +579,9 @@ unsafe fn move_right(buf: *mut c_char, end: *mut c_char, len: u32, spaces: u32) 
 
 /// `widen_string` — exact: early return on fit, move_right for right
 /// justification, post-decrement space loop for left.
-unsafe fn widen_string(buf: *mut c_char, n: i32, end: *mut c_char, spec: PrintfSpec) -> *mut c_char {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn widen_string(buf: *mut c_char, n: i32, end: *mut c_char, spec: PrintfSpec) -> *mut c_char {
     unsafe {
         let mut buf = buf;
         if n >= spec.field_width {
@@ -598,7 +612,9 @@ unsafe fn widen_string(buf: *mut c_char, n: i32, end: *mut c_char, spec: PrintfS
 /// `string_nocheck` — exact including the post-decrement precision loop:
 /// precision -1 scans until NUL by design (lim never compares equal to
 /// zero on the unlimited path before the terminator).
-unsafe fn string_nocheck(buf: *mut c_char, end: *mut c_char, s: *const c_char, spec: PrintfSpec) -> *mut c_char {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn string_nocheck(buf: *mut c_char, end: *mut c_char, s: *const c_char, spec: PrintfSpec) -> *mut c_char {
     unsafe {
         let mut len: i32 = 0;
         let mut lim: i32 = spec.precision as i32;
@@ -677,7 +693,9 @@ unsafe fn check_pointer_msg(ptr: *const c_void) -> *const c_char {
 }
 
 /// `check_pointer` — exact: error-string substitution returns -EFAULT.
-unsafe fn check_pointer(buf: *mut *mut c_char, end: *mut c_char, ptr: *const c_void, spec: PrintfSpec) -> i32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_pointer(buf: *mut *mut c_char, end: *mut c_char, ptr: *const c_void, spec: PrintfSpec) -> i32 {
     unsafe {
         let err_msg = check_pointer_msg(ptr);
         if !err_msg.is_null() {
@@ -694,7 +712,9 @@ unsafe fn check_pointer(buf: *mut *mut c_char, end: *mut c_char, ptr: *const c_v
 // ---------------------------------------------------------------------------
 
 /// `string` — exact: check_pointer gate then string_nocheck.
-unsafe fn string(buf: *mut c_char, end: *mut c_char, s: *const c_char, spec: PrintfSpec) -> *mut c_char {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn string(buf: *mut c_char, end: *mut c_char, s: *const c_char, spec: PrintfSpec) -> *mut c_char {
     unsafe {
         let mut buf = buf;
         if check_pointer(&mut buf, end, s as *const c_void, spec) != 0 {
@@ -950,7 +970,9 @@ pub static mut kptr_restrict: i32 = 0;
 /// semantics documented above: the capability predicate is constant true,
 /// so `!has_capability_noaudit(...)` is false; the uid/gid comparisons
 /// remain live exactly as upstream.
-unsafe fn restricted_pointer(buf: *mut c_char, end: *mut c_char, ptr: *const c_void, mut spec: PrintfSpec) -> *mut c_char {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn restricted_pointer(buf: *mut c_char, end: *mut c_char, ptr: *const c_void, mut spec: PrintfSpec) -> *mut c_char {
     unsafe {
         let mut ptr = ptr;
         match core::ptr::read_volatile(core::ptr::addr_of!(kptr_restrict)) {
@@ -1085,7 +1107,9 @@ unsafe fn rcu_read_unlock() {
 /// `dentry_name` — exact transcription: depth-parse, rcu-protected parent
 /// walk with READ_ONCE, the root self-parent break, precision-bounded
 /// reverse emit with '/' substitution.
-unsafe fn dentry_name(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn dentry_name(
     buf: *mut c_char,
     end: *mut c_char,
     mut d: *const bindings::dentry,
@@ -1159,7 +1183,9 @@ unsafe fn dentry_name(
 }
 
 /// `file_dentry_name` — exact.
-unsafe fn file_dentry_name(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn file_dentry_name(
     buf: *mut c_char,
     end: *mut c_char,
     f: *const bindings::file,
@@ -1253,7 +1279,9 @@ unsafe extern "C" {
 /// `symbol_string` — exact CONFIG_KALLSYMS transcription. The 'R' return
 /// address extraction composes to identity on x86-64 (no MCSAFE mangling
 /// of return addresses) — documented.
-unsafe fn symbol_string(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn symbol_string(
     buf: *mut c_char,
     end: *mut c_char,
     mut ptr: *mut c_void,
@@ -1297,7 +1325,9 @@ const DEFAULT_DEC04_SPEC: PrintfSpec = PrintfSpec { flags: ZEROPAD, base: 10, pr
 
 /// `special_hex_number` — exact: number() with the special hex spec
 /// composition (0x + hex width for the size).
-unsafe fn special_hex_number(buf: *mut c_char, end: *mut c_char, num: u64, size: i32) -> *mut c_char {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn special_hex_number(buf: *mut c_char, end: *mut c_char, num: u64, size: i32) -> *mut c_char {
     unsafe {
         let spec = PrintfSpec {
             field_width: 2 + 2 * size, // 0x + hex
@@ -1310,7 +1340,9 @@ unsafe fn special_hex_number(buf: *mut c_char, end: *mut c_char, num: u64, size:
 }
 
 /// `hex_range` — exact: start, '-' separator only when different, end.
-unsafe fn hex_range(buf: *mut c_char, end: *mut c_char, start_val: u64, end_val: u64, spec: PrintfSpec) -> *mut c_char {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn hex_range(buf: *mut c_char, end: *mut c_char, start_val: u64, end_val: u64, spec: PrintfSpec) -> *mut c_char {
     unsafe {
         let mut buf = number(buf, end, start_val, spec);
         if start_val == end_val {
@@ -1332,7 +1364,9 @@ fn resource_size(res: *const bindings::resource) -> u64 {
 
 /// `resource_string` — exact transcription including the decode/raw branch
 /// structure and the intermediate sym buffer build.
-unsafe fn resource_string(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn resource_string(
     buf: *mut c_char,
     end: *mut c_char,
     res: *mut bindings::resource,
@@ -1424,7 +1458,9 @@ unsafe fn resource_string(
 }
 
 /// `range_string` — exact.
-unsafe fn range_string(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn range_string(
     buf: *mut c_char,
     end: *mut c_char,
     range: *const bindings::range,
@@ -1457,7 +1493,9 @@ unsafe fn range_string(
 }
 
 /// `hex_string` — exact: separators by fmt[1], width cap at 64, hex pairs.
-unsafe fn hex_string(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn hex_string(
     buf: *mut c_char,
     end: *mut c_char,
     addr: *const u8,
@@ -1514,7 +1552,9 @@ unsafe fn hex_string(
 }
 
 /// `bitmap_string` — exact: 32-bit chunks high-to-low, comma separated.
-unsafe fn bitmap_string(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn bitmap_string(
     buf: *mut c_char,
     end: *mut c_char,
     bitmap: *const kernel::ffi::c_ulong,
@@ -1569,7 +1609,9 @@ unsafe fn bitmap_string(
 /// find_next_bit/find_next_zero_bit runtime-size path composes to the
 /// exported underscored symbols (upstream inline small-size fast path is
 /// compile-time-only; behavior identical — documented).
-unsafe fn bitmap_list_string(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn bitmap_list_string(
     buf: *mut c_char,
     end: *mut c_char,
     bitmap: *const kernel::ffi::c_ulong,
@@ -1646,7 +1688,9 @@ unsafe extern "C" {
 }
 
 /// `mac_address_string` — exact.
-unsafe fn mac_address_string(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn mac_address_string(
     buf: *mut c_char,
     end: *mut c_char,
     addr: *const u8,
@@ -1702,7 +1746,9 @@ unsafe fn mac_address_string(
 
 /// `ip4_string` — exact: endian-dependent index order, leading zeros for
 /// 'i' fmt, reverse-order digit emit using put_dec_trunc8.
-unsafe fn ip4_string(mut p: *mut c_char, addr: *const u8, fmt: *const c_char) -> *mut c_char {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ip4_string(mut p: *mut c_char, addr: *const u8, fmt: *const c_char) -> *mut c_char {
     unsafe {
         let leading_zeros = *fmt as u8 == b'i';
         let mut index: i32;
@@ -1795,7 +1841,9 @@ unsafe fn ipv6_addr_is_isatap(addr: *const bindings::in6_addr) -> bool {
 /// The needcolon=false mid-iteration store is dead exactly as upstream
 /// (unconditional true-store at iteration end) — fidelity preserved.
 #[allow(unused_assignments)]
-unsafe fn ip6_compressed_string(mut p: *mut c_char, addr: *const c_char) -> *mut c_char {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ip6_compressed_string(mut p: *mut c_char, addr: *const c_char) -> *mut c_char {
     unsafe {
         let mut zerolength = [0u8; 8];
         let mut longest: i32 = 1;
@@ -1891,7 +1939,9 @@ unsafe fn ip6_compressed_string(mut p: *mut c_char, addr: *const c_char) -> *mut
 }
 
 /// `ip6_string` — exact.
-unsafe fn ip6_string(mut p: *mut c_char, mut addr: *const c_char, fmt: *const c_char) -> *mut c_char {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ip6_string(mut p: *mut c_char, mut addr: *const c_char, fmt: *const c_char) -> *mut c_char {
     unsafe {
         let mut i = 0;
         while i < 8 {
@@ -1912,7 +1962,9 @@ unsafe fn ip6_string(mut p: *mut c_char, mut addr: *const c_char, fmt: *const c_
 }
 
 /// `ip6_addr_string` — exact.
-unsafe fn ip6_addr_string(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ip6_addr_string(
     buf: *mut c_char,
     end: *mut c_char,
     addr: *const u8,
@@ -1932,7 +1984,9 @@ unsafe fn ip6_addr_string(
 }
 
 /// `ip4_addr_string` — exact.
-unsafe fn ip4_addr_string(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ip4_addr_string(
     buf: *mut c_char,
     end: *mut c_char,
     addr: *const u8,
@@ -1986,7 +2040,9 @@ fn isalpha(c: u8) -> bool {
 
 /// `ip6_addr_string_sa` — exact: p/f/s/c modifier scan, bracket wrapping,
 /// port/flowinfo/scope suffixes.
-unsafe fn ip6_addr_string_sa(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ip6_addr_string_sa(
     buf: *mut c_char,
     end: *mut c_char,
     sa: *const bindings::sockaddr_in6,
@@ -2069,7 +2125,9 @@ fn ntohl(x: u32) -> u32 {
 }
 
 /// `ip4_addr_string_sa` — exact.
-unsafe fn ip4_addr_string_sa(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ip4_addr_string_sa(
     buf: *mut c_char,
     end: *mut c_char,
     sa: *const bindings::sockaddr_in,
@@ -2112,7 +2170,9 @@ unsafe fn ip4_addr_string_sa(
 
 /// `ip_addr_string` — exact dispatch including the %pIS family union
 /// decode and error fallbacks.
-unsafe fn ip_addr_string(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ip_addr_string(
     buf: *mut c_char,
     end: *mut c_char,
     ptr: *const c_void,
@@ -2157,7 +2217,9 @@ unsafe fn ip_addr_string(
 
 /// `escaped_string` — exact: modifier scan with count-position indexing,
 /// string_escape_mem composition with the buf<end width clamp.
-unsafe fn escaped_string(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn escaped_string(
     buf: *mut c_char,
     end: *mut c_char,
     addr: *const u8,
@@ -2213,7 +2275,9 @@ unsafe fn escaped_string(
 }
 
 /// `uuid_string` — exact: index tables, case selection, dash positions.
-unsafe fn uuid_string(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn uuid_string(
     buf: *mut c_char,
     end: *mut c_char,
     addr: *const u8,
@@ -2270,7 +2334,9 @@ unsafe fn uuid_string(
 }
 
 /// `netdev_bits` — exact: %pNF netdev_features_t sized hex.
-unsafe fn netdev_bits(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn netdev_bits(
     buf: *mut c_char,
     end: *mut c_char,
     addr: *const c_void,
@@ -2372,7 +2438,9 @@ fn isprint(c: u8) -> bool {
 
 /// `fourcc_string` — exact transcription including the pixel-format
 /// endianness annotation path.
-unsafe fn fourcc_string(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn fourcc_string(
     buf: *mut c_char,
     end: *mut c_char,
     fourcc: *const u32,
@@ -2456,7 +2524,9 @@ unsafe fn fourcc_string(
 }
 
 /// `address_val` — exact: dma_addr_t/phys_addr_t sized hex (both u64 here).
-unsafe fn address_val(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn address_val(
     buf: *mut c_char,
     end: *mut c_char,
     addr: *const c_void,
@@ -2477,7 +2547,9 @@ unsafe fn address_val(
 }
 
 /// `date_str` — exact.
-unsafe fn date_str(buf: *mut c_char, end: *mut c_char, tm: *const RtcTime, r: bool) -> *mut c_char {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn date_str(buf: *mut c_char, end: *mut c_char, tm: *const RtcTime, r: bool) -> *mut c_char {
     unsafe {
         let year = (*tm).tm_year + if r { 0 } else { 1900 };
         let mon = (*tm).tm_mon + if r { 0 } else { 1 };
@@ -2499,7 +2571,9 @@ unsafe fn date_str(buf: *mut c_char, end: *mut c_char, tm: *const RtcTime, r: bo
 }
 
 /// `time_str` — exact.
-unsafe fn time_str(buf: *mut c_char, end: *mut c_char, tm: *const RtcTime, _r: bool) -> *mut c_char {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn time_str(buf: *mut c_char, end: *mut c_char, tm: *const RtcTime, _r: bool) -> *mut c_char {
     unsafe {
         let mut buf = number(buf, end, (*tm).tm_hour as i64 as u64, DEFAULT_DEC02_SPEC);
         if buf < end {
@@ -2518,7 +2592,9 @@ unsafe fn time_str(buf: *mut c_char, end: *mut c_char, tm: *const RtcTime, _r: b
 }
 
 /// `rtc_str` — exact: modifier scan, date/time composition.
-unsafe fn rtc_str(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn rtc_str(
     buf: *mut c_char,
     end: *mut c_char,
     tm: *const RtcTime,
@@ -2579,7 +2655,9 @@ unsafe fn rtc_str(
 }
 
 /// `time64_str` — exact: time64_to_tm conversion into rtc fields.
-unsafe fn time64_str(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn time64_str(
     buf: *mut c_char,
     end: *mut c_char,
     time: i64,
@@ -2607,7 +2685,9 @@ unsafe fn time64_str(
 }
 
 /// `timespec64_str` — exact.
-unsafe fn timespec64_str(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn timespec64_str(
     buf: *mut c_char,
     end: *mut c_char,
     ts: *const Timespec64,
@@ -2633,7 +2713,9 @@ unsafe fn timespec64_str(
 }
 
 /// `time_and_date` — exact dispatch.
-unsafe fn time_and_date(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn time_and_date(
     buf: *mut c_char,
     end: *mut c_char,
     ptr: *mut c_void,
@@ -2656,7 +2738,9 @@ unsafe fn time_and_date(
 }
 
 /// `format_flags` — exact: walk names table emitting matches with '|'.
-unsafe fn format_flags(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn format_flags(
     buf: *mut c_char,
     end: *mut c_char,
     mut flags: kernel::ffi::c_ulong,
@@ -2775,7 +2859,9 @@ unsafe fn format_page_flags(buf: *mut c_char, end: *mut c_char, flags: kernel::f
 }
 
 /// `flags_string` — exact dispatch.
-unsafe fn flags_string(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn flags_string(
     buf: *mut c_char,
     end: *mut c_char,
     flags_ptr: *mut c_void,
@@ -2839,7 +2925,9 @@ unsafe fn fwnode_handle_put(fwnode: *mut bindings::fwnode_handle) {
 }
 
 /// `fwnode_full_name_string` — exact: root-to-node walk with ref drops.
-unsafe fn fwnode_full_name_string(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn fwnode_full_name_string(
     fwnode: *mut bindings::fwnode_handle,
     buf: *mut c_char,
     end: *mut c_char,
@@ -2870,7 +2958,9 @@ unsafe fn fwnode_full_name_string(
 }
 
 /// `fwnode_string` — exact (%pfw).
-unsafe fn fwnode_string(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn fwnode_string(
     buf: *mut c_char,
     end: *mut c_char,
     fwnode: *mut bindings::fwnode_handle,
@@ -2914,7 +3004,9 @@ unsafe fn fwnode_string(
 /// away; only the fmt[0] validation and error path survive. The strcspn
 /// specifier-scan logic and all per-specifier handlers are dead upstream in
 /// this exact configuration.
-unsafe fn device_node_string(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn device_node_string(
     buf: *mut c_char,
     end: *mut c_char,
     dn: *mut c_void,
@@ -2934,7 +3026,9 @@ unsafe fn device_node_string(
 /// `clock` — config-reduced exact transcription.
 ///
 /// With CONFIG_HAVE_CLK unset the entire body compiles to the error path.
-unsafe fn clock(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn clock(
     buf: *mut c_char,
     end: *mut c_char,
     clk: *mut c_void,
@@ -2950,7 +3044,9 @@ unsafe fn clock(
 }
 
 /// `resource_or_range` — exact dispatch helper.
-unsafe fn resource_or_range(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn resource_or_range(
     fmt: *const c_char,
     buf: *mut c_char,
     end: *mut c_char,
@@ -3092,7 +3188,9 @@ fn dereference_symbol_descriptor(ptr: *mut c_void) -> *mut c_void {
 }
 
 /// `pointer` — exact transcription of the master dispatch switch.
-unsafe fn pointer(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn pointer(
     fmt: *const c_char,
     buf: *mut c_char,
     end: *mut c_char,
@@ -3274,7 +3372,9 @@ fn isalnum(c: u8) -> bool {
 /// `format_decode` — exact transcription of the goto-structured state
 /// machine. The width/precision early-entry paths are transcribed as
 /// structured section-skips with identical semantics.
-unsafe fn format_decode(mut fmt: Fmt, spec: &mut PrintfSpec) -> Fmt {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn format_decode(mut fmt: Fmt, spec: &mut PrintfSpec) -> Fmt {
     unsafe {
         let start = fmt.str_;
         let mut entry_precision = false;

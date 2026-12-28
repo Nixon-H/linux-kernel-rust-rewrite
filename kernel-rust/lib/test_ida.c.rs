@@ -137,7 +137,9 @@ unsafe fn ida_check_alloc(ida: *mut bindings::ida) {
 }
 
 /// Destroy an IDA with a single entry at @base.
-unsafe fn ida_check_destroy_1(ida: *mut bindings::ida, base: c_uint) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ida_check_destroy_1(ida: *mut bindings::ida, base: c_uint) {
     unsafe {
         ida_bug_on!(ida, ida_alloc_min(ida, base, bindings::GFP_KERNEL) != base as c_int);
         ida_bug_on!(ida, ida_is_empty(ida));
@@ -163,7 +165,9 @@ unsafe fn ida_check_destroy(ida: *mut bindings::ida) {
 
 /// Check what happens when we fill a leaf and then delete it. This may
 /// discover mishandling of IDR_FREE.
-unsafe fn ida_check_leaf(ida: *mut bindings::ida, base: c_ulong) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ida_check_leaf(ida: *mut bindings::ida, base: c_ulong) {
     unsafe {
         let mut i: c_ulong = 0;
         while i < IDA_BITMAP_BITS {
@@ -252,7 +256,9 @@ unsafe fn ida_check_conv(ida: *mut bindings::ida) {
 }
 
 /// Check various situations where we attempt to free an ID we don't own.
-unsafe fn ida_check_bad_free(ida: *mut bindings::ida) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn ida_check_bad_free(ida: *mut bindings::ida) {
     unsafe {
         pr_info!("vvv Ignore \"not allocated\" warnings\n");
         // IDA is empty; all of these will fail

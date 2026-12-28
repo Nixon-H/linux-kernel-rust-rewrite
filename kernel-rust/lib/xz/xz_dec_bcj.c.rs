@@ -449,7 +449,9 @@ unsafe fn bcj_riscv(s: *mut XzDecBcj, buf: *mut u8, mut size: usize) -> usize {
 }
 
 /// Apply the selected BCJ filter, updating `*pos` and `s->pos` by the filtered amount.
-unsafe fn bcj_apply(s: *mut XzDecBcj, buf: *mut u8, pos: *mut usize, mut size: usize) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn bcj_apply(s: *mut XzDecBcj, buf: *mut u8, pos: *mut usize, mut size: usize) {
     unsafe {
         let filtered: usize;
 
@@ -490,7 +492,9 @@ unsafe fn bcj_apply(s: *mut XzDecBcj, buf: *mut u8, pos: *mut usize, mut size: u
 }
 
 /// Flush pending filtered data from temp to the output buffer; compact temp.
-unsafe fn bcj_flush(s: *mut XzDecBcj, b: *mut XzBuf) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn bcj_flush(s: *mut XzDecBcj, b: *mut XzBuf) {
     unsafe {
         let avail = (*b).out_size.wrapping_sub((*b).out_pos);
         let copy_size = if (*s).temp_filtered < avail {

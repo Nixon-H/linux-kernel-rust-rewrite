@@ -656,7 +656,9 @@ unsafe fn __css_rstat_unlock(css: *mut cgroup_subsys_state) {
 }
 
 /// cgroup_base_stat_add (upstream static).
-unsafe fn cgroup_base_stat_add(dst: *mut cgroup_base_stat, src: *mut cgroup_base_stat) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn cgroup_base_stat_add(dst: *mut cgroup_base_stat, src: *mut cgroup_base_stat) {
     unsafe {
         let dc = core::ptr::addr_of_mut!((*dst).cputime);
         let sc = core::ptr::addr_of!((*src).cputime);
@@ -1020,7 +1022,9 @@ pub unsafe extern "C" fn __cgroup_account_cputime_field(
 }
 
 /// root_cgroup_cputime (upstream static).
-unsafe fn root_cgroup_cputime(bstat: *mut cgroup_base_stat) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn root_cgroup_cputime(bstat: *mut cgroup_base_stat) {
     unsafe {
         core::ptr::write_bytes(bstat, 0, 1);
         let mut i = find_next_possible_cpu(0);

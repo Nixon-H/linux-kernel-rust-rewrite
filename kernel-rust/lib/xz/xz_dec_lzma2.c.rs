@@ -346,7 +346,9 @@ unsafe fn dict_put(dict: &mut Dictionary, byte: u8) {
 }
 
 /// Repeat given number of bytes from the given distance.
-unsafe fn dict_repeat(dict: &mut Dictionary, len: *mut usize, dist: usize) -> bool {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn dict_repeat(dict: &mut Dictionary, len: *mut usize, dist: usize) -> bool {
     unsafe {
         if dist >= dict.full || dist >= dict.size as usize {
             return false;
@@ -663,7 +665,9 @@ unsafe fn lzma_literal(s: &mut XzDecLzma2) {
 
 /// Decode the length of the match into s->lzma.len.
 #[inline(never)]
-unsafe fn lzma_len(s: *mut XzDecLzma2, l: *mut LzmaLenDec, pos_state: u32) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn lzma_len(s: *mut XzDecLzma2, l: *mut LzmaLenDec, pos_state: u32) {
     unsafe {
         let probs: *mut u16;
         let limit: u32;
@@ -792,7 +796,9 @@ unsafe fn lzma_rep_match(s: &mut XzDecLzma2, pos_state: u32) {
 }
 
 /// LZMA decoder core.
-unsafe fn lzma_main(s: &mut XzDecLzma2) -> bool {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn lzma_main(s: &mut XzDecLzma2) -> bool {
     unsafe {
         /*
          * If the dictionary write limit was reached during the previous call,

@@ -206,7 +206,9 @@ unsafe fn shrinker_try_get(shrinker: *mut bindings::shrinker) -> bool {
 
 /// shrinker_put() — upstream static helper, outlined like the -Os pristine.
 #[inline(never)]
-unsafe fn shrinker_put(shrinker: *mut bindings::shrinker) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn shrinker_put(shrinker: *mut bindings::shrinker) {
     if unsafe { refcount_dec_and_test(core::ptr::addr_of_mut!((*shrinker).refcount)) } {
         unsafe { bindings::complete(core::ptr::addr_of_mut!((*shrinker).done)) };
     }

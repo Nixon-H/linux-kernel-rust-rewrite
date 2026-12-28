@@ -507,7 +507,9 @@ pub unsafe extern "C" fn akcipher_register_instance(
 kernel::export_c_symbol_gpl!(akcipher_register_instance);
 
 /// crypto_akcipher_sync_prep — exact; upstream-static.
-unsafe fn crypto_akcipher_sync_prep(data: *mut crypto_akcipher_sync_data) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn crypto_akcipher_sync_prep(data: *mut crypto_akcipher_sync_data) -> c_int {
     let reqsize = unsafe { crypto_akcipher_reqsize((*data).tfm) };
 
     let mlen = unsafe { (*data).slen.max((*data).dlen) };
@@ -562,7 +564,9 @@ unsafe fn crypto_akcipher_sync_prep(data: *mut crypto_akcipher_sync_data) -> c_i
 }
 
 /// crypto_akcipher_sync_post — exact; upstream-static.
-unsafe fn crypto_akcipher_sync_post(data: *mut crypto_akcipher_sync_data, err: c_int) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn crypto_akcipher_sync_post(data: *mut crypto_akcipher_sync_data, err: c_int) -> c_int {
     let err = unsafe { crypto_wait_req(err, &mut (*data).cwait) };
     unsafe {
         memcpy(

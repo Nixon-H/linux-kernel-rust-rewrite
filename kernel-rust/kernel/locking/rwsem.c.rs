@@ -254,7 +254,9 @@ unsafe fn fatal_signal_pending(p: *mut u8) -> bool {
 
 /// signal_pending_state() exact transcription.
 #[inline(never)]
-unsafe fn signal_pending_state(state: c_uint, p: *mut u8) -> bool {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn signal_pending_state(state: c_uint, p: *mut u8) -> bool {
     unsafe {
         if state & (TASK_INTERRUPTIBLE | TASK_WAKEKILL) == 0 {
             return false;
@@ -444,7 +446,9 @@ struct list_head {
 
 /// list_add_tail(new, head) — __list_add(new, head->prev, head) with validation.
 #[inline(never)]
-unsafe fn list_add_tail(new: *mut list_head, head: *mut list_head) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn list_add_tail(new: *mut list_head, head: *mut list_head) {
     unsafe {
         let prev = (*head).prev;
         if __list_add_valid_or_report(
@@ -537,13 +541,17 @@ unsafe fn __rwsem_set_reader_owned(sem: *mut u8, owner: *mut u8) {
 
 /// rwsem_set_reader_owned() — set the current task as the reader owner.
 #[inline(never)]
-unsafe fn rwsem_set_reader_owned(sem: *mut u8) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn rwsem_set_reader_owned(sem: *mut u8) {
     unsafe { __rwsem_set_reader_owned(sem, current()) }
 }
 
 /// rwsem_set_nonspinnable() — set NONSPINNABLE when READER_OWNED remains set.
 #[inline(never)]
-unsafe fn rwsem_set_nonspinnable(sem: *mut u8) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn rwsem_set_nonspinnable(sem: *mut u8) {
     unsafe {
         let ownerp = sem.add(SEM_OWNER) as *mut u64;
         let mut owner = atomic_long_read(ownerp as *const u64);
@@ -565,7 +573,9 @@ unsafe fn rwsem_set_nonspinnable(sem: *mut u8) {
 /// rwsem_read_trylock() — speculatively take the read lock; *cntp receives
 /// the post-increment count for the slowpath handoff.
 #[inline(never)]
-unsafe fn rwsem_read_trylock(sem: *mut u8, cntp: *mut u64) -> bool {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn rwsem_read_trylock(sem: *mut u8, cntp: *mut u64) -> bool {
     unsafe {
         let countp = sem.add(SEM_COUNT) as *mut u64;
         let cnt = atomic_long_add_return_acquire(RWSEM_READER_BIAS, countp);
@@ -694,7 +704,9 @@ unsafe fn next_waiter(sem: *mut u8, waiter: *mut rwsem_waiter) -> *mut rwsem_wai
 /// batch-grant through the temporary wlist, count adjustment and the
 /// wake_q collection pass.
 #[inline(never)]
-unsafe fn rwsem_mark_wake(sem: *mut u8, wake_type: u32, wake_q: *mut c_void) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn rwsem_mark_wake(sem: *mut u8, wake_type: u32, wake_q: *mut c_void) {
     unsafe {
         let countp = sem.add(SEM_COUNT) as *mut u64;
 
@@ -814,7 +826,9 @@ unsafe fn rwsem_mark_wake(sem: *mut u8, wake_type: u32, wake_q: *mut c_void) {
 /// rwsem_del_wake_waiter() — remove a waiter and wake the remainder when it
 /// was the head waiter. Releases wait_lock. Used on the signal-exit paths.
 #[inline(never)]
-unsafe fn rwsem_del_wake_waiter(sem: *mut u8, waiter: *mut rwsem_waiter, wake_q: *mut c_void) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn rwsem_del_wake_waiter(sem: *mut u8, waiter: *mut rwsem_waiter, wake_q: *mut c_void) {
     unsafe {
         let first =
             core::ptr::read_volatile(sem.add(SEM_FIRST_WAITER) as *const *mut rwsem_waiter) == waiter;
@@ -956,7 +970,9 @@ fn rwsem_owner_state(owner: *mut u8, flags: u64) -> u32 {
 
 /// rwsem_spin_on_owner() — spin while a writer owner keeps running.
 #[inline(never)]
-unsafe fn rwsem_spin_on_owner(sem: *mut u8) -> u32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn rwsem_spin_on_owner(sem: *mut u8) -> u32 {
     unsafe {
         let mut flags: u64 = 0;
         let owner = rwsem_owner_flags(sem, &raw mut flags);
@@ -1081,7 +1097,9 @@ unsafe fn clear_nonspinnable(sem: *mut u8) {
 /// rwsem_cond_wake_waiter() — wake queue-front waiters when the lock owner
 /// is not a writer.
 #[inline(never)]
-unsafe fn rwsem_cond_wake_waiter(sem: *mut u8, count: u64, wake_q: *mut c_void) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn rwsem_cond_wake_waiter(sem: *mut u8, count: u64, wake_q: *mut c_void) {
     unsafe {
         if count & RWSEM_WRITER_MASK != 0 {
             return;
@@ -1115,7 +1133,9 @@ unsafe fn wake_q_init(head: *mut u64) {
 /// Returns sem on success or ERR_PTR(-EINTR).
 #[inline(never)]
 #[link_section = ".sched.text"]
-unsafe fn rwsem_down_read_slowpath(sem: *mut u8, count: u64, state: c_uint) -> *mut u8 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn rwsem_down_read_slowpath(sem: *mut u8, count: u64, state: c_uint) -> *mut u8 {
     unsafe {
         let countp = sem.add(SEM_COUNT) as *mut u64;
         let mut adjustment: i64 = (0u64.wrapping_sub(RWSEM_READER_BIAS)) as i64;
@@ -1235,7 +1255,9 @@ unsafe fn rwsem_down_read_slowpath(sem: *mut u8, count: u64, state: c_uint) -> *
 /// Returns sem on success or ERR_PTR(-EINTR).
 #[inline(never)]
 #[link_section = ".sched.text"]
-unsafe fn rwsem_down_write_slowpath(sem: *mut u8, state: c_uint) -> *mut u8 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn rwsem_down_write_slowpath(sem: *mut u8, state: c_uint) -> *mut u8 {
     unsafe {
         // DEFINE_WAKE_Q(wake_q)
         let mut wake_q = [1u64, 0u64];

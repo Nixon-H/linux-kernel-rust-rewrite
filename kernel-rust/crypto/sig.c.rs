@@ -349,7 +349,9 @@ unsafe extern "C" fn sig_default_size(tfm: *mut crypto_sig) -> c_uint {
 
 /// sig_prepare_alg — exact; upstream-static. Default installation order
 /// and EINVAL branches object-verified.
-unsafe fn sig_prepare_alg(alg: *mut sig_alg) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn sig_prepare_alg(alg: *mut sig_alg) -> c_int {
     let base = unsafe { &mut (*alg).base as *mut crypto_alg };
 
     if unsafe { (*alg).sign }.is_none() {

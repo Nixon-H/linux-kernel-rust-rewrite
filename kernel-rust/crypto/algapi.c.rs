@@ -304,7 +304,9 @@ unsafe fn list_del_init(entry: *mut bindings::list_head) {
 
 // list_move(list, head): delete + add to head.
 #[inline]
-unsafe fn list_move(list: *mut bindings::list_head, head: *mut bindings::list_head) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn list_move(list: *mut bindings::list_head, head: *mut bindings::list_head) {
     unsafe {
         list_del_entry(list);
         list_add(list, head);
@@ -408,7 +410,9 @@ unsafe fn crypto_alg_get(alg: *mut crypto_alg) -> *mut crypto_alg {
 }
 
 #[inline]
-unsafe fn crypto_alg_put(alg: *mut crypto_alg) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn crypto_alg_put(alg: *mut crypto_alg) {
     unsafe {
         if refcount_dec_and_test(&mut (*alg).cra_refcnt) {
             crypto_destroy_alg(alg);
@@ -443,7 +447,9 @@ unsafe fn crypto_check_module_sig(_mod: *mut c_void) {
     // object-verified (CONFIG_CRYPTO_FIPS unset, banked batch 0234).
 }
 
-unsafe fn crypto_check_alg(alg: *mut crypto_alg) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn crypto_check_alg(alg: *mut crypto_alg) -> c_int {
     unsafe {
         crypto_check_module_sig((*alg).cra_module);
 
@@ -660,7 +666,9 @@ pub unsafe extern "C" fn crypto_remove_spawns(alg: *mut crypto_alg, list: *mut b
 // finish_registration + larval machinery — exact upstream transcription.
 // ---------------------------------------------------------------------------
 
-unsafe fn crypto_alg_finish_registration(alg: *mut crypto_alg, algs_to_put: *mut bindings::list_head) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn crypto_alg_finish_registration(alg: *mut crypto_alg, algs_to_put: *mut bindings::list_head) {
     unsafe {
         // list_for_each_entry(q, &crypto_alg_list, cra_list) — alg.cra_list@0.
         let head = &crypto_alg_list as *const bindings::list_head as *mut bindings::list_head;
@@ -1293,7 +1301,9 @@ pub unsafe extern "C" fn crypto_drop_spawn(spawn: *mut crypto_spawn) {
     }
 }
 
-unsafe fn crypto_spawn_alg(spawn: *mut crypto_spawn) -> *mut crypto_alg {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn crypto_spawn_alg(spawn: *mut crypto_spawn) -> *mut crypto_alg {
     unsafe {
         let mut alg: *mut crypto_alg = (-EAGAIN as isize) as usize as *mut crypto_alg;
         let mut target: *mut crypto_alg = core::ptr::null_mut();

@@ -197,7 +197,9 @@ unsafe fn get_le32(p: *const u8) -> u32 {
 
 /// Fill s->temp by copying data from b->in; true once temp.pos reaches temp.size.
 #[inline(always)]
-unsafe fn fill_temp(s: &mut XzDec, b: *mut XzBuf) -> bool {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn fill_temp(s: &mut XzDec, b: *mut XzBuf) -> bool {
     unsafe {
         let in_avail = (*b).in_size.wrapping_sub((*b).in_pos);
         let temp_avail = s.temp_size.wrapping_sub(s.temp_pos);
@@ -222,7 +224,9 @@ unsafe fn fill_temp(s: &mut XzDec, b: *mut XzBuf) -> bool {
 
 /// Decode a variable-length integer (little-endian base-128 encoding).
 #[inline(always)]
-unsafe fn dec_vli(s: *mut XzDec, in_: *const u8, in_pos: *mut usize, in_size: usize) -> u32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn dec_vli(s: *mut XzDec, in_: *const u8, in_pos: *mut usize, in_size: usize) -> u32 {
     unsafe {
         if (*s).pos == 0 {
             (*s).vli = 0;
@@ -339,7 +343,9 @@ unsafe fn dec_block(s: &mut XzDec, b: *mut XzBuf) -> u32 {
 
 /// Update the Index size and the CRC32 value.
 #[inline(always)]
-unsafe fn index_update(s: &mut XzDec, b: *mut XzBuf) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn index_update(s: &mut XzDec, b: *mut XzBuf) {
     unsafe {
         let in_used = (*b).in_pos.wrapping_sub(s.in_start);
         s.index.size = s.index.size.wrapping_add(in_used as u64);
@@ -407,7 +413,9 @@ unsafe fn dec_index(s: &mut XzDec, b: *mut XzBuf) -> u32 {
 
 /// Validate that the next four input bytes match the value of s->crc32.
 #[inline(always)]
-unsafe fn crc32_validate(s: &mut XzDec, b: *mut XzBuf) -> u32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn crc32_validate(s: &mut XzDec, b: *mut XzBuf) -> u32 {
     unsafe {
         loop {
             if (*b).in_pos == (*b).in_size {

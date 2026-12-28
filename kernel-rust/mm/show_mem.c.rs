@@ -164,7 +164,9 @@ unsafe fn get_current() -> *mut bindings::task_struct {
 }
 
 #[inline(never)]
-unsafe fn show_mem_node_skip(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn show_mem_node_skip(
     flags: c_uint,
     nid: c_int,
     nodemask: *const bindings::nodemask_t,
@@ -259,7 +261,9 @@ unsafe fn free_area_empty(area: *const bindings::free_area, migratetype: usize) 
 }
 
 #[inline(never)]
-unsafe fn show_free_areas(filter: c_uint, nodemask: *const bindings::nodemask_t, max_zone_idx: c_int) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn show_free_areas(filter: c_uint, nodemask: *const bindings::nodemask_t, max_zone_idx: c_int) {
     let mut free_pcp = 0usize;
     let mut zone = unsafe { bindings::first_online_pgdat() } as *mut bindings::zone;
 

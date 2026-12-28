@@ -206,7 +206,9 @@ fn wait_cond_timeout(condition: bool, ret: &mut c_long) -> bool {
 }
 
 /// Free subprocess info after invoking its optional cleanup hook.
-unsafe fn call_usermodehelper_freeinfo(info: *mut bindings::subprocess_info) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn call_usermodehelper_freeinfo(info: *mut bindings::subprocess_info) {
     unsafe {
         if let Some(cleanup) = (*info).cleanup {
             cleanup(info);
@@ -216,7 +218,9 @@ unsafe fn call_usermodehelper_freeinfo(info: *mut bindings::subprocess_info) {
 }
 
 /// Complete or take ownership of subprocess info exactly as `umh_complete`.
-unsafe fn umh_complete(sub_info: *mut bindings::subprocess_info) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn umh_complete(sub_info: *mut bindings::subprocess_info) {
     unsafe {
         let slot = core::ptr::addr_of_mut!((*sub_info).complete).cast::<AtomicUsizeShim>();
         let comp = (*slot).swap(0) as *mut bindings::completion;

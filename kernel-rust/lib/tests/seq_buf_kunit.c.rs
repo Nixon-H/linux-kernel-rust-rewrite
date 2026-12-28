@@ -174,7 +174,9 @@ unsafe extern "C" fn seq_buf_printk_capture(
  * test and released after the final unregister, which provides the same
  * object-lifetime guarantees (allocation outlives every registration).
  */
-unsafe fn seq_buf_printk_run(cap: *mut bindings::console, s: *mut bindings::seq_buf) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn seq_buf_printk_run(cap: *mut bindings::console, s: *mut bindings::seq_buf) {
     SEQ_BUF_PRINTK_MARKED.store(0, Ordering::Relaxed);
     SEQ_BUF_PRINTK_EMPTY.store(0, Ordering::Relaxed);
     SEQ_BUF_PRINTK_LAST_WAS_OURS.store(false, Ordering::Relaxed);

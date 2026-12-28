@@ -269,7 +269,9 @@ unsafe fn llist_del_all(head: *mut bindings::llist_head) -> *mut bindings::llist
 /// with PREEMPT_RT unset; verified absent in the pristine object).
 
 /// irq_work_claim — exact: atomic_fetch_or claim protocol.
-unsafe fn irq_work_claim(work: *mut bindings::irq_work) -> bool {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn irq_work_claim(work: *mut bindings::irq_work) -> bool {
     unsafe {
         let oflags = rust_helper_atomic_fetch_or(IRQ_WORK_CLAIMED | CSD_TYPE_IRQ_WORK,
                                                  a_flags(work));
@@ -442,7 +444,9 @@ pub unsafe extern "C" fn irq_work_single(arg: *mut c_void) {
 }
 
 /// irq_work_run_list — exact including the safe-iteration walk.
-unsafe fn irq_work_run_list(list: *mut bindings::llist_head) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn irq_work_run_list(list: *mut bindings::llist_head) {
     unsafe {
         // BUG_ON(!irqs_disabled() && !IS_ENABLED(PREEMPT_RT)): zero code.
         if llist_empty(list) {

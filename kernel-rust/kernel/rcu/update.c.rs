@@ -2044,7 +2044,9 @@ unsafe fn rcu_tasks_need_gpcb(rtp: *mut c_void) -> c_int {
 }
 
 // Advance callbacks and invoke any that are ready.
-unsafe fn rcu_tasks_invoke_cbs(rtp: *mut c_void, rtpcp: *mut c_void) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn rcu_tasks_invoke_cbs(rtp: *mut c_void, rtpcp: *mut c_void) {
     // RCU_CBLIST_INITIALIZER composition: head@0=NULL, tail@8=&head, len@0x10=0
     let mut rcl = [0u64; 4];
     rcl[1] = rcl.as_mut_ptr() as u64; // tail = &head
@@ -2116,7 +2118,9 @@ unsafe extern "C" fn rcu_tasks_invoke_cbs_wq_impl(wp: *mut c_void) {
 }
 
 /// Wait for one grace period.
-unsafe fn rcu_tasks_one_gp(rtp: *mut c_void, midboot: bool) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn rcu_tasks_one_gp(rtp: *mut c_void, midboot: bool) {
     let mut needgpcb: c_int;
 
     mutex_lock(rtp.add(RTP_TASKS_GP_MUTEX));

@@ -330,7 +330,9 @@ static AUGMENT_CALLBACKS: bindings::rb_augment_callbacks = bindings::rb_augment_
 // insert/erase variants — exact upstream test-file transcriptions.
 // ---------------------------------------------------------------------------
 
-unsafe fn insert(node: *mut TestNode, root: *mut bindings::rb_root_cached) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn insert(node: *mut TestNode, root: *mut bindings::rb_root_cached) {
     unsafe {
         let mut new: *mut *mut bindings::rb_node = core::ptr::addr_of_mut!((*root).rb_root.rb_node);
         let mut parent: *mut bindings::rb_node = core::ptr::null_mut();
@@ -384,7 +386,9 @@ unsafe fn erase_cached(node: *mut TestNode, root: *mut bindings::rb_root_cached)
     }
 }
 
-unsafe fn insert_augmented(node: *mut TestNode, root: *mut bindings::rb_root_cached) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn insert_augmented(node: *mut TestNode, root: *mut bindings::rb_root_cached) {
     unsafe {
         let mut new: *mut *mut bindings::rb_node = core::ptr::addr_of_mut!((*root).rb_root.rb_node);
         let mut rb_parent_p: *mut bindings::rb_node = core::ptr::null_mut();
@@ -562,7 +566,9 @@ unsafe fn rb_erase_augmented_cached(node: *mut bindings::rb_node, root: *mut bin
 }
 
 /// Test-file `erase_augmented` wrapper — exact upstream transcription.
-unsafe fn erase_augmented(node: *mut TestNode, root: *mut bindings::rb_root_cached) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn erase_augmented(node: *mut TestNode, root: *mut bindings::rb_root_cached) {
     unsafe {
         rb_erase_augmented(core::ptr::addr_of_mut!((*node).rb), core::ptr::addr_of_mut!((*root).rb_root));
     }
@@ -605,7 +611,9 @@ fn div_u64(dividend: u64, divisor: u32) -> u64 {
     dividend / divisor as u64
 }
 
-unsafe fn init(ctx: &mut TestCtx) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn init(ctx: &mut TestCtx) {
     unsafe {
         for i in 0..ctx.nnodes {
             let node = ctx.nodes.add(i);
@@ -675,7 +683,9 @@ unsafe fn check_postorder(ctx: &TestCtx, nr_nodes: usize) {
 
 /// Test-file `check` — exact transcription: ordering, red-black coloring,
 /// black-path consistency, count, and depth invariants.
-unsafe fn check(ctx: &TestCtx, nr_nodes: usize) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check(ctx: &TestCtx, nr_nodes: usize) {
     unsafe {
         let mut count = 0usize;
         let mut blacks = 0i32;
@@ -733,7 +743,9 @@ unsafe fn check(ctx: &TestCtx, nr_nodes: usize) {
 }
 
 /// Test-file `check_augmented` — exact transcription.
-unsafe fn check_augmented(ctx: &TestCtx, nr_nodes: usize) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_augmented(ctx: &TestCtx, nr_nodes: usize) {
     unsafe {
         check(ctx, nr_nodes);
         let rootp = core::ptr::addr_of!(ctx.root.rb_root);
@@ -762,7 +774,9 @@ unsafe fn check_augmented(ctx: &TestCtx, nr_nodes: usize) {
     }
 }
 
-unsafe fn basic_check(ctx: &mut TestCtx) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn basic_check(ctx: &mut TestCtx) -> c_int {
     unsafe {
         pr_info!("rbtree testing");
 
@@ -861,7 +875,9 @@ unsafe fn basic_check(ctx: &mut TestCtx) -> c_int {
     0
 }
 
-unsafe fn augmented_check(ctx: &mut TestCtx) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn augmented_check(ctx: &mut TestCtx) -> c_int {
     unsafe {
         pr_info!("augmented rbtree testing");
 

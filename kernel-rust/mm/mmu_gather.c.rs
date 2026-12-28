@@ -268,7 +268,9 @@ unsafe fn clear_pt_kernel_bit(pt: *mut c_void) {
 }
 
 #[inline(never)]
-unsafe fn pagetable_free(pt: *mut c_void) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn pagetable_free(pt: *mut c_void) {
     let flags = unsafe { core::ptr::read_volatile(pt.cast::<usize>()) };
     if (flags & PT_KERNEL_MASK) != 0 {
         unsafe { clear_pt_kernel_bit(pt) };
@@ -313,7 +315,9 @@ unsafe extern "C" fn tlb_remove_table_rcu(head: *mut bindings::callback_head) {
 }
 
 #[inline(never)]
-unsafe fn tlb_flush_rmap_batch(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn tlb_flush_rmap_batch(
     batch: *mut MmuGatherBatch,
     vma: *mut bindings::vm_area_struct,
 ) {
@@ -432,7 +436,9 @@ unsafe fn __tlb_reset_range(tlb: *mut MmuGather) {
 
 /// x86 tlb_flush() plus the tlbonly gate/reset composition.
 #[inline(never)]
-unsafe fn tlb_flush_mmu_tlbonly(tlb: *mut MmuGather) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn tlb_flush_mmu_tlbonly(tlb: *mut MmuGather) {
     if (unsafe { read_flags(tlb) } & TLB_FLUSH_TEST_MASK) == 0 {
         return;
     }

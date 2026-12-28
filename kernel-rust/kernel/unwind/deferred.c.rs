@@ -448,7 +448,9 @@ pub unsafe extern "C" fn unwind_user_faultable(trace: *mut u8) -> i32 {
 
 /// process_unwind_deferred — execute all pending registered callbacks.
 #[inline(never)]
-unsafe fn process_unwind_deferred(task: *mut u8) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn process_unwind_deferred(task: *mut u8) {
     unsafe {
         let info = task.add(TASK_UNWIND_INFO);
         let maskp = info.add(INFO_MASK) as *mut u64;

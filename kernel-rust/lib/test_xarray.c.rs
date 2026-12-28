@@ -409,7 +409,9 @@ unsafe fn xa_store_index(xa: *mut bindings::xarray, index: usize, gfp: bindings:
 }
 
 // xa_store_order test helper: XA_STATE_ORDER + do/while xas_nomem loop.
-unsafe fn xa_store_order(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn xa_store_order(
     xa: *mut bindings::xarray,
     index: usize,
     order: usize,
@@ -504,13 +506,17 @@ fn xa_bug_on(cond: bool) {
 // Test-body helpers — exact transcriptions of test file statics.
 // ---------------------------------------------------------------------------
 
-unsafe fn xa_insert_index(xa: *mut bindings::xarray, index: usize) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn xa_insert_index(xa: *mut bindings::xarray, index: usize) {
     unsafe {
         xa_bug_on(xa_insert(xa, index, xa_mk_index(index), bindings::GFP_KERNEL) != 0);
     }
 }
 
-unsafe fn xa_alloc_index(xa: *mut bindings::xarray, index: usize, gfp: bindings::gfp_t) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn xa_alloc_index(xa: *mut bindings::xarray, index: usize, gfp: bindings::gfp_t) {
     unsafe {
         let mut id: u32 = 0;
         xa_bug_on(xa_alloc(xa, &mut id, xa_mk_index(index), xa_limit_32b(), gfp) != 0);
@@ -518,7 +524,9 @@ unsafe fn xa_alloc_index(xa: *mut bindings::xarray, index: usize, gfp: bindings:
     }
 }
 
-unsafe fn xa_erase_index(xa: *mut bindings::xarray, index: usize) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn xa_erase_index(xa: *mut bindings::xarray, index: usize) {
     unsafe {
         xa_bug_on(bindings::xa_erase(xa, index as c_ulong) as usize != xa_mk_index(index));
         xa_bug_on(bindings::xa_load(xa, index as c_ulong) as usize != 0);
@@ -529,7 +537,9 @@ unsafe fn xa_erase_index(xa: *mut bindings::xarray, index: usize) {
 // Section transcriptions — upstream file order.
 // ---------------------------------------------------------------------------
 
-unsafe fn check_xa_err(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_xa_err(xa: *mut bindings::xarray) {
     unsafe {
         xa_bug_on(xa_err(xa_store_index(xa, 0, bindings::GFP_NOWAIT)) != 0);
         xa_bug_on(xa_err(bindings::xa_erase(xa, 0) as usize) != 0);
@@ -542,7 +552,9 @@ unsafe fn check_xa_err(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_xas_retry(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_xas_retry(xa: *mut bindings::xarray) {
     unsafe {
         let mut xas: bindings::xa_state = core::mem::zeroed();
         xa_state_init(&mut xas, xa, 0);
@@ -664,7 +676,9 @@ const XA_MARK_0: u32 = 0;
 const XA_MARK_1: u32 = 1;
 const XA_MARK_2: u32 = 2;
 
-unsafe fn check_xa_load(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_xa_load(xa: *mut bindings::xarray) {
     unsafe {
         for i in 0..1024usize {
             for j in 0..1024usize {
@@ -693,7 +707,9 @@ unsafe fn check_xa_load(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_xa_mark_1(xa: *mut bindings::xarray, index: usize) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_xa_mark_1(xa: *mut bindings::xarray, index: usize) {
     unsafe {
         let max_order = 8usize; // CONFIG_XARRAY_MULTI enabled
 
@@ -778,7 +794,9 @@ unsafe fn xa_entry_locked(xa: *mut bindings::xarray, node: *mut bindings::xa_nod
     unsafe { bindings::xa_slot_protected(xa, node, offset) as usize }
 }
 
-unsafe fn check_xa_mark_2(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_xa_mark_2(xa: *mut bindings::xarray) {
     unsafe {
         let mut xas: bindings::xa_state = core::mem::zeroed();
         xa_state_init(&mut xas, xa, 0);
@@ -844,7 +862,9 @@ unsafe fn check_xa_mark_3(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_xa_mark(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_xa_mark(xa: *mut bindings::xarray) {
     use core::sync::atomic::Ordering;
     unsafe {
         let mut index = 0usize;
@@ -872,7 +892,9 @@ unsafe fn check_xa_mark(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_xa_shrink(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_xa_shrink(xa: *mut bindings::xarray) {
     unsafe {
         let mut xas: bindings::xa_state = core::mem::zeroed();
         xa_state_init(&mut xas, xa, 1);
@@ -917,7 +939,9 @@ unsafe fn check_xa_shrink(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_insert(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_insert(xa: *mut bindings::xarray) {
     unsafe {
         for i in 0..1024usize {
             xa_insert_index(xa, i);
@@ -947,7 +971,9 @@ unsafe fn check_insert(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_cmpxchg(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_cmpxchg(xa: *mut bindings::xarray) {
     unsafe {
         let five = xa_mk_value(5);
         let six = xa_mk_value(6);
@@ -1025,7 +1051,9 @@ fn xa_limit(min: u32, max: u32) -> bindings::xa_limit {
     bindings::xa_limit { min, max }
 }
 
-unsafe fn check_reserve(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_reserve(xa: *mut bindings::xarray) {
     unsafe {
         let ebusy = bindings::EBUSY as c_int;
 
@@ -1092,7 +1120,9 @@ unsafe fn check_reserve(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_xas_erase(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_xas_erase(xa: *mut bindings::xarray) {
     unsafe {
         let mut xas: bindings::xa_state = core::mem::zeroed();
         xa_state_init(&mut xas, xa, 0);
@@ -1525,7 +1555,9 @@ unsafe fn check_multi_store_advanced(xa: *mut bindings::xarray) {
 // xa_alloc validation sections.
 // ---------------------------------------------------------------------------
 
-unsafe fn check_xa_alloc_1(xa: *mut bindings::xarray, base: u32) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_xa_alloc_1(xa: *mut bindings::xarray, base: u32) {
     unsafe {
         let ebusy = bindings::EBUSY as c_int;
         xa_bug_on(!xa_empty(xa));
@@ -1592,7 +1624,9 @@ unsafe fn check_xa_alloc_1(xa: *mut bindings::xarray, base: u32) {
     }
 }
 
-unsafe fn check_xa_alloc_2(xa: *mut bindings::xarray, base: u32) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_xa_alloc_2(xa: *mut bindings::xarray, base: u32) {
     unsafe {
         xa_bug_on(!xa_empty(xa));
         let mut id: u32 = 0;
@@ -1661,7 +1695,9 @@ unsafe fn xa_alloc_cyclic(
     }
 }
 
-unsafe fn check_xa_alloc_3(xa: *mut bindings::xarray, base: u32) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_xa_alloc_3(xa: *mut bindings::xarray, base: u32) {
     unsafe {
         let limit = xa_limit(1, 0x3fff);
         let mut next: u32 = 0;
@@ -1727,7 +1763,9 @@ unsafe fn check_xa_alloc_3(xa: *mut bindings::xarray, base: u32) {
     }
 }
 
-unsafe fn check_xa_alloc() {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_xa_alloc() {
     unsafe {
         check_xa_alloc_1(xa0_ptr(), 0);
         check_xa_alloc_1(xa1_ptr(), 1);
@@ -1777,7 +1815,9 @@ unsafe fn __check_store_iter(xa: *mut bindings::xarray, start: usize, order: u32
     }
 }
 
-unsafe fn check_store_iter(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_store_iter(xa: *mut bindings::xarray) {
     unsafe {
         let max_order = 20u32; // CONFIG_XARRAY_MULTI enabled
 
@@ -1847,7 +1887,9 @@ unsafe fn check_multi_find_1(xa: *mut bindings::xarray, order: u32) {
     }
 }
 
-unsafe fn check_multi_find_2(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_multi_find_2(xa: *mut bindings::xarray) {
     unsafe {
         let max_order = 10u32; // CONFIG_XARRAY_MULTI enabled
 
@@ -1888,7 +1930,9 @@ unsafe fn check_multi_find_3(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_find_1(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_find_1(xa: *mut bindings::xarray) {
     unsafe {
         xa_bug_on(!xa_empty(xa));
 
@@ -1931,7 +1975,9 @@ unsafe fn check_find_1(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_find_2(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_find_2(xa: *mut bindings::xarray) {
     unsafe {
         // first pass on empty array — body must never execute
         let mut index: c_ulong = 0;
@@ -1958,7 +2004,9 @@ unsafe fn check_find_2(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_find_3(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_find_3(xa: *mut bindings::xarray) {
     unsafe {
         let mut xas: bindings::xa_state = core::mem::zeroed();
         xa_state_init(&mut xas, xa, 0);
@@ -1986,7 +2034,9 @@ unsafe fn check_find_3(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_find_4(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_find_4(xa: *mut bindings::xarray) {
     unsafe {
         let mut index: c_ulong = 0;
 
@@ -2002,7 +2052,9 @@ unsafe fn check_find_4(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_find(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_find(xa: *mut bindings::xarray) {
     unsafe {
         check_find_1(xa);
         check_find_2(xa);
@@ -2018,7 +2070,9 @@ unsafe fn check_find(xa: *mut bindings::xarray) {
 }
 
 // see find_swap_entry() in mm/shmem.c — returns index or -1 (usize::MAX wrap)
-unsafe fn xa_find_entry(xa: *mut bindings::xarray, item: usize) -> usize {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn xa_find_entry(xa: *mut bindings::xarray, item: usize) -> usize {
     unsafe {
         let mut xas: bindings::xa_state = core::mem::zeroed();
         xa_state_init(&mut xas, xa, 0);
@@ -2050,7 +2104,9 @@ unsafe fn xa_find_entry(xa: *mut bindings::xarray, item: usize) -> usize {
     }
 }
 
-unsafe fn check_find_entry(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_find_entry(xa: *mut bindings::xarray) {
     unsafe {
         // CONFIG_XARRAY_MULTI section compiled in:
         for order in 0..20u32 {
@@ -2092,7 +2148,9 @@ unsafe fn xas_prev1(xas: *mut bindings::xa_state) -> usize {
     }
 }
 
-unsafe fn check_pause(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_pause(xa: *mut bindings::xarray) {
     unsafe {
         let mut xas: bindings::xa_state = core::mem::zeroed();
         xa_state_init(&mut xas, xa, 0);
@@ -2171,7 +2229,9 @@ unsafe fn check_pause(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_move_tiny(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_move_tiny(xa: *mut bindings::xarray) {
     unsafe {
         let mut xas: bindings::xa_state = core::mem::zeroed();
         xa_state_init(&mut xas, xa, 0);
@@ -2195,7 +2255,9 @@ unsafe fn check_move_tiny(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_move_max(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_move_max(xa: *mut bindings::xarray) {
     unsafe {
         let mut xas: bindings::xa_state = core::mem::zeroed();
         xa_state_init(&mut xas, xa, 0);
@@ -2218,7 +2280,9 @@ unsafe fn check_move_max(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_move_small(xa: *mut bindings::xarray, idx: usize) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_move_small(xa: *mut bindings::xarray, idx: usize) {
     unsafe {
         let mut xas: bindings::xa_state = core::mem::zeroed();
         xa_state_init(&mut xas, xa, 0);
@@ -2276,7 +2340,9 @@ unsafe fn check_move_small(xa: *mut bindings::xarray, idx: usize) {
     }
 }
 
-unsafe fn check_move(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_move(xa: *mut bindings::xarray) {
     unsafe {
         let mut xas: bindings::xa_state = core::mem::zeroed();
         xa_state_init(&mut xas, xa, (1 << 16) - 1);
@@ -2366,7 +2432,9 @@ unsafe fn check_move(xa: *mut bindings::xarray) {
 }
 
 // xa_store_many_order test helper — exact upstream transcription.
-unsafe fn xa_store_many_order(xa: *mut bindings::xarray, index: usize, order: u32) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn xa_store_many_order(xa: *mut bindings::xarray, index: usize, order: u32) {
     unsafe {
         let mut xas: bindings::xa_state = core::mem::zeroed();
         xa_state_init_order(&mut xas, xa, index, order as usize);
@@ -2395,7 +2463,9 @@ unsafe fn xa_store_many_order(xa: *mut bindings::xarray, index: usize, order: u3
     }
 }
 
-unsafe fn check_create_range_1(xa: *mut bindings::xarray, index: usize, order: u32) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_create_range_1(xa: *mut bindings::xarray, index: usize, order: u32) {
     unsafe {
         xa_store_many_order(xa, index, order);
         for i in index..(index + (1usize << order)) {
@@ -2405,7 +2475,9 @@ unsafe fn check_create_range_1(xa: *mut bindings::xarray, index: usize, order: u
     }
 }
 
-unsafe fn check_create_range_2(xa: *mut bindings::xarray, order: u32) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_create_range_2(xa: *mut bindings::xarray, order: u32) {
     unsafe {
         let nr = 1usize << order;
 
@@ -2421,7 +2493,9 @@ unsafe fn check_create_range_2(xa: *mut bindings::xarray, order: u32) {
     }
 }
 
-unsafe fn check_create_range_3() {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_create_range_3() {
     unsafe {
         let mut xas: bindings::xa_state = core::mem::zeroed();
         xa_state_init(&mut xas, core::ptr::null_mut(), 0);
@@ -2432,7 +2506,9 @@ unsafe fn check_create_range_3() {
     }
 }
 
-unsafe fn check_create_range_4(xa: *mut bindings::xarray, index: usize, order: u32) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_create_range_4(xa: *mut bindings::xarray, index: usize, order: u32) {
     unsafe {
         let mut xas: bindings::xa_state = core::mem::zeroed();
         xa_state_init_order(&mut xas, xa, index, order as usize);
@@ -2472,7 +2548,9 @@ unsafe fn check_create_range_4(xa: *mut bindings::xarray, index: usize, order: u
     }
 }
 
-unsafe fn check_create_range_5(xa: *mut bindings::xarray, index: usize, order: u32) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_create_range_5(xa: *mut bindings::xarray, index: usize, order: u32) {
     unsafe {
         let mut xas: bindings::xa_state = core::mem::zeroed();
         xa_state_init_order(&mut xas, xa, index, order as usize);
@@ -2494,7 +2572,9 @@ unsafe fn check_create_range_5(xa: *mut bindings::xarray, index: usize, order: u
     }
 }
 
-unsafe fn check_create_range(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_create_range(xa: *mut bindings::xarray) {
     unsafe {
         let max_order = 12u32; // CONFIG_XARRAY_MULTI enabled
 
@@ -2546,7 +2626,9 @@ unsafe fn __check_store_range(xa: *mut bindings::xarray, first: usize, last: usi
     }
 }
 
-unsafe fn check_store_range(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_store_range(xa: *mut bindings::xarray) {
     unsafe {
         for i in 0..128usize {
             for j in i..128usize {
@@ -2687,7 +2769,9 @@ unsafe fn check_split(xa: *mut bindings::xarray) {
 
 static NAME_M68000: &[u8] = b"Motorola 68000\0";
 
-unsafe fn check_align_1(xa: *mut bindings::xarray, name_off: usize) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_align_1(xa: *mut bindings::xarray, name_off: usize) {
     unsafe {
         for i in 0..8usize {
             let mut id: u32 = 0;
@@ -2727,7 +2811,9 @@ unsafe fn check_align_2(xa: *mut bindings::xarray, name_off: usize) {
     }
 }
 
-unsafe fn check_align(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_align(xa: *mut bindings::xarray) {
     unsafe {
         check_align_1(xa, 0);
         check_align_1(xa, 1);
@@ -2811,7 +2897,9 @@ unsafe fn xas_set_update(xas: *mut bindings::xa_state, update: bindings::xa_upda
     unsafe { (*xas).xa_update = update }
 }
 
-unsafe fn shadow_remove(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn shadow_remove(xa: *mut bindings::xarray) {
     unsafe {
         xa_lock(xa);
         loop {
@@ -2827,7 +2915,9 @@ unsafe fn shadow_remove(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_workingset(xa: *mut bindings::xarray, index: usize) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_workingset(xa: *mut bindings::xarray, index: usize) {
     unsafe {
         let mut xas: bindings::xa_state = core::mem::zeroed();
         xa_state_init(&mut xas, xa, index);
@@ -2888,7 +2978,9 @@ unsafe fn check_account(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_get_order(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_get_order(xa: *mut bindings::xarray) {
     unsafe {
         let max_order = 20u32; // CONFIG_XARRAY_MULTI enabled
 
@@ -2910,7 +3002,9 @@ unsafe fn check_get_order(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_xas_get_order(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_xas_get_order(xa: *mut bindings::xarray) {
     unsafe {
         let mut xas: bindings::xa_state = core::mem::zeroed();
         xa_state_init(&mut xas, xa, 0);
@@ -2947,7 +3041,9 @@ unsafe fn check_xas_get_order(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_xas_conflict_get_order(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_xas_conflict_get_order(xa: *mut bindings::xarray) {
     unsafe {
         let mut xas: bindings::xa_state = core::mem::zeroed();
         xa_state_init(&mut xas, xa, 0);
@@ -3006,7 +3102,9 @@ unsafe fn check_xas_conflict_get_order(xa: *mut bindings::xarray) {
     }
 }
 
-unsafe fn check_destroy(xa: *mut bindings::xarray) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check_destroy(xa: *mut bindings::xarray) {
     unsafe {
         xa_bug_on(!xa_empty(xa));
 

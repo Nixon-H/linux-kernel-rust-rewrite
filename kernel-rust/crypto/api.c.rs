@@ -525,7 +525,9 @@ unsafe fn crypto_larval_add(name: *const core::ffi::c_char, type_: u32, mask: u3
 }
 
 /// crypto_larval_kill — exact; upstream-static.
-unsafe fn crypto_larval_kill(larval: *mut crypto_larval) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn crypto_larval_kill(larval: *mut crypto_larval) {
     let sem = core::ptr::addr_of_mut!(crypto_alg_sem) as *mut c_void;
     unsafe { down_write(sem) };
     let unlinked = unsafe { list_empty(&(*larval).alg.cra_list) };
@@ -579,7 +581,9 @@ unsafe fn crypto_boot_test_finished() -> bool {
 }
 
 /// crypto_larval_wait — exact; upstream-static.
-unsafe fn crypto_larval_wait(alg: *mut crypto_alg, type_: u32, mask: u32) -> *mut crypto_alg {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn crypto_larval_wait(alg: *mut crypto_alg, type_: u32, mask: u32) -> *mut crypto_alg {
     let mut alg = alg;
     loop {
         let larval = alg as *mut crypto_larval; // container_of: alg @ 0
@@ -629,7 +633,9 @@ unsafe fn crypto_larval_wait(alg: *mut crypto_alg, type_: u32, mask: u32) -> *mu
 }
 
 /// crypto_alg_lookup — exact; upstream-static.
-unsafe fn crypto_alg_lookup(name: *const core::ffi::c_char, type_: u32, mask: u32) -> *mut crypto_alg {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn crypto_alg_lookup(name: *const core::ffi::c_char, type_: u32, mask: u32) -> *mut crypto_alg {
     let fips: u32 = CRYPTO_ALG_FIPS_INTERNAL;
     let mut mask = mask;
     let mut test: u32 = 0;

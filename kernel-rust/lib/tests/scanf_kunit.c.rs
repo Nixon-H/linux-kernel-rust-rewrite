@@ -171,11 +171,15 @@ static mut TEST_BUFFER: *mut c_char = core::ptr::null_mut();
 static mut FMT_BUFFER: *mut c_char = core::ptr::null_mut();
 static mut RND_STATE: RndState = RndState { s1: 0, s2: 0, s3: 0, s4: 0 };
 
-unsafe fn test_buffer() -> *mut c_char {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn test_buffer() -> *mut c_char {
     unsafe { core::ptr::read_volatile(core::ptr::addr_of!(TEST_BUFFER)) }
 }
 
-unsafe fn fmt_buffer() -> *mut c_char {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn fmt_buffer() -> *mut c_char {
     unsafe { core::ptr::read_volatile(core::ptr::addr_of!(FMT_BUFFER)) }
 }
 
@@ -319,7 +323,9 @@ unsafe fn numbers_simple_body(failures: *mut u32) {
 // ---------- random-fill machinery — upstream exact ----------
 
 /// upstream next_test_random — hweight32-of-random bit-count masking.
-unsafe fn next_test_random(max_bits: u32) -> u32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn next_test_random(max_bits: u32) -> u32 {
     unsafe {
         let rs = core::ptr::addr_of_mut!(RND_STATE);
         let r1 = prandom_u32(rs);
@@ -332,7 +338,9 @@ unsafe fn next_test_random(max_bits: u32) -> u32 {
 }
 
 /// upstream next_test_random_ull.
-unsafe fn next_test_random_ull() -> u64 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn next_test_random_ull() -> u64 {
     unsafe {
         let rs = core::ptr::addr_of_mut!(RND_STATE);
         let rand1 = prandom_u32(rs);

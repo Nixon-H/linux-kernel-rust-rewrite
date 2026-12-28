@@ -62,10 +62,14 @@ static mut TEST_BUFFER: *mut c_char = core::ptr::null_mut();
 static mut ALLOCED_BUFFER: *mut c_char = core::ptr::null_mut();
 static mut TOTAL_TESTS: u32 = 0;
 
-unsafe fn test_buffer() -> *mut c_char {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn test_buffer() -> *mut c_char {
     unsafe { core::ptr::read_volatile(core::ptr::addr_of!(TEST_BUFFER)) }
 }
-unsafe fn alloced_buffer() -> *mut c_char {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn alloced_buffer() -> *mut c_char {
     unsafe { core::ptr::read_volatile(core::ptr::addr_of!(ALLOCED_BUFFER)) }
 }
 
@@ -93,7 +97,9 @@ unsafe fn get_random_u32_inclusive(lhs: u32, rhs: u32) -> u32 {
 ///
 /// # Safety
 /// ap must be a valid cursor for fmt's arguments — the upstream contract.
-unsafe fn do_test(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn do_test(
     bufsize: usize,
     expect: *const c_char,
     elen: c_int,
@@ -380,7 +386,9 @@ extern "C" {
 const PLAIN_BUF_SIZE: usize = 64;
 
 /// upstream plain_hash_to_buffer exact — snprintf %p then CRNG-gate skip.
-unsafe fn plain_hash_to_buffer(p: *const c_void, buf: *mut c_char, len: usize) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn plain_hash_to_buffer(p: *const c_void, buf: *mut c_char, len: usize) {
     unsafe {
         let ret = snprintf(buf, len, c"%p".as_ptr(), p);
         if ret != PTR_WIDTH as c_int {
@@ -855,7 +863,9 @@ const PG_SWAPBACKED: u32 = 17;
 /// upstream page_flags_test exact — builds cmp_buf with the same layout
 /// constants, then validates %pGp output against it (self-consistent
 /// construction exact).
-unsafe fn page_flags_test(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn page_flags_test(
     section: u64, node: u64, zone: u64, last_cpupid: u64, kasan_tag: u64,
     mut flags: u64, name: *const c_char, cmp_buf: *mut c_char,
     failures: *mut u32,

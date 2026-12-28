@@ -140,7 +140,9 @@ unsafe fn refcount_inc_saturated(refc: *mut i32) {
 }
 
 /// get_cgroup_ns — refcount inc unless NULL or initial-id namespace.
-unsafe fn get_cgroup_ns(ns: *mut u8) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn get_cgroup_ns(ns: *mut u8) {
     unsafe {
         if ns.is_null() {
             return;
@@ -153,7 +155,9 @@ unsafe fn get_cgroup_ns(ns: *mut u8) {
 }
 
 /// put_cgroup_ns — refcount dec; free at zero, saturated-dec warning path.
-unsafe fn put_cgroup_ns(ns: *mut u8) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn put_cgroup_ns(ns: *mut u8) {
     unsafe {
         if ns.is_null() {
             return;
@@ -176,7 +180,9 @@ unsafe fn put_cgroup_ns(ns: *mut u8) {
 }
 
 /// put_css_set — drop a css_set reference, locked slow path at count one.
-unsafe fn put_css_set(cset: *mut u8) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn put_css_set(cset: *mut u8) {
     unsafe {
         if refcount_dec_not_one(cset.add(8) as *mut i32) {
             return;

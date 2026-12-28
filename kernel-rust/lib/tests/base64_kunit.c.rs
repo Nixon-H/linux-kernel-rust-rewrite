@@ -28,7 +28,9 @@ const STD: u32 = bindings::base64_variant_BASE64_STD;
 const URLSAFE: u32 = bindings::base64_variant_BASE64_URLSAFE;
 const IMAP: u32 = bindings::base64_variant_BASE64_IMAP;
 
-unsafe fn expect_encode_ok(src: &[u8], expected: &str, padding: bool, variant: u32) -> u32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn expect_encode_ok(src: &[u8], expected: &str, padding: bool, variant: u32) -> u32 {
     unsafe {
         let mut failures = 0u32;
         let mut buf = [0u8; 128];
@@ -60,7 +62,9 @@ unsafe fn expect_encode_ok(src: &[u8], expected: &str, padding: bool, variant: u
     }
 }
 
-unsafe fn expect_decode_ok(src: &[u8], expected: &[u8], padding: bool, variant: u32) -> u32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn expect_decode_ok(src: &[u8], expected: &[u8], padding: bool, variant: u32) -> u32 {
     unsafe {
         let mut failures = 0u32;
         let mut buf = [0u8; 128];
@@ -85,7 +89,9 @@ unsafe fn expect_decode_ok(src: &[u8], expected: &[u8], padding: bool, variant: 
     }
 }
 
-unsafe fn expect_decode_err(src: &[u8], srclen: c_int, padding: bool, variant: u32) -> u32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn expect_decode_err(src: &[u8], srclen: c_int, padding: bool, variant: u32) -> u32 {
     unsafe {
         let mut failures = 0u32;
         let mut buf = [0u8; 64];

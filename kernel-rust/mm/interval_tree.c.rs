@@ -158,7 +158,9 @@ unsafe fn vma_end_pgoff(vma: *const bindings::vm_area_struct) -> c_ulong {
 
 /// vma_last_pgoff = vma_end_pgoff - 1 — exact.
 #[inline]
-unsafe fn vma_last_pgoff(vma: *const bindings::vm_area_struct) -> c_ulong {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn vma_last_pgoff(vma: *const bindings::vm_area_struct) -> c_ulong {
     unsafe { vma_end_pgoff(vma).wrapping_sub(1) }
 }
 

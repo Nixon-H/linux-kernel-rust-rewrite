@@ -315,7 +315,9 @@ unsafe fn sg_page(sg: *mut bindings::scatterlist) -> *mut bindings::page {
     (unsafe { (*sg).page_link } & !0x3usize) as *mut bindings::page
 }
 // copied verbatim from batch-0225 scatterwalk artifact — same kernel inline.
-unsafe fn sg_next(sg: *mut bindings::scatterlist) -> *mut bindings::scatterlist {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn sg_next(sg: *mut bindings::scatterlist) -> *mut bindings::scatterlist {
     if sg.is_null() {
         return core::ptr::null_mut();
     }
@@ -358,7 +360,9 @@ unsafe fn scatterwalk_start_at_pos(
         (*walk).offset = (*sg).offset.wrapping_add(pos);
     }
 }
-unsafe fn scatterwalk_clamp(walk: *mut scatter_walk, nbytes: c_uint) -> c_uint {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn scatterwalk_clamp(walk: *mut scatter_walk, nbytes: c_uint) -> c_uint {
     unsafe {
         if (*walk).offset >= (*(*walk).sg).offset.wrapping_add((*(*walk).sg).length) {
             scatterwalk_start(walk, sg_next((*walk).sg));
@@ -371,7 +375,9 @@ unsafe fn scatterwalk_clamp(walk: *mut scatter_walk, nbytes: c_uint) -> c_uint {
         nbytes.min(len_this_sg).min(limit)
     }
 }
-unsafe fn scatterwalk_map(walk: *mut scatter_walk) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn scatterwalk_map(walk: *mut scatter_walk) {
     unsafe {
         let base_page = sg_page((*walk).sg);
         let offset = (*walk).offset;

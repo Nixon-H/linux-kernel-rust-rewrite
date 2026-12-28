@@ -117,7 +117,9 @@ unsafe fn get_random_u32_inclusive(floor: u32, ceil: u32) -> u32 {
 
 /// Build the expected output string, transcribing upstream
 /// test_hexdump_prepare_test() exactly.
-unsafe fn test_hexdump_prepare_test(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn test_hexdump_prepare_test(
     len: usize,
     rowsize: c_int,
     groupsize: c_int,
@@ -196,7 +198,9 @@ unsafe fn test_hexdump_prepare_test(
 static TOTAL_TESTS: AtomicU32 = AtomicU32::new(0);
 static FAILED_TESTS: AtomicU32 = AtomicU32::new(0);
 
-unsafe fn test_hexdump(len: usize, rowsize: c_int, groupsize: c_int, ascii: bool) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn test_hexdump(len: usize, rowsize: c_int, groupsize: c_int, ascii: bool) {
     unsafe {
         TOTAL_TESTS.fetch_add(1, Ordering::Relaxed);
 
@@ -222,7 +226,9 @@ unsafe fn test_hexdump(len: usize, rowsize: c_int, groupsize: c_int, ascii: bool
     }
 }
 
-unsafe fn test_hexdump_set(rowsize: c_int, ascii: bool) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn test_hexdump_set(rowsize: c_int, ascii: bool) {
     unsafe {
         let d = core::cmp::min(core::mem::size_of_val(&DATA_B), rowsize as usize);
         let len = get_random_u32_inclusive(1, d as u32) as usize;
@@ -238,7 +244,9 @@ fn rounddown(v: usize, multiple: usize) -> usize {
     v - (v % multiple)
 }
 
-unsafe fn test_hexdump_overflow(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn test_hexdump_overflow(
     buflen: usize,
     len: usize,
     rowsize: c_int,
@@ -297,7 +305,9 @@ unsafe fn test_hexdump_overflow(
     }
 }
 
-unsafe fn test_hexdump_overflow_set(buflen: usize, ascii: bool) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn test_hexdump_overflow_set(buflen: usize, ascii: bool) {
     unsafe {
         let mut i: u32 = 0;
         let rs = get_random_u32_inclusive(1, 2) * 16;

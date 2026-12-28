@@ -55,7 +55,9 @@ const ENOEXEC: i32 = 8;
 type SetMemoryFn = unsafe extern "C" fn(u64, i32) -> i32;
 
 /// module_set_memory — apply a permission change to one module memory type.
-unsafe fn module_set_memory(module: *const u8, type_: i32, set_memory: SetMemoryFn) -> i32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn module_set_memory(module: *const u8, type_: i32, set_memory: SetMemoryFn) -> i32 {
     unsafe {
         let mem = module
             .add(MOD_MEM_OFF)

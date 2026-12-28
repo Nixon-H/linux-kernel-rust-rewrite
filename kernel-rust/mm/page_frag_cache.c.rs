@@ -134,7 +134,9 @@ unsafe fn virt_to_head_page(x: *const c_void) -> *mut bindings::page {
 /// compound_order — mm.h inline exact: test_bit(PG_head=6) volatile read,
 /// then folio_large_order (batch-folio-compat banked paths).
 #[inline]
-unsafe fn compound_order(page: *const bindings::page) -> c_uint {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn compound_order(page: *const bindings::page) -> c_uint {
     unsafe {
         let folio = page as *const bindings::folio;
         let flags = core::ptr::read_volatile(core::ptr::addr_of!(
@@ -176,7 +178,9 @@ fn encoded_page_decode_virt(encoded_page: c_ulong) -> *mut c_void {
 
 /// encoded_page_decode_page — virt_to_page of the encoded address exact.
 #[inline]
-unsafe fn encoded_page_decode_page(encoded_page: c_ulong) -> *mut bindings::page {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn encoded_page_decode_page(encoded_page: c_ulong) -> *mut bindings::page {
     unsafe { virt_to_page(encoded_page as *const c_void) }
 }
 

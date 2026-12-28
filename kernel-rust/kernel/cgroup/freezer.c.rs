@@ -179,7 +179,9 @@ unsafe fn cgroup_dec_frozen_cnt(cgrp: *mut u8) {
 /// cgroup_update_frozen_flag — update CGRP_FROZEN of cgroup.flags.
 /// Returns true if the flags were updated.
 #[inline(never)]
-unsafe fn cgroup_update_frozen_flag(cgrp: *mut u8, frozen: bool) -> bool {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn cgroup_update_frozen_flag(cgrp: *mut u8, frozen: bool) -> bool {
     unsafe {
         // test_bit(CGRP_FROZEN, &cgrp->flags) == frozen — object-verified
         // byte-narrowed shift/and extraction of bit 3.
@@ -317,7 +319,9 @@ pub unsafe extern "C" fn cgroup_leave_frozen(always_leave: bool) {
 
 /// cgroup_freeze_task — freeze or unfreeze the task via JOBCTL_TRAP_FREEZE.
 #[inline(never)]
-unsafe fn cgroup_freeze_task(task: *mut u8, freeze: bool) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn cgroup_freeze_task(task: *mut u8, freeze: bool) {
     unsafe {
         let mut flags: u64 = 0;
         // If the task is about to die, don't bother freezing it.
@@ -347,7 +351,9 @@ unsafe fn cgroup_freeze_task(task: *mut u8, freeze: bool) {
 
 /// cgroup_do_freeze — freeze or unfreeze all tasks in the cgroup.
 #[inline(never)]
-unsafe fn cgroup_do_freeze(cgrp: *mut u8, freeze: bool, ts_nsec: u64) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn cgroup_do_freeze(cgrp: *mut u8, freeze: bool, ts_nsec: u64) {
     unsafe {
         let lock = &raw const css_set_lock as *mut c_void;
         // css_task_iter: opaque 0x68-byte on-stack object, filled by

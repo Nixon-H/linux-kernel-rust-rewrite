@@ -293,7 +293,9 @@ unsafe fn raw_read_unlock_dec(lock: *mut c_void) {
 /// do_raw_spin_lock — try cmpxchg else tail-call the slowpath with the
 /// observed value.
 #[inline(never)]
-unsafe fn do_raw_spin_lock(lock: *mut c_void) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn do_raw_spin_lock(lock: *mut c_void) {
     let expected: u32 = 0;
     let ok: u8;
     let observed: u32;
@@ -315,7 +317,9 @@ unsafe fn do_raw_spin_lock(lock: *mut c_void) {
 
 /// queued_read_lock — xadd bias then slowpath if writer bits observed.
 #[inline(never)]
-unsafe fn queued_read_lock(lock: *mut c_void) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn queued_read_lock(lock: *mut c_void) {
     let inc: u32 = QR_BIAS;
     let old: u32;
     unsafe {
@@ -333,7 +337,9 @@ unsafe fn queued_read_lock(lock: *mut c_void) {
 
 /// queued_write_lock — cmpxchg 0->0xff else slowpath.
 #[inline(never)]
-unsafe fn queued_write_lock(lock: *mut c_void) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn queued_write_lock(lock: *mut c_void) {
     let expected: u32 = 0;
     let ok: u8;
     unsafe {

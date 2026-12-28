@@ -183,7 +183,9 @@ struct TestCtx {
 }
 
 /// Upstream `init()` — fill nodes and queries from the PRNG stream exactly.
-unsafe fn init(ctx: &mut TestCtx) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn init(ctx: &mut TestCtx) {
     unsafe {
         for i in 0..ctx.nnodes {
             let b = ((prandom_u32_state(&mut ctx.rnd) >> 4) % ctx.max_endpoint) as u32;
@@ -212,7 +214,9 @@ unsafe fn init(ctx: &mut TestCtx) {
     }
 }
 
-unsafe fn basic_check(ctx: &mut TestCtx) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn basic_check(ctx: &mut TestCtx) -> c_int {
     unsafe {
         pr_info!("interval tree insert/remove");
 
@@ -236,7 +240,9 @@ unsafe fn basic_check(ctx: &mut TestCtx) -> c_int {
     0
 }
 
-unsafe fn search_check(ctx: &mut TestCtx) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn search_check(ctx: &mut TestCtx) -> c_int {
     unsafe {
         pr_info!("interval tree search");
 
@@ -270,7 +276,9 @@ unsafe fn search_check(ctx: &mut TestCtx) -> c_int {
     0
 }
 
-unsafe fn intersection_range_check(ctx: &mut TestCtx) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn intersection_range_check(ctx: &mut TestCtx) -> c_int {
     unsafe {
         pr_info!("interval tree iteration\n");
 
@@ -432,7 +440,9 @@ unsafe fn mas_cur_span(mas: *mut bindings::ma_state, state: *mut bindings::inter
 
 /// Exact transcription of upstream interval_tree_for_each_span iteration:
 /// the macro walks span states through interval_tree_span_iter_first/next.
-unsafe fn span_iteration_check(ctx: &mut TestCtx) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn span_iteration_check(ctx: &mut TestCtx) -> c_int {
     unsafe {
         pr_info!("interval tree span iteration\n");
 

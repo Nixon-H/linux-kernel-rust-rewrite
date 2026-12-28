@@ -340,7 +340,9 @@ unsafe fn execmem_info_slot() -> *mut *mut ExecmemInfo {
 }
 
 #[inline(always)]
-unsafe fn execmem_info() -> *mut ExecmemInfo {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn execmem_info() -> *mut ExecmemInfo {
     unsafe { core::ptr::read_volatile(execmem_info_slot()) }
 }
 
@@ -418,7 +420,9 @@ unsafe fn vm_size_without_guard(vm: *mut VmStructMirror) -> usize {
 
 /// execmem_cache_add_locked().
 #[inline(never)]
-unsafe fn execmem_cache_add_locked(ptr: *mut c_void, size: usize, gfp_mask: u32) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn execmem_cache_add_locked(ptr: *mut c_void, size: usize, gfp_mask: u32) -> c_int {
     let addr = ptr as usize;
     let mut mas = unsafe {
         ma_state_new(
@@ -475,7 +479,9 @@ unsafe fn execmem_set_direct_map_valid(vm: *mut VmStructMirror, valid: bool) -> 
 
 /// execmem_force_rw().
 #[inline(never)]
-unsafe fn execmem_force_rw(ptr: *mut c_void, size: usize) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn execmem_force_rw(ptr: *mut c_void, size: usize) -> c_int {
     let nr = (page_align(size) >> 12) as c_int;
     let addr = ptr as c_ulong;
     let ret = unsafe { set_memory_nx(addr, nr) };
@@ -543,7 +549,9 @@ unsafe fn within_range(range: *mut ExecmemRange, mas: *const bindings::ma_state,
 
 /// execmem_cache_alloc_locked().
 #[inline(never)]
-unsafe fn execmem_cache_alloc_locked(range: *mut ExecmemRange, size: usize) -> *mut c_void {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn execmem_cache_alloc_locked(range: *mut ExecmemRange, size: usize) -> *mut c_void {
     let mut mas_free = unsafe { ma_state_new(free_tree(), 0, c_ulong::MAX) };
     let mut mas_busy = unsafe { ma_state_new(busy_tree(), 0, c_ulong::MAX) };
     let free_ptr = core::ptr::addr_of_mut!(mas_free);

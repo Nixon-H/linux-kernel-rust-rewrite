@@ -230,7 +230,9 @@ unsafe fn __poison_element(element: *mut c_void, size: usize) {
 /// poison_element(): kasan_enabled() constant-false early return compiled
 /// out; the alloc-function dispatch is the exact upstream chain.
 #[inline(never)]
-unsafe fn poison_element(pool: *mut bindings::mempool, element: *mut c_void) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn poison_element(pool: *mut bindings::mempool, element: *mut c_void) {
     unsafe {
         let alloc = cb_addr((*pool).alloc);
         if alloc == mempool_kmalloc as *const () as usize {
@@ -397,7 +399,9 @@ unsafe fn add_element(pool: *mut bindings::mempool, element: *mut c_void) {
 /// remove_element() — exact upstream composition including the dead slab
 /// kmem_cache_size evaluation.
 #[inline(never)]
-unsafe fn remove_element(pool: *mut bindings::mempool) -> *mut c_void {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn remove_element(pool: *mut bindings::mempool) -> *mut c_void {
     unsafe {
         (*pool).curr_nr = (*pool).curr_nr.wrapping_sub(1);
         let element = *(*pool).elements.add((*pool).curr_nr as usize);
@@ -628,7 +632,9 @@ pub unsafe extern "C" fn mempool_resize(
 /// unsigned curr_nr < count - allocated test and the DEFINE_WAIT sleep
 /// path.
 #[inline(never)]
-unsafe fn mempool_alloc_from_pool(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn mempool_alloc_from_pool(
     pool: *mut bindings::mempool,
     elems: *mut *mut c_void,
     count: c_uint,

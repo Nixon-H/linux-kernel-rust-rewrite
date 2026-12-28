@@ -710,7 +710,9 @@ unsafe fn crypto_lskcipher_crypt_unaligned(
 /// crypto_lskcipher_crypt — exact upstream: alignment dispatch then
 // FINAL-flag direct call.
 #[inline]
-unsafe fn crypto_lskcipher_crypt(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn crypto_lskcipher_crypt(
     tfm: *mut crypto_lskcipher,
     src: *const u8,
     dst: *mut u8,
@@ -792,7 +794,9 @@ unsafe fn skcipher_alignmask(tfm: *mut crypto_tfm) -> usize {
 }
 
 /// crypto_lskcipher_crypt_sg — exact upstream walking loop.
-unsafe fn crypto_lskcipher_crypt_sg(req: *mut c_void, crypt: crypt_fn) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn crypto_lskcipher_crypt_sg(req: *mut c_void, crypt: crypt_fn) -> c_int {
     let base_tfm = unsafe { skcipher_reqtfm(req) };
     let tfm = unsafe { skcipher_lskcipher_ctx_tfm(req) };
     let mut ivs = unsafe { skcipher_request_ctx(req) };
@@ -1017,7 +1021,9 @@ pub unsafe extern "C" fn crypto_alloc_lskcipher(
 
 /// lskcipher_prepare_alg — exact upstream: common prepare chain,
 // power-of-two chunksize validation, cra_type install, flags OR.
-unsafe fn lskcipher_prepare_alg(alg: *mut lskcipher_alg) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn lskcipher_prepare_alg(alg: *mut lskcipher_alg) -> c_int {
     // co at alg+0x28; base = co.base at alg+0x40.
     let co = unsafe { (alg as *mut u8).add(0x28) } as *mut c_void;
     let base = unsafe { (alg as *mut u8).add(0x40) } as *mut crypto_alg;

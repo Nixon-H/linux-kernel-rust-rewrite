@@ -51,7 +51,9 @@ struct TestCtx {
     poison_failures: u32,
 }
 
-unsafe fn check(ctx: *mut TestCtx, ela: *const DebugEl, elb: *const DebugEl) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn check(ctx: *mut TestCtx, ela: *const DebugEl, elb: *const DebugEl) {
     // SAFETY: ctx is a valid TestCtx for the duration of the test.
     let c = unsafe { &mut *ctx };
     // SAFETY: ela/elb are live DebugEl elements allocated by the test.

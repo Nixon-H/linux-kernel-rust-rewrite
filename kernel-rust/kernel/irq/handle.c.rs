@@ -342,7 +342,9 @@ static IRQHANDLER_SETUP_PARAM: SyncStatic<ObsKernelParam> = SyncStatic(ObsKernel
 
 /// irqhandler_duration_check — exact transcription.
 #[inline]
-unsafe fn irqhandler_duration_check(ts_start: u64, irq: c_uint, action: *const bindings::irqaction) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn irqhandler_duration_check(ts_start: u64, irq: c_uint, action: *const bindings::irqaction) {
     unsafe {
         let delta_ns = bindings::local_clock().wrapping_sub(ts_start);
         // unlikely() dropped — branch-hint noise (documented).

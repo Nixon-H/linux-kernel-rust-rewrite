@@ -555,7 +555,9 @@ pub unsafe extern "C" fn smpboot_park_threads(cpu: c_uint) -> c_int {
 }
 
 /// smpboot_destroy_threads — stop and clear threads on every possible CPU.
-unsafe fn smpboot_destroy_threads(ht: *mut SmpHotplugThread) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn smpboot_destroy_threads(ht: *mut SmpHotplugThread) {
     unsafe {
         let mut cpu = 0u32;
         while cpu < NR_CPUS {

@@ -201,7 +201,9 @@ fn is_err_value(x: usize) -> bool {
 /// irq_reg_writel — exact composition: indirect accessor or plain volatile
 /// store; reg_offset int sign-extended into the address arithmetic.
 #[inline(always)]
-unsafe fn irq_reg_writel(gc: *mut bindings::irq_chip_generic, val: u32, reg_offset: c_int) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn irq_reg_writel(gc: *mut bindings::irq_chip_generic, val: u32, reg_offset: c_int) {
     unsafe {
         let addr = ((*gc).reg_base as u64)
             .wrapping_add((reg_offset as i64) as u64) as *mut u32;
@@ -540,7 +542,9 @@ pub unsafe extern "C" fn irq_alloc_generic_chip(
 }
 
 /// irq_gc_init_mask_cache — exact transcription (static upstream).
-unsafe fn irq_gc_init_mask_cache(gc: *mut bindings::irq_chip_generic, flags: c_uint) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn irq_gc_init_mask_cache(gc: *mut bindings::irq_chip_generic, flags: c_uint) {
     unsafe {
         let cts = (*gc).chip_types.as_mut_ptr();
         let mut mskptr: *mut u32 = ptr::addr_of_mut!((*gc).mask_cache);

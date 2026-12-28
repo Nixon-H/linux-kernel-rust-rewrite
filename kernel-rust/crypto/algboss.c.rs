@@ -558,7 +558,9 @@ unsafe fn crypto_alg_get(alg: *mut crypto_alg) {
 
 /// crypto_alg_put — exact inline: dec_and_test then destroy.
 #[inline]
-unsafe fn crypto_alg_put(alg: *mut crypto_alg) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn crypto_alg_put(alg: *mut crypto_alg) {
     let r = unsafe { (alg as *mut u8).add(0x38) as *mut bindings::refcount_t };
     let refs = unsafe { &*(r as *mut core::sync::atomic::AtomicI32) };
     let old = refs.fetch_sub(1, core::sync::atomic::Ordering::Relaxed);

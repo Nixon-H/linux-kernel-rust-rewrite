@@ -142,7 +142,9 @@ unsafe fn errstr(s: &'static c_char) -> *mut c_char {
 
 /// `rc_read` — refill the range coder input window.
 #[link_section = ".init.text"]
-unsafe fn rc_read(rc: *mut Rc) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn rc_read(rc: *mut Rc) {
     unsafe {
         (*rc).buffer_size = ((*rc).fill)((*rc).buffer as *mut c_void, LZMA_IOBUF_SIZE as c_ulong);
         if (*rc).buffer_size <= 0 {
@@ -217,7 +219,9 @@ unsafe fn rc_is_bit_0_helper(rc: *mut Rc, p: *mut u16) -> u32 {
 
 /// Whether the next range-coded bit is zero.
 #[link_section = ".init.text"]
-unsafe fn rc_is_bit_0(rc: *mut Rc, p: *mut u16) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn rc_is_bit_0(rc: *mut Rc, p: *mut u16) -> c_int {
     unsafe {
         let t = rc_is_bit_0_helper(rc, p);
         ((*rc).code < t) as c_int
@@ -236,7 +240,9 @@ unsafe fn rc_update_bit_0(rc: *mut Rc, p: *mut u16) {
 
 /// Range coder one-bit update.
 #[link_section = ".init.text"]
-unsafe fn rc_update_bit_1(rc: *mut Rc, p: *mut u16) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn rc_update_bit_1(rc: *mut Rc, p: *mut u16) {
     unsafe {
         (*rc).range = (*rc).range.wrapping_sub((*rc).bound);
         (*rc).code = (*rc).code.wrapping_sub((*rc).bound);
@@ -247,7 +253,9 @@ unsafe fn rc_update_bit_1(rc: *mut Rc, p: *mut u16) {
 
 /// Decode one probability-model bit and update `symbol`.
 #[link_section = ".init.text"]
-unsafe fn rc_get_bit(rc: *mut Rc, p: *mut u16, symbol: *mut c_int) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn rc_get_bit(rc: *mut Rc, p: *mut u16, symbol: *mut c_int) -> c_int {
     unsafe {
         if rc_is_bit_0(rc, p) != 0 {
             rc_update_bit_0(rc, p);
@@ -319,7 +327,9 @@ unsafe fn get_pos(wr: *const Writer) -> usize {
 
 /// Read a byte backwards through the LZMA dictionary/window abstraction.
 #[link_section = ".init.text"]
-unsafe fn peek_old_byte(wr: *const Writer, mut offs: u32) -> u8 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn peek_old_byte(wr: *const Writer, mut offs: u32) -> u8 {
     unsafe {
         let dict = header_dict_size((*wr).header);
         if (*wr).flush.is_none() {
@@ -341,7 +351,9 @@ unsafe fn peek_old_byte(wr: *const Writer, mut offs: u32) -> u8 {
 
 /// Write one output byte and flush a full dictionary window when streaming.
 #[link_section = ".init.text"]
-unsafe fn write_byte(wr: *mut Writer, byte: u8) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn write_byte(wr: *mut Writer, byte: u8) -> c_int {
     unsafe {
         (*wr).previous_byte = byte;
         (*wr).buffer.wrapping_add((*wr).buffer_pos).write(byte);

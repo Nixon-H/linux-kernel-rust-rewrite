@@ -419,7 +419,9 @@ unsafe fn init_completion(done: *mut u8) {
 
 /// cpu_stop_init_done — zero, count, and initialize the completion.
 #[inline(always)]
-unsafe fn cpu_stop_init_done(done: *mut u8, nr_todo: u32) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn cpu_stop_init_done(done: *mut u8, nr_todo: u32) {
     unsafe {
         zero_done(done);
         core::ptr::write(done.add(DONE_NR_TODO) as *mut u32, nr_todo);
@@ -439,7 +441,9 @@ unsafe fn cpu_stop_signal_done(done: *mut u8) {
 
 /// list_add_tail() with the CONFIG_DEBUG_LIST validation call.
 #[inline(always)]
-unsafe fn list_add_tail(new: *mut u8, head: *mut u8) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn list_add_tail(new: *mut u8, head: *mut u8) {
     unsafe {
         let prev = core::ptr::read(head.add(8) as *const *mut u8);
         if !__list_add_valid_or_report(new as *mut c_void, prev as *mut c_void, head as *mut c_void) {
@@ -503,7 +507,9 @@ unsafe extern "C" fn cpu_stop_park_impl(cpu: u32) {
 
 /// cpu_stop_queue_work — queue work or complete it immediately when offline.
 #[inline(always)]
-unsafe fn cpu_stop_queue_work(cpu: u32, work: *mut u8) -> bool {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn cpu_stop_queue_work(cpu: u32, work: *mut u8) -> bool {
     unsafe {
         let stopper = cpu_stopper_ptr(cpu);
         let lock = stopper.add(STOPPER_LOCK) as *mut c_void;

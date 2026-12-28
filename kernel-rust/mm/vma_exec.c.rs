@@ -242,7 +242,9 @@ unsafe fn mmap_write_lock_killable(mm: *mut bindings::mm_struct) -> c_int {
 }
 
 #[inline(always)]
-unsafe fn mmap_write_unlock(mm: *mut bindings::mm_struct) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn mmap_write_unlock(mm: *mut bindings::mm_struct) {
     unsafe { mmap_assert_write_locked(mm) };
     unsafe { mm_lock_seqcount_end(mm) };
     if unsafe { (*mm).__bindgen_anon_1.mm_lock_seq.sequence } == 0 {

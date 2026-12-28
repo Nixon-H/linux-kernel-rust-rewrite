@@ -146,7 +146,9 @@ macro_rules! jhash_final {
 /// upstream jhash — exact transcription. Unsigned wrapping arithmetic
 /// throughout (C unsigned overflow semantics); the tail switch transcribes
 /// upstream's fallthrough as cumulative adds ordered by case descent.
-unsafe fn jhash(key: *const core::ffi::c_void, mut length: u32, initval: u32) -> u32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn jhash(key: *const core::ffi::c_void, mut length: u32, initval: u32) -> u32 {
     unsafe {
         let mut k = key as *const u8;
         let mut a = JHASH_INITVAL.wrapping_add(length).wrapping_add(initval);
@@ -1075,7 +1077,9 @@ static mut TEST_RHT_PARAMS_DUP: bindings::rhashtable_params = bindings::rhashtab
 };
 
 /// Read-copy of test_rht_params — matches upstream by-value parameter pass.
-unsafe fn test_rht_params() -> bindings::rhashtable_params {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn test_rht_params() -> bindings::rhashtable_params {
     unsafe { core::ptr::addr_of!(TEST_RHT_PARAMS).read() }
 }
 
@@ -1133,7 +1137,9 @@ unsafe fn cond_resched_rcu() {
 
 /// `insert_retry` — exact transcription: retry loop on -EBUSY, enomem
 /// accounting, returns retries on success or the error.
-unsafe fn insert_retry(ht: *mut bindings::rhashtable, obj: *mut TestObj, params: &bindings::rhashtable_params) -> i32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn insert_retry(ht: *mut bindings::rhashtable, obj: *mut TestObj, params: &bindings::rhashtable_params) -> i32 {
     unsafe {
         let mut retries: i32 = -1;
         let mut enomem_retries: u32 = 0;
@@ -1159,7 +1165,9 @@ unsafe fn insert_retry(ht: *mut bindings::rhashtable, obj: *mut TestObj, params:
 
 /// `test_rht_lookup` — exact transcription including the i/2 insert-fail
 /// expectation from the remove-phase reuse.
-unsafe fn test_rht_lookup(ht: *mut bindings::rhashtable, array: *mut TestObj, entries: u32) -> i32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn test_rht_lookup(ht: *mut bindings::rhashtable, array: *mut TestObj, entries: u32) -> i32 {
     unsafe {
         let mut i: u32 = 0;
         while i < entries {
@@ -1191,7 +1199,9 @@ unsafe fn test_rht_lookup(ht: *mut bindings::rhashtable, array: *mut TestObj, en
 }
 
 /// `test_bucket_stats` — exact transcription over the walk machinery.
-unsafe fn test_bucket_stats(ht: *mut bindings::rhashtable, entries: u32) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn test_bucket_stats(ht: *mut bindings::rhashtable, entries: u32) {
     unsafe {
         let mut total: u32 = 0;
         let mut hti: bindings::rhashtable_iter = core::mem::zeroed();
@@ -1225,7 +1235,9 @@ unsafe fn test_bucket_stats(ht: *mut bindings::rhashtable, entries: u32) {
 
 /// `test_rhashtable` — exact transcription: insert even keys, lookup-verify,
 /// delete, timed. Returns elapsed ns or negative error.
-unsafe fn test_rhashtable(ht: *mut bindings::rhashtable, array: *mut TestObj, entries: u32) -> i64 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn test_rhashtable(ht: *mut bindings::rhashtable, array: *mut TestObj, entries: u32) -> i64 {
     unsafe {
         let mut insert_retries: i32 = 0;
         let start = ktime_get_ns();
@@ -1364,7 +1376,9 @@ unsafe fn rhl_next(pos: *mut bindings::rhlist_head, _ht: *mut bindings::rhashtab
 }
 
 /// `test_rhltable` — exact transcription of upstream lib/test_rhashtable.c.
-unsafe fn test_rhltable(entries_in: u32) -> i32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn test_rhltable(entries_in: u32) -> i32 {
     unsafe {
         let mut entries = entries_in;
         if entries == 0 {
@@ -1587,7 +1601,9 @@ fn roundup_pow_of_two_u32(n: u32) -> u32 {
 }
 
 /// `test_rhashtable_max` — exact: max_size boundary, -E2BIG expectation.
-unsafe fn test_rhashtable_max(array: *mut TestObj, entries: u32) -> i32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn test_rhashtable_max(array: *mut TestObj, entries: u32) -> i32 {
     unsafe {
         (*core::ptr::addr_of_mut!(TEST_RHT_PARAMS)).max_size = roundup_pow_of_two_u32(entries / 8);
         let err = rhashtable_init(&mut HT, core::ptr::addr_of!(TEST_RHT_PARAMS));
@@ -1632,7 +1648,9 @@ unsafe fn rht_ptr_exclusive(bkt: *mut core::ffi::c_void) -> *mut bindings::rhash
 
 /// `print_ht` — exact transcription of the bucket-chain print walk.
 /// Uses rht_ptr_exclusive decoding and the rhlist inner iteration.
-unsafe fn print_ht(rhlt: *mut bindings::rhltable) -> u32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn print_ht(rhlt: *mut bindings::rhltable) -> u32 {
     unsafe {
         let ht = &mut (*rhlt).ht;
         let mut cnt: u32 = 0;
@@ -1694,7 +1712,9 @@ unsafe fn kmalloc_obj_rhltable() -> *mut bindings::rhltable {
 /// `test_insert_dup` — exact transcription. The unused_assignments allow
 /// preserves upstream's exact `int err = 0` initializer-then-reassign shape.
 #[allow(unused_assignments)]
-unsafe fn test_insert_dup(rhl_test_objects: *mut TestObjRhl, cnt: u32, slow: bool) -> i32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn test_insert_dup(rhl_test_objects: *mut TestObjRhl, cnt: u32, slow: bool) -> i32 {
     unsafe {
         let rhlt = kmalloc_obj_rhltable();
         if rhlt.is_null() {
@@ -1745,7 +1765,9 @@ unsafe fn test_insert_dup(rhl_test_objects: *mut TestObjRhl, cnt: u32, slow: boo
 }
 
 /// `test_insert_duplicates_run` — exact transcription.
-unsafe fn test_insert_duplicates_run() -> i32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn test_insert_duplicates_run() -> i32 {
     unsafe {
         let layout = core::alloc::Layout::array::<TestObjRhl>(3).unwrap();
         let rhl_test_objects = bindings::kzalloc(layout.size(), bindings::GFP_KERNEL) as *mut TestObjRhl;
@@ -1772,7 +1794,9 @@ unsafe fn test_insert_duplicates_run() -> i32 {
 }
 
 /// `test_rhashtable_next_key` — exact transcription of the iterator test.
-unsafe fn test_rhashtable_next_key() -> i32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn test_rhashtable_next_key() -> i32 {
     unsafe {
         let mut params = test_rht_params();
         let key_missing = TestObjVal { id: 99999, tid: 0 };
@@ -1877,7 +1901,9 @@ unsafe extern "C" {
 }
 
 /// `thread_lookup_test` — exact transcription.
-unsafe fn thread_lookup_test(tdata: *mut ThreadData) -> i32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn thread_lookup_test(tdata: *mut ThreadData) -> i32 {
     unsafe {
         let entries = (*tdata).entries as u32;
         let mut err = 0;
@@ -2026,7 +2052,9 @@ unsafe fn set_current_state_compose(state: u32) {
 }
 
 /// `test_rht_init` — exact transcription of the module entry.
-unsafe fn test_rht_init() -> i32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn test_rht_init() -> i32 {
     unsafe {
         // upstream module-param defaults fixed at build time (built-in
         // adaptation documented in the scaffold).

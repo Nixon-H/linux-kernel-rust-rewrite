@@ -299,7 +299,9 @@ unsafe fn iov_kunit_unmap_impl(data: *mut core::ffi::c_void) {
 
 /// upstream iov_kunit_create_buffer — exact transcription.
 /// Returns the vmap'd buffer or null; pages array pointer stored in ppages.
-unsafe fn iov_kunit_create_buffer(ppages: *mut *mut *mut bindings::page, npages: usize) -> *mut u8 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn iov_kunit_create_buffer(ppages: *mut *mut *mut bindings::page, npages: usize) -> *mut u8 {
     unsafe {
         let pages = kzalloc_objs_array(core::mem::size_of::<*mut bindings::page>(), npages).cast::<*mut bindings::page>();
         if pages.is_null() {
@@ -345,7 +347,9 @@ unsafe fn iov_kunit_create_buffer(ppages: *mut *mut *mut bindings::page, npages:
 // ---------------------------------------------------------------------------
 // Iterator load helpers — exact upstream transcription.
 
-unsafe fn iov_kunit_load_kvec(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn iov_kunit_load_kvec(
     iter: *mut bindings::iov_iter,
     dir: u32,
     kvec: *mut bindings::kvec,
@@ -374,7 +378,9 @@ unsafe fn iov_kunit_load_kvec(
     }
 }
 
-unsafe fn iov_kunit_load_bvec(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn iov_kunit_load_bvec(
     iter: *mut bindings::iov_iter,
     dir: u32,
     bvec: *mut bindings::bio_vec,
@@ -415,7 +421,9 @@ unsafe fn iov_kunit_load_bvec(
     }
 }
 
-unsafe fn iov_kunit_load_folioq(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn iov_kunit_load_folioq(
     iter: *mut bindings::iov_iter,
     dir: u32,
     folioq: *mut FolioQueue,
@@ -444,7 +452,9 @@ unsafe fn iov_kunit_load_folioq(
     }
 }
 
-unsafe fn iov_kunit_load_xarray(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn iov_kunit_load_xarray(
     iter: *mut bindings::iov_iter,
     dir: u32,
     xarray: *mut bindings::xarray,
@@ -464,7 +474,9 @@ unsafe fn iov_kunit_load_xarray(
 }
 
 /// upstream iov_kunit_create_folioq — allocates the head segment.
-unsafe fn iov_kunit_create_folioq() -> *mut FolioQueue {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn iov_kunit_create_folioq() -> *mut FolioQueue {
     unsafe {
         let folioq = bindings::kzalloc(core::mem::size_of::<FolioQueue>(), bindings::GFP_KERNEL).cast::<FolioQueue>();
         if folioq.is_null() {
@@ -476,7 +488,9 @@ unsafe fn iov_kunit_create_folioq() -> *mut FolioQueue {
 }
 
 /// upstream iov_kunit_create_xarray.
-unsafe fn iov_kunit_create_xarray() -> *mut bindings::xarray {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn iov_kunit_create_xarray() -> *mut bindings::xarray {
     unsafe {
         let xarray = bindings::kzalloc(core::mem::size_of::<bindings::xarray>(), bindings::GFP_KERNEL).cast::<bindings::xarray>();
         if xarray.is_null() {
@@ -488,7 +502,9 @@ unsafe fn iov_kunit_create_xarray() -> *mut bindings::xarray {
 }
 
 /// upstream iov_kunit_destroy_folioq — frees the whole chain.
-unsafe fn iov_kunit_destroy_folioq(mut folioq: *mut FolioQueue) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn iov_kunit_destroy_folioq(mut folioq: *mut FolioQueue) {
     unsafe {
         while !folioq.is_null() {
             let next = (*folioq).next;
@@ -1420,7 +1436,9 @@ struct IovKunitIterToSgData {
     scratch_pages: *mut *mut bindings::page,
 }
 
-unsafe fn iov_kunit_iter_unpin_sgt(sgt: *mut bindings::sg_table) {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn iov_kunit_iter_unpin_sgt(sgt: *mut bindings::sg_table) {
     unsafe {
         let n = (*sgt).nents;
         for i in 0..n {
@@ -1434,7 +1452,9 @@ unsafe fn iov_kunit_iter_unpin_sgt(sgt: *mut bindings::sg_table) {
 }
 
 /// upstream iov_kunit_iter_to_sg_init — exact transcription.
-unsafe fn iov_kunit_iter_to_sg_init(bufsize: usize, user: bool, data: *mut IovKunitIterToSgData) -> bool {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn iov_kunit_iter_to_sg_init(bufsize: usize, user: bool, data: *mut IovKunitIterToSgData) -> bool {
     unsafe {
         (*data).npages = bufsize / PAGE_SIZE;
         let sgbytes = size_mul((*data).npages, core::mem::size_of::<bindings::scatterlist>());
@@ -1527,7 +1547,9 @@ unsafe fn iov_kunit_iter_to_sg_cleanup(data: *mut IovKunitIterToSgData) {
 }
 
 /// upstream iov_kunit_iter_to_sg_check — exact transcription.
-unsafe fn iov_kunit_iter_to_sg_check(iter: *mut bindings::iov_iter, bufsize: usize, data: *mut IovKunitIterToSgData) -> u32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn iov_kunit_iter_to_sg_check(iter: *mut bindings::iov_iter, bufsize: usize, data: *mut IovKunitIterToSgData) -> u32 {
     unsafe {
         let mut fails = 0u32;
         let tail = 16 * PAGE_SIZE;

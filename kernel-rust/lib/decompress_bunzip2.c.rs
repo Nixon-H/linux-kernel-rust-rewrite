@@ -168,7 +168,9 @@ unsafe extern "C" fn nofill(_buf: *mut c_void, _len: c_ulong) -> c_long {
 
 /// Return the next big-endian input bits, exactly as upstream `get_bits`.
 #[link_section = ".init.text"]
-unsafe fn get_bits(bd: *mut BunzipData, mut bits_wanted: u8) -> u32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn get_bits(bd: *mut BunzipData, mut bits_wanted: u8) -> u32 {
     unsafe {
         let mut bits: u32 = 0;
 
@@ -231,7 +233,9 @@ unsafe fn group_permute(group: *mut GroupData) -> *mut c_int {
 
 /// Huffman-decode one block into the intermediate BWT buffer.
 #[link_section = ".init.text"]
-unsafe fn get_next_block(bd: *mut BunzipData) -> c_int {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn get_next_block(bd: *mut BunzipData) -> c_int {
     unsafe {
         let mut hufGroup: *mut GroupData = ptr::null_mut();
         let dbuf = (*bd).dbuf;

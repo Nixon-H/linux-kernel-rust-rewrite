@@ -565,7 +565,9 @@ pub unsafe extern "C" fn dec_rlimit_ucounts(
     }
 }
 
-unsafe fn do_dec_rlimit_put_ucounts(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn do_dec_rlimit_put_ucounts(
     ucounts: *mut bindings::ucounts,
     last: *mut bindings::ucounts,
     type_: c_uint,
