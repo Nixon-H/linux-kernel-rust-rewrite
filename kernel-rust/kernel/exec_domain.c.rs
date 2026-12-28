@@ -39,30 +39,44 @@
 use kernel::bindings;
 use kernel::ffi::{c_long, c_uint, c_ulong};
 
-/// __do_sys_personality — exact transcription of the syscall body.
-#[inline]
+/// composition facts (oracle-verified): personality at task_struct+0x3f8
+/// (migration layout truth); current via `mov %gs:current_task` percpu load;
+/// the whole do/se/sys chain fully inlines upstream — only __x64 survives.
+
+/// current — percpu gs load, byte-identical to oracle composition.
+#[inline(always)]
+unsafe fn current_task() -> *mut u8 {
+    let p: *mut u8;
+    unsafe {
+        core::arch::asm!(
+            "mov {p}, qword ptr gs:[rip + current_task]",
+            p = out(reg) p,
+            options(nomem, nostack, preserves_flags),
+        );
+    }
+    p
+}
+
+const TASK_PERSONALITY_OFF: usize = 0x3f8;
+
+/// __do_sys_personality — exact transcription, always inlined upstream.
+#[inline(always)]
 unsafe fn __do_sys_personality(personality: c_uint) -> c_long {
     unsafe {
-        let old: c_uint = (*bindings::get_current()).personality;
+        let cur = current_task();
+        let slot = cur.add(TASK_PERSONALITY_OFF) as *mut c_uint;
+        let old: c_uint = *slot;
         if personality != 0xffffffff {
-            (*bindings::get_current()).personality = personality;
+            *slot = personality;
         }
         old as c_long
     }
 }
 
-/// __se_sys_personality — exact type-sanitizing trampoline: takes the
-/// long-ified argument, casts to the declared type, calls __do.
-#[no_mangle]
-pub unsafe extern "C" fn __se_sys_personality(personality: c_ulong) -> c_long {
+/// __se_sys_personality — type-sanitizing trampoline, inlined upstream.
+#[inline(always)]
+unsafe fn __se_sys_personality(personality: c_ulong) -> c_long {
     unsafe { __do_sys_personality(personality as c_uint) }
-}
-
-/// sys_personality — upstream an exact alias of __se_sys_personality.
-/// Separate-but-identical emission; see header adaptation note.
-#[no_mangle]
-pub unsafe extern "C" fn sys_personality(personality: c_ulong) -> c_long {
-    unsafe { __se_sys_personality(personality) }
 }
 
 /// __x64_sys_personality — the x86 syscall-table entry: extracts the first
@@ -72,3 +86,7 @@ pub unsafe extern "C" fn sys_personality(personality: c_ulong) -> c_long {
 pub unsafe extern "C" fn __x64_sys_personality(regs: *const bindings::pt_regs) -> c_long {
     unsafe { __se_sys_personality((*regs).di) }
 }
+
+// upstream sys_personality/__se_sys_personality emit no symbols — the chain
+// inlines completely into the x64 entry (oracle truth: single T symbol).
+

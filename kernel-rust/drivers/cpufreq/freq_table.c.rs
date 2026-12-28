@@ -552,14 +552,29 @@ mod kunit_tests {
     }
 
     // Test 3: cpuinfo min/max derivation.
+    // cpufreq_boost_enabled() dereferences the global cpufreq_driver — NULL
+    // until a driver registers. The test installs a zeroed stand-in so the
+    // boost read yields false exactly as it would with a boost-less driver;
+    // the global is restored afterwards. (Boot-test evidence: NULL deref at
+    // driver+0xc0 without this setup.)
     #[test]
     fn cpuinfo_min_max() {
+        extern "C" {
+            static cpufreq_driver: *mut core::ffi::c_void;
+        }
+        // zeroed stand-in large enough to cover the boost_enabled member
+        // (driver+0xc0 in migration layout) — boost reads as disabled.
+        static mut FAKE_DRIVER: [u8; 1024] = [0u8; 1024];
         let tbl = [entry(300), entry(100), entry(200), end_entry()];
         let mut policy: bindings::cpufreq_policy = unsafe { core::mem::zeroed() };
         policy.freq_table = tbl.as_ptr() as *mut bindings::cpufreq_frequency_table;
         policy.boost_enabled = true;
         unsafe {
+            let saved = cpufreq_driver;
+            let driver_slot = core::ptr::addr_of!(cpufreq_driver) as *mut *mut core::ffi::c_void;
+            *driver_slot = core::ptr::addr_of_mut!(FAKE_DRIVER) as *mut core::ffi::c_void;
             let r = cpufreq_frequency_table_cpuinfo(&mut policy);
+            *driver_slot = saved;
             assert_eq!(r, 0);
             assert_eq!(policy.cpuinfo.min_freq, 100);
             assert_eq!(policy.cpuinfo.max_freq, 300);

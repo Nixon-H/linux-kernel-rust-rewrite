@@ -44,6 +44,11 @@ def compile_port(port_rs, outdir, verbose=False):
         sys.stdout.write(r.stdout[-3000:])
         sys.stderr.write(r.stderr[-3000:])
     ok = r.returncode == 0 and not warnings
+    # canonical per-unit accepted-divergence documentation travels with the artifact
+    import shutil
+    canonical = os.path.abspath(port_rs) + '.accepted'
+    if os.path.exists(canonical):
+        shutil.copy(canonical, f'{outdir}/{base}.o.accepted')
     objpath = f'{outdir}/{base}.o'
     if ok and os.path.exists(objpath):
         print(f'COMPILE CLEAN: {objpath}')

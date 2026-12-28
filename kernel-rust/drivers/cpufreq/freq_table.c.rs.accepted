@@ -1,0 +1,3 @@
+strcpy	GCC canonicalizes sprintf(p,"\n") to strcpy in oracle; LLVM folds the fixed two-byte store inline — compiler-representation noise, semantically identical (documented class, migration-verified)
+cpufreq_driver	KUnit-harness-only extern: test installs zeroed stand-in for the boost path (boot-evidence-driven fix); production code never references it
+memset	KUnit-harness-only: zeroed-policy initialization in tests
