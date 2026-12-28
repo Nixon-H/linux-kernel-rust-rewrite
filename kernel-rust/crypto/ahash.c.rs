@@ -794,7 +794,7 @@ unsafe fn shash_get_flags(shash: *mut c_void) -> u32 {
 #[inline]
 #[inline(never)]
 #[no_mangle]
-unsafe extern "C" fn ahash_op_done(data: *mut c_void, err: c_int, finish: unsafe fn(*mut ahash_request, c_int) -> c_int) {
+unsafe extern "C" fn ahash_op_done(data: *mut c_void, err: c_int, finish: unsafe extern "C" fn(*mut ahash_request, c_int) -> c_int) {
     unsafe {
         let areq = data as *mut ahash_request;
         let compl = (*areq).saved_complete;

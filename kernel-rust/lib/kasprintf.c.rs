@@ -111,7 +111,7 @@ pub unsafe extern "C" fn kvasprintf_const(
     if unsafe { bindings::strcmp(fmt, b"%s\0".as_ptr().cast::<c_char>()) } == 0 {
         // SAFETY: the caller contract requires the sole variadic argument to be a `const char *`.
         // `next_arg` is the Rust equivalent of `va_arg` and advances this local cursor exactly once.
-        let string = unsafe { args.next_arg::<*const c_char>() };
+        let string = unsafe { args.arg::<*const c_char>() };
         // SAFETY: the argument contract makes `string` valid for `kstrdup_const`.
         return unsafe { bindings::kstrdup_const(string, gfp) };
     }

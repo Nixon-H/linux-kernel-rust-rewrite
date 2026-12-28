@@ -3573,20 +3573,20 @@ pub unsafe extern "C" fn vsnprintf(
                 FORMAT_STATE_NUM => {
                     let num: u64;
                     if fmt.size as usize > core::mem::size_of::<i32>() {
-                        num = args.next_arg::<i64>() as u64;
+                        num = args.arg::<i64>() as u64;
                     } else {
-                        num = convert_num_spec(args.next_arg::<i32>() as u32, fmt.size, spec);
+                        num = convert_num_spec(args.arg::<i32>() as u32, fmt.size, spec);
                     }
                     str_ = number(str_, end, num, spec);
                     continue;
                 }
                 FORMAT_STATE_WIDTH => {
-                    let w = args.next_arg::<i32>();
+                    let w = args.arg::<i32>();
                     set_field_width(&mut spec, w);
                     continue;
                 }
                 FORMAT_STATE_PRECISION => {
-                    let p = args.next_arg::<i32>();
+                    let p = args.arg::<i32>();
                     set_precision(&mut spec, p);
                     continue;
                 }
@@ -3601,7 +3601,7 @@ pub unsafe extern "C" fn vsnprintf(
                             spec.field_width -= 1;
                         }
                     }
-                    let c = args.next_arg::<i32>() as u8;
+                    let c = args.arg::<i32>() as u8;
                     if str_ < end {
                         *str_ = c as c_char;
                     }
@@ -3617,12 +3617,12 @@ pub unsafe extern "C" fn vsnprintf(
                     continue;
                 }
                 FORMAT_STATE_STR => {
-                    let s = args.next_arg::<*mut c_char>();
+                    let s = args.arg::<*mut c_char>();
                     str_ = string(str_, end, s, spec);
                     continue;
                 }
                 FORMAT_STATE_PTR => {
-                    let p = args.next_arg::<*mut c_void>();
+                    let p = args.arg::<*mut c_void>();
                     str_ = pointer(fmt.str_, str_, end, p, spec);
                     while isalnum(*fmt.str_ as u8) {
                         fmt.str_ = fmt.str_.wrapping_add(1);
@@ -3937,7 +3937,7 @@ pub unsafe extern "C" fn vsscanf(
 
             if *fmt as u8 == b'n' {
                 // return number of characters read so far
-                let p = args.next_arg::<*mut i32>();
+                let p = args.arg::<*mut i32>();
                 *p = (((str_ as usize).wrapping_sub((buf) as usize)) as isize) as i32;
                 fmt = fmt.wrapping_add(1);
                 continue;
@@ -3954,7 +3954,7 @@ pub unsafe extern "C" fn vsscanf(
             fmt = fmt.wrapping_add(1);
             match conv {
                 b'c' => {
-                    let mut s = args.next_arg::<*mut c_char>();
+                    let mut s = args.arg::<*mut c_char>();
                     if field_width == -1 {
                         field_width = 1;
                     }
@@ -3971,7 +3971,7 @@ pub unsafe extern "C" fn vsscanf(
                     continue;
                 }
                 b's' => {
-                    let mut s = args.next_arg::<*mut c_char>();
+                    let mut s = args.arg::<*mut c_char>();
                     if field_width == -1 {
                         field_width = SHRT_MAX;
                     }
@@ -3993,7 +3993,7 @@ pub unsafe extern "C" fn vsscanf(
                     continue;
                 }
                 b'[' => {
-                    let mut s = args.next_arg::<*mut c_char>();
+                    let mut s = args.arg::<*mut c_char>();
                     // DECLARE_BITMAP(set, 256) = {0}
                     let mut set = [0usize; 4];
                     let mut len = 0u32;
@@ -4111,50 +4111,50 @@ pub unsafe extern "C" fn vsscanf(
                 b'H' => {
                     // that's 'hh' in format
                     if is_sign {
-                        let p = args.next_arg::<*mut i8>();
+                        let p = args.arg::<*mut i8>();
                         *p = val_s as i8;
                     } else {
-                        let p = args.next_arg::<*mut u8>();
+                        let p = args.arg::<*mut u8>();
                         *p = val_u as u8;
                     }
                 }
                 b'h' => {
                     if is_sign {
-                        let p = args.next_arg::<*mut i16>();
+                        let p = args.arg::<*mut i16>();
                         *p = val_s as i16;
                     } else {
-                        let p = args.next_arg::<*mut u16>();
+                        let p = args.arg::<*mut u16>();
                         *p = val_u as u16;
                     }
                 }
                 b'l' => {
                     if is_sign {
-                        let p = args.next_arg::<*mut i64>();
+                        let p = args.arg::<*mut i64>();
                         *p = val_s;
                     } else {
-                        let p = args.next_arg::<*mut u64>();
+                        let p = args.arg::<*mut u64>();
                         *p = val_u;
                     }
                 }
                 b'L' => {
                     if is_sign {
-                        let p = args.next_arg::<*mut i64>();
+                        let p = args.arg::<*mut i64>();
                         *p = val_s;
                     } else {
-                        let p = args.next_arg::<*mut u64>();
+                        let p = args.arg::<*mut u64>();
                         *p = val_u;
                     }
                 }
                 b'z' => {
-                    let p = args.next_arg::<*mut usize>();
+                    let p = args.arg::<*mut usize>();
                     *p = val_u as usize;
                 }
                 _ => {
                     if is_sign {
-                        let p = args.next_arg::<*mut i32>();
+                        let p = args.arg::<*mut i32>();
                         *p = val_s as i32;
                     } else {
-                        let p = args.next_arg::<*mut u32>();
+                        let p = args.arg::<*mut u32>();
                         *p = val_u as u32;
                     }
                 }
@@ -4206,7 +4206,7 @@ fn ptr_align_const(p: *const c_char, a: usize) -> *const c_char {
 unsafe fn save_arg8(str_: &mut *mut c_char, end: *mut c_char, args: &mut VaList<'_>) -> u64 {
     unsafe {
         *str_ = ptr_align(*str_, 4);
-        let val8 = args.next_arg::<u64>();
+        let val8 = args.arg::<u64>();
         if (*str_).wrapping_add(8) <= end {
             *(*str_ as *mut u32) = val8 as u32;
             *(*str_ as *mut u32).wrapping_add(1) = (val8 >> 32) as u32;
@@ -4221,7 +4221,7 @@ unsafe fn save_arg8(str_: &mut *mut c_char, end: *mut c_char, args: &mut VaList<
 unsafe fn save_arg4(str_: &mut *mut c_char, end: *mut c_char, args: &mut VaList<'_>, size: usize) -> u64 {
     unsafe {
         *str_ = ptr_align(*str_, size);
-        let val4 = args.next_arg::<i32>() as u32;
+        let val4 = args.arg::<i32>() as u32;
         if (*str_).wrapping_add(size) <= end {
             match size {
                 1 => *(*str_ as *mut u8) = val4 as i64 as u8,
@@ -4272,7 +4272,7 @@ unsafe fn vbin_printf(
                     save_arg4(&mut str_, end, &mut args, 1);
                 }
                 FORMAT_STATE_STR => {
-                    let mut save_str = args.next_arg::<*const c_char>();
+                    let mut save_str = args.arg::<*const c_char>();
                     let err_msg = check_pointer_msg(save_str as *const c_void);
                     if !err_msg.is_null() {
                         save_str = err_msg;
@@ -4290,7 +4290,7 @@ unsafe fn vbin_printf(
                     if direct {
                         save_arg4(&mut str_, end, &mut args, 8);
                     } else {
-                        let p = args.next_arg::<*mut c_void>();
+                        let p = args.arg::<*mut c_void>();
                         str_ = pointer(fmt.str_, str_, end, p, spec);
                         if str_.wrapping_add(1) < end {
                             *str_ = 0;

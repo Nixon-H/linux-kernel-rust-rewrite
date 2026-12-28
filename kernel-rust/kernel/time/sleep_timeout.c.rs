@@ -105,8 +105,6 @@ const _: () = assert!(core::mem::offset_of!(ProcessTimer, task) == 0x28);
 /// guaranteed by the timer core callback contract.
 #[inline(never)]
 #[no_mangle]
-#[inline(never)]
-#[no_mangle]
 unsafe extern "C" fn process_timeout(timer: *mut bindings::timer_list) {
     unsafe {
         let timeout = timer.cast::<ProcessTimer>();
