@@ -98,7 +98,6 @@ unsafe extern "C" fn n_null_write_impl(
 /// Upstream static `null_ldisc` object. It is mutable static storage in C
 /// (`.data`, not `.rodata`) even though this unit never mutates it. The owner
 /// is null because built-in `THIS_MODULE` is null.
-#[allow(non_upper_case_globals)]
 static mut NULL_LDISC: bindings::tty_ldisc_ops = bindings::tty_ldisc_ops {
     // Upstream designated-initializer order: owner, num, name, read, write.
     // Rust struct expressions are layout-independent; the remaining members

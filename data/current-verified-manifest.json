@@ -3916,9 +3916,12 @@
    "artifact_path": "kernel-rust/fs/bad_inode.c.rs",
    "integrated_path": "fs/bad_inode_rust.rs",
    "kind": "c_source",
-   "sha256": "b512c085d573c1bdf5bb15a9915f8b7a71c702b4c95ba876f9360deeecafbb11",
+   "sha256": "117bf543faff0ca122bb3cd8d2901efdcf148e5d6c205bbab46456513bb592e4",
    "source_path": "fs/bad_inode.c",
-   "paradigm": "object-level-transcription"
+   "paradigm": "object-level-transcription",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/fs/binfmt_elf.c.rs",

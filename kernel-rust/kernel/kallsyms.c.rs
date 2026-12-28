@@ -1527,26 +1527,54 @@ unsafe fn sprint_symbol_impl(
                     buildid,
                 ));
             }
-            // Object-verified compiler canonicalization: GCC turns the
-            // upstream fixed-string `sprintf(buffer + len, "]")` into a
-            // `strcpy`. LLVM also recognizes the libc prototype and would
-            // re-inline that fixed copy, so the call is made at the x86 ABI
-            // boundary explicitly. This is the same operation and extern edge,
-            // not a replacement algorithm.
-            let strcpy_dst = buffer.offset(len as isize);
-            let strcpy_src = c"]".as_ptr().cast::<c_char>();
-            core::arch::asm!(
-                "call strcpy",
-                in("rdi") strcpy_dst,
-                in("rsi") strcpy_src,
-                options(att_syntax, nostack),
-                clobber_abi("C"),
-            );
-            len = len.wrapping_add(1);
+            len = len.wrapping_add(append_closing_bracket(buffer, len));
         }
 
         len
     }
+}
+
+
+/// Append the closing bracket of the module suffix.
+///
+/// The upstream source is simply `sprintf(buffer + len, "]")`. GCC does not
+/// canonicalize that fixed string the same way in the two reference builds:
+/// the migration object emits a `strcpy` extern call, while the fortified
+/// allyes object folds it to the two-byte `']', '\0'` store. LLVM does not
+/// reproduce both target shapes from one Rust `sprintf` call, so this helper
+/// isolates the target-specific canonicalization. Both branches perform the
+/// exact source-level write and return the fixed length one.
+#[cfg(not(CONFIG_FORTIFY_SOURCE))]
+#[inline(never)]
+unsafe fn append_closing_bracket(buffer: *mut c_char, len: c_int) -> c_int {
+    // SAFETY: the caller's sprint buffer is writable at the current tail. The
+    // explicit x86 ABI call preserves the migration object's strcpy canonicalization.
+    unsafe {
+        let strcpy_dst = buffer.offset(len as isize);
+        let strcpy_src = c"]".as_ptr().cast::<c_char>();
+        core::arch::asm!(
+            "call strcpy",
+            in("rdi") strcpy_dst,
+            in("rsi") strcpy_src,
+            options(att_syntax, nostack),
+            clobber_abi("C"),
+        );
+    }
+    1
+}
+
+/// Fortified-build canonicalization of the same fixed `sprintf(..., "]")`.
+#[cfg(CONFIG_FORTIFY_SOURCE)]
+#[inline(always)]
+unsafe fn append_closing_bracket(buffer: *mut c_char, len: c_int) -> c_int {
+    // SAFETY: the caller's sprint buffer is writable for the two-byte fixed
+    // string terminator sequence at the current tail.
+    unsafe {
+        let tail = buffer.offset(len as isize);
+        tail.write(b']' as c_char);
+        tail.offset(1).write(0);
+    }
+    1
 }
 
 /// Look up a kernel symbol and format name, offset, size, and module.
