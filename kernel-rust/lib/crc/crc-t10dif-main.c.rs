@@ -21,7 +21,8 @@ struct AlignedT10DifCrcTable([u16; T10_DIF_CRC_TABLE_SIZE]);
 // Table generated using the polynomial:
 // x^16 + x^15 + x^11 + x^9 + x^8 + x^7 + x^5 + x^4 + x^2 + x + 1
 // gt: 0x8bb7. The pristine object's .rodata alignment is 32 bytes.
-static T10_DIF_CRC_TABLE: AlignedT10DifCrcTable = AlignedT10DifCrcTable([
+#[no_mangle]
+static t10_dif_crc_table: AlignedT10DifCrcTable = AlignedT10DifCrcTable([
     0x0000, 0x8BB7, 0x9CD9, 0x176E, 0xB205, 0x39B2, 0x2EDC, 0xA56B,
     0xEFBD, 0x640A, 0x7364, 0xF8D3, 0x5DB8, 0xD60F, 0xC161, 0x4AD6,
     0x54CD, 0xDF7A, 0xC814, 0x43A3, 0xE6C8, 0x6D7F, 0x7A11, 0xF1A6,
@@ -67,7 +68,7 @@ unsafe fn crc_t10dif_generic(mut crc: u16, mut p: *const u8, mut len: usize) -> 
         unsafe {
             let byte = *p;
             crc = (crc << 8)
-                ^ *T10_DIF_CRC_TABLE
+                ^ *t10_dif_crc_table
                     .0
                     .get_unchecked(((crc >> 8) ^ byte as u16) as usize);
             p = p.add(1);

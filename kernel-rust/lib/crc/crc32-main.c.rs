@@ -62,10 +62,13 @@ const fn crc32init_be() -> [u32; CRC32_TABLE_SIZE] {
     table
 }
 
-static CRC32TABLE_LE: AlignedCrc32Table =
+#[no_mangle]
+static crc32table_le: AlignedCrc32Table =
     AlignedCrc32Table(crc32init_le_generic(CRC32_POLY_LE));
-static CRC32TABLE_BE: AlignedCrc32Table = AlignedCrc32Table(crc32init_be());
-static CRC32CTABLE_LE: AlignedCrc32Table =
+#[no_mangle]
+static crc32table_be: AlignedCrc32Table = AlignedCrc32Table(crc32init_be());
+#[no_mangle]
+static crc32ctable_le: AlignedCrc32Table =
     AlignedCrc32Table(crc32init_le_generic(CRC32C_POLY_LE));
 
 #[inline(always)]
@@ -79,7 +82,7 @@ unsafe fn crc32_le_base(mut crc: u32, mut p: *const u8, mut len: usize) -> u32 {
         unsafe {
             let byte = *p;
             crc = (crc >> 8)
-                ^ *CRC32TABLE_LE
+                ^ *crc32table_le
                     .0
                     .get_unchecked(((crc & 0xff) ^ byte as u32) as usize);
             p = p.add(1);
@@ -99,7 +102,7 @@ unsafe fn crc32_be_base(mut crc: u32, mut p: *const u8, mut len: usize) -> u32 {
         unsafe {
             let byte = *p;
             crc = (crc << 8)
-                ^ *CRC32TABLE_BE
+                ^ *crc32table_be
                     .0
                     .get_unchecked(((crc >> 24) ^ byte as u32) as usize);
             p = p.add(1);
@@ -119,7 +122,7 @@ unsafe fn crc32c_base(mut crc: u32, mut p: *const u8, mut len: usize) -> u32 {
         unsafe {
             let byte = *p;
             crc = (crc >> 8)
-                ^ *CRC32CTABLE_LE
+                ^ *crc32ctable_le
                     .0
                     .get_unchecked(((crc & 0xff) ^ byte as u32) as usize);
             p = p.add(1);

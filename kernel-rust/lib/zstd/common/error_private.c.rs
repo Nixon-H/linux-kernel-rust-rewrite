@@ -54,6 +54,7 @@ core::arch::global_asm!(r##"
 .section .rodata,"a"
 .balign 32
 .Lzstd_error_table:
+CSWTCH.1:
 .quad .rodata.str1.1+0x17
 .quad .rodata.str1.1+0x29
 .quad .rodata.str1.1+0x0
