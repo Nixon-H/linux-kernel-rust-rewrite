@@ -587,3 +587,28 @@ Established facts:
 - Remaining theory space: (a) deterministic bad write from neighboring execution, exposed only in specific memory layouts; (b) upstream-latent logic path not yet identified
 - Experiments running: norandmaps 6-boot series (deterministic-layout test), migrated-kernel 20-boot crash-rate measurement
 - Definitive next step if needed: kgdb memory-watchpoint capture of a crashing instance
+
+
+## 2026-12-28 consolidation (wave-1/2 era)
+
+### Resolved this era
+- Object-level corpus instrumented-contamination purge + full clean regeneration (26,666 artifacts)
+- Comma-filename pipeline escaping (staging + crate sanitization) — corpus attempt coverage 100%
+- Config-fidelity doctrine established — oracle-config mirrors vs migration-config reality resolved
+- Bindgen allowlist repair: +25K binding lines; netevent/fsstack/hotdata/secure_seq/vivaldi/consolemap classes bound
+- Migration-tree header divergence enumerated: exactly 2 files (bsearch.h, objpool.h — deliberate inline reductions)
+
+### Open — structural
+1. Validation envelope bounded by minimal migration config (~1,066 units meaningful; 314 frontier).
+   Expansion sequencing proposed in COMPLETION_MATRIX — awaits frontier progress or direction.
+2. icmp6_send/firmware_request_builtin binding absences are config-faithful — would resolve
+   automatically under expanded config.
+3. Dependency-graph quality follow-ups: cycle-detection levels>2 surprise, edge-extraction
+   completeness for asm-level references, compiler-generated boundary-symbol noise.
+4. Binding-debt classes remaining: driver-internal headers (drivers/tty/tty.h,
+   firmware_loader/firmware.h) are not include/-visible to bindgen without path plumbing;
+   sysfs variadic tracepoint macro composition (unrepresentable — documented permanent).
+5. Probabilistic boot defect: dup_anon_vma ASLR-correlated upstream mm crash —
+   15-boot statistical characterization experiment running (results in /tmp/bootloop-results.txt).
+6. xe/display composite-member coverage gap: 879 objects structurally unreachable under
+   builtin allyesconfig (DRM_XE=m requirement) — legitimate boundary, documented.
