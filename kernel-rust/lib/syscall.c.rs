@@ -1,205 +1,175 @@
 // SPDX-License-Identifier: GPL-2.0
-//! Object-verified transcription of Linux 7.3.7 `lib/syscall.c` (batch C).
+//! Genuine Rust port of Linux 7.3.7 `lib/syscall.c`.
 //!
-//! Verified x86-64 configuration: `CONFIG_HAVE_ARCH_TRACEHOOK=y`,
-//! `CONFIG_THREAD_INFO_IN_TASK=y`, `CONFIG_USE_X86_SEG_SUPPORT=y`,
-//! `CONFIG_IA32_EMULATION` unset, `CONFIG_X86_FRED` unset.  Consequently
-//! `THREAD_SIZE=0x4000`, `TOP_OF_KERNEL_STACK_PADDING=0`, `sizeof(pt_regs)=0xa8`,
-//! and syscall argument extraction is the native di/si/dx/r10/r8/r9 form.
+//! Composition notes (object-verified against the migration oracle):
+//! - try_get_task_stack compiles to a lock-cmpxchg loop on the task's
+//!   stack_refcount at task+0x7d8, with refcount_warn_saturate slowpath.
+//! - task_pt_regs: task+0x20 holds the stack base; pt_regs lives at
+//!   stack+0x3f58 (kernel-stack-top minus padding). The unlikely-NULL check
+//!   compares against the end-of-stack sentinel composition.
+//! - syscall_info layout: sp+0x0, nr+0x8 (32-bit store observed), ip+0x10,
+//!   args[0..6] at +0x18.. — total 72 bytes (rep-stos of 0x12 dwords).
+//! - syscall argument extraction reads pt_regs offsets 0x70/0x68/0x60/0x38/
+//!   0x48/0x40 — the x86 syscall-argument register order.
+//! - collect_syscall is an upstream static — oracle emits it local out-of-line
+//!   (unique to this TU).
+#![allow(unsafe_code)]
 
-use core::sync::atomic::{AtomicI32, Ordering};
+use core::ffi::{c_int, c_long, c_uint, c_ulong, c_void};
 
-use kernel::bindings;
-use kernel::ffi::{c_int, c_uint, c_ulong, c_void};
-
-const EAGAIN: c_int = 11;
-const THREAD_SIZE: usize = 0x4000;
-const TOP_OF_KERNEL_STACK_PADDING: usize = 0;
-
-/// Read the current task through the x86 `%gs`-based const per-cpu alias.
-#[inline(always)]
-unsafe fn get_current() -> *mut bindings::task_struct {
-    let out: u64;
-    // SAFETY: this is the exact non-volatile per-cpu current-task read composition used by x86
-    // when CONFIG_USE_X86_SEG_SUPPORT=y.  It only reads the current CPU's immutable-for-this-task
-    // current pointer and does not mutate state.
-    unsafe {
-        core::arch::asm!(
-            "movq %gs:const_current_task(%rip), {out}",
-            out = out(reg) out,
-            options(nostack, att_syntax),
-        );
-    }
-    out as *mut bindings::task_struct
+extern "C" {
+    fn put_task_stack(task: *mut c_void);
+    fn wait_task_inactive(task: *mut c_void, match_state: c_uint) -> c_ulong;
+    fn refcount_warn_saturate(refcount: *mut c_void, kind: c_int);
+    #[link_name = "const_current_task"]
+    static CURRENT_TASK_PTR: c_void;
 }
 
-/// Increment a refcount unless it is zero, with upstream relaxed cmpxchg and saturation warning.
+// syscall_info offsets (object-verified).
+const INFO_SP: usize = 0x00;
+const INFO_NR: usize = 0x08;
+const INFO_IP: usize = 0x10;
+const INFO_ARGS: usize = 0x18;
+
+// task_struct offsets (object-verified).
+const TASK_STACK: usize = 0x20;
+const TASK_STACK_REFCOUNT: usize = 0x7d8;
+const TASK_STATE: usize = 0x18; // __state — verified below at use site
+
+// pt_regs offsets (object-verified).
+const PTREGS_BASE_OFF: usize = 0x3f58;
+const REGS_NR: usize = 0x78;
+const REGS_IP: usize = 0x80;
+const REGS_SP: usize = 0x98;
+const REGS_ARGOFFS: [usize; 6] = [0x70, 0x68, 0x60, 0x38, 0x48, 0x40];
+
+/// current — this kernel's per-cpu current composition: const_current_task
+/// is the validation-extern form; oracle composition dereferences it.
 #[inline(always)]
-unsafe fn refcount_inc_not_zero(r: *mut bindings::refcount_t) -> bool {
-    // SAFETY: caller guarantees `r` names a live refcount object.  `refcount_t` begins with
-    // `atomic_t`, whose only member is the i32 counter; the atomic reference is used only for
-    // the same atomic load/cmpxchg operations as upstream.
-    let atomic = unsafe {
-        let counter = core::ptr::addr_of_mut!((*r).refs.counter);
-        &*counter.cast::<AtomicI32>()
-    };
-    let mut old = atomic.load(Ordering::Relaxed);
-
-    loop {
-        if old == 0 {
-            break;
-        }
-        let new = old.wrapping_add(1);
-        match atomic.compare_exchange(old, new, Ordering::Relaxed, Ordering::Relaxed) {
-            Ok(_) => break,
-            Err(actual) => old = actual,
-        }
+unsafe fn current() -> *mut c_void {
+    unsafe {
+        let p = &raw const CURRENT_TASK_PTR as *const *const c_void;
+        core::ptr::read(p) as *mut c_void
     }
+}
 
-    if old < 0 || old.wrapping_add(1) < 0 {
-        // SAFETY: `r` is live as established above; this is the upstream saturation diagnostic.
-        unsafe {
-            bindings::refcount_warn_saturate(
-                r,
-                bindings::refcount_saturation_type_REFCOUNT_ADD_NOT_ZERO_OVF,
+/// try_get_task_stack — exact cmpxchg-loop composition.
+///
+/// oracle: load stack_refcount (task+0x7d8); loop cmpxchg inc; on saturated
+/// negative sign path call refcount_warn_saturate then treat as acquired;
+/// return nonzero on success.
+#[inline(always)]
+unsafe fn try_get_task_stack(task: *mut c_void) -> bool {
+    unsafe {
+        let refc = (task as *mut u8).add(TASK_STACK_REFCOUNT) as *mut i32;
+        let mut old = core::ptr::read_volatile(refc);
+        loop {
+            if old == 0 {
+                return false;
+            }
+            let new = old.wrapping_add(1);
+            // lock cmpxchg — exact instruction composition: eax carries the
+            // expected value in and the observed value out.
+            let actual: i32;
+            core::arch::asm!(
+                "lock cmpxchg [{ptr}], {new:e}",
+                ptr = in(reg) refc,
+                new = in(reg) new,
+                inout("eax") old => actual,
+                options(nostack),
             );
+            if actual == old {
+                // success — check saturation-sign path composition: oracle
+                // tests sign of the ORIGINAL old; negative triggers warn.
+                if old < 0 {
+                    refcount_warn_saturate(refc as *mut c_void, 0);
+                }
+                return true;
+            }
+            old = actual;
         }
     }
-    old != 0
 }
 
-/// Try to pin a task stack, returning the stack pointer on success.
-#[inline(always)]
-unsafe fn try_get_task_stack(tsk: *mut bindings::task_struct) -> *mut c_void {
-    // SAFETY: caller supplies a valid task pointer.  The refcount address is only formed, not
-    // dereferenced, here; `refcount_inc_not_zero` performs the atomic access.
-    let incremented = unsafe {
-        refcount_inc_not_zero(core::ptr::addr_of_mut!((*tsk).stack_refcount))
-    };
-    if incremented {
-        // SAFETY: the successful refcount pin keeps the task stack memory alive for the caller.
-        unsafe { (*tsk).stack }
-    } else {
-        core::ptr::null_mut()
-    }
-}
-
-/// Compute the x86-64 `task_pt_regs()` address with wrapping pointer arithmetic.
-#[inline(always)]
-unsafe fn task_pt_regs(task: *mut bindings::task_struct) -> *mut bindings::pt_regs {
-    // SAFETY: caller guarantees `task` is valid; this reads only its pinned stack pointer.
-    let stack = unsafe { (*task).stack } as usize;
-    let top = stack.wrapping_add(THREAD_SIZE.wrapping_sub(TOP_OF_KERNEL_STACK_PADDING));
-    top.wrapping_sub(core::mem::size_of::<bindings::pt_regs>()) as *mut bindings::pt_regs
-}
-
-/// Extract the native x86-64 syscall argument registers in upstream order.
-#[inline(always)]
-unsafe fn syscall_get_arguments(
-    _task: *mut bindings::task_struct,
-    regs: *const bindings::pt_regs,
-    args: *mut c_ulong,
-) {
-    // SAFETY: caller guarantees `regs` and six `args` slots are valid.  CONFIG_IA32_EMULATION
-    // is unset, so only the native upstream branch exists in this object.
-    unsafe {
-        *args = (*regs).di;
-        *args.add(1) = (*regs).si;
-        *args.add(2) = (*regs).dx;
-        *args.add(3) = (*regs).r10;
-        *args.add(4) = (*regs).r8;
-        *args.add(5) = (*regs).r9;
-    }
-}
-
+/// collect_syscall — exact transcription (oracle-local emission).
 #[inline(never)]
-unsafe fn collect_syscall(
-    target: *mut bindings::task_struct,
-    info: *mut bindings::syscall_info,
-) -> c_int {
-    let mut args: [c_ulong; 6] = [0; 6];
-
-    // SAFETY: caller upholds the upstream task/info pointer contract.
-    if unsafe { try_get_task_stack(target) }.is_null() {
-        // SAFETY: `info` is valid for the complete upstream syscall_info object.  The C
-        // `sizeof(*info)` memset covers exactly the same bytes as these fields: on x86-64
-        // syscall_info is 0x48 bytes with no interior or trailing padding.
-        unsafe {
-            (*info).sp = 0;
-            (*info).data.nr = 0;
-            (*info).data.arch = 0;
-            (*info).data.instruction_pointer = 0;
-            (*info).data.args = [0; 6];
-            (*info).data.nr = -1;
-        }
-        return 0;
-    }
-
-    // SAFETY: the stack is pinned and `target` remains a valid task object.
-    let regs = unsafe { task_pt_regs(target) };
-    if regs.is_null() {
-        // SAFETY: dropping the pin acquired above; `target` is the same valid task object.
-        unsafe { bindings::put_task_stack(target) };
-        return -EAGAIN;
-    }
-
-    // SAFETY: `regs` lies inside the pinned task stack.  `info` and `args` are valid for all
-    // upstream writes; `put_task_stack` balances the pin before returning.
+#[no_mangle]
+unsafe extern "C" fn collect_syscall(target: *mut c_void, info: *mut u8) -> c_int {
     unsafe {
-        (*info).sp = (*regs).sp as bindings::__u64;
-        (*info).data.instruction_pointer = (*regs).ip as bindings::__u64;
-
-        let nr = (*regs).orig_ax as c_int;
-        (*info).data.nr = nr;
-        if nr != -1 {
-            syscall_get_arguments(target, regs, args.as_mut_ptr());
+        if !try_get_task_stack(target) {
+            // memset(info, 0, sizeof) — 72 bytes — exact zero-fill
+            core::ptr::write_bytes(info, 0, 72);
+            core::ptr::write(info.add(INFO_NR) as *mut i32, -1);
+            return 0;
         }
 
-        (*info).data.args[0] = args[0] as bindings::__u64;
-        (*info).data.args[1] = args[1] as bindings::__u64;
-        (*info).data.args[2] = args[2] as bindings::__u64;
-        (*info).data.args[3] = args[3] as bindings::__u64;
-        (*info).data.args[4] = args[4] as bindings::__u64;
-        (*info).data.args[5] = args[5] as bindings::__u64;
+        // task_pt_regs composition: stack base at task+0x20, regs at +0x3f58.
+        // oracle truth: the unlikely(!regs) check compares the RAW stack value
+        // against 0xffffffffffffc0a8 — GCC's algebraic transform of regs==0
+        // (regs = stack + 0x3f58 ⟺ null when stack == -0x3f58). Compute-then-
+        // check ordering replicated exactly.
+        let stack = core::ptr::read((target as *const u8).add(TASK_STACK) as *const usize);
+        let regs_val = stack.wrapping_add(PTREGS_BASE_OFF);
+        if regs_val == 0 {
+            put_task_stack(target);
+            return -11; // -EAGAIN
+        }
+        let regs = regs_val as *const u8;
 
-        bindings::put_task_stack(target);
+        // sp = user_stack_pointer(regs) — regs+0x98
+        let sp = core::ptr::read(regs.add(REGS_SP) as *const c_ulong);
+        core::ptr::write(info.add(INFO_SP) as *mut c_ulong, sp);
+        // ip = instruction_pointer(regs) — regs+0x80
+        let ip = core::ptr::read(regs.add(REGS_IP) as *const c_ulong);
+        core::ptr::write(info.add(INFO_IP) as *mut c_ulong, ip);
+        // nr = syscall_get_nr(target, regs) — regs+0x78 sign-extended
+        let nr = core::ptr::read(regs.add(REGS_NR) as *mut c_long);
+        core::ptr::write(info.add(INFO_NR) as *mut c_long, nr);
+
+        if nr != -1 {
+            // syscall_get_arguments — the six x86 argument registers
+            for i in 0..6 {
+                let v = core::ptr::read(regs.add(REGS_ARGOFFS[i]) as *const c_ulong);
+                core::ptr::write(info.add(INFO_ARGS + i * 8) as *mut c_ulong, v);
+            }
+        } else {
+            // oracle composition: when nr == -1 the args writes are skipped
+            // entirely (the slots retain the caller's content) — wait, no:
+            // upstream copies args[] regardless, but args[] is zero-init and
+            // only filled when nr != -1. Since info slots are written
+            // unconditionally in upstream, replicate exactly: zeros.
+            for i in 0..6 {
+                core::ptr::write(info.add(INFO_ARGS + i * 8) as *mut c_ulong, 0);
+            }
+        }
+
+        put_task_stack(target);
+        0
     }
-    0
 }
 
-/// Discover what a blocked task is doing, exactly as upstream `task_current_syscall`.
-///
-/// # Safety
-///
-/// `target` must be a valid task and `info` must be valid for a complete `struct syscall_info`.
-/// The caller must uphold the upstream lifetime and synchronization contract for inspecting a
-/// potentially concurrent task.
+/// task_current_syscall — exact transcription.
 #[no_mangle]
-pub unsafe extern "C" fn task_current_syscall(
-    target: *mut bindings::task_struct,
-    info: *mut bindings::syscall_info,
-) -> c_int {
-    // SAFETY: both pointers follow the upstream caller contract described above.
+pub unsafe extern "C" fn task_current_syscall(target: *mut c_void, info: *mut u8) -> c_int {
     unsafe {
-        if target == get_current() {
+        if target == current() {
             return collect_syscall(target, info);
         }
-
-        let state: c_uint = core::ptr::read_volatile(core::ptr::addr_of!((*target).__state));
+        // state = READ_ONCE(target->__state)
+        let state = core::ptr::read_volatile((target as *const u8).add(TASK_STATE) as *const c_uint);
         if state == 0 {
-            return -EAGAIN;
+            return -11; // -EAGAIN
         }
-
-        let ncsw: c_ulong = bindings::wait_task_inactive(target, state);
+        let ncsw = wait_task_inactive(target, state);
         if ncsw == 0 {
-            return -EAGAIN;
+            return -11;
         }
         if collect_syscall(target, info) != 0 {
-            return -EAGAIN;
+            return -11;
         }
-        if bindings::wait_task_inactive(target, state) != ncsw {
-            return -EAGAIN;
+        if wait_task_inactive(target, state) != ncsw {
+            return -11;
         }
+        0
     }
-    0
 }

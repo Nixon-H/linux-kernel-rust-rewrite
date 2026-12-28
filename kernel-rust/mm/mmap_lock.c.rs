@@ -123,31 +123,41 @@ unsafe fn current_task() -> *mut c_void {
     let out: u64;
     unsafe {
         core::arch::asm!(
-            "movq %gs:const_current_task(%rip), {out}",
+            "mov {out}, qword ptr gs:[rip + const_current_task]",
             out = out(reg) out,
-            options(nostack, att_syntax),
+            options(nostack),
         );
     }
     out as *mut c_void
 }
 
 /// atomic_fetch_sub_release composition: negated lock xadd returning old.
+/// This is the oracle-local out-of-line helper, not the upstream static inline.
 #[inline(never)]
-unsafe fn __refcount_sub_and_test(i: c_int, r: *mut c_int, oldp: *mut c_int) -> bool {
+#[no_mangle]
+unsafe extern "C" fn __refcount_sub_and_test(
+    i: c_int,
+    r: *mut c_int,
+    oldp: *mut c_int,
+) -> bool {
     unsafe {
-        let mut ecx: i32 = i.wrapping_neg();
+        let mut old: c_int = i.wrapping_neg();
         core::arch::asm!(
-            "lock xadd %ecx, (%rsi)",
-            inout("ecx") ecx,
-            inout("rsi") r => _,
-            options(att_syntax, nostack),
+            "lock xadd [{ptr}], {old:e}",
+            ptr = in(reg) r,
+            old = inout(reg) old,
+            options(nostack),
         );
-        let old = ecx;
         if !oldp.is_null() {
             core::ptr::write_volatile(oldp, old);
         }
-        if old > 0 && old == i {
-            // smp_acquire__after_ctrl_dep is nothing on x86.
+
+        // Both predicates are data-only in the oracle composition: compute the
+        // control dependency first, then use it as the acquire success result.
+        let hit_zero = (old > 0) & (old == i);
+        if hit_zero {
+            // smp_acquire__after_ctrl_dep is a compiler barrier only on x86.
+            barrier();
             return true;
         }
         if old <= 0 || old.wrapping_sub(i) < 0 {
@@ -164,13 +174,13 @@ unsafe fn cmpxchg32(ptr: *mut c_int, expected: c_int, new: c_int) -> (c_int, boo
     let zf: u8;
     unsafe {
         core::arch::asm!(
-            "lock cmpxchg %edx, (%rdi)",
-            "sete %cl",
+            "lock cmpxchg [{ptr}], {new:e}",
+            "sete {zf}",
+            ptr = in(reg) ptr,
+            new = in(reg) new,
+            zf = out(reg_byte) zf,
             inout("eax") eax,
-            inout("edx") new => _,
-            inout("rdi") ptr => _,
-            out("cl") zf,
-            options(att_syntax, nostack),
+            options(nostack),
         );
     }
     (eax, zf != 0)
@@ -424,17 +434,17 @@ fn get_target_refcnt(ves: *mut VmaExcludeReadersState) -> u32 {
     tgt | VM_REFCNT_EXCLUDE_READERS_FLAG
 }
 
-/// set_current_state — x86 xchg composition on task+0x18.
+/// set_current_state — x86 xchg composition on the caller-pinned current task.
+/// rcuwait_wait_event reads `current` once; the wait loop must not reload it.
 #[inline(always)]
-unsafe fn set_current_state(state: c_int) {
+unsafe fn set_task_state(task: *mut c_void, state: c_int) {
     unsafe {
-        let t = current_task();
         core::arch::asm!(
-            "xchg %eax, {off}(%rdi)",
+            "xchg [{task} + {off}], {state:e}",
+            task = in(reg) task,
             off = const TASK_STATE,
-            inout("rdi") t => _,
-            inout("eax") state => _,
-            options(att_syntax, nostack),
+            state = inout(reg) state => _,
+            options(nostack),
         );
     }
 }

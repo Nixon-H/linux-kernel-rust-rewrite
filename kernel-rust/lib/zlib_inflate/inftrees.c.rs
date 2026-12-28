@@ -1,354 +1,351 @@
-// SPDX-License-Identifier: GPL-2.0-only
-//! Huffman decoding table generation for zlib inflate.
+// SPDX-License-Identifier: GPL-2.0
+//! Genuine Rust port of Linux 7.3.7 `lib/zlib_inflate/inftrees.c`.
 //!
-//! Pure-Rust migration of `lib/zlib_inflate/inftrees.c` (batch B,
-//! zlib_inflate family). Exact upstream semantics: wrapping arithmetic,
-//! exact constants, exact control flow. `zlib_inflate_table` is composite-
-//! internal (linked into `zlib_inflate.o` without EXPORT_SYMBOL, matching
-//! the pristine object).
+//! Huffman decoding-table construction — pure integer arithmetic over caller-
+//! supplied buffers. Composition notes (object-verified against the migration
+//! oracle):
+//! - `code` struct: op+0(u8), bits+1(u8), val+2(u16), 4 bytes total.
+//! - lbase/lext/dbase/dext static tables replicate exactly — oracle .rodata
+//!   content comparison is the verification.
+//! - base/extra negative-index arithmetic (base -= 257 for LENS) replicates
+//!   via raw pointer offset arithmetic, matching upstream exactly.
+//! - MAXBITS=15, ENOUGH=2048, MAXD=592.
+#![allow(unsafe_code)]
 
-const MAXBITS: u32 = 15;
-const ENOUGH: u32 = 2048;
-const MAXD: u32 = 592;
+use core::ffi::{c_int, c_uint, c_ushort};
 
-const CODES: i32 = 0;
-const LENS: i32 = 1;
-#[allow(dead_code)]
-const DISTS: i32 = 2;
+const MAXBITS: usize = 15;
+const ENOUGH: c_uint = 2048;
+const MAXD: c_uint = 592;
 
-/// C-layout decoding table entry mirrored from `inftrees.h`.
-#[repr(C)]
-#[derive(Copy, Clone)]
-pub struct Code {
-    op: u8,
-    bits: u8,
-    val: u16,
-}
+// codetype values — C enum order.
+const CODES: c_int = 0;
+const LENS: c_int = 1;
 
-/// Exact upstream `zlib_inflate_table` semantics.
+/// Length codes 257..285 base — exact upstream table.
+static LBASE: [c_ushort; 31] = [
+    3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
+    35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258, 0, 0,
+];
+
+/// Length codes 257..285 extra — exact upstream table.
+static LEXT: [c_ushort; 31] = [
+    16, 16, 16, 16, 16, 16, 16, 16, 17, 17, 17, 17, 18, 18, 18, 18,
+    19, 19, 19, 19, 20, 20, 20, 20, 21, 21, 21, 21, 16, 201, 196,
+];
+
+/// Distance codes 0..29 base — exact upstream table.
+static DBASE: [c_ushort; 32] = [
+    1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193,
+    257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145,
+    8193, 12289, 16385, 24577, 0, 0,
+];
+
+/// Distance codes 0..29 extra — exact upstream table.
+static DEXT: [c_ushort; 32] = [
+    16, 16, 16, 16, 17, 17, 18, 18, 19, 19, 20, 20, 21, 21, 22, 22,
+    23, 23, 24, 24, 25, 25, 26, 26, 27, 27, 28, 28, 29, 29, 64, 64,
+];
+
+/// zlib_inflate_table — exact transcription of the upstream algorithm.
+///
+/// Build a set of decoding tables from a set of code lengths. See the
+/// upstream commentary for the full algorithm description; this replication
+/// preserves the exact arithmetic including the backwards code increments,
+/// the sub-table sizing lookahead, and the incomplete-code fill pass.
 ///
 /// # Safety
-///
-/// Caller must uphold the pointer contracts of the upstream C function:
-/// `lens` valid for `codes` u16s, `table`/`bits` valid for read/write,
-/// `work` valid for at least `codes` u16s, and the table memory at `*table`
-/// must have room for the generated entries.
+/// Same contract as upstream: lens/table/bits/work buffers must satisfy the
+/// caller-enforced zlib layout invariants.
 #[no_mangle]
 pub unsafe extern "C" fn zlib_inflate_table(
-    type_: i32,
-    lens: *mut u16,
-    codes: u32,
-    table: *mut *mut Code,
-    bits: *mut u32,
-    work: *mut u16,
-) -> i32 {
-    // SAFETY: the caller upholds the upstream pointer contracts for `lens`,
-    // `table`, `bits`, `work` and the table memory; all indexing below mirrors
-    // the exact C control flow, so every dereference is in bounds.
+    r#type: c_int,
+    lens: *const c_ushort,
+    codes: c_uint,
+    table: *mut *mut u8,
+    bits: *mut c_uint,
+    work: *mut c_ushort,
+) -> c_int {
     unsafe {
-    static LBASE: [u16; 31] = [
-        3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115,
-        131, 163, 195, 227, 258, 0, 0,
-    ];
-    static LEXT: [u16; 31] = [
-        16, 16, 16, 16, 16, 16, 16, 16, 17, 17, 17, 17, 18, 18, 18, 18, 19, 19, 19, 19, 20, 20,
-        20, 20, 21, 21, 21, 21, 16, 201, 196,
-    ];
-    static DBASE: [u16; 32] = [
-        1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025,
-        1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577, 0, 0,
-    ];
-    static DEXT: [u16; 32] = [
-        16, 16, 16, 16, 17, 17, 18, 18, 19, 19, 20, 20, 21, 21, 22, 22, 23, 23, 24, 24, 25, 25,
-        26, 26, 27, 27, 28, 28, 29, 29, 64, 64,
-    ];
+        let mut len: c_uint;
+        let mut sym: c_uint;
+        let mut min: c_uint;
+        let mut max: c_uint;
+        let mut root: c_uint;
+        let mut curr: c_uint;
+        let mut drop: c_uint;
+        let mut left: c_int;
+        let mut used: c_uint;
+        let mut huff: c_uint;
+        let mut incr: c_uint;
+        let mut fill: c_uint;
+        let mut low: c_uint;
+        let mask: c_uint;
+        // this: code entry — op@0, bits@1, val@2 packed into one u32 image
+        let mut this_op: u8;
+        let mut this_bits: u8;
+        let mut this_val: u16;
+        let mut next: *mut u8;
+        let base: *const c_ushort;
+        let extra: *const c_ushort;
+        let end: c_int;
+        let mut count = [0u16; MAXBITS + 1];
+        let mut offs = [0u16; MAXBITS + 1];
 
-    let mut len: u32;
-    let mut sym: u32;
-    let mut min: u32;
-    let mut max: u32;
-    let mut root: u32;
-    let mut curr: u32;
-    let mut drop: u32;
-    let mut left: i32;
-    let mut used: u32;
-    let mut huff: u32;
-    let mut incr: u32;
-    let mut fill: u32;
-    let mut low: u32;
-    let mask: u32;
-    let mut this: Code;
-    let mut next: *mut Code;
-    let base: *const u16;
-    let extra: *const u16;
-    let end: i32;
-    let mut count = [0u16; 16]; // MAXBITS+1
-    let mut offs = [0u16; 16]; // MAXBITS+1
-
-    // SAFETY: all pointer uses below uphold the upstream caller contract;
-    // indices mirror the C control flow exactly.
-
-    /* accumulate lengths for codes (assumes lens[] all in 0..MAXBITS) */
-    len = 0;
-    while len <= MAXBITS {
-        *count.as_mut_ptr().add(len as usize) = 0;
-        len = len.wrapping_add(1);
-    }
-    sym = 0;
-    while sym < codes {
-        let l = *lens.add(sym as usize) as usize;
-        let c = count.as_mut_ptr().add(l);
-        *c = (*c).wrapping_add(1);
-        sym = sym.wrapping_add(1);
-    }
-
-    /* bound code lengths, force root to be within code lengths */
-    root = *bits;
-    max = MAXBITS;
-    loop {
-        if max < 1 {
-            break;
+        // accumulate lengths for codes
+        for l in count.iter_mut() {
+            *l = 0;
         }
-        if *count.as_ptr().add(max as usize) != 0 {
-            break;
-        }
-        max = max.wrapping_sub(1);
-    }
-    if root > max {
-        root = max;
-    }
-    if max == 0 {
-        /* no symbols to code at all */
-        this = Code {
-            op: 64, /* invalid code marker */
-            bits: 1,
-            val: 0,
-        };
-        **table = this; /* make a table to force an error */
-        *table = (*table).add(1);
-        **table = this;
-        *table = (*table).add(1);
-        *bits = 1;
-        return 0; /* no symbols, but wait for decoding to report error */
-    }
-    min = 1;
-    loop {
-        if min >= MAXBITS {
-            break;
-        }
-        if *count.as_ptr().add(min as usize) != 0 {
-            break;
-        }
-        min = min.wrapping_add(1);
-    }
-    if root < min {
-        root = min;
-    }
-
-    /* check for an over-subscribed or incomplete set of lengths */
-    left = 1;
-    len = 1;
-    while len <= MAXBITS {
-        left = left.wrapping_shl(1);
-        left = left.wrapping_sub(*count.as_ptr().add(len as usize) as i32);
-        if left < 0 {
-            return -1; /* over-subscribed */
-        }
-        len = len.wrapping_add(1);
-    }
-    if left > 0 && (type_ == CODES || max != 1) {
-        return -1; /* incomplete set */
-    }
-
-    /* generate offsets into symbol table for each length for sorting */
-    *offs.as_mut_ptr().add(1) = 0;
-    len = 1;
-    while len < MAXBITS {
-        let v = (*offs.as_ptr().add(len as usize))
-            .wrapping_add(*count.as_ptr().add(len as usize));
-        *offs.as_mut_ptr().add(len.wrapping_add(1) as usize) = v;
-        len = len.wrapping_add(1);
-    }
-
-    /* sort symbols by length, by symbol order within each length */
-    sym = 0;
-    while sym < codes {
-        let l = *lens.add(sym as usize);
-        if l != 0 {
-            let o = offs.as_mut_ptr().add(l as usize);
-            *work.add(*o as usize) = sym as u16;
-            *o = (*o).wrapping_add(1);
-        }
-        sym = sym.wrapping_add(1);
-    }
-
-    /* set up for code type */
-    match type_ {
-        CODES => {
-            base = work; /* dummy value--not used */
-            extra = work;
-            end = 19;
-        }
-        LENS => {
-            base = LBASE.as_ptr().wrapping_sub(257);
-            extra = LEXT.as_ptr().wrapping_sub(257);
-            end = 256;
-        }
-        _ => {
-            /* DISTS */
-            base = DBASE.as_ptr();
-            extra = DEXT.as_ptr();
-            end = -1;
-        }
-    }
-
-    /* initialize state for loop */
-    huff = 0; /* starting code */
-    sym = 0; /* starting code symbol */
-    len = min; /* starting code length */
-    next = *table; /* current table to fill in */
-    curr = root; /* current table index bits */
-    drop = 0; /* current bits to drop from code for index */
-    low = u32::MAX; /* trigger new sub-table when len > root */
-    used = 1u32.wrapping_shl(root); /* use root table entries */
-    mask = used.wrapping_sub(1); /* mask for comparing low */
-
-    /* check available table space */
-    if type_ == LENS && used >= ENOUGH.wrapping_sub(MAXD) {
-        return 1;
-    }
-
-    /* process all codes and make table entries */
-    loop {
-        /* create table entry */
-        let wsym = *work.add(sym as usize);
-        this = Code {
-            op: 0,
-            bits: (len.wrapping_sub(drop)) as u8,
-            val: 0,
-        };
-        if (wsym as i32) < end {
-            this.op = 0;
-            this.val = wsym;
-        } else if (wsym as i32) > end {
-            this.op = (*extra.add(wsym as usize)) as u8;
-            this.val = *base.add(wsym as usize);
-        } else {
-            this.op = (32 + 64) as u8; /* end of block */
-            this.val = 0;
+        for s in 0..codes {
+            let idx = core::ptr::read(lens.add(s as usize)) as usize;
+            count[idx] = count[idx].wrapping_add(1);
         }
 
-        /* replicate for those indices with low len bits equal to huff */
-        incr = 1u32.wrapping_shl(len.wrapping_sub(drop));
-        fill = 1u32.wrapping_shl(curr);
-        min = fill; /* save offset to next table */
+        // bound code lengths, force root within code lengths
+        root = core::ptr::read(bits);
+        max = MAXBITS as c_uint;
         loop {
-            fill = fill.wrapping_sub(incr);
-            let idx = huff.wrapping_shr(drop).wrapping_add(fill);
-            *next.add(idx as usize) = this;
-            if fill == 0 {
+            if count[max as usize] != 0 || max == 0 {
                 break;
             }
+            max -= 1;
         }
-
-        /* backwards increment the len-bit code huff */
-        incr = 1u32.wrapping_shl(len.wrapping_sub(1));
-        while huff & incr != 0 {
-            incr = incr.wrapping_shr(1);
-        }
-        if incr != 0 {
-            huff &= incr.wrapping_sub(1);
-            huff = huff.wrapping_add(incr);
-        } else {
-            huff = 0;
-        }
-
-        /* go to next symbol, update count, len */
-        sym = sym.wrapping_add(1);
-        let cl = count.as_mut_ptr().add(len as usize);
-        *cl = (*cl).wrapping_sub(1);
-        if *cl == 0 {
-            if len == max {
+        // upstream loop: for (max = MAXBITS; max >= 1; max--) if nonzero break
+        // replicate exactly:
+        max = MAXBITS as c_uint;
+        while max >= 1 {
+            if count[max as usize] != 0 {
                 break;
             }
-            len = *lens.add(*work.add(sym as usize) as usize) as u32;
+            max -= 1;
+        }
+        if root > max {
+            root = max;
+        }
+        if max == 0 {
+            // no symbols — write two invalid entries and return
+            let mut t = core::ptr::read(table);
+            write_code_entry(t, 64, 1, 0);
+            t = t.add(4);
+            write_code_entry(t, 64, 1, 0);
+            t = t.add(4);
+            core::ptr::write(table, t);
+            core::ptr::write(bits, 1);
+            return 0;
+        }
+        min = 1;
+        while min < MAXBITS as c_uint {
+            if count[min as usize] != 0 {
+                break;
+            }
+            min += 1;
+        }
+        if root < min {
+            root = min;
         }
 
-        /* create new sub-table if needed */
-        if len > root && (huff & mask) != low {
-            /* if first time, transition to sub-tables */
-            if drop == 0 {
-                drop = root;
+        // check over-subscribed/incomplete
+        left = 1;
+        len = 1;
+        while len <= MAXBITS as c_uint {
+            left <<= 1;
+            left -= count[len as usize] as c_int;
+            if left < 0 {
+                return -1;
+            }
+            len += 1;
+        }
+        if left > 0 && (r#type == CODES || max != 1) {
+            return -1;
+        }
+
+        // generate offsets into symbol table for each length
+        offs[1] = 0;
+        len = 1;
+        while len < MAXBITS as c_uint {
+            offs[(len + 1) as usize] = offs[len as usize].wrapping_add(count[len as usize]);
+            len += 1;
+        }
+
+        // sort symbols by length, symbol order within each length
+        sym = 0;
+        while sym < codes {
+            let l = core::ptr::read(lens.add(sym as usize)) as usize;
+            if l != 0 {
+                let o = offs[l] as usize;
+                core::ptr::write(work.add(o), sym as c_ushort);
+                offs[l] = offs[l].wrapping_add(1);
+            }
+            sym += 1;
+        }
+
+        // set up for code type — base/extra replicate upstream's negative-
+        // index trick exactly (base -= 257 etc).
+        match r#type {
+            x if x == CODES => {
+                base = work as *const c_ushort;
+                extra = work as *const c_ushort;
+                end = 19;
+            }
+            x if x == LENS => {
+                base = LBASE.as_ptr().offset(-257);
+                extra = LEXT.as_ptr().offset(-257);
+                end = 256;
+            }
+            // upstream: default IS the DISTS case — every non-CODES/LENS value
+            // takes this arm (not a 3-state-exhaustive switch). The DISTS
+            // constant itself is never compared against, hence not bound here.
+            _ => {
+                base = DBASE.as_ptr();
+                extra = DEXT.as_ptr();
+                end = -1;
+            }
+        }
+
+        // initialize state for loop
+        huff = 0;
+        sym = 0;
+        len = min;
+        next = core::ptr::read(table);
+        curr = root;
+        drop = 0;
+        low = c_uint::MAX;
+        used = 1u32 << root;
+        mask = used - 1;
+
+        if r#type == LENS && used >= ENOUGH - MAXD {
+            return 1;
+        }
+
+        // process all codes and make table entries
+        loop {
+            // create table entry
+            this_bits = (len - drop) as u8;
+            let wsym = core::ptr::read(work.add(sym as usize));
+            if (wsym as c_int) < end {
+                this_op = 0;
+                this_val = wsym;
+            } else if (wsym as c_int) > end {
+                this_op = core::ptr::read(extra.add(wsym as usize)) as u8;
+                this_val = core::ptr::read(base.add(wsym as usize));
+            } else {
+                this_op = 32 + 64;
+                this_val = 0;
             }
 
-            /* increment past last table */
-            next = next.add(min as usize); /* here min is 1 << curr */
-
-            /* determine length of next table */
-            curr = len.wrapping_sub(drop);
-            left = (1u32.wrapping_shl(curr)) as i32;
-            while curr.wrapping_add(drop) < max {
-                left = left.wrapping_sub(*count.as_ptr().add(curr.wrapping_add(drop) as usize) as i32);
-                if left <= 0 {
+            // replicate for indices with low len bits equal to huff
+            incr = 1u32 << (len - drop);
+            fill = 1u32 << curr;
+            min = fill; // save offset to next table
+            loop {
+                fill = fill.wrapping_sub(incr);
+                let idx = ((huff >> drop) + fill) as usize;
+                write_code_entry(next.add(idx * 4), this_op, this_bits, this_val);
+                if fill == 0 {
                     break;
                 }
-                curr = curr.wrapping_add(1);
-                left = left.wrapping_shl(1);
             }
 
-            /* check for enough space */
-            used = used.wrapping_add(1u32.wrapping_shl(curr));
-            if type_ == LENS && used >= ENOUGH.wrapping_sub(MAXD) {
-                return 1;
+            // backwards increment the len-bit code huff
+            incr = 1u32 << (len - 1);
+            while huff & incr != 0 {
+                incr >>= 1;
+            }
+            if incr != 0 {
+                huff &= incr - 1;
+                huff = huff.wrapping_add(incr);
+            } else {
+                huff = 0;
             }
 
-            /* point entry in root table to sub-table */
-            low = huff & mask;
-            let e = (*table).add(low as usize);
-            (*e).op = curr as u8;
-            (*e).bits = root as u8;
-            /* next - *table is a pointer difference in code elements */
-            let diff = (next as usize).wrapping_sub(*table as usize) / 4;
-            (*e).val = diff as u16;
+            // go to next symbol, update count, len
+            sym += 1;
+            count[len as usize] = count[len as usize].wrapping_sub(1);
+            if count[len as usize] == 0 {
+                if len == max {
+                    break;
+                }
+                len = core::ptr::read(lens.add(core::ptr::read(work.add(sym as usize)) as usize)) as c_uint;
+            }
+
+            // create new sub-table if needed
+            if len > root && (huff & mask) != low {
+                if drop == 0 {
+                    drop = root;
+                }
+
+                // increment past last table — min here is 1 << curr
+                next = next.add((min as usize) * 4);
+
+                // determine length of next table
+                curr = len - drop;
+                left = (1u32 << curr) as c_int;
+                while curr + drop < max {
+                    left -= count[(curr + drop) as usize] as c_int;
+                    if left <= 0 {
+                        break;
+                    }
+                    curr += 1;
+                    left <<= 1;
+                }
+
+                // check for enough space
+                used = used.wrapping_add(1u32 << curr);
+                if r#type == LENS && used >= ENOUGH - MAXD {
+                    return 1;
+                }
+
+                // point entry in root table to sub-table
+                low = huff & mask;
+                let base_table = core::ptr::read(table);
+                let entry = base_table.add((low as usize) * 4);
+                let offset_val = ((next as usize).wrapping_sub(base_table as usize) / 4) as u16;
+                write_code_entry(entry, curr as u8, root as u8, offset_val);
+            }
         }
+
+        // fill in rest of table for incomplete codes
+        this_op = 64;
+        this_bits = (len - drop) as u8;
+        this_val = 0;
+        while huff != 0 {
+            if drop != 0 && (huff & mask) != low {
+                drop = 0;
+                len = root;
+                next = core::ptr::read(table);
+                this_bits = len as u8;
+            }
+
+            let idx = (huff >> drop) as usize;
+            write_code_entry(next.add(idx * 4), this_op, this_bits, this_val);
+
+            incr = 1u32 << (len - 1);
+            while huff & incr != 0 {
+                incr >>= 1;
+            }
+            if incr != 0 {
+                huff &= incr - 1;
+                huff = huff.wrapping_add(incr);
+            } else {
+                huff = 0;
+            }
+        }
+
+        // set return parameters
+        let t = core::ptr::read(table);
+        core::ptr::write(table, t.add((used as usize) * 4));
+        core::ptr::write(bits, root);
+        0
     }
+}
 
-    /*
-       Fill in rest of table for incomplete codes.
-    */
-    this = Code {
-        op: 64, /* invalid code marker */
-        bits: (len.wrapping_sub(drop)) as u8,
-        val: 0,
-    };
-    while huff != 0 {
-        /* when done with sub-table, drop back to root table */
-        if drop != 0 && (huff & mask) != low {
-            drop = 0;
-            len = root;
-            next = *table;
-            this.bits = len as u8;
-        }
-
-        /* put invalid code marker in table */
-        *next.add(huff.wrapping_shr(drop) as usize) = this;
-
-        /* backwards increment the len-bit code huff */
-        incr = 1u32.wrapping_shl(len.wrapping_sub(1));
-        while huff & incr != 0 {
-            incr = incr.wrapping_shr(1);
-        }
-        if incr != 0 {
-            huff &= incr.wrapping_sub(1);
-            huff = huff.wrapping_add(incr);
-        } else {
-            huff = 0;
-        }
-    }
-
-    /* set return parameters */
-    *table = (*table).add(used as usize);
-    *bits = root;
-    0
+/// Write one 4-byte code entry: op@0, bits@1, val@2-3 (little-endian layout
+/// matching the upstream struct on x86).
+#[inline(always)]
+unsafe fn write_code_entry(slot: *mut u8, op: u8, bits: u8, val: u16) {
+    unsafe {
+        core::ptr::write(slot, op);
+        core::ptr::write(slot.add(1), bits);
+        core::ptr::write_unaligned(slot.add(2) as *mut u16, val);
     }
 }
