@@ -66,7 +66,9 @@ unsafe fn large_malloc(size: usize) -> *mut c_void {
 }
 
 #[link_section = ".init.text"]
-unsafe fn handle_zstd_error(ret: usize, error: Option<unsafe extern "C" fn(*mut u8)>) -> i32 {
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn handle_zstd_error(ret: usize, error: Option<unsafe extern "C" fn(*mut u8)>) -> i32 {
     unsafe {
         let err = zstd_get_error_code(ret);
         if zstd_is_error(ret) == 0 {
