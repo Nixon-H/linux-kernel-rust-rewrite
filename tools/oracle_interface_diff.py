@@ -96,8 +96,17 @@ def compare(pristine, rust):
         return [x for x in xs if not x.startswith('_R') and not x.startswith('__kunit') and not x.startswith('kunit_')]
     extra_defs_flagged = unmangled(extra_defs)
     extra_und_flagged = unmangled(extra_undefs)
+    # shim-contamination hard-fail: rust_helper_* undefineds are definitionally
+    # absent from any C oracle — their presence means shallow substitution, the
+    # exact defect class the doctrine forbids. Zero-tolerance regardless of the
+    # rest of the interface shape.
+    # exception: rust_helper_kunit_* is test-harness glue — the KUnit
+    # integration layer is execution-environment interface code (permitted
+    # handwritten Rust), not translated production logic.
+    shim_refs = sorted(s for s in r_und if s.startswith('rust_helper') and not s.startswith('rust_helper_kunit'))
     verdict = {
-        'match': not (missing_defs or missing_undefs or extra_defs_flagged),
+        'match': not (missing_defs or missing_undefs or extra_defs_flagged or shim_refs),
+        'shim_contamination': shim_refs,
         'missing_defined': missing_defs,
         'extra_defined': extra_defs,
         'extra_defined_flagged': extra_defs_flagged,
@@ -122,6 +131,8 @@ def main():
         print(f"missing defined: {v['missing_defined']}")
         print(f"extra defined: {v['extra_defined'][:8]}")
         print(f"missing undefined (semantic): {v['missing_undefined']}")
+        if v.get('shim_contamination'):
+            print(f"SHIM CONTAMINATION: {v['shim_contamination']}")
         print(f"extra undefined (semantic): {v['extra_undefined'][:8]}")
         print(f"VERDICT: {'MATCH' if v['match'] else 'DIVERGENCE'}")
     sys.exit(0 if v['match'] else 1)

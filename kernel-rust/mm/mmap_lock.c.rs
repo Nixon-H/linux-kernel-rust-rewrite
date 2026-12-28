@@ -597,9 +597,12 @@ unsafe extern "C" fn __vma_start_exclude_readers(ves: *mut VmaExcludeReadersStat
 #[no_mangle]
 pub unsafe extern "C" fn __vma_start_write(vma: *mut c_void, state: c_int) -> c_int {
     unsafe {
-        // __vma_raw_mm_seqnum: plain read of mm seqcount.
+        // __vma_raw_mm_seqnum: mmap_assert_write_locked residual volatile
+        // rwsem-count load, then plain read of mm seqcount.
+        let seq_mm = vma_mm(vma);
+        mmap_assert_write_locked(seq_mm);
         let mm_lock_seq = core::ptr::read_volatile(
-            (vma_mm(vma) as *const u8).add(MM_LOCK_SEQ) as *const u32,
+            (seq_mm as *const u8).add(MM_LOCK_SEQ) as *const u32,
         );
         let mut ves = VmaExcludeReadersState {
             vma,
@@ -915,10 +918,12 @@ unsafe fn mm_lock_seqcount_begin(mm: *mut c_void) {
     }
 }
 
-/// vma_end_write_all composition: smp_wmb, sequence++, zero-reset.
+/// vma_end_write_all composition: mmap_assert residual, smp_wmb,
+/// sequence++, zero-reset.
 #[inline(always)]
 unsafe fn vma_end_write_all(mm: *mut c_void) {
     unsafe {
+        mmap_assert_write_locked(mm);
         barrier();
         let p = (mm as *mut u8).add(MM_LOCK_SEQ) as *mut u32;
         core::ptr::write_volatile(p, core::ptr::read_volatile(p).wrapping_add(1));
