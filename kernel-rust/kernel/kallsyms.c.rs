@@ -159,8 +159,12 @@ unsafe extern "C" {
 
 #[cfg(CONFIG_PROVE_RCU)]
 unsafe extern "C" {
-    fn debug_lockdep_rcu_enabled() -> c_int;
     fn lockdep_rcu_suspicious(file: *const c_char, line: c_int, s: *const c_char);
+}
+
+#[cfg(all(CONFIG_PROVE_RCU, CONFIG_DEBUG_LOCK_ALLOC))]
+unsafe extern "C" {
+    fn debug_lockdep_rcu_enabled() -> c_int;
 }
 
 #[cfg(all(CONFIG_PROVE_RCU, not(CONFIG_TINY_RCU)))]
@@ -242,6 +246,19 @@ static RCU_READ_LOCK_WARNED: FFICell<bool> = FFICell::new(false);
 #[link_section = ".data..unlikely"]
 static RCU_READ_UNLOCK_WARNED: FFICell<bool> = FFICell::new(false);
 
+#[cfg(all(CONFIG_PROVE_RCU, CONFIG_DEBUG_LOCK_ALLOC))]
+#[inline(always)]
+unsafe fn debug_lockdep_rcu_enabled_inline() -> c_int {
+    // SAFETY: upstream lockdep extern predicate.
+    unsafe { debug_lockdep_rcu_enabled() }
+}
+
+#[cfg(all(CONFIG_PROVE_RCU, not(CONFIG_DEBUG_LOCK_ALLOC)))]
+#[inline(always)]
+fn debug_lockdep_rcu_enabled_inline() -> c_int {
+    0
+}
+
 #[cfg(CONFIG_PROVE_RCU)]
 #[inline(always)]
 unsafe fn rcu_is_watching_inline() -> bool {
@@ -267,9 +284,9 @@ unsafe fn rcu_lockdep_warn_not_watching(
     // SAFETY: `warned` is one of the two static once bytes above. The double
     // debug_lockdep_rcu_enabled check is intentional and upstream-exact.
     unsafe {
-        if debug_lockdep_rcu_enabled() != 0
+        if debug_lockdep_rcu_enabled_inline() != 0
             && !rcu_is_watching_inline()
-            && debug_lockdep_rcu_enabled() != 0
+            && debug_lockdep_rcu_enabled_inline() != 0
             && !*warned
         {
             *warned = true;
@@ -2460,7 +2477,7 @@ mod bpf_iter_ksym_impl {
             // then short-circuits the warning body.
             #[cfg(CONFIG_PROVE_RCU)]
             {
-                debug_lockdep_rcu_enabled();
+                debug_lockdep_rcu_enabled_inline();
             }
             core::arch::asm!(
                 "movq %gs:const_current_task(%rip), {out}",

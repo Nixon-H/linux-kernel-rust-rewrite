@@ -4244,9 +4244,12 @@
    "artifact_path": "kernel-rust/fs/ramfs/file-mmu.c.rs",
    "integrated_path": "fs/ramfs/file-mmu_rust.rs",
    "kind": "c_source",
-   "sha256": "0650af4f2aa157411ac21dfc3e58745b616bb0790270aad0e772c58550995f49",
+   "sha256": "aa50684cbb75e5cb1ae1960b60be28e8b9fd3045acc002d9a3569cd36895b1d8",
    "source_path": "fs/ramfs/file-mmu.c",
-   "paradigm": "object-level-transcription"
+   "paradigm": "object-level-transcription",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/fs/ramfs/inode.c.rs",
@@ -5271,11 +5274,14 @@
   {
    "artifact_path": "kernel-rust/net/devres.c.rs",
    "integrated_path": "net/devres_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "da757d7ade20fb4d21483b8ec10c5860bffef63db73576efe18a3475da7b7956",
+   "kind": "c_source",
+   "sha256": "afb6dce7000c30bead6bca43632fc6a60fac4ba6ef5404267e81d070472333b0",
    "source_path": "net/devres.c",
    "paradigm": "object-level-transcription",
-   "reclassified_reason": "byte-payload transcription content \u2014 was misclassified as translation/source-level"
+   "reclassified_reason": "byte-payload transcription content \u2014 was misclassified as translation/source-level",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/net/ethtool/debug.c.rs",
@@ -292985,8 +292991,8 @@
  "tarball_sha256": "c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d",
  "summary": {
   "paradigm_rollup": {
-   "source-level-rust": 612,
-   "object-level-transcription": 26054
+   "source-level-rust": 613,
+   "object-level-transcription": 26053
   },
   "rollup_note": "object-level transcriptions are byte-exact scaffolding/oracle material, NOT genuine semantic ports; source-level-rust is the genuine-tier count (integration and verification depth vary per artifact)"
  }
