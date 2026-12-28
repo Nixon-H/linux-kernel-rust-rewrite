@@ -208,6 +208,18 @@ authorship of small units supplements serialized subagent throughput.
 defect has not reproduced in this sample (cumulative evidence: defect rate lower than initially
 estimated; final statistics when experiment completes).
 
+
+## Bootloop experiment final: 15/15 clean boots (2026-12-28)
+
+The 15-boot statistical characterization of the probabilistic dup_anon_vma/ASLR-correlated
+boot defect completed: **15/15 boots reached INITRAMFS_TESTS_COMPLETE, zero oopses, zero
+dup_anon_vma crashes**. Combined with the crashed-boot observations earlier in the program
+(2 crashes in roughly the first 6 boots of the pilot era), the defect either has low base
+rate with clustered bad luck early, or its trigger conditions were perturbed by subsequent
+changes (genuine-port integration altering memory layout/timing). Practical conclusion:
+boot validation is reliable infrastructure; intermittent-crash adjudication should remain
+a per-incident investigation but does not block the validation pipeline.
+
 ## Master requirements
 
 | Requirement | Status | Evidence/files | Outstanding work / next action |
