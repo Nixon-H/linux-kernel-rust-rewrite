@@ -4674,9 +4674,12 @@
    "artifact_path": "kernel-rust/drivers/tty/n_null.c.rs",
    "integrated_path": "drivers/tty/n_null_rust.rs",
    "kind": "c_source",
-   "sha256": "774e3b04e663843fb844c5c0d953159ae058195b813e588f8702fdcee994d2c8",
+   "sha256": "50cde94be6c827208aac865c346c353a36cd870703923574401def22b54e5236",
    "source_path": "drivers/tty/n_null.c",
-   "paradigm": "object-level-transcription"
+   "paradigm": "object-level-transcription",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/drivers/input/vivaldi-fmap.c.rs",

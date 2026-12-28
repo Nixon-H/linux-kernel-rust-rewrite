@@ -77,6 +77,15 @@ unsafe extern "C" {
     fn __rcu_read_unlock();
 }
 
+#[cfg(all(
+    not(CONFIG_PREEMPT_RCU),
+    CONFIG_RCU_STRICT_GRACE_PERIOD,
+    not(CONFIG_TINY_RCU)
+))]
+unsafe extern "C" {
+    fn rcu_read_unlock_strict();
+}
+
 #[cfg(CONFIG_DEBUG_ATOMIC_SLEEP)]
 unsafe extern "C" {
     fn __might_resched(file: *const c_char, line: c_int, offsets: c_uint);
@@ -313,10 +322,17 @@ fn rcu_lockdep_warn_not_watching(
 #[inline(always)]
 unsafe fn rcu_read_lock_core() {
     // SAFETY: exact x86 preempt-count operation used by the upstream inlined
-    // RCU read-lock in a non-PREEMPT_RCU PREEMPTION kernel.
+    // RCU read-lock. Without PREEMPT_COUNT the upstream primitive is only a
+    // compiler barrier.
     unsafe {
+        #[cfg(all(CONFIG_PREEMPT_COUNT, CONFIG_HAS_SEPARATE_PREEMPT_RESCHED_BITS))]
         core::arch::asm!(
             "incq %gs:__preempt_count(%rip)",
+            options(att_syntax, nostack)
+        );
+        #[cfg(all(CONFIG_PREEMPT_COUNT, not(CONFIG_HAS_SEPARATE_PREEMPT_RESCHED_BITS)))]
+        core::arch::asm!(
+            "incl %gs:__preempt_count(%rip)",
             options(att_syntax, nostack)
         );
         barrier();
@@ -333,23 +349,104 @@ unsafe fn rcu_read_lock_core() {
     }
 }
 
-/// Non-PREEMPT_RCU `__rcu_read_unlock()`: preempt enable.
+#[cfg(all(
+    not(CONFIG_PREEMPT_RCU),
+    CONFIG_RCU_STRICT_GRACE_PERIOD,
+    not(CONFIG_TINY_RCU)
+))]
+#[inline(always)]
+unsafe fn rcu_read_unlock_strict_inline() {
+    // SAFETY: upstream strict-grace-period extern hook.
+    unsafe {
+        rcu_read_unlock_strict();
+    }
+}
+
+#[cfg(all(
+    not(CONFIG_PREEMPT_RCU),
+    any(not(CONFIG_RCU_STRICT_GRACE_PERIOD), CONFIG_TINY_RCU)
+))]
+#[inline(always)]
+fn rcu_read_unlock_strict_inline() {}
+
+/// Non-PREEMPT_RCU `__rcu_read_unlock()`: optional strict hook plus preempt
+/// enable. Keeping the flags-dependent branch inside one asm statement tests
+/// the decrement's flags exactly as the C inline assembly does.
 #[cfg(not(CONFIG_PREEMPT_RCU))]
 #[inline(always)]
 unsafe fn rcu_read_unlock_core() {
-    // SAFETY: same CPU-local counter contract as the lock side. Keeping the
-    // flags-dependent branch inside one asm statement tests the decrement's
-    // flags exactly as the C inline assembly does.
+    // SAFETY: same CPU-local counter contract as the lock side. The exact
+    // reschedule target is selected by PREEMPTION/PREEMPT_DYNAMIC as upstream.
     unsafe {
+        rcu_read_unlock_strict_inline();
         barrier();
-        core::arch::asm!(
-            "decq %gs:__preempt_count(%rip)",
-            "jne 1f",
-            "call preempt_schedule_thunk",
-            "1:",
-            options(att_syntax, nostack),
-            clobber_abi("C"),
-        );
+        #[cfg(CONFIG_PREEMPT_COUNT)]
+        {
+            #[cfg(all(
+                CONFIG_PREEMPTION,
+                CONFIG_PREEMPT_DYNAMIC,
+                CONFIG_HAVE_PREEMPT_DYNAMIC_CALL,
+                CONFIG_HAS_SEPARATE_PREEMPT_RESCHED_BITS
+            ))]
+            core::arch::asm!(
+                "decq %gs:__preempt_count(%rip)",
+                "jne 1f",
+                "call __SCT__preempt_schedule",
+                "1:",
+                options(att_syntax, nostack),
+                clobber_abi("C"),
+            );
+            #[cfg(all(
+                CONFIG_PREEMPTION,
+                CONFIG_PREEMPT_DYNAMIC,
+                CONFIG_HAVE_PREEMPT_DYNAMIC_CALL,
+                not(CONFIG_HAS_SEPARATE_PREEMPT_RESCHED_BITS)
+            ))]
+            core::arch::asm!(
+                "decl %gs:__preempt_count(%rip)",
+                "jne 1f",
+                "call __SCT__preempt_schedule",
+                "1:",
+                options(att_syntax, nostack),
+                clobber_abi("C"),
+            );
+            #[cfg(all(
+                CONFIG_PREEMPTION,
+                not(CONFIG_PREEMPT_DYNAMIC),
+                CONFIG_HAS_SEPARATE_PREEMPT_RESCHED_BITS
+            ))]
+            core::arch::asm!(
+                "decq %gs:__preempt_count(%rip)",
+                "jne 1f",
+                "call preempt_schedule_thunk",
+                "1:",
+                options(att_syntax, nostack),
+                clobber_abi("C"),
+            );
+            #[cfg(all(
+                CONFIG_PREEMPTION,
+                not(CONFIG_PREEMPT_DYNAMIC),
+                not(CONFIG_HAS_SEPARATE_PREEMPT_RESCHED_BITS)
+            ))]
+            core::arch::asm!(
+                "decl %gs:__preempt_count(%rip)",
+                "jne 1f",
+                "call preempt_schedule_thunk",
+                "1:",
+                options(att_syntax, nostack),
+                clobber_abi("C"),
+            );
+            #[cfg(all(not(CONFIG_PREEMPTION), CONFIG_HAS_SEPARATE_PREEMPT_RESCHED_BITS))]
+            core::arch::asm!(
+                "decq %gs:__preempt_count(%rip)",
+                options(att_syntax, nostack)
+            );
+            #[cfg(all(not(CONFIG_PREEMPTION), not(CONFIG_HAS_SEPARATE_PREEMPT_RESCHED_BITS)))]
+            core::arch::asm!(
+                "decl %gs:__preempt_count(%rip)",
+                options(att_syntax, nostack)
+            );
+        }
     }
 }
 
@@ -519,6 +616,19 @@ unsafe fn cond_resched(file: *const c_char, line: c_int) {
 core::arch::global_asm!(
     ".pushsection .discard.addressable,\"a\",@progbits",
     ".quad __SCK__cond_resched",
+    ".popsection",
+);
+
+#[cfg(all(
+    not(CONFIG_PREEMPT_RCU),
+    CONFIG_PREEMPT_COUNT,
+    CONFIG_PREEMPTION,
+    CONFIG_PREEMPT_DYNAMIC,
+    CONFIG_HAVE_PREEMPT_DYNAMIC_CALL
+))]
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"a\",@progbits",
+    ".quad __SCK__preempt_schedule",
     ".popsection",
 );
 

@@ -161,11 +161,15 @@ pub unsafe extern "C" fn serial_base_ctrl_exit() {
 // Upstream emits author/description/license tags in .modinfo. The file is
 // compiled built-in under this migration, but the upstream unit emits the
 // tags regardless; reproduce them byte-exactly.
+// Byte-exact modinfo reproduction: the built-in module name is `serial_base`
+// (not the compilation unit name) and the oracle's string order is
+// license, file, description, author — verified against the migration object.
 core::arch::global_asm!(
     ".pushsection .modinfo,\"a\",@progbits",
-    ".asciz \"author=Tony Lindgren <tony@atomide.com>\"",
-    ".asciz \"description=Serial core controller driver\"",
-    ".asciz \"license=GPL\"",
+    ".asciz \"serial_base.license=GPL\"",
+    ".asciz \"serial_base.file=drivers/tty/serial/serial_base\"",
+    ".asciz \"serial_base.description=Serial core controller driver\"",
+    ".asciz \"serial_base.author=Tony Lindgren <tony@atomide.com>\"",
     ".popsection",
 );
 
