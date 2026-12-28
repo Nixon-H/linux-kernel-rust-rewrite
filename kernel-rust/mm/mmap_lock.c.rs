@@ -277,6 +277,18 @@ unsafe fn vma_mm(vma: *mut c_void) -> *mut c_void {
     unsafe { core::ptr::read_volatile((vma as *const u8).add(VMA_VM_MM) as *const *mut c_void) }
 }
 
+/// mmap_assert_write_locked residual composition.  CONFIG_BUG is off, so no
+/// warn path exists, but WARN_ON still evaluates its condition; the atomic
+/// rwsem count load is volatile and survives in the oracle object.
+#[inline(always)]
+unsafe fn mmap_assert_write_locked(mm: *mut c_void) {
+    unsafe {
+        let _count = core::ptr::read_volatile(
+            (mm as *const u8).add(MM_MMAP_LOCK) as *const c_ulong,
+        );
+    }
+}
+
 #[inline(always)]
 unsafe fn vma_lock_seq_read_acquire(vma: *mut c_void) -> u32 {
     // smp_load_acquire — x86 plain load with acquire compiler ordering.
@@ -527,14 +539,8 @@ unsafe extern "C" fn __vma_start_exclude_readers(ves: *mut VmaExcludeReadersStat
     unsafe {
         let vma = (*ves).vma;
 
-        // mmap_assert_write_locked(vma->vm_mm): CONFIG_BUG is off, so the
-        // warning branch evaporates, but rwsem_assert_held_write_nolockdep's
-        // atomic-long load of mm->mmap_lock.count is a volatile side effect
-        // and remains in the oracle composition.
-        let assert_mm = vma_mm(vma);
-        let _mmap_lock_count = core::ptr::read_volatile(
-            (assert_mm as *const u8).add(MM_MMAP_LOCK) as *const c_ulong,
-        );
+        // mmap_assert_write_locked(vma->vm_mm).
+        mmap_assert_write_locked(vma_mm(vma));
 
         let tgt_refcnt = get_target_refcnt(ves);
         if !refcount_add_not_zero(

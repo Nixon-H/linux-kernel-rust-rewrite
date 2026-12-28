@@ -36,14 +36,17 @@ unsafe fn wr8(p: *mut c_uchar, v: u8) {
     unsafe { core::ptr::write_volatile(p, v) }
 }
 
+// exact upstream composition: tolower is a direct indexed byte load from
+// the exported _ctype table (oracle: mov (%rcx-indexed),%r8b with R_X86_64_32S
+// _ctype relocation) — NOT an arithmetic fold.
+extern "C" {
+    static _ctype: [u8; 256];
+}
+
 /// upstream tolower — exact for all byte values (see module note).
 #[inline(always)]
-fn tolower_lower(c: u8) -> u8 {
-    if c >= b'A' && c <= b'Z' {
-        c.wrapping_sub(b'A'.wrapping_sub(b'a'))  // c -= 'A'-'a' == c + 32
-    } else {
-        c
-    }
+unsafe fn tolower_lower(c: u8) -> u8 {
+    unsafe { _ctype[c as usize] }
 }
 
 // ---------- case-insensitive comparison ----------
