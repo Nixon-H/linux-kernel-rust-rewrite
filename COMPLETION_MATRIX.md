@@ -183,6 +183,31 @@ The migration-tree header divergence surface was also fully enumerated: exactly 
 headers differ from pristine (bsearch.h extern reduction, objpool.h inline removal).
 Doctrine encoded in the authorship briefing.
 
+
+## Batch wave 2/3 partial: 7 more units verified (2026-12-28)
+
+Migration-oracle-verified genuine ports, awaiting bulk integration per the new operating model
+(bulk compile+boot at accumulation threshold rather than per-batch boots):
+
+| unit | lines | notable verification depth |
+|---|---|---|
+| drivers/tty/vt/ucs.c | 4,299 | five table payloads byte-exact (independently re-verified); migration-tree bsearch reduction discovered |
+| drivers/base/firmware.c | 150 | dual MATCH both oracles; zero binding debts |
+| drivers/input/input-compat.c | 813 | dual MATCH; forced-cfg matrix across 5 compat compositions; x32 syscall-bit instruction verified |
+| drivers/base/driver.c | 1,042 | byte-swapped bug-table flags caught+fixed; exact WARN trap composition |
+| drivers/base/property.c | 2,134 | 56 export entries exact (52 GPL + 4 plain); production FFI boundary exact |
+| lib/crypto/gf128hash.c | 1,792 | RFC 8452/NIST vectors; forced jump-label compile matches allyes; x86 asm boundary preserved |
+| drivers/base/container.c | ~300 | instruction-identical codegen including migration-config 0x1d0 device offset |
+
+**Operating-model change (user-directed)**: subagents serialized (rate-limit constraint killed two
+parallel agents — devcgroup, gf128hash — the latter resumed and completed); integration shifted to
+bulk accumulation — 100-200 genuine ports per single compile+boot validation cycle. Mainline direct
+authorship of small units supplements serialized subagent throughput.
+
+**Bootloop experiment interim**: 12/15 boots complete, zero crashes, zero oopses — the probabilistic
+defect has not reproduced in this sample (cumulative evidence: defect rate lower than initially
+estimated; final statistics when experiment completes).
+
 ## Master requirements
 
 | Requirement | Status | Evidence/files | Outstanding work / next action |

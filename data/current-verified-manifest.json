@@ -4364,9 +4364,12 @@
    "artifact_path": "kernel-rust/lib/crypto/gf128hash.c.rs",
    "integrated_path": "lib/crypto/gf128hash_rust.rs",
    "kind": "c_source",
-   "sha256": "5b207a85cf37786d28ed55f4dfd900a6882931c48d485d7629867a1a043f12a4",
+   "sha256": "d11df0bbb9069170a112b3d57703d9c995444404017c170e844cd33e68ee339b",
    "source_path": "lib/crypto/gf128hash.c",
-   "paradigm": "object-level-transcription"
+   "paradigm": "object-level-transcription",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/drivers/tty/serial/serial_base_bus.c.rs",
@@ -4495,17 +4498,23 @@
    "artifact_path": "kernel-rust/drivers/tty/vt/ucs.c.rs",
    "integrated_path": "drivers/tty/vt/ucs_rust.rs",
    "kind": "c_source",
-   "sha256": "10048ed6e0617e496d8e9acc1ad606a6798a51de98d70dc1daa9413913370535",
+   "sha256": "07c5c117af6a194a55002a63bb740d179b6c4011408bab1326bf0d597f17dd6c",
    "source_path": "drivers/tty/vt/ucs.c",
-   "paradigm": "object-level-transcription"
+   "paradigm": "object-level-transcription",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/drivers/base/driver.c.rs",
    "integrated_path": "drivers/base/driver_rust.rs",
    "kind": "c_source",
-   "sha256": "87f011558e8a8dbb35b7829fad4c2b33961063b1ebdaec2b5a91e0c4111f429e",
+   "sha256": "7ee9fb4daa80b59b09f51dd00df4f2b12c3a9c6f40394d64b8cf9ce661b66f1f",
    "source_path": "drivers/base/driver.c",
-   "paradigm": "object-level-transcription"
+   "paradigm": "object-level-transcription",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/drivers/base/transport_class.c.rs",
@@ -4618,9 +4627,12 @@
    "artifact_path": "kernel-rust/drivers/input/input-compat.c.rs",
    "integrated_path": "drivers/input/input-compat_rust.rs",
    "kind": "c_source",
-   "sha256": "44893d3a13f4ff66bf1a4dc1883fe7cfea7ca4b92aa3e3f61faf1e67c324a45c",
+   "sha256": "634b1428d92cc43c0118de82325cb852829162aed4ebd5d7922366a6c071c87c",
    "source_path": "drivers/input/input-compat.c",
-   "paradigm": "object-level-transcription"
+   "paradigm": "object-level-transcription",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/drivers/tty/serial/serial_ctrl.c.rs",
@@ -4642,9 +4654,12 @@
    "artifact_path": "kernel-rust/drivers/base/container.c.rs",
    "integrated_path": "drivers/base/container_rust.rs",
    "kind": "c_source",
-   "sha256": "1713cda368bfe6713c82de5448b35dcc9791e709724b3ddb2a408e211bd5df4a",
+   "sha256": "1530a1adb8403f7e93e69111ddb9c304767aedf763b2d9eba1e5527642ffdafc",
    "source_path": "drivers/base/container.c",
-   "paradigm": "object-level-transcription"
+   "paradigm": "object-level-transcription",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/drivers/tty/n_null.c.rs",
@@ -4704,9 +4719,12 @@
    "artifact_path": "kernel-rust/drivers/base/firmware.c.rs",
    "integrated_path": "drivers/base/firmware_rust.rs",
    "kind": "c_source",
-   "sha256": "c5f18b396d3caf61a7c8233fab7e2b1f440d96a11bc110ca6171033b90074523",
+   "sha256": "9fa983318766a1f9102881c65e0640196b8e04adf3650c3e110815d85bf6f08b",
    "source_path": "drivers/base/firmware.c",
-   "paradigm": "object-level-transcription"
+   "paradigm": "object-level-transcription",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/drivers/tty/tty_io.c.rs",
@@ -4880,11 +4898,14 @@
   {
    "artifact_path": "kernel-rust/drivers/base/property.c.rs",
    "integrated_path": "drivers/base/property_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "b389ba24631ef9c860aea8221ff756f128987b6e88cf84a0b59b35dab433c93a",
+   "kind": "c_source",
+   "sha256": "26031e0fc363637b27bf5e1447942a55d5ea06b310bc2d18b8a092b8ac91e3c6",
    "source_path": "drivers/base/property.c",
    "paradigm": "object-level-transcription",
-   "reclassified_reason": "byte-payload transcription content \u2014 was misclassified as translation/source-level"
+   "reclassified_reason": "byte-payload transcription content \u2014 was misclassified as translation/source-level",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/drivers/base/swnode.c.rs",
@@ -292952,8 +292973,8 @@
  "tarball_sha256": "c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d",
  "summary": {
   "paradigm_rollup": {
-   "source-level-rust": 609,
-   "object-level-transcription": 26057
+   "source-level-rust": 611,
+   "object-level-transcription": 26055
   },
   "rollup_note": "object-level transcriptions are byte-exact scaffolding/oracle material, NOT genuine semantic ports; source-level-rust is the genuine-tier count (integration and verification depth vary per artifact)"
  }

@@ -22,9 +22,10 @@
 //! - The migration config does not enable `CONFIG_JUMP_LABEL`. Static keys are
 //!   therefore the upstream fallback representation: a 4-byte atomic enabled
 //!   count, a volatile signed `> 0` branch test, and inline enable logic. The
-//!   jump-label-shaped storage is retained behind `CONFIG_JUMP_LABEL`; branch
-//!   tests still read the enabled count there (the same logical result), while
-//!   enable delegates to the real extern `static_key_enable()`.
+//!   `CONFIG_JUMP_LABEL` form retains the 16-byte key storage, emits the x86
+//!   patchable branch and all five `__jump_table`/objtool annotation entries,
+//!   keeps `polyval_preparekey_arch` outlined as in the allyes object, and
+//!   delegates enablement to the real extern `static_key_enable()`.
 //! - The x86 migration layouts are compile-time asserted: `ghash_key` is 16
 //!   bytes, `polyval_key` contains eight 16-byte powers (128 bytes), and both
 //!   streaming contexts are key pointer at 0, accumulator at 8, partial byte
@@ -38,7 +39,9 @@
 
 #![allow(non_camel_case_types)]
 
+#[cfg(all(CONFIG_CRYPTO_LIB_GF128HASH_ARCH, CONFIG_X86))]
 use kernel::bindings;
+#[cfg(all(CONFIG_CRYPTO_LIB_GF128HASH_ARCH, CONFIG_X86))]
 use kernel::ffi::{c_int, c_uint};
 use kernel::prelude::*;
 
@@ -136,9 +139,11 @@ pub struct polyval_ctx {
 const _: () = assert!(core::mem::size_of::<polyval_elem>() == 16);
 const _: () = assert!(core::mem::align_of::<polyval_elem>() == 8);
 const _: () = assert!(core::mem::size_of::<ghash_ctx>() == 32);
+const _: () = assert!(core::mem::align_of::<ghash_ctx>() == 8);
 const _: () = assert!(core::mem::offset_of!(ghash_ctx, acc) == 8);
 const _: () = assert!(core::mem::offset_of!(ghash_ctx, partial) == 24);
 const _: () = assert!(core::mem::size_of::<polyval_ctx>() == 32);
+const _: () = assert!(core::mem::align_of::<polyval_ctx>() == 8);
 const _: () = assert!(core::mem::offset_of!(polyval_ctx, acc) == 8);
 const _: () = assert!(core::mem::offset_of!(polyval_ctx, partial) == 24);
 
@@ -147,6 +152,7 @@ const _: () = assert!(core::mem::offset_of!(polyval_ctx, partial) == 24);
     any(CONFIG_ARM64, CONFIG_X86)
 ))]
 const _: () = assert!(core::mem::size_of::<polyval_key>() == 128);
+const _: () = assert!(core::mem::align_of::<polyval_key>() == 8);
 #[cfg(not(all(
     CONFIG_CRYPTO_LIB_GF128HASH_ARCH,
     any(CONFIG_ARM64, CONFIG_X86)
@@ -158,6 +164,7 @@ const _: () = assert!(core::mem::size_of::<polyval_key>() == 16);
     any(CONFIG_PPC64, CONFIG_RISCV, CONFIG_S390)
 )))]
 const _: () = assert!(core::mem::size_of::<ghash_key>() == 16);
+const _: () = assert!(core::mem::align_of::<ghash_key>() == 8);
 
 // ---------------------------------------------------------------------------
 // Endianness, unaligned access, and fixed-size memory compositions.
@@ -595,6 +602,7 @@ unsafe fn ghash_acc_to_polyval(in_: *const u8, out: *mut polyval_elem) {
 /// `struct static_key_false { struct static_key { atomic_t enabled; } }`.
 /// With jump labels the upstream object additionally carries the type/entries
 /// word at 8-byte alignment.
+#[cfg(all(CONFIG_CRYPTO_LIB_GF128HASH_ARCH, CONFIG_X86))]
 #[repr(C)]
 struct static_key_false_storage {
     enabled: i32,
@@ -607,7 +615,9 @@ const _: () = assert!(core::mem::offset_of!(static_key_false_storage, enabled) =
 #[cfg(all(CONFIG_CRYPTO_LIB_GF128HASH_ARCH, CONFIG_X86, not(CONFIG_JUMP_LABEL)))]
 const _: () = assert!(core::mem::size_of::<static_key_false_storage>() == 4);
 #[cfg(all(CONFIG_CRYPTO_LIB_GF128HASH_ARCH, CONFIG_X86, CONFIG_JUMP_LABEL))]
-const _: () = assert!(core::mem::size_of::<static_key_false_storage>() == 16);
+const _: () = assert!(
+    core::mem::size_of::<static_key_false_storage>() == 2 * core::mem::size_of::<usize>()
+);
 
 #[cfg(all(CONFIG_CRYPTO_LIB_GF128HASH_ARCH, CONFIG_X86))]
 #[link_section = ".data..ro_after_init"]
@@ -632,16 +642,69 @@ unsafe extern "C" {
 
 /// Fallback static-branch test: enabled count is a positive signed atomic.
 ///
-/// Under `CONFIG_JUMP_LABEL` the enabled counter remains at offset zero, so
-/// this yields the same logical branch result while the enable side uses the
-/// real jump-label machinery. The migration target has jump labels disabled,
-/// where this volatile count load is exactly the upstream implementation.
-#[cfg(all(CONFIG_CRYPTO_LIB_GF128HASH_ARCH, CONFIG_X86))]
+/// The migration target has jump labels disabled, where this volatile count
+/// load is exactly the upstream implementation. The jump-label form uses the
+/// architecture patchable branch in the macro below instead.
+#[cfg(all(
+    CONFIG_CRYPTO_LIB_GF128HASH_ARCH,
+    CONFIG_X86,
+    not(CONFIG_JUMP_LABEL)
+))]
 #[inline(always)]
 unsafe fn static_branch_likely_false(key: *const static_key_false_storage) -> bool {
     // SAFETY: the static key objects are valid for the lifetime of the kernel.
     // raw_atomic_read() is a volatile relaxed load on x86.
     unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*key).enabled)) > 0 }
+}
+
+/// `static_branch_likely()` for one of this unit's initially-false keys.
+///
+/// Without jump labels this is the fallback enabled-count read. With jump
+/// labels, `static_branch_likely()` on a false key is the negation of x86
+/// `arch_static_branch_jump(key, true)`. The inline assembly therefore jumps
+/// to the false result initially and falls through to the true result after
+/// the jump instruction is patched to a NOP. Its `__jump_table` entry uses
+/// `key + 1`, exactly as the upstream `branch=true` operand requires.
+#[cfg(all(CONFIG_CRYPTO_LIB_GF128HASH_ARCH, CONFIG_X86))]
+macro_rules! static_branch_likely_false_key {
+    ($key:path) => {{
+        #[cfg(not(CONFIG_JUMP_LABEL))]
+        {
+            // SAFETY: the macro is instantiated only with this unit's live
+            // static key objects. All expansion sites are in unsafe contexts.
+            static_branch_likely_false(core::ptr::addr_of!($key))
+        }
+
+        #[cfg(CONFIG_JUMP_LABEL)]
+        {
+            'my_label: {
+                // SAFETY: this is the x86 static-branch inline assembly. The
+                // jump-table entry names real static-key storage, and the only
+                // assembly control-flow target is the label operand below. All
+                // expansion sites are in unsafe contexts.
+                kernel::asm!(
+                    concat!(
+                        "1: jmp {l_yes}\n\t",
+                        ".pushsection __jump_table, \"aw\"\n\t",
+                        ".balign 8\n\t",
+                        "912:\n\t",
+                        ".pushsection .discard.annotate_data, \"M\", @progbits, 8\n\t",
+                        ".long 912b - ., 1\n\t",
+                        ".popsection\n\t",
+                        ".long 1b - .\n\t",
+                        ".long {l_yes} - .\n\t",
+                        ".quad {key} + 1 - .\n\t",
+                        ".popsection",
+                    );
+                    l_yes = label {
+                        break 'my_label false;
+                    },
+                    key = sym $key,
+                );
+                break 'my_label true;
+            }
+        }
+    }};
 }
 
 /// `static_branch_enable()` for a false key.
@@ -695,39 +758,63 @@ unsafe extern "C" {
     );
 }
 
+#[cfg(all(CONFIG_CRYPTO_LIB_GF128HASH_ARCH, CONFIG_X86, not(CONFIG_X86_64)))]
+const KFPU_387: c_uint = 1 << 0;
+#[cfg(all(CONFIG_CRYPTO_LIB_GF128HASH_ARCH, CONFIG_X86))]
 const KFPU_MXCSR: c_uint = 1 << 1;
 
-/// `kernel_fpu_begin()` on x86-64: request only MXCSR state initialization.
+/// `kernel_fpu_begin()`: x86-64 requests only MXCSR state initialization,
+/// while the upstream 32-bit x86 form additionally requests x87 state.
 #[cfg(all(CONFIG_CRYPTO_LIB_GF128HASH_ARCH, CONFIG_X86))]
 #[inline(always)]
 unsafe fn kernel_fpu_begin() {
+    #[cfg(CONFIG_X86_64)]
+    const MASK: c_uint = KFPU_MXCSR;
+    #[cfg(not(CONFIG_X86_64))]
+    const MASK: c_uint = KFPU_387 | KFPU_MXCSR;
+
     // SAFETY: kernel_fpu_begin_mask is the exact extern implementation of the
     // upstream inline wrapper. It is paired with kernel_fpu_end by callers.
     unsafe {
-        bindings::kernel_fpu_begin_mask(KFPU_MXCSR);
+        bindings::kernel_fpu_begin_mask(MASK);
     }
 }
 
 /// `boot_cpu_has(bit)`: test one x86 capability bit in `boot_cpu_data`.
+///
+/// This deliberately composes the upstream `arch_test_bit()` cast to
+/// unsigned-long storage rather than directly indexing the u32 array: x86
+/// feature numbers are still allocated in 32-bit units, but constant bit tests
+/// operate on `unsigned long` words.
+#[cfg(all(CONFIG_CRYPTO_LIB_GF128HASH_ARCH, CONFIG_X86))]
+const _: () = assert!(
+    core::mem::offset_of!(bindings::cpuinfo_x86, __bindgen_anon_3) == 0x30
+);
+
 #[cfg(all(CONFIG_CRYPTO_LIB_GF128HASH_ARCH, CONFIG_X86))]
 #[inline(always)]
 unsafe fn boot_cpu_has(bit: u32) -> bool {
     // SAFETY: boot_cpu_data is a valid kernel static. The x86_capability union
-    // member is an array of u32 feature words; feature numbers are assigned in
-    // 32-bit word units in cpufeatures.h.
+    // member is unsigned-long-aligned storage for exactly this bitops access.
     unsafe {
         let cpu = core::ptr::addr_of!(bindings::boot_cpu_data);
-        let caps = core::ptr::addr_of!((*cpu).__bindgen_anon_3.x86_capability) as *const u32;
-        let word = core::ptr::read_volatile(caps.add((bit / 32) as usize));
-        (word & (1u32 << (bit % 32))) != 0
+        let caps = core::ptr::addr_of!((*cpu).__bindgen_anon_3.x86_capability) as *const usize;
+        let word = core::ptr::read_volatile(caps.add((bit / usize::BITS) as usize));
+        (word & (1usize << (bit % usize::BITS))) != 0
     }
 }
 
 /// x86 POLYVAL key preparation, including precomputation of H^8 through H^1.
 ///
+/// GCC keeps this function outlined when its patchable jump-label branch is
+/// enabled; the cfg-dependent inlining mirrors that compilation-unit reality,
+/// while the no-jump migration object has it fully inlined into the export.
+///
 /// # Safety
 /// Upstream contract: `key` and `raw_key` designate valid objects.
 #[cfg(all(CONFIG_CRYPTO_LIB_GF128HASH_ARCH, CONFIG_X86))]
+#[cfg_attr(not(CONFIG_JUMP_LABEL), inline(always))]
+#[cfg_attr(CONFIG_JUMP_LABEL, inline(never))]
 unsafe fn polyval_preparekey_arch(key: *mut polyval_key, raw_key: *const u8) {
     const_assert!(NUM_H_POWERS == 8);
 
@@ -739,7 +826,7 @@ unsafe fn polyval_preparekey_arch(key: *mut polyval_key, raw_key: *const u8) {
             raw_key,
         );
 
-        if static_branch_likely_false(core::ptr::addr_of!(HAVE_PCLMUL_AVX))
+        if static_branch_likely_false_key!(HAVE_PCLMUL_AVX)
             && bindings::irq_fpu_usable()
         {
             kernel_fpu_begin();
@@ -779,11 +866,11 @@ unsafe fn polyval_mul_x86_impl(a: *mut polyval_elem, b: *const polyval_elem) {
     // SAFETY: all field-element pointers follow the upstream API contract. The
     // FPU section is exactly paired before use of the vector assembly routines.
     unsafe {
-        if static_branch_likely_false(core::ptr::addr_of!(HAVE_PCLMUL))
+        if static_branch_likely_false_key!(HAVE_PCLMUL)
             && bindings::irq_fpu_usable()
         {
             kernel_fpu_begin();
-            if static_branch_likely_false(core::ptr::addr_of!(HAVE_PCLMUL_AVX)) {
+            if static_branch_likely_false_key!(HAVE_PCLMUL_AVX) {
                 polyval_mul_pclmul_avx(a, b);
             } else {
                 polyval_mul_pclmul(a, b);
@@ -838,7 +925,7 @@ unsafe fn ghash_blocks_arch(
 ) {
     // SAFETY: the caller guarantees the key, accumulator, and data blocks.
     unsafe {
-        if static_branch_likely_false(core::ptr::addr_of!(HAVE_PCLMUL))
+        if static_branch_likely_false_key!(HAVE_PCLMUL)
             && bindings::irq_fpu_usable()
         {
             let mut data = data;
@@ -880,7 +967,7 @@ unsafe fn polyval_blocks_arch(
 ) {
     // SAFETY: the caller guarantees the key, accumulator, and data blocks.
     unsafe {
-        if static_branch_likely_false(core::ptr::addr_of!(HAVE_PCLMUL_AVX))
+        if static_branch_likely_false_key!(HAVE_PCLMUL_AVX)
             && bindings::irq_fpu_usable()
         {
             let mut data = data;
@@ -1259,11 +1346,6 @@ core::arch::global_asm!(
     ".set have_pclmul, {}",
     ".type have_pclmul_avx,@object",
     ".set have_pclmul_avx, {}",
-    // subsys_initcall(): 32-bit PC-relative initcall entry on x86-64.
-    ".pushsection .initcall4.init,\"a\",@progbits",
-    "__initcall__kmod_libgf128hash__231_425_gf128hash_mod_init4:",
-    ".long gf128hash_mod_init - .",
-    ".popsection",
     sym clmul64_impl,
     sym polyval_mul_generic_impl,
     sym polyval_mul_x86_impl,
@@ -1271,6 +1353,46 @@ core::arch::global_asm!(
     sym gf128hash_mod_exit_impl,
     sym HAVE_PCLMUL,
     sym HAVE_PCLMUL_AVX,
+);
+
+/* subsys_initcall(): 32-bit PC-relative initcall entry on x86-64. The symbol
+ * number is upstream's expansion-order-dependent __COUNTER__ value; it differs
+ * between the migration and allyes configurations. */
+#[cfg(all(
+    CONFIG_CRYPTO_LIB_GF128HASH_ARCH,
+    CONFIG_X86,
+    not(CONFIG_JUMP_LABEL)
+))]
+core::arch::global_asm!(
+    ".pushsection .initcall4.init,\"a\",@progbits",
+    "__initcall__kmod_libgf128hash__231_425_gf128hash_mod_init4:",
+    ".long gf128hash_mod_init - .",
+    ".popsection",
+);
+
+#[cfg(all(
+    CONFIG_CRYPTO_LIB_GF128HASH_ARCH,
+    CONFIG_X86,
+    CONFIG_JUMP_LABEL
+))]
+core::arch::global_asm!(
+    ".pushsection .initcall4.init,\"a\",@progbits",
+    "__initcall__kmod_libgf128hash__781_425_gf128hash_mod_init4:",
+    ".long gf128hash_mod_init - .",
+    ".popsection",
+);
+
+#[cfg(all(
+    CONFIG_CRYPTO_LIB_GF128HASH_ARCH,
+    CONFIG_X86,
+    CONFIG_JUMP_LABEL
+))]
+core::arch::global_asm!(
+    // With jump labels the upstream compilation keeps this static-inline
+    // helper outlined as a local symbol.
+    ".type polyval_preparekey_arch,@function",
+    ".set polyval_preparekey_arch, {}",
+    sym polyval_preparekey_arch,
 );
 
 #[cfg(not(all(CONFIG_CRYPTO_LIB_GF128HASH_ARCH, CONFIG_X86)))]
@@ -1361,6 +1483,37 @@ mod tests {
         bytes
     }
 
+    const GHASH_LONG_LEN: usize = 4160;
+    const UPSTREAM_SHORT_LEN: usize = 49;
+
+    const UPSTREAM_RAW_KEY: [u8; 16] = [
+        0xce, 0x2e, 0xfa, 0x8a, 0x48, 0x02, 0xb6, 0xf4,
+        0xbf, 0x0e, 0x7e, 0x6f, 0xde, 0xc7, 0x66, 0x41,
+    ];
+
+    const fn upstream_lcg_bytes<const N: usize>() -> [u8; N] {
+        let mut out = [0u8; N];
+        let mut seed = N as u64;
+        let mut i = 0usize;
+        while i < N {
+            seed = seed
+                .wrapping_mul(25214903917)
+                .wrapping_add(11)
+                & ((1u64 << 48) - 1);
+            out[i] = (seed >> 16) as u8;
+            i += 1;
+        }
+        out
+    }
+
+    /* Deterministic upstream test input for data_len=4160. Keeping it in
+     * rodata avoids a 4 KiB kernel-stack allocation while still presenting a
+     * single contiguous input that crosses the x86 implementation's 4 KiB FPU
+     * chunk boundary (256 blocks, then four blocks). */
+    static GHASH_LONG_DATA: [u8; GHASH_LONG_LEN] = upstream_lcg_bytes::<GHASH_LONG_LEN>();
+    static UPSTREAM_SHORT_DATA: [u8; UPSTREAM_SHORT_LEN] =
+        upstream_lcg_bytes::<UPSTREAM_SHORT_LEN>();
+
     #[test]
     fn polyval_mul_generic_allones_regression() {
         let mut a = polyval_elem {
@@ -1426,6 +1579,139 @@ mod tests {
                 22,
             );
             polyval_final(core::ptr::addr_of_mut!(ctx), out.as_mut_ptr());
+            assert_eq!(out, expected);
+            assert_eq!(object_bytes(core::ptr::addr_of!(ctx)), [0u8; 32]);
+        }
+    }
+
+    #[cfg(all(
+        CONFIG_CRYPTO_LIB_GF128HASH_ARCH,
+        any(CONFIG_ARM64, CONFIG_X86)
+    ))]
+    #[test]
+    fn polyval_preparekey_computes_expected_h_powers() {
+        let raw_key: [u8; 16] = [
+            0x31, 0x07, 0x28, 0xd9, 0x91, 0x1f, 0x1f, 0x38,
+            0x37, 0xb2, 0x43, 0x16, 0xc3, 0xfa, 0xb9, 0xa0,
+        ];
+        let expected_h2: [u8; 16] = [
+            0xde, 0xe9, 0x1e, 0xc5, 0x7d, 0x55, 0x07, 0xae,
+            0x46, 0x4b, 0xec, 0x3e, 0xe9, 0xc4, 0xbe, 0xd0,
+        ];
+        let expected_h3: [u8; 16] = [
+            0x4f, 0x21, 0xef, 0x34, 0x78, 0x15, 0x96, 0xb2,
+            0xdf, 0x1b, 0xcf, 0xad, 0xc4, 0xa3, 0x6d, 0x2d,
+        ];
+        let expected_h8: [u8; 16] = [
+            0xbb, 0x3b, 0xf0, 0xe2, 0x7b, 0xef, 0x71, 0x6b,
+            0x4f, 0x90, 0x01, 0x60, 0xdc, 0x64, 0x33, 0x1e,
+        ];
+
+        // SAFETY: the key object is valid and fully overwritten by key
+        // preparation before its byte-view union fields are read.
+        unsafe {
+            let mut key: polyval_key = core::mem::zeroed();
+            polyval_preparekey(core::ptr::addr_of_mut!(key), raw_key.as_ptr());
+            assert_eq!(key.h_powers[7].bytes, raw_key);
+            assert_eq!(key.h_powers[6].bytes, expected_h2);
+            assert_eq!(key.h_powers[5].bytes, expected_h3);
+            assert_eq!(key.h_powers[0].bytes, expected_h8);
+        }
+    }
+
+    #[test]
+    fn ghash_preparekey_sign_extension_reduction_vector() {
+        let raw_key = [0xffu8; 16];
+        let expected: [u8; 16] = [
+            0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+            0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x3d,
+        ];
+
+        // SAFETY: the key object is valid and fully overwritten by the key
+        // preparation conversion before its byte-view union field is read.
+        unsafe {
+            let mut key: ghash_key = core::mem::zeroed();
+            ghash_preparekey(core::ptr::addr_of_mut!(key), raw_key.as_ptr());
+            assert_eq!(key.h.bytes, expected);
+        }
+    }
+
+    #[test]
+    fn upstream_49_byte_vectors_cover_final_padding() {
+        /* Upstream generated vectors, key seed 16 and data seed 49. Unlike
+         * the RFC POLYVAL vector, 49 is not a multiple of the block size, so
+         * these exercise nonzero partial-block finalization independently. */
+        let expected_ghash: [u8; 16] = [
+            0x23, 0xf1, 0x05, 0xeb, 0x30, 0x40, 0xb9, 0x1d,
+            0xe6, 0x35, 0x51, 0x4e, 0x0f, 0xc0, 0x1b, 0x9e,
+        ];
+        let expected_polyval: [u8; 16] = [
+            0x91, 0xd3, 0xa9, 0x5c, 0x79, 0x3d, 0x6b, 0x84,
+            0x99, 0x54, 0xa7, 0xb4, 0x06, 0x66, 0xfd, 0x1c,
+        ];
+        let mut ghash_out = [0u8; 16];
+        let mut polyval_out = [0u8; 16];
+
+        // SAFETY: all key/context objects are valid and independent, and the
+        // static input is readable for exactly UPSTREAM_SHORT_LEN bytes.
+        unsafe {
+            let mut gkey: ghash_key = core::mem::zeroed();
+            ghash_preparekey(
+                core::ptr::addr_of_mut!(gkey),
+                UPSTREAM_RAW_KEY.as_ptr(),
+            );
+            let mut gctx = ghash_ctx_zero(core::ptr::addr_of!(gkey));
+            ghash_update(
+                core::ptr::addr_of_mut!(gctx),
+                UPSTREAM_SHORT_DATA.as_ptr(),
+                UPSTREAM_SHORT_LEN,
+            );
+            ghash_final(core::ptr::addr_of_mut!(gctx), ghash_out.as_mut_ptr());
+
+            let mut pkey: polyval_key = core::mem::zeroed();
+            polyval_preparekey(
+                core::ptr::addr_of_mut!(pkey),
+                UPSTREAM_RAW_KEY.as_ptr(),
+            );
+            let mut pctx = polyval_ctx_zero(core::ptr::addr_of!(pkey));
+            polyval_update(
+                core::ptr::addr_of_mut!(pctx),
+                UPSTREAM_SHORT_DATA.as_ptr(),
+                UPSTREAM_SHORT_LEN,
+            );
+            polyval_final(core::ptr::addr_of_mut!(pctx), polyval_out.as_mut_ptr());
+
+            assert_eq!(ghash_out, expected_ghash);
+            assert_eq!(polyval_out, expected_polyval);
+        }
+    }
+
+    #[test]
+    fn ghash_upstream_4160_byte_vector_crosses_fpu_chunk() {
+        /* Generated with the upstream KUnit linear congruential generator:
+         * raw key seed 16, data seed 4160. The digest is the upstream
+         * ghash-testvecs.h entry for data_len=4160. */
+        let expected: [u8; 16] = [
+            0x70, 0x5b, 0xe9, 0x17, 0xab, 0xd5, 0xa2, 0xee,
+            0xcb, 0x39, 0xa4, 0x81, 0x2f, 0x41, 0x70, 0xae,
+        ];
+        let mut out = [0u8; 16];
+
+        // SAFETY: the key and context are valid stack objects, and the static
+        // contiguous input is readable for exactly GHASH_LONG_LEN bytes.
+        unsafe {
+            let mut key: ghash_key = core::mem::zeroed();
+            ghash_preparekey(
+                core::ptr::addr_of_mut!(key),
+                UPSTREAM_RAW_KEY.as_ptr(),
+            );
+            let mut ctx = ghash_ctx_zero(core::ptr::addr_of!(key));
+            ghash_update(
+                core::ptr::addr_of_mut!(ctx),
+                GHASH_LONG_DATA.as_ptr(),
+                GHASH_LONG_LEN,
+            );
+            ghash_final(core::ptr::addr_of_mut!(ctx), out.as_mut_ptr());
             assert_eq!(out, expected);
             assert_eq!(object_bytes(core::ptr::addr_of!(ctx)), [0u8; 32]);
         }

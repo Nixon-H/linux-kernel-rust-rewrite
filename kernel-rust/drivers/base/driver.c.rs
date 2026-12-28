@@ -124,7 +124,12 @@ unsafe fn driver_kobj(drv: *const bindings::device_driver) -> *mut bindings::kob
     unsafe { core::ptr::addr_of_mut!((*(*drv).p).kobj) }
 }
 
+// `ns_common` is an opaque pointee at this ABI boundary. The improper-ctypes
+// warning is triggered by a zero-sized deep field in the migration bindgen
+// layout; passing the pointer does not depend on that pointee's Rust field
+// composition, exactly as in the C prototype.
 #[cfg(CONFIG_SYSFS)]
+#[allow(improper_ctypes)]
 unsafe extern "C" {
     /// Upstream fs/sysfs/file.c extern used only when CONFIG_SYSFS is enabled.
     fn sysfs_create_file_ns(
@@ -288,19 +293,21 @@ fn warn_unexpected_driver_unregister() {}
 #[cfg(all(
     CONFIG_BUG,
     target_arch = "x86_64",
+    CONFIG_GENERIC_BUG,
     CONFIG_GENERIC_BUG_RELATIVE_POINTERS,
-    CONFIG_DEBUG_BUGVERBOSE,
-    CONFIG_HAVE_STATIC_CALL,
-    CONFIG_HAVE_STATIC_CALL_INLINE
+    CONFIG_HAVE_STATIC_CALL
 ))]
 mod warn_x86_static_call {
     use super::*;
 
-    /// Format string carried by the bug entry and passed as the vararg format.
+    /// Format string carried by the bug entry. This WARN site has no
+    /// additional printf arguments, so the static call receives only the bug
+    /// entry exactly as upstream.
     #[link_section = ".rodata.str1.1"]
     pub(super) static WARN_FORMAT: [u8; 31] = *b"Unexpected driver unregister!\n\0";
 
     /// Upstream `__FILE__` value for this compilation unit.
+    #[cfg(CONFIG_DEBUG_BUGVERBOSE)]
     #[link_section = ".rodata.str1.1"]
     static DRIVER_FILE: [u8; 22] = *b"drivers/base/driver.c\0";
 
@@ -309,9 +316,12 @@ mod warn_x86_static_call {
         fn __SCT__WARN_trap(bug: *mut c_void, ...);
     }
 
-    // `static_call_mod(WARN_trap)` also force-references the static-call key so
-    // objtool can construct .static_call_sites. This is metadata only, not a
-    // copy of executable object bytes.
+    // With CONFIG_HAVE_STATIC_CALL_INLINE, `static_call_mod(WARN_trap)` also
+    // force-references the static-call key so objtool can construct
+    // .static_call_sites. This is metadata only, not a copy of executable
+    // object bytes. Without the inline static-call feature the key is not
+    // address-taken at the call site.
+    #[cfg(CONFIG_HAVE_STATIC_CALL_INLINE)]
     core::arch::global_asm!(
         ".pushsection .discard.addressable,\"wa\",@progbits",
         ".p2align 3",
@@ -322,12 +332,11 @@ mod warn_x86_static_call {
         ".popsection",
     );
 
-    /// Emit the upstream x86 WARN-with-args trap composition.
-    ///
-    /// The bug entry is the x86 relative-pointer/debug-verbose form used by
-    /// the allyes configuration. Its line number is the upstream WARN line
-    /// (198 in drivers/base/driver.c) and its flags are
+    /// Emit the upstream x86 WARN-with-args trap composition in its
+    /// relative-pointer/debug-verbose form. The line number is the upstream
+    /// WARN line (198 in drivers/base/driver.c) and the flags are
     /// BUGFLAG_WARNING|BUGFLAG_ARGS|BUGFLAG_TAINT(TAINT_WARN).
+    #[cfg(CONFIG_DEBUG_BUGVERBOSE)]
     pub(super) unsafe fn warn_unexpected() {
         let mut bug: *mut c_void = core::ptr::null_mut();
         unsafe {
@@ -351,69 +360,64 @@ mod warn_x86_static_call {
                 format = sym WARN_FORMAT,
                 file = sym DRIVER_FILE,
                 line = const 198usize,
-                flags = const 0x1109usize,
+                flags = const 0x0911usize,
                 size = const 16usize,
                 options(att_syntax, preserves_flags)
             );
-            __SCT__WARN_trap(bug, WARN_FORMAT.as_ptr().cast::<c_char>());
+            __SCT__WARN_trap(bug);
+            // Upstream uses an empty asm barrier here to inhibit tail-call optimization.
+            core::arch::asm!("", options(nomem, nostack, preserves_flags));
+        }
+    }
+
+    /// Emit the same x86 WARN-with-args composition without the verbose
+    /// file/line fields. `struct bug_entry` is then 12 bytes: two relative
+    /// pointers, the flags word, and structure tail padding.
+    #[cfg(not(CONFIG_DEBUG_BUGVERBOSE))]
+    pub(super) unsafe fn warn_unexpected() {
+        let mut bug: *mut c_void = core::ptr::null_mut();
+        unsafe {
+            core::arch::asm!(
+                "lea (2f)(%rip), {bug}",
+                "1:",
+                ".pushsection __bug_table,\"aw\"",
+                "912:",
+                ".pushsection .discard.annotate_data,\"M\",@progbits,8",
+                ".long 912b - ., 1",
+                ".popsection",
+                "2:",
+                ".long 1b - .",
+                ".long {format} - .",
+                ".word {flags}",
+                ".org 2b + {size}",
+                ".popsection",
+                bug = out(reg) bug,
+                format = sym WARN_FORMAT,
+                flags = const 0x0911usize,
+                size = const 12usize,
+                options(att_syntax, preserves_flags)
+            );
+            __SCT__WARN_trap(bug);
             // Upstream uses an empty asm barrier here to inhibit tail-call optimization.
             core::arch::asm!("", options(nomem, nostack, preserves_flags));
         }
     }
 }
 
-/// Upstream WARN for the x86 allyes-style static-call configuration.
+/// Upstream WARN for x86-64 CONFIG_BUG configurations. x86 selects
+/// GENERIC_BUG, GENERIC_BUG_RELATIVE_POINTERS, and HAVE_STATIC_CALL when BUG
+/// support is enabled; DEBUG_BUGVERBOSE and HAVE_STATIC_CALL_INLINE only
+/// select the entry shape and key-addressable metadata inside the module.
 #[cfg(all(
     CONFIG_BUG,
     target_arch = "x86_64",
+    CONFIG_GENERIC_BUG,
     CONFIG_GENERIC_BUG_RELATIVE_POINTERS,
-    CONFIG_DEBUG_BUGVERBOSE,
-    CONFIG_HAVE_STATIC_CALL,
-    CONFIG_HAVE_STATIC_CALL_INLINE
+    CONFIG_HAVE_STATIC_CALL
 ))]
 #[inline(always)]
 fn warn_unexpected_driver_unregister() {
     unsafe { warn_x86_static_call::warn_unexpected() }
-}
-
-/// Generic BUG fallback for configurations outside the x86 allyes-style
-/// composition above. This preserves the user-visible warning rather than
-/// dropping it; the integration and allyes configurations use the branches
-/// above/below as applicable.
-#[cfg(all(
-    CONFIG_BUG,
-    not(all(
-        target_arch = "x86_64",
-        CONFIG_GENERIC_BUG_RELATIVE_POINTERS,
-        CONFIG_DEBUG_BUGVERBOSE,
-        CONFIG_HAVE_STATIC_CALL,
-        CONFIG_HAVE_STATIC_CALL_INLINE
-    ))
-))]
-#[inline(always)]
-fn warn_unexpected_driver_unregister() {
-    unsafe extern "C" {
-        fn warn_slowpath_fmt(
-            file: *const c_char,
-            line: c_int,
-            taint: u32,
-            fmt: *const c_char,
-            ...
-        );
-    }
-    #[link_section = ".rodata.str1.1"]
-    static DRIVER_FILE: [u8; 22] = *b"drivers/base/driver.c\0";
-    #[link_section = ".rodata.str1.1"]
-    static WARN_FORMAT: [u8; 31] = *b"Unexpected driver unregister!\n\0";
-
-    unsafe {
-        warn_slowpath_fmt(
-            DRIVER_FILE.as_ptr().cast::<c_char>(),
-            198,
-            9,
-            WARN_FORMAT.as_ptr().cast::<c_char>(),
-        );
-    }
 }
 
 /// Iterator for devices bound to a driver.
@@ -693,6 +697,21 @@ mod printk_index_metadata {
     // PiEntry for the entire kernel lifetime.
     unsafe impl Sync for PiEntryPtr {}
 
+    // x86-64 upstream layout: three pointers, a u32 line, then two packed
+    // trailing pointers. The packed entry is 44 bytes and the table payload
+    // is one 8-byte pointer per printk invocation.
+    const _: () = {
+        assert!(core::mem::size_of::<PiEntry>() == 44);
+        assert!(core::mem::align_of::<PiEntry>() == 1);
+        assert!(core::mem::offset_of!(PiEntry, fmt) == 0);
+        assert!(core::mem::offset_of!(PiEntry, func) == 8);
+        assert!(core::mem::offset_of!(PiEntry, file) == 16);
+        assert!(core::mem::offset_of!(PiEntry, line) == 24);
+        assert!(core::mem::offset_of!(PiEntry, level) == 28);
+        assert!(core::mem::offset_of!(PiEntry, subsys_fmt_prefix) == 36);
+        assert!(core::mem::size_of::<PiEntryPtr>() == 8);
+    };
+
     #[link_section = ".rodata.str1.1"]
     static DRIVER_REGISTER_FUNC: [u8; 16] = *b"driver_register\0";
     #[link_section = ".rodata.str1.1"]
@@ -719,7 +738,7 @@ mod printk_index_metadata {
         ($name:ident, $entry:ident) => {
             #[used]
             #[link_section = ".printk_index"]
-            static $name: *const PiEntry = core::ptr::addr_of!($entry);
+            static $name: PiEntryPtr = PiEntryPtr(core::ptr::addr_of!($entry));
         };
     }
 

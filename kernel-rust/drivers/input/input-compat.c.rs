@@ -25,6 +25,13 @@
 //!   config-adaptive top-of-stack `pt_regs` calculation as upstream.
 //! - `compat_ptr` is upstream-inline zero extension of the 32-bit compat
 //!   pointer. No extern helper is substituted for it.
+//! - x86 declares `memset` as an extern, but this unit's only call fills a
+//!   constant 0x30-byte native effect. The allyes pristine object lowers that
+//!   call to inline stores; the migration pristine object excises the whole
+//!   compat branch. Neither carries a `memset` undefined. `ptr::write_bytes`
+//!   is the corresponding Rust memory-fill primitive and therefore preserves
+//!   the object-visible helper boundary; adding a Rust extern `memset` call
+//!   would invent a divergence.
 //!
 //! The compat-only structures are exact layout transcriptions of
 //! drivers/input/input-compat.h. Their compile-time assertions cover the
@@ -44,8 +51,10 @@ use kernel::ffi::{c_char, c_int, c_ulong, c_void};
 #[allow(unused_imports)]
 use kernel::prelude::kunit_tests;
 
-const EFAULT: c_int = 14;
-const EINVAL: c_int = 22;
+// The errno numbers are generated bindings; these aliases preserve the exact
+// upstream signed `-EFAULT`/`-EINVAL` expressions without hard-coding values.
+const EFAULT: c_int = bindings::EFAULT as c_int;
+const EINVAL: c_int = bindings::EINVAL as c_int;
 
 const _: () = assert!(core::mem::size_of::<bindings::input_event>() == 0x18);
 const _: () = assert!(core::mem::align_of::<bindings::input_event>() == 8);
@@ -88,7 +97,8 @@ unsafe fn copy_to_user(to: *mut c_void, from: *const c_void, n: c_ulong) -> c_ul
 mod compat_impl {
     use super::*;
 
-    const TS_COMPAT: u32 = 0x0002;
+    // Generated binding for the config-independent thread_info status bit.
+    const TS_COMPAT: u32 = bindings::TS_COMPAT;
     #[cfg(CONFIG_X86_X32_ABI)]
     const X32_SYSCALL_BIT: c_ulong = 0x4000_0000;
 
@@ -192,7 +202,7 @@ mod compat_impl {
             core::arch::asm!(
                 "movq %gs:const_current_task(%rip), {out}",
                 out = out(reg) out,
-                options(nostack, att_syntax, readonly),
+                options(nostack, att_syntax),
             );
         }
         out as *mut bindings::task_struct
@@ -661,7 +671,26 @@ pub unsafe extern "C" fn input_bits_to_string(
 mod tests {
     use super::*;
 
+    /// Byte-exact comparison written as per-byte assertions so the test code
+    /// does not introduce an otherwise unrelated libc-style `bcmp` boundary.
+    #[cfg(not(CONFIG_COMPAT))]
+    fn assert_bytes_eq(actual: &[u8], expected: &[u8]) {
+        assert_eq!(actual.len(), expected.len());
+        if actual.len() != expected.len() {
+            return;
+        }
+        let mut i = 0usize;
+        while i < actual.len() {
+            assert_eq!(actual[i], expected[i]);
+            i += 1;
+        }
+    }
+
     /// Native 64-bit formatting emits one hexadecimal long with no padding.
+    /// This expectation is valid only for the native-only composition; a
+    /// direct KUnit-thread call is not a compat syscall context in which the
+    /// compat formatting branch can be tested deterministically.
+    #[cfg(not(CONFIG_COMPAT))]
     #[test]
     fn bits_to_string_formats_native_hex() {
         let mut buf = [0u8; 64];
@@ -675,11 +704,13 @@ mod tests {
             )
         };
         assert_eq!(len, 16);
-        assert_eq!(&buf[..17], b"123456789abcdef0\0");
+        assert_bytes_eq(&buf[..17], b"123456789abcdef0\0");
     }
 
     /// A zero bits value honors skip_empty without touching the buffer, while
-    /// skip_empty=false still formats the single zero digit.
+    /// skip_empty=false still formats the single zero digit. As above, this is
+    /// the native-composition expectation.
+    #[cfg(not(CONFIG_COMPAT))]
     #[test]
     fn bits_to_string_zero_and_skip_empty() {
         let mut buf = [0xa5u8; 8];
@@ -705,13 +736,14 @@ mod tests {
             )
         };
         assert_eq!(len, 1);
-        assert_eq!(&buf[..2], b"0\0");
+        assert_bytes_eq(&buf[..2], b"0\0");
     }
 
-    /// The size check precedes usercopy for force-feedback uploads, and a null
-    /// userspace pointer is reported as EFAULT rather than faulting the test.
+    /// The size check precedes usercopy for force-feedback uploads. Size zero
+    /// is invalid in both the native and compat compositions, so this ordering
+    /// is configuration-independent.
     #[test]
-    fn ff_effect_size_and_fault_paths() {
+    fn ff_effect_invalid_size_precedes_usercopy() {
         // SAFETY: ff_effect is plain ioctl data with no embedded ownership
         // pointers, so a zeroed fixture is a valid structurally complete double.
         let mut effect: bindings::ff_effect = unsafe { core::mem::zeroed() };
@@ -726,9 +758,21 @@ mod tests {
             )
         };
         assert_eq!(ret, -EINVAL);
+    }
 
-        // SAFETY: with the correct size the null userspace source is passed
-        // to the architecture usercopy primitive and must produce EFAULT.
+    /// With the correct native size, a null userspace pointer is reported as
+    /// EFAULT rather than faulting the test. The corresponding correct size in
+    /// the compat composition is 0x2c rather than the native 0x30, so this
+    /// native-size expectation is gated to the native-only composition.
+    #[cfg(not(CONFIG_COMPAT))]
+    #[test]
+    fn ff_effect_null_usercopy_faults_native_size() {
+        // SAFETY: ff_effect is plain ioctl data with no embedded ownership
+        // pointers, so a zeroed fixture is a valid structurally complete double.
+        let mut effect: bindings::ff_effect = unsafe { core::mem::zeroed() };
+
+        // SAFETY: with the correct native size the null userspace source is
+        // passed to the architecture usercopy primitive and must produce EFAULT.
         let ret = unsafe {
             input_ff_effect_from_user(
                 core::ptr::null(),

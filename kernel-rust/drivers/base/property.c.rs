@@ -192,13 +192,24 @@ unsafe fn str_has_prefix(str_: *const c_char, prefix: *const c_char) -> usize {
     }
 }
 
+/// Sync wrapper for the immutable phy-mode pointer table. Raw pointers do not
+/// implement Sync in Rust even when, as here, every pointee is immutable static
+/// string storage and the table itself is never mutated.
+#[repr(transparent)]
+struct PhyModeNames([*const c_char; 38]);
+
+// SAFETY: all entries are immutable pointers to immutable static NUL-terminated
+// strings. Neither the table nor the pointees are ever mutated, so shared
+// access cannot race.
+unsafe impl Sync for PhyModeNames {}
+
 /// Compiler-visible migration-oracle representation of the dense phy_modes
 /// switch. Entries are indexed by the upstream phy_interface_t values 0..38.
 /// This is a semantic mapping table, not a byte transcription: each entry is the
 /// string returned by the corresponding upstream switch case.
 #[allow(non_upper_case_globals)]
 #[export_name = "CSWTCH.58"]
-static PHY_MODE_NAMES: [*const c_char; 38] = [
+static PHY_MODE_NAMES: PhyModeNames = PhyModeNames([
     c"".as_ptr().cast(),
     c"internal".as_ptr().cast(),
     c"mii".as_ptr().cast(),
@@ -237,7 +248,7 @@ static PHY_MODE_NAMES: [*const c_char; 38] = [
     c"laui".as_ptr().cast(),
     c"100gbase-p".as_ptr().cast(),
     c"mii-lite".as_ptr().cast(),
-];
+]);
 
 /// Upstream phy_modes inline mapping. The dense enum-index table preserves the
 /// switch result exactly, including the out-of-range `unknown` default.
@@ -245,7 +256,7 @@ static PHY_MODE_NAMES: [*const c_char; 38] = [
 fn phy_modes(interface: bindings::phy_interface_t) -> *const c_char {
     if interface < bindings::phy_interface_t_PHY_INTERFACE_MODE_MAX {
         // SAFETY: the guard above is exactly the table's valid index domain.
-        unsafe { *PHY_MODE_NAMES.get_unchecked(interface as usize) }
+        unsafe { *PHY_MODE_NAMES.0.get_unchecked(interface as usize) }
     } else {
         c"unknown".as_ptr().cast()
     }
@@ -1803,6 +1814,7 @@ mod tests {
     static GET_CALLS: AtomicUsize = AtomicUsize::new(0);
     static PUT_CALLS: AtomicUsize = AtomicUsize::new(0);
     static LAST_ELEM_SIZE: AtomicUsize = AtomicUsize::new(0);
+    static PARSE_SAW_ZERO: AtomicUsize = AtomicUsize::new(0);
 
     unsafe extern "C" fn primary_present_false(
         _fwnode: *const bindings::fwnode_handle,
@@ -1885,6 +1897,40 @@ mod tests {
         }
     }
 
+    unsafe extern "C" fn string_array_mii(
+        _fwnode: *const bindings::fwnode_handle,
+        _propname: *const c_char,
+        val: *mut *const c_char,
+        nval: usize,
+    ) -> c_int {
+        if val.is_null() {
+            return 1;
+        }
+        if nval == 0 {
+            return EINVAL;
+        }
+        // SAFETY: the operation contract supplies at least one writable entry.
+        unsafe { *val = c"mii".as_ptr().cast() };
+        1
+    }
+
+    unsafe extern "C" fn parse_endpoint_probe(
+        _fwnode: *const bindings::fwnode_handle,
+        endpoint: *mut bindings::fwnode_endpoint,
+    ) -> c_int {
+        // SAFETY: the operation contract supplies writable endpoint storage.
+        let was_zero = unsafe {
+            (*endpoint).port == 0 && (*endpoint).id == 0 && (*endpoint).local_fwnode.is_null()
+        };
+        PARSE_SAW_ZERO.store(usize::from(was_zero), Ordering::Relaxed);
+        // SAFETY: same writable endpoint storage contract.
+        unsafe {
+            (*endpoint).port = 3;
+            (*endpoint).id = 7;
+        }
+        0
+    }
+
     unsafe extern "C" fn zero_irq(
         _fwnode: *const bindings::fwnode_handle,
         _index: c_uint,
@@ -1954,10 +2000,12 @@ mod tests {
             assert_eq!(LAST_ELEM_SIZE.load(Ordering::Relaxed), 4);
             assert_eq!(SECONDARY_CALLS.load(Ordering::Relaxed), 1);
 
-            primary_ops.property_read_int_array = None;
+            let primary_ops_missing = bindings::fwnode_operations::default();
+            let mut primary_missing = node_with_ops(core::ptr::addr_of!(primary_ops_missing));
+            primary_missing.secondary = core::ptr::addr_of_mut!(secondary);
             assert_eq!(
                 fwnode_property_read_u32_array(
-                    core::ptr::addr_of!(primary),
+                    core::ptr::addr_of!(primary_missing),
                     c"value".as_ptr().cast(),
                     core::ptr::addr_of_mut!(value),
                     1,
@@ -2037,6 +2085,50 @@ mod tests {
                 ),
                 ENODATA
             );
+        }
+    }
+
+    #[test]
+    fn phy_mode_table_lookup_matches_known_mode() {
+        // SAFETY: the fake operation implements the string-array read contract.
+        unsafe {
+            let mut ops = bindings::fwnode_operations::default();
+            ops.property_read_string_array = Some(string_array_mii);
+            let node = node_with_ops(core::ptr::addr_of!(ops));
+
+            assert_eq!(
+                fwnode_get_phy_mode(core::ptr::addr_of!(node)),
+                bindings::phy_interface_t_PHY_INTERFACE_MODE_MII as c_int
+            );
+        }
+    }
+
+    #[test]
+    fn parse_endpoint_zeroes_output_before_callback() {
+        // SAFETY: fixture operation table, node, and endpoint storage are valid
+        // for the upstream parse-endpoint operation contract.
+        unsafe {
+            PARSE_SAW_ZERO.store(0, Ordering::Relaxed);
+            let mut ops = bindings::fwnode_operations::default();
+            ops.graph_parse_endpoint = Some(parse_endpoint_probe);
+            let node = node_with_ops(core::ptr::addr_of!(ops));
+            let mut endpoint = bindings::fwnode_endpoint {
+                port: 0xffff,
+                id: 0xffff,
+                local_fwnode: core::ptr::addr_of!(node),
+            };
+
+            assert_eq!(
+                fwnode_graph_parse_endpoint(
+                    core::ptr::addr_of!(node),
+                    core::ptr::addr_of_mut!(endpoint),
+                ),
+                0
+            );
+            assert_eq!(PARSE_SAW_ZERO.load(Ordering::Relaxed), 1);
+            assert_eq!(endpoint.port, 3);
+            assert_eq!(endpoint.id, 7);
+            assert!(endpoint.local_fwnode.is_null());
         }
     }
 }
