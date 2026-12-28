@@ -26,7 +26,17 @@
   "xd_list": []
  },
  "crypto/ahash": {
-  "verdict": "compile-fail"
+  "verdict": "div",
+  "md": 12,
+  "mu": 0,
+  "xd": 0,
+  "md_list": [
+   "ahash_def_finup_done1",
+   "ahash_def_finup_done2",
+   "ahash_default_export_core",
+   "ahash_default_import_core"
+  ],
+  "xd_list": []
  },
  "crypto/akcipher": {
   "verdict": "div",
@@ -114,9 +124,6 @@
   "shims": [
    "rust_helper_kzalloc_ecb_instance"
   ]
- },
- "crypto/ecdh_helper": {
-  "verdict": "MATCH"
  },
  "crypto/gcm": {
   "verdict": "div",
@@ -402,9 +409,6 @@
    "fmt_barrier_seq"
   ]
  },
- "kernel/static_call_inline": {
-  "verdict": "MATCH"
- },
  "kernel/task_work": {
   "verdict": "shim",
   "shims": [
@@ -435,12 +439,6 @@
    "__argv_split_init",
    "__argv_split_initcall"
   ]
- },
- "lib/ashldi3": {
-  "verdict": "MATCH"
- },
- "lib/ashrdi3": {
-  "verdict": "MATCH"
  },
  "lib/asn1_decoder": {
   "verdict": "no-oracle"
@@ -535,9 +533,6 @@
   "md_list": [],
   "xd_list": []
  },
- "lib/bust_spinlocks": {
-  "verdict": "MATCH"
- },
  "lib/check_signature": {
   "verdict": "shim",
   "shims": [
@@ -557,9 +552,6 @@
    "rust_clzdi2_impl"
   ]
  },
- "lib/clz_tab": {
-  "verdict": "MATCH"
- },
  "lib/cmdline": {
   "verdict": "div",
   "md": 0,
@@ -572,9 +564,6 @@
    "__cmdline_initcall"
   ]
  },
- "lib/cmpdi2": {
-  "verdict": "MATCH"
- },
  "lib/cpumask": {
   "verdict": "shim",
   "shims": [
@@ -582,74 +571,6 @@
    "rust_helper_cpumask_distribute_prev_read",
    "rust_helper_cpumask_distribute_prev_write",
    "rust_helper_cpumask_raw_atomic_read"
-  ]
- },
- "lib/crc/crc16": {
-  "verdict": "div",
-  "md": 70,
-  "mu": 0,
-  "xd": 3,
-  "md_list": [
-   "_RNvCs4Rtyw1bL7cE_10crc16_rust10crc16_impl",
-   "_RNvCs4Rtyw1bL7cE_10crc16_rust11CRC16_TABLE",
-   "_RNvMs1_NtNtCs5dnbVkmSfSX_4core3mem12maybe_uninitINtB5_11MaybeUninitNtCs4Rtyw1bL7cE_10crc16_rust11Crc16ModuleE16assume_init_dropB15_",
-   "_RNvNtCs4Rtyw1bL7cE_10crc16_rust5tests10TEST_CASES"
-  ],
-  "xd_list": [
-   "__crc16_exit",
-   "__crc16_init",
-   "__crc16_initcall"
-  ]
- },
- "lib/crc/crc4": {
-  "verdict": "div",
-  "md": 63,
-  "mu": 0,
-  "xd": 3,
-  "md_list": [
-   "_RNvCsfN7Fw4ghANr_9crc4_rust9crc4_impl",
-   "_RNvMs1_NtNtCs5dnbVkmSfSX_4core3mem12maybe_uninitINtB5_11MaybeUninitNtCsfN7Fw4ghANr_9crc4_rust10Crc4ModuleE16assume_init_dropB15_",
-   "_RNvNtCsfN7Fw4ghANr_9crc4_rust5tests10TEST_CASES",
-   "_RNvNtCsfN7Fw4ghANr_9crc4_rust5tests49kunit_rust_wrapper_bits_above_request_are_ignored"
-  ],
-  "xd_list": [
-   "__crc4_exit",
-   "__crc4_init",
-   "__crc4_initcall"
-  ]
- },
- "lib/crc/crc7": {
-  "verdict": "div",
-  "md": 69,
-  "mu": 0,
-  "xd": 3,
-  "md_list": [
-   "_RNvCs7ueEE8EeR70_9crc7_rust22CRC7_BE_SYNDROME_TABLE",
-   "_RNvMs1_NtNtCs5dnbVkmSfSX_4core3mem12maybe_uninitINtB5_11MaybeUninitNtCs7ueEE8EeR70_9crc7_rust10Crc7ModuleE16assume_init_dropB15_",
-   "_RNvNtCs7ueEE8EeR70_9crc7_rust5tests10TEST_CASES",
-   "_RNvNtCs7ueEE8EeR70_9crc7_rust5tests37kunit_rust_wrapper_crc_is_incremental"
-  ],
-  "xd_list": [
-   "__crc7_exit",
-   "__crc7_init",
-   "__crc7_initcall"
-  ]
- },
- "lib/crc/crc8": {
-  "verdict": "div",
-  "md": 89,
-  "mu": 0,
-  "xd": 3,
-  "md_list": [
-   "_RNvCs69tO2R8Q9xt_9crc8_rust22crc8_populate_lsb_impl",
-   "_RNvMs1_NtNtCs5dnbVkmSfSX_4core3mem12maybe_uninitINtB5_11MaybeUninitNtCs69tO2R8Q9xt_9crc8_rust10Crc8ModuleE16assume_init_dropB15_",
-   "_RNvNtCs69tO2R8Q9xt_9crc8_rust5tests10TEST_CASES",
-   "_RNvNtCs69tO2R8Q9xt_9crc8_rust5tests37kunit_rust_wrapper_crc_is_incremental"
-  ],
-  "xd_list": [
-   "__crc8_exit",
-   "__crc8_init",
-   "__crc8_initcall"
   ]
  },
  "lib/crypto/aes": {
@@ -674,24 +595,11 @@
  "lib/crypto/chacha": {
   "verdict": "no-oracle"
  },
- "lib/crypto/chacha-block-generic": {
-  "verdict": "div",
-  "md": 1,
-  "mu": 0,
-  "xd": 0,
-  "md_list": [
-   "chacha_permute"
-  ],
-  "xd_list": []
- },
  "lib/crypto/chacha20poly1305": {
   "verdict": "no-oracle"
  },
  "lib/crypto/curve25519": {
   "verdict": "no-oracle"
- },
- "lib/crypto/curve25519-hacl64": {
-  "verdict": "MATCH"
  },
  "lib/crypto/des": {
   "verdict": "no-oracle"
@@ -699,14 +607,8 @@
  "lib/crypto/gf128mul": {
   "verdict": "no-oracle"
  },
- "lib/crypto/hash_info": {
-  "verdict": "MATCH"
- },
  "lib/crypto/md5": {
   "verdict": "no-oracle"
- },
- "lib/crypto/memneq": {
-  "verdict": "MATCH"
  },
  "lib/crypto/mldsa": {
   "verdict": "no-oracle"
@@ -747,9 +649,6 @@
  "lib/crypto/poly1305": {
   "verdict": "no-oracle"
  },
- "lib/crypto/poly1305-donna64": {
-  "verdict": "MATCH"
- },
  "lib/crypto/sha1": {
   "verdict": "no-oracle"
  },
@@ -776,18 +675,6 @@
  "lib/crypto/utils": {
   "verdict": "no-oracle"
  },
- "lib/ctype": {
-  "verdict": "div",
-  "md": 0,
-  "mu": 0,
-  "xd": 3,
-  "md_list": [],
-  "xd_list": [
-   "__ctype_exit",
-   "__ctype_init",
-   "__ctype_initcall"
-  ]
- },
  "lib/debug_locks": {
   "verdict": "shim",
   "shims": [
@@ -810,12 +697,6 @@
   "shims": [
    "rust_helper_decompress_magic_debug"
   ]
- },
- "lib/decompress_unlzma": {
-  "verdict": "MATCH"
- },
- "lib/devmem_is_allowed": {
-  "verdict": "MATCH"
  },
  "lib/devres": {
   "verdict": "shim",
@@ -862,18 +743,6 @@
    "rust_helper_schedule_work"
   ]
  },
- "lib/dump_stack": {
-  "verdict": "div",
-  "md": 1,
-  "mu": 0,
-  "xd": 1,
-  "md_list": [
-   "dump_stack_arch_desc_str"
-  ],
-  "xd_list": [
-   "dsstr_space"
-  ]
- },
  "lib/earlycpio": {
   "verdict": "div",
   "md": 0,
@@ -896,22 +765,6 @@
    "rust_helper_atomic_read",
    "rust_helper_atomic_try_cmpxchg",
    "rust_helper_errseq_warn_invalid"
-  ]
- },
- "lib/extable": {
-  "verdict": "div",
-  "md": 3,
-  "mu": 0,
-  "xd": 3,
-  "md_list": [
-   "cmp_ex_search",
-   "cmp_ex_sort",
-   "swap_ex"
-  ],
-  "xd_list": [
-   "__extable_exit",
-   "__extable_init",
-   "__extable_initcall"
   ]
  },
  "lib/find_bit": {
@@ -1006,9 +859,6 @@
    "rust_helper_copyio_raw_readl",
    "rust_helper_copyio_raw_writeq"
   ]
- },
- "lib/iommu-helper": {
-  "verdict": "MATCH"
  },
  "lib/iov_iter": {
   "verdict": "shim",
@@ -1186,9 +1036,6 @@
    "rust_helper_lockref_assert_spin_locked"
   ]
  },
- "lib/lshrdi3": {
-  "verdict": "MATCH"
- },
  "lib/lwq": {
   "verdict": "shim",
   "shims": [
@@ -1196,23 +1043,6 @@
    "rust_helper_lwq_llist_del_all",
    "rust_helper_lwq_llist_empty",
    "rust_helper_lwq_lwq_empty"
-  ]
- },
- "lib/math/cordic": {
-  "verdict": "div",
-  "md": 52,
-  "mu": 0,
-  "xd": 3,
-  "md_list": [
-   "_RNvCscjQN1G4X00_11cordic_rust7calc_iq",
-   "_RNvMs1_NtNtCs5dnbVkmSfSX_4core3mem12maybe_uninitINtB5_11MaybeUninitNtCscjQN1G4X00_11cordic_rust12CordicModuleE16assume_init_dropB15_",
-   "_RNvNtCscjQN1G4X00_11cordic_rust5tests10TEST_CASES",
-   "_RNvNtCscjQN1G4X00_11cordic_rust5tests52kunit_rust_wrapper_small_angles_match_cordic_vectors"
-  ],
-  "xd_list": [
-   "__cordic_exit",
-   "__cordic_init",
-   "__cordic_initcall"
   ]
  },
  "lib/math/div64": {
@@ -1233,42 +1063,8 @@
  "lib/math/lcm": {
   "verdict": "no-oracle"
  },
- "lib/math/polynomial": {
-  "verdict": "div",
-  "md": 63,
-  "mu": 0,
-  "xd": 3,
-  "md_list": [
-   "_RNvMs1_NtNtCs5dnbVkmSfSX_4core3mem12maybe_uninitINtB5_11MaybeUninitNtCs2aG3CbyrmHD_15polynomial_rust16PolynomialModuleE16assume_init_dropB15_",
-   "_RNvNtCs2aG3CbyrmHD_15polynomial_rust5tests10TEST_CASES",
-   "_RNvNtCs2aG3CbyrmHD_15polynomial_rust5tests41kunit_rust_wrapper_quadratic_and_dividers",
-   "_RNvNtCs2aG3CbyrmHD_15polynomial_rust5tests50kunit_rust_wrapper_constant_and_linear_polynomials"
-  ],
-  "xd_list": [
-   "__polynomial_exit",
-   "__polynomial_init",
-   "__polynomial_initcall"
-  ]
- },
  "lib/math/prime_numbers": {
   "verdict": "no-oracle"
- },
- "lib/math/rational": {
-  "verdict": "div",
-  "md": 99,
-  "mu": 0,
-  "xd": 3,
-  "md_list": [
-   "_RNvCs9s0WtrZL4Z7_13rational_rust32rational_best_approximation_impl",
-   "_RNvMs1_NtNtCs5dnbVkmSfSX_4core3mem12maybe_uninitINtB5_11MaybeUninitNtCs9s0WtrZL4Z7_13rational_rust14RationalModuleE16assume_init_dropB15_",
-   "_RNvNtCs9s0WtrZL4Z7_13rational_rust5tests10TEST_CASES",
-   "_RNvNtCs9s0WtrZL4Z7_13rational_rust5tests49kunit_rust_wrapper_matches_upstream_kunit_vectors"
-  ],
-  "xd_list": [
-   "__rational_exit",
-   "__rational_init",
-   "__rational_initcall"
-  ]
  },
  "lib/math/reciprocal_div": {
   "verdict": "no-oracle"
@@ -1341,12 +1137,6 @@
    "__memweight_initcall"
   ]
  },
- "lib/min_heap": {
-  "verdict": "MATCH"
- },
- "lib/muldi3": {
-  "verdict": "MATCH"
- },
  "lib/net_utils": {
   "verdict": "div",
   "md": 0,
@@ -1354,9 +1144,6 @@
   "xd": 0,
   "md_list": [],
   "xd_list": []
- },
- "lib/nmi_backtrace": {
-  "verdict": "MATCH"
  },
  "lib/objpool": {
   "verdict": "shim",
@@ -1977,23 +1764,8 @@
  "lib/ts_kmp": {
   "verdict": "no-oracle"
  },
- "lib/ucmpdi2": {
-  "verdict": "MATCH"
- },
  "lib/ucs2_string": {
   "verdict": "no-oracle"
- },
- "lib/union_find": {
-  "verdict": "MATCH"
- },
- "lib/usercopy": {
-  "verdict": "shim",
-  "shims": [
-   "rust_helper_copy_to_user",
-   "rust_helper_copyio_access_ok",
-   "rust_helper_copyio_barrier_nospec",
-   "rust_helper_copyio_can_do_masked_user_access"
-  ]
  },
  "lib/uuid": {
   "verdict": "div",

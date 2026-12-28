@@ -20,7 +20,6 @@
 use kernel::bindings;
 use kernel::ffi::c_void;
 use kernel::prelude::*;
-use kernel::sync::atomic::{Relaxed, atomic_load, atomic_store};
 
 #[inline]
 fn tausworthe(s: u32, a: u32, b: u32, c: u32, d: u32) -> u32 {
@@ -43,17 +42,17 @@ unsafe fn prandom_step(state: *mut bindings::rnd_state) -> u32 {
     // SAFETY: all four pointers were formed from valid, live state words above.
     // Relaxed kernel atomics preserve the upstream intentionally racy per-word
     // access discipline without imposing C++ atomic-object semantics.
-    let s1 = tausworthe(unsafe { atomic_load(s1_ptr, Relaxed) }, 6, 13, 4_294_967_294, 18);
-    unsafe { atomic_store(s1_ptr, s1, Relaxed) };
+    let s1 = tausworthe(unsafe { core::ptr::read_volatile(s1_ptr) }, 6, 13, 4_294_967_294, 18);
+    unsafe { core::ptr::write_volatile(s1_ptr, s1) };
 
-    let s2 = tausworthe(unsafe { atomic_load(s2_ptr, Relaxed) }, 2, 27, 4_294_967_288, 2);
-    unsafe { atomic_store(s2_ptr, s2, Relaxed) };
+    let s2 = tausworthe(unsafe { core::ptr::read_volatile(s2_ptr) }, 2, 27, 4_294_967_288, 2);
+    unsafe { core::ptr::write_volatile(s2_ptr, s2) };
 
-    let s3 = tausworthe(unsafe { atomic_load(s3_ptr, Relaxed) }, 13, 21, 4_294_967_280, 7);
-    unsafe { atomic_store(s3_ptr, s3, Relaxed) };
+    let s3 = tausworthe(unsafe { core::ptr::read_volatile(s3_ptr) }, 13, 21, 4_294_967_280, 7);
+    unsafe { core::ptr::write_volatile(s3_ptr, s3) };
 
-    let s4 = tausworthe(unsafe { atomic_load(s4_ptr, Relaxed) }, 3, 12, 4_294_967_168, 13);
-    unsafe { atomic_store(s4_ptr, s4, Relaxed) };
+    let s4 = tausworthe(unsafe { core::ptr::read_volatile(s4_ptr) }, 3, 12, 4_294_967_168, 13);
+    unsafe { core::ptr::write_volatile(s4_ptr, s4) };
 
     s1 ^ s2 ^ s3 ^ s4
 }
@@ -215,26 +214,10 @@ unsafe fn seed_one_possible_cpu(pcpu_state: *mut bindings::rnd_state, cpu: u32) 
     // a valid 32-bit state word. Atomic stores preserve the upstream field
     // contents without assuming deterministic concurrent whole-state access.
     unsafe {
-        atomic_store(
-            core::ptr::addr_of_mut!((*state).s1).cast::<u32>(),
-            seed_word(seeds[0], 2),
-            Relaxed,
-        );
-        atomic_store(
-            core::ptr::addr_of_mut!((*state).s2).cast::<u32>(),
-            seed_word(seeds[1], 8),
-            Relaxed,
-        );
-        atomic_store(
-            core::ptr::addr_of_mut!((*state).s3).cast::<u32>(),
-            seed_word(seeds[2], 16),
-            Relaxed,
-        );
-        atomic_store(
-            core::ptr::addr_of_mut!((*state).s4).cast::<u32>(),
-            seed_word(seeds[3], 128),
-            Relaxed,
-        );
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*state).s1).cast::<u32>(), seed_word(seeds[0], 2));
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*state).s2).cast::<u32>(), seed_word(seeds[1], 8));
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*state).s3).cast::<u32>(), seed_word(seeds[2], 16));
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*state).s4).cast::<u32>(), seed_word(seeds[3], 128));
         prandom_warmup_impl(state);
     }
 }
@@ -279,22 +262,6 @@ kernel::export_c_symbol!(prandom_bytes_state);
 #[cfg(any(CONFIG_KUNIT = "y", CONFIG_KUNIT = "m"))]
 kernel::export_c_symbol_ns!(prandom_warmup, "EXPORTED_FOR_KUNIT_TESTING");
 kernel::export_c_symbol!(prandom_seed_full_state);
-
-struct Random32Module;
-
-impl kernel::Module for Random32Module {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: Random32Module,
-    name: "random32",
-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "State-based LFSR113 pseudo-random generator implemented in Rust",
-    license: "GPL",
-}
 
 #[cfg(CONFIG_KUNIT = "y")]
 #[kunit_tests(random32_rust)]
