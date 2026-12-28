@@ -1,0 +1,50 @@
+# Serial subagent work queue — composition-fidelity pipeline
+
+Per operating doctrine: ONE subagent at a time, each completing before the next
+spawns. Each entry carries the full context a fresh agent needs.
+
+## Completed this session
+- [x] mm/mmap_lock — __refcount_sub_and_test + __vma_start_exclude_readers
+      composition (agent d80d77aa, in verification loop at session end)
+
+## Queue (priority order)
+
+### 1. kernel/locking/qrwlock — GENUINE REWRITE REQUIRED
+The current artifact is a shallow helper-shim translation (rust_helper_*
+substitutes — violates the no-substitutes doctrine). Oracle truth:
+- queued_write_lock_slowpath: cmpxchg write-byte at lock+4 (delegate to
+  queued_spin_lock_slowpath on contention), then reader-drain loop with
+  lock-orl $0x100 waiting-flag and pause relaxation, final byte-clear.
+- queued_read_lock_slowpath: in_interrupt() fast path (atomic_cond_read),
+  lock-subl $0x200 correction, same spin delegation, write-wait loop.
+- Full disassembly: objdump -dr build/kernel/locking/qrwlock.o
+- Exports: both symbols GPL-exported; no initcalls.
+Verify: compile_genuine_port + oracle_interface_diff MATCH + zero warnings.
+
+### 2. lib/zlib_inflate/inffast — the inflate hot loop
+341 lines of dense bit manipulation. inflate_state/zstream layouts must be
+extracted from oracle disassembly (struct is large but offsets deterministic).
+Differential-verifiable: same methodology as evidence/lzo-difftest/ — system
+zlib produces test vectors. THE completion piece of the zlib vein.
+
+### 3. lib/iomap — io accessor family
+in/out port-IO asm composition (`in (%dx),%ax` exact encodings), rep-string
+variants (ioread16_rep = rep insw), 64-bit lo/hi decomposition, WARN-limited
+bad_io_access. Mechanical once the first accessor is proven; ~20 functions.
+
+### 4. kernel/context_tracking — ct_kernel_enter/exit_state missing entirely
+Functions absent from artifact (not just emission-class). Medium composition.
+
+### 5. kernel/irq/affinity — default_calc_sets emission + __sw_hweight64 dep
+
+## Doctrine quick-reference for agents
+- Compile verify: python3 tools/compile_genuine_port.py <artifact> /tmp/out — zero warnings required
+- Oracle diff: python3 tools/oracle_interface_diff.py <oracle.o> <mine.o> — MATCH required
+- Never .balign/.align in initcall sections (boot-fatal linker padding)
+- Initcalls are 4-byte PREL32 entries, never .quad
+- no_mangle exact-name emissions are auto-localized by the harness — write
+  them freely even for multiply-emitted upstream statics
+- Local-composition asm (rcu_read_unlock class): global_asm without .globl,
+  Intel syntax, no syntax-switch directives
+- GCC algebraic transforms are oracle truth (e.g. regs==0 ⟺ stack==CONST)
+- String/table content: verify byte-exactness via objcopy extraction, not nm
