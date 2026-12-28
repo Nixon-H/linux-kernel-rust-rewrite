@@ -4,13 +4,10 @@
  },
  "crypto/aead": {
   "verdict": "div",
-  "md": 4,
+  "md": 1,
   "mu": 0,
   "xd": 0,
   "md_list": [
-   "crypto_aead_exit_tfm",
-   "crypto_aead_free_instance",
-   "crypto_aead_init_tfm",
    "crypto_aead_type"
   ],
   "xd_list": []
@@ -74,14 +71,12 @@
  },
  "crypto/cbc": {
   "verdict": "div",
-  "md": 5,
+  "md": 2,
   "mu": 0,
   "xd": 1,
   "md_list": [
    "__initcall__kmod_cbc__219_182_crypto_cbc_module_init6",
-   "crypto_cbc_create",
-   "crypto_cbc_decrypt",
-   "crypto_cbc_encrypt"
+   "crypto_cbc_tmpl"
   ],
   "xd_list": [
    "__initcall__kmod_cbc_crypto_cbc_module_init6"
@@ -121,7 +116,7 @@
   ]
  },
  "crypto/ecdh_helper": {
-  "verdict": "no-oracle"
+  "verdict": "MATCH"
  },
  "crypto/gcm": {
   "verdict": "div",
@@ -140,13 +135,10 @@
  },
  "crypto/kpp": {
   "verdict": "div",
-  "md": 4,
+  "md": 1,
   "mu": 0,
   "xd": 0,
   "md_list": [
-   "crypto_kpp_exit_tfm",
-   "crypto_kpp_free_instance",
-   "crypto_kpp_init_tfm",
    "crypto_kpp_type"
   ],
   "xd_list": []
@@ -159,14 +151,14 @@
  },
  "crypto/rng": {
   "verdict": "div",
-  "md": 6,
+  "md": 4,
   "mu": 0,
   "xd": 0,
   "md_list": [
    "crypto_default_rng",
    "crypto_default_rng_lock",
    "crypto_default_rng_refcnt",
-   "crypto_rng_init_tfm"
+   "crypto_rng_type"
   ],
   "xd_list": []
  },
@@ -185,14 +177,10 @@
  },
  "crypto/shash": {
   "verdict": "div",
-  "md": 3,
+  "md": 0,
   "mu": 0,
   "xd": 1,
-  "md_list": [
-   "__crypto_shash_export",
-   "__crypto_shash_import",
-   "__crypto_shash_init"
-  ],
+  "md_list": [],
   "xd_list": [
    "__export_symbol_hash_prepare_alg"
   ]
@@ -216,383 +204,14 @@
    "rust_helper_kzalloc_skcipher_instance"
   ]
  },
- "crypto/testmgr": {
-  "verdict": "MATCH"
- },
  "crypto/xts": {
   "verdict": "shim",
   "shims": [
    "rust_helper_kzalloc_xts_instance"
   ]
  },
- "drivers/base/attribute_container": {
-  "verdict": "MATCH"
- },
- "drivers/base/bus": {
-  "verdict": "MATCH"
- },
- "drivers/base/cacheinfo": {
-  "verdict": "MATCH"
- },
- "drivers/base/component": {
-  "verdict": "MATCH"
- },
- "drivers/base/core": {
-  "verdict": "MATCH"
- },
- "drivers/base/cpu": {
-  "verdict": "MATCH"
- },
- "drivers/base/dd": {
-  "verdict": "MATCH"
- },
- "drivers/base/devres": {
-  "verdict": "MATCH"
- },
- "drivers/base/faux": {
-  "verdict": "MATCH"
- },
- "drivers/base/init": {
-  "verdict": "MATCH"
- },
- "drivers/base/platform": {
-  "verdict": "MATCH"
- },
- "drivers/base/swnode": {
-  "verdict": "MATCH"
- },
- "drivers/base/transport_class": {
-  "verdict": "MATCH"
- },
- "drivers/char/mem": {
-  "verdict": "MATCH"
- },
- "drivers/char/misc": {
-  "verdict": "MATCH"
- },
- "drivers/char/random": {
-  "verdict": "MATCH"
- },
- "drivers/cpufreq/cpufreq": {
-  "verdict": "MATCH"
- },
- "drivers/cpufreq/intel_pstate": {
-  "verdict": "MATCH"
- },
- "drivers/hid/hid-core": {
-  "verdict": "MATCH"
- },
- "drivers/hid/hid-input": {
-  "verdict": "MATCH"
- },
- "drivers/hid/hid-quirks": {
-  "verdict": "MATCH"
- },
- "drivers/input/ff-core": {
-  "verdict": "MATCH"
- },
- "drivers/input/input": {
-  "verdict": "MATCH"
- },
- "drivers/input/input-mt": {
-  "verdict": "MATCH"
- },
- "drivers/input/input-poller": {
-  "verdict": "MATCH"
- },
- "drivers/input/keyboard/atkbd": {
-  "verdict": "MATCH"
- },
- "drivers/input/mouse/alps": {
-  "verdict": "MATCH"
- },
- "drivers/input/mouse/byd": {
-  "verdict": "MATCH"
- },
- "drivers/input/mouse/cypress_ps2": {
-  "verdict": "MATCH"
- },
- "drivers/input/mouse/focaltech": {
-  "verdict": "MATCH"
- },
- "drivers/input/mouse/logips2pp": {
-  "verdict": "MATCH"
- },
- "drivers/input/mouse/psmouse-base": {
-  "verdict": "MATCH"
- },
- "drivers/input/mouse/synaptics": {
-  "verdict": "MATCH"
- },
- "drivers/input/mouse/trackpoint": {
-  "verdict": "MATCH"
- },
- "drivers/input/serio/i8042": {
-  "verdict": "MATCH"
- },
- "drivers/input/serio/libps2": {
-  "verdict": "MATCH"
- },
- "drivers/input/serio/serio": {
-  "verdict": "MATCH"
- },
- "drivers/input/serio/serport": {
-  "verdict": "MATCH"
- },
- "drivers/input/touch-overlay": {
-  "verdict": "MATCH"
- },
- "drivers/net/loopback": {
-  "verdict": "MATCH"
- },
  "drivers/net/phy/ax88796b": {
   "verdict": "no-oracle"
- },
- "drivers/rtc/rtc-mc146818-lib": {
-  "verdict": "MATCH"
- },
- "drivers/tty/n_tty": {
-  "verdict": "MATCH"
- },
- "drivers/tty/pty": {
-  "verdict": "MATCH"
- },
- "drivers/tty/serial/8250/8250_core": {
-  "verdict": "MATCH"
- },
- "drivers/tty/serial/8250/8250_early": {
-  "verdict": "MATCH"
- },
- "drivers/tty/serial/8250/8250_platform": {
-  "verdict": "MATCH"
- },
- "drivers/tty/serial/8250/8250_port": {
-  "verdict": "MATCH"
- },
- "drivers/tty/serial/8250/8250_tegra": {
-  "verdict": "MATCH"
- },
- "drivers/tty/serial/earlycon": {
-  "verdict": "MATCH"
- },
- "drivers/tty/serial/imx": {
-  "verdict": "MATCH"
- },
- "drivers/tty/serial/serial_base_bus": {
-  "verdict": "MATCH"
- },
- "drivers/tty/serial/serial_core": {
-  "verdict": "MATCH"
- },
- "drivers/tty/serial/serial_port": {
-  "verdict": "MATCH"
- },
- "drivers/tty/tty_buffer": {
-  "verdict": "MATCH"
- },
- "drivers/tty/tty_io": {
-  "verdict": "MATCH"
- },
- "drivers/tty/tty_ioctl": {
-  "verdict": "MATCH"
- },
- "drivers/tty/tty_jobctrl": {
-  "verdict": "MATCH"
- },
- "drivers/tty/tty_ldisc": {
-  "verdict": "MATCH"
- },
- "drivers/tty/tty_ldsem": {
-  "verdict": "MATCH"
- },
- "drivers/tty/tty_port": {
-  "verdict": "MATCH"
- },
- "drivers/tty/vt/consolemap": {
-  "verdict": "MATCH"
- },
- "drivers/tty/vt/keyboard": {
-  "verdict": "MATCH"
- },
- "drivers/tty/vt/selection": {
-  "verdict": "MATCH"
- },
- "drivers/tty/vt/vc_screen": {
-  "verdict": "MATCH"
- },
- "drivers/tty/vt/vt": {
-  "verdict": "MATCH"
- },
- "drivers/tty/vt/vt_ioctl": {
-  "verdict": "MATCH"
- },
- "drivers/video/console/vgacon": {
-  "verdict": "MATCH"
- },
- "fs/anon_inodes": {
-  "verdict": "MATCH"
- },
- "fs/attr": {
-  "verdict": "MATCH"
- },
- "fs/binfmt_elf": {
-  "verdict": "MATCH"
- },
- "fs/char_dev": {
-  "verdict": "MATCH"
- },
- "fs/d_path": {
-  "verdict": "MATCH"
- },
- "fs/dcache": {
-  "verdict": "MATCH"
- },
- "fs/devpts/inode": {
-  "verdict": "MATCH"
- },
- "fs/exec": {
-  "verdict": "MATCH"
- },
- "fs/failfs": {
-  "verdict": "MATCH"
- },
- "fs/fcntl": {
-  "verdict": "MATCH"
- },
- "fs/file": {
-  "verdict": "MATCH"
- },
- "fs/file_attr": {
-  "verdict": "MATCH"
- },
- "fs/file_table": {
-  "verdict": "MATCH"
- },
- "fs/filesystems": {
-  "verdict": "MATCH"
- },
- "fs/fs-writeback": {
-  "verdict": "MATCH"
- },
- "fs/fs_context": {
-  "verdict": "MATCH"
- },
- "fs/fs_parser": {
-  "verdict": "MATCH"
- },
- "fs/fs_struct": {
-  "verdict": "MATCH"
- },
- "fs/fserror": {
-  "verdict": "MATCH"
- },
- "fs/fsopen": {
-  "verdict": "MATCH"
- },
- "fs/init": {
-  "verdict": "MATCH"
- },
- "fs/inode": {
-  "verdict": "MATCH"
- },
- "fs/ioctl": {
-  "verdict": "MATCH"
- },
- "fs/kernfs/dir": {
-  "verdict": "MATCH"
- },
- "fs/kernfs/file": {
-  "verdict": "MATCH"
- },
- "fs/kernfs/inode": {
-  "verdict": "MATCH"
- },
- "fs/kernfs/mount": {
-  "verdict": "MATCH"
- },
- "fs/kernfs/symlink": {
-  "verdict": "MATCH"
- },
- "fs/libfs": {
-  "verdict": "MATCH"
- },
- "fs/mnt_idmapping": {
-  "verdict": "MATCH"
- },
- "fs/namespace": {
-  "verdict": "MATCH"
- },
- "fs/nsfs": {
-  "verdict": "MATCH"
- },
- "fs/nullfs": {
-  "verdict": "MATCH"
- },
- "fs/pidfs": {
-  "verdict": "MATCH"
- },
- "fs/pipe": {
-  "verdict": "MATCH"
- },
- "fs/pnode": {
-  "verdict": "MATCH"
- },
- "fs/ramfs/inode": {
-  "verdict": "MATCH"
- },
- "fs/read_write": {
-  "verdict": "MATCH"
- },
- "fs/readdir": {
-  "verdict": "MATCH"
- },
- "fs/remap_range": {
-  "verdict": "MATCH"
- },
- "fs/select": {
-  "verdict": "MATCH"
- },
- "fs/seq_file": {
-  "verdict": "MATCH"
- },
- "fs/splice": {
-  "verdict": "MATCH"
- },
- "fs/stat": {
-  "verdict": "MATCH"
- },
- "fs/statfs": {
-  "verdict": "MATCH"
- },
- "fs/super": {
-  "verdict": "MATCH"
- },
- "fs/sync": {
-  "verdict": "MATCH"
- },
- "fs/utimes": {
-  "verdict": "MATCH"
- },
- "fs/xattr": {
-  "verdict": "MATCH"
- },
- "init/do_mounts": {
-  "verdict": "div",
-  "md": 1,
-  "mu": 0,
-  "xd": 33,
-  "md_list": [
-   "do_mount_root"
-  ],
-  "xd_list": [
-   "dm_str_all_partitions",
-   "dm_str_append_correct",
-   "dm_str_cannot_open",
-   "dm_str_dev_cifs"
-  ]
- },
- "init/init_task": {
-  "verdict": "MATCH"
  },
  "init/initramfs": {
   "verdict": "div",
@@ -612,9 +231,6 @@
    "irfs_impl_flush_buffer"
   ]
  },
- "init/main": {
-  "verdict": "MATCH"
- },
  "kernel/async": {
   "verdict": "shim",
   "shims": [
@@ -623,31 +239,6 @@
    "rust_helper_atomic_read",
    "rust_helper_dev_to_node"
   ]
- },
- "kernel/bpf/core": {
-  "verdict": "MATCH"
- },
- "kernel/cgroup/cgroup": {
-  "verdict": "MATCH"
- },
- "kernel/cgroup/cgroup-v1": {
-  "verdict": "MATCH"
- },
- "kernel/cgroup/cpuset": {
-  "verdict": "MATCH"
- },
- "kernel/cgroup/namespace": {
-  "verdict": "div",
-  "md": 4,
-  "mu": 0,
-  "xd": 0,
-  "md_list": [
-   "cgroupns_get",
-   "cgroupns_install",
-   "cgroupns_owner",
-   "cgroupns_put"
-  ],
-  "xd_list": []
  },
  "kernel/cgroup/rstat": {
   "verdict": "div",
@@ -662,60 +253,6 @@
    "Lrsi_ret"
   ]
  },
- "kernel/context_tracking": {
-  "verdict": "div",
-  "md": 2,
-  "mu": 0,
-  "xd": 0,
-  "md_list": [
-   "ct_kernel_enter_state",
-   "ct_kernel_exit_state"
-  ],
-  "xd_list": []
- },
- "kernel/cpu": {
-  "verdict": "MATCH"
- },
- "kernel/dma/direct": {
-  "verdict": "div",
-  "md": 1,
-  "mu": 0,
-  "xd": 2,
-  "md_list": [
-   "check_ram_in_range_map"
-  ],
-  "xd_list": [
-   "fmt_add_range",
-   "fmt_leaking_reencrypt"
-  ]
- },
- "kernel/dma/mapping": {
-  "verdict": "div",
-  "md": 4,
-  "mu": 0,
-  "xd": 1,
-  "md_list": [
-   "__dma_alloc_pages",
-   "__dma_map_sg_attrs",
-   "dmam_match",
-   "dmam_release"
-  ],
-  "xd_list": [
-   "fmt_dmam_release"
-  ]
- },
- "kernel/dma/swiotlb": {
-  "verdict": "MATCH"
- },
- "kernel/events/core": {
-  "verdict": "MATCH"
- },
- "kernel/events/hw_breakpoint": {
-  "verdict": "MATCH"
- },
- "kernel/events/ring_buffer": {
-  "verdict": "MATCH"
- },
  "kernel/exec_state": {
   "verdict": "shim",
   "shims": [
@@ -724,9 +261,6 @@
    "rust_helper_put_user_ns",
    "rust_helper_rcu_read_lock"
   ]
- },
- "kernel/exit": {
-  "verdict": "MATCH"
  },
  "kernel/iomem": {
   "verdict": "shim",
@@ -744,20 +278,6 @@
    "rust_helper_warn_on_once_affinity_nr_sets"
   ]
  },
- "kernel/irq/autoprobe": {
-  "verdict": "div",
-  "md": 2,
-  "mu": 0,
-  "xd": 0,
-  "md_list": [
-   "__export_symbol_probe_irq_on",
-   "probing_active"
-  ],
-  "xd_list": []
- },
- "kernel/irq/chip": {
-  "verdict": "MATCH"
- },
  "kernel/irq/cpuhotplug": {
   "verdict": "shim",
   "shims": [
@@ -767,29 +287,15 @@
    "rust_helper_cpumask_subset"
   ]
  },
- "kernel/irq/devres": {
-  "verdict": "div",
-  "md": 5,
-  "mu": 0,
-  "xd": 0,
-  "md_list": [
-   "devm_irq_desc_release",
-   "devm_irq_domain_remove",
-   "devm_irq_match",
-   "devm_irq_release"
-  ],
-  "xd_list": []
- },
  "kernel/irq/generic-chip": {
   "verdict": "div",
-  "md": 6,
+  "md": 3,
   "mu": 0,
   "xd": 0,
   "md_list": [
-   "irq_gc_init_ops",
-   "irq_gc_shutdown",
    "irq_gc_syscore",
-   "irq_gc_syscore_ops"
+   "irq_gc_syscore_ops",
+   "irq_writel_be"
   ],
   "xd_list": []
  },
@@ -801,18 +307,6 @@
    "rust_helper_irq_settings_no_debug",
    "rust_helper_kstat_incr_irqs_this_cpu"
   ]
- },
- "kernel/irq/irqdesc": {
-  "verdict": "MATCH"
- },
- "kernel/irq/irqdomain": {
-  "verdict": "MATCH"
- },
- "kernel/irq/manage": {
-  "verdict": "MATCH"
- },
- "kernel/irq/matrix": {
-  "verdict": "MATCH"
  },
  "kernel/irq/resend": {
   "verdict": "shim",
@@ -841,12 +335,6 @@
    "rust_helper_atomic_set"
   ]
  },
- "kernel/kprobes": {
-  "verdict": "MATCH"
- },
- "kernel/kthread": {
-  "verdict": "MATCH"
- },
  "kernel/locking/mutex": {
   "verdict": "div",
   "md": 10,
@@ -857,34 +345,6 @@
    "__mutex_lock_killable_slowpath",
    "__mutex_lock_slowpath",
    "__mutex_remove_waiter"
-  ],
-  "xd_list": []
- },
- "kernel/locking/osq_lock": {
-  "verdict": "MATCH"
- },
- "kernel/locking/percpu-rwsem": {
-  "verdict": "div",
-  "md": 3,
-  "mu": 0,
-  "xd": 0,
-  "md_list": [
-   "__percpu_rwsem_trylock",
-   "percpu_rwsem_wait",
-   "percpu_rwsem_wake_function"
-  ],
-  "xd_list": []
- },
- "kernel/locking/qspinlock": {
-  "verdict": "MATCH"
- },
- "kernel/locking/rwsem": {
-  "verdict": "div",
-  "md": 1,
-  "mu": 0,
-  "xd": 0,
-  "md_list": [
-   "__list_del_entry"
   ],
   "xd_list": []
  },
@@ -901,95 +361,34 @@
   ],
   "xd_list": []
  },
- "kernel/locking/spinlock": {
+ "kernel/notifier": {
   "verdict": "div",
-  "md": 4,
+  "md": 5,
   "mu": 0,
   "xd": 0,
   "md_list": [
-   "__raw_spin_unlock_irq",
-   "__raw_spin_unlock_irqrestore",
-   "__raw_write_unlock_irq",
-   "__raw_write_unlock_irqrestore"
+   "__blocking_notifier_chain_register",
+   "die_chain",
+   "notifier_call_chain",
+   "notifier_call_chain_robust"
   ],
   "xd_list": []
- },
- "kernel/module/kallsyms": {
-  "verdict": "div",
-  "md": 1,
-  "mu": 0,
-  "xd": 1,
-  "md_list": [
-   "__find_kallsyms_symbol_value"
-  ],
-  "xd_list": [
-   "kallsyms_debug_string"
-  ]
- },
- "kernel/module/kmod": {
-  "verdict": "div",
-  "md": 4,
-  "mu": 0,
-  "xd": 9,
-  "md_list": [
-   "__func__.1",
-   "_rs.2",
-   "envp.0",
-   "free_modprobe_argv"
-  ],
-  "xd_list": [
-   "kmod_envp",
-   "kmod_func_name",
-   "kmod_ratelimit_rs",
-   "kmod_str_busy"
-  ]
- },
- "kernel/module/main": {
-  "verdict": "MATCH"
- },
- "kernel/notifier": {
-  "verdict": "no-oracle"
- },
- "kernel/panic": {
-  "verdict": "MATCH"
- },
- "kernel/params": {
-  "verdict": "MATCH"
- },
- "kernel/printk/nbcon": {
-  "verdict": "MATCH"
- },
- "kernel/printk/printk": {
-  "verdict": "MATCH"
- },
- "kernel/printk/printk_ringbuffer": {
-  "verdict": "MATCH"
- },
- "kernel/ptrace": {
-  "verdict": "MATCH"
- },
- "kernel/rcu/srcutree": {
-  "verdict": "MATCH"
  },
  "kernel/rcu/sync": {
   "verdict": "div",
-  "md": 2,
+  "md": 1,
   "mu": 0,
   "xd": 0,
   "md_list": [
-   "rcu_sync_func",
    "rcu_sync_init.__key"
   ],
   "xd_list": []
- },
- "kernel/rcu/tree": {
-  "verdict": "MATCH"
  },
  "kernel/rcu/update": {
   "verdict": "div",
   "md": 58,
   "mu": 0,
-  "xd": 81,
+  "xd": 79,
   "md_list": [
    "__func__.0",
    "__func__.1",
@@ -999,80 +398,11 @@
   "xd_list": [
    "call_rcu_tasks_iw_wakeup_impl",
    "call_rcu_tasks_iw_wakeup_thunk",
-   "fmt_alert_gp",
-   "fmt_all_exp"
+   "fmt_andxwait",
+   "fmt_barrier_seq"
   ]
- },
- "kernel/reboot": {
-  "verdict": "MATCH"
- },
- "kernel/resource": {
-  "verdict": "MATCH"
- },
- "kernel/sched/build_policy": {
-  "verdict": "MATCH"
- },
- "kernel/sched/build_utility": {
-  "verdict": "MATCH"
- },
- "kernel/sched/fair": {
-  "verdict": "MATCH"
- },
- "kernel/signal": {
-  "verdict": "MATCH"
- },
- "kernel/smp": {
-  "verdict": "MATCH"
- },
- "kernel/smpboot": {
-  "verdict": "div",
-  "md": 2,
-  "mu": 0,
-  "xd": 1,
-  "md_list": [
-   "__smpboot_create_thread",
-   "smpboot_thread_fn"
-  ],
-  "xd_list": [
-   "smpboot_fork_idle_fmt"
-  ]
- },
- "kernel/softirq": {
-  "verdict": "MATCH"
  },
  "kernel/static_call_inline": {
-  "verdict": "div",
-  "md": 4,
-  "mu": 0,
-  "xd": 3,
-  "md_list": [
-   "__static_call_init",
-   "__static_call_text_reserved",
-   "static_call_site_cmp",
-   "static_call_site_swap"
-  ],
-  "xd_list": [
-   "__sc_str_alloc_modules",
-   "__sc_str_alloc_static_call",
-   "__sc_str_bad_raw_static_call"
-  ]
- },
- "kernel/stop_machine": {
-  "verdict": "div",
-  "md": 1,
-  "mu": 0,
-  "xd": 4,
-  "md_list": [
-   "__key.0"
-  ],
-  "xd_list": [
-   "stop_info_fmt",
-   "stop_lock_class_key",
-   "stop_thread_comm",
-   "stop_wait_name"
-  ]
- },
- "kernel/sys": {
   "verdict": "MATCH"
  },
  "kernel/task_work": {
@@ -1084,115 +414,33 @@
    "rust_helper_this_cpu_ptr_irq_work_nmi_resume"
   ]
  },
- "kernel/time/clockevents": {
-  "verdict": "div",
-  "md": 3,
-  "mu": 0,
-  "xd": 3,
-  "md_list": [
-   "__clockevents_switch_state",
-   "__clockevents_unbind",
-   "__list_del_entry"
-  ],
-  "xd_list": [
-   "ce_increase_min_delta_fmt",
-   "ce_reprogramming_failure_fmt",
-   "ce_unknown_name"
-  ]
- },
- "kernel/time/clocksource": {
-  "verdict": "MATCH"
- },
- "kernel/time/hrtimer": {
-  "verdict": "MATCH"
- },
- "kernel/time/jiffies": {
-  "verdict": "div",
-  "md": 5,
-  "mu": 0,
-  "xd": 2,
-  "md_list": [
-   "do_proc_int_conv_jiffies",
-   "do_proc_int_conv_ms_jiffies",
-   "do_proc_int_conv_ms_jiffies_minmax",
-   "do_proc_int_conv_userhz_jiffies"
-  ],
-  "xd_list": [
-   "jiffies_name",
-   "refined_jiffies_name"
-  ]
- },
- "kernel/time/ntp": {
-  "verdict": "MATCH"
- },
- "kernel/time/posix-stubs": {
-  "verdict": "MATCH"
- },
- "kernel/time/sleep_timeout": {
-  "verdict": "div",
-  "md": 2,
-  "mu": 0,
-  "xd": 2,
-  "md_list": [
-   "__func__.0",
-   "process_timeout"
-  ],
-  "xd_list": [
-   "schedule_timeout_name",
-   "wrong_timeout_fmt"
-  ]
- },
- "kernel/time/tick-common": {
-  "verdict": "div",
-  "md": 2,
-  "mu": 0,
-  "xd": 0,
-  "md_list": [
-   "tick_periodic",
-   "tick_setup_device"
-  ],
-  "xd_list": []
- },
- "kernel/time/timekeeping": {
-  "verdict": "MATCH"
- },
- "kernel/time/timer": {
-  "verdict": "MATCH"
- },
- "kernel/umh": {
-  "verdict": "div",
-  "md": 2,
-  "mu": 0,
-  "xd": 0,
-  "md_list": [
-   "call_usermodehelper_exec_async",
-   "call_usermodehelper_exec_work"
-  ],
-  "xd_list": []
- },
  "kernel/unwind/deferred": {
   "verdict": "div",
-  "md": 1,
+  "md": 0,
   "mu": 0,
   "xd": 1,
-  "md_list": [
-   "unwind_deferred_task_work"
-  ],
+  "md_list": [],
   "xd_list": [
    "unwind_srcu_srcu_usage_list"
   ]
  },
- "kernel/workqueue": {
-  "verdict": "MATCH"
- },
  "lib/argv_split": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 0,
+  "mu": 1,
+  "xd": 3,
+  "md_list": [],
+  "xd_list": [
+   "__argv_split_exit",
+   "__argv_split_init",
+   "__argv_split_initcall"
+  ]
  },
  "lib/ashldi3": {
-  "verdict": "no-oracle"
+  "verdict": "MATCH"
  },
  "lib/ashrdi3": {
-  "verdict": "no-oracle"
+  "verdict": "MATCH"
  },
  "lib/asn1_decoder": {
   "verdict": "no-oracle"
@@ -1201,59 +449,140 @@
   "verdict": "no-oracle"
  },
  "lib/base64": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 2,
+  "mu": 0,
+  "xd": 3,
+  "md_list": [
+   "base64_rev_maps",
+   "base64_tables"
+  ],
+  "xd_list": [
+   "__base64_exit",
+   "__base64_init",
+   "__base64_initcall"
+  ]
  },
  "lib/bcd": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 0,
+  "mu": 0,
+  "xd": 3,
+  "md_list": [],
+  "xd_list": [
+   "__bcd_exit",
+   "__bcd_init",
+   "__bcd_initcall"
+  ]
  },
  "lib/bitmap": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_devm_add_action_or_reset",
+   "rust_helper_kfifo_kmalloc_array_node"
+  ]
  },
  "lib/bitmap-str": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 3,
+  "mu": 8,
+  "xd": 3,
+  "md_list": [
+   "__end_of_region",
+   "bitmap_getnum",
+   "end_of_region"
+  ],
+  "xd_list": [
+   "__bitmap_str_exit",
+   "__bitmap_str_init",
+   "__bitmap_str_initcall"
+  ]
  },
  "lib/bitrev": {
   "verdict": "no-oracle"
  },
  "lib/bsearch": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 1,
+  "mu": 0,
+  "xd": 3,
+  "md_list": [
+   "_kbl_addr_bsearch"
+  ],
+  "xd_list": [
+   "__bsearch_exit",
+   "__bsearch_init",
+   "__bsearch_initcall"
+  ]
  },
  "lib/btree": {
   "verdict": "no-oracle"
  },
  "lib/bucket_locks": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_bucket_lockdep_init_map",
+   "rust_helper_bucket_spin_lock_init",
+   "rust_helper_kvmalloc",
+   "rust_helper_num_possible_cpus"
+  ]
  },
  "lib/buildid": {
   "verdict": "div",
-  "md": 1,
+  "md": 0,
   "mu": 1,
   "xd": 0,
-  "md_list": [
-   "__build_id_parse"
-  ],
+  "md_list": [],
   "xd_list": []
  },
  "lib/bust_spinlocks": {
-  "verdict": "no-oracle"
+  "verdict": "MATCH"
  },
  "lib/check_signature": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_readb"
+  ]
  },
  "lib/clz_ctz": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 0,
+  "mu": 0,
+  "xd": 7,
+  "md_list": [],
+  "xd_list": [
+   "__clz_ctz_exit",
+   "__clz_ctz_init",
+   "__clz_ctz_initcall",
+   "rust_clzdi2_impl"
+  ]
  },
  "lib/clz_tab": {
-  "verdict": "no-oracle"
+  "verdict": "MATCH"
  },
  "lib/cmdline": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 0,
+  "mu": 4,
+  "xd": 3,
+  "md_list": [],
+  "xd_list": [
+   "__cmdline_exit",
+   "__cmdline_init",
+   "__cmdline_initcall"
+  ]
  },
  "lib/cmpdi2": {
-  "verdict": "no-oracle"
+  "verdict": "MATCH"
  },
  "lib/cpumask": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_WARN_ON",
+   "rust_helper_cpumask_distribute_prev_read",
+   "rust_helper_cpumask_distribute_prev_write",
+   "rust_helper_cpumask_raw_atomic_read"
+  ]
  },
  "lib/crc/crc16": {
   "verdict": "div",
@@ -1323,9 +652,6 @@
    "__crc8_initcall"
   ]
  },
- "lib/crc/tests/crc_kunit": {
-  "verdict": "MATCH"
- },
  "lib/crypto/aes": {
   "verdict": "div",
   "md": 15,
@@ -1349,7 +675,14 @@
   "verdict": "no-oracle"
  },
  "lib/crypto/chacha-block-generic": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 1,
+  "mu": 0,
+  "xd": 0,
+  "md_list": [
+   "chacha_permute"
+  ],
+  "xd_list": []
  },
  "lib/crypto/chacha20poly1305": {
   "verdict": "no-oracle"
@@ -1358,7 +691,7 @@
   "verdict": "no-oracle"
  },
  "lib/crypto/curve25519-hacl64": {
-  "verdict": "no-oracle"
+  "verdict": "MATCH"
  },
  "lib/crypto/des": {
   "verdict": "no-oracle"
@@ -1367,13 +700,13 @@
   "verdict": "no-oracle"
  },
  "lib/crypto/hash_info": {
-  "verdict": "no-oracle"
+  "verdict": "MATCH"
  },
  "lib/crypto/md5": {
   "verdict": "no-oracle"
  },
  "lib/crypto/memneq": {
-  "verdict": "no-oracle"
+  "verdict": "MATCH"
  },
  "lib/crypto/mldsa": {
   "verdict": "no-oracle"
@@ -1415,7 +748,7 @@
   "verdict": "no-oracle"
  },
  "lib/crypto/poly1305-donna64": {
-  "verdict": "no-oracle"
+  "verdict": "MATCH"
  },
  "lib/crypto/sha1": {
   "verdict": "no-oracle"
@@ -1430,7 +763,12 @@
   "verdict": "no-oracle"
  },
  "lib/crypto/simd": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_local_irq_restore",
+   "rust_helper_local_irq_save",
+   "rust_helper_raw_smp_processor_id"
+  ]
  },
  "lib/crypto/sm3": {
   "verdict": "no-oracle"
@@ -1439,64 +777,45 @@
   "verdict": "no-oracle"
  },
  "lib/ctype": {
-  "verdict": "no-oracle"
- },
- "lib/debug_locks": {
-  "verdict": "no-oracle"
- },
- "lib/dec_and_lock": {
-  "verdict": "no-oracle"
- },
- "lib/decompress": {
-  "verdict": "no-oracle"
- },
- "lib/decompress_bunzip2": {
   "verdict": "div",
-  "md": 1,
+  "md": 0,
   "mu": 0,
-  "xd": 4,
-  "md_list": [
-   "nofill"
-  ],
+  "xd": 3,
+  "md_list": [],
   "xd_list": [
-   "BZSTR_INPUT_ALLOC",
-   "BZSTR_INTEGRITY",
-   "BZSTR_OUTPUT_ALLOC",
-   "BZSTR_UNEXPECTED_END"
+   "__ctype_exit",
+   "__ctype_init",
+   "__ctype_initcall"
   ]
  },
- "lib/decompress_inflate": {
-  "verdict": "div",
-  "md": 1,
-  "mu": 0,
-  "xd": 9,
-  "md_list": [
-   "nofill"
-  ],
-  "xd_list": [
-   "gzstr_header",
-   "gzstr_input",
-   "gzstr_notgzip",
-   "gzstr_output"
+ "lib/debug_locks": {
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_atomic_read",
+   "rust_helper_atomic_set",
+   "rust_helper_atomic_xchg"
+  ]
+ },
+ "lib/dec_and_lock": {
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_IS_ERR",
+   "rust_helper___spin_lock_init",
+   "rust_helper_atomic_add_unless",
+   "rust_helper_atomic_dec_and_test"
+  ]
+ },
+ "lib/decompress": {
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_decompress_magic_debug"
   ]
  },
  "lib/decompress_unlzma": {
-  "verdict": "div",
-  "md": 1,
-  "mu": 0,
-  "xd": 4,
-  "md_list": [
-   "nofill"
-  ],
-  "xd_list": [
-   "UZSTR_BAD_HEADER",
-   "UZSTR_CORRUPT",
-   "UZSTR_INPUT_ALLOC",
-   "UZSTR_UNEXPECTED_EOF"
-  ]
+  "verdict": "MATCH"
  },
  "lib/devmem_is_allowed": {
-  "verdict": "no-oracle"
+  "verdict": "MATCH"
  },
  "lib/devres": {
   "verdict": "shim",
@@ -1514,7 +833,7 @@
   "verdict": "div",
   "md": 11,
   "mu": 0,
-  "xd": 22,
+  "xd": 18,
   "md_list": [
    "__loc.0",
    "__loc.2",
@@ -1522,71 +841,155 @@
    "__loc.6"
   ],
   "xd_list": [
-   "dimkunit_str_bytes_32bit_limit",
-   "dimkunit_str_cond_no_time",
-   "dimkunit_str_cond_stats",
-   "dimkunit_str_counter_wrap"
+   "dimkunit_str_epms_rhs",
+   "dimkunit_str_file",
+   "dimkunit_str_gigabit",
+   "dimkunit_str_many_bytes"
   ]
  },
  "lib/dim/net_dim": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_dim_alloc_irq_moder",
+   "rust_helper_dim_dev_irq_moder",
+   "rust_helper_dim_init_work",
+   "rust_helper_dim_kfree_rcu_cq_moder"
+  ]
  },
  "lib/dim/rdma_dim": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_schedule_work"
+  ]
  },
  "lib/dump_stack": {
   "verdict": "div",
   "md": 1,
   "mu": 0,
-  "xd": 5,
+  "xd": 1,
   "md_list": [
    "dump_stack_arch_desc_str"
   ],
   "xd_list": [
-   "dsstr_empty",
-   "dsstr_fmt_hw",
-   "dsstr_fmt_main",
-   "dsstr_fmt_tainted"
+   "dsstr_space"
   ]
  },
  "lib/earlycpio": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 0,
+  "mu": 2,
+  "xd": 3,
+  "md_list": [],
+  "xd_list": [
+   "__earlycpio_exit",
+   "__earlycpio_init",
+   "__earlycpio_initcall"
+  ]
  },
  "lib/errname": {
   "verdict": "no-oracle"
  },
  "lib/errseq": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_IS_ERR",
+   "rust_helper_atomic_read",
+   "rust_helper_atomic_try_cmpxchg",
+   "rust_helper_errseq_warn_invalid"
+  ]
  },
  "lib/extable": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 3,
+  "mu": 0,
+  "xd": 3,
+  "md_list": [
+   "cmp_ex_search",
+   "cmp_ex_sort",
+   "swap_ex"
+  ],
+  "xd_list": [
+   "__extable_exit",
+   "__extable_init",
+   "__extable_initcall"
+  ]
  },
  "lib/find_bit": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 1,
+  "mu": 1,
+  "xd": 3,
+  "md_list": [
+   "fns"
+  ],
+  "xd_list": [
+   "__find_bit_exit",
+   "__find_bit_init",
+   "__find_bit_initcall"
+  ]
  },
  "lib/find_bit_benchmark": {
   "verdict": "no-oracle"
  },
  "lib/flex_proportions": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_atomic64_read",
+   "rust_helper_atomic_read",
+   "rust_helper_atomic_set",
+   "rust_helper_local_irq_restore"
+  ]
  },
  "lib/glob": {
   "verdict": "no-oracle"
  },
  "lib/group_cpus": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_grp_cpu_possible_mask",
+   "rust_helper_grp_cpu_present_mask",
+   "rust_helper_grp_cpu_to_node",
+   "rust_helper_grp_cpumask_and"
+  ]
  },
  "lib/hexdump": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 0,
+  "mu": 2,
+  "xd": 3,
+  "md_list": [],
+  "xd_list": [
+   "__hexdump_exit",
+   "__hexdump_init",
+   "__hexdump_initcall"
+  ]
  },
  "lib/hweight": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 0,
+  "mu": 0,
+  "xd": 3,
+  "md_list": [],
+  "xd_list": [
+   "__hweight_exit",
+   "__hweight_init",
+   "__hweight_initcall"
+  ]
  },
  "lib/idr": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_kmalloc_track_caller",
+   "rust_helper_rt_warn_ida_free",
+   "rust_helper_rt_warn_on_once",
+   "rust_helper_xa_lock_irqsave"
+  ]
  },
  "lib/interval_tree": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_atomic_ptr_set"
+  ]
  },
  "lib/interval_tree_test": {
   "verdict": "shim",
@@ -1598,40 +1001,81 @@
   ]
  },
  "lib/iomap_copy": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_copyio_raw_readl",
+   "rust_helper_copyio_raw_writeq"
+  ]
  },
  "lib/iommu-helper": {
-  "verdict": "no-oracle"
+  "verdict": "MATCH"
  },
  "lib/iov_iter": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_iov_access_ok",
+   "rust_helper_iov_barrier_nospec",
+   "rust_helper_iov_bug",
+   "rust_helper_iov_bvec_iter_advance_single"
+  ]
  },
  "lib/irq_regs": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_get_irq_regs",
+   "rust_helper_local_irq_restore",
+   "rust_helper_local_irq_save",
+   "rust_helper_set_irq_regs"
+  ]
  },
  "lib/is_single_threaded": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_atomic_dec",
+   "rust_helper_atomic_inc",
+   "rust_helper_atomic_ptr_read",
+   "rust_helper_atomic_read"
+  ]
  },
  "lib/kasprintf": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_kmalloc_track_caller",
+   "rust_helper_kvasprintf_warn_mismatch"
+  ]
  },
  "lib/kfifo": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_copy_from_user",
+   "rust_helper_copy_to_user",
+   "rust_helper_kfifo_bug_on_no_nents",
+   "rust_helper_kfifo_dma_is_error"
+  ]
  },
  "lib/klist": {
-  "verdict": "no-oracle"
- },
- "lib/kobject": {
-  "verdict": "MATCH"
- },
- "lib/kobject_uevent": {
-  "verdict": "MATCH"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_INIT_LIST_HEAD",
+   "rust_helper_IS_ERR",
+   "rust_helper_WARN_ON",
+   "rust_helper___set_current_state"
+  ]
  },
  "lib/kstrtox": {
-  "verdict": "no-oracle"
- },
- "lib/kunit/assert": {
-  "verdict": "MATCH"
+  "verdict": "div",
+  "md": 2,
+  "mu": 3,
+  "xd": 3,
+  "md_list": [
+   "_kstrtoudec64",
+   "_kstrtoull"
+  ],
+  "xd_list": [
+   "__kstrtox_exit",
+   "__kstrtox_init",
+   "__kstrtox_initcall"
+  ]
  },
  "lib/kunit/attributes": {
   "verdict": "div",
@@ -1643,53 +1087,6 @@
    "attr_bool_to_string",
    "attr_is_init_get",
    "attr_module_get"
-  ],
-  "xd_list": []
- },
- "lib/kunit/bug": {
-  "verdict": "div",
-  "md": 5,
-  "mu": 0,
-  "xd": 7,
-  "md_list": [
-   "__loc.0",
-   "__loc.1",
-   "__loc.2",
-   "kunit_suppress_warning_cleanup"
-  ],
-  "xd_list": [
-   "BUG_ACTIVE_MSG",
-   "BUG_ADD_CLEANUP_MSG",
-   "BUG_ALLOC_MSG",
-   "BUG_FILE_STR"
-  ]
- },
- "lib/kunit/device": {
-  "verdict": "div",
-  "md": 6,
-  "mu": 0,
-  "xd": 0,
-  "md_list": [
-   "device_unregister_wrapper",
-   "driver_unregister_wrapper",
-   "kunit_bus_device",
-   "kunit_bus_type"
-  ],
-  "xd_list": []
- },
- "lib/kunit/executor": {
-  "verdict": "MATCH"
- },
- "lib/kunit/fwnode": {
-  "verdict": "div",
-  "md": 4,
-  "mu": 0,
-  "xd": 0,
-  "md_list": [
-   "device_remove_software_node_wrapper",
-   "fwnode_remove_software_node_wrapper",
-   "software_node_unregister_node_group_wrapper",
-   "software_node_unregister_wrapper"
   ],
   "xd_list": []
  },
@@ -1739,36 +1136,11 @@
  },
  "lib/kunit/string-stream": {
   "verdict": "div",
-  "md": 2,
-  "mu": 0,
-  "xd": 0,
-  "md_list": [
-   "_kzalloc_noprof",
-   "resource_free_string_stream"
-  ],
-  "xd_list": []
- },
- "lib/kunit/test": {
-  "verdict": "MATCH"
- },
- "lib/kunit/try-catch": {
-  "verdict": "div",
   "md": 1,
   "mu": 0,
   "xd": 0,
   "md_list": [
-   "kunit_generic_run_threadfn_adapter"
-  ],
-  "xd_list": []
- },
- "lib/kunit/user_alloc": {
-  "verdict": "div",
-  "md": 2,
-  "mu": 0,
-  "xd": 0,
-  "md_list": [
-   "kunit_vm_mmap_free",
-   "kunit_vm_mmap_init"
+   "_kzalloc_noprof"
   ],
   "xd_list": []
  },
@@ -1776,25 +1148,55 @@
   "verdict": "no-oracle"
  },
  "lib/list_debug": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 0,
+  "mu": 1,
+  "xd": 0,
+  "md_list": [],
+  "xd_list": []
  },
  "lib/list_sort": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 1,
+  "mu": 0,
+  "xd": 3,
+  "md_list": [
+   "merge"
+  ],
+  "xd_list": [
+   "__list_sort_exit",
+   "__list_sort_init",
+   "__list_sort_initcall"
+  ]
  },
  "lib/llist": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_atomic_ptr_read",
+   "rust_helper_atomic_ptr_read_acquire",
+   "rust_helper_atomic_ptr_try_cmpxchg"
+  ]
  },
  "lib/lockref": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper___spin_lock_init",
+   "rust_helper_atomic_read",
+   "rust_helper_atomic_set",
+   "rust_helper_lockref_assert_spin_locked"
+  ]
  },
  "lib/lshrdi3": {
-  "verdict": "no-oracle"
+  "verdict": "MATCH"
  },
  "lib/lwq": {
-  "verdict": "no-oracle"
- },
- "lib/maple_tree": {
-  "verdict": "MATCH"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_atomic_ptr_set_release",
+   "rust_helper_lwq_llist_del_all",
+   "rust_helper_lwq_llist_empty",
+   "rust_helper_lwq_lwq_empty"
+  ]
  },
  "lib/math/cordic": {
   "verdict": "div",
@@ -1913,47 +1315,69 @@
   "verdict": "no-oracle"
  },
  "lib/memcat_p": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 0,
+  "mu": 0,
+  "xd": 3,
+  "md_list": [],
+  "xd_list": [
+   "__memcat_p_exit",
+   "__memcat_p_init",
+   "__memcat_p_initcall"
+  ]
  },
  "lib/memregion": {
   "verdict": "no-oracle"
  },
  "lib/memweight": {
-  "verdict": "no-oracle"
- },
- "lib/min_heap": {
-  "verdict": "no-oracle"
- },
- "lib/muldi3": {
-  "verdict": "no-oracle"
- },
- "lib/net_utils": {
-  "verdict": "no-oracle"
- },
- "lib/nlattr": {
-  "verdict": "MATCH"
- },
- "lib/nmi_backtrace": {
   "verdict": "div",
   "md": 0,
-  "mu": 0,
-  "xd": 4,
+  "mu": 2,
+  "xd": 3,
   "md_list": [],
   "xd_list": [
-   "nbtstr_plain",
-   "nbtstr_sending",
-   "nbtstr_skip",
-   "nbtstr_timeout"
+   "__memweight_exit",
+   "__memweight_init",
+   "__memweight_initcall"
   ]
  },
+ "lib/min_heap": {
+  "verdict": "MATCH"
+ },
+ "lib/muldi3": {
+  "verdict": "MATCH"
+ },
+ "lib/net_utils": {
+  "verdict": "div",
+  "md": 0,
+  "mu": 2,
+  "xd": 0,
+  "md_list": [],
+  "xd_list": []
+ },
+ "lib/nmi_backtrace": {
+  "verdict": "MATCH"
+ },
  "lib/objpool": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_atomic_ptr_read",
+   "rust_helper_atomic_ptr_set",
+   "rust_helper_atomic_read",
+   "rust_helper_atomic_read_acquire"
+  ]
  },
  "lib/oid_registry": {
   "verdict": "no-oracle"
  },
  "lib/once": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_IS_ERR",
+   "rust_helper_get_task_struct",
+   "rust_helper_once_bug_on_key_disabled",
+   "rust_helper_once_init_work"
+  ]
  },
  "lib/packing": {
   "verdict": "no-oracle"
@@ -1979,25 +1403,74 @@
   "verdict": "no-oracle"
  },
  "lib/parser": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 1,
+  "mu": 4,
+  "xd": 3,
+  "md_list": [
+   "match_number"
+  ],
+  "xd_list": [
+   "__parser_exit",
+   "__parser_init",
+   "__parser_initcall"
+  ]
  },
  "lib/percpu-refcount": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_kzalloc",
+   "rust_helper_pcpu_alloc_percpu_gfp",
+   "rust_helper_pcpu_atomic_inc_return",
+   "rust_helper_pcpu_atomic_long_add"
+  ]
  },
  "lib/percpu_counter": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_WARN_ON",
+   "rust_helper_kmalloc_track_caller",
+   "rust_helper_list_add",
+   "rust_helper_list_del"
+  ]
  },
  "lib/plist": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 1,
+  "mu": 0,
+  "xd": 3,
+  "md_list": [
+   "list_add_tail"
+  ],
+  "xd_list": [
+   "__plist_exit",
+   "__plist_init",
+   "__plist_initcall"
+  ]
  },
  "lib/random32": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_atomic_read",
+   "rust_helper_atomic_set"
+  ]
  },
  "lib/ratelimit": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_atomic_dec_return",
+   "rust_helper_atomic_inc",
+   "rust_helper_atomic_read",
+   "rust_helper_atomic_set"
+  ]
  },
  "lib/rbtree": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_atomic_ptr_read",
+   "rust_helper_atomic_ptr_set",
+   "rust_helper_atomic_ptr_set_release"
+  ]
  },
  "lib/rbtree_test": {
   "verdict": "shim",
@@ -2008,34 +1481,105 @@
   ]
  },
  "lib/rcuref": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_atomic_read",
+   "rust_helper_atomic_set",
+   "rust_helper_atomic_try_cmpxchg_release",
+   "rust_helper_rcuref_smp_acquire_after_ctrl_dep"
+  ]
  },
  "lib/refcount": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper___mutex_init",
+   "rust_helper___spin_lock_init",
+   "rust_helper_atomic_read",
+   "rust_helper_atomic_try_cmpxchg_release"
+  ]
  },
  "lib/rhashtable": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_ERR_PTR",
+   "rust_helper_IS_ERR",
+   "rust_helper_PTR_ERR",
+   "rust_helper___spin_lock_init"
+  ]
  },
  "lib/scatterlist": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_align_down_uint",
+   "rust_helper_alloc_pages",
+   "rust_helper_bug",
+   "rust_helper_err_ptr"
+  ]
  },
  "lib/seq_buf": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_BUG",
+   "rust_helper_IS_ERR",
+   "rust_helper_copy_to_user"
+  ]
  },
  "lib/sg_split": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 2,
+  "mu": 0,
+  "xd": 0,
+  "md_list": [
+   "sg_calculate_split",
+   "sg_next"
+  ],
+  "xd_list": []
  },
  "lib/siphash": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 0,
+  "mu": 0,
+  "xd": 3,
+  "md_list": [],
+  "xd_list": [
+   "__siphash_exit",
+   "__siphash_init",
+   "__siphash_initcall"
+  ]
  },
  "lib/sort": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 2,
+  "mu": 0,
+  "xd": 3,
+  "md_list": [
+   "do_cmp",
+   "do_swap"
+  ],
+  "xd_list": [
+   "__sort_exit",
+   "__sort_init",
+   "__sort_initcall"
+  ]
  },
  "lib/string_helpers": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_IS_ERR",
+   "rust_helper_PTR_ERR",
+   "rust_helper_WARN_ON",
+   "rust_helper_devres_alloc"
+  ]
  },
  "lib/sys_info": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 1,
+  "mu": 1,
+  "xd": 0,
+  "md_list": [
+   "si_names"
+  ],
+  "xd_list": []
  },
  "lib/test_bitmap": {
   "verdict": "div",
@@ -2114,7 +1658,7 @@
  },
  "lib/test_parman": {
   "verdict": "div",
-  "md": 6,
+  "md": 4,
   "mu": 2,
   "xd": 3,
   "md_list": [
@@ -2382,9 +1926,6 @@
    "__test_sort_initcall"
   ]
  },
- "lib/tests/usercopy_kunit": {
-  "verdict": "MATCH"
- },
  "lib/tests/uuid_kunit": {
   "verdict": "div",
   "md": 38,
@@ -2403,10 +1944,29 @@
   ]
  },
  "lib/textsearch": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 4,
+  "mu": 5,
+  "xd": 0,
+  "md_list": [
+   "get_linear_data",
+   "lookup_ts_algo",
+   "ts_mod_lock",
+   "ts_ops"
+  ],
+  "xd_list": []
  },
  "lib/timerqueue": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 0,
+  "mu": 0,
+  "xd": 3,
+  "md_list": [],
+  "xd_list": [
+   "__timerqueue_exit",
+   "__timerqueue_init",
+   "__timerqueue_initcall"
+  ]
  },
  "lib/ts_bm": {
   "verdict": "no-oracle"
@@ -2418,13 +1978,13 @@
   "verdict": "no-oracle"
  },
  "lib/ucmpdi2": {
-  "verdict": "no-oracle"
+  "verdict": "MATCH"
  },
  "lib/ucs2_string": {
   "verdict": "no-oracle"
  },
  "lib/union_find": {
-  "verdict": "no-oracle"
+  "verdict": "MATCH"
  },
  "lib/usercopy": {
   "verdict": "shim",
@@ -2436,7 +1996,19 @@
   ]
  },
  "lib/uuid": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 2,
+  "mu": 2,
+  "xd": 3,
+  "md_list": [
+   "__uuid_parse",
+   "si.0"
+  ],
+  "xd_list": [
+   "__uuid_exit",
+   "__uuid_init",
+   "__uuid_initcall"
+  ]
  },
  "lib/vsprintf": {
   "verdict": "div",
@@ -2452,27 +2024,28 @@
   "xd_list": []
  },
  "lib/win_minmax": {
-  "verdict": "no-oracle"
+  "verdict": "div",
+  "md": 0,
+  "mu": 0,
+  "xd": 3,
+  "md_list": [],
+  "xd_list": [
+   "__win_minmax_exit",
+   "__win_minmax_init",
+   "__win_minmax_initcall"
+  ]
  },
  "lib/xarray": {
-  "verdict": "no-oracle"
+  "verdict": "shim",
+  "shims": [
+   "rust_helper_kmalloc_track_caller",
+   "rust_helper_xa_bitmap_clear",
+   "rust_helper_xa_bitmap_empty",
+   "rust_helper_xa_bitmap_fill"
+  ]
  },
  "lib/xxhash": {
   "verdict": "no-oracle"
- },
- "lib/xz/xz_dec_bcj": {
-  "verdict": "div",
-  "md": 2,
-  "mu": 0,
-  "xd": 2,
-  "md_list": [
-   "mask_to_allowed_status.0",
-   "mask_to_bit_num.1"
-  ],
-  "xd_list": [
-   "bcj_mask_to_allowed_status",
-   "bcj_mask_to_bit_num"
-  ]
  },
  "lib/xz/xz_dec_stream": {
   "verdict": "div",
@@ -2484,41 +2057,6 @@
    "xzs_footer_magic",
    "xzs_header_magic"
   ]
- },
- "lib/zlib_inflate/inffast": {
-  "verdict": "MATCH"
- },
- "lib/zlib_inflate/inflate": {
-  "verdict": "div",
-  "md": 5,
-  "mu": 0,
-  "xd": 0,
-  "md_list": [
-   "distfix.0",
-   "lenfix.1",
-   "order.2",
-   "zlib_adler32"
-  ],
-  "xd_list": []
- },
- "lib/zlib_inflate/inflate_syms": {
-  "verdict": "MATCH"
- },
- "lib/zlib_inflate/infutil": {
-  "verdict": "MATCH"
- },
- "lib/zstd/common/entropy_common": {
-  "verdict": "div",
-  "md": 4,
-  "mu": 0,
-  "xd": 0,
-  "md_list": [
-   "FSE_readNCount_body_bmi2",
-   "FSE_readNCount_body_default",
-   "HUF_readStats_body_bmi2",
-   "HUF_readStats_body_default"
-  ],
-  "xd_list": []
  },
  "lib/zstd/common/fse_decompress": {
   "verdict": "div",
@@ -2533,54 +2071,11 @@
   ],
   "xd_list": []
  },
- "lib/zstd/decompress/zstd_decompress": {
-  "verdict": "MATCH"
- },
- "lib/zstd/decompress/zstd_decompress_block": {
-  "verdict": "MATCH"
- },
- "lib/zstd/zstd_decompress_module": {
-  "verdict": "MATCH"
- },
- "mm/backing-dev": {
-  "verdict": "MATCH"
- },
- "mm/debug": {
-  "verdict": "div",
-  "md": 1,
-  "mu": 0,
-  "xd": 118,
-  "md_list": [
-   "__dump_page"
-  ],
-  "xd_list": [
-   "str_0",
-   "str_11d",
-   "str_138",
-   "str_13e"
-  ]
- },
- "mm/dmapool": {
-  "verdict": "div",
-  "md": 3,
-  "mu": 0,
-  "xd": 3,
-  "md_list": [
-   "__list_del_entry",
-   "dmam_pool_match",
-   "dmam_pool_release"
-  ],
-  "xd_list": [
-   "dmapool_fmt_busy",
-   "dmapool_func_dmam_pool_release",
-   "dmapool_str_pools"
-  ]
- },
  "mm/execmem": {
   "verdict": "div",
   "md": 8,
   "mu": 0,
-  "xd": 5,
+  "xd": 3,
   "md_list": [
    "__execmem_cache_free",
    "_rs.1",
@@ -2588,20 +2083,10 @@
    "execmem_cache"
   ],
   "xd_list": [
-   "execmem_fmt_alloc_warn",
-   "execmem_fmt_invalid_crit",
    "execmem_ro_after_storage",
-   "execmem_vmalloc_impl"
+   "execmem_vmalloc_impl",
+   "execmem_vmap_impl"
   ]
- },
- "mm/filemap": {
-  "verdict": "MATCH"
- },
- "mm/folio": {
-  "verdict": "MATCH"
- },
- "mm/gup": {
-  "verdict": "MATCH"
  },
  "mm/interval_tree": {
   "verdict": "div",
@@ -2616,25 +2101,6 @@
   ],
   "xd_list": []
  },
- "mm/memblock": {
-  "verdict": "MATCH"
- },
- "mm/mempool": {
-  "verdict": "div",
-  "md": 2,
-  "mu": 0,
-  "xd": 9,
-  "md_list": [
-   "__check_element",
-   "__poison_element"
-  ],
-  "xd_list": [
-   "str_bug_poison",
-   "str_cont_hex",
-   "str_cont_nl",
-   "str_dots"
-  ]
- },
  "mm/mincore": {
   "verdict": "div",
   "md": 7,
@@ -2648,136 +2114,6 @@
   ],
   "xd_list": []
  },
- "mm/mm_init": {
-  "verdict": "MATCH"
- },
- "mm/mmu_gather": {
-  "verdict": "div",
-  "md": 5,
-  "mu": 0,
-  "xd": 0,
-  "md_list": [
-   "__pagetable_free",
-   "__tlb_remove_table_one_rcu",
-   "__tlb_reset_range",
-   "tlb_remove_table_rcu"
-  ],
-  "xd_list": []
- },
- "mm/mprotect": {
-  "verdict": "MATCH"
- },
- "mm/mremap": {
-  "verdict": "MATCH"
- },
- "mm/mseal": {
-  "verdict": "div",
-  "md": 4,
-  "mu": 0,
-  "xd": 0,
-  "md_list": [
-   "__func__.0",
-   "__mseal_range",
-   "_rs.1",
-   "mseal_range"
-  ],
-  "xd_list": []
- },
- "mm/oom_kill": {
-  "verdict": "MATCH"
- },
- "mm/page-writeback": {
-  "verdict": "MATCH"
- },
- "mm/page_alloc": {
-  "verdict": "MATCH"
- },
- "mm/pagewalk": {
-  "verdict": "MATCH"
- },
- "mm/percpu": {
-  "verdict": "MATCH"
- },
- "mm/readahead": {
-  "verdict": "MATCH"
- },
- "mm/rmap": {
-  "verdict": "MATCH"
- },
- "mm/shmem": {
-  "verdict": "MATCH"
- },
- "mm/show_mem": {
-  "verdict": "div",
-  "md": 1,
-  "mu": 0,
-  "xd": 0,
-  "md_list": [
-   "types.0"
-  ],
-  "xd_list": []
- },
- "mm/shrinker": {
-  "verdict": "div",
-  "md": 1,
-  "mu": 0,
-  "xd": 2,
-  "md_list": [
-   "shrinker_free_rcu_cb"
-  ],
-  "xd_list": [
-   "shrinker_fmt_warn",
-   "shrinker_wait_name"
-  ]
- },
- "mm/slab_common": {
-  "verdict": "MATCH"
- },
- "mm/slub": {
-  "verdict": "MATCH"
- },
- "mm/sparse": {
-  "verdict": "div",
-  "md": 1,
-  "mu": 0,
-  "xd": 3,
-  "md_list": [
-   "__nr_to_section"
-  ],
-  "xd_list": [
-   "fmt_sparse_index_alloc",
-   "fmt_sparse_memmap",
-   "fmt_sparse_usemap"
-  ]
- },
- "mm/sparse-vmemmap": {
-  "verdict": "MATCH"
- },
- "mm/truncate": {
-  "verdict": "MATCH"
- },
- "mm/util": {
-  "verdict": "MATCH"
- },
- "mm/vma": {
-  "verdict": "MATCH"
- },
- "mm/vma_init": {
-  "verdict": "div",
-  "md": 1,
-  "mu": 2,
-  "xd": 0,
-  "md_list": [
-   "vm_area_cachep"
-  ],
-  "xd_list": []
- },
- "mm/vmalloc": {
-  "verdict": "MATCH"
- },
- "mm/vmscan": {
-  "verdict": "MATCH"
- },
  "mm/workingset": {
   "verdict": "div",
   "md": 0,
@@ -2790,200 +2126,5 @@
    "Lws_print",
    "Lws_reg"
   ]
- },
- "net/core/datagram": {
-  "verdict": "MATCH"
- },
- "net/core/dev": {
-  "verdict": "MATCH"
- },
- "net/core/dev_addr_lists": {
-  "verdict": "MATCH"
- },
- "net/core/dev_api": {
-  "verdict": "MATCH"
- },
- "net/core/dev_ioctl": {
-  "verdict": "MATCH"
- },
- "net/core/dst": {
-  "verdict": "MATCH"
- },
- "net/core/fib_notifier": {
-  "verdict": "MATCH"
- },
- "net/core/filter": {
-  "verdict": "MATCH"
- },
- "net/core/flow_dissector": {
-  "verdict": "MATCH"
- },
- "net/core/flow_offload": {
-  "verdict": "MATCH"
- },
- "net/core/gen_estimator": {
-  "verdict": "MATCH"
- },
- "net/core/gen_stats": {
-  "verdict": "MATCH"
- },
- "net/core/gro": {
-  "verdict": "MATCH"
- },
- "net/core/link_watch": {
-  "verdict": "MATCH"
- },
- "net/core/neighbour": {
-  "verdict": "MATCH"
- },
- "net/core/net-sysfs": {
-  "verdict": "MATCH"
- },
- "net/core/netdev-genl": {
-  "verdict": "MATCH"
- },
- "net/core/netdev-genl-gen": {
-  "verdict": "MATCH"
- },
- "net/core/netdev_rx_queue": {
-  "verdict": "MATCH"
- },
- "net/core/netdev_work": {
-  "verdict": "MATCH"
- },
- "net/core/rtnetlink": {
-  "verdict": "MATCH"
- },
- "net/core/scm": {
-  "verdict": "MATCH"
- },
- "net/core/skbuff": {
-  "verdict": "MATCH"
- },
- "net/core/sock": {
-  "verdict": "MATCH"
- },
- "net/core/sock_diag": {
-  "verdict": "MATCH"
- },
- "net/core/sock_reuseport": {
-  "verdict": "MATCH"
- },
- "net/core/stream": {
-  "verdict": "MATCH"
- },
- "net/core/tso": {
-  "verdict": "MATCH"
- },
- "net/core/utils": {
-  "verdict": "MATCH"
- },
- "net/core/xdp": {
-  "verdict": "MATCH"
- },
- "net/ethernet/eth": {
-  "verdict": "MATCH"
- },
- "net/ethtool/bitset": {
-  "verdict": "MATCH"
- },
- "net/ethtool/cabletest": {
-  "verdict": "MATCH"
- },
- "net/ethtool/channels": {
-  "verdict": "MATCH"
- },
- "net/ethtool/cmis_cdb": {
-  "verdict": "MATCH"
- },
- "net/ethtool/cmis_fw_update": {
-  "verdict": "MATCH"
- },
- "net/ethtool/coalesce": {
-  "verdict": "MATCH"
- },
- "net/ethtool/common": {
-  "verdict": "MATCH"
- },
- "net/ethtool/eeprom": {
-  "verdict": "MATCH"
- },
- "net/ethtool/features": {
-  "verdict": "MATCH"
- },
- "net/ethtool/fec": {
-  "verdict": "MATCH"
- },
- "net/ethtool/linkmodes": {
-  "verdict": "MATCH"
- },
- "net/ethtool/mm": {
-  "verdict": "MATCH"
- },
- "net/ethtool/module": {
-  "verdict": "MATCH"
- },
- "net/ethtool/mse": {
-  "verdict": "MATCH"
- },
- "net/ethtool/netlink": {
-  "verdict": "MATCH"
- },
- "net/ethtool/pause": {
-  "verdict": "MATCH"
- },
- "net/ethtool/privflags": {
-  "verdict": "MATCH"
- },
- "net/ethtool/pse-pd": {
-  "verdict": "MATCH"
- },
- "net/ethtool/rings": {
-  "verdict": "MATCH"
- },
- "net/ethtool/rss": {
-  "verdict": "MATCH"
- },
- "net/ethtool/stats": {
-  "verdict": "MATCH"
- },
- "net/ethtool/strset": {
-  "verdict": "MATCH"
- },
- "net/ethtool/tsconfig": {
-  "verdict": "MATCH"
- },
- "net/ethtool/tsinfo": {
-  "verdict": "MATCH"
- },
- "net/ethtool/tunnels": {
-  "verdict": "MATCH"
- },
- "net/ethtool/wol": {
-  "verdict": "MATCH"
- },
- "net/ipv6/addrconf_core": {
-  "verdict": "MATCH"
- },
- "net/netlink/af_netlink": {
-  "verdict": "MATCH"
- },
- "net/netlink/genetlink": {
-  "verdict": "MATCH"
- },
- "net/netlink/policy": {
-  "verdict": "MATCH"
- },
- "net/sched/sch_generic": {
-  "verdict": "MATCH"
- },
- "net/sched/sch_mq": {
-  "verdict": "MATCH"
- },
- "net/socket": {
-  "verdict": "MATCH"
- },
- "security/commoncap": {
-  "verdict": "MATCH"
  }
 }

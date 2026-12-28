@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Regenerate C oracle objects for wired rust units lacking them.
+
+The oracle objects in kernel-build-env/build were produced Dec-24 by compiling
+the (then-present) C files in the integrated tree with clang, using the exact
+commands preserved in the kbuild .cmd files. When a unit's C file was fully
+replaced by its rust port, both the C source and its oracle object vanished,
+leaving the artifact unvalidatable.
+
+This tool reconstructs those oracles: it takes the .cmd template of a sibling
+object in the same directory (same Makefile flags), substitutes the pristine
+upstream source (extracted from the release tarball), and compiles with cwd
+set to the build dir so generated headers resolve identically.
+
+Usage: regen_oracle.py UNIT_PATH [UNIT_PATH...]
+  e.g. regen_oracle.py lib/idr kernel/notifier
+Output: build/<unit>.o plus a verification report.
+"""
+import os, re, subprocess, sys
+
+BUILD = '/home/nixon/kernel-build-env/build'
+PRISTINE = '/home/nixon/pristine-7.3.7-extract/linux-7.3.7'
+TREE = '/home/nixon/kernel-build-env/tree'
+
+def find_template(unit):
+    """Find a sibling .cmd file in the same directory to use as flag template."""
+    d = os.path.dirname(unit)
+    cmddir = os.path.join(BUILD, d)
+    if not os.path.isdir(cmddir):
+        return None
+    cands = []
+    for f in sorted(os.listdir(cmddir)):
+        if f.startswith('.') and f.endswith('.o.cmd') and '_rust' not in f:
+            cands.append(os.path.join(cmddir, f))
+    # prefer plain-object compile commands over module post-processing steps
+    for c in cands:
+        if not c.endswith('.mod.o.cmd'):
+            return c
+    return cands[0] if cands else None
+
+def regen(unit):
+    base = os.path.basename(unit)
+    src = os.path.join(PRISTINE, unit + '.c')
+    if not os.path.exists(src):
+        return ('no-pristine-source', None)
+    tmpl = find_template(unit)
+    if not tmpl:
+        return ('no-template', None)
+    line = open(tmpl).readline()
+    if ':=' not in line:
+        return ('bad-template', None)
+    cmd = line.split(':=', 1)[1].strip()
+    # oracle-era clang is the custom LLVM build, not the system compiler
+    cmd = re.sub(r'^clang\b', '/home/nixon/kernel-build-env/llvm/bin/clang', cmd)
+    tbase = os.path.basename(tmpl)[1:-len('.o.cmd')]
+    # substitute per-file parameters: dep output, modfile/basename/modname, output, source
+    cmd = re.sub(r'-Wp,-MMD,\S+', f'-Wp,-MMD,{os.path.dirname(unit)}/.{base}.o.d', cmd)
+    cmd = re.sub(r'-DKBUILD_MODFILE=\'"[^"]*"\'', f'-DKBUILD_MODFILE=\'"{unit}\'"', cmd)
+    cmd = re.sub(r'-DKBUILD_BASENAME=\'"[^"]*"\'', f'-DKBUILD_BASENAME=\'"{base}\'"', cmd)
+    cmd = re.sub(r'-DKBUILD_MODNAME=\'"[^"]*"\'', f'-DKBUILD_MODNAME=\'"{base}\'"', cmd)
+    cmd = re.sub(r'-D__KBUILD_MODNAME=\S+', f'-D__KBUILD_MODNAME={base}', cmd)
+    # the .cmd line is `compile ; objtool` — split the stages
+    stages = [st.strip() for st in cmd.split(';')]
+    comp = stages[0]
+    comp = re.sub(r'-c -o \S+ \S+\.c\s*$', f'-c -o {unit}.o {src}', comp)
+    if src not in comp:
+        return ('substitution-failed', None)
+    r = subprocess.run(comp, shell=True, cwd=BUILD, capture_output=True, text=True)
+    if r.returncode != 0:
+        return ('compile-failed', r.stderr[-300:])
+    # apply objtool with the original arguments if the pipeline used it
+    if len(stages) > 1 and 'objtool' in stages[1]:
+        ot = stages[1]
+        ot = re.sub(r'\S+\.(mod\.)?o\s*$', f'{unit}.o', ot)
+        ot = re.sub(r'(\S*objtool\S*)\s+', lambda m: os.path.join(BUILD, 'tools/objtool/objtool') + ' ', ot, count=1) if 'objtool/objtool' not in ot else ot
+        r2 = subprocess.run(ot, shell=True, cwd=BUILD, capture_output=True, text=True)
+        # objtool failure is non-fatal for interface validation
+    out = os.path.join(BUILD, unit + '.o')
+    if os.path.exists(out):
+        return ('ok', out)
+    return ('output-missing', None)
+
+def main():
+    results = {}
+    for unit in sys.argv[1:]:
+        st, info = regen(unit)
+        results[unit] = st
+        print(f"{unit}: {st}" + (f" — {info}" if info and st != 'ok' else ''))
+    return results
+
+if __name__ == '__main__':
+    main()

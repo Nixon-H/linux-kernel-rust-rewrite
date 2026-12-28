@@ -3334,3 +3334,21 @@ Wave-12 empirical proof: pass:4/4 both suites, 171/171 zero failures zero faults
 Forensic process eliminated: spinlock, mmap_lock, try-catch, user_alloc,
 context_tracking, sleep_timeout, rwsem — all byte-or-semantics-verified innocent.
 kunit/device emission-repaired (export_name statics) — 460 validated genuine.
+
+## Oracle regeneration pipeline — dark frontier unlock (2025-12-28 11:45)
+
+Built tools/regen_oracle.py: reconstructs C oracle objects for wired units whose
+originals vanished when C sources were replaced. Method: extract .cmd compile
+commands from sibling objects (exact oracle-era flags), substitute pristine
+upstream source (extracted linux-7.3.7 tarball), compile with oracle-era clang
+(LLVM 23.1.7 at kernel-build-env/llvm/bin — NOT system clang 19), apply objtool
+stage. Validated end-to-end: regenerated oracles produce correct gate diagnostics
+(md/xd zero on interface-aligned units, shim detection working).
+
+Results: 86/179 regenerated. Remaining classes: module-compile paths (43 —
+ld -r/mod.o pipeline needs deeper replication), no-template (21), rust-native
+units correctly excluded (10 — execution-environment code not translations).
+Mass validation of dark frontier: 20 MATCH immediately validated — including
+boot-critical decompress_unlzma, crypto curve25519/poly1305, nmi_backtrace.
+480 validated genuine. Honest dark-frontier assessment: 67 shim-contaminated
+(higher density than first frontier — expected), 93 div, 72 still no-oracle.
