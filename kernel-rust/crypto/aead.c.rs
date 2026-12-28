@@ -514,6 +514,7 @@ unsafe extern "C" fn crypto_aead_free_instance(inst: *mut crypto_instance) {
 }
 
 /// crypto_aead_type — exact const static.
+#[export_name = "crypto_aead_type"]
 static crypto_aead_type: crypto_type = crypto_type {
     ctxsize: None,
     extsize: Some(crypto_alg_extsize),

@@ -329,6 +329,7 @@ unsafe extern "C" fn crypto_kpp_free_instance(inst: *mut crypto_instance) {
 
 /// crypto_kpp_type — exact const static. show/report NULL: config-gated
 /// out exactly as upstream's omitted initializers (object-verified zeros).
+#[export_name = "crypto_kpp_type"]
 static crypto_kpp_type: crypto_type = crypto_type {
     ctxsize: None,
     extsize: Some(crypto_alg_extsize),
