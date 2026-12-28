@@ -420,11 +420,11 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                             break;
                         } else if op & 64 == 0 {
                             /* second-level distance code */
-                            this = read_code(dcode.add(
+                            this = *dcode.add(
                                 (this.val as u32).wrapping_add(
                                     (hold as u32) & 1u32.wrapping_shl(op).wrapping_sub(1),
                                 ) as usize,
-                            ));
+                            );
                             continue;
                         } else {
                             core::arch::asm!(
@@ -439,11 +439,11 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                     }
                 } else if op & 64 == 0 {
                     /* second-level length code */
-                    this = read_code(lcode.add(
+                    this = *lcode.add(
                         (this.val as u32).wrapping_add(
                             (hold as u32) & 1u32.wrapping_shl(op).wrapping_sub(1),
                         ) as usize,
-                    ));
+                    );
                     continue 'dolen;
                 } else if op & 32 != 0 {
                     /* end-of-block */
