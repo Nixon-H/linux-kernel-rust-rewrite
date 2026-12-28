@@ -34,6 +34,12 @@ def artifact_globals(path):
     except Exception:
         return []
     names = []
+    # transcription paradigm: .globl directives inside global_asm!
+    for m in re.finditer(r'\.globl\s+(\w+)', s):
+        names.append(m.group(1))
+    # export_name emissions: #[export_name = "sym"]
+    for m in re.finditer(r'#\[export_name = "(\w+)"\]', s):
+        names.append(m.group(1))
     # fn emissions: #[no_mangle] ... extern "C" fn NAME
     for m in re.finditer(r'#\[no_mangle\][^;{]{0,200}?extern "C" fn (\w+)', s):
         names.append(m.group(1))
@@ -56,6 +62,12 @@ for root, _, files in os.walk(f'{REPO}/kernel-rust'):
             continue
         globals_ = artifact_globals(os.path.join(root, f))
         targets = sorted(set(globals_) & locs)
+        # builtin wiring can never expose module entry points — every module-style
+        # object emits init_module/cleanup_module as global; linked builtin they
+        # collide across objects. Force-localize them whenever the artifact emits.
+        for ep in ('init_module', 'cleanup_module'):
+            if ep in globals_ and ep not in targets:
+                targets.append(ep)
         # list filename must match the kbuild object basename: <base>_rust.o → <base>_rust.list
         base = os.path.basename(unit) + '_rust'
         if targets:
