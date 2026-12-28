@@ -311,7 +311,7 @@ struct OtContext {
     rcu: bindings::callback_head,
 }
 
-type OtWorkerFn = unsafe fn(*mut OtItem, i32);
+type OtWorkerFn = unsafe extern "C" fn(*mut OtItem, i32);
 
 /// per-cpu worker — exact upstream layout.
 #[repr(C)]
