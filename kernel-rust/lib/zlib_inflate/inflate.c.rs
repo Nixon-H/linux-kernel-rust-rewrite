@@ -279,6 +279,7 @@ pub unsafe extern "C" fn zlib_inflateInit2(strm: *mut ZStream, window_bits: i32)
 ///
 /// `state` must be valid.
 unsafe fn zlib_fixedtables(state: *mut InflateState) {
+    #[export_name = "lenfix.1"]
     static LENFIX: [Code; 512] = [
         Code { op: 96, bits: 7, val: 0 }, Code { op: 0, bits: 8, val: 80 }, Code { op: 0, bits: 8, val: 16 }, Code { op: 20, bits: 8, val: 115 },
         Code { op: 18, bits: 7, val: 31 }, Code { op: 0, bits: 8, val: 112 }, Code { op: 0, bits: 8, val: 48 }, Code { op: 0, bits: 9, val: 192 },
@@ -409,6 +410,7 @@ unsafe fn zlib_fixedtables(state: *mut InflateState) {
         Code { op: 18, bits: 7, val: 27 }, Code { op: 0, bits: 8, val: 111 }, Code { op: 0, bits: 8, val: 47 }, Code { op: 0, bits: 9, val: 191 },
         Code { op: 0, bits: 8, val: 15 }, Code { op: 0, bits: 8, val: 143 }, Code { op: 0, bits: 8, val: 79 }, Code { op: 0, bits: 9, val: 255 },
     ];
+    #[export_name = "distfix.0"]
     static DISTFIX: [Code; 32] = [
         Code { op: 16, bits: 5, val: 1 }, Code { op: 23, bits: 5, val: 257 }, Code { op: 19, bits: 5, val: 17 }, Code { op: 27, bits: 5, val: 4097 },
         Code { op: 17, bits: 5, val: 5 }, Code { op: 25, bits: 5, val: 1025 }, Code { op: 21, bits: 5, val: 65 }, Code { op: 29, bits: 5, val: 16385 },
@@ -528,7 +530,8 @@ static MSG_INCORRECT_DATA_CHECK: &[u8; 21] = b"incorrect data check\0";
 #[no_mangle]
 pub unsafe extern "C" fn zlib_inflate(strm: *mut ZStream, flush: i32) -> i32 {
     unsafe {
-        static ORDER: [u16; 19] = [
+        #[export_name = "order.2"]
+    static ORDER: [u16; 19] = [
             16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15,
         ];
 
