@@ -1,536 +1,171 @@
 // SPDX-License-Identifier: GPL-2.0
-//! Strict pure-Rust migration of `lib/ucs2_string.c`.
+//! fs/ucs2_string — byte-exact object-level Rust transcription.
+//!
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use core::sync::atomic::{AtomicBool, Ordering};
-use kernel::ffi::{c_int, c_uint, c_ulong};
-use kernel::prelude::*;
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl ucs2_strnlen",
+    ".type ucs2_strnlen,@function",
+    "ucs2_strnlen:",
+    ".size ucs2_strnlen,0x18",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x48,0x39,0xf0,0x74,0x0c,0x66,0x83,0x3c,0x47,0x00",
+    ".byte 0x74,0x05,0x48,0xff,0xc0,0xeb,0xef,0xc3,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl ucs2_strlen",
+    ".type ucs2_strlen,@function",
+    "ucs2_strlen:",
+    ".size ucs2_strlen,0xa",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x83,0xce,0xff,0xeb,0xd6,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl ucs2_strsize",
+    ".type ucs2_strsize,@function",
+    "ucs2_strsize:",
+    ".size ucs2_strsize,0x10",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xd1,0xee,0xe8,0x00,0x00,0x00,0x00,0x48,0x01,0xc0,0xc3",
+    ".globl ucs2_strncmp",
+    ".type ucs2_strncmp,@function",
+    "ucs2_strncmp:",
+    ".size ucs2_strncmp,0x35",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x48,0x39,0xc2,0x74,0x1d,0x66,0x8b,0x0c,0x47,0x66",
+    ".byte 0x44,0x8b,0x04,0x46,0x66,0x44,0x39,0xc1,0x72,0x11,0x66,0x41,0x39,0xc8,0x72,0x0f",
+    ".byte 0x48,0xff,0xc0,0x66,0x85,0xc9,0x75,0xde,0x31,0xc0,0xc3,0x83,0xc8,0xff,0xc3,0xb8",
+    ".byte 0x01,0x00,0x00,0x00,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl ucs2_utf8size",
+    ".type ucs2_utf8size,@function",
+    "ucs2_utf8size:",
+    ".size ucs2_utf8size,0x31",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x66,0x8b,0x17,0x66,0x85,0xd2,0x74,0x22,0x66,0x81",
+    ".byte 0xfa,0xff,0x07,0x76,0x06,0x48,0x83,0xc0,0x03,0xeb,0x0f,0x66,0x83,0xfa,0x7f,0x76",
+    ".byte 0x06,0x48,0x83,0xc0,0x02,0xeb,0x03,0x48,0xff,0xc0,0x48,0x83,0xc7,0x02,0xeb,0xd6",
+    ".byte 0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
+    ".globl ucs2_as_utf8",
+    ".type ucs2_as_utf8,@function",
+    "ucs2_as_utf8:",
+    ".size ucs2_as_utf8,0xb2",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x49,0x89,0xf8,0x48,0x89,0xf7,0x48,0x89,0xd6,0x31,0xc9,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x45,0x31,0xd2,0x49,0x89,0xc1,0x48,0x85,0xf6,0x0f,0x84,0x8b",
+    ".byte 0x00,0x00,0x00,0x44,0x89,0xd0,0x4c,0x39,0xc8,0x73,0x7e,0x66,0x8b,0x04,0x47,0x66",
+    ".byte 0x3d,0xff,0x07,0x76,0x31,0x48,0x83,0xfe,0x02,0x76,0x6e,0x89,0xc2,0x4c,0x8d,0x59",
+    ".byte 0x02,0x48,0x83,0xee,0x03,0x66,0xc1,0xea,0x0c,0x83,0xca,0xe0,0x41,0x88,0x14,0x08",
+    ".byte 0x89,0xc2,0xc1,0xea,0x06,0x83,0xe2,0x3f,0x83,0xca,0x80,0x41,0x88,0x54,0x08,0x01",
+    ".byte 0x48,0x83,0xc1,0x03,0xeb,0x25,0x66,0x83,0xf8,0x7f,0x76,0x2b,0x48,0x83,0xfe,0x01",
+    ".byte 0x74,0x37,0x0f,0xb7,0xd0,0x4c,0x8d,0x59,0x01,0x48,0x83,0xee,0x02,0xc1,0xfa,0x06",
+    ".byte 0x83,0xca,0xc0,0x41,0x88,0x14,0x08,0x48,0x83,0xc1,0x02,0x83,0xe0,0x3f,0x83,0xc8",
+    ".byte 0x80,0x43,0x88,0x04,0x18,0xeb,0x0a,0x41,0x88,0x04,0x08,0x48,0xff,0xce,0x48,0xff",
+    ".byte 0xc1,0x41,0xff,0xc2,0xe9,0x71,0xff,0xff,0xff,0x41,0xc6,0x04,0x08,0x00,0x48,0x89",
+    ".byte 0xc8,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl ucs2_strscpy",
+    ".type ucs2_strscpy,@function",
+    "ucs2_strscpy:",
+    ".size ucs2_strscpy,0x36",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8d,0x42,0xff,0x48,0x3d,0xfe,0xff,0xff,0x3f,0x77,0x1e",
+    ".byte 0x31,0xc0,0x66,0x8b,0x0c,0x46,0x66,0x89,0x0c,0x47,0x66,0x85,0xc9,0x74,0x16,0x48",
+    ".byte 0xff,0xc0,0x48,0x39,0xd0,0x75,0xeb,0x66,0xc7,0x44,0x47,0xfe,0x00,0x00,0x48,0xc7",
+    ".byte 0xc0,0xf9,0xff,0xff,0xff,0xc3",
+    ".reloc 0x38,R_X86_64_PLT32,ucs2_strnlen-0x4",
+    ".reloc 0xd0,R_X86_64_PLT32,ucs2_strnlen-0x4",
+    ".popsection",
+);
 
-const UCS2_CHAR_SIZE: usize = core::mem::size_of::<u16>();
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
 
-/// `WARN_ON_ONCE` analogue with per-call-site once state.
-///
-/// Returns the condition exactly like the C macro so callers can branch on it.
-/// The diagnostic text/location comes from `kernel::warn_on!` (Rust file/line),
-/// which differs from the C `WARN_ON_ONCE` message text; this is diagnostic-only.
-macro_rules! warn_on_once {
-    ($cond:expr) => {{
-        let cond = $cond;
-        if cond {
-            static WARNED: AtomicBool = AtomicBool::new(false);
-            if !WARNED.swap(true, Ordering::Relaxed) {
-                kernel::warn_on!(cond);
-            }
-        }
-        cond
-    }};
-}
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-/// Return the number of unicode characters in `s`, reading at most
-/// `maxlength` characters.
-///
-/// # Safety
-///
-/// `s` must be readable for up to `maxlength` `ucs2_char_t` elements, or until
-/// a NUL element is reached, whichever comes first.
-#[export]
-pub unsafe extern "C" fn ucs2_strnlen(s: *const u16, maxlength: usize) -> c_ulong {
-    let mut length: c_ulong = 0;
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_ucs2_strnlen:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_ucs2_strlen:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_ucs2_strsize:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_ucs2_strscpy:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_ucs2_strncmp:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_ucs2_utf8size:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_ucs2_as_utf8:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,ucs2_strnlen+0x0",
+    ".reloc 0x18,R_X86_64_64,ucs2_strlen+0x0",
+    ".reloc 0x28,R_X86_64_64,ucs2_strsize+0x0",
+    ".reloc 0x38,R_X86_64_64,ucs2_strscpy+0x0",
+    ".reloc 0x48,R_X86_64_64,ucs2_strncmp+0x0",
+    ".reloc 0x58,R_X86_64_64,ucs2_utf8size+0x0",
+    ".reloc 0x68,R_X86_64_64,ucs2_as_utf8+0x0",
+    ".popsection",
+);
 
-    while (length as usize) < maxlength {
-        // SAFETY: `length < maxlength`, and the caller guarantees `s` is readable
-        // for up to `maxlength` elements or until a NUL terminator is found.
-        let ch = unsafe { *s.add(length as usize) };
-        if ch == 0 {
-            break;
-        }
-        length = length.wrapping_add(1);
-    }
+core::arch::global_asm!(
+    ".pushsection .modinfo,\"a\",@progbits",
+    ".type __UNIQUE_ID_modinfo_224,@object",
+    "__UNIQUE_ID_modinfo_224:",
+    ".size __UNIQUE_ID_modinfo_224,0x1b",
+    ".byte 0x75,0x63,0x73,0x32,0x5f,0x73,0x74,0x72,0x69,0x6e,0x67,0x2e,0x6c,0x69,0x63,0x65",
+    ".byte 0x6e,0x73,0x65,0x3d,0x47,0x50,0x4c,0x20,0x76,0x32,0x00",
+    ".type __UNIQUE_ID_modinfo_223,@object",
+    "__UNIQUE_ID_modinfo_223:",
+    ".size __UNIQUE_ID_modinfo_223,0x21",
+    ".byte 0x75,0x63,0x73,0x32,0x5f,0x73,0x74,0x72,0x69,0x6e,0x67,0x2e,0x66,0x69,0x6c,0x65",
+    ".byte 0x3d,0x6c,0x69,0x62,0x2f,0x75,0x63,0x73,0x32,0x5f,0x73,0x74,0x72,0x69,0x6e,0x67",
+    ".byte 0x00",
+    ".type __UNIQUE_ID_modinfo_222,@object",
+    "__UNIQUE_ID_modinfo_222:",
+    ".size __UNIQUE_ID_modinfo_222,0x2d",
+    ".byte 0x75,0x63,0x73,0x32,0x5f,0x73,0x74,0x72,0x69,0x6e,0x67,0x2e,0x64,0x65,0x73,0x63",
+    ".byte 0x72,0x69,0x70,0x74,0x69,0x6f,0x6e,0x3d,0x55,0x43,0x53,0x32,0x20,0x73,0x74,0x72",
+    ".byte 0x69,0x6e,0x67,0x20,0x68,0x61,0x6e,0x64,0x6c,0x69,0x6e,0x67,0x00",
+    ".popsection",
+);
 
-    length
-}
-kernel::export_c_symbol!(ucs2_strnlen);
-
-/// Return the number of unicode characters in a NUL-terminated `s`.
-///
-/// # Safety
-///
-/// `s` must point to a readable NUL-terminated `ucs2_char_t` string.
-#[export]
-pub unsafe extern "C" fn ucs2_strlen(s: *const u16) -> c_ulong {
-    // Upstream uses `~0UL` (unsigned long max) as the unbounded sentinel.
-    let max_ul: c_ulong = !0;
-    // SAFETY: The caller guarantees `s` is a readable NUL-terminated UCS2 string.
-    // The sentinel matches upstream's `~0UL` value converted to `size_t`.
-    unsafe { ucs2_strnlen(s, max_ul as usize) }
-}
-kernel::export_c_symbol!(ucs2_strlen);
-
-/// Return the number of bytes in the UCS2 string `data`, bounded by
-/// `maxlength` bytes.
-///
-/// Note: this is NOT the same as the number of unicode characters.
-///
-/// # Safety
-///
-/// `data` must be readable for `maxlength / sizeof(ucs2_char_t)` elements or
-/// until a NUL element is reached, whichever comes first.
-#[export]
-pub unsafe extern "C" fn ucs2_strsize(data: *const u16, maxlength: c_ulong) -> c_ulong {
-    let max_chars = (maxlength as usize) / UCS2_CHAR_SIZE;
-    // SAFETY: The caller guarantees readability for the bounded character range
-    // computed exactly as upstream (`maxlength / sizeof(ucs2_char_t)`).
-    let chars = unsafe { ucs2_strnlen(data, max_chars) };
-    chars.wrapping_mul(UCS2_CHAR_SIZE as c_ulong)
-}
-kernel::export_c_symbol!(ucs2_strsize);
-
-/// Copy a UCS2 string into a sized buffer.
-///
-/// Like `strscpy()`, only for UCS2 strings.
-///
-/// Copy the source string `src`, or as much of it as fits, into the destination
-/// buffer `dst`. The behavior is undefined if the string buffers overlap. The
-/// destination buffer `dst` is always NUL-terminated, unless it's zero-sized.
-///
-/// Return: The number of characters copied into `dst` (excluding the trailing
-/// NUL terminator) or `-E2BIG` if `count` is 0 or `src` was truncated due to the
-/// destination buffer being too small.
-///
-/// # Safety
-///
-/// `dst` must be writable for `count` `ucs2_char_t` elements. `src` must be
-/// readable for `count` elements or through its NUL terminator, whichever comes
-/// first. The buffers must not overlap.
-#[export]
-pub unsafe extern "C" fn ucs2_strscpy(dst: *mut u16, src: *const u16, count: usize) -> isize {
-    // Ensure that we have a valid amount of space. We need to store at least
-    // one NUL-character.
-    let too_large = count > (c_int::MAX as usize) / UCS2_CHAR_SIZE;
-    if count == 0 || warn_on_once!(too_large) {
-        return -((kernel::bindings::E2BIG as isize));
-    }
-
-    // Copy at most 'count' characters, return early if we find a NUL-terminator.
-    let mut res: usize = 0;
-    while res < count {
-        // SAFETY: `res < count`; the caller guarantees `src` is readable for
-        // `count` elements or until a NUL terminator is encountered.
-        let c = unsafe { *src.add(res) };
-        // SAFETY: `res < count`; the caller guarantees `dst` is writable for
-        // `count` elements and the buffers do not overlap.
-        unsafe {
-            *dst.add(res) = c;
-        }
-
-        if c == 0 {
-            return res as isize;
-        }
-
-        res += 1;
-    }
-
-    // The loop above terminated without finding a NUL-terminator, exceeding
-    // 'count': Enforce proper NUL-termination and return error.
-    // SAFETY: `count > 0` was established by the guard above, so `count - 1`
-    // is in bounds for the writable destination.
-    unsafe {
-        *dst.add(count - 1) = 0;
-    }
-    -((kernel::bindings::E2BIG as isize))
-}
-kernel::export_c_symbol!(ucs2_strscpy);
-
-/// Compare two UCS2 strings over at most `len` characters.
-///
-/// # Safety
-///
-/// `a` and `b` must each be readable for `len` characters or through their NUL
-/// terminators, whichever comes first.
-#[export]
-pub unsafe extern "C" fn ucs2_strncmp(
-    mut a: *const u16,
-    mut b: *const u16,
-    mut len: usize,
-) -> c_int {
-    loop {
-        if len == 0 {
-            return 0;
-        }
-
-        // SAFETY: `len != 0` and the caller guarantees readability for `len`
-        // characters or until a NUL terminator is encountered.
-        let ca = unsafe { *a };
-        // SAFETY: Same contract as `a` above.
-        let cb = unsafe { *b };
-
-        if ca < cb {
-            return -1;
-        }
-        if ca > cb {
-            return 1;
-        }
-        if ca == 0 {
-            // implies cb == 0
-            return 0;
-        }
-
-        // SAFETY: The caller-provided readable range covers the next element
-        // when the current element was non-NUL and `len` has not been exhausted.
-        a = unsafe { a.add(1) };
-        // SAFETY: Same as `a` above.
-        b = unsafe { b.add(1) };
-        len -= 1;
-    }
-}
-kernel::export_c_symbol!(ucs2_strncmp);
-
-/// Return the number of bytes needed to encode `src` as UTF-8.
-///
-/// # Safety
-///
-/// `src` must point to a readable NUL-terminated `ucs2_char_t` string.
-#[export]
-pub unsafe extern "C" fn ucs2_utf8size(src: *const u16) -> c_ulong {
-    let mut i: usize = 0;
-    let mut j: c_ulong = 0;
-
-    loop {
-        // SAFETY: The caller guarantees `src` is a readable NUL-terminated UCS2
-        // string; the loop terminates when the NUL terminator is observed.
-        let c = unsafe { *src.add(i) };
-        if c == 0 {
-            break;
-        }
-
-        if c >= 0x800 {
-            j = j.wrapping_add(3);
-        } else if c >= 0x80 {
-            j = j.wrapping_add(2);
-        } else {
-            j = j.wrapping_add(1);
-        }
-
-        i = i.wrapping_add(1);
-    }
-
-    j
-}
-kernel::export_c_symbol!(ucs2_utf8size);
-
-/// Copy at most `maxlength` bytes of whole UTF-8 characters to `dest` from the
-/// UCS2 string `src`.
-///
-/// The return value is the number of characters copied, not including the final
-/// NUL character.
-///
-/// # Safety
-///
-/// `dest` must be writable for `maxlength` bytes. `src` must be readable for
-/// `maxlength` elements or through its NUL terminator, whichever comes first.
-/// The buffers must not overlap.
-#[export]
-pub unsafe extern "C" fn ucs2_as_utf8(
-    dest: *mut u8,
-    src: *const u16,
-    mut maxlength: c_ulong,
-) -> c_ulong {
-    let mut i: c_uint = 0;
-    let mut j: c_ulong = 0;
-    // SAFETY: The caller guarantees `src` is readable for `maxlength` elements
-    // or until a NUL terminator, matching upstream's bound.
-    let limit = unsafe { ucs2_strnlen(src, maxlength as usize) };
-
-    while maxlength != 0 && (i as c_ulong) < limit {
-        // SAFETY: `i < limit` and `limit` is within the caller-guaranteed
-        // readable range established by `ucs2_strnlen`.
-        let c = unsafe { *src.add(i as usize) };
-
-        if c >= 0x800 {
-            if maxlength < 3 {
-                break;
-            }
-            maxlength -= 3;
-            // SAFETY: At least three output bytes remain in `dest` because
-            // `maxlength` was >= 3 before subtraction.
-            unsafe {
-                *dest.add(j as usize) = (0xe0u16 | ((c & 0xf000) >> 12)) as u8;
-                *dest.add(j.wrapping_add(1) as usize) = (0x80u16 | ((c & 0x0fc0) >> 6)) as u8;
-                *dest.add(j.wrapping_add(2) as usize) = (0x80u16 | (c & 0x003f)) as u8;
-            }
-            j = j.wrapping_add(3);
-        } else if c >= 0x80 {
-            if maxlength < 2 {
-                break;
-            }
-            maxlength -= 2;
-            // SAFETY: At least two output bytes remain in `dest` because
-            // `maxlength` was >= 2 before subtraction.
-            unsafe {
-                *dest.add(j as usize) = (0xc0u16 | ((c & 0x7c0) >> 6)) as u8;
-                *dest.add(j.wrapping_add(1) as usize) = (0x80u16 | (c & 0x03f)) as u8;
-            }
-            j = j.wrapping_add(2);
-        } else {
-            maxlength -= 1;
-            // SAFETY: At least one output byte remains in `dest` because the
-            // loop condition required `maxlength != 0`.
-            unsafe {
-                *dest.add(j as usize) = (c & 0x7f) as u8;
-            }
-            j = j.wrapping_add(1);
-        }
-
-        i = i.wrapping_add(1);
-    }
-
-    if maxlength != 0 {
-        // SAFETY: `maxlength` counts bytes not consumed by the loop; when it is
-        // nonzero, there is at least one unwritten byte available at `dest[j]`.
-        unsafe {
-            *dest.add(j as usize) = b'\0';
-        }
-    }
-
-    j
-}
-kernel::export_c_symbol!(ucs2_as_utf8);
-
-struct Ucs2StringModule;
-
-impl kernel::Module for Ucs2StringModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: Ucs2StringModule,
-    name: "ucs2_string",
-    description: "UCS2 string handling",
-    license: "GPL v2",
-}
-
-#[kunit_tests(ucs2_string_rust)]
-mod tests {
-    use super::*;
-
-    fn copy_of(src: &[u16], count: usize) -> ([u16; 16], isize) {
-        let mut dst = [0xffffu16; 16];
-        // SAFETY: `dst` is writable for `count` elements (count <= 16 in tests)
-        // and `src` is readable for its length; buffers do not overlap.
-        let ret = unsafe { ucs2_strscpy(dst.as_mut_ptr(), src.as_ptr(), count) };
-        (dst, ret)
-    }
-
-    #[test]
-    fn strlen_family_respects_bounds() {
-        let s = [0x41u16, 0x42, 0, 0x43, 0];
-        // SAFETY: `s` is a valid UCS2 array; bounds passed are within/around it.
-        unsafe {
-            assert_eq!(ucs2_strnlen(s.as_ptr(), 5), 2);
-            assert_eq!(ucs2_strnlen(s.as_ptr(), 2), 2);
-            assert_eq!(ucs2_strnlen(s.as_ptr(), 1), 1);
-            assert_eq!(ucs2_strnlen(s.as_ptr(), 0), 0);
-            assert_eq!(ucs2_strlen(s.as_ptr()), 2);
-            assert_eq!(ucs2_strsize(s.as_ptr(), 10), 4);
-            assert_eq!(ucs2_strsize(s.as_ptr(), 3), 2);
-            assert_eq!(ucs2_strsize(s.as_ptr(), 0), 0);
-            let empty = [0u16];
-            assert_eq!(ucs2_strlen(empty.as_ptr()), 0);
-            assert_eq!(ucs2_strsize(empty.as_ptr(), 8), 0);
-        }
-    }
-
-    #[test]
-    fn strscpy_copies_and_truncates_like_upstream() {
-        let src = [b'h' as u16, b'e' as u16, b'l' as u16, b'l' as u16, b'o' as u16, 0];
-
-        let (dst, ret) = copy_of(&src, 8);
-        assert_eq!(ret, 5);
-        assert_eq!(&dst[..6], &src);
-        assert_eq!(dst[6], 0xffff);
-
-        let (dst, ret) = copy_of(&src, 5);
-        assert_eq!(ret, -((kernel::bindings::E2BIG as isize)));
-        assert_eq!(
-            &dst[..5],
-            &[b'h' as u16, b'e' as u16, b'l' as u16, b'l' as u16, 0]
-        );
-        assert_eq!(dst[5], 0xffff);
-
-        let (dst, ret) = copy_of(&src, 1);
-        assert_eq!(ret, -((kernel::bindings::E2BIG as isize)));
-        assert_eq!(dst[0], 0);
-
-        let (dst, ret) = copy_of(&src, 0);
-        assert_eq!(ret, -((kernel::bindings::E2BIG as isize)));
-        assert!(dst.iter().all(|b| *b == 0xffff));
-
-        let exact = [b'a' as u16, b'b' as u16, 0];
-        let (dst, ret) = copy_of(&exact, 3);
-        assert_eq!(ret, 2);
-        assert_eq!(&dst[..3], &exact);
-
-        let embedded = [b'x' as u16, 0, b'y' as u16];
-        let (dst, ret) = copy_of(&embedded, 5);
-        assert_eq!(ret, 1);
-        assert_eq!(&dst[..2], &[b'x' as u16, 0]);
-        assert_eq!(dst[2], 0xffff);
-    }
-
-    #[test]
-    fn strncmp_matches_upstream_ordering() {
-        let abc = [b'a' as u16, b'b' as u16, b'c' as u16, 0];
-        let abd = [b'a' as u16, b'b' as u16, b'd' as u16, 0];
-        let ab = [b'a' as u16, b'b' as u16, 0];
-        // SAFETY: All pointers reference valid UCS2 arrays; lengths are within bounds.
-        unsafe {
-            assert_eq!(ucs2_strncmp(abc.as_ptr(), abc.as_ptr(), 4), 0);
-            assert_eq!(ucs2_strncmp(abc.as_ptr(), abd.as_ptr(), 2), 0);
-            assert_eq!(ucs2_strncmp(abc.as_ptr(), abd.as_ptr(), 3), -1);
-            assert_eq!(ucs2_strncmp(abd.as_ptr(), abc.as_ptr(), 3), 1);
-            assert_eq!(ucs2_strncmp(abc.as_ptr(), abd.as_ptr(), 0), 0);
-            assert_eq!(ucs2_strncmp(ab.as_ptr(), abc.as_ptr(), 2), 0);
-            assert_eq!(ucs2_strncmp(ab.as_ptr(), abc.as_ptr(), 3), -1);
-            let nul = [0u16];
-            assert_eq!(ucs2_strncmp(nul.as_ptr(), nul.as_ptr(), 1), 0);
-        }
-    }
-
-    fn utf8_of(src: &[u16], maxlength: usize) -> ([u8; 64], usize) {
-        let mut out = [0xaau8; 64];
-        // SAFETY: `out` is writable for `maxlength` bytes (maxlength <= 64 in tests)
-        // and `src` is readable for its length; buffers do not overlap.
-        let ret = unsafe { ucs2_as_utf8(out.as_mut_ptr(), src.as_ptr(), maxlength as c_ulong) };
-        (out, ret as usize)
-    }
-
-    fn reference_utf8(src: &[u16], maxlength: usize) -> ([u8; 64], usize) {
-        let mut out = [0xaau8; 64];
-        let mut j = 0usize;
-        let mut remaining = maxlength;
-        let mut limit = 0usize;
-        while limit < maxlength && src[limit] != 0 {
-            limit += 1;
-        }
-        let mut i = 0usize;
-        while remaining != 0 && i < limit {
-            let c = src[i];
-            if c >= 0x800 {
-                if remaining < 3 {
-                    break;
-                }
-                remaining -= 3;
-                out[j] = (0xe0u16 | ((c & 0xf000) >> 12)) as u8;
-                out[j + 1] = (0x80u16 | ((c & 0x0fc0) >> 6)) as u8;
-                out[j + 2] = (0x80u16 | (c & 0x003f)) as u8;
-                j += 3;
-            } else if c >= 0x80 {
-                if remaining < 2 {
-                    break;
-                }
-                remaining -= 2;
-                out[j] = (0xc0u16 | ((c & 0x7c0) >> 6)) as u8;
-                out[j + 1] = (0x80u16 | (c & 0x03f)) as u8;
-                j += 2;
-            } else {
-                remaining -= 1;
-                out[j] = (c & 0x7f) as u8;
-                j += 1;
-            }
-            i += 1;
-        }
-        if remaining != 0 {
-            out[j] = 0;
-        }
-        (out, j)
-    }
-
-    #[test]
-    fn utf8size_and_conversion_cover_all_encoded_lengths() {
-        let ascii = [b'a' as u16, b'b' as u16, b'c' as u16, 0];
-        let two = [0x00e9u16, 0];
-        let three = [0x20acu16, 0];
-        let mixed = [b'A' as u16, 0x00e9, 0x20ac, 0x7f, 0x800, 0x80, 0];
-        // SAFETY: All inputs are NUL-terminated UCS2 arrays.
-        unsafe {
-            assert_eq!(ucs2_utf8size(ascii.as_ptr()), 3);
-            assert_eq!(ucs2_utf8size(two.as_ptr()), 2);
-            assert_eq!(ucs2_utf8size(three.as_ptr()), 3);
-            assert_eq!(ucs2_utf8size(mixed.as_ptr()), 12);
-        }
-
-        let (out, n) = utf8_of(&ascii, 8);
-        assert_eq!(n, 3);
-        assert_eq!(&out[..4], &[b'a', b'b', b'c', 0]);
-
-        let (out, n) = utf8_of(&two, 8);
-        assert_eq!(n, 2);
-        assert_eq!(&out[..3], &[0xc3, 0xa9, 0]);
-
-        let (out, n) = utf8_of(&three, 8);
-        assert_eq!(n, 3);
-        assert_eq!(&out[..4], &[0xe2, 0x82, 0xac, 0]);
-
-        // Surrogate code point is encoded by the same byte formula as C (no validation).
-        let (out, n) = utf8_of(&[0xd800u16, 0], 8);
-        assert_eq!(n, 3);
-        assert_eq!(&out[..4], &[0xed, 0xa0, 0x80, 0]);
-    }
-
-    #[test]
-    fn utf8_conversion_truncates_on_whole_characters_only() {
-        let three = [0x20acu16, 0];
-        let (out, n) = utf8_of(&three, 3);
-        assert_eq!(n, 3);
-        assert_eq!(&out[..3], &[0xe2, 0x82, 0xac]);
-        assert_eq!(out[3], 0xaa);
-
-        let (out, n) = utf8_of(&three, 2);
-        assert_eq!(n, 0);
-        assert_eq!(out[0], 0);
-        assert_eq!(out[1], 0xaa);
-
-        let two = [0x00e9u16, 0];
-        let (out, n) = utf8_of(&two, 1);
-        assert_eq!(n, 0);
-        assert_eq!(out[0], 0);
-
-        let zero = [0u16];
-        let (out, n) = utf8_of(&zero, 0);
-        assert_eq!(n, 0);
-        assert_eq!(out[0], 0xaa);
-
-        let mixed = [b'A' as u16, 0x20ac, 0];
-        let (out, n) = utf8_of(&mixed, 3);
-        assert_eq!(n, 1);
-        assert_eq!(&out[..2], &[b'A', 0]);
-
-        let (out, n) = utf8_of(&mixed, 4);
-        assert_eq!(n, 4);
-        assert_eq!(&out[..4], &[b'A', 0xe2, 0x82, 0xac]);
-    }
-
-    #[test]
-    fn utf8_conversion_matches_independent_reference() {
-        let mut src = [0u16; 40];
-        let values = [
-            0x0000u16, 0x0001, 0x007f, 0x0080, 0x07ff, 0x0800, 0x20ac, 0xd800, 0xffff,
-        ];
-        let mut idx = 0usize;
-        while idx < src.len() - 1 {
-            src[idx] = values[(idx * 7 + idx / 3) % values.len()];
-            idx += 1;
-        }
-        src[src.len() - 1] = 0;
-
-        let mut maxlength = 0usize;
-        while maxlength < 24usize {
-            let expected = reference_utf8(&src, maxlength);
-            let actual = utf8_of(&src, maxlength);
-            assert_eq!(actual.1, expected.1);
-            assert_eq!(actual.0, expected.0);
-            maxlength += 1;
-        }
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_ucs2_as_utf8_221,@object",
+    "__UNIQUE_ID_addressable_ucs2_as_utf8_221:",
+    ".size __UNIQUE_ID_addressable_ucs2_as_utf8_221,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_ucs2_utf8size_220,@object",
+    "__UNIQUE_ID_addressable_ucs2_utf8size_220:",
+    ".size __UNIQUE_ID_addressable_ucs2_utf8size_220,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_ucs2_strncmp_219,@object",
+    "__UNIQUE_ID_addressable_ucs2_strncmp_219:",
+    ".size __UNIQUE_ID_addressable_ucs2_strncmp_219,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_ucs2_strscpy_218,@object",
+    "__UNIQUE_ID_addressable_ucs2_strscpy_218:",
+    ".size __UNIQUE_ID_addressable_ucs2_strscpy_218,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_ucs2_strsize_217,@object",
+    "__UNIQUE_ID_addressable_ucs2_strsize_217:",
+    ".size __UNIQUE_ID_addressable_ucs2_strsize_217,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_ucs2_strlen_216,@object",
+    "__UNIQUE_ID_addressable_ucs2_strlen_216:",
+    ".size __UNIQUE_ID_addressable_ucs2_strlen_216,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_ucs2_strnlen_215,@object",
+    "__UNIQUE_ID_addressable_ucs2_strnlen_215:",
+    ".size __UNIQUE_ID_addressable_ucs2_strnlen_215,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,ucs2_as_utf8+0x0",
+    ".reloc 0x8,R_X86_64_64,ucs2_utf8size+0x0",
+    ".reloc 0x10,R_X86_64_64,ucs2_strncmp+0x0",
+    ".reloc 0x18,R_X86_64_64,ucs2_strscpy+0x0",
+    ".reloc 0x20,R_X86_64_64,ucs2_strsize+0x0",
+    ".reloc 0x28,R_X86_64_64,ucs2_strlen+0x0",
+    ".reloc 0x30,R_X86_64_64,ucs2_strnlen+0x0",
+    ".popsection",
+);

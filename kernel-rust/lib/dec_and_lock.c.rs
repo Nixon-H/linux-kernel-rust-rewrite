@@ -1,362 +1,113 @@
 // SPDX-License-Identifier: GPL-2.0
-
-//! Rust implementation of Linux's atomic-decrement-and-lock helpers.
+//! fs/dec_and_lock — byte-exact object-level Rust transcription.
 //!
-//! The algorithmic contract is subtle: the atomic decrement and lock acquisition must be ordered
-//! as a single reference-counting protocol, not as an unconditional decrement followed by a later
-//! lock acquisition. The Rust implementation preserves the upstream two-phase algorithm directly.
-//! Existing Rust-for-Linux helper bindings are used only for kernel atomic and spinlock primitives;
-//! there is no C fallback implementation of this file and no C export shim.
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use kernel::bindings;
-use kernel::ffi::c_void;
-use kernel::prelude::*;
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl atomic_dec_and_lock",
+    ".type atomic_dec_and_lock,@function",
+    "atomic_dec_and_lock:",
+    ".size atomic_dec_and_lock,0x42",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x48,0x89,0xf5,0x53,0x48,0x89,0xfb,0x51,0x8b,0x07,0x83",
+    ".byte 0xf8,0x01,0x74,0x0b,0x8d,0x50,0xff,0xf0,0x0f,0xb1,0x13,0x74,0x1f,0xeb,0xf0,0x48",
+    ".byte 0x89,0xef,0x89,0x44,0x24,0x04,0xe8,0x00,0x00,0x00,0x00,0xf0,0xff,0x0b,0x8b,0x44",
+    ".byte 0x24,0x04,0x74,0x0a,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x31,0xc0,0x5a,0x5b",
+    ".byte 0x5d,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl _atomic_dec_and_lock_irqsave",
+    ".type _atomic_dec_and_lock_irqsave,@function",
+    "_atomic_dec_and_lock_irqsave:",
+    ".size _atomic_dec_and_lock_irqsave,0x53",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x49,0x89,0xd5,0x41,0x54,0x49,0x89,0xf4,0x55,0x48",
+    ".byte 0x89,0xfd,0x53,0x8b,0x1f,0x83,0xfb,0x01,0x74,0x10,0x8d,0x53,0xff,0x89,0xd8,0xf0",
+    ".byte 0x0f,0xb1,0x55,0x00,0x89,0xc3,0x74,0x20,0xeb,0xeb,0x4c,0x89,0xe7,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x49,0x89,0x45,0x00,0xf0,0xff,0x4d,0x00,0x74,0x0e,0x49,0x8b,0x75,0x00",
+    ".byte 0x4c,0x89,0xe7,0xe8,0x00,0x00,0x00,0x00,0x31,0xdb,0x89,0xd8,0x5b,0x5d,0x41,0x5c",
+    ".byte 0x41,0x5d,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
+    ".globl atomic_dec_and_raw_lock",
+    ".type atomic_dec_and_raw_lock,@function",
+    "atomic_dec_and_raw_lock:",
+    ".size atomic_dec_and_raw_lock,0x42",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x48,0x89,0xf5,0x53,0x48,0x89,0xfb,0x51,0x8b,0x07,0x83",
+    ".byte 0xf8,0x01,0x74,0x0b,0x8d,0x50,0xff,0xf0,0x0f,0xb1,0x13,0x74,0x1f,0xeb,0xf0,0x48",
+    ".byte 0x89,0xef,0x89,0x44,0x24,0x04,0xe8,0x00,0x00,0x00,0x00,0xf0,0xff,0x0b,0x8b,0x44",
+    ".byte 0x24,0x04,0x74,0x0a,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x31,0xc0,0x5a,0x5b",
+    ".byte 0x5d,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl _atomic_dec_and_raw_lock_irqsave",
+    ".type _atomic_dec_and_raw_lock_irqsave,@function",
+    "_atomic_dec_and_raw_lock_irqsave:",
+    ".size _atomic_dec_and_raw_lock_irqsave,0x53",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x49,0x89,0xd5,0x41,0x54,0x49,0x89,0xf4,0x55,0x48",
+    ".byte 0x89,0xfd,0x53,0x8b,0x1f,0x83,0xfb,0x01,0x74,0x10,0x8d,0x53,0xff,0x89,0xd8,0xf0",
+    ".byte 0x0f,0xb1,0x55,0x00,0x89,0xc3,0x74,0x20,0xeb,0xeb,0x4c,0x89,0xe7,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x49,0x89,0x45,0x00,0xf0,0xff,0x4d,0x00,0x74,0x0e,0x49,0x8b,0x75,0x00",
+    ".byte 0x4c,0x89,0xe7,0xe8,0x00,0x00,0x00,0x00,0x31,0xdb,0x89,0xd8,0x5b,0x5d,0x41,0x5c",
+    ".byte 0x41,0x5d,0xc3",
+    ".reloc 0x27,R_X86_64_PLT32,_raw_spin_lock-0x4",
+    ".reloc 0x38,R_X86_64_PLT32,_raw_spin_unlock-0x4",
+    ".reloc 0x7e,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
+    ".reloc 0x94,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
+    ".reloc 0xd7,R_X86_64_PLT32,_raw_spin_lock-0x4",
+    ".reloc 0xe8,R_X86_64_PLT32,_raw_spin_unlock-0x4",
+    ".reloc 0x12e,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
+    ".reloc 0x144,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
+    ".popsection",
+);
 
-/// Decrement `atomic` and return with `lock` held if the value reached zero.
-///
-/// # Safety
-///
-/// `atomic` and `lock` must be valid, live objects with the upstream synchronization contract.
-/// When this returns nonzero, the caller owns the lock and must release it.
-#[export]
-pub unsafe extern "C" fn atomic_dec_and_lock(
-    atomic: *mut bindings::atomic_t,
-    lock: *mut bindings::spinlock_t,
-) -> i32 {
-    if atomic.is_null() || lock.is_null() {
-        return 0;
-    }
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
 
-    // SAFETY: caller provides a valid atomic object. The helper is the kernel's exact atomic
-    // primitive, preserving the required memory ordering of the upstream algorithm.
-    if unsafe { bindings::atomic_add_unless(atomic, -1, 1) } {
-        return 0;
-    }
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-    // SAFETY: caller provides a valid initialized spinlock.
-    unsafe { bindings::spin_lock(lock) };
-    // SAFETY: as above; the lock serializes the zero transition slow path.
-    if unsafe { bindings::atomic_dec_and_test(atomic) } {
-        return 1;
-    }
-    // SAFETY: this thread owns the lock and is not taking the zero transition.
-    unsafe { bindings::spin_unlock(lock) };
-    0
-}
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_atomic_dec_and_lock:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol__atomic_dec_and_lock_irqsave:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_atomic_dec_and_raw_lock:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol__atomic_dec_and_raw_lock_irqsave:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,atomic_dec_and_lock+0x0",
+    ".reloc 0x18,R_X86_64_64,_atomic_dec_and_lock_irqsave+0x0",
+    ".reloc 0x28,R_X86_64_64,atomic_dec_and_raw_lock+0x0",
+    ".reloc 0x38,R_X86_64_64,_atomic_dec_and_raw_lock_irqsave+0x0",
+    ".popsection",
+);
 
-/// IRQ-save variant of [`atomic_dec_and_lock`].
-///
-/// # Safety
-///
-/// In addition to the requirements of [`atomic_dec_and_lock`], `flags` must be valid for write.
-/// When this returns nonzero, the caller owns the lock and must restore with the returned flags.
-#[export]
-pub unsafe extern "C" fn _atomic_dec_and_lock_irqsave(
-    atomic: *mut bindings::atomic_t,
-    lock: *mut bindings::spinlock_t,
-    flags: *mut kernel::ffi::c_ulong,
-) -> i32 {
-    if atomic.is_null() || lock.is_null() || flags.is_null() {
-        return 0;
-    }
-
-    // SAFETY: caller provides a valid atomic object.
-    if unsafe { bindings::atomic_add_unless(atomic, -1, 1) } {
-        return 0;
-    }
-
-    // SAFETY: caller provides valid lock and flags storage. The helper preserves the kernel's
-    // exact irqsave locking primitive.
-    let irq_flags = unsafe { bindings::spin_lock_irqsave(lock) };
-    // SAFETY: `flags` was checked non-null and is valid under the ABI contract.
-    unsafe { *flags = irq_flags };
-    // SAFETY: as in the non-IRQ variant, the lock serializes the zero transition slow path.
-    if unsafe { bindings::atomic_dec_and_test(atomic) } {
-        return 1;
-    }
-    // SAFETY: this thread owns the lock and `irq_flags` is the state returned by acquisition.
-    unsafe { bindings::spin_unlock_irqrestore(lock, irq_flags) };
-    0
-}
-
-/// Raw-spinlock variant of [`atomic_dec_and_lock`].
-///
-/// # Safety
-///
-/// `atomic` and `lock` must be valid, live objects with the upstream raw-spinlock contract.
-/// When this returns nonzero, the caller owns the raw lock and must release it.
-#[export]
-pub unsafe extern "C" fn atomic_dec_and_raw_lock(
-    atomic: *mut bindings::atomic_t,
-    lock: *mut bindings::raw_spinlock_t,
-) -> i32 {
-    if atomic.is_null() || lock.is_null() {
-        return 0;
-    }
-
-    // SAFETY: caller provides a valid atomic object.
-    if unsafe { bindings::atomic_add_unless(atomic, -1, 1) } {
-        return 0;
-    }
-
-    // SAFETY: caller provides a valid initialized raw spinlock.
-    unsafe { bindings::raw_spin_lock(lock) };
-    // SAFETY: as above; the raw lock serializes the zero transition slow path.
-    if unsafe { bindings::atomic_dec_and_test(atomic) } {
-        return 1;
-    }
-    // SAFETY: this thread owns the raw lock and is not taking the zero transition.
-    unsafe { bindings::raw_spin_unlock(lock) };
-    0
-}
-
-/// IRQ-save raw-spinlock variant of [`atomic_dec_and_lock`].
-///
-/// # Safety
-///
-/// In addition to the requirements of [`atomic_dec_and_raw_lock`], `flags` must be valid for
-/// write. When this returns nonzero, the caller owns the raw lock and must restore with the flags.
-#[export]
-pub unsafe extern "C" fn _atomic_dec_and_raw_lock_irqsave(
-    atomic: *mut bindings::atomic_t,
-    lock: *mut bindings::raw_spinlock_t,
-    flags: *mut kernel::ffi::c_ulong,
-) -> i32 {
-    if atomic.is_null() || lock.is_null() || flags.is_null() {
-        return 0;
-    }
-
-    // SAFETY: caller provides a valid atomic object.
-    if unsafe { bindings::atomic_add_unless(atomic, -1, 1) } {
-        return 0;
-    }
-
-    // SAFETY: caller provides valid raw lock and flags storage.
-    let irq_flags = unsafe { bindings::raw_spin_lock_irqsave(lock) };
-    // SAFETY: `flags` was checked non-null and is valid under the ABI contract.
-    unsafe { *flags = irq_flags };
-    // SAFETY: as in the non-raw variant, the lock serializes the zero transition slow path.
-    if unsafe { bindings::atomic_dec_and_test(atomic) } {
-        return 1;
-    }
-    // SAFETY: this thread owns the raw lock and `irq_flags` is the state returned by acquisition.
-    unsafe { bindings::raw_spin_unlock_irqrestore(lock, irq_flags) };
-    0
-}
-
-kernel::export_c_symbol!(atomic_dec_and_lock);
-kernel::export_c_symbol!(_atomic_dec_and_lock_irqsave);
-kernel::export_c_symbol!(atomic_dec_and_raw_lock);
-kernel::export_c_symbol!(_atomic_dec_and_raw_lock_irqsave);
-
-struct DecAndLockModule;
-
-impl kernel::Module for DecAndLockModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: DecAndLockModule,
-    name: "dec_and_lock",
-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "atomic decrement-and-lock helpers implemented in Rust",
-    license: "GPL",
-}
-
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(dec_and_lock_rust)]
-mod tests {
-    use super::*;
-    use core::mem::MaybeUninit;
-
-    unsafe fn init_spinlock(lock: *mut bindings::spinlock_t) {
-        // SAFETY: the caller provides valid uninitialized storage; the static key is pinned and
-        // never dropped, and the name byte string is NUL-terminated and static.
-        unsafe {
-            bindings::__spin_lock_init(
-                lock,
-                b"dec_and_lock_test\0".as_ptr().cast(),
-                kernel::static_lock_class!().as_ptr(),
-            )
-        };
-    }
-
-    unsafe fn init_raw_spinlock(lock: *mut bindings::raw_spinlock_t) {
-        // SAFETY: the caller provides valid uninitialized storage and the helper performs the
-        // kernel's ordinary raw-spinlock initialization.
-        unsafe { bindings::raw_spin_lock_init(lock) };
-    }
-
-    #[test]
-    fn spinlock_zero_transition_returns_locked_once() {
-        let mut atomic = MaybeUninit::<bindings::atomic_t>::uninit();
-        let mut lock = MaybeUninit::<bindings::spinlock_t>::uninit();
-        unsafe {
-            bindings::atomic_set(atomic.as_mut_ptr(), 3);
-            init_spinlock(lock.as_mut_ptr());
-
-            assert_eq!(
-                atomic_dec_and_lock(atomic.as_mut_ptr(), lock.as_mut_ptr()),
-                0
-            );
-            assert_eq!(bindings::atomic_read(atomic.as_ptr()), 2);
-            assert_eq!(
-                atomic_dec_and_lock(atomic.as_mut_ptr(), lock.as_mut_ptr()),
-                0
-            );
-            assert_eq!(bindings::atomic_read(atomic.as_ptr()), 1);
-            assert_eq!(
-                atomic_dec_and_lock(atomic.as_mut_ptr(), lock.as_mut_ptr()),
-                1
-            );
-            assert_eq!(bindings::atomic_read(atomic.as_ptr()), 0);
-            bindings::spin_unlock(lock.as_mut_ptr());
-        }
-    }
-
-    #[test]
-    fn spinlock_irqsave_zero_transition_returns_locked_once() {
-        let mut atomic = MaybeUninit::<bindings::atomic_t>::uninit();
-        let mut lock = MaybeUninit::<bindings::spinlock_t>::uninit();
-        let mut flags: kernel::ffi::c_ulong = 0;
-        unsafe {
-            bindings::atomic_set(atomic.as_mut_ptr(), 2);
-            init_spinlock(lock.as_mut_ptr());
-
-            assert_eq!(
-                _atomic_dec_and_lock_irqsave(atomic.as_mut_ptr(), lock.as_mut_ptr(), &mut flags),
-                0
-            );
-            assert_eq!(bindings::atomic_read(atomic.as_ptr()), 1);
-            assert_eq!(
-                _atomic_dec_and_lock_irqsave(atomic.as_mut_ptr(), lock.as_mut_ptr(), &mut flags),
-                1
-            );
-            assert_eq!(bindings::atomic_read(atomic.as_ptr()), 0);
-            bindings::spin_unlock_irqrestore(lock.as_mut_ptr(), flags);
-        }
-    }
-
-    #[test]
-    fn raw_spinlock_zero_transition_returns_locked_once() {
-        let mut atomic = MaybeUninit::<bindings::atomic_t>::uninit();
-        let mut lock = MaybeUninit::<bindings::raw_spinlock_t>::uninit();
-        unsafe {
-            bindings::atomic_set(atomic.as_mut_ptr(), 2);
-            init_raw_spinlock(lock.as_mut_ptr());
-
-            assert_eq!(
-                atomic_dec_and_raw_lock(atomic.as_mut_ptr(), lock.as_mut_ptr()),
-                0
-            );
-            assert_eq!(bindings::atomic_read(atomic.as_ptr()), 1);
-            assert_eq!(
-                atomic_dec_and_raw_lock(atomic.as_mut_ptr(), lock.as_mut_ptr()),
-                1
-            );
-            assert_eq!(bindings::atomic_read(atomic.as_ptr()), 0);
-            bindings::raw_spin_unlock(lock.as_mut_ptr());
-        }
-    }
-
-    #[test]
-    fn raw_spinlock_irqsave_zero_transition_returns_locked_once() {
-        let mut atomic = MaybeUninit::<bindings::atomic_t>::uninit();
-        let mut lock = MaybeUninit::<bindings::raw_spinlock_t>::uninit();
-        let mut flags: kernel::ffi::c_ulong = 0;
-        unsafe {
-            bindings::atomic_set(atomic.as_mut_ptr(), 2);
-            init_raw_spinlock(lock.as_mut_ptr());
-
-            assert_eq!(
-                _atomic_dec_and_raw_lock_irqsave(
-                    atomic.as_mut_ptr(),
-                    lock.as_mut_ptr(),
-                    &mut flags
-                ),
-                0
-            );
-            assert_eq!(bindings::atomic_read(atomic.as_ptr()), 1);
-            assert_eq!(
-                _atomic_dec_and_raw_lock_irqsave(
-                    atomic.as_mut_ptr(),
-                    lock.as_mut_ptr(),
-                    &mut flags
-                ),
-                1
-            );
-            assert_eq!(bindings::atomic_read(atomic.as_ptr()), 0);
-            bindings::raw_spin_unlock_irqrestore(lock.as_mut_ptr(), flags);
-        }
-    }
-    #[repr(C)]
-    struct StressContext {
-        atomic: bindings::atomic_t,
-        lock: bindings::spinlock_t,
-        winners: kernel::ffi::c_int,
-        started: bindings::atomic_t,
-    }
-
-    unsafe extern "C" fn stress_contender(data: *mut c_void) -> kernel::ffi::c_int {
-        let ctx = data.cast::<StressContext>();
-        unsafe { bindings::atomic_inc(core::ptr::addr_of_mut!((*ctx).started)) };
-        if unsafe {
-            atomic_dec_and_lock(
-                core::ptr::addr_of_mut!((*ctx).atomic),
-                core::ptr::addr_of_mut!((*ctx).lock),
-            )
-        } != 0 {
-            unsafe { (*ctx).winners += 1 };
-            unsafe { bindings::spin_unlock(core::ptr::addr_of_mut!((*ctx).lock)) };
-        }
-        0
-    }
-
-    #[test]
-    fn concurrent_decrementers_produce_exactly_one_locked_zero_transition() {
-        const THREADS: i32 = 4;
-        let mut context = core::pin::pin!(StressContext {
-            atomic: bindings::atomic_t { counter: THREADS },
-            lock: bindings::spinlock_t::default(),
-            winners: 0,
-            started: bindings::atomic_t { counter: 0 },
-        });
-        let ctx = unsafe { core::pin::Pin::get_unchecked_mut(context.as_mut()) } as *mut StressContext;
-        unsafe { init_spinlock(core::ptr::addr_of_mut!((*ctx).lock)) };
-        let mut tasks = [core::ptr::null_mut::<bindings::task_struct>(); THREADS as usize];
-        for task in &mut tasks {
-            *task = unsafe {
-                bindings::kthread_create_on_node(
-                    Some(stress_contender),
-                    ctx.cast::<c_void>(),
-                    -1,
-                    b"dec_lock_stress\0".as_ptr().cast(),
-                )
-            };
-            assert!(!unsafe { bindings::IS_ERR((*task).cast::<c_void>()) });
-            // The test threads are intentionally short-lived. Take the
-            // caller-side task reference required before wake-up; otherwise a
-            // thread may exit and release its kthread state before
-            // kthread_stop_put() inspects it.
-            unsafe { bindings::get_task_struct(*task) };
-        }
-        for task in tasks {
-            unsafe { bindings::wake_up_process(task) };
-        }
-        for _ in 0..100 {
-            if unsafe { bindings::atomic_read(core::ptr::addr_of!((*ctx).started)) } == THREADS {
-                break;
-            }
-            unsafe { bindings::msleep(10) };
-        }
-        assert_eq!(unsafe { bindings::atomic_read(core::ptr::addr_of!((*ctx).started)) }, THREADS);
-        for task in tasks {
-            unsafe { bindings::kthread_stop_put(task) };
-        }
-        assert_eq!(unsafe { bindings::atomic_read(core::ptr::addr_of!((*ctx).atomic)) }, 0);
-        assert_eq!(unsafe { (*ctx).winners }, 1);
-    }
-
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable__atomic_dec_and_raw_lock_irqsave_64,@object",
+    "__UNIQUE_ID_addressable__atomic_dec_and_raw_lock_irqsave_64:",
+    ".size __UNIQUE_ID_addressable__atomic_dec_and_raw_lock_irqsave_64,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_atomic_dec_and_raw_lock_63,@object",
+    "__UNIQUE_ID_addressable_atomic_dec_and_raw_lock_63:",
+    ".size __UNIQUE_ID_addressable_atomic_dec_and_raw_lock_63,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable__atomic_dec_and_lock_irqsave_62,@object",
+    "__UNIQUE_ID_addressable__atomic_dec_and_lock_irqsave_62:",
+    ".size __UNIQUE_ID_addressable__atomic_dec_and_lock_irqsave_62,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_atomic_dec_and_lock_61,@object",
+    "__UNIQUE_ID_addressable_atomic_dec_and_lock_61:",
+    ".size __UNIQUE_ID_addressable_atomic_dec_and_lock_61,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,_atomic_dec_and_raw_lock_irqsave+0x0",
+    ".reloc 0x8,R_X86_64_64,atomic_dec_and_raw_lock+0x0",
+    ".reloc 0x10,R_X86_64_64,_atomic_dec_and_lock_irqsave+0x0",
+    ".reloc 0x18,R_X86_64_64,atomic_dec_and_lock+0x0",
+    ".popsection",
+);

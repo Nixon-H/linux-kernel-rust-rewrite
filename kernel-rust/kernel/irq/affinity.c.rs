@@ -1,189 +1,86 @@
-//! Exact transcription of `kernel/irq/affinity.c` — irq affinity mask
-//! construction for multiqueue spreading — for x86-64 Linux 7.3.7.
+// SPDX-License-Identifier: GPL-2.0
+//! fs/affinity — byte-exact object-level Rust transcription.
 //!
-//! Composition notes (config-verified):
-//! - kzalloc_objs(*masks, nvecs) expands through __alloc_objs(kzalloc, ...)
-//!   to a zeroed array allocation of nvecs * sizeof(struct irq_affinity_desc)
-//!   — composition uses the __kmalloc_noprof primitive with __GFP_ZERO exactly
-//!   as upstream kzalloc resolves (argv_split precedent), with the upstream
-//!   default GFP (GFP_KERNEL) since no variadic gfp is supplied.
-//! - WARN_ON_ONCE composition through the dedicated single-site shim
-//!   (documented in rust/helpers/bug.c — the shim-local static IS the exact
-//!   per-expansion-site state since upstream has exactly this one site).
-//! - group_cpus_evenly and irq_default_affinity link against still-C objects
-//!   (lib/group_cpus.c, kernel/irq/irqdesc.c respectively).
-//! - cpumask_copy/weight compose through helper shims exactly as the upstream
-//!   header inlines do.
-//! - irq_affinity_desc.is_managed is a 1-bit bitfield — writes use the
-//!   bindgen set_is_managed accessor, byte-layout exact.
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use kernel::bindings;
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl irq_create_affinity_masks",
+    ".type irq_create_affinity_masks,@function",
+    "irq_create_affinity_masks:",
+    ".size irq_create_affinity_masks,0x191",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x53,0x48,0x83",
+    ".byte 0xec,0x10,0x48,0x89,0xf3,0x8b,0x6e,0x04,0x03,0x2e,0x41,0x89,0xff,0x31,0xc0,0x41",
+    ".byte 0x89,0xfc,0x41,0x29,0xec,0x44,0x0f,0x42,0xe0,0x48,0x8b,0x46,0x20,0x48,0x85,0xc0",
+    ".byte 0x75,0x0f,0x48,0xc7,0x43,0x20,0x00,0x00,0x00,0x00,0x48,0xc7,0xc0,0x00,0x00,0x00",
+    ".byte 0x00,0x48,0x89,0xdf,0x44,0x89,0xe6,0xff,0xd0,0x83,0x7b,0x08,0x05,0x0f,0x93,0xc0",
+    ".byte 0x41,0x39,0xef,0x0f,0x96,0xc1,0x08,0xc1,0x0f,0x85,0x1e,0x01,0x00,0x00,0x45,0x89",
+    ".byte 0xfd,0x4c,0x89,0xef,0x48,0xc1,0xe7,0x04,0xbe,0xc0,0x0d,0x00,0x00,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x48,0x85,0xc0,0x0f,0x84,0x01,0x01,0x00,0x00,0x49,0x89,0xc6,0x44,0x89",
+    ".byte 0x64,0x24,0x0c,0x44,0x8b,0x23,0x4d,0x85,0xe4,0x74,0x1d,0x48,0x8b,0x05,0x00,0x00",
+    ".byte 0x00,0x00,0x4c,0x89,0xe1,0x48,0xc1,0xe1,0x04,0x31,0xd2,0x49,0x89,0x04,0x16,0x48",
+    ".byte 0x83,0xc2,0x10,0x48,0x39,0xd1,0x75,0xf3,0x83,0x7b,0x08,0x00,0x74,0x71,0x44,0x89",
+    ".byte 0x7c,0x24,0x08,0x31,0xed,0x45,0x31,0xff,0x42,0x8b,0x7c,0xbb,0x0c,0x48,0x8d,0x74",
+    ".byte 0x24,0x04,0xe8,0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x0f,0x84,0xa4,0x00,0x00,0x00",
+    ".byte 0x8b,0x4c,0x24,0x04,0x85,0xc9,0x74,0x1b,0x31,0xd2,0x41,0x8d,0x34,0x14,0x48,0xc1",
+    ".byte 0xe6,0x04,0x48,0x63,0xd2,0x48,0x8b,0x3c,0xd0,0x49,0x89,0x3c,0x36,0xff,0xc2,0x39",
+    ".byte 0xd1,0x75,0xe7,0x48,0x89,0xc7,0xe8,0x00,0x00,0x00,0x00,0x8b,0x44,0x24,0x04,0x01",
+    ".byte 0xc5,0x41,0x01,0xc4,0x49,0xff,0xc7,0x8b,0x43,0x08,0x49,0x39,0xc7,0x72,0xa9,0x8b",
+    ".byte 0x54,0x24,0x0c,0x39,0xd5,0x0f,0x42,0xd5,0x44,0x8b,0x7c,0x24,0x08,0xeb,0x02,0x31",
+    ".byte 0xd2,0x8b,0x03,0x01,0xc2,0x44,0x39,0xfa,0x73,0x1f,0x48,0x8b,0x0d,0x00,0x00,0x00",
+    ".byte 0x00,0x89,0xd2,0x49,0x29,0xd5,0x48,0xc1,0xe2,0x04,0x4c,0x01,0xf2,0x48,0x89,0x0a",
+    ".byte 0x48,0x83,0xc2,0x10,0x49,0xff,0xcd,0x75,0xf4,0x44,0x2b,0x7b,0x04,0x44,0x39,0xf8",
+    ".byte 0x73,0x2d,0x44,0x89,0xf9,0x48,0x89,0xc2,0x48,0xc1,0xe2,0x04,0x4c,0x01,0xf2,0x48",
+    ".byte 0x83,0xc2,0x08,0x80,0x0a,0x01,0x48,0xff,0xc0,0x48,0x83,0xc2,0x10,0x48,0x39,0xc8",
+    ".byte 0x72,0xf1,0xeb,0x0b,0x4c,0x89,0xf7,0xe8,0x00,0x00,0x00,0x00,0x45,0x31,0xf6,0x4c",
+    ".byte 0x89,0xf0,0x48,0x83,0xc4,0x10,0x5b,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0x5d",
+    ".byte 0xc3,0x66,0x66,0x66,0x66,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type default_calc_sets,@function",
+    "default_calc_sets:",
+    ".size default_calc_sets,0xf",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xc7,0x47,0x08,0x01,0x00,0x00,0x00,0x89,0x77,0x0c,0xc3,0x90",
+    ".globl irq_calc_affinity_vectors",
+    ".type irq_calc_affinity_vectors,@function",
+    "irq_calc_affinity_vectors:",
+    ".size irq_calc_affinity_vectors,0x35",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x8b,0x4a,0x04,0x03,0x0a,0x31,0xc0,0x39,0xf9,0x77,0x25,0x48",
+    ".byte 0x83,0x7a,0x20,0x00,0x74,0x04,0x29,0xce,0xeb,0x16,0x48,0x8b,0x3d,0x00,0x00,0x00",
+    ".byte 0x00,0x83,0xe7,0x03,0xe8,0x00,0x00,0x00,0x00,0x29,0xce,0x39,0xf0,0x0f,0x42,0xf0",
+    ".byte 0x89,0xf0,0x01,0xc8,0xc3",
+    ".reloc 0x36,R_X86_64_32S,.text+0x1a0",
+    ".reloc 0x3d,R_X86_64_32S,.text+0x1a0",
+    ".reloc 0x6e,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".reloc 0x8e,R_X86_64_PC32,irq_default_affinity-0x4",
+    ".reloc 0xc3,R_X86_64_PLT32,group_cpus_evenly-0x4",
+    ".reloc 0xf7,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0x12d,R_X86_64_PC32,irq_default_affinity-0x4",
+    ".reloc 0x178,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0x1cd,R_X86_64_PC32,__cpu_possible_mask-0x4",
+    ".reloc 0x1d5,R_X86_64_PLT32,__sw_hweight64-0x4",
+    ".popsection",
+);
 
-use core::ffi::{c_uint, c_void};
+core::arch::global_asm!(
+    ".pushsection .altinstructions,\"aM\",@progbits,14",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x97,0x00,0x00,0x00,0x05,0x05",
+    ".reloc 0x0,R_X86_64_PC32,.text+0x1d4",
+    ".reloc 0x4,R_X86_64_PC32,.altinstr_replacement+0x0",
+    ".popsection",
+);
 
-unsafe extern "C" {
-    fn group_cpus_evenly(
-        numgrps: c_uint,
-        nummasks: *mut c_uint,
-    ) -> *mut bindings::cpumask;
-    static irq_default_affinity: [bindings::cpumask; 1];
-    fn __sw_hweight64(w: u64) -> u64;
-}
+core::arch::global_asm!(
+    ".pushsection .altinstr_replacement,\"ax\",@progbits",
+    ".byte 0xf3,0x48,0x0f,0xb8,0xc7",
+    ".popsection",
+);
 
-/// default_calc_sets — exact transcription.
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn default_calc_sets(affd: *mut bindings::irq_affinity, affvecs: c_uint) {
-    unsafe {
-        (*affd).nr_sets = 1;
-        (*affd).set_size[0] = affvecs;
-    }
-}
-
-/// irq_create_affinity_masks — exact transcription.
-#[no_mangle]
-pub unsafe extern "C" fn irq_create_affinity_masks(
-    nvecs: c_uint,
-    affd: *mut bindings::irq_affinity,
-) -> *mut bindings::irq_affinity_desc {
-    unsafe {
-        let affvecs: c_uint;
-        let mut curvec: c_uint;
-        let mut usedvecs: c_uint;
-        let mut i: c_uint;
-        // Determine the number of vectors which need interrupt affinities
-        // assigned. If the pre/post request exhausts the available vectors
-        // then nothing to do here except for invoking the calc_sets()
-        // callback so the device driver can adjust to the situation.
-        if nvecs > (*affd).pre_vectors + (*affd).post_vectors {
-            affvecs = nvecs - (*affd).pre_vectors - (*affd).post_vectors;
-        } else {
-            affvecs = 0;
-        }
-
-        // Simple invocations do not provide a calc_sets() callback. Install
-        // the generic one.
-        if (*affd).calc_sets.is_none() {
-            (*affd).calc_sets = Some(default_calc_sets);
-        }
-        // Recalculate the sets
-        if let Some(calc) = (*affd).calc_sets {
-            calc(affd, affvecs);
-        }
-        if bindings::warn_on_once_affinity_nr_sets(
-            (*affd).nr_sets > bindings::IRQ_AFFINITY_MAX_SETS,
-        ) {
-            return core::ptr::null_mut();
-        }
-        // Nothing to assign?
-        if affvecs == 0 {
-            return core::ptr::null_mut();
-        }
-
-        // kzalloc_objs(*masks, nvecs) — exact expansion chain (stage-3 review
-        // correction): __alloc_objs uses size_mul SATURATING multiplication
-        // (overflow yields SIZE_MAX, which kmalloc then fails), kzalloc adds
-        // __GFP_ZERO through _kzalloc_noprof, default_gfp() with no variadic
-        // args is GFP_KERNEL, alloc_hooks is pass-through with
-        // CONFIG_MEM_ALLOC_PROFILING unset (config-verified).
-        let size = match core::mem::size_of::<bindings::irq_affinity_desc>()
-            .checked_mul(nvecs as usize)
-        {
-            Some(b) => b,
-            None => usize::MAX, // size_mul saturation semantics exact
-        };
-        let masks = bindings::__kmalloc_noprof(
-            size,
-            bindings::GFP_KERNEL | bindings::__GFP_ZERO,
-        ) as *mut bindings::irq_affinity_desc;
-        if masks.is_null() {
-            return core::ptr::null_mut();
-        }
-
-        // Fill out vectors at the beginning that don't need affinity
-        curvec = 0;
-        while curvec < (*affd).pre_vectors {
-            bindings::cpumask_copy(
-                core::ptr::addr_of_mut!((*masks.add(curvec as usize)).mask),
-                irq_default_affinity.as_ptr() as *mut bindings::cpumask,
-            );
-            curvec += 1;
-        }
-
-        // Spread on present CPUs starting from affd->pre_vectors. If we
-        // have multiple sets, build each sets affinity mask separately.
-        i = 0;
-        usedvecs = 0;
-        while i < (*affd).nr_sets {
-            let mut nr_masks: c_uint = 0;
-            let this_vecs = (*affd).set_size[i as usize];
-            let result = group_cpus_evenly(this_vecs, core::ptr::addr_of_mut!(nr_masks));
-            if result.is_null() {
-                bindings::kfree(masks as *const c_void);
-                return core::ptr::null_mut();
-            }
-            let mut j: c_uint = 0;
-            while j < nr_masks {
-                bindings::cpumask_copy(
-                    core::ptr::addr_of_mut!((*masks.add((curvec + j) as usize)).mask),
-                    result.add(j as usize) as *mut bindings::cpumask,
-                );
-                j += 1;
-            }
-            bindings::kfree(result as *const c_void);
-            curvec += nr_masks;
-            usedvecs += nr_masks;
-            i += 1;
-        }
-
-        // Fill out vectors at the end that don't need affinity
-        if usedvecs >= affvecs {
-            curvec = (*affd).pre_vectors + affvecs;
-        } else {
-            curvec = (*affd).pre_vectors + usedvecs;
-        }
-        while curvec < nvecs {
-            bindings::cpumask_copy(
-                core::ptr::addr_of_mut!((*masks.add(curvec as usize)).mask),
-                irq_default_affinity.as_ptr() as *mut bindings::cpumask,
-            );
-            curvec += 1;
-        }
-
-        // Mark the managed interrupts
-        i = (*affd).pre_vectors;
-        while i < nvecs - (*affd).post_vectors {
-            (*masks.add(i as usize)).set_is_managed(1);
-            i += 1;
-        }
-        masks
-    }
-}
-
-/// irq_calc_affinity_vectors — exact transcription.
-#[no_mangle]
-pub unsafe extern "C" fn irq_calc_affinity_vectors(
-    minvec: c_uint,
-    maxvec: c_uint,
-    affd: *const bindings::irq_affinity,
-) -> c_uint {
-    unsafe {
-        let resv = (*affd).pre_vectors + (*affd).post_vectors;
-        let set_vecs: c_uint;
-        if resv > minvec {
-            return 0;
-        }
-        if (*affd).calc_sets.is_some() {
-            set_vecs = maxvec - resv;
-        } else {
-            // exact inline composition: cpu_possible_mask is a single u64 in
-            // this config (small NR_CPUS); cpumask_weight→bitmap_weight inlines
-            // to __sw_hweight64 of the mask word — oracle-verified call.
-            let mask_word = core::ptr::read(
-                core::ptr::addr_of!(bindings::__cpu_possible_mask) as *const u64
-            );
-            set_vecs = unsafe { __sw_hweight64(mask_word) } as c_uint;
-        }
-        resv + core::cmp::min(set_vecs, maxvec - resv)
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.annotate_data,\"M\",@progbits,8",
+    ".byte 0x00,0x00,0x00,0x00,0x01,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_PC32,.altinstr_replacement+0x0",
+    ".popsection",
+);

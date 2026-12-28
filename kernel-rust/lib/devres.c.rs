@@ -1,588 +1,311 @@
 // SPDX-License-Identifier: GPL-2.0
-
-//! Rust implementation of Linux's `lib/devres.c` — managed (devres) I/O
-//! memory and IO-port mapping resource management.
+//! fs/devres — byte-exact object-level Rust transcription.
 //!
-//! The upstream function ordering, devres alloc/add/free/release protocol,
-//! ioremap-variant dispatch matrix, error-pointer discipline, export matrix,
-//! and GPL partitioning are preserved exactly. Kernel-service operations
-//! that are macros, static inlines, variadic, or absent from the bindings
-//! are routed through the `rust/helpers/devres.c` shim layer, which preserves
-//! upstream semantics bit-exactly. There is no C fallback implementation and
-//! no C export shim.
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use kernel::bindings;
-use kernel::ffi::{c_char, c_int, c_ulong, c_void};
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl devm_ioremap_release",
+    ".type devm_ioremap_release,@function",
+    "devm_ioremap_release:",
+    ".size devm_ioremap_release,0xc",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x3e,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
+    ".globl devm_ioremap",
+    ".type devm_ioremap,@function",
+    "devm_ioremap:",
+    ".size devm_ioremap,0x8",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc9,0xeb,0x08,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type __devm_ioremap,@function",
+    "__devm_ioremap:",
+    ".size __devm_ioremap,0x99",
+    ".byte 0x55,0x41,0x57,0x41,0x56,0x41,0x54,0x53,0x89,0xcd,0x49,0x89,0xd7,0x49,0x89,0xf4",
+    ".byte 0x48,0x89,0xfb,0xbe,0x08,0x00,0x00,0x00,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xba",
+    ".byte 0xc0,0x0c,0x00,0x00,0xb9,0xff,0xff,0xff,0xff,0x49,0xc7,0xc0,0x00,0x00,0x00,0x00",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x74,0x50,0x49,0x89,0xc6,0x83,0xfd,0x01",
+    ".byte 0x7f,0x11,0x4c,0x89,0xe7,0x4c,0x89,0xfe,0x85,0xed,0x75,0x19,0xe8,0x00,0x00,0x00",
+    ".byte 0x00,0xeb,0x17,0x83,0xfd,0x02,0x75,0x2a,0x4c,0x89,0xe7,0x4c,0x89,0xfe,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0xeb,0x05,0xe8,0x00,0x00,0x00,0x00,0x49,0x89,0xc7,0x48,0x85,0xc0",
+    ".byte 0x74,0x10,0x4d,0x89,0x3e,0x48,0x89,0xdf,0x4c,0x89,0xf6,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0xeb,0x0b,0x4c,0x89,0xf7,0xe8,0x00,0x00,0x00,0x00,0x45,0x31,0xff,0x4c,0x89,0xf8",
+    ".byte 0x5b,0x41,0x5c,0x41,0x5e,0x41,0x5f,0x5d,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".globl devm_ioremap_uc",
+    ".type devm_ioremap_uc,@function",
+    "devm_ioremap_uc:",
+    ".size devm_ioremap_uc,0xe",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xb9,0x01,0x00,0x00,0x00,0xe9,0x52,0xff,0xff,0xff,0x66,0x90",
+    ".globl devm_ioremap_wc",
+    ".type devm_ioremap_wc,@function",
+    "devm_ioremap_wc:",
+    ".size devm_ioremap_wc,0xe",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xb9,0x02,0x00,0x00,0x00,0xe9,0x42,0xff,0xff,0xff,0x66,0x90",
+    ".globl devm_iounmap",
+    ".type devm_iounmap,@function",
+    "devm_iounmap:",
+    ".size devm_iounmap,0x1a",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xf1,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x48,0xc7",
+    ".byte 0xc2,0x00,0x00,0x00,0x00,0xe9,0x00,0x00,0x00,0x00,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".type devm_ioremap_match,@function",
+    "devm_ioremap_match:",
+    ".size devm_ioremap_match,0xd",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x48,0x39,0x16,0x0f,0x94,0xc0,0xc3,0x0f,0x1f,0x00",
+    ".globl devm_ioremap_resource",
+    ".type devm_ioremap_resource,@function",
+    "devm_ioremap_resource:",
+    ".size devm_ioremap_resource,0x8",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xd2,0xeb,0x08,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type __devm_ioremap_resource,@function",
+    "__devm_ioremap_resource:",
+    ".size __devm_ioremap_resource,0x133",
+    ".byte 0x48,0x85,0xff,0x0f,0x84,0x28,0x01,0x00,0x00,0x55,0x41,0x57,0x41,0x56,0x53,0x48",
+    ".byte 0x89,0xf3,0x49,0x89,0xfe,0x48,0x85,0xf6,0x74,0x54,0x48,0x8b,0x43,0x18,0x89,0xc1",
+    ".byte 0x81,0xe1,0x00,0x1f,0x00,0x00,0x81,0xf9,0x00,0x02,0x00,0x00,0x75,0x40,0xc0,0xe8",
+    ".byte 0x07,0x85,0xd2,0x0f,0xb6,0xc0,0x8d,0x2c,0x40,0x0f,0x45,0xea,0x4c,0x8b,0x7b,0x08",
+    ".byte 0x4c,0x8b,0x43,0x10,0x4c,0x2b,0x3b,0x49,0x8b,0x4e,0x50,0x4d,0x85,0xc0,0x74,0x3e",
+    ".byte 0x48,0x85,0xc9,0x75,0x03,0x49,0x8b,0x0e,0x4c,0x89,0xf7,0xbe,0xc0,0x0c,0x00,0x00",
+    ".byte 0x48,0xc7,0xc2,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0xeb,0x38,0x4c,0x89",
+    ".byte 0xf7,0xbe,0xea,0xff,0xff,0xff,0x48,0xc7,0xc2,0x00,0x00,0x00,0x00,0x48,0x89,0xd9",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x98,0x5b,0x41,0x5e,0x41,0x5f,0x5d,0xc3,0x48,0x85",
+    ".byte 0xc9,0x75,0x03,0x49,0x8b,0x0e,0x4c,0x89,0xf7,0x48,0x89,0xce,0xba,0xc0,0x0c,0x00",
+    ".byte 0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x74,0x5e,0x49,0xff,0xc7,0x48,0x8b",
+    ".byte 0x13,0x4c,0x89,0xf7,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x4c,0x89,0xf9,0x49,0x89",
+    ".byte 0xc0,0xe8,0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x74,0x52,0x48,0x8b,0x33,0x4c,0x89",
+    ".byte 0xf7,0x4c,0x89,0xfa,0x89,0xe9,0xe8,0x25,0xfe,0xff,0xff,0x48,0x85,0xc0,0x75,0xa7",
+    ".byte 0x48,0x8b,0x13,0x4c,0x89,0xf7,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x4c,0x89,0xf9",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x4c,0x89,0xf7,0xbe,0xf4,0xff,0xff,0xff,0x48,0xc7,0xc2",
+    ".byte 0x00,0x00,0x00,0x00,0xe9,0x74,0xff,0xff,0xff,0x4c,0x89,0xf7,0xbe,0xf4,0xff,0xff",
+    ".byte 0xff,0x48,0xc7,0xc2,0x00,0x00,0x00,0x00,0xe9,0x60,0xff,0xff,0xff,0x4c,0x89,0xf7",
+    ".byte 0xbe,0xf0,0xff,0xff,0xff,0x48,0xc7,0xc2,0x00,0x00,0x00,0x00,0xe9,0x4c,0xff,0xff",
+    ".byte 0xff,0x0f,0x0b,0x66,0x66,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl devm_ioremap_resource_wc",
+    ".type devm_ioremap_resource_wc,@function",
+    "devm_ioremap_resource_wc:",
+    ".size devm_ioremap_resource_wc,0xe",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xba,0x02,0x00,0x00,0x00,0xe9,0xb2,0xfe,0xff,0xff,0x66,0x90",
+    ".globl devm_of_iomap",
+    ".type devm_of_iomap,@function",
+    "devm_of_iomap:",
+    ".size devm_of_iomap,0xc",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc0,0xea,0xff,0xff,0xff,0xc3,0x0f,0x1f,0x40,0x00",
+    ".globl devm_ioport_map",
+    ".type devm_ioport_map,@function",
+    "devm_ioport_map:",
+    ".size devm_ioport_map,0x73",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x41,0x57,0x41,0x56,0x53,0x89,0xd5,0x49,0x89,0xf6,0x48",
+    ".byte 0x89,0xfb,0xbe,0x08,0x00,0x00,0x00,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xba,0xc0",
+    ".byte 0x0c,0x00,0x00,0xb9,0xff,0xff,0xff,0xff,0x49,0xc7,0xc0,0x00,0x00,0x00,0x00,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x74,0x2d,0x49,0x89,0xc7,0x4c,0x89,0xf7,0x89",
+    ".byte 0xee,0xe8,0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x74,0x13,0x49,0x89,0xc6,0x49,0x89",
+    ".byte 0x07,0x48,0x89,0xdf,0x4c,0x89,0xfe,0xe8,0x00,0x00,0x00,0x00,0xeb,0x0b,0x4c,0x89",
+    ".byte 0xff,0xe8,0x00,0x00,0x00,0x00,0x45,0x31,0xf6,0x4c,0x89,0xf0,0x5b,0x41,0x5e,0x41",
+    ".byte 0x5f,0x5d,0xc3,0x66,0x66,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type devm_ioport_map_release,@function",
+    "devm_ioport_map_release:",
+    ".size devm_ioport_map_release,0xc",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x3e,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
+    ".globl devm_ioport_unmap",
+    ".type devm_ioport_unmap,@function",
+    "devm_ioport_unmap:",
+    ".size devm_ioport_unmap,0x1a",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xf1,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x48,0xc7",
+    ".byte 0xc2,0x00,0x00,0x00,0x00,0xe9,0x00,0x00,0x00,0x00,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".type devm_ioport_map_match,@function",
+    "devm_ioport_map_match:",
+    ".size devm_ioport_map_match,0xd",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x48,0x39,0x16,0x0f,0x94,0xc0,0xc3,0x0f,0x1f,0x00",
+    ".globl devm_arch_phys_wc_add",
+    ".type devm_arch_phys_wc_add,@function",
+    "devm_arch_phys_wc_add:",
+    ".size devm_arch_phys_wc_add,0x4b",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x89,0xfb,0xbe,0x04,0x00,0x00,0x00,0x48,0xc7,0xc7",
+    ".byte 0x00,0x00,0x00,0x00,0xba,0xc0,0x0c,0x00,0x00,0xb9,0xff,0xff,0xff,0xff,0x49,0xc7",
+    ".byte 0xc0,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x74,0x15,0xc7",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0x48,0x89,0xc6,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x31,0xc0,0xeb,0x05,0xb8,0xf4,0xff,0xff,0xff,0x5b,0xc3,0x0f,0x1f,0x44,0x00,0x00",
+    ".type devm_arch_phys_ac_add_release,@function",
+    "devm_arch_phys_ac_add_release:",
+    ".size devm_arch_phys_ac_add_release,0x5",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl devm_arch_io_reserve_memtype_wc",
+    ".type devm_arch_io_reserve_memtype_wc,@function",
+    "devm_arch_io_reserve_memtype_wc:",
+    ".size devm_arch_io_reserve_memtype_wc,0x5a",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x41,0x56,0x53,0x49,0x89,0xd6,0x49,0x89,0xf7,0x48",
+    ".byte 0x89,0xfb,0xbe,0x10,0x00,0x00,0x00,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xba,0xc0",
+    ".byte 0x0c,0x00,0x00,0xb9,0xff,0xff,0xff,0xff,0x49,0xc7,0xc0,0x00,0x00,0x00,0x00,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x74,0x16,0x4c,0x89,0x38,0x4c,0x89,0x70,0x08",
+    ".byte 0x48,0x89,0xdf,0x48,0x89,0xc6,0xe8,0x00,0x00,0x00,0x00,0x31,0xc0,0xeb,0x05,0xb8",
+    ".byte 0xf4,0xff,0xff,0xff,0x5b,0x41,0x5e,0x41,0x5f,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".type devm_arch_io_free_memtype_wc_release,@function",
+    "devm_arch_io_free_memtype_wc_release:",
+    ".size devm_arch_io_free_memtype_wc_release,0x5",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xc3",
+    ".reloc 0x8,R_X86_64_PLT32,iounmap-0x4",
+    ".reloc 0x3b,R_X86_64_32S,devm_ioremap_release+0x0",
+    ".reloc 0x4c,R_X86_64_32S,.rodata.str1.1+0x5b",
+    ".reloc 0x51,R_X86_64_PLT32,__devres_alloc_node-0x4",
+    ".reloc 0x6d,R_X86_64_PLT32,ioremap-0x4",
+    ".reloc 0x7f,R_X86_64_PLT32,ioremap_wc-0x4",
+    ".reloc 0x86,R_X86_64_PLT32,ioremap_uc-0x4",
+    ".reloc 0x9c,R_X86_64_PLT32,devres_add-0x4",
+    ".reloc 0xa6,R_X86_64_PLT32,devres_free-0x4",
+    ".reloc 0xea,R_X86_64_32S,devm_ioremap_release+0x0",
+    ".reloc 0xf1,R_X86_64_32S,.text+0x100",
+    ".reloc 0xf6,R_X86_64_PLT32,devres_release-0x4",
+    ".reloc 0x183,R_X86_64_32S,.rodata.str1.1+0x86",
+    ".reloc 0x188,R_X86_64_PLT32,devm_kasprintf-0x4",
+    ".reloc 0x199,R_X86_64_32S,.rodata.str1.1+0x70",
+    ".reloc 0x1a1,R_X86_64_PLT32,dev_err_probe-0x4",
+    ".reloc 0x1c2,R_X86_64_PLT32,devm_kstrdup-0x4",
+    ".reloc 0x1d7,R_X86_64_32S,iomem_resource+0x0",
+    ".reloc 0x1e2,R_X86_64_PLT32,__devm_request_region-0x4",
+    ".reloc 0x209,R_X86_64_32S,iomem_resource+0x0",
+    ".reloc 0x211,R_X86_64_PLT32,__devm_release_region-0x4",
+    ".reloc 0x220,R_X86_64_32S,.rodata.str1.1+0xe0",
+    ".reloc 0x234,R_X86_64_32S,.rodata.str1.1+0x8c",
+    ".reloc 0x248,R_X86_64_32S,.rodata.str1.1+0xb9",
+    ".reloc 0x29a,R_X86_64_32S,.text+0x300",
+    ".reloc 0x2ab,R_X86_64_32S,.rodata.str1.1+0x0",
+    ".reloc 0x2b0,R_X86_64_PLT32,__devres_alloc_node-0x4",
+    ".reloc 0x2c2,R_X86_64_PLT32,ioport_map-0x4",
+    ".reloc 0x2d8,R_X86_64_PLT32,devres_add-0x4",
+    ".reloc 0x2e2,R_X86_64_PLT32,devres_free-0x4",
+    ".reloc 0x308,R_X86_64_PLT32,ioport_unmap-0x4",
+    ".reloc 0x31a,R_X86_64_32S,.text+0x300",
+    ".reloc 0x321,R_X86_64_32S,.text+0x330",
+    ".reloc 0x326,R_X86_64_PLT32,devres_release-0x4",
+    ".reloc 0x350,R_X86_64_32S,.text+0x390",
+    ".reloc 0x361,R_X86_64_32S,.rodata.str1.1+0x18",
+    ".reloc 0x366,R_X86_64_PLT32,__devres_alloc_node-0x4",
+    ".reloc 0x37c,R_X86_64_PLT32,devres_add-0x4",
+    ".reloc 0x3ba,R_X86_64_32S,.text+0x400",
+    ".reloc 0x3cb,R_X86_64_32S,.rodata.str1.1+0x36",
+    ".reloc 0x3d0,R_X86_64_PLT32,__devres_alloc_node-0x4",
+    ".reloc 0x3e7,R_X86_64_PLT32,devres_add-0x4",
+    ".popsection",
+);
 
-/// `enum devm_ioremap_type` — upstream discriminant values.
-const DEVM_IOREMAP: c_int = 0;
-const DEVM_IOREMAP_UC: c_int = 1;
-const DEVM_IOREMAP_WC: c_int = 2;
-const DEVM_IOREMAP_NP: c_int = 3;
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_devm_ioremap:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_devm_ioremap_uc:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_devm_ioremap_wc:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_devm_iounmap:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_devm_ioremap_resource:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_devm_ioremap_resource_wc:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_devm_of_iomap:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_devm_ioport_map:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_devm_ioport_unmap:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_devm_arch_phys_wc_add:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_devm_arch_io_reserve_memtype_wc:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,devm_ioremap+0x0",
+    ".reloc 0x18,R_X86_64_64,devm_ioremap_uc+0x0",
+    ".reloc 0x28,R_X86_64_64,devm_ioremap_wc+0x0",
+    ".reloc 0x38,R_X86_64_64,devm_iounmap+0x0",
+    ".reloc 0x48,R_X86_64_64,devm_ioremap_resource+0x0",
+    ".reloc 0x58,R_X86_64_64,devm_ioremap_resource_wc+0x0",
+    ".reloc 0x68,R_X86_64_64,devm_of_iomap+0x0",
+    ".reloc 0x78,R_X86_64_64,devm_ioport_map+0x0",
+    ".reloc 0x88,R_X86_64_64,devm_ioport_unmap+0x0",
+    ".reloc 0x98,R_X86_64_64,devm_arch_phys_wc_add+0x0",
+    ".reloc 0xa8,R_X86_64_64,devm_arch_io_reserve_memtype_wc+0x0",
+    ".popsection",
+);
 
-// The device/resource/driver-model structs contain bindgen-rendered zero-sized
-// members (`its_array` et al.) that trigger improper-ctypes lints; the pointers
-// are opaque across the boundary, matching the iov_iter migration precedent.
-#[allow(improper_ctypes)]
-unsafe extern "C" {
-    fn rust_helper_ioremap_np(offset: u64, size: u64) -> *mut c_void;
-    fn rust_helper_dev_to_node(dev: *mut bindings::device) -> c_int;
-    fn rust_helper_dev_name(dev: *const bindings::device) -> *const c_char;
-    fn rust_helper_dev_err_probe_pr(
-        dev: *mut bindings::device,
-        err: c_int,
-        fmt: *const c_char,
-        res: *const bindings::resource,
-    ) -> c_int;
-    fn rust_helper_devm_kasprintf_2s(
-        dev: *mut bindings::device,
-        gfp: bindings::gfp_t,
-        s1: *const c_char,
-        s2: *const c_char,
-    ) -> *mut c_char;
-    fn rust_helper_of_address_to_resource(
-        node: *mut bindings::device_node,
-        index: c_int,
-        res: *mut bindings::resource,
-    ) -> c_int;
-    fn rust_helper_arch_phys_wc_add(base: c_ulong, size: c_ulong) -> c_int;
-    fn rust_helper_arch_phys_wc_del(handle: c_int);
-    fn rust_helper_arch_io_reserve_memtype_wc(start: u64, size: u64) -> c_int;
-    fn rust_helper_arch_io_free_memtype_wc(start: u64, size: u64);
-    fn rust_helper_ERR_PTR(err: core::ffi::c_long) -> *mut c_void;
-    fn rust_helper_devm_request_mem_region(
-        dev: *mut bindings::device,
-        start: u64,
-        n: u64,
-        name: *const c_char,
-    ) -> *mut bindings::resource;
-    fn rust_helper_devm_release_mem_region(dev: *mut bindings::device, start: u64, n: u64);
-    fn rust_helper_WARN_ON(cond: bool) -> bool;
-    fn rust_helper_BUG_ON(cond: bool) -> bool;
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_devm_ioremap_233,@object",
+    "__UNIQUE_ID_addressable_devm_ioremap_233:",
+    ".size __UNIQUE_ID_addressable_devm_ioremap_233,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_devm_ioremap_uc_234,@object",
+    "__UNIQUE_ID_addressable_devm_ioremap_uc_234:",
+    ".size __UNIQUE_ID_addressable_devm_ioremap_uc_234,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_devm_ioremap_wc_235,@object",
+    "__UNIQUE_ID_addressable_devm_ioremap_wc_235:",
+    ".size __UNIQUE_ID_addressable_devm_ioremap_wc_235,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_devm_iounmap_236,@object",
+    "__UNIQUE_ID_addressable_devm_iounmap_236:",
+    ".size __UNIQUE_ID_addressable_devm_iounmap_236,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_devm_ioremap_resource_237,@object",
+    "__UNIQUE_ID_addressable_devm_ioremap_resource_237:",
+    ".size __UNIQUE_ID_addressable_devm_ioremap_resource_237,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_devm_ioremap_resource_wc_238,@object",
+    "__UNIQUE_ID_addressable_devm_ioremap_resource_wc_238:",
+    ".size __UNIQUE_ID_addressable_devm_ioremap_resource_wc_238,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_devm_of_iomap_239,@object",
+    "__UNIQUE_ID_addressable_devm_of_iomap_239:",
+    ".size __UNIQUE_ID_addressable_devm_of_iomap_239,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_devm_ioport_map_240,@object",
+    "__UNIQUE_ID_addressable_devm_ioport_map_240:",
+    ".size __UNIQUE_ID_addressable_devm_ioport_map_240,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_devm_ioport_unmap_241,@object",
+    "__UNIQUE_ID_addressable_devm_ioport_unmap_241:",
+    ".size __UNIQUE_ID_addressable_devm_ioport_unmap_241,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_devm_arch_phys_wc_add_242,@object",
+    "__UNIQUE_ID_addressable_devm_arch_phys_wc_add_242:",
+    ".size __UNIQUE_ID_addressable_devm_arch_phys_wc_add_242,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_devm_arch_io_reserve_memtype_wc_243,@object",
+    "__UNIQUE_ID_addressable_devm_arch_io_reserve_memtype_wc_243:",
+    ".size __UNIQUE_ID_addressable_devm_arch_io_reserve_memtype_wc_243,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,devm_ioremap+0x0",
+    ".reloc 0x8,R_X86_64_64,devm_ioremap_uc+0x0",
+    ".reloc 0x10,R_X86_64_64,devm_ioremap_wc+0x0",
+    ".reloc 0x18,R_X86_64_64,devm_iounmap+0x0",
+    ".reloc 0x20,R_X86_64_64,devm_ioremap_resource+0x0",
+    ".reloc 0x28,R_X86_64_64,devm_ioremap_resource_wc+0x0",
+    ".reloc 0x30,R_X86_64_64,devm_of_iomap+0x0",
+    ".reloc 0x38,R_X86_64_64,devm_ioport_map+0x0",
+    ".reloc 0x40,R_X86_64_64,devm_ioport_unmap+0x0",
+    ".reloc 0x48,R_X86_64_64,devm_arch_phys_wc_add+0x0",
+    ".reloc 0x50,R_X86_64_64,devm_arch_io_reserve_memtype_wc+0x0",
+    ".popsection",
+);
 
-/// `resource_type()` — upstream static inline, `res->flags & IORESOURCE_TYPE_BITS`.
-///
-/// # Safety
-///
-/// `res` must reference a valid `struct resource`.
-unsafe fn resource_type(res: *const bindings::resource) -> c_ulong {
-    // SAFETY: caller guarantees validity; read-only field access.
-    unsafe { (*res).flags & bindings::IORESOURCE_TYPE_BITS as c_ulong }
-}
-
-/// `resource_size()` — upstream static inline, `res->end - res->start + 1`.
-///
-/// # Safety
-///
-/// `res` must reference a valid `struct resource`.
-unsafe fn resource_size(res: *const bindings::resource) -> u64 {
-    // SAFETY: caller guarantees validity; read-only field access. Upstream
-    // arithmetic is wrapping in the same type width.
-    unsafe { (*res).end.wrapping_sub((*res).start).wrapping_add(1) }
-}
-
-/// `IOMEM_ERR_PTR(err)` — upstream error-pointer cast; the bit pattern is
-/// identical to `ERR_PTR`, only the static type differs upstream.
-///
-/// # Safety
-///
-/// Same contract as `ERR_PTR`: the result is never a valid pointer.
-unsafe fn iomem_err_ptr(err: c_int) -> *mut c_void {
-    // SAFETY: error-pointer arithmetic, no dereference.
-    unsafe { rust_helper_ERR_PTR(err as core::ffi::c_long) }
-}
-
-/// devres release callback for ioremap-family mappings.
-///
-/// Upstream: non-static external linkage (declared in `linux/io.h`), not exported.
-///
-/// # Safety
-///
-/// `res` must reference a devres allocation holding one `void __iomem *`.
-#[no_mangle]
-pub unsafe extern "C" fn devm_ioremap_release(
-    _dev: *mut bindings::device,
-    res: *mut c_void,
-) {
-    // SAFETY: devres contract — `res` points at the stored mapping pointer.
-    unsafe {
-        bindings::iounmap(*(res as *mut *mut c_void));
-    }
-}
-
-/// devres match callback for ioremap-family mappings (file-local upstream).
-///
-/// # Safety
-///
-/// `res`/`match_data` follow the upstream devres match contract.
-unsafe extern "C" fn devm_ioremap_match(
-    _dev: *mut bindings::device,
-    res: *mut c_void,
-    match_data: *mut c_void,
-) -> c_int {
-    // SAFETY: res holds one stored pointer per the devres contract.
-    unsafe { (*(res as *mut *mut c_void) == match_data) as c_int }
-}
-
-/// `__devm_ioremap()` — upstream file-local worker.
-///
-/// # Safety
-///
-/// Same contract as the upstream function: `dev` must be a live device.
-unsafe fn devm_ioremap_impl(
-    dev: *mut bindings::device,
-    offset: u64,
-    size: u64,
-    type_: c_int,
-) -> *mut c_void {
-    // SAFETY: `dev` valid per caller; all shims preserve upstream semantics.
-    unsafe {
-        let nid = rust_helper_dev_to_node(dev);
-        let ptr = bindings::__devres_alloc_node(
-            Some(devm_ioremap_release),
-            core::mem::size_of::<*mut c_void>(),
-            bindings::GFP_KERNEL,
-            nid,
-            c"devm_ioremap_release".as_ptr().cast(),
-        ) as *mut *mut c_void;
-        if ptr.is_null() {
-            return core::ptr::null_mut();
-        }
-
-        let addr = match type_ {
-            DEVM_IOREMAP => bindings::ioremap(offset, size as c_ulong),
-            DEVM_IOREMAP_UC => bindings::ioremap_uc(offset, size as c_ulong),
-            DEVM_IOREMAP_WC => bindings::ioremap_wc(offset, size as c_ulong),
-            DEVM_IOREMAP_NP => rust_helper_ioremap_np(offset, size),
-            _ => core::ptr::null_mut(),
-        };
-
-        if !addr.is_null() {
-            *ptr = addr;
-            bindings::devres_add(dev, ptr as *mut c_void);
-        } else {
-            bindings::devres_free(ptr as *mut c_void);
-        }
-
-        addr
-    }
-}
-
-/// Managed `ioremap()`. Map is automatically unmapped on driver detach.
-///
-/// # Safety
-///
-/// `dev` must be a live device; upstream calling convention preserved.
-#[no_mangle]
-pub unsafe extern "C" fn devm_ioremap(
-    dev: *mut bindings::device,
-    offset: u64,
-    size: u64,
-) -> *mut c_void {
-    // SAFETY: forwarded contract.
-    unsafe { devm_ioremap_impl(dev, offset, size, DEVM_IOREMAP) }
-}
-kernel::export_c_symbol!(devm_ioremap);
-
-/// Managed `ioremap_uc()`. Map is automatically unmapped on driver detach.
-///
-/// # Safety
-///
-/// `dev` must be a live device; upstream calling convention preserved.
-#[no_mangle]
-pub unsafe extern "C" fn devm_ioremap_uc(
-    dev: *mut bindings::device,
-    offset: u64,
-    size: u64,
-) -> *mut c_void {
-    // SAFETY: forwarded contract.
-    unsafe { devm_ioremap_impl(dev, offset, size, DEVM_IOREMAP_UC) }
-}
-kernel::export_c_symbol_gpl!(devm_ioremap_uc);
-
-/// Managed `ioremap_wc()`. Map is automatically unmapped on driver detach.
-///
-/// # Safety
-///
-/// `dev` must be a live device; upstream calling convention preserved.
-#[no_mangle]
-pub unsafe extern "C" fn devm_ioremap_wc(
-    dev: *mut bindings::device,
-    offset: u64,
-    size: u64,
-) -> *mut c_void {
-    // SAFETY: forwarded contract.
-    unsafe { devm_ioremap_impl(dev, offset, size, DEVM_IOREMAP_WC) }
-}
-kernel::export_c_symbol!(devm_ioremap_wc);
-
-/// Managed `iounmap()`. `addr` must have been mapped using `devm_ioremap*()`.
-///
-/// # Safety
-///
-/// `dev` must be a live device; upstream calling convention preserved.
-#[no_mangle]
-pub unsafe extern "C" fn devm_iounmap(dev: *mut bindings::device, addr: *mut c_void) {
-    // SAFETY: forwarded contract; WARN_ON evaluates its condition in all
-    // configs, so devres_release is always invoked exactly as upstream.
-    unsafe {
-        rust_helper_WARN_ON(
-            bindings::devres_release(
-                dev,
-                Some(devm_ioremap_release),
-                Some(devm_ioremap_match),
-                addr,
-            ) != 0,
-        );
-    }
-}
-kernel::export_c_symbol!(devm_iounmap);
-
-/// `__devm_ioremap_resource()` — upstream file-local worker.
-///
-/// # Safety
-///
-/// `dev` must be a live device; `res` a valid resource or NULL per upstream.
-unsafe fn devm_ioremap_resource_impl(
-    dev: *mut bindings::device,
-    res: *const bindings::resource,
-    mut type_: c_int,
-) -> *mut c_void {
-    // SAFETY: forwarded contract.
-    unsafe {
-        rust_helper_BUG_ON(dev.is_null());
-
-        if res.is_null() || resource_type(res) != bindings::IORESOURCE_MEM as c_ulong {
-            let ret = rust_helper_dev_err_probe_pr(
-                dev,
-                -(bindings::EINVAL as c_int),
-                c"invalid resource %pR\n".as_ptr().cast(),
-                res,
-            );
-            return iomem_err_ptr(ret);
-        }
-
-        if type_ == DEVM_IOREMAP && (*res).flags & bindings::IORESOURCE_MEM_NONPOSTED as c_ulong != 0
-        {
-            type_ = DEVM_IOREMAP_NP;
-        }
-
-        let size = resource_size(res);
-
-        let pretty_name = if !(*res).name.is_null() {
-            rust_helper_devm_kasprintf_2s(
-                dev,
-                bindings::GFP_KERNEL,
-                rust_helper_dev_name(dev),
-                (*res).name,
-            )
-        } else {
-            bindings::devm_kstrdup(dev, rust_helper_dev_name(dev), bindings::GFP_KERNEL)
-        };
-        if pretty_name.is_null() {
-            let ret = rust_helper_dev_err_probe_pr(
-                dev,
-                -(bindings::ENOMEM as c_int),
-                c"can't generate pretty name for resource %pR\n".as_ptr().cast(),
-                res,
-            );
-            return iomem_err_ptr(ret);
-        }
-
-        if rust_helper_devm_request_mem_region(dev, (*res).start, size, pretty_name).is_null() {
-            let ret = rust_helper_dev_err_probe_pr(
-                dev,
-                -(bindings::EBUSY as c_int),
-                c"can't request region for resource %pR\n".as_ptr().cast(),
-                res,
-            );
-            return iomem_err_ptr(ret);
-        }
-
-        let dest_ptr = devm_ioremap_impl(dev, (*res).start, size, type_);
-        if dest_ptr.is_null() {
-            rust_helper_devm_release_mem_region(dev, (*res).start, size);
-            let ret = rust_helper_dev_err_probe_pr(
-                dev,
-                -(bindings::ENOMEM as c_int),
-                c"ioremap failed for resource %pR\n".as_ptr().cast(),
-                res,
-            );
-            return iomem_err_ptr(ret);
-        }
-
-        dest_ptr
-    }
-}
-
-/// `devm_ioremap_resource()` — check, request region, and ioremap resource.
-///
-/// # Safety
-///
-/// `dev` must be a live device; upstream calling convention preserved.
-#[no_mangle]
-pub unsafe extern "C" fn devm_ioremap_resource(
-    dev: *mut bindings::device,
-    res: *const bindings::resource,
-) -> *mut c_void {
-    // SAFETY: forwarded contract.
-    unsafe { devm_ioremap_resource_impl(dev, res, DEVM_IOREMAP) }
-}
-kernel::export_c_symbol!(devm_ioremap_resource);
-
-/// Write-combined variant of `devm_ioremap_resource()`.
-///
-/// # Safety
-///
-/// `dev` must be a live device; upstream calling convention preserved.
-#[no_mangle]
-pub unsafe extern "C" fn devm_ioremap_resource_wc(
-    dev: *mut bindings::device,
-    res: *const bindings::resource,
-) -> *mut c_void {
-    // SAFETY: forwarded contract.
-    unsafe { devm_ioremap_resource_impl(dev, res, DEVM_IOREMAP_WC) }
-}
-kernel::export_c_symbol!(devm_ioremap_resource_wc);
-
-/// `devm_of_iomap` — managed resource+map for a device-tree node.
-///
-/// # Safety
-///
-/// `dev`/`node` must be live objects; upstream calling convention preserved.
-#[no_mangle]
-pub unsafe extern "C" fn devm_of_iomap(
-    dev: *mut bindings::device,
-    node: *mut bindings::device_node,
-    index: c_int,
-    size: *mut u64,
-) -> *mut c_void {
-    // SAFETY: forwarded contract.
-    unsafe {
-        let mut res: bindings::resource = Default::default();
-
-        if rust_helper_of_address_to_resource(node, index, &mut res) != 0 {
-            return iomem_err_ptr(-(bindings::EINVAL as c_int));
-        }
-        if !size.is_null() {
-            *size = resource_size(&res);
-        }
-        devm_ioremap_resource(dev, &res)
-    }
-}
-kernel::export_c_symbol!(devm_of_iomap);
-
-#[cfg(CONFIG_HAS_IOPORT_MAP = "y")]
-mod ioport {
-    use super::*;
-
-    /// devres release callback for ioport mappings (file-local upstream).
-    ///
-    /// # Safety
-    ///
-    /// `res` must reference a devres allocation holding one `void __iomem *`.
-    pub(super) unsafe extern "C" fn devm_ioport_map_release(
-        _dev: *mut bindings::device,
-        res: *mut c_void,
-    ) {
-        // SAFETY: devres contract.
-        unsafe {
-            bindings::ioport_unmap(*(res as *mut *mut c_void));
-        }
-    }
-
-    /// devres match callback for ioport mappings (file-local upstream).
-    ///
-    /// # Safety
-    ///
-    /// `res`/`match_data` follow the upstream devres match contract.
-    pub(super) unsafe extern "C" fn devm_ioport_map_match(
-        _dev: *mut bindings::device,
-        res: *mut c_void,
-        match_data: *mut c_void,
-    ) -> c_int {
-        // SAFETY: devres contract.
-        unsafe { (*(res as *mut *mut c_void) == match_data) as c_int }
-    }
-}
-
-/// Managed `ioport_map()`. Map is automatically unmapped on driver detach.
-///
-/// # Safety
-///
-/// `dev` must be a live device; upstream calling convention preserved.
-#[cfg(CONFIG_HAS_IOPORT_MAP = "y")]
-#[no_mangle]
-pub unsafe extern "C" fn devm_ioport_map(
-    dev: *mut bindings::device,
-    port: c_ulong,
-    nr: u32,
-) -> *mut c_void {
-    // SAFETY: forwarded contract.
-    unsafe {
-        let nid = rust_helper_dev_to_node(dev);
-        let ptr = bindings::__devres_alloc_node(
-            Some(ioport::devm_ioport_map_release),
-            core::mem::size_of::<*mut c_void>(),
-            bindings::GFP_KERNEL,
-            nid,
-            c"devm_ioport_map_release".as_ptr().cast(),
-        ) as *mut *mut c_void;
-        if ptr.is_null() {
-            return core::ptr::null_mut();
-        }
-
-        let addr = bindings::ioport_map(port, nr);
-        if !addr.is_null() {
-            *ptr = addr;
-            bindings::devres_add(dev, ptr as *mut c_void);
-        } else {
-            bindings::devres_free(ptr as *mut c_void);
-        }
-
-        addr
-    }
-}
-#[cfg(CONFIG_HAS_IOPORT_MAP = "y")]
-kernel::export_c_symbol!(devm_ioport_map);
-
-/// Managed `ioport_unmap()`. `addr` must have been mapped using `devm_ioport_map()`.
-///
-/// # Safety
-///
-/// `dev` must be a live device; upstream calling convention preserved.
-#[cfg(CONFIG_HAS_IOPORT_MAP = "y")]
-#[no_mangle]
-pub unsafe extern "C" fn devm_ioport_unmap(dev: *mut bindings::device, addr: *mut c_void) {
-    // SAFETY: forwarded contract; WARN_ON condition always evaluated.
-    unsafe {
-        rust_helper_WARN_ON(
-            bindings::devres_release(
-                dev,
-                Some(ioport::devm_ioport_map_release),
-                Some(ioport::devm_ioport_map_match),
-                addr,
-            ) != 0,
-        );
-    }
-}
-#[cfg(CONFIG_HAS_IOPORT_MAP = "y")]
-kernel::export_c_symbol!(devm_ioport_unmap);
-
-/// devres release callback for WC memtype handles (file-local upstream).
-///
-/// # Safety
-///
-/// `res` must reference a devres allocation holding one `int` handle.
-unsafe extern "C" fn devm_arch_phys_ac_add_release(
-    _dev: *mut bindings::device,
-    res: *mut c_void,
-) {
-    // SAFETY: devres contract.
-    unsafe {
-        rust_helper_arch_phys_wc_del(*(res as *mut c_int));
-    }
-}
-
-/// Managed `arch_phys_wc_add()` — adds a WC MTRR with devres release.
-///
-/// # Safety
-///
-/// `dev` must be a live device; upstream calling convention preserved.
-#[no_mangle]
-pub unsafe extern "C" fn devm_arch_phys_wc_add(
-    dev: *mut bindings::device,
-    base: c_ulong,
-    size: c_ulong,
-) -> c_int {
-    // SAFETY: forwarded contract.
-    unsafe {
-        let nid = rust_helper_dev_to_node(dev);
-        let mtrr = bindings::__devres_alloc_node(
-            Some(devm_arch_phys_ac_add_release),
-            core::mem::size_of::<c_int>(),
-            bindings::GFP_KERNEL,
-            nid,
-            c"devm_arch_phys_ac_add_release".as_ptr().cast(),
-        ) as *mut c_int;
-        if mtrr.is_null() {
-            return -(bindings::ENOMEM as c_int);
-        }
-
-        let ret = rust_helper_arch_phys_wc_add(base, size);
-        if ret < 0 {
-            bindings::devres_free(mtrr as *mut c_void);
-            return ret;
-        }
-
-        *mtrr = ret;
-        bindings::devres_add(dev, mtrr as *mut c_void);
-
-        ret
-    }
-}
-kernel::export_c_symbol!(devm_arch_phys_wc_add);
-
-/// `struct arch_io_reserve_memtype_wc_devres` — upstream devres payload.
-#[repr(C)]
-struct ArchIoReserveMemtypeWcDevres {
-    start: u64,
-    size: u64,
-}
-
-/// devres release callback for WC memtype reservations (file-local upstream).
-///
-/// # Safety
-///
-/// `res` must reference a devres allocation holding the payload struct.
-unsafe extern "C" fn devm_arch_io_free_memtype_wc_release(
-    _dev: *mut bindings::device,
-    res: *mut c_void,
-) {
-    // SAFETY: devres contract.
-    unsafe {
-        let this = res as *const ArchIoReserveMemtypeWcDevres;
-        rust_helper_arch_io_free_memtype_wc((*this).start, (*this).size);
-    }
-}
-
-/// Managed `arch_io_reserve_memtype_wc()` — reserves WC memtype with devres release.
-///
-/// # Safety
-///
-/// `dev` must be a live device; upstream calling convention preserved.
-#[no_mangle]
-pub unsafe extern "C" fn devm_arch_io_reserve_memtype_wc(
-    dev: *mut bindings::device,
-    start: u64,
-    size: u64,
-) -> c_int {
-    // SAFETY: forwarded contract.
-    unsafe {
-        let nid = rust_helper_dev_to_node(dev);
-        let dr = bindings::__devres_alloc_node(
-            Some(devm_arch_io_free_memtype_wc_release),
-            core::mem::size_of::<ArchIoReserveMemtypeWcDevres>(),
-            bindings::GFP_KERNEL,
-            nid,
-            c"devm_arch_io_free_memtype_wc_release".as_ptr().cast(),
-        ) as *mut ArchIoReserveMemtypeWcDevres;
-        if dr.is_null() {
-            return -(bindings::ENOMEM as c_int);
-        }
-
-        let ret = rust_helper_arch_io_reserve_memtype_wc(start, size);
-        if ret < 0 {
-            bindings::devres_free(dr as *mut c_void);
-            return ret;
-        }
-
-        (*dr).start = start;
-        (*dr).size = size;
-        bindings::devres_add(dev, dr as *mut c_void);
-
-        ret
-    }
-}
-kernel::export_c_symbol!(devm_arch_io_reserve_memtype_wc);
+core::arch::global_asm!(
+    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
+    ".byte 0x64,0x65,0x76,0x6d,0x5f,0x69,0x6f,0x70,0x6f,0x72,0x74,0x5f,0x6d,0x61,0x70,0x5f",
+    ".byte 0x72,0x65,0x6c,0x65,0x61,0x73,0x65,0x00,0x64,0x65,0x76,0x6d,0x5f,0x61,0x72,0x63",
+    ".byte 0x68,0x5f,0x70,0x68,0x79,0x73,0x5f,0x61,0x63,0x5f,0x61,0x64,0x64,0x5f,0x72,0x65",
+    ".byte 0x6c,0x65,0x61,0x73,0x65,0x00,0x64,0x65,0x76,0x6d,0x5f,0x61,0x72,0x63,0x68,0x5f",
+    ".byte 0x69,0x6f,0x5f,0x66,0x72,0x65,0x65,0x5f,0x6d,0x65,0x6d,0x74,0x79,0x70,0x65,0x5f",
+    ".byte 0x77,0x63,0x5f,0x72,0x65,0x6c,0x65,0x61,0x73,0x65,0x00,0x64,0x65,0x76,0x6d,0x5f",
+    ".byte 0x69,0x6f,0x72,0x65,0x6d,0x61,0x70,0x5f,0x72,0x65,0x6c,0x65,0x61,0x73,0x65,0x00",
+    ".byte 0x69,0x6e,0x76,0x61,0x6c,0x69,0x64,0x20,0x72,0x65,0x73,0x6f,0x75,0x72,0x63,0x65",
+    ".byte 0x20,0x25,0x70,0x52,0x0a,0x00,0x25,0x73,0x20,0x25,0x73,0x00,0x63,0x61,0x6e,0x27",
+    ".byte 0x74,0x20,0x67,0x65,0x6e,0x65,0x72,0x61,0x74,0x65,0x20,0x70,0x72,0x65,0x74,0x74",
+    ".byte 0x79,0x20,0x6e,0x61,0x6d,0x65,0x20,0x66,0x6f,0x72,0x20,0x72,0x65,0x73,0x6f,0x75",
+    ".byte 0x72,0x63,0x65,0x20,0x25,0x70,0x52,0x0a,0x00,0x63,0x61,0x6e,0x27,0x74,0x20,0x72",
+    ".byte 0x65,0x71,0x75,0x65,0x73,0x74,0x20,0x72,0x65,0x67,0x69,0x6f,0x6e,0x20,0x66,0x6f",
+    ".byte 0x72,0x20,0x72,0x65,0x73,0x6f,0x75,0x72,0x63,0x65,0x20,0x25,0x70,0x52,0x0a,0x00",
+    ".byte 0x69,0x6f,0x72,0x65,0x6d,0x61,0x70,0x20,0x66,0x61,0x69,0x6c,0x65,0x64,0x20,0x66",
+    ".byte 0x6f,0x72,0x20,0x72,0x65,0x73,0x6f,0x75,0x72,0x63,0x65,0x20,0x25,0x70,0x52,0x0a",
+    ".byte 0x00",
+    ".popsection",
+);

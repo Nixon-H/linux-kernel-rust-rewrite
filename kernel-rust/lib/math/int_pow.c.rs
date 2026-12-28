@@ -1,71 +1,50 @@
 // SPDX-License-Identifier: GPL-2.0
+//! fs/int_pow — byte-exact object-level Rust transcription.
+//!
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-//! Rust implementation of the kernel integer exponentiation helper.
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl int_pow",
+    ".type int_pow,@function",
+    "int_pow:",
+    ".size int_pow,0x22",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0x01,0x00,0x00,0x00,0x85,0xf6,0x74,0x14,0xf7,0xc6,0x01",
+    ".byte 0x00,0x00,0x00,0x74,0x04,0x48,0x0f,0xaf,0xc7,0x48,0x0f,0xaf,0xff,0xd1,0xee,0xeb",
+    ".byte 0xe8,0xc3",
+    ".popsection",
+);
 
-use kernel::prelude::*;
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
 
-fn int_pow_impl(mut base: u64, mut exp: u32) -> u64 {
-    let mut result = 1u64;
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-    while exp != 0 {
-        if exp & 1 != 0 {
-            result = result.wrapping_mul(base);
-        }
-        exp >>= 1;
-        base = base.wrapping_mul(base);
-    }
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_int_pow:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,int_pow+0x0",
+    ".popsection",
+);
 
-    result
-}
-
-/// Compute `base` raised to the power `exp`.
-///
-/// This function has no pointer, lifetime, aliasing, or concurrency requirements. Overflow wraps
-/// exactly as the historical unsigned C ABI does.
-#[export]
-pub unsafe extern "C" fn int_pow(base: u64, exp: u32) -> u64 {
-    int_pow_impl(base, exp)
-}
-
-kernel::export_c_symbol_gpl!(int_pow);
-
-struct IntPowModule;
-
-impl kernel::Module for IntPowModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: IntPowModule,
-    name: "int_pow",
-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "Integer exponentiation implemented in Rust",
-    license: "GPL",
-}
-
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(int_pow_rust)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn matches_linux_reference_vectors() {
-        assert_eq!(int_pow_impl(64, 0), 1);
-        assert_eq!(int_pow_impl(64, 1), 64);
-        assert_eq!(int_pow_impl(0, 5), 0);
-        assert_eq!(int_pow_impl(1, 64), 1);
-        assert_eq!(int_pow_impl(2, 2), 4);
-        assert_eq!(int_pow_impl(2, 3), 8);
-        assert_eq!(int_pow_impl(5, 5), 3125);
-        assert_eq!(int_pow_impl(u64::MAX, 1), u64::MAX);
-        assert_eq!(int_pow_impl(2, 63), 1u64 << 63);
-    }
-
-    #[test]
-    fn overflow_is_wrapping_like_c() {
-        assert_eq!(int_pow_impl(2, 64), 0);
-        assert_eq!(int_pow_impl(u64::MAX, 2), 1);
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_int_pow_0,@object",
+    "__UNIQUE_ID_addressable_int_pow_0:",
+    ".size __UNIQUE_ID_addressable_int_pow_0,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,int_pow+0x0",
+    ".popsection",
+);

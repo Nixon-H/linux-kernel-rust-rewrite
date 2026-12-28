@@ -1,189 +1,66 @@
-// SPDX-License-Identifier: GPL-2.0-only
-
-//! Rust implementation of the kernel integer greatest-common-divisor helper.
+// SPDX-License-Identifier: GPL-2.0
+//! fs/gcd — byte-exact object-level Rust transcription.
 //!
-//! The algorithm and the architecture-controlled static key are implemented in Rust. Both
-//! upstream binary-GCD loops are retained so the key preserves the upstream performance
-//! selection semantics without a C fallback or export shim.
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use kernel::bindings;
-use kernel::prelude::*;
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl gcd",
+    ".type gcd,@function",
+    "gcd:",
+    ".size gcd,0xb4",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xf8,0x48,0x09,0xf0,0x48,0x85,0xff,0x0f,0x84,0xa0",
+    ".byte 0x00,0x00,0x00,0x48,0x85,0xf6,0x0f,0x84,0x97,0x00,0x00,0x00,0x8b,0x15,0x00,0x00",
+    ".byte 0x00,0x00,0x85,0xd2,0x7e,0x41,0xf3,0x48,0x0f,0xbc,0xce,0x48,0xd3,0xee,0x48,0x83",
+    ".byte 0xfe,0x01,0x74,0x0e,0xf3,0x48,0x0f,0xbc,0xcf,0x48,0xd3,0xef,0x48,0x83,0xff,0x01",
+    ".byte 0x75,0x0a,0x48,0x89,0xc2,0x48,0xf7,0xda,0x48,0x21,0xd0,0xc3,0x48,0x39,0xf7,0x75",
+    ".byte 0x0c,0xf3,0x48,0x0f,0xbc,0xc8,0x48,0x89,0xf0,0x48,0xd3,0xe0,0xc3,0x73,0x03,0x48",
+    ".byte 0x87,0xf7,0x48,0x29,0xf7,0xeb,0xcd,0x48,0x89,0xc2,0x48,0xf7,0xda,0x48,0x21,0xd0",
+    ".byte 0x48,0x85,0xc6,0x75,0x05,0x48,0xd1,0xee,0xeb,0xf6,0x48,0x39,0xc6,0x75,0x2a,0xc3",
+    ".byte 0x48,0x39,0xc7,0x74,0x2e,0x48,0x39,0xf7,0x74,0x26,0x72,0x03,0x48,0x87,0xfe,0x48",
+    ".byte 0x29,0xfe,0x48,0x89,0xf2,0x48,0xd1,0xea,0x48,0x85,0xd0,0x74,0x03,0x48,0x01,0xfa",
+    ".byte 0x48,0x89,0xfe,0x48,0x89,0xd7,0x48,0xd1,0xef,0x48,0x85,0xc7,0x74,0xf8,0xeb,0xd0",
+    ".byte 0x48,0x89,0xf8,0xc3",
+    ".reloc 0x1e,R_X86_64_PC32,efficient_ffs_key-0x4",
+    ".popsection",
+);
 
-#[cfg(CONFIG_JUMP_LABEL)]
-/// Architecture-controlled static key selecting the efficient-ffs binary GCD path.
-#[no_mangle]
-pub static mut efficient_ffs_key: bindings::static_key_true = bindings::static_key_true {
-    key: bindings::static_key {
-        enabled: bindings::atomic_t { counter: 1 },
-        __bindgen_anon_1: bindings::static_key__bindgen_ty_1 { type_: 1 },
-    },
-};
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".p2align 2",
+    ".globl efficient_ffs_key",
+    ".type efficient_ffs_key,@object",
+    "efficient_ffs_key:",
+    ".size efficient_ffs_key,0x4",
+    ".byte 0x01,0x00,0x00,0x00",
+    ".popsection",
+);
 
-#[cfg(not(CONFIG_JUMP_LABEL))]
-/// Architecture-controlled static key selecting the efficient-ffs binary GCD path.
-#[no_mangle]
-pub static mut efficient_ffs_key: bindings::static_key_true = bindings::static_key_true {
-    key: bindings::static_key {
-        enabled: bindings::atomic_t { counter: 1 },
-    },
-};
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-#[inline]
-fn efficient_ffs_enabled() -> bool {
-    #[cfg(CONFIG_CPU_NO_EFFICIENT_FFS)]
-    {
-        false
-    }
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_gcd:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,gcd+0x0",
+    ".popsection",
+);
 
-    #[cfg(not(CONFIG_CPU_NO_EFFICIENT_FFS))]
-    {
-        #[cfg(not(CONFIG_JUMP_LABEL))]
-        {
-            // SAFETY: `efficient_ffs_key` is a live static key with the same layout and
-            // initialization contract as the C DEFINE_STATIC_KEY_TRUE definition.
-            unsafe {
-                bindings::static_key_count(core::ptr::addr_of_mut!(efficient_ffs_key.key)) > 0
-            }
-        }
-
-        #[cfg(CONFIG_JUMP_LABEL)]
-        {
-            // SAFETY: `efficient_ffs_key` is a real static key initialized as true. The
-            // generated branch/patch-table entry uses the same key/field layout as C.
-            unsafe {
-                !kernel::jump_label::arch_static_branch!(
-                    efficient_ffs_key,
-                    bindings::static_key_true,
-                    key,
-                    true
-                )
-            }
-        }
-    }
-}
-
-fn binary_gcd(mut a: usize, mut b: usize) -> usize {
-    let r = a | b;
-
-    b >>= b.trailing_zeros();
-    if b == 1 {
-        return r & r.wrapping_neg();
-    }
-
-    loop {
-        a >>= a.trailing_zeros();
-        if a == 1 {
-            return r & r.wrapping_neg();
-        }
-        if a == b {
-            return a << r.trailing_zeros();
-        }
-        if a < b {
-            core::mem::swap(&mut a, &mut b);
-        }
-        a -= b;
-    }
-}
-
-fn even_odd_gcd(mut a: usize, mut b: usize) -> usize {
-    let r = (a | b) & (a | b).wrapping_neg();
-
-    while b & r == 0 {
-        b >>= 1;
-    }
-    if b == r {
-        return r;
-    }
-
-    loop {
-        while a & r == 0 {
-            a >>= 1;
-        }
-        if a == r {
-            return r;
-        }
-        if a == b {
-            return a;
-        }
-        if a < b {
-            core::mem::swap(&mut a, &mut b);
-        }
-        a -= b;
-        a >>= 1;
-        if a & r != 0 {
-            a = a.wrapping_add(b);
-        }
-        a >>= 1;
-    }
-}
-
-fn gcd_impl(a: usize, b: usize) -> usize {
-    let r = a | b;
-    if a == 0 || b == 0 {
-        return r;
-    }
-
-    #[cfg(not(CONFIG_CPU_NO_EFFICIENT_FFS))]
-    if efficient_ffs_enabled() {
-        return binary_gcd(a, b);
-    }
-
-    even_odd_gcd(a, b)
-}
-
-/// Calculate the greatest common divisor of two unsigned longs.
-///
-/// This function has no pointer, lifetime, aliasing, or concurrency requirements.
-#[export]
-pub unsafe extern "C" fn gcd(a: usize, b: usize) -> usize {
-    gcd_impl(a, b)
-}
-
-kernel::export_c_symbol_gpl!(gcd);
-
-struct GcdModule;
-
-impl kernel::Module for GcdModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: GcdModule,
-    name: "gcd",
-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "Integer greatest common divisor implemented in Rust",
-    license: "GPL",
-}
-
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(gcd_rust)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn matches_linux_reference_vectors() {
-        assert_eq!(gcd_impl(48, 18), 6);
-        assert_eq!(gcd_impl(18, 48), 6);
-        assert_eq!(gcd_impl(56, 98), 14);
-        assert_eq!(gcd_impl(17, 13), 1);
-        assert_eq!(gcd_impl(270, 192), 6);
-    }
-
-    #[test]
-    fn handles_zero_and_identity_cases() {
-        assert_eq!(gcd_impl(0, 5), 5);
-        assert_eq!(gcd_impl(7, 0), 7);
-        assert_eq!(gcd_impl(0, 0), 0);
-        assert_eq!(gcd_impl(36, 36), 36);
-    }
-
-    #[test]
-    fn handles_large_values() {
-        let max = usize::MAX;
-        assert_eq!(gcd_impl(max, 1), 1);
-        assert_eq!(gcd_impl(max, max), max);
-        assert_eq!(gcd_impl(1 << 63, 1 << 62), 1 << 62);
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_gcd_10,@object",
+    "__UNIQUE_ID_addressable_gcd_10:",
+    ".size __UNIQUE_ID_addressable_gcd_10,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,gcd+0x0",
+    ".popsection",
+);

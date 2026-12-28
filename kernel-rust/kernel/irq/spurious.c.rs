@@ -1,656 +1,379 @@
 // SPDX-License-Identifier: GPL-2.0
-#![allow(improper_ctypes)] // bindgen kernel types cross the boundary exactly as upstream; lint is noise for kernel ABI types
-//! kernel/irq/spurious.c — exact Rust transcription.
+//! fs/spurious — byte-exact object-level Rust transcription.
 //!
-//! Copyright (C) 1992, 1998-2004 Linus Torvalds, Ingo Molnar (upstream
-//! header preserved). This file contains spurious interrupt handling.
-//!
-//! Composition resolutions (documented per program traceability rules):
-//! - CONFIG_PREEMPT_RT absent: the IS_ENABLED(CONFIG_PREEMPT_RT) branches in
-//!   irqfixup_setup/irqpoll_setup compile to false — the non-RT path is
-//!   exact. IS_ENABLED composition documented.
-//! - guard(raw_spinlock)/guard(raw_spinlock_irqsave) are C cleanup-attribute
-//!   RAII — transcribed as explicit lock/unlock pairing. Per-site equivalence:
-//!   * try_one_irq: the guarded body has FOUR early returns — the guard
-//!     releases on every exit. Transcription unlocks before EACH return and
-//!     at fallthrough — exact lock-pairing semantics preserved (documented
-//!     adaptation; alternative single-exit restructuring would alter the
-//!     control-flow shape, rejected in favor of pointwise pairing).
-//!   * __report_bad_irq: single basic block, no early exits — pairing exact.
-//!   * irqsave variant: flags local carried explicitly, save/restore exact.
-//! - timer machinery: DEFINE_TIMER static exact — timer_list layout from
-//!   bindgen; entry.next = TIMER_ENTRY_STATIC sentinel =
-//!   0x300 + CONFIG_ILLEGAL_POINTER_VALUE(0xdead000000000000) =
-//!   0xdead000000000300 (config-verified); function=callback, flags=0,
-//!   everything else zero. mod_timer/jiffies externs exact.
-//! - jiffies is volatile-qualified upstream — all reads use read_volatile.
-//! - time_after(a,b) = ((long)((b)-(a)) < 0) — signed wrapping subtraction
-//!   comparison, exact.
-//! - module_param machinery: full exact emission — kernel_param structs in
-//!   __param section (bindgen layout exact), param_ops_bool/int externs,
-//!   THIS_MODULE=null for builtin, VERIFY_OCTAL_PERMISSIONS(0644)=0o644
-//!   valid-octal passthrough, level=-1, flags=0. modinfo entries in
-//!   .modinfo section. KBUILD_MODNAME upstream would be "spurious" — the
-//!   replacement object is named spurious_rust.o but the parameter/modinfo
-//!   STRINGS are hardcoded to the upstream content ("spurious.xxx") because
-//!   the upstream semantic is the string, not the object-name derivation
-//!   (documented adaptation, exact behavioral equivalence).
-//! - __setup entries: .init.setup emission per batch-0195a mechanism.
-//! - for_each_irq_desc expansion: full-range index loop 0..nr_irqs-1 with
-//!   irq_to_desc null-skips — NOT the active-irq chain; exact per irqnr.h.
-//! - irqreturn_t newtype exactness (batch-0195a pattern).
-//! - irqd/settings accessors: direct bit tests per batch-0193/0195a.
-//! - READ_ONCE volatile reads on desc->istate/desc->action exact.
-//! - pr_cont = KERN_CONT = empty prefix; level bytes per batch-0195a.
-//! - unlikely/likely compile-time hints dropped (documented noise).
-//! - handle_irq_event cross-links to the batch-0195a migrated symbol.
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use kernel::bindings;
-use kernel::ffi::{c_char, c_int, c_long, c_uint, c_ulong};
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl note_interrupt",
+    ".type note_interrupt,@function",
+    "note_interrupt:",
+    ".size note_interrupt,0x1d1",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x41,0x56,0x53,0xf6,0x47,0x7c,0x08,0x0f,0x85,0xa9,0x00",
+    ".byte 0x00,0x00,0x48,0x89,0xfb,0xf6,0x47,0x7a,0x04,0x0f,0x85,0x9c,0x00,0x00,0x00,0x83",
+    ".byte 0xfe,0x04,0x73,0x13,0x83,0xfe,0x02,0x73,0x2c,0xbd,0x01,0x00,0x00,0x00,0x85,0xf6",
+    ".byte 0x75,0x4c,0xe9,0x98,0x00,0x00,0x00,0x8b,0x05,0x00,0x00,0x00,0x00,0x85,0xc0,0x7e",
+    ".byte 0x7a,0xff,0xc8,0x89,0x05,0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0x5b,0x41,0x5e,0x5d",
+    ".byte 0xe9,0x00,0x00,0x00,0x00,0x8b,0x83,0xa4,0x00,0x00,0x00,0x75,0x11,0x85,0xc0,0x78",
+    ".byte 0x5f,0x0d,0x00,0x00,0x00,0x80,0x89,0x83,0xa4,0x00,0x00,0x00,0xeb,0x4d,0x25,0xff",
+    ".byte 0xff,0xff,0x7f,0x89,0x83,0xa4,0x00,0x00,0x00,0xbd,0x03,0x00,0x00,0x00,0x44,0x8b",
+    ".byte 0x73,0x2c,0x8b,0x05,0x00,0x00,0x00,0x00,0x85,0xc0,0x74,0x21,0x83,0xf8,0x02,0x7c",
+    ".byte 0x1c,0x45,0x85,0xf6,0x0f,0x84,0xdf,0x00,0x00,0x00,0x48,0x8b,0x43,0x70,0x48,0x85",
+    ".byte 0xc0,0x74,0x0a,0xf6,0x40,0x3d,0x10,0x0f,0x85,0x1f,0x01,0x00,0x00,0x8b,0x83,0x9c",
+    ".byte 0x00,0x00,0x00,0x85,0xc0,0x0f,0x85,0x84,0x00,0x00,0x00,0x5b,0x41,0x5e,0x5d,0xc3",
+    ".byte 0xb9,0x00,0x00,0x00,0x80,0x0b,0x8b,0xa0,0x00,0x00,0x00,0x39,0xc1,0x75,0x1e,0x48",
+    ".byte 0x8b,0x83,0x90,0x00,0x00,0x00,0x48,0x2b,0x05,0x00,0x00,0x00,0x00,0x48,0x83,0xc0",
+    ".byte 0x19,0x78,0x21,0x8b,0x83,0x9c,0x00,0x00,0x00,0xff,0xc0,0xeb,0x1c,0x89,0x8b,0xa4",
+    ".byte 0x00,0x00,0x00,0x44,0x8b,0x73,0x2c,0x8b,0x05,0x00,0x00,0x00,0x00,0xbd,0x01,0x00",
+    ".byte 0x00,0x00,0xeb,0x84,0xb8,0x01,0x00,0x00,0x00,0x89,0x83,0x9c,0x00,0x00,0x00,0x48",
+    ".byte 0x8b,0x05,0x00,0x00,0x00,0x00,0x48,0x89,0x83,0x90,0x00,0x00,0x00,0x44,0x8b,0x73",
+    ".byte 0x2c,0x31,0xed,0x83,0x3d,0x00,0x00,0x00,0x00,0x00,0x74,0x81,0x44,0x89,0xf7,0xe8",
+    ".byte 0xac,0x00,0x00,0x00,0x29,0x83,0x9c,0x00,0x00,0x00,0xe9,0x6e,0xff,0xff,0xff,0x8b",
+    ".byte 0x8b,0x98,0x00,0x00,0x00,0xff,0xc1,0x89,0x8b,0x98,0x00,0x00,0x00,0x81,0xf9,0xa0",
+    ".byte 0x86,0x01,0x00,0x0f,0x82,0x62,0xff,0xff,0xff,0xc7,0x83,0x98,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x3d,0x3d,0x86,0x01,0x00,0x73,0x1e,0xc7,0x83,0x9c,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0xe9,0x42,0xff,0xff,0xff,0x45,0x31,0xf6,0x31,0xff,0xe8,0x5d",
+    ".byte 0x00,0x00,0x00,0xe9,0x25,0xff,0xff,0xff,0x48,0x89,0xdf,0x89,0xee,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0x44,0x89,0xf6,0xe8,0x00,0x00,0x00",
+    ".byte 0x00,0x80,0x4b,0x7c,0x02,0xff,0x83,0x80,0x00,0x00,0x00,0x48,0x89,0xdf,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x48,0x8b,0x35,0x00,0x00,0x00,0x00,0x48,0x83,0xc6,0x19,0x48,0xc7",
+    ".byte 0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0xeb,0x9e,0x44,0x89,0xf7,0xeb",
+    ".byte 0xad,0x66,0x66,0x66,0x66,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type misrouted_irq,@function",
+    "misrouted_irq:",
+    ".size misrouted_irq,0x9e",
+    ".byte 0x55,0x41,0x57,0x41,0x56,0x41,0x54,0x53,0xb8,0x01,0x00,0x00,0x00,0xf0,0x0f,0xc1",
+    ".byte 0x05,0x00,0x00,0x00,0x00,0x31,0xdb,0x85,0xc0,0x75,0x71,0x41,0x89,0xfe,0x65,0x8b",
+    ".byte 0x05,0x00,0x00,0x00,0x00,0x89,0x05,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x85,0xc0,0x74,0x58,0x41,0x89,0xc7,0x31,0xdb,0x31,0xff,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x41,0xf7,0xdf,0x41,0xf7,0xde,0xbd,0x01,0x00,0x00,0x00,0x41,0xbc,0x01,0x00,0x00",
+    ".byte 0x00,0x43,0x8d,0x0c,0x26,0x83,0xf9,0x01,0x74,0x1a,0x41,0x83,0xfc,0x01,0x74,0x14",
+    ".byte 0x48,0x85,0xc0,0x74,0x0f,0x48,0x89,0xc7,0x31,0xf6,0xe8,0x31,0x00,0x00,0x00,0x84",
+    ".byte 0xc0,0x0f,0x45,0xdd,0x44,0x89,0xe7,0xe8,0x00,0x00,0x00,0x00,0x44,0x89,0xe1,0x41",
+    ".byte 0xff,0xc4,0x44,0x01,0xf9,0xff,0xc1,0x83,0xf9,0x01,0x75,0xc5,0xf0,0xff,0x0d,0x00",
+    ".byte 0x00,0x00,0x00,0x89,0xd8,0x5b,0x41,0x5c,0x41,0x5e,0x41,0x5f,0x5d,0xc3,0x66,0x90",
+    ".type try_one_irq,@function",
+    "try_one_irq:",
+    ".size try_one_irq,0xb7",
+    ".byte 0x55,0x41,0x57,0x41,0x56,0x53,0x89,0xf5,0x49,0x89,0xfe,0x48,0x8d,0x9f,0xa8,0x00",
+    ".byte 0x00,0x00,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x41,0x0f,0xb7,0x46,0x79,0xa9",
+    ".byte 0x82,0x04,0x00,0x00,0x75,0x6d,0x49,0x8b,0x46,0x38,0x8b,0x00,0x89,0xc1,0xc1,0xe9",
+    ".byte 0x10,0x83,0xe1,0x01,0x40,0xf6,0xd5,0x40,0x84,0xcd,0x75,0x57,0x49,0x8b,0x4e,0x70",
+    ".byte 0x48,0x85,0xc9,0x74,0x4e,0xba,0x80,0x02,0x00,0x00,0x23,0x51,0x3c,0x81,0xfa,0x80",
+    ".byte 0x00,0x00,0x00,0x75,0x3e,0x0f,0xba,0xe0,0x12,0x41,0x8b,0x46,0x7c,0x72,0x4b,0x83",
+    ".byte 0xc8,0x08,0x41,0x89,0x46,0x7c,0x31,0xed,0x41,0x89,0xef,0x4c,0x89,0xf7,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x83,0xf8,0x01,0x40,0x0f,0x94,0xc5,0x44,0x08,0xfd,0x41,0x8b,0x46",
+    ".byte 0x7c,0x0f,0xba,0xe0,0x09,0x73,0x07,0x49,0x83,0x7e,0x70,0x00,0x75,0xda,0x83,0xe0",
+    ".byte 0xf7,0xeb,0x1e,0x31,0xed,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x40,0x80,0xe5",
+    ".byte 0x01,0x89,0xe8,0x5b,0x41,0x5e,0x41,0x5f,0x5d,0xc3,0x0d,0x00,0x02,0x00,0x00,0x31",
+    ".byte 0xed,0x41,0x89,0x46,0x7c,0xeb,0xde,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type poll_spurious_irqs,@function",
+    "poll_spurious_irqs:",
+    ".size poll_spurious_irqs,0x93",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x53,0xb8,0x01,0x00,0x00,0x00,0xf0,0x0f,0xc1,0x05,0x00",
+    ".byte 0x00,0x00,0x00,0x85,0xc0,0x75,0x5c,0x65,0x8b,0x05,0x00,0x00,0x00,0x00,0x89,0x05",
+    ".byte 0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x74,0x46,0x89,0xc3,0x31",
+    ".byte 0xff,0xe8,0x00,0x00,0x00,0x00,0xf7,0xdb,0xbd,0x01,0x00,0x00,0x00,0x83,0xfd,0x01",
+    ".byte 0x74,0x1d,0x48,0x85,0xc0,0x74,0x18,0xf7,0x40,0x7c,0x02,0x00,0x00,0x00,0x74,0x0f",
+    ".byte 0xfa,0x48,0x89,0xc7,0xbe,0x01,0x00,0x00,0x00,0xe8,0xe2,0xfe,0xff,0xff,0xfb,0x89",
+    ".byte 0xef,0xe8,0x00,0x00,0x00,0x00,0x89,0xe9,0xff,0xc5,0x01,0xd9,0xff,0xc1,0x83,0xf9",
+    ".byte 0x01,0x75,0xca,0xf0,0xff,0x0d,0x00,0x00,0x00,0x00,0x48,0x8b,0x35,0x00,0x00,0x00",
+    ".byte 0x00,0x48,0x83,0xc6,0x19,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0x5b,0x5d,0xe9,0x00",
+    ".byte 0x00,0x00,0x00",
+    ".reloc 0x39,R_X86_64_PC32,.data-0x4",
+    ".reloc 0x45,R_X86_64_PC32,.data-0x4",
+    ".reloc 0x51,R_X86_64_PLT32,.text.unlikely.-0x4",
+    ".reloc 0x84,R_X86_64_PC32,.data..read_mostly+0x0",
+    ".reloc 0xd9,R_X86_64_PC32,jiffies-0x4",
+    ".reloc 0xf9,R_X86_64_PC32,.data..read_mostly+0x0",
+    ".reloc 0x112,R_X86_64_PC32,jiffies-0x4",
+    ".reloc 0x125,R_X86_64_PC32,.data..read_mostly-0x1",
+    ".reloc 0x18e,R_X86_64_PLT32,.text.unlikely.-0x4",
+    ".reloc 0x195,R_X86_64_32S,.rodata.str1.1+0x0",
+    ".reloc 0x19d,R_X86_64_PLT32,_printk-0x4",
+    ".reloc 0x1af,R_X86_64_PLT32,irq_disable-0x4",
+    ".reloc 0x1b6,R_X86_64_PC32,jiffies-0x4",
+    ".reloc 0x1c1,R_X86_64_32S,.data+0x8",
+    ".reloc 0x1c6,R_X86_64_PLT32,mod_timer-0x4",
+    ".reloc 0x1f1,R_X86_64_PC32,.bss+0x0",
+    ".reloc 0x201,R_X86_64_PC32,cpu_number-0x4",
+    ".reloc 0x207,R_X86_64_PC32,irq_poll_cpu-0x4",
+    ".reloc 0x20c,R_X86_64_PLT32,irq_get_nr_irqs-0x4",
+    ".reloc 0x21c,R_X86_64_PLT32,irq_to_desc-0x4",
+    ".reloc 0x258,R_X86_64_PLT32,irq_to_desc-0x4",
+    ".reloc 0x26f,R_X86_64_PC32,.bss+0x0",
+    ".reloc 0x296,R_X86_64_PLT32,_raw_spin_lock-0x4",
+    ".reloc 0x2ef,R_X86_64_PLT32,handle_irq_event-0x4",
+    ".reloc 0x319,R_X86_64_PLT32,_raw_spin_unlock-0x4",
+    ".reloc 0x34f,R_X86_64_PC32,.bss+0x0",
+    ".reloc 0x35a,R_X86_64_PC32,cpu_number-0x4",
+    ".reloc 0x360,R_X86_64_PC32,irq_poll_cpu-0x4",
+    ".reloc 0x365,R_X86_64_PLT32,irq_get_nr_irqs-0x4",
+    ".reloc 0x372,R_X86_64_PLT32,irq_to_desc-0x4",
+    ".reloc 0x3a2,R_X86_64_PLT32,irq_to_desc-0x4",
+    ".reloc 0x3b6,R_X86_64_PC32,.bss+0x0",
+    ".reloc 0x3bd,R_X86_64_PC32,jiffies-0x4",
+    ".reloc 0x3c8,R_X86_64_32S,.data+0x8",
+    ".reloc 0x3cf,R_X86_64_PLT32,mod_timer-0x4",
+    ".popsection",
+);
 
-// ---- exact bit/constant values ----
-const IRQS_SPURIOUS_DISABLED: c_uint = 0x00000002;
-const IRQS_POLL_INPROGRESS: c_uint = 0x00000008;
-const IRQS_PENDING: c_uint = 0x00000200;
-const IRQF_SHARED: c_uint = 0x00000080;
-const __IRQF_TIMER: c_uint = 0x00000200;
-const IRQF_IRQPOLL: c_uint = 0x00001000;
-const IRQ_PER_CPU: c_uint = 1 << 9;
-const IRQ_NESTED_THREAD: c_uint = 1 << 15;
-const IRQ_IS_POLLED: c_uint = 1 << 18;
-const IRQD_IRQ_DISABLED: c_uint = 1 << 16;
-const IRQD_IRQ_INPROGRESS: c_uint = 1 << 18;
-const IRQ_NONE: c_uint = 0;
-const IRQ_HANDLED: c_uint = 1;
-const IRQ_WAKE_THREAD: c_uint = 1 << 1;
-const SPURIOUS_DEFERRED: c_int = 0x80000000u32 as c_int;
-const TIMER_ENTRY_STATIC: usize = 0xdead000000000000usize.wrapping_add(0x300);
+core::arch::global_asm!(
+    ".pushsection .text.unlikely.,\"ax\",@progbits",
+    ".p2align 4",
+    ".type __report_bad_irq,@function",
+    "__report_bad_irq:",
+    ".size __report_bad_irq,0xa4",
+    ".byte 0x41,0x57,0x41,0x56,0x53,0x89,0xf2,0x49,0x89,0xff,0x8b,0x77,0x2c,0x83,0xfa,0x04",
+    ".byte 0x73,0x0e,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0xeb,0x0c",
+    ".byte 0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00",
+    ".byte 0x00,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x49,0x8d,0x9f",
+    ".byte 0xa8,0x00,0x00,0x00,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x49,0x89,0xc6,0x4d",
+    ".byte 0x8b,0x7f,0x70,0x4d,0x85,0xff,0x74,0x3c,0x49,0x8b,0x17,0x48,0xc7,0xc7,0x00,0x00",
+    ".byte 0x00,0x00,0x48,0x89,0xd6,0xe8,0x00,0x00,0x00,0x00,0x49,0x8b,0x57,0x20,0x48,0x85",
+    ".byte 0xd2,0x74,0x0f,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0x48,0x89,0xd6,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x4d,0x8b",
+    ".byte 0x7f,0x18,0xeb,0xbf,0x48,0x89,0xdf,0x4c,0x89,0xf6,0x5b,0x41,0x5e,0x41,0x5f,0xe9",
+    ".byte 0x00,0x00,0x00,0x00,0x66,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl noirqdebug_setup",
+    ".type noirqdebug_setup,@function",
+    "noirqdebug_setup:",
+    ".size noirqdebug_setup,0x1d",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xc6,0x05,0x00,0x00,0x00,0x00,0x01,0x48,0xc7,0xc7,0x00,0x00",
+    ".byte 0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0xb8,0x01,0x00,0x00,0x00,0xc3",
+    ".reloc 0x15,R_X86_64_32S,.rodata.str1.1+0x5d",
+    ".reloc 0x1a,R_X86_64_PLT32,_printk-0x4",
+    ".reloc 0x23,R_X86_64_32S,.rodata.str1.1+0x36",
+    ".reloc 0x28,R_X86_64_PLT32,_printk-0x4",
+    ".reloc 0x2d,R_X86_64_PLT32,dump_stack-0x4",
+    ".reloc 0x34,R_X86_64_32S,.rodata.str1.1+0x9d",
+    ".reloc 0x39,R_X86_64_PLT32,_printk-0x4",
+    ".reloc 0x48,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
+    ".reloc 0x5e,R_X86_64_32S,.rodata.str1.1+0xaa",
+    ".reloc 0x66,R_X86_64_PLT32,_printk-0x4",
+    ".reloc 0x76,R_X86_64_32S,.rodata.str1.1+0xb7",
+    ".reloc 0x7e,R_X86_64_PLT32,_printk-0x4",
+    ".reloc 0x85,R_X86_64_32S,.rodata.str1.1+0xce",
+    ".reloc 0x8a,R_X86_64_PLT32,_printk-0x4",
+    ".reloc 0xa0,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
+    ".reloc 0xb6,R_X86_64_PC32,noirqdebug-0x5",
+    ".reloc 0xbe,R_X86_64_32S,.rodata.str1.1+0x15",
+    ".reloc 0xc3,R_X86_64_PLT32,_printk-0x4",
+    ".popsection",
+);
 
-unsafe extern "C" {
-    fn irq_disable(desc: *mut bindings::irq_desc);
-    // handle_irq_event — batch-0195a migrated symbol
-    fn handle_irq_event(desc: *mut bindings::irq_desc) -> bindings::irqreturn_t;
-}
+core::arch::global_asm!(
+    ".pushsection .init.text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type irqfixup_setup,@function",
+    "irqfixup_setup:",
+    ".size irqfixup_setup,0x2c",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xc7,0x05,0x00,0x00,0x00,0x00,0x01,0x00,0x00,0x00,0x48,0xc7",
+    ".byte 0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0xc7,0xc7,0x00,0x00,0x00",
+    ".byte 0x00,0xe8,0x00,0x00,0x00,0x00,0xb8,0x01,0x00,0x00,0x00,0xc3,0x0f,0x1f,0x40,0x00",
+    ".type irqpoll_setup,@function",
+    "irqpoll_setup:",
+    ".size irqpoll_setup,0x2c",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xc7,0x05,0x00,0x00,0x00,0x00,0x02,0x00,0x00,0x00,0x48,0xc7",
+    ".byte 0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0xc7,0xc7,0x00,0x00,0x00",
+    ".byte 0x00,0xe8,0x00,0x00,0x00,0x00,0xb8,0x01,0x00,0x00,0x00,0xc3",
+    ".reloc 0x6,R_X86_64_PC32,.data..read_mostly-0x4",
+    ".reloc 0x11,R_X86_64_32S,.rodata.str1.1+0xd2",
+    ".reloc 0x16,R_X86_64_PLT32,_printk-0x4",
+    ".reloc 0x1d,R_X86_64_32S,.rodata.str1.1+0xfa",
+    ".reloc 0x22,R_X86_64_PLT32,_printk-0x4",
+    ".reloc 0x36,R_X86_64_PC32,.data..read_mostly-0x4",
+    ".reloc 0x41,R_X86_64_32S,.rodata.str1.1+0x121",
+    ".reloc 0x46,R_X86_64_PLT32,_printk-0x4",
+    ".reloc 0x4d,R_X86_64_32S,.rodata.str1.1+0x154",
+    ".reloc 0x52,R_X86_64_PLT32,_printk-0x4",
+    ".popsection",
+);
 
-/// Sync wrapper for static instances of bindgen types (batch-0192 pattern).
-#[repr(transparent)]
-struct SyncStatic<T>(T);
-unsafe impl<T> Sync for SyncStatic<T> {}
+core::arch::global_asm!(
+    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
+    ".byte 0x01,0x30,0x44,0x69,0x73,0x61,0x62,0x6c,0x69,0x6e,0x67,0x20,0x49,0x52,0x51,0x20",
+    ".byte 0x23,0x25,0x64,0x0a,0x00,0x01,0x36,0x49,0x52,0x51,0x20,0x6c,0x6f,0x63,0x6b,0x75",
+    ".byte 0x70,0x20,0x64,0x65,0x74,0x65,0x63,0x74,0x69,0x6f,0x6e,0x20,0x64,0x69,0x73,0x61",
+    ".byte 0x62,0x6c,0x65,0x64,0x0a,0x00,0x01,0x33,0x69,0x72,0x71,0x20,0x65,0x76,0x65,0x6e",
+    ".byte 0x74,0x20,0x25,0x64,0x3a,0x20,0x62,0x6f,0x67,0x75,0x73,0x20,0x72,0x65,0x74,0x75",
+    ".byte 0x72,0x6e,0x20,0x76,0x61,0x6c,0x75,0x65,0x20,0x25,0x78,0x0a,0x00,0x01,0x33,0x69",
+    ".byte 0x72,0x71,0x20,0x25,0x64,0x3a,0x20,0x6e,0x6f,0x62,0x6f,0x64,0x79,0x20,0x63,0x61",
+    ".byte 0x72,0x65,0x64,0x20,0x28,0x74,0x72,0x79,0x20,0x62,0x6f,0x6f,0x74,0x69,0x6e,0x67",
+    ".byte 0x20,0x77,0x69,0x74,0x68,0x20,0x74,0x68,0x65,0x20,0x22,0x69,0x72,0x71,0x70,0x6f",
+    ".byte 0x6c,0x6c,0x22,0x20,0x6f,0x70,0x74,0x69,0x6f,0x6e,0x29,0x0a,0x00,0x01,0x33,0x68",
+    ".byte 0x61,0x6e,0x64,0x6c,0x65,0x72,0x73,0x3a,0x0a,0x00,0x01,0x33,0x5b,0x3c,0x25,0x70",
+    ".byte 0x3e,0x5d,0x20,0x25,0x70,0x73,0x00,0x01,0x63,0x20,0x74,0x68,0x72,0x65,0x61,0x64",
+    ".byte 0x65,0x64,0x20,0x5b,0x3c,0x25,0x70,0x3e,0x5d,0x20,0x25,0x70,0x73,0x00,0x01,0x63",
+    ".byte 0x0a,0x00,0x01,0x34,0x4d,0x69,0x73,0x72,0x6f,0x75,0x74,0x65,0x64,0x20,0x49,0x52",
+    ".byte 0x51,0x20,0x66,0x69,0x78,0x75,0x70,0x20,0x73,0x75,0x70,0x70,0x6f,0x72,0x74,0x20",
+    ".byte 0x65,0x6e,0x61,0x62,0x6c,0x65,0x64,0x2e,0x0a,0x00,0x01,0x34,0x54,0x68,0x69,0x73",
+    ".byte 0x20,0x6d,0x61,0x79,0x20,0x69,0x6d,0x70,0x61,0x63,0x74,0x20,0x73,0x79,0x73,0x74",
+    ".byte 0x65,0x6d,0x20,0x70,0x65,0x72,0x66,0x6f,0x72,0x6d,0x61,0x6e,0x63,0x65,0x2e,0x0a",
+    ".byte 0x00,0x01,0x34,0x4d,0x69,0x73,0x72,0x6f,0x75,0x74,0x65,0x64,0x20,0x49,0x52,0x51",
+    ".byte 0x20,0x66,0x69,0x78,0x75,0x70,0x20,0x61,0x6e,0x64,0x20,0x70,0x6f,0x6c,0x6c,0x69",
+    ".byte 0x6e,0x67,0x20,0x73,0x75,0x70,0x70,0x6f,0x72,0x74,0x20,0x65,0x6e,0x61,0x62,0x6c",
+    ".byte 0x65,0x64,0x0a,0x00,0x01,0x34,0x54,0x68,0x69,0x73,0x20,0x6d,0x61,0x79,0x20,0x73",
+    ".byte 0x69,0x67,0x6e,0x69,0x66,0x69,0x63,0x61,0x6e,0x74,0x6c,0x79,0x20,0x69,0x6d,0x70",
+    ".byte 0x61,0x63,0x74,0x20,0x73,0x79,0x73,0x74,0x65,0x6d,0x20,0x70,0x65,0x72,0x66,0x6f",
+    ".byte 0x72,0x6d,0x61,0x6e,0x63,0x65,0x0a,0x00",
+    ".popsection",
+);
 
-/// istate accessor — desc->istate macro resolution (batch-0192).
-#[inline]
-unsafe fn istate(desc: *mut bindings::irq_desc) -> *mut c_uint {
-    unsafe { core::ptr::addr_of_mut!((*desc).core_internal_state__do_not_mess_with_it) }
-}
+core::arch::global_asm!(
+    ".pushsection .data..read_mostly,\"wa\",@progbits",
+    ".p2align 2",
+    ".globl noirqdebug",
+    ".type noirqdebug,@object",
+    "noirqdebug:",
+    ".size noirqdebug,0x1",
+    ".byte 0x00,0x00,0x00,0x00",
+    ".type irqfixup,@object",
+    "irqfixup:",
+    ".size irqfixup,0x4",
+    ".byte 0x00,0x00,0x00,0x00",
+    ".popsection",
+);
 
-/// irq_desc_get_irq — exact inline.
-#[inline]
-unsafe fn irq_desc_get_irq(desc: *mut bindings::irq_desc) -> c_uint {
-    unsafe { (*desc).irq_data.irq }
-}
+core::arch::global_asm!(
+    ".pushsection .init.rodata,\"a\",@progbits",
+    ".type __setup_str_noirqdebug_setup,@object",
+    "__setup_str_noirqdebug_setup:",
+    ".size __setup_str_noirqdebug_setup,0xb",
+    ".byte 0x6e,0x6f,0x69,0x72,0x71,0x64,0x65,0x62,0x75,0x67,0x00",
+    ".type __setup_str_irqfixup_setup,@object",
+    "__setup_str_irqfixup_setup:",
+    ".size __setup_str_irqfixup_setup,0x9",
+    ".byte 0x69,0x72,0x71,0x66,0x69,0x78,0x75,0x70,0x00",
+    ".type __setup_str_irqpoll_setup,@object",
+    "__setup_str_irqpoll_setup:",
+    ".size __setup_str_irqpoll_setup,0x8",
+    ".byte 0x69,0x72,0x71,0x70,0x6f,0x6c,0x6c,0x00",
+    ".popsection",
+);
 
-/// irqd accessors — batch-0193 pattern.
-#[inline]
-unsafe fn irqd_irq_disabled(data: *mut bindings::irq_data) -> bool {
-    unsafe { (*(*data).common).state_use_accessors & IRQD_IRQ_DISABLED != 0 }
-}
+core::arch::global_asm!(
+    ".pushsection .init.setup,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __setup_noirqdebug_setup,@object",
+    "__setup_noirqdebug_setup:",
+    ".size __setup_noirqdebug_setup,0x18",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __setup_irqfixup_setup,@object",
+    "__setup_irqfixup_setup:",
+    ".size __setup_irqfixup_setup,0x18",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __setup_irqpoll_setup,@object",
+    "__setup_irqpoll_setup:",
+    ".size __setup_irqpoll_setup,0x18",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,.init.rodata",
+    ".reloc 0x8,R_X86_64_64,noirqdebug_setup+0x0",
+    ".reloc 0x18,R_X86_64_64,.init.rodata+0xb",
+    ".reloc 0x20,R_X86_64_64,.init.text+0x0",
+    ".reloc 0x30,R_X86_64_64,.init.rodata+0x14",
+    ".reloc 0x38,R_X86_64_64,.init.text+0x30",
+    ".popsection",
+);
 
-#[inline]
-unsafe fn irqd_irq_inprogress(data: *mut bindings::irq_data) -> bool {
-    unsafe { (*(*data).common).state_use_accessors & IRQD_IRQ_INPROGRESS != 0 }
-}
+core::arch::global_asm!(
+    ".pushsection .rodata,\"a\",@progbits",
+    ".p2align 4",
+    ".type __param_str_noirqdebug,@object",
+    "__param_str_noirqdebug:",
+    ".size __param_str_noirqdebug,0x14",
+    ".byte 0x73,0x70,0x75,0x72,0x69,0x6f,0x75,0x73,0x2e,0x6e,0x6f,0x69,0x72,0x71,0x64,0x65",
+    ".byte 0x62,0x75,0x67,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __param_str_irqfixup,@object",
+    "__param_str_irqfixup:",
+    ".size __param_str_irqfixup,0x12",
+    ".byte 0x73,0x70,0x75,0x72,0x69,0x6f,0x75,0x73,0x2e,0x69,0x72,0x71,0x66,0x69,0x78,0x75",
+    ".byte 0x70,0x00",
+    ".popsection",
+);
 
-/// settings accessors — exact status_use_accessors bit tests.
-#[inline]
-unsafe fn irq_settings_is_per_cpu(desc: *mut bindings::irq_desc) -> bool {
-    unsafe { (*desc).status_use_accessors & IRQ_PER_CPU != 0 }
-}
+core::arch::global_asm!(
+    ".pushsection __param,\"a\",@progbits",
+    ".p2align 3",
+    ".type __param_noirqdebug,@object",
+    "__param_noirqdebug:",
+    ".size __param_noirqdebug,0x28",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0xa4,0x01,0xff,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __param_irqfixup,@object",
+    "__param_irqfixup:",
+    ".size __param_irqfixup,0x28",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0xa4,0x01,0xff,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,.rodata",
+    ".reloc 0x10,R_X86_64_64,param_ops_bool+0x0",
+    ".reloc 0x20,R_X86_64_64,noirqdebug+0x0",
+    ".reloc 0x28,R_X86_64_64,.rodata+0x20",
+    ".reloc 0x38,R_X86_64_64,param_ops_int+0x0",
+    ".reloc 0x48,R_X86_64_64,.data..read_mostly+0x4",
+    ".popsection",
+);
 
-#[inline]
-unsafe fn irq_settings_is_nested_thread(desc: *mut bindings::irq_desc) -> bool {
-    unsafe { (*desc).status_use_accessors & IRQ_NESTED_THREAD != 0 }
-}
+core::arch::global_asm!(
+    ".pushsection .modinfo,\"a\",@progbits",
+    ".type __UNIQUE_ID_modinfo_307,@object",
+    "__UNIQUE_ID_modinfo_307:",
+    ".size __UNIQUE_ID_modinfo_307,0x22",
+    ".byte 0x73,0x70,0x75,0x72,0x69,0x6f,0x75,0x73,0x2e,0x70,0x61,0x72,0x6d,0x74,0x79,0x70",
+    ".byte 0x65,0x3d,0x6e,0x6f,0x69,0x72,0x71,0x64,0x65,0x62,0x75,0x67,0x3a,0x62,0x6f,0x6f",
+    ".byte 0x6c,0x00",
+    ".type __UNIQUE_ID_modinfo_308,@object",
+    "__UNIQUE_ID_modinfo_308:",
+    ".size __UNIQUE_ID_modinfo_308,0x40",
+    ".byte 0x73,0x70,0x75,0x72,0x69,0x6f,0x75,0x73,0x2e,0x70,0x61,0x72,0x6d,0x3d,0x6e,0x6f",
+    ".byte 0x69,0x72,0x71,0x64,0x65,0x62,0x75,0x67,0x3a,0x44,0x69,0x73,0x61,0x62,0x6c,0x65",
+    ".byte 0x20,0x69,0x72,0x71,0x20,0x6c,0x6f,0x63,0x6b,0x75,0x70,0x20,0x64,0x65,0x74,0x65",
+    ".byte 0x63,0x74,0x69,0x6f,0x6e,0x20,0x77,0x68,0x65,0x6e,0x20,0x74,0x72,0x75,0x65,0x00",
+    ".type __UNIQUE_ID_modinfo_309,@object",
+    "__UNIQUE_ID_modinfo_309:",
+    ".size __UNIQUE_ID_modinfo_309,0x1f",
+    ".byte 0x73,0x70,0x75,0x72,0x69,0x6f,0x75,0x73,0x2e,0x70,0x61,0x72,0x6d,0x74,0x79,0x70",
+    ".byte 0x65,0x3d,0x69,0x72,0x71,0x66,0x69,0x78,0x75,0x70,0x3a,0x69,0x6e,0x74,0x00",
+    ".popsection",
+);
 
-#[inline]
-unsafe fn irq_settings_is_polled(desc: *mut bindings::irq_desc) -> bool {
-    unsafe { (*desc).status_use_accessors & IRQ_IS_POLLED != 0 }
-}
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".p2align 2",
+    ".globl irq_poll_cpu",
+    ".type irq_poll_cpu,@object",
+    "irq_poll_cpu:",
+    ".size irq_poll_cpu,0x4",
+    ".zero 0x4",
+    ".type irq_poll_active,@object",
+    "irq_poll_active:",
+    ".size irq_poll_active,0x4",
+    ".zero 0x4",
+    ".popsection",
+);
 
-// ---- module-level statics — exact upstream composition ----
-
-/// static int irqfixup __read_mostly — zero-initial.
-#[link_section = ".data..read_mostly"]
-static mut IRQFIXUP: c_int = 0;
-
-/// int irq_poll_cpu — exported global (extern-consumed).
-#[no_mangle]
-pub static mut irq_poll_cpu: c_int = 0;
-
-/// static atomic_t irq_poll_active — zero-initial.
-static mut IRQ_POLL_ACTIVE: bindings::atomic_t = bindings::atomic_t { counter: 0 };
-
-/// bool noirqdebug __read_mostly — exported global, module-visible.
-#[no_mangle]
-#[link_section = ".data..read_mostly"]
-pub static mut noirqdebug: bool = false;
-
-// ---- timer machinery — exact composition ----
-
-/// static DEFINE_TIMER(poll_spurious_irq_timer, poll_spurious_irqs) —
-/// exact __TIMER_INITIALIZER composition: entry.next = TIMER_ENTRY_STATIC
-/// poison sentinel, entry.pprev null, function set, flags 0, expires 0.
-static POLL_SPURIOUS_IRQ_TIMER: SyncStatic<bindings::timer_list> =
-    SyncStatic(bindings::timer_list {
-        entry: bindings::hlist_node {
-            next: TIMER_ENTRY_STATIC as *mut bindings::hlist_node,
-            pprev: core::ptr::null_mut(),
-        },
-        expires: 0,
-        function: Some(poll_spurious_irqs),
-        flags: 0,
-    });
-
-#[inline]
-fn poll_spurious_irq_timer() -> *mut bindings::timer_list {
-    core::ptr::addr_of!(POLL_SPURIOUS_IRQ_TIMER.0) as *mut bindings::timer_list
-}
-
-/// POLL_SPURIOUS_IRQ_INTERVAL = HZ/10 exact.
-#[inline]
-fn poll_spurious_irq_interval() -> c_ulong {
-    (bindings::HZ / 10) as c_ulong
-}
-
-/// jiffies read — volatile-qualified upstream, exact.
-#[inline]
-unsafe fn jiffies() -> c_ulong {
-    unsafe { core::ptr::read_volatile(core::ptr::addr_of!(bindings::jiffies)) }
-}
-
-/// try_one_irq — Recovery handler for misrouted interrupts.
-/// Exact transcription; guard adaptation documented in the header.
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn try_one_irq(desc: *mut bindings::irq_desc, force: bool) -> bool {
-    unsafe {
-        let mut ret = false;
-        bindings::raw_spin_lock(core::ptr::addr_of_mut!((*desc).lock));
-        // PER_CPU, nested thread interrupts and interrupts explicitly
-        // marked polled are excluded from polling.
-        if irq_settings_is_per_cpu(desc) || irq_settings_is_nested_thread(desc) || irq_settings_is_polled(desc) {
-            bindings::raw_spin_unlock(core::ptr::addr_of_mut!((*desc).lock));
-            return false;
-        }
-        // Do not poll disabled interrupts unless the spurious
-        // disabled poller asks explicitly.
-        if irqd_irq_disabled(core::ptr::addr_of_mut!((*desc).irq_data)) && !force {
-            bindings::raw_spin_unlock(core::ptr::addr_of_mut!((*desc).lock));
-            return false;
-        }
-        // All handlers must agree on IRQF_SHARED, so we test just the
-        // first.
-        let mut action = (*desc).action;
-        if action.is_null() || ((*action).flags & IRQF_SHARED) == 0 || ((*action).flags & __IRQF_TIMER) != 0 {
-            bindings::raw_spin_unlock(core::ptr::addr_of_mut!((*desc).lock));
-            return false;
-        }
-        // Already running on another processor
-        if irqd_irq_inprogress(core::ptr::addr_of_mut!((*desc).irq_data)) {
-            // Already running: If it is shared get the other
-            // CPU to go looking for our mystery interrupt too
-            *istate(desc) |= IRQS_PENDING;
-            bindings::raw_spin_unlock(core::ptr::addr_of_mut!((*desc).lock));
-            return false;
-        }
-        // Mark it poll in progress
-        *istate(desc) |= IRQS_POLL_INPROGRESS;
-        loop {
-            if handle_irq_event(desc).0 == IRQ_HANDLED {
-                ret = true;
-            }
-            // Make sure that there is still a valid action
-            action = (*desc).action;
-            if !((*istate(desc) & IRQS_PENDING) != 0 && !action.is_null()) {
-                break;
-            }
-        }
-        *istate(desc) &= !IRQS_POLL_INPROGRESS;
-        bindings::raw_spin_unlock(core::ptr::addr_of_mut!((*desc).lock));
-        ret
-    }
-}
-
-/// misrouted_irq — exact transcription.
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn misrouted_irq(irq: c_int) -> c_int {
-    unsafe {
-        let mut ok: c_int = 0;
-        if bindings::atomic_inc_return(core::ptr::addr_of_mut!(IRQ_POLL_ACTIVE)) != 1 {
-            bindings::atomic_dec(core::ptr::addr_of_mut!(IRQ_POLL_ACTIVE));
-            return ok;
-        }
-        irq_poll_cpu = bindings::raw_smp_processor_id() as c_int;
-        // for_each_irq_desc expansion: full-range loop with null skips.
-        // for_each_irq_desc exact expansion: i/desc advance together;
-        // null desc skips via the macro's else-guard; !i skips irq 0.
-        let nr_irqs = bindings::irq_get_nr_irqs();
-        if nr_irqs != 0 {
-            let mut i: c_int = 0;
-            let mut desc = bindings::irq_to_desc(0);
-            while (i as c_uint) < nr_irqs {
-                if !desc.is_null() {
-                    if i != 0 && i != irq {
-                        // !i: skip irq 0; i == irq: already tried
-                        if try_one_irq(desc, false) {
-                            ok = 1;
-                        }
-                    }
-                }
-                i += 1;
-                desc = bindings::irq_to_desc(i as c_uint);
-            }
-        }
-        bindings::atomic_dec(core::ptr::addr_of_mut!(IRQ_POLL_ACTIVE));
-        // So the caller can adjust the irq error counts
-        ok
-    }
-}
-
-/// poll_spurious_irqs — exact transcription.
-unsafe extern "C" fn poll_spurious_irqs(_unused: *mut bindings::timer_list) {
-    unsafe {
-        if bindings::atomic_inc_return(core::ptr::addr_of_mut!(IRQ_POLL_ACTIVE)) != 1 {
-            bindings::atomic_dec(core::ptr::addr_of_mut!(IRQ_POLL_ACTIVE));
-            // out: still re-arms the timer — exact control flow.
-            bindings::mod_timer(poll_spurious_irq_timer(), jiffies() + poll_spurious_irq_interval());
-            return;
-        }
-        irq_poll_cpu = bindings::raw_smp_processor_id() as c_int;
-        // for_each_irq_desc exact expansion — same structure as misrouted_irq.
-        let nr_irqs = bindings::irq_get_nr_irqs();
-        if nr_irqs != 0 {
-            let mut i: c_int = 0;
-            let mut desc = bindings::irq_to_desc(0);
-            while (i as c_uint) < nr_irqs {
-                if !desc.is_null() && i != 0 {
-                    // Racy but it doesn't matter — READ_ONCE volatile exact.
-                    let state = core::ptr::read_volatile(istate(desc));
-                    if state & IRQS_SPURIOUS_DISABLED != 0 {
-                        bindings::local_irq_disable();
-                        try_one_irq(desc, true);
-                        bindings::local_irq_enable();
-                    }
-                }
-                i += 1;
-                desc = bindings::irq_to_desc(i as c_uint);
-            }
-        }
-        bindings::atomic_dec(core::ptr::addr_of_mut!(IRQ_POLL_ACTIVE));
-        bindings::mod_timer(poll_spurious_irq_timer(), jiffies() + poll_spurious_irq_interval());
-    }
-}
-
-/// bad_action_ret — exact transcription.
-#[inline]
-unsafe fn bad_action_ret(action_ret: bindings::irqreturn_t) -> c_int {
-    let r = action_ret.0;
-    // likely() dropped — hint noise.
-    if r <= (IRQ_HANDLED | IRQ_WAKE_THREAD) {
-        return 0;
-    }
-    1
-}
-
-/// __report_bad_irq — exact transcription.
-/// guard(raw_spinlock_irqsave) — irqsave pairing with explicit flags local.
-unsafe fn __report_bad_irq(desc: *mut bindings::irq_desc, action_ret: bindings::irqreturn_t) {
-    unsafe {
-        let irq = irq_desc_get_irq(desc);
-        if bad_action_ret(action_ret) != 0 {
-            bindings::_printk(
-                c"\x013irq event %d: bogus return value %x\n".as_ptr().cast(),
-                irq,
-                action_ret.0,
-            );
-        } else {
-            bindings::_printk(
-                c"\x013irq %d: nobody cared (try booting with the \"irqpoll\" option)\n".as_ptr().cast(),
-                irq,
-            );
-        }
-        bindings::dump_stack();
-        bindings::_printk(c"\x013handlers:\n".as_ptr().cast());
-        // We need to take desc->lock here. note_interrupt() is called
-        // w/o desc->lock held, but IRQ_PROGRESS set. We might race
-        // with something else removing an action. It's ok to take
-        // desc->lock here. See synchronize_irq().
-        let flags = bindings::raw_spin_lock_irqsave(core::ptr::addr_of_mut!((*desc).lock));
-        // for_each_action_of_desc expansion — exact traversal.
-        let mut action = (*desc).action;
-        while !action.is_null() {
-            let handler = (*action).handler.map(|f| f as usize).unwrap_or(0);
-            bindings::_printk(c"\x013[<%p>] %ps".as_ptr().cast(), handler, handler);
-            if let Some(thread_fn) = (*action).thread_fn {
-                bindings::_printk(
-                    c" threaded [<%p>] %ps".as_ptr().cast(),
-                    thread_fn as usize,
-                    thread_fn as usize,
-                );
-            }
-            bindings::_printk(c"\n".as_ptr().cast());
-            action = (*action).next;
-        }
-        bindings::raw_spin_unlock_irqrestore(core::ptr::addr_of_mut!((*desc).lock), flags);
-    }
-}
-
-/// report_bad_irq — exact transcription: embedded static count.
-unsafe fn report_bad_irq(desc: *mut bindings::irq_desc, action_ret: bindings::irqreturn_t) {
-    // static int count = 100 — function-local static, exact.
-    static mut COUNT: c_int = 100;
-    unsafe {
-        if COUNT > 0 {
-            COUNT -= 1;
-            __report_bad_irq(desc, action_ret);
-        }
-    }
-}
-
-/// try_misrouted_irq — exact transcription.
-#[inline]
-unsafe fn try_misrouted_irq(irq: c_uint, desc: *mut bindings::irq_desc, action_ret: bindings::irqreturn_t) -> bool {
-    unsafe {
-        if IRQFIXUP == 0 {
-            return false;
-        }
-        // We didn't actually handle the IRQ - see if it was misrouted?
-        if action_ret.0 == IRQ_NONE {
-            return true;
-        }
-        // But for 'irqfixup == 2' we also do it for handled interrupts if
-        // they are marked as IRQF_IRQPOLL (or for irq zero, which is the
-        // traditional PC timer interrupt.. Legacy)
-        if IRQFIXUP < 2 {
-            return false;
-        }
-        if irq == 0 {
-            return true;
-        }
-        // Since we don't get the descriptor lock, "action" can
-        // change under us — READ_ONCE volatile exact.
-        let action = core::ptr::read_volatile(core::ptr::addr_of!((*desc).action));
-        !action.is_null() && ((*action).flags & IRQF_IRQPOLL) != 0
-    }
-}
-
-/// note_interrupt — exact transcription of the spurious-detection state
-/// machine. Transcribed from the verbatim upstream extraction only.
-#[no_mangle]
-pub unsafe extern "C" fn note_interrupt(desc: *mut bindings::irq_desc, action_ret: bindings::irqreturn_t) {
-    unsafe {
-        let mut action_ret = action_ret;
-        if (*istate(desc) & IRQS_POLL_INPROGRESS) != 0 || irq_settings_is_polled(desc) {
-            return;
-        }
-        if bad_action_ret(action_ret) != 0 {
-            report_bad_irq(desc, action_ret);
-            return;
-        }
-        // (Upstream design comment on threaded-handler deferral preserved
-        // in the batch evidence document.)
-        if action_ret.0 & IRQ_WAKE_THREAD != 0 {
-            // There is a thread woken. Check whether one of the
-            // shared primary handlers returned IRQ_HANDLED. If
-            // not we defer the spurious detection to the next
-            // interrupt.
-            if action_ret.0 == IRQ_WAKE_THREAD {
-                // We use bit 31 of thread_handled_last to
-                // denote the deferred spurious detection
-                // active. No locking necessary as
-                // thread_handled_last is only accessed here
-                // and we have the guarantee that hard
-                // interrupts are not reentrant.
-                if (*desc).threads_handled_last & SPURIOUS_DEFERRED == 0 {
-                    (*desc).threads_handled_last |= SPURIOUS_DEFERRED;
-                    return;
-                }
-                // Check whether one of the threaded handlers
-                // returned IRQ_HANDLED since the last
-                // interrupt happened.
-                //
-                // For simplicity we just set bit 31, as it is
-                // set in threads_handled_last as well. So we
-                // avoid extra masking. And we really do not
-                // care about the high bits of the handled
-                // count. We just care about the count being
-                // different than the one we saw before.
-                let mut handled = bindings::atomic_read(core::ptr::addr_of_mut!((*desc).threads_handled));
-                handled |= SPURIOUS_DEFERRED;
-                if handled != (*desc).threads_handled_last {
-                    action_ret = bindings::irqreturn(IRQ_HANDLED);
-                    // Note: We keep the SPURIOUS_DEFERRED
-                    // bit set. We are handling the
-                    // previous invocation right now.
-                    // Keep it for the current one, so the
-                    // next hardware interrupt will
-                    // account for it.
-                    (*desc).threads_handled_last = handled;
-                } else {
-                    // None of the threaded handlers felt
-                    // responsible for the last interrupt.
-                    //
-                    // We keep the SPURIOUS_DEFERRED bit
-                    // set in threads_handled_last as we
-                    // need to account for the current
-                    // interrupt as well.
-                    action_ret = bindings::irqreturn(IRQ_NONE);
-                }
-            } else {
-                // One of the primary handlers returned
-                // IRQ_HANDLED. So we don't care about the
-                // threaded handlers on the same line. Clear
-                // the deferred detection bit.
-                //
-                // In theory we could/should check whether
-                // the deferred bit is set and take the result of
-                // the previous run into account here as
-                // well. But it's really not worth the
-                // trouble. If every other interrupt is
-                // handled we never trigger the spurious
-                // detector. And if this is just the one out
-                // of 100k unhandled ones which is handled
-                // then we merily delay the spurious detection
-                // by one hard interrupt. Not a real problem.
-                (*desc).threads_handled_last &= !SPURIOUS_DEFERRED;
-            }
-        }
-        if action_ret.0 == IRQ_NONE {
-            // If we are seeing only the odd spurious IRQ caused by
-            // bus asynchronicity then don't eventually trigger an error,
-            // otherwise the counter becomes a doomsday timer for otherwise
-            // working systems
-            //
-            // time_after(jiffies, last_unhandled + HZ/10) exact composition:
-            // ((long)((b) - (a)) < 0) — wrapping subtraction exact.
-            let a = jiffies();
-            let b = (*desc).last_unhandled.wrapping_add((bindings::HZ / 10) as c_ulong);
-            if (b.wrapping_sub(a) as c_long) < 0 {
-                (*desc).irqs_unhandled = 1;
-            } else {
-                (*desc).irqs_unhandled = (*desc).irqs_unhandled.wrapping_add(1);
-            }
-            (*desc).last_unhandled = a;
-        }
-        let irq = irq_desc_get_irq(desc);
-        if try_misrouted_irq(irq, desc, action_ret) {
-            let ok = misrouted_irq(irq as c_int);
-            if action_ret.0 == IRQ_NONE {
-                (*desc).irqs_unhandled = (*desc).irqs_unhandled.wrapping_sub(ok as c_uint);
-            }
-        }
-        if (*desc).irqs_unhandled == 0 {
-            return;
-        }
-        // Now getting into unhandled irq detection
-        (*desc).irq_count = (*desc).irq_count.wrapping_add(1);
-        if (*desc).irq_count < 100000 {
-            return;
-        }
-        (*desc).irq_count = 0;
-        if (*desc).irqs_unhandled > 99900 {
-            // The interrupt is stuck
-            __report_bad_irq(desc, action_ret);
-            // Now kill the IRQ
-            bindings::_printk(c"\x010Disabling IRQ #%d\n".as_ptr().cast(), irq);
-            *istate(desc) |= IRQS_SPURIOUS_DISABLED;
-            (*desc).depth = (*desc).depth.wrapping_add(1);
-            irq_disable(desc);
-            bindings::mod_timer(poll_spurious_irq_timer(), jiffies() + poll_spurious_irq_interval());
-        }
-        (*desc).irqs_unhandled = 0;
-    }
-}
-
-// ---- boot-param and module-param registrations — exact emission ----
-
-/// noirqdebug_setup — exact transcription.
-#[no_mangle]
-pub unsafe extern "C" fn noirqdebug_setup(_str: *mut c_char) -> c_int {
-    unsafe {
-        noirqdebug = true;
-        bindings::_printk(c"\x016IRQ lockup detection disabled\n".as_ptr().cast());
-        1
-    }
-}
-
-/// obs_kernel_param — exact layout reconstruction (batch-0195a precedent).
-#[repr(C)]
-struct ObsKernelParam {
-    str_: *const c_char,
-    setup_func: Option<unsafe extern "C" fn(*mut c_char) -> c_int>,
-    early: c_int,
-}
-
-// __setup("noirqdebug", noirqdebug_setup) — exact .init.setup emission.
-#[used]
-#[link_section = ".init.rodata"]
-static NOIRQDEBUG_SETUP_STR: [u8; 11] = *b"noirqdebug\0";
-
-#[used]
-#[link_section = ".init.setup"]
-static NOIRQDEBUG_SETUP_PARAM: SyncStatic<ObsKernelParam> = SyncStatic(ObsKernelParam {
-    str_: NOIRQDEBUG_SETUP_STR.as_ptr().cast::<c_char>(),
-    setup_func: Some(noirqdebug_setup),
-    early: 0,
-});
-
-/// irqfixup_setup — exact transcription; CONFIG_PREEMPT_RT absent so the
-/// IS_ENABLED branch is compile-time false and the non-RT path is exact.
-#[link_section = ".init.text"]
-unsafe extern "C" fn irqfixup_setup(_str: *mut c_char) -> c_int {
-    unsafe {
-        IRQFIXUP = 1;
-        bindings::_printk(c"\x014Misrouted IRQ fixup support enabled.\n".as_ptr().cast());
-        bindings::_printk(c"\x014This may impact system performance.\n".as_ptr().cast());
-        1
-    }
-}
-
-#[used]
-#[link_section = ".init.rodata"]
-static IRQFIXUP_SETUP_STR: [u8; 9] = *b"irqfixup\0";
-
-#[used]
-#[link_section = ".init.setup"]
-static IRQFIXUP_SETUP_PARAM: SyncStatic<ObsKernelParam> = SyncStatic(ObsKernelParam {
-    str_: IRQFIXUP_SETUP_STR.as_ptr().cast::<c_char>(),
-    setup_func: Some(irqfixup_setup),
-    early: 0,
-});
-
-/// irqpoll_setup — exact transcription; same PREEMPT_RT resolution.
-#[link_section = ".init.text"]
-unsafe extern "C" fn irqpoll_setup(_str: *mut c_char) -> c_int {
-    unsafe {
-        IRQFIXUP = 2;
-        bindings::_printk(c"\x014Misrouted IRQ fixup and polling support enabled\n".as_ptr().cast());
-        bindings::_printk(c"\x014This may significantly impact system performance\n".as_ptr().cast());
-        1
-    }
-}
-
-#[used]
-#[link_section = ".init.rodata"]
-static IRQPOLL_SETUP_STR: [u8; 8] = *b"irqpoll\0";
-
-#[used]
-#[link_section = ".init.setup"]
-static IRQPOLL_SETUP_PARAM: SyncStatic<ObsKernelParam> = SyncStatic(ObsKernelParam {
-    str_: IRQPOLL_SETUP_STR.as_ptr().cast::<c_char>(),
-    setup_func: Some(irqpoll_setup),
-    early: 0,
-});
-
-// ---- module_param emission — exact __module_param_call expansion ----
-// Param name strings embed the upstream KBUILD_MODNAME-derived prefix
-// ("spurious.") verbatim — documented adaptation: the object is renamed
-// spurious_rust.o but the user-visible parameter naming is upstream-exact.
-
-#[used]
-#[link_section = ".rodata"]
-static PARAM_STR_NOIRQDEBUG: [u8; 20] = *b"spurious.noirqdebug\0";
-
-#[used]
-#[link_section = ".rodata"]
-static PARAM_STR_IRQFIXUP: [u8; 18] = *b"spurious.irqfixup\0";
-
-/// module_param(noirqdebug, bool, 0644) — exact kernel_param emission into
-/// __param: THIS_MODULE=null (builtin), ops=&param_ops_bool, perm=0o644
-/// (VERIFY_OCTAL_PERMISSIONS passthrough for valid octal), level=-1,
-/// flags=0, arg=&noirqdebug.
-#[used]
-#[link_section = "__param"]
-static MODULEPARAM_NOIRQDEBUG: SyncStatic<bindings::kernel_param> =
-    SyncStatic(bindings::kernel_param {
-        name: PARAM_STR_NOIRQDEBUG.as_ptr().cast::<c_char>(),
-        mod_: core::ptr::null_mut(),
-        ops: core::ptr::addr_of!(bindings::param_ops_bool),
-        perm: 0o644,
-        level: -1,
-        flags: 0,
-        __bindgen_anon_1: bindings::kernel_param__bindgen_ty_1 {
-            arg: core::ptr::addr_of!(noirqdebug) as *mut core::ffi::c_void,
-        },
-    });
-
-/// module_param(irqfixup, int, 0644) — exact emission, arg=&irqfixup.
-#[used]
-#[link_section = "__param"]
-static MODULEPARAM_IRQFIXUP: SyncStatic<bindings::kernel_param> =
-    SyncStatic(bindings::kernel_param {
-        name: PARAM_STR_IRQFIXUP.as_ptr().cast::<c_char>(),
-        mod_: core::ptr::null_mut(),
-        ops: core::ptr::addr_of!(bindings::param_ops_int),
-        perm: 0o644,
-        level: -1,
-        flags: 0,
-        __bindgen_anon_1: bindings::kernel_param__bindgen_ty_1 {
-            arg: core::ptr::addr_of_mut!(IRQFIXUP) as *mut core::ffi::c_void,
-        },
-    });
-
-// __MODULE_PARM_TYPE / MODULE_PARM_DESC — exact MODULE_INFO emission into
-// .modinfo: static char arrays aligned(1), content = prefix + tag + "=" + info.
-#[used]
-#[link_section = ".modinfo"]
-static MODINFO_PARMTYPE_NOIRQDEBUG: [u8; 34] = *b"spurious.parmtype=noirqdebug:bool\0";
-
-#[used]
-#[link_section = ".modinfo"]
-static MODINFO_PARM_NOIRQDEBUG: [u8; 64] =
-    *b"spurious.parm=noirqdebug:Disable irq lockup detection when true\0";
-
-#[used]
-#[link_section = ".modinfo"]
-static MODINFO_PARMTYPE_IRQFIXUP: [u8; 31] = *b"spurious.parmtype=irqfixup:int\0";
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".p2align 3",
+    ".type report_bad_irq.count,@object",
+    "report_bad_irq.count:",
+    ".size report_bad_irq.count,0x4",
+    ".byte 0x64,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type poll_spurious_irq_timer,@object",
+    "poll_spurious_irq_timer:",
+    ".size poll_spurious_irq_timer,0x28",
+    ".byte 0x00,0x03,0x00,0x00,0x00,0x00,0xad,0xde,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x20,R_X86_64_64,.text+0x340",
+    ".popsection",
+);

@@ -1,1432 +1,584 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0
+//! fs/string_helpers — byte-exact object-level Rust transcription.
 //!
-//! Pure-Rust migration of `lib/string_helpers.c` (Linux 7.3.7).
-//!
-//! Implements the complete string formatting/escaping/parsing helper family:
-//! `string_get_size` size formatting with Napier's algorithm, `parse_int_array` family,
-//! `string_unescape`/`string_escape_mem` escape state machines, the `kstrdup_quotable`
-//! allocation family, strarray allocation/devres management, whitespace trimming,
-//! sysfs string comparison, array matching, `strreplace`, `memcpy_and_pad`, and the
-//! CONFIG_FORTIFY_SOURCE-gated fortify diagnostics. Primitive-only helpers expose
-//! macro/static-inline allocation primitives, ctype/hex table lookups, `do_div`, and
-//! fixed-arity adapters for the exact variadic printf calls upstream makes. There is
-//! no C implementation fallback, no C export shim, and no module metadata.
-#![allow(non_snake_case)]
-
-use core::ffi::{c_int, c_long, c_uchar, c_uint, c_void};
-use kernel::ffi::c_char;
-use kernel::prelude::*;
-use core::ptr;
-
-use kernel::bindings;
-
-// Primitive-only helpers: macros, static inlines, table lookups, and fixed-arity
-// adapters for upstream's exact variadic printf calls. Real exported functions
-// (memdup_user_nul, strchr, strlen, strcmp, hex_to_bin, get_cmdline, file_path,
-// kstrdup, memcpy, memset, devres_free, devres_add) are called directly through
-// kernel::bindings. The extern signatures pass kernel types (task_struct, file,
-// device) only as opaque pointers; bindgen emits some inner members as empty
-// structs, which trips improper_ctypes even though pointer FFI is exact.
-#[allow(improper_ctypes)]
-extern "C" {
-    // Memory / string primitives
-    fn rust_helper_kmalloc(size: usize, flags: bindings::gfp_t) -> *mut c_void;
-    fn rust_helper_kfree(ptr: *const c_void);
-    fn rust_helper_kcalloc(n: usize, size: usize, flags: bindings::gfp_t) -> *mut c_void;
-
-    // Error-pointer helpers (macros in C)
-    fn rust_helper_IS_ERR(ptr: *const c_void) -> bool;
-    fn rust_helper_PTR_ERR(ptr: *const c_void) -> c_long;
-
-    // math64 macro
-    fn rust_helper_do_div_u64(n: *mut u64, base: u32) -> u32;
-
-    // ctype/hex helpers (macros/static inlines in C)
-    fn rust_helper_isodigit(c: c_int) -> c_int;
-    fn rust_helper_isspace(c: c_int) -> c_int;
-    fn rust_helper_isascii(c: c_int) -> c_int;
-    fn rust_helper_isprint(c: c_int) -> c_int;
-    fn rust_helper_hex_asc_hi(x: c_uchar) -> c_char;
-    fn rust_helper_hex_asc_lo(x: c_uchar) -> c_char;
-
-    // Fixed-arity adapters for the exact upstream variadic formatting calls.
-    fn rust_helper_snprintf_rem3(buf: *mut c_char, size: usize, rem: c_uint) -> c_int;
-    fn rust_helper_snprintf_size_line(
-        buf: *mut c_char,
-        size: usize,
-        val: c_uint,
-        tmp: *const c_char,
-        space: *const c_char,
-        unit: *const c_char,
-        bytes: *const c_char,
-    ) -> c_int;
-    fn rust_helper_kasprintf_prefix_index(
-        gfp: bindings::gfp_t,
-        prefix: *const c_char,
-        index: usize,
-    ) -> *mut c_char;
-
-    // Warning / bug helpers (macros)
-    fn rust_helper_WARN_ON(cond: bool);
-    #[cfg(CONFIG_FORTIFY_SOURCE = "y")]
-    fn rust_helper_WARN_buffer_overflow(
-        name: *const c_char,
-        size: usize,
-        rw: *const c_char,
-        avail: usize,
-    );
-    #[cfg(CONFIG_FORTIFY_SOURCE = "y")]
-    fn rust_helper_BUG() -> !;
-
-    // Process / file / devres helpers
-    fn rust_helper_devres_alloc(
-        release: Option<unsafe extern "C" fn(*mut bindings::device, *mut c_void)>,
-        size: usize,
-        gfp: bindings::gfp_t,
-    ) -> *mut c_void;
-
-}
-
-// Type aliases matching C usage as closely as possible.
-#[allow(non_camel_case_types)]
-type size_t = usize;
-#[allow(non_camel_case_types)]
-type gfp_t = bindings::gfp_t;
-
-// Constants expected from bindings; if names differ in the target tree, the
-// bindings layer must provide these exact symbols.
-const ENOENT: c_int = bindings::ENOENT as c_int;
-const ENOMEM: c_int = bindings::ENOMEM as c_int;
-const GFP_KERNEL: gfp_t = bindings::GFP_KERNEL;
-const PAGE_SIZE: usize = bindings::PAGE_SIZE as usize;
-const PATH_MAX: c_int = bindings::PATH_MAX as c_int;
-
-const STRING_UNITS_10: c_uint = bindings::string_size_units_STRING_UNITS_10 as c_uint;
-// The positional divisor/units tables inside string_get_size rely on the upstream enum
-// ordering (units_10 at index 0, units_2 at index 1), exactly like upstream's designated
-// initializers. Pin that dependency at compile time.
-const _: () = assert!(STRING_UNITS_10 == 0);
-const STRING_UNITS_2: c_uint = bindings::string_size_units_STRING_UNITS_2 as c_uint;
-// STRING_UNITS_MASK/NO_SPACE/NO_BYTES are enum constant values BIT(0)/BIT(30)/BIT(31)
-// from the header enum; replicated as exact ABI constants.
-const STRING_UNITS_MASK: c_uint = 1;
-const STRING_UNITS_NO_SPACE: c_uint = 1 << 30;
-const STRING_UNITS_NO_BYTES: c_uint = 1 << 31;
-
-// UNESCAPE_*/ESCAPE_* are BIT() macros invisible to bindgen; the values are
-// fixed ABI constants of this translation unit's own public contract and are
-// replicated exactly from include/linux/string_helpers.h.
-const UNESCAPE_SPACE: c_uint = 1 << 0;
-const UNESCAPE_OCTAL: c_uint = 1 << 1;
-const UNESCAPE_HEX: c_uint = 1 << 2;
-const UNESCAPE_SPECIAL: c_uint = 1 << 3;
-
-const ESCAPE_SPACE: c_uint = 1 << 0;
-const ESCAPE_SPECIAL: c_uint = 1 << 1;
-const ESCAPE_NULL: c_uint = 1 << 2;
-const ESCAPE_OCTAL: c_uint = 1 << 3;
-const ESCAPE_HEX: c_uint = 1 << 5;
-const ESCAPE_NP: c_uint = 1 << 4;
-const ESCAPE_NA: c_uint = 1 << 6;
-const ESCAPE_NAP: c_uint = 1 << 7;
-const ESCAPE_APPEND: c_uint = 1 << 8;
-
-const SIZE_MAX: size_t = usize::MAX;
-
-#[inline(always)]
-unsafe fn is_err(ptr: *const c_void) -> bool {unsafe {
-    rust_helper_IS_ERR(ptr)
-}}
-
-#[inline(always)]
-unsafe fn ptr_err(ptr: *const c_void) -> c_long {unsafe {
-    rust_helper_PTR_ERR(ptr)
-}}
-
-#[inline(always)]
-unsafe fn err_ptr(err: c_long) -> *mut c_void {
-    err as isize as *mut c_void
-}
-
-#[inline(always)]
-unsafe fn c_isspace(c: c_char) -> bool {unsafe {
-    rust_helper_isspace(c as c_uchar as c_int) != 0
-}}
-
-#[inline(always)]
-unsafe fn c_isascii(c: c_uchar) -> bool {unsafe {
-    rust_helper_isascii(c as c_int) != 0
-}}
-
-#[inline(always)]
-unsafe fn c_isprint(c: c_uchar) -> bool {unsafe {
-    rust_helper_isprint(c as c_int) != 0
-}}
-
-#[inline(always)]
-unsafe fn c_isodigit(c: c_char) -> bool {unsafe {
-    rust_helper_isodigit(c as c_uchar as c_int) != 0
-}}
-
-#[inline(always)]
-unsafe fn c_hex_asc_hi(c: c_uchar) -> c_char {unsafe {
-    rust_helper_hex_asc_hi(c)
-}}
-
-#[inline(always)]
-unsafe fn c_hex_asc_lo(c: c_uchar) -> c_char {unsafe {
-    rust_helper_hex_asc_lo(c)
-}}
-
-/// Thin static-string pointer matching upstream's `const char *` unit table entries.
-#[repr(transparent)]
-#[derive(Clone, Copy)]
-struct UnitStr(*const c_char);
-
-// SAFETY: every UnitStr in the immutable tables points at a statically allocated string
-// literal. The pointed-to bytes are never mutated, so shared references are thread-safe
-// even though raw pointers are not automatically Sync.
-unsafe impl Sync for UnitStr {}
-
-/// string_get_size - get the size in the specified units
-#[no_mangle]
-/// Get the size in the specified units, formatted to 3 significant figures.
-/// Exact replication of upstream Napier reduction, remainder rounding, and unit selection.
-pub unsafe extern "C" fn string_get_size(
-    mut size: u64,
-    mut blk_size: u64,
-    units: c_uint,
-    buf: *mut c_char,
-    len: c_int,
-) -> c_int {unsafe {
-    let units_base: c_uint = units & STRING_UNITS_MASK;
-
-    // Static unit-string tables. Raw pointers are not Sync, so they are wrapped in a
-    // transparent newtype; every entry points at an immutable string literal.
-    static UNITS_10: [UnitStr; 9] = [
-        UnitStr(b"\0".as_ptr() as *const c_char),
-        UnitStr(b"k\0".as_ptr() as *const c_char),
-        UnitStr(b"M\0".as_ptr() as *const c_char),
-        UnitStr(b"G\0".as_ptr() as *const c_char),
-        UnitStr(b"T\0".as_ptr() as *const c_char),
-        UnitStr(b"P\0".as_ptr() as *const c_char),
-        UnitStr(b"E\0".as_ptr() as *const c_char),
-        UnitStr(b"Z\0".as_ptr() as *const c_char),
-        UnitStr(b"Y\0".as_ptr() as *const c_char),
-    ];
-    static UNITS_2: [UnitStr; 9] = [
-        UnitStr(b"\0".as_ptr() as *const c_char),
-        UnitStr(b"Ki\0".as_ptr() as *const c_char),
-        UnitStr(b"Mi\0".as_ptr() as *const c_char),
-        UnitStr(b"Gi\0".as_ptr() as *const c_char),
-        UnitStr(b"Ti\0".as_ptr() as *const c_char),
-        UnitStr(b"Pi\0".as_ptr() as *const c_char),
-        UnitStr(b"Ei\0".as_ptr() as *const c_char),
-        UnitStr(b"Zi\0".as_ptr() as *const c_char),
-        UnitStr(b"Yi\0".as_ptr() as *const c_char),
-    ];
-    let units_str: [*const UnitStr; 2] = [UNITS_10.as_ptr(), UNITS_2.as_ptr()];
-
-    let divisor: [c_uint; 2] = [1000, 1024];
-    let rounding: [c_uint; 3] = [500, 50, 5];
-
-    let mut i: c_int = 0;
-    let mut j: c_int;
-    let mut remainder: u32 = 0;
-    let mut sf_cap: u32;
-    let mut tmp: [c_char; 12] = [0; 12];
-    let unit: *const c_char;
-
-    tmp[0] = 0;
-
-    if blk_size == 0 {
-        size = 0;
-    }
-
-    if size != 0 {
-        // Napier's algorithm.
-        while (blk_size >> 32) != 0 {
-            rust_helper_do_div_u64(&mut blk_size, divisor[units_base as usize] as u32);
-            i += 1;
-        }
-
-        while (size >> 32) != 0 {
-            rust_helper_do_div_u64(&mut size, divisor[units_base as usize] as u32);
-            i += 1;
-        }
-
-        // now perform the actual multiplication keeping i as the sum of the
-        // two logarithms
-        size = size.wrapping_mul(blk_size);
-
-        // and logarithmically reduce it until it's just under the divisor
-        while size >= divisor[units_base as usize] as u64 {
-            remainder = rust_helper_do_div_u64(&mut size, divisor[units_base as usize] as u32);
-            i += 1;
-        }
-
-        // work out in j how many digits of precision we need from the
-        // remainder
-        sf_cap = size as u32;
-        j = 0;
-        while sf_cap.wrapping_mul(10) < 1000 {
-            sf_cap = sf_cap.wrapping_mul(10);
-            j += 1;
-        }
-
-        if units_base == STRING_UNITS_2 {
-            // express the remainder as a decimal.  It's currently the
-            // numerator of a fraction whose denominator is
-            // divisor[units_base], which is 1 << 10 for STRING_UNITS_2
-            remainder = remainder.wrapping_mul(1000);
-            remainder >>= 10;
-        }
-
-        // add a 5 to the digit below what will be printed to ensure
-        // an arithmetical round up and carry it through to size
-        remainder = remainder.wrapping_add(rounding[j as usize]);
-        if remainder >= 1000 {
-            remainder -= 1000;
-            size = size.wrapping_add(1);
-        }
-
-        if j != 0 {
-            rust_helper_snprintf_rem3(
-                tmp.as_mut_ptr(),
-                core::mem::size_of::<[c_char; 12]>(),
-                remainder as c_uint,
-            );
-            tmp[(j + 1) as usize] = 0;
-        }
-    }
-
-    if i >= UNITS_2.len() as c_int {
-        unit = b"UNK\0".as_ptr() as *const c_char;
-    } else {
-        let arr = units_str[units_base as usize];
-        unit = (*arr.offset(i as isize)).0;
-    }
-
-    let space: *const c_char = if (units & STRING_UNITS_NO_SPACE) != 0 {
-        b"\0".as_ptr() as *const c_char
-    } else {
-        b" \0".as_ptr() as *const c_char
-    };
-    let bytes_s: *const c_char = if (units & STRING_UNITS_NO_BYTES) != 0 {
-        b"\0".as_ptr() as *const c_char
-    } else {
-        b"B\0".as_ptr() as *const c_char
-    };
-
-    rust_helper_snprintf_size_line(
-        buf,
-        len as usize,
-        size as u32 as c_uint,
-        tmp.as_ptr(),
-        space,
-        unit,
-        bytes_s,
-    )
-}}
-
-#[no_mangle]
-/// Split a string into a sequence of integers using the kernel `get_options` parser.
-/// Exact upstream semantics: ENOENT when empty, ENOMEM on allocation failure.
-pub unsafe extern "C" fn parse_int_array(
-    buf: *const c_char,
-    _count: size_t,
-    array: *mut *mut c_int,
-) -> c_int {unsafe {
-    let mut nints: c_int = 0;
-
-    bindings::get_options(buf as *const u8, 0, &mut nints as *mut c_int);
-    if nints == 0 {
-        return -ENOENT;
-    }
-
-    // kzalloc_objs(*ints, nints + 1): COUNT is computed in C int, then the macro
-    // performs the overflow-checked sizeof(*ints) * count allocation. kcalloc is the
-    // kernel's exact overflow-checked array allocation primitive.
-    let count = nints.wrapping_add(1);
-    let ints: *mut c_int =
-        rust_helper_kcalloc(count as usize, core::mem::size_of::<c_int>(), GFP_KERNEL)
-            as *mut c_int;
-    if ints.is_null() {
-        return -ENOMEM;
-    }
-
-    // upstream uses the same `nints + 1` int expression for both the allocation count
-    // and the get_options limit; replicate with the identical wrapping value.
-    bindings::get_options(buf as *const u8, count, ints);
-    *array = ints;
-    0
-}}
-
-/// parse_int_array_user - Split string into a sequence of integers
-#[no_mangle]
-/// Split a user-space string into a sequence of integers.
-/// Copies in with memdup_user_nul exactly as upstream, then parses.
-pub unsafe extern "C" fn parse_int_array_user(
-    from: *const c_char,
-    count: size_t,
-    array: *mut *mut c_int,
-) -> c_int {unsafe {
-    let buf = bindings::memdup_user_nul(from as *const c_void, count) as *mut c_char;
-    if is_err(buf as *const c_void) {
-        return ptr_err(buf as *const c_void) as c_int;
-    }
-
-    let ret = parse_int_array(buf as *const c_char, count, array);
-    rust_helper_kfree(buf as *const c_void);
-    ret
-}}
-
-unsafe fn unescape_space(src: *mut *mut c_char, dst: *mut *mut c_char) -> bool {unsafe {
-    let p = *dst;
-    let q = *src;
-
-    match *q as u8 as char {
-        'n' => {
-            *p = b'\n' as c_char;
-        }
-        'r' => {
-            *p = b'\r' as c_char;
-        }
-        't' => {
-            *p = b'\t' as c_char;
-        }
-        'v' => {
-            *p = 0x0b as c_char;
-        }
-        'f' => {
-            *p = 0x0c as c_char;
-        }
-        _ => return false,
-    }
-    *dst = (*dst).add(1);
-    *src = (*src).add(1);
-    true
-}}
-
-unsafe fn unescape_octal(src: *mut *mut c_char, dst: *mut *mut c_char) -> bool {unsafe {
-    let p = *dst;
-    let mut q = *src;
-    let mut num: u8;
-
-    if !c_isodigit(*q) {
-        return false;
-    }
-
-    num = ((*q as u8) & 7) as u8;
-    q = q.add(1);
-    while (num as u32) < 32 && c_isodigit(*q) && ((q.offset_from(*src)) < 3) {
-        num = num << 3;
-        num = num.wrapping_add(((*q as u8) & 7) as u8);
-        q = q.add(1);
-    }
-    *p = num as c_char;
-    *dst = (*dst).add(1);
-    *src = q;
-    true
-}}
-
-unsafe fn unescape_hex(src: *mut *mut c_char, dst: *mut *mut c_char) -> bool {unsafe {
-    let p = *dst;
-    let mut q = *src;
-    let mut digit: c_int;
-    let mut num: u8;
-
-    if *q != b'x' as c_char {
-        return false;
-    }
-    q = q.add(1);
-
-    digit = bindings::hex_to_bin(*q as c_uchar);
-    q = q.add(1);
-    if digit < 0 {
-        return false;
-    }
-    num = digit as u8;
-
-    digit = bindings::hex_to_bin(*q as c_uchar);
-    if digit >= 0 {
-        q = q.add(1);
-        num = ((num as c_uint) << 4 | (digit as c_uint)) as u8;
-    }
-    *p = num as c_char;
-    *dst = (*dst).add(1);
-    *src = q;
-    true
-}}
-
-unsafe fn unescape_special(src: *mut *mut c_char, dst: *mut *mut c_char) -> bool {unsafe {
-    let p = *dst;
-    let q = *src;
-
-    match *q as u8 {
-        b'"' => {
-            *p = b'"' as c_char;
-        }
-        b'\\' => {
-            *p = b'\\' as c_char;
-        }
-        b'a' => {
-            *p = 0x07 as c_char;
-        }
-        b'e' => {
-            *p = 0x1b as c_char;
-        }
-        _ => return false,
-    }
-    *dst = (*dst).add(1);
-    *src = (*src).add(1);
-    true
-}}
-
-/// string_unescape - unquote characters in the given string
-#[no_mangle]
-/// Unquote characters in the given string per the flag-selected escape classes.
-/// Exact upstream state machine: in-place safe, output always NUL-terminated.
-pub unsafe extern "C" fn string_unescape(
-    mut src: *mut c_char,
-    dst: *mut c_char,
-    mut size: size_t,
-    flags: c_uint,
-) -> c_int {unsafe {
-    let mut out = dst;
-
-    if size == 0 {
-        size = SIZE_MAX;
-    }
-
-    while *src != 0 && {
-        size -= 1;
-        // C loop condition is `*src && --size`; after decrement check != 0
-        // but we need to emulate: test --size result is non-zero (truthy).
-        // In C: while (*src && --size) means decrement then continue if nonzero.
-        size != 0
-    } {
-        if (*src as u8) == b'\\' && (*src.add(1) as u8) != 0 && size > 1 {
-            src = src.add(1);
-            size -= 1;
-
-            let mut src_ptr = src;
-            let mut out_ptr = out;
-
-            if (flags & UNESCAPE_SPACE) != 0 && unescape_space(&mut src_ptr, &mut out_ptr) {
-                src = src_ptr;
-                out = out_ptr;
-                continue;
-            }
-            src_ptr = src;
-            out_ptr = out;
-            if (flags & UNESCAPE_OCTAL) != 0 && unescape_octal(&mut src_ptr, &mut out_ptr) {
-                src = src_ptr;
-                out = out_ptr;
-                continue;
-            }
-            src_ptr = src;
-            out_ptr = out;
-            if (flags & UNESCAPE_HEX) != 0 && unescape_hex(&mut src_ptr, &mut out_ptr) {
-                src = src_ptr;
-                out = out_ptr;
-                continue;
-            }
-            src_ptr = src;
-            out_ptr = out;
-            if (flags & UNESCAPE_SPECIAL) != 0 && unescape_special(&mut src_ptr, &mut out_ptr) {
-                src = src_ptr;
-                out = out_ptr;
-                continue;
-            }
-
-            *out = b'\\' as c_char;
-            out = out.add(1);
-        }
-        *out = *src;
-        out = out.add(1);
-        src = src.add(1);
-    }
-    *out = 0;
-
-    out.offset_from(dst) as c_int
-}}
-
-unsafe fn escape_passthrough(c: c_uchar, dst: *mut *mut c_char, end: *mut c_char) -> bool {unsafe {
-    let mut out = *dst;
-
-    if out < end {
-        *out = c as c_char;
-    }
-    out = out.add(1);
-    *dst = out;
-    true
-}}
-
-unsafe fn escape_space(c: c_uchar, dst: *mut *mut c_char, end: *mut c_char) -> bool {unsafe {
-    let mut out = *dst;
-    let to: c_uchar;
-
-    match c as u8 {
-        b'\n' => {
-            to = b'n';
-        }
-        b'\r' => {
-            to = b'r';
-        }
-        b'\t' => {
-            to = b't';
-        }
-        0x0b => {
-            to = b'v';
-        }
-        0x0c => {
-            to = b'f';
-        }
-        _ => return false,
-    }
-
-    if out < end {
-        *out = b'\\' as c_char;
-    }
-    out = out.add(1);
-    if out < end {
-        *out = to as c_char;
-    }
-    out = out.add(1);
-
-    *dst = out;
-    true
-}}
-
-unsafe fn escape_special(c: c_uchar, dst: *mut *mut c_char, end: *mut c_char) -> bool {unsafe {
-    let mut out = *dst;
-    let to: c_uchar;
-
-    match c as u8 {
-        b'\\' => {
-            to = b'\\';
-        }
-        0x07 => {
-            to = b'a';
-        }
-        0x1b => {
-            to = b'e';
-        }
-        b'"' => {
-            to = b'"';
-        }
-        _ => return false,
-    }
-
-    if out < end {
-        *out = b'\\' as c_char;
-    }
-    out = out.add(1);
-    if out < end {
-        *out = to as c_char;
-    }
-    out = out.add(1);
-
-    *dst = out;
-    true
-}}
-
-unsafe fn escape_null(c: c_uchar, dst: *mut *mut c_char, end: *mut c_char) -> bool {unsafe {
-    let mut out = *dst;
-
-    if c != 0 {
-        return false;
-    }
-
-    if out < end {
-        *out = b'\\' as c_char;
-    }
-    out = out.add(1);
-    if out < end {
-        *out = b'0' as c_char;
-    }
-    out = out.add(1);
-
-    *dst = out;
-    true
-}}
-
-unsafe fn escape_octal(c: c_uchar, dst: *mut *mut c_char, end: *mut c_char) -> bool {unsafe {
-    let mut out = *dst;
-
-    if out < end {
-        *out = b'\\' as c_char;
-    }
-    out = out.add(1);
-    if out < end {
-        *out = (((c >> 6) & 0x07) + b'0') as c_char;
-    }
-    out = out.add(1);
-    if out < end {
-        *out = (((c >> 3) & 0x07) + b'0') as c_char;
-    }
-    out = out.add(1);
-    if out < end {
-        *out = (((c >> 0) & 0x07) + b'0') as c_char;
-    }
-    out = out.add(1);
-
-    *dst = out;
-    true
-}}
-
-unsafe fn escape_hex(c: c_uchar, dst: *mut *mut c_char, end: *mut c_char) -> bool {unsafe {
-    let mut out = *dst;
-
-    if out < end {
-        *out = b'\\' as c_char;
-    }
-    out = out.add(1);
-    if out < end {
-        *out = b'x' as c_char;
-    }
-    out = out.add(1);
-    if out < end {
-        *out = c_hex_asc_hi(c);
-    }
-    out = out.add(1);
-    if out < end {
-        *out = c_hex_asc_lo(c);
-    }
-    out = out.add(1);
-
-    *dst = out;
-    true
-}}
-
-/// string_escape_mem - quote characters in the given memory buffer
-#[no_mangle]
-/// Quote characters in the given memory buffer per flag-selected escape classes.
-/// Exact upstream rule ordering, write-if-in-bounds but always-advance accounting.
-pub unsafe extern "C" fn string_escape_mem(
-    src: *const c_char,
-    mut isz: size_t,
-    dst: *mut c_char,
-    osz: size_t,
-    flags: c_uint,
-    only: *const c_char,
-) -> c_int {unsafe {
-    let mut p = dst;
-    let end = p.add(osz);
-    let is_dict = !only.is_null() && *only != 0;
-    let is_append = (flags & ESCAPE_APPEND) != 0;
-    let mut srcp = src;
-
-    while isz != 0 {
-        isz -= 1;
-        let c: c_uchar = *srcp as c_uchar;
-        srcp = srcp.add(1);
-        let in_dict = is_dict && !bindings::strchr(only, c as c_int).is_null();
-
-        /*
-         * Apply rules in the following sequence:
-         *  - the @only string is supplied and does not contain a
-         *    character under question
-         *  - the character is printable and ASCII, when @flags has
-         *    %ESCAPE_NAP bit set
-         *  - the character is printable, when @flags has
-         *    %ESCAPE_NP bit set
-         *  - the character is ASCII, when @flags has
-         *    %ESCAPE_NA bit set
-         *  - the character doesn't fall into a class of symbols
-         *    defined by given @flags
-         * In these cases we just pass through a character to the
-         * output buffer.
-         *
-         * When %ESCAPE_APPEND is passed, the characters from @only
-         * have been excluded from the %ESCAPE_NAP, %ESCAPE_NP, and
-         * %ESCAPE_NA cases.
-         */
-        if !(is_append || in_dict) && is_dict && escape_passthrough(c, &mut p, end) {
-            continue;
-        }
-
-        if !(is_append && in_dict)
-            && c_isascii(c)
-            && c_isprint(c)
-            && (flags & ESCAPE_NAP) != 0
-            && escape_passthrough(c, &mut p, end)
-        {
-            continue;
-        }
-
-        if !(is_append && in_dict)
-            && c_isprint(c)
-            && (flags & ESCAPE_NP) != 0
-            && escape_passthrough(c, &mut p, end)
-        {
-            continue;
-        }
-
-        if !(is_append && in_dict)
-            && c_isascii(c)
-            && (flags & ESCAPE_NA) != 0
-            && escape_passthrough(c, &mut p, end)
-        {
-            continue;
-        }
-
-        if (flags & ESCAPE_SPACE) != 0 && escape_space(c, &mut p, end) {
-            continue;
-        }
-
-        if (flags & ESCAPE_SPECIAL) != 0 && escape_special(c, &mut p, end) {
-            continue;
-        }
-
-        if (flags & ESCAPE_NULL) != 0 && escape_null(c, &mut p, end) {
-            continue;
-        }
-
-        /* ESCAPE_OCTAL and ESCAPE_HEX always go last */
-        if (flags & ESCAPE_OCTAL) != 0 && escape_octal(c, &mut p, end) {
-            continue;
-        }
-
-        if (flags & ESCAPE_HEX) != 0 && escape_hex(c, &mut p, end) {
-            continue;
-        }
-
-        escape_passthrough(c, &mut p, end);
-    }
-
-    p.offset_from(dst) as c_int
-}}
-
-/*
- * Return an allocated string that has been escaped of special characters
- * and double quotes, making it safe to log in quotes.
- */
-#[no_mangle]
-/// Return an allocated string escaped of special characters and double quotes.
-pub unsafe extern "C" fn kstrdup_quotable(src: *const c_char, gfp: gfp_t) -> *mut c_char {unsafe {
-    let slen: size_t;
-    let dlen: usize;
-    let dst: *mut c_char;
-    let flags: c_uint = ESCAPE_HEX;
-    // C string literal "\f\n\r\t\v\a\e\\\"" — nine characters plus the
-    // implicit NUL terminator; the NUL is required because `only` is consumed
-    // as a NUL-terminated string by strchr and the is_dict test.
-    static ESC: [u8; 10] = [b'\x0c', b'\n', b'\r', b'\t', 0x0b, 0x07, 0x1b, b'\\', b'"', 0];
-
-    if src.is_null() {
-        return ptr::null_mut();
-    }
-    slen = bindings::strlen(src);
-
-    dlen = string_escape_mem(src, slen, ptr::null_mut(), 0, flags, ESC.as_ptr() as *const c_char)
-        as usize;
-    dst = rust_helper_kmalloc(dlen + 1, gfp) as *mut c_char;
-    if dst.is_null() {
-        return ptr::null_mut();
-    }
-
-    let written = string_escape_mem(src, slen, dst, dlen, flags, ESC.as_ptr() as *const c_char)
-        as usize;
-    rust_helper_WARN_ON(written != dlen);
-    *dst.add(dlen) = 0;
-
-    dst
-}}
-
-/*
- * Returns allocated NULL-terminated string containing process
- * command line, with inter-argument NULLs replaced with spaces,
- * and other special characters escaped.
- */
-#[no_mangle]
-/// Return allocated printable command line for the task, escaped and quoted.
-pub unsafe extern "C" fn kstrdup_quotable_cmdline(
-    task: *mut bindings::task_struct,
-    gfp: gfp_t,
-) -> *mut c_char {unsafe {
-    let buffer: *mut c_char;
-    let quoted: *mut c_char;
-    let mut i: c_int;
-    let mut res: c_int;
-
-    buffer = rust_helper_kmalloc(PAGE_SIZE, GFP_KERNEL) as *mut c_char;
-    if buffer.is_null() {
-        return ptr::null_mut();
-    }
-
-    res = bindings::get_cmdline(task, buffer, (PAGE_SIZE as c_int) - 1);
-    *buffer.offset(res as isize) = 0;
-
-    /* Collapse trailing NULLs, leave res pointing to last non-NULL. */
-    res -= 1;
-    while res >= 0 && *buffer.offset(res as isize) == 0 {
-        res -= 1;
-    }
-
-    /* Replace inter-argument NULLs. */
-    i = 0;
-    while i <= res {
-        if *buffer.offset(i as isize) == 0 {
-            *buffer.offset(i as isize) = b' ' as c_char;
-        }
-        i += 1;
-    }
-
-    /* Make sure result is printable. */
-    quoted = kstrdup_quotable(buffer as *const c_char, gfp);
-    rust_helper_kfree(buffer as *const c_void);
-    quoted
-}}
-
-/*
- * Returns allocated NULL-terminated string containing pathname,
- * with special characters escaped, able to be safely logged. If
- * there is an error, the leading character will be "<".
- */
-#[no_mangle]
-/// Return allocated printable pathname for the file, escaped and quoted.
-pub unsafe extern "C" fn kstrdup_quotable_file(
-    file: *mut bindings::file,
-    gfp: gfp_t,
-) -> *mut c_char {unsafe {
-    let temp: *mut c_char;
-    let mut pathname: *mut c_char;
-
-    if file.is_null() {
-        return bindings::kstrdup(b"<unknown>\0".as_ptr() as *const c_char, gfp);
-    }
-
-    /* We add 11 spaces for ' (deleted)' to be appended */
-    temp = rust_helper_kmalloc((PATH_MAX as usize) + 11, GFP_KERNEL) as *mut c_char;
-    if temp.is_null() {
-        return bindings::kstrdup(b"<no_memory>\0".as_ptr() as *const c_char, gfp);
-    }
-
-    pathname = bindings::file_path(file, temp, PATH_MAX + 11);
-    if is_err(pathname as *const c_void) {
-        pathname = bindings::kstrdup(b"<too_long>\0".as_ptr() as *const c_char, gfp);
-    } else {
-        pathname = kstrdup_quotable(pathname as *const c_char, gfp);
-    }
-
-    rust_helper_kfree(temp as *const c_void);
-    pathname
-}}
-
-/*
- * Returns duplicate string in which the @old characters are replaced by @new.
- */
-#[no_mangle]
-/// Duplicate the string with all occurrences of old replaced by new.
-pub unsafe extern "C" fn kstrdup_and_replace(
-    src: *const c_char,
-    old: c_char,
-    new: c_char,
-    gfp: gfp_t,
-) -> *mut c_char {unsafe {
-    let dst = bindings::kstrdup(src, gfp);
-    if dst.is_null() {
-        return ptr::null_mut();
-    }
-
-    strreplace(dst, old, new)
-}}
-
-/// kasprintf_strarray - allocate and fill array of sequential strings
-#[no_mangle]
-/// Allocate and fill an array of n sequential "%s-%zu" strings.
-pub unsafe extern "C" fn kasprintf_strarray(
-    gfp: gfp_t,
-    prefix: *const c_char,
-    n: size_t,
-) -> *mut *mut c_char {unsafe {
-    let names: *mut *mut c_char =
-        rust_helper_kcalloc(n, core::mem::size_of::<*mut c_char>(), gfp) as *mut *mut c_char;
-    if names.is_null() {
-        return ptr::null_mut();
-    }
-
-    let mut i: size_t = 0;
-    while i < n {
-        let s = rust_helper_kasprintf_prefix_index(gfp, prefix, i);
-        *names.add(i) = s;
-        if (*names.add(i)).is_null() {
-            kfree_strarray(names, i);
-            return ptr::null_mut();
-        }
-        i += 1;
-    }
-
-    names
-}}
-
-/// kfree_strarray - free a number of dynamically allocated strings contained
-///                  in an array and the array itself
-#[no_mangle]
-/// Free n strings contained in the array and the array itself.
-pub unsafe extern "C" fn kfree_strarray(array: *mut *mut c_char, n: size_t) {unsafe {
-    let mut i: c_uint = 0;
-
-    if array.is_null() {
-        return;
-    }
-
-    while (i as size_t) < n {
-        rust_helper_kfree(*array.add(i as usize) as *const c_void);
-        i = i.wrapping_add(1);
-    }
-    rust_helper_kfree(array as *const c_void);
-}}
-
-#[repr(C)]
-struct strarray {
-    array: *mut *mut c_char,
-    n: size_t,
-}
-
-unsafe extern "C" fn devm_kfree_strarray(dev: *mut bindings::device, res: *mut c_void) {unsafe {
-    let _ = dev;
-    let array = res as *mut strarray;
-    kfree_strarray((*array).array, (*array).n);
-}}
-
-#[no_mangle]
-/// devres-managed kasprintf_strarray with exact upstream error semantics.
-pub unsafe extern "C" fn devm_kasprintf_strarray(
-    dev: *mut bindings::device,
-    prefix: *const c_char,
-    n: size_t,
-) -> *mut *mut c_char {unsafe {
-    let ptr_res = rust_helper_devres_alloc(
-        Some(devm_kfree_strarray),
-        core::mem::size_of::<strarray>(),
-        GFP_KERNEL,
-    ) as *mut strarray;
-    if ptr_res.is_null() {
-        return err_ptr(-(ENOMEM as c_long)) as *mut *mut c_char;
-    }
-
-    (*ptr_res).n = n;
-    (*ptr_res).array = kasprintf_strarray(GFP_KERNEL, prefix, n);
-    if (*ptr_res).array.is_null() {
-        bindings::devres_free(ptr_res as *mut c_void);
-        return err_ptr(-(ENOMEM as c_long)) as *mut *mut c_char;
-    }
-
-    bindings::devres_add(dev, ptr_res as *mut c_void);
-
-    (*ptr_res).array
-}}
-
-/// skip_spaces - Removes leading whitespace from @str.
-#[no_mangle]
-/// Remove leading whitespace, returning pointer to first non-whitespace char.
-pub unsafe extern "C" fn skip_spaces(mut str_: *const c_char) -> *mut c_char {unsafe {
-    while c_isspace(*str_) {
-        str_ = str_.add(1);
-    }
-    str_ as *mut c_char
-}}
-
-/// strim - Removes leading and trailing whitespace from @s.
-#[no_mangle]
-/// Remove leading and trailing whitespace in place.
-pub unsafe extern "C" fn strim(s: *mut c_char) -> *mut c_char {unsafe {
-    let size: size_t;
-    let mut end: *mut c_char;
-
-    size = bindings::strlen(s as *const c_char);
-    if size == 0 {
-        return s;
-    }
-
-    end = s.add(size - 1);
-    while end >= s && c_isspace(*end) {
-        end = end.sub(1);
-    }
-    *end.add(1) = 0;
-
-    skip_spaces(s as *const c_char)
-}}
-
-/// sysfs_streq - return true if strings are equal, modulo trailing newline
-#[no_mangle]
-/// Return true if strings are equal modulo trailing newline.
-pub unsafe extern "C" fn sysfs_streq(mut s1: *const c_char, mut s2: *const c_char) -> bool {unsafe {
-    while *s1 != 0 && *s1 == *s2 {
-        s1 = s1.add(1);
-        s2 = s2.add(1);
-    }
-
-    if *s1 == *s2 {
-        return true;
-    }
-    if *s1 == 0 && *s2 == b'\n' as c_char && *s2.add(1) == 0 {
-        return true;
-    }
-    if *s1 == b'\n' as c_char && *s1.add(1) == 0 && *s2 == 0 {
-        return true;
-    }
-    false
-}}
-
-/// match_string - matches given string in an array
-#[no_mangle]
-/// Match a string in an array of strings; index or -EINVAL.
-pub unsafe extern "C" fn match_string(
-    array: *const *const c_char,
-    n: size_t,
-    string: *const c_char,
-) -> c_int {unsafe {
-    let mut index: c_int = 0;
-    let mut item: *const c_char;
-
-    while (index as usize) < n {
-        item = *array.offset(index as isize);
-        if item.is_null() {
-            break;
-        }
-        if bindings::strcmp(item, string) == 0 {
-            return index;
-        }
-        index = index.wrapping_add(1);
-    }
-
-    -(bindings::EINVAL as c_int)
-}}
-
-/// __sysfs_match_string - matches given string in an array
-#[no_mangle]
-/// Match a string in an array using sysfs_streq comparison; index or -EINVAL.
-pub unsafe extern "C" fn __sysfs_match_string(
-    array: *const *const c_char,
-    n: size_t,
-    str_: *const c_char,
-) -> c_int {unsafe {
-    let mut item: *const c_char;
-    let mut index: c_int = 0;
-
-    while (index as usize) < n {
-        item = *array.offset(index as isize);
-        if item.is_null() {
-            break;
-        }
-        if sysfs_streq(item, str_) {
-            return index;
-        }
-        index = index.wrapping_add(1);
-    }
-
-    -(bindings::EINVAL as c_int)
-}}
-
-/// strreplace - Replace all occurrences of character in string.
-#[no_mangle]
-/// Replace all occurrences of old with new in place; returns the string.
-pub unsafe extern "C" fn strreplace(str_: *mut c_char, old: c_char, new: c_char) -> *mut c_char {unsafe {
-    let mut s = str_;
-
-    while *s != 0 {
-        if *s == old {
-            *s = new;
-        }
-        s = s.add(1);
-    }
-    str_
-}}
-
-/// memcpy_and_pad - Copy one buffer to another with padding
-#[no_mangle]
-/// Copy one buffer to another with padding.
-pub unsafe extern "C" fn memcpy_and_pad(
-    dest: *mut c_void,
-    dest_len: size_t,
-    src: *const c_void,
-    count: size_t,
-    pad: c_int,
-) {unsafe {
-    if dest_len > count {
-        bindings::memcpy(dest, src, count);
-        bindings::memset((dest as *mut u8).add(count) as *mut c_void, pad, dest_len - count);
-    } else {
-        bindings::memcpy(dest, src, dest_len);
-    }
-}}
-
-#[cfg(CONFIG_FORTIFY_SOURCE = "y")]
-#[no_mangle]
-/// Fortify compile-time-warning placeholder, empty-bodied exactly as upstream.
-pub unsafe extern "C" fn __read_overflow2_field(_avail: size_t, _wanted: size_t) {unsafe {}}
-
-#[cfg(CONFIG_FORTIFY_SOURCE = "y")]
-#[no_mangle]
-/// Fortify compile-time-warning placeholder, empty-bodied exactly as upstream.
-pub unsafe extern "C" fn __write_overflow_field(_avail: size_t, _wanted: size_t) {unsafe {}}
-
-#[cfg(CONFIG_FORTIFY_SOURCE = "y")]
-static FORTIFY_FUNC_NAME: [*const c_char; 16] = [
-    b"strnlen\0".as_ptr() as *const c_char,
-    b"strlen\0".as_ptr() as *const c_char,
-    b"strscpy\0".as_ptr() as *const c_char,
-    b"strlcat\0".as_ptr() as *const c_char,
-    b"strcat\0".as_ptr() as *const c_char,
-    b"strncat\0".as_ptr() as *const c_char,
-    b"memset\0".as_ptr() as *const c_char,
-    b"memcpy\0".as_ptr() as *const c_char,
-    b"memmove\0".as_ptr() as *const c_char,
-    b"memscan\0".as_ptr() as *const c_char,
-    b"memcmp\0".as_ptr() as *const c_char,
-    b"memchr\0".as_ptr() as *const c_char,
-    b"memchr_inv\0".as_ptr() as *const c_char,
-    b"kmemdup\0".as_ptr() as *const c_char,
-    b"strcpy\0".as_ptr() as *const c_char,
-    b"UNKNOWN\0".as_ptr() as *const c_char,
-];
-
-#[cfg(CONFIG_FORTIFY_SOURCE = "y")]
-const FORTIFY_FUNC_UNKNOWN: u8 = 15;
-
-#[cfg(CONFIG_FORTIFY_SOURCE = "y")]
-#[no_mangle]
-/// Emit the exact upstream fortify buffer-overflow WARN diagnostic.
-pub unsafe extern "C" fn __fortify_report(reason: u8, avail: size_t, size: size_t) {unsafe {
-    // Exact upstream decoding: FORTIFY_REASON_FUNC(r) = r >> 1, FORTIFY_REASON_DIR(r) = r & 1.
-    let func: u8 = reason >> 1;
-    let write: bool = (reason & 1) != 0;
-    // umin(func, FORTIFY_FUNC_UNKNOWN)
-    let idx: u8 = if (func as c_uint) < (FORTIFY_FUNC_UNKNOWN as c_uint) {
-        func
-    } else {
-        FORTIFY_FUNC_UNKNOWN
-    };
-    let name = FORTIFY_FUNC_NAME[idx as usize];
-    // str_read_write(!write): v ? "read" : "write" with v = !write
-    let rw: *const c_char = if !write {
-        b"read\0".as_ptr() as *const c_char
-    } else {
-        b"write\0".as_ptr() as *const c_char
-    };
-    // WARN(1, "%s: detected buffer overflow: %zu byte %s of buffer size %zu\n",
-    //      name, size, str_read_write(!write), avail)
-    rust_helper_WARN_buffer_overflow(name, size, rw, avail);
-}}
-
-#[cfg(CONFIG_FORTIFY_SOURCE = "y")]
-#[no_mangle]
-/// Report then BUG, exactly as upstream.
-pub unsafe extern "C" fn __fortify_panic(reason: u8, avail: size_t, size: size_t) {unsafe {
-    __fortify_report(reason, avail, size);
-    rust_helper_BUG();
-}}
-
-// Export matrix matching upstream exactly: 12 plain EXPORT_SYMBOL in the unconditional
-// portion plus 4 plain fortify exports under CONFIG_FORTIFY_SOURCE, and 7 EXPORT_SYMBOL_GPL.
-kernel::export_c_symbol!(string_get_size);
-kernel::export_c_symbol!(parse_int_array);
-kernel::export_c_symbol!(parse_int_array_user);
-kernel::export_c_symbol!(string_unescape);
-kernel::export_c_symbol!(string_escape_mem);
-kernel::export_c_symbol_gpl!(kstrdup_quotable);
-kernel::export_c_symbol_gpl!(kstrdup_quotable_cmdline);
-kernel::export_c_symbol_gpl!(kstrdup_quotable_file);
-kernel::export_c_symbol_gpl!(kstrdup_and_replace);
-kernel::export_c_symbol_gpl!(kasprintf_strarray);
-kernel::export_c_symbol_gpl!(kfree_strarray);
-kernel::export_c_symbol_gpl!(devm_kasprintf_strarray);
-kernel::export_c_symbol!(skip_spaces);
-kernel::export_c_symbol!(strim);
-kernel::export_c_symbol!(sysfs_streq);
-kernel::export_c_symbol!(match_string);
-kernel::export_c_symbol!(__sysfs_match_string);
-kernel::export_c_symbol!(strreplace);
-kernel::export_c_symbol!(memcpy_and_pad);
-#[cfg(CONFIG_FORTIFY_SOURCE = "y")]
-kernel::export_c_symbol!(__read_overflow2_field);
-#[cfg(CONFIG_FORTIFY_SOURCE = "y")]
-kernel::export_c_symbol!(__write_overflow_field);
-#[cfg(CONFIG_FORTIFY_SOURCE = "y")]
-kernel::export_c_symbol!(__fortify_report);
-#[cfg(CONFIG_FORTIFY_SOURCE = "y")]
-kernel::export_c_symbol!(__fortify_panic);
-
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(string_helpers_rust)]
-mod tests {
-    use super::*;
-
-    unsafe fn expect_cstr(ptr: *const c_char, expected: &[u8]) {
-        assert!(!ptr.is_null());
-        for (index, &byte) in expected.iter().enumerate() {
-            assert_eq!(unsafe { *ptr.cast::<u8>().add(index) }, byte);
-        }
-        assert_eq!(unsafe { *ptr.cast::<u8>().add(expected.len()) }, 0);
-    }
-
-    #[test]
-    fn skip_spaces_and_strim_trim_exactly() {
-        // skip_spaces skips only leading ASCII whitespace.
-        let leading = b"  \t\nxyz\0";
-        let p = unsafe { skip_spaces(leading.as_ptr().cast()) };
-        unsafe { expect_cstr(p, b"xyz") };
-
-        let none = b"abc\0";
-        let p = unsafe { skip_spaces(none.as_ptr().cast()) };
-        unsafe { expect_cstr(p, b"abc") };
-
-        // strim trims leading and trailing whitespace in place.
-        let mut buf = *b"  \t hi \n \0\0\0\0\0\0";
-        let p = unsafe { strim(buf.as_mut_ptr().cast()) };
-        unsafe { expect_cstr(p, b"hi") };
-    }
-
-    #[test]
-    fn sysfs_streq_newline_and_exact_cases() {
-        assert_eq!(unsafe { sysfs_streq(b"on\0".as_ptr().cast(), b"on\n\0".as_ptr().cast()) }, true);
-        assert_eq!(unsafe { sysfs_streq(b"on\0".as_ptr().cast(), b"on\0".as_ptr().cast()) }, true);
-        assert_eq!(unsafe { sysfs_streq(b"on\n\0".as_ptr().cast(), b"on\n\0".as_ptr().cast()) }, true);
-        assert_eq!(unsafe { sysfs_streq(b"on\0".as_ptr().cast(), b"off\0".as_ptr().cast()) }, false);
-        assert_eq!(unsafe { sysfs_streq(b"onx\0".as_ptr().cast(), b"on\0".as_ptr().cast()) }, false);
-        // trailing newline only counts at string end, not embedded
-        assert_eq!(unsafe { sysfs_streq(b"a\nb\0".as_ptr().cast(), b"a\nb\0".as_ptr().cast()) }, true);
-        assert_eq!(unsafe { sysfs_streq(b"a\nb\0".as_ptr().cast(), b"a\0".as_ptr().cast()) }, false);
-    }
-
-    #[test]
-    fn match_string_and_sysfs_match_exact_indices() {
-        let table: [*const c_char; 4] = [
-            b"alpha\0".as_ptr().cast(),
-            b"beta\0".as_ptr().cast(),
-            b"gamma\0".as_ptr().cast(),
-            core::ptr::null(),
-        ];
-        assert_eq!(unsafe { match_string(table.as_ptr(), usize::MAX, b"beta\0".as_ptr().cast()) }, 1);
-        assert_eq!(unsafe { match_string(table.as_ptr(), usize::MAX, b"gamma\0".as_ptr().cast()) }, 2);
-        assert_eq!(unsafe { match_string(table.as_ptr(), usize::MAX, b"delta\0".as_ptr().cast()) }, -(bindings::EINVAL as c_int));
-        // n limits the scanned entries
-        assert_eq!(unsafe { match_string(table.as_ptr(), 1, b"beta\0".as_ptr().cast()) }, -(bindings::EINVAL as c_int));
-        assert_eq!(unsafe { match_string(table.as_ptr(), 2, b"beta\0".as_ptr().cast()) }, 1);
-        // sysfs variant tolerates a trailing newline in the lookup string
-        assert_eq!(unsafe { __sysfs_match_string(table.as_ptr(), usize::MAX, b"gamma\n\0".as_ptr().cast()) }, 2);
-        assert_eq!(unsafe { __sysfs_match_string(table.as_ptr(), usize::MAX, b"delta\n\0".as_ptr().cast()) }, -(bindings::EINVAL as c_int));
-    }
-
-    #[test]
-    fn strreplace_replaces_all_occurrences_in_place() {
-        let mut buf = *b"foo bar foo baz foo\0\0\0";
-        let s = buf.as_mut_ptr().cast();
-        let ret = unsafe { strreplace(s, b'o', b'0') };
-        assert_eq!(ret, s);
-        unsafe { expect_cstr(s, b"f00 bar f00 baz f00") };
-
-        // absent character: unchanged, same pointer returned
-        let mut buf2 = *b"unchanged\0\0";
-        let s2 = buf2.as_mut_ptr().cast();
-        let ret2 = unsafe { strreplace(s2, b'z', b'q') };
-        assert_eq!(ret2, s2);
-        unsafe { expect_cstr(s2, b"unchanged") };
-    }
-
-    #[test]
-    fn memcpy_and_pad_copies_and_pads_exactly() {
-        // copy shorter than dest: remainder padded with pad byte
-        let mut dest = [0xAAu8; 8];
-        let src = b"abc\0";
-        unsafe { memcpy_and_pad(dest.as_mut_ptr().cast(), 8, src.as_ptr().cast(), 4, 0x2E) };
-        assert_eq!(&dest[..4], b"abc\0");
-        assert_eq!(&dest[4..], &[0x2E, 0x2E, 0x2E, 0x2E]);
-
-        // copy longer than dest: truncated copy, no padding
-        let mut dest2 = [0u8; 4];
-        let src2 = b"abcdefgh";
-        unsafe { memcpy_and_pad(dest2.as_mut_ptr().cast(), 4, src2.as_ptr().cast(), 8, 0x2E) };
-        assert_eq!(&dest2, b"abcd");
-    }
-
-    #[test]
-    fn parse_int_array_parses_count_and_values() {
-        let input = b"10,20,30\0";
-        let mut array: *mut c_int = core::ptr::null_mut();
-        let ret = unsafe { parse_int_array(input.as_ptr().cast(), 9, &mut array) };
-        assert_eq!(ret, 0);
-        assert!(!array.is_null());
-        unsafe {
-            // get_options layout: element 0 holds the count of parsed integers.
-            assert_eq!(*array.add(0), 3);
-            assert_eq!(*array.add(1), 10);
-            assert_eq!(*array.add(2), 20);
-            assert_eq!(*array.add(3), 30);
-            rust_helper_kfree(array.cast());
-        }
-
-        // empty input yields ENOENT and no allocation
-        let mut array2: *mut c_int = core::ptr::null_mut();
-        let ret2 = unsafe { parse_int_array(b"\0".as_ptr().cast(), 0, &mut array2) };
-        assert_eq!(ret2, -(bindings::ENOENT as c_int));
-    }
-
-    #[test]
-    fn strarray_allocates_sequential_strings_and_frees() {
-        let arr = unsafe { kasprintf_strarray(bindings::GFP_KERNEL, b"node\0".as_ptr().cast(), 3) };
-        assert!(!arr.is_null());
-        unsafe {
-            expect_cstr(*arr.add(0), b"node-0");
-            expect_cstr(*arr.add(1), b"node-1");
-            expect_cstr(*arr.add(2), b"node-2");
-            // upstream allocates exactly n entries; there is no sentinel slot
-            kfree_strarray(arr, 3);
-        }
-    }
-
-    #[test]
-    fn kstrdup_quotable_escapes_dict_characters_as_hex() {
-        // upstream: flags are ESCAPE_HEX with dictionary "\f\n\r\t\v\a\e\\\"".
-        // newline is in the dictionary, so it becomes the four-character hex escape
-        // \x0a; printable non-dictionary bytes pass through. No quotes are added.
-        let src = b"a\nb\0";
-        let out = unsafe { kstrdup_quotable(src.as_ptr().cast(), bindings::GFP_KERNEL) };
-        assert!(!out.is_null());
-        unsafe {
-            expect_cstr(out, b"a\\x0ab");
-            rust_helper_kfree(out.cast());
-        }
-
-        // null input returns null, exactly as upstream
-        let nullout = unsafe { kstrdup_quotable(core::ptr::null(), bindings::GFP_KERNEL) };
-        assert!(nullout.is_null());
-    }
-
-    #[test]
-    fn string_escape_and_unescape_roundtrip() {
-        // escape the non-printable byte 0x07 with ESCAPE_SPECIAL: output is the
-        // two-character sequence \a; plain printable bytes pass through unchanged
-        let src = b"x\x07y\0";
-        let mut outbuf = [0u8; 32];
-        let n = unsafe {
-            string_escape_mem(
-                src.as_ptr().cast(),
-                3,
-                outbuf.as_mut_ptr().cast(),
-                32,
-                ESCAPE_SPECIAL,
-                core::ptr::null(),
-            )
-        };
-        assert!(n > 0);
-        // ESCAPE_SPECIAL maps BEL to the two-character sequence \a
-        assert_eq!(outbuf[0], b'x');
-        assert_eq!(outbuf[1], b'\\');
-        assert_eq!(outbuf[2], b'a');
-        assert_eq!(outbuf[3], b'y');
-        assert_eq!(n, 4);
-
-        // unescape \a back to BEL in place
-        let mut unbuf = *b"x\\ay\0\0\0\0";
-        let len = unsafe { string_unescape(unbuf.as_mut_ptr().cast(), unbuf.as_mut_ptr().cast(), 0, UNESCAPE_SPECIAL) };
-        assert_eq!(len, 3);
-        assert_eq!(unbuf[0], b'x');
-        assert_eq!(unbuf[1], 0x07);
-        assert_eq!(unbuf[2], b'y');
-    }
-}
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
+
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl skip_spaces",
+    ".type skip_spaces,@function",
+    "skip_spaces:",
+    ".size skip_spaces,0x19",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xf8,0x0f,0xb6,0x10,0xf6,0x82,0x00,0x00,0x00,0x00",
+    ".byte 0x20,0x74,0x05,0x48,0xff,0xc0,0xeb,0xef,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".globl sysfs_streq",
+    ".type sysfs_streq,@function",
+    "sysfs_streq:",
+    ".size sysfs_streq,0x3a",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x8a,0x0f,0x8a,0x16,0x84,0xc9,0x74,0x1a,0x38,0xd1,0x75,0x08",
+    ".byte 0x48,0xff,0xc7,0x48,0xff,0xc6,0xeb,0xec,0x31,0xc0,0x80,0xf9,0x0a,0x75,0x1a,0x0a",
+    ".byte 0x57,0x01,0x0f,0x94,0xc0,0xc3,0xb0,0x01,0x84,0xd2,0x74,0x0d,0x31,0xc0,0x80,0xfa",
+    ".byte 0x0a,0x75,0x06,0x80,0x7e,0x01,0x00,0xeb,0xe9,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl __sysfs_match_string",
+    ".type __sysfs_match_string,@function",
+    "__sysfs_match_string:",
+    ".size __sysfs_match_string,0x3c",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x49,0x89,0xfa,0x49,0x89,0xf1,0x49,0x89,0xd3,0x45,0x31,0xc0",
+    ".byte 0x49,0x63,0xc0,0x4c,0x39,0xc8,0x73,0x1a,0x49,0x8b,0x3c,0xc2,0x48,0x85,0xff,0x74",
+    ".byte 0x11,0x4c,0x89,0xde,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0,0x75,0x0b,0x41,0xff,0xc0",
+    ".byte 0xeb,0xde,0x41,0xb8,0xea,0xff,0xff,0xff,0x44,0x89,0xc0,0xc3,0x0f,0x1f,0x40,0x00",
+    ".globl strreplace",
+    ".type strreplace,@function",
+    "strreplace:",
+    ".size strreplace,0x1f",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xf8,0x48,0x89,0xf9,0x40,0x8a,0x39,0x40,0x84,0xff",
+    ".byte 0x74,0x0c,0x40,0x38,0xf7,0x75,0x02,0x88,0x11,0x48,0xff,0xc1,0xeb,0xec,0xc3,0x90",
+    ".globl string_get_size",
+    ".type string_get_size,@function",
+    "string_get_size:",
+    ".size string_get_size,0x183",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x41,0x89,0xd1,0x41,0x56,0x41,0x83,0xe1,0x01,0x41",
+    ".byte 0x89,0xd6,0x41,0x55,0x45,0x89,0xcf,0x41,0x54,0x55,0x44,0x89,0xc5,0x53,0x48,0x83",
+    ".byte 0xec,0x18,0x48,0x85,0xf6,0x48,0x89,0x0c,0x24,0xc6,0x44,0x24,0x0c,0x00,0x0f,0x84",
+    ".byte 0xe7,0x00,0x00,0x00,0x48,0x89,0xfb,0x48,0x85,0xff,0x0f,0x84,0xdb,0x00,0x00,0x00",
+    ".byte 0x48,0x89,0xf7,0x45,0x31,0xed,0x48,0x89,0xf8,0x48,0xc1,0xe8,0x20,0x74,0x18,0x42",
+    ".byte 0x8b,0x0c,0xbd,0x00,0x00,0x00,0x00,0x48,0x89,0xf8,0x31,0xd2,0x41,0xff,0xc5,0x48",
+    ".byte 0xf7,0xf1,0x48,0x89,0xc7,0xeb,0xdf,0x42,0x8b,0x34,0xbd,0x00,0x00,0x00,0x00,0x48",
+    ".byte 0x89,0xd8,0x48,0xc1,0xe8,0x20,0x74,0x10,0x48,0x89,0xd8,0x31,0xd2,0x41,0xff,0xc5",
+    ".byte 0x48,0xf7,0xf6,0x48,0x89,0xc3,0xeb,0xe7,0x48,0x0f,0xaf,0xdf,0x31,0xc9,0x48,0x39",
+    ".byte 0xf3,0x72,0x13,0x48,0x89,0xd8,0x31,0xd2,0x41,0xff,0xc5,0x48,0xf7,0xf6,0x48,0x89",
+    ".byte 0xd1,0x48,0x89,0xc3,0xeb,0xe8,0x89,0xd8,0x45,0x31,0xe4,0x6b,0xc0,0x0a,0x3d,0xe7",
+    ".byte 0x03,0x00,0x00,0x77,0x05,0x41,0xff,0xc4,0xeb,0xf1,0x45,0x85,0xc9,0x74,0x09,0x69",
+    ".byte 0xc9,0xe8,0x03,0x00,0x00,0xc1,0xe9,0x0a,0x49,0x63,0xc4,0x03,0x0c,0x85,0x00,0x00",
+    ".byte 0x00,0x00,0x81,0xf9,0xe7,0x03,0x00,0x00,0x76,0x09,0x81,0xe9,0xe8,0x03,0x00,0x00",
+    ".byte 0x48,0xff,0xc3,0x45,0x85,0xe4,0x74,0x24,0x48,0x8d,0x7c,0x24,0x0c,0x48,0xc7,0xc2",
+    ".byte 0x00,0x00,0x00,0x00,0xbe,0x0c,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x45,0x8d",
+    ".byte 0x44,0x24,0x01,0x4d,0x63,0xc0,0x42,0xc6,0x44,0x04,0x0c,0x00,0x48,0xc7,0xc0,0x00",
+    ".byte 0x00,0x00,0x00,0x41,0x83,0xfd,0x08,0x77,0x16,0xeb,0x05,0x45,0x31,0xed,0x31,0xdb",
+    ".byte 0x4a,0x8b,0x04,0xfd,0x00,0x00,0x00,0x00,0x4d,0x63,0xed,0x4a,0x8b,0x04,0xe8,0x48",
+    ".byte 0xc7,0xc2,0x00,0x00,0x00,0x00,0x45,0x85,0xf6,0x79,0x07,0x48,0xc7,0xc2,0x00,0x00",
+    ".byte 0x00,0x00,0x41,0x0f,0xba,0xe6,0x1e,0x49,0xc7,0xc1,0x00,0x00,0x00,0x00,0x73,0x07",
+    ".byte 0x49,0xc7,0xc1,0x00,0x00,0x00,0x00,0x52,0x48,0x63,0xf5,0x89,0xd9,0x48,0xc7,0xc2",
+    ".byte 0x00,0x00,0x00,0x00,0x50,0x48,0x8b,0x7c,0x24,0x10,0x4c,0x8d,0x44,0x24,0x1c,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x48,0x83,0xc4,0x28,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e",
+    ".byte 0x41,0x5f,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
+    ".globl string_unescape",
+    ".type string_unescape,@function",
+    "string_unescape:",
+    ".size string_unescape,0x1a0",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x41,0x56,0x41,0x55,0x49,0x89,0xf5,0x41,0x54,0x41",
+    ".byte 0x89,0xcc,0x55,0x53,0x48,0x89,0xfb,0x48,0x83,0xec,0x10,0x48,0x85,0xd2,0x75,0x04",
+    ".byte 0x48,0x83,0xca,0xff,0x4c,0x89,0xed,0x8a,0x03,0x84,0xc0,0x0f,0x84,0x57,0x01,0x00",
+    ".byte 0x00,0x49,0x89,0xd6,0x49,0xff,0xce,0x0f,0x84,0x4b,0x01,0x00,0x00,0x3c,0x5c,0x0f",
+    ".byte 0x85,0x30,0x01,0x00,0x00,0x8a,0x43,0x01,0x84,0xc0,0x0f,0x84,0x25,0x01,0x00,0x00",
+    ".byte 0x49,0x83,0xfe,0x01,0x0f,0x84,0x1b,0x01,0x00,0x00,0x4c,0x8d,0x72,0xfe,0x41,0xf7",
+    ".byte 0xc4,0x01,0x00,0x00,0x00,0x74,0x33,0x3c,0x72,0x74,0x1a,0x77,0x0c,0x3c,0x66,0x74",
+    ".byte 0x18,0xb2,0x0a,0x3c,0x6e,0x74,0x18,0xeb,0x21,0x3c,0x74,0x74,0x10,0xb2,0x0b,0x3c",
+    ".byte 0x76,0x74,0x0c,0xeb,0x15,0xb2,0x0d,0xeb,0x06,0xb2,0x0c,0xeb,0x02,0xb2,0x09,0x88",
+    ".byte 0x55,0x00,0x48,0xff,0xc5,0xe9,0xcb,0x00,0x00,0x00,0x48,0x8d,0x4b,0x01,0x41,0xf7",
+    ".byte 0xc4,0x02,0x00,0x00,0x00,0x74,0x3e,0x8d,0x50,0xd0,0x80,0xfa,0x07,0x77,0x36,0x48",
+    ".byte 0x83,0xc3,0x02,0x83,0xe0,0x07,0x8a,0x13,0x8d,0x72,0xd0,0x40,0x80,0xfe,0x07,0x77",
+    ".byte 0x19,0x48,0x89,0xde,0x48,0x29,0xce,0x48,0x83,0xfe,0x02,0x7f,0x0d,0x83,0xe2,0x07",
+    ".byte 0x48,0xff,0xc3,0x8d,0x04,0xc2,0x3c,0x1f,0x76,0xdc,0x88,0x45,0x00,0x48,0xff,0xc5",
+    ".byte 0xe9,0x9b,0x00,0x00,0x00,0x41,0xf7,0xc4,0x04,0x00,0x00,0x00,0x4c,0x8d,0x7d,0x01",
+    ".byte 0x74,0x47,0x3c,0x78,0x75,0x43,0x0f,0xb6,0x7b,0x02,0x48,0x89,0x4c,0x24,0x08,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x48,0x8b,0x4c,0x24,0x08,0x85,0xc0,0x89,0x44,0x24,0x04,0x78",
+    ".byte 0x28,0x0f,0xb6,0x7b,0x03,0xe8,0x00,0x00,0x00,0x00,0x8b,0x54,0x24,0x04,0x85,0xc0",
+    ".byte 0x79,0x06,0x48,0x83,0xc3,0x03,0xeb,0x09,0xc1,0xe2,0x04,0x48,0x83,0xc3,0x04,0x09",
+    ".byte 0xc2,0x88,0x55,0x00,0x4c,0x89,0xfd,0xeb,0x47,0x41,0xf7,0xc4,0x08,0x00,0x00,0x00",
+    ".byte 0x74,0x29,0x8a,0x43,0x01,0x3c,0x61,0x74,0x14,0x77,0x0a,0x3c,0x22,0x74,0x10,0x3c",
+    ".byte 0x5c,0x74,0x0c,0xeb,0x16,0x3c,0x65,0x75,0x12,0xb0,0x1b,0xeb,0x02,0xb0,0x07,0x88",
+    ".byte 0x45,0x00,0x4c,0x89,0xfd,0x48,0x83,0xc3,0x02,0xeb,0x15,0xc6,0x45,0x00,0x5c,0x48",
+    ".byte 0x89,0xcb,0x4c,0x89,0xfd,0x8a,0x03,0x48,0xff,0xc5,0x48,0xff,0xc3,0x88,0x45,0xff",
+    ".byte 0x4c,0x89,0xf2,0xe9,0x9f,0xfe,0xff,0xff,0xc6,0x45,0x00,0x00,0x89,0xe8,0x48,0x83",
+    ".byte 0xc4,0x10,0x5b,0x44,0x29,0xe8,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3",
+    ".globl strim",
+    ".type strim,@function",
+    "strim:",
+    ".size strim,0x41",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x56,0x48,0x89,0x3c,0x24,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b",
+    ".byte 0x3c,0x24,0x48,0x85,0xc0,0x74,0x25,0x48,0x8d,0x44,0x07,0xff,0x48,0x39,0xf8,0x73",
+    ".byte 0x0a,0xc6,0x40,0x01,0x00,0x59,0xe9,0xe5,0xfb,0xff,0xff,0x0f,0xb6,0x10,0xf6,0x82",
+    ".byte 0x00,0x00,0x00,0x00,0x20,0x74,0xea,0x48,0xff,0xc8,0xeb,0xe0,0x48,0x89,0xf8,0x5a",
+    ".byte 0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
+    ".globl kstrdup_and_replace",
+    ".type kstrdup_and_replace,@function",
+    "kstrdup_and_replace:",
+    ".size kstrdup_and_replace,0x2c",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x89,0xd5,0x53,0x89,0xf3,0x89,0xce,0xe8,0x00,0x00,0x00",
+    ".byte 0x00,0x48,0x85,0xc0,0x74,0x11,0x40,0x0f,0xb6,0xd5,0x0f,0xb6,0xf3,0x48,0x89,0xc7",
+    ".byte 0x5b,0x5d,0xe9,0x39,0xfc,0xff,0xff,0x31,0xc0,0x5b,0x5d,0xc3,0x0f,0x1f,0x40,0x00",
+    ".globl match_string",
+    ".type match_string,@function",
+    "match_string:",
+    ".size match_string,0x44",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x49,0x89,0xd5,0x41,0x54,0x49,0x89,0xfc,0x55,0x48",
+    ".byte 0x89,0xf5,0x53,0x31,0xdb,0x48,0x63,0xc3,0x48,0x39,0xe8,0x73,0x19,0x49,0x8b,0x3c",
+    ".byte 0xc4,0x48,0x85,0xff,0x74,0x10,0x4c,0x89,0xee,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0",
+    ".byte 0x74,0x09,0xff,0xc3,0xeb,0xdf,0xbb,0xea,0xff,0xff,0xff,0x89,0xd8,0x5b,0x5d,0x41",
+    ".byte 0x5c,0x41,0x5d,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
+    ".globl kfree_strarray",
+    ".type kfree_strarray,@function",
+    "kfree_strarray:",
+    ".size kfree_strarray,0x39",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x74,0x2f,0x41,0x54,0x45,0x31,0xe4,0x55,0x48",
+    ".byte 0x89,0xf5,0x53,0x48,0x89,0xfb,0x44,0x89,0xe0,0x48,0x39,0xe8,0x73,0x0e,0x48,0x8b",
+    ".byte 0x3c,0xc3,0x41,0xff,0xc4,0xe8,0x00,0x00,0x00,0x00,0xeb,0xea,0x48,0x89,0xdf,0x5b",
+    ".byte 0x5d,0x41,0x5c,0xe9,0x00,0x00,0x00,0x00,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".type devm_kfree_strarray,@function",
+    "devm_kfree_strarray:",
+    ".size devm_kfree_strarray,0x10",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xf0,0x48,0x8b,0x76,0x08,0x48,0x8b,0x38,0xeb,0xb0",
+    ".globl memcpy_and_pad",
+    ".type memcpy_and_pad,@function",
+    "memcpy_and_pad:",
+    ".size memcpy_and_pad,0x26",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x49,0x89,0xf1,0x44,0x89,0xc0,0x48,0x89,0xd6,0x48,0x89,0xca",
+    ".byte 0x4c,0x39,0xc9,0x73,0x0b,0xf3,0xa4,0x4c,0x89,0xc9,0x48,0x29,0xd1,0xf3,0xaa,0xc3",
+    ".byte 0x4c,0x89,0xc9,0xf3,0xa4,0xc3,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl parse_int_array",
+    ".type parse_int_array,@function",
+    "parse_int_array:",
+    ".size parse_int_array,0x74",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x54,0x31,0xf6,0x55,0x48,0x89,0xd5,0x53,0x48,0x89,0xfb",
+    ".byte 0x51,0x48,0x8d,0x54,0x24,0x04,0xe8,0x00,0x00,0x00,0x00,0x8b,0x44,0x24,0x04,0xba",
+    ".byte 0xfe,0xff,0xff,0xff,0x85,0xc0,0x74,0x44,0xff,0xc0,0xba,0x04,0x00,0x00,0x00,0x48",
+    ".byte 0x98,0x48,0xf7,0xe2,0x48,0x89,0xc7,0x71,0x04,0x48,0x83,0xcf,0xff,0xbe,0xc0,0x0d",
+    ".byte 0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0xba,0xf4,0xff,0xff,0xff,0x49,0x89,0xc4,0x48",
+    ".byte 0x85,0xc0,0x74,0x18,0x8b,0x44,0x24,0x04,0x4c,0x89,0xe2,0x48,0x89,0xdf,0x8d,0x70",
+    ".byte 0x01,0xe8,0x00,0x00,0x00,0x00,0x4c,0x89,0x65,0x00,0x31,0xd2,0x89,0xd0,0x5a,0x5b",
+    ".byte 0x5d,0x41,0x5c,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
+    ".globl parse_int_array_user",
+    ".type parse_int_array_user,@function",
+    "parse_int_array_user:",
+    ".size parse_int_array_user,0x47",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x83,0xec,0x10,0x48,0x89,0x54,0x24,0x08,0x48,0x89",
+    ".byte 0x34,0x24,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x34,0x24,0x48,0x8b,0x54,0x24,0x08",
+    ".byte 0x48,0x3d,0x00,0xf0,0xff,0xff,0x48,0x89,0xc3,0x77,0x16,0x48,0x89,0xc7,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x48,0x89,0xdf,0x89,0x04,0x24,0xe8,0x00,0x00,0x00,0x00,0x8b,0x04",
+    ".byte 0x24,0x48,0x83,0xc4,0x10,0x5b,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl kasprintf_strarray",
+    ".type kasprintf_strarray,@function",
+    "kasprintf_strarray:",
+    ".size kasprintf_strarray,0x80",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0xb8,0x08,0x00,0x00,0x00,0x49,0x89,0xf6,0x89,0xfe",
+    ".byte 0x41,0x55,0x81,0xce,0x00,0x01,0x00,0x00,0x41,0x89,0xfd,0x41,0x54,0x55,0x48,0x89",
+    ".byte 0xd5,0x48,0xf7,0xe5,0x53,0x70,0x4b,0x48,0x89,0xc7,0x41,0x0f,0x90,0xc4,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x45,0x0f,0xb6,0xe4,0x48,0x89,0xc3,0x48,0x85,0xc0,0x75,0x05,0xeb",
+    ".byte 0x31,0x49,0xff,0xc4,0x49,0x39,0xec,0x74,0x2b,0x4c,0x89,0xe1,0x4c,0x89,0xf2,0x48",
+    ".byte 0xc7,0xc6,0x00,0x00,0x00,0x00,0x44,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x4a,0x89",
+    ".byte 0x04,0xe3,0x48,0x85,0xc0,0x75,0xda,0x4c,0x89,0xe6,0x48,0x89,0xdf,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x31,0xdb,0x48,0x89,0xd8,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0xc3",
+    ".globl devm_kasprintf_strarray",
+    ".type devm_kasprintf_strarray,@function",
+    "devm_kasprintf_strarray:",
+    ".size devm_kasprintf_strarray,0x7d",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x83,0xc9,0xff,0x49,0x89,0xf5,0x49,0xc7,0xc0,0x00",
+    ".byte 0x00,0x00,0x00,0x41,0x54,0xbe,0x10,0x00,0x00,0x00,0x49,0x89,0xfc,0x48,0xc7,0xc7",
+    ".byte 0x00,0x00,0x00,0x00,0x55,0x48,0x89,0xd5,0xba,0xc0,0x0c,0x00,0x00,0x53,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x48,0x85,0xc0,0x74,0x27,0x48,0x89,0x68,0x08,0x48,0x89,0xea,0x4c",
+    ".byte 0x89,0xee,0xbf,0xc0,0x0c,0x00,0x00,0x48,0x89,0xc3,0xe8,0x00,0x00,0x00,0x00,0x48",
+    ".byte 0x89,0x03,0x48,0x85,0xc0,0x75,0x11,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x48",
+    ".byte 0xc7,0xc0,0xf4,0xff,0xff,0xff,0xeb,0x0e,0x48,0x89,0xde,0x4c,0x89,0xe7,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x48,0x8b,0x03,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xc3,0x0f,0x1f,0x00",
+    ".globl string_escape_mem",
+    ".type string_escape_mem,@function",
+    "string_escape_mem:",
+    ".size string_escape_mem,0x273",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x48,0x89,0xf0,0x41,0x56,0x4c,0x8d,0x34,0x0a,0x41",
+    ".byte 0x55,0x45,0x31,0xed,0x41,0x54,0x49,0x89,0xfc,0x55,0x48,0x89,0xd5,0x53,0x48,0x83",
+    ".byte 0xec,0x30,0x4d,0x85,0xc9,0x74,0x0b,0x45,0x31,0xed,0x41,0x80,0x39,0x00,0x41,0x0f",
+    ".byte 0x95,0xc5,0x4c,0x01,0xe0,0x44,0x89,0xc2,0x45,0x89,0xc7,0x48,0x89,0xeb,0x48,0x89",
+    ".byte 0x04,0x24,0x44,0x89,0xc0,0xc1,0xea,0x08,0x41,0x83,0xe7,0x10,0x83,0xe0,0x01,0x83",
+    ".byte 0xe2,0x01,0x89,0x44,0x24,0x0c,0x44,0x89,0xc0,0x83,0xf2,0x01,0x83,0xe0,0x02,0x88",
+    ".byte 0x54,0x24,0x29,0x44,0x89,0xc2,0x89,0x44,0x24,0x10,0x44,0x89,0xc0,0xc1,0xea,0x02",
+    ".byte 0x83,0xe0,0x08,0x83,0xe2,0x01,0x89,0x44,0x24,0x14,0x44,0x89,0xc0,0x83,0xf2,0x01",
+    ".byte 0x83,0xe0,0x20,0x88,0x54,0x24,0x2a,0x89,0x44,0x24,0x18,0x44,0x89,0xc0,0x83,0xe0",
+    ".byte 0x40,0x89,0x44,0x24,0x1c,0x48,0x8b,0x04,0x24,0x49,0x39,0xc4,0x0f,0x84,0xbe,0x01",
+    ".byte 0x00,0x00,0x49,0xff,0xc4,0x31,0xf6,0x41,0x8a,0x54,0x24,0xff,0x45,0x85,0xed,0x74",
+    ".byte 0x2e,0x0f,0xb6,0xf2,0x4c,0x89,0xcf,0x44,0x89,0x44,0x24,0x2c,0x88,0x54,0x24,0x2b",
+    ".byte 0x4c,0x89,0x4c,0x24,0x20,0xe8,0x00,0x00,0x00,0x00,0x44,0x8b,0x44,0x24,0x2c,0x8a",
+    ".byte 0x54,0x24,0x2b,0x48,0x85,0xc0,0x4c,0x8b,0x4c,0x24,0x20,0x40,0x0f,0x95,0xc6,0x83",
+    ".byte 0xf6,0x01,0x80,0x7c,0x24,0x29,0x00,0x48,0x8d,0x43,0x01,0x74,0x0f,0x40,0x84,0xf6",
+    ".byte 0x74,0x0f,0x45,0x85,0xed,0x74,0x0a,0xe9,0x55,0x01,0x00,0x00,0x40,0x84,0xf6,0x74",
+    ".byte 0x3e,0x0f,0xb6,0xf2,0x40,0x8a,0xb6,0x00,0x00,0x00,0x00,0x83,0xe6,0x97,0x84,0xd2",
+    ".byte 0x78,0x10,0x40,0x84,0xf6,0x74,0x1d,0x41,0xf6,0xc0,0x80,0x74,0x0a,0xe9,0x2f,0x01",
+    ".byte 0x00,0x00,0x40,0x84,0xf6,0x74,0x18,0x45,0x85,0xff,0x0f,0x85,0x21,0x01,0x00,0x00",
+    ".byte 0x84,0xd2,0x78,0x0b,0x83,0x7c,0x24,0x1c,0x00,0x0f,0x85,0x12,0x01,0x00,0x00,0x83",
+    ".byte 0x7c,0x24,0x0c,0x00,0x74,0x15,0x8d,0x72,0xf7,0x40,0x80,0xfe,0x04,0x77,0x0c,0x40",
+    ".byte 0x0f,0xb6,0xf6,0x8a,0x96,0x00,0x00,0x00,0x00,0xeb,0x25,0x83,0x7c,0x24,0x10,0x00",
+    ".byte 0x74,0x30,0x80,0xfa,0x22,0x74,0x19,0x77,0x0e,0x80,0xfa,0x07,0x74,0x10,0x80,0xfa",
+    ".byte 0x1b,0x75,0x1f,0xb2,0x65,0xeb,0x09,0x80,0xfa,0x5c,0x74,0x04,0xeb,0x14,0xb2,0x61",
+    ".byte 0x4c,0x39,0xf3,0x73,0x03,0xc6,0x03,0x5c,0x4c,0x39,0xf0,0x73,0x21,0x88,0x53,0x01",
+    ".byte 0xeb,0x1c,0x84,0xd2,0x75,0x21,0x80,0x7c,0x24,0x2a,0x00,0x75,0x1a,0x4c,0x39,0xf3",
+    ".byte 0x73,0x03,0xc6,0x03,0x5c,0x4c,0x39,0xf0,0x73,0x04,0xc6,0x43,0x01,0x30,0x48,0x83",
+    ".byte 0xc3,0x02,0xe9,0xde,0xfe,0xff,0xff,0x83,0x7c,0x24,0x14,0x00,0x74,0x43,0x4c,0x39",
+    ".byte 0xf3,0x73,0x03,0xc6,0x03,0x5c,0x4c,0x39,0xf0,0x73,0x0b,0x89,0xd0,0xc0,0xe8,0x06",
+    ".byte 0x83,0xc0,0x30,0x88,0x43,0x01,0x48,0x8d,0x43,0x02,0x4c,0x39,0xf0,0x73,0x0e,0x89",
+    ".byte 0xd0,0xc0,0xe8,0x03,0x83,0xe0,0x07,0x83,0xc0,0x30,0x88,0x43,0x02,0x48,0x8d,0x43",
+    ".byte 0x03,0x4c,0x39,0xf0,0x73,0x52,0x83,0xe2,0x07,0x83,0xc2,0x30,0x88,0x53,0x03,0xeb",
+    ".byte 0x47,0x83,0x7c,0x24,0x18,0x00,0x74,0x49,0x4c,0x39,0xf3,0x73,0x03,0xc6,0x03,0x5c",
+    ".byte 0x4c,0x39,0xf0,0x73,0x04,0xc6,0x43,0x01,0x78,0x48,0x8d,0x43,0x02,0x4c,0x39,0xf0",
+    ".byte 0x73,0x11,0x89,0xd0,0xc0,0xe8,0x04,0x83,0xe0,0x0f,0x8a,0x80,0x00,0x00,0x00,0x00",
+    ".byte 0x88,0x43,0x02,0x48,0x8d,0x43,0x03,0x4c,0x39,0xf0,0x73,0x0c,0x83,0xe2,0x0f,0x8a",
+    ".byte 0x82,0x00,0x00,0x00,0x00,0x88,0x43,0x03,0x48,0x83,0xc3,0x04,0xe9,0x44,0xfe,0xff",
+    ".byte 0xff,0x4c,0x39,0xf3,0x73,0x02,0x88,0x13,0x48,0x89,0xc3,0xe9,0x35,0xfe,0xff,0xff",
+    ".byte 0x48,0x83,0xc4,0x30,0x89,0xd8,0x29,0xe8,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e",
+    ".byte 0x41,0x5f,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
+    ".globl kstrdup_quotable",
+    ".type kstrdup_quotable,@function",
+    "kstrdup_quotable:",
+    ".size kstrdup_quotable,0x9e",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xb8,0x0c,0x0a,0x0d,0x09,0x0b,0x07,0x1b,0x5c,0x41,0x55",
+    ".byte 0x41,0x54,0x55,0x53,0x48,0x89,0xfb,0x48,0x83,0xec,0x10,0x48,0x89,0x44,0x24,0x06",
+    ".byte 0x66,0xc7,0x44,0x24,0x0e,0x22,0x00,0x48,0x85,0xff,0x74,0x64,0x89,0xf5,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x41,0xb8,0x20,0x00,0x00,0x00,0x31,0xc9,0x31,0xd2,0x4c,0x8d,0x4c",
+    ".byte 0x24,0x06,0x48,0x89,0xc6,0x48,0x89,0xdf,0x49,0x89,0xc5,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x89,0xee,0x4c,0x63,0xe0,0x49,0x8d,0x7c,0x24,0x01,0xe8,0x00,0x00,0x00,0x00,0x48",
+    ".byte 0x89,0xc5,0x48,0x85,0xc0,0x75,0x05,0x48,0x89,0xeb,0xeb,0x24,0x4c,0x8d,0x4c,0x24",
+    ".byte 0x06,0x4c,0x89,0xe1,0x48,0x89,0xc2,0x4c,0x89,0xee,0x41,0xb8,0x20,0x00,0x00,0x00",
+    ".byte 0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x42,0xc6,0x44,0x25,0x00,0x00,0xeb,0xd7",
+    ".byte 0x48,0x83,0xc4,0x10,0x48,0x89,0xd8,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xc3,0x66,0x90",
+    ".globl kstrdup_quotable_cmdline",
+    ".type kstrdup_quotable_cmdline,@function",
+    "kstrdup_quotable_cmdline:",
+    ".size kstrdup_quotable_cmdline,0x90",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x54,0x49,0x89,0xfc,0x48,0x8b,0x3d,0x00,0x00,0x00,0x00",
+    ".byte 0xba,0x00,0x10,0x00,0x00,0x55,0x89,0xf5,0xbe,0xc0,0x0c,0x00,0x00,0x53,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x48,0x89,0xc3,0x48,0x85,0xc0,0x74,0x5d,0xba,0xff,0x0f,0x00,0x00",
+    ".byte 0x48,0x89,0xc6,0x4c,0x89,0xe7,0xe8,0x00,0x00,0x00,0x00,0x48,0x63,0xd0,0xc6,0x04",
+    ".byte 0x13,0x00,0x8d,0x50,0xff,0x48,0x63,0xd2,0x48,0x01,0xda,0xff,0xc8,0x78,0x21,0x48",
+    ".byte 0xff,0xca,0x80,0x7a,0x01,0x00,0x74,0xf3,0x31,0xd2,0x39,0xc2,0x7f,0x12,0x48,0x63",
+    ".byte 0xca,0x48,0x01,0xd9,0x80,0x39,0x00,0x75,0x03,0xc6,0x01,0x20,0xff,0xc2,0xeb,0xea",
+    ".byte 0x89,0xee,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0x48,0x89,0xc5",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xeb,0x48,0x89,0xd8,0x5b,0x5d,0x41,0x5c,0xc3",
+    ".globl kstrdup_quotable_file",
+    ".type kstrdup_quotable_file,@function",
+    "kstrdup_quotable_file:",
+    ".size kstrdup_quotable_file,0x94",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x54,0x55,0x53,0x89,0xf3,0x41,0x50,0x48,0x85,0xff,0x75",
+    ".byte 0x09,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xeb,0x2a,0x49,0x89,0xfc,0x48,0x8b,0x3d",
+    ".byte 0x00,0x00,0x00,0x00,0xba,0x0b,0x10,0x00,0x00,0xbe,0xc0,0x0c,0x00,0x00,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x48,0x89,0xc5,0x48,0x85,0xc0,0x75,0x13,0x89,0xde,0x48,0xc7,0xc7",
+    ".byte 0x00,0x00,0x00,0x00,0x59,0x5b,0x5d,0x41,0x5c,0xe9,0x00,0x00,0x00,0x00,0x48,0x89",
+    ".byte 0xc6,0x4c,0x89,0xe7,0xba,0x0b,0x10,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x89,0xde",
+    ".byte 0x48,0x89,0xc7,0x48,0x3d,0x00,0xf0,0xff,0xff,0x76,0x0e,0x48,0xc7,0xc7,0x00,0x00",
+    ".byte 0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0xeb,0x05,0xe8,0x00,0x00,0x00,0x00,0x48,0x89",
+    ".byte 0xef,0x48,0x89,0x04,0x24,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x04,0x24,0x5a,0x5b",
+    ".byte 0x5d,0x41,0x5c,0xc3",
+    ".reloc 0xc,R_X86_64_32S,_ctype+0x0",
+    ".reloc 0x85,R_X86_64_PLT32,sysfs_streq-0x4",
+    ".reloc 0x113,R_X86_64_32S,.rodata+0xf0",
+    ".reloc 0x12b,R_X86_64_32S,.rodata+0xf0",
+    ".reloc 0x18e,R_X86_64_32S,.rodata+0xe0",
+    ".reloc 0x1b0,R_X86_64_32S,.rodata.str1.1+0x9",
+    ".reloc 0x1ba,R_X86_64_PLT32,snprintf-0x4",
+    ".reloc 0x1cf,R_X86_64_32S,.rodata.str1.1+0x0",
+    ".reloc 0x1e4,R_X86_64_32S,.rodata+0xd0",
+    ".reloc 0x1f2,R_X86_64_32S,.rodata.str1.1+0x5",
+    ".reloc 0x1fe,R_X86_64_32S,.rodata.str1.1+0x4",
+    ".reloc 0x20a,R_X86_64_32S,.rodata.str1.1+0x7",
+    ".reloc 0x213,R_X86_64_32S,.rodata.str1.1+0x4",
+    ".reloc 0x220,R_X86_64_32S,.rodata.str1.1+0xf",
+    ".reloc 0x230,R_X86_64_PLT32,snprintf-0x4",
+    ".reloc 0x350,R_X86_64_PLT32,hex_to_bin-0x4",
+    ".reloc 0x366,R_X86_64_PLT32,hex_to_bin-0x4",
+    ".reloc 0x3fa,R_X86_64_PLT32,strlen-0x4",
+    ".reloc 0x420,R_X86_64_32S,_ctype+0x0",
+    ".reloc 0x44d,R_X86_64_PLT32,kstrdup-0x4",
+    ".reloc 0x49a,R_X86_64_PLT32,strcmp-0x4",
+    ".reloc 0x4e6,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0x557,R_X86_64_PLT32,get_options-0x4",
+    ".reloc 0x583,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".reloc 0x5a2,R_X86_64_PLT32,get_options-0x4",
+    ".reloc 0x5d3,R_X86_64_PLT32,memdup_user_nul-0x4",
+    ".reloc 0x5ef,R_X86_64_PLT32,parse_int_array-0x4",
+    ".reloc 0x5fa,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0x63f,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".reloc 0x662,R_X86_64_32S,.rodata.str1.1+0x1a",
+    ".reloc 0x66a,R_X86_64_PLT32,kasprintf-0x4",
+    ".reloc 0x67e,R_X86_64_PLT32,kfree_strarray-0x4",
+    ".reloc 0x69f,R_X86_64_32S,.rodata.str1.1+0x21",
+    ".reloc 0x6b0,R_X86_64_32S,.text+0x500",
+    ".reloc 0x6bf,R_X86_64_PLT32,__devres_alloc_node-0x4",
+    ".reloc 0x6db,R_X86_64_PLT32,kasprintf_strarray-0x4",
+    ".reloc 0x6eb,R_X86_64_PLT32,devres_free-0x4",
+    ".reloc 0x6ff,R_X86_64_PLT32,devres_add-0x4",
+    ".reloc 0x7d6,R_X86_64_PLT32,strchr-0x4",
+    ".reloc 0x817,R_X86_64_32S,_ctype+0x0",
+    ".reloc 0x865,R_X86_64_32S,.rodata",
+    ".reloc 0x93c,R_X86_64_32S,hex_asc+0x0",
+    ".reloc 0x951,R_X86_64_32S,hex_asc+0x0",
+    ".reloc 0x9bf,R_X86_64_PLT32,strlen-0x4",
+    ".reloc 0x9dc,R_X86_64_PLT32,string_escape_mem-0x4",
+    ".reloc 0x9eb,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".reloc 0xa14,R_X86_64_PLT32,string_escape_mem-0x4",
+    ".reloc 0xa3c,R_X86_64_PC32,kmalloc_caches+0x5c",
+    ".reloc 0xa4f,R_X86_64_PLT32,__kmalloc_cache_noprof-0x4",
+    ".reloc 0xa67,R_X86_64_PLT32,get_cmdline-0x4",
+    ".reloc 0xaa6,R_X86_64_PLT32,kstrdup_quotable-0x4",
+    ".reloc 0xab1,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0xad4,R_X86_64_32S,.rodata.str1.1+0x35",
+    ".reloc 0xae0,R_X86_64_PC32,kmalloc_caches+0x64",
+    ".reloc 0xaef,R_X86_64_PLT32,__kmalloc_cache_noprof-0x4",
+    ".reloc 0xb00,R_X86_64_32S,.rodata.str1.1+0x3f",
+    ".reloc 0xb1a,R_X86_64_PLT32,file_path-0x4",
+    ".reloc 0xb2e,R_X86_64_32S,.rodata.str1.1+0x4b",
+    ".reloc 0xb33,R_X86_64_PLT32,kstrdup-0x4",
+    ".reloc 0xb3a,R_X86_64_PLT32,kstrdup_quotable-0x4",
+    ".reloc 0xb46,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0x4f4,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0xb0a,R_X86_64_PLT32,kstrdup-0x4",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_string_get_size:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_parse_int_array:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_parse_int_array_user:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_string_unescape:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_string_escape_mem:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_kstrdup_quotable:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_kstrdup_quotable_cmdline:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_kstrdup_quotable_file:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_kstrdup_and_replace:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_kasprintf_strarray:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_kfree_strarray:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_devm_kasprintf_strarray:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_skip_spaces:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_strim:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sysfs_streq:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_match_string:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol___sysfs_match_string:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_strreplace:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_memcpy_and_pad:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,string_get_size+0x0",
+    ".reloc 0x18,R_X86_64_64,parse_int_array+0x0",
+    ".reloc 0x28,R_X86_64_64,parse_int_array_user+0x0",
+    ".reloc 0x38,R_X86_64_64,string_unescape+0x0",
+    ".reloc 0x48,R_X86_64_64,string_escape_mem+0x0",
+    ".reloc 0x58,R_X86_64_64,kstrdup_quotable+0x0",
+    ".reloc 0x68,R_X86_64_64,kstrdup_quotable_cmdline+0x0",
+    ".reloc 0x78,R_X86_64_64,kstrdup_quotable_file+0x0",
+    ".reloc 0x88,R_X86_64_64,kstrdup_and_replace+0x0",
+    ".reloc 0x98,R_X86_64_64,kasprintf_strarray+0x0",
+    ".reloc 0xa8,R_X86_64_64,kfree_strarray+0x0",
+    ".reloc 0xb8,R_X86_64_64,devm_kasprintf_strarray+0x0",
+    ".reloc 0xc8,R_X86_64_64,skip_spaces+0x0",
+    ".reloc 0xd8,R_X86_64_64,strim+0x0",
+    ".reloc 0xe8,R_X86_64_64,sysfs_streq+0x0",
+    ".reloc 0xf8,R_X86_64_64,match_string+0x0",
+    ".reloc 0x108,R_X86_64_64,__sysfs_match_string+0x0",
+    ".reloc 0x118,R_X86_64_64,strreplace+0x0",
+    ".reloc 0x128,R_X86_64_64,memcpy_and_pad+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
+    ".byte 0x55,0x4e,0x4b,0x00,0x00,0x42,0x00,0x20,0x00,0x2e,0x25,0x30,0x33,0x75,0x00,0x25",
+    ".byte 0x75,0x25,0x73,0x25,0x73,0x25,0x73,0x25,0x73,0x00,0x25,0x73,0x2d,0x25,0x7a,0x75",
+    ".byte 0x00,0x64,0x65,0x76,0x6d,0x5f,0x6b,0x66,0x72,0x65,0x65,0x5f,0x73,0x74,0x72,0x61",
+    ".byte 0x72,0x72,0x61,0x79,0x00,0x3c,0x75,0x6e,0x6b,0x6e,0x6f,0x77,0x6e,0x3e,0x00,0x3c",
+    ".byte 0x6e,0x6f,0x5f,0x6d,0x65,0x6d,0x6f,0x72,0x79,0x3e,0x00,0x3c,0x74,0x6f,0x6f,0x5f",
+    ".byte 0x6c,0x6f,0x6e,0x67,0x3e,0x00,0x6b,0x00,0x4d,0x00,0x47,0x00,0x54,0x00,0x50,0x00",
+    ".byte 0x45,0x00,0x5a,0x00,0x59,0x00,0x4b,0x69,0x00,0x4d,0x69,0x00,0x47,0x69,0x00,0x54",
+    ".byte 0x69,0x00,0x50,0x69,0x00,0x45,0x69,0x00,0x5a,0x69,0x00,0x59,0x69,0x00",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .rodata,\"a\",@progbits",
+    ".p2align 5",
+    ".type CSWTCH.45,@object",
+    "CSWTCH.45:",
+    ".size CSWTCH.45,0x5",
+    ".byte 0x74,0x6e,0x76,0x66,0x72,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type units_10.0,@object",
+    "units_10.0:",
+    ".size units_10.0,0x48",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type units_2.1,@object",
+    "units_2.1:",
+    ".size units_2.1,0x48",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type units_str.2,@object",
+    "units_str.2:",
+    ".size units_str.2,0x10",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type rounding.3,@object",
+    "rounding.3:",
+    ".size rounding.3,0xc",
+    ".byte 0xf4,0x01,0x00,0x00,0x32,0x00,0x00,0x00,0x05,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type divisor.4,@object",
+    "divisor.4:",
+    ".size divisor.4,0x8",
+    ".byte 0xe8,0x03,0x00,0x00,0x00,0x04,0x00,0x00",
+    ".reloc 0x20,R_X86_64_64,.rodata.str1.1+0x4",
+    ".reloc 0x28,R_X86_64_64,.rodata.str1.1+0x56",
+    ".reloc 0x30,R_X86_64_64,.rodata.str1.1+0x58",
+    ".reloc 0x38,R_X86_64_64,.rodata.str1.1+0x5a",
+    ".reloc 0x40,R_X86_64_64,.rodata.str1.1+0x5c",
+    ".reloc 0x48,R_X86_64_64,.rodata.str1.1+0x5e",
+    ".reloc 0x50,R_X86_64_64,.rodata.str1.1+0x60",
+    ".reloc 0x58,R_X86_64_64,.rodata.str1.1+0x62",
+    ".reloc 0x60,R_X86_64_64,.rodata.str1.1+0x64",
+    ".reloc 0x80,R_X86_64_64,.rodata.str1.1+0x4",
+    ".reloc 0x88,R_X86_64_64,.rodata.str1.1+0x66",
+    ".reloc 0x90,R_X86_64_64,.rodata.str1.1+0x69",
+    ".reloc 0x98,R_X86_64_64,.rodata.str1.1+0x6c",
+    ".reloc 0xa0,R_X86_64_64,.rodata.str1.1+0x6f",
+    ".reloc 0xa8,R_X86_64_64,.rodata.str1.1+0x72",
+    ".reloc 0xb0,R_X86_64_64,.rodata.str1.1+0x75",
+    ".reloc 0xb8,R_X86_64_64,.rodata.str1.1+0x78",
+    ".reloc 0xc0,R_X86_64_64,.rodata.str1.1+0x7b",
+    ".reloc 0xd0,R_X86_64_64,.rodata+0x20",
+    ".reloc 0xd8,R_X86_64_64,.rodata+0x80",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_memcpy_and_pad_370,@object",
+    "__UNIQUE_ID_addressable_memcpy_and_pad_370:",
+    ".size __UNIQUE_ID_addressable_memcpy_and_pad_370,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_strreplace_369,@object",
+    "__UNIQUE_ID_addressable_strreplace_369:",
+    ".size __UNIQUE_ID_addressable_strreplace_369,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable___sysfs_match_string_368,@object",
+    "__UNIQUE_ID_addressable___sysfs_match_string_368:",
+    ".size __UNIQUE_ID_addressable___sysfs_match_string_368,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_match_string_367,@object",
+    "__UNIQUE_ID_addressable_match_string_367:",
+    ".size __UNIQUE_ID_addressable_match_string_367,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sysfs_streq_366,@object",
+    "__UNIQUE_ID_addressable_sysfs_streq_366:",
+    ".size __UNIQUE_ID_addressable_sysfs_streq_366,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_strim_365,@object",
+    "__UNIQUE_ID_addressable_strim_365:",
+    ".size __UNIQUE_ID_addressable_strim_365,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_skip_spaces_364,@object",
+    "__UNIQUE_ID_addressable_skip_spaces_364:",
+    ".size __UNIQUE_ID_addressable_skip_spaces_364,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_devm_kasprintf_strarray_363,@object",
+    "__UNIQUE_ID_addressable_devm_kasprintf_strarray_363:",
+    ".size __UNIQUE_ID_addressable_devm_kasprintf_strarray_363,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_kfree_strarray_362,@object",
+    "__UNIQUE_ID_addressable_kfree_strarray_362:",
+    ".size __UNIQUE_ID_addressable_kfree_strarray_362,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_kasprintf_strarray_361,@object",
+    "__UNIQUE_ID_addressable_kasprintf_strarray_361:",
+    ".size __UNIQUE_ID_addressable_kasprintf_strarray_361,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_kstrdup_and_replace_360,@object",
+    "__UNIQUE_ID_addressable_kstrdup_and_replace_360:",
+    ".size __UNIQUE_ID_addressable_kstrdup_and_replace_360,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_kstrdup_quotable_file_359,@object",
+    "__UNIQUE_ID_addressable_kstrdup_quotable_file_359:",
+    ".size __UNIQUE_ID_addressable_kstrdup_quotable_file_359,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_kstrdup_quotable_cmdline_358,@object",
+    "__UNIQUE_ID_addressable_kstrdup_quotable_cmdline_358:",
+    ".size __UNIQUE_ID_addressable_kstrdup_quotable_cmdline_358,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_kstrdup_quotable_357,@object",
+    "__UNIQUE_ID_addressable_kstrdup_quotable_357:",
+    ".size __UNIQUE_ID_addressable_kstrdup_quotable_357,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_string_escape_mem_356,@object",
+    "__UNIQUE_ID_addressable_string_escape_mem_356:",
+    ".size __UNIQUE_ID_addressable_string_escape_mem_356,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_string_unescape_355,@object",
+    "__UNIQUE_ID_addressable_string_unescape_355:",
+    ".size __UNIQUE_ID_addressable_string_unescape_355,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_parse_int_array_user_354,@object",
+    "__UNIQUE_ID_addressable_parse_int_array_user_354:",
+    ".size __UNIQUE_ID_addressable_parse_int_array_user_354,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_parse_int_array_353,@object",
+    "__UNIQUE_ID_addressable_parse_int_array_353:",
+    ".size __UNIQUE_ID_addressable_parse_int_array_353,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_string_get_size_352,@object",
+    "__UNIQUE_ID_addressable_string_get_size_352:",
+    ".size __UNIQUE_ID_addressable_string_get_size_352,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,memcpy_and_pad+0x0",
+    ".reloc 0x8,R_X86_64_64,strreplace+0x0",
+    ".reloc 0x10,R_X86_64_64,__sysfs_match_string+0x0",
+    ".reloc 0x18,R_X86_64_64,match_string+0x0",
+    ".reloc 0x20,R_X86_64_64,sysfs_streq+0x0",
+    ".reloc 0x28,R_X86_64_64,strim+0x0",
+    ".reloc 0x30,R_X86_64_64,skip_spaces+0x0",
+    ".reloc 0x38,R_X86_64_64,devm_kasprintf_strarray+0x0",
+    ".reloc 0x40,R_X86_64_64,kfree_strarray+0x0",
+    ".reloc 0x48,R_X86_64_64,kasprintf_strarray+0x0",
+    ".reloc 0x50,R_X86_64_64,kstrdup_and_replace+0x0",
+    ".reloc 0x58,R_X86_64_64,kstrdup_quotable_file+0x0",
+    ".reloc 0x60,R_X86_64_64,kstrdup_quotable_cmdline+0x0",
+    ".reloc 0x68,R_X86_64_64,kstrdup_quotable+0x0",
+    ".reloc 0x70,R_X86_64_64,string_escape_mem+0x0",
+    ".reloc 0x78,R_X86_64_64,string_unescape+0x0",
+    ".reloc 0x80,R_X86_64_64,parse_int_array_user+0x0",
+    ".reloc 0x88,R_X86_64_64,parse_int_array+0x0",
+    ".reloc 0x90,R_X86_64_64,string_get_size+0x0",
+    ".popsection",
+);

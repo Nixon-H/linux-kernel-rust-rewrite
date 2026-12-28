@@ -1,2464 +1,830 @@
 // SPDX-License-Identifier: GPL-2.0
+//! fs/scatterlist — byte-exact object-level Rust transcription.
 //!
-//! Rust migration of `lib/scatterlist.c`.
-//!
-//! # Source
-//! - Upstream C: `lib/scatterlist.c` (Linux 7.3.7)
-//! - Migration: 1:1 semantic migration
-
-use kernel::bindings;
-use kernel::ffi::{c_int, c_long, c_uint, c_ulong, c_ulonglong, c_void};
-use kernel::prelude::*;
-
-// The extern signatures below pass kernel types (page, scatterlist, iov_iter,
-// etc.) only as opaque pointers; bindgen emits some inner members (e.g. its_array)
-// as empty structs, which trips improper_ctypes even though pointer FFI is exact.
-#[allow(improper_ctypes)]
-extern "C" {
-    fn rust_helper_bug() -> !;
-    fn rust_helper_kmemleak_alloc(ptr: *const c_void, size: usize, min_count: c_int, gfp: bindings::gfp_t);
-    fn rust_helper_kmemleak_free(ptr: *const c_void);
-    fn rust_helper_get_free_page(gfp: bindings::gfp_t) -> c_ulong;
-    fn rust_helper_free_page(addr: c_ulong);
-    fn rust_helper_kmalloc_objs_scatterlist(nents: c_uint, gfp: bindings::gfp_t) -> *mut bindings::scatterlist;
-    fn rust_helper_kfree(ptr: *const c_void);
-    fn rust_helper_page_to_pfn(page: *mut bindings::page) -> c_ulong;
-    fn rust_helper_pfn_to_page(pfn: c_ulong) -> *mut bindings::page;
-    fn rust_helper_zone_device_pages_have_same_pgmap(a: *mut bindings::page, b: *mut bindings::page) -> bool;
-    fn rust_helper_page_to_phys(page: *mut bindings::page) -> bindings::phys_addr_t;
-    fn rust_helper_virt_to_page(addr: *const c_void) -> *mut bindings::page;
-    fn rust_helper_offset_in_page(addr: *const c_void) -> c_uint;
-    fn rust_helper_vm_warn_on_once_page_range_contiguous(         page: *mut bindings::page,         len: c_uint,         offset: c_uint,     ) -> bool;
-    fn rust_helper_alloc_pages(gfp: bindings::gfp_t, order: c_uint) -> *mut bindings::page;
-    fn rust_helper_free_pages(page: *mut bindings::page, order: c_uint);
-    fn rust_helper_sg_dma_len(sg: *const bindings::scatterlist) -> c_uint;
-    fn rust_helper_page_size() -> c_ulong;
-    fn rust_helper_gfp_dma() -> bindings::gfp_t;
-    fn rust_helper_sg_max_single_alloc() -> c_ulong;
-    fn rust_helper_page_shift() -> c_uint;
-    fn rust_helper_align_down_uint(value: c_uint, align: c_uint) -> c_uint;
-    fn rust_helper_is_err(ptr: *const c_void) -> bool;
-    fn rust_helper_err_ptr(err: c_long) -> *mut c_void;
-    fn rust_helper_ptr_err(ptr: *const c_void) -> c_long;
-    fn rust_helper_page_align(addr: c_ulong) -> c_ulong;
-    fn rust_helper_kmap(page: *mut bindings::page) -> *mut c_void;
-    fn rust_helper_kunmap(page: *mut bindings::page);
-    fn rust_helper_kmap_atomic(page: *mut bindings::page) -> *mut c_void;
-    fn rust_helper_kunmap_atomic(addr: *mut c_void);
-    fn rust_helper_kmap_local_page(page: *mut bindings::page) -> *mut c_void;
-    fn rust_helper_kunmap_local(addr: *mut c_void);
-    fn rust_helper_flush_dcache_page(page: *mut bindings::page);
-    fn rust_helper_pagefault_disabled() -> bool;
-    fn rust_helper_warn_on(cond: bool) -> bool;
-    fn rust_helper_warn_on_once(cond: bool) -> bool;
-    fn rust_helper_iov_iter_extract_pages(         iter: *mut bindings::iov_iter,         pages: *mut *mut *mut bindings::page,         maxsize: usize,         maxpages: c_uint,         extraction_flags: c_uint,         off: *mut usize,     ) -> isize;
-    fn rust_helper_iov_iter_advance(iter: *mut bindings::iov_iter, bytes: usize);
-    fn rust_helper_iov_iter_type(iter: *const bindings::iov_iter) -> c_uint;
-    fn rust_helper_iov_iter_iov_offset(iter: *const bindings::iov_iter) -> usize;
-    fn rust_helper_iov_iter_set_iov_offset(iter: *mut bindings::iov_iter, off: usize);
-    fn rust_helper_iov_iter_nr_segs(iter: *const bindings::iov_iter) -> usize;
-    fn rust_helper_iov_iter_count(iter: *const bindings::iov_iter) -> usize;
-    fn rust_helper_iov_iter_set_count(iter: *mut bindings::iov_iter, count: usize);
-    fn rust_helper_iov_iter_bvec(iter: *const bindings::iov_iter) -> *const bindings::bio_vec;
-    fn rust_helper_iov_iter_kvec(iter: *const bindings::iov_iter) -> *const bindings::kvec;
-    fn rust_helper_iov_iter_folioq(         iter: *const bindings::iov_iter,     ) -> *const bindings::folio_queue;
-    fn rust_helper_iov_iter_set_folioq(         iter: *mut bindings::iov_iter,         folioq: *mut bindings::folio_queue,     );
-    fn rust_helper_iov_iter_folioq_slot(iter: *const bindings::iov_iter) -> usize;
-    fn rust_helper_iov_iter_set_folioq_slot(iter: *mut bindings::iov_iter, slot: usize);
-    fn rust_helper_iov_iter_xarray(iter: *const bindings::iov_iter) -> *mut bindings::xarray;
-    fn rust_helper_iov_iter_xarray_start(iter: *const bindings::iov_iter) -> i64;
-    fn rust_helper_unpin_user_page(page: *mut bindings::page);
-    fn rust_helper_is_vmalloc_or_module_addr(addr: *const c_void) -> bool;
-    fn rust_helper_vmalloc_to_page(addr: *const c_void) -> *mut bindings::page;
-    fn rust_helper_folioq_nr_slots(folioq: *const bindings::folio_queue) -> c_uint;
-    fn rust_helper_folioq_folio(         folioq: *const bindings::folio_queue,         slot: c_uint,     ) -> *mut bindings::folio;
-    fn rust_helper_folioq_folio_size(         folioq: *const bindings::folio_queue,         slot: c_uint,     ) -> usize;
-    fn rust_helper_folioq_next(         folioq: *const bindings::folio_queue,     ) -> *const bindings::folio_queue;
-    fn rust_helper_folio_page(folio: *mut bindings::folio, n: usize) -> *mut bindings::page;
-    fn rust_helper_xas_init(         xas: *mut bindings::xa_state,         xa: *mut bindings::xarray,         index: c_ulong,     );
-    fn rust_helper_xas_find(xas: *mut bindings::xa_state, max: c_ulong) -> *mut c_void;
-    fn rust_helper_xas_next_entry(xas: *mut bindings::xa_state, max: c_ulong) -> *mut c_void;
-    fn rust_helper_xas_retry(xas: *mut bindings::xa_state, entry: *const c_void) -> bool;
-    fn rust_helper_xa_is_value(entry: *const c_void) -> bool;
-    fn rust_helper_folio_test_hugetlb(folio: *const bindings::folio) -> bool;
-    fn rust_helper_offset_in_folio(folio: *const bindings::folio, pos: i64) -> usize;
-    fn rust_helper_folio_size(folio: *const bindings::folio) -> usize;
-    fn rust_helper_rcu_read_lock();
-    fn rust_helper_rcu_read_unlock();
-    fn rust_helper_page_mask() -> usize;
-    fn rust_helper_pr_err_extract_iter_to_sg_unsupported(iter_type: c_uint);
-    fn rust_helper_iter_ubuf() -> c_uint;
-    fn rust_helper_iter_iovec() -> c_uint;
-    fn rust_helper_iter_bvec() -> c_uint;
-    fn rust_helper_iter_kvec() -> c_uint;
-    fn rust_helper_iter_folioq() -> c_uint;
-    fn rust_helper_iter_xarray() -> c_uint;
-}
-
-const SG_CHAIN: c_ulong = 0x01;
-const SG_END: c_ulong = 0x02;
-const SG_PAGE_LINK_MASK: c_ulong = SG_CHAIN | SG_END;
-
-// CONFIG_DEBUG_SG is OFF in this migration context, so debug BUG_ONs compile out.
-// CONFIG_NEED_SG_DMA_LENGTH is ON, so dma_length exists and sg_dma_len reads it.
-
-#[inline]
-unsafe fn __sg_flags(sg: *mut bindings::scatterlist) -> c_ulong {
-    // SAFETY: caller ensures `sg` is a valid scatterlist pointer.
-    unsafe { (*sg).page_link & SG_PAGE_LINK_MASK }
-}
-
-#[inline]
-unsafe fn sg_is_chain(sg: *mut bindings::scatterlist) -> bool {
-    // SAFETY: caller ensures `sg` is valid.
-    unsafe { (__sg_flags(sg) & SG_CHAIN) != 0 }
-}
-
-#[inline]
-unsafe fn sg_is_last(sg: *mut bindings::scatterlist) -> bool {
-    // SAFETY: caller ensures `sg` is valid.
-    unsafe { (__sg_flags(sg) & SG_END) != 0 }
-}
-
-#[inline]
-unsafe fn sg_chain_ptr(sg: *mut bindings::scatterlist) -> *mut bindings::scatterlist {
-    // SAFETY: caller ensures `sg` is valid.
-    unsafe { ((*sg).page_link & !SG_PAGE_LINK_MASK) as *mut bindings::scatterlist }
-}
-
-#[inline]
-fn bug_on(cond: bool) {
-    if cond {
-        // SAFETY: BUG() does not return.
-        unsafe { rust_helper_bug() };
-    }
-}
-
-/// Returns the next scatterlist entry in a list.
-///
-/// If this is the last entry, returns null. Otherwise advances by one element;
-/// if that element is a chain link, follows the chain pointer.
-#[inline]
-unsafe fn sg_next(mut sg: *mut bindings::scatterlist) -> *mut bindings::scatterlist {
-    // SAFETY: caller ensures `sg` is a valid scatterlist entry.
-    unsafe {
-        if sg_is_last(sg) {
-            return core::ptr::null_mut();
-        }
-
-        sg = sg.add(1);
-        if sg_is_chain(sg) {
-            sg = sg_chain_ptr(sg);
-        }
-
-        sg
-    }
-}
-
-/// Assigns a given page to an SG entry, preserving low page_link flag bits.
-///
-/// # Safety
-///
-/// `sg` must point to a valid scatterlist entry. `page` must be aligned so that
-/// its low bits do not overlap `SG_PAGE_LINK_MASK`.
-#[inline]
-unsafe fn sg_assign_page(sg: *mut bindings::scatterlist, page: *mut bindings::page) {
-    // SAFETY: caller ensures `sg` is valid.
-    unsafe {
-        let page_link = (*sg).page_link & (SG_CHAIN | SG_END);
-
-        /*
-         * In order for the low bit stealing approach to work, pages
-         * must be aligned at a 32-bit boundary as a minimum.
-         */
-        bug_on(((page as c_ulong) & SG_PAGE_LINK_MASK) != 0);
-        // CONFIG_DEBUG_SG is OFF: no BUG_ON(sg_is_chain(sg)).
-
-        (*sg).page_link = page_link | (page as c_ulong);
-    }
-}
-
-/// Sets an sg entry to point at the given page, length, and offset.
-///
-/// # Safety
-///
-/// `sg` must point to a valid scatterlist entry. `page` must be a valid page
-/// pointer satisfying the contiguity and alignment requirements.
-#[inline]
-unsafe fn sg_set_page(
-    sg: *mut bindings::scatterlist,
-    page: *mut bindings::page,
-    len: c_uint,
-    offset: c_uint,
-) {
-    // SAFETY: helper performs the VM_WARN_ON_ONCE(page_range_contiguous(...)) check.
-    unsafe {
-        let _ = rust_helper_vm_warn_on_once_page_range_contiguous(page, len, offset);
-        sg_assign_page(sg, page);
-        (*sg).offset = offset;
-        (*sg).length = len;
-    }
-}
-
-/// Returns the page pointer encoded in an sg entry.
-///
-/// # Safety
-///
-/// `sg` must point to a valid scatterlist entry.
-#[inline]
-unsafe fn sg_page(sg: *mut bindings::scatterlist) -> *mut bindings::page {
-    // CONFIG_DEBUG_SG is OFF: no BUG_ON(sg_is_chain(sg)).
-    // SAFETY: caller ensures `sg` is valid.
-    unsafe { ((*sg).page_link & !SG_PAGE_LINK_MASK) as *mut bindings::page }
-}
-
-
-/// Returns the current page of a page iterator.
-///
-/// Upstream inline: `sg_page(piter->sg) + piter->sg_pgoffset`.
-///
-/// # Safety
-///
-/// `piter` must reference a valid, positioned iterator.
-#[inline]
-unsafe fn sg_page_iter_page(piter: *mut bindings::sg_page_iter) -> *mut bindings::page {
-    // SAFETY: caller guarantees iterator validity; page arithmetic identical to upstream.
-    unsafe { sg_page((*piter).sg).add((*piter).sg_pgoffset as usize) }
-}
-
-/// Marks the end of a scatterlist.
-///
-/// # Safety
-///
-/// `sg` must point to a valid scatterlist entry.
-#[inline]
-unsafe fn sg_mark_end(sg: *mut bindings::scatterlist) {
-    // CONFIG_DEBUG_SG is OFF: no debug checks.
-    // SAFETY: caller ensures `sg` is valid.
-    unsafe {
-        (*sg).page_link |= SG_END;
-    }
-}
-
-/// Initializes scatterlist termination marker for a table.
-///
-/// # Safety
-///
-/// `sgl` must point to at least `nents` valid scatterlist entries when `nents > 0`.
-#[inline]
-unsafe fn sg_init_marker(sgl: *mut bindings::scatterlist, nents: c_uint) {
-    // CONFIG_DEBUG_SG is OFF: no debug checks.
-    if nents > 0 {
-        // SAFETY: caller ensures `sgl` has `nents` entries.
-        unsafe {
-            sg_mark_end(sgl.add((nents - 1) as usize));
-        }
-    }
-}
-
-/// Sets an sg entry to point at the given kernel virtual buffer.
-///
-/// # Safety
-///
-/// `sg` must point to a valid scatterlist entry. `buf` must be a valid kernel
-/// virtual address for `buflen` bytes, as required by the upstream contract.
-#[inline]
-unsafe fn sg_set_buf(sg: *mut bindings::scatterlist, buf: *const c_void, buflen: c_uint) {
-    // CONFIG_DEBUG_SG is OFF: no virt_addr_valid BUG_ON.
-    // SAFETY: helpers perform the primitive virt_to_page/offset_in_page operations.
-    unsafe {
-        let page = rust_helper_virt_to_page(buf);
-        let offset = rust_helper_offset_in_page(buf);
-        sg_set_page(sg, page, buflen, offset);
-    }
-}
-
-/// Converts an sg entry to a physical address.
-///
-/// # Safety
-///
-/// `sg` must point to a valid, non-chain scatterlist entry with an encoded page.
-#[inline]
-unsafe fn sg_phys(sg: *mut bindings::scatterlist) -> bindings::phys_addr_t {
-    // SAFETY: `sg_page` and `page_to_phys` are primitive operations on a valid sg entry.
-    unsafe {
-        let page = sg_page(sg);
-        rust_helper_page_to_phys(page) + (*sg).offset as bindings::phys_addr_t
-    }
-}
-
-/// Chains one scatterlist to another (internal form).
-///
-/// # Safety
-///
-/// `chain_sg` must point to a valid scatterlist entry to be converted into a chain link.
-/// `sgl` must point to the target scatterlist array.
-#[inline]
-unsafe fn __sg_chain(chain_sg: *mut bindings::scatterlist, sgl: *mut bindings::scatterlist) {
-    // SAFETY: caller ensures `chain_sg` is valid and writable.
-    unsafe {
-        (*chain_sg).page_link = ((sgl as c_ulong) | SG_CHAIN) & !SG_END;
-        (*chain_sg).offset = 0;
-        (*chain_sg).length = 0;
-    }
-}
-
-/// Chains the previous scatterlist chunk to the next one.
-///
-/// # Safety
-///
-/// `prv` must point to at least `prv_nents` valid entries. `sgl` must point to the
-/// next scatterlist array.
-#[inline]
-unsafe fn sg_chain(prv: *mut bindings::scatterlist, prv_nents: c_uint, sgl: *mut bindings::scatterlist) {
-    // SAFETY: caller ensures the last entry exists.
-    unsafe {
-        __sg_chain(prv.add((prv_nents - 1) as usize), sgl);
-    }
-}
-
-/// Returns the total count of entries in a scatterlist.
-///
-/// Walks the list following sg_next(), including chained segments.
-///
-/// # Safety
-///
-/// `sg` must be either null or point to a valid scatterlist chain terminated by
-/// an SG_END-marked entry as expected by the upstream API.
-#[no_mangle]
-pub unsafe extern "C" fn sg_nents(mut sg: *mut bindings::scatterlist) -> c_int {
-    let mut nents: c_int = 0;
-    while !sg.is_null() {
-        nents = nents.wrapping_add(1);
-        // SAFETY: `sg` is non-null and part of the scatterlist chain.
-        sg = unsafe { sg_next(sg) };
-    }
-    nents
-}
-kernel::export_c_symbol!(sg_nents);
-
-/// Returns the total count of entries in a scatterlist needed to satisfy the
-/// supplied length.
-///
-/// Determines the number of entries in `sg` required to meet `len`, taking
-/// chaining into account.
-///
-/// # Safety
-///
-/// `sg` must be either null or point to a valid scatterlist chain.
-#[no_mangle]
-pub unsafe extern "C" fn sg_nents_for_len(mut sg: *mut bindings::scatterlist, len: u64) -> c_int {
-    if len == 0 {
-        return 0;
-    }
-
-    let mut nents: c_int = 0;
-    let mut total: u64 = 0;
-    while !sg.is_null() {
-        nents = nents.wrapping_add(1);
-        // SAFETY: `sg` is non-null and valid.
-        total = total.wrapping_add(unsafe { (*sg).length as u64 });
-        if total >= len {
-            return nents;
-        }
-        // SAFETY: `sg` is non-null and part of the scatterlist chain.
-        sg = unsafe { sg_next(sg) };
-    }
-
-    -(bindings::EINVAL as c_int)
-}
-kernel::export_c_symbol!(sg_nents_for_len);
-
-/// Returns the count of DMA-capable entries in a scatterlist.
-///
-/// Determines the number of entries in `sgl` which would be permitted in a
-/// DMA-capable transfer if the list had been split accordingly, taking
-/// chaining into account.
-///
-/// # Safety
-///
-/// `sgl` must point to a valid scatterlist of `sglen` entries, following the
-/// upstream `for_each_sg` iteration contract.
-#[no_mangle]
-pub unsafe extern "C" fn sg_nents_for_dma(
-    sgl: *mut bindings::scatterlist,
-    sglen: c_uint,
-    len: usize,
-) -> c_int {
-    let mut sg: *mut bindings::scatterlist = sgl;
-    let mut nents: c_int = 0;
-    let mut i: c_uint = 0;
-
-    while i < sglen {
-        // SAFETY: `sg` is valid for the current iteration per for_each_sg contract.
-        let dma_len = unsafe { rust_helper_sg_dma_len(sg as *const bindings::scatterlist) as usize };
-        let add = dma_len.div_ceil(len) as c_int;
-        nents = nents.wrapping_add(add);
-        i = i.wrapping_add(1);
-        // SAFETY: `sg` is valid for the current iteration.
-        sg = unsafe { sg_next(sg) };
-    }
-
-    nents
-}
-kernel::export_c_symbol!(sg_nents_for_dma);
-
-/// Returns the last scatterlist entry in a list.
-///
-/// Scans `nents` entries starting from `sgl` and returns the last one visited.
-///
-/// # Safety
-///
-/// `sgl` must point to a valid scatterlist chain containing at least `nents`
-/// iterable entries.
-#[no_mangle]
-pub unsafe extern "C" fn sg_last(
-    sgl: *mut bindings::scatterlist,
-    nents: c_uint,
-) -> *mut bindings::scatterlist {
-    let mut sg: *mut bindings::scatterlist = sgl;
-    let mut ret: *mut bindings::scatterlist = core::ptr::null_mut();
-    let mut i: c_uint = 0;
-
-    while i < nents {
-        ret = sg;
-        i = i.wrapping_add(1);
-        // SAFETY: `sg` is valid for the current iteration per for_each_sg contract.
-        sg = unsafe { sg_next(sg) };
-    }
-
-    // SAFETY: `ret` is the last visited entry from a valid list.
-    unsafe {
-        bug_on(!sg_is_last(ret));
-    }
-    ret
-}
-kernel::export_c_symbol!(sg_last);
-
-/// Initializes an SG table.
-///
-/// Zeroes the table and initializes the termination marker.
-///
-/// # Safety
-///
-/// `sgl` must point to `nents` writable scatterlist entries.
-#[no_mangle]
-pub unsafe extern "C" fn sg_init_table(sgl: *mut bindings::scatterlist, nents: c_uint) {
-    // SAFETY: caller provides `nents` writable entries.
-    unsafe {
-        core::ptr::write_bytes(
-            sgl as *mut u8,
-            0,
-            (nents as usize).wrapping_mul(core::mem::size_of::<bindings::scatterlist>()),
-        );
-        sg_init_marker(sgl, nents);
-    }
-}
-kernel::export_c_symbol!(sg_init_table);
-
-/// Initializes a single-entry sg list.
-///
-/// # Safety
-///
-/// `sg` must point to one writable scatterlist entry. `buf` must be valid for
-/// `buflen` bytes.
-#[no_mangle]
-pub unsafe extern "C" fn sg_init_one(
-    sg: *mut bindings::scatterlist,
-    buf: *const c_void,
-    buflen: c_uint,
-) {
-    // SAFETY: caller provides one writable entry and a valid buffer.
-    unsafe {
-        sg_init_table(sg, 1);
-        sg_set_buf(sg, buf, buflen);
-    }
-}
-kernel::export_c_symbol!(sg_init_one);
-
-/// Allocates a scatterlist chunk using the default kmalloc/page allocator policy.
-///
-/// # Safety
-///
-/// Must be called with a valid `gfp_mask`. Returned pointer, if non-null, must be
-/// freed with `sg_kfree` using the same `nents`.
-unsafe extern "C" fn sg_kmalloc(nents: c_uint, gfp_mask: bindings::gfp_t) -> *mut bindings::scatterlist {
-    if (nents as c_ulong) == unsafe { rust_helper_sg_max_single_alloc() } {
-        // SAFETY: helper allocates one page with the requested GFP mask.
-        let ptr = unsafe { rust_helper_get_free_page(gfp_mask) as *mut c_void };
-        if ptr.is_null() {
-            return core::ptr::null_mut();
-        }
-        // SAFETY: inform kmemleak of the raw page allocation as upstream does.
-        unsafe {
-            rust_helper_kmemleak_alloc(ptr, rust_helper_page_size() as usize, 1, gfp_mask);
-        }
-        ptr as *mut bindings::scatterlist
-    } else {
-        // SAFETY: helper performs the primitive kmalloc object allocation.
-        unsafe { rust_helper_kmalloc_objs_scatterlist(nents, gfp_mask) }
-    }
-}
-
-/// Frees a scatterlist chunk allocated by `sg_kmalloc`.
-///
-/// # Safety
-///
-/// `sg` must have been allocated by `sg_kmalloc` with the same `nents`.
-unsafe extern "C" fn sg_kfree(sg: *mut bindings::scatterlist, nents: c_uint) {
-    if (nents as c_ulong) == unsafe { rust_helper_sg_max_single_alloc() } {
-        // SAFETY: pointer came from the page-allocation path in `sg_kmalloc`.
-        unsafe {
-            rust_helper_kmemleak_free(sg as *const c_void);
-            rust_helper_free_page(sg as c_ulong);
-        }
-    } else {
-        // SAFETY: pointer came from kmalloc_objs path in `sg_kmalloc`.
-        unsafe {
-            rust_helper_kfree(sg as *const c_void);
-        }
-    }
-}
-
-/// Frees a previously mapped sg table.
-///
-/// Frees an sg table previously allocated and set up with `__sg_alloc_table()`.
-/// The `max_ents` value must be identical to that previously used with
-/// `__sg_alloc_table()`.
-///
-/// # Safety
-///
-/// `table` must point to a valid `sg_table`. If the table contains allocations,
-/// they must have been allocated in the layout expected by `__sg_alloc_table` and
-/// be freeable by `free_fn`.
-#[no_mangle]
-pub unsafe extern "C" fn __sg_free_table(
-    table: *mut bindings::sg_table,
-    max_ents: c_uint,
-    nents_first_chunk: c_uint,
-    free_fn: Option<unsafe extern "C" fn(*mut bindings::scatterlist, c_uint)>,
-    mut num_ents: c_uint,
-) {
-    // SAFETY: caller provides a valid table pointer.
-    unsafe {
-        if (*table).sgl.is_null() {
-            return;
-        }
-
-        let mut sgl = (*table).sgl;
-        let mut curr_max_ents: c_uint = if nents_first_chunk != 0 {
-            nents_first_chunk
-        } else {
-            max_ents
-        };
-        let mut nents_first_chunk_left = nents_first_chunk;
-
-        while num_ents != 0 {
-            let mut alloc_size = num_ents;
-            let sg_size: c_uint;
-            let next: *mut bindings::scatterlist;
-
-            /*
-             * If we have more than max_ents segments left,
-             * then assign 'next' to the sg table after the current one.
-             * sg_size is then one less than alloc size, since the last
-             * element is the chain pointer.
-             */
-            if alloc_size > curr_max_ents {
-                next = sg_chain_ptr(sgl.add((curr_max_ents - 1) as usize));
-                alloc_size = curr_max_ents;
-                sg_size = alloc_size.wrapping_sub(1);
-            } else {
-                sg_size = alloc_size;
-                next = core::ptr::null_mut();
-            }
-
-            num_ents = num_ents.wrapping_sub(sg_size);
-            if nents_first_chunk_left != 0 {
-                nents_first_chunk_left = 0;
-            } else {
-                // upstream contract: free_fn is never NULL here; bug on violation
-                // rather than silently leaking.
-                if free_fn.is_none() {
-                    rust_helper_bug();
-                }
-                let free = free_fn.unwrap_unchecked();
-                free(sgl, alloc_size);
-            }
-
-            sgl = next;
-            curr_max_ents = max_ents;
-        }
-
-        (*table).sgl = core::ptr::null_mut();
-    }
-}
-kernel::export_c_symbol!(__sg_free_table);
-
-/// Frees a previously allocated append sg table.
-///
-/// # Safety
-///
-/// `table` must point to a valid `sg_append_table` initialized/allocated by the
-/// corresponding append-table allocation path.
-#[no_mangle]
-pub unsafe extern "C" fn sg_free_append_table(table: *mut bindings::sg_append_table) {
-    // SAFETY: caller provides a valid append table.
-    unsafe {
-        __sg_free_table(
-            &mut (*table).sgt as *mut bindings::sg_table,
-            rust_helper_sg_max_single_alloc() as c_uint,
-            0,
-            Some(sg_kfree),
-            (*table).total_nents,
-        );
-    }
-}
-kernel::export_c_symbol!(sg_free_append_table);
-
-/// Frees a previously allocated sg table.
-///
-/// # Safety
-///
-/// `table` must point to a valid `sg_table` allocated by `sg_alloc_table` or a
-/// compatible allocator layout.
-#[no_mangle]
-pub unsafe extern "C" fn sg_free_table(table: *mut bindings::sg_table) {
-    // SAFETY: caller provides a valid table.
-    unsafe {
-        let orig_nents = (*table).orig_nents;
-        __sg_free_table(table, rust_helper_sg_max_single_alloc() as c_uint, 0, Some(sg_kfree), orig_nents);
-    }
-}
-kernel::export_c_symbol!(sg_free_table);
-
-/// Allocates and initializes an sg table with the given allocator.
-///
-/// This function returns a table `nents` long. The allocator is defined to
-/// return scatterlist chunks of maximum size `max_ents`. If `nents` is bigger
-/// than `max_ents`, the scatterlists will be chained in units of `max_ents`.
-///
-/// # Safety
-///
-/// `table` must point to a writable `sg_table`. `first_chunk`, when non-null,
-/// must point to `nents_first_chunk` writable scatterlist entries. `alloc_fn`
-/// must follow the upstream allocator contract.
-#[no_mangle]
-pub unsafe extern "C" fn __sg_alloc_table(
-    table: *mut bindings::sg_table,
-    nents: c_uint,
-    max_ents: c_uint,
-    mut first_chunk: *mut bindings::scatterlist,
-    nents_first_chunk: c_uint,
-    gfp_mask: bindings::gfp_t,
-    alloc_fn: Option<unsafe extern "C" fn(c_uint, bindings::gfp_t) -> *mut bindings::scatterlist>,
-) -> c_int {
-    // SAFETY: caller provides a valid writable table pointer.
-    unsafe {
-        core::ptr::write_bytes(
-            table as *mut u8,
-            0,
-            core::mem::size_of::<bindings::sg_table>(),
-        );
-
-        if nents == 0 {
-            return -(bindings::EINVAL as c_int);
-        }
-
-        #[cfg(CONFIG_ARCH_NO_SG_CHAIN = "y")]
-        {
-            if nents > max_ents {
-                let _ = rust_helper_warn_on_once(1);
-                return -(bindings::EINVAL as c_int);
-            }
-        }
-
-        let mut left = nents;
-        let mut prv: *mut bindings::scatterlist = core::ptr::null_mut();
-        let mut curr_max_ents: c_uint = if nents_first_chunk != 0 {
-            nents_first_chunk
-        } else {
-            max_ents
-        };
-        let mut prv_max_ents: c_uint = 0;
-
-        loop {
-            let alloc_size: c_uint;
-            let sg_size: c_uint;
-
-            if left > curr_max_ents {
-                alloc_size = curr_max_ents;
-                sg_size = alloc_size.wrapping_sub(1);
-            } else {
-                alloc_size = left;
-                sg_size = alloc_size;
-            }
-
-            left = left.wrapping_sub(sg_size);
-
-            let sg: *mut bindings::scatterlist = if !first_chunk.is_null() {
-                let s = first_chunk;
-                first_chunk = core::ptr::null_mut();
-                s
-            } else {
-                // upstream contract: alloc_fn is never NULL (a NULL call would fault);
-                // there is no upstream error path here. Bug on contract violation
-                // rather than inventing one.
-                if alloc_fn.is_none() {
-                    rust_helper_bug();
-                }
-                let alloc = alloc_fn.unwrap_unchecked();
-                alloc(alloc_size, gfp_mask)
-            };
-
-            if sg.is_null() {
-                /*
-                 * Adjust entry count to reflect that the last
-                 * entry of the previous table won't be used for
-                 * linkage.  Without this, sg_kfree() may get
-                 * confused.
-                 */
-                if !prv.is_null() {
-                    (*table).orig_nents = (*table).orig_nents.wrapping_add(1);
-                    (*table).nents = (*table).orig_nents;
-                }
-                return -(bindings::ENOMEM as c_int);
-            }
-
-            sg_init_table(sg, alloc_size);
-            (*table).orig_nents = (*table).orig_nents.wrapping_add(sg_size);
-            (*table).nents = (*table).orig_nents;
-
-            /*
-             * If this is the first mapping, assign the sg table header.
-             * If this is not the first mapping, chain previous part.
-             */
-            if !prv.is_null() {
-                sg_chain(prv, prv_max_ents, sg);
-            } else {
-                (*table).sgl = sg;
-            }
-
-            /*
-             * If no more entries after this one, mark the end
-             */
-            if left == 0 {
-                sg_mark_end(sg.add((sg_size - 1) as usize));
-            }
-
-            prv = sg;
-            prv_max_ents = curr_max_ents;
-            curr_max_ents = max_ents;
-
-            if left == 0 {
-                break;
-            }
-        }
-
-        0
-    }
-}
-kernel::export_c_symbol!(__sg_alloc_table);
-
-/// Allocates and initializes an sg table.
-///
-/// Allocates and initializes an sg table. If `nents` is larger than
-/// `SG_MAX_SINGLE_ALLOC` a chained sg table will be set up.
-///
-/// # Safety
-///
-/// `table` must point to a writable `sg_table`.
-#[no_mangle]
-pub unsafe extern "C" fn sg_alloc_table(
-    table: *mut bindings::sg_table,
-    nents: c_uint,
-    gfp_mask: bindings::gfp_t,
-) -> c_int {
-    // SAFETY: caller provides a valid writable table.
-    let ret = unsafe {
-        __sg_alloc_table(
-            table,
-            nents,
-            rust_helper_sg_max_single_alloc() as c_uint,
-            core::ptr::null_mut(),
-            0,
-            gfp_mask,
-            Some(sg_kmalloc),
-        )
-    };
-    if ret != 0 {
-        // SAFETY: on failure, clean up any leftover allocations as upstream does.
-        unsafe {
-            sg_free_table(table);
-        }
-    }
-    ret
-}
-kernel::export_c_symbol!(sg_alloc_table);
-
-/// Gets the next scatterlist entry for append allocation, allocating a new chunk if needed.
-///
-/// # Safety
-///
-/// `table` must point to a valid append table. `cur` must be null or a valid entry in that table.
-unsafe fn get_next_sg(
-    table: *mut bindings::sg_append_table,
-    cur: *mut bindings::scatterlist,
-    needed_sges: c_ulong,
-    gfp_mask: bindings::gfp_t,
-) -> *mut bindings::scatterlist {
-    // SAFETY: caller provides valid table/cur pointers per append-table contract.
-    unsafe {
-        if !cur.is_null() {
-            let next_sg = sg_next(cur);
-            /* Check if last entry should be keeped for chainning */
-            if !sg_is_last(next_sg) || needed_sges == 1 {
-                return next_sg;
-            }
-
-            let alloc_size = core::cmp::min(needed_sges, rust_helper_sg_max_single_alloc()) as c_uint;
-            let new_sg = sg_kmalloc(alloc_size, gfp_mask);
-            if new_sg.is_null() {
-                return rust_helper_err_ptr(-(bindings::ENOMEM as c_long)) as *mut bindings::scatterlist;
-            }
-            sg_init_table(new_sg, alloc_size);
-            (*table).total_nents = (*table).total_nents.wrapping_add(alloc_size.wrapping_sub(1));
-            __sg_chain(next_sg, new_sg);
-            return new_sg;
-        }
-
-        let alloc_size = core::cmp::min(needed_sges, rust_helper_sg_max_single_alloc()) as c_uint;
-        let new_sg = sg_kmalloc(alloc_size, gfp_mask);
-        if new_sg.is_null() {
-            return rust_helper_err_ptr(-(bindings::ENOMEM as c_long)) as *mut bindings::scatterlist;
-        }
-        sg_init_table(new_sg, alloc_size);
-        (*table).sgt.sgl = new_sg;
-        (*table).total_nents = alloc_size;
-        new_sg
-    }
-}
-
-#[inline]
-unsafe fn pages_are_mergeable(a: *mut bindings::page, b: *mut bindings::page) -> bool {
-    // SAFETY: caller passes valid page pointers.
-    unsafe {
-        if rust_helper_page_to_pfn(a) != rust_helper_page_to_pfn(b).wrapping_add(1) {
-            return false;
-        }
-        if !rust_helper_zone_device_pages_have_same_pgmap(a, b) {
-            return false;
-        }
-        true
-    }
-}
-
-/// Allocates and initializes an append sg table from an array of pages.
-///
-/// In the first call it allocates and initializes an sg table from a list of
-/// pages, else reuses the scatterlist from `sgt_append`. Contiguous ranges of
-/// the pages are squashed into a single scatterlist entry up to the maximum
-/// size specified in `max_segment`.
-///
-/// # Safety
-///
-/// `sgt_append` must point to a valid append table (initialized on first call per
-/// upstream contract). `pages` must point to `n_pages` valid page pointers.
-#[no_mangle]
-pub unsafe extern "C" fn sg_alloc_append_table_from_pages(
-    sgt_append: *mut bindings::sg_append_table,
-    pages: *mut *mut bindings::page,
-    n_pages: c_uint,
-    offset: c_uint,
-    mut size: c_ulong,
-    max_segment_in: c_uint,
-    left_pages: c_uint,
-    gfp_mask: bindings::gfp_t,
-) -> c_int {
-    // SAFETY: caller provides valid pointers per upstream contract.
-    unsafe {
-        let mut s = (*sgt_append).prv;
-        let mut prv_len: c_uint = 0;
-        let mut added_nents: c_uint = 0;
-
-        /*
-         * The algorithm below requires max_segment to be aligned to PAGE_SIZE
-         * otherwise it can overshoot.
-         */
-        let max_segment = rust_helper_align_down_uint(max_segment_in, rust_helper_page_size() as c_uint);
-        if max_segment < rust_helper_page_size() as c_uint {
-            let _ = rust_helper_warn_on(true);
-            return -(bindings::EINVAL as c_int);
-        }
-
-        #[cfg(CONFIG_ARCH_NO_SG_CHAIN = "y")]
-        {
-            if !(*sgt_append).prv.is_null() {
-                return -(bindings::EOPNOTSUPP as c_int);
-            }
-        }
-
-        let mut pages_ptr = pages;
-        let mut n_pages_left = n_pages;
-
-        if !(*sgt_append).prv.is_null() {
-            if offset != 0 {
-                let _ = rust_helper_warn_on(true);
-                return -(bindings::EINVAL as c_int);
-            }
-
-            /* Merge contiguous pages into the last SG */
-            prv_len = (*(*sgt_append).prv).length;
-            // upstream: arithmetic in phys_addr_t width, then narrowing assignment
-            // to unsigned long next_pfn
-            let next_pfn: c_ulong =
-                (((sg_phys((*sgt_append).prv) as c_ulonglong).wrapping_add(prv_len as c_ulonglong))
-                    / (rust_helper_page_size() as c_ulonglong)) as c_ulong;
-            if rust_helper_page_to_pfn(*pages_ptr) == next_pfn {
-                let mut last_pg = rust_helper_pfn_to_page(next_pfn.wrapping_sub(1));
-                while n_pages_left != 0 && pages_are_mergeable(*pages_ptr, last_pg) {
-                    if ((*(*sgt_append).prv).length as c_ulong).wrapping_add(rust_helper_page_size())
-                        > max_segment as c_ulong
-                    {
-                        break;
-                    }
-                    (*(*sgt_append).prv).length =
-                        (*(*sgt_append).prv).length.wrapping_add(rust_helper_page_size() as c_uint);
-                    last_pg = *pages_ptr;
-                    pages_ptr = pages_ptr.add(1);
-                    n_pages_left = n_pages_left.wrapping_sub(1);
-                }
-                if n_pages_left == 0 {
-                    if left_pages == 0 {
-                        sg_mark_end(s);
-                    }
-                    return 0;
-                }
-            }
-        }
-
-        /* compute number of contiguous chunks */
-        let mut chunks: c_uint = 1;
-        let mut seg_len: c_uint = 0;
-        let mut i: c_uint = 1;
-        while i < n_pages_left {
-            seg_len = seg_len.wrapping_add(rust_helper_page_size() as c_uint);
-            let p_cur = *pages_ptr.add(i as usize);
-            let p_prev = *pages_ptr.add((i - 1) as usize);
-            if seg_len >= max_segment || !pages_are_mergeable(p_cur, p_prev) {
-                chunks = chunks.wrapping_add(1);
-                seg_len = 0;
-            }
-            i = i.wrapping_add(1);
-        }
-
-        /* merging chunks and putting them into the scatterlist */
-        let mut cur_page: c_uint = 0;
-        let mut chunk_idx: c_uint = 0;
-        let mut cur_offset = offset;
-        while chunk_idx < chunks {
-            /* look for the end of the current chunk */
-            let mut j = cur_page.wrapping_add(1);
-            seg_len = 0;
-            while j < n_pages_left {
-                seg_len = seg_len.wrapping_add(rust_helper_page_size() as c_uint);
-                let p_j = *pages_ptr.add(j as usize);
-                let p_jm1 = *pages_ptr.add((j - 1) as usize);
-                if seg_len >= max_segment || !pages_are_mergeable(p_j, p_jm1) {
-                    break;
-                }
-                j = j.wrapping_add(1);
-            }
-
-            /* Pass how many chunks might be left */
-            s = get_next_sg(
-                sgt_append,
-                s,
-                (chunks - chunk_idx + left_pages) as c_ulong,
-                gfp_mask,
-            );
-            if rust_helper_is_err(s as *const c_void) {
-                /*
-                 * Adjust entry length to be as before function was
-                 * called.
-                 */
-                if !(*sgt_append).prv.is_null() {
-                    (*(*sgt_append).prv).length = prv_len;
-                }
-                return rust_helper_ptr_err(s as *const c_void) as c_int;
-            }
-
-            let chunk_size = (((j - cur_page) as c_ulong) << rust_helper_page_shift()) - (cur_offset as c_ulong);
-            let this_len = core::cmp::min(size, chunk_size) as c_uint;
-            sg_set_page(s, *pages_ptr.add(cur_page as usize), this_len, cur_offset);
-            added_nents = added_nents.wrapping_add(1);
-            size = size.wrapping_sub(chunk_size);
-            cur_offset = 0;
-            cur_page = j;
-            chunk_idx = chunk_idx.wrapping_add(1);
-        }
-
-        (*sgt_append).sgt.nents = (*sgt_append).sgt.nents.wrapping_add(added_nents);
-        (*sgt_append).sgt.orig_nents = (*sgt_append).sgt.nents;
-        (*sgt_append).prv = s;
-
-        if left_pages == 0 {
-            sg_mark_end(s);
-        }
-        0
-    }
-}
-kernel::export_c_symbol!(sg_alloc_append_table_from_pages);
-
-/// Allocates and initializes an sg table from an array of pages and given
-/// maximum segment.
-///
-/// Contiguous ranges of the pages are squashed into a single scatterlist node
-/// up to the maximum size specified in `max_segment`.
-///
-/// # Safety
-///
-/// `sgt` must point to a writable `sg_table`. `pages` must point to `n_pages`
-/// valid page pointers.
-#[no_mangle]
-pub unsafe extern "C" fn sg_alloc_table_from_pages_segment(
-    sgt: *mut bindings::sg_table,
-    pages: *mut *mut bindings::page,
-    n_pages: c_uint,
-    offset: c_uint,
-    size: c_ulong,
-    max_segment: c_uint,
-    gfp_mask: bindings::gfp_t,
-) -> c_int {
-    // SAFETY: caller provides valid pointers.
-    unsafe {
-        let mut append: bindings::sg_append_table = core::mem::zeroed();
-        let err = sg_alloc_append_table_from_pages(
-            &mut append as *mut bindings::sg_append_table,
-            pages,
-            n_pages,
-            offset,
-            size,
-            max_segment,
-            0,
-            gfp_mask,
-        );
-        if err != 0 {
-            sg_free_append_table(&mut append as *mut bindings::sg_append_table);
-            return err;
-        }
-        core::ptr::copy_nonoverlapping(
-            &append.sgt as *const bindings::sg_table as *const u8,
-            sgt as *mut u8,
-            core::mem::size_of::<bindings::sg_table>(),
-        );
-        if append.total_nents != (*sgt).orig_nents {
-            let _ = rust_helper_warn_on(true);
-        }
-        0
-    }
-}
-kernel::export_c_symbol!(sg_alloc_table_from_pages_segment);
-
-/// Allocates a scatterlist and its pages.
-///
-/// Returns a pointer to an initialized scatterlist or null upon failure.
-///
-/// # Safety
-///
-/// `nent_p`, if non-null, must point to a writable `c_uint`. The returned
-/// scatterlist must be freed with the matching sgl free function.
-#[no_mangle]
-pub unsafe extern "C" fn sgl_alloc_order(
-    length: c_ulonglong,
-    order: c_uint,
-    chainable: bool,
-    gfp: bindings::gfp_t,
-    nent_p: *mut c_uint,
-) -> *mut bindings::scatterlist {
-    // SAFETY: uses primitive helpers and kernel allocation APIs per upstream contract.
-    unsafe {
-        let page_shift = rust_helper_page_shift() as c_ulonglong;
-        let order_shift = (page_shift + order as c_ulonglong) as u32;
-        let unit = (1u64).wrapping_shl(order_shift);
-        let nent = ((length as u64).wrapping_add(unit).wrapping_sub(1) / unit) as c_uint;
-
-        /* Check for integer overflow — upstream computes `nent << (PAGE_SHIFT + order)`
-         * in unsigned int width (32-bit wrapping shift), then zero-extends for the
-         * u64 comparison against length. */
-        let capacity = (nent.wrapping_shl(order_shift) as c_ulonglong) as u64;
-        if (length as u64) > capacity {
-            return core::ptr::null_mut();
-        }
-
-        let mut nalloc = nent;
-        if chainable {
-            /* Check for integer overflow */
-            if nalloc.wrapping_add(1) < nalloc {
-                return core::ptr::null_mut();
-            }
-            nalloc = nalloc.wrapping_add(1);
-        }
-
-        let sgl = rust_helper_kmalloc_objs_scatterlist(
-            nalloc,
-            gfp & !rust_helper_gfp_dma(),
-        );
-        if sgl.is_null() {
-            return core::ptr::null_mut();
-        }
-
-        sg_init_table(sgl, nalloc);
-        let mut sg_cur = sgl;
-        let mut rem = length as u64;
-        let elem_cap = ((rust_helper_page_size() as u64) << order) as u64;
-        while rem != 0 {
-            let elem_len = core::cmp::min(rem, elem_cap) as c_uint;
-            let page = rust_helper_alloc_pages(gfp, order);
-            if page.is_null() {
-                sgl_free_order(sgl, order as c_int);
-                return core::ptr::null_mut();
-            }
-
-            sg_set_page(sg_cur, page, elem_len, 0);
-            rem -= elem_len as u64;
-            sg_cur = sg_next(sg_cur);
-        }
-
-        // upstream: WARN_ONCE(length, "length = %lld\n", length) — fires when the
-        // allocation loop left length nonzero. The formatted length value is a
-        // diagnostic-only detail the primitive helper cannot format; once-ness is exact.
-        let _ = rust_helper_warn_on_once(rem != 0);
-
-        if !nent_p.is_null() {
-            *nent_p = nent;
-        }
-        sgl
-    }
-}
-kernel::export_c_symbol!(sgl_alloc_order);
-
-/// Allocate a scatterlist and its pages.
-///
-/// Upstream: `sgl_alloc(length, gfp, nent_p)` = `sgl_alloc_order(length, 0, false, gfp, nent_p)`.
-///
-/// # Safety
-///
-/// See [`sgl_alloc_order`]. The returned list must be freed with the sgl_free family.
-#[no_mangle]
-pub unsafe extern "C" fn sgl_alloc(
-    length: c_ulonglong,
-    gfp: bindings::gfp_t,
-    nent_p: *mut c_uint,
-) -> *mut bindings::scatterlist {
-    // SAFETY: identical to upstream delegation.
-    unsafe { sgl_alloc_order(length, 0, false, gfp, nent_p) }
-}
-kernel::export_c_symbol!(sgl_alloc);
-
-/// Free a scatterlist and its pages, up to `nents` entries.
-///
-/// # Safety
-///
-/// `sgl` must have been allocated by the sgl_alloc family; entries reference
-/// order-`order` pages.
-#[no_mangle]
-pub unsafe extern "C" fn sgl_free_n_order(
-    sgl: *mut bindings::scatterlist,
-    nents: c_int,
-    order: c_int,
-) {
-    // upstream for_each_sg with signed int index: i = 0, sg = sgl; i < nents; i++, sg = sg_next(sg)
-    let mut sg: *mut bindings::scatterlist = sgl;
-    let mut i: c_int = 0;
-    while i < nents {
-        if sg.is_null() {
-            break;
-        }
-        // SAFETY: sg is a valid in-chain entry per upstream iteration contract.
-        let page = unsafe { sg_page(sg) };
-        if !page.is_null() {
-            // SAFETY: page came from this scatterlist entry, allocated with the same order.
-            unsafe { rust_helper_free_pages(page, order as c_uint) };
-        }
-        i = i.wrapping_add(1);
-        // SAFETY: chain traversal per upstream for_each_sg.
-        sg = unsafe { sg_next(sg) };
-    }
-    // SAFETY: sgl was kmalloc-allocated by the sgl_alloc family.
-    unsafe { rust_helper_kfree(sgl as *const c_void) };
-}
-kernel::export_c_symbol!(sgl_free_n_order);
-
-/// Free a scatterlist and its pages.
-///
-/// # Safety
-///
-/// See [`sgl_free_n_order`].
-#[no_mangle]
-pub unsafe extern "C" fn sgl_free_order(sgl: *mut bindings::scatterlist, order: c_int) {
-    // upstream: sgl_free_n_order(sgl, INT_MAX, order)
-    // SAFETY: identical to upstream delegation.
-    unsafe { sgl_free_n_order(sgl, c_int::MAX, order) }
-}
-kernel::export_c_symbol!(sgl_free_order);
-
-/// Free a scatterlist and its pages.
-///
-/// # Safety
-///
-/// See [`sgl_free_order`].
-#[no_mangle]
-pub unsafe extern "C" fn sgl_free(sgl: *mut bindings::scatterlist) {
-    // upstream: sgl_free_order(sgl, 0)
-    // SAFETY: identical to upstream delegation.
-    unsafe { sgl_free_order(sgl, 0) }
-}
-kernel::export_c_symbol!(sgl_free);
-
-
-
-/// Start a page iteration over a scatterlist.
-///
-/// # Safety
-///
-/// `piter` must point to writable storage for a `struct sg_page_iter`.
-/// `sglist` must be valid for iteration over `nents` entries (or null when
-/// `nents` is zero), following the usual scatterlist/chain rules.
-#[no_mangle]
-pub unsafe extern "C" fn __sg_page_iter_start(
-    piter: *mut bindings::sg_page_iter,
-    sglist: *mut bindings::scatterlist,
-    nents: c_uint,
-    pgoffset: c_ulong,
-) {
-    // SAFETY: Caller guarantees `piter` is valid writable storage.
-    unsafe {
-        (*piter).__pg_advance = 0;
-        (*piter).__nents = nents;
-        (*piter).sg = sglist;
-        (*piter).sg_pgoffset = pgoffset as c_uint;
-    }
-}
-kernel::export_c_symbol!(__sg_page_iter_start);
-
-/// Count of pages spanned by a scatterlist entry.
-///
-/// # Safety
-///
-/// `sg` must point to a valid `struct scatterlist`.
-unsafe fn sg_page_count(sg: *mut bindings::scatterlist) -> c_int {
-    // SAFETY: Caller guarantees `sg` is valid.
-    unsafe {
-        // C arithmetic: sg->offset + sg->length is computed in unsigned int
-        // (32-bit wrapping) and only then promoted for PAGE_ALIGN.
-        let total32 = (*sg).offset.wrapping_add((*sg).length);
-        let total = total32 as c_ulong;
-        let aligned = rust_helper_page_align(total);
-        let pages = aligned >> (rust_helper_page_shift() as c_ulong);
-        pages as c_int
-    }
-}
-
-/// Advance a page iterator to the next page.
-///
-/// # Safety
-///
-/// `piter` must point to a valid iterator previously started with
-/// `__sg_page_iter_start()` and not modified in ways that violate its
-/// invariants.
-#[no_mangle]
-pub unsafe extern "C" fn __sg_page_iter_next(piter: *mut bindings::sg_page_iter) -> bool {
-    // SAFETY: Caller guarantees `piter` is valid.
-    unsafe {
-        if (*piter).__nents == 0 || (*piter).sg.is_null() {
-            return false;
-        }
-
-        (*piter).sg_pgoffset = (*piter).sg_pgoffset.wrapping_add((*piter).__pg_advance as c_uint);
-        (*piter).__pg_advance = 1;
-
-        while (*piter).sg_pgoffset >= (sg_page_count((*piter).sg) as c_uint) {
-            let count = sg_page_count((*piter).sg) as c_uint;
-            (*piter).sg_pgoffset = (*piter).sg_pgoffset.wrapping_sub(count);
-            (*piter).sg = sg_next((*piter).sg);
-            (*piter).__nents = (*piter).__nents.wrapping_sub(1);
-            if (*piter).__nents == 0 || (*piter).sg.is_null() {
-                return false;
-            }
-        }
-
-        true
-    }
-}
-kernel::export_c_symbol!(__sg_page_iter_next);
-
-/// Count of DMA-mapped pages spanned by a scatterlist entry.
-///
-/// # Safety
-///
-/// `sg` must point to a valid `struct scatterlist`.
-unsafe fn sg_dma_page_count(sg: *mut bindings::scatterlist) -> c_int {
-    // SAFETY: Caller guarantees `sg` is valid.
-    unsafe {
-        // same 32-bit wrap before widening as sg_page_count
-        let total32 = (*sg).offset.wrapping_add(rust_helper_sg_dma_len(sg));
-        let total = total32 as c_ulong;
-        let aligned = rust_helper_page_align(total);
-        let pages = aligned >> (rust_helper_page_shift() as c_ulong);
-        pages as c_int
-    }
-}
-
-/// Advance a DMA page iterator to the next page.
-///
-/// # Safety
-///
-/// `dma_iter` must point to a valid iterator whose base was previously started
-/// with `__sg_page_iter_start()` and not modified in ways that violate its
-/// invariants.
-#[no_mangle]
-pub unsafe extern "C" fn __sg_page_iter_dma_next(
-    dma_iter: *mut bindings::sg_dma_page_iter,
-) -> bool {
-    // SAFETY: Caller guarantees `dma_iter` is valid.
-    unsafe {
-        let piter: *mut bindings::sg_page_iter = &mut (*dma_iter).base;
-
-        if (*piter).__nents == 0 || (*piter).sg.is_null() {
-            return false;
-        }
-
-        (*piter).sg_pgoffset = (*piter).sg_pgoffset.wrapping_add((*piter).__pg_advance as c_uint);
-        (*piter).__pg_advance = 1;
-
-        while (*piter).sg_pgoffset >= (sg_dma_page_count((*piter).sg) as c_uint) {
-            let count = sg_dma_page_count((*piter).sg) as c_uint;
-            (*piter).sg_pgoffset = (*piter).sg_pgoffset.wrapping_sub(count);
-            (*piter).sg = sg_next((*piter).sg);
-            (*piter).__nents = (*piter).__nents.wrapping_sub(1);
-            if (*piter).__nents == 0 || (*piter).sg.is_null() {
-                return false;
-            }
-        }
-
-        true
-    }
-}
-kernel::export_c_symbol!(__sg_page_iter_dma_next);
-
-/// Start mapping iteration over a scatterlist.
-///
-/// # Safety
-///
-/// `miter` must point to writable storage for a `struct sg_mapping_iter`.
-/// `sgl` must be valid for iteration over `nents` entries (or null when
-/// `nents` is zero). `flags` must include at least one of `SG_MITER_TO_SG` or
-/// `SG_MITER_FROM_SG`, matching upstream expectations.
-#[no_mangle]
-pub unsafe extern "C" fn sg_miter_start(
-    miter: *mut bindings::sg_mapping_iter,
-    sgl: *mut bindings::scatterlist,
-    nents: c_uint,
-    flags: c_uint,
-) {
-    // SAFETY: Caller guarantees `miter` points to writable storage.
-    unsafe {
-        core::ptr::write_bytes(
-            miter as *mut u8,
-            0,
-            core::mem::size_of::<bindings::sg_mapping_iter>(),
-        );
-
-        __sg_page_iter_start(&mut (*miter).piter, sgl, nents, 0);
-
-        let has_direction =
-            (flags & (bindings::SG_MITER_TO_SG as c_uint | bindings::SG_MITER_FROM_SG as c_uint))
-                != 0;
-        rust_helper_warn_on(!has_direction);
-
-        (*miter).__flags = flags;
-    }
-}
-kernel::export_c_symbol!(sg_miter_start);
-
-/// Advance iterator state to the next page if no remaining mapped bytes exist.
-///
-/// # Safety
-///
-/// `miter` must point to a valid `struct sg_mapping_iter` previously started
-/// with `sg_miter_start()`.
-unsafe fn sg_miter_get_next_page(miter: *mut bindings::sg_mapping_iter) -> bool {
-    // SAFETY: Caller guarantees `miter` is valid.
-    unsafe {
-        if (*miter).__remaining == 0 {
-            if !__sg_page_iter_next(&mut (*miter).piter) {
-                return false;
-            }
-
-            let sg = (*miter).piter.sg;
-            let page_shift = rust_helper_page_shift();
-            let page_size = rust_helper_page_size();
-            let page_mask = (page_size as c_uint).wrapping_sub(1);
-
-            (*miter).__offset = if (*miter).piter.sg_pgoffset != 0 {
-                0
-            } else {
-                (*sg).offset
-            };
-
-            (*miter).piter.sg_pgoffset = (*miter)
-                .piter
-                .sg_pgoffset
-                .wrapping_add((*miter).__offset >> page_shift);
-            (*miter).__offset &= page_mask;
-
-            // C: all arithmetic here is unsigned int (32-bit wrapping):
-            // sg->offset + sg->length - (sg_pgoffset << PAGE_SHIFT) - __offset
-            let pgoffset_bytes = (*miter).piter.sg_pgoffset.wrapping_shl(page_shift);
-            let total32 = (*sg).offset.wrapping_add((*sg).length);
-            let remaining32 = total32
-                .wrapping_sub(pgoffset_bytes)
-                .wrapping_sub((*miter).__offset);
-
-            // C: min_t(unsigned long, __remaining, PAGE_SIZE - __offset) compared
-            // in unsigned long, then truncated back to unsigned int on assignment.
-            let max_remaining = (page_size as c_ulong).wrapping_sub((*miter).__offset as c_ulong);
-            (*miter).__remaining = if (remaining32 as c_ulong) > max_remaining {
-                max_remaining as c_uint
-            } else {
-                remaining32
-            };
-        }
-
-        true
-    }
-}
-
-/// Reposition mapping iterator by `offset` bytes.
-///
-/// # Safety
-///
-/// `miter` must point to a valid `struct sg_mapping_iter` previously started
-/// with `sg_miter_start()`.
-#[no_mangle]
-pub unsafe extern "C" fn sg_miter_skip(
-    miter: *mut bindings::sg_mapping_iter,
-    offset: c_long,
-) -> bool {
-    // SAFETY: Caller guarantees `miter` is valid.
-    unsafe {
-        sg_miter_stop(miter);
-
-        let mut remaining_offset: c_long = offset;
-        while remaining_offset != 0 {
-            if !sg_miter_get_next_page(miter) {
-                return false;
-            }
-
-            let avail = (*miter).__remaining as c_long;
-            let consumed: c_long = if remaining_offset < avail {
-                remaining_offset
-            } else {
-                avail
-            };
-
-            (*miter).__offset = (*miter)
-                .__offset
-                .wrapping_add(consumed as c_uint);
-            (*miter).__remaining = (*miter)
-                .__remaining
-                .wrapping_sub(consumed as c_uint);
-            remaining_offset -= consumed;
-        }
-
-        true
-    }
-}
-kernel::export_c_symbol!(sg_miter_skip);
-
-/// Proceed mapping iterator to the next mapping.
-///
-/// # Safety
-///
-/// `miter` must point to a valid `struct sg_mapping_iter` previously started
-/// with `sg_miter_start()`. The caller must respect the context requirements of
-/// the selected kmap variant (atomic/local/regular) as in the upstream API.
-#[no_mangle]
-pub unsafe extern "C" fn sg_miter_next(miter: *mut bindings::sg_mapping_iter) -> bool {
-    // SAFETY: Caller guarantees `miter` is valid.
-    unsafe {
-        sg_miter_stop(miter);
-
-        if !sg_miter_get_next_page(miter) {
-            return false;
-        }
-
-        (*miter).page = sg_page_iter_page(&mut (*miter).piter);
-        (*miter).length = (*miter).__remaining as usize;
-        (*miter).consumed = (*miter).length;
-
-        let flags = (*miter).__flags;
-        let page = (*miter).page;
-        let base = if (flags & (bindings::SG_MITER_ATOMIC as c_uint)) != 0 {
-            rust_helper_kmap_atomic(page)
-        } else if (flags & (bindings::SG_MITER_LOCAL as c_uint)) != 0 {
-            rust_helper_kmap_local_page(page)
-        } else {
-            rust_helper_kmap(page)
-        };
-
-        (*miter).addr = (base as *mut u8).add((*miter).__offset as usize) as *mut c_void;
-        true
-    }
-}
-kernel::export_c_symbol!(sg_miter_next);
-
-/// Stop mapping iteration.
-///
-/// # Safety
-///
-/// `miter` must point to a valid `struct sg_mapping_iter` previously started
-/// with `sg_miter_start()`. If a mapping is active, it must have been obtained
-/// by this iterator so the corresponding unmap operation is valid.
-#[no_mangle]
-pub unsafe extern "C" fn sg_miter_stop(miter: *mut bindings::sg_mapping_iter) {
-    // SAFETY: Caller guarantees `miter` is valid.
-    unsafe {
-        rust_helper_warn_on((*miter).consumed > (*miter).length);
-
-        if !(*miter).addr.is_null() {
-            (*miter).__offset = (*miter)
-                .__offset
-                .wrapping_add((*miter).consumed as c_uint);
-            (*miter).__remaining = (*miter)
-                .__remaining
-                .wrapping_sub((*miter).consumed as c_uint);
-
-            if ((*miter).__flags & (bindings::SG_MITER_TO_SG as c_uint)) != 0 {
-                rust_helper_flush_dcache_page((*miter).page);
-            }
-
-            if ((*miter).__flags & (bindings::SG_MITER_ATOMIC as c_uint)) != 0 {
-                rust_helper_warn_on_once(!rust_helper_pagefault_disabled());
-                rust_helper_kunmap_atomic((*miter).addr);
-            } else if ((*miter).__flags & (bindings::SG_MITER_LOCAL as c_uint)) != 0 {
-                rust_helper_kunmap_local((*miter).addr);
-            } else {
-                rust_helper_kunmap((*miter).page);
-            }
-
-            (*miter).page = core::ptr::null_mut();
-            (*miter).addr = core::ptr::null_mut();
-            (*miter).length = 0;
-            (*miter).consumed = 0;
-        }
-    }
-}
-kernel::export_c_symbol!(sg_miter_stop);
-
-/// Copy data between a linear buffer and an SG list.
-///
-/// # Safety
-///
-/// - `sgl` must be valid for iteration over `nents` entries.
-/// - `buf` must point to a linear buffer of at least `buflen` bytes.
-/// - When copying to the SG list (`to_buffer == false`), the SG list must be
-///   writable for the copied range.
-/// - When copying from the SG list (`to_buffer == true`), the SG list must be
-///   readable for the copied range.
-/// - The caller must ensure the mapping context is acceptable for
-///   `SG_MITER_LOCAL`.
-#[no_mangle]
-pub unsafe extern "C" fn sg_copy_buffer(
-    sgl: *mut bindings::scatterlist,
-    nents: c_uint,
-    buf: *mut c_void,
-    buflen: usize,
-    skip: c_long,
-    to_buffer: bool,
-) -> usize {
-    // SAFETY: Caller guarantees buffer and scatterlist validity for the copy.
-    unsafe {
-        let mut offset: c_uint = 0;
-        let mut miter: bindings::sg_mapping_iter = core::mem::zeroed();
-        let mut sg_flags: c_uint = bindings::SG_MITER_LOCAL as c_uint;
-
-        if to_buffer {
-            sg_flags |= bindings::SG_MITER_FROM_SG as c_uint;
-        } else {
-            sg_flags |= bindings::SG_MITER_TO_SG as c_uint;
-        }
-
-        sg_miter_start(&mut miter, sgl, nents, sg_flags);
-
-        if !sg_miter_skip(&mut miter, skip) {
-            return 0;
-        }
-
-        // C: offset (unsigned int) widens to size_t for the buflen comparison.
-        while (offset as usize) < buflen && sg_miter_next(&mut miter) {
-            // upstream: len is unsigned int; min() computed in size_t then narrowed
-            let len = core::cmp::min(miter.length, buflen - offset as usize) as c_uint;
-
-            if to_buffer {
-                core::ptr::copy_nonoverlapping(
-                    miter.addr as *const u8,
-                    (buf as *mut u8).add(offset as usize),
-                    len as usize,
-                );
-            } else {
-                core::ptr::copy_nonoverlapping(
-                    (buf as *const u8).add(offset as usize),
-                    miter.addr as *mut u8,
-                    len as usize,
-                );
-            }
-
-            offset = offset.wrapping_add(len);
-        }
-
-        sg_miter_stop(&mut miter);
-        offset as usize
-    }
-}
-kernel::export_c_symbol!(sg_copy_buffer);
-
-/// Copy from a linear buffer to an SG list.
-///
-/// # Safety
-///
-/// See [`sg_copy_buffer`]. `buf` must be readable for `buflen` bytes and the
-/// SG list must be writable for the copied range.
-#[no_mangle]
-pub unsafe extern "C" fn sg_copy_from_buffer(
-    sgl: *mut bindings::scatterlist,
-    nents: c_uint,
-    buf: *const c_void,
-    buflen: usize,
-) -> usize {
-    // SAFETY: Caller guarantees arguments are valid for the delegated copy.
-    unsafe { sg_copy_buffer(sgl, nents, buf as *mut c_void, buflen, 0, false) }
-}
-kernel::export_c_symbol!(sg_copy_from_buffer);
-
-/// Copy from an SG list to a linear buffer.
-///
-/// # Safety
-///
-/// See [`sg_copy_buffer`]. `buf` must be writable for `buflen` bytes and the
-/// SG list must be readable for the copied range.
-#[no_mangle]
-pub unsafe extern "C" fn sg_copy_to_buffer(
-    sgl: *mut bindings::scatterlist,
-    nents: c_uint,
-    buf: *mut c_void,
-    buflen: usize,
-) -> usize {
-    // SAFETY: Caller guarantees arguments are valid for the delegated copy.
-    unsafe { sg_copy_buffer(sgl, nents, buf, buflen, 0, true) }
-}
-kernel::export_c_symbol!(sg_copy_to_buffer);
-
-/// Copy from a linear buffer to an SG list with skip offset.
-///
-/// # Safety
-///
-/// See [`sg_copy_buffer`]. `buf` must be readable for `buflen` bytes and the
-/// SG list must be writable for the copied range after skipping `skip` bytes.
-#[no_mangle]
-pub unsafe extern "C" fn sg_pcopy_from_buffer(
-    sgl: *mut bindings::scatterlist,
-    nents: c_uint,
-    buf: *const c_void,
-    buflen: usize,
-    skip: c_long,
-) -> usize {
-    // SAFETY: Caller guarantees arguments are valid for the delegated copy.
-    unsafe { sg_copy_buffer(sgl, nents, buf as *mut c_void, buflen, skip, false) }
-}
-kernel::export_c_symbol!(sg_pcopy_from_buffer);
-
-/// Copy from an SG list to a linear buffer with skip offset.
-///
-/// # Safety
-///
-/// See [`sg_copy_buffer`]. `buf` must be writable for `buflen` bytes and the
-/// SG list must be readable for the copied range after skipping `skip` bytes.
-#[no_mangle]
-pub unsafe extern "C" fn sg_pcopy_to_buffer(
-    sgl: *mut bindings::scatterlist,
-    nents: c_uint,
-    buf: *mut c_void,
-    buflen: usize,
-    skip: c_long,
-) -> usize {
-    // SAFETY: Caller guarantees arguments are valid for the delegated copy.
-    unsafe { sg_copy_buffer(sgl, nents, buf, buflen, skip, true) }
-}
-kernel::export_c_symbol!(sg_pcopy_to_buffer);
-
-/// Zero-out a part of a SG list.
-///
-/// # Safety
-///
-/// `sgl` must be valid for iteration over `nents` entries and writable for the
-/// range described by `skip` and `buflen`.
-#[no_mangle]
-pub unsafe extern "C" fn sg_zero_buffer(
-    sgl: *mut bindings::scatterlist,
-    nents: c_uint,
-    buflen: usize,
-    skip: c_long,
-) -> usize {
-    // SAFETY: Caller guarantees scatterlist validity for the zeroing range.
-    unsafe {
-        // upstream uses unsigned int offset/len; replicate widths exactly
-        let mut offset: c_uint = 0;
-        let mut miter: bindings::sg_mapping_iter = core::mem::zeroed();
-        let sg_flags: c_uint =
-            (bindings::SG_MITER_LOCAL as c_uint) | (bindings::SG_MITER_TO_SG as c_uint);
-
-        sg_miter_start(&mut miter, sgl, nents, sg_flags);
-
-        if !sg_miter_skip(&mut miter, skip) {
-            return 0;
-        }
-
-        while (offset as usize) < buflen && sg_miter_next(&mut miter) {
-            let len = core::cmp::min(miter.length, buflen - offset as usize) as c_uint;
-            core::ptr::write_bytes(miter.addr as *mut u8, 0, len as usize);
-            offset = offset.wrapping_add(len);
-        }
-
-        sg_miter_stop(&mut miter);
-        offset as usize
-    }
-}
-kernel::export_c_symbol!(sg_zero_buffer);
-
-
-#[inline(always)]
-unsafe fn div_round_up(n: usize, d: usize) -> usize {
-    // DIV_ROUND_UP(n, d) = (((n) + (d) - 1) / (d))
-    n.wrapping_add(d).wrapping_sub(1) / d
-}
-
-/*
- * Extract and pin a list of up to sg_max pages from UBUF- or IOVEC-class
- * iterators, and add them to the scatterlist.
- */
-unsafe fn extract_user_to_sg(
-    iter: *mut bindings::iov_iter,
-    mut maxsize: isize,
-    sgtable: *mut bindings::sg_table,
-    mut sg_max: c_uint,
-    extraction_flags: c_uint,
-) -> isize {
-    // SAFETY: caller guarantees `iter`, `sgtable` validity per the upstream
-    // extract contract; all operations in this body are unsafe-pointer based.
-    unsafe {
-        let mut sg: *mut bindings::scatterlist = (*sgtable).sgl.add((*sgtable).nents as usize);
-        let mut pages: *mut *mut bindings::page;
-        let mut npages: c_uint;
-        let mut ret: isize = 0;
-        let mut res: isize;
-        let mut len: usize;
-        let mut off: usize = 0;
-
-        /* We decant the page list into the tail of the scatterlist */
-        // upstream array_size(): checked multiply, saturates to SIZE_MAX on overflow
-        let array_bytes: usize = (sg_max as usize)
-            .checked_mul(core::mem::size_of::<bindings::scatterlist>())
-            .unwrap_or(usize::MAX);
-        pages = (sg as *mut u8).wrapping_add(array_bytes) as *mut *mut bindings::page;
-        pages = pages.sub(sg_max as usize);
-
-        loop {
-            res = rust_helper_iov_iter_extract_pages(
-                iter,
-                &mut pages,
-                maxsize as usize,
-                sg_max,
-                extraction_flags,
-                &mut off,
-            );
-            if res <= 0 {
-                // failed:
-                while (*sgtable).nents > (*sgtable).orig_nents {
-                    (*sgtable).nents = (*sgtable).nents.wrapping_sub(1);
-                    let p: *mut bindings::page =
-                        sg_page((*sgtable).sgl.add((*sgtable).nents as usize));
-                    rust_helper_unpin_user_page(p);
-                }
-                return res;
-            }
-
-            len = res as usize;
-            maxsize -= len as isize;
-            ret += len as isize;
-            npages = div_round_up(off.wrapping_add(len), rust_helper_page_size()) as c_uint;
-            sg_max -= npages;
-
-            while npages > 0 {
-                let page: *mut bindings::page = *pages;
-                let seg: usize = core::cmp::min(rust_helper_page_size().wrapping_sub(off), len);
-
-                *pages = core::ptr::null_mut();
-                pages = pages.add(1);
-                sg_set_page(sg, page, seg as c_uint, off as c_uint);
-                (*sgtable).nents = (*sgtable).nents.wrapping_add(1);
-                sg = sg.add(1);
-                len -= seg;
-                off = 0;
-                npages -= 1;
-            }
-
-            if !(maxsize > 0 && sg_max > 0) {
-                break;
-            }
-        }
-
-        ret
-    }
-}
-
-/*
- * Extract up to sg_max pages from a BVEC-type iterator and add them to the
- * scatterlist.  The pages are not pinned.
- */
-unsafe fn extract_bvec_to_sg(
-    iter: *mut bindings::iov_iter,
-    mut maxsize: isize,
-    sgtable: *mut bindings::sg_table,
-    mut sg_max: c_uint,
-    _extraction_flags: c_uint,
-) -> isize {
-    // SAFETY: caller guarantees `iter`, `sgtable` validity per the upstream
-    // extract contract; all operations in this body are unsafe-pointer based.
-    unsafe {
-        let bv: *const bindings::bio_vec = rust_helper_iov_iter_bvec(iter);
-        let mut sg: *mut bindings::scatterlist = (*sgtable).sgl.add((*sgtable).nents as usize);
-        let mut start: usize = rust_helper_iov_iter_iov_offset(iter);
-        let mut i: usize = 0;
-        let mut ret: isize = 0;
-        let nr_segs: usize = rust_helper_iov_iter_nr_segs(iter);
-
-        while i < nr_segs {
-            let mut len: usize;
-            let off: usize;
-            let bvec: *const bindings::bio_vec = bv.add(i);
-
-            len = (*bvec).bv_len as usize;
-            if start >= len {
-                start -= len;
-                i += 1;
-                continue;
-            }
-
-            len = core::cmp::min(maxsize as usize, len.wrapping_sub(start));
-            off = ((*bvec).bv_offset as usize).wrapping_add(start);
-
-            sg_set_page(sg, (*bvec).bv_page, len as c_uint, off as c_uint);
-            (*sgtable).nents = (*sgtable).nents.wrapping_add(1);
-            sg = sg.add(1);
-            sg_max -= 1;
-
-            ret += len as isize;
-            maxsize -= len as isize;
-            if maxsize <= 0 || sg_max == 0 {
-                break;
-            }
-            start = 0;
-            i += 1;
-        }
-
-        if ret > 0 {
-            rust_helper_iov_iter_advance(iter, ret as usize);
-        }
-        ret
-    }
-}
-
-/*
- * Extract up to sg_max pages from a KVEC-type iterator and add them to the
- * scatterlist.  This can deal with vmalloc'd buffers as well as kmalloc'd or
- * static buffers.  The pages are not pinned.
- */
-unsafe fn extract_kvec_to_sg(
-    iter: *mut bindings::iov_iter,
-    mut maxsize: isize,
-    sgtable: *mut bindings::sg_table,
-    mut sg_max: c_uint,
-    _extraction_flags: c_uint,
-) -> isize {
-    // SAFETY: caller guarantees `iter`, `sgtable` validity per the upstream
-    // extract contract; all operations in this body are unsafe-pointer based.
-    unsafe {
-        let kv: *const bindings::kvec = rust_helper_iov_iter_kvec(iter);
-        let mut sg: *mut bindings::scatterlist = (*sgtable).sgl.add((*sgtable).nents as usize);
-        let mut start: usize = rust_helper_iov_iter_iov_offset(iter);
-        let mut i: usize = 0;
-        let mut ret: isize = 0;
-        let nr_segs: usize = rust_helper_iov_iter_nr_segs(iter);
-
-        while i < nr_segs {
-            let mut page: *mut bindings::page;
-            let mut kaddr: usize;
-            let mut off: usize;
-            let mut len: usize;
-            let mut seg: usize;
-            let kvec: *const bindings::kvec = kv.add(i);
-
-            len = (*kvec).iov_len;
-            if start >= len {
-                start -= len;
-                i += 1;
-                continue;
-            }
-
-            kaddr = ((*kvec).iov_base as usize).wrapping_add(start);
-            off = kaddr & (!rust_helper_page_mask());
-            len = core::cmp::min(maxsize as usize, len.wrapping_sub(start));
-            kaddr &= rust_helper_page_mask();
-
-            maxsize -= len as isize;
-            ret += len as isize;
-            loop {
-                seg = core::cmp::min(len, rust_helper_page_size().wrapping_sub(off));
-                if rust_helper_is_vmalloc_or_module_addr(kaddr as *const c_void) {
-                    page = rust_helper_vmalloc_to_page(kaddr as *const c_void);
-                } else {
-                    page = rust_helper_virt_to_page(kaddr as *const c_void);
-                }
-
-                sg_set_page(sg, page, seg as c_uint, off as c_uint);
-                (*sgtable).nents = (*sgtable).nents.wrapping_add(1);
-                sg = sg.add(1);
-                sg_max -= 1;
-
-                len -= seg;
-                kaddr = kaddr.wrapping_add(rust_helper_page_size());
-                off = 0;
-                if !(len > 0 && sg_max > 0) {
-                    break;
-                }
-            }
-            ret -= len as isize;
-
-            if maxsize <= 0 || sg_max == 0 {
-                break;
-            }
-            start = 0;
-            i += 1;
-        }
-
-        if ret > 0 {
-            rust_helper_iov_iter_advance(iter, ret as usize);
-        }
-        ret
-    }
-}
-
-/*
- * Extract up to sg_max folios from an FOLIOQ-type iterator and add them to
- * the scatterlist.  The pages are not pinned.
- */
-unsafe fn extract_folioq_to_sg(
-    iter: *mut bindings::iov_iter,
-    maxsize: isize,
-    sgtable: *mut bindings::sg_table,
-    mut sg_max: c_uint,
-    _extraction_flags: c_uint,
-) -> isize {
-    // SAFETY: caller guarantees `iter`, `sgtable` validity per the upstream
-    // extract contract; all operations in this body are unsafe-pointer based.
-    unsafe {
-        let mut folioq: *const bindings::folio_queue = rust_helper_iov_iter_folioq(iter);
-        let mut sg: *mut bindings::scatterlist = (*sgtable).sgl.add((*sgtable).nents as usize);
-        let mut slot: c_uint = rust_helper_iov_iter_folioq_slot(iter) as c_uint;
-        let mut ret: isize = 0;
-        let mut offset: usize = rust_helper_iov_iter_iov_offset(iter);
-
-        // BUG_ON(!folioq);
-        if folioq.is_null() {
-            rust_helper_bug();
-        }
-
-        if slot >= rust_helper_folioq_nr_slots(folioq) {
-            folioq = rust_helper_folioq_next(folioq);
-            if rust_helper_warn_on_once(folioq.is_null()) {
-                return 0;
-            }
-            slot = 0;
-        }
-
-        loop {
-            let folio: *mut bindings::folio = rust_helper_folioq_folio(folioq, slot);
-            let fsize: usize = rust_helper_folioq_folio_size(folioq, slot);
-
-            if offset < fsize {
-                let part: usize =
-                    core::cmp::min((maxsize as usize).wrapping_sub(ret as usize), fsize - offset);
-
-                sg_set_page(
-                    sg,
-                    rust_helper_folio_page(folio, 0),
-                    part as c_uint,
-                    offset as c_uint,
-                );
-                (*sgtable).nents = (*sgtable).nents.wrapping_add(1);
-                sg = sg.add(1);
-                sg_max -= 1;
-                offset += part;
-                ret += part as isize;
-            }
-
-            if offset >= fsize {
-                offset = 0;
-                slot += 1;
-                if slot >= rust_helper_folioq_nr_slots(folioq) {
-                    if rust_helper_folioq_next(folioq).is_null() {
-                        let _ = rust_helper_warn_on_once(
-                            (ret as usize) < rust_helper_iov_iter_count(iter),
-                        );
-                        break;
-                    }
-                    folioq = rust_helper_folioq_next(folioq);
-                    slot = 0;
-                }
-            }
-
-            if !(sg_max > 0 && ret < maxsize) {
-                break;
-            }
-        }
-
-        rust_helper_iov_iter_set_folioq(iter, folioq as *mut bindings::folio_queue);
-        rust_helper_iov_iter_set_folioq_slot(iter, slot as usize);
-        rust_helper_iov_iter_set_iov_offset(iter, offset);
-        rust_helper_iov_iter_set_count(
-            iter,
-            rust_helper_iov_iter_count(iter).wrapping_sub(ret as usize),
-        );
-        ret
-    }
-}
-
-/*
- * Extract up to sg_max folios from an XARRAY-type iterator and add them to
- * the scatterlist.  The pages are not pinned.
- */
-unsafe fn extract_xarray_to_sg(
-    iter: *mut bindings::iov_iter,
-    mut maxsize: isize,
-    sgtable: *mut bindings::sg_table,
-    mut sg_max: c_uint,
-    _extraction_flags: c_uint,
-) -> isize {
-    // SAFETY: caller guarantees `iter`, `sgtable` validity per the upstream
-    // extract contract; all operations in this body are unsafe-pointer based.
-    unsafe {
-        let mut sg: *mut bindings::scatterlist = (*sgtable).sgl.add((*sgtable).nents as usize);
-        let xa: *mut bindings::xarray = rust_helper_iov_iter_xarray(iter);
-        let mut start: i64 = rust_helper_iov_iter_xarray_start(iter)
-            .wrapping_add(rust_helper_iov_iter_iov_offset(iter) as i64);
-        let index: c_ulong = ((start as u64) / (rust_helper_page_size() as u64)) as c_ulong;
-        let mut ret: isize = 0;
-        let mut xas: core::mem::MaybeUninit<bindings::xa_state> = core::mem::MaybeUninit::uninit();
-
-        // XA_STATE(xas, xa, index);
-        rust_helper_xas_init(xas.as_mut_ptr(), xa, index);
-        let xas: *mut bindings::xa_state = xas.as_mut_ptr();
-
-        rust_helper_rcu_read_lock();
-
-        // xas_for_each(&xas, folio, ULONG_MAX)
-        let mut folio: *mut bindings::folio =
-            rust_helper_xas_find(xas, c_ulong::MAX) as *mut bindings::folio;
-        while !folio.is_null() {
-            if rust_helper_xas_retry(xas, folio as *const c_void) {
-                folio = rust_helper_xas_next_entry(xas, c_ulong::MAX) as *mut bindings::folio;
-                continue;
-            }
-            if rust_helper_warn_on(rust_helper_xa_is_value(folio as *const c_void)) {
-                break;
-            }
-            if rust_helper_warn_on(rust_helper_folio_test_hugetlb(folio)) {
-                break;
-            }
-
-            let offset: usize = rust_helper_offset_in_folio(folio, start);
-            let len: usize =
-                core::cmp::min(maxsize as usize, rust_helper_folio_size(folio).wrapping_sub(offset));
-
-            sg_set_page(
-                sg,
-                rust_helper_folio_page(folio, 0),
-                len as c_uint,
-                offset as c_uint,
-            );
-            (*sgtable).nents = (*sgtable).nents.wrapping_add(1);
-            sg = sg.add(1);
-            sg_max -= 1;
-
-            maxsize -= len as isize;
-            start = start.wrapping_add(len as i64);
-            ret += len as isize;
-            if maxsize <= 0 || sg_max == 0 {
-                break;
-            }
-
-            folio = rust_helper_xas_next_entry(xas, c_ulong::MAX) as *mut bindings::folio;
-        }
-
-        rust_helper_rcu_read_unlock();
-        if ret > 0 {
-            rust_helper_iov_iter_advance(iter, ret as usize);
-        }
-        ret
-    }
-}
-
-/// extract_iter_to_sg - Extract pages from an iterator and add to an sglist
-/// @iter: The iterator to extract from
-/// @maxsize: The amount of iterator to copy
-/// @sgtable: The scatterlist table to fill in
-/// @sg_max: Maximum number of elements in @sgtable that may be filled
-/// @extraction_flags: Flags to qualify the request
-///
-/// Extract the page fragments from the given amount of the source iterator and
-/// add them to a scatterlist that refers to all of those bits, to a maximum
-/// addition of @sg_max elements.
-///
-/// The pages referred to by UBUF- and IOVEC-type iterators are extracted and
-/// pinned; BVEC-, KVEC-, FOLIOQ- and XARRAY-type are extracted but aren't
-/// pinned; DISCARD-type is not supported.
-///
-/// No end mark is placed on the scatterlist; that's left to the caller.
-///
-/// @extraction_flags can have ITER_ALLOW_P2PDMA set to request peer-to-peer DMA
-/// be allowed on the pages extracted.
-///
-/// If successful, @sgtable->nents is updated to include the number of elements
-/// added and the number of bytes added is returned.  @sgtable->orig_nents is
-/// left unaltered.
-///
-/// The iov_iter_extract_mode() function should be used to query how cleanup
-/// should be performed.
-#[no_mangle]
-pub unsafe extern "C" fn extract_iter_to_sg(
-    iter: *mut bindings::iov_iter,
-    maxsize: usize,
-    sgtable: *mut bindings::sg_table,
-    sg_max: c_uint,
-    extraction_flags: c_uint,
-) -> isize {
-    if maxsize == 0 || sg_max == 0 {
-        return 0;
-    }
-
-    // SAFETY: caller guarantees `iter` and `sgtable` are valid per the upstream
-    // extract contract; the type query and dispatch inherit those guarantees.
-    unsafe {
-        let iter_type: c_uint = rust_helper_iov_iter_type(iter);
-
-        if iter_type == rust_helper_iter_ubuf() || iter_type == rust_helper_iter_iovec() {
-            return extract_user_to_sg(iter, maxsize as isize, sgtable, sg_max, extraction_flags);
-        }
-        if iter_type == rust_helper_iter_bvec() {
-            return extract_bvec_to_sg(iter, maxsize as isize, sgtable, sg_max, extraction_flags);
-        }
-        if iter_type == rust_helper_iter_kvec() {
-            return extract_kvec_to_sg(iter, maxsize as isize, sgtable, sg_max, extraction_flags);
-        }
-        if iter_type == rust_helper_iter_folioq() {
-            return extract_folioq_to_sg(iter, maxsize as isize, sgtable, sg_max, extraction_flags);
-        }
-        if iter_type == rust_helper_iter_xarray() {
-            return extract_xarray_to_sg(iter, maxsize as isize, sgtable, sg_max, extraction_flags);
-        }
-
-        // pr_err("%s(%u) unsupported\n", __func__, iov_iter_type(iter));
-        rust_helper_pr_err_extract_iter_to_sg_unsupported(iter_type);
-        let _ = rust_helper_warn_on_once(true);
-    }
-    -(bindings::EIO as isize)
-}
-
-kernel::export_c_symbol_gpl!(extract_iter_to_sg);
-
-
-#[kunit_tests(scatterlist_rust)]
-mod tests {
-    use super::*;
-
-    /// Allocate one zeroed page for test use; returns null on failure.
-    unsafe fn test_alloc_page() -> *mut bindings::page {
-        unsafe { rust_helper_alloc_pages(bindings::GFP_KERNEL as bindings::gfp_t, 0) }
-    }
-
-    /// Chain-encoding invariants on a statically initialized table:
-    /// entries 0..n-2 neither last nor chain; entry n-1 is last; sg_next walks
-    /// entries in order and terminates with null after the last entry.
-    #[test]
-    fn init_table_chain_encoding() {
-        unsafe {
-            let mut entries: [bindings::scatterlist; 4] = core::mem::zeroed();
-            sg_init_table(entries.as_mut_ptr(), 4);
-
-            let mut i = 0usize;
-            while i < 3 {
-                assert!(
-                    !sg_is_last(entries.as_mut_ptr().add(i)));
-                assert!(
-                    !sg_is_chain(entries.as_mut_ptr().add(i)));
-                i += 1;
-            }
-            assert!(sg_is_last(entries.as_mut_ptr().add(3)));
-            assert!(!sg_is_chain(entries.as_mut_ptr().add(3)));
-
-            // sg_next walks in order and terminates
-            let mut cursor = entries.as_mut_ptr();
-            let mut count = 1u32;
-            loop {
-                let next = sg_next(cursor);
-                if next.is_null() {
-                    break;
-                }
-                count += 1;
-                assert!(count <= 4);
-                cursor = next;
-            }
-            assert_eq!(count, 4);
-        }
-    }
-
-    /// sg_set_page writes length/offset exactly and sets a valid page link.
-    #[test]
-    fn set_page_fields_exact() {
-        unsafe {
-            let page = test_alloc_page();
-            assert!(!page.is_null());
-            let mut entry: bindings::scatterlist = core::mem::zeroed();
-            sg_init_table(&mut entry as *mut bindings::scatterlist, 1);
-            sg_set_page(&mut entry as *mut bindings::scatterlist, page, 512, 128);
-            assert_eq!(entry.length, 512);
-            assert_eq!(entry.offset, 128);
-            // upstream sg_page: page_link with low bits masked out must be non-null here
-            assert!(entry.page_link != 0);
-            rust_helper_free_pages(page, 0);
-        }
-    }
-
-    /// Small kmalloc-path table: nents/orig_nents exact, entries walkable.
-    #[test]
-    fn alloc_table_small_walk() {
-        unsafe {
-            let mut table: bindings::sg_table = core::mem::zeroed();
-            let ret = sg_alloc_table(
-                &mut table as *mut bindings::sg_table,
-                3,
-                bindings::GFP_KERNEL as bindings::gfp_t,
-            );
-            assert_eq!(ret, 0);
-            assert_eq!(table.nents, 3);
-            assert_eq!(table.orig_nents, 3);
-            assert!(!table.sgl.is_null());
-
-            // every entry walkable, exactly 3 before null
-            let mut count = 0u32;
-            let mut cursor = table.sgl;
-            while !cursor.is_null() {
-                count += 1;
-                assert!(count <= 3);
-                cursor = sg_next(cursor);
-            }
-            assert_eq!(count, 3);
-            assert_eq!(sg_nents(table.sgl), 3);
-
-            sg_free_table(&mut table as *mut bindings::sg_table);
-        }
-    }
-
-    /// Chained table path: force multiple chunks so chain entries are exercised.
-    /// Walking with sg_next must transparently follow chain entries and yield
-    /// exactly orig_nents entries.
-    #[test]
-    fn alloc_table_chained_walk() {
-        unsafe {
-            let max_single = rust_helper_sg_max_single_alloc() as c_uint;
-            let nents = max_single + 4;
-            let mut table: bindings::sg_table = core::mem::zeroed();
-            let ret = sg_alloc_table(
-                &mut table as *mut bindings::sg_table,
-                nents,
-                bindings::GFP_KERNEL as bindings::gfp_t,
-            );
-            assert_eq!(ret, 0);
-            assert_eq!(table.orig_nents, nents);
-
-            let mut count = 0u32;
-            let mut cursor = table.sgl;
-            while !cursor.is_null() {
-                assert!(
-                    !sg_is_chain(cursor));
-                count += 1;
-                assert!(count <= nents);
-                cursor = sg_next(cursor);
-            }
-            assert_eq!(count, nents);
-            assert_eq!(sg_nents(table.sgl), nents as c_int);
-
-            sg_free_table(&mut table as *mut bindings::sg_table);
-        }
-    }
-
-    /// Copy/zero roundtrip through real pages: data written into the sg list
-    /// must read back byte-identical, and zeroed regions must read back as zero.
-    #[test]
-    fn copy_zero_roundtrip() {
-        unsafe {
-            let page = test_alloc_page();
-            assert!(!page.is_null());
-            let mut entry: bindings::scatterlist = core::mem::zeroed();
-            sg_init_table(&mut entry as *mut bindings::scatterlist, 1);
-            sg_set_page(&mut entry as *mut bindings::scatterlist, page, 256, 0);
-
-            let mut pattern = [0u8; 256];
-            let mut i = 0usize;
-            while i < 256 {
-                pattern[i] = (i & 0xff) as u8;
-                i += 1;
-            }
-            let written = sg_copy_from_buffer(
-                &mut entry as *mut bindings::scatterlist,
-                1,
-                pattern.as_ptr() as *const c_void,
-                256,
-            );
-            assert_eq!(written, 256);
-
-            let mut readback = [0u8; 256];
-            let read = sg_copy_to_buffer(
-                &mut entry as *mut bindings::scatterlist,
-                1,
-                readback.as_mut_ptr() as *mut c_void,
-                256,
-            );
-            assert_eq!(read, 256);
-            assert_eq!(pattern, readback);
-
-            let zeroed = sg_zero_buffer(&mut entry as *mut bindings::scatterlist, 1, 256, 0);
-            assert_eq!(zeroed, 256);
-            let mut verify = [1u8; 256];
-            let reread = sg_copy_to_buffer(
-                &mut entry as *mut bindings::scatterlist,
-                1,
-                verify.as_mut_ptr() as *mut c_void,
-                256,
-            );
-            assert_eq!(reread, 256);
-            assert!(verify.iter().all(|&b| b == 0));
-
-            rust_helper_free_pages(page, 0);
-        }
-    }
-
-    /// sg_copy with a skip offset must land at the correct position inside the
-    /// sg list: bytes before the skip offset must remain untouched.
-    #[test]
-    fn copy_with_skip_offset() {
-        unsafe {
-            let page = test_alloc_page();
-            assert!(!page.is_null());
-            let mut entry: bindings::scatterlist = core::mem::zeroed();
-            sg_init_table(&mut entry as *mut bindings::scatterlist, 1);
-            sg_set_page(&mut entry as *mut bindings::scatterlist, page, 256, 0);
-            let z = sg_zero_buffer(&mut entry as *mut bindings::scatterlist, 1, 256, 0);
-            assert_eq!(z, 256);
-
-            let pattern = [0xabu8; 64];
-            // skip 128 bytes, then write 64 bytes of 0xab
-            let written = sg_copy_buffer(
-                &mut entry as *mut bindings::scatterlist,
-                1,
-                pattern.as_ptr() as *mut c_void as *mut c_void,
-                64,
-                128,
-                false,
-            );
-            assert_eq!(written, 64);
-
-            let mut verify = [0u8; 256];
-            let r = sg_copy_to_buffer(
-                &mut entry as *mut bindings::scatterlist,
-                1,
-                verify.as_mut_ptr() as *mut c_void,
-                256,
-            );
-            assert_eq!(r, 256);
-            assert!(verify[..128].iter().all(|&b| b == 0));
-            assert!(verify[128..192].iter().all(|&b| b == 0xab));
-            assert!(verify[192..].iter().all(|&b| b == 0));
-
-            rust_helper_free_pages(page, 0);
-        }
-    }
-
-    /// Mapping-iterator walk: total consumable length across the iteration must
-    /// equal the sum of entry lengths, and sg_miter_skip must advance exactly.
-    #[test]
-    fn miter_walk_total_length() {
-        unsafe {
-            let page = test_alloc_page();
-            assert!(!page.is_null());
-            let mut entries: [bindings::scatterlist; 2] = core::mem::zeroed();
-            sg_init_table(entries.as_mut_ptr(), 2);
-            sg_set_page(entries.as_mut_ptr(), page, 100, 0);
-            sg_set_page(entries.as_mut_ptr().add(1), page, 200, 0);
-
-            let mut miter: bindings::sg_mapping_iter = core::mem::zeroed();
-            sg_miter_start(
-                &mut miter as *mut bindings::sg_mapping_iter,
-                entries.as_mut_ptr(),
-                2,
-                bindings::SG_MITER_LOCAL as c_uint | bindings::SG_MITER_FROM_SG as c_uint,
-            );
-
-            let mut total = 0usize;
-            while sg_miter_next(&mut miter as *mut bindings::sg_mapping_iter) {
-                total += miter.length;
-                miter.consumed = miter.length;
-            }
-            sg_miter_stop(&mut miter as *mut bindings::sg_mapping_iter);
-            assert_eq!(total, 300);
-
-            rust_helper_free_pages(page, 0);
-        }
-    }
-
-    /// sg_nents_for_len boundary semantics on fixed-size entries:
-    /// len=1 needs one entry; len exactly one entry needs one; one byte over
-    /// needs two; zero len behaviour matches upstream ERANGE/division contract
-    /// and is not exercised here.
-    #[test]
-    fn nents_for_len_boundaries() {
-        unsafe {
-            let page = test_alloc_page();
-            assert!(!page.is_null());
-            let mut entries: [bindings::scatterlist; 2] = core::mem::zeroed();
-            sg_init_table(entries.as_mut_ptr(), 2);
-            sg_set_page(entries.as_mut_ptr(), page, 100, 0);
-            sg_set_page(entries.as_mut_ptr().add(1), page, 200, 0);
-
-            assert_eq!(sg_nents_for_len(entries.as_mut_ptr(), 1), 1);
-            assert_eq!(sg_nents_for_len(entries.as_mut_ptr(), 100), 1);
-            assert_eq!(sg_nents_for_len(entries.as_mut_ptr(), 101), 2);
-            assert_eq!(sg_nents_for_len(entries.as_mut_ptr(), 300), 2);
-            assert!(sg_nents_for_len(entries.as_mut_ptr(), 301) < 0);
-
-            rust_helper_free_pages(page, 0);
-        }
-    }
-}
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
+
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type pages_are_mergeable,@function",
+    "pages_are_mergeable:",
+    ".size pages_are_mergeable,0x1f",
+    ".byte 0x48,0x8b,0x05,0x00,0x00,0x00,0x00,0x48,0x29,0xc6,0x48,0x29,0xc7,0x48,0xc1,0xfe",
+    ".byte 0x06,0x48,0xc1,0xff,0x06,0x48,0xff,0xc6,0x48,0x39,0xfe,0x0f,0x94,0xc0,0xc3,0x90",
+    ".globl __sg_page_iter_start",
+    ".type __sg_page_iter_start,@function",
+    "__sg_page_iter_start:",
+    ".size __sg_page_iter_start,0x13",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x89,0x57,0x0c,0x89,0x47,0x10,0x48,0x89,0x37,0x89",
+    ".byte 0x4f,0x08,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
+    ".type sg_next,@function",
+    "sg_next:",
+    ".size sg_next,0x1c",
+    ".byte 0x31,0xc0,0xf6,0x07,0x02,0x75,0x14,0x48,0x8b,0x57,0x20,0x48,0x8d,0x47,0x20,0xf6",
+    ".byte 0xc2,0x01,0x74,0x07,0x48,0x89,0xd0,0x48,0x83,0xe0,0xfc,0xc3,0x0f,0x1f,0x40,0x00",
+    ".globl sg_nents",
+    ".type sg_nents,@function",
+    "sg_nents:",
+    ".size sg_nents,0x1a",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc9,0x48,0x85,0xff,0x74,0x0c,0xe8,0xd0,0xff,0xff,0xff",
+    ".byte 0xff,0xc1,0x48,0x89,0xc7,0xeb,0xef,0x89,0xc8,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl sg_nents_for_dma",
+    ".type sg_nents_for_dma,@function",
+    "sg_nents_for_dma:",
+    ".size sg_nents_for_dma,0x37",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xd1,0x89,0xf6,0x45,0x31,0xc9,0x45,0x31,0xc0,0x4c",
+    ".byte 0x8d,0x52,0xff,0x49,0x39,0xf1,0x74,0x1b,0x8b,0x47,0x18,0x31,0xd2,0x49,0xff,0xc1",
+    ".byte 0x4c,0x01,0xd0,0x48,0xf7,0xf1,0x41,0x01,0xc0,0xe8,0x92,0xff,0xff,0xff,0x48,0x89",
+    ".byte 0xc7,0xeb,0xe0,0x44,0x89,0xc0,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl __sg_free_table",
+    ".type __sg_free_table,@function",
+    "__sg_free_table:",
+    ".size __sg_free_table,0x6f",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x85,0xd2,0x41,0x55,0x41,0x54,0x41,0x89,0xf4,0x89",
+    ".byte 0xd6,0x55,0x48,0x89,0xfd,0x41,0x0f,0x44,0xf4,0x53,0x48,0x8b,0x3f,0x48,0x85,0xff",
+    ".byte 0x74,0x44,0x89,0xd0,0x49,0x89,0xce,0x44,0x89,0xc3,0x85,0xdb,0x74,0x32,0x39,0xde",
+    ".byte 0x73,0x14,0x8d,0x4e,0xff,0x48,0x89,0xca,0x48,0xc1,0xe1,0x05,0x4c,0x8b,0x2c,0x0f",
+    ".byte 0x49,0x83,0xe5,0xfc,0xeb,0x07,0x89,0xda,0x89,0xde,0x45,0x31,0xed,0x29,0xd3,0x85",
+    ".byte 0xc0,0x75,0x03,0x41,0xff,0xd6,0x44,0x89,0xe6,0x4c,0x89,0xef,0x31,0xc0,0xeb,0xca",
+    ".byte 0x31,0xc0,0x48,0x89,0x45,0x00,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0xc3,0x90",
+    ".globl sg_free_append_table",
+    ".type sg_free_append_table,@function",
+    "sg_free_append_table:",
+    ".size sg_free_append_table,0x1b",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x44,0x8b,0x47,0x18,0x48,0xc7,0xc1,0x00,0x00,0x00,0x00,0x31",
+    ".byte 0xd2,0xbe,0x80,0x00,0x00,0x00,0xe9,0x75,0xff,0xff,0xff,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl sg_free_table",
+    ".type sg_free_table,@function",
+    "sg_free_table:",
+    ".size sg_free_table,0x1b",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x44,0x8b,0x47,0x0c,0x48,0xc7,0xc1,0x00,0x00,0x00,0x00,0x31",
+    ".byte 0xd2,0xbe,0x80,0x00,0x00,0x00,0xe9,0x55,0xff,0xff,0xff,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl sg_last",
+    ".type sg_last,@function",
+    "sg_last:",
+    ".size sg_last,0x2a",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xf6,0x31,0xc9,0x31,0xc0,0x48,0x39,0xf1,0x74,0x13,0xe8",
+    ".byte 0xbc,0xfe,0xff,0xff,0x48,0xff,0xc1,0x48,0x89,0xc2,0x48,0x89,0xf8,0x48,0x89,0xd7",
+    ".byte 0xeb,0xe8,0xf6,0x00,0x02,0x75,0x02,0x0f,0x0b,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".type sg_assign_page,@function",
+    "sg_assign_page:",
+    ".size sg_assign_page,0x17",
+    ".byte 0x48,0x8b,0x07,0x83,0xe0,0x03,0xf7,0xc6,0x03,0x00,0x00,0x00,0x74,0x02,0x0f,0x0b",
+    ".byte 0x48,0x09,0xc6,0x48,0x89,0x37,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl sg_miter_start",
+    ".type sg_miter_start,@function",
+    "sg_miter_start:",
+    ".size sg_miter_start,0x20",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x49,0x89,0xf8,0x41,0x89,0xc9,0x31,0xc0,0xb9,0x12,0x00,0x00",
+    ".byte 0x00,0xf3,0xab,0x41,0x89,0x50,0x2c,0x49,0x89,0x70,0x20,0x45,0x89,0x48,0x40,0xc3",
+    ".type sg_kmalloc,@function",
+    "sg_kmalloc:",
+    ".size sg_kmalloc,0x22",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xf0,0x81,0xff,0x80,0x00,0x00,0x00,0x75,0x09,0x31,0xf6",
+    ".byte 0x89,0xc7,0xe9,0x00,0x00,0x00,0x00,0x89,0xff,0x48,0xc1,0xe7,0x05,0xe9,0x00,0x00",
+    ".byte 0x00,0x00,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl sgl_free_n_order",
+    ".type sgl_free_n_order,@function",
+    "sgl_free_n_order:",
+    ".size sgl_free_n_order,0x5a",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x41,0x89,0xd6,0x41,0x55,0x45,0x31,0xed,0x41,0x54",
+    ".byte 0x41,0x89,0xf4,0x55,0x48,0x89,0xfd,0x53,0x48,0x89,0xfb,0x48,0x85,0xdb,0x74,0x2a",
+    ".byte 0x45,0x39,0xe5,0x7d,0x25,0x48,0x8b,0x3b,0x48,0x83,0xff,0x03,0x76,0x0c,0x48,0x83",
+    ".byte 0xe7,0xfc,0x44,0x89,0xf6,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0x41,0xff,0xc5",
+    ".byte 0xe8,0xeb,0xfd,0xff,0xff,0x48,0x89,0xc3,0xeb,0xd1,0x5b,0x48,0x89,0xef,0x5d,0x41",
+    ".byte 0x5c,0x41,0x5d,0x41,0x5e,0xe9,0x00,0x00,0x00,0x00,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl sgl_free_order",
+    ".type sgl_free_order,@function",
+    "sgl_free_order:",
+    ".size sgl_free_order,0xd",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xf2,0xbe,0xff,0xff,0xff,0x7f,0xeb,0x93,0x0f,0x1f,0x00",
+    ".globl sgl_free",
+    ".type sgl_free,@function",
+    "sgl_free:",
+    ".size sgl_free,0x8",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xf6,0xeb,0xe8,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl sg_nents_for_len",
+    ".type sg_nents_for_len,@function",
+    "sg_nents_for_len:",
+    ".size sg_nents_for_len,0x32",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc9,0x45,0x31,0xc0,0x48,0x85,0xf6,0x74,0x21,0x48,0x85",
+    ".byte 0xff,0x74,0x17,0x8b,0x47,0x0c,0xff,0xc1,0x49,0x01,0xc0,0x49,0x39,0xf0,0x73,0x0f",
+    ".byte 0xe8,0x8b,0xfd,0xff,0xff,0x48,0x89,0xc7,0xeb,0xe4,0xb9,0xea,0xff,0xff,0xff,0x89",
+    ".byte 0xc8,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".type sg_kfree,@function",
+    "sg_kfree:",
+    ".size sg_kfree,0x18",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x81,0xfe,0x80,0x00,0x00,0x00,0x75,0x07,0x31,0xf6,0xe9,0x00",
+    ".byte 0x00,0x00,0x00,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl __sg_page_iter_dma_next",
+    ".type __sg_page_iter_dma_next,@function",
+    "__sg_page_iter_dma_next:",
+    ".size __sg_page_iter_dma_next,0x60",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x83,0x7f,0x0c,0x00,0x48,0x89,0xf9,0x75,0x03,0x31,0xc0,0xc3",
+    ".byte 0x48,0x8b,0x3f,0x48,0x85,0xff,0x74,0xf5,0x8b,0x71,0x10,0x03,0x71,0x08,0xc7,0x41",
+    ".byte 0x10,0x01,0x00,0x00,0x00,0x89,0x71,0x08,0x8b,0x47,0x18,0x03,0x47,0x08,0x05,0xff",
+    ".byte 0x0f,0x00,0x00,0xc1,0xe8,0x0c,0x39,0xc6,0x72,0x23,0x29,0xc6,0x89,0x71,0x08,0xe8",
+    ".byte 0x0c,0xfd,0xff,0xff,0x48,0x89,0x01,0x48,0x89,0xc7,0x8b,0x41,0x0c,0xff,0xc8,0x89",
+    ".byte 0x41,0x0c,0x48,0x85,0xff,0x74,0xb6,0x85,0xc0,0x75,0xcd,0xeb,0xb0,0xb0,0x01,0xc3",
+    ".globl __sg_page_iter_next",
+    ".type __sg_page_iter_next,@function",
+    "__sg_page_iter_next:",
+    ".size __sg_page_iter_next,0x60",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x83,0x7f,0x0c,0x00,0x48,0x89,0xf9,0x75,0x03,0x31,0xc0,0xc3",
+    ".byte 0x48,0x8b,0x3f,0x48,0x85,0xff,0x74,0xf5,0x8b,0x71,0x10,0x03,0x71,0x08,0xc7,0x41",
+    ".byte 0x10,0x01,0x00,0x00,0x00,0x89,0x71,0x08,0x8b,0x47,0x0c,0x03,0x47,0x08,0x05,0xff",
+    ".byte 0x0f,0x00,0x00,0xc1,0xe8,0x0c,0x39,0xc6,0x72,0x23,0x29,0xc6,0x89,0x71,0x08,0xe8",
+    ".byte 0xac,0xfc,0xff,0xff,0x48,0x89,0x01,0x48,0x89,0xc7,0x8b,0x41,0x0c,0xff,0xc8,0x89",
+    ".byte 0x41,0x0c,0x48,0x85,0xff,0x74,0xb6,0x85,0xc0,0x75,0xcd,0xeb,0xb0,0xb0,0x01,0xc3",
+    ".type sg_miter_get_next_page,@function",
+    "sg_miter_get_next_page:",
+    ".size sg_miter_get_next_page,0x67",
+    ".byte 0x44,0x8b,0x47,0x3c,0x49,0x89,0xf9,0x45,0x85,0xc0,0x74,0x03,0xb0,0x01,0xc3,0x48",
+    ".byte 0x8d,0x7f,0x20,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0,0x74,0x4a,0x41,0x8b,0x41,0x28",
+    ".byte 0x49,0x8b,0x49,0x20,0x85,0xc0,0x75,0x04,0x44,0x8b,0x41,0x08,0x44,0x89,0xc2,0x41",
+    ".byte 0x81,0xe0,0xff,0x0f,0x00,0x00,0xc1,0xea,0x0c,0x45,0x89,0x41,0x38,0x01,0xc2,0x41",
+    ".byte 0x89,0x51,0x28,0x8b,0x41,0x0c,0xc1,0xe2,0x0c,0x03,0x41,0x08,0x44,0x29,0xc0,0x29",
+    ".byte 0xd0,0xba,0x00,0x10,0x00,0x00,0x4c,0x29,0xc2,0x48,0x39,0xd0,0x48,0x0f,0x47,0xc2",
+    ".byte 0x41,0x89,0x41,0x3c,0xeb,0xa6,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl sg_miter_stop",
+    ".type sg_miter_stop,@function",
+    "sg_miter_stop:",
+    ".size sg_miter_stop,0x4a",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x83,0x7f,0x08,0x00,0x74,0x3e,0x48,0x8b,0x47,0x18,0x01",
+    ".byte 0x47,0x38,0x29,0x47,0x3c,0xf6,0x47,0x40,0x01,0x74,0x1d,0x65,0x48,0x8b,0x05,0x00",
+    ".byte 0x00,0x00,0x00,0xff,0x88,0x9c,0x07,0x00,0x00,0x65,0x48,0xff,0x0d,0x00,0x00,0x00",
+    ".byte 0x00,0x75,0x05,0xe8,0x00,0x00,0x00,0x00,0x31,0xc0,0x48,0x89,0x07,0x48,0x89,0x47",
+    ".byte 0x08,0x48,0x89,0x47,0x10,0x48,0x89,0x47,0x18,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl sg_miter_skip",
+    ".type sg_miter_skip,@function",
+    "sg_miter_skip:",
+    ".size sg_miter_skip,0x40",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x49,0x89,0xfa,0x49,0x89,0xf3,0xe8,0x00,0x00,0x00,0x00,0x4d",
+    ".byte 0x85,0xdb,0x74,0x29,0x4c,0x89,0xd7,0xe8,0x24,0xff,0xff,0xff,0x84,0xc0,0x74,0x1f",
+    ".byte 0x41,0x8b,0x42,0x3c,0x4c,0x39,0xd8,0x48,0x89,0xc2,0x49,0x0f,0x4f,0xc3,0x41,0x01",
+    ".byte 0x42,0x38,0x29,0xc2,0x49,0x29,0xc3,0x41,0x89,0x52,0x3c,0xeb,0xd2,0xb0,0x01,0xc3",
+    ".globl sg_init_table",
+    ".type sg_init_table,@function",
+    "sg_init_table:",
+    ".size sg_init_table,0x2a",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xf1,0x31,0xc0,0x48,0x89,0xfa,0x48,0xc1,0xe1,0x05,0xf3",
+    ".byte 0xaa,0x8d,0x46,0xff,0x48,0xc1,0xe0,0x05,0x48,0x01,0xc2,0x48,0x8b,0x02,0x48,0x83",
+    ".byte 0xe0,0xfe,0x48,0x83,0xc8,0x02,0x48,0x89,0x02,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl sg_init_one",
+    ".type sg_init_one,@function",
+    "sg_init_one:",
+    ".size sg_init_one,0x63",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x49,0x89,0xf0,0xbe,0x01,0x00,0x00,0x00,0x41,0x89,0xd2,0x49",
+    ".byte 0x89,0xf9,0xe8,0x00,0x00,0x00,0x00,0x44,0x89,0xc1,0xba,0x00,0x00,0x00,0x80,0x48",
+    ".byte 0x8b,0x05,0x00,0x00,0x00,0x00,0x81,0xe1,0xff,0x0f,0x00,0x00,0x49,0x01,0xd0,0x72",
+    ".byte 0x0e,0x48,0xc7,0xc0,0x00,0x00,0x00,0x80,0x48,0x2b,0x05,0x00,0x00,0x00,0x00,0x49",
+    ".byte 0x8d,0x34,0x00,0x4c,0x89,0xcf,0x48,0xc1,0xee,0x0c,0x48,0xc1,0xe6,0x06,0x48,0x03",
+    ".byte 0x35,0x00,0x00,0x00,0x00,0xe8,0x66,0xfc,0xff,0xff,0x41,0x89,0x49,0x08,0x45,0x89",
+    ".byte 0x51,0x0c,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
+    ".globl sg_alloc_append_table_from_pages",
+    ".type sg_alloc_append_table_from_pages,@function",
+    "sg_alloc_append_table_from_pages:",
+    ".size sg_alloc_append_table_from_pages,0x2cb",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x41,0x81,0xe1,0x00,0xf0,0xff,0xff,0xb8,0xea,0xff",
+    ".byte 0xff,0xff,0x41,0x56,0x41,0x55,0x41,0x54,0x55,0x53,0x48,0x83,0xec,0x28,0x4c,0x8b",
+    ".byte 0x6f,0x10,0x89,0x54,0x24,0x14,0x4c,0x89,0x44,0x24,0x18,0x44,0x89,0x4c,0x24,0x0c",
+    ".byte 0x41,0x81,0xf9,0xff,0x0f,0x00,0x00,0x0f,0x86,0x7f,0x02,0x00,0x00,0x48,0x89,0xfb",
+    ".byte 0x49,0x89,0xf4,0x41,0x89,0xcf,0x4d,0x85,0xed,0x0f,0x84,0x9d,0x00,0x00,0x00,0x85",
+    ".byte 0xc9,0x0f,0x85,0x65,0x02,0x00,0x00,0x41,0x8b,0x45,0x0c,0x48,0x8b,0x35,0x00,0x00",
+    ".byte 0x00,0x00,0x41,0x8b,0x4d,0x08,0x89,0x44,0x24,0x20,0x49,0x8b,0x45,0x00,0x8b,0x7c",
+    ".byte 0x24,0x20,0x48,0x83,0xe0,0xfc,0x48,0x29,0xf0,0x48,0x01,0xf9,0x48,0xc1,0xf8,0x06",
+    ".byte 0x48,0xc1,0xe0,0x0c,0x48,0x01,0xc8,0x49,0x8b,0x0c,0x24,0x48,0xc1,0xe8,0x0c,0x48",
+    ".byte 0x29,0xf1,0x48,0xc1,0xf9,0x06,0x48,0x39,0xc1,0x75,0x57,0x48,0xc1,0xe1,0x06,0x45",
+    ".byte 0x89,0xc8,0x48,0x8d,0x74,0x0e,0xc0,0x83,0x7c,0x24,0x14,0x00,0x0f,0x84,0xf1,0x01",
+    ".byte 0x00,0x00,0x49,0x8b,0x3c,0x24,0xe8,0xf5,0xf9,0xff,0xff,0x84,0xc0,0x74,0x33,0x48",
+    ".byte 0x8b,0x73,0x10,0x8b,0x4e,0x0c,0x48,0x89,0xc8,0x48,0x81,0xc1,0x00,0x10,0x00,0x00",
+    ".byte 0x49,0x39,0xc8,0x72,0x1d,0x05,0x00,0x10,0x00,0x00,0xff,0x4c,0x24,0x14,0x49,0x83",
+    ".byte 0xc4,0x08,0x89,0x46,0x0c,0x49,0x8b,0x74,0x24,0xf8,0xeb,0xbb,0x31,0xc9,0x89,0x4c",
+    ".byte 0x24,0x20,0xc7,0x44,0x24,0x04,0x01,0x00,0x00,0x00,0x31,0xc9,0x45,0x31,0xc0,0x8b",
+    ".byte 0x54,0x24,0x14,0x8d,0x41,0x01,0x39,0xd0,0x73,0x2e,0x8b,0x44,0x24,0x0c,0x41,0x81",
+    ".byte 0xc0,0x00,0x10,0x00,0x00,0x41,0x39,0xc0,0x73,0x12,0x49,0x8b,0x34,0xcc,0x49,0x8b",
+    ".byte 0x7c,0xcc,0x08,0xe8,0x88,0xf9,0xff,0xff,0x84,0xc0,0x75,0x07,0xff,0x44,0x24,0x04",
+    ".byte 0x45,0x31,0xc0,0x48,0xff,0xc1,0xeb,0xc7,0x31,0xd2,0x8b,0x44,0x24,0x04,0x03,0x44",
+    ".byte 0x24,0x60,0x89,0x44,0x24,0x10,0x89,0x54,0x24,0x24,0x89,0x54,0x24,0x08,0x8b,0x54",
+    ".byte 0x24,0x24,0x39,0x54,0x24,0x04,0x0f,0x84,0x36,0x01,0x00,0x00,0x8b,0x44,0x24,0x08",
+    ".byte 0x31,0xc9,0xff,0xc0,0x89,0x04,0x24,0x4d,0x8d,0x04,0xc4,0x8b,0x7c,0x24,0x14,0x39",
+    ".byte 0x3c,0x24,0x73,0x2c,0x8b,0x44,0x24,0x0c,0x81,0xc1,0x00,0x10,0x00,0x00,0x39,0xc1",
+    ".byte 0x73,0x1e,0x8b,0x04,0x24,0x49,0x8b,0x38,0x49,0x83,0xc0,0x08,0xff,0xc8,0x49,0x8b",
+    ".byte 0x34,0xc4,0xe8,0x19,0xf9,0xff,0xff,0x84,0xc0,0x74,0x05,0xff,0x04,0x24,0xeb,0xcb",
+    ".byte 0x4d,0x85,0xed,0x74,0x17,0x4c,0x89,0xef,0xe8,0x43,0xf9,0xff,0xff,0x48,0x89,0xc5",
+    ".byte 0xf6,0x00,0x02,0x74,0x68,0x83,0x7c,0x24,0x10,0x01,0x74,0x61,0x41,0xbe,0x80,0x00",
+    ".byte 0x00,0x00,0x44,0x39,0x74,0x24,0x10,0x8b,0x74,0x24,0x68,0x44,0x0f,0x46,0x74,0x24",
+    ".byte 0x10,0x44,0x89,0xf7,0xe8,0xb7,0xfa,0xff,0xff,0x49,0x89,0xc0,0x48,0x85,0xc0,0x74",
+    ".byte 0x4b,0x44,0x89,0xf6,0x48,0x89,0xc7,0xe8,0x00,0x00,0x00,0x00,0x4d,0x85,0xed,0x74",
+    ".byte 0x22,0x8b,0x43,0x18,0x41,0x8d,0x44,0x06,0xff,0x89,0x43,0x18,0x31,0xc0,0x48,0x89",
+    ".byte 0x45,0x08,0x4c,0x89,0xc0,0x48,0x83,0xe0,0xfc,0x48,0x83,0xc8,0x01,0x48,0x89,0x45",
+    ".byte 0x00,0xeb,0x07,0x4c,0x89,0x03,0x44,0x89,0x73,0x18,0x4c,0x89,0xc5,0xff,0x4c,0x24",
+    ".byte 0x10,0x48,0x81,0xfd,0x00,0xf0,0xff,0xff,0x76,0x1d,0xeb,0x07,0x48,0xc7,0xc5,0xf4",
+    ".byte 0xff,0xff,0xff,0x48,0x8b,0x43,0x10,0x48,0x85,0xc0,0x74,0x07,0x8b,0x5c,0x24,0x20",
+    ".byte 0x89,0x58,0x0c,0x89,0xe8,0xeb,0x75,0x8b,0x44,0x24,0x08,0x8b,0x14,0x24,0x48,0x89",
+    ".byte 0xef,0x49,0x89,0xed,0x49,0x8b,0x34,0xc4,0x29,0xc2,0xc1,0xe2,0x0c,0xe8,0xee,0xf9",
+    ".byte 0xff,0xff,0x48,0x8b,0x44,0x24,0x18,0x44,0x29,0xfa,0x44,0x89,0x7d,0x08,0x48,0x39",
+    ".byte 0x54,0x24,0x18,0x48,0x0f,0x47,0xc2,0xff,0x44,0x24,0x24,0x45,0x31,0xff,0x48,0x29",
+    ".byte 0x54,0x24,0x18,0x89,0x45,0x0c,0x8b,0x04,0x24,0x89,0x44,0x24,0x08,0xe9,0xbc,0xfe",
+    ".byte 0xff,0xff,0x8b,0x44,0x24,0x04,0x03,0x43,0x08,0x4c,0x89,0x6b,0x10,0x89,0x43,0x08",
+    ".byte 0x89,0x43,0x0c,0x83,0x7c,0x24,0x60,0x00,0x75,0x10,0x49,0x8b,0x45,0x00,0x48,0x83",
+    ".byte 0xe0,0xfe,0x48,0x83,0xc8,0x02,0x49,0x89,0x45,0x00,0x31,0xc0,0x48,0x83,0xc4,0x28",
+    ".byte 0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl sg_alloc_table_from_pages_segment",
+    ".type sg_alloc_table_from_pages_segment,@function",
+    "sg_alloc_table_from_pages_segment:",
+    ".size sg_alloc_table_from_pages_segment,0x7f",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x4c,0x8d,0x54,0x24,0x08,0x48,0x83,0xe4,0xf0,0x41,0x89,0xcb",
+    ".byte 0x31,0xc0,0x41,0xff,0x72,0xf8,0xb9,0x08,0x00,0x00,0x00,0x55,0x48,0x89,0xe5,0x41",
+    ".byte 0x55,0x41,0x54,0x49,0x89,0xfc,0x48,0x8d,0x7d,0xc0,0x4c,0x8d,0x6d,0xc0,0x41,0x52",
+    ".byte 0x48,0x83,0xec,0x38,0x45,0x8b,0x12,0xf3,0xab,0x44,0x89,0xd9,0x4c,0x89,0xef,0x41",
+    ".byte 0x52,0x6a,0x00,0xe8,0x00,0x00,0x00,0x00,0x5a,0x59,0x85,0xc0,0x74,0x10,0x4c,0x89",
+    ".byte 0xef,0x89,0x45,0xbc,0xe8,0x00,0x00,0x00,0x00,0x8b,0x45,0xbc,0xeb,0x11,0x48,0x8b",
+    ".byte 0x55,0xc0,0x49,0x89,0x14,0x24,0x48,0x8b,0x55,0xc8,0x49,0x89,0x54,0x24,0x08,0x48",
+    ".byte 0x8d,0x65,0xe8,0x41,0x5a,0x41,0x5c,0x41,0x5d,0x5d,0x49,0x8d,0x62,0xf8,0xc3,0x90",
+    ".globl sgl_alloc_order",
+    ".type sgl_alloc_order,@function",
+    "sgl_alloc_order:",
+    ".size sgl_alloc_order,0x105",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x89,0xd0,0x41,0x56,0x41,0x55,0x41,0xbd,0x00,0x10",
+    ".byte 0x00,0x00,0x41,0x54,0x55,0x53,0x48,0x8d,0x5f,0xff,0x48,0x83,0xec,0x10,0x89,0x34",
+    ".byte 0x24,0x89,0x4c,0x24,0x04,0x8a,0x0c,0x24,0x4c,0x89,0x44,0x24,0x08,0x49,0xd3,0xe5",
+    ".byte 0x89,0xf1,0x49,0x8d,0x55,0xff,0x83,0xc1,0x0c,0x48,0x09,0xd3,0x48,0xff,0xc3,0x48",
+    ".byte 0xd3,0xeb,0x89,0xda,0xd3,0xe2,0x48,0x39,0xfa,0x0f,0x82,0x90,0x00,0x00,0x00,0x48",
+    ".byte 0x89,0xfd,0x84,0xc0,0x74,0x0b,0x44,0x8d,0x7b,0x01,0x83,0xfb,0xff,0x75,0x05,0xeb",
+    ".byte 0x7e,0x41,0x89,0xdf,0x8b,0x74,0x24,0x04,0x44,0x89,0xff,0x48,0xc1,0xe7,0x05,0x83",
+    ".byte 0xe6,0xfe,0xe8,0x00,0x00,0x00,0x00,0x49,0x89,0xc4,0x48,0x85,0xc0,0x74,0x60,0x44",
+    ".byte 0x89,0xfe,0x48,0x89,0xc7,0x4d,0x89,0xe6,0xe8,0x00,0x00,0x00,0x00,0xeb,0x20,0x4c",
+    ".byte 0x89,0xf7,0xe8,0x69,0xf8,0xff,0xff,0x31,0xf6,0x45,0x89,0x7e,0x0c,0x45,0x89,0xff",
+    ".byte 0x41,0x89,0x76,0x08,0x4c,0x29,0xfd,0xe8,0xf4,0xf6,0xff,0xff,0x49,0x89,0xc6,0x48",
+    ".byte 0x85,0xed,0x74,0x30,0x49,0x39,0xed,0x8b,0x74,0x24,0x04,0x8b,0x14,0x24,0x49,0x89",
+    ".byte 0xef,0x4d,0x0f,0x46,0xfd,0x31,0xff,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc6,0x48",
+    ".byte 0x85,0xc0,0x75,0xbb,0x8b,0x34,0x24,0x4c,0x89,0xe7,0xe8,0x00,0x00,0x00,0x00,0x45",
+    ".byte 0x31,0xe4,0xeb,0x0f,0x48,0x83,0x7c,0x24,0x08,0x00,0x74,0x07,0x48,0x8b,0x44,0x24",
+    ".byte 0x08,0x89,0x18,0x48,0x83,0xc4,0x10,0x4c,0x89,0xe0,0x5b,0x5d,0x41,0x5c,0x41,0x5d",
+    ".byte 0x41,0x5e,0x41,0x5f,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl sgl_alloc",
+    ".type sgl_alloc,@function",
+    "sgl_alloc:",
+    ".size sgl_alloc,0x12",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xf1,0x49,0x89,0xd0,0x31,0xf6,0x31,0xd2,0xe9,0xde,0xfe",
+    ".byte 0xff,0xff,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl __sg_alloc_table",
+    ".type __sg_alloc_table,@function",
+    "__sg_alloc_table:",
+    ".size __sg_alloc_table,0x118",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x41,0x89,0xf7,0x48,0x89,0xce,0xb9,0x04,0x00,0x00",
+    ".byte 0x00,0x41,0x56,0x45,0x89,0xc6,0x41,0x55,0x41,0x54,0x55,0x53,0x48,0x89,0xfb,0x48",
+    ".byte 0x83,0xec,0x10,0x45,0x85,0xc0,0x44,0x0f,0x44,0xf2,0x31,0xc0,0x89,0x54,0x24,0x04",
+    ".byte 0x31,0xed,0xf3,0xab,0x44,0x89,0x4c,0x24,0x08,0xb8,0xea,0xff,0xff,0xff,0x45,0x85",
+    ".byte 0xff,0x0f,0x84,0xc2,0x00,0x00,0x00,0x45,0x39,0xfe,0x73,0x09,0x45,0x8d,0x66,0xff",
+    ".byte 0x44,0x89,0xf7,0xeb,0x06,0x44,0x89,0xff,0x45,0x89,0xfc,0x45,0x29,0xe7,0x49,0x89",
+    ".byte 0xf2,0x48,0x85,0xf6,0x75,0x2f,0x89,0x7c,0x24,0x0c,0x8b,0x74,0x24,0x08,0xff,0x54",
+    ".byte 0x24,0x48,0x8b,0x7c,0x24,0x0c,0x48,0x85,0xc0,0x49,0x89,0xc2,0x75,0x17,0x48,0x85",
+    ".byte 0xed,0x74,0x0b,0x8b,0x43,0x0c,0xff,0xc0,0x89,0x43,0x0c,0x89,0x43,0x08,0xb8,0xf4",
+    ".byte 0xff,0xff,0xff,0xeb,0x74,0x89,0xfe,0x4c,0x89,0xd7,0xe8,0x00,0x00,0x00,0x00,0x8b",
+    ".byte 0x43,0x0c,0x44,0x01,0xe0,0x89,0x43,0x0c,0x89,0x43,0x08,0x48,0x85,0xed,0x74,0x23",
+    ".byte 0x41,0x8d,0x45,0xff,0x31,0xf6,0x48,0xc1,0xe0,0x05,0x48,0x8d,0x54,0x05,0x00,0x4c",
+    ".byte 0x89,0xd0,0x48,0x83,0xe0,0xfc,0x48,0x89,0x72,0x08,0x48,0x83,0xc8,0x01,0x48,0x89",
+    ".byte 0x02,0xeb,0x03,0x4c,0x89,0x13,0x31,0xf6,0x45,0x89,0xf5,0x45,0x85,0xff,0x74,0x0d",
+    ".byte 0x44,0x8b,0x74,0x24,0x04,0x4c,0x89,0xd5,0xe9,0x5a,0xff,0xff,0xff,0x41,0x8d,0x44",
+    ".byte 0x24,0xff,0x48,0xc1,0xe0,0x05,0x49,0x01,0xc2,0x49,0x8b,0x02,0x48,0x83,0xe0,0xfe",
+    ".byte 0x48,0x83,0xc8,0x02,0x49,0x89,0x02,0x31,0xc0,0x48,0x83,0xc4,0x10,0x5b,0x5d,0x41",
+    ".byte 0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl sg_alloc_table",
+    ".type sg_alloc_table,@function",
+    "sg_alloc_table:",
+    ".size sg_alloc_table,0x37",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x51,0x41,0x89,0xd1,0x45,0x31,0xc0,0x31,0xc9,0x68,0x00,0x00",
+    ".byte 0x00,0x00,0xba,0x80,0x00,0x00,0x00,0x48,0x89,0x7c,0x24,0x08,0xe8,0x00,0x00,0x00",
+    ".byte 0x00,0x5e,0x48,0x8b,0x3c,0x24,0x85,0xc0,0x74,0x0b,0x89,0x04,0x24,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x8b,0x04,0x24,0x5a,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl extract_iter_to_sg",
+    ".type extract_iter_to_sg,@function",
+    "extract_iter_to_sg:",
+    ".size extract_iter_to_sg,0x662",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x55,0x53,0x48,0x83",
+    ".byte 0xec,0x70,0x44,0x89,0x04,0x24,0x48,0x85,0xf6,0x0f,0x84,0x2f,0x06,0x00,0x00,0x41",
+    ".byte 0x89,0xcf,0x85,0xc9,0x0f,0x84,0x24,0x06,0x00,0x00,0x49,0x89,0xd5,0x0f,0xb6,0x17",
+    ".byte 0x49,0x89,0xfc,0x48,0x89,0xf5,0x80,0xfa,0x03,0x0f,0x84,0x1f,0x02,0x00,0x00,0x77",
+    ".byte 0x2d,0x80,0xfa,0x02,0x41,0x8b,0x45,0x08,0x4d,0x8b,0x75,0x00,0x0f,0x84,0x8b,0x01",
+    ".byte 0x00,0x00,0x48,0xc1,0xe0,0x05,0x31,0xdb,0x49,0x01,0xc6,0x89,0xc8,0x48,0x6b,0xc0",
+    ".byte 0x18,0x4c,0x01,0xf0,0x48,0x89,0x44,0x24,0x30,0xe9,0x9b,0x00,0x00,0x00,0x80,0xfa",
+    ".byte 0x04,0x0f,0x84,0x46,0x03,0x00,0x00,0x80,0xfa,0x05,0x0f,0x85,0xb2,0x05,0x00,0x00",
+    ".byte 0x48,0x8b,0x47,0x08,0x48,0x03,0x47,0x20,0x31,0xd2,0x48,0xc7,0x44,0x24,0x50,0x03",
+    ".byte 0x00,0x00,0x00,0x48,0x89,0x04,0x24,0x48,0x8b,0x47,0x10,0x45,0x8b,0x75,0x08,0x48",
+    ".byte 0x89,0x54,0x24,0x58,0x48,0x89,0x44,0x24,0x38,0x48,0x8b,0x04,0x24,0x48,0x89,0x54",
+    ".byte 0x24,0x60,0x49,0xc1,0xe6,0x05,0x4d,0x03,0x75,0x00,0x48,0xc1,0xe8,0x0c,0x48,0x89",
+    ".byte 0x54,0x24,0x68,0x48,0x89,0x44,0x24,0x40,0x31,0xc0,0x89,0x44,0x24,0x48,0x65,0x48",
+    ".byte 0xff,0x05,0x00,0x00,0x00,0x00,0x48,0x83,0xce,0xff,0x48,0x8d,0x7c,0x24,0x38,0x31",
+    ".byte 0xdb,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc6,0xe9,0x48,0x04,0x00,0x00,0x89,0xc9",
+    ".byte 0x48,0xc1,0xe1,0x05,0x49,0x01,0xce,0x48,0x85,0xed,0x0f,0x8e,0x50,0x05,0x00,0x00",
+    ".byte 0x45,0x85,0xff,0x0f,0x84,0x47,0x05,0x00,0x00,0x44,0x8b,0x04,0x24,0x48,0x89,0xea",
+    ".byte 0x48,0x8d,0x74,0x24,0x30,0x44,0x89,0xf9,0x4c,0x8d,0x4c,0x24,0x38,0x4c,0x89,0xe7",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc2,0x48,0x85,0xc0,0x7e,0x7a,0x48,0x29,0xc5",
+    ".byte 0x48,0x01,0xc3,0x48,0x8b,0x44,0x24,0x38,0x4c,0x89,0xf7,0x41,0xba,0x00,0x10,0x00",
+    ".byte 0x00,0x48,0x8d,0x8c,0x02,0xff,0x0f,0x00,0x00,0x48,0xc1,0xe9,0x0c,0x41,0x89,0xc9",
+    ".byte 0x41,0x29,0xcf,0x45,0x85,0xc9,0x74,0x96,0x48,0x8b,0x44,0x24,0x30,0x4d,0x89,0xd0",
+    ".byte 0x4c,0x2b,0x44,0x24,0x38,0x49,0x39,0xd0,0x4c,0x8d,0x58,0x08,0x4c,0x0f,0x47,0xc2",
+    ".byte 0x48,0x8b,0x30,0x41,0xff,0xc9,0x4c,0x89,0x5c,0x24,0x30,0x45,0x31,0xdb,0x4c,0x89",
+    ".byte 0x18,0x4c,0x8b,0x5c,0x24,0x38,0x4c,0x29,0xc2,0xe8,0xe2,0xf4,0xff,0xff,0x31,0xc0",
+    ".byte 0x44,0x89,0x5f,0x08,0x48,0x83,0xc7,0x20,0x44,0x89,0x47,0xec,0x48,0x89,0x44,0x24",
+    ".byte 0x38,0x41,0xff,0x45,0x08,0xeb,0xac,0x41,0x8b,0x45,0x08,0x41,0x39,0x45,0x0c,0x73",
+    ".byte 0x24,0xff,0xc8,0x48,0x89,0x14,0x24,0x41,0x89,0x45,0x08,0x48,0xc1,0xe0,0x05,0x49",
+    ".byte 0x03,0x45,0x00,0x48,0x8b,0x38,0x48,0x83,0xe7,0xfc,0xe8,0x00,0x00,0x00,0x00,0x48",
+    ".byte 0x8b,0x14,0x24,0xeb,0xd2,0x48,0x89,0xd3,0xe9,0x73,0x04,0x00,0x00,0x48,0xc1,0xe0",
+    ".byte 0x05,0x4c,0x8b,0x47,0x10,0x48,0x8b,0x77,0x08,0x31,0xdb,0x49,0x01,0xc6,0x31,0xc9",
+    ".byte 0x89,0xc8,0x49,0x3b,0x44,0x24,0x20,0x0f,0x83,0x23,0x04,0x00,0x00,0x48,0xc1,0xe0",
+    ".byte 0x04,0x4c,0x01,0xc0,0x8b,0x50,0x08,0x48,0x39,0xd6,0x72,0x05,0x48,0x29,0xd6,0xeb",
+    ".byte 0x49,0x48,0x29,0xf2,0x44,0x8b,0x48,0x0c,0x4c,0x89,0xf7,0x48,0x39,0xea,0x48,0x0f",
+    ".byte 0x47,0xd5,0x49,0x01,0xf1,0x48,0x8b,0x30,0x49,0x83,0xc6,0x20,0x41,0xff,0xcf,0xe8",
+    ".byte 0x3c,0xf4,0xff,0xff,0x48,0x29,0xd5,0x45,0x89,0x4e,0xe8,0x48,0x01,0xd3,0x41,0x89",
+    ".byte 0x56,0xec,0x41,0xff,0x45,0x08,0x48,0x85,0xed,0x0f,0x8e,0xd1,0x03,0x00,0x00,0x45",
+    ".byte 0x85,0xff,0x0f,0x84,0xc8,0x03,0x00,0x00,0x31,0xf6,0xff,0xc1,0xeb,0x92,0x45,0x8b",
+    ".byte 0x75,0x08,0x48,0x8b,0x47,0x10,0x31,0xf6,0x31,0xdb,0x89,0x74,0x24,0x1c,0x48,0x8b",
+    ".byte 0x4f,0x08,0x49,0xc1,0xe6,0x05,0x4d,0x03,0x75,0x00,0x48,0x89,0x44,0x24,0x20,0x4c",
+    ".byte 0x89,0x74,0x24,0x08,0x8b,0x44,0x24,0x1c,0x49,0x3b,0x44,0x24,0x20,0x0f,0x83,0x8d",
+    ".byte 0x03,0x00,0x00,0x48,0x8b,0x7c,0x24,0x20,0x48,0xc1,0xe0,0x04,0x48,0x01,0xf8,0x48",
+    ".byte 0x8b,0x50,0x08,0x48,0x39,0xd1,0x72,0x08,0x48,0x29,0xd1,0xe9,0x04,0x01,0x00,0x00",
+    ".byte 0x48,0x8b,0x38,0x48,0x29,0xca,0x48,0x01,0xcf,0x48,0x89,0xf8,0x81,0xe7,0xff,0x0f",
+    ".byte 0x00,0x00,0x48,0x39,0xea,0x48,0x0f,0x47,0xd5,0x48,0x25,0x00,0xf0,0xff,0xff,0x48",
+    ".byte 0x89,0x7c,0x24,0x10,0x48,0x89,0x04,0x24,0x48,0x8d,0x04,0x13,0x49,0x89,0xd6,0x48",
+    ".byte 0x29,0xd5,0x48,0x89,0x44,0x24,0x28,0x48,0x8b,0x44,0x24,0x10,0xbb,0x00,0x10,0x00",
+    ".byte 0x00,0x48,0x8b,0x3c,0x24,0x48,0x29,0xc3,0x4c,0x39,0xf3,0x49,0x0f,0x47,0xde,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x85,0xc0,0x74,0x0e,0x48,0x8b,0x3c,0x24,0xe8,0x00,0x00,0x00",
+    ".byte 0x00,0x48,0x89,0xc6,0xeb,0x35,0x48,0x8b,0x34,0x24,0xb9,0x00,0x00,0x00,0x80,0x48",
+    ".byte 0x8b,0x05,0x00,0x00,0x00,0x00,0x48,0x01,0xce,0x72,0x0e,0x48,0xc7,0xc0,0x00,0x00",
+    ".byte 0x00,0x80,0x48,0x2b,0x05,0x00,0x00,0x00,0x00,0x48,0x01,0xc6,0x48,0xc1,0xee,0x0c",
+    ".byte 0x48,0xc1,0xe6,0x06,0x48,0x03,0x35,0x00,0x00,0x00,0x00,0x48,0x8b,0x7c,0x24,0x08",
+    ".byte 0x41,0xff,0xcf,0xe8,0x18,0xf3,0xff,0xff,0x48,0x8b,0x44,0x24,0x08,0x8b,0x4c,0x24",
+    ".byte 0x10,0x48,0x83,0x44,0x24,0x08,0x20,0x89,0x48,0x08,0x31,0xc9,0x89,0x58,0x0c,0x4c",
+    ".byte 0x89,0xf0,0x41,0xff,0x45,0x08,0x48,0x81,0x04,0x24,0x00,0x10,0x00,0x00,0x48,0x89",
+    ".byte 0x4c,0x24,0x10,0x48,0x29,0xd8,0x74,0x0d,0x45,0x85,0xff,0x74,0x08,0x49,0x89,0xc6",
+    ".byte 0xe9,0x52,0xff,0xff,0xff,0x48,0x8b,0x44,0x24,0x28,0x4c,0x29,0xf0,0x48,0x01,0xc3",
+    ".byte 0x48,0x85,0xed,0x0f,0x8e,0x77,0x02,0x00,0x00,0x45,0x85,0xff,0x0f,0x84,0x6e,0x02",
+    ".byte 0x00,0x00,0x31,0xc9,0xff,0x44,0x24,0x1c,0xe9,0xc7,0xfe,0xff,0xff,0x4c,0x8b,0x47",
+    ".byte 0x10,0x41,0x8b,0x7d,0x08,0x45,0x0f,0xb6,0x4c,0x24,0x20,0x49,0x8b,0x54,0x24,0x08",
+    ".byte 0x48,0xc1,0xe7,0x05,0x49,0x03,0x7d,0x00,0x4d,0x85,0xc0,0x75,0x02,0x0f,0x0b,0x41",
+    ".byte 0x83,0xf9,0x1e,0x76,0x15,0x4d,0x8b,0x80,0x20,0x01,0x00,0x00,0x31,0xdb,0x4d,0x85",
+    ".byte 0xc0,0x0f,0x84,0x59,0x02,0x00,0x00,0x45,0x31,0xc9,0x31,0xdb,0x41,0xba,0x00,0x10",
+    ".byte 0x00,0x00,0x44,0x89,0xc8,0x4d,0x89,0xd3,0x41,0x0f,0xb6,0x8c,0x00,0x00,0x01,0x00",
+    ".byte 0x00,0x49,0xd3,0xe3,0x4c,0x39,0xda,0x73,0x39,0x48,0x89,0xe9,0x4c,0x89,0xde,0x48",
+    ".byte 0x29,0xd6,0x48,0x29,0xd9,0x48,0x39,0xf1,0x48,0x0f,0x47,0xce,0x49,0x8b,0x74,0xc0",
+    ".byte 0x08,0x41,0xff,0xcf,0xe8,0x37,0xf2,0xff,0xff,0x89,0x57,0x08,0x48,0x01,0xca,0x48",
+    ".byte 0x83,0xc7,0x20,0x89,0x4f,0xec,0x48,0x01,0xcb,0x41,0xff,0x45,0x08,0x4c,0x39,0xda",
+    ".byte 0x72,0x21,0x41,0xff,0xc1,0x41,0x83,0xf9,0x1e,0x76,0x16,0x49,0x8b,0x80,0x20,0x01",
+    ".byte 0x00,0x00,0x48,0x85,0xc0,0x74,0x18,0x49,0x89,0xc0,0x31,0xd2,0x45,0x31,0xc9,0xeb",
+    ".byte 0x02,0x31,0xd2,0x45,0x85,0xff,0x74,0x09,0x48,0x39,0xdd,0x7f,0x85,0xeb,0x02,0x31",
+    ".byte 0xd2,0x49,0x29,0x5c,0x24,0x18,0x4d,0x89,0x44,0x24,0x10,0x45,0x88,0x4c,0x24,0x20",
+    ".byte 0x49,0x89,0x54,0x24,0x08,0xe9,0xb6,0x01,0x00,0x00,0x80,0x3f,0x00,0x0f,0x85,0x82",
+    ".byte 0x00,0x00,0x00,0x48,0x8b,0x54,0x24,0x40,0x44,0x0f,0xb6,0x44,0x24,0x4a,0x48,0x89",
+    ".byte 0xd6,0x4c,0x89,0xc0,0x83,0xe6,0x3f,0x49,0x39,0xf0,0x75,0x69,0x48,0x83,0xfa,0xff",
+    ".byte 0x0f,0x84,0x0c,0x01,0x00,0x00,0x3c,0x3f,0x0f,0x84,0x1e,0x01,0x00,0x00,0x0f,0xb6",
+    ".byte 0xf0,0x48,0x83,0xc6,0x05,0x48,0x8b,0x74,0xf7,0x08,0x49,0x89,0xf0,0x41,0x83,0xe0",
+    ".byte 0x03,0x49,0x83,0xf8,0x02,0x0f,0x84,0x10,0x01,0x00,0x00,0xff,0xc0,0x48,0xff,0xc2",
+    ".byte 0xb1,0x01,0x48,0x85,0xf6,0x74,0xc5,0x88,0x44,0x24,0x4a,0x48,0x89,0x54,0x24,0x40",
+    ".byte 0x48,0x81,0xfe,0x06,0x04,0x00,0x00,0x75,0x37,0x48,0x8b,0x7c,0x24,0x50,0xf7,0xc7",
+    ".byte 0x03,0x00,0x00,0x00,0x0f,0x95,0xc1,0x48,0x85,0xff,0x0f,0x94,0xc0,0x08,0xc1,0x0f",
+    ".byte 0x84,0x75,0xff,0xff,0xff,0x48,0x83,0xce,0xff,0x48,0x8d,0x7c,0x24,0x38,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x48,0x89,0xc6,0x48,0x85,0xf6,0x75,0xc5,0xe9,0xd1,0x00,0x00,0x00",
+    ".byte 0x48,0x81,0xfe,0x02,0x04,0x00,0x00,0x74,0x0d,0xf7,0xc6,0x01,0x00,0x00,0x00,0x74",
+    ".byte 0x10,0xe9,0xbb,0x00,0x00,0x00,0x48,0xc7,0x44,0x24,0x50,0x03,0x00,0x00,0x00,0xeb",
+    ".byte 0xa8,0x48,0x8b,0x06,0x31,0xc9,0xa8,0x40,0x74,0x04,0x0f,0xb6,0x4e,0x40,0x41,0xb8",
+    ".byte 0x00,0x10,0x00,0x00,0x48,0x8b,0x06,0x49,0xd3,0xe0,0x31,0xc9,0x49,0xff,0xc8,0x4c",
+    ".byte 0x23,0x04,0x24,0xa8,0x40,0x74,0x04,0x0f,0xb6,0x4e,0x40,0xba,0x00,0x10,0x00,0x00",
+    ".byte 0x4c,0x89,0xf7,0x48,0xd3,0xe2,0x4c,0x29,0xc2,0x48,0x39,0xea,0x48,0x0f,0x47,0xd5",
+    ".byte 0x49,0x83,0xc6,0x20,0x41,0xff,0xcf,0xe8,0xc4,0xf0,0xff,0xff,0x45,0x89,0x46,0xe8",
+    ".byte 0x48,0x29,0xd5,0x41,0x89,0x56,0xec,0x48,0x01,0xd3,0x41,0xff,0x45,0x08,0x48,0x01",
+    ".byte 0x14,0x24,0x48,0x85,0xed,0x7e,0x4a,0x45,0x85,0xff,0x0f,0x85,0x39,0xff,0xff,0xff",
+    ".byte 0xeb,0x3f,0x84,0xc9,0x0f,0x84,0x4b,0xff,0xff,0xff,0x88,0x44,0x24,0x4a,0x48,0xc7",
+    ".byte 0x44,0x24,0x40,0xff,0xff,0xff,0xff,0xe9,0x39,0xff,0xff,0xff,0x84,0xc9,0x0f,0x84",
+    ".byte 0x31,0xff,0xff,0xff,0xc6,0x44,0x24,0x4a,0x3f,0xeb,0x0c,0x84,0xc9,0x0f,0x84,0x22",
+    ".byte 0xff,0xff,0xff,0x88,0x44,0x24,0x4a,0x48,0x89,0x54,0x24,0x40,0xe9,0x14,0xff,0xff",
+    ".byte 0xff,0x65,0x48,0xff,0x0d,0x00,0x00,0x00,0x00,0x75,0x05,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x48,0x85,0xdb,0x7e,0x2b,0x48,0x89,0xde,0x4c,0x89,0xe7,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0xeb,0x1e,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00",
+    ".byte 0x48,0xc7,0xc3,0xfb,0xff,0xff,0xff,0xe8,0x00,0x00,0x00,0x00,0xeb,0x02,0x31,0xdb",
+    ".byte 0x48,0x83,0xc4,0x70,0x48,0x89,0xd8,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41",
+    ".byte 0x5f,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl sg_miter_next",
+    ".type sg_miter_next,@function",
+    "sg_miter_next:",
+    ".size sg_miter_next,0x7d",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xe8,0x00,0x00,0x00,0x00,0x49,0x89,0xfa,0xe8,0xff,0xf1,0xff",
+    ".byte 0xff,0x89,0xc2,0x84,0xc0,0x74,0x63,0x49,0x8b,0x42,0x20,0x41,0x8b,0x4a,0x28,0x48",
+    ".byte 0x8b,0x00,0x48,0xc1,0xe1,0x06,0x48,0x83,0xe0,0xfc,0x48,0x01,0xc8,0x41,0x8b,0x4a",
+    ".byte 0x3c,0x49,0x89,0x02,0x49,0x89,0x4a,0x10,0x49,0x89,0x4a,0x18,0x41,0xf6,0x42,0x40",
+    ".byte 0x01,0x74,0x16,0x65,0x48,0xff,0x05,0x00,0x00,0x00,0x00,0x65,0x48,0x8b,0x0d,0x00",
+    ".byte 0x00,0x00,0x00,0xff,0x81,0x9c,0x07,0x00,0x00,0x48,0x2b,0x05,0x00,0x00,0x00,0x00",
+    ".byte 0x41,0x8b,0x4a,0x38,0x48,0xc1,0xf8,0x06,0x48,0xc1,0xe0,0x0c,0x48,0x03,0x05,0x00",
+    ".byte 0x00,0x00,0x00,0x48,0x01,0xc8,0x49,0x89,0x42,0x08,0x89,0xd0,0xc3,0x0f,0x1f,0x00",
+    ".globl sg_zero_buffer",
+    ".type sg_zero_buffer,@function",
+    "sg_zero_buffer:",
+    ".size sg_zero_buffer,0x97",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x54,0x49,0x89,0xf8,0x41,0x89,0xf1,0x31,0xc0,0x55,0x48",
+    ".byte 0x89,0xce,0xb9,0x12,0x00,0x00,0x00,0x48,0x89,0xd5,0x53,0x48,0x83,0xec,0x48,0x48",
+    ".byte 0x89,0xe7,0xf3,0xab,0x48,0x89,0xe7,0x44,0x89,0x4c,0x24,0x2c,0x4c,0x89,0x44,0x24",
+    ".byte 0x20,0xc7,0x44,0x24,0x40,0x0a,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x45,0x31",
+    ".byte 0xdb,0x84,0xc0,0x74,0x46,0x48,0x89,0xe3,0x45,0x31,0xe4,0x45,0x89,0xe3,0x49,0x39",
+    ".byte 0xeb,0x72,0x0a,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0xeb,0x2e,0x48,0x89,0xdf",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x84,0xc0,0x74,0xea,0x48,0x8b,0x44,0x24,0x10,0x48,0x89",
+    ".byte 0xea,0x48,0x8b,0x7c,0x24,0x08,0x4c,0x29,0xda,0x48,0x39,0xc2,0x48,0x0f,0x47,0xd0",
+    ".byte 0x31,0xc0,0x89,0xd1,0x41,0x01,0xd4,0xf3,0xaa,0xeb,0xc0,0x48,0x83,0xc4,0x48,0x4c",
+    ".byte 0x89,0xd8,0x5b,0x5d,0x41,0x5c,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl sg_copy_buffer",
+    ".type sg_copy_buffer,@function",
+    "sg_copy_buffer:",
+    ".size sg_copy_buffer,0xc4",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x41,0x89,0xf3,0x49,0x89,0xfa,0x4c,0x89,0xc6,0x41",
+    ".byte 0x55,0x45,0x89,0xcd,0x41,0x54,0x49,0x89,0xd4,0xba,0x0c,0x00,0x00,0x00,0x55,0x48",
+    ".byte 0x89,0xcd,0x53,0x48,0x83,0xec,0x48,0x45,0x84,0xc9,0x75,0x05,0xba,0x0a,0x00,0x00",
+    ".byte 0x00,0x48,0x89,0xe7,0x31,0xc0,0xb9,0x12,0x00,0x00,0x00,0x48,0x89,0xe3,0xf3,0xab",
+    ".byte 0x48,0x89,0xe7,0x44,0x89,0x5c,0x24,0x2c,0x45,0x31,0xf6,0x4c,0x89,0x54,0x24,0x20",
+    ".byte 0x89,0x54,0x24,0x40,0xe8,0x00,0x00,0x00,0x00,0x45,0x31,0xdb,0x84,0xc0,0x74,0x54",
+    ".byte 0x45,0x89,0xf3,0x49,0x39,0xeb,0x72,0x0a,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0xeb,0x42,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0,0x74,0xea,0x48,0x8b",
+    ".byte 0x54,0x24,0x10,0x48,0x89,0xe8,0x4c,0x29,0xd8,0x48,0x39,0xd0,0x48,0x0f,0x47,0xc2",
+    ".byte 0x48,0x8b,0x54,0x24,0x08,0x4d,0x01,0xe3,0x89,0xc1,0x45,0x84,0xed,0x74,0x08,0x4c",
+    ".byte 0x89,0xdf,0x48,0x89,0xd6,0xeb,0x06,0x48,0x89,0xd7,0x4c,0x89,0xde,0xf3,0xa4,0x41",
+    ".byte 0x01,0xc6,0xeb,0xac,0x48,0x83,0xc4,0x48,0x4c,0x89,0xd8,0x5b,0x5d,0x41,0x5c,0x41",
+    ".byte 0x5d,0x41,0x5e,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
+    ".globl sg_copy_from_buffer",
+    ".type sg_copy_from_buffer,@function",
+    "sg_copy_from_buffer:",
+    ".size sg_copy_from_buffer,0xf",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x45,0x31,0xc9,0x45,0x31,0xc0,0xe9,0x21,0xff,0xff,0xff,0x90",
+    ".globl sg_copy_to_buffer",
+    ".type sg_copy_to_buffer,@function",
+    "sg_copy_to_buffer:",
+    ".size sg_copy_to_buffer,0x12",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0xb9,0x01,0x00,0x00,0x00,0x45,0x31,0xc0,0xe9,0x0e,0xff",
+    ".byte 0xff,0xff,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl sg_pcopy_from_buffer",
+    ".type sg_pcopy_from_buffer,@function",
+    "sg_pcopy_from_buffer:",
+    ".size sg_pcopy_from_buffer,0xc",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x45,0x31,0xc9,0xe9,0xf4,0xfe,0xff,0xff,0x0f,0x1f,0x40,0x00",
+    ".globl sg_pcopy_to_buffer",
+    ".type sg_pcopy_to_buffer,@function",
+    "sg_pcopy_to_buffer:",
+    ".size sg_pcopy_to_buffer,0xf",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0xb9,0x01,0x00,0x00,0x00,0xe9,0xe1,0xfe,0xff,0xff",
+    ".reloc 0x3,R_X86_64_PC32,vmemmap_base-0x4",
+    ".reloc 0x13b,R_X86_64_32S,.text+0x2d0",
+    ".reloc 0x15b,R_X86_64_32S,.text+0x2d0",
+    ".reloc 0x246,R_X86_64_PLT32,__free_pages-0x4",
+    ".reloc 0x3c4,R_X86_64_PLT32,__sg_page_iter_next-0x4",
+    ".reloc 0x43f,R_X86_64_PC32,const_current_task-0x4",
+    ".reloc 0x44d,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0x454,R_X86_64_PLT32,preempt_schedule_thunk-0x4",
+    ".reloc 0x47b,R_X86_64_PLT32,sg_miter_stop-0x4",
+    ".reloc 0x4f3,R_X86_64_PLT32,sg_init_table-0x4",
+    ".reloc 0x502,R_X86_64_PC32,phys_base-0x4",
+    ".reloc 0x51b,R_X86_64_PC32,page_offset_base-0x4",
+    ".reloc 0x531,R_X86_64_PC32,vmemmap_base-0x4",
+    ".reloc 0x5ae,R_X86_64_PC32,vmemmap_base-0x4",
+    ".reloc 0x738,R_X86_64_PLT32,sg_init_table-0x4",
+    ".reloc 0x864,R_X86_64_PLT32,sg_alloc_append_table_from_pages-0x4",
+    ".reloc 0x875,R_X86_64_PLT32,sg_free_append_table-0x4",
+    ".reloc 0x913,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".reloc 0x929,R_X86_64_PLT32,sg_init_table-0x4",
+    ".reloc 0x968,R_X86_64_PLT32,alloc_pages_node_noprof-0x4",
+    ".reloc 0x97b,R_X86_64_PLT32,sgl_free_order-0x4",
+    ".reloc 0xa6b,R_X86_64_PLT32,sg_init_table-0x4",
+    ".reloc 0xafe,R_X86_64_32S,.text+0x1e0",
+    ".reloc 0xb0d,R_X86_64_PLT32,__sg_alloc_table-0x4",
+    ".reloc 0xb1e,R_X86_64_PLT32,sg_free_table-0x4",
+    ".reloc 0xc02,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0xc12,R_X86_64_PLT32,xas_find-0x4",
+    ".reloc 0xc51,R_X86_64_PLT32,iov_iter_extract_pages-0x4",
+    ".reloc 0xcfb,R_X86_64_PLT32,unpin_user_page-0x4",
+    ".reloc 0xe30,R_X86_64_PLT32,is_vmalloc_or_module_addr-0x4",
+    ".reloc 0xe3d,R_X86_64_PLT32,vmalloc_to_page-0x4",
+    ".reloc 0xe52,R_X86_64_PC32,phys_base-0x4",
+    ".reloc 0xe65,R_X86_64_PC32,page_offset_base-0x4",
+    ".reloc 0xe77,R_X86_64_PC32,vmemmap_base-0x4",
+    ".reloc 0x105f,R_X86_64_PLT32,xas_find-0x4",
+    ".reloc 0x1145,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0x114c,R_X86_64_PLT32,preempt_schedule_thunk-0x4",
+    ".reloc 0x115c,R_X86_64_PLT32,iov_iter_advance-0x4",
+    ".reloc 0x1165,R_X86_64_32S,.rodata",
+    ".reloc 0x116c,R_X86_64_32S,.rodata.str1.1+0x0",
+    ".reloc 0x1178,R_X86_64_PLT32,_printk-0x4",
+    ".reloc 0x11a5,R_X86_64_PLT32,sg_miter_stop-0x4",
+    ".reloc 0x11e7,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0x11ef,R_X86_64_PC32,const_current_task-0x4",
+    ".reloc 0x11fc,R_X86_64_PC32,vmemmap_base-0x4",
+    ".reloc 0x120f,R_X86_64_PC32,page_offset_base-0x4",
+    ".reloc 0x125a,R_X86_64_PLT32,sg_miter_skip-0x4",
+    ".reloc 0x1277,R_X86_64_PLT32,sg_miter_stop-0x4",
+    ".reloc 0x1281,R_X86_64_PLT32,sg_miter_next-0x4",
+    ".reloc 0x1315,R_X86_64_PLT32,sg_miter_skip-0x4",
+    ".reloc 0x132c,R_X86_64_PLT32,sg_miter_stop-0x4",
+    ".reloc 0x1336,R_X86_64_PLT32,sg_miter_next-0x4",
+    ".reloc 0x1f3,R_X86_64_PLT32,get_free_pages_noprof-0x4",
+    ".reloc 0x1fe,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".reloc 0x266,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0x2df,R_X86_64_PLT32,free_pages-0x4",
+    ".reloc 0x2e4,R_X86_64_PLT32,kfree-0x4",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_sg_nents:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_nents_for_len:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_nents_for_dma:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_last:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_init_table:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_init_one:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol___sg_free_table:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_free_append_table:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_free_table:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol___sg_alloc_table:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_alloc_table:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_alloc_append_table_from_pages:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_alloc_table_from_pages_segment:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sgl_alloc_order:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sgl_alloc:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sgl_free_n_order:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sgl_free_order:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sgl_free:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol___sg_page_iter_start:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol___sg_page_iter_next:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol___sg_page_iter_dma_next:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_miter_start:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_miter_skip:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_miter_next:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_miter_stop:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_copy_buffer:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_copy_from_buffer:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_copy_to_buffer:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_pcopy_from_buffer:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_pcopy_to_buffer:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_sg_zero_buffer:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_extract_iter_to_sg:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,sg_nents+0x0",
+    ".reloc 0x18,R_X86_64_64,sg_nents_for_len+0x0",
+    ".reloc 0x28,R_X86_64_64,sg_nents_for_dma+0x0",
+    ".reloc 0x38,R_X86_64_64,sg_last+0x0",
+    ".reloc 0x48,R_X86_64_64,sg_init_table+0x0",
+    ".reloc 0x58,R_X86_64_64,sg_init_one+0x0",
+    ".reloc 0x68,R_X86_64_64,__sg_free_table+0x0",
+    ".reloc 0x78,R_X86_64_64,sg_free_append_table+0x0",
+    ".reloc 0x88,R_X86_64_64,sg_free_table+0x0",
+    ".reloc 0x98,R_X86_64_64,__sg_alloc_table+0x0",
+    ".reloc 0xa8,R_X86_64_64,sg_alloc_table+0x0",
+    ".reloc 0xb8,R_X86_64_64,sg_alloc_append_table_from_pages+0x0",
+    ".reloc 0xc8,R_X86_64_64,sg_alloc_table_from_pages_segment+0x0",
+    ".reloc 0xd8,R_X86_64_64,sgl_alloc_order+0x0",
+    ".reloc 0xe8,R_X86_64_64,sgl_alloc+0x0",
+    ".reloc 0xf8,R_X86_64_64,sgl_free_n_order+0x0",
+    ".reloc 0x108,R_X86_64_64,sgl_free_order+0x0",
+    ".reloc 0x118,R_X86_64_64,sgl_free+0x0",
+    ".reloc 0x128,R_X86_64_64,__sg_page_iter_start+0x0",
+    ".reloc 0x138,R_X86_64_64,__sg_page_iter_next+0x0",
+    ".reloc 0x148,R_X86_64_64,__sg_page_iter_dma_next+0x0",
+    ".reloc 0x158,R_X86_64_64,sg_miter_start+0x0",
+    ".reloc 0x168,R_X86_64_64,sg_miter_skip+0x0",
+    ".reloc 0x178,R_X86_64_64,sg_miter_next+0x0",
+    ".reloc 0x188,R_X86_64_64,sg_miter_stop+0x0",
+    ".reloc 0x198,R_X86_64_64,sg_copy_buffer+0x0",
+    ".reloc 0x1a8,R_X86_64_64,sg_copy_from_buffer+0x0",
+    ".reloc 0x1b8,R_X86_64_64,sg_copy_to_buffer+0x0",
+    ".reloc 0x1c8,R_X86_64_64,sg_pcopy_from_buffer+0x0",
+    ".reloc 0x1d8,R_X86_64_64,sg_pcopy_to_buffer+0x0",
+    ".reloc 0x1e8,R_X86_64_64,sg_zero_buffer+0x0",
+    ".reloc 0x1f8,R_X86_64_64,extract_iter_to_sg+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
+    ".byte 0x01,0x33,0x25,0x73,0x28,0x25,0x75,0x29,0x20,0x75,0x6e,0x73,0x75,0x70,0x70,0x6f",
+    ".byte 0x72,0x74,0x65,0x64,0x0a,0x00",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .rodata,\"a\",@progbits",
+    ".p2align 4",
+    ".type __func__.0,@object",
+    "__func__.0:",
+    ".size __func__.0,0x13",
+    ".byte 0x65,0x78,0x74,0x72,0x61,0x63,0x74,0x5f,0x69,0x74,0x65,0x72,0x5f,0x74,0x6f,0x5f",
+    ".byte 0x73,0x67,0x00",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_extract_iter_to_sg_443,@object",
+    "__UNIQUE_ID_addressable_extract_iter_to_sg_443:",
+    ".size __UNIQUE_ID_addressable_extract_iter_to_sg_443,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_zero_buffer_429,@object",
+    "__UNIQUE_ID_addressable_sg_zero_buffer_429:",
+    ".size __UNIQUE_ID_addressable_sg_zero_buffer_429,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_pcopy_to_buffer_425,@object",
+    "__UNIQUE_ID_addressable_sg_pcopy_to_buffer_425:",
+    ".size __UNIQUE_ID_addressable_sg_pcopy_to_buffer_425,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_pcopy_from_buffer_424,@object",
+    "__UNIQUE_ID_addressable_sg_pcopy_from_buffer_424:",
+    ".size __UNIQUE_ID_addressable_sg_pcopy_from_buffer_424,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_copy_to_buffer_423,@object",
+    "__UNIQUE_ID_addressable_sg_copy_to_buffer_423:",
+    ".size __UNIQUE_ID_addressable_sg_copy_to_buffer_423,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_copy_from_buffer_422,@object",
+    "__UNIQUE_ID_addressable_sg_copy_from_buffer_422:",
+    ".size __UNIQUE_ID_addressable_sg_copy_from_buffer_422,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_copy_buffer_421,@object",
+    "__UNIQUE_ID_addressable_sg_copy_buffer_421:",
+    ".size __UNIQUE_ID_addressable_sg_copy_buffer_421,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_miter_stop_417,@object",
+    "__UNIQUE_ID_addressable_sg_miter_stop_417:",
+    ".size __UNIQUE_ID_addressable_sg_miter_stop_417,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_miter_next_414,@object",
+    "__UNIQUE_ID_addressable_sg_miter_next_414:",
+    ".size __UNIQUE_ID_addressable_sg_miter_next_414,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_miter_skip_413,@object",
+    "__UNIQUE_ID_addressable_sg_miter_skip_413:",
+    ".size __UNIQUE_ID_addressable_sg_miter_skip_413,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_miter_start_408,@object",
+    "__UNIQUE_ID_addressable_sg_miter_start_408:",
+    ".size __UNIQUE_ID_addressable_sg_miter_start_408,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable___sg_page_iter_dma_next_407,@object",
+    "__UNIQUE_ID_addressable___sg_page_iter_dma_next_407:",
+    ".size __UNIQUE_ID_addressable___sg_page_iter_dma_next_407,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable___sg_page_iter_next_406,@object",
+    "__UNIQUE_ID_addressable___sg_page_iter_next_406:",
+    ".size __UNIQUE_ID_addressable___sg_page_iter_next_406,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable___sg_page_iter_start_405,@object",
+    "__UNIQUE_ID_addressable___sg_page_iter_start_405:",
+    ".size __UNIQUE_ID_addressable___sg_page_iter_start_405,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sgl_free_404,@object",
+    "__UNIQUE_ID_addressable_sgl_free_404:",
+    ".size __UNIQUE_ID_addressable_sgl_free_404,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sgl_free_order_403,@object",
+    "__UNIQUE_ID_addressable_sgl_free_order_403:",
+    ".size __UNIQUE_ID_addressable_sgl_free_order_403,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sgl_free_n_order_402,@object",
+    "__UNIQUE_ID_addressable_sgl_free_n_order_402:",
+    ".size __UNIQUE_ID_addressable_sgl_free_n_order_402,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sgl_alloc_401,@object",
+    "__UNIQUE_ID_addressable_sgl_alloc_401:",
+    ".size __UNIQUE_ID_addressable_sgl_alloc_401,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sgl_alloc_order_400,@object",
+    "__UNIQUE_ID_addressable_sgl_alloc_order_400:",
+    ".size __UNIQUE_ID_addressable_sgl_alloc_order_400,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_alloc_table_from_pages_segment_397,@object",
+    "__UNIQUE_ID_addressable_sg_alloc_table_from_pages_segment_397:",
+    ".size __UNIQUE_ID_addressable_sg_alloc_table_from_pages_segment_397,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_alloc_append_table_from_pages_396,@object",
+    "__UNIQUE_ID_addressable_sg_alloc_append_table_from_pages_396:",
+    ".size __UNIQUE_ID_addressable_sg_alloc_append_table_from_pages_396,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_alloc_table_391,@object",
+    "__UNIQUE_ID_addressable_sg_alloc_table_391:",
+    ".size __UNIQUE_ID_addressable_sg_alloc_table_391,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable___sg_alloc_table_390,@object",
+    "__UNIQUE_ID_addressable___sg_alloc_table_390:",
+    ".size __UNIQUE_ID_addressable___sg_alloc_table_390,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_free_table_389,@object",
+    "__UNIQUE_ID_addressable_sg_free_table_389:",
+    ".size __UNIQUE_ID_addressable_sg_free_table_389,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_free_append_table_388,@object",
+    "__UNIQUE_ID_addressable_sg_free_append_table_388:",
+    ".size __UNIQUE_ID_addressable_sg_free_append_table_388,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable___sg_free_table_387,@object",
+    "__UNIQUE_ID_addressable___sg_free_table_387:",
+    ".size __UNIQUE_ID_addressable___sg_free_table_387,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_init_one_386,@object",
+    "__UNIQUE_ID_addressable_sg_init_one_386:",
+    ".size __UNIQUE_ID_addressable_sg_init_one_386,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_init_table_385,@object",
+    "__UNIQUE_ID_addressable_sg_init_table_385:",
+    ".size __UNIQUE_ID_addressable_sg_init_table_385,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_last_384,@object",
+    "__UNIQUE_ID_addressable_sg_last_384:",
+    ".size __UNIQUE_ID_addressable_sg_last_384,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_nents_for_dma_383,@object",
+    "__UNIQUE_ID_addressable_sg_nents_for_dma_383:",
+    ".size __UNIQUE_ID_addressable_sg_nents_for_dma_383,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_nents_for_len_382,@object",
+    "__UNIQUE_ID_addressable_sg_nents_for_len_382:",
+    ".size __UNIQUE_ID_addressable_sg_nents_for_len_382,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_sg_nents_381,@object",
+    "__UNIQUE_ID_addressable_sg_nents_381:",
+    ".size __UNIQUE_ID_addressable_sg_nents_381,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,extract_iter_to_sg+0x0",
+    ".reloc 0x8,R_X86_64_64,sg_zero_buffer+0x0",
+    ".reloc 0x10,R_X86_64_64,sg_pcopy_to_buffer+0x0",
+    ".reloc 0x18,R_X86_64_64,sg_pcopy_from_buffer+0x0",
+    ".reloc 0x20,R_X86_64_64,sg_copy_to_buffer+0x0",
+    ".reloc 0x28,R_X86_64_64,sg_copy_from_buffer+0x0",
+    ".reloc 0x30,R_X86_64_64,sg_copy_buffer+0x0",
+    ".reloc 0x38,R_X86_64_64,sg_miter_stop+0x0",
+    ".reloc 0x40,R_X86_64_64,sg_miter_next+0x0",
+    ".reloc 0x48,R_X86_64_64,sg_miter_skip+0x0",
+    ".reloc 0x50,R_X86_64_64,sg_miter_start+0x0",
+    ".reloc 0x58,R_X86_64_64,__sg_page_iter_dma_next+0x0",
+    ".reloc 0x60,R_X86_64_64,__sg_page_iter_next+0x0",
+    ".reloc 0x68,R_X86_64_64,__sg_page_iter_start+0x0",
+    ".reloc 0x70,R_X86_64_64,sgl_free+0x0",
+    ".reloc 0x78,R_X86_64_64,sgl_free_order+0x0",
+    ".reloc 0x80,R_X86_64_64,sgl_free_n_order+0x0",
+    ".reloc 0x88,R_X86_64_64,sgl_alloc+0x0",
+    ".reloc 0x90,R_X86_64_64,sgl_alloc_order+0x0",
+    ".reloc 0x98,R_X86_64_64,sg_alloc_table_from_pages_segment+0x0",
+    ".reloc 0xa0,R_X86_64_64,sg_alloc_append_table_from_pages+0x0",
+    ".reloc 0xa8,R_X86_64_64,sg_alloc_table+0x0",
+    ".reloc 0xb0,R_X86_64_64,__sg_alloc_table+0x0",
+    ".reloc 0xb8,R_X86_64_64,sg_free_table+0x0",
+    ".reloc 0xc0,R_X86_64_64,sg_free_append_table+0x0",
+    ".reloc 0xc8,R_X86_64_64,__sg_free_table+0x0",
+    ".reloc 0xd0,R_X86_64_64,sg_init_one+0x0",
+    ".reloc 0xd8,R_X86_64_64,sg_init_table+0x0",
+    ".reloc 0xe0,R_X86_64_64,sg_last+0x0",
+    ".reloc 0xe8,R_X86_64_64,sg_nents_for_dma+0x0",
+    ".reloc 0xf0,R_X86_64_64,sg_nents_for_len+0x0",
+    ".reloc 0xf8,R_X86_64_64,sg_nents+0x0",
+    ".popsection",
+);

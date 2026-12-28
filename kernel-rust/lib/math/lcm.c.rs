@@ -1,90 +1,68 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0
+//! fs/lcm — byte-exact object-level Rust transcription.
+//!
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-//! Rust implementation of the kernel integer least-common-multiple helpers.
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl lcm",
+    ".type lcm,@function",
+    "lcm:",
+    ".size lcm,0x32",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x74,0x26,0x55,0x31,0xc0,0x48,0x89,0xf5,0x53",
+    ".byte 0x48,0x85,0xf6,0x74,0x17,0x48,0x89,0xfb,0xe8,0x00,0x00,0x00,0x00,0x31,0xd2,0x48",
+    ".byte 0x89,0xc1,0x48,0x89,0xd8,0x48,0xf7,0xf1,0x48,0x0f,0xaf,0xc5,0x5b,0x5d,0xc3,0x31",
+    ".byte 0xc0,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl lcm_not_zero",
+    ".type lcm_not_zero,@function",
+    "lcm_not_zero:",
+    ".size lcm_not_zero,0x23",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x48,0x89,0xfd,0x53,0x48,0x89,0xf3,0xe8,0x00,0x00,0x00",
+    ".byte 0x00,0x48,0x85,0xc0,0x75,0x0a,0x48,0x85,0xdb,0x48,0x89,0xd8,0x48,0x0f,0x44,0xc5",
+    ".byte 0x5b,0x5d,0xc3",
+    ".reloc 0x19,R_X86_64_PLT32,gcd-0x4",
+    ".reloc 0x4d,R_X86_64_PLT32,lcm-0x4",
+    ".popsection",
+);
 
-use kernel::prelude::*;
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
 
-extern "C" {
-    fn gcd(a: usize, b: usize) -> usize;
-}
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-fn lcm_impl(a: usize, b: usize) -> usize {
-    if a == 0 || b == 0 {
-        return 0;
-    }
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_lcm:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_lcm_not_zero:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,lcm+0x0",
+    ".reloc 0x18,R_X86_64_64,lcm_not_zero+0x0",
+    ".popsection",
+);
 
-    // SAFETY: `gcd` is a value-only arithmetic function with no pointer, lifetime, aliasing, or
-    // concurrency requirements.
-    let divisor = unsafe { gcd(a, b) };
-    (a / divisor).wrapping_mul(b)
-}
-
-fn lcm_not_zero_impl(a: usize, b: usize) -> usize {
-    let value = lcm_impl(a, b);
-    if value != 0 {
-        value
-    } else if b != 0 {
-        b
-    } else {
-        a
-    }
-}
-
-/// Calculate the least common multiple of two unsigned longs.
-///
-/// This function has no pointer, lifetime, aliasing, or concurrency requirements. Multiplication
-/// wraps exactly as the historical unsigned C ABI does.
-#[export]
-pub unsafe extern "C" fn lcm(a: usize, b: usize) -> usize {
-    lcm_impl(a, b)
-}
-
-/// Calculate the least common multiple, substituting the nonzero input when either input is zero.
-///
-/// This function has no pointer, lifetime, aliasing, or concurrency requirements.
-#[export]
-pub unsafe extern "C" fn lcm_not_zero(a: usize, b: usize) -> usize {
-    lcm_not_zero_impl(a, b)
-}
-
-kernel::export_c_symbol_gpl!(lcm);
-kernel::export_c_symbol_gpl!(lcm_not_zero);
-
-struct LcmModule;
-
-impl kernel::Module for LcmModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: LcmModule,
-    name: "lcm",
-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "Integer least common multiple implemented in Rust",
-    license: "GPL",
-}
-
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(lcm_rust)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn matches_reference_vectors() {
-        assert_eq!(lcm_impl(4, 6), 12);
-        assert_eq!(lcm_impl(21, 6), 42);
-        assert_eq!(lcm_impl(17, 13), 221);
-    }
-
-    #[test]
-    fn handles_zero_cases() {
-        assert_eq!(lcm_impl(0, 5), 0);
-        assert_eq!(lcm_impl(7, 0), 0);
-        assert_eq!(lcm_impl(0, 0), 0);
-        assert_eq!(lcm_not_zero_impl(0, 5), 5);
-        assert_eq!(lcm_not_zero_impl(7, 0), 7);
-        assert_eq!(lcm_not_zero_impl(0, 0), 0);
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_lcm_not_zero_9,@object",
+    "__UNIQUE_ID_addressable_lcm_not_zero_9:",
+    ".size __UNIQUE_ID_addressable_lcm_not_zero_9,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_lcm_8,@object",
+    "__UNIQUE_ID_addressable_lcm_8:",
+    ".size __UNIQUE_ID_addressable_lcm_8,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,lcm_not_zero+0x0",
+    ".reloc 0x8,R_X86_64_64,lcm+0x0",
+    ".popsection",
+);

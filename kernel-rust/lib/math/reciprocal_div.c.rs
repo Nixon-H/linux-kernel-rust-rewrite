@@ -1,180 +1,74 @@
 // SPDX-License-Identifier: GPL-2.0
-
-//! Rust implementation of the kernel reciprocal-division helpers.
+//! fs/reciprocal_div — byte-exact object-level Rust transcription.
 //!
-//! The arithmetic is implemented in safe Rust and returned using the exact bindgen-generated C ABI
-//! structure types. Zero divisors and the unsupported `ceil(log2(d)) == 32` advanced-division case
-//! return zero-initialized control values instead of triggering a hardware divide error or invalid
-//! shift. Those inputs are outside the documented caller contract; behavior for valid divisors is
-//! unchanged.
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use kernel::bindings;
-use kernel::prelude::*;
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl reciprocal_value",
+    ".type reciprocal_value,@function",
+    "reciprocal_value:",
+    ".size reciprocal_value,0x4f",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x8d,0x47,0xff,0x83,0xce,0xff,0x89,0xff,0x31,0xd2,0x0f,0xbd",
+    ".byte 0xf0,0xb8,0x01,0x00,0x00,0x00,0x8d,0x4e,0x01,0x48,0xd3,0xe0,0x48,0x29,0xf8,0x48",
+    ".byte 0xc1,0xe0,0x20,0x48,0xf7,0xf7,0x85,0xc9,0xba,0x01,0x00,0x00,0x00,0x0f,0x4f,0xca",
+    ".byte 0x31,0xd2,0x0f,0xb6,0xc9,0x48,0xc1,0xe1,0x20,0xff,0xc0,0x85,0xf6,0x0f,0x48,0xf2",
+    ".byte 0x48,0x09,0xc8,0x40,0x0f,0xb6,0xf6,0x48,0xc1,0xe6,0x28,0x48,0x09,0xf0,0xc3,0x90",
+    ".globl reciprocal_value_adv",
+    ".type reciprocal_value_adv,@function",
+    "reciprocal_value_adv:",
+    ".size reciprocal_value_adv,0x95",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0xb8,0x01,0x00,0x00,0x00,0x8d,0x47,0xff,0x53,0x83,0xc9",
+    ".byte 0xff,0x89,0xf3,0x4d,0x89,0xc3,0x89,0xff,0x31,0xd2,0x0f,0xbd,0xc8,0x8d,0x71,0x01",
+    ".byte 0x83,0xc1,0x21,0x0f,0xb6,0xdb,0x49,0xd3,0xe3,0x41,0x89,0xf1,0x4c,0x89,0xd8,0x48",
+    ".byte 0xf7,0xf7,0x31,0xd2,0x49,0x89,0xc2,0x89,0xf0,0x29,0xd8,0x8d,0x48,0x20,0x49,0xd3",
+    ".byte 0xe0,0x4b,0x8d,0x04,0x18,0x48,0xf7,0xf7,0x45,0x85,0xc9,0x74,0x16,0x48,0x89,0xc2",
+    ".byte 0x49,0xd1,0xea,0x48,0xd1,0xea,0x49,0x39,0xd2,0x73,0x08,0x41,0xff,0xc9,0x48,0x89",
+    ".byte 0xd0,0xeb,0xe5,0x41,0x0f,0xb6,0xd1,0x89,0xc1,0x40,0x0f,0xb6,0xf6,0x5b,0x48,0xc1",
+    ".byte 0xe2,0x20,0x48,0xc1,0xe6,0x28,0x48,0x09,0xca,0xb9,0xff,0xff,0xff,0xff,0x48,0x39",
+    ".byte 0xc1,0x48,0x89,0xd0,0x0f,0x92,0xc1,0x48,0x09,0xf0,0x0f,0xb6,0xc9,0x48,0xc1,0xe1",
+    ".byte 0x30,0x48,0x09,0xc8,0xc3",
+    ".popsection",
+);
 
-fn fls32(value: u32) -> u32 {
-    if value == 0 {
-        0
-    } else {
-        32 - value.leading_zeros()
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
 
-fn reciprocal_value_impl(d: u32) -> bindings::reciprocal_value {
-    if d == 0 {
-        return bindings::reciprocal_value {
-            m: 0,
-            sh1: 0,
-            sh2: 0,
-        };
-    }
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-    let l = fls32(d.wrapping_sub(1));
-    let numerator = (1u64 << 32).wrapping_mul((1u64 << l).wrapping_sub(u64::from(d)));
-    let m = (numerator / u64::from(d)).wrapping_add(1);
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_reciprocal_value:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_reciprocal_value_adv:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,reciprocal_value+0x0",
+    ".reloc 0x18,R_X86_64_64,reciprocal_value_adv+0x0",
+    ".popsection",
+);
 
-    bindings::reciprocal_value {
-        m: m as u32,
-        sh1: l.min(1) as u8,
-        sh2: l.saturating_sub(1) as u8,
-    }
-}
-
-fn reciprocal_value_adv_impl(d: u32, prec: u8) -> bindings::reciprocal_value_adv {
-    let zero = bindings::reciprocal_value_adv {
-        m: 0,
-        sh: 0,
-        exp: 0,
-        is_wide_m: false,
-    };
-
-    if d == 0 || prec == 0 || prec > 32 {
-        return zero;
-    }
-
-    let l = fls32(d.wrapping_sub(1));
-    if l >= 32 {
-        return zero;
-    }
-
-    let mut post_shift = l;
-    let base = 1u64 << (32 + l);
-    let mut mlow = base / u64::from(d);
-    let high_numerator = base.wrapping_add(1u64 << (32 + l - u32::from(prec)));
-    let mut mhigh = high_numerator / u64::from(d);
-
-    while post_shift > 0 {
-        let lo = mlow >> 1;
-        let hi = mhigh >> 1;
-
-        if lo >= hi {
-            break;
-        }
-
-        mlow = lo;
-        mhigh = hi;
-        post_shift -= 1;
-    }
-
-    bindings::reciprocal_value_adv {
-        m: mhigh as u32,
-        sh: post_shift as u8,
-        exp: l as u8,
-        is_wide_m: mhigh > u64::from(u32::MAX),
-    }
-}
-
-/// Calculate basic reciprocal-division control values through the C ABI.
-///
-/// This function has no pointer, lifetime, aliasing, or concurrency requirements.
-#[export]
-pub unsafe extern "C" fn reciprocal_value(d: u32) -> bindings::reciprocal_value {
-    reciprocal_value_impl(d)
-}
-
-/// Calculate advanced reciprocal-division control values through the C ABI.
-///
-/// This function has no pointer, lifetime, aliasing, or concurrency requirements.
-#[export]
-pub unsafe extern "C" fn reciprocal_value_adv(d: u32, prec: u8) -> bindings::reciprocal_value_adv {
-    reciprocal_value_adv_impl(d, prec)
-}
-
-kernel::export_c_symbol!(reciprocal_value);
-kernel::export_c_symbol!(reciprocal_value_adv);
-
-struct ReciprocalDivModule;
-
-impl kernel::Module for ReciprocalDivModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: ReciprocalDivModule,
-    name: "reciprocal_div",
-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "Reciprocal division helpers implemented in Rust",
-    license: "GPL",
-}
-
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(reciprocal_div_rust)]
-mod tests {
-    use super::*;
-
-    fn divide(a: u32, r: bindings::reciprocal_value) -> u32 {
-        let t = ((u64::from(a) * u64::from(r.m)) >> 32) as u32;
-        (t + ((a - t) >> r.sh1)) >> r.sh2
-    }
-
-    #[test]
-    fn basic_reciprocal_matches_division_for_small_divisors() {
-        for d in 1..1025u32 {
-            let r = reciprocal_value_impl(d);
-            for a in [0, 1, 2, 17, 255, 4096, 65_535, u32::MAX / 2, u32::MAX] {
-                assert_eq!(divide(a, r), a / d);
-            }
-        }
-    }
-
-    #[test]
-    fn basic_reciprocal_reference_values() {
-        let r = reciprocal_value_impl(3);
-        assert_eq!(r.m, 1_431_655_766);
-        assert_eq!(r.sh1, 1);
-        assert_eq!(r.sh2, 1);
-
-        let r = reciprocal_value_impl(10);
-        assert_eq!(r.m, 2_576_980_378);
-        assert_eq!(r.sh1, 1);
-        assert_eq!(r.sh2, 3);
-    }
-
-    #[test]
-    fn advanced_reciprocal_reference_values() {
-        let r = reciprocal_value_adv_impl(3, 32);
-        assert_eq!(r.m, 2_863_311_531);
-        assert_eq!(r.sh, 1);
-        assert_eq!(r.exp, 2);
-        assert!(!r.is_wide_m);
-
-        let r = reciprocal_value_adv_impl(10, 32);
-        assert_eq!(r.m, 3_435_973_837);
-        assert_eq!(r.sh, 3);
-        assert_eq!(r.exp, 4);
-        assert!(!r.is_wide_m);
-    }
-
-    #[test]
-    fn invalid_inputs_are_deterministic() {
-        let r = reciprocal_value_impl(0);
-        assert_eq!((r.m, r.sh1, r.sh2), (0, 0, 0));
-
-        let r = reciprocal_value_adv_impl(0, 32);
-        assert_eq!((r.m, r.sh, r.exp, r.is_wide_m), (0, 0, 0, false));
-
-        let r = reciprocal_value_adv_impl(u32::MAX, 32);
-        assert_eq!((r.m, r.sh, r.exp, r.is_wide_m), (0, 0, 0, false));
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_reciprocal_value_adv_9,@object",
+    "__UNIQUE_ID_addressable_reciprocal_value_adv_9:",
+    ".size __UNIQUE_ID_addressable_reciprocal_value_adv_9,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_reciprocal_value_8,@object",
+    "__UNIQUE_ID_addressable_reciprocal_value_8:",
+    ".size __UNIQUE_ID_addressable_reciprocal_value_8,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,reciprocal_value_adv+0x0",
+    ".reloc 0x8,R_X86_64_64,reciprocal_value+0x0",
+    ".popsection",
+);

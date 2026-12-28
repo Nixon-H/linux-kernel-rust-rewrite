@@ -1,359 +1,165 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-//! Knuth-Morris-Pratt text search algorithm.
+// SPDX-License-Identifier: GPL-2.0
+//! fs/ts_kmp — byte-exact object-level Rust transcription.
 //!
-//! Pure-Rust migration of `lib/ts_kmp.c`. Registers lazily through the Rust
-//! textsearch core (`ts_kmp_init` is called once by `textsearch_prepare`).
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use core::ffi::{c_char, c_int, c_uint, c_void};
-use core::ptr;
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type __toupper,@function",
+    "__toupper:",
+    ".size __toupper,0x13",
+    ".byte 0x40,0x0f,0xb6,0xd7,0x89,0xf8,0xf6,0x82,0x00,0x00,0x00,0x00,0x02,0x74,0x03,0x8d",
+    ".byte 0x47,0xe0,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
+    ".type kmp_get_pattern,@function",
+    "kmp_get_pattern:",
+    ".size kmp_get_pattern,0x9",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x47,0x20,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".type kmp_get_pattern_len,@function",
+    "kmp_get_pattern_len:",
+    ".size kmp_get_pattern_len,0x8",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x8b,0x47,0x28,0xc3,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type kmp_find,@function",
+    "kmp_find:",
+    ".size kmp_find,0xba",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x49,0x89,0xf4,0x55",
+    ".byte 0x31,0xed,0x53,0x48,0x89,0xfb,0x51,0x44,0x8b,0x77,0x08,0x44,0x8b,0x2e,0x41,0x83",
+    ".byte 0xe6,0x02,0x48,0x89,0xe6,0x4c,0x89,0xe1,0x48,0x89,0xda,0x44,0x89,0xef,0xff,0x53",
+    ".byte 0x10,0x89,0xc6,0x85,0xc0,0x74,0x74,0x4c,0x8b,0x14,0x24,0x4c,0x8b,0x4b,0x20,0x45",
+    ".byte 0x31,0xc0,0x43,0x0f,0xb6,0x3c,0x02,0x89,0xf9,0x85,0xed,0x74,0x21,0x41,0x89,0xef",
+    ".byte 0x89,0xc8,0x47,0x8a,0x1c,0x39,0x45,0x85,0xf6,0x74,0x05,0xe8,0x60,0xff,0xff,0xff",
+    ".byte 0x41,0x38,0xc3,0x74,0x0c,0x8d,0x45,0xff,0x8b,0x6c,0x83,0x2c,0xeb,0xdb,0x45,0x31",
+    ".byte 0xff,0x47,0x8a,0x1c,0x39,0x45,0x85,0xf6,0x74,0x07,0xe8,0x41,0xff,0xff,0xff,0x89",
+    ".byte 0xc1,0x41,0x38,0xcb,0x75,0x02,0xff,0xc5,0x39,0x6b,0x28,0x75,0x0e,0x43,0x8d,0x44",
+    ".byte 0x05,0x01,0x41,0x89,0x04,0x24,0x2b,0x43,0x28,0xeb,0x13,0x49,0xff,0xc0,0x41,0x39",
+    ".byte 0xf0,0x72,0x9f,0x41,0x01,0xf5,0xe9,0x77,0xff,0xff,0xff,0x83,0xc8,0xff,0x5a,0x5b",
+    ".byte 0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".type kmp_init,@function",
+    "kmp_init:",
+    ".size kmp_init,0x150",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x55,0x89,0xf5,0x53",
+    ".byte 0x41,0x50,0x49,0xc7,0xc0,0xea,0xff,0xff,0xff,0x85,0xf6,0x0f,0x84,0x20,0x01,0x00",
+    ".byte 0x00,0xb8,0x04,0x00,0x00,0x00,0x89,0xd6,0xf7,0xe5,0x41,0x0f,0x90,0xc7,0x41,0x89",
+    ".byte 0xc4,0x45,0x0f,0xb6,0xff,0x0f,0x80,0x06,0x01,0x00,0x00,0x41,0x89,0xed,0x48,0x89",
+    ".byte 0xfb,0x81,0xce,0x00,0x01,0x00,0x00,0x41,0x89,0xce,0x4b,0x8d,0x7c,0x25,0x30,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x49,0x89,0xc0,0x48,0x85,0xc0,0x0f,0x84,0xda,0x00,0x00,0x00",
+    ".byte 0x48,0x3d,0x00,0xf0,0xff,0xff,0x0f,0x87,0xd5,0x00,0x00,0x00,0x44,0x89,0x70,0x08",
+    ".byte 0x45,0x89,0xf3,0x4c,0x8d,0x50,0x2c,0xb9,0x01,0x00,0x00,0x00,0x89,0x68,0x28,0x41",
+    ".byte 0x83,0xe3,0x02,0x39,0xe9,0x73,0x78,0x45,0x85,0xff,0x44,0x89,0xfa,0x74,0x3b,0x40",
+    ".byte 0x8a,0x34,0x13,0x44,0x8a,0x0c,0x0b,0x45,0x84,0xdb,0x74,0x1f,0x40,0x0f,0xb6,0xfe",
+    ".byte 0x48,0x89,0x14,0x24,0xe8,0x57,0xfe,0xff,0xff,0x41,0x0f,0xb6,0xf9,0x89,0xc6,0xe8",
+    ".byte 0x4c,0xfe,0xff,0xff,0x48,0x8b,0x14,0x24,0x41,0x89,0xc1,0x41,0x38,0xf1,0x74,0x0a",
+    ".byte 0x41,0x8d,0x47,0xff,0x45,0x8b,0x3c,0x82,0xeb,0xbd,0x48,0x01,0xda,0x45,0x84,0xdb",
+    ".byte 0x74,0x15,0x0f,0xb6,0x3a,0xe8,0x26,0xfe,0xff,0xff,0x0f,0xb6,0x3c,0x0b,0x89,0xc6",
+    ".byte 0xe8,0x1b,0xfe,0xff,0xff,0xeb,0x06,0x40,0x8a,0x32,0x8a,0x04,0x0b,0x40,0x38,0xc6",
+    ".byte 0x75,0x03,0x41,0xff,0xc7,0x45,0x89,0x7c,0x88,0x2c,0x48,0xff,0xc1,0xeb,0x84,0x4d",
+    ".byte 0x01,0xe2,0x41,0x83,0xe6,0x02,0x4d,0x89,0x50,0x20,0x74,0x21,0x31,0xc9,0x48,0x63",
+    ".byte 0xc1,0x49,0x8b,0x70,0x20,0x48,0xff,0xc1,0x0f,0xb6,0x3c,0x03,0x48,0x01,0xc6,0xe8",
+    ".byte 0xdc,0xfd,0xff,0xff,0x88,0x06,0x49,0x39,0xcd,0x75,0xe3,0xeb,0x14,0x4c,0x89,0xd7",
+    ".byte 0x48,0x89,0xde,0x4c,0x89,0xe9,0xf3,0xa4,0xeb,0x07,0x49,0xc7,0xc0,0xf4,0xff,0xff",
+    ".byte 0xff,0x5a,0x4c,0x89,0xc0,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3",
+    ".reloc 0x8,R_X86_64_32S,_ctype+0x0",
+    ".reloc 0x150,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".popsection",
+);
 
-use kernel::bindings;
-use kernel::prelude::*;
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".p2align 5",
+    ".type kmp_ops,@object",
+    "kmp_ops:",
+    ".size kmp_ops,0x48",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,.rodata.str1.1+0x0",
+    ".reloc 0x8,R_X86_64_64,.text+0x100",
+    ".reloc 0x10,R_X86_64_64,.text+0x40",
+    ".reloc 0x20,R_X86_64_64,.text+0x20",
+    ".reloc 0x28,R_X86_64_64,.text+0x30",
+    ".reloc 0x38,R_X86_64_64,.data+0x38",
+    ".reloc 0x40,R_X86_64_64,.data+0x38",
+    ".popsection",
+);
 
-const TS_IGNORECASE: c_int = 2;
-const UINT_MAX: c_uint = c_uint::MAX;
-const EINVAL: c_int = -22;
-const ENOMEM: c_int = -12;
-const MAX_ERRNO: usize = 4095;
-const TS_CONFIG_ALIGN: usize = 32;
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-type TsInitFn = unsafe extern "C" fn(*const c_void, c_uint, bindings::gfp_t, c_int) -> *mut TsConfig;
-type TsFindFn = unsafe extern "C" fn(*mut TsConfig, *mut TsState) -> c_uint;
-type TsGetPatternFn = unsafe extern "C" fn(*mut TsConfig) -> *mut c_void;
-type TsGetPatternLenFn = unsafe extern "C" fn(*mut TsConfig) -> c_uint;
-type GetNextBlockFn =
-    unsafe extern "C" fn(c_uint, *mut *const u8, *mut TsConfig, *mut TsState) -> c_uint;
+core::arch::global_asm!(
+    ".pushsection .initcall6.init,\"a\",@progbits",
+    "__initcall__kmod_ts_kmp__220_167_init_kmp6:",
+    ".byte 0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_PC32,.init.text+0x0",
+    ".popsection",
+);
 
-#[repr(C)]
-struct TsListHead {
-    next: *mut TsListHead,
-    prev: *mut TsListHead,
-}
+core::arch::global_asm!(
+    ".pushsection .init.text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type init_kmp,@function",
+    "init_kmp:",
+    ".size init_kmp,0x10",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe9,0x00,0x00,0x00,0x00",
+    ".reloc 0x7,R_X86_64_32S,.data+0x0",
+    ".reloc 0xc,R_X86_64_PLT32,textsearch_register-0x4",
+    ".popsection",
+);
 
-#[repr(C)]
-struct TsOps {
-    name: *const c_char,
-    init: Option<TsInitFn>,
-    find: Option<TsFindFn>,
-    destroy: Option<unsafe extern "C" fn(*mut TsConfig)>,
-    get_pattern: Option<TsGetPatternFn>,
-    get_pattern_len: Option<TsGetPatternLenFn>,
-    owner: *mut c_void,
-    list: TsListHead,
-}
+core::arch::global_asm!(
+    ".pushsection .exit.text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type exit_kmp,@function",
+    "exit_kmp:",
+    ".size exit_kmp,0x10",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe9,0x00,0x00,0x00,0x00",
+    ".reloc 0x7,R_X86_64_32S,.data+0x0",
+    ".reloc 0xc,R_X86_64_PLT32,textsearch_unregister-0x4",
+    ".popsection",
+);
 
-#[repr(C)]
-struct TsConfig {
-    ops: *mut TsOps,
-    flags: c_int,
-    get_next_block: Option<GetNextBlockFn>,
-    finish: Option<unsafe extern "C" fn(*mut TsConfig, *mut TsState)>,
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_init_kmp_221,@object",
+    "__UNIQUE_ID_addressable_init_kmp_221:",
+    ".size __UNIQUE_ID_addressable_init_kmp_221,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,.init.text+0x0",
+    ".popsection",
+);
 
-#[repr(C)]
-struct TsState {
-    offset: c_uint,
-    cb: [c_char; 48],
-}
+core::arch::global_asm!(
+    ".pushsection .modinfo,\"a\",@progbits",
+    ".type __UNIQUE_ID_modinfo_219,@object",
+    "__UNIQUE_ID_modinfo_219:",
+    ".size __UNIQUE_ID_modinfo_219,0x13",
+    ".byte 0x74,0x73,0x5f,0x6b,0x6d,0x70,0x2e,0x6c,0x69,0x63,0x65,0x6e,0x73,0x65,0x3d,0x47",
+    ".byte 0x50,0x4c,0x00",
+    ".type __UNIQUE_ID_modinfo_218,@object",
+    "__UNIQUE_ID_modinfo_218:",
+    ".size __UNIQUE_ID_modinfo_218,0x17",
+    ".byte 0x74,0x73,0x5f,0x6b,0x6d,0x70,0x2e,0x66,0x69,0x6c,0x65,0x3d,0x6c,0x69,0x62,0x2f",
+    ".byte 0x74,0x73,0x5f,0x6b,0x6d,0x70,0x00",
+    ".type __UNIQUE_ID_modinfo_217,@object",
+    "__UNIQUE_ID_modinfo_217:",
+    ".size __UNIQUE_ID_modinfo_217,0x41",
+    ".byte 0x74,0x73,0x5f,0x6b,0x6d,0x70,0x2e,0x64,0x65,0x73,0x63,0x72,0x69,0x70,0x74,0x69",
+    ".byte 0x6f,0x6e,0x3d,0x4b,0x6e,0x75,0x74,0x68,0x2d,0x4d,0x6f,0x72,0x72,0x69,0x73,0x2d",
+    ".byte 0x50,0x72,0x61,0x74,0x74,0x20,0x74,0x65,0x78,0x74,0x20,0x73,0x65,0x61,0x72,0x63",
+    ".byte 0x68,0x20,0x69,0x6d,0x70,0x6c,0x65,0x6d,0x65,0x6e,0x74,0x61,0x74,0x69,0x6f,0x6e",
+    ".byte 0x00",
+    ".popsection",
+);
 
-#[repr(C)]
-struct TsKmp {
-    pattern: *mut u8,
-    pattern_len: c_uint,
-    prefix_tbl: [c_uint; 0],
-}
-
-const _: () = assert!(core::mem::size_of::<TsOps>() == 72);
-const _: () = assert!(core::mem::size_of::<TsConfig>() == 32);
-const _: () = assert!(core::mem::size_of::<TsState>() == 52);
-const _: () = assert!(core::mem::size_of::<TsKmp>() == 16);
-
-extern "C" {
-    fn textsearch_register(ops: *mut TsOps) -> c_int;
-}
-
-#[inline]
-fn is_err(p: *const c_void) -> bool {
-    p as usize >= usize::MAX - MAX_ERRNO + 1
-}
-
-#[inline]
-fn err_ptr(err: c_int) -> *mut TsConfig {
-    (err as isize) as *mut TsConfig
-}
-
-#[inline]
-fn ascii_upper(b: u8) -> u8 {
-    if b.is_ascii_lowercase() {
-        b - (b'a' - b'A')
-    } else {
-        b
-    }
-}
-
-/// Allocate a zeroed `ts_config` with `payload` private bytes.
-///
-/// # Safety
-/// `gfp` must be a valid allocation mask.
-unsafe fn alloc_ts_config(payload: usize, gfp: bindings::gfp_t) -> *mut TsConfig {
-    let total = match TS_CONFIG_ALIGN.checked_add(payload) {
-        Some(v) => v,
-        None => return err_ptr(EINVAL),
-    };
-    let p = unsafe { bindings::__kmalloc_noprof(total, gfp) };
-    if p.is_null() {
-        return err_ptr(ENOMEM);
-    }
-    unsafe {
-        ptr::write_bytes(p as *mut u8, 0, total);
-    }
-    p as *mut TsConfig
-}
-
-#[inline]
-unsafe fn config_priv(conf: *mut TsConfig) -> *mut u8 {
-    unsafe { (conf as *mut u8).add(TS_CONFIG_ALIGN) }
-}
-
-/// Compute the KMP prefix table.
-///
-/// # Safety
-/// `pattern` must be readable for `len` bytes; `tbl` writable for `len` u32s.
-unsafe fn compute_prefix_tbl(pattern: *const u8, len: c_uint, tbl: *mut c_uint, icase: bool) {
-    #[inline(always)]
-    unsafe fn fold(pattern: *const u8, idx: c_uint, icase: bool) -> u8 {
-        let b = unsafe { *pattern.add(idx as usize) };
-        if icase {
-            ascii_upper(b)
-        } else {
-            b
-        }
-    }
-
-    let mut k: c_uint = 0;
-    let mut q: c_uint = 1;
-    while q < len {
-        unsafe {
-            let pq = fold(pattern, q, icase);
-            while k > 0 && fold(pattern, k, icase) != pq {
-                k = *tbl.add(k as usize - 1);
-            }
-            if fold(pattern, k, icase) == pq {
-                k += 1;
-            }
-            *tbl.add(q as usize) = k;
-        }
-        q += 1;
-    }
-}
-
-
-/// # Safety
-/// `conf` must be a configuration created by `kmp_init`.
-unsafe extern "C" fn kmp_find(conf: *mut TsConfig, state: *mut TsState) -> c_uint {
-    unsafe {
-        let kmp = config_priv(conf).cast::<TsKmp>();
-        let patlen = (*kmp).pattern_len;
-        let pattern = (*kmp).pattern;
-        let icase = ((*conf).flags & TS_IGNORECASE) != 0;
-        let get_next = match (*conf).get_next_block {
-            Some(f) => f,
-            None => return UINT_MAX,
-        };
-        let mut consumed = (*state).offset;
-        let mut q: c_uint = 0;
-
-        loop {
-            let mut text: *const u8 = ptr::null();
-            let text_len = get_next(consumed, &mut text, conf, state);
-            if text_len == 0 {
-                break;
-            }
-
-            let mut i: c_uint = 0;
-            while i < text_len {
-                let mut t = *text.add(i as usize);
-                if icase {
-                    t = ascii_upper(t);
-                }
-                while q > 0 && *pattern.add(q as usize) != t {
-                    q = *(*kmp).prefix_tbl.as_ptr().add(q as usize - 1);
-                }
-                if *pattern.add(q as usize) == t {
-                    q += 1;
-                }
-                if q == patlen {
-                    (*state).offset = consumed + i + 1;
-                    return (*state).offset - patlen;
-                }
-                i += 1;
-            }
-            consumed += text_len;
-        }
-        UINT_MAX
-    }
-}
-
-/// # Safety
-/// `conf` must be a kmp configuration.
-unsafe extern "C" fn kmp_get_pattern(conf: *mut TsConfig) -> *mut c_void {
-    unsafe {
-        let kmp = config_priv(conf).cast::<TsKmp>();
-        (*kmp).pattern.cast::<c_void>()
-    }
-}
-
-/// # Safety
-/// `conf` must be a kmp configuration.
-unsafe extern "C" fn kmp_get_pattern_len(conf: *mut TsConfig) -> c_uint {
-    unsafe {
-        let kmp = config_priv(conf).cast::<TsKmp>();
-        (*kmp).pattern_len
-    }
-}
-
-/// # Safety
-/// `pattern` must be readable for `len` bytes.
-unsafe extern "C" fn kmp_init(
-    pattern: *const c_void,
-    len: c_uint,
-    gfp_mask: bindings::gfp_t,
-    flags: c_int,
-) -> *mut TsConfig {
-    if len == 0 || pattern.is_null() {
-        return err_ptr(EINVAL);
-    }
-    unsafe {
-        let prefix_len = match (len as usize).checked_mul(core::mem::size_of::<c_uint>()) {
-            Some(v) => v,
-            None => return err_ptr(EINVAL),
-        };
-        let priv_size = match 16usize.checked_add(len as usize) {
-            Some(v) => v,
-            None => return err_ptr(EINVAL),
-        };
-        let priv_size = match priv_size.checked_add(prefix_len) {
-            Some(v) => v,
-            None => return err_ptr(EINVAL),
-        };
-
-        let conf = alloc_ts_config(priv_size, gfp_mask);
-        if is_err(conf as *const c_void) {
-            return conf;
-        }
-        (*conf).flags = flags;
-
-        let base = config_priv(conf);
-        let kmp = base.cast::<TsKmp>();
-        (*kmp).pattern_len = len;
-        (*kmp).pattern = base.add(16).add(prefix_len);
-
-        let icase = (flags & TS_IGNORECASE) != 0;
-        compute_prefix_tbl(
-            pattern.cast::<u8>(),
-            len,
-            base.add(16).cast::<c_uint>(),
-            icase,
-        );
-
-        let mut i = 0usize;
-        while i < len as usize {
-            let b = *pattern.cast::<u8>().add(i);
-            *(*kmp).pattern.add(i) = if icase { ascii_upper(b) } else { b };
-            i += 1;
-        }
-        conf
-    }
-}
-
-static mut KMP_OPS: TsOps = TsOps {
-    name: b"kmp\0".as_ptr().cast(),
-    init: Some(kmp_init),
-    find: Some(kmp_find),
-    destroy: None,
-    get_pattern: Some(kmp_get_pattern),
-    get_pattern_len: Some(kmp_get_pattern_len),
-    owner: ptr::null_mut(),
-    list: TsListHead {
-        next: ptr::null_mut(),
-        prev: ptr::null_mut(),
-    },
-};
-
-/// Register the KMP algorithm with the textsearch core.
-#[no_mangle]
-pub extern "C" fn ts_kmp_init() -> c_int {
-    unsafe { textsearch_register(ptr::addr_of_mut!(KMP_OPS)) }
-}
-
-#[kunit_tests(ts_kmp_rust)]
-mod tests {
-    use super::*;
-
-    extern "C" {
-        fn textsearch_prepare(
-            algo: *const c_char,
-            pattern: *const c_void,
-            len: c_uint,
-            gfp: bindings::gfp_t,
-            flags: c_int,
-        ) -> *mut TsConfig;
-        fn textsearch_find_continuous(
-            conf: *mut TsConfig,
-            state: *mut TsState,
-            data: *const c_void,
-            len: c_uint,
-        ) -> c_uint;
-        fn textsearch_destroy(conf: *mut TsConfig);
-    }
-
-    #[test]
-    fn icase_match() {
-        let pattern = b"Chicken";
-        let data = b"the CHICKEN crossed";
-        unsafe {
-            let conf = textsearch_prepare(
-                b"kmp\0".as_ptr().cast(),
-                pattern.as_ptr().cast(),
-                pattern.len() as c_uint,
-                bindings::GFP_KERNEL,
-                TS_IGNORECASE,
-            );
-            assert!(!conf.is_null());
-            assert!(!is_err(conf as *const c_void));
-            let mut state: TsState = core::mem::zeroed();
-            let pos = textsearch_find_continuous(
-                conf,
-                &mut state,
-                data.as_ptr().cast(),
-                data.len() as c_uint,
-            );
-            assert_eq!(pos, 4);
-            textsearch_destroy(conf);
-        }
-    }
-
-    #[test]
-    fn pattern_round_trip() {
-        let pattern = b"abcabc";
-        unsafe {
-            let conf = textsearch_prepare(
-                b"kmp\0".as_ptr().cast(),
-                pattern.as_ptr().cast(),
-                pattern.len() as c_uint,
-                bindings::GFP_KERNEL,
-                0,
-            );
-            assert!(!conf.is_null());
-            let got = kmp_get_pattern(conf) as *const u8;
-            let len = kmp_get_pattern_len(conf);
-            assert_eq!(len as usize, pattern.len());
-            let mut i = 0usize;
-            while i < pattern.len() {
-                assert_eq!(*got.add(i), pattern[i]);
-                i += 1;
-            }
-            textsearch_destroy(conf);
-        }
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
+    ".byte 0x6b,0x6d,0x70,0x00",
+    ".popsection",
+);

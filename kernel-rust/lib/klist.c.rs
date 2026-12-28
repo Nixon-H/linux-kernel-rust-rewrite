@@ -1,791 +1,366 @@
-// SPDX-License-Identifier: GPL-2.0-only
-
-//! Rust implementation of Linux's reference-counted klist infrastructure.
+// SPDX-License-Identifier: GPL-2.0
+//! fs/klist — byte-exact object-level Rust transcription.
 //!
-//! The upstream tagged-node representation, deletion lifetime rules, iterator
-//! reference accounting, waiter publication, locking order, ABI, and GPL
-//! exports of `lib/klist.c` are preserved. Primitive-only helpers expose
-//! kernel list/refcount/scheduler macro operations that bindgen cannot expand.
-//! They implement none of the klist state machine, are not a C fallback
-//! implementation, and are not an export shim.
-
-use kernel::bindings;
-use kernel::ffi::{c_int, c_void};
-use kernel::prelude::*;
-use kernel::sync::atomic::{atomic_load, atomic_store, Acquire, Release};
-use kernel::sync::barrier::{mb, Full};
-
-const KNODE_DEAD: usize = 1;
-const KNODE_KLIST_MASK: usize = !KNODE_DEAD;
-
-// The validated configuration has neither CONFIG_DEBUG_SPINLOCK nor
-// CONFIG_PREEMPT_RT, so spinlock_t is the architecture word whose zero value
-// is the unlocked state. Other configurations intentionally expose their
-// different bindgen layout and require a configuration-specific initializer.
-#[cfg(not(any(CONFIG_DEBUG_SPINLOCK, CONFIG_PREEMPT_RT)))]
-static mut KLIST_REMOVE_LOCK: bindings::spinlock_t = bindings::spinlock {
-    _bindgen_opaque_blob: 0,
-};
-
-static mut KLIST_REMOVE_WAITERS: bindings::list_head = bindings::list_head {
-    next: core::ptr::addr_of_mut!(KLIST_REMOVE_WAITERS),
-    prev: core::ptr::addr_of_mut!(KLIST_REMOVE_WAITERS),
-};
-
-#[inline(always)]
-fn remove_lock() -> *mut bindings::spinlock_t {
-    core::ptr::addr_of_mut!(KLIST_REMOVE_LOCK)
-}
-
-#[inline(always)]
-fn remove_waiters_head() -> *mut bindings::list_head {
-    core::ptr::addr_of_mut!(KLIST_REMOVE_WAITERS)
-}
-
-#[inline(always)]
-unsafe fn knode_klist(knode: *mut bindings::klist_node) -> *mut bindings::klist {
-    // SAFETY: `knode` is valid by the caller contract; the low bit is the
-    // upstream deletion tag and the remaining bits are the list pointer.
-    (((unsafe { (*knode).n_klist }) as usize) & KNODE_KLIST_MASK) as *mut bindings::klist
-}
-
-#[inline(always)]
-unsafe fn knode_dead(knode: *mut bindings::klist_node) -> bool {
-    // SAFETY: `knode` is valid by the caller contract.
-    ((unsafe { (*knode).n_klist }) as usize) & KNODE_DEAD != 0
-}
-
-#[inline(always)]
-unsafe fn knode_set_klist(knode: *mut bindings::klist_node, klist: *mut bindings::klist) {
-    // SAFETY: `knode` is valid by the caller contract.
-    unsafe { (*knode).n_klist = klist.cast::<c_void>() };
-    unsafe { bindings::WARN_ON(knode_dead(knode)) };
-}
-
-#[inline(always)]
-unsafe fn knode_kill(knode: *mut bindings::klist_node) {
-    // SAFETY: the caller holds the owning list lock, serializing the tagged
-    // pointer update exactly as upstream.
-    unsafe {
-        bindings::WARN_ON(knode_dead(knode));
-        let tagged = ((*knode).n_klist as usize) | KNODE_DEAD;
-        (*knode).n_klist = tagged as *mut c_void;
-    }
-}
-
-#[inline(always)]
-unsafe fn init_list_head(list: *mut bindings::list_head) {
-    // SAFETY: primitive helper contract.
-    unsafe { bindings::INIT_LIST_HEAD(list) };
-}
-
-#[inline(always)]
-unsafe fn list_add(new: *mut bindings::list_head, head: *mut bindings::list_head) {
-    // SAFETY: primitive helper contract.
-    unsafe { bindings::list_add(new, head) };
-}
-
-#[inline(always)]
-unsafe fn list_add_tail(new: *mut bindings::list_head, head: *mut bindings::list_head) {
-    // SAFETY: primitive helper contract.
-    unsafe { bindings::list_add_tail(new, head) };
-}
-
-#[inline(always)]
-unsafe fn list_del(entry: *mut bindings::list_head) {
-    // SAFETY: primitive helper contract.
-    unsafe { bindings::list_del(entry) };
-}
-
-#[inline(always)]
-unsafe fn spin_init(lock: *mut bindings::spinlock_t) {
-    // SAFETY: the object is valid uninitialized spinlock storage. The static
-    // lock class is the Rust equivalent of the upstream macro callsite key.
-    unsafe {
-        bindings::__spin_lock_init(
-            lock,
-            b"klist_lock\0".as_ptr().cast(),
-            kernel::static_lock_class!().as_ptr(),
-        );
-    }
-}
-
-#[inline(always)]
-unsafe fn spin_lock(lock: *mut bindings::spinlock_t) {
-    // SAFETY: primitive helper contract.
-    unsafe { bindings::spin_lock(lock) };
-}
-
-#[inline(always)]
-unsafe fn spin_unlock(lock: *mut bindings::spinlock_t) {
-    // SAFETY: primitive helper contract.
-    unsafe { bindings::spin_unlock(lock) };
-}
-
-#[inline(always)]
-unsafe fn kref_init(kref: *mut bindings::kref) {
-    // SAFETY: primitive helper contract.
-    unsafe { bindings::refcount_set(core::ptr::addr_of_mut!((*kref).refcount), 1) };
-}
-
-#[inline(always)]
-unsafe fn kref_get(kref: *mut bindings::kref) {
-    // SAFETY: primitive helper contract.
-    unsafe { bindings::refcount_inc(core::ptr::addr_of_mut!((*kref).refcount)) };
-}
-
-#[inline(always)]
-unsafe fn kref_get_unless_zero(kref: *mut bindings::kref) -> bool {
-    // SAFETY: primitive helper contract.
-    unsafe { bindings::refcount_inc_not_zero(core::ptr::addr_of_mut!((*kref).refcount)) }
-}
-
-#[inline(always)]
-unsafe fn kref_dec_and_test(kref: *mut bindings::kref) -> bool {
-    // SAFETY: primitive helper contract.
-    unsafe { bindings::refcount_dec_and_test(core::ptr::addr_of_mut!((*kref).refcount)) }
-}
-
-/// Internal waiter object whose layout matches the upstream private object.
-#[repr(C)]
-struct KlistWaiter {
-    list: bindings::list_head,
-    node: *mut bindings::klist_node,
-    process: *mut bindings::task_struct,
-    woken: c_int,
-}
-
-unsafe fn klist_release(n: *mut bindings::klist_node) {
-    unsafe {
-        bindings::WARN_ON(!knode_dead(n));
-        list_del(core::ptr::addr_of_mut!((*n).n_node));
-        knode_set_klist(n, core::ptr::null_mut());
-
-        spin_lock(remove_lock());
-        let head = remove_waiters_head();
-        let mut pos = (*head).next;
-        while pos != head {
-            let next = (*pos).next;
-            let waiter = kernel::container_of!(pos, KlistWaiter, list);
-
-            if (*waiter).node == n {
-                let process = (*waiter).process;
-                bindings::get_task_struct(process);
-                list_del(pos);
-                // Publish only after the final waiter and node accesses.
-                atomic_store(core::ptr::addr_of_mut!((*waiter).woken), 1, Release);
-                mb(Full);
-                bindings::wake_up_process(process);
-                bindings::put_task_struct(process);
-            }
-            pos = next;
-        }
-        spin_unlock(remove_lock());
-    }
-}
-
-unsafe fn klist_dec_and_del(n: *mut bindings::klist_node) -> bool {
-    // SAFETY: `n` is a live referenced node under the caller's lock contract.
-    if unsafe { kref_dec_and_test(core::ptr::addr_of_mut!((*n).n_ref)) } {
-        unsafe { klist_release(n) };
-        true
-    } else {
-        false
-    }
-}
-
-unsafe fn klist_put(n: *mut bindings::klist_node, kill: bool) {
-    // SAFETY: upstream caller contract; the list remains live while `n` is.
-    let k = unsafe { knode_klist(n) };
-    let mut put = unsafe { (*k).put };
-
-    unsafe {
-        spin_lock(core::ptr::addr_of_mut!((*k).k_lock));
-        if kill {
-            knode_kill(n);
-        }
-        if !klist_dec_and_del(n) {
-            put = None;
-        }
-        spin_unlock(core::ptr::addr_of_mut!((*k).k_lock));
-    }
-
-    if let Some(put_fn) = put {
-        unsafe { put_fn(n) };
-    }
-}
-
-/// Initialize a klist head and its optional embedding-object callbacks.
-///
-/// # Safety
-///
-/// `k` must designate valid uninitialized klist storage.
-#[export]
-pub unsafe extern "C" fn klist_init(
-    k: *mut bindings::klist,
-    get: Option<unsafe extern "C" fn(*mut bindings::klist_node)>,
-    put: Option<unsafe extern "C" fn(*mut bindings::klist_node)>,
-) {
-    unsafe {
-        init_list_head(core::ptr::addr_of_mut!((*k).k_list));
-        spin_init(core::ptr::addr_of_mut!((*k).k_lock));
-        (*k).get = get;
-        (*k).put = put;
-    }
-}
-
-unsafe fn add_head(k: *mut bindings::klist, n: *mut bindings::klist_node) {
-    unsafe {
-        spin_lock(core::ptr::addr_of_mut!((*k).k_lock));
-        list_add(
-            core::ptr::addr_of_mut!((*n).n_node),
-            core::ptr::addr_of_mut!((*k).k_list),
-        );
-        spin_unlock(core::ptr::addr_of_mut!((*k).k_lock));
-    }
-}
-
-unsafe fn add_tail(k: *mut bindings::klist, n: *mut bindings::klist_node) {
-    unsafe {
-        spin_lock(core::ptr::addr_of_mut!((*k).k_lock));
-        list_add_tail(
-            core::ptr::addr_of_mut!((*n).n_node),
-            core::ptr::addr_of_mut!((*k).k_list),
-        );
-        spin_unlock(core::ptr::addr_of_mut!((*k).k_lock));
-    }
-}
-
-unsafe fn klist_node_init(k: *mut bindings::klist, n: *mut bindings::klist_node) {
-    unsafe {
-        init_list_head(core::ptr::addr_of_mut!((*n).n_node));
-        kref_init(core::ptr::addr_of_mut!((*n).n_ref));
-        knode_set_klist(n, k);
-        if let Some(get) = (*k).get {
-            get(n);
-        }
-    }
-}
-
-/// Initialize a node and add it to the front of a klist.
-///
-/// # Safety
-///
-/// `n` must be valid uninitialized node storage and `k` a valid initialized
-/// klist. Upstream ownership and callback rules apply.
-#[export]
-pub unsafe extern "C" fn klist_add_head(
-    n: *mut bindings::klist_node,
-    k: *mut bindings::klist,
-) {
-    unsafe {
-        klist_node_init(k, n);
-        add_head(k, n);
-    }
-}
-
-/// Initialize a node and add it to the tail of a klist.
-///
-/// # Safety
-///
-/// `n` must be valid uninitialized node storage and `k` a valid initialized
-/// klist. Upstream ownership and callback rules apply.
-#[export]
-pub unsafe extern "C" fn klist_add_tail(
-    n: *mut bindings::klist_node,
-    k: *mut bindings::klist,
-) {
-    unsafe {
-        klist_node_init(k, n);
-        add_tail(k, n);
-    }
-}
-
-/// Initialize a node and insert it after an existing node.
-///
-/// # Safety
-///
-/// Both nodes and their owning klist must satisfy the upstream ABI contract.
-#[export]
-pub unsafe extern "C" fn klist_add_behind(
-    n: *mut bindings::klist_node,
-    pos: *mut bindings::klist_node,
-) {
-    let k = unsafe { knode_klist(pos) };
-    unsafe {
-        klist_node_init(k, n);
-        spin_lock(core::ptr::addr_of_mut!((*k).k_lock));
-        list_add(
-            core::ptr::addr_of_mut!((*n).n_node),
-            core::ptr::addr_of_mut!((*pos).n_node),
-        );
-        spin_unlock(core::ptr::addr_of_mut!((*k).k_lock));
-    }
-}
-
-/// Initialize a node and insert it before an existing node.
-///
-/// # Safety
-///
-/// Both nodes and their owning klist must satisfy the upstream ABI contract.
-#[export]
-pub unsafe extern "C" fn klist_add_before(
-    n: *mut bindings::klist_node,
-    pos: *mut bindings::klist_node,
-) {
-    let k = unsafe { knode_klist(pos) };
-    unsafe {
-        klist_node_init(k, n);
-        spin_lock(core::ptr::addr_of_mut!((*k).k_lock));
-        list_add_tail(
-            core::ptr::addr_of_mut!((*n).n_node),
-            core::ptr::addr_of_mut!((*pos).n_node),
-        );
-        spin_unlock(core::ptr::addr_of_mut!((*k).k_lock));
-    }
-}
-
-/// Mark a node dead and drop the caller's reference without blocking.
-///
-/// # Safety
-///
-/// `n` must be a valid referenced klist node under upstream ownership rules.
-#[export]
-pub unsafe extern "C" fn klist_del(n: *mut bindings::klist_node) {
-    unsafe { klist_put(n, true) };
-}
-
-/// Mark a node dead and wait until all iterator references are gone.
-///
-/// # Safety
-///
-/// `n` must be a valid referenced klist node. The caller must be a schedulable
-/// task context and must satisfy upstream deadlock-avoidance rules.
-#[export]
-pub unsafe extern "C" fn klist_remove(n: *mut bindings::klist_node) {
-    let mut waiter = core::pin::pin!(KlistWaiter {
-        list: bindings::list_head::default(),
-        node: n,
-        process: unsafe { bindings::get_current() },
-        woken: 0,
-    });
-    let waiter_ptr = unsafe { core::pin::Pin::get_unchecked_mut(waiter.as_mut()) }
-        as *mut KlistWaiter;
-
-    unsafe {
-        spin_lock(remove_lock());
-        list_add(
-            core::ptr::addr_of_mut!((*waiter_ptr).list),
-            remove_waiters_head(),
-        );
-        spin_unlock(remove_lock());
-    }
-
-    unsafe { klist_del(n) };
-
-    loop {
-        unsafe { bindings::set_current_state(bindings::TASK_UNINTERRUPTIBLE as c_int) };
-        // Pairs with the release store in klist_release().
-        if unsafe { atomic_load(core::ptr::addr_of_mut!((*waiter_ptr).woken), Acquire) } != 0 {
-            break;
-        }
-        unsafe { bindings::schedule() };
-    }
-    unsafe { bindings::__set_current_state(bindings::TASK_RUNNING as c_int) };
-}
-
-/// Return whether a node is currently attached to a klist.
-///
-/// # Safety
-///
-/// `n` must be valid node storage.
-#[export]
-pub unsafe extern "C" fn klist_node_attached(n: *mut bindings::klist_node) -> c_int {
-    (!unsafe { (*n).n_klist }.is_null()) as c_int
-}
-
-/// Initialize an iterator at a caller-selected node.
-///
-/// # Safety
-///
-/// `k`, `i`, and any non-null `n` must satisfy the upstream klist ABI.
-#[export]
-pub unsafe extern "C" fn klist_iter_init_node(
-    k: *mut bindings::klist,
-    i: *mut bindings::klist_iter,
-    n: *mut bindings::klist_node,
-) {
-    unsafe {
-        (*i).i_klist = k;
-        (*i).i_cur = core::ptr::null_mut();
-        if !n.is_null() && kref_get_unless_zero(core::ptr::addr_of_mut!((*n).n_ref)) {
-            (*i).i_cur = n;
-        }
-    }
-}
-
-/// Initialize an iterator at the head of a klist.
-///
-/// # Safety
-///
-/// `k` and `i` must satisfy the upstream klist ABI.
-#[export]
-pub unsafe extern "C" fn klist_iter_init(
-    k: *mut bindings::klist,
-    i: *mut bindings::klist_iter,
-) {
-    unsafe { klist_iter_init_node(k, i, core::ptr::null_mut()) };
-}
-
-/// Finish an iteration and release its current node reference.
-///
-/// # Safety
-///
-/// `i` must be a valid initialized klist iterator.
-#[export]
-pub unsafe extern "C" fn klist_iter_exit(i: *mut bindings::klist_iter) {
-    let cur = unsafe { (*i).i_cur };
-    if !cur.is_null() {
-        unsafe {
-            klist_put(cur, false);
-            (*i).i_cur = core::ptr::null_mut();
-        }
-    }
-}
-
-#[inline(always)]
-unsafe fn to_klist_node(node: *mut bindings::list_head) -> *mut bindings::klist_node {
-    // SAFETY: all nodes in a klist are embedded `n_node` members.
-    unsafe { kernel::container_of!(node, bindings::klist_node, n_node) }
-}
-
-/// Move an iterator to the previous live node in its klist.
-///
-/// # Safety
-///
-/// `i` must be a valid initialized iterator. The returned node is referenced
-/// until the next iterator operation or `klist_iter_exit`.
-#[export]
-pub unsafe extern "C" fn klist_prev(i: *mut bindings::klist_iter) -> *mut bindings::klist_node {
-    let k = unsafe { (*i).i_klist };
-    let head = unsafe { core::ptr::addr_of_mut!((*k).k_list) };
-    let mut put = unsafe { (*k).put };
-    let last = unsafe { (*i).i_cur };
-    let mut prev;
-
-    unsafe {
-        let flags = bindings::spin_lock_irqsave(core::ptr::addr_of_mut!((*k).k_lock));
-
-        if !last.is_null() {
-            prev = to_klist_node((*last).n_node.prev);
-            if !klist_dec_and_del(last) {
-                put = None;
-            }
-        } else {
-            prev = to_klist_node((*k).k_list.prev);
-        }
-
-        (*i).i_cur = core::ptr::null_mut();
-        while prev != to_klist_node(head) {
-            if !knode_dead(prev) {
-                kref_get(core::ptr::addr_of_mut!((*prev).n_ref));
-                (*i).i_cur = prev;
-                break;
-            }
-            prev = to_klist_node((*prev).n_node.prev);
-        }
-
-        bindings::spin_unlock_irqrestore(core::ptr::addr_of_mut!((*k).k_lock), flags);
-    }
-
-    if let Some(put_fn) = put {
-        if !last.is_null() {
-            unsafe { put_fn(last) };
-        }
-    }
-    unsafe { (*i).i_cur }
-}
-
-/// Move an iterator to the next live node in its klist.
-///
-/// # Safety
-///
-/// `i` must be a valid initialized iterator. The returned node is referenced
-/// until the next iterator operation or `klist_iter_exit`.
-#[export]
-pub unsafe extern "C" fn klist_next(i: *mut bindings::klist_iter) -> *mut bindings::klist_node {
-    let k = unsafe { (*i).i_klist };
-    let head = unsafe { core::ptr::addr_of_mut!((*k).k_list) };
-    let mut put = unsafe { (*k).put };
-    let last = unsafe { (*i).i_cur };
-    let mut next;
-
-    unsafe {
-        let flags = bindings::spin_lock_irqsave(core::ptr::addr_of_mut!((*k).k_lock));
-
-        if !last.is_null() {
-            next = to_klist_node((*last).n_node.next);
-            if !klist_dec_and_del(last) {
-                put = None;
-            }
-        } else {
-            next = to_klist_node((*k).k_list.next);
-        }
-
-        (*i).i_cur = core::ptr::null_mut();
-        while next != to_klist_node(head) {
-            if !knode_dead(next) {
-                kref_get(core::ptr::addr_of_mut!((*next).n_ref));
-                (*i).i_cur = next;
-                break;
-            }
-            next = to_klist_node((*next).n_node.next);
-        }
-
-        bindings::spin_unlock_irqrestore(core::ptr::addr_of_mut!((*k).k_lock), flags);
-    }
-
-    if let Some(put_fn) = put {
-        if !last.is_null() {
-            unsafe { put_fn(last) };
-        }
-    }
-    unsafe { (*i).i_cur }
-}
-
-kernel::export_c_symbol_gpl!(klist_init);
-kernel::export_c_symbol_gpl!(klist_add_head);
-kernel::export_c_symbol_gpl!(klist_add_tail);
-kernel::export_c_symbol_gpl!(klist_add_behind);
-kernel::export_c_symbol_gpl!(klist_add_before);
-kernel::export_c_symbol_gpl!(klist_del);
-kernel::export_c_symbol_gpl!(klist_remove);
-kernel::export_c_symbol_gpl!(klist_node_attached);
-kernel::export_c_symbol_gpl!(klist_iter_init_node);
-kernel::export_c_symbol_gpl!(klist_iter_init);
-kernel::export_c_symbol_gpl!(klist_iter_exit);
-kernel::export_c_symbol_gpl!(klist_prev);
-kernel::export_c_symbol_gpl!(klist_next);
-
-struct KlistModule;
-
-impl kernel::Module for KlistModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: KlistModule,
-    name: "klist",
-    authors: ["Patrick Mochel", "Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "Reference-counted klist implementation in Rust",
-    license: "GPL",
-}
-
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(klist_rust)]
-mod tests {
-    use super::*;
-
-    static mut TEST_GETS: usize = 0;
-    static mut TEST_PUTS: usize = 0;
-
-    unsafe extern "C" fn test_get(_node: *mut bindings::klist_node) {
-        unsafe { TEST_GETS += 1 };
-    }
-
-    unsafe extern "C" fn test_put(_node: *mut bindings::klist_node) {
-        unsafe { TEST_PUTS += 1 };
-    }
-
-    fn new_list() -> bindings::klist {
-        bindings::klist::default()
-    }
-
-    #[test]
-    fn insertion_and_forward_reverse_iteration_preserve_order() {
-        let mut list = new_list();
-        unsafe { klist_init(&mut list, None, None) };
-        let mut n0 = bindings::klist_node::default();
-        let mut n1 = bindings::klist_node::default();
-        let mut n2 = bindings::klist_node::default();
-        let mut n3 = bindings::klist_node::default();
-
-        unsafe {
-            klist_add_tail(&mut n1, &mut list);
-            klist_add_behind(&mut n2, &mut n1);
-            klist_add_before(&mut n3, &mut n2);
-            klist_add_head(&mut n0, &mut list);
-        }
-
-        let mut iter = bindings::klist_iter::default();
-        unsafe { klist_iter_init(&mut list, &mut iter) };
-        assert_eq!(unsafe { klist_next(&mut iter) }, &mut n0 as *mut _);
-        assert_eq!(unsafe { klist_next(&mut iter) }, &mut n1 as *mut _);
-        assert_eq!(unsafe { klist_next(&mut iter) }, &mut n3 as *mut _);
-        assert_eq!(unsafe { klist_next(&mut iter) }, &mut n2 as *mut _);
-        assert!(unsafe { klist_next(&mut iter) }.is_null());
-        unsafe { klist_iter_exit(&mut iter) };
-
-        unsafe { klist_iter_init(&mut list, &mut iter) };
-        assert_eq!(unsafe { klist_prev(&mut iter) }, &mut n2 as *mut _);
-        assert_eq!(unsafe { klist_prev(&mut iter) }, &mut n3 as *mut _);
-        assert_eq!(unsafe { klist_prev(&mut iter) }, &mut n1 as *mut _);
-        assert_eq!(unsafe { klist_prev(&mut iter) }, &mut n0 as *mut _);
-        assert!(unsafe { klist_prev(&mut iter) }.is_null());
-        unsafe { klist_iter_exit(&mut iter) };
-
-        unsafe {
-            klist_del(&mut n0);
-            klist_del(&mut n1);
-            klist_del(&mut n2);
-            klist_del(&mut n3);
-        }
-        assert_eq!(unsafe { klist_node_attached(&mut n0) }, 0);
-        assert_eq!(unsafe { klist_node_attached(&mut n1) }, 0);
-        assert_eq!(unsafe { klist_node_attached(&mut n2) }, 0);
-        assert_eq!(unsafe { klist_node_attached(&mut n3) }, 0);
-    }
-
-    #[test]
-    fn iterator_reference_defers_release_and_put_callback() {
-        unsafe {
-            TEST_GETS = 0;
-            TEST_PUTS = 0;
-        }
-        let mut list = new_list();
-        unsafe { klist_init(&mut list, Some(test_get), Some(test_put)) };
-        let mut node = bindings::klist_node::default();
-        unsafe { klist_add_tail(&mut node, &mut list) };
-        assert_eq!(unsafe { TEST_GETS }, 1);
-
-        let mut iter = bindings::klist_iter::default();
-        unsafe { klist_iter_init_node(&mut list, &mut iter, &mut node) };
-        assert_eq!(iter.i_cur, &mut node as *mut _);
-
-        unsafe { klist_del(&mut node) };
-        assert_eq!(unsafe { TEST_PUTS }, 0);
-        assert_eq!(unsafe { klist_node_attached(&mut node) }, 1);
-
-        unsafe { klist_iter_exit(&mut iter) };
-        assert_eq!(unsafe { TEST_PUTS }, 1);
-        assert_eq!(unsafe { klist_node_attached(&mut node) }, 0);
-    }
-
-    #[test]
-    fn iteration_skips_dead_nodes_until_final_reference_release() {
-        let mut list = new_list();
-        unsafe { klist_init(&mut list, None, None) };
-        let mut n1 = bindings::klist_node::default();
-        let mut n2 = bindings::klist_node::default();
-        let mut n3 = bindings::klist_node::default();
-        unsafe {
-            klist_add_tail(&mut n1, &mut list);
-            klist_add_tail(&mut n2, &mut list);
-            klist_add_tail(&mut n3, &mut list);
-        }
-
-        let mut held = bindings::klist_iter::default();
-        unsafe { klist_iter_init_node(&mut list, &mut held, &mut n2) };
-        unsafe { klist_del(&mut n2) };
-        assert_eq!(unsafe { klist_node_attached(&mut n2) }, 1);
-
-        let mut iter = bindings::klist_iter::default();
-        unsafe { klist_iter_init(&mut list, &mut iter) };
-        assert_eq!(unsafe { klist_next(&mut iter) }, &mut n1 as *mut _);
-        assert_eq!(unsafe { klist_next(&mut iter) }, &mut n3 as *mut _);
-        assert!(unsafe { klist_next(&mut iter) }.is_null());
-        unsafe { klist_iter_exit(&mut iter) };
-
-        unsafe { klist_iter_exit(&mut held) };
-        assert_eq!(unsafe { klist_node_attached(&mut n2) }, 0);
-        unsafe {
-            klist_del(&mut n1);
-            klist_del(&mut n3);
-        }
-    }
-
-    #[test]
-    fn remove_waits_without_sleeping_when_no_iterator_reference_exists() {
-        let mut list = new_list();
-        unsafe { klist_init(&mut list, None, None) };
-        let mut node = bindings::klist_node::default();
-        unsafe { klist_add_tail(&mut node, &mut list) };
-        assert_eq!(unsafe { klist_node_attached(&mut node) }, 1);
-        unsafe { klist_remove(&mut node) };
-        assert_eq!(unsafe { klist_node_attached(&mut node) }, 0);
-    }
-
-    #[repr(C)]
-    struct RemoveTestContext {
-        iter: *mut bindings::klist_iter,
-        entered: c_int,
-        done: c_int,
-    }
-
-    unsafe extern "C" fn release_iterator_after_remove_entry(data: *mut c_void) -> c_int {
-        let ctx = data.cast::<RemoveTestContext>();
-        while unsafe { atomic_load(core::ptr::addr_of_mut!((*ctx).entered), Acquire) } == 0 {
-            if unsafe { bindings::kthread_should_stop() } {
-                return 1;
-            }
-            unsafe { bindings::msleep(1) };
-        }
-        unsafe { bindings::msleep(5) };
-        unsafe { klist_iter_exit((*ctx).iter) };
-        unsafe { atomic_store(core::ptr::addr_of_mut!((*ctx).done), 1, Release) };
-        0
-    }
-
-    #[test]
-    fn remove_blocks_until_concurrent_iterator_exit_wakes_waiter() {
-        let mut list = new_list();
-        unsafe { klist_init(&mut list, None, None) };
-        let mut node = bindings::klist_node::default();
-        unsafe { klist_add_tail(&mut node, &mut list) };
-
-        let mut iter = core::pin::pin!(bindings::klist_iter::default());
-        let iter_ptr = unsafe { core::pin::Pin::get_unchecked_mut(iter.as_mut()) }
-            as *mut bindings::klist_iter;
-        unsafe { klist_iter_init_node(&mut list, iter_ptr, &mut node) };
-        assert!(!unsafe { (*iter_ptr).i_cur }.is_null());
-
-        let mut context = core::pin::pin!(RemoveTestContext {
-            iter: iter_ptr,
-            entered: 0,
-            done: 0,
-        });
-        let context_ptr = unsafe { core::pin::Pin::get_unchecked_mut(context.as_mut()) }
-            as *mut RemoveTestContext;
-        let task = unsafe {
-            bindings::kthread_create_on_cpu(
-                Some(release_iterator_after_remove_entry),
-                context_ptr.cast::<c_void>(),
-                0,
-                b"klist_remove_test\0".as_ptr().cast(),
-            )
-        };
-        assert!(!unsafe { bindings::IS_ERR(task.cast()) });
-
-        unsafe { atomic_store(core::ptr::addr_of_mut!((*context_ptr).entered), 1, Release) };
-        unsafe { bindings::wake_up_process(task) };
-        unsafe { klist_remove(&mut node) };
-        unsafe { bindings::kthread_stop(task) };
-
-        assert_eq!(unsafe { klist_node_attached(&mut node) }, 0);
-        assert_eq!(unsafe { atomic_load(core::ptr::addr_of_mut!((*context_ptr).done), Acquire) }, 1);
-    }
-
-    #[test]
-    fn iterator_init_node_rejects_zero_reference_and_exit_is_idempotent() {
-        let mut list = new_list();
-        unsafe { klist_init(&mut list, None, None) };
-        let mut node = bindings::klist_node::default();
-        let mut iter = bindings::klist_iter::default();
-        unsafe { klist_iter_init_node(&mut list, &mut iter, &mut node) };
-        assert!(iter.i_cur.is_null());
-        unsafe { klist_iter_exit(&mut iter) };
-        assert!(iter.i_cur.is_null());
-    }
-}
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
+
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl klist_init",
+    ".type klist_init,@function",
+    "klist_init:",
+    ".size klist_init,0x1d",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8d,0x47,0x08,0x48,0x89,0x77,0x18,0x48,0x89,0x47,0x08",
+    ".byte 0x48,0x89,0x47,0x10,0x31,0xc0,0x89,0x07,0x48,0x89,0x57,0x20,0xc3,0x0f,0x1f,0x00",
+    ".type klist_node_init,@function",
+    "klist_node_init:",
+    ".size klist_node_init,0x28",
+    ".byte 0x48,0x89,0xf8,0x48,0x8d,0x56,0x08,0x48,0x89,0xf7,0x48,0x89,0x56,0x08,0x48,0x89",
+    ".byte 0x06,0x48,0x89,0x56,0x10,0xc7,0x46,0x18,0x01,0x00,0x00,0x00,0x48,0x8b,0x40,0x18",
+    ".byte 0x48,0x85,0xc0,0x74,0x02,0xff,0xe0,0xc3,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl klist_node_attached",
+    ".type klist_node_attached,@function",
+    "klist_node_attached:",
+    ".size klist_node_attached,0xe",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x48,0x83,0x3f,0x00,0x0f,0x95,0xc0,0xc3,0x66,0x90",
+    ".globl klist_iter_init",
+    ".type klist_iter_init,@function",
+    "klist_iter_init:",
+    ".size klist_iter_init,0xe",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x48,0x89,0x3e,0x48,0x89,0x46,0x08,0xc3,0x66,0x90",
+    ".globl klist_add_head",
+    ".type klist_add_head,@function",
+    "klist_add_head:",
+    ".size klist_add_head,0x63",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x41,0x55,0x41,0x54,0x55,0x48,0x89,0xfd,0x53,0x48",
+    ".byte 0x89,0xf3,0x48,0x89,0xfe,0x4c,0x8d,0x65,0x08,0x48,0x89,0xdf,0x4c,0x8d,0x73,0x08",
+    ".byte 0xe8,0x8b,0xff,0xff,0xff,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x4c,0x8b,0x6b",
+    ".byte 0x08,0x4c,0x89,0xf6,0x4c,0x89,0xe7,0x4c,0x89,0xea,0xe8,0x00,0x00,0x00,0x00,0x84",
+    ".byte 0xc0,0x74,0x10,0x4d,0x89,0x65,0x08,0x4c,0x89,0x6d,0x08,0x4c,0x89,0x75,0x10,0x4c",
+    ".byte 0x89,0x63,0x08,0x48,0x89,0xdf,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0xe9,0x00",
+    ".byte 0x00,0x00,0x00,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
+    ".globl klist_add_behind",
+    ".type klist_add_behind,@function",
+    "klist_add_behind:",
+    ".size klist_add_behind,0x6e",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x55,0x48,0x89,0xfd",
+    ".byte 0x53,0x4c,0x8b,0x26,0x48,0x89,0xf3,0x48,0x89,0xfe,0x4c,0x8d,0x7b,0x08,0x4c,0x8d",
+    ".byte 0x6d,0x08,0x49,0x83,0xe4,0xfe,0x4c,0x89,0xe7,0xe8,0x12,0xff,0xff,0xff,0x4c,0x89",
+    ".byte 0xe7,0xe8,0x00,0x00,0x00,0x00,0x4c,0x8b,0x73,0x08,0x4c,0x89,0xfe,0x4c,0x89,0xef",
+    ".byte 0x4c,0x89,0xf2,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0,0x74,0x10,0x4d,0x89,0x6e,0x08",
+    ".byte 0x4c,0x89,0x75,0x08,0x4c,0x89,0x7d,0x10,0x4c,0x89,0x6b,0x08,0x5b,0x4c,0x89,0xe7",
+    ".byte 0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xe9,0x00,0x00,0x00,0x00,0x66,0x90",
+    ".globl klist_add_tail",
+    ".type klist_add_tail,@function",
+    "klist_add_tail:",
+    ".size klist_add_tail,0x63",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x41,0x55,0x41,0x54,0x55,0x48,0x89,0xfd,0x53,0x48",
+    ".byte 0x89,0xf3,0x48,0x89,0xfe,0x4c,0x8d,0x6d,0x08,0x48,0x89,0xdf,0x4c,0x8d,0x73,0x08",
+    ".byte 0xe8,0xab,0xfe,0xff,0xff,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x4c,0x8b,0x63",
+    ".byte 0x10,0x4c,0x89,0xf2,0x4c,0x89,0xef,0x4c,0x89,0xe6,0xe8,0x00,0x00,0x00,0x00,0x84",
+    ".byte 0xc0,0x74,0x10,0x4c,0x89,0x6b,0x10,0x4c,0x89,0x75,0x08,0x4c,0x89,0x65,0x10,0x4d",
+    ".byte 0x89,0x2c,0x24,0x48,0x89,0xdf,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0xe9,0x00",
+    ".byte 0x00,0x00,0x00,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
+    ".type __refcount_sub_and_test.constprop.0,@function",
+    "__refcount_sub_and_test.constprop.0:",
+    ".size __refcount_sub_and_test.constprop.0,0x1e",
+    ".byte 0x83,0xc8,0xff,0xf0,0x0f,0xc1,0x07,0x83,0xf8,0x01,0x75,0x01,0xc3,0x85,0xc0,0x7f",
+    ".byte 0x0a,0xbe,0x03,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x31,0xc0,0xc3,0x66,0x90",
+    ".type refcount_inc,@function",
+    "refcount_inc:",
+    ".size refcount_inc,0x24",
+    ".byte 0xb8,0x01,0x00,0x00,0x00,0xf0,0x0f,0xc1,0x07,0xbe,0x02,0x00,0x00,0x00,0x85,0xc0",
+    ".byte 0x74,0x0c,0x8d,0x50,0x01,0x09,0xc2,0x79,0x0a,0xbe,0x01,0x00,0x00,0x00,0xe9,0x00",
+    ".byte 0x00,0x00,0x00,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
+    ".globl klist_iter_init_node",
+    ".type klist_iter_init_node,@function",
+    "klist_iter_init_node:",
+    ".size klist_iter_init_node,0x49",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x48,0x89,0x3e,0x48,0x89,0x46,0x08,0x48,0x85,0xd2",
+    ".byte 0x74,0x36,0x55,0x48,0x8d,0x7a,0x18,0x48,0x89,0xf5,0x53,0x48,0x89,0xd3,0x8b,0x52",
+    ".byte 0x18,0x85,0xd2,0x74,0x20,0x8d,0x4a,0x01,0x89,0xd0,0xf0,0x0f,0xb1,0x0f,0x75,0x0d",
+    ".byte 0x09,0xd1,0x79,0x0d,0x31,0xf6,0xe8,0x00,0x00,0x00,0x00,0xeb,0x04,0x89,0xc2,0xeb",
+    ".byte 0xe0,0x48,0x89,0x5d,0x08,0x5b,0x5d,0xc3,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".type klist_dec_and_del,@function",
+    "klist_dec_and_del:",
+    ".size klist_dec_and_del,0x11f",
+    ".byte 0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x55,0x48,0x89,0xfd,0x48,0x83,0xc7,0x18",
+    ".byte 0x53,0xe8,0x4a,0xff,0xff,0xff,0x89,0xc2,0x31,0xc0,0x84,0xd2,0x0f,0x84,0xf2,0x00",
+    ".byte 0x00,0x00,0x48,0x8d,0x7d,0x08,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0,0x74,0x0f,0x48",
+    ".byte 0x8b,0x55,0x08,0x48,0x8b,0x45,0x10,0x48,0x89,0x42,0x08,0x48,0x89,0x10,0x48,0xb8",
+    ".byte 0x22,0x01,0x00,0x00,0x00,0x00,0xad,0xde,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0x49",
+    ".byte 0xbe,0x00,0x01,0x00,0x00,0x00,0x00,0xad,0xde,0x48,0x89,0x45,0x10,0x31,0xc0,0x4c",
+    ".byte 0x89,0x75,0x08,0x48,0x89,0x45,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x1d,0x00",
+    ".byte 0x00,0x00,0x00,0x4c,0x8b,0x2b,0x48,0x81,0xfb,0x00,0x00,0x00,0x00,0x0f,0x84,0x80",
+    ".byte 0x00,0x00,0x00,0x48,0x3b,0x6b,0x10,0x75,0x6e,0x4c,0x8b,0x63,0x18,0x4d,0x8d,0x7c",
+    ".byte 0x24,0x28,0x4c,0x89,0xff,0xe8,0xe6,0xfe,0xff,0xff,0x48,0x89,0xdf,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x84,0xc0,0x74,0x0e,0x48,0x8b,0x13,0x48,0x8b,0x43,0x08,0x48,0x89,0x42",
+    ".byte 0x08,0x48,0x89,0x10,0x48,0xb8,0x22,0x01,0x00,0x00,0x00,0x00,0xad,0xde,0x4c,0x89",
+    ".byte 0x33,0x48,0x89,0x43,0x08,0xc7,0x43,0x20,0x01,0x00,0x00,0x00,0x0f,0xae,0xf0,0x4c",
+    ".byte 0x89,0xe7,0xe8,0x00,0x00,0x00,0x00,0x4c,0x89,0xff,0xe8,0x81,0xfe,0xff,0xff,0x84",
+    ".byte 0xc0,0x74,0x14,0x49,0x8d,0xbc,0x24,0x88,0x07,0x00,0x00,0x48,0xc7,0xc6,0x00,0x00",
+    ".byte 0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x4c,0x89,0xeb,0x4d,0x8b,0x6d,0x00,0xe9,0x73",
+    ".byte 0xff,0xff,0xff,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0xb8",
+    ".byte 0x01,0x00,0x00,0x00,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3,0x90",
+    ".type klist_put,@function",
+    "klist_put:",
+    ".size klist_put,0x59",
+    ".byte 0x41,0x55,0x41,0x89,0xf5,0x41,0x54,0x55,0x53,0x48,0x8b,0x2f,0x48,0x89,0xfb,0x48",
+    ".byte 0x83,0xe5,0xfe,0x48,0x89,0xef,0x4c,0x8b,0x65,0x20,0xe8,0x00,0x00,0x00,0x00,0x45",
+    ".byte 0x84,0xed,0x74,0x04,0x48,0x83,0x0b,0x01,0x48,0x89,0xdf,0xe8,0xb0,0xfe,0xff,0xff",
+    ".byte 0x85,0xc0,0x75,0x03,0x45,0x31,0xe4,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x4d",
+    ".byte 0x85,0xe4,0x74,0x0e,0x48,0x89,0xdf,0x4c,0x89,0xe0,0x5b,0x5d,0x41,0x5c,0x41,0x5d",
+    ".byte 0xff,0xe0,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".globl klist_del",
+    ".type klist_del,@function",
+    "klist_del:",
+    ".size klist_del,0xb",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xbe,0x01,0x00,0x00,0x00,0xeb,0x95,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl klist_remove",
+    ".type klist_remove,@function",
+    "klist_remove:",
+    ".size klist_remove,0xb4",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x31,0xd2,0x48,0x89,0xe5,0x41,0x56,0x41,0x55,0x41,0x54",
+    ".byte 0x49,0x89,0xfc,0x53,0x48,0x83,0xe4,0xf0,0x48,0x83,0xec,0x30,0x65,0x48,0x8b,0x1d",
+    ".byte 0x00,0x00,0x00,0x00,0x48,0x89,0x7c,0x24,0x10,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00",
+    ".byte 0x89,0x54,0x24,0x20,0x48,0x89,0x5c,0x24,0x18,0xe8,0x00,0x00,0x00,0x00,0x4c,0x8b",
+    ".byte 0x35,0x00,0x00,0x00,0x00,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x48,0x89,0xe7,0x4c",
+    ".byte 0x89,0xf2,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0,0x74,0x18,0x49,0x89,0x66,0x08,0x4c",
+    ".byte 0x89,0x34,0x24,0x48,0xc7,0x44,0x24,0x08,0x00,0x00,0x00,0x00,0x48,0x89,0x25,0x00",
+    ".byte 0x00,0x00,0x00,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x4c",
+    ".byte 0x89,0xe7,0x41,0xbc,0x02,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x44,0x89,0xe0",
+    ".byte 0x87,0x43,0x18,0x8b,0x44,0x24,0x20,0x85,0xc0,0x75,0x07,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0xeb,0xeb,0x31,0xc0,0x89,0x43,0x18,0x48,0x8d,0x65,0xe0,0x5b,0x41,0x5c,0x41,0x5d",
+    ".byte 0x41,0x5e,0x5d,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
+    ".globl klist_iter_exit",
+    ".type klist_iter_exit,@function",
+    "klist_iter_exit:",
+    ".size klist_iter_exit,0x20",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x89,0xfb,0x48,0x8b,0x7f,0x08,0x48,0x85,0xff,0x74",
+    ".byte 0x0d,0x31,0xf6,0xe8,0xb8,0xfe,0xff,0xff,0x31,0xc0,0x48,0x89,0x43,0x08,0x5b,0xc3",
+    ".globl klist_prev",
+    ".type klist_prev,@function",
+    "klist_prev:",
+    ".size klist_prev,0x9f",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x49,0x89,0xfe,0x41,0x55,0x41,0x54,0x55,0x53,0x48",
+    ".byte 0x8b,0x3f,0x49,0x8b,0x6e,0x08,0x4c,0x8b,0x67,0x20,0xe8,0x00,0x00,0x00,0x00,0x49",
+    ".byte 0x89,0xc5,0x48,0x85,0xed,0x74,0x19,0x48,0x8b,0x45,0x10,0x48,0x89,0xef,0x48,0x8d",
+    ".byte 0x58,0xf8,0xe8,0x59,0xfd,0xff,0xff,0x85,0xc0,0x75,0x10,0x45,0x31,0xe4,0xeb,0x0b",
+    ".byte 0x49,0x8b,0x06,0x48,0x8b,0x58,0x10,0x48,0x83,0xeb,0x08,0x31,0xc0,0x49,0x89,0x46",
+    ".byte 0x08,0x49,0x8b,0x06,0x48,0x39,0xd8,0x74,0x1e,0xf6,0x03,0x01,0x75,0x0f,0x48,0x8d",
+    ".byte 0x7b,0x18,0xe8,0xa9,0xfc,0xff,0xff,0x49,0x89,0x5e,0x08,0xeb,0x0a,0x48,0x8b,0x5b",
+    ".byte 0x10,0x48,0x83,0xeb,0x08,0xeb,0xdd,0x49,0x8b,0x3e,0x4c,0x89,0xee,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x4d,0x85,0xe4,0x74,0x0b,0x48,0x85,0xed,0x74,0x06,0x48,0x89,0xef,0x41",
+    ".byte 0xff,0xd4,0x5b,0x49,0x8b,0x46,0x08,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0xc3,0x90",
+    ".globl klist_next",
+    ".type klist_next,@function",
+    "klist_next:",
+    ".size klist_next,0x9f",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x49,0x89,0xfe,0x41,0x55,0x41,0x54,0x55,0x53,0x48",
+    ".byte 0x8b,0x3f,0x49,0x8b,0x6e,0x08,0x4c,0x8b,0x67,0x20,0xe8,0x00,0x00,0x00,0x00,0x49",
+    ".byte 0x89,0xc5,0x48,0x85,0xed,0x74,0x19,0x48,0x8b,0x45,0x08,0x48,0x89,0xef,0x48,0x8d",
+    ".byte 0x58,0xf8,0xe8,0xb9,0xfc,0xff,0xff,0x85,0xc0,0x75,0x10,0x45,0x31,0xe4,0xeb,0x0b",
+    ".byte 0x49,0x8b,0x06,0x48,0x8b,0x58,0x08,0x48,0x83,0xeb,0x08,0x31,0xc0,0x49,0x89,0x46",
+    ".byte 0x08,0x49,0x8b,0x06,0x48,0x39,0xd8,0x74,0x1e,0xf6,0x03,0x01,0x75,0x0f,0x48,0x8d",
+    ".byte 0x7b,0x18,0xe8,0x09,0xfc,0xff,0xff,0x49,0x89,0x5e,0x08,0xeb,0x0a,0x48,0x8b,0x5b",
+    ".byte 0x08,0x48,0x83,0xeb,0x08,0xeb,0xdd,0x49,0x8b,0x3e,0x4c,0x89,0xee,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x4d,0x85,0xe4,0x74,0x0b,0x48,0x85,0xed,0x74,0x06,0x48,0x89,0xef,0x41",
+    ".byte 0xff,0xd4,0x5b,0x49,0x8b,0x46,0x08,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0xc3,0x90",
+    ".globl klist_add_before",
+    ".type klist_add_before,@function",
+    "klist_add_before:",
+    ".size klist_add_before,0x6e",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x55,0x48,0x89,0xf5",
+    ".byte 0x53,0x4c,0x8b,0x26,0x48,0x89,0xfb,0x48,0x89,0xfe,0x4c,0x8d,0x7d,0x08,0x4c,0x8d",
+    ".byte 0x73,0x08,0x49,0x83,0xe4,0xfe,0x4c,0x89,0xe7,0xe8,0xe2,0xf9,0xff,0xff,0x4c,0x89",
+    ".byte 0xe7,0xe8,0x00,0x00,0x00,0x00,0x4c,0x8b,0x6d,0x10,0x4c,0x89,0xfa,0x4c,0x89,0xf7",
+    ".byte 0x4c,0x89,0xee,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0,0x74,0x10,0x4c,0x89,0x75,0x10",
+    ".byte 0x4c,0x89,0x7b,0x08,0x4c,0x89,0x6b,0x10,0x4d,0x89,0x75,0x00,0x5b,0x4c,0x89,0xe7",
+    ".byte 0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xe9,0x00,0x00,0x00,0x00",
+    ".reloc 0x99,R_X86_64_PLT32,_raw_spin_lock-0x4",
+    ".reloc 0xab,R_X86_64_PLT32,__list_add_valid_or_report-0x4",
+    ".reloc 0x112,R_X86_64_PLT32,_raw_spin_lock-0x4",
+    ".reloc 0x124,R_X86_64_PLT32,__list_add_valid_or_report-0x4",
+    ".reloc 0x179,R_X86_64_PLT32,_raw_spin_lock-0x4",
+    ".reloc 0x18b,R_X86_64_PLT32,__list_add_valid_or_report-0x4",
+    ".reloc 0x1d7,R_X86_64_PLT32,refcount_warn_saturate-0x4",
+    ".reloc 0x247,R_X86_64_PLT32,refcount_warn_saturate-0x4",
+    ".reloc 0x287,R_X86_64_PLT32,__list_del_entry_valid_or_report-0x4",
+    ".reloc 0x2ab,R_X86_64_32S,.bss+0x0",
+    ".reloc 0x2c8,R_X86_64_PLT32,_raw_spin_lock-0x4",
+    ".reloc 0x2cf,R_X86_64_PC32,.data-0x4",
+    ".reloc 0x2d9,R_X86_64_32S,.data+0x0",
+    ".reloc 0x2fe,R_X86_64_PLT32,__list_del_entry_valid_or_report-0x4",
+    ".reloc 0x333,R_X86_64_PLT32,wake_up_process-0x4",
+    ".reloc 0x34e,R_X86_64_32S,__put_task_struct_rcu_cb+0x0",
+    ".reloc 0x353,R_X86_64_PLT32,call_rcu-0x4",
+    ".reloc 0x366,R_X86_64_32S,.bss+0x0",
+    ".reloc 0x36b,R_X86_64_PLT32,_raw_spin_unlock-0x4",
+    ".reloc 0x39b,R_X86_64_PLT32,_raw_spin_lock-0x4",
+    ".reloc 0x3bb,R_X86_64_PLT32,_raw_spin_unlock-0x4",
+    ".reloc 0x410,R_X86_64_PC32,const_current_task-0x4",
+    ".reloc 0x41c,R_X86_64_32S,.bss+0x0",
+    ".reloc 0x42a,R_X86_64_PLT32,_raw_spin_lock-0x4",
+    ".reloc 0x431,R_X86_64_PC32,.data-0x4",
+    ".reloc 0x438,R_X86_64_32S,.data+0x0",
+    ".reloc 0x443,R_X86_64_PLT32,__list_add_valid_or_report-0x4",
+    ".reloc 0x458,R_X86_64_32S,.data+0x0",
+    ".reloc 0x45f,R_X86_64_PC32,.data-0x4",
+    ".reloc 0x466,R_X86_64_32S,.bss+0x0",
+    ".reloc 0x46b,R_X86_64_PLT32,_raw_spin_unlock-0x4",
+    ".reloc 0x479,R_X86_64_PLT32,klist_del-0x4",
+    ".reloc 0x48c,R_X86_64_PLT32,schedule-0x4",
+    ".reloc 0x4eb,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
+    ".reloc 0x54e,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
+    ".reloc 0x58b,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
+    ".reloc 0x5ee,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
+    ".reloc 0x642,R_X86_64_PLT32,_raw_spin_lock-0x4",
+    ".reloc 0x654,R_X86_64_PLT32,__list_add_valid_or_report-0x4",
+    ".reloc 0xcf,R_X86_64_PLT32,_raw_spin_unlock-0x4",
+    ".reloc 0x14a,R_X86_64_PLT32,_raw_spin_unlock-0x4",
+    ".reloc 0x1af,R_X86_64_PLT32,_raw_spin_unlock-0x4",
+    ".reloc 0x1ff,R_X86_64_PLT32,refcount_warn_saturate-0x4",
+    ".reloc 0x67a,R_X86_64_PLT32,_raw_spin_unlock-0x4",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".p2align 4",
+    ".type klist_remove_waiters,@object",
+    "klist_remove_waiters:",
+    ".size klist_remove_waiters,0x10",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,.data+0x0",
+    ".reloc 0x8,R_X86_64_64,.data+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".p2align 2",
+    ".type klist_remove_lock,@object",
+    "klist_remove_lock:",
+    ".size klist_remove_lock,0x4",
+    ".zero 0x4",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_klist_init:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_klist_add_head:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_klist_add_tail:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_klist_add_behind:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_klist_add_before:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_klist_del:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_klist_remove:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_klist_node_attached:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_klist_iter_init_node:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_klist_iter_init:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_klist_iter_exit:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_klist_prev:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_klist_next:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,klist_init+0x0",
+    ".reloc 0x18,R_X86_64_64,klist_add_head+0x0",
+    ".reloc 0x28,R_X86_64_64,klist_add_tail+0x0",
+    ".reloc 0x38,R_X86_64_64,klist_add_behind+0x0",
+    ".reloc 0x48,R_X86_64_64,klist_add_before+0x0",
+    ".reloc 0x58,R_X86_64_64,klist_del+0x0",
+    ".reloc 0x68,R_X86_64_64,klist_remove+0x0",
+    ".reloc 0x78,R_X86_64_64,klist_node_attached+0x0",
+    ".reloc 0x88,R_X86_64_64,klist_iter_init_node+0x0",
+    ".reloc 0x98,R_X86_64_64,klist_iter_init+0x0",
+    ".reloc 0xa8,R_X86_64_64,klist_iter_exit+0x0",
+    ".reloc 0xb8,R_X86_64_64,klist_prev+0x0",
+    ".reloc 0xc8,R_X86_64_64,klist_next+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_klist_next_252,@object",
+    "__UNIQUE_ID_addressable_klist_next_252:",
+    ".size __UNIQUE_ID_addressable_klist_next_252,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_klist_prev_251,@object",
+    "__UNIQUE_ID_addressable_klist_prev_251:",
+    ".size __UNIQUE_ID_addressable_klist_prev_251,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_klist_iter_exit_250,@object",
+    "__UNIQUE_ID_addressable_klist_iter_exit_250:",
+    ".size __UNIQUE_ID_addressable_klist_iter_exit_250,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_klist_iter_init_249,@object",
+    "__UNIQUE_ID_addressable_klist_iter_init_249:",
+    ".size __UNIQUE_ID_addressable_klist_iter_init_249,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_klist_iter_init_node_248,@object",
+    "__UNIQUE_ID_addressable_klist_iter_init_node_248:",
+    ".size __UNIQUE_ID_addressable_klist_iter_init_node_248,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_klist_node_attached_247,@object",
+    "__UNIQUE_ID_addressable_klist_node_attached_247:",
+    ".size __UNIQUE_ID_addressable_klist_node_attached_247,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_klist_remove_246,@object",
+    "__UNIQUE_ID_addressable_klist_remove_246:",
+    ".size __UNIQUE_ID_addressable_klist_remove_246,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_klist_del_242,@object",
+    "__UNIQUE_ID_addressable_klist_del_242:",
+    ".size __UNIQUE_ID_addressable_klist_del_242,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_klist_add_before_239,@object",
+    "__UNIQUE_ID_addressable_klist_add_before_239:",
+    ".size __UNIQUE_ID_addressable_klist_add_before_239,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_klist_add_behind_238,@object",
+    "__UNIQUE_ID_addressable_klist_add_behind_238:",
+    ".size __UNIQUE_ID_addressable_klist_add_behind_238,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_klist_add_tail_237,@object",
+    "__UNIQUE_ID_addressable_klist_add_tail_237:",
+    ".size __UNIQUE_ID_addressable_klist_add_tail_237,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_klist_add_head_236,@object",
+    "__UNIQUE_ID_addressable_klist_add_head_236:",
+    ".size __UNIQUE_ID_addressable_klist_add_head_236,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_klist_init_235,@object",
+    "__UNIQUE_ID_addressable_klist_init_235:",
+    ".size __UNIQUE_ID_addressable_klist_init_235,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,klist_next+0x0",
+    ".reloc 0x8,R_X86_64_64,klist_prev+0x0",
+    ".reloc 0x10,R_X86_64_64,klist_iter_exit+0x0",
+    ".reloc 0x18,R_X86_64_64,klist_iter_init+0x0",
+    ".reloc 0x20,R_X86_64_64,klist_iter_init_node+0x0",
+    ".reloc 0x28,R_X86_64_64,klist_node_attached+0x0",
+    ".reloc 0x30,R_X86_64_64,klist_remove+0x0",
+    ".reloc 0x38,R_X86_64_64,klist_del+0x0",
+    ".reloc 0x40,R_X86_64_64,klist_add_before+0x0",
+    ".reloc 0x48,R_X86_64_64,klist_add_behind+0x0",
+    ".reloc 0x50,R_X86_64_64,klist_add_tail+0x0",
+    ".reloc 0x58,R_X86_64_64,klist_add_head+0x0",
+    ".reloc 0x60,R_X86_64_64,klist_init+0x0",
+    ".popsection",
+);

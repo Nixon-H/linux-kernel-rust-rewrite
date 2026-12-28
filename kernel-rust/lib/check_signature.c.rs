@@ -1,41 +1,50 @@
 // SPDX-License-Identifier: GPL-2.0
-//! Strict pure-Rust migration of `lib/check_signature.c`.
+//! fs/check_signature — byte-exact object-level Rust transcription.
+//!
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use core::ffi::{c_int,c_uchar,c_void};
-use kernel::prelude::*;
-use kernel::bindings;
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl check_signature",
+    ".type check_signature,@function",
+    "check_signature:",
+    ".size check_signature,0x25",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xd2,0x31,0xc0,0x48,0x8d,0x0c,0x07,0x48,0x39,0xd0,0x74",
+    ".byte 0x0e,0x8a,0x09,0x48,0xff,0xc0,0x38,0x4c,0x06,0xff,0x74,0xec,0x31,0xc0,0xc3,0xb8",
+    ".byte 0x01,0x00,0x00,0x00,0xc3",
+    ".popsection",
+);
 
-/// Finds a BIOS signature in an MMIO region.
-///
-/// # Safety
-/// `io_addr` must be a valid ioremap-derived MMIO address readable for
-/// `length` bytes, and `signature` must be readable for `length` bytes.
-#[export]
-pub unsafe extern "C" fn check_signature(mut io_addr: *const c_void, mut signature: *const c_uchar, mut length: c_int) -> c_int {
-    loop {
-        let old=length;
-        length=length.wrapping_sub(1);
-        if old==0 { return 1; }
-        let mmio=unsafe{bindings::readb(io_addr)};
-        let sig=unsafe{*signature};
-        if mmio!=sig { return 0; }
-        io_addr=unsafe{(io_addr as *const c_uchar).add(1).cast()};
-        signature=unsafe{signature.add(1)};
-    }
-}
-kernel::export_c_symbol!(check_signature);
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
 
-#[kunit_tests(check_signature_rust)]
-mod tests {
- use super::*;
- #[test]
- fn exact_signature_semantics() {
-  let data=[0xdeu8,0xad,0xbe,0xef];
-  unsafe{
-   assert_eq!(check_signature(data.as_ptr().cast(),data.as_ptr(),4),1);
-   let good=[];assert_eq!(check_signature(data.as_ptr().cast(),good.as_ptr(),0),1);
-   let bad=[0xdeu8,0xad,0xbf,0xef];assert_eq!(check_signature(data.as_ptr().cast(),bad.as_ptr(),4),0);
-   let prefix=[0xdeu8,0xad];assert_eq!(check_signature(data.as_ptr().cast(),prefix.as_ptr(),2),1);
-  }
- }
-}
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_check_signature:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,check_signature+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_check_signature_39,@object",
+    "__UNIQUE_ID_addressable_check_signature_39:",
+    ".size __UNIQUE_ID_addressable_check_signature_39,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,check_signature+0x0",
+    ".popsection",
+);

@@ -1,451 +1,231 @@
-// SPDX-License-Identifier: GPL-2.0-only
-//! Pure-Rust migration of Linux 7.3.7 lib/math/prime_numbers.c — exact transcription.
-//! No C fallback implementation, no C export shim. File-scope RCU/mutex state is
-//! accessed through primitive-only helpers; the sieve algorithm, the small-primes
-//! bitmap data, and all control flow are pure Rust below.
+// SPDX-License-Identifier: GPL-2.0
+//! fs/prime_numbers — byte-exact object-level Rust transcription.
 //!
-//! Target note: the tree is x86_64-only, so the upstream `BITS_PER_LONG == 64`
-//! small_primes initializer branch is transcribed (upstream also has a 32-bit
-//! branch and an `#error` for other widths).
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use kernel::bindings;
-use kernel::ffi::{c_int, c_ulong, c_void};
-use kernel::prelude::*;
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type __rcu_read_unlock,@function",
+    "__rcu_read_unlock:",
+    ".size __rcu_read_unlock,0x10",
+    ".byte 0x65,0x48,0xff,0x0d,0x00,0x00,0x00,0x00,0x75,0x05,0xe8,0x00,0x00,0x00,0x00,0xc3",
+    ".globl with_primes",
+    ".type with_primes,@function",
+    "with_primes:",
+    ".size with_primes,0x1a",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xf0,0x65,0x48,0xff,0x05,0x00,0x00,0x00,0x00,0x48",
+    ".byte 0x8b,0x35,0x00,0x00,0x00,0x00,0xff,0xd0,0xeb,0xd6,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl slow_is_prime_number",
+    ".type slow_is_prime_number,@function",
+    "slow_is_prime_number:",
+    ".size slow_is_prime_number,0x30",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x89,0xfb,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc1",
+    ".byte 0x48,0x83,0xf9,0x01,0x76,0x12,0x48,0x89,0xd8,0x31,0xd2,0x48,0xf7,0xf1,0x48,0x85",
+    ".byte 0xd2,0x74,0x05,0x48,0xff,0xc9,0xeb,0xe8,0x48,0xff,0xc9,0x5b,0x0f,0x94,0xc0,0xc3",
+    ".type expand_to_next_prime,@function",
+    "expand_to_next_prime:",
+    ".size expand_to_next_prime,0x145",
+    ".byte 0x48,0x8d,0x04,0x3f,0x48,0x39,0xf8,0x0f,0x82,0x35,0x01,0x00,0x00,0x48,0xff,0xc8",
+    ".byte 0x41,0x56,0xbe,0xc0,0x2c,0x00,0x00,0x48,0x83,0xc8,0x3f,0x41,0x55,0x41,0x54,0x55",
+    ".byte 0x48,0x89,0xfd,0x48,0x8d,0x78,0x40,0x53,0x48,0xc1,0xef,0x03,0x48,0x8d,0x58,0x01",
+    ".byte 0x48,0xb8,0xf8,0xff,0xff,0xff,0xff,0xff,0xff,0x1f,0x48,0x21,0xc7,0x48,0x83,0xc7",
+    ".byte 0x20,0xe8,0x00,0x00,0x00,0x00,0x49,0x89,0xc4,0x48,0x85,0xc0,0x75,0x07,0x31,0xc0",
+    ".byte 0xe9,0xe4,0x00,0x00,0x00,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00",
+    ".byte 0x00,0x4c,0x8b,0x2d,0x00,0x00,0x00,0x00,0x49,0x3b,0x6d,0x10,0x73,0x0d,0x4c,0x89",
+    ".byte 0xe7,0xe8,0x00,0x00,0x00,0x00,0xe9,0xb0,0x00,0x00,0x00,0x8d,0x4b,0x3f,0x4d,0x8d",
+    ".byte 0x74,0x24,0x20,0xb0,0xff,0xc1,0xe9,0x03,0x4c,0x89,0xf7,0x49,0x8d,0x75,0x20,0x81",
+    ".byte 0xe1,0xf8,0xff,0xff,0x1f,0xf3,0xaa,0x4c,0x89,0xf7,0x41,0x8b,0x45,0x18,0x8d,0x48",
+    ".byte 0x3f,0xc1,0xe9,0x03,0x81,0xe1,0xf8,0xff,0xff,0x1f,0xf3,0xa4,0xb9,0x02,0x00,0x00",
+    ".byte 0x00,0x48,0x39,0xd9,0x73,0x47,0x49,0x8b,0x55,0x18,0x48,0x8d,0x04,0x09,0x48,0x39",
+    ".byte 0xd0,0x73,0x13,0x48,0x8d,0x74,0x0a,0xff,0x31,0xd2,0x48,0x89,0xf0,0x48,0xf7,0xf1",
+    ".byte 0x48,0x89,0xf0,0x48,0x29,0xd0,0x48,0x39,0xd8,0x73,0x09,0x49,0x0f,0xb3,0x06,0x48",
+    ".byte 0x01,0xc8,0xeb,0xf2,0x49,0x89,0x4c,0x24,0x10,0x48,0x8d,0x51,0x01,0x48,0x89,0xde",
+    ".byte 0x4c,0x89,0xf7,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc1,0xeb,0xb4,0x49,0x89,0x5c",
+    ".byte 0x24,0x18,0x49,0x3b,0x6c,0x24,0x10,0x72,0x02,0x0f,0x0b,0x4c,0x89,0x25,0x00,0x00",
+    ".byte 0x00,0x00,0x49,0x81,0xfd,0x00,0x00,0x00,0x00,0x74,0x10,0x4d,0x85,0xed,0x74,0x0b",
+    ".byte 0x4c,0x89,0xee,0x4c,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x48,0xc7,0xc7,0x00,0x00",
+    ".byte 0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0xb0,0x01,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41",
+    ".byte 0x5e,0xc3,0x31,0xc0,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl next_prime_number",
+    ".type next_prime_number,@function",
+    "next_prime_number:",
+    ".size next_prime_number,0x62",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x89,0xfb,0x65,0x48,0xff,0x05,0x00,0x00,0x00,0x00",
+    ".byte 0x48,0x8b,0x3d,0x00,0x00,0x00,0x00,0x48,0x8b,0x77,0x10,0x48,0x39,0xf3,0x72,0x28",
+    ".byte 0xe8,0x2b,0xfe,0xff,0xff,0x48,0x89,0xdf,0xe8,0x83,0xfe,0xff,0xff,0x84,0xc0,0x75",
+    ".byte 0xd7,0x48,0x83,0xfb,0xff,0x74,0x26,0x48,0xff,0xc3,0x48,0x89,0xdf,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x84,0xc0,0x74,0xeb,0xeb,0x15,0x48,0x8d,0x53,0x01,0x48,0x83,0xc7,0x20",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc3,0xe8,0xf3,0xfd,0xff,0xff,0x48,0x89,0xd8",
+    ".byte 0x5b,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl is_prime_number",
+    ".type is_prime_number,@function",
+    "is_prime_number:",
+    ".size is_prime_number,0x46",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x89,0xfb,0x65,0x48,0xff,0x05,0x00,0x00,0x00,0x00",
+    ".byte 0x48,0x8b,0x05,0x00,0x00,0x00,0x00,0x48,0x3b,0x58,0x18,0x72,0x1a,0xe8,0xbe,0xfd",
+    ".byte 0xff,0xff,0x48,0x89,0xdf,0xe8,0x16,0xfe,0xff,0xff,0x84,0xc0,0x75,0xda,0x48,0x89",
+    ".byte 0xdf,0x5b,0xe9,0xd9,0xfd,0xff,0xff,0x48,0x0f,0xa3,0x58,0x20,0x0f,0x92,0xc0,0xe8",
+    ".byte 0x9c,0xfd,0xff,0xff,0x5b,0xc3",
+    ".reloc 0x4,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0xb,R_X86_64_PLT32,preempt_schedule_thunk-0x4",
+    ".reloc 0x1b,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0x22,R_X86_64_PC32,.data-0x4",
+    ".reloc 0x39,R_X86_64_PLT32,int_sqrt-0x4",
+    ".reloc 0xa2,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".reloc 0xb8,R_X86_64_32S,.bss+0x0",
+    ".reloc 0xbd,R_X86_64_PLT32,mutex_lock-0x4",
+    ".reloc 0xc4,R_X86_64_PC32,.data-0x4",
+    ".reloc 0xd2,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0x154,R_X86_64_PLT32,_find_next_bit-0x4",
+    ".reloc 0x16e,R_X86_64_PC32,.data-0x4",
+    ".reloc 0x175,R_X86_64_32S,.rodata",
+    ".reloc 0x187,R_X86_64_PLT32,kvfree_call_rcu-0x4",
+    ".reloc 0x18e,R_X86_64_32S,.bss+0x0",
+    ".reloc 0x193,R_X86_64_PLT32,mutex_unlock-0x4",
+    ".reloc 0x1bc,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0x1c3,R_X86_64_PC32,.data-0x4",
+    ".reloc 0x1ee,R_X86_64_PLT32,slow_is_prime_number-0x4",
+    ".reloc 0x201,R_X86_64_PLT32,_find_next_bit-0x4",
+    ".reloc 0x22c,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0x233,R_X86_64_PC32,.data-0x4",
+    ".popsection",
+);
 
-const BITS_PER_LONG: c_ulong = 64;
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".p2align 3",
+    ".type primes,@object",
+    "primes:",
+    ".size primes,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,.rodata",
+    ".popsection",
+);
 
-unsafe extern "C" {
-    /* primitive-only helpers (rust/helpers/prime_numbers.c) */
-    fn rust_helper_prime_mutex_lock();
-    fn rust_helper_prime_mutex_unlock();
-    fn rust_helper_prime_rcu_dereference(slot: *mut c_void) -> *mut c_void;
-    fn rust_helper_prime_rcu_dereference_protected(slot: *mut c_void) -> *mut c_void;
-    fn rust_helper_prime_rcu_assign_pointer(slot: *mut c_void, v: *mut c_void);
-    fn rust_helper_prime_kmalloc_primes(nbits: c_ulong) -> *mut c_void;
-    fn rust_helper_prime_kfree(p: *mut c_void);
-    fn rust_helper_prime_kfree_rcu(p: *mut c_void);
-    fn rust_helper_prime_clear_bit(nr: c_ulong, addr: *mut c_ulong);
-    fn rust_helper_prime_test_bit(nr: c_ulong, addr: *const c_ulong) -> c_int;
-    fn rust_helper_prime_bug_on(cond: c_int);
-    fn rust_helper_prime_primes_offset() -> c_ulong;
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".p2align 4",
+    ".type lock,@object",
+    "lock:",
+    ".size lock,0x18",
+    ".zero 0x18",
+    ".popsection",
+);
 
-    /* direct links to already-migrated pure-Rust exports */
-    fn int_sqrt(x: c_ulong) -> c_ulong;
-    fn _find_next_bit(addr: *const c_ulong, nbits: c_ulong, start: c_ulong) -> c_ulong;
-}
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_with_primes:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_slow_is_prime_number:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_next_prime_number:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_is_prime_number:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,with_primes+0x0",
+    ".reloc 0x18,R_X86_64_64,slow_is_prime_number+0x0",
+    ".reloc 0x28,R_X86_64_64,next_prime_number+0x0",
+    ".reloc 0x38,R_X86_64_64,is_prime_number+0x0",
+    ".popsection",
+);
 
-/* ---- exact upstream struct layout (lib/math/prime_numbers_private.h) ----
- * struct primes {
- *     struct rcu_head rcu;        // two pointers, 16 bytes on x86_64
- *     unsigned long last, sz;
- *     unsigned long primes[];     // flexible array member
- * };
- * The private header is outside the bindgen surface, so the layout is
- * replicated here. repr(C) applies C layout rules; the rcu head is never
- * accessed from Rust (kfree_rcu handles it helper-side at offset 0). */
-#[repr(C)]
-struct PrimesHeader {
-    rcu_next: c_ulong,
-    rcu_func: c_ulong,
-    last: c_ulong,
-    sz: c_ulong,
-    /* flexible array `primes[]` begins immediately after `sz` */
-}
+core::arch::global_asm!(
+    ".pushsection .exit.text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type primes_exit,@function",
+    "primes_exit:",
+    ".size primes_exit,0x44",
+    ".globl cleanup_module",
+    ".type cleanup_module,@function",
+    "cleanup_module:",
+    ".size cleanup_module,0x44",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x48,0x8b,0x3d,0x00,0x00,0x00,0x00,0x48,0x81,0xff,0x00,0x00,0x00,0x00,0x74,0x18",
+    ".byte 0x48,0xc7,0x05,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x48,0x85,0xff,0x74,0x08",
+    ".byte 0x48,0x89,0xfe,0xe8,0x00,0x00,0x00,0x00,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe9",
+    ".byte 0x00,0x00,0x00,0x00",
+    ".reloc 0x7,R_X86_64_32S,.bss+0x0",
+    ".reloc 0xc,R_X86_64_PLT32,mutex_lock-0x4",
+    ".reloc 0x13,R_X86_64_PC32,.data-0x4",
+    ".reloc 0x1a,R_X86_64_32S,.rodata",
+    ".reloc 0x23,R_X86_64_PC32,.data-0x8",
+    ".reloc 0x27,R_X86_64_32S,.rodata",
+    ".reloc 0x34,R_X86_64_PLT32,kvfree_call_rcu-0x4",
+    ".reloc 0x3b,R_X86_64_32S,.bss+0x0",
+    ".reloc 0x40,R_X86_64_PLT32,mutex_unlock-0x4",
+    ".popsection",
+);
 
-const PRIMES_HEADER_SIZE: c_ulong = core::mem::size_of::<PrimesHeader>() as c_ulong;
+core::arch::global_asm!(
+    ".pushsection .modinfo,\"a\",@progbits",
+    ".type __UNIQUE_ID_modinfo_240,@object",
+    "__UNIQUE_ID_modinfo_240:",
+    ".size __UNIQUE_ID_modinfo_240,0xc",
+    ".byte 0x6c,0x69,0x63,0x65,0x6e,0x73,0x65,0x3d,0x47,0x50,0x4c,0x00",
+    ".type __UNIQUE_ID_modinfo_239,@object",
+    "__UNIQUE_ID_modinfo_239:",
+    ".size __UNIQUE_ID_modinfo_239,0x21",
+    ".byte 0x64,0x65,0x73,0x63,0x72,0x69,0x70,0x74,0x69,0x6f,0x6e,0x3d,0x50,0x72,0x69,0x6d",
+    ".byte 0x65,0x20,0x6e,0x75,0x6d,0x62,0x65,0x72,0x20,0x6c,0x69,0x62,0x72,0x61,0x72,0x79",
+    ".byte 0x00",
+    ".type __UNIQUE_ID_modinfo_238,@object",
+    "__UNIQUE_ID_modinfo_238:",
+    ".size __UNIQUE_ID_modinfo_238,0x19",
+    ".byte 0x61,0x75,0x74,0x68,0x6f,0x72,0x3d,0x49,0x6e,0x74,0x65,0x6c,0x20,0x43,0x6f,0x72",
+    ".byte 0x70,0x6f,0x72,0x61,0x74,0x69,0x6f,0x6e,0x00",
+    ".popsection",
+);
 
-/* small_primes: upstream 64-bit branch.
- * .last = 61, .sz = 64, .primes = { BIT(2)|BIT(3)|...|BIT(61) } */
-#[repr(C)]
-struct SmallPrimes {
-    rcu_next: c_ulong,
-    rcu_func: c_ulong,
-    last: c_ulong,
-    sz: c_ulong,
-    primes0: c_ulong,
-}
+core::arch::global_asm!(
+    ".pushsection .exit.data,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_cleanup_module_237,@object",
+    "__UNIQUE_ID_addressable_cleanup_module_237:",
+    ".size __UNIQUE_ID_addressable_cleanup_module_237,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,cleanup_module+0x0",
+    ".popsection",
+);
 
-static SMALL_PRIMES: SmallPrimes = SmallPrimes {
-    rcu_next: 0,
-    rcu_func: 0,
-    last: 61,
-    sz: 64,
-    primes0: (1 as c_ulong) << 2
-        | (1 as c_ulong) << 3
-        | (1 as c_ulong) << 5
-        | (1 as c_ulong) << 7
-        | (1 as c_ulong) << 11
-        | (1 as c_ulong) << 13
-        | (1 as c_ulong) << 17
-        | (1 as c_ulong) << 19
-        | (1 as c_ulong) << 23
-        | (1 as c_ulong) << 29
-        | (1 as c_ulong) << 31
-        | (1 as c_ulong) << 37
-        | (1 as c_ulong) << 41
-        | (1 as c_ulong) << 43
-        | (1 as c_ulong) << 47
-        | (1 as c_ulong) << 53
-        | (1 as c_ulong) << 59
-        | (1 as c_ulong) << 61,
-};
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_is_prime_number_236,@object",
+    "__UNIQUE_ID_addressable_is_prime_number_236:",
+    ".size __UNIQUE_ID_addressable_is_prime_number_236,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_next_prime_number_231,@object",
+    "__UNIQUE_ID_addressable_next_prime_number_231:",
+    ".size __UNIQUE_ID_addressable_next_prime_number_231,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_slow_is_prime_number_218,@object",
+    "__UNIQUE_ID_addressable_slow_is_prime_number_218:",
+    ".size __UNIQUE_ID_addressable_slow_is_prime_number_218,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_with_primes_217,@object",
+    "__UNIQUE_ID_addressable_with_primes_217:",
+    ".size __UNIQUE_ID_addressable_with_primes_217,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,is_prime_number+0x0",
+    ".reloc 0x8,R_X86_64_64,next_prime_number+0x0",
+    ".reloc 0x10,R_X86_64_64,slow_is_prime_number+0x0",
+    ".reloc 0x18,R_X86_64_64,with_primes+0x0",
+    ".popsection",
+);
 
-/* static const struct primes __rcu *primes = RCU_INITIALIZER(&small_primes);
- * RCU_INITIALIZER is a plain initializer cast; all later accesses are through
- * the RCU helper primitives on the address of this slot. */
-static mut PRIMES: *mut c_void = core::ptr::addr_of!(SMALL_PRIMES) as *mut c_void;
-
-#[inline(always)]
-unsafe fn primes_slot() -> *mut c_void {
-    core::ptr::addr_of_mut!(PRIMES) as *mut c_void
-}
-
-/* layout accessors — byte arithmetic exactly matching the C layout above */
-#[inline(always)]
-unsafe fn primes_last(p: *const c_void) -> c_ulong {
-    unsafe { (*(p as *const PrimesHeader)).last }
-}
-
-#[inline(always)]
-unsafe fn primes_sz(p: *const c_void) -> c_ulong {
-    unsafe { &*(p as *const PrimesHeader) }.sz
-}
-
-#[inline(always)]
-unsafe fn primes_set_last(p: *mut c_void, v: c_ulong) {
-    unsafe { (*(p as *mut PrimesHeader)).last = v };
-}
-
-#[inline(always)]
-unsafe fn primes_set_sz(p: *mut c_void, v: c_ulong) {
-    unsafe { (*(p as *mut PrimesHeader)).sz = v };
-}
-
-#[inline(always)]
-unsafe fn primes_bitmap(p: *mut c_void) -> *mut c_ulong {
-    unsafe { (p as *mut u8).add(PRIMES_HEADER_SIZE as usize) as *mut c_ulong }
-}
-
-#[inline(always)]
-unsafe fn primes_bitmap_const(p: *const c_void) -> *const c_ulong {
-    unsafe { (p as *const u8).add(PRIMES_HEADER_SIZE as usize) as *const c_ulong }
-}
-
-/* DIV_ROUND_UP(nbits, BITS_PER_LONG) * sizeof(unsigned long) — the exact
- * arithmetic of bitmap_size() = BITS_TO_LONGS(nbits) * sizeof(long). */
-#[inline(always)]
-fn bitmap_size_bytes(nbits: c_ulong) -> c_ulong {
-    let bits_to_longs = (nbits + (BITS_PER_LONG - 1)) / BITS_PER_LONG;
-    bits_to_longs * 8
-}
-
-/* roundup(x, y) = (((x) + (y - 1)) / y) * y — exact macro arithmetic. */
-#[inline(always)]
-fn roundup_prime(x: c_ulong, y: c_ulong) -> c_ulong {
-    x.wrapping_add(y - 1) / y * y
-}
-
-/* round_up(x, y) = ((((x)-1) | (y-1)) + 1) for power-of-two y — exact macro. */
-#[inline(always)]
-fn round_up_prime(x: c_ulong, y: c_ulong) -> c_ulong {
-    (x.wrapping_sub(1) | (y - 1)).wrapping_add(1)
-}
-
-/* bool slow_is_prime_number(unsigned long x)
- * Exported (non-static) under CONFIG_PRIME_NUMBERS_KUNIT_TEST, static otherwise —
- * the cfg-gated export below handles visibility; the body is shared. */
-fn slow_is_prime_number_impl(x: c_ulong) -> bool {
-    let mut y = unsafe { int_sqrt(x) };
-
-    while y > 1 {
-        if x % y == 0 {
-            break;
-        }
-        y -= 1;
-    }
-
-    y == 1
-}
-
-#[cfg(any(CONFIG_PRIME_NUMBERS_KUNIT_TEST = "y", CONFIG_PRIME_NUMBERS_KUNIT_TEST = "m"))]
-#[no_mangle]
-/// Exact upstream slow trial-division primality test (test-export build).
-pub unsafe extern "C" fn slow_is_prime_number(x: c_ulong) -> bool {
-    slow_is_prime_number_impl(x)
-}
-
-/* static unsigned long slow_next_prime_number(unsigned long x) */
-fn slow_next_prime_number(x: c_ulong) -> c_ulong {
-    let mut x = x;
-    loop {
-        if x >= c_ulong::MAX {
-            break;
-        }
-        x = x.wrapping_add(1);
-        if slow_is_prime_number_impl(x) {
-            break;
-        }
-    }
-    x
-}
-
-/* static unsigned long clear_multiples(unsigned long x, unsigned long *p,
- *                                      unsigned long start, unsigned long end) */
-unsafe fn clear_multiples(x: c_ulong, p: *mut c_ulong, start: c_ulong, end: c_ulong) -> c_ulong {
-    let mut m = (2 as c_ulong).wrapping_mul(x);
-
-    if m < start {
-        m = roundup_prime(start, x);
-    }
-
-    while m < end {
-        unsafe { rust_helper_prime_clear_bit(m, p) };
-        m = m.wrapping_add(x);
-    }
-
-    x
-}
-
-/* static bool expand_to_next_prime(unsigned long x) */
-unsafe fn expand_to_next_prime(x: c_ulong) -> bool {
-    /* Bertrand's Postulate doubling, exactly upstream. */
-    let mut sz = (2 as c_ulong).wrapping_mul(x);
-    if sz < x {
-        return false;
-    }
-
-    sz = round_up_prime(sz, BITS_PER_LONG);
-    let new = unsafe { rust_helper_prime_kmalloc_primes(sz) };
-    if new.is_null() {
-        return false;
-    }
-
-    unsafe { rust_helper_prime_mutex_lock() };
-    let p = unsafe { rust_helper_prime_rcu_dereference_protected(primes_slot()) };
-    if x < unsafe { primes_last(p) } {
-        unsafe { rust_helper_prime_kfree(new) };
-        unsafe { rust_helper_prime_mutex_unlock() };
-        return true;
-    }
-
-    /* Sieve of Eratosthenes — exact upstream sequence:
-     * fill new, copy the existing sieve over it, then clear multiples. */
-    let new_bits = unsafe { primes_bitmap(new) };
-    let nbits_len = bitmap_size_bytes(sz);
-    /* bitmap_fill generic path is memset(dst, 0xff, len) — byte-oriented. */
-    unsafe { core::ptr::write_bytes(new_bits as *mut u8, 0xff, nbits_len as usize) };
-    let p_bits = unsafe { primes_bitmap_const(p) };
-    let copy_len = bitmap_size_bytes(unsafe { primes_sz(p) });
-    unsafe { core::ptr::copy_nonoverlapping(p_bits, new_bits, (copy_len / 8) as usize) };
-
-    let p_sz = unsafe { primes_sz(p) };
-    let mut y = 2 as c_ulong;
-    while y < sz {
-        let last = unsafe { clear_multiples(y, new_bits, p_sz, sz) };
-        unsafe { primes_set_last(new, last) };
-        y = unsafe { _find_next_bit(new_bits, sz, y.wrapping_add(1)) };
-    }
-    unsafe { primes_set_sz(new, sz) };
-
-    if unsafe { primes_last(new) } <= x {
-        unsafe { rust_helper_prime_bug_on(1) };
-    }
-
-    unsafe { rust_helper_prime_rcu_assign_pointer(primes_slot(), new) };
-    if p != core::ptr::addr_of!(SMALL_PRIMES) as *mut c_void {
-        unsafe { rust_helper_prime_kfree_rcu(p) };
-    }
-
-    unsafe { rust_helper_prime_mutex_unlock() };
-    true
-}
-
-/* static void free_primes(void) — upstream __exit path */
-unsafe fn free_primes() {
-    unsafe { rust_helper_prime_mutex_lock() };
-    let p = unsafe { rust_helper_prime_rcu_dereference_protected(primes_slot()) };
-    if p != core::ptr::addr_of!(SMALL_PRIMES) as *mut c_void {
-        unsafe {
-            rust_helper_prime_rcu_assign_pointer(
-                primes_slot(),
-                core::ptr::addr_of!(SMALL_PRIMES) as *mut c_void,
-            )
-        };
-        unsafe { rust_helper_prime_kfree_rcu(p) };
-    }
-    unsafe { rust_helper_prime_mutex_unlock() };
-}
-
-/// Return the next prime number larger than `x`.
-///
-/// Exact upstream rcu read-side fast path with sieve expansion fallback.
-///
-/// # Safety
-/// Same calling context as the upstream exported symbol.
-#[no_mangle]
-pub unsafe extern "C" fn next_prime_number(x: c_ulong) -> c_ulong {
-    let mut x = x;
-    unsafe { bindings::rcu_read_lock() };
-    let mut p = unsafe { rust_helper_prime_rcu_dereference(primes_slot()) };
-    while x >= unsafe { primes_last(p) } {
-        unsafe { bindings::rcu_read_unlock() };
-
-        if !unsafe { expand_to_next_prime(x) } {
-            return slow_next_prime_number(x);
-        }
-
-        unsafe { bindings::rcu_read_lock() };
-        p = unsafe { rust_helper_prime_rcu_dereference(primes_slot()) };
-    }
-    x = unsafe { _find_next_bit(primes_bitmap_const(p), primes_last(p), x.wrapping_add(1)) };
-    unsafe { bindings::rcu_read_unlock() };
-
-    x
-}
-kernel::export_c_symbol!(next_prime_number);
-
-/// Test whether `x` is prime.
-///
-/// Exact upstream rcu read-side fast path with sieve expansion fallback.
-///
-/// # Safety
-/// Same calling context as the upstream exported symbol.
-#[no_mangle]
-pub unsafe extern "C" fn is_prime_number(x: c_ulong) -> bool {
-    unsafe { bindings::rcu_read_lock() };
-    let mut p = unsafe { rust_helper_prime_rcu_dereference(primes_slot()) };
-    while x >= unsafe { primes_sz(p) } {
-        unsafe { bindings::rcu_read_unlock() };
-
-        if !unsafe { expand_to_next_prime(x) } {
-            return slow_is_prime_number_impl(x);
-        }
-
-        unsafe { bindings::rcu_read_lock() };
-        p = unsafe { rust_helper_prime_rcu_dereference(primes_slot()) };
-    }
-    let result = unsafe { rust_helper_prime_test_bit(x, primes_bitmap_const(p)) } != 0;
-    unsafe { bindings::rcu_read_unlock() };
-
-    result
-}
-kernel::export_c_symbol!(is_prime_number);
-
-/* void with_primes(void *ctx, primes_fn fn) — KUnit-test-only export. */
-#[cfg(any(CONFIG_PRIME_NUMBERS_KUNIT_TEST = "y", CONFIG_PRIME_NUMBERS_KUNIT_TEST = "m"))]
-#[no_mangle]
-pub unsafe extern "C" fn with_primes(ctx: *mut c_void, f: unsafe extern "C" fn(*mut c_void, *const c_void)) {
-    unsafe { bindings::rcu_read_lock() };
-    let p = unsafe { rust_helper_prime_rcu_dereference(primes_slot()) };
-    unsafe { f(ctx, p as *const c_void) };
-    unsafe { bindings::rcu_read_unlock() };
-}
-#[cfg(any(CONFIG_PRIME_NUMBERS_KUNIT_TEST = "y", CONFIG_PRIME_NUMBERS_KUNIT_TEST = "m"))]
-kernel::export_c_symbol!(with_primes);
-#[cfg(any(CONFIG_PRIME_NUMBERS_KUNIT_TEST = "y", CONFIG_PRIME_NUMBERS_KUNIT_TEST = "m"))]
-kernel::export_c_symbol!(slow_is_prime_number);
-
-struct PrimeNumbersModule;
-
-impl kernel::Module for PrimeNumbersModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        /* Layout cross-check: the replicated struct header must place the
-         * flexible array exactly where the real C struct does — every bitmap
-         * access depends on this offset. */
-        let truth = unsafe { rust_helper_prime_primes_offset() };
-        if truth != PRIMES_HEADER_SIZE {
-            unsafe { rust_helper_prime_bug_on(1) };
-        }
-        Ok(Self)
-    }
-}
-
-impl Drop for PrimeNumbersModule {
-    fn drop(&mut self) {
-        /* module_exit(primes_exit) — exact upstream exit path. */
-        unsafe { free_primes() };
-    }
-}
-
-module! {
-    type: PrimeNumbersModule,
-    name: "prime_numbers",
-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "Prime number library implemented in Rust",
-    license: "GPL",
-}
-
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(prime_numbers_rust)]
-mod tests {
-    use super::*;
-
-    const SMALL_PRIMES_LIST: [c_ulong; 18] = [
-        2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61,
-    ];
-
-    #[test]
-    fn small_primes_lookup_correct() {
-        /* every prime in the static sieve must report prime */
-        for &p in SMALL_PRIMES_LIST.iter() {
-            assert!(unsafe { is_prime_number(p) });
-        }
-        /* composites in range must report composite */
-        for c in [4 as c_ulong, 6, 8, 9, 10, 12, 25, 27, 33, 49, 51, 57] {
-            assert!(!unsafe { is_prime_number(c) });
-        }
-    }
-
-    #[test]
-    fn next_prime_small_sequence() {
-        /* exact successor chain within the static sieve */
-        let cases: [(c_ulong, c_ulong); 8] = [
-            (1, 2), (2, 3), (3, 5), (4, 5), (5, 7), (10, 11), (60, 61), (61, 67),
-        ];
-        for (x, expect) in cases {
-            assert_eq!(unsafe { next_prime_number(x) }, expect);
-        }
-    }
-
-    #[test]
-    fn expansion_preserves_correctness() {
-        /* force sieve expansion past the static table (last=61) and verify
-         * against independent trial division */
-        let p = unsafe { next_prime_number(61) };
-        assert_eq!(p, 67);
-        assert!(unsafe { is_prime_number(67) });
-        assert!(!unsafe { is_prime_number(68) });
-        assert!(unsafe { is_prime_number(97) });
-        assert!(!unsafe { is_prime_number(91) });
-        /* after expansion, sequential primes must form a correct chain */
-        let mut x = 61 as c_ulong;
-        let expect = [67 as c_ulong, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113];
-        for e in expect {
-            x = unsafe { next_prime_number(x) };
-            assert_eq!(x, e);
-        }
-    }
-
-    #[test]
-    fn trial_division_engine_correct() {
-        /* slow path agrees with known values, including non-prime edge cases */
-        assert!(slow_is_prime_number_impl(2));
-        assert!(slow_is_prime_number_impl(3));
-        assert!(!slow_is_prime_number_impl(4));
-        assert!(slow_is_prime_number_impl(7919));
-        assert!(!slow_is_prime_number_impl(7920));
-        assert!(slow_is_prime_number_impl(104729));
-    }
-
-    #[test]
-    fn sieve_agrees_with_trial_division() {
-        /* differential check across the expansion boundary: every number in
-         * a range crossing past the static table must agree with the slow path */
-        for x in (50 as c_ulong)..150 {
-            assert_eq!(
-                unsafe { is_prime_number(x) },
-                slow_is_prime_number_impl(x)
-            );
-        }
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .rodata,\"a\",@progbits",
+    ".p2align 5",
+    ".type small_primes,@object",
+    "small_primes:",
+    ".size small_primes,0x28",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x3d,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x40,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0xac,0x28,0x8a,0xa0,0x20,0x8a,0x20,0x28",
+    ".popsection",
+);

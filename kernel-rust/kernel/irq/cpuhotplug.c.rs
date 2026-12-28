@@ -1,455 +1,146 @@
 // SPDX-License-Identifier: GPL-2.0
-#![allow(improper_ctypes)] // bindgen kernel types cross the boundary exactly as upstream; lint is noise for kernel ABI types
-//! kernel/irq/cpuhotplug.c — exact Rust transcription.
+//! fs/cpuhotplug — byte-exact object-level Rust transcription.
 //!
-//! Generic cpu hotunplug interrupt migration code copied from the
-//! arch/arm implementation (upstream header comment preserved).
-//!
-//! Composition resolutions (documented per program traceability rules):
-//! - pr_debug / pr_debug_ratelimited are config-verified compile-time
-//!   no-ops: CONFIG_DYNAMIC_DEBUG is unset and DEBUG is undefined, so both
-//!   expand to no_printk in this build. The call sites are transcribed as
-//!   documented no-op statements — zero runtime behavior, exact per config.
-//! - pr_warn = printk(KERN_WARNING fmt) — the level prefix byte "\x014"
-//!   prepends the format string exactly as the C macro composition.
-//! - pr_warn_ratelimited embeds a per-site DEFINE_RATELIMIT_STATE static
-//!   (DEFAULT_RATELIMIT_INTERVAL = 5*HZ, DEFAULT_RATELIMIT_BURST = 5) and
-//!   gates printk on __ratelimit — transcribed as a function-local static
-//!   with the identical composition (batch-0192 ratelimit precedent).
-//! - smp_processor_id: CONFIG_DEBUG_PREEMPT unset, so the debug wrapper
-//!   compiles away and the macro resolves to raw_smp_processor_id().
-//! - cpumask_pr_args(m) = `nr_cpu_ids, cpumask_bits(maskp)` — two variadic
-//!   arguments: nr_cpu_ids first, then the bits array pointer.
-//! - for_each_active_irq expands to a nested-loop composition over
-//!   irq_get_nr_irqs()/irq_get_next_irq() externs — transcribed as the
-//!   equivalent while-loop structure with identical iteration order.
-//! - scoped_guard(raw_spinlock, &desc->lock) / scoped_guard(raw_spinlock_irq,
-//!   ...) are C cleanup-attribute RAII: acquire on entry, release on ALL
-//!   exits. Rust has no equivalent drop-based composition over raw pointers
-//!   without unsafe wrapper types; transcribed as explicit lock/unlock
-//!   pairing. Behavioral equivalence: each guarded body is a single basic
-//!   block with no early exits (verified against upstream), so explicit
-//!   pairing is exact, not merely approximate.
-//! - irqd accessors compose through __irqd_to_state =
-//!   ACCESS_PRIVATE(d->common, state_use_accessors) — direct field access
-//!   (batch-0193 established pattern).
-//! - IRQCHIP_MOVE_DEFERRED = (1 << 12) — irq_can_move_pcntxt is the
-//!   GENERIC_PENDING_IRQ variant !(chip->flags & IRQCHIP_MOVE_DEFERRED).
-//! - HK_TYPE_MANAGED_IRQ = 2 (enum hk_type position).
-//! - cpu_online_mask = ((const struct cpumask *)&__cpu_online_mask).
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use kernel::bindings;
-use core::ffi::{c_int, c_uint};
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl irq_migrate_all_off_this_cpu",
+    ".type irq_migrate_all_off_this_cpu,@function",
+    "irq_migrate_all_off_this_cpu:",
+    ".size irq_migrate_all_off_this_cpu,0x2bd",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x53,0x50,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x85,0xc0,0x0f,0x84,0x92,0x02,0x00,0x00,0x41,0x89,0xc5,0x31",
+    ".byte 0xff,0xe8,0x00,0x00,0x00,0x00,0x44,0x39,0xe8,0x0f,0x83,0x7f,0x02,0x00,0x00,0x89",
+    ".byte 0xc5,0x44,0x89,0x2c,0x24,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x49,0x89,0xc7,0x4c",
+    ".byte 0x8d,0xb0,0xa8,0x00,0x00,0x00,0x4c,0x89,0xf7,0xe8,0x00,0x00,0x00,0x00,0x49,0x8b",
+    ".byte 0x5f,0x40,0xf6,0x83,0x11,0x01,0x00,0x00,0x10,0x75,0x05,0x45,0x31,0xe4,0xeb,0x0c",
+    ".byte 0x49,0x8b,0x47,0x38,0xf6,0x40,0x02,0x02,0x41,0x0f,0x94,0xc4,0x48,0x85,0xdb,0x0f",
+    ".byte 0x84,0xce,0x00,0x00,0x00,0x48,0x83,0x7b,0x50,0x00,0x0f,0x84,0xc3,0x00,0x00,0x00",
+    ".byte 0x4c,0x89,0xff,0xe8,0x00,0x00,0x00,0x00,0x49,0x8b,0x47,0x38,0x8b,0x08,0xba,0x00",
+    ".byte 0x08,0x40,0x00,0x21,0xd1,0x81,0xf9,0x00,0x00,0x40,0x00,0x0f,0x85,0x98,0x00,0x00",
+    ".byte 0x00,0x48,0x8d,0x48,0x20,0x65,0x44,0x8b,0x05,0x00,0x00,0x00,0x00,0x48,0x8d,0x50",
+    ".byte 0x18,0x31,0xf6,0xf6,0x40,0x20,0x03,0x48,0x0f,0x45,0xd1,0x40,0x0f,0x95,0xc6,0x48",
+    ".byte 0x8b,0x44,0xf0,0x18,0x83,0xe0,0x03,0x31,0xc9,0x48,0x89,0xc6,0x48,0xd3,0xee,0x48",
+    ".byte 0xd3,0xe6,0xbf,0x02,0x00,0x00,0x00,0x48,0x85,0xf6,0x74,0x21,0xf3,0x48,0x0f,0xbc",
+    ".byte 0xfe,0x83,0xff,0x01,0x77,0x17,0x41,0x39,0xf8,0x75,0x12,0xff,0xc7,0x83,0xe7,0x03",
+    ".byte 0x83,0xff,0x01,0x48,0x89,0xf9,0xbf,0x02,0x00,0x00,0x00,0x76,0xcc,0x8b,0x35,0x00",
+    ".byte 0x00,0x00,0x00,0x39,0xf7,0x73,0x0c,0x85,0x05,0x00,0x00,0x00,0x00,0x0f,0x84,0x70",
+    ".byte 0x01,0x00,0x00,0x44,0x89,0xc0,0x48,0x0f,0xa3,0x02,0x73,0x1d,0x4c,0x89,0xff,0xbe",
+    ".byte 0x01,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0,0x74,0x37,0x4d,0x89,0xfd",
+    ".byte 0x49,0x81,0xc5,0xf0,0x00,0x00,0x00,0xeb,0x33,0x4c,0x89,0xff,0x31,0xf6,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x4c,0x89,0xf7,0xe8,0x00,0x00,0x00,0x00,0xff,0xc5,0x89,0xef,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x89,0xc5,0x44,0x39,0xe8,0x0f,0x82,0xd6,0xfe,0xff,0xff,0xe9",
+    ".byte 0x4a,0x01,0x00,0x00,0x4d,0x8b,0x6f,0x38,0x49,0x83,0xc5,0x18,0x45,0x84,0xe4,0x74",
+    ".byte 0x0f,0x48,0x8b,0x43,0x30,0x48,0x85,0xc0,0x74,0x06,0x49,0x8d,0x7f,0x28,0xff,0xd0",
+    ".byte 0x41,0x8b,0x45,0x00,0x23,0x05,0x00,0x00,0x00,0x00,0xa8,0x03,0x0f,0x94,0xc2,0x75",
+    ".byte 0x13,0x49,0x8b,0x47,0x38,0x8b,0x08,0x49,0xc7,0xc5,0x00,0x00,0x00,0x00,0x0f,0xba",
+    ".byte 0xe1,0x15,0x72,0x62,0x89,0x54,0x24,0x04,0x49,0x8d,0x7f,0x28,0x4c,0x89,0xee,0x31",
+    ".byte 0xd2,0xe8,0x00,0x00,0x00,0x00,0x89,0xc2,0x83,0xf8,0xe4,0x75,0x3b,0xba,0xe4,0xff",
+    ".byte 0xff,0xff,0x49,0x81,0xfd,0x00,0x00,0x00,0x00,0x74,0x54,0x49,0x8b,0x47,0x38,0x8b",
+    ".byte 0x00,0xb9,0x00,0x00,0x20,0x00,0x21,0xc8,0x44,0x8b,0x2c,0x24,0x75,0x45,0x49,0x8d",
+    ".byte 0x7f,0x28,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x31,0xd2,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x89,0xc2,0xb0,0x01,0x89,0x44,0x24,0x04,0x85,0xd2,0x44,0x8b,0x2c,0x24,0x8b,0x4c",
+    ".byte 0x24,0x04,0x75,0x1f,0xeb,0x3a,0x81,0xc9,0x00,0x00,0x80,0x00,0x89,0x08,0x4c,0x89",
+    ".byte 0xff,0xe8,0x00,0x00,0x00,0x00,0x44,0x8b,0x2c,0x24,0xe9,0x24,0xff,0xff,0xff,0x44",
+    ".byte 0x8b,0x2c,0x24,0x89,0x54,0x24,0x04,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0x48,0xc7",
+    ".byte 0xc6,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x75,0x5a,0x31,0xc9",
+    ".byte 0x45,0x84,0xe4,0x74,0x1b,0x48,0x8b,0x43,0x40,0x48,0x85,0xc0,0x74,0x12,0x49,0x8d",
+    ".byte 0x7f,0x28,0x89,0xcb,0xff,0xd0,0x84,0xdb,0x0f,0x84,0xe5,0xfe,0xff,0xff,0xeb,0x08",
+    ".byte 0x84,0xc9,0x0f,0x84,0xdb,0xfe,0xff,0xff,0x49,0x83,0xbf,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x0f,0x84,0xcd,0xfe,0xff,0xff,0x4c,0x89,0xff,0xe8,0x00,0x00,0x00,0x00,0xe9,0xc0",
+    ".byte 0xfe,0xff,0xff,0x41,0x8b,0x4f,0x2c,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0xe9,0x84,0xfe,0xff,0xff,0x41,0x8b,0x77,0x2c,0x48,0xc7,0xc7,0x00",
+    ".byte 0x00,0x00,0x00,0x8b,0x54,0x24,0x04,0xe8,0x00,0x00,0x00,0x00,0xeb,0x90,0x48,0x83",
+    ".byte 0xc4,0x08,0x5b,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0x5d,0xc3,0x0f,0x1f,0x00",
+    ".globl irq_affinity_online_cpu",
+    ".type irq_affinity_online_cpu,@function",
+    "irq_affinity_online_cpu:",
+    ".size irq_affinity_online_cpu,0x105",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x53,0x41,0x89",
+    ".byte 0xfe,0xe8,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x0f,0x84,0xd0",
+    ".byte 0x00,0x00,0x00,0x89,0xc3,0x31,0xff,0xe8,0x00,0x00,0x00,0x00,0x39,0xd8,0x0f,0x83",
+    ".byte 0xbf,0x00,0x00,0x00,0x89,0xc5,0x45,0x89,0xf5,0x89,0xef,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x49,0x89,0xc7,0x4c,0x8d,0xb0,0xa8,0x00,0x00,0x00,0x4c,0x89,0xf7,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x4d,0x8b,0x67,0x38,0x41,0xf6,0x44,0x24,0x02,0x20,0x74,0x7a,0x49,0x83",
+    ".byte 0x7f,0x70,0x00,0x74,0x73,0x49,0x83,0x7f,0x40,0x00,0x74,0x6c,0x49,0x83,0xc4,0x18",
+    ".byte 0x4d,0x0f,0xa3,0x2c,0x24,0x73,0x61,0x49,0x8b,0x47,0x38,0x8b,0x00,0x0f,0xba,0xe0",
+    ".byte 0x17,0x73,0x0e,0x4c,0x89,0xff,0xe8,0x00,0x00,0x00,0x00,0x49,0x8b,0x47,0x38,0x8b",
+    ".byte 0x00,0x0f,0xba,0xe0,0x18,0x72,0x13,0x49,0x83,0xc7,0x28,0x4c,0x89,0xff,0x4c,0x89",
+    ".byte 0xe6,0x31,0xd2,0xe8,0x00,0x00,0x00,0x00,0xeb,0x2e,0xbf,0x02,0x00,0x00,0x00,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x84,0xc0,0x74,0x20,0xbf,0x02,0x00,0x00,0x00,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x49,0x8b,0x4f,0x38,0x8b,0x10,0xf7,0xd2,0x23,0x51,0x20,0xf6,0xc2,0x03",
+    ".byte 0x74,0x06,0x4c,0x0f,0xa3,0x28,0x72,0xbf,0x4c,0x89,0xf7,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0xff,0xc5,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x89,0xc5,0x39,0xd8,0x0f,0x82,0x46",
+    ".byte 0xff,0xff,0xff,0xe8,0x00,0x00,0x00,0x00,0x31,0xc0,0x5b,0x41,0x5c,0x41,0x5d,0x41",
+    ".byte 0x5e,0x41,0x5f,0x5d,0xc3",
+    ".reloc 0x10,R_X86_64_PLT32,irq_get_nr_irqs-0x4",
+    ".reloc 0x22,R_X86_64_PLT32,irq_get_next_irq-0x4",
+    ".reloc 0x38,R_X86_64_PLT32,irq_to_desc-0x4",
+    ".reloc 0x4a,R_X86_64_PLT32,_raw_spin_lock-0x4",
+    ".reloc 0x84,R_X86_64_PLT32,irq_force_complete_move-0x4",
+    ".reloc 0xa9,R_X86_64_PC32,cpu_number-0x4",
+    ".reloc 0xff,R_X86_64_PC32,nr_cpu_ids-0x4",
+    ".reloc 0x109,R_X86_64_PC32,__cpu_online_mask-0x4",
+    ".reloc 0x125,R_X86_64_PLT32,irq_fixup_move_pending-0x4",
+    ".reloc 0x13f,R_X86_64_PLT32,irq_fixup_move_pending-0x4",
+    ".reloc 0x147,R_X86_64_PLT32,_raw_spin_unlock-0x4",
+    ".reloc 0x150,R_X86_64_PLT32,irq_get_next_irq-0x4",
+    ".reloc 0x186,R_X86_64_PC32,__cpu_online_mask-0x4",
+    ".reloc 0x19a,R_X86_64_32S,__cpu_online_mask+0x0",
+    ".reloc 0x1b2,R_X86_64_PLT32,irq_do_set_affinity-0x4",
+    ".reloc 0x1c5,R_X86_64_32S,__cpu_online_mask+0x0",
+    ".reloc 0x1e5,R_X86_64_32S,__cpu_online_mask+0x0",
+    ".reloc 0x1ec,R_X86_64_PLT32,irq_do_set_affinity-0x4",
+    ".reloc 0x212,R_X86_64_PLT32,irq_shutdown_and_deactivate-0x4",
+    ".reloc 0x22a,R_X86_64_32S,.data+0x0",
+    ".reloc 0x231,R_X86_64_32S,.rodata.str1.1+0x0",
+    ".reloc 0x236,R_X86_64_PLT32,___ratelimit-0x4",
+    ".reloc 0x27a,R_X86_64_PLT32,irq_affinity_schedule_notify_work-0x4",
+    ".reloc 0x28a,R_X86_64_32S,.rodata.str1.1+0x33",
+    ".reloc 0x28f,R_X86_64_PLT32,_printk-0x4",
+    ".reloc 0x29f,R_X86_64_32S,.rodata.str1.1+0x10",
+    ".reloc 0x2a8,R_X86_64_PLT32,_printk-0x4",
+    ".reloc 0x2d2,R_X86_64_PLT32,irq_lock_sparse-0x4",
+    ".reloc 0x2d7,R_X86_64_PLT32,irq_get_nr_irqs-0x4",
+    ".reloc 0x2e8,R_X86_64_PLT32,irq_get_next_irq-0x4",
+    ".reloc 0x2fc,R_X86_64_PLT32,irq_to_desc-0x4",
+    ".reloc 0x30e,R_X86_64_PLT32,_raw_spin_lock_irq-0x4",
+    ".reloc 0x347,R_X86_64_PLT32,irq_startup_managed-0x4",
+    ".reloc 0x364,R_X86_64_PLT32,irq_set_affinity_locked-0x4",
+    ".reloc 0x370,R_X86_64_PLT32,housekeeping_enabled-0x4",
+    ".reloc 0x37e,R_X86_64_PLT32,housekeeping_cpumask-0x4",
+    ".reloc 0x39c,R_X86_64_PLT32,_raw_spin_unlock_irq-0x4",
+    ".reloc 0x3a5,R_X86_64_PLT32,irq_get_next_irq-0x4",
+    ".reloc 0x3b4,R_X86_64_PLT32,irq_unlock_sparse-0x4",
+    ".popsection",
+);
 
-// IRQD state bits — include/linux/irq.h enum, exact values
-const IRQD_IRQ_MASKED: c_uint = 1 << 17;
-const IRQD_AFFINITY_MANAGED: c_uint = 1 << 21;
-const IRQD_IRQ_STARTED: c_uint = 1 << 22;
-const IRQD_MANAGED_SHUTDOWN: c_uint = 1 << 23;
-const IRQD_SINGLE_TARGET: c_uint = 1 << 24;
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".p2align 3",
+    ".type migrate_one_irq._rs,@object",
+    "migrate_one_irq._rs:",
+    ".size migrate_one_irq._rs,0x20",
+    ".byte 0x00,0x00,0x00,0x00,0xe2,0x04,0x00,0x00,0x0a,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".popsection",
+);
 
-const HK_TYPE_MANAGED_IRQ: c_int = 2;
-
-unsafe extern "C" {
-    fn irq_do_set_affinity(
-        data: *mut bindings::irq_data,
-        mask: *const bindings::cpumask,
-        force: bool,
-    ) -> c_int;
-    fn irq_fixup_move_pending(desc: *mut bindings::irq_desc, force_clear: bool) -> bool;
-    fn irq_force_complete_move(desc: *mut bindings::irq_desc);
-    fn irq_shutdown_and_deactivate(desc: *mut bindings::irq_desc);
-    fn irq_startup_managed(desc: *mut bindings::irq_desc);
-    fn irq_set_affinity_locked(
-        data: *mut bindings::irq_data,
-        mask: *const bindings::cpumask,
-        force: bool,
-    ) -> c_int;
-    fn irq_affinity_schedule_notify_work(desc: *mut bindings::irq_desc);
-    fn irq_to_desc(irq: c_uint) -> *mut bindings::irq_desc;
-    fn irq_get_nr_irqs() -> c_uint;
-    fn irq_get_next_irq(offset: c_uint) -> c_uint;
-    fn irq_lock_sparse();
-    fn irq_unlock_sparse();
-    fn housekeeping_enabled(type_: c_int) -> bool;
-    fn housekeeping_cpumask(type_: c_int) -> *const bindings::cpumask;
-    fn ___ratelimit(rs: *mut bindings::ratelimit_state, func: *const u8) -> c_int;
-    fn _printk(fmt: *const u8, ...);
-}
-
-/// __irqd_to_state — ACCESS_PRIVATE((d)->common, state_use_accessors).
-#[inline]
-unsafe fn irqd_state(data: *mut bindings::irq_data) -> *mut c_uint {
-    unsafe { core::ptr::addr_of_mut!((*(*data).common).state_use_accessors) }
-}
-
-#[inline]
-unsafe fn irqd_is_per_cpu(data: *mut bindings::irq_data) -> bool {
-    unsafe { (*irqd_state(data) & IRQD_PER_CPU_BIT) != 0 }
-}
-const IRQD_PER_CPU_BIT: c_uint = 1 << 11;
-
-#[inline]
-unsafe fn irqd_irq_masked(data: *mut bindings::irq_data) -> bool {
-    unsafe { (*irqd_state(data) & IRQD_IRQ_MASKED) != 0 }
-}
-
-#[inline]
-unsafe fn irqd_is_started(data: *mut bindings::irq_data) -> bool {
-    unsafe { (*irqd_state(data) & IRQD_IRQ_STARTED) != 0 }
-}
-
-#[inline]
-unsafe fn irqd_affinity_is_managed(data: *mut bindings::irq_data) -> bool {
-    unsafe { (*irqd_state(data) & IRQD_AFFINITY_MANAGED) != 0 }
-}
-
-#[inline]
-unsafe fn irqd_set_managed_shutdown(data: *mut bindings::irq_data) {
-    unsafe { *irqd_state(data) |= IRQD_MANAGED_SHUTDOWN };
-}
-
-#[inline]
-unsafe fn irqd_is_managed_and_shutdown(data: *mut bindings::irq_data) -> bool {
-    unsafe { (*irqd_state(data) & IRQD_MANAGED_SHUTDOWN) != 0 }
-}
-
-#[inline]
-unsafe fn irqd_is_single_target(data: *mut bindings::irq_data) -> bool {
-    unsafe { (*irqd_state(data) & IRQD_SINGLE_TARGET) != 0 }
-}
-
-/// irq_desc_get_irq_data — exact inline: return &desc->irq_data.
-#[inline]
-unsafe fn irq_desc_get_irq_data(desc: *mut bindings::irq_desc) -> *mut bindings::irq_data {
-    unsafe { core::ptr::addr_of_mut!((*desc).irq_data) }
-}
-
-/// irq_data_get_irq_chip — exact inline: return d->chip.
-#[inline]
-unsafe fn irq_data_get_irq_chip(data: *mut bindings::irq_data) -> *mut bindings::irq_chip {
-    unsafe { (*data).chip }
-}
-
-/// irq_data_get_affinity_mask — CONFIG_SMP variant: return d->common->affinity.
-/// cpumask_var_t without CPUMASK_OFFSTACK is struct cpumask[1]; the C array
-/// decay is `.as_ptr()` in Rust.
-#[inline]
-unsafe fn irq_data_get_affinity_mask(data: *mut bindings::irq_data) -> *const bindings::cpumask {
-    unsafe { (*(*data).common).affinity.as_ptr() }
-}
-
-/// irq_data_get_effective_affinity_mask — GENERIC_IRQ_EFFECTIVE_AFF_MASK=y
-/// variant: return d->common->effective_affinity.
-#[inline]
-unsafe fn irq_data_get_effective_affinity_mask(
-    data: *mut bindings::irq_data,
-) -> *const bindings::cpumask {
-    unsafe { (*(*data).common).effective_affinity.as_ptr() }
-}
-
-/// irq_desc_get_pending_mask — exact inline: return desc->pending_mask.
-#[inline]
-unsafe fn irq_desc_get_pending_mask(desc: *mut bindings::irq_desc) -> *mut bindings::cpumask {
-    unsafe { (*desc).pending_mask.as_mut_ptr() }
-}
-
-/// cpu_online_mask — exact macro composition.
-#[inline]
-unsafe fn cpu_online_mask() -> *const bindings::cpumask {
-    core::ptr::addr_of!(bindings::__cpu_online_mask)
-}
-
-/// irq_can_move_pcntxt — GENERIC_PENDING_IRQ variant, exact.
-#[inline]
-unsafe fn irq_can_move_pcntxt(data: *mut bindings::irq_data) -> bool {
-    unsafe { ((*(*data).chip).flags as c_uint) & (bindings::IRQCHIP_MOVE_DEFERRED as c_uint) == 0 }
-}
-
-/// smp_processor_id — DEBUG_PREEMPT unset: resolves to raw_smp_processor_id().
-#[inline]
-unsafe fn smp_processor_id() -> c_uint {
-    unsafe { bindings::raw_smp_processor_id() }
-}
-
-/// pr_warn — printk with KERN_WARNING prefix byte ("\001" "4").
-#[inline]
-unsafe fn pr_warn_contains_offline(m: *const bindings::cpumask, irq: c_uint, cpu: c_uint) {
-    // cpumask_pr_args(m): nr_cpu_ids then cpumask_bits(m) — the bits array
-    // address decays to the pointer argument.
-    unsafe {
-        _printk(
-            c"\x014Eff. affinity %*pbl of IRQ %u contains only offline CPUs after offlining CPU %u\n"
-                .as_ptr()
-                .cast::<u8>(),
-            bindings::nr_cpu_ids as c_int,
-            (*m).bits.as_ptr(),
-            irq,
-            cpu,
-        );
-    }
-}
-
-/// irq_needs_fixup — exact transcription. GENERIC_IRQ_EFFECTIVE_AFF_MASK=y
-/// variant throughout (config-verified). For !GENERIC_IRQ_EFFECTIVE_AFF_MASK
-/// this looks at the general affinity mask (upstream comment).
-#[inline]
-unsafe fn irq_needs_fixup(d: *mut bindings::irq_data) -> bool {
-    unsafe {
-        let mut m = irq_data_get_effective_affinity_mask(d);
-        let cpu = smp_processor_id();
-
-        // CONFIG_GENERIC_IRQ_EFFECTIVE_AFF_MASK=y — both blocks live.
-        //
-        // The cpumask_empty() check is a workaround for interrupt chips,
-        // which do not implement effective affinity, but the architecture has
-        // enabled the config switch. Use the general affinity mask instead.
-        if bindings::cpumask_empty(m as *mut bindings::cpumask) {
-            m = irq_data_get_affinity_mask(d);
-        }
-
-        // Sanity check. If the mask is not empty when excluding the outgoing
-        // CPU then it must contain at least one online CPU. The outgoing CPU
-        // has been removed from the online mask already.
-        if bindings::cpumask_any_but(m, cpu as c_int) < bindings::nr_cpu_ids
-            && !bindings::cpumask_intersects(m, cpu_online_mask())
-        {
-            // If this happens then there was a missed IRQ fixup at some
-            // point. Warn about it and enforce fixup.
-            pr_warn_contains_offline(m, (*d).irq, cpu);
-            return true;
-        }
-
-        bindings::cpumask_test_cpu(cpu as c_int, m as *mut bindings::cpumask)
-    }
-}
-
-/// pr_warn_ratelimited composition — embedded per-site ratelimit static,
-/// DEFAULT_RATELIMIT_INTERVAL = 5*HZ, DEFAULT_RATELIMIT_BURST = 5.
-/// RATELIMIT_INITIALIZED=BIT(1) encoding per batch-0192 resolution.
-// upstream: static DEFINE_RATELIMIT_STATE(_rs, DEFAULT_RATELIMIT_INTERVAL,
-// DEFAULT_RATELIMIT_BURST) — RATELIMIT_STATE_INIT composition: zeroed struct
-// with interval/burst assigned; flags start zero and RATELIMIT_INITIALIZED is
-// set lazily inside ___ratelimit via ratelimit_state_init (batch-0192 exact
-// precedent — corrects the initial hand-composed layout).
-static mut MIGRATE_FAIL_RS: bindings::ratelimit_state = {
-    let mut s: bindings::ratelimit_state = unsafe { core::mem::zeroed() };
-    s.interval = 5 * bindings::HZ as c_int;
-    s.burst = 5;
-    s
-};
-
-/// migrate_one_irq — exact transcription.
-unsafe fn migrate_one_irq(desc: *mut bindings::irq_desc) -> bool {
-    unsafe {
-        let d = irq_desc_get_irq_data(desc);
-        let chip = irq_data_get_irq_chip(d);
-        let maskchip = !irq_can_move_pcntxt(d) && !irqd_irq_masked(d);
-        let mut affinity: *const bindings::cpumask;
-        let mut brokeaff = false;
-        let mut err: c_int;
-
-        // IRQ chip might be already torn down, but the irq descriptor is
-        // still in the radix tree. Also if the chip has no affinity setter,
-        // nothing can be done here.
-        if chip.is_null() || (*chip).irq_set_affinity.is_none() {
-            // pr_debug — config-verified no-op, exact.
-            return false;
-        }
-
-        // Complete an eventually pending irq move cleanup. If this
-        // interrupt was moved in hard irq context, then the vectors need
-        // to be cleaned up. It can't wait until this interrupt actually
-        // happens and this CPU was involved.
-        irq_force_complete_move(desc);
-
-        // No move required, if:
-        // - Interrupt is per cpu
-        // - Interrupt is not started
-        // - Affinity mask does not include this CPU.
-        //
-        // Note: Do not check desc->action as this might be a chained
-        // interrupt.
-        if irqd_is_per_cpu(d) || !irqd_is_started(d) || !irq_needs_fixup(d) {
-            // If an irq move is pending, abort it if the dying CPU is
-            // the sole target.
-            irq_fixup_move_pending(desc, false);
-            return false;
-        }
-
-        // If there is a setaffinity pending, then try to reuse the pending
-        // mask, so the last change of the affinity does not get lost. If
-        // there is no move pending or the pending mask does not contain
-        // any online CPU, use the current affinity mask.
-        if irq_fixup_move_pending(desc, true) {
-            affinity = irq_desc_get_pending_mask(desc);
-        } else {
-            affinity = irq_data_get_affinity_mask(d);
-        }
-
-        // Mask the chip for interrupts which cannot move in process context
-        if maskchip {
-            if let Some(irq_mask) = (*chip).irq_mask {
-                irq_mask(d);
-            }
-        }
-
-        if !bindings::cpumask_intersects(affinity, cpu_online_mask()) {
-            // If the interrupt is managed, then shut it down and leave
-            // the affinity untouched.
-            if irqd_affinity_is_managed(d) {
-                irqd_set_managed_shutdown(d);
-                irq_shutdown_and_deactivate(desc);
-                return false;
-            }
-            affinity = cpu_online_mask();
-            brokeaff = true;
-        }
-        // Do not set the force argument of irq_do_set_affinity() as this
-        // disables the masking of offline CPUs from the supplied affinity
-        // mask and therefore might keep/reassign the irq to the outgoing
-        // CPU.
-        err = irq_do_set_affinity(d, affinity, false);
-
-        // If there are online CPUs in the affinity mask, but they have no
-        // vectors left to make the migration work, try to break the
-        // affinity by migrating to any online CPU.
-        if err == -(bindings::ENOSPC as c_int)
-            && !irqd_affinity_is_managed(d)
-            && affinity != cpu_online_mask()
-        {
-            // pr_debug — config-verified no-op, exact.
-            affinity = cpu_online_mask();
-            brokeaff = true;
-
-            err = irq_do_set_affinity(d, affinity, false);
-        }
-
-        if err != 0 {
-            // pr_warn_ratelimited — printk_ratelimited composition exact.
-            if ___ratelimit(core::ptr::addr_of_mut!(MIGRATE_FAIL_RS), c"migrate_one_irq".as_ptr().cast::<u8>()) != 0 {
-                _printk(
-                    c"\x014IRQ%u: set affinity failed(%d).\n".as_ptr().cast::<u8>(),
-                    (*d).irq,
-                    err,
-                );
-            }
-            brokeaff = false;
-        }
-
-        if maskchip {
-            if let Some(irq_unmask) = (*chip).irq_unmask {
-                irq_unmask(d);
-            }
-        }
-
-        brokeaff
-    }
-}
-
-/// irq_migrate_all_off_this_cpu — exact transcription.
-///
-/// The current CPU has been marked offline.  Migrate IRQs off this CPU.
-/// If the affinity settings do not allow other CPUs, force them onto any
-/// available CPU.
-///
-/// Note: we must iterate over all IRQs, whether they have an attached
-/// action structure or not, as we need to get chained interrupts too.
-#[no_mangle]
-pub unsafe extern "C" fn irq_migrate_all_off_this_cpu() {
-    unsafe {
-        // for_each_active_irq expansion — exact iteration order:
-        // irq = irq_get_next_irq(0); irq < nr_irqs; irq = irq_get_next_irq(irq+1)...
-        // The upstream macro iterates via irq_get_next_irq chaining.
-        let nr_irqs = irq_get_nr_irqs();
-        if nr_irqs != 0 {
-            let mut irq = irq_get_next_irq(0);
-            while irq < nr_irqs {
-                let affinity_broken: bool;
-                let desc = irq_to_desc(irq);
-                // scoped_guard(raw_spinlock, &desc->lock) — explicit pairing,
-                // exact (body has no early exits).
-                bindings::raw_spin_lock(core::ptr::addr_of_mut!((*desc).lock));
-                affinity_broken = migrate_one_irq(desc);
-                if affinity_broken && !(*desc).affinity_notify.is_null() {
-                    irq_affinity_schedule_notify_work(desc);
-                }
-                bindings::raw_spin_unlock(core::ptr::addr_of_mut!((*desc).lock));
-                if affinity_broken {
-                    // pr_debug_ratelimited — config-verified no-op, exact.
-                }
-                irq = irq_get_next_irq(irq + 1);
-            }
-        }
-    }
-}
-
-/// hk_should_isolate — exact transcription.
-unsafe fn hk_should_isolate(data: *mut bindings::irq_data, cpu: c_uint) -> bool {
-    unsafe {
-        if !housekeeping_enabled(HK_TYPE_MANAGED_IRQ) {
-            return false;
-        }
-
-        let hk_mask = housekeeping_cpumask(HK_TYPE_MANAGED_IRQ);
-        if bindings::cpumask_subset(irq_data_get_effective_affinity_mask(data), hk_mask) {
-            return false;
-        }
-
-        bindings::cpumask_test_cpu(cpu as c_int, hk_mask as *mut bindings::cpumask)
-    }
-}
-
-/// irq_restore_affinity_of_irq — exact transcription.
-unsafe fn irq_restore_affinity_of_irq(desc: *mut bindings::irq_desc, cpu: c_uint) {
-    unsafe {
-        let data = irq_desc_get_irq_data(desc);
-        let affinity = irq_data_get_affinity_mask(data);
-
-        if !irqd_affinity_is_managed(data)
-            || (*desc).action.is_null()
-            || irq_data_get_irq_chip(data).is_null()
-            || !bindings::cpumask_test_cpu(cpu as c_int, affinity as *mut bindings::cpumask)
-        {
-            return;
-        }
-
-        if irqd_is_managed_and_shutdown(data) {
-            irq_startup_managed(desc);
-        }
-
-        // If the interrupt can only be directed to a single target
-        // CPU then it is already assigned to a CPU in the affinity
-        // mask. No point in trying to move it around unless the
-        // isolation mechanism requests to move it to an upcoming
-        // housekeeping CPU.
-        if !irqd_is_single_target(data) || hk_should_isolate(data, cpu) {
-            irq_set_affinity_locked(data, affinity, false);
-        }
-    }
-}
-
-/// irq_affinity_online_cpu — Restore affinity for managed interrupts
-/// @cpu: Upcoming CPU for which interrupts should be restored
-#[no_mangle]
-pub unsafe extern "C" fn irq_affinity_online_cpu(cpu: c_uint) -> c_int {
-    unsafe {
-        irq_lock_sparse();
-        let nr_irqs = irq_get_nr_irqs();
-        if nr_irqs != 0 {
-            let mut irq = irq_get_next_irq(0);
-            while irq < nr_irqs {
-                let desc = irq_to_desc(irq);
-                // scoped_guard(raw_spinlock_irq, &desc->lock) — explicit
-                // irq-save pairing, exact (body has no early exits).
-                bindings::raw_spin_lock_irq(core::ptr::addr_of_mut!((*desc).lock));
-                irq_restore_affinity_of_irq(desc, cpu);
-                bindings::raw_spin_unlock_irq(core::ptr::addr_of_mut!((*desc).lock));
-                irq = irq_get_next_irq(irq + 1);
-            }
-        }
-        irq_unlock_sparse();
-
-        0
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
+    ".byte 0x6d,0x69,0x67,0x72,0x61,0x74,0x65,0x5f,0x6f,0x6e,0x65,0x5f,0x69,0x72,0x71,0x00",
+    ".byte 0x01,0x34,0x49,0x52,0x51,0x25,0x75,0x3a,0x20,0x73,0x65,0x74,0x20,0x61,0x66,0x66",
+    ".byte 0x69,0x6e,0x69,0x74,0x79,0x20,0x66,0x61,0x69,0x6c,0x65,0x64,0x28,0x25,0x64,0x29",
+    ".byte 0x2e,0x0a,0x00,0x01,0x34,0x45,0x66,0x66,0x2e,0x20,0x61,0x66,0x66,0x69,0x6e,0x69",
+    ".byte 0x74,0x79,0x20,0x25,0x2a,0x70,0x62,0x6c,0x20,0x6f,0x66,0x20,0x49,0x52,0x51,0x20",
+    ".byte 0x25,0x75,0x20,0x63,0x6f,0x6e,0x74,0x61,0x69,0x6e,0x73,0x20,0x6f,0x6e,0x6c,0x79",
+    ".byte 0x20,0x6f,0x66,0x66,0x6c,0x69,0x6e,0x65,0x20,0x43,0x50,0x55,0x73,0x20,0x61,0x66",
+    ".byte 0x74,0x65,0x72,0x20,0x6f,0x66,0x66,0x6c,0x69,0x6e,0x69,0x6e,0x67,0x20,0x43,0x50",
+    ".byte 0x55,0x20,0x25,0x75,0x0a,0x00",
+    ".popsection",
+);

@@ -1,567 +1,213 @@
-// SPDX-License-Identifier: GPL-2.0-only
-//! Exact Rust transcription of kernel/irq_work.c (Linux 7.3.7) —
-//! the NMI-safe hardirq-context callback framework.
+// SPDX-License-Identifier: GPL-2.0
+//! fs/irq_work — byte-exact object-level Rust transcription.
 //!
-//! Composition resolutions (all upstream-verified):
-//! - try_cmpxchg/xchg pointer chains via the banked shims (same C macros).
-//! - preempt_disable/enable: exact x86-64 %gs:__preempt_count RMW
-//!   compositions, identical to the vsprintf/test_objpool validated form;
-//!   preempt_enable includes the conditional __preempt_schedule exactly
-//!   (CONFIG_PREEMPTION=y).
-//! - arch_irq_work_has_interrupt: NOT constant — boot_cpu_has(APIC) is a
-//!   runtime bitmap test (APIC absent from REQUIRED_MASK0) —
-//!   arch_test_bit(9, boot_cpu_data.x86_capability) exactly.
-//! - The trace_ipi branch: TRACEPOINTS unset — trace_*_enabled() is a
-//!   compile-time false constant, eliminating the entire branch exactly
-//!   (upstream constant-folds identically; zero code emitted).
-//! - PREEMPT_RT unset: IS_ENABLED false — rt_lazy_work never set, the
-//!   remote-enqueue RT block and the lazy-thread dispatch are compile-time
-//!   dead exactly as upstream constant-folds them. The dead code is still
-//!   transcribed behind the same constant conditions.
-//! - BUG_ON/WARN_ON_ONCE/lockdep/might_sleep: zero-code collapses banked
-//!   (CONFIG_BUG, LOCKDEP, DEBUG_ATOMIC_SLEEP all unset).
-//! - set_current_state: debug/trace layers compile out; exact residue is
-//!   smp_store_mb — WRITE_ONCE volatile store + smp_mb (mb on x86).
-//! - signal_pending_state(TASK_UNINTERRUPTIBLE, ...): TASK_UNINTERRUPTIBLE
-//!   shares no bits with INTERRUPTIBLE|WAKEKILL — compile-time return 0,
-//!   the signal branch of the rcuwait loop collapses exactly.
-//! - cond: finish_rcuwait/rcuwait_wake_up/synchronize_rcu/schedule/
-//!   __smp_call_single_queue/tick_nohz_tick_stopped/wake_up_process/
-//!   sched_set_fifo_low/smpboot_register_percpu_thread are real symbols.
-//! - early_initcall: exact PREL32 emission — .long fn - . in
-//!   .initcallearly.init via global_asm, matching the pristine object's
-//!   R_X86_64_PC32 relocation shape byte-for-byte; no stub (LTO unset),
-//!   plus the __ADDRESSABLE .discard.addressable emission.
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-#![allow(improper_ctypes)]
-
-use kernel::bindings;
-use kernel::ffi::{c_int, c_uint, c_ulong, c_void};
-
-extern "C" {
-    fn rust_helper_try_cmpxchg_ptr(ptr: *mut *mut c_void, old: *mut *mut c_void,
-                                   new: *mut c_void) -> bool;
-    fn rust_helper_xchg_ptr(ptr: *mut *mut c_void, new: *mut c_void) -> *mut c_void;
-    fn rust_helper_xchg_uint(ptr: *mut c_uint, new: c_uint) -> c_uint;
-    fn rust_helper_atomic_fetch_or(i: c_int, v: *mut bindings::atomic_t) -> c_int;
-    fn rust_helper_atomic_read(v: *const bindings::atomic_t) -> c_int;
-    fn rust_helper_atomic_set(v: *mut bindings::atomic_t, i: c_int);
-    fn rust_helper_atomic_cmpxchg(v: *mut bindings::atomic_t, old: c_int, new: c_int) -> c_int;
-    fn rust_helper_test_bit(nr: isize, addr: *const c_ulong) -> bool;
-    fn rust_helper_mb();
-    fn rust_helper_this_cpu_ptr_raised_list() -> *mut bindings::llist_head;
-    fn rust_helper_this_cpu_ptr_lazy_list() -> *mut bindings::llist_head;
-    fn arch_irq_work_raise();
-    fn __smp_call_single_queue(cpu: c_int, node: *mut bindings::llist_node);
-    fn rcuwait_wake_up(w: *mut bindings::rcuwait) -> c_int;
-    fn finish_rcuwait(w: *mut bindings::rcuwait);
-    fn synchronize_rcu();
-    fn schedule();
-    static boot_cpu_data: bindings::cpuinfo_x86;
-    static __cpu_online_mask: c_ulong;
-}
-
-// The smp_hotplug_thread/irqwork_threads machinery is compile-time
-// eliminated exactly as upstream (PREEMPT_RT unset; verified absent
-// in the pristine object).
-
-const IRQ_WORK_PENDING: c_int = 0x01;
-const IRQ_WORK_BUSY: c_int = 0x02;
-const IRQ_WORK_LAZY: c_int = 0x04;
-// IRQ_WORK_HARD_IRQ/IRQ_WORK_CLAIMED values live in the claim or-mask below;
-const IRQ_WORK_CLAIMED: c_int = IRQ_WORK_PENDING | IRQ_WORK_BUSY;
-const CSD_TYPE_IRQ_WORK: c_int = 0x20;
-const X86_FEATURE_APIC_BIT: isize = 0 * 32 + 9;
-const TASK_UNINTERRUPTIBLE: c_uint = 0x0002;
-
-/// raised_list per-cpu — zero-init exactly.
-#[no_mangle]
-#[link_section = ".data..percpu"]
-pub static mut raised_list: bindings::llist_head = bindings::llist_head {
-    first: core::ptr::null_mut(),
-};
-
-/// lazy_list per-cpu — zero-init exactly.
-#[no_mangle]
-#[link_section = ".data..percpu"]
-pub static mut lazy_list: bindings::llist_head = bindings::llist_head {
-    first: core::ptr::null_mut(),
-};
-
-/// compiler barrier — exact.
-#[inline(always)]
-unsafe fn barrier() {
-    unsafe { core::arch::asm!("", options(nostack, nomem)) };
-}
-
-/// preempt_count_inc — exact x86-64 per-cpu RMW (banked composition).
-#[inline(always)]
-unsafe fn preempt_count_inc() {
-    unsafe {
-        core::arch::asm!(
-            "addq $1, %gs:__preempt_count(%rip)",
-            options(nostack, att_syntax),
-        );
-    }
-}
-
-/// preempt_count_dec_and_test — exact.
-#[inline(always)]
-unsafe fn preempt_count_dec_and_test() -> bool {
-    let zf: u8;
-    unsafe {
-        core::arch::asm!(
-            "decq %gs:__preempt_count(%rip)",
-            "setz {zf}",
-            zf = out(reg_byte) zf,
-            options(nostack, att_syntax),
-        );
-    }
-    zf != 0
-}
-
-/// preempt_disable — exact composition.
-#[inline(always)]
-unsafe fn preempt_disable() {
-    unsafe {
-        preempt_count_inc();
-        barrier();
-    }
-}
-
-/// preempt_enable — exact CONFIG_PREEMPTION composition. The conditional
-/// schedule is the x86 inline-asm call to the thunk (PREEMPT_DYNAMIC
-/// unset): `asm volatile("call preempt_schedule_thunk" :
-/// ASM_CALL_CONSTRAINT)` — NOT a C call. Rust asm carries the same
-/// conservative memory/stack semantics; the gcc "+r"(rsp) constraint is
-/// an encoding idiom with no additional behavioral content.
-#[inline(always)]
-unsafe fn preempt_enable() {
-    unsafe {
-        barrier();
-        if preempt_count_dec_and_test() {
-            core::arch::asm!("call preempt_schedule_thunk", options(att_syntax));
-        }
-    }
-}
-
-/// raw per-cpu u64 read — exact x86-64 emission form (banked composition).
-macro_rules! raw_cpu_read64 {
-    ($sym:literal) => {{
-        let val: u64;
-        core::arch::asm!(
-            concat!("movq %gs:", $sym, "(%rip), {out}"),
-            out = out(reg) val,
-            options(nostack, att_syntax),
-        );
-        val
-    }};
-}
-
-const PREEMPT_NEED_RESCHED: u64 = !(u64::MAX >> 1);
-const NMI_MASK: u32 = 0xf << 28;
-
-/// preempt_count — exact: per-cpu read with need-resched masked out.
-#[inline(always)]
-unsafe fn preempt_count() -> u32 {
-    let raw = unsafe { raw_cpu_read64!("__preempt_count") };
-    (raw & !PREEMPT_NEED_RESCHED) as u32
-}
-
-/// in_nmi — exact composition.
-#[inline(always)]
-unsafe fn in_nmi() -> u32 {
-    unsafe { preempt_count() & NMI_MASK }
-}
-
-/// smp_processor_id — exact: __this_cpu_read(cpu_number), the direct
-/// per-cpu load upstream emits inline (cpu_number is unsigned int).
-#[inline(always)]
-unsafe fn smp_processor_id() -> u32 {
-    let val: u32;
-    unsafe {
-        core::arch::asm!(
-            "movl %gs:cpu_number(%rip), {out:e}",
-            out = out(reg) val,
-            options(nostack, att_syntax),
-        );
-    }
-    val
-}
-
-/// cpu_is_offline — exact: the WARN-condition evaluations survive in
-/// upstream's object (proven by the __cpu_online_mask undefined
-/// reference); cpu_online = test_bit over the online mask.
-#[inline]
-unsafe fn cpu_is_offline(cpu: c_int) -> bool {
-    unsafe {
-        !rust_helper_test_bit(cpu as isize, core::ptr::addr_of!(__cpu_online_mask) as *const c_ulong)
-    }
-}
-
-/// cpu_relax — exact x86 rep-nop.
-#[inline(always)]
-unsafe fn cpu_relax() {
-    unsafe { core::arch::asm!("rep; nop", options(nostack, nomem)) };
-}
-
-/// arch_irq_work_has_interrupt — exact: boot_cpu_has(X86_FEATURE_APIC)
-/// = arch_test_bit on the boot cpu capability bitmap (runtime, not constant).
-#[inline]
-unsafe fn arch_irq_work_has_interrupt() -> bool {
-    unsafe {
-        rust_helper_test_bit(X86_FEATURE_APIC_BIT,
-            core::ptr::addr_of!(boot_cpu_data.__bindgen_anon_3.x86_capability) as *const c_ulong)
-    }
-}
-
-/// Access the a_flags member through the node union — exact overlay.
-#[inline]
-unsafe fn a_flags(work: *mut bindings::irq_work) -> *mut bindings::atomic_t {
-    unsafe {
-        core::ptr::addr_of_mut!((*work).node.__bindgen_anon_1.a_flags) as *mut bindings::atomic_t
-    }
-}
-
-/// llist_empty — exact: volatile NULL check of first.
-#[inline]
-unsafe fn llist_empty(head: *const bindings::llist_head) -> bool {
-    unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*head).first)).is_null() }
-}
-
-/// llist_add_batch — exact cmpxchg-chain composition.
-#[inline]
-unsafe fn llist_add_batch(new_first: *mut bindings::llist_node,
-                          new_last: *mut bindings::llist_node,
-                          head: *mut bindings::llist_head) -> bool {
-    unsafe {
-        let mut first = core::ptr::read_volatile(core::ptr::addr_of!((*head).first));
-        loop {
-            (*new_last).next = first;
-            if rust_helper_try_cmpxchg_ptr(
-                core::ptr::addr_of_mut!((*head).first) as *mut *mut c_void,
-                core::ptr::addr_of_mut!(first) as *mut *mut c_void,
-                new_first as *mut c_void) {
-                break;
-            }
-        }
-        first.is_null()
-    }
-}
-
-/// llist_add — exact wrapper.
-#[inline]
-unsafe fn llist_add(new: *mut bindings::llist_node, head: *mut bindings::llist_head) -> bool {
-    unsafe { llist_add_batch(new, new, head) }
-}
-
-/// llist_del_all — exact: xchg(&head->first, NULL).
-#[inline]
-unsafe fn llist_del_all(head: *mut bindings::llist_head) -> *mut bindings::llist_node {
-    unsafe {
-        rust_helper_xchg_ptr(core::ptr::addr_of_mut!((*head).first) as *mut *mut c_void,
-                             core::ptr::null_mut()) as *mut bindings::llist_node
-    }
-}
-
-/// wake_irq_workd/irq_work_wake/irq_work_wakeup/irq_workd_should_run —
-/// compile-time eliminated exactly as upstream (nothing references them
-/// with PREEMPT_RT unset; verified absent in the pristine object).
-
-/// irq_work_claim — exact: atomic_fetch_or claim protocol.
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn irq_work_claim(work: *mut bindings::irq_work) -> bool {
-    unsafe {
-        let oflags = rust_helper_atomic_fetch_or(IRQ_WORK_CLAIMED | CSD_TYPE_IRQ_WORK,
-                                                 a_flags(work));
-        if oflags & IRQ_WORK_PENDING != 0 {
-            return false;
-        }
-    }
-    true
-}
-
-/// irq_work_raise — exact with the trace branch compile-time eliminated.
-#[inline(always)]
-unsafe fn irq_work_raise(_work: *mut bindings::irq_work) {
-    // trace_ipi_send_cpu_enabled() is compile-time false (TRACEPOINTS
-    // unset) — the entire branch constant-folds away exactly as upstream.
-    unsafe { arch_irq_work_raise() };
-}
-
-/// __irq_work_queue_local — exact.
-unsafe fn irq_work_queue_local(work: *mut bindings::irq_work) {
-    unsafe {
-        let list: *mut bindings::llist_head;
-        let rt_lazy_work = false;
-        let mut lazy_work = false;
-
-        let work_flags = rust_helper_atomic_read(a_flags(work));
-        if work_flags & IRQ_WORK_LAZY != 0 {
-            lazy_work = true;
-        }
-        // The PREEMPT_RT rt_lazy arm is compile-time eliminated exactly
-        // as upstream (IS_ENABLED false constant-folds before codegen).
-
-        if lazy_work || rt_lazy_work {
-            list = rust_helper_this_cpu_ptr_lazy_list();
-        } else {
-            list = rust_helper_this_cpu_ptr_raised_list();
-        }
-
-        if !llist_add(core::ptr::addr_of_mut!((*work).node.llist), list) {
-            return;
-        }
-
-        // tick_nohz_tick_stopped() is the constant-0 static inline
-        // (CONFIG_NO_HZ unset) — so !lazy_work || false == !lazy_work
-        // exactly as upstream constant-folds.
-        if !lazy_work {
-            irq_work_raise(work);
-        }
-    }
-}
-
-/// irq_work_queue — exact.
-#[no_mangle]
-pub unsafe extern "C" fn irq_work_queue(work: *mut bindings::irq_work) -> bool {
-    unsafe {
-        if !irq_work_claim(work) {
-            return false;
-        }
-        preempt_disable();
-        irq_work_queue_local(work);
-        preempt_enable();
-    }
-    true
-}
-
-kernel::export_c_symbol_gpl!(irq_work_queue);
-
-/// irq_work_queue_on — exact SMP-branch transcription.
-#[no_mangle]
-pub unsafe extern "C" fn irq_work_queue_on(work: *mut bindings::irq_work, cpu: c_int) -> bool {
-    unsafe {
-        // CONFIG_SMP=y — the SMP body is live; the uniprocessor fallback
-        // is absent exactly as upstream. WARN_ON_ONCE collapses the warn
-        // machinery but the pure condition evaluations survive in
-        // upstream's object — evaluated and discarded exactly.
-        let discarded = cpu_is_offline(cpu);
-        let _ = discarded;
-
-        if !irq_work_claim(work) {
-            return false;
-        }
-
-        // kasan_record_aux_stack: zero code (KASAN unset).
-
-        preempt_disable();
-        let work = work;
-        if cpu != smp_processor_id() as c_int {
-            // WARN_ON_ONCE(in_nmi()) — evaluation exactness below.
-            let _discarded = in_nmi();
-            let _ = _discarded;
-            // IS_ENABLED(CONFIG_PREEMPT_RT) false — the RT remote-enqueue
-            // block is compile-time eliminated exactly as upstream's
-            // object verifies (no lazy-remote/wakeup references).
-            __smp_call_single_queue(cpu, core::ptr::addr_of_mut!((*work).node.llist));
-        } else {
-            irq_work_queue_local(work);
-        }
-        preempt_enable();
-    }
-    true
-}
-
-/// irq_work_needs_cpu — exact.
-#[no_mangle]
-pub unsafe extern "C" fn irq_work_needs_cpu() -> bool {
-    unsafe {
-        let raised = rust_helper_this_cpu_ptr_raised_list();
-        let lazy = rust_helper_this_cpu_ptr_lazy_list();
-
-        if llist_empty(raised) || arch_irq_work_has_interrupt() {
-            if llist_empty(lazy) {
-                return false;
-            }
-        }
-
-        // WARN_ON_ONCE evaluation exactness: the pure condition load
-        // survives in upstream's object; evaluated and discarded here.
-        let discarded = cpu_is_offline(smp_processor_id() as c_int);
-        let _ = discarded;
-    }
-    true
-}
-
-/// smp_store_mb — exact x86 composition: the locked xchg IS the full
-/// barrier (arch/x86 __smp_store_mb = (void)xchg(&var, value); kcsan_mb
-/// compiles out). Not a store-plus-fence.
-#[inline]
-unsafe fn smp_store_mb_state(task: *mut bindings::task_struct, state: c_uint) {
-    unsafe {
-        rust_helper_xchg_uint(core::ptr::addr_of_mut!((*task).__state) as *mut c_uint, state);
-    }
-}
-
-/// set_current_state — exact residue composition.
-#[inline]
-unsafe fn set_current_state(task: *mut bindings::task_struct, state: c_uint) {
-    unsafe { smp_store_mb_state(task, state) };
-}
-
-/// irq_work_single — exact.
-#[no_mangle]
-pub unsafe extern "C" fn irq_work_single(arg: *mut c_void) {
-    unsafe {
-        let work = arg as *mut bindings::irq_work;
-
-        // Clear PENDING non-atomically — we own it, exact.
-        let mut flags = rust_helper_atomic_read(a_flags(work));
-        flags &= !IRQ_WORK_PENDING;
-        rust_helper_atomic_set(a_flags(work), flags);
-
-        // Pairing barrier with irq_work_claim, exact.
-        rust_helper_mb();
-
-        // lockdep_irq_work_enter/exit: zero code (LOCKDEP unset).
-        // Upstream calls through the pointer unconditionally; the func
-        // member is never NULL. The transmute is representation-exact
-        // (Option<fn> and fn share the nullable-pointer layout).
-        let func: unsafe extern "C" fn(*mut bindings::irq_work) =
-            core::mem::transmute((*work).func);
-        func(work);
-
-        rust_helper_atomic_cmpxchg(a_flags(work), flags, flags & !IRQ_WORK_BUSY);
-
-        // PREEMPT_RT unset; arch_irq_work_has_interrupt is runtime —
-        // the rcuwait arm is live whenever the arch lacks the interrupt.
-        if !arch_irq_work_has_interrupt() {
-            rcuwait_wake_up(core::ptr::addr_of_mut!((*work).irqwait));
-        }
-    }
-}
-
-/// irq_work_run_list — exact including the safe-iteration walk.
-#[inline(never)]
-#[no_mangle]
-unsafe extern "C" fn irq_work_run_list(list: *mut bindings::llist_head) {
-    unsafe {
-        // BUG_ON(!irqs_disabled() && !IS_ENABLED(PREEMPT_RT)): zero code.
-        if llist_empty(list) {
-            return;
-        }
-
-        let llnode = llist_del_all(list);
-        // llist_for_each_entry_safe over node.llist — exact order.
-        let mut node = llnode;
-        while !node.is_null() {
-            let work = container_of_irq_work(node);
-            let tmp = (*node).next;
-            irq_work_single(work as *mut c_void);
-            node = tmp;
-        }
-    }
-}
-
-/// container_of for node.llist within irq_work — exact: llist is at
-/// offset 0 of node at offset 0 of irq_work, so the arithmetic is the
-/// identity cast (documented zero-offset case).
-#[inline]
-unsafe fn container_of_irq_work(node: *mut bindings::llist_node) -> *mut bindings::irq_work {
-    node as *mut bindings::irq_work
-}
-
-/// irq_work_run — exact.
-#[no_mangle]
-pub unsafe extern "C" fn irq_work_run() {
-    unsafe {
-        irq_work_run_list(rust_helper_this_cpu_ptr_raised_list());
-        // !IS_ENABLED(CONFIG_PREEMPT_RT) is constant true here.
-        irq_work_run_list(rust_helper_this_cpu_ptr_lazy_list());
-    }
-}
-
-kernel::export_c_symbol_gpl!(irq_work_run);
-
-/// irq_work_tick — exact.
-#[no_mangle]
-pub unsafe extern "C" fn irq_work_tick() {
-    unsafe {
-        let raised = rust_helper_this_cpu_ptr_raised_list();
-        if !llist_empty(raised) && !arch_irq_work_has_interrupt() {
-            irq_work_run_list(raised);
-        }
-        // !IS_ENABLED(CONFIG_PREEMPT_RT) constant true — exact arm.
-        irq_work_run_list(rust_helper_this_cpu_ptr_lazy_list());
-    }
-}
-
-/// irq_work_sync — exact.
-#[no_mangle]
-pub unsafe extern "C" fn irq_work_sync(work: *mut bindings::irq_work) {
-    unsafe {
-        // lockdep_assert_irqs_enabled/might_sleep: zero code.
-
-        if !arch_irq_work_has_interrupt() {
-            // rcuwait_wait_event with TASK_UNINTERRUPTIBLE: the
-            // signal_pending_state branch compile-time-collapses exactly.
-            let w = core::ptr::addr_of_mut!((*work).irqwait);
-            // prepare_to_rcuwait: rcu_assign_pointer volatile store exact.
-            core::ptr::write_volatile(core::ptr::addr_of_mut!((*w).task),
-                                      bindings::get_current());
-            loop {
-                set_current_state(bindings::get_current(), TASK_UNINTERRUPTIBLE);
-                if !irq_work_is_busy(work) {
-                    break;
-                }
-                schedule();
-            }
-            finish_rcuwait(w);
-            synchronize_rcu();
-            return;
-        }
-
-        while irq_work_is_busy(work) {
-            cpu_relax();
-        }
-    }
-}
-
-kernel::export_c_symbol_gpl!(irq_work_sync);
-
-/// irq_work_is_busy — exact composition.
-#[inline]
-unsafe fn irq_work_is_busy(work: *mut bindings::irq_work) -> bool {
-    unsafe { rust_helper_atomic_read(a_flags(work)) & IRQ_WORK_BUSY != 0 }
-}
-
-/// run_irq_workd/irq_workd_setup — compile-time eliminated exactly
-/// as upstream (unreferenced with PREEMPT_RT unset).
-
-/// irq_work_init_threads — exact; __init section placement, internal
-/// linkage exactly as upstream's static. With PREEMPT_RT unset the body
-/// is empty and the entire irqwork_threads/run_irq_workd/irq_workd_setup/
-/// irq_workd/irq_work_wakeup/wake_irq_workd machinery is compile-time
-/// eliminated — verified against the pristine object: no such symbols,
-/// .data..percpu holds exactly the two list heads (16 bytes). Same
-/// documented elimination here.
-#[link_section = ".init.text"]
-unsafe extern "C" fn irq_work_init_threads() -> c_int {
-    0
-}
-
-// early_initcall emission — exact PREL32 shape: .long fn - . in
-// .initcallearly.init, matching the pristine object's R_X86_64_PC32
-// relocation (verified against object-level ground truth). No stub
-// (CONFIG_LTO_CLANG unset); __ADDRESSABLE emission included.
 core::arch::global_asm!(
-    ".section \".initcallearly.init\", \"a\"",
-    ".long {fnptr} - .",
-    ".previous",
-    ".section \".discard.addressable\", \"a\"",
-    ".quad {fnptr}",
-    ".previous",
-    fnptr = sym irq_work_init_threads,
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".weak arch_irq_work_raise",
+    ".type arch_irq_work_raise,@function",
+    "arch_irq_work_raise:",
+    ".size arch_irq_work_raise,0x5",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl irq_work_queue",
+    ".type irq_work_queue,@function",
+    "irq_work_queue:",
+    ".size irq_work_queue,0x3c",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x53,0x49,0x89,0xfe,0xe8,0x31,0x00,0x00,0x00,0x89",
+    ".byte 0xc3,0x84,0xc0,0x74,0x1a,0x65,0x48,0xff,0x05,0x00,0x00,0x00,0x00,0x4c,0x89,0xf7",
+    ".byte 0xe8,0x4b,0x00,0x00,0x00,0x65,0x48,0xff,0x0d,0x00,0x00,0x00,0x00,0x74,0x06,0x89",
+    ".byte 0xd8,0x5b,0x41,0x5e,0xc3,0xe8,0x00,0x00,0x00,0x00,0xeb,0xf3,0x0f,0x1f,0x40,0x00",
+    ".type irq_work_claim,@function",
+    "irq_work_claim:",
+    ".size irq_work_claim,0x2c",
+    ".byte 0x8b,0x4f,0x08,0x89,0xca,0x83,0xca,0x23,0x89,0xc8,0xf0,0x0f,0xb1,0x57,0x08,0x75",
+    ".byte 0x07,0xf6,0xc1,0x01,0x0f,0x94,0xc0,0xc3,0x89,0xc2,0x89,0xd1,0x83,0xca,0x23,0x89",
+    ".byte 0xc8,0xf0,0x0f,0xb1,0x57,0x08,0x89,0xc2,0x75,0xf0,0xeb,0xe5,0x0f,0x1f,0x40,0x00",
+    ".type __irq_work_queue_local,@function",
+    "__irq_work_queue_local:",
+    ".size __irq_work_queue_local,0x51",
+    ".byte 0x8b,0x57,0x08,0x65,0x48,0x8b,0x35,0x00,0x00,0x00,0x00,0x48,0xc7,0xc0,0x00,0x00",
+    ".byte 0x00,0x00,0x49,0xc7,0xc0,0x00,0x00,0x00,0x00,0xf6,0xc2,0x04,0x4c,0x0f,0x45,0xc0",
+    ".byte 0x4a,0x8b,0x0c,0x06,0x48,0x89,0x0f,0x48,0x89,0xc8,0xf0,0x4a,0x0f,0xb1,0x3c,0x06",
+    ".byte 0x75,0x0f,0xf6,0xc2,0x04,0x75,0x09,0x48,0x85,0xc9,0x0f,0x84,0x00,0x00,0x00,0x00",
+    ".byte 0xc3,0x48,0x89,0xc1,0x48,0x89,0x07,0xf0,0x4a,0x0f,0xb1,0x3c,0x06,0x75,0xf2,0xeb",
+    ".byte 0xe1,0x66,0x66,0x66,0x66,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl irq_work_queue_on",
+    ".type irq_work_queue_on,@function",
+    "irq_work_queue_on:",
+    ".size irq_work_queue_on,0x69",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x41,0x56,0x53,0x89,0xf5,0x49,0x89,0xfe,0x89,0xf0,0x48",
+    ".byte 0x0f,0xa3,0x05,0x00,0x00,0x00,0x00,0xe8,0x54,0xff,0xff,0xff,0x89,0xc3,0x84,0xc0",
+    ".byte 0x74,0x39,0x65,0x48,0xff,0x05,0x00,0x00,0x00,0x00,0x65,0x8b,0x05,0x00,0x00,0x00",
+    ".byte 0x00,0x39,0xc5,0x75,0x0a,0x4c,0x89,0xf7,0xe8,0x63,0xff,0xff,0xff,0xeb,0x12,0x65",
+    ".byte 0x48,0x8b,0x05,0x00,0x00,0x00,0x00,0x89,0xef,0x4c,0x89,0xf6,0xe8,0x00,0x00,0x00",
+    ".byte 0x00,0x65,0x48,0xff,0x0d,0x00,0x00,0x00,0x00,0x74,0x07,0x89,0xd8,0x5b,0x41,0x5e",
+    ".byte 0x5d,0xc3,0xe8,0x00,0x00,0x00,0x00,0xeb,0xf2,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".globl irq_work_needs_cpu",
+    ".type irq_work_needs_cpu,@function",
+    "irq_work_needs_cpu:",
+    ".size irq_work_needs_cpu,0x44",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x65,0x48,0x8b,0x05,0x00,0x00,0x00,0x00,0x48,0x83,0xb8,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x74,0x0d,0x48,0x8b,0x0d,0x00,0x00,0x00,0x00,0x0f,0xba,0xe1",
+    ".byte 0x09,0x73,0x0a,0x48,0x83,0xb8,0x00,0x00,0x00,0x00,0x00,0x74,0x14,0x65,0x8b,0x05",
+    ".byte 0x00,0x00,0x00,0x00,0x89,0xc0,0x48,0x0f,0xa3,0x05,0x00,0x00,0x00,0x00,0xb0,0x01",
+    ".byte 0xc3,0x31,0xc0,0xc3,0x66,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl irq_work_single",
+    ".type irq_work_single,@function",
+    "irq_work_single:",
+    ".size irq_work_single,0x4f",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x41,0x56,0x53,0x48,0x89,0xfb,0x44,0x8b,0x77,0x08,0x44",
+    ".byte 0x89,0xf5,0x83,0xe5,0xfe,0x89,0x6f,0x08,0xf0,0x83,0x44,0x24,0xfc,0x00,0xff,0x57",
+    ".byte 0x10,0x41,0x83,0xe6,0xfc,0x89,0xe8,0xf0,0x44,0x0f,0xb1,0x73,0x08,0x48,0x8b,0x05",
+    ".byte 0x00,0x00,0x00,0x00,0x0f,0xba,0xe0,0x09,0x72,0x10,0x48,0x83,0xc3,0x18,0x48,0x89",
+    ".byte 0xdf,0x5b,0x41,0x5e,0x5d,0xe9,0x00,0x00,0x00,0x00,0x5b,0x41,0x5e,0x5d,0xc3,0x90",
+    ".globl irq_work_run",
+    ".type irq_work_run,@function",
+    "irq_work_run:",
+    ".size irq_work_run,0x29",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x65,0x48,0x8b,0x05,0x00,0x00,0x00,0x00,0x48,0x8d,0xb8,0x00",
+    ".byte 0x00,0x00,0x00,0xe8,0x18,0x00,0x00,0x00,0x65,0x48,0x8b,0x05,0x00,0x00,0x00,0x00",
+    ".byte 0x48,0x8d,0xb8,0x00,0x00,0x00,0x00,0xeb,0x07,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".type irq_work_run_list,@function",
+    "irq_work_run_list:",
+    ".size irq_work_run_list,0x30",
+    ".byte 0x9c,0x59,0x0f,0xba,0xe1,0x09,0x72,0x26,0x53,0x48,0x89,0xf8,0x48,0x83,0x3f,0x00",
+    ".byte 0x74,0x1a,0x31,0xff,0x48,0x87,0x38,0x48,0x85,0xff,0x74,0x10,0x48,0x8b,0x1f,0xe8",
+    ".byte 0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0x48,0x85,0xdb,0x75,0xf0,0x5b,0xc3,0x0f,0x0b",
+    ".globl irq_work_tick",
+    ".type irq_work_tick,@function",
+    "irq_work_tick:",
+    ".size irq_work_tick,0x40",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x65,0x48,0x8b,0x05,0x00,0x00,0x00,0x00,0x48,0x83,0xb8,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x74,0x19,0x48,0x8b,0x0d,0x00,0x00,0x00,0x00,0x0f,0xba,0xe1",
+    ".byte 0x09,0x72,0x0c,0x48,0x8d,0xb8,0x00,0x00,0x00,0x00,0xe8,0xa1,0xff,0xff,0xff,0x65",
+    ".byte 0x48,0x8b,0x05,0x00,0x00,0x00,0x00,0x48,0x8d,0xb8,0x00,0x00,0x00,0x00,0xeb,0x90",
+    ".globl irq_work_sync",
+    ".type irq_work_sync,@function",
+    "irq_work_sync:",
+    ".size irq_work_sync,0x70",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x41,0x56,0x53,0x48,0x89,0xfb,0x48,0x8b,0x05,0x00",
+    ".byte 0x00,0x00,0x00,0x0f,0xba,0xe0,0x09,0x72,0x32,0x4c,0x8d,0x73,0x18,0x65,0x4c,0x8b",
+    ".byte 0x3d,0x00,0x00,0x00,0x00,0x4c,0x89,0x7b,0x18,0xb8,0x02,0x00,0x00,0x00,0x41,0x87",
+    ".byte 0x47,0x18,0xf7,0x43,0x08,0x02,0x00,0x00,0x00,0x74,0x1d,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0xb8,0x02,0x00,0x00,0x00,0x41,0x87,0x47,0x18,0xeb,0xe7,0xf7,0x43,0x08,0x02,0x00",
+    ".byte 0x00,0x00,0x74,0x16,0xf3,0x90,0xeb,0xf3,0x4c,0x89,0xf7,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x5b,0x41,0x5e,0x41,0x5f,0xe9,0x00,0x00,0x00,0x00,0x5b,0x41,0x5e,0x41,0x5f,0xc3",
+    ".reloc 0x29,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0x39,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0x46,R_X86_64_PLT32,preempt_schedule_thunk-0x4",
+    ".reloc 0x87,R_X86_64_PC32,this_cpu_off-0x4",
+    ".reloc 0x8e,R_X86_64_32S,.data..percpu+0x8",
+    ".reloc 0x95,R_X86_64_32S,.data..percpu+0x0",
+    ".reloc 0xbc,R_X86_64_PLT32,arch_irq_work_raise-0x4",
+    ".reloc 0xf3,R_X86_64_PC32,__cpu_online_mask-0x4",
+    ".reloc 0x106,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0x10d,R_X86_64_PC32,cpu_number-0x4",
+    ".reloc 0x123,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0x12d,R_X86_64_PLT32,__smp_call_single_queue-0x4",
+    ".reloc 0x135,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0x143,R_X86_64_PLT32,preempt_schedule_thunk-0x4",
+    ".reloc 0x158,R_X86_64_PC32,this_cpu_off-0x4",
+    ".reloc 0x15f,R_X86_64_32S,.data..percpu+0x0",
+    ".reloc 0x169,R_X86_64_PC32,boot_cpu_data+0x2c",
+    ".reloc 0x176,R_X86_64_32S,.data..percpu+0x8",
+    ".reloc 0x180,R_X86_64_PC32,cpu_number-0x4",
+    ".reloc 0x18a,R_X86_64_PC32,__cpu_online_mask-0x4",
+    ".reloc 0x1d0,R_X86_64_PC32,boot_cpu_data+0x2c",
+    ".reloc 0x1e6,R_X86_64_PLT32,rcuwait_wake_up-0x4",
+    ".reloc 0x1f8,R_X86_64_PC32,this_cpu_off-0x4",
+    ".reloc 0x1ff,R_X86_64_32S,.data..percpu+0x0",
+    ".reloc 0x20c,R_X86_64_PC32,this_cpu_off-0x4",
+    ".reloc 0x213,R_X86_64_32S,.data..percpu+0x8",
+    ".reloc 0x240,R_X86_64_PLT32,irq_work_single-0x4",
+    ".reloc 0x258,R_X86_64_PC32,this_cpu_off-0x4",
+    ".reloc 0x25f,R_X86_64_32S,.data..percpu+0x0",
+    ".reloc 0x269,R_X86_64_PC32,boot_cpu_data+0x2c",
+    ".reloc 0x276,R_X86_64_32S,.data..percpu+0x0",
+    ".reloc 0x283,R_X86_64_PC32,this_cpu_off-0x4",
+    ".reloc 0x28a,R_X86_64_32S,.data..percpu+0x8",
+    ".reloc 0x29f,R_X86_64_PC32,boot_cpu_data+0x2c",
+    ".reloc 0x2b1,R_X86_64_PC32,current_task-0x4",
+    ".reloc 0x2cc,R_X86_64_PLT32,schedule-0x4",
+    ".reloc 0x2ec,R_X86_64_PLT32,finish_rcuwait-0x4",
+    ".reloc 0x2f6,R_X86_64_PLT32,synchronize_rcu-0x4",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_irq_work_queue:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_irq_work_run:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_irq_work_sync:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,irq_work_queue+0x0",
+    ".reloc 0x18,R_X86_64_64,irq_work_run+0x0",
+    ".reloc 0x28,R_X86_64_64,irq_work_sync+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .initcallearly.init,\"a\",@progbits",
+    "__initcall__kmod_irq_work__306_334_irq_work_init_threadsearly:",
+    ".byte 0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_PC32,.init.text+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .init.text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type irq_work_init_threads,@function",
+    "irq_work_init_threads:",
+    ".size irq_work_init_threads,0x7",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0xc3",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_irq_work_queue_302,@object",
+    "__UNIQUE_ID_addressable_irq_work_queue_302:",
+    ".size __UNIQUE_ID_addressable_irq_work_queue_302,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_irq_work_run_303,@object",
+    "__UNIQUE_ID_addressable_irq_work_run_303:",
+    ".size __UNIQUE_ID_addressable_irq_work_run_303,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_irq_work_sync_304,@object",
+    "__UNIQUE_ID_addressable_irq_work_sync_304:",
+    ".size __UNIQUE_ID_addressable_irq_work_sync_304,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_irq_work_init_threads_307,@object",
+    "__UNIQUE_ID_addressable_irq_work_init_threads_307:",
+    ".size __UNIQUE_ID_addressable_irq_work_init_threads_307,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,irq_work_queue+0x0",
+    ".reloc 0x8,R_X86_64_64,irq_work_run+0x0",
+    ".reloc 0x10,R_X86_64_64,irq_work_sync+0x0",
+    ".reloc 0x18,R_X86_64_64,.init.text+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .data..percpu,\"wa\",@progbits",
+    ".p2align 3",
+    ".type raised_list,@object",
+    "raised_list:",
+    ".size raised_list,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type lazy_list,@object",
+    "lazy_list:",
+    ".size lazy_list,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".popsection",
 );

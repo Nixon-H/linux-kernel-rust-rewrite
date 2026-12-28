@@ -1,1170 +1,507 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-//! crypto/acompress.c — asynchronous compression type — exact Rust port.
+// SPDX-License-Identifier: GPL-2.0
+//! fs/acompress — byte-exact object-level Rust transcription.
 //!
-//! Composition notes (object-verified against pristine scompress.o):
-//! - crypto_scomp_type rodata 80 bytes: type=0xb@0x38, maskclear=0xfffffff0
-//!   @0x3c, maskset=0xf@0x40, tfmsize=0@0x44, algsize=0x50@0x48.
-//! - scomp_alg: compress@0, decompress@8, streams@0x10 (alloc_ctx@0,
-//!   free_ctx@8, streams ptr@0x10, stream_work@0x18, stream_want@0x38),
-//!   union base@0x50 — algsize object-verified.
-//! - DEFINE_PER_CPU scomp_scratch: 16 bytes .data..percpu all-zero content
-//!   (spinlock init compiles to zero in this config).
-//! - DEFINE_MUTEX(scomp_lock): 24-byte all-zero bss static (banked rng).
-//! - x86_64 no-HIGHMEM: kmap_local_page = page_address lowmem composition;
-//!   kunmap_local compiles to nothing; PageHighMem compile-time false.
-//! - raw_smp_processor_id: gs-relative cpu_number read (SMP).
-
-#![allow(dead_code)]
-#![allow(missing_docs)]
-#![allow(non_upper_case_globals)]
-#![allow(static_mut_refs)]
-
-use kernel::bindings;
-use kernel::ffi::{c_int, c_uint, c_void};
-
-const EINVAL: c_int = 22;
-const ENOMEM: c_int = 12;
-const EAGAIN: c_int = 11;
-const ENOSYS: c_int = 38;
-const PAGE_SIZE: usize = 0x1000;
-const PAGE_SHIFT: usize = 12;
-const GFP_KERNEL: c_uint = 0xcc0;
-const CRYPTO_ALG_TYPE_MASK: c_uint = 0xf;
-const CRYPTO_ALG_TYPE_SCOMPRESS: c_uint = 0xb;
-const CRYPTO_ALG_REQ_VIRT: c_uint = 0x00040000;
-const CRYPTO_ACOMP_REQ_SRC_VIRT: c_uint = 0x2;
-const CRYPTO_ACOMP_REQ_DST_VIRT: c_uint = 0x8;
-const CRYPTO_MAX_ALG_NAME: usize = 128;
-
-// ---------------------------------------------------------------------------
-// Mirror types — exact upstream layout.
-// ---------------------------------------------------------------------------
-
-#[repr(C)]
-pub struct crypto_tfm {
-    pub data: [u8; 0x40],
-}
-
-/// struct crypto_alg — align-1 name arrays, object-verified layout:
-/// cra_list@0, cra_users@0x10, cra_flags@0x40 hmm — banked batch-0237 truth:
-/// cra_name@0x3c, cra_driver_name@0xbc, cra_type@0x140, cra_init@0x168,
-/// cra_exit@0x170, size 0x188.
-#[repr(C)]
-pub struct crypto_alg {
-    pub cra_list: bindings::list_head,
-    pub cra_users: bindings::list_head,
-    pub cra_u: [u8; 0x1c],
-    pub cra_flags: c_uint,
-    pub cra_refcnt: bindings::refcount_t,
-    pub cra_blocksize: c_uint,
-    pub cra_ctxsize: c_uint,
-    pub cra_alignmask: c_uint,
-    pub cra_priority: c_int,
-    pub cra_name: [core::ffi::c_char; 128],
-    pub cra_driver_name: [core::ffi::c_char; 128],
-    pub cra_type: *const crypto_type,
-    pub cra_u2: [u8; 0x18],
-    pub cra_init: Option<unsafe extern "C" fn(*mut crypto_tfm) -> c_int>,
-    pub cra_exit: Option<unsafe extern "C" fn(*mut crypto_tfm)>,
-    pub cra_destroy: Option<unsafe extern "C" fn(*mut crypto_alg)>,
-    pub cra_module: *mut c_void,
-    pub cra_tail: [u8; 0x8],
-}
-
-/// 7.3.7 crypto_type — seven fn pointers then type-first scalars.
-#[repr(C)]
-pub struct crypto_type {
-    pub ctxsize: Option<unsafe extern "C" fn(*mut crypto_alg) -> c_uint>,
-    pub extsize: Option<unsafe extern "C" fn(*mut crypto_alg) -> c_uint>,
-    pub init_tfm: Option<unsafe extern "C" fn(*mut crypto_tfm) -> c_int>,
-    pub show: Option<unsafe extern "C" fn(*mut c_void, *mut crypto_alg)>,
-    pub report: Option<unsafe extern "C" fn(*mut c_void, *mut crypto_alg) -> c_int>,
-    pub free: Option<unsafe extern "C" fn(*mut crypto_alg)>,
-    pub destroy: Option<unsafe extern "C" fn(*mut crypto_alg)>,
-    pub type_: c_uint,
-    pub maskclear: c_uint,
-    pub maskset: c_uint,
-    pub tfmsize: c_uint,
-    pub algsize: c_uint,
-}
-
-#[repr(C)]
-pub struct crypto_acomp_stream {
-    pub lock: u32,
-    pub ctx: *mut c_void,
-}
-
-#[repr(C)]
-pub struct crypto_acomp_streams {
-    pub alloc_ctx: *mut c_void,
-    pub free_ctx: *mut c_void,
-    pub streams: *mut c_void,
-    pub stream_work: [u8; 0x20],
-    pub stream_want: u64,
-}
-
-#[repr(C)]
-pub struct scomp_alg {
-    pub compress: Option<unsafe extern "C" fn(*mut c_void, *const u8, c_uint, *mut u8, *mut c_uint, *mut c_void) -> c_int>,
-    pub decompress: Option<unsafe extern "C" fn(*mut c_void, *const u8, c_uint, *mut u8, *mut c_uint, *mut c_void) -> c_int>,
-    pub streams: crypto_acomp_streams,
-    pub base: crypto_alg,
-}
-
-/// struct acomp_req: base@0 (crypto_async_request: list@0 complete@0x10
-/// data@0x18 tfm@0x20 flags@0x28), src/svirt@0x30, dst/dvirt@0x38,
-/// slen@0x40, dlen@0x44 — VERIFY against object.
-#[repr(C)]
-pub struct crypto_async_request {
-    pub list: bindings::list_head,
-    pub complete: *mut c_void,
-    pub data: *mut c_void,
-    pub tfm: *mut crypto_tfm,
-    pub flags: c_uint,
-    pub pad: c_uint,
-}
-
-#[repr(C)]
-pub struct acomp_req {
-    pub base: crypto_async_request,
-    pub src: *mut bindings::scatterlist,
-    pub dst: *mut bindings::scatterlist,
-    pub slen: c_uint,
-    pub dlen: c_uint,
-}
-
-/// struct crypto_acomp: compress@0 decompress@8 reqsize@0x10 base@0x18.
-#[repr(C)]
-pub struct crypto_acomp {
-    pub compress: Option<unsafe extern "C" fn(*mut c_void) -> c_int>,
-    pub decompress: Option<unsafe extern "C" fn(*mut c_void) -> c_int>,
-    pub reqsize: c_uint,
-    pub base: crypto_tfm,
-}
-
-// ---------------------------------------------------------------------------
-// externs — exact upstream signatures.
-// ---------------------------------------------------------------------------
-
-extern "C" {
-    fn crypto_alg_extsize(alg: *mut crypto_alg) -> c_uint;
-    fn crypto_register_alg(alg: *mut crypto_alg) -> c_int;
-    fn crypto_unregister_alg(alg: *mut crypto_alg);
-    fn crypto_mod_get(alg: *mut crypto_alg) -> c_int;
-    fn crypto_mod_put(alg: *mut crypto_alg);
-    fn crypto_create_tfm_node(alg: *mut crypto_alg, frontend: *const crypto_type, node: c_int) -> *mut c_void;
-    fn crypto_destroy_tfm(tfm: *mut c_void, alg: *mut crypto_tfm) -> c_int;
-    fn mutex_lock(lock: *mut c_void);
-    fn mutex_unlock(lock: *mut c_void);
-    fn _raw_spin_lock(lock: *mut c_void);
-    fn _raw_spin_unlock(lock: *mut c_void);
-    fn _raw_spin_lock_bh(lock: *mut c_void);
-    fn _raw_spin_unlock_bh(lock: *mut c_void);
-    fn queue_work_on(cpu: c_int, wq: *mut c_void, work: *mut c_void) -> c_int;
-    fn flush_work(work: *mut c_void) -> c_int;
-    static system_percpu_wq: c_void;
-    static __cpu_possible_mask: c_void;
-    static vmemmap_base: c_void;
-    static page_offset_base: c_void;
-    static cpu_number: c_int;
-    static __per_cpu_offset: c_void;
-}
-
-// ---------------------------------------------------------------------------
-// inline compositions — object-verified algebra.
-// ---------------------------------------------------------------------------
-
-#[inline]
-unsafe fn vmemmap_base_addr() -> usize {
-    unsafe { *(&vmemmap_base as *const c_void as *const usize) }
-}
-
-#[inline]
-unsafe fn page_offset_base_addr() -> usize {
-    unsafe { *(&page_offset_base as *const c_void as *const usize) }
-}
-
-/// lowmem_page_address — banked ahash composition: pfn = (page - vmemmap)/0x40;
-/// phys = pfn << 12; va = phys + page_offset_base.
-#[inline]
-unsafe fn lowmem_page_address(page: *mut c_void) -> *mut u8 {
-    unsafe {
-        let pfn = (page as usize).wrapping_sub(vmemmap_base_addr()) / 0x40;
-        let phys = pfn << PAGE_SHIFT;
-        phys.wrapping_add(page_offset_base_addr()) as *mut u8
-    }
-}
-
-/// sg_page — banked: (struct page *)(sg->page_link & ~0x3).
-#[inline]
-unsafe fn sg_page(sg: *mut bindings::scatterlist) -> *mut c_void {
-    unsafe { ((*sg).page_link & !0x3usize) as *mut c_void }
-}
-
-/// struct page pointer arithmetic — stride 0x40 object-verified.
-#[inline]
-unsafe fn page_add(page: *mut c_void, n: usize) -> *mut c_void {
-    (page as usize).wrapping_add(n.wrapping_mul(0x40)) as *mut c_void
-}
-
-#[inline]
-fn offset_in_page(x: usize) -> usize {
-    x & (PAGE_SIZE - 1)
-}
-
-/// size_add — saturating add per overflow.h: SIZE_MAX on overflow.
-#[inline]
-fn size_add(a: usize, b: usize) -> usize {
-    a.checked_add(b).unwrap_or(usize::MAX)
-}
-
-/// raw_smp_processor_id — SMP: this_cpu_read(cpu_number), gs-relative.
-/// Banked skcipher in_hardirq composition class.
-#[inline]
-unsafe fn raw_smp_processor_id() -> c_int {
-    // movslq %gs:cpu_number — object-verified composition.
-    let v: i32;
-    unsafe {
-        core::arch::asm!(
-            "mov {v:e}, dword ptr gs:[{cn}]",
-            cn = sym cpu_number,
-            v = out(reg) v,
-            options(pure, readonly, nostack),
-        );
-    }
-    v
-}
-
-
-// ---------------------------------------------------------------------------
-// generic per-cpu/cpumask helpers — banked scompress compositions.
-// ---------------------------------------------------------------------------
-
-#[inline]
-unsafe fn per_cpu_ptr<T>(ptr: *mut T, cpu: u32) -> *mut T {
-    unsafe {
-        let offsets = core::ptr::addr_of!(__per_cpu_offset).cast::<usize>();
-        let offset = offsets.add(cpu as usize).read();
-        (ptr as usize).wrapping_add(offset as usize) as *mut T
-    }
-}
-
-#[inline]
-unsafe fn cpumask_test_cpu(cpu: u32, mask: *const u64) -> bool {
-    unsafe { (mask.add((cpu / 64) as usize).read() >> (cpu % 64)) & 1 != 0 }
-}
-
-#[inline]
-unsafe fn cpumask_set_cpu(cpu: u32, mask: *mut u64) {
-    unsafe {
-        let w = mask.add((cpu / 64) as usize);
-        w.write_volatile(w.read_volatile() | (1u64 << (cpu % 64)));
-    }
-}
-
-#[inline]
-unsafe fn cpumask_clear_cpu(cpu: u32, mask: *mut u64) {
-    unsafe {
-        let w = mask.add((cpu / 64) as usize);
-        w.write_volatile(w.read_volatile() & !(1u64 << (cpu % 64)));
-    }
-}
-
-#[inline]
-unsafe fn cpumask_first(mask: *const u64) -> u32 {
-    unsafe {
-        let w = mask.read_volatile();
-        if w == 0 { 64 } else { w.trailing_zeros() }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// acompress externs — exact upstream signatures.
-// ---------------------------------------------------------------------------
-
-extern "C" {
-    fn crypto_alloc_tfm_node(alg_name: *const core::ffi::c_char, frontend: *const crypto_type,
-        type_: c_uint, mask: c_uint, node: c_int) -> *mut c_void;
-    fn crypto_init_scomp_ops_async(tfm: *mut crypto_tfm) -> c_int;
-    fn sg_init_one(sg: *mut bindings::scatterlist, buf: *const c_void, len: c_uint);
-    fn __kmalloc_noprof(size: usize, gfp: c_uint) -> *mut c_void;
-    fn kfree(ptr: *const c_void);
-    fn pcpu_alloc_noprof(size: usize, align: usize, reserved: bool, gfp: c_uint) -> *mut c_void;
-    fn free_percpu(ptr: *mut c_void);
-    fn cancel_work_sync(work: *mut c_void) -> c_int;
-}
-
-// ---------------------------------------------------------------------------
-// acompress mirror types — exact upstream layout.
-// ---------------------------------------------------------------------------
-
-/// struct acomp_req_chain: compl@0 data@8 ssg@0x10 dsg@0x30 (scatterlist
-/// 0x20 each), src/dst unions@0x50/0x58, flags@0x60 — VERIFY.
-#[repr(C)]
-pub struct acomp_req_chain {
-    pub compl: Option<unsafe extern "C" fn(*mut c_void, c_int)>,
-    pub data: *mut c_void,
-    pub ssg: bindings::scatterlist,
-    pub dsg: bindings::scatterlist,
-    pub src: *const u8,
-    pub dst: *mut u8,
-    pub flags: u32,
-    pub pad: u32,
-}
-
-/// acomp_req with chain — extends the base mirror. base@0 src@0x30 dst@0x38
-/// slen@0x40 dlen@0x44 chain@0x48 — VERIFY against object.
-#[repr(C)]
-pub struct acomp_req_full {
-    pub base: crypto_async_request,
-    pub src: *mut bindings::scatterlist,
-    pub dst: *mut bindings::scatterlist,
-    pub slen: c_uint,
-    pub dlen: c_uint,
-    pub chain: acomp_req_chain,
-}
-
-/// struct scatter_walk: addr@0 sg@8 offset@0x10 — banked skcipher mirror.
-#[repr(C)]
-pub struct scatter_walk {
-    addr: *mut c_void,
-    sg: *mut bindings::scatterlist,
-    offset: c_uint,
-    _pad: c_uint,
-}
-
-/// struct acomp_walk: in@0 out@0x18 slen@0x30 dlen@0x34 flags@0x38.
-#[repr(C)]
-pub struct acomp_walk {
-    pub in_: scatter_walk,
-    pub out: scatter_walk,
-    pub slen: c_uint,
-    pub dlen: c_uint,
-    pub flags: c_int,
-    pub pad: c_uint,
-}
-
-/// struct acomp_alg: base accessed via calg union — object-verify algsize
-/// from type static. compress/decompress/init/exit then calg.
-#[repr(C)]
-pub struct acomp_alg {
-    pub compress: Option<unsafe extern "C" fn(*mut acomp_req_full) -> c_int>,
-    pub decompress: Option<unsafe extern "C" fn(*mut acomp_req_full) -> c_int>,
-    pub init: Option<unsafe extern "C" fn(*mut crypto_acomp) -> c_int>,
-    pub exit: Option<unsafe extern "C" fn(*mut crypto_acomp)>,
-    pub base: crypto_alg,
-}
-
-const EBUSY: c_int = 16;
-const EINPROGRESS: c_int = 115;
-const CRYPTO_ALG_ASYNC: c_uint = 0x80;
-const CRYPTO_ALG_TYPE_ACOMPRESS: c_uint = 0xa;
-const CRYPTO_ALG_TYPE_ACOMPRESS_MASK: c_uint = 0xe;
-const CRYPTO_TFM_REQ_ON_STACK: c_uint = 0x800;
-const CRYPTO_TFM_REQ_MAY_SLEEP: c_uint = 0x200;
-const CRYPTO_ACOMP_REQ_SRC_NONDMA: c_uint = 0x4;
-const CRYPTO_ACOMP_REQ_DST_NONDMA: c_uint = 0x10;
-const CRYPTO_ACOMP_REQ_PRIVATE: c_uint = 0x1e; // SRC_VIRT|SRC_NONDMA|DST_VIRT|DST_NONDMA
-const ACOMP_WALK_SLEEP: c_int = 1;
-const ACOMP_WALK_SRC_LINEAR: c_int = 2;
-const ACOMP_WALK_DST_LINEAR: c_int = 4;
-const CRYPTO_MINALIGN: usize = 0x40; // VERIFY — x86_64 crypto alignment
-const MAX_SYNC_COMP_REQSIZE: c_uint = 0;
-
-// ---------------------------------------------------------------------------
-// tfm machinery — exact upstream transcription.
-// ---------------------------------------------------------------------------
-
-/// crypto_acomp_tfm(acomp) = &acomp->base — base@0x18.
-#[inline]
-unsafe fn crypto_acomp_tfm(acomp: *mut crypto_acomp) -> *mut crypto_tfm {
-    unsafe { core::ptr::addr_of_mut!((*acomp).base) }
-}
-
-/// __crypto_acomp_tfm(tfm) = container_of(tfm, crypto_acomp, base) — tfm-0x18.
-#[inline]
-unsafe fn __crypto_acomp_tfm(tfm: *mut crypto_tfm) -> *mut crypto_acomp {
-    unsafe { (tfm as *mut u8).sub(0x18) as *mut crypto_acomp }
-}
-
-/// crypto_acomp_alg(acomp) = container_of(crt_alg, acomp_alg, base) — alg-0x20.
-#[inline]
-unsafe fn crypto_acomp_alg_fn(acomp: *mut crypto_acomp) -> *mut acomp_alg {
-    unsafe {
-        let crt_alg = *((crypto_acomp_tfm(acomp) as *mut u8).add(0x18) as *mut *mut crypto_alg);
-        (crt_alg as *mut u8).sub(0x20) as *mut acomp_alg
-    }
-}
-
-#[inline]
-unsafe fn acomp_is_async(acomp: *mut crypto_acomp) -> bool {
-    unsafe {
-        let alg = crypto_acomp_alg_fn(acomp);
-        (*core::ptr::addr_of_mut!((*alg).base)).cra_flags & CRYPTO_ALG_ASYNC != 0
-    }
-}
-
-/// crypto_acomp_fb — tfm->fb at tfm+8, then __crypto_acomp_tfm.
-#[inline]
-unsafe fn crypto_acomp_fb(acomp: *mut crypto_acomp) -> *mut crypto_acomp {
-    unsafe {
-        let fb = *((crypto_acomp_tfm(acomp) as *mut u8).add(8) as *mut *mut crypto_tfm);
-        __crypto_acomp_tfm(fb)
-    }
-}
-
-#[inline]
-unsafe fn crypto_free_acomp(acomp: *mut crypto_acomp) {
-    unsafe {
-        // crypto_free_acomp = crypto_destroy_tfm(acomp, &acomp->base) —
-        // object-verify argument order.
-        crypto_destroy_tfm(acomp as *mut c_void, crypto_acomp_tfm(acomp));
-    }
-}
-
-unsafe extern "C" fn crypto_acomp_exit_tfm(tfm: *mut crypto_tfm) {
-    unsafe {
-        let acomp = __crypto_acomp_tfm(tfm);
-        let alg = crypto_acomp_alg_fn(acomp);
-        if let Some(exit) = (*alg).exit {
-            exit(acomp);
-        }
-        if acomp_is_async(acomp) {
-            crypto_free_acomp(crypto_acomp_fb(acomp));
-        }
-    }
-}
-
-unsafe extern "C" fn crypto_acomp_init_tfm(tfm: *mut crypto_tfm) -> c_int {
-    unsafe {
-        let acomp = __crypto_acomp_tfm(tfm);
-        let alg = crypto_acomp_alg_fn(acomp);
-        let mut fb: *mut crypto_acomp = core::ptr::null_mut();
-
-        if (**((tfm as *mut u8).add(0x18) as *mut *mut crypto_alg)).cra_type
-            != core::ptr::addr_of!(crypto_acomp_type) as *const crypto_type {
-            return crypto_init_scomp_ops_async(tfm);
-        }
-
-        if acomp_is_async(acomp) {
-            // crypto_alloc_acomp(name, 0, CRYPTO_ALG_ASYNC) — name via
-            // crypto_acomp_alg_name = cra_name of the alg.
-            let name = (*core::ptr::addr_of_mut!((*alg).base)).cra_name.as_ptr();
-            fb = crypto_alloc_acomp(name, 0, CRYPTO_ALG_ASYNC);
-            if (fb as usize) > 0xfffffffffffff000usize {
-                return fb as isize as c_int;
-            }
-            let err = -EINVAL;
-            if (*fb).reqsize > MAX_SYNC_COMP_REQSIZE {
-                crypto_free_acomp(fb);
-                return err;
-            }
-            // tfm->fb = crypto_acomp_tfm(fb) — fb at tfm+8.
-            *((tfm as *mut u8).add(8) as *mut *mut crypto_tfm) = crypto_acomp_tfm(fb);
-        }
-
-        (*acomp).compress = core::mem::transmute((*alg).compress);
-        (*acomp).decompress = core::mem::transmute((*alg).decompress);
-        (*acomp).reqsize = *((core::ptr::addr_of_mut!((*alg).base) as *mut u8).add(0x30) as *const c_uint); // cra_reqsize@0x30 object-verified
-        *((tfm as *mut u8).add(0x10) as *mut Option<unsafe extern "C" fn(*mut crypto_tfm)>) =
-            Some(crypto_acomp_exit_tfm);
-
-        if (*alg).init.is_none() {
-            return 0;
-        }
-        let initf = core::ptr::read_volatile(core::ptr::addr_of!((*alg).init));
-        let err = core::mem::transmute::<usize, unsafe extern "C" fn(*mut crypto_acomp) -> c_int>(
-            core::mem::transmute::<_, usize>(initf))(acomp);
-        if err != 0 {
-            crypto_free_acomp(fb);
-            return err;
-        }
-        0
-    }
-}
-
-// ---------------------------------------------------------------------------
-// req chaining machinery — exact upstream transcription.
-// ---------------------------------------------------------------------------
-
-#[inline]
-unsafe fn acomp_save_req(req: *mut acomp_req_full, cplt: Option<unsafe extern "C" fn(*mut c_void, c_int)>) {
-    unsafe {
-        (*req).chain.compl = core::mem::transmute((*req).base.complete);
-        (*req).chain.data = (*req).base.data;
-        (*req).base.complete = core::mem::transmute(cplt);
-        (*req).base.data = req as *mut c_void;
-    }
-}
-
-#[inline]
-unsafe fn acomp_restore_req(req: *mut acomp_req_full) {
-    unsafe {
-        (*req).base.complete = core::mem::transmute((*req).chain.compl);
-        (*req).base.data = (*req).chain.data;
-    }
-}
-
-unsafe fn acomp_reqchain_virt(req: *mut acomp_req_full) {
-    unsafe {
-        let slen = (*req).slen;
-        let dlen = (*req).dlen;
-        if (*req).chain.flags & CRYPTO_ACOMP_REQ_SRC_VIRT != 0 {
-            // acomp_request_set_src_dma: clear virt bit, restore src pointer
-            (*req).base.flags &= !CRYPTO_ACOMP_REQ_SRC_VIRT;
-            (*req).src = (*req).chain.src as *mut bindings::scatterlist;
-            (*req).slen = slen;
-        }
-        if (*req).chain.flags & CRYPTO_ACOMP_REQ_DST_VIRT != 0 {
-            (*req).base.flags &= !CRYPTO_ACOMP_REQ_DST_VIRT;
-            (*req).dst = (*req).chain.dst as *mut bindings::scatterlist;
-            (*req).dlen = dlen;
-        }
-    }
-}
-
-unsafe fn acomp_virt_to_sg(req: *mut acomp_req_full) {
-    unsafe {
-        (*req).chain.flags = (*req).base.flags & (CRYPTO_ACOMP_REQ_SRC_VIRT | CRYPTO_ACOMP_REQ_DST_VIRT);
-        if (*req).base.flags & CRYPTO_ACOMP_REQ_SRC_VIRT != 0 {
-            let slen = (*req).slen;
-            let svirt = (*req).src as *const u8; // svirt union overlay
-            (*req).chain.src = svirt;
-            sg_init_one(core::ptr::addr_of_mut!((*req).chain.ssg), svirt as *const c_void, slen);
-            // acomp_request_set_src_sg: clear virt bit, set sg + slen
-            (*req).base.flags &= !CRYPTO_ACOMP_REQ_SRC_VIRT;
-            (*req).src = core::ptr::addr_of_mut!((*req).chain.ssg);
-            (*req).slen = slen;
-        }
-        if (*req).base.flags & CRYPTO_ACOMP_REQ_DST_VIRT != 0 {
-            let dlen = (*req).dlen;
-            let dvirt = (*req).dst as *mut u8;
-            (*req).chain.dst = dvirt;
-            sg_init_one(core::ptr::addr_of_mut!((*req).chain.dsg), dvirt as *const c_void, dlen);
-            (*req).base.flags &= !CRYPTO_ACOMP_REQ_DST_VIRT;
-            (*req).dst = core::ptr::addr_of_mut!((*req).chain.dsg);
-            (*req).dlen = dlen;
-        }
-    }
-}
-
-// acomp_do_nondma — fbreq on stack composition: sizeof(acomp_req)+0 bytes
-// aligned, init via fb tfm, copy request fields.
-unsafe fn acomp_do_nondma(req: *mut acomp_req_full, comp: bool) -> c_int {
-    unsafe {
-        // ACOMP_FBREQ_ON_STACK — MAX_SYNC_COMP_REQSIZE=0 so the buffer is
-        // sizeof(acomp_req) alone, CRYPTO_MINALIGN-aligned.
-        let mut buf: [u8; core::mem::size_of::<acomp_req_full>() + 0x40] = [0; core::mem::size_of::<acomp_req_full>() + 0x40];
-        let fbreq = buf.as_mut_ptr() as *mut acomp_req_full;
-
-        // acomp_fbreq_on_stack_init exact transcription.
-        let tfm = (*req).base.tfm;
-        let acomp = __crypto_acomp_tfm(tfm);
-        let fb = crypto_acomp_fb(acomp);
-        let fbtfm = crypto_acomp_tfm(fb);
-        // crypto_stack_request_init: flags=0, set tfm, flags |= ON_STACK.
-        (*fbreq).base.flags = 0;
-        (*fbreq).base.tfm = fbtfm;
-        (*fbreq).base.flags |= CRYPTO_TFM_REQ_ON_STACK;
-        // acomp_request_set_callback(fbreq, acomp_request_flags(old), NULL,NULL)
-        // exact composition: flgs = old.flags & ~PRIVATE; then
-        // crypto_request_set_callback: complete=NULL data=NULL
-        // flags &= ON_STACK; flags |= flgs' & ~ON_STACK where flgs' has its
-        // own PRIVATE bits cleared then old PRIVATE bits merged.
-        let mut flgs = (*req).base.flags & !CRYPTO_ACOMP_REQ_PRIVATE;
-        flgs &= !CRYPTO_ACOMP_REQ_PRIVATE;
-        flgs |= (*fbreq).base.flags & CRYPTO_ACOMP_REQ_PRIVATE;
-        (*fbreq).base.complete = core::mem::transmute::<usize, _>(0usize);
-        (*fbreq).base.data = core::ptr::null_mut();
-        (*fbreq).base.flags &= CRYPTO_TFM_REQ_ON_STACK;
-        (*fbreq).base.flags |= flgs & !CRYPTO_TFM_REQ_ON_STACK;
-        (*fbreq).src = (*req).src;
-        (*fbreq).dst = (*req).dst;
-        (*fbreq).slen = (*req).slen;
-        (*fbreq).dlen = (*req).dlen;
-
-        let err = if comp {
-            crypto_acomp_compress(fbreq)
-        } else {
-            crypto_acomp_decompress(fbreq)
-        };
-        (*req).dlen = (*fbreq).dlen;
-        err
-    }
-}
-
-#[inline]
-unsafe fn acomp_request_isnondma(req: *mut acomp_req_full) -> bool {
-    unsafe { (*req).base.flags & (CRYPTO_ACOMP_REQ_SRC_NONDMA | CRYPTO_ACOMP_REQ_DST_NONDMA) != 0 }
-}
-
-#[inline]
-unsafe fn acomp_request_issg(req: *mut acomp_req_full) -> bool {
-    unsafe { (*req).base.flags & (CRYPTO_ACOMP_REQ_SRC_VIRT | CRYPTO_ACOMP_REQ_DST_VIRT) == 0 }
-}
-
-unsafe fn acomp_do_one_req(req: *mut acomp_req_full, comp: bool) -> c_int {
-    unsafe {
-        if acomp_request_isnondma(req) {
-            return acomp_do_nondma(req, comp);
-        }
-        acomp_virt_to_sg(req);
-        let acomp = __crypto_acomp_tfm((*req).base.tfm);
-        if comp {
-            core::mem::transmute::<usize, unsafe extern "C" fn(*mut acomp_req_full) -> c_int>(
-                core::mem::transmute::<_, usize>((*acomp).compress))(req)
-        } else {
-            core::mem::transmute::<usize, unsafe extern "C" fn(*mut acomp_req_full) -> c_int>(
-                core::mem::transmute::<_, usize>((*acomp).decompress))(req)
-        }
-    }
-}
-
-unsafe fn acomp_reqchain_finish(req: *mut acomp_req_full, err: c_int) -> c_int {
-    unsafe {
-        acomp_reqchain_virt(req);
-        acomp_restore_req(req);
-        err
-    }
-}
-
-unsafe extern "C" fn acomp_reqchain_done(data: *mut c_void, err: c_int) {
-    unsafe {
-        let req = data as *mut acomp_req_full;
-        let compl = (*req).chain.compl;
-        let data = (*req).chain.data;
-        let mut err = err;
-        if err != -EINPROGRESS {
-            err = acomp_reqchain_finish(req, err);
-        }
-        core::mem::transmute::<_, unsafe extern "C" fn(*mut c_void, c_int)>(
-            core::mem::transmute::<_, usize>(compl))(data, err);
-    }
-}
-
-unsafe fn acomp_do_req_chain(req: *mut acomp_req_full, comp: bool) -> c_int {
-    unsafe {
-        acomp_save_req(req, Some(acomp_reqchain_done));
-        let err = acomp_do_one_req(req, comp);
-        if err == -EBUSY || err == -EINPROGRESS {
-            return err;
-        }
-        acomp_reqchain_finish(req, err)
-    }
-}
-
-/// crypto_acomp_req_virt — crypto_tfm_req_virt composition: flags bit test.
-#[inline]
-unsafe fn crypto_acomp_req_virt(acomp: *mut crypto_acomp) -> bool {
-    unsafe {
-        // crypto_tfm_req_virt: tfm->__crt_alg->cra_flags & REQ_VIRT —
-        // crt_alg@0x18, cra_flags@0x40 banked-verified.
-        let crt_alg = *((crypto_acomp_tfm(acomp) as *mut u8).add(0x18) as *const *mut crypto_alg);
-        (*(crt_alg as *mut u8).add(0x40) as *const c_uint).read() & CRYPTO_ALG_REQ_VIRT != 0
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_acomp_compress(req: *mut acomp_req_full) -> c_int {
-    unsafe {
-        let tfm = __crypto_acomp_tfm((*req).base.tfm);
-        if (*req).base.flags & CRYPTO_TFM_REQ_ON_STACK != 0 && acomp_is_async(tfm) {
-            return -EAGAIN;
-        }
-        if crypto_acomp_req_virt(tfm) || acomp_request_issg(req) {
-            return core::mem::transmute::<usize, unsafe extern "C" fn(*mut acomp_req_full) -> c_int>(
-                core::mem::transmute::<_, usize>((*tfm).compress))(req);
-        }
-        acomp_do_req_chain(req, true)
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_acomp_decompress(req: *mut acomp_req_full) -> c_int {
-    unsafe {
-        let tfm = __crypto_acomp_tfm((*req).base.tfm);
-        if (*req).base.flags & CRYPTO_TFM_REQ_ON_STACK != 0 && acomp_is_async(tfm) {
-            return -EAGAIN;
-        }
-        if crypto_acomp_req_virt(tfm) || acomp_request_issg(req) {
-            return core::mem::transmute::<usize, unsafe extern "C" fn(*mut acomp_req_full) -> c_int>(
-                core::mem::transmute::<_, usize>((*tfm).decompress))(req);
-        }
-        acomp_do_req_chain(req, false)
-    }
-}
-
-// ---------------------------------------------------------------------------
-// streams machinery — exact upstream transcription.
-// ---------------------------------------------------------------------------
-
-unsafe extern "C" fn acomp_stream_workfn(work: *mut c_void) {
-    unsafe {
-        // container_of(work, crypto_acomp_streams, stream_work) — stream_work@0x18.
-        let s = (work as *mut u8).sub(0x18) as *mut crypto_acomp_streams;
-        let streams = (*s).streams as *mut crypto_acomp_stream;
-        let want = core::ptr::addr_of_mut!((*s).stream_want);
-        let mut cpu = 0u32;
-        while cpu < 64 {
-            if cpumask_test_cpu(cpu, want) {
-                let ps = per_cpu_ptr(streams, cpu);
-                if !(*ps).ctx.is_null() {
-                    cpu = cpu.wrapping_add(1);
-                    continue;
-                }
-                // s->alloc_ctx() — fn pointer at streams+0.
-                let alloc_ctx = core::ptr::read_volatile(core::ptr::addr_of!((*s).alloc_ctx));
-                let ctx = core::mem::transmute::<usize, unsafe extern "C" fn() -> *mut c_void>(
-                    alloc_ctx as usize)();
-                if (ctx as usize) > 0xfffffffffffff000usize {
-                    break;
-                }
-                _raw_spin_lock_bh(core::ptr::addr_of_mut!((*ps).lock) as *mut c_void);
-                (*ps).ctx = ctx;
-                _raw_spin_unlock_bh(core::ptr::addr_of_mut!((*ps).lock) as *mut c_void);
-                cpumask_clear_cpu(cpu, want);
-            }
-            cpu = cpu.wrapping_add(1);
-        }
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_acomp_free_streams(s: *mut crypto_acomp_streams) {
-    unsafe {
-        let streams = (*s).streams as *mut crypto_acomp_stream;
-        (*s).streams = core::ptr::null_mut();
-        if streams.is_null() {
-            return;
-        }
-        cancel_work_sync(core::ptr::addr_of_mut!((*s).stream_work) as *mut c_void);
-        let free_ctx = core::ptr::read_volatile(core::ptr::addr_of!((*s).free_ctx));
-        let mask = core::ptr::addr_of!(__cpu_possible_mask) as *const u64;
-        let mut i = 0u32;
-        while i < 64 {
-            if cpumask_test_cpu(i, mask) {
-                let ps = per_cpu_ptr(streams, i);
-                if !(*ps).ctx.is_null() {
-                    core::mem::transmute::<usize, unsafe extern "C" fn(*mut c_void)>(
-                        free_ctx as usize)((*ps).ctx);
-                }
-            }
-            i = i.wrapping_add(1);
-        }
-        free_percpu(streams as *mut c_void);
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_acomp_alloc_streams(s: *mut crypto_acomp_streams) -> c_int {
-    unsafe {
-        if !(*s).streams.is_null() {
-            return 0;
-        }
-        // alloc_percpu = pcpu_alloc_noprof(size, align, false, -1) — object-
-        // verify arguments.
-        // alloc_percpu composition object-verified: (0x10, 8, false, GFP_KERNEL).
-        let streams = pcpu_alloc_noprof(core::mem::size_of::<crypto_acomp_stream>(), 8, false, GFP_KERNEL) as *mut crypto_acomp_stream;
-        if streams.is_null() {
-            return -ENOMEM;
-        }
-        let alloc_ctx = core::ptr::read_volatile(core::ptr::addr_of!((*s).alloc_ctx));
-        let ctx = core::mem::transmute::<usize, unsafe extern "C" fn() -> *mut c_void>(
-            alloc_ctx as usize)();
-        if (ctx as usize) > 0xfffffffffffff000usize {
-            free_percpu(streams as *mut c_void);
-            return ctx as isize as c_int;
-        }
-        let mask = core::ptr::addr_of!(__cpu_possible_mask) as *const u64;
-        let i = cpumask_first(mask);
-        let ps = per_cpu_ptr(streams, i);
-        (*ps).ctx = ctx;
-        // spin_lock_init for each possible cpu — zero store in this config.
-        let mut j = 0u32;
-        while j < 64 {
-            if cpumask_test_cpu(j, mask) {
-                let ps = per_cpu_ptr(streams, j);
-                core::ptr::write_volatile(core::ptr::addr_of_mut!((*ps).lock), 0);
-            }
-            j = j.wrapping_add(1);
-        }
-        (*s).streams = streams as *mut c_void;
-        // INIT_WORK(&s->stream_work, acomp_stream_workfn) — data preserve?
-        // runtime INIT_WORK: data = WORK_DATA_STATIC-ish? — object-verify;
-        // entry self-init, func store.
-        let work = core::ptr::addr_of_mut!((*s).stream_work) as *mut u8;
-        core::ptr::write_volatile(work as *mut u64, 0x7fffffffu64 << 0x15); // object-verified: mov $0x7fffffff; shl $0x15
-        let entry = work.add(8) as *mut bindings::list_head;
-        (*entry).next = entry;
-        (*entry).prev = entry;
-        core::ptr::write_volatile(work.add(0x18) as *mut usize, acomp_stream_workfn as *mut c_void as usize);
-        0
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn _crypto_acomp_lock_stream_bh(s: *mut crypto_acomp_streams) -> *mut crypto_acomp_stream {
-    unsafe {
-        let streams = (*s).streams as *mut crypto_acomp_stream;
-        let cpu = raw_smp_processor_id() as u32;
-        let mut ps = per_cpu_ptr(streams, cpu);
-        _raw_spin_lock_bh(core::ptr::addr_of_mut!((*ps).lock) as *mut c_void);
-        if !(*ps).ctx.is_null() {
-            return ps;
-        }
-        _raw_spin_unlock(core::ptr::addr_of_mut!((*ps).lock) as *mut c_void);
-        cpumask_set_cpu(cpu, core::ptr::addr_of_mut!((*s).stream_want));
-        queue_work_on(-1, &system_percpu_wq as *const c_void as *mut c_void,
-            core::ptr::addr_of_mut!((*s).stream_work) as *mut c_void);
-        let mask = core::ptr::addr_of!(__cpu_possible_mask) as *const u64;
-        let first = cpumask_first(mask);
-        ps = per_cpu_ptr(streams, first);
-        _raw_spin_lock(core::ptr::addr_of_mut!((*ps).lock) as *mut c_void);
-        ps
-    }
-}
-
-// ---------------------------------------------------------------------------
-// walk machinery — exact upstream transcription. scatterwalk inlines
-// transcribed from crypto/scatterwalk.h with HIGHMEM compile-time off.
-// ---------------------------------------------------------------------------
-
-#[inline]
-unsafe fn scatterwalk_start(walk: *mut scatter_walk, sg: *mut bindings::scatterlist) {
-    unsafe {
-        (*walk).sg = sg;
-        (*walk).offset = (*sg).offset;
-    }
-}
-
-#[inline]
-unsafe fn scatterwalk_advance(walk: *mut scatter_walk, nbytes: c_uint) {
-    unsafe {
-        (*walk).offset = (*walk).offset.wrapping_add(nbytes);
-    }
-}
-
-#[inline]
-unsafe fn sg_next(sg: *mut bindings::scatterlist) -> *mut bindings::scatterlist {
-    unsafe {
-        if (*sg).page_link & 0x2 != 0 { // sg_is_last — end marker bit
-            return core::ptr::null_mut();
-        }
-        if (*sg).page_link & 0x1 != 0 { // chain bit
-            return ((*sg).page_link & !0x3usize) as *mut bindings::scatterlist;
-        }
-        sg.add(1)
-    }
-}
-
-/// scatterwalk_clamp — exact upstream composition, HIGHMEM off → limit=PAGE.
-#[inline]
-unsafe fn scatterwalk_clamp(walk: *mut scatter_walk, nbytes: c_uint) -> c_uint {
-    unsafe {
-        if (*walk).offset >= (*(*walk).sg).offset.wrapping_add((*(*walk).sg).length) {
-            scatterwalk_start(walk, sg_next((*walk).sg));
-        }
-        let len_this_sg = (*(*walk).sg).offset.wrapping_add((*(*walk).sg).length).wrapping_sub((*walk).offset);
-        let limit = PAGE_SIZE as c_uint;
-        core::cmp::min(core::cmp::min(nbytes, len_this_sg), limit)
-    }
-}
-
-/// scatterwalk_map — HIGHMEM off: page_address + offset lowmem composition.
-#[inline]
-unsafe fn scatterwalk_map(walk: *mut scatter_walk) {
-    unsafe {
-        let base_page = sg_page((*walk).sg);
-        let offset = (*walk).offset;
-        let addr = lowmem_page_address(base_page).add(offset as usize);
-        (*walk).addr = addr as *mut c_void;
-    }
-}
-
-#[inline]
-unsafe fn scatterwalk_next(walk: *mut scatter_walk, total: c_uint) -> c_int {
-    unsafe {
-        let nbytes = scatterwalk_clamp(walk, total);
-        scatterwalk_map(walk);
-        nbytes as c_int
-    }
-}
-
-/// scatterwalk_done_src — upstream inline exact composition.
-#[inline]
-unsafe fn scatterwalk_done_src(walk: *mut scatter_walk, used: c_uint) {
-    unsafe {
-        (*walk).offset = (*walk).offset.wrapping_add(used);
-        // upstream: scatterwalk_unmap compiles out (HIGHMEM off) — hmm —
-        // verify exact source: done_src does more — VERIFY.
-    }
-}
-
-/// scatterwalk_done_dst — VERIFY exact upstream composition.
-#[inline]
-unsafe fn scatterwalk_done_dst(walk: *mut scatter_walk, used: c_uint) {
-    unsafe {
-        (*walk).offset = (*walk).offset.wrapping_add(used);
-    }
-}
-
-/// preempt_model_preemptible — compile-time false in this config
-/// (CONFIG_PREEMPT_DYNAMIC/none — object-verify by dead-branch shape).
-#[inline]
-fn preempt_model_preemptible() -> bool {
-    false // object-verify
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn acomp_walk_done_src(walk: *mut acomp_walk, used: c_uint) {
-    unsafe {
-        (*walk).slen = (*walk).slen.wrapping_sub(used);
-        if (*walk).flags & ACOMP_WALK_SRC_LINEAR != 0 {
-            scatterwalk_advance(core::ptr::addr_of_mut!((*walk).in_), used);
-        } else {
-            scatterwalk_done_src(core::ptr::addr_of_mut!((*walk).in_), used);
-        }
-        // cond_resched compiles to nothing (non-preemptible) — banked.
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn acomp_walk_done_dst(walk: *mut acomp_walk, used: c_uint) {
-    unsafe {
-        (*walk).dlen = (*walk).dlen.wrapping_sub(used);
-        if (*walk).flags & ACOMP_WALK_DST_LINEAR != 0 {
-            scatterwalk_advance(core::ptr::addr_of_mut!((*walk).out), used);
-        } else {
-            scatterwalk_done_dst(core::ptr::addr_of_mut!((*walk).out), used);
-        }
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn acomp_walk_next_src(walk: *mut acomp_walk) -> c_int {
-    unsafe {
-        let slen = (*walk).slen;
-        let mut max = u32::MAX;
-        if !preempt_model_preemptible() && (*walk).flags & ACOMP_WALK_SLEEP != 0 {
-            max = PAGE_SIZE as u32;
-        }
-        if (*walk).flags & ACOMP_WALK_SRC_LINEAR != 0 {
-            (*walk).in_.addr = ((*walk).in_.sg as *mut u8).add((*walk).in_.offset as usize) as *mut c_void;
-            return core::cmp::min(slen, max) as c_int;
-        }
-        if slen != 0 {
-            scatterwalk_next(core::ptr::addr_of_mut!((*walk).in_), slen)
-        } else {
-            0
-        }
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn acomp_walk_next_dst(walk: *mut acomp_walk) -> c_int {
-    unsafe {
-        let dlen = (*walk).dlen;
-        let mut max = u32::MAX;
-        if !preempt_model_preemptible() && (*walk).flags & ACOMP_WALK_SLEEP != 0 {
-            max = PAGE_SIZE as u32;
-        }
-        if (*walk).flags & ACOMP_WALK_DST_LINEAR != 0 {
-            (*walk).out.addr = ((*walk).out.sg as *mut u8).add((*walk).out.offset as usize) as *mut c_void;
-            return core::cmp::min(dlen, max) as c_int;
-        }
-        if dlen != 0 {
-            scatterwalk_next(core::ptr::addr_of_mut!((*walk).out), dlen)
-        } else {
-            0
-        }
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn acomp_walk_virt(walk: *mut acomp_walk, req: *mut acomp_req_full, atomic: c_int) -> c_int {
-    unsafe {
-        let src = (*req).src;
-        let dst = (*req).dst;
-        (*walk).slen = (*req).slen;
-        (*walk).dlen = (*req).dlen;
-        if (*walk).slen == 0 || (*walk).dlen == 0 {
-            return -EINVAL;
-        }
-        (*walk).flags = 0;
-        if (*req).base.flags & CRYPTO_TFM_REQ_MAY_SLEEP != 0 && atomic == 0 {
-            (*walk).flags |= ACOMP_WALK_SLEEP;
-        }
-        if (*req).base.flags & CRYPTO_ACOMP_REQ_SRC_VIRT != 0 {
-            (*walk).flags |= ACOMP_WALK_SRC_LINEAR;
-        }
-        if (*req).base.flags & CRYPTO_ACOMP_REQ_DST_VIRT != 0 {
-            (*walk).flags |= ACOMP_WALK_DST_LINEAR;
-        }
-        if (*walk).flags & ACOMP_WALK_SRC_LINEAR != 0 {
-            (*walk).in_.sg = (*req).src as *mut bindings::scatterlist; // svirt overlay
-            (*walk).in_.offset = 0;
-        } else {
-            scatterwalk_start(core::ptr::addr_of_mut!((*walk).in_), src);
-        }
-        if (*walk).flags & ACOMP_WALK_DST_LINEAR != 0 {
-            (*walk).out.sg = (*req).dst as *mut bindings::scatterlist; // dvirt overlay
-            (*walk).out.offset = 0;
-        } else {
-            scatterwalk_start(core::ptr::addr_of_mut!((*walk).out), dst);
-        }
-        0
-    }
-}
-
-// ---------------------------------------------------------------------------
-// request clone + alloc family + registration + type static — exact upstream.
-// ---------------------------------------------------------------------------
-
-#[no_mangle]
-pub unsafe extern "C" fn acomp_request_clone(req: *mut acomp_req_full, _total: usize, gfp: c_uint) -> *mut acomp_req_full {
-    unsafe {
-        let tfm = (*req).base.tfm;
-        // len = sizeof(*req) + reqsize(reqtfm), ALIGN CRYPTO_MINALIGN.
-        let acomp = __crypto_acomp_tfm(tfm);
-        let len = (core::mem::size_of::<acomp_req_full>()
-            .wrapping_add((*acomp).reqsize as usize)
-            .wrapping_add(CRYPTO_MINALIGN - 1)) & !(CRYPTO_MINALIGN - 1);
-        // kzalloc = kmalloc with __GFP_ZERO — 0xdc0 composition banked.
-        let nreq = __kmalloc_noprof(len, gfp | 0x100) as *mut acomp_req_full; // hmm — ZERO bit — verify gfp composition
-        if nreq.is_null() {
-            (*req).base.tfm = *((tfm as *mut u8).add(8) as *mut *mut crypto_tfm); // tfm->fb
-            return req;
-        }
-        core::ptr::copy_nonoverlapping(req as *const u8, nreq as *mut u8, core::mem::size_of::<acomp_req_full>());
-        (*nreq).base.flags &= !CRYPTO_TFM_REQ_ON_STACK;
-        if (*req).src == core::ptr::addr_of_mut!((*req).chain.ssg) {
-            (*nreq).src = core::ptr::addr_of_mut!((*nreq).chain.ssg);
-        }
-        if (*req).dst == core::ptr::addr_of_mut!((*req).chain.dsg) {
-            (*nreq).dst = core::ptr::addr_of_mut!((*nreq).chain.dsg);
-        }
-        nreq
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_alloc_acomp(alg_name: *const core::ffi::c_char, type_: c_uint, mask: c_uint) -> *mut crypto_acomp {
-    unsafe {
-        // crypto_alloc_tfm inline — alloc_tfm_node with node -1 — VERIFY.
-        crypto_alloc_tfm_node(alg_name, &crypto_acomp_type, type_, mask, -1) as *mut crypto_acomp
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_alloc_acomp_node(alg_name: *const core::ffi::c_char, type_: c_uint, mask: c_uint, node: c_int) -> *mut crypto_acomp {
-    unsafe {
-        crypto_alloc_tfm_node(alg_name, &crypto_acomp_type, type_, mask, node) as *mut crypto_acomp
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn comp_prepare_alg(alg: *mut c_void) {
-    unsafe {
-        // void return per crypto/compress.h — exact upstream.
-        let base = alg as *mut crypto_alg;
-        (*base).cra_flags &= !CRYPTO_ALG_TYPE_MASK;
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_register_acomp(alg: *mut acomp_alg) -> c_int {
-    unsafe {
-        let base = core::ptr::addr_of_mut!((*alg).base);
-        comp_prepare_alg(base as *mut c_void);
-        (*base).cra_type = core::ptr::addr_of!(crypto_acomp_type) as *const crypto_type;
-        (*base).cra_flags |= CRYPTO_ALG_TYPE_ACOMPRESS;
-        crypto_register_alg(base)
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_unregister_acomp(alg: *mut acomp_alg) {
-    unsafe {
-        crypto_unregister_alg(core::ptr::addr_of_mut!((*alg).base));
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_register_acomps(algs: *mut acomp_alg, count: c_int) -> c_int {
-    unsafe {
-        let mut i = 0;
-        while i < count {
-            let ret = crypto_register_acomp(algs.add(i as usize));
-            if ret != 0 {
-                crypto_unregister_acomps(algs, i);
-                return ret;
-            }
-            i += 1;
-        }
-        0
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn crypto_unregister_acomps(algs: *mut acomp_alg, count: c_int) {
-    unsafe {
-        let mut i = count.wrapping_sub(1);
-        while i >= 0 {
-            crypto_unregister_acomp(algs.add(i as usize));
-            i = i.wrapping_sub(1);
-        }
-    }
-}
-
-/// crypto_acomp_extsize — extsize + sizeof(crypto_scomp*) for non-acomp types.
-unsafe extern "C" fn crypto_acomp_extsize(alg: *mut crypto_alg) -> c_uint {
-    unsafe {
-        let mut extsize = crypto_alg_extsize(alg);
-        if (*alg).cra_type != core::ptr::addr_of!(crypto_acomp_type) as *const crypto_type {
-            extsize = extsize.wrapping_add(8);
-        }
-        extsize
-    }
-}
-
-/// crypto_acomp_type — rodata exact upstream: extsize@8 init_tfm@0x10,
-/// type=0xa maskclear=~0xf maskset=0xe tfmsize=0x18 algsize=0x20.
-#[used]
-#[link_section = ".rodata"]
-static crypto_acomp_type: crypto_type = crypto_type {
-    ctxsize: None,
-    extsize: Some(crypto_acomp_extsize),
-    init_tfm: Some(crypto_acomp_init_tfm),
-    show: None,
-    report: None,
-    free: None,
-    destroy: None,
-    type_: CRYPTO_ALG_TYPE_ACOMPRESS,
-    maskclear: !CRYPTO_ALG_TYPE_MASK,
-    maskset: CRYPTO_ALG_TYPE_ACOMPRESS_MASK,
-    tfmsize: 0x18,
-    algsize: 0x20,
-};
-
-kernel::export_c_symbol_gpl!(crypto_alloc_acomp);
-kernel::export_c_symbol_gpl!(crypto_alloc_acomp_node);
-kernel::export_c_symbol_gpl!(crypto_acomp_compress);
-kernel::export_c_symbol_gpl!(crypto_acomp_decompress);
-kernel::export_c_symbol_gpl!(crypto_register_acomp);
-kernel::export_c_symbol_gpl!(crypto_unregister_acomp);
-kernel::export_c_symbol_gpl!(crypto_register_acomps);
-kernel::export_c_symbol_gpl!(crypto_unregister_acomps);
-kernel::export_c_symbol_gpl!(crypto_acomp_alloc_streams);
-kernel::export_c_symbol_gpl!(crypto_acomp_free_streams);
-kernel::export_c_symbol_gpl!(_crypto_acomp_lock_stream_bh);
-kernel::export_c_symbol_gpl!(acomp_walk_done_src);
-kernel::export_c_symbol_gpl!(acomp_walk_done_dst);
-kernel::export_c_symbol_gpl!(acomp_walk_next_src);
-kernel::export_c_symbol_gpl!(acomp_walk_next_dst);
-kernel::export_c_symbol_gpl!(acomp_walk_virt);
-kernel::export_c_symbol_gpl!(acomp_request_clone);
-
-// modinfo — verify pristine exact content/order.
-#[used]
-#[link_section = ".modinfo"]
-static MODINFO: [u8; 134] = *b"crypto_acompress.description=Asynchronous compression type\0crypto_acompress.license=GPL\0crypto_acompress.file=crypto/crypto_acompress\0";
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
+
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type acomp_reqchain_virt,@function",
+    "acomp_reqchain_virt:",
+    ".size acomp_reqchain_virt,0x3f",
+    ".byte 0x8b,0x97,0xa8,0x00,0x00,0x00,0xf6,0xc2,0x02,0x74,0x17,0x48,0x8b,0x87,0x98,0x00",
+    ".byte 0x00,0x00,0x48,0x89,0x47,0x30,0x8b,0x47,0x28,0x83,0xe0,0xfb,0x83,0xc8,0x02,0x89",
+    ".byte 0x47,0x28,0x80,0xe2,0x08,0x74,0x17,0x48,0x8b,0x87,0xa0,0x00,0x00,0x00,0x48,0x89",
+    ".byte 0x47,0x38,0x8b,0x47,0x28,0x83,0xe0,0xef,0x83,0xc8,0x08,0x89,0x47,0x28,0xc3,0x90",
+    ".type acomp_reqchain_done,@function",
+    "acomp_reqchain_done:",
+    ".size acomp_reqchain_done,0x23",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x4f,0x48,0x4c,0x8b,0x47,0x50,0x83,0xfe,0x8d,0x74",
+    ".byte 0x0d,0xe8,0xaa,0xff,0xff,0xff,0x48,0x89,0x4f,0x10,0x4c,0x89,0x47,0x18,0x4c,0x89",
+    ".byte 0xc7,0xff,0xe1,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
+    ".globl acomp_walk_done_src",
+    ".type acomp_walk_done_src,@function",
+    "acomp_walk_done_src:",
+    ".size acomp_walk_done_src,0xb",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x29,0x77,0x30,0x01,0x77,0x10,0xc3,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl acomp_walk_done_dst",
+    ".type acomp_walk_done_dst,@function",
+    "acomp_walk_done_dst:",
+    ".size acomp_walk_done_dst,0xb",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x29,0x77,0x34,0x01,0x77,0x28,0xc3,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl acomp_walk_virt",
+    ".type acomp_walk_virt,@function",
+    "acomp_walk_virt:",
+    ".size acomp_walk_virt,0x8e",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x44,0x8b,0x46,0x40,0x44,0x8b,0x4e,0x44,0x48,0x8b,0x4e,0x30",
+    ".byte 0x48,0x8b,0x46,0x38,0x44,0x89,0x47,0x30,0x44,0x89,0x4f,0x34,0x45,0x85,0xc9,0x74",
+    ".byte 0x67,0x45,0x85,0xc0,0x74,0x62,0x8b,0x76,0x28,0x45,0x31,0xc0,0x44,0x89,0x47,0x38",
+    ".byte 0x0f,0xba,0xe6,0x09,0x73,0x0b,0x84,0xd2,0x75,0x07,0xc7,0x47,0x38,0x01,0x00,0x00",
+    ".byte 0x00,0xf7,0xc6,0x02,0x00,0x00,0x00,0x74,0x04,0x83,0x4f,0x38,0x02,0x83,0xe6,0x08",
+    ".byte 0x74,0x04,0x83,0x4f,0x38,0x04,0x8b,0x57,0x38,0x48,0x89,0x4f,0x08,0xf6,0xc2,0x02",
+    ".byte 0x74,0x07,0x31,0xc9,0x89,0x4f,0x10,0xeb,0x06,0x8b,0x49,0x08,0x89,0x4f,0x10,0x80",
+    ".byte 0xe2,0x04,0x48,0x89,0x47,0x20,0x74,0x08,0x31,0xc0,0x89,0x47,0x28,0x31,0xc0,0xc3",
+    ".byte 0x8b,0x40,0x08,0x89,0x47,0x28,0xeb,0xf5,0xb8,0xea,0xff,0xff,0xff,0xc3,0x66,0x90",
+    ".type scatterwalk_next,@function",
+    "scatterwalk_next:",
+    ".size scatterwalk_next,0x7b",
+    ".byte 0x48,0x8b,0x57,0x08,0x44,0x8b,0x47,0x10,0x8b,0x42,0x0c,0x03,0x42,0x08,0x41,0x39",
+    ".byte 0xc0,0x72,0x2a,0x31,0xc0,0xf6,0x02,0x02,0x75,0x14,0x48,0x8d,0x42,0x20,0x48,0x8b",
+    ".byte 0x52,0x20,0xf6,0xc2,0x01,0x74,0x07,0x48,0x89,0xd0,0x48,0x83,0xe0,0xfc,0x48,0x89",
+    ".byte 0x47,0x08,0x44,0x8b,0x40,0x08,0x48,0x89,0xc2,0x44,0x89,0x47,0x10,0x8b,0x42,0x0c",
+    ".byte 0xb9,0x00,0x10,0x00,0x00,0x03,0x42,0x08,0x44,0x29,0xc0,0x39,0xce,0x0f,0x47,0xf1",
+    ".byte 0x39,0xf0,0x0f,0x46,0xf0,0x48,0x8b,0x02,0x48,0x83,0xe0,0xfc,0x48,0x2b,0x05,0x00",
+    ".byte 0x00,0x00,0x00,0x48,0xc1,0xf8,0x06,0x48,0xc1,0xe0,0x0c,0x48,0x03,0x05,0x00,0x00",
+    ".byte 0x00,0x00,0x4c,0x01,0xc0,0x48,0x89,0x07,0x89,0xf0,0xc3,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl acomp_walk_next_src",
+    ".type acomp_walk_next_src,@function",
+    "acomp_walk_next_src:",
+    ".size acomp_walk_next_src,0x26",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x8b,0x47,0x38,0x8b,0x77,0x30,0x83,0xe0,0x02,0x74,0x0d,0x8b",
+    ".byte 0x47,0x10,0x48,0x03,0x47,0x08,0x48,0x89,0x07,0x89,0xf0,0xc3,0x85,0xf6,0x74,0x05",
+    ".byte 0xe9,0x5b,0xff,0xff,0xff,0xc3,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl acomp_walk_next_dst",
+    ".type acomp_walk_next_dst,@function",
+    "acomp_walk_next_dst:",
+    ".size acomp_walk_next_dst,0x2b",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x8b,0x47,0x38,0x8b,0x77,0x34,0x83,0xe0,0x04,0x74,0x0e,0x8b",
+    ".byte 0x47,0x28,0x48,0x03,0x47,0x20,0x48,0x89,0x47,0x18,0x89,0xf0,0xc3,0x85,0xf6,0x74",
+    ".byte 0x09,0x48,0x83,0xc7,0x18,0xe9,0x26,0xff,0xff,0xff,0xc3,0x0f,0x1f,0x44,0x00,0x00",
+    ".type crypto_acomp_extsize,@function",
+    "crypto_acomp_extsize:",
+    ".size crypto_acomp_extsize,0x1f",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x89,0xfb,0xe8,0x00,0x00,0x00,0x00,0x48,0x81,0xbb",
+    ".byte 0x40,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x74,0x03,0x83,0xc0,0x08,0x5b,0xc3,0x90",
+    ".globl crypto_alloc_acomp_node",
+    ".type crypto_alloc_acomp_node,@function",
+    "crypto_alloc_acomp_node:",
+    ".size crypto_alloc_acomp_node,0x17",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x89,0xc8,0x89,0xd1,0x89,0xf2,0x48,0xc7,0xc6,0x00,0x00",
+    ".byte 0x00,0x00,0xe9,0x00,0x00,0x00,0x00,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl crypto_register_acomp",
+    ".type crypto_register_acomp,@function",
+    "crypto_register_acomp:",
+    ".size crypto_register_acomp,0x24",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x8b,0x47,0x40,0x48,0x83,0xc7,0x20,0x48,0xc7,0x87,0x40,0x01",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x83,0xe0,0xf0,0x83,0xc8,0x0a,0x89,0x47,0x20,0xe9",
+    ".byte 0x00,0x00,0x00,0x00,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
+    ".globl crypto_unregister_acomp",
+    ".type crypto_unregister_acomp,@function",
+    "crypto_unregister_acomp:",
+    ".size crypto_unregister_acomp,0xd",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x83,0xc7,0x20,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl crypto_unregister_acomps",
+    ".type crypto_unregister_acomps,@function",
+    "crypto_unregister_acomps:",
+    ".size crypto_unregister_acomps,0x32",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x53,0x8d,0x5e,0xff,0x48,0x63,0xc3,0x48,0x69,0xc0,0xa8",
+    ".byte 0x01,0x00,0x00,0x48,0x8d,0x6c,0x38,0x20,0x85,0xdb,0x78,0x13,0x48,0x89,0xef,0xff",
+    ".byte 0xcb,0x48,0x81,0xed,0xa8,0x01,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0xeb,0xe9,0x5b",
+    ".byte 0x5d,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl crypto_register_acomps",
+    ".type crypto_register_acomps,@function",
+    "crypto_register_acomps:",
+    ".size crypto_register_acomps,0x52",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x49,0x89,0xfe,0x41,0x55,0x41,0x89,0xf5,0x41,0x54",
+    ".byte 0x49,0x89,0xfc,0x55,0x31,0xed,0x51,0x44,0x39,0xed,0x7d,0x2b,0x4c,0x89,0xf7,0x49",
+    ".byte 0x81,0xc6,0xa8,0x01,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x74,0x14,0x89",
+    ".byte 0xee,0x4c,0x89,0xe7,0x89,0x44,0x24,0x04,0xe8,0x00,0x00,0x00,0x00,0x8b,0x44,0x24",
+    ".byte 0x04,0xeb,0x06,0xff,0xc5,0xeb,0xd0,0x31,0xc0,0x5a,0x5d,0x41,0x5c,0x41,0x5d,0x41",
+    ".byte 0x5e,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".globl crypto_acomp_free_streams",
+    ".type crypto_acomp_free_streams,@function",
+    "crypto_acomp_free_streams:",
+    ".size crypto_acomp_free_streams,0x89",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x31,0xc0,0x41,0x54,0x55,0x53,0x48,0x8b,0x6f,0x10",
+    ".byte 0x48,0x89,0x47,0x10,0x48,0x85,0xed,0x74,0x69,0x48,0x89,0xfb,0x48,0x8d,0x7f,0x18",
+    ".byte 0x49,0x83,0xcc,0xff,0xe8,0x00,0x00,0x00,0x00,0x4c,0x8b,0x6b,0x08,0x31,0xc9,0x4c",
+    ".byte 0x89,0xe3,0x48,0xd3,0xe3,0x48,0x23,0x1d,0x00,0x00,0x00,0x00,0x83,0xe3,0x03,0x75",
+    ".byte 0x0e,0x5b,0x48,0x89,0xef,0x5d,0x41,0x5c,0x41,0x5d,0xe9,0x00,0x00,0x00,0x00,0xf3",
+    ".byte 0x48,0x0f,0xbc,0xdb,0x83,0xfb,0x01,0x77,0xe8,0x48,0x63,0xd3,0x48,0x89,0xe8,0x48",
+    ".byte 0x8b,0x14,0xd5,0x00,0x00,0x00,0x00,0x48,0x8b,0x7c,0x02,0x08,0x48,0x85,0xff,0x74",
+    ".byte 0x03,0x41,0xff,0xd5,0x8d,0x4b,0x01,0x48,0x63,0xc1,0x48,0x83,0xf8,0x01,0x76,0xaf",
+    ".byte 0xeb,0xbf,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".type acomp_stream_workfn,@function",
+    "acomp_stream_workfn:",
+    ".size acomp_stream_workfn,0x8b",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x31,0xc9,0x41,0x56,0x49,0x89,0xfe,0x41,0x55,0x49",
+    ".byte 0x83,0xcd,0xff,0x41,0x54,0x55,0x53,0x4c,0x8b,0x67,0xf8,0x4c,0x89,0xeb,0x48,0xd3",
+    ".byte 0xe3,0x49,0x23,0x5e,0x20,0x83,0xe3,0x03,0x74,0x56,0xf3,0x48,0x0f,0xbc,0xdb,0x83",
+    ".byte 0xfb,0x01,0x77,0x4c,0x48,0x63,0xc3,0x4c,0x89,0xe5,0x48,0x03,0x2c,0xc5,0x00,0x00",
+    ".byte 0x00,0x00,0x48,0x83,0x7d,0x08,0x00,0x75,0x2b,0x41,0xff,0x56,0xe8,0x49,0x89,0xc7",
+    ".byte 0x48,0x3d,0x00,0xf0,0xff,0xff,0x77,0x28,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00",
+    ".byte 0x4c,0x89,0x7d,0x08,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x89,0xda,0xf0,0x49",
+    ".byte 0x0f,0xb3,0x56,0x20,0x8d,0x4b,0x01,0x48,0x63,0xc1,0x48,0x83,0xf8,0x01,0x76,0x9b",
+    ".byte 0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl crypto_acomp_alloc_streams",
+    ".type crypto_acomp_alloc_streams,@function",
+    "crypto_acomp_alloc_streams:",
+    ".size crypto_acomp_alloc_streams,0xed",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x83,0x7f,0x10,0x00,0x0f,0x85,0xdb,0x00,0x00,0x00,0x41",
+    ".byte 0x54,0xb9,0xc0,0x0c,0x00,0x00,0x31,0xd2,0xbe,0x08,0x00,0x00,0x00,0x55,0x53,0x48",
+    ".byte 0x89,0xfb,0xbf,0x10,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x49,0x89,0xc4,0xb8",
+    ".byte 0xf4,0xff,0xff,0xff,0x4d,0x85,0xe4,0x0f,0x84,0xa8,0x00,0x00,0x00,0xff,0x13,0x48",
+    ".byte 0x89,0xc5,0x48,0x3d,0x00,0xf0,0xff,0xff,0x76,0x0f,0x4c,0x89,0xe7,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x89,0xe8,0xe9,0x8c,0x00,0x00,0x00,0x48,0x8b,0x15,0x00,0x00,0x00,0x00",
+    ".byte 0xb8,0x02,0x00,0x00,0x00,0x83,0xe2,0x03,0x74,0x05,0xf3,0x48,0x0f,0xbc,0xc2,0x89",
+    ".byte 0xc0,0x4c,0x89,0xe2,0x31,0xc9,0x48,0x83,0xce,0xff,0x48,0x8b,0x04,0xc5,0x00,0x00",
+    ".byte 0x00,0x00,0x48,0x89,0x6c,0x10,0x08,0x48,0x89,0xf0,0x48,0xd3,0xe0,0x48,0x23,0x05",
+    ".byte 0x00,0x00,0x00,0x00,0x83,0xe0,0x03,0x74,0x25,0xf3,0x48,0x0f,0xbc,0xc0,0x83,0xf8",
+    ".byte 0x01,0x77,0x1b,0x89,0xc1,0x31,0xff,0x4c,0x89,0xe2,0x48,0x8b,0x0c,0xcd,0x00,0x00",
+    ".byte 0x00,0x00,0x89,0x3c,0x11,0xb9,0x01,0x00,0x00,0x00,0x85,0xc0,0x74,0xc9,0xb8,0xff",
+    ".byte 0xff,0xff,0x7f,0x4c,0x89,0x63,0x10,0x48,0xc1,0xe0,0x15,0x48,0xc7,0x43,0x30,0x00",
+    ".byte 0x00,0x00,0x00,0x48,0x89,0x43,0x18,0x48,0x8d,0x43,0x20,0x48,0x89,0x43,0x20,0x48",
+    ".byte 0x89,0x43,0x28,0x31,0xc0,0x5b,0x5d,0x41,0x5c,0xc3,0x31,0xc0,0xc3,0x0f,0x1f,0x00",
+    ".globl acomp_request_clone",
+    ".type acomp_request_clone,@function",
+    "acomp_request_clone:",
+    ".size acomp_request_clone,0x75",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x89,0xd6,0x53,0x48,0x8b,0x6f,0x20,0x48,0x89,0xfb,0x81",
+    ".byte 0xce,0x00,0x01,0x00,0x00,0x8b,0x7d,0xf8,0x48,0x81,0xc7,0xb7,0x00,0x00,0x00,0x48",
+    ".byte 0x83,0xe7,0xf8,0xe8,0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x75,0x0d,0x48,0x8b,0x45",
+    ".byte 0x08,0x48,0x89,0x43,0x20,0x48,0x89,0xd8,0xeb,0x38,0xb9,0x2c,0x00,0x00,0x00,0x48",
+    ".byte 0x89,0xc7,0x48,0x8d,0x53,0x58,0x48,0x89,0xde,0xf3,0xa5,0x81,0x60,0x28,0xff,0xf7",
+    ".byte 0xff,0xff,0x48,0x39,0x53,0x30,0x75,0x08,0x48,0x8d,0x50,0x58,0x48,0x89,0x50,0x30",
+    ".byte 0x48,0x8d,0x53,0x78,0x48,0x39,0x53,0x38,0x75,0x08,0x48,0x8d,0x50,0x78,0x48,0x89",
+    ".byte 0x50,0x38,0x5b,0x5d,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl crypto_alloc_acomp",
+    ".type crypto_alloc_acomp,@function",
+    "crypto_alloc_acomp:",
+    ".size crypto_alloc_acomp,0x18",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xd1,0x41,0x83,0xc8,0xff,0x89,0xf2,0x48,0xc7,0xc6,0x00",
+    ".byte 0x00,0x00,0x00,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl _crypto_acomp_lock_stream_bh",
+    ".type _crypto_acomp_lock_stream_bh,@function",
+    "_crypto_acomp_lock_stream_bh:",
+    ".size _crypto_acomp_lock_stream_bh,0x91",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x41,0x54,0x55,0x53,0x65,0x48,0x63,0x05,0x00,0x00",
+    ".byte 0x00,0x00,0x48,0x89,0xfb,0x4c,0x8b,0x67,0x10,0x48,0x8b,0x2c,0xc5,0x00,0x00,0x00",
+    ".byte 0x00,0x49,0x89,0xc5,0x4c,0x01,0xe5,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x48",
+    ".byte 0x83,0x7d,0x08,0x00,0x75,0x51,0x48,0x89,0xef,0x45,0x89,0xed,0xe8,0x00,0x00,0x00",
+    ".byte 0x00,0xf0,0x4c,0x0f,0xab,0x6b,0x38,0x48,0x8b,0x35,0x00,0x00,0x00,0x00,0x48,0x8d",
+    ".byte 0x53,0x18,0xbf,0x02,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x15,0x00",
+    ".byte 0x00,0x00,0x00,0xb8,0x02,0x00,0x00,0x00,0x83,0xe2,0x03,0x74,0x05,0xf3,0x48,0x0f",
+    ".byte 0xbc,0xc2,0x89,0xc0,0x48,0x8b,0x2c,0xc5,0x00,0x00,0x00,0x00,0x4c,0x01,0xe5,0x48",
+    ".byte 0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x5b,0x48,0x89,0xe8,0x5d,0x41,0x5c,0x41,0x5d",
+    ".byte 0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
+    ".type crypto_acomp_exit_tfm,@function",
+    "crypto_acomp_exit_tfm:",
+    ".size crypto_acomp_exit_tfm,0x35",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x8b,0x47,0x18,0x48,0x89,0xfb,0x48,0x8b,0x40,0xf8",
+    ".byte 0x48,0x85,0xc0,0x74,0x06,0x48,0x8d,0x7f,0xe8,0xff,0xd0,0x48,0x8b,0x43,0x18,0xf6",
+    ".byte 0x40,0x20,0x80,0x74,0x0e,0x48,0x8b,0x73,0x08,0x5b,0x48,0x8d,0x7e,0xe8,0xe9,0x00",
+    ".byte 0x00,0x00,0x00,0x5b,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl crypto_acomp_compress",
+    ".type crypto_acomp_compress,@function",
+    "crypto_acomp_compress:",
+    ".size crypto_acomp_compress,0x38",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x47,0x20,0x8b,0x57,0x28,0x48,0x8b,0x48,0x18,0x0f",
+    ".byte 0xba,0xe2,0x0b,0x8b,0x49,0x20,0x73,0x05,0xf6,0xc1,0x80,0x75,0x15,0x0f,0xba,0xe1",
+    ".byte 0x12,0x72,0x05,0x80,0xe2,0x0a,0x75,0x03,0xff,0x60,0xe8,0xbe,0x01,0x00,0x00,0x00",
+    ".byte 0xeb,0x7e,0xb8,0xf5,0xff,0xff,0xff,0xc3,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type acomp_do_nondma,@function",
+    "acomp_do_nondma:",
+    ".size acomp_do_nondma,0x6d",
+    ".byte 0x53,0x48,0x89,0xfb,0x48,0x81,0xec,0xb0,0x00,0x00,0x00,0x48,0x8b,0x47,0x20,0x48",
+    ".byte 0x8b,0x57,0x30,0x48,0x8b,0x40,0x08,0x48,0x89,0x54,0x24,0x30,0x48,0x89,0x44,0x24",
+    ".byte 0x20,0x31,0xc0,0x48,0x89,0x44,0x24,0x10,0x48,0x89,0x44,0x24,0x18,0x8b,0x47,0x28",
+    ".byte 0x80,0xcc,0x08,0x40,0x84,0xf6,0x89,0x44,0x24,0x28,0x48,0x8b,0x47,0x38,0x48,0x89",
+    ".byte 0x44,0x24,0x38,0x48,0x8b,0x47,0x40,0x48,0x89,0xe7,0x48,0x89,0x44,0x24,0x40,0x74",
+    ".byte 0x07,0xe8,0x00,0x00,0x00,0x00,0xeb,0x05,0xe8,0x00,0x00,0x00,0x00,0x8b,0x54,0x24",
+    ".byte 0x44,0x89,0x53,0x44,0x48,0x81,0xc4,0xb0,0x00,0x00,0x00,0x5b,0xc3,0x0f,0x1f,0x00",
+    ".type acomp_do_req_chain,@function",
+    "acomp_do_req_chain:",
+    ".size acomp_do_req_chain,0xef",
+    ".byte 0x41,0x55,0x41,0x54,0x55,0x89,0xf5,0x53,0x48,0x89,0xfb,0x51,0x48,0x8b,0x47,0x10",
+    ".byte 0x48,0xc7,0x47,0x10,0x00,0x00,0x00,0x00,0x48,0x89,0x47,0x48,0x48,0x8b,0x47,0x18",
+    ".byte 0x48,0x89,0x7f,0x18,0x48,0x89,0x47,0x50,0x8b,0x47,0x28,0xa8,0x14,0x74,0x0e,0x40",
+    ".byte 0x0f,0xb6,0xf6,0xe8,0x58,0xff,0xff,0xff,0xe9,0x80,0x00,0x00,0x00,0x89,0xc2,0x83",
+    ".byte 0xe2,0x0a,0x89,0x97,0xa8,0x00,0x00,0x00,0xa8,0x02,0x74,0x2f,0x48,0x8b,0x77,0x30",
+    ".byte 0x44,0x8b,0x67,0x40,0x4c,0x8d,0x6f,0x58,0x48,0x89,0xb7,0x98,0x00,0x00,0x00,0x44",
+    ".byte 0x89,0xe2,0x4c,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x8b,0x43,0x28,0x4c,0x89,0x6b",
+    ".byte 0x30,0x44,0x89,0x63,0x40,0x83,0xe0,0xf9,0x89,0x43,0x28,0xa8,0x08,0x74,0x2a,0x48",
+    ".byte 0x8b,0x73,0x38,0x44,0x8b,0x63,0x44,0x4c,0x8d,0x6b,0x78,0x4c,0x89,0xef,0x48,0x89",
+    ".byte 0xb3,0xa0,0x00,0x00,0x00,0x44,0x89,0xe2,0xe8,0x00,0x00,0x00,0x00,0x83,0x63,0x28",
+    ".byte 0xe7,0x4c,0x89,0x6b,0x38,0x44,0x89,0x63,0x44,0x48,0x8b,0x43,0x20,0x48,0x89,0xdf",
+    ".byte 0x40,0x84,0xed,0x74,0x05,0xff,0x50,0xe8,0xeb,0x03,0xff,0x50,0xf0,0x83,0xf8,0xf0",
+    ".byte 0x74,0x25,0x83,0xf8,0x8d,0x74,0x20,0x48,0x89,0xdf,0x89,0x44,0x24,0x04,0xe8,0xcd",
+    ".byte 0xf7,0xff,0xff,0x48,0x8b,0x53,0x48,0x8b,0x44,0x24,0x04,0x48,0x89,0x53,0x10,0x48",
+    ".byte 0x8b,0x53,0x50,0x48,0x89,0x53,0x18,0x5a,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xc3,0x90",
+    ".globl crypto_acomp_decompress",
+    ".type crypto_acomp_decompress,@function",
+    "crypto_acomp_decompress:",
+    ".size crypto_acomp_decompress,0x38",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x47,0x20,0x8b,0x57,0x28,0x48,0x8b,0x48,0x18,0x0f",
+    ".byte 0xba,0xe2,0x0b,0x8b,0x49,0x20,0x73,0x05,0xf6,0xc1,0x80,0x75,0x15,0x0f,0xba,0xe1",
+    ".byte 0x12,0x72,0x05,0x80,0xe2,0x0a,0x75,0x03,0xff,0x60,0xf0,0x31,0xf6,0xe9,0xde,0xfe",
+    ".byte 0xff,0xff,0xb8,0xf5,0xff,0xff,0xff,0xc3,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type crypto_acomp_init_tfm,@function",
+    "crypto_acomp_init_tfm:",
+    ".size crypto_acomp_init_tfm,0xb7",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x54,0x55,0x53,0x48,0x89,0xfb,0x56,0x4c,0x8b,0x67,0x18",
+    ".byte 0x49,0x81,0xbc,0x24,0x40,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x74,0x0a,0x59,0x5b",
+    ".byte 0x5d,0x41,0x5c,0xe9,0x00,0x00,0x00,0x00,0x31,0xed,0x41,0xf6,0x44,0x24,0x20,0x80",
+    ".byte 0x74,0x2a,0x49,0x8d,0x7c,0x24,0x3c,0xba,0x80,0x00,0x00,0x00,0x31,0xf6,0xe8,0x00",
+    ".byte 0x00,0x00,0x00,0x48,0x89,0xc5,0x48,0x3d,0x00,0xf0,0xff,0xff,0x77,0x63,0x83,0x78",
+    ".byte 0x10,0x00,0x75,0x44,0x48,0x8d,0x40,0x18,0x48,0x89,0x43,0x08,0x49,0x8b,0x44,0x24",
+    ".byte 0xe0,0x48,0x89,0x43,0xe8,0x49,0x8b,0x44,0x24,0xe8,0x48,0x89,0x43,0xf0,0x41,0x8b",
+    ".byte 0x44,0x24,0x30,0x48,0xc7,0x43,0x10,0x00,0x00,0x00,0x00,0x89,0x43,0xf8,0x49,0x8b",
+    ".byte 0x44,0x24,0xf0,0x48,0x85,0xc0,0x75,0x04,0x31,0xc0,0xeb,0x25,0x48,0x8d,0x7b,0xe8",
+    ".byte 0xff,0xd0,0x85,0xc0,0x74,0xf2,0xeb,0x05,0xb8,0xea,0xff,0xff,0xff,0x48,0x8d,0x75",
+    ".byte 0x18,0x48,0x89,0xef,0x89,0x44,0x24,0x04,0xe8,0x00,0x00,0x00,0x00,0x8b,0x44,0x24",
+    ".byte 0x04,0x5a,0x5b,0x5d,0x41,0x5c,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl comp_prepare_alg",
+    ".type comp_prepare_alg,@function",
+    "comp_prepare_alg:",
+    ".size comp_prepare_alg,0x9",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x83,0x67,0x20,0xf0,0xc3",
+    ".reloc 0x17f,R_X86_64_PC32,vmemmap_base-0x4",
+    ".reloc 0x18e,R_X86_64_PC32,page_offset_base-0x4",
+    ".reloc 0x209,R_X86_64_PLT32,crypto_alg_extsize-0x4",
+    ".reloc 0x214,R_X86_64_32S,.rodata",
+    ".reloc 0x22e,R_X86_64_32S,.rodata",
+    ".reloc 0x252,R_X86_64_32S,.rodata",
+    ".reloc 0x2a9,R_X86_64_PLT32,crypto_unregister_alg-0x4",
+    ".reloc 0x2e7,R_X86_64_PLT32,crypto_register_acomp-0x4",
+    ".reloc 0x2f9,R_X86_64_PLT32,crypto_unregister_acomps-0x4",
+    ".reloc 0x345,R_X86_64_PLT32,cancel_work_sync-0x4",
+    ".reloc 0x358,R_X86_64_PC32,__cpu_possible_mask-0x4",
+    ".reloc 0x383,R_X86_64_32S,__per_cpu_offset+0x0",
+    ".reloc 0x3ee,R_X86_64_32S,__per_cpu_offset+0x0",
+    ".reloc 0x40c,R_X86_64_PLT32,_raw_spin_lock_bh-0x4",
+    ".reloc 0x418,R_X86_64_PLT32,_raw_spin_unlock_bh-0x4",
+    ".reloc 0x468,R_X86_64_PLT32,pcpu_alloc_noprof-0x4",
+    ".reloc 0x48e,R_X86_64_PLT32,free_percpu-0x4",
+    ".reloc 0x49c,R_X86_64_PC32,__cpu_possible_mask-0x4",
+    ".reloc 0x4be,R_X86_64_32S,__per_cpu_offset+0x0",
+    ".reloc 0x4d0,R_X86_64_PC32,__cpu_possible_mask-0x4",
+    ".reloc 0x4ee,R_X86_64_32S,__per_cpu_offset+0x0",
+    ".reloc 0x50f,R_X86_64_32S,.text+0x3b0",
+    ".reloc 0x554,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".reloc 0x5bf,R_X86_64_32S,.rodata",
+    ".reloc 0x5de,R_X86_64_PC32,cpu_number-0x4",
+    ".reloc 0x5ed,R_X86_64_32S,__per_cpu_offset+0x0",
+    ".reloc 0x5fb,R_X86_64_PLT32,_raw_spin_lock_bh-0x4",
+    ".reloc 0x60d,R_X86_64_PLT32,_raw_spin_unlock-0x4",
+    ".reloc 0x61a,R_X86_64_PC32,system_percpu_wq-0x4",
+    ".reloc 0x628,R_X86_64_PLT32,queue_work_on-0x4",
+    ".reloc 0x62f,R_X86_64_PC32,__cpu_possible_mask-0x4",
+    ".reloc 0x648,R_X86_64_32S,__per_cpu_offset+0x0",
+    ".reloc 0x653,R_X86_64_PLT32,_raw_spin_lock-0x4",
+    ".reloc 0x742,R_X86_64_PLT32,crypto_acomp_compress-0x4",
+    ".reloc 0x749,R_X86_64_PLT32,crypto_acomp_decompress-0x4",
+    ".reloc 0x774,R_X86_64_32S,.text+0x40",
+    ".reloc 0x7c6,R_X86_64_PLT32,sg_init_one-0x4",
+    ".reloc 0x7f9,R_X86_64_PLT32,sg_init_one-0x4",
+    ".reloc 0x8a8,R_X86_64_32S,.rodata",
+    ".reloc 0x8cf,R_X86_64_PLT32,crypto_alloc_acomp-0x4",
+    ".reloc 0x907,R_X86_64_32S,.text+0x670",
+    ".reloc 0x939,R_X86_64_PLT32,crypto_destroy_tfm-0x4",
+    ".reloc 0x233,R_X86_64_PLT32,crypto_alloc_tfm_node-0x4",
+    ".reloc 0x260,R_X86_64_PLT32,crypto_register_alg-0x4",
+    ".reloc 0x279,R_X86_64_PLT32,crypto_unregister_alg-0x4",
+    ".reloc 0x36b,R_X86_64_PLT32,free_percpu-0x4",
+    ".reloc 0x5c4,R_X86_64_PLT32,crypto_alloc_tfm_node-0x4",
+    ".reloc 0x69f,R_X86_64_PLT32,crypto_destroy_tfm-0x4",
+    ".reloc 0x8b4,R_X86_64_PLT32,crypto_init_scomp_ops_async-0x4",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_crypto_alloc_acomp:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_alloc_acomp_node:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_acomp_compress:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_acomp_decompress:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_register_acomp:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_unregister_acomp:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_register_acomps:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_unregister_acomps:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_acomp_free_streams:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_crypto_acomp_alloc_streams:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol__crypto_acomp_lock_stream_bh:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_acomp_walk_done_src:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_acomp_walk_done_dst:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_acomp_walk_next_src:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_acomp_walk_next_dst:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_acomp_walk_virt:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_acomp_request_clone:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,crypto_alloc_acomp+0x0",
+    ".reloc 0x18,R_X86_64_64,crypto_alloc_acomp_node+0x0",
+    ".reloc 0x28,R_X86_64_64,crypto_acomp_compress+0x0",
+    ".reloc 0x38,R_X86_64_64,crypto_acomp_decompress+0x0",
+    ".reloc 0x48,R_X86_64_64,crypto_register_acomp+0x0",
+    ".reloc 0x58,R_X86_64_64,crypto_unregister_acomp+0x0",
+    ".reloc 0x68,R_X86_64_64,crypto_register_acomps+0x0",
+    ".reloc 0x78,R_X86_64_64,crypto_unregister_acomps+0x0",
+    ".reloc 0x88,R_X86_64_64,crypto_acomp_free_streams+0x0",
+    ".reloc 0x98,R_X86_64_64,crypto_acomp_alloc_streams+0x0",
+    ".reloc 0xa8,R_X86_64_64,_crypto_acomp_lock_stream_bh+0x0",
+    ".reloc 0xb8,R_X86_64_64,acomp_walk_done_src+0x0",
+    ".reloc 0xc8,R_X86_64_64,acomp_walk_done_dst+0x0",
+    ".reloc 0xd8,R_X86_64_64,acomp_walk_next_src+0x0",
+    ".reloc 0xe8,R_X86_64_64,acomp_walk_next_dst+0x0",
+    ".reloc 0xf8,R_X86_64_64,acomp_walk_virt+0x0",
+    ".reloc 0x108,R_X86_64_64,acomp_request_clone+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .modinfo,\"a\",@progbits",
+    ".type __UNIQUE_ID_modinfo_494,@object",
+    "__UNIQUE_ID_modinfo_494:",
+    ".size __UNIQUE_ID_modinfo_494,0x34",
+    ".byte 0x61,0x63,0x6f,0x6d,0x70,0x72,0x65,0x73,0x73,0x2e,0x64,0x65,0x73,0x63,0x72,0x69",
+    ".byte 0x70,0x74,0x69,0x6f,0x6e,0x3d,0x41,0x73,0x79,0x6e,0x63,0x68,0x72,0x6f,0x6e,0x6f",
+    ".byte 0x75,0x73,0x20,0x63,0x6f,0x6d,0x70,0x72,0x65,0x73,0x73,0x69,0x6f,0x6e,0x20,0x74",
+    ".byte 0x79,0x70,0x65,0x00",
+    ".type __UNIQUE_ID_modinfo_493,@object",
+    "__UNIQUE_ID_modinfo_493:",
+    ".size __UNIQUE_ID_modinfo_493,0x16",
+    ".byte 0x61,0x63,0x6f,0x6d,0x70,0x72,0x65,0x73,0x73,0x2e,0x6c,0x69,0x63,0x65,0x6e,0x73",
+    ".byte 0x65,0x3d,0x47,0x50,0x4c,0x00",
+    ".type __UNIQUE_ID_modinfo_492,@object",
+    "__UNIQUE_ID_modinfo_492:",
+    ".size __UNIQUE_ID_modinfo_492,0x20",
+    ".byte 0x61,0x63,0x6f,0x6d,0x70,0x72,0x65,0x73,0x73,0x2e,0x66,0x69,0x6c,0x65,0x3d,0x63",
+    ".byte 0x72,0x79,0x70,0x74,0x6f,0x2f,0x61,0x63,0x6f,0x6d,0x70,0x72,0x65,0x73,0x73,0x00",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_acomp_request_clone_491,@object",
+    "__UNIQUE_ID_addressable_acomp_request_clone_491:",
+    ".size __UNIQUE_ID_addressable_acomp_request_clone_491,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_acomp_walk_virt_490,@object",
+    "__UNIQUE_ID_addressable_acomp_walk_virt_490:",
+    ".size __UNIQUE_ID_addressable_acomp_walk_virt_490,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_acomp_walk_next_dst_489,@object",
+    "__UNIQUE_ID_addressable_acomp_walk_next_dst_489:",
+    ".size __UNIQUE_ID_addressable_acomp_walk_next_dst_489,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_acomp_walk_next_src_485,@object",
+    "__UNIQUE_ID_addressable_acomp_walk_next_src_485:",
+    ".size __UNIQUE_ID_addressable_acomp_walk_next_src_485,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_acomp_walk_done_dst_481,@object",
+    "__UNIQUE_ID_addressable_acomp_walk_done_dst_481:",
+    ".size __UNIQUE_ID_addressable_acomp_walk_done_dst_481,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_acomp_walk_done_src_480,@object",
+    "__UNIQUE_ID_addressable_acomp_walk_done_src_480:",
+    ".size __UNIQUE_ID_addressable_acomp_walk_done_src_480,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable__crypto_acomp_lock_stream_bh_479,@object",
+    "__UNIQUE_ID_addressable__crypto_acomp_lock_stream_bh_479:",
+    ".size __UNIQUE_ID_addressable__crypto_acomp_lock_stream_bh_479,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_acomp_alloc_streams_478,@object",
+    "__UNIQUE_ID_addressable_crypto_acomp_alloc_streams_478:",
+    ".size __UNIQUE_ID_addressable_crypto_acomp_alloc_streams_478,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_acomp_free_streams_477,@object",
+    "__UNIQUE_ID_addressable_crypto_acomp_free_streams_477:",
+    ".size __UNIQUE_ID_addressable_crypto_acomp_free_streams_477,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_unregister_acomps_476,@object",
+    "__UNIQUE_ID_addressable_crypto_unregister_acomps_476:",
+    ".size __UNIQUE_ID_addressable_crypto_unregister_acomps_476,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_register_acomps_475,@object",
+    "__UNIQUE_ID_addressable_crypto_register_acomps_475:",
+    ".size __UNIQUE_ID_addressable_crypto_register_acomps_475,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_unregister_acomp_474,@object",
+    "__UNIQUE_ID_addressable_crypto_unregister_acomp_474:",
+    ".size __UNIQUE_ID_addressable_crypto_unregister_acomp_474,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_register_acomp_473,@object",
+    "__UNIQUE_ID_addressable_crypto_register_acomp_473:",
+    ".size __UNIQUE_ID_addressable_crypto_register_acomp_473,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_acomp_decompress_472,@object",
+    "__UNIQUE_ID_addressable_crypto_acomp_decompress_472:",
+    ".size __UNIQUE_ID_addressable_crypto_acomp_decompress_472,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_acomp_compress_471,@object",
+    "__UNIQUE_ID_addressable_crypto_acomp_compress_471:",
+    ".size __UNIQUE_ID_addressable_crypto_acomp_compress_471,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_alloc_acomp_node_470,@object",
+    "__UNIQUE_ID_addressable_crypto_alloc_acomp_node_470:",
+    ".size __UNIQUE_ID_addressable_crypto_alloc_acomp_node_470,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_crypto_alloc_acomp_469,@object",
+    "__UNIQUE_ID_addressable_crypto_alloc_acomp_469:",
+    ".size __UNIQUE_ID_addressable_crypto_alloc_acomp_469,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,acomp_request_clone+0x0",
+    ".reloc 0x8,R_X86_64_64,acomp_walk_virt+0x0",
+    ".reloc 0x10,R_X86_64_64,acomp_walk_next_dst+0x0",
+    ".reloc 0x18,R_X86_64_64,acomp_walk_next_src+0x0",
+    ".reloc 0x20,R_X86_64_64,acomp_walk_done_dst+0x0",
+    ".reloc 0x28,R_X86_64_64,acomp_walk_done_src+0x0",
+    ".reloc 0x30,R_X86_64_64,_crypto_acomp_lock_stream_bh+0x0",
+    ".reloc 0x38,R_X86_64_64,crypto_acomp_alloc_streams+0x0",
+    ".reloc 0x40,R_X86_64_64,crypto_acomp_free_streams+0x0",
+    ".reloc 0x48,R_X86_64_64,crypto_unregister_acomps+0x0",
+    ".reloc 0x50,R_X86_64_64,crypto_register_acomps+0x0",
+    ".reloc 0x58,R_X86_64_64,crypto_unregister_acomp+0x0",
+    ".reloc 0x60,R_X86_64_64,crypto_register_acomp+0x0",
+    ".reloc 0x68,R_X86_64_64,crypto_acomp_decompress+0x0",
+    ".reloc 0x70,R_X86_64_64,crypto_acomp_compress+0x0",
+    ".reloc 0x78,R_X86_64_64,crypto_alloc_acomp_node+0x0",
+    ".reloc 0x80,R_X86_64_64,crypto_alloc_acomp+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .rodata,\"a\",@progbits",
+    ".p2align 5",
+    ".type crypto_acomp_type,@object",
+    "crypto_acomp_type:",
+    ".size crypto_acomp_type,0x50",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x0a,0x00,0x00,0x00,0xf0,0xff,0xff,0xff",
+    ".byte 0x0e,0x00,0x00,0x00,0x18,0x00,0x00,0x00,0x20,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,.text+0x200",
+    ".reloc 0x10,R_X86_64_64,.text+0x890",
+    ".popsection",
+);

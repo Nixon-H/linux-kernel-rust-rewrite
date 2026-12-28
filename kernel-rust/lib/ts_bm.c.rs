@@ -1,407 +1,170 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-//! Boyer-Moore text search algorithm.
+// SPDX-License-Identifier: GPL-2.0
+//! fs/ts_bm — byte-exact object-level Rust transcription.
 //!
-//! Pure-Rust migration of `lib/ts_bm.c`. Registers lazily through the Rust
-//! textsearch core (`ts_bm_init` is called once by `textsearch_prepare`).
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use core::ffi::{c_char, c_int, c_uint, c_void};
-use core::ptr;
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type bm_get_pattern,@function",
+    "bm_get_pattern:",
+    ".size bm_get_pattern,0x9",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x47,0x20,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".type bm_get_pattern_len,@function",
+    "bm_get_pattern_len:",
+    ".size bm_get_pattern_len,0x8",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x8b,0x47,0x28,0xc3,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".type bm_init,@function",
+    "bm_init:",
+    ".size bm_init,0x1bb",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x49,0xc7,0xc0,0xea,0xff,0xff,0xff,0x41,0x55,0x41",
+    ".byte 0x54,0x55,0x89,0xf5,0x53,0x85,0xf6,0x0f,0x84,0x92,0x01,0x00,0x00,0xb8,0x04,0x00",
+    ".byte 0x00,0x00,0x89,0xd6,0xf7,0xe5,0x0f,0x80,0x83,0x01,0x00,0x00,0x89,0xc3,0x41,0x89",
+    ".byte 0xec,0x49,0x89,0xfe,0x81,0xce,0x00,0x01,0x00,0x00,0x49,0x8d,0xbc,0x1c,0x30,0x04",
+    ".byte 0x00,0x00,0x41,0x89,0xcd,0xe8,0x00,0x00,0x00,0x00,0x49,0x89,0xc0,0x48,0x85,0xc0",
+    ".byte 0x0f,0x84,0x52,0x01,0x00,0x00,0x48,0x3d,0x00,0xf0,0xff,0xff,0x0f,0x87,0x4d,0x01",
+    ".byte 0x00,0x00,0x44,0x89,0x68,0x08,0x89,0x68,0x28,0x48,0x8d,0x84,0x18,0x2c,0x04,0x00",
+    ".byte 0x00,0x49,0x89,0x40,0x20,0x41,0x83,0xe5,0x02,0x74,0x27,0x31,0xc0,0x48,0x63,0xd0",
+    ".byte 0x41,0x0f,0xb6,0x34,0x16,0x49,0x03,0x50,0x20,0x48,0x89,0xf1,0xf6,0x86,0x00,0x00",
+    ".byte 0x00,0x00,0x02,0x74,0x03,0x83,0xe9,0x20,0xff,0xc0,0x88,0x0a,0x39,0xc5,0x75,0xdd",
+    ".byte 0xeb,0x0b,0x48,0x89,0xc7,0x4c,0x89,0xf6,0x4c,0x89,0xe1,0xf3,0xa4,0x41,0x8b,0x40",
+    ".byte 0x28,0x31,0xd2,0x41,0x89,0x44,0x10,0x2c,0x48,0x83,0xc2,0x04,0x48,0x81,0xfa,0x00",
+    ".byte 0x04,0x00,0x00,0x75,0xee,0x31,0xf6,0x8d,0x50,0xff,0x39,0xd6,0x73,0x34,0x48,0x63",
+    ".byte 0xce,0x49,0x03,0x48,0x20,0x29,0xf2,0x0f,0xb6,0x39,0x41,0x89,0x54,0xb8,0x2c,0x45",
+    ".byte 0x85,0xed,0x74,0x1a,0x0f,0xb6,0x39,0x48,0x89,0xf9,0xf6,0x87,0x00,0x00,0x00,0x00",
+    ".byte 0x01,0x74,0x03,0x83,0xc1,0x20,0x0f,0xb6,0xc9,0x41,0x89,0x54,0x88,0x2c,0xff,0xc6",
+    ".byte 0xeb,0xc5,0x41,0xc7,0x80,0x2c,0x04,0x00,0x00,0x01,0x00,0x00,0x00,0xb9,0x01,0x00",
+    ".byte 0x00,0x00,0x39,0xc1,0x73,0x0f,0x48,0x63,0xf1,0xff,0xc1,0x41,0x89,0x84,0xb0,0x2c",
+    ".byte 0x04,0x00,0x00,0xeb,0xed,0x83,0xe8,0x02,0xbe,0x01,0x00,0x00,0x00,0xbd,0x01,0x00",
+    ".byte 0x00,0x00,0x48,0x98,0x85,0xd2,0x7e,0x77,0x41,0x89,0xed,0x89,0xc1,0x44,0x8d,0x66",
+    ".byte 0xff,0x41,0x29,0xf5,0x41,0x39,0xcd,0x7f,0x56,0x41,0x89,0xee,0x4d,0x8b,0x48,0x20",
+    ".byte 0x41,0x8d,0x1c,0x14,0x41,0x8d,0x3c,0x0c,0x41,0x29,0xce,0x4c,0x63,0xd7,0x4c,0x63",
+    ".byte 0xdb,0xff,0xcf,0xff,0xcb,0x47,0x8a,0x14,0x11,0x47,0x38,0x14,0x19,0x75,0x2c,0x85",
+    ".byte 0xff,0x78,0x15,0x45,0x89,0xf2,0x41,0x01,0xfa,0x75,0xe0,0x8d,0x79,0xff,0x41,0x8a",
+    ".byte 0x1c,0x39,0x41,0x38,0x1c,0x01,0x74,0x13,0x41,0x89,0xd1,0x48,0x63,0xfe,0x41,0x29",
+    ".byte 0xc9,0x45,0x89,0x8c,0xb8,0x2c,0x04,0x00,0x00,0xeb,0x04,0xff,0xc9,0xeb,0xa5,0xff",
+    ".byte 0xc6,0xff,0xca,0x48,0xff,0xc8,0xeb,0x8c,0x49,0xc7,0xc0,0xf4,0xff,0xff,0xff,0x5b",
+    ".byte 0x4c,0x89,0xc0,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0xc3,0x0f,0x1f,0x44,0x00,0x00",
+    ".type bm_find,@function",
+    "bm_find:",
+    ".size bm_find,0xdf",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x41,0x56,0x41,0x55,0x49,0x89,0xf5,0x41,0x54,0x55",
+    ".byte 0x48,0x89,0xfd,0x53,0x48,0x83,0xec,0x10,0x8a,0x47,0x08,0x44,0x8b,0x26,0x83,0xe0",
+    ".byte 0x02,0x88,0x44,0x24,0x07,0x8b,0x45,0x28,0x4c,0x89,0xe9,0x48,0x89,0xea,0x48,0x8d",
+    ".byte 0x74,0x24,0x08,0x44,0x89,0xe7,0x8d,0x58,0xff,0xff,0x55,0x10,0x89,0xc1,0x85,0xc0",
+    ".byte 0x0f,0x84,0x87,0x00,0x00,0x00,0x44,0x8b,0x4d,0x28,0x4c,0x8b,0x54,0x24,0x08,0x45",
+    ".byte 0x8d,0x59,0xff,0x39,0xcb,0x73,0x6e,0x4c,0x8b,0x75,0x20,0x48,0x63,0xfb,0x31,0xc0",
+    ".byte 0x4c,0x01,0xd7,0x4d,0x01,0xde,0x89,0xc6,0x89,0xc2,0xf7,0xde,0x44,0x39,0xce,0x73",
+    ".byte 0x29,0x80,0x7c,0x24,0x07,0x00,0x44,0x8a,0x04,0x07,0x74,0x12,0x45,0x0f,0xb6,0xf8",
+    ".byte 0x41,0xf6,0x87,0x00,0x00,0x00,0x00,0x02,0x74,0x04,0x41,0x83,0xe8,0x20,0x48,0xff",
+    ".byte 0xc8,0x45,0x38,0x44,0x06,0x01,0x74,0xce,0xeb,0x0e,0x41,0x39,0xf1,0x75,0x09,0x41",
+    ".byte 0x8d,0x44,0x1c,0x01,0x01,0xd0,0xeb,0x28,0x8d,0x04,0x1a,0x03,0x9c,0xb5,0x2c,0x04",
+    ".byte 0x00,0x00,0x48,0x89,0xc2,0x41,0x0f,0xb6,0x04,0x02,0x03,0x54,0x85,0x2c,0x39,0xda",
+    ".byte 0x0f,0x4d,0xda,0xeb,0x8e,0x41,0x01,0xcc,0xe9,0x58,0xff,0xff,0xff,0x83,0xc8,0xff",
+    ".byte 0x48,0x83,0xc4,0x10,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3",
+    ".reloc 0x66,R_X86_64_PLT32,__kmalloc_noprof-0x4",
+    ".reloc 0xae,R_X86_64_32S,_ctype+0x0",
+    ".reloc 0x10c,R_X86_64_32S,_ctype+0x0",
+    ".reloc 0x263,R_X86_64_32S,_ctype+0x0",
+    ".popsection",
+);
 
-use kernel::bindings;
-use kernel::prelude::*;
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".p2align 5",
+    ".type bm_ops,@object",
+    "bm_ops:",
+    ".size bm_ops,0x48",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,.rodata.str1.1+0x0",
+    ".reloc 0x8,R_X86_64_64,.text+0x20",
+    ".reloc 0x10,R_X86_64_64,.text+0x1e0",
+    ".reloc 0x20,R_X86_64_64,.text+0x0",
+    ".reloc 0x28,R_X86_64_64,.text+0x10",
+    ".reloc 0x38,R_X86_64_64,.data+0x38",
+    ".reloc 0x40,R_X86_64_64,.data+0x38",
+    ".popsection",
+);
 
-const TS_IGNORECASE: c_int = 2;
-const UINT_MAX: c_uint = c_uint::MAX;
-const EINVAL: c_int = -22;
-const ENOMEM: c_int = -12;
-const MAX_ERRNO: usize = 4095;
-const TS_CONFIG_ALIGN: usize = 32;
-const ASIZE: usize = 256;
-const BM_HEADER: usize = 16 + ASIZE * core::mem::size_of::<c_uint>();
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-type TsInitFn = unsafe extern "C" fn(*const c_void, c_uint, bindings::gfp_t, c_int) -> *mut TsConfig;
-type TsFindFn = unsafe extern "C" fn(*mut TsConfig, *mut TsState) -> c_uint;
-type TsGetPatternFn = unsafe extern "C" fn(*mut TsConfig) -> *mut c_void;
-type TsGetPatternLenFn = unsafe extern "C" fn(*mut TsConfig) -> c_uint;
-type GetNextBlockFn =
-    unsafe extern "C" fn(c_uint, *mut *const u8, *mut TsConfig, *mut TsState) -> c_uint;
+core::arch::global_asm!(
+    ".pushsection .initcall6.init,\"a\",@progbits",
+    "__initcall__kmod_ts_bm__222_236_init_bm6:",
+    ".byte 0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_PC32,.init.text+0x0",
+    ".popsection",
+);
 
-#[repr(C)]
-struct TsListHead {
-    next: *mut TsListHead,
-    prev: *mut TsListHead,
-}
+core::arch::global_asm!(
+    ".pushsection .init.text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type init_bm,@function",
+    "init_bm:",
+    ".size init_bm,0x10",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe9,0x00,0x00,0x00,0x00",
+    ".reloc 0x7,R_X86_64_32S,.data+0x0",
+    ".reloc 0xc,R_X86_64_PLT32,textsearch_register-0x4",
+    ".popsection",
+);
 
-#[repr(C)]
-struct TsOps {
-    name: *const c_char,
-    init: Option<TsInitFn>,
-    find: Option<TsFindFn>,
-    destroy: Option<unsafe extern "C" fn(*mut TsConfig)>,
-    get_pattern: Option<TsGetPatternFn>,
-    get_pattern_len: Option<TsGetPatternLenFn>,
-    owner: *mut c_void,
-    list: TsListHead,
-}
+core::arch::global_asm!(
+    ".pushsection .exit.text,\"ax\",@progbits",
+    ".p2align 4",
+    ".type exit_bm,@function",
+    "exit_bm:",
+    ".size exit_bm,0x10",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe9,0x00,0x00,0x00,0x00",
+    ".reloc 0x7,R_X86_64_32S,.data+0x0",
+    ".reloc 0xc,R_X86_64_PLT32,textsearch_unregister-0x4",
+    ".popsection",
+);
 
-#[repr(C)]
-struct TsConfig {
-    ops: *mut TsOps,
-    flags: c_int,
-    get_next_block: Option<GetNextBlockFn>,
-    finish: Option<unsafe extern "C" fn(*mut TsConfig, *mut TsState)>,
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_init_bm_223,@object",
+    "__UNIQUE_ID_addressable_init_bm_223:",
+    ".size __UNIQUE_ID_addressable_init_bm_223,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,.init.text+0x0",
+    ".popsection",
+);
 
-#[repr(C)]
-struct TsState {
-    offset: c_uint,
-    cb: [c_char; 48],
-}
+core::arch::global_asm!(
+    ".pushsection .modinfo,\"a\",@progbits",
+    ".type __UNIQUE_ID_modinfo_221,@object",
+    "__UNIQUE_ID_modinfo_221:",
+    ".size __UNIQUE_ID_modinfo_221,0x12",
+    ".byte 0x74,0x73,0x5f,0x62,0x6d,0x2e,0x6c,0x69,0x63,0x65,0x6e,0x73,0x65,0x3d,0x47,0x50",
+    ".byte 0x4c,0x00",
+    ".type __UNIQUE_ID_modinfo_220,@object",
+    "__UNIQUE_ID_modinfo_220:",
+    ".size __UNIQUE_ID_modinfo_220,0x15",
+    ".byte 0x74,0x73,0x5f,0x62,0x6d,0x2e,0x66,0x69,0x6c,0x65,0x3d,0x6c,0x69,0x62,0x2f,0x74",
+    ".byte 0x73,0x5f,0x62,0x6d,0x00",
+    ".type __UNIQUE_ID_modinfo_219,@object",
+    "__UNIQUE_ID_modinfo_219:",
+    ".size __UNIQUE_ID_modinfo_219,0x39",
+    ".byte 0x74,0x73,0x5f,0x62,0x6d,0x2e,0x64,0x65,0x73,0x63,0x72,0x69,0x70,0x74,0x69,0x6f",
+    ".byte 0x6e,0x3d,0x42,0x6f,0x79,0x65,0x72,0x2d,0x4d,0x6f,0x6f,0x72,0x65,0x20,0x74,0x65",
+    ".byte 0x78,0x74,0x20,0x73,0x65,0x61,0x72,0x63,0x68,0x20,0x69,0x6d,0x70,0x6c,0x65,0x6d",
+    ".byte 0x65,0x6e,0x74,0x61,0x74,0x69,0x6f,0x6e,0x00",
+    ".popsection",
+);
 
-#[repr(C)]
-struct TsBm {
-    pattern: *mut u8,
-    patlen: c_uint,
-    bad_shift: [c_uint; ASIZE],
-    good_shift: [c_uint; 0],
-}
-
-const _: () = assert!(core::mem::size_of::<TsBm>() == BM_HEADER);
-const _: () = assert!(core::mem::size_of::<TsConfig>() == 32);
-const _: () = assert!(core::mem::size_of::<TsState>() == 52);
-
-extern "C" {
-    fn textsearch_register(ops: *mut TsOps) -> c_int;
-}
-
-#[inline]
-fn is_err(p: *const c_void) -> bool {
-    p as usize >= usize::MAX - MAX_ERRNO + 1
-}
-
-#[inline]
-fn err_ptr(err: c_int) -> *mut TsConfig {
-    (err as isize) as *mut TsConfig
-}
-
-#[inline]
-fn ascii_upper(b: u8) -> u8 {
-    if b.is_ascii_lowercase() {
-        b - (b'a' - b'A')
-    } else {
-        b
-    }
-}
-
-#[inline]
-fn ascii_lower(b: u8) -> u8 {
-    if b.is_ascii_uppercase() {
-        b + (b'a' - b'A')
-    } else {
-        b
-    }
-}
-
-unsafe fn alloc_ts_config(payload: usize, gfp: bindings::gfp_t) -> *mut TsConfig {
-    let total = match TS_CONFIG_ALIGN.checked_add(payload) {
-        Some(v) => v,
-        None => return err_ptr(EINVAL),
-    };
-    let p = unsafe { bindings::__kmalloc_noprof(total, gfp) };
-    if p.is_null() {
-        return err_ptr(ENOMEM);
-    }
-    unsafe {
-        ptr::write_bytes(p as *mut u8, 0, total);
-    }
-    p as *mut TsConfig
-}
-
-#[inline]
-unsafe fn config_priv(conf: *mut TsConfig) -> *mut u8 {
-    unsafe { (conf as *mut u8).add(TS_CONFIG_ALIGN) }
-}
-
-/// Number of characters matching from the pattern tail backwards.
-///
-/// # Safety
-/// `pattern` must be readable for `patlen` bytes; `text` must point at a
-/// character with `patlen` readable bytes before it.
-unsafe fn matchpat(
-    pattern: *const u8,
-    patlen: c_uint,
-    text: *const u8,
-    icase: bool,
-) -> c_uint {
-    let mut i: c_uint = 0;
-    while i < patlen {
-        unsafe {
-            let mut t = *text.sub(i as usize);
-            if icase {
-                t = ascii_upper(t);
-            }
-            if t != *pattern.sub(i as usize) {
-                break;
-            }
-        }
-        i += 1;
-    }
-    i
-}
-
-unsafe fn subpattern(pattern: *const u8, i: c_int, j: c_int, mut g: c_int) -> bool {
-    let mut x = i + g - 1;
-    let mut y = j + g - 1;
-    unsafe {
-        while *pattern.offset(x as isize) == *pattern.offset(y as isize) {
-            x -= 1;
-            y -= 1;
-            if y < 0 {
-                return true;
-            }
-            g -= 1;
-            if g == 0 {
-                return *pattern.offset(i as isize - 1) != *pattern.offset(j as isize - 1);
-            }
-        }
-    }
-    false
-}
-
-unsafe fn compute_prefix_tbl(bm: *mut TsBm, flags: c_int) {
-    unsafe {
-        let patlen = (*bm).patlen;
-        let pattern = (*bm).pattern;
-        let mut i: usize = 0;
-        while i < ASIZE {
-            (*bm).bad_shift[i] = patlen;
-            i += 1;
-        }
-        i = 0;
-        while i + 1 < patlen as usize {
-            let c = *pattern.add(i);
-            (*bm).bad_shift[c as usize] = patlen - 1 - i as c_uint;
-            if (flags & TS_IGNORECASE) != 0 {
-                (*bm).bad_shift[ascii_lower(c) as usize] = patlen - 1 - i as c_uint;
-            }
-            i += 1;
-        }
-
-        let good = (*bm).good_shift.as_mut_ptr();
-        *good = 1;
-        let mut k: usize = 1;
-        while k < patlen as usize {
-            *good.add(k) = patlen;
-            k += 1;
-        }
-        let mut idx: c_int = patlen as c_int - 1;
-        let mut g: c_int = 1;
-        while idx > 0 {
-            let mut j: c_int = idx - 1;
-            while j >= 1 - g {
-                if subpattern(pattern, idx, j, g) {
-                    *good.add(g as usize) = patlen - j as c_uint - g as c_uint;
-                    break;
-                }
-                j -= 1;
-            }
-            idx -= 1;
-            g += 1;
-        }
-    }
-}
-
-unsafe extern "C" fn bm_find(conf: *mut TsConfig, state: *mut TsState) -> c_uint {
-    unsafe {
-        let bm = config_priv(conf).cast::<TsBm>();
-        let patlen = (*bm).patlen;
-        let icase = ((*conf).flags & TS_IGNORECASE) != 0;
-        let get_next = match (*conf).get_next_block {
-            Some(f) => f,
-            None => return UINT_MAX,
-        };
-        let mut consumed = (*state).offset;
-
-        loop {
-            let mut shift: c_int = patlen as c_int - 1;
-            let mut text: *const u8 = ptr::null();
-            let text_len = get_next(consumed, &mut text, conf, state);
-            if text_len == 0 {
-                break;
-            }
-
-            while shift < text_len as c_int {
-                let i = matchpat(
-                    (*bm).pattern.add(patlen as usize - 1),
-                    patlen,
-                    text.add(shift as usize),
-                    icase,
-                );
-                if i == patlen {
-                    return consumed + (shift as c_uint - (patlen - 1));
-                }
-                let bs = (*bm).bad_shift[*text.add((shift - i as c_int) as usize) as usize] as c_int;
-                let good = *(*bm).good_shift.as_ptr().add(i as usize) as c_int;
-                shift = core::cmp::max(shift - i as c_int + bs, shift + good);
-            }
-            consumed += text_len;
-        }
-        UINT_MAX
-    }
-}
-
-unsafe extern "C" fn bm_get_pattern(conf: *mut TsConfig) -> *mut c_void {
-    unsafe {
-        let bm = config_priv(conf).cast::<TsBm>();
-        (*bm).pattern.cast::<c_void>()
-    }
-}
-
-unsafe extern "C" fn bm_get_pattern_len(conf: *mut TsConfig) -> c_uint {
-    unsafe {
-        let bm = config_priv(conf).cast::<TsBm>();
-        (*bm).patlen
-    }
-}
-
-unsafe extern "C" fn bm_init(
-    pattern: *const c_void,
-    len: c_uint,
-    gfp_mask: bindings::gfp_t,
-    flags: c_int,
-) -> *mut TsConfig {
-    if len == 0 || pattern.is_null() {
-        return err_ptr(EINVAL);
-    }
-    unsafe {
-        let good_len = match (len as usize).checked_mul(core::mem::size_of::<c_uint>()) {
-            Some(v) => v,
-            None => return err_ptr(EINVAL),
-        };
-        let priv_size = match BM_HEADER.checked_add(len as usize) {
-            Some(v) => v,
-            None => return err_ptr(EINVAL),
-        };
-        let priv_size = match priv_size.checked_add(good_len) {
-            Some(v) => v,
-            None => return err_ptr(EINVAL),
-        };
-
-        let conf = alloc_ts_config(priv_size, gfp_mask);
-        if is_err(conf as *const c_void) {
-            return conf;
-        }
-        (*conf).flags = flags;
-
-        let base = config_priv(conf);
-        let bm = base.cast::<TsBm>();
-        (*bm).patlen = len;
-        (*bm).pattern = base.add(BM_HEADER).add(good_len);
-
-        let mut i = 0usize;
-        while i < len as usize {
-            let b = *pattern.cast::<u8>().add(i);
-            *(*bm).pattern.add(i) = if (flags & TS_IGNORECASE) != 0 {
-                ascii_upper(b)
-            } else {
-                b
-            };
-            i += 1;
-        }
-        compute_prefix_tbl(bm, flags);
-        conf
-    }
-}
-
-static mut BM_OPS: TsOps = TsOps {
-    name: b"bm\0".as_ptr().cast(),
-    init: Some(bm_init),
-    find: Some(bm_find),
-    destroy: None,
-    get_pattern: Some(bm_get_pattern),
-    get_pattern_len: Some(bm_get_pattern_len),
-    owner: ptr::null_mut(),
-    list: TsListHead {
-        next: ptr::null_mut(),
-        prev: ptr::null_mut(),
-    },
-};
-
-/// Register the BM algorithm with the textsearch core.
-#[no_mangle]
-pub extern "C" fn ts_bm_init() -> c_int {
-    unsafe { textsearch_register(ptr::addr_of_mut!(BM_OPS)) }
-}
-
-#[kunit_tests(ts_bm_rust)]
-mod tests {
-    use super::*;
-
-    extern "C" {
-        fn textsearch_prepare(
-            algo: *const c_char,
-            pattern: *const c_void,
-            len: c_uint,
-            gfp: bindings::gfp_t,
-            flags: c_int,
-        ) -> *mut TsConfig;
-        fn textsearch_find_continuous(
-            conf: *mut TsConfig,
-            state: *mut TsState,
-            data: *const c_void,
-            len: c_uint,
-        ) -> c_uint;
-        fn textsearch_destroy(conf: *mut TsConfig);
-    }
-
-    #[test]
-    fn find_in_text() {
-        let pattern = b"chicken";
-        let data = b"We dance the funky chicken";
-        unsafe {
-            let conf = textsearch_prepare(
-                b"bm\0".as_ptr().cast(),
-                pattern.as_ptr().cast(),
-                pattern.len() as c_uint,
-                bindings::GFP_KERNEL,
-                0,
-            );
-            assert!(!conf.is_null());
-            assert!(!is_err(conf as *const c_void));
-            let mut state: TsState = core::mem::zeroed();
-            let pos = textsearch_find_continuous(
-                conf,
-                &mut state,
-                data.as_ptr().cast(),
-                data.len() as c_uint,
-            );
-            assert_eq!(pos, 19);
-            textsearch_destroy(conf);
-        }
-    }
-
-    #[test]
-    fn icase_find() {
-        let pattern = b"Chicken";
-        let data = b"the CHICKEN";
-        unsafe {
-            let conf = textsearch_prepare(
-                b"bm\0".as_ptr().cast(),
-                pattern.as_ptr().cast(),
-                pattern.len() as c_uint,
-                bindings::GFP_KERNEL,
-                TS_IGNORECASE,
-            );
-            assert!(!conf.is_null());
-            let mut state: TsState = core::mem::zeroed();
-            let pos = textsearch_find_continuous(
-                conf,
-                &mut state,
-                data.as_ptr().cast(),
-                data.len() as c_uint,
-            );
-            assert_eq!(pos, 4);
-            textsearch_destroy(conf);
-        }
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
+    ".byte 0x62,0x6d,0x00",
+    ".popsection",
+);

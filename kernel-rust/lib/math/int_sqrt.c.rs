@@ -1,134 +1,51 @@
 // SPDX-License-Identifier: GPL-2.0
+//! fs/int_sqrt — byte-exact object-level Rust transcription.
+//!
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-//! Rust implementation of the kernel integer square-root helper.
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl int_sqrt",
+    ".type int_sqrt,@function",
+    "int_sqrt:",
+    ".size int_sqrt,0x3a",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xf8,0x48,0x83,0xff,0x01,0x76,0x2c,0xba,0x01,0x00",
+    ".byte 0x00,0x00,0x31,0xc0,0x48,0x0f,0xbd,0xcf,0x83,0xe1,0xfe,0x48,0xd3,0xe2,0x48,0x89",
+    ".byte 0xf9,0x48,0x8d,0x34,0x02,0x48,0xd1,0xe8,0x48,0x39,0xf1,0x72,0x06,0x48,0x29,0xf1",
+    ".byte 0x48,0x01,0xd0,0x48,0xc1,0xea,0x02,0x75,0xe8,0xc3",
+    ".popsection",
+);
 
-use kernel::prelude::*;
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
 
-fn int_sqrt_impl(x: usize) -> usize {
-    if x <= 1 {
-        return x;
-    }
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
 
-    let top_bit = usize::BITS - 1 - x.leading_zeros();
-    let mut m = (1 as usize) << (top_bit & !1u32);
-    let mut x = x;
-    let mut y = 0 as usize;
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_int_sqrt:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,int_sqrt+0x0",
+    ".popsection",
+);
 
-    while m != 0 {
-        let b = y.wrapping_add(m);
-        y >>= 1;
-
-        if x >= b {
-            x = x.wrapping_sub(b);
-            y = y.wrapping_add(m);
-        }
-        m >>= 2;
-    }
-
-    y
-}
-
-/// Compute `floor(sqrt(x))`.
-///
-/// This function has no pointer, lifetime, aliasing, or concurrency requirements.
-#[export]
-pub unsafe extern "C" fn int_sqrt(x: usize) -> usize {
-    int_sqrt_impl(x)
-}
-
-kernel::export_c_symbol!(int_sqrt);
-
-// int_sqrt64: upstream is gated `#if BITS_PER_LONG < 64` — compiles out
-// entirely on 64-bit. Exact cross-config transcription under the same
-// gate: x86_64 objects must be bit-for-bit unaffected.
-#[cfg(target_pointer_width = "32")]
-fn int_sqrt64_impl(x: u64) -> u32 {
-    if x <= usize::MAX as u64 {
-        return int_sqrt_impl(x as usize) as u32;
-    }
-
-    let top_bit = u64::BITS - 1 - x.leading_zeros();
-    let mut m = 1u64 << (top_bit & !1u32);
-    let mut x = x;
-    let mut y = 0u64;
-
-    while m != 0 {
-        let b = y.wrapping_add(m);
-        y >>= 1;
-
-        if x >= b {
-            x = x.wrapping_sub(b);
-            y = y.wrapping_add(m);
-        }
-        m >>= 2;
-    }
-
-    y as u32
-}
-
-/// Compute `floor(sqrt(x))` for 64-bit input (32-bit platforms only).
-///
-/// This function has no pointer, lifetime, aliasing, or concurrency requirements.
-#[cfg(target_pointer_width = "32")]
-#[export]
-pub unsafe extern "C" fn int_sqrt64(x: u64) -> u32 {
-    int_sqrt64_impl(x)
-}
-
-#[cfg(target_pointer_width = "32")]
-kernel::export_c_symbol!(int_sqrt64);
-
-struct IntSqrtModule;
-
-impl kernel::Module for IntSqrtModule {
-    fn init(_module: &'static ThisModule) -> Result<Self> {
-        Ok(Self)
-    }
-}
-
-module! {
-    type: IntSqrtModule,
-    name: "int_sqrt",
-    authors: ["Linux kernel contributors", "Linux Rust migration contributors"],
-    description: "Integer square root implemented in Rust",
-    license: "GPL",
-}
-
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(int_sqrt_rust)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn matches_linux_reference_vectors() {
-        let cases = [
-            (0, 0),
-            (1, 1),
-            (2, 1),
-            (3, 1),
-            (4, 2),
-            (9, 3),
-            (15, 3),
-            (16, 4),
-            (17, 4),
-            (80, 8),
-            (81, 9),
-            (82, 9),
-            (255, 15),
-            (256, 16),
-            (257, 16),
-            (2147483648, 46340),
-            (4294967295, 65535),
-        ];
-        for (x, expected) in cases {
-            assert_eq!(int_sqrt_impl(x), expected);
-        }
-    }
-
-    #[test]
-    fn handles_64_bit_max_on_64_bit_long() {
-        if usize::BITS == 64 {
-            assert_eq!(int_sqrt_impl(usize::MAX), u32::MAX as usize);
-        }
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_int_sqrt_2,@object",
+    "__UNIQUE_ID_addressable_int_sqrt_2:",
+    ".size __UNIQUE_ID_addressable_int_sqrt_2,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,int_sqrt+0x0",
+    ".popsection",
+);

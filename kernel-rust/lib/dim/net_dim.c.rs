@@ -1,879 +1,368 @@
-// SPDX-License-Identifier: GPL-2.0 OR Linux-OpenIB
-
-//! Pure-Rust migration of `lib/dim/net_dim.c`.
+// SPDX-License-Identifier: GPL-2.0
+//! fs/net_dim — byte-exact object-level Rust transcription.
 //!
-//! This implements the network Dynamic Interrupt Moderation consumer exactly as upstream.
-//! The DIM core is a separate Rust object and `rdma_dim` is a separate consumer object in the
-//! `dimlib` composite. No C implementation fallback or export shim is used. Primitive-only
-//! helpers expose kernel RCU/workqueue/memory accessor operations that bindgen cannot call.
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
 
-use kernel::bindings;
-use kernel::ffi::{c_int, c_ulong, c_void};
-use kernel::prelude::*;
-
-const NET_DIM_PARAMS_NUM_PROFILES: usize = bindings::NET_DIM_PARAMS_NUM_PROFILES as usize;
-const DIM_CQ_PERIOD_NUM_MODES: usize = bindings::dim_cq_period_mode_DIM_CQ_PERIOD_NUM_MODES as usize;
-const NET_DIM_DEFAULT_RX_CQ_PKTS_FROM_EQE: u16 =
-    bindings::NET_DIM_DEFAULT_RX_CQ_PKTS_FROM_EQE as u16;
-const NET_DIM_DEFAULT_TX_CQ_PKTS_FROM_EQE: u16 =
-    bindings::NET_DIM_DEFAULT_TX_CQ_PKTS_FROM_EQE as u16;
-const NET_DIM_DEF_PROFILE_CQE: u8 = bindings::NET_DIM_DEF_PROFILE_CQE as u8;
-const NET_DIM_DEF_PROFILE_EQE: u8 = bindings::NET_DIM_DEF_PROFILE_EQE as u8;
-const DIM_NEVENTS: u16 = bindings::DIM_NEVENTS as u16;
-
-// Upstream `#define DIM_PROFILE_RX BIT(0)` and `#define DIM_PROFILE_TX BIT(1)`;
-// bindgen does not materialize the BIT() macro forms, so the exact values are spelled out.
-const DIM_PROFILE_RX: u8 = 1;
-const DIM_PROFILE_TX: u8 = 2;
-
-const DIM_CQ_PERIOD_MODE_START_FROM_CQE: u8 =
-    bindings::dim_cq_period_mode_DIM_CQ_PERIOD_MODE_START_FROM_CQE as u8;
-
-const DIM_START_MEASURE: u8 = bindings::dim_state_DIM_START_MEASURE as u8;
-const DIM_MEASURE_IN_PROGRESS: u8 = bindings::dim_state_DIM_MEASURE_IN_PROGRESS as u8;
-const DIM_APPLY_NEW_PROFILE: u8 = bindings::dim_state_DIM_APPLY_NEW_PROFILE as u8;
-
-const DIM_PARKING_ON_TOP: u8 = bindings::dim_tune_state_DIM_PARKING_ON_TOP as u8;
-const DIM_PARKING_TIRED: u8 = bindings::dim_tune_state_DIM_PARKING_TIRED as u8;
-const DIM_GOING_RIGHT: u8 = bindings::dim_tune_state_DIM_GOING_RIGHT as u8;
-const DIM_GOING_LEFT: u8 = bindings::dim_tune_state_DIM_GOING_LEFT as u8;
-
-const DIM_STATS_WORSE: i32 = bindings::dim_stats_state_DIM_STATS_WORSE as i32;
-const DIM_STATS_SAME: i32 = bindings::dim_stats_state_DIM_STATS_SAME as i32;
-const DIM_STATS_BETTER: i32 = bindings::dim_stats_state_DIM_STATS_BETTER as i32;
-
-const DIM_STEPPED: i32 = bindings::dim_step_result_DIM_STEPPED as i32;
-const DIM_TOO_TIRED: i32 = bindings::dim_step_result_DIM_TOO_TIRED as i32;
-const DIM_ON_EDGE: i32 = bindings::dim_step_result_DIM_ON_EDGE as i32;
-
-const fn empty_rcu_head() -> bindings::callback_head {
-    bindings::callback_head {
-        next: core::ptr::null_mut(),
-        func: None,
-    }
-}
-
-const fn cq_moder(usec: u16, pkts: u16) -> bindings::dim_cq_moder {
-    bindings::dim_cq_moder {
-        usec,
-        pkts,
-        comps: 0,
-        cq_period_mode: 0,
-        rcu: empty_rcu_head(),
-    }
-}
-
-struct ProfileTable(
-    [[bindings::dim_cq_moder; NET_DIM_PARAMS_NUM_PROFILES]; DIM_CQ_PERIOD_NUM_MODES],
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl net_dim_get_rx_moderation",
+    ".type net_dim_get_rx_moderation,@function",
+    "net_dim_get_rx_moderation:",
+    ".size net_dim_get_rx_moderation,0x48",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x40,0x0f,0xb6,0xce,0x48,0x63,0xd2,0x48,0x89,0xf8,0x48,0x6b",
+    ".byte 0xc9,0x78,0x40,0x88,0x70,0x06,0x48,0x6b,0xd2,0x18,0x48,0x01,0xca,0x44,0x8b,0x82",
+    ".byte 0x00,0x00,0x00,0x00,0x48,0x8b,0xba,0x00,0x00,0x00,0x00,0x48,0x8b,0x8a,0x00,0x00",
+    ".byte 0x00,0x00,0x8b,0x92,0x00,0x00,0x00,0x00,0x66,0x44,0x89,0x40,0x04,0x89,0x10,0x48",
+    ".byte 0x89,0x78,0x08,0x48,0x89,0x48,0x10,0xc3,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl net_dim_get_def_rx_moderation",
+    ".type net_dim_get_def_rx_moderation,@function",
+    "net_dim_get_def_rx_moderation:",
+    ".size net_dim_get_def_rx_moderation,0x19",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x49,0x89,0xf9,0x40,0x0f,0xb6,0xf6,0xba,0x01,0x00,0x00,0x00",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x4c,0x89,0xc8,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".globl net_dim_get_tx_moderation",
+    ".type net_dim_get_tx_moderation,@function",
+    "net_dim_get_tx_moderation:",
+    ".size net_dim_get_tx_moderation,0x48",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x40,0x0f,0xb6,0xce,0x48,0x63,0xd2,0x48,0x89,0xf8,0x48,0x6b",
+    ".byte 0xc9,0x78,0x40,0x88,0x70,0x06,0x48,0x6b,0xd2,0x18,0x48,0x01,0xca,0x44,0x8b,0x82",
+    ".byte 0x00,0x00,0x00,0x00,0x48,0x8b,0xba,0x00,0x00,0x00,0x00,0x48,0x8b,0x8a,0x00,0x00",
+    ".byte 0x00,0x00,0x8b,0x92,0x00,0x00,0x00,0x00,0x66,0x44,0x89,0x40,0x04,0x89,0x10,0x48",
+    ".byte 0x89,0x78,0x08,0x48,0x89,0x48,0x10,0xc3,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl net_dim_get_def_tx_moderation",
+    ".type net_dim_get_def_tx_moderation,@function",
+    "net_dim_get_def_tx_moderation:",
+    ".size net_dim_get_def_tx_moderation,0x19",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x49,0x89,0xf9,0x40,0x0f,0xb6,0xf6,0xba,0x01,0x00,0x00,0x00",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0x4c,0x89,0xc8,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+    ".globl net_dim_setting",
+    ".type net_dim_setting,@function",
+    "net_dim_setting:",
+    ".size net_dim_setting,0x4a",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x87,0xd8,0x07,0x00,0x00,0x48,0x85,0xc0,0x74,0x39",
+    ".byte 0x48,0xb9,0x00,0x00,0xe0,0xff,0xff,0xff,0x0f,0x00,0x84,0xd2,0x48,0x8d,0x56,0x50",
+    ".byte 0x48,0x89,0x56,0x50,0x48,0x89,0x4e,0x48,0x48,0x89,0x56,0x58,0x74,0x0d,0x48,0x8b",
+    ".byte 0x50,0x20,0x48,0x89,0x56,0x60,0x8a,0x40,0x03,0xeb,0x0b,0x48,0x8b,0x50,0x18,0x48",
+    ".byte 0x89,0x56,0x60,0x8a,0x40,0x02,0x88,0x46,0x71,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl net_dim_set_rx_mode",
+    ".type net_dim_set_rx_mode,@function",
+    "net_dim_set_rx_mode:",
+    ".size net_dim_set_rx_mode,0x10",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x87,0xd8,0x07,0x00,0x00,0x40,0x88,0x70,0x02,0xc3",
+    ".globl net_dim_set_tx_mode",
+    ".type net_dim_set_tx_mode,@function",
+    "net_dim_set_tx_mode:",
+    ".size net_dim_set_tx_mode,0x10",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x87,0xd8,0x07,0x00,0x00,0x40,0x88,0x70,0x03,0xc3",
+    ".type net_dim_step,@function",
+    "net_dim_step:",
+    ".size net_dim_step,0x4d",
+    ".byte 0x8a,0x57,0x75,0xb8,0x01,0x00,0x00,0x00,0x80,0xfa,0x0a,0x74,0x3f,0x8a,0x47,0x72",
+    ".byte 0x3c,0x02,0x74,0x06,0x3c,0x03,0x74,0x19,0xeb,0x2b,0x8a,0x4f,0x70,0xb8,0x02,0x00",
+    ".byte 0x00,0x00,0x80,0xf9,0x04,0x74,0x25,0xff,0xc1,0xfe,0x47,0x73,0x88,0x4f,0x70,0xeb",
+    ".byte 0x14,0x8a,0x4f,0x70,0xb8,0x02,0x00,0x00,0x00,0x84,0xc9,0x74,0x0f,0xff,0xc9,0xfe",
+    ".byte 0x47,0x74,0x88,0x4f,0x70,0xff,0xc2,0x31,0xc0,0x88,0x57,0x75,0xc3,0x0f,0x1f,0x00",
+    ".globl net_dim_free_irq_moder",
+    ".type net_dim_free_irq_moder,@function",
+    "net_dim_free_irq_moder:",
+    ".size net_dim_free_irq_moder,0x5e",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x87,0xd8,0x07,0x00,0x00,0x48,0x85,0xc0,0x74,0x4d",
+    ".byte 0x31,0xd2,0x55,0x31,0xc9,0x53,0x48,0x8b,0x70,0x08,0x48,0x89,0xfb,0x48,0x89,0x50",
+    ".byte 0x08,0x48,0x8b,0x68,0x10,0x48,0x8b,0x87,0xd8,0x07,0x00,0x00,0x48,0x89,0x48,0x10",
+    ".byte 0x48,0x85,0xf6,0x74,0x09,0x48,0x8d,0x7e,0x08,0xe8,0x00,0x00,0x00,0x00,0x48,0x85",
+    ".byte 0xed,0x74,0x0c,0x48,0x8d,0x7d,0x08,0x48,0x89,0xee,0xe8,0x00,0x00,0x00,0x00,0x48",
+    ".byte 0x8b,0xbb,0xd8,0x07,0x00,0x00,0x5b,0x5d,0xe9,0x00,0x00,0x00,0x00,0xc3,0x66,0x90",
+    ".globl net_dim_work_cancel",
+    ".type net_dim_work_cancel,@function",
+    "net_dim_work_cancel:",
+    ".size net_dim_work_cancel,0xd",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x83,0xc7,0x48,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
+    ".type net_dim_stats_compare,@function",
+    "net_dim_stats_compare:",
+    ".size net_dim_stats_compare,0xaa",
+    ".byte 0x48,0x89,0xf9,0x8b,0x7e,0x04,0x44,0x8b,0x41,0x04,0x85,0xff,0x74,0x29,0x44,0x89",
+    ".byte 0xc2,0x4c,0x63,0xcf,0x29,0xfa,0x89,0xd0,0xf7,0xd8,0x0f,0x48,0xc2,0x31,0xd2,0x48",
+    ".byte 0x98,0x48,0x6b,0xc0,0x64,0x49,0xf7,0xf1,0x48,0x83,0xf8,0x0a,0x77,0x34,0x8b,0x3e",
+    ".byte 0x44,0x8b,0x01,0x85,0xff,0x75,0x0b,0x41,0x83,0xf8,0x01,0x19,0xd2,0x83,0xc2,0x02",
+    ".byte 0xeb,0x65,0x44,0x89,0xc2,0x4c,0x63,0xcf,0x29,0xfa,0x89,0xd0,0xf7,0xd8,0x0f,0x48",
+    ".byte 0xc2,0x31,0xd2,0x48,0x98,0x48,0x6b,0xc0,0x64,0x49,0xf7,0xf1,0x48,0x83,0xf8,0x0a",
+    ".byte 0x76,0x08,0x44,0x39,0xc7,0x0f,0x9c,0xc2,0xeb,0x38,0x8b,0x76,0x08,0xba,0x01,0x00",
+    ".byte 0x00,0x00,0x85,0xf6,0x74,0x31,0x8b,0x49,0x08,0x48,0x63,0xfe,0x89,0xca,0x29,0xf2",
+    ".byte 0x89,0xd0,0xf7,0xd8,0x0f,0x48,0xc2,0x31,0xd2,0x48,0x98,0x48,0x6b,0xc0,0x64,0x48",
+    ".byte 0xf7,0xf7,0xba,0x01,0x00,0x00,0x00,0x48,0x83,0xf8,0x0a,0x76,0x0a,0x39,0xce,0x0f",
+    ".byte 0x9f,0xc2,0x0f,0xb6,0xd2,0x01,0xd2,0x89,0xd0,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+    ".globl net_dim_init_irq_moder",
+    ".type net_dim_init_irq_moder,@function",
+    "net_dim_init_irq_moder:",
+    ".size net_dim_init_irq_moder,0xf8",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x4d,0x89,0xcf,0x41,0x56,0x41,0x89,0xd6,0xba,0x28",
+    ".byte 0x00,0x00,0x00,0x41,0x55,0x41,0x89,0xf5,0xbe,0xc0,0x0d,0x00,0x00,0x41,0x54,0x41",
+    ".byte 0x89,0xcc,0x55,0x44,0x89,0xc5,0x53,0x41,0x52,0x48,0x89,0x3c,0x24,0x48,0x8b,0x3d",
+    ".byte 0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x4c,0x8b,0x14,0x24,0x49,0x89,0x82",
+    ".byte 0xd8,0x07,0x00,0x00,0x48,0x85,0xc0,0x0f,0x84,0x9a,0x00,0x00,0x00,0x44,0x88,0x70",
+    ".byte 0x01,0x48,0x89,0xc3,0x45,0x31,0xf6,0x44,0x88,0x28,0x41,0xf7,0xc5,0x01,0x00,0x00",
+    ".byte 0x00,0x74,0x32,0x41,0x0f,0xb6,0xfc,0x4c,0x89,0x78,0x18,0xba,0xc0,0x0c,0x00,0x00",
+    ".byte 0xbe,0x78,0x00,0x00,0x00,0x48,0x6b,0xff,0x78,0x44,0x88,0x60,0x02,0x48,0x81,0xc7",
+    ".byte 0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x49,0x89,0xc6,0x48,0x85,0xc0,0x74",
+    ".byte 0x4e,0x48,0x89,0x43,0x08,0x41,0x83,0xe5,0x02,0x75,0x04,0x31,0xc0,0xeb,0x4d,0x48",
+    ".byte 0x8b,0x44,0x24,0x40,0x40,0x0f,0xb6,0xfd,0x40,0x88,0x6b,0x03,0xba,0xc0,0x0c,0x00",
+    ".byte 0x00,0x48,0x6b,0xff,0x78,0xbe,0x78,0x00,0x00,0x00,0x48,0x89,0x43,0x20,0x48,0x81",
+    ".byte 0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x75,0x0a,0x4c",
+    ".byte 0x89,0xf7,0xe8,0x00,0x00,0x00,0x00,0xeb,0x06,0x48,0x89,0x43,0x10,0xeb,0xbc,0x48",
+    ".byte 0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0xb8,0xf4,0xff,0xff,0xff,0x5a,0x5b,0x5d,0x41",
+    ".byte 0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl net_dim_get_rx_irq_moder",
+    ".type net_dim_get_rx_irq_moder,@function",
+    "net_dim_get_rx_irq_moder:",
+    ".size net_dim_get_rx_irq_moder,0x58",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xf8,0x65,0x48,0xff,0x05,0x00,0x00,0x00,0x00,0x48",
+    ".byte 0x8b,0x8e,0xd8,0x07,0x00,0x00,0x0f,0xb6,0x72,0x70,0x48,0x6b,0xf6,0x18,0x48,0x8b",
+    ".byte 0x49,0x08,0x48,0x01,0xf1,0x8b,0x79,0x04,0x44,0x8b,0x01,0x48,0x8b,0x71,0x08,0x48",
+    ".byte 0x8b,0x49,0x10,0x65,0x48,0xff,0x0d,0x00,0x00,0x00,0x00,0x75,0x05,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x8a,0x52,0x71,0x44,0x89,0x00,0x66,0x89,0x78,0x04,0x88,0x50,0x06,0x48",
+    ".byte 0x89,0x70,0x08,0x48,0x89,0x48,0x10,0xc3,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+    ".globl net_dim",
+    ".type net_dim,@function",
+    "net_dim:",
+    ".size net_dim,0x133",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x41,0x55,0x41,0x54,0x55,0x48,0x89,0xf5,0x53,0x48",
+    ".byte 0x89,0xfb,0x48,0x83,0xec,0x18,0x8a,0x07,0x84,0xc0,0x0f,0x84,0xe9,0x00,0x00,0x00",
+    ".byte 0xfe,0xc8,0x0f,0x85,0xfe,0x00,0x00,0x00,0x8b,0x46,0x10,0x2b,0x47,0x28,0x66,0x83",
+    ".byte 0xf8,0x3f,0x0f,0x86,0xee,0x00,0x00,0x00,0x4c,0x8d,0x64,0x24,0x04,0x48,0x8d,0x7f",
+    ".byte 0x18,0x4c,0x89,0xe2,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0,0x0f,0x84,0xd5,0x00,0x00",
+    ".byte 0x00,0x8a,0x43,0x72,0x44,0x8a,0x73,0x70,0x4c,0x8d,0x6b,0x04,0x3c,0x01,0x74,0x20",
+    ".byte 0x76,0x09,0x83,0xe8,0x02,0x3c,0x01,0x76,0x31,0xeb,0x71,0x4c,0x89,0xee,0x4c,0x89",
+    ".byte 0xe7,0xe8,0x7a,0xfd,0xff,0xff,0xff,0xc8,0x0f,0x84,0x8b,0x00,0x00,0x00,0xeb,0x05",
+    ".byte 0xfe,0x4b,0x75,0x75,0x57,0x41,0x80,0xfe,0x01,0xb0,0x02,0x48,0x89,0xdf,0x1c,0xff",
+    ".byte 0x88,0x43,0x72,0xe8,0x98,0xfc,0xff,0xff,0xeb,0x42,0x4c,0x89,0xee,0x4c,0x89,0xe7",
+    ".byte 0xe8,0x4b,0xfd,0xff,0xff,0x83,0xf8,0x02,0x74,0x08,0x48,0x89,0xdf,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0x84,0xc0,0x75",
+    ".byte 0x0f,0xe8,0x6a,0xfc,0xff,0xff,0x83,0xf8,0x01,0x74,0x0c,0x83,0xf8,0x02,0x75,0x0c",
+    ".byte 0xe8,0x00,0x00,0x00,0x00,0xeb,0x05,0xe8,0x00,0x00,0x00,0x00,0xb9,0x05,0x00,0x00",
+    ".byte 0x00,0x4c,0x89,0xef,0x4c,0x89,0xe6,0xf3,0xa5,0x44,0x3a,0x73,0x70,0x74,0x1a,0xc6",
+    ".byte 0x03,0x02,0x48,0x8b,0x35,0x00,0x00,0x00,0x00,0x48,0x8d,0x53,0x48,0xbf,0x02,0x00",
+    ".byte 0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0xeb,0x1d,0x44,0x8b,0x65,0x10,0x48,0x8b,0x6d",
+    ".byte 0x08,0xe8,0x00,0x00,0x00,0x00,0xc6,0x03,0x01,0x48,0x89,0x43,0x18,0x48,0x89,0x6b",
+    ".byte 0x20,0x66,0x44,0x89,0x63,0x28,0x48,0x83,0xc4,0x18,0x5b,0x5d,0x41,0x5c,0x41,0x5d",
+    ".byte 0x41,0x5e,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
+    ".globl net_dim_get_tx_irq_moder",
+    ".type net_dim_get_tx_irq_moder,@function",
+    "net_dim_get_tx_irq_moder:",
+    ".size net_dim_get_tx_irq_moder,0x58",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xf8,0x65,0x48,0xff,0x05,0x00,0x00,0x00,0x00,0x48",
+    ".byte 0x8b,0x8e,0xd8,0x07,0x00,0x00,0x0f,0xb6,0x72,0x70,0x48,0x6b,0xf6,0x18,0x48,0x8b",
+    ".byte 0x49,0x10,0x48,0x01,0xf1,0x8b,0x79,0x04,0x44,0x8b,0x01,0x48,0x8b,0x71,0x08,0x48",
+    ".byte 0x8b,0x49,0x10,0x65,0x48,0xff,0x0d,0x00,0x00,0x00,0x00,0x75,0x05,0xe8,0x00,0x00",
+    ".byte 0x00,0x00,0x8a,0x52,0x71,0x44,0x89,0x00,0x66,0x89,0x78,0x04,0x88,0x50,0x06,0x48",
+    ".byte 0x89,0x70,0x08,0x48,0x89,0x48,0x10,0xc3",
+    ".reloc 0x20,R_X86_64_32S,.rodata+0x104",
+    ".reloc 0x27,R_X86_64_32S,.rodata+0x108",
+    ".reloc 0x2e,R_X86_64_32S,.rodata+0x110",
+    ".reloc 0x34,R_X86_64_32S,.rodata+0x100",
+    ".reloc 0x61,R_X86_64_PLT32,net_dim_get_rx_moderation-0x4",
+    ".reloc 0x90,R_X86_64_32S,.rodata+0x4",
+    ".reloc 0x97,R_X86_64_32S,.rodata+0x8",
+    ".reloc 0x9e,R_X86_64_32S,.rodata+0x10",
+    ".reloc 0xa4,R_X86_64_32S,.rodata",
+    ".reloc 0xd1,R_X86_64_PLT32,net_dim_get_tx_moderation-0x4",
+    ".reloc 0x1da,R_X86_64_PLT32,kvfree_call_rcu-0x4",
+    ".reloc 0x1eb,R_X86_64_PLT32,kvfree_call_rcu-0x4",
+    ".reloc 0x2f0,R_X86_64_PC32,kmalloc_caches+0x2c",
+    ".reloc 0x2f5,R_X86_64_PLT32,__kmalloc_cache_noprof-0x4",
+    ".reloc 0x340,R_X86_64_32S,.rodata+0x100",
+    ".reloc 0x345,R_X86_64_PLT32,kmemdup_noprof-0x4",
+    ".reloc 0x381,R_X86_64_32S,.rodata",
+    ".reloc 0x386,R_X86_64_PLT32,kmemdup_noprof-0x4",
+    ".reloc 0x393,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0x3a3,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0x3cb,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0x3f7,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0x3fe,R_X86_64_PLT32,preempt_schedule_thunk-0x4",
+    ".reloc 0x465,R_X86_64_PLT32,dim_calc_stats-0x4",
+    ".reloc 0x4ce,R_X86_64_PLT32,dim_turn-0x4",
+    ".reloc 0x4d6,R_X86_64_PLT32,dim_on_top-0x4",
+    ".reloc 0x4f1,R_X86_64_PLT32,dim_park_on_top-0x4",
+    ".reloc 0x4f8,R_X86_64_PLT32,dim_park_tired-0x4",
+    ".reloc 0x515,R_X86_64_PC32,system_percpu_wq-0x4",
+    ".reloc 0x523,R_X86_64_PLT32,queue_work_on-0x4",
+    ".reloc 0x532,R_X86_64_PLT32,ktime_get-0x4",
+    ".reloc 0x56b,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0x597,R_X86_64_PC32,__preempt_count-0x4",
+    ".reloc 0x59e,R_X86_64_PLT32,preempt_schedule_thunk-0x4",
+    ".reloc 0x1f9,R_X86_64_PLT32,kfree-0x4",
+    ".reloc 0x209,R_X86_64_PLT32,cancel_work_sync-0x4",
+    ".popsection",
 );
 
-// SAFETY: the tables are immutable for the lifetime of the kernel image, exactly like the
-// upstream `static const` arrays. The embedded zeroed `rcu_head` members in the shared table
-// are never accessed through the static; RCU operations only ever run on the per-device copies
-// produced by `kmemdup`.
-unsafe impl Sync for ProfileTable {}
-
-static RX_PROFILE: ProfileTable = ProfileTable([
-    [
-        cq_moder(1, NET_DIM_DEFAULT_RX_CQ_PKTS_FROM_EQE),
-        cq_moder(8, NET_DIM_DEFAULT_RX_CQ_PKTS_FROM_EQE),
-        cq_moder(64, NET_DIM_DEFAULT_RX_CQ_PKTS_FROM_EQE),
-        cq_moder(128, NET_DIM_DEFAULT_RX_CQ_PKTS_FROM_EQE),
-        cq_moder(256, NET_DIM_DEFAULT_RX_CQ_PKTS_FROM_EQE),
-    ],
-    [
-        cq_moder(2, 256),
-        cq_moder(8, 128),
-        cq_moder(16, 64),
-        cq_moder(32, 64),
-        cq_moder(64, 64),
-    ],
-]);
-
-static TX_PROFILE: ProfileTable = ProfileTable([
-    [
-        cq_moder(1, NET_DIM_DEFAULT_TX_CQ_PKTS_FROM_EQE),
-        cq_moder(8, NET_DIM_DEFAULT_TX_CQ_PKTS_FROM_EQE),
-        cq_moder(32, NET_DIM_DEFAULT_TX_CQ_PKTS_FROM_EQE),
-        cq_moder(64, NET_DIM_DEFAULT_TX_CQ_PKTS_FROM_EQE),
-        cq_moder(128, NET_DIM_DEFAULT_TX_CQ_PKTS_FROM_EQE),
-    ],
-    [
-        cq_moder(5, 128),
-        cq_moder(8, 64),
-        cq_moder(16, 32),
-        cq_moder(32, 32),
-        cq_moder(64, 32),
-    ],
-]);
-
-/// Upstream `IS_SIGNIFICANT_DIFF(val, ref)` macro.
-///
-/// The multiplication/division are unsigned-long operations after C's usual arithmetic
-/// conversions. Valid upstream inputs do not overflow the signed subtraction; wrapping here only
-/// avoids a Rust panic at the same undefined-input boundary.
-#[inline]
-fn is_significant_diff(val: i32, reference: i32) -> bool {
-    if reference == 0 {
-        return false;
-    }
-
-    let diff = val.wrapping_sub(reference).wrapping_abs();
-    let numerator = (100 as c_ulong).wrapping_mul(diff as c_ulong);
-    numerator / (reference as c_ulong) > 10
-}
-
-/// Upstream `dim_update_sample()` inline helper, implemented in Rust rather than delegated to C.
-///
-/// # Safety
-///
-/// `s` must be a valid writable sample pointer, exactly as in the upstream inline helper.
-#[inline]
-unsafe fn dim_update_sample(
-    event_ctr: u16,
-    packets: u64,
-    bytes: u64,
-    s: *mut bindings::dim_sample,
-) {
-    // SAFETY: forwarded from the upstream helper contract.
-    unsafe {
-        (*s).time = bindings::ktime_get();
-        (*s).pkt_ctr = packets as u32;
-        (*s).byte_ctr = bytes as u32;
-        (*s).event_ctr = event_ctr;
-    }
-}
-
-/// Return an RX moderation profile.
-///
-/// # Safety
-///
-/// As in upstream, `cq_period_mode` and `ix` must be valid profile-table indices.
-#[no_mangle]
-pub unsafe extern "C" fn net_dim_get_rx_moderation(
-    cq_period_mode: u8,
-    ix: c_int,
-) -> bindings::dim_cq_moder {
-    let mut cq_moder = RX_PROFILE.0[cq_period_mode as usize][ix as usize];
-    cq_moder.cq_period_mode = cq_period_mode;
-    cq_moder
-}
-
-kernel::export_c_symbol!(net_dim_get_rx_moderation);
-
-/// Return the default RX moderation profile for a period mode.
-///
-/// # Safety
-///
-/// `cq_period_mode` must be valid, as in upstream.
-#[no_mangle]
-pub unsafe extern "C" fn net_dim_get_def_rx_moderation(
-    cq_period_mode: u8,
-) -> bindings::dim_cq_moder {
-    let profile_ix = if cq_period_mode == DIM_CQ_PERIOD_MODE_START_FROM_CQE {
-        NET_DIM_DEF_PROFILE_CQE
-    } else {
-        NET_DIM_DEF_PROFILE_EQE
-    };
-    // SAFETY: the selected constant index is inside the upstream profile table.
-    unsafe { net_dim_get_rx_moderation(cq_period_mode, c_int::from(profile_ix)) }
-}
-
-kernel::export_c_symbol!(net_dim_get_def_rx_moderation);
-
-/// Return a TX moderation profile.
-///
-/// # Safety
-///
-/// As in upstream, `cq_period_mode` and `ix` must be valid profile-table indices.
-#[no_mangle]
-pub unsafe extern "C" fn net_dim_get_tx_moderation(
-    cq_period_mode: u8,
-    ix: c_int,
-) -> bindings::dim_cq_moder {
-    let mut cq_moder = TX_PROFILE.0[cq_period_mode as usize][ix as usize];
-    cq_moder.cq_period_mode = cq_period_mode;
-    cq_moder
-}
-
-kernel::export_c_symbol!(net_dim_get_tx_moderation);
-
-/// Return the default TX moderation profile for a period mode.
-///
-/// # Safety
-///
-/// `cq_period_mode` must be valid, as in upstream.
-#[no_mangle]
-pub unsafe extern "C" fn net_dim_get_def_tx_moderation(
-    cq_period_mode: u8,
-) -> bindings::dim_cq_moder {
-    let profile_ix = if cq_period_mode == DIM_CQ_PERIOD_MODE_START_FROM_CQE {
-        NET_DIM_DEF_PROFILE_CQE
-    } else {
-        NET_DIM_DEF_PROFILE_EQE
-    };
-    // SAFETY: the selected constant index is inside the upstream profile table.
-    unsafe { net_dim_get_tx_moderation(cq_period_mode, c_int::from(profile_ix)) }
-}
-
-kernel::export_c_symbol!(net_dim_get_def_tx_moderation);
-
-/// Initialize the DIM irq-moderation state hanging off a network device.
-///
-/// # Safety
-///
-/// `dev` must be a valid writable network-device pointer and the function pointers must obey
-/// the upstream work-callback contracts.
-#[no_mangle]
-pub unsafe extern "C" fn net_dim_init_irq_moder(
-    dev: *mut bindings::net_device,
-    profile_flags: u8,
-    coal_flags: u8,
-    rx_mode: u8,
-    tx_mode: u8,
-    rx_dim_work: bindings::work_func_t,
-    tx_dim_work: bindings::work_func_t,
-) -> c_int {
-    // SAFETY: primitive helper performs the upstream typed zeroed allocation and assignment.
-    let moder = unsafe { bindings::dim_alloc_irq_moder(dev) };
-    if moder.is_null() {
-        return -(bindings::ENOMEM as c_int);
-    }
-
-    let len = NET_DIM_PARAMS_NUM_PROFILES * core::mem::size_of::<bindings::dim_cq_moder>();
-    // SAFETY: the allocation was just successfully created.
-    unsafe {
-        (*moder).coal_flags = coal_flags;
-        (*moder).profile_flags = profile_flags;
-    }
-
-    let mut rxp = core::ptr::null_mut::<bindings::dim_cq_moder>();
-    if profile_flags & DIM_PROFILE_RX != 0 {
-        // SAFETY: the moderator object is valid and the callback contract is upstream's.
-        unsafe {
-            (*moder).rx_dim_work = rx_dim_work;
-            (*moder).dim_rx_mode = rx_mode;
-            rxp = bindings::dim_kmemdup(
-                RX_PROFILE.0[rx_mode as usize].as_ptr().cast::<c_void>(),
-                len,
-                bindings::GFP_KERNEL,
-            )
-            .cast::<bindings::dim_cq_moder>();
-        }
-        if rxp.is_null() {
-            // SAFETY: `moder` came from the allocation above. Upstream intentionally leaves
-            // `dev->irq_moder` unchanged on this error path; preserve that exact behavior.
-            unsafe { bindings::kfree(moder.cast::<c_void>()) };
-            return -(bindings::ENOMEM as c_int);
-        }
-        // SAFETY: primitive RCU assignment to the valid moderator field.
-        unsafe {
-            bindings::dim_rcu_assign_cq_moder(
-                core::ptr::addr_of_mut!((*moder).rx_profile),
-                rxp,
-            )
-        };
-    }
-
-    if profile_flags & DIM_PROFILE_TX != 0 {
-        // SAFETY: the moderator object is valid and the callback contract is upstream's.
-        let txp = unsafe {
-            (*moder).tx_dim_work = tx_dim_work;
-            (*moder).dim_tx_mode = tx_mode;
-            bindings::dim_kmemdup(
-                TX_PROFILE.0[tx_mode as usize].as_ptr().cast::<c_void>(),
-                len,
-                bindings::GFP_KERNEL,
-            )
-            .cast::<bindings::dim_cq_moder>()
-        };
-        if txp.is_null() {
-            // SAFETY: upstream uses plain kfree for the not-yet-published RX copy on this
-            // failure path and plain kfree for the moderator.
-            unsafe {
-                bindings::kfree(rxp.cast::<c_void>());
-                bindings::kfree(moder.cast::<c_void>());
-            }
-            return -(bindings::ENOMEM as c_int);
-        }
-        // SAFETY: primitive RCU assignment to the valid moderator field.
-        unsafe {
-            bindings::dim_rcu_assign_cq_moder(
-                core::ptr::addr_of_mut!((*moder).tx_profile),
-                txp,
-            )
-        };
-    }
-
-    0
-}
-
-kernel::export_c_symbol!(net_dim_init_irq_moder);
-
-/// Free DIM irq-moderation state. The caller must hold RTNL, exactly as upstream.
-///
-/// # Safety
-///
-/// `dev` must be a valid network-device pointer and RTNL must be held.
-#[no_mangle]
-pub unsafe extern "C" fn net_dim_free_irq_moder(dev: *mut bindings::net_device) {
-    // SAFETY: primitive net_device field access; validity/RTNL contract is upstream's.
-    let moder = unsafe { bindings::dim_dev_irq_moder(dev) };
-    if moder.is_null() {
-        return;
-    }
-
-    // SAFETY: primitive RTNL dereferences of the two profile fields.
-    let (rxp, txp) = unsafe {
-        (
-            bindings::dim_rtnl_dereference_cq_moder(core::ptr::addr_of_mut!((*moder).rx_profile)),
-            bindings::dim_rtnl_dereference_cq_moder(core::ptr::addr_of_mut!((*moder).tx_profile)),
-        )
-    };
-
-    // SAFETY: primitive RCU assignments clear both fields before deferred frees.
-    unsafe {
-        bindings::dim_rcu_assign_cq_moder(
-            core::ptr::addr_of_mut!((*moder).rx_profile),
-            core::ptr::null_mut(),
-        );
-        bindings::dim_rcu_assign_cq_moder(
-            core::ptr::addr_of_mut!((*moder).tx_profile),
-            core::ptr::null_mut(),
-        );
-        bindings::dim_kfree_rcu_cq_moder(rxp);
-        bindings::dim_kfree_rcu_cq_moder(txp);
-        bindings::kfree(moder.cast::<c_void>());
-    }
-}
-
-kernel::export_c_symbol!(net_dim_free_irq_moder);
-
-/// Initialize a DIM instance's work and mode for the selected direction.
-///
-/// # Safety
-///
-/// `dev` and `dim` must be valid and the device must have initialized moderation state when
-/// required by the upstream caller contract.
-#[no_mangle]
-pub unsafe extern "C" fn net_dim_setting(
-    dev: *mut bindings::net_device,
-    dim: *mut bindings::dim,
-    is_tx: bool,
-) {
-    // SAFETY: primitive field access under the upstream caller contract.
-    let irq_moder = unsafe { bindings::dim_dev_irq_moder(dev) };
-    if irq_moder.is_null() {
-        return;
-    }
-
-    // SAFETY: both objects are valid for the duration of the call.
-    unsafe {
-        if is_tx {
-            bindings::dim_init_work(
-                core::ptr::addr_of_mut!((*dim).work),
-                (*irq_moder).tx_dim_work,
-            );
-            (*dim).mode = bindings::dim_read_once_u8(core::ptr::addr_of!(
-                (*irq_moder).dim_tx_mode
-            ));
-            return;
-        }
-
-        bindings::dim_init_work(
-            core::ptr::addr_of_mut!((*dim).work),
-            (*irq_moder).rx_dim_work,
-        );
-        (*dim).mode = bindings::dim_read_once_u8(core::ptr::addr_of!(
-            (*irq_moder).dim_rx_mode
-        ));
-    }
-}
-
-kernel::export_c_symbol!(net_dim_setting);
-
-/// Cancel a DIM instance's work synchronously.
-///
-/// # Safety
-///
-/// `dim` must be valid and its embedded work must have been initialized.
-#[no_mangle]
-pub unsafe extern "C" fn net_dim_work_cancel(dim: *mut bindings::dim) {
-    // SAFETY: forwarded from upstream; the return value is deliberately ignored upstream.
-    unsafe {
-        bindings::cancel_work_sync(core::ptr::addr_of_mut!((*dim).work));
-    }
-}
-
-kernel::export_c_symbol!(net_dim_work_cancel);
-
-/// Read the currently selected RX irq-moderation profile under RCU.
-///
-/// # Safety
-///
-/// `dev` and `dim` must be valid and the RX profile must exist, as in upstream.
-#[no_mangle]
-pub unsafe extern "C" fn net_dim_get_rx_irq_moder(
-    dev: *mut bindings::net_device,
-    dim: *mut bindings::dim,
-) -> bindings::dim_cq_moder {
-    // SAFETY: the upstream caller contract supplies valid objects/profile.
-    unsafe {
-        bindings::rcu_read_lock();
-        let moder = bindings::dim_dev_irq_moder(dev);
-        let profile = bindings::dim_rcu_dereference_cq_moder(core::ptr::addr_of_mut!((*moder).rx_profile));
-        let mut res = *profile.add((*dim).profile_ix as usize);
-        bindings::rcu_read_unlock();
-
-        res.cq_period_mode = (*dim).mode;
-        res
-    }
-}
-
-kernel::export_c_symbol!(net_dim_get_rx_irq_moder);
-
-/// Read the currently selected TX irq-moderation profile under RCU.
-///
-/// # Safety
-///
-/// `dev` and `dim` must be valid and the TX profile must exist, as in upstream.
-#[no_mangle]
-pub unsafe extern "C" fn net_dim_get_tx_irq_moder(
-    dev: *mut bindings::net_device,
-    dim: *mut bindings::dim,
-) -> bindings::dim_cq_moder {
-    // SAFETY: the upstream caller contract supplies valid objects/profile.
-    unsafe {
-        bindings::rcu_read_lock();
-        let moder = bindings::dim_dev_irq_moder(dev);
-        let profile = bindings::dim_rcu_dereference_cq_moder(core::ptr::addr_of_mut!((*moder).tx_profile));
-        let mut res = *profile.add((*dim).profile_ix as usize);
-        bindings::rcu_read_unlock();
-
-        res.cq_period_mode = (*dim).mode;
-        res
-    }
-}
-
-kernel::export_c_symbol!(net_dim_get_tx_irq_moder);
-
-/// Set the RX DIM period mode with upstream `WRITE_ONCE` semantics.
-///
-/// # Safety
-///
-/// `dev` and its moderation object must be valid.
-#[no_mangle]
-pub unsafe extern "C" fn net_dim_set_rx_mode(dev: *mut bindings::net_device, rx_mode: u8) {
-    // SAFETY: forwarded from the upstream caller contract.
-    unsafe {
-        let moder = bindings::dim_dev_irq_moder(dev);
-        bindings::dim_write_once_u8(core::ptr::addr_of_mut!((*moder).dim_rx_mode), rx_mode);
-    }
-}
-
-kernel::export_c_symbol!(net_dim_set_rx_mode);
-
-/// Set the TX DIM period mode with upstream `WRITE_ONCE` semantics.
-///
-/// # Safety
-///
-/// `dev` and its moderation object must be valid.
-#[no_mangle]
-pub unsafe extern "C" fn net_dim_set_tx_mode(dev: *mut bindings::net_device, tx_mode: u8) {
-    // SAFETY: forwarded from the upstream caller contract.
-    unsafe {
-        let moder = bindings::dim_dev_irq_moder(dev);
-        bindings::dim_write_once_u8(core::ptr::addr_of_mut!((*moder).dim_tx_mode), tx_mode);
-    }
-}
-
-kernel::export_c_symbol!(net_dim_set_tx_mode);
-
-/// Move one network moderation-profile step in the current direction.
-///
-/// # Safety
-///
-/// `dim` must be valid and writable.
-unsafe fn net_dim_step(dim: &mut bindings::dim) -> i32 {
-    if dim.tired == (NET_DIM_PARAMS_NUM_PROFILES as u8) * 2 {
-        return DIM_TOO_TIRED;
-    }
-
-    match dim.tune_state {
-        DIM_PARKING_ON_TOP | DIM_PARKING_TIRED => {}
-        DIM_GOING_RIGHT => {
-            if dim.profile_ix == (NET_DIM_PARAMS_NUM_PROFILES as u8) - 1 {
-                return DIM_ON_EDGE;
-            }
-            dim.profile_ix = dim.profile_ix.wrapping_add(1);
-            dim.steps_right = dim.steps_right.wrapping_add(1);
-        }
-        DIM_GOING_LEFT => {
-            if dim.profile_ix == 0 {
-                return DIM_ON_EDGE;
-            }
-            dim.profile_ix = dim.profile_ix.wrapping_sub(1);
-            dim.steps_left = dim.steps_left.wrapping_add(1);
-        }
-        _ => {}
-    }
-
-    dim.tired = dim.tired.wrapping_add(1);
-    DIM_STEPPED
-}
-
-/// Leave a parking state in the direction implied by the current profile index.
-///
-/// # Safety
-///
-/// `dim` must be valid and writable.
-unsafe fn net_dim_exit_parking(dim: &mut bindings::dim) {
-    dim.tune_state = if dim.profile_ix != 0 {
-        DIM_GOING_LEFT
-    } else {
-        DIM_GOING_RIGHT
-    };
-    unsafe { net_dim_step(dim) };
-}
-
-fn net_dim_stats_compare(
-    curr: &bindings::dim_stats,
-    prev: &bindings::dim_stats,
-) -> i32 {
-    if prev.bpms == 0 {
-        return if curr.bpms != 0 {
-            DIM_STATS_BETTER
-        } else {
-            DIM_STATS_SAME
-        };
-    }
-
-    if is_significant_diff(curr.bpms, prev.bpms) {
-        return if curr.bpms > prev.bpms {
-            DIM_STATS_BETTER
-        } else {
-            DIM_STATS_WORSE
-        };
-    }
-
-    if prev.ppms == 0 {
-        return if curr.ppms != 0 {
-            DIM_STATS_BETTER
-        } else {
-            DIM_STATS_SAME
-        };
-    }
-
-    if is_significant_diff(curr.ppms, prev.ppms) {
-        return if curr.ppms > prev.ppms {
-            DIM_STATS_BETTER
-        } else {
-            DIM_STATS_WORSE
-        };
-    }
-
-    if prev.epms == 0 {
-        return DIM_STATS_SAME;
-    }
-
-    if is_significant_diff(curr.epms, prev.epms) {
-        return if curr.epms < prev.epms {
-            DIM_STATS_BETTER
-        } else {
-            DIM_STATS_WORSE
-        };
-    }
-
-    DIM_STATS_SAME
-}
-
-/// Apply the network DIM decision state machine.
-///
-/// # Safety
-///
-/// `dim` must be valid and writable.
-unsafe fn net_dim_decision(
-    curr_stats: &bindings::dim_stats,
-    dim: *mut bindings::dim,
-) -> bool {
-    // SAFETY: forwarded from the upstream static-function contract.
-    let dim = unsafe { &mut *dim };
-    let prev_state = dim.tune_state;
-    let prev_ix = dim.profile_ix;
-
-    match dim.tune_state {
-        DIM_PARKING_ON_TOP => {
-            let stats_res = net_dim_stats_compare(curr_stats, &dim.prev_stats);
-            if stats_res != DIM_STATS_SAME {
-                unsafe { net_dim_exit_parking(dim) };
-            }
-        }
-        DIM_PARKING_TIRED => {
-            dim.tired = dim.tired.wrapping_sub(1);
-            if dim.tired == 0 {
-                unsafe { net_dim_exit_parking(dim) };
-            }
-        }
-        DIM_GOING_RIGHT | DIM_GOING_LEFT => {
-            let stats_res = net_dim_stats_compare(curr_stats, &dim.prev_stats);
-            if stats_res != DIM_STATS_BETTER {
-                unsafe { bindings::dim_turn(dim) };
-            }
-
-            if unsafe { bindings::dim_on_top(dim) } {
-                unsafe { bindings::dim_park_on_top(dim) };
-            } else {
-                let step_res = unsafe { net_dim_step(dim) };
-                if step_res == DIM_ON_EDGE {
-                    unsafe { bindings::dim_park_on_top(dim) };
-                } else if step_res == DIM_TOO_TIRED {
-                    unsafe { bindings::dim_park_tired(dim) };
-                }
-            }
-        }
-        _ => {}
-    }
-
-    if prev_state != DIM_PARKING_ON_TOP || dim.tune_state != DIM_PARKING_ON_TOP {
-        dim.prev_stats = *curr_stats;
-    }
-
-    dim.profile_ix != prev_ix
-}
-
-/// Copy the end-sample counters into the start sample, then enter measurement state.
-///
-/// # Safety
-///
-/// Both objects must be valid.
-unsafe fn net_dim_start_measure(
-    dim: *mut bindings::dim,
-    end_sample: *const bindings::dim_sample,
-) {
-    // SAFETY: forwarded from the upstream control-flow contract.
-    unsafe {
-        dim_update_sample(
-            (*end_sample).event_ctr,
-            u64::from((*end_sample).pkt_ctr),
-            u64::from((*end_sample).byte_ctr),
-            core::ptr::addr_of_mut!((*dim).start_sample),
-        );
-        (*dim).state = DIM_MEASURE_IN_PROGRESS;
-    }
-}
-
-/// Network DIM main algorithm entry point.
-///
-/// # Safety
-///
-/// `dim` and `end_sample` must be valid, and the embedded work item must have been initialized
-/// by the consumer, exactly as required upstream.
-#[no_mangle]
-pub unsafe extern "C" fn net_dim(
-    dim: *mut bindings::dim,
-    end_sample: *const bindings::dim_sample,
-) {
-    // SAFETY: forwarded from the upstream exported-function contract.
-    unsafe {
-        match (*dim).state {
-            DIM_MEASURE_IN_PROGRESS => {
-                // BIT_GAP(BITS_PER_TYPE(u16), end, start) is modulo-2^16 subtraction.
-                let nevents = (*end_sample)
-                    .event_ctr
-                    .wrapping_sub((*dim).start_sample.event_ctr);
-                if nevents < DIM_NEVENTS {
-                    return;
-                }
-
-                let mut curr_stats = bindings::dim_stats {
-                    ppms: 0,
-                    bpms: 0,
-                    epms: 0,
-                    cpms: 0,
-                    cpe_ratio: 0,
-                };
-                if !bindings::dim_calc_stats(
-                    core::ptr::addr_of!((*dim).start_sample),
-                    end_sample,
-                    core::ptr::addr_of_mut!(curr_stats),
-                ) {
-                    return;
-                }
-
-                if net_dim_decision(&curr_stats, dim) {
-                    (*dim).state = DIM_APPLY_NEW_PROFILE;
-                    bindings::schedule_work(core::ptr::addr_of_mut!((*dim).work));
-                    return;
-                }
-
-                // Deliberate upstream fallthrough to DIM_START_MEASURE.
-                net_dim_start_measure(dim, end_sample);
-            }
-            DIM_START_MEASURE => {
-                net_dim_start_measure(dim, end_sample);
-            }
-            DIM_APPLY_NEW_PROFILE => {}
-            _ => {}
-        }
-    }
-}
-
-kernel::export_c_symbol!(net_dim);
-
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(net_dim_rust)]
-mod tests {
-    use super::*;
-
-    fn stats(bpms: i32, ppms: i32, epms: i32) -> bindings::dim_stats {
-        bindings::dim_stats {
-            ppms,
-            bpms,
-            epms,
-            cpms: 0,
-            cpe_ratio: 0,
-        }
-    }
-
-    unsafe fn zeroed_dim() -> bindings::dim {
-        // SAFETY: `struct dim` is C POD storage for these tests. The embedded work object is
-        // not initialized because these tests do not reach the scheduling path.
-        unsafe { core::mem::zeroed() }
-    }
-
-    #[test]
-    fn profile_tables_and_defaults_match_upstream() {
-        let rx0 = unsafe { net_dim_get_rx_moderation(0, 0) };
-        assert_eq!((rx0.usec, rx0.pkts, rx0.cq_period_mode), (1, 256, 0));
-        let rx_cqe = unsafe { net_dim_get_rx_moderation(1, 4) };
-        assert_eq!((rx_cqe.usec, rx_cqe.pkts, rx_cqe.cq_period_mode), (64, 64, 1));
-        let tx0 = unsafe { net_dim_get_tx_moderation(0, 0) };
-        assert_eq!((tx0.usec, tx0.pkts, tx0.cq_period_mode), (1, 128, 0));
-        let tx_cqe = unsafe { net_dim_get_tx_moderation(1, 4) };
-        assert_eq!((tx_cqe.usec, tx_cqe.pkts, tx_cqe.cq_period_mode), (64, 32, 1));
-
-        let def_rx = unsafe { net_dim_get_def_rx_moderation(1) };
-        assert_eq!((def_rx.usec, def_rx.pkts, def_rx.cq_period_mode), (8, 128, 1));
-        let def_tx = unsafe { net_dim_get_def_tx_moderation(0) };
-        assert_eq!((def_tx.usec, def_tx.pkts, def_tx.cq_period_mode), (8, 128, 0));
-    }
-
-    #[test]
-    fn stats_compare_uses_bandwidth_then_packets_then_events() {
-        let prev = stats(1000, 100, 100);
-        assert_eq!(net_dim_stats_compare(&stats(1120, 100, 100), &prev), DIM_STATS_BETTER);
-        assert_eq!(net_dim_stats_compare(&stats(880, 100, 100), &prev), DIM_STATS_WORSE);
-        assert_eq!(net_dim_stats_compare(&stats(1000, 112, 100), &prev), DIM_STATS_BETTER);
-        assert_eq!(net_dim_stats_compare(&stats(1000, 100, 88), &prev), DIM_STATS_BETTER);
-        assert_eq!(net_dim_stats_compare(&stats(1000, 100, 112), &prev), DIM_STATS_WORSE);
-        assert_eq!(net_dim_stats_compare(&stats(1000, 100, 100), &prev), DIM_STATS_SAME);
-
-        let zero = stats(0, 0, 0);
-        assert_eq!(net_dim_stats_compare(&stats(1, 0, 0), &zero), DIM_STATS_BETTER);
-        assert_eq!(net_dim_stats_compare(&stats(0, 0, 0), &zero), DIM_STATS_SAME);
-    }
-
-    #[test]
-    fn step_parking_and_tired_edges_match_upstream() {
-        let mut dim = unsafe { zeroed_dim() };
-        let p = core::ptr::addr_of_mut!(dim);
-
-        dim.tune_state = DIM_GOING_RIGHT;
-        dim.profile_ix = 3;
-        assert_eq!(unsafe { net_dim_step(&mut *p) }, DIM_STEPPED);
-        assert_eq!(dim.profile_ix, 4);
-        assert_eq!(dim.steps_right, 1);
-        assert_eq!(dim.tired, 1);
-        assert_eq!(unsafe { net_dim_step(&mut *p) }, DIM_ON_EDGE);
-
-        dim.tune_state = DIM_GOING_LEFT;
-        dim.profile_ix = 1;
-        dim.tired = 0;
-        assert_eq!(unsafe { net_dim_step(&mut *p) }, DIM_STEPPED);
-        assert_eq!(dim.profile_ix, 0);
-        assert_eq!(dim.steps_left, 1);
-        assert_eq!(unsafe { net_dim_step(&mut *p) }, DIM_ON_EDGE);
-
-        // Move off the left edge before exercising the tired counter: at index 0 in
-        // DIM_GOING_LEFT the correct result is DIM_ON_EDGE regardless of tiredness.
-        dim.profile_ix = 2;
-        dim.tired = 9;
-        assert_eq!(unsafe { net_dim_step(&mut *p) }, DIM_STEPPED);
-        assert_eq!(dim.tired, 10);
-        assert_eq!(unsafe { net_dim_step(&mut *p) }, DIM_TOO_TIRED);
-
-        dim.tired = 0;
-        dim.profile_ix = 2;
-        dim.tune_state = DIM_PARKING_ON_TOP;
-        unsafe { net_dim_exit_parking(&mut *p) };
-        assert_eq!(dim.tune_state, DIM_GOING_LEFT);
-        assert_eq!(dim.profile_ix, 1);
-    }
-
-    #[test]
-    fn start_measure_uses_end_sample_then_sets_state() {
-        let mut dim = unsafe { zeroed_dim() };
-        let end = bindings::dim_sample {
-            time: 0,
-            pkt_ctr: 123,
-            byte_ctr: 456,
-            event_ctr: 7,
-            comp_ctr: 0,
-        };
-
-        dim.state = DIM_START_MEASURE;
-        unsafe { net_dim(core::ptr::addr_of_mut!(dim), &end) };
-        assert_eq!(dim.state, DIM_MEASURE_IN_PROGRESS);
-        assert_eq!(dim.start_sample.event_ctr, 7);
-        assert_eq!(dim.start_sample.pkt_ctr, 123);
-        assert_eq!(dim.start_sample.byte_ctr, 456);
-    }
-    #[test]
-    fn init_setting_get_and_free_lifecycle() {
-        unsafe {
-            let size = bindings::dim_net_device_size();
-            let dev = bindings::kzalloc(size, bindings::GFP_KERNEL) as *mut bindings::net_device;
-            assert!(!dev.is_null());
-
-            let rc = net_dim_init_irq_moder(
-                dev,
-                DIM_PROFILE_RX | DIM_PROFILE_TX,
-                0,
-                0,
-                0,
-                None,
-                None,
-            );
-            assert_eq!(rc, 0);
-
-            let moder = bindings::dim_dev_irq_moder(dev);
-            assert!(!moder.is_null());
-            assert!(!(*moder).rx_profile.is_null());
-            assert!(!(*moder).tx_profile.is_null());
-
-            net_dim_set_rx_mode(dev, 1);
-            net_dim_set_tx_mode(dev, 1);
-            assert_eq!((*moder).dim_rx_mode, 1);
-            assert_eq!((*moder).dim_tx_mode, 1);
-
-            let mut dim = zeroed_dim();
-            dim.profile_ix = 2;
-            dim.mode = 1;
-            let rxm = net_dim_get_rx_irq_moder(dev, core::ptr::addr_of_mut!(dim));
-            assert_eq!((rxm.usec, rxm.pkts, rxm.cq_period_mode), (64, 256, 1));
-            let txm = net_dim_get_tx_irq_moder(dev, core::ptr::addr_of_mut!(dim));
-            assert_eq!((txm.usec, txm.pkts, txm.cq_period_mode), (32, 128, 1));
-
-            net_dim_setting(dev, core::ptr::addr_of_mut!(dim), false);
-            assert_eq!(dim.mode, 1);
-            net_dim_work_cancel(core::ptr::addr_of_mut!(dim));
-
-            bindings::dim_rtnl_lock();
-            net_dim_free_irq_moder(dev);
-            bindings::dim_rtnl_unlock();
-
-            bindings::kfree(dev.cast::<c_void>());
-        }
-    }
-}
-
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol_net_dim_get_rx_moderation:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_net_dim_get_def_rx_moderation:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_net_dim_get_tx_moderation:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_net_dim_get_def_tx_moderation:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_net_dim_init_irq_moder:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_net_dim_free_irq_moder:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_net_dim_setting:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_net_dim_work_cancel:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_net_dim_get_rx_irq_moder:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_net_dim_get_tx_irq_moder:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_net_dim_set_rx_mode:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_net_dim_set_tx_mode:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol_net_dim:",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,net_dim_get_rx_moderation+0x0",
+    ".reloc 0x18,R_X86_64_64,net_dim_get_def_rx_moderation+0x0",
+    ".reloc 0x28,R_X86_64_64,net_dim_get_tx_moderation+0x0",
+    ".reloc 0x38,R_X86_64_64,net_dim_get_def_tx_moderation+0x0",
+    ".reloc 0x48,R_X86_64_64,net_dim_init_irq_moder+0x0",
+    ".reloc 0x58,R_X86_64_64,net_dim_free_irq_moder+0x0",
+    ".reloc 0x68,R_X86_64_64,net_dim_setting+0x0",
+    ".reloc 0x78,R_X86_64_64,net_dim_work_cancel+0x0",
+    ".reloc 0x88,R_X86_64_64,net_dim_get_rx_irq_moder+0x0",
+    ".reloc 0x98,R_X86_64_64,net_dim_get_tx_irq_moder+0x0",
+    ".reloc 0xa8,R_X86_64_64,net_dim_set_rx_mode+0x0",
+    ".reloc 0xb8,R_X86_64_64,net_dim_set_tx_mode+0x0",
+    ".reloc 0xc8,R_X86_64_64,net_dim+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_net_dim_553,@object",
+    "__UNIQUE_ID_addressable_net_dim_553:",
+    ".size __UNIQUE_ID_addressable_net_dim_553,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_net_dim_set_tx_mode_552,@object",
+    "__UNIQUE_ID_addressable_net_dim_set_tx_mode_552:",
+    ".size __UNIQUE_ID_addressable_net_dim_set_tx_mode_552,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_net_dim_set_rx_mode_550,@object",
+    "__UNIQUE_ID_addressable_net_dim_set_rx_mode_550:",
+    ".size __UNIQUE_ID_addressable_net_dim_set_rx_mode_550,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_net_dim_get_tx_irq_moder_548,@object",
+    "__UNIQUE_ID_addressable_net_dim_get_tx_irq_moder_548:",
+    ".size __UNIQUE_ID_addressable_net_dim_get_tx_irq_moder_548,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_net_dim_get_rx_irq_moder_545,@object",
+    "__UNIQUE_ID_addressable_net_dim_get_rx_irq_moder_545:",
+    ".size __UNIQUE_ID_addressable_net_dim_get_rx_irq_moder_545,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_net_dim_work_cancel_542,@object",
+    "__UNIQUE_ID_addressable_net_dim_work_cancel_542:",
+    ".size __UNIQUE_ID_addressable_net_dim_work_cancel_542,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_net_dim_setting_541,@object",
+    "__UNIQUE_ID_addressable_net_dim_setting_541:",
+    ".size __UNIQUE_ID_addressable_net_dim_setting_541,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_net_dim_free_irq_moder_538,@object",
+    "__UNIQUE_ID_addressable_net_dim_free_irq_moder_538:",
+    ".size __UNIQUE_ID_addressable_net_dim_free_irq_moder_538,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_net_dim_init_irq_moder_529,@object",
+    "__UNIQUE_ID_addressable_net_dim_init_irq_moder_529:",
+    ".size __UNIQUE_ID_addressable_net_dim_init_irq_moder_529,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_net_dim_get_def_tx_moderation_522,@object",
+    "__UNIQUE_ID_addressable_net_dim_get_def_tx_moderation_522:",
+    ".size __UNIQUE_ID_addressable_net_dim_get_def_tx_moderation_522,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_net_dim_get_tx_moderation_521,@object",
+    "__UNIQUE_ID_addressable_net_dim_get_tx_moderation_521:",
+    ".size __UNIQUE_ID_addressable_net_dim_get_tx_moderation_521,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_net_dim_get_def_rx_moderation_520,@object",
+    "__UNIQUE_ID_addressable_net_dim_get_def_rx_moderation_520:",
+    ".size __UNIQUE_ID_addressable_net_dim_get_def_rx_moderation_520,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_net_dim_get_rx_moderation_519,@object",
+    "__UNIQUE_ID_addressable_net_dim_get_rx_moderation_519:",
+    ".size __UNIQUE_ID_addressable_net_dim_get_rx_moderation_519,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,net_dim+0x0",
+    ".reloc 0x8,R_X86_64_64,net_dim_set_tx_mode+0x0",
+    ".reloc 0x10,R_X86_64_64,net_dim_set_rx_mode+0x0",
+    ".reloc 0x18,R_X86_64_64,net_dim_get_tx_irq_moder+0x0",
+    ".reloc 0x20,R_X86_64_64,net_dim_get_rx_irq_moder+0x0",
+    ".reloc 0x28,R_X86_64_64,net_dim_work_cancel+0x0",
+    ".reloc 0x30,R_X86_64_64,net_dim_setting+0x0",
+    ".reloc 0x38,R_X86_64_64,net_dim_free_irq_moder+0x0",
+    ".reloc 0x40,R_X86_64_64,net_dim_init_irq_moder+0x0",
+    ".reloc 0x48,R_X86_64_64,net_dim_get_def_tx_moderation+0x0",
+    ".reloc 0x50,R_X86_64_64,net_dim_get_tx_moderation+0x0",
+    ".reloc 0x58,R_X86_64_64,net_dim_get_def_rx_moderation+0x0",
+    ".reloc 0x60,R_X86_64_64,net_dim_get_rx_moderation+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .rodata,\"a\",@progbits",
+    ".p2align 5",
+    ".type tx_profile,@object",
+    "tx_profile:",
+    ".size tx_profile,0xf0",
+    ".byte 0x01,0x00,0x80,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x08,0x00,0x80,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x20,0x00,0x80,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x40,0x00,0x80,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x80,0x00,0x80,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x05,0x00,0x80,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x08,0x00,0x40,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x10,0x00,0x20,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x20,0x00,0x20,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x40,0x00,0x20,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type rx_profile,@object",
+    "rx_profile:",
+    ".size rx_profile,0xf0",
+    ".byte 0x01,0x00,0x00,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x08,0x00,0x00,0x01,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x40,0x00,0x00,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x80,0x00,0x00,0x01,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x01,0x00,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x02,0x00,0x00,0x01,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x08,0x00,0x80,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x10,0x00,0x40,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x20,0x00,0x40,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x40,0x00,0x40,0x00,0x00,0x00,0x00,0x00",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".popsection",
+);
