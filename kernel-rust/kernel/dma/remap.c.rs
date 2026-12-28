@@ -33,8 +33,9 @@ extern "C" {
             prot: bindings::pgprot_t) -> *mut c_void;
     fn vunmap(addr: *const c_void);
     fn kvfree(addr: *const c_void);
-    // established whole-composition shim: exact kvmalloc primitive chain
-    fn rust_helper_kvmalloc(size: usize, flags: bindings::gfp_t) -> *mut c_void;
+    // exact inline composition: kvmalloc→__kvmalloc_node_noprof, oracle-verified
+    // argument order (rdi=size, esi=1, edx=flags, ecx=node) — regset precedent.
+    fn __kvmalloc_node_noprof(size: usize, one: c_int, flags: c_int, node: c_int) -> *mut c_void;
 }
 
 const VM_DMA_COHERENT: c_ulong = 0x00000010;
@@ -61,7 +62,9 @@ struct vm_struct_c {
 /// (the default_gfp() resolution with no variadic argument).
 unsafe fn kvmalloc_page_ptr_array(count: usize) -> *mut *mut bindings::page {
     let bytes = count.saturating_mul(core::mem::size_of::<*mut bindings::page>());
-    unsafe { rust_helper_kvmalloc(bytes, bindings::GFP_KERNEL) as *mut *mut bindings::page }
+    // oracle-verified flags 0xcc0 (GFP_KERNEL without ZERO — kvmalloc not
+    // kzalloc) and NUMA_NO_NODE=-1 — exact composition.
+    unsafe { __kvmalloc_node_noprof(bytes, 1, 0xcc0, -1) as *mut *mut bindings::page }
 }
 
 /// Find the pages backing a dma-coherent vmalloc area.

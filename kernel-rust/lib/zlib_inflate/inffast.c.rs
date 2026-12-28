@@ -141,14 +141,6 @@ const _: () = assert!(core::mem::offset_of!(CodeEntry, op) == 0);
 const _: () = assert!(core::mem::offset_of!(CodeEntry, bits) == 1);
 const _: () = assert!(core::mem::offset_of!(CodeEntry, val) == 2);
 
-/// Read one decoding-table entry.
-#[inline(always)]
-unsafe fn read_code(entry: *const CodeEntry) -> CodeEntry {
-    // SAFETY: inflate decoding tables are arrays of four-byte `code` entries
-    // with at least two-byte alignment, exactly matching `CodeEntry`.
-    unsafe { core::ptr::read(entry) }
-}
-
 /// Exact upstream `inflate_fast` semantics.
 ///
 /// Decode literal, length, and distance codes until end-of-block, insufficient
@@ -203,7 +195,7 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                 in_ = in_.add(1);
                 bits = bits.wrapping_add(8);
             }
-            this = read_code(lcode.add((hold as u32 & lmask) as usize));
+            this = *lcode.add((hold as u32 & lmask) as usize);
             'dolen: loop {
                 op = this.bits as u32;
                 hold = hold.wrapping_shr(op);
@@ -237,7 +229,7 @@ pub unsafe extern "C" fn inflate_fast(strm: *mut c_void, start: u32) {
                         in_ = in_.add(1);
                         bits = bits.wrapping_add(8);
                     }
-                    this = read_code(dcode.add((hold as u32 & dmask) as usize));
+                    this = *dcode.add((hold as u32 & dmask) as usize);
                     /* dodist: */
                     loop {
                         op = this.bits as u32;
