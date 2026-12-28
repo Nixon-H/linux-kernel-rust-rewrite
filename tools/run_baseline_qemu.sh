@@ -22,16 +22,24 @@ if ! command -v qemu-system-x86_64 >/dev/null 2>&1; then
     echo "qemu-system-x86_64 is required" >&2
     exit 2
 fi
-if ! command -v busybox >/dev/null 2>&1; then
-    echo "busybox is required" >&2
+# The initramfs does not contain a dynamic linker or libc.  Use the project's
+# static busybox build rather than whatever busybox happens to be in PATH:
+# host busybox is commonly dynamically linked, and executing it then fails with
+# ENOENT for its missing ELF interpreter before userspace ever starts.
+BUSYBOX=${BUSYBOX:-/home/nixon/kernel-build-env/bin/busybox-static}
+if [ ! -x "$BUSYBOX" ]; then
+    echo "static busybox missing or not executable: $BUSYBOX" >&2
+    exit 2
+fi
+
+GENCPIO=${GENCPIO:-/home/nixon/kernel-build-env/build/usr/gen_init_cpio}
+if [ ! -x "$GENCPIO" ]; then
+    echo "gen_init_cpio missing or not executable: $GENCPIO" >&2
     exit 2
 fi
 
 ROOT=$(mktemp -d /tmp/baseline-initramfs.XXXXXX)
 trap 'rm -rf "$ROOT"' EXIT
-mkdir -p "$ROOT"/{bin,sbin,proc,sys,dev}
-cp "$(command -v busybox)" "$ROOT/bin/busybox"
-ln -s busybox "$ROOT/bin/sh"
 cat > "$ROOT/init" <<'EOF_INIT'
 #!/bin/sh
 /bin/busybox --install -s /bin
@@ -45,17 +53,21 @@ echo INITRAMFS_TESTS_COMPLETE
 poweroff -f
 EOF_INIT
 chmod +x "$ROOT/init"
-if [ "$(id -u)" -eq 0 ]; then
-    mknod -m 622 "$ROOT/dev/console" c 5 1
-    mknod -m 666 "$ROOT/dev/null" c 1 3
-else
-    sudo -n mknod -m 622 "$ROOT/dev/console" c 5 1
-    sudo -n mknod -m 666 "$ROOT/dev/null" c 1 3
-fi
-(
-    cd "$ROOT"
-    find . -print0 | cpio --null -o --format=newc 2>/dev/null | gzip -9
-) > "$ROOT.initramfs"
+# gen_init_cpio encodes device nodes in the archive without requiring root or
+# passwordless sudo on the host.
+{
+    echo 'dir /bin 0755 0 0'
+    echo 'dir /sbin 0755 0 0'
+    echo 'dir /proc 0755 0 0'
+    echo 'dir /sys 0755 0 0'
+    echo 'dir /dev 0755 0 0'
+    echo 'nod /dev/console 0622 0 0 c 5 1'
+    echo 'nod /dev/null 0666 0 0 c 1 3'
+    echo "file /init $ROOT/init 0755 0 0"
+    echo "file /bin/busybox $BUSYBOX 0755 0 0"
+    echo 'slink /bin/sh busybox 0755 0 0'
+} > "$ROOT/spec"
+"$GENCPIO" "$ROOT/spec" | gzip -9 > "$ROOT.initramfs"
 
 set +e
 timeout "$TIMEOUT_SECONDS" qemu-system-x86_64 \
@@ -63,7 +75,7 @@ timeout "$TIMEOUT_SECONDS" qemu-system-x86_64 \
     -m "$MEMORY_MB" -smp "$SMP_COUNT" \
     -kernel "$BZIMAGE" \
     -initrd "$ROOT.initramfs" \
-    -append "console=ttyS0,115200 loglevel=7 panic=-1" \
+    -append "console=ttyS0,115200 loglevel=7 panic=-1 ${EXTRA_CMDLINE:-}" \
     -nographic -no-reboot \
     </dev/null > "$LOG" 2>&1
 qemu_rc=$?
