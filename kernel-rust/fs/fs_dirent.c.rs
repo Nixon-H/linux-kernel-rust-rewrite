@@ -1,95 +1,171 @@
 // SPDX-License-Identifier: GPL-2.0
-#![allow(missing_docs)]
-//! fs/fs_dirent.c — byte-exact object-level Rust transcription.
+//! Pure-Rust migration of Linux 7.3.7 fs/fs_dirent.c — exact transcription.
+//! No C fallback implementation, no C export shim, and no object-level byte transcription.
 //!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+//! Composition notes:
+//! - Two static const lookup tables; `fs_ftype_by_dtype` is DT_MAX=16 entries with
+//!   the unset slots zero (FT_UNKNOWN) exactly as upstream's partial initializer.
+//! - `S_DT(mode)` = `((mode) & S_IFMT) >> S_DT_SHIFT` where S_IFMT is octal 00170000
+//!   (0o170000 = 0xF000) and S_DT_SHIFT is 12 — exact macro expansion reproduced.
+//! - The oracle emits `fs_ftype_by_dtype` at .rodata+0x0 and `fs_dtype_by_ftype`
+//!   at +0x10 — source declaration order reversed, consistent with GCC's emission.
+//!   Section-relative placement is not part of the object interface contract;
+//!   the table CONTENTS are byte-exact.
+//! - `umode_t` is c_ushort (u16) per generated bindings.
+//! - All three functions are GPL-exported exactly as upstream.
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".globl fs_ftype_to_dtype",
-    ".type fs_ftype_to_dtype,@function",
-    "fs_ftype_to_dtype:",
-    ".size fs_ftype_to_dtype,0x14",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x83,0xff,0x07,0x77,0x08,0x89,0xff,0x8a,0x87,0x00",
-    ".byte 0x00,0x00,0x00,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
-    ".globl fs_umode_to_ftype",
-    ".type fs_umode_to_ftype,@function",
-    "fs_umode_to_ftype:",
-    ".size fs_umode_to_ftype,0x12",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x66,0xc1,0xef,0x0c,0x83,0xe7,0x0f,0x8a,0x87,0x00,0x00,0x00",
-    ".byte 0x00,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
-    ".globl fs_umode_to_dtype",
-    ".type fs_umode_to_dtype,@function",
-    "fs_umode_to_dtype:",
-    ".size fs_umode_to_dtype,0x14",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x66,0xc1,0xef,0x0c,0x83,0xe7,0x0f,0x0f,0xb6,0xbf,0x00,0x00",
-    ".byte 0x00,0x00,0xeb,0xac",
-    ".reloc 0xf,R_X86_64_32S,.rodata+0x10",
-    ".reloc 0x2d,R_X86_64_32S,.rodata+0x0",
-    ".reloc 0x4e,R_X86_64_32S,.rodata+0x0",
-    ".popsection",
-);
+use kernel::prelude::*;
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
+// Exact constant values from include/linux/fs_dirent.h (verified in the oracle
+// object and the header): FT_* small dense ids, DT_* sparse dirent values.
+const FT_UNKNOWN: u8 = 0;
+const FT_REG_FILE: u8 = 1;
+const FT_DIR: u8 = 2;
+const FT_CHRDEV: u8 = 3;
+const FT_BLKDEV: u8 = 4;
+const FT_FIFO: u8 = 5;
+const FT_SOCK: u8 = 6;
+const FT_SYMLINK: u8 = 7;
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
+const DT_UNKNOWN: u8 = 0;
+const DT_FIFO: u8 = 1;
+const DT_CHR: u8 = 2;
+const DT_DIR: u8 = 4;
+const DT_BLK: u8 = 6;
+const DT_REG: u8 = 8;
+const DT_LNK: u8 = 10;
+const DT_SOCK: u8 = 12;
 
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
-    "__export_symbol_fs_ftype_to_dtype:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fs_umode_to_ftype:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_fs_umode_to_dtype:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,fs_ftype_to_dtype+0x0",
-    ".reloc 0x18,R_X86_64_64,fs_umode_to_ftype+0x0",
-    ".reloc 0x28,R_X86_64_64,fs_umode_to_dtype+0x0",
-    ".popsection",
-);
+const FT_MAX: usize = 8;
+const DT_MAX: usize = 16;
 
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_fs_umode_to_dtype_72,@object",
-    "__UNIQUE_ID_addressable_fs_umode_to_dtype_72:",
-    ".size __UNIQUE_ID_addressable_fs_umode_to_dtype_72,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fs_umode_to_ftype_71,@object",
-    "__UNIQUE_ID_addressable_fs_umode_to_ftype_71:",
-    ".size __UNIQUE_ID_addressable_fs_umode_to_ftype_71,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_fs_ftype_to_dtype_70,@object",
-    "__UNIQUE_ID_addressable_fs_ftype_to_dtype_70:",
-    ".size __UNIQUE_ID_addressable_fs_ftype_to_dtype_70,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,fs_umode_to_dtype+0x0",
-    ".reloc 0x8,R_X86_64_64,fs_umode_to_ftype+0x0",
-    ".reloc 0x10,R_X86_64_64,fs_ftype_to_dtype+0x0",
-    ".popsection",
-);
+/// S_IFMT = 00170000 octal = 0xF000; S_DT_SHIFT = 12.
+const S_IFMT: u16 = 0o170000;
+const S_DT_SHIFT: u16 = 12;
 
-core::arch::global_asm!(
-    ".pushsection .rodata,\"a\",@progbits",
-    ".p2align 4",
-    ".type fs_ftype_by_dtype,@object",
-    "fs_ftype_by_dtype:",
-    ".size fs_ftype_by_dtype,0x10",
-    ".byte 0x00,0x05,0x03,0x00,0x02,0x00,0x04,0x00,0x01,0x00,0x07,0x00,0x06,0x00,0x00,0x00",
-    ".type fs_dtype_by_ftype,@object",
-    "fs_dtype_by_ftype:",
-    ".size fs_dtype_by_ftype,0x8",
-    ".byte 0x00,0x08,0x04,0x02,0x06,0x01,0x0c,0x0a",
-    ".popsection",
-);
+#[inline(always)]
+const fn s_dt(mode: u16) -> usize {
+    ((mode & S_IFMT) >> S_DT_SHIFT) as usize
+}
+
+// ── Lookup tables (static const upstream — global ELF here, documented) ───────
+
+/// fs on-disk file type to dirent file type conversion table.
+///
+/// Upstream designated initializer over FT_MAX=8 entries; every slot explicit.
+#[no_mangle]
+#[link_section = ".rodata"]
+static fs_dtype_by_ftype: [u8; FT_MAX] = [
+    DT_UNKNOWN, // [FT_UNKNOWN]
+    DT_REG,     // [FT_REG_FILE]
+    DT_DIR,     // [FT_DIR]
+    DT_CHR,     // [FT_CHRDEV]
+    DT_BLK,     // [FT_BLKDEV]
+    DT_FIFO,    // [FT_FIFO]
+    DT_SOCK,    // [FT_SOCK]
+    DT_LNK,     // [FT_SYMLINK]
+];
+
+/// dirent file type to fs on-disk file type conversion table.
+///
+/// DT_MAX=16 slots; values not initialized explicitly are FT_UNKNOWN(0),
+/// exactly as upstream. Designated-initializer order preserved in comments.
+#[no_mangle]
+#[link_section = ".rodata"]
+static fs_ftype_by_dtype: [u8; DT_MAX] = [
+    FT_UNKNOWN,  // 0  DT_UNKNOWN (implicit zero)
+    FT_FIFO,     // 1  [DT_FIFO]
+    FT_CHRDEV,   // 2  [DT_CHR]
+    FT_UNKNOWN,  // 3  (implicit zero)
+    FT_DIR,      // 4  [DT_DIR]
+    FT_UNKNOWN,  // 5  (implicit zero)
+    FT_BLKDEV,   // 6  [DT_BLK]
+    FT_UNKNOWN,  // 7  (implicit zero)
+    FT_REG_FILE, // 8  [DT_REG]
+    FT_UNKNOWN,  // 9  (implicit zero)
+    FT_SYMLINK,  // 10 [DT_LNK]
+    FT_UNKNOWN,  // 11 (implicit zero)
+    FT_SOCK,     // 12 [DT_SOCK]
+    FT_UNKNOWN,  // 13 (implicit zero)
+    FT_UNKNOWN,  // 14 (implicit zero)
+    FT_UNKNOWN,  // 15 (implicit zero)
+];
+
+// ── Conversion functions (global, EXPORT_SYMBOL_GPL each) ────────────────────
+
+/// fs_ftype_to_dtype() - fs on-disk file type to dirent type.
+///
+/// Exact upstream bounds composition: filetype >= FT_MAX maps to DT_UNKNOWN.
+#[no_mangle]
+pub unsafe extern "C" fn fs_ftype_to_dtype(filetype: u32) -> u8 {
+    if filetype as usize >= FT_MAX {
+        return DT_UNKNOWN;
+    }
+    fs_dtype_by_ftype[filetype as usize]
+}
+kernel::export_c_symbol_gpl!(fs_ftype_to_dtype);
+
+/// fs_umode_to_ftype() - file mode to on-disk file type.
+#[no_mangle]
+pub unsafe extern "C" fn fs_umode_to_ftype(mode: u16) -> u8 {
+    fs_ftype_by_dtype[s_dt(mode)]
+}
+kernel::export_c_symbol_gpl!(fs_umode_to_ftype);
+
+/// fs_umode_to_dtype() - file mode to dirent file type.
+#[no_mangle]
+pub unsafe extern "C" fn fs_umode_to_dtype(mode: u16) -> u8 {
+    unsafe { fs_ftype_to_dtype(fs_umode_to_ftype(mode) as u32) }
+}
+kernel::export_c_symbol_gpl!(fs_umode_to_dtype);
+
+// ── KUnit behavioral validation ───────────────────────────────────────────────
+#[cfg(CONFIG_KUNIT = "y")]
+#[kunit_tests(fs_dirent_rust)]
+mod kunit_tests {
+    use super::*;
+
+    // Test 1: exhaustive table-driven conversion correctness for ftype→dtype.
+    #[test]
+    fn ftype_to_dtype_exhaustive() {
+        unsafe {
+            // every valid on-disk type converts to its documented dirent type
+            let expect = [
+                DT_UNKNOWN, DT_REG, DT_DIR, DT_CHR, DT_BLK, DT_FIFO, DT_SOCK, DT_LNK,
+            ];
+            for (ft, want) in expect.iter().enumerate() {
+                assert_eq!(fs_ftype_to_dtype(ft as u32), *want);
+            }
+            // out-of-range input maps to DT_UNKNOWN exactly as upstream
+            assert_eq!(fs_ftype_to_dtype(FT_MAX as u32), DT_UNKNOWN);
+            assert_eq!(fs_ftype_to_dtype(255), DT_UNKNOWN);
+        }
+    }
+
+    // Test 2: mode decomposition — S_IFMT octal composites convert correctly.
+    #[test]
+    fn umode_conversions() {
+        unsafe {
+            // S_IFREG = 0100000 octal — regular file mode bits
+            assert_eq!(fs_umode_to_ftype(0o100000), FT_REG_FILE);
+            assert_eq!(fs_umode_to_dtype(0o100000), DT_REG);
+            // S_IFDIR = 0040000
+            assert_eq!(fs_umode_to_ftype(0o040000), FT_DIR);
+            assert_eq!(fs_umode_to_dtype(0o040000), DT_DIR);
+            // S_IFIFO = 0010000 — fifo
+            assert_eq!(fs_umode_to_dtype(0o010000), DT_FIFO);
+            // permission bits do not affect the conversion (masked by S_IFMT)
+            assert_eq!(fs_umode_to_dtype(0o100000 | 0o777), DT_REG);
+        }
+    }
+
+    // Test 3: the tables' exact byte content.
+    #[test]
+    fn table_bytes_exact() {
+        assert_eq!(fs_dtype_by_ftype, [0, 8, 4, 2, 6, 1, 12, 10]);
+        assert_eq!(
+            fs_ftype_by_dtype,
+            [0, 5, 3, 0, 2, 0, 4, 0, 1, 0, 7, 0, 6, 0, 0, 0]
+        );
+    }
+}

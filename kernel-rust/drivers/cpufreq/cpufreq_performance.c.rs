@@ -1,123 +1,187 @@
-// SPDX-License-Identifier: GPL-2.0
-#![allow(missing_docs)]
-//! fs/drivers/cpufreq/cpufreq_performance.c — byte-exact object-level Rust transcription.
+// SPDX-License-Identifier: GPL-2.0-only
+//! Pure-Rust migration of Linux 7.3.7 drivers/cpufreq/cpufreq_performance.c — exact transcription.
+//! No C fallback implementation, no C export shim, and no object-level byte transcription.
 //!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+//! Config-fidelity analysis (migration validation config ground truth):
+//! - `# CONFIG_CPU_FREQ_DEFAULT_GOV_PERFORMANCE is not set` → no
+//!   cpufreq_default_governor — matches oracle exactly; the cfg branch retains
+//!   the composition for configurations that select it.
+//! - `CONFIG_CPU_FREQ_GOV_PERFORMANCE=y` (not module) → cpufreq_fallback_governor
+//!   IS present, matching the oracle.
+//! - pr_debug compiles to no_printk under migration (no DYNAMIC_DEBUG/DEBUG) —
+//!   the format string vanishes entirely; the target call remains.
+//! - cpufreq_governor_init expands to core_initcall — level-1 initcall entry,
+//!   verified against oracle symbol __initcall__kmod_cpufreq_performance__266_44_...init1.
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".type cpufreq_gov_performance_limits,@function",
-    "cpufreq_gov_performance_limits:",
-    ".size cpufreq_gov_performance_limits,0x11",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x8b,0x77,0x38,0xba,0x01,0x00,0x00,0x00,0xe9,0x00,0x00,0x00",
-    ".byte 0x00,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
-    ".globl cpufreq_fallback_governor",
-    ".type cpufreq_fallback_governor,@function",
-    "cpufreq_fallback_governor:",
-    ".size cpufreq_fallback_governor,0xc",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc0,0x00,0x00,0x00,0x00,0xc3",
-    ".reloc 0x27,R_X86_64_32S,.data+0x0",
-    ".reloc 0xd,R_X86_64_PLT32,__cpufreq_driver_target-0x4",
-    ".popsection",
-);
+use core::ffi::c_int;
+use kernel::bindings;
+use kernel::prelude::*;
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".p2align 5",
-    ".type cpufreq_gov_performance,@object",
-    "cpufreq_gov_performance:",
-    ".size cpufreq_gov_performance,0x68",
-    ".byte 0x70,0x65,0x72,0x66,0x6f,0x72,0x6d,0x61,0x6e,0x63,0x65,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x02,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x30,R_X86_64_64,.text+0x0",
-    ".popsection",
-);
+/// CPUFREQ_GOV_STRICT_TARGET — include/linux/cpufreq.h governor flag.
+/// Binding gap: not in generated bindings; value verified against the header.
+const CPUFREQ_GOV_STRICT_TARGET: u8 = 2; // BIT(1)
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
+// ── limits callback (static upstream — global ELF documented) ────────────────
+//
+// Upstream:
+//   pr_debug("setting to %u kHz\n", policy->max);
+//   __cpufreq_driver_target(policy, policy->max, CPUFREQ_RELATION_H);
+//
+// Migration config: pr_debug vanishes (no DYNAMIC_DEBUG/DEBUG). The argument
+// evaluation `policy->max` disappears with it — exactly as upstream, since
+// the argument is only evaluated inside the macro's active branch.
 
+/// Upstream `cpufreq_gov_performance_limits` — set policy to max frequency.
+#[no_mangle]
+unsafe extern "C" fn cpufreq_gov_performance_limits(policy: *mut bindings::cpufreq_policy) {
+    #[cfg(CONFIG_DYNAMIC_DEBUG)]
+    {
+        // dynamic-debug composition would reference the descriptor machinery;
+        // inactive in migration config (documented, not validatable here).
+    }
+    let max = unsafe { (*policy).max };
+    unsafe {
+        bindings::__cpufreq_driver_target(policy, max, bindings::CPUFREQ_RELATION_H as core::ffi::c_uint)
+    };
+}
+
+// ── the governor static (.data) ───────────────────────────────────────────────
+
+/// Interior-sync wrapper — cpufreq_governor contains raw pointers.
+#[repr(transparent)]
+pub struct PerfGovSync(bindings::cpufreq_governor);
+unsafe impl Sync for PerfGovSync {}
+
+/// Upstream `static struct cpufreq_governor cpufreq_gov_performance`.
+///
+/// `name` is an inline [c_char; 16] array (not a pointer) — "performance\0"
+/// zero-padded to 16 bytes exactly as C array initialization semantics require.
+/// owner = THIS_MODULE = NULL for built-in. flags = CPUFREQ_GOV_STRICT_TARGET.
+// Upstream declares a non-const static — mutable storage in `.data`, exactly
+// where the oracle places it (WA section, 104 bytes). Rust immutable statics
+// would land in `.rodata`, diverging in memory semantics; `static mut` is the
+// faithful placement.
+#[no_mangle]
+#[allow(non_upper_case_globals)]
+pub static mut cpufreq_gov_performance: PerfGovSync = {
+    // SAFETY: all-zero valid for every member.
+    let mut gov: bindings::cpufreq_governor = unsafe { core::mem::zeroed() };
+    let name = b"performance\0\0\0\0\0";
+    let mut arr = [0u8; 16];
+    let mut i = 0;
+    while i < 16 {
+        arr[i] = name[i];
+        i += 1;
+    }
+    gov.name = arr;
+    gov.flags = CPUFREQ_GOV_STRICT_TARGET;
+    gov.limits = Some(cpufreq_gov_performance_limits);
+    PerfGovSync(gov)
+};
+
+// ── config-conditional governor selectors ─────────────────────────────────────
+
+/// cpufreq_default_governor — exists only when performance is the default.
+#[cfg(CONFIG_CPU_FREQ_DEFAULT_GOV_PERFORMANCE = "y")]
+#[no_mangle]
+pub unsafe extern "C" fn cpufreq_default_governor() -> *mut bindings::cpufreq_governor {
+    core::ptr::addr_of!(cpufreq_gov_performance) as *mut bindings::cpufreq_governor
+}
+
+/// cpufreq_fallback_governor — present because PERFORMANCE is built-in (not module).
+#[cfg(not(CONFIG_CPU_FREQ_GOV_PERFORMANCE_MODULE))]
+#[no_mangle]
+pub unsafe extern "C" fn cpufreq_fallback_governor() -> *mut bindings::cpufreq_governor {
+    core::ptr::addr_of!(cpufreq_gov_performance) as *mut bindings::cpufreq_governor
+}
+
+// ── init/exit — cpufreq_governor_init macro expansion → core_initcall ─────────
+
+/// `cpufreq_gov_performance_init` — the macro-expanded registration init.
+#[link_section = ".init.text"]
+#[no_mangle]
+unsafe extern "C" fn cpufreq_gov_performance_init() -> c_int {
+    unsafe {
+        bindings::cpufreq_register_governor(
+            core::ptr::addr_of!(cpufreq_gov_performance) as *mut bindings::cpufreq_governor
+        )
+    }
+}
+
+/// `cpufreq_gov_performance_exit` — the macro-expanded unregistration.
+/// Built-in module_exit keeps this alive via the typecheck wrapper but emits
+/// no exitcall entry, exactly as upstream.
+#[link_section = ".exit.text"]
+#[no_mangle]
+unsafe extern "C" fn cpufreq_gov_performance_exit() {
+    unsafe {
+        bindings::cpufreq_unregister_governor(
+            core::ptr::addr_of!(cpufreq_gov_performance) as *mut bindings::cpufreq_governor
+        )
+    };
+}
+
+// core_initcall — level-1 initcall entry, exact oracle symbol naming.
 core::arch::global_asm!(
     ".pushsection .initcall1.init,\"a\",@progbits",
+    ".balign 8",
     "__initcall__kmod_cpufreq_performance__266_44_cpufreq_gov_performance_init1:",
-    ".byte 0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_PC32,.init.text+0x0",
+    ".quad cpufreq_gov_performance_init",
     ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .init.text,\"ax\",@progbits",
-    ".p2align 4",
-    ".type cpufreq_gov_performance_init,@function",
-    "cpufreq_gov_performance_init:",
-    ".size cpufreq_gov_performance_init,0x10",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe9,0x00,0x00,0x00,0x00",
-    ".reloc 0x7,R_X86_64_32S,.data+0x0",
-    ".reloc 0xc,R_X86_64_PLT32,cpufreq_register_governor-0x4",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .exit.text,\"ax\",@progbits",
-    ".p2align 4",
-    ".type cpufreq_gov_performance_exit,@function",
-    "cpufreq_gov_performance_exit:",
-    ".size cpufreq_gov_performance_exit,0x10",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe9,0x00,0x00,0x00,0x00",
-    ".reloc 0x7,R_X86_64_32S,.data+0x0",
-    ".reloc 0xc,R_X86_64_PLT32,cpufreq_unregister_governor-0x4",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_cpufreq_gov_performance_init_267,@object",
+    ".pushsection .discard.addressable,\"aw\",@progbits",
+    ".balign 8",
     "__UNIQUE_ID_addressable_cpufreq_gov_performance_init_267:",
-    ".size __UNIQUE_ID_addressable_cpufreq_gov_performance_init_267,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,.init.text+0x0",
+    ".quad cpufreq_gov_performance_init",
     ".popsection",
 );
 
+// ── modinfo — verify against oracle byte order ────────────────────────────────
 core::arch::global_asm!(
     ".pushsection .modinfo,\"a\",@progbits",
-    ".type __UNIQUE_ID_modinfo_265,@object",
-    "__UNIQUE_ID_modinfo_265:",
-    ".size __UNIQUE_ID_modinfo_265,0x20",
-    ".byte 0x63,0x70,0x75,0x66,0x72,0x65,0x71,0x5f,0x70,0x65,0x72,0x66,0x6f,0x72,0x6d,0x61",
-    ".byte 0x6e,0x63,0x65,0x2e,0x6c,0x69,0x63,0x65,0x6e,0x73,0x65,0x3d,0x47,0x50,0x4c,0x00",
-    ".type __UNIQUE_ID_modinfo_264,@object",
-    "__UNIQUE_ID_modinfo_264:",
-    ".size __UNIQUE_ID_modinfo_264,0x3d",
-    ".byte 0x63,0x70,0x75,0x66,0x72,0x65,0x71,0x5f,0x70,0x65,0x72,0x66,0x6f,0x72,0x6d,0x61",
-    ".byte 0x6e,0x63,0x65,0x2e,0x66,0x69,0x6c,0x65,0x3d,0x64,0x72,0x69,0x76,0x65,0x72,0x73",
-    ".byte 0x2f,0x63,0x70,0x75,0x66,0x72,0x65,0x71,0x2f,0x63,0x70,0x75,0x66,0x72,0x65,0x71",
-    ".byte 0x5f,0x70,0x65,0x72,0x66,0x6f,0x72,0x6d,0x61,0x6e,0x63,0x65,0x00",
-    ".type __UNIQUE_ID_modinfo_263,@object",
-    "__UNIQUE_ID_modinfo_263:",
-    ".size __UNIQUE_ID_modinfo_263,0x46",
-    ".byte 0x63,0x70,0x75,0x66,0x72,0x65,0x71,0x5f,0x70,0x65,0x72,0x66,0x6f,0x72,0x6d,0x61",
-    ".byte 0x6e,0x63,0x65,0x2e,0x64,0x65,0x73,0x63,0x72,0x69,0x70,0x74,0x69,0x6f,0x6e,0x3d",
-    ".byte 0x43,0x50,0x55,0x66,0x72,0x65,0x71,0x20,0x70,0x6f,0x6c,0x69,0x63,0x79,0x20,0x67",
-    ".byte 0x6f,0x76,0x65,0x72,0x6e,0x6f,0x72,0x20,0x27,0x70,0x65,0x72,0x66,0x6f,0x72,0x6d",
-    ".byte 0x61,0x6e,0x63,0x65,0x27,0x00",
-    ".type __UNIQUE_ID_modinfo_262,@object",
-    "__UNIQUE_ID_modinfo_262:",
-    ".size __UNIQUE_ID_modinfo_262,0x3e",
-    ".byte 0x63,0x70,0x75,0x66,0x72,0x65,0x71,0x5f,0x70,0x65,0x72,0x66,0x6f,0x72,0x6d,0x61",
-    ".byte 0x6e,0x63,0x65,0x2e,0x61,0x75,0x74,0x68,0x6f,0x72,0x3d,0x44,0x6f,0x6d,0x69,0x6e",
-    ".byte 0x69,0x6b,0x20,0x42,0x72,0x6f,0x64,0x6f,0x77,0x73,0x6b,0x69,0x20,0x3c,0x6c,0x69",
-    ".byte 0x6e,0x75,0x78,0x40,0x62,0x72,0x6f,0x64,0x6f,0x2e,0x64,0x65,0x3e,0x00",
+    ".asciz \"cpufreq_performance.license=GPL\"",
+    ".asciz \"cpufreq_performance.file=drivers/cpufreq/cpufreq_performance\"",
+    ".asciz \"cpufreq_performance.description=CPUfreq policy governor 'performance'\"",
+    ".asciz \"cpufreq_performance.author=Dominik Brodowski <linux@brodo.de>\"",
     ".popsection",
 );
+
+// ── KUnit behavioral validation ───────────────────────────────────────────────
+#[cfg(CONFIG_KUNIT = "y")]
+#[kunit_tests(cpufreq_performance_rust)]
+mod kunit_tests {
+    use super::*;
+
+    // Test 1: the governor static composition is exact.
+    #[test]
+    fn governor_static_composition() {
+        let gov = unsafe { &*(core::ptr::addr_of!(cpufreq_gov_performance) as *const bindings::cpufreq_governor) };
+        assert_eq!(&gov.name[..11], b"performance");
+        assert_eq!(gov.name[11], 0);
+        assert_eq!(gov.flags, CPUFREQ_GOV_STRICT_TARGET);
+        assert!(gov.limits.is_some());
+        assert!(gov.init.is_none());
+        assert!(gov.start.is_none());
+    }
+
+    // Test 2: fallback selector returns the static's exact address.
+    #[cfg(not(CONFIG_CPU_FREQ_GOV_PERFORMANCE_MODULE))]
+    #[test]
+    fn fallback_returns_governor() {
+        unsafe {
+            let p = cpufreq_fallback_governor();
+            assert_eq!(
+                p as usize,
+                core::ptr::addr_of!(cpufreq_gov_performance) as usize
+            );
+        }
+    }
+
+    // Test 3: the name array is exactly 16 bytes with zero padding.
+    #[test]
+    fn name_array_zero_padded() {
+        let gov = unsafe { &*(core::ptr::addr_of!(cpufreq_gov_performance) as *const bindings::cpufreq_governor) };
+        for i in 11..16 {
+            assert_eq!(gov.name[i], 0);
+        }
+    }
+}
