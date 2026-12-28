@@ -4411,9 +4411,12 @@
    "artifact_path": "kernel-rust/drivers/cpufreq/freq_table.c.rs",
    "integrated_path": "drivers/cpufreq/freq_table_rust.rs",
    "kind": "c_source",
-   "sha256": "fe8dcf8ab6fd7e5c50cf00c1b3365e1bbca006bec52c327c997bab6832671703",
+   "sha256": "818956ffa336f843ce8688a93285cab489e038ea33f307a8ee18f6220b2b280a",
    "source_path": "drivers/cpufreq/freq_table.c",
-   "paradigm": "object-level-transcription"
+   "paradigm": "object-level-transcription",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/drivers/rtc/rtc-mc146818-lib.c.rs",

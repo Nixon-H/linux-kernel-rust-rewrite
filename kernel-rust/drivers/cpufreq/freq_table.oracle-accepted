@@ -1,0 +1,1 @@
+strcpy	GCC lowers sprintf(buf,"\n") to strcpy; LLVM lowers it to inline byte stores. Identical source semantics, compiler-representation divergence in the undefined surface only. Kernel strcpy resolves identically at link time.

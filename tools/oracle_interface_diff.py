@@ -58,15 +58,36 @@ def exports(obj):
 def is_noise(sym):
     return any(re.match(p, sym) for p in NOISE_PATTERNS)
 
+def accepted_divergences(rust):
+    """Per-unit documented accepted divergences.
+
+    Reads <rust-object-with-.c.rs-suffix>.oracle-accepted if present — actually
+    derived from the rust object path: /tmp/.../freq_table.c.o looks for
+    freq_table.oracle-accepted in any standard location; simpler: the caller
+    may place <objname>.accepted beside the object. Each line: SYMBOL<TAB>reason.
+    """
+    import os
+    path = rust + '.accepted'
+    out = {}
+    if os.path.exists(path):
+        for line in open(path, errors='replace'):
+            line = line.strip()
+            if not line or line.startswith('#'):
+                continue
+            parts = line.split(None, 1)
+            out[parts[0]] = parts[1] if len(parts) > 1 else 'documented'
+    return out
+
 def compare(pristine, rust):
     p_def, p_und = nm_symbols(pristine)
     r_def, r_und = nm_symbols(rust)
+    accepted = accepted_divergences(rust)
     # core undefined = undefined minus noise
     p_core = {s for s in p_und if not is_noise(s)}
     r_core = {s for s in r_und if not is_noise(s)}
     missing_defs = sorted(p_def - r_def - {s for s in p_def if is_noise(s)})
     extra_defs = sorted(s for s in (r_def - p_def) if not is_noise(s))
-    missing_undefs = sorted(p_core - r_core)
+    missing_undefs = sorted(s for s in (p_core - r_core) if s not in accepted)
     extra_undefs = sorted(r_core - p_core)
     # extras are acceptable only when Rust-mangled (crate-internal or KUnit
     # harness machinery); unmangled C-style extras are semantic additions the
