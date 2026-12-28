@@ -208,7 +208,7 @@ core::arch::global_asm!(
     ".pushsection .initcall6.init,\"a\",@progbits",
     ".balign 8",
     "__initcall__kmod_hid_generic__444_94_hid_generic_init6:",
-    ".quad hid_generic_init",
+    ".long hid_generic_init - .",
     ".popsection",
 );
 

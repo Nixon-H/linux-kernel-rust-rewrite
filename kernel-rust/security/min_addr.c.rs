@@ -207,7 +207,7 @@ core::arch::global_asm!(
     ".pushsection .initcall0.init,\"a\",@progbits",
     ".balign 8",
     "__initcall__kmod_min_addr__444_62_mmap_min_addr_init0:",
-    ".quad mmap_min_addr_init",
+    ".long mmap_min_addr_init - .",
     ".popsection",
     ".pushsection .discard.addressable,\"aw\",@progbits",
     ".balign 8",

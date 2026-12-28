@@ -1667,6 +1667,25 @@ struct kallsym_iter {
     show_value: c_int,
 }
 
+// Compile-time layout witnesses for the upstream seq-private object. These
+// assertions are constants only and emit no code; they protect the BPF/proc
+// binary interface of the manually mirrored state.
+const _: () = {
+    assert!(core::mem::size_of::<kallsym_iter>() == 0x270);
+    assert!(core::mem::align_of::<kallsym_iter>() == 8);
+    assert!(core::mem::offset_of!(kallsym_iter, pos) == 0);
+    assert!(core::mem::offset_of!(kallsym_iter, pos_mod_end) == 8);
+    assert!(core::mem::offset_of!(kallsym_iter, pos_ftrace_mod_end) == 0x10);
+    assert!(core::mem::offset_of!(kallsym_iter, pos_bpf_end) == 0x18);
+    assert!(core::mem::offset_of!(kallsym_iter, value) == 0x20);
+    assert!(core::mem::offset_of!(kallsym_iter, nameoff) == 0x28);
+    assert!(core::mem::offset_of!(kallsym_iter, type_) == 0x2c);
+    assert!(core::mem::offset_of!(kallsym_iter, name) == 0x2d);
+    assert!(core::mem::offset_of!(kallsym_iter, module_name) == 0x22d);
+    assert!(core::mem::offset_of!(kallsym_iter, exported) == 0x268);
+    assert!(core::mem::offset_of!(kallsym_iter, show_value) == 0x26c);
+};
+
 impl kallsym_iter {
     #[cfg(CONFIG_KGDB_KDB)]
     const fn zeroed() -> Self {
@@ -2156,6 +2175,13 @@ struct proc_ops {
     >,
 }
 
+const _: () = {
+    assert!(core::mem::offset_of!(proc_ops, proc_open) == 8);
+    assert!(core::mem::offset_of!(proc_ops, proc_lseek) == 0x28);
+    assert!(core::mem::offset_of!(proc_ops, proc_release) == 0x30);
+    assert!(core::mem::size_of::<proc_ops>() == if cfg!(CONFIG_COMPAT) { 0x60 } else { 0x58 });
+};
+
 unsafe fn kallsyms_open_impl(inode: *mut bindings::inode, file: *mut bindings::file) -> c_int {
     let _ = inode;
     // SAFETY: `file` is the procfs open target. `__seq_open_private` returns
@@ -2514,6 +2540,18 @@ mod bpf_iter_ksym_impl {
         ctx_arg_info: [bpf_ctx_arg_aux; 2],
         seq_info: *const bpf_iter_seq_info,
     }
+
+    const _: () = {
+        assert!(core::mem::size_of::<bpf_iter_meta>() == 0x18);
+        assert!(core::mem::size_of::<bpf_iter__ksym>() == 0x10);
+        assert!(core::mem::size_of::<bpf_ctx_arg_aux>() == 0x20);
+        assert!(core::mem::offset_of!(bpf_ctx_arg_aux, btf) == 8);
+        assert!(core::mem::offset_of!(bpf_ctx_arg_aux, btf_id) == 0x10);
+        assert!(core::mem::size_of::<bpf_iter_seq_info>() == 0x20);
+        assert!(core::mem::offset_of!(bpf_iter_reg, ctx_arg_info) == 0x38);
+        assert!(core::mem::offset_of!(bpf_iter_reg, seq_info) == 0x78);
+        assert!(core::mem::size_of::<bpf_iter_reg>() == 0x80);
+    };
 
     unsafe extern "C" {
         fn bpf_iter_get_info(meta: *mut c_void, in_stop: bool) -> *mut c_void;

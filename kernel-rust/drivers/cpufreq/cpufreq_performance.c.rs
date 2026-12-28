@@ -126,7 +126,7 @@ core::arch::global_asm!(
     ".pushsection .initcall1.init,\"a\",@progbits",
     ".balign 8",
     "__initcall__kmod_cpufreq_performance__266_44_cpufreq_gov_performance_init1:",
-    ".quad cpufreq_gov_performance_init",
+    ".long cpufreq_gov_performance_init - .",
     ".popsection",
     ".pushsection .discard.addressable,\"aw\",@progbits",
     ".balign 8",
