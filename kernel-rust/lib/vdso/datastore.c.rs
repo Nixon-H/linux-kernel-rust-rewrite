@@ -245,6 +245,8 @@ unsafe fn get_page(page: *mut bindings::page) {
 /// # Safety
 ///
 /// Called through the special-mapping fault hook with valid vma/vmf objects.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn vvar_fault(
     _sm: *const bindings::vm_special_mapping,
     vma: *mut bindings::vm_area_struct,

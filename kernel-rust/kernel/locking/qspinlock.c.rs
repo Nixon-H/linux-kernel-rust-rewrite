@@ -67,6 +67,7 @@ struct qnodes_wrap {
 }
 
 #[link_section = ".data..percpu..shared_aligned"]
+#[no_mangle]
 static qnodes: qnodes_wrap = qnodes_wrap {
     nodes: [
         qnode { next: core::ptr::null_mut(), locked: 0, count: 0 },

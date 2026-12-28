@@ -133,7 +133,8 @@ unsafe fn list_add_tail(new: *mut bindings::list_head, head: *mut bindings::list
 
 /// __list_del_entry() — outlined exactly like the -Os pristine static.
 #[inline(never)]
-unsafe fn __list_del_entry(entry: *mut bindings::list_head) {
+#[no_mangle]
+unsafe extern "C" fn __list_del_entry(entry: *mut bindings::list_head) {
     if unsafe { __list_del_entry_valid_or_report(entry) } {
         let next = unsafe { (*entry).next };
         let prev = unsafe { (*entry).prev };

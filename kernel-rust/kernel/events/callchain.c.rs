@@ -265,6 +265,8 @@ unsafe fn perf_callchain_entry_sizeof() -> usize {
 
 /// release_callchain_buffers_rcu() — RCU callback freeing the manual
 /// per-cpu allocation. rcu_head is at offset 0, so container_of is identity.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn release_callchain_buffers_rcu(head: *mut c_void) {
     unsafe {
         let entries = head;
