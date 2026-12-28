@@ -604,7 +604,9 @@ pub unsafe extern "C" fn dma_unmap_page_attrs(
 }
 
 /// __dma_map_sg_attrs — the static workhorse, exact collapsed dispatch.
-unsafe fn dma_map_sg_attrs_internal(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn __dma_map_sg_attrs(
     dev: *mut c_void,
     sg: *mut u8,
     nents: c_int,
@@ -640,7 +642,7 @@ pub unsafe extern "C" fn dma_map_sg_attrs(
     dir: c_int,
     attrs: u64,
 ) -> c_uint {
-    let ret = unsafe { dma_map_sg_attrs_internal(dev, sg, nents, dir, attrs) };
+    let ret = unsafe { __dma_map_sg_attrs(dev, sg, nents, dir, attrs) };
     if ret < 0 {
         return 0;
     }
@@ -659,7 +661,7 @@ pub unsafe extern "C" fn dma_map_sgtable(
     let sgl = unsafe { core::ptr::read((sgt as *const u8).add(SG_TABLE_SGL) as *const *mut u8) };
     // SAFETY: same.
     let orig_nents = unsafe { core::ptr::read((sgt as *const u8).add(SG_TABLE_ORIG_NENTS) as *const c_int) };
-    let nents = unsafe { dma_map_sg_attrs_internal(dev, sgl, orig_nents, dir, attrs) };
+    let nents = unsafe { __dma_map_sg_attrs(dev, sgl, orig_nents, dir, attrs) };
     if nents < 0 {
         return nents;
     }
@@ -900,7 +902,9 @@ pub unsafe extern "C" fn dma_free_attrs(
 }
 
 /// __dma_alloc_pages — the static workhorse, exact collapsed dispatch.
-unsafe fn dma_alloc_pages_internal(
+#[inline(never)]
+#[no_mangle]
+unsafe extern "C" fn __dma_alloc_pages(
     dev: *mut c_void,
     size: usize,
     dma_handle: *mut u64,
@@ -928,7 +932,7 @@ pub unsafe extern "C" fn dma_alloc_pages(
     dir: c_int,
     gfp: u32,
 ) -> *mut c_void {
-    unsafe { dma_alloc_pages_internal(dev, size, dma_handle, dir, gfp) }
+    unsafe { __dma_alloc_pages(dev, size, dma_handle, dir, gfp) }
 }
 
 /// __dma_free_pages — the static workhorse, exact collapsed dispatch.
@@ -1021,7 +1025,7 @@ unsafe fn alloc_single_sgt(
     // SAFETY: sgt->sgl@0 valid after successful sg_alloc_table.
     let sgl = unsafe { core::ptr::read((sgt as *const u8).add(SG_TABLE_SGL) as *const *mut u8) };
     let dma_addr_ptr = unsafe { sgl.add(SG_DMA_ADDRESS) } as *mut u64;
-    let page = unsafe { dma_alloc_pages_internal(dev, size, dma_addr_ptr, dir, gfp) };
+    let page = unsafe { __dma_alloc_pages(dev, size, dma_addr_ptr, dir, gfp) };
     if page.is_null() {
         // out_free_table / out_free_sgt
         unsafe { sg_free_table(sgt) };
