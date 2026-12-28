@@ -477,15 +477,19 @@ unsafe fn set_task_state(task: *mut c_void, state: c_int) {
 #[inline(always)]
 unsafe fn signal_pending(p: *mut c_void) -> bool {
     unsafe {
-        let ti_flags = core::ptr::read_volatile((p as *const u8).add(TASK_TI_FLAGS) as *const u64);
-        if ti_flags & (1u64 << 2) != 0 {
+        let notify_flags = core::ptr::read_volatile((p as *const u8).add(TASK_TI_FLAGS) as *const u64);
+        if notify_flags & (1u64 << 2) != 0 {
             // TIF_NOTIFY_SIGNAL set: counts unless PF_NO_NOTIFY_SIGNAL.
             let pflags = core::ptr::read_volatile((p as *const u8).add(TASK_FLAGS) as *const u32);
             if pflags & PF_NO_NOTIFY_SIGNAL_C == 0 {
                 return true;
             }
         }
-        ti_flags & (1u64 << 1) != 0 // TIF_SIGPENDING
+        // task_sigpending() is a separate thread-flag read in upstream; the
+        // oracle reloads the task+0 flags word rather than reusing the
+        // TIF_NOTIFY_SIGNAL test value.
+        let pending_flags = core::ptr::read_volatile((p as *const u8).add(TASK_TI_FLAGS) as *const u64);
+        pending_flags & (1u64 << 1) != 0 // TIF_SIGPENDING
     }
 }
 

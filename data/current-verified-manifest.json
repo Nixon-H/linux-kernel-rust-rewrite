@@ -1733,7 +1733,10 @@
    "kind": "c_source",
    "sha256": "e65718f40ab3f89033a565def099bfc7b0f24d2384050a14877d27d775b03ad1",
    "source_path": "kernel/irq/dummychip.c",
-   "paradigm": "source-level-rust"
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-28",
+   "validation_level": "interface-oracle-match"
   },
   {
    "artifact_path": "kernel-rust/kernel/irq/migration.c.rs",
@@ -2240,7 +2243,10 @@
    "kind": "rust_source",
    "sha256": "13c4819df481e77b47d47c6d52f218ad5d524c66810835bb6f3d0f9f87725c04",
    "source_path": "lib/crc/crc64-main.c",
-   "paradigm": "source-level-rust"
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-28",
+   "validation_level": "interface-oracle-match"
   },
   {
    "artifact_path": "kernel-rust/lib/crc/crc-t10dif-main.c.rs",
@@ -2428,7 +2434,10 @@
    "kind": "rust_source",
    "sha256": "515cf6fe57503b47b5acfd701825795edc3e5f80f649a8ce43ae69e0c7cb2524",
    "source_path": "kernel/irq/kexec.c",
-   "paradigm": "source-level-rust"
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-28",
+   "validation_level": "interface-oracle-match"
   },
   {
    "artifact_path": "kernel-rust/kernel/irq/autoprobe.c.rs",
@@ -4011,7 +4020,10 @@
    "sha256": "7c31a405bfb66fe6ddfd5b10410e7fdb444c791769fb2566e0e6c50a1aead9df",
    "source_path": "lib/zstd/decompress/zstd_ddict.c",
    "paradigm": "object-level-transcription",
-   "reclassified": "content-audit-2026-12-28"
+   "reclassified": "content-audit-2026-12-28",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-28",
+   "validation_level": "interface-oracle-match"
   },
   {
    "artifact_path": "kernel-rust/lib/zstd/decompress/zstd_decompress_block.c.rs",
@@ -4409,7 +4421,8 @@
    "paradigm": "object-level-transcription",
    "tier": "source-level-genuine",
    "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
-   "tier_upgrade_date": "2026-12-28"
+   "tier_upgrade_date": "2026-12-28",
+   "validation_level": "interface-oracle-match+deep-composition-verified+kunit"
   },
   {
    "artifact_path": "kernel-rust/fs/fs_struct.c.rs",

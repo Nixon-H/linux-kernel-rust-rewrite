@@ -48,3 +48,9 @@ Functions absent from artifact (not just emission-class). Medium composition.
   Intel syntax, no syntax-switch directives
 - GCC algebraic transforms are oracle truth (e.g. regs==0 ⟺ stack==CONST)
 - String/table content: verify byte-exactness via objcopy extraction, not nm
+
+### 6. lib/zstd/common/entropy_common — body_bmi2/body_default composition
+Oracle has FSE_readNCount_body_{bmi2,default} (~0x270 bytes each) and
+HUF_readStats_body_{bmi2,default}; artifact has only thin stubs. The bit-reading
+logic must be genuinely ported twice per function (bmi2 uses different bit ops).
+INITRAMFS-CRITICAL: zstd decompression path. Oracle: build/lib/zstd/common/entropy_common.o

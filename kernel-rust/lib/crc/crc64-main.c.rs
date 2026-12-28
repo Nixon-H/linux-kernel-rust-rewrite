@@ -66,9 +66,11 @@ const fn generate_reflected_crc64_table(polynomial: u64) -> [u64; CRC64_TABLE_SI
     table
 }
 
-static CRC64TABLE: AlignedCrc64Table =
+#[no_mangle]
+static crc64table: AlignedCrc64Table =
     AlignedCrc64Table(generate_crc64_table(CRC64_ECMA182_POLY));
-static CRC64NVMETABLE: AlignedCrc64Table =
+#[no_mangle]
+static crc64nvmetable: AlignedCrc64Table =
     AlignedCrc64Table(generate_reflected_crc64_table(CRC64_NVME_POLY));
 
 #[inline(always)]
@@ -82,7 +84,7 @@ unsafe fn crc64_be_generic(mut crc: u64, mut p: *const u8, mut len: usize) -> u6
         unsafe {
             let byte = *p;
             crc = (crc << 8)
-                ^ *CRC64TABLE
+                ^ *crc64table
                     .0
                     .get_unchecked(((crc >> 56) ^ byte as u64) as usize);
             p = p.add(1);
@@ -102,7 +104,7 @@ unsafe fn crc64_nvme_generic(mut crc: u64, mut p: *const u8, mut len: usize) -> 
         unsafe {
             let byte = *p;
             crc = (crc >> 8)
-                ^ *CRC64NVMETABLE
+                ^ *crc64nvmetable
                     .0
                     .get_unchecked(((crc & 0xff) ^ byte as u64) as usize);
             p = p.add(1);

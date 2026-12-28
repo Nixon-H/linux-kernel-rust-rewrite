@@ -54,6 +54,8 @@ unsafe impl<T> Sync for SyncStatic<T> {}
 /// upstream: static DEFINE_RATELIMIT_STATE(ratelimit, 5 * HZ, 5);
 /// RATELIMIT_STATE_INIT = lock unlocked, interval/burst assigned, flags=0,
 /// everything else zero — reproduced field-exact below.
+#[no_mangle]
+#[export_name = "print_irq_desc.ratelimit"]
 static mut PRINT_RATELIMIT: bindings::ratelimit_state = {
     let mut s: bindings::ratelimit_state = unsafe { core::mem::zeroed() };
     s.interval = 5 * bindings::HZ as c_int;
@@ -131,6 +133,8 @@ unsafe fn print_irq_desc(irq: c_uint, desc: *mut bindings::irq_desc) {
 }
 
 /// ack_bad — exact transcription.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn ack_bad(data: *mut bindings::irq_data) {
     unsafe {
         // irq_data_to_desc(data) = container_of(data->common, irq_desc,
@@ -143,9 +147,13 @@ unsafe extern "C" fn ack_bad(data: *mut bindings::irq_data) {
 }
 
 /// noop — exact transcription (empty body).
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn noop(_data: *mut bindings::irq_data) {}
 
 /// noop_ret — exact transcription.
+#[inline(never)]
+#[no_mangle]
 unsafe extern "C" fn noop_ret(_data: *mut bindings::irq_data) -> c_uint {
     0
 }
