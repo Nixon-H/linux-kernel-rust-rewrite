@@ -205,6 +205,7 @@ unsafe fn md5_block_from_ptr(state: &mut Md5BlockState, data: *const u8) {
 /// # Safety
 ///
 /// `data` must point to at least `nblocks * MD5_BLOCK_SIZE` readable bytes.
+#[export_name = "md5_blocks"]
 unsafe fn md5_blocks(state: &mut Md5BlockState, data: *const u8, nblocks: usize) {
     if nblocks == 0 {
         return;
@@ -300,6 +301,7 @@ pub unsafe extern "C" fn md5_update(ctx: *mut Md5Ctx, data: *const u8, len: usiz
     }
 }
 
+#[export_name = "__md5_final"]
 fn md5_final_internal(ctx: &mut Md5Ctx, out: *mut u8) {
     let bitcount: u64 = ctx.bytecount.wrapping_shl(3);
     let mut partial: usize = (ctx.bytecount % (MD5_BLOCK_SIZE as u64)) as usize;
@@ -376,6 +378,7 @@ pub unsafe extern "C" fn md5(data: *const u8, len: usize, out: *mut u8) {
 ///
 /// `istate` and `ostate` must point to valid writable `Md5BlockState` values.
 /// `raw_key` must point to `raw_key_len` readable bytes.
+#[export_name = "__hmac_md5_preparekey"]
 unsafe fn hmac_md5_preparekey_internal(
     istate: &mut Md5BlockState,
     ostate: &mut Md5BlockState,
