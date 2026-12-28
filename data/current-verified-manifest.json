@@ -4623,9 +4623,12 @@
    "artifact_path": "kernel-rust/drivers/video/console/dummycon.c.rs",
    "integrated_path": "drivers/video/console/dummycon_rust.rs",
    "kind": "c_source",
-   "sha256": "b36d261fcd51134a62805734d53b02accc39d893dcfe8bbeff3b1ca5a880560c",
+   "sha256": "3135dee56d87ccda3f3ee0477637cf2d8ed72c21e6b85ed94dee90f2a84fe42b",
    "source_path": "drivers/video/console/dummycon.c",
-   "paradigm": "object-level-transcription"
+   "paradigm": "object-level-transcription",
+   "tier": "source-level-genuine",
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS",
+   "tier_upgrade_date": "2026-12-28"
   },
   {
    "artifact_path": "kernel-rust/drivers/hid/hid-generic.c.rs",
