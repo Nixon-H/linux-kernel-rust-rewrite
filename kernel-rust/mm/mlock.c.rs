@@ -313,7 +313,6 @@ unsafe fn vm_end(vma: *const bindings::vm_area_struct) -> c_ulong {
 /// vma_overwrite_flags(): preserve the atomic MAYBE_GUARD bit (11) from the
 /// old word while taking every other bit from the new word; single WRITE_ONCE.
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn vma_overwrite_flags(vma: *mut bindings::vm_area_struct, new_flags: c_ulong) {
     let atomic_mask: c_ulong = 1 << VMA_MAYBE_GUARD_BIT;
@@ -325,7 +324,6 @@ unsafe extern "C" fn vma_overwrite_flags(vma: *mut bindings::vm_area_struct, new
 /// list_del() with the DEBUG_LIST validity-report composition; both poisons
 /// written afterwards, POISON2 as POISON1+0x22 like the pristine constant
 /// folding.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn list_del(entry: *mut bindings::list_head) {
@@ -358,7 +356,6 @@ unsafe fn list_add(new: *mut bindings::list_head, head: *mut bindings::list_head
 
 /// mmap_write_lock_killable(): down_write_killable plus the seqcount begin.
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn mmap_write_lock_killable(mm: *mut bindings::mm_struct) -> c_int {
     let ret = unsafe {
@@ -377,7 +374,6 @@ unsafe extern "C" fn mmap_write_lock_killable(mm: *mut bindings::mm_struct) -> c
 
 /// mmap_write_unlock(): seqcount end with the wraparound reset, then up_write.
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn mmap_write_unlock(mm: *mut bindings::mm_struct) {
     compiler_fence(Ordering::Release);
@@ -393,7 +389,6 @@ unsafe extern "C" fn mmap_write_unlock(mm: *mut bindings::mm_struct) {
 
 /// vma_start_write(): skip the slow call when the VMA seqcount already equals
 /// the mm seqcount; otherwise TASK_UNINTERRUPTIBLE (2).
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn vma_start_write(vma: *mut bindings::vm_area_struct) {
@@ -462,7 +457,6 @@ unsafe fn folio_flags(folio: *const bindings::folio) -> c_ulong {
 }
 
 /// folio_nr_pages() — 1 << order for large folios, order byte at +0x40.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn folio_nr_pages(folio: *const bindings::folio) -> c_long {
@@ -644,7 +638,6 @@ unsafe fn folio_get(folio: *mut bindings::folio) {
 }
 
 /// folio_evictable() — rcu-protected mapping/unevictable plus mlocked test.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn folio_evictable(folio: *mut bindings::folio) -> bool {
@@ -941,7 +934,6 @@ unsafe extern "C" {
 }
 
 /// mlock_folio_batch() — exact upstream batch drain composition.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn mlock_folio_batch(fbatch: *mut u8) {
@@ -1341,7 +1333,6 @@ unsafe fn mlock_vma_pages_range(
 
 /// mlock_fixup() — exact upstream.
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn mlock_fixup(
     vmi: *mut bindings::vma_iterator,
@@ -1422,7 +1413,6 @@ unsafe fn current_task_mm() -> *mut bindings::mm_struct {
 }
 
 /// apply_vma_lock_flags() — exact upstream.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn apply_vma_lock_flags(start: c_ulong,
@@ -1544,7 +1534,6 @@ fn __mlock_posix_error_return(retval: c_int) -> c_int {
 }
 
 /// do_mlock() — exact upstream with the constant-capable dead compositions.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn do_mlock(start: c_ulong, len: usize, flags: *const c_ulong) -> c_int{

@@ -251,7 +251,6 @@ unsafe fn compound_order(page: *mut bindings::page) -> c_uint {
 }
 
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe fn __pagetable_free(pt: *mut c_void) {
     let order = unsafe { compound_order(pt.cast::<bindings::page>()) };
@@ -269,7 +268,6 @@ unsafe fn clear_pt_kernel_bit(pt: *mut c_void) {
     }
 }
 
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn pagetable_free(pt: *mut c_void) {
@@ -320,7 +318,6 @@ unsafe extern "C" fn tlb_remove_table_rcu(head: *mut bindings::callback_head) {
     unsafe { bindings::free_pages(batch as c_ulong, 0) };
 }
 
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn tlb_flush_rmap_batch(
@@ -424,7 +421,6 @@ unsafe fn task_size() -> usize {
 /// otherwise start is TASK_SIZE and end zero.  The reset mask is exactly the
 /// 0x8f4 bit collection (freed_tables, cleared levels, unshared_tables).
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe fn __tlb_reset_range(tlb: *mut MmuGather) {
     if unsafe { flag_test(tlb, TLB_FULLMM) } {
@@ -443,7 +439,6 @@ unsafe fn __tlb_reset_range(tlb: *mut MmuGather) {
 }
 
 /// x86 tlb_flush() plus the tlbonly gate/reset composition.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn tlb_flush_mmu_tlbonly(tlb: *mut MmuGather) {

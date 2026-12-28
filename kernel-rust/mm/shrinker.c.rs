@@ -206,7 +206,6 @@ unsafe fn shrinker_try_get(shrinker: *mut bindings::shrinker) -> bool {
 
 /// shrinker_put() — upstream static helper, outlined like the -Os pristine.
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn shrinker_put(shrinker: *mut bindings::shrinker) {
     if unsafe { refcount_dec_and_test(core::ptr::addr_of_mut!((*shrinker).refcount)) } {
@@ -473,7 +472,6 @@ pub unsafe extern "C" fn shrinker_register(shrinker: *mut bindings::shrinker) {
 }
 
 /// shrinker_free_rcu_cb() — container_of(rcu, shrinker, rcu) exact offsets.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn shrinker_free_rcu_cb(head: *mut bindings::callback_head) {

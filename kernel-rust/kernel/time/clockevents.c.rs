@@ -433,7 +433,6 @@ unsafe fn list_add(new: *mut bindings::list_head, head: *mut bindings::list_head
 }
 
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn list_move(list: *mut bindings::list_head, head: *mut bindings::list_head) {
     unsafe {
@@ -461,7 +460,6 @@ unsafe fn list_del_poison(entry: *mut bindings::list_head) {
 }
 
 /// `cev_delta2ns` — exact scaled arithmetic and lower clamp.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn cev_delta2ns(
@@ -934,7 +932,6 @@ pub unsafe extern "C" fn clockevents_register_device(dev: *mut ClockEventDevice)
 }
 
 /// `clockevents_config` — exact mult/shift and min/max ns recomputation.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn clockevents_config(dev: *mut ClockEventDevice, freq: u32) {

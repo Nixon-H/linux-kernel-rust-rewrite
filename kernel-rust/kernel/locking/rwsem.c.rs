@@ -254,7 +254,6 @@ unsafe fn fatal_signal_pending(p: *mut u8) -> bool {
 
 /// signal_pending_state() exact transcription.
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn signal_pending_state(state: c_uint, p: *mut u8) -> bool {
     unsafe {
@@ -446,7 +445,6 @@ struct list_head {
 
 /// list_add_tail(new, head) — __list_add(new, head->prev, head) with validation.
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn list_add_tail(new: *mut list_head, head: *mut list_head) {
     unsafe {
@@ -465,7 +463,6 @@ unsafe extern "C" fn list_add_tail(new: *mut list_head, head: *mut list_head) {
 }
 
 /// __list_del_entry(entry) — validation and unlinking, no poisoning.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe fn __list_del_entry(entry: *mut list_head) {
@@ -543,14 +540,12 @@ unsafe fn __rwsem_set_reader_owned(sem: *mut u8, owner: *mut u8) {
 
 /// rwsem_set_reader_owned() — set the current task as the reader owner.
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn rwsem_set_reader_owned(sem: *mut u8) {
     unsafe { __rwsem_set_reader_owned(sem, current()) }
 }
 
 /// rwsem_set_nonspinnable() — set NONSPINNABLE when READER_OWNED remains set.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn rwsem_set_nonspinnable(sem: *mut u8) {
@@ -574,7 +569,6 @@ unsafe extern "C" fn rwsem_set_nonspinnable(sem: *mut u8) {
 
 /// rwsem_read_trylock() — speculatively take the read lock; *cntp receives
 /// the post-increment count for the slowpath handoff.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn rwsem_read_trylock(sem: *mut u8, cntp: *mut u64) -> bool {
@@ -706,7 +700,6 @@ unsafe fn next_waiter(sem: *mut u8, waiter: *mut rwsem_waiter) -> *mut rwsem_wai
 /// batch-grant through the temporary wlist, count adjustment and the
 /// wake_q collection pass.
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn rwsem_mark_wake(sem: *mut u8, wake_type: u32, wake_q: *mut c_void) {
     unsafe {
@@ -827,7 +820,6 @@ unsafe extern "C" fn rwsem_mark_wake(sem: *mut u8, wake_type: u32, wake_q: *mut 
 
 /// rwsem_del_wake_waiter() — remove a waiter and wake the remainder when it
 /// was the head waiter. Releases wait_lock. Used on the signal-exit paths.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn rwsem_del_wake_waiter(sem: *mut u8, waiter: *mut rwsem_waiter, wake_q: *mut c_void) {
@@ -972,7 +964,6 @@ fn rwsem_owner_state(owner: *mut u8, flags: u64) -> u32 {
 
 /// rwsem_spin_on_owner() — spin while a writer owner keeps running.
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn rwsem_spin_on_owner(sem: *mut u8) -> u32 {
     unsafe {
@@ -1098,7 +1089,6 @@ unsafe fn clear_nonspinnable(sem: *mut u8) {
 
 /// rwsem_cond_wake_waiter() — wake queue-front waiters when the lock owner
 /// is not a writer.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn rwsem_cond_wake_waiter(sem: *mut u8, count: u64, wake_q: *mut c_void) {

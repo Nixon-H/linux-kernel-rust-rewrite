@@ -240,7 +240,6 @@ unsafe fn fatal_signal_pending(p: *mut u8) -> bool {
 
 /// signal_pending_state() exact transcription.
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn signal_pending_state(state: c_uint, p: *mut u8) -> bool {
     unsafe {
@@ -394,7 +393,6 @@ struct list_head {
 }
 
 /// list_add_tail(new, head) — __list_add(new, head->prev, head) with validation.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn list_add_tail(new: *mut list_head, head: *mut list_head) {
@@ -1010,7 +1008,6 @@ unsafe fn ww_mutex_spin_on_owner(lock: *mut u8, ww_ctx: *mut u8, waiter: *mut mu
 /// mutex_spin_on_owner() — spin while the owner is running.
 /// "owner" is entirely speculative and not reliable.
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn mutex_spin_on_owner(
     lock: *mut u8,
@@ -1038,7 +1035,6 @@ unsafe extern "C" fn mutex_spin_on_owner(
 }
 
 /// mutex_can_spin_on_owner() — initial check for entering the spin loop.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn mutex_can_spin_on_owner(lock: *mut u8) -> bool {
@@ -1121,7 +1117,6 @@ unsafe fn wake_q_init(head: *mut u64) {
 
 /// raw_spin_unlock_irqrestore_wake() — preempt-guarded unlock + wake_up_q
 /// + wake_q reinit, exactly per include/linux/sched/wake_q.h.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn raw_spin_unlock_irqrestore_wake(lock: *mut c_void, flags: c_ulong, wake_q: *mut c_void) {

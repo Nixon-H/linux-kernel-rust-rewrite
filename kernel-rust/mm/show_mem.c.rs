@@ -165,7 +165,6 @@ unsafe fn get_current() -> *mut bindings::task_struct {
 }
 
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn show_mem_node_skip(
     flags: c_uint,
@@ -261,7 +260,6 @@ unsafe fn free_area_empty(area: *const bindings::free_area, migratetype: usize) 
     unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*head).next)) == head as *mut bindings::list_head }
 }
 
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn show_free_areas(filter: c_uint, nodemask: *const bindings::nodemask_t, max_zone_idx: c_int) {

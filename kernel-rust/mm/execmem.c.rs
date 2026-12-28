@@ -420,7 +420,6 @@ unsafe fn vm_size_without_guard(vm: *mut VmStructMirror) -> usize {
 
 /// execmem_cache_add_locked().
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn execmem_cache_add_locked(ptr: *mut c_void, size: usize, gfp_mask: u32) -> c_int {
     let addr = ptr as usize;
@@ -478,7 +477,6 @@ unsafe fn execmem_set_direct_map_valid(vm: *mut VmStructMirror, valid: bool) -> 
 }
 
 /// execmem_force_rw().
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn execmem_force_rw(ptr: *mut c_void, size: usize) -> c_int {
@@ -548,7 +546,6 @@ unsafe fn within_range(range: *mut ExecmemRange, mas: *const bindings::ma_state,
 }
 
 /// execmem_cache_alloc_locked().
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn execmem_cache_alloc_locked(range: *mut ExecmemRange, size: usize) -> *mut c_void {

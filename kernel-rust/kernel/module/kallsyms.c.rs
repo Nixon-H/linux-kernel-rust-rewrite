@@ -212,7 +212,6 @@ unsafe fn rcu_read_lock() {
 
 /// Out-of-line __rcu_read_unlock composition used by the C object.
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn __rcu_read_unlock() {
     let zf: u8;

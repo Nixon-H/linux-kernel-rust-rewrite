@@ -218,7 +218,6 @@ unsafe fn page_address(page: *mut c_void) -> *mut c_void {
 /// Exact upstream: fill size-1 bytes with POISON_FREE then mark the final
 /// byte with POISON_END.
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe fn __poison_element(element: *mut c_void, size: usize) {
     unsafe {
@@ -231,7 +230,6 @@ unsafe fn __poison_element(element: *mut c_void, size: usize) {
 
 /// poison_element(): kasan_enabled() constant-false early return compiled
 /// out; the alloc-function dispatch is the exact upstream chain.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn poison_element(pool: *mut bindings::mempool, element: *mut c_void) {
@@ -291,7 +289,6 @@ unsafe fn poison_error(
 
 /// __check_element(): byte-wise poison verification then the POISON_INUSE
 /// fill.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe fn __check_element(pool: *mut bindings::mempool, element: *mut c_void, size: usize) {
@@ -402,7 +399,6 @@ unsafe fn add_element(pool: *mut bindings::mempool, element: *mut c_void) {
 
 /// remove_element() — exact upstream composition including the dead slab
 /// kmem_cache_size evaluation.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn remove_element(pool: *mut bindings::mempool) -> *mut c_void {
@@ -635,7 +631,6 @@ pub unsafe extern "C" fn mempool_resize(
 /// mempool_alloc_from_pool — exact upstream composition including the
 /// unsigned curr_nr < count - allocated test and the DEFINE_WAIT sleep
 /// path.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn mempool_alloc_from_pool(

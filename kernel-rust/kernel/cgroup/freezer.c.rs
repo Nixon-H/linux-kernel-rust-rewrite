@@ -179,7 +179,6 @@ unsafe fn cgroup_dec_frozen_cnt(cgrp: *mut u8) {
 /// cgroup_update_frozen_flag — update CGRP_FROZEN of cgroup.flags.
 /// Returns true if the flags were updated.
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn cgroup_update_frozen_flag(cgrp: *mut u8, frozen: bool) -> bool {
     unsafe {
@@ -319,7 +318,6 @@ pub unsafe extern "C" fn cgroup_leave_frozen(always_leave: bool) {
 
 /// cgroup_freeze_task — freeze or unfreeze the task via JOBCTL_TRAP_FREEZE.
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn cgroup_freeze_task(task: *mut u8, freeze: bool) {
     unsafe {
@@ -350,7 +348,6 @@ unsafe extern "C" fn cgroup_freeze_task(task: *mut u8, freeze: bool) {
 }
 
 /// cgroup_do_freeze — freeze or unfreeze all tasks in the cgroup.
-#[inline(never)]
 #[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn cgroup_do_freeze(cgrp: *mut u8, freeze: bool, ts_nsec: u64) {

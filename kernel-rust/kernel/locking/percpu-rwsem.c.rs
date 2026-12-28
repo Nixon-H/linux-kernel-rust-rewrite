@@ -408,7 +408,6 @@ unsafe extern "C" fn percpu_rwsem_wake_function(
 /// percpu_rwsem_wait — local static; the wait_queue_entry is stack-local
 /// exactly like DEFINE_WAIT_FUNC.
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe fn percpu_rwsem_wait(sem: *mut c_void, reader: bool, freeze: bool) {
     let mut wq_entry = wait_queue_entry {

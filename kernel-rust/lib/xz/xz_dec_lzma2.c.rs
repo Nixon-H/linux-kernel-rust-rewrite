@@ -665,7 +665,6 @@ unsafe fn lzma_literal(s: &mut XzDecLzma2) {
 
 /// Decode the length of the match into s->lzma.len.
 #[inline(never)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn lzma_len(s: *mut XzDecLzma2, l: *mut LzmaLenDec, pos_state: u32) {
     unsafe {
