@@ -1,0 +1,112 @@
+objtool UACCESS warning class — root cause, adjudication, fix, and validation
+=============================================================================
+Date: 2026-12-28/29. Original evidence: evidence/session-closure-20261228/objtool-uaccess-warning-evidence.txt
+
+VERDICT
+-------
+The seven UACCESS diagnostics are benign migration/tooling-model artifacts.
+They are NOT upstream warnings (upstream inlines these primitives and has no
+standalone cross-language edge functions) and NOT genuine guest-memory
+correctness bugs: the helper ordering matches upstream primitive semantics
+exactly, and the diagnostics are fully explained by two tooling-model gaps
+created when the migration exposed inline uaccess primitives as out-of-line
+cross-language functions.
+
+Diagnostic inventory (build log of the pre-fix tree):
+
+  3 x "call to __access_ok() with UACCESS enabled" in
+      rust_helper_copyio_user_read_access_begin (rust/helpers/uaccess.c)
+      rust_helper_iov_user_access_begin         (rust/helpers/iov_iter.c)
+      rust_helper_userstr_user_read_access_begin(rust/helpers/userstr.c)
+  3 x "redundant UACCESS disable" in .altinstr_replacement, replacement clac
+      bytes originating respectively at
+      rust_helper_copyio_user_read_access_end+0x4
+      rust_helper_iov_user_access_end+0x4
+      rust_helper_userstr_user_read_access_end+0x4
+  1 x "recursive UACCESS enable" in .altinstr_replacement, replacement stac
+      originating at rust_helper_userstr_masked_user_read_access_begin+0x18
+
+Complete helper inventory (exhaustive under rust/helpers): exactly the four
+begin helpers and three end helpers above; no other uaccess-window begin/end
+wrappers exist.
+
+ROOT CAUSE (two independent tooling-model gaps)
+-----------------------------------------------
+1. Series patch 0155 had listed the four begin helpers in objtool's
+   uaccess_safe_builtin[]. That table means "function is ENTERED with UACCESS
+   already enabled" and validate_symbol() seeds state->uaccess from it. The
+   begin helpers are in fact entered with UACCESS DISABLED and return with it
+   enabled only on the success path. The wrong seeding made validation start
+   inside a phantom window: the access_ok call then appeared inside an open
+   window (the three call-with-UACCESS-enabled diagnostics), and the masked
+   begin helper's replacement stac appeared to be a recursive enable.
+
+2. The three end helpers consist of exactly the window-closing clac. Upstream
+   this instruction is always inlined after a matching stac in the same
+   function, so objtool's default entry state (uaccess disabled) never sees a
+   bare clac. In the migration composition the matching stac executes across
+   the language boundary inside the caller's composition, which objtool cannot
+   see; validating the standalone end helper with default entry state makes
+   its correct clac look redundant.
+
+Instrumented-objtool tracing in the prior session confirmed the exact seeding
+and traversal mechanics, and a controlled probe outside the kernel tree
+(/tmp/uaccess-probe) reproduced every warning class, establishing that this is
+a composition/tooling-model issue rather than noise from unrelated code.
+
+Upstream semantics cross-check: user_access_begin/user_read_access_begin check
+access_ok, then stac plus the barrier_nospec/lfence alternative, and return
+with the window enabled on success / disabled on denial;
+masked_user_read_access_begin masks the address and executes stac with no
+access_ok call; the end primitives execute clac. The migration helpers match
+this ordering exactly, and every Rust call site pairs begin/end within the
+same transcribed operation. Historical runtime evidence (SMAP-active boots
+exercising copy_to_user/copy_from_user paths through the zero-failure KUnit
+gate) already demonstrated correct window behavior; the diagnostics were never
+runtime symptoms.
+
+FIX
+---
+kernel-integration/linux-7.3.7/0264-objtool-uaccess-edge.patch (series entry
+0264, applied forward over 0155 rather than rewriting history). The patch
+removes the four helper names from uaccess_safe_builtin[] and replaces that
+misuse with precise cross-language edge classification:
+
+  - uaccess_begin_builtin[]: the four begin helpers. Validated with the
+    default (disabled) entry state, so their internal ordering is checked
+    exactly as if inlined: access_ok-before-stac is enforced indirectly (a
+    wrongly-ordered access_ok would be a call inside the open window), any
+    call inside the opened window still fires, and a recursive stac still
+    fires. Only the return-edge diagnostic ("return with UACCESS enabled") is
+    suppressed, because the enabled-on-success return is the cross-language
+    contract objtool cannot see.
+  - uaccess_end_builtin[]: the three end helpers. Only the "redundant UACCESS
+    disable" diagnostic is suppressed for the bare clac; everything else keeps
+    full validation force, including a return with UACCESS still enabled,
+    which would signal a missing window close.
+
+VALIDATION
+----------
+1. objtool rebuilt in the migration build tree; targeted validation of the
+   helper objects: zero uaccess warnings.
+2. Full vmlinux.o objtool run: zero of the seven UACCESS diagnostics remain
+   (only duplicate-section notes when manually re-running on an already
+   processed object, a rerun artifact).
+3. Full kernel rebuild 2026-12-29 (BUILD_RC=0, evidence/debt-closure-20261229/
+   build-debt-closure.log): zero UACCESS diagnostics, zero rustc warnings.
+4. Boot gate: evidence/debt-closure-20261229/boot-debt-closure.audit —
+   initramfs_alive=1, initramfs_tests_complete=1, 81 top-level suites,
+   kunit_pass=651 fail=0 skip=7, zero panic/BUG/WARNING/Oops/Call Trace
+   patterns.
+
+RESIDUAL NOTE: .ibt_endbr_seal
+------------------------------
+"vmlinux.o: warning: objtool: file already has .ibt_endbr_seal, skipping" is a
+separate benign duplicate-annotation skip, not one of the UACCESS diagnostics
+and not a correctness issue: objtool emits it from create_ibt_endbr_seal_
+sections() when the output object already carries the section, which happens
+because section content is inherited from input objects already annotated
+during their own objtool passes (module objects are processed with
+--link --module). The sealing marker exists in the final output either way, so
+link-time endbr sealing is unaffected. It is noise-level and remains as the
+single objtool line in the build log.

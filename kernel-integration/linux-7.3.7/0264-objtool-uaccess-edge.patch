@@ -1,0 +1,110 @@
+--- a/tools/objtool/check.c
++++ b/tools/objtool/check.c
+@@ -1273,13 +1273,23 @@
+ 	"rep_stos_alternative",
+ 	"rep_movs_alternative",
+ 	"copy_to_nontemporal",
+-	/*
+-	 * Rust migration user-access shims: cross-language boundary functions
+-	 * whose contract is exactly the inline user_access_begin/end primitives
+-	 * they wrap. The pairing invariant is enforced by the migration design
+-	 * (every begin is matched by its end within the same Rust transcribed
+-	 * operation), analogous to the copy-function entries above.
+-	 */
++	NULL
++};
++
++/*
++ * Cross-language user-access window edge functions (Rust migration shims).
++ *
++ * uaccess_begin_builtin: out-of-line renditions of the inline
++ * user_access_begin()/user_read_access_begin()/
++ * masked_user_read_access_begin() primitives. They are entered with UACCESS
++ * disabled; the success path returns with it enabled and the access-denied
++ * path returns with it disabled, neither of which is a violation. Validate
++ * them with the default (disabled) entry state so their internal ordering
++ * (access_ok before stac, no calls inside the opened window) is checked
++ * exactly as if they were inlined, and suppress only the return-edge
++ * diagnostic, which is the cross-language contract objtool cannot see.
++ */
++static const char *uaccess_begin_builtin[] = {
+ 	"rust_helper_copyio_user_read_access_begin",
+ 	"rust_helper_iov_user_access_begin",
+ 	"rust_helper_userstr_masked_user_read_access_begin",
+@@ -1287,6 +1297,23 @@
+ 	NULL
+ };
+ 
++/*
++ * uaccess_end_builtin: out-of-line renditions of user_access_end()/
++ * user_read_access_end(). The entire body is the window-closing clac,
++ * which is correct only because the matching begin executed across the
++ * language boundary in the caller's composition. The clac therefore
++ * legitimately appears without a preceding in-function stac; suppress only
++ * the redundant-disable diagnostic. Everything else -- including a return
++ * with UACCESS still enabled, which would signal a missing window close --
++ * keeps full validation force.
++ */
++static const char *uaccess_end_builtin[] = {
++	"rust_helper_copyio_user_read_access_end",
++	"rust_helper_iov_user_access_end",
++	"rust_helper_userstr_user_read_access_end",
++	NULL
++};
++
+ static void add_uaccess_safe(struct objtool_file *file)
+ {
+ 	struct symbol *func;
+@@ -1302,6 +1329,22 @@
+ 
+ 		func->uaccess_safe = true;
+ 	}
++
++	for (name = uaccess_begin_builtin; *name; name++) {
++		func = find_symbol_by_name(file->elf, *name);
++		if (!func)
++			continue;
++
++		func->uaccess_begin = true;
++	}
++
++	for (name = uaccess_end_builtin; *name; name++) {
++		func = find_symbol_by_name(file->elf, *name);
++		if (!func)
++			continue;
++
++		func->uaccess_end = true;
++	}
+ }
+ 
+ /*
+@@ -3561,7 +3604,8 @@
+ 		return 1;
+ 	}
+ 
+-	if (state->uaccess && !func_uaccess_safe(func)) {
++	if (state->uaccess && !func_uaccess_safe(func) &&
++	    !(func && func->uaccess_begin)) {
+ 		WARN_INSN(insn, "return with UACCESS enabled");
+ 		return 1;
+ 	}
+@@ -3872,7 +3916,7 @@
+ 		if (!opts.uaccess)
+ 			break;
+ 
+-		if (!statep->uaccess && func) {
++		if (!statep->uaccess && func && !func->uaccess_end) {
+ 			WARN_INSN(insn, "redundant UACCESS disable");
+ 			return 1;
+ 		}
+--- a/tools/objtool/include/objtool/elf.h
++++ b/tools/objtool/include/objtool/elf.h
+@@ -79,6 +79,8 @@
+ 	struct symbol *pfunc, *cfunc, *alias, *file;
+ 	unsigned char bind, type;
+ 	u8 uaccess_safe      : 1;
++	u8 uaccess_begin     : 1;
++	u8 uaccess_end       : 1;
+ 	u8 static_call_tramp : 1;
+ 	u8 retpoline_thunk   : 1;
+ 	u8 return_thunk      : 1;
