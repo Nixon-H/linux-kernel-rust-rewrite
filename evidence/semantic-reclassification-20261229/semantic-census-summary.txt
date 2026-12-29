@@ -1,0 +1,187 @@
+Semantic reclassification census — 2026-12-29
+=============================================
+
+Scope and inputs
+----------------
+Universe: the 732 distinct readable artifact paths in the pre-repair manifest
+paradigm/tier union (733 rows because of the malformed duplicate lzo row).
+Exactly 491 distinct artifacts carry the explicit generated header
+`byte-exact object-level Rust transcription`; the strict content-based sweep
+archived in evidence/session-closure-20261228 verifies all 491/491 BYTE-EXACT.
+Those 491 are not reclassified as source-level ports.  This census classifies
+the other 241 artifacts.  `semantic-census.json` binds every classification to
+the artifact path, pre-repair manifest metadata, current artifact SHA-256,
+size, syntactic features, rationale, and confidence.
+
+After excluding the four coverage-only zero-byte iio rows, 237 of the 241
+non-explicit artifacts are integrated.  Together with 489 integrated explicit
+transcriptions they account exactly for the 726 integrated artifact rows
+verified by reconstruction (the other two explicit transcriptions,
+`drivers/net/phy/ax88796b` and `lib/find_bit_benchmark`, are coverage-only).
+
+Census result
+-------------
+
+Primary counts over all 241 non-explicit artifacts:
+
+  genuine-source-level-port   216
+  data-layout-only              8
+  support/glue                  5
+  test-only                     2
+  empty/stub                    6
+  transcription-hybrid          4
+  total                       241
+
+Integrated-only counts (the four removed rows are all empty/stub coverage-only
+iio artifacts):
+
+  genuine-source-level-port   216
+  data-layout-only              8
+  support/glue                  5
+  test-only                     2
+  empty/stub                    2
+  transcription-hybrid          4
+  total                       237
+
+Accordingly, the current tree-wide integrated genuine-source-level
+implementation count is **216 artifacts** under this census taxonomy.  This is
+a semantic implementation census, not a validation-level count and not the
+historical matrix row count.
+
+Boundary note: six genuine-class units are KUnit framework implementation
+(`lib/kunit/assert`, `bug`, `device`, `fwnode`, `try-catch`, and
+`user_alloc`).  They are counted as genuine because they implement upstream
+framework logic in Rust; they are not test-vector harnesses.  If a consumer
+chooses to exclude all KUnit framework machinery from a production-only
+subtotal, subtract six and use **210** for that narrower subtotal.  This
+alternative does not change the primary census count.
+
+Non-genuine class membership
+----------------------------
+
+data-layout-only (8):
+  kernel-rust/init/init_task.c.rs
+  kernel-rust/init/version-timestamp.c.rs
+  kernel-rust/lib/bitrev.c.rs
+  kernel-rust/lib/clz_tab.c.rs
+  kernel-rust/lib/crypto/hash_info.c.rs
+  kernel-rust/lib/ctype.c.rs
+  kernel-rust/lib/kunit/hooks.c.rs
+  kernel-rust/net/core/hotdata.c.rs
+
+support/glue (5):
+  kernel-rust/lib/radix_tree_support.c.rs
+  kernel-rust/lib/xz/xz_dec_syms.c.rs
+  kernel-rust/lib/zlib_inflate/inflate_syms.c.rs
+  kernel-rust/lib/zstd/zstd_common_module.c.rs
+  kernel-rust/lib/zstd/zstd_decompress_module.c.rs
+
+test-only (2):
+  kernel-rust/lib/test-kstrtox.c.rs
+  kernel-rust/lib/test_bitmap.c.rs
+
+empty/stub (6):
+  kernel-rust/drivers/iio/trigger/iio-trig-hrtimer.c.rs       (zero bytes, coverage-only, junk/placeholder)
+  kernel-rust/drivers/iio/trigger/iio-trig-loop.c.rs          (zero bytes, coverage-only, junk/placeholder)
+  kernel-rust/drivers/iio/trigger/iio-trig-sysfs.c.rs         (zero bytes, coverage-only, junk/placeholder)
+  kernel-rust/drivers/iio/trigger/stm32-lptimer-trigger.c.rs  (zero bytes, coverage-only, junk/placeholder)
+  kernel-rust/mm/highmem.c.rs                                 (config-faithful empty object)
+  kernel-rust/lib/zstd/common/debug.c.rs                      (DEBUGLEVEL=0 faithful empty object)
+
+transcription-hybrid (4):
+  kernel-rust/init/do_mounts_initrd.c.rs
+  kernel-rust/init/version.c.rs
+  kernel-rust/kernel/sys_ni.c.rs
+  kernel-rust/lib/zstd/common/error_private.c.rs
+
+Junk/placeholder finding: exactly the four zero-byte iio trigger artifacts
+above are junk/placeholder candidates.  They are coverage-only rows with
+`integrated_path=None`; this audit did **not** find evidence that they are
+wired into the migration kernel.  `mm/highmem` and `zstd/common/debug` are
+wired but deliberately empty because the upstream units compile empty in the
+active configuration; they are not junk.  No artifact was deleted or edited.
+
+Methodology and confidence
+--------------------------
+Classification rules:
+
+* genuine-source-level-port: handwritten/AI-authored Rust implements upstream
+  logic.  Exact source-level semantic transcriptions count here.  Inline asm
+  or small global_asm fragments for architecture primitives, ABI/linkage
+  metadata, data placement, or exact small thunks do not disqualify a unit
+  when the upstream logic is primarily expressed in Rust.  This is the rule
+  that makes `mm/vma_exec`, `crypto/kpp`, `kernel/nscommon`, `crypto/aead`,
+  `lib/math/div64`, and `lib/objpool` genuine source-level artifacts despite
+  exact-layout/object-verified composition details.
+* data-layout-only: the upstream-visible content of the unit is data/table/
+  layout instantiation with no meaningful upstream executable logic in that
+  unit.
+* support/glue: export/module metadata, synthetic migration support, or
+  wrapper shim rather than implementation of upstream logic.
+* test-only: upstream validation harness/test-vector artifact.  Embedded
+  KUnit validation inside a production artifact does not make that artifact
+  test-only.
+* empty/stub: zero-byte placeholder or config-faithful empty artifact with no
+  implementation content.
+* transcription-hybrid: handwritten object/assembly transcription dominates
+  the artifact, with at most a small amount of source-level Rust logic.  The
+  four members are edge cases: `sys_ni` and `do_mounts_initrd` are
+  assembly-only/assembly-dominant semantic transcriptions; `version` and
+  zstd `error_private` are dominated by object-layout data with small Rust
+  callbacks/lookup logic.
+
+Bulk feature extraction used zero length, Rust fn/static/repr(C) structure,
+global_asm source share, upstream path existence, integration state, and
+exclusionary header/content phrases.  Every non-default class member was read
+directly.  Stratified genuine-class controls read directly included
+`mm/vma_exec`, `crypto/kpp`, `kernel/nscommon`, `crypto/aead`,
+`lib/objpool`, `lib/math/div64`, `fs/fs_pin`, `init/do_mounts`,
+`init/calibrate`, locking primitives, CRC units, zstd units, small/no-op
+boundary files (`kernel/entry/syscall-common`, `kernel/static_call`), and
+object-paradigm genuine conversions such as `drivers/base/class` and
+`kernel/module/kmod`.
+
+A machine-payload sweep found zero non-explicit artifacts with the generated
+transcription signature (`.reloc` records or `.size` followed by long `.byte`
+machine-code payload runs).  Thus the transcription-hybrid class denotes
+handwritten assembly/object-composition edges, not missed mass byte-payload
+transcriptions.
+
+The 75-file layout ABI audit verdicts were reused as corroborating evidence
+where mappable; 84 census entries carry compact `layout_abi_audit_reuse`
+fields in the JSON because some hardcoded-offset audit keys also map into
+this census.  These fields corroborate ABI/layout confidence only; they were
+not used as a substitute for semantic classification.  The raw audit verdict
+predates the final kpp repair, so the kpp entry is explicitly annotated with
+the later 44d0d617 fix.
+
+Most rows are marked `medium-high` rather than absolute confidence because
+source-level exact composition versus handwritten object transcription is a
+semantic boundary, not a syntactic hash fact.  The artifact identity, class
+membership of non-default rows, junk list, machine-payload sweep, and counts
+under the rules above are high-confidence.  The only material taxonomy
+boundary is the KUnit-framework alternative documented above.
+
+Relationship to older counts
+----------------------------
+The 216 count supersedes tree-wide use of the historical matrix-local
+171/107/64 split and the historical 398 Tier-A census.  It does not erase the
+historical validation evidence for matrix rows.  It also must not be confused
+with the post-repair manifest rollup's legacy `source-level-genuine-validated`
+count if that count happens to be numerically similar: the legacy rollup rows
+are validation/accounting metadata and include data/support/composition units
+while omitting some integrated genuine ports that never received a tier key.
+
+Post-repair reconstruction gate
+-------------------------------
+`tools/reconstruct_baseline.py` was rerun against the repaired manifest and
+passed with zero errors: 234 patches with exactly the eight expected
+overlapping-anchor failures, 726 canonical artifacts copied and 726/726
+integrated artifact rows verified byte-exact, 140/140 control files, 712/712
+deleted C sources, 2/2 explicit decompressor-boundary files, and 25,940
+coverage-only rows skipped.  The skip count is one lower than the pre-repair
+audit only because the malformed duplicate lzo row was removed.  Compact
+summary: `reconstruction-audit-summary.json` in this directory; the temporary
+1.8 GiB reconstruction tree was deleted immediately after the gate.  The
+combined census/manifest/reconstruction invariant check is `consistency-check.txt`
+(OVERALL: PASS).
