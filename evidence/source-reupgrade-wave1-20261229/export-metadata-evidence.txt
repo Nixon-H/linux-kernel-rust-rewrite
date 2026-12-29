@@ -1,0 +1,123 @@
+== llist oracle .export_symbol hex ==
+
+Hex dump of section '.export_symbol':
+ NOTE: This section has relocations against it, but these have NOT been applied to this dump.
+  0x00000000 47504c00 00000000 00000000 00000000 GPL.............
+  0x00000010 47504c00 00000000 00000000 00000000 GPL.............
+  0x00000020 47504c00 00000000 00000000 00000000 GPL.............
+
+== llist rust .export_symbol hex ==
+
+Hex dump of section '.export_symbol':
+ NOTE: This section has relocations against it, but these have NOT been applied to this dump.
+  0x00000000 47504c00 00000000 00000000 00000000 GPL.............
+  0x00000010 47504c00 00000000 00000000 00000000 GPL.............
+  0x00000020 47504c00 00000000 00000000 00000000 GPL.............
+
+== llist oracle export relocs ==
+Relocation section '.rela.export_symbol' at offset 0x348 contains 3 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000008  0000000800000001 R_X86_64_64            0000000000000020 llist_del_first + 0
+0000000000000018  0000000900000001 R_X86_64_64            0000000000000050 llist_del_first_this + 0
+0000000000000028  0000000a00000001 R_X86_64_64            0000000000000000 llist_reverse_order + 0
+
+Relocation section '.rela.discard.addressable' at offset 0x390 contains 3 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000000  0000000a00000001 R_X86_64_64            0000000000000000 llist_reverse_order + 0
+== llist rust export relocs ==
+Relocation section '.rela.export_symbol' at offset 0x1e8 contains 3 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000008  0000000500000001 R_X86_64_64            0000000000000000 llist_del_first + 0
+0000000000000018  0000000600000001 R_X86_64_64            0000000000000023 llist_del_first_this + 0
+0000000000000028  0000000700000001 R_X86_64_64            0000000000000049 llist_reverse_order + 0
+== list_sort oracle .export_symbol hex ==
+
+Hex dump of section '.export_symbol':
+ NOTE: This section has relocations against it, but these have NOT been applied to this dump.
+  0x00000000 00000000 00000000 00000000 00000000 ................
+
+== list_sort rust .export_symbol hex ==
+
+Hex dump of section '.export_symbol':
+ NOTE: This section has relocations against it, but these have NOT been applied to this dump.
+  0x00000000 00000000 00000000 00000000 00000000 ................
+
+== list_sort oracle export relocs ==
+Relocation section '.rela.export_symbol' at offset 0x338 contains 1 entry:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000008  0000000500000001 R_X86_64_64            0000000000000070 list_sort + 0
+
+Relocation section '.rela.discard.addressable' at offset 0x350 contains 1 entry:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000000  0000000500000001 R_X86_64_64            0000000000000070 list_sort + 0
+== list_sort rust export relocs ==
+Relocation section '.rela.export_symbol' at offset 0x388 contains 1 entry:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000008  0000000400000001 R_X86_64_64            0000000000000000 list_sort + 0
+== cpumask oracle .export_symbol hex ==
+
+Hex dump of section '.export_symbol':
+ NOTE: This section has relocations against it, but these have NOT been applied to this dump.
+  0x00000000 00000000 00000000 00000000 00000000 ................
+  0x00000010 00000000 00000000 00000000 00000000 ................
+  0x00000020 00000000 00000000 00000000 00000000 ................
+
+== cpumask rust .export_symbol hex ==
+
+Hex dump of section '.export_symbol':
+ NOTE: This section has relocations against it, but these have NOT been applied to this dump.
+  0x00000000 00000000 00000000 00000000 00000000 ................
+  0x00000010 00000000 00000000 00000000 00000000 ................
+  0x00000020 00000000 00000000 00000000 00000000 ................
+
+== cpumask oracle export relocs ==
+Relocation section '.rela.export_symbol' at offset 0x618 contains 3 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000008  0000000a00000001 R_X86_64_64            0000000000000000 cpumask_local_spread + 0
+0000000000000018  0000000b00000001 R_X86_64_64            0000000000000040 cpumask_any_and_distribute + 0
+0000000000000028  0000000c00000001 R_X86_64_64            00000000000000b0 cpumask_any_distribute + 0
+
+Relocation section '.rela.discard.addressable' at offset 0x660 contains 3 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000000  0000000c00000001 R_X86_64_64            00000000000000b0 cpumask_any_distribute + 0
+== cpumask rust export relocs ==
+Relocation section '.rela.export_symbol' at offset 0x430 contains 3 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000008  0000000700000001 R_X86_64_64            00000000000000ca cpumask_local_spread + 0
+0000000000000018  0000000800000001 R_X86_64_64            0000000000000000 cpumask_any_and_distribute + 0
+0000000000000028  0000000900000001 R_X86_64_64            0000000000000066 cpumask_any_distribute + 0
+== hweight oracle .export_symbol hex ==
+
+Hex dump of section '.export_symbol':
+ NOTE: This section has relocations against it, but these have NOT been applied to this dump.
+  0x00000000 00000000 00000000 00000000 00000000 ................
+  0x00000010 00000000 00000000 00000000 00000000 ................
+  0x00000020 00000000 00000000 00000000 00000000 ................
+  0x00000030 00000000 00000000 00000000 00000000 ................
+
+== hweight rust .export_symbol hex ==
+
+Hex dump of section '.export_symbol':
+ NOTE: This section has relocations against it, but these have NOT been applied to this dump.
+  0x00000000 00000000 00000000 00000000 00000000 ................
+  0x00000010 00000000 00000000 00000000 00000000 ................
+  0x00000020 00000000 00000000 00000000 00000000 ................
+  0x00000030 00000000 00000000 00000000 00000000 ................
+
+== hweight oracle export relocs ==
+Relocation section '.rela.export_symbol' at offset 0x470 contains 4 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000008  0000000a00000001 R_X86_64_64            0000000000000000 __sw_hweight32 + 0
+0000000000000018  0000000b00000001 R_X86_64_64            0000000000000040 __sw_hweight16 + 0
+0000000000000028  0000000c00000001 R_X86_64_64            0000000000000080 __sw_hweight8 + 0
+0000000000000038  0000000d00000001 R_X86_64_64            00000000000000b0 __sw_hweight64 + 0
+
+Relocation section '.rela.discard.addressable' at offset 0x4d0 contains 4 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+== hweight rust export relocs ==
+Relocation section '.rela.export_symbol' at offset 0x2b0 contains 4 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000008  0000000600000001 R_X86_64_64            0000000000000036 __sw_hweight32 + 0
+0000000000000018  0000000700000001 R_X86_64_64            0000000000000000 __sw_hweight16 + 0
+0000000000000028  0000000800000001 R_X86_64_64            00000000000000c9 __sw_hweight8 + 0
+0000000000000038  0000000900000001 R_X86_64_64            000000000000006b __sw_hweight64 + 0

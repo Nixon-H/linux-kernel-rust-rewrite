@@ -423,6 +423,32 @@ steady-state conversion measurement.
 8. Keep the population boot/KUnit count as a regression gate.  A conversion is
    not complete at interface MATCH.
 
+## 6a. Wave-1 correction/addendum (2026-12-29)
+
+Wave 1 converted `lib/llist`, `lib/hweight`, `lib/cpumask`, and `lib/list_sort`.
+It also exposed a missing candidate-selection invariant: object-file existence in
+the objtree is not proof of config-active linkage.  `lib/hweight` had an object
+file but is not a member of the linked x86 population because x86 does not select
+`GENERIC_HWEIGHT` and instead links `arch/x86/lib/hweight.o`.  Triage must inspect
+built-in archive/final-link membership before calling a unit boot-critical.
+
+Config-dead units may still be converted when they are correct forward progress
+for other platforms, but their validation label must not claim population-boot
+execution.  The hweight row therefore records
+`interface-oracle-match+differential-functional-verified+platform-config-dead`;
+the linked x86 wave units are llist, cpumask, and list_sort.  Future batch
+acceptance should either choose config-active replacements or explicitly scope a
+config-dead conversion before authorship begins.
+
+Wave-1 cost refinement: pure zero-extern SWAR units are cheap; exact algorithmic
+state machines cost mostly invariant fidelity and harness construction; cpumask
+is environment-sensitive despite few exports because bit-scan composition,
+per-CPU `%gs` state, runtime CPU masks, and no-panic division behavior matter;
+llist is tiny but remains a synchronization-review unit.  A practical sizing
+rule is 3–5 purely computational units per wave, but at most one
+synchronization/per-CPU/environment-sensitive unit per wave until targeted
+in-kernel evidence automation improves.
+
 ## 7. Acceptance checklist for each future row
 
 Before updating a manifest row to a genuine tier, require all of the following:
@@ -441,8 +467,10 @@ Before updating a manifest row to a genuine tier, require all of the following:
 - [ ] behavior evidence is proportionate: exact host differential for pure
       computational units, or in-kernel targeted evidence where environment
       matters;
-- [ ] full population boot passes with zero KUnit failures and zero failure
-      patterns;
+- [ ] for config-active units, full population boot passes with zero KUnit
+      failures and zero failure patterns; for explicitly declared platform-
+      config-dead units, the validation label instead records that ceiling and
+      must not claim population-boot execution;
 - [ ] representation divergences (compiler metadata, aliasing, local clones)
       are explicitly documented;
 - [ ] manifest artifact sha256 is the source-file hash, `kind`/`paradigm`/tier

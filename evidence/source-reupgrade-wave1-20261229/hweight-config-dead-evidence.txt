@@ -1,0 +1,33 @@
+hweight x86 platform-linkage evidence
+=====================================
+
+CONFIG grep:
+CONFIG_GENERIC_HWEIGHT absent/not set in x86 migration config
+
+x86 Makefile line:
+41:obj-y += msr.o msr-reg.o msr-reg-export.o hweight.o
+
+lib Makefile line:
+144:obj-$(CONFIG_GENERIC_HWEIGHT) += hweight_rust.o
+
+lib/built-in.a hweight membership:
+no lib/hweight*_rust.o member in built-in.a
+
+arch object present:
+-rw-rw-r-- 1 nixon nixon 1376 Dec 29 07:53 /home/nixon/kernel-build-env/build/arch/x86/lib/hweight.o
+0000000000000000 r __export_symbol___sw_hweight32
+0000000000000010 r __export_symbol___sw_hweight64
+0000000000000000 T __sw_hweight32
+0000000000000040 T __sw_hweight64
+
+vmlinux hweight symbols:
+ffffffff815afa55 r __flags___sw_hweight32
+ffffffff815afa56 r __flags___sw_hweight64
+ffffffff8161d3ae r __kstrtabns___sw_hweight32
+ffffffff8161d3ae r __kstrtabns___sw_hweight64
+ffffffff8161e541 r __kstrtab___sw_hweight32
+ffffffff8161e550 r __kstrtab___sw_hweight64
+ffffffff8159e95c r __ksymtab___sw_hweight32
+ffffffff8159e968 r __ksymtab___sw_hweight64
+ffffffff81213830 T __sw_hweight32
+ffffffff81213870 T __sw_hweight64

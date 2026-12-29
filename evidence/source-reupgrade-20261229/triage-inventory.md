@@ -58,3 +58,30 @@ Boundary notes:
 - `lib/test_*`, `lib/tests/*`, and KUnit implementation artifacts are evidence
   infrastructure.  They are not prioritized as production re-upgrade targets,
   although their continued 651/651 pass count is part of the validation ladder.
+
+## 2026-12-29 wave-1 postscript
+
+Ranks 1–6 are now genuine source-level Rust in the migration tree.  The wave-1
+conversions are `lib/llist`, `lib/hweight`, `lib/cpumask`, and `lib/list_sort`,
+following the rank-1/rank-2 `lib/bsearch`/`lib/sort` pilots.  Wave evidence is
+in `../source-reupgrade-wave1-20261229/`.
+
+Important inventory correction discovered during integration: rank-4
+`lib/hweight` is **not config-active on x86**.  `CONFIG_GENERIC_HWEIGHT` is
+absent because `arch/x86/lib/hweight.o` supplies the active x86 symbols, and
+`lib/hweight_rust.o` is not a member of `lib/built-in.a`.  The generic conversion
+is correct forward progress for `GENERIC_HWEIGHT` platforms and is validated by
+compile/interface/2,393,922-check host differential evidence, but it cannot be
+claimed as x86 population-boot-executed.  Future triage must check config-active
+archive/link membership, not merely the existence of an object file in the
+objtree, before describing a unit as boot-critical.  `lib/cpumask` was therefore
+added as the config-active replacement and validated in the linked two-CPU
+population.
+
+The next unconverted structural candidates begin at rank-7 `lib/rbtree`, then
+`lib/find_bit` and `lib/bitmap`.  Do not treat rank order as a batch-size
+license: rbtree is substantially larger and should not be mixed with another
+synchronization/per-CPU/environment-sensitive unit.  A practical wave-size rule
+from wave 1 is 3–5 purely computational units, but at most one
+synchronization/per-CPU/environment-sensitive unit until targeted in-kernel
+evidence automation improves.

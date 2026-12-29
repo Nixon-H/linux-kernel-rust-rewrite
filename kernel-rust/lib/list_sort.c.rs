@@ -1,78 +1,311 @@
 // SPDX-License-Identifier: GPL-2.0
-//! fs/list_sort — byte-exact object-level Rust transcription.
+//! Genuine source-level Rust port of Linux 7.3.7 `lib/list_sort.c`.
 //!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+//! This is the kernel's stable mergesort for intrusive circular doubly-linked
+//! `struct list_head` lists.  The port preserves the upstream algorithm rather
+//! than replacing it with a generic sorting abstraction: eager at-least-2:1
+//! balanced merges, the bit-coded pending-list machinery, null-terminated
+//! singly-linked intermediate runs, stability by preferring the `a` input on
+//! equality, and restoration of circular `prev` links only in the final merge.
+//!
+//! The C-ABI-shared [`bindings::list_head`] layout is asserted at compile
+//! time.  `merge` is emitted under its exact upstream static-helper name
+//! because the oracle object carries that local symbol; integrated kbuild
+//! localizes it through the generated objcopy list.  `merge_final` has no
+//! oracle-local out-of-line symbol in the active oracle and therefore remains
+//! an ordinary Rust-mangled private implementation function.  Compiler-generated
+//! `.discard.addressable` metadata from the C export expansion is dead
+//! link-discarded noise and is intentionally not reproduced.
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".type merge,@function",
-    "merge:",
-    ".size merge,0x6a",
-    ".byte 0x41,0x56,0x49,0x89,0xf6,0x41,0x55,0x49,0x89,0xfd,0x41,0x54,0x55,0x48,0x89,0xd5",
-    ".byte 0x53,0x48,0x89,0xcb,0x41,0x50,0x49,0x89,0xe4,0x48,0x89,0xda,0x48,0x89,0xee,0x4c",
-    ".byte 0x89,0xef,0x41,0xff,0xd6,0x85,0xc0,0x7f,0x21,0x49,0x89,0x2c,0x24,0x48,0x8b,0x55",
-    ".byte 0x00,0x49,0x89,0xec,0x48,0x85,0xd2,0x74,0x0b,0x48,0x89,0xd8,0x48,0x89,0xd5,0x48",
-    ".byte 0x89,0xc3,0xeb,0xd5,0x48,0x89,0x5d,0x00,0xeb,0x12,0x49,0x89,0x1c,0x24,0x48,0x8b",
-    ".byte 0x03,0x49,0x89,0xdc,0x48,0x85,0xc0,0x75,0xe6,0x48,0x89,0x2b,0x48,0x8b,0x04,0x24",
-    ".byte 0x5a,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
-    ".globl list_sort",
-    ".type list_sort,@function",
-    "list_sort:",
-    ".size list_sort,0x143",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x45,0x31,0xc9,0x41,0x56,0x41,0x55,0x41,0x54,0x55",
-    ".byte 0x53,0x48,0x83,0xec,0x10,0x48,0x8b,0x1e,0x48,0x8b,0x46,0x08,0x48,0x89,0x3c,0x24",
-    ".byte 0x4c,0x89,0x4c,0x24,0x08,0x48,0x39,0xd8,0x0f,0x84,0x06,0x01,0x00,0x00,0x49,0x89",
-    ".byte 0xf4,0x31,0xf6,0x49,0x89,0xd6,0x45,0x31,0xed,0x48,0x89,0x30,0x4c,0x89,0xe8,0x48",
-    ".byte 0x8d,0x6c,0x24,0x08,0xa8,0x01,0x74,0x0d,0x48,0x8b,0x6d,0x00,0x48,0xd1,0xe8,0x48",
-    ".byte 0x83,0xc5,0x08,0xeb,0xef,0x48,0x85,0xc0,0x74,0x23,0x48,0x8b,0x4d,0x00,0x48,0x8b",
-    ".byte 0x3c,0x24,0x4c,0x89,0xf6,0x4c,0x8b,0x79,0x08,0x4c,0x89,0xfa,0xe8,0x1f,0xff,0xff",
-    ".byte 0xff,0x49,0x8b,0x57,0x08,0x48,0x89,0x50,0x08,0x48,0x89,0x45,0x00,0x48,0x8b,0x6c",
-    ".byte 0x24,0x08,0x48,0x8b,0x03,0x31,0xc9,0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x0b,0x49",
-    ".byte 0xff,0xc5,0x48,0x89,0x6b,0x08,0x48,0x85,0xc0,0x74,0x05,0x48,0x89,0xc3,0xeb,0x9c",
-    ".byte 0x4c,0x8b,0x7d,0x08,0x48,0x89,0x6c,0x24,0x08,0x4d,0x85,0xff,0x74,0x1a,0x48,0x8b",
-    ".byte 0x3c,0x24,0x48,0x89,0xd9,0x48,0x89,0xea,0x4c,0x89,0xf6,0x4c,0x89,0xfd,0xe8,0xcd",
-    ".byte 0xfe,0xff,0xff,0x48,0x89,0xc3,0xeb,0xd8,0x4d,0x89,0xe7,0x48,0x8b,0x3c,0x24,0x48",
-    ".byte 0x89,0xda,0x48,0x89,0xee,0x41,0xff,0xd6,0x85,0xc0,0x7f,0x21,0x49,0x89,0x2f,0x48",
-    ".byte 0x8b,0x55,0x00,0x4c,0x89,0x7d,0x08,0x48,0x85,0xd2,0x74,0x28,0x48,0x89,0xd8,0x48",
-    ".byte 0x89,0xeb,0x49,0x89,0xdf,0x48,0x89,0xd5,0x48,0x89,0xc3,0xeb,0xce,0x49,0x89,0x1f",
-    ".byte 0x48,0x8b,0x03,0x4c,0x89,0x7b,0x08,0x48,0x85,0xc0,0x74,0x05,0x48,0x89,0xea,0xeb",
-    ".byte 0xe1,0x48,0x87,0xeb,0x48,0x89,0x5d,0x00,0x48,0x8b,0x03,0x48,0x89,0x6b,0x08,0x48",
-    ".byte 0x89,0xdd,0x48,0x85,0xc0,0x74,0x05,0x48,0x89,0xc3,0xeb,0xec,0x4c,0x89,0x23,0x49",
-    ".byte 0x89,0x5c,0x24,0x08,0x48,0x83,0xc4,0x10,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e",
-    ".byte 0x41,0x5f,0xc3",
-    ".popsection",
-);
+use kernel::bindings::{list_cmp_func_t, list_head};
+use kernel::ffi::{c_int, c_void};
+use kernel::prelude::*;
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
+type ListCmpFn = unsafe extern "C" fn(
+    priv_: *mut c_void,
+    a: *const list_head,
+    b: *const list_head,
+) -> c_int;
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
+const _: () = assert!(core::mem::size_of::<list_head>() == 16);
+const _: () = assert!(core::mem::align_of::<list_head>() == 8);
+const _: () = assert!(core::mem::offset_of!(list_head, next) == 0);
+const _: () = assert!(core::mem::offset_of!(list_head, prev) == 8);
 
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
-    "__export_symbol_list_sort:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,list_sort+0x0",
-    ".popsection",
-);
+/// Merge two null-terminated singly-linked sorted runs.
+///
+/// This is the exact upstream static `merge` state machine.  Equal entries
+/// take the `a` input, which is the stability rule for the whole algorithm.
+///
+/// # Safety
+///
+/// `a` and `b` must be non-null heads of valid null-terminated singly-linked
+/// runs whose nodes remain live for the duration of the merge.  The nodes must
+/// not be mutated concurrently or by `cmp`; only the singly-linked `next`
+/// fields are meaningful inputs.  `cmp` must implement the upstream ordering
+/// contract documented on [`list_sort`].
+#[inline(never)]
+#[export_name = "merge"]
+unsafe fn merge(
+    priv_: *mut c_void,
+    cmp: ListCmpFn,
+    mut a: *mut list_head,
+    mut b: *mut list_head,
+) -> *mut list_head {
+    let mut head: *mut list_head = core::ptr::null_mut();
+    let mut tail: *mut *mut list_head = core::ptr::addr_of_mut!(head);
 
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_list_sort_29,@object",
-    "__UNIQUE_ID_addressable_list_sort_29:",
-    ".size __UNIQUE_ID_addressable_list_sort_29,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,list_sort+0x0",
-    ".popsection",
-);
+    loop {
+        // If equal, take `a` — important for sort stability.
+        // SAFETY: the caller guarantees that `cmp`, `a`, and `b` satisfy the
+        // upstream callback contract.  The argument order is exactly the C
+        // merge input order.
+        if unsafe { cmp(priv_, a, b) } <= 0 {
+            // SAFETY: `a` is a valid node in the input run under the upstream
+            // contract.  The tail pointer chain is confined to `head` and
+            // node `next` fields constructed by this merge.
+            unsafe {
+                *tail = a;
+                tail = core::ptr::addr_of_mut!((*a).next);
+                a = (*a).next;
+            }
+            if a.is_null() {
+                // SAFETY: `tail` is the valid end-of-chain link position and
+                // `b` is the remainder of the other input run.
+                unsafe {
+                    *tail = b;
+                }
+                break;
+            }
+        } else {
+            // SAFETY: same node/tail validity as the `a` branch, with the
+            // roles exactly as in upstream's else arm.
+            unsafe {
+                *tail = b;
+                tail = core::ptr::addr_of_mut!((*b).next);
+                b = (*b).next;
+            }
+            if b.is_null() {
+                // SAFETY: `tail` is valid and `a` is the remainder of the
+                // other input run.
+                unsafe {
+                    *tail = a;
+                }
+                break;
+            }
+        }
+    }
+
+    head
+}
+
+/// Combine the final merge with restoration of standard circular list links.
+///
+/// # Safety
+///
+/// `head` must be the caller's valid list sentinel.  `a` and `b` must be
+/// non-null heads of valid null-terminated singly-linked runs containing all
+/// nodes of that list.  The caller must exclusively own the list for the
+/// duration of the operation and `cmp` must satisfy the [`list_sort`]
+/// ordering contract.
+unsafe fn merge_final(
+    priv_: *mut c_void,
+    cmp: ListCmpFn,
+    head: *mut list_head,
+    mut a: *mut list_head,
+    mut b: *mut list_head,
+) {
+    let mut tail = head;
+
+    loop {
+        // If equal, take `a` — important for sort stability.
+        // SAFETY: `cmp`, `a`, and `b` satisfy the upstream callback contract,
+        // and both compare nodes are valid input-run nodes.
+        if unsafe { cmp(priv_, a, b) } <= 0 {
+            // SAFETY: `tail` is either the live sentinel or a node already
+            // linked into the final list; `a` is a valid input node.  This is
+            // the exact upstream next/prev link ordering.
+            unsafe {
+                (*tail).next = a;
+                (*a).prev = tail;
+                tail = a;
+                a = (*a).next;
+            }
+            if a.is_null() {
+                break;
+            }
+        } else {
+            // SAFETY: same validity as the `a` branch, with upstream's exact
+            // else-arm roles and link ordering.
+            unsafe {
+                (*tail).next = b;
+                (*b).prev = tail;
+                tail = b;
+                b = (*b).next;
+            }
+            if b.is_null() {
+                b = a;
+                break;
+            }
+        }
+    }
+
+    // Finish linking the remainder of list `b` on to `tail`.
+    // SAFETY: after the loop `tail` is a valid final-list node and `b` is
+    // either the first not-yet-linked remainder node or null, exactly as in C.
+    unsafe {
+        (*tail).next = b;
+    }
+    while !b.is_null() {
+        // SAFETY: every non-null `b` is a valid input-run node and `tail` is
+        // its predecessor in the final list.  The write order matches upstream.
+        unsafe {
+            (*b).prev = tail;
+            tail = b;
+            b = (*b).next;
+        }
+    }
+
+    // And the final links to make a circular doubly-linked list.
+    // SAFETY: `tail` is the last element node and `head` is the caller's live
+    // sentinel; the list is exclusively owned by the caller.
+    unsafe {
+        (*tail).next = head;
+        (*head).prev = tail;
+    }
+}
+
+/// Exact upstream `list_sort` implementation behind the exported C ABI.
+///
+/// # Safety
+///
+/// `priv_`, `head`, and `cmp` must satisfy the public upstream contract.  In
+/// particular `head` is a valid circular doubly-linked list sentinel, all
+/// nodes remain live and unmodified except by this algorithm, there is no
+/// concurrent access, and `cmp` implements the required stable ordering.
+unsafe fn list_sort_impl(priv_: *mut c_void, head: *mut list_head, cmp: ListCmpFn) {
+    // SAFETY: `head` is valid under the caller contract.
+    let mut list = unsafe { (*head).next };
+    let mut pending: *mut list_head = core::ptr::null_mut();
+    let mut count = 0usize;
+
+    // SAFETY: `head` is valid under the caller contract.
+    if list == unsafe { (*head).prev } {
+        // Zero or one elements.
+        return;
+    }
+
+    // Convert to a null-terminated singly-linked list.
+    // SAFETY: `head->prev` is the last valid element because the list has at
+    // least two elements; the caller grants exclusive mutation access.
+    unsafe {
+        (*(*head).prev).next = core::ptr::null_mut();
+    }
+
+    loop {
+        let mut tail: *mut *mut list_head = core::ptr::addr_of_mut!(pending);
+
+        // Find the least-significant clear bit in count.  The traversal over
+        // `prev` links is the upstream pending-list-of-lists representation.
+        let mut bits = count;
+        while bits & 1 != 0 {
+            // SAFETY: the bit-coded pending invariant guarantees that `*tail`
+            // is a valid pending sublist head whenever another low bit is set.
+            unsafe {
+                tail = core::ptr::addr_of_mut!((*(*tail)).prev);
+            }
+            bits >>= 1;
+        }
+
+        // Do the indicated merge.
+        if bits != 0 {
+            // SAFETY: the pending invariant guarantees two valid power-of-two
+            // input runs at `*tail` and `(*tail)->prev`, and the merged run is
+            // a valid node chain owned by this sort operation.
+            unsafe {
+                let a = *tail;
+                let b = (*a).prev;
+                let merged = merge(priv_, cmp, b, a);
+                (*merged).prev = (*b).prev;
+                *tail = merged;
+            }
+        }
+
+        // Move one element from the input list to pending.
+        // SAFETY: `list` is a valid input node until the terminating null is
+        // consumed; the caller granted exclusive access.  The link writes are
+        // upstream's exact pending-stack insertion order.
+        unsafe {
+            (*list).prev = pending;
+            pending = list;
+            list = (*list).next;
+            (*pending).next = core::ptr::null_mut();
+        }
+        count = count.wrapping_add(1);
+
+        if list.is_null() {
+            break;
+        }
+    }
+
+    // End of input; merge together all the pending lists.
+    list = pending;
+    // SAFETY: at least two input elements reached this point, so `pending` is
+    // non-null and its prev chain follows the upstream invariant.
+    pending = unsafe { (*pending).prev };
+    loop {
+        // SAFETY: same pending-list invariant; `pending` is non-null in the
+        // upstream final-merge loop.
+        let next = unsafe { (*pending).prev };
+
+        if next.is_null() {
+            break;
+        }
+        // SAFETY: `pending` and `list` are valid null-terminated sorted runs
+        // owned by this operation.
+        list = unsafe { merge(priv_, cmp, pending, list) };
+        pending = next;
+    }
+
+    // The final merge, rebuilding prev links.
+    // SAFETY: `pending` and `list` are the two remaining non-null sorted runs
+    // under the upstream invariant, and `head` is the live list sentinel.
+    unsafe {
+        merge_final(priv_, cmp, head, pending, list);
+    }
+}
+
+/// Sort a Linux intrusive circular doubly-linked list with a stable mergesort.
+///
+/// The comparison callback must return positive when `a` should sort after
+/// `b`, and zero or negative when `a` should sort before `b` or their input
+/// order should be preserved.  As upstream documents, the callback must be
+/// antisymmetric and transitive; boolean 0/1 comparators are valid.
+///
+/// # Safety
+///
+/// Upstream ABI contract: `head` must be a valid circular doubly-linked
+/// `struct list_head` sentinel; every linked node must remain live for the
+/// duration of the call; no other execution context may access or mutate the
+/// list; `priv_` must be valid for `cmp`; and `cmp` must be non-null, implement
+/// the documented ordering, and not mutate the list links.  The caller is
+/// responsible for external synchronization.
+#[export]
+pub unsafe extern "C" fn list_sort(
+    priv_: *mut c_void,
+    head: *mut list_head,
+    cmp: list_cmp_func_t,
+) {
+    // SAFETY: upstream declares the callback parameter nonnull.  Nullable
+    // bindgen function pointers are transported as `Option`; unchecked
+    // extraction preserves the C call contract without adding a panic path to
+    // this core library routine.
+    let cmp = unsafe { cmp.unwrap_unchecked() };
+    // SAFETY: the exported-function contract is forwarded unchanged to the
+    // internal implementation.
+    unsafe {
+        list_sort_impl(priv_, head, cmp);
+    }
+}
+
+kernel::export_c_symbol!(list_sort);

@@ -1,0 +1,48 @@
+cpumask active-config composition and validation-scope review
+=============================================================
+
+Active migration configuration facts used by the port:
+
+* `CONFIG_SMP=y`, `NR_CPUS=2`, 64-bit longs.
+* `CONFIG_NUMA` is disabled, so upstream `sched_numa_find_nth_cpu()` is the
+  inline `cpumask_nth_and(cpu, cpus, cpu_online_mask)` composition.
+* `CONFIG_CPUMASK_OFFSTACK` is disabled, so the upstream offstack allocation
+  and bootmem functions are outside the active object and outside the oracle
+  interface for this target.
+* `CONFIG_DEBUG_PER_CPU_MAPS` and `CONFIG_BUG` are disabled, so the upstream
+  cpumask argument checks/WARN macros have no runtime diagnostic action after
+  evaluating side-effect-free arguments.
+* `small_cpumask_bits` is the compile-time constant 2.  Initial bit scans use
+  upstream's small-single-word composition.  Runtime-sized wrap fallback scans
+  still call `_find_first_bit`/`_find_first_and_bit`, exactly matching the
+  oracle's semantic undefined-symbol set.
+
+Execution-environment-sensitive part:
+
+* `distribute_cpu_mask_prev` is upstream per-CPU state.  The Rust object emits
+  a four-byte local object at `.data..percpu` offset zero with the same section
+  type/flags/alignment as the oracle and accesses it with x86-64 current-CPU
+  `%gs`-relative `movl` instructions.  Relocations are section-relative exactly
+  as in the oracle because the object is at section offset zero.
+
+Validation performed:
+
+* Host object differential: 59,816 checks, 0 failures.  This covers
+  `cpumask_local_spread` matrices (including high-bit garbage, runtime
+  `nr_cpu_ids` variation, extreme indices, and arbitrary node values) plus
+  20,000 interleaved sequential round-robin operations across empty, singleton,
+  full, and high-bit-garbage masks.  It compares both return sequences and the
+  exact out-of-line `_find_first_bit`/`_find_first_and_bit` event streams.
+* The host runs with x86-64 userspace GS base zero, so `%gs`-relative accesses
+  resolve to the linked object storage.  This validates sequential state-machine
+  behavior but is not true multi-CPU placement evidence.
+* True SMP evidence comes from the population boot and quick stress battery:
+  both ran with two activated CPUs; the stress audit reported
+  `activated_cpus=2`, zero failures, and zero kernel-anomaly patterns.  This is
+  runtime integration evidence rather than a symbolic per-CPU race proof.
+
+Residual scope limit: there is no dedicated in-kernel KUnit test directly
+exercising the round-robin distribute exports in the active suite; upstream's
+cpumask KUnit mostly exercises inline cpumask iteration/builtin masks.  The
+conversion therefore relies on exact sequential differential evidence, precise
+percpu/scan composition review, and SMP boot/stress integration evidence.

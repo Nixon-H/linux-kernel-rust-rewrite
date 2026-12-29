@@ -1,0 +1,15 @@
+final vmlinux symbol presence for x86-linked wave units:
+ffffffff811957c8 T llist_del_first
+ffffffff811957eb T llist_del_first_this
+ffffffff81195811 T llist_reverse_order
+ffffffff811981ac T list_sort
+ffffffff812e5c94 T cpumask_any_and_distribute
+ffffffff812e5cfa T cpumask_any_distribute
+ffffffff812e5d5e T cpumask_local_spread
+
+lib/lib.a cpumask membership:
+/home/nixon/kernel-build-env/build/lib/cpumask_rust.o
+lib/built-in.a llist/list_sort/hweight membership:
+/home/nixon/kernel-build-env/build/lib/llist_rust.o
+/home/nixon/kernel-build-env/build/lib/list_sort_rust.o
+hweight note: absence of hweight_rust.o above is expected because CONFIG_GENERIC_HWEIGHT is not selected on x86.

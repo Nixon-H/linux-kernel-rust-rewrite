@@ -4039,3 +4039,208 @@ multi-export emission infrastructure, evidence-pack generation, and reusable
 differential-harness templates.  The next triage candidates remain `lib/llist`,
 `lib/hweight`, `lib/cpumask`, `lib/list_sort`, and `lib/rbtree`, with explicit
 memory-ordering review before `llist`.
+
+## 2026-12-29 — Source-level re-upgrade wave 1: llist, hweight, cpumask, list_sort
+
+### Batch selection and triage correction
+
+The first follow-on wave began with the contiguous transcription-first triage
+prefix `lib/llist`, `lib/hweight`, and `lib/list_sort`.  During integration
+review, `lib/hweight` was found to be platform-config-dead for the actual x86
+migration kernel: x86 does not select `GENERIC_HWEIGHT`, and
+`arch/x86/lib/hweight.o` supplies the active `__sw_hweight32/64` symbols.  The
+old object file present in the objtree was therefore not evidence of linked
+population coverage.  This is a triage-inventory invariant violation: object
+existence alone did not distinguish config-active linkage from a stale or
+direct-target artifact.  The completion matrix had already recorded the same
+platform ceiling historically, so the correct resolution was documentation and
+scope correction rather than treating conversion as impossible.
+
+The generic `lib/hweight` port was retained because it is correct forward
+progress for platforms that do select `GENERIC_HWEIGHT`, but its manifest
+validation is deliberately narrower:
+`interface-oracle-match+differential-functional-verified+platform-config-dead`.
+It is not claimed as population-boot-executed on x86.  `lib/cpumask`, the next
+contiguous boot-critical candidate, was added as the config-active replacement.
+The final wave is four units: `lib/llist`, `lib/hweight`, `lib/cpumask`, and
+`lib/list_sort`; the three x86-linked behavioral units are llist, cpumask, and
+list_sort.
+
+### `lib/llist`
+
+`kernel-rust/lib/llist.c.rs` is now a genuine Rust implementation of the three
+upstream deletion/reversal exports.  It uses exact bindgen layouts for
+`llist_head`/`llist_node`, explicit acquire/relaxed pointer-load composition,
+and direct x86-64 `lock cmpxchg` inline assembly at the synchronization
+boundary.  It deliberately does not use `kernel::sync::atomic`, because those
+abstractions lower to non-oracle `rust_helper_atomic_*` symbols in this tree
+and would hard-fail the zero-shim interface gate.
+
+Memory-ordering review compared oracle and integrated Rust disassembly.  Both
+use plain x86 mov loads for the acquire head load and relaxed next load, one
+locked RMW per retry, no standalone fence, and no helper call.  Compiler flag
+consumption differs slightly (`cmp` after the RMW rather than direct ZF reuse),
+which is representation rather than ordering.  Export count/order/license is
+exact: GPL `llist_del_first`, `llist_del_first_this`, `llist_reverse_order`.
+
+Validation: exact compile CLEAN; oracle-interface MATCH with zero semantic
+externs and zero `rust_helper_*`; host differential/concurrency harness
+**2,914,350 checks, 0 failures**.  The harness covers sequential exactness and
+a multi-producer/single-consumer shape matching the upstream contract,
+including exact consumed-node ownership multisets.  Unsupported multi-consumer
+behavior remains outside the contract and was not used as a validation input.
+
+### `lib/hweight`
+
+`kernel-rust/lib/hweight.c.rs` is a pure SWAR source-level implementation of
+all four upstream helpers.  It preserves full-width `unsigned int` input
+behavior for the 16/8-bit entry points, explicit wrapping arithmetic under the
+pinned overflow-checking rustc invocation, active fast-multiplier finalizers,
+and inactive config branches behind explicit gates.  Export order is exact:
+plain `__sw_hweight32`, `__sw_hweight16`, `__sw_hweight8`, `__sw_hweight64`.
+
+Validation: exact compile CLEAN; standalone and direct-target integrated
+oracle-interface MATCH with zero semantic externs; host differential
+**2,393,922 checks, 0 failures** over edge, single-bit/complement, exhaustive
+low-width, high-bit-leakage, structured, and deterministic pseudo-random
+inputs.  The x86 population kernel cannot execute this generic object because
+it is config-dead; that ceiling is explicit in the
+manifest and completion matrix rather than hidden behind a generic boot label.
+
+### `lib/cpumask`
+
+`kernel-rust/lib/cpumask.c.rs` is a genuine active-config implementation of
+`cpumask_local_spread`, `cpumask_any_and_distribute`, and
+`cpumask_any_distribute`.  The port required actual environment modeling rather
+than treating the object as a simple leaf: active `NR_CPUS=2` small-mask scan
+composition, runtime-sized fallback calls to `_find_first_bit` and
+`_find_first_and_bit`, non-NUMA `cpumask_nth_and` composition, volatile
+`num_online_cpus` state, exact unsigned division trap behavior without a Rust
+panic path, runtime `nr_cpu_ids` bounds, and upstream per-CPU round-robin
+state.
+
+The per-CPU variable is emitted as a four-byte local object at the start of
+`.data..percpu` with oracle-matching flags/alignment, and accesses use current
+CPU `%gs`-relative x86 instructions.  This is execution-environment interface
+code, not a substitute for upstream logic.  The scan/wrap/distribution state
+machines are Rust.  The export order is exact: plain `cpumask_local_spread`,
+`cpumask_any_and_distribute`, `cpumask_any_distribute`; semantic undefineds are
+exactly the upstream composition (`__cpu_online_mask`, `_find_first_and_bit`,
+`_find_first_bit`, `nr_cpu_ids`, `__num_online_cpus`).
+
+Validation: exact compile CLEAN; oracle-interface MATCH; host differential
+**59,816 checks, 0 failures**.  The host harness uses the zero userspace GS
+base on x86-64 to execute the same `%gs` storage accesses sequentially, compares
+local-spread matrices including extreme indices/high-bit garbage, runs 20,000
+interleaved round-robin operations across empty/singleton/full/high-bit masks,
+and compares the exact out-of-line bit-scan event stream.  This validates the
+sequential state machine but is not a true multi-CPU race proof.  True SMP
+evidence is integration-level: population boot and quick stress both ran with
+two activated CPUs.  Upstream cpumask KUnit mostly exercises inline mask
+iteration and does not directly target the distribute exports; that residual
+validation gap is documented in `cpumask-composition-review.txt`.
+
+### `lib/list_sort`
+
+`kernel-rust/lib/list_sort.c.rs` is a genuine exact-state-machine port of the
+upstream stable bottom-up list mergesort.  It preserves singly linked pending
+runs, count-bit merge scheduling, stable `<=` tie behavior, final circular
+`prev` restoration, zero/one-element early returns, non-null comparator
+contract, and the oracle-local `merge` helper.  The historical null-comparator
+hardening deviation was not retained.  `merge` has correct LOCAL binding in the
+integrated object, and the single plain `list_sort` export matches upstream.
+
+Validation: exact compile CLEAN; oracle-interface MATCH with zero semantic
+externs; host differential **4,406,375 checks, 0 failures**.  The harness
+compares complete comparator event streams, callback context identity, forward
+node order, backward restored `prev` order, stability, duplicates, deep inputs,
+and `offsetof`-based node identity.  Direct upstream `CONFIG_TEST_LIST_SORT=y`
+coverage passed in the population boot.
+
+### Byteverify classification and export metadata
+
+Strict byteverify remains a divergence classifier rather than the gate.  The
+expected differences are compiler representation plus intentionally omitted
+dead `.discard.addressable` export-addressability metadata:
+
+- llist: `.text` 115 vs 99, relocations 6 vs 3;
+- hweight: `.text` 270 vs 238, relocations 8 vs 4;
+- cpumask: `.text` 275 vs 272, relocations 16 vs 13;
+- list_sort: `.text` 435 vs 502, relocations 2 vs 3.
+
+For llist/hweight/cpumask the relocation delta is exactly the discarded export
+records.  list_sort additionally carries two local `.text` PLT32 relocations
+to localized `merge`.  Ordered multi-export records are emitted from single
+assembly items in all three multi-export units; export count/name/license/order
+were manually inspected and archived in
+`evidence/source-reupgrade-wave1-20261229/export-metadata-evidence.txt`.
+
+### Integrated build, boot, and stress validation
+
+The final incremental kernel build completed with `BUILD_RC=0`
+(`Kernel: arch/x86/boot/bzImage is ready (#193)`).  Final bzImage sha256:
+`052e7417b0208f1c250cd1e5abd4328856d704366fbb86c20467c8f71eea9ca0`.
+Baseline QEMU validation passed with the exact pilot population:
+
+```text
+initramfs_alive=1
+initramfs_tests_complete=1
+top_level_ok_suites=88
+kunit_pass=651
+kunit_fail=0
+kunit_skip=7
+kunit_total=658
+Kernel panic/BUG/WARNING/Oops/not ok/Call Trace/RIP/general protection: all zero
+```
+
+A quick two-CPU stress battery on the same final bzImage also passed:
+`status=PASS`, qemu rc 0, 11 tests started, 10 unique passed tests plus expected
+harness skips, zero stress failures, `activated_cpus=2`, clean shutdown, zero
+kernel-anomaly lines, and the same 88/651/0/7/658 KUnit population.  The quick
+battery includes fork/exec, mmap churn, pipe/signal ping-pong, raw
+clock_nanosleep, timer churn, tmpfs I/O, memory pressure, and sched_yield
+coverage.  Machine evidence is archived in
+`evidence/source-reupgrade-wave1-20261229/`.
+
+### Bookkeeping outcome and cost observations
+
+The semantic taxonomy is now **222 integrated genuine source-level
+implementation artifacts** (**216** production-only excluding the six KUnit
+framework implementation units), **483 integrated explicit byte-exact
+transcription artifacts**, and the unchanged residual taxonomy, totaling 726
+integrated artifacts exactly.  Manifest rows still labeled
+`byte-exact-transcription` number 485 because the same two coverage-only rows
+remain outside the integrated taxonomy.  The manifest legacy rollup is 222
+`source-level-genuine-validated` and 26,419 object-level-transcription rows
+inventory-wide.
+
+Manifest consistency was verified without a full reconstruction copy because
+root filesystem free space was only about 6.4 GiB and the reconstruction tree
+would cost roughly another 1.8 GiB.  The stronger cheap invariant was checked
+instead: exactly 26,666 rows in both HEAD and current manifests, exactly the
+four intended rows changed, zero unchanged metadata drift, all 26,666 canonical
+artifact files present with zero sha256 mismatches, no duplicate artifact
+paths, byte-identical migration-tree copies for all four wave sources, and a
+post-wave export-order scan with no wave row among the mismatch population.
+This is recorded in `manifest-consistency.txt`; the skipped full reconstruction
+audit is explicit debt/scope, not silently claimed.
+
+Wave-cost observations refine the pilot sizing rule:
+
+- pure zero-extern SWAR units such as hweight are cheap once wrapping arithmetic
+  and export metadata are mechanized;
+- algorithmic units such as list_sort cost mostly exact invariant archaeology
+  plus construction of a comparator/event/identity-rich harness;
+- cpumask is not a trivial leaf despite few exports because correct behavior
+  depends on config-dependent bit-scan composition, per-CPU storage/access, and
+  runtime CPU-mask state;
+- llist is tiny but must be priced as a synchronization-review unit, not as a
+  line-count-easy unit;
+- triage must check config-active archive membership, not merely object-file
+  existence, before calling a unit boot-critical.
+
+A practical next-wave sizing rule is therefore 3–5 purely computational units
+per wave, but at most one synchronization/per-CPU/environment-sensitive unit
+per wave until per-CPU targeted in-kernel evidence and ordered-export/localization
+automation improve.  `lib/rbtree` remains too large to mix with such a unit;
+`lib/cpumask` should be treated as the wave's environment-sensitive budget.

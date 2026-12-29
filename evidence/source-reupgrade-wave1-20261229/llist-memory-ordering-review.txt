@@ -1,0 +1,42 @@
+llist memory-ordering review (oracle vs integrated Rust object)
+=================================================================
+
+Upstream contract reviewed against lib/llist.c in Linux 7.3.7:
+
+* `llist_del_first` first performs an acquire load of `head->first`; on x86-64
+  the oracle lowers that acquire load to a plain `mov`, relying on the x86
+  memory model rather than a separate fence instruction.
+* The speculative `entry->next` load is relaxed/`READ_ONCE` and also lowers to
+  a plain `mov` in the oracle.
+* The update is a non-suffixed compare-exchange with full cmpxchg ordering on
+  success and acquire ordering on failure.  On x86-64 the oracle lowers it to
+  the single `lock cmpxchg` memory operation.  There are no helper calls and no
+  additional compiler or CPU fences.
+* `llist_del_first_this` has the same load/retry shape, with the extra upstream
+  contract that deletion is attempted only while the observed first node is
+  `this`.
+* Only one consumer may use these deletion interfaces concurrently; producers
+  use the separate inline `llist_add` cmpxchg loop.  The differential harness
+  therefore tests a multi-producer/single-consumer shape, not an unsupported
+  multi-consumer shape.
+
+Integrated Rust object evidence (`object-inspection.txt`):
+
+* `llist_del_first` uses plain `mov` loads for both `head->first` and
+  `entry->next`, then exactly one `lock cmpxchg` memory RMW per retry.  No
+  helper call, standalone fence, or stronger ordering instruction is present.
+  The compiler exposes the zero flag differently (`cmp` after the RMW rather
+  than directly reusing `setcc`/ZF shape), but flag consumption is not a memory
+  ordering operation and the retry/success state machine is unchanged.
+* `llist_del_first_this` likewise uses plain loads plus exactly one
+  `lock cmpxchg` per retry and no additional fence/helper.
+* `llist_reverse_order` is a single-threaded pointer reversal loop and has the
+  same plain load/store shape as the oracle.
+* Both objects have zero semantic undefined symbols and zero `rust_helper_*`
+  contamination.  In particular, the port does not use the helper-backed
+  `kernel::sync::atomic` implementation strategy rejected during triage.
+
+Conclusion: the Rust object preserves the active x86-64 upstream memory-ordering
+composition exactly at the observable instruction-ordering level: acquire/plain
+loads without added fences, locked RMW synchronization for publication/removal,
+identical retry conditions, and no helper-mediated atomic abstraction.

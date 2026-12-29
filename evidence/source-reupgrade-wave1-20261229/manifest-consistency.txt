@@ -1,0 +1,35 @@
+current_rows 26666
+head_rows 26666
+row_count_equal True
+changed_row_count 4
+changed_rows ['lib/cpumask.c', 'lib/list_sort.c', 'lib/llist.c', 'lib/hweight.c']
+changed_rows_exactly_expected True
+unchanged_metadata_drift_count 0
+artifact_files_checked 26666
+artifact_files_missing 0
+sha256_mismatch_count 0
+sha256_mismatches_first10 []
+summary_rollup {'source-level-rust-unvalidated': 21, 'source-level-genuine-validated': 222, 'object-level-transcription': 26419, 'source-level-rust': 4}
+tier_counts {'source-level-genuine': 222, 'source-level-composition': 1}
+paradigm_counts_subset {None: 25940, 'object-level-transcription': 487, 'source-level-rust': 239}
+byte_exact_label_rows 485
+byte_exact_label_integrated_rows 483
+duplicate_artifact_paths 0
+
+tree_sync:
+llist byte-identical
+hweight byte-identical
+list_sort byte-identical
+cpumask byte-identical
+
+export_order_scan_after_wave:
+scanned_rows 204
+comparable_multi_export_rows 86
+exact_order_matches 56
+mismatch_rows 30
+order_only_mismatches 29
+count_or_name_mismatches 1
+wave_rows_in_mismatch_list []
+
+full_reconstruction_audit:
+skipped for this wave because root filesystem free space was approximately 6.4 GiB and a reconstruction copy costs roughly 1.8 GiB; instead the manifest was compared row-by-row against HEAD, all 26,666 canonical artifact files were hash-checked, tree copies were byte-compared, integrated objects were interface-checked, and the final kernel was built/booted/stress-tested from the live migration tree.

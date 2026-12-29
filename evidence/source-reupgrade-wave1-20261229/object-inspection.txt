@@ -1,0 +1,190 @@
+== integrated semantic symbols ==
+--- llist rust nm ---
+0000000000000000 r __export_symbol_llist_del_first
+0000000000000000 T llist_del_first
+0000000000000010 r __export_symbol_llist_del_first_this
+0000000000000020 r __export_symbol_llist_reverse_order
+0000000000000023 T llist_del_first_this
+0000000000000049 T llist_reverse_order
+--- llist rust export relocation order ---
+OFFSET           TYPE              VALUE
+0000000000000008 R_X86_64_64       llist_del_first
+0000000000000018 R_X86_64_64       llist_del_first_this
+0000000000000028 R_X86_64_64       llist_reverse_order
+
+--- llist oracle export relocation order ---
+OFFSET           TYPE              VALUE
+0000000000000008 R_X86_64_64       llist_del_first
+0000000000000018 R_X86_64_64       llist_del_first_this
+0000000000000028 R_X86_64_64       llist_reverse_order
+
+--- llist rust rust_helper count ---
+0
+--- list_sort rust nm ---
+0000000000000000 r __export_symbol_list_sort
+0000000000000000 T list_sort
+0000000000000179 t merge
+--- list_sort rust export relocation order ---
+OFFSET           TYPE              VALUE
+0000000000000008 R_X86_64_64       list_sort
+
+--- list_sort oracle export relocation order ---
+OFFSET           TYPE              VALUE
+0000000000000008 R_X86_64_64       list_sort
+
+--- list_sort rust rust_helper count ---
+0
+--- cpumask rust nm ---
+0000000000000000 d distribute_cpu_mask_prev
+0000000000000000 r __export_symbol_cpumask_local_spread
+0000000000000000 T cpumask_any_and_distribute
+0000000000000010 r __export_symbol_cpumask_any_and_distribute
+0000000000000020 r __export_symbol_cpumask_any_distribute
+0000000000000066 T cpumask_any_distribute
+00000000000000ca T cpumask_local_spread
+                 U __cpu_online_mask
+                 U _find_first_and_bit
+                 U _find_first_bit
+                 U nr_cpu_ids
+                 U __num_online_cpus
+--- cpumask rust export relocation order ---
+OFFSET           TYPE              VALUE
+0000000000000008 R_X86_64_64       cpumask_local_spread
+0000000000000018 R_X86_64_64       cpumask_any_and_distribute
+0000000000000028 R_X86_64_64       cpumask_any_distribute
+
+--- cpumask oracle export relocation order ---
+OFFSET           TYPE              VALUE
+0000000000000008 R_X86_64_64       cpumask_local_spread
+0000000000000018 R_X86_64_64       cpumask_any_and_distribute
+0000000000000028 R_X86_64_64       cpumask_any_distribute
+
+--- cpumask rust rust_helper count ---
+0
+== hweight standalone semantic symbols ==
+0000000000000000 r __export_symbol___sw_hweight32
+0000000000000000 T __sw_hweight16
+0000000000000010 r __export_symbol___sw_hweight16
+0000000000000020 r __export_symbol___sw_hweight8
+0000000000000030 r __export_symbol___sw_hweight64
+0000000000000036 T __sw_hweight32
+000000000000006b T __sw_hweight64
+00000000000000c9 T __sw_hweight8
+== hweight standalone export relocation order ==
+OFFSET           TYPE              VALUE
+0000000000000008 R_X86_64_64       __sw_hweight32
+0000000000000018 R_X86_64_64       __sw_hweight16
+0000000000000028 R_X86_64_64       __sw_hweight8
+0000000000000038 R_X86_64_64       __sw_hweight64
+
+== list_sort merge binding ==
+0000000000000000 T list_sort
+0000000000000179 t merge
+== cpumask percpu section/symbol ==
+0000000000000000 d distribute_cpu_mask_prev
+  [ 5] .data..percpu     PROGBITS        0000000000000000 000170 000004 00  WA  0   0  4
+== llist oracle disassembly ==
+0000000000000000 <llist_reverse_order>:
+   0:	endbr64
+   4:	xor    %eax,%eax
+   6:	test   %rdi,%rdi
+   9:	je     19 <llist_reverse_order+0x19>
+   b:	mov    (%rdi),%rdx
+   e:	mov    %rax,(%rdi)
+  11:	mov    %rdi,%rax
+  14:	mov    %rdx,%rdi
+  17:	jmp    6 <llist_reverse_order+0x6>
+  19:	ret
+  1a:	nopw   0x0(%rax,%rax,1)
+
+0000000000000020 <llist_del_first>:
+  20:	endbr64
+  24:	mov    (%rdi),%rdx
+  27:	test   %rdx,%rdx
+  2a:	je     3e <llist_del_first+0x1e>
+  2c:	mov    (%rdx),%rcx
+  2f:	mov    %rdx,%rax
+  32:	lock cmpxchg %rcx,(%rdi)
+  37:	je     3e <llist_del_first+0x1e>
+  39:	mov    %rax,%rdx
+  3c:	jmp    27 <llist_del_first+0x7>
+  3e:	mov    %rdx,%rax
+  41:	ret
+  42:	data16 cs nopw 0x0(%rax,%rax,1)
+  4d:	nopl   (%rax)
+
+0000000000000050 <llist_del_first_this>:
+  50:	endbr64
+  54:	mov    (%rdi),%rax
+  57:	cmp    %rax,%rsi
+  5a:	jne    6e <llist_del_first_this+0x1e>
+  5c:	mov    (%rsi),%rdx
+  5f:	mov    %rsi,%rax
+  62:	lock cmpxchg %rdx,(%rdi)
+  67:	sete   %dl
+  6a:	je     70 <llist_del_first_this+0x20>
+  6c:	jmp    57 <llist_del_first_this+0x7>
+  6e:	xor    %edx,%edx
+  70:	mov    %edx,%eax
+  72:	ret
+== llist rust integrated disassembly ==
+0000000000000000 <llist_del_first>:
+   0:	endbr64
+   4:	mov    (%rdi),%rax
+   7:	mov    %rax,%rcx
+   a:	test   %rax,%rax
+   d:	je     1f <llist_del_first+0x1f>
+   f:	mov    (%rcx),%rdx
+  12:	mov    %rcx,%rax
+  15:	lock cmpxchg %rdx,(%rdi)
+  1a:	cmp    %rax,%rcx
+  1d:	jne    7 <llist_del_first+0x7>
+  1f:	mov    %rcx,%rax
+  22:	ret
+
+0000000000000023 <llist_del_first_this>:
+  23:	endbr64
+  27:	mov    (%rdi),%rax
+  2a:	mov    %rax,%rcx
+  2d:	cmp    %rsi,%rax
+  30:	jne    42 <llist_del_first_this+0x1f>
+  32:	mov    (%rcx),%rdx
+  35:	mov    %rsi,%rax
+  38:	lock cmpxchg %rdx,(%rdi)
+  3d:	cmp    %rax,%rsi
+  40:	jne    2a <llist_del_first_this+0x7>
+  42:	cmp    %rsi,%rcx
+  45:	sete   %al
+  48:	ret
+
+0000000000000049 <llist_reverse_order>:
+  49:	endbr64
+  4d:	xor    %eax,%eax
+  4f:	test   %rdi,%rdi
+  52:	je     62 <llist_reverse_order+0x19>
+  54:	mov    %rax,%rcx
+  57:	mov    %rdi,%rax
+  5a:	mov    (%rdi),%rdi
+  5d:	mov    %rcx,(%rax)
+  60:	jmp    4f <llist_reverse_order+0x6>
+  62:	ret
+
+== hweight direct-target integrated object refresh ==
+Forced with make lib/hweight_rust.o because the config-dead object is not rebuilt by the normal x86 link. This object is still absent from lib/built-in.a.
+0000000000000000 r __export_symbol___sw_hweight32
+0000000000000000 T __sw_hweight16
+0000000000000010 r __export_symbol___sw_hweight16
+0000000000000020 r __export_symbol___sw_hweight8
+0000000000000030 r __export_symbol___sw_hweight64
+0000000000000036 T __sw_hweight32
+000000000000006b T __sw_hweight64
+00000000000000c9 T __sw_hweight8
+export relocations:
+OFFSET           TYPE              VALUE
+0000000000000008 R_X86_64_64       __sw_hweight32
+0000000000000018 R_X86_64_64       __sw_hweight16
+0000000000000028 R_X86_64_64       __sw_hweight8
+0000000000000038 R_X86_64_64       __sw_hweight64
+
+rust_helper count:
+0
