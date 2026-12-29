@@ -76,6 +76,10 @@ struct crypto_alg {
     cra_driver_name: [core::ffi::c_char; 128],
     cra_type: *const crypto_type,
     cra_u: cra_u,
+    cra_init: Option<unsafe extern "C" fn(*mut crypto_tfm) -> c_int>,
+    cra_exit: Option<unsafe extern "C" fn(*mut crypto_tfm)>,
+    cra_destroy: Option<unsafe extern "C" fn(*mut crypto_alg)>,
+    cra_module: *mut c_void,
 }
 
 /// include/crypto/aead.h — struct crypto_aead, exact field order.
@@ -117,11 +121,22 @@ struct crypto_type {
     algsize: c_uint,
 }
 
-/// include/crypto/algapi.h — struct crypto_instance (container arithmetic only).
+/// include/crypto/algapi.h — struct crypto_instance, exact layout including
+/// the registration/spawn union and the aligned flexible-context boundary.
+/// The context bytes themselves are external storage; the zero-length marker
+/// only preserves their offset in the containing `aead_instance` union.
 #[repr(C)]
 pub struct crypto_instance {
     alg: crypto_alg,
     tmpl: *mut c_void,
+    u: crypto_instance_u,
+    ctx: [usize; 0],
+}
+
+#[repr(C)]
+union crypto_instance_u {
+    list: core::mem::ManuallyDrop<bindings::hlist_node>,
+    spawns: *mut crypto_spawn,
 }
 
 /// include/crypto/internal/aead.h — struct aead_instance.
@@ -188,6 +203,124 @@ pub struct aead_request {
     src: *mut bindings::scatterlist,
     dst: *mut bindings::scatterlist,
 }
+
+// Compile-time ABI guards oracle-verified against the active upstream C
+// layout.  The full trailing crypto_alg/crypto_instance members matter here:
+// crypto_register_aeads() and crypto_unregister_aeads() perform array pointer
+// arithmetic in sizeof(struct aead_alg) == 0x1c8 bytes.
+const _: () = assert!(core::mem::size_of::<crypto_tfm>() == 32);
+const _: () = assert!(core::mem::align_of::<crypto_tfm>() == 8);
+const _: () = assert!(core::mem::offset_of!(crypto_tfm, crt_flags) == 0);
+const _: () = assert!(core::mem::offset_of!(crypto_tfm, node) == 4);
+const _: () = assert!(core::mem::offset_of!(crypto_tfm, fb) == 8);
+const _: () = assert!(core::mem::offset_of!(crypto_tfm, exit) == 16);
+const _: () = assert!(core::mem::offset_of!(crypto_tfm, __crt_alg) == 24);
+
+const _: () = assert!(core::mem::size_of::<cipher_alg>() == 32);
+const _: () = assert!(core::mem::align_of::<cipher_alg>() == 8);
+const _: () = assert!(core::mem::offset_of!(cipher_alg, cia_min_keysize) == 0);
+const _: () = assert!(core::mem::offset_of!(cipher_alg, cia_max_keysize) == 4);
+const _: () = assert!(core::mem::offset_of!(cipher_alg, cia_setkey) == 8);
+const _: () = assert!(core::mem::offset_of!(cipher_alg, cia_encrypt) == 16);
+const _: () = assert!(core::mem::offset_of!(cipher_alg, cia_decrypt) == 24);
+
+const _: () = assert!(core::mem::size_of::<crypto_alg>() == 392);
+const _: () = assert!(core::mem::align_of::<crypto_alg>() == 8);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_list) == 0);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_users) == 16);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_flags) == 32);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_blocksize) == 36);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_ctxsize) == 40);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_alignmask) == 44);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_reqsize) == 48);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_priority) == 52);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_refcnt) == 56);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_name) == 60);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_driver_name) == 188);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_type) == 320);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_u) == 328);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_init) == 360);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_exit) == 368);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_destroy) == 376);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_module) == 384);
+
+const _: () = assert!(core::mem::size_of::<crypto_aead>() == 40);
+const _: () = assert!(core::mem::align_of::<crypto_aead>() == 8);
+const _: () = assert!(core::mem::offset_of!(crypto_aead, authsize) == 0);
+const _: () = assert!(core::mem::offset_of!(crypto_aead, reqsize) == 4);
+const _: () = assert!(core::mem::offset_of!(crypto_aead, base) == 8);
+
+const _: () = assert!(core::mem::size_of::<aead_alg>() == 456);
+const _: () = assert!(core::mem::align_of::<aead_alg>() == 8);
+const _: () = assert!(core::mem::offset_of!(aead_alg, setkey) == 0);
+const _: () = assert!(core::mem::offset_of!(aead_alg, setauthsize) == 8);
+const _: () = assert!(core::mem::offset_of!(aead_alg, encrypt) == 16);
+const _: () = assert!(core::mem::offset_of!(aead_alg, decrypt) == 24);
+const _: () = assert!(core::mem::offset_of!(aead_alg, init) == 32);
+const _: () = assert!(core::mem::offset_of!(aead_alg, exit) == 40);
+const _: () = assert!(core::mem::offset_of!(aead_alg, ivsize) == 48);
+const _: () = assert!(core::mem::offset_of!(aead_alg, maxauthsize) == 52);
+const _: () = assert!(core::mem::offset_of!(aead_alg, chunksize) == 56);
+const _: () = assert!(core::mem::offset_of!(aead_alg, base) == 64);
+
+const _: () = assert!(core::mem::size_of::<crypto_type>() == 80);
+const _: () = assert!(core::mem::align_of::<crypto_type>() == 8);
+const _: () = assert!(core::mem::offset_of!(crypto_type, ctxsize) == 0);
+const _: () = assert!(core::mem::offset_of!(crypto_type, extsize) == 8);
+const _: () = assert!(core::mem::offset_of!(crypto_type, init_tfm) == 16);
+const _: () = assert!(core::mem::offset_of!(crypto_type, show) == 24);
+const _: () = assert!(core::mem::offset_of!(crypto_type, report) == 32);
+const _: () = assert!(core::mem::offset_of!(crypto_type, free) == 40);
+const _: () = assert!(core::mem::offset_of!(crypto_type, destroy) == 48);
+const _: () = assert!(core::mem::offset_of!(crypto_type, type_) == 56);
+const _: () = assert!(core::mem::offset_of!(crypto_type, maskclear) == 60);
+const _: () = assert!(core::mem::offset_of!(crypto_type, maskset) == 64);
+const _: () = assert!(core::mem::offset_of!(crypto_type, tfmsize) == 68);
+const _: () = assert!(core::mem::offset_of!(crypto_type, algsize) == 72);
+
+const _: () = assert!(core::mem::size_of::<crypto_instance>() == 416);
+const _: () = assert!(core::mem::align_of::<crypto_instance>() == 8);
+const _: () = assert!(core::mem::offset_of!(crypto_instance, alg) == 0);
+const _: () = assert!(core::mem::offset_of!(crypto_instance, tmpl) == 392);
+const _: () = assert!(core::mem::offset_of!(crypto_instance, u) == 400);
+const _: () = assert!(core::mem::offset_of!(crypto_instance, ctx) == 416);
+
+const _: () = assert!(core::mem::size_of::<aead_instance>() == 488);
+const _: () = assert!(core::mem::align_of::<aead_instance>() == 8);
+const _: () = assert!(core::mem::offset_of!(aead_instance, free) == 0);
+const _: () = assert!(core::mem::offset_of!(aead_instance, u) == 8);
+const _: () = assert!(core::mem::size_of::<aead_instance_s>() == 480);
+const _: () = assert!(core::mem::offset_of!(aead_instance_s, head) == 0);
+const _: () = assert!(core::mem::offset_of!(aead_instance_s, base) == 64);
+
+const _: () = assert!(core::mem::size_of::<crypto_spawn>() == 48);
+const _: () = assert!(core::mem::align_of::<crypto_spawn>() == 8);
+const _: () = assert!(core::mem::offset_of!(crypto_spawn, list) == 0);
+const _: () = assert!(core::mem::offset_of!(crypto_spawn, alg) == 16);
+const _: () = assert!(core::mem::offset_of!(crypto_spawn, u) == 24);
+const _: () = assert!(core::mem::offset_of!(crypto_spawn, frontend) == 32);
+const _: () = assert!(core::mem::offset_of!(crypto_spawn, mask) == 40);
+const _: () = assert!(core::mem::offset_of!(crypto_spawn, dead) == 44);
+const _: () = assert!(core::mem::offset_of!(crypto_spawn, registered) == 45);
+const _: () = assert!(core::mem::size_of::<crypto_aead_spawn>() == 48);
+const _: () = assert!(core::mem::offset_of!(crypto_aead_spawn, base) == 0);
+
+const _: () = assert!(core::mem::size_of::<crypto_async_request>() == 48);
+const _: () = assert!(core::mem::align_of::<crypto_async_request>() == 8);
+const _: () = assert!(core::mem::offset_of!(crypto_async_request, list) == 0);
+const _: () = assert!(core::mem::offset_of!(crypto_async_request, complete) == 16);
+const _: () = assert!(core::mem::offset_of!(crypto_async_request, data) == 24);
+const _: () = assert!(core::mem::offset_of!(crypto_async_request, tfm) == 32);
+const _: () = assert!(core::mem::offset_of!(crypto_async_request, flags) == 40);
+
+const _: () = assert!(core::mem::size_of::<aead_request>() == 80);
+const _: () = assert!(core::mem::align_of::<aead_request>() == 8);
+const _: () = assert!(core::mem::offset_of!(aead_request, base) == 0);
+const _: () = assert!(core::mem::offset_of!(aead_request, assoclen) == 48);
+const _: () = assert!(core::mem::offset_of!(aead_request, cryptlen) == 52);
+const _: () = assert!(core::mem::offset_of!(aead_request, iv) == 56);
+const _: () = assert!(core::mem::offset_of!(aead_request, src) == 64);
+const _: () = assert!(core::mem::offset_of!(aead_request, dst) == 72);
 
 // ---------------------------------------------------------------------------
 

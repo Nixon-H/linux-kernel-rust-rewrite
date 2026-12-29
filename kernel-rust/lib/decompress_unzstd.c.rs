@@ -49,17 +49,34 @@ struct ZstdOutBuffer {
     size: usize,
     pos: usize,
 }
-// ZSTD_FrameHeader: frameContentSize@0 windowSize@8 headerSize@16 dictID@20 checksumFlag@24 noDictIDFlag@25
+// ZSTD_FrameHeader exact upstream layout (include/linux/zstd_lib.h):
+// frameContentSize@0 windowSize@8 blockSizeMax@16 frameType@20
+// headerSize@24 dictID@28 checksumFlag@32 _reserved1@36 _reserved2@40,
+// sizeof 48.  The C callee writes the complete 48-byte structure.
 #[repr(C)]
 struct ZstdFrameHeader {
     frame_content_size: u64,
-    window_size: u32,
+    window_size: u64,
+    block_size_max: u32,
+    frame_type: u32,
     header_size: u32,
     dict_id: u32,
-    checksum_flag: u8,
-    no_dict_id_flag: u8,
-    _pad: [u8; 6],
+    checksum_flag: u32,
+    reserved1: u32,
+    reserved2: u32,
 }
+
+const _: () = assert!(core::mem::size_of::<ZstdFrameHeader>() == 48);
+const _: () = assert!(core::mem::align_of::<ZstdFrameHeader>() == 8);
+const _: () = assert!(core::mem::offset_of!(ZstdFrameHeader, frame_content_size) == 0);
+const _: () = assert!(core::mem::offset_of!(ZstdFrameHeader, window_size) == 8);
+const _: () = assert!(core::mem::offset_of!(ZstdFrameHeader, block_size_max) == 16);
+const _: () = assert!(core::mem::offset_of!(ZstdFrameHeader, frame_type) == 20);
+const _: () = assert!(core::mem::offset_of!(ZstdFrameHeader, header_size) == 24);
+const _: () = assert!(core::mem::offset_of!(ZstdFrameHeader, dict_id) == 28);
+const _: () = assert!(core::mem::offset_of!(ZstdFrameHeader, checksum_flag) == 32);
+const _: () = assert!(core::mem::offset_of!(ZstdFrameHeader, reserved1) == 36);
+const _: () = assert!(core::mem::offset_of!(ZstdFrameHeader, reserved2) == 40);
 
 unsafe fn large_malloc(size: usize) -> *mut c_void {
     unsafe { vmalloc_noprof(size) }
@@ -224,11 +241,13 @@ unsafe fn __unzstd(
             let mut header = ZstdFrameHeader {
                 frame_content_size: 0,
                 window_size: 0,
+                block_size_max: 0,
+                frame_type: 0,
                 header_size: 0,
                 dict_id: 0,
                 checksum_flag: 0,
-                no_dict_id_flag: 0,
-                _pad: [0; 6],
+                reserved1: 0,
+                reserved2: 0,
             };
             let ret = zstd_get_frame_header(&mut header as *mut _ as *mut c_void, inb.src, inb.size);
             err = handle_zstd_error(ret, error);
