@@ -1,0 +1,15 @@
+wave4 compiler-representation classification
+strict byteverify is a representation classifier, not the correctness gate; correctness evidence is oracle-interface, differential, boot, and stress validation.
+find_bit:
+  .text bytes oracle=1432 rust=1923
+  .text relocations oracle=6 rust=7
+  .discard.addressable bytes oracle=128 rust=0 (dead export expansion metadata intentionally omitted)
+  .export_symbol bytes oracle=256 rust=256 (exact)
+  residual differences are compiler instruction/layout shape plus x86 alternative patching metadata; semantics are covered by extern-preserving differential execution.
+bitmap:
+  .text bytes oracle=2874 rust=2977
+  .text relocations oracle=27 rust=33
+  .discard.addressable bytes oracle=256 rust=0 (dead export expansion metadata intentionally omitted)
+  .export_symbol bytes oracle=512 rust=512 (exact)
+  residual differences are compiler instruction/layout shape plus x86 alternative patching metadata; semantics are covered by extern-preserving differential execution.
+representation noise adjudication: x86 POPCNT .altinstructions metadata in the oracle is not reproduced; both ports retain baseline __sw_hweight64 extern calls, and host differential stubs preserve the oracle inline-asm caller-saved-register contract.

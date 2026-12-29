@@ -1,702 +1,1647 @@
-// SPDX-License-Identifier: GPL-2.0
-//! fs/bitmap — byte-exact object-level Rust transcription.
+// SPDX-License-Identifier: GPL-2.0-only
+//! Genuine source-level Rust port of Linux 7.3.7 `lib/bitmap.c` and the
+//! bitmap inline machinery it instantiates.
 //!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+//! Active configuration facts: the target is little-endian x86-64,
+//! `BITS_PER_LONG=64`, `CONFIG_NUMA` is disabled, and the object is linked in
+//! the validated population.  The active object therefore contains the core
+//! bit-vector operators, weighted operators, region operations, remap
+//! operations, allocation/devres wrappers, and the 64-bit-target `arr32`
+//! converters.  The upstream `CONFIG_NUMA` `bitmap_onto()`/`bitmap_fold()` and
+//! 32-bit-target `arr64` converters are implemented under their upstream
+//! config/target conditions but are config-dead and absent on this oracle.
+//!
+//! Print/parse format functions are not part of Linux 7.3.7 `lib/bitmap.c` or
+//! this object's oracle interface: upstream split that surface into
+//! `lib/bitmap-str.c`.  This port does not move symbols across that upstream
+//! object boundary.
+//!
+//! The port preserves upstream control flow, arithmetic widths, wraparound,
+//! tail-word masking, mutation order, atomic `set_bit` machine composition,
+//! and external-call composition.  In particular, population count, bit-scan
+//! primitives, kmalloc/kfree, devres, and overlapping `memmove` remain calls
+//! to the same semantic externs used by the C object rather than being
+//! substituted with private Rust reimplementations.  Compiler-generated
+//! `.discard.addressable` metadata and x86 POPCNT alternative-patch metadata
+//! in the C oracle are representation details; the correct baseline extern
+//! calls are retained.
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".globl __bitmap_equal",
-    ".type __bitmap_equal,@function",
-    "__bitmap_equal:",
-    ".size __bitmap_equal,0x42",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xd1,0x31,0xc0,0xc1,0xea,0x06,0x39,0xd0,0x73,0x12,0x4c",
-    ".byte 0x8b,0x04,0xc7,0x48,0xff,0xc0,0x4c,0x3b,0x44,0xc6,0xf8,0x74,0xee,0x31,0xd2,0xeb",
-    ".byte 0x1e,0xb2,0x01,0xf6,0xc1,0x3f,0x74,0x17,0x48,0x8b,0x14,0xc7,0xf7,0xd9,0x48,0x33",
-    ".byte 0x14,0xc6,0x48,0x83,0xc8,0xff,0x48,0xd3,0xe8,0x48,0x85,0xc2,0x0f,0x94,0xc2,0x89",
-    ".byte 0xd0,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
-    ".globl __bitmap_or_equal",
-    ".type __bitmap_or_equal,@function",
-    "__bitmap_or_equal:",
-    ".size __bitmap_or_equal,0x52",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x89,0xc9,0x49,0x89,0xf0,0x31,0xc0,0x41,0xc1,0xe9,0x06",
-    ".byte 0x44,0x39,0xc8,0x73,0x16,0x48,0x8b,0x34,0xc7,0x49,0x0b,0x34,0xc0,0x48,0xff,0xc0",
-    ".byte 0x48,0x3b,0x74,0xc2,0xf8,0x74,0xe9,0x31,0xf6,0xeb,0x24,0x40,0xb6,0x01,0xf6,0xc1",
-    ".byte 0x3f,0x74,0x1c,0xf7,0xd9,0x48,0x8b,0x34,0xc7,0x49,0x0b,0x34,0xc0,0x48,0x33,0x34",
-    ".byte 0xc2,0x48,0x83,0xca,0xff,0x48,0xd3,0xea,0x48,0x85,0xd6,0x40,0x0f,0x94,0xc6,0x89",
-    ".byte 0xf0,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
-    ".globl __bitmap_complement",
-    ".type __bitmap_complement,@function",
-    "__bitmap_complement:",
-    ".size __bitmap_complement,0x25",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xd2,0x31,0xc0,0x48,0x83,0xc2,0x3f,0x48,0xc1,0xea,0x06",
-    ".byte 0x39,0xd0,0x73,0x10,0x48,0x8b,0x0c,0xc6,0x48,0xf7,0xd1,0x48,0x89,0x0c,0xc7,0x48",
-    ".byte 0xff,0xc0,0xeb,0xec,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl __bitmap_and",
-    ".type __bitmap_and,@function",
-    "__bitmap_and:",
-    ".size __bitmap_and,0x50",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x49,0x89,0xf9,0x89,0xcf,0x31,0xc0,0x45,0x31,0xc0,0xc1,0xef",
-    ".byte 0x06,0x39,0xf8,0x73,0x14,0x4c,0x8b,0x14,0xc6,0x4c,0x23,0x14,0xc2,0x4d,0x89,0x14",
-    ".byte 0xc1,0x4d,0x09,0xd0,0x48,0xff,0xc0,0xeb,0xe8,0xf6,0xc1,0x3f,0x74,0x1b,0x48,0x8b",
-    ".byte 0x04,0xfe,0xf7,0xd9,0x48,0x23,0x04,0xfa,0x48,0x83,0xca,0xff,0x48,0xd3,0xea,0x48",
-    ".byte 0x21,0xd0,0x49,0x89,0x04,0xf9,0x49,0x09,0xc0,0x4d,0x85,0xc0,0x0f,0x95,0xc0,0xc3",
-    ".globl __bitmap_or",
-    ".type __bitmap_or,@function",
-    "__bitmap_or:",
-    ".size __bitmap_or,0x26",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xc9,0x31,0xc0,0x48,0x83,0xc1,0x3f,0x48,0xc1,0xe9,0x06",
-    ".byte 0x39,0xc8,0x73,0x11,0x4c,0x8b,0x04,0xc6,0x4c,0x0b,0x04,0xc2,0x4c,0x89,0x04,0xc7",
-    ".byte 0x48,0xff,0xc0,0xeb,0xeb,0xc3,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl __bitmap_xor",
-    ".type __bitmap_xor,@function",
-    "__bitmap_xor:",
-    ".size __bitmap_xor,0x26",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xc9,0x31,0xc0,0x48,0x83,0xc1,0x3f,0x48,0xc1,0xe9,0x06",
-    ".byte 0x39,0xc8,0x73,0x11,0x4c,0x8b,0x04,0xc6,0x4c,0x33,0x04,0xc2,0x4c,0x89,0x04,0xc7",
-    ".byte 0x48,0xff,0xc0,0xeb,0xeb,0xc3,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl __bitmap_andnot",
-    ".type __bitmap_andnot,@function",
-    "__bitmap_andnot:",
-    ".size __bitmap_andnot,0x59",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x49,0x89,0xd1,0x89,0xca,0x49,0x89,0xf2,0x31,0xc0,0xc1,0xea",
-    ".byte 0x06,0x45,0x31,0xc0,0x39,0xd0,0x73,0x17,0x49,0x8b,0x34,0xc1,0x48,0xf7,0xd6,0x49",
-    ".byte 0x23,0x34,0xc2,0x48,0x89,0x34,0xc7,0x49,0x09,0xf0,0x48,0xff,0xc0,0xeb,0xe5,0xf6",
-    ".byte 0xc1,0x3f,0x74,0x1e,0xf7,0xd9,0x48,0x83,0xc8,0xff,0x48,0xd3,0xe8,0x49,0x8b,0x0c",
-    ".byte 0xd1,0x49,0x23,0x04,0xd2,0x48,0xf7,0xd1,0x48,0x21,0xc8,0x48,0x89,0x04,0xd7,0x49",
-    ".byte 0x09,0xc0,0x4d,0x85,0xc0,0x0f,0x95,0xc0,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
-    ".globl __bitmap_replace",
-    ".type __bitmap_replace,@function",
-    "__bitmap_replace:",
-    ".size __bitmap_replace,0x35",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x45,0x89,0xc0,0x49,0x89,0xd1,0x31,0xc0,0x49,0x83,0xc0,0x3f",
-    ".byte 0x49,0xc1,0xe8,0x06,0x44,0x39,0xc0,0x73,0x1b,0x4c,0x8b,0x14,0xc6,0x49,0x8b,0x14",
-    ".byte 0xc1,0x4c,0x31,0xd2,0x48,0x23,0x14,0xc1,0x4c,0x31,0xd2,0x48,0x89,0x14,0xc7,0x48",
-    ".byte 0xff,0xc0,0xeb,0xe0,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl __bitmap_intersects",
-    ".type __bitmap_intersects,@function",
-    "__bitmap_intersects:",
-    ".size __bitmap_intersects,0x49",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x89,0xd0,0x89,0xd1,0x31,0xc0,0x41,0xc1,0xe8,0x06,0x44",
-    ".byte 0x39,0xc0,0x73,0x14,0x48,0x8b,0x14,0xc7,0x48,0x23,0x14,0xc6,0x48,0xff,0xc0,0x48",
-    ".byte 0x85,0xd2,0x74,0xeb,0xb2,0x01,0xeb,0x1e,0x31,0xd2,0xf6,0xc1,0x3f,0x74,0x17,0x48",
-    ".byte 0x8b,0x14,0xc7,0xf7,0xd9,0x48,0x23,0x14,0xc6,0x48,0x83,0xc8,0xff,0x48,0xd3,0xe8",
-    ".byte 0x48,0x85,0xc2,0x0f,0x95,0xc2,0x89,0xd0,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
-    ".globl __bitmap_subset",
-    ".type __bitmap_subset,@function",
-    "__bitmap_subset:",
-    ".size __bitmap_subset,0x4f",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x89,0xd0,0x89,0xd1,0x31,0xc0,0x41,0xc1,0xe8,0x06,0x44",
-    ".byte 0x39,0xc0,0x73,0x17,0x48,0x8b,0x14,0xc6,0x48,0xf7,0xd2,0x48,0x23,0x14,0xc7,0x48",
-    ".byte 0xff,0xc0,0x48,0x85,0xd2,0x74,0xe8,0x31,0xd2,0xeb,0x21,0xb2,0x01,0xf6,0xc1,0x3f",
-    ".byte 0x74,0x1a,0xf7,0xd9,0x48,0x83,0xca,0xff,0x48,0xd3,0xea,0x48,0x23,0x14,0xc7,0x48",
-    ".byte 0x8b,0x04,0xc6,0x48,0xf7,0xd0,0x48,0x85,0xd0,0x0f,0x94,0xc2,0x89,0xd0,0xc3,0x90",
-    ".globl __bitmap_set",
-    ".type __bitmap_set,@function",
-    "__bitmap_set:",
-    ".size __bitmap_set,0x5e",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xf0,0x48,0x89,0xf9,0x41,0xb8,0x40,0x00,0x00,0x00,0x89",
-    ".byte 0xf7,0xc1,0xe8,0x06,0x48,0x8d,0x04,0xc1,0x89,0xf1,0x48,0x83,0xce,0xff,0x83,0xe1",
-    ".byte 0x3f,0x41,0x29,0xc8,0x48,0xd3,0xe6,0x89,0xd1,0x41,0x89,0xc9,0x45,0x29,0xc1,0x78",
-    ".byte 0x16,0x48,0x09,0x30,0x44,0x89,0xc9,0x48,0x83,0xc0,0x08,0x48,0x83,0xce,0xff,0x41",
-    ".byte 0xb8,0x40,0x00,0x00,0x00,0xeb,0xe2,0x85,0xc9,0x74,0x12,0x8d,0x0c,0x3a,0x48,0x83",
-    ".byte 0xca,0xff,0xf7,0xd9,0x48,0xd3,0xea,0x48,0x21,0xf2,0x48,0x09,0x10,0xc3,0x66,0x90",
-    ".globl __bitmap_clear",
-    ".type __bitmap_clear,@function",
-    "__bitmap_clear:",
-    ".size __bitmap_clear,0x61",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xf1,0x89,0xf0,0x41,0xb8,0x40,0x00,0x00,0x00,0xc1,0xe9",
-    ".byte 0x06,0x48,0x8d,0x3c,0xcf,0x89,0xf1,0x48,0x83,0xce,0xff,0x83,0xe1,0x3f,0x41,0x29",
-    ".byte 0xc8,0x48,0xd3,0xe6,0x89,0xd1,0x41,0x89,0xc9,0x45,0x29,0xc1,0x78,0x19,0x48,0xf7",
-    ".byte 0xd6,0x44,0x89,0xc9,0x48,0x21,0x37,0x41,0xb8,0x40,0x00,0x00,0x00,0x48,0x83,0xc7",
-    ".byte 0x08,0x48,0x83,0xce,0xff,0xeb,0xdf,0x85,0xc9,0x74,0x15,0x8d,0x0c,0x02,0x48,0x83",
-    ".byte 0xc8,0xff,0xf7,0xd9,0x48,0xd3,0xe8,0x48,0x21,0xf0,0x48,0xf7,0xd0,0x48,0x21,0x07",
-    ".byte 0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
-    ".globl bitmap_from_arr32",
-    ".type bitmap_from_arr32,@function",
-    "bitmap_from_arr32:",
-    ".size bitmap_from_arr32,0x56",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x8d,0x42,0x1f,0x89,0xd1,0x31,0xd2,0xc1,0xe8,0x05,0x39,0xc2",
-    ".byte 0x73,0x2d,0x44,0x8b,0x14,0x96,0x41,0x89,0xd0,0x41,0xd1,0xe8,0x4e,0x89,0x14,0xc7",
-    ".byte 0x44,0x8d,0x42,0x01,0x41,0x39,0xc0,0x73,0x10,0x44,0x8b,0x4c,0x96,0x04,0x41,0xd1",
-    ".byte 0xe8,0x49,0xc1,0xe1,0x20,0x4e,0x09,0x0c,0xc7,0x48,0x83,0xc2,0x02,0xeb,0xcf,0xf6",
-    ".byte 0xc1,0x3f,0x74,0x11,0xff,0xc8,0xf7,0xd9,0x48,0x83,0xca,0xff,0xd1,0xe8,0x48,0xd3",
-    ".byte 0xea,0x48,0x21,0x14,0xc7,0xc3,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl bitmap_to_arr32",
-    ".type bitmap_to_arr32,@function",
-    "bitmap_to_arr32:",
-    ".size bitmap_to_arr32,0x4c",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x44,0x8d,0x42,0x1f,0x89,0xd1,0x31,0xc0,0x41,0xc1,0xe8,0x05",
-    ".byte 0x44,0x39,0xc0,0x73,0x23,0x89,0xc2,0xd1,0xea,0x48,0x8b,0x14,0xd6,0x89,0x14,0x87",
-    ".byte 0x8d,0x50,0x01,0x44,0x39,0xc2,0x73,0x0a,0xd1,0xea,0x8b,0x54,0xd6,0x04,0x89,0x54",
-    ".byte 0x87,0x04,0x48,0x83,0xc0,0x02,0xeb,0xd8,0xf6,0xc1,0x3f,0x74,0x0e,0x41,0x8d,0x50",
-    ".byte 0xff,0xf7,0xd9,0x83,0xc8,0xff,0xd3,0xe8,0x21,0x04,0x97,0xc3,0x0f,0x1f,0x40,0x00",
-    ".globl __bitmap_shift_right",
-    ".type __bitmap_shift_right,@function",
-    "__bitmap_shift_right:",
-    ".size __bitmap_shift_right,0xdb",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x89,0xc8,0x41,0x89,0xd0,0xf7,0xd9,0x41,0x56,0x48",
-    ".byte 0x83,0xc0,0x3f,0x49,0x83,0xcb,0xff,0x49,0x89,0xf9,0x41,0x55,0x48,0xc1,0xe8,0x06",
-    ".byte 0x41,0x89,0xd5,0x49,0xd3,0xeb,0x41,0x54,0x41,0x83,0xe5,0x3f,0x41,0x89,0xd4,0xba",
-    ".byte 0x40,0x00,0x00,0x00,0x55,0x41,0xc1,0xec,0x06,0x44,0x29,0xea,0x48,0x89,0xf5,0x53",
-    ".byte 0x44,0x89,0xe6,0x31,0xdb,0x48,0xc1,0xe6,0x03,0x4c,0x8d,0x74,0x35,0x00,0x48,0x83",
-    ".byte 0xec,0x10,0x48,0x89,0x04,0x24,0x44,0x8b,0x14,0x24,0x41,0x8d,0x44,0x24,0x01,0x89",
-    ".byte 0x54,0x24,0x0c,0x45,0x8d,0x7a,0xff,0x8d,0x50,0xff,0x44,0x39,0xd2,0x73,0x43,0x31",
-    ".byte 0xff,0x45,0x85,0xed,0x74,0x1b,0x44,0x39,0xd0,0x73,0x16,0x89,0xc2,0x48,0x8b,0x7c",
-    ".byte 0xd5,0x00,0x44,0x39,0xf8,0x75,0x03,0x4c,0x21,0xdf,0x8a,0x4c,0x24,0x0c,0x48,0xd3",
-    ".byte 0xe7,0x49,0x8b,0x14,0x1e,0x41,0x39,0xc2,0x75,0x03,0x4c,0x21,0xda,0x44,0x89,0xe9",
-    ".byte 0xff,0xc0,0x48,0xd3,0xea,0x48,0x09,0xfa,0x49,0x89,0x14,0x19,0x48,0x83,0xc3,0x08",
-    ".byte 0xeb,0xb5,0x41,0x83,0xf8,0x3f,0x76,0x14,0x8b,0x04,0x24,0x48,0x89,0xf1,0x44,0x29",
-    ".byte 0xe0,0x49,0x8d,0x14,0xc1,0x31,0xc0,0x48,0x89,0xd7,0xf3,0xaa,0x48,0x83,0xc4,0x10",
-    ".byte 0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3,0x0f,0x1f,0x44,0x00,0x00",
-    ".globl __bitmap_shift_left",
-    ".type __bitmap_shift_left,@function",
-    "__bitmap_shift_left:",
-    ".size __bitmap_shift_left,0x94",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xc8,0x49,0x89,0xf1,0x89,0xd6,0x41,0x56,0x48,0x83,0xc0",
-    ".byte 0x3f,0xc1,0xee,0x06,0x41,0x55,0x49,0x89,0xf8,0x48,0xc1,0xe8,0x06,0x41,0x54,0x44",
-    ".byte 0x8d,0x6e,0x01,0x29,0xf0,0x55,0x89,0xd5,0xff,0xc8,0x53,0x83,0xe5,0x3f,0xbb,0x40",
-    ".byte 0x00,0x00,0x00,0x48,0x63,0xc8,0x41,0x0f,0x95,0xc4,0x29,0xeb,0x4d,0x8d,0x1c,0xc9",
-    ".byte 0x85,0xc0,0x78,0x33,0x0f,0x95,0xc1,0xff,0xc8,0x45,0x31,0xd2,0x44,0x84,0xe1,0x74",
-    ".byte 0x0c,0x48,0x63,0xc8,0x4d,0x8b,0x14,0xc9,0x89,0xd9,0x49,0xd3,0xea,0x49,0x8b,0x3b",
-    ".byte 0x89,0xe9,0x45,0x8d,0x74,0x05,0x00,0x49,0x83,0xeb,0x08,0x48,0xd3,0xe7,0x4c,0x09",
-    ".byte 0xd7,0x4b,0x89,0x3c,0xf0,0xeb,0xc9,0x83,0xfa,0x3f,0x76,0x0f,0x48,0x8d,0x0c,0xf5",
-    ".byte 0x00,0x00,0x00,0x00,0x31,0xc0,0x4c,0x89,0xc7,0xf3,0xaa,0x5b,0x5d,0x41,0x5c,0x41",
-    ".byte 0x5d,0x41,0x5e,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
-    ".globl bitmap_cut",
-    ".type bitmap_cut,@function",
-    "bitmap_cut:",
-    ".size bitmap_cut,0xbb",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x41,0x56,0x41,0x89,0xce,0x41,0x55,0x41,0x54,0x55",
-    ".byte 0x53,0x89,0xd3,0x44,0x89,0xc2,0x41,0x51,0x89,0xd8,0x48,0x83,0xc2,0x3f,0xc1,0xe8",
-    ".byte 0x06,0x48,0xc1,0xea,0x06,0x41,0x89,0xc4,0x41,0x89,0xd7,0x89,0x44,0x24,0x04,0x4e",
-    ".byte 0x8d,0x2c,0xe5,0x00,0x00,0x00,0x00,0x83,0xe3,0x3f,0x74,0x14,0xb9,0x40,0x00,0x00",
-    ".byte 0x00,0x48,0x83,0xcd,0xff,0x29,0xd9,0x48,0xd3,0xed,0x4a,0x23,0x2c,0xe6,0xeb,0x02",
-    ".byte 0x31,0xed,0x48,0xc1,0xe2,0x03,0xe8,0x00,0x00,0x00,0x00,0x45,0x8d,0x47,0xff,0x48",
-    ".byte 0x89,0xc7,0x4a,0x8d,0x34,0xe0,0x41,0x83,0xee,0x01,0x72,0x2d,0x8b,0x54,0x24,0x04",
-    ".byte 0x48,0x89,0xf0,0x41,0x89,0xd1,0x44,0x39,0xfa,0x73,0xeb,0xff,0xc2,0x31,0xc9,0x45",
-    ".byte 0x39,0xc1,0x73,0x0a,0x48,0x63,0xca,0x48,0x8b,0x0c,0xcf,0x83,0xe1,0x01,0x48,0x0f",
-    ".byte 0xac,0x08,0x01,0x48,0x83,0xc0,0x08,0xeb,0xda,0x4a,0x8d,0x04,0x2f,0x89,0xd9,0x48",
-    ".byte 0x83,0xca,0xff,0x48,0xd3,0xe2,0x48,0x23,0x10,0x48,0x09,0xea,0x48,0x89,0x10,0x58",
-    ".byte 0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3,0x0f,0x1f,0x44,0x00,0x00",
-    ".globl __bitmap_weight",
-    ".type __bitmap_weight,@function",
-    "__bitmap_weight:",
-    ".size __bitmap_weight,0x42",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xf1,0x49,0x89,0xf8,0xc1,0xee,0x06,0x45,0x31,0xc9,0x31",
-    ".byte 0xd2,0x41,0x39,0xf1,0x73,0x10,0x4b,0x8b,0x3c,0xc8,0x49,0xff,0xc1,0xe8,0x00,0x00",
-    ".byte 0x00,0x00,0x01,0xc2,0xeb,0xeb,0xf6,0xc1,0x3f,0x74,0x14,0xf7,0xd9,0x48,0x83,0xcf",
-    ".byte 0xff,0x48,0xd3,0xef,0x49,0x23,0x3c,0xf0,0xe8,0x00,0x00,0x00,0x00,0x01,0xc2,0x89",
-    ".byte 0xd0,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
-    ".globl __bitmap_weight_and",
-    ".type __bitmap_weight_and,@function",
-    "__bitmap_weight_and:",
-    ".size __bitmap_weight_and,0x51",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x89,0xd0,0x89,0xd1,0x49,0x89,0xfa,0x45,0x31,0xc9,0x41",
-    ".byte 0xc1,0xe8,0x06,0x31,0xd2,0x45,0x39,0xc1,0x73,0x14,0x4b,0x8b,0x3c,0xca,0x4a,0x23",
-    ".byte 0x3c,0xce,0x49,0xff,0xc1,0xe8,0x00,0x00,0x00,0x00,0x01,0xc2,0xeb,0xe7,0xf6,0xc1",
-    ".byte 0x3f,0x74,0x1b,0xf7,0xd9,0x48,0x83,0xc8,0xff,0x4b,0x8b,0x3c,0xc2,0x4a,0x23,0x3c",
-    ".byte 0xc6,0x48,0xd3,0xe8,0x48,0x21,0xc7,0xe8,0x00,0x00,0x00,0x00,0x01,0xc2,0x89,0xd0",
-    ".byte 0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
-    ".globl __bitmap_weight_andnot",
-    ".type __bitmap_weight_andnot,@function",
-    "__bitmap_weight_andnot:",
-    ".size __bitmap_weight_andnot,0x57",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x89,0xd1,0x89,0xd1,0x49,0x89,0xf8,0x45,0x31,0xd2,0x41",
-    ".byte 0xc1,0xe9,0x06,0x31,0xd2,0x45,0x39,0xca,0x73,0x17,0x4a,0x8b,0x3c,0xd6,0x48,0xf7",
-    ".byte 0xd7,0x4b,0x23,0x3c,0xd0,0x49,0xff,0xc2,0xe8,0x00,0x00,0x00,0x00,0x01,0xc2,0xeb",
-    ".byte 0xe4,0xf6,0xc1,0x3f,0x74,0x1e,0x4a,0x8b,0x04,0xce,0xf7,0xd9,0x48,0x83,0xcf,0xff",
-    ".byte 0x48,0xd3,0xef,0x4b,0x23,0x3c,0xc8,0x48,0xf7,0xd0,0x48,0x21,0xc7,0xe8,0x00,0x00",
-    ".byte 0x00,0x00,0x01,0xc2,0x89,0xd0,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl __bitmap_weighted_or",
-    ".type __bitmap_weighted_or,@function",
-    "__bitmap_weighted_or:",
-    ".size __bitmap_weighted_or,0x5f",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x49,0x89,0xd2,0x89,0xca,0x49,0x89,0xf3,0x49,0x89,0xf9,0xc1",
-    ".byte 0xea,0x06,0x31,0xf6,0x45,0x31,0xc0,0x39,0xd6,0x73,0x19,0x49,0x8b,0x3c,0xf3,0x49",
-    ".byte 0x0b,0x3c,0xf2,0x49,0x89,0x3c,0xf1,0x48,0xff,0xc6,0xe8,0x00,0x00,0x00,0x00,0x41",
-    ".byte 0x01,0xc0,0xeb,0xe3,0xf6,0xc1,0x3f,0x74,0x22,0x89,0xd0,0xf7,0xd9,0x48,0x83,0xcf",
-    ".byte 0xff,0x49,0x8b,0x14,0xc3,0x48,0xd3,0xef,0x49,0x0b,0x14,0xc2,0x49,0x89,0x14,0xc1",
-    ".byte 0x48,0x21,0xd7,0xe8,0x00,0x00,0x00,0x00,0x41,0x01,0xc0,0x44,0x89,0xc0,0xc3,0x90",
-    ".globl __bitmap_weighted_xor",
-    ".type __bitmap_weighted_xor,@function",
-    "__bitmap_weighted_xor:",
-    ".size __bitmap_weighted_xor,0x5f",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x49,0x89,0xd2,0x89,0xca,0x49,0x89,0xf3,0x49,0x89,0xf9,0xc1",
-    ".byte 0xea,0x06,0x31,0xf6,0x45,0x31,0xc0,0x39,0xd6,0x73,0x19,0x49,0x8b,0x3c,0xf3,0x49",
-    ".byte 0x33,0x3c,0xf2,0x49,0x89,0x3c,0xf1,0x48,0xff,0xc6,0xe8,0x00,0x00,0x00,0x00,0x41",
-    ".byte 0x01,0xc0,0xeb,0xe3,0xf6,0xc1,0x3f,0x74,0x22,0x89,0xd0,0xf7,0xd9,0x48,0x83,0xcf",
-    ".byte 0xff,0x49,0x8b,0x14,0xc3,0x48,0xd3,0xef,0x49,0x33,0x14,0xc2,0x49,0x89,0x14,0xc1",
-    ".byte 0x48,0x21,0xd7,0xe8,0x00,0x00,0x00,0x00,0x41,0x01,0xc0,0x44,0x89,0xc0,0xc3,0x90",
-    ".type bitmap_pos_to_ord,@function",
-    "bitmap_pos_to_ord:",
-    ".size bitmap_pos_to_ord,0x15",
-    ".byte 0x39,0xd6,0x73,0x0d,0x89,0xf0,0x48,0x0f,0xa3,0x07,0x73,0x05,0xe9,0x1f,0xfe,0xff",
-    ".byte 0xff,0x83,0xc8,0xff,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl bitmap_find_next_zero_area_off",
-    ".type bitmap_find_next_zero_area_off,@function",
-    "bitmap_find_next_zero_area_off:",
-    ".size bitmap_find_next_zero_area_off,0xad",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x4f,0x8d,0x3c,0x01,0x41,0x56,0x41,0x55,0x4d,0x89",
-    ".byte 0xcd,0x41,0x54,0x4d,0x89,0xc4,0x55,0x48,0x89,0xfd,0x53,0x48,0x89,0xf3,0x48,0x83",
-    ".byte 0xec,0x18,0x89,0x4c,0x24,0x04,0x48,0x89,0xde,0x48,0x89,0xef,0xe8,0x00,0x00,0x00",
-    ".byte 0x00,0x48,0x39,0xd8,0x73,0x65,0x49,0x8d,0x0c,0x07,0x4c,0x89,0xe0,0x44,0x8b,0x44",
-    ".byte 0x24,0x04,0x48,0xf7,0xd0,0x48,0x21,0xc1,0x4c,0x29,0xe9,0x4d,0x8d,0x34,0x08,0x4c",
-    ".byte 0x39,0xf3,0x72,0x47,0x48,0x89,0xca,0x48,0x89,0xc8,0x4c,0x89,0xf6,0x48,0x89,0x4c",
-    ".byte 0x24,0x08,0x48,0x83,0xe2,0xc0,0x48,0xc1,0xe8,0x06,0x48,0x29,0xd6,0x48,0x8d,0x7c",
-    ".byte 0xc5,0x00,0x48,0x89,0x54,0x24,0x10,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x54,0x24",
-    ".byte 0x10,0x48,0x8b,0x4c,0x24,0x08,0x48,0x01,0xc2,0x4c,0x39,0xf2,0x73,0x0a,0x48,0x39",
-    ".byte 0xca,0x72,0x05,0x48,0xff,0xc2,0xeb,0x8e,0x48,0x89,0xcb,0x48,0x83,0xc4,0x18,0x48",
-    ".byte 0x89,0xd8,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3,0x0f,0x1f,0x00",
-    ".globl bitmap_bitremap",
-    ".type bitmap_bitremap,@function",
-    "bitmap_bitremap:",
-    ".size bitmap_bitremap,0x5a",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x54,0x41,0x89,0xfb,0x49,0x89,0xf4,0x48,0x89,0xd7,0x55",
-    ".byte 0x41,0x89,0xca,0x89,0xce,0x48,0x89,0xd5,0x53,0xe8,0x00,0x00,0x00,0x00,0x44,0x89",
-    ".byte 0xd2,0x44,0x89,0xde,0x4c,0x89,0xe7,0x89,0xc3,0xe8,0x02,0xff,0xff,0xff,0x85,0xc0",
-    ".byte 0x78,0x20,0x85,0xdb,0x74,0x1c,0x99,0x49,0x63,0xf2,0xf7,0xfb,0x48,0x63,0xd2,0x48",
-    ".byte 0x39,0xf2,0x73,0x0b,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc6,0x41",
-    ".byte 0x89,0xf3,0x5b,0x44,0x89,0xd8,0x5d,0x41,0x5c,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
-    ".globl bitmap_free",
-    ".type bitmap_free,@function",
-    "bitmap_free:",
-    ".size bitmap_free,0x9",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
-    ".globl bitmap_alloc_node",
-    ".type bitmap_alloc_node,@function",
-    "bitmap_alloc_node:",
-    ".size bitmap_alloc_node,0x17",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xff,0x48,0x83,0xc7,0x3f,0x48,0xc1,0xef,0x06,0x48,0xc1",
-    ".byte 0xe7,0x03,0xe9,0x00,0x00,0x00,0x00,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl bitmap_zalloc_node",
-    ".type bitmap_zalloc_node,@function",
-    "bitmap_zalloc_node:",
-    ".size bitmap_zalloc_node,0xc",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x81,0xce,0x00,0x01,0x00,0x00,0xeb,0xd4,0x0f,0x1f,0x40,0x00",
-    ".globl bitmap_alloc",
-    ".type bitmap_alloc,@function",
-    "bitmap_alloc:",
-    ".size bitmap_alloc,0x17",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xff,0x48,0x83,0xc7,0x3f,0x48,0xc1,0xef,0x06,0x48,0xc1",
-    ".byte 0xe7,0x03,0xe9,0x00,0x00,0x00,0x00,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl bitmap_zalloc",
-    ".type bitmap_zalloc,@function",
-    "bitmap_zalloc:",
-    ".size bitmap_zalloc,0xc",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x81,0xce,0x00,0x01,0x00,0x00,0xeb,0xd4,0x0f,0x1f,0x40,0x00",
-    ".type devm_bitmap_free,@function",
-    "devm_bitmap_free:",
-    ".size devm_bitmap_free,0x9",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
-    ".globl devm_bitmap_alloc",
-    ".type devm_bitmap_alloc,@function",
-    "devm_bitmap_alloc:",
-    ".size devm_bitmap_alloc,0x47",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x48,0x89,0xfd,0x89,0xf7,0x89,0xd6,0x53,0xe8,0x00,0x00",
-    ".byte 0x00,0x00,0x48,0x85,0xc0,0x74,0x28,0x48,0xc7,0xc1,0x00,0x00,0x00,0x00,0x48,0x89",
-    ".byte 0xc2,0x48,0x89,0xef,0x48,0x89,0xc3,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0xe8,0x00",
-    ".byte 0x00,0x00,0x00,0x85,0xc0,0x74,0x0a,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x31",
-    ".byte 0xdb,0x48,0x89,0xd8,0x5b,0x5d,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl devm_bitmap_zalloc",
-    ".type devm_bitmap_zalloc,@function",
-    "devm_bitmap_zalloc:",
-    ".size devm_bitmap_zalloc,0x9",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x80,0xce,0x01,0xeb,0xa7,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
-    ".globl bitmap_remap",
-    ".type bitmap_remap,@function",
-    "bitmap_remap:",
-    ".size bitmap_remap,0xca",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x55,0x53,0x48,0x83",
-    ".byte 0xec,0x20,0x48,0x89,0x34,0x24,0x48,0x89,0x54,0x24,0x18,0x48,0x89,0x4c,0x24,0x08",
-    ".byte 0x48,0x39,0xf7,0x0f,0x84,0x92,0x00,0x00,0x00,0x41,0x8d,0x48,0x3f,0x31,0xc0,0x49",
-    ".byte 0x89,0xfc,0x44,0x89,0xc6,0xc1,0xe9,0x03,0x44,0x89,0xc5,0x81,0xe1,0xf8,0xff,0xff",
-    ".byte 0x1f,0x41,0x89,0xee,0xf3,0xaa,0x48,0x8b,0x7c,0x24,0x08,0xe8,0x00,0x00,0x00,0x00",
-    ".byte 0x85,0xc0,0x41,0x89,0xc5,0x0f,0x94,0x44,0x24,0x17,0x31,0xdb,0x48,0x8b,0x3c,0x24",
-    ".byte 0x89,0xda,0x4c,0x89,0xf6,0x4d,0x89,0xf7,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc3",
-    ".byte 0x89,0xc6,0x39,0xe8,0x73,0x45,0x48,0x8b,0x7c,0x24,0x18,0x89,0xea,0xe8,0x6e,0xfd",
-    ".byte 0xff,0xff,0x85,0xc0,0x78,0x07,0x80,0x7c,0x24,0x17,0x00,0x74,0x0a,0x89,0xd8,0xf0",
-    ".byte 0x49,0x0f,0xab,0x04,0x24,0xeb,0x20,0x31,0xd2,0x41,0xf7,0xf5,0x4c,0x39,0xf2,0x73",
-    ".byte 0x10,0x48,0x8b,0x7c,0x24,0x08,0x4c,0x89,0xf6,0xe8,0x00,0x00,0x00,0x00,0x49,0x89",
-    ".byte 0xc7,0xf0,0x4d,0x0f,0xab,0x3c,0x24,0xff,0xc3,0xeb,0xa1,0x48,0x83,0xc4,0x20,0x5b",
-    ".byte 0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3",
-    ".reloc 0x627,R_X86_64_PLT32,memmove-0x4",
-    ".reloc 0x6ae,R_X86_64_PLT32,__sw_hweight64-0x4",
-    ".reloc 0x6c9,R_X86_64_PLT32,__sw_hweight64-0x4",
-    ".reloc 0x706,R_X86_64_PLT32,__sw_hweight64-0x4",
-    ".reloc 0x728,R_X86_64_PLT32,__sw_hweight64-0x4",
-    ".reloc 0x769,R_X86_64_PLT32,__sw_hweight64-0x4",
-    ".reloc 0x78e,R_X86_64_PLT32,__sw_hweight64-0x4",
-    ".reloc 0x7cb,R_X86_64_PLT32,__sw_hweight64-0x4",
-    ".reloc 0x7f4,R_X86_64_PLT32,__sw_hweight64-0x4",
-    ".reloc 0x82b,R_X86_64_PLT32,__sw_hweight64-0x4",
-    ".reloc 0x854,R_X86_64_PLT32,__sw_hweight64-0x4",
-    ".reloc 0x8ad,R_X86_64_PLT32,_find_next_zero_bit-0x4",
-    ".reloc 0x8f8,R_X86_64_PLT32,_find_last_bit-0x4",
-    ".reloc 0x94a,R_X86_64_PLT32,__bitmap_weight-0x4",
-    ".reloc 0x978,R_X86_64_PLT32,__find_nth_bit-0x4",
-    ".reloc 0xa1e,R_X86_64_PLT32,bitmap_alloc-0x4",
-    ".reloc 0xa2a,R_X86_64_32S,.rodata.str1.1+0x0",
-    ".reloc 0xa3a,R_X86_64_32S,.text+0xa00",
-    ".reloc 0xa3f,R_X86_64_PLT32,__devm_add_action-0x4",
-    ".reloc 0xa4b,R_X86_64_PLT32,kfree-0x4",
-    ".reloc 0xabc,R_X86_64_PLT32,__bitmap_weight-0x4",
-    ".reloc 0xad9,R_X86_64_PLT32,_find_next_bit-0x4",
-    ".reloc 0xb1a,R_X86_64_PLT32,__find_nth_bit-0x4",
-    ".reloc 0x995,R_X86_64_PLT32,kfree-0x4",
-    ".reloc 0x9b3,R_X86_64_PLT32,__kmalloc_node_noprof-0x4",
-    ".reloc 0x9e3,R_X86_64_PLT32,__kmalloc_noprof-0x4",
-    ".reloc 0xa05,R_X86_64_PLT32,kfree-0x4",
-    ".popsection",
-);
+use kernel::bindings;
+use kernel::ffi::{c_int, c_uint, c_ulong, c_void};
+use kernel::prelude::*;
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
+const BITS_PER_LONG_ULONG: c_ulong = bindings::BITS_PER_LONG as c_ulong;
+const BITS_PER_LONG_UINT: c_uint = bindings::BITS_PER_LONG as c_uint;
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
+const _: () = assert!(bindings::BITS_PER_LONG == 64);
+const _: () = assert!(core::mem::size_of::<c_ulong>() == 8);
+const _: () = assert!(core::mem::size_of::<c_ulong>() == core::mem::size_of::<usize>());
+const _: () = assert!(core::mem::size_of::<c_uint>() == 4);
+const _: () = assert!(core::mem::size_of::<bindings::gfp_t>() == 4);
 
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
-    "__export_symbol___bitmap_equal:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___bitmap_or_equal:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___bitmap_complement:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___bitmap_shift_right:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___bitmap_shift_left:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_bitmap_cut:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___bitmap_and:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___bitmap_or:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___bitmap_xor:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___bitmap_andnot:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___bitmap_replace:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___bitmap_intersects:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___bitmap_subset:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___bitmap_weight:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___bitmap_weight_and:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___bitmap_weight_andnot:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___bitmap_weighted_or:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___bitmap_weighted_xor:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___bitmap_set:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___bitmap_clear:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_bitmap_find_next_zero_area_off:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_bitmap_remap:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_bitmap_bitremap:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_bitmap_alloc:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_bitmap_zalloc:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_bitmap_alloc_node:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_bitmap_zalloc_node:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_bitmap_free:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_devm_bitmap_alloc:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_devm_bitmap_zalloc:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_bitmap_from_arr32:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_bitmap_to_arr32:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,__bitmap_equal+0x0",
-    ".reloc 0x18,R_X86_64_64,__bitmap_or_equal+0x0",
-    ".reloc 0x28,R_X86_64_64,__bitmap_complement+0x0",
-    ".reloc 0x38,R_X86_64_64,__bitmap_shift_right+0x0",
-    ".reloc 0x48,R_X86_64_64,__bitmap_shift_left+0x0",
-    ".reloc 0x58,R_X86_64_64,bitmap_cut+0x0",
-    ".reloc 0x68,R_X86_64_64,__bitmap_and+0x0",
-    ".reloc 0x78,R_X86_64_64,__bitmap_or+0x0",
-    ".reloc 0x88,R_X86_64_64,__bitmap_xor+0x0",
-    ".reloc 0x98,R_X86_64_64,__bitmap_andnot+0x0",
-    ".reloc 0xa8,R_X86_64_64,__bitmap_replace+0x0",
-    ".reloc 0xb8,R_X86_64_64,__bitmap_intersects+0x0",
-    ".reloc 0xc8,R_X86_64_64,__bitmap_subset+0x0",
-    ".reloc 0xd8,R_X86_64_64,__bitmap_weight+0x0",
-    ".reloc 0xe8,R_X86_64_64,__bitmap_weight_and+0x0",
-    ".reloc 0xf8,R_X86_64_64,__bitmap_weight_andnot+0x0",
-    ".reloc 0x108,R_X86_64_64,__bitmap_weighted_or+0x0",
-    ".reloc 0x118,R_X86_64_64,__bitmap_weighted_xor+0x0",
-    ".reloc 0x128,R_X86_64_64,__bitmap_set+0x0",
-    ".reloc 0x138,R_X86_64_64,__bitmap_clear+0x0",
-    ".reloc 0x148,R_X86_64_64,bitmap_find_next_zero_area_off+0x0",
-    ".reloc 0x158,R_X86_64_64,bitmap_remap+0x0",
-    ".reloc 0x168,R_X86_64_64,bitmap_bitremap+0x0",
-    ".reloc 0x178,R_X86_64_64,bitmap_alloc+0x0",
-    ".reloc 0x188,R_X86_64_64,bitmap_zalloc+0x0",
-    ".reloc 0x198,R_X86_64_64,bitmap_alloc_node+0x0",
-    ".reloc 0x1a8,R_X86_64_64,bitmap_zalloc_node+0x0",
-    ".reloc 0x1b8,R_X86_64_64,bitmap_free+0x0",
-    ".reloc 0x1c8,R_X86_64_64,devm_bitmap_alloc+0x0",
-    ".reloc 0x1d8,R_X86_64_64,devm_bitmap_zalloc+0x0",
-    ".reloc 0x1e8,R_X86_64_64,bitmap_from_arr32+0x0",
-    ".reloc 0x1f8,R_X86_64_64,bitmap_to_arr32+0x0",
-    ".popsection",
-);
+/// Upstream `BITMAP_FIRST_WORD_MASK(start)`.
+#[inline(always)]
+fn bitmap_first_word_mask(start: c_ulong) -> c_ulong {
+    c_ulong::MAX << (start & (BITS_PER_LONG_ULONG - 1))
+}
 
-core::arch::global_asm!(
-    ".pushsection .altinstructions,\"aM\",@progbits,14",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x97,0x00,0x00,0x00,0x05,0x05,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x97,0x00,0x00,0x00,0x05,0x05,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x97,0x00,0x00,0x00,0x05,0x05,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x97,0x00,0x00,0x00,0x05,0x05,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x97,0x00,0x00,0x00,0x05,0x05,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x97,0x00",
-    ".byte 0x00,0x00,0x05,0x05,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x97,0x00,0x00,0x00",
-    ".byte 0x05,0x05,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x97,0x00,0x00,0x00,0x05,0x05",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x97,0x00,0x00,0x00,0x05,0x05,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x97,0x00,0x00,0x00,0x05,0x05",
-    ".reloc 0x0,R_X86_64_PC32,.text+0x6ad",
-    ".reloc 0x4,R_X86_64_PC32,.altinstr_replacement+0x0",
-    ".reloc 0xe,R_X86_64_PC32,.text+0x6c8",
-    ".reloc 0x12,R_X86_64_PC32,.altinstr_replacement+0x5",
-    ".reloc 0x1c,R_X86_64_PC32,.text+0x705",
-    ".reloc 0x20,R_X86_64_PC32,.altinstr_replacement+0xa",
-    ".reloc 0x2a,R_X86_64_PC32,.text+0x727",
-    ".reloc 0x2e,R_X86_64_PC32,.altinstr_replacement+0xf",
-    ".reloc 0x38,R_X86_64_PC32,.text+0x768",
-    ".reloc 0x3c,R_X86_64_PC32,.altinstr_replacement+0x14",
-    ".reloc 0x46,R_X86_64_PC32,.text+0x78d",
-    ".reloc 0x4a,R_X86_64_PC32,.altinstr_replacement+0x19",
-    ".reloc 0x54,R_X86_64_PC32,.text+0x7ca",
-    ".reloc 0x58,R_X86_64_PC32,.altinstr_replacement+0x1e",
-    ".reloc 0x62,R_X86_64_PC32,.text+0x7f3",
-    ".reloc 0x66,R_X86_64_PC32,.altinstr_replacement+0x23",
-    ".reloc 0x70,R_X86_64_PC32,.text+0x82a",
-    ".reloc 0x74,R_X86_64_PC32,.altinstr_replacement+0x28",
-    ".reloc 0x7e,R_X86_64_PC32,.text+0x853",
-    ".reloc 0x82,R_X86_64_PC32,.altinstr_replacement+0x2d",
-    ".popsection",
-);
+/// Upstream `BITMAP_LAST_WORD_MASK(nbits)` for an unsigned-int bit count.
+#[inline(always)]
+fn bitmap_last_word_mask(nbits: c_uint) -> c_ulong {
+    c_ulong::MAX >> ((nbits.wrapping_neg() & (BITS_PER_LONG_UINT - 1)) as c_ulong)
+}
 
-core::arch::global_asm!(
-    ".pushsection .altinstr_replacement,\"ax\",@progbits",
-    ".byte 0xf3,0x48,0x0f,0xb8,0xc7,0xf3,0x48,0x0f,0xb8,0xc7,0xf3,0x48,0x0f,0xb8,0xc7,0xf3",
-    ".byte 0x48,0x0f,0xb8,0xc7,0xf3,0x48,0x0f,0xb8,0xc7,0xf3,0x48,0x0f,0xb8,0xc7,0xf3,0x48",
-    ".byte 0x0f,0xb8,0xc7,0xf3,0x48,0x0f,0xb8,0xc7,0xf3,0x48,0x0f,0xb8,0xc7,0xf3,0x48,0x0f",
-    ".byte 0xb8,0xc7",
-    ".popsection",
-);
+/// Upstream `BITS_TO_LONGS(nbits)`.
+///
+/// `BITS_PER_TYPE(long)` is a `sizeof` expression, so the addition before
+/// division is performed in `size_t` rather than wrapping as a 32-bit unsigned
+/// int.  This distinction is visible for bit counts near `UINT_MAX`.
+#[inline(always)]
+fn bits_to_longs(nbits: c_uint) -> c_uint {
+    (((nbits as c_ulong) + (BITS_PER_LONG_ULONG - 1)) / BITS_PER_LONG_ULONG) as c_uint
+}
 
-core::arch::global_asm!(
-    ".pushsection .discard.annotate_data,\"M\",@progbits,8",
-    ".byte 0x00,0x00,0x00,0x00,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x01,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x01,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x01,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x01,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x01,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_PC32,.altinstr_replacement+0x0",
-    ".reloc 0x8,R_X86_64_PC32,.altinstr_replacement+0x5",
-    ".reloc 0x10,R_X86_64_PC32,.altinstr_replacement+0xa",
-    ".reloc 0x18,R_X86_64_PC32,.altinstr_replacement+0xf",
-    ".reloc 0x20,R_X86_64_PC32,.altinstr_replacement+0x14",
-    ".reloc 0x28,R_X86_64_PC32,.altinstr_replacement+0x19",
-    ".reloc 0x30,R_X86_64_PC32,.altinstr_replacement+0x1e",
-    ".reloc 0x38,R_X86_64_PC32,.altinstr_replacement+0x23",
-    ".reloc 0x40,R_X86_64_PC32,.altinstr_replacement+0x28",
-    ".reloc 0x48,R_X86_64_PC32,.altinstr_replacement+0x2d",
-    ".popsection",
-);
+/// Read one bitmap word.
+///
+/// # Safety
+///
+/// `addr` must reference readable storage covering word `idx` under the
+/// caller's upstream bitmap contract.
+#[inline(always)]
+unsafe fn read_word(addr: *const c_ulong, idx: c_ulong) -> c_ulong {
+    // SAFETY: the caller supplies valid bitmap storage for this word.  This
+    // is the same plain scalar array load as upstream.
+    unsafe { core::ptr::read(addr.add(idx as usize)) }
+}
 
-core::arch::global_asm!(
-    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
-    ".byte 0x64,0x65,0x76,0x6d,0x5f,0x62,0x69,0x74,0x6d,0x61,0x70,0x5f,0x66,0x72,0x65,0x65",
-    ".byte 0x00",
-    ".popsection",
-);
+/// Write one bitmap word.
+///
+/// # Safety
+///
+/// `addr` must reference writable storage covering word `idx` under the
+/// caller's upstream bitmap contract.
+#[inline(always)]
+unsafe fn write_word(addr: *mut c_ulong, idx: c_ulong, value: c_ulong) {
+    // SAFETY: the caller supplies valid writable bitmap storage for this
+    // word.  This is the same plain scalar array store as upstream.
+    unsafe { core::ptr::write(addr.add(idx as usize), value) }
+}
 
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_bitmap_to_arr32_264,@object",
-    "__UNIQUE_ID_addressable_bitmap_to_arr32_264:",
-    ".size __UNIQUE_ID_addressable_bitmap_to_arr32_264,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_bitmap_from_arr32_263,@object",
-    "__UNIQUE_ID_addressable_bitmap_from_arr32_263:",
-    ".size __UNIQUE_ID_addressable_bitmap_from_arr32_263,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_devm_bitmap_zalloc_262,@object",
-    "__UNIQUE_ID_addressable_devm_bitmap_zalloc_262:",
-    ".size __UNIQUE_ID_addressable_devm_bitmap_zalloc_262,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_devm_bitmap_alloc_261,@object",
-    "__UNIQUE_ID_addressable_devm_bitmap_alloc_261:",
-    ".size __UNIQUE_ID_addressable_devm_bitmap_alloc_261,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_bitmap_free_260,@object",
-    "__UNIQUE_ID_addressable_bitmap_free_260:",
-    ".size __UNIQUE_ID_addressable_bitmap_free_260,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_bitmap_zalloc_node_259,@object",
-    "__UNIQUE_ID_addressable_bitmap_zalloc_node_259:",
-    ".size __UNIQUE_ID_addressable_bitmap_zalloc_node_259,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_bitmap_alloc_node_258,@object",
-    "__UNIQUE_ID_addressable_bitmap_alloc_node_258:",
-    ".size __UNIQUE_ID_addressable_bitmap_alloc_node_258,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_bitmap_zalloc_257,@object",
-    "__UNIQUE_ID_addressable_bitmap_zalloc_257:",
-    ".size __UNIQUE_ID_addressable_bitmap_zalloc_257,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_bitmap_alloc_256,@object",
-    "__UNIQUE_ID_addressable_bitmap_alloc_256:",
-    ".size __UNIQUE_ID_addressable_bitmap_alloc_256,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_bitmap_bitremap_255,@object",
-    "__UNIQUE_ID_addressable_bitmap_bitremap_255:",
-    ".size __UNIQUE_ID_addressable_bitmap_bitremap_255,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_bitmap_remap_254,@object",
-    "__UNIQUE_ID_addressable_bitmap_remap_254:",
-    ".size __UNIQUE_ID_addressable_bitmap_remap_254,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_bitmap_find_next_zero_area_off_253,@object",
-    "__UNIQUE_ID_addressable_bitmap_find_next_zero_area_off_253:",
-    ".size __UNIQUE_ID_addressable_bitmap_find_next_zero_area_off_253,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___bitmap_clear_252,@object",
-    "__UNIQUE_ID_addressable___bitmap_clear_252:",
-    ".size __UNIQUE_ID_addressable___bitmap_clear_252,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___bitmap_set_251,@object",
-    "__UNIQUE_ID_addressable___bitmap_set_251:",
-    ".size __UNIQUE_ID_addressable___bitmap_set_251,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___bitmap_weighted_xor_250,@object",
-    "__UNIQUE_ID_addressable___bitmap_weighted_xor_250:",
-    ".size __UNIQUE_ID_addressable___bitmap_weighted_xor_250,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___bitmap_weighted_or_249,@object",
-    "__UNIQUE_ID_addressable___bitmap_weighted_or_249:",
-    ".size __UNIQUE_ID_addressable___bitmap_weighted_or_249,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___bitmap_weight_andnot_248,@object",
-    "__UNIQUE_ID_addressable___bitmap_weight_andnot_248:",
-    ".size __UNIQUE_ID_addressable___bitmap_weight_andnot_248,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___bitmap_weight_and_247,@object",
-    "__UNIQUE_ID_addressable___bitmap_weight_and_247:",
-    ".size __UNIQUE_ID_addressable___bitmap_weight_and_247,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___bitmap_weight_246,@object",
-    "__UNIQUE_ID_addressable___bitmap_weight_246:",
-    ".size __UNIQUE_ID_addressable___bitmap_weight_246,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___bitmap_subset_245,@object",
-    "__UNIQUE_ID_addressable___bitmap_subset_245:",
-    ".size __UNIQUE_ID_addressable___bitmap_subset_245,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___bitmap_intersects_244,@object",
-    "__UNIQUE_ID_addressable___bitmap_intersects_244:",
-    ".size __UNIQUE_ID_addressable___bitmap_intersects_244,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___bitmap_replace_243,@object",
-    "__UNIQUE_ID_addressable___bitmap_replace_243:",
-    ".size __UNIQUE_ID_addressable___bitmap_replace_243,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___bitmap_andnot_242,@object",
-    "__UNIQUE_ID_addressable___bitmap_andnot_242:",
-    ".size __UNIQUE_ID_addressable___bitmap_andnot_242,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___bitmap_xor_241,@object",
-    "__UNIQUE_ID_addressable___bitmap_xor_241:",
-    ".size __UNIQUE_ID_addressable___bitmap_xor_241,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___bitmap_or_240,@object",
-    "__UNIQUE_ID_addressable___bitmap_or_240:",
-    ".size __UNIQUE_ID_addressable___bitmap_or_240,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___bitmap_and_239,@object",
-    "__UNIQUE_ID_addressable___bitmap_and_239:",
-    ".size __UNIQUE_ID_addressable___bitmap_and_239,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_bitmap_cut_238,@object",
-    "__UNIQUE_ID_addressable_bitmap_cut_238:",
-    ".size __UNIQUE_ID_addressable_bitmap_cut_238,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___bitmap_shift_left_237,@object",
-    "__UNIQUE_ID_addressable___bitmap_shift_left_237:",
-    ".size __UNIQUE_ID_addressable___bitmap_shift_left_237,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___bitmap_shift_right_236,@object",
-    "__UNIQUE_ID_addressable___bitmap_shift_right_236:",
-    ".size __UNIQUE_ID_addressable___bitmap_shift_right_236,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___bitmap_complement_235,@object",
-    "__UNIQUE_ID_addressable___bitmap_complement_235:",
-    ".size __UNIQUE_ID_addressable___bitmap_complement_235,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___bitmap_or_equal_234,@object",
-    "__UNIQUE_ID_addressable___bitmap_or_equal_234:",
-    ".size __UNIQUE_ID_addressable___bitmap_or_equal_234,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___bitmap_equal_233,@object",
-    "__UNIQUE_ID_addressable___bitmap_equal_233:",
-    ".size __UNIQUE_ID_addressable___bitmap_equal_233,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,bitmap_to_arr32+0x0",
-    ".reloc 0x8,R_X86_64_64,bitmap_from_arr32+0x0",
-    ".reloc 0x10,R_X86_64_64,devm_bitmap_zalloc+0x0",
-    ".reloc 0x18,R_X86_64_64,devm_bitmap_alloc+0x0",
-    ".reloc 0x20,R_X86_64_64,bitmap_free+0x0",
-    ".reloc 0x28,R_X86_64_64,bitmap_zalloc_node+0x0",
-    ".reloc 0x30,R_X86_64_64,bitmap_alloc_node+0x0",
-    ".reloc 0x38,R_X86_64_64,bitmap_zalloc+0x0",
-    ".reloc 0x40,R_X86_64_64,bitmap_alloc+0x0",
-    ".reloc 0x48,R_X86_64_64,bitmap_bitremap+0x0",
-    ".reloc 0x50,R_X86_64_64,bitmap_remap+0x0",
-    ".reloc 0x58,R_X86_64_64,bitmap_find_next_zero_area_off+0x0",
-    ".reloc 0x60,R_X86_64_64,__bitmap_clear+0x0",
-    ".reloc 0x68,R_X86_64_64,__bitmap_set+0x0",
-    ".reloc 0x70,R_X86_64_64,__bitmap_weighted_xor+0x0",
-    ".reloc 0x78,R_X86_64_64,__bitmap_weighted_or+0x0",
-    ".reloc 0x80,R_X86_64_64,__bitmap_weight_andnot+0x0",
-    ".reloc 0x88,R_X86_64_64,__bitmap_weight_and+0x0",
-    ".reloc 0x90,R_X86_64_64,__bitmap_weight+0x0",
-    ".reloc 0x98,R_X86_64_64,__bitmap_subset+0x0",
-    ".reloc 0xa0,R_X86_64_64,__bitmap_intersects+0x0",
-    ".reloc 0xa8,R_X86_64_64,__bitmap_replace+0x0",
-    ".reloc 0xb0,R_X86_64_64,__bitmap_andnot+0x0",
-    ".reloc 0xb8,R_X86_64_64,__bitmap_xor+0x0",
-    ".reloc 0xc0,R_X86_64_64,__bitmap_or+0x0",
-    ".reloc 0xc8,R_X86_64_64,__bitmap_and+0x0",
-    ".reloc 0xd0,R_X86_64_64,bitmap_cut+0x0",
-    ".reloc 0xd8,R_X86_64_64,__bitmap_shift_left+0x0",
-    ".reloc 0xe0,R_X86_64_64,__bitmap_shift_right+0x0",
-    ".reloc 0xe8,R_X86_64_64,__bitmap_complement+0x0",
-    ".reloc 0xf0,R_X86_64_64,__bitmap_or_equal+0x0",
-    ".reloc 0xf8,R_X86_64_64,__bitmap_equal+0x0",
-    ".popsection",
+/// Zero `count` complete unsigned-long words beginning at word `start`.
+///
+/// Upstream uses `memset` in several places, but the active C compiler lowers
+/// those fixed-width stores inline rather than emitting a memset extern.  A
+/// single-copy volatile store loop preserves the resulting memory state and
+/// ordering sufficiency without introducing a non-oracle memset dependency.
+///
+/// # Safety
+///
+/// The word range must be valid writable bitmap storage.
+#[inline(always)]
+unsafe fn zero_words(dst: *mut c_ulong, start: c_ulong, count: c_ulong) {
+    let mut k: c_ulong = 0;
+    while k < count {
+        // SAFETY: the caller contract covers every word in the requested
+        // range.  Volatile single-copy stores prevent an LLVM memset-idiom
+        // extern while preserving the upstream final memory state.
+        unsafe {
+            core::ptr::write_volatile(dst.add((start.wrapping_add(k)) as usize), 0);
+        }
+        k = k.wrapping_add(1);
+    }
+}
+
+/// Upstream runtime `bitmap_zero(dst, nbits)` composition.
+///
+/// # Safety
+///
+/// `dst` must be writable for `BITS_TO_LONGS(nbits)` complete words.
+#[inline(always)]
+unsafe fn bitmap_zero_runtime(dst: *mut c_ulong, nbits: c_uint) {
+    // SAFETY: the caller contract covers the complete-word bitmap storage.
+    unsafe { zero_words(dst, 0, bits_to_longs(nbits) as c_ulong) }
+}
+
+/// Upstream `hweight_long()` composition on the active 64-bit target.
+///
+/// # Safety
+///
+/// This is a pure extern scalar function with no additional caller contract.
+#[inline(always)]
+unsafe fn hweight_long(word: c_ulong) -> c_ulong {
+    // SAFETY: `__sw_hweight64` is pure and total for all u64 inputs.
+    unsafe { bindings::__sw_hweight64(word as u64) }
+}
+
+/// x86 variable-index `test_bit` bit-string test.
+///
+/// # Safety
+///
+/// `addr` must reference the bitmap bit-string containing bit `nr` under the
+/// upstream caller contract.
+#[inline(always)]
+unsafe fn test_bit(nr: c_ulong, addr: *const c_ulong) -> bool {
+    let old: u8;
+    // SAFETY: this is the exact x86 non-locked variable-bit test used by
+    // upstream.  The caller supplies the containing bitmap storage.  No
+    // `nomem` option is used, so the compiler treats the asm as memory-affecting.
+    unsafe {
+        core::arch::asm!(
+            "btq {nr}, ({addr})",
+            "setc {old}",
+            nr = in(reg) nr,
+            addr = in(reg) addr,
+            old = out(reg_byte) old,
+            options(att_syntax, nostack),
+        );
+    }
+    old != 0
+}
+
+/// x86 variable-index atomic `set_bit` bit-string operation.
+///
+/// # Safety
+///
+/// `addr` must reference the bitmap bit-string containing bit `nr`; concurrent
+/// access must obey the upstream atomic-bitop caller contract.
+#[inline(always)]
+unsafe fn set_bit(nr: c_ulong, addr: *mut c_ulong) {
+    // SAFETY: this is the exact locked x86 variable-bit store used by
+    // upstream.  The caller supplies valid bitmap storage and the required
+    // synchronization context.  No `nomem` option is used.
+    unsafe {
+        core::arch::asm!(
+            "lock btsq {nr}, ({addr})",
+            nr = in(reg) nr,
+            addr = in(reg) addr,
+            options(att_syntax, nostack),
+        );
+    }
+}
+
+/// x86-64 unsigned 32-bit remainder with upstream hardware division behavior.
+///
+/// This helper is used only on the upstream branch where the divisor is
+/// nonzero.  It intentionally does not create a Rust division-by-zero panic
+/// path absent from the C object.
+#[inline(always)]
+fn unsigned_rem32(dividend: c_uint, divisor: c_uint) -> c_uint {
+    let remainder: c_uint;
+    // SAFETY: `divl` consumes EDX:EAX.  EDX starts at zero because the C
+    // operation is 32-bit unsigned division; the divisor is nonzero on every
+    // reachable call site, and a contract violation raises the same hardware
+    // divide exception rather than entering a Rust panic routine.
+    unsafe {
+        core::arch::asm!(
+            "divl {divisor:e}",
+            inout("eax") dividend => _,
+            inout("edx") 0 => remainder,
+            divisor = in(reg) divisor,
+            options(att_syntax, nostack),
+        );
+    }
+    remainder
+}
+
+/// Runtime-sized upstream `find_next_bit` inline composition.
+///
+/// # Safety
+///
+/// `addr` must satisfy the upstream bit-scan storage contract.
+#[inline(always)]
+unsafe fn find_next_bit_runtime(
+    addr: *const c_ulong,
+    size: c_ulong,
+    offset: c_ulong,
+) -> c_ulong {
+    // SAFETY: the caller contract is forwarded unchanged to the upstream
+    // out-of-line implementation; runtime size is never a compile-time small
+    // constant in this object's composition.
+    unsafe { bindings::_find_next_bit(addr, size, offset) }
+}
+
+/// Runtime-sized upstream `find_next_zero_bit` inline composition.
+///
+/// # Safety
+///
+/// `addr` must satisfy the upstream bit-scan storage contract.
+#[inline(always)]
+unsafe fn find_next_zero_bit_runtime(
+    addr: *const c_ulong,
+    size: c_ulong,
+    offset: c_ulong,
+) -> c_ulong {
+    // SAFETY: the caller contract is forwarded unchanged to the upstream
+    // out-of-line implementation.
+    unsafe { bindings::_find_next_zero_bit(addr, size, offset) }
+}
+
+/// Runtime-sized upstream `find_last_bit` inline composition.
+///
+/// # Safety
+///
+/// `addr` must satisfy the upstream bit-scan storage contract.
+#[inline(always)]
+unsafe fn find_last_bit_runtime(addr: *const c_ulong, size: c_ulong) -> c_ulong {
+    // SAFETY: the caller contract is forwarded unchanged to the upstream
+    // out-of-line implementation.
+    unsafe { bindings::_find_last_bit(addr, size) }
+}
+
+/// Runtime-sized upstream `find_nth_bit` inline composition.
+///
+/// # Safety
+///
+/// `addr` must reference readable storage covering `size` bits.
+#[inline(always)]
+unsafe fn find_nth_bit_runtime(
+    addr: *const c_ulong,
+    size: c_uint,
+    n: c_ulong,
+) -> c_ulong {
+    if n >= size as c_ulong {
+        return size as c_ulong;
+    }
+
+    // SAFETY: runtime `size` follows upstream's out-of-line dispatch.  The
+    // caller supplies valid bitmap storage.
+    unsafe { bindings::__find_nth_bit(addr, size as c_ulong, n) }
+}
+
+/// Upstream `BITMAP_WEIGHT` loop over a word producer.
+///
+/// # Safety
+///
+/// The closure must implement the exact fetch expression for the calling
+/// operator and must access only storage covered by its upstream contract.
+#[inline(always)]
+unsafe fn bitmap_weight_impl(
+    bits: c_uint,
+    mut fetch: impl FnMut(c_uint) -> c_ulong,
+) -> c_uint {
+    let mut idx: c_uint = 0;
+    let mut weight: c_uint = 0;
+    let full_words = bits / BITS_PER_LONG_UINT;
+
+    while idx < full_words {
+        let word = fetch(idx);
+        // SAFETY: population count is upstream's pure extern composition.
+        weight = weight.wrapping_add(unsafe { hweight_long(word) } as c_uint);
+        idx = idx.wrapping_add(1);
+    }
+
+    if bits % BITS_PER_LONG_UINT != 0 {
+        let word = fetch(idx) & bitmap_last_word_mask(bits);
+        // SAFETY: as above.
+        weight = weight.wrapping_add(unsafe { hweight_long(word) } as c_uint);
+    }
+
+    weight
+}
+
+/// Test whether two bitmaps are equal over `nbits` valid bits.
+///
+/// # Safety
+///
+/// Both pointers must reference readable storage covering `nbits` bits.
+#[export]
+pub unsafe extern "C" fn __bitmap_equal(
+    bitmap1: *const c_ulong,
+    bitmap2: *const c_ulong,
+    nbits: c_uint,
+) -> bool {
+    let lim = nbits / BITS_PER_LONG_UINT;
+    let mut k: c_uint = 0;
+    while k < lim {
+        // SAFETY: the caller covers all full words.
+        unsafe {
+            if read_word(bitmap1, k as c_ulong) != read_word(bitmap2, k as c_ulong) {
+                return false;
+            }
+        }
+        k = k.wrapping_add(1);
+    }
+
+    if nbits % BITS_PER_LONG_UINT != 0 {
+        // SAFETY: when a partial word exists the caller covers word `k`.
+        unsafe {
+            if (read_word(bitmap1, k as c_ulong) ^ read_word(bitmap2, k as c_ulong))
+                & bitmap_last_word_mask(nbits)
+                != 0
+            {
+                return false;
+            }
+        }
+    }
+
+    true
+}
+
+/// Test whether `src1 | src2` equals `src3` over `nbits` valid bits.
+///
+/// # Safety
+///
+/// All three pointers must reference readable storage covering `nbits` bits.
+#[export]
+pub unsafe extern "C" fn __bitmap_or_equal(
+    src1: *const c_ulong,
+    src2: *const c_ulong,
+    src3: *const c_ulong,
+    nbits: c_uint,
+) -> bool {
+    let lim = nbits / BITS_PER_LONG_UINT;
+    let mut k: c_uint = 0;
+    while k < lim {
+        // SAFETY: the caller covers all full words in all three bitmaps.
+        unsafe {
+            if (read_word(src1, k as c_ulong) | read_word(src2, k as c_ulong))
+                != read_word(src3, k as c_ulong)
+            {
+                return false;
+            }
+        }
+        k = k.wrapping_add(1);
+    }
+
+    if nbits % BITS_PER_LONG_UINT == 0 {
+        return true;
+    }
+
+    // SAFETY: the caller covers the final partial word in all three bitmaps.
+    unsafe {
+        let tmp = (read_word(src1, k as c_ulong) | read_word(src2, k as c_ulong))
+            ^ read_word(src3, k as c_ulong);
+        (tmp & bitmap_last_word_mask(nbits)) == 0
+    }
+}
+
+/// Store the bitwise complement of a bitmap.
+///
+/// # Safety
+///
+/// `src` must be readable and `dst` writable for the complete words covered
+/// by `nbits`; the regions must satisfy upstream's non-overlap expectations.
+#[export]
+pub unsafe extern "C" fn __bitmap_complement(
+    dst: *mut c_ulong,
+    src: *const c_ulong,
+    nbits: c_uint,
+) {
+    let lim = bits_to_longs(nbits);
+    let mut k: c_uint = 0;
+    while k < lim {
+        // SAFETY: both bitmaps cover the complete words selected by `lim`.
+        unsafe {
+            write_word(dst, k as c_ulong, !read_word(src, k as c_ulong));
+        }
+        k = k.wrapping_add(1);
+    }
+}
+
+/// Logical right shift of a bitmap.
+///
+/// # Safety
+///
+/// `src` must be readable and `dst` writable for the complete words covered
+/// by `nbits`.  Overlap rules are the upstream caller contract.
+#[export]
+pub unsafe extern "C" fn __bitmap_shift_right(
+    dst: *mut c_ulong,
+    src: *const c_ulong,
+    shift: c_uint,
+    nbits: c_uint,
+) {
+    let lim = bits_to_longs(nbits);
+    let off = shift / BITS_PER_LONG_UINT;
+    let rem = shift % BITS_PER_LONG_UINT;
+    let mask = bitmap_last_word_mask(nbits);
+    let mut k: c_uint = 0;
+
+    while off.wrapping_add(k) < lim {
+        let upper;
+        if rem == 0 || off.wrapping_add(k).wrapping_add(1) >= lim {
+            upper = 0;
+        } else {
+            // SAFETY: the guarded index is a valid source word.
+            let mut upper_word = unsafe {
+                read_word(src, off.wrapping_add(k).wrapping_add(1) as c_ulong)
+            };
+            if off.wrapping_add(k).wrapping_add(1) == lim.wrapping_sub(1) {
+                upper_word &= mask;
+            }
+            upper_word <<= BITS_PER_LONG_UINT - rem;
+            upper = upper_word;
+        }
+
+        // SAFETY: the loop condition makes `off + k` a valid source word.
+        let mut lower = unsafe { read_word(src, off.wrapping_add(k) as c_ulong) };
+        if off.wrapping_add(k) == lim.wrapping_sub(1) {
+            lower &= mask;
+        }
+        lower >>= rem;
+        // SAFETY: `k` is a destination word covered by `nbits` whenever the
+        // upstream caller contract is valid.
+        unsafe { write_word(dst, k as c_ulong, lower | upper) };
+        k = k.wrapping_add(1);
+    }
+
+    if off != 0 {
+        // SAFETY: the upstream memset tail covers exactly `off` complete
+        // destination words beginning at `lim - off` under a valid shift
+        // contract.
+        unsafe {
+            zero_words(
+                dst,
+                lim.wrapping_sub(off) as c_ulong,
+                off as c_ulong,
+            );
+        }
+    }
+}
+
+/// Logical left shift of a bitmap.
+///
+/// # Safety
+///
+/// `src` must be readable and `dst` writable for the complete words covered
+/// by `nbits`.  Overlap rules are the upstream caller contract.
+#[export]
+pub unsafe extern "C" fn __bitmap_shift_left(
+    dst: *mut c_ulong,
+    src: *const c_ulong,
+    shift: c_uint,
+    nbits: c_uint,
+) {
+    let lim = bits_to_longs(nbits);
+    let off = shift / BITS_PER_LONG_UINT;
+    let rem = shift % BITS_PER_LONG_UINT;
+    let mut k = lim.wrapping_sub(off).wrapping_sub(1) as c_int;
+
+    while k >= 0 {
+        let ku = k as c_uint;
+        let lower = if rem != 0 && k > 0 {
+            // SAFETY: positive `k` means `k - 1` is a valid upstream loop
+            // source index under the bitmap contract.
+            (unsafe { read_word(src, ku.wrapping_sub(1) as c_ulong) })
+                >> (BITS_PER_LONG_UINT - rem)
+        } else {
+            0
+        };
+        // SAFETY: the signed loop bounds reproduce upstream's valid source
+        // indices.
+        let upper = unsafe { read_word(src, ku as c_ulong) } << rem;
+        // SAFETY: the corresponding destination word is covered by the
+        // upstream bitmap contract.
+        unsafe {
+            write_word(
+                dst,
+                ku.wrapping_add(off) as c_ulong,
+                lower | upper,
+            );
+        }
+        k = k.wrapping_sub(1);
+    }
+
+    if off != 0 {
+        // SAFETY: the upstream memset tail covers exactly the first `off`
+        // complete destination words.
+        unsafe { zero_words(dst, 0, off as c_ulong) };
+    }
+}
+
+/// Remove a bit region from a bitmap and right-shift the remaining bits.
+///
+/// # Safety
+///
+/// `src` must be readable and `dst` writable for the complete words covered
+/// by `nbits`.  Upstream explicitly permits partial or complete overlap.
+#[export]
+pub unsafe extern "C" fn bitmap_cut(
+    dst: *mut c_ulong,
+    src: *const c_ulong,
+    first: c_uint,
+    cut: c_uint,
+    nbits: c_uint,
+) {
+    let len = bits_to_longs(nbits);
+    let first_word = first / BITS_PER_LONG_UINT;
+    let first_rem = first % BITS_PER_LONG_UINT;
+    let mut keep: c_ulong = 0;
+
+    if first_rem != 0 {
+        // SAFETY: the first-cut word is covered by the source bitmap under
+        // the upstream caller contract.
+        keep = unsafe { read_word(src, first_word as c_ulong) }
+            & (c_ulong::MAX >> (BITS_PER_LONG_UINT - first_rem));
+    }
+
+    // SAFETY: upstream uses memmove precisely because the regions may
+    // overlap.  Both ranges cover `len` complete unsigned-long words.
+    unsafe {
+        bindings::memmove(
+            dst.cast::<c_void>(),
+            src.cast::<c_void>(),
+            (len as usize) * core::mem::size_of::<c_ulong>(),
+        );
+    }
+
+    let mut remaining = cut;
+    while remaining != 0 {
+        remaining = remaining.wrapping_sub(1);
+        let mut i = first_word;
+        while i < len {
+            let carry = if i < len.wrapping_sub(1) {
+                // SAFETY: `i + 1` is inside the destination bitmap.
+                (unsafe { read_word(dst, i.wrapping_add(1) as c_ulong) } & 1)
+            } else {
+                0
+            };
+
+            // SAFETY: `i` is inside the destination bitmap.
+            unsafe {
+                let shifted = (read_word(dst, i as c_ulong) >> 1)
+                    | (carry << (BITS_PER_LONG_UINT - 1));
+                write_word(dst, i as c_ulong, shifted);
+            }
+            i = i.wrapping_add(1);
+        }
+    }
+
+    // SAFETY: the first-cut word is writable destination storage under the
+    // upstream caller contract.
+    unsafe {
+        let word = read_word(dst, first_word as c_ulong)
+            & (c_ulong::MAX << (first & (BITS_PER_LONG_UINT - 1)));
+        write_word(dst, first_word as c_ulong, word | keep);
+    }
+}
+
+/// Store the bitwise AND of two bitmaps and return whether it is nonzero.
+///
+/// # Safety
+///
+/// Inputs must be readable and `dst` writable over the complete words covered
+/// by `nbits`.
+#[export]
+pub unsafe extern "C" fn __bitmap_and(
+    dst: *mut c_ulong,
+    bitmap1: *const c_ulong,
+    bitmap2: *const c_ulong,
+    nbits: c_uint,
+) -> bool {
+    let lim = nbits / BITS_PER_LONG_UINT;
+    let mut result: c_ulong = 0;
+    let mut k: c_uint = 0;
+
+    while k < lim {
+        // SAFETY: all bitmaps cover this full word.
+        unsafe {
+            let value = read_word(bitmap1, k as c_ulong) & read_word(bitmap2, k as c_ulong);
+            write_word(dst, k as c_ulong, value);
+            result |= value;
+        }
+        k = k.wrapping_add(1);
+    }
+
+    if nbits % BITS_PER_LONG_UINT != 0 {
+        // SAFETY: all bitmaps cover the final partial word.
+        unsafe {
+            let value = read_word(bitmap1, k as c_ulong)
+                & read_word(bitmap2, k as c_ulong)
+                & bitmap_last_word_mask(nbits);
+            write_word(dst, k as c_ulong, value);
+            result |= value;
+        }
+    }
+
+    result != 0
+}
+
+/// Store the bitwise OR of two bitmaps.
+///
+/// # Safety
+///
+/// Inputs must be readable and `dst` writable over the complete words covered
+/// by `nbits`.
+#[export]
+pub unsafe extern "C" fn __bitmap_or(
+    dst: *mut c_ulong,
+    bitmap1: *const c_ulong,
+    bitmap2: *const c_ulong,
+    nbits: c_uint,
+) {
+    let nr = bits_to_longs(nbits);
+    let mut k: c_uint = 0;
+    while k < nr {
+        // SAFETY: all bitmaps cover this complete word.
+        unsafe {
+            write_word(
+                dst,
+                k as c_ulong,
+                read_word(bitmap1, k as c_ulong) | read_word(bitmap2, k as c_ulong),
+            );
+        }
+        k = k.wrapping_add(1);
+    }
+}
+
+/// Store the bitwise XOR of two bitmaps.
+///
+/// # Safety
+///
+/// Inputs must be readable and `dst` writable over the complete words covered
+/// by `nbits`.
+#[export]
+pub unsafe extern "C" fn __bitmap_xor(
+    dst: *mut c_ulong,
+    bitmap1: *const c_ulong,
+    bitmap2: *const c_ulong,
+    nbits: c_uint,
+) {
+    let nr = bits_to_longs(nbits);
+    let mut k: c_uint = 0;
+    while k < nr {
+        // SAFETY: all bitmaps cover this complete word.
+        unsafe {
+            write_word(
+                dst,
+                k as c_ulong,
+                read_word(bitmap1, k as c_ulong) ^ read_word(bitmap2, k as c_ulong),
+            );
+        }
+        k = k.wrapping_add(1);
+    }
+}
+
+/// Store `bitmap1 & !bitmap2` and return whether it is nonzero.
+///
+/// # Safety
+///
+/// Inputs must be readable and `dst` writable over the complete words covered
+/// by `nbits`.
+#[export]
+pub unsafe extern "C" fn __bitmap_andnot(
+    dst: *mut c_ulong,
+    bitmap1: *const c_ulong,
+    bitmap2: *const c_ulong,
+    nbits: c_uint,
+) -> bool {
+    let lim = nbits / BITS_PER_LONG_UINT;
+    let mut result: c_ulong = 0;
+    let mut k: c_uint = 0;
+
+    while k < lim {
+        // SAFETY: all bitmaps cover this full word.
+        unsafe {
+            let value = read_word(bitmap1, k as c_ulong) & !read_word(bitmap2, k as c_ulong);
+            write_word(dst, k as c_ulong, value);
+            result |= value;
+        }
+        k = k.wrapping_add(1);
+    }
+
+    if nbits % BITS_PER_LONG_UINT != 0 {
+        // SAFETY: all bitmaps cover the final partial word.
+        unsafe {
+            let value = read_word(bitmap1, k as c_ulong)
+                & !read_word(bitmap2, k as c_ulong)
+                & bitmap_last_word_mask(nbits);
+            write_word(dst, k as c_ulong, value);
+            result |= value;
+        }
+    }
+
+    result != 0
+}
+
+/// Replace bits selected by `mask` from `new` into `old`.
+///
+/// # Safety
+///
+/// All input bitmaps must be readable and `dst` writable over the complete
+/// words covered by `nbits`.
+#[export]
+pub unsafe extern "C" fn __bitmap_replace(
+    dst: *mut c_ulong,
+    old: *const c_ulong,
+    new: *const c_ulong,
+    mask: *const c_ulong,
+    nbits: c_uint,
+) {
+    let nr = bits_to_longs(nbits);
+    let mut k: c_uint = 0;
+    while k < nr {
+        // SAFETY: all bitmaps cover this complete word.
+        unsafe {
+            let old_word = read_word(old, k as c_ulong);
+            let new_word = read_word(new, k as c_ulong);
+            let mask_word = read_word(mask, k as c_ulong);
+            write_word(
+                dst,
+                k as c_ulong,
+                (old_word & !mask_word) | (new_word & mask_word),
+            );
+        }
+        k = k.wrapping_add(1);
+    }
+}
+
+/// Test whether two bitmaps intersect over `nbits` valid bits.
+///
+/// # Safety
+///
+/// Both bitmaps must be readable over `nbits` bits.
+#[export]
+pub unsafe extern "C" fn __bitmap_intersects(
+    bitmap1: *const c_ulong,
+    bitmap2: *const c_ulong,
+    nbits: c_uint,
+) -> bool {
+    let lim = nbits / BITS_PER_LONG_UINT;
+    let mut k: c_uint = 0;
+    while k < lim {
+        // SAFETY: both bitmaps cover this full word.
+        unsafe {
+            if (read_word(bitmap1, k as c_ulong) & read_word(bitmap2, k as c_ulong)) != 0 {
+                return true;
+            }
+        }
+        k = k.wrapping_add(1);
+    }
+
+    if nbits % BITS_PER_LONG_UINT != 0 {
+        // SAFETY: both bitmaps cover the final partial word.
+        unsafe {
+            if (read_word(bitmap1, k as c_ulong) & read_word(bitmap2, k as c_ulong))
+                & bitmap_last_word_mask(nbits)
+                != 0
+            {
+                return true;
+            }
+        }
+    }
+
+    false
+}
+
+/// Test whether `bitmap1` is a subset of `bitmap2` over `nbits` valid bits.
+///
+/// # Safety
+///
+/// Both bitmaps must be readable over `nbits` bits.
+#[export]
+pub unsafe extern "C" fn __bitmap_subset(
+    bitmap1: *const c_ulong,
+    bitmap2: *const c_ulong,
+    nbits: c_uint,
+) -> bool {
+    let lim = nbits / BITS_PER_LONG_UINT;
+    let mut k: c_uint = 0;
+    while k < lim {
+        // SAFETY: both bitmaps cover this full word.
+        unsafe {
+            if (read_word(bitmap1, k as c_ulong) & !read_word(bitmap2, k as c_ulong)) != 0 {
+                return false;
+            }
+        }
+        k = k.wrapping_add(1);
+    }
+
+    if nbits % BITS_PER_LONG_UINT != 0 {
+        // SAFETY: both bitmaps cover the final partial word.
+        unsafe {
+            if (read_word(bitmap1, k as c_ulong) & !read_word(bitmap2, k as c_ulong))
+                & bitmap_last_word_mask(nbits)
+                != 0
+            {
+                return false;
+            }
+        }
+    }
+
+    true
+}
+
+/// Count set bits in a bitmap over `nbits` valid bits.
+///
+/// # Safety
+///
+/// `bitmap` must be readable over `nbits` bits.
+#[export]
+pub unsafe extern "C" fn __bitmap_weight(bitmap: *const c_ulong, nbits: c_uint) -> c_uint {
+    // SAFETY: the closure reads exactly the words upstream scans.
+    unsafe { bitmap_weight_impl(nbits, |idx| read_word(bitmap, idx as c_ulong)) }
+}
+
+/// Count set bits in the intersection of two bitmaps.
+///
+/// # Safety
+///
+/// Both bitmaps must be readable over `nbits` bits.
+#[export]
+pub unsafe extern "C" fn __bitmap_weight_and(
+    bitmap1: *const c_ulong,
+    bitmap2: *const c_ulong,
+    nbits: c_uint,
+) -> c_uint {
+    // SAFETY: the closure reads exactly the words upstream scans.
+    unsafe {
+        bitmap_weight_impl(nbits, |idx| {
+            read_word(bitmap1, idx as c_ulong) & read_word(bitmap2, idx as c_ulong)
+        })
+    }
+}
+
+/// Count bits set in the first bitmap and clear in the second.
+///
+/// # Safety
+///
+/// Both bitmaps must be readable over `nbits` bits.
+#[export]
+pub unsafe extern "C" fn __bitmap_weight_andnot(
+    bitmap1: *const c_ulong,
+    bitmap2: *const c_ulong,
+    nbits: c_uint,
+) -> c_uint {
+    // SAFETY: the closure reads exactly the words upstream scans.
+    unsafe {
+        bitmap_weight_impl(nbits, |idx| {
+            read_word(bitmap1, idx as c_ulong) & !read_word(bitmap2, idx as c_ulong)
+        })
+    }
+}
+
+/// Store the bitwise OR of two bitmaps and return its weight.
+///
+/// # Safety
+///
+/// Inputs must be readable and `dst` writable over `nbits` bits.
+#[export]
+pub unsafe extern "C" fn __bitmap_weighted_or(
+    dst: *mut c_ulong,
+    bitmap1: *const c_ulong,
+    bitmap2: *const c_ulong,
+    nbits: c_uint,
+) -> c_uint {
+    // SAFETY: the closure preserves upstream's statement-expression side
+    // effect: write the destination word before counting that same word.
+    unsafe {
+        bitmap_weight_impl(nbits, |idx| {
+            let value = read_word(bitmap1, idx as c_ulong) | read_word(bitmap2, idx as c_ulong);
+            write_word(dst, idx as c_ulong, value);
+            value
+        })
+    }
+}
+
+/// Store the bitwise XOR of two bitmaps and return its weight.
+///
+/// # Safety
+///
+/// Inputs must be readable and `dst` writable over `nbits` bits.
+#[export]
+pub unsafe extern "C" fn __bitmap_weighted_xor(
+    dst: *mut c_ulong,
+    bitmap1: *const c_ulong,
+    bitmap2: *const c_ulong,
+    nbits: c_uint,
+) -> c_uint {
+    // SAFETY: as in weighted OR, write-then-count is the exact upstream
+    // statement-expression composition.
+    unsafe {
+        bitmap_weight_impl(nbits, |idx| {
+            let value = read_word(bitmap1, idx as c_ulong) ^ read_word(bitmap2, idx as c_ulong);
+            write_word(dst, idx as c_ulong, value);
+            value
+        })
+    }
+}
+
+/// Set a contiguous bit region.
+///
+/// # Safety
+///
+/// `map` must be writable for every word touched by the upstream start/len
+/// contract.
+#[export]
+pub unsafe extern "C" fn __bitmap_set(map: *mut c_ulong, start: c_uint, mut len: c_int) {
+    let mut word_index = (start / BITS_PER_LONG_UINT) as c_ulong;
+    let size = start.wrapping_add(len as c_uint);
+    let mut bits_to_set = (BITS_PER_LONG_UINT - (start % BITS_PER_LONG_UINT)) as c_int;
+    let mut mask_to_set = bitmap_first_word_mask(start as c_ulong);
+
+    while len.wrapping_sub(bits_to_set) >= 0 {
+        // SAFETY: the upstream caller contract covers every word advanced
+        // through by this loop.
+        unsafe {
+            write_word(
+                map,
+                word_index,
+                read_word(map, word_index) | mask_to_set,
+            );
+        }
+        len = len.wrapping_sub(bits_to_set);
+        bits_to_set = BITS_PER_LONG_UINT as c_int;
+        mask_to_set = c_ulong::MAX;
+        word_index = word_index.wrapping_add(1);
+    }
+
+    if len != 0 {
+        mask_to_set &= bitmap_last_word_mask(size);
+        // SAFETY: the final partial region is inside the upstream caller's
+        // writable bitmap contract.
+        unsafe {
+            write_word(
+                map,
+                word_index,
+                read_word(map, word_index) | mask_to_set,
+            );
+        }
+    }
+}
+
+/// Clear a contiguous bit region.
+///
+/// # Safety
+///
+/// `map` must be writable for every word touched by the upstream start/len
+/// contract.
+#[export]
+pub unsafe extern "C" fn __bitmap_clear(map: *mut c_ulong, start: c_uint, mut len: c_int) {
+    let mut word_index = (start / BITS_PER_LONG_UINT) as c_ulong;
+    let size = start.wrapping_add(len as c_uint);
+    let mut bits_to_clear = (BITS_PER_LONG_UINT - (start % BITS_PER_LONG_UINT)) as c_int;
+    let mut mask_to_clear = bitmap_first_word_mask(start as c_ulong);
+
+    while len.wrapping_sub(bits_to_clear) >= 0 {
+        // SAFETY: the upstream caller contract covers every word advanced
+        // through by this loop.
+        unsafe {
+            write_word(
+                map,
+                word_index,
+                read_word(map, word_index) & !mask_to_clear,
+            );
+        }
+        len = len.wrapping_sub(bits_to_clear);
+        bits_to_clear = BITS_PER_LONG_UINT as c_int;
+        mask_to_clear = c_ulong::MAX;
+        word_index = word_index.wrapping_add(1);
+    }
+
+    if len != 0 {
+        mask_to_clear &= bitmap_last_word_mask(size);
+        // SAFETY: the final partial region is inside the upstream caller's
+        // writable bitmap contract.
+        unsafe {
+            write_word(
+                map,
+                word_index,
+                read_word(map, word_index) & !mask_to_clear,
+            );
+        }
+    }
+}
+
+/// Find a contiguous aligned zero area in a bitmap.
+///
+/// # Safety
+///
+/// `map` must reference readable bitmap storage covering `size` bits.
+#[export]
+pub unsafe extern "C" fn bitmap_find_next_zero_area_off(
+    map: *mut c_ulong,
+    size: c_ulong,
+    start: c_ulong,
+    nr: c_uint,
+    align_mask: c_ulong,
+    align_offset: c_ulong,
+) -> c_ulong {
+    let mut start = start;
+
+    loop {
+        // SAFETY: the bitmap storage contract is forwarded unchanged.
+        start = unsafe { find_next_zero_bit_runtime(map, size, start) };
+        if start >= size {
+            break;
+        }
+
+        start = start
+            .wrapping_add(align_offset)
+            .wrapping_add(align_mask)
+            & !align_mask;
+        start = start.wrapping_sub(align_offset);
+        let end = start.wrapping_add(nr as c_ulong);
+        if end > size {
+            break;
+        }
+
+        let off = start & !(BITS_PER_LONG_ULONG - 1);
+        let word_offset = start / BITS_PER_LONG_ULONG;
+        // SAFETY: the pointer adjustment and size argument are exactly
+        // upstream's word-relative find-last-bit scan within the same bitmap.
+        let i = unsafe {
+            find_last_bit_runtime(
+                map.add(word_offset as usize),
+                end.wrapping_sub(off),
+            )
+        }
+        .wrapping_add(off);
+        if i >= end || i < start {
+            return start;
+        }
+
+        start = i.wrapping_add(1);
+    }
+
+    size
+}
+
+/// Upstream static `bitmap_pos_to_ord` helper.
+///
+/// # Safety
+///
+/// `buf` must reference readable bitmap storage covering `nbits` bits.
+#[export_name = "bitmap_pos_to_ord"]
+unsafe extern "C" fn bitmap_pos_to_ord(
+    buf: *const c_ulong,
+    pos: c_uint,
+    nbits: c_uint,
+) -> c_int {
+    // SAFETY: the explicit bounds check precedes the bit test, so the tested
+    // bit is inside the caller's bitmap storage.
+    if pos >= nbits || !unsafe { test_bit(pos as c_ulong, buf) } {
+        return -1;
+    }
+
+    // SAFETY: `pos < nbits`, so the shorter weight scan is covered by the
+    // original bitmap storage contract.
+    unsafe { __bitmap_weight(buf, pos) as c_int }
+}
+
+/// Apply the map defined by `old` and `new` to `src`.
+///
+/// # Safety
+///
+/// All bitmap pointers must reference storage covering `nbits` bits; `dst`
+/// must additionally be writable.  In-place operation returns unchanged as
+/// upstream.
+#[export]
+pub unsafe extern "C" fn bitmap_remap(
+    dst: *mut c_ulong,
+    src: *const c_ulong,
+    old: *const c_ulong,
+    new: *const c_ulong,
+    nbits: c_uint,
+) {
+    if dst == src as *mut c_ulong {
+        return;
+    }
+
+    // SAFETY: destination covers `nbits` bits by the exported contract.
+    unsafe { bitmap_zero_runtime(dst, nbits) };
+
+    // SAFETY: `new` covers `nbits` bits.  Runtime nbits dispatches to this
+    // object's upstream out-of-line weight implementation.
+    let w = unsafe { __bitmap_weight(new, nbits) };
+    let mut oldbit: c_uint = 0;
+
+    loop {
+        // SAFETY: `src` covers `nbits` bits.
+        oldbit = unsafe {
+            find_next_bit_runtime(src, nbits as c_ulong, oldbit as c_ulong)
+        } as c_uint;
+        if oldbit >= nbits {
+            break;
+        }
+
+        // SAFETY: `old` covers `nbits` bits.
+        let n = unsafe { bitmap_pos_to_ord(old, oldbit, nbits) };
+        if n < 0 || w == 0 {
+            // SAFETY: `oldbit` is in range because the scan returned it.
+            unsafe { set_bit(oldbit as c_ulong, dst) };
+        } else {
+            let rem = unsigned_rem32(n as c_uint, w) as c_ulong;
+            // SAFETY: `new` covers `nbits` bits.
+            let target = unsafe { find_nth_bit_runtime(new, nbits, rem) };
+            // SAFETY: the target bit index uses upstream's bit-string
+            // contract exactly, including the saturated out-of-range case.
+            unsafe { set_bit(target, dst) };
+        }
+
+        oldbit = oldbit.wrapping_add(1);
+    }
+}
+
+/// Apply the map defined by `old` and `new` to one bit position.
+///
+/// # Safety
+///
+/// `old` and `new` must reference readable bitmap storage covering `bits`
+/// bits after upstream's signed-to-unsigned conversion.
+#[export]
+pub unsafe extern "C" fn bitmap_bitremap(
+    oldbit: c_int,
+    old: *const c_ulong,
+    new: *const c_ulong,
+    bits: c_int,
+) -> c_int {
+    let bits_u = bits as c_uint;
+    // SAFETY: bitmap storage contract is forwarded after upstream's exact
+    // signed-to-unsigned conversion of `bits`.
+    let w = unsafe { __bitmap_weight(new, bits_u) } as c_int;
+    // SAFETY: as above; `oldbit` also undergoes the upstream conversion.
+    let n = unsafe { bitmap_pos_to_ord(old, oldbit as c_uint, bits_u) };
+
+    if n < 0 || w == 0 {
+        oldbit
+    } else {
+        let rem = unsigned_rem32(n as c_uint, w as c_uint) as c_ulong;
+        // SAFETY: bitmap storage contract is forwarded unchanged.
+        unsafe { find_nth_bit_runtime(new, bits_u, rem) as c_int }
+    }
+}
+
+/// Upstream NUMA-only `bitmap_onto` implementation.
+///
+/// # Safety
+///
+/// All bitmap pointers must reference storage covering `bits` bits; `dst`
+/// must additionally be writable.
+#[cfg(CONFIG_NUMA)]
+#[export]
+pub unsafe extern "C" fn bitmap_onto(
+    dst: *mut c_ulong,
+    orig: *const c_ulong,
+    relmap: *const c_ulong,
+    bits: c_uint,
+) {
+    if dst == orig as *mut c_ulong {
+        return;
+    }
+
+    // SAFETY: destination covers `bits` bits.
+    unsafe { bitmap_zero_runtime(dst, bits) };
+
+    let mut m: c_uint = 0;
+    let mut n: c_uint = 0;
+    loop {
+        // SAFETY: relmap covers `bits` bits.
+        n = unsafe { find_next_bit_runtime(relmap, bits as c_ulong, n as c_ulong) } as c_uint;
+        if n >= bits {
+            break;
+        }
+
+        // SAFETY: `m` is the ordinal of the set bit `n` in relmap and is
+        // consequently in range for valid upstream input; orig covers bits.
+        if unsafe { test_bit(m as c_ulong, orig) } {
+            // SAFETY: `n` is in range and dst is writable.
+            unsafe { set_bit(n as c_ulong, dst) };
+        }
+        m = m.wrapping_add(1);
+        n = n.wrapping_add(1);
+    }
+}
+
+/// Upstream NUMA-only `bitmap_fold` implementation.
+///
+/// # Safety
+///
+/// Both bitmaps must reference storage covering `nbits` bits; `dst` must be
+/// writable.  `sz` must be nonzero as in upstream.
+#[cfg(CONFIG_NUMA)]
+#[export]
+pub unsafe extern "C" fn bitmap_fold(
+    dst: *mut c_ulong,
+    orig: *const c_ulong,
+    sz: c_uint,
+    nbits: c_uint,
+) {
+    if dst == orig as *mut c_ulong {
+        return;
+    }
+
+    // SAFETY: destination covers `nbits` bits.
+    unsafe { bitmap_zero_runtime(dst, nbits) };
+
+    let mut oldbit: c_uint = 0;
+    loop {
+        // SAFETY: orig covers `nbits` bits.
+        oldbit = unsafe {
+            find_next_bit_runtime(orig, nbits as c_ulong, oldbit as c_ulong)
+        } as c_uint;
+        if oldbit >= nbits {
+            break;
+        }
+        let folded = unsigned_rem32(oldbit, sz) as c_ulong;
+        // SAFETY: the folded bit is the exact upstream target within the
+        // caller-provided destination bit-string.
+        unsafe { set_bit(folded, dst) };
+        oldbit = oldbit.wrapping_add(1);
+    }
+}
+
+/// Allocate an uninitialized bitmap.
+///
+/// # Safety
+///
+/// Allocation flags must be valid for the kernel allocator.  The returned
+/// ownership contract is upstream's: the caller frees with `bitmap_free`.
+#[export]
+pub unsafe extern "C" fn bitmap_alloc(nbits: c_uint, flags: bindings::gfp_t) -> *mut c_ulong {
+    let longs = ((nbits as c_ulong) + (BITS_PER_LONG_ULONG - 1)) / BITS_PER_LONG_ULONG;
+    let bytes = longs.wrapping_mul(core::mem::size_of::<c_ulong>() as c_ulong);
+    // SAFETY: upstream delegates allocation policy and failure behavior to
+    // kmalloc_array; on 64-bit the u32 bit-count domain cannot overflow the
+    // byte computation, so the oracle is a direct kmalloc tail call.
+    unsafe { bindings::__kmalloc_noprof(bytes as usize, flags).cast::<c_ulong>() }
+}
+
+/// Allocate a zeroed bitmap.
+///
+/// # Safety
+///
+/// Same allocation and ownership contract as [`bitmap_alloc`].
+#[export]
+pub unsafe extern "C" fn bitmap_zalloc(nbits: c_uint, flags: bindings::gfp_t) -> *mut c_ulong {
+    // SAFETY: exact upstream composition of bitmap_alloc with __GFP_ZERO.
+    unsafe { bitmap_alloc(nbits, flags | bindings::__GFP_ZERO) }
+}
+
+/// Allocate an uninitialized bitmap on a NUMA node.
+///
+/// # Safety
+///
+/// Allocation flags and node must be valid for the kernel allocator.  The
+/// returned ownership contract is upstream's.
+#[export]
+pub unsafe extern "C" fn bitmap_alloc_node(
+    nbits: c_uint,
+    flags: bindings::gfp_t,
+    node: c_int,
+) -> *mut c_ulong {
+    let longs = ((nbits as c_ulong) + (BITS_PER_LONG_ULONG - 1)) / BITS_PER_LONG_ULONG;
+    let bytes = longs.wrapping_mul(core::mem::size_of::<c_ulong>() as c_ulong);
+    // SAFETY: exact upstream kmalloc_array_node composition for the same
+    // overflow-free u32 bit-count domain.
+    unsafe {
+        bindings::__kmalloc_node_noprof(bytes as usize, flags, node).cast::<c_ulong>()
+    }
+}
+
+/// Allocate a zeroed bitmap on a NUMA node.
+///
+/// # Safety
+///
+/// Same allocation and ownership contract as [`bitmap_alloc_node`].
+#[export]
+pub unsafe extern "C" fn bitmap_zalloc_node(
+    nbits: c_uint,
+    flags: bindings::gfp_t,
+    node: c_int,
+) -> *mut c_ulong {
+    // SAFETY: exact upstream composition with __GFP_ZERO.
+    unsafe { bitmap_alloc_node(nbits, flags | bindings::__GFP_ZERO, node) }
+}
+
+/// Free a bitmap allocation.
+///
+/// # Safety
+///
+/// `bitmap` must be null or a live allocation owned by the caller under the
+/// kernel allocator's `kfree` contract.
+#[export]
+pub unsafe extern "C" fn bitmap_free(bitmap: *const c_ulong) {
+    // SAFETY: the caller supplies upstream-owned allocation state and the
+    // pointer is forwarded unchanged to kfree.
+    unsafe { bindings::kfree(bitmap.cast::<c_void>()) }
+}
+
+/// Upstream devres release callback for bitmap allocations.
+///
+/// # Safety
+///
+/// `data` must be the bitmap pointer registered by `devm_bitmap_alloc`.
+#[export_name = "devm_bitmap_free"]
+unsafe extern "C" fn devm_bitmap_free(data: *mut c_void) {
+    // SAFETY: devres passes exactly the registered allocation pointer.
+    unsafe { bitmap_free(data.cast::<c_ulong>()) }
+}
+
+/// Allocate a device-managed bitmap.
+///
+/// # Safety
+///
+/// `dev` must be a live device suitable for devres registration, and the
+/// allocation flags must be valid.  Ownership follows upstream devres rules.
+#[export]
+pub unsafe extern "C" fn devm_bitmap_alloc(
+    dev: *mut bindings::device,
+    nbits: c_uint,
+    flags: bindings::gfp_t,
+) -> *mut c_ulong {
+    // SAFETY: allocation contract is upstream bitmap_alloc's.
+    let bitmap = unsafe { bitmap_alloc(nbits, flags) };
+    if bitmap.is_null() {
+        return core::ptr::null_mut();
+    }
+
+    // SAFETY: `dev` is valid under the caller contract, the action callback
+    // is the exact upstream local release function, and the action name is
+    // the upstream stringize result.
+    let ret = unsafe {
+        bindings::__devm_add_action(
+            dev,
+            Some(devm_bitmap_free),
+            bitmap.cast::<c_void>(),
+            b"devm_bitmap_free\0".as_ptr().cast(),
+        )
+    };
+    if ret != 0 {
+        // SAFETY: upstream `devm_add_action_or_reset` invokes the action on
+        // registration failure; ownership of the allocation is still local.
+        unsafe { devm_bitmap_free(bitmap.cast::<c_void>()) };
+        return core::ptr::null_mut();
+    }
+
+    bitmap
+}
+
+/// Allocate a zeroed device-managed bitmap.
+///
+/// # Safety
+///
+/// Same device, allocation, and ownership contract as [`devm_bitmap_alloc`].
+#[export]
+pub unsafe extern "C" fn devm_bitmap_zalloc(
+    dev: *mut bindings::device,
+    nbits: c_uint,
+    flags: bindings::gfp_t,
+) -> *mut c_ulong {
+    // SAFETY: exact upstream composition with __GFP_ZERO.
+    unsafe { devm_bitmap_alloc(dev, nbits, flags | bindings::__GFP_ZERO) }
+}
+
+/// Copy bits from a u32 array into a bitmap on the 64-bit target.
+///
+/// # Safety
+///
+/// `buf` must be readable for `DIV_ROUND_UP(nbits, 32)` elements and `bitmap`
+/// writable for the complete unsigned-long words covered by `nbits`.
+#[export]
+pub unsafe extern "C" fn bitmap_from_arr32(
+    bitmap: *mut c_ulong,
+    buf: *const bindings::u32_,
+    nbits: c_uint,
+) {
+    let halfwords = nbits.wrapping_add(31) / 32;
+    let mut i: c_uint = 0;
+
+    while i < halfwords {
+        let word = (i / 2) as c_ulong;
+        // SAFETY: loop bounds exactly cover upstream's u32 input and bitmap
+        // output arrays.
+        unsafe {
+            write_word(bitmap, word, core::ptr::read(buf.add(i as usize)) as c_ulong);
+        }
+        i = i.wrapping_add(1);
+        if i < halfwords {
+            let word = (i / 2) as c_ulong;
+            // SAFETY: as above; this is upstream's paired-high-halfword read
+            // and OR into the same destination word.
+            unsafe {
+                let high = (core::ptr::read(buf.add(i as usize)) as c_ulong) << 32;
+                write_word(bitmap, word, read_word(bitmap, word) | high);
+            }
+        }
+        i = i.wrapping_add(1);
+    }
+
+    if nbits % BITS_PER_LONG_UINT != 0 {
+        let word = halfwords.wrapping_sub(1) as c_ulong / 2;
+        // SAFETY: nonzero nbits with a partial long implies the halfword
+        // index exists and destination word is covered.
+        unsafe {
+            write_word(
+                bitmap,
+                word,
+                read_word(bitmap, word) & bitmap_last_word_mask(nbits),
+            );
+        }
+    }
+}
+
+/// Copy bits from a bitmap into a u32 array on the 64-bit target.
+///
+/// # Safety
+///
+/// `bitmap` must be readable over `nbits` bits and `buf` writable for
+/// `DIV_ROUND_UP(nbits, 32)` elements.
+#[export]
+pub unsafe extern "C" fn bitmap_to_arr32(
+    buf: *mut bindings::u32_,
+    bitmap: *const c_ulong,
+    nbits: c_uint,
+) {
+    let halfwords = nbits.wrapping_add(31) / 32;
+    let mut i: c_uint = 0;
+
+    while i < halfwords {
+        let word = (i / 2) as c_ulong;
+        // SAFETY: loop bounds exactly cover upstream's bitmap input and u32
+        // output arrays.
+        unsafe {
+            core::ptr::write(
+                buf.add(i as usize),
+                (read_word(bitmap, word) & (u32::MAX as c_ulong)) as bindings::u32_,
+            );
+        }
+        i = i.wrapping_add(1);
+        if i < halfwords {
+            let word = (i / 2) as c_ulong;
+            // SAFETY: as above; this is upstream's high-halfword extraction.
+            unsafe {
+                core::ptr::write(
+                    buf.add(i as usize),
+                    (read_word(bitmap, word) >> 32) as bindings::u32_,
+                );
+            }
+        }
+        i = i.wrapping_add(1);
+    }
+
+    if nbits % BITS_PER_LONG_UINT != 0 {
+        let idx = halfwords.wrapping_sub(1) as usize;
+        let shift = nbits.wrapping_neg() & 31;
+        // SAFETY: nonzero nbits with a partial u32 tail implies this output
+        // element exists and is covered by the caller contract.
+        unsafe {
+            let old = core::ptr::read(buf.add(idx));
+            core::ptr::write(buf.add(idx), old & (u32::MAX >> shift));
+        }
+    }
+}
+
+// ---- Config-inactive upstream surface on this 64-bit target ----
+//
+// These converters are the complete upstream `BITS_PER_LONG == 32` surface.
+// They are parsed here for source faithfulness but not emitted in the x86-64
+// oracle.
+
+/// Upstream 32-bit-target `bitmap_from_arr64` implementation.
+///
+/// # Safety
+///
+/// `buf` must be readable for the u64 elements covered by `nbits`, and
+/// `bitmap` writable for the corresponding 32-bit unsigned-long words.
+#[cfg(target_pointer_width = "32")]
+#[export]
+pub unsafe extern "C" fn bitmap_from_arr64(
+    mut bitmap: *mut c_ulong,
+    mut buf: *const bindings::u64_,
+    nbits: c_uint,
+) {
+    let mut n = nbits as c_int;
+    while n > 0 {
+        // SAFETY: upstream's counted loop covers this input element and
+        // output word pair.
+        unsafe {
+            let val = core::ptr::read(buf);
+            buf = buf.add(1);
+            core::ptr::write(bitmap, val as c_ulong);
+            bitmap = bitmap.add(1);
+            if n > 32 {
+                core::ptr::write(bitmap, (val >> 32) as c_ulong);
+                bitmap = bitmap.add(1);
+            }
+        }
+        n = n.wrapping_sub(64);
+    }
+
+    if nbits % 32 != 0 {
+        // SAFETY: upstream deliberately indexes the preceding word after the
+        // pointer walk when a partial tail exists.
+        unsafe {
+            let prev = bitmap.sub(1);
+            core::ptr::write(
+                prev,
+                core::ptr::read(prev) & bitmap_last_word_mask(nbits),
+            );
+        }
+    }
+}
+
+/// Upstream 32-bit-target `bitmap_to_arr64` implementation.
+///
+/// # Safety
+///
+/// `bitmap` must be readable over `nbits` bits and `buf` writable for the
+/// corresponding u64 elements.
+#[cfg(target_pointer_width = "32")]
+#[export]
+pub unsafe extern "C" fn bitmap_to_arr64(
+    mut buf: *mut bindings::u64_,
+    mut bitmap: *const c_ulong,
+    nbits: c_uint,
+) {
+    let end = unsafe { bitmap.add(bits_to_longs(nbits) as usize) };
+    while bitmap < end {
+        // SAFETY: the counted word walk exactly matches upstream's valid
+        // input/output storage.
+        unsafe {
+            let mut val = core::ptr::read(bitmap) as bindings::u64_;
+            bitmap = bitmap.add(1);
+            if bitmap < end {
+                val |= (core::ptr::read(bitmap) as bindings::u64_) << 32;
+                bitmap = bitmap.add(1);
+            }
+            core::ptr::write(buf, val);
+            buf = buf.add(1);
+        }
+    }
+
+    if nbits % 64 != 0 {
+        // SAFETY: upstream deliberately indexes the preceding output element
+        // after the pointer walk when a partial tail exists.
+        unsafe {
+            let prev = buf.sub(1);
+            let high = nbits.wrapping_sub(1) % 64;
+            let mask = if high == 63 {
+                u64::MAX
+            } else {
+                (1_u64 << (high + 1)).wrapping_sub(1)
+            };
+            core::ptr::write(prev, core::ptr::read(prev) & mask);
+        }
+    }
+}
+
+macro_rules! emit_bitmap_exports {
+    ($($sym:ident => $license:literal),+ $(,)?) => {
+        #[cfg(target_pointer_width = "64")]
+        core::arch::global_asm!(
+            ".section \".export_symbol\", \"a\"",
+            $(
+                concat!("__export_symbol_", stringify!($sym), ":"),
+                concat!(".asciz \"", $license, "\""),
+                ".ascii \"\\0\"",
+                ".balign 8",
+                concat!(".quad ", stringify!($sym)),
+            )+
+            ".previous",
+        );
+
+        #[cfg(not(target_pointer_width = "64"))]
+        core::arch::global_asm!(
+            ".section \".export_symbol\", \"a\"",
+            $(
+                concat!("__export_symbol_", stringify!($sym), ":"),
+                concat!(".asciz \"", $license, "\""),
+                ".ascii \"\\0\"",
+                ".balign 4",
+                concat!(".long ", stringify!($sym)),
+            )+
+            ".previous",
+        );
+    };
+}
+
+// Upstream export order is exact source order.  One macro-generated assembly
+// item preserves that order; separate global_asm! items are not a reliable
+// ordering mechanism in LLVM integrated-assembler output.  The two devres
+// records are GPL-only exactly as upstream; all others in this object are
+// plain exports.
+emit_bitmap_exports!(
+    __bitmap_equal => "",
+    __bitmap_or_equal => "",
+    __bitmap_complement => "",
+    __bitmap_shift_right => "",
+    __bitmap_shift_left => "",
+    bitmap_cut => "",
+    __bitmap_and => "",
+    __bitmap_or => "",
+    __bitmap_xor => "",
+    __bitmap_andnot => "",
+    __bitmap_replace => "",
+    __bitmap_intersects => "",
+    __bitmap_subset => "",
+    __bitmap_weight => "",
+    __bitmap_weight_and => "",
+    __bitmap_weight_andnot => "",
+    __bitmap_weighted_or => "",
+    __bitmap_weighted_xor => "",
+    __bitmap_set => "",
+    __bitmap_clear => "",
+    bitmap_find_next_zero_area_off => "",
+    bitmap_remap => "",
+    bitmap_bitremap => "",
+    bitmap_alloc => "",
+    bitmap_zalloc => "",
+    bitmap_alloc_node => "",
+    bitmap_zalloc_node => "",
+    bitmap_free => "",
+    devm_bitmap_alloc => "GPL",
+    devm_bitmap_zalloc => "GPL",
+    bitmap_from_arr32 => "",
+    bitmap_to_arr32 => "",
 );

@@ -4683,3 +4683,187 @@ Wave-cost observations:
   `list_add_tail` or interval-tree's four local helpers would create incorrect
   global binding surfaces even if standalone interface comparison already
   passes.
+
+## 2026-12-29 — Source-level re-upgrade wave 4: find_bit, bitmap
+
+Wave 4 converts the bit-scanning family's remaining ranks 8 and 9,
+`lib/find_bit.c` and `lib/bitmap.c`, from byte-exact object transcriptions
+into genuine source-level Rust.  Both units are config-active in the validated
+x86-64 population: `find_bit_rust.o` and `bitmap_rust.o` are members of
+`lib/built-in.a`, their exported symbols are present in `vmlinux`, and the
+upstream `CONFIG_TEST_BITMAP` validation path executes in the booted kernel.
+The active target is little-endian x86-64 with `BITS_PER_LONG=64`,
+`CONFIG_NUMA` disabled, and `NR_CPUS=2`.
+
+### Scope and implementation outcome
+
+`kernel-rust/lib/find_bit.c.rs` is now a genuine Rust implementation of all
+sixteen active oracle exports in upstream order.  It preserves the upstream
+`FIND_FIRST_BIT`, `FIND_NEXT_BIT`, and `FIND_NTH_BIT` word-loop state machines,
+including explicit unsigned wraparound, partial-word masking, the exact local
+`fns` helper, clump extraction, and random-bit selection.  The big-endian
+little-endian-bit-order functions are implemented under the upstream
+endianness condition but are config-dead and absent on x86.  Population count
+and randomness remain the oracle's extern calls to `__sw_hweight64`,
+`__bitmap_weight`, and `__get_random_u32_below`; they are not privately
+reimplemented.
+
+`kernel-rust/lib/bitmap.c.rs` is now a genuine Rust implementation of the
+active 32-export `bitmap.c` surface: equality/subset/intersection predicates,
+basic logical operators, replacement, weighted operators, shifts, region
+set/clear, cut, aligned zero-area search, remap/bitremap, allocation and
+devres wrappers, and the active 64-bit-target arr32 converters.  x86 atomic
+`test_bit`/`set_bit` composition uses the same `btq`/`lock btsq` machine
+operations as the upstream inline implementation.  The unsigned 32-bit
+remainder operation in remap arithmetic is implemented without introducing a
+Rust division-by-zero panic path that C does not have.  `memmove`, kmalloc,
+kfree, devres, bit scans, and population count remain the same semantic
+externs as the oracle.
+
+The upstream object boundary is important scope evidence: print/parse format
+functions (`bitmap_parse`, `bitmap_parselist`, and the print-to-buffer family)
+are not in Linux 7.3.7 `lib/bitmap.c`; upstream split them into
+`lib/bitmap-str.c`, which is already a separate migration unit.  Wave 4
+therefore correctly does not implement or move those symbols.  `bitmap_onto`
+and `bitmap_fold` are inside upstream `#ifdef CONFIG_NUMA`; the arr64
+converters are 32-bit-target-only.  Both families are cfg-faithful in the Rust
+source but config-dead and absent from this oracle.
+
+### Oracle, interface, export, and localization evidence
+
+The pristine oracle objects copied before integration are byte-identical to
+the pre-wave objtree baseline objects: `find_bit.o` sha256
+`a3f3bc51ebcc53c258193bb4d159d43b8d8a6218878806ac9cd74f766b868145` and
+`bitmap.o` sha256 `c851db24de0e99de43e8ba83cadb266a1760c1ecb041d6597ce8819a99e53c45`.
+Both standalone compiles are warning-free.  Standalone and integrated
+`oracle_interface_diff` verdicts are MATCH with zero shim contamination,
+missing/extra defined symbols, missing/extra undefined semantic symbols, and
+binding mismatches.  Undefined extern surfaces are exact: find_bit has
+`__bitmap_weight`, `__get_random_u32_below`, and `__sw_hweight64`; bitmap has
+`__devm_add_action`, `_find_last_bit`, `_find_next_bit`,
+`_find_next_zero_bit`, `__find_nth_bit`, `kfree`, `__kmalloc_node_noprof`,
+`__kmalloc_noprof`, `memmove`, and `__sw_hweight64`.
+
+Export metadata is exact, not merely multiset-equivalent.  find_bit emits
+16/16 plain exports in upstream order with byte-identical empty license and
+namespace/padding bytes.  bitmap emits 32/32 exports in upstream order with
+byte-identical metadata; exactly the terminal `devm_bitmap_alloc` and
+`devm_bitmap_zalloc` records carry GPL license bytes.  Relevant oracle-local
+helpers are localized through regenerated objtree lists: `fns` in find_bit and
+`bitmap_pos_to_ord`/`devm_bitmap_free` in bitmap.  The integrated objects show
+those symbols as lowercase local `t`, and no same-name global collision enters
+the vmlinux link.
+
+Strict byteverify remains representation classification rather than the
+correctness gate.  Residual differences are compiler instruction/layout shape,
+x86 `.altinstructions` POPCNT patching metadata, and intentionally omitted
+dead `.discard.addressable` export-addressability noise.  The baseline
+`__sw_hweight64` extern call is retained rather than substituting a different
+population-count algorithm.  Details are in
+`evidence/source-reupgrade-wave4-20261229/`.
+
+### Differential validation
+
+The find_bit host harness links the renamed oracle object and genuine Rust
+object into one executable and compares return values, clump outputs, and the
+complete extern-call event sequences.  It covers exhaustive small sizes through
+word-boundary crossings, aligned and unaligned start positions, zero-length
+inputs, all-zero/all-one/alternating/random/single-bit masks, nth-bit values
+including boundary and unsigned-wrap distributions, triple-input Boolean scan
+variants, clump extraction at all offset classes, and deterministic random-bit
+selection.  Result: **1,337,479 checks, 0 failures**.
+
+The bitmap host harness uses the same oracle/Rust co-link architecture and
+compares return values, exact full backing-word mutation (including tail and
+sentinel words), input preservation, and extern-event sequences.  It covers
+the full active operator matrix, Boolean predicates, weighted and/or/xor,
+shifts at word and subword boundaries, set/clear regions including zero and
+negative-length machine behavior within valid backing storage, cut both
+non-overlapping and fully in-place, aligned zero-area searches, remap and
+in-place remap, bitremap negative/out-of-range positions, arr32 round-trip
+mutation exactness, allocation sizing for ordinary and near-`UINT_MAX` bit
+counts through failure injection, kmalloc/node/flags composition, kfree-null,
+and devres success/failure action-reset composition including the exact
+`devm_bitmap_free` action name.  Result: **4,441,876 checks, 0 failures**.
+
+Two host-validation details are recorded because they are easy to misread as
+implementation failures.  First, x86 reaches `__sw_hweight64` through
+`ALTERNATIVE` inline asm whose constraints do not expose a normal C callsite;
+a naive host stub that clobbers ordinary caller-saved registers corrupts the
+oracle's live loop state.  Both harnesses therefore use a register-preserving
+assembly wrapper around the logging helper.  Second, the Boolean bitmap APIs
+return C `_Bool`; upper bits of the return register are not part of the value.
+The harness must declare `_Bool`, not `int`, or it manufactures false oracle
+mismatches from undefined upper bits.  After those ABI-correct harness
+compositions, both differential suites are clean.
+
+### Integrated build, boot, and stress validation
+
+The final incremental kernel build completed with `BUILD_RC=0` and
+`Kernel: arch/x86/boot/bzImage is ready (#193)`.  The only diagnostic is the
+pre-existing benign objtool duplicate `.ibt_endbr_seal` line; both Rust unit
+compiles are warning-free.  Final bzImage sha256 is
+`c88b25cc26ed888487e4c0ff6ecf502f22613d7bffdb76c12a6f61c8bc108ea5`.
+
+The rootless population boot reached `INITRAMFS_ALIVE` and
+`INITRAMFS_TESTS_COMPLETE` with 88 top-level suites, **651 passes, 0 failures,
+7 skips, 658 total**, and zero scanned panic/BUG/WARNING/Oops/not-ok/Call
+Trace/RIP/general-protection patterns.  `test_bitmap_rust` reports
+`ok 1 upstream_bitmap_checks_pass` and the top-level suite passes.  The quick
+two-CPU stress boot of the same final image passed: `status=PASS`, qemu rc 0,
+11 tests started, 10 unique passed tests, zero stress failures,
+`activated_cpus=2`, clean shutdown, zero kernel-anomaly lines, and the same
+651/0/7 KUnit population.  Machine evidence is archived in
+`evidence/source-reupgrade-wave4-20261229/`.
+
+### Bookkeeping outcome and cost observations
+
+The semantic taxonomy is now **232 integrated genuine source-level
+implementation artifacts** (**226** production-only excluding the six KUnit
+framework implementation units), **473 integrated explicit byte-exact
+transcription artifacts**, and the unchanged residual classes, totaling 726
+integrated artifacts exactly.  Manifest rows still labeled
+`byte-exact-transcription` number 475 because the same two coverage-only rows
+remain outside the integrated taxonomy.  The manifest legacy rollup is 232
+`source-level-genuine-validated` and 26,409 object-level-transcription rows
+inventory-wide; the coarse paradigm-bearing split is 477 object-level / 249
+source-level.  In the historical matrix's 171 non-test implementation rows the
+current split is 91 transcription-converted / 80 source-level.
+
+Manifest consistency passed under the same cheap invariant used for earlier
+waves: exactly 26,666 rows in HEAD and current manifests, exactly the two
+intended artifact rows changed, only the intended summary rollup/note changed
+outside artifact rows, zero unchanged-row metadata drift, zero duplicate
+artifact paths, all 26,666 canonical artifact files present with zero sha256
+mismatches, byte-identical migration-tree copies for both wave sources, and a
+post-wave export-order scan with zero wave-row mismatches.  See
+`evidence/source-reupgrade-wave4-20261229/manifest-consistency.txt`; the full
+reconstruction-copy audit remains explicit scope/debt because of root
+filesystem space, not silently claimed evidence.  The independent inventory
+auditor reports unchanged kernel-runtime/migrated 26,664 and
+kernel-runtime/pending 2,377 (`inventory-audit-final.txt`).
+
+Wave-cost observations:
+
+- find_bit is small in export count but not trivial: nth-bit loop indexing,
+  boundary early-outs, partial-word masks, and unsigned wraparound interact,
+  and random-bit selection must preserve cross-unit extern composition rather
+  than hide it behind a Rust helper;
+- bitmap's cost is macro-expansion cost: most operators are short in upstream
+  source but tail masking, unsigned-width conversions, mutation-before-weight
+  ordering, atomic bitstring operations, and panic-free remainder semantics all
+  have to be made explicit in Rust;
+- allocation correctness is not just `nbits` times word size: upstream
+  `BITS_TO_LONGS` performs its addition in `size_t`, so near-`UINT_MAX` inputs
+  have externally visible size/failure behavior that a wrapping 32-bit port
+  would get wrong;
+- devres validation must include failure injection.  Success-only tests do not
+  exercise the inlined action-reset path, the exact action-name string, or the
+  nested `bitmap_free`/`kfree` event order;
+- print/parse scope must follow the upstream object boundary, not historical
+  intuition about `bitmap.c`; moving `bitmap-str.c` symbols into this unit
+  would improve neither fidelity nor interface exactness;
+- host differential harnesses are part of the ABI under test.  Register
+  preservation at x86 alternative-asm callsites and `_Bool` return width must
+  be modeled correctly, or the harness can manufacture oracle corruption that
+  the kernel implementation does not have.

@@ -1,0 +1,23 @@
+oracle object provenance:
+build/lib/find_bit.o and evidence copy sha256:
+a3f3bc51ebcc53c258193bb4d159d43b8d8a6218878806ac9cd74f766b868145  /home/nixon/kernel-build-env/build/lib/find_bit.o
+a3f3bc51ebcc53c258193bb4d159d43b8d8a6218878806ac9cd74f766b868145  evidence/source-reupgrade-wave4-20261229/oracle-objects/find_bit.o
+build/lib/bitmap.o and evidence copy sha256:
+c851db24de0e99de43e8ba83cadb266a1760c1ecb041d6597ce8819a99e53c45  /home/nixon/kernel-build-env/build/lib/bitmap.o
+c851db24de0e99de43e8ba83cadb266a1760c1ecb041d6597ce8819a99e53c45  evidence/source-reupgrade-wave4-20261229/oracle-objects/bitmap.o
+
+2026-12-28 11:35:11.349883628 +0530 7376 /home/nixon/kernel-build-env/build/lib/find_bit.o
+2026-12-28 11:35:04.796587864 +0530 13960 /home/nixon/kernel-build-env/build/lib/bitmap.o
+2026-12-30 03:30:17.565560282 +0530 7376 evidence/source-reupgrade-wave4-20261229/oracle-objects/find_bit.o
+2026-12-30 03:30:17.566559081 +0530 13960 evidence/source-reupgrade-wave4-20261229/oracle-objects/bitmap.o
+
+Independent pristine-oracle rebuild evidence:
+a3f3bc51ebcc53c258193bb4d159d43b8d8a6218878806ac9cd74f766b868145  /home/nixon/kernel-build-env/oracle-build/lib/find_bit.o
+c851db24de0e99de43e8ba83cadb266a1760c1ecb041d6597ce8819a99e53c45  /home/nixon/kernel-build-env/oracle-build/lib/bitmap.o
+oracle-build.log shows CC lib/find_bit.o and CC lib/bitmap.o from pristine-7.3.7 with no diagnostics; those hashes exactly match both the evidence copies and the pre-wave objtree baseline objects.
+
+config facts: little-endian x86-64; BITS_PER_LONG=64; CONFIG_NUMA is not set; NR_CPUS=2; CONFIG_TEST_BITMAP=y.
+CONFIG_64BIT=y
+CONFIG_NR_CPUS=2
+CONFIG_TEST_BITMAP=y
+# CONFIG_NUMA is not set

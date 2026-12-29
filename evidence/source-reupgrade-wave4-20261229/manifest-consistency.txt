@@ -1,0 +1,21 @@
+wave4 manifest consistency
+==========================
+HEAD rows: 26666
+current rows: 26666
+row-count invariant: PASS
+changed artifact rows: kernel-rust/lib/bitmap.c.rs, kernel-rust/lib/find_bit.c.rs
+exactly intended artifact rows changed: PASS
+non-artifact/non-summary fields unchanged: PASS
+summary rollup delta exactly +2 genuine/-2 object-level plus note only: PASS
+duplicate artifact paths: 0
+canonical artifacts present: 26666/26666
+canonical sha256 mismatches: 0
+canonical unreadable files: 0
+canonical existence/hash invariant: PASS
+tree sync kernel-rust/lib/find_bit.c.rs -> /home/nixon/kernel-build-env/tree/lib/find_bit_rust.rs: MATCH sha256=c9795a0e6909dbd80d4abd79c965d85614b294233318d4fa16c63ed68c784c20
+tree sync kernel-rust/lib/bitmap.c.rs -> /home/nixon/kernel-build-env/tree/lib/bitmap_rust.rs: MATCH sha256=59c3f6097d3bc33de938798081d925364cab791c8a68469d505102a4d7e24918
+post-wave export-order scan: scanned=214 comparable=92 matches=62 mismatches=30 order_only=29 count_or_name=1
+wave-row export-order mismatches: 0
+wave-row export-order invariant: PASS
+direct wave export metadata: find_bit 16/16 plain order/license bytes MATCH; bitmap 32/32 order/license bytes MATCH with GPL only at devm_bitmap_alloc/devm_bitmap_zalloc terminal records
+scope note: this is the wave-1 cheap manifest-consistency invariant substitute; the full reconstruction-copy audit remains explicit scope/debt because of root filesystem space and is not claimed here.

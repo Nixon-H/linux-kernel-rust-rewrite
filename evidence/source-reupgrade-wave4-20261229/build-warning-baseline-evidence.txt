@@ -1,0 +1,8 @@
+wave4 build diagnostics:
+11:vmlinux.o: warning: objtool: file already has .ibt_endbr_seal, skipping
+
+wave3 baseline diagnostics:
+  DESCEND objtool
+vmlinux.o: warning: objtool: file already has .ibt_endbr_seal, skipping
+
+classification: the only warning-shaped line is the pre-existing benign objtool duplicate .ibt_endbr_seal diagnostic, present before wave4; no rustc or unit diagnostic appears in the wave4 build log. Both recompiled units appear as RUSTC lib/bitmap_rust.o and RUSTC lib/find_bit_rust.o with no intermediate diagnostics.

@@ -1,0 +1,37 @@
+archive membership:
+/home/nixon/kernel-build-env/build/lib/bitmap_rust.o
+/home/nixon/kernel-build-env/build/lib/find_bit_rust.o
+(no bitmap.o/find_bit.o members)
+
+vmlinux defined symbols:
+ffffffff8118efaa T __bitmap_equal
+ffffffff8118f7c0 T bitmap_from_arr32
+ffffffff8118f836 T bitmap_remap
+ffffffff8118f99d T devm_bitmap_alloc
+ffffffff81195655 T _find_first_bit
+ffffffff81195964 T find_random_bit
+
+localization lists:
+find_bit_rust.list:
+fns
+bitmap_rust.list:
+bitmap_pos_to_ord
+devm_bitmap_free
+
+integrated local binding evidence:
+000000000000075d t fns
+00000000000009b3 t bitmap_pos_to_ord
+0000000000000953 t devm_bitmap_free
+
+tree sync sha256:
+c9795a0e6909dbd80d4abd79c965d85614b294233318d4fa16c63ed68c784c20  kernel-rust/lib/find_bit.c.rs
+c9795a0e6909dbd80d4abd79c965d85614b294233318d4fa16c63ed68c784c20  /home/nixon/kernel-build-env/tree/lib/find_bit_rust.rs
+59c3f6097d3bc33de938798081d925364cab791c8a68469d505102a4d7e24918  kernel-rust/lib/bitmap.c.rs
+59c3f6097d3bc33de938798081d925364cab791c8a68469d505102a4d7e24918  /home/nixon/kernel-build-env/tree/lib/bitmap_rust.rs
+Module.symvers representative export/license evidence:
+0x00000000	bitmap_alloc	vmlinux	EXPORT_SYMBOL	
+0x00000000	__bitmap_equal	vmlinux	EXPORT_SYMBOL	
+0x00000000	devm_bitmap_alloc	vmlinux	EXPORT_SYMBOL_GPL	
+0x00000000	devm_bitmap_zalloc	vmlinux	EXPORT_SYMBOL_GPL	
+0x00000000	_find_first_bit	vmlinux	EXPORT_SYMBOL	
+0x00000000	find_random_bit	vmlinux	EXPORT_SYMBOL	

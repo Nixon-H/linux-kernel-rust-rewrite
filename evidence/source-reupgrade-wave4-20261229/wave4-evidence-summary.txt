@@ -1,0 +1,42 @@
+wave4 evidence summary: lib/find_bit.c and lib/bitmap.c
+========================================================
+
+Artifacts:
+- kernel-rust/lib/find_bit.c.rs sha256 c9795a0e6909dbd80d4abd79c965d85614b294233318d4fa16c63ed68c784c20
+- kernel-rust/lib/bitmap.c.rs sha256 59c3f6097d3bc33de938798081d925364cab791c8a68469d505102a4d7e24918
+- migration-tree copies lib/find_bit_rust.rs and lib/bitmap_rust.rs are byte-identical.
+
+Config-active scope:
+- little-endian x86-64, BITS_PER_LONG=64, CONFIG_NUMA off, NR_CPUS=2, CONFIG_TEST_BITMAP=y.
+- find_bit_rust.o and bitmap_rust.o are members of lib/built-in.a; representative exported symbols are present in vmlinux.
+- bitmap print/parse is not in Linux 7.3.7 lib/bitmap.c; it remains in lib/bitmap-str.c and is outside this object boundary.
+- bitmap_onto/bitmap_fold are CONFIG_NUMA-only and arr64 converters are 32-bit-only: cfg-faithful but not emitted in this oracle.
+- big-endian le-bit-order find_bit functions are endianness-conditioned and not emitted on x86.
+
+Standalone/integrated interface:
+- both compile warning-free through tools/compile_genuine_port.py.
+- standalone oracle interface: MATCH for both.
+- integrated oracle interface: MATCH for both.
+- zero shim contamination, missing/extra semantic symbols, and binding mismatches.
+- undefined extern surfaces exactly match oracle (undefined-externs.txt).
+
+Exports/localization:
+- find_bit: 16/16 plain exports, exact order/license/namespace/padding bytes.
+- bitmap: 32/32 exports, exact order/license/namespace/padding bytes; only terminal devm_bitmap_alloc/devm_bitmap_zalloc are GPL.
+- fns, bitmap_pos_to_ord, and devm_bitmap_free are oracle-local and localized in integrated objects.
+
+Differential validation:
+- find_bit: 1,337,479 checks, 0 failures.
+- bitmap: 4,441,876 checks, 0 failures.
+- harnesses compare behavior, exact output memory, input preservation, and extern-call event sequences; allocation/devres failure injection is included.
+- host ABI details documented in IMPLEMENTATION_LOG.md: register-preserving hweight wrapper for x86 ALTERNATIVE asm and _Bool return width.
+
+Kernel validation:
+- build rc 0; only pre-existing benign objtool .ibt_endbr_seal diagnostic.
+- bzImage sha256 c88b25cc26ed888487e4c0ff6ecf502f22613d7bffdb76c12a6f61c8bc108ea5.
+- boot: 88 suites, 651 pass / 0 fail / 7 skip / 658 total; test_bitmap_rust ok 1 upstream_bitmap_checks_pass; zero failure-pattern hits.
+- quick smp2 stress: PASS, 11 started, 10 unique passed, 0 failures, activated_cpus=2, same 651/0/7 KUnit population, zero kernel anomalies.
+
+Bookkeeping:
+- semantic genuine count 232 integrated (226 production-only); explicit integrated transcriptions 473; integrated total remains 726.
+- manifest consistency PASS: 26,666 rows, exactly two intended rows changed, zero metadata drift, zero duplicate paths, all canonical hashes match, zero wave-row export-order mismatches.

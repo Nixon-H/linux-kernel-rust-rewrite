@@ -1,0 +1,23 @@
+canonical artifacts and migration-tree copies:
+c9795a0e6909dbd80d4abd79c965d85614b294233318d4fa16c63ed68c784c20  kernel-rust/lib/find_bit.c.rs
+c9795a0e6909dbd80d4abd79c965d85614b294233318d4fa16c63ed68c784c20  /home/nixon/kernel-build-env/tree/lib/find_bit_rust.rs
+59c3f6097d3bc33de938798081d925364cab791c8a68469d505102a4d7e24918  kernel-rust/lib/bitmap.c.rs
+59c3f6097d3bc33de938798081d925364cab791c8a68469d505102a4d7e24918  /home/nixon/kernel-build-env/tree/lib/bitmap_rust.rs
+
+oracle objects:
+a3f3bc51ebcc53c258193bb4d159d43b8d8a6218878806ac9cd74f766b868145  evidence/source-reupgrade-wave4-20261229/oracle-objects/find_bit.o
+c851db24de0e99de43e8ba83cadb266a1760c1ecb041d6597ce8819a99e53c45  evidence/source-reupgrade-wave4-20261229/oracle-objects/bitmap.o
+
+integrated objects:
+4bfbe373622fd721bfbbebf3fbeec4fea99dae3b61b381751e621e6e06952733  /home/nixon/kernel-build-env/build/lib/find_bit_rust.o
+24b1ccc08c7a2e1a3366fdc6552ee5239c81380934d07433a212ddc21ebbda77  /home/nixon/kernel-build-env/build/lib/bitmap_rust.o
+
+final kernel:
+c88b25cc26ed888487e4c0ff6ecf502f22613d7bffdb76c12a6f61c8bc108ea5  /home/nixon/kernel-build-env/build/arch/x86/boot/bzImage
+959c26a25e885c307db23e097388edc2564aecdc852fd4187014946fcf27a3b6  /home/nixon/kernel-build-env/build/vmlinux
+
+differential harness sources/scripts:
+5eaab64461f9844a9aedc58f7b1bb2c8ed3a2e79868643e746e7de5b8382d75f  evidence/source-reupgrade-wave4-20261229/find_bit_differential.c
+c79c6ab9700ac9b3c8378032b1a12bfb52493f888f630e5294a25832f742e4d5  evidence/source-reupgrade-wave4-20261229/run_find_bit_differential.sh
+3342002e18dc7afa23ffd9d25fd6e965df998fb936e11b688631d5e8e11898b8  evidence/source-reupgrade-wave4-20261229/bitmap_differential.c
+1393ca6cf40c1ab26bb308006c3dd908947551f298ad9cbd48b0d46e53a609d3  evidence/source-reupgrade-wave4-20261229/run_bitmap_differential.sh

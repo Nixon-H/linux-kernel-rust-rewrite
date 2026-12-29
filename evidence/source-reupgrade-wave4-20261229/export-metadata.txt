@@ -1,0 +1,19 @@
+unit: find_bit
+  oracle export relocations: 16
+  rust export relocations:   16
+  oracle order: _find_first_bit, _find_first_and_bit, _find_first_andnot_bit, _find_first_and_and_bit, _find_first_zero_bit, _find_next_bit, __find_nth_bit, __find_nth_and_bit, __find_nth_and_andnot_bit, _find_next_and_bit, _find_next_andnot_bit, _find_next_or_bit, _find_next_zero_bit, _find_last_bit, find_next_clump8, find_random_bit
+  rust order:   _find_first_bit, _find_first_and_bit, _find_first_andnot_bit, _find_first_and_and_bit, _find_first_zero_bit, _find_next_bit, __find_nth_bit, __find_nth_and_bit, __find_nth_and_andnot_bit, _find_next_and_bit, _find_next_andnot_bit, _find_next_or_bit, _find_next_zero_bit, _find_last_bit, find_next_clump8, find_random_bit
+  export order exact: MATCH
+  relocation offsets exact: MATCH
+  raw license/namespace/padding bytes exact: MATCH (256 bytes each oracle=256 rust=256)
+  nonempty licenses: none
+unit: bitmap
+  oracle export relocations: 32
+  rust export relocations:   32
+  oracle order: __bitmap_equal, __bitmap_or_equal, __bitmap_complement, __bitmap_shift_right, __bitmap_shift_left, bitmap_cut, __bitmap_and, __bitmap_or, __bitmap_xor, __bitmap_andnot, __bitmap_replace, __bitmap_intersects, __bitmap_subset, __bitmap_weight, __bitmap_weight_and, __bitmap_weight_andnot, __bitmap_weighted_or, __bitmap_weighted_xor, __bitmap_set, __bitmap_clear, bitmap_find_next_zero_area_off, bitmap_remap, bitmap_bitremap, bitmap_alloc, bitmap_zalloc, bitmap_alloc_node, bitmap_zalloc_node, bitmap_free, devm_bitmap_alloc, devm_bitmap_zalloc, bitmap_from_arr32, bitmap_to_arr32
+  rust order:   __bitmap_equal, __bitmap_or_equal, __bitmap_complement, __bitmap_shift_right, __bitmap_shift_left, bitmap_cut, __bitmap_and, __bitmap_or, __bitmap_xor, __bitmap_andnot, __bitmap_replace, __bitmap_intersects, __bitmap_subset, __bitmap_weight, __bitmap_weight_and, __bitmap_weight_andnot, __bitmap_weighted_or, __bitmap_weighted_xor, __bitmap_set, __bitmap_clear, bitmap_find_next_zero_area_off, bitmap_remap, bitmap_bitremap, bitmap_alloc, bitmap_zalloc, bitmap_alloc_node, bitmap_zalloc_node, bitmap_free, devm_bitmap_alloc, devm_bitmap_zalloc, bitmap_from_arr32, bitmap_to_arr32
+  export order exact: MATCH
+  relocation offsets exact: MATCH
+  raw license/namespace/padding bytes exact: MATCH (512 bytes each oracle=512 rust=512)
+  nonempty licenses: 0x1c0:GPL, 0x1d0:GPL
+overall: MATCH
