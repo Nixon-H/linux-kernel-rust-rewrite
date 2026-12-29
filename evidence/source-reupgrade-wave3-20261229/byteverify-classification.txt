@@ -1,0 +1,9 @@
+wave3 byteverify divergence classification
+strict byteverify is a representation classifier, not the correctness gate
+
+errseq: .text oracle=184 rust=152; relocs oracle=8 rust=4; .discard.addressable oracle=32 rust=0; .export_symbol oracle=64 rust=64
+timerqueue: .text oracle=377 rust=386; relocs oracle=13 rust=9; .discard.addressable oracle=32 rust=0; .export_symbol oracle=64 rust=64
+interval_tree: .text oracle=1303 rust=1423; relocs oracle=23 rust=25; .discard.addressable oracle=64 rust=0; .export_symbol oracle=128 rust=128
+plist: .text oracle=581 rust=575; relocs oracle=5 rust=8; .discard.addressable oracle=0 rust=0; .export_symbol oracle=0 rust=0
+
+classification: genuine source-level Rust uses the same pinned rustc/LLVM target but not byte-position transcription; text size, instruction selection, same-object relocation shape, and dead .discard.addressable export-addressability metadata are representation differences. Semantic interface, export names/order/license bytes, exact-name local bindings, memory-ordering operations, callback ordering, and behavior are the correctness gates evidenced separately. plist has no export records and no oracle .discard.addressable export metadata; its residual representation delta is compiler instruction/layout shape only.

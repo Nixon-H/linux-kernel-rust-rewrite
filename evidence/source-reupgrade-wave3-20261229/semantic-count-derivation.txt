@@ -1,0 +1,32 @@
+wave3 semantic-count derivation
+===============================
+
+Pre-re-upgrade semantic census (evidence/semantic-reclassification-20261229/):
+- 216 integrated genuine source-level implementation artifacts
+- 489 integrated explicit byte-exact transcription artifacts
+- residual classes: 8 data-layout-only, 5 support-glue, 2 test-only, 2 config-empty, 4 transcription-hybrid
+- integrated total: 726
+
+Converted since that census:
+- pilot: lib/bsearch, lib/sort (2)
+- wave1: lib/llist, lib/hweight, lib/cpumask, lib/list_sort (4)
+- wave2: lib/rbtree, lib/math/int_pow, lib/math/int_sqrt, lib/math/gcd (4)
+- wave3: lib/errseq, lib/timerqueue, lib/interval_tree, lib/plist (4)
+
+Current derivation:
+- genuine source-level: 216 + 14 = 230
+- production-only subtotal excluding six KUnit framework implementation units: 230 - 6 = 224
+- explicit byte-exact transcriptions: 489 - 14 = 475
+- residual classes unchanged
+- integrated total remains 216 + 489 + 8 + 5 + 2 + 2 + 4 = 726
+
+Matrix-local 171 non-test implementation rows:
+- pre-pilot drift population: 107 transcription-converted / 64 source-level
+- all fourteen re-upgraded rows were in that transcription-converted drift population
+- after wave3: 107 - 14 = 93 transcription-converted; 64 + 14 = 78 source-level
+
+Manifest direct counts verified from data/current-verified-manifest.json:
+- tier=source-level-genuine: 230
+- validation_level=byte-exact-transcription rows: 477, consisting of 475 integrated explicit transcriptions plus the same two coverage-only rows
+- paradigm=object-level-transcription: 479 inventory-wide rows
+- paradigm=source-level-rust: 247 inventory-wide rows

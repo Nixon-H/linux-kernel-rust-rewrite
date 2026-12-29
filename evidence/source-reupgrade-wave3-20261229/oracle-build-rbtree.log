@@ -1,0 +1,19 @@
+make: Entering directory '/home/nixon/kernel-build-env/pristine-7.3.7'
+make[1]: Entering directory '/home/nixon/kernel-build-env/oracle-build'
+  SYNC    include/config/auto.conf
+  CC      arch/x86/kernel/asm-offsets.s
+  CC      kernel/sched/rq-offsets.s
+  DESCEND objtool
+  CC      rust/helpers/helpers.o
+  EXPORTS rust/exports_helpers_generated.h
+  BINDGEN rust/bindings/bindings_generated.rs
+  BINDGEN rust/bindings/bindings_helpers_generated.rs
+  RUSTC L rust/bindings.o
+  EXPORTS rust/exports_bindings_generated.h
+  BINDGEN rust/uapi/uapi_generated.rs
+  RUSTC L rust/uapi.o
+  RUSTC L rust/kernel.o
+  EXPORTS rust/exports_kernel_generated.h
+  CC      lib/rbtree.o
+make[1]: Leaving directory '/home/nixon/kernel-build-env/oracle-build'
+make: Leaving directory '/home/nixon/kernel-build-env/pristine-7.3.7'

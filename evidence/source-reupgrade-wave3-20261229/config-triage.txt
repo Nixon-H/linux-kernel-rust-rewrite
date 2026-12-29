@@ -1,0 +1,25 @@
+wave3 active-config triage from /home/nixon/kernel-build-env/build/.config
+CONFIG_INTERVAL_TREE=y
+CONFIG_INTERVAL_TREE_SPAN_ITER=y
+CONFIG_INTERVAL_TREE_TEST=y
+CONFIG_LIST_HARDENED=y
+CONFIG_DEBUG_LIST=y
+# CONFIG_DEBUG_PLIST is not set
+# CONFIG_BUG is not set
+# CONFIG_BUG_ON_DATA_CORRUPTION is not set
+CONFIG_SMP=y
+CONFIG_KUNIT=y
+
+built-in archive membership evidence (.built-in.a.cmd):
+errseq_rust.o
+interval_tree_rust.o
+
+library archive membership evidence (.lib.a.cmd / thin-archive paths):
+lib/timerqueue_rust.o
+lib/plist_rust.o
+
+Makefile linkage lines:
+37:	 rbtree_rust.o radix_tree_rust.o radix_tree_support_rust.o timerqueue_rust.o xarray_rust.o \
+40:	 is_single_threaded_rust.o plist_rust.o decompress_rust.o kobject_uevent_rust.o \
+147:obj-$(CONFIG_INTERVAL_TREE) += interval_tree_rust.o
+361:errseq-y := errseq_rust.o

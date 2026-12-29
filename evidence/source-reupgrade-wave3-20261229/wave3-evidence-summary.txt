@@ -1,0 +1,54 @@
+source-reupgrade wave3 evidence summary
+=======================================
+
+Units: lib/errseq, lib/timerqueue, lib/interval_tree, lib/plist.
+All four are config-active compilation units whose final public symbols are present in vmlinux. errseq and interval_tree are in lib/built-in.a; timerqueue and plist are in lib/lib.a, which is part of the linked kernel population.
+errseq is linked through its singleton errseq-y composition as direct archive member errseq_rust.o.
+The span-iterator interval-tree configuration is active; the interval-tree boot test is the byte-exact transcription of the upstream test object.
+
+Compile/interface gates
+-----------------------
+All four exact-kbuild rustc compilations: CLEAN, zero rustc warnings.
+All four standalone and integrated oracle-interface comparisons: MATCH, zero missing/extra semantic symbols, zero binding mismatches, zero rust_helper_* contamination.
+Oracle provenance is explicit: all four oracle objects reproduce byte-identically from pristine Linux 7.3.7 C sources in the separate oracle-build objtree; the interval-tree reproduction accounts for the migration tree's deliberate INTERVAL_TREE_TEST select of INTERVAL_TREE_SPAN_ITER and restores pristine Kconfig byte-identically. See oracle-provenance.txt.
+Exact-name local symbols are LOCAL in integrated objects: interval_tree_augment_copy, interval_tree_augment_propagate, interval_tree_augment_rotate, interval_tree_span_iter_next_gap, and plist list_add_tail.
+Export metadata is exact: errseq 4/4 plain exports in upstream order; timerqueue 4/4 GPL exports in upstream order; interval_tree 8/8 GPL exports in upstream order; plist 0/0 exports exactly as upstream. License bytes match for every non-empty export section.
+
+Differential gates
+------------------
+errseq differential: states=320 checks=5085876 failures=0.
+timerqueue differential: checks=5949496 failures=0.
+interval_tree differential: checks=24909666 failures=0.
+plist differential: checks=16866244 failures=0.
+Wave total: checks=52811282 failures=0.
+Final reproducibility rerun of the exact archived scripts, using the archived oracle objects including the shared rbtree dependency oracle: all four pass with identical counts and rc=0 (differential-rerun-final.txt).
+
+errseq harness coverage: invalid/zero/out-of-range inputs, errno/SEEN/counter transitions, sample visibility, check/advance state, dense randomized sequences, counter wraparound neighborhoods, and exact cell/return state.
+timerqueue harness coverage: deterministic and randomized cached/linked rbtree topology, strict equal-expiry insertion ordering, iteration, leftmost-cache replacement, node clearing, linked splice order, signed ktime edge values, and delete/reinsert interleavings.
+interval_tree harness coverage: insertion-path augmentation, complete erase successor machinery, exact rotation event streams, propagation/copy effects through complete post-operation augmented maxima, complete topology, overlap/direct-subtree iteration, endpoint boundaries, deep randomized interleavings, and complete span first/next/advance state including ULONG_MAX wraparound positions.
+plist harness coverage: exact DEBUG_LIST validator call streams and operands, validation-failure mutation suppression plus unconditional del-init, insertion/deletion store ordering, representative priority rings, same-priority FIFO behavior, focused/randomized requeue paths, and INT_MIN/INT_MAX priority matrices.
+
+Byteverify divergence classification
+------------------------------------
+Strict byteverify is intentionally a representation classifier, not the correctness gate.
+errseq: .text 184 oracle vs 152 Rust; relocs 8 vs 4; dead .discard.addressable 32 bytes vs omitted.
+timerqueue: .text 377 oracle vs 386 Rust; relocs 13 vs 9; dead .discard.addressable 32 bytes vs omitted.
+interval_tree: .text 1303 oracle vs 1423 Rust; relocs 23 vs 25; dead .discard.addressable 64 bytes vs omitted.
+plist: .text 581 oracle vs 575 Rust; relocs 5 vs 8; no export/discard metadata upstream.
+These are compiler representation and discarded metadata differences, not missing semantic symbols. Correctness gates are the oracle interface, exact export/local bindings, memory-ordering composition, adversarial differentials, and integrated runtime validation.
+
+Integrated/runtime gates
+------------------------
+Final build: BUILD_RC=0, bzImage #193 ready. Only the pre-existing benign objtool duplicate .ibt_endbr_seal line appears; it is present in the wave-1 and wave-2 baseline build logs, and all four unit compiles are warning-free.
+Final bzImage sha256: 24e93e255cf365ea72aab9dc4ebd3327b87da41276dbef5217ff26105c2c274d.
+Rootless population boot: qemu_rc=124 after normal initramfs halt/timeout, initramfs_alive=1, initramfs_tests_complete=1, top_level_ok_suites=88, kunit_pass=647, kunit_fail=0, kunit_skip=11, kunit_total=658, zero scanned kernel failure patterns. The four additional skips are CRNG-timing-dependent vsprintf hash-pointer skips, not failures.
+Quick smp2 stress boot of the same final image: status=PASS, qemu_rc=0, tests_started=11, unique_passed_tests=10, stress_fail_lines=0, activated_cpus=2, clean_shutdown=1, kernel_anomaly_lines=0, KUnit population 88 suites / 651 pass / 0 fail / 7 skip / 658 total.
+Direct interval-tree boot coverage: the upstream test logic (a byte-exact object transcription in this tree) executes insert/remove, search, bitmap-oracle iteration, and maple-referenced span-iteration stages with zero correctness diagnostics. errseq/timerqueue/plist have no dedicated upstream KUnit suite in this population; their evidence is the exhaustive host differential plus integrated population boot/stress.
+
+Bookkeeping
+-----------
+Manifest rows updated exactly four: kind=c_source, paradigm=source-level-rust, tier=source-level-genuine, tier_upgrade_date=2026-12-29, validation_level=interface-oracle-match+differential-functional-verified+population-boot+spot-deep.
+Semantic taxonomy now: 230 integrated genuine source-level implementation artifacts (224 excluding six KUnit framework implementation units), 475 integrated explicit byte-exact transcriptions, unchanged residual classes, 726 integrated total.
+Manifest consistency: PASS; see manifest-consistency.txt. Exactly the four intended artifact rows changed, zero unchanged-row metadata drift, all 26666 canonical artifact files hash-match their manifest rows, and all four migration-tree copies are byte-identical.
+Inventory audit final: rc=0, kernel-runtime/migrated=26664, kernel-runtime/pending=2377; see inventory-audit-final.txt.
+Export-order scan final: scanned=212 comparable=90 matches=60 mismatches=30 order_only=29 count_or_name=1; zero wave-row mismatches. The sole count/name row remains the previously adjudicated objpool inline-composition structural debt; order-only rows are representation-order observations subject to the linker-sort caveat.

@@ -1,0 +1,15 @@
+wave3 build diagnostics:
+  DESCEND objtool
+vmlinux.o: warning: objtool: file already has .ibt_endbr_seal, skipping
+
+wave2 baseline diagnostics:
+  DESCEND objtool
+vmlinux.o: warning: objtool: file already has .ibt_endbr_seal, skipping
+
+wave1 baseline diagnostics:
+evidence/source-reupgrade-wave1-20261229/kernel-build.log:  DESCEND objtool
+evidence/source-reupgrade-wave1-20261229/kernel-build.log:vmlinux.o: warning: objtool: file already has .ibt_endbr_seal, skipping
+evidence/source-reupgrade-wave1-20261229/kernel-build-cpumask.log:  DESCEND objtool
+evidence/source-reupgrade-wave1-20261229/kernel-build-cpumask.log:vmlinux.o: warning: objtool: file already has .ibt_endbr_seal, skipping
+
+classification: the only warning-shaped line is the pre-existing objtool duplicate .ibt_endbr_seal diagnostic, present before wave3; no rustc or unit diagnostic appears in the wave3 build log.

@@ -1,0 +1,25 @@
+errseq integrated object atomic/memory-ordering evidence
+undefined symbols:
+atomic instructions:
+  32:	f0 0f b1 17          	lock cmpxchg %edx,(%rdi)
+  8c:	f0 0f b1 0f          	lock cmpxchg %ecx,(%rdi)
+helper contamination scan:
+none
+
+plist WRITE_ONCE/volatile source sites:
+154:unsafe fn write_once_list(slot: *mut *mut list_head, value: *mut list_head) {
+158:        core::ptr::write_volatile(slot, value);
+171:        write_once_list(core::ptr::addr_of_mut!((*list).next), list);
+172:        write_once_list(core::ptr::addr_of_mut!((*list).prev), list);
+198:        write_once_list(core::ptr::addr_of_mut!((*prev).next), new);
+257:            write_once_list(core::ptr::addr_of_mut!((*prev).next), next);
+
+interval_tree WRITE_ONCE/volatile source sites:
+173:unsafe fn write_once_node(slot: *mut *mut rb_node, value: *mut rb_node) {
+177:        core::ptr::write_volatile(slot, value);
+199:                write_once_node(core::ptr::addr_of_mut!((*parent).rb_left), new);
+201:                write_once_node(core::ptr::addr_of_mut!((*parent).rb_right), new);
+207:            write_once_node(core::ptr::addr_of_mut!((*root).rb_node), new);
+438:                write_once_node(core::ptr::addr_of_mut!((*parent).rb_left), child2);
+439:                write_once_node(core::ptr::addr_of_mut!((*successor).rb_right), child);
+450:            write_once_node(core::ptr::addr_of_mut!((*successor).rb_left), tmp);

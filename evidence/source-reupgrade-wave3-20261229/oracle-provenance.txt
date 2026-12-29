@@ -1,0 +1,45 @@
+wave3 oracle provenance evidence
+================================
+
+Upstream source inputs (/home/nixon/kernel-build-env/pristine-7.3.7):
+a1e08d5131a3b83a9a88abc2c76bb7e1cdbad23204c5acad3bcf6a4bce723261  /home/nixon/kernel-build-env/pristine-7.3.7/lib/errseq.c
+b3981e4b07d38de587eb8d672e304dad1b5aa4bdd3ca6f838796de365c385379  /home/nixon/kernel-build-env/pristine-7.3.7/lib/timerqueue.c
+cd4d605641243002e52dc74c2e29c3f8761981a4424c45a2b17f9fed6d453939  /home/nixon/kernel-build-env/pristine-7.3.7/lib/interval_tree.c
+093701d0dccc3b743b079b20fdb529054c1ac203a4647d2ffa04fdfb9683e10b  /home/nixon/kernel-build-env/pristine-7.3.7/lib/plist.c
+
+Fresh oracle-object reproduction in /home/nixon/kernel-build-env/oracle-build using the active validated .config:
+eee5927d5316821202a6faa8f0ca7f75ba333d2f1d6facb967da3b83caaf4c6d  /home/nixon/kernel-build-env/oracle-build/lib/errseq.o
+5996085a22f004abcba470beb0a411d3dc90a732b56398d6514b8d3ac6d8ab5c  /home/nixon/kernel-build-env/oracle-build/lib/timerqueue.o
+f05316ee22641cfe40cdfed119dceba49ed337ef157b612c1038da490f9fa9b5  /home/nixon/kernel-build-env/oracle-build/lib/interval_tree.o
+5f23fe28f1f2a9f1fd93dbff74c0f9aa566934c3c643f56e93e5ff42bfcef29b  /home/nixon/kernel-build-env/oracle-build/lib/plist.o
+
+Objects used by differential/interface validation (archived copies):
+eee5927d5316821202a6faa8f0ca7f75ba333d2f1d6facb967da3b83caaf4c6d  evidence/source-reupgrade-wave3-20261229/oracle-objects/errseq.o
+5996085a22f004abcba470beb0a411d3dc90a732b56398d6514b8d3ac6d8ab5c  evidence/source-reupgrade-wave3-20261229/oracle-objects/timerqueue.o
+f05316ee22641cfe40cdfed119dceba49ed337ef157b612c1038da490f9fa9b5  evidence/source-reupgrade-wave3-20261229/oracle-objects/interval_tree.o
+5f23fe28f1f2a9f1fd93dbff74c0f9aa566934c3c643f56e93e5ff42bfcef29b  evidence/source-reupgrade-wave3-20261229/oracle-objects/plist.o
+7a13d1978c75e03e5ea0174873daf4ac26ce59a5818b08282ce51d4149a8ecdc  evidence/source-reupgrade-wave3-20261229/oracle-objects/rbtree.o (shared dependency oracle only)
+
+The archived run_*_differential.sh scripts use these archived oracle objects directly, making the host differential evidence self-contained rather than dependent on stale objects in the integration objtree.
+
+Comparison result: all four fresh oracle-build object hashes are byte-identical to the archived oracle objects.
+
+Shared dependency oracle: the timerqueue and interval-tree harnesses deliberately share one pristine rbtree oracle so unit-local logic is isolated. Fresh oracle-build lib/rbtree.o sha256 7a13d1978c75e03e5ea0174873daf4ac26ce59a5818b08282ce51d4149a8ecdc exactly matches the object used by those harnesses. Composition with the genuine Rust rbtree is separately validated by the wave-2 rbtree differential and by the integrated population boot/stress.
+
+Compilation notes:
+- errseq, timerqueue, and plist reproduced byte-identically even before the interval-tree-specific Kconfig reproduction step because none of the differing migration Kconfig selects affect their compilation.
+- The migration tree deliberately adds "select INTERVAL_TREE_SPAN_ITER" to INTERVAL_TREE_TEST in lib/Kconfig.debug so the conditional upstream span-iterator implementation is active. Pristine upstream Kconfig does not select it.
+- To reproduce the active interval-tree oracle exactly, that one migration Kconfig select was temporarily copied into the pristine source tree only for config generation; lib/interval_tree.c itself remained pristine upstream. The oracle object was then rebuilt in the separate oracle-build objtree, and pristine lib/Kconfig.debug was restored byte-identically (sha256 0ee538e0de315a9d7ec5b3e449f697edf3cdecbf79638f9b5eb0f4186e71ee01).
+- Resulting interval-tree fresh object sha256 f05316ee22641cfe40cdfed119dceba49ed337ef157b612c1038da490f9fa9b5 exactly matches both the stale pre-replacement build oracle and the archived oracle object.
+
+Reproduction command shape:
+  cp build/.config oracle-build/.config
+  make -C pristine-7.3.7 O=oracle-build olddefconfig
+  make -C pristine-7.3.7 O=oracle-build lib/errseq.o lib/timerqueue.o lib/interval_tree.o lib/plist.o
+For interval_tree only, the active migration Kconfig select described above was temporarily present during olddefconfig/rebuild.
+
+Archived command logs:
+- oracle-build-test.log: initial probe; its interval-tree object lacked SPAN_ITER because pristine Kconfig alone does not select it, and it is not the oracle object used for validation.
+- oracle-olddef-activekconfig.log plus oracle-build-interval-active.log: active interval-tree configuration reproduction; object hash f05316ee22641cfe40cdfed119dceba49ed337ef157b612c1038da490f9fa9b5.
+- oracle-rebuild-three-final.log: final errseq/timerqueue/plist reproduction; hashes match the archived oracle objects.
+- oracle-build-rbtree.log: shared rbtree dependency-oracle reproduction.

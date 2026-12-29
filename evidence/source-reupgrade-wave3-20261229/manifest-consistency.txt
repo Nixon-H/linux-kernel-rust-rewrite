@@ -1,0 +1,20 @@
+wave3 manifest consistency audit
+scope: cheap invariant substitute for full reconstruction copy; root filesystem free space remains about 6.8 GiB
+row_count_head=26666 row_count_current=26666
+duplicate_artifact_paths=0
+changed_artifact_rows=kernel-rust/lib/errseq.c.rs,kernel-rust/lib/interval_tree.c.rs,kernel-rust/lib/plist.c.rs,kernel-rust/lib/timerqueue.c.rs
+changed_count=4 expected_count=4 exact_expected=True
+non_artifact_non_summary_metadata_equal=True
+summary_changed_keys=paradigm_rollup,rollup_note
+artifact_hash_rows=26666 missing=0 sha256_mismatches=0 bytes=3211507638
+tree_sync kernel-rust/lib/errseq.c.rs -> lib/errseq_rust.rs: byte_identical=True
+tree_sync kernel-rust/lib/timerqueue.c.rs -> lib/timerqueue_rust.rs: byte_identical=True
+tree_sync kernel-rust/lib/interval_tree.c.rs -> lib/interval_tree_rust.rs: byte_identical=True
+tree_sync kernel-rust/lib/plist.c.rs -> lib/plist_rust.rs: byte_identical=True
+paradigm_counts={'source-level-rust': 247, 'object-level-transcription': 479, None: 25940}
+tier_source_level_genuine=230
+byte_exact_label_rows=477
+upgraded_validation_rows=14
+summary_rollup={"object-level-transcription": 26411, "source-level-genuine-validated": 230, "source-level-rust": 4, "source-level-rust-unvalidated": 21}
+export_scan scanned=212 comparable=90 matches=60 mismatches=30 wave_mismatches=0
+RESULT PASS: exactly four intended artifact rows changed; zero unchanged-row metadata drift; all canonical artifact hashes match; tree copies byte-identical; export scan adds no wave mismatch

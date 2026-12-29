@@ -4435,3 +4435,251 @@ Wave-cost observations further refine sizing:
   as an implementation detail;
 - `lib/interval_tree` should remain a separate wave candidate rather than being
   mixed with another rbtree-class structural unit.
+
+## 2026-12-29 — Source-level re-upgrade wave 3: errseq, timerqueue, interval_tree, plist
+
+### Batch selection and config-active triage
+
+The third follow-on wave converted `lib/errseq`, `lib/timerqueue`,
+`lib/interval_tree`, and `lib/plist` from explicit byte-exact object
+transcriptions into genuine source-level Rust.  All four objects are active in
+the validated x86 configuration: timerqueue and plist are `lib-y` members,
+errseq is the configured singleton `errseq-y := errseq_rust.o`
+composition (Kbuild flattens it to a direct `errseq_rust.o` member of
+`lib/built-in.a`), and interval_tree is enabled by `CONFIG_INTERVAL_TREE=y` with
+`CONFIG_INTERVAL_TREE_SPAN_ITER=y`; the upstream interval-tree test logic is
+also linked by `CONFIG_INTERVAL_TREE_TEST=y` through this tree's byte-exact
+object transcription of that test.  This wave deliberately
+combined one atomic state machine, one rbtree consumer, one augmented-rbtree
+implementation, and one intrusive DEBUG_LIST consumer because their oracle
+surfaces are small but their ordering/event semantics are exact.
+
+### `lib/errseq`
+
+`kernel-rust/lib/errseq.c.rs` is now a genuine implementation of the complete
+errseq object surface.  It preserves the active twelve-bit errno mask, SEEN
+flag, wrapping counter increment, compare-exchange retry state machines,
+return-value selection, signed/unsigned arithmetic domain, and invalid-input
+control flow.  `READ_ONCE` is a volatile single-copy 32-bit load.  Linux
+`cmpxchg()` is represented by a sequentially consistent `AtomicU32`
+compare-exchange whose success/failure result is always the preceding value;
+on x86 this lowers to LOCK-prefixed compare-exchange machine form and
+introduces no `rust_helper_atomic_*` or other runtime helper.  In the active
+`CONFIG_BUG=n` composition the upstream warning macros have no diagnostic side
+effect; invalid inputs retain the exact early-return behavior.
+
+Validation: exact compile CLEAN; standalone and integrated oracle-interface
+MATCH with zero missing/extra semantic symbols, zero binding mismatches, and
+zero shim contamination; exact four plain-export order and license bytes.  The
+host differential executed **5,085,876 checks, 0 failures** across 320 paired
+errseq cells.  It covers invalid/zero/out-of-range error inputs, errno bits,
+SEEN transitions, sample visibility, check/advance ordering, dense random
+sequences, counter wraparound neighborhoods, and exact cell/return state after
+every operation.  The harness is single-threaded; it validates the exact
+compare-exchange state machine and machine-level atomic composition but is not
+a race-stress proof beyond that composition.
+
+### `lib/timerqueue`
+
+`kernel-rust/lib/timerqueue.c.rs` preserves the upstream cached-rbtree priority
+queue rather than substituting a generic Rust ordered set.  Insertion performs
+the exact strict signed-ktime `<` descent, so equal expirations move right and
+retain upstream topology; cached leftmost publication, node linking, erase-time
+`rb_next` evaluation, `RB_CLEAR_NODE` self-parent encoding, and linked-node
+`prev`/`next` splice-before-rbtree-link ordering are transcribed at their
+upstream positions.  The implementation calls the existing genuine rbtree
+object through exactly the oracle's three undefined symbols (`rb_insert_color`,
+`rb_erase`, `rb_next`) and exports the four GPL symbols in exact order.
+
+Validation: exact compile CLEAN; standalone and integrated oracle-interface
+MATCH.  The differential executed **5,949,496 checks, 0 failures** with both
+implementations sharing one pristine rbtree oracle object.  It compares return
+values, complete cached/linked tree topology, parent/color/child indexes,
+expiration ordering, iteration sequences, leftmost-cache replacement, exact
+node-clearing state, equal-expiry insertion topology, linked-chain order, and
+randomized insert/delete/reinsert interleavings including signed ktime edge
+values.
+
+### `lib/interval_tree`
+
+`kernel-rust/lib/interval_tree.c.rs` is a full expansion of upstream
+`INTERVAL_TREE_DEFINE()` for the active span-iterator configuration.  It
+preserves insertion-path `__subtree_last` updates before linking, the complete
+erase successor case machine, copy/propagate callback positions, propagation
+termination on an unchanged recomputed maximum, `(old, new)` augmented rotation
+ordering, cached-leftmost update before erase, inclusive endpoint comparisons,
+unsigned endpoint wraparound in span iteration, and the union-aliased used/hole
+fields in `interval_tree_span_iter_advance()`.  Child-link stores upstream
+marks as `WRITE_ONCE()` use volatile single-copy pointer stores.  The four
+oracle-local exact names (`interval_tree_augment_propagate`,
+`interval_tree_augment_copy`, `interval_tree_augment_rotate`, and
+`interval_tree_span_iter_next_gap`) are emitted and localized by the generated
+objcopy list; the eight GPL export records are exact in count, order, and
+license bytes.
+
+Validation: exact compile CLEAN; standalone and integrated oracle-interface
+MATCH.  The adversarial host differential executed **24,909,666 checks, 0
+failures**.  Both implementations shared one pristine rbtree object while the
+harness interposed `__rb_insert_augmented` and `__rb_erase_color`, logged every
+actual rotation callback before forwarding to the target's own rotate callback,
+and compared the exact event streams.  It also compared complete topology,
+cached leftmost state, parent/color/child structure, augmented maxima and the
+augmented invariant, overlap iteration membership/order, direct
+`interval_tree_subtree_search` results, endpoint-touching/disjoint boundary
+queries, deep randomized insert/remove interleavings, and complete span
+first/next/advance state including `ULONG_MAX` wraparound positions.
+
+The upstream interval-tree boot test (present in this migration tree as a
+byte-exact object transcription, hence upstream test machine code) executed its
+insert/remove, search, bitmap-oracle iteration, and maple-referenced
+span-iteration stages in the final boot with zero correctness diagnostics.
+This is direct in-kernel coverage of the Rust implementation's overlap and
+span-iteration behavior; no broader mmu-notifier/memory-failure/filesystem
+consumer coverage is claimed.
+
+### `lib/plist`
+
+`kernel-rust/lib/plist.c.rs` replaces the former object-byte payload with a
+source-level implementation of upstream's two-tier priority list.  It preserves
+the bidirectional representative search, strict signed priority comparisons,
+same-priority FIFO placement, representative `prio_list` splicing, wraparound
+handling, deletion replacement behavior, requeue fast path/scan split, and
+`plist_requeue` early returns.  In the active
+`CONFIG_LIST_HARDENED=y`/`CONFIG_DEBUG_LIST=y` composition every insertion or
+deletion first calls the exact out-of-line corruption validator; a false
+validation result suppresses structural mutation, while `list_del_init()` still
+reinitializes the entry exactly as upstream.  The final `prev->next`
+publication and list-head initialization stores marked `WRITE_ONCE()` are
+volatile single-copy pointer stores.  `CONFIG_DEBUG_PLIST` is off.  The two
+`BUG_ON()` requeue preconditions use the same conditional bare-`ud2`
+composition as the configured C object.  The oracle-local `list_add_tail` exact
+name is emitted and localized; plist has no export records upstream and the
+Rust object has none.
+
+Validation: exact compile CLEAN; standalone and integrated oracle-interface
+MATCH.  The host differential executed **16,866,244 checks, 0 failures**.  It
+provides upstream-shaped DEBUG_LIST validators to both objects, logs every
+validation call and exact new/prev/next or entry operand identity before
+validation, and compares those event streams after every operation.  Focused
+corruption probes cover both failure sides: a serialized-link insertion
+failure suppresses all four node-list insertion stores while preserving the
+already completed representative-ring insertion exactly as upstream, and a
+deletion-validation failure suppresses neighbor unlinking while the outer
+`list_del_init()` still self-reinitializes the entry.  The harness also
+compares complete serialized and representative-list topology, priority
+ordering, same-priority FIFO sequence, deletion reinitialization state, focused
+representative/non-representative/interior/final-wrap/no-op requeue cases,
+deterministic priority matrices including `INT_MIN`/`INT_MAX`, and randomized
+insert/delete/requeue interleavings.
+
+### Oracle provenance
+
+The four oracle objects used by both the interface comparisons and host
+differentials were independently reproduced byte-for-byte from the pristine
+Linux 7.3.7 C sources in a separate `oracle-build` objtree.  errseq,
+timerqueue, and plist reproduce directly.  interval_tree required one explicit
+configuration-provenance step: the migration tree deliberately makes
+`INTERVAL_TREE_TEST` select `INTERVAL_TREE_SPAN_ITER` so the conditional
+upstream span implementation is active, whereas pristine upstream Kconfig does
+not.  That one select was therefore copied into the pristine tree only while
+generating the oracle configuration, the pristine `lib/interval_tree.c` object
+was rebuilt, and the pristine Kconfig file was restored byte-identically.  The
+resulting object sha256 exactly matches the pre-replacement oracle and the
+archived oracle copy.  The timerqueue/interval-tree dependency oracle
+(`lib/rbtree.o`) was likewise reproduced byte-identically, archived, and used
+by the final self-contained harness scripts.  Full hashes and restoration
+evidence are in `evidence/source-reupgrade-wave3-20261229/oracle-provenance.txt`.
+
+### Compiler-representation classification, exports, and localization
+
+Strict byteverify remains a representation classifier rather than the
+correctness gate.  Residual differences are compiler instruction/layout shape
+plus intentionally omitted dead `.discard.addressable` export-addressability
+metadata:
+
+- errseq: `.text` 184 oracle vs 152 Rust, relocations 8 vs 4, dead discard
+  metadata 32 bytes vs omitted;
+- timerqueue: `.text` 377 vs 386, relocations 13 vs 9, dead discard metadata
+  32 bytes vs omitted;
+- interval_tree: `.text` 1303 vs 1423, relocations 23 vs 25, dead discard
+  metadata 64 bytes vs omitted;
+- plist: `.text` 581 vs 575, relocations 5 vs 8, no export/discard metadata
+  upstream.
+
+The export relocation sequences are exact: errseq 4/4 plain exports in upstream
+order, timerqueue 4/4 GPL exports in order, interval_tree 8/8 GPL exports in
+order, and plist 0/0.  `interval_tree_augment_copy`,
+`interval_tree_augment_propagate`, `interval_tree_augment_rotate`,
+`interval_tree_span_iter_next_gap`, and plist's `list_add_tail` are LOCAL in
+the integrated objects.  Details are archived in
+`evidence/source-reupgrade-wave3-20261229/export-metadata-evidence.txt`,
+`byteverify-classification.txt`, and `integrated-object-nm.txt`.
+
+### Integrated build, boot, and stress validation
+
+The final incremental kernel build completed with `BUILD_RC=0` and
+`Kernel: arch/x86/boot/bzImage is ready (#193)`.  The only diagnostic is the
+pre-existing benign objtool duplicate `.ibt_endbr_seal` line; all four Rust
+unit compiles are warning-free.  Final bzImage sha256 is
+`24e93e255cf365ea72aab9dc4ebd3327b87da41276dbef5217ff26105c2c274d`.
+
+The rootless population boot reached `INITRAMFS_ALIVE` and
+`INITRAMFS_TESTS_COMPLETE` with 88 top-level suites, **647 passes, 0 failures,
+11 skips, 658 total**, and zero scanned panic/BUG/WARNING/Oops/not-ok/Call
+Trace/RIP/general-protection patterns.  The four additional skips versus the
+established population are the vsprintf hash-pointer cases whose skip depends
+on guest CRNG initialization timing; they are skips, not failures.  The quick
+two-CPU stress boot of the same final image passed and had the unchanged
+established population: **88 suites, 651 passes, 0 failures, 7 skips, 658
+total**.  Stress results: `status=PASS`, qemu rc 0, 11 tests started, 10
+unique passed tests, zero stress failures, `activated_cpus=2`, clean shutdown,
+and zero kernel-anomaly lines.  Machine evidence is archived in
+`evidence/source-reupgrade-wave3-20261229/`.
+
+### Bookkeeping outcome and cost observations
+
+The semantic taxonomy is now **230 integrated genuine source-level
+implementation artifacts** (**224** production-only excluding the six KUnit
+framework implementation units), **475 integrated explicit byte-exact
+transcription artifacts**, and the unchanged residual classes, totaling 726
+integrated artifacts exactly.  Manifest rows still labeled
+`byte-exact-transcription` number 477 because the same two coverage-only rows
+remain outside the integrated taxonomy.  The manifest legacy rollup is 230
+`source-level-genuine-validated` and 26,411 object-level-transcription rows
+inventory-wide; the coarse paradigm-bearing split is 479 object-level / 247
+source-level.  In the historical matrix's 171 non-test implementation rows the
+current split is 93 transcription-converted / 78 source-level.
+
+Manifest consistency passed under the same cheap invariant used for waves 1
+and 2: exactly 26,666 rows in HEAD and current manifests, exactly the four
+intended artifact rows changed, only the intended summary rollup/note changed
+outside artifact rows, zero unchanged-row metadata drift, zero duplicate
+artifact paths, all 26,666 canonical artifact files present with zero sha256
+mismatches, byte-identical migration-tree copies for all four wave sources,
+and a post-wave export-order scan with no wave-row mismatch.  See
+`evidence/source-reupgrade-wave3-20261229/manifest-consistency.txt`; the full
+reconstruction-copy audit remains explicit scope/debt because of root
+filesystem space, not silently claimed evidence.  The independent inventory
+auditor also exits zero with kernel-runtime/migrated 26,664 and
+kernel-runtime/pending 2,377 (`inventory-audit-final.txt`).
+
+Wave-cost observations:
+
+- errseq is small but must be priced as a synchronization/memory-ordering unit:
+  the useful work is exact READ_ONCE/cmpxchg composition, retry/return state,
+  and unsigned arithmetic, not line count;
+- timerqueue is an exact-consumer unit: sharing the genuine rbtree object makes
+  full topology differential validation cheap and strong;
+- interval_tree remains an rbtree-class structural unit even after rbtree is
+  complete because augmented propagation placement, erase successor cases,
+  callback event order, endpoint wraparound, and span-iterator union aliasing
+  all interact;
+- plist is not merely a list helper: DEBUG_LIST validation call order,
+  validation-failure mutation suppression, representative-ring degenerate
+  self-link behavior, FIFO ordering, and requeue wraparound require an
+  event-rich harness;
+- regenerating `rust-localize` lists before integration is mandatory whenever
+  exact-name oracle-local helpers are introduced; forgetting plist's
+  `list_add_tail` or interval-tree's four local helpers would create incorrect
+  global binding surfaces even if standalone interface comparison already
+  passes.
