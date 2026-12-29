@@ -1,0 +1,73 @@
+Inventory status drift reconciliation — row-level evidence
+==========================================================
+Date: 2026-12-29. Original audit: evidence/session-closure-20261228/inventory-status-drift-audit.txt
+
+AUDIT RECAP
+-----------
+The audit found data/rust_migration_targets.jsonl.gz stale relative to the
+COMPLETION_MATRIX evidence: 14 corrected non-test implementation rows and 13
+migrated upstream test rows were still marked NOT_STARTED although their
+matrix rows record validation, and data/rust_migration_targets_summary.json
+was internally inconsistent (generated_at 2026-12-22T12:05:00Z; status_counts
+161 VERIFIED / 65,779 NOT_STARTED while verified_migration_count said 159,
+verified_rows 158, and the verified_migrations list held 159 entries missing 6
+rows the jsonl already carried as VERIFIED).
+
+ROW-LEVEL ADJUDICATION
+----------------------
+Every candidate row was re-checked against the matrix text itself before
+flipping. 26 of the 27 rows carry matrix status "VERIFIED in recorded narrow
+scope" and were flipped NOT_STARTED -> VERIFIED, with implementation_artifact
+set to the already-recorded target_rust_path, implementation_evidence pointing
+at the matrix row and patch series, and verification_scope copied verbatim
+from the matrix row plus an explicit reconciliation annotation stating the
+flip is bookkeeping correction, not new validation.
+
+Flipped implementation rows (13):
+  kernel/time/timecounter.c, mm/folio-compat.c, kernel/irq/dummychip.c,
+  kernel/irq/migration.c, kernel/irq/affinity.c, lib/rhashtable.c,
+  lib/iov_iter.c, lib/math/prime_numbers.c, lib/strncpy_from_user.c,
+  lib/strnlen_user.c, lib/devres.c, lib/list_debug.c, lib/vsprintf.c
+
+Flipped test rows (13):
+  lib/test_memcat_p.c, lib/test_ida.c, lib/test_hexdump.c,
+  lib/interval_tree_test.c, lib/rbtree_test.c, lib/test-kstrtox.c,
+  lib/tests/kunit_iov_iter.c, lib/test_rhashtable.c, lib/tests/bitops_kunit.c,
+  lib/test_objpool.c, lib/tests/overflow_kunit.c, lib/tests/test_ratelimit.c,
+  lib/tests/printf_kunit.c
+
+NOT flipped — lib/hweight.c: the audit listed it among the 14 implementation
+rows, but its own matrix row reads "COMPILE-VERIFIED (platform ceiling)":
+per-object compile with zero warnings, export matrix binary-verified, test
+vectors recomputed — with runtime validation platform-inaccessible because
+x86 never selects GENERIC_HWEIGHT. That is a genuinely weaker evidence class
+than every VERIFIED row (it is the matrix's only compile-ceiling row; the
+btree precedent it cites is fully VERIFIED through forced-link validation).
+Flipping it to VERIFIED would misrepresent its evidence, so it remains
+NOT_STARTED deliberately. Correcting its accurate state is future work
+(possibly an inventory status or scope vocabulary refinement); it is NOT a
+verified migration and must not be counted as one.
+
+RESULTING COUNTS (recomputed exactly)
+-------------------------------------
+  jsonl: 96,093 rows = 191 VERIFIED / 65,749 NOT_STARTED / 30,153 NOT_APPLICABLE
+  (before: 165 / 65,775 / 30,153)
+
+SUMMARY REGENERATION
+--------------------
+No summary generator existed in the repo (the summary schema had no tool
+backing it — the drift itself proved that). tools/regenerate_inventory_summary.py
+now derives data/rust_migration_targets_summary.json purely from the jsonl:
+status_counts/kind_counts/total recomputed exactly; verified_migrations is the
+sorted source_path list of every VERIFIED row (test rows included, matching
+the established list composition); verified_migration_count and verified_rows
+both equal len(verified_migrations) — the 2026-12-22 inconsistency (159 vs
+158 vs 161) is eliminated by construction. Regenerated output: 191 verified,
+counts exactly as above.
+
+SCOPE REMINDER (unchanged)
+--------------------------
+migration_status remains historical validation accounting tied to the matrix
+evidence chain, not a current genuine-port or paradigm census. The broader
+paradigm/schema reconciliation (tree-wide content reclassification) is a
+separate unresolved action recorded in REMAINING_ISSUES.md.
