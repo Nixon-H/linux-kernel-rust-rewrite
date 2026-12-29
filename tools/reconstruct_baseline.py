@@ -247,8 +247,15 @@ def main(argv: list[str] | None = None) -> int:
     artifact_rows = manifest["artifacts"]
     copied = 0
     seen_integrated: set[str] = set()
+    coverage_only_rows = 0
     for row in artifact_rows:
-        integrated_path = row["integrated_path"]
+        integrated_path = row.get("integrated_path")
+        if integrated_path is None:
+            # Coverage-only transcription artifacts are never integrated into
+            # the migration tree; they are oracle/inventory material and take
+            # no part in the reconstructed tree state.
+            coverage_only_rows += 1
+            continue
         if integrated_path in seen_integrated:
             continue
         seen_integrated.add(integrated_path)
@@ -270,6 +277,8 @@ def main(argv: list[str] | None = None) -> int:
     artifact_hash_failures: list[str] = []
     verified_artifacts = 0
     for row in artifact_rows:
+        if row.get("integrated_path") is None:
+            continue
         dest = output / row["integrated_path"]
         if dest.is_file() and sha256_file(dest) == row["sha256"]:
             verified_artifacts += 1
@@ -322,7 +331,7 @@ def main(argv: list[str] | None = None) -> int:
     if in_tree_rejects:
         errors.append("unharvested in-tree reject files: " + ",".join(in_tree_rejects))
 
-    unique_hashes = {row["sha256"] for row in artifact_rows}
+    unique_hashes = {row["sha256"] for row in artifact_rows if row.get("sha256")}
     summary = {
         "status": "PASS" if not errors else "FAIL",
         "errors": errors,
@@ -333,6 +342,7 @@ def main(argv: list[str] | None = None) -> int:
         "harvested_rejects": reject_map,
         "integration_repairs": repairs,
         "inventory_rows": len(artifact_rows),
+        "coverage_only_rows_skipped": coverage_only_rows,
         "unique_canonical_artifacts": len(unique_hashes),
         "canonical_artifacts_copied": copied,
         "artifact_rows_verified": verified_artifacts,

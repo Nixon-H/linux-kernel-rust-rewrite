@@ -1,0 +1,124 @@
+  DESCEND objtool
+  CC      arch/x86/boot/startup/gdt_idt.o
+  RUSTC     mm/maccess_rust.o
+  RUSTC     kernel/nsproxy_rust.o
+  RUSTC     lib/decompress_bunzip2_rust.o
+  CC      arch/x86/boot/startup/map_kernel.o
+  RUSTC     net/ipv6/ip6_checksum_rust.o
+  RUSTC     kernel/cred_rust.o
+  RUSTC     lib/decompress_unlzo_rust.o
+  RUSTC     mm/mlock_rust.o
+  RUSTC [M] drivers/tty/serial/imx_rust.o
+  RUSTC     kernel/locking/rwsem_rust.o
+  RUSTC     kernel/locking/percpu-rwsem_rust.o
+  RUSTC     kernel/locking/spinlock_rust.o
+  RUSTC     kernel/irq/dummychip_rust.o
+  RUSTC [M] lib/math/tests/polynomial_kunit_rust.o
+  RUSTC [M] lib/math/tests/rational_kunit_rust.o
+  LD [M]  lib/math/cordic.o
+  LD [M]  lib/math/polynomial.o
+  RUSTC [M] lib/crc/tests/crc_kunit_rust.o
+  OBJCOPY arch/x86/boot/startup/gdt_idt.pi.o
+  OBJCOPY arch/x86/boot/startup/map_kernel.pi.o
+  AR      arch/x86/boot/startup/built-in.a
+  RUSTC     mm/vma_exec_rust.o
+  LD [M]  lib/math/rational.o
+  RUSTC     kernel/dma/direct_rust.o
+  AR      arch/x86/built-in.a
+  LD [M]  lib/crc/crc4.o
+  RUSTC     mm/page_frag_cache_rust.o
+  AR      kernel/locking/built-in.a
+  AR      kernel/irq/built-in.a
+  LD [M]  lib/crc/crc7.o
+  RUSTC     mm/dmapool_rust.o
+  RUSTC     mm/sparse_rust.o
+  AR      net/ipv6/built-in.a
+  LD [M]  lib/crc/crc8.o
+  LD [M]  lib/crc/crc16.o
+  AR      net/built-in.a
+  RUSTC     kernel/time/clockevents_rust.o
+  LD [M]  lib/crc/crc-ccitt.o
+  RUSTC     lib/zlib_inflate/inftrees_rust.o
+  LD [M]  lib/crc/crc-itu-t.o
+  LD [M]  lib/crc/crc-t10dif.o
+  LD [M]  lib/crc/crc64.o
+  RUSTC     kernel/stop_machine_rust.o
+  RUSTC [M] lib/test_objpool_rust.o
+  AR      lib/lib.a
+  AR      kernel/dma/built-in.a
+  AR      lib/zlib_inflate/built-in.a
+  AR      lib/built-in.a
+  AR      mm/built-in.a
+  AR      kernel/time/built-in.a
+  AR      kernel/built-in.a
+  AR      built-in.a
+  AR      built-in-fixup.a
+  COPY    vmlinux.a
+  LD      vmlinux.o
+vmlinux.o: warning: objtool: file already has .ibt_endbr_seal, skipping
+  MODPOST Module.symvers
+  CC      .vmlinux.export.o
+  CC [M]  lib/math/tests/polynomial_kunit_rust.mod.o
+  CC [M]  .module-common.o
+  CC [M]  lib/math/tests/rational_kunit_rust.mod.o
+  CC [M]  lib/math/cordic.mod.o
+  CC [M]  lib/math/polynomial.mod.o
+  CC [M]  lib/math/rational.mod.o
+  CC [M]  lib/crc/tests/crc_kunit_rust.mod.o
+  CC [M]  lib/crc/crc4.mod.o
+  CC [M]  lib/crc/crc7.mod.o
+  CC [M]  lib/crc/crc8.mod.o
+  CC [M]  lib/crc/crc16.mod.o
+  CC [M]  lib/crc/crc-ccitt.mod.o
+  CC [M]  lib/crc/crc-itu-t.mod.o
+  CC [M]  lib/crc/crc-t10dif.mod.o
+  CC [M]  lib/crc/crc64.mod.o
+  CC [M]  lib/test_objpool_rust.mod.o
+  CC [M]  drivers/tty/serial/imx_rust.mod.o
+  LD [M]  lib/math/tests/polynomial_kunit_rust.ko
+  LD [M]  lib/math/tests/rational_kunit_rust.ko
+  LD [M]  lib/math/cordic.ko
+  LD [M]  lib/math/polynomial.ko
+  LD [M]  lib/math/rational.ko
+  LD [M]  lib/crc/tests/crc_kunit_rust.ko
+  LD [M]  lib/crc/crc4.ko
+  LD [M]  lib/crc/crc7.ko
+  LD [M]  lib/crc/crc8.ko
+  LD [M]  lib/crc/crc16.ko
+  LD [M]  lib/crc/crc-ccitt.ko
+  LD [M]  lib/crc/crc-itu-t.ko
+  LD [M]  drivers/tty/serial/imx_rust.ko
+  LD [M]  lib/crc/crc-t10dif.ko
+  LD [M]  lib/test_objpool_rust.ko
+  LD [M]  lib/crc/crc64.ko
+  KSYMS   .tmp_vmlinux0.kallsyms.S
+  AS      .tmp_vmlinux0.kallsyms.o
+  LD      .tmp_vmlinux1
+  NM      .tmp_vmlinux1.syms
+  KSYMS   .tmp_vmlinux1.kallsyms.S
+  AS      .tmp_vmlinux1.kallsyms.o
+  LD      .tmp_vmlinux2
+  NM      .tmp_vmlinux2.syms
+  KSYMS   .tmp_vmlinux2.kallsyms.S
+  AS      .tmp_vmlinux2.kallsyms.o
+  LD      vmlinux.unstripped
+  NM      System.map
+  SORTTAB vmlinux.unstripped
+  OBJCOPY vmlinux
+  GEN     modules.builtin.modinfo
+  GEN     modules.builtin
+  VOFFSET arch/x86/boot/compressed/../voffset.h
+  OBJCOPY arch/x86/boot/compressed/vmlinux.bin
+  XZKERN  arch/x86/boot/compressed/vmlinux.bin.xz
+  CC      arch/x86/boot/compressed/misc.o
+  MKPIGGY arch/x86/boot/compressed/piggy.S
+  AS      arch/x86/boot/compressed/piggy.o
+  LD      arch/x86/boot/compressed/vmlinux
+  ZOFFSET arch/x86/boot/zoffset.h
+  OBJCOPY arch/x86/boot/vmlinux.bin
+  AS      arch/x86/boot/header.o
+  LD      arch/x86/boot/setup.elf
+  OBJCOPY arch/x86/boot/setup.bin
+  BUILD   arch/x86/boot/bzImage
+Kernel: arch/x86/boot/bzImage is ready  (#193)
+BUILD_RC=0

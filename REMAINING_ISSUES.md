@@ -4,7 +4,7 @@
 
 The authoritative checkpoint is branch `zcode/parallel-lib-batch-20261205`. Two scopes must not be conflated:
 
-- the historical file-level evidence matrix records **171 corrected non-test implementation rows verified in narrow x86-64 Linux 7.3.7 QEMU/KUnit scopes** (legacy accounting said 172 by miscounting one test harness), with **65,768 C/header/assembly implementation files still NOT_STARTED** only as the derived 2026-12-23 batch-0154 complement. The inventory file is itself stale: the current jsonl counts 165 `VERIFIED` and 65,775 `NOT_STARTED`, leaves 14 corrected matrix implementation rows marked `NOT_STARTED`, and marks 8 test rows `VERIFIED` (`evidence/session-closure-20261228/inventory-status-drift-audit.txt`); 30,153 inventory rows are upstream Rust or otherwise outside the C/header/assembly migration count. This is historical validation evidence, not current paradigm state: a 2026-12-28 content audit found 107 of those 171 rows now hold byte-exact object-level transcription payloads and only 64 retain source-level content (`evidence/session-closure-20261228/matrix-paradigm-drift-audit.txt`);
+- the historical file-level evidence matrix records **171 corrected non-test implementation rows verified in narrow x86-64 Linux 7.3.7 QEMU/KUnit scopes** (legacy accounting said 172 by miscounting one test harness), with **65,768 C/header/assembly implementation files still NOT_STARTED** only as the derived 2026-12-23 batch-0154 complement. The inventory jsonl drift recorded at that closure (`evidence/session-closure-20261228/inventory-status-drift-audit.txt`) was reconciled on 2026-12-29 — the jsonl now counts 191 `VERIFIED` and 65,749 `NOT_STARTED` with the 26 evidence-backed rows flipped and `lib/hweight.c` deliberately left unflipped as compile-only evidence (`evidence/debt-closure-20261229/inventory-reconciliation-evidence.txt`); 30,153 inventory rows are upstream Rust or otherwise outside the C/header/assembly migration count. This is historical validation evidence, not current paradigm state: a 2026-12-28 content audit found 107 of those 171 rows now hold byte-exact object-level transcription payloads and only 64 retain source-level content (`evidence/session-closure-20261228/matrix-paradigm-drift-audit.txt`);
 - the 2026-12-28 mass-validation manifest contains **709 rows with a `tier` key** (708 `source-level-genuine`, one `source-level-composition`), but that is not a validated-genuine count: 333 of those rows still carry `paradigm: object-level-transcription`, only 672 rows have explicit `validation_level`, 37 tier-tagged rows lack it (34 have older free-text `verification`; three have neither field), and one malformed duplicate `lzo1x_decompress_safe` row makes the row count different from distinct artifact-path count. `validation_level` is more informative than `tier`/`paradigm` but still incomplete and partly stale: 202 rows are exactly `byte-exact-transcription`, and object-level transcriptions embed oracle machine code rather than expressing the logic in source-level Rust. Metadata drift is severe enough that 198 of those 202 byte-exact rows are still labeled `paradigm: source-level-rust`; worse, 491 of the 708 rows tagged `tier: source-level-genuine` currently carry explicit object-level transcription headers. Artifact content determines the transcription class; `validation_level` is useful evidence when explicitly annotated but can itself be stale, and neither `paradigm` nor `tier` is reliable.
 
 Tree-wide definite content census: the paradigm/tier union has 732 distinct readable migration-era artifact paths, of which **491 carry explicit byte-exact object-level transcription headers**. Only 202 of those 491 are annotated exactly `byte-exact-transcription`; 289 retain stale validation labels. The other 241 artifacts are heterogeneous source-level/data-layout/test/support/empty artifacts, not a genuine-port count. Thus the transcription conversion is tree-wide and the exact current genuine total remains unknown pending semantic reclassification.
@@ -51,30 +51,42 @@ The following small `lib/` files look like easy leaf migrations but were analyze
 
 Iceman swarm leaf-draft batches produced drafts for several of these traps (`hweight`, `iomem_copy`, `list_debug`, `debug_info`, `stmp`). The drafts are volumetrically useful but validation-context-blind: batch candidate selection must start from objects actually linked in the validation kernel (`ls` the object in the build tree) before any implementation work.
 
-## Objtool residual (2026-12-23, batch 0155 follow-up)
+## Objtool UACCESS residual — RESOLVED 2026-12-29 (patch 0264)
 
-The cross-language user-access migration family (usercopy/iov_iter/userstr begin-helpers) required objtool safe-listing — fixed architecturally in patch 0155. Residual open research remains, but the older "6 altinstr warnings" count is stale. The 2026-12-28 vmlinux link emits seven UACCESS diagnostics: three `rust_helper_{copyio,iov,userstr}_user_read_access_begin+0x4: call to __access_ok() with UACCESS enabled`, three `.altinstr_replacement` redundant UACCESS disables, and one `.altinstr_replacement` recursive UACCESS enable. A separate `file already has .ibt_endbr_seal, skipping` objtool note is not part of the UACCESS class. It is unresolved whether these are an objtool false-positive class on cross-language alternative layouts or require deeper state-tracking repair. They are static-analysis hygiene only — runtime uaccess pairing is behaviorally proven by passing fault-injection KUnit tests under SMAP enforcement — and are known-non-blocking for the current boot gate. Investigate objtool's alt-group uaccess_stack tracking against clang-generated alternative layouts before claiming warning-free vmlinux validation for the uaccess family. Full audit chain in IMPLEMENTATION_LOG 2026-12-23 (0155-0156 entry); exact 2026-12-28 diagnostic extract in `evidence/session-closure-20261228/objtool-uaccess-warning-evidence.txt`.
+**Resolved.** The seven 2026-12-28 UACCESS diagnostics (three `call to __access_ok() with UACCESS enabled` in the begin helpers, three `.altinstr_replacement` redundant UACCESS disables from the end helpers' replacement `clac`, one recursive enable from the masked begin helper's replacement `stac`) were root-caused as benign migration/tooling-model artifacts, not upstream warnings and not guest-memory correctness bugs: (1) patch 0155 had mis-listed the four begin helpers in `uaccess_safe_builtin[]`, whose "entered with UACCESS already enabled" semantics seeded validation inside a phantom window; (2) the standalone end helpers' correct bare `clac` is invisible-to-objtool paired with a `stac` that executes across the language boundary. Series patch `0264-objtool-uaccess-edge.patch` removes the 0155 mis-listing and classifies the helpers as precise cross-language edge functions: begin helpers validate with the default disabled entry state — so access_ok-before-`stac` ordering and no-calls-inside-the-window are still enforced exactly as if inlined — with only the return-edge diagnostic suppressed; end helpers suppress only the redundant-disable diagnostic while a return with UACCESS still enabled keeps full force. Validation: zero UACCESS diagnostics in the 2026-12-29 full rebuild, zero rustc warnings, boot gate 651/651 KUnit with `INITRAMFS_ALIVE`/`INITRAMFS_TESTS_COMPLETE` and zero failure patterns. Full verdict chain: `evidence/debt-closure-20261229/objtool-uaccess-fix-evidence.txt`. The separate `file already has .ibt_endbr_seal, skipping` note is a benign duplicate-annotation skip (section inherited from already-annotated input objects; sealing unaffected), remains as the single objtool line in the build log, and is documented in the same evidence file.
 
-## Oracle-emission rustc attribute warnings (known-non-blocking, future-hard-error risk)
+## Oracle-emission rustc attribute warnings — RESOLVED 2026-12-29
 
-`kernel-rust/mm/vma_exec.c.rs` lines 254-255 are one visible instance of a broader
-oracle-emission hygiene class: exported `mmap_write_unlock` carries both
-`#[inline(always)]` and `#[inline(never)]`. rustc 1.100.1 emits two warnings there:
-`#[inline]` is ignored on externally exported functions, and the duplicate/
-contradictory inline attribute is a previously-accepted form being phased out.
-The object still compiles and the oracle interface remains MATCH, so this is
-non-blocking for the current validation gate.
-
-Do not treat this as vma_exec-only. A scan of the 2026-12-28 validation build
-found 14 exported-inline-ignore warnings across 9 files, 20 duplicate-inline
-future-hard-error warnings across 11 files, and 4 `#[no_mangle]`+`#[export_name]`
-combination warnings across 3 files. The class must be swept before the pinned
-rustc moves forward or before claiming warning-free Rust compilation. Evidence:
-`evidence/session-closure-20261228/rustc-attribute-warning-evidence.txt`.
+**Resolved.** The class was swept tree-wide on 2026-12-29. A full scan of all
+26,622 kernel-rust files corrected the incremental-log counts: the complete
+population was 26 contradictory/duplicate inline-attribute sites in 14 files
+(not 20 in 11), 9 `#[no_mangle]`+`#[export_name]` redundant pairs in 5 files
+(not 4 in 3), and zero standalone exported-inline sites — every exported-inline
+warning was the first member of a contradictory pair, not an independent class.
+Key rustc 1.100.1 semantics established empirically: in a contradictory pair the
+first attribute is effective and the second an unused duplicate; despite the
+warning text, `inline(always)`/`inline` on an exported function still drives
+inlining into in-crate callers (the warning only means it does not suppress
+standalone export emission); a single `#[inline(never)]` on an exported function
+is honored and warning-free; no warning-free inlining directive exists for
+exported renditions. Adjudication: both attributes removed from the 20
+contradictory-pair sites (the pair is a sweep artifact; removal is behaviorally
+exact — inlining reverts to optimizer discretion), duplicate copies removed from
+the 7 never+never sites (including a duplicated `#[no_mangle]` in
+decompress_bunzip2's `nofill`), and `#[no_mangle]` removed from the 9 redundant
+`export_name` pairs. The 215 warning-free single-`#[inline(never)]` exported
+functions were deliberately not touched. All 19 files are source-level
+artifacts, not byte-exact transcriptions. Per-unit verification through exact
+kbuild `.cmd` recipes: 12/19 objects byte-identical after editing; 5 differ only
+in caller-side inlining decisions (semantically neutral, all exports and
+relocations unchanged); 2 differ only in panic-location line-number constants
+correct-by-construction for the edited sources. Full gate: 2026-12-29 rebuild
+with **zero rustc warnings of any kind** (previously 38+), boot 651/651 KUnit
+with zero failure patterns. Full analysis: `evidence/debt-closure-20261229/rustc-attribute-hygiene-evidence.txt`.
 
 ## Not yet complete
 
-- Inventory status metadata is unreconciled: 65,768 is only the derived batch-0154 NOT_STARTED complement, while the current jsonl actually has 65,775 `NOT_STARTED` and 165 `VERIFIED` rows and leaves 14 corrected matrix implementation rows unflipped. Treat the inventory as stale accounting, not proof of presence or absence of a current genuine implementation; the exact genuine total remains unknown pending semantic reclassification.
+- Inventory status metadata was reconciled on 2026-12-29 (`evidence/debt-closure-20261229/inventory-reconciliation-evidence.txt`): 26 audit-listed rows (13 implementation + 13 test) whose matrix rows record `VERIFIED in recorded narrow scope` were flipped in the jsonl, and `tools/regenerate_inventory_summary.py` now derives `data/rust_migration_targets_summary.json` purely from the jsonl (191 `VERIFIED` / 65,749 `NOT_STARTED` / 30,153 `NOT_APPLICABLE` of 96,093 rows; the stale summary's internal inconsistencies are eliminated). One audit-listed row, `lib/hweight.c`, was deliberately NOT flipped: it is the matrix's only `COMPILE-VERIFIED (platform ceiling)` row — compile/link/export-matrix evidence with runtime validation platform-inaccessible — a weaker evidence class than every VERIFIED row. `migration_status` remains historical validation accounting tied to the matrix evidence chain, not a current genuine-port or paradigm census; the exact genuine total remains unknown pending semantic reclassification.
 - No core kernel, memory-management, scheduler, filesystem, networking, driver, security, virtualisation, or architecture subsystem has been migrated as a subsystem at the genuine source-level Rust bar. Byte-exact transcription closure of config-enabled non-`arch/` C units is scaffolding/oracle coverage and does not change this subsystem-migration status.
 - Verification is limited primarily to x86-64 and small KUnit-oriented configurations; other architectures, broad distro configurations, production workloads, and full-system interoperability remain untested.
 - Many verified leaf files used forced-link or narrowly configured KUnit validation because their upstream Kconfig symbols are not selected in the gate configuration. Real `=y/m` link paths, module loading, downstream consumers, and broad ABI coverage remain open for those files.

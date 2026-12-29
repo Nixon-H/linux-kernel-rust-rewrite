@@ -1,0 +1,60 @@
+Manifest/reconstruction metadata audit — findings and repairs
+=============================================================
+Date: 2026-12-29. Context: series/manifest metadata correctness investigation
+for patch 0264 plus the 19 attribute-hygiene artifact edits.
+
+REPAIRS PERFORMED IN THIS SESSION
+---------------------------------
+1. tools/reconstruct_baseline.py crashed unconditionally on the 2026-12-28
+   mass-validation manifest: 25,941 coverage-only transcription artifacts
+   carry integrated_path=None (one row lacks the key entirely) because they
+   are oracle/inventory material never integrated into the migration tree.
+   The copy/verify loops now skip them explicitly and the summary reports
+   coverage_only_rows_skipped; unique_hashes tolerates the one malformed
+   sha256-less duplicate row. The crash was pre-existing and independent of
+   this session's edits — the tool had never successfully audited the
+   post-mass-transcription manifest.
+2. data/current-verified-manifest.json patch_series: appended
+   0264-objtool-uaccess-edge.patch (now 234 entries, matching the series
+   file).
+3. Artifact hash refresh. The reconstruction audit exposed 104 canonical
+   artifact hash mismatches, of which NONE were this session's 19 edited
+   files (those hashes were updated when edited). Investigation:
+   - 102/104: the migration tree bytes are identical to the repo bytes
+     (tree==repo) while the manifest recorded superseded hashes — pure
+     bookkeeping drift from post-manifest artifact commits (the struct-layout
+     repair, bsearch, byteverify-closure and header-divergence commits edited
+     artifacts without regenerating the manifest). Hashes updated to the
+     validated tree==repo bytes; mechanical truth-recording, no content
+     decision involved.
+   - kernel-rust/lib/lzo/lzo1x_decompress_safe.c.rs: the integrated duplicate
+     row's hash was equally stale (tree==repo confirmed) and was updated.
+     The second, malformed duplicate row (no integrated_path, no sha256)
+     is the documented pre-existing malformation and was NOT touched.
+
+lib/ctype THREE-WAY DRIFT — ADJUDICATED AND REPAIRED IN THIS SESSION
+--------------------------------------------------------------------
+Initial reconstruction state: manifest sha256 1685e94b…, repo artifact
+c51c1838…, migration tree file c069d78f… — three distinct contents. Mechanism
+identified: wave-13 commit 6c937710 removed the module! glue pattern including
+the dead `struct CtypeModule;` unit-struct declaration from the repo artifact,
+but the migration-tree copy was never resynced and still carried it (two extra
+lines at the export site). Adjudication: the repo artifact is canonical — the
+declaration is dead code post-glue-removal — so the tree copy was resynced
+from the repo artifact. Per-unit compile verification through the exact kbuild
+`.cmd` recipe: warning-free, object size and complete symbol table unchanged,
+total object difference confined to 4 bytes of panic/line metadata
+correct-by-construction for the two-line shift. The manifest hash was updated
+to the canonical bytes, the kernel was relinked, and the boot gate was re-run
+(see boot-debt-closure.audit — final run after the ctype resync; both pre- and
+post-ctype boots pass 651/651).
+
+POST-REPAIR RECONSTRUCTION STATE
+--------------------------------
+Final audit after all repairs: **PASS**. 234 patches applied with the
+expected-failure list exactly matching the eight documented overlapping-anchor
+patches; 725 canonical artifacts copied, 726 integrated artifact rows verified
+byte-exact; 140/140 integration control files verified; 712/712 deleted C
+sources verified absent; 2/2 explicit decompressor boundary files verified;
+25,941 coverage-only rows correctly skipped; zero canonical hash mismatches;
+zero in-tree rejects.
