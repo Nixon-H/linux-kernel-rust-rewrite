@@ -4244,3 +4244,194 @@ per wave, but at most one synchronization/per-CPU/environment-sensitive unit
 per wave until per-CPU targeted in-kernel evidence and ordered-export/localization
 automation improve.  `lib/rbtree` remains too large to mix with such a unit;
 `lib/cpumask` should be treated as the wave's environment-sensitive budget.
+
+## 2026-12-29 — Source-level re-upgrade wave 2: rbtree, int_pow, int_sqrt, gcd
+
+### Batch selection and config-active triage
+
+The second follow-on wave converted `lib/rbtree` plus the tiny pure units
+`lib/math/int_pow`, `lib/math/int_sqrt`, and `lib/math/gcd` from explicit
+byte-exact object transcriptions into genuine source-level Rust.  Unlike the
+wave-1 hweight mistake, config-active linkage was checked before conversion:
+all four objects are members of the active x86 built-in archive population,
+and their direct upstream test objects are linked in the validation kernel.
+`lib/interval_tree` was deliberately not added; rbtree consumed the wave's
+high-risk structural/synchronization budget.
+
+### `lib/rbtree`
+
+`kernel-rust/lib/rbtree.c.rs` is now a genuine Rust implementation of the
+complete upstream object surface: insertion rebalancing, non-augmented erase,
+the exported augmented insertion/rebalancing entry points, linked-node erase,
+forward/backward iteration, replacement and RCU replacement, and postorder
+iteration.  The port preserves exact parent/color packing, rotation statement
+order, erase successor cases, red/black recase decisions, traversal edge
+behavior, and `rb_node`/`rb_root`/linked-node ABI layouts through compile-time
+assertions.
+
+The lockless-publication surface was treated as part of the logic rather than
+as an implementation detail.  Child-link stores that upstream performs with
+`WRITE_ONCE` use raw volatile single-copy pointer writes, avoiding both helper
+shims and transient Rust unique references into intrusive tree storage.  RCU
+replacement publication uses a compiler barrier plus a volatile single-copy
+store, matching the active x86 release-ordering composition; weak-architecture
+release semantics remain outside this x86 validation scope.  No
+`rust_helper_atomic_*` or other helper symbol is introduced.
+
+Exact-name `__rb_rotate_set_parents` is emitted and then localized by the
+generated objcopy machinery, matching its oracle-local binding.  The eleven
+`.export_symbol` records are emitted from one assembly item in exact oracle
+order with exact plain/GPL license bytes.  The private implementation helpers
+are `#[inline(always)]`, so the dummy non-augmented callbacks are optimized
+out rather than becoming extra runtime calls, while the exported augmented
+entry points retain their callback-indirect composition.
+
+A final source audit restored the upstream `tmp = successor` propagate start
+assignment in two-child erase even though the non-augmented dummy propagate
+callback makes that value unobservable in `rb_erase`; source-level exactness
+is not limited to observable behavior.  The same audit replaced transient
+field references in publication helpers with raw volatile writes.  This final
+source correction compiled to a byte-identical standalone object, and the
+final bzImage hash is unchanged from the booted/stressed image, so the runtime
+evidence below applies exactly to the final artifact.
+
+Validation: exact compile CLEAN; integrated oracle-interface MATCH with zero
+missing/extra semantic symbols, zero binding mismatches, and zero shim
+contamination; correct LOCAL `__rb_rotate_set_parents`; exact 11-export
+order/count/license.  The adversarial host differential harness executed
+**16,341,080 checks, 0 failures**.  It links the renamed pristine oracle and
+genuine object together and compares complete topology, parent indexes,
+colors, child pointers, traversal sequences, stale erased-node link state,
+linked-node chain state, and augmentation values after operations.  Input
+classes include deterministic insertion/erase matrices, deep ascending and
+descending trees, legal duplicate-adjacent keys, randomized interleavings,
+erase-during-forward/backward-iteration with prefetched cursors, ordinary and
+RCU replacement including root/leaf/deep victims, postorder iteration with
+backing-memory invalidation after cursor advance, linked-node randomized
+operations, and augmented insertion/erasure.  Augmented coverage compares the
+exact rotate/copy/propagate event streams and final max-subtree values, not
+merely final tree shape.
+
+### Tiny math units
+
+`kernel-rust/lib/math/int_pow.c.rs` is a direct binary-exponentiation port
+with explicit wrapping `u64` arithmetic.  `kernel-rust/lib/math/int_sqrt.c.rs`
+is a direct shift-and-subtract port, including the exact nonzero-domain
+`__fls` composition and even power-of-four initial mask; the x86-64 active
+config correctly has no separate `int_sqrt64` object surface.
+`kernel-rust/lib/math/gcd.c.rs` preserves both upstream binary-GCD and
+even/odd fallback state machines.  In the active no-`CONFIG_JUMP_LABEL`
+layout it emits global four-byte `efficient_ffs_key` initialized to one and
+tests it through a volatile enabled-count load exactly as the oracle does.
+Manual swap/shift composition avoids introducing compiler panic paths; final
+objects have zero undefined semantic symbols.
+
+Validation: all three compile CLEAN and have integrated oracle-interface
+MATCH with zero missing/extra semantic symbols, zero binding mismatches, and
+zero shim contamination.  The combined host differential executed:
+
+```text
+int_pow differential: checks=201672 failures=0
+int_sqrt differential: checks=200970 failures=0
+gcd differential: checks=219688 failures=0
+math differential total: checks=622330 failures=0
+```
+
+The math harness covers edge cases, powers and power neighborhoods, high-bit
+and wrapping inputs, common-factor constructions, zero pairs, and deterministic
+pseudo-random inputs.  It toggles both copies of `efficient_ffs_key` through
+positive, zero, negative, and non-one positive states so both gcd branches are
+differentially executed.
+
+### Byteverify classification and export metadata
+
+Strict byteverify remains a divergence classifier rather than the correctness
+gate.  Final expected differences are genuine compiler representation plus
+intentionally omitted dead `.discard.addressable` export-addressability
+metadata:
+
+- rbtree: `.text` 2227 vs 2234, relocations 23 vs 20;
+- int_pow: `.text` 34 vs 50, relocations 2 vs 1;
+- int_sqrt: `.text` 58 vs 74, relocations 2 vs 1;
+- gcd: `.text` 180 vs 230, relocations 3 vs 2.
+
+For the three single-export math units the relocation delta is exactly the
+discarded export metadata record.  rbtree omits eleven dead discard records
+but carries eight same-object local relocation records to localized
+`__rb_rotate_set_parents` that the C assembler resolved without relocations,
+plus the shared `rb_erase` call; the export relocation sequence itself is
+identical.  Exact ordered export records and license bytes are archived in
+`evidence/source-reupgrade-wave2-20261229/export-metadata-evidence.txt`.
+
+### Integrated build, boot, and stress validation
+
+The final incremental kernel build completed with `BUILD_RC=0`
+(`Kernel: arch/x86/boot/bzImage is ready (#193)`).  The only diagnostic is the
+already documented benign objtool duplicate `.ibt_endbr_seal` line; all four
+Rust unit compiles themselves are warning-free.  Final bzImage sha256 is
+`6fa17c2c97e1222c0a60b293363466ffd191c88d2ed9d47ea17672b7a254b235`.
+
+Baseline QEMU validation passed with the unchanged pilot population:
+
+```text
+initramfs_alive=1
+initramfs_tests_complete=1
+top_level_ok_suites=88
+kunit_pass=651
+kunit_fail=0
+kunit_skip=7
+kunit_total=658
+Kernel panic/BUG/WARNING/Oops/not ok/Call Trace/RIP/general protection: all zero
+```
+
+The upstream rbtree boot selftest printed its normal non-augmented and
+augmented performance stages with no correctness diagnostic.  Direct math
+KUnit suites passed against the Rust implementations: gcd 11/11, int_pow 9/9,
+and int_sqrt 21/21.  A quick two-CPU stress battery on the same final bzImage
+hash also passed: `status=PASS`, qemu rc 0, 11 tests started, 10 unique passed
+tests plus expected harness skips, zero stress failures, `activated_cpus=2`,
+clean shutdown, zero kernel-anomaly lines, and the same 88/651/0/7/658 KUnit
+population.  Machine evidence is archived in
+`evidence/source-reupgrade-wave2-20261229/`.
+
+### Bookkeeping outcome and cost observations
+
+The semantic taxonomy is now **226 integrated genuine source-level
+implementation artifacts** (**220** production-only excluding the six KUnit
+framework implementation units), **479 integrated explicit byte-exact
+transcription artifacts**, and the unchanged residual taxonomy, totaling 726
+integrated artifacts exactly.  Manifest rows still labeled
+`byte-exact-transcription` number 481 because the same two coverage-only rows
+remain outside the integrated taxonomy.  The manifest legacy rollup is 226
+`source-level-genuine-validated` and 26,415 object-level-transcription rows
+inventory-wide.
+
+Manifest consistency was again verified without a full reconstruction copy
+because root filesystem free space remains about 6.4 GiB.  The cheap invariant
+passed: exactly 26,666 rows in HEAD and current manifests, exactly the four
+intended artifact rows changed, only the intended summary rollup/note changed
+outside artifact rows, zero unchanged-row metadata drift, zero duplicate
+artifact paths, all 26,666 canonical artifact files present with zero sha256
+mismatches, byte-identical migration-tree copies for all four wave sources,
+and a post-wave export-order scan with no wave row among the mismatch
+population.  This is recorded in
+`evidence/source-reupgrade-wave2-20261229/manifest-consistency.txt`; the
+skipped full reconstruction audit remains explicit debt/scope, not silently
+claimed.
+
+Wave-cost observations further refine sizing:
+
+- rbtree is a high-risk structural unit even though it has no semantic externs:
+  exact rotation ordering, successor propagation state, augmented callback
+  positions, lockless publication, RCU ordering, localization, and eleven-record
+  export ordering all interact;
+- adversarial differential evidence for rbtree must compare event streams and
+  complete topology, not just operation results or red/black invariants;
+- tiny wrapping arithmetic units are cheap once the pinned-overflow/no-panic
+  discipline is mechanized, but rustc can silently introduce shift-overflow
+  panic references if exact valid-domain shifts are not written explicitly;
+- config-dependent static data such as gcd's `efficient_ffs_key` must be part
+  of interface/layout validation and differential state control, not treated
+  as an implementation detail;
+- `lib/interval_tree` should remain a separate wave candidate rather than being
+  mixed with another rbtree-class structural unit.

@@ -1,0 +1,114 @@
+memory-ordering evidence excerpts
+write_once/rcu helper source lines:
+   165	        (*rb).__rb_parent_color = (*rb).__rb_parent_color.wrapping_add(RB_BLACK);
+   166	    }
+   167	}
+   168
+   169	/// Store one child/root pointer with upstream `WRITE_ONCE()` semantics.
+   170	///
+   171	/// # Safety
+   172	///
+   173	/// `slot` must be valid for writing one naturally aligned node pointer, and
+   174	/// all concurrent accesses must use LKMM-compatible atomic operations.
+   175	#[inline(always)]
+   176	unsafe fn write_once_node(slot: *mut *mut rb_node, value: *mut rb_node) {
+   177	    // SAFETY: the caller supplies a valid aligned slot. A volatile single-copy
+   178	    // pointer store is exactly upstream WRITE_ONCE() on this naturally aligned
+   179	    // word and requires no helper or panic-capable runtime path.
+   180	    unsafe {
+   181	        core::ptr::write_volatile(slot, value);
+   182	    }
+   183	}
+   184
+   185	/// Store one child/root pointer with `rcu_assign_pointer()` semantics.
+   186	///
+   187	/// # Safety
+   188	///
+   189	/// `slot` must be valid for writing one naturally aligned node pointer, and
+   190	/// readers/concurrent writers must obey the upstream RCU publication contract.
+   191	#[inline(always)]
+   192	unsafe fn rcu_assign_node(slot: *mut *mut rb_node, value: *mut rb_node) {
+   193	    // SAFETY: the caller supplies a valid aligned slot. x86 release
+   194	    // publication is a compiler-ordered volatile single-copy store: the empty
+   195	    // inline assembly is the compiler barrier (not a helper), and the volatile
+   196	    // pointer store is the upstream smp_store_release/WRITE_ONCE machine
+   197	    // operation on x86.
+   198	    unsafe {
+   199	        core::arch::asm!("");
+   200	        core::ptr::write_volatile(slot, value);
+   201	    }
+   202	}
+   203
+   204	/// Upstream `__rb_change_child()` helper.
+   205	///
+rb_replace_node integrated disassembly:
+00000000000007f0 <rb_replace_node>:
+ 7f0:	endbr64
+ 7f4:	mov    (%rdi),%rax
+ 7f7:	mov    0x8(%rdi),%rcx
+ 7fb:	mov    0x10(%rdi),%r8
+ 7ff:	mov    %r8,0x10(%rsi)
+ 803:	mov    %rcx,0x8(%rsi)
+ 807:	mov    %rax,(%rsi)
+ 80a:	mov    0x10(%rdi),%rcx
+ 80e:	test   %rcx,%rcx
+ 811:	je     820 <rb_replace_node+0x30>
+ 813:	mov    (%rcx),%r8
+ 816:	and    $0x1,%r8d
+ 81a:	add    %rsi,%r8
+ 81d:	mov    %r8,(%rcx)
+ 820:	and    $0xfffffffffffffffc,%rax
+ 824:	mov    0x8(%rdi),%rcx
+ 828:	test   %rcx,%rcx
+ 82b:	je     83a <rb_replace_node+0x4a>
+ 82d:	mov    (%rcx),%r8
+ 830:	and    $0x1,%r8d
+ 834:	add    %rsi,%r8
+ 837:	mov    %r8,(%rcx)
+ 83a:	test   %rax,%rax
+ 83d:	je     84a <rb_replace_node+0x5a>
+ 83f:	cmp    %rdi,0x10(%rax)
+ 843:	je     84e <rb_replace_node+0x5e>
+ 845:	mov    %rsi,0x8(%rax)
+ 849:	ret
+ 84a:	mov    %rsi,(%rdx)
+ 84d:	ret
+ 84e:	mov    %rsi,0x10(%rax)
+ 852:	ret
+
+rb_replace_node_rcu integrated disassembly:
+0000000000000853 <rb_replace_node_rcu>:
+ 853:	endbr64
+ 857:	push   %rax
+ 858:	mov    (%rdi),%rax
+ 85b:	mov    0x8(%rdi),%rcx
+ 85f:	mov    0x10(%rdi),%r8
+ 863:	mov    %r8,0x10(%rsi)
+ 867:	mov    %rcx,0x8(%rsi)
+ 86b:	mov    %rax,(%rsi)
+ 86e:	mov    0x10(%rdi),%rcx
+ 872:	test   %rcx,%rcx
+ 875:	je     884 <rb_replace_node_rcu+0x31>
+ 877:	mov    (%rcx),%r8
+ 87a:	and    $0x1,%r8d
+ 87e:	add    %rsi,%r8
+ 881:	mov    %r8,(%rcx)
+ 884:	and    $0xfffffffffffffffc,%rax
+ 888:	mov    0x8(%rdi),%rcx
+ 88c:	test   %rcx,%rcx
+ 88f:	je     89e <rb_replace_node_rcu+0x4b>
+ 891:	mov    (%rcx),%r8
+ 894:	and    $0x1,%r8d
+ 898:	add    %rsi,%r8
+ 89b:	mov    %r8,(%rcx)
+ 89e:	test   %rax,%rax
+ 8a1:	je     8af <rb_replace_node_rcu+0x5c>
+ 8a3:	cmp    %rdi,0x10(%rax)
+ 8a7:	je     8b4 <rb_replace_node_rcu+0x61>
+ 8a9:	mov    %rsi,0x8(%rax)
+ 8ad:	jmp    8b8 <rb_replace_node_rcu+0x65>
+ 8af:	mov    %rsi,(%rdx)
+ 8b2:	jmp    8b8 <rb_replace_node_rcu+0x65>
+ 8b4:	mov    %rsi,0x10(%rax)
+ 8b8:	pop    %rax
+ 8b9:	ret

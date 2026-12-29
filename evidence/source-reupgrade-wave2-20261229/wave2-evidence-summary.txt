@@ -1,0 +1,49 @@
+source-reupgrade wave2 evidence summary
+=======================================
+
+Units: lib/rbtree, lib/math/int_pow, lib/math/int_sqrt, lib/math/gcd.
+All four are config-active members of the x86 built-in archive population.
+
+Compile/interface gates
+-----------------------
+All four exact-kbuild rustc compilations: CLEAN, zero rustc warnings.
+All four integrated oracle-interface comparisons: MATCH, zero missing/extra semantic symbols, zero binding mismatches, zero rust_helper_* contamination.
+rbtree exact-name __rb_rotate_set_parents is LOCAL in the integrated object via rust-localize/rbtree_rust.list.
+rbtree exports: 11/11 exact names, exact order, exact plain/GPL license bytes.
+math exports: int_pow GPL, int_sqrt plain, gcd GPL.
+gcd efficient_ffs_key: global four-byte data object initialized 01 00 00 00 in oracle and Rust.
+
+Differential gates
+------------------
+rbtree differential: checks=16341080 failures=0.
+int_pow differential: checks=201672 failures=0.
+int_sqrt differential: checks=200970 failures=0.
+gcd differential: checks=219688 failures=0.
+math differential total: checks=622330 failures=0.
+
+rbtree harness coverage: deterministic insertion/erase matrices; deep ascending/descending trees; duplicates; randomized interleavings; erase during forward/backward iteration; ordinary and RCU replacement; inorder/backward/postorder traversal; postorder backing-memory invalidation; linked-node operations; complete topology/color/parent/stale-link state; augmented rotate/copy/propagate event streams and max-subtree values.
+math harness coverage: edge/high-bit/wrapping/structured/random inputs; gcd positive/zero/negative/non-one-positive static-key states exercising binary and fallback branches.
+
+Byteverify divergence classification
+------------------------------------
+Strict byteverify is intentionally a representation classifier, not the correctness gate.
+rbtree: missing dead .discard.addressable; .text 2227 vs 2234; relocs 23 vs 20.
+int_pow: missing dead .discard.addressable; .text 34 vs 50; relocs 2 vs 1.
+int_sqrt: missing dead .discard.addressable; .text 58 vs 74; relocs 2 vs 1.
+gcd: missing dead .discard.addressable; .text 180 vs 230; relocs 3 vs 2.
+The single-export math relocation deltas are exactly dead export-addressability records. rbtree omits eleven dead discard records but has eight same-object local relocation records to localized __rb_rotate_set_parents plus the rb_erase call; export records are identical.
+
+Integrated/runtime gates
+------------------------
+Final build: BUILD_RC=0, bzImage #193 ready. Only the pre-existing benign objtool duplicate .ibt_endbr_seal line appears; unit compiles are warning-free.
+Final bzImage sha256: 6fa17c2c97e1222c0a60b293363466ffd191c88d2ed9d47ea17672b7a254b235.
+Boot: qemu_rc=124 after normal initramfs halt, initramfs_alive=1, initramfs_tests_complete=1, top_level_ok_suites=88, kunit_pass=651, kunit_fail=0, kunit_skip=7, kunit_total=658, zero scanned kernel failure patterns.
+Direct tests in boot: rbtree/augmented rbtree boot selftests execute normal stages; math-gcd 11/11; math-int_pow 9/9; math-int_sqrt 21/21.
+Quick smp2 stress: status=PASS, qemu_rc=0, tests_started=11, unique_passed_tests=10, stress_fail_lines=0, activated_cpus=2, kernel_anomaly_lines=0, same 88/651/0/7/658 KUnit population.
+
+Bookkeeping
+-----------
+Manifest rows updated exactly four: kind=c_source, paradigm=source-level-rust, tier=source-level-genuine, tier_upgrade_date=2026-12-29, validation_level=interface-oracle-match+differential-functional-verified+population-boot+spot-deep.
+Semantic taxonomy now: 226 integrated genuine source-level implementation artifacts (220 excluding six KUnit framework implementation units), 479 integrated explicit byte-exact transcriptions, unchanged residual classes, 726 integrated total.
+Manifest consistency: PASS; see manifest-consistency.txt.
+Export-order scan final: scanned=208 comparable=87 matches=57 mismatches=30 order_only=29 count_or_name=1; zero wave-row mismatches.

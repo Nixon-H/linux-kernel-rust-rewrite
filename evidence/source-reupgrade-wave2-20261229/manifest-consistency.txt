@@ -1,0 +1,20 @@
+wave2 manifest consistency audit
+scope: cheap invariant substitute for full reconstruction copy; root filesystem free space remains about 6.4 GiB
+row_count_head=26666 row_count_current=26666
+duplicate_artifact_paths=0
+changed_artifact_rows=kernel-rust/lib/math/gcd.c.rs,kernel-rust/lib/math/int_pow.c.rs,kernel-rust/lib/math/int_sqrt.c.rs,kernel-rust/lib/rbtree.c.rs
+changed_count=4 expected_count=4 exact_expected=True
+non_artifact_non_summary_metadata_equal=True
+summary_changed_keys=paradigm_rollup,rollup_note
+artifact_hash_rows=26666 missing=0 sha256_mismatches=0 bytes=3211456224
+tree_sync kernel-rust/lib/math/gcd.c.rs -> lib/math/gcd_rust.rs: byte_identical=True
+tree_sync kernel-rust/lib/math/int_pow.c.rs -> lib/math/int_pow_rust.rs: byte_identical=True
+tree_sync kernel-rust/lib/math/int_sqrt.c.rs -> lib/math/int_sqrt_rust.rs: byte_identical=True
+tree_sync kernel-rust/lib/rbtree.c.rs -> lib/rbtree_rust.rs: byte_identical=True
+paradigm_counts={'None': 25940, 'object-level-transcription': 483, 'source-level-rust': 243}
+tier_source_level_genuine=226
+byte_exact_label_rows=481
+upgraded_validation_rows=10
+summary_rollup={"object-level-transcription": 26415, "source-level-genuine-validated": 226, "source-level-rust": 4, "source-level-rust-unvalidated": 21}
+export_scan scanned=208 comparable=87 matches=57 mismatches=30 wave_mismatches=0
+RESULT PASS: exactly four intended artifact rows changed; zero unchanged-row metadata drift; all canonical artifact hashes match; tree copies byte-identical; export scan adds no wave mismatch

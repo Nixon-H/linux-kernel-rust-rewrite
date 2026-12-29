@@ -1,66 +1,132 @@
-// SPDX-License-Identifier: GPL-2.0
-//! fs/gcd — byte-exact object-level Rust transcription.
+// SPDX-License-Identifier: GPL-2.0-only
+//! Genuine source-level Rust port of Linux 7.3.7 `lib/math/gcd.c`.
 //!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+//! Active configuration facts: `CONFIG_CPU_NO_EFFICIENT_FFS` is absent and
+//! `CONFIG_JUMP_LABEL` is not enabled.  The object therefore contains both
+//! upstream GCD state machines, a globally visible four-byte
+//! `efficient_ffs_key` initialized to one, and the fallback static-branch test
+//! `atomic_read(&key.enabled) > 0`.  The key is represented with the exact
+//! bindgen static-key layout, and the branch is a volatile scalar load rather
+//! than a helper call.  Compiler-generated `.discard.addressable` metadata in
+//! the C oracle is dead link-discarded export expansion noise and is
+//! intentionally not reproduced.
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".globl gcd",
-    ".type gcd,@function",
-    "gcd:",
-    ".size gcd,0xb4",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xf8,0x48,0x09,0xf0,0x48,0x85,0xff,0x0f,0x84,0xa0",
-    ".byte 0x00,0x00,0x00,0x48,0x85,0xf6,0x0f,0x84,0x97,0x00,0x00,0x00,0x8b,0x15,0x00,0x00",
-    ".byte 0x00,0x00,0x85,0xd2,0x7e,0x41,0xf3,0x48,0x0f,0xbc,0xce,0x48,0xd3,0xee,0x48,0x83",
-    ".byte 0xfe,0x01,0x74,0x0e,0xf3,0x48,0x0f,0xbc,0xcf,0x48,0xd3,0xef,0x48,0x83,0xff,0x01",
-    ".byte 0x75,0x0a,0x48,0x89,0xc2,0x48,0xf7,0xda,0x48,0x21,0xd0,0xc3,0x48,0x39,0xf7,0x75",
-    ".byte 0x0c,0xf3,0x48,0x0f,0xbc,0xc8,0x48,0x89,0xf0,0x48,0xd3,0xe0,0xc3,0x73,0x03,0x48",
-    ".byte 0x87,0xf7,0x48,0x29,0xf7,0xeb,0xcd,0x48,0x89,0xc2,0x48,0xf7,0xda,0x48,0x21,0xd0",
-    ".byte 0x48,0x85,0xc6,0x75,0x05,0x48,0xd1,0xee,0xeb,0xf6,0x48,0x39,0xc6,0x75,0x2a,0xc3",
-    ".byte 0x48,0x39,0xc7,0x74,0x2e,0x48,0x39,0xf7,0x74,0x26,0x72,0x03,0x48,0x87,0xfe,0x48",
-    ".byte 0x29,0xfe,0x48,0x89,0xf2,0x48,0xd1,0xea,0x48,0x85,0xd0,0x74,0x03,0x48,0x01,0xfa",
-    ".byte 0x48,0x89,0xfe,0x48,0x89,0xd7,0x48,0xd1,0xef,0x48,0x85,0xc7,0x74,0xf8,0xeb,0xd0",
-    ".byte 0x48,0x89,0xf8,0xc3",
-    ".reloc 0x1e,R_X86_64_PC32,efficient_ffs_key-0x4",
-    ".popsection",
-);
+use kernel::bindings;
+use kernel::ffi::c_ulong;
+use kernel::prelude::*;
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".p2align 2",
-    ".globl efficient_ffs_key",
-    ".type efficient_ffs_key,@object",
-    "efficient_ffs_key:",
-    ".size efficient_ffs_key,0x4",
-    ".byte 0x01,0x00,0x00,0x00",
-    ".popsection",
-);
+const _: () = assert!(core::mem::size_of::<bindings::static_key_true>() == 4);
+const _: () = assert!(core::mem::align_of::<bindings::static_key_true>() == 4);
+const _: () = assert!(core::mem::offset_of!(bindings::static_key_true, key) == 0);
+const _: () = assert!(core::mem::offset_of!(bindings::static_key, enabled) == 0);
+const _: () = assert!(core::mem::offset_of!(bindings::atomic_t, counter) == 0);
+const _: () = assert!(core::mem::size_of::<c_ulong>() == core::mem::size_of::<usize>());
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
+/// Upstream `DEFINE_STATIC_KEY_TRUE(efficient_ffs_key)` in the active
+/// no-`CONFIG_JUMP_LABEL` layout.  Although the Rust item is private, the
+/// exact-name C ABI object is intentionally global because upstream declares
+/// the key extern in `include/linux/gcd.h`.
+#[export_name = "efficient_ffs_key"]
+static mut EFFICIENT_FFS_KEY: bindings::static_key_true = bindings::static_key_true {
+    key: bindings::static_key {
+        enabled: bindings::atomic_t { counter: 1 },
+    },
+};
 
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
-    "__export_symbol_gcd:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,gcd+0x0",
-    ".popsection",
-);
+/// Active-config `static_branch_likely(&efficient_ffs_key)` composition.
+#[inline(always)]
+fn efficient_ffs_branch() -> bool {
+    // SAFETY: `EFFICIENT_FFS_KEY` is live static storage for the lifetime of
+    // the kernel. A volatile 32-bit load is upstream's no-jump-label
+    // `atomic_read()`/READ_ONCE composition for the enabled counter.
+    unsafe {
+        core::ptr::read_volatile(core::ptr::addr_of!(
+            EFFICIENT_FFS_KEY.key.enabled.counter
+        )) > 0
+    }
+}
 
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_gcd_10,@object",
-    "__UNIQUE_ID_addressable_gcd_10:",
-    ".size __UNIQUE_ID_addressable_gcd_10,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,gcd+0x0",
-    ".popsection",
-);
+/// Upstream binary GCD implementation selected when efficient `__ffs` is
+/// available.  Inputs are nonzero, as guaranteed by the exported wrapper.
+#[inline(always)]
+fn binary_gcd(mut a: c_ulong, mut b: c_ulong) -> c_ulong {
+    let r = a | b;
+
+    b = b.wrapping_shr(b.trailing_zeros());
+    if b == 1 {
+        return r & r.wrapping_neg();
+    }
+
+    loop {
+        a = a.wrapping_shr(a.trailing_zeros());
+        if a == 1 {
+            return r & r.wrapping_neg();
+        }
+        if a == b {
+            return a.wrapping_shl(r.trailing_zeros());
+        }
+
+        if a < b {
+            let tmp = a;
+            a = b;
+            b = tmp;
+        }
+        a = a.wrapping_sub(b);
+    }
+}
+
+/// Calculate the greatest common divisor of two unsigned longs.
+///
+/// # Safety
+///
+/// This function has no pointer, lifetime, or synchronization contract beyond
+/// the upstream C ABI; it is marked `unsafe` solely to match the bindgen-visible
+/// kernel function type used by Rust-for-Linux export verification.
+#[export]
+pub unsafe extern "C" fn gcd(mut a: c_ulong, mut b: c_ulong) -> c_ulong {
+    let mut r = a | b;
+
+    if a == 0 || b == 0 {
+        return r;
+    }
+
+    if efficient_ffs_branch() {
+        return binary_gcd(a, b);
+    }
+
+    // Isolate lsbit of r.
+    r &= r.wrapping_neg();
+
+    while b & r == 0 {
+        b >>= 1;
+    }
+    if b == r {
+        return r;
+    }
+
+    loop {
+        while a & r == 0 {
+            a >>= 1;
+        }
+        if a == r {
+            return r;
+        }
+        if a == b {
+            return a;
+        }
+
+        if a < b {
+            let tmp = a;
+            a = b;
+            b = tmp;
+        }
+        a = a.wrapping_sub(b);
+        a >>= 1;
+        if a & r != 0 {
+            a = a.wrapping_add(b);
+        }
+        a >>= 1;
+    }
+}
+
+kernel::export_c_symbol_gpl!(gcd);

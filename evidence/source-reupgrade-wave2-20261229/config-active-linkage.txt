@@ -1,0 +1,34 @@
+config-active linkage evidence
+lib/lib.a rbtree member:
+/home/nixon/kernel-build-env/build/lib/rbtree_rust.o
+lib/built-in.a math members:
+/home/nixon/kernel-build-env/build/lib/math/gcd_rust.o
+/home/nixon/kernel-build-env/build/lib/math/int_pow_rust.o
+/home/nixon/kernel-build-env/build/lib/math/int_sqrt_rust.o
+direct upstream test objects in objtree archives:
+/home/nixon/kernel-build-env/build/lib/math/tests/gcd_kunit_rust.o
+/home/nixon/kernel-build-env/build/lib/math/tests/int_pow_kunit_rust.o
+/home/nixon/kernel-build-env/build/lib/math/tests/int_sqrt_kunit_rust.o
+/home/nixon/kernel-build-env/build/lib/rbtree_test_rust.o
+final vmlinux symbols:
+ffffffff811afbc0 T gcd
+ffffffff811afda0 T int_pow
+ffffffff811afdd4 T int_sqrt
+ffffffff812fb8a8 T __rb_erase_color
+ffffffff812fba87 T __rb_insert_augmented
+ffffffff812fbbe9 T rb_erase
+ffffffff812fbe9b T rb_erase_linked
+ffffffff812fbef5 T rb_first_postorder
+ffffffff812fbf1a T rb_insert_color
+ffffffff812fbff9 T rb_next
+ffffffff812fc02f T rb_next_postorder
+ffffffff812fc062 T rb_prev
+ffffffff812fc098 T rb_replace_node
+ffffffff812fc0fb T rb_replace_node_rcu
+ffffffff818a4f18 D efficient_ffs_key
+active config facts:
+CONFIG_NR_CPUS_RANGE_BEGIN=2
+CONFIG_NR_CPUS_RANGE_END=512
+CONFIG_NR_CPUS_DEFAULT=64
+CONFIG_NR_CPUS=2
+# CONFIG_JUMP_LABEL is not set

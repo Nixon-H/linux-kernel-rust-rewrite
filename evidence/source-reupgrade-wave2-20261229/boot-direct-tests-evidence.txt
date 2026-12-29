@@ -1,0 +1,59 @@
+final boot direct rbtree/math evidence
+199-test_parman: Priority array check successful
+200:rbtree testing
+201- -> test 1 (latency of nnodes insert+delete): 3846 cycles
+202- -> test 2 (latency of nnodes cached insert+delete): 5905 cycles
+203- -> test 3 (latency of inorder traversal): 673 cycles
+204- -> test 4 (latency to fetch first node)
+205-        non-cached: 13 cycles
+206-        cached: 0 cycles
+207:augmented rbtree testing
+208- -> test 1 (latency of nnodes insert+delete): 5376 cycles
+209- -> test 2 (latency of nnodes cached insert+delete): 5013 cycles
+210-interval tree insert/remove
+211- -> 6065 cycles
+212-interval tree search
+213- -> 39272 cycles (2768 results)
+214-interval tree iteration
+215-interval tree span iteration
+205-        non-cached: 13 cycles
+206-        cached: 0 cycles
+207:augmented rbtree testing
+208- -> test 1 (latency of nnodes insert+delete): 5376 cycles
+209- -> test 2 (latency of nnodes cached insert+delete): 5013 cycles
+210-interval tree insert/remove
+211- -> 6065 cycles
+212-interval tree search
+435-ok 17 div64_rust
+436-    KTAP version 1
+437:    # Subtest: math-gcd
+438-    # module: gcd_kunit
+439-    1..1
+440-        KTAP version 1
+441-        # Subtest: gcd_test
+442-        ok 1 GCD of 48 and 18
+443-        ok 2 GCD of 18 and 48
+444-        ok 3 GCD of 56 and 98
+445-        ok 4 Coprime numbers
+488-ok 19 math-int_log
+489-    KTAP version 1
+490:    # Subtest: math-int_pow
+491-    # module: int_pow_kunit
+492-    1..1
+493-        KTAP version 1
+494-        # Subtest: int_pow_test
+495-        ok 1 Power of zero
+496-        ok 2 Power of one
+497-        ok 3 Base zero
+498-        ok 4 Base one
+507-ok 20 math-int_pow
+508-    KTAP version 1
+509:    # Subtest: math-int_sqrt
+510-    # module: int_sqrt_kunit
+511-    1..1
+512-        KTAP version 1
+513-        # Subtest: int_sqrt_test
+514-        ok 1 edge case: square root of 0
+515-        ok 2 perfect square: square root of 1
+516-        ok 3 non-perfect square: square root of 2
+517-        ok 4 non-perfect square: square root of 3
