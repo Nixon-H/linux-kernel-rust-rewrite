@@ -1,0 +1,4 @@
+# Raw serial logs contain terminal control sequences, carriage returns, and
+# significant trailing whitespace.  Do not treat those bytes as patch
+# whitespace errors.
+evidence/source-reupgrade-20261229/*-boot-qemu.log whitespace=-trailing-space

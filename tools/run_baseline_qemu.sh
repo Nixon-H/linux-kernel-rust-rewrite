@@ -102,9 +102,17 @@ failure_patterns = [
 failures = {p: sum(1 for line in raw.splitlines() if p in line) for p in failure_patterns}
 suites = []
 for line in raw.splitlines():
-    match = re.match(r"^ok (\d+) ([A-Za-z0-9_]+)\s*$", line)
+    # KUnit suite names may contain hyphens (for example math-int_sqrt), so
+    # accept every non-whitespace suite token.  The older alphanumeric-only
+    # pattern silently undercounted the top-level KTAP population.
+    match = re.match(r"^ok (\d+) (\S+)\s*$", line)
     if match:
         suites.append((int(match.group(1)), match.group(2)))
+# These are sums of explicitly emitted aggregate lines, not a guaranteed
+# leaf-test census: a few minimal migration TAP suites omit `# Totals` even
+# though their top-level suite result is still represented in `suites` and the
+# zero-`not ok` failure-pattern gate.  Keep the historical field names for
+# comparable audit output.
 totals = re.findall(r"# Totals: pass:(\d+) fail:(\d+) skip:(\d+) total:(\d+)", raw)
 summary = {
     "qemu_rc": qemu_rc,

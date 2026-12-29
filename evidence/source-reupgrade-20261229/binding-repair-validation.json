@@ -1,0 +1,43 @@
+{
+  "scope": "integrated source-level-rust rows in the active objtree after gen_localize_lists extraction/union repair, explicit printk_context exclusion, forced rebuild of content-stale objects, and successful vmlinux link",
+  "comparable_rows": 200,
+  "pilot_rows": {
+    "kernel-rust/lib/bsearch.c.rs": {
+      "interface_match": true,
+      "binding_mismatches": []
+    },
+    "kernel-rust/lib/sort.c.rs": {
+      "interface_match": true,
+      "binding_mismatches": []
+    }
+  },
+  "initial_scan_before_repair": {
+    "comparable_rows": 198,
+    "units_with_binding_mismatches": 26,
+    "total_binding_mismatches": 54,
+    "note": "scan was taken after regenerating lists with the old extractor but before correcting its static-mut/Rust-ABI/dotted-export extraction gaps"
+  },
+  "post_extraction_repair_before_forced_rebuild": {
+    "units_with_binding_mismatches": 5,
+    "total_binding_mismatches": 17,
+    "classes": [
+      "intentional printk_context cross-object execution-environment sharing",
+      "devres/namespace basename-colliding lists erased by walk-order writes",
+      "list content updates that did not force object rebuilds"
+    ]
+  },
+  "final_scan": {
+    "units_with_binding_mismatches": 0,
+    "total_binding_mismatches": 0
+  },
+  "accepted_exception": {
+    "symbol": "printk_context",
+    "file": "data/oracle-accepted/kernel_printk_printk_safe.accepted",
+    "reason": "rust/helpers/printkqrw.c references the exact DEFINE_PER_CPU storage; localizing it is correct by oracle binding but currently impossible without redesigning that execution-environment edge. The zero-count final scan is zero after this explicit accepted exception, not a claim that printk_context binding physically matches."
+  },
+  "infrastructure_caveats": [
+    "rust-localize lists are generated into the objtree and are not represented as reconstruction control files",
+    "kbuild command-string invalidation notices list addition/removal but not content-only edits; content-stale objects must be rebuilt deliberately until path/content dependencies are designed",
+    "basename-keyed lists are deterministic unions, which is correct for the current collision sets but remains a compatibility mechanism rather than path-keyed architecture"
+  ]
+}

@@ -36,16 +36,27 @@ def sh(cmd):
     return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout
 
 def nm_symbols(obj):
-    """returns (defined, undefined) symbol name sets"""
+    """returns (defined, undefined, binding) symbol data.
+
+    binding maps each defined symbol to 'global' or 'local'.  The original
+    name-set comparison was blind to this class: rustc emits even private
+    exact-name helpers as GLOBAL, while the C oracle normally emits static
+    helpers as LOCAL.  Integrated kbuild corrects that through the objcopy
+    localization list, and this gate must notice when that step was missed —
+    otherwise a collision-prone object can receive a false MATCH.
+    """
     out = sh(f"nm {obj} 2>/dev/null")
-    defined, undefined = set(), set()
+    defined, undefined, binding = set(), set(), {}
     for line in out.splitlines():
         parts = line.split()
         if len(parts) >= 2 and parts[-2] in ('U', 'u'):
             undefined.add(parts[-1])
         elif len(parts) >= 3 and parts[-2] in ('T', 't', 'D', 'd', 'R', 'r', 'B', 'b', 'C'):
-            defined.add(parts[-1])
-    return defined, undefined
+            typ = parts[-2]
+            name = parts[-1]
+            defined.add(name)
+            binding[name] = 'global' if typ.isupper() else 'local'
+    return defined, undefined, binding
 
 def exports(obj):
     out = sh(f"readelf -x __ksymtab_strings {obj} 2>/dev/null")
@@ -71,12 +82,14 @@ def accepted_divergences(rust):
     # canonical per-unit store: data/oracle-accepted/<unit-path-with-slashes-as-underscores>
     # — the harness consults it regardless of where the verify object was built.
     import re as _re
-    base = os.path.basename(rust)  # e.g. string.c.o
+    base = os.path.basename(rust)  # e.g. string.c.o or integrated string_rust.o
     unit_key = None
     canon = {}
     store = 'data/oracle-accepted'
     if os.path.isdir(store):
         stem = base[:-len('.c.o')] if base.endswith('.c.o') else base
+        if stem.endswith('_rust.o'):
+            stem = stem[:-len('_rust.o')]
         for fn in os.listdir(store):
             if fn.endswith('_' + stem + '.accepted') or fn == stem + '.accepted':
                 for line in open(os.path.join(store, fn), errors='replace'):
@@ -96,8 +109,8 @@ def accepted_divergences(rust):
     return out
 
 def compare(pristine, rust):
-    p_def, p_und = nm_symbols(pristine)
-    r_def, r_und = nm_symbols(rust)
+    p_def, p_und, p_bind = nm_symbols(pristine)
+    r_def, r_und, r_bind = nm_symbols(rust)
     accepted = accepted_divergences(rust)
     # core undefined = undefined minus noise
     p_core = {s for s in p_und if not is_noise(s)}
@@ -106,6 +119,14 @@ def compare(pristine, rust):
     extra_defs = sorted(s for s in (r_def - p_def) if not is_noise(s))
     missing_undefs = sorted(s for s in (p_core - r_core) if s not in accepted)
     extra_undefs = sorted(r_core - p_core)
+    common_defs = sorted(p_def & r_def)
+    binding_mismatches = sorted(
+        f'{s}:oracle-{p_bind.get(s, "unknown")}/rust-{r_bind.get(s, "unknown")}'
+        for s in common_defs
+        if not is_noise(s)
+        and p_bind.get(s) != r_bind.get(s)
+        and s not in accepted
+    )
     # extras are acceptable only when Rust-mangled (crate-internal or KUnit
     # harness machinery); unmangled C-style extras are semantic additions the
     # pristine object lacks — a divergence class worth flagging.
@@ -122,7 +143,7 @@ def compare(pristine, rust):
     # handwritten Rust), not translated production logic.
     shim_refs = sorted(s for s in r_und if s.startswith('rust_helper') and not s.startswith('rust_helper_kunit') and s not in accepted)
     verdict = {
-        'match': not (missing_defs or missing_undefs or extra_defs_flagged or shim_refs),
+        'match': not (missing_defs or missing_undefs or extra_defs_flagged or shim_refs or binding_mismatches),
         'shim_contamination': shim_refs,
         'missing_defined': missing_defs,
         'extra_defined': extra_defs,
@@ -130,6 +151,7 @@ def compare(pristine, rust):
         'missing_undefined': missing_undefs,
         'extra_undefined': extra_undefs,
         'extra_undefined_flagged': extra_und_flagged,
+        'binding_mismatches': binding_mismatches,
         'pristine_defined_count': len(p_def),
         'rust_defined_count': len(r_def),
     }
@@ -150,6 +172,7 @@ def main():
         print(f"missing undefined (semantic): {v['missing_undefined']}")
         if v.get('shim_contamination'):
             print(f"SHIM CONTAMINATION: {v['shim_contamination']}")
+        print(f"binding mismatches: {v['binding_mismatches'][:8]}")
         print(f"extra undefined (semantic): {v['extra_undefined'][:8]}")
         print(f"VERDICT: {'MATCH' if v['match'] else 'DIVERGENCE'}")
     sys.exit(0 if v['match'] else 1)

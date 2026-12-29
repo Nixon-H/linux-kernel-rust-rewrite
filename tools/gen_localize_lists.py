@@ -4,9 +4,10 @@ kbuild-integrated rust objects. Composition doctrine 22: oracle-local statics
 that rust artifacts emit as exact-name globals must be localized post-compile
 to (a) match oracle binding class, (b) avoid vmlinux link collisions.
 
-For each wired unit: scan the canonical artifact for no_mangle extern-C
-emissions, compare against oracle binding classes, emit the intersection list
-to <tree>/rust-localize/<unit-basename>.list
+For each wired unit: scan the canonical artifact for exact-name no_mangle /
+export_name emissions, compare against oracle binding classes, emit the
+intersection list
+to <objtree>/rust-localize/<unit-basename>.list
 """
 import os, re, subprocess, sys, json
 
@@ -15,6 +16,23 @@ TREE = '/home/nixon/kernel-build-env/tree'
 BUILD = '/home/nixon/kernel-build-env/build'
 OUT = os.path.join(BUILD, 'rust-localize')  # objtree — where kbuild looks
 os.makedirs(OUT, exist_ok=True)
+
+def localization_exclusions():
+    """Exact-name symbols that must remain cross-object visible.
+
+    The normal rule is unambiguous: oracle-local statics must be localized in
+    the Rust object.  A small number of migration execution-environment edges
+    currently share such storage with handwritten helpers; localizing those
+    symbols makes the vmlinux link fail.  Keep that exception explicit and
+    data-backed rather than rediscovering it as a linker error.
+    """
+    path = os.path.join(REPO, 'data', 'localize-exclusions.json')
+    try:
+        return set(json.load(open(path)))
+    except FileNotFoundError:
+        return set()
+
+EXCLUSIONS = localization_exclusions()
 
 def oracle_locals(oracle):
     if not os.path.exists(oracle):
@@ -34,22 +52,31 @@ def artifact_globals(path):
     except Exception:
         return []
     names = []
+    # Remove full-line Rust doc/comments before looking for item attributes;
+    # otherwise prose phrases such as "this static function" can be mistaken
+    # for a static item named "function".
+    scan = re.sub(r'(?m)^\s*//.*$', '', s)
     # transcription paradigm: .globl directives inside global_asm!
-    for m in re.finditer(r'\.globl\s+(\w+)', s):
+    for m in re.finditer(r'\.globl\s+([A-Za-z_.$][\w.$]*)', scan):
         names.append(m.group(1))
-    # export_name emissions: #[export_name = "sym"]
-    for m in re.finditer(r'#\[export_name = "(\w+)"\]', s):
+    # export_name emissions: #[export_name = "sym"].  Compiler-generated
+    # upstream static names may contain dots (for example CSWTCH.58 or
+    # distfix.0), so do not restrict this to a Rust identifier.
+    for m in re.finditer(r'#\[export_name = "([^"]+)"\]', scan):
         names.append(m.group(1))
-    # fn emissions: #[no_mangle] ... extern "C" fn NAME
-    for m in re.finditer(r'#\[no_mangle\][^;{]{0,200}?extern "C" fn (\w+)', s):
+    # fn emissions: #[no_mangle] ... fn NAME.  Exact-name helpers may use
+    # either extern-C or Rust ABI; binding class is independent of ABI.
+    for m in re.finditer(r'#\[no_mangle\][^;{]{0,200}?\bfn (\w+)', scan):
         names.append(m.group(1))
-    # static emissions
-    for m in re.finditer(r'#\[no_mangle\][^;{]{0,120}?static (\w+)', s):
+    # static emissions, including static mut.
+    for m in re.finditer(r'#\[no_mangle\][^;{]{0,120}?static(?:\s+mut)?\s+(\w+)', scan):
         names.append(m.group(1))
     # global_asm labels are already local-by-default — skip
     return names
 
 results = {}
+base_targets = {}
+seen_bases = set()
 for root, _, files in os.walk(f'{REPO}/kernel-rust'):
     for f in files:
         if not f.endswith('.c.rs'):
@@ -61,7 +88,7 @@ for root, _, files in os.walk(f'{REPO}/kernel-rust'):
         if not locs:
             continue
         globals_ = artifact_globals(os.path.join(root, f))
-        targets = sorted(set(globals_) & locs)
+        targets = sorted((set(globals_) & locs) - EXCLUSIONS)
         # builtin wiring can never expose module entry points — every module-style
         # object emits init_module/cleanup_module as global; linked builtin they
         # collide across objects. Force-localize them whenever the artifact emits.
@@ -70,15 +97,25 @@ for root, _, files in os.walk(f'{REPO}/kernel-rust'):
                 targets.append(ep)
         # list filename must match the kbuild object basename: <base>_rust.o → <base>_rust.list
         base = os.path.basename(unit) + '_rust'
+        seen_bases.add(base)
         if targets:
-            with open(os.path.join(OUT, base + '.list'), 'w') as fh:
-                fh.write('\n'.join(targets) + '\n')
             results[unit] = targets
-        else:
-            # remove stale list
-            p = os.path.join(OUT, base + '.list')
-            if os.path.exists(p):
-                os.remove(p)
+            base_targets.setdefault(base, set()).update(targets)
+
+# kbuild indexes localization lists only by object basename.  Several upstream
+# directories contain same-named units (devres and namespace are real cases).
+# Write the deterministic union for that basename: objcopy ignores symbols not
+# defined by a given object, while writing/removing per unit in walk order is
+# nondeterministic and can erase every list.  This is still a compatibility
+# mechanism, not a substitute for future path-keyed kbuild dependencies.
+for base in sorted(seen_bases):
+    p = os.path.join(OUT, base + '.list')
+    targets = sorted(base_targets.get(base, ()))
+    if targets:
+        with open(p, 'w') as fh:
+            fh.write('\n'.join(targets) + '\n')
+    elif os.path.exists(p):
+        os.remove(p)
 print(f"generated lists for {len(results)} units")
 for u, t in sorted(results.items())[:10]:
     print(f"  {u}: {len(t)} syms")

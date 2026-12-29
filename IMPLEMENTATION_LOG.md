@@ -13,7 +13,7 @@ Three residual debt classes recorded at the 2026-12-28 session closure were inve
 - **rustc attribute hygiene — tree-wide sweep, zero warnings achieved.** Full 26,622-file scan corrected the incremental-log counts: 26 contradictory/duplicate inline sites in 14 files, 9 `#[no_mangle]`+`#[export_name]` redundant pairs in 5 files, zero standalone exported-inline sites (the exported-inline warnings were all pair members). Empirically established rustc 1.100.1 semantics: pair-first attribute is effective, second is unused; `inline(always)`/`inline` on exported functions still drives in-crate inlining despite the warning text; single `#[inline(never)]` is honored and warning-free; no warning-free inlining directive exists for exported renditions. Edits: both attributes removed at 20 contradictory-pair sites, duplicate copy removed at 7 never+never sites (plus a duplicated `#[no_mangle]` in bunzip2 `nofill`), `#[no_mangle]` removed at 9 redundant export_name pairs — 19 source-level files, all non-transcription. Per-unit verification through exact kbuild `.cmd` recipes against baseline-deterministic objects: 12/19 byte-identical; 5 differ only in caller-side inlining decisions (semantically neutral); 2 differ only in panic-location line-number constants. The 215 warning-free single-`#[inline(never)]` exports deliberately untouched.
 - **Inventory status drift reconciled.** 26 audit-approved rows (13 implementation + 13 test) flipped NOT_STARTED→VERIFIED in `data/rust_migration_targets.jsonl.gz` with matrix-verbatim scope text and reconciliation annotations; counts now exactly 191 VERIFIED / 65,749 NOT_STARTED / 30,153 NOT_APPLICABLE of 96,093. `lib/hweight.c` adjudicated NOT flippable — the matrix's only `COMPILE-VERIFIED (platform ceiling)` row, a weaker evidence class than VERIFIED. `tools/regenerate_inventory_summary.py` created (no generator previously existed — the cause of the drift); summary regenerated internally consistent.
 - **Manifest/reconstruction metadata repaired.** `tools/reconstruct_baseline.py` crashed unconditionally on the post-mass-transcription manifest (25,941 coverage-only artifacts legitimately carry no integrated path); fixed to skip them explicitly. The first successful audit then exposed 104 pre-existing canonical hash mismatches — bookkeeping drift from post-manifest artifact commits — of which 103 were mechanical staleness (migration tree bytes identical to repo bytes in every case) and were refreshed, and one (`lib/ctype`) was a genuine three-way drift: wave-13's module-glue removal never resynced the tree copy, which still carried the dead `struct CtypeModule;` declaration. The tree was resynced from the canonical repo artifact (compile-verified warning-free, difference confined to 4 bytes of correct-by-construction line metadata), the kernel relinked, and the boot gate re-run. Final reconstruction audit: **PASS** — 234 patches with the eight expected overlapping-anchor failures exactly matching, 726/726 integrated artifact rows byte-exact, 140/140 control files, 712/712 deleted sources, 2/2 boundary files (`evidence/debt-closure-20261229/reconstruction-audit-summary.json`). Manifest `patch_series` extended with 0264. Full chain: `evidence/debt-closure-20261229/manifest-reconstruction-audit-evidence.txt`.
-- **Gate results**: full rebuild `RUSTUP_TOOLCHAIN=1.100.1` BUILD_RC=0 with zero rustc warnings of any kind and zero UACCESS diagnostics (single remaining objtool line is the benign `.ibt_endbr_seal` duplicate-annotation skip, documented as noise); boot gate `initramfs_alive=1`, `initramfs_tests_complete=1`, 81 top-level suites, kunit_pass=651 fail=0 skip=7, zero panic/BUG/WARNING/Oops/Call Trace patterns — passed identically before and after the ctype resync (`evidence/debt-closure-20261229/boot-debt-closure.audit`).
+- **Gate results**: full rebuild `RUSTUP_TOOLCHAIN=1.100.1` BUILD_RC=0 with zero rustc warnings of any kind and zero UACCESS diagnostics (single remaining objtool line is the benign `.ibt_endbr_seal` duplicate-annotation skip, documented as noise); boot gate `initramfs_alive=1`, `initramfs_tests_complete=1`, 88 actual top-level KTAP suites (the archived pre-repair audit regex printed 81), kunit_pass=651 fail=0 skip=7, zero panic/BUG/WARNING/Oops/Call Trace patterns — passed identically before and after the ctype resync (`evidence/debt-closure-20261229/boot-debt-closure.audit`).
 
 ## 2026-12-23 — lib/string_helpers.c migrated to pure Rust (verified file 165)
 
@@ -3758,13 +3758,14 @@ merged as `interface-oracle-match+differential-functional-verified+population-bo
 reflecting the archived differential harness plus integrated boot coverage.
 The four zero-byte coverage-only iio rows lost only their erroneous
 migration-era paradigm labels; the rows/artifacts themselves are preserved as
-junk/placeholder evidence.  Post-repair invariants: 26,666 manifest rows, no
-duplicate artifact path, exactly 491 `byte-exact-transcription` rows, 217
-legacy tier rows (still not a semantic genuine count), and a paradigm/tier
+junk/placeholder evidence.  Post-repair pre-pilot invariants: 26,666 manifest
+rows, no duplicate artifact path, exactly 491 `byte-exact-transcription` rows,
+217 legacy tier rows (still not a semantic genuine count), and a paradigm/tier
 union exactly equal to the 726 integrated migration artifacts.  The legacy
-inventory-wide summary rollup was recomputed as 26,425 object-level /
-216 source-level-genuine-validated / 21 source-level-rust-unvalidated /
-4 source-level-rust, with an explicit note that it is not the semantic census;
+inventory-wide summary rollup at that pre-pilot checkpoint was recomputed as
+26,425 object-level / 216 source-level-genuine-validated /
+21 source-level-rust-unvalidated / 4 source-level-rust, with an explicit note
+that it is not the semantic census;
 the numerical coincidence between legacy validated-tier rows and the 216
 semantic genuine count must not be cited as equivalence because the row sets
 differ.  Repair details:
@@ -3783,3 +3784,240 @@ immediately after the audit.  Compact gate evidence:
 `evidence/semantic-reclassification-20261229/reconstruction-audit-summary.json`.
 `git diff -- kernel-rust/` is empty: this was metadata/evidence reconciliation
 only, not artifact-content modification.
+
+## 2026-12-29 — first source-level re-upgrade pilots: bsearch and sort
+
+The first deliberate transition from byte-exact object transcription to genuine
+source-level Rust is complete for the two-unit capped pilot wave:
+`lib/bsearch` and `lib/sort`.  No third conversion was started.  The full
+conversion protocol, cost analysis, pitfalls, and scaling recommendations are
+in `evidence/source-reupgrade-20261229/source-reupgrade-methodology.md`; the
+boot-criticality-ordered queue is `triage-inventory.md` in the same directory.
+Under the pre-pilot census taxonomy, the integrated semantic genuine-source-level
+implementation count moves from 216 to 218; manifest rows still claiming
+`byte-exact-transcription` correspondingly drop from 491 to 489.
+
+### Validation-tier doctrine clarification
+
+Strict section-byte equality remains the correct gate for the transcription
+population, but it is not the terminal correctness predicate for genuine Rust.
+A genuine port is compiled by rustc/LLVM rather than the oracle's C compiler,
+so instruction selection, local clone structure, relocation spelling, and dead
+compiler metadata legitimately differ.  The replacement ladder is exact-compile
+under the pinned kbuild invocation, semantic oracle-interface match including
+binding class, adjudicated byteverify divergence classification, targeted
+behavioral differential validation, incremental integrated build, and full
+population boot/KUnit.  `.discard.addressable` remains dead compiler-generated
+export noise and is intentionally not reproduced.
+
+### `lib/bsearch` pilot
+
+`kernel-rust/lib/bsearch.c.rs` is now a genuine 93-line source-level Rust port
+of the upstream `__inline_bsearch`/`bsearch` implementation, replacing the old
+64-line object-payload transcription.  It preserves the exact unsigned binary
+search state transition, uses `#[export]`/`export_c_symbol!` for the ABI and
+ksymtab record, and emits the upstream `NOKPROBE_SYMBOL` blacklist record with
+a small link-metadata assembly item.  The migration header remains deliberately
+stripped; it is composition interface, not a defect to repair.
+
+Validation evidence:
+
+- exact compile harness: CLEAN under `RUSTUP_TOOLCHAIN=1.100.1`;
+- strengthened oracle interface: MATCH, zero missing/extra semantic symbols,
+  zero missing/extra semantic undefineds, zero binding mismatches, zero shim
+  contamination;
+- strict byteverify expected failure exactly bounded to
+  `missing:.discard.addressable`, `diff:.text(90vs102)`, `reloc:3vs2`;
+- host object differential: **401,784 checks, 0 failures**, including exact
+  pivot traces, returned element identity, duplicate/boundary/gap inputs,
+  extreme comparator signs, zero-sized-element cases, and `num=0` null-base;
+- integrated object sha256
+  `fe81e75a70870b75b6d6db86ad2d460380d24ccb1e2eb38dde7ce2c951d0753c`.
+
+This unit also validates the earlier oracle repair in situ: the active oracle
+is the real pristine-header binary-search object, not the degenerate
+self-recursive object produced when the stripped migration header was wrongly
+used as the compilation interface.
+
+### `lib/sort` pilot
+
+`kernel-rust/lib/sort.c.rs` is now a genuine source-level Rust port of the
+upstream non-recursive bottom-up heapsort.  It preserves the byte-offset state
+machine, two-largest extraction order, backtracking insertion path, final
+correction, config-dependent alignment test, reverse-order swap memory
+behavior, and the private sentinel-valued compare/swap composition.  Sentinels
+are transported as pointer-sized bit patterns rather than invalid Rust function
+pointers; conversion back to a callable callback occurs only in the upstream
+non-sentinel branch.  The private two-pointer wrapper layout is mirrored with
+`#[repr(C)]` and compile-time layout assertions.  No module glue, panic path,
+runtime helper, or external dependency was introduced.
+
+Validation evidence:
+
+- exact compile harness: CLEAN under `RUSTUP_TOOLCHAIN=1.100.1` after one
+  warning-fix iteration restructuring the C comma-operator child-selection
+  loop without changing evaluation order;
+- `tools/gen_localize_lists.py` emits exactly `do_cmp`/`do_swap` in
+  `build/rust-localize/sort_rust.list`; the integrated object was rebuilt after
+  the list appeared and both helpers now have correct LOCAL binding;
+- strengthened oracle interface: MATCH, zero missing/extra semantic symbols,
+  zero missing/extra semantic undefineds, zero binding mismatches, zero shim
+  contamination; the only extra defined symbol is rustc-mangled private
+  `sort_r_impl` crate-internal noise;
+- strict byteverify expected failure exactly bounded to
+  `missing:.discard.addressable`, `diff:.text(857vs859)`, `reloc:8vs12`;
+- final `.export_symbol` relocation order exactly matches upstream:
+  `sort_r`, `sort_r_nonatomic`, `sort`, `sort_nonatomic`;
+- host object differential: **71,940 checks, 0 failures** across size,
+  alignment, ordering, duplicate, comparator-sign, built-in-swap, custom-swap,
+  private-data, deep-heap (up to 512 elements), zero-sized-element
+  early-return, and all-four-entry-point matrices, comparing both full output
+  bytes and exact callback event order/offsets/values/count;
+- direct in-tree `lib_sort/test_sort` passed in the population boot;
+- integrated object sha256
+  `27ce2e62a9a461c5edf886b882abd682ad0e5abffda3eda76fef58fc1f4892fc`;
+  canonical source sha256
+  `a6186ad3aa827b4e75abfc529e971dd8783da7d9f398d2c54833f03a85daa720`.
+
+Late metadata-order repair: the first ordered-looking Rust draft used four
+separate `global_asm!` items for the four export records.  LLVM
+integrated-assembler output did not preserve those items' source order.  The
+final artifact emits all four records in one width-configured assembly item.
+This is still link metadata rather than translated control flow, and it does
+not alter the sorting algorithm or callbacks; it corrects the object-level
+export-record audit trail.  A final post-repair differential rerun remained
+**71,940 checks, 0 failures**.
+
+Known representation divergence: in the active no-op-`cond_resched` config,
+rustc aliases the behaviorally identical public entry bodies
+(`sort`/`sort_nonatomic` and `sort_r`/`sort_r_nonatomic`).  Sorting behavior,
+callback-visible behavior, and observed in-tree use are unchanged, but distinct
+function-address identity in the oracle object is not reproduced.  This is
+explicitly documented in `sort-validation-summary.txt` rather than hidden.
+
+### Interface-gate strengthening and binding-hygiene repair
+
+`tools/oracle_interface_diff.py` previously compared defined-symbol name sets
+but not LOCAL/GLOBAL binding.  That blind spot allowed a pre-localization
+`sort_rust.o` with oracle-local names emitted as GLOBAL to report MATCH.  The
+tool now reports and hard-fails binding mismatches such as
+`do_cmp:oracle-local/rust-global`.  Positive controls: both pilot integrated
+objects pass with zero mismatches.  Negative control: manually globalizing the
+two sort helpers produces exactly the two expected failures; archived as
+`sort-interface-binding-negative-control.json`.
+
+A scan of 198 comparable pre-existing integrated source-level rows in the
+active objtree found 26 units carrying 54 binding mismatches
+(`binding-exposure-audit.json`).  Root-causing that exposure repaired real
+infrastructure defects rather than treating it as noise: localization exact-name
+extraction missed `static mut`, Rust-ABI `#[no_mangle]` helpers, and dotted
+compiler-generated static names; walk-order list writing nondeterministically
+erased lists for basename-colliding units such as `devres`/`namespace`; and a
+content-only list edit did not force object rebuilds.  `gen_localize_lists.py`
+now extracts those emission forms and writes deterministic basename-union lists.
+`printk_context` is the one explicit cross-object exception because
+`rust/helpers/printkqrw.c` references that percpu storage; it is recorded in
+`data/localize-exclusions.json` and
+`data/oracle-accepted/kernel_printk_printk_safe.accepted` rather than hidden.
+The compile harness honors the same exclusion, and oracle accepted-divergence
+lookup now understands integrated `<unit>_rust.o` names.
+
+After forced rebuild of the content-stale objects, the final kernel links and a
+200-row active-objtree scan has **zero unaccepted binding mismatches**
+(`binding-repair-validation.json`).  This is stronger active-build hygiene, not
+yet reproducible population architecture: rust-localize lists remain
+objtree-generated rather than reconstruction-controlled, and basename-keyed
+lookup remains a compatibility mechanism pending path/key/content-aware kbuild
+design.
+
+### Export-order population finding
+
+The sort metadata repair also exposed a pre-existing population pattern.  The
+new `tools/audit_export_order.py` scan covered 200 active-objtree
+source-level rows; 83 oracle objects had multiple `.export_symbol` records.
+Fifty-three multi-export rows match the oracle order exactly and 30 differ.
+Twenty-nine are order-only divergences with the same export-name multiset; the
+remaining `objpool` row is a count/name case because the Rust object carries
+extra `objpool_pop`/`objpool_push` records.  That count/name case is not a new
+mystery: it is the already documented objpool inline-composition deviation
+(`SYS-OBJPOOL-INLINE` structural debt), in which upstream header-inline
+pop/push are deliberate out-of-line Rust exports in the migration composition.
+Sort is the only row repaired in this capped wave and now matches exactly;
+bsearch has a single matching export.  Evidence:
+`evidence/source-reupgrade-20261229/export-order-scan.json`.
+
+This order audit is representation fidelity, not a claim of a runtime ordering
+bug: modpost emits per-symbol `___ksymtab+<name>` sections and the vmlinux
+linker script applies `SORT(___ksymtab+*)`, so in-object export order does not
+survive as runtime ksymtab order in this build.  Count/name differences are
+more significant.  The 29 order-only rows are recorded as follow-up object
+fidelity debt, not mass-edited without per-unit review.
+
+### Manifest and reconstruction validation
+
+Both rows use the established plus-separated validation label
+`interface-oracle-match+differential-functional-verified+population-boot+spot-deep`.
+Here `spot-deep` means the archived object-level inspection/adjudication
+(binding, undefined-symbol freedom, export records, byteverify divergence
+classes, and representation notes); it explicitly does **not** mean byte-exact
+transcription.  After both manifest rows were upgraded, the reconstruction
+auditor passed with zero errors: 234 patches with exactly the eight expected
+overlapping-anchor failures, 726/726 integrated artifact rows byte-exact,
+140/140 control files, 712/712 deleted C sources, and 2/2 explicit
+decompressor-boundary files.  The temporary 1.8 GiB reconstruction tree was
+deleted immediately after the audit.  Compact evidence:
+`evidence/source-reupgrade-20261229/reconstruction-audit-summary.json`.
+
+### Integrated boot result
+
+The final incremental kernel build with genuine bsearch+genuine sort, the
+binding-hygiene repair, and the ordered sort export metadata described above
+completed (`Kernel: arch/x86/boot/bzImage is ready (#193)`) and passed
+baseline QEMU.  Final bzImage sha256:
+`521e6d67c4d8c33d8a1979661a06bc39556b7ac1ac004374a048f1e8a4281363`.
+
+```text
+initramfs_alive=1
+initramfs_tests_complete=1
+top_level_ok_suites=88
+kunit_pass=651
+kunit_fail=0
+kunit_skip=7
+kunit_total=658
+Kernel panic/BUG/WARNING/Oops/not ok/Call Trace/RIP/general protection: all zero
+```
+
+`qemu_rc=124` is the harness's normal timeout termination.  Full serial log:
+`evidence/source-reupgrade-20261229/bsearch-sort-boot-qemu.log`; corrected
+offline audit output is `bsearch-sort-boot-qemu.audit` in the same directory.
+Raw serial-log sha256:
+`b2ce153a92274df60391d0e240f3d0bf5a8043369f52f06a7009356decb2d90a`.
+The committed serial log is the raw capture; the scoped `.gitattributes`
+entry only prevents terminal carriage returns/trailing whitespace in that
+evidence file from being misreported as patch whitespace errors.
+
+The suite-count correction is an audit-regex repair, not a rerun-dependent
+kernel change: `tools/run_baseline_qemu.sh` previously accepted only
+alphanumeric/underscore suite names and therefore omitted seven hyphenated
+upstream suites, reporting 81 even though the top-level KTAP plan is `1..88`.
+The corrected parser accepts non-whitespace suite names, and re-auditing the
+exact final serial log yields 88 top-level passing suites with unchanged
+651/0/7/658 KUnit totals.  Older archived audit lines that say 81 are
+undercounts from that regex, not evidence of a different boot population.  The
+`kunit_*` fields remain sums of explicit `# Totals` lines for historical
+comparability; a few minimal migration TAP suites omit those aggregate lines
+and are still gated by top-level `ok`, zero `not ok`, and failure-pattern
+scans.
+
+### Scaling outcome
+
+The pilot demonstrates that high-fidelity source-level conversion is feasible
+without shim substitution, but also that conversion cost is dominated by
+semantic archaeology and validation rather than upstream line count.  Small
+pure units should still be batched conservatively; synchronization primitives
+must not be mass-converted merely because they are small.  Immediate automation
+priorities are reproducible localization-list rebuild ordering, ordered
+multi-export emission infrastructure, evidence-pack generation, and reusable
+differential-harness templates.  The next triage candidates remain `lib/llist`,
+`lib/hweight`, `lib/cpumask`, `lib/list_sort`, and `lib/rbtree`, with explicit
+memory-ordering review before `llist`.

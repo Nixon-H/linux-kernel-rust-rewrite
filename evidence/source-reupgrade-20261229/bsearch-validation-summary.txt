@@ -1,0 +1,67 @@
+lib/bsearch source-level re-upgrade validation summary (2026-12-29)
+
+compile gate:
+  tools/compile_genuine_port.py kernel-rust/lib/bsearch.c.rs -> COMPILE CLEAN
+  pinned toolchain: RUSTUP_TOOLCHAIN=1.100.1
+
+interface gate:
+  oracle object sha256:
+  45a5b1641ea9d4fbf3a7007547563614f01485e3f7c437101fdafd211f91838e
+  oracle_interface_diff.py build/lib/bsearch.o build/lib/bsearch_rust.o -> MATCH
+  missing defined: none; missing undefined: none; extra flagged: none; shim contamination: none;
+  binding mismatches: none
+  machine-readable output: bsearch-oracle-interface.json
+
+byte-level gate (intentionally no longer authoritative for source-level Rust):
+  mass_byteverify.py verdict FAIL as expected
+  issues: missing:.discard.addressable; diff:.text(90vs102); reloc:3vs2
+  interpretation: .discard.addressable is compiler-generated dead metadata from the C
+  EXPORT_SYMBOL expansion; .text differs because rustc codegen is not GCC/clang oracle
+  codegen; the relocation-count delta follows the omitted dead metadata.  Semantic
+  export and kprobe-blacklist relocation records are both present.
+  machine-readable output: bsearch-byteverify-expected-fail.json
+
+differential object behavior:
+  run_bsearch_differential.sh links the pristine oracle object (symbol-renamed
+  bsearch_oracle) and the genuine Rust object into a host-only harness.
+  result: bsearch differential: checks=401784 failures=0
+  input classes: element sizes 1/2/3/4/7/8/12/16/24/32, lengths 1..129 where
+  representable, hit/miss/boundary/gap keys, duplicate-heavy arrays, canonical
+  +/-1 and INT_MIN/INT_MAX comparator signs, exact pivot probe traces, exact
+  returned element identity, zero-sized-element state-machine cases, and num=0
+  with null base.  Harness/source: bsearch_differential.c.
+
+integrated boot:
+  initial genuine-bsearch-only boot log: bsearch-boot-qemu.log
+  final combined genuine-bsearch+genuine-sort post-export-order kernel #193:
+  tools/run_baseline_qemu.sh build/arch/x86/boot/bzImage ... 90 1024 2
+  final bzImage sha256:
+  521e6d67c4d8c33d8a1979661a06bc39556b7ac1ac004374a048f1e8a4281363
+  QEMU_AUDIT qemu_rc=124 initramfs_alive=1 initramfs_tests_complete=1
+  top_level_ok_suites=88 kunit_pass=651 kunit_fail=0 kunit_skip=7 kunit_total=658
+  failure patterns all zero: Kernel panic/BUG/WARNING/Oops/not ok/Call Trace/RIP/general protection
+  full final serial log: bsearch-sort-boot-qemu.log; corrected audit output:
+  bsearch-sort-boot-qemu.audit.
+  final serial log sha256:
+  b2ce153a92274df60391d0e240f3d0bf5a8043369f52f06a7009356decb2d90a
+  The top-level count is 88 because the audit
+  regex was repaired for hyphenated suite names; older 81-count audit lines
+  undercounted the same KTAP population.
+  Note: kunit_* audit fields sum explicit # Totals lines for historical
+  comparability; 12 minimal one-test TAP suites in this boot omit those lines.
+  Those suites are still gated by top-level ok lines and the zero not-ok scan.
+  final canonical source sha256:
+  094699d783c9de6ab115be23bb8cfaf96890f16a2147c3a968bea564648b8c39
+  final integrated object sha256:
+  fe81e75a70870b75b6d6db86ad2d460380d24ccb1e2eb38dde7ce2c951d0753c
+
+dual-link in-kernel differential feasibility note:
+  a renamed-oracle KUnit boot harness is feasible but not cost-free: it requires a
+  temporary second transcription object, Makefile mutation, a Rust KUnit suite,
+  and then a revert/rebuild cycle.  For this pure zero-extern computational unit,
+  the host object harness already executes the two exact linked machine-code
+  implementations across 401,784 behavioral cases while the clean boot exercises
+  the genuine object in its real extable/text-poke/kernel environment.  The more
+  invasive dual-link boot was therefore not justified for the pilot; it remains
+  the appropriate stronger rung for units with execution-environment dependencies
+  that a host harness cannot faithfully represent.

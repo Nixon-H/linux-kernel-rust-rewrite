@@ -1,0 +1,194 @@
+{
+ "scope": "pre-existing integrated source-level-rust rows in active objtree after gen_localize_lists regeneration but before any global forced rebuild",
+ "comparable_rows": 198,
+ "units_with_binding_mismatches": 26,
+ "total_binding_mismatches": 54,
+ "interpretation": "historical pre-repair scan, not the final state; not caused by the bsearch/sort pilots. bsearch and sort both had zero mismatches in this scan.",
+ "units": [
+  {
+   "artifact_path": "kernel-rust/kernel/irq/dummychip.c.rs",
+   "binding_mismatches": [
+    "print_irq_desc.ratelimit:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/dma.c.rs",
+   "binding_mismatches": [
+    "dma_chan_busy:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/printk/printk_safe.c.rs",
+   "binding_mismatches": [
+    "force_con:oracle-local/rust-global",
+    "printk_context:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/lib/zlib_inflate/inflate.c.rs",
+   "binding_mismatches": [
+    "distfix.0:oracle-local/rust-global",
+    "lenfix.1:oracle-local/rust-global",
+    "order.2:oracle-local/rust-global",
+    "zlib_adler32:oracle-local/rust-global",
+    "zlib_updatewindow:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/lib/zlib_inflate/inftrees.c.rs",
+   "binding_mismatches": [
+    "dbase.1:oracle-local/rust-global",
+    "dext.0:oracle-local/rust-global",
+    "lbase.3:oracle-local/rust-global",
+    "lext.2:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/lib/kunit/device.c.rs",
+   "binding_mismatches": [
+    "kunit_device_register_internal:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/irq/devres.c.rs",
+   "binding_mismatches": [
+    "devm_irq_desc_release:oracle-local/rust-global",
+    "devm_irq_domain_remove:oracle-local/rust-global",
+    "devm_irq_match:oracle-local/rust-global",
+    "devm_irq_release:oracle-local/rust-global",
+    "devm_irq_remove_generic_chip:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/time/tick-common.c.rs",
+   "binding_mismatches": [
+    "tick_periodic:oracle-local/rust-global",
+    "tick_setup_device:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/locking/percpu-rwsem.c.rs",
+   "binding_mismatches": [
+    "__percpu_rwsem_trylock:oracle-local/rust-global",
+    "percpu_rwsem_wait:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/mm/mseal.c.rs",
+   "binding_mismatches": [
+    "__func__.0:oracle-local/rust-global",
+    "__mseal_range:oracle-local/rust-global",
+    "_rs.1:oracle-local/rust-global",
+    "mseal_range:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/cgroup/namespace.c.rs",
+   "binding_mismatches": [
+    "cgroupns_get:oracle-local/rust-global",
+    "cgroupns_install:oracle-local/rust-global",
+    "cgroupns_owner:oracle-local/rust-global",
+    "cgroupns_put:oracle-local/rust-global",
+    "get_cgroup_ns:oracle-local/rust-global",
+    "put_cgroup_ns:oracle-local/rust-global",
+    "put_css_set:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/mm/sparse.c.rs",
+   "binding_mismatches": [
+    "__nr_to_section:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/mm/show_mem.c.rs",
+   "binding_mismatches": [
+    "types.0:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/mm/debug.c.rs",
+   "binding_mismatches": [
+    "__dump_page:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/mm/mmu_gather.c.rs",
+   "binding_mismatches": [
+    "__pagetable_free:oracle-local/rust-global",
+    "__tlb_reset_range:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/mm/mempool.c.rs",
+   "binding_mismatches": [
+    "__check_element:oracle-local/rust-global",
+    "__poison_element:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/static_call_inline.c.rs",
+   "binding_mismatches": [
+    "__static_call_init:oracle-local/rust-global",
+    "__static_call_text_reserved:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/mm/mlock.c.rs",
+   "binding_mismatches": [
+    "mlock_walk_ops.1:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/smpboot.c.rs",
+   "binding_mismatches": [
+    "__smpboot_create_thread:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/module/kallsyms.c.rs",
+   "binding_mismatches": [
+    "__find_kallsyms_symbol_value:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/init/do_mounts.c.rs",
+   "binding_mismatches": [
+    "do_mount_root:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/locking/rwsem.c.rs",
+   "binding_mismatches": [
+    "__list_del_entry:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/drivers/hid/hid-generic.c.rs",
+   "binding_mismatches": [
+    "hid_generic:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/drivers/cpufreq/cpufreq_performance.c.rs",
+   "binding_mismatches": [
+    "cpufreq_gov_performance:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/drivers/base/property.c.rs",
+   "binding_mismatches": [
+    "CSWTCH.58:oracle-local/rust-global"
+   ]
+  },
+  {
+   "artifact_path": "kernel-rust/net/devres.c.rs",
+   "binding_mismatches": [
+    "devm_free_netdev:oracle-local/rust-global",
+    "devm_unregister_netdev:oracle-local/rust-global",
+    "netdev_devres_match:oracle-local/rust-global"
+   ]
+  }
+ ],
+ "superseded_interpretation": "The initial stale-objtree hypothesis was incomplete. Final root causes were extractor gaps (static mut, Rust-ABI no_mangle, dotted export names), nondeterministic basename-collision handling, content-only rebuild non-invalidation, and one intentional printk_context cross-object exception. See binding-repair-validation.json."
+}

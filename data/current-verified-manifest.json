@@ -121,11 +121,13 @@
   {
    "artifact_path": "kernel-rust/lib/bsearch.c.rs",
    "integrated_path": "lib/bsearch_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "d420c4830f978a84c77a76e2a5df56300ad914269deffb2145cc1c56dd3349be",
+   "kind": "c_source",
+   "sha256": "094699d783c9de6ab115be23bb8cfaf96890f16a2147c3a968bea564648b8c39",
    "source_path": "lib/bsearch.c",
-   "paradigm": "object-level-transcription",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-29",
+   "validation_level": "interface-oracle-match+differential-functional-verified+population-boot+spot-deep"
   },
   {
    "artifact_path": "kernel-rust/lib/btree.c.rs",
@@ -1375,11 +1377,13 @@
   {
    "artifact_path": "kernel-rust/lib/sort.c.rs",
    "integrated_path": "lib/sort_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "3da7e746fbab741c752af3531fc23a88963b19b7ead1af523ebba168881b71c4",
+   "kind": "c_source",
+   "sha256": "a6186ad3aa827b4e75abfc529e971dd8783da7d9f398d2c54833f03a85daa720",
    "source_path": "lib/sort.c",
-   "paradigm": "object-level-transcription",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-29",
+   "validation_level": "interface-oracle-match+differential-functional-verified+population-boot+spot-deep"
   },
   {
    "artifact_path": "kernel-rust/lib/sys_info.c.rs",
@@ -294226,10 +294230,10 @@
  "summary": {
   "paradigm_rollup": {
    "source-level-rust-unvalidated": 21,
-   "source-level-genuine-validated": 216,
-   "object-level-transcription": 26425,
+   "source-level-genuine-validated": 218,
+   "object-level-transcription": 26423,
    "source-level-rust": 4
   },
-  "rollup_note": "inventory-wide legacy heuristic rollup, not a semantic genuine-port census; object-level transcriptions are byte-exact scaffolding/oracle material, not genuine source-level Rust authorship. source-level-genuine-validated is legacy tier/validation accounting and must not be equated with the 216-artifact semantic genuine-source-level-port census in evidence/semantic-reclassification-20261229; the four residual source-level-rust rows are the zero-length coverage-only iio placeholders identified there."
+  "rollup_note": "inventory-wide legacy heuristic rollup, not a semantic genuine-port census; object-level transcriptions are byte-exact scaffolding/oracle material, not genuine source-level Rust authorship. source-level-genuine-validated is legacy tier/validation accounting and must not be equated with the pre-pilot 216-artifact semantic genuine-source-level-port census in evidence/semantic-reclassification-20261229; after the 2026-12-29 bsearch/sort re-upgrades the corresponding integrated semantic count is 218, though the census artifact itself remains a historical pre-pilot snapshot; the four residual source-level-rust rows are the zero-length coverage-only iio placeholders identified there."
  }
 }

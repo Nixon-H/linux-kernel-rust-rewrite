@@ -14,6 +14,16 @@ import subprocess, sys, os
 BUILD = '/home/nixon/kernel-build-env/build'
 TEMPLATE_CMD = 'net/core/.dev_rust.o.cmd'  # canonical template — any compiled rust unit works
 
+def localization_exclusions():
+    """Exact-name oracle-local symbols that must remain cross-object visible."""
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        'data', 'localize-exclusions.json')
+    try:
+        import json
+        return set(json.load(open(path)))
+    except FileNotFoundError:
+        return set()
+
 def harvest_template():
     path = os.path.join(BUILD, TEMPLATE_CMD)
     for line in open(path, errors='replace'):
@@ -104,7 +114,8 @@ def compile_port(port_rs, outdir, verbose=False):
     # cred/user/nsproxy). Correct composition: after compile, any defined
     # global in the rust object whose oracle counterpart is LOCAL gets
     # objcopy --localize-symbol treatment — exact name preserved, binding class
-    # corrected, collision eliminated. Oracle path convention:
+    # corrected, collision eliminated — except for the explicitly data-backed
+    # cross-object execution-environment exclusions. Oracle path convention:
     # <build>/<unitpath>.o — derived from the artifact's kernel-rust/ path.
     if r.returncode == 0:
         obj = f'{outdir}/{base}.o'
@@ -112,7 +123,7 @@ def compile_port(port_rs, outdir, verbose=False):
         oracle = os.path.join(BUILD, unit_rel.replace('.c.rs', '.o'))
         if os.path.exists(obj) and os.path.exists(oracle):
             try:
-                loc = oracle_local_symbols(oracle)
+                loc = oracle_local_symbols(oracle) - localization_exclusions()
                 if loc:
                     defined = subprocess.run(['nm', obj], capture_output=True, text=True).stdout
                     targets = []

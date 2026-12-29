@@ -1,0 +1,89 @@
+lib/sort source-level re-upgrade validation summary (2026-12-29)
+
+compile gate:
+  tools/compile_genuine_port.py kernel-rust/lib/sort.c.rs -> COMPILE CLEAN
+  pinned toolchain: RUSTUP_TOOLCHAIN=1.100.1
+  oracle-local helper binding: tools/gen_localize_lists.py emits
+  build/rust-localize/sort_rust.list containing exactly do_cmp/do_swap; kbuild's
+  rustc rule objcopy-localizes them in the integrated object.
+
+interface gate:
+  oracle object sha256:
+  ee81ba29fcd522476c1d5c24e1ef68a796a54d748b379ef504a0d58d596d3ed5
+  oracle_interface_diff.py build/lib/sort.o build/lib/sort_rust.o -> MATCH
+  missing defined: none; missing undefined: none; extra flagged: none; shim contamination: none;
+  binding mismatches: none (the globalized pre-localization negative control is
+  sort-interface-binding-negative-control.json)
+  the only extra defined symbol is rustc-mangled private sort_r_impl, which the
+  tool explicitly treats as crate-internal noise.  Machine-readable output:
+  sort-oracle-interface.json
+
+byte-level gate (intentionally no longer authoritative for source-level Rust):
+  mass_byteverify.py verdict FAIL as expected
+  issues: missing:.discard.addressable; diff:.text(857vs859); reloc:8vs12
+  interpretation: .discard.addressable is compiler-generated dead metadata from
+  the four C EXPORT_SYMBOL expansions; rustc codegen and its legitimate local
+  call/reloc representation differ.  Machine-readable output:
+  sort-byteverify-expected-fail.json
+
+export metadata ordering:
+  final .export_symbol relocation order exactly matches upstream:
+  sort_r, sort_r_nonatomic, sort, sort_nonatomic.  The first Rust draft used four
+  separate global_asm! items; LLVM integrated-assembler output did not preserve
+  their source order.  The final artifact emits the four records in one
+  width-configured assembly item (link metadata only, not translated control
+  flow).  Population scan/follow-up evidence: export-order-scan.json.
+
+differential object behavior:
+  run_sort_differential.sh symbol-renames the pristine oracle object and links it
+  with the genuine Rust object in a host-only harness.
+  result: sort differential: checks=71940 failures=0
+  input classes: sizes 1/2/3/4/5/7/8/12/16/24/32, lengths 0..64 in the broad
+  matrix, aligned and deliberately misaligned bases, ascending/descending/equal/
+  duplicate/sawtooth/xorshift inputs, canonical +/-1 and INT_MIN/INT_MAX compare
+  signs, default 64/32/byte swap selection, custom compare/swap callbacks,
+  private-data propagation for sort_r, and all four exported entry points
+  including both nonatomic variants, deep-heap lengths up to 512 elements, and zero-sized-element early-return cases.  Every check compares full post-sort bytes,
+  exact callback event ordering, callback element offsets/values, and event count
+  between oracle and Rust.  Harness/source: sort_differential.c.
+
+in-tree KUnit:
+  CONFIG_TEST_SORT=y is active; the boot run exercises the upstream lib_sort
+  suite against the genuine implementation.  The host differential harness is
+  intentionally much broader than that one-suite boot coverage.
+
+integrated boot (genuine bsearch + genuine sort composition, final
+post-export-order kernel #193):
+  tools/run_baseline_qemu.sh build/arch/x86/boot/bzImage ... 90 1024 2
+  final bzImage sha256:
+  521e6d67c4d8c33d8a1979661a06bc39556b7ac1ac004374a048f1e8a4281363
+  QEMU_AUDIT qemu_rc=124 initramfs_alive=1 initramfs_tests_complete=1
+  top_level_ok_suites=88 kunit_pass=651 kunit_fail=0 kunit_skip=7 kunit_total=658
+  failure patterns all zero: Kernel panic/BUG/WARNING/Oops/not ok/Call Trace/RIP/general protection
+  direct in-tree coverage: lib_sort/test_sort passed; extable-focused suites including
+  sort_extable_sorts_and_preserves_entry_identity also passed
+  full serial log: bsearch-sort-boot-qemu.log; corrected audit output:
+  bsearch-sort-boot-qemu.audit.
+  final serial log sha256:
+  b2ce153a92274df60391d0e240f3d0bf5a8043369f52f06a7009356decb2d90a
+  The top-level count is 88 because the audit
+  regex was repaired for hyphenated suite names; older 81-count audit lines
+  undercounted the same KTAP population.
+  Note: kunit_* audit fields sum explicit # Totals lines for historical
+  comparability; 12 minimal one-test TAP suites in this boot omit those lines.
+  Those suites are still gated by top-level ok lines and the zero not-ok scan.
+  final canonical source sha256:
+  a6186ad3aa827b4e75abfc529e971dd8783da7d9f398d2c54833f03a85daa720
+  final integrated object sha256:
+  27ce2e62a9a461c5edf886b882abd682ad0e5abffda3eda76fef58fc1f4892fc
+
+representation note:
+  rustc aliases the behaviorally identical nonatomic/non-nonatomic public entry
+  bodies in this active no-op-cond_resched configuration (for example sort and
+  sort_nonatomic share an address).  Upstream keeps distinct entry addresses even
+  though the configuration makes their behavior identical.  This is a compiler
+  representation divergence: sorting results, callback-visible behavior, and all
+  in-tree uses are unchanged, but distinct-function address identity is not
+  reproduced.  It is documented here rather than hidden.  do_cmp/do_swap are
+  correct local binding in the integrated object after the kbuild localization
+  pass.
