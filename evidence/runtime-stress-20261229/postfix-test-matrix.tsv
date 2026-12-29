@@ -1,0 +1,53 @@
+run	mode	smp_requested	activated_cpus	test	verdict	metrics	kernel_anomaly_lines	run_status
+postfix-quick-smp1	quick	1	1	cpureport	PASS	affinity_cpus=1 sysconf_cpus=1 sysfs_online=unavailable	0	PASS
+postfix-quick-smp1	quick	1	1	forkexec	PASS	rounds=500 width=2 children=1000 execs=500 elapsed_ms=103	0	PASS
+postfix-quick-smp1	quick	1	1	mmapchurn	PASS	iterations=1500 bytes=102256640 remaps=71 elapsed_ms=22	0	PASS
+postfix-quick-smp1	quick	1	1	pipeping	PASS	rounds=32 bytes=4194304 elapsed_ms=8	0	PASS
+postfix-quick-smp1	quick	1	1	signalping	PASS	rounds=400 elapsed_ms=1	0	PASS
+postfix-quick-smp1	quick	1	1	clocknanosleep	PASS	clock=CLOCK_MONOTONIC sleep_ns=1000000	0	PASS
+postfix-quick-smp1	quick	1	1	timerchurn	PASS	iterations=700 requested_ns=250000 total_ns=2798921822 max_ns=4154627 elapsed_ms=2799	0	PASS
+postfix-quick-smp1	quick	1	1	tmpfsio	PASS	files=48 empty_files=160 sparse=1 bytes=1578795 elapsed_ms=14	0	PASS
+postfix-quick-smp1	quick	1	1	procscan	SKIP	reason=procfs_unavailable	0	PASS
+postfix-quick-smp1	quick	1	1	mempressure	PASS	rounds=2 memtotal_bytes=519716864 target_bytes=311828480 touched_bytes=623656960 madvise=enosys elapsed_ms=1366	0	PASS
+postfix-quick-smp1	quick	1	1	schedyield	PASS	children=4 iterations=20000 increments=100000 elapsed_ms=21	0	PASS
+postfix-quick-smp1	quick	1	1	schedmutex	SKIP	reason=futex_unavailable	0	PASS
+postfix-quick-smp2	quick	2	2	cpureport	PASS	affinity_cpus=2 sysconf_cpus=2 sysfs_online=unavailable	0	PASS
+postfix-quick-smp2	quick	2	2	forkexec	PASS	rounds=500 width=2 children=1000 execs=500 elapsed_ms=127	0	PASS
+postfix-quick-smp2	quick	2	2	mmapchurn	PASS	iterations=1500 bytes=102256640 remaps=71 elapsed_ms=23	0	PASS
+postfix-quick-smp2	quick	2	2	pipeping	PASS	rounds=32 bytes=4194304 elapsed_ms=5	0	PASS
+postfix-quick-smp2	quick	2	2	signalping	PASS	rounds=400 elapsed_ms=3	0	PASS
+postfix-quick-smp2	quick	2	2	clocknanosleep	PASS	clock=CLOCK_MONOTONIC sleep_ns=1000000	0	PASS
+postfix-quick-smp2	quick	2	2	timerchurn	PASS	iterations=700 requested_ns=250000 total_ns=2798766523 max_ns=4157559 elapsed_ms=2800	0	PASS
+postfix-quick-smp2	quick	2	2	tmpfsio	PASS	files=48 empty_files=160 sparse=1 bytes=1573951 elapsed_ms=17	0	PASS
+postfix-quick-smp2	quick	2	2	procscan	SKIP	reason=procfs_unavailable	0	PASS
+postfix-quick-smp2	quick	2	2	mempressure	PASS	rounds=2 memtotal_bytes=519561216 target_bytes=311734272 touched_bytes=623468544 madvise=enosys elapsed_ms=1402	0	PASS
+postfix-quick-smp2	quick	2	2	schedyield	PASS	children=4 iterations=20000 increments=100000 elapsed_ms=17	0	PASS
+postfix-quick-smp2	quick	2	2	schedmutex	SKIP	reason=futex_unavailable	0	PASS
+postfix-quick-smp4	quick	4	2	cpureport	PASS	affinity_cpus=2 sysconf_cpus=2 sysfs_online=unavailable	0	PASS
+postfix-quick-smp4	quick	4	2	forkexec	PASS	rounds=500 width=2 children=1000 execs=500 elapsed_ms=153	0	PASS
+postfix-quick-smp4	quick	4	2	mmapchurn	PASS	iterations=1500 bytes=102256640 remaps=71 elapsed_ms=25	0	PASS
+postfix-quick-smp4	quick	4	2	pipeping	PASS	rounds=32 bytes=4194304 elapsed_ms=6	0	PASS
+postfix-quick-smp4	quick	4	2	signalping	PASS	rounds=400 elapsed_ms=3	0	PASS
+postfix-quick-smp4	quick	4	2	clocknanosleep	PASS	clock=CLOCK_MONOTONIC sleep_ns=1000000	0	PASS
+postfix-quick-smp4	quick	4	2	timerchurn	PASS	iterations=700 requested_ns=250000 total_ns=2798636682 max_ns=4327058 elapsed_ms=2799	0	PASS
+postfix-quick-smp4	quick	4	2	tmpfsio	PASS	files=48 empty_files=160 sparse=1 bytes=1582567 elapsed_ms=8	0	PASS
+postfix-quick-smp4	quick	4	2	procscan	SKIP	reason=procfs_unavailable	0	PASS
+postfix-quick-smp4	quick	4	2	mempressure	PASS	rounds=2 memtotal_bytes=519561216 target_bytes=311734272 touched_bytes=623468544 madvise=enosys elapsed_ms=1691	0	PASS
+postfix-quick-smp4	quick	4	2	schedyield	PASS	children=4 iterations=20000 increments=100000 elapsed_ms=17	0	PASS
+postfix-quick-smp4	quick	4	2	schedmutex	SKIP	reason=futex_unavailable	0	PASS
+postfix-soak240-smp2	soak	2	2	cpureport	PASS	affinity_cpus=2 sysconf_cpus=2 sysfs_online=unavailable	0	PASS
+postfix-soak240-smp2	soak	2	2	mixedsoak	PASS	implementation=processes duration_s=240 mmap_ops=16029568 file_ops=1733692 syscall_ops=3839296 sched_ops=4351960 sched_increments=4351960 forks=57327 pipes=2866 elapsed_ms=240004	0	PASS
+repro-clocknanosleep-postfix-raw2	probe	2	2	cpureport	PASS	affinity_cpus=2 sysconf_cpus=2 sysfs_online=unavailable	0	PASS
+repro-clocknanosleep-postfix-raw2	probe	2	2	clocknanosleep	PASS	syscall=raw clock=CLOCK_MONOTONIC sleep_ns=1000000 negative_cases=3 abstime=pass expired_abstime=pass	0	PASS
+postfix-final-quick-smp2	quick	2	2	cpureport	PASS	affinity_cpus=2 sysconf_cpus=2 sysfs_online=unavailable	0	PASS
+postfix-final-quick-smp2	quick	2	2	forkexec	PASS	rounds=500 width=2 children=1000 execs=500 elapsed_ms=139	0	PASS
+postfix-final-quick-smp2	quick	2	2	mmapchurn	PASS	iterations=1500 bytes=102256640 remaps=71 elapsed_ms=22	0	PASS
+postfix-final-quick-smp2	quick	2	2	pipeping	PASS	rounds=32 bytes=4194304 elapsed_ms=6	0	PASS
+postfix-final-quick-smp2	quick	2	2	signalping	PASS	rounds=400 elapsed_ms=4	0	PASS
+postfix-final-quick-smp2	quick	2	2	clocknanosleep	PASS	syscall=raw clock=CLOCK_MONOTONIC sleep_ns=1000000 negative_cases=3 abstime=pass expired_abstime=pass	0	PASS
+postfix-final-quick-smp2	quick	2	2	timerchurn	PASS	iterations=700 requested_ns=250000 total_ns=2798165619 max_ns=4144445 elapsed_ms=2798	0	PASS
+postfix-final-quick-smp2	quick	2	2	tmpfsio	PASS	files=48 empty_files=160 sparse=1 bytes=1744009 elapsed_ms=10	0	PASS
+postfix-final-quick-smp2	quick	2	2	procscan	SKIP	reason=procfs_unavailable	0	PASS
+postfix-final-quick-smp2	quick	2	2	mempressure	PASS	rounds=2 memtotal_bytes=519561216 target_bytes=311734272 touched_bytes=623468544 madvise=enosys elapsed_ms=1385	0	PASS
+postfix-final-quick-smp2	quick	2	2	schedyield	PASS	children=4 iterations=20000 increments=100000 elapsed_ms=16	0	PASS
+postfix-final-quick-smp2	quick	2	2	schedmutex	SKIP	reason=futex_unavailable	0	PASS

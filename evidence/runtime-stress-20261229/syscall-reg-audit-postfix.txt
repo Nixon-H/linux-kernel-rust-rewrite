@@ -1,0 +1,20 @@
+SYSCALL_REG_AUDIT file=kernel-rust/kernel/exec_domain.c.rs symbol=__x64_sys_personality expected=di observed=di status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/kernel/nsproxy.c.rs symbol=__x64_sys_setns expected=di,si observed=di,si status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/kernel/nstree.c.rs symbol=__x64_sys_listns expected=di,si,dx,r10 observed=di,si,dx,r10 status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/kernel/time/posix-stubs.c.rs symbol=__x64_sys_clock_getres expected=di,si observed=di,si status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/kernel/time/posix-stubs.c.rs symbol=__x64_sys_clock_gettime expected=di,si observed=di,si status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/kernel/time/posix-stubs.c.rs symbol=__x64_sys_clock_nanosleep expected=di,si,dx,r10 observed=di,si,dx,r10 status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/kernel/time/posix-stubs.c.rs symbol=__x64_sys_clock_settime expected=di,si observed=di,si status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/kernel/time/time.c.rs symbol=__x64_sys_adjtimex expected=di observed=di status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/kernel/time/time.c.rs symbol=__x64_sys_gettimeofday expected=di,si observed=di,si status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/kernel/time/time.c.rs symbol=__x64_sys_settimeofday expected=di,si observed=di,si status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/kernel/time/time.c.rs symbol=__x64_sys_stime expected=di observed=di status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/kernel/time/time.c.rs symbol=__x64_sys_time expected=di observed=di status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/mm/mlock.c.rs symbol=__x64_sys_mlock expected=di,si observed=di,si status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/mm/mlock.c.rs symbol=__x64_sys_mlock2 expected=di,si,dx observed=di,si,dx status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/mm/mlock.c.rs symbol=__x64_sys_mlockall expected=di observed=di status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/mm/mlock.c.rs symbol=__x64_sys_munlock expected=di,si observed=di,si status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/mm/mlock.c.rs symbol=__x64_sys_munlockall expected=none observed=none status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/mm/mseal.c.rs symbol=__x64_sys_mseal expected=di,si,dx observed=di,si,dx status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/mm/msync.c.rs symbol=__x64_sys_msync expected=di,si,dx observed=di,si,dx status=PASS
+SYSCALL_REG_AUDIT_SUMMARY files=8 symbols=19 pass=19 fail=0 unknown=0 status=PASS

@@ -1,0 +1,26 @@
+# syscall wrapper population scan (2026-12-29)
+files_containing___x64_sys_text=92
+handwritten_fn_definitions=19
+
+# handwritten function definitions
+kernel-rust/kernel/exec_domain.c.rs:86:pub unsafe extern "C" fn __x64_sys_personality(regs: *const bindings::pt_regs) -> c_long {
+kernel-rust/kernel/nsproxy.c.rs:844:pub unsafe extern "C" fn __x64_sys_setns(regs: *const bindings::pt_regs) -> c_long {
+kernel-rust/kernel/nstree.c.rs:1227:pub unsafe extern "C" fn __x64_sys_listns(regs: *mut c_void) -> c_long {
+kernel-rust/kernel/time/posix-stubs.c.rs:109:pub unsafe extern "C" fn __x64_sys_clock_gettime(regs: *const bindings::pt_regs) -> c_long {
+kernel-rust/kernel/time/posix-stubs.c.rs:136:pub unsafe extern "C" fn __x64_sys_clock_getres(regs: *const bindings::pt_regs) -> c_long {
+kernel-rust/kernel/time/posix-stubs.c.rs:166:pub unsafe extern "C" fn __x64_sys_clock_nanosleep(regs: *const bindings::pt_regs) -> c_long {
+kernel-rust/kernel/time/posix-stubs.c.rs:67:pub unsafe extern "C" fn __x64_sys_clock_settime(regs: *const bindings::pt_regs) -> c_long {
+kernel-rust/kernel/time/time.c.rs:661:pub unsafe extern "C" fn __x64_sys_time(regs: *const bindings::pt_regs) -> c_long {
+kernel-rust/kernel/time/time.c.rs:678:pub unsafe extern "C" fn __x64_sys_stime(regs: *const bindings::pt_regs) -> c_long {
+kernel-rust/kernel/time/time.c.rs:705:pub unsafe extern "C" fn __x64_sys_gettimeofday(regs: *const bindings::pt_regs) -> c_long {
+kernel-rust/kernel/time/time.c.rs:794:pub unsafe extern "C" fn __x64_sys_settimeofday(regs: *const bindings::pt_regs) -> c_long {
+kernel-rust/kernel/time/time.c.rs:895:pub unsafe extern "C" fn __x64_sys_adjtimex(regs: *const bindings::pt_regs) -> c_long {
+kernel-rust/mm/mlock.c.rs:1713:pub unsafe extern "C" fn __x64_sys_mlock(regs: *const bindings::pt_regs) -> c_long {
+kernel-rust/mm/mlock.c.rs:1729:pub unsafe extern "C" fn __x64_sys_mlock2(regs: *const bindings::pt_regs) -> c_long {
+kernel-rust/mm/mlock.c.rs:1753:pub unsafe extern "C" fn __x64_sys_munlock(regs: *const bindings::pt_regs) -> c_long {
+kernel-rust/mm/mlock.c.rs:1781:pub unsafe extern "C" fn __x64_sys_mlockall(regs: *const bindings::pt_regs) -> c_long {
+kernel-rust/mm/mlock.c.rs:1839:pub unsafe extern "C" fn __x64_sys_munlockall(_regs: *const bindings::pt_regs) -> c_long {
+kernel-rust/mm/mseal.c.rs:319:pub unsafe extern "C" fn __x64_sys_mseal(regs: *const bindings::pt_regs) -> c_long {
+kernel-rust/mm/msync.c.rs:220:pub unsafe extern "C" fn __x64_sys_msync(regs: *const bindings::pt_regs) -> c_long {
+
+Note: most files containing __x64_sys text are byte-exact transcription metadata/payloads or comments, not handwritten decoders. tools/audit_syscall_reg_decode.py scans the tree and fail-closes on every actual function definition missing from its upstream prototype table.

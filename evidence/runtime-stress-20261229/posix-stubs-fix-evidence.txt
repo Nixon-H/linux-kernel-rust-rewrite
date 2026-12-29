@@ -1,0 +1,107 @@
+posix-stubs clock_nanosleep register-decode repair evidence (2026-12-29)
+
+pre-repair canonical sha256: 1c501a4b03fdf00f120c9442ae5bb3f0c4495f49c5919df67a66070fa89acc95
+post-repair canonical sha256: 7bfc330cb111d902b42dcc3dbdf53cedc0438f25a97bfc67172d41130e631f4d
+pre-repair integrated object sha256: 7681f9cdd4b90e011f5d9efc5284fa4b9caaaf6149d615fd4d3c13841ee8b78d
+post-repair integrated object sha256: 8d4eea01a058bd465e779965b7c78fcf53e045f83a5b107d7753f570956c3649
+pre-repair bzImage sha256: 521e6d67c4d8c33d8a1979661a06bc39556b7ac1ac004374a048f1e8a4281363
+post-repair bzImage sha256: 24f1da684a0620678cf7af4a0eafdc5516ee7c11f66ed1d22ff35d67b16fbe51
+
+commands:
+  RUSTUP_TOOLCHAIN=1.100.1 tools/compile_genuine_port.py kernel-rust/kernel/time/posix-stubs.c.rs /tmp/posix-stubs-fix-compile --verbose
+  tools/oracle_interface_diff.py /home/nixon/kernel-build-env/build/kernel/time/posix-stubs.o /tmp/posix-stubs-fix-compile/posix-stubs.c.o --json
+  cd /home/nixon/kernel-build-env/build && RUSTUP_TOOLCHAIN=1.100.1 make -j12
+  tools/oracle_interface_diff.py /home/nixon/kernel-build-env/build/kernel/time/posix-stubs.o /home/nixon/kernel-build-env/build/kernel/time/posix-stubs_rust.o --json
+
+source diff:
+diff --git a/kernel-rust/kernel/time/posix-stubs.c.rs b/kernel-rust/kernel/time/posix-stubs.c.rs
+index 2f8c47c6..c602c6df 100644
+--- a/kernel-rust/kernel/time/posix-stubs.c.rs
++++ b/kernel-rust/kernel/time/posix-stubs.c.rs
+@@ -166,8 +166,8 @@ pub unsafe extern "C" fn __x64_sys_clock_getres(regs: *const bindings::pt_regs)
+ pub unsafe extern "C" fn __x64_sys_clock_nanosleep(regs: *const bindings::pt_regs) -> c_long {
+     unsafe {
+         let which_clock = (*regs).di as c_int;
+-        let flags = (*regs).dx as c_int;
+-        let rqtp = (*regs).si as *const bindings::__kernel_timespec;
++        let flags = (*regs).si as c_int;
++        let rqtp = (*regs).dx as *const bindings::__kernel_timespec;
+         let mut rmtp = (*regs).r10 as *mut bindings::__kernel_timespec;
+
+         match which_clock {
+
+interface oracle result:
+{
+ "match": true,
+ "shim_contamination": [],
+ "missing_defined": [],
+ "extra_defined": [],
+ "extra_defined_flagged": [],
+ "missing_undefined": [],
+ "extra_undefined": [],
+ "extra_undefined_flagged": [],
+ "binding_mismatches": [],
+ "pristine_defined_count": 4,
+ "rust_defined_count": 4
+}
+
+integrated-object interface oracle result:
+{
+ "match": true,
+ "shim_contamination": [],
+ "missing_defined": [],
+ "extra_defined": [],
+ "extra_defined_flagged": [],
+ "missing_undefined": [],
+ "extra_undefined": [],
+ "extra_undefined_flagged": [],
+ "binding_mismatches": [],
+ "pristine_defined_count": 4,
+ "rust_defined_count": 4
+}
+
+standalone compile result:
+COMPILE CLEAN: /tmp/posix-stubs-fix-compile/posix-stubs.c.o
+
+kernel build tail/status:
+  DESCEND objtool
+  RUSTC     kernel/time/posix-stubs_rust.o
+  AR      kernel/time/built-in.a
+  AR      kernel/built-in.a
+  AR      built-in.a
+  AR      built-in-fixup.a
+  COPY    vmlinux.a
+  LD      vmlinux.o
+vmlinux.o: warning: objtool: file already has .ibt_endbr_seal, skipping
+  MODPOST Module.symvers
+  KSYMS   .tmp_vmlinux0.kallsyms.S
+  AS      .tmp_vmlinux0.kallsyms.o
+  LD      .tmp_vmlinux1
+  NM      .tmp_vmlinux1.syms
+  KSYMS   .tmp_vmlinux1.kallsyms.S
+  AS      .tmp_vmlinux1.kallsyms.o
+  LD      .tmp_vmlinux2
+  NM      .tmp_vmlinux2.syms
+  KSYMS   .tmp_vmlinux2.kallsyms.S
+  AS      .tmp_vmlinux2.kallsyms.o
+  LD      vmlinux.unstripped
+  NM      System.map
+  SORTTAB vmlinux.unstripped
+  OBJCOPY vmlinux
+  GEN     modules.builtin.modinfo
+  GEN     modules.builtin
+  VOFFSET arch/x86/boot/compressed/../voffset.h
+  OBJCOPY arch/x86/boot/compressed/vmlinux.bin
+  XZKERN  arch/x86/boot/compressed/vmlinux.bin.xz
+  CC      arch/x86/boot/compressed/misc.o
+  MKPIGGY arch/x86/boot/compressed/piggy.S
+  AS      arch/x86/boot/compressed/piggy.o
+  LD      arch/x86/boot/compressed/vmlinux
+  ZOFFSET arch/x86/boot/zoffset.h
+  OBJCOPY arch/x86/boot/vmlinux.bin
+  AS      arch/x86/boot/header.o
+  LD      arch/x86/boot/setup.elf
+  OBJCOPY arch/x86/boot/setup.bin
+  BUILD   arch/x86/boot/bzImage
+Kernel: arch/x86/boot/bzImage is ready  (#193)
+BUILD_RC=0

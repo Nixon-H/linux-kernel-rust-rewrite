@@ -166,8 +166,8 @@ pub unsafe extern "C" fn __x64_sys_clock_getres(regs: *const bindings::pt_regs) 
 pub unsafe extern "C" fn __x64_sys_clock_nanosleep(regs: *const bindings::pt_regs) -> c_long {
     unsafe {
         let which_clock = (*regs).di as c_int;
-        let flags = (*regs).dx as c_int;
-        let rqtp = (*regs).si as *const bindings::__kernel_timespec;
+        let flags = (*regs).si as c_int;
+        let rqtp = (*regs).dx as *const bindings::__kernel_timespec;
         let mut rmtp = (*regs).r10 as *mut bindings::__kernel_timespec;
 
         match which_clock {

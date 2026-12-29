@@ -1,0 +1,5 @@
+SYSCALL_REG_AUDIT file=kernel-rust/kernel/time/posix-stubs.c.rs symbol=__x64_sys_clock_getres expected=di,si observed=di,si status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/kernel/time/posix-stubs.c.rs symbol=__x64_sys_clock_gettime expected=di,si observed=di,si status=PASS
+SYSCALL_REG_AUDIT file=kernel-rust/kernel/time/posix-stubs.c.rs symbol=__x64_sys_clock_nanosleep expected=di,si,dx,r10 observed=di,dx,si,r10 status=FAIL
+SYSCALL_REG_AUDIT file=kernel-rust/kernel/time/posix-stubs.c.rs symbol=__x64_sys_clock_settime expected=di,si observed=di,si status=PASS
+SYSCALL_REG_AUDIT_SUMMARY files=1 symbols=4 pass=3 fail=1 unknown=0 status=FAIL

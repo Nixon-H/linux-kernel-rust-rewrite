@@ -1,0 +1,37 @@
+objdump diff around __x64_sys_clock_nanosleep argument loads
+pt_regs offsets on x86-64: dx=0x60, si=0x68; syscall order is di,si,dx,r10
+
+--- /tmp/posix-stubs-prefix.objdump	2026-12-29 22:40:51.954763236 +0530
++++ /tmp/posix-stubs-fixed.objdump	2026-12-29 22:40:51.957669009 +0530
+@@ -1,5 +1,5 @@
+
+-/home/nixon/kernel-build-env/build/kernel/time/posix-stubs_rust.o:     file format elf64-x86-64
++/tmp/posix-stubs-fix-compile/posix-stubs.c.o:     file format elf64-x86-64
+
+
+ Disassembly of section .text:
+@@ -91,8 +91,8 @@
+  102:	0f a3 d9             	bt     %ebx,%ecx
+  105:	0f 83 b2 00 00 00    	jae    1bd <__x64_sys_clock_nanosleep+0xe0>
+  10b:	4c 8b 7f 38          	mov    0x38(%rdi),%r15
+- 10f:	4c 8b 77 60          	mov    0x60(%rdi),%r14
+- 113:	48 8b 77 68          	mov    0x68(%rdi),%rsi
++ 10f:	4c 8b 77 68          	mov    0x68(%rdi),%r14
++ 113:	48 8b 77 60          	mov    0x60(%rdi),%rsi
+  117:	31 c0                	xor    %eax,%eax
+  119:	48 89 e7             	mov    %rsp,%rdi
+  11c:	48 89 47 08          	mov    %rax,0x8(%rdi)
+
+Corresponding pristine-oracle instruction order at __x64_sys_clock_nanosleep
+(confirms the source-level ABI deduction; register allocation differs, roles do not):
+
+  mov    0x70(%rdi),%rax   ; which_clock (di)
+  mov    0x38(%rdi),%r12   ; rmtp (r10)
+  mov    0x60(%rdi),%rsi   ; rqtp (dx), passed to get_timespec64
+  mov    0x68(%rdi),%rbx   ; flags (si), later masked with TIMER_ABSTIME
+
+Post-repair integrated Rust object:
+
+  mov    0x38(%rdi),%r15   ; rmtp (r10)
+  mov    0x68(%rdi),%r14   ; flags (si)
+  mov    0x60(%rdi),%rsi   ; rqtp (dx), passed to get_timespec64

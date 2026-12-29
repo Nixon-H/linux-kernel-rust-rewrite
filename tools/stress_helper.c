@@ -26,7 +26,7 @@
 #include <dirent.h>
 
 #define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
-#define STRESS_VERSION "2026-12-29.1"
+#define STRESS_VERSION "2026-12-29.2"
 
 static void write_stdout_atomic(const char *buf, size_t len)
 {
@@ -649,14 +649,85 @@ static int cmd_signalping(int rounds)
     return 0;
 }
 
+static int raw_clock_nanosleep(clockid_t clock, int flags,
+                               const struct timespec *req, struct timespec *remain)
+{
+    long ret = syscall(SYS_clock_nanosleep, clock, flags, req, remain);
+
+    /* syscall(2) is the generic libc system-call trapdoor: it invokes the
+     * requested table entry directly but normalizes errors to -1/errno.
+     * Return the positive errno number so checks match clock_nanosleep's
+     * conventional direct-error reporting while bypassing its libc wrapper. */
+    if (ret == -1)
+        return errno;
+    return (int)ret;
+}
+
 static int cmd_clocknanosleep(void)
 {
     struct timespec req = { .tv_sec = 0, .tv_nsec = 1000000 };
-    int ret = clock_nanosleep(CLOCK_MONOTONIC, 0, &req, NULL);
+    struct timespec bad_nsec = { .tv_sec = 0, .tv_nsec = 1000000000L };
+    struct timespec abstime;
+    uint64_t start;
+    uint64_t elapsed;
+    int ret;
 
+    /* Positive relative sleep: this is the minimal regression probe for the
+     * x86-64 pt_regs argument-order defect found in posix-stubs. */
+    ret = raw_clock_nanosleep(CLOCK_MONOTONIC, 0, &req, NULL);
     if (ret != 0)
-        return stress_fail("clocknanosleep", "syscall_error", "error=%d", ret);
-    stress_pass("clocknanosleep", "clock=CLOCK_MONOTONIC sleep_ns=1000000");
+        return stress_fail("clocknanosleep", "relative_syscall_error", "error=%d", ret);
+
+    /* Negative and boundary cases use the same normalized positive-errno
+     * convention as the raw helper above.  They verify that argument decoding
+     * reaches the intended validation logic rather than merely succeeding for
+     * one pointer layout. */
+    ret = raw_clock_nanosleep(CLOCK_MONOTONIC, 0, NULL, NULL);
+    if (ret != EFAULT)
+        return stress_fail("clocknanosleep", "null_request_error", "error=%d expected=%d", ret, EFAULT);
+
+    ret = raw_clock_nanosleep(CLOCK_MONOTONIC, 0, &bad_nsec, NULL);
+    if (ret != EINVAL)
+        return stress_fail("clocknanosleep", "bad_nsec_error", "error=%d expected=%d", ret, EINVAL);
+
+    ret = raw_clock_nanosleep(CLOCK_PROCESS_CPUTIME_ID, 0, &req, NULL);
+    if (ret != EINVAL)
+        return stress_fail("clocknanosleep", "unsupported_clock_error", "error=%d expected=%d", ret, EINVAL);
+
+    /* TIMER_ABSTIME exercises the flags argument specifically.  A short
+     * absolute deadline in the near future must be able to expire; use a
+     * generous upper bound because this validation kernel has HZ=250 and no
+     * high-resolution timers. */
+    if (clock_gettime(CLOCK_MONOTONIC, &abstime) != 0)
+        return stress_fail("clocknanosleep", "clock_gettime_failed", "errno=%d", errno);
+    abstime.tv_nsec += 2000000L;
+    if (abstime.tv_nsec >= 1000000000L) {
+        abstime.tv_sec++;
+        abstime.tv_nsec -= 1000000000L;
+    }
+    start = now_ms();
+    ret = raw_clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &abstime, NULL);
+    elapsed = now_ms() - start;
+    if (ret != 0)
+        return stress_fail("clocknanosleep", "abstime_syscall_error", "error=%d", ret);
+    if (elapsed > 1000)
+        return stress_fail("clocknanosleep", "abstime_duration_error", "elapsed_ms=%llu",
+                           (unsigned long long)elapsed);
+
+    /* An already-expired absolute deadline must return immediately. */
+    if (clock_gettime(CLOCK_MONOTONIC, &abstime) != 0)
+        return stress_fail("clocknanosleep", "clock_gettime_failed", "errno=%d", errno);
+    abstime.tv_sec -= 1;
+    start = now_ms();
+    ret = raw_clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &abstime, NULL);
+    elapsed = now_ms() - start;
+    if (ret != 0)
+        return stress_fail("clocknanosleep", "expired_abstime_error", "error=%d", ret);
+    if (elapsed > 250)
+        return stress_fail("clocknanosleep", "expired_abstime_duration", "elapsed_ms=%llu",
+                           (unsigned long long)elapsed);
+
+    stress_pass("clocknanosleep", "syscall=raw clock=CLOCK_MONOTONIC sleep_ns=1000000 negative_cases=3 abstime=pass expired_abstime=pass");
     return 0;
 }
 

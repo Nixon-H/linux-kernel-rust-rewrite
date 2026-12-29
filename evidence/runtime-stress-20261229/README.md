@@ -3,16 +3,17 @@
 ## Scope and target
 
 This pack contains the first sustained runtime/stress battery for the migration
-kernel.  The pre-repair target was the existing validated build at commit
+kernel, plus the repair validation for the single trivially-localized defect it
+exposed.  The pre-repair target was the existing validated build at commit
 `e48cb314`, bzImage sha256
 `521e6d67c4d8c33d8a1979661a06bc39556b7ac1ac004374a048f1e8a4281363`.
-No kernel or tree bytes were changed for these runs.
+No kernel or tree bytes were changed for those pre-repair runs.
 
 The evidence is deliberately compact: raw kernel serial logs, separated
 machine-readable stress serial logs, post-run audits, run/test TSV matrices,
 host environment facts, and a host-side CPU-utilization witness.  `SHA256SUMS`
-covers the files as originally archived; later documentation edits are outside
-that frozen inventory if the file is not regenerated.
+covers the final archived file set except itself and is regenerated when the
+pack is updated.
 
 ## Harness design
 
@@ -63,7 +64,8 @@ Important design points:
 - `pipeping` — 32 concurrent parent/child pipe rounds, 4 MiB total, byte-exact
   data verification;
 - `signalping` — 400 synchronous SIGUSR1 round trips plus a SIGUSR2 shutdown;
-- `clocknanosleep` — one direct `clock_nanosleep(CLOCK_MONOTONIC, 1ms)` probe;
+- `clocknanosleep` — direct raw syscall relative sleep, negative argument
+  validation, and near-future/expired `TIMER_ABSTIME` checks;
 - `timerchurn` — 700 `nanosleep(250us)` iterations with monotonicity and broad
   low-resolution timing bounds;
 - `tmpfsio` — patterned write/rename/read/hash/unlink files, 160 empty-file
@@ -235,6 +237,104 @@ layout defect.  The existing interface-oracle match cannot catch it because the
 exported symbol and external interface are correct; boot+KUnit did not exercise
 this userspace syscall.  This is precisely the class of defect the runtime
 battery was intended to expose.
+
+## Repair and post-repair validation
+
+The mission's one trivially-localized kernel repair was applied after the
+baseline evidence above: in `kernel-rust/kernel/time/posix-stubs.c.rs`, only
+the two reversed operand sources were changed so `flags` reads `regs->si` and
+`rqtp` reads `regs->dx`.  The canonical artifact and integrated copy now have
+sha256 `7bfc330cb111d902b42dcc3dbdf53cedc0438f25a97bfc67172d41130e631f4d`;
+`data/current-verified-manifest.json` was updated for that artifact.  The
+rebuilt bzImage under test has sha256
+`24f1da684a0620678cf7af4a0eafdc5516ee7c11f66ed1d22ff35d67b16fbe51`.
+
+Repair-gate evidence is in `posix-stubs-fix-evidence.txt` and
+`posix-stubs-register-diff.txt`:
+
+- standalone genuine-port compile is clean with rustc 1.100.1;
+- the pristine/Rust interface oracle still matches exactly (4 defined symbols
+  on each side, no missing/extra symbols or binding mismatches);
+- the integrated rebuild completes with the pre-existing benign objtool
+  duplicate-annotation skip as the only warning line;
+- objdump shows the precise intended instruction change: pre-repair loaded
+  `pt_regs+0x60` (`dx`) as the flags operand and `pt_regs+0x68` (`si`) as the
+  timespec pointer, while post-repair loads `+0x68` then `+0x60` in the correct
+  roles.  `r10` extraction was already correct and unchanged;
+- a full manifest hash consistency check covers all 26,666 artifact rows with
+  zero mismatches (`manifest-hash-check.txt`).
+
+### Systematic register-decode audit
+
+Because this defect was an argument-order transcription error, the audit was
+generalized rather than treating the one-line repair as sufficient.  The new
+`tools/audit_syscall_reg_decode.py` scans the tree for actual handwritten
+`fn __x64_sys_*` definitions and compares their first decode order against a
+fail-closed upstream-prototype table.  It handles both typed `(*regs).di`
+accesses and the object-verified raw-offset style used by `listns`.
+
+Results:
+
+- tree scan finds 19 handwritten native x86-64 syscall wrapper definitions in
+  8 files (`syscall-wrapper-population.txt`);
+- post-repair all 19 pass: `syscall-reg-audit-postfix.txt`;
+- a negative control using the archived pre-repair posix-stubs source fails
+  exactly and only at clock_nanosleep with expected `di,si,dx,r10` versus
+  observed `di,dx,si,r10` (`syscall-reg-audit-prefix-negative.txt`).
+
+This is a static regression net for the specific register-order class, not a
+replacement for runtime syscall validation.  Byte-exact transcription artifacts
+are outside its scope because their instruction bytes/relocations are already
+oracle-verified rather than handwritten decode logic.
+
+### Post-repair runtime matrix
+
+Machine-readable forms are `postfix-run-summary.tsv` and
+`postfix-test-matrix.tsv`; the pre-enhancement quick matrix and soak timeline
+is `postfix-matrix-timeline.txt`.
+
+| run | requested SMP | activated CPUs | userspace verdict | kernel-log audit |
+|---|---:|---:|---|---|
+| postfix-quick-smp1 | 1 | 1 | PASS | 88 suites, 651 pass / 0 fail / 7 skip, zero scanned anomalies |
+| postfix-quick-smp2 | 2 | 2 | PASS | same zero-anomaly result |
+| postfix-quick-smp4 | 4 | 2 | PASS | same zero-anomaly result; NR_CPUS cap still explicit |
+| postfix-soak240-smp2 | 2 | 2 | PASS | same zero-anomaly result |
+| repro-clocknanosleep-postfix-raw2 | 2 | 2 | PASS | same zero-anomaly result |
+| postfix-final-quick-smp2 | 2 | 2 | PASS | same zero-anomaly result |
+
+The first three quick rows ran immediately after the kernel repair with the
+original positive clock probe.  The stress helper was then strengthened to use
+`syscall(SYS_clock_nanosleep, ...)` directly and check three negative cases
+(NULL request -> `EFAULT`, invalid nanoseconds -> `EINVAL`, unsupported clock
+-> `EINVAL`), near-future `TIMER_ABSTIME`, and already-expired `TIMER_ABSTIME`.
+`repro-clocknanosleep-postfix-raw2` and the final full quick battery both pass
+that stronger contract:
+
+```text
+STRESS_PASS clocknanosleep syscall=raw clock=CLOCK_MONOTONIC sleep_ns=1000000 negative_cases=3 abstime=pass expired_abstime=pass
+```
+
+The post-repair 240-second process-based mixed soak completed
+`elapsed_ms=240004` with zero errors:
+
+- `mmap_ops=16029568`
+- `file_ops=1733692`
+- `syscall_ops=3839296`
+- `sched_ops=4351960`
+- `forks=57327`
+- `pipes=2866`
+
+Operation counts are workload throughput witnesses, not performance benchmark
+claims; they vary with host scheduling.  The important validation result is
+zero userspace data/status errors and zero scanned kernel defects across the
+entire post-repair matrix.
+
+One harness-development false start is deliberately not archived as a kernel
+result: an intermediate version of the raw probe incorrectly assumed that
+glibc's `syscall(2)` returns kernel-negative errno values.  It actually
+normalizes errors to `-1` plus `errno`; that harness bug was corrected before
+the archived raw probe.  It is mentioned here only to prevent misinterpreting
+temporary `/tmp` artifacts, which are not evidence of a kernel regression.
 
 ## Recommended next extensions
 
