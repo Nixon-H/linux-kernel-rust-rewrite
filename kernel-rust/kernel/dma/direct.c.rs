@@ -336,8 +336,6 @@ unsafe fn dma_to_phys(dev: *mut c_void, dma_addr: u64) -> u64 {
 }
 
 /// phys_to_dma_direct(dev, phys, unencrypted) — both branches identical here.
-#[inline(always)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn phys_to_dma_direct(dev: *mut c_void, phys: u64, _unencrypted: bool) -> u64 {
     unsafe { phys_to_dma(dev, phys) }
@@ -412,8 +410,6 @@ unsafe fn sg_phys(sg: *mut u8) -> u64 {
 }
 
 /// sg_next — exact upstream composition.
-#[inline(always)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn sg_next(sg: *mut u8) -> *mut u8 {
     // SAFETY: valid scatterlist entry.

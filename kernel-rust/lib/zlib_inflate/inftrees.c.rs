@@ -23,7 +23,6 @@ const CODES: c_int = 0;
 const LENS: c_int = 1;
 
 /// Length codes 257..285 base — exact upstream table.
-#[no_mangle]
 #[export_name = "lbase.3"]
 static LBASE: [c_ushort; 31] = [
     3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
@@ -31,7 +30,6 @@ static LBASE: [c_ushort; 31] = [
 ];
 
 /// Length codes 257..285 extra — exact upstream table.
-#[no_mangle]
 #[export_name = "lext.2"]
 static LEXT: [c_ushort; 31] = [
     16, 16, 16, 16, 16, 16, 16, 16, 17, 17, 17, 17, 18, 18, 18, 18,
@@ -39,7 +37,6 @@ static LEXT: [c_ushort; 31] = [
 ];
 
 /// Distance codes 0..29 base — exact upstream table.
-#[no_mangle]
 #[export_name = "dbase.1"]
 static DBASE: [c_ushort; 32] = [
     1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193,
@@ -48,7 +45,6 @@ static DBASE: [c_ushort; 32] = [
 ];
 
 /// Distance codes 0..29 extra — exact upstream table.
-#[no_mangle]
 #[export_name = "dext.0"]
 static DEXT: [c_ushort; 32] = [
     16, 16, 16, 16, 17, 17, 18, 18, 19, 19, 20, 20, 21, 21, 22, 22,

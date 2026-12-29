@@ -228,8 +228,6 @@ unsafe fn list_add(new: *mut bindings::list_head, head: *mut bindings::list_head
     }
 }
 
-#[inline(always)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn __list_del_entry(entry: *mut bindings::list_head) {
     if unsafe { __list_del_entry_valid_or_report(entry) } {

@@ -251,8 +251,6 @@ unsafe fn mmap_write_lock_killable(mm: *mut bindings::mm_struct) -> c_int {
     ret
 }
 
-#[inline(always)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn mmap_write_unlock(mm: *mut bindings::mm_struct) {
     unsafe { mmap_assert_write_locked(mm) };

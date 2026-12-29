@@ -308,8 +308,6 @@ fn copy_time_ns_off(flags: u64, old_ns: *mut c_void) -> *mut c_void {
 
 /// put_cgroup_ns inline composition. Initial namespace IDs are never put;
 /// otherwise this is a saturated namespace refcount decrement.
-#[inline(always)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn put_cgroup_ns(ns: *mut c_void) {
     if ns.is_null() {
@@ -373,8 +371,6 @@ pub unsafe extern "C" fn deactivate_nsproxy(ns: *mut bindings::nsproxy) {
     }
 }
 
-#[inline(always)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn put_nsproxy(ns: *mut bindings::nsproxy) {
     if unsafe { refcount_dec_and_test(ns as *mut i32) } {
@@ -765,8 +761,6 @@ unsafe fn prepare_nsset(flags: c_uint, nsset: *mut Nsset) -> c_int {
 type InstallFn = unsafe extern "C" fn(*mut Nsset, *mut c_void) -> c_int;
 
 /// validate_ns — indirect proc-ns install operation.
-#[inline(always)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn validate_ns(nsset: *mut Nsset, ns: *mut c_void) -> c_int {
     unsafe {

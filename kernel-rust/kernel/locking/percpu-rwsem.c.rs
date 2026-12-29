@@ -350,8 +350,6 @@ unsafe fn percpu_down_write_trylock(sem: *mut c_void) -> bool {
 }
 
 /// __percpu_rwsem_trylock — local static.
-#[inline(always)]
-#[inline(never)]
 #[no_mangle]
 unsafe fn __percpu_rwsem_trylock(sem: *mut c_void, reader: bool) -> bool {
     if reader {

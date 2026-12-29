@@ -1,0 +1,117 @@
+rustc attribute hygiene debt — analysis, adjudication, and validation
+=====================================================================
+Date: 2026-12-29. Original evidence: evidence/session-closure-20261228/rustc-attribute-warning-evidence.txt
+
+SCOPE CORRECTION VS THE ORIGINAL EVIDENCE
+-----------------------------------------
+The original evidence counted build-visible warnings from one incremental log
+(20 duplicate/contradictory-inline in 11 files, 14 exported-inline-ignored in
+9 files, 4 no_mangle+export_name pairs in 3 files). A full scan of all 26,622
+kernel-rust files shows the complete tree-wide class is larger, and the
+incremental log simply did not recompile every affected unit:
+
+  - 26 contradictory/duplicate inline-attribute sites in 14 files (not 20/11);
+    the extra six are in kernel/cred.c.rs (2), kernel/stop_machine.c.rs (3),
+    lib/decompress_bunzip2.c.rs (1) — all confirmed as real warnings by direct
+    recompilation through each unit's kbuild .cmd recipe.
+  - ZERO standalone #[inline(always)]/#[inline] single attributes on exported
+    functions exist tree-wide: every exported-inline-ignore warning is the
+    first member of a contradictory pair, so the "14 across 9 files" class is
+    not independent — it is the same sites counted by their other diagnostic.
+  - 9 #[no_mangle]+#[export_name] redundant pairs in 5 files (not 4/3):
+    kernel/irq/dummychip.c.rs, kernel/locking/spinlock.c.rs (2),
+    lib/decompress_unlzo.c.rs, lib/zlib_inflate/inftrees.c.rs (4),
+    mm/mlock.c.rs. All are on statics or merged-composition functions.
+  - 215 exported functions carry a SINGLE #[inline(never)]. These produce no
+    warnings (verified: mm/mlock compiles clean) and are semantically
+    meaningful (they pin the out-of-line oracle/composition emission). They
+    were deliberately NOT touched.
+
+KEY EMPIRICAL FINDING (rustc 1.100.1 semantics)
+-----------------------------------------------
+Per-unit compile experiments through the exact kbuild rustc invocations
+established:
+
+  1. In a contradictory pair, rustc keeps the FIRST attribute as effective and
+     reports the second as an unused duplicate ("this was previously accepted
+     ... will become a hard error in a future release").
+  2. Despite the warning text "#[inline] is ignored on externally exported
+     functions", inline(always)/inline on an exported function is NOT fully
+     inert: it does not suppress standalone export emission (that is what the
+     warning means), but it still drives inlining into in-crate callers.
+     Demonstrated: removing the pair from mm/vma_exec shrank
+     create_init_stack_vma 319->263 bytes because mmap_write_unlock stopped
+     being force-inlined into it.
+  3. Single #[inline(never)] on an exported function is honored and warning
+     free; in never+never duplicates the second copy is literally unused.
+  4. Plain #[inline] on an exported function warns exactly like
+     inline(always); there is no warning-free way to attach any inlining
+     directive to a cross-language exported rendition.
+
+ADJUDICATION
+------------
+All 19 affected files are source-level artifacts, not byte-exact
+transcriptions (verified by header scan), so the transcription byte-exactness
+constraint does not bind; the governing constraint is semantically neutral
+cleanup validated by the compile/link/boot gate.
+
+  - Contradictory [inline(always), inline(never)] and [inline, inline(never)]
+    pairs on exported functions (20 sites): BOTH attributes removed. The pair
+    itself is a sweep artifact that cannot express coherent intent; keeping
+    either attribute alone either mis-documents the composition (never — and
+    would newly activate a deoptimization the dup warning currently suppresses)
+    or keeps the future-lint warning (always/inline). Removal preserves exact
+    behavior — inlining reverts to optimizer discretion exactly as for every
+    ordinary Rust function, and export emission is unaffected.
+  - Duplicate [inline(never), inline(never)] pairs (7 sites: rwsem x2,
+    sparse x4 — plus bunzip2 nofill which also carried a duplicated
+    #[no_mangle]): only the duplicate copy removed; the effective single
+    inline(never) (and single no_mangle) remain, so codegen is trivially
+    unchanged.
+  - Redundant #[no_mangle] alongside #[export_name] (9 sites): #[no_mangle]
+    removed; #[export_name] alone governs the emitted symbol name (including
+    the dotted oracle names such as lbase.3 on inftrees statics). Removal is
+    naming-neutral.
+
+PER-UNIT VERIFICATION (compile through exact kbuild .cmd recipes, compare
+objects against the pre-edit build objects; baseline determinism first
+confirmed by recompiling unedited sources byte-identically):
+
+  BYTE-IDENTICAL after edit (12): kernel/cred, kernel/dma/direct,
+  kernel/locking/rwsem, kernel/time/clockevents, lib/decompress_bunzip2,
+  mm/dmapool, mm/maccess, mm/sparse, kernel/irq/dummychip, kernel/locking/spinlock,
+  mm/mlock, lib/decompress_unlzo.
+
+  DIFFERING, fully analyzed and benign (7):
+  - kernel/locking/percpu-rwsem, kernel/nsproxy, kernel/stop_machine,
+    mm/vma_exec: only caller-function inlining changes (no-longer-forced
+    inline reverted to optimizer discretion; all exported symbols present with
+    identical linkage; no new/removed symbols). Example sizes:
+    vma_exec create_init_stack_vma 319->263 (mmap_write_unlock now called);
+    stop_machine stop_one_cpu_nowait 238->49; nsproxy_free 82->42.
+    Semantically neutral: inlining is a performance detail with no behavioral
+    effect, and these are cold-or-moderate paths; the upstream-inline fidelity
+    tradeoff is documented in the commit and was accepted because no
+    warning-free force-inline mechanism exists for exported renditions.
+  - mm/page_frag_cache, net/ipv6/ip6_checksum, lib/zlib_inflate/inftrees:
+    symbol sizes and relocations identical; the only byte differences are
+    panic-location constants (core::panic::Location 24-byte structs:
+    file ptr/len + line + col) whose line fields shifted because lines were
+    removed from the source — correct-by-construction metadata for the edited
+    source, not a codegen regression. Demonstrated concretely on inftrees:
+    18 differing bytes at 24-byte strides with consistent small deltas
+    matching the line shifts; .rela.rodata identical.
+
+FULL-GATE VALIDATION
+--------------------
+  - Full kernel rebuild 2026-12-29: BUILD_RC=0, ZERO rustc warnings of any
+    kind in the build log (previously 38+ warnings across the three classes),
+    zero objtool UACCESS diagnostics. Log: build-debt-closure.log.
+  - Boot gate: boot-debt-closure.audit — initramfs_alive=1,
+    initramfs_tests_complete=1, kunit_pass=651 fail=0 skip=7, zero
+    panic/BUG/WARNING/Oops/not-ok/Call Trace patterns.
+
+ADDENDUM — export-surface verification: nm --defined-only comparison of the
+pre-edit vs post-edit objects for all 19 units (excluding rustc-internal
+mangled symbols) shows byte-identical exported-symbol name sets in every unit:
+no export added, dropped, or renamed by the cleanup.

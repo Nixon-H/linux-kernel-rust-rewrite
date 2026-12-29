@@ -330,8 +330,6 @@ unsafe fn get_cred_many(cred: *mut u8, nr: i32) -> *mut u8 {
 }
 
 /// put_cred_many() inline composition (file-local helper in the object).
-#[inline(always)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn put_cred_many(cred: *mut u8, nr: i32) {
     unsafe {
@@ -342,8 +340,6 @@ unsafe extern "C" fn put_cred_many(cred: *mut u8, nr: i32) {
 }
 
 /// put_cred() inline composition.
-#[inline(always)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn put_cred(cred: *mut u8) {
     unsafe { put_cred_many(cred, 1) };

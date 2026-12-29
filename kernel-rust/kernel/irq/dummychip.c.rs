@@ -54,7 +54,6 @@ unsafe impl<T> Sync for SyncStatic<T> {}
 /// upstream: static DEFINE_RATELIMIT_STATE(ratelimit, 5 * HZ, 5);
 /// RATELIMIT_STATE_INIT = lock unlocked, interval/burst assigned, flags=0,
 /// everything else zero — reproduced field-exact below.
-#[no_mangle]
 #[export_name = "print_irq_desc.ratelimit"]
 static mut PRINT_RATELIMIT: bindings::ratelimit_state = {
     let mut s: bindings::ratelimit_state = unsafe { core::mem::zeroed() };

@@ -127,8 +127,6 @@ unsafe fn csum_ipv6_magic(
 /// # Safety
 ///
 /// Upstream contract: the address pointers must be valid IPv6 addresses.
-#[inline(always)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn udp_v6_check(
     len: c_int,

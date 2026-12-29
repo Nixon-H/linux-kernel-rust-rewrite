@@ -183,7 +183,6 @@ unsafe fn pgtable_l5_enabled() -> bool {
 /// __nr_to_section — outlined in .text.unlikely exactly like upstream.
 #[inline(never)]
 #[link_section = ".text.unlikely"]
-#[inline(never)]
 #[no_mangle]
 unsafe fn __nr_to_section(nr: c_ulong) -> *mut c_ulong {
     let root = nr >> 8;
@@ -216,7 +215,6 @@ unsafe fn present_section(section: *const c_ulong) -> bool {
 /// next_present_section_nr — outlined in .text.unlikely like upstream.
 #[inline(never)]
 #[link_section = ".text.unlikely"]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn next_present_section_nr(mut section_nr: c_ulong) -> c_ulong {
     loop {
@@ -239,7 +237,6 @@ unsafe fn first_present_section_nr() -> c_ulong {
 /// sparse_index_alloc — noinline __ref composition.
 #[inline(never)]
 #[link_section = ".ref.text"]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn sparse_index_alloc(nid: c_int) -> *mut c_void {
     if unsafe { slab_is_available() } {
@@ -482,7 +479,6 @@ unsafe fn sparse_usage_fini() {
 /// sparse_init_nid — outlined static exactly like upstream.
 #[inline(never)]
 #[link_section = ".init.text"]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn sparse_init_nid(nid: c_int, pnum_begin: c_ulong, pnum_end: c_ulong, map_count: c_ulong) {
     if unsafe { sparse_usage_init(nid, map_count) } != 0 {

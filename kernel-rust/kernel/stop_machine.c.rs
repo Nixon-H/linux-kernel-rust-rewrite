@@ -418,8 +418,6 @@ unsafe fn init_completion(done: *mut u8) {
 }
 
 /// cpu_stop_init_done — zero, count, and initialize the completion.
-#[inline(always)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn cpu_stop_init_done(done: *mut u8, nr_todo: u32) {
     unsafe {
@@ -440,8 +438,6 @@ unsafe fn cpu_stop_signal_done(done: *mut u8) {
 }
 
 /// list_add_tail() with the CONFIG_DEBUG_LIST validation call.
-#[inline(always)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn list_add_tail(new: *mut u8, head: *mut u8) {
     unsafe {
@@ -506,8 +502,6 @@ unsafe extern "C" fn cpu_stop_park_impl(cpu: u32) {
 }
 
 /// cpu_stop_queue_work — queue work or complete it immediately when offline.
-#[inline(always)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn cpu_stop_queue_work(cpu: u32, work: *mut u8) -> bool {
     unsafe {

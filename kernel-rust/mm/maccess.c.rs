@@ -46,8 +46,6 @@ unsafe fn get_current() -> *mut bindings::task_struct {
 }
 
 /// pagefault_disable(): increment then compiler barrier.
-#[inline(always)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn pagefault_disable() {
     unsafe {
@@ -63,8 +61,6 @@ unsafe extern "C" fn pagefault_disable() {
 }
 
 /// pagefault_enable(): compiler barrier then decrement.
-#[inline(always)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn pagefault_enable() {
     compiler_fence(Ordering::SeqCst);

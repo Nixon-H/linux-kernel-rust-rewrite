@@ -862,8 +862,6 @@ unsafe extern "C" fn clockevents_unbind_smp(arg: *mut c_void) {
 }
 
 /// `clockevents_unbind` — issue the single-CPU unbind call.
-#[inline(always)]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn __clockevents_unbind(ced: *mut ClockEventDevice, cpu: c_int) -> c_int {
     unsafe {

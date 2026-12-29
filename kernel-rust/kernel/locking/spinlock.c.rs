@@ -359,7 +359,6 @@ unsafe extern "C" fn queued_write_lock(lock: *mut c_void) {
 /// Emitted under the oracle name; the write variant is the same-address
 /// identical-code-folded alias via .set below — exact oracle composition.
 #[inline(never)]
-#[no_mangle]
 #[export_name = "__raw_spin_unlock_irq"]
 unsafe fn raw_unlock_irq_impl(lock: *mut c_void) {
     unsafe { raw_unlock_byte(lock) };
@@ -371,7 +370,6 @@ unsafe fn raw_unlock_irq_impl(lock: *mut c_void) {
 
 /// merged __raw_spin_unlock_irqrestore/__raw_write_unlock_irqrestore body.
 #[inline(never)]
-#[no_mangle]
 #[export_name = "__raw_spin_unlock_irqrestore"]
 unsafe fn raw_unlock_irqrestore_impl(lock: *mut c_void, flags: c_ulong) {
     // do_raw_spin_unlock first, then local_irq_restore(flags) — sti only

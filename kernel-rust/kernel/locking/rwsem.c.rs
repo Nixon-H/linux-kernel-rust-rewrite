@@ -1125,7 +1125,6 @@ unsafe fn wake_q_init(head: *mut u64) {
 /// Returns sem on success or ERR_PTR(-EINTR).
 #[inline(never)]
 #[link_section = ".sched.text"]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn rwsem_down_read_slowpath(sem: *mut u8, count: u64, state: c_uint) -> *mut u8 {
     unsafe {
@@ -1247,7 +1246,6 @@ unsafe extern "C" fn rwsem_down_read_slowpath(sem: *mut u8, count: u64, state: c
 /// Returns sem on success or ERR_PTR(-EINTR).
 #[inline(never)]
 #[link_section = ".sched.text"]
-#[inline(never)]
 #[no_mangle]
 unsafe extern "C" fn rwsem_down_write_slowpath(sem: *mut u8, state: c_uint) -> *mut u8 {
     unsafe {

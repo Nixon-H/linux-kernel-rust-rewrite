@@ -1957,7 +1957,6 @@ pub unsafe extern "C" fn user_shm_unlock(
 }
 
 #[link_section = ".rodata"]
-#[no_mangle]
 #[export_name = "mlock_walk_ops.1"]
 static MLOCK_WALK_OPS_ALIGNED: AlignedMmWalkOps = AlignedMmWalkOps(MmWalkOps {
     pgd_entry: None,
