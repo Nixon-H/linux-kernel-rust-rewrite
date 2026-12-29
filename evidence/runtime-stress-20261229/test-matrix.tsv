@@ -1,0 +1,41 @@
+run	mode	smp_requested	activated_cpus	test	verdict	metrics	kernel_anomaly_lines	run_status
+quick-smp1	quick	1	1	cpureport	PASS	affinity_cpus=1 sysconf_cpus=1 sysfs_online=unavailable	0	FAIL
+quick-smp1	quick	1	1	forkexec	PASS	rounds=500 width=2 children=1000 execs=500 elapsed_ms=101	0	FAIL
+quick-smp1	quick	1	1	mmapchurn	PASS	iterations=1500 bytes=102256640 remaps=71 elapsed_ms=22	0	FAIL
+quick-smp1	quick	1	1	pipeping	PASS	rounds=32 bytes=4194304 elapsed_ms=8	0	FAIL
+quick-smp1	quick	1	1	signalping	PASS	rounds=400 elapsed_ms=1	0	FAIL
+quick-smp1	quick	1	1	clocknanosleep	FAIL	reason=syscall_error error=14	0	FAIL
+quick-smp1	quick	1	1	timerchurn	PASS	iterations=700 requested_ns=250000 total_ns=2799242914 max_ns=4143145 elapsed_ms=2799	0	FAIL
+quick-smp1	quick	1	1	tmpfsio	PASS	files=48 empty_files=160 sparse=1 bytes=1322649 elapsed_ms=7	0	FAIL
+quick-smp1	quick	1	1	procscan	SKIP	reason=procfs_unavailable	0	FAIL
+quick-smp1	quick	1	1	mempressure	PASS	rounds=2 memtotal_bytes=519716864 target_bytes=311828480 touched_bytes=623656960 madvise=enosys elapsed_ms=1629	0	FAIL
+quick-smp1	quick	1	1	schedyield	PASS	children=4 iterations=20000 increments=100000 elapsed_ms=19	0	FAIL
+quick-smp1	quick	1	1	schedmutex	SKIP	reason=futex_unavailable	0	FAIL
+quick-smp2	quick	2	2	cpureport	PASS	affinity_cpus=2 sysconf_cpus=2 sysfs_online=unavailable	0	FAIL
+quick-smp2	quick	2	2	forkexec	PASS	rounds=500 width=2 children=1000 execs=500 elapsed_ms=144	0	FAIL
+quick-smp2	quick	2	2	mmapchurn	PASS	iterations=1500 bytes=102256640 remaps=71 elapsed_ms=22	0	FAIL
+quick-smp2	quick	2	2	pipeping	PASS	rounds=32 bytes=4194304 elapsed_ms=6	0	FAIL
+quick-smp2	quick	2	2	signalping	PASS	rounds=400 elapsed_ms=4	0	FAIL
+quick-smp2	quick	2	2	clocknanosleep	FAIL	reason=syscall_error error=14	0	FAIL
+quick-smp2	quick	2	2	timerchurn	PASS	iterations=700 requested_ns=250000 total_ns=2799136302 max_ns=4153276 elapsed_ms=2800	0	FAIL
+quick-smp2	quick	2	2	tmpfsio	PASS	files=48 empty_files=160 sparse=1 bytes=1626031 elapsed_ms=11	0	FAIL
+quick-smp2	quick	2	2	procscan	SKIP	reason=procfs_unavailable	0	FAIL
+quick-smp2	quick	2	2	mempressure	PASS	rounds=2 memtotal_bytes=519561216 target_bytes=311734272 touched_bytes=623468544 madvise=enosys elapsed_ms=1349	0	FAIL
+quick-smp2	quick	2	2	schedyield	PASS	children=4 iterations=20000 increments=100000 elapsed_ms=16	0	FAIL
+quick-smp2	quick	2	2	schedmutex	SKIP	reason=futex_unavailable	0	FAIL
+quick-smp4	quick	4	2	cpureport	PASS	affinity_cpus=2 sysconf_cpus=2 sysfs_online=unavailable	0	FAIL
+quick-smp4	quick	4	2	forkexec	PASS	rounds=500 width=2 children=1000 execs=500 elapsed_ms=108	0	FAIL
+quick-smp4	quick	4	2	mmapchurn	PASS	iterations=1500 bytes=102256640 remaps=71 elapsed_ms=23	0	FAIL
+quick-smp4	quick	4	2	pipeping	PASS	rounds=32 bytes=4194304 elapsed_ms=6	0	FAIL
+quick-smp4	quick	4	2	signalping	PASS	rounds=400 elapsed_ms=3	0	FAIL
+quick-smp4	quick	4	2	clocknanosleep	FAIL	reason=syscall_error error=14	0	FAIL
+quick-smp4	quick	4	2	timerchurn	PASS	iterations=700 requested_ns=250000 total_ns=2798466272 max_ns=4149205 elapsed_ms=2799	0	FAIL
+quick-smp4	quick	4	2	tmpfsio	PASS	files=48 empty_files=160 sparse=1 bytes=1582057 elapsed_ms=7	0	FAIL
+quick-smp4	quick	4	2	procscan	SKIP	reason=procfs_unavailable	0	FAIL
+quick-smp4	quick	4	2	mempressure	PASS	rounds=2 memtotal_bytes=519561216 target_bytes=311734272 touched_bytes=623468544 madvise=enosys elapsed_ms=1568	0	FAIL
+quick-smp4	quick	4	2	schedyield	PASS	children=4 iterations=20000 increments=100000 elapsed_ms=16	0	FAIL
+quick-smp4	quick	4	2	schedmutex	SKIP	reason=futex_unavailable	0	FAIL
+soak240-smp2	soak	2	2	cpureport	PASS	affinity_cpus=2 sysconf_cpus=2 sysfs_online=unavailable	0	PASS
+soak240-smp2	soak	2	2	mixedsoak	PASS	implementation=processes duration_s=240 mmap_ops=16254523 file_ops=1765274 syscall_ops=3839040 sched_ops=8633045 sched_increments=8633045 forks=57404 pipes=2870 elapsed_ms=240007	0	PASS
+repro-clocknanosleep-prefix	probe	2	2	cpureport	PASS	affinity_cpus=2 sysconf_cpus=2 sysfs_online=unavailable	0	FAIL
+repro-clocknanosleep-prefix	probe	2	2	clocknanosleep	FAIL	reason=syscall_error error=14	0	FAIL

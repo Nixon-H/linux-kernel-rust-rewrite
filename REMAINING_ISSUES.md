@@ -37,6 +37,14 @@ Residual non-oracle design risk: direct consumers still reflect the deliberate i
 
 As of the 2026-12-21 baseline audit, the 137-row tree is reproducibly reconstructable and narrow-boot validated in Devin cloud (`evidence/baseline-137/`). That audit corrected btree helper configuration linkage, exact decompressor-boundary restoration, and a once KUnit task-lifetime race. It did not increase the verified inventory count and did not close the coverage gaps below.
 
+## Runtime stress validation findings (2026-12-29)
+
+The first sustained userspace stress battery (`evidence/runtime-stress-20261229/`) is now committed infrastructure and evidence.  It uses true KVM SMP where the kernel config permits it: explicit QEMU socket topology is required because `CONFIG_ACPI=n` makes CPU discovery depend on SeaBIOS's legacy MP table.  Quick stress passed process, mmap, pipe, signal, ordinary-nanosleep, tiny-tmpfs, memory-pressure, and process-shared-memory scheduler tests at SMP 1/2/4 (with SMP=4 capped to two activated CPUs by `CONFIG_NR_CPUS=2`), and a 240-second mixed soak completed with zero kernel-log anomalies.
+
+**Open runtime defect:** `kernel-rust/kernel/time/posix-stubs.c.rs` mis-decodes the native x86-64 `clock_nanosleep` syscall arguments.  `flags` is incorrectly read from `regs->dx` and `rqtp` from `regs->si`; upstream argument order makes them `regs->si` and `regs->dx` respectively.  Every valid ordinary relative `clock_nanosleep` therefore returns `EFAULT` before reaching hrtimer logic.  This is a source-level transcription divergence exposed only by userspace runtime validation; boot+KUnit and interface-only oracle validation did not cover it.  The exact two-register correction is documented in the evidence pack.
+
+Runtime-validation scope ceilings now explicit: `CONFIG_PROC_FS=n`, `CONFIG_SYSFS=n`, `CONFIG_FUTEX=n`, `CONFIG_ADVISE_SYSCALLS=n`, `CONFIG_POSIX_TIMERS=n`, `CONFIG_HIGH_RES_TIMERS=n`, and `CONFIG_NR_CPUS=2`.  Tiny-shmem tmpfs is present despite `CONFIG_SHMEM=n`; full shmem/writeback/swap, procfs/sysfs traversal, pthread/futex contention, `madvise`, high-resolution timer behavior, and >2 CPU execution remain unvalidated in this configuration.
+
 ## Candidate triage notes (2026-12-22, dim-consumers batch audit)
 
 The following small `lib/` files look like easy leaf migrations but were analyzed and rejected or deferred for the recorded reasons; do not re-investigate them blindly:

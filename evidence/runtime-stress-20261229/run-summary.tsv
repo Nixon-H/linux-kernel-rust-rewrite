@@ -1,0 +1,6 @@
+run	mode	smp_requested	activated_cpus	run_status	qemu_rc	elapsed_seconds	battery_tests	battery_failures	stress_pass_lines	stress_fail_lines	stress_skip_lines	kernel_anomaly_lines	kunit_suites	kunit_pass	kunit_fail
+quick-smp1	quick	1	1	FAIL	0	33	11	1	9	2	4	0	88	651	0
+quick-smp2	quick	2	2	FAIL	0	32	11	1	9	2	4	0	88	651	0
+quick-smp4	quick	4	2	FAIL	0	33	11	1	9	2	4	0	88	651	0
+soak240-smp2	soak	2	2	PASS	0	268	2	0	2	0	2	0	88	651	0
+repro-clocknanosleep-prefix	probe	2	2	FAIL	0	28	2	1	1	2	2	0	88	651	0

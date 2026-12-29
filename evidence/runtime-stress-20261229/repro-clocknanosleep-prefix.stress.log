@@ -1,0 +1,14 @@
+STRESS_INITRAMFS_ALIVE
+STRESS_SKIP mount_proc reason=procfs_unavailable
+STRESS_SKIP mount_sysfs reason=sysfs_unavailable
+STRESS_INFO mount_tmpfs status=mounted
+STRESS_INFO harness mode=probe requested_smp=2 memory_mb=512 timeout_s=70 soak_seconds=240 fs_backend=tmpfs
+STRESS_BEGIN cpureport
+STRESS_PASS cpureport affinity_cpus=2 sysconf_cpus=2 sysfs_online=unavailable
+STRESS_END cpureport rc=0
+STRESS_BEGIN clocknanosleep
+STRESS_FAIL clocknanosleep reason=syscall_error error=14
+STRESS_END clocknanosleep rc=1
+STRESS_FAIL clocknanosleep_orchestration reason=helper_exit rc=1
+STRESS_INFO final_uptime uptime=
+STRESS_BATTERY_COMPLETE tests=2 failures=1 mode=probe

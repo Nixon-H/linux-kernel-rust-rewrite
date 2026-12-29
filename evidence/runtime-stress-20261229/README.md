@@ -1,0 +1,259 @@
+# Runtime stress validation — 2026-12-29
+
+## Scope and target
+
+This pack contains the first sustained runtime/stress battery for the migration
+kernel.  The pre-repair target was the existing validated build at commit
+`e48cb314`, bzImage sha256
+`521e6d67c4d8c33d8a1979661a06bc39556b7ac1ac004374a048f1e8a4281363`.
+No kernel or tree bytes were changed for these runs.
+
+The evidence is deliberately compact: raw kernel serial logs, separated
+machine-readable stress serial logs, post-run audits, run/test TSV matrices,
+host environment facts, and a host-side CPU-utilization witness.  `SHA256SUMS`
+covers the files as originally archived; later documentation edits are outside
+that frozen inventory if the file is not regenerated.
+
+## Harness design
+
+The reusable harness is:
+
+- `tools/run_stress_qemu.sh` — builds a generated initramfs, runs QEMU/KVM,
+  captures the two serial streams, and invokes the audit;
+- `tools/stress_helper.c` — statically linked syscall/workload binary compiled
+  fresh into each initramfs;
+- `tools/audit_stress_log.py` — stable machine-parseable audit of completion,
+  userspace verdicts, KUnit totals, CPU activation, and kernel defect patterns.
+
+Important design points:
+
+1. QEMU runs as `pc,accel=kvm` with `-cpu host` on a host where `/dev/kvm` is
+   accessible.  This is KVM, not TCG.
+2. CPU topology is explicit: `-smp N,sockets=N,cores=1,threads=1`.  This is
+   required because the validation kernel has `CONFIG_ACPI` unset and relies on
+   SeaBIOS's legacy MP table.  Modern QEMU's shorthand `-smp N` prefers multiple
+   cores in one socket, while SeaBIOS publishes only the first logical CPU per
+   package in the MP table.  With explicit one-core sockets, the migration
+   kernel reports `Total of 2 processors activated` at `-smp 2`.  During the
+   240-second soak the QEMU process was observed at about 175% host CPU, a
+   host-side witness that both vCPUs were doing real concurrent work
+   (`soak-qemu-cpu-evidence.txt`).
+3. Kernel printk remains on ttyS0.  Userspace verdicts are redirected to an
+   independent ttyS1 captured with `-serial file:...`.  This prevents deferred
+   boot/KUnit printk drainage from byte-interleaving with machine-parsable
+   stress lines.  Early development without this split produced exactly such
+   interleaving; it was a harness artifact and is not part of the results.
+4. The guest exits through `reboot -f` plus `-no-reboot`, so successful runs
+   terminate promptly with `qemu_rc=0` rather than relying on absent ACPI
+   poweroff support.
+5. Verdicts are atomic single-line writes and use stable key/value fields.
+   The auditor separately scans the kernel stream for panic/BUG/WARNING/Oops,
+   KUnit `not ok`, call traces, RCU stalls, lockups, hung tasks, OOM, and
+   memory-corruption patterns.
+
+## Battery
+
+`quick` mode runs, in order:
+
+- `cpureport` — affinity/sysconf CPU visibility;
+- `forkexec` — 500 rounds × width 2 = 1000 child processes, half execing
+  `/bin/busybox true`, with exact wait-status validation;
+- `mmapchurn` — 1500 variable anonymous mappings with sampled data integrity,
+  `mprotect`, `mremap`, and `munmap` (about 102 MiB of mapping traffic);
+- `pipeping` — 32 concurrent parent/child pipe rounds, 4 MiB total, byte-exact
+  data verification;
+- `signalping` — 400 synchronous SIGUSR1 round trips plus a SIGUSR2 shutdown;
+- `clocknanosleep` — one direct `clock_nanosleep(CLOCK_MONOTONIC, 1ms)` probe;
+- `timerchurn` — 700 `nanosleep(250us)` iterations with monotonicity and broad
+  low-resolution timing bounds;
+- `tmpfsio` — patterned write/rename/read/hash/unlink files, 160 empty-file
+  create/delete cycles, and sparse-file hole/data verification;
+- `procscan` — deep `/proc`/`sys` traversal when those filesystems exist;
+- `mempressure` — two rounds split between anonymous memory and tiny-tmpfs file
+  data at roughly 60% of guest RAM, with byte verification and release;
+- `schedyield` — four children plus parent atomically incrementing shared
+  anonymous memory while yielding; exact final count required;
+- `schedmutex` — pthread mutex/futex contention when futex is configured.
+
+`soak` mode runs `mixedsoak`.  In the current no-futex configuration it uses a
+process-based implementation: concurrent mmap, filesystem, syscall, and two
+shared-memory/yield workers while the parent continuously fork/execs and runs
+pipe rounds.  If futex is available in a future configuration the harness can
+select the pthread implementation instead.
+
+`probe` mode runs one helper test selected by `STRESS_PROBE` and is intended
+for minimal reproductions.
+
+## Configuration ceilings discovered
+
+These are properties of the small validation config, not automatically kernel
+defects:
+
+- `CONFIG_PROC_FS` and `CONFIG_SYSFS` are unset; `/proc` and `/sys` mounts fail
+  and `procscan` is skipped.  No procfs/sysfs/kernfs runtime conclusion is
+  claimed.
+- `CONFIG_FUTEX` is unset; pthread mutex testing is skipped.  The process-based
+  scheduler/shared-memory and mixed-soak paths are the relevant concurrency
+  evidence for this kernel.
+- `CONFIG_ADVISE_SYSCALLS` is unset; `madvise` returns `ENOSYS`.  Memory
+  pressure still exercises mmap population/verification/unmap and tiny-tmpfs
+  allocation, but not `MADV_DONTNEED` semantics.
+- `CONFIG_POSIX_TIMERS` and `CONFIG_HIGH_RES_TIMERS` are unset and `HZ=250`.
+  Consequently the active clock implementation is `kernel/time/posix-stubs`;
+  ordinary `nanosleep` rounds to approximately 4 ms.  The 700 × 250us timer
+  run totaling about 2.8 seconds is therefore expected low-resolution behavior,
+  not a timing failure.
+- `CONFIG_SHMEM` is unset, but upstream's tiny-shmem/ramfs-backed registration
+  is present in this configuration and accepts tmpfs mounts.  The filesystem
+  workload is therefore real tiny-tmpfs/ramfs-backed coverage, not full
+  swap-backed shmem coverage.  There is no block-device writeback or swap
+  reclaim coverage.
+
+## Pre-repair result matrix
+
+Machine-readable forms are in `run-summary.tsv` and `test-matrix.tsv`.
+
+| run | requested SMP | activated CPUs | userspace verdict | kernel-log audit |
+|---|---:|---:|---|---|
+| quick-smp1 | 1 | 1 | FAIL only on `clocknanosleep` | 88 suites, 651/651 pass-equivalent totals, zero scanned anomalies |
+| quick-smp2 | 2 | 2 | FAIL only on `clocknanosleep` | same zero-anomaly result |
+| quick-smp4 | 4 | 2 | FAIL only on `clocknanosleep` | same zero-anomaly result |
+| soak240-smp2 | 2 | 2 | PASS | same zero-anomaly result |
+| repro-clocknanosleep-prefix | 2 | 2 | deterministic FAIL on probe | same zero-anomaly result |
+
+The `-smp 4` row is not a four-CPU execution claim: the kernel is compiled with
+`CONFIG_NR_CPUS=2`, and both kernel log and userspace affinity report two
+activated/visible CPUs.  It is still useful coverage that exposing extra vCPUs
+does not perturb the capped kernel.
+
+### Quick-battery outcomes common to SMP 1/2/4
+
+Unless otherwise noted every row passed at all three levels:
+
+- cpureport, forkexec (1000 children/500 execs), mmapchurn, pipeping,
+  signalping, timerchurn, tmpfsio, mempressure, and schedyield: PASS;
+- clocknanosleep: deterministic FAIL, `error=14` (`EFAULT`);
+- procscan: SKIP, procfs unavailable in config;
+- schedmutex: SKIP, futex unavailable in config.
+
+No data-corruption mismatch, unexpected wait status, pipe byte error, signal
+loss, monotonic-time regression, filesystem hash error, allocator failure, or
+shared-counter loss was observed.
+
+### 240-second mixed soak
+
+`mixedsoak` completed `elapsed_ms=240007` with zero worker errors:
+
+- `mmap_ops=16254523`
+- `file_ops=1765274`
+- `syscall_ops=3839040`
+- `sched_ops=8633045`
+- `forks=57404`
+- `pipes=2870`
+
+The kernel log remained free of panic, BUG, WARNING, Oops, KUnit failure, call
+traces, RCU stalls, hung tasks, lockups, OOM, and scanned corruption patterns.
+This is the first evidence that large parts of the migration population survive
+sustained concurrent syscall/MM/filesystem/scheduler load, but it is not proof
+of subsystem-wide correctness: procfs/sysfs, futexes, high-resolution timers,
+writeback, networking, block I/O, fault injection, lockdep, and intentional OOM
+remain outside this config/run.
+
+## Finding: `clock_nanosleep` syscall argument transcription reversal
+
+### Minimal reproduction
+
+Command used for the archived probe:
+
+```sh
+STRESS_PROBE=clocknanosleep \
+  tools/run_stress_qemu.sh \
+  /home/nixon/kernel-build-env/build/arch/x86/boot/bzImage \
+  /tmp/repro.log 70 512 2 probe
+```
+
+Deterministic userspace evidence:
+
+```text
+STRESS_BEGIN clocknanosleep
+STRESS_FAIL clocknanosleep reason=syscall_error error=14
+STRESS_END clocknanosleep rc=1
+```
+
+The probe is one valid relative sleep:
+`clock_nanosleep(CLOCK_MONOTONIC, 0, {0, 1000000}, NULL)`.  Error 14 is
+`EFAULT`.  The same battery's direct `SYS_nanosleep` loop passes, including
+correct low-resolution sleep behavior, so the failure is specific to the
+`clock_nanosleep` stub wrapper rather than a total inability to sleep or a
+broken hrtimer core.
+
+### Root cause
+
+Upstream `kernel/time/posix-stubs.c` defines:
+
+```c
+SYSCALL_DEFINE4(clock_nanosleep,
+        const clockid_t, which_clock, int, flags,
+        const struct __kernel_timespec __user *, rqtp,
+        struct __kernel_timespec __user *, rmtp)
+```
+
+The x86-64 syscall wrapper ABI maps arguments to `rdi, rsi, rdx, r10` in that
+order (`arch/x86/include/asm/syscall_wrapper.h`, especially the comment and
+`SC_X86_64_REGS_TO_ARGS`).  Therefore the correct extraction is:
+
+- `which_clock = regs->di`
+- `flags = regs->si`
+- `rqtp = regs->dx`
+- `rmtp = regs->r10`
+
+The genuine-source artifact instead has, at pre-repair
+`kernel-rust/kernel/time/posix-stubs.c.rs:168-171` and identically in the
+integrated tree copy:
+
+```rust
+let which_clock = (*regs).di as c_int;
+let flags = (*regs).dx as c_int;
+let rqtp = (*regs).si as *const bindings::__kernel_timespec;
+let mut rmtp = (*regs).r10 as *mut bindings::__kernel_timespec;
+```
+
+`flags` and `rqtp` are reversed.  For the valid relative call `flags` is zero,
+so the kernel treats user address zero as the timespec pointer and
+`get_timespec64` correctly returns `-EFAULT`.  This is not a user-memory
+isolation bug; it is deterministic wrong-argument transcription before the
+hrtimer logic is reached.  The minimal correction is exactly:
+
+```rust
+let flags = (*regs).si as c_int;
+let rqtp = (*regs).dx as *const bindings::__kernel_timespec;
+```
+
+Classification: genuine source-level transcription divergence from upstream
+argument semantics.  It is not a corrupt-oracle inheritance case and not a
+layout defect.  The existing interface-oracle match cannot catch it because the
+exported symbol and external interface are correct; boot+KUnit did not exercise
+this userspace syscall.  This is precisely the class of defect the runtime
+battery was intended to expose.
+
+## Recommended next extensions
+
+Highest-value additions not covered by this first battery:
+
+1. syscall differential/probe matrix for handwritten `__x64_sys_*` wrappers,
+   especially multi-argument syscalls where register order cannot be checked by
+   an interface-only oracle;
+2. a config-expanded validation kernel with procfs/sysfs, futex,
+   advise syscalls, high-resolution timers, lockdep/KASAN/UBSAN where feasible;
+3. file-backed/shared mmap, `msync`, partial-unmap/mremap growth patterns, and
+   page-fault-driven demand-zero/populate verification;
+4. block-backed filesystem/writeback/reclaim testing with a small virtio or
+   IDE scratch disk, plus controlled swap/OOM in a child process;
+5. networking if enabled, io_uring/epoll/eventfd/timerfd, clone namespaces,
+   ptrace, seccomp, and robustness/failure-path probes;
+6. SMP scaling on a `CONFIG_NR_CPUS>2` build, CPU hotplug if supported,
+   scheduler migration/affinity measurements, and lockdep-enabled contention;
+7. intentional memory-pressure near-OOM with a harness distinction between a
+   correct child OOM kill and a kernel defect;
+8. long multi-hour soaks and reboot-loop longevity after targeted defects are
+   fixed.
