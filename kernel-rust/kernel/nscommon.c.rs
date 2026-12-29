@@ -4,14 +4,17 @@
 //! Namespace common machinery — two-tier refcount model (memory lifetime
 //! `__ns_ref` + active-visibility `__ns_ref_active`). Zero exports upstream.
 //! CONFIG_DEBUG_VFS unset: VFS_WARN_ON_ONCE compiles out entirely.
-//! Layout object-verified: __ns_ref+0 ns_type+0x40 stashed+0x48 ops+0x50
-//! inum+0x58 ns_id+0x60 ref_active+0x68, tree nodes at +0x70/+0x98/+0xc0/+0xe8.
+//! Layout oracle-verified: __ns_ref+0 ns_type+0x40 stashed+0x48 ops+0x50
+//! inum+0x58 ns_id+0x60 ref_active+0x68 ns_unified_node+0x70
+//! ns_tree_node+0x98 ns_owner_node+0xc0 ns_owner_root+0xe8 ns_rcu+0x100,
+//! sizeof 0x140 with 64-byte cacheline alignment.
 
 #![allow(dead_code)]
 #![allow(non_snake_case)]
 
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicI32, Ordering};
+use kernel::bindings;
 
 extern "C" {
     fn ns_tree_node_init(node: *mut c_void);
@@ -25,16 +28,19 @@ const CAP_SYS_ADMIN: i32 = 21;
 const MNT_NS_INIT_INO: u32 = 0xEFFFFFF8;
 const NS_LAST_INIT_ID: u64 = 8; // MNT_NS_INIT_ID
 
-/// struct ns_common — object-verified field offsets.
-#[repr(C)]
+/// struct ns_common — exact upstream layout.  Scalar refcount/atomic members
+/// are flattened to their single-word storage exactly as elsewhere in this
+/// transcription; the tree nodes/root and RCU head use the bindgen-generated
+/// upstream layouts.
+#[repr(C, align(64))]
 pub struct NsCommon {
     /// memory-lifetime refcount
     pub ns_ref: i32,
-    /// pad
+    /// pad to the end of the cacheline-aligned refcount word
     pub _pad0: [u8; 0x3c],
     /// clone type flags
     pub ns_type: u32,
-    /// inum pad
+    /// padding before stashed
     pub _pad1: u32,
     /// stashed namespace
     pub stashed: *mut c_void,
@@ -42,23 +48,51 @@ pub struct NsCommon {
     pub ops: *const c_void,
     /// proc inode number
     pub inum: u32,
-    /// pad
+    /// padding before ns_id
     pub _pad2: u32,
     /// namespace id
     pub ns_id: u64,
     /// active-visibility atomic
     pub ns_ref_active: AtomicI32,
-    /// pad
+    /// padding before the first tree node
     pub _pad3: u32,
-    /// tree node (+0x70)
-    pub ns_tree_node: [u64; 5],
-    /// unified node (+0x98)
-    pub ns_unified_node: [u64; 5],
+    /// unified node (+0x70)
+    pub ns_unified_node: bindings::ns_tree_node,
+    /// per-type tree node (+0x98)
+    pub ns_tree_node: bindings::ns_tree_node,
     /// owner node (+0xc0)
-    pub ns_owner_node: [u64; 5],
+    pub ns_owner_node: bindings::ns_tree_node,
     /// owner root (+0xe8)
-    pub ns_owner_root: [u64; 5],
+    pub ns_owner_root: bindings::ns_tree_root,
+    /// RCU callback head (+0x100)
+    pub ns_rcu: bindings::callback_head,
 }
+
+const _: () = assert!(core::mem::size_of::<NsCommon>() == 0x140);
+const _: () = assert!(core::mem::align_of::<NsCommon>() == 0x40);
+const _: () = assert!(core::mem::offset_of!(NsCommon, ns_ref) == 0);
+const _: () = assert!(core::mem::offset_of!(NsCommon, ns_type) == 0x40);
+const _: () = assert!(core::mem::offset_of!(NsCommon, stashed) == 0x48);
+const _: () = assert!(core::mem::offset_of!(NsCommon, ops) == 0x50);
+const _: () = assert!(core::mem::offset_of!(NsCommon, inum) == 0x58);
+const _: () = assert!(core::mem::offset_of!(NsCommon, ns_id) == 0x60);
+const _: () = assert!(core::mem::offset_of!(NsCommon, ns_ref_active) == 0x68);
+const _: () = assert!(core::mem::offset_of!(NsCommon, ns_unified_node) == 0x70);
+const _: () = assert!(core::mem::offset_of!(NsCommon, ns_tree_node) == 0x98);
+const _: () = assert!(core::mem::offset_of!(NsCommon, ns_owner_node) == 0xc0);
+const _: () = assert!(core::mem::offset_of!(NsCommon, ns_owner_root) == 0xe8);
+const _: () = assert!(core::mem::offset_of!(NsCommon, ns_rcu) == 0x100);
+
+const _: () = assert!(core::mem::size_of::<bindings::ns_tree_node>() == 0x28);
+const _: () = assert!(core::mem::align_of::<bindings::ns_tree_node>() == 8);
+const _: () = assert!(core::mem::offset_of!(bindings::ns_tree_node, ns_node) == 0);
+const _: () = assert!(core::mem::offset_of!(bindings::ns_tree_node, ns_list_entry) == 0x18);
+const _: () = assert!(core::mem::size_of::<bindings::ns_tree_root>() == 0x18);
+const _: () = assert!(core::mem::align_of::<bindings::ns_tree_root>() == 8);
+const _: () = assert!(core::mem::offset_of!(bindings::ns_tree_root, ns_rb) == 0);
+const _: () = assert!(core::mem::offset_of!(bindings::ns_tree_root, ns_list_head) == 8);
+const _: () = assert!(core::mem::size_of::<bindings::callback_head>() == 0x10);
+const _: () = assert!(core::mem::align_of::<bindings::callback_head>() == 8);
 
 #[inline(always)]
 unsafe fn is_ns_init_inum(ns: *const NsCommon) -> bool {
@@ -86,10 +120,10 @@ pub unsafe extern "C" fn __ns_common_init(
         (*ns).ops = ops;
         (*ns).ns_id = 0;
         (*ns).ns_type = ns_type;
-        ns_tree_node_init((*ns).ns_tree_node.as_mut_ptr() as *mut c_void);
-        ns_tree_node_init((*ns).ns_unified_node.as_mut_ptr() as *mut c_void);
-        ns_tree_node_init((*ns).ns_owner_node.as_mut_ptr() as *mut c_void);
-        ns_tree_root_init((*ns).ns_owner_root.as_mut_ptr() as *mut c_void);
+        ns_tree_node_init(&raw mut (*ns).ns_tree_node as *mut c_void);
+        ns_tree_node_init(&raw mut (*ns).ns_unified_node as *mut c_void);
+        ns_tree_node_init(&raw mut (*ns).ns_owner_node as *mut c_void);
+        ns_tree_root_init(&raw mut (*ns).ns_owner_root as *mut c_void);
 
         if inum != 0 {
             (*ns).inum = inum as u32;

@@ -54,20 +54,39 @@ pub struct ClockEventDevice {
     owner: *mut c_void,
 }
 
+const _: () = assert!(core::mem::size_of::<ClockEventDevice>() == 0x100);
+const _: () = assert!(core::mem::align_of::<ClockEventDevice>() == 0x40);
+const _: () = assert!(core::mem::offset_of!(ClockEventDevice, event_handler) == 0x00);
+const _: () = assert!(core::mem::offset_of!(ClockEventDevice, set_next_event) == 0x08);
+const _: () = assert!(core::mem::offset_of!(ClockEventDevice, set_next_ktime) == 0x10);
+const _: () = assert!(core::mem::offset_of!(ClockEventDevice, set_next_coupled) == 0x18);
 const _: () = assert!(core::mem::offset_of!(ClockEventDevice, next_event) == 0x20);
 const _: () = assert!(core::mem::offset_of!(ClockEventDevice, max_delta_ns) == 0x28);
 const _: () = assert!(core::mem::offset_of!(ClockEventDevice, min_delta_ns) == 0x30);
 const _: () = assert!(core::mem::offset_of!(ClockEventDevice, mult) == 0x38);
 const _: () = assert!(core::mem::offset_of!(ClockEventDevice, shift) == 0x3c);
 const _: () = assert!(core::mem::offset_of!(ClockEventDevice, state_use_accessors) == 0x40);
+const _: () = assert!(core::mem::offset_of!(ClockEventDevice, features) == 0x44);
+const _: () = assert!(core::mem::offset_of!(ClockEventDevice, cs_id) == 0x48);
+const _: () = assert!(core::mem::offset_of!(ClockEventDevice, next_event_forced) == 0x4c);
 const _: () = assert!(core::mem::offset_of!(ClockEventDevice, retries) == 0x50);
 const _: () = assert!(core::mem::offset_of!(ClockEventDevice, set_state_periodic) == 0x58);
 const _: () = assert!(core::mem::offset_of!(ClockEventDevice, set_state_oneshot) == 0x60);
 const _: () = assert!(core::mem::offset_of!(ClockEventDevice, set_state_oneshot_stopped) == 0x68);
 const _: () = assert!(core::mem::offset_of!(ClockEventDevice, set_state_shutdown) == 0x70);
 const _: () = assert!(core::mem::offset_of!(ClockEventDevice, tick_resume) == 0x78);
+const _: () = assert!(core::mem::offset_of!(ClockEventDevice, broadcast) == 0x80);
+const _: () = assert!(core::mem::offset_of!(ClockEventDevice, suspend) == 0x88);
+const _: () = assert!(core::mem::offset_of!(ClockEventDevice, resume) == 0x90);
+const _: () = assert!(core::mem::offset_of!(ClockEventDevice, min_delta_ticks) == 0x98);
+const _: () = assert!(core::mem::offset_of!(ClockEventDevice, max_delta_ticks) == 0xa0);
 const _: () = assert!(core::mem::offset_of!(ClockEventDevice, name) == 0xa8);
-const _: () = assert!(core::mem::size_of::<ClockEventDevice>() == 0x100);
+const _: () = assert!(core::mem::offset_of!(ClockEventDevice, rating) == 0xb0);
+const _: () = assert!(core::mem::offset_of!(ClockEventDevice, irq) == 0xb4);
+const _: () = assert!(core::mem::offset_of!(ClockEventDevice, bound_on) == 0xb8);
+const _: () = assert!(core::mem::offset_of!(ClockEventDevice, cpumask) == 0xc0);
+const _: () = assert!(core::mem::offset_of!(ClockEventDevice, list) == 0xc8);
+const _: () = assert!(core::mem::offset_of!(ClockEventDevice, owner) == 0xd8);
 
 /// Exact `struct tick_device` layout.
 #[repr(C)]
@@ -76,8 +95,10 @@ pub struct TickDevice {
     mode: c_int,
 }
 
-const _: () = assert!(core::mem::offset_of!(TickDevice, mode) == 8);
 const _: () = assert!(core::mem::size_of::<TickDevice>() == 16);
+const _: () = assert!(core::mem::align_of::<TickDevice>() == 8);
+const _: () = assert!(core::mem::offset_of!(TickDevice, evtdev) == 0);
+const _: () = assert!(core::mem::offset_of!(TickDevice, mode) == 8);
 
 /// Flattened exact `struct rb_node_linked` layout.
 #[repr(C)]
@@ -89,8 +110,13 @@ pub struct RbNodeLinked {
     next: *mut RbNodeLinked,
 }
 
-const _: () = assert!(core::mem::offset_of!(RbNodeLinked, next) == 0x20);
 const _: () = assert!(core::mem::size_of::<RbNodeLinked>() == 0x28);
+const _: () = assert!(core::mem::align_of::<RbNodeLinked>() == 8);
+const _: () = assert!(core::mem::offset_of!(RbNodeLinked, rb_parent_color) == 0);
+const _: () = assert!(core::mem::offset_of!(RbNodeLinked, rb_right) == 8);
+const _: () = assert!(core::mem::offset_of!(RbNodeLinked, rb_left) == 0x10);
+const _: () = assert!(core::mem::offset_of!(RbNodeLinked, prev) == 0x18);
+const _: () = assert!(core::mem::offset_of!(RbNodeLinked, next) == 0x20);
 
 /// Exact `struct timerqueue_linked_node` layout.
 #[repr(C)]
@@ -99,8 +125,10 @@ pub struct TimerqueueLinkedNode {
     expires: i64,
 }
 
-const _: () = assert!(core::mem::offset_of!(TimerqueueLinkedNode, expires) == 0x28);
 const _: () = assert!(core::mem::size_of::<TimerqueueLinkedNode>() == 0x30);
+const _: () = assert!(core::mem::align_of::<TimerqueueLinkedNode>() == 8);
+const _: () = assert!(core::mem::offset_of!(TimerqueueLinkedNode, node) == 0);
+const _: () = assert!(core::mem::offset_of!(TimerqueueLinkedNode, expires) == 0x28);
 
 /// Exact `struct hrtimer` layout.
 #[repr(C)]
@@ -116,11 +144,17 @@ pub struct Hrtimer {
     function: usize,
 }
 
+const _: () = assert!(core::mem::size_of::<Hrtimer>() == 0x50);
+const _: () = assert!(core::mem::align_of::<Hrtimer>() == 8);
+const _: () = assert!(core::mem::offset_of!(Hrtimer, node) == 0);
 const _: () = assert!(core::mem::offset_of!(Hrtimer, base) == 0x30);
 const _: () = assert!(core::mem::offset_of!(Hrtimer, is_queued) == 0x38);
+const _: () = assert!(core::mem::offset_of!(Hrtimer, is_rel) == 0x39);
+const _: () = assert!(core::mem::offset_of!(Hrtimer, is_soft) == 0x3a);
+const _: () = assert!(core::mem::offset_of!(Hrtimer, is_hard) == 0x3b);
+const _: () = assert!(core::mem::offset_of!(Hrtimer, is_lazy) == 0x3c);
 const _: () = assert!(core::mem::offset_of!(Hrtimer, _softexpires) == 0x40);
 const _: () = assert!(core::mem::offset_of!(Hrtimer, function) == 0x48);
-const _: () = assert!(core::mem::size_of::<Hrtimer>() == 0x50);
 
 /// Exact `struct timerqueue_linked_head` layout.
 #[repr(C)]
@@ -128,6 +162,11 @@ pub struct TimerqueueLinkedHead {
     rb_node: *mut c_void,
     rb_leftmost: *mut TimerqueueLinkedNode,
 }
+
+const _: () = assert!(core::mem::size_of::<TimerqueueLinkedHead>() == 0x10);
+const _: () = assert!(core::mem::align_of::<TimerqueueLinkedHead>() == 8);
+const _: () = assert!(core::mem::offset_of!(TimerqueueLinkedHead, rb_node) == 0);
+const _: () = assert!(core::mem::offset_of!(TimerqueueLinkedHead, rb_leftmost) == 8);
 
 /// Exact `struct hrtimer_clock_base` layout, cacheline aligned on x86-64.
 #[repr(C, align(64))]
@@ -142,14 +181,58 @@ pub struct HrtimerClockBase {
     offset: i64,
 }
 
+const _: () = assert!(core::mem::size_of::<HrtimerClockBase>() == 0x40);
+const _: () = assert!(core::mem::align_of::<HrtimerClockBase>() == 0x40);
+const _: () = assert!(core::mem::offset_of!(HrtimerClockBase, cpu_base) == 0);
 const _: () = assert!(core::mem::offset_of!(HrtimerClockBase, index) == 8);
+const _: () = assert!(core::mem::offset_of!(HrtimerClockBase, clockid) == 0xc);
+const _: () = assert!(core::mem::offset_of!(HrtimerClockBase, seq) == 0x10);
 const _: () = assert!(core::mem::offset_of!(HrtimerClockBase, expires_next) == 0x18);
 const _: () = assert!(core::mem::offset_of!(HrtimerClockBase, running) == 0x20);
 const _: () = assert!(core::mem::offset_of!(HrtimerClockBase, active) == 0x28);
 const _: () = assert!(core::mem::offset_of!(HrtimerClockBase, offset) == 0x38);
-const _: () = assert!(core::mem::size_of::<HrtimerClockBase>() == 0x40);
 
-/// Exact prefix/layout of `struct hrtimer_cpu_base` with high-res timers off.
+/// Exact `struct __call_single_node` layout in this 64-bit configuration.
+#[repr(C)]
+pub struct CallSingleNode {
+    llist: bindings::llist_node,
+    flags: CallSingleNodeFlags,
+    src: u16,
+    dst: u16,
+}
+
+#[repr(C)]
+union CallSingleNodeFlags {
+    u_flags: u32,
+    a_flags: bindings::atomic_t,
+}
+
+const _: () = assert!(core::mem::size_of::<CallSingleNode>() == 0x10);
+const _: () = assert!(core::mem::align_of::<CallSingleNode>() == 8);
+const _: () = assert!(core::mem::offset_of!(CallSingleNode, llist) == 0);
+const _: () = assert!(core::mem::offset_of!(CallSingleNode, flags) == 8);
+const _: () = assert!(core::mem::offset_of!(CallSingleNode, src) == 0xc);
+const _: () = assert!(core::mem::offset_of!(CallSingleNode, dst) == 0xe);
+const _: () = assert!(core::mem::size_of::<CallSingleNodeFlags>() == 4);
+const _: () = assert!(core::mem::align_of::<CallSingleNodeFlags>() == 4);
+
+/// Exact `call_single_data_t` layout.  The upstream typedef applies
+/// `__aligned(sizeof(struct __call_single_data))`, raising the natural
+/// alignment of the underlying 32-byte struct from 8 to 32.
+#[repr(C, align(32))]
+pub struct CallSingleData {
+    node: CallSingleNode,
+    func: Option<unsafe extern "C" fn(*mut c_void)>,
+    info: *mut c_void,
+}
+
+const _: () = assert!(core::mem::size_of::<CallSingleData>() == 0x20);
+const _: () = assert!(core::mem::align_of::<CallSingleData>() == 0x20);
+const _: () = assert!(core::mem::offset_of!(CallSingleData, node) == 0);
+const _: () = assert!(core::mem::offset_of!(CallSingleData, func) == 0x10);
+const _: () = assert!(core::mem::offset_of!(CallSingleData, info) == 0x18);
+
+/// Exact complete `struct hrtimer_cpu_base` layout with high-res timers off.
 #[repr(C, align(64))]
 pub struct HrtimerCpuBase {
     lock: u32,
@@ -168,10 +251,28 @@ pub struct HrtimerCpuBase {
     softirq_next_timer: *mut Hrtimer,
     deferred_expires_next: i64,
     clock_base: [HrtimerClockBase; HRTIMER_MAX_CLOCK_BASES as usize],
+    csd: CallSingleData,
 }
 
+const _: () = assert!(core::mem::size_of::<HrtimerCpuBase>() == 0x280);
+const _: () = assert!(core::mem::align_of::<HrtimerCpuBase>() == 0x40);
+const _: () = assert!(core::mem::offset_of!(HrtimerCpuBase, lock) == 0);
+const _: () = assert!(core::mem::offset_of!(HrtimerCpuBase, cpu) == 4);
+const _: () = assert!(core::mem::offset_of!(HrtimerCpuBase, active_bases) == 8);
+const _: () = assert!(core::mem::offset_of!(HrtimerCpuBase, clock_was_set_seq) == 0xc);
+const _: () = assert!(core::mem::offset_of!(HrtimerCpuBase, hres_active) == 0x10);
+const _: () = assert!(core::mem::offset_of!(HrtimerCpuBase, deferred_rearm) == 0x11);
+const _: () = assert!(core::mem::offset_of!(HrtimerCpuBase, deferred_needs_update) == 0x12);
+const _: () = assert!(core::mem::offset_of!(HrtimerCpuBase, hang_detected) == 0x13);
+const _: () = assert!(core::mem::offset_of!(HrtimerCpuBase, softirq_activated) == 0x14);
+const _: () = assert!(core::mem::offset_of!(HrtimerCpuBase, online) == 0x15);
 const _: () = assert!(core::mem::offset_of!(HrtimerCpuBase, expires_next) == 0x18);
+const _: () = assert!(core::mem::offset_of!(HrtimerCpuBase, next_timer) == 0x20);
+const _: () = assert!(core::mem::offset_of!(HrtimerCpuBase, softirq_expires_next) == 0x28);
+const _: () = assert!(core::mem::offset_of!(HrtimerCpuBase, softirq_next_timer) == 0x30);
+const _: () = assert!(core::mem::offset_of!(HrtimerCpuBase, deferred_expires_next) == 0x38);
 const _: () = assert!(core::mem::offset_of!(HrtimerCpuBase, clock_base) == 0x40);
+const _: () = assert!(core::mem::offset_of!(HrtimerCpuBase, csd) == 0x240);
 
 unsafe extern "C" {
     static hrtimer_bases: HrtimerCpuBase;

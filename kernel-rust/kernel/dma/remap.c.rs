@@ -6,10 +6,10 @@
 //!
 //! Config-verified compositions (documented per program traceability rules):
 //! - struct vm_struct is opaque in bindgen; the layout is reconstructed
-//!   field-exactly from linux/vmalloc.h: union{next/llnode}@0, addr@8,
-//!   size@16, flags@24, pages@32 — all pointer/ulong members on x86_64
-//!   (documented adaptation, header-verified; CONFIG_HAVE_ARCH_HUGE_VMALLOC
-//!   places page_order after pages and does not affect these offsets).
+//!   field-exactly from linux/vmalloc.h and compile-time-probed against the
+//!   migration configuration: union{next/llnode}@0, addr@8, size@16,
+//!   flags@24, pages@32, page_order@40 (CONFIG_HAVE_ARCH_HUGE_VMALLOC=y),
+//!   nr_pages@48, phys_addr@56, caller@64, requested_size@72, sizeof 80.
 //! - CONFIG_BUG unset (asm-generic/bug.h verified): WARN(cond, fmt)
 //!   collapses to pure condition-value evaluation with ZERO emission.
 //!   Both WARN instances here have side-effect-free conditions whose values
@@ -42,8 +42,9 @@ const VM_DMA_COHERENT: c_ulong = 0x00000010;
 const PAGE_SHIFT_C: c_ulong = 12;
 const PAGE_MASK_C: c_ulong = (1 << PAGE_SHIFT_C) - 1;
 
-/// struct vm_struct — layout-exact reconstruction (header-verified).
-/// Only flags/pages are accessed; remaining members preserved for fidelity.
+/// struct vm_struct — layout-exact reconstruction (compile-time-probed in
+/// the migration configuration). Only flags/pages are accessed; remaining
+/// members are preserved for exact container layout fidelity.
 #[repr(C)]
 struct vm_struct_c {
     next_llnode_union: *mut c_void, // union { next, llnode } — pointer-sized
@@ -51,11 +52,25 @@ struct vm_struct_c {
     size: c_ulong,
     flags: c_ulong,
     pages: *mut *mut bindings::page,
+    page_order: u32,
     nr_pages: c_ulong,
     phys_addr: u64,
     caller: *const c_void,
     requested_size: c_ulong,
 }
+
+const _: () = assert!(core::mem::size_of::<vm_struct_c>() == 80);
+const _: () = assert!(core::mem::align_of::<vm_struct_c>() == 8);
+const _: () = assert!(core::mem::offset_of!(vm_struct_c, next_llnode_union) == 0);
+const _: () = assert!(core::mem::offset_of!(vm_struct_c, addr) == 8);
+const _: () = assert!(core::mem::offset_of!(vm_struct_c, size) == 16);
+const _: () = assert!(core::mem::offset_of!(vm_struct_c, flags) == 24);
+const _: () = assert!(core::mem::offset_of!(vm_struct_c, pages) == 32);
+const _: () = assert!(core::mem::offset_of!(vm_struct_c, page_order) == 40);
+const _: () = assert!(core::mem::offset_of!(vm_struct_c, nr_pages) == 48);
+const _: () = assert!(core::mem::offset_of!(vm_struct_c, phys_addr) == 56);
+const _: () = assert!(core::mem::offset_of!(vm_struct_c, caller) == 64);
+const _: () = assert!(core::mem::offset_of!(vm_struct_c, requested_size) == 72);
 
 /// kvmalloc_objs(struct page *, count) — batch-0193 composition: size_mul
 /// saturation in size_t, then the exact kvmalloc primitive with GFP_KERNEL

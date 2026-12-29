@@ -12,11 +12,14 @@
 //!   this configuration; the compile-out is documented here instead
 //!   (precedent: ksysfs batch-0217). The crypto_kpp_type static has NULL
 //!   show/report exactly as upstream's omitted initializers.
-//! - Struct offsets object-verified: crypto_tfm.__crt_alg @ 0x18,
+//! - Struct layout oracle-verified: crypto_tfm.__crt_alg @ 0x18,
 //!   crypto_tfm.exit @ 0x10, kpp_alg.init @ +0x20 rel alg(-0x10 from base),
 //!   kpp_alg.exit @ +0x28 (-0x8), kpp_alg.base @ 0x30, crypto_kpp.base @ 8,
 //!   kpp_instance.free @ 0, s.base @ 0x38, crypto_alg.cra_flags @ 0x20
-//!   (abs 0x58 in instance), cra_type @ 0x140 (abs 0x178).
+//!   (abs 0x58 in instance), cra_type @ 0x140 (abs 0x178).  The complete
+//!   crypto_alg tail is present (cra_init@0x168 cra_exit@0x170
+//!   cra_destroy@0x178 cra_module@0x180, sizeof 0x188); crypto_instance is
+//!   sizeof 0x1a0 with tmpl@0x188, and kpp_instance is sizeof 0x1d8.
 //! - crypto_kpp_type rodata object-verified: 80 bytes, relocations extsize
 //!   @8 (crypto_alg_extsize), init_tfm @0x10, free @0x28; u32 tail type=8,
 //!   maskclear=~0xf, maskset=0xf, tfmsize=8, algsize=0x30 — all match
@@ -89,6 +92,10 @@ struct crypto_alg {
     cra_driver_name: [core::ffi::c_char; 128],
     cra_type: *const crypto_type,
     cra_u: cra_u,
+    cra_init: Option<unsafe extern "C" fn(*mut crypto_tfm) -> c_int>,
+    cra_exit: Option<unsafe extern "C" fn(*mut crypto_tfm)>,
+    cra_destroy: Option<unsafe extern "C" fn(*mut crypto_alg)>,
+    cra_module: *mut c_void,
 }
 
 /// include/linux/crypto.h — struct crypto_kpp, exact field order.
@@ -129,13 +136,22 @@ struct crypto_type {
     algsize: c_uint,
 }
 
-/// include/crypto/algapi.h — struct crypto_instance, exact field order
-/// through accessed members (only container arithmetic used here).
+/// include/crypto/algapi.h — struct crypto_instance, exact layout including
+/// the registration/spawn union and the aligned flexible-context boundary.
+/// The context bytes themselves are external storage; the zero-length marker
+/// only preserves their offset in the containing `kpp_instance` union.
 #[repr(C)]
 pub struct crypto_instance {
     alg: crypto_alg,
     tmpl: *mut c_void,
-    // remainder (list/spawns union, etc.) never accessed here.
+    u: crypto_instance_u,
+    ctx: [usize; 0],
+}
+
+#[repr(C)]
+union crypto_instance_u {
+    list: core::mem::ManuallyDrop<bindings::hlist_node>,
+    spawns: *mut crypto_spawn,
 }
 
 /// include/crypto/internal/kpp.h — struct kpp_instance, exact union
@@ -154,38 +170,9 @@ union kpp_instance_u {
 }
 
 #[repr(C)]
-#[derive(Copy, Clone)]
 struct kpp_instance_s {
     head: [core::ffi::c_char; 0x30],
-    base: crypto_instance_copy,
-}
-
-// crypto_instance is not Copy (contains crypto_alg mirror); the union only
-// needs the layout. Separate mirror for the Copy-requiring branch — same
-// layout, zero semantics (never materialized as a value).
-#[repr(C)]
-#[derive(Copy, Clone)]
-struct crypto_instance_copy {
-    alg: crypto_alg_copy,
-    tmpl: *mut c_void,
-}
-
-#[repr(C)]
-#[derive(Copy, Clone)]
-struct crypto_alg_copy {
-    cra_list: bindings::list_head,
-    cra_users: bindings::list_head,
-    cra_flags: u32,
-    cra_blocksize: c_uint,
-    cra_ctxsize: c_uint,
-    cra_alignmask: c_uint,
-    cra_reqsize: c_uint,
-    cra_priority: c_int,
-    cra_refcnt: bindings::refcount_t,
-    cra_name: [core::ffi::c_char; 128],
-    cra_driver_name: [core::ffi::c_char; 128],
-    cra_type: *const crypto_type,
-    cra_u: cra_u,
+    base: crypto_instance,
 }
 
 /// include/crypto/algapi.h — struct crypto_spawn, exact field order.
@@ -212,6 +199,112 @@ union crypto_spawn_u {
 pub struct crypto_kpp_spawn {
     base: crypto_spawn,
 }
+
+// Compile-time ABI guards oracle-verified against the active upstream C
+// layout.  The complete crypto_alg/crypto_instance tails matter: KPP
+// registration hands algorithm and instance objects to generic crypto-core
+// machinery whose allocation, copying, list, and container arithmetic use
+// the full upstream C sizes rather than the subset consumed in this file.
+const _: () = assert!(core::mem::size_of::<crypto_tfm>() == 32);
+const _: () = assert!(core::mem::align_of::<crypto_tfm>() == 8);
+const _: () = assert!(core::mem::offset_of!(crypto_tfm, crt_flags) == 0);
+const _: () = assert!(core::mem::offset_of!(crypto_tfm, node) == 4);
+const _: () = assert!(core::mem::offset_of!(crypto_tfm, fb) == 8);
+const _: () = assert!(core::mem::offset_of!(crypto_tfm, exit) == 16);
+const _: () = assert!(core::mem::offset_of!(crypto_tfm, __crt_alg) == 24);
+
+const _: () = assert!(core::mem::size_of::<cipher_alg>() == 32);
+const _: () = assert!(core::mem::align_of::<cipher_alg>() == 8);
+const _: () = assert!(core::mem::offset_of!(cipher_alg, cia_min_keysize) == 0);
+const _: () = assert!(core::mem::offset_of!(cipher_alg, cia_max_keysize) == 4);
+const _: () = assert!(core::mem::offset_of!(cipher_alg, cia_setkey) == 8);
+const _: () = assert!(core::mem::offset_of!(cipher_alg, cia_encrypt) == 16);
+const _: () = assert!(core::mem::offset_of!(cipher_alg, cia_decrypt) == 24);
+const _: () = assert!(core::mem::size_of::<cra_u>() == 32);
+const _: () = assert!(core::mem::align_of::<cra_u>() == 8);
+
+const _: () = assert!(core::mem::size_of::<crypto_alg>() == 392);
+const _: () = assert!(core::mem::align_of::<crypto_alg>() == 8);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_list) == 0);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_users) == 16);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_flags) == 32);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_blocksize) == 36);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_ctxsize) == 40);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_alignmask) == 44);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_reqsize) == 48);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_priority) == 52);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_refcnt) == 56);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_name) == 60);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_driver_name) == 188);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_type) == 320);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_u) == 328);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_init) == 360);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_exit) == 368);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_destroy) == 376);
+const _: () = assert!(core::mem::offset_of!(crypto_alg, cra_module) == 384);
+
+const _: () = assert!(core::mem::size_of::<crypto_kpp>() == 40);
+const _: () = assert!(core::mem::align_of::<crypto_kpp>() == 8);
+const _: () = assert!(core::mem::offset_of!(crypto_kpp, reqsize) == 0);
+const _: () = assert!(core::mem::offset_of!(crypto_kpp, base) == 8);
+
+const _: () = assert!(core::mem::size_of::<kpp_alg>() == 440);
+const _: () = assert!(core::mem::align_of::<kpp_alg>() == 8);
+const _: () = assert!(core::mem::offset_of!(kpp_alg, set_secret) == 0);
+const _: () = assert!(core::mem::offset_of!(kpp_alg, generate_public_key) == 8);
+const _: () = assert!(core::mem::offset_of!(kpp_alg, compute_shared_secret) == 16);
+const _: () = assert!(core::mem::offset_of!(kpp_alg, max_size) == 24);
+const _: () = assert!(core::mem::offset_of!(kpp_alg, init) == 32);
+const _: () = assert!(core::mem::offset_of!(kpp_alg, exit) == 40);
+const _: () = assert!(core::mem::offset_of!(kpp_alg, base) == 48);
+
+const _: () = assert!(core::mem::size_of::<crypto_type>() == 80);
+const _: () = assert!(core::mem::align_of::<crypto_type>() == 8);
+const _: () = assert!(core::mem::offset_of!(crypto_type, ctxsize) == 0);
+const _: () = assert!(core::mem::offset_of!(crypto_type, extsize) == 8);
+const _: () = assert!(core::mem::offset_of!(crypto_type, init_tfm) == 16);
+const _: () = assert!(core::mem::offset_of!(crypto_type, show) == 24);
+const _: () = assert!(core::mem::offset_of!(crypto_type, report) == 32);
+const _: () = assert!(core::mem::offset_of!(crypto_type, free) == 40);
+const _: () = assert!(core::mem::offset_of!(crypto_type, destroy) == 48);
+const _: () = assert!(core::mem::offset_of!(crypto_type, type_) == 56);
+const _: () = assert!(core::mem::offset_of!(crypto_type, maskclear) == 60);
+const _: () = assert!(core::mem::offset_of!(crypto_type, maskset) == 64);
+const _: () = assert!(core::mem::offset_of!(crypto_type, tfmsize) == 68);
+const _: () = assert!(core::mem::offset_of!(crypto_type, algsize) == 72);
+
+const _: () = assert!(core::mem::size_of::<crypto_instance_u>() == 16);
+const _: () = assert!(core::mem::align_of::<crypto_instance_u>() == 8);
+const _: () = assert!(core::mem::size_of::<crypto_instance>() == 416);
+const _: () = assert!(core::mem::align_of::<crypto_instance>() == 8);
+const _: () = assert!(core::mem::offset_of!(crypto_instance, alg) == 0);
+const _: () = assert!(core::mem::offset_of!(crypto_instance, tmpl) == 392);
+const _: () = assert!(core::mem::offset_of!(crypto_instance, u) == 400);
+const _: () = assert!(core::mem::offset_of!(crypto_instance, ctx) == 416);
+
+const _: () = assert!(core::mem::size_of::<kpp_instance>() == 472);
+const _: () = assert!(core::mem::align_of::<kpp_instance>() == 8);
+const _: () = assert!(core::mem::offset_of!(kpp_instance, free) == 0);
+const _: () = assert!(core::mem::offset_of!(kpp_instance, u) == 8);
+const _: () = assert!(core::mem::size_of::<kpp_instance_u>() == 464);
+const _: () = assert!(core::mem::align_of::<kpp_instance_u>() == 8);
+const _: () = assert!(core::mem::size_of::<kpp_instance_s>() == 464);
+const _: () = assert!(core::mem::align_of::<kpp_instance_s>() == 8);
+const _: () = assert!(core::mem::offset_of!(kpp_instance_s, head) == 0);
+const _: () = assert!(core::mem::offset_of!(kpp_instance_s, base) == 48);
+
+const _: () = assert!(core::mem::size_of::<crypto_spawn>() == 48);
+const _: () = assert!(core::mem::align_of::<crypto_spawn>() == 8);
+const _: () = assert!(core::mem::offset_of!(crypto_spawn, list) == 0);
+const _: () = assert!(core::mem::offset_of!(crypto_spawn, alg) == 16);
+const _: () = assert!(core::mem::offset_of!(crypto_spawn, u) == 24);
+const _: () = assert!(core::mem::offset_of!(crypto_spawn, frontend) == 32);
+const _: () = assert!(core::mem::offset_of!(crypto_spawn, mask) == 40);
+const _: () = assert!(core::mem::offset_of!(crypto_spawn, dead) == 44);
+const _: () = assert!(core::mem::offset_of!(crypto_spawn, registered) == 45);
+const _: () = assert!(core::mem::size_of::<crypto_kpp_spawn>() == 48);
+const _: () = assert!(core::mem::align_of::<crypto_kpp_spawn>() == 8);
+const _: () = assert!(core::mem::offset_of!(crypto_kpp_spawn, base) == 0);
 
 // ---------------------------------------------------------------------------
 
