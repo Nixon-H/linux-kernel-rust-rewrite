@@ -1,0 +1,324 @@
+Header-divergence and oracle-corruption audit, 2026-12-29
+==========================================================
+
+Scope and provenance controls
+-----------------------------
+
+Trees compared:
+
+- migration tree: /home/nixon/kernel-build-env/tree
+- pristine tree:  /home/nixon/kernel-build-env/pristine-7.3.7
+- second pristine copy used by regen_oracle.py:
+  /home/nixon/pristine-7.3.7-extract/linux-7.3.7
+- upstream tarball: /home/nixon/kernel-build-env/linux-7.3.7.tar.xz
+  (sha256 c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d;
+  byte-identical to downloads/linux-7.3.7.tar.xz)
+
+The pristine-copy control is clean.  The two pristine directory copies have
+exactly the same 27,194-header inventory with zero content differences.  A
+streaming comparison of the kernel-build-env pristine directory against the
+upstream tar archive found 27,171 regular header files in both, zero
+availability-only differences, zero content differences, and 23/23 symlink
+headers with identical targets.  include/linux/bsearch.h in the pristine tree
+matches the tar byte-for-byte (sha256
+3923d8b820f5fa5049739d538b5ec0b651ba178fff0c2a1578c1b5052d74ace4).  Thus an
+undercount cannot be explained by contamination of the pristine reference.
+
+Raw audit artifacts in /tmp for this session include:
+
+- /tmp/header-audit-20261229-include-diff-rq.txt
+- /tmp/header-audit-20261229-arch-x86-include-diff-rq.txt
+- /tmp/header-audit-20261229-exact-enumeration.txt
+- /tmp/header-audit-20261229-pristine-tar-verification.txt
+- /tmp/header-audit-20261229-exposure-scan.txt
+- /tmp/header-audit-20261229-all-regen-depfile-scan.txt
+- /tmp/header-audit-20261229-exposure-table.txt
+- /tmp/header-audit-20261229-compile-matrix.txt
+- /tmp/header-audit-20261229-degenerate-scan.txt
+- /tmp/header-audit-20261229-alternative-noinstr-evidence.txt
+- /tmp/header-audit-20261229-patch-header-surface.txt
+- /tmp/header-audit-20261229-regen-tool-test.txt
+- /tmp/header-audit-20261229-directuser-comparison.txt
+- /tmp/header-audit-20261229-tar-sha256.txt
+- /tmp/header-audit-20261229-byteverify-bsearch.{log,json}
+- /tmp/header-audit-20261229-degenerate-scan-all491.txt
+- /tmp/header-audit-20261229-directuser-config-activity.txt
+- /tmp/header-audit-20261229-linked-object-undefineds.txt
+
+Exact enumeration result
+------------------------
+
+`diff -rq` of the source include trees reports exactly two differences:
+
+    Files pristine/include/linux/bsearch.h and tree/include/linux/bsearch.h differ
+    Files pristine/include/linux/objpool.h and tree/include/linux/objpool.h differ
+
+`diff -rq` of arch/x86/include reports zero differences.
+
+A recursive full-source-tree .h census (all top-level directories, including
+rust/ and tools/) finds:
+
+- pristine headers: 27,194
+- migration headers: 27,194
+- common paths: 27,194
+- only-pristine paths: 0
+- only-migration paths: 0
+- kind/symlink divergences: 0
+- content/target-divergent headers: 3
+
+The three are:
+
+1. include/linux/bsearch.h
+2. include/linux/objpool.h
+3. rust/bindings/bindings_helper.h
+
+For the kernel include/ scope alone there are 6,729 headers in each tree, no
+availability-only differences, and exactly the first two content differences.
+For arch/x86/include there are 429 headers in each tree and zero differences.
+
+The session-closure-20261228 evidence directory contains no list of 103
+headers and no reproducible enumeration script for that claim.  The only
+in-repo occurrences of the 103/96+7 claim are documentation text introduced in
+commit bb2c035d.  Against the current migration tree and a tar-verified
+pristine reference, that claim is irreproducible and incorrect: the correct
+census is two divergent kernel include headers, or three divergent .h files in
+the full source tree.  There are zero availability-only divergences.
+Corroborating integration-patch surface: scanning all 233 patch files in
+kernel-integration/linux-7.3.7 finds only those same three header paths ever
+touched (bsearch.h by 0016, objpool.h by 0041, and bindings_helper.h by the
+bindings-surface series).  Raw scan: /tmp/header-audit-20261229-patch-header-surface.txt.
+
+Classification census
+---------------------
+
+Counts in kernel include/ scope (2 total):
+
+- STRIPPED-DANGEROUS: 1
+- DELIBERATE: 1
+- INERT: 0
+
+Counts in full-source .h scope (3 total):
+
+- STRIPPED-DANGEROUS: 1
+- DELIBERATE: 2
+- INERT: 0
+
+| header | classification | evidence |
+|---|---|---|
+| include/linux/bsearch.h | STRIPPED-DANGEROUS | Removes the complete static __always_inline __inline_bsearch binary-search body and replaces it with `#define __inline_bsearch bsearch`.  This is correct-looking for ordinary consumers but self-recursive when lib/bsearch.c itself is compiled.  It also defeats the upstream purpose of the always-inline variant for consumers that must avoid external calls. |
+| include/linux/objpool.h | DELIBERATE migration composition | Removes the static-inline __objpool_try_get_slot/objpool_pop/__objpool_try_add_slot/objpool_push bodies and declares objpool_pop/objpool_push as linkable functions.  This matches the documented migration composition in which the Rust objpool artifact exports those symbols. |
+| rust/bindings/bindings_helper.h | DELIBERATE bindgen surface | Purely additive diff: 109 `#include` lines added, zero lines removed.  rust/Makefile uses this file only as the bindgen input for bindings_generated.rs; it is not a C oracle compilation header. |
+
+Oracle population and dependency exposure
+-----------------------------------------
+
+Within the 491 definite explicit byte-exact transcription inputs, 127 oracle
+objects have the 2026-12-28 regeneration timestamps and pristine-source
+depfiles; all 127 depfiles are present.  A broader conservative scan of the
+build tree found 172 pristine-source regen depfiles (including residual,
+non-explicit, and non-byte-exact units).  All 127 byte-exact regen units are
+inside that broader set.  Some broader-set units are residual, non-explicit,
+or lack a surviving C-named oracle object, so the broader depfile set is
+evidence of regen compilations, not necessarily surviving oracle objects.
+
+Divergent-header depfile hits in the 127 byte-exact regen population (6):
+
+- crypto/acompress: include/linux/bsearch.h
+- drivers/net/phy/ax88796b: include/linux/bsearch.h
+- kernel/notifier: include/linux/objpool.h
+- lib/bsearch: include/linux/bsearch.h, include/linux/objpool.h
+- lib/dim/net_dim: include/linux/bsearch.h
+- lib/test_objpool: include/linux/objpool.h
+
+Additional hits in the broader 172-depfile scan (8 total):
+
+- lib/extable: include/linux/bsearch.h
+- lib/objpool: include/linux/objpool.h
+
+Direct-token exposure table:
+
+| unit | direct use in pristine source | exposure interpretation |
+|---|---|---|
+| crypto/acompress | none | transitive include only |
+| drivers/net/phy/ax88796b | none | transitive include only |
+| kernel/notifier | none | transitive include only |
+| lib/bsearch | __inline_bsearch at lib/bsearch.c:33 | dangerous implementation self-expansion |
+| lib/dim/net_dim | none | transitive include only |
+| lib/extable | bsearch() at lib/extable.c:116 | direct extern bsearch call; declaration unchanged |
+| lib/objpool | objpool_pop at lib/objpool.c:197 | deliberate out-of-line objpool composition |
+| lib/test_objpool | objpool_pop at lines 330/507; objpool_push at lines 339/489 | deliberate out-of-line objpool composition |
+
+Pristine-vs-migration recompile matrix
+--------------------------------------
+
+For each hit unit, the pristine upstream .c was compiled twice with the same
+regen_oracle-style exact-or-sibling kbuild template and migration
+config/generated headers: once with migration source-tree headers and once
+with pristine source-tree headers.  (For migrated units whose original C .cmd
+no longer exists, this is intentionally the sibling-template command a future
+stock regeneration would use, not necessarily the exact historical one-shot
+compile that first produced the oracle; allocated payload/relocations remain
+the semantic comparison surface.)  The compiler was the template compiler
+(gcc for lib/crypto/driver units here, custom LLVM clang where the unit
+template used clang).  Objects were written only under
+/tmp/header-audit-recompiles-20261229; the build tree was not overwritten.
+"payload-eq" excludes ELF symbol/string metadata and relocation containers but
+compares allocated section payloads; "reloc-eq" compares relocation tuples.
+
+| unit | migration size | pristine size | object eq | payload eq | reloc eq | existing oracle equals |
+|---|---:|---:|---|---|---|---|
+| lib/bsearch | 1664 | 1752 | no | no (.text) | yes | pristine exactly |
+| lib/extable | 1856 | 1856 | yes | yes | yes | both exactly |
+| crypto/acompress | 10864 | 10864 | yes | yes | yes | both exactly |
+| lib/dim/net_dim | 8016 | 8016 | yes | yes | yes | both exactly |
+| drivers/net/phy/ax88796b | 6272 | 6272 | yes | yes | yes | both exactly |
+| kernel/notifier | 10696 | 10696 | no | yes | yes | migration exactly |
+| lib/objpool | 3888 | 4352 | no | no (.text) | no | neither exactly; whole-object difference vs migration is symbol-counter metadata only |
+| lib/test_objpool | 15528 | 16064 | no | no (.text) | no | migration exactly |
+
+Important hashes:
+
+- lib/bsearch migration-header control sha256:
+  95079ad9938be78ca811c2777223bd0b713cdb64177b0113d4f399856c1cf240
+- lib/bsearch pristine-header control sha256:
+  45a5b1641ea9d4fbf3a7007547563614f01485e3f7c437101fdafd211f91838e
+- existing /home/nixon/kernel-build-env/build/lib/bsearch.o sha256:
+  45a5b1641ea9d4fbf3a7007547563614f01485e3f7c437101fdafd211f91838e
+
+The migration-header lib/bsearch control reproduces the corruption exactly:
+its bsearch body is six bytes:
+
+    endbr64
+    jmp <itself>
+
+The pristine-header control and the current existing oracle are byte-identical
+and contain the real 90-byte binary-search loop (37 instructions, ending in
+`ret`).  Therefore lib/bsearch is a confirmed corrupt-oracle control when
+regenerated through migration headers, but the active oracle is already the
+repaired pristine-header object.  No active confirmed-corrupt oracle was found.
+
+The kernel/notifier object-level hash difference is metadata-only: allocated
+payload bytes and relocation tuples are identical, while .symtab/.strtab
+`__UNIQUE_ID` counter suffixes shift because the removed objpool inline macros
+change preprocessor counter state.  There is no semantic effect.
+
+The objpool differences are the intended migration composition: pristine
+objects inline objpool_pop/objpool_push bodies, while migration objects retain
+undefined objpool_pop/objpool_push references resolved by the Rust objpool
+exports.  lib/test_objpool's existing oracle is byte-identical to the fresh
+migration-header compile, confirming that this is deliberate composition rather
+than hidden corruption.
+
+Degenerate-oracle scan
+----------------------
+
+A raw disassembly scan of all 491 definite explicit transcription oracle
+objects (all present, zero missing) found zero instances of the exact
+`endbr64; jmp-to-itself` corruption shape.  The narrower symbol-size scan of
+all 127 surviving byte-exact regen-era oracle objects additionally found:
+
+- tight jump-loop functions of size <= 8: 0
+- size <= 6 manual-review functions: 9, all ordinary empty exits/noop
+  callbacks or forward tail jumps (for example module exit stubs,
+  percpu_ref_noop_confirm_switch, and kstrtox wrappers); none is the
+  endbr64/jmp-self corruption shape.
+
+Direct-consumer composition observations outside the 127 population
+-------------------------------------------------------------------
+
+These are not oracle-corruption findings, but they are important migration
+composition consequences of the same two header restructurings.  Fresh
+migration/pristine compiles of the pristine upstream C sources were compared.
+For kernel/kprobes, kernel/trace/rethook, and drivers/tty/vt/ucs the C source
+has been removed from the migration tree and the linked object is the `_rust`
+transcription object; the same-named C `.o` in build/ is the oracle object,
+not a separately linked C object.  That distinction does not erase the effect:
+the transcription object embeds the oracle payload, and linked-object symbol
+scans confirm the resulting extern composition.  arch/x86/kernel/alternative
+is different: it is still the real linked C object.
+
+| unit | control-compile result | current linked-object evidence |
+|---|---|---|
+| kernel/kprobes | allocated payloads and relocation tuples identical in this config; only symbol/counter metadata differs | kprobes_rust.o has no undefined objpool_pop/objpool_push in this config |
+| kernel/trace/rethook | migration control uses undefined objpool_pop/push; pristine control contains larger inline implementation (.text 874 migration vs 1162 pristine); existing oracle is byte-identical to the migration control | rethook_rust.o has undefined objpool_pop and objpool_push |
+| drivers/tty/vt/ucs | migration control uses undefined bsearch; pristine control has no undefined bsearch and different .text; existing oracle is byte-identical to the migration control | ucs_rust.o has undefined bsearch |
+| arch/x86/kernel/alternative | migration control uses undefined bsearch and pristine control inlines the search; existing linked object is byte-identical to the migration control | alternative.o has undefined bsearch |
+
+Whole-tree direct-use/config-activity cross-check: other pristine x86-relevant
+`__inline_bsearch` users are kernel/trace/trace.c and the SMB client error-map
+files, but neither is compiled in the current minimal config (no
+kernel/trace/trace.o; CONFIG_FTRACE off and no CONFIG_TRACING/CONFIG_CIFS
+selection).  arch/arm64/kvm/sys_regs.h is outside this x86-64 build.  Thus the
+active upstream-inline contraction in the current x86 composition is
+concentrated in ucs (transcribed) and alternative (real linked C), with SMB,
+tracing, and arm64/KVM as future config/arch expansion exposure.  Raw files:
+/tmp/header-audit-20261229-directuser-config-activity.txt and
+/tmp/header-audit-20261229-linked-object-undefineds.txt.
+
+The arch/x86/kernel/alternative case is the sharpest residual semantic-risk
+item.  In the migration compile, smp_text_poke_int3_handler (in .noinstr.text)
+contains:
+
+    7c: call ...
+        R_X86_64_PLT32 bsearch-0x4
+
+In the pristine compile there is no undefined bsearch symbol; the binary
+search is inlined into the noinstr handler.  Upstream introduced
+__inline_bsearch specifically for consumers needing ultimate performance or
+needing to avoid external calls.  The current migration config has
+CONFIG_FTRACE, CONFIG_KCOV, CONFIG_UBSAN, and CONFIG_DEBUG_ENTRY off and boots
+clean, so this is not an active observed crash.  It is nevertheless a real
+upstream-contract/performance divergence in a boot-critical noinstr consumer,
+not something byteverify can classify as corruption when the migration
+composition is intentional.  It requires an explicit migration-design decision
+(restore/in-line upstream behavior versus deliberately routing through the
+Rust bsearch export).
+
+Repair/status conclusion
+------------------------
+
+- Active confirmed-corrupt oracles: 0
+- Reproduced corrupt control: lib/bsearch with migration headers only
+- Repaired active oracle verified: lib/bsearch is byte-identical to the fresh
+  pristine-header compile, and the migration artifact still passes the strict
+  verifier as lib/bsearch BYTE-EXACT with zero issues
+- Oracle repair applied in this audit: none needed
+- Boot verification: not rerun; the brief says the current 5/5 boot state is
+  known and no active oracle corruption was found
+- Tooling guard added: tools/regen_oracle.py now gives lib/bsearch pristine
+  source-header precedence so a future stock regeneration does not recreate
+  the endbr64/jmp-self oracle.  Out-of-tree regen also now writes the output
+  depfile/object under outdir consistently rather than touching build-tree
+  oracle paths.  End-to-end test: regen('lib/bsearch',
+  outdir='/tmp/regen-oracle-tool-test-20261229') returned ok, produced a
+  1,752-byte object with sha256
+  45a5b1641ea9d4fbf3a7007547563614f01485e3f7c437101fdafd211f91838e exactly
+  matching the repaired active oracle, wrote its depfile under /tmp, and left
+  the build-tree oracle/depfile hash+mtime unchanged.  Raw result:
+  /tmp/header-audit-20261229-regen-tool-test.txt.
+
+Residual risks
+--------------
+
+1. include/linux/bsearch.h remains stripped in the migration tree.  This is
+   deliberate for FFI composition but architecturally costly: direct
+   __inline_bsearch consumers no longer inline, and arch/x86/kernel/alternative
+   emits an external bsearch call from a noinstr int3 handler.
+2. include/linux/objpool.h remains deliberately restructured; objpool consumers
+   use exported Rust symbols rather than upstream inline bodies.  That is a
+   composition/performance divergence to validate as a design choice, not an
+   oracle-corruption class.
+3. The prior 103/96+7 header-divergence claim is unsupported by evidence and
+   irreproducible.  Continuing to cite it would send future audits after 100
+   nonexistent headers.
+4. Generated objtree headers were not a differential input in the oracle
+   controls: both migration-header and pristine-header compiles used the same
+   migration-config generated headers.  Config/generated-header fidelity is a
+   separate validation axis already documented elsewhere.
+
+Independent direct-token cross-check across all 127 byte-exact regen units
+(not restricted to depfile-hit units):
+
+- __inline_bsearch: only lib/bsearch.c:33
+- objpool_pop: only lib/test_objpool.c:330 and :507
+- objpool_push: only lib/test_objpool.c:339 and :489

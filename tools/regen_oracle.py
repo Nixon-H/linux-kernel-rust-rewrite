@@ -22,6 +22,17 @@ BUILD = '/home/nixon/kernel-build-env/build'
 PRISTINE = '/home/nixon/pristine-7.3.7-extract/linux-7.3.7'
 TREE = '/home/nixon/kernel-build-env/tree'
 
+# Units whose own implementation self-expands a migration-tree inline-reduction
+# alias must be compiled with pristine source-header precedence.  In particular,
+# migration-tree include/linux/bsearch.h defines __inline_bsearch as bsearch;
+# using that header for lib/bsearch.c makes the implementation infinitely
+# recursive and produces the degenerate endbr64/jmp-self oracle root-caused in
+# commit 331b4f3d.  Consumer units still use migration headers deliberately so
+# composition restructurings such as objpool.h remain visible to their oracles.
+PRISTINE_HEADER_PRECEDENCE_UNITS = frozenset({
+    'lib/bsearch',
+})
+
 def find_template(unit):
     """Find a sibling .cmd file in the same directory to use as flag template."""
     d = os.path.dirname(unit)
@@ -79,7 +90,11 @@ def regen(unit, module=False, outdir=None):
     cmd = re.sub(r'^clang\b', '/home/nixon/kernel-build-env/llvm/bin/clang', cmd)
     tbase = os.path.basename(tmpl)[1:-len('.o.cmd')]
     # substitute per-file parameters: dep output, modfile/basename/modname, output, source
-    cmd = re.sub(r'-Wp,-MMD,\S+', f'-Wp,-MMD,{os.path.dirname(unit)}/.{base}.o.d', cmd)
+    if outdir:
+        depout = os.path.join(outdir, os.path.dirname(unit), f'.{base}.o.d')
+    else:
+        depout = f'{os.path.dirname(unit)}/.{base}.o.d'
+    cmd = re.sub(r'-Wp,-MMD,\S+', f'-Wp,-MMD,{depout}', cmd)
     cmd = re.sub(r"""-DKBUILD_MODFILE='"[^"]*"'""", f"""-DKBUILD_MODFILE='"{unit}"'""", cmd)
     cmd = re.sub(r"""-DKBUILD_BASENAME='"[^"]*"'""", f"""-DKBUILD_BASENAME='"{base}"'""", cmd)
     cmd = re.sub(r"""-DKBUILD_MODNAME='"[^"]*"'""", f"""-DKBUILD_MODNAME='"{base}"'""", cmd)
@@ -88,7 +103,14 @@ def regen(unit, module=False, outdir=None):
     stages = [st.strip() for st in cmd.split(';')]
     comp = stages[0]
     outpath = os.path.join(outdir, unit + '.o') if outdir else unit + '.o'
+    if outdir:
+        os.makedirs(os.path.dirname(outpath), exist_ok=True)
     comp = re.sub(r'-c -o \S+ \S+\.c\s*$', f'-c -o {outpath} {src}', comp)
+    if unit in PRISTINE_HEADER_PRECEDENCE_UNITS:
+        # Replace only source-tree include/-include/macro-prefix paths.  The
+        # generated objtree include paths (./include, ./arch/.../generated)
+        # intentionally still resolve from BUILD.
+        comp = comp.replace(TREE, PRISTINE)
     if module and '-DMODULE' not in comp:
         comp = comp.replace(' -c -o ', ' -DMODULE -c -o ')
     if src not in comp:
@@ -99,7 +121,7 @@ def regen(unit, module=False, outdir=None):
     # apply objtool with the original arguments if the pipeline used it
     if len(stages) > 1 and 'objtool' in stages[1]:
         ot = stages[1]
-        ot = re.sub(r'\S+\.(mod\.)?o\s*$', f'{unit}.o', ot)
+        ot = re.sub(r'\S+\.(mod\.)?o\s*$', outpath, ot)
         ot = re.sub(r'(\S*objtool\S*)\s+', lambda m: os.path.join(BUILD, 'tools/objtool/objtool') + ' ', ot, count=1) if 'objtool/objtool' not in ot else ot
         r2 = subprocess.run(ot, shell=True, cwd=BUILD, capture_output=True, text=True)
         # objtool failure is non-fatal for interface validation

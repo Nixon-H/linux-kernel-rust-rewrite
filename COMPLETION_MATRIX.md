@@ -200,11 +200,15 @@ units should use #[export] parity wherever bindings now allow.
 
 The migration-tree header divergence surface was initially hand-enumerated as
 exactly two headers (bsearch.h extern reduction, objpool.h inline removal).
-That enumeration is superseded: the exhaustive 2026-12-28 audit found 103
-divergent migration-tree headers (96 content-divergent despite matching
-availability plus seven availability-only divergences). The bsearch reduction
-was root-caused and repaired; objpool remains a deliberate documented
-composition divergence. Do not cite the exactly-two claim as current doctrine.
+A later undocumented 103-header/96+7 claim was audited on 2026-12-29 and
+withdrawn as unsupported and irreproducible. Against a tar-verified pristine
+reference, the current census is exactly those two divergent kernel include
+headers, plus the deliberately additive `rust/bindings/bindings_helper.h` in
+the full-source `.h` census; there are zero availability-only divergences.
+The bsearch reduction was root-caused and its active oracle repaired, but the
+header remains stripped-dangerous by construction and `objpool.h` remains a
+deliberate documented composition divergence. Current doctrine and exposure
+analysis: `evidence/header-divergence-audit-20261229.txt`.
 
 
 ## Batch wave 2/3 partial: 7 more units verified (2026-12-28)

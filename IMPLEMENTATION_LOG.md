@@ -3634,3 +3634,46 @@ Final boot closure after the vma_exec repair: five default-ASLR boots without
 panic/BUG/WARNING/Oops/not-ok/Call Trace patterns.  The matching pre-fix
 controls crashed 3/3 in `commit_merge+0x26`.  Audit archive:
 `evidence/session-closure-20261228/commitmerge-boot-audits.txt`.
+
+## 2026-12-29 — header-divergence census correction and oracle exposure audit
+
+The undocumented 103-divergent-header/96+7 claim introduced during the closure
+writeup was audited and withdrawn.  The pristine reference was first verified
+against `linux-7.3.7.tar.xz` (27,171 regular headers exact and 23/23 symlink
+targets exact).  Against that reference the migration tree has exactly two
+divergent kernel include headers (`include/linux/bsearch.h` and
+`include/linux/objpool.h`), zero `arch/x86/include` divergence, and one
+additional full-source `.h` divergence (purely additive bindgen input
+`rust/bindings/bindings_helper.h`).  There are zero availability-only header
+differences.
+
+Oracle exposure audit: 127 of the 491 definite byte-exact transcription
+artifacts carry 2026-12-28 pristine-source regen oracle/depfile pairs; a
+broader conservative scan found 172 pristine-source regen depfiles.  Six of
+the 127 reference divergent headers, with `lib/extable` and `lib/objpool`
+added in the broader set.  Migration-vs-pristine control compiles show the
+transitive-only units are unchanged, `kernel/notifier` differs only in
+preprocessor-counter symbol metadata, and objpool differences are deliberate
+out-of-line composition.  `lib/bsearch` remains the sole corruption-class
+implementation: a migration-header control reproduces the six-byte
+`endbr64; jmp-self` object, while the active oracle is byte-identical to the
+fresh pristine-header real binary search (sha256
+`45a5b1641ea9d4fbf3a7007547563614f01485e3f7c437101fdafd211f91838e`).  A raw
+scan of all 491 definite transcription oracle objects found zero exact
+`endbr64; jmp-to-itself` degenerate functions.  Active confirmed-corrupt
+oracles: zero; oracle repairs applied: none needed.
+
+`tools/regen_oracle.py` now special-cases `lib/bsearch` for pristine
+source-header precedence, preventing routine regeneration from recreating the
+self-recursive oracle; an out-of-tree end-to-end regen reproduced the repaired
+oracle hash exactly without touching build-tree oracle/depfile paths.  The
+audit also documented the remaining non-oracle composition risk that
+migration-header `arch/x86/kernel/alternative.o` emits
+an external `bsearch` call inside `smp_text_poke_int3_handler` in
+`.noinstr.text`, whereas pristine inlines the search; this requires an
+explicit migration-design decision rather than byteverify repair.  Linked
+transcription objects show the same deliberate contraction elsewhere
+(`ucs_rust.o` undefined `bsearch`; `rethook_rust.o` undefined
+`objpool_pop/push`), while config-inactive tracing/SMB users are future
+expansion exposure.  Full evidence:
+`evidence/header-divergence-audit-20261229.txt`.
