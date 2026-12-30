@@ -5530,7 +5530,9 @@ Export metadata is byte-exact, not merely name-set equivalent:
   `ce4826e41fe44618f2b0b665edddf0c56362d0549e1214c5be22146e909cdc97`,
   13/13 relocation offsets/names/order exact.  License composition is 4 GPL
   (`idr_alloc_u32`, `idr_alloc`, `idr_remove`, `idr_find`) plus 9 plain records,
-  matching upstream.
+  matching upstream.  This byte-level audit also corrects the inaccurate
+  five-GPL/eight-plain wording left in the much older historical IDR migration
+  narrative; the current matrix row and this wave entry are authoritative.
 - bcd: 32 bytes, sha256
   `66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925`, 2/2 plain.
 - check_signature: 16 bytes, sha256
