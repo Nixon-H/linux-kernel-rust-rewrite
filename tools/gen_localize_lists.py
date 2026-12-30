@@ -45,8 +45,20 @@ def oracle_locals(oracle):
             locs.add(parts[2])
     return locs
 
-def artifact_globals(path):
-    """extract no_mangle'd extern-C fn/static names from the artifact source."""
+def artifact_globals(path, _seen=None):
+    """extract exact-name emissions from the artifact crate.
+
+    Most artifacts are one file.  The xarray migration is deliberately
+    composed as a crate root plus sibling implementation modules, so follow
+    external `mod name;` declarations recursively.  Inline modules are already
+    part of the same source text and need no special handling.
+    """
+    if _seen is None:
+        _seen = set()
+    path = os.path.abspath(path)
+    if path in _seen:
+        return []
+    _seen.add(path)
     try:
         s = open(path, errors='replace').read()
     except Exception:
@@ -71,6 +83,17 @@ def artifact_globals(path):
     # static emissions, including static mut.
     for m in re.finditer(r'#\[no_mangle\][^;{]{0,120}?static(?:\s+mut)?\s+(\w+)', scan):
         names.append(m.group(1))
+
+    # External crate modules belong to the same object.  Rust's conventional
+    # sibling layouts are name.rs and name/mod.rs.
+    base = os.path.dirname(path)
+    for m in re.finditer(r'(?m)^\s*(?:pub(?:\(crate\))?\s+)?mod\s+(\w+)\s*;', scan):
+        mod = m.group(1)
+        for candidate in (os.path.join(base, mod + '.rs'),
+                          os.path.join(base, mod, 'mod.rs')):
+            if os.path.exists(candidate):
+                names.extend(artifact_globals(candidate, _seen))
+                break
     # global_asm labels are already local-by-default — skip
     return names
 

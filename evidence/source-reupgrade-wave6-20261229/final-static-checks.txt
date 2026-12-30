@@ -1,0 +1,13 @@
+final cheap validation checks
+python py_compile tools/reconstruct_baseline.py tools/gen_localize_lists.py: PASS
+JSON parse manifest/export-order/reconstruction/interface evidence: PASS
+bash -n validation scripts: PASS
+manifest-consistency FAIL-line scan: PASS (no FAIL lines)
+final source/object hashes match recorded evidence:
+xarray.c.rs 805c892ab6dcdeb6b4ecc3d1ec39fd352a13827c446364a839d2eb646f4dbbd2
+xarray_encoding.rs 82451a18af5d535d1740eca40a23a4307ed13b9b2918780c767365eb03f8c04e
+xarray_xas.rs 366a5982799d0d2f63dde7edc246cdd9618bf97e35b22c855982c1ce1e40351c
+xarray_api.rs 51004a102db7130a19b9013a4255b7839b46e784d3c80dc60785f5fdde71b319
+integrated xarray_rust.o ed57f60f9143ca42080fc9446e39786bb794737ab1d874d960f8471d3a23f4f9
+bzImage c3528797b21ea3049d1d18a26e26fb91ef538b273afd50a6186a96514a980f3a
+vmlinux 5a2db95356d80a97e3ff298ab7171493134f623bf12b8b8ee6d32dbdbf4cb447

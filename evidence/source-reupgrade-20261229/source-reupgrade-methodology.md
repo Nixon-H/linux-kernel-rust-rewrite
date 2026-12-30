@@ -457,6 +457,11 @@ Before updating a manifest row to a genuine tier, require all of the following:
       transcription hybrid;
 - [ ] exact compile harness passes warning-free under `RUSTUP_TOOLCHAIN=1.100.1`;
 - [ ] migration-tree copy is byte-identical to canonical artifact;
+- [ ] for a modular crate composition, every sibling component file is likewise
+      canonical and byte-identical in the migration tree, is recorded in the
+      artifact row's machine-readable `component_files` metadata rather than
+      as a separate upstream-source artifact or stale integration control, and
+      is copied/verified by the reconstruction audit;
 - [ ] generated localization list is correct and the integrated object was
       actually rebuilt after it appeared;
 - [ ] strengthened interface diff matches with zero binding mismatches and zero

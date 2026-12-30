@@ -1525,11 +1525,30 @@
   {
    "artifact_path": "kernel-rust/lib/xarray.c.rs",
    "integrated_path": "lib/xarray_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "451838bea4369c95327a9f7550988e86a80bb012d2b94310b7aabdbe6ba65f97",
+   "component_files": [
+    {
+     "artifact_path": "kernel-rust/lib/xarray_encoding.rs",
+     "integrated_path": "lib/xarray_encoding.rs",
+     "sha256": "82451a18af5d535d1740eca40a23a4307ed13b9b2918780c767365eb03f8c04e"
+    },
+    {
+     "artifact_path": "kernel-rust/lib/xarray_xas.rs",
+     "integrated_path": "lib/xarray_xas.rs",
+     "sha256": "366a5982799d0d2f63dde7edc246cdd9618bf97e35b22c855982c1ce1e40351c"
+    },
+    {
+     "artifact_path": "kernel-rust/lib/xarray_api.rs",
+     "integrated_path": "lib/xarray_api.rs",
+     "sha256": "51004a102db7130a19b9013a4255b7839b46e784d3c80dc60785f5fdde71b319"
+    }
+   ],
+   "kind": "c_source",
+   "sha256": "805c892ab6dcdeb6b4ecc3d1ec39fd352a13827c446364a839d2eb646f4dbbd2",
    "source_path": "lib/xarray.c",
-   "paradigm": "object-level-transcription",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "validation_level": "interface-oracle-match+differential-functional-verified+population-boot+upstream-test-xarray+stress",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-30"
   },
   {
    "artifact_path": "kernel-rust/lib/xxhash.c.rs",
@@ -292720,18 +292739,6 @@
    "bytes": 3102,
    "sha256": "10ff80d6269f53e1c98a4f613aff627875f8f7e26fd5d3baef1ce4479407458d"
   },
-  "lib/xarray_api.rs": {
-   "bytes": 25443,
-   "sha256": "f500f0e1529b55d1bde3c5033bf050c8bc502cbcf1603e3a88ba86b3ebe18ae1"
-  },
-  "lib/xarray_encoding.rs": {
-   "bytes": 7561,
-   "sha256": "213d4a657fff1ed57050e32b99b863a9abd046b586cc20b953619448279366be"
-  },
-  "lib/xarray_xas.rs": {
-   "bytes": 62381,
-   "sha256": "2414933569da90f6911c3b262d856e248c51ba51a791bfe2b1183d0ead905209"
-  },
   "mm/Makefile": {
    "bytes": 5773,
    "sha256": "9e92bfee8398a188f3af4fb6a23eca0043092b991e16192e79780d09859a3d60"
@@ -294266,10 +294273,10 @@
  "summary": {
   "paradigm_rollup": {
    "source-level-rust-unvalidated": 21,
-   "source-level-genuine-validated": 236,
-   "object-level-transcription": 26405,
+   "source-level-genuine-validated": 237,
+   "object-level-transcription": 26404,
    "source-level-rust": 4
   },
-  "rollup_note": "inventory-wide legacy heuristic rollup, not a semantic genuine-port census; object-level transcriptions are byte-exact scaffolding/oracle material, not genuine source-level Rust authorship. source-level-genuine-validated is legacy tier/validation accounting and must not be equated with the pre-pilot 216-artifact semantic genuine-source-level-port census in evidence/semantic-reclassification-20261229; after the 2026-12-29 bsearch/sort pilots plus the llist/hweight/cpumask/list_sort, rbtree/int_pow/int_sqrt/gcd, errseq/timerqueue/interval_tree/plist, find_bit/bitmap, and 2026-12-30 kstrtox/cmdline/glob/base64 re-upgrade waves the corresponding integrated semantic count is 236, though the census artifact itself remains a historical pre-pilot snapshot; hweight is genuine but platform-config-dead on x86 because GENERIC_HWEIGHT is not selected; the four residual source-level-rust rows are the zero-length coverage-only iio placeholders identified there."
+  "rollup_note": "inventory-wide legacy heuristic rollup, not a semantic genuine-port census; object-level transcriptions are byte-exact scaffolding/oracle material, not genuine source-level Rust authorship. source-level-genuine-validated is legacy tier/validation accounting and must not be equated with the pre-pilot 216-artifact semantic genuine-source-level-port census in evidence/semantic-reclassification-20261229; after the 2026-12-29 bsearch/sort pilots plus the llist/hweight/cpumask/list_sort, rbtree/int_pow/int_sqrt/gcd, errseq/timerqueue/interval_tree/plist, find_bit/bitmap, and 2026-12-30 kstrtox/cmdline/glob/base64 plus xarray re-upgrade waves the corresponding integrated semantic count is 237, though the census artifact itself remains a historical pre-pilot snapshot; hweight is genuine but platform-config-dead on x86 because GENERIC_HWEIGHT is not selected; the four residual source-level-rust rows are the zero-length coverage-only iio placeholders identified there. The xarray row is the crate root of one upstream-source artifact; its machine-readable component_files entries name xarray_encoding.rs, xarray_xas.rs, and xarray_api.rs as sibling component files of that same object rather than separate manifest artifacts or integration-control files."
  }
 }

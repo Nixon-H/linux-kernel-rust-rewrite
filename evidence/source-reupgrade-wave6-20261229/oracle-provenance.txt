@@ -1,0 +1,33 @@
+790fce32cf84823ad53e2dcd74a387725809a0eb641f76a9e88a6a680bf4a531  /home/nixon/kernel-build-env/build/lib/xarray.o
+790fce32cf84823ad53e2dcd74a387725809a0eb641f76a9e88a6a680bf4a531  evidence/source-reupgrade-wave6-20261229/oracle-objects/xarray.o
+path=/home/nixon/kernel-build-env/build/lib/xarray.o size=24096 mtime=2026-12-28 11:35:06.737873654 +0530
+oracle object is the preexisting GCC-compiled pristine Linux 7.3.7 lib/xarray.o retained in the migration objtree; copied before wave-6 integration rebuild
+
+independent pristine oracle rebuild:
+make[1]: Entering directory '/home/nixon/kernel-build-env/oracle-build'
+#
+# configuration written to .config
+#
+make[1]: Leaving directory '/home/nixon/kernel-build-env/oracle-build'
+make[1]: Entering directory '/home/nixon/kernel-build-env/oracle-build'
+  SYNC    include/config/auto.conf
+  CC      kernel/bounds.s
+  CC      arch/x86/kernel/asm-offsets.s
+  CC      kernel/sched/rq-offsets.s
+  DESCEND objtool
+  CC      rust/helpers/helpers.o
+  EXPORTS rust/exports_helpers_generated.h
+  BINDGEN rust/bindings/bindings_generated.rs
+  BINDGEN rust/bindings/bindings_helpers_generated.rs
+  RUSTC L rust/bindings.o
+  EXPORTS rust/exports_bindings_generated.h
+  BINDGEN rust/uapi/uapi_generated.rs
+  RUSTC L rust/uapi.o
+  RUSTC L rust/kernel.o
+  EXPORTS rust/exports_kernel_generated.h
+  CC      lib/xarray.o
+make[1]: Leaving directory '/home/nixon/kernel-build-env/oracle-build'
+rc=0
+790fce32cf84823ad53e2dcd74a387725809a0eb641f76a9e88a6a680bf4a531  /home/nixon/kernel-build-env/oracle-build/lib/xarray.o
+hash exactly matches pre-wave objtree capture above
+note: oracle-build .config started from active migration config; because XARRAY_MULTI is a promptless bool and active migration config enables it manually, CONFIG_HUGETLBFS was enabled solely as a Kconfig selector for the independent oracle reconstruction. HUGETLBFS does not alter lib/xarray.c except through XARRAY_MULTI, and the resulting object is byte-identical to the pre-wave oracle.

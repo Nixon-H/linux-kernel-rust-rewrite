@@ -1,0 +1,14 @@
+xarray modular kbuild dependency evidence
+source cmd: /home/nixon/kernel-build-env/build/lib/.xarray_rust.o.cmd
+xarray_rust.rs referenced_in_cmd_invocation_or_deps True
+xarray_encoding.rs referenced_in_cmd_invocation_or_deps True
+xarray_xas.rs referenced_in_cmd_invocation_or_deps True
+xarray_api.rs referenced_in_cmd_invocation_or_deps True
+source/dependency lines mentioning xarray:
+source_lib/xarray_rust.o := /home/nixon/kernel-build-env/tree/lib/xarray_rust.rs
+deps_lib/xarray_rust.o := \
+  /home/nixon/kernel-build-env/tree/lib/xarray_encoding.rs \
+  /home/nixon/kernel-build-env/tree/lib/xarray_xas.rs \
+  /home/nixon/kernel-build-env/tree/lib/xarray_api.rs \
+lib/xarray_rust.o: $(deps_lib/xarray_rust.o)
+$(deps_lib/xarray_rust.o):

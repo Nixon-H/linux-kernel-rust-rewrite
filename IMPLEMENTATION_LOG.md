@@ -5111,3 +5111,313 @@ plus host oracle co-link evidence; non-x86 width/endian variants, broad
 production consumer stress, and performance parity are not claimed.  The
 kstrtox user-copy fault matrix is harness-level extern composition, not a
 separate userspace-invoked kernel uaccess fault-injection test.
+
+## 2026-12-30 — Source-level re-upgrade wave 6: xarray
+
+Wave 6 converts `lib/xarray.c` from a byte-exact object transcription back to
+a genuine source-level Rust implementation.  This is a substantially deeper
+execution-environment composition than the wave-5 pure/string units: xarray
+owns multi-level node lifecycle, RCU publication/reclamation, mark propagation,
+multi-index sibling entries, allocation retry/drop-lock behavior, slab reuse,
+bit scans, lock-flavour dispatch, and the complete public/advanced exported
+xarray interface.  The active population remains x86-64 Linux 7.3.7 with GCC
+14.2.0 C objects, rustc 1.100.1, little-endian LP64 types,
+`CONFIG_XARRAY_MULTI=y`, `CONFIG_KUNIT=y`, `CONFIG_TEST_XARRAY=y`,
+`CONFIG_BASE_SMALL` unset (64 slots/node), `XA_DEBUG` unset, `CONFIG_BUG`
+unset, lockdep/prove-RCU disabled, and preemption count enabled.  Final
+`.config` sha256 is
+`9a8daafa517be4c9983f63d74fb7d2cf63dc56485e68dd5917fb84c0269c17e7`, exactly
+the preserved pre-wave GCC configuration.
+
+The artifact is deliberately modular because the single upstream compilation
+unit is large and separates naturally along upstream boundaries:
+
+- `kernel-rust/lib/xarray.c.rs` — crate root, layout assertions, and exact
+  export metadata; sha256
+  `805c892ab6dcdeb6b4ecc3d1ec39fd352a13827c446364a839d2eb646f4dbbd2`
+- `kernel-rust/lib/xarray_encoding.rs` — entry/control-word encoding and
+  flags; sha256
+  `82451a18af5d535d1740eca40a23a4307ed13b9b2918780c767365eb03f8c04e`
+- `kernel-rust/lib/xarray_xas.rs` — node lifecycle and the advanced `xas_*`
+  machinery; sha256
+  `366a5982799d0d2f63dde7edc246cdd9618bf97e35b22c855982c1ce1e40351c`
+- `kernel-rust/lib/xarray_api.rs` — public `xa_*` layer; sha256
+  `51004a102db7130a19b9013a4255b7839b46e784d3c80dc60785f5fdde71b319`
+
+The migration-tree copies `lib/xarray_rust.rs`, `lib/xarray_encoding.rs`,
+`lib/xarray_xas.rs`, and `lib/xarray_api.rs` are byte-identical to those
+canonical files.  The manifest row continues to name the crate root as the
+single artifact for the single upstream C source; machine-readable
+`component_files` entries on that row record the three sibling component files
+rather than miscounting them as separate migrated C files or treating their
+implementation bytes as integration-control files.  Kbuild dependency metadata
+for `xarray_rust.o` references all three component files as well as the crate
+root (`kbuild-dependency-evidence.txt`), so later component edits participate
+in incremental rebuild dependency scanning.  `xarray_rust.o` is the only
+xarray implementation member of `lib/lib.a`; the retained GCC `lib/xarray.o`
+is oracle material and is not a selected archive member.
+
+### Implementation fidelity
+
+The Rust implementation expresses the upstream algorithms directly rather
+than embedding oracle machine code.  Covered machinery includes entry value,
+internal, node, sibling, retry, zero, and error encoding; root/node expansion
+and collapse; node allocation from `radix_tree_node_cachep` through
+`kmem_cache_alloc_lru_noprof`; allocated-node chaining and destruction;
+`call_rcu(..., radix_tree_node_rcu_free)` for tree nodes and direct freeing
+for `xas_destroy` chains; count/value accounting and update callbacks; mark
+set/clear/squash/propagation; free-mark allocation and cyclic allocation;
+dense and sparse index traversal; pause/retry semantics; multi-index order,
+sibling canonicalization, range creation/storage, splitting and try-split;
+extraction; and workingset-style `xa_delete_node` behavior.
+
+Execution-environment composition is direct and object-exact in the validated
+configuration.  There are zero production `rust_helper_*` references.  RCU
+read locking is the exact current-CPU preempt-count increment/decrement shape
+with conditional `preempt_schedule_thunk` composition.  RCU dereference and
+publication use volatile single-copy accesses plus compiler ordering where
+upstream requires it; in particular mark clearing remains ordered before the
+NULL publication in `xas_store`.  Bit test/set/clear operations use x86
+`bt`/`bts`/`btr`-class inline asm with memory ordering constraints.  Bitmap
+scanning/clearing remains out-of-line `_find_next_bit` and `__bitmap_clear`.
+Locking uses the exact `_raw_spin_lock*`/`_raw_spin_unlock*` externs, with
+xa lock-type dispatch in the upstream `__xas_nomem` drop/reacquire path.
+`WARN_ON_ONCE` correctly evaluates to the plain condition because
+`CONFIG_BUG` is unset; no warning/bug-table extern is introduced.  GFP mark
+bits are derived from bindgen's configuration-dependent bit positions rather
+than hardcoded.  Overflow-check pollution was removed deliberately: unsigned
+C wrapping/index arithmetic uses explicit Rust wrapping or widened forms only
+where the upstream type discipline requires it, and the final objects contain
+zero overflow-panic references.
+
+### Interface, localization, and export metadata
+
+The final standalone compile through `tools/compile_genuine_port.py` is
+warning-free (`COMPILE CLEAN`).  Standalone and integrated
+`oracle_interface_diff.py` results are both `match=true`: zero missing/extra
+semantic defined symbols, zero missing/extra undefined symbols, zero binding
+mismatches, and zero shim contamination.  Both objects reference exactly the
+same 16 undefined execution-environment symbols as the GCC oracle:
+`__bitmap_clear`, `call_rcu`, `_find_next_bit`,
+`kmem_cache_alloc_lru_noprof`, `__preempt_count`, `preempt_schedule_thunk`,
+`radix_tree_node_cachep`, `radix_tree_node_rcu_free`, four lock flavors, and
+four unlock flavors.  There are exactly 41 global exported functions and zero
+panic or `rust_helper_*` references.
+
+The exact-name oracle-local surface is present with local binding in the
+integrated object: `__rcu_read_lock`, `__rcu_read_unlock`,
+`__xa_cmpxchg_raw`, `__xas_init_node_for_split`, `__xas_nomem`,
+`node_get_marks`, `node_set_marks`, `xa_err`, `xa_is_node`, `xa_is_sibling`,
+`xas_alloc`, `xas_create`, `xas_free_nodes`, `xas_move_index`, `xas_not_node`,
+`xas_set_offset`, and `xas_start`.  `tools/gen_localize_lists.py` now follows
+external Rust `mod name;` components recursively; without that correction
+the modular artifact would compile cleanly standalone but miss these exact
+locals during integrated kbuild localization.  A final full regeneration run
+completed with rc 0, produced 118 unit lists, and left every existing list
+byte-unchanged (`localize-generation.txt`).  `xas_update.isra.0` and
+`__UNIQUE_ID_addressable_*` remain compiler-representation/dead metadata
+noise under the established interface rules.
+
+Export metadata is byte-exact, not merely name-set equivalent.  Both oracle
+and Rust `.export_symbol` sections are 656 bytes with sha256
+`100e4bfa717c7b87faa7bad58de05c87b6b1ac0d98119918c0b089ea09b62af1`; all 41
+relocation offsets and target-name sequences match exactly.  License
+composition is exactly 21 GPL plus 20 plain records in upstream order,
+including the GPL positions for the initial xas block, `xa_store_range`,
+`xas_get_order`, and `xa_delete_node`.  All records are emitted by one
+width-specific assembly item because separate `global_asm!` items do not
+provide the required order guarantee.  The post-wave tree-wide export-order
+scan reports zero xarray-row mismatches.
+
+### Oracle provenance
+
+The wave oracle is the pre-wave GCC object archived as
+`evidence/source-reupgrade-wave6-20261229/oracle-objects/xarray.o`, size
+24,096 bytes, sha256
+`790fce32cf84823ad53e2dcd74a387725809a0eb641f76a9e88a6a680bf4a531`.
+An independent pristine rebuild initially exposed a real provenance hazard:
+`CONFIG_XARRAY_MULTI` is promptless and copying the active config followed by
+`olddefconfig` dropped it when no selecting feature remained explicit.  That
+wrong object lacked multi-index exports and was not used.  Enabling
+`CONFIG_HUGETLBFS` solely as a Kconfig selector in the independent oracle
+build restored `CONFIG_XARRAY_MULTI=y` and reproduced the archived pre-wave
+object byte-for-byte.  The migration build config was not changed; this
+selector is documented provenance machinery only.
+
+### Differential validation
+
+`xarray_differential.c` co-links the renamed oracle object and freshly
+compiled Rust object in a validation-only host executable.  Both execute
+their exact object machine code against the same modeled extern execution
+environment.  The harness compares complete result text and the complete
+extern-event sequence, covering lock/unlock flavor ordering, allocation
+ordinals/gfp bits/failure injection, RCU callback/free behavior, bitmap scan
+and clear arguments, and preempt-thunk invocation.  It includes dense/sparse
+and boundary indices, value/zero entries, erase/cmpxchg/insert, marks,
+find/find-after/extract, allocation and cyclic allocation, multi-order
+stores, aligned/unaligned ranges, iteration/pause/next/prev, create-range,
+split/try-split, one-shot and persistent ENOMEM, update callbacks,
+`xa_delete_node`, track-free behavior, explicit `xas_destroy`, and a
+deterministic 2,400-step pseudo-random stateful operation battery mixing
+dense, chunked, high, and `ULONG_MAX`-adjacent keys.
+
+Final result: **3,051 recorded observations, 20/20 output/event-stream
+checks passed, 0 failures**.  The random battery alone exercised 1,232 lock
+and 1,232 unlock events, 1,138 allocations, 1,137 RCU callbacks/free events,
+813 `_find_next_bit` events, 3 `__bitmap_clear` events, and 977 preempt-thunk
+events with exact oracle/Rust equality.  The smaller count relative to pure
+parser harnesses is deliberate: each observation is stateful and the complete
+extern stream is compared, while upstream TEST_XARRAY supplies millions of
+additional kernel-space assertions below.
+
+Two host-composition subtleties were fixed rather than mistaken for implementation
+defects.  First, the real x86 `preempt_schedule_thunk` preserves all integer
+caller-saved registers; a naive C host model clobbered `rax` and corrupted
+oracle returns that upstream intentionally leaves across the inline RCU
+unlock sequence.  The harness now models the thunk register discipline.
+Second, internal node pointers are object identities rather than semantic
+integers; glibc may recycle different host addresses across sequential oracle
+and Rust runs.  Exposed node identities are canonicalized to deterministic
+allocation ordinals, while controlled payload pointers and all encoded values
+remain exact.  No kernel object is patched for either harness mechanism.
+
+### TEST_XARRAY and integrated runtime validation
+
+Because `CONFIG_TEST_XARRAY=y` links the unchanged upstream test object
+built-in without registering a built-in initcall, wave evidence uses a
+validation-only relinked module.  `build_test_xarray_validation_module.sh`
+copies the already built test transcription object, re-globalizes only
+`init_module`/`cleanup_module` for module composition, and links it with the
+kernel-generated modpost metadata.  Its xarray references remain the normal
+upstream exported interface.  The reproducible module hash is
+`d3082e38ca91b3913d59c2675878746af08f2c0e8bf65c9518d991f05ac737e4`.
+
+A pre-conversion comparison image was reconstructed from the exact HEAD
+byte-transcription artifact.  Its bzImage sha256 is
+`83c43eb266a4a7e9f94a34bce0a5c37416c731114e82b4374f1fbf4b35c4784c`, exactly
+the archived wave-5 final/pre-wave image hash, so the reconstruction is
+byte-identical to the population image immediately before wave 6.  Loading
+the same upstream test module in that image produced:
+
+`XArray: 6782383 of 6782383 tests passed`, `XARRAY_MODULE_INSMOD_RC=0`,
+88/88 top-level KUnit suites, and zero panic/BUG/WARNING/Oops/not-ok/Call
+Trace/RIP/general-protection/test-BUG lines.
+
+The final genuine-Rust image produced exactly the same TEST_XARRAY result,
+insmod status, suite population, and zero-anomaly scan.  This is a direct
+pre/post upstream semantic-oracle comparison, not merely a boot smoke test.
+
+The final incremental kernel build completed with rc 0 and
+`Kernel: arch/x86/boot/bzImage is ready (#193)`.  The only diagnostic is the
+pre-existing benign objtool duplicate `.ibt_endbr_seal` line.  Final genuine
+bzImage sha256 is
+`c3528797b21ea3049d1d18a26e26fb91ef538b273afd50a6186a96514a980f3a`;
+vmlinux sha256 is
+`5a2db95356d80a97e3ff298ab7171493134f623bf12b8b8ee6d32dbdbf4cb447`;
+integrated `xarray_rust.o` sha256 is
+`ed57f60f9143ca42080fc9446e39786bb794737ab1d874d960f8471d3a23f4f9`.
+Comment-only cleanup was followed by a rebuild that reproduced all three
+hashes exactly, confirming that the runtime evidence applies to the final
+sources.
+
+The current-final population boot reached `INITRAMFS_ALIVE` and
+`INITRAMFS_TESTS_COMPLETE` with 88 top-level suites, **651 passes, 0 failures,
+7 skips, 658 total**, and zero scanned panic/BUG/WARNING/Oops/not-ok/Call
+Trace/RIP/general-protection patterns.  As in prior waves, the baseline qemu
+status is timeout-derived after completion markers because the minimal
+initramfs halt does not exit QEMU; the audit itself exits zero.
+
+The current-final quick two-CPU stress boot passed: `status=PASS`, qemu rc 0,
+11 tests started, 10 unique passed tests, zero stress failures,
+`activated_cpus=2`, clean shutdown, zero kernel-anomaly lines, and the same
+651/0/7 KUnit population.  A current-final two-CPU soak also passed:
+268 seconds elapsed, 2/2 started tests passed, zero failures, clean shutdown,
+zero kernel anomalies, and the same KUnit population.  Machine evidence is
+archived in `evidence/source-reupgrade-wave6-20261229/`.
+
+### Bookkeeping outcome and cost observations
+
+The semantic taxonomy is now **237 integrated genuine source-level
+implementation artifacts** (**231** production-only excluding the six KUnit
+framework implementation units), **468 integrated explicit byte-exact
+transcription artifacts**, and unchanged residual classes, totaling 726
+integrated artifacts exactly.  Manifest rows still labeled
+`byte-exact-transcription` number 470 because the same two coverage-only rows
+remain outside the integrated taxonomy.  The manifest legacy rollup is 237
+`source-level-genuine-validated` and 26,404 object-level-transcription rows
+inventory-wide; the coarse paradigm-bearing split is 472 object-level / 254
+source-level.  In the historical matrix's 171 non-test implementation rows
+the current split is 86 transcription-converted / 85 source-level.
+
+Manifest consistency passed under the cheap invariant used for earlier waves,
+with one deliberate schema correction for modularity: exactly 26,666 rows in
+HEAD and current manifests, exactly the one intended artifact row changed,
+zero unchanged-artifact-row metadata drift, zero duplicate artifact paths, all
+26,666 canonical artifact files present with zero sha256 mismatches,
+byte-identical migration-tree copies for the xarray crate root and all three
+component files, and a post-wave export-order scan with zero wave-row
+mismatches.  Outside artifact rows, the intentional changes are the summary
+rollup/note plus movement of the three xarray sibling implementation files out
+of stale integration-control accounting and into machine-readable
+`component_files` metadata on the xarray row.  See
+`evidence/source-reupgrade-wave6-20261229/manifest-consistency.txt`.
+
+The full reconstruction-copy audit is not deferred for this wave.  The updated
+reconstructor copies declared component files with the same canonical-byte
+discipline as crate roots and passed with rc 0: 234 series patches, exactly
+the eight expected overlapping-anchor failures and deterministic repairs,
+726/726 integrated artifact rows verified, 3/3 xarray component files copied
+and verified, 137/137 remaining integration-control files verified, 712/712
+deleted C sources absent, and 2/2 explicit decompressor boundary files
+verified.  Machine evidence is archived as
+`evidence/source-reupgrade-wave6-20261229/reconstruction-audit-summary.json`
+and `reconstruction-audit.patch.log`.  The independent inventory
+auditor reports unchanged kernel-runtime/migrated 26,664 and
+kernel-runtime/pending 2,377 (`inventory-audit-final.txt`).  The xarray row in
+`data/rust_migration_targets.jsonl.gz` is deliberately unchanged as well: its
+`implementation_evidence` string is original migration-era provenance
+(`evidence/xarray/` plus the patch series), not the current validation claim.
+Prior re-upgrade waves leave those inventory rows as historical migration
+records rather than rewriting them one row at a time; updating only xarray
+would make the inventory semantics inconsistent with the earlier re-upgraded
+rows, whose evidence strings likewise still reference their original migration
+evidence.  The authoritative re-upgrade claim is the current-verified manifest
+row plus this wave's evidence directory.
+
+Wave-cost observations:
+
+- xarray is not a single data structure plus a few accessors; its externally
+  visible semantics include node lifetime, memory-ordering publication,
+  allocation retry state, tag aggregation, multi-index canonicalization, and
+  user update callbacks.  Implementing only the exported function signatures
+  would be shallow even if simple load/store smoke tests passed;
+- overflow-check elimination required case analysis rather than blind
+  wrapping.  Some upstream arithmetic intentionally wraps at `ULONG_MAX`
+  boundaries, while other operations are merely impossible to overflow under
+  node/count invariants.  The final evidence is zero panic references plus
+  oracle differential/runtime validation, not the mechanical absence of
+  `wrapping_*` text;
+- RCU and preempt-count composition is part of the object interface on x86.
+  The host harness must preserve thunk register discipline exactly or it
+  manufactures corruption that the kernel objects do not have;
+- allocation determinism does not imply host address equality.  Internal node
+  identity needs canonicalization in pointer-valued differential output, but
+  allocation ordering, gfp bits, success/failure, and RCU free ordering remain
+  exact evidence;
+- promptless Kconfig symbols are oracle provenance inputs.  A config copy plus
+  `olddefconfig` is not sufficient evidence when a selector is implicit; the
+  regenerated oracle must be byte-compared against the pre-wave artifact;
+- modular genuine artifacts need localization and reconstruction-aware manifest
+  accounting for crate-root component files.  Treating only `*.c.rs` files as
+  exact-name emission sources is correct for single-file artifacts but silently
+  incomplete for a modular composition; likewise, leaving implementation
+  components only in patch-era integration-control metadata makes the
+  reconstruction byte audit stale as soon as the genuine port evolves.
+
+Remaining scope caveats are explicit: validation is x86-64 active-config plus
+host oracle co-link evidence; non-x86 width/endian variants,
+`CONFIG_XARRAY_MULTI=n`, lockdep/KCSAN configurations, true concurrent SMP
+xarray contention beyond the quick/soak population workload, broad production
+consumer stress, fault-injection outside the harness classes, and performance
+parity are not claimed.  The host differential harness is sequential and
+deterministic; it is not a formal memory-model proof.

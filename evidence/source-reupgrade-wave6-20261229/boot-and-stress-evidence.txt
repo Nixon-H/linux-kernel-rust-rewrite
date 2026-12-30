@@ -1,0 +1,22 @@
+final current population boot audit
+QEMU_AUDIT qemu_rc=124 initramfs_alive=1 initramfs_tests_complete=1 top_level_ok_suites=88 kunit_pass=651 kunit_fail=0 kunit_skip=7 kunit_total=658
+QEMU_FAILURE_PATTERNS Kernel panic:0 BUG::0 WARNING::0 Oops:0 not ok:0 Call Trace:0 RIP::0 general protection:0
+
+final current quick smp2 stress audit
+STRESS_AUDIT status=PASS qemu_rc=0 elapsed_seconds=32 mode=quick tests_started=11 stress_pass_lines=10 stress_fail_lines=0 stress_skip_lines=4 unique_passed_tests=10 unique_failed_tests=0 battery_complete=1 battery_tests=11 battery_failures=0 initramfs_alive=1 activated_cpus=2 cpureport_affinity=2 cpureport_sysconf=2 cpureport_sysfs_online=unavailable clean_shutdown=1 kernel_anomaly_lines=0
+STRESS_AUDIT_KUNIT top_level_ok_suites=88 pass=651 fail=0 skip=7 total=658
+STRESS_AUDIT_KERNEL_PATTERNS kernel_panic:0 bug:0 warning:0 oops:0 kunit_not_ok:0 call_trace:0 rip:0 general_protection:0 rcu_stall:0 hung_task:0 soft_lockup:0 hard_lockup:0 null_pointer:0 unable_to_handle:0 oom:0 oom_kill:0 memory_corruption:0
+
+final current soak smp2 stress audit
+STRESS_AUDIT status=PASS qemu_rc=0 elapsed_seconds=268 mode=soak tests_started=2 stress_pass_lines=2 stress_fail_lines=0 stress_skip_lines=2 unique_passed_tests=2 unique_failed_tests=0 battery_complete=1 battery_tests=2 battery_failures=0 initramfs_alive=1 activated_cpus=2 cpureport_affinity=2 cpureport_sysconf=2 cpureport_sysfs_online=unavailable clean_shutdown=1 kernel_anomaly_lines=0
+STRESS_AUDIT_KUNIT top_level_ok_suites=88 pass=651 fail=0 skip=7 total=658
+STRESS_AUDIT_KERNEL_PATTERNS kernel_panic:0 bug:0 warning:0 oops:0 kunit_not_ok:0 call_trace:0 rip:0 general_protection:0 rcu_stall:0 hung_task:0 soft_lockup:0 hard_lockup:0 null_pointer:0 unable_to_handle:0 oom:0 oom_kill:0 memory_corruption:0
+
+TEST_XARRAY comparison
+upstream TEST_XARRAY pre/post comparison
+pretranscription xarray_result ['XArray: 6782383 of 6782383 tests passed'] insmod ['XARRAY_MODULE_INSMOD_RC=0'] top_level_suites 88 anomalies {'Kernel panic': 0, 'BUG:': 0, 'WARNING:': 0, 'Oops': 0, 'not ok': 0, 'Call Trace': 0, 'RIP:': 0, 'general protection': 0, 'BUG at': 0}
+genuine-final xarray_result ['XArray: 6782383 of 6782383 tests passed'] insmod ['XARRAY_MODULE_INSMOD_RC=0'] top_level_suites 88 anomalies {'Kernel panic': 0, 'BUG:': 0, 'WARNING:': 0, 'Oops': 0, 'not ok': 0, 'Call Trace': 0, 'RIP:': 0, 'general protection': 0, 'BUG at': 0}
+pretranscription_reconstruction_bzImage_sha256 83c43eb266a4a7e9f94a34bce0a5c37416c731114e82b4374f1fbf4b35c4784c
+pretranscription_reconstruction_note exactly equals the archived wave-5 final/pre-wave bzImage hash, so the reconstructed pre-conversion image is byte-identical to the population image immediately before wave 6
+genuine_final_bzImage_sha256 c3528797b21ea3049d1d18a26e26fb91ef538b273afd50a6186a96514a980f3a
+result_comparison PASS

@@ -4,10 +4,10 @@
 The historical patch series is evidence-bearing but not a clean quilt series:
 eight patches have overlapping insertion anchors.  This tool makes that reality
 explicit instead of hiding it.  It applies the series, preserves every reject
-per patch, copies the canonical artifacts recorded in the manifest over their
-integrated paths, applies the small deterministic integration repairs required
-by the rejected anchors, and then verifies the resulting tree byte-for-byte
-against the validated manifest.
+per patch, copies the canonical artifacts and any declared artifact component
+files recorded in the manifest over their integrated paths, applies the small
+deterministic integration repairs required by the rejected anchors, and then
+verifies the resulting tree byte-for-byte against the validated manifest.
 
 It is intentionally a reconstruction auditor, not a migration generator.
 """
@@ -272,6 +272,49 @@ def main(argv: list[str] | None = None) -> int:
         dest.write_bytes(data)
         copied += 1
 
+    # Some genuine artifacts are deliberately modular.  Their crate root remains
+    # the single upstream-source artifact row, while component_files records the
+    # sibling canonical files that belong to the same integrated object.  Copy
+    # them with the same canonical-byte discipline as the crate root; the patch
+    # series may contain their historical migration-era contents.
+    component_rows = [
+        (row, component)
+        for row in artifact_rows
+        for component in row.get("component_files", [])
+    ]
+    components_copied = 0
+    seen_component_integrated: set[str] = set()
+    for row, component in component_rows:
+        if not isinstance(component, dict):
+            errors.append(f"malformed component file row: {row['artifact_path']}")
+            continue
+        component_artifact_path = component.get("artifact_path")
+        component_integrated_path = component.get("integrated_path")
+        component_sha256 = component.get("sha256")
+        if (
+            not component_artifact_path
+            or not component_integrated_path
+            or not component_sha256
+        ):
+            errors.append(f"incomplete component file row: {row['artifact_path']}")
+            continue
+        if component_integrated_path in seen_component_integrated:
+            errors.append(f"duplicate component integrated path: {component_integrated_path}")
+            continue
+        seen_component_integrated.add(component_integrated_path)
+        artifact = repo / component_artifact_path
+        if not artifact.is_file():
+            errors.append(f"missing canonical component file: {component_artifact_path}")
+            continue
+        data = artifact.read_bytes()
+        if sha256_bytes(data) != component_sha256:
+            errors.append(f"canonical component hash mismatch: {component_artifact_path}")
+            continue
+        dest = output / component_integrated_path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data)
+        components_copied += 1
+
     # Verification stage: exact artifact bytes, exact integration-control bytes,
     # exact deletion state, exact patch-failure list, and no in-tree rejects.
     artifact_hash_failures: list[str] = []
@@ -286,6 +329,23 @@ def main(argv: list[str] | None = None) -> int:
             artifact_hash_failures.append(row["source_path"])
     if artifact_hash_failures:
         errors.append("integrated artifact hash failures: " + ",".join(artifact_hash_failures))
+
+    component_hash_failures: list[str] = []
+    verified_components = 0
+    for row, component in component_rows:
+        if not isinstance(component, dict):
+            continue
+        component_integrated_path = component.get("integrated_path")
+        component_sha256 = component.get("sha256")
+        if not component_integrated_path or not component_sha256:
+            continue
+        dest = output / component_integrated_path
+        if dest.is_file() and sha256_file(dest) == component_sha256:
+            verified_components += 1
+        else:
+            component_hash_failures.append(component.get("artifact_path", row["artifact_path"]))
+    if component_hash_failures:
+        errors.append("integrated component hash failures: " + ",".join(component_hash_failures))
 
     control_failures: list[str] = []
     verified_controls = 0
@@ -346,6 +406,9 @@ def main(argv: list[str] | None = None) -> int:
         "unique_canonical_artifacts": len(unique_hashes),
         "canonical_artifacts_copied": copied,
         "artifact_rows_verified": verified_artifacts,
+        "canonical_component_files_copied": components_copied,
+        "component_files_verified": verified_components,
+        "component_files_total": len(component_rows),
         "control_files_verified": verified_controls,
         "control_files_total": len(manifest["control_files"]),
         "deleted_c_sources_verified": len(manifest["deleted_c_sources"]) - len(undeleted),

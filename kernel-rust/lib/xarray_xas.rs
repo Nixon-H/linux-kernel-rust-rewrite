@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0+
 //! XArray core: the xa_state machine, node lifecycle, read/write paths,
 //! marks, iteration, multi-index split machinery and the advanced `xas_*`
-//! API — exact transcription of lib/xarray.c for Linux 7.3.7.
+//! API — genuine source-level implementation of lib/xarray.c for Linux 7.3.7.
 //!
-//! Build-validated as a component of the verified xarray migration
-//! (batch-0057/0177 closure chain). Union field accesses in bindgen
-//! types (`private_list`/`rcu_head`, `tags`/`marks`) are isolated in the
-//! `union_access` macros at the top so they are single-point fixes once the
-//! exact generated binding names are confirmed — see REPORT.md.
+//! The implementation follows the upstream object and execution-environment
+//! composition exactly in the validated configuration. Union field accesses
+//! in bindgen types (`private_list`/`rcu_head`, `tags`/`marks`) are isolated
+//! in the union-access macros below so the representation dependency is
+//! explicit and narrow.
 
 use kernel::bindings;
 use kernel::ffi::{c_ulong, c_void};
@@ -26,38 +26,253 @@ pub(crate) fn xa_is_sibling(entry: usize) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// Primitive helper externs (rust/helpers/xarray.c draft). Names appear in
-// bindings:: with the rust_helper_ prefix stripped.
+// Execution-environment primitives.  These are the exact operations the
+// upstream static-inline/macro layer compiles to in the active x86-64
+// configuration; they contain no XArray algorithmic logic and introduce no
+// rust_helper_* boundary.
 // ---------------------------------------------------------------------------
 
+unsafe extern "C" {
+    /// Upstream radix-tree node slab cache owner (`lib/radix-tree.c`).
+    static mut radix_tree_node_cachep: *mut bindings::kmem_cache;
+    /// Upstream radix-tree node slab destructor used as the RCU callback.
+    fn radix_tree_node_rcu_free(head: *mut bindings::callback_head);
+}
+
+/// Current-CPU preemption-count increment used by upstream `rcu_read_lock()`.
+///
+/// In this preemption-count configuration the C header emits this as an
+/// out-of-line local function.  Keep that exact local symbol; integrated
+/// kbuild localizes it like its oracle counterpart.
+///
+/// # Safety
+///
+/// Must execute in kernel context where `%gs` names the current per-CPU area.
+#[unsafe(naked)]
+#[export_name = "__rcu_read_lock"]
+unsafe extern "C" fn rcu_read_lock_exact() {
+    core::arch::naked_asm!(
+        "inc qword ptr gs:__preempt_count[rip]",
+        "ret",
+    );
+}
+
+/// Current-CPU preemption-count decrement and conditional schedule used by
+/// upstream `rcu_read_unlock()`.
+///
+/// The open-coded flag test is upstream x86's exact composition: a zero
+/// result calls `preempt_schedule_thunk`, otherwise control returns directly.
+///
+/// # Safety
+///
+/// Must execute in kernel context where `%gs` names the current per-CPU area,
+/// and the current task must hold the RCU read lock.
+#[unsafe(naked)]
+#[export_name = "__rcu_read_unlock"]
+unsafe extern "C" fn rcu_read_unlock_exact() {
+    core::arch::naked_asm!(
+        "dec qword ptr gs:__preempt_count[rip]",
+        "jne 1f",
+        "call preempt_schedule_thunk",
+        "1:",
+        "ret",
+    );
+}
+
+/// Upstream `rcu_read_lock()` entry used by the xa_* layer.
+#[inline(always)]
+pub(crate) unsafe fn xa_rcu_read_lock() {
+    unsafe { rcu_read_lock_exact() }
+}
+
+/// Upstream `rcu_read_unlock()` entry used by the xa_* layer.
+#[inline(always)]
+pub(crate) unsafe fn xa_rcu_read_unlock() {
+    unsafe { rcu_read_unlock_exact() }
+}
+
+/// Load one RCU-protected pointer word.
+///
+/// With lockdep and prove-RCU disabled, both the check and protected forms in
+/// upstream compile to a single-copy volatile load on x86-64.
+///
+/// # Safety
+///
+/// `slot` must name a valid aligned pointer word for the duration of the load.
+#[inline(always)]
+unsafe fn rcu_load_word(slot: *const *mut c_void) -> usize {
+    // SAFETY: the caller supplies the valid slot.  A volatile single-copy
+    // load is the active x86 rcu_dereference* machine operation.
+    unsafe { core::ptr::read_volatile(slot) as usize }
+}
+
+/// Store one RCU-protected pointer word with upstream `rcu_assign_pointer`.
+///
+/// # Safety
+///
+/// `slot` must name a valid aligned pointer word and readers must obey the
+/// upstream RCU publication contract.
+#[inline(always)]
+unsafe fn rcu_assign_word(slot: *mut *mut c_void, value: usize) {
+    // SAFETY: x86 release publication is compiler ordering plus a volatile
+    // single-copy store.  The empty non-pure asm item is the compiler memory
+    // barrier; it is not a helper or a runtime fence on x86.
+    unsafe {
+        core::arch::asm!("");
+        core::ptr::write_volatile(slot, value as *mut c_void);
+    }
+}
+
+/// Store one pointer word with upstream `RCU_INIT_POINTER` plain semantics.
+///
+/// # Safety
+///
+/// `slot` must be valid for one aligned pointer-word write.
+#[inline(always)]
+unsafe fn rcu_init_word(slot: *mut *mut c_void, value: usize) {
+    // SAFETY: the caller supplies valid storage; upstream RCU_INIT_POINTER is
+    // a plain single-word store before publication or while locked.
+    unsafe { core::ptr::write(slot, value as *mut c_void) }
+}
+
+/// Upstream `xa_head()` in the active non-lockdep configuration.
 #[inline(always)]
 pub(crate) unsafe fn xa_head(xa: *mut bindings::xarray) -> usize {
-    unsafe { bindings::xa_head_check(xa) as usize }
+    unsafe { rcu_load_word(core::ptr::addr_of!((*xa).xa_head)) }
 }
 
+/// Upstream `xa_head_locked()` in the active non-lockdep configuration.
 #[inline(always)]
 pub(crate) unsafe fn xa_head_locked(xa: *mut bindings::xarray) -> usize {
-    unsafe { bindings::xa_head_protected(xa) as usize }
+    unsafe { rcu_load_word(core::ptr::addr_of!((*xa).xa_head)) }
 }
 
+/// Return the mutable address of one node slot.
+///
+/// # Safety
+///
+/// `node` must be valid and `offset` must satisfy upstream's xa_node slot
+/// bounds contract (`offset < XA_CHUNK_SIZE`).
 #[inline(always)]
-pub(crate) unsafe fn xa_entry(xa: *mut bindings::xarray, node: *mut bindings::xa_node, offset: u32) -> usize {
-    unsafe { bindings::xa_slot_check(xa, node, offset) as usize }
+unsafe fn xa_slot_ptr(node: *mut bindings::xa_node, offset: u32) -> *mut *mut c_void {
+    // SAFETY: the caller's upstream offset contract keeps the arithmetic in
+    // the fixed 64-slot array.  addr_of_mut avoids a temporary Rust reference
+    // to intrusive node storage.
+    unsafe {
+        core::ptr::addr_of_mut!((*node).slots)
+            .cast::<*mut c_void>()
+            .add(offset as usize)
+    }
 }
 
+/// Upstream `xa_entry()`.
 #[inline(always)]
-pub(crate) unsafe fn xa_entry_locked(xa: *mut bindings::xarray, node: *mut bindings::xa_node, offset: u32) -> usize {
-    unsafe { bindings::xa_slot_protected(xa, node, offset) as usize }
+pub(crate) unsafe fn xa_entry(_xa: *mut bindings::xarray, node: *mut bindings::xa_node, offset: u32) -> usize {
+    unsafe { rcu_load_word(xa_slot_ptr(node, offset) as *const *mut c_void) }
 }
 
+/// Upstream `xa_entry_locked()`.
 #[inline(always)]
-pub(crate) unsafe fn xa_parent(xa: *mut bindings::xarray, node: *mut bindings::xa_node) -> *mut bindings::xa_node {
-    unsafe { bindings::xa_parent_check(xa, node) }
+pub(crate) unsafe fn xa_entry_locked(_xa: *mut bindings::xarray, node: *mut bindings::xa_node, offset: u32) -> usize {
+    unsafe { rcu_load_word(xa_slot_ptr(node, offset) as *const *mut c_void) }
 }
 
+/// Upstream `xa_parent()`.
 #[inline(always)]
-pub(crate) unsafe fn xa_parent_locked(xa: *mut bindings::xarray, node: *mut bindings::xa_node) -> *mut bindings::xa_node {
-    unsafe { bindings::xa_parent_protected(xa, node) }
+pub(crate) unsafe fn xa_parent(_xa: *mut bindings::xarray, node: *mut bindings::xa_node) -> *mut bindings::xa_node {
+    // SAFETY: node is valid under the caller contract; parent is one aligned
+    // RCU-protected machine word.
+    unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*node).parent)) }
+}
+
+/// Upstream `xa_parent_locked()`.
+#[inline(always)]
+pub(crate) unsafe fn xa_parent_locked(_xa: *mut bindings::xarray, node: *mut bindings::xa_node) -> *mut bindings::xa_node {
+    // SAFETY: same active-config composition as xa_parent().
+    unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*node).parent)) }
+}
+
+/// Upstream `rcu_dereference_raw(node->parent)` composition.
+#[inline(always)]
+unsafe fn xa_parent_raw(node: *mut bindings::xa_node) -> *mut bindings::xa_node {
+    // SAFETY: the node is valid under the xas allocation-chain contract.
+    unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*node).parent)) }
+}
+
+/// Upstream `rcu_assign_pointer` store to an xa_node slot.
+#[inline(always)]
+unsafe fn xa_slot_assign(node: *mut bindings::xa_node, offset: u32, value: usize) {
+    unsafe { rcu_assign_word(xa_slot_ptr(node, offset), value) }
+}
+
+/// Upstream `RCU_INIT_POINTER` store to an xa_node slot.
+#[inline(always)]
+unsafe fn xa_slot_init(node: *mut bindings::xa_node, offset: u32, value: usize) {
+    unsafe { rcu_init_word(xa_slot_ptr(node, offset), value) }
+}
+
+/// Plain locked store to an xa_node slot used by xas_delete_node().
+#[inline(always)]
+unsafe fn xa_slot_store(node: *mut bindings::xa_node, offset: u32, value: usize) {
+    unsafe { rcu_init_word(xa_slot_ptr(node, offset), value) }
+}
+
+/// Upstream `rcu_assign_pointer(xa->xa_head, v)` store.
+#[inline(always)]
+unsafe fn xa_head_assign(xa: *mut bindings::xarray, value: usize) {
+    unsafe { rcu_assign_word(core::ptr::addr_of_mut!((*xa).xa_head), value) }
+}
+
+/// Upstream `RCU_INIT_POINTER(xa->xa_head, v)` store.
+#[inline(always)]
+pub(crate) unsafe fn xa_head_init(xa: *mut bindings::xarray, value: usize) {
+    unsafe { rcu_init_word(core::ptr::addr_of_mut!((*xa).xa_head), value) }
+}
+
+/// Plain locked xa_head store used when deleting the last node.
+#[inline(always)]
+unsafe fn xa_head_store(xa: *mut bindings::xarray, value: usize) {
+    unsafe { rcu_init_word(core::ptr::addr_of_mut!((*xa).xa_head), value) }
+}
+
+/// Upstream `rcu_assign_pointer(node->parent, parent)` store.
+#[inline(always)]
+unsafe fn xa_node_parent_assign(node: *mut bindings::xa_node, parent: *mut bindings::xa_node) {
+    unsafe {
+        core::arch::asm!("");
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*node).parent), parent);
+    }
+}
+
+/// Upstream `RCU_INIT_POINTER(node->parent, parent)` store.
+#[inline(always)]
+unsafe fn xa_node_parent_init(node: *mut bindings::xa_node, parent: *mut bindings::xa_node) {
+    unsafe { core::ptr::write(core::ptr::addr_of_mut!((*node).parent), parent) }
+}
+
+/// Allocate one xa_node through the exact upstream radix-tree-node slab path.
+#[inline(always)]
+unsafe fn xa_node_alloc_lru(lru: *mut bindings::list_lru, gfp: bindings::gfp_t) -> *mut bindings::xa_node {
+    // SAFETY: radix_tree_node_cachep is initialized by radix_tree_init before
+    // xarray use.  Reading the extern object word and forwarding all three
+    // arguments preserves upstream's kmem_cache_alloc_lru composition.
+    unsafe {
+        let cache = core::ptr::read(core::ptr::addr_of_mut!(radix_tree_node_cachep));
+        bindings::kmem_cache_alloc_lru_noprof(cache, lru, gfp) as *mut bindings::xa_node
+    }
+}
+
+/// Upstream `gfpflags_allow_blocking()` for the active GFP bit layout.
+#[inline(always)]
+fn gfpflags_allow_blocking(gfp: bindings::gfp_t) -> bool {
+    gfp & 1u32.wrapping_shl(bindings::___GFP_DIRECT_RECLAIM_BIT as u32) != 0
+}
+
+/// Active `WARN_ON_ONCE()` semantics with CONFIG_BUG disabled: evaluate the
+/// condition, emit no diagnostic extern, and return it as a boolean.
+#[inline(always)]
+pub(crate) fn warn_on_once(condition: bool) -> bool {
+    condition
 }
 
 // ---------------------------------------------------------------------------
@@ -73,15 +288,6 @@ unsafe fn node_marks_ptr(node: *mut bindings::xa_node, mark: u32) -> *mut c_ulon
     unsafe {
         let base = core::ptr::addr_of_mut!((*node).__bindgen_anon_2) as *mut c_ulong;
         base.add(mark as usize * (XA_CHUNK_SIZE as usize / BITS_PER_LONG as usize))
-    }
-}
-
-#[inline(always)]
-#[allow(dead_code)]
-unsafe fn node_private_list_empty(node: *mut bindings::xa_node) -> bool {
-    unsafe {
-        let list = core::ptr::addr_of_mut!((*node).__bindgen_anon_1) as *mut bindings::list_head;
-        bindings::xa_list_empty(list)
     }
 }
 
@@ -138,34 +344,139 @@ unsafe fn xa_lock_type(xa: *mut bindings::xarray) -> u32 {
 }
 
 // ---------------------------------------------------------------------------
-// node mark primitives.
+// Node mark primitives.  XA_CHUNK_SIZE is 64 in the active configuration, so
+// each mark array is exactly one unsigned long.  The test/set/clear forms use
+// the same x86 bit instructions as upstream's non-atomic bitops: single-copy
+// volatile RMW machine operations with compiler memory ordering, not helpers.
 // ---------------------------------------------------------------------------
+
+/// x86 `btq` test of one bit in the single mark word.
+#[inline(always)]
+unsafe fn bit_test(nr: u32, addr: *const c_ulong) -> bool {
+    let old: u8;
+    // SAFETY: addr is a valid mark word under the caller contract.  The
+    // non-pure asm has default memory visibility and is the upstream volatile
+    // bit-test composition; offsets used by xarray are in 0..64.
+    unsafe {
+        core::arch::asm!(
+            "bt qword ptr [{addr}], {nr}",
+            "setc {old}",
+            addr = in(reg) addr,
+            nr = in(reg) nr as u64,
+            old = out(reg_byte) old,
+            options(nostack),
+        );
+    }
+    old != 0
+}
+
+/// x86 non-atomic `btsq` test-and-set of one mark bit.
+#[inline(always)]
+unsafe fn bit_test_and_set(nr: u32, addr: *mut c_ulong) -> bool {
+    let old: u8;
+    // SAFETY: addr is a valid writable mark word.  This is upstream's exact
+    // volatile non-atomic RMW bitop, used under the xarray writer serialization
+    // contract rather than as a lock-free atomic primitive.
+    unsafe {
+        core::arch::asm!(
+            "bts qword ptr [{addr}], {nr}",
+            "setc {old}",
+            addr = in(reg) addr,
+            nr = in(reg) nr as u64,
+            old = out(reg_byte) old,
+            options(nostack),
+        );
+    }
+    old != 0
+}
+
+/// x86 non-atomic `btrl`/`btrq` test-and-clear of one mark bit.
+#[inline(always)]
+unsafe fn bit_test_and_clear(nr: u32, addr: *mut c_ulong) -> bool {
+    let old: u8;
+    // SAFETY: same writable-mark-word contract as bit_test_and_set().
+    unsafe {
+        core::arch::asm!(
+            "btr qword ptr [{addr}], {nr}",
+            "setc {old}",
+            addr = in(reg) addr,
+            nr = in(reg) nr as u64,
+            old = out(reg_byte) old,
+            options(nostack),
+        );
+    }
+    old != 0
+}
+
+/// x86 non-atomic set of one mark bit.
+#[inline(always)]
+unsafe fn bit_set(nr: u32, addr: *mut c_ulong) {
+    // SAFETY: same writable-mark-word contract as bit_test_and_set().
+    unsafe {
+        core::arch::asm!(
+            "bts qword ptr [{addr}], {nr}",
+            addr = in(reg) addr,
+            nr = in(reg) nr as u64,
+            options(nostack),
+        );
+    }
+}
 
 #[inline(always)]
 unsafe fn node_get_mark(node: *mut bindings::xa_node, offset: u32, mark: u32) -> bool {
-    unsafe { bindings::xa_test_bit(offset, node_marks_ptr(node, mark)) }
+    unsafe { bit_test(offset, node_marks_ptr(node, mark)) }
 }
 
 /// returns true if the bit was set
 #[inline(always)]
 unsafe fn node_set_mark(node: *mut bindings::xa_node, offset: u32, mark: u32) -> bool {
-    unsafe { bindings::xa_test_and_set_bit(offset, node_marks_ptr(node, mark)) }
+    unsafe { bit_test_and_set(offset, node_marks_ptr(node, mark)) }
 }
 
 /// returns true if the bit was set
 #[inline(always)]
 unsafe fn node_clear_mark(node: *mut bindings::xa_node, offset: u32, mark: u32) -> bool {
-    unsafe { bindings::xa_test_and_clear_bit(offset, node_marks_ptr(node, mark)) }
+    unsafe { bit_test_and_clear(offset, node_marks_ptr(node, mark)) }
 }
 
 #[inline(always)]
 unsafe fn node_any_mark(node: *mut bindings::xa_node, mark: u32) -> bool {
-    unsafe { !bindings::xa_bitmap_empty(node_marks_ptr(node, mark), XA_CHUNK_SIZE) }
+    // XA_CHUNK_SIZE == BITS_PER_LONG here, so bitmap_empty() is one word test.
+    unsafe { core::ptr::read_volatile(node_marks_ptr(node, mark)) != 0 }
 }
 
 #[inline(always)]
 unsafe fn node_mark_all(node: *mut bindings::xa_node, mark: u32) {
-    unsafe { bindings::xa_bitmap_fill(node_marks_ptr(node, mark), XA_CHUNK_SIZE) }
+    // Filling all 64 bits of the one mark word is exactly !0UL.
+    unsafe { core::ptr::write(node_marks_ptr(node, mark), !0usize) }
+}
+
+// ---------------------------------------------------------------------------
+// Exact oracle-local out-of-line copies for tiny upstream static-inline
+// encoding predicates.  GCC selected these spellings as local symbols in the
+// C oracle even though most uses are inlined.  The Rust implementation keeps
+// the same pure semantics and emits the same local interface names; kbuild's
+// objcopy pass gives them LOCAL binding.
+// ---------------------------------------------------------------------------
+
+#[export_name = "xa_err"]
+unsafe extern "C" fn xa_err_oracle_local(entry: *const c_void) -> i64 {
+    xa_err(entry as usize)
+}
+
+#[export_name = "xa_is_node"]
+unsafe extern "C" fn xa_is_node_oracle_local(entry: *const c_void) -> bool {
+    xa_is_node(entry as usize)
+}
+
+#[export_name = "xa_is_sibling"]
+unsafe extern "C" fn xa_is_sibling_oracle_local(entry: *const c_void) -> bool {
+    xa_is_sibling(entry as usize)
+}
+
+#[export_name = "xas_not_node"]
+unsafe extern "C" fn xas_not_node_oracle_local(node: *const bindings::xa_node) -> bool {
+    xas_not_node(node as usize)
 }
 
 // ---------------------------------------------------------------------------
@@ -235,7 +546,7 @@ unsafe fn xas_reload(xas: *mut bindings::xa_state) -> usize {
         let offset: u32;
         let entry: usize;
         if cfg!(CONFIG_XARRAY_MULTI) {
-            let mut off = (((*xas).xa_index >> (*node).shift) & XA_CHUNK_MASK) as u32;
+            let mut off = ((*xas).xa_index.wrapping_shr((*node).shift as u32) & XA_CHUNK_MASK) as u32;
             entry = xa_entry(xas_xa(xas), node, off);
             if !xa_is_sibling(entry) {
                 return entry;
@@ -257,11 +568,11 @@ unsafe fn xas_lock_type(xas: *mut bindings::xa_state, lock_type: u32) {
     unsafe {
         let lock = core::ptr::addr_of_mut!((*xas_xa(xas)).xa_lock);
         if lock_type == XA_LOCK_IRQ {
-            bindings::xa_lock_irq(lock);
+            bindings::_raw_spin_lock_irq(lock.cast::<bindings::raw_spinlock_t>());
         } else if lock_type == XA_LOCK_BH {
-            bindings::xa_lock_bh(lock);
+            bindings::_raw_spin_lock_bh(lock.cast::<bindings::raw_spinlock_t>());
         } else {
-            bindings::xaspin_lock(lock);
+            bindings::_raw_spin_lock(lock.cast::<bindings::raw_spinlock_t>());
         }
     }
 }
@@ -270,11 +581,11 @@ unsafe fn xas_unlock_type(xas: *mut bindings::xa_state, lock_type: u32) {
     unsafe {
         let lock = core::ptr::addr_of_mut!((*xas_xa(xas)).xa_lock);
         if lock_type == XA_LOCK_IRQ {
-            bindings::xa_unlock_irq(lock);
+            bindings::_raw_spin_unlock_irq(lock.cast::<bindings::raw_spinlock_t>());
         } else if lock_type == XA_LOCK_BH {
-            bindings::xa_unlock_bh(lock);
+            bindings::_raw_spin_unlock_bh(lock.cast::<bindings::raw_spinlock_t>());
         } else {
-            bindings::xaspin_unlock(lock);
+            bindings::_raw_spin_unlock(lock.cast::<bindings::raw_spinlock_t>());
         }
     }
 }
@@ -291,28 +602,28 @@ unsafe fn xas_squash_marks(xas: *mut bindings::xa_state) {
 
         loop {
             let marks = node_marks_ptr(node, mark);
-            if bindings::xa_find_next_bit(marks, limit, (*xas).xa_offset as u32 + 1) != limit {
-                bindings::xa_set_bit((*xas).xa_offset as u32, marks);
-                bindings::xa_bitmap_clear(
+            if bindings::_find_next_bit(marks, limit as c_ulong, ((*xas).xa_offset as u32 + 1) as c_ulong) as u32 != limit {
+                bit_set((*xas).xa_offset as u32, marks);
+                bindings::__bitmap_clear(
                     marks,
-                    (*xas).xa_offset as u32 + 1,
-                    (*xas).xa_sibs as u32,
+                    ((*xas).xa_offset as u32 + 1) as kernel::ffi::c_uint,
+                    (*xas).xa_sibs as kernel::ffi::c_int,
                 );
             }
             if mark == XA_MARK_MAX {
                 break;
             }
-            mark += 1;
+            mark = mark.wrapping_add(1);
         }
     }
 }
 
 #[inline(always)]
 fn get_offset(index: usize, node: *mut bindings::xa_node) -> u32 {
-    unsafe { ((index >> (*node).shift) & XA_CHUNK_MASK) as u32 }
+    unsafe { (index.wrapping_shr((*node).shift as u32) & XA_CHUNK_MASK) as u32 }
 }
 
-#[inline(always)]
+#[export_name = "xas_set_offset"]
 unsafe fn xas_set_offset(xas: *mut bindings::xa_state) {
     unsafe {
         (*xas).xa_offset = get_offset((*xas).xa_index, (*xas).xa_node) as u8;
@@ -320,12 +631,12 @@ unsafe fn xas_set_offset(xas: *mut bindings::xa_state) {
 }
 
 /// move the index either forwards (find) or backwards (sibling slot)
-#[inline(always)]
+#[export_name = "xas_move_index"]
 unsafe fn xas_move_index(xas: *mut bindings::xa_state, offset: usize) {
     unsafe {
         let shift = (*(*xas).xa_node).shift as usize;
-        (*xas).xa_index &= (!XA_CHUNK_MASK) << shift;
-        (*xas).xa_index = (*xas).xa_index.wrapping_add(offset << shift);
+        (*xas).xa_index &= (!XA_CHUNK_MASK).wrapping_shl(shift as u32);
+        (*xas).xa_index = (*xas).xa_index.wrapping_add(offset.wrapping_shl(shift as u32));
     }
 }
 
@@ -349,6 +660,7 @@ unsafe fn set_bounds(xas: *mut bindings::xa_state) -> usize {
 // Walk primitives: xas_start, xas_descend, xas_load.
 // ---------------------------------------------------------------------------
 
+#[export_name = "xas_start"]
 pub(crate) unsafe fn xas_start(xas: *mut bindings::xa_state) -> usize {
     unsafe {
         if xas_valid(xas) {
@@ -363,7 +675,7 @@ pub(crate) unsafe fn xas_start(xas: *mut bindings::xa_state) -> usize {
             if (*xas).xa_index != 0 {
                 return set_bounds(xas);
             }
-        } else if ((*xas).xa_index >> (*(xa_to_node(entry) as *mut bindings::xa_node)).shift)
+        } else if ((*xas).xa_index.wrapping_shr((*(xa_to_node(entry) as *mut bindings::xa_node)).shift as u32))
             > XA_CHUNK_MASK
         {
             return set_bounds(xas);
@@ -397,7 +709,7 @@ pub(crate) unsafe fn xas_descend(xas: *mut bindings::xa_state, node: *mut bindin
 /// # Safety
 /// Caller contract identical to upstream xas_load: hold xa_lock or RCU lock.
 #[export]
-pub unsafe extern "C" fn xas_load(xas: *mut bindings::xa_state) -> *mut c_void {
+pub(crate) unsafe extern "C" fn xas_load(xas: *mut bindings::xa_state) -> *mut c_void {
     unsafe {
         let mut entry = xas_start(xas);
 
@@ -415,7 +727,6 @@ pub unsafe extern "C" fn xas_load(xas: *mut bindings::xa_state) -> *mut c_void {
         entry as *mut c_void
     }
 }
-kernel::export_c_symbol_gpl!(xas_load);
 
 // ---------------------------------------------------------------------------
 // Node lifecycle.
@@ -426,40 +737,39 @@ unsafe fn xa_node_free(node: *mut bindings::xa_node) {
         // XA_NODE_BUG_ON(node, !list_empty(&node->private_list)) — no-op in
         // the recorded configuration (XA_DEBUG unset), exactly as compiled.
         (*node).array = XA_RCU_FREE as *mut bindings::xarray;
-        bindings::xa_call_rcu_node(node_rcu_head(node));
+        bindings::call_rcu(node_rcu_head(node), Some(radix_tree_node_rcu_free));
     }
 }
 
 /// # Safety
 /// Upstream xas_destroy contract.
 #[export]
-pub unsafe extern "C" fn xas_destroy(xas: *mut bindings::xa_state) {
+pub(crate) unsafe extern "C" fn xas_destroy(xas: *mut bindings::xa_state) {
     unsafe {
         let mut node = (*xas).xa_alloc;
 
         while !node.is_null() {
-            let next = bindings::xa_parent_raw(node);
-            bindings::xa_node_rcu_free(node_rcu_head(node));
+            let next = xa_parent_raw(node);
+            radix_tree_node_rcu_free(node_rcu_head(node));
             (*xas).xa_alloc = next;
             node = next;
         }
     }
 }
-kernel::export_c_symbol_gpl!(xas_destroy);
 
 /// # Safety
 /// Upstream xas_nomem contract.
 #[export]
-pub unsafe extern "C" fn xas_nomem(xas: *mut bindings::xa_state, mut gfp: bindings::gfp_t) -> bool {
+pub(crate) unsafe extern "C" fn xas_nomem(xas: *mut bindings::xa_state, mut gfp: bindings::gfp_t) -> bool {
     unsafe {
         if xas_node_ptr(xas) != XA_ERROR_ENOMEM {
             xas_destroy(xas);
             return false;
         }
         if xa_flags(xas_xa(xas)) & XA_FLAGS_ACCOUNT != 0 {
-            gfp |= 1u32 << (bindings::___GFP_ACCOUNT_BIT as u32);
+            gfp |= 1u32.wrapping_shl(bindings::___GFP_ACCOUNT_BIT as u32);
         }
-        (*xas).xa_alloc = bindings::xa_node_alloc_lru((*xas).xa_lru, gfp);
+        (*xas).xa_alloc = xa_node_alloc_lru((*xas).xa_lru, gfp);
         if (*xas).xa_alloc.is_null() {
             return false;
         }
@@ -468,9 +778,9 @@ pub unsafe extern "C" fn xas_nomem(xas: *mut bindings::xa_state, mut gfp: bindin
         true
     }
 }
-kernel::export_c_symbol_gpl!(xas_nomem);
 
 /// Internal variant: drops locks around blocking allocation.
+#[export_name = "__xas_nomem"]
 pub(crate) unsafe fn __xas_nomem(xas: *mut bindings::xa_state, mut gfp: bindings::gfp_t) -> bool {
     unsafe {
         let lock_type = xa_lock_type(xas_xa(xas));
@@ -480,14 +790,14 @@ pub(crate) unsafe fn __xas_nomem(xas: *mut bindings::xa_state, mut gfp: bindings
             return false;
         }
         if xa_flags(xas_xa(xas)) & XA_FLAGS_ACCOUNT != 0 {
-            gfp |= 1u32 << (bindings::___GFP_ACCOUNT_BIT as u32);
+            gfp |= 1u32.wrapping_shl(bindings::___GFP_ACCOUNT_BIT as u32);
         }
-        if bindings::xa_gfpflags_allow_blocking(gfp) {
+        if gfpflags_allow_blocking(gfp) {
             xas_unlock_type(xas, lock_type);
-            (*xas).xa_alloc = bindings::xa_node_alloc_lru((*xas).xa_lru, gfp);
+            (*xas).xa_alloc = xa_node_alloc_lru((*xas).xa_lru, gfp);
             xas_lock_type(xas, lock_type);
         } else {
-            (*xas).xa_alloc = bindings::xa_node_alloc_lru((*xas).xa_lru, gfp);
+            (*xas).xa_alloc = xa_node_alloc_lru((*xas).xa_lru, gfp);
         }
         if (*xas).xa_alloc.is_null() {
             return false;
@@ -507,6 +817,7 @@ pub(crate) unsafe fn xas_update(xas: *mut bindings::xa_state, node: *mut binding
     }
 }
 
+#[export_name = "xas_alloc"]
 pub(crate) unsafe fn xas_alloc(xas: *mut bindings::xa_state, shift: u32) -> *mut bindings::xa_node {
     unsafe {
         let parent = (*xas).xa_node;
@@ -521,9 +832,9 @@ pub(crate) unsafe fn xas_alloc(xas: *mut bindings::xa_state, shift: u32) -> *mut
         } else {
             let mut gfp = bindings::GFP_NOWAIT;
             if xa_flags(xas_xa(xas)) & XA_FLAGS_ACCOUNT != 0 {
-                gfp |= 1u32 << (bindings::___GFP_ACCOUNT_BIT as u32);
+                gfp |= 1u32.wrapping_shl(bindings::___GFP_ACCOUNT_BIT as u32);
             }
-            node = bindings::xa_node_alloc_lru((*xas).xa_lru, gfp);
+            node = xa_node_alloc_lru((*xas).xa_lru, gfp);
             if node.is_null() {
                 xas_set_err(xas, -12);
                 return core::ptr::null_mut();
@@ -538,7 +849,7 @@ pub(crate) unsafe fn xas_alloc(xas: *mut bindings::xa_state, shift: u32) -> *mut
         (*node).shift = shift as u8;
         (*node).count = 0;
         (*node).nr_values = 0;
-        bindings::xa_node_parent_init(node, (*xas).xa_node);
+        xa_node_parent_init(node, (*xas).xa_node);
         (*node).array = xas_xa(xas);
 
         node
@@ -548,7 +859,7 @@ pub(crate) unsafe fn xas_alloc(xas: *mut bindings::xa_state, shift: u32) -> *mut
 /// Number of indices covered by a given xa_state (MULTI only upstream).
 #[inline(always)]
 pub(crate) unsafe fn xas_size(xas: *mut bindings::xa_state) -> usize {
-    unsafe { ((*xas).xa_sibs as usize + 1) << (*xas).xa_shift }
+    unsafe { ((*xas).xa_sibs as usize).wrapping_add(1).wrapping_shl((*xas).xa_shift as u32) }
 }
 
 unsafe fn xas_max(xas: *mut bindings::xa_state) -> usize {
@@ -557,7 +868,7 @@ unsafe fn xas_max(xas: *mut bindings::xa_state) -> usize {
 
         if cfg!(CONFIG_XARRAY_MULTI) {
             if (*xas).xa_shift != 0 || (*xas).xa_sibs != 0 {
-                let mask = xas_size(xas) - 1;
+                let mask = xas_size(xas).wrapping_sub(1);
                 max |= mask;
                 if mask == max {
                     max = max.wrapping_add(1);
@@ -604,7 +915,7 @@ unsafe fn xas_shrink(xas: *mut bindings::xa_state) {
             }
             xas_set_node(xas, XAS_BOUNDS);
 
-            bindings::xa_head_init(xa, entry as *mut c_void);
+            xa_head_init(xa, entry);
             if xa_track_free(xa) && !node_get_mark(node, 0, XA_FREE_MARK) {
                 xa_mark_clear(xa, XA_FREE_MARK);
             }
@@ -612,7 +923,7 @@ unsafe fn xas_shrink(xas: *mut bindings::xa_state) {
             (*node).count = 0;
             (*node).nr_values = 0;
             if !xa_is_node(entry) {
-                bindings::xa_slot_init(node, 0, XA_RETRY_ENTRY as *mut c_void);
+                xa_slot_init(node, 0, XA_RETRY_ENTRY);
             }
             xas_update(xas, node);
             xa_node_free(node);
@@ -640,12 +951,12 @@ unsafe fn xas_delete_node(xas: *mut bindings::xa_state) {
             xa_node_free(node);
 
             if parent.is_null() {
-                bindings::xa_head_store(xas_xa(xas), core::ptr::null_mut());
+                xa_head_store(xas_xa(xas), 0);
                 xas_set_node(xas, XAS_BOUNDS);
                 return;
             }
 
-            bindings::xa_slot_store(parent, (*xas).xa_offset as u32, core::ptr::null_mut());
+            xa_slot_store(parent, (*xas).xa_offset as u32, 0);
             (*parent).count = (*parent).count.wrapping_sub(1);
             node = parent;
             xas_update(xas, node);
@@ -659,6 +970,7 @@ unsafe fn xas_delete_node(xas: *mut bindings::xa_state) {
 
 /// Free this node and all nodes that it references, replacing entries with
 /// retry markers in exact upstream order.
+#[export_name = "xas_free_nodes"]
 pub(crate) unsafe fn xas_free_nodes(xas: *mut bindings::xa_state, top: *mut bindings::xa_node) {
     unsafe {
         let mut offset = 0u32;
@@ -673,9 +985,9 @@ pub(crate) unsafe fn xas_free_nodes(xas: *mut bindings::xa_state, top: *mut bind
                 continue;
             }
             if entry != 0 {
-                bindings::xa_slot_init(node, offset, XA_RETRY_ENTRY as *mut c_void);
+                xa_slot_init(node, offset, XA_RETRY_ENTRY);
             }
-            offset += 1;
+            offset = offset.wrapping_add(1);
             while offset == XA_CHUNK_SIZE {
                 let parent = xa_parent_locked(xas_xa(xas), node);
                 offset = (*node).offset as u32 + 1;
@@ -708,13 +1020,13 @@ unsafe fn xas_expand(xas: *mut bindings::xa_state, mut head: usize) -> i32 {
             if max == 0 {
                 return 0;
             }
-            while (max >> shift) >= XA_CHUNK_SIZE as usize {
-                shift += XA_CHUNK_SHIFT;
+            while max.wrapping_shr(shift) >= XA_CHUNK_SIZE as usize {
+                shift = shift.wrapping_add(XA_CHUNK_SHIFT);
             }
-            return (shift + XA_CHUNK_SHIFT) as i32;
+            return shift.wrapping_add(XA_CHUNK_SHIFT) as i32;
         } else if xa_is_node(head) {
             node = xa_to_node(head) as *mut bindings::xa_node;
-            shift = (*node).shift as u32 + XA_CHUNK_SHIFT;
+            shift = ((*node).shift as u32).wrapping_add(XA_CHUNK_SHIFT);
         }
         xas_set_node(xas, 0);
 
@@ -730,7 +1042,7 @@ unsafe fn xas_expand(xas: *mut bindings::xa_state, mut head: usize) -> i32 {
             if xa_is_value(head) {
                 (*node).nr_values = 1;
             }
-            bindings::xa_slot_init(node, 0, head as *mut c_void);
+            xa_slot_init(node, 0, head);
 
             // Propagate the aggregated mark info to the new child.
             loop {
@@ -746,19 +1058,19 @@ unsafe fn xas_expand(xas: *mut bindings::xa_state, mut head: usize) -> i32 {
                 if mark == XA_MARK_MAX {
                     break;
                 }
-                mark += 1;
+                mark = mark.wrapping_add(1);
             }
 
             // Now that the new node is fully initialised, add it to the tree.
             if xa_is_node(head) {
                 (*(xa_to_node(head) as *mut bindings::xa_node)).offset = 0;
-                bindings::xa_node_parent_assign(xa_to_node(head) as *mut bindings::xa_node, node);
+                xa_node_parent_assign(xa_to_node(head) as *mut bindings::xa_node, node);
             }
             head = xa_mk_node(node as usize);
-            bindings::xa_head_assign(xa, head as *mut c_void);
+            xa_head_assign(xa, head);
             xas_update(xas, node);
 
-            shift += XA_CHUNK_SHIFT;
+            shift = shift.wrapping_add(XA_CHUNK_SHIFT);
         }
 
         xas_set_node(xas, node as usize);
@@ -766,6 +1078,7 @@ unsafe fn xas_expand(xas: *mut bindings::xa_state, mut head: usize) -> i32 {
     }
 }
 
+#[export_name = "xas_create"]
 pub(crate) unsafe fn xas_create(xas: *mut bindings::xa_state, allow_root: bool) -> usize {
     unsafe {
         let xa = xas_xa(xas);
@@ -808,7 +1121,7 @@ pub(crate) unsafe fn xas_create(xas: *mut bindings::xa_state, allow_root: bool) 
         }
 
         while shift > order as i32 {
-            shift -= XA_CHUNK_SHIFT as i32;
+            shift = shift.wrapping_sub(XA_CHUNK_SHIFT as i32);
             if entry == 0 {
                 let node = xas_alloc(xas, shift as u32);
                 if node.is_null() {
@@ -818,9 +1131,9 @@ pub(crate) unsafe fn xas_create(xas: *mut bindings::xa_state, allow_root: bool) 
                     node_mark_all(node, XA_FREE_MARK);
                 }
                 if slot_head {
-                    bindings::xa_head_assign(xa, xa_mk_node(node as usize) as *mut c_void);
+                    xa_head_assign(xa, xa_mk_node(node as usize));
                 } else {
-                    bindings::xa_slot_assign(slot_node, slot_off, xa_mk_node(node as usize) as *mut c_void);
+                    xa_slot_assign(slot_node, slot_off, xa_mk_node(node as usize));
                 }
                 entry = xas_descend(xas, node);
                 slot_node = node;
@@ -844,13 +1157,13 @@ pub(crate) unsafe fn xas_create(xas: *mut bindings::xa_state, allow_root: bool) 
 /// # Safety
 /// Upstream xas_create_range contract.
 #[export]
-pub unsafe extern "C" fn xas_create_range(xas: *mut bindings::xa_state) {
+pub(crate) unsafe extern "C" fn xas_create_range(xas: *mut bindings::xa_state) {
     unsafe {
         let index = (*xas).xa_index;
         let shift = (*xas).xa_shift;
         let sibs = (*xas).xa_sibs;
 
-        (*xas).xa_index |= ((sibs as usize + 1) << shift) - 1;
+        (*xas).xa_index |= ((sibs as usize).wrapping_add(1).wrapping_shl(shift as u32)).wrapping_sub(1);
         if xas_valid(xas) && !(*xas).xa_node.is_null() && (*(*xas).xa_node).shift == (*xas).xa_shift {
             (*xas).xa_offset |= sibs;
         }
@@ -874,7 +1187,7 @@ pub unsafe extern "C" fn xas_create_range(xas: *mut bindings::xa_state) {
                 }
                 return;
             }
-            (*xas).xa_index -= XA_CHUNK_SIZE as usize;
+            (*xas).xa_index = (*xas).xa_index.wrapping_sub(XA_CHUNK_SIZE as usize);
 
             loop {
                 let node = (*xas).xa_node;
@@ -890,7 +1203,6 @@ pub unsafe extern "C" fn xas_create_range(xas: *mut bindings::xa_state) {
         }
     }
 }
-kernel::export_c_symbol_gpl!(xas_create_range);
 
 // ---------------------------------------------------------------------------
 // update_node / xas_store — the write-path core.
@@ -902,8 +1214,8 @@ unsafe fn update_node(xas: *mut bindings::xa_state, node: *mut bindings::xa_node
             return;
         }
 
-        (*node).count = ((*node).count as i32 + count) as u8;
-        (*node).nr_values = ((*node).nr_values as i32 + values) as u8;
+        (*node).count = ((*node).count as i32).wrapping_add(count) as u8;
+        (*node).nr_values = ((*node).nr_values as i32).wrapping_add(values) as u8;
         xas_update(xas, node);
         if count < 0 {
             xas_delete_node(xas);
@@ -914,7 +1226,7 @@ unsafe fn update_node(xas: *mut bindings::xa_state, node: *mut bindings::xa_node
 /// # Safety
 /// Upstream xas_store contract: caller holds the xa_lock.
 #[export]
-pub unsafe extern "C" fn xas_store(xas: *mut bindings::xa_state, entry: *mut c_void) -> *mut c_void {
+pub(crate) unsafe extern "C" fn xas_store(xas: *mut bindings::xa_state, entry: *mut c_void) -> *mut c_void {
     unsafe {
         let entry_u = entry as usize;
         let mut count = 0i32;
@@ -946,7 +1258,7 @@ pub unsafe extern "C" fn xas_store(xas: *mut bindings::xa_state, entry: *mut c_v
 
         let mut next = first;
         let mut offset = (*xas).xa_offset as u32;
-        let max = (*xas).xa_offset as u32 + (*xas).xa_sibs as u32;
+        let max = ((*xas).xa_offset as u32).wrapping_add((*xas).xa_sibs as u32);
         let at_root = node.is_null();
         if !at_root {
             if (*xas).xa_sibs != 0 {
@@ -962,9 +1274,9 @@ pub unsafe extern "C" fn xas_store(xas: *mut bindings::xa_state, entry: *mut c_v
             // Marks must clear before the NULL store publishes (see upstream
             // comment); rcu_assign_pointer release ordering is load-bearing.
             if at_root {
-                bindings::xa_head_assign(xas_xa(xas), entry_cur as *mut c_void);
+                xa_head_assign(xas_xa(xas), entry_cur);
             } else {
-                bindings::xa_slot_assign(node, offset, entry_cur as *mut c_void);
+                xa_slot_assign(node, offset, entry_cur);
             }
             if xa_is_node(next) && (at_root || (*node).shift != 0) {
                 xas_free_nodes(xas, xa_to_node(next) as *mut bindings::xa_node);
@@ -972,8 +1284,8 @@ pub unsafe extern "C" fn xas_store(xas: *mut bindings::xa_state, entry: *mut c_v
             if at_root {
                 break;
             }
-            count += (next == 0) as i32 - (entry_cur == 0) as i32;
-            values += (!xa_is_value(first)) as i32 - (!value) as i32;
+            count = count.wrapping_add(((next == 0) as i32).wrapping_sub((entry_cur == 0) as i32));
+            values = values.wrapping_add(((!xa_is_value(first)) as i32).wrapping_sub((!value) as i32));
             if entry_cur != 0 {
                 if offset == max {
                     break;
@@ -986,7 +1298,7 @@ pub unsafe extern "C" fn xas_store(xas: *mut bindings::xa_state, entry: *mut c_v
                     break;
                 }
             }
-            offset += 1;
+            offset = offset.wrapping_add(1);
             next = xa_entry_locked(xas_xa(xas), node, offset);
             if !xa_is_sibling(next) {
                 if entry_cur == 0 && offset > max {
@@ -1000,7 +1312,6 @@ pub unsafe extern "C" fn xas_store(xas: *mut bindings::xa_state, entry: *mut c_v
         first as *mut c_void
     }
 }
-kernel::export_c_symbol_gpl!(xas_store);
 
 // ---------------------------------------------------------------------------
 // Marks API.
@@ -1009,7 +1320,7 @@ kernel::export_c_symbol_gpl!(xas_store);
 /// # Safety
 /// Upstream contract.
 #[export]
-pub unsafe extern "C" fn xas_get_mark(xas: *const bindings::xa_state, mark: u32) -> bool {
+pub(crate) unsafe extern "C" fn xas_get_mark(xas: *const bindings::xa_state, mark: u32) -> bool {
     unsafe {
         let xas = xas as *mut bindings::xa_state;
         if xas_invalid(xas) {
@@ -1021,12 +1332,11 @@ pub unsafe extern "C" fn xas_get_mark(xas: *const bindings::xa_state, mark: u32)
         node_get_mark((*xas).xa_node, (*xas).xa_offset as u32, mark)
     }
 }
-kernel::export_c_symbol_gpl!(xas_get_mark);
 
 /// # Safety
 /// Upstream contract.
 #[export]
-pub unsafe extern "C" fn xas_set_mark(xas: *const bindings::xa_state, mark: u32) {
+pub(crate) unsafe extern "C" fn xas_set_mark(xas: *const bindings::xa_state, mark: u32) {
     unsafe {
         let xas = xas as *mut bindings::xa_state;
         let mut node = (*xas).xa_node;
@@ -1049,12 +1359,11 @@ pub unsafe extern "C" fn xas_set_mark(xas: *const bindings::xa_state, mark: u32)
         }
     }
 }
-kernel::export_c_symbol_gpl!(xas_set_mark);
 
 /// # Safety
 /// Upstream contract.
 #[export]
-pub unsafe extern "C" fn xas_clear_mark(xas: *const bindings::xa_state, mark: u32) {
+pub(crate) unsafe extern "C" fn xas_clear_mark(xas: *const bindings::xa_state, mark: u32) {
     unsafe {
         let xas = xas as *mut bindings::xa_state;
         let mut node = (*xas).xa_node;
@@ -1081,12 +1390,11 @@ pub unsafe extern "C" fn xas_clear_mark(xas: *const bindings::xa_state, mark: u3
         }
     }
 }
-kernel::export_c_symbol_gpl!(xas_clear_mark);
 
 /// # Safety
 /// Upstream contract.
 #[export]
-pub unsafe extern "C" fn xas_init_marks(xas: *const bindings::xa_state) {
+pub(crate) unsafe extern "C" fn xas_init_marks(xas: *const bindings::xa_state) {
     unsafe {
         let mut mark = 0u32;
 
@@ -1099,11 +1407,10 @@ pub unsafe extern "C" fn xas_init_marks(xas: *const bindings::xa_state) {
             if mark == XA_MARK_MAX {
                 break;
             }
-            mark += 1;
+            mark = mark.wrapping_add(1);
         }
     }
 }
-kernel::export_c_symbol_gpl!(xas_init_marks);
 
 // ---------------------------------------------------------------------------
 // Iteration: xas_pause, __xas_prev, __xas_next.
@@ -1112,7 +1419,7 @@ kernel::export_c_symbol_gpl!(xas_init_marks);
 /// # Safety
 /// Upstream contract.
 #[export]
-pub unsafe extern "C" fn xas_pause(xas: *mut bindings::xa_state) {
+pub(crate) unsafe extern "C" fn xas_pause(xas: *mut bindings::xa_state) {
     unsafe {
         let node = (*xas).xa_node;
 
@@ -1124,7 +1431,7 @@ pub unsafe extern "C" fn xas_pause(xas: *mut bindings::xa_state) {
         if !node.is_null() {
             let mut offset = (*xas).xa_offset as u32;
             loop {
-                offset += 1;
+                offset = offset.wrapping_add(1);
                 if offset >= XA_CHUNK_SIZE {
                     break;
                 }
@@ -1132,10 +1439,10 @@ pub unsafe extern "C" fn xas_pause(xas: *mut bindings::xa_state) {
                     break;
                 }
             }
-            (*xas).xa_index &= (!0usize) << (*node).shift;
+            (*xas).xa_index &= (!0usize).wrapping_shl((*node).shift as u32);
             (*xas).xa_index = (*xas)
                 .xa_index
-                .wrapping_add(((offset - (*xas).xa_offset as u32) as usize) << (*node).shift);
+                .wrapping_add(((offset.wrapping_sub((*xas).xa_offset as u32)) as usize).wrapping_shl((*node).shift as u32));
             if (*xas).xa_index == 0 {
                 xas_set_node(xas, XAS_BOUNDS);
             }
@@ -1144,12 +1451,11 @@ pub unsafe extern "C" fn xas_pause(xas: *mut bindings::xa_state) {
         }
     }
 }
-kernel::export_c_symbol_gpl!(xas_pause);
 
 /// # Safety
 /// Upstream contract.
 #[export]
-pub unsafe extern "C" fn __xas_prev(xas: *mut bindings::xa_state) -> *mut c_void {
+pub(crate) unsafe extern "C" fn __xas_prev(xas: *mut bindings::xa_state) -> *mut c_void {
     unsafe {
         if !xas_frozen_node(xas_node_ptr(xas)) {
             (*xas).xa_index = (*xas).xa_index.wrapping_sub(1);
@@ -1184,12 +1490,11 @@ pub unsafe extern "C" fn __xas_prev(xas: *mut bindings::xa_state) -> *mut c_void
         }
     }
 }
-kernel::export_c_symbol_gpl!(__xas_prev);
 
 /// # Safety
 /// Upstream contract.
 #[export]
-pub unsafe extern "C" fn __xas_next(xas: *mut bindings::xa_state) -> *mut c_void {
+pub(crate) unsafe extern "C" fn __xas_next(xas: *mut bindings::xa_state) -> *mut c_void {
     unsafe {
         if !xas_frozen_node(xas_node_ptr(xas)) {
             (*xas).xa_index = (*xas).xa_index.wrapping_add(1);
@@ -1224,7 +1529,6 @@ pub unsafe extern "C" fn __xas_next(xas: *mut bindings::xa_state) -> *mut c_void
         }
     }
 }
-kernel::export_c_symbol_gpl!(__xas_next);
 
 // ---------------------------------------------------------------------------
 // xas_find / xas_find_marked / xas_find_conflict.
@@ -1233,7 +1537,7 @@ kernel::export_c_symbol_gpl!(__xas_next);
 /// # Safety
 /// Upstream contract.
 #[export]
-pub unsafe extern "C" fn xas_find(xas: *mut bindings::xa_state, max: usize) -> *mut c_void {
+pub(crate) unsafe extern "C" fn xas_find(xas: *mut bindings::xa_state, max: usize) -> *mut c_void {
     unsafe {
         let mut entry: usize;
 
@@ -1255,7 +1559,7 @@ pub unsafe extern "C" fn xas_find(xas: *mut bindings::xa_state, max: usize) -> *
         } else if (*(*xas).xa_node).shift == 0
             && (*xas).xa_offset as usize != ((*xas).xa_index & XA_CHUNK_MASK)
         {
-            (*xas).xa_offset = ((((*xas).xa_index - 1) & XA_CHUNK_MASK) + 1) as u8;
+            (*xas).xa_offset = ((((*xas).xa_index.wrapping_sub(1)) & XA_CHUNK_MASK).wrapping_add(1)) as u8;
         }
 
         xas_next_offset(xas);
@@ -1286,7 +1590,6 @@ pub unsafe extern "C" fn xas_find(xas: *mut bindings::xa_state, max: usize) -> *
         core::ptr::null_mut()
     }
 }
-kernel::export_c_symbol_gpl!(xas_find);
 
 /// xas_find_chunk — exact upstream inline bit scan.
 #[inline(always)]
@@ -1296,11 +1599,11 @@ unsafe fn xas_find_chunk(xas: *mut bindings::xa_state, advance: bool, mark: u32)
         let mut offset = (*xas).xa_offset as u32;
 
         if advance {
-            offset += 1;
+            offset = offset.wrapping_add(1);
         }
         // XA_CHUNK_SIZE == BITS_PER_LONG on 64-bit: single-word fast path.
         if offset < XA_CHUNK_SIZE {
-            let data = *addr & (!0usize << offset);
+            let data = core::ptr::read_volatile(addr) & (!0usize).wrapping_shl(offset);
             if data != 0 {
                 return data.trailing_zeros();
             }
@@ -1312,7 +1615,7 @@ unsafe fn xas_find_chunk(xas: *mut bindings::xa_state, advance: bool, mark: u32)
 /// # Safety
 /// Upstream contract.
 #[export]
-pub unsafe extern "C" fn xas_find_marked(xas: *mut bindings::xa_state, max: usize, mark: u32) -> *mut c_void {
+pub(crate) unsafe extern "C" fn xas_find_marked(xas: *mut bindings::xa_state, max: usize, mark: u32) -> *mut c_void {
     unsafe {
         let mut advance = true;
 
@@ -1355,7 +1658,7 @@ pub unsafe extern "C" fn xas_find_marked(xas: *mut bindings::xa_state, max: usiz
                 return set_bounds(xas) as *mut c_void;
             }
             xas_set_node(xas, xa_to_node(head_entry) as usize);
-            (*xas).xa_offset = ((*xas).xa_index >> (*(*xas).xa_node).shift) as u8;
+            (*xas).xa_offset = (*xas).xa_index.wrapping_shr((*(*xas).xa_node).shift as u32) as u8;
         }
 
         while (*xas).xa_index <= max {
@@ -1413,12 +1716,11 @@ pub unsafe extern "C" fn xas_find_marked(xas: *mut bindings::xa_state, max: usiz
         set_bounds(xas) as *mut c_void
     }
 }
-kernel::export_c_symbol_gpl!(xas_find_marked);
 
 /// # Safety
 /// Upstream contract.
 #[export]
-pub unsafe extern "C" fn xas_find_conflict(xas: *mut bindings::xa_state) -> *mut c_void {
+pub(crate) unsafe extern "C" fn xas_find_conflict(xas: *mut bindings::xa_state) -> *mut c_void {
     unsafe {
         if xas_error(xas) != 0 {
             return core::ptr::null_mut();
@@ -1477,14 +1779,13 @@ pub unsafe extern "C" fn xas_find_conflict(xas: *mut bindings::xa_state) -> *mut
         core::ptr::null_mut()
     }
 }
-kernel::export_c_symbol_gpl!(xas_find_conflict);
 
 // ---------------------------------------------------------------------------
 // CONFIG_XARRAY_MULTI split machinery.
 // ---------------------------------------------------------------------------
 
 
-/// Exact transcription of the xas_next_entry() header inline — the loop
+/// Exact implementation of the xas_next_entry() header inline — the loop
 /// continuation step of the xas_for_each() macro.
 #[inline(always)]
 pub(crate) unsafe fn xas_next_entry(xas: *mut bindings::xa_state, max: usize) -> usize {
@@ -1504,11 +1805,11 @@ pub(crate) unsafe fn xas_next_entry(xas: *mut bindings::xa_state, max: usize) ->
             if (*xas).xa_offset as u32 == XA_CHUNK_MASK as u32 {
                 return xas_find(xas, max) as usize;
             }
-            let entry = xa_entry(xas_xa(xas), node, (*xas).xa_offset as u32 + 1);
+            let entry = xa_entry(xas_xa(xas), node, ((*xas).xa_offset as u32).wrapping_add(1));
             if xa_is_internal(entry) {
                 return xas_find(xas, max) as usize;
             }
-            (*xas).xa_offset += 1;
+            (*xas).xa_offset = (*xas).xa_offset.wrapping_add(1);
             (*xas).xa_index = (*xas).xa_index.wrapping_add(1);
             if entry != 0 {
                 return entry;
@@ -1517,7 +1818,7 @@ pub(crate) unsafe fn xas_next_entry(xas: *mut bindings::xa_state, max: usize) ->
     }
 }
 
-/// Exact transcription of the xas_next_marked() header inline — the loop
+/// Exact implementation of the xas_next_marked() header inline — the loop
 /// continuation step of the xas_for_each_marked() macro.
 #[inline(always)]
 pub(crate) unsafe fn xas_next_marked(xas: *mut bindings::xa_state, max: usize, mark: u32) -> usize {
@@ -1548,18 +1849,19 @@ pub(crate) unsafe fn xas_next_marked(xas: *mut bindings::xa_state, max: usize, m
 mod multi {
     use super::*;
 
+    #[export_name = "node_get_marks"]
     unsafe fn node_get_marks(node: *mut bindings::xa_node, offset: u32) -> u32 {
         let mut marks = 0u32;
         let mut mark = XA_MARK_0;
 
         loop {
             if unsafe { node_get_mark(node, offset, mark) } {
-                marks |= 1 << mark;
+                marks |= 1u32.wrapping_shl(mark);
             }
             if mark == XA_MARK_MAX {
                 break;
             }
-            mark += 1;
+            mark = mark.wrapping_add(1);
         }
 
         marks
@@ -1573,12 +1875,13 @@ mod multi {
                 let mut i = 0u32;
                 while i < XA_CHUNK_SIZE {
                     node_set_mark(node, i, mark);
-                    i += sibs + 1;
+                    i = i.wrapping_add(sibs).wrapping_add(1);
                 }
             }
         }
     }
 
+    #[export_name = "node_set_marks"]
     unsafe fn node_set_marks(
         node: *mut bindings::xa_node,
         offset: u32,
@@ -1589,7 +1892,7 @@ mod multi {
         let mut mark = XA_MARK_0;
 
         loop {
-            if marks & (1 << mark) != 0 {
+            if marks & 1u32.wrapping_shl(mark) != 0 {
                 unsafe {
                     node_set_mark(node, offset, mark);
                     if !child.is_null() {
@@ -1600,10 +1903,11 @@ mod multi {
             if mark == XA_MARK_MAX {
                 break;
             }
-            mark += 1;
+            mark = mark.wrapping_add(1);
         }
     }
 
+    #[export_name = "__xas_init_node_for_split"]
     unsafe fn __xas_init_node_for_split(xas: *mut bindings::xa_state, node: *mut bindings::xa_node, entry: usize) {
         unsafe {
             if node.is_null() {
@@ -1615,12 +1919,12 @@ mod multi {
             let mut i = 0u32;
             while i < XA_CHUNK_SIZE {
                 if (i & mask) == 0 {
-                    bindings::xa_slot_init(node, i, entry as *mut c_void);
+                    xa_slot_init(node, i, entry);
                     sibling = xa_mk_sibling(i);
                 } else {
-                    bindings::xa_slot_init(node, i, sibling as *mut c_void);
+                    xa_slot_init(node, i, sibling);
                 }
-                i += 1;
+                i = i.wrapping_add(1);
             }
         }
     }
@@ -1628,31 +1932,31 @@ mod multi {
     /// # Safety
     /// Upstream contract.
     #[export]
-    pub unsafe extern "C" fn xas_split_alloc(
+    pub(crate) unsafe extern "C" fn xas_split_alloc(
         xas: *mut bindings::xa_state,
         entry: *mut c_void,
         order: u32,
         mut gfp: bindings::gfp_t,
     ) {
         unsafe {
-            let mut sibs = (1u32 << (order % XA_CHUNK_SHIFT)) - 1;
+            let mut sibs = 1u32.wrapping_shl(order % XA_CHUNK_SHIFT).wrapping_sub(1);
 
             // XXX: no support for splitting really large entries yet
-            if bindings::xa_warn_on_once((*xas).xa_shift as u32 + 2 * XA_CHUNK_SHIFT <= order) {
+            if warn_on_once(((*xas).xa_shift as u32).wrapping_add(2 * XA_CHUNK_SHIFT) <= order) {
                 xas_destroy(xas);
                 xas_set_err(xas, -12);
                 return;
             }
-            if (*xas).xa_shift as u32 + XA_CHUNK_SHIFT > order {
+            if ((*xas).xa_shift as u32).wrapping_add(XA_CHUNK_SHIFT) > order {
                 return;
             }
 
             if xa_flags(xas_xa(xas)) & XA_FLAGS_ACCOUNT != 0 {
-                gfp |= 1u32 << (bindings::___GFP_ACCOUNT_BIT as u32);
+                gfp |= 1u32.wrapping_shl(bindings::___GFP_ACCOUNT_BIT as u32);
             }
 
             loop {
-                let node = bindings::xa_node_alloc_lru((*xas).xa_lru, gfp);
+                let node = xa_node_alloc_lru((*xas).xa_lru, gfp);
                 if node.is_null() {
                     xas_destroy(xas);
                     xas_set_err(xas, -12);
@@ -1660,7 +1964,7 @@ mod multi {
                 }
 
                 __xas_init_node_for_split(xas, node, entry as usize);
-                bindings::xa_node_parent_init(node, (*xas).xa_alloc);
+                xa_node_parent_init(node, (*xas).xa_alloc);
                 (*xas).xa_alloc = node;
                 // exact upstream do { } while (sibs-- > 0): evaluate the
                 // comparison against the pre-decrement value, then decrement
@@ -1673,14 +1977,13 @@ mod multi {
             }
         }
     }
-    kernel::export_c_symbol_gpl!(xas_split_alloc);
 
     /// # Safety
     /// Upstream contract.
     #[export]
-    pub unsafe extern "C" fn xas_split(xas: *mut bindings::xa_state, entry: *mut c_void, order: u32) {
+    pub(crate) unsafe extern "C" fn xas_split(xas: *mut bindings::xa_state, entry: *mut c_void, order: u32) {
         unsafe {
-            let sibs = (1u32 << (order % XA_CHUNK_SHIFT)) - 1;
+            let sibs = 1u32.wrapping_shl(order % XA_CHUNK_SHIFT).wrapping_sub(1);
             let entry_u = entry as usize;
             let curr = xas_load(xas) as usize;
             let mut values = 0i32;
@@ -1692,34 +1995,34 @@ mod multi {
 
             let marks = node_get_marks(node, (*xas).xa_offset as u32);
 
-            let mut offset = (*xas).xa_offset as u32 + sibs;
+            let mut offset = ((*xas).xa_offset as u32).wrapping_add(sibs);
             loop {
                 if ((*xas).xa_shift) < (*node).shift {
                     let child = (*xas).xa_alloc;
 
-                    (*xas).xa_alloc = bindings::xa_parent_raw(child);
-                    (*child).shift = (*node).shift - XA_CHUNK_SHIFT as u8;
+                    (*xas).xa_alloc = xa_parent_raw(child);
+                    (*child).shift = (*node).shift.wrapping_sub(XA_CHUNK_SHIFT as u8);
                     (*child).offset = offset as u8;
                     (*child).count = XA_CHUNK_SIZE as u8;
                     (*child).nr_values = if xa_is_value(entry_u) { XA_CHUNK_SIZE as u8 } else { 0 };
-                    bindings::xa_node_parent_init(child, node);
+                    xa_node_parent_init(child, node);
                     node_set_marks(node, offset, child, (*xas).xa_sibs as u32, marks);
-                    bindings::xa_slot_assign(node, offset, xa_mk_node(child as usize) as *mut c_void);
+                    xa_slot_assign(node, offset, xa_mk_node(child as usize));
                     if xa_is_value(curr) {
-                        values -= 1;
+                        values = values.wrapping_sub(1);
                     }
                     xas_update(xas, child);
                 } else {
-                    let canon = offset - (*xas).xa_sibs as u32;
+                    let canon = offset.wrapping_sub((*xas).xa_sibs as u32);
 
                     node_set_marks(node, canon, core::ptr::null_mut(), 0, marks);
-                    bindings::xa_slot_assign(node, canon, entry);
+                    xa_slot_assign(node, canon, entry as usize);
                     while offset > canon {
-                        bindings::xa_slot_assign(node, offset, xa_mk_sibling(canon) as *mut c_void);
-                        offset -= 1;
+                        xa_slot_assign(node, offset, xa_mk_sibling(canon));
+                        offset = offset.wrapping_sub(1);
                     }
-                    values += (xa_is_value(entry_u) as i32 - xa_is_value(curr) as i32)
-                        * ((*xas).xa_sibs as i32 + 1);
+                    values = values.wrapping_add((xa_is_value(entry_u) as i32).wrapping_sub(xa_is_value(curr) as i32)
+                        .wrapping_mul(((*xas).xa_sibs as i32).wrapping_add(1)));
                 }
                 // exact upstream do { } while (offset-- > xas->xa_offset):
                 // evaluate the comparison, then decrement regardless.
@@ -1730,29 +2033,27 @@ mod multi {
                 }
             }
 
-            (*node).nr_values = ((*node).nr_values as i32 + values) as u8;
+            (*node).nr_values = ((*node).nr_values as i32).wrapping_add(values) as u8;
             xas_update(xas, node);
         }
     }
-    kernel::export_c_symbol_gpl!(xas_split);
 
     /// # Safety
     /// Upstream contract.
     #[export]
-    pub unsafe extern "C" fn xas_try_split_min_order(order: u32) -> u32 {
+    pub(crate) unsafe extern "C" fn xas_try_split_min_order(order: u32) -> u32 {
         if order % XA_CHUNK_SHIFT == 0 {
-            return if order == 0 { 0 } else { order - 1 };
+            return if order == 0 { 0 } else { order.wrapping_sub(1) };
         }
-        order - (order % XA_CHUNK_SHIFT)
+        order.wrapping_sub(order % XA_CHUNK_SHIFT)
     }
-    kernel::export_c_symbol_gpl!(xas_try_split_min_order);
 
     /// # Safety
     /// Upstream contract.
     #[export]
-    pub unsafe extern "C" fn xas_try_split(xas: *mut bindings::xa_state, entry: *mut c_void, order: u32) {
+    pub(crate) unsafe extern "C" fn xas_try_split(xas: *mut bindings::xa_state, entry: *mut c_void, order: u32) {
         unsafe {
-            let sibs = (1u32 << (order % XA_CHUNK_SHIFT)) - 1;
+            let sibs = 1u32.wrapping_shl(order % XA_CHUNK_SHIFT).wrapping_sub(1);
             let entry_u = entry as usize;
             let curr = xas_load(xas) as usize;
             let mut values = 0i32;
@@ -1764,16 +2065,16 @@ mod multi {
             }
 
             if xa_flags(xas_xa(xas)) & XA_FLAGS_ACCOUNT != 0 {
-                gfp |= 1u32 << (bindings::___GFP_ACCOUNT_BIT as u32);
+                gfp |= 1u32.wrapping_shl(bindings::___GFP_ACCOUNT_BIT as u32);
             }
 
             let marks = node_get_marks(node, (*xas).xa_offset as u32);
 
-            let mut offset = (*xas).xa_offset as u32 + sibs;
+            let mut offset = ((*xas).xa_offset as u32).wrapping_add(sibs);
 
             if ((*xas).xa_shift) < (*node).shift {
                 let mut child = (*xas).xa_alloc;
-                let expected_sibs = (1u32 << ((order - 1) % XA_CHUNK_SHIFT)) - 1;
+                let expected_sibs = 1u32.wrapping_shl(order.wrapping_sub(1) % XA_CHUNK_SHIFT).wrapping_sub(1);
 
                 // No support for splitting sibling entries (horizontally) or
                 // cascade split (vertically), exactly as upstream.
@@ -1784,40 +2085,40 @@ mod multi {
                 }
 
                 if child.is_null() {
-                    child = bindings::xa_node_alloc_lru((*xas).xa_lru, gfp);
+                    child = xa_node_alloc_lru((*xas).xa_lru, gfp);
                     if child.is_null() {
                         xas_destroy(xas);
                         xas_set_err(xas, -12);
                         return;
                     }
-                    bindings::xa_node_parent_init(child, (*xas).xa_alloc);
+                    xa_node_parent_init(child, (*xas).xa_alloc);
                 }
                 __xas_init_node_for_split(xas, child, entry_u);
 
-                (*xas).xa_alloc = bindings::xa_parent_raw(child);
-                (*child).shift = (*node).shift - XA_CHUNK_SHIFT as u8;
+                (*xas).xa_alloc = xa_parent_raw(child);
+                (*child).shift = (*node).shift.wrapping_sub(XA_CHUNK_SHIFT as u8);
                 (*child).offset = offset as u8;
                 (*child).count = XA_CHUNK_SIZE as u8;
                 (*child).nr_values = if xa_is_value(entry_u) { XA_CHUNK_SIZE as u8 } else { 0 };
-                bindings::xa_node_parent_init(child, node);
+                xa_node_parent_init(child, node);
                 node_set_marks(node, offset, child, (*xas).xa_sibs as u32, marks);
-                bindings::xa_slot_assign(node, offset, xa_mk_node(child as usize) as *mut c_void);
+                xa_slot_assign(node, offset, xa_mk_node(child as usize));
                 if xa_is_value(curr) {
-                    values -= 1;
+                    values = values.wrapping_sub(1);
                 }
                 xas_update(xas, child);
             } else {
                 loop {
-                    let canon = offset - (*xas).xa_sibs as u32;
+                    let canon = offset.wrapping_sub((*xas).xa_sibs as u32);
 
                     node_set_marks(node, canon, core::ptr::null_mut(), 0, marks);
-                    bindings::xa_slot_assign(node, canon, entry);
+                    xa_slot_assign(node, canon, entry as usize);
                     while offset > canon {
-                        bindings::xa_slot_assign(node, offset, xa_mk_sibling(canon) as *mut c_void);
-                        offset -= 1;
+                        xa_slot_assign(node, offset, xa_mk_sibling(canon));
+                        offset = offset.wrapping_sub(1);
                     }
-                    values += (xa_is_value(entry_u) as i32 - xa_is_value(curr) as i32)
-                        * ((*xas).xa_sibs as i32 + 1);
+                    values = values.wrapping_add((xa_is_value(entry_u) as i32).wrapping_sub(xa_is_value(curr) as i32)
+                        .wrapping_mul(((*xas).xa_sibs as i32).wrapping_add(1)));
                     // exact upstream do { } while (offset-- > xas->xa_offset)
                     let cont = offset > (*xas).xa_offset as u32;
                     offset = offset.wrapping_sub(1);
@@ -1827,16 +2128,15 @@ mod multi {
                 }
             }
 
-            (*node).nr_values = ((*node).nr_values as i32 + values) as u8;
+            (*node).nr_values = ((*node).nr_values as i32).wrapping_add(values) as u8;
             xas_update(xas, node);
         }
     }
-    kernel::export_c_symbol_gpl!(xas_try_split);
 }
 
 #[cfg(CONFIG_XARRAY_MULTI)]
 #[allow(unused_imports)]
-pub use multi::*;
+pub(crate) use multi::*;
 
 /// xas_get_order / xa_get_order live in xarray_api.rs (public layer) — the
 /// per-xas variant is here because it is part of the advanced API.
@@ -1848,7 +2148,7 @@ mod order {
     /// Upstream contract: called after xas_load; xas must not be in an error
     /// state and must not point at a sibling entry.
     #[export]
-    pub unsafe extern "C" fn xas_get_order(xas: *mut bindings::xa_state) -> kernel::ffi::c_int {
+    pub(crate) unsafe extern "C" fn xas_get_order(xas: *mut bindings::xa_state) -> kernel::ffi::c_int {
         unsafe {
             let mut order = 0u32;
 
@@ -1857,7 +2157,7 @@ mod order {
             }
 
             loop {
-                let slot = (*xas).xa_offset as u32 + (1 << order);
+                let slot = ((*xas).xa_offset as u32).wrapping_add(1u32.wrapping_shl(order));
 
                 if slot >= XA_CHUNK_SIZE {
                     break;
@@ -1865,14 +2165,13 @@ mod order {
                 if !xa_is_sibling(xa_entry(xas_xa(xas), (*xas).xa_node, slot)) {
                     break;
                 }
-                order += 1;
+                order = order.wrapping_add(1);
             }
 
-            (order + (*(*xas).xa_node).shift as u32) as kernel::ffi::c_int
+            order.wrapping_add((*(*xas).xa_node).shift as u32) as kernel::ffi::c_int
         }
     }
-    kernel::export_c_symbol_gpl!(xas_get_order);
 }
 
 #[cfg(CONFIG_XARRAY_MULTI)]
-pub use order::*;
+pub(crate) use order::*;

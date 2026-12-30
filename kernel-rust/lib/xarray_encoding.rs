@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0+
 //! XArray entry encoding — exact bit discipline from include/linux/xarray.h.
 //!
-//! Component of the pure-Rust xarray migration draft. No kernel dependencies
+//! Component of the genuine source-level xarray port. No kernel dependencies
 //! beyond core; every function is a pure bit operation matching the upstream
 //! C static-inline exactly.
 
@@ -42,7 +42,7 @@ pub(crate) const XA_FLAGS_ACCOUNT: u32 = 32;
 /// for the build configuration — do NOT hardcode it here.
 #[inline(always)]
 pub(crate) fn xa_flags_mark(mark: u32) -> u32 {
-    (1u32 << kernel::bindings::___GFP_LAST_BIT) << mark
+    1u32.wrapping_shl(kernel::bindings::___GFP_LAST_BIT).wrapping_shl(mark)
 }
 
 // ---------------------------------------------------------------------------
@@ -55,12 +55,14 @@ pub(crate) fn xa_flags_mark(mark: u32) -> u32 {
 /// internal-entry bit pattern. Upstream also WARN_ONs negative v (no-op
 /// in production builds).
 #[inline(always)]
+#[allow(dead_code)]
 pub(crate) const fn xa_mk_value(v: usize) -> usize {
     (v << 1) | 1
 }
 
 /// xa_to_value: (unsigned long)entry >> 1
 #[inline(always)]
+#[allow(dead_code)]
 pub(crate) const fn xa_to_value(entry: usize) -> usize {
     entry >> 1
 }

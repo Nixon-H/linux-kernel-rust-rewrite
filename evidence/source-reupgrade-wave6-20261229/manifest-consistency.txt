@@ -1,0 +1,40 @@
+wave6 manifest consistency
+==========================
+HEAD rows: 26666
+current rows: 26666
+row-count invariant: PASS
+changed artifact rows: kernel-rust/lib/xarray.c.rs
+exactly intended artifact rows changed: PASS
+top-level changed fields: artifacts,control_files,summary
+top-level change scope invariant: PASS
+control rows removed: lib/xarray_api.rs,lib/xarray_encoding.rs,lib/xarray_xas.rs
+control rows added: none
+control rows modified: none
+control-file reclassification invariant: PASS
+current control-file count: 137
+summary fields changed: paradigm_rollup,rollup_note
+summary rollup delta exactly +1 genuine/-1 object-level: PASS
+summary change scope invariant: PASS
+duplicate artifact paths: 0
+canonical artifacts present: 26666/26666
+canonical sha256 mismatches: 0
+canonical unreadable files: 0
+canonical existence/hash invariant: PASS
+xarray component rows: 3
+xarray component integrated paths: lib/xarray_api.rs,lib/xarray_encoding.rs,lib/xarray_xas.rs
+component/control overlap: 0
+component canonical sha256 failures: 0
+component metadata invariant: PASS
+tree sync kernel-rust/lib/xarray.c.rs -> /home/nixon/kernel-build-env/tree/lib/xarray_rust.rs: MATCH sha256=805c892ab6dcdeb6b4ecc3d1ec39fd352a13827c446364a839d2eb646f4dbbd2
+tree sync kernel-rust/lib/xarray_encoding.rs -> /home/nixon/kernel-build-env/tree/lib/xarray_encoding.rs: MATCH sha256=82451a18af5d535d1740eca40a23a4307ed13b9b2918780c767365eb03f8c04e
+tree sync kernel-rust/lib/xarray_xas.rs -> /home/nixon/kernel-build-env/tree/lib/xarray_xas.rs: MATCH sha256=366a5982799d0d2f63dde7edc246cdd9618bf97e35b22c855982c1ce1e40351c
+tree sync kernel-rust/lib/xarray_api.rs -> /home/nixon/kernel-build-env/tree/lib/xarray_api.rs: MATCH sha256=51004a102db7130a19b9013a4255b7839b46e784d3c80dc60785f5fdde71b319
+tree sync invariant: PASS
+post-wave export-order scan: scanned=219 comparable=97 matches=67 mismatches=30 order_only=29 count_or_name=1
+wave-row export-order mismatches: 0
+wave-row export-order invariant: PASS
+direct wave export metadata: xarray 41/41 order/license raw bytes MATCH; license composition 21 GPL + 20 plain
+full reconstruction audit: status=PASS artifacts=726/726 components=3/3 controls=137/137 deletions=712/712 boundary=2/2 errors=0
+full reconstruction invariant: PASS
+modular artifact note: the manifest row names the crate root; component_files records the three sibling implementation files as part of the same upstream-source artifact, and the reconstruction audit copies/verifies them byte-exactly
+scope note: cheap manifest invariants plus the full reconstruction-copy audit both passed for this wave; coverage-only artifacts remain non-integrated oracle/inventory material by design
