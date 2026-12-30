@@ -1,0 +1,154 @@
+
+/home/nixon/kernel-build-env/build/lib/ucs2_string.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <ucs2_strnlen>:
+   0:	f3 0f 1e fa          	endbr64
+   4:	31 c0                	xor    %eax,%eax
+   6:	48 39 f0             	cmp    %rsi,%rax
+   9:	74 0c                	je     17 <ucs2_strnlen+0x17>
+   b:	66 83 3c 47 00       	cmpw   $0x0,(%rdi,%rax,2)
+  10:	74 05                	je     17 <ucs2_strnlen+0x17>
+  12:	48 ff c0             	inc    %rax
+  15:	eb ef                	jmp    6 <ucs2_strnlen+0x6>
+  17:	c3                   	ret
+  18:	0f 1f 84 00 00 00 00 	nopl   0x0(%rax,%rax,1)
+  1f:	00 
+
+0000000000000020 <ucs2_strlen>:
+  20:	f3 0f 1e fa          	endbr64
+  24:	48 83 ce ff          	or     $0xffffffffffffffff,%rsi
+  28:	eb d6                	jmp    0 <ucs2_strnlen>
+  2a:	66 0f 1f 44 00 00    	nopw   0x0(%rax,%rax,1)
+
+0000000000000030 <ucs2_strsize>:
+  30:	f3 0f 1e fa          	endbr64
+  34:	48 d1 ee             	shr    $1,%rsi
+  37:	e8 00 00 00 00       	call   3c <ucs2_strsize+0xc>
+			38: R_X86_64_PLT32	ucs2_strnlen-0x4
+  3c:	48 01 c0             	add    %rax,%rax
+  3f:	c3                   	ret
+
+0000000000000040 <ucs2_strncmp>:
+  40:	f3 0f 1e fa          	endbr64
+  44:	31 c0                	xor    %eax,%eax
+  46:	48 39 c2             	cmp    %rax,%rdx
+  49:	74 1d                	je     68 <ucs2_strncmp+0x28>
+  4b:	66 8b 0c 47          	mov    (%rdi,%rax,2),%cx
+  4f:	66 44 8b 04 46       	mov    (%rsi,%rax,2),%r8w
+  54:	66 44 39 c1          	cmp    %r8w,%cx
+  58:	72 11                	jb     6b <ucs2_strncmp+0x2b>
+  5a:	66 41 39 c8          	cmp    %cx,%r8w
+  5e:	72 0f                	jb     6f <ucs2_strncmp+0x2f>
+  60:	48 ff c0             	inc    %rax
+  63:	66 85 c9             	test   %cx,%cx
+  66:	75 de                	jne    46 <ucs2_strncmp+0x6>
+  68:	31 c0                	xor    %eax,%eax
+  6a:	c3                   	ret
+  6b:	83 c8 ff             	or     $0xffffffff,%eax
+  6e:	c3                   	ret
+  6f:	b8 01 00 00 00       	mov    $0x1,%eax
+  74:	c3                   	ret
+  75:	66 66 2e 0f 1f 84 00 	data16 cs nopw 0x0(%rax,%rax,1)
+  7c:	00 00 00 00 
+
+0000000000000080 <ucs2_utf8size>:
+  80:	f3 0f 1e fa          	endbr64
+  84:	31 c0                	xor    %eax,%eax
+  86:	66 8b 17             	mov    (%rdi),%dx
+  89:	66 85 d2             	test   %dx,%dx
+  8c:	74 22                	je     b0 <ucs2_utf8size+0x30>
+  8e:	66 81 fa ff 07       	cmp    $0x7ff,%dx
+  93:	76 06                	jbe    9b <ucs2_utf8size+0x1b>
+  95:	48 83 c0 03          	add    $0x3,%rax
+  99:	eb 0f                	jmp    aa <ucs2_utf8size+0x2a>
+  9b:	66 83 fa 7f          	cmp    $0x7f,%dx
+  9f:	76 06                	jbe    a7 <ucs2_utf8size+0x27>
+  a1:	48 83 c0 02          	add    $0x2,%rax
+  a5:	eb 03                	jmp    aa <ucs2_utf8size+0x2a>
+  a7:	48 ff c0             	inc    %rax
+  aa:	48 83 c7 02          	add    $0x2,%rdi
+  ae:	eb d6                	jmp    86 <ucs2_utf8size+0x6>
+  b0:	c3                   	ret
+  b1:	66 66 2e 0f 1f 84 00 	data16 cs nopw 0x0(%rax,%rax,1)
+  b8:	00 00 00 00 
+  bc:	0f 1f 40 00          	nopl   0x0(%rax)
+
+00000000000000c0 <ucs2_as_utf8>:
+  c0:	f3 0f 1e fa          	endbr64
+  c4:	49 89 f8             	mov    %rdi,%r8
+  c7:	48 89 f7             	mov    %rsi,%rdi
+  ca:	48 89 d6             	mov    %rdx,%rsi
+  cd:	31 c9                	xor    %ecx,%ecx
+  cf:	e8 00 00 00 00       	call   d4 <ucs2_as_utf8+0x14>
+			d0: R_X86_64_PLT32	ucs2_strnlen-0x4
+  d4:	45 31 d2             	xor    %r10d,%r10d
+  d7:	49 89 c1             	mov    %rax,%r9
+  da:	48 85 f6             	test   %rsi,%rsi
+  dd:	0f 84 8b 00 00 00    	je     16e <ucs2_as_utf8+0xae>
+  e3:	44 89 d0             	mov    %r10d,%eax
+  e6:	4c 39 c8             	cmp    %r9,%rax
+  e9:	73 7e                	jae    169 <ucs2_as_utf8+0xa9>
+  eb:	66 8b 04 47          	mov    (%rdi,%rax,2),%ax
+  ef:	66 3d ff 07          	cmp    $0x7ff,%ax
+  f3:	76 31                	jbe    126 <ucs2_as_utf8+0x66>
+  f5:	48 83 fe 02          	cmp    $0x2,%rsi
+  f9:	76 6e                	jbe    169 <ucs2_as_utf8+0xa9>
+  fb:	89 c2                	mov    %eax,%edx
+  fd:	4c 8d 59 02          	lea    0x2(%rcx),%r11
+ 101:	48 83 ee 03          	sub    $0x3,%rsi
+ 105:	66 c1 ea 0c          	shr    $0xc,%dx
+ 109:	83 ca e0             	or     $0xffffffe0,%edx
+ 10c:	41 88 14 08          	mov    %dl,(%r8,%rcx,1)
+ 110:	89 c2                	mov    %eax,%edx
+ 112:	c1 ea 06             	shr    $0x6,%edx
+ 115:	83 e2 3f             	and    $0x3f,%edx
+ 118:	83 ca 80             	or     $0xffffff80,%edx
+ 11b:	41 88 54 08 01       	mov    %dl,0x1(%r8,%rcx,1)
+ 120:	48 83 c1 03          	add    $0x3,%rcx
+ 124:	eb 25                	jmp    14b <ucs2_as_utf8+0x8b>
+ 126:	66 83 f8 7f          	cmp    $0x7f,%ax
+ 12a:	76 2b                	jbe    157 <ucs2_as_utf8+0x97>
+ 12c:	48 83 fe 01          	cmp    $0x1,%rsi
+ 130:	74 37                	je     169 <ucs2_as_utf8+0xa9>
+ 132:	0f b7 d0             	movzwl %ax,%edx
+ 135:	4c 8d 59 01          	lea    0x1(%rcx),%r11
+ 139:	48 83 ee 02          	sub    $0x2,%rsi
+ 13d:	c1 fa 06             	sar    $0x6,%edx
+ 140:	83 ca c0             	or     $0xffffffc0,%edx
+ 143:	41 88 14 08          	mov    %dl,(%r8,%rcx,1)
+ 147:	48 83 c1 02          	add    $0x2,%rcx
+ 14b:	83 e0 3f             	and    $0x3f,%eax
+ 14e:	83 c8 80             	or     $0xffffff80,%eax
+ 151:	43 88 04 18          	mov    %al,(%r8,%r11,1)
+ 155:	eb 0a                	jmp    161 <ucs2_as_utf8+0xa1>
+ 157:	41 88 04 08          	mov    %al,(%r8,%rcx,1)
+ 15b:	48 ff ce             	dec    %rsi
+ 15e:	48 ff c1             	inc    %rcx
+ 161:	41 ff c2             	inc    %r10d
+ 164:	e9 71 ff ff ff       	jmp    da <ucs2_as_utf8+0x1a>
+ 169:	41 c6 04 08 00       	movb   $0x0,(%r8,%rcx,1)
+ 16e:	48 89 c8             	mov    %rcx,%rax
+ 171:	c3                   	ret
+ 172:	66 66 2e 0f 1f 84 00 	data16 cs nopw 0x0(%rax,%rax,1)
+ 179:	00 00 00 00 
+ 17d:	0f 1f 00             	nopl   (%rax)
+
+0000000000000180 <ucs2_strscpy>:
+ 180:	f3 0f 1e fa          	endbr64
+ 184:	48 8d 42 ff          	lea    -0x1(%rdx),%rax
+ 188:	48 3d fe ff ff 3f    	cmp    $0x3ffffffe,%rax
+ 18e:	77 1e                	ja     1ae <ucs2_strscpy+0x2e>
+ 190:	31 c0                	xor    %eax,%eax
+ 192:	66 8b 0c 46          	mov    (%rsi,%rax,2),%cx
+ 196:	66 89 0c 47          	mov    %cx,(%rdi,%rax,2)
+ 19a:	66 85 c9             	test   %cx,%cx
+ 19d:	74 16                	je     1b5 <ucs2_strscpy+0x35>
+ 19f:	48 ff c0             	inc    %rax
+ 1a2:	48 39 d0             	cmp    %rdx,%rax
+ 1a5:	75 eb                	jne    192 <ucs2_strscpy+0x12>
+ 1a7:	66 c7 44 47 fe 00 00 	movw   $0x0,-0x2(%rdi,%rax,2)
+ 1ae:	48 c7 c0 f9 ff ff ff 	mov    $0xfffffffffffffff9,%rax
+ 1b5:	c3                   	ret

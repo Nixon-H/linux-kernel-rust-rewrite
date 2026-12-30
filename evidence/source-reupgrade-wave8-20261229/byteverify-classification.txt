@@ -1,0 +1,130 @@
+wave-8 byteverify/divergence adjudication
+==========================================
+
+Strict byteverify remains a divergence classifier, not the correctness gate
+for genuine independently compiled Rust.  Raw output is in `byteverify.log`
+and machine-readable form in `byteverify.json`.  All four units have the same
+three high-level classes because each is now compiled by rustc/LLVM instead
+of transcribing GCC bytes: intentionally omitted dead `.discard.addressable`
+metadata, independent `.text` codegen, and a relocation-count delta.  No
+class is unexplained.
+
+lib/lockref
+-----------
+
+Observed classes:
+
+- `missing:.discard.addressable`
+- `diff:.text(480vs479)`
+- `reloc:20vs14`
+
+Adjudication:
+
+1. `.discard.addressable` is dead compiler-generated export-addressability
+   metadata discarded before the final link.  Genuine ports intentionally do
+   not reproduce it.  Six qword records account exactly for six of the oracle
+   relocation entries.
+2. The remaining 14 Rust relocations are the expected eight spinlock call
+   relocations plus six ordered export relocations.  Export count, order,
+   license bytes, relocation offsets, and targets are exact
+   (`export-metadata.txt`).
+3. `.text` differs because rustc/LLVM performs independent instruction
+   selection, register allocation, boolean materialization, branch layout,
+   and alignment.  Ordering-relevant primitives were reviewed instruction by
+   instruction in `memory-ordering-review.txt`: the volatile qword read, low
+   lock test, one LOCKed qword cmpxchg per retry, exact raw-spinlock externs,
+   and ordinary locked critical-section count accesses are present without
+   helper/fence contamination.  The extra unreachable second `ud2` after the
+   architectural trap is dead codegen noise.
+
+lib/dec_and_lock
+----------------
+
+Observed classes:
+
+- `missing:.discard.addressable`
+- `diff:.text(339vs192)`
+- `reloc:16vs8`
+
+Adjudication:
+
+1. `.discard.addressable` is intentionally omitted dead export metadata; its
+   four qword records account for four oracle relocation entries.
+2. LLVM merges the two instruction-identical non-irqsave entry bodies and the
+   two instruction-identical irqsave entry bodies because spinlock_t and
+   raw_spinlock_t have the same active four-byte representation.  The oracle
+   has duplicate distinct-address bodies.  All four exact global symbols and
+   all four ordered export records remain present, but the merged body pairs
+   halve the static spinlock-call relocation count from eight to four.  This
+   is compiler representation noise; dynamic fast/slow-path composition and
+   memory ordering are unchanged.  No artificial nop or wrapper was inserted
+   merely to manufacture distinct addresses.
+3. The resulting eight Rust relocations are exactly four spinlock/irqsave
+   extern calls plus four ordered export relocations.  Export bytes and
+   relocation order match exactly (`export-metadata.txt`).
+4. `.text` differs additionally from independent instruction selection and
+   boolean/flag materialization.  Ordering-relevant primitives were reviewed
+   in `memory-ordering-review.txt`: plain initial dword read, exact value-1
+   test, one LOCKed dword cmpxchg per retry, one LOCKed dword decrement under
+   lock, and exact raw-spinlock/irqsave externs are present without helper or
+   fence contamination.
+
+lib/ucs2_string
+---------------
+
+Observed classes:
+
+- `missing:.discard.addressable`
+- `diff:.text(438vs500)`
+- `reloc:16vs10`
+
+Adjudication:
+
+1. `.discard.addressable` is intentionally omitted dead export metadata.  Its
+   seven qword records account for seven oracle relocation entries.
+2. The oracle's remaining nine relocations are seven ordered export records
+   plus two internal `ucs2_strnlen` text calls.  The Rust object has the same
+   seven ordered export relocations plus three internal text references:
+   `ucs2_as_utf8`, `ucs2_strsize`, and the LLVM-spelled `ucs2_strlen` tail
+   branch.  GCC resolves the equivalent `ucs2_strlen` same-section tail branch
+   without a relocation.  This one spellings/selection difference and the
+   seven omitted discard records exactly explain the 16-vs-10 count.
+3. `.export_symbol` bytes and relocation order are byte-exact.  `.modinfo` is
+   also byte-exact, including license/file/description content and ordering
+   (`export-metadata.txt`).
+4. `.text` is larger because rustc/LLVM uses different register allocation,
+   branch layout, boolean composition, and loop shapes.  The object has zero
+   undefined symbols, zero panic/core references, and zero helper references.
+   Behavioral evidence is the exact oracle-colinked differential harness
+   (585,912 checks, zero failures), including output-byte inspection and an
+   independent model; strict machine-byte equality is not the gate.
+
+lib/iomap_copy
+--------------
+
+Observed classes:
+
+- `missing:.discard.addressable`
+- `diff:.text(66vs64)`
+- `reloc:4vs2`
+
+Adjudication:
+
+1. `.discard.addressable` is intentionally omitted dead export metadata.  Its
+   two qword records account exactly for the two-entry relocation delta.
+2. Both remaining Rust relocations are the two ordered GPL export records;
+   export section bytes and relocation order are exact (`export-metadata.txt`).
+3. `.text` differs only in independent loop layout/alignment.  Machine-access
+   review in `memory-ordering-review.txt` shows the same ascending copy state
+   machine and the same plain aligned dword/qword mov access classes, with no
+   added fence, atomic, helper call, or extern.  Behavioral evidence is the
+   oracle-colinked output/canary differential harness (428,701 checks, zero
+   failures).
+
+The semantic gates are interface MATCH, zero object-level shim contamination,
+exact exports/module metadata where applicable, differential behavior,
+memory/access-ordering review, integrated build, boot, and SMP stress/soak
+evidence for config-active units.  `lib/ucs2_string` is explicitly
+config-inactive in the validated population because `CONFIG_UCS2_STRING` is
+absent/unset; it receives standalone/direct-target object evidence but no
+population-boot execution claim.

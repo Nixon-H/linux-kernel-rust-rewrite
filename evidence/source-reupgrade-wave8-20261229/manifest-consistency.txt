@@ -1,0 +1,28 @@
+wave8 manifest consistency core
+================================
+HEAD rows: 26666
+current rows: 26666
+row-count invariant: PASS
+artifact-path sets equal: True
+changed artifact rows: kernel-rust/lib/dec_and_lock.c.rs,kernel-rust/lib/iomap_copy.c.rs,kernel-rust/lib/lockref.c.rs,kernel-rust/lib/ucs2_string.c.rs
+exactly intended artifact rows changed: PASS
+top-level changed fields: artifacts,summary
+control files unchanged: PASS
+deleted/control/boundary metadata unchanged: PASS
+summary fields changed: paradigm_rollup,rollup_note
+summary rollup delta: {'object-level-transcription': -4, 'source-level-genuine-validated': 4, 'source-level-rust': 0, 'source-level-rust-unvalidated': 0}
+summary rollup delta exactly +4 genuine/-4 object-level: PASS
+duplicate artifact paths: 0
+canonical artifacts present: 26666/26666
+canonical sha256 mismatches: 0
+canonical unreadable files: 0
+canonical existence/hash invariant: PASS
+tree sync kernel-rust/lib/lockref.c.rs -> /home/nixon/kernel-build-env/tree/lib/lockref_rust.rs: MATCH sha256=de4a6c158245d3d99afa5cd26db4f12e7d4b906f1738a4495baf9816c5206952
+tree sync kernel-rust/lib/dec_and_lock.c.rs -> /home/nixon/kernel-build-env/tree/lib/dec_and_lock_rust.rs: MATCH sha256=898d73d83b28e80892077592e6dcede9e51692b98a0f5d897850caf348f13fbb
+tree sync kernel-rust/lib/ucs2_string.c.rs -> /home/nixon/kernel-build-env/tree/lib/ucs2_string_rust.rs: MATCH sha256=991888668aef4771b62a133e8dd1740a8b68df4e5d2c571101aebcd6a3319f2a
+tree sync kernel-rust/lib/iomap_copy.c.rs -> /home/nixon/kernel-build-env/tree/lib/iomap_copy_rust.rs: MATCH sha256=d1063aa79329322ae161db86c1f8fa896b64e0401ffa0ecbcda4b1961001e7ec
+tree sync invariant: PASS
+direct wave export metadata: lockref 6/6 order/license raw bytes MATCH; dec_and_lock 4/4 MATCH; ucs2_string 7/7 export+modinfo MATCH; iomap_copy 2/2 GPL order/license raw bytes MATCH
+wave-row export-order invariant: PASS
+full reconstruction audit: SKIPPED deliberately under the root-filesystem disk constraint; no reconstruction copy was created in this wave
+scope note: cheap manifest invariants, all 26,666 canonical hashes, byte-identical migration-tree copies for the four wave rows, exact object export metadata, final build/boot/soak evidence, and integration archive/vmlinux scans were used instead; this follows the documented disk-constrained wave-1 precedent rather than claiming wave-7-style reconstruction evidence

@@ -1,0 +1,89 @@
+=== lockref oracle export relocations ===
+RELOCATION RECORDS FOR [.export_symbol]:
+OFFSET           TYPE              VALUE
+0000000000000008 R_X86_64_64       lockref_get
+0000000000000018 R_X86_64_64       lockref_get_not_zero
+0000000000000028 R_X86_64_64       lockref_put_return
+0000000000000038 R_X86_64_64       lockref_put_or_lock
+0000000000000048 R_X86_64_64       lockref_mark_dead
+0000000000000058 R_X86_64_64       lockref_get_not_dead
+
+=== lockref rust export relocations ===
+RELOCATION RECORDS FOR [.export_symbol]:
+OFFSET           TYPE              VALUE
+0000000000000008 R_X86_64_64       lockref_get
+0000000000000018 R_X86_64_64       lockref_get_not_zero
+0000000000000028 R_X86_64_64       lockref_put_return
+0000000000000038 R_X86_64_64       lockref_put_or_lock
+0000000000000048 R_X86_64_64       lockref_mark_dead
+0000000000000058 R_X86_64_64       lockref_get_not_dead
+
+=== export section byte hashes ===
+/home/nixon/kernel-build-env/build/lib/lockref.o 96 2ea9ab9198d1638007400cd2c3bef1cc745b864b76011a0e1bc52180ac6452d4
+/home/nixon/kernel-build-env/build/lib/lockref_rust.o 96 2ea9ab9198d1638007400cd2c3bef1cc745b864b76011a0e1bc52180ac6452d4
+
+=== dec_and_lock oracle export relocations ===
+RELOCATION RECORDS FOR [.export_symbol]:
+OFFSET           TYPE              VALUE
+0000000000000008 R_X86_64_64       atomic_dec_and_lock
+0000000000000018 R_X86_64_64       _atomic_dec_and_lock_irqsave
+0000000000000028 R_X86_64_64       atomic_dec_and_raw_lock
+0000000000000038 R_X86_64_64       _atomic_dec_and_raw_lock_irqsave
+
+=== dec_and_lock rust export relocations ===
+RELOCATION RECORDS FOR [.export_symbol]:
+OFFSET           TYPE              VALUE
+0000000000000008 R_X86_64_64       atomic_dec_and_lock
+0000000000000018 R_X86_64_64       _atomic_dec_and_lock_irqsave
+0000000000000028 R_X86_64_64       atomic_dec_and_raw_lock
+0000000000000038 R_X86_64_64       _atomic_dec_and_raw_lock_irqsave
+
+=== export section byte hashes ===
+/home/nixon/kernel-build-env/build/lib/dec_and_lock.o 64 f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b
+/home/nixon/kernel-build-env/build/lib/dec_and_lock_rust.o 64 f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b
+
+=== ucs2_string oracle export relocations ===
+RELOCATION RECORDS FOR [.export_symbol]:
+OFFSET           TYPE              VALUE
+0000000000000008 R_X86_64_64       ucs2_strnlen
+0000000000000018 R_X86_64_64       ucs2_strlen
+0000000000000028 R_X86_64_64       ucs2_strsize
+0000000000000038 R_X86_64_64       ucs2_strscpy
+0000000000000048 R_X86_64_64       ucs2_strncmp
+0000000000000058 R_X86_64_64       ucs2_utf8size
+0000000000000068 R_X86_64_64       ucs2_as_utf8
+
+=== ucs2_string rust export relocations ===
+RELOCATION RECORDS FOR [.export_symbol]:
+OFFSET           TYPE              VALUE
+0000000000000008 R_X86_64_64       ucs2_strnlen
+0000000000000018 R_X86_64_64       ucs2_strlen
+0000000000000028 R_X86_64_64       ucs2_strsize
+0000000000000038 R_X86_64_64       ucs2_strscpy
+0000000000000048 R_X86_64_64       ucs2_strncmp
+0000000000000058 R_X86_64_64       ucs2_utf8size
+0000000000000068 R_X86_64_64       ucs2_as_utf8
+
+=== export section byte hashes ===
+/home/nixon/kernel-build-env/build/lib/ucs2_string.o 112 b5fdab78d8947eacc864bfeecb4d2100780e5afe1cd8efafb124887913ac49fa
+/home/nixon/kernel-build-env/build/lib/ucs2_string_rust.o 112 b5fdab78d8947eacc864bfeecb4d2100780e5afe1cd8efafb124887913ac49fa
+=== modinfo byte hashes ===
+/home/nixon/kernel-build-env/build/lib/ucs2_string.o 105 c43ad5326e40f32bd4d546666c8f9855316e31ed35c0a6d4e89af318b93f8c04
+/home/nixon/kernel-build-env/build/lib/ucs2_string_rust.o 105 c43ad5326e40f32bd4d546666c8f9855316e31ed35c0a6d4e89af318b93f8c04
+
+=== iomap_copy oracle export relocations ===
+RELOCATION RECORDS FOR [.export_symbol]:
+OFFSET           TYPE              VALUE
+0000000000000008 R_X86_64_64       __ioread32_copy
+0000000000000018 R_X86_64_64       __iowrite64_copy
+
+=== iomap_copy rust export relocations ===
+RELOCATION RECORDS FOR [.export_symbol]:
+OFFSET           TYPE              VALUE
+0000000000000008 R_X86_64_64       __ioread32_copy
+0000000000000018 R_X86_64_64       __iowrite64_copy
+
+=== export section byte hashes ===
+/home/nixon/kernel-build-env/build/lib/iomap_copy.o 32 a2ab46bf06d31f7e710dd50450b4acab4f6a24a2f69d32e8a3f7853f210e89c9
+/home/nixon/kernel-build-env/build/lib/iomap_copy_rust.o 32 a2ab46bf06d31f7e710dd50450b4acab4f6a24a2f69d32e8a3f7853f210e89c9
+

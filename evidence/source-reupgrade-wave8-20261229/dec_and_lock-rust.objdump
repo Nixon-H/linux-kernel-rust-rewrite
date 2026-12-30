@@ -1,0 +1,84 @@
+
+/home/nixon/kernel-build-env/build/lib/dec_and_lock_rust.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <_atomic_dec_and_lock_irqsave>:
+   0:	endbr64
+   4:	push   %r15
+   6:	push   %r14
+   8:	push   %rbx
+   9:	mov    %rdx,%r14
+   c:	mov    %rsi,%rbx
+   f:	mov    %rdi,%r15
+  12:	mov    (%rdi),%eax
+  14:	cmp    $0x1,%eax
+  17:	je     34 <_atomic_dec_and_lock_irqsave+0x34>
+  19:	lea    -0x1(%rax),%ecx
+  1c:	lock cmpxchg %ecx,(%r15)
+  21:	sete   %dl
+  24:	test   %dl,%dl
+  26:	jne    2d <_atomic_dec_and_lock_irqsave+0x2d>
+  28:	cmp    $0x1,%eax
+  2b:	jne    19 <_atomic_dec_and_lock_irqsave+0x19>
+  2d:	xor    %ecx,%ecx
+  2f:	cmp    $0x1,%eax
+  32:	jne    5c <_atomic_dec_and_lock_irqsave+0x5c>
+  34:	mov    %rbx,%rdi
+  37:	call   3c <_atomic_dec_and_lock_irqsave+0x3c>
+			38: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+  3c:	mov    %rax,(%r14)
+  3f:	lock decl (%r15)
+  43:	sete   %al
+  46:	mov    $0x1,%ecx
+  4b:	test   %al,%al
+  4d:	jne    5c <_atomic_dec_and_lock_irqsave+0x5c>
+  4f:	mov    (%r14),%rsi
+  52:	mov    %rbx,%rdi
+  55:	call   5a <_atomic_dec_and_lock_irqsave+0x5a>
+			56: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+  5a:	xor    %ecx,%ecx
+  5c:	mov    %ecx,%eax
+  5e:	pop    %rbx
+  5f:	pop    %r14
+  61:	pop    %r15
+  63:	ret
+
+0000000000000064 <atomic_dec_and_lock>:
+  64:	endbr64
+  68:	push   %r14
+  6a:	push   %rbx
+  6b:	push   %rax
+  6c:	mov    %rsi,%rbx
+  6f:	mov    %rdi,%r14
+  72:	mov    (%rdi),%eax
+  74:	cmp    $0x1,%eax
+  77:	je     94 <atomic_dec_and_lock+0x30>
+  79:	lea    -0x1(%rax),%ecx
+  7c:	lock cmpxchg %ecx,(%r14)
+  81:	sete   %dl
+  84:	test   %dl,%dl
+  86:	jne    8d <atomic_dec_and_lock+0x29>
+  88:	cmp    $0x1,%eax
+  8b:	jne    79 <atomic_dec_and_lock+0x15>
+  8d:	xor    %ecx,%ecx
+  8f:	cmp    $0x1,%eax
+  92:	jne    b6 <atomic_dec_and_lock+0x52>
+  94:	mov    %rbx,%rdi
+  97:	call   9c <atomic_dec_and_lock+0x38>
+			98: R_X86_64_PLT32	_raw_spin_lock-0x4
+  9c:	lock decl (%r14)
+  a0:	sete   %al
+  a3:	mov    $0x1,%ecx
+  a8:	test   %al,%al
+  aa:	jne    b6 <atomic_dec_and_lock+0x52>
+  ac:	mov    %rbx,%rdi
+  af:	call   b4 <atomic_dec_and_lock+0x50>
+			b0: R_X86_64_PLT32	_raw_spin_unlock-0x4
+  b4:	xor    %ecx,%ecx
+  b6:	mov    %ecx,%eax
+  b8:	add    $0x8,%rsp
+  bc:	pop    %rbx
+  bd:	pop    %r14
+  bf:	ret

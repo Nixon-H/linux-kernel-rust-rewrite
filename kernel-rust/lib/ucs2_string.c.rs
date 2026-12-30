@@ -1,171 +1,398 @@
-// SPDX-License-Identifier: GPL-2.0
-//! fs/ucs2_string — byte-exact object-level Rust transcription.
+// SPDX-License-Identifier: GPL-2.0-only
+//! Genuine source-level Rust port of Linux 7.3.7 `lib/ucs2_string.c`.
 //!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+//! The unit is a small pure computational UCS-2 string library.  This port
+//! preserves the exact upstream state machines and machine-width arithmetic:
+//! bounded character counts are unsigned longs, `ucs2_as_utf8()` interprets
+//! its `maxlength` both as the initial `ucs2_strnlen()` bound and as a
+//! remaining-output-byte budget, `ucs2_strscpy()` uses the active
+//! `CONFIG_BUG=n` `WARN_ON_ONCE` composition (condition evaluation with no
+//! diagnostic side effect), and UTF-8 continuation bytes are emitted in the
+//! upstream order.  Arithmetic that is unsigned/wrapping in C uses explicit
+//! wrapping operations so the overflow-checking kernel rustc invocation cannot
+//! introduce panic paths.
+//!
+//! `CONFIG_UCS2_STRING` is unset in the validated x86-64 population, so this
+//! object is config-dead there.  It is nevertheless a genuine forward-port for
+//! configurations that enable the unit.  Its `.modinfo` contents and the exact
+//! seven plain export records are deliberate object surface.  Dead
+//! compiler-generated `.discard.addressable` records are intentionally not
+//! reproduced.  No `rust_helper_*` interface is introduced.
 
+use kernel::bindings;
+use kernel::ffi::{c_int, c_ulong};
+use kernel::prelude::*;
+
+const _: () = assert!(core::mem::size_of::<bindings::ucs2_char_t>() == 2);
+const _: () = assert!(core::mem::align_of::<bindings::ucs2_char_t>() == 2);
+const _: () = assert!(core::mem::size_of::<c_ulong>() == core::mem::size_of::<usize>());
+
+const UCS2_BYTES: usize = core::mem::size_of::<bindings::ucs2_char_t>();
+const E2BIG_ISIZE: isize = -(bindings::E2BIG as isize);
+
+/// Read one UCS-2 character under the upstream string contract.
+///
+/// # Safety
+///
+/// The pointer must denote a readable, naturally aligned `ucs2_char_t` at the
+/// position selected by the caller.  This is an ordinary non-volatile load:
+/// these are kernel memory strings, not MMIO.
+#[inline(always)]
+unsafe fn read_ucs2(p: *const bindings::ucs2_char_t) -> bindings::ucs2_char_t {
+    // SAFETY: readability and alignment are the upstream caller contract.
+    unsafe { core::ptr::read(p) }
+}
+
+/// Write one UCS-2 character under the upstream destination contract.
+///
+/// # Safety
+///
+/// The pointer must denote writable, naturally aligned `ucs2_char_t` storage.
+#[inline(always)]
+unsafe fn write_ucs2(p: *mut bindings::ucs2_char_t, value: bindings::ucs2_char_t) {
+    // SAFETY: writability and alignment are the upstream caller contract.
+    unsafe { core::ptr::write(p, value) }
+}
+
+/// Return the number of UCS-2 characters before NUL or `maxlength`.
+///
+/// # Safety
+///
+/// Upstream ABI contract: characters from `s` are readable through the first
+/// NUL or through `maxlength` characters, whichever comes first.
+#[inline(never)]
+#[export]
+pub unsafe extern "C" fn ucs2_strnlen(
+    s: *const bindings::ucs2_char_t,
+    maxlength: usize,
+) -> c_ulong {
+    let mut length = 0usize;
+
+    while length < maxlength {
+        // SAFETY: the loop bound is exactly upstream's readability contract.
+        // Indexing by `length` is the same sequence of characters as the C
+        // post-incrementing cursor.
+        if unsafe { read_ucs2(s.add(length)) } == 0 {
+            break;
+        }
+        length = length.wrapping_add(1);
+    }
+
+    length as c_ulong
+}
+
+/// Return the number of UCS-2 characters before the first NUL.
+///
+/// # Safety
+///
+/// Upstream ABI contract: `s` is a readable NUL-terminated UCS-2 string.
+#[inline(never)]
+#[export]
+pub unsafe extern "C" fn ucs2_strlen(s: *const bindings::ucs2_char_t) -> c_ulong {
+    // SAFETY: an unbounded NUL-terminated string satisfies the strnlen
+    // contract for the all-ones unsigned-long bound used upstream.
+    unsafe { ucs2_strnlen(s, !0usize) }
+}
+
+/// Return the byte size of a UCS-2 string bounded by a byte count.
+///
+/// # Safety
+///
+/// Upstream ABI contract: `data` is readable for the characters scanned while
+/// applying the `maxlength / sizeof(ucs2_char_t)` character bound.
+#[inline(never)]
+#[export]
+pub unsafe extern "C" fn ucs2_strsize(
+    data: *const bindings::ucs2_char_t,
+    maxlength: c_ulong,
+) -> c_ulong {
+    let character_limit = (maxlength as usize) / UCS2_BYTES;
+    // SAFETY: the halved byte bound is exactly upstream's character bound.
+    let characters = unsafe { ucs2_strnlen(data, character_limit) };
+    characters.wrapping_mul(UCS2_BYTES as c_ulong)
+}
+
+/// Copy a NUL-terminated UCS-2 string into a sized destination.
+///
+/// # Safety
+///
+/// Upstream ABI contract: `dst` has `count` writable UCS-2 characters when
+/// `count` is nonzero, `src` is readable through its NUL or through `count`
+/// characters, and the buffers do not overlap.
+#[inline(never)]
+#[export]
+pub unsafe extern "C" fn ucs2_strscpy(
+    dst: *mut bindings::ucs2_char_t,
+    src: *const bindings::ucs2_char_t,
+    count: usize,
+) -> isize {
+    if count == 0 || count > (i32::MAX as usize) / UCS2_BYTES {
+        return E2BIG_ISIZE;
+    }
+
+    let mut res = 0usize;
+    while res < count {
+        // SAFETY: `res < count`, so the source read is within the upstream
+        // scan contract and the destination write is inside the sized buffer.
+        let c = unsafe { read_ucs2(src.add(res)) };
+        // SAFETY: same in-bound destination position.
+        unsafe { write_ucs2(dst.add(res), c) };
+        if c == 0 {
+            return res as isize;
+        }
+        res = res.wrapping_add(1);
+    }
+
+    // SAFETY: `count` is nonzero after the initial rejection, and the loop
+    // copied exactly `count` characters without finding NUL.
+    unsafe { write_ucs2(dst.add(count.wrapping_sub(1)), 0) };
+    E2BIG_ISIZE
+}
+
+/// Compare two UCS-2 strings for at most `len` characters.
+///
+/// # Safety
+///
+/// Upstream ABI contract: both cursors are readable through the first
+/// inequality/NUL or through `len` characters.
+#[inline(never)]
+#[export]
+pub unsafe extern "C" fn ucs2_strncmp(
+    mut a: *const bindings::ucs2_char_t,
+    mut b: *const bindings::ucs2_char_t,
+    mut len: usize,
+) -> c_int {
+    loop {
+        if len == 0 {
+            return 0;
+        }
+
+        // SAFETY: the nonzero remaining length is exactly the upstream
+        // readability contract for both current characters.
+        let av = unsafe { read_ucs2(a) };
+        let bv = unsafe { read_ucs2(b) };
+        if av < bv {
+            return -1;
+        }
+        if av > bv {
+            return 1;
+        }
+        if av == 0 {
+            return 0;
+        }
+
+        // SAFETY: after equal nonzero characters, both cursors advance in the
+        // same way as upstream's post-incrementing pointers.
+        a = unsafe { a.add(1) };
+        b = unsafe { b.add(1) };
+        len = len.wrapping_sub(1);
+    }
+}
+
+/// Return the number of UTF-8 bytes needed for a UCS-2 string, excluding NUL.
+///
+/// # Safety
+///
+/// Upstream ABI contract: `src` is a readable NUL-terminated UCS-2 string.
+#[inline(never)]
+#[export]
+pub unsafe extern "C" fn ucs2_utf8size(src: *const bindings::ucs2_char_t) -> c_ulong {
+    let mut i = 0usize;
+    let mut j: c_ulong = 0;
+
+    loop {
+        // SAFETY: the loop stops at the first NUL; every indexed character
+        // read before that is within the upstream NUL-terminated string
+        // contract.  This single temporary is upstream's per-iteration load.
+        let c = unsafe { read_ucs2(src.add(i)) };
+        if c == 0 {
+            break;
+        }
+        if c >= 0x800 {
+            j = j.wrapping_add(3);
+        } else if c >= 0x80 {
+            j = j.wrapping_add(2);
+        } else {
+            j = j.wrapping_add(1);
+        }
+        i = i.wrapping_add(1);
+    }
+
+    j
+}
+
+/// Convert whole UCS-2 characters to UTF-8 within a byte budget.
+///
+/// # Safety
+///
+/// Upstream ABI contract: `src` is readable through its NUL or the initial
+/// `maxlength` strnlen bound, and `dest` has at least the bytes that this
+/// function elects to write under that same budget.  Buffers do not overlap.
+#[inline(never)]
+#[export]
+pub unsafe extern "C" fn ucs2_as_utf8(
+    dest: *mut u8,
+    src: *const bindings::ucs2_char_t,
+    mut maxlength: c_ulong,
+) -> c_ulong {
+    let mut i = 0u32;
+    let mut j: c_ulong = 0;
+    // SAFETY: this is upstream's exact initial bound, even though `maxlength`
+    // is a byte budget rather than a character count.
+    let limit = unsafe { ucs2_strnlen(src, maxlength as usize) };
+
+    while maxlength != 0 && (i as c_ulong) < limit {
+        // SAFETY: `i < limit`, so this is one of the characters scanned by the
+        // initial upstream strnlen bound.
+        let c = unsafe { read_ucs2(src.add(i as usize)) };
+
+        if c >= 0x800 {
+            if maxlength < 3 {
+                break;
+            }
+            maxlength = maxlength.wrapping_sub(3);
+
+            let first = (0xe0u16 | ((c & 0xf000) >> 12)) as u8;
+            let second = (0x80u16 | ((c & 0x0fc0) >> 6)) as u8;
+            let third = (0x80u16 | (c & 0x003f)) as u8;
+            // SAFETY: the remaining-byte budget was at least three and the
+            // caller provides the corresponding writable output storage.
+            unsafe {
+                core::ptr::write(dest.add(j as usize), first);
+                j = j.wrapping_add(1);
+                core::ptr::write(dest.add(j as usize), second);
+                j = j.wrapping_add(1);
+                core::ptr::write(dest.add(j as usize), third);
+                j = j.wrapping_add(1);
+            }
+        } else if c >= 0x80 {
+            if maxlength < 2 {
+                break;
+            }
+            maxlength = maxlength.wrapping_sub(2);
+
+            let first = (0xc0u16 | ((c & 0x07c0) >> 6)) as u8;
+            let second = (0x80u16 | (c & 0x003f)) as u8;
+            // SAFETY: the remaining-byte budget was at least two and the
+            // caller provides the corresponding writable output storage.
+            unsafe {
+                core::ptr::write(dest.add(j as usize), first);
+                j = j.wrapping_add(1);
+                core::ptr::write(dest.add(j as usize), second);
+                j = j.wrapping_add(1);
+            }
+        } else {
+            maxlength = maxlength.wrapping_sub(1);
+            // SAFETY: the loop condition proved a nonzero byte budget and the
+            // caller provides that writable output storage.
+            unsafe {
+                core::ptr::write(dest.add(j as usize), (c & 0x7f) as u8);
+                j = j.wrapping_add(1);
+            }
+        }
+
+        i = i.wrapping_add(1);
+    }
+
+    if maxlength != 0 {
+        // SAFETY: the loop never emits more than the byte budget; when budget
+        // remains, the NUL byte position is writable under the upstream contract.
+        unsafe { core::ptr::write(dest.add(j as usize), 0) };
+    }
+    j
+}
+
+// `.modinfo` is allocated module surface in upstream even when a configuration
+// links this object built-in.  Emit the same three strings in oracle order.
 core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".globl ucs2_strnlen",
-    ".type ucs2_strnlen,@function",
-    "ucs2_strnlen:",
-    ".size ucs2_strnlen,0x18",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x48,0x39,0xf0,0x74,0x0c,0x66,0x83,0x3c,0x47,0x00",
-    ".byte 0x74,0x05,0x48,0xff,0xc0,0xeb,0xef,0xc3,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl ucs2_strlen",
-    ".type ucs2_strlen,@function",
-    "ucs2_strlen:",
-    ".size ucs2_strlen,0xa",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x83,0xce,0xff,0xeb,0xd6,0x66,0x0f,0x1f,0x44,0x00,0x00",
-    ".globl ucs2_strsize",
-    ".type ucs2_strsize,@function",
-    "ucs2_strsize:",
-    ".size ucs2_strsize,0x10",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xd1,0xee,0xe8,0x00,0x00,0x00,0x00,0x48,0x01,0xc0,0xc3",
-    ".globl ucs2_strncmp",
-    ".type ucs2_strncmp,@function",
-    "ucs2_strncmp:",
-    ".size ucs2_strncmp,0x35",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x48,0x39,0xc2,0x74,0x1d,0x66,0x8b,0x0c,0x47,0x66",
-    ".byte 0x44,0x8b,0x04,0x46,0x66,0x44,0x39,0xc1,0x72,0x11,0x66,0x41,0x39,0xc8,0x72,0x0f",
-    ".byte 0x48,0xff,0xc0,0x66,0x85,0xc9,0x75,0xde,0x31,0xc0,0xc3,0x83,0xc8,0xff,0xc3,0xb8",
-    ".byte 0x01,0x00,0x00,0x00,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl ucs2_utf8size",
-    ".type ucs2_utf8size,@function",
-    "ucs2_utf8size:",
-    ".size ucs2_utf8size,0x31",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x66,0x8b,0x17,0x66,0x85,0xd2,0x74,0x22,0x66,0x81",
-    ".byte 0xfa,0xff,0x07,0x76,0x06,0x48,0x83,0xc0,0x03,0xeb,0x0f,0x66,0x83,0xfa,0x7f,0x76",
-    ".byte 0x06,0x48,0x83,0xc0,0x02,0xeb,0x03,0x48,0xff,0xc0,0x48,0x83,0xc7,0x02,0xeb,0xd6",
-    ".byte 0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
-    ".globl ucs2_as_utf8",
-    ".type ucs2_as_utf8,@function",
-    "ucs2_as_utf8:",
-    ".size ucs2_as_utf8,0xb2",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x49,0x89,0xf8,0x48,0x89,0xf7,0x48,0x89,0xd6,0x31,0xc9,0xe8",
-    ".byte 0x00,0x00,0x00,0x00,0x45,0x31,0xd2,0x49,0x89,0xc1,0x48,0x85,0xf6,0x0f,0x84,0x8b",
-    ".byte 0x00,0x00,0x00,0x44,0x89,0xd0,0x4c,0x39,0xc8,0x73,0x7e,0x66,0x8b,0x04,0x47,0x66",
-    ".byte 0x3d,0xff,0x07,0x76,0x31,0x48,0x83,0xfe,0x02,0x76,0x6e,0x89,0xc2,0x4c,0x8d,0x59",
-    ".byte 0x02,0x48,0x83,0xee,0x03,0x66,0xc1,0xea,0x0c,0x83,0xca,0xe0,0x41,0x88,0x14,0x08",
-    ".byte 0x89,0xc2,0xc1,0xea,0x06,0x83,0xe2,0x3f,0x83,0xca,0x80,0x41,0x88,0x54,0x08,0x01",
-    ".byte 0x48,0x83,0xc1,0x03,0xeb,0x25,0x66,0x83,0xf8,0x7f,0x76,0x2b,0x48,0x83,0xfe,0x01",
-    ".byte 0x74,0x37,0x0f,0xb7,0xd0,0x4c,0x8d,0x59,0x01,0x48,0x83,0xee,0x02,0xc1,0xfa,0x06",
-    ".byte 0x83,0xca,0xc0,0x41,0x88,0x14,0x08,0x48,0x83,0xc1,0x02,0x83,0xe0,0x3f,0x83,0xc8",
-    ".byte 0x80,0x43,0x88,0x04,0x18,0xeb,0x0a,0x41,0x88,0x04,0x08,0x48,0xff,0xce,0x48,0xff",
-    ".byte 0xc1,0x41,0xff,0xc2,0xe9,0x71,0xff,0xff,0xff,0x41,0xc6,0x04,0x08,0x00,0x48,0x89",
-    ".byte 0xc8,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
-    ".globl ucs2_strscpy",
-    ".type ucs2_strscpy,@function",
-    "ucs2_strscpy:",
-    ".size ucs2_strscpy,0x36",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8d,0x42,0xff,0x48,0x3d,0xfe,0xff,0xff,0x3f,0x77,0x1e",
-    ".byte 0x31,0xc0,0x66,0x8b,0x0c,0x46,0x66,0x89,0x0c,0x47,0x66,0x85,0xc9,0x74,0x16,0x48",
-    ".byte 0xff,0xc0,0x48,0x39,0xd0,0x75,0xeb,0x66,0xc7,0x44,0x47,0xfe,0x00,0x00,0x48,0xc7",
-    ".byte 0xc0,0xf9,0xff,0xff,0xff,0xc3",
-    ".reloc 0x38,R_X86_64_PLT32,ucs2_strnlen-0x4",
-    ".reloc 0xd0,R_X86_64_PLT32,ucs2_strnlen-0x4",
-    ".popsection",
+    ".section \".modinfo\", \"a\"",
+    ".asciz \"ucs2_string.license=GPL v2\"",
+    ".asciz \"ucs2_string.file=lib/ucs2_string\"",
+    ".asciz \"ucs2_string.description=UCS2 string handling\"",
+    ".previous",
 );
 
+// Upstream plain export order: ucs2_strnlen, ucs2_strlen, ucs2_strsize,
+// ucs2_strscpy, ucs2_strncmp, ucs2_utf8size, ucs2_as_utf8.  One assembly item
+// preserves count, license bytes, and record order exactly.
+#[cfg(target_pointer_width = "64")]
 core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
+    ".section \".export_symbol\", \"a\"",
     "__export_symbol_ucs2_strnlen:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 8",
+    ".quad ucs2_strnlen",
     "__export_symbol_ucs2_strlen:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 8",
+    ".quad ucs2_strlen",
     "__export_symbol_ucs2_strsize:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 8",
+    ".quad ucs2_strsize",
     "__export_symbol_ucs2_strscpy:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 8",
+    ".quad ucs2_strscpy",
     "__export_symbol_ucs2_strncmp:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 8",
+    ".quad ucs2_strncmp",
     "__export_symbol_ucs2_utf8size:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 8",
+    ".quad ucs2_utf8size",
     "__export_symbol_ucs2_as_utf8:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,ucs2_strnlen+0x0",
-    ".reloc 0x18,R_X86_64_64,ucs2_strlen+0x0",
-    ".reloc 0x28,R_X86_64_64,ucs2_strsize+0x0",
-    ".reloc 0x38,R_X86_64_64,ucs2_strscpy+0x0",
-    ".reloc 0x48,R_X86_64_64,ucs2_strncmp+0x0",
-    ".reloc 0x58,R_X86_64_64,ucs2_utf8size+0x0",
-    ".reloc 0x68,R_X86_64_64,ucs2_as_utf8+0x0",
-    ".popsection",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 8",
+    ".quad ucs2_as_utf8",
+    ".previous",
 );
 
+#[cfg(not(target_pointer_width = "64"))]
 core::arch::global_asm!(
-    ".pushsection .modinfo,\"a\",@progbits",
-    ".type __UNIQUE_ID_modinfo_224,@object",
-    "__UNIQUE_ID_modinfo_224:",
-    ".size __UNIQUE_ID_modinfo_224,0x1b",
-    ".byte 0x75,0x63,0x73,0x32,0x5f,0x73,0x74,0x72,0x69,0x6e,0x67,0x2e,0x6c,0x69,0x63,0x65",
-    ".byte 0x6e,0x73,0x65,0x3d,0x47,0x50,0x4c,0x20,0x76,0x32,0x00",
-    ".type __UNIQUE_ID_modinfo_223,@object",
-    "__UNIQUE_ID_modinfo_223:",
-    ".size __UNIQUE_ID_modinfo_223,0x21",
-    ".byte 0x75,0x63,0x73,0x32,0x5f,0x73,0x74,0x72,0x69,0x6e,0x67,0x2e,0x66,0x69,0x6c,0x65",
-    ".byte 0x3d,0x6c,0x69,0x62,0x2f,0x75,0x63,0x73,0x32,0x5f,0x73,0x74,0x72,0x69,0x6e,0x67",
-    ".byte 0x00",
-    ".type __UNIQUE_ID_modinfo_222,@object",
-    "__UNIQUE_ID_modinfo_222:",
-    ".size __UNIQUE_ID_modinfo_222,0x2d",
-    ".byte 0x75,0x63,0x73,0x32,0x5f,0x73,0x74,0x72,0x69,0x6e,0x67,0x2e,0x64,0x65,0x73,0x63",
-    ".byte 0x72,0x69,0x70,0x74,0x69,0x6f,0x6e,0x3d,0x55,0x43,0x53,0x32,0x20,0x73,0x74,0x72",
-    ".byte 0x69,0x6e,0x67,0x20,0x68,0x61,0x6e,0x64,0x6c,0x69,0x6e,0x67,0x00",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_ucs2_as_utf8_221,@object",
-    "__UNIQUE_ID_addressable_ucs2_as_utf8_221:",
-    ".size __UNIQUE_ID_addressable_ucs2_as_utf8_221,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_ucs2_utf8size_220,@object",
-    "__UNIQUE_ID_addressable_ucs2_utf8size_220:",
-    ".size __UNIQUE_ID_addressable_ucs2_utf8size_220,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_ucs2_strncmp_219,@object",
-    "__UNIQUE_ID_addressable_ucs2_strncmp_219:",
-    ".size __UNIQUE_ID_addressable_ucs2_strncmp_219,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_ucs2_strscpy_218,@object",
-    "__UNIQUE_ID_addressable_ucs2_strscpy_218:",
-    ".size __UNIQUE_ID_addressable_ucs2_strscpy_218,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_ucs2_strsize_217,@object",
-    "__UNIQUE_ID_addressable_ucs2_strsize_217:",
-    ".size __UNIQUE_ID_addressable_ucs2_strsize_217,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_ucs2_strlen_216,@object",
-    "__UNIQUE_ID_addressable_ucs2_strlen_216:",
-    ".size __UNIQUE_ID_addressable_ucs2_strlen_216,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_ucs2_strnlen_215,@object",
-    "__UNIQUE_ID_addressable_ucs2_strnlen_215:",
-    ".size __UNIQUE_ID_addressable_ucs2_strnlen_215,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,ucs2_as_utf8+0x0",
-    ".reloc 0x8,R_X86_64_64,ucs2_utf8size+0x0",
-    ".reloc 0x10,R_X86_64_64,ucs2_strncmp+0x0",
-    ".reloc 0x18,R_X86_64_64,ucs2_strscpy+0x0",
-    ".reloc 0x20,R_X86_64_64,ucs2_strsize+0x0",
-    ".reloc 0x28,R_X86_64_64,ucs2_strlen+0x0",
-    ".reloc 0x30,R_X86_64_64,ucs2_strnlen+0x0",
-    ".popsection",
+    ".section \".export_symbol\", \"a\"",
+    "__export_symbol_ucs2_strnlen:",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 4",
+    ".long ucs2_strnlen",
+    "__export_symbol_ucs2_strlen:",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 4",
+    ".long ucs2_strlen",
+    "__export_symbol_ucs2_strsize:",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 4",
+    ".long ucs2_strsize",
+    "__export_symbol_ucs2_strscpy:",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 4",
+    ".long ucs2_strscpy",
+    "__export_symbol_ucs2_strncmp:",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 4",
+    ".long ucs2_strncmp",
+    "__export_symbol_ucs2_utf8size:",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 4",
+    ".long ucs2_utf8size",
+    "__export_symbol_ucs2_as_utf8:",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 4",
+    ".long ucs2_as_utf8",
+    ".previous",
 );

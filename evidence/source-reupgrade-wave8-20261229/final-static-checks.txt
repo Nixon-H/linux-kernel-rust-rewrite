@@ -1,0 +1,55 @@
+vmlinux semantic unit symbols:
+ffffffff812e63f8 T atomic_dec_and_lock
+ffffffff812e6394 T _atomic_dec_and_lock_irqsave
+ffffffff812e63f8 T atomic_dec_and_raw_lock
+ffffffff812e6394 T _atomic_dec_and_raw_lock_irqsave
+ffffffff811ec2c0 T __ioread32_copy
+ffffffff811ec2df T __iowrite64_copy
+ffffffff8118cb28 T lockref_get
+ffffffff8118cb72 T lockref_get_not_dead
+ffffffff8118cbda T lockref_get_not_zero
+ffffffff8118cc48 T lockref_mark_dead
+ffffffff8118cc5d T lockref_put_or_lock
+ffffffff8118ccc2 T lockref_put_return
+
+vmlinux ucs2 semantic symbols (expected absent because CONFIG_UCS2_STRING unset):
+none
+
+converted-object undefined symbols:
+-- lockref
+                   U _raw_spin_lock
+                   U _raw_spin_unlock
+-- dec_and_lock
+                   U _raw_spin_lock
+                   U _raw_spin_lock_irqsave
+                   U _raw_spin_unlock
+                   U _raw_spin_unlock_irqrestore
+-- ucs2_string
+-- iomap_copy
+
+converted-object rust_helper/panic/core/contamination scan:
+-- lockref
+  none
+-- dec_and_lock
+  none
+-- ucs2_string
+  none
+-- iomap_copy
+  none
+
+native synchronization/access instruction spot check:
+-- lockref lock cmpxchg count
+5
+-- dec_and_lock lock cmpxchg count
+2
+-- dec_and_lock lock decl count
+2
+-- iomap standalone fence/LOCK instruction count
+0
+
+system-level legacy unused helper residue (not referenced by converted objects):
+ffffffff8117e530 T rust_helper_lockref_assert_spin_locked
+ffffffff8117e4f0 T rust_helper_lockref_read_lock_count
+ffffffff8117e500 T rust_helper_lockref_spin_value_unlocked
+ffffffff8117e510 T rust_helper_lockref_try_cmpxchg64_relaxed
+note: these four exported helpers come from legacy rust/helpers/lockref.c migration infrastructure, remain linked in the broader Rust helper object population, and are intentionally documented rather than falsely claimed absent system-wide. The converted objects have zero relocations or references to them.

@@ -1,0 +1,29 @@
+STRESS_INITRAMFS_ALIVE
+STRESS_SKIP mount_proc reason=procfs_unavailable
+STRESS_SKIP mount_sysfs reason=sysfs_unavailable
+STRESS_INFO mount_tmpfs status=mounted
+STRESS_INFO harness mode=soak requested_smp=2 memory_mb=512 timeout_s=360 soak_seconds=240 fs_backend=tmpfs
+STRESS_BEGIN cpureport
+STRESS_PASS cpureport affinity_cpus=2 sysconf_cpus=2 sysfs_online=unavailable
+STRESS_END cpureport rc=0
+STRESS_BEGIN mixedsoak
+STRESS_INFO mixedsoak implementation=processes reason=futex_unavailable
+STRESS_INFO mixedsoak_progress elapsed_ms=15003 errors=0 mmap_ops=966678 file_ops=115377 syscall_ops=238528 sched_ops=6507245 forks=3602 pipes=180
+STRESS_INFO mixedsoak_progress elapsed_ms=30003 errors=0 mmap_ops=1942481 file_ops=231539 syscall_ops=478528 sched_ops=6611545 forks=7215 pipes=360
+STRESS_INFO mixedsoak_progress elapsed_ms=45003 errors=0 mmap_ops=2922766 file_ops=347593 syscall_ops=718528 sched_ops=6715890 forks=10819 pipes=540
+STRESS_INFO mixedsoak_progress elapsed_ms=60003 errors=0 mmap_ops=3904129 file_ops=463586 syscall_ops=958528 sched_ops=6820265 forks=14424 pipes=721
+STRESS_INFO mixedsoak_progress elapsed_ms=75003 errors=0 mmap_ops=4889302 file_ops=580460 syscall_ops=1198528 sched_ops=6924525 forks=18022 pipes=901
+STRESS_INFO mixedsoak_progress elapsed_ms=90003 errors=0 mmap_ops=5876110 file_ops=697497 syscall_ops=1438528 sched_ops=7028890 forks=21625 pipes=1081
+STRESS_INFO mixedsoak_progress elapsed_ms=105003 errors=0 mmap_ops=6861969 file_ops=813504 syscall_ops=1678528 sched_ops=7133240 forks=25246 pipes=1262
+STRESS_INFO mixedsoak_progress elapsed_ms=120003 errors=0 mmap_ops=7851184 file_ops=930477 syscall_ops=1918528 sched_ops=7237650 forks=28852 pipes=1442
+STRESS_INFO mixedsoak_progress elapsed_ms=135003 errors=0 mmap_ops=8826412 file_ops=1046473 syscall_ops=2158528 sched_ops=7341995 forks=32460 pipes=1623
+STRESS_INFO mixedsoak_progress elapsed_ms=150003 errors=0 mmap_ops=9816763 file_ops=1163885 syscall_ops=2398464 sched_ops=7446430 forks=36073 pipes=1803
+STRESS_INFO mixedsoak_progress elapsed_ms=165003 errors=0 mmap_ops=10800822 file_ops=1280595 syscall_ops=2638528 sched_ops=7550680 forks=39683 pipes=1984
+STRESS_INFO mixedsoak_progress elapsed_ms=180003 errors=0 mmap_ops=11785498 file_ops=1397198 syscall_ops=2878464 sched_ops=7655000 forks=43302 pipes=2165
+STRESS_INFO mixedsoak_progress elapsed_ms=195003 errors=0 mmap_ops=12770463 file_ops=1514101 syscall_ops=3118464 sched_ops=7759390 forks=46913 pipes=2345
+STRESS_INFO mixedsoak_progress elapsed_ms=210003 errors=0 mmap_ops=13751641 file_ops=1630726 syscall_ops=3358464 sched_ops=7863740 forks=50528 pipes=2526
+STRESS_INFO mixedsoak_progress elapsed_ms=225003 errors=0 mmap_ops=14733586 file_ops=1747120 syscall_ops=3598528 sched_ops=7968075 forks=54160 pipes=2708
+STRESS_PASS mixedsoak implementation=processes duration_s=240 mmap_ops=15722799 file_ops=1864426 syscall_ops=3838464 sched_ops=8072470 sched_increments=8072470 forks=57775 pipes=2888 elapsed_ms=240003
+STRESS_END mixedsoak rc=0
+STRESS_INFO final_uptime uptime=
+STRESS_BATTERY_COMPLETE tests=2 failures=0 mode=soak

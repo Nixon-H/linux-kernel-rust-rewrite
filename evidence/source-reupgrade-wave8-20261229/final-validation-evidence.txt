@@ -1,0 +1,93 @@
+wave-8 final build/boot/SMP-soak evidence
+=========================================
+
+Scope note
+----------
+
+The files in this section were collected against the exact final four-unit
+kernel whose bzImage sha256 is:
+
+96c85dff71e8bf99e158278ca66e4bef0d4e11f3b69ccf5815d4d9090f3dac07
+
+That image contains the final genuine `lockref_rust.o`,
+`dec_and_lock_rust.o`, and `iomap_copy_rust.o` in their config-selected
+archive/vmlinux positions.  `ucs2_string_rust.o` was built as a direct object
+for validation but is not linked because `CONFIG_UCS2_STRING` is absent/unset
+in the validated population; no population-runtime execution claim is made for
+ucs2.  Earlier sync-only object evidence is retained under `sync-only-*` names
+and is not presented as final four-unit runtime evidence.
+
+Build
+-----
+
+`final-kernel-build.log` records the post-integration incremental build
+completing with rc 0 and `Kernel: arch/x86/boot/bzImage is ready (#193)`.  The
+only diagnostic is the pre-existing benign objtool line
+`file already has .ibt_endbr_seal, skipping`.  Because ucs2 is config-inactive
+the final archive build recompiles/links `iomap_copy_rust.o`; ucs2's direct
+object build is separately recorded in `ucs2-direct-target-build.log` with rc
+0.  Final hashes are in `final-hashes.txt`.
+
+Final population boot
+---------------------
+
+Raw/audit artifacts: `boot-final.log`, `boot-final.rc`, `boot-final.audit`.
+
+Audit result:
+
+QEMU_AUDIT qemu_rc=124 initramfs_alive=1 initramfs_tests_complete=1 \
+  top_level_ok_suites=88 kunit_pass=651 kunit_fail=0 kunit_skip=7 kunit_total=658
+QEMU_FAILURE_PATTERNS Kernel panic:0 BUG::0 WARNING::0 Oops:0 not ok:0 \
+  Call Trace:0 RIP::0 general protection:0
+
+The outer qemu rc 124 is the harness timeout after both initramfs completion
+markers were reached; it is the established baseline-boot success shape, not a
+kernel failure.  `boot-final.rc` is the audit harness rc 0.
+
+Final two-CPU 240-second soak
+-----------------------------
+
+Raw/audit artifacts: `stress-soak-final.log`, `stress-soak-final.rc`,
+`stress-soak-final.stress.log`, `stress-soak-final.audit`.
+
+Audit result:
+
+STRESS_AUDIT status=PASS qemu_rc=0 elapsed_seconds=268 mode=soak \
+  tests_started=2 stress_pass_lines=2 stress_fail_lines=0 stress_skip_lines=2 \
+  unique_passed_tests=2 unique_failed_tests=0 battery_complete=1 \
+  battery_tests=2 battery_failures=0 initramfs_alive=1 activated_cpus=2 \
+  cpureport_affinity=2 cpureport_sysconf=2 clean_shutdown=1 kernel_anomaly_lines=0
+STRESS_AUDIT_KUNIT top_level_ok_suites=88 pass=651 fail=0 skip=7 total=658
+STRESS_AUDIT_KERNEL_PATTERNS kernel_panic:0 bug:0 warning:0 oops:0 \
+  kunit_not_ok:0 call_trace:0 rip:0 general_protection:0 rcu_stall:0 \
+  hung_task:0 soft_lockup:0 hard_lockup:0 null_pointer:0 unable_to_handle:0 \
+  oom:0 oom_kill:0 memory_corruption:0
+
+Mixed-soak completion line:
+
+STRESS_PASS mixedsoak implementation=processes duration_s=240 \
+  mmap_ops=15722799 file_ops=1864426 syscall_ops=3838464 sched_ops=8072470 \
+  sched_increments=8072470 forks=57775 pipes=2888 elapsed_ms=240003
+
+The two harness skips are procfs/sysfs mount unavailability in the minimal
+initramfs, not kernel-test failures.  The stress image activated two CPUs and
+cleanly shut down after completing the battery.
+
+Differential reproduction status
+--------------------------------
+
+After final source/bookkeeping state was in place, all four host reproduction
+scripts were rerun successfully with rc 0 and empty stderr.  See
+`differential-methodology.txt` for final output, concurrency interpretation,
+and host-harness limits.
+
+Unit-level runtime interpretation
+---------------------------------
+
+- lockref: config-active, linked, boot-validated, and SMP-soak validated.
+- dec_and_lock: config-active, linked, boot-validated, and SMP-soak validated.
+- iomap_copy: config-active (`CONFIG_HAS_IOMEM=y`/`CONFIG_64BIT=y` active
+  composition), linked, boot-validated, and SMP-soak validated.
+- ucs2_string: config-inactive because `CONFIG_UCS2_STRING` is absent/unset;
+  direct object/interface/differential evidence only, with no boot execution
+  claim.

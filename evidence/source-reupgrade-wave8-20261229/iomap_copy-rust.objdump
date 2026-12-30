@@ -1,0 +1,31 @@
+
+/home/nixon/kernel-build-env/build/lib/iomap_copy_rust.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <__ioread32_copy>:
+   0:	f3 0f 1e fa          	endbr64
+   4:	48 85 d2             	test   %rdx,%rdx
+   7:	74 15                	je     1e <__ioread32_copy+0x1e>
+   9:	48 8d 04 96          	lea    (%rsi,%rdx,4),%rax
+   d:	8b 0e                	mov    (%rsi),%ecx
+   f:	89 0f                	mov    %ecx,(%rdi)
+  11:	48 83 c6 04          	add    $0x4,%rsi
+  15:	48 83 c7 04          	add    $0x4,%rdi
+  19:	48 39 c6             	cmp    %rax,%rsi
+  1c:	72 ef                	jb     d <__ioread32_copy+0xd>
+  1e:	c3                   	ret
+
+000000000000001f <__iowrite64_copy>:
+  1f:	f3 0f 1e fa          	endbr64
+  23:	48 85 d2             	test   %rdx,%rdx
+  26:	74 17                	je     3f <__iowrite64_copy+0x20>
+  28:	48 8d 04 d6          	lea    (%rsi,%rdx,8),%rax
+  2c:	48 8b 0e             	mov    (%rsi),%rcx
+  2f:	48 89 0f             	mov    %rcx,(%rdi)
+  32:	48 83 c6 08          	add    $0x8,%rsi
+  36:	48 83 c7 08          	add    $0x8,%rdi
+  3a:	48 39 c6             	cmp    %rax,%rsi
+  3d:	72 ed                	jb     2c <__iowrite64_copy+0xd>
+  3f:	c3                   	ret

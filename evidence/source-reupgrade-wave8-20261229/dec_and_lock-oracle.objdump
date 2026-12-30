@@ -1,0 +1,143 @@
+
+/home/nixon/kernel-build-env/build/lib/dec_and_lock.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <atomic_dec_and_lock>:
+   0:	endbr64
+   4:	push   %rbp
+   5:	mov    %rsi,%rbp
+   8:	push   %rbx
+   9:	mov    %rdi,%rbx
+   c:	push   %rcx
+   d:	mov    (%rdi),%eax
+   f:	cmp    $0x1,%eax
+  12:	je     1f <atomic_dec_and_lock+0x1f>
+  14:	lea    -0x1(%rax),%edx
+  17:	lock cmpxchg %edx,(%rbx)
+  1b:	je     3c <atomic_dec_and_lock+0x3c>
+  1d:	jmp    f <atomic_dec_and_lock+0xf>
+  1f:	mov    %rbp,%rdi
+  22:	mov    %eax,0x4(%rsp)
+  26:	call   2b <atomic_dec_and_lock+0x2b>
+			27: R_X86_64_PLT32	_raw_spin_lock-0x4
+  2b:	lock decl (%rbx)
+  2e:	mov    0x4(%rsp),%eax
+  32:	je     3e <atomic_dec_and_lock+0x3e>
+  34:	mov    %rbp,%rdi
+  37:	call   3c <atomic_dec_and_lock+0x3c>
+			38: R_X86_64_PLT32	_raw_spin_unlock-0x4
+  3c:	xor    %eax,%eax
+  3e:	pop    %rdx
+  3f:	pop    %rbx
+  40:	pop    %rbp
+  41:	ret
+  42:	data16 cs nopw 0x0(%rax,%rax,1)
+  4d:	nopl   (%rax)
+
+0000000000000050 <_atomic_dec_and_lock_irqsave>:
+  50:	endbr64
+  54:	push   %r13
+  56:	mov    %rdx,%r13
+  59:	push   %r12
+  5b:	mov    %rsi,%r12
+  5e:	push   %rbp
+  5f:	mov    %rdi,%rbp
+  62:	push   %rbx
+  63:	mov    (%rdi),%ebx
+  65:	cmp    $0x1,%ebx
+  68:	je     7a <_atomic_dec_and_lock_irqsave+0x2a>
+  6a:	lea    -0x1(%rbx),%edx
+  6d:	mov    %ebx,%eax
+  6f:	lock cmpxchg %edx,0x0(%rbp)
+  74:	mov    %eax,%ebx
+  76:	je     98 <_atomic_dec_and_lock_irqsave+0x48>
+  78:	jmp    65 <_atomic_dec_and_lock_irqsave+0x15>
+  7a:	mov    %r12,%rdi
+  7d:	call   82 <_atomic_dec_and_lock_irqsave+0x32>
+			7e: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+  82:	mov    %rax,0x0(%r13)
+  86:	lock decl 0x0(%rbp)
+  8a:	je     9a <_atomic_dec_and_lock_irqsave+0x4a>
+  8c:	mov    0x0(%r13),%rsi
+  90:	mov    %r12,%rdi
+  93:	call   98 <_atomic_dec_and_lock_irqsave+0x48>
+			94: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+  98:	xor    %ebx,%ebx
+  9a:	mov    %ebx,%eax
+  9c:	pop    %rbx
+  9d:	pop    %rbp
+  9e:	pop    %r12
+  a0:	pop    %r13
+  a2:	ret
+  a3:	data16 cs nopw 0x0(%rax,%rax,1)
+  ae:	xchg   %ax,%ax
+
+00000000000000b0 <atomic_dec_and_raw_lock>:
+  b0:	endbr64
+  b4:	push   %rbp
+  b5:	mov    %rsi,%rbp
+  b8:	push   %rbx
+  b9:	mov    %rdi,%rbx
+  bc:	push   %rcx
+  bd:	mov    (%rdi),%eax
+  bf:	cmp    $0x1,%eax
+  c2:	je     cf <atomic_dec_and_raw_lock+0x1f>
+  c4:	lea    -0x1(%rax),%edx
+  c7:	lock cmpxchg %edx,(%rbx)
+  cb:	je     ec <atomic_dec_and_raw_lock+0x3c>
+  cd:	jmp    bf <atomic_dec_and_raw_lock+0xf>
+  cf:	mov    %rbp,%rdi
+  d2:	mov    %eax,0x4(%rsp)
+  d6:	call   db <atomic_dec_and_raw_lock+0x2b>
+			d7: R_X86_64_PLT32	_raw_spin_lock-0x4
+  db:	lock decl (%rbx)
+  de:	mov    0x4(%rsp),%eax
+  e2:	je     ee <atomic_dec_and_raw_lock+0x3e>
+  e4:	mov    %rbp,%rdi
+  e7:	call   ec <atomic_dec_and_raw_lock+0x3c>
+			e8: R_X86_64_PLT32	_raw_spin_unlock-0x4
+  ec:	xor    %eax,%eax
+  ee:	pop    %rdx
+  ef:	pop    %rbx
+  f0:	pop    %rbp
+  f1:	ret
+  f2:	data16 cs nopw 0x0(%rax,%rax,1)
+  fd:	nopl   (%rax)
+
+0000000000000100 <_atomic_dec_and_raw_lock_irqsave>:
+ 100:	endbr64
+ 104:	push   %r13
+ 106:	mov    %rdx,%r13
+ 109:	push   %r12
+ 10b:	mov    %rsi,%r12
+ 10e:	push   %rbp
+ 10f:	mov    %rdi,%rbp
+ 112:	push   %rbx
+ 113:	mov    (%rdi),%ebx
+ 115:	cmp    $0x1,%ebx
+ 118:	je     12a <_atomic_dec_and_raw_lock_irqsave+0x2a>
+ 11a:	lea    -0x1(%rbx),%edx
+ 11d:	mov    %ebx,%eax
+ 11f:	lock cmpxchg %edx,0x0(%rbp)
+ 124:	mov    %eax,%ebx
+ 126:	je     148 <_atomic_dec_and_raw_lock_irqsave+0x48>
+ 128:	jmp    115 <_atomic_dec_and_raw_lock_irqsave+0x15>
+ 12a:	mov    %r12,%rdi
+ 12d:	call   132 <_atomic_dec_and_raw_lock_irqsave+0x32>
+			12e: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+ 132:	mov    %rax,0x0(%r13)
+ 136:	lock decl 0x0(%rbp)
+ 13a:	je     14a <_atomic_dec_and_raw_lock_irqsave+0x4a>
+ 13c:	mov    0x0(%r13),%rsi
+ 140:	mov    %r12,%rdi
+ 143:	call   148 <_atomic_dec_and_raw_lock_irqsave+0x48>
+			144: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+ 148:	xor    %ebx,%ebx
+ 14a:	mov    %ebx,%eax
+ 14c:	pop    %rbx
+ 14d:	pop    %rbp
+ 14e:	pop    %r12
+ 150:	pop    %r13
+ 152:	ret

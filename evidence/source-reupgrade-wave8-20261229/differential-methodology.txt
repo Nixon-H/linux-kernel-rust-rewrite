@@ -1,0 +1,65 @@
+wave-8 differential methodology and final rerun
+===============================================
+
+All four reproduction scripts were rerun after the final source/bookkeeping
+state was in place.  Each script compiles the current canonical genuine Rust
+source with `tools/compile_genuine_port.py`, renames the pristine GCC oracle
+symbols with objcopy, co-links oracle and Rust into a host executable, and
+returns nonzero if any recorded comparison fails.  All four rerun rc values
+are zero and all stderr files are empty.
+
+Final rerun output
+------------------
+
+lockref:
+  checks=228477 failures=0 concurrent_get_final oracle=240007 rust=240007
+  mixed_final oracle=181 rust=234 mixed_successful_puts oracle=139820 rust=139767
+
+dec_and_lock:
+  checks=128254 failures=0 concurrent_final=2
+
+ucs2_string:
+  checks=585912 failures=0
+
+iomap_copy:
+  checks=428701 failures=0
+
+Concurrency interpretation
+--------------------------
+
+The deterministic lockref `get` concurrency test is exact and cross-equal:
+four workers perform fixed unconditional increments, so both implementations
+must conserve exactly 240,000 increments over the base count 7.
+
+The mixed lockref get/put test is deliberately invariant-based rather than
+cross-implementation final-count equality.  Oracle and Rust execute in
+separate independently scheduled thread populations.  Scheduling determines
+how often a worker's unconditional increment is still present when its paired
+`put_return` executes, so mixed final counts and successful-put totals may
+legitimately differ between oracle and Rust runs.  The harness instead checks
+the strong deterministic invariant for each implementation independently:
+final count equals initial count plus all increments minus successful puts;
+the final count remains positive; the final lock word is unlocked; and no
+return value other than the valid nonnegative count or -1 occurs.  In the
+recorded rerun those values happened to be oracle final 181 / 139,820
+successful puts and Rust final 234 / 139,767 successful puts; both satisfy
+conservation exactly.  Sequential oracle/Rust state-machine comparisons,
+controlled fallback interleavings, lifecycle traces, and the deterministic
+concurrent-get test provide the cross-implementation equality evidence.
+
+The dec_and_lock concurrency test is deterministic by construction: the
+initial counter is worker_count*rounds+2 and never enters the terminal
+ownership-transfer path, so every valid decrement must be conserved exactly
+and the final counter must be 2 with the lock released.
+
+Host-harness limits
+-------------------
+
+The validation-only spinlock doubles model unlocked as zero and locked as
+nonzero; irqsave returns 0x202.  They do not model qspinlock pending/waiting
+microstates.  A normal host also cannot interpose inside a single architectural
+cmpxchg instruction.  Therefore the harness is not a formal memory-model proof.
+Its role is exact sequential state-machine comparison, controlled fallback
+interleaving, output/state inspection, and real RMW contention/conservation;
+machine-ordering composition and final in-kernel SMP soak evidence are the
+complementary layers.

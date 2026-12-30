@@ -1,0 +1,48 @@
+/home/nixon/kernel-build-env/build/lib/lib.a wave members:
+lockref: 
+dec_and_lock: /home/nixon/kernel-build-env/build/lib/dec_and_lock_rust.o 
+ucs2_string: 
+iomap_copy: 
+
+/home/nixon/kernel-build-env/build/lib/built-in.a wave members:
+lockref: /home/nixon/kernel-build-env/build/lib/lockref_rust.o 
+dec_and_lock: 
+ucs2_string: 
+iomap_copy: /home/nixon/kernel-build-env/build/lib/iomap_copy_rust.o 
+
+/home/nixon/kernel-build-env/build/built-in.a wave members:
+lockref: /home/nixon/kernel-build-env/build/lib/lockref_rust.o 
+dec_and_lock: 
+ucs2_string: 
+iomap_copy: /home/nixon/kernel-build-env/build/lib/iomap_copy_rust.o 
+
+build objects:
+-rw-rw-r-- 1 nixon nixon 2976 Dec 28 11:35 /home/nixon/kernel-build-env/build/lib/dec_and_lock.o
+-rw-rw-r-- 1 nixon nixon 1960 Dec 30 13:26 /home/nixon/kernel-build-env/build/lib/dec_and_lock_rust.o
+-rw-rw-r-- 1 nixon nixon 1736 Dec 28 11:35 /home/nixon/kernel-build-env/build/lib/iomap_copy.o
+-rw-rw-r-- 1 nixon nixon 1200 Dec 30 15:37 /home/nixon/kernel-build-env/build/lib/iomap_copy_rust.o
+-rw-rw-r-- 1 nixon nixon 3392 Dec 28 11:35 /home/nixon/kernel-build-env/build/lib/lockref.o
+-rw-rw-r-- 1 nixon nixon 2448 Dec 30 13:26 /home/nixon/kernel-build-env/build/lib/lockref_rust.o
+-rw-rw-r-- 1 nixon nixon 3616 Dec 28 12:23 /home/nixon/kernel-build-env/build/lib/ucs2_string.o
+-rw-rw-r-- 1 nixon nixon 2544 Dec 30 15:37 /home/nixon/kernel-build-env/build/lib/ucs2_string_rust.o
+
+config:
+# CONFIG_BUG is not set
+CONFIG_64BIT=y
+CONFIG_SMP=y
+CONFIG_ARCH_USE_CMPXCHG_LOCKREF=y
+CONFIG_QUEUED_SPINLOCKS=y
+CONFIG_PREEMPT_COUNT=y
+CONFIG_HAS_IOMEM=y
+# CONFIG_KCSAN is not set
+# CONFIG_DEBUG_SPINLOCK is not set
+# CONFIG_DEBUG_LOCK_ALLOC is not set
+CONFIG_UCS2_STRING: absent (unset)
+#define SPINLOCK_SIZE 4 /* sizeof(spinlock_t) */
+
+membership note: ucs2_string_rust.o exists only because it was built as a direct
+target for validation; it is not a member of lib/lib.a, lib/built-in.a, or the
+top-level built-in archive because CONFIG_UCS2_STRING is absent/unset.  It is
+therefore config-inactive and absent from vmlinux.  lockref and iomap_copy are
+selected built-in members; dec_and_lock is the selected lib/lib.a member used by
+that archive's linkage composition.

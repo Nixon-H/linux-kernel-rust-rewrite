@@ -1,0 +1,185 @@
+
+/home/nixon/kernel-build-env/build/lib/lockref.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <lockref_get_not_zero>:
+   0:	endbr64
+   4:	push   %rbp
+   5:	push   %rcx
+   6:	mov    (%rdi),%rax
+   9:	mov    $0x64,%ecx
+   e:	test   %eax,%eax
+  10:	jne    39 <lockref_get_not_zero+0x39>
+  12:	mov    %rax,%rsi
+  15:	sar    $0x20,%rsi
+  19:	lea    0x1(%rsi),%edx
+  1c:	shl    $0x20,%rdx
+  20:	test   %esi,%esi
+  22:	jle    35 <lockref_get_not_zero+0x35>
+  24:	lock cmpxchg %rdx,(%rdi)
+  29:	sete   %bpl
+  2d:	je     5c <lockref_get_not_zero+0x5c>
+  2f:	dec    %ecx
+  31:	jne    e <lockref_get_not_zero+0xe>
+  33:	jmp    39 <lockref_get_not_zero+0x39>
+  35:	xor    %ebp,%ebp
+  37:	jmp    5c <lockref_get_not_zero+0x5c>
+  39:	mov    %rdi,(%rsp)
+  3d:	xor    %ebp,%ebp
+  3f:	call   44 <lockref_get_not_zero+0x44>
+			40: R_X86_64_PLT32	_raw_spin_lock-0x4
+  44:	mov    (%rsp),%rdi
+  48:	mov    0x4(%rdi),%eax
+  4b:	test   %eax,%eax
+  4d:	jle    57 <lockref_get_not_zero+0x57>
+  4f:	inc    %eax
+  51:	mov    $0x1,%bpl
+  54:	mov    %eax,0x4(%rdi)
+  57:	call   5c <lockref_get_not_zero+0x5c>
+			58: R_X86_64_PLT32	_raw_spin_unlock-0x4
+  5c:	mov    %ebp,%eax
+  5e:	pop    %rdx
+  5f:	pop    %rbp
+  60:	ret
+  61:	data16 cs nopw 0x0(%rax,%rax,1)
+  6c:	nopl   0x0(%rax)
+
+0000000000000070 <lockref_put_return>:
+  70:	endbr64
+  74:	mov    (%rdi),%rax
+  77:	mov    $0x64,%ecx
+  7c:	test   %eax,%eax
+  7e:	jne    a4 <lockref_put_return+0x34>
+  80:	mov    %rax,%rsi
+  83:	sar    $0x20,%rsi
+  87:	lea    -0x1(%rsi),%edx
+  8a:	shl    $0x20,%rdx
+  8e:	test   %esi,%esi
+  90:	jle    a4 <lockref_put_return+0x34>
+  92:	lock cmpxchg %rdx,(%rdi)
+  97:	jne    a0 <lockref_put_return+0x30>
+  99:	shr    $0x20,%rdx
+  9d:	mov    %edx,%eax
+  9f:	ret
+  a0:	dec    %ecx
+  a2:	jne    7c <lockref_put_return+0xc>
+  a4:	or     $0xffffffff,%eax
+  a7:	ret
+  a8:	nopl   0x0(%rax,%rax,1)
+
+00000000000000b0 <lockref_put_or_lock>:
+  b0:	endbr64
+  b4:	mov    (%rdi),%rax
+  b7:	mov    $0x64,%ecx
+  bc:	test   %eax,%eax
+  be:	jne    dd <lockref_put_or_lock+0x2d>
+  c0:	mov    %rax,%rsi
+  c3:	sar    $0x20,%rsi
+  c7:	lea    -0x1(%rsi),%edx
+  ca:	shl    $0x20,%rdx
+  ce:	dec    %esi
+  d0:	jle    dd <lockref_put_or_lock+0x2d>
+  d2:	lock cmpxchg %rdx,(%rdi)
+  d7:	je     105 <lockref_put_or_lock+0x55>
+  d9:	dec    %ecx
+  db:	jne    bc <lockref_put_or_lock+0xc>
+  dd:	push   %rcx
+  de:	mov    %rdi,(%rsp)
+  e2:	call   e7 <lockref_put_or_lock+0x37>
+			e3: R_X86_64_PLT32	_raw_spin_lock-0x4
+  e7:	mov    (%rsp),%rdi
+  eb:	xor    %edx,%edx
+  ed:	mov    0x4(%rdi),%eax
+  f0:	cmp    $0x1,%eax
+  f3:	jle    101 <lockref_put_or_lock+0x51>
+  f5:	dec    %eax
+  f7:	mov    %eax,0x4(%rdi)
+  fa:	call   ff <lockref_put_or_lock+0x4f>
+			fb: R_X86_64_PLT32	_raw_spin_unlock-0x4
+  ff:	mov    $0x1,%dl
+ 101:	mov    %edx,%eax
+ 103:	pop    %rdx
+ 104:	ret
+ 105:	mov    $0x1,%al
+ 107:	ret
+ 108:	nopl   0x0(%rax,%rax,1)
+
+0000000000000110 <lockref_get_not_dead>:
+ 110:	endbr64
+ 114:	push   %rbp
+ 115:	push   %rcx
+ 116:	mov    (%rdi),%rax
+ 119:	mov    $0x64,%ecx
+ 11e:	test   %eax,%eax
+ 120:	jne    149 <lockref_get_not_dead+0x39>
+ 122:	mov    %rax,%rsi
+ 125:	sar    $0x20,%rsi
+ 129:	lea    0x1(%rsi),%edx
+ 12c:	shl    $0x20,%rdx
+ 130:	test   %esi,%esi
+ 132:	js     145 <lockref_get_not_dead+0x35>
+ 134:	lock cmpxchg %rdx,(%rdi)
+ 139:	sete   %bpl
+ 13d:	je     16c <lockref_get_not_dead+0x5c>
+ 13f:	dec    %ecx
+ 141:	jne    11e <lockref_get_not_dead+0xe>
+ 143:	jmp    149 <lockref_get_not_dead+0x39>
+ 145:	xor    %ebp,%ebp
+ 147:	jmp    16c <lockref_get_not_dead+0x5c>
+ 149:	mov    %rdi,(%rsp)
+ 14d:	xor    %ebp,%ebp
+ 14f:	call   154 <lockref_get_not_dead+0x44>
+			150: R_X86_64_PLT32	_raw_spin_lock-0x4
+ 154:	mov    (%rsp),%rdi
+ 158:	mov    0x4(%rdi),%eax
+ 15b:	test   %eax,%eax
+ 15d:	js     167 <lockref_get_not_dead+0x57>
+ 15f:	inc    %eax
+ 161:	mov    $0x1,%bpl
+ 164:	mov    %eax,0x4(%rdi)
+ 167:	call   16c <lockref_get_not_dead+0x5c>
+			168: R_X86_64_PLT32	_raw_spin_unlock-0x4
+ 16c:	mov    %ebp,%eax
+ 16e:	pop    %rdx
+ 16f:	pop    %rbp
+ 170:	ret
+ 171:	data16 cs nopw 0x0(%rax,%rax,1)
+ 17c:	nopl   0x0(%rax)
+
+0000000000000180 <lockref_mark_dead>:
+ 180:	endbr64
+ 184:	mov    (%rdi),%eax
+ 186:	test   %eax,%eax
+ 188:	jne    18c <lockref_mark_dead+0xc>
+ 18a:	ud2
+ 18c:	movl   $0xffffff80,0x4(%rdi)
+ 193:	ret
+ 194:	data16 cs nopw 0x0(%rax,%rax,1)
+ 19f:	nop
+
+00000000000001a0 <lockref_get>:
+ 1a0:	endbr64
+ 1a4:	mov    (%rdi),%rax
+ 1a7:	mov    $0x64,%ecx
+ 1ac:	test   %eax,%eax
+ 1ae:	jne    1c8 <lockref_get+0x28>
+ 1b0:	mov    %rax,%rdx
+ 1b3:	sar    $0x20,%rdx
+ 1b7:	inc    %edx
+ 1b9:	shl    $0x20,%rdx
+ 1bd:	lock cmpxchg %rdx,(%rdi)
+ 1c2:	je     1df <lockref_get+0x3f>
+ 1c4:	dec    %ecx
+ 1c6:	jne    1ac <lockref_get+0xc>
+ 1c8:	push   %rax
+ 1c9:	mov    %rdi,(%rsp)
+ 1cd:	call   1d2 <lockref_get+0x32>
+			1ce: R_X86_64_PLT32	_raw_spin_lock-0x4
+ 1d2:	mov    (%rsp),%rdi
+ 1d6:	incl   0x4(%rdi)
+ 1d9:	pop    %rdx
+ 1da:	jmp    1df <lockref_get+0x3f>
+			1db: R_X86_64_PLT32	_raw_spin_unlock-0x4
+ 1df:	ret

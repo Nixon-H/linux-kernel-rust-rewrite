@@ -1,0 +1,126 @@
+=== lockref oracle nm ===
+0000000000000000 r __export_symbol_lockref_get
+0000000000000050 r __export_symbol_lockref_get_not_dead
+0000000000000010 r __export_symbol_lockref_get_not_zero
+0000000000000040 r __export_symbol_lockref_mark_dead
+0000000000000030 r __export_symbol_lockref_put_or_lock
+0000000000000020 r __export_symbol_lockref_put_return
+00000000000001a0 T lockref_get
+0000000000000110 T lockref_get_not_dead
+0000000000000000 T lockref_get_not_zero
+0000000000000180 T lockref_mark_dead
+00000000000000b0 T lockref_put_or_lock
+0000000000000070 T lockref_put_return
+                 U _raw_spin_lock
+                 U _raw_spin_unlock
+0000000000000028 d __UNIQUE_ID_addressable_lockref_get_66
+0000000000000000 d __UNIQUE_ID_addressable_lockref_get_not_dead_83
+0000000000000020 d __UNIQUE_ID_addressable_lockref_get_not_zero_70
+0000000000000008 d __UNIQUE_ID_addressable_lockref_mark_dead_79
+0000000000000010 d __UNIQUE_ID_addressable_lockref_put_or_lock_78
+0000000000000018 d __UNIQUE_ID_addressable_lockref_put_return_74
+
+=== lockref rust integrated nm ===
+0000000000000000 r __export_symbol_lockref_get
+0000000000000050 r __export_symbol_lockref_get_not_dead
+0000000000000010 r __export_symbol_lockref_get_not_zero
+0000000000000040 r __export_symbol_lockref_mark_dead
+0000000000000030 r __export_symbol_lockref_put_or_lock
+0000000000000020 r __export_symbol_lockref_put_return
+0000000000000000 T lockref_get
+000000000000004a T lockref_get_not_dead
+00000000000000b2 T lockref_get_not_zero
+0000000000000120 T lockref_mark_dead
+0000000000000135 T lockref_put_or_lock
+000000000000019a T lockref_put_return
+                 U _raw_spin_lock
+                 U _raw_spin_unlock
+
+=== dec_and_lock oracle nm ===
+0000000000000000 T atomic_dec_and_lock
+0000000000000050 T _atomic_dec_and_lock_irqsave
+00000000000000b0 T atomic_dec_and_raw_lock
+0000000000000100 T _atomic_dec_and_raw_lock_irqsave
+0000000000000000 r __export_symbol_atomic_dec_and_lock
+0000000000000010 r __export_symbol__atomic_dec_and_lock_irqsave
+0000000000000020 r __export_symbol_atomic_dec_and_raw_lock
+0000000000000030 r __export_symbol__atomic_dec_and_raw_lock_irqsave
+                 U _raw_spin_lock
+                 U _raw_spin_lock_irqsave
+                 U _raw_spin_unlock
+                 U _raw_spin_unlock_irqrestore
+0000000000000018 d __UNIQUE_ID_addressable_atomic_dec_and_lock_61
+0000000000000010 d __UNIQUE_ID_addressable__atomic_dec_and_lock_irqsave_62
+0000000000000008 d __UNIQUE_ID_addressable_atomic_dec_and_raw_lock_63
+0000000000000000 d __UNIQUE_ID_addressable__atomic_dec_and_raw_lock_irqsave_64
+
+=== dec_and_lock rust integrated nm ===
+0000000000000064 T atomic_dec_and_lock
+0000000000000000 T _atomic_dec_and_lock_irqsave
+0000000000000064 T atomic_dec_and_raw_lock
+0000000000000000 T _atomic_dec_and_raw_lock_irqsave
+0000000000000000 r __export_symbol_atomic_dec_and_lock
+0000000000000010 r __export_symbol__atomic_dec_and_lock_irqsave
+0000000000000020 r __export_symbol_atomic_dec_and_raw_lock
+0000000000000030 r __export_symbol__atomic_dec_and_raw_lock_irqsave
+                 U _raw_spin_lock
+                 U _raw_spin_lock_irqsave
+                 U _raw_spin_unlock
+                 U _raw_spin_unlock_irqrestore
+
+=== ucs2_string oracle nm ===
+0000000000000060 r __export_symbol_ucs2_as_utf8
+0000000000000010 r __export_symbol_ucs2_strlen
+0000000000000040 r __export_symbol_ucs2_strncmp
+0000000000000000 r __export_symbol_ucs2_strnlen
+0000000000000030 r __export_symbol_ucs2_strscpy
+0000000000000020 r __export_symbol_ucs2_strsize
+0000000000000050 r __export_symbol_ucs2_utf8size
+00000000000000c0 T ucs2_as_utf8
+0000000000000020 T ucs2_strlen
+0000000000000040 T ucs2_strncmp
+0000000000000000 T ucs2_strnlen
+0000000000000180 T ucs2_strscpy
+0000000000000030 T ucs2_strsize
+0000000000000080 T ucs2_utf8size
+0000000000000000 d __UNIQUE_ID_addressable_ucs2_as_utf8_221
+0000000000000028 d __UNIQUE_ID_addressable_ucs2_strlen_216
+0000000000000010 d __UNIQUE_ID_addressable_ucs2_strncmp_219
+0000000000000030 d __UNIQUE_ID_addressable_ucs2_strnlen_215
+0000000000000018 d __UNIQUE_ID_addressable_ucs2_strscpy_218
+0000000000000020 d __UNIQUE_ID_addressable_ucs2_strsize_217
+0000000000000008 d __UNIQUE_ID_addressable_ucs2_utf8size_220
+000000000000003c r __UNIQUE_ID_modinfo_222
+000000000000001b r __UNIQUE_ID_modinfo_223
+0000000000000000 r __UNIQUE_ID_modinfo_224
+
+=== ucs2_string rust integrated nm ===
+0000000000000060 r __export_symbol_ucs2_as_utf8
+0000000000000010 r __export_symbol_ucs2_strlen
+0000000000000040 r __export_symbol_ucs2_strncmp
+0000000000000000 r __export_symbol_ucs2_strnlen
+0000000000000030 r __export_symbol_ucs2_strscpy
+0000000000000020 r __export_symbol_ucs2_strsize
+0000000000000050 r __export_symbol_ucs2_utf8size
+0000000000000000 T ucs2_as_utf8
+00000000000000f2 T ucs2_strlen
+0000000000000102 T ucs2_strncmp
+000000000000013f T ucs2_strnlen
+000000000000015d T ucs2_strscpy
+000000000000019e T ucs2_strsize
+00000000000001b0 T ucs2_utf8size
+
+=== iomap_copy oracle nm ===
+0000000000000000 r __export_symbol___ioread32_copy
+0000000000000010 r __export_symbol___iowrite64_copy
+0000000000000000 T __ioread32_copy
+0000000000000020 T __iowrite64_copy
+0000000000000008 d __UNIQUE_ID_addressable___ioread32_copy_39
+0000000000000000 d __UNIQUE_ID_addressable___iowrite64_copy_40
+
+=== iomap_copy rust integrated nm ===
+0000000000000000 r __export_symbol___ioread32_copy
+0000000000000010 r __export_symbol___iowrite64_copy
+0000000000000000 T __ioread32_copy
+000000000000001f T __iowrite64_copy
+

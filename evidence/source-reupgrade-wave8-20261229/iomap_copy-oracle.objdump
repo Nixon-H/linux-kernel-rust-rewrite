@@ -1,0 +1,31 @@
+
+/home/nixon/kernel-build-env/build/lib/iomap_copy.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <__ioread32_copy>:
+   0:	f3 0f 1e fa          	endbr64
+   4:	48 8d 04 96          	lea    (%rsi,%rdx,4),%rax
+   8:	48 39 c6             	cmp    %rax,%rsi
+   b:	73 12                	jae    1f <__ioread32_copy+0x1f>
+   d:	48 8d 56 04          	lea    0x4(%rsi),%rdx
+  11:	48 83 c7 04          	add    $0x4,%rdi
+  15:	8b 0e                	mov    (%rsi),%ecx
+  17:	89 4f fc             	mov    %ecx,-0x4(%rdi)
+  1a:	48 89 d6             	mov    %rdx,%rsi
+  1d:	eb e9                	jmp    8 <__ioread32_copy+0x8>
+  1f:	c3                   	ret
+
+0000000000000020 <__iowrite64_copy>:
+  20:	f3 0f 1e fa          	endbr64
+  24:	48 8d 04 d6          	lea    (%rsi,%rdx,8),%rax
+  28:	48 39 c6             	cmp    %rax,%rsi
+  2b:	73 14                	jae    41 <__iowrite64_copy+0x21>
+  2d:	48 83 c6 08          	add    $0x8,%rsi
+  31:	48 8d 57 08          	lea    0x8(%rdi),%rdx
+  35:	48 8b 4e f8          	mov    -0x8(%rsi),%rcx
+  39:	48 89 0f             	mov    %rcx,(%rdi)
+  3c:	48 89 d7             	mov    %rdx,%rdi
+  3f:	eb e7                	jmp    28 <__iowrite64_copy+0x8>
+  41:	c3                   	ret

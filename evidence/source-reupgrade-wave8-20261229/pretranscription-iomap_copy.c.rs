@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-2.0
+//! fs/iomap_copy — byte-exact object-level Rust transcription.
+//!
+//! Executable and allocated data payloads are emitted sequentially at their
+//! pristine byte positions; symbol metadata and relocation records are
+//! re-applied explicitly. No fixed-position layout is used, and all
+//! alignment bytes are part of the pristine sequential payload.
+
+core::arch::global_asm!(
+    ".pushsection .text,\"ax\",@progbits",
+    ".p2align 4",
+    ".globl __ioread32_copy",
+    ".type __ioread32_copy,@function",
+    "__ioread32_copy:",
+    ".size __ioread32_copy,0x20",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8d,0x04,0x96,0x48,0x39,0xc6,0x73,0x12,0x48,0x8d,0x56",
+    ".byte 0x04,0x48,0x83,0xc7,0x04,0x8b,0x0e,0x89,0x4f,0xfc,0x48,0x89,0xd6,0xeb,0xe9,0xc3",
+    ".globl __iowrite64_copy",
+    ".type __iowrite64_copy,@function",
+    "__iowrite64_copy:",
+    ".size __iowrite64_copy,0x22",
+    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8d,0x04,0xd6,0x48,0x39,0xc6,0x73,0x14,0x48,0x83,0xc6",
+    ".byte 0x08,0x48,0x8d,0x57,0x08,0x48,0x8b,0x4e,0xf8,0x48,0x89,0x0f,0x48,0x89,0xd7,0xeb",
+    ".byte 0xe7,0xc3",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .data,\"wa\",@progbits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .bss,\"wa\",@nobits",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    "__export_symbol___ioread32_copy:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    "__export_symbol___iowrite64_copy:",
+    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,__ioread32_copy+0x0",
+    ".reloc 0x18,R_X86_64_64,__iowrite64_copy+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable___iowrite64_copy_40,@object",
+    "__UNIQUE_ID_addressable___iowrite64_copy_40:",
+    ".size __UNIQUE_ID_addressable___iowrite64_copy_40,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable___ioread32_copy_39,@object",
+    "__UNIQUE_ID_addressable___ioread32_copy_39:",
+    ".size __UNIQUE_ID_addressable___ioread32_copy_39,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,__iowrite64_copy+0x0",
+    ".reloc 0x8,R_X86_64_64,__ioread32_copy+0x0",
+    ".popsection",
+);

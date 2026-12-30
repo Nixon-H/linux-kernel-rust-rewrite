@@ -722,11 +722,13 @@
   {
    "artifact_path": "kernel-rust/lib/dec_and_lock.c.rs",
    "integrated_path": "lib/dec_and_lock_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "538bff54f3cf07f3f9efdd531251b05ee3b520d63ef6fb89cc7390a05ab0fe6d",
+   "kind": "c_source",
+   "sha256": "898d73d83b28e80892077592e6dcede9e51692b98a0f5d897850caf348f13fbb",
    "source_path": "lib/dec_and_lock.c",
-   "paradigm": "object-level-transcription",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-30",
+   "validation_level": "interface-oracle-match+differential-functional-verified+memory-ordering-reviewed+population-boot+stress"
   },
   {
    "artifact_path": "kernel-rust/lib/decompress.c.rs",
@@ -889,11 +891,13 @@
   {
    "artifact_path": "kernel-rust/lib/iomap_copy.c.rs",
    "integrated_path": "lib/iomap_copy_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "8ebaac18ed30a0ddcc470325e7da714cd6d7a128ab894207d3f870b97970b992",
+   "kind": "c_source",
+   "sha256": "d1063aa79329322ae161db86c1f8fa896b64e0401ffa0ecbcda4b1961001e7ec",
    "source_path": "lib/iomap_copy.c",
-   "paradigm": "object-level-transcription",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-30",
+   "validation_level": "interface-oracle-match+differential-functional-verified+population-boot+stress"
   },
   {
    "artifact_path": "kernel-rust/lib/iommu-helper.c.rs",
@@ -996,11 +1000,13 @@
   {
    "artifact_path": "kernel-rust/lib/lockref.c.rs",
    "integrated_path": "lib/lockref_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "092824824d4a2f0ef88d11f4ae89f215afa14986323b81fbac46b5f5897e8bf0",
+   "kind": "c_source",
+   "sha256": "de4a6c158245d3d99afa5cd26db4f12e7d4b906f1738a4495baf9816c5206952",
    "source_path": "lib/lockref.c",
-   "paradigm": "object-level-transcription",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-30",
+   "validation_level": "interface-oracle-match+differential-functional-verified+memory-ordering-reviewed+population-boot+stress"
   },
   {
    "artifact_path": "kernel-rust/lib/lshrdi3.c.rs",
@@ -1495,11 +1501,13 @@
   {
    "artifact_path": "kernel-rust/lib/ucs2_string.c.rs",
    "integrated_path": "lib/ucs2_string_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "54800c2471a40b671ae1ecb23fe49d536c25f957b4ae3b30c33bc4ae8b45e566",
+   "kind": "c_source",
+   "sha256": "991888668aef4771b62a133e8dd1740a8b68df4e5d2c571101aebcd6a3319f2a",
    "source_path": "lib/ucs2_string.c",
-   "paradigm": "object-level-transcription",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-30",
+   "validation_level": "interface-oracle-match+differential-functional-verified+config-inactive"
   },
   {
    "artifact_path": "kernel-rust/lib/union_find.c.rs",
@@ -294281,10 +294289,10 @@
  "summary": {
   "paradigm_rollup": {
    "source-level-rust-unvalidated": 21,
-   "source-level-genuine-validated": 241,
-   "object-level-transcription": 26400,
+   "source-level-genuine-validated": 245,
+   "object-level-transcription": 26396,
    "source-level-rust": 4
   },
-  "rollup_note": "inventory-wide legacy heuristic rollup, not a semantic genuine-port census; object-level transcriptions are byte-exact scaffolding/oracle material, not genuine source-level Rust authorship. source-level-genuine-validated is legacy tier/validation accounting and must not be equated with the pre-pilot 216-artifact semantic genuine-source-level-port census in evidence/semantic-reclassification-20261229; after the 2026-12-29 bsearch/sort pilots plus the llist/hweight/cpumask/list_sort, rbtree/int_pow/int_sqrt/gcd, errseq/timerqueue/interval_tree/plist, find_bit/bitmap, and 2026-12-30 kstrtox/cmdline/glob/base64 plus xarray and wave-7 idr/bcd/check_signature/clz_ctz re-upgrade waves the corresponding integrated semantic count is 241, though the census artifact itself remains a historical pre-pilot snapshot; hweight is genuine but platform-config-dead on x86 because GENERIC_HWEIGHT is not selected; the four residual source-level-rust rows are the zero-length coverage-only iio placeholders identified there. The xarray row is the crate root of one upstream-source artifact; its machine-readable component_files entries name xarray_encoding.rs, xarray_xas.rs, and xarray_api.rs as sibling component files of that same object rather than separate manifest artifacts or integration-control files."
+  "rollup_note": "inventory-wide legacy heuristic rollup, not a semantic genuine-port census; object-level transcriptions are byte-exact scaffolding/oracle material, not genuine source-level Rust authorship. source-level-genuine-validated is legacy tier/validation accounting and must not be equated with the pre-pilot 216-artifact semantic genuine-source-level-port census in evidence/semantic-reclassification-20261229; after the 2026-12-29 bsearch/sort pilots plus the llist/hweight/cpumask/list_sort, rbtree/int_pow/int_sqrt/gcd, errseq/timerqueue/interval_tree/plist, find_bit/bitmap, and 2026-12-30 kstrtox/cmdline/glob/base64 plus xarray, wave-7 idr/bcd/check_signature/clz_ctz, and wave-8 lockref/dec_and_lock/ucs2_string/iomap_copy re-upgrade waves the corresponding integrated semantic count is 245, though the census artifact itself remains a historical pre-pilot snapshot; hweight is genuine but platform-config-dead on x86 because GENERIC_HWEIGHT is not selected; the four residual source-level-rust rows are the zero-length coverage-only iio placeholders identified there. The xarray row is the crate root of one upstream-source artifact; its machine-readable component_files entries name xarray_encoding.rs, xarray_xas.rs, and xarray_api.rs as sibling component files of that same object rather than separate manifest artifacts or integration-control files."
  }
 }

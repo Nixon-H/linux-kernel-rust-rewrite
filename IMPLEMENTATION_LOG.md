@@ -5713,3 +5713,322 @@ formal memory-model proof.  bcd/clz_ctz are linked and boot/stress-population
 validated, but there is no claim that every boot workload dynamically exercises
 every tiny function.  `check_signature` has no final-kernel runtime claim in
 this configuration.
+
+## 2026-12-30 — Source-level re-upgrade wave 8: lockref/dec_and_lock plus tiny string/MMIO-copy units
+
+Wave 8 converts four more explicit byte-exact object transcriptions to genuine
+source-level Rust:
+
+- `lib/lockref.c` — the primary synchronization watchlist target: the coupled
+  spinlock/reference-count fast paths, locked fallbacks, dead-state handling,
+  and exact public export surface
+- `lib/dec_and_lock.c` — the paired atomic-decrement-and-lock synchronization
+  unit in both spinlock_t/raw_spinlock_t and irqsave/non-irqsave forms
+- `lib/ucs2_string.c` — the pure computational UCS-2 string/UTF-8 conversion
+  unit, honestly classified as config-inactive in the validated population
+- `lib/iomap_copy.c` — the tiny active MMIO copy unit for x86-64's two generic
+  entry points
+
+This remains within the wave cap: one substantial synchronization unit, one
+closely related synchronization unit explicitly authorized by the wave scope,
+and two tiny remainder units.  The active population is x86-64 Linux 7.3.7,
+GCC 14.2.0 C oracle objects, rustc 1.100.1, little-endian LP64 types,
+`CONFIG_SMP=y`, `CONFIG_ARCH_USE_CMPXCHG_LOCKREF=y`,
+`CONFIG_QUEUED_SPINLOCKS=y`, `CONFIG_PREEMPT_COUNT=y`, `SPINLOCK_SIZE=4`,
+`CONFIG_64BIT=y`, `CONFIG_HAS_IOMEM=y`, `CONFIG_BUG` unset, and KCSAN,
+debug-spinlock, and lockdep validation disabled.  `.config` sha256 remains
+`9a8daafa517be4c9983f63d74fb7d2cf63dc56485e68dd5917fb84c0269c17e7`.
+`CONFIG_UCS2_STRING` is absent/unset in this population.
+
+Final canonical source hashes are:
+
+- `kernel-rust/lib/lockref.c.rs` (17,763 bytes) sha256
+  `de4a6c158245d3d99afa5cd26db4f12e7d4b906f1738a4495baf9816c5206952`
+- `kernel-rust/lib/dec_and_lock.c.rs` (12,978 bytes) sha256
+  `898d73d83b28e80892077592e6dcede9e51692b98a0f5d897850caf348f13fbb`
+- `kernel-rust/lib/ucs2_string.c.rs` (13,396 bytes) sha256
+  `991888668aef4771b62a133e8dd1740a8b68df4e5d2c571101aebcd6a3319f2a`
+- `kernel-rust/lib/iomap_copy.c.rs` (6,582 bytes) sha256
+  `d1063aa79329322ae161db86c1f8fa896b64e0401ffa0ecbcda4b1961001e7ec`
+
+The migration-tree copies `lib/lockref_rust.rs`, `lib/dec_and_lock_rust.rs`,
+`lib/ucs2_string_rust.rs`, and `lib/iomap_copy_rust.rs` are byte-identical
+(`tree-sync-sha256.txt`).  `lockref_rust.o` and `iomap_copy_rust.o` are
+selected members of `lib/built-in.a` and the top-level built-in archive;
+`dec_and_lock_rust.o` is the selected `lib/lib.a` member.  No archive member
+or vmlinux symbol exists for ucs2 because `CONFIG_UCS2_STRING` is unset; the
+ucs2 object was built only as a direct validation target
+(`archive-membership.txt`).
+
+### Implementation fidelity
+
+`lib/lockref` is a genuine Rust implementation of the active
+cmpxchg-lockref algorithm, not byte transcription or a helper-mediated model.
+The little-endian x86-64 composition is compile-time asserted as the low
+32-bit qspinlock word plus high signed 32-bit reference count in one aligned
+64-bit lockref word.  The implementation uses volatile single-copy qword
+observations and direct inline-asm LOCK-prefixed qword cmpxchg operations for
+the fast paths.  It preserves the exact 100-failure retry budget, the exact
+`lockref_get`, `get_not_zero`, `get_not_dead`, `put_return`, `put_or_lock`,
+and `mark_dead` state machines, the exact `_raw_spin_lock`/`_raw_spin_unlock`
+fallback composition, `put_return`'s no-locked-fallback edge, `put_or_lock`'s
+ability to return with the lock held, fallback re-reading of counts that
+external actors may have reinstated before lock acquisition, and the final `-128`
+dead-count store.  It does not introduce fences,
+atomically stronger forms, wrapper helpers, or panic paths.
+
+`lib/dec_and_lock` implements the upstream `atomic_add_unless(v, -1, 1)`
+fast-path structure rather than a naive decrement-and-test approximation.
+It uses volatile dword observations, one direct LOCKed dword cmpxchg per
+fast-path retry, direct LOCKed dword decrement under the lock with the zero
+flag as the exact result source, and the exact `_raw_spin_lock`,
+`_raw_spin_unlock`, `_raw_spin_lock_irqsave`, and
+`_raw_spin_unlock_irqrestore` externs.  It preserves the fast-path exclusion
+of initial value 1, exact return values, lock acquisition/release ordering,
+and irqsave flag restoration.
+
+`lib/ucs2_string` implements the upstream UCS-2 state machines in Rust:
+bounded/unbounded length scans, byte-count halving in `ucs2_strsize`, exact
+`ucs2_strscpy` truncation/NUL/-E2BIG behavior under active `CONFIG_BUG=n`
+`WARN_ON_ONCE` composition, exact comparison ordering, UTF-8 byte counting,
+and `ucs2_as_utf8`'s unusual use of `maxlength` both as the initial
+`ucs2_strnlen` bound and as a decrementing whole-character output budget.
+Unsigned arithmetic that can wrap uses explicit wrapping operations.  The
+unit has zero semantic externs.
+
+`lib/iomap_copy` implements the two active x86-64 generic entry points with
+the upstream ascending-unit copy loops and exact access classes.  MMIO
+endpoints use volatile dword/qword accesses corresponding to x86
+`__raw_readl`/`__raw_writeq`; ordinary-memory endpoints use ordinary aligned
+accesses.  No fence, LOCKed operation, helper call, or extern is introduced.
+x86-64 supplies an inline `__iowrite32_copy`, so its absence from both oracle
+and Rust object is active-config exact.  A cfg-explicit 32-bit paired-word
+composition is retained for source clarity but is not part of the validated
+x86-64 object.
+
+### Machine-ordering and representation review
+
+`memory-ordering-review.txt` is the central machine-composition adjudication.
+For lockref, oracle and Rust each use one plain aligned qword initial load,
+the low-dword unlocked-state test, exactly one LOCKed qword cmpxchg memory RMW
+per retry, no standalone fence, no helper call, the exact raw-spinlock extern
+fallback, and the exact retry budget.  GCC counts the retry budget downward
+while rustc/LLVM materializes the equivalent comparison upward; that is local
+control-flow representation, not ordering.  For dec_and_lock, oracle and Rust
+both use the exact LOCKed dword cmpxchg retry loop and LOCKed dword decrement.
+x86 implements even relaxed LKMM cmpxchg with the LOCKed instruction, so the
+Rust implementation neither strengthens nor weakens the oracle at the machine
+synchronization boundary.
+
+For iomap_copy, instruction review confirms the same ascending copy state
+machine and plain aligned dword/qword mov access classes as the oracle, with
+volatile MMIO side effects preserved and no added fence/atomic/helper.  ucs2
+is pure ordinary-memory computation and therefore receives interface,
+contamination, export/modinfo, and state-machine differential evidence rather
+than a synchronization proof.
+
+LLVM merges the behaviorally identical plain/raw dec_and_lock bodies pairwise
+because spinlock_t and raw_spinlock_t have the same active four-byte
+representation.  In vmlinux the irqsave pair shares one address and the
+non-irqsave pair shares one address, halving static spinlock-call relocations
+relative to the GCC duplicate-body object.  All four exact symbols and export
+records remain present.  This function-address-identity difference is
+explicitly classified as compiler representation noise; dynamic control flow
+and ordering are unchanged, and no artificial nop/wrapper was inserted merely
+to defeat merging.
+
+Strict byteverify remains a divergence classifier rather than the semantic
+gate.  The final classes for all four units are only the intentionally omitted
+dead `.discard.addressable` compiler metadata, independent GCC/LLVM `.text`
+codegen, and relocation-count deltas fully explained by that metadata plus
+dec body merging/internal-call spelling.  `byteverify-classification.txt`
+adjudicates every observed class.  Standalone host-harness `.text` is
+byte-identical to integrated `.text` for each of the four Rust units, so the
+host differentials execute the same target machine code later linked (or, for
+ucs2, direct-built) by kbuild (`text-composition-hashes.txt`).
+
+### Interface, exports, localization, and contamination
+
+All standalone and integrated `oracle_interface_diff.py` results are
+`match=true` for all four units: zero missing/extra semantic defined symbols,
+zero missing/extra undefined symbols, zero binding mismatches, and zero shim
+contamination.  The oracle-defined-count deltas (18 versus 12 for lockref,
+12 versus 8 for dec_and_lock, 24 versus 14 for ucs2, and 6 versus 4 for
+iomap_copy) are dead compiler metadata/representation rows, not missing
+semantic interface.  Undefined surfaces are exact:
+
+- lockref: `_raw_spin_lock`, `_raw_spin_unlock`
+- dec_and_lock: `_raw_spin_lock`, `_raw_spin_unlock`,
+  `_raw_spin_lock_irqsave`, `_raw_spin_unlock_irqrestore`
+- ucs2_string: none
+- iomap_copy: none
+
+Export metadata is byte-exact in section bytes, count, relocation offsets,
+names, order, and license (`export-metadata.txt`):
+
+- lockref: six plain exports in upstream order, 96-byte export section sha256
+  `2ea9ab9198d1638007400cd2c3bef1cc745b864b76011a0e1bc52180ac6452d4`
+- dec_and_lock: four plain exports in upstream order, 64-byte export section
+  sha256 `f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b`
+- ucs2_string: seven plain exports in upstream order, 112-byte export section
+  sha256 `b5fdab78d8947eacc864bfeecb4d2100780e5afe1cd8efafb124887913ac49fa`;
+  `.modinfo` is also byte-exact at 105 bytes, sha256
+  `c43ad5326e40f32bd4d546666c8f9855316e31ed35c0a6d4e89af318b93f8c04`
+- iomap_copy: two GPL exports in upstream order, 32-byte export section sha256
+  `a2ab46bf06d31f7e710dd50450b4acab4f6a24a2f69d32e8a3f7853f210e89c9`
+
+A full localization regeneration completed rc 0 and produced lists for 118
+units.  Correctly there are no `lockref_rust.list`, `dec_and_lock_rust.list`,
+`ucs2_string_rust.list`, or `iomap_copy_rust.list` outputs: these genuine
+artifacts emit no exact-name oracle-local statics requiring localization.
+
+All four converted objects have zero `rust_helper_*` references, zero
+panic/core references, and native machine forms for their synchronization or
+MMIO operations (`final-static-checks.txt`).  The broader pre-existing
+migration infrastructure still links four legacy exported
+`rust_helper_lockref_*` functions from `rust/helpers/lockref.c`; they are not
+referenced by the converted lockref object and are documented honestly as
+unused integration-infrastructure residue rather than falsely claimed absent
+system-wide.  Removing that legacy helper population is a separate migration
+infrastructure decision outside this wave.
+
+### Differential validation
+
+The host harnesses co-link each fresh genuine Rust object with the renamed GCC
+oracle object and execute bit-exact comparisons.  Validation-only spinlock
+externs model unlocked as zero and locked as nonzero, while irqsave returns
+the active x86 flags value `0x202`; these doubles are harness infrastructure,
+not production kernel code.
+
+Final results:
+
+- lockref: **228,477 checks, 0 failures**.  The deterministic
+  concurrent-get test ended exactly at oracle=240,007/Rust=240,007.  The
+  mixed get/put concurrency test validates per-implementation refcount
+  conservation, positive-final-count ownership, unlocked final state, and
+  absence of invalid return values; cross-implementation final mixed counts
+  are intentionally not equality evidence because independent thread
+  schedules determine how many increment/decrement pairs complete.  Coverage
+  includes boundary counts (`INT_MIN`, `-128`, `-1`, `0`, `1`, `INT_MAX` and
+  neighboring values), deterministic random matrices across all operations,
+  `mark_dead`, controlled locked-fallback interleavings with an external
+  holder/releaser, forced count mutation while fallback acquisition is
+  blocked, lifecycle traces, and true pthread concurrency.
+- dec_and_lock: **128,254 checks, 0 failures**, with concurrent fast-path
+  refcount conservation ending at exactly count 2.  Coverage includes all
+  four variants, boundary/negative/zero/one/max inputs, deterministic random
+  matrices, controlled lock-holder races with counter deltas, exact
+  return/count/lock/flags state, lifecycle traces, and true pthread
+  concurrency.
+- ucs2_string: **585,912 checks, 0 failures**, comparing exact oracle/Rust
+  returns and output bytes for length, size, copy/truncation, comparison,
+  UTF-8 sizing, and UTF-8 conversion boundaries.
+- iomap_copy: **428,701 checks, 0 failures**, comparing exact output bytes,
+  untouched input bytes, canaries, alignment classes, zero/one/multi-unit and
+  non-multiple tails under the active dword/qword count semantics.
+
+The host harness cannot interpose inside one architectural cmpxchg and is not
+a formal memory-model proof.  Its strength is exact sequential boundary/state
+coverage, controlled fallback interleavings, and real multithreaded RMW
+conservation; machine-ordering evidence comes from the instruction-level
+review above, and real SMP evidence comes from the final in-kernel soak.
+
+### Final build, population boot, and SMP soak
+
+The final four-unit incremental kernel build completed rc 0 with
+`Kernel: arch/x86/boot/bzImage is ready (#193)`.  The only diagnostic is the
+pre-existing benign objtool duplicate `.ibt_endbr_seal` line.  ucs2's direct
+validation target also built rc 0 despite being config-inactive.  Final
+hashes (`final-hashes.txt`):
+
+- final bzImage sha256
+  `96c85dff71e8bf99e158278ca66e4bef0d4e11f3b69ccf5815d4d9090f3dac07`
+- final vmlinux sha256
+  `66f8a39c15a7eff4dde3e140cd88617712551e7f35423406ceb6d110c419badb`
+- integrated `lockref_rust.o` sha256
+  `944a702b2c9c65b122f3048c6580fe3d5ffac00871899acd36655a0998342c7a`
+- integrated `dec_and_lock_rust.o` sha256
+  `90c15633cbbca821ef9246d87604837d5f6f2f6576a3e214a333348a038d80b9`
+- direct/validation `ucs2_string_rust.o` sha256
+  `21ebd40ad3885a2bce5e355cc61487cbb6c586b7c62cee4f23a7091d631bb7a2`
+- integrated `iomap_copy_rust.o` sha256
+  `11a614692aae7d6c416ed1aa33eda6c9a78aaee0181bb295995df56cea2b290f`
+
+The exact final four-unit bzImage passed the population boot: both initramfs
+completion markers, 88 top-level suites, **651 passes, 0 failures, 7 skips,
+658 total**, and zero scanned panic/BUG/WARNING/Oops/not-ok/Call Trace/RIP/
+general-protection patterns.  The outer qemu rc 124 is the expected timeout
+after completion markers; audit rc is 0.
+
+The exact final four-unit bzImage also passed a 240-second two-CPU soak:
+qemu rc 0, `activated_cpus=2`, clean shutdown, two soak-battery tests passed,
+zero stress failures, zero kernel-anomaly lines, and the same 88/651/0/7/658
+KUnit population.  Mixed soak completed the full 240 seconds with zero errors
+after 15,722,799 mmap operations, 1,864,426 file operations, 3,838,464 syscall
+operations, 8,072,470 scheduler operations, 57,775 forks, and 2,888 pipes.
+See `final-validation-evidence.txt`, `boot-final.*`, and `stress-soak-final.*`.
+This final evidence supersedes the earlier sync-only object evidence.  The
+retained `sync-only-*` files are build/hash/static-scan artifacts only; the
+final runtime files are authoritative.
+
+### Bookkeeping outcome and cost observations
+
+The semantic taxonomy is now **245 integrated genuine source-level
+implementation artifacts** (**239** production-only excluding the six KUnit
+framework implementation units), **460 integrated explicit byte-exact
+transcription artifacts**, and unchanged residual classes, totaling 726
+integrated artifacts exactly.  Manifest rows still labeled
+`byte-exact-transcription` number 462 because the same two coverage-only rows
+remain outside the integrated taxonomy.  The manifest legacy rollup is 245
+`source-level-genuine-validated` and 26,396 object-level-transcription rows
+inventory-wide; the paradigm-bearing split is 464 object-level / 262
+source-level.  In the historical matrix's 171 non-test implementation rows
+the split is now 78 transcription-converted / 93 source-level.  Mechanical
+count evidence is in `semantic-counts.txt`.
+
+Disk-constrained manifest consistency passed: exactly 26,666 rows in HEAD and
+current manifests, exactly the four intended artifact rows changed, zero
+unchanged artifact-row drift, top-level/control metadata unchanged, summary
+rollup delta exactly +4 genuine / -4 object-level, zero duplicate artifact
+paths, all 26,666 canonical artifact files present with zero sha256
+mismatches, byte-identical migration-tree copies for all four wave units, and
+exact direct export metadata (`manifest-consistency.txt`).  A full
+reconstruction-copy audit was deliberately skipped because the root filesystem
+is at 98% use with only about 7.5 GiB free; no large reconstruction copy was
+created.  This is the documented disk-constrained wave-1 style of consistency
+evidence, not a false claim of wave-7-style reconstruction evidence.
+
+Wave-cost observations:
+
+- lockref correctness is machine-composition-sensitive.  A superficially
+  equivalent Rust atomic API would not have been enough: the evidence had to
+  establish the exact x86 LOCKed cmpxchg form, fallback boundaries, retry
+  budget, dead-state handling, and lock-held return edge;
+- dec_and_lock is easy to misread as a simple decrement-and-test helper, but
+  its upstream fast path is the `atomic_add_unless(v, -1, 1)` state machine.
+  Modeling that composition exactly mattered more than function size;
+- compiler merging is not automatically semantic failure.  The dec plain/raw
+  pairs are instruction-identical in the active representation, so LLVM body
+  merging changes static addresses/relocations but not dynamic behavior;
+  hiding that with artificial bytes would have been worse engineering;
+- synchronization validation is necessarily layered.  Host co-link matrices
+  catch state-machine errors, controlled extern-lock interleavings catch
+  fallback edges, pthread workloads exercise real RMW contention,
+  instruction-level review establishes ordering composition, and the final
+  two-CPU soak exercises real dentry/mm/syscall paths;
+- tiny does not mean risk-free.  ucs2's output budget has non-obvious dual use
+  of `maxlength`, and iomap_copy's correctness is access-class/volatility
+  rather than merely byte-count equality;
+- config honesty remains mandatory.  ucs2 is genuine, interface-matched, and
+  differential-clean, but `CONFIG_UCS2_STRING` is absent/unset here, so it has
+  no population-boot execution claim.  iomap_copy is active and does receive
+  final runtime evidence.
+
+Remaining scope caveats are explicit: validation is x86-64 active-config plus
+host oracle co-link evidence; non-x86 endian/width variants, 32-bit layouts,
+lockdep/KCSAN/debug-spinlock/prove-locking configurations, true qspinlock
+pending/waiting microstates beyond the harness's locked/nonzero model,
+formal LKMM proof, broad consumer-specific performance measurements, and
+dynamic proof that every boot workload exercises every exported tiny function
+are not claimed.  ucs2's 32-bit or alternate-config composition is likewise
+outside this population, and the config-inactive label is deliberate.

@@ -1,0 +1,231 @@
+wave-8 synchronization primitive memory-ordering review
+========================================================
+
+Scope and active composition
+----------------------------
+
+Reviewed units: Linux 7.3.7 `lib/lockref.c` and `lib/dec_and_lock.c` for the
+validated x86-64 migration kernel.  Active facts are `CONFIG_SMP=y`,
+`CONFIG_ARCH_USE_CMPXCHG_LOCKREF=y`, `SPINLOCK_SIZE=4`, little-endian LP64,
+non-RT spinlocks, `CONFIG_KCSAN` unset, `CONFIG_DEBUG_SPINLOCK` unset,
+`CONFIG_DEBUG_LOCK_ALLOC` unset, and `CONFIG_BUG` unset.  The configuration
+hash is recorded in `oracle-provenance.txt`.  Therefore
+`USE_CMPXCHG_LOCKREF` is true: the low 32 bits of the aligned 64-bit lockref
+word are the qspinlock word and the high signed 32 bits are the count.
+
+The C oracle objects were copied into `oracle-objects/`; disassemblies are
+`*-oracle.objdump` and the final integrated Rust disassemblies are
+`*-rust.objdump`.  Standalone and integrated Rust `.text` are byte-identical
+for both units (`text-composition-hashes.txt`), so the machine code executed
+by the host differential harnesses is exactly the integrated object code.
+
+lib/lockref: oracle composition
+-------------------------------
+
+1. `READ_ONCE(lockref->lock_count)` lowers to one naturally aligned plain
+   qword `mov` load.  There is no fence: on x86 TSO the single-copy atomic
+   load is sufficient for this upstream composition.
+2. `arch_spin_value_unlocked(old.lock.rlock.raw_lock)` is a zero test of the
+   low dword.  Any nonzero qspinlock state, including pending/waiting states,
+   makes the lockref fast path unavailable.
+3. Every fast-path retry performs exactly one `lock cmpxchg` qword RMW over
+   the combined spinlock/count storage.  The architectural `%rax` in-out
+   behavior reloads the expected word after failure, which is how upstream's
+   `try_cmpxchg64_relaxed()` updates `old.lock_count`.
+4. `_relaxed` is an LKMM ordering suffix, not an unlocked or non-atomic x86
+   instruction selection.  The oracle uses the same LOCK-prefixed cmpxchg
+   instruction and no additional fence.  Thus matching that instruction shape
+   is exact for x86 rather than a strengthening.
+5. The retry budget is exactly 100 failed compare-exchanges.  GCC represents
+   it as `100` with `dec/jne`; rustc represents the same iteration count as
+   `-100` with `inc/jne`.  This is flag/register representation, not a state
+   machine difference.
+6. The locked fallback paths call the exact `_raw_spin_lock` and
+   `_raw_spin_unlock` externs.  The count operations inside the critical
+   section are ordinary dword memory operations, as in the oracle.  No atomic
+   instruction is added there.
+7. `lockref_put_return` has no locked fallback in either object: exhaustion
+   or a locked combined word returns -1.
+8. `lockref_mark_dead` evaluates `assert_spin_locked` as a volatile low-dword
+   qspinlock read followed by an x86 architectural `ud2` when the value is
+   zero, then stores `-128` to the high count dword.
+
+lib/lockref: integrated Rust comparison
+---------------------------------------
+
+The Rust object exhibits the same ordering-relevant structure in every
+exported fast loop:
+
+- one plain aligned qword `mov` for the initial combined-word read;
+- a low-dword zero test before entering/continuing the lockless loop;
+- exactly one `lock cmpxchg` qword memory RMW per retry;
+- no standalone `mfence`, `lfence`, `sfence`, locked no-op fence, or atomic
+  helper call anywhere in the retry loops;
+- no `rust_helper_*` reference at all;
+- exact `_raw_spin_lock`/`_raw_spin_unlock` extern calls in fallback paths;
+- ordinary dword count load/store/increment in locked slow paths;
+- exact 100-failure retry state count, with failed cmpxchg `%rax` becoming
+  the next expected combined word before the lock state is retested.
+
+Rust captures ZF with `sete` and tests that byte in places where GCC often
+branches directly from the cmpxchg flags.  Those are flag-consumption and
+boolean-materialization differences only; `sete` is not a memory operation
+and does not weaken or strengthen ordering.  Likewise, rustc often forms the
+new combined word by adding `+/- 1<<32` to the whole old word, while GCC uses
+shifted high-dword arithmetic.  Inside the loop the low lock dword is known
+zero, and the source-level operation preserves the low half exactly either
+way; this is arithmetic representation noise.
+
+Signed count branch edges were checked per export:
+
+- `get_not_zero`: `old.count <= 0` rejects before cmpxchg, and locked fallback
+  uses `> 0` before incrementing;
+- `put_return`: `old.count <= 0` returns -1 before cmpxchg and successful
+  return is the decremented count;
+- `put_or_lock`: `old.count <= 1` leaves the cmpxchg loop before attempting
+  an RMW, then the fallback repeats the same `<= 1` test under the lock and
+  deliberately retains the lock on false;
+- `get_not_dead`: negative count rejects before cmpxchg, and nonnegative
+  count is accepted in the locked fallback;
+- `mark_dead`: the trap predicate is any-zero low qspinlock dword.
+
+One representation divergence is explicit: rustc emits a second unreachable
+`ud2` immediately after the explicit architectural trap in `lockref_mark_dead`.
+The first `ud2` is the behaviorally reachable trap and matches the oracle;
+control cannot reach the second byte sequence.  This is dead/unreachable
+codegen noise, not an extra executable diagnostic path.
+
+lib/dec_and_lock: oracle composition
+------------------------------------
+
+1. `atomic_add_unless(atomic, -1, 1)` starts with a single-copy dword read,
+   rejects exactly value 1, and otherwise attempts `lock cmpxchgl` with
+   `old - 1`.  Failure reloads `%eax` and retries the value-1 test.  The x86
+   LOCKed cmpxchg supplies the full-ordering atomic primitive used upstream;
+   there is no helper call or additional fence.
+2. Only when the value observed is exactly 1 does the function take the
+   supplied spinlock.  It then performs one `lock decl` on the atomic dword
+   and uses ZF as `atomic_dec_and_test`.
+3. If that locked decrement reaches zero, the function returns 1 while
+   deliberately retaining the lock (and irq state for irqsave variants).  If
+   another actor reinstated references before the lock was acquired, the
+   decrement is nonzero and the lock is released/restored before returning 0.
+4. The irqsave variants call `_raw_spin_lock_irqsave`, store the returned
+   flags word through the caller's pointer, and call
+   `_raw_spin_unlock_irqrestore` only on the nonzero-decrement edge.
+
+lib/dec_and_lock: integrated Rust comparison
+--------------------------------------------
+
+The Rust object has the same ordering-relevant structure:
+
+- initial plain aligned dword `mov` read;
+- compare exactly against 1 before attempting the fast-path RMW;
+- exactly one `lock cmpxchgl` memory RMW per fast-path retry;
+- failed `%eax` observation feeding the next iteration, with no separate
+  non-atomic re-read as the synchronization input;
+- exactly one `lock decl` memory RMW in the locked slow path, with ZF captured
+  immediately for the zero test;
+- exact `_raw_spin_lock`, `_raw_spin_lock_irqsave`, `_raw_spin_unlock`, and
+  `_raw_spin_unlock_irqrestore` extern surface;
+- no `rust_helper_*`, standalone fence, or helper-mediated atomic abstraction.
+
+As in lockref, rustc materializes ZF through `sete` plus a byte test where GCC
+sometimes branches directly.  This does not alter memory ordering.  Rust also
+emits a few extra flag/register instructions to compute the `c != u` result
+after loop exit; those are local boolean/dataflow operations.
+
+Representation divergence: LLVM merges `atomic_dec_and_lock` with
+`atomic_dec_and_raw_lock`, and `_atomic_dec_and_lock_irqsave` with
+`_atomic_dec_and_raw_lock_irqsave`, because spinlock_t and raw_spinlock_t have
+the same active representation and the function bodies are instruction
+identical.  All four exact global symbols and all four export records remain
+present in correct order, but each pair shares an entry address in the Rust
+object whereas the GCC oracle has duplicate distinct-address bodies.  Dynamic
+control flow, instruction ordering, and extern composition are unchanged.  No
+slower wrapper or artificial nop was introduced merely to force distinct
+addresses; this is documented as compiler representation noise under the same
+principle previously used for function aliasing.
+
+lib/iomap_copy: supplemental machine-access review
+--------------------------------------------------
+
+`iomap_copy` is not a synchronization primitive, but it is an MMIO access
+unit and therefore received the same instruction-level access-class review.
+The active target has `CONFIG_HAS_IOMEM=y` and `CONFIG_64BIT=y`.  x86-64
+supplies its own inline `__iowrite32_copy()` (`rep movsl`), so the upstream C
+object and the Rust object both contain only `__ioread32_copy` and
+`__iowrite64_copy`; the absence of a write32 export is active-config exact,
+not an omission.
+
+Oracle composition:
+
+1. `__ioread32_copy` computes the source end cursor, compares ascending dword
+   cursors, performs one plain aligned dword mov load from the MMIO operand
+   followed by one plain aligned dword mov store to ordinary memory per unit,
+   and inserts no fence/atomic/helper operation.
+2. `__iowrite64_copy` likewise performs one plain aligned qword mov load from
+   ordinary memory followed by one plain aligned qword mov store to the MMIO
+   destination per unit.
+3. The x86 `__raw_readl`/`__raw_writeq` building blocks are volatile inline
+   assembly mov forms.  They do not use LOCK, a standalone fence, or an
+   out-of-line helper.
+
+Integrated Rust composition:
+
+- the same ascending-unit loop state machine, exact zero-count no-access
+  edge, and one dword/qword load+store pair per unit;
+- `read_volatile` on MMIO reads and `write_volatile` on MMIO writes, lowering
+  to the same plain aligned mov instruction classes while preserving the
+  volatile access sequence at compiler level;
+- ordinary-memory endpoints use ordinary aligned accesses, as upstream;
+- no standalone `mfence`/`lfence`/`sfence`, LOCKed operation, extern call, or
+  `rust_helper_*` reference.
+
+The Rust loop tests `count` before materializing the end cursor, while GCC
+materializes it before the first compare.  That is only loop-layout
+representation: in both objects count zero performs no memory access, and a
+nonzero count enters the same ascending sequence.  The mild text-size delta
+(66 oracle bytes versus 64 Rust bytes) is alignment/branch-layout noise.  No
+ordering primitive is absent and none is added.
+
+lib/ucs2_string
+---------------
+
+`ucs2_string` is pure ordinary-memory computation: zero semantic externs, no
+MMIO, no atomics, no lock ordering surface, and no panic/helper references.
+Its machine-level evidence is therefore interface/export/modinfo exactness,
+zero-contamination review, and the exact oracle-colinked state-machine
+differential rather than a synchronization-ordering proof.
+
+Validation implications
+-----------------------
+
+For lockref and dec_and_lock, the host differential harness executes the
+identical integrated `.text` bytes.  It cannot interpose inside a single
+architectural cmpxchg on a normal host, so it uses three complementary
+evidence classes:
+
+1. bit-exact sequential matrices including count 1, count 0, dead/negative
+   values where the upstream state machine defines behavior, INT_MIN/INT_MAX
+   machine boundaries, and all four dec_and_lock variants;
+2. deterministic shared-word manipulations between calls and while a target
+   is blocked behind an externally held lock, validating fallback re-reads,
+   lock-retention edges, count reinstatement, dead marking, and the exact
+   return/count/lock/flags states after those controlled interleavings;
+3. true multi-threaded host workloads that exercise the locked RMW retry loops
+   under concurrent atomic updates and verify exact conservation/ownership
+   invariants.
+
+The ordering conclusion is therefore not based on functional outcomes alone:
+both oracle and Rust objects use the same x86 atomic instruction classes at
+each synchronization boundary, with no missing or extra fence/helper layer.
+The integrated two-CPU stress battery remains necessary because these units
+run on real dentry/mm/reference-counting paths under SMP.
+
+For the tiny remainder, ucs2 contributes 585,912 oracle/model differential
+checks and iomap_copy contributes 428,701 oracle/output/canary differential
+checks, both with zero failures.  `iomap_copy` is config-active and receives
+the same final population boot/SMP soak evidence; `ucs2_string` is
+config-inactive in the validated population and claims only
+standalone/direct-target object plus host differential validation.
