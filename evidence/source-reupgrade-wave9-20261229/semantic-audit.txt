@@ -1,0 +1,193 @@
+wave-9 maple_tree semantic and execution-environment audit
+==========================================================
+
+Scope
+-----
+
+This audit covers the canonical modular port:
+
+- `kernel-rust/lib/maple_tree.c.rs` (crate root/layout assertions/exports)
+- `kernel-rust/lib/maple_tree_encoding.rs`
+- `kernel-rust/lib/maple_tree_core.rs`
+- `kernel-rust/lib/maple_tree_write.rs`
+- `kernel-rust/lib/maple_tree_walk.rs`
+- `kernel-rust/lib/maple_tree_api.rs`
+
+The control flow and integer/pointer encoding are machine-derived exact source
+transcription, audited and repaired by hand.  The execution environment,
+section placement, ABI assertions, localization, and export metadata are
+handwritten Rust, consistent with the project rule that handwritten Rust owns
+the environment/interfaces.  The translation artifacts are preserved in
+`translation-artifacts/` for provenance.
+
+Representation repairs made during the audit
+--------------------------------------------
+
+1. Corrected the dormant but misleading convenience GFP masks in
+   `maple_tree_encoding.rs` to the active Linux values:
+   `GFP_KERNEL=3264`, `GFP_ATOMIC=2080`, `__GFP_HIGH=32`, and
+   `__GFP_HIGHMEM=2`.  The original c2rust output had mask names populated
+   with bit indexes.  The live runtime expressions were already correct, but
+   leaving incorrect kernel constants in the encoding module was unacceptable.
+2. Changed the immutable `mt_slots`, `mt_pivots`, and `mt_min_slots` tables
+   from mutable `.data` objects to immutable `.rodata` objects.  They now have
+   the same section, offsets, sizes, and bytes as the oracle.
+3. Added `#[link_section = ".init.text"]` to `maple_tree_init`, preserving
+   upstream's `__init` lifetime.  Before this repair the function was
+   incorrectly emitted in ordinary `.text`.
+4. Extended compile-time ABI assertions for `maple_arange_64` (248 bytes),
+   `maple_topiary`, `raw_spinlock`, and the exact 40-byte
+   `kmem_cache_args` layout, including the ctor at byte 24 and sheaf capacity
+   at byte 32.  These assertions generate no runtime code.
+
+Layout and execution-environment facts
+--------------------------------------
+
+The crate root proves the active x86-64 ABI facts used by the port at compile
+time:
+
+- `maple_tree`: size 16, align 8, `ma_flags` at 4, `ma_root` at 8;
+- `maple_node`, `maple_copy`, `maple_range_64`: size 256, align 8;
+- `maple_arange_64`: size 248, align 8 (it is a union member of the 256-byte
+  node but need not itself be 256 bytes);
+- `ma_state`: size 88 with upstream offsets through `store_type` at 80;
+- `ma_wr_state`: size 88 with upstream offsets through `sufficient_height` at
+  81;
+- `kmem_cache_args`: size 40, align 8, ctor at 24, sheaf capacity at 32.
+
+Active-config assumptions are explicit in the crate root: no
+`CONFIG_DEBUG_MAPLE_TREE`, no `CONFIG_BUG` diagnostics, no lockdep/prove-RCU,
+preemption enabled, SMP/SLUB enabled, LP64.  Warning conditions are still
+evaluated but produce no diagnostic externs.  `BUG_ON` preserves the active
+upstream impossible-condition loop form.
+
+Memory ordering, RCU, locking, and preemption
+---------------------------------------------
+
+- RCU dereferences are implemented as single-copy volatile loads.  x86 RCU
+  publication is compiler ordering plus a volatile/ordinary single-word store,
+  matching `smp_store_release`/RCU assignment on x86 TSO.
+- The Rust inline-asm compiler barriers are opaque non-pure asm items, so LLVM
+  cannot reorder memory accesses across them.  No artificial CPU fence was
+  added.
+- `mte_set_node_dead` retains the upstream store-then-write-barrier shape.
+- Internal tree locking calls the exact `_raw_spin_lock` and
+  `_raw_spin_unlock` externs.  Both oracle and Rust objects have 11 lock and
+  11 unlock relocations.
+- RCU read-side preemption manipulation is exact.  Both objects contain four
+  `incq %gs:__preempt_count` read-lock sites and one local
+  `__rcu_read_unlock` body of the form `decq %gs:__preempt_count; jne;
+  call preempt_schedule_thunk; ret` (five `%gs` accesses in total per object).
+- No lock-prefixed maple-tree data operation, helper atomic, or CPU fence was
+  introduced.  Occasional `xchg %ax,%ax` in the GCC oracle is only NOP padding;
+  it is not an atomic access.
+
+The exact extern boundary has 15 undefined symbols in both objects and no
+extras: slab/sheaf allocation, bulk/sheaf teardown, RCU callbacks,
+`__preempt_count`, `preempt_schedule_thunk`, and raw spinlock operations.  See
+`symbol-composition-final.json`.
+
+Copy/memset/arithmetic audit
+----------------------------
+
+- Every `mtc2r_memset` call site passes literal zero.  The custom word-wise
+  zero-fill routine is therefore sufficient for all active uses: whole-node
+  zeroing in allocation, slot/gap/pivot clears in write rebalancing, and node
+  tail clears.  No nonzero byte-fill use exists.
+- Fixed-size `ma_state` copies use the custom word-copy routine rather than
+  relying on Rust struct assignment lowering.  The object has no `memcpy`,
+  `memmove`, or `memset` undefined symbol.
+- Unsigned arithmetic that can intentionally wrap retains wrapping operators.
+  The current modules contain 95 `wrapping_add`, 59 `wrapping_sub`, and 17
+  `wrapping_mul` uses.  Fixed table accesses use pointer/unchecked forms where
+  the upstream invariant proves the index; there are zero direct
+  `mt_slots[...]`/`mt_pivots[...]`/`mt_min_slots[...]` indexing expressions.
+- The final object has zero panic/bounds/lang-item references and zero
+  additional undefined symbols.  The broad oracle-co-linked execution below
+  exercises boundary arithmetic through `ULONG_MAX` without a Rust panic or
+  abort.
+
+Differential-harness design and upstream-harness decision
+---------------------------------------------------------
+
+The upstream kernel test module `lib/test_maple_tree.c` is not a drop-in
+userspace program: it depends on kernel allocation, RCU, locking, printk,
+module/KUnit infrastructure, internal validation helpers, and kernel-only
+state.  The project therefore did not pretend that compiling
+`tools/testing/radix-tree/maple.c` wholesale would validate the exact kernel
+object.  Instead, the validation harness in `differential/maple_differential.c`
+co-links the renamed GCC oracle object and the genuine Rust object into one
+host binary and runs both against the same modeled extern environment.
+
+This harness is stronger for the conversion gate in several ways:
+
+1. it executes the exact oracle object, not a separately reimplemented oracle;
+2. it compares byte-exact textual observations across the public API;
+3. it compares the exact sequence and arguments of locks, unlocks, cache
+   creation, object allocation/free, bulk free, sheaf prefill/refill/return,
+   sheaf allocation, RCU callbacks, kvfree-RCU, and preempt thunks;
+4. it can run oracle and Rust through identical random and state-machine
+   operations impossible to coordinate as independently linked kernel tests;
+5. it includes host modeling of x86 `%gs` preempt-count access and a naked
+   register-preserving `preempt_schedule_thunk`.
+
+The upstream kernel fuzzer sequence was extracted exactly rather than replaced
+by intuition.  `upstream_fuzzer_ops.inc` preserves 332 operations in upstream
+order: 138 insert, 64 erase, 59 store, 26 load, 19 store_range, 10
+insert_range, 8 destroy, and 8 init, including the split-line insertion at
+`ULONG_MAX`.
+
+Additional deterministic coverage includes dense/sparse/boundary keys,
+overlapping and invalid ranges, exact replacement, forward/reverse iteration,
+range iteration, paused state mutation/resume, allocation-tree forward and
+reverse gap searches, cyclic allocation, duplication with and without
+`MT_FLAGS_USE_RCU`, teardown/collapse, cache creation, and NULL-store erasure.
+The deterministic random battery performs 8,000 normal-tree operations plus
+5,000 allocation-tree operations per implementation, with checkpoint scans,
+tree rebuilds, duplication probes, insertion collisions, reversed invalid
+insert ranges, exact mas operations, and allocation fragmentation.  Allocation
+failure injection covers both persistent preallocation failure and one-shot
+allocation retry behavior.
+
+Final differential result
+-------------------------
+
+`differential/final-result.txt`:
+
+- PASS
+- 14,529 observations
+- 760,833 bytes of byte-identical observation output (this count is the
+  byte length of each side's stream; both streams are identical)
+- 52,127 exact event-sequence entries
+- nonzero coverage of every modeled event kind 1 through 13
+- benchmark checksum equality `4ebed663e7828180`
+
+Benchmark interpretation
+------------------------
+
+The same co-linked binary times repeated host-side maple workloads after the
+byte-exact differential phase.  This is not a kernel-performance claim because
+the host allocator/lock models are shared approximations, but it does compare
+the generated oracle and Rust instruction streams under identical externs.
+The best-of-two interleaved result in this run was:
+
+- load: Rust 40.071 ns/op, oracle 53.172 ns/op;
+- exact replacement store: Rust 54.003 ns/op, oracle 65.858 ns/op;
+- erase+store pair: Rust 345.837 ns/pair, oracle 407.902 ns/pair;
+- full scan time: Rust 3.821 ms, oracle 7.025 ms for the same 300 rounds;
+- checksum identical.
+
+Thus the large Rust text footprint did not manifest as a slowdown in this
+host-side measurement.  Integrated mmap-heavy stress evidence is archived
+separately; no kernel performance regression signal was observed.
+
+Known limits
+------------
+
+The host harness models the extern environment and is primarily
+single-threaded.  It proves exact operation/event behavior for a very broad
+operation corpus, but it is not a formal concurrency proof.  Integrated
+two-CPU boot, quick stress, and the mandatory 240-second soak are therefore
+mandatory complements rather than optional extras.  Strict object byteverify
+remains a compiler-representation classifier, not a pass/fail semantic gate;
+see `byteverify-classification.txt` for the complete adjudication.

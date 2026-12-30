@@ -1,0 +1,21 @@
+standalone-vs-integrated maple Rust object comparison
+standalone sha256 ecf8933c12d9e06d86fc40f5792ee986063c72463a3458708c2bac269b5933a0
+integrated sha256 d43f31da1cfd67834a2dd84cc1dcc7e7a06856c08dec5732dc831ba219888ca7
+whole-object hashes differ only because kbuild crate identity affects local rustc-mangled symbol names/relocation spelling; allocated payload sections compare as follows.
+
+.bss                 size=8/8 payload_sha=af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc/af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc equal=True
+.export_symbol       size=576/576 payload_sha=861a3cb205f7650a53c4bca76c937e3744cb3173c990527cdfcf20a14cebb5a5/861a3cb205f7650a53c4bca76c937e3744cb3173c990527cdfcf20a14cebb5a5 equal=True
+.init.text           size=72/72 payload_sha=85e319ca3a9f12f25229ce0347071575ecf38ec1f625a9a1a84f4c76a614d5c9/85e319ca3a9f12f25229ce0347071575ecf38ec1f625a9a1a84f4c76a614d5c9 equal=True
+.rodata              size=15/15 payload_sha=cd31b693974612a1c2e239a42c0bcb9337107edd01e97778c7800e26a8f1a295/cd31b693974612a1c2e239a42c0bcb9337107edd01e97778c7800e26a8f1a295 equal=True
+.rodata.str1.1       size=11/11 payload_sha=67a2d5c5b2b1ec15712e7496b3afaab0ae7c4b90f4c4e9c48d59a6334d3aafe4/67a2d5c5b2b1ec15712e7496b3afaab0ae7c4b90f4c4e9c48d59a6334d3aafe4 equal=True
+.text                size=42474/42474 payload_sha=6e5ca3a0aa4c1ce783a621b3644f0c60454c72c361e36c37d59c174972443bdf/6e5ca3a0aa4c1ce783a621b3644f0c60454c72c361e36c37d59c174972443bdf equal=True
+
+integrated .cmd dependency component files:
+maple_tree_api.rs
+maple_tree_core.rs
+maple_tree_encoding.rs
+maple_tree_rust.rs
+maple_tree_walk.rs
+maple_tree_write.rs
+
+localization list sha256 9a599b2549af926b6c951b2946ec81feee0301149445fadad96fdf581e49b00e entries=61

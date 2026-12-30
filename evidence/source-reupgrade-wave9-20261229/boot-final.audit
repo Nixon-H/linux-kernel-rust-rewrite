@@ -1,0 +1,5 @@
+QEMU_AUDIT initramfs_alive=1 initramfs_tests_complete=1 top_level_ok_suites=88 kunit_pass=647 kunit_fail=0 kunit_skip=11 kunit_total=658
+QEMU_FAILURE_PATTERNS Kernel panic:0 BUG::0 WARNING::0 Oops:0 not ok:0 Call Trace:0 RIP::0 general protection:0 RCU CPU stall:0 hung task:0 lockup:0 NULL pointer:0 corruption:0
+QEMU_ASLR default_aslr=1 nokaslr_present=0 command_line=Command line: console=ttyS0 panic=-1
+QEMU_NOTE poweroff unavailable in minimal ACPI-disabled initramfs; host timeout termination after completion is expected and matches prior waves.
+QEMU_KUNIT_SKIP_NOTE four printf pointer-hash cases skipped in this particular boot because CRNG was not yet initialized; the same kernel's quick stress boot passed all 28 printf cases. This is timing/environment nondeterminism, not a maple failure.

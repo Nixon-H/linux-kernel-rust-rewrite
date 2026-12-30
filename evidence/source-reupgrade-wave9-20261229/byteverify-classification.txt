@@ -1,0 +1,120 @@
+wave-9 maple_tree byteverify/divergence adjudication
+====================================================
+
+Strict byteverify remains a compiler-representation divergence classifier,
+not the correctness gate for genuine independently compiled Rust.  Raw output
+is in `byteverify.log` and machine-readable form in `byteverify.json`.
+
+Observed strict classes for `lib/maple_tree`
+--------------------------------------------
+
+- `missing:.discard.addressable`
+- `diff:.init.text(74vs72)`
+- `diff:.text(24194vs42474)`
+- `reloc:208vs355`
+
+No other allocated payload section mismatch is reported.  In particular, the
+following compositions now match the oracle exactly or in semantic placement:
+
+- `.export_symbol`: 576 bytes, byte-identical;
+- `.rodata`: 15 bytes, byte-identical; `mt_min_slots` at 0, `mt_pivots` at 5,
+  `mt_slots` at 10;
+- `.rodata.str1.1`: 11 bytes, byte-identical (`maple_node` cache name);
+- `.bss`: 8 bytes in both, holding local `maple_node_cache`;
+- `.init.text`: present in both and containing `maple_tree_init` as the only
+  upstream `__init` function.
+
+`section-composition-final.json` records these placements.  The repair to
+immutable Rust statics was specifically required to move the three shape
+tables out of `.data`; without that repair they were writable even though
+upstream treats them as read-only constants.
+
+Adjudication
+------------
+
+1. `.discard.addressable` is dead compiler-generated export-addressability
+   metadata discarded before the final link.  Genuine ports intentionally do
+   not reproduce it.  It accounts for 36 oracle relocation entries, one qword
+   record per exported maple symbol.
+
+2. The `.export_symbol` section is not merely similar: size, SHA-256, ordered
+   license/name bytes, relocation count, relocation offsets/types, and target
+   sequence are exact.  There are 36 records in upstream order.
+   `mas_alloc_cyclic` and all `mas_*`/`mtree_*`/`mt_*` exports match;
+   `maple_tree_init`, `mas_nomem`, and `mas_nomem_nofail` remain globally
+   defined but unexported exactly as upstream.  Evidence:
+   `export-metadata-final.json`, `export-symbol.oracle.bin`, and
+   `export-symbol.rust.bin` all have section SHA-256
+   `861a3cb205f7650a53c4bca76c937e3744cb3173c990527cdfcf20a14cebb5a5`.
+
+3. `.init.text` differs in bytes and is 72 bytes versus 74 because rustc/LLVM
+   performs independent instruction selection and stack zeroing layout.  The
+   section placement itself is now correct.  Both versions construct the same
+   40-byte `kmem_cache_args`: align/object size 256, zero usercopy/freeptr/ctor
+   fields, sheaf capacity 32, object size 256, `SLAB_PANIC` 256, call
+   `__kmem_cache_create_args`, and store the result to local
+   `maple_node_cache`.  Byte padding at the end of the C aggregate is not ABI
+   input.  Input-section alignment is 1 for rustc versus 16 for GCC, an
+   accepted toolchain representation difference also present in prior genuine
+   ports; final linker placement remains governed by the kernel linker script.
+
+4. `.text` is substantially larger (42,474 versus 24,194 bytes).  This is an
+   expected consequence of compiling a 7k-line machine-derived exact port with
+   rustc/LLVM while preserving exact source-level function boundaries across
+   five modules.  GCC inline/clone decisions differ (`*.isra`/`*.constprop`
+   bodies), register allocation and branch layout differ, and rustc often
+   retains relocations to local exact-name functions/data where GCC resolves
+   them to section-plus-offset forms.  The larger text is not evidence of
+   helper contamination: the undefined set is exactly the oracle's 15-symbol
+   execution environment, with no panic, memcpy/memmove/memset, arithmetic
+   helper, or shim symbol.
+
+5. Relocation count is 208 versus 355.  The first 36-entry part of the delta
+   is exactly the intentionally omitted `.discard.addressable` metadata.  The
+   remaining difference is compiler spelling/inlining representation:
+   rustc/LLVM emits more same-object local-symbol text/data relocations and
+   less aggressive cross-source-function inlining than GCC.  Ordered export
+   relocations are exact, `.init.text` has the same three extern/data
+   relocation entries, lock/unlock relocation counts are both 11/11, and
+   `__preempt_count`/`preempt_schedule_thunk` composition is exact.  Some
+   allocation/RCU extern call-site counts differ because helper functions are
+   inlined or outlined a different number of times; the exact dynamic event
+   stream is compared by the differential harness instead of using static
+   call-site multiplicity as a semantic proxy.
+
+6. The eight extra rustc-mangled `_RNv...` local definitions reported by the
+   interface diff are compiler representations of upstream static-inline
+   worker bodies: `mas_dup_build`, `mas_next_setup`, `mas_prev_setup`,
+   `mas_find_rev_setup`, `mte_dead_walk`, `mt_destroy_walk`, `mas_insert`, and
+   `cp_data_write`.  GCC emits corresponding specialized `*.constprop.0` or
+   `*.isra.0` clones rather than unmangled standalone bodies.  All are local,
+   none is exported, none is an extra undefined symbol, and there is no public
+   interface contamination.  `interface-maple-final.json` therefore remains a
+   full match.
+
+7. The standalone compile object and the final integrated
+   `lib/maple_tree_rust.o` have byte-identical allocated payload sections
+   (`.text`, `.init.text`, `.rodata`, `.rodata.str1.1`, `.bss`, and
+   `.export_symbol`) even though whole-object hashes differ due to kbuild
+   crate identity affecting rustc-mangled local symbol/relocation spelling.
+   See `integrated-object-comparison.txt`.
+
+Semantic gates used instead of raw byte identity
+------------------------------------------------
+
+- exact undefined-symbol set and exact public global-defined set
+  (`symbol-composition-final.json`);
+- zero binding mismatches and zero shim contamination
+  (`interface-maple-final.json`);
+- exact export metadata (`export-metadata-final.json`);
+- exact object-level section placement after the `.rodata`/`.init.text`
+  repairs (`section-composition-final.json`);
+- source/layout/memory-ordering audit (`semantic-audit.txt`);
+- oracle-colinked byte/event exact differential: 14,529 observations,
+  760,833-byte identical observation streams, 52,127 exact events
+  (`differential/final-result.txt`);
+- integrated warning-clean kernel build, default-ASLR boot, quick SMP stress,
+  and mandatory 240-second soak.
+
+No strict byteverify class is unexplained, but byte equality is deliberately
+not claimed for independently compiled Rust machine code.

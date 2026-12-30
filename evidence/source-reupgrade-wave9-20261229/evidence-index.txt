@@ -1,0 +1,85 @@
+Wave-9 maple_tree evidence index (2026-12-30)
+============================================
+
+Authoritative final correctness evidence
+----------------------------------------
+- semantic-audit.txt: active-config ABI, GFP/slab constants, RCU/locking/publication,
+  copy/memset, wrapping-arithmetic, section-placement, and execution-environment audit.
+- standalone-compile/: final standalone rustc object, compile command/dependency evidence.
+  maple_tree.c.o sha256 ecf8933c12d9e06d86fc40f5792ee986063c72463a3458708c2bac269b5933a0.
+- differential/final-result.txt and final-run.log: authoritative host oracle-co-linked
+  differential. PASS, 14,529 observations, 760,833-byte identical output streams,
+  52,127 exact extern events, nonzero coverage of event kinds 1-13, and matching
+  benchmark checksum 4ebed663e7828180. maple-rust.final.o is byte-identical to the
+  standalone validated object.
+- differential/maple_differential.c, upstream_fuzzer_ops.inc, run_maple_diff.sh:
+  final harness source, exact upstream fuzzer operation sequence extraction, and
+  reproducible build/run driver.
+- interface-maple-final.json and symbol-composition-final.json: exact 39 public global
+  definitions, exact 15-symbol undefined execution-environment set, zero missing/extra
+  undefined symbols, zero binding mismatches, and zero shim contamination. Local rustc
+  worker symbols are adjudicated compiler representation noise.
+- export-metadata-final.json plus export-symbol.oracle.bin/export-symbol.rust.bin:
+  exact 36-record/576-byte export metadata, identical payload sha256
+  861a3cb205f7650a53c4bca76c937e3744cb3173c990527cdfcf20a14cebb5a5, order, license,
+  relocation, and target sequence.
+- section-composition-final.json, byteverify-classification.txt, byteverify.json/log/rc:
+  strict byte-divergence classes and their adjudication. .text/.init.text divergence is
+  independent LLVM codegen; .discard.addressable omission is intentional dead metadata;
+  .export_symbol/.rodata/.rodata.str1.1/.bss composition is correct.
+- integrated-object-comparison.txt: chain-of-custody proof that standalone and integrated
+  Rust objects have byte-identical allocated payload sections despite different whole-object
+  crate-identity/relocation spelling.
+- integrated-maple_tree_rust.o.cmd and maple_tree_rust.localize.list: integrated build
+  dependencies for all six modular source files and the 61-entry localization list.
+- final-hashes.txt: canonical source hashes, standalone/integrated object hashes, oracle
+  object hash, and final vmlinux/bzImage hashes.
+- kernel-build-final.log/rc and kernel-warning-comparison.txt: final integrated build rc 0,
+  bzImage ready, and zero new warnings/errors versus the wave-8 baseline.
+- boot-final.audit/log/driver log/rc: default-ASLR boot validation, initramfs completion,
+  88 top-level suites, zero kernel failures/anomalies. The four printf skips in this one
+  boot are CRNG-readiness timing and are explicitly annotated; quick stress passed them.
+- stress-quick-final.audit/log/stress log/rc: quick two-CPU stress PASS, 10 unique tests,
+  zero failures, clean shutdown, zero kernel anomalies, 88/651/0/7/658 KUnit population.
+- stress-soak-final.audit/log/stress log/rc: mandatory full 240-second two-CPU soak PASS,
+  zero errors/failures/anomalies, clean shutdown, same KUnit population.
+- final-evidence-audit.txt: machine-rechecked cross-file consistency gate; every source/object/interface/export/differential/boot/stress/build/reconstruction/manifest check is PASS.
+- semantic-counts.txt: mechanical wave-9 census/count recomputation underlying the 246-artifact semantic count.
+- manifest-consistency.txt: exact current-vs-HEAD manifest consistency, all 26,666 canonical
+  artifact hashes, component hashes, migration-tree byte identity for all six maple files,
+  kbuild dependency/localization checks, rollup deltas, and reconstruction summary facts.
+- reconstruction-audit-summary.json, reconstruction-audit.patch.log, reconstruction-audit.rc:
+  full reconstruction-copy audit PASS: 726/726 artifacts, 8/8 modular component files,
+  137/137 controls, 712/712 deleted C sources, 2/2 explicit boundary files, zero errors.
+
+Provenance and historical/superseded artifacts
+----------------------------------------------
+- translation-artifacts/: inherited machine-translation provenance (c2rust kernel-shim
+  output, adapted reference monolith, exact-symbol monolith, and splitter). These explain
+  derivation but are not the final acceptance gate.
+- oracle-objects/maple_tree.o: preserved active GCC oracle object sha256
+  5e1e74032f8f71ff4863eda2dd29ad707c2af25bb59b932523cec1a359cbf66b.
+- differential/modular-object-result.txt and current-result.txt/current-stderr.txt:
+  initial 667-observation smoke result and intermediate harness state, retained for
+  provenance only. They are superseded by final-result.txt and must not be quoted as final
+  coverage.
+- kernel-build-initial.log, kernel-build.log/rc, prebuild-hashes.txt, initial-sync-hashes.txt:
+  initial/stopped or pre-repair build-chain evidence. They document the synchronization race
+  and stopped-process investigation but are superseded by kernel-build-final.* and
+  final-hashes.txt.
+- compile-maple.log/rc: standalone compile provenance.
+- interface-maple-standalone.json, export-metadata.json: earlier/first-pass interface/export
+  captures retained for comparison; final files above are authoritative.
+- localize-generation.txt: regeneration provenance for oracle-local symbol lists.
+- preserved-artifact-hashes.txt and artifact-hashes files: integrity manifests for provenance
+  and final differential objects. evidence-hashes.sha256, when present, is the recursive
+  final evidence-content integrity manifest excluding itself.
+
+Kernel artifact hashes
+----------------------
+- final integrated lib/maple_tree_rust.o sha256
+  d43f31da1cfd67834a2dd84cc1dcc7e7a06856c08dec5732dc831ba219888ca7
+- final vmlinux sha256
+  7ca7fcce9b0d3a8eb287cb2d655734fe38e6a67d942a2568b37b125e6757a4ec
+- final bzImage sha256
+  b014557661754bc0d0ae9ba76ace0a8c858e2b716f89f26ad031038443025a48

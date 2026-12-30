@@ -1,0 +1,33 @@
+source_hash kernel-rust/lib/maple_tree.c.rs=PASS fffc8da61c559c8624e1f0ed6040716e57fadd9019d672f1b894146154898a69
+source_hash kernel-rust/lib/maple_tree_encoding.rs=PASS 131c2235fc6a4ae707d26f30864d96cfec1c860b6d448fffc6363ff36a279098
+source_hash kernel-rust/lib/maple_tree_core.rs=PASS f7e376a477672ea92006419fcf4805a6fb495153d5f63fe8bc4b05d0020f4e6a
+source_hash kernel-rust/lib/maple_tree_write.rs=PASS 6f4c9c2754842c9e947cd3f287c0c155d5eeadfa5fc68de99daae33fa3aa290c
+source_hash kernel-rust/lib/maple_tree_walk.rs=PASS 04cc70199d1096d9092eabdc8a3753898c8c443c814254c986a52631686c575a
+source_hash kernel-rust/lib/maple_tree_api.rs=PASS 7c0826cc3abe4ab802fd9ebc78ed03c49d67f823d962332f0b88b77ff689e3cf
+standalone_object_hash=PASS ecf8933c12d9e06d86fc40f5792ee986063c72463a3458708c2bac269b5933a0
+differential_object_identity=PASS
+integrated_object_hash=PASS
+vmlinux_hash=PASS
+bzimage_hash=PASS
+interface_match=PASS
+interface_no_shim=PASS
+interface_no_missing_or_extra_undefined=PASS
+interface_no_binding_mismatch=PASS
+export_metadata_exact=PASS
+export_metadata_shape=PASS
+differential_pass=PASS
+differential_checksum_equal=PASS
+differential_all_13_event_kinds=PASS event kinds rust: 1:9943 2:9943 3:537 4:477 5:1 6:1244 7:1951 8:778 9:1951 10:15967 11:2 12:4237 13:5096
+boot_completion=PASS
+boot_zero_failures=PASS
+boot_zero_anomaly_patterns=PASS
+boot_default_aslr=PASS
+quick_stress_pass=PASS STRESS_AUDIT status=PASS qemu_rc=0 elapsed_seconds=33 mode=quick tests_started=11 stress_pass_lines=10 stress_fail_lines=0 stress_skip_lines=4 unique_passed_tests=10 unique_failed_tests=0 battery_complete=1 battery_tests=11 battery_failures=0 initramfs_alive=1 activated_cpus=2 cpureport_affinity=2 cpureport_sysconf=2 cpureport_sysfs_online=unavailable clean_shutdown=1 kernel_anomaly_lines=0
+soak_stress_pass=PASS STRESS_AUDIT status=PASS qemu_rc=0 elapsed_seconds=268 mode=soak tests_started=2 stress_pass_lines=2 stress_fail_lines=0 stress_skip_lines=2 unique_passed_tests=2 unique_failed_tests=0 battery_complete=1 battery_tests=2 battery_failures=0 initramfs_alive=1 activated_cpus=2 cpureport_affinity=2 cpureport_sysconf=2 cpureport_sysfs_online=unavailable clean_shutdown=1 kernel_anomaly_lines=0
+soak_full_duration=PASS
+stress_kunit_zero_failure=PASS
+kernel_build_rc_zero=PASS
+zero_new_warnings=PASS kernel build warning comparison | baseline wave8 final-kernel-build.log hits=1 | baseline:8:vmlinux.o: warning: objtool: file already has .ibt_endbr_seal, skipping | wave9 kernel-build-final.log hits=1 | wave9:7:vmlinux.o: warning: objtool: file already has .ibt_endbr_seal, skipping | new_warning_or_error_count=0 | verdict=PASS no new warnings/errors; both logs contain only the pre-existing objtool .ibt_endbr_seal informational warning
+reconstruction_pass=PASS
+manifest_consistency_pass=PASS
+final_status=PASS

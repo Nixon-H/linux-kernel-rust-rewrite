@@ -1,0 +1,7 @@
+kernel build warning comparison
+baseline wave8 final-kernel-build.log hits=1
+baseline:8:vmlinux.o: warning: objtool: file already has .ibt_endbr_seal, skipping
+wave9 kernel-build-final.log hits=1
+wave9:7:vmlinux.o: warning: objtool: file already has .ibt_endbr_seal, skipping
+new_warning_or_error_count=0
+verdict=PASS no new warnings/errors; both logs contain only the pre-existing objtool .ibt_endbr_seal informational warning

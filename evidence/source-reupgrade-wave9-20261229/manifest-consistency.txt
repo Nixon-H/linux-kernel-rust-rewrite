@@ -1,0 +1,58 @@
+wave-9 manifest/reconstruction consistency audit
+scope: exact metadata/hash/copy checks plus full reconstruction-copy audit
+artifact_rows head=26666 current=26666 equal_count=True
+changed_artifact_rows=['kernel-rust/lib/maple_tree.c.rs']
+added_artifact_rows=[] missing_artifact_rows=[]
+toplevel control_files unchanged=True
+toplevel deleted_c_sources unchanged=True
+toplevel explicit_c_boundary unchanged=True
+toplevel explicit_c_boundary_files unchanged=True
+toplevel format unchanged=True
+toplevel kernel_version unchanged=True
+toplevel notes unchanged=True
+toplevel patch_series unchanged=True
+toplevel patch_touched_missing unchanged=True
+toplevel tarball_sha256 unchanged=True
+duplicate_artifact_path_count=0
+duplicate_source_path_count=0
+canonical_artifacts_hashed=26666 bytes=3211350520 errors=0
+canonical_component_files_total=8 bytes=363981 errors=0
+rollup object-level-transcription head=26396 current=26395 delta=-1
+rollup source-level-genuine-validated head=245 current=246 delta=1
+rollup source-level-rust head=4 current=4 delta=0
+rollup source-level-rust-unvalidated head=21 current=21 delta=0
+maple row kind=c_source paradigm=source-level-rust validation=interface-oracle-match+differential-functional-verified+population-boot+upstream-fuzzer-sequence+allocation-failure+stress
+maple component_count=5
+migration_sync kernel-rust/lib/maple_tree.c.rs -> lib/maple_tree_rust.rs exact=True
+migration_sync kernel-rust/lib/maple_tree_encoding.rs -> lib/maple_tree_encoding.rs exact=True
+migration_sync kernel-rust/lib/maple_tree_core.rs -> lib/maple_tree_core.rs exact=True
+migration_sync kernel-rust/lib/maple_tree_write.rs -> lib/maple_tree_write.rs exact=True
+migration_sync kernel-rust/lib/maple_tree_walk.rs -> lib/maple_tree_walk.rs exact=True
+migration_sync kernel-rust/lib/maple_tree_api.rs -> lib/maple_tree_api.rs exact=True
+kbuild_cmd_references maple_tree_rust.rs=True
+kbuild_cmd_references maple_tree_encoding.rs=True
+kbuild_cmd_references maple_tree_core.rs=True
+kbuild_cmd_references maple_tree_write.rs=True
+kbuild_cmd_references maple_tree_walk.rs=True
+kbuild_cmd_references maple_tree_api.rs=True
+localization_list exists=True entries=61
+control_files unchanged=True count=137
+deleted_c_sources unchanged=True count=712
+reconstruction_copy_audit status=PASS
+reconstruction artifact_rows_verified=726
+reconstruction canonical_artifacts_copied=726
+reconstruction component_files_verified=8
+reconstruction component_files_total=8
+reconstruction control_files_verified=137
+reconstruction control_files_total=137
+reconstruction deleted_c_sources_verified=712
+reconstruction deleted_c_sources_total=712
+reconstruction explicit_c_boundary_verified=2
+reconstruction explicit_c_boundary_total=2
+reconstruction coverage_only_rows_skipped=25940
+reconstruction patches=234
+reconstruction_errors=[]
+reconstruction_patch_failure_list_exact=True
+root_free_bytes_after_cleanup=5516922880
+status=PASS
+elapsed_seconds=13.082

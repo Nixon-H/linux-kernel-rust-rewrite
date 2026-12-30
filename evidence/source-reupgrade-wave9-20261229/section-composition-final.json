@@ -1,0 +1,705 @@
+{
+ "oracle": {
+  "sections": [
+   {
+    "index": 1,
+    "name": ".text",
+    "type": "PROGBITS",
+    "offset": 64,
+    "size": 24194,
+    "flags": "AX",
+    "link": 0,
+    "info": 0,
+    "align": 16
+   },
+   {
+    "index": 2,
+    "name": ".rela.text",
+    "type": "RELA",
+    "offset": 34304,
+    "size": 3192,
+    "flags": "I",
+    "link": 16,
+    "info": 1,
+    "align": 8
+   },
+   {
+    "index": 3,
+    "name": ".data",
+    "type": "PROGBITS",
+    "offset": 24258,
+    "size": 0,
+    "flags": "WA",
+    "link": 0,
+    "info": 0,
+    "align": 1
+   },
+   {
+    "index": 4,
+    "name": ".bss",
+    "type": "NOBITS",
+    "offset": 24264,
+    "size": 8,
+    "flags": "WA",
+    "link": 0,
+    "info": 0,
+    "align": 8
+   },
+   {
+    "index": 5,
+    "name": ".export_symbol",
+    "type": "PROGBITS",
+    "offset": 24264,
+    "size": 576,
+    "flags": "A",
+    "link": 0,
+    "info": 0,
+    "align": 8
+   },
+   {
+    "index": 6,
+    "name": ".rela.export_symbol",
+    "type": "RELA",
+    "offset": 37496,
+    "size": 864,
+    "flags": "I",
+    "link": 16,
+    "info": 5,
+    "align": 8
+   },
+   {
+    "index": 7,
+    "name": ".rodata.str1.1",
+    "type": "PROGBITS",
+    "offset": 24840,
+    "size": 11,
+    "flags": "AMS",
+    "link": 0,
+    "info": 0,
+    "align": 1
+   },
+   {
+    "index": 8,
+    "name": ".init.text",
+    "type": "PROGBITS",
+    "offset": 24856,
+    "size": 74,
+    "flags": "AX",
+    "link": 0,
+    "info": 0,
+    "align": 16
+   },
+   {
+    "index": 9,
+    "name": ".rela.init.text",
+    "type": "RELA",
+    "offset": 38360,
+    "size": 72,
+    "flags": "I",
+    "link": 16,
+    "info": 8,
+    "align": 8
+   },
+   {
+    "index": 10,
+    "name": ".discard.addressable",
+    "type": "PROGBITS",
+    "offset": 24936,
+    "size": 288,
+    "flags": "WA",
+    "link": 0,
+    "info": 0,
+    "align": 8
+   },
+   {
+    "index": 11,
+    "name": ".rela.discard.addressable",
+    "type": "RELA",
+    "offset": 38432,
+    "size": 864,
+    "flags": "I",
+    "link": 16,
+    "info": 10,
+    "align": 8
+   },
+   {
+    "index": 12,
+    "name": ".rodata",
+    "type": "PROGBITS",
+    "offset": 25224,
+    "size": 15,
+    "flags": "A",
+    "link": 0,
+    "info": 0,
+    "align": 1
+   },
+   {
+    "index": 13,
+    "name": ".comment",
+    "type": "PROGBITS",
+    "offset": 25239,
+    "size": 32,
+    "flags": "MS",
+    "link": 0,
+    "info": 0,
+    "align": 1
+   },
+   {
+    "index": 14,
+    "name": ".note.GNU-stack",
+    "type": "PROGBITS",
+    "offset": 25271,
+    "size": 0,
+    "flags": "",
+    "link": 0,
+    "info": 0,
+    "align": 1
+   },
+   {
+    "index": 15,
+    "name": ".note.gnu.property",
+    "type": "NOTE",
+    "offset": 25272,
+    "size": 32,
+    "flags": "A",
+    "link": 0,
+    "info": 0,
+    "align": 8
+   },
+   {
+    "index": 16,
+    "name": ".symtab",
+    "type": "SYMTAB",
+    "offset": 25304,
+    "size": 4920,
+    "flags": "",
+    "link": 17,
+    "info": 151,
+    "align": 8
+   },
+   {
+    "index": 17,
+    "name": ".strtab",
+    "type": "STRTAB",
+    "offset": 30224,
+    "size": 4077,
+    "flags": "",
+    "link": 0,
+    "info": 0,
+    "align": 1
+   },
+   {
+    "index": 18,
+    "name": ".shstrtab",
+    "type": "STRTAB",
+    "offset": 39296,
+    "size": 178,
+    "flags": "",
+    "link": 0,
+    "info": 0,
+    "align": 1
+   }
+  ],
+  "key_symbols": {
+   "mt_pivots": {
+    "section": ".rodata",
+    "value": 5,
+    "size": 5,
+    "bind": "LOCAL",
+    "type": "OBJECT"
+   },
+   "maple_node_cache": {
+    "section": ".bss",
+    "value": 0,
+    "size": 8,
+    "bind": "LOCAL",
+    "type": "OBJECT"
+   },
+   "mt_slots": {
+    "section": ".rodata",
+    "value": 10,
+    "size": 5,
+    "bind": "LOCAL",
+    "type": "OBJECT"
+   },
+   "mt_min_slots": {
+    "section": ".rodata",
+    "value": 0,
+    "size": 5,
+    "bind": "LOCAL",
+    "type": "OBJECT"
+   },
+   "maple_tree_init": {
+    "section": ".init.text",
+    "value": 0,
+    "size": 74,
+    "bind": "GLOBAL",
+    "type": "FUNC"
+   }
+  }
+ },
+ "rust": {
+  "sections": [
+   {
+    "index": 1,
+    "name": ".text",
+    "type": "PROGBITS",
+    "offset": 64,
+    "size": 42474,
+    "flags": "AX",
+    "link": 0,
+    "info": 0,
+    "align": 4
+   },
+   {
+    "index": 2,
+    "name": ".rela.text",
+    "type": "RELA",
+    "offset": 50056,
+    "size": 7584,
+    "flags": "I",
+    "link": 13,
+    "info": 1,
+    "align": 8
+   },
+   {
+    "index": 3,
+    "name": ".note.gnu.property",
+    "type": "NOTE",
+    "offset": 42544,
+    "size": 32,
+    "flags": "A",
+    "link": 0,
+    "info": 0,
+    "align": 8
+   },
+   {
+    "index": 4,
+    "name": ".export_symbol",
+    "type": "PROGBITS",
+    "offset": 42576,
+    "size": 576,
+    "flags": "A",
+    "link": 0,
+    "info": 0,
+    "align": 8
+   },
+   {
+    "index": 5,
+    "name": ".rela.export_symbol",
+    "type": "RELA",
+    "offset": 57640,
+    "size": 864,
+    "flags": "I",
+    "link": 13,
+    "info": 4,
+    "align": 8
+   },
+   {
+    "index": 6,
+    "name": ".init.text",
+    "type": "PROGBITS",
+    "offset": 43152,
+    "size": 72,
+    "flags": "AX",
+    "link": 0,
+    "info": 0,
+    "align": 1
+   },
+   {
+    "index": 7,
+    "name": ".rela.init.text",
+    "type": "RELA",
+    "offset": 58504,
+    "size": 72,
+    "flags": "I",
+    "link": 13,
+    "info": 6,
+    "align": 8
+   },
+   {
+    "index": 8,
+    "name": ".rodata",
+    "type": "PROGBITS",
+    "offset": 43224,
+    "size": 15,
+    "flags": "A",
+    "link": 0,
+    "info": 0,
+    "align": 1
+   },
+   {
+    "index": 9,
+    "name": ".bss",
+    "type": "NOBITS",
+    "offset": 43240,
+    "size": 8,
+    "flags": "WA",
+    "link": 0,
+    "info": 0,
+    "align": 8
+   },
+   {
+    "index": 10,
+    "name": ".rodata.str1.1",
+    "type": "PROGBITS",
+    "offset": 43240,
+    "size": 11,
+    "flags": "AMS",
+    "link": 0,
+    "info": 0,
+    "align": 1
+   },
+   {
+    "index": 11,
+    "name": ".comment",
+    "type": "PROGBITS",
+    "offset": 43251,
+    "size": 46,
+    "flags": "MS",
+    "link": 0,
+    "info": 0,
+    "align": 1
+   },
+   {
+    "index": 12,
+    "name": ".note.GNU-stack",
+    "type": "PROGBITS",
+    "offset": 43297,
+    "size": 0,
+    "flags": "",
+    "link": 0,
+    "info": 0,
+    "align": 1
+   },
+   {
+    "index": 13,
+    "name": ".symtab",
+    "type": "SYMTAB",
+    "offset": 43304,
+    "size": 3888,
+    "flags": "",
+    "link": 14,
+    "info": 108,
+    "align": 8
+   },
+   {
+    "index": 14,
+    "name": ".strtab",
+    "type": "STRTAB",
+    "offset": 47192,
+    "size": 2860,
+    "flags": "",
+    "link": 0,
+    "info": 0,
+    "align": 1
+   },
+   {
+    "index": 15,
+    "name": ".shstrtab",
+    "type": "STRTAB",
+    "offset": 58576,
+    "size": 146,
+    "flags": "",
+    "link": 0,
+    "info": 0,
+    "align": 1
+   }
+  ],
+  "key_symbols": {
+   "maple_node_cache": {
+    "section": ".bss",
+    "value": 0,
+    "size": 8,
+    "bind": "LOCAL",
+    "type": "OBJECT"
+   },
+   "mt_pivots": {
+    "section": ".rodata",
+    "value": 5,
+    "size": 5,
+    "bind": "LOCAL",
+    "type": "OBJECT"
+   },
+   "mt_slots": {
+    "section": ".rodata",
+    "value": 10,
+    "size": 5,
+    "bind": "LOCAL",
+    "type": "OBJECT"
+   },
+   "mt_min_slots": {
+    "section": ".rodata",
+    "value": 0,
+    "size": 5,
+    "bind": "LOCAL",
+    "type": "OBJECT"
+   },
+   "maple_tree_init": {
+    "section": ".init.text",
+    "value": 0,
+    "size": 72,
+    "bind": "GLOBAL",
+    "type": "FUNC"
+   }
+  }
+ },
+ "allocated_section_comparison": {
+  ".bss": {
+   "oracle": [
+    {
+     "index": 4,
+     "name": ".bss",
+     "type": "NOBITS",
+     "offset": 24264,
+     "size": 8,
+     "flags": "WA",
+     "link": 0,
+     "info": 0,
+     "align": 8
+    }
+   ],
+   "rust": [
+    {
+     "index": 9,
+     "name": ".bss",
+     "type": "NOBITS",
+     "offset": 43240,
+     "size": 8,
+     "flags": "WA",
+     "link": 0,
+     "info": 0,
+     "align": 8
+    }
+   ]
+  },
+  ".comment": {
+   "oracle": [
+    {
+     "index": 13,
+     "name": ".comment",
+     "type": "PROGBITS",
+     "offset": 25239,
+     "size": 32,
+     "flags": "MS",
+     "link": 0,
+     "info": 0,
+     "align": 1
+    }
+   ],
+   "rust": [
+    {
+     "index": 11,
+     "name": ".comment",
+     "type": "PROGBITS",
+     "offset": 43251,
+     "size": 46,
+     "flags": "MS",
+     "link": 0,
+     "info": 0,
+     "align": 1
+    }
+   ]
+  },
+  ".data": {
+   "oracle": [
+    {
+     "index": 3,
+     "name": ".data",
+     "type": "PROGBITS",
+     "offset": 24258,
+     "size": 0,
+     "flags": "WA",
+     "link": 0,
+     "info": 0,
+     "align": 1
+    }
+   ],
+   "rust": []
+  },
+  ".discard.addressable": {
+   "oracle": [
+    {
+     "index": 10,
+     "name": ".discard.addressable",
+     "type": "PROGBITS",
+     "offset": 24936,
+     "size": 288,
+     "flags": "WA",
+     "link": 0,
+     "info": 0,
+     "align": 8
+    }
+   ],
+   "rust": []
+  },
+  ".export_symbol": {
+   "oracle": [
+    {
+     "index": 5,
+     "name": ".export_symbol",
+     "type": "PROGBITS",
+     "offset": 24264,
+     "size": 576,
+     "flags": "A",
+     "link": 0,
+     "info": 0,
+     "align": 8
+    }
+   ],
+   "rust": [
+    {
+     "index": 4,
+     "name": ".export_symbol",
+     "type": "PROGBITS",
+     "offset": 42576,
+     "size": 576,
+     "flags": "A",
+     "link": 0,
+     "info": 0,
+     "align": 8
+    }
+   ]
+  },
+  ".init.text": {
+   "oracle": [
+    {
+     "index": 8,
+     "name": ".init.text",
+     "type": "PROGBITS",
+     "offset": 24856,
+     "size": 74,
+     "flags": "AX",
+     "link": 0,
+     "info": 0,
+     "align": 16
+    }
+   ],
+   "rust": [
+    {
+     "index": 6,
+     "name": ".init.text",
+     "type": "PROGBITS",
+     "offset": 43152,
+     "size": 72,
+     "flags": "AX",
+     "link": 0,
+     "info": 0,
+     "align": 1
+    }
+   ]
+  },
+  ".note.GNU-stack": {
+   "oracle": [
+    {
+     "index": 14,
+     "name": ".note.GNU-stack",
+     "type": "PROGBITS",
+     "offset": 25271,
+     "size": 0,
+     "flags": "",
+     "link": 0,
+     "info": 0,
+     "align": 1
+    }
+   ],
+   "rust": [
+    {
+     "index": 12,
+     "name": ".note.GNU-stack",
+     "type": "PROGBITS",
+     "offset": 43297,
+     "size": 0,
+     "flags": "",
+     "link": 0,
+     "info": 0,
+     "align": 1
+    }
+   ]
+  },
+  ".rodata": {
+   "oracle": [
+    {
+     "index": 12,
+     "name": ".rodata",
+     "type": "PROGBITS",
+     "offset": 25224,
+     "size": 15,
+     "flags": "A",
+     "link": 0,
+     "info": 0,
+     "align": 1
+    }
+   ],
+   "rust": [
+    {
+     "index": 8,
+     "name": ".rodata",
+     "type": "PROGBITS",
+     "offset": 43224,
+     "size": 15,
+     "flags": "A",
+     "link": 0,
+     "info": 0,
+     "align": 1
+    }
+   ]
+  },
+  ".rodata.str1.1": {
+   "oracle": [
+    {
+     "index": 7,
+     "name": ".rodata.str1.1",
+     "type": "PROGBITS",
+     "offset": 24840,
+     "size": 11,
+     "flags": "AMS",
+     "link": 0,
+     "info": 0,
+     "align": 1
+    }
+   ],
+   "rust": [
+    {
+     "index": 10,
+     "name": ".rodata.str1.1",
+     "type": "PROGBITS",
+     "offset": 43240,
+     "size": 11,
+     "flags": "AMS",
+     "link": 0,
+     "info": 0,
+     "align": 1
+    }
+   ]
+  },
+  ".text": {
+   "oracle": [
+    {
+     "index": 1,
+     "name": ".text",
+     "type": "PROGBITS",
+     "offset": 64,
+     "size": 24194,
+     "flags": "AX",
+     "link": 0,
+     "info": 0,
+     "align": 16
+    }
+   ],
+   "rust": [
+    {
+     "index": 1,
+     "name": ".text",
+     "type": "PROGBITS",
+     "offset": 64,
+     "size": 42474,
+     "flags": "AX",
+     "link": 0,
+     "info": 0,
+     "align": 4
+    }
+   ]
+  }
+ }
+}

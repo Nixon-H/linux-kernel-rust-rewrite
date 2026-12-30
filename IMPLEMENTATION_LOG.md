@@ -6032,3 +6032,245 @@ formal LKMM proof, broad consumer-specific performance measurements, and
 dynamic proof that every boot workload exercises every exported tiny function
 are not claimed.  ucs2's 32-bit or alternate-config composition is likewise
 outside this population, and the config-inactive label is deliberate.
+
+## 2026-12-30 — Source-level re-upgrade wave 9: maple_tree
+
+`lib/maple_tree.c` is the largest and highest-blast-radius lib unit converted
+in this re-upgrade program so far: it is the VMA/index data structure at the
+center of memory-management operations, with intrusive pointer/tag encoding,
+RCU publication, slab-sheaf preallocation, duplication, teardown, write
+rebalancing, gap search, and allocation-tree behavior in one 7,163-line
+upstream C file.  The accepted conversion is one upstream-source artifact split
+into a crate root plus five sibling component files (7,188 Rust lines total):
+encoding/ABI/environment, core walking/lifecycle, write machinery, walk/gap
+traversal, and public API/exports.  The control flow and integer/pointer
+encoding are a machine-derived exact transcription that was audited and
+repaired by hand; execution-environment interfaces, layout assertions,
+section placement, localization, and export metadata are handwritten Rust.
+Translation provenance is preserved in
+`evidence/source-reupgrade-wave9-20261229/translation-artifacts/`.
+
+### Audit and semantic repairs
+
+The inherited uncommitted conversion compiled, but the wave did not accept it
+on trust.  The audit made three material representation repairs:
+
+1. corrected dormant-but-wrong convenience GFP constants to the active masks
+   (`GFP_KERNEL=3264`, `GFP_ATOMIC=2080`, `__GFP_HIGH=32`,
+   `__GFP_HIGHMEM=2`);
+2. changed the immutable `mt_slots`/`mt_pivots`/`mt_min_slots` tables from
+   mutable `.data` objects to immutable `.rodata` objects, matching oracle
+   section, offsets, sizes, and bytes exactly;
+3. emitted `maple_tree_init` in `.init.text` with `#[link_section]`, preserving
+   upstream's `__init` lifetime instead of incorrectly leaving it in ordinary
+   `.text`.
+
+The crate root now proves the exact active ABI layouts at compile time:
+`maple_tree` 16 bytes, node/copy/range nodes 256 bytes, arange nodes 248
+bytes as union members, `ma_state`/`ma_wr_state` 88 bytes with upstream field
+offsets, raw spinlock 4 bytes, and the 40-byte `kmem_cache_args` layout with
+constructor at byte 24 and sheaf capacity at byte 32.  Active-config facts
+(no maple debugging, no BUG diagnostics, no lockdep/prove-RCU, preemption,
+SMP/SLUB, LP64) are explicit in the crate documentation.
+
+Memory-ordering review is in
+`evidence/source-reupgrade-wave9-20261229/semantic-audit.txt`.  RCU loads are
+single-copy volatile operations; x86 publication is compiler ordering plus a
+single-word store; `mte_set_node_dead` retains the upstream store/write-
+barrier shape; no lock-prefixed maple data operation, CPU fence, or helper
+atomic was introduced.  Both oracle and Rust have 11 `_raw_spin_lock` and 11
+`_raw_spin_unlock` relocations.  Both contain the same five `%gs` preempt-count
+accesses: four read-lock increments plus one local `__rcu_read_unlock` body
+whose decrement/test/`preempt_schedule_thunk` shape is instruction-equivalent.
+
+The copy/arithmetic audit found all custom memset uses are zero-only, fixed
+`ma_state` copies use the word-copy routine rather than extern `memmove`, and
+the object has no memcpy/memmove/memset/panic/bounds/lang-item undefined
+symbol.  Wrapping arithmetic remains explicit where upstream unsigned state
+can wrap; fixed-shape table access uses invariant-checked unchecked/pointer
+forms rather than Rust bounds-check panics.
+
+### Interface, exports, sections, and byteverify adjudication
+
+The final standalone object compiles warning-free.  Its undefined set is
+exactly the oracle's 15 execution-environment symbols: slab/sheaf allocation
+and teardown, RCU callbacks, preempt count/thunk, and raw spinlock operations.
+The public global-defined sets are also exactly equal at 39 symbols.  There
+are zero missing/extra undefined symbols, zero binding mismatches, and zero
+shim contamination (`interface-maple-final.json` and
+`symbol-composition-final.json`).
+
+The eight extra local rustc-mangled `_RNv...` definitions are unmangled-by-rustc
+representations of upstream static-inline worker bodies (`mas_dup_build`,
+walk setup helpers, dead/destroy walking, insertion, and copy-data write).
+GCC represents the corresponding specialization pressure as local
+`*.constprop.0`/`*.isra.0` clones.  They are local compiler representation,
+not interface contamination.
+
+Export metadata is exact in the strong sense: 36 records, 576 bytes, same
+SHA-256 `861a3cb205f7650a53c4bca76c937e3744cb3173c990527cdfcf20a14cebb5a5`,
+same ordered license/name bytes, relocation offsets/types, and target sequence.
+`maple_tree_init`, `mas_nomem`, and `mas_nomem_nofail` are globally defined
+but unexported exactly as upstream (`export-metadata-final.json`).
+
+Strict byteverify remains a classifier, not the semantic gate.  The only
+classes are intentional omission of dead `.discard.addressable` metadata,
+independent LLVM `.text`/`.init.text` machine-code generation, and relocation
+count/spelling differences explained by that metadata plus compiler inlining
+and local-symbol spelling.  `.export_symbol`, `.rodata`, `.rodata.str1.1`,
+and `.bss` match in composition; the standalone and integrated objects have
+byte-identical allocated payload sections even though whole-object hashes
+differ through kbuild crate identity.  Full adjudication is in
+`byteverify-classification.txt`, `section-composition-final.json`, and
+`integrated-object-comparison.txt`.
+
+Final object hashes:
+
+- oracle `lib/maple_tree.o` sha256
+  `5e1e74032f8f71ff4863eda2dd29ad707c2af25bb59b932523cec1a359cbf66b`
+- standalone Rust object sha256
+  `ecf8933c12d9e06d86fc40f5792ee986063c72463a3458708c2bac269b5933a0`
+- integrated `lib/maple_tree_rust.o` sha256
+  `d43f31da1cfd67834a2dd84cc1dcc7e7a06856c08dec5732dc831ba219888ca7`
+
+### Differential validation and upstream-harness decision
+
+The upstream kernel maple test module is not a drop-in userspace oracle: it
+depends on kernel allocation, RCU, locking, printk, KUnit/module machinery,
+and internal validation state.  The wave therefore built a co-linked host
+differential rather than falsely claiming a wholesale userspace adaptation.
+The harness renames oracle symbols, links the exact GCC oracle object and the
+genuine Rust object into one binary, and runs both against the same modeled
+extern environment.  It compares byte-exact observations and the exact ordered
+extern-event stream, including locks/unlocks, cache creation, allocation/free,
+bulk free, sheaf prefill/refill/return/allocation, RCU callbacks, kvfree-RCU,
+and preempt thunks.  It models x86 `%gs` preempt-count access and uses a
+register-preserving naked thunk.
+
+The exact upstream `check_fuzzer()` operation sequence was extracted from
+pristine `lib/test_maple_tree.c`: 332 operations in order — 138 insert, 64
+erase, 59 store, 26 load, 19 store_range, 10 insert_range, 8 destroy, and 8
+init — including the split-line insertion at `ULONG_MAX`.  The harness adds
+dense/sparse/boundary keys, overlapping/invalid ranges, forward/reverse and
+range iteration, paused-state mutation/resume, exact replacement, allocation-
+tree forward/reverse gap search, cyclic allocation, duplication with and
+without `MT_FLAGS_USE_RCU`, teardown/collapse, an 8,000-operation deterministic
+normal-tree random battery, a 5,000-operation allocation-tree random battery,
+and persistent/one-shot allocation-failure injection.
+
+Final result (`differential/final-result.txt`):
+
+- PASS, 14,529 observations;
+- 760,833 bytes of observation output per side, byte-identical;
+- 52,127 exact extern-event entries, with nonzero coverage of every modeled
+  event kind;
+- identical benchmark checksum `4ebed663e7828180`.
+
+The same co-linked binary also measures generated-code speed under identical
+host externs.  Best-of-two interleaved results were Rust 40.071 ns/load vs
+oracle 53.172 ns/load, Rust 54.003 ns/exact-replacement vs oracle 65.858 ns,
+and Rust 345.837 ns/erase+store pair vs oracle 407.902 ns; the scan phase was
+3.821 ms vs 7.025 ms.  This is deliberately not represented as a kernel
+performance proof because host allocation/locking are shared models, but it
+is a real instruction-stream comparison and gives no regression signal despite
+the larger Rust `.text`.
+
+### Integrated build, boot, quick stress, and 240-second soak
+
+The first full build was obstructed by repeatedly stopped background process
+groups and by a source-sync race that initially left the pre-repair maple
+object in place.  Those were environment/build-orchestration issues, not maple
+compile failures.  The final incremental build rebuilt maple from the repaired
+sources and completed rc 0 with `Kernel: arch/x86/boot/bzImage is ready (#193)`.
+Warning comparison against the wave-8 final baseline shows zero new warnings
+or errors; both logs contain only the pre-existing objtool duplicate
+`.ibt_endbr_seal` informational line (`kernel-warning-comparison.txt`).
+Final kernel hashes:
+
+- vmlinux sha256
+  `7ca7fcce9b0d3a8eb287cb2d655734fe38e6a67d942a2568b37b125e6757a4ec`
+- bzImage sha256
+  `b014557661754bc0d0ae9ba76ace0a8c858e2b716f89f26ad031038443025a48`
+
+Default-ASLR boot validation passed both initramfs markers with zero panic,
+BUG, WARNING, Oops, not-ok, Call Trace, RIP, general-protection, RCU-stall,
+lockup, NULL-pointer, or corruption lines.  The boot command line contains no
+`nokaslr`.  In that particular boot, four printf pointer-hash cases skipped
+because CRNG was not yet initialized; the same kernel passed all printf cases
+in the quick stress boot, so this is timing nondeterminism rather than a maple
+failure (`boot-final.audit`).
+
+The quick two-CPU stress battery passed rc 0: 10 unique stress tests passed,
+zero failures, clean shutdown, zero kernel-anomaly lines, and 88 suites /
+651 pass / 0 fail / 7 skip / 658 total.  mmapchurn completed 1,500 iterations
+and 102,256,640 bytes in 22 ms.
+
+The mandatory 240-second two-CPU soak passed rc 0 with clean shutdown,
+activated_cpus=2, zero stress failures, and zero kernel-anomaly lines at the
+same 88/651/0/7/658 KUnit population.  mixedsoak completed the full duration
+with zero errors after 15,436,673 mmap operations, 1,724,636 file operations,
+3,838,464 syscall operations, 7,435,575 scheduler operations, 57,882 forks,
+and 2,894 pipes (`stress-soak-final.*`).  Maple is central to those mmap and
+process operations; the soak was not shortened.
+
+### Bookkeeping outcome and cost observations
+
+The manifest now records `kernel-rust/lib/maple_tree.c.rs` as a single
+`source-level-rust` upstream artifact with machine-readable `component_files`
+for the five sibling implementation files.  The semantic taxonomy is now
+**246 integrated genuine source-level implementation artifacts** (**240**
+production-only excluding the six KUnit framework implementation units),
+**459 integrated explicit byte-exact transcription artifacts**, and unchanged
+residual classes totaling 726 integrated artifacts exactly.  Inventory-wide
+legacy rollup is 246 source-level-genuine-validated and 26,395 object-level-
+transcription rows; the paradigm-bearing integrated split is 463 object-level /
+263 source-level.  The historical 171-row matrix split remains 78
+transcription-converted / 93 source-level because maple is outside that row
+population.  Kernel-runtime inventory remains 26,664 migrated / 2,377 pending.
+
+Manifest and reconstruction consistency checks are in
+`evidence/source-reupgrade-wave9-20261229/manifest-consistency.txt` and
+`reconstruction-audit-summary.json`.  The full reconstruction-copy audit passed
+726/726 integrated artifact rows, 8/8 modular component files (three xarray
+plus five maple), 137/137 integration controls, 712/712 deleted C sources, and
+2/2 explicit decompressor-boundary C files, with zero errors and the expected
+eight historical patch-anchor collisions.  Targeted evidence also verifies
+exact manifest rows/hashes, byte-identical migration-tree copies for all six
+maple files, component dependency wiring in the integrated `.cmd`, the
+61-entry localization list, and byte-identical allocated payload sections
+between the standalone and integrated Rust objects.  The temporary 1.8 GiB
+reconstruction tree was deleted after its summary and patch log were archived.
+
+Wave-cost observations:
+
+- machine-derived translation is not acceptance.  The inherited artifact was
+  broadly correct, but still carried wrong constant metadata, writable
+  read-only shape tables, wrong init-section lifetime, and incomplete
+  failure-injection evidence;
+- section placement is semantic kernel interface, not cosmetic byteverify
+  noise.  `.rodata` affects writability and `.init.text` affects post-boot
+  lifetime; both had to be repaired before runtime validation;
+- maple's upstream fuzzer sequence was valuable but insufficient alone.  The
+  random stateful battery, allocation-tree fragmentation, paused-state
+  mutation, duplication/RCU teardown, and allocation-failure injection are
+  what made the host differential a credible high-blast-radius gate;
+- exact extern-event comparison is stronger than checking only return values:
+  maple correctness includes allocation/sheaf/RCU ordering, and all 13 modeled
+  event classes were exercised and matched;
+- the only differential mismatch encountered during harness development was
+  host-address leakage in the harness's own failure diagnostics, not a maple
+  behavioral divergence;
+- large independently compiled Rust text does not automatically mean slow
+  code.  The host co-linked instruction-stream benchmark favored the Rust
+  object, but production kernel performance remains unmeasured and unclaimed;
+- the build orchestration race mattered: an initially linked object did not
+  contain the final `.rodata`/`.init.text` repairs.  Final evidence therefore
+  tracks integrated object payload identity rather than relying on the first
+  build timestamp.
+
+Remaining scope caveats are explicit: validation is x86-64 active-config plus
+oracle-co-linked host evidence.  Non-x86/32-bit layouts, lockdep/KCSAN/
+prove-RCU/debug-maple configurations, formal memory-model proof, wholesale
+upstream kernel-test-module execution, and production-level performance
+benchmarks are not claimed.  The host extern model is single-threaded; real
+SMP confidence comes from the two-CPU quick battery and full 240-second soak.
