@@ -1,0 +1,45 @@
+manifest-consistency audit wave-11a 2026-12-31 status=PASS
+PASS hexdump single artifact row 
+PASS hexdump row kind/paradigm/tier 
+PASS hexdump row sha256 matches canonical 1b8003cd6e772171
+PASS kfifo single artifact row 
+PASS kfifo row kind/paradigm/tier 
+PASS kfifo row sha256 matches canonical 832e55af579a8d56
+PASS uuid single artifact row 
+PASS uuid row kind/paradigm/tier 
+PASS uuid row sha256 matches canonical c8314faa26b7818c
+PASS xxhash single artifact row 
+PASS xxhash row kind/paradigm/tier 
+PASS xxhash row sha256 matches canonical 2dbbba903903c8fc
+PASS genuine census 253 
+PASS byte-exact rows 454 
+PASS paradigm obj 456 
+PASS paradigm src 270 
+PASS rollup genuine 253 
+PASS rollup object-level 26391 
+PASS total artifact rows 26666 
+PASS hexdump migration tree byte-identical 1b8003cd6e772171
+PASS kfifo migration tree byte-identical 832e55af579a8d56
+PASS uuid migration tree byte-identical c8314faa26b7818c
+PASS xxhash migration tree byte-identical 2dbbba903903c8fc
+PASS hexdump integrated object hash matches evidence 
+PASS kfifo integrated object hash matches evidence 
+PASS uuid integrated object hash matches evidence 
+PASS xxhash integrated object hash matches evidence 
+PASS kfifo_rust.list 8 oracle-locals 8
+PASS xxhash_rust.list exact ['xxh64_merge_round']
+PASS uuid_rust.list exact ['__uuid_parse', 'si.0']
+PASS kfifo kfifo_unused localized lowercase 00000000000008f0 t kfifo_unused
+PASS kfifo setup_sgl localized lowercase 0000000000000901 t setup_sgl
+PASS xxhash xxh64_merge_round localized lowercase 00000000000004b4 t xxh64_merge_round
+PASS uuid __uuid_parse localized lowercase 0000000000000000 t __uuid_parse
+PASS control_files count unchanged 137
+PASS explicit boundary ctype/cmdline 
+PASS hexdump in deleted_c_sources 
+PASS hexdump pristine C not in tree 
+PASS kfifo in deleted_c_sources 
+PASS kfifo pristine C not in tree 
+PASS uuid in deleted_c_sources 
+PASS uuid pristine C not in tree 
+PASS xxhash in deleted_c_sources 
+PASS xxhash pristine C not in tree 

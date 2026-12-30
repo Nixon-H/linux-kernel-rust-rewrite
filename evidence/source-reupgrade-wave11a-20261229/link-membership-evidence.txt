@@ -1,0 +1,12 @@
+hexdump: .cmd exists, localize-symbols reference: False
+kfifo: .cmd exists, localize-symbols reference: True
+uuid: .cmd exists, localize-symbols reference: True
+xxhash: .cmd exists, localize-symbols reference: True
+hexdump_rust.o in lib/built-in.a: True
+kfifo_rust.o in lib/built-in.a: True
+uuid_rust.o in lib/built-in.a: True
+xxhash_rust.o in lib/built-in.a: True
+hexdump: rust_helper references: 0
+kfifo: rust_helper references: 0
+uuid: rust_helper references: 0
+xxhash: rust_helper references: 0

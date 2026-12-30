@@ -1,0 +1,11 @@
+QEMU_AUDIT qemu_rc=124 initramfs_alive=1 initramfs_tests_complete=1 top_level_ok_suites=88 kunit_pass=647 kunit_fail=0 kunit_skip=11 kunit_total=658
+QEMU_FAILURE_PATTERNS Kernel panic::0 BUG::0 WARNING::0 Oops:0 not ok:0 Call Trace:0 RIP::0 general protection:0
+note: the four-test pass/skip split variation (647/11 here vs 651/7 in wave-10)
+is the documented crng-initialization timing nondeterminism in the printf
+hashed-pointer tests, exactly matching the accepted wave-9 population
+647 pass / 0 fail / 11 skip / 658 total; both states are boot-to-boot
+nondeterministic and failure-free.  kfifo 10/10 and uuid 8/8 upstream
+KUnit suites pass; upstream test_hexdump is a module-init test unit
+whose transcription-era composition does not emit builtin initcalls in
+any migration wave baseline including wave-10, so its boot-log line is
+absent in parity with the accepted baseline.

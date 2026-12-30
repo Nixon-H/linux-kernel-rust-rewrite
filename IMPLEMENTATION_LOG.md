@@ -6547,3 +6547,216 @@ Wave-cost observations:
   a real interface defect, not byteverify noise.
 
 Full compact evidence is in `evidence/source-reupgrade-wave10-20261229/`.
+## 2026-12-31 — Source re-upgrade wave 11a: hexdump, kfifo, uuid, xxhash (parallel lib lane)
+
+Converted four more explicit byte-exact transcription units to genuine
+source-level Rust: `lib/hexdump.c`, `lib/kfifo.c`, `lib/uuid.c`, and
+`lib/xxhash.c` — ranks 5, 6, 14, and 15 of the wave-10 extended triage
+inventory.  This wave ran as the lib computational lane of a parallel program
+alongside a disjoint kernel/concurrency lane sharing the same tree; a shared
+flock serialized kernel builds, QEMU boots, git operations, and shared
+bookkeeping edits, while all host-side authoring, compilation, oracle
+comparison, and differential validation ran lock-free.  The semantic
+integrated census is now **253 genuine source-level implementation artifacts**
+(**247** production-only excluding the six KUnit framework units), **452
+integrated explicit byte-exact transcription artifacts**, and unchanged
+residual classes totaling 726 integrated artifacts exactly.  The manifest
+paradigm-bearing split is 456 object-level / 270 source-level rows; 454 rows
+remain labeled `byte-exact-transcription` because that row count includes two
+coverage-only transcriptions.  All four units are historical matrix rows, so
+the matrix-local split is now 72 transcription-converted / 99 source-level.
+Legacy tier accounting is 253 `source-level-genuine` plus the separate objpool
+composition row.
+
+### `lib/hexdump.c` conversion
+
+The canonical artifact implements the branchless constant-time `hex_to_bin`
+crypto-key parser composition, the exact `hex_dump_to_buffer` width/group
+arithmetic including the deliberate overflow truncation return semantics, and
+`print_hex_dump` with upstream's 131-byte line buffer and the three exact
+prefix-dispatch printk compositions.  Extern composition is exactly `_ctype`,
+`_printk`, and `snprintf`; the exported ascii tables are exact-name global
+read-only data.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-hexdump.log`);
+- standalone oracle-interface MATCH (`interface-hexdump-standalone.json`),
+  exact seven-record export order, and byte-exact license/padding content
+  (`export-metadata-compare.json`);
+- host differential PASS: 89,764 checks, zero failures
+  (`hexdump-differential.log`), covering every input byte value for
+  hex_to_bin including sign-extended chars, the exhaustive 256x256 hex2bin
+  byte-pair matrix with output bytes and error propagation, bin2hex lengths
+  0..64, the hex_dump_to_buffer rowsize/groupsize/ascii/length/linebuflen
+  truncation matrix with sentinel-prefill full-buffer comparison, and
+  print_hex_dump output byte streams for all prefix types.
+
+The differential harness caught a real defect during development: the
+DUMP_PREFIX_OFFSET printk format string initially dropped the prefix `%s`.
+Kernel objects are built with 8-byte stack alignment and no SSE, so they
+neither maintain the 16-byte userspace variadic ABI alignment nor set al for
+variadic calls; the harness therefore interposes snprintf/_printk through
+stack-realigning assembly trampolines plus a shared format-subset engine
+(`variadic_trampoline.S`), keeping both objects on identical formatting
+behavior for identical inputs.
+
+### `lib/kfifo.c` conversion
+
+The canonical artifact implements the wraparound index arithmetic, the
+user-copy partial-failure element arithmetic including exact DIV_ROUND_UP
+compositions, the record-length byte packing, and the scatterlist/DMA
+composition — x86 `virt_to_page` through the `phys_base`/`page_offset_base`/
+`vmemmap_base` memory-model variables with the carry-trick physical address
+select, the 64-byte struct-page stride, and page-link low-bit stealing with
+the upstream alignment trap.  In the active configuration `CONFIG_BUG` is
+unset, so BUG_ON is the bare ud2 composition; `CONFIG_HARDENED_USERCOPY` is
+unset, so user copies reduce to the INT_MAX range check plus the exact
+`_copy_from_user`/`_copy_to_user` externs; `CONFIG_NEED_SG_DMA_LENGTH` is set,
+so the scatterlist carries the trailing dma_length word.  Division sites use
+exact x86 `div` machine composition rather than Rust panic paths, and
+smp_wmb() is the upstream compiler barrier exactly.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-kfifo.log`);
+- standalone oracle-interface MATCH (`interface-kfifo-standalone.json`) with
+  externs exactly `_copy_from_user`, `_copy_to_user`, `kfree`,
+  `__kmalloc_node_noprof`, `page_offset_base`, `phys_base`, `vmemmap_base`;
+  exact 23-record export order and byte-exact license/padding content;
+- oracle-local exact-name helpers `kfifo_unused`, `kfifo_copy_in`,
+  `kfifo_copy_out`, `kfifo_copy_from_user`, `kfifo_copy_to_user`, `setup_sgl`,
+  `__kfifo_peek_n`, `__kfifo_poke_n` emitted and localized in the integrated
+  object (`kfifo_rust.list`); the oracle's `setup_sgl_buf.isra.0` compiler
+  clone is representation noise and intentionally not a symbol;
+- host differential PASS: 6,873 checks, zero failures
+  (`kfifo-differential.log`), covering the allocation/rounding/overflow and
+  failure-injection matrix with kmalloc argument capture, init division and
+  power-of-two rounding compositions, byte-fifo operational sequences with
+  wraparound memory-image comparison at every step, seeded near-u32-wrap
+  in/out indices, user-copy partial-failure injection at every failure offset
+  for both segments and error/copied-count composition, record-mode recsize
+  1/2 sequences including max_r machine shift-wrap semantics at recsize 0/3/4/
+  5/36, record user copies with injection, byte-exact scatterlist arrays over
+  wraparound segments with dma/no-dma variants and synthetic kernel-text and
+  direct-map data addresses exercising both virt_to_phys branches, and
+  record-mode dma prepare/finish composition;
+- upstream `kfifo` KUnit suite passes 10/10 in the integrated population
+  boot.
+
+### `lib/uuid.c` conversion
+
+The canonical artifact implements the exact scan-position parse composition
+with the guid/uuid byte permutation index tables, the deliberately unchecked
+hi/lo nibble arithmetic relying on prior validation, and the generation
+bit-fiddling for version-4/DCE-variant.  `guid_gen`/`uuid_gen` carry GPL-only
+export markers exactly as upstream.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-uuid.log`);
+- standalone oracle-interface MATCH (`interface-uuid-standalone.json`) with
+  externs exactly `_ctype`, `get_random_bytes`, `hex_to_bin`; exact
+  nine-record export order with GPL markers byte-exact;
+- oracle-locals `__uuid_parse` and `si.0` emitted and localized
+  (`uuid_rust.list`);
+- host differential PASS: 8,231 checks, zero failures
+  (`uuid-differential.log`), covering null-object/index-table contents,
+  uuid_is_valid over every single-position mutation across a 24-class
+  character matrix plus trailing-content insensitivity, parse output bytes
+  and error codes for valid/invalid strings in both endianness layouts with
+  sentinel-prefill untouched-buffer verification, and deterministic-stream
+  generation equivalence for all four generation entry points over 64
+  rounds;
+- upstream `uuid` KUnit suite passes 8/8 in the integrated population boot.
+
+### `lib/xxhash.c` conversion
+
+The canonical artifact implements the prime-modular round arithmetic,
+unaligned little-endian load composition, and streaming state machine —
+including the exact 80-byte reset image with zeroed padding bytes and the
+variable-length tail copies as the oracle's own `rep movsb` composition
+rather than a memcpy extern the oracle does not reference.  The unit is a
+pure zero-extern computational object.  `.modinfo` license/description/file
+records are byte-identical; the dead `.discard.addressable` export metadata
+is intentionally not reproduced.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-xxhash.log`);
+- standalone oracle-interface MATCH (`interface-xxhash-standalone.json`),
+  exact five-record export order, byte-identical `.modinfo` content;
+- oracle-local `xxh64_merge_round` emitted and localized
+  (`xxhash_rust.list`);
+- host differential PASS: 49,469 checks, zero failures
+  (`xxhash-differential.log`), covering the length matrix 0..130 at base
+  offsets 0..7 across five seeds for both hash widths plus large lengths,
+  full 80-byte reset state images including padding, chunked streaming
+  update/digest with full state-image comparison after every chunk across
+  ten chunking patterns, streaming-vs-one-shot equivalence inside each
+  implementation, and the NULL-input error contract.
+
+### Integrated validation
+
+Full kernel build rc 0, bzImage ready (`kernel-build.log/rc`), with all
+oracle-locals localized in the integrated objects exactly as the oracle
+binding classes require.  Population boot validation passed with both
+initramfs markers, 88 top-level suites, **647 pass / 0 fail / 11 skip / 658
+total**, and zero panic, BUG, WARNING, Oops, not-ok, Call Trace, RIP, or
+general-protection patterns (`boot-final.audit`).  The 647/11 split versus
+the canonical 651/7 is the documented crng-initialization timing
+nondeterminism in the printf hashed-pointer tests, identical to the accepted
+wave-9 population boot; the subsequent stress boot in this same wave came up
+at the canonical 651/0/7/658 with no input change, directly evidencing the
+boot-to-boot nondeterminism.  Upstream `kfifo` 10/10 and `uuid` 8/8 KUnit
+suites pass in the population boot.  Upstream test_hexdump is a module-init
+test unit whose transcription-era composition does not emit builtin initcall
+records in any migration wave baseline including wave-10, so its boot-log
+line is absent in exact parity with the accepted baseline rather than as a
+wave regression.
+
+The quick two-CPU stress battery passed rc 0 in 35 seconds: 10 unique stress
+tests passed, zero stress failures, clean shutdown, zero kernel-anomaly
+lines, and the canonical 88 suites / 651 pass / 0 fail / 7 skip / 658 total
+population inside the stress boot itself (`stress-quick-runner.txt`).
+
+### Bookkeeping closeout
+
+The four manifest rows now carry `kind=c_source`,
+`paradigm=source-level-rust`, `tier=source-level-genuine`, exact final
+artifact hashes, and their unit-specific validation-level strings, applied as
+a surgical 26-insertion/18-deletion diff preserving manifest formatting.  The
+manifest rollup is 253 `source-level-genuine-validated` / 26391
+`object-level-transcription`.  The exact changed-row, tree-sync,
+kbuild-command, localization, control, deleted-source, boundary-file, and
+rollup audit is `manifest-consistency.txt` with status PASS.  Per the wave
+disk constraint no full reconstruction audit was run.
+
+### Scope caveats and cost observations
+
+Validation is x86-64 active-config plus oracle-co-linked host evidence.  The
+kfifo dma fault/integration paths beyond upstream's address arithmetic, the
+userspace-inexpressible INT_MAX copy guard behavior at multi-gigabyte sizes,
+non-x86 layouts, and formal memory-model proof are not claimed; SMP
+confidence for the barrier compositions is supplied by boot/stress.  The
+variadic-interposition trampoline technique and the copy-shim pattern are
+harness-only validation tooling and never enter the kernel build.
+
+Wave-cost observations:
+
+- kfifo's scatterlist composition is machine-fidelity work, not structure
+  copying: virt_to_phys is a carry-select arithmetic composition over three
+  memory-model variables, and the dma paths never dereference the fifo
+  storage, which makes synthetic-address differential validation both sound
+  and exact;
+- unsigned-division sites need the x86 div composition everywhere a nonzero
+  divisor is contractual; a single Rust panic path would contaminate the
+  object interface with externs the oracle does not have;
+- kernel no-SSE/8-byte-alignment calling facts make naive glibc interposition
+  crash for variadic externs; the realigning trampoline is the minimal exact
+  harness composition;
+- xxhash's reset copies padding bytes through the upstream memset+memcpy
+  composition, so byte-image-exact validation requires deliberately exact
+  padding treatment rather than struct-value semantics.
+
+Full compact evidence is in `evidence/source-reupgrade-wave11a-20261229/`.

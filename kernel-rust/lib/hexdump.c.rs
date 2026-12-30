@@ -1,244 +1,654 @@
-// SPDX-License-Identifier: GPL-2.0
-//! fs/hexdump — byte-exact object-level Rust transcription.
+// SPDX-License-Identifier: GPL-2.0-only
+//! Genuine source-level Rust port of Linux 7.3.7 `lib/hexdump.c`.
 //!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+//! The active x86-64 configuration has `CONFIG_PRINTK=y`, so both
+//! `print_hex_dump()` and the buffer formatter are compiled in exactly as
+//! upstream.  The object has three semantic externs: the `_ctype` constant
+//! table (shared with `lib/ctype.c`, an explicit migration boundary C file),
+//! variadic `snprintf`, and variadic `_printk`.  Both variadic callees remain
+//! separate translation units; the composition here is the exact upstream
+//! call-site set with upstream's exact format strings and argument types.
+//!
+//! All byte/digit arithmetic is in the C `int`/unsigned modulo domain and is
+//! written with explicit wrapping operations because kernel rustc is invoked
+//! with overflow checks while the C arithmetic domain is wrapping.  Divisions
+//! and remainders are upstream unsigned long/int operations whose divisors
+//! are nonzero by construction (`groupsize` is validated before use, and
+//! `rowsize` is normalized to 16 or 32); they are computed with wrapping or
+//! explicit operations so that no Rust panic path is introduced into this
+//! freestanding object.
+//!
+//! `hex_to_bin()` is upstream's deliberately branchless cryptographic-key
+//! parser: it has no data-dependent conditions or memory accesses, and that
+//! property is preserved exactly.  Compiler-generated `.discard.addressable`
+//! export metadata in the C oracle is dead link-discarded data and is
+//! intentionally not reproduced.
 
+use kernel::bindings;
+use kernel::ffi::{c_char, c_int, c_uchar, c_void};
+use kernel::prelude::*;
+
+const _: () = assert!(core::mem::size_of::<c_int>() == 4);
+const _: () = assert!(core::mem::size_of::<usize>() == 8);
+const _: () = assert!(core::mem::size_of::<bool>() == 1);
+
+const EINVAL: c_int = 22;
+
+/// Upstream `_P|_U|_L|_D|_SP` mask used by the `isprint()` composition.
+const ISPRINT_MASK: u8 = 0x10 | 0x01 | 0x02 | 0x04 | 0x80;
+
+/// Upstream `hex_asc`: lowercase hex digit table, NUL terminated.
+///
+/// The exact symbol is global read-only data in the oracle and is exported.
+#[export_name = "hex_asc"]
+static HEX_ASC: [u8; 17] = *b"0123456789abcdef\0";
+
+/// Upstream `hex_asc_upper`: uppercase hex digit table, NUL terminated.
+///
+/// The exact symbol is global read-only data in the oracle and is exported.
+#[export_name = "hex_asc_upper"]
+static HEX_ASC_UPPER: [u8; 17] = *b"0123456789ABCDEF\0";
+
+extern "C" {
+    /// Incomplete upstream ctype table declaration, indexed 0..=255.
+    static _ctype: [u8; 0];
+}
+
+/// Upstream `__ismask()` read of the shared ctype table.
+///
+/// # Safety
+///
+/// Reads the ctype table entry for a byte value.  `_ctype` is the kernel's
+/// canonical 256-entry table; the byte index is total.
+#[inline(always)]
+unsafe fn ctype_mask(c: u8) -> u8 {
+    // SAFETY: `_ctype` is the kernel's 256-entry ctype table; indexing it by
+    // an unsigned char value is exactly the upstream __ismask composition.
+    unsafe { core::ptr::read((&raw const _ctype).cast::<u8>().add(c as usize)) }
+}
+
+/// Sign extension of a C `int` to the machine word, as used by the usual
+/// arithmetic conversions when an int operand meets a size_t operand.
+#[inline(always)]
+fn int_as_size(v: c_int) -> usize {
+    (v as i64) as usize
+}
+
+/// x86-64 unsigned 64-bit division remainder with upstream C trap behavior.
+///
+/// Rust's `%` operator emits a division-by-zero panic path even though the
+/// divisor here is nonzero by construction.  That panic path would introduce
+/// a semantic extern absent from the C oracle.  The x86 `div` instruction
+/// instead preserves the upstream hardware division exception for a violated
+/// contract and has no Rust panic or helper dependency.
+#[inline(always)]
+fn urem64(dividend: usize, divisor: usize) -> usize {
+    let remainder: usize;
+    // SAFETY: `div` consumes RDX:RAX.  RDX starts at zero because the C
+    // operation is 64-bit unsigned division; the divisor contract is exactly
+    // upstream's (nonzero), and a violation raises the same divide exception
+    // rather than entering a Rust panic routine.
+    unsafe {
+        core::arch::asm!(
+            "div {divisor}",
+            inout("rax") dividend => _,
+            inout("rdx") 0usize => remainder,
+            divisor = in(reg) divisor,
+            options(att_syntax, nostack),
+        );
+    }
+    remainder
+}
+
+/// x86-64 unsigned 64-bit division quotient, same contract as [`urem64`].
+#[inline(always)]
+fn udiv64(dividend: usize, divisor: usize) -> usize {
+    let quotient: usize;
+    // SAFETY: same division contract as urem64; quotient cannot overflow
+    // because RDX is zero.
+    unsafe {
+        core::arch::asm!(
+            "div {divisor}",
+            inout("rax") dividend => quotient,
+            inout("rdx") 0usize => _,
+            divisor = in(reg) divisor,
+            options(att_syntax, nostack),
+        );
+    }
+    quotient
+}
+
+/// x86-64 signed 32-bit division quotient with upstream C trap behavior.
+///
+/// `cltd; idiv` is exactly the oracle's composition for the upstream int
+/// division: a zero divisor or the INT_MIN/-1 overflow raises the hardware
+/// divide exception instead of a Rust panic path.
+#[inline(always)]
+fn sdiv32(dividend: c_int, divisor: c_int) -> c_int {
+    let quotient: c_int;
+    // SAFETY: `cltd` sign-extends EAX into EDX exactly as the oracle does for
+    // int division; the divisor contract is upstream's and violations raise
+    // the same divide exception rather than entering a Rust panic routine.
+    unsafe {
+        core::arch::asm!(
+            "cltd",
+            "idiv {divisor:e}",
+            inout("eax") dividend => quotient,
+            out("edx") _,
+            divisor = in(reg) divisor,
+            options(att_syntax, nostack),
+        );
+    }
+    quotient
+}
+
+/// Convert one hex digit to its value, or -1 for bad input.
+///
+/// This is upstream's branchless constant-time digit parser bit for bit:
+/// both digit classes are decoded with masking arithmetic and the two partial
+/// results are summed with -1.  There are no data-dependent branches or
+/// memory accesses, as required by its cryptographic-key callers.
+#[inline(never)]
+#[export]
+pub unsafe extern "C" fn hex_to_bin(ch: c_uchar) -> c_int {
+    let ch = ch as u32;
+    let cu = ch & 0xdf;
+    // Each subtraction is int arithmetic modulo 2^32; the casts to unsigned
+    // in upstream select logical shifts.  The constant offsets fold the
+    // upstream character arithmetic: '0' = 0x30, '9' = 0x39, 'A' = 0x41,
+    // 'F' = 0x46.
+    let digit_term = ch.wrapping_sub(0x2f) // ch - '0' + 1
+        & (ch.wrapping_sub(0x3a) & (0x2fu32).wrapping_sub(ch)).wrapping_shr(8);
+    let alpha_term = cu.wrapping_sub(0x36) // cu - 'A' + 11
+        & (cu.wrapping_sub(0x47) & (0x40u32).wrapping_sub(cu)).wrapping_shr(8);
+    digit_term
+        .wrapping_add(alpha_term)
+        .wrapping_sub(1) as c_int
+}
+
+/// Convert an ASCII hexadecimal string to binary.
+///
+/// # Safety
+///
+/// Upstream C ABI contract: `src` references `2 * count` readable bytes and
+/// `dst` is writable for `count` bytes.  The partial output written before an
+/// invalid digit is part of upstream's observable behavior.
+#[inline(never)]
+#[export]
+pub unsafe extern "C" fn hex2bin(
+    mut dst: *mut bindings::u8_,
+    mut src: *const c_char,
+    mut count: usize,
+) -> c_int {
+    while count != 0 {
+        count = count.wrapping_sub(1);
+        // SAFETY: the upstream counted-input contract covers both hex digit
+        // bytes of this output byte.
+        let hi = unsafe {
+            let c = core::ptr::read(src) as u8;
+            src = src.wrapping_add(1);
+            hex_to_bin(c)
+        };
+        if hi < 0 {
+            return -EINVAL;
+        }
+        // SAFETY: same counted-input contract for the low digit.
+        let lo = unsafe {
+            let c = core::ptr::read(src) as u8;
+            src = src.wrapping_add(1);
+            hex_to_bin(c)
+        };
+        if lo < 0 {
+            return -EINVAL;
+        }
+        // SAFETY: the upstream output contract provides `count` writable
+        // bytes at dst.
+        unsafe {
+            core::ptr::write(dst, ((hi << 4) | lo) as u8);
+        }
+        dst = dst.wrapping_add(1);
+    }
+    0
+}
+
+/// Convert binary data to an ASCII hexadecimal string.
+///
+/// # Safety
+///
+/// Upstream C ABI contract: `src` references `count` readable bytes and `dst`
+/// is writable for `2 * count` bytes.  Output is not NUL terminated, exactly
+/// as upstream.
+#[inline(never)]
+#[export]
+pub unsafe extern "C" fn bin2hex(
+    mut dst: *mut c_char,
+    src: *const c_void,
+    mut count: usize,
+) -> *mut c_char {
+    let mut cur = src.cast::<u8>();
+    while count != 0 {
+        count = count.wrapping_sub(1);
+        // SAFETY: the upstream counted-input contract covers this byte.
+        let byte = unsafe { core::ptr::read(cur) };
+        cur = cur.wrapping_add(1);
+        // SAFETY: the upstream output contract provides two writable bytes
+        // per input byte.  This pair of stores is upstream's hex_byte_pack()
+        // composition against this object's own hex_asc table.
+        unsafe {
+            core::ptr::write(dst, HEX_ASC[((byte & 0xf0) >> 4) as usize] as c_char);
+            core::ptr::write(dst.wrapping_add(1), HEX_ASC[(byte & 0x0f) as usize] as c_char);
+        }
+        dst = dst.wrapping_add(2);
+    }
+    dst
+}
+
+/// Compute `linebuflen - lx` in upstream's size_t arithmetic domain, with
+/// the int operand sign-extended by the usual arithmetic conversions.
+#[inline(always)]
+fn remaining_len(linebuflen: usize, lx: c_int) -> usize {
+    linebuflen.wrapping_sub(int_as_size(lx))
+}
+
+/// Convert a blob of data to "hex ASCII" in memory.
+///
+/// # Safety
+///
+/// Upstream C ABI contract: `buf` references `len` readable bytes, and
+/// `linebuf` is writable for `linebuflen` bytes.  Output is always NUL
+/// terminated within the upstream size arithmetic exactly as in C.
+#[inline(never)]
+#[export]
+pub unsafe extern "C" fn hex_dump_to_buffer(
+    buf: *const c_void,
+    mut len: usize,
+    mut rowsize: c_int,
+    mut groupsize: c_int,
+    linebuf: *mut c_char,
+    linebuflen: usize,
+    ascii: bool,
+) -> c_int {
+    let ptr = buf.cast::<u8>();
+    let mut lx: c_int = 0;
+    let mut j: c_int = 0;
+
+    if rowsize != 16 && rowsize != 32 {
+        rowsize = 16;
+    }
+
+    // `len > rowsize`: rowsize is positive int converted to size_t.
+    if len > int_as_size(rowsize) {
+        len = int_as_size(rowsize);
+    }
+    // Upstream is_power_of_2() is the unsigned-long expression
+    // `n - 1 < (n ^ (n - 1))` applied to the sign-extended int value.
+    let gs_long = int_as_size(groupsize);
+    let is_pow2 = gs_long.wrapping_sub(1) < (gs_long ^ gs_long.wrapping_sub(1));
+    if !is_pow2 || groupsize > 8 {
+        groupsize = 1;
+    }
+    // `(len % groupsize) != 0` in the size_t domain.  The divisor cannot be
+    // zero here: a zero input groupsize is not a power of two and was reset
+    // to one.
+    if urem64(len, int_as_size(groupsize)) != 0 {
+        groupsize = 1;
+    }
+
+    // ngroups/ascii_column are upstream int arithmetic.  The divisions are
+    // signed int divisions whose divisors are nonzero by the validation
+    // above (rowsize in {16, 32}, groupsize never zero); wrapping division
+    // matches wrapping machine arithmetic for every reachable input.
+    let ngroups: c_int = (udiv64(len, int_as_size(groupsize)) as u32) as c_int;
+    let ascii_column: c_int = rowsize
+        .wrapping_mul(2)
+        .wrapping_add(sdiv32(rowsize, groupsize))
+        .wrapping_add(1);
+
+    if linebuflen == 0 {
+        return hex_dump_overflow_return(ascii, ascii_column, len, groupsize, ngroups);
+    }
+
+    if len == 0 {
+        // nil: terminating NUL at position zero.
+        // SAFETY: linebuflen is nonzero here, so one byte is writable under
+        // the upstream contract.
+        unsafe {
+            core::ptr::write(linebuf, 0);
+        }
+        return 0;
+    }
+
+    // This block mirrors the upstream goto structure with explicit control
+    // flow; `overflow2` writes the NUL terminator and falls through to the
+    // overflow return value.
+    'body: {
+        if groupsize == 8 {
+            let ptr8 = buf.cast::<u64>();
+            while j < ngroups {
+                // SAFETY: j < ngroups = len/8 valid input bytes cover this
+                // group; the load is upstream's get_unaligned() composition.
+                let v = unsafe {
+                    core::ptr::read_unaligned(ptr8.wrapping_add(j as usize))
+                };
+                let space = remaining_len(linebuflen, lx);
+                let ret = unsafe {
+                    bindings::snprintf(
+                        linebuf.wrapping_add(int_as_size(lx) as usize),
+                        space,
+                        c"%s%16.16llx".as_ptr().cast::<c_char>(),
+                        if j != 0 { c" ".as_ptr().cast::<c_char>() } else { c"".as_ptr().cast::<c_char>() },
+                        v,
+                    )
+                };
+                // `ret >= linebuflen - lx`: ret is int sign-extended to
+                // size_t exactly as upstream's comparison conversion.
+                if int_as_size(ret) >= space {
+                    return hex_dump_overflow_return(ascii, ascii_column, len, groupsize, ngroups);
+                }
+                lx = lx.wrapping_add(ret);
+                j = j.wrapping_add(1);
+            }
+        } else if groupsize == 4 {
+            let ptr4 = buf.cast::<u32>();
+            while j < ngroups {
+                // SAFETY: input contract covers this four-byte group;
+                // get_unaligned() composition as upstream.
+                let v = unsafe {
+                    core::ptr::read_unaligned(ptr4.wrapping_add(j as usize))
+                };
+                let space = remaining_len(linebuflen, lx);
+                let ret = unsafe {
+                    bindings::snprintf(
+                        linebuf.wrapping_add(int_as_size(lx) as usize),
+                        space,
+                        c"%s%8.8x".as_ptr().cast::<c_char>(),
+                        if j != 0 { c" ".as_ptr().cast::<c_char>() } else { c"".as_ptr().cast::<c_char>() },
+                        v,
+                    )
+                };
+                if int_as_size(ret) >= space {
+                    return hex_dump_overflow_return(ascii, ascii_column, len, groupsize, ngroups);
+                }
+                lx = lx.wrapping_add(ret);
+                j = j.wrapping_add(1);
+            }
+        } else if groupsize == 2 {
+            let ptr2 = buf.cast::<u16>();
+            while j < ngroups {
+                // SAFETY: input contract covers this two-byte group;
+                // get_unaligned() composition as upstream.  Upstream passes
+                // the u16 through the variadic default promotion to int.
+                let v = unsafe {
+                    core::ptr::read_unaligned(ptr2.wrapping_add(j as usize))
+                };
+                let space = remaining_len(linebuflen, lx);
+                let ret = unsafe {
+                    bindings::snprintf(
+                        linebuf.wrapping_add(int_as_size(lx) as usize),
+                        space,
+                        c"%s%4.4x".as_ptr().cast::<c_char>(),
+                        if j != 0 { c" ".as_ptr().cast::<c_char>() } else { c"".as_ptr().cast::<c_char>() },
+                        v as c_int,
+                    )
+                };
+                if int_as_size(ret) >= space {
+                    return hex_dump_overflow_return(ascii, ascii_column, len, groupsize, ngroups);
+                }
+                lx = lx.wrapping_add(ret);
+                j = j.wrapping_add(1);
+            }
+        } else {
+            // `j < len`: len is at most rowsize (32) here, and j is int
+            // sign-extended to size_t exactly as upstream.
+            while int_as_size(j) < len {
+                if linebuflen < int_as_size(lx.wrapping_add(2)) {
+                    break 'body;
+                }
+                // SAFETY: the input contract covers len bytes.
+                let ch = unsafe { core::ptr::read(ptr.wrapping_add(j as usize)) };
+                // SAFETY: the lx+2 check above reproduces upstream's byte
+                // availability invariant for this write.
+                unsafe {
+                    core::ptr::write(
+                        linebuf.wrapping_add(int_as_size(lx) as usize),
+                        HEX_ASC[((ch & 0xf0) >> 4) as usize] as c_char,
+                    );
+                }
+                lx = lx.wrapping_add(1);
+                if linebuflen < int_as_size(lx.wrapping_add(2)) {
+                    break 'body;
+                }
+                // SAFETY: same upstream byte-availability invariant.
+                unsafe {
+                    core::ptr::write(
+                        linebuf.wrapping_add(int_as_size(lx) as usize),
+                        HEX_ASC[(ch & 0x0f) as usize] as c_char,
+                    );
+                }
+                lx = lx.wrapping_add(1);
+                if linebuflen < int_as_size(lx.wrapping_add(2)) {
+                    break 'body;
+                }
+                // SAFETY: same upstream byte-availability invariant.
+                unsafe {
+                    core::ptr::write(linebuf.wrapping_add(int_as_size(lx) as usize), b' ' as c_char);
+                }
+                lx = lx.wrapping_add(1);
+                j = j.wrapping_add(1);
+            }
+            if j != 0 {
+                lx = lx.wrapping_sub(1);
+            }
+        }
+
+        if !ascii {
+            // nil
+            // SAFETY: the loop invariant matches upstream: lx bytes have
+            // been written and the terminating position is inside the
+            // upstream caller's buffer arithmetic exactly as in C.
+            unsafe {
+                core::ptr::write(linebuf.wrapping_add(int_as_size(lx) as usize), 0);
+            }
+            return lx;
+        }
+
+        while lx < ascii_column {
+            if linebuflen < int_as_size(lx.wrapping_add(2)) {
+                break 'body;
+            }
+            // SAFETY: same upstream byte-availability invariant.
+            unsafe {
+                core::ptr::write(linebuf.wrapping_add(int_as_size(lx) as usize), b' ' as c_char);
+            }
+            lx = lx.wrapping_add(1);
+        }
+        j = 0;
+        while int_as_size(j) < len {
+            if linebuflen < int_as_size(lx.wrapping_add(2)) {
+                break 'body;
+            }
+            // SAFETY: the input contract covers len bytes.
+            let ch = unsafe { core::ptr::read(ptr.wrapping_add(j as usize)) };
+            // (isascii(ch) && isprint(ch)) ? ch : '.', with upstream's
+            // short-circuit order: isascii first, then the ctype table read.
+            let out = if ch <= 0x7f && unsafe { ctype_mask(ch) } & ISPRINT_MASK != 0 {
+                ch
+            } else {
+                b'.'
+            };
+            // SAFETY: same upstream byte-availability invariant.
+            unsafe {
+                core::ptr::write(linebuf.wrapping_add(int_as_size(lx) as usize), out as c_char);
+            }
+            lx = lx.wrapping_add(1);
+            j = j.wrapping_add(1);
+        }
+
+        // nil
+        // SAFETY: same upstream terminating-NUL invariant.
+        unsafe {
+            core::ptr::write(linebuf.wrapping_add(int_as_size(lx) as usize), 0);
+        }
+        return lx;
+    }
+
+    // overflow2: NUL-terminate at lx and fall through to the overflow return.
+    // SAFETY: the overflow2 edges in upstream write the terminator at the
+    // current position; this is the same byte position arithmetic.
+    unsafe {
+        core::ptr::write(linebuf.wrapping_add(int_as_size(lx) as usize), 0);
+    }
+    hex_dump_overflow_return(ascii, ascii_column, len, groupsize, ngroups)
+}
+
+/// Upstream overflow1 return value:
+/// `ascii ? ascii_column + len : (groupsize * 2 + 1) * ngroups - 1`.
+///
+/// The first form is size_t arithmetic truncated back to int; the second is
+/// pure int arithmetic.  Both conversions are the implementation's wrapping
+/// modular arithmetic exactly as compiled in the oracle.
+#[inline(always)]
+fn hex_dump_overflow_return(
+    ascii: bool,
+    ascii_column: c_int,
+    len: usize,
+    groupsize: c_int,
+    ngroups: c_int,
+) -> c_int {
+    if ascii {
+        int_as_size(ascii_column).wrapping_add(len) as u32 as c_int
+    } else {
+        groupsize
+            .wrapping_mul(2)
+            .wrapping_add(1)
+            .wrapping_mul(ngroups)
+            .wrapping_sub(1)
+    }
+}
+
+/// Print a text hex dump to syslog for a binary blob of data.
+///
+/// # Safety
+///
+/// Upstream C ABI contract: `level` and `prefix_str` are valid NUL-terminated
+/// strings and `buf` references `len` readable bytes.
+#[inline(never)]
+#[export]
+pub unsafe extern "C" fn print_hex_dump(
+    level: *const c_char,
+    prefix_str: *const c_char,
+    prefix_type: c_int,
+    mut rowsize: c_int,
+    groupsize: c_int,
+    buf: *const c_void,
+    len: usize,
+    ascii: bool,
+) {
+    let ptr = buf.cast::<u8>();
+    let mut remaining: c_int = len as c_int;
+    // unsigned char linebuf[32 * 3 + 2 + 32 + 1] — upstream leaves this
+    // stack storage uninitialized and the oracle performs no zeroing memset.
+    // It is written by hex_dump_to_buffer before the printk reads, exactly
+    // like upstream.
+    let mut linebuf = core::mem::MaybeUninit::<[u8; 32 * 3 + 2 + 32 + 1]>::uninit();
+
+    if rowsize != 16 && rowsize != 32 {
+        rowsize = 16;
+    }
+
+    let mut i: c_int = 0;
+    // `i < len`: int i sign-extended to size_t exactly as upstream.
+    while int_as_size(i) < len {
+        // min(remaining, rowsize) in int arithmetic.
+        let linelen = if remaining < rowsize { remaining } else { rowsize };
+        remaining = remaining.wrapping_sub(rowsize);
+
+        // SAFETY: the caller's input contract covers len bytes at buf and
+        // linelen is bounded by both rowsize and the remaining input; the
+        // linebuf array is this frame's writable storage of 131 bytes.
+        unsafe {
+            hex_dump_to_buffer(
+                ptr.wrapping_add(int_as_size(i) as usize).cast::<c_void>(),
+                int_as_size(linelen),
+                rowsize,
+                groupsize,
+                linebuf.as_mut_ptr().cast::<c_char>(),
+                32 * 3 + 2 + 32 + 1,
+                ascii,
+            );
+        }
+
+        // The three upstream printk compositions, dispatched by prefix_type.
+        // DUMP_PREFIX_ADDRESS is 1 and DUMP_PREFIX_OFFSET is 2 in the active
+        // headers.
+        if prefix_type == 1 {
+            // SAFETY: level/prefix_str are valid upstream strings; the
+            // pointer argument and linebuf pointer are upstream's exact
+            // variadic argument composition.
+            unsafe {
+                bindings::_printk(
+                    c"%s%s%p: %s\n".as_ptr().cast::<c_char>(),
+                    level,
+                    prefix_str,
+                    ptr.wrapping_add(int_as_size(i) as usize).cast::<c_void>(),
+                    linebuf.as_ptr(),
+                );
+            }
+        } else if prefix_type == 2 {
+            // SAFETY: as above; i is the int offset argument exactly as
+            // upstream's %.8x conversion.
+            unsafe {
+                bindings::_printk(
+                    c"%s%s%.8x: %s\n".as_ptr().cast::<c_char>(),
+                    level,
+                    prefix_str,
+                    i,
+                    linebuf.as_ptr(),
+                );
+            }
+        } else {
+            // SAFETY: as above.
+            unsafe {
+                bindings::_printk(
+                    c"%s%s%s\n".as_ptr().cast::<c_char>(),
+                    level,
+                    prefix_str,
+                    linebuf.as_ptr(),
+                );
+            }
+        }
+
+        i = i.wrapping_add(rowsize);
+    }
+}
+
+// Upstream plain EXPORT_SYMBOL order, emitted as one assembly item because
+// separate global_asm! items are not an ordering mechanism in LLVM
+// integrated-assembler output: hex_asc, hex_asc_upper, hex_to_bin, hex2bin,
+// bin2hex, hex_dump_to_buffer, print_hex_dump.  All seven records carry empty
+// license bytes.  This is link metadata, not translated control flow.
+#[cfg(target_pointer_width = "64")]
 core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".globl hex_to_bin",
-    ".type hex_to_bin,@function",
-    "hex_to_bin:",
-    ".size hex_to_bin,0x3b",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x40,0x0f,0xb6,0xc7,0xb9,0x2f,0x00,0x00,0x00,0x81,0xe7,0xdf",
-    ".byte 0x00,0x00,0x00,0x29,0xc1,0x8d,0x50,0xc6,0x83,0xe8,0x2f,0x21,0xca,0xb9,0x40,0x00",
-    ".byte 0x00,0x00,0xc1,0xea,0x08,0x29,0xf9,0x21,0xc2,0x8d,0x47,0xb9,0x83,0xef,0x36,0x21",
-    ".byte 0xc8,0xc1,0xe8,0x08,0x21,0xf8,0x8d,0x44,0x02,0xff,0xc3,0x0f,0x1f,0x44,0x00,0x00",
-    ".globl bin2hex",
-    ".type bin2hex,@function",
-    "bin2hex:",
-    ".size bin2hex,0x3e",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x48,0x39,0xc2,0x74,0x2b,0x8a,0x0c,0x06,0x41,0x89",
-    ".byte 0xc8,0x83,0xe1,0x0f,0x41,0xc0,0xe8,0x04,0x8a,0x89,0x00,0x00,0x00,0x00,0x41,0x83",
-    ".byte 0xe0,0x0f,0x45,0x8a,0x80,0x00,0x00,0x00,0x00,0x88,0x4c,0x47,0x01,0x44,0x88,0x04",
-    ".byte 0x47,0x48,0xff,0xc0,0xeb,0xd0,0x48,0x01,0xd2,0x48,0x8d,0x04,0x17,0xc3,0x66,0x90",
-    ".globl hex2bin",
-    ".type hex2bin,@function",
-    "hex2bin:",
-    ".size hex2bin,0x4d",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x49,0x89,0xfb,0x49,0x89,0xf1,0x49,0x89,0xd2,0x45,0x31,0xc0",
-    ".byte 0x4d,0x39,0xd0,0x74,0x2f,0x43,0x0f,0xb6,0x3c,0x41,0xe8,0x00,0x00,0x00,0x00,0x89",
-    ".byte 0xc6,0x83,0xf8,0xff,0x74,0x21,0x43,0x0f,0xb6,0x7c,0x41,0x01,0xe8,0x00,0x00,0x00",
-    ".byte 0x00,0x83,0xf8,0xff,0x74,0x11,0xc1,0xe6,0x04,0x09,0xc6,0x43,0x88,0x34,0x03,0x49",
-    ".byte 0xff,0xc0,0xeb,0xcc,0x31,0xc0,0xc3,0xb8,0xea,0xff,0xff,0xff,0xc3,0x0f,0x1f,0x00",
-    ".globl hex_dump_to_buffer",
-    ".type hex_dump_to_buffer,@function",
-    "hex_dump_to_buffer:",
-    ".size hex_dump_to_buffer,0x307",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x48,0x89,0xf0,0x89,0xd6,0x83,0xea,0x10,0x41,0x56",
-    ".byte 0x49,0x89,0xfe,0x4d,0x89,0xcf,0x41,0x55,0x41,0x54,0x4d,0x89,0xc4,0x55,0x89,0xcd",
-    ".byte 0x53,0x48,0x83,0xec,0x28,0x83,0xe2,0xef,0x8b,0x7c,0x24,0x60,0x89,0x7c,0x24,0x14",
-    ".byte 0x74,0x05,0xbe,0x10,0x00,0x00,0x00,0x4c,0x63,0xee,0x48,0x63,0xcd,0x49,0x39,0xc5",
-    ".byte 0x48,0x89,0xca,0x4c,0x0f,0x47,0xe8,0x48,0x8d,0x41,0xff,0x48,0x31,0xc2,0x48,0x39",
-    ".byte 0xd0,0x73,0x12,0x83,0xfd,0x08,0x7f,0x0d,0x4c,0x89,0xe8,0x31,0xd2,0x48,0xf7,0xf1",
-    ".byte 0x48,0x85,0xd2,0x74,0x0a,0xb9,0x01,0x00,0x00,0x00,0xbd,0x01,0x00,0x00,0x00,0x4c",
-    ".byte 0x89,0xe8,0x31,0xd2,0x48,0xf7,0xf1,0x48,0x89,0x44,0x24,0x18,0x8b,0x44,0x24,0x18",
-    ".byte 0x89,0x44,0x24,0x04,0x89,0xf0,0x99,0xf7,0xfd,0x8d,0x44,0x70,0x01,0x89,0x44,0x24",
-    ".byte 0x10,0x4d,0x85,0xff,0x0f,0x84,0x3f,0x02,0x00,0x00,0x4d,0x85,0xed,0x0f,0x84,0x1f",
-    ".byte 0x02,0x00,0x00,0x83,0xfd,0x08,0x75,0x6c,0x45,0x31,0xd2,0x31,0xdb,0x44,0x39,0x54",
-    ".byte 0x24,0x04,0x0f,0x8e,0xa8,0x01,0x00,0x00,0x4f,0x8b,0x04,0xd6,0x48,0xc7,0xc1,0x00",
-    ".byte 0x00,0x00,0x00,0x4d,0x85,0xd2,0x74,0x07,0x48,0xc7,0xc1,0x00,0x00,0x00,0x00,0x48",
-    ".byte 0x63,0xc3,0x4c,0x89,0xff,0x4c,0x89,0x54,0x24,0x20,0x48,0xc7,0xc2,0x00,0x00,0x00",
-    ".byte 0x00,0x48,0x29,0xc7,0x48,0x89,0x7c,0x24,0x08,0x48,0x8b,0x74,0x24,0x08,0x49,0x8d",
-    ".byte 0x3c,0x04,0xe8,0x00,0x00,0x00,0x00,0x4c,0x8b,0x54,0x24,0x20,0x48,0x8b,0x74,0x24",
-    ".byte 0x08,0x48,0x63,0xd0,0x49,0xff,0xc2,0x48,0x39,0xf2,0x0f,0x83,0xc9,0x01,0x00,0x00",
-    ".byte 0x01,0xc3,0xeb,0x99,0x83,0xfd,0x04,0x75,0x6c,0x45,0x31,0xd2,0x31,0xdb,0x44,0x39",
-    ".byte 0x54,0x24,0x04,0x0f,0x8e,0x37,0x01,0x00,0x00,0x47,0x8b,0x04,0x96,0x48,0xc7,0xc1",
-    ".byte 0x00,0x00,0x00,0x00,0x4d,0x85,0xd2,0x74,0x07,0x48,0xc7,0xc1,0x00,0x00,0x00,0x00",
-    ".byte 0x48,0x63,0xc3,0x4c,0x89,0xff,0x4c,0x89,0x54,0x24,0x20,0x48,0xc7,0xc2,0x00,0x00",
-    ".byte 0x00,0x00,0x48,0x29,0xc7,0x48,0x89,0x7c,0x24,0x08,0x48,0x8b,0x74,0x24,0x08,0x49",
-    ".byte 0x8d,0x3c,0x04,0xe8,0x00,0x00,0x00,0x00,0x4c,0x8b,0x54,0x24,0x20,0x48,0x8b,0x7c",
-    ".byte 0x24,0x08,0x48,0x63,0xd0,0x49,0xff,0xc2,0x48,0x39,0xfa,0x0f,0x83,0x58,0x01,0x00",
-    ".byte 0x00,0x01,0xc3,0xeb,0x99,0x83,0xfd,0x02,0x74,0x0c,0xb8,0x02,0x00,0x00,0x00,0x31",
-    ".byte 0xd2,0xe9,0x99,0x00,0x00,0x00,0x45,0x31,0xd2,0x31,0xdb,0x44,0x39,0x54,0x24,0x04",
-    ".byte 0x0f,0x8e,0xba,0x00,0x00,0x00,0x47,0x0f,0xb7,0x04,0x56,0x48,0xc7,0xc1,0x00,0x00",
-    ".byte 0x00,0x00,0x4d,0x85,0xd2,0x74,0x07,0x48,0xc7,0xc1,0x00,0x00,0x00,0x00,0x48,0x63",
-    ".byte 0xc3,0x4c,0x89,0xff,0x4c,0x89,0x54,0x24,0x20,0x48,0xc7,0xc2,0x00,0x00,0x00,0x00",
-    ".byte 0x48,0x29,0xc7,0x48,0x89,0x7c,0x24,0x08,0x48,0x8b,0x74,0x24,0x08,0x49,0x8d,0x3c",
-    ".byte 0x04,0xe8,0x00,0x00,0x00,0x00,0x4c,0x8b,0x54,0x24,0x20,0x48,0x8b,0x74,0x24,0x08",
-    ".byte 0x48,0x63,0xd0,0x49,0xff,0xc2,0x48,0x39,0xf2,0x0f,0x83,0xda,0x00,0x00,0x00,0x01",
-    ".byte 0xc3,0xeb,0x98,0x83,0xe1,0x0f,0x8a,0x89,0x00,0x00,0x00,0x00,0x41,0x88,0x4c,0x04",
-    ".byte 0xff,0x48,0x8d,0x48,0x02,0x49,0x39,0xcf,0x0f,0x82,0xb3,0x00,0x00,0x00,0x48,0xff",
-    ".byte 0xc2,0x41,0xc6,0x04,0x04,0x20,0x48,0x83,0xc0,0x03,0x49,0x39,0xd5,0x74,0x31,0x89",
-    ".byte 0xc3,0x49,0x39,0xc7,0x0f,0x82,0x94,0x00,0x00,0x00,0x41,0x8a,0x0c,0x16,0x89,0xce",
-    ".byte 0x40,0xc0,0xee,0x04,0x83,0xe6,0x0f,0x40,0x8a,0xb6,0x00,0x00,0x00,0x00,0x41,0x88",
-    ".byte 0x74,0x04,0xfe,0x48,0x8d,0x70,0x01,0x49,0x39,0xf7,0x73,0xa7,0xff,0xcb,0xeb,0x71",
-    ".byte 0x80,0x7c,0x24,0x14,0x00,0x74,0x5d,0x48,0x63,0xc3,0x4c,0x01,0xe0,0x8b,0x7c,0x24",
-    ".byte 0x10,0x8d,0x53,0x02,0x48,0x63,0xd2,0x39,0xfb,0x7d,0x0f,0x49,0x39,0xd7,0x72,0x51",
-    ".byte 0xc6,0x00,0x20,0xff,0xc3,0x48,0xff,0xc0,0xeb,0xe3,0x31,0xd2,0x8d,0x43,0x02,0x48",
-    ".byte 0x98,0x49,0x39,0xc7,0x72,0x3b,0x41,0x8a,0x04,0x16,0x84,0xc0,0x78,0x0c,0x0f,0xb6",
-    ".byte 0xc8,0xf6,0x81,0x00,0x00,0x00,0x00,0x97,0x75,0x02,0xb0,0x2e,0x8d,0x4b,0x01,0x48",
-    ".byte 0xff,0xc2,0x48,0x63,0xdb,0x41,0x88,0x04,0x1c,0x89,0xcb,0x49,0x39,0xd5,0x75,0xcc",
-    ".byte 0xeb,0x02,0x31,0xdb,0x48,0x63,0xc3,0x41,0xc6,0x04,0x04,0x00,0xeb,0x28,0x8d,0x58",
-    ".byte 0xfe,0x48,0x63,0xdb,0x41,0xc6,0x04,0x1c,0x00,0x80,0x7c,0x24,0x14,0x00,0x74,0x09",
-    ".byte 0x8b,0x5c,0x24,0x10,0x44,0x01,0xeb,0xeb,0x0d,0x8b,0x44,0x24,0x18,0x8d,0x5c,0x2d",
-    ".byte 0x01,0x0f,0xaf,0xd8,0xff,0xcb,0x48,0x83,0xc4,0x28,0x89,0xd8,0x5b,0x5d,0x41,0x5c",
-    ".byte 0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl print_hex_dump",
-    ".type print_hex_dump,@function",
-    "print_hex_dump:",
-    ".size print_hex_dump,0x109",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x41,0x56,0x4d,0x89,0xce,0x41,0x55,0x41,0x89,0xd5",
-    ".byte 0x41,0x54,0x55,0x53,0x48,0x63,0xd9,0x8d,0x43,0xf0,0x48,0x81,0xec,0xa8,0x00,0x00",
-    ".byte 0x00,0x83,0xe0,0xef,0x48,0x89,0x3c,0x24,0x44,0x8a,0xbc,0x24,0xe8,0x00,0x00,0x00",
-    ".byte 0x48,0x89,0x74,0x24,0x08,0x44,0x8b,0xa4,0x24,0xe0,0x00,0x00,0x00,0x44,0x89,0x44",
-    ".byte 0x24,0x1c,0x74,0x05,0xbb,0x10,0x00,0x00,0x00,0x31,0xed,0x48,0x63,0xc5,0x48,0x3b",
-    ".byte 0x84,0x24,0xe0,0x00,0x00,0x00,0x0f,0x83,0x9b,0x00,0x00,0x00,0x4c,0x01,0xf0,0x4c",
-    ".byte 0x8d,0x44,0x24,0x25,0x44,0x39,0xe3,0x49,0x63,0xf4,0x48,0x89,0x44,0x24,0x10,0x41",
-    ".byte 0x0f,0xb6,0xc7,0x48,0x0f,0x4e,0xf3,0x41,0xb9,0x83,0x00,0x00,0x00,0x50,0x8b,0x4c",
-    ".byte 0x24,0x24,0x89,0xda,0x48,0x8b,0x7c,0x24,0x18,0xe8,0x00,0x00,0x00,0x00,0x41,0x83",
-    ".byte 0xfd,0x01,0x58,0x4c,0x8d,0x44,0x24,0x25,0x74,0x1f,0x41,0x83,0xfd,0x02,0x75,0x35",
-    ".byte 0x48,0x8b,0x54,0x24,0x08,0x48,0x8b,0x34,0x24,0x89,0xe9,0x48,0xc7,0xc7,0x00,0x00",
-    ".byte 0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0xeb,0x34,0x48,0x8b,0x4c,0x24,0x10,0x48,0x8b",
-    ".byte 0x54,0x24,0x08,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0x48,0x8b,0x34,0x24,0xe8,0x00",
-    ".byte 0x00,0x00,0x00,0xeb,0x18,0x48,0x8b,0x54,0x24,0x08,0x48,0x8b,0x34,0x24,0x4c,0x89",
-    ".byte 0xc1,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x41,0x29,0xdc",
-    ".byte 0x01,0xdd,0xe9,0x54,0xff,0xff,0xff,0x48,0x81,0xc4,0xa8,0x00,0x00,0x00,0x5b,0x5d",
-    ".byte 0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3",
-    ".reloc 0x5a,R_X86_64_32S,hex_asc+0x0",
-    ".reloc 0x65,R_X86_64_32S,hex_asc+0x0",
-    ".reloc 0x9b,R_X86_64_PLT32,hex_to_bin-0x4",
-    ".reloc 0xad,R_X86_64_PLT32,hex_to_bin-0x4",
-    ".reloc 0x18f,R_X86_64_32S,.rodata.str1.1+0x2",
-    ".reloc 0x19b,R_X86_64_32S,.rodata.str1.1+0x0",
-    ".reloc 0x1ad,R_X86_64_32S,.rodata.str1.1+0x3",
-    ".reloc 0x1c3,R_X86_64_PLT32,snprintf-0x4",
-    ".reloc 0x200,R_X86_64_32S,.rodata.str1.1+0x2",
-    ".reloc 0x20c,R_X86_64_32S,.rodata.str1.1+0x0",
-    ".reloc 0x21e,R_X86_64_32S,.rodata.str1.1+0xf",
-    ".reloc 0x234,R_X86_64_PLT32,snprintf-0x4",
-    ".reloc 0x27e,R_X86_64_32S,.rodata.str1.1+0x2",
-    ".reloc 0x28a,R_X86_64_32S,.rodata.str1.1+0x0",
-    ".reloc 0x29c,R_X86_64_32S,.rodata.str1.1+0x17",
-    ".reloc 0x2b2,R_X86_64_PLT32,snprintf-0x4",
-    ".reloc 0x2d8,R_X86_64_32S,hex_asc+0x0",
-    ".reloc 0x31a,R_X86_64_32S,hex_asc+0x0",
-    ".reloc 0x373,R_X86_64_32S,_ctype+0x0",
-    ".reloc 0x46a,R_X86_64_PLT32,hex_dump_to_buffer-0x4",
-    ".reloc 0x48e,R_X86_64_32S,.rodata.str1.1+0x2b",
-    ".reloc 0x493,R_X86_64_PLT32,_printk-0x4",
-    ".reloc 0x4a6,R_X86_64_32S,.rodata.str1.1+0x1f",
-    ".reloc 0x4af,R_X86_64_PLT32,_printk-0x4",
-    ".reloc 0x4c4,R_X86_64_32S,.rodata.str1.1+0x39",
-    ".reloc 0x4c9,R_X86_64_PLT32,_printk-0x4",
-    ".popsection",
+    ".section \".export_symbol\", \"a\"",
+    "__export_symbol_hex_asc:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad hex_asc",
+    "__export_symbol_hex_asc_upper:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad hex_asc_upper",
+    "__export_symbol_hex_to_bin:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad hex_to_bin",
+    "__export_symbol_hex2bin:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad hex2bin",
+    "__export_symbol_bin2hex:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad bin2hex",
+    "__export_symbol_hex_dump_to_buffer:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad hex_dump_to_buffer",
+    "__export_symbol_print_hex_dump:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad print_hex_dump",
+    ".previous",
 );
 
+#[cfg(not(target_pointer_width = "64"))]
 core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
-    "__export_symbol_hex_asc:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_hex_asc_upper:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_hex_to_bin:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_hex2bin:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_bin2hex:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_hex_dump_to_buffer:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_print_hex_dump:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,hex_asc+0x0",
-    ".reloc 0x18,R_X86_64_64,hex_asc_upper+0x0",
-    ".reloc 0x28,R_X86_64_64,hex_to_bin+0x0",
-    ".reloc 0x38,R_X86_64_64,hex2bin+0x0",
-    ".reloc 0x48,R_X86_64_64,bin2hex+0x0",
-    ".reloc 0x58,R_X86_64_64,hex_dump_to_buffer+0x0",
-    ".reloc 0x68,R_X86_64_64,print_hex_dump+0x0",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
-    ".byte 0x20,0x00,0x00,0x25,0x73,0x25,0x31,0x36,0x2e,0x31,0x36,0x6c,0x6c,0x78,0x00,0x25",
-    ".byte 0x73,0x25,0x38,0x2e,0x38,0x78,0x00,0x25,0x73,0x25,0x34,0x2e,0x34,0x78,0x00,0x25",
-    ".byte 0x73,0x25,0x73,0x25,0x70,0x3a,0x20,0x25,0x73,0x0a,0x00,0x25,0x73,0x25,0x73,0x25",
-    ".byte 0x2e,0x38,0x78,0x3a,0x20,0x25,0x73,0x0a,0x00,0x25,0x73,0x25,0x73,0x25,0x73,0x0a",
-    ".byte 0x00",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_print_hex_dump_11,@object",
-    "__UNIQUE_ID_addressable_print_hex_dump_11:",
-    ".size __UNIQUE_ID_addressable_print_hex_dump_11,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_hex_dump_to_buffer_7,@object",
-    "__UNIQUE_ID_addressable_hex_dump_to_buffer_7:",
-    ".size __UNIQUE_ID_addressable_hex_dump_to_buffer_7,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_bin2hex_6,@object",
-    "__UNIQUE_ID_addressable_bin2hex_6:",
-    ".size __UNIQUE_ID_addressable_bin2hex_6,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_hex2bin_5,@object",
-    "__UNIQUE_ID_addressable_hex2bin_5:",
-    ".size __UNIQUE_ID_addressable_hex2bin_5,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_hex_to_bin_4,@object",
-    "__UNIQUE_ID_addressable_hex_to_bin_4:",
-    ".size __UNIQUE_ID_addressable_hex_to_bin_4,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_hex_asc_upper_3,@object",
-    "__UNIQUE_ID_addressable_hex_asc_upper_3:",
-    ".size __UNIQUE_ID_addressable_hex_asc_upper_3,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_hex_asc_2,@object",
-    "__UNIQUE_ID_addressable_hex_asc_2:",
-    ".size __UNIQUE_ID_addressable_hex_asc_2,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,print_hex_dump+0x0",
-    ".reloc 0x8,R_X86_64_64,hex_dump_to_buffer+0x0",
-    ".reloc 0x10,R_X86_64_64,bin2hex+0x0",
-    ".reloc 0x18,R_X86_64_64,hex2bin+0x0",
-    ".reloc 0x20,R_X86_64_64,hex_to_bin+0x0",
-    ".reloc 0x28,R_X86_64_64,hex_asc_upper+0x0",
-    ".reloc 0x30,R_X86_64_64,hex_asc+0x0",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .rodata,\"a\",@progbits",
-    ".p2align 4",
-    ".globl hex_asc_upper",
-    ".type hex_asc_upper,@object",
-    "hex_asc_upper:",
-    ".size hex_asc_upper,0x11",
-    ".byte 0x30,0x31,0x32,0x33,0x34,0x35,0x36,0x37,0x38,0x39,0x41,0x42,0x43,0x44,0x45,0x46",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".globl hex_asc",
-    ".type hex_asc,@object",
-    "hex_asc:",
-    ".size hex_asc,0x11",
-    ".byte 0x30,0x31,0x32,0x33,0x34,0x35,0x36,0x37,0x38,0x39,0x61,0x62,0x63,0x64,0x65,0x66",
-    ".byte 0x00",
-    ".popsection",
+    ".section \".export_symbol\", \"a\"",
+    "__export_symbol_hex_asc:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long hex_asc",
+    "__export_symbol_hex_asc_upper:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long hex_asc_upper",
+    "__export_symbol_hex_to_bin:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long hex_to_bin",
+    "__export_symbol_hex2bin:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long hex2bin",
+    "__export_symbol_bin2hex:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long bin2hex",
+    "__export_symbol_hex_dump_to_buffer:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long hex_dump_to_buffer",
+    "__export_symbol_print_hex_dump:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long print_hex_dump",
+    ".previous",
 );

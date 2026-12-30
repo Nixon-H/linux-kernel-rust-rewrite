@@ -1,0 +1,1823 @@
+c[?7l[2J[0mSeaBIOS (version 1.16.3-debian-1.16.3-2)
+
+
+iPXE (https://ipxe.org) 00:03.0 CA00 PCI2.10 PnP PMM+3EFC6D30+3EF06D30 CA00
+Press Ctrl-B to configure iPXE (PCI 00:03.0)...                                                                               
+
+
+Booting from ROM...
+c[?7l[2JLinux version 7.3.7 (nixon@nixon) (gcc (Debian 14.2.0-19) 14.2.0, GNU ld (GNU Binutils for Debian) 2.44) #193 SMP PREEMPT Sat Dec 26 09:39:40 IST 2026
+Command line: console=ttyS0 panic=-1
+BIOS-provided physical RAM map:
+BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff]  System RAM
+BIOS-e820: [mem 0x000000000009fc00-0x000000000009ffff]  device reserved
+BIOS-e820: [gap 0x00000000000a0000-0x00000000000effff]
+BIOS-e820: [mem 0x00000000000f0000-0x00000000000fffff]  device reserved
+BIOS-e820: [mem 0x0000000000100000-0x000000003ffdffff]  System RAM
+BIOS-e820: [mem 0x000000003ffe0000-0x000000003fffffff]  device reserved
+BIOS-e820: [gap 0x0000000040000000-0x00000000fffbffff]
+BIOS-e820: [mem 0x00000000fffc0000-0x00000000ffffffff]  device reserved
+BIOS-e820: [gap 0x0000000100000000-0x000000fcffffffff]
+BIOS-e820: [mem 0x000000fd00000000-0x000000ffffffffff]  device reserved
+NX (Execute Disable) protection: active
+APIC: Static calls initialized
+tsc: Fast TSC calibration using PIT
+tsc: Detected 2611.171 MHz processor
+last_pfn = 0x3ffe0 max_arch_pfn = 0x400000000
+x86/PAT: PAT support disabled because CONFIG_X86_PAT is disabled in the kernel.
+x86/PAT: Configuration [0-7]: WB  WT  UC- UC  WB  WT  UC- UC  
+found SMP MP-table at [mem 0x000f5480-0x000f548f]
+RAMDISK: [mem 0x3fedc000-0x3ffdffff]
+Intel MultiProcessor Specification v1.4
+MPTABLE: OEM ID: BOCHSCPU
+MPTABLE: Product ID: 0.1         
+MPTABLE: APIC at: 0xFEE00000
+Intel MultiProcessor Specification v1.4
+MPTABLE: OEM ID: BOCHSCPU
+MPTABLE: Product ID: 0.1         
+MPTABLE: APIC at: 0xFEE00000
+Processor #0 (Bootup-CPU)
+IOAPIC[0]: apic_id 0, version 32, address 0xfec00000, GSI 0-23
+Processors: 1
+CPU topo: Max. logical packages:   1
+CPU topo: Max. logical nodes:      1
+CPU topo: Num. nodes per package:  1
+CPU topo: Max. logical dies:       1
+CPU topo: Max. dies per package:   1
+CPU topo: Max. threads per core:   1
+CPU topo: Num. cores per package:     1
+CPU topo: Num. threads per package:   1
+CPU topo: Allowing 1 present CPUs plus 0 hotplug CPUs
+[gap 0x40000000-0xfffbffff] available for PCI devices
+clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645519600211568 ns
+Zone ranges:
+  DMA32    [mem 0x0000000000001000-0x000000003ffdffff]
+  Normal   empty
+Movable zone start for each node
+Early memory node ranges
+  node   0: [mem 0x0000000000001000-0x000000000009efff]
+  node   0: [mem 0x0000000000100000-0x000000003ffdffff]
+Initmem setup node 0 [mem 0x0000000000001000-0x000000003ffdffff]
+On node 0, zone DMA32: 1 pages in unavailable ranges
+On node 0, zone DMA32: 97 pages in unavailable ranges
+On node 0, zone DMA32: 32 pages in unavailable ranges
+setup_percpu: NR_CPUS:2 nr_cpumask_bits:1 nr_cpu_ids:1 nr_node_ids:1
+percpu: Embedded 38 pages/cpu s117120 r8192 d30336 u2097152
+Kernel command line: console=ttyS0 panic=-1
+printk: log buffer data + meta data: 131072 + 458752 = 589824 bytes
+Dentry cache hash table entries: 131072 (order: 8, 1048576 bytes, linear)
+Inode-cache hash table entries: 65536 (order: 7, 524288 bytes, linear)
+Built 1 zonelists, mobility grouping on.  Total pages: 262014
+mem auto-init: stack:off, heap alloc:off, heap free:off
+SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1
+rcu: Hierarchical RCU implementation.
+rcu: 	RCU restricting CPUs from NR_CPUS=2 to nr_cpu_ids=1.
+	Trampoline variant of Tasks RCU enabled.
+rcu: RCU calculated value of scheduler-enlistment delay is 25 jiffies.
+rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=1
+RCU Tasks: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+NR_IRQS: 4352, nr_irqs: 48, preallocated irqs: 16
+rcu: srcu_init: Setting srcu_struct sizes based on contention.
+clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645041785100000 ns
+Console: colour VGA+ 80x25
+printk: console [ttyS0] enabled
+APIC: Switch to symmetric I/O mode setup
+..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x25a37526ce0, max_idle_ns: 440795284071 ns
+Calibrating delay loop (skipped), value calculated using timer frequency.. 5222.34 BogoMIPS (lpj=10444684)
+Last level iTLB entries: 4KB 512, 2MB 255, 4MB 127
+Last level dTLB entries: 4KB 512, 2MB 255, 4MB 127, 1GB 0
+mitigations: Enabled attack vectors: SMT mitigations: off
+Spectre V2 : Vulnerable
+Spectre V1 : Vulnerable: __user pointer sanitization and usercopy barriers only; no swapgs barriers
+x86/fpu: x87 FPU will use FXSAVE
+pid_max: default: 32768 minimum: 301
+Mount-cache hash table entries: 2048 (order: 2, 16384 bytes, linear)
+Mountpoint-cache hash table entries: 2048 (order: 2, 16384 bytes, linear)
+VFS: Finished mounting rootfs on nullfs
+smpboot: CPU0: AMD QEMU Virtual CPU version 2.5+ (family: 0xf, model: 0x6b, stepping: 0x1)
+Performance Events: PMU not available due to virtualization, using software events only.
+signal: max sigframe size: 1040
+rcu: Hierarchical SRCU implementation.
+rcu: 	Max phase no-delay instances is 1000.
+smp: Bringing up secondary CPUs ...
+smp: Brought up 1 node, 1 CPU
+smpboot: Total of 1 processors activated (5222.34 BogoMIPS)
+Memory: 1015968K/1048056K available (3151K kernel code, 796K rwdata, 2216K rodata, 740K init, 260K bss, 29816K reserved, 0K cma-reserved)
+NET: Registered PF_NETLINK/PF_ROUTE protocol family
+kprobes: kprobe jump-optimization is enabled. All kprobes are optimized if possible.
+clocksource: Switched to clocksource tsc-early
+platform rtc_cmos: registered fallback platform RTC device
+Unpacking initramfs...
+workingset: timestamp_bits=62 (anon: 57) max_order=18 bucket_order=0 (anon: 0)
+Freeing initrd memory: 1040K
+vvv Ignore "not allocated" warnings
+^^^ "not allocated" warnings over
+IDA: 147403 of 147403 tests passed
+Running rhashtable test nelem=8, max_size=0, shrinking=0
+Test 00:
+  Adding 50000 keys
+  Traversal complete: counted=50000, nelems=50000, entries=50000, table-jumps=0
+  Traversal complete: counted=50000, nelems=50000, entries=50000, table-jumps=0
+  Deleting 50000 keys
+  Duration of test: 84613726 ns
+Test 01:
+  Adding 50000 keys
+  Traversal complete: counted=50000, nelems=50000, entries=50000, table-jumps=0
+  Traversal complete: counted=50000, nelems=50000, entries=50000, table-jumps=0
+  Deleting 50000 keys
+  Duration of test: 85957379 ns
+Test 02:
+  Adding 50000 keys
+  Traversal complete: counted=50000, nelems=50000, entries=50000, table-jumps=0
+  Traversal complete: counted=50000, nelems=50000, entries=50000, table-jumps=0
+  Deleting 50000 keys
+  Duration of test: 77635703 ns
+Test 03:
+  Adding 50000 keys
+  Traversal complete: counted=50000, nelems=50000, entries=50000, table-jumps=0
+  Traversal complete: counted=50000, nelems=50000, entries=50000, table-jumps=0
+  Deleting 50000 keys
+  Duration of test: 78843299 ns
+test if its possible to exceed max_size 65536: no, ok
+Average test time: 81762526
+test inserting duplicates
+
+---- ht: ----
+bucket[1] -> [[ val 21 (tid=1) ]] -> [[ val 1 (tid=0) ]]
+-------------
+
+---- ht: ----
+bucket[1] -> [[ val 21 (tid=1) ]] -> [[ val 1 (tid=2),  val 1 (tid=0) ]]
+-------------
+
+---- ht: ----
+bucket[1] -> [[ val 21 (tid=1) ]] -> [[ val 1 (tid=0) ]]
+-------------
+
+---- ht: ----
+bucket[1] -> [[ val 21 (tid=1) ]] -> [[ val 1 (tid=2),  val 1 (tid=0) ]]
+-------------
+Testing rhashtable_next_key: pass
+Testing concurrent rhashtable access from 10 threads
+clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x25a37526ce0, max_idle_ns: 440795284071 ns
+clocksource: Switched to clocksource tsc
+test 3125 add/delete pairs into rhlist
+test 3125 random rhlist add/delete operations
+Started 10 threads, 0 failed, rhltable test returns 0
+test_parman: Priority array check successful
+rbtree testing
+ -> test 1 (latency of nnodes insert+delete): 46566 cycles
+ -> test 2 (latency of nnodes cached insert+delete): 30253 cycles
+ -> test 3 (latency of inorder traversal): 6095 cycles
+ -> test 4 (latency to fetch first node)
+        non-cached: 129 cycles
+        cached: 11 cycles
+augmented rbtree testing
+ -> test 1 (latency of nnodes insert+delete): 47285 cycles
+ -> test 2 (latency of nnodes cached insert+delete): 47175 cycles
+interval tree insert/remove
+ -> 55553 cycles
+interval tree search
+ -> 259175 cycles (2768 results)
+interval tree iteration
+interval tree span iteration
+Serial: 8250/16550 driver, 4 ports, IRQ sharing disabled
+serial8250: ttyS0 I/O:0x3f8 (irq = 4, base_baud = 115200) is a 16550A
+serio: i8042 KBD port at 0x60,0x64 irq 1
+serio: i8042 AUX port at 0x60,0x64 irq 12
+IPI shorthand broadcast: enabled
+sched_clock: Marking stable (14455433497, 15337565)->(14471662779, -891717)
+input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input0
+alg: full crypto tests enabled.  This is intended for developer use only.
+KTAP version 1
+1..88
+    KTAP version 1
+    # Subtest: timeconv_rust
+    # speed: normal
+    1..1
+    # known_dates.speed: normal
+    ok 1 known_dates
+ok 1 timeconv_rust
+    KTAP version 1
+    # Subtest: kallsyms_rust
+    # speed: normal
+    1..6
+    # empty_name_lookup_is_zero.speed: normal
+    ok 1 empty_name_lookup_is_zero
+    # core_symbol_roundtrip.speed: normal
+    ok 2 core_symbol_roundtrip
+    # on_each_symbol_visits_generated_count.speed: normal
+    ok 3 on_each_symbol_visits_generated_count
+    # match_iteration_finds_lookup_name.speed: normal
+    ok 4 match_iteration_finds_lookup_name
+    # sprint_zero_falls_back_to_hex_address.speed: normal
+    ok 5 sprint_zero_falls_back_to_hex_address
+    # sprint_and_backtrace_emit_text.speed: normal
+    ok 6 sprint_and_backtrace_emit_text
+# kallsyms_rust: pass:6 fail:0 skip:0 total:6
+# Totals: pass:6 fail:0 skip:0 total:6
+ok 2 kallsyms_rust
+    KTAP version 1
+    # Subtest: bad_inode_rust
+    # speed: normal
+    1..4
+    # stubs_return_eio.speed: normal
+    ok 1 stubs_return_eio
+input: ImExPS/2 Generic Explorer Mouse as /devices/platform/i8042/serio1/input/input2
+    # err_ptr_composition.speed: normal
+    ok 2 err_ptr_composition
+    # poisoned_pointer_returns.speed: normal
+    ok 3 poisoned_pointer_returns
+    # ops_tables_composition.speed: normal
+    ok 4 ops_tables_composition
+# bad_inode_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 3 bad_inode_rust
+    KTAP version 1
+    # Subtest: fsstack_rust
+    # speed: normal
+    1..3
+    # copy_attr_all_copies_every_field_exact.speed: normal
+    ok 1 copy_attr_all_copies_every_field_exact
+    # copy_inode_size_copies_size_and_blocks_exact.speed: normal
+    ok 2 copy_inode_size_copies_size_and_blocks_exact
+    # copy_inode_size_64bit_edges.speed: normal
+    ok 3 copy_inode_size_64bit_edges
+# fsstack_rust: pass:3 fail:0 skip:0 total:3
+# Totals: pass:3 fail:0 skip:0 total:3
+ok 4 fsstack_rust
+    KTAP version 1
+    # Subtest: fs_pin_rust
+    # speed: normal
+    1..4
+    # hlist_lifecycle_exact.speed: normal
+    ok 1 hlist_lifecycle_exact
+    # wait_queue_priority_ordering.speed: normal
+    ok 2 wait_queue_priority_ordering
+    # pin_insert_remove_state_machine.speed: normal
+    ok 3 pin_insert_remove_state_machine
+    # pin_kill_fast_paths.speed: normal
+    ok 4 pin_kill_fast_paths
+# fs_pin_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 5 fs_pin_rust
+    KTAP version 1
+    # Subtest: fs_dirent_rust
+    # speed: normal
+    1..3
+    # ftype_to_dtype_exhaustive.speed: normal
+    ok 1 ftype_to_dtype_exhaustive
+    # umode_conversions.speed: normal
+    ok 2 umode_conversions
+    # table_bytes_exact.speed: normal
+    ok 3 table_bytes_exact
+# fs_dirent_rust: pass:3 fail:0 skip:0 total:3
+# Totals: pass:3 fail:0 skip:0 total:3
+ok 6 fs_dirent_rust
+    KTAP version 1
+    # Subtest: binfmt_script_rust
+    # speed: normal
+    1..4
+    # non_spacetab_scan.speed: normal
+    ok 1 non_spacetab_scan
+    # non_spacetab_all_blank.speed: normal
+    ok 2 non_spacetab_all_blank
+    # terminator_scan.speed: normal
+    ok 3 terminator_scan
+    # spacetab_boundary.speed: normal
+    ok 4 spacetab_boundary
+# binfmt_script_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 7 binfmt_script_rust
+    KTAP version 1
+    # Subtest: ramfs_file_mmu_rust
+    # speed: normal
+    1..3
+    # file_operations_composition.speed: normal
+    ok 1 file_operations_composition
+    # inode_operations_composition.speed: normal
+    ok 2 inode_operations_composition
+    # wrapper_interface.speed: normal
+    ok 3 wrapper_interface
+# ramfs_file_mmu_rust: pass:3 fail:0 skip:0 total:3
+# Totals: pass:3 fail:0 skip:0 total:3
+ok 8 ramfs_file_mmu_rust
+    KTAP version 1
+    # Subtest: rust_kernel_fmt
+    # speed: normal
+    1..1
+    # test_ptr_formatting.speed: normal
+    ok 1 test_ptr_formatting
+ok 9 rust_kernel_fmt
+    KTAP version 1
+    # Subtest: rust_netlink
+    # speed: normal
+    1..1
+    # test_family_flags_bitfield.speed: normal
+    ok 1 test_family_flags_bitfield
+ok 10 rust_netlink
+    KTAP version 1
+    # Subtest: rust_spinlock_irq_condvar
+    # speed: normal
+    1..1
+    # spinlock_irq_condvar.speed: normal
+    ok 1 spinlock_irq_condvar
+ok 11 rust_spinlock_irq_condvar
+    KTAP version 1
+    # Subtest: random32_rust
+    # speed: normal
+    1..6
+    # seed_boundary_vectors_match_upstream.speed: normal
+    ok 1 seed_boundary_vectors_match_upstream
+    # gsl_taus113_vectors_match_upstream.speed: normal
+    ok 2 gsl_taus113_vectors_match_upstream
+    # byte_tail_is_lsb_first_and_consumes_a_whole_word.speed: normal
+    ok 3 byte_tail_is_lsb_first_and_consumes_a_whole_word
+    # full_words_use_native_endian_unaligned_storage.speed: normal
+    ok 4 full_words_use_native_endian_unaligned_storage
+    # mixed_full_word_and_tail_order_is_endian_exact.speed: normal
+    ok 5 mixed_full_word_and_tail_order_is_endian_exact
+    # zero_length_byte_request_neither_writes_nor_advances.speed: normal
+    ok 6 zero_length_byte_request_neither_writes_nor_advances
+# random32_rust: pass:6 fail:0 skip:0 total:6
+# Totals: pass:6 fail:0 skip:0 total:6
+ok 12 random32_rust
+    KTAP version 1
+    # Subtest: bust_spinlocks_rust
+    # speed: normal
+    1..2
+    # enter_and_exit_restore_counter.speed: normal
+    ok 1 enter_and_exit_restore_counter
+    # nested_entrances_require_matching_exits.speed: normal
+    ok 2 nested_entrances_require_matching_exits
+# bust_spinlocks_rust: pass:2 fail:0 skip:0 total:2
+# Totals: pass:2 fail:0 skip:0 total:2
+ok 13 bust_spinlocks_rust
+    KTAP version 1
+    # Subtest: generic_radix_tree_rust
+    # speed: normal
+    1..4
+    # lookup_allocation_and_growth_preserve_bytes.speed: normal
+    ok 1 lookup_allocation_and_growth_preserve_bytes
+    # preallocated_node_handoff_and_zero_fill_match_contract.speed: normal
+    ok 2 preallocated_node_handoff_and_zero_fill_match_contract
+    # forward_iteration_skips_unallocated_sparse_pages.speed: normal
+    ok 3 forward_iteration_skips_unallocated_sparse_pages
+    # reverse_iteration_and_prealloc_match_contracts.speed: normal
+    ok 4 reverse_iteration_and_prealloc_match_contracts
+# generic_radix_tree_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 14 generic_radix_tree_rust
+    KTAP version 1
+    # Subtest: test_kstrtox_rust
+    # speed: normal
+    1..1
+    # upstream_kstrtox_vectors_pass.speed: normal
+    ok 1 upstream_kstrtox_vectors_pass
+ok 15 test_kstrtox_rust
+    KTAP version 1
+    # Subtest: test_bitmap_rust
+    # speed: normal
+    1..1
+    # upstream_bitmap_checks_pass.speed: normal
+    ok 1 upstream_bitmap_checks_pass
+ok 16 test_bitmap_rust
+    KTAP version 1
+    # Subtest: div64_rust
+    # speed: normal
+    1..4
+    # test_iter_div_u64_rem: Test should be marked slow (runtime: 5.108726919s)
+    # test_iter_div_u64_rem.speed: normal
+    ok 1 test_iter_div_u64_rem
+    # test_div64_u64_32bit.speed: normal
+    ok 2 test_div64_u64_32bit # SKIP 
+    # test_div64_s64_32bit.speed: normal
+    ok 3 test_div64_s64_32bit # SKIP 
+    # test_div_s64_rem_32bit.speed: normal
+    ok 4 test_div_s64_rem_32bit # SKIP 
+# div64_rust: pass:1 fail:0 skip:3 total:4
+# Totals: pass:1 fail:0 skip:3 total:4
+ok 17 div64_rust
+    KTAP version 1
+    # Subtest: math-gcd
+    # module: gcd_kunit
+    1..1
+        KTAP version 1
+        # Subtest: gcd_test
+        ok 1 GCD of 48 and 18
+        ok 2 GCD of 18 and 48
+        ok 3 GCD of 56 and 98
+        ok 4 Coprime numbers
+        ok 5 Coprime numbers
+        ok 6 GCD of 270 and 192
+        ok 7 GCD with zero
+        ok 8 GCD with zero reversed
+        ok 9 GCD of identical numbers
+        ok 10 GCD of max ulong and 1
+        ok 11 GCD of max ulong values
+    # gcd_test: pass:11 fail:0 skip:0 total:11
+    ok 1 gcd_test
+# Totals: pass:11 fail:0 skip:0 total:11
+ok 18 math-gcd
+    KTAP version 1
+    # Subtest: math-int_log
+    # module: int_log_kunit
+    1..2
+        KTAP version 1
+        # Subtest: intlog2_test
+        ok 1 Log base 2 of 0
+        ok 2 Log base 2 of 1
+        ok 3 Log base 2 of 2
+        ok 4 Log base 2 of 3
+        ok 5 Log base 2 of 4
+        ok 6 Log base 2 of 8
+        ok 7 Log base 2 of 16
+        ok 8 Log base 2 of 32
+        ok 9 Log base 2 of MAX
+    # intlog2_test: pass:9 fail:0 skip:0 total:9
+    ok 1 intlog2_test
+        KTAP version 1
+        # Subtest: intlog10_test
+        ok 1 Log base 10 of 0
+        ok 2 Log base 10 of 1
+        ok 3 Log base 10 of 6
+        ok 4 Log base 10 of 10
+        ok 5 Log base 10 of 100
+        ok 6 Log base 10 of 1000
+        ok 7 Log base 10 of 10000
+        ok 8 Log base 10 of MAX
+    # intlog10_test: pass:8 fail:0 skip:0 total:8
+    ok 2 intlog10_test
+# math-int_log: pass:2 fail:0 skip:0 total:2
+# Totals: pass:17 fail:0 skip:0 total:17
+ok 19 math-int_log
+    KTAP version 1
+    # Subtest: math-int_pow
+    # module: int_pow_kunit
+    1..1
+        KTAP version 1
+        # Subtest: int_pow_test
+        ok 1 Power of zero
+        ok 2 Power of one
+        ok 3 Base zero
+        ok 4 Base one
+        ok 5 Two squared
+        ok 6 Two cubed
+        ok 7 Five raised to the fifth power
+        ok 8 Max base
+        ok 9 Large result
+    # int_pow_test: pass:9 fail:0 skip:0 total:9
+    ok 1 int_pow_test
+# Totals: pass:9 fail:0 skip:0 total:9
+ok 20 math-int_pow
+    KTAP version 1
+    # Subtest: math-int_sqrt
+    # module: int_sqrt_kunit
+    1..1
+        KTAP version 1
+        # Subtest: int_sqrt_test
+        ok 1 edge case: square root of 0
+        ok 2 perfect square: square root of 1
+        ok 3 non-perfect square: square root of 2
+        ok 4 non-perfect square: square root of 3
+        ok 5 perfect square: square root of 4
+        ok 6 non-perfect square: square root of 5
+        ok 7 non-perfect square: square root of 6
+        ok 8 non-perfect square: square root of 7
+        ok 9 non-perfect square: square root of 8
+        ok 10 perfect square: square root of 9
+        ok 11 non-perfect square: square root of 15 (N-1 from 16)
+        ok 12 perfect square: square root of 16
+        ok 13 non-perfect square: square root of 17 (N+1 from 16)
+        ok 14 non-perfect square: square root of 80 (N-1 from 81)
+        ok 15 perfect square: square root of 81
+        ok 16 non-perfect square: square root of 82 (N+1 from 81)
+        ok 17 non-perfect square: square root of 255 (N-1 from 256)
+        ok 18 perfect square: square root of 256
+        ok 19 non-perfect square: square root of 257 (N+1 from 256)
+        ok 20 large input: square root of 2147483648
+        ok 21 edge case: ULONG_MAX for 32-bit
+    # int_sqrt_test: pass:21 fail:0 skip:0 total:21
+    ok 1 int_sqrt_test
+# Totals: pass:21 fail:0 skip:0 total:21
+ok 21 math-int_sqrt
+    KTAP version 1
+    # Subtest: math-prime_numbers
+    # module: prime_numbers_kunit
+    1..1
+    ok 1 prime_numbers_test
+    # math-prime_numbers: primes.{last=65521, .sz=65536, .primes[]=...x2800002000080} = 2-3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59,61,67,71,73,79,83,89,97,101,103,107,109,113,127,131,137,139,149,151,157,163,167,173,179,181,191,193,197,199,211,223,227,229,233,239,241,251,257,263,269,271,277,281,283,293,307,311,313,317,331,337,347,349,353,359,367,373,379,383,389,397,401,409,419,421,431,433,439,443,449,457,461,463,467,479,487,491,499,503,509,521,523,541,547,557,563,569,571,577,587,593,599,601,607,613,617,619,631,641,643,647,653,659,661,673,677,683,691,701,709,719,727,733,739,743,751,757,761,769,773,787,797,809,811,821,823,827,829,839,853,857,859,863,877,881,883,887,907,911,919,929,937,941,947,953,967,971,977,983,991,997,1009,1013,1019,1021,1031,1033,1039,1049,1051,1061,1063,1069,1087,1091,1093,1097,1103,1109,1117,1123,1129,1151,1153,1163,1171,1181,1187,1193,1201,1213,1217,1223,1229,1231,1237,1249,1259,1277,1279,1283,1289,1291,1297,1301,1303,1307,1319,1321,1327,1361,1367,1373,1381,1399,1409,1423,1427,1429,
+ok 22 math-prime_numbers
+    KTAP version 1
+    # Subtest: rust_memneq
+    # speed: normal
+    1..11
+    # test_equal_16.speed: normal
+    ok 1 test_equal_16
+    # test_diff_every_pos_16.speed: normal
+    ok 2 test_diff_every_pos_16
+    # test_equal_uneven_len_17.speed: normal
+    ok 3 test_equal_uneven_len_17
+    # test_diff_every_pos_17.speed: normal
+    ok 4 test_diff_every_pos_17
+    # test_diff_every_pos_7.speed: normal
+    ok 5 test_diff_every_pos_7
+    # test_diff_every_pos_31.speed: normal
+    ok 6 test_diff_every_pos_31
+    # test_unaligned_equal_16.speed: normal
+    ok 7 test_unaligned_equal_16
+    # test_unaligned_diff_16.speed: normal
+    ok 8 test_unaligned_diff_16
+    # test_unaligned_equal_17.speed: normal
+    ok 9 test_unaligned_equal_17
+    # test_unaligned_diff_every_pos_17.speed: normal
+    ok 10 test_unaligned_diff_every_pos_17
+    # test_zero_length.speed: normal
+    ok 11 test_zero_length
+# rust_memneq: pass:11 fail:0 skip:0 total:11
+# Totals: pass:11 fail:0 skip:0 total:11
+ok 23 rust_memneq
+    KTAP version 1
+    # Subtest: crypto_utils_rust
+    # speed: normal
+    1..1
+    # test_crypto_xor_lengths_and_cases.speed: normal
+    ok 1 test_crypto_xor_lengths_and_cases
+ok 24 crypto_utils_rust
+    KTAP version 1
+    # Subtest: chacha_block_generic_rust
+    # speed: normal
+    1..4
+    # test_rfc8439_chacha20_block_counter1.speed: normal
+    ok 1 test_rfc8439_chacha20_block_counter1
+    # test_zero_key_zero_nonce_block.speed: normal
+    ok 2 test_zero_key_zero_nonce_block
+    # test_round_count_differences.speed: normal
+    ok 3 test_round_count_differences
+    # test_hchacha20_vector.speed: normal
+    ok 4 test_hchacha20_vector
+# chacha_block_generic_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 25 chacha_block_generic_rust
+    KTAP version 1
+    # Subtest: gf128hash_rust
+    # speed: normal
+    1..8
+    # polyval_mul_generic_allones_regression.speed: normal
+    ok 1 polyval_mul_generic_allones_regression
+    # polyval_rfc8452_vector_split_updates.speed: normal
+    ok 2 polyval_rfc8452_vector_split_updates
+    # polyval_preparekey_computes_expected_h_powers.speed: normal
+    ok 3 polyval_preparekey_computes_expected_h_powers
+    # ghash_preparekey_sign_extension_reduction_vector.speed: normal
+    ok 4 ghash_preparekey_sign_extension_reduction_vector
+    # upstream_49_byte_vectors_cover_final_padding.speed: normal
+    ok 5 upstream_49_byte_vectors_cover_final_padding
+    # ghash_upstream_4160_byte_vector_crosses_fpu_chunk.speed: normal
+    ok 6 ghash_upstream_4160_byte_vector_crosses_fpu_chunk
+    # ghash_nist_one_block_vector_split_updates.speed: normal
+    ok 7 ghash_nist_one_block_vector_split_updates
+    # streaming_matches_one_shot_for_crossing_blocks.speed: normal
+    ok 8 streaming_matches_one_shot_for_crossing_blocks
+# gf128hash_rust: pass:8 fail:0 skip:0 total:8
+# Totals: pass:8 fail:0 skip:0 total:8
+ok 26 gf128hash_rust
+    KTAP version 1
+    # Subtest: base64
+    # module: base64_kunit
+    1..4
+    # base64_performance_tests: [64B] encode run : 238ns
+    # base64_performance_tests: [64B] decode run : 243ns
+    # base64_performance_tests: [1KB] encode run : 6181ns
+    # base64_performance_tests: [1KB] decode run : 3981ns
+    ok 1 base64_performance_tests
+    ok 2 base64_std_encode_tests
+    ok 3 base64_std_decode_tests
+    ok 4 base64_variant_tests
+# base64: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 27 base64
+    KTAP version 1
+    # Subtest: bitops
+    # module: bitops_kunit
+    1..6
+        KTAP version 1
+        # Subtest: test_set_bit_clear_bit
+        ok 1 BITOPS_4
+        ok 2 BITOPS_7
+        ok 3 BITOPS_11
+        ok 4 BITOPS_31
+        ok 5 BITOPS_88
+    # test_set_bit_clear_bit: pass:5 fail:0 skip:0 total:5
+    ok 1 test_set_bit_clear_bit
+        KTAP version 1
+        # Subtest: test_change_bit
+        ok 1 BITOPS_4
+        ok 2 BITOPS_7
+        ok 3 BITOPS_11
+        ok 4 BITOPS_31
+        ok 5 BITOPS_88
+    # test_change_bit: pass:5 fail:0 skip:0 total:5
+    ok 2 test_change_bit
+        KTAP version 1
+        # Subtest: test_test_and_set_bit_test_and_clear_bit
+        ok 1 BITOPS_4
+        ok 2 BITOPS_7
+        ok 3 BITOPS_11
+        ok 4 BITOPS_31
+        ok 5 BITOPS_88
+    # test_test_and_set_bit_test_and_clear_bit: pass:5 fail:0 skip:0 total:5
+    ok 3 test_test_and_set_bit_test_and_clear_bit
+        KTAP version 1
+        # Subtest: test_test_and_change_bit
+        ok 1 BITOPS_4
+        ok 2 BITOPS_7
+        ok 3 BITOPS_11
+        ok 4 BITOPS_31
+        ok 5 BITOPS_88
+    # test_test_and_change_bit: pass:5 fail:0 skip:0 total:5
+    ok 4 test_test_and_change_bit
+        KTAP version 1
+        # Subtest: test_get_count_order
+        ok 1 0x00000003
+        ok 2 0x00000004
+        ok 3 0x00001fff
+        ok 4 0x00002000
+        ok 5 0x50000000
+        ok 6 0x80000000
+        ok 7 0x80003000
+    # test_get_count_order: pass:7 fail:0 skip:0 total:7
+    ok 5 test_get_count_order
+        KTAP version 1
+        # Subtest: test_get_count_order_long
+        ok 1 0x0000000300000000
+        ok 2 0x0000000400000000
+        ok 3 0x00001fff00000000
+        ok 4 0x0000200000000000
+        ok 5 0x5000000000000000
+        ok 6 0x8000000000000000
+        ok 7 0x8000300000000000
+    # test_get_count_order_long: pass:7 fail:0 skip:0 total:7
+    ok 6 test_get_count_order_long
+# bitops: pass:6 fail:0 skip:0 total:6
+# Totals: pass:34 fail:0 skip:0 total:34
+ok 28 bitops
+    KTAP version 1
+    # Subtest: bitfields
+    # module: bitfield_kunit
+    1..2
+    ok 1 test_bitfields_constants
+    ok 2 test_bitfields_variables
+# bitfields: pass:2 fail:0 skip:0 total:2
+# Totals: pass:2 fail:0 skip:0 total:2
+ok 29 bitfields
+    KTAP version 1
+    # Subtest: bits-test
+    # module: test_bits
+    1..6
+    ok 1 __genmask_test
+    ok 2 __genmask_ull_test
+    ok 3 genmask_test
+    ok 4 genmask_ull_test
+    ok 5 genmask_u128_test
+    ok 6 genmask_input_check_test
+# bits-test: pass:6 fail:0 skip:0 total:6
+# Totals: pass:6 fail:0 skip:0 total:6
+ok 30 bits-test
+    KTAP version 1
+    # Subtest: cmdline
+    # module: cmdline_kunit
+    1..9
+    ok 1 cmdline_test_noint
+    ok 2 cmdline_test_lead_int
+    ok 3 cmdline_test_tail_int
+    ok 4 cmdline_test_range
+    ok 5 cmdline_test_range_overflow
+    ok 6 cmdline_test_next_arg_quoted_value
+    ok 7 cmdline_test_next_arg_bare_quote_regression
+    ok 8 cmdline_test_next_arg_mixed_tokens
+    ok 9 cmdline_test_memparse
+# cmdline: pass:9 fail:0 skip:0 total:9
+# Totals: pass:9 fail:0 skip:0 total:9
+ok 31 cmdline
+    KTAP version 1
+    # Subtest: cpumask
+    # module: cpumask_kunit
+    1..6
+    ok 1 test_cpumask_weight
+    ok 2 test_cpumask_first
+    ok 3 test_cpumask_last
+    ok 4 test_cpumask_next
+    ok 5 test_cpumask_iterators
+    ok 6 test_cpumask_iterators_builtin
+# cpumask: pass:6 fail:0 skip:0 total:6
+# Totals: pass:6 fail:0 skip:0 total:6
+ok 32 cpumask
+    KTAP version 1
+    # Subtest: glob
+    # module: glob_kunit
+    1..1
+        KTAP version 1
+        # Subtest: glob_test_match
+        ok 1 pat:"a" str:"a"
+        ok 2 pat:"a" str:"b"
+        ok 3 pat:"a" str:"aa"
+        ok 4 pat:"a" str:""
+        ok 5 pat:"" str:""
+        ok 6 pat:"" str:"a"
+        ok 7 pat:"[a]" str:"a"
+        ok 8 pat:"[a]" str:"b"
+        ok 9 pat:"[!a]" str:"a"
+        ok 10 pat:"[!a]" str:"b"
+        ok 11 pat:"[ab]" str:"a"
+        ok 12 pat:"[ab]" str:"b"
+        ok 13 pat:"[ab]" str:"c"
+        ok 14 pat:"[!ab]" str:"c"
+        ok 15 pat:"[a-c]" str:"b"
+        ok 16 pat:"[a-c]" str:"d"
+        ok 17 pat:"[a-c-e-g]" str:"-"
+        ok 18 pat:"[a-c-e-g]" str:"d"
+        ok 19 pat:"[a-c-e-g]" str:"f"
+        ok 20 pat:"[]a-ceg-ik[]" str:"a"
+        ok 21 pat:"[]a-ceg-ik[]" str:"]"
+        ok 22 pat:"[]a-ceg-ik[]" str:"["
+        ok 23 pat:"[]a-ceg-ik[]" str:"h"
+        ok 24 pat:"[]a-ceg-ik[]" str:"f"
+        ok 25 pat:"[!]a-ceg-ik[]" str:"h"
+        ok 26 pat:"[!]a-ceg-ik[]" str:"]"
+        ok 27 pat:"[!]a-ceg-ik[]" str:"f"
+        ok 28 pat:"?" str:"a"
+        ok 29 pat:"?" str:"aa"
+        ok 30 pat:"??" str:"a"
+        ok 31 pat:"?x?" str:"axb"
+        ok 32 pat:"?x?" str:"abx"
+        ok 33 pat:"?x?" str:"xab"
+        ok 34 pat:"*??" str:"a"
+        ok 35 pat:"*??" str:"ab"
+        ok 36 pat:"*??" str:"abc"
+        ok 37 pat:"*??" str:"abcd"
+        ok 38 pat:"??*" str:"a"
+        ok 39 pat:"??*" str:"ab"
+        ok 40 pat:"??*" str:"abc"
+        ok 41 pat:"??*" str:"abcd"
+        ok 42 pat:"?*?" str:"a"
+        ok 43 pat:"?*?" str:"ab"
+        ok 44 pat:"?*?" str:"abc"
+        ok 45 pat:"?*?" str:"abcd"
+        ok 46 pat:"*b" str:"b"
+        ok 47 pat:"*b" str:"ab"
+        ok 48 pat:"*b" str:"ba"
+        ok 49 pat:"*b" str:"bb"
+        ok 50 pat:"*b" str:"abb"
+        ok 51 pat:"*b" str:"bab"
+        ok 52 pat:"*bc" str:"abbc"
+        ok 53 pat:"*bc" str:"bc"
+        ok 54 pat:"*bc" str:"bbc"
+        ok 55 pat:"*bc" str:"bcbc"
+        ok 56 pat:"*ac*" str:"abacadaeafag"
+        ok 57 pat:"*ac*ae*ag*" str:"abacadaeafag"
+        ok 58 pat:"*a*b*[bc]*[ef]*g*" str:"abacadaeafag"
+        ok 59 pat:"*a*b*[ef]*[cd]*g*" str:"abacadaeafag"
+        ok 60 pat:"*abcd*" str:"abcabcabcabcdefg"
+        ok 61 pat:"*ab*cd*" str:"abcabcabcabcdefg"
+        ok 62 pat:"*abcd*abcdef*" str:"abcabcdabcdeabcdefg"
+        ok 63 pat:"*abcd*" str:"abcabcabcabcefg"
+        ok 64 pat:"*ab*cd*" str:"abcabcabcabcefg"
+    # glob_test_match: pass:64 fail:0 skip:0 total:64
+    ok 1 glob_test_match
+# Totals: pass:64 fail:0 skip:0 total:64
+ok 33 glob
+    KTAP version 1
+    # Subtest: hashtable
+    # module: hashtable_test
+    1..9
+    ok 1 hashtable_test_hash_init
+    ok 2 hashtable_test_hash_empty
+    ok 3 hashtable_test_hash_hashed
+    ok 4 hashtable_test_hash_add
+    ok 5 hashtable_test_hash_del
+    ok 6 hashtable_test_hash_for_each
+    ok 7 hashtable_test_hash_for_each_safe
+    ok 8 hashtable_test_hash_for_each_possible
+    ok 9 hashtable_test_hash_for_each_possible_safe
+# hashtable: pass:9 fail:0 skip:0 total:9
+# Totals: pass:9 fail:0 skip:0 total:9
+ok 34 hashtable
+    KTAP version 1
+    # Subtest: iov_iter
+    # module: kunit_iov_iter
+    1..17
+    ok 1 iov_kunit_copy_to_kvec
+    ok 2 iov_kunit_copy_from_kvec
+    ok 3 iov_kunit_copy_to_bvec
+    ok 4 iov_kunit_copy_from_bvec
+    ok 5 iov_kunit_copy_to_folioq
+    ok 6 iov_kunit_copy_from_folioq
+    ok 7 iov_kunit_copy_to_xarray
+    ok 8 iov_kunit_copy_from_xarray
+    ok 9 iov_kunit_extract_pages_kvec
+    ok 10 iov_kunit_extract_pages_bvec
+    ok 11 iov_kunit_extract_pages_folioq
+    ok 12 iov_kunit_extract_pages_xarray
+    ok 13 iov_kunit_iter_to_sg_kvec
+    ok 14 iov_kunit_iter_to_sg_bvec
+    ok 15 iov_kunit_iter_to_sg_folioq
+    ok 16 iov_kunit_iter_to_sg_xarray
+    ok 17 iov_kunit_iter_to_sg_ubuf
+# iov_iter: pass:17 fail:0 skip:0 total:17
+# Totals: pass:17 fail:0 skip:0 total:17
+ok 35 iov_iter
+    KTAP version 1
+    # Subtest: kfifo
+    # module: kfifo_kunit
+    1..10
+    ok 1 kfifo_test_reset_should_clear_the_fifo
+    ok 2 kfifo_test_define_should_define_an_empty_fifo
+    ok 3 kfifo_test_len_should_ret_n_of_stored_elements
+    ok 4 kfifo_test_put_should_insert_and_get_should_pop
+    ok 5 kfifo_test_in_should_insert_multiple_elements
+    ok 6 kfifo_test_out_should_pop_multiple_elements
+    ok 7 kfifo_test_dec_init_should_define_an_empty_fifo
+    ok 8 kfifo_test_define_should_equal_declare_init
+    ok 9 kfifo_test_alloc_should_initiliaze_a_ptr_fifo
+    ok 10 kfifo_test_peek_should_not_remove_elements
+# kfifo: pass:10 fail:0 skip:0 total:10
+# Totals: pass:10 fail:0 skip:0 total:10
+ok 36 kfifo
+    KTAP version 1
+    # Subtest: list_sort
+    # module: test_list_sort
+    1..1
+    ok 1 list_sort_test
+ok 37 list_sort
+    KTAP version 1
+    # Subtest: linear-ranges-test
+    # module: test_linear_ranges
+    1..4
+    ok 1 range_test_get_value_amount
+    ok 2 range_test_get_selector_high
+    ok 3 range_test_get_selector_low
+    ok 4 range_test_get_value
+# linear-ranges-test: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 38 linear-ranges-test
+    KTAP version 1
+    # Subtest: min_heap
+    # module: min_heap_kunit
+    1..4
+        KTAP version 1
+        # Subtest: test_heapify_all
+        ok 1 min
+        ok 2 max
+    # test_heapify_all: pass:2 fail:0 skip:0 total:2
+    ok 1 test_heapify_all
+        KTAP version 1
+        # Subtest: test_heap_push
+        ok 1 min
+        ok 2 max
+    # test_heap_push: pass:2 fail:0 skip:0 total:2
+    ok 2 test_heap_push
+        KTAP version 1
+        # Subtest: test_heap_pop_push
+        ok 1 min
+        ok 2 max
+    # test_heap_pop_push: pass:2 fail:0 skip:0 total:2
+    ok 3 test_heap_pop_push
+        KTAP version 1
+        # Subtest: test_heap_del
+        ok 1 min
+        ok 2 max
+    # test_heap_del: pass:2 fail:0 skip:0 total:2
+    ok 4 test_heap_del
+# min_heap: pass:4 fail:0 skip:0 total:4
+# Totals: pass:8 fail:0 skip:0 total:8
+ok 39 min_heap
+    KTAP version 1
+    # Subtest: overflow
+    # module: overflow_kunit
+    1..22
+    # u8_u8__u8_overflow_test: 18 u8_u8__u8 arithmetic tests finished
+    ok 1 u8_u8__u8_overflow_test
+    # s8_s8__s8_overflow_test: 19 s8_s8__s8 arithmetic tests finished
+    ok 2 s8_s8__s8_overflow_test
+    # u16_u16__u16_overflow_test: 17 u16_u16__u16 arithmetic tests finished
+    ok 3 u16_u16__u16_overflow_test
+    # s16_s16__s16_overflow_test: 17 s16_s16__s16 arithmetic tests finished
+    ok 4 s16_s16__s16_overflow_test
+    # u32_u32__u32_overflow_test: 17 u32_u32__u32 arithmetic tests finished
+    ok 5 u32_u32__u32_overflow_test
+    # s32_s32__s32_overflow_test: 17 s32_s32__s32 arithmetic tests finished
+    ok 6 s32_s32__s32_overflow_test
+    # u64_u64__u64_overflow_test: 17 u64_u64__u64 arithmetic tests finished
+    ok 7 u64_u64__u64_overflow_test
+    # s64_s64__s64_overflow_test: 21 s64_s64__s64 arithmetic tests finished
+    ok 8 s64_s64__s64_overflow_test
+    # u32_u32__int_overflow_test: 2 u32_u32__int arithmetic tests finished
+    ok 9 u32_u32__int_overflow_test
+    # u32_u32__u8_overflow_test: 3 u32_u32__u8 arithmetic tests finished
+    ok 10 u32_u32__u8_overflow_test
+    # u8_u8__int_overflow_test: 3 u8_u8__int arithmetic tests finished
+    ok 11 u8_u8__int_overflow_test
+    # int_int__u8_overflow_test: 3 int_int__u8 arithmetic tests finished
+    ok 12 int_int__u8_overflow_test
+    # shift_sane_test: 36 sane shift tests finished
+    ok 13 shift_sane_test
+    # shift_overflow_test: 25 overflow shift tests finished
+    ok 14 shift_overflow_test
+    # shift_truncate_test: 27 truncate shift tests finished
+    ok 15 shift_truncate_test
+    # shift_nonsense_test: 25 nonsense shift tests finished
+    ok 16 shift_nonsense_test
+    # overflow_allocation_test: 11 allocation overflow tests finished
+    ok 17 overflow_allocation_test
+    # overflow_size_helpers_test: 43 overflow size helper tests finished
+    ok 18 overflow_size_helpers_test
+    # overflows_type_test: 658 overflows_type() tests finished
+    ok 19 overflows_type_test
+    # same_type_test: 0 __same_type() tests finished
+    ok 20 same_type_test
+    # castable_to_type_test: 103 castable_to_type() tests finished
+    ok 21 castable_to_type_test
+    ok 22 DEFINE_FLEX_test
+# overflow: pass:22 fail:0 skip:0 total:22
+# Totals: pass:22 fail:0 skip:0 total:22
+ok 40 overflow
+    KTAP version 1
+    # Subtest: prandom
+    # module: random32_kunit
+    1..2
+    ok 1 test_prandom_seed_boundary
+    ok 2 test_prandom_taus113
+# prandom: pass:2 fail:0 skip:0 total:2
+# Totals: pass:2 fail:0 skip:0 total:2
+ok 41 prandom
+    KTAP version 1
+    # Subtest: printf
+    # module: printf_kunit
+    1..28
+    ok 1 test_basic
+    ok 2 test_number
+    ok 3 test_string
+    ok 4 hash_pointer # SKIP crng possibly not yet initialized. plain 'p' buffer contains "(____ptrval____)"
+    ok 5 null_pointer
+    ok 6 error_pointer
+    ok 7 invalid_pointer # SKIP crng possibly not yet initialized. plain 'p' buffer contains "(____ptrval____)"
+    ok 8 symbol_ptr
+    ok 9 kernel_ptr # SKIP crng possibly not yet initialized. plain 'p' buffer contains "(____ptrval____)"
+    ok 10 struct_resource
+    ok 11 struct_range
+    ok 12 addr
+    ok 13 escaped_str
+    ok 14 hex_string
+    ok 15 mac
+    ok 16 ip4
+    ok 17 ip6
+    ok 18 uuid
+    ok 19 dentry
+    ok 20 struct_va_format
+    ok 21 time_and_date
+    ok 22 struct_clk
+    ok 23 bitmap
+    ok 24 netdev_features
+    ok 25 flags
+    ok 26 errptr # SKIP crng possibly not yet initialized. plain 'p' buffer contains "(____ptrval____)"
+    ok 27 fwnode_pointer
+    ok 28 fourcc_pointer
+    # printf: ran 460 tests
+# printf: pass:24 fail:0 skip:4 total:28
+# Totals: pass:24 fail:0 skip:4 total:28
+ok 42 printf
+    KTAP version 1
+    # Subtest: scanf
+    # module: scanf_kunit
+    1..10
+    ok 1 numbers_simple
+        KTAP version 1
+        # Subtest: numbers_list
+        ok 1 " "
+        ok 2 ":"
+        ok 3 ","
+        ok 4 "-"
+        ok 5 "/"
+    # numbers_list: pass:5 fail:0 skip:0 total:5
+    ok 2 numbers_list
+        KTAP version 1
+        # Subtest: numbers_list_field_width_typemax
+        ok 1 " "
+        ok 2 ":"
+        ok 3 ","
+        ok 4 "-"
+        ok 5 "/"
+    # numbers_list_field_width_typemax: pass:5 fail:0 skip:0 total:5
+    ok 3 numbers_list_field_width_typemax
+        KTAP version 1
+        # Subtest: numbers_list_field_width_val_width
+        ok 1 " "
+        ok 2 ":"
+        ok 3 ","
+        ok 4 "-"
+        ok 5 "/"
+    # numbers_list_field_width_val_width: pass:5 fail:0 skip:0 total:5
+    ok 4 numbers_list_field_width_val_width
+    ok 5 numbers_slice
+    ok 6 numbers_prefix_overflow
+    ok 7 test_simple_strtoull
+    ok 8 test_simple_strtoll
+    ok 9 test_simple_strtoul
+    ok 10 test_simple_strtol
+# scanf: pass:10 fail:0 skip:0 total:10
+# Totals: pass:22 fail:0 skip:0 total:22
+ok 43 scanf
+    KTAP version 1
+    # Subtest: seq_buf
+    # module: seq_buf_kunit
+    1..13
+    ok 1 seq_buf_init_test
+    ok 2 seq_buf_declare_test
+    ok 3 seq_buf_clear_test
+    ok 4 seq_buf_puts_test
+    ok 5 seq_buf_puts_overflow_test
+    ok 6 seq_buf_putc_test
+    ok 7 seq_buf_pop_test
+    ok 8 seq_buf_printf_test
+    ok 9 seq_buf_printf_overflow_test
+    ok 10 seq_buf_get_buf_commit_test
+    ok 11 seq_buf_putmem_hex_test
+    ok 12 seq_buf_putmem_hex_overflow_test
+printk: legacy console [sbufcap-1] enabled
+sbdpkx
+printk: legacy console [sbufcap-1] disabled
+printk: legacy console [sbufcap-1] enabled
+sbdpkx
+sbdpkx
+printk: legacy console [sbufcap-1] disabled
+printk: legacy console [sbufcap-1] enabled
+sbdpkx
+printk: legacy console [sbufcap-1] disabled
+    ok 13 seq_buf_do_printk_test
+# seq_buf: pass:13 fail:0 skip:0 total:13
+# Totals: pass:13 fail:0 skip:0 total:13
+ok 44 seq_buf
+    KTAP version 1
+    # Subtest: siphash
+    # module: siphash_kunit
+    1..1
+    ok 1 siphash_test
+ok 45 siphash
+    KTAP version 1
+    # Subtest: lib_sort
+    # module: test_sort
+    1..1
+    ok 1 test_sort
+ok 46 lib_sort
+    KTAP version 1
+    # Subtest: string
+    # module: string_kunit
+    1..28
+    ok 1 string_test_memset16
+    ok 2 string_test_memset32
+    ok 3 string_test_memset64
+    ok 4 string_test_strlen
+    ok 5 string_test_strnlen
+    ok 6 string_test_strchr
+    ok 7 string_test_strnchr
+    ok 8 string_test_strrchr
+    ok 9 string_test_strspn
+    ok 10 string_test_strcmp
+    ok 11 string_test_strcmp_long_strings
+    ok 12 string_test_strncmp
+    ok 13 string_test_strncmp_long_strings
+    ok 14 string_test_strcasecmp
+    ok 15 string_test_strcasecmp_long_strings
+    ok 16 string_test_strncasecmp
+    ok 17 string_test_strncasecmp_long_strings
+    ok 18 string_test_strscpy
+    ok 19 string_test_strcat
+    ok 20 string_test_strncat
+    ok 21 string_test_strlcat
+    ok 22 string_test_strtomem
+    ok 23 string_test_memtostr
+    ok 24 string_test_strends
+    ok 25 string_bench_strlen # SKIP not enabled
+    ok 26 string_bench_strnlen # SKIP not enabled
+    ok 27 string_bench_strchr # SKIP not enabled
+    ok 28 string_bench_strrchr # SKIP not enabled
+# string: pass:24 fail:0 skip:4 total:28
+# Totals: pass:24 fail:0 skip:4 total:28
+ok 47 string
+    KTAP version 1
+    # Subtest: string_helpers
+    # module: string_helpers_kunit
+    1..4
+    ok 1 test_get_size
+    ok 2 test_upper_lower
+    ok 3 test_unescape
+    ok 4 test_escape
+# string_helpers: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 48 string_helpers
+    KTAP version 1
+    # Subtest: usercopy
+    # module: usercopy_kunit
+    1..4
+    ok 1 usercopy_test_valid
+    ok 2 usercopy_test_invalid
+    ok 3 usercopy_test_check_nonzero_user
+    ok 4 usercopy_test_copy_struct_from_user
+# usercopy: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 49 usercopy
+    KTAP version 1
+    # Subtest: lib_ratelimit
+    # module: test_ratelimit
+    1..2
+test_ratelimit_smoke: 2 callbacks suppressed
+    # test_ratelimit_smoke.speed: slow
+    ok 1 test_ratelimit_smoke
+Spawned test_ratelimit_stress_child 0
+    # test_ratelimit_stress.speed: slow
+    ok 2 test_ratelimit_stress
+# lib_ratelimit: pass:2 fail:0 skip:0 total:2
+# Totals: pass:2 fail:0 skip:0 total:2
+ok 50 lib_ratelimit
+    KTAP version 1
+    # Subtest: uuid
+    # module: uuid_kunit
+    1..8
+    ok 1 uuid_test_guid_valid
+    ok 2 uuid_test_uuid_valid
+    ok 3 uuid_test_guid_invalid
+    ok 4 uuid_test_uuid_invalid
+    ok 5 uuid_test_uuid_gen
+    ok 6 uuid_test_guid_gen
+    ok 7 uuid_test_generate_random_uuid
+    ok 8 uuid_test_generate_random_guid
+# uuid: pass:8 fail:0 skip:0 total:8
+# Totals: pass:8 fail:0 skip:0 total:8
+ok 51 uuid
+    KTAP version 1
+    # Subtest: bitrev_rust
+    # speed: normal
+    1..3
+    # table_matches_linux_reference_entries.speed: normal
+    ok 1 table_matches_linux_reference_entries
+    # every_entry_is_an_involution.speed: normal
+    ok 2 every_entry_is_an_involution
+    # table_has_no_duplicate_entries.speed: normal
+    ok 3 table_has_no_duplicate_entries
+# bitrev_rust: pass:3 fail:0 skip:0 total:3
+# Totals: pass:3 fail:0 skip:0 total:3
+ok 52 bitrev_rust
+    KTAP version 1
+    # Subtest: packing
+    # module: packing_test
+    1..4
+        KTAP version 1
+        # Subtest: packing_test_pack
+        ok 1 no quirks, 16 bytes
+        ok 2 lsw32 first, 16 bytes
+        ok 3 little endian words, 16 bytes
+        ok 4 lsw32 first + little endian words, 16 bytes
+        ok 5 msb right, 16 bytes
+        ok 6 msb right + lsw32 first, 16 bytes
+        ok 7 msb right + little endian words, 16 bytes
+        ok 8 msb right + lsw32 first + little endian words, 16 bytes
+        ok 9 no quirks, 18 bytes
+        ok 10 no quirks, 19 bytes
+        ok 11 no quirks, 20 bytes
+        ok 12 no quirks, 22 bytes
+        ok 13 no quirks, 24 bytes
+        ok 14 lsw32 first + little endian words, 18 bytes
+        ok 15 lsw32 first + little endian words, 19 bytes
+        ok 16 lsw32 first + little endian words, 20 bytes
+        ok 17 lsw32 first + little endian words, 22 bytes
+        ok 18 lsw32 first + little endian words, 24 bytes
+        ok 19 no quirks, 16 bytes, non-aligned
+        ok 20 lsw32 first, 16 bytes, non-aligned
+        ok 21 little endian words, 16 bytes, non-aligned
+        ok 22 lsw32 first + little endian words, 16 bytes, non-aligned
+        ok 23 msb right, 16 bytes, non-aligned
+        ok 24 msb right + lsw32 first, 16 bytes, non-aligned
+        ok 25 msb right + little endian words, 16 bytes, non-aligned
+        ok 26 msb right + lsw32 first + little endian words, 16 bytes, non-aligned
+        ok 27 no quirks, 16 bytes, non-aligned, 0xff
+        ok 28 lsw32 first, 16 bytes, non-aligned, 0xff
+        ok 29 little endian words, 16 bytes, non-aligned, 0xff
+        ok 30 lsw32 first + little endian words, 16 bytes, non-aligned, 0xff
+        ok 31 msb right, 16 bytes, non-aligned, 0xff
+        ok 32 msb right + lsw32 first, 16 bytes, non-aligned, 0xff
+        ok 33 msb right + little endian words, 16 bytes, non-aligned, 0xff
+        ok 34 msb right + lsw32 first + little endian words, 16 bytes, non-aligned, 0xff
+    # packing_test_pack: pass:34 fail:0 skip:0 total:34
+    ok 1 packing_test_pack
+        KTAP version 1
+        # Subtest: packing_test_unpack
+        ok 1 no quirks, 16 bytes
+        ok 2 lsw32 first, 16 bytes
+        ok 3 little endian words, 16 bytes
+        ok 4 lsw32 first + little endian words, 16 bytes
+        ok 5 msb right, 16 bytes
+        ok 6 msb right + lsw32 first, 16 bytes
+        ok 7 msb right + little endian words, 16 bytes
+        ok 8 msb right + lsw32 first + little endian words, 16 bytes
+        ok 9 no quirks, 18 bytes
+        ok 10 no quirks, 19 bytes
+        ok 11 no quirks, 20 bytes
+        ok 12 no quirks, 22 bytes
+        ok 13 no quirks, 24 bytes
+        ok 14 lsw32 first + little endian words, 18 bytes
+        ok 15 lsw32 first + little endian words, 19 bytes
+        ok 16 lsw32 first + little endian words, 20 bytes
+        ok 17 lsw32 first + little endian words, 22 bytes
+        ok 18 lsw32 first + little endian words, 24 bytes
+        ok 19 no quirks, 16 bytes, non-aligned
+        ok 20 lsw32 first, 16 bytes, non-aligned
+        ok 21 little endian words, 16 bytes, non-aligned
+        ok 22 lsw32 first + little endian words, 16 bytes, non-aligned
+        ok 23 msb right, 16 bytes, non-aligned
+        ok 24 msb right + lsw32 first, 16 bytes, non-aligned
+        ok 25 msb right + little endian words, 16 bytes, non-aligned
+        ok 26 msb right + lsw32 first + little endian words, 16 bytes, non-aligned
+        ok 27 no quirks, 16 bytes, non-aligned, 0xff
+        ok 28 lsw32 first, 16 bytes, non-aligned, 0xff
+        ok 29 little endian words, 16 bytes, non-aligned, 0xff
+        ok 30 lsw32 first + little endian words, 16 bytes, non-aligned, 0xff
+        ok 31 msb right, 16 bytes, non-aligned, 0xff
+        ok 32 msb right + lsw32 first, 16 bytes, non-aligned, 0xff
+        ok 33 msb right + little endian words, 16 bytes, non-aligned, 0xff
+        ok 34 msb right + lsw32 first + little endian words, 16 bytes, non-aligned, 0xff
+    # packing_test_unpack: pass:34 fail:0 skip:0 total:34
+    ok 2 packing_test_unpack
+    ok 3 packing_test_pack_fields
+    ok 4 packing_test_unpack_fields
+# packing: pass:4 fail:0 skip:0 total:4
+# Totals: pass:70 fail:0 skip:0 total:70
+ok 53 packing
+    KTAP version 1
+    # Subtest: dim_rust
+    # speed: normal
+    1..3
+    # state_machine_transitions_match_upstream.speed: normal
+    ok 1 state_machine_transitions_match_upstream
+    # calc_stats_matches_upstream_vectors_and_counter_wrap.speed: normal
+    ok 2 calc_stats_matches_upstream_vectors_and_counter_wrap
+    # calc_stats_rejects_zero_time_delta_without_touching_output.speed: normal
+    ok 3 calc_stats_rejects_zero_time_delta_without_touching_output
+# dim_rust: pass:3 fail:0 skip:0 total:3
+# Totals: pass:3 fail:0 skip:0 total:3
+ok 54 dim_rust
+    KTAP version 1
+    # Subtest: dim
+    # module: dim_kunit
+    1..2
+        KTAP version 1
+        # Subtest: dim_calc_stats_test
+        ok 1 small
+        ok 2 round_up
+        ok 3 counter_wrap
+        ok 4 many_bytes
+        ok 5 bytes_32bit_limit
+        ok 6 gigabit
+        ok 7 many_packets
+    # dim_calc_stats_test: pass:7 fail:0 skip:0 total:7
+    ok 1 dim_calc_stats_test
+    ok 2 dim_calc_stats_no_time_test
+# dim: pass:2 fail:0 skip:0 total:2
+# Totals: pass:8 fail:0 skip:0 total:8
+ok 55 dim
+    KTAP version 1
+    # Subtest: strncpy_from_user_rust
+    # speed: normal
+    1..4
+    # roundtrip_exact_lengths_and_content.speed: normal
+    ok 1 roundtrip_exact_lengths_and_content
+    # post_nul_bytes_are_masked_zero.speed: normal
+    ok 2 post_nul_bytes_are_masked_zero
+    # count_truncation_returns_count.speed: normal
+    ok 3 count_truncation_returns_count
+    # invalid_user_pointer_faults.speed: normal
+    ok 4 invalid_user_pointer_faults
+# strncpy_from_user_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 56 strncpy_from_user_rust
+    KTAP version 1
+    # Subtest: strnlen_user_rust
+    # speed: normal
+    1..4
+    # length_includes_nul_across_alignments.speed: normal
+    ok 1 length_includes_nul_across_alignments
+    # no_nul_returns_overlong_marker.speed: normal
+    ok 2 no_nul_returns_overlong_marker
+    # invalid_user_pointer_returns_zero.speed: normal
+    ok 3 invalid_user_pointer_returns_zero
+    # nonpositive_count_returns_zero.speed: normal
+    ok 4 nonpositive_count_returns_zero
+# strnlen_user_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 57 strnlen_user_rust
+    KTAP version 1
+    # Subtest: dummycon_rust
+    # speed: normal
+    1..4
+    # degenerate_returns.speed: normal
+    ok 1 degenerate_returns
+    # startup_string.speed: normal
+    ok 2 startup_string
+    # consw_composition.speed: normal
+    ok 3 consw_composition
+    # init_writes_exact_offsets.speed: normal
+    ok 4 init_writes_exact_offsets
+# dummycon_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 58 dummycon_rust
+    KTAP version 1
+    # Subtest: tty_mutex_rust
+    # speed: normal
+    1..5
+    # lock_and_unlock_pair_reference_and_mutex_exactly.speed: normal
+    ok 1 lock_and_unlock_pair_reference_and_mutex_exactly
+    # interruptible_success_retains_reference_until_unlock.speed: normal
+    ok 2 interruptible_success_retains_reference_until_unlock
+    # slave_helpers_skip_null_and_self_linked_tty.speed: normal
+    ok 3 slave_helpers_skip_null_and_self_linked_tty
+    # slave_helpers_operate_when_peer_differs.speed: normal
+    ok 4 slave_helpers_operate_when_peer_differs
+    # set_lock_subclass_preserves_lock_and_reference_state.speed: normal
+    ok 5 set_lock_subclass_preserves_lock_and_reference_state
+# tty_mutex_rust: pass:5 fail:0 skip:0 total:5
+# Totals: pass:5 fail:0 skip:0 total:5
+ok 59 tty_mutex_rust
+    KTAP version 1
+    # Subtest: tty_baudrate_rust
+    # speed: normal
+    1..6
+    # output_decoder_covers_every_table_entry_and_bother.speed: normal
+    ok 1 output_decoder_covers_every_table_entry_and_bother
+    # input_decoder_covers_fallback_bother_and_extended_rates.speed: normal
+    ok 2 input_decoder_covers_fallback_bother_and_extended_rates
+    # encoder_exact_rates_and_ibaud_bit_policy.speed: normal
+    ok 3 encoder_exact_rates_and_ibaud_bit_policy
+    # encoder_compatibility_fuzz_exact_bother_and_unmatched_rates.speed: normal
+    ok 4 encoder_compatibility_fuzz_exact_bother_and_unmatched_rates
+    # encoder_input_bother_exactness_and_explicit_input_fallback.speed: normal
+    ok 5 encoder_input_bother_exactness_and_explicit_input_fallback
+    # encoder_hangup_and_tty_wrapper.speed: normal
+    ok 6 encoder_hangup_and_tty_wrapper
+# tty_baudrate_rust: pass:6 fail:0 skip:0 total:6
+# Totals: pass:6 fail:0 skip:0 total:6
+ok 60 tty_baudrate_rust
+    KTAP version 1
+    # Subtest: n_null_rust
+    # speed: normal
+    1..3
+    # read_and_write_always_return_eopnotsupp.speed: normal
+    ok 1 read_and_write_always_return_eopnotsupp
+    # null_ldisc_initializer_is_exact.speed: normal
+    ok 2 null_ldisc_initializer_is_exact
+    # callbacks_stored_in_ldisc_return_eopnotsupp.speed: normal
+    ok 3 callbacks_stored_in_ldisc_return_eopnotsupp
+# n_null_rust: pass:3 fail:0 skip:0 total:3
+# Totals: pass:3 fail:0 skip:0 total:3
+ok 61 n_null_rust
+    KTAP version 1
+    # Subtest: ucs_rust
+    # speed: normal
+    1..6
+    # width_bmp_zero_double_and_default.speed: normal
+    ok 1 width_bmp_zero_double_and_default
+    # width_nonbmp_zero_double_and_default.speed: normal
+    ok 2 width_nonbmp_zero_double_and_default
+    # recompose_latin_greek_and_cyrillic_pairs.speed: normal
+    ok 3 recompose_latin_greek_and_cyrillic_pairs
+    # recompose_misses_and_quick_rejects_return_zero.speed: normal
+    ok 4 recompose_misses_and_quick_rejects_return_zero
+    # fallback_direct_entries_and_generated_ranges.speed: normal
+    ok 5 fallback_direct_entries_and_generated_ranges
+    # fallback_fullwidth_fast_path_and_misses.speed: normal
+    ok 6 fallback_fullwidth_fast_path_and_misses
+# ucs_rust: pass:6 fail:0 skip:0 total:6
+# Totals: pass:6 fail:0 skip:0 total:6
+ok 62 ucs_rust
+    KTAP version 1
+    # Subtest: serial_ctrl_rust
+    # speed: normal
+    1..2
+    # probe_remove_return_zero.speed: normal
+    ok 1 probe_remove_return_zero
+    # driver_static_composition.speed: normal
+    ok 2 driver_static_composition
+# serial_ctrl_rust: pass:2 fail:0 skip:0 total:2
+# Totals: pass:2 fail:0 skip:0 total:2
+ok 63 serial_ctrl_rust
+    KTAP version 1
+    # Subtest: driver_core_rust
+    # speed: normal
+    1..6
+    # for_each_device_visits_driver_devices_in_order.speed: normal
+    ok 1 for_each_device_visits_driver_devices_in_order
+    # for_each_device_start_and_callback_error_match_upstream.speed: normal
+    ok 2 for_each_device_start_and_callback_error_match_upstream
+    # find_device_matches_and_acquires_exactly_one_reference.speed: normal
+    ok 3 find_device_matches_and_acquires_exactly_one_reference
+    # null_driver_arguments_follow_upstream_validation.speed: normal
+    ok 4 null_driver_arguments_follow_upstream_validation
+    # sysfs_disabled_file_and_groups_are_noop_success.speed: normal
+    ok 5 sysfs_disabled_file_and_groups_are_noop_success
+Driver 'driver-rust-test' was unable to register with bus_type 'driver-rust-bus' because the bus was not initialized.
+    # register_rejects_driver_on_unregistered_bus.speed: normal
+    ok 6 register_rejects_driver_on_unregistered_bus
+# driver_core_rust: pass:6 fail:0 skip:0 total:6
+# Totals: pass:6 fail:0 skip:0 total:6
+ok 64 driver_core_rust
+    KTAP version 1
+    # Subtest: class_rust
+    # speed: normal
+    1..4
+    # class_create_use_destroy_lifecycle.speed: normal
+    ok 1 class_create_use_destroy_lifecycle
+class_register: class 'rustcls-invalid' does not have namespace
+class_register: class 'rustcls-invalid' does not have ns_type
+    # register_rejects_incomplete_namespace_configuration.speed: normal
+    ok 2 register_rejects_incomplete_namespace_configuration
+class_dev_iter_init: class (____ptrval____) was not registered yet
+    # null_and_unregistered_arguments_follow_upstream_validation.speed: normal
+    ok 3 null_and_unregistered_arguments_follow_upstream_validation
+    # compat_class_roundtrip_and_sysfs_stub_semantics.speed: normal
+    ok 4 compat_class_roundtrip_and_sysfs_stub_semantics
+# class_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 65 class_rust
+    KTAP version 1
+    # Subtest: firmware_rust
+    # speed: normal
+    1..3
+    # null_creation_result_is_enomem.speed: normal
+    ok 1 null_creation_result_is_enomem
+    # nonnull_creation_result_is_success.speed: normal
+    ok 2 nonnull_creation_result_is_success
+    # driver_init_installed_firmware_kobj.speed: normal
+    ok 3 driver_init_installed_firmware_kobj
+# firmware_rust: pass:3 fail:0 skip:0 total:3
+# Totals: pass:3 fail:0 skip:0 total:3
+ok 66 firmware_rust
+    KTAP version 1
+    # Subtest: container_rust
+    # speed: normal
+    1..8
+    # layout_contract_matches_device_composition.speed: normal
+    ok 1 layout_contract_matches_device_composition
+    # trivial_online_always_returns_zero.speed: normal
+    ok 2 trivial_online_always_returns_zero
+    # container_offline_without_callback_returns_zero.speed: normal
+    ok 3 container_offline_without_callback_returns_zero
+    # container_offline_dispatches_exact_argument_and_result.speed: normal
+    ok 4 container_offline_dispatches_exact_argument_and_result
+    # container_of_roundtrip_is_identity_for_first_member.speed: normal
+    ok 5 container_of_roundtrip_is_identity_for_first_member
+    # container_subsys_static_composition_is_exact.speed: normal
+    ok 6 container_subsys_static_composition_is_exact
+    # container_subsys_callbacks_are_the_static_implementations.speed: normal
+    ok 7 container_subsys_callbacks_are_the_static_implementations
+    # func_backing_array_is_exact.speed: normal
+    ok 8 func_backing_array_is_exact
+# container_rust: pass:8 fail:0 skip:0 total:8
+# Totals: pass:8 fail:0 skip:0 total:8
+ok 67 container_rust
+    KTAP version 1
+    # Subtest: property_rust
+    # speed: normal
+    1..7
+    # property_present_uses_primary_then_secondary.speed: normal
+    ok 1 property_present_uses_primary_then_secondary
+    # int_array_fallback_only_happens_for_einval.speed: normal
+    ok 2 int_array_fallback_only_happens_for_einval
+    # handle_get_put_and_irq_zero_rules.speed: normal
+    ok 3 handle_get_put_and_irq_zero_rules
+    # name_eq_stops_at_unit_address.speed: normal
+    ok 4 name_eq_stops_at_unit_address
+    # match_string_reads_counts_allocates_and_finds_index.speed: normal
+    ok 5 match_string_reads_counts_allocates_and_finds_index
+    # phy_mode_table_lookup_matches_known_mode.speed: normal
+    ok 6 phy_mode_table_lookup_matches_known_mode
+    # parse_endpoint_zeroes_output_before_callback.speed: normal
+    ok 7 parse_endpoint_zeroes_output_before_callback
+# property_rust: pass:7 fail:0 skip:0 total:7
+# Totals: pass:7 fail:0 skip:0 total:7
+ok 68 property_rust
+    KTAP version 1
+    # Subtest: input_compat_rust
+    # speed: normal
+    1..5
+    # bits_to_string_formats_native_hex.speed: normal
+    ok 1 bits_to_string_formats_native_hex
+    # bits_to_string_zero_and_skip_empty.speed: normal
+    ok 2 bits_to_string_zero_and_skip_empty
+    # ff_effect_invalid_size_precedes_usercopy.speed: normal
+    ok 3 ff_effect_invalid_size_precedes_usercopy
+    # ff_effect_null_usercopy_faults_native_size.speed: normal
+    ok 4 ff_effect_null_usercopy_faults_native_size
+    # event_usercopy_fault_paths.speed: normal
+    ok 5 event_usercopy_fault_paths
+# input_compat_rust: pass:5 fail:0 skip:0 total:5
+# Totals: pass:5 fail:0 skip:0 total:5
+ok 69 input_compat_rust
+    KTAP version 1
+    # Subtest: touchscreen_rust
+    # speed: normal
+    1..4
+    # inversion_arithmetic.speed: normal
+    ok 1 inversion_arithmetic
+    # swap_composition.speed: normal
+    ok 2 swap_composition
+    # identity_no_flags.speed: normal
+    ok 3 identity_no_flags
+    # mt_pos_narrowing.speed: normal
+    ok 4 mt_pos_narrowing
+# touchscreen_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 70 touchscreen_rust
+    KTAP version 1
+    # Subtest: vivaldi_fmap_rust
+    # speed: normal
+    1..3
+    # zero_keys_returns_zero_and_writes_nothing.speed: normal
+    ok 1 zero_keys_returns_zero_and_writes_nothing
+    # mixed_width_keys_follow_configured_sysfs_composition.speed: normal
+    ok 2 mixed_width_keys_follow_configured_sysfs_composition
+    # maximum_function_row_follows_configured_sysfs_composition.speed: normal
+    ok 3 maximum_function_row_follows_configured_sysfs_composition
+# vivaldi_fmap_rust: pass:3 fail:0 skip:0 total:3
+# Totals: pass:3 fail:0 skip:0 total:3
+ok 71 vivaldi_fmap_rust
+    KTAP version 1
+    # Subtest: rtc_lib_rust
+    # speed: normal
+    1..7
+    # month_days_matches_leap_year_rules.speed: normal
+    ok 1 month_days_matches_leap_year_rules
+    # year_days_counts_from_january_first.speed: normal
+    ok 2 year_days_counts_from_january_first
+    # time64_to_tm_epoch_and_leap_day_are_exact.speed: normal
+    ok 3 time64_to_tm_epoch_and_leap_day_are_exact
+    # valid_tm_accepts_valid_and_rejects_invalid_ranges.speed: normal
+    ok 4 valid_tm_accepts_valid_and_rejects_invalid_ranges
+    # tm_to_time64_round_trips_reference_timestamps.speed: normal
+    ok 5 tm_to_time64_round_trips_reference_timestamps
+    # tm_to_ktime_scales_seconds_and_saturates_at_ktime_max.speed: normal
+    ok 6 tm_to_ktime_scales_seconds_and_saturates_at_ktime_max
+    # ktime_to_tm_rounds_up_any_nanosecond.speed: normal
+    ok 7 ktime_to_tm_rounds_up_any_nanosecond
+# rtc_lib_rust: pass:7 fail:0 skip:0 total:7
+# Totals: pass:7 fail:0 skip:0 total:7
+ok 72 rtc_lib_rust
+    KTAP version 1
+    # Subtest: freq_table_rust
+    # speed: normal
+    1..3
+    # table_end_terminates.speed: normal
+    ok 1 table_end_terminates
+    # get_index_exact_match.speed: normal
+    ok 2 get_index_exact_match
+    # verify_clamps.speed: normal
+    ok 3 verify_clamps
+# freq_table_rust: pass:3 fail:0 skip:0 total:3
+# Totals: pass:3 fail:0 skip:0 total:3
+ok 73 freq_table_rust
+    KTAP version 1
+    # Subtest: cpufreq_performance_rust
+    # speed: normal
+    1..3
+    # governor_static_composition.speed: normal
+    ok 1 governor_static_composition
+    # fallback_returns_governor.speed: normal
+    ok 2 fallback_returns_governor
+    # name_array_zero_padded.speed: normal
+    ok 3 name_array_zero_padded
+# cpufreq_performance_rust: pass:3 fail:0 skip:0 total:3
+# Totals: pass:3 fail:0 skip:0 total:3
+ok 74 cpufreq_performance_rust
+    KTAP version 1
+    # Subtest: gov_attr_set_rust
+    # speed: normal
+    1..3
+    # self_list_composition.speed: normal
+    ok 1 self_list_composition
+    # container_of_identity.speed: normal
+    ok 2 container_of_identity
+    # sysfs_ops_composition.speed: normal
+    ok 3 sysfs_ops_composition
+# gov_attr_set_rust: pass:3 fail:0 skip:0 total:3
+# Totals: pass:3 fail:0 skip:0 total:3
+ok 75 gov_attr_set_rust
+    KTAP version 1
+    # Subtest: hid_generic_rust
+    # speed: normal
+    1..3
+    # id_table_composition.speed: normal
+    ok 1 id_table_composition
+    # driver_static_composition.speed: normal
+    ok 2 driver_static_composition
+    # match_ignore_short_circuit.speed: normal
+    ok 3 match_ignore_short_circuit
+# hid_generic_rust: pass:3 fail:0 skip:0 total:3
+# Totals: pass:3 fail:0 skip:0 total:3
+ok 76 hid_generic_rust
+    KTAP version 1
+    # Subtest: devres_net_rust
+    # speed: normal
+    1..3
+    # match_is_pointer_identity.speed: normal
+    ok 1 match_is_pointer_identity
+    # callback_interfaces.speed: normal
+    ok 2 callback_interfaces
+    # res_layout.speed: normal
+    ok 3 res_layout
+# devres_net_rust: pass:3 fail:0 skip:0 total:3
+# Totals: pass:3 fail:0 skip:0 total:3
+ok 77 devres_net_rust
+    KTAP version 1
+    # Subtest: netevent_rust
+    # speed: normal
+    1..2
+    # register_unregister_pass_through_status_exact.speed: normal
+    ok 1 register_unregister_pass_through_status_exact
+    # calls_callbacks_in_priority_order_and_forwards_arguments.speed: normal
+    ok 2 calls_callbacks_in_priority_order_and_forwards_arguments
+# netevent_rust: pass:2 fail:0 skip:0 total:2
+# Totals: pass:2 fail:0 skip:0 total:2
+ok 78 netevent_rust
+    KTAP version 1
+    # Subtest: hotdata_rust
+    # speed: normal
+    1..4
+    # layout_contract_matches_active_upstream_config.speed: normal
+    ok 1 layout_contract_matches_active_upstream_config
+    # constant_compositions_match_upstream_config.speed: normal
+    ok 2 constant_compositions_match_upstream_config
+    # scalar_defaults_in_live_object_match_static_initializer.speed: normal
+    ok 3 scalar_defaults_in_live_object_match_static_initializer
+    # global_alignment_matches_active_config.speed: normal
+    ok 4 global_alignment_matches_active_config
+# hotdata_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 79 hotdata_rust
+    KTAP version 1
+    # Subtest: netdev_config_rust
+    # speed: normal
+    1..8
+    # validate_applies_default_then_mp_override_and_validates_twice.speed: normal
+    ok 1 validate_applies_default_then_mp_override_and_validates_twice
+    # query_path_never_uses_driver_validation_callback.speed: normal
+    ok 2 query_path_never_uses_driver_validation_callback
+    # validate_without_driver_callback_uses_nop_success.speed: normal
+    ok 3 validate_without_driver_callback_uses_nop_success
+    # first_validation_error_stops_before_mp_override.speed: normal
+    ok 4 first_validation_error_stops_before_mp_override
+    # second_validation_error_preserves_applied_mp_override.speed: normal
+    ok 5 second_validation_error_preserves_applied_mp_override
+    # zero_mp_page_size_does_not_override_driver_default.speed: normal
+    ok 6 zero_mp_page_size_does_not_override_driver_default
+    # nonzero_mp_override_applies_without_driver_default.speed: normal
+    ok 7 nonzero_mp_override_applies_without_driver_default
+    # output_is_fully_zeroed_without_defaults_or_override.speed: normal
+    ok 8 output_is_fully_zeroed_without_defaults_or_override
+# netdev_config_rust: pass:8 fail:0 skip:0 total:8
+# Totals: pass:8 fail:0 skip:0 total:8
+ok 80 netdev_config_rust
+    KTAP version 1
+    # Subtest: exthdrs_core_rust
+    # speed: normal
+    1..2
+    # ext_hdr_classification.speed: normal
+    ok 1 ext_hdr_classification
+    # hdrlen_arithmetic.speed: normal
+    ok 2 hdrlen_arithmetic
+# exthdrs_core_rust: pass:2 fail:0 skip:0 total:2
+# Totals: pass:2 fail:0 skip:0 total:2
+ok 81 exthdrs_core_rust
+    KTAP version 1
+    # Subtest: ip6_checksum_rust
+    # speed: normal
+    1..6
+    # udp_v6_check_fixed_vectors_and_carry_edges.speed: normal
+    ok 1 udp_v6_check_fixed_vectors_and_carry_edges
+    # nocheck_zeroes_checksum_without_touching_offload_state.speed: normal
+    ok 2 nocheck_zeroes_checksum_without_touching_offload_state
+    # gso_uses_complement_of_zero_base_pseudo_checksum.speed: normal
+    ok 3 gso_uses_complement_of_zero_base_pseudo_checksum
+    # unoffloaded_packet_is_converted_to_checksum_partial.speed: normal
+    ok 4 unoffloaded_packet_is_converted_to_checksum_partial
+    # checksum_partial_uses_inner_checksum_adjustment.speed: normal
+    ok 5 checksum_partial_uses_inner_checksum_adjustment
+    # checksum_partial_zero_result_is_mangled.speed: normal
+    ok 6 checksum_partial_zero_result_is_mangled
+# ip6_checksum_rust: pass:6 fail:0 skip:0 total:6
+# Totals: pass:6 fail:0 skip:0 total:6
+ok 82 ip6_checksum_rust
+    KTAP version 1
+    # Subtest: ctype_rust
+    # speed: normal
+    1..2
+    # ascii_classification_entries_match_linux_layout.speed: normal
+    ok 1 ascii_classification_entries_match_linux_layout
+    # extended_and_table_shape_entries_match_linux_layout.speed: normal
+    ok 2 extended_and_table_shape_entries_match_linux_layout
+# ctype_rust: pass:2 fail:0 skip:0 total:2
+# Totals: pass:2 fail:0 skip:0 total:2
+ok 83 ctype_rust
+    KTAP version 1
+    # Subtest: extable_rust
+    # speed: normal
+    1..4
+    # sort_extable_sorts_and_preserves_entry_identity.speed: normal
+    ok 1 sort_extable_sorts_and_preserves_entry_identity
+    # swap_ex_adjusts_relative_offsets.speed: normal
+    ok 2 swap_ex_adjusts_relative_offsets
+    # search_extable_finds_exact_values_only.speed: normal
+    ok 3 search_extable_finds_exact_values_only
+    # trim_init_extable_trims_sorted_init_ranges.speed: normal
+    ok 4 trim_init_extable_trims_sorted_init_ranges
+# extable_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 84 extable_rust
+    KTAP version 1
+    # Subtest: min_heap_rust
+    # speed: normal
+    1..8
+    # test_empty_peek_full.speed: normal
+    ok 1 test_empty_peek_full
+    # test_init_external_and_null.speed: normal
+    ok 2 test_init_external_and_null
+    # test_push_pop_ordering.speed: normal
+    ok 3 test_push_pop_ordering
+    # test_pop_push.speed: normal
+    ok 4 test_pop_push
+    # test_del_first_middle_last.speed: normal
+    ok 5 test_del_first_middle_last
+    # test_heapify_all.speed: normal
+    ok 6 test_heapify_all
+    # test_custom_swp_callback.speed: normal
+    ok 7 test_custom_swp_callback
+    # test_mixed_operations.speed: normal
+    ok 8 test_mixed_operations
+# min_heap_rust: pass:8 fail:0 skip:0 total:8
+# Totals: pass:8 fail:0 skip:0 total:8
+ok 85 min_heap_rust
+    KTAP version 1
+    # Subtest: objpool_rust
+    # speed: normal
+    1..8
+    # invalid_inputs_are_rejected_before_touching_pool.speed: normal
+    ok 1 invalid_inputs_are_rejected_before_touching_pool
+    # distribution_layout_and_zeroed_objects_match_possible_cpu_rules.speed: normal
+    ok 2 distribution_layout_and_zeroed_objects_match_possible_cpu_rules
+    # pop_all_objects_returns_each_once_then_null.speed: normal
+    ok 3 pop_all_objects_returns_each_once_then_null
+    # per_slot_fifo_order_is_preserved_for_pushed_objects.speed: normal
+    ok 4 per_slot_fifo_order_is_preserved_for_pushed_objects
+    # objinit_failure_stops_at_failing_object_and_never_calls_release.speed: normal
+    ok 5 objinit_failure_stops_at_failing_object_and_never_calls_release
+    # fini_defers_release_until_last_outstanding_drop.speed: normal
+    ok 6 fini_defers_release_until_last_outstanding_drop
+    # forced_free_invokes_release_after_cleanup_and_drop_validates_nulls.speed: normal
+    ok 7 forced_free_invokes_release_after_cleanup_and_drop_validates_nulls
+    # gfp_atomic_never_uses_vmalloc_for_slots.speed: normal
+    ok 8 gfp_atomic_never_uses_vmalloc_for_slots
+# objpool_rust: pass:8 fail:0 skip:0 total:8
+# Totals: pass:8 fail:0 skip:0 total:8
+ok 86 objpool_rust
+    KTAP version 1
+    # Subtest: radix_tree_rust
+    # speed: normal
+    1..4
+    # insert_lookup_delete_exact.speed: normal
+    ok 1 insert_lookup_delete_exact
+    # multi_level_index_exact.speed: normal
+    ok 2 multi_level_index_exact
+    # tag_semantics_exact.speed: normal
+    ok 3 tag_semantics_exact
+    # gang_lookup_order.speed: normal
+    ok 4 gang_lookup_order
+# radix_tree_rust: pass:4 fail:0 skip:0 total:4
+# Totals: pass:4 fail:0 skip:0 total:4
+ok 87 radix_tree_rust
+    KTAP version 1
+    # Subtest: union_find_rust
+    # speed: normal
+    1..1
+    # union_rank_and_path_compression_match_upstream.speed: normal
+    ok 1 union_rank_and_path_compression_match_upstream
+ok 88 union_find_rust
+Freeing unused kernel image (initmem) memory: 740K
+Write protecting the kernel read-only data: 8192k
+Freeing unused kernel image (text/rodata gap) memory: 944K
+Freeing unused kernel image (rodata/data gap) memory: 1880K
+Run /init as init process
+INITRAMFS_ALIVE
+KERNEL_VERSION_BEGIN
+cat: can't open '/proc/version': No such file or directory
+KERNEL_VERSION_END
+INITRAMFS_TESTS_COMPLETE
+reboot: Power off not available: System halted instead
+qemu-system-x86_64: terminating on signal 15 from pid 857486 (timeout)

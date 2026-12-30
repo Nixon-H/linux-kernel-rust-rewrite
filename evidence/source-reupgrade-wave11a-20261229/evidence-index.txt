@@ -1,0 +1,25 @@
+wave-11a evidence index — lib/hexdump.c, lib/kfifo.c, lib/uuid.c, lib/xxhash.c source re-upgrade (2026-12-31)
+
+compile-{hexdump,kfifo,uuid,xxhash}.log — warning-free standalone rustc compile logs (tools/compile_genuine_port.py, COMPILE CLEAN)
+interface-{hexdump,kfifo,uuid,xxhash}-standalone.json — oracle interface comparison, VERDICT: MATCH for all four
+export-metadata-compare.json — byte-exact .export_symbol order/length/license/padding comparison vs oracle objects
+integrated-objects.json — sha256 of integrated objects, undefined extern surfaces, oracle-local symbol bindings after localization
+link-membership-evidence.txt — built-in.a membership, kbuild .cmd localization evidence, zero rust_helper references
+kfifo_rust.list / xxhash_rust.list / uuid_rust.list — objcopy localization lists consumed by kbuild
+
+{hexdump,kfifo,uuid,xxhash}_differential.c — host differential harnesses co-linked against oracle and Rust objects
+run_{hexdump,kfifo,uuid,xxhash}_differential.sh — harness build/run scripts
+variadic_trampoline.S — stack-realigning variadic interposition trampolines (harness-only tooling)
+{hexdump,kfifo,uuid,xxhash}-differential.log — differential results: 89,764 / 6,873 / 8,231 / 49,469 checks, zero failures each
+
+kernel-build.log / kernel-build.rc — full integrated kernel build rc 0, bzImage ready (#193)
+boot-final.log / boot-final.audit — population boot: both initramfs markers, 88 top-level suites, 647 pass / 0 fail / 11 skip / 658 total
+  (crng-timing-nondeterministic split identical to accepted wave-9 population), zero kernel-anomaly patterns,
+  upstream kfifo KUnit 10/10 and uuid KUnit 8/8
+stress-quick.log / stress-quick.stress.log / stress-quick-runner.txt / stress-quick.rc — quick smp2 stress PASS rc 0 in 35 s,
+  10 unique stress tests passed, zero failures, zero kernel-anomaly lines, canonical 88/651/0/7 population inside stress boot
+  directly evidencing the boot-to-boot crng nondeterminism
+
+manifest-consistency.txt — PASS audit: exact artifact rows/hashes, census and rollup deltas, migration-tree byte identity,
+  integrated object hashes, localization lists and lowercase binding classes, boundary/deleted-source checks
+evidence-hashes.txt — sha256 of every evidence file in this directory
