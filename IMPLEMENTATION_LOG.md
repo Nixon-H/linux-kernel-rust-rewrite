@@ -5564,8 +5564,9 @@ kernel no longer uses.  Linker wrappers observe target references into that
 provider population; they do not patch or substitute either IDR object under
 test.  The harness compares complete deterministic observations and ordered
 extern-event streams, including allocation ordinals/gfp/failure behavior,
-`kfree(NULL)`/ownership behavior, lock/unlock ordering, bit scans, iterator
-state, radix/xarray results, and retry composition.  Internal allocation host
+exact kmalloc cache type/bucket identity, `kfree(NULL)`/ownership behavior,
+lock/unlock ordering, bit scans, iterator state, radix/xarray results, and
+retry composition.  Internal allocation host
 addresses are canonicalized to deterministic allocation ordinals because glibc
 may recycle host addresses; controlled payload identities and integer/error
 encodings remain exact.  That canonicalization defect was fixed in the harness,

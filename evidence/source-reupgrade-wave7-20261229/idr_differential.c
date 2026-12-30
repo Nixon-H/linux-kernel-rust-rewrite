@@ -13,8 +13,9 @@
  *
  * Target references to the high-level radix/xarray API are wrapped by the
  * linker so call arguments, results, iterator state, allocation retry flow,
- * locking, bit scans, kfree(NULL) behavior, and allocation failure events are
- * part of the compared streams.  Internal provider object identities are
+ * locking, bit scans, kmalloc cache type/bucket identity, kfree(NULL)
+ * behavior, and allocation failure events are part of the compared streams.
+ * Internal provider object identities are
  * canonicalized; controlled payload pointers and integer/error encodings are
  * exact.
  */
@@ -251,6 +252,11 @@ static unsigned int host_map_len;
 static unsigned long alloc_seq;
 static unsigned long alloc_fail_at;
 static int alloc_fail_mode; /* 0 never, 1 once at ordinal, 2 always */
+/* Zero for non-kmalloc-cache allocations.  For __kmalloc_cache_noprof this is
+ * 1 + type * 14 + bucket and is carried in bits 32..39 of the allocation
+ * event's first word, preserving the allocation ordinal in the low bits.
+ */
+static unsigned int alloc_cache_tag;
 
 static unsigned long canon_value(unsigned long value)
 {
@@ -318,7 +324,9 @@ static void *model_alloc(size_t size, gfp_t gfp, unsigned int kind)
 
     alloc_seq++;
     fail = allocation_should_fail(alloc_seq);
-    event_log(EV_ALLOC, alloc_seq, ((uint64_t)kind << 32) | gfp, size);
+    event_log(EV_ALLOC,
+              alloc_seq | ((uint64_t)alloc_cache_tag << 32),
+              ((uint64_t)kind << 32) | gfp, size);
     if (fail)
         return NULL;
     ptr = calloc(1, size);
@@ -455,12 +463,28 @@ void __bitmap_clear(unsigned long *map, unsigned int start, int len)
     }
 }
 
-/* kmalloc buckets and IDA bitmap allocation. */
+/* kmalloc buckets and IDA bitmap allocation.  Distinct host cookies let the
+ * event stream compare the exact type/bucket identity selected by each target,
+ * not merely the size/gfp/ordinal of the consequent allocation.
+ */
+static int kmalloc_cache_cookies[2][14];
 void *kmalloc_caches[2][14];
 void *__kmalloc_cache_noprof(void *cache, gfp_t gfp, size_t size)
 {
-    void *ptr = model_alloc(size, gfp, 2);
-    (void)cache;
+    unsigned int tag = 255;
+    unsigned int type;
+    unsigned int bucket;
+    void *ptr;
+
+    for (type = 0; type < 2; type++) {
+        for (bucket = 0; bucket < 14; bucket++) {
+            if (cache == kmalloc_caches[type][bucket])
+                tag = 1 + type * 14 + bucket;
+        }
+    }
+    alloc_cache_tag = tag;
+    ptr = model_alloc(size, gfp, 2);
+    alloc_cache_tag = 0;
     return ptr;
 }
 void kfree(const void *ptr)
@@ -1418,7 +1442,7 @@ int main(void)
     for (i = 0; i < 2; i++) {
         int j;
         for (j = 0; j < 14; j++)
-            kmalloc_caches[i][j] = &cache_cookie;
+            kmalloc_caches[i][j] = &kmalloc_cache_cookies[i][j];
     }
 
     for (i = 0; i < (int)(sizeof(cases) / sizeof(cases[0])); i++) {

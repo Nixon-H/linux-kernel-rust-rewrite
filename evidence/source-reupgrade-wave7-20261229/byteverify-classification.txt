@@ -41,7 +41,8 @@ Adjudicated divergence classes
    the corresponding sites.  Consequently static relocation counts for
    __kmalloc_cache_noprof/kmalloc_caches are 1/1 in the oracle and 3/3 in Rust.
    The clone itself is representation noise under the established interface
-   rule; the dynamic allocation event sequence is exact in the differential.
+   rule; the dynamic allocation event sequence, including kmalloc cache
+   type/bucket identity, is exact in the differential.
 3. GCC shares some equivalent loop-edge extern calls in machine code while
    rustc/LLVM duplicates or tail-duplicates them.  Static relocation counts
    therefore differ for _raw_spin_lock_irqsave (4 vs 5), xas_find (1 vs 2),
