@@ -1,0 +1,32 @@
+wave7 manifest consistency core
+================================
+HEAD rows: 26666
+current rows: 26666
+row-count invariant: PASS
+artifact-path sets equal: True
+changed artifact rows: kernel-rust/lib/bcd.c.rs,kernel-rust/lib/check_signature.c.rs,kernel-rust/lib/clz_ctz.c.rs,kernel-rust/lib/idr.c.rs
+exactly intended artifact rows changed: PASS
+top-level changed fields: artifacts,summary
+control files unchanged: PASS
+deleted/control/boundary metadata unchanged: PASS
+summary fields changed: paradigm_rollup,rollup_note
+summary rollup delta: {'object-level-transcription': -4, 'source-level-genuine-validated': 4, 'source-level-rust': 0, 'source-level-rust-unvalidated': 0}
+summary rollup delta exactly +4 genuine/-4 object-level: PASS
+duplicate artifact paths: 0
+canonical artifacts present: 26666/26666
+canonical sha256 mismatches: 0
+canonical unreadable files: 0
+canonical existence/hash invariant: PASS
+tree sync kernel-rust/lib/bcd.c.rs -> /home/nixon/kernel-build-env/tree/lib/bcd_rust.rs: MATCH sha256=5a9d20d2937a1e133da6c0d91ea397c6fba843bd3a9ce0710e6d46e6a352b2c5
+tree sync kernel-rust/lib/check_signature.c.rs -> /home/nixon/kernel-build-env/tree/lib/check_signature_rust.rs: MATCH sha256=8c20b521f18f421b6e05816f4859ff7afd5997b865f0e3dba084e671b2b0b1ac
+tree sync kernel-rust/lib/clz_ctz.c.rs -> /home/nixon/kernel-build-env/tree/lib/clz_ctz_rust.rs: MATCH sha256=29a24d74019ab02c1d3b366b179c009c9dcebd467171cd0c801819cb724701d5
+tree sync kernel-rust/lib/idr.c.rs -> /home/nixon/kernel-build-env/tree/lib/idr_rust.rs: MATCH sha256=596623aeb6997dc4a0cf59f095a3261eceafafba541fee72b07fe6ba9cbc0ea2
+tree sync invariant: PASS
+post-wave export-order scan: export-order scan: scanned=222 comparable=100 matches=70 mismatches=30 order_only=29 count_or_name=1
+wave-row export-order mismatches: 0
+wave-row export-order invariant: PASS
+direct wave export metadata: idr 13/13 order/license raw bytes MATCH (4 GPL + 9 plain); bcd 2/2 MATCH; check_signature 1/1 MATCH; clz_ctz 4/4 MATCH
+full reconstruction audit: status=PASS artifacts=726/726 components=3/3 controls=137/137 deletions=712/712 boundary=2/2 errors=0
+observed patch failures exactly expected: PASS
+full reconstruction invariant: PASS
+scope note: cheap manifest invariants plus the full reconstruction-copy audit both passed for this wave; coverage-only artifacts remain non-integrated oracle/inventory material by design

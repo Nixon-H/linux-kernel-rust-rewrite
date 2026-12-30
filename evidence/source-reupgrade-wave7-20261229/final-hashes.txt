@@ -1,0 +1,25 @@
+wave7 final artifact/runtime hashes
+canonical sources:
+596623aeb6997dc4a0cf59f095a3261eceafafba541fee72b07fe6ba9cbc0ea2  kernel-rust/lib/idr.c.rs
+5a9d20d2937a1e133da6c0d91ea397c6fba843bd3a9ce0710e6d46e6a352b2c5  kernel-rust/lib/bcd.c.rs
+8c20b521f18f421b6e05816f4859ff7afd5997b865f0e3dba084e671b2b0b1ac  kernel-rust/lib/check_signature.c.rs
+29a24d74019ab02c1d3b366b179c009c9dcebd467171cd0c801819cb724701d5  kernel-rust/lib/clz_ctz.c.rs
+standalone genuine objects used by host differentials:
+a14c79b773e10f6bf72ef0d2bcac7c21221ead65a64573fcc464b802f09a146d  /tmp/idr-differential-repro-final2/compile/idr.c.o
+8bbb329dbf83b06a3f7aeaf819411a260cfa3f8ad7beab80f37ca033f272efe3  /tmp/tiny-differential-repro-final/rust/bcd.c.o
+55c6f76c76f5e160bff6bd2186de2419c13bd2847661e3988e61648afe7987fb  /tmp/tiny-differential-repro-final/rust/check_signature.c.o
+067d978365ed6a18a8e3590100de54eec10c33e2eab351cff8b94daef1efe49c  /tmp/tiny-differential-repro-final/rust/clz_ctz.c.o
+integrated objects:
+11a1ec9a48695d47d567fffb39c8620426f4a691331f060a6d132d1469657ea1  /home/nixon/kernel-build-env/build/lib/idr_rust.o
+87378348147dc7086a793a63893231c8ce94e495a872c6b66032a8fb5985508c  /home/nixon/kernel-build-env/build/lib/bcd_rust.o
+1c9c6322baa5697fc82ee8824775ffd60133567283d11bc921d3fbb1f240cd0c  /home/nixon/kernel-build-env/build/lib/clz_ctz_rust.o
+check_signature integrated object: absent because CONFIG_CHECK_SIGNATURE is unset
+kernel:
+0c13322d9acb0126f1fe40ee883c668d090cd7364657410c35c3aba0d862eb5b  /home/nixon/kernel-build-env/build/arch/x86/boot/bzImage
+8df426bf7763bef2484250febd04a4ec3e1fe1efe06bd67f887a54aa7b1a5737  /home/nixon/kernel-build-env/build/vmlinux
+9a8daafa517be4c9983f63d74fb7d2cf63dc56485e68dd5917fb84c0269c17e7  /home/nixon/kernel-build-env/build/.config
+oracle objects:
+ef083f0362976596106df1d075f2a136542840bfd8621ac01d5380d7581a82cd  evidence/source-reupgrade-wave7-20261229/oracle-objects/idr.o
+541c75ccc2f5c98563eebc6be386cd952e78bac5f261efccbde4d733b95a5bb3  evidence/source-reupgrade-wave7-20261229/oracle-objects/bcd.o
+c607d4f7051760226478c1a57a61a8e479a0aa0a733cc978a6e3434c9a2d7caf  evidence/source-reupgrade-wave7-20261229/oracle-objects/check_signature.o
+cc8b8c1184d2ee2e1230d001ea1cf45d460280e28ef6010b9b30d11d007c3434  evidence/source-reupgrade-wave7-20261229/oracle-objects/clz_ctz.o

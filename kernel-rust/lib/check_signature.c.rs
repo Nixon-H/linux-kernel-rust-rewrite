@@ -1,50 +1,75 @@
 // SPDX-License-Identifier: GPL-2.0
-//! fs/check_signature — byte-exact object-level Rust transcription.
+//! Genuine source-level Rust port of Linux 7.3.7 `lib/check_signature.c`.
 //!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+//! The implementation performs the same byte-at-a-time MMIO/signature comparison
+//! as upstream, including C's post-decrement loop control and bytewise pointer
+//! advancement.  `readb()` is a volatile byte load in the active x86
+//! configuration.  Compiler-generated `.discard.addressable` export metadata is
+//! dead link-discarded data and is intentionally not reproduced.
+//!
+//! Active-configuration note: `CONFIG_CHECK_SIGNATURE` is not selected in the
+//! validated x86-64 kernel, so this unit is not linked into the boot image.
+//! Its validation claim is compile/interface/host-differential only; that is
+//! deliberately distinguished from the boot-linked bcd conversion.
 
+use kernel::ffi::{c_int, c_uchar, c_void};
+use kernel::prelude::*;
+
+/// Compare `length` bytes of memory-mapped I/O space with a signature.
+///
+/// Returns one on a complete match and zero on the first mismatch, exactly as
+/// upstream.  A zero length matches vacuously.  Negative lengths are outside
+/// the useful caller contract; the arithmetic is wrapping so this Rust object
+/// introduces no overflow-check panic path even on that C-undefined edge.
+///
+/// # Safety
+///
+/// Upstream ABI contract: `io_addr` must be a valid ioremap-derived byte
+/// address for every byte read, and `signature` must be valid for the same
+/// number of bytes actually read.  The caller is responsible for the lifetime
+/// and mapping properties of both regions.
+#[export]
+pub(crate) unsafe extern "C" fn check_signature(
+    io_addr: *const c_void,
+    signature: *const c_uchar,
+    length: c_int,
+) -> c_int {
+    let mut remaining = length;
+    let mut io = io_addr.cast::<c_uchar>();
+    let mut sig = signature;
+
+    loop {
+        let condition = remaining;
+        remaining = remaining.wrapping_sub(1);
+        if condition == 0 {
+            return 1;
+        }
+
+        // SAFETY: the caller supplies valid MMIO/signature storage for each
+        // iteration reached.  The MMIO side is volatile; the signature side is
+        // the ordinary upstream byte load.
+        let io_byte = unsafe { core::ptr::read_volatile(io) };
+        let sig_byte = unsafe { core::ptr::read(sig) };
+        if io_byte != sig_byte {
+            return 0;
+        }
+        io = io.wrapping_add(1);
+        sig = sig.wrapping_add(1);
+    }
+}
+
+// One plain upstream EXPORT_SYMBOL record.  The assembly item is link metadata
+// only, not translated control flow.
+#[cfg(target_pointer_width = "64")]
 core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".globl check_signature",
-    ".type check_signature,@function",
-    "check_signature:",
-    ".size check_signature,0x25",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x89,0xd2,0x31,0xc0,0x48,0x8d,0x0c,0x07,0x48,0x39,0xd0,0x74",
-    ".byte 0x0e,0x8a,0x09,0x48,0xff,0xc0,0x38,0x4c,0x06,0xff,0x74,0xec,0x31,0xc0,0xc3,0xb8",
-    ".byte 0x01,0x00,0x00,0x00,0xc3",
-    ".popsection",
+    ".section \".export_symbol\", \"a\"",
+    "__export_symbol_check_signature:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad check_signature",
+    ".previous",
 );
 
+#[cfg(not(target_pointer_width = "64"))]
 core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
-    "__export_symbol_check_signature:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,check_signature+0x0",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_check_signature_39,@object",
-    "__UNIQUE_ID_addressable_check_signature_39:",
-    ".size __UNIQUE_ID_addressable_check_signature_39,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,check_signature+0x0",
-    ".popsection",
+    ".section \".export_symbol\", \"a\"",
+    "__export_symbol_check_signature:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long check_signature",
+    ".previous",
 );

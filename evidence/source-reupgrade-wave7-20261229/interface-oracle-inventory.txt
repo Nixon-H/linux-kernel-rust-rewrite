@@ -1,0 +1,142 @@
+== oracle symbols ==
+0000000000000090 r __export_symbol_ida_alloc_range
+00000000000000c0 r __export_symbol_ida_destroy
+00000000000000a0 r __export_symbol_ida_find_first_range
+00000000000000b0 r __export_symbol_ida_free
+0000000000000010 r __export_symbol_idr_alloc
+0000000000000020 r __export_symbol_idr_alloc_cyclic
+0000000000000000 r __export_symbol_idr_alloc_u32
+0000000000000040 r __export_symbol_idr_find
+0000000000000050 r __export_symbol_idr_for_each
+0000000000000070 r __export_symbol_idr_get_next
+0000000000000060 r __export_symbol_idr_get_next_ul
+0000000000000030 r __export_symbol_idr_remove
+0000000000000080 r __export_symbol_idr_replace
+                 U _find_first_bit
+                 U _find_first_zero_bit
+                 U _find_next_bit
+                 U _find_next_zero_bit
+0000000000000700 T ida_alloc_range
+00000000000005d0 T ida_destroy
+00000000000003b0 T ida_find_first_range
+00000000000004b0 T ida_free
+00000000000000a0 T idr_alloc
+00000000000000e0 T idr_alloc_cyclic
+0000000000000000 T idr_alloc_u32
+0000000000000000 a idr.c
+0000000000000190 T idr_find
+00000000000001a0 T idr_for_each
+                 U idr_get_free
+0000000000000300 T idr_get_next
+0000000000000240 T idr_get_next_ul
+0000000000000170 T idr_remove
+0000000000000330 T idr_replace
+                 U kfree
+                 U __kmalloc_cache_noprof
+                 U kmalloc_caches
+00000000000005a0 t _kzalloc_noprof.constprop.0
+                 U radix_tree_delete_item
+                 U radix_tree_iter_replace
+                 U radix_tree_iter_tag_clear
+                 U __radix_tree_lookup
+                 U radix_tree_lookup
+                 U radix_tree_next_chunk
+                 U __radix_tree_replace
+                 U radix_tree_tag_get
+                 U _raw_spin_lock_irqsave
+                 U _raw_spin_unlock_irqrestore
+0000000000000018 d __UNIQUE_ID_addressable_ida_alloc_range_223
+0000000000000000 d __UNIQUE_ID_addressable_ida_destroy_226
+0000000000000010 d __UNIQUE_ID_addressable_ida_find_first_range_224
+0000000000000008 d __UNIQUE_ID_addressable_ida_free_225
+0000000000000058 d __UNIQUE_ID_addressable_idr_alloc_211
+0000000000000050 d __UNIQUE_ID_addressable_idr_alloc_cyclic_212
+0000000000000060 d __UNIQUE_ID_addressable_idr_alloc_u32_210
+0000000000000040 d __UNIQUE_ID_addressable_idr_find_214
+0000000000000038 d __UNIQUE_ID_addressable_idr_for_each_217
+0000000000000028 d __UNIQUE_ID_addressable_idr_get_next_221
+0000000000000030 d __UNIQUE_ID_addressable_idr_get_next_ul_220
+0000000000000048 d __UNIQUE_ID_addressable_idr_remove_213
+0000000000000020 d __UNIQUE_ID_addressable_idr_replace_222
+                 U xa_find
+                 U xas_clear_mark
+                 U xas_find
+                 U xas_find_marked
+                 U xas_load
+                 U xas_nomem
+                 U xas_set_mark
+                 U xas_store
+== oracle undefined ==
+                 U _find_first_bit
+                 U _find_first_zero_bit
+                 U _find_next_bit
+                 U _find_next_zero_bit
+                 U idr_get_free
+                 U kfree
+                 U __kmalloc_cache_noprof
+                 U kmalloc_caches
+                 U radix_tree_delete_item
+                 U radix_tree_iter_replace
+                 U radix_tree_iter_tag_clear
+                 U __radix_tree_lookup
+                 U radix_tree_lookup
+                 U radix_tree_next_chunk
+                 U __radix_tree_replace
+                 U radix_tree_tag_get
+                 U _raw_spin_lock_irqsave
+                 U _raw_spin_unlock_irqrestore
+                 U xa_find
+                 U xas_clear_mark
+                 U xas_find
+                 U xas_find_marked
+                 U xas_load
+                 U xas_nomem
+                 U xas_set_mark
+                 U xas_store
+== export section ==
+
+Hex dump of section '.export_symbol':
+ NOTE: This section has relocations against it, but these have NOT been applied to this dump.
+  0x00000000 47504c00 00000000 00000000 00000000 GPL.............
+  0x00000010 47504c00 00000000 00000000 00000000 GPL.............
+  0x00000020 00000000 00000000 00000000 00000000 ................
+  0x00000030 47504c00 00000000 00000000 00000000 GPL.............
+  0x00000040 47504c00 00000000 00000000 00000000 GPL.............
+  0x00000050 00000000 00000000 00000000 00000000 ................
+  0x00000060 00000000 00000000 00000000 00000000 ................
+  0x00000070 00000000 00000000 00000000 00000000 ................
+  0x00000080 00000000 00000000 00000000 00000000 ................
+  0x00000090 00000000 00000000 00000000 00000000 ................
+  0x000000a0 00000000 00000000 00000000 00000000 ................
+  0x000000b0 00000000 00000000 00000000 00000000 ................
+  0x000000c0 00000000 00000000 00000000 00000000 ................
+
+== export relocations ==
+Relocation section '.rela.export_symbol' at offset 0x1bd8 contains 13 entries:
+  Offset          Info           Type           Sym. Value    Sym. Name + Addend
+000000000008  001d00000001 R_X86_64_64       0000000000000000 idr_alloc_u32 + 0
+000000000018  001e00000001 R_X86_64_64       00000000000000a0 idr_alloc + 0
+000000000028  001f00000001 R_X86_64_64       00000000000000e0 idr_alloc_cyclic + 0
+000000000038  002000000001 R_X86_64_64       0000000000000170 idr_remove + 0
+000000000048  002100000001 R_X86_64_64       0000000000000190 idr_find + 0
+000000000058  002200000001 R_X86_64_64       00000000000001a0 idr_for_each + 0
+000000000068  002300000001 R_X86_64_64       0000000000000240 idr_get_next_ul + 0
+000000000078  002400000001 R_X86_64_64       0000000000000300 idr_get_next + 0
+000000000088  002500000001 R_X86_64_64       0000000000000330 idr_replace + 0
+000000000098  002600000001 R_X86_64_64       0000000000000700 ida_alloc_range + 0
+0000000000a8  002700000001 R_X86_64_64       00000000000003b0 ida_find_first_range + 0
+0000000000b8  002800000001 R_X86_64_64       00000000000004b0 ida_free + 0
+0000000000c8  002900000001 R_X86_64_64       00000000000005d0 ida_destroy + 0
+
+Relocation section '.rela.discard.addressable' at offset 0x1d10 contains 13 entries:
+  Offset          Info           Type           Sym. Value    Sym. Name + Addend
+000000000000  002900000001 R_X86_64_64       00000000000005d0 ida_destroy + 0
+000000000008  002800000001 R_X86_64_64       00000000000004b0 ida_free + 0
+000000000010  002700000001 R_X86_64_64       00000000000003b0 ida_find_first_range + 0
+000000000018  002600000001 R_X86_64_64       0000000000000700 ida_alloc_range + 0
+000000000020  002500000001 R_X86_64_64       0000000000000330 idr_replace + 0
+000000000028  002400000001 R_X86_64_64       0000000000000300 idr_get_next + 0
+000000000030  002300000001 R_X86_64_64       0000000000000240 idr_get_next_ul + 0
+000000000038  002200000001 R_X86_64_64       00000000000001a0 idr_for_each + 0
+== archive membership ==
+/home/nixon/kernel-build-env/build/lib/idr_rust.o

@@ -1,89 +1,69 @@
-// SPDX-License-Identifier: GPL-2.0
-//! fs/clz_ctz — byte-exact object-level Rust transcription.
+// SPDX-License-Identifier: GPL-2.0-only
+//! Genuine source-level Rust port of Linux 7.3.7 `lib/clz_ctz.c`.
 //!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+//! These functions implement the compiler-runtime count-leading/trailing-zero
+//! operations through the same bit-number semantics as upstream `__ffs()`,
+//! `fls()`, `fls64()`, and `__ffs64()` in the active x86-64 configuration.
+//! Rust's defined zero-input results also match the realized x86 oracle behavior
+//! (32 or 64 as appropriate); callers still have no portable upstream guarantee
+//! for zero inputs.  The small assembly item below is linkage metadata only:
+//! it creates weak aliases to the private Rust implementations because the
+//! validated kernel rustc invocation does not enable Rust's unstable `linkage`
+//! feature.  No algorithmic machine-code payload is embedded.  Dead
+//! `.discard.addressable` compiler metadata is intentionally not reproduced.
 
+use kernel::ffi::c_int;
+
+extern "C" fn ctzsi2_impl(val: c_int) -> c_int {
+    // Upstream delegates to x86 `__ffs()` after sign-extending the int to a
+    // long; the oracle consequently returns 64 for zero even though zero is
+    // outside the portable __ffs contract.  For every nonzero input the high
+    // sign-extension bits do not change the trailing-zero count.
+    ((val as i64) as u64).trailing_zeros() as c_int
+}
+
+extern "C" fn clzsi2_impl(val: c_int) -> c_int {
+    (val as u32).leading_zeros() as c_int
+}
+
+extern "C" fn clzdi2_impl(val: u64) -> c_int {
+    val.leading_zeros() as c_int
+}
+
+extern "C" fn ctzdi2_impl(val: u64) -> c_int {
+    val.trailing_zeros() as c_int
+}
+
+// Weak linkage is part of the upstream object boundary: architecture-specific
+// objects may override these compiler-runtime functions.  `sym` references the
+// private Rust implementations directly, so there are no extra exact-name
+// global implementation symbols.
 core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".weak __ctzsi2",
-    ".type __ctzsi2,@function",
-    "__ctzsi2:",
-    ".size __ctzsi2,0xd",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x63,0xc7,0xf3,0x48,0x0f,0xbc,0xc0,0xc3,0x0f,0x1f,0x00",
-    ".weak __ctzdi2",
-    ".type __ctzdi2,@function",
-    "__ctzdi2:",
-    ".size __ctzdi2,0xa",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0xf3,0x48,0x0f,0xbc,0xc7,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
-    ".weak __clzsi2",
-    ".type __clzsi2,@function",
-    "__clzsi2:",
-    ".size __clzsi2,0x12",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0x1f,0x00,0x00,0x00,0x83,0xca,0xff,0x0f,0xbd,0xd7,0x29",
-    ".byte 0xd0,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
-    ".weak __clzdi2",
-    ".type __clzdi2,@function",
-    "__clzdi2:",
-    ".size __clzdi2,0x13",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0x3f,0x00,0x00,0x00,0x83,0xca,0xff,0x48,0x0f,0xbd,0xd7",
-    ".byte 0x29,0xd0,0xc3",
-    ".popsection",
+    ".weak __ctzsi2", ".set __ctzsi2, {}",
+    ".weak __clzsi2", ".set __clzsi2, {}",
+    ".weak __clzdi2", ".set __clzdi2, {}",
+    ".weak __ctzdi2", ".set __ctzdi2, {}",
+    sym ctzsi2_impl, sym clzsi2_impl, sym clzdi2_impl, sym ctzdi2_impl,
 );
 
+// Upstream export order, all plain EXPORT_SYMBOL records.  One assembly item
+// preserves order; like the weak aliases this is object/link metadata only.
+#[cfg(target_pointer_width = "64")]
 core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
+    ".section \".export_symbol\", \"a\"",
+    "__export_symbol___ctzsi2:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad __ctzsi2",
+    "__export_symbol___clzsi2:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad __clzsi2",
+    "__export_symbol___clzdi2:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad __clzdi2",
+    "__export_symbol___ctzdi2:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad __ctzdi2",
+    ".previous",
 );
 
+#[cfg(not(target_pointer_width = "64"))]
 core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
-    "__export_symbol___ctzsi2:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___clzsi2:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___clzdi2:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___ctzdi2:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,__ctzsi2+0x0",
-    ".reloc 0x18,R_X86_64_64,__clzsi2+0x0",
-    ".reloc 0x28,R_X86_64_64,__clzdi2+0x0",
-    ".reloc 0x38,R_X86_64_64,__ctzdi2+0x0",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable___ctzdi2_5,@object",
-    "__UNIQUE_ID_addressable___ctzdi2_5:",
-    ".size __UNIQUE_ID_addressable___ctzdi2_5,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___clzdi2_4,@object",
-    "__UNIQUE_ID_addressable___clzdi2_4:",
-    ".size __UNIQUE_ID_addressable___clzdi2_4,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___clzsi2_3,@object",
-    "__UNIQUE_ID_addressable___clzsi2_3:",
-    ".size __UNIQUE_ID_addressable___clzsi2_3,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___ctzsi2_2,@object",
-    "__UNIQUE_ID_addressable___ctzsi2_2:",
-    ".size __UNIQUE_ID_addressable___ctzsi2_2,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,__ctzdi2+0x0",
-    ".reloc 0x8,R_X86_64_64,__clzdi2+0x0",
-    ".reloc 0x10,R_X86_64_64,__clzsi2+0x0",
-    ".reloc 0x18,R_X86_64_64,__ctzsi2+0x0",
-    ".popsection",
+    ".section \".export_symbol\", \"a\"",
+    "__export_symbol___ctzsi2:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long __ctzsi2",
+    "__export_symbol___clzsi2:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long __clzsi2",
+    "__export_symbol___clzdi2:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long __clzdi2",
+    "__export_symbol___ctzdi2:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long __ctzdi2",
+    ".previous",
 );

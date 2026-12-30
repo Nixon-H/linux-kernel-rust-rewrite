@@ -1,0 +1,58 @@
+wave-7 tiny-unit byteverify/divergence adjudication
+==================================================
+
+Scope
+-----
+- lib/bcd.c: active and linked in the validated x86-64 kernel
+- lib/check_signature.c: not linked; CONFIG_CHECK_SIGNATURE is absent/unset in
+  the active x86-64 config.  It is selectable only by the 32-bit TS5500 platform
+  path in this tree (arch/x86/Kconfig inside the X86_32 section).
+- lib/clz_ctz.c: active and linked; weak compiler-runtime symbols are required
+  even though normal kernel source does not call them directly
+
+Exact metadata and interface facts
+----------------------------------
+- All three units have zero semantic defined/undefined interface mismatches in
+  oracle_interface_diff (match=true), including weak binding equality for all
+  four clz_ctz compiler-runtime symbols.
+- All .export_symbol sections are byte-exact oracle vs genuine Rust:
+  * bcd: 32 bytes, sha256 66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925
+  * check_signature: 16 bytes, sha256 374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb
+  * clz_ctz: 64 bytes, sha256 f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b
+- For the two linked units, standalone and integrated genuine .text are
+  byte-identical, so the host differential tested the exact runtime machine
+  code:
+  * bcd .text: 44 bytes, sha256 25ba928be5ad8b1b4b1d8da9e7fdc714f604d4ea98f5a9164c88ddc3333c594c
+  * clz_ctz .text: 63 bytes, sha256 af13984059ec3c95b07ce10f17c8cab817e3e7d5e3c55efbacca9ceb65cec18a
+
+Representation divergence
+-------------------------
+- GCC and rustc/LLVM select different but behaviorally validated arithmetic
+  and bit-scan instruction sequences.  Oracle/Rust .text sizes are bcd 57/44,
+  check_signature 37/38, and clz_ctz 83/63 bytes.  This is expected genuine-port
+  compiler representation, not transcription.
+- The oracle-only `.discard.addressable` sections are dead link-discarded export
+  macro metadata and are intentionally omitted, as in the larger units.
+- clz_ctz contains private rustc-mangled LOCAL implementation symbols because
+  the stable kernel rustc invocation cannot spell weak linkage directly.  Weak
+  exact-name aliases (`W __ctzsi2`, `W __clzsi2`, `W __clzdi2`, `W __ctzdi2`)
+  are the public object boundary; the extra private locals are compiler
+  representation noise and are not flagged by the semantic interface audit.
+
+Differential finding corrected
+------------------------------
+The first tiny differential run exposed a genuine zero-input mismatch in the
+initial clz_ctz implementation: oracle __ctzsi2(0)=64, Rust=32.  The cause was
+the x86 __ffs composition: the int argument is sign-extended to a long before
+the 64-bit trailing-zero operation, so the realized oracle edge result is 64
+for zero even though zero is outside the portable contract.  The implementation
+was corrected to preserve that x86 behavior, and the final harness passes all
+3,119,767 comparisons with zero mismatches.
+
+Hard negative checks
+--------------------
+- zero undefined externs in every tiny Rust object
+- zero panic/core overflow/unwrap references
+- zero production rust_helper_* references
+- zero missing or extra exported functions
+- zero export order/license differences

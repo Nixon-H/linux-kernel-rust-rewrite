@@ -1,0 +1,19 @@
+wave-7 oracle provenance
+========================
+
+The oracle objects are the GCC 14.2.0 objects present in the preserved pre-wave
+migration build before the wave's genuine sources were tree-synced and rebuilt.
+They are byte-stable oracle material only; none is a selected implementation
+member in the final kernel archives.  Active config sha256:
+9a8daafa517be4c9983f63d74fb7d2cf63dc56485e68dd5917fb84c0269c17e7.
+
+ef083f0362976596106df1d075f2a136542840bfd8621ac01d5380d7581a82cd  oracle-objects/idr.o (8856 bytes)
+541c75ccc2f5c98563eebc6be386cd952e78bac5f261efccbde4d733b95a5bb3  oracle-objects/bcd.o (1688 bytes)
+c607d4f7051760226478c1a57a61a8e479a0aa0a733cc978a6e3434c9a2d7caf  oracle-objects/check_signature.o (1488 bytes)
+cc8b8c1184d2ee2e1230d001ea1cf45d460280e28ef6010b9b30d11d007c3434  oracle-objects/clz_ctz.o (2128 bytes)
+
+Pre-wave byte-transcription artifacts archived for comparison:
+8c84496b638d3a391ca387c46e373d1cd5d61d47347beea3dd33e1d1f2bcb29a  pretranscription-idr.c.rs
+df6e0c9916bcde7befc28858b005d2fa2800ce36d4481ca05b7d792c6994d80e  pretranscription-bcd.c.rs
+82acb4612c372184e6799273636d26dda3efdeb779b73af9eb9d93f7fe0df8cc  pretranscription-check_signature.c.rs
+7a3bae9af8dacb67145677f9bc2fb2e8b4e039bdaf636cd7657123be63175540  pretranscription-clz_ctz.c.rs

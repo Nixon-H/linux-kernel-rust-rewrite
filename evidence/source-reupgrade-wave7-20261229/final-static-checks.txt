@@ -1,0 +1,65 @@
+wave7 final static checks
+==idr /home/nixon/kernel-build-env/build/lib/idr_rust.o
+undefined-count 26
+panic-refs
+none
+rust-helper-refs
+none
+weak-public
+none
+global-public
+0000000000000000 T ida_alloc_range
+0000000000000419 T ida_destroy
+000000000000051f T ida_find_first_range
+000000000000061a T ida_free
+0000000000000710 T idr_alloc
+0000000000000745 T idr_alloc_cyclic
+00000000000007c9 T idr_alloc_u32
+000000000000087c T idr_find
+000000000000088b T idr_for_each
+000000000000096c T idr_get_next
+00000000000009a2 T idr_get_next_ul
+0000000000000aa0 T idr_remove
+0000000000000ab1 T idr_replace
+==bcd /home/nixon/kernel-build-env/build/lib/bcd_rust.o
+undefined-count 0
+panic-refs
+none
+rust-helper-refs
+none
+weak-public
+none
+global-public
+0000000000000000 T _bcd2bin
+0000000000000014 T _bin2bcd
+==clz_ctz /home/nixon/kernel-build-env/build/lib/clz_ctz_rust.o
+undefined-count 0
+panic-refs
+none
+rust-helper-refs
+none
+weak-public
+0000000000000000 W __clzdi2
+0000000000000011 W __clzsi2
+0000000000000021 W __ctzdi2
+000000000000002f W __ctzsi2
+global-public
+none
+==check_signature /tmp/tiny-differential-repro-final/rust/check_signature.c.o
+undefined-count 0
+panic-refs
+none
+rust-helper-refs
+none
+weak-public
+none
+global-public
+0000000000000000 T check_signature
+==interface-json-match
+interface-idr-standalone.json True
+interface-bcd-standalone.json True
+interface-check_signature-standalone.json True
+interface-clz_ctz-standalone.json True
+interface-idr-integrated.json True
+interface-bcd-integrated.json True
+interface-clz_ctz-integrated.json True

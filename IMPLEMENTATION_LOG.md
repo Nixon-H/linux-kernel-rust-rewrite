@@ -5421,3 +5421,292 @@ xarray contention beyond the quick/soak population workload, broad production
 consumer stress, fault-injection outside the harness classes, and performance
 parity are not claimed.  The host differential harness is sequential and
 deterministic; it is not a formal memory-model proof.
+
+## 2026-12-30 — Source-level re-upgrade wave 7: idr plus tiny watchlist
+
+Wave 7 converts four more explicit byte-exact object transcriptions to genuine
+source-level Rust:
+
+- `lib/idr.c` — the primary watchlist target, including the complete IDR/IDA
+  public interface and its xarray/radix-tree composition
+- `lib/bcd.c` — active linked tiny arithmetic unit
+- `lib/check_signature.c` — tiny MMIO comparison unit, honestly classified as
+  config-inactive in the validated x86-64 population
+- `lib/clz_ctz.c` — active linked weak compiler-runtime bit-count unit
+
+This stays within the wave cap of one substantial unit plus at most three tiny
+units.  The active population remains x86-64 Linux 7.3.7, GCC 14.2.0 C oracle
+objects, rustc 1.100.1, little-endian LP64 types, `CONFIG_XARRAY_MULTI=y`,
+`CONFIG_TEST_IDA=y`, `CONFIG_BASE_SMALL` unset (64 xarray/radix slots),
+`XA_DEBUG` unset, `CONFIG_BUG` unset, lockdep/prove-RCU disabled,
+`CONFIG_PREEMPT_COUNT=y`, and `.config` sha256
+`9a8daafa517be4c9983f63d74fb7d2cf63dc56485e68dd5917fb84c0269c17e7`.
+`CONFIG_CHECK_SIGNATURE` is absent; in this tree it is selectable through the
+32-bit TS5500 platform path, not by the validated x86-64 configuration.
+
+Final canonical source hashes are:
+
+- `kernel-rust/lib/idr.c.rs` (46,955 bytes) sha256
+  `596623aeb6997dc4a0cf59f095a3261eceafafba541fee72b07fe6ba9cbc0ea2`
+- `kernel-rust/lib/bcd.c.rs` sha256
+  `5a9d20d2937a1e133da6c0d91ea397c6fba843bd3a9ce0710e6d46e6a352b2c5`
+- `kernel-rust/lib/check_signature.c.rs` sha256
+  `8c20b521f18f421b6e05816f4859ff7afd5997b865f0e3dba084e671b2b0b1ac`
+- `kernel-rust/lib/clz_ctz.c.rs` sha256
+  `29a24d74019ab02c1d3b366b179c009c9dcebd467171cd0c801819cb724701d5`
+
+The migration-tree copies `lib/idr_rust.rs`, `lib/bcd_rust.rs`,
+`lib/check_signature_rust.rs`, and `lib/clz_ctz_rust.rs` are byte-identical
+(`tree-sync-sha256.txt`).  `idr_rust.o` is the selected IDR implementation
+member of `lib/lib.a`; `bcd_rust.o` and `clz_ctz_rust.o` are the selected
+members of `lib/built-in.a` and the top-level built-in archive.  The retained
+GCC objects are oracle files outside those memberships.  No
+`check_signature_rust.o` is produced or linked because the config symbol is
+unset (`archive-membership.txt`).
+
+### Implementation fidelity
+
+`lib/idr` is a genuine Rust implementation of the upstream algorithms rather
+than machine-code payload transcription.  It implements the radix compatibility
+layer needed by IDR, the full IDR allocation/lookup/iteration/replacement
+surface, and the complete IDA scan/allocation/free/destroy machinery.  The
+semantically sensitive pieces implemented and validated include radix index
+base subtraction and internal-entry rejection; bottom-up iteration tag/state
+movement; preload ownership; lock/unlock irqsave ordering; RCU dereference and
+volatile publication; radix/xarray node iteration; signed and unsigned range
+boundaries including `INT_MAX` and exclusive `end=0`; cyclic cursor wrap and
+retry; IDR iteration restart/next-index behavior; `idr_replace` insertion and
+free-notification composition; IDA value entries versus bitmap allocations;
+value-to-bitmap promotion; full-bitmap advancement through the upstream
+`goto next` scan shape; `xas_nomem` drop-lock/retry behavior; preallocation
+ownership including conditional `kfree(alloc)`; allocation-failure persistence;
+and `ida_find_first_range` present-bit scanning.
+
+The execution environment is direct rather than helper-mediated.  The object
+uses the production bindgen layout types, exact x86 atomic bitmap asm memory
+operands, volatile single-copy RCU/root accesses, xarray bit position rules
+matching the active config, the real `_find_*bit` extern scans, kernel kmalloc
+cache composition, `kfree`, `_raw_spin_lock_irqsave`/
+`_raw_spin_unlock_irqrestore`, and the genuine xarray/radix exported externs.
+There are zero production `rust_helper_*` references and zero panic/core
+overflow/unwrap references.  Arithmetic that can wrap in upstream C uses
+explicit wrapping or widened arithmetic; arithmetic protected by representation
+invariants is not blindly transformed.  `WARN*` correctly compiles to condition
+evaluation only under `CONFIG_BUG=n`; no spurious warning extern or diagnostic
+path is introduced.
+
+The tiny units are likewise genuine implementations.  `_bin2bcd` preserves the
+upstream `val * 103 >> 10` approximation and unsigned wrap behavior rather than
+substituting division.  `check_signature` performs volatile bytewise MMIO loads
+with the upstream post-decrement loop shape.  `clz_ctz` implements the bit-count
+logic in private Rust functions and uses assembly only for weak-alias linkage
+metadata (`sym` references), because the validated kernel rustc feature allow
+list does not include unstable `linkage`; no algorithmic machine-code payload
+is embedded.  The weak public symbols remain the exact object boundary and can
+still be overridden by architecture objects in configurations that provide one.
+
+### Interface, localization, and export metadata
+
+All final standalone compiles through `tools/compile_genuine_port.py` are
+warning-free.  Standalone and integrated `oracle_interface_diff.py` results are
+`match=true` for every linked unit; standalone `check_signature` also matches.
+There are zero missing/extra semantic defined symbols, zero missing/extra
+undefined symbols, zero binding mismatches, and zero shim contamination.  The
+IDR undefined surface is exactly the oracle's 26 execution-environment symbols
+(bitmap scans, `idr_get_free`, kmalloc/kfree, radix compatibility, xarray, and
+lock entry points).  All three tiny objects have zero undefined externs.  The
+four private rustc-mangled LOCAL implementation symbols in `clz_ctz` are
+representation noise; the public exact-name symbols are weak with the correct
+binding.
+
+A full localization regeneration completed with rc 0 and produced lists for
+118 units.  Correctly, there is no `idr_rust.list`, `bcd_rust.list`,
+`check_signature_rust.list`, or `clz_ctz_rust.list`: these genuine artifacts
+emit no exact-name oracle-local statics requiring post-compile localization.
+
+Export metadata is byte-exact, not merely name-set equivalent:
+
+- IDR `.export_symbol`: 208 bytes, sha256
+  `ce4826e41fe44618f2b0b665edddf0c56362d0549e1214c5be22146e909cdc97`,
+  13/13 relocation offsets/names/order exact.  License composition is 4 GPL
+  (`idr_alloc_u32`, `idr_alloc`, `idr_remove`, `idr_find`) plus 9 plain records,
+  matching upstream.
+- bcd: 32 bytes, sha256
+  `66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925`, 2/2 plain.
+- check_signature: 16 bytes, sha256
+  `374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb`, 1/1 plain.
+- clz_ctz: 64 bytes, sha256
+  `f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b`, 4/4 plain.
+
+For IDR, bcd, and clz_ctz the standalone host-differential `.text` is
+byte-identical to the integrated runtime `.text`; the host harness therefore
+executes the same target machine code later linked into the kernel.  Oracle
+`.text` bytes are intentionally different because GCC and rustc/LLVM are
+independent compilers; strict byteverify is used as a representation
+classifier, not the semantic correctness gate.  Oracle-only
+`.discard.addressable` sections remain dead link-discarded metadata and are
+intentionally omitted.  Static extern-relocation count differences caused by
+GCC/LLVM sharing or cloning call sites are adjudicated representation noise;
+the dynamic ordered extern-event streams are the semantic evidence.  Detailed
+adjudications are in `byteverify-classification.txt` and
+`byteverify-tiny-classification.txt`.
+
+### Differential validation
+
+`idr_differential.c` co-links the renamed GCC IDR oracle and fresh genuine Rust
+IDR object in a validation-only host executable.  Both share the realistic
+current provider population: the integrated genuine Rust xarray object plus
+integrated radix-tree compatibility objects.  This is deliberate composition
+fidelity rather than an attempt to test IDR against an xarray oracle the final
+kernel no longer uses.  Linker wrappers observe target references into that
+provider population; they do not patch or substitute either IDR object under
+test.  The harness compares complete deterministic observations and ordered
+extern-event streams, including allocation ordinals/gfp/failure behavior,
+`kfree(NULL)`/ownership behavior, lock/unlock ordering, bit scans, iterator
+state, radix/xarray results, and retry composition.  Internal allocation host
+addresses are canonicalized to deterministic allocation ordinals because glibc
+may recycle host addresses; controlled payload identities and integer/error
+encodings remain exact.  That canonicalization defect was fixed in the harness,
+not in the kernel implementation.
+
+Coverage includes dense and boundary IDR allocation, negative/base-adjusted
+indices, high unsigned-long lookup behavior, remove/reuse, iteration/replace,
+cyclic cursor wrap and exclusive-end retry, preload composition, randomized
+stateful models, IDA value-to-bitmap transition, full-bitmap advancement,
+ranges and `INT_MAX`/`end=0` boundaries, persistent allocation failure, and 18
+single-failure positions.  Final result:
+
+`IDR_DIFFERENTIAL_RESULT cases=30 pass=30 fail=0 total_events=86570`
+
+That is 30/30 cases, **4,643 recorded observations**, and **43,285 ordered
+extern events per side exactly equal** (86,570 total compared event records).
+The reproduction script, object hashes, and complete per-case counts are in
+`run_idr_differential.sh`, `differential-idr.log`, and
+`differential-artifacts.sha256`.
+
+`tiny_differential.c` directly compares exact oracle/Rust return values for the
+three self-contained tiny objects.  Final result:
+
+`TINY_DIFFERENTIAL_RESULT cases=3 comparisons=3119767 bcd=1065834 check_signature=53153 clz_ctz=2000780 mismatches=0 result=PASS`
+
+Coverage includes exhaustive u8 `_bcd2bin`, exhaustive low16 plus wrap-edge and
+one million random `_bin2bcd` inputs, zero-length/match/every mismatch position
+and randomized signature comparisons, all single-bit/mask positions, sign/zero
+edges, and one million random 32/64-bit inputs for the clz/ctz family.  The
+harness initially caught a real zero-input mismatch: oracle `__ctzsi2(0)` is
+64 on x86 because the upstream `__ffs` composition sign-extends the int before
+the 64-bit bit scan; the genuine implementation was corrected and the final
+run is zero-mismatch.  The reproduction is `run_tiny_differential.sh` with
+artifact hashes in `tiny-artifacts.sha256`.
+
+### Build, TEST_IDA, boot, and stress validation
+
+The final incremental kernel build compiled `lib/idr_rust.o`,
+`lib/bcd_rust.o`, and `lib/clz_ctz_rust.o` with rc 0 and completed
+`Kernel: arch/x86/boot/bzImage is ready (#193)`.  The only diagnostic is the
+pre-existing benign objtool duplicate `.ibt_endbr_seal` line.  Final hashes:
+
+- bzImage sha256
+  `0c13322d9acb0126f1fe40ee883c668d090cd7364657410c35c3aba0d862eb5b`
+- vmlinux sha256
+  `8df426bf7763bef2484250febd04a4ec3e1fe1efe06bd67f887a54aa7b1a5737`
+- integrated `idr_rust.o` sha256
+  `11a1ec9a48695d47d567fffb39c8620426f4a691331f060a6d132d1469657ea1`
+- integrated `bcd_rust.o` sha256
+  `87378348147dc7086a793a63893231c8ce94e495a872c6b66032a8fb5985508c`
+- integrated `clz_ctz_rust.o` sha256
+  `1c9c6322baa5697fc82ee8824775ffd60133567283d11bc921d3fbb1f240cd0c`
+
+The license-comment-only cleanup was followed by a rebuild that reproduced the
+same bzImage/vmlinux hashes exactly, so the boot evidence applies to the final
+canonical sources.
+
+The final population boot reached both initramfs completion markers with 88
+top-level suites, **651 passes, 0 failures, 7 skips, 658 total**, and zero
+scanned panic/BUG/WARNING/Oops/not-ok/Call Trace/RIP/general-protection
+patterns.  The unchanged upstream built-in TEST_IDA module-init test printed:
+
+`IDA: 147403 of 147403 tests passed`
+
+in both the population boot and the stress boot.  The baseline qemu status is
+timeout-derived after completion markers, as in prior waves; the audit itself
+passes.
+
+The final quick two-CPU stress boot passed with qemu rc 0, 11 tests started,
+10 unique passed tests, zero stress failures, `activated_cpus=2`, clean
+shutdown, zero kernel-anomaly lines, and the same 651/0/7 KUnit population.
+Machine evidence is in `boot-and-stress-evidence.txt` and the raw logs.
+
+### Bookkeeping outcome and cost observations
+
+The semantic taxonomy is now **241 integrated genuine source-level
+implementation artifacts** (**235** production-only excluding the six KUnit
+framework implementation units), **464 integrated explicit byte-exact
+transcription artifacts**, and unchanged residual classes, totaling 726
+integrated artifacts exactly.  Manifest rows still labeled
+`byte-exact-transcription` number 466 because the same two coverage-only rows
+remain outside the integrated taxonomy.  The manifest legacy rollup is 241
+`source-level-genuine-validated` and 26,400 object-level-transcription rows
+inventory-wide; the coarse paradigm-bearing split is 468 object-level / 258
+source-level.  In the historical matrix's 171 non-test implementation rows the
+current split is 82 transcription-converted / 89 source-level.
+
+Manifest consistency passed with exactly 26,666 rows in HEAD and current
+manifests, exactly the four intended artifact rows changed, zero unchanged
+artifact-row drift, zero duplicate artifact paths, all canonical artifact files
+present with zero sha256 mismatches, byte-identical migration-tree copies, and
+summary rollup delta exactly +4 genuine / -4 object-level.  The post-wave
+export-order scan reports zero wave-row mismatches; global order-only residues
+remain the previously documented representation scan population.  See
+`manifest-consistency.txt`.
+
+The full reconstruction-copy audit passed with rc 0: 234 series patches with
+exactly the eight expected overlapping-anchor failures and deterministic
+repairs, 726/726 integrated artifact rows verified, 3/3 pre-existing modular
+xarray component files, 137/137 integration-control files, 712/712 deleted C
+sources, and 2/2 explicit decompressor boundary files.  Machine evidence is
+`reconstruction-audit-summary.json` and `reconstruction-audit.patch.log`.  The
+independent inventory auditor remains unchanged at kernel-runtime/migrated
+26,664 and kernel-runtime/pending 2,377 (`inventory-audit-final.txt`).  The
+`data/rust_migration_targets.jsonl.gz` rows remain historical migration-era
+records, as in prior re-upgrade waves; the authoritative re-upgrade claim is
+the current-verified manifest plus this evidence directory.
+
+Wave-cost observations:
+
+- IDR is small in line count but not shallow: its correctness depends on xarray
+  allocation retry state, radix iterator state, encoding tags, preallocation
+  ownership, lock/RCU ordering, and subtle IDA value/bitmap representation;
+- the correct host composition was a major cost.  Testing IDR against an old
+  xarray oracle would have been easier to describe but less faithful to the
+  final kernel, where xarray itself is already genuine Rust.  Sharing the real
+  converted provider population and comparing both target implementations
+  against it gives stronger integrated evidence at the cost of modeling more
+  execution-environment behavior;
+- host pointer identity is not kernel semantic identity.  Deterministic
+  allocation ordinals are necessary for pointer-valued output, while payload
+  constants and event ordering remain exact;
+- panic elimination cannot be mechanical.  Some upstream unsigned arithmetic
+  wraps at cursor/range boundaries, while other arithmetic is invariant-safe;
+- tiny units are cheap in code size but still capable of exposing real edge
+  defects, as demonstrated by the x86 zero-input `__ctzsi2` mismatch caught by
+  the differential harness;
+- weak linkage is part of the compiler-runtime object contract.  A strong
+  Rust definition would have been simpler but semantically wrong for future or
+  alternate-architecture override composition; using `sym` weak aliases keeps
+  the algorithm in Rust and the linkage metadata minimal;
+- config honesty matters.  `check_signature` is genuine and host-validated but
+  is not active or boot-validated in this x86-64 image, so the matrix and
+  manifest deliberately label it `config-inactive` rather than inflating the
+  runtime claim.
+
+Remaining scope caveats are explicit: validation is x86-64 active-config plus
+host oracle co-link evidence; non-x86 width/endian variants,
+`CONFIG_BASE_SMALL`, 32-bit layouts, lockdep/KCSAN/prove-RCU configurations,
+true concurrent IDR/IDA contention, broad production consumer stress,
+fault-injection outside the harness classes, and performance parity are not
+claimed.  The IDR host differential is sequential and deterministic, not a
+formal memory-model proof.  bcd/clz_ctz are linked and boot/stress-population
+validated, but there is no claim that every boot workload dynamically exercises
+every tiny function.  `check_signature` has no final-kernel runtime claim in
+this configuration.

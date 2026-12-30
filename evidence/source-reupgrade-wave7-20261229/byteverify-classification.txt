@@ -1,0 +1,70 @@
+wave-7 lib/idr byteverify/divergence adjudication
+==================================================
+
+Inputs
+------
+oracle: evidence/source-reupgrade-wave7-20261229/oracle-objects/idr.o
+  size 8856 bytes, sha256 ef083f0362976596106df1d075f2a136542840bfd8621ac01d5380d7581a82cd
+standalone Rust: compile output idr.c.o
+  size 7728 bytes, sha256 a14c79b773e10f6bf72ef0d2bcac7c21221ead65a64573fcc464b802f09a146d
+integrated Rust: /home/nixon/kernel-build-env/build/lib/idr_rust.o
+  size 7736 bytes, sha256 11a1ec9a48695d47d567fffb39c8620426f4a691331f060a6d132d1469657ea1
+
+Exact representation facts
+--------------------------
+- Rust standalone and integrated .text are byte-identical: 2877 bytes,
+  sha256 6a8ae6016a2ac35206636e5eebcc3e1d3bce688e17c4a19b7288266fc70fdf82.
+  Therefore the host differential object code is exactly the integrated
+  runtime object code.
+- Oracle .text is 2568 bytes, sha256
+  c722d6bd7f5f3aebe05e39162681330b82843b00200cb226d5456a179f0e2f0c.
+  It is not expected to be byte-equal to a genuine independently compiled
+  Rust implementation.
+- .export_symbol is byte-exact across oracle, standalone Rust, and integrated
+  Rust: 208 bytes, sha256
+  ce4826e41fe44618f2b0b665edddf0c56362d0549e1214c5be22146e909cdc97.
+  All 13 relocation offsets, target names, licenses, and order match (see
+  export-metadata.txt).
+- .note.gnu.property is byte-exact across all three objects.
+
+Adjudicated divergence classes
+------------------------------
+1. Instruction selection, register allocation, spill layout, alignment, and
+   control-flow lowering diverge throughout .text because GCC and rustc/LLVM
+   are independent compilers.  This is compiler representation, not a semantic
+   defect.  It is adjudicated by the exact semantic undefined/defined interface,
+   exact export metadata, the complete ordered extern-event differential streams
+   (30/30 cases), boot TEST_IDA, and the full boot/stress population.
+2. GCC emitted oracle-local `_kzalloc_noprof.constprop.0` and routed the three
+   bitmap allocation sites through that clone.  Rust performs the same
+   kmalloc_caches[type][7] plus __kmalloc_cache_noprof composition directly at
+   the corresponding sites.  Consequently static relocation counts for
+   __kmalloc_cache_noprof/kmalloc_caches are 1/1 in the oracle and 3/3 in Rust.
+   The clone itself is representation noise under the established interface
+   rule; the dynamic allocation event sequence is exact in the differential.
+3. GCC shares some equivalent loop-edge extern calls in machine code while
+   rustc/LLVM duplicates or tail-duplicates them.  Static relocation counts
+   therefore differ for _raw_spin_lock_irqsave (4 vs 5), xas_find (1 vs 2),
+   xas_find_marked (1 vs 3), and xas_store (4 vs 5).  These are static sharing
+   differences, not extra dynamic operations: the complete event streams,
+   including retry and full-bitmap `goto next` paths, are oracle/Rust equal.
+4. `.discard.addressable` exists only in the oracle (104 bytes plus 13
+   relocations).  These records are dead link-discarded export-macro metadata,
+   not runtime logic, and are intentionally not reproduced, consistent with
+   the wave-6 xarray adjudication.
+5. Oracle has empty .data/.bss section headers while the Rust object omits
+   them.  There is no data content in either object; this is empty-section
+   representation noise.
+6. Symbol-table/string-table shape, local compiler symbols, object-file size,
+   and `.comment` producer bytes differ.  These are not semantic object
+   content.  The integrated and standalone Rust text sections are nevertheless
+   byte-identical as noted above.
+
+Hard negative checks
+--------------------
+- zero semantic undefined-symbol differences (interface-idr-standalone.json
+  and interface-idr-integrated.json: match=true)
+- zero panic/core overflow/unwrap references
+- zero production rust_helper_* references
+- zero missing or extra exported functions
+- zero export order/license differences

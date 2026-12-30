@@ -1,0 +1,53 @@
+==bcd
+oracle
+Relocation section '.rela.export_symbol' at offset 0x230 contains 2 entries:
+  Offset          Info           Type           Sym. Value    Sym. Name + Addend
+000000000008  000600000001 R_X86_64_64       0000000000000000 _bcd2bin + 0
+000000000018  000700000001 R_X86_64_64       0000000000000020 _bin2bcd + 0
+
+Relocation section '.rela.discard.addressable' at offset 0x260 contains 2 entries:
+  Offset          Info           Type           Sym. Value    Sym. Name + Addend
+000000000000  000700000001 R_X86_64_64       0000000000000020 _bin2bcd + 0
+000000000008  000600000001 R_X86_64_64       0000000000000000 _bcd2bin + 0
+rust
+Relocation section '.rela.export_symbol' at offset 0x170 contains 2 entries:
+  Offset          Info           Type           Sym. Value    Sym. Name + Addend
+000000000008  000400000001 R_X86_64_64       0000000000000000 _bcd2bin + 0
+000000000018  000500000001 R_X86_64_64       0000000000000014 _bin2bcd + 0
+section-bytes evidence/source-reupgrade-wave7-20261229/oracle-objects/bcd.o 32 66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925
+section-bytes /tmp/tiny-differential-repro-final/rust/bcd.c.o 32 66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925
+==check_signature
+oracle
+Relocation section '.rela.export_symbol' at offset 0x198 contains 1 entry:
+  Offset          Info           Type           Sym. Value    Sym. Name + Addend
+000000000008  000400000001 R_X86_64_64       0000000000000000 check_signature + 0
+
+Relocation section '.rela.discard.addressable' at offset 0x1b0 contains 1 entry:
+  Offset          Info           Type           Sym. Value    Sym. Name + Addend
+000000000000  000400000001 R_X86_64_64       0000000000000000 check_signature + 0
+rust
+Relocation section '.rela.export_symbol' at offset 0x128 contains 1 entry:
+  Offset          Info           Type           Sym. Value    Sym. Name + Addend
+000000000008  000300000001 R_X86_64_64       0000000000000000 check_signature + 0
+section-bytes evidence/source-reupgrade-wave7-20261229/oracle-objects/check_signature.o 16 374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb
+section-bytes /tmp/tiny-differential-repro-final/rust/check_signature.c.o 16 374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb
+==clz_ctz
+oracle
+Relocation section '.rela.export_symbol' at offset 0x388 contains 4 entries:
+  Offset          Info           Type           Sym. Value    Sym. Name + Addend
+000000000008  000a00000001 R_X86_64_64       0000000000000000 __ctzsi2 + 0
+000000000018  000b00000001 R_X86_64_64       0000000000000020 __clzsi2 + 0
+000000000028  000c00000001 R_X86_64_64       0000000000000040 __clzdi2 + 0
+000000000038  000d00000001 R_X86_64_64       0000000000000010 __ctzdi2 + 0
+
+Relocation section '.rela.discard.addressable' at offset 0x3e8 contains 4 entries:
+  Offset          Info           Type           Sym. Value    Sym. Name + Addend
+rust
+Relocation section '.rela.export_symbol' at offset 0x260 contains 4 entries:
+  Offset          Info           Type           Sym. Value    Sym. Name + Addend
+000000000008  000a00000001 R_X86_64_64       000000000000002f __ctzsi2 + 0
+000000000018  000b00000001 R_X86_64_64       0000000000000011 __clzsi2 + 0
+000000000028  000c00000001 R_X86_64_64       0000000000000000 __clzdi2 + 0
+000000000038  000d00000001 R_X86_64_64       0000000000000021 __ctzdi2 + 0
+section-bytes evidence/source-reupgrade-wave7-20261229/oracle-objects/clz_ctz.o 64 f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b
+section-bytes /tmp/tiny-differential-repro-final/rust/clz_ctz.c.o 64 f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b

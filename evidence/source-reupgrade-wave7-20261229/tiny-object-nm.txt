@@ -1,0 +1,24 @@
+==bcd integrated
+0000000000000000 T _bcd2bin
+0000000000000014 T _bin2bcd
+0000000000000000 r __export_symbol__bcd2bin
+0000000000000010 r __export_symbol__bin2bcd
+undef
+==clz_ctz integrated
+0000000000000000 W __clzdi2
+0000000000000011 W __clzsi2
+0000000000000021 W __ctzdi2
+000000000000002f W __ctzsi2
+0000000000000020 r __export_symbol___clzdi2
+0000000000000010 r __export_symbol___clzsi2
+0000000000000030 r __export_symbol___ctzdi2
+0000000000000000 r __export_symbol___ctzsi2
+0000000000000000 t _RNvCsh3kk5DHvuwj_12clz_ctz_rust11clzdi2_impl
+0000000000000011 t _RNvCsh3kk5DHvuwj_12clz_ctz_rust11clzsi2_impl
+0000000000000021 t _RNvCsh3kk5DHvuwj_12clz_ctz_rust11ctzdi2_impl
+000000000000002f t _RNvCsh3kk5DHvuwj_12clz_ctz_rust11ctzsi2_impl
+undef
+==check_signature standalone
+0000000000000000 T check_signature
+0000000000000000 r __export_symbol_check_signature
+undef
