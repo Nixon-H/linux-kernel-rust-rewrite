@@ -1,0 +1,186 @@
+wave-10 byteverify/divergence adjudication
+===========================================
+
+Strict byteverify remains a compiler-representation divergence classifier,
+not the correctness gate for genuine independently compiled Rust.  Raw output
+is in `byteverify.log` and machine-readable form in `byteverify.json`.  The
+three units were compared as standalone oracle/Rust object pairs compiled with
+the established rustc 1.100.1/GCC 14.2.0 environment.
+
+Summary classes
+---------------
+
+| unit | strict classes | oracle `.text` | Rust `.text` | oracle relocs | Rust relocs |
+|---|---|---:|---:|---:|---:|
+| `lib/siphash` | `missing:.discard.addressable`, `diff:.text`, `reloc:28vs16` | 5,807 | 5,633 | 28 | 16 |
+| `lib/refcount` | `missing:.discard.addressable`, `diff:.text`, `reloc:21vs15` | 326 | 404 | 21 | 15 |
+| `mm/interval_tree` | `diff:.text`, `reloc:12vs35` | 2,265 | 2,503 | 12 | 35 |
+
+No unit has an unexplained allocated data section mismatch.  In particular,
+there are no unexpected `.data`, `.bss`, `.rodata`, panic/string, or runtime
+helper sections in the Rust objects.  Whole-object independent-compiler byte
+equality is not claimed.
+
+`lib/siphash`
+-------------
+
+1. `.discard.addressable` is 96 bytes in the oracle with 12 qword relocation
+   entries, one per exported symbol.  It is dead link-discarded compiler
+   metadata and is intentionally not reproduced.  This exactly explains the
+   aggregate relocation-count delta: oracle 28 = 12 export + 4 exception-table
+   + 12 discarded addressability; Rust 16 = the same 12 export + the same 4
+   exception-table entries.
+
+2. `.export_symbol` is 192 bytes in both objects and byte-identical.  Ordered
+   license/name bytes, relocation offsets/types, and the exact target sequence
+   match: `__siphash_unaligned`, `siphash_1u64`, `siphash_2u64`,
+   `siphash_3u64`, `siphash_4u64`, `siphash_1u32`, `siphash_3u32`,
+   `__hsiphash_unaligned`, `hsiphash_1u32`, `hsiphash_2u32`,
+   `hsiphash_3u32`, `hsiphash_4u32`.  See
+   `export-metadata-compare.json` and `export-metadata-integrated.json`;
+   section SHA-256 is
+   `5d89f056865052bcb89c910d2d62872e029fb273c3db03f8968a52a41593c1b5` for both
+   sides.
+
+3. `__ex_table` is 24 bytes in both objects and contains two 12-byte type-20
+   zeropad records in both.  The relocation count/type composition is exact
+   (four `R_X86_64_PC32` entries).  The target byte offsets differ because the
+   independently generated `.text` layout differs: oracle `.text+d7/da` and
+   `.text+15dd/15e0`; Rust `.text+b1/b4` and `.text+268/26b`.  This is the
+   intended representation divergence, not a missing extable record.  The
+   assembly shape is `.long (from)-.`, `.long (to)-.`, `.long 20` in
+   `__ex_table` with the same alloc/merge/entity-size metadata.
+
+4. `.text` is smaller in Rust (5,633 versus 5,807 bytes) because LLVM makes
+   different inlining/register-allocation/branch-layout decisions around the
+   repetitive SipHash rounds and fixed-width compositions.  The exported
+   algorithm is not substituted: the same key schedule, round counts, rotations,
+   wrapping arithmetic, unaligned full-block loads, zeropad tails, and 64-bit
+   HalfSipHash-as-SipHash1-3 configuration are implemented.  There are zero
+   undefined symbols in both objects.
+
+5. Semantic evidence replacing raw byte equality is the exact interface MATCH
+   plus `siphash-differential.log`: 334,594 checks, zero failures.  That
+   harness verifies the published upstream 64-byte reference vectors for both
+   aligned and deliberately unaligned inputs, NULL/zero-length behavior,
+   lengths 0..513 across offsets 0..15 and five byte patterns, zero/max/mixed
+   keys, both hash families, and all exported fixed-width u32/u64 forms.
+   Userspace cannot exercise the kernel page-fault extable fixup path, so the
+   harness pads tail allocations; the exception-table composition itself is
+   audited as above and boot/KUnit supplies in-kernel coverage.
+
+`lib/refcount`
+--------------
+
+1. `.discard.addressable` is 48 bytes in the oracle with six qword relocation
+   entries, one per exported symbol.  It is dead link-discarded compiler
+   metadata and is intentionally not reproduced.  This exactly explains the
+   aggregate relocation-count delta: oracle 21 = 9 text + 6 export + 6
+   discarded addressability; Rust 15 = the same-numbered 9 text relocations +
+   the same 6 export entries.
+
+2. `.export_symbol` is 96 bytes in both objects and byte-identical.  Ordered
+   license/name bytes, relocation offsets/types, and the exact target sequence
+   match: `refcount_warn_saturate`, `refcount_dec_if_one`,
+   `refcount_dec_not_one`, `refcount_dec_and_mutex_lock`,
+   `refcount_dec_and_lock`, `refcount_dec_and_lock_irqsave`.  Section SHA-256
+   is `2ea9ab9198d1638007400cd2c3bef1cc745b864b76011a0e1bc52180ac6452d4` for
+   both sides.
+
+3. `.text` is larger in Rust (404 versus 326 bytes).  GCC calls the exported
+   `refcount_dec_not_one` body from the three lock compositions; LLVM
+   inlines/clones equivalent arithmetic into those compositions while also
+   retaining the exact exported entry point.  Conversely the oracle-local
+   `refcount_dec_and_test` helper is emitted and localized in Rust exactly as
+   in the oracle.  These are intra-object compiler call/inlining representation
+   differences, not interface or helper contamination.
+
+4. Relocation spelling differs inside the nine text relocations even though
+   the count is the same.  Oracle text relocations include same-object calls
+   to `refcount_dec_not_one`; Rust text relocations include same-object calls
+   to `refcount_dec_and_test`.  Extern lock/mutex relocation targets are the
+   exact required set: `_raw_spin_lock`, `_raw_spin_unlock`,
+   `_raw_spin_lock_irqsave`, `_raw_spin_unlock_irqrestore`, `mutex_lock`, and
+   `mutex_unlock`.  There is no additional undefined atomic/panic/helper
+   symbol.
+
+5. The machine-ordering review is explicit.  `atomic_try_cmpxchg_release` is
+   a LOCK-prefixed dword cmpxchg with the expected-value in/out protocol;
+   `atomic_fetch_sub_release(1)` is a LOCK-prefixed xadd of -1;
+   `atomic_read` is a volatile dword load; and the successful zero transition
+   uses `smp_acquire__after_ctrl_dep()` as an acquire compiler fence.  On x86
+   the locked RMWs already provide the machine ordering and no separate fence
+   instruction is upstream's active shape.  The Rust source uses explicit
+   wrapping arithmetic for corrupted/underflowing machine states and the active
+   no-`CONFIG_BUG` warning composition emits saturation stores without a
+   diagnostic extern.
+
+6. Semantic evidence replacing raw byte equality is the exact interface MATCH
+   plus `refcount-differential.log`: 3,266 grouped checks, zero failures, and
+   49,152 raced operations.  The harness covers zero/one/two/positive/negative,
+   signed extremes, values around the `0xc0000000` saturation marker, invalid
+   enum inputs to the warning function, exact sequential lock/mutex/irqsave
+   event streams and flag propagation, and multi-threaded cmpxchg/xadd retry
+   behavior for all three lock compositions.
+
+`mm/interval_tree`
+------------------
+
+1. There is no `.export_symbol` or `.discard.addressable` section in either
+   object, exactly matching upstream's zero-export mm-internal unit.  The
+   relocation delta therefore cannot be export metadata.  Strict classes are
+   only independent `.text` generation and relocation spelling/count.
+
+2. Oracle `.text` is 2,265 bytes with 12 relocations: seven extern boundary
+   call relocations (`__rb_insert_augmented` three times, `__rb_erase_color`
+   twice, `rb_next` twice) plus five local section-offset relocations used to
+   pass augmented rotate callbacks.  Rust `.text` is 2,503 bytes with 35
+   relocations.  It has the same seven extern boundary call relocations and
+   additional same-object local-symbol relocations because rustc/LLVM preserves
+   direct calls/references to exact outlined static helpers instead of GCC's
+   more aggressive inlining and section-plus-offset spelling.  Every extra
+   relocation target is local to the object; there are no extra undefined
+   symbols and no public interface additions.
+
+3. The exact oracle-local names are present and localized in the Rust object:
+   `vma_last_pgoff`, both mapping/anon `subtree_search` functions, and both
+   compute/propagate/copy/rotate augmented callback families.  The externally
+   visible interface is exactly the ten upstream global functions plus the
+   three upstream undefined rbtree entry points.  Interface MATCH evidence is
+   in `interface-mm-interval_tree-standalone.json` and
+   `interface-mm-interval_tree-integrated.json`.
+
+4. The larger text is a straightforward consequence of preserving exact
+   callback/function boundaries with `inline(never)` where the oracle also has
+   local outlined symbols, while independently compiling the two macro
+   expansions.  It is not a generic-container substitution.  Insertion updates
+   augmented maxima during descent, cached-leftmost publication precedes
+   augmented insertion, erase uses the upstream three-case successor algorithm
+   with copy/propagate at exact positions, rotation copies then recomputes the
+   old node, and `mapping_rmap_tree_insert_after` uses the handwritten descent
+   and noncached augmented insertion exactly as upstream.
+
+5. Semantic evidence replacing raw byte equality is
+   `mm-interval-tree-differential.log`: 4,932,816 checks, zero failures;
+   6,460 logged rotation events; 287 insert-after operations; and 3,608
+   mapping plus 3,608 anonymous mutations.  The harness co-links both target
+   objects against one pristine rbtree provider, interposes only the augmented
+   boundary for event logging, compares complete logical topology/parent/color/
+   child/cached-leftmost/subtree-last state, exercises overlapping/nested/
+   duplicate/endpoint-touching/empty/extreme and 32-bit-split anon-pgoff
+   intervals, performs targeted forward/head insert-after chains, randomized
+   insert/remove workloads, full drains, and exhaustive iteration queries.
+
+Integrated-object identity
+--------------------------
+
+`integrated-object-payload-comparison.json` records that the localized
+standalone compile object and final kbuild object have byte-identical compared
+allocated payload sections for all three units (`.text`, `.export_symbol` where
+present, `__ex_table` for siphash, and note/zero-size sections).  Thus the
+integrated objects are the same validated implementations, not stale pre-repair
+artifacts.  Whole-object hashes differ where crate identity/symbol-table
+spelling differs; payload identity is the relevant comparison.
+
+No strict byteverify class is unexplained.  Byte equality is deliberately not
+claimed for independently compiled Rust machine code.

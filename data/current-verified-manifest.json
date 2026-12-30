@@ -1387,11 +1387,13 @@
   {
    "artifact_path": "kernel-rust/lib/refcount.c.rs",
    "integrated_path": "lib/refcount_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "aaba3c73a39cb7ba2218abef5fc39efde0049ac51e2f6fc9a98dac525f269736",
+   "kind": "c_source",
+   "sha256": "bf2b79b49101b791f98fca8b0dfae05d752549bcfd4f278f5cf6341afde10092",
    "source_path": "lib/refcount.c",
-   "paradigm": "object-level-transcription",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-30",
+   "validation_level": "interface-oracle-match+differential-functional-verified+memory-ordering-reviewed+population-boot+stress"
   },
   {
    "artifact_path": "kernel-rust/lib/seq_buf.c.rs",
@@ -1414,11 +1416,13 @@
   {
    "artifact_path": "kernel-rust/lib/siphash.c.rs",
    "integrated_path": "lib/siphash_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "13048de28f10fc7d27c582631030e2025a3af56b7f5cb214196b3c1640a4afcd",
+   "kind": "c_source",
+   "sha256": "a8ee06e7a84cd0f2ea108e962f4ebc34205d044c9a2ed6e1c41f63b707d85108",
    "source_path": "lib/siphash.c",
-   "paradigm": "object-level-transcription",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-30",
+   "validation_level": "interface-oracle-match+differential-functional-verified+upstream-kunit+population-boot+stress"
   },
   {
    "artifact_path": "kernel-rust/lib/sort.c.rs",
@@ -2337,11 +2341,13 @@
   {
    "artifact_path": "kernel-rust/mm/interval_tree.c.rs",
    "integrated_path": "mm/interval_tree_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "405f2d401251853320c37000af26fb78c87d9e0d9ec892606d960b3721366696",
+   "kind": "c_source",
+   "sha256": "1edd711b562d5bd75d4291feaaa04f9145be0e7cc8d1229840b8e63d373946b4",
    "source_path": "mm/interval_tree.c",
-   "paradigm": "object-level-transcription",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-30",
+   "validation_level": "interface-oracle-match+differential-functional-verified+layout-reviewed+population-boot+stress"
   },
   {
    "artifact_path": "kernel-rust/kernel/task_work.c.rs",
@@ -292788,8 +292794,8 @@
    "sha256": "9e92bfee8398a188f3af4fb6a23eca0043092b991e16192e79780d09859a3d60"
   },
   "rust/bindings/bindings_helper.h": {
-   "bytes": 9364,
-   "sha256": "e0751b28b477a6ad4f13c53e5d9e2e88d4676f6094de3ad9add11ba77804711d"
+   "bytes": 9715,
+   "sha256": "51cd0cc76aa0d8c249f60eaf2cd1b61464fe27c13d2490e8b5084d5294175d5f"
   },
   "rust/helpers/atomic.c": {
    "bytes": 20347,
@@ -292808,8 +292814,8 @@
    "sha256": "1de30e02a85d573926dbf8f47331be40e32cfb7af4e7642c9b5173e6e25d725f"
   },
   "rust/helpers/cpumask.c": {
-   "bytes": 3155,
-   "sha256": "83cc22ee84fb0bf62b782ce112638d47d62fa4b012991a966299632e9e9834ab"
+   "bytes": 2858,
+   "sha256": "6b0fd4580b5fad8ea1d4e088b3e1b603cfd6cd08b10a661886f3efd7d2180f28"
   },
   "rust/helpers/decompress_diag.c": {
    "bytes": 403,
@@ -292996,12 +293002,12 @@
    "sha256": "e20b6967f0ca1953a17c09c7b25b215c7fb21b17f6362c04d685d11b2a6c585e"
   },
   "rust/kernel/lib.rs": {
-   "bytes": 8191,
-   "sha256": "bed44f0fd4fefe9b15d5696207538fce6023dcb0e98163c3e98acc06c7ec1512"
+   "bytes": 8336,
+   "sha256": "06a68cc4ef0f01d698af5722bf25f3164f4878689762c16f7f5cc3b2593ad078"
   },
   "rust/helpers/cpu.c": {
-   "bytes": 788,
-   "sha256": "c613b8496054375a49ca5e5bcacb5258d8b7611df1c8ad7bfa73f90914aa1aab"
+   "bytes": 277,
+   "sha256": "0012c59bd8dc44c7592315751b600b2f61d6d31898f495121aa7970ac2d55e97"
   },
   "rust/helpers/async.c": {
    "bytes": 1122,
@@ -294253,7 +294259,8 @@
   "0261-wave13-drivers-input-net-open-rust.patch",
   "0262-wave14-net-small-mid-rust.patch",
   "0263-wave15-net-heavyweights-completion-rust.patch",
-  "0264-objtool-uaccess-edge.patch"
+  "0264-objtool-uaccess-edge.patch",
+  "0265-source-reupgrade-control-normalization.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
@@ -294317,10 +294324,10 @@
  "summary": {
   "paradigm_rollup": {
    "source-level-rust-unvalidated": 21,
-   "source-level-genuine-validated": 246,
+   "source-level-genuine-validated": 249,
    "object-level-transcription": 26395,
    "source-level-rust": 4
   },
-  "rollup_note": "inventory-wide legacy heuristic rollup, not a semantic genuine-port census; object-level transcriptions are byte-exact scaffolding/oracle material, not genuine source-level Rust authorship. source-level-genuine-validated is legacy tier/validation accounting and must not be equated with the pre-pilot 216-artifact semantic genuine-source-level-port census in evidence/semantic-reclassification-20261229; after the 2026-12-29 bsearch/sort pilots plus the llist/hweight/cpumask/list_sort, rbtree/int_pow/int_sqrt/gcd, errseq/timerqueue/interval_tree/plist, find_bit/bitmap, and 2026-12-30 kstrtox/cmdline/glob/base64 plus xarray, wave-7 idr/bcd/check_signature/clz_ctz, and wave-8 lockref/dec_and_lock/ucs2_string/iomap_copy plus wave-9 maple_tree re-upgrade waves the corresponding integrated semantic count is 246, though the census artifact itself remains a historical pre-pilot snapshot; hweight is genuine but platform-config-dead on x86 because GENERIC_HWEIGHT is not selected; the four residual source-level-rust rows are the zero-length coverage-only iio placeholders identified there. The xarray and maple_tree rows are crate roots of single upstream-source artifacts; their machine-readable component_files entries name xarray_encoding.rs/xarray_xas.rs/xarray_api.rs and maple_tree_encoding.rs/maple_tree_core.rs/maple_tree_write.rs/maple_tree_walk.rs/maple_tree_api.rs as sibling component files of those same objects rather than separate manifest artifacts or integration-control files."
+  "rollup_note": "inventory-wide legacy heuristic rollup, not a semantic genuine-port census; object-level transcriptions are byte-exact scaffolding/oracle material, not genuine source-level Rust authorship. source-level-genuine-validated is legacy tier/validation accounting and must not be equated with the pre-pilot 216-artifact semantic genuine-source-level-port census in evidence/semantic-reclassification-20261229; after the 2026-12-29 bsearch/sort pilots plus the llist/hweight/cpumask/list_sort, rbtree/int_pow/int_sqrt/gcd, errseq/timerqueue/interval_tree/plist, find_bit/bitmap, and 2026-12-30 kstrtox/cmdline/glob/base64 plus xarray, wave-7 idr/bcd/check_signature/clz_ctz, and wave-8 lockref/dec_and_lock/ucs2_string/iomap_copy plus wave-9 maple_tree plus wave-10 siphash/refcount/mm-interval_tree re-upgrade waves the corresponding integrated semantic count is 249, though the census artifact itself remains a historical pre-pilot snapshot; hweight is genuine but platform-config-dead on x86 because GENERIC_HWEIGHT is not selected; the four residual source-level-rust rows are the zero-length coverage-only iio placeholders identified there. The xarray and maple_tree rows are crate roots of single upstream-source artifacts; their machine-readable component_files entries name xarray_encoding.rs/xarray_xas.rs/xarray_api.rs and maple_tree_encoding.rs/maple_tree_core.rs/maple_tree_write.rs/maple_tree_walk.rs/maple_tree_api.rs as sibling component files of those same objects rather than separate manifest artifacts or integration-control files."
  }
 }

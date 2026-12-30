@@ -1,0 +1,499 @@
+{
+ "all_units_exact_export_metadata": true,
+ "mm-interval_tree": {
+  "comparisons": {
+   "ordered_symbol_license_match": true,
+   "present_match": true,
+   "raw_sha256_match": true,
+   "record_count_match": true,
+   "relocation_count_match": true,
+   "relocation_type_sequence_match": true,
+   "size_match": true
+  },
+  "exact_export_metadata": true,
+  "oracle": {
+   "ordered_records": [],
+   "present": false,
+   "relocation_count": 0
+  },
+  "oracle_object": "/home/nixon/kernel-build-env/build/mm/interval_tree.o",
+  "rust": {
+   "ordered_records": [],
+   "present": false,
+   "relocation_count": 0
+  },
+  "rust_object": "/home/nixon/kernel-build-env/build/mm/interval_tree_rust.o"
+ },
+ "refcount": {
+  "comparisons": {
+   "ordered_symbol_license_match": true,
+   "present_match": true,
+   "raw_sha256_match": true,
+   "record_count_match": true,
+   "relocation_count_match": true,
+   "relocation_type_sequence_match": true,
+   "size_match": true
+  },
+  "exact_export_metadata": true,
+  "oracle": {
+   "ordered_records": [
+    {
+     "index": 0,
+     "license": "",
+     "section_offset": 0,
+     "symbol": "refcount_warn_saturate"
+    },
+    {
+     "index": 1,
+     "license": "",
+     "section_offset": 16,
+     "symbol": "refcount_dec_if_one"
+    },
+    {
+     "index": 2,
+     "license": "",
+     "section_offset": 32,
+     "symbol": "refcount_dec_not_one"
+    },
+    {
+     "index": 3,
+     "license": "",
+     "section_offset": 48,
+     "symbol": "refcount_dec_and_mutex_lock"
+    },
+    {
+     "index": 4,
+     "license": "",
+     "section_offset": 64,
+     "symbol": "refcount_dec_and_lock"
+    },
+    {
+     "index": 5,
+     "license": "",
+     "section_offset": 80,
+     "symbol": "refcount_dec_and_lock_irqsave"
+    }
+   ],
+   "present": true,
+   "raw_binary_evidence": "refcount.oracle.integrated.export_symbol.bin",
+   "record_count": 6,
+   "relocation_count": 6,
+   "relocations": [
+    {
+     "offset": 8,
+     "symbol": "refcount_warn_saturate",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 24,
+     "symbol": "refcount_dec_if_one",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 40,
+     "symbol": "refcount_dec_not_one",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 56,
+     "symbol": "refcount_dec_and_mutex_lock",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 72,
+     "symbol": "refcount_dec_and_lock",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 88,
+     "symbol": "refcount_dec_and_lock_irqsave",
+     "type": "R_X86_64_64"
+    }
+   ],
+   "sha256": "2ea9ab9198d1638007400cd2c3bef1cc745b864b76011a0e1bc52180ac6452d4",
+   "size": 96
+  },
+  "oracle_object": "/home/nixon/kernel-build-env/build/lib/refcount.o",
+  "rust": {
+   "ordered_records": [
+    {
+     "index": 0,
+     "license": "",
+     "section_offset": 0,
+     "symbol": "refcount_warn_saturate"
+    },
+    {
+     "index": 1,
+     "license": "",
+     "section_offset": 16,
+     "symbol": "refcount_dec_if_one"
+    },
+    {
+     "index": 2,
+     "license": "",
+     "section_offset": 32,
+     "symbol": "refcount_dec_not_one"
+    },
+    {
+     "index": 3,
+     "license": "",
+     "section_offset": 48,
+     "symbol": "refcount_dec_and_mutex_lock"
+    },
+    {
+     "index": 4,
+     "license": "",
+     "section_offset": 64,
+     "symbol": "refcount_dec_and_lock"
+    },
+    {
+     "index": 5,
+     "license": "",
+     "section_offset": 80,
+     "symbol": "refcount_dec_and_lock_irqsave"
+    }
+   ],
+   "present": true,
+   "raw_binary_evidence": "refcount.rust.integrated.export_symbol.bin",
+   "record_count": 6,
+   "relocation_count": 6,
+   "relocations": [
+    {
+     "offset": 8,
+     "symbol": "refcount_warn_saturate",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 24,
+     "symbol": "refcount_dec_if_one",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 40,
+     "symbol": "refcount_dec_not_one",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 56,
+     "symbol": "refcount_dec_and_mutex_lock",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 72,
+     "symbol": "refcount_dec_and_lock",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 88,
+     "symbol": "refcount_dec_and_lock_irqsave",
+     "type": "R_X86_64_64"
+    }
+   ],
+   "sha256": "2ea9ab9198d1638007400cd2c3bef1cc745b864b76011a0e1bc52180ac6452d4",
+   "size": 96
+  },
+  "rust_object": "/home/nixon/kernel-build-env/build/lib/refcount_rust.o"
+ },
+ "siphash": {
+  "comparisons": {
+   "ordered_symbol_license_match": true,
+   "present_match": true,
+   "raw_sha256_match": true,
+   "record_count_match": true,
+   "relocation_count_match": true,
+   "relocation_type_sequence_match": true,
+   "size_match": true
+  },
+  "exact_export_metadata": true,
+  "oracle": {
+   "ordered_records": [
+    {
+     "index": 0,
+     "license": "",
+     "section_offset": 0,
+     "symbol": "__siphash_unaligned"
+    },
+    {
+     "index": 1,
+     "license": "",
+     "section_offset": 16,
+     "symbol": "siphash_1u64"
+    },
+    {
+     "index": 2,
+     "license": "",
+     "section_offset": 32,
+     "symbol": "siphash_2u64"
+    },
+    {
+     "index": 3,
+     "license": "",
+     "section_offset": 48,
+     "symbol": "siphash_3u64"
+    },
+    {
+     "index": 4,
+     "license": "",
+     "section_offset": 64,
+     "symbol": "siphash_4u64"
+    },
+    {
+     "index": 5,
+     "license": "",
+     "section_offset": 80,
+     "symbol": "siphash_1u32"
+    },
+    {
+     "index": 6,
+     "license": "",
+     "section_offset": 96,
+     "symbol": "siphash_3u32"
+    },
+    {
+     "index": 7,
+     "license": "",
+     "section_offset": 112,
+     "symbol": "__hsiphash_unaligned"
+    },
+    {
+     "index": 8,
+     "license": "",
+     "section_offset": 128,
+     "symbol": "hsiphash_1u32"
+    },
+    {
+     "index": 9,
+     "license": "",
+     "section_offset": 144,
+     "symbol": "hsiphash_2u32"
+    },
+    {
+     "index": 10,
+     "license": "",
+     "section_offset": 160,
+     "symbol": "hsiphash_3u32"
+    },
+    {
+     "index": 11,
+     "license": "",
+     "section_offset": 176,
+     "symbol": "hsiphash_4u32"
+    }
+   ],
+   "present": true,
+   "raw_binary_evidence": "siphash.oracle.integrated.export_symbol.bin",
+   "record_count": 12,
+   "relocation_count": 12,
+   "relocations": [
+    {
+     "offset": 8,
+     "symbol": "__siphash_unaligned",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 24,
+     "symbol": "siphash_1u64",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 40,
+     "symbol": "siphash_2u64",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 56,
+     "symbol": "siphash_3u64",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 72,
+     "symbol": "siphash_4u64",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 88,
+     "symbol": "siphash_1u32",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 104,
+     "symbol": "siphash_3u32",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 120,
+     "symbol": "__hsiphash_unaligned",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 136,
+     "symbol": "hsiphash_1u32",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 152,
+     "symbol": "hsiphash_2u32",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 168,
+     "symbol": "hsiphash_3u32",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 184,
+     "symbol": "hsiphash_4u32",
+     "type": "R_X86_64_64"
+    }
+   ],
+   "sha256": "5d89f056865052bcb89c910d2d62872e029fb273c3db03f8968a52a41593c1b5",
+   "size": 192
+  },
+  "oracle_object": "/home/nixon/kernel-build-env/build/lib/siphash.o",
+  "rust": {
+   "ordered_records": [
+    {
+     "index": 0,
+     "license": "",
+     "section_offset": 0,
+     "symbol": "__siphash_unaligned"
+    },
+    {
+     "index": 1,
+     "license": "",
+     "section_offset": 16,
+     "symbol": "siphash_1u64"
+    },
+    {
+     "index": 2,
+     "license": "",
+     "section_offset": 32,
+     "symbol": "siphash_2u64"
+    },
+    {
+     "index": 3,
+     "license": "",
+     "section_offset": 48,
+     "symbol": "siphash_3u64"
+    },
+    {
+     "index": 4,
+     "license": "",
+     "section_offset": 64,
+     "symbol": "siphash_4u64"
+    },
+    {
+     "index": 5,
+     "license": "",
+     "section_offset": 80,
+     "symbol": "siphash_1u32"
+    },
+    {
+     "index": 6,
+     "license": "",
+     "section_offset": 96,
+     "symbol": "siphash_3u32"
+    },
+    {
+     "index": 7,
+     "license": "",
+     "section_offset": 112,
+     "symbol": "__hsiphash_unaligned"
+    },
+    {
+     "index": 8,
+     "license": "",
+     "section_offset": 128,
+     "symbol": "hsiphash_1u32"
+    },
+    {
+     "index": 9,
+     "license": "",
+     "section_offset": 144,
+     "symbol": "hsiphash_2u32"
+    },
+    {
+     "index": 10,
+     "license": "",
+     "section_offset": 160,
+     "symbol": "hsiphash_3u32"
+    },
+    {
+     "index": 11,
+     "license": "",
+     "section_offset": 176,
+     "symbol": "hsiphash_4u32"
+    }
+   ],
+   "present": true,
+   "raw_binary_evidence": "siphash.rust.integrated.export_symbol.bin",
+   "record_count": 12,
+   "relocation_count": 12,
+   "relocations": [
+    {
+     "offset": 8,
+     "symbol": "__siphash_unaligned",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 24,
+     "symbol": "siphash_1u64",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 40,
+     "symbol": "siphash_2u64",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 56,
+     "symbol": "siphash_3u64",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 72,
+     "symbol": "siphash_4u64",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 88,
+     "symbol": "siphash_1u32",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 104,
+     "symbol": "siphash_3u32",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 120,
+     "symbol": "__hsiphash_unaligned",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 136,
+     "symbol": "hsiphash_1u32",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 152,
+     "symbol": "hsiphash_2u32",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 168,
+     "symbol": "hsiphash_3u32",
+     "type": "R_X86_64_64"
+    },
+    {
+     "offset": 184,
+     "symbol": "hsiphash_4u32",
+     "type": "R_X86_64_64"
+    }
+   ],
+   "sha256": "5d89f056865052bcb89c910d2d62872e029fb273c3db03f8968a52a41593c1b5",
+   "size": 192
+  },
+  "rust_object": "/home/nixon/kernel-build-env/build/lib/siphash_rust.o"
+ }
+}

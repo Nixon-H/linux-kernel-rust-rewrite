@@ -1,0 +1,47 @@
+wave-10 manifest/migration consistency audit
+scope: exact metadata diff, changed-artifact hashes, migration-tree byte identity, kbuild/localization evidence, control/deleted/explicit-boundary tree checks
+scope_note: full reconstruction-copy audit intentionally not rerun because of the wave-10 disk constraint; targeted control replay evidence is in control-normalization-evidence.txt
+artifact_rows head=26666 current=26666 equal_count=True
+artifact_path_sequence_equal=True
+changed_artifact_rows=['kernel-rust/lib/refcount.c.rs', 'kernel-rust/lib/siphash.c.rs', 'kernel-rust/mm/interval_tree.c.rs']
+changed_artifact_rows_exact_expected=True
+patch_series head=234 current=235 exact_single_append=True append=0265-source-reupgrade-control-normalization.patch
+control_metadata_changed=['rust/bindings/bindings_helper.h', 'rust/helpers/cpu.c', 'rust/helpers/cpumask.c', 'rust/kernel/lib.rs'] exact_expected=True
+toplevel deleted_c_sources unchanged=True
+toplevel explicit_c_boundary unchanged=True
+toplevel explicit_c_boundary_files unchanged=True
+toplevel format unchanged=True
+toplevel kernel_version unchanged=True
+toplevel notes unchanged=True
+toplevel patch_touched_missing unchanged=True
+toplevel tarball_sha256 unchanged=True
+duplicate_artifact_path_count=0
+duplicate_source_path_count=0
+kernel-rust/lib/refcount.c.rs kind=c_source paradigm=source-level-rust tier=source-level-genuine validation=interface-oracle-match+differential-functional-verified+memory-ordering-reviewed+population-boot+stress
+kernel-rust/lib/refcount.c.rs sha256=bf2b79b49101b791f98fca8b0dfae05d752549bcfd4f278f5cf6341afde10092 checks={'kind': True, 'paradigm': True, 'tier': True, 'tier_upgrade_date': True, 'validation_level': True, 'manifest_sha': True, 'canonical_file_sha': True, 'component_files_absent': True}
+migration_sync kernel-rust/lib/refcount.c.rs -> lib/refcount_rust.rs exact=True
+kernel-rust/lib/siphash.c.rs kind=c_source paradigm=source-level-rust tier=source-level-genuine validation=interface-oracle-match+differential-functional-verified+upstream-kunit+population-boot+stress
+kernel-rust/lib/siphash.c.rs sha256=a8ee06e7a84cd0f2ea108e962f4ebc34205d044c9a2ed6e1c41f63b707d85108 checks={'kind': True, 'paradigm': True, 'tier': True, 'tier_upgrade_date': True, 'validation_level': True, 'manifest_sha': True, 'canonical_file_sha': True, 'component_files_absent': True}
+migration_sync kernel-rust/lib/siphash.c.rs -> lib/siphash_rust.rs exact=True
+kernel-rust/mm/interval_tree.c.rs kind=c_source paradigm=source-level-rust tier=source-level-genuine validation=interface-oracle-match+differential-functional-verified+layout-reviewed+population-boot+stress
+kernel-rust/mm/interval_tree.c.rs sha256=1edd711b562d5bd75d4291feaaa04f9145be0e7cc8d1229840b8e63d373946b4 checks={'kind': True, 'paradigm': True, 'tier': True, 'tier_upgrade_date': True, 'validation_level': True, 'manifest_sha': True, 'canonical_file_sha': True, 'component_files_absent': True}
+migration_sync kernel-rust/mm/interval_tree.c.rs -> mm/interval_tree_rust.rs exact=True
+integrated_object lib/siphash_rust.o sha256=845f0c84b07c54d8ead8ca1216699bf12f6f521c4a0670478b628b4af3326175 expected_match=True
+integrated_object lib/refcount_rust.o sha256=5afc77e80319d2560d7dd7c44662c310570bd26b71a655cebff112002914335d expected_match=True
+integrated_object mm/interval_tree_rust.o sha256=228c58e10efd5dc3c11250929d1a491fd4e413e1a77ec727a5b25d0b6ee0fcc3 expected_match=True
+kbuild_cmd lib/.siphash_rust.o.cmd source_reference=True localization_expected=False localization_present=False
+kbuild_cmd lib/.refcount_rust.o.cmd source_reference=True localization_expected=True localization_present=True
+kbuild_cmd mm/.interval_tree_rust.o.cmd source_reference=True localization_expected=True localization_present=True
+refcount_localize_entries=['refcount_dec_and_test'] exact=True
+interval_tree_localize_entries=15 exact_union=True
+siphash_localize_list_exists=False expected=False
+migration_control_files checked=137 errors=0
+migration_explicit_c_boundary_files checked=13 errors=0
+migration_deleted_c_sources checked=712 unexpectedly_present=0
+rollup object-level-transcription head=26395 current=26395 delta=0
+rollup source-level-genuine-validated head=246 current=249 delta=3
+rollup source-level-rust head=4 current=4 delta=0
+rollup source-level-rust-unvalidated head=21 current=21 delta=0
+rollup_exact_expected=True
+status=PASS
+elapsed_seconds=0.244

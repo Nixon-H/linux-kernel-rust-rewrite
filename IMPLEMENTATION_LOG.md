@@ -6274,3 +6274,276 @@ prove-RCU/debug-maple configurations, formal memory-model proof, wholesale
 upstream kernel-test-module execution, and production-level performance
 benchmarks are not claimed.  The host extern model is single-threaded; real
 SMP confidence comes from the two-CPU quick battery and full 240-second soak.
+
+## 2026-12-30 — Source re-upgrade wave 10: siphash, refcount, and mm interval tree
+
+Converted three more explicit byte-exact transcription units to genuine
+source-level Rust: `lib/siphash.c`, `lib/refcount.c`, and
+`mm/interval_tree.c`.  The semantic integrated census is now **249 genuine
+source-level implementation artifacts** (**243** production-only excluding the
+six KUnit framework units), **456 integrated explicit byte-exact transcription
+artifacts**, and unchanged residual classes totaling 726 integrated artifacts
+exactly.  The manifest paradigm-bearing split is 460 object-level / 266
+source-level rows; 458 rows remain labeled `byte-exact-transcription` because
+that row count includes two coverage-only transcriptions.  In the historical
+171-row matrix, refcount and siphash are matrix rows while mm interval-tree is
+outside that population, so the matrix-local split is now 76
+transcription-converted / 95 source-level.  Legacy tier accounting is 249
+`source-level-genuine` plus the separate objpool composition row.
+
+### Triage and unit selection
+
+The extended next-tier inventory is
+`evidence/source-reupgrade-wave10-20261229/triage-inventory-extended.md`.  It
+ranks 30 remaining transcription units using active oracle `.text` size,
+semantic extern count, upstream line count, export count, config activity, and
+validation leverage.  The selected ranks 1-3 were exactly:
+
+- `mm/interval_tree.c`: 2,265 oracle `.text` bytes, three externs, 135
+  upstream lines, zero exports, central mm/rmap dependency-chain value;
+- `lib/refcount.c`: 326 bytes, six lock/mutex externs, 186 lines, six exports,
+  compact but synchronization-critical;
+- `lib/siphash.c`: 5,807 bytes, zero externs, 538 lines, twelve exports, and
+  active upstream `CONFIG_SIPHASH_KUNIT_TEST=y` coverage.
+
+Rank 4 `lib/rcuref.c` was deliberately excluded because the wave already
+contained one memory-ordering/synchronization unit.  Decompressor boundary
+units were not touched; the explicit boundary-file accounting remains 2/2.
+`mm/vma.c` and `mm/mmap.c` were assessed but not attempted.  Their dedicated
+assessment is `mm-vma-mmap-assessment.md`: vma is 3,574 lines/16,350 text
+bytes/63 semantic externs and mmap is 1,894 lines/8,038 text bytes/76 semantic
+externs, with cyclic dependencies, maple/VMA state machines, syscall/error
+unwinding, tracepoint/init/parameter/alternative-section metadata, and
+dedicated-wave validation cost.
+
+### `lib/siphash.c` conversion
+
+The canonical artifact is now a genuine Rust port implementing the active
+x86-64 composition: efficient unaligned access, 64-bit state, SipHash2-4 and
+HalfSipHash-as-SipHash1-3, exact rotations/addition order, unaligned full-block
+loads, and x86 zeropad partial tails.  The aligned out-of-line variants are
+compiled out exactly as upstream.  Tail handling is not a byte-loop substitute:
+the Rust inline assembly performs the upstream wide load and emits matching
+EX_TYPE_ZEROPAD type-20 records in `__ex_table`.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-siphash.log`);
+- standalone and integrated oracle-interface MATCH, no missing/extra semantic
+  definitions or undefineds, no binding mismatches, and no shim contamination
+  (`interface-siphash-standalone.json`, `interface-siphash-integrated.json`);
+- exact twelve-record export metadata in upstream order, byte-identical
+  `.export_symbol` SHA-256
+  `5d89f056865052bcb89c910d2d62872e029fb273c3db03f8968a52a41593c1b5`;
+- both objects have two 12-byte zeropad exception records and four PC32
+  relocations; target offsets differ only with independent compiler layout;
+- host differential PASS: 334,594 checks, zero failures
+  (`siphash-differential.log`), covering upstream published reference vectors
+  aligned/unaligned, NULL zero-length input, lengths 0..513, offsets 0..15,
+  zero/all-one/ordered/reversed/xorshift inputs, zero/max/mixed keys, both
+  hash families, and all exported fixed-width u32/u64 forms;
+- upstream siphash KUnit passed in the integrated population boot.
+
+The userspace harness cannot execute the kernel extable fault-fixup path, so
+it allocates padded tail storage.  That limitation is explicit; the extable
+record composition is audited statically and the in-kernel upstream KUnit path
+passes.  Non-x86, 32-bit HalfSipHash, and inactive aligned compile-time
+variants remain unclaimed.
+
+### `lib/refcount.c` conversion
+
+The canonical artifact implements the out-of-line saturated refcount helpers
+and lock compositions with exact active-config atomic/machine ordering.
+`CONFIG_BUG` is unset, so the warning function's diagnostic side effects are
+absent while its saturation store remains.  The x86 atomic composition is a
+volatile dword read/store, LOCK-prefixed dword cmpxchg with the in-out
+expected-value protocol for `try_cmpxchg_release`, LOCK-prefixed xadd of -1
+for `fetch_sub_release(1)`, and compiler-acquire ordering after the successful
+control-dependent one-to-zero transition.  No helper-mediated atomic
+abstraction or `rust_helper_*` edge exists.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-refcount.log`);
+- standalone and integrated oracle-interface MATCH
+  (`interface-refcount-standalone.json`,
+  `interface-refcount-integrated.json`);
+- exact six-record export metadata in upstream order, byte-identical
+  `.export_symbol` SHA-256
+  `2ea9ab9198d1638007400cd2c3bef1cc745b864b76011a0e1bc52180ac6452d4`;
+- oracle-local `refcount_dec_and_test` emitted under the exact name and
+  localized to lowercase-`t` in the integrated object;
+- undefined externs exactly `_raw_spin_lock`, `_raw_spin_unlock`,
+  `_raw_spin_lock_irqsave`, `_raw_spin_unlock_irqrestore`, `mutex_lock`, and
+  `mutex_unlock`;
+- host differential PASS: 3,266 grouped checks, zero failures, plus 49,152
+  raced operations (`refcount-differential.log`), covering saturation-marker
+  neighbors, negative/positive extremes, zero/one/two, invalid warning enum
+  values, exact mutex/spinlock/irqsave event streams and flags, and
+  multi-threaded cmpxchg/xadd retry behavior for all lock compositions.
+
+LLVM inlines the `dec_not_one` arithmetic into lock compositions where GCC
+uses same-object calls, and algebraically spells the unsigned underflow
+comparison as a zero test.  Those are compiler representation differences,
+not behavioral substitutions; the strict-byteverify adjudication is explicit.
+The direct upstream interrupt-refcount KUnit suite is config-inactive, and
+formal memory-model proof/non-x86 validation remain unclaimed.
+
+### `mm/interval_tree.c` conversion
+
+This is the mm-specific double instantiation of `INTERVAL_TREE_DEFINE()`, not
+the already converted generic `lib/interval_tree.c`.  The genuine Rust port
+implements both file-backed VMA mapping trees and anonymous chain trees,
+including dynamic endpoint calculation, augmented maximum maintenance,
+three-case successor erase, exact copy/propagate/rotate callback positions,
+cached-leftmost handling, overlap iteration, and the handwritten
+`mapping_rmap_tree_insert_after` descent/noncached insertion path.
+
+Bindgen exposes `anon_vma` and `anon_vma_chain` as opaque incomplete types;
+exported signatures retain those exact ABI types and internally use compile-
+time-asserted `repr(C)` layout mirrors.  VMA/address-space offsets are asserted
+against bindgen and match oracle machine code.  `CONFIG_DEBUG_VM_RB` is unset,
+so debug verification/warning paths are absent exactly as upstream.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-mm-interval_tree.log`);
+- standalone and integrated oracle-interface MATCH
+  (`interface-mm-interval_tree-standalone.json`,
+  `interface-mm-interval_tree-integrated.json`);
+- zero exports in both objects; undefined symbols exactly `__rb_erase_color`,
+  `__rb_insert_augmented`, and `rb_next`;
+- exact oracle-local helper/callback names are present and localized:
+  `vma_last_pgoff`, both subtree-search functions, and both augmented
+  compute/propagate/copy/rotate families;
+- host differential PASS: 4,932,816 checks, zero failures; 6,460 logged
+  rotation events; 287 insert-after operations; 3,608 mapping mutations and
+  3,608 anonymous mutations (`mm-interval-tree-differential.log`).  Both
+  implementations share one pristine rbtree provider while the harness logs
+  and forwards rotation callbacks at the exact augmented boundary.  It compares
+  complete logical topology, parent/color/child state, cached leftmost,
+  augmented maxima, endpoint inputs, event streams, and iteration sequences.
+  Coverage includes overlapping/nested/duplicate/endpoint-touching/extreme
+  intervals, 32-bit split anon-pgoff boundary crossings, targeted forward and
+  head insert-after chains, randomized insert/remove sequences, full drains,
+  and empty-tree/query matrices.
+
+The larger Rust relocation count is local compiler spelling around exact
+outlined callbacks; there are no extra undefined or public symbols.  Real
+SMP/confidence evidence comes from the population boot and mmap-heavy quick
+stress battery.  Non-x86 layouts, debug-vm configurations, formal proof, and
+production performance are not claimed.
+
+### Strict byteverify and object identity
+
+Strict byteverify remains a divergence classifier rather than the correctness
+gate.  Classes are fully adjudicated in `byteverify-classification.txt`:
+
+- siphash: intentional omission of dead `.discard.addressable` metadata,
+  independent `.text` generation, and a relocation delta exactly explained by
+  the 12 discarded export-addressability entries;
+- refcount: the same dead-metadata class, independent `.text` generation, and
+  same-count but differently spelled text relocations from compiler inlining;
+- mm interval-tree: no export/discard sections, independent `.text`, and extra
+  same-object local relocation spelling only.
+
+Export metadata is exact for siphash and refcount in raw bytes, license/name
+order, relocation count/offset/type, and target sequence.  No unit has an
+unexpected data/rodata/helper section.  `integrated-object-payload-comparison.json`
+records byte-identical compared allocated payload sections between the validated
+standalone objects and final integrated objects for all three units.  Migration
+tree copies are byte-identical to canonical artifacts (`tree-sync-hashes.txt`).
+
+Final object hashes:
+
+- oracle objects:
+  `lib/siphash.o` `5804f7df5e0ddb04caa1437e6319ac6b2661c720d4a85d68816438a8662b9101`,
+  `lib/refcount.o` `0fb1a85703f83bd82a6fbc6dc1dfb596c011db69aec60c2c09eb6ed42f84ce5c`,
+  `mm/interval_tree.o` `0a2f71c7a3937a86b78d99e1d790cee75e3effa3071f32cf8d24aa16ec370228`;
+- standalone Rust objects:
+  siphash `c202667fcef8c72cfc8fc0c5c8eb679e66312eb4774bf9638974570a49465f73`,
+  refcount `0b5160ed77ba1836d9cac8a8013440e60bf4b8bf6d87c39cb11ffd537b265ef8`,
+  mm interval-tree `b92afaf8b90aa54247edb5ab87cf9878c7c4986120ff0a15bbe5255b74e394c0`;
+- integrated objects:
+  `lib/siphash_rust.o` `845f0c84b07c54d8ead8ca1216699bf12f6f521c4a0670478b628b4af3326175`,
+  `lib/refcount_rust.o` `5afc77e80319d2560d7dd7c44662c310570bd26b71a655cebff112002914335d`,
+  `mm/interval_tree_rust.o` `228c58e10efd5dc3c11250929d1a491fd4e413e1a77ec727a5b25d0b6ee0fcc3`;
+- final kernel: vmlinux
+  `b5a7bee3464521475fcdeeaeb208398ac67f06ce9c242b6b555cf580c0c5129b`, bzImage
+  `2c81d02314bafaad9ae079cf513cb971db102c634b0e883d27a955c070692fb1`.
+
+### Integrated build, population boot, and stress
+
+The incremental integrated build completed rc 0 as kernel `#193`.  Warning scan
+contains only the pre-existing objtool informational line `file already has
+.ibt_endbr_seal, skipping`; there are zero new compiler/Rust warnings or errors.
+Archive/link evidence shows `lib/siphash_rust.o`, `lib/refcount_rust.o`, and
+`mm/interval_tree_rust.o` in the active link objects and no `rust_helper_*`
+references in the converted objects (`link-membership-evidence.txt`).
+
+Population boot validation passed with both initramfs markers, 88 top-level
+suites, **651 pass / 0 fail / 7 skip / 658 total**, and zero panic, BUG,
+WARNING, Oops, not-ok, Call Trace, RIP, or general-protection patterns
+(`boot-final.audit`).  The QEMU process itself timed out after userspace poweroff
+as in prior harness runs (qemu_rc 124), which the harness accepts only because
+both markers and the zero-failure audit are present.  Upstream siphash KUnit
+passed `siphash_test` in that boot.
+
+The quick two-CPU stress battery passed rc 0 in 33 seconds: 10 unique stress
+tests passed, zero stress failures, clean shutdown, zero kernel-anomaly lines,
+and the same 88 suites / 651 pass / 0 fail / 7 skip / 658 total.  mmapchurn ran
+1,500 iterations as part of the battery, exercising the mm interval-tree paths
+alongside fork/exec, pipe, signal, timer, tmpfs, proc, memory-pressure, and
+scheduler stress (`stress-quick-runner.txt`).
+
+### Bookkeeping and reconstruction-control closeout
+
+The three manifest rows now carry `kind=c_source`,
+`paradigm=source-level-rust`, `tier=source-level-genuine`, exact final artifact
+hashes, and their unit-specific validation-level strings.  The manifest rollup
+is 249 `source-level-genuine-validated`; the exact changed-row, tree-sync,
+kbuild-command, localization, control, deleted-source, boundary-file, and
+rollup audit is `manifest-consistency.txt` with status PASS.  `UNSAFE_AUDIT.md`
+was corrected for the active siphash zeropad/extable implementation and extended
+with refcount and mm interval-tree unsafe-boundary entries.
+
+Closeout also exposed four pre-existing integration-control drifts between the
+active validated migration tree and the reconstruction manifest:
+`rust/bindings/bindings_helper.h`, `rust/helpers/cpu.c`,
+`rust/helpers/cpumask.c`, and `rust/kernel/lib.rs`.  They came from earlier
+source-level re-upgrade control edits rather than this wave's three artifacts.
+Instead of ignoring the drift, the wave adds
+`0265-source-reupgrade-control-normalization.patch` and updates exactly those
+four control hashes plus the single patch-series append.  Targeted replay
+evidence shows that the pre-normalization reconstruction of those controls
+matched HEAD exactly, the new patch applies rc 0, and the patched bytes match
+the active validated tree exactly (`control-normalization-evidence.txt`).  The
+full reconstruction-copy audit remains deliberately unrun this wave because of
+the documented disk constraint; this targeted control replay is compact and is
+not represented as a substitute for the next full audit.
+
+### Scope caveats and cost observations
+
+Validation is x86-64 active-config plus oracle-co-linked host evidence.  The
+siphash userspace harness cannot execute extable fault recovery; refcount
+formal memory-model proof is not claimed; mm interval-tree debug-vm and non-x86
+layouts are not claimed.  The host mm interval-tree harness is single-threaded
+at the target-object boundary, with SMP confidence supplied by boot/stress.
+No production performance claim is made.
+
+Wave-cost observations:
+
+- exact active-config reading matters: siphash's correct implementation is not
+  merely a hash round transcription, because zeropad/extable composition is part
+  of upstream behavior on x86;
+- refcount's small byte count is misleading.  The work is primarily memory
+  ordering, wrapping/corrupted-state semantics, and exact lock/irqsave/mutex
+  slow-path composition;
+- mm interval-tree's small upstream file hides substantial macro-expansion and
+  layout fidelity cost.  The differential harness needed full augmented topology
+  and rotation-event comparison rather than simple overlap smoke tests;
+- export metadata and localization are integral interface evidence.  Exact-name
+  oracle-local helpers must be emitted and then localized; missing that step is
+  a real interface defect, not byteverify noise.
+
+Full compact evidence is in `evidence/source-reupgrade-wave10-20261229/`.

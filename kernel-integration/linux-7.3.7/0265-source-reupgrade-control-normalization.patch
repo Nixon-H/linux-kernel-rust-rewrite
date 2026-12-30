@@ -1,0 +1,103 @@
+--- a/rust/bindings/bindings_helper.h
++++ b/rust/bindings/bindings_helper.h
+@@ -253,3 +253,30 @@
+ #include <linux/ucs2_string.h>
+ #include <crypto/des.h>
+ #include <crypto/sha3.h>
++#include <crypto/utils.h>
++#include <crypto/nh.h>
++#include <crypto/chacha.h>
++#include <linux/min_heap.h>
++#include <linux/timecounter.h>
++#include <linux/regset.h>
++#include <linux/kobj_map.h>
++#include <linux/rtc.h>
++#include <linux/perf_event.h>
++#include <linux/tty.h>
++#include <linux/input.h>
++#include <linux/hid.h>
++#include <linux/fs_dirent.h>
++#include <linux/kdev_t.h>
++#include <linux/bug.h>
++#include <linux/consolemap.h>
++#include <linux/fs_stack.h>
++#include <linux/icmpv6.h>
++#include <linux/input/vivaldi-fmap.h>
++#include <net/aligned_data.h>
++#include <net/hotdata.h>
++#include <net/ip6_checksum.h>
++#include <net/netdev_queues.h>
++#include <net/netdev_rx_queue.h>
++#include <net/netevent.h>
++#include <net/protocol.h>
++#include <net/secure_seq.h>
+--- a/rust/helpers/cpu.c
++++ b/rust/helpers/cpu.c
+@@ -10,26 +10,9 @@
+ #include <linux/irq_work.h>
+ #include <linux/percpu.h>
+ 
+-DECLARE_PER_CPU(struct irq_work, irq_work_NMI_resume);
+ 
+-__rust_helper struct irq_work *rust_helper_this_cpu_ptr_irq_work_nmi_resume(void)
+-{
+-	return this_cpu_ptr(&irq_work_NMI_resume);
+-}
++
+ 
+ #include <linux/llist.h>
+ #include <linux/task_work.h>
+ 
+-DECLARE_PER_CPU(struct llist_head, raised_list);
+-DECLARE_PER_CPU(struct llist_head, lazy_list);
+-
+-__rust_helper struct llist_head *rust_helper_this_cpu_ptr_raised_list(void)
+-{
+-	return this_cpu_ptr(&raised_list);
+-}
+-
+-__rust_helper struct llist_head *rust_helper_this_cpu_ptr_lazy_list(void)
+-{
+-	return this_cpu_ptr(&lazy_list);
+-}
+-
+--- a/rust/helpers/cpumask.c
++++ b/rust/helpers/cpumask.c
+@@ -81,18 +81,6 @@
+ 	free_cpumask_var(mask);
+ }
+ #endif
+-DECLARE_PER_CPU(int, distribute_cpu_mask_prev);
+-
+-__rust_helper int rust_helper_cpumask_distribute_prev_read(void)
+-{
+-	return __this_cpu_read(distribute_cpu_mask_prev);
+-}
+-
+-__rust_helper void rust_helper_cpumask_distribute_prev_write(int value)
+-{
+-	__this_cpu_write(distribute_cpu_mask_prev, value);
+-}
+-
+ __rust_helper int rust_helper_cpumask_raw_atomic_read(const atomic_t *v)
+ {
+ 	return raw_atomic_read(v);
+@@ -147,3 +135,5 @@
+ {
+ 	return cpumask_subset(src1p, src2p);
+ }
++
++
+--- a/rust/kernel/lib.rs
++++ b/rust/kernel/lib.rs
+@@ -29,6 +29,10 @@
+ // To be determined.
+ #![feature(used_with_arg)]
+ //
++// C-variadic externs for genuine variadic kernel functions
++// (__request_module, timer/shrinker diagnostic printfs).
++#![feature(c_variadic)]
++//
+ // `feature(file_with_nul)` is stable since Rust 1.92.0. Before Rust 1.89.0, it did not exist, so
+ // enable it conditionally.
+ #![cfg_attr(CONFIG_RUSTC_HAS_FILE_WITH_NUL, feature(file_with_nul))]

@@ -1,0 +1,46 @@
+wave-10 oracle-local localization evidence
+==========================================
+
+siphash
+-------
+No oracle-local exact-name symbols required localization and no
+`rust-localize/siphash_rust.list` exists.
+
+refcount
+--------
+Exact localization list (one entry):
+
+  refcount_dec_and_test
+
+mm interval_tree
+----------------
+The mm unit contributes exactly 11 oracle-local symbols:
+
+  __anon_rmap_tree_augment_compute_max
+  __anon_rmap_tree_augment_copy
+  __anon_rmap_tree_augment_propagate
+  __anon_rmap_tree_augment_rotate
+  __anon_rmap_tree_subtree_search
+  __mapping_rmap_tree_augment_compute_max
+  __mapping_rmap_tree_augment_copy
+  __mapping_rmap_tree_augment_propagate
+  __mapping_rmap_tree_augment_rotate
+  __mapping_rmap_tree_subtree_search
+  vma_last_pgoff
+
+`rust-localize/interval_tree_rust.list` intentionally contains 15 entries
+because both `lib/interval_tree` and `mm/interval_tree` integrate through the
+same `interval_tree_rust.o` basename.  The four additional generic-lib entries
+are:
+
+  interval_tree_augment_copy
+  interval_tree_augment_propagate
+  interval_tree_augment_rotate
+  interval_tree_span_iter_next_gap
+
+The union is intentional; objcopy localization ignores entries that are absent
+from a given object.  `compile-mm-interval_tree.log` says 11 symbols but its
+driver-visible list literal shows only the first six entries.  This file is the
+complete adjudicated list; `interval_tree_rust.localize.list` is the exact
+basename-keyed objcopy input and `manifest-consistency.txt` mechanically
+rechecks it.

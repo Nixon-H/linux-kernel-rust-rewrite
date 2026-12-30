@@ -1,0 +1,50 @@
+wave-10 final cross-evidence audit
+siphash_compile_clean=True
+refcount_compile_clean=True
+mm_interval_tree_compile_clean=True
+siphash-differential.log_authoritative_pass=True
+refcount-differential.log_authoritative_pass=True
+mm-interval-tree-differential.log_authoritative_pass=True
+interface-mm-interval_tree-integrated.json_match=True
+interface-mm-interval_tree-standalone.json_match=True
+interface-refcount-integrated.json_match=True
+interface-refcount-standalone.json_match=True
+interface-siphash-integrated.json_match=True
+interface-siphash-standalone.json_match=True
+export-metadata-compare.json_all_exact=True
+export-metadata-compare.json_mm_zero_export=True
+export-metadata-integrated.json_all_exact=True
+export-metadata-integrated.json_mm_zero_export=True
+siphash_export_raw_exact=True bytes=192
+siphash_integrated.export_raw_exact=True bytes=192
+refcount_export_raw_exact=True bytes=96
+refcount_integrated.export_raw_exact=True bytes=96
+siphash_payload_sections_equal=True
+refcount_payload_sections_equal=True
+mm-interval_tree_payload_sections_equal=True
+object-build.rc_zero=True
+kernel-build.rc_zero=True
+boot-final.rc_zero=True
+stress-quick.rc_zero=True
+kernel_build_bzimage_ready=True
+kernel_warning_scan_only_known_objtool=True
+boot_final_audit_expected_facts=True
+boot_siphash_kunit_pass=True
+boot_interval_selftest_activity=True
+stress_quick_audit_expected_facts=True
+stress_mmapchurn=True
+final_hash_vmlinux=True b5a7bee3464521475fcdeeaeb208398ac67f06ce9c242b6b555cf580c0c5129b
+final_hash_bzImage=True 2c81d02314bafaad9ae079cf513cb971db102c634b0e883d27a955c070692fb1
+final_hash_siphash_rust.o=True 845f0c84b07c54d8ead8ca1216699bf12f6f521c4a0670478b628b4af3326175
+final_hash_refcount_rust.o=True 5afc77e80319d2560d7dd7c44662c310570bd26b71a655cebff112002914335d
+final_hash_interval_tree_rust.o=True 228c58e10efd5dc3c11250929d1a491fd4e413e1a77ec727a5b25d0b6ee0fcc3
+tree_sync_siphash.c.rs=True
+tree_sync_refcount.c.rs=True
+tree_sync_interval_tree.c.rs=True
+manifest_consistency_pass=True
+control_normalization_pass=True
+control_patch_hash_matches_evidence=True
+unsafe_audit_wave10_updated=True
+evidence_index_present=True
+status=PASS
+elapsed_seconds=0.058

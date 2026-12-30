@@ -1,0 +1,110 @@
+Wave-10 siphash/refcount/mm interval-tree evidence index (2026-12-30)
+=====================================================================
+
+Authoritative final correctness evidence
+----------------------------------------
+- semantic-audit.md: compact active-config ABI/layout/memory-ordering audit for
+  all three units, including x86 zeropad/extable composition, refcount machine
+  atomics, and mm-specific double interval-tree macro expansion.
+- compile-siphash.log, compile-refcount.log, compile-mm-interval_tree.log:
+  final standalone rustc compiles, all clean with zero warnings.  The mm log
+  also records oracle-local localization provenance.
+- standalone-object-hashes.txt: final standalone object hashes:
+  siphash c202667fcef8c72cfc8fc0c5c8eb679e66312eb4774bf9638974570a49465f73,
+  refcount 0b5160ed77ba1836d9cac8a8013440e60bf4b8bf6d87c39cb11ffd537b265ef8,
+  mm interval-tree b92afaf8b90aa54247edb5ab87cf9878c7c4986120ff0a15bbe5255b74e394c0.
+- siphash-differential.log: PASS, 334,594 checks, zero failures.  The harness
+  covers upstream reference vectors, aligned/unaligned forms, length/alignment/
+  key matrices, both hash families, and all exported fixed-width forms.
+- refcount-differential.log: PASS, 3,266 grouped checks, zero failures, plus
+  49,152 raced operations across saturation/extreme states and mutex/spin/
+  irqsave compositions.
+- mm-interval-tree-differential.log: PASS, 4,932,816 checks, zero failures;
+  6,460 rotations, 287 insert-after operations, and 3,608 mapping plus 3,608
+  anonymous mutations.  Complete topology, cached-leftmost, parent/color/child,
+  augmented-maximum, event-stream, overlap-iteration, and span state are compared.
+- siphash_differential.c/run_siphash_differential.sh,
+  refcount_differential.c/run_refcount_differential.sh, and
+  mm_interval_tree_differential.c/run_mm_interval_tree_differential.sh: final
+  reproducible host oracle-co-linked differential harnesses.
+- interface-*-standalone.json and interface-*-integrated.json: all six report
+  match=true, zero missing/extra defined or undefined symbols, zero binding
+  mismatches, and zero shim contamination.  Defined-count decreases are exact
+  oracle-local localization effects.
+- export-metadata-compare.json and export-metadata-integrated.json plus the
+  *.export_symbol.bin files: exact siphash twelve-record/192-byte and refcount
+  six-record/96-byte metadata, including raw bytes, order, licenses, relocation
+  offsets/types, and targets.  mm interval-tree has zero exports in both objects.
+- byteverify.log/json and byteverify-classification.txt: strict byte-divergence
+  classes and adjudication.  .discard.addressable omissions are intentional dead
+  metadata; .text/relocation differences are independent LLVM-vs-GCC codegen or
+  exact local-symbol spelling; no class is unexplained.
+- integrated-object-payload-comparison.json: compared allocated payload sections
+  are byte-identical between standalone validated objects and final integrated
+  objects for all three units, including .text, export sections where present,
+  and siphash __ex_table.
+- integrated-*.o.cmd and *_rust.localize.list: final integrated rustc command
+  lines, exact migration-tree input paths, configuration dependency inputs, and
+  objcopy localization behavior.  siphash intentionally has no localization list.
+- localization-evidence.txt: complete exact localization adjudication, including
+  the intentional 15-entry basename-keyed union for generic-lib/mm interval-tree
+  and the explanation for the abbreviated driver-printed mm compile-log list.
+- tree-sync-hashes.txt: byte identity between canonical artifacts and active
+  migration-tree copies.
+- link-membership-evidence.txt: archive/link membership, representative vmlinux
+  symbols, and absence of unexpected rust_helper_* references.
+- final-build-hashes.txt: final integrated object hashes plus final vmlinux
+  b5a7bee3464521475fcdeeaeb208398ac67f06ce9c242b6b555cf580c0c5129b and bzImage
+  2c81d02314bafaad9ae079cf513cb971db102c634b0e883d27a955c070692fb1.
+- object-build.log/rc, kernel-build.log/rc, kernel-warning-scan.txt: object and
+  final integrated kernel builds rc 0, bzImage #193 ready, and only the known
+  objtool informational .ibt_endbr_seal line.
+- boot-final.audit/log/rc: population boot completion, 88 top-level KUnit
+  suites, 651 pass / 0 fail / 7 skip / 658 total, zero kernel-anomaly patterns,
+  upstream siphash KUnit pass, and interval-tree self-test activity.  qemu_rc=124
+  is the accepted harness timeout after completion markers.
+- stress-quick-runner.txt, stress-quick.log, stress-quick.stress.log/rc: quick
+  two-CPU stress PASS in 33 seconds, 10 unique passed tests, zero failures,
+  clean shutdown, zero kernel-anomaly lines, same KUnit population, and
+  mmapchurn 1,500 iterations exercising mm interval-tree paths.
+- mm-vma-mmap-assessment.md: required cost/dependency assessment concluding
+  that mm/vma.c and mm/mmap.c are dedicated-wave-scale units and must not be
+  folded into wave 10.
+- manifest-consistency.txt: exact current-vs-HEAD artifact-row diff, correct
+  rollup delta, canonical/tree hash identity, kbuild/localization checks, 137/137
+  migration-control matches, 13/13 explicit-boundary-file matches, and 712/712
+  deleted-source absence.  Status PASS.
+- control-normalization-evidence.txt: compact targeted replay evidence for the
+  four pre-existing integration-control drifts repaired by new patch
+  0265-source-reupgrade-control-normalization.patch.  The full reconstruction-copy
+  audit was deliberately not rerun because of the wave-10 disk constraint.
+- final-evidence-audit.txt: machine-rechecked cross-file consistency gate for
+  the authoritative evidence above.
+- evidence-hashes.sha256: recursive final evidence-content integrity manifest
+  excluding itself.
+
+Provenance and historical/superseded artifacts
+----------------------------------------------
+- triage-inventory-extended.md: 30-candidate wave triage inventory and ranking.
+- oracle-and-pretranscription-hashes.txt and pretranscription-*.c.rs: preserved
+  pre-conversion byte-exact transcription provenance and oracle object hashes.
+- integrated-object-hashes-prelink.txt: prelink/integrated object hash provenance;
+  final-build-hashes.txt is authoritative for final objects/kernel.
+- localize-generation.log: oracle-local list regeneration provenance.
+- export_metadata_compare.py: export metadata extraction/comparison tool retained
+  for reproducibility.
+- object-build.log and kernel-build.log are intentionally compact incremental
+  build logs, not full pristine rebuild logs.
+
+Final kernel artifact hashes
+----------------------------
+- integrated lib/siphash_rust.o sha256
+  845f0c84b07c54d8ead8ca1216699bf12f6f521c4a0670478b628b4af3326175
+- integrated lib/refcount_rust.o sha256
+  5afc77e80319d2560d7dd7c44662c310570bd26b71a655cebff112002914335d
+- integrated mm/interval_tree_rust.o sha256
+  228c58e10efd5dc3c11250929d1a491fd4e413e1a77ec727a5b25d0b6ee0fcc3
+- final vmlinux sha256
+  b5a7bee3464521475fcdeeaeb208398ac67f06ce9c242b6b555cf580c0c5129b
+- final bzImage sha256
+  2c81d02314bafaad9ae079cf513cb971db102c634b0e883d27a955c070692fb1

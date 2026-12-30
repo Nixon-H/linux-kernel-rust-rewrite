@@ -1,0 +1,19 @@
+wave-10 integration-control normalization evidence
+purpose: close pre-existing active-tree/control-manifest drift exposed by closeout audit; no wave-10 artifact semantics are changed
+method: extracted the four pristine upstream control files, replayed the exact target-file sections of all 58 touching patches in manifest order, applied the existing deterministic bindings repair, and verified that this targeted reconstruction reproduced the HEAD manifest bytes/hashes exactly. The new final patch was then applied to the pre-repair reconstruction state with rc=0 and compared byte-for-byte with the active validated migration tree.
+targeted_baseline_matches_head_manifest=True
+normalization_patch_apply_rc=0
+normalization_patch sha256=6133154b3e94028bf7423704d44fbb978735a3443c27b4bdb40c56f4ebbb51c6 bytes=2740
+rust/bindings/bindings_helper.h old_bytes=9364 old_sha256=e0751b28b477a6ad4f13c53e5d9e2e88d4676f6094de3ad9add11ba77804711d new_bytes=9715 new_sha256=51cd0cc76aa0d8c249f60eaf2cd1b61464fe27c13d2490e8b5084d5294175d5f active_tree_exact=True
+rust/helpers/cpu.c old_bytes=788 old_sha256=c613b8496054375a49ca5e5bcacb5258d8b7611df1c8ad7bfa73f90914aa1aab new_bytes=277 new_sha256=0012c59bd8dc44c7592315751b600b2f61d6d31898f495121aa7970ac2d55e97 active_tree_exact=True
+rust/helpers/cpumask.c old_bytes=3155 old_sha256=83cc22ee84fb0bf62b782ce112638d47d62fa4b012991a966299632e9e9834ab new_bytes=2858 new_sha256=6b0fd4580b5fad8ea1d4e088b3e1b603cfd6cd08b10a661886f3efd7d2180f28 active_tree_exact=True
+rust/kernel/lib.rs old_bytes=8191 old_sha256=bed44f0fd4fefe9b15d5696207538fce6023dcb0e98163c3e98acc06c7ec1512 new_bytes=8336 new_sha256=06a68cc4ef0f01d698af5722bf25f3164f4878689762c16f7f5cc3b2593ad078 active_tree_exact=True
+active_tree_mtime_evidence:
+  rust/bindings/bindings_helper.h 2026-12-28T05:28:09+05:30
+  rust/helpers/cpu.c 2026-12-28T13:25:44+05:30
+  rust/helpers/cpumask.c 2026-12-28T13:25:44+05:30
+  rust/kernel/lib.rs 2026-12-28T11:47:27+05:30
+patch_series_delta=append 0265-source-reupgrade-control-normalization.patch
+full_reconstruction_copy_audit=not_run_due_wave10_disk_constraint
+scope_interpretation: these four control drifts predate wave-10; the patch is reconstruction bookkeeping for control bytes already present in the validated migration tree
+status=PASS
