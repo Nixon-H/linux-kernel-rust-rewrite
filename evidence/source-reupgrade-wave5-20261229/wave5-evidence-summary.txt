@@ -1,0 +1,55 @@
+wave5 evidence summary: lib/kstrtox.c, lib/cmdline.c, lib/glob.c, lib/base64.c
+================================================================================
+
+Artifacts:
+- kernel-rust/lib/kstrtox.c.rs sha256 a5eb327bbbf8e3eb71a3449c3e7679a2789bd6d6fb3f956546a7caa7a879852a
+- kernel-rust/lib/cmdline.c.rs sha256 6c0cc76242ac4d9485f9c8eab4a8f888c2abac30e5642a37370e810cbbe92e0a
+- kernel-rust/lib/glob.c.rs sha256 d53af5c47239c9ab57b54338c4b6cc6f2d5210c8f25e217144e44464879bfd76
+- kernel-rust/lib/base64.c.rs sha256 f9e2b68f7d911dbb7d7bdf6023ccb4f60e62e2dfc480cbf1be943472d407c38c
+- migration-tree copies lib/kstrtox_rust.rs, lib/cmdline_rust.rs, lib/glob_rust.rs, and lib/base64_rust.rs are byte-identical.
+
+Config-active scope:
+- x86-64 Linux 7.3.7, GCC 14.2.0 C objects, rustc 1.100.1, little-endian, long=long long=64 bits, CONFIG_NR_CPUS=2.
+- CONFIG_KUNIT=y, CONFIG_TEST_KSTRTOX=y, CONFIG_CMDLINE_KUNIT_TEST=y, CONFIG_BASE64_KUNIT=y, CONFIG_GLOB=y, CONFIG_GLOB_KUNIT_TEST=y.
+- final .config sha256 9a8daafa517be4c9983f63d74fb7d2cf63dc56485e68dd5917fb84c0269c17e7, byte-identical to the preserved pre-wave GCC configuration after correction of an intermediate toolchain-invocation mistake (build-warning-classification.txt).
+- kstrtox_rust.o, glob_rust.o, and base64_rust.o are members of lib/built-in.a; cmdline_rust.o is a member of lib/lib.a. No same-path C implementation object is a selected archive member.
+- representative exported symbols are present in vmlinux and Module.symvers with exact license classes.
+
+Standalone/integrated interface:
+- all four compile warning-free through tools/compile_genuine_port.py.
+- standalone oracle interface: MATCH for kstrtox/cmdline/glob/base64.
+- integrated oracle interface: MATCH for kstrtox/cmdline/glob/base64.
+- zero shim contamination, missing/extra semantic symbols, and binding mismatches.
+- undefined extern surfaces exactly match oracle: kstrtox=_copy_from_user/_ctype/int_pow; cmdline=_ctype/simple_strtol/simple_strtoull/skip_spaces/strlen/strncmp; glob/base64 have no undefined semantic externs.
+- zero production rust_helper contamination.
+
+Exports/localization/immutable metadata:
+- kstrtox: 24/24 plain exports, exact order/license/namespace/padding bytes.
+- cmdline: 4/4 plain exports, exact order/license/namespace/padding bytes.
+- glob: 2/2 plain exports, exact order/license/namespace/padding bytes; .modinfo is byte-exact at 79 bytes.
+- base64: 2/2 GPL exports, exact order/license/namespace/padding bytes; .rodata forward/reverse tables are byte-exact at 963 bytes.
+- oracle-local bindings are correct: _kstrtoull/_kstrtoudec64, glob_match_str, base64_rev_maps/base64_tables are local in integrated objects; cmdline has no oracle-local exact-name symbols.
+- compiler-generated .discard.addressable records are dead link-discarded noise in the genuine-port context and intentionally omitted; allocated export/modinfo/table bytes are exact.
+
+Differential validation:
+- kstrtox: 1,570,962 checks, 0 failures.
+- cmdline: 260,266 checks, 0 failures.
+- glob: 1,616,718 checks, 0 failures.
+- base64: 4,768,404 checks, 0 failures.
+- kstrtox coverage includes radix/limit state machines, signs, narrow widths, overflow/saturation, output preservation, bool tokens, scaled-decimal truncation, newline rules, and exact user-copy count/fault composition under a zero-padding-accurate extern model.
+- cmdline coverage includes quoted/unquoted next_arg edges, equals splitting, comma tokenization, integer ranges/overflow, nints=0 validation, bounded arrays, memparse suffix/overflow/end pointers, parse_option_str boundaries, exhaustive short sign/range/comma/radix/suffix/quote/space grammars, and extern events; pure strlen call hoisting is normalized as documented compiler representation noise.
+- glob coverage includes exhaustive metacharacter microgrammar through pattern/input length four, malformed classes, escapes, ranges/complements, high bytes, star backtracking growth, and bounded-length embedded-NUL behavior.
+- base64 coverage includes encode matrices, valid round trips, exhaustive two-/three-character tails over the standard alphabet, representative four-character quantum matrix including variant punctuation/NUL/high bytes, random invalid inputs, padding modes, and exact partial-output sentinel memory.
+
+Kernel validation:
+- final incremental build rc 0; all four wave objects compile warning-free; only pre-existing benign objtool duplicate .ibt_endbr_seal diagnostic.
+- bzImage sha256 83c43eb266a4a7e9f94a34bce0a5c37416c731114e82b4374f1fbf4b35c4784c; vmlinux sha256 3721c399d5ef2e6f27d18c43cdaf7ece3fe09713240e42ff38e9559e1529cbdf.
+- population boot: 88 top-level suites, 651 pass / 0 fail / 7 skip / 658 total, initramfs alive+complete, zero scanned kernel failure patterns.
+- targeted boot evidence: test_kstrtox_rust ok 1 upstream_kstrtox_vectors_pass; base64 pass:4 fail:0; cmdline pass:9 fail:0; glob_test_match pass:64 fail:0.
+- quick smp2 stress: PASS, qemu rc 0, 11 tests started, 10 unique passed tests, 0 stress failures, activated_cpus=2, clean shutdown, zero kernel-anomaly lines, same 651/0/7 KUnit population.
+
+Bookkeeping:
+- semantic genuine count 236 integrated (230 production-only); explicit integrated transcriptions 469; integrated total remains 726.
+- matrix-local split is 87 transcription-converted / 84 source-level among the 171 non-test implementation rows.
+- manifest consistency PASS: 26,666 rows, exactly four intended rows changed, zero metadata drift, zero duplicate paths, all canonical hashes match, zero wave-row export-order mismatches.
+- independent inventory audit remains kernel-runtime/migrated 26,664 and kernel-runtime/pending 2,377.

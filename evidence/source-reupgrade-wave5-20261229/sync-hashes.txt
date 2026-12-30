@@ -1,0 +1,23 @@
+tree sync sha256:
+a5eb327bbbf8e3eb71a3449c3e7679a2789bd6d6fb3f956546a7caa7a879852a  /home/nixon/linux-kernel-rust-rewrite/kernel-rust/lib/kstrtox.c.rs
+6c0cc76242ac4d9485f9c8eab4a8f888c2abac30e5642a37370e810cbbe92e0a  /home/nixon/linux-kernel-rust-rewrite/kernel-rust/lib/cmdline.c.rs
+d53af5c47239c9ab57b54338c4b6cc6f2d5210c8f25e217144e44464879bfd76  /home/nixon/linux-kernel-rust-rewrite/kernel-rust/lib/glob.c.rs
+f9e2b68f7d911dbb7d7bdf6023ccb4f60e62e2dfc480cbf1be943472d407c38c  /home/nixon/linux-kernel-rust-rewrite/kernel-rust/lib/base64.c.rs
+a5eb327bbbf8e3eb71a3449c3e7679a2789bd6d6fb3f956546a7caa7a879852a  /home/nixon/kernel-build-env/tree/lib/kstrtox_rust.rs
+6c0cc76242ac4d9485f9c8eab4a8f888c2abac30e5642a37370e810cbbe92e0a  /home/nixon/kernel-build-env/tree/lib/cmdline_rust.rs
+d53af5c47239c9ab57b54338c4b6cc6f2d5210c8f25e217144e44464879bfd76  /home/nixon/kernel-build-env/tree/lib/glob_rust.rs
+f9e2b68f7d911dbb7d7bdf6023ccb4f60e62e2dfc480cbf1be943472d407c38c  /home/nixon/kernel-build-env/tree/lib/base64_rust.rs
+localization list evidence:
+kstrtox_rust: _kstrtoudec64 _kstrtoull 
+cmdline_rust: <absent>
+glob_rust: glob_match_str 
+base64_rust: base64_rev_maps base64_tables 
+oracle object hash comparison:
+e06ec2a1a5b185b6b14245e37c38d55552264df6bb09f57bc50c6a182d484f61  /home/nixon/kernel-build-env/build/lib/kstrtox.o
+448116f38bc09ea6e0ba587a46eaf176c1767c635112420bc074bc8f20b20d4b  /home/nixon/kernel-build-env/build/lib/cmdline.o
+e2a49f76b6f770342c708493a7a3cac248a3e7b3566c460cc996e1abcb04ea8b  /home/nixon/kernel-build-env/build/lib/glob.o
+7c57b83d0327864b9579cb16301e644d3e17cabf582dfec96806557a146f94c0  /home/nixon/kernel-build-env/build/lib/base64.o
+e06ec2a1a5b185b6b14245e37c38d55552264df6bb09f57bc50c6a182d484f61  /home/nixon/linux-kernel-rust-rewrite/evidence/source-reupgrade-wave5-20261229/oracle-objects/kstrtox.o
+448116f38bc09ea6e0ba587a46eaf176c1767c635112420bc074bc8f20b20d4b  /home/nixon/linux-kernel-rust-rewrite/evidence/source-reupgrade-wave5-20261229/oracle-objects/cmdline.o
+e2a49f76b6f770342c708493a7a3cac248a3e7b3566c460cc996e1abcb04ea8b  /home/nixon/linux-kernel-rust-rewrite/evidence/source-reupgrade-wave5-20261229/oracle-objects/glob.o
+7c57b83d0327864b9579cb16301e644d3e17cabf582dfec96806557a146f94c0  /home/nixon/linux-kernel-rust-rewrite/evidence/source-reupgrade-wave5-20261229/oracle-objects/base64.o

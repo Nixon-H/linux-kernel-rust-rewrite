@@ -1,0 +1,89 @@
+active config lines:
+CONFIG_CC_VERSION_TEXT="gcc (Debian 14.2.0-19) 14.2.0"
+CONFIG_RUSTC_VERSION_TEXT="rustc 1.100.1 (20ddd0171 2026-11-25)"
+CONFIG_GLOB=y
+CONFIG_KUNIT=y
+CONFIG_TEST_KSTRTOX=y
+CONFIG_CMDLINE_KUNIT_TEST=y
+CONFIG_BASE64_KUNIT=y
+CONFIG_GLOB_KUNIT_TEST=y
+config sha256: 9a8daafa517be4c9983f63d74fb7d2cf63dc56485e68dd5917fb84c0269c17e7
+config note: final .config is byte-identical to the pre-wave GCC objtree configuration preserved as .config.old during the corrected toolchain restore; no wave config mutation is claimed or needed.
+
+archive membership:
+/home/nixon/kernel-build-env/build/lib/built-in.a selected members:
+/home/nixon/kernel-build-env/build/lib/base64_rust.o
+/home/nixon/kernel-build-env/build/lib/kstrtox_rust.o
+/home/nixon/kernel-build-env/build/lib/test_kstrtox_rust.o
+/home/nixon/kernel-build-env/build/lib/tests/base64_kunit_rust.o
+/home/nixon/kernel-build-env/build/lib/tests/glob_kunit_rust.o
+/home/nixon/kernel-build-env/build/lib/glob_rust.o
+/home/nixon/kernel-build-env/build/lib/lib.a selected members:
+/home/nixon/kernel-build-env/build/lib/cmdline_rust.o
+C object absence checks in selected archives:
+no built-in.a kstrtox.o member
+no lib.a cmdline.o member
+no built-in.a glob.o member
+no built-in.a base64.o member
+
+vmlinux representative defined symbols:
+ffffffff81198184 T base64_decode
+ffffffff81198305 T base64_encode
+ffffffff812e5cac T get_option
+ffffffff812e5d40 T get_options
+ffffffff8120e7b8 T glob_match
+ffffffff8120e7c3 T glob_match_len
+ffffffff8120e7cf t glob_match_str
+ffffffff8119c776 T kstrtobool
+ffffffff8119cc8f T kstrtoudec64
+ffffffff8119cd9b T kstrtoull
+ffffffff8119cd3e T kstrtoull_from_user
+ffffffff812e5e91 T memparse
+ffffffff812e5f69 T next_arg
+
+localization lists:
+kstrtox_rust.list:
+_kstrtoudec64
+_kstrtoull
+cmdline_rust.list:
+absent (oracle has no local exact-name symbols)
+glob_rust.list:
+glob_match_str
+base64_rust.list:
+base64_rev_maps
+base64_tables
+
+integrated local binding evidence:
+000000000000002f t _kstrtoudec64
+0000000000000152 t _kstrtoull
+0000000000000017 t glob_match_str
+0000000000000000 r base64_rev_maps
+0000000000000300 r base64_tables
+
+tree sync sha256:
+a5eb327bbbf8e3eb71a3449c3e7679a2789bd6d6fb3f956546a7caa7a879852a /home/nixon/linux-kernel-rust-rewrite/kernel-rust/lib/kstrtox.c.rs
+a5eb327bbbf8e3eb71a3449c3e7679a2789bd6d6fb3f956546a7caa7a879852a /home/nixon/kernel-build-env/tree/lib/kstrtox_rust.rs
+6c0cc76242ac4d9485f9c8eab4a8f888c2abac30e5642a37370e810cbbe92e0a /home/nixon/linux-kernel-rust-rewrite/kernel-rust/lib/cmdline.c.rs
+6c0cc76242ac4d9485f9c8eab4a8f888c2abac30e5642a37370e810cbbe92e0a /home/nixon/kernel-build-env/tree/lib/cmdline_rust.rs
+d53af5c47239c9ab57b54338c4b6cc6f2d5210c8f25e217144e44464879bfd76 /home/nixon/linux-kernel-rust-rewrite/kernel-rust/lib/glob.c.rs
+d53af5c47239c9ab57b54338c4b6cc6f2d5210c8f25e217144e44464879bfd76 /home/nixon/kernel-build-env/tree/lib/glob_rust.rs
+f9e2b68f7d911dbb7d7bdf6023ccb4f60e62e2dfc480cbf1be943472d407c38c /home/nixon/linux-kernel-rust-rewrite/kernel-rust/lib/base64.c.rs
+f9e2b68f7d911dbb7d7bdf6023ccb4f60e62e2dfc480cbf1be943472d407c38c /home/nixon/kernel-build-env/tree/lib/base64_rust.rs
+
+final image hashes:
+83c43eb266a4a7e9f94a34bce0a5c37416c731114e82b4374f1fbf4b35c4784c /home/nixon/kernel-build-env/build/arch/x86/boot/bzImage
+3721c399d5ef2e6f27d18c43cdaf7ece3fe09713240e42ff38e9559e1529cbdf /home/nixon/kernel-build-env/build/vmlinux
+
+Module.symvers representative export/license evidence:
+0x00000000	base64_encode	vmlinux	EXPORT_SYMBOL_GPL	
+0x00000000	base64_decode	vmlinux	EXPORT_SYMBOL_GPL	
+0x00000000	kstrtoull	vmlinux	EXPORT_SYMBOL	
+0x00000000	kstrtobool	vmlinux	EXPORT_SYMBOL	
+0x00000000	kstrtoudec64	vmlinux	EXPORT_SYMBOL	
+0x00000000	kstrtoull_from_user	vmlinux	EXPORT_SYMBOL	
+0x00000000	glob_match	vmlinux	EXPORT_SYMBOL	
+0x00000000	glob_match_len	vmlinux	EXPORT_SYMBOL	
+0x00000000	get_option	vmlinux	EXPORT_SYMBOL	
+0x00000000	get_options	vmlinux	EXPORT_SYMBOL	
+0x00000000	memparse	vmlinux	EXPORT_SYMBOL	
+0x00000000	next_arg	vmlinux	EXPORT_SYMBOL	

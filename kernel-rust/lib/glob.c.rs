@@ -1,105 +1,268 @@
-// SPDX-License-Identifier: GPL-2.0
-//! fs/glob — byte-exact object-level Rust transcription.
+// SPDX-License-Identifier: (GPL-2.0 OR MIT)
+//! Genuine source-level Rust port of Linux 7.3.7 `lib/glob.c`.
 //!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+//! The object has no semantic undefined externs.  It preserves upstream's
+//! iterative one-level `*` backtracking machine exactly, including unsigned
+//! byte ordering in character-class ranges, literal treatment of malformed
+//! classes, complementation by leading `!` only, no special `/` or leading-dot
+//! rules, and length-bounded input in which the cursor may move beyond the
+//! bounded end only as a never-dereferenced machine value.  Raw-pointer
+//! wrapping arithmetic is used for that contract: the C object performs the
+//! same cursor arithmetic, while every actual byte load remains governed by
+//! the upstream NUL-string or length-bound contract.
+//!
+//! `.modinfo` is deliberate allocated object surface in this unit and is
+//! emitted byte-exactly in upstream order.  Compiler-generated
+//! `.discard.addressable` export metadata is dead link-discarded noise and is
+//! intentionally not reproduced.
 
+use kernel::ffi::c_char;
+use kernel::prelude::*;
+
+const _: () = assert!(core::mem::size_of::<bool>() == 1);
+
+/// Read one byte from a pattern or input cursor.
+///
+/// # Safety
+///
+/// `p` must be readable under the caller's upstream NUL-terminated pattern /
+/// bounded-string contract.
+#[inline(always)]
+unsafe fn read_byte(p: *const c_char) -> u8 {
+    // SAFETY: the caller contract makes this byte readable.  Upstream reads
+    // both pattern and input through unsigned-char temporaries in the matcher.
+    unsafe { core::ptr::read(p.cast::<u8>()) }
+}
+
+/// Upstream internal iterative glob matcher.
+///
+/// # Safety
+///
+/// `pat` is a readable NUL-terminated pattern.  If `str_end` is null, `str` is
+/// a readable NUL-terminated string.  Otherwise bytes of `str` are readable up
+/// to, but not including, `str_end`; positions at or beyond that end compare
+/// as NUL without being dereferenced.
+#[inline(never)]
+#[export_name = "glob_match_str"]
+pub unsafe extern "C" fn glob_match_str(
+    mut pat: *const c_char,
+    mut str_: *const c_char,
+    str_end: *const c_char,
+) -> bool {
+    let mut back_pat: *const c_char = core::ptr::null();
+    let mut back_str: *const c_char = core::ptr::null();
+
+    loop {
+        let c = if !str_end.is_null() && str_ >= str_end {
+            0
+        } else {
+            // SAFETY: the length gate is the exact upstream condition; when it
+            // permits the load, the byte is readable under the caller contract.
+            unsafe { read_byte(str_) }
+        };
+        let mut d = unsafe { read_byte(pat) };
+        pat = pat.wrapping_add(1);
+        str_ = str_.wrapping_add(1);
+
+        let mut backtrack = false;
+        match d {
+            b'?' => {
+                if c == 0 {
+                    return false;
+                }
+            }
+            b'*' => {
+                // SAFETY: the byte after '*' is part of the NUL-terminated
+                // pattern even when it is the terminator itself.
+                if unsafe { read_byte(pat) } == 0 {
+                    return true;
+                }
+                back_pat = pat;
+                // `--str` both records the zero-length retry point and makes
+                // the next outer iteration reconsider the current input byte.
+                str_ = str_.wrapping_sub(1);
+                back_str = str_;
+            }
+            b'[' => {
+                if c == 0 {
+                    return false;
+                }
+
+                let mut class_match = false;
+                // SAFETY: `pat` is readable pattern storage.  As in upstream,
+                // malformed classes are detected before this scan can pass the
+                // pattern NUL.
+                let inverted = unsafe { read_byte(pat) } == b'!';
+                let mut class = if inverted {
+                    pat.wrapping_add(1)
+                } else {
+                    pat
+                };
+                // SAFETY: same class-byte contract; malformed NUL is handled
+                // as data before any beyond-NUL advancement is used.
+                let mut a = unsafe { read_byte(class) };
+                class = class.wrapping_add(1);
+                let mut malformed = false;
+
+                loop {
+                    let mut b = a;
+                    if a == 0 {
+                        malformed = true;
+                        break;
+                    }
+
+                    // SAFETY: the two-byte range probe remains inside pattern
+                    // storage in every well-formed class; a NUL endpoint is
+                    // handled as upstream malformed-class data.
+                    if unsafe { read_byte(class) } == b'-'
+                        && unsafe { read_byte(class.wrapping_add(1)) } != b']'
+                    {
+                        // SAFETY: same byte contract as the probe.
+                        b = unsafe { read_byte(class.wrapping_add(1)) };
+                        if b == 0 {
+                            malformed = true;
+                            break;
+                        }
+                        class = class.wrapping_add(2);
+                    }
+                    if a <= c && c <= b {
+                        class_match = true;
+                    }
+
+                    // This is the exact post-increment loop-update shape of
+                    // upstream `(a = *class++) != ']'`.
+                    // SAFETY: iteration cannot pass the pattern NUL because
+                    // NUL is the malformed-class sentinel handled above.
+                    a = unsafe { read_byte(class) };
+                    class = class.wrapping_add(1);
+                    if a == b']' {
+                        break;
+                    }
+                }
+
+                if malformed {
+                    // `d` is still '[': an unterminated/malformed class is a
+                    // literal opening bracket, and `pat` remains just after it.
+                    if c != d {
+                        backtrack = true;
+                    }
+                } else if class_match == inverted {
+                    backtrack = true;
+                } else {
+                    pat = class;
+                }
+            }
+            b'\\' => {
+                // SAFETY: the byte after a backslash is part of the pattern
+                // storage even when it is the terminating NUL.
+                d = unsafe { read_byte(pat) };
+                pat = pat.wrapping_add(1);
+                if c == d {
+                    if d == 0 {
+                        return true;
+                    }
+                } else {
+                    backtrack = true;
+                }
+            }
+            _ => {
+                if c == d {
+                    if d == 0 {
+                        return true;
+                    }
+                } else {
+                    backtrack = true;
+                }
+            }
+        }
+
+        if backtrack {
+            if c == 0 || back_pat.is_null() {
+                return false;
+            }
+            pat = back_pat;
+            back_str = back_str.wrapping_add(1);
+            str_ = back_str;
+        }
+    }
+}
+
+/// Shell-style glob match of an entire NUL-terminated string.
+///
+/// # Safety
+///
+/// Upstream C ABI contract: both pointers reference readable NUL-terminated
+/// strings.
+#[inline(never)]
+#[export]
+pub unsafe extern "C" fn glob_match(pat: *const c_char, str_: *const c_char) -> bool {
+    // SAFETY: null end selects the upstream unbounded NUL-terminated form.
+    unsafe { glob_match_str(pat, str_, core::ptr::null()) }
+}
+
+/// Shell-style glob match of a length-bounded string.
+///
+/// # Safety
+///
+/// Upstream C ABI contract: `pat` is NUL-terminated and `len` bytes beginning
+/// at `str_` are readable.  A NUL within the bound still terminates the input.
+#[inline(never)]
+#[export]
+pub unsafe extern "C" fn glob_match_len(
+    pat: *const c_char,
+    str_: *const c_char,
+    len: usize,
+) -> bool {
+    // SAFETY: the end is the exact upstream cursor+len composition.  Matching
+    // never dereferences at or beyond that end.
+    unsafe { glob_match_str(pat, str_, str_.wrapping_add(len)) }
+}
+
+// Byte-exact upstream `.modinfo` contents in oracle order.  `MODULE_LICENSE`
+// precedes kbuild's file record, which precedes `MODULE_DESCRIPTION` in the
+// active GCC object.  This metadata is allocated module surface even though
+// the active configuration links the object built-in; it is not compiler
+// discard noise.  Assembly is used for the same reason as export metadata:
+// a Rust `#[used]` static would introduce an extra global compiler symbol not
+// present in the oracle's externally visible object interface.
 core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".type glob_match_str,@function",
-    "glob_match_str:",
-    ".size glob_match_str,0x13c",
-    ".byte 0x48,0x85,0xd2,0x41,0x55,0x48,0x89,0xf8,0x49,0x89,0xd3,0x41,0x54,0x41,0x0f,0x94",
-    ".byte 0xc4,0x45,0x31,0xd2,0x55,0x53,0x31,0xdb,0x4c,0x39,0xde,0x72,0x07,0x31,0xc9,0x45",
-    ".byte 0x84,0xe4,0x74,0x02,0x8a,0x0e,0x8a,0x10,0x48,0x8d,0x78,0x01,0x4c,0x8d,0x4e,0x01",
-    ".byte 0x80,0xfa,0x5b,0x74,0x4b,0x77,0x0f,0x80,0xfa,0x2a,0x74,0x2f,0x80,0xfa,0x3f,0x74",
-    ".byte 0x1a,0xe9,0xbb,0x00,0x00,0x00,0x80,0xfa,0x5c,0x0f,0x85,0xc0,0x00,0x00,0x00,0x8a",
-    ".byte 0x50,0x01,0x48,0x8d,0x78,0x02,0xe9,0xa6,0x00,0x00,0x00,0x84,0xc9,0x0f,0x84,0xd0",
-    ".byte 0x00,0x00,0x00,0x4c,0x89,0xce,0x48,0x89,0xf8,0xeb,0xad,0x80,0x78,0x01,0x00,0x0f",
-    ".byte 0x84,0xba,0x00,0x00,0x00,0x49,0x89,0xf2,0x48,0x89,0xfb,0x49,0x89,0xf1,0xeb,0xe3",
-    ".byte 0x84,0xc9,0x0f,0x84,0xab,0x00,0x00,0x00,0x44,0x8a,0x68,0x01,0x48,0x89,0xfe,0x41",
-    ".byte 0x80,0xfd,0x21,0x75,0x04,0x48,0x8d,0x70,0x02,0x48,0x8d,0x46,0x01,0x40,0x8a,0x36",
-    ".byte 0x31,0xed,0x40,0x84,0xf6,0x74,0x68,0x80,0x38,0x2d,0x41,0x89,0xf0,0x75,0x18,0x44",
-    ".byte 0x8a,0x40,0x01,0x41,0x80,0xf8,0x5d,0x74,0x0b,0x45,0x84,0xc0,0x74,0x51,0x48,0x83",
-    ".byte 0xc0,0x02,0xeb,0x03,0x41,0x89,0xf0,0x40,0x38,0xf1,0x40,0x0f,0x93,0xc6,0x41,0x38",
-    ".byte 0xc8,0x41,0x0f,0x93,0xc0,0x44,0x21,0xc6,0x4c,0x8d,0x40,0x01,0x09,0xf5,0x40,0x8a",
-    ".byte 0x30,0x40,0x80,0xfe,0x5d,0x74,0x05,0x4c,0x89,0xc0,0xeb,0xb6,0x41,0x80,0xfd,0x21",
-    ".byte 0x4c,0x89,0xc7,0x0f,0x94,0xc0,0x40,0x38,0xc5,0x0f,0x85,0x64,0xff,0xff,0xff,0xeb",
-    ".byte 0x16,0x38,0xca,0x75,0x12,0x84,0xd2,0x0f,0x85,0x56,0xff,0xff,0xff,0xeb,0x20,0x38",
-    ".byte 0xd1,0x0f,0x84,0x4c,0xff,0xff,0xff,0x84,0xc9,0x74,0x18,0x48,0x85,0xdb,0x74,0x13",
-    ".byte 0x4d,0x8d,0x4a,0x01,0x48,0x89,0xdf,0x4d,0x89,0xca,0xe9,0x34,0xff,0xff,0xff,0xb0",
-    ".byte 0x01,0xeb,0x02,0x31,0xc0,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xc3,0x0f,0x1f,0x40,0x00",
-    ".globl glob_match",
-    ".type glob_match,@function",
-    "glob_match:",
-    ".size glob_match,0xb",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xd2,0xe9,0xb5,0xfe,0xff,0xff,0x0f,0x1f,0x44,0x00,0x00",
-    ".globl glob_match_len",
-    ".type glob_match_len,@function",
-    "glob_match_len:",
-    ".size glob_match_len,0xc",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x01,0xf2,0xe9,0xa4,0xfe,0xff,0xff",
-    ".popsection",
+    ".section \".modinfo\", \"a\"",
+    ".asciz \"glob.license=Dual MIT/GPL\"",
+    ".asciz \"glob.file=lib/glob\"",
+    ".asciz \"glob.description=glob(7) matching\"",
+    ".previous",
 );
 
+// Upstream export order: glob_match, glob_match_len.  Both are plain
+// empty-license/namespace exports.  One assembly item preserves record order.
+#[cfg(target_pointer_width = "64")]
 core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
+    ".section \".export_symbol\", \"a\"",
     "__export_symbol_glob_match:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 8",
+    ".quad glob_match",
     "__export_symbol_glob_match_len:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,glob_match+0x0",
-    ".reloc 0x18,R_X86_64_64,glob_match_len+0x0",
-    ".popsection",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 8",
+    ".quad glob_match_len",
+    ".previous",
 );
 
+#[cfg(not(target_pointer_width = "64"))]
 core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_glob_match_len_219,@object",
-    "__UNIQUE_ID_addressable_glob_match_len_219:",
-    ".size __UNIQUE_ID_addressable_glob_match_len_219,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_glob_match_218,@object",
-    "__UNIQUE_ID_addressable_glob_match_218:",
-    ".size __UNIQUE_ID_addressable_glob_match_218,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,glob_match_len+0x0",
-    ".reloc 0x8,R_X86_64_64,glob_match+0x0",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .modinfo,\"a\",@progbits",
-    ".type __UNIQUE_ID_modinfo_217,@object",
-    "__UNIQUE_ID_modinfo_217:",
-    ".size __UNIQUE_ID_modinfo_217,0x1a",
-    ".byte 0x67,0x6c,0x6f,0x62,0x2e,0x6c,0x69,0x63,0x65,0x6e,0x73,0x65,0x3d,0x44,0x75,0x61",
-    ".byte 0x6c,0x20,0x4d,0x49,0x54,0x2f,0x47,0x50,0x4c,0x00",
-    ".type __UNIQUE_ID_modinfo_216,@object",
-    "__UNIQUE_ID_modinfo_216:",
-    ".size __UNIQUE_ID_modinfo_216,0x13",
-    ".byte 0x67,0x6c,0x6f,0x62,0x2e,0x66,0x69,0x6c,0x65,0x3d,0x6c,0x69,0x62,0x2f,0x67,0x6c",
-    ".byte 0x6f,0x62,0x00",
-    ".type __UNIQUE_ID_modinfo_215,@object",
-    "__UNIQUE_ID_modinfo_215:",
-    ".size __UNIQUE_ID_modinfo_215,0x22",
-    ".byte 0x67,0x6c,0x6f,0x62,0x2e,0x64,0x65,0x73,0x63,0x72,0x69,0x70,0x74,0x69,0x6f,0x6e",
-    ".byte 0x3d,0x67,0x6c,0x6f,0x62,0x28,0x37,0x29,0x20,0x6d,0x61,0x74,0x63,0x68,0x69,0x6e",
-    ".byte 0x67,0x00",
-    ".popsection",
+    ".section \".export_symbol\", \"a\"",
+    "__export_symbol_glob_match:",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 4",
+    ".long glob_match",
+    "__export_symbol_glob_match_len:",
+    ".asciz \"\"",
+    ".ascii \"\\0\"",
+    ".balign 4",
+    ".long glob_match_len",
+    ".previous",
 );

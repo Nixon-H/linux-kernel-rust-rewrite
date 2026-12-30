@@ -1,0 +1,37 @@
+unit: kstrtox
+  oracle export relocations: 24
+  rust export relocations:   24
+  oracle order: kstrtoull, kstrtoll, _kstrtoul, _kstrtol, kstrtouint, kstrtoint, kstrtou16, kstrtos16, kstrtou8, kstrtos8, kstrtobool, kstrtoudec64, kstrtodec64, kstrtobool_from_user, kstrtoull_from_user, kstrtoll_from_user, kstrtoul_from_user, kstrtol_from_user, kstrtouint_from_user, kstrtoint_from_user, kstrtou16_from_user, kstrtos16_from_user, kstrtou8_from_user, kstrtos8_from_user
+  rust order:   kstrtoull, kstrtoll, _kstrtoul, _kstrtol, kstrtouint, kstrtoint, kstrtou16, kstrtos16, kstrtou8, kstrtos8, kstrtobool, kstrtoudec64, kstrtodec64, kstrtobool_from_user, kstrtoull_from_user, kstrtoll_from_user, kstrtoul_from_user, kstrtol_from_user, kstrtouint_from_user, kstrtoint_from_user, kstrtou16_from_user, kstrtos16_from_user, kstrtou8_from_user, kstrtos8_from_user
+  export order exact: MATCH
+  relocation tuples exact: MATCH
+  raw license/namespace/padding bytes exact: MATCH (384 bytes each oracle=384 rust=384)
+  nonempty licenses: none
+unit: cmdline
+  oracle export relocations: 4
+  rust export relocations:   4
+  oracle order: get_option, get_options, memparse, next_arg
+  rust order:   get_option, get_options, memparse, next_arg
+  export order exact: MATCH
+  relocation tuples exact: MATCH
+  raw license/namespace/padding bytes exact: MATCH (64 bytes each oracle=64 rust=64)
+  nonempty licenses: none
+unit: glob
+  oracle export relocations: 2
+  rust export relocations:   2
+  oracle order: glob_match, glob_match_len
+  rust order:   glob_match, glob_match_len
+  export order exact: MATCH
+  relocation tuples exact: MATCH
+  raw license/namespace/padding bytes exact: MATCH (32 bytes each oracle=32 rust=32)
+  nonempty licenses: none
+unit: base64
+  oracle export relocations: 2
+  rust export relocations:   2
+  oracle order: base64_encode, base64_decode
+  rust order:   base64_encode, base64_decode
+  export order exact: MATCH
+  relocation tuples exact: MATCH
+  raw license/namespace/padding bytes exact: MATCH (32 bytes each oracle=32 rust=32)
+  nonempty licenses: GPL
+overall: MATCH

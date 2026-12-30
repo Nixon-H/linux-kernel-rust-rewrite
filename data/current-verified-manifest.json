@@ -74,11 +74,13 @@
   {
    "artifact_path": "kernel-rust/lib/base64.c.rs",
    "integrated_path": "lib/base64_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "9d70fd95676675bf1b7a7b85f2e1f81fa855d637e1b3c74de32a8a8bcafa3b98",
+   "kind": "c_source",
+   "sha256": "f9e2b68f7d911dbb7d7bdf6023ccb4f60e62e2dfc480cbf1be943472d407c38c",
    "source_path": "lib/base64.c",
-   "paradigm": "object-level-transcription",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "validation_level": "interface-oracle-match+differential-functional-verified+population-boot+spot-deep",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-30"
   },
   {
    "artifact_path": "kernel-rust/lib/bcd.c.rs",
@@ -192,11 +194,13 @@
   {
    "artifact_path": "kernel-rust/lib/cmdline.c.rs",
    "integrated_path": "lib/cmdline_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "ec06e7d897626f0da88aa3a445fbcc57e534b6b0336786bec4f91b79c48431d5",
+   "kind": "c_source",
+   "sha256": "6c0cc76242ac4d9485f9c8eab4a8f888c2abac30e5642a37370e810cbbe92e0a",
    "source_path": "lib/cmdline.c",
-   "paradigm": "object-level-transcription",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "validation_level": "interface-oracle-match+differential-functional-verified+population-boot+spot-deep",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-30"
   },
   {
    "artifact_path": "kernel-rust/lib/cmpdi2.c.rs",
@@ -837,11 +841,13 @@
   {
    "artifact_path": "kernel-rust/lib/glob.c.rs",
    "integrated_path": "lib/glob_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "b56b4364093477b738520036aa1acffc419b0ab74d6dc04f6996d9879f97f2c1",
+   "kind": "c_source",
+   "sha256": "d53af5c47239c9ab57b54338c4b6cc6f2d5210c8f25e217144e44464879bfd76",
    "source_path": "lib/glob.c",
-   "paradigm": "object-level-transcription",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "validation_level": "interface-oracle-match+differential-functional-verified+population-boot+spot-deep",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-30"
   },
   {
    "artifact_path": "kernel-rust/lib/hexdump.c.rs",
@@ -940,11 +946,13 @@
   {
    "artifact_path": "kernel-rust/lib/kstrtox.c.rs",
    "integrated_path": "lib/kstrtox_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "cada9a2970f5c609bdc7584c2b527adae90396f8dae87e5c9e708b4e6b038cfc",
+   "kind": "c_source",
+   "sha256": "a5eb327bbbf8e3eb71a3449c3e7679a2789bd6d6fb3f956546a7caa7a879852a",
    "source_path": "lib/kstrtox.c",
-   "paradigm": "object-level-transcription",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "validation_level": "interface-oracle-match+differential-functional-verified+population-boot+spot-deep",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-30"
   },
   {
    "artifact_path": "kernel-rust/lib/linear_ranges.c.rs",
@@ -294258,10 +294266,10 @@
  "summary": {
   "paradigm_rollup": {
    "source-level-rust-unvalidated": 21,
-   "source-level-genuine-validated": 232,
-   "object-level-transcription": 26409,
+   "source-level-genuine-validated": 236,
+   "object-level-transcription": 26405,
    "source-level-rust": 4
   },
-  "rollup_note": "inventory-wide legacy heuristic rollup, not a semantic genuine-port census; object-level transcriptions are byte-exact scaffolding/oracle material, not genuine source-level Rust authorship. source-level-genuine-validated is legacy tier/validation accounting and must not be equated with the pre-pilot 216-artifact semantic genuine-source-level-port census in evidence/semantic-reclassification-20261229; after the 2026-12-29 bsearch/sort pilots plus the llist/hweight/cpumask/list_sort, rbtree/int_pow/int_sqrt/gcd, errseq/timerqueue/interval_tree/plist, and find_bit/bitmap re-upgrade waves the corresponding integrated semantic count is 232, though the census artifact itself remains a historical pre-pilot snapshot; hweight is genuine but platform-config-dead on x86 because GENERIC_HWEIGHT is not selected; the four residual source-level-rust rows are the zero-length coverage-only iio placeholders identified there."
+  "rollup_note": "inventory-wide legacy heuristic rollup, not a semantic genuine-port census; object-level transcriptions are byte-exact scaffolding/oracle material, not genuine source-level Rust authorship. source-level-genuine-validated is legacy tier/validation accounting and must not be equated with the pre-pilot 216-artifact semantic genuine-source-level-port census in evidence/semantic-reclassification-20261229; after the 2026-12-29 bsearch/sort pilots plus the llist/hweight/cpumask/list_sort, rbtree/int_pow/int_sqrt/gcd, errseq/timerqueue/interval_tree/plist, find_bit/bitmap, and 2026-12-30 kstrtox/cmdline/glob/base64 re-upgrade waves the corresponding integrated semantic count is 236, though the census artifact itself remains a historical pre-pilot snapshot; hweight is genuine but platform-config-dead on x86 because GENERIC_HWEIGHT is not selected; the four residual source-level-rust rows are the zero-length coverage-only iio placeholders identified there."
  }
 }

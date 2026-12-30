@@ -1,0 +1,23 @@
+wave5 manifest consistency
+==========================
+HEAD rows: 26666
+current rows: 26666
+row-count invariant: PASS
+changed artifact rows: kernel-rust/lib/base64.c.rs, kernel-rust/lib/cmdline.c.rs, kernel-rust/lib/glob.c.rs, kernel-rust/lib/kstrtox.c.rs
+exactly intended artifact rows changed: PASS
+non-artifact/non-summary fields unchanged: PASS
+summary rollup delta exactly +4 genuine/-4 object-level plus note only: PASS
+duplicate artifact paths: 0
+canonical artifacts present: 26666/26666
+canonical sha256 mismatches: 0
+canonical unreadable files: 0
+canonical existence/hash invariant: PASS
+tree sync kernel-rust/lib/kstrtox.c.rs -> /home/nixon/kernel-build-env/tree/lib/kstrtox_rust.rs: MATCH sha256=a5eb327bbbf8e3eb71a3449c3e7679a2789bd6d6fb3f956546a7caa7a879852a
+tree sync kernel-rust/lib/cmdline.c.rs -> /home/nixon/kernel-build-env/tree/lib/cmdline_rust.rs: MATCH sha256=6c0cc76242ac4d9485f9c8eab4a8f888c2abac30e5642a37370e810cbbe92e0a
+tree sync kernel-rust/lib/glob.c.rs -> /home/nixon/kernel-build-env/tree/lib/glob_rust.rs: MATCH sha256=d53af5c47239c9ab57b54338c4b6cc6f2d5210c8f25e217144e44464879bfd76
+tree sync kernel-rust/lib/base64.c.rs -> /home/nixon/kernel-build-env/tree/lib/base64_rust.rs: MATCH sha256=f9e2b68f7d911dbb7d7bdf6023ccb4f60e62e2dfc480cbf1be943472d407c38c
+post-wave export-order scan: scanned=218 comparable=96 matches=66 mismatches=30 order_only=29 count_or_name=1
+wave-row export-order mismatches: 0
+wave-row export-order invariant: PASS
+direct wave export metadata: kstrtox 24/24 plain order/license bytes MATCH; cmdline 4/4 plain order/license bytes MATCH; glob 2/2 plain order/license bytes MATCH plus byte-exact .modinfo; base64 2/2 GPL order/license bytes MATCH plus byte-exact .rodata tables
+scope note: this is the wave-1 cheap manifest-consistency invariant substitute; the full reconstruction-copy audit remains explicit scope/debt because of root filesystem space and is not claimed here.

@@ -1,0 +1,6 @@
+wave5 final incremental build diagnostics:
+vmlinux.o: warning: objtool: file already has .ibt_endbr_seal, skipping
+
+classification: the only warning-shaped line is the pre-existing benign objtool duplicate .ibt_endbr_seal diagnostic, present in prior-wave baseline build logs; no rustc or wave-unit diagnostic appears. All four wave units compile in this final log: cmdline_rust.o, base64_rust.o, kstrtox_rust.o, glob_rust.o.
+
+toolchain correction evidence: an intermediate build invocation mistakenly used LLVM=1 and then a GCC build without the required Rust toolchain environment, causing full-tree config/toolchain resyncs. Neither artifact was used as final evidence. The wrong-rustc GCC detour log is retained as kernel-build-toolchain-detour-gcc-rust195.log; the corrected full GCC/rustc-1.100.1 restore is kernel-build-correct-toolchain-full-restore.log. The mistake was corrected by restoring the pre-wave GCC .config byte-for-byte, rebuilding with the wave-required RUSTUP_TOOLCHAIN=1.100.1 and without LLVM=1, and then forcing only the four wave objects through the final incremental build above. Final .config sha256 is 9a8daafa517be4c9983f63d74fb7d2cf63dc56485e68dd5917fb84c0269c17e7, byte-identical to the preserved pre-wave GCC configuration; CONFIG_CC_VERSION_TEXT is gcc 14.2.0 and CONFIG_RUSTC_VERSION_TEXT is rustc 1.100.1.

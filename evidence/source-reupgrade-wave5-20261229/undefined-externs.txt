@@ -1,0 +1,37 @@
+kstrtox undefined externs:
+oracle
+                 U _copy_from_user
+                 U _ctype
+                 U int_pow
+rust-integrated
+                 U _copy_from_user
+                 U _ctype
+                 U int_pow
+exact: MATCH
+cmdline undefined externs:
+oracle
+                 U _ctype
+                 U simple_strtol
+                 U simple_strtoull
+                 U skip_spaces
+                 U strlen
+                 U strncmp
+rust-integrated
+                 U _ctype
+                 U simple_strtol
+                 U simple_strtoull
+                 U skip_spaces
+                 U strlen
+                 U strncmp
+exact: MATCH
+glob undefined externs:
+oracle
+rust-integrated
+exact: MATCH
+base64 undefined externs:
+oracle
+rust-integrated
+exact: MATCH
+
+production rust_helper contamination scan:
+none

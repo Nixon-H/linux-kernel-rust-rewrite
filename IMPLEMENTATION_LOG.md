@@ -4867,3 +4867,247 @@ Wave-cost observations:
   preservation at x86 alternative-asm callsites and `_Bool` return width must
   be modeled correctly, or the harness can manufacture oracle corruption that
   the kernel implementation does not have.
+
+## 2026-12-30 — Source-level re-upgrade wave 5: kstrtox, cmdline, glob, base64
+
+Wave 5 converts four small but heavily used library units from byte-exact
+object transcriptions to genuine source-level Rust: the primary units
+`lib/kstrtox.c` and `lib/cmdline.c`, followed by the optional pure units
+`lib/glob.c` and `lib/base64.c` only after both primary units had clean
+interface and differential evidence.  The active population remains x86-64
+Linux 7.3.7 with GCC 14.2.0 C objects, rustc 1.100.1, little-endian LP64
+types, `CONFIG_NR_CPUS=2`, `CONFIG_KUNIT=y`, `CONFIG_TEST_KSTRTOX=y`,
+`CONFIG_CMDLINE_KUNIT_TEST=y`, `CONFIG_BASE64_KUNIT=y`, `CONFIG_GLOB=y`, and
+`CONFIG_GLOB_KUNIT_TEST=y`.  Final `.config` sha256 is
+`9a8daafa517be4c9983f63d74fb7d2cf63dc56485e68dd5917fb84c0269c17e7`, exactly
+the preserved pre-wave GCC configuration.
+
+Final artifact hashes are:
+
+- `kernel-rust/lib/kstrtox.c.rs` —
+  `a5eb327bbbf8e3eb71a3449c3e7679a2789bd6d6fb3f956546a7caa7a879852a`
+- `kernel-rust/lib/cmdline.c.rs` —
+  `6c0cc76242ac4d9485f9c8eab4a8f888c2abac30e5642a37370e810cbbe92e0a`
+- `kernel-rust/lib/glob.c.rs` —
+  `d53af5c47239c9ab57b54338c4b6cc6f2d5210c8f25e217144e44464879bfd76`
+- `kernel-rust/lib/base64.c.rs` —
+  `f9e2b68f7d911dbb7d7bdf6023ccb4f60e62e2dfc480cbf1be943472d407c38c`
+
+The corresponding migration-tree copies `lib/kstrtox_rust.rs`,
+`lib/cmdline_rust.rs`, `lib/glob_rust.rs`, and `lib/base64_rust.rs` are
+byte-identical.  `kstrtox_rust.o`, `glob_rust.o`, and `base64_rust.o` are
+members of `lib/built-in.a`; `cmdline_rust.o` is a member of `lib/lib.a`.
+No same-path C implementation object is a selected archive member.
+
+### Implementation fidelity
+
+`lib/kstrtox.c` now expresses the upstream parsing machinery directly in
+Rust: radix repair before digit scanning, `_parse_integer_limit` overflow
+accumulation, sign handling, narrow-width saturation, output-pointer
+preservation on errors, exactly one trailing newline where upstream permits
+it, boolean word tokens, scaled-decimal truncation, and width-specific
+`kstrto*` wrappers.  The port keeps the object boundary exact: `simple_strto*`
+remains in `vsprintf.c`, `int_pow` remains in `lib/math/int_pow.c`, and user
+memory is copied only through the same out-of-line `_copy_from_user` extern
+used by the GCC oracle in this configuration.  `_kstrtoull` and
+`_kstrtoudec64` retain exact upstream names and oracle-local binding.
+
+`lib/cmdline.c` now implements the upstream command-line state machines in
+Rust rather than embedding oracle machine code.  This includes `next_arg`
+quote/backslash handling and output termination, `parse_option_str` token
+boundaries, `get_option` sign/radix/range behavior, `get_options` bounded
+array mutation and `nints=0` validation mode, and `memparse` suffix scaling,
+overflow, and exact end-pointer composition.  The six oracle undefined
+externs are unchanged: `_ctype`, `simple_strtol`, `simple_strtoull`,
+`skip_spaces`, `strlen`, and `strncmp`.
+
+`lib/glob.c` implements lazy star backtracking, character-class complement
+and range scanning, malformed-class literal fallthrough, backslash escapes
+including terminal escape behavior, high-byte inputs, and the bounded-length
+variant's at-or-past-end-as-NUL rule without dereferencing beyond the bounded
+input.  The internal recursive matcher is exact-name `glob_match_str` and is
+localized to the oracle's binding class.
+
+`lib/base64.c` implements the upstream table-driven encoder and decoder for
+the STD, URLSAFE, and IMAP variants.  It preserves non-NUL-terminated output,
+caller-selected padding mode, signed reverse-table invalid entries, unpadded
+tail bit-rejection masks, exact partial output before an error, and unchecked
+enum-indexed table selection under the upstream ABI contract.  The immutable
+forward/reverse tables have exact upstream contents and local bindings.
+
+### Interface, export metadata, and representation classification
+
+All four artifacts compile warning-free through the exact kbuild rustc
+invocation replicated by `tools/compile_genuine_port.py`.  Standalone and
+integrated oracle-interface comparisons are `match=true` for every unit:
+zero missing/extra semantic defined symbols, zero missing/extra undefined
+symbols, zero binding mismatches, and zero shim contamination.  Production
+`rust_helper_*` contamination is zero.
+
+Export metadata is byte-exact, not merely name-set equivalent.  kstrtox emits
+24 plain exports in exact order; cmdline emits 4 plain exports in exact
+order; glob emits 2 plain exports in exact order; base64 emits 2 GPL exports
+in exact order.  Raw license/namespace/padding bytes and relocation tuples
+match in every case.  Glob's allocated `.modinfo` is byte-exact at 79 bytes;
+base64's `.rodata` forward/reverse tables are byte-exact at 963 bytes.
+Compiler-generated `.discard.addressable`/`__UNIQUE_ID` records remain dead
+link-discarded metadata noise in the genuine-port context and are
+intentionally omitted.  Residual `.text` byte/instruction-layout differences
+are representation classification, not the correctness gate.
+
+The regenerated objtree localization lists are actually consumed by kbuild.
+Integrated objects show lowercase local bindings for `_kstrtoull`,
+`_kstrtoudec64`, `glob_match_str`, `base64_rev_maps`, and `base64_tables`.
+`cmdline` correctly has no localization list because its oracle has no local
+exact-name semantic symbols.
+
+### Differential validation
+
+The kstrtox harness compares return values, exact output storage, and the
+complete extern-event sequence while co-linking renamed oracle and Rust
+objects.  Coverage includes radix/base matrices, whitespace and sign edges,
+empty/trailing garbage/newline forms, width boundaries, overflow and
+saturation, output preservation on error, boolean tokens, scaled-decimal
+truncation and overflow, user counts at fragment boundaries and user-copy fault
+injection under a zero-padding-accurate extern model.  Result:
+**1,570,962 checks, 0 failures**.
+
+The cmdline harness performs the same oracle/Rust co-link comparison with
+extern-event capture for ctype/string/parse helpers.  It covers quoted and
+unquoted `next_arg` edge cases, bare quotes, backslashes, equals splitting,
+comma tokenization, leading/trailing integer forms, hyphen ranges, range
+overflow, `nints=0` validation, array truncation, memparse suffixes and
+overflow, end-pointer positions, `parse_option_str` token boundaries, and
+exhaustive short sign/range/comma/radix/suffix/quote/space grammars.
+Result: **260,266 checks, 0 failures**.  LLVM hoists the pure loop-invariant
+`strlen(option)` out of the `parse_option_str` token loop while the GCC
+oracle repeats the call; the harness normalizes only repeated same-argument
+strlen events after verifying their purity/arguments.  All ordering and
+arguments of semantic `strncmp` events remain exact.  This is a compiler
+representation difference, not hidden helper substitution.
+
+The glob harness covers curated literals/wildcards/classes/malformed inputs,
+generated range/complement matrices including high bytes, bounded inputs
+with embedded NUL bytes, systematic star-backtracking growth, and an
+exhaustive metacharacter microgrammar for every pattern length through four
+and input length through four.  Result: **1,616,718 checks, 0 failures**.
+
+The base64 harness compares returns and fixed sentinel-memory images for all
+variants and padding modes.  It covers encode length/residue matrices,
+all-byte high-bit inputs, deterministic long inputs, valid round trips,
+exhaustive two- and three-character tails over the standard alphabet,
+a representative 19^4 quantum matrix containing valid sextets, padding,
+variant-only punctuation, controls, NUL, and high bytes, targeted malformed
+forms, random full-byte strings, and partial-output exactness.  Result:
+**4,768,404 checks, 0 failures**.
+
+Two host-composition lessons are recorded explicitly.  First, the base64 GCC
+oracle references local tables through section-relative `.rodata`
+relocations; a naive co-link merges both objects' `.rodata` sections and
+retargets the oracle to the combined section start, manufacturing a harness
+memory fault.  The validation harness renames only the oracle validation
+section before linking; this is not a kernel-object patch.  Second, output
+sentinel windows must be sized for the largest valid round trip.  An initial
+too-small decode window was harness memory corruption, not an implementation
+defect, and was corrected before the recorded clean run.
+
+### Integrated build, boot, and stress validation
+
+The final incremental kernel build completed with rc 0 and
+`Kernel: arch/x86/boot/bzImage is ready (#193)`.  All four wave objects
+compiled warning-free.  The only diagnostic is the pre-existing benign
+objtool duplicate `.ibt_endbr_seal` line.  Final bzImage sha256 is
+`83c43eb266a4a7e9f94a34bce0a5c37416c731114e82b4374f1fbf4b35c4784c`;
+vmlinux sha256 is
+`3721c399d5ef2e6f27d18c43cdaf7ece3fe09713240e42ff38e9559e1529cbdf`.
+
+A toolchain-process mistake was caught and corrected rather than hidden: an
+intermediate build was invoked with `LLVM=1`, and a subsequent corrective GCC
+build initially lacked the required Rust 1.100.1 environment.  Those full-tree
+artifacts were not used as evidence.  The pre-wave GCC `.config` was restored
+byte-for-byte, the tree was rebuilt without `LLVM=1` under
+`RUSTUP_TOOLCHAIN=1.100.1`, and only then were the four wave objects forced
+through the final incremental evidence build.  The final config hash equality
+above is part of the evidence.
+
+The population boot reached `INITRAMFS_ALIVE` and
+`INITRAMFS_TESTS_COMPLETE` with 88 top-level suites, **651 passes, 0 failures,
+7 skips, 658 total**, and zero scanned panic/BUG/WARNING/Oops/not-ok/Call
+Trace/RIP/general-protection patterns.  Targeted upstream suites pass:
+`test_kstrtox_rust` reports `ok 1 upstream_kstrtox_vectors_pass`; `base64`
+is 4/4; `cmdline` is 9/9; and `glob_test_match` is 64/64.  As in prior waves,
+the qemu process status inside the audit is timeout-derived after completion
+evidence is emitted; the audit script itself exits zero and the completion
+markers are present.
+
+The quick two-CPU stress boot of the same final image passed:
+`status=PASS`, qemu rc 0, 11 tests started, 10 unique passed tests, zero
+stress failures, `activated_cpus=2`, clean shutdown, zero kernel-anomaly
+lines, and the same 651/0/7 KUnit population.  Machine evidence is archived
+in `evidence/source-reupgrade-wave5-20261229/`.
+
+### Bookkeeping outcome and cost observations
+
+The semantic taxonomy is now **236 integrated genuine source-level
+implementation artifacts** (**230** production-only excluding the six KUnit
+framework implementation units), **469 integrated explicit byte-exact
+transcription artifacts**, and unchanged residual classes, totaling 726
+integrated artifacts exactly.  Manifest rows still labeled
+`byte-exact-transcription` number 471 because the same two coverage-only rows
+remain outside the integrated taxonomy.  The manifest legacy rollup is 236
+`source-level-genuine-validated` and 26,405 object-level-transcription rows
+inventory-wide; the coarse paradigm-bearing split is 473 object-level / 253
+source-level.  In the historical matrix's 171 non-test implementation rows
+the current split is 87 transcription-converted / 84 source-level.
+
+Manifest consistency passed under the same cheap invariant used for earlier
+waves: exactly 26,666 rows in HEAD and current manifests, exactly the four
+intended artifact rows changed, only the intended summary rollup/note changed
+outside artifact rows, zero unchanged-row metadata drift, zero duplicate
+artifact paths, all 26,666 canonical artifact files present with zero sha256
+mismatches, byte-identical migration-tree copies for all four wave sources,
+and a post-wave export-order scan with zero wave-row mismatches.  See
+`evidence/source-reupgrade-wave5-20261229/manifest-consistency.txt`; the full
+reconstruction-copy audit remains explicit scope/debt because of root
+filesystem space, not silently claimed evidence.  The independent inventory
+auditor reports unchanged kernel-runtime/migrated 26,664 and
+kernel-runtime/pending 2,377 (`inventory-audit-final.txt`).
+
+Wave-cost observations:
+
+- kstrtox is dense because the externally visible behavior lives in small
+  details: radix repair occurs before digit scanning, newline acceptance is
+  not generic whitespace acceptance, scaled-decimal parsing truncates rather
+  than rounds, and error paths must preserve output memory exactly;
+- user-copy composition is part of the ABI evidence.  Modeling only the
+  successful copy path misses count-dependent zero padding and the exact
+  `_copy_from_user` call/return event sequence;
+- cmdline's tokenizers are state machines with mutation and end-pointer
+  behavior, not simple string-split helpers.  Quote removal, bare quote
+  regressions, comma termination, hyphen range detection, and bounded-array
+  truncation all require differential memory comparison;
+- compiler purity knowledge matters in extern-event validation.  Treating
+  LLVM's strlen hoist as a semantic mismatch would be a false positive;
+  ignoring strncmp ordering would be a false negative;
+- glob's malformed classes are deliberately literal fallthroughs, not parse
+  errors, and bounded strings require pointer-end comparison without reading
+  at the end.  Exhaustive microgrammar validation was cheaper and stronger
+  than hand-picked examples alone;
+- base64 correctness depends on signed reverse-table propagation and tail
+  bit masks.  Accepting every nonzero tail or treating invalid entries as
+  unsigned bytes would silently accept upstream-rejected strings;
+- object-level metadata can affect interface composition even for pure
+  algorithms: a Rust `#[used]` `.modinfo` static introduced an extra global
+  compiler symbol in glob, so the final port emits the byte-exact metadata
+  records without a named data symbol; base64's exact-name immutable tables
+  are instead deliberately localized;
+- host co-linking is part of the test ABI.  Section-relative oracle data
+  relocations, `_Bool` width, output sentinel sizing, and register/callee
+  behavior must be modeled accurately or the harness manufactures failures
+  that the kernel objects do not have.
+
+Remaining scope caveats are explicit: validation is x86-64 active-config
+plus host oracle co-link evidence; non-x86 width/endian variants, broad
+production consumer stress, and performance parity are not claimed.  The
+kstrtox user-copy fault matrix is harness-level extern composition, not a
+separate userspace-invoked kernel uaccess fault-injection test.

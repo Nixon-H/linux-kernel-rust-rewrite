@@ -1,0 +1,33 @@
+wave5 compiler-representation classification
+strict byteverify is a representation classifier, not the correctness gate; correctness evidence is oracle-interface, extern-preserving differential execution, boot, and stress validation.
+kstrtox:
+  .text bytes oracle=2186 rust=2323
+  .discard.addressable bytes oracle=192 rust=0
+  .export_symbol bytes oracle=384 rust=384 (byte-exact)
+  .text relocations oracle=34 rust=38
+  .export_symbol relocations oracle=24 rust=24 (exact tuples audited in export-metadata.txt)
+  residual differences are compiler instruction/layout shape only; extern composition exact as audited in undefined-externs.txt; no alternative-patch semantic feature is present in either oracle unit, and semantics are covered by extern-preserving differential execution.
+cmdline:
+  .text bytes oracle=899 rust=1081
+  .discard.addressable bytes oracle=32 rust=0
+  .export_symbol bytes oracle=64 rust=64 (byte-exact)
+  .text relocations oracle=9 rust=11
+  .export_symbol relocations oracle=4 rust=4 (exact tuples audited in export-metadata.txt)
+  residual differences are compiler instruction/layout shape only; extern composition exact as audited in undefined-externs.txt; no alternative-patch semantic feature is present in either oracle unit, and semantics are covered by extern-preserving differential execution.
+glob:
+  .text bytes oracle=348 rust=391
+  .modinfo bytes oracle=79 rust=79 (byte-exact)
+  .discard.addressable bytes oracle=16 rust=0
+  .export_symbol bytes oracle=32 rust=32 (byte-exact)
+  .text relocations oracle=0 rust=2
+  .export_symbol relocations oracle=2 rust=2 (exact tuples audited in export-metadata.txt)
+  residual differences are compiler instruction/layout shape only; pure unit; no undefined semantic externs; no alternative-patch semantic feature is present in either oracle unit, and semantics are covered by extern-preserving differential execution.
+base64:
+  .text bytes oracle=618 rust=674
+  .rodata bytes oracle=963 rust=963 (byte-exact)
+  .discard.addressable bytes oracle=16 rust=0
+  .export_symbol bytes oracle=32 rust=32 (byte-exact)
+  .text relocations oracle=10 rust=2
+  .export_symbol relocations oracle=2 rust=2 (exact tuples audited in export-metadata.txt)
+  residual differences are compiler instruction/layout shape only; pure unit; no undefined semantic externs; no alternative-patch semantic feature is present in either oracle unit, and semantics are covered by extern-preserving differential execution.
+representation noise adjudication: compiler-generated .discard.addressable/__UNIQUE_ID records are dead link-discarded metadata in the genuine-port context and intentionally not reproduced; allocated export bytes, order, licenses, relocation tuples, glob .modinfo bytes, and base64 immutable table bytes are exact.

@@ -1,0 +1,43 @@
+wave5 targeted boot/KUnit evidence
+population audit: 88 top-level suites, 651 pass / 0 fail / 7 skip / 658 total; initramfs alive+complete; zero Kernel panic/BUG/WARNING/Oops/not ok/Call Trace/RIP/general protection pattern hits
+qemu audit note: qemu process rc inside the audit is 124 because the minimal initramfs completion evidence is already emitted and the timeout terminates the VM; this matches prior-wave harness behavior and is not a kernel failure.
+
+targeted suite lines:
+    # Subtest: test_kstrtox_rust
+    # upstream_kstrtox_vectors_pass.speed: normal
+    ok 1 upstream_kstrtox_vectors_pass
+ok 15 test_kstrtox_rust
+    # Subtest: base64
+    # base64_performance_tests: [64B] encode run : 35ns
+    # base64_performance_tests: [64B] decode run : 36ns
+    # base64_performance_tests: [1KB] encode run : 498ns
+    # base64_performance_tests: [1KB] decode run : 447ns
+    ok 1 base64_performance_tests
+    ok 2 base64_std_encode_tests
+    ok 3 base64_std_decode_tests
+    ok 4 base64_variant_tests
+# base64: pass:4 fail:0 skip:0 total:4
+ok 27 base64
+    # Subtest: cmdline
+    ok 1 cmdline_test_noint
+    ok 2 cmdline_test_lead_int
+    ok 3 cmdline_test_tail_int
+    ok 4 cmdline_test_range
+    ok 5 cmdline_test_range_overflow
+    ok 6 cmdline_test_next_arg_quoted_value
+    ok 7 cmdline_test_next_arg_bare_quote_regression
+    ok 8 cmdline_test_next_arg_mixed_tokens
+    ok 9 cmdline_test_memparse
+# cmdline: pass:9 fail:0 skip:0 total:9
+ok 31 cmdline
+    # Subtest: glob
+        # Subtest: glob_test_match
+    # glob_test_match: pass:64 fail:0 skip:0 total:64
+    ok 1 glob_test_match
+ok 33 glob
+
+suite presence counts:
+ok 15 test_kstrtox_rust 1
+ok 27 base64 1
+ok 31 cmdline 1
+ok 33 glob 1
