@@ -1,0 +1,24 @@
+integrate_lock_acquired=2026-12-31T09:22:40+05:30
+62f29cbb4b0179117989bc90d23f43fe6b7855b02d396bfced61ef12d57e16ec  /home/nixon/linux-kernel-rust-rewrite/kernel-rust/kernel/locking/semaphore.c.rs
+1a6ce6c506e22024f107a9899eb86ac08ad0bccf2986a276c88e9ebc6da033ef  /home/nixon/linux-kernel-rust-rewrite/kernel-rust/lib/percpu-refcount.c.rs
+62f29cbb4b0179117989bc90d23f43fe6b7855b02d396bfced61ef12d57e16ec  /home/nixon/kernel-build-env/tree/kernel/locking/semaphore_rust.rs
+1a6ce6c506e22024f107a9899eb86ac08ad0bccf2986a276c88e9ebc6da033ef  /home/nixon/kernel-build-env/tree/lib/percpu-refcount_rust.rs
+integrated=2026-12-31T09:22:40+05:30
+gen_localize_rc=0
+--- semaphore list
+___down_common
+__down
+__down_interruptible
+__down_killable
+__down_timeout
+__up
+sem_del_waiter
+--- percpu-refcount list
+__percpu_ref_switch_mode
+percpu_ref_get_many.constprop.0
+percpu_ref_noop_confirm_switch
+percpu_ref_put_many.constprop.0
+percpu_ref_switch_to_atomic_rcu
+tree_build_semaphore_identical=true
+tree_build_percpu_refcount_identical=true
+targeted_build_rc=0 finished=2026-12-31T09:22:52+05:30

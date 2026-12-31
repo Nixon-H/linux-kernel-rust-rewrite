@@ -1,0 +1,24 @@
+semaphore: .cmd exists, localize-symbols reference: True
+semaphore: build/tree localize list identical: True entries=7
+semaphore_rust.o in kernel/locking/built-in.a: True
+semaphore: rust_helper references: 0
+semaphore: export relocation entries: 6
+semaphore: ___down_common binding line: 0000000000000000 t ___down_common
+semaphore: __down binding line: 0000000000000126 t __down
+semaphore: __down_interruptible binding line: 000000000000013e t __down_interruptible
+semaphore: __down_killable binding line: 0000000000000156 t __down_killable
+semaphore: __down_timeout binding line: 000000000000016e t __down_timeout
+semaphore: __up binding line: 000000000000017f t __up
+semaphore: sem_del_waiter binding line: 0000000000000000 t sem_del_waiter
+
+percpu-refcount: .cmd exists, localize-symbols reference: True
+percpu-refcount: build/tree localize list identical: True entries=5
+percpu-refcount_rust.o in lib/built-in.a: True
+percpu-refcount: rust_helper references: 0
+percpu-refcount: export relocation entries: 9
+percpu-refcount: __percpu_ref_switch_mode binding line: 0000000000000000 t __percpu_ref_switch_mode
+percpu-refcount: percpu_ref_get_many.constprop.0 binding line: 00000000000001e1 t percpu_ref_get_many.constprop.0
+percpu-refcount: percpu_ref_noop_confirm_switch binding line: 00000000000003ae t percpu_ref_noop_confirm_switch
+percpu-refcount: percpu_ref_put_many.constprop.0 binding line: 00000000000003b3 t percpu_ref_put_many.constprop.0
+percpu-refcount: percpu_ref_switch_to_atomic_rcu binding line: 00000000000004a7 t percpu_ref_switch_to_atomic_rcu
+

@@ -1,0 +1,21 @@
+{
+ "kernel/locking/semaphore": {
+  "verdict": "FAIL",
+  "issue_count": 4,
+  "issues": [
+   "missing:.discard.addressable",
+   "diff:.sched.text(916vs844)",
+   "diff:.text(103vs97)",
+   "reloc:35vs37"
+  ]
+ },
+ "lib/percpu-refcount": {
+  "verdict": "FAIL",
+  "issue_count": 3,
+  "issues": [
+   "missing:.discard.addressable",
+   "diff:.text(1637vs1626)",
+   "reloc:89vs94"
+  ]
+ }
+}

@@ -7537,3 +7537,224 @@ such as the register-preserving preempt thunk rather than linking ordinary C
 stubs; and x86 alternatives metadata can be representationally significant to
 strict byteverify while the genuine port still correctly implements the
 post-boot semantic capability decision directly.
+
+## 2026-12-31 — Source re-upgrade wave 13b: semaphore + percpu-refcount (parallel sync-primitives lane)
+
+Converted two explicit byte-exact transcription units to genuine source-level
+Rust in the synchronization-primitives lane: `kernel/locking/semaphore.c` and
+`lib/percpu-refcount.c`.  The wave shared the migration tree with parallel
+lanes; the shared flock serialized integration, kernel builds, QEMU, and
+shared bookkeeping edits, while host-side authoring, compile/interface
+analysis, and differential validation ran lock-free.  The semantic integrated
+census is now **265 genuine source-level implementation artifacts** (**259**
+production-only excluding the six KUnit framework units), **440 integrated
+explicit byte-exact transcription artifacts**, and unchanged residual classes
+totaling 726 integrated artifacts exactly.  The manifest has **442** remaining
+`byte-exact-transcription` rows because two coverage-only transcriptions are
+included in that row count; the paradigm-bearing split is **444 object-level /
+282 source-level**.  `lib/percpu-refcount` is a historical matrix row while
+`kernel/locking/semaphore` is outside that row population; the matrix-local
+split is therefore **66 transcription-converted / 105 source-level**.  Legacy
+tier accounting is 265 `source-level-genuine` plus the separate objpool
+composition row.
+
+Final canonical artifact hashes are
+`62f29cbb4b0179117989bc90d23f43fe6b7855b02d396bfced61ef12d57e16ec` for
+`kernel-rust/kernel/locking/semaphore.c.rs` and
+`1a6ce6c506e22024f107a9899eb86ac08ad0bccf2986a276c88e9ebc6da033ef` for
+`kernel-rust/lib/percpu-refcount.c.rs`; byte-identical copies are integrated
+as `kernel/locking/semaphore_rust.rs` and `lib/percpu-refcount_rust.rs`
+(`tree-sync-sha256.txt`).  The pre-upgrade byte-transcription hashes were
+`b2587fbdd1e13049067dc0566e55db4fbce56071c53fdbced343fc20f298b4ed` and
+`4914639221af7755192c0868c076620851c329c2be059a0eca12f4ca50e61f7c`
+respectively (`oracle-and-pretranscription-hashes.txt`).
+
+### `kernel/locking/semaphore.c` conversion
+
+The canonical artifact implements the complete active translation unit in
+source-level Rust: lock-protected fast down/up count edges, the embedded
+circular FIFO sleeper chain, timeout and interruptible/killable slow paths,
+plain task-state stores, exact signal-bit composition, scheduler lock drop
+and reacquire shapes, DEBUG_LIST validation/poison deletion, wake-q
+publication after unlock, down_trylock sign behavior, and all six exported
+entry points.  The validated configuration is x86-64 SMP with
+CONFIG_DEBUG_LIST=y and without lockdep/debug-spinlock, lock-contention
+tracepoints, hung-task blocker reporting, or relevant CONFIG_BUG diagnostics.
+Layout and machine facts are explicit: 16-byte semaphore, 32-byte private
+waiter, zero-unlocked dword raw lock, `%gs:const_current_task`, task state /
+flags / pending-word offsets, exact TIF/SIGKILL/PF_NO_NOTIFY_SIGNAL logic,
+`.sched.text` placement, list poison constants, and wake-q sentinel shape.
+Scheduler, spinlock, wake-q, and list-validation primitives remain externs;
+there is no `rust_helper_*` execution edge.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-semaphore.log`);
+- standalone and integrated oracle-interface MATCH
+  (`interface-semaphore-standalone.json`, `interface-semaphore-integrated.json`)
+  with exact scheduler/spinlock/list-validation/wake-q extern surface and no
+  missing/extra semantic symbols or binding mismatches;
+- exact six-record plain export order `down`, `down_interruptible`,
+  `down_killable`, `down_trylock`, `down_timeout`, `up`; relocation
+  offsets/types, section length, and non-relocation bytes match
+  (`export-metadata-compare.json`);
+- seven oracle-local exact-name symbols localized in the integrated object:
+  `___down_common`, `__down`, `__down_interruptible`, `__down_killable`,
+  `__down_timeout`, `__up`, and `sem_del_waiter`
+  (`link-membership-evidence.txt`);
+- host differential PASS: 1,832 checks, zero failures
+  (`semaphore_differential.stdout`, `semaphore_differential.stderr`),
+  covering fast/timeout/signal/corrupt-delete/wake-order/trylock-race
+  matrices, exact three-waiter FIFO order, and a real four-consumer pthread
+  race conserving 2000/2000 tokens in both implementations;
+- memory-ordering review documents extern lock boundaries, FIFO publication,
+  wake-before-signal priority, plain task-state composition, and the absence
+  of atomic/fence strengthening (`memory-ordering-review-semaphore.txt`).
+
+### `lib/percpu-refcount.c` conversion
+
+The canonical artifact implements the complete active translation unit in
+source-level Rust: packed ATOMIC/DEAD low pointer bits, PERCPU_COUNT_BIAS
+invariant, exact `%gs:__preempt_count` read-side composition, LOCKless
+current-CPU percpu RMWs, LOCKed atomic count RMWs, RCU-delayed possible-CPU
+summation, force_atomic/allow_reinit bitfield behavior, async/sync mode
+switching, blocked confirmation waits, kill/resurrect/reinit lifecycle,
+exit-time count embedding, allocation-failure unwinding, first-three
+underflow reporting, and all nine exported entry points.  Validated layout
+facts include 16-byte `percpu_ref`, 56-byte `percpu_ref_data` with exact
+field offsets, static waitqueue/lock/underflows/function-name storage,
+NR_CPUS=2, normal/reclaim kmalloc type dimension, and size-56 bucket index 6.
+`call_rcu_hurry` resolves through the active inline to the exact `call_rcu`
+extern.  There is no `rust_helper_*` edge, panic path, atomic strengthening,
+or reimplemented scheduler/RCU/waitqueue primitive.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-percpu-refcount.log`);
+- standalone and integrated oracle-interface MATCH
+  (`interface-percpu-refcount-standalone.json`,
+  `interface-percpu-refcount-integrated.json`) with exact RCU/allocator/
+  waitqueue/spinlock/preempt/printk extern surface and no missing/extra
+  semantic symbols or binding mismatches;
+- exact nine-record GPL export order `percpu_ref_init`, `percpu_ref_exit`,
+  `percpu_ref_switch_to_atomic`, `percpu_ref_switch_to_atomic_sync`,
+  `percpu_ref_switch_to_percpu`, `percpu_ref_kill_and_confirm`,
+  `percpu_ref_is_zero`, `percpu_ref_reinit`, `percpu_ref_resurrect`; all
+  offsets/types, section length, GPL bytes, and non-relocation bytes match
+  (`export-metadata-compare.json`);
+- exact static storage and string metadata verified: 24-byte self-linked
+  waitqueue, bss lock/underflow layout, 32-byte `__func__.0`, and the exact
+  33-byte underflow string in an AMS/entsize=1 mergeable string section with
+  no extra Rust-mangled data object;
+- five oracle-local exact-name symbols localized in the integrated object:
+  `__percpu_ref_switch_mode`, `percpu_ref_get_many.constprop.0`,
+  `percpu_ref_noop_confirm_switch`, `percpu_ref_put_many.constprop.0`, and
+  `percpu_ref_switch_to_atomic_rcu` (`link-membership-evidence.txt`);
+- host differential PASS: 522 checks, zero failures
+  (`differential-percpu-refcount.log`), covering the complete init/gfp/cache
+  matrix, allocation failure, deterministic CPU0/CPU1 `%gs` fast paths, true
+  simultaneous pthread CPU concurrency, wrapped cross-CPU summation,
+  async/sync switching, already-atomic synchronous confirmation,
+  kill/confirm/reinit reuse, wait protocol, exit encoding, repeated underflow
+  reports, and identical SIGILL invalid-percpu BUG status;
+- memory-ordering review documents the bias invariant, READ_ONCE/release-store
+  publication pair, RCU grace-period separation, LOCKed atomic operations,
+  switch-lock serialization, waitqueue confirmation order, and proof that no
+  ordering was strengthened (`memory-ordering-review-percpu-refcount.txt`).
+
+### Representation and byteverify adjudication
+
+Strict byteverify was run as a representation classifier, not as the
+correctness gate (`byteverify.log`, `byteverify.json`).  Both genuine ports
+FAIL strict byteverify for independently compiled representation reasons:
+semaphore `missing:.discard.addressable`, `.sched.text(916vs844)`,
+`.text(103vs97)`, `reloc:35vs37`; percpu-refcount
+`missing:.discard.addressable`, `.text(1637vs1626)`, `reloc:89vs94`.
+`byteverify-classification.txt` accounts for every class.  Dead
+link-discarded `.discard.addressable` metadata is intentionally not
+reproduced.  Relocation-count differences are exactly accounted for by dead
+metadata omission, internal exact-name call relocation spelling, independent
+address materialization, and the adjudicated redundant final wait-prepare
+representation in percpu-refcount.  Live export metadata is byte-identical.
+No unexplained semantic divergence class remains.
+
+One compiler-loop representation difference was explicitly adjudicated in
+percpu-refcount: GCC can jump directly to `finish_wait` when the
+post-schedule recheck observes `confirm_switch==NULL`, while rustc performs
+the redundant loop-head `prepare_to_wait_event` before the same observation.
+`finish_wait` removes that entry without an intervening schedule, so
+externally visible synchronization state is identical.  The harness
+canonicalizes only that exact redundant prepare/finish pair and compares all
+other events and state exactly.
+
+### Integrated validation
+
+The migration tree contains byte-identical copies of both canonical files,
+and the pristine C files remain absent from the migration tree.  Targeted
+Rust object build succeeded (`targeted-build.log/rc`) and the full kernel
+build completed rc 0 with bzImage ready as build #193 (`kernel-build.log/rc`).
+The final bzImage sha256 is
+`c2d20af7103053657b1eeb47640f605069a449a4bdd8193daac93cc8fc3e24cf`.
+The only warning in the final link scan was the pre-existing objtool note
+`file already has .ibt_endbr_seal, skipping`; no Rust compile warning or link
+error occurred.  `semaphore_rust.o` is a member of
+`kernel/locking/built-in.a`; `percpu-refcount_rust.o` is a member of
+`lib/built-in.a`.  Both objects have correct lowercase oracle-local bindings
+through objcopy localization, retain exact undefined extern surfaces, and
+contain zero rust_helper references (`integrated-objects.json`,
+`link-membership-evidence.txt`).  Build- and tree-side localization lists are
+present and identical, and the `.cmd` files reference the consumed
+`build/rust-localize` copies.
+
+Population boot validation passed with both initramfs markers, 88 top-level
+KUnit suites, **651 pass / 0 fail / 7 skip / 658 total**, and zero panic,
+BUG, WARNING, Oops, not-ok, Call Trace, RIP, or general-protection patterns
+(`boot-final.audit`).  The simple baseline boot harness uses shorthand
+`-smp 2` and activates one CPU in this ACPI-disabled SeaBIOS configuration;
+true SMP topology is supplied by the stress harness.
+
+The mandatory 240-second two-CPU soak passed rc 0 in 268 seconds end-to-end
+(`stress-soak-final.audit`, `stress-soak-final.stress.log`): mode=soak, two
+activated CPUs, cpureport affinity/sysconf CPUs both 2, two tests started and
+passed, zero stress failures, clean shutdown, zero kernel-anomaly lines, and
+the canonical 88 suites / 651 pass / 0 fail / 7 skip / 658 total KUnit
+population inside the stress boot.  The mixedsoak workload itself ran for
+exactly 240007 ms with zero errors: 8,320,871 mmap operations, 932,824 file
+operations, 3,839,360 syscall operations, 2,141,542,115 scheduler increments,
+57,273 forks, and 2,863 pipe rounds.
+
+### Scope caveats and cost observations
+
+Validation is x86-64 active-config plus oracle-co-linked exact-machine-code
+host evidence, population boot, and the mandatory SMP2 soak.  Alternate
+configurations — including lockdep/debug-spinlock, lock-contention
+tracepoints, hung-task blocker reporting, broader WARN/BUG reporting,
+PREEMPT_RT, more than two CPUs, 32-bit and non-x86 architectures — are not
+claimed.  Formal data-race proof, live production teardown diversity, broad
+production workloads, fault-injection beyond the controlled matrices, and
+performance parity are also outside scope.  The SMP2 soak supplies integrated
+runtime evidence but does not create those missing configuration or workload
+claims.
+
+Wave-cost observations:
+
+- oracle-local binding is part of the interface.  Regenerating kbuild
+  localization lists and rebuilding both objects was mandatory; the consumed
+  build-side lists and tree-side copies are now byte-identical;
+- host execution of percpu machine code must reproduce the architecture
+  environment, not merely link symbols.  The percpu-refcount harness uses a
+  linker `--defsym` alias for `__preempt_count` and a nonzero `%gs` base in a
+  pthread so CPU0/CPU1 execute real current-CPU machine addressing rather
+  than a simulated substitute.  This adaptation exists only in copied host
+  objects and never enters the kernel image;
+- exact weak-memory behavior can look suspicious in isolation.  percpu-refcount
+  deliberately uses LOCKless CPU-local RMWs in percpu mode and LOCKed RMWs in
+  atomic mode; adding LOCK to the former would strengthen and therefore change
+  the oracle composition;
+- LLVM representation differences are acceptable only after target-level
+  accounting.  Internal-call relocation spelling, redundant final wait
+  preparation, string/address materialization, and dead export-addressability
+  metadata were each mapped to a concrete compiler class; strict byteverify
+  failure was not treated as a substitute for that audit.
+
+Full compact evidence is in `evidence/source-reupgrade-wave13b-20261231/`.

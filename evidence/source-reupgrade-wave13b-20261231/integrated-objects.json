@@ -1,0 +1,73 @@
+{
+ "semaphore": {
+  "oracle_object": "/home/nixon/kernel-build-env/build/kernel/locking/semaphore.o",
+  "rust_object": "/home/nixon/kernel-build-env/build/kernel/locking/semaphore_rust.o",
+  "rust_sha256": "14beba9e798fe852f24d2ec609d341e8108e92b5d48889b7073e028d67796e29",
+  "undefined_count": 10,
+  "undefined": [
+   "__list_add_valid_or_report",
+   "__list_del_entry_valid_or_report",
+   "_raw_spin_lock_irq",
+   "_raw_spin_lock_irqsave",
+   "_raw_spin_unlock_irq",
+   "_raw_spin_unlock_irqrestore",
+   "const_current_task",
+   "schedule_timeout",
+   "wake_q_add",
+   "wake_up_q"
+  ],
+  "rust_helper_references": 0,
+  "oracle_local_bindings": {
+   "___down_common": "0000000000000000 t ___down_common",
+   "__down": "0000000000000126 t __down",
+   "__down_interruptible": "000000000000013e t __down_interruptible",
+   "__down_killable": "0000000000000156 t __down_killable",
+   "__down_timeout": "000000000000016e t __down_timeout",
+   "__up": "000000000000017f t __up",
+   "sem_del_waiter": "0000000000000000 t sem_del_waiter"
+  },
+  "archive": "kernel/locking/built-in.a",
+  "archive_member_present": true,
+  "export_relocation_entries": 6
+ },
+ "percpu-refcount": {
+  "oracle_object": "/home/nixon/kernel-build-env/build/lib/percpu-refcount.o",
+  "rust_object": "/home/nixon/kernel-build-env/build/lib/percpu-refcount_rust.o",
+  "rust_sha256": "23eaa9935f57b6f1df0783cbec50e3c54ae25c262852d4399056f1b2034f9b5c",
+  "undefined_count": 21,
+  "undefined": [
+   "__cpu_possible_mask",
+   "__kmalloc_cache_noprof",
+   "__per_cpu_offset",
+   "__preempt_count",
+   "__wake_up",
+   "_printk",
+   "_raw_spin_lock_irq",
+   "_raw_spin_lock_irqsave",
+   "_raw_spin_unlock_irq",
+   "_raw_spin_unlock_irqrestore",
+   "call_rcu",
+   "finish_wait",
+   "free_percpu",
+   "init_wait_entry",
+   "kfree",
+   "kmalloc_caches",
+   "mem_dump_obj",
+   "pcpu_alloc_noprof",
+   "preempt_schedule_thunk",
+   "prepare_to_wait_event",
+   "schedule"
+  ],
+  "rust_helper_references": 0,
+  "oracle_local_bindings": {
+   "__percpu_ref_switch_mode": "0000000000000000 t __percpu_ref_switch_mode",
+   "percpu_ref_get_many.constprop.0": "00000000000001e1 t percpu_ref_get_many.constprop.0",
+   "percpu_ref_noop_confirm_switch": "00000000000003ae t percpu_ref_noop_confirm_switch",
+   "percpu_ref_put_many.constprop.0": "00000000000003b3 t percpu_ref_put_many.constprop.0",
+   "percpu_ref_switch_to_atomic_rcu": "00000000000004a7 t percpu_ref_switch_to_atomic_rcu"
+  },
+  "archive": "lib/built-in.a",
+  "archive_member_present": true,
+  "export_relocation_entries": 9
+ }
+}

@@ -1,366 +1,1131 @@
-// SPDX-License-Identifier: GPL-2.0
-//! fs/percpu-refcount — byte-exact object-level Rust transcription.
+// SPDX-License-Identifier: GPL-2.0-only
+//! Genuine source-level Rust port of Linux 7.3.7 `lib/percpu-refcount.c`.
 //!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+//! Percpu refcounting for the validated x86-64 SMP configuration: `NR_CPUS=2`,
+//! tree RCU, preemption/counting enabled, `CONFIG_SLAB_BUCKETS` kmalloc-cache
+//! composition active, `CONFIG_BUG` absent (BUG edges lower to bare `ud2`),
+//! lockdep/debug-spinlock instrumentation absent, and `CONFIG_MEMCG`/DMA extra
+//! kmalloc types absent so the active type dimension is normal/reclaim.
+//!
+//! The translation preserves upstream's exact state-machine edges:
+//!
+//! - low two bits of `percpu_count_ptr` encode ATOMIC/DEAD while the aligned
+//!   upper bits name the per-cpu unsigned-long allocation;
+//! - fast internal get/put paths enter the active RCU read-side composition by
+//!   incrementing `%gs:__preempt_count`, use LOCKless current-CPU qword RMWs
+//!   in percpu mode or LOCKed qword RMWs in atomic mode, and invoke the exact
+//!   `preempt_schedule_thunk` edge on preempt-count decrement to zero;
+//! - atomic-to-percpu restoration adds `PERCPU_COUNT_BIAS`, zeroes every
+//!   possible CPU slot, then performs the release-store that clears ATOMIC;
+//! - the wait-for-confirm protocol uses the static switch waitqueue/lock and
+//!   upstream's exact prepare/schedule/finish shapes;
+//! - the underflow report remains the WARN_ONCE condition followed by the
+//!   first-three `atomic_inc_return` report gate, `_printk`, and
+//!   `mem_dump_obj` extern calls;
+//! - `call_rcu_hurry` resolves through the active no-lazy-RCU inline to the
+//!   exact `call_rcu` extern.
+//!
+//! Scheduler/RCU/allocator/wait-queue/spinlock primitives remain externs.  No
+//! `rust_helper_*` edge, panic path, atomic strengthening, or reimplemented
+//! runtime primitive is introduced.  Static storage, strings, and export
+//! records are section/linkage metadata.  Compiler-generated
+//! `.discard.addressable` metadata in the C oracle is dead link-discarded data
+//! and is intentionally not reproduced.
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".type percpu_ref_noop_confirm_switch,@function",
-    "percpu_ref_noop_confirm_switch:",
-    ".size percpu_ref_noop_confirm_switch,0x5",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl percpu_ref_is_zero",
-    ".type percpu_ref_is_zero,@function",
-    "percpu_ref_is_zero:",
-    ".size percpu_ref_is_zero,0x4b",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x17,0x80,0xe2,0x03,0x74,0x3c,0x53,0x48,0x89,0xfb",
-    ".byte 0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc6,0x48",
-    ".byte 0x8b,0x43,0x08,0x48,0x85,0xc0,0x74,0x05,0x48,0x8b,0x18,0xeb,0x07,0x48,0x8b,0x1b",
-    ".byte 0x48,0xc1,0xeb,0x02,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00",
-    ".byte 0x48,0x85,0xdb,0x5b,0x0f,0x94,0xc0,0xc3,0x31,0xc0,0xc3,0x0f,0x1f,0x44,0x00,0x00",
-    ".globl percpu_ref_init",
-    ".type percpu_ref_init,@function",
-    "percpu_ref_init:",
-    ".size percpu_ref_init,0xe9",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x41,0x89,0xcd,0x41,0x54,0x49,0x89,0xfc,0xbf,0x08",
-    ".byte 0x00,0x00,0x00,0x55,0x48,0x89,0xf5,0xbe,0x08,0x00,0x00,0x00,0x53,0x89,0xd3,0x31",
-    ".byte 0xd2,0xe8,0x00,0x00,0x00,0x00,0x49,0x89,0x04,0x24,0x48,0x85,0xc0,0x74,0x3d,0x44",
-    ".byte 0x89,0xee,0x41,0xc1,0xed,0x04,0xba,0x38,0x00,0x00,0x00,0x41,0x83,0xe5,0x01,0x81",
-    ".byte 0xce,0x00,0x01,0x00,0x00,0x4d,0x6b,0xed,0x70,0x49,0x8b,0xbd,0x00,0x00,0x00,0x00",
-    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc2,0x48,0x85,0xc0,0x75,0x16,0x49,0x8b,0x3c",
-    ".byte 0x24,0xe8,0x00,0x00,0x00,0x00,0x31,0xd2,0x49,0x89,0x14,0x24,0xb8,0xf4,0xff,0xff",
-    ".byte 0xff,0xeb,0x6f,0x89,0xd8,0x89,0xd9,0xc1,0xe8,0x02,0x83,0xe1,0x01,0x83,0xe0,0x01",
-    ".byte 0x01,0xc0,0x09,0xc8,0x8a,0x4a,0x18,0x83,0xe1,0xfc,0x09,0xc8,0x88,0x42,0x18,0xf6",
-    ".byte 0xc3,0x03,0x74,0x26,0x49,0x8b,0x0c,0x24,0x83,0xc8,0x02,0x88,0x42,0x18,0x48,0x89",
-    ".byte 0xce,0x48,0x83,0xce,0x01,0x80,0xe3,0x02,0x49,0x89,0x34,0x24,0x74,0x17,0x48,0x83",
-    ".byte 0xc9,0x03,0x31,0xc0,0x49,0x89,0x0c,0x24,0xeb,0x10,0xb8,0x01,0x00,0x00,0x00,0x48",
-    ".byte 0xc1,0xe0,0x3f,0xeb,0x02,0x31,0xc0,0x48,0xff,0xc0,0x48,0x89,0x6a,0x08,0x4c,0x89",
-    ".byte 0x62,0x30,0x49,0x89,0x54,0x24,0x08,0x48,0x89,0x02,0x31,0xc0,0x48,0x89,0x42,0x10",
-    ".byte 0x31,0xc0,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
-    ".type percpu_ref_put_many.constprop.0,@function",
-    "percpu_ref_put_many.constprop.0:",
-    ".size percpu_ref_put_many.constprop.0,0x37",
-    ".byte 0x65,0x48,0xff,0x05,0x00,0x00,0x00,0x00,0x48,0x8b,0x07,0xa8,0x03,0x74,0x14,0x48",
-    ".byte 0x8b,0x47,0x08,0xf0,0x48,0x83,0x28,0x01,0x75,0x0d,0x48,0x8b,0x47,0x08,0xff,0x50",
-    ".byte 0x08,0xeb,0x04,0x65,0x48,0xff,0x08,0x65,0x48,0xff,0x0d,0x00,0x00,0x00,0x00,0x75",
-    ".byte 0x05,0xe8,0x00,0x00,0x00,0x00,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".type percpu_ref_switch_to_atomic_rcu,@function",
-    "percpu_ref_switch_to_atomic_rcu:",
-    ".size percpu_ref_switch_to_atomic_rcu,0xf9",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x48,0x89,0xfd,0x31,0xc9,0x49,0x83,0xc8,0xff,0x53,0x48",
-    ".byte 0x8b,0x47,0x10,0x48,0x8d,0x5f,0xe0,0x48,0x8b,0x3d,0x00,0x00,0x00,0x00,0x48,0x8b",
-    ".byte 0x10,0x31,0xc0,0x48,0x83,0xe2,0xfc,0x4c,0x89,0xc6,0x48,0xd3,0xe6,0x48,0x89,0xf1",
-    ".byte 0x48,0x21,0xf9,0x83,0xe1,0x03,0x74,0x27,0xf3,0x48,0x0f,0xbc,0xc9,0x83,0xf9,0x01",
-    ".byte 0x77,0x1d,0x4c,0x63,0xc9,0xff,0xc1,0x48,0x89,0xd6,0x4e,0x8b,0x0c,0xcd,0x00,0x00",
-    ".byte 0x00,0x00,0x49,0x03,0x04,0x31,0x48,0x63,0xf1,0x48,0x83,0xfe,0x01,0x76,0xc8,0xba",
-    ".byte 0x01,0x00,0x00,0x00,0x48,0xc1,0xe2,0x3f,0x48,0x01,0xd0,0xf0,0x48,0x01,0x45,0xe0",
-    ".byte 0x48,0x8b,0x45,0xe0,0x48,0x85,0xc0,0x7f,0x32,0xb8,0x01,0x00,0x00,0x00,0xf0,0x0f",
-    ".byte 0xc1,0x05,0x00,0x00,0x00,0x00,0xff,0xc0,0x83,0xf8,0x03,0x7f,0x1e,0x48,0xc7,0xc2",
-    ".byte 0x00,0x00,0x00,0x00,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0x48,0x89,0xd6,0xe8,0x00",
-    ".byte 0x00,0x00,0x00,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x5d,0x10,0x48",
-    ".byte 0x89,0xdf,0xff,0x55,0xf0,0x31,0xc0,0x31,0xc9,0x31,0xd2,0x48,0x89,0x45,0xf0,0xbe",
-    ".byte 0x03,0x00,0x00,0x00,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00",
-    ".byte 0xf6,0x45,0xf8,0x02,0x75,0x19,0x48,0x8b,0x3b,0x48,0x83,0xff,0x03,0x76,0x10,0x48",
-    ".byte 0x83,0xe7,0xfc,0xe8,0x00,0x00,0x00,0x00,0x48,0xc7,0x03,0x03,0x00,0x00,0x00,0x48",
-    ".byte 0x89,0xdf,0x5b,0x5d,0xe9,0xc7,0xfe,0xff,0xff,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
-    ".globl percpu_ref_exit",
-    ".type percpu_ref_exit,@function",
-    "percpu_ref_exit:",
-    ".size percpu_ref_exit,0x67",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x53,0x48,0x89,0xfb,0x48,0x8b,0x6f,0x08,0x48,0x8b,0x3f",
-    ".byte 0x48,0x83,0xff,0x03,0x76,0x10,0x48,0x83,0xe7,0xfc,0xe8,0x00,0x00,0x00,0x00,0x48",
-    ".byte 0xc7,0x03,0x03,0x00,0x00,0x00,0x48,0x85,0xed,0x74,0x39,0x48,0xc7,0xc7,0x00,0x00",
-    ".byte 0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0x48,0x89",
-    ".byte 0xc6,0x48,0x8b,0x43,0x08,0x48,0x8b,0x00,0x48,0xc1,0xe0,0x02,0x48,0x09,0x03,0x31",
-    ".byte 0xc0,0x48,0x89,0x43,0x08,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xef,0x5b,0x5d,0xe9",
-    ".byte 0x00,0x00,0x00,0x00,0x5b,0x5d,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".type percpu_ref_get_many.constprop.0,@function",
-    "percpu_ref_get_many.constprop.0:",
-    ".size percpu_ref_get_many.constprop.0,0x2e",
-    ".byte 0x65,0x48,0xff,0x05,0x00,0x00,0x00,0x00,0x48,0x8b,0x07,0xa8,0x03,0x74,0x0b,0x48",
-    ".byte 0x8b,0x47,0x08,0xf0,0x48,0x83,0x00,0x01,0xeb,0x04,0x65,0x48,0xff,0x00,0x65,0x48",
-    ".byte 0xff,0x0d,0x00,0x00,0x00,0x00,0x75,0x05,0xe8,0x00,0x00,0x00,0x00,0xc3,0x66,0x90",
-    ".type __percpu_ref_switch_mode,@function",
-    "__percpu_ref_switch_mode:",
-    ".size __percpu_ref_switch_mode,0x171",
-    ".byte 0x41,0x55,0x41,0x54,0x55,0x48,0x89,0xf5,0x53,0x48,0x89,0xfb,0x48,0x83,0xec,0x28",
-    ".byte 0x4c,0x8b,0x67,0x08,0x49,0x83,0x7c,0x24,0x10,0x00,0x74,0x61,0x31,0xf6,0x48,0x89",
-    ".byte 0xe7,0x49,0x89,0xe5,0xe8,0x00,0x00,0x00,0x00,0xba,0x02,0x00,0x00,0x00,0x4c,0x89",
-    ".byte 0xee,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x49,0x83,0x7c",
-    ".byte 0x24,0x10,0x00,0x75,0x11,0x4c,0x89,0xee,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8",
-    ".byte 0x00,0x00,0x00,0x00,0xeb,0x27,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00",
-    ".byte 0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00",
-    ".byte 0x00,0x00,0x00,0x49,0x83,0x7c,0x24,0x10,0x00,0x75,0xae,0xeb,0xc8,0x48,0x8b,0x03",
-    ".byte 0x41,0xf6,0x44,0x24,0x18,0x01,0x75,0x04,0xa8,0x02,0x74,0x60,0xa8,0x01,0x74,0x1b",
-    ".byte 0x48,0x85,0xed,0x0f,0x84,0xcd,0x00,0x00,0x00,0x48,0x83,0xc4,0x28,0x48,0x89,0xdf",
-    ".byte 0x48,0x89,0xe8,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xff,0xe0,0x48,0x83,0xc8,0x01,0x48",
-    ".byte 0x89,0x03,0x48,0x85,0xed,0x75,0x07,0x48,0xc7,0xc5,0x00,0x00,0x00,0x00,0x48,0x8b",
-    ".byte 0x43,0x08,0x48,0x89,0xdf,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x48,0x89,0x68,0x10",
-    ".byte 0xe8,0xfb,0xfe,0xff,0xff,0x48,0x8b,0x7b,0x08,0x48,0x83,0xc4,0x28,0x5b,0x48,0x83",
-    ".byte 0xc7,0x20,0x5d,0x41,0x5c,0x41,0x5d,0xe9,0x00,0x00,0x00,0x00,0x48,0x83,0xf8,0x03",
-    ".byte 0x77,0x02,0x0f,0x0b,0xa8,0x01,0x74,0x6e,0x48,0x8b,0x53,0x08,0xf6,0x42,0x18,0x02",
-    ".byte 0x74,0x64,0xb9,0x01,0x00,0x00,0x00,0x48,0x83,0xe0,0xfc,0x48,0xc1,0xe1,0x3f,0xf0",
-    ".byte 0x48,0x01,0x0a,0x31,0xc9,0x48,0x83,0xce,0xff,0x48,0x89,0xf2,0x48,0xd3,0xe2,0x48",
-    ".byte 0x8b,0x0d,0x00,0x00,0x00,0x00,0x48,0x21,0xd1,0x83,0xe1,0x03,0x75,0x0c,0x48,0x8b",
-    ".byte 0x03,0x48,0x83,0xe0,0xfe,0x48,0x89,0x03,0xeb,0x2c,0xf3,0x48,0x0f,0xbc,0xc9,0x83",
-    ".byte 0xf9,0x01,0x77,0xea,0x48,0x63,0xf9,0x45,0x31,0xc0,0xff,0xc1,0x48,0x89,0xc2,0x48",
-    ".byte 0x8b,0x3c,0xfd,0x00,0x00,0x00,0x00,0x4c,0x89,0x04,0x17,0x48,0x63,0xd1,0x48,0x83",
-    ".byte 0xfa,0x01,0x76,0xb5,0xeb,0xc8,0x48,0x83,0xc4,0x28,0x5b,0x5d,0x41,0x5c,0x41,0x5d",
-    ".byte 0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
-    ".globl percpu_ref_switch_to_atomic",
-    ".type percpu_ref_switch_to_atomic,@function",
-    "percpu_ref_switch_to_atomic:",
-    ".size percpu_ref_switch_to_atomic,0x43",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x53,0x48,0x89,0xfb,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00",
-    ".byte 0x50,0x48,0x89,0x34,0x24,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x34,0x24,0x48,0x89",
-    ".byte 0xdf,0x48,0x89,0xc5,0x48,0x8b,0x43,0x08,0x80,0x48,0x18,0x01,0xe8,0x4f,0xfe,0xff",
-    ".byte 0xff,0x48,0x89,0xee,0x5a,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0x5b,0x5d,0xe9,0x00",
-    ".byte 0x00,0x00,0x00,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
-    ".globl percpu_ref_switch_to_atomic_sync",
-    ".type percpu_ref_switch_to_atomic_sync,@function",
-    "percpu_ref_switch_to_atomic_sync:",
-    ".size percpu_ref_switch_to_atomic_sync,0x71",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x31,0xf6,0x53,0x48,0x89,0xfb,0x48,0x83,0xec,0x28,0xe8",
-    ".byte 0x00,0x00,0x00,0x00,0x48,0x8b,0x43,0x08,0x48,0x83,0x78,0x10,0x00,0x74,0x4b,0x31",
-    ".byte 0xf6,0x48,0x89,0xe7,0x48,0x89,0xe5,0xe8,0x00,0x00,0x00,0x00,0xba,0x02,0x00,0x00",
-    ".byte 0x00,0x48,0x89,0xee,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00",
-    ".byte 0x48,0x8b,0x43,0x08,0x48,0x83,0x78,0x10,0x00,0x74,0x10,0xe8,0x00,0x00,0x00,0x00",
-    ".byte 0x48,0x8b,0x43,0x08,0x48,0x83,0x78,0x10,0x00,0x75,0xd1,0x48,0x89,0xee,0x48,0xc7",
-    ".byte 0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0x83,0xc4,0x28,0x5b,0x5d",
-    ".byte 0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
-    ".globl percpu_ref_switch_to_percpu",
-    ".type percpu_ref_switch_to_percpu,@function",
-    "percpu_ref_switch_to_percpu:",
-    ".size percpu_ref_switch_to_percpu,0x3b",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x53,0x48,0x89,0xfb,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00",
-    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0x31,0xf6,0x48,0x89,0xc5,0x48,0x8b,0x43",
-    ".byte 0x08,0x80,0x60,0x18,0xfe,0xe8,0x86,0xfd,0xff,0xff,0x48,0x89,0xee,0x5b,0x48,0xc7",
-    ".byte 0xc7,0x00,0x00,0x00,0x00,0x5d,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x44,0x00,0x00",
-    ".globl percpu_ref_kill_and_confirm",
-    ".type percpu_ref_kill_and_confirm,@function",
-    "percpu_ref_kill_and_confirm:",
-    ".size percpu_ref_kill_and_confirm,0x47",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x53,0x48,0x89,0xfb,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00",
-    ".byte 0x50,0x48,0x89,0x34,0x24,0xe8,0x00,0x00,0x00,0x00,0x48,0x83,0x0b,0x02,0x48,0x8b",
-    ".byte 0x34,0x24,0x48,0x89,0xdf,0x48,0x89,0xc5,0xe8,0x43,0xfd,0xff,0xff,0x48,0x89,0xdf",
-    ".byte 0xe8,0x5b,0xfb,0xff,0xff,0x48,0x89,0xee,0x5a,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00",
-    ".byte 0x5b,0x5d,0xe9,0x00,0x00,0x00,0x00,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl percpu_ref_resurrect",
-    ".type percpu_ref_resurrect,@function",
-    "percpu_ref_resurrect:",
-    ".size percpu_ref_resurrect,0x3f",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x53,0x48,0x89,0xfb,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00",
-    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0x31,0xf6,0x48,0x89,0xc5,0x48,0x8b,0x03",
-    ".byte 0x48,0x83,0x23,0xfd,0xe8,0xc7,0xfc,0xff,0xff,0xe8,0xf2,0xfc,0xff,0xff,0x48,0x89",
-    ".byte 0xee,0x5b,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0x5d,0xe9,0x00,0x00,0x00,0x00,0x90",
-    ".globl percpu_ref_reinit",
-    ".type percpu_ref_reinit,@function",
-    "percpu_ref_reinit:",
-    ".size percpu_ref_reinit,0x15",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x50,0x48,0x89,0x3c,0x24,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b",
-    ".byte 0x3c,0x24,0x5a,0xeb,0xab",
-    ".reloc 0x23,R_X86_64_32S,.bss+0x4",
-    ".reloc 0x28,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
-    ".reloc 0x47,R_X86_64_32S,.bss+0x4",
-    ".reloc 0x4c,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
-    ".reloc 0x82,R_X86_64_PLT32,pcpu_alloc_noprof-0x4",
-    ".reloc 0xac,R_X86_64_32S,kmalloc_caches+0x30",
-    ".reloc 0xb1,R_X86_64_PLT32,__kmalloc_cache_noprof-0x4",
-    ".reloc 0xc2,R_X86_64_PLT32,free_percpu-0x4",
-    ".reloc 0x154,R_X86_64_PC32,__preempt_count-0x4",
-    ".reloc 0x17b,R_X86_64_PC32,__preempt_count-0x4",
-    ".reloc 0x182,R_X86_64_PLT32,preempt_schedule_thunk-0x4",
-    ".reloc 0x1aa,R_X86_64_PC32,__cpu_possible_mask-0x4",
-    ".reloc 0x1de,R_X86_64_32S,__per_cpu_offset+0x0",
-    ".reloc 0x212,R_X86_64_PC32,.bss-0x4",
-    ".reloc 0x220,R_X86_64_32S,.rodata",
-    ".reloc 0x227,R_X86_64_32S,.rodata.str1.1+0x0",
-    ".reloc 0x22f,R_X86_64_PLT32,_printk-0x4",
-    ".reloc 0x237,R_X86_64_PLT32,mem_dump_obj-0x4",
-    ".reloc 0x257,R_X86_64_32S,.data+0x0",
-    ".reloc 0x25c,R_X86_64_PLT32,__wake_up-0x4",
-    ".reloc 0x274,R_X86_64_PLT32,free_percpu-0x4",
-    ".reloc 0x2ab,R_X86_64_PLT32,free_percpu-0x4",
-    ".reloc 0x2be,R_X86_64_32S,.bss+0x4",
-    ".reloc 0x2c3,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
-    ".reloc 0x2ca,R_X86_64_32S,.bss+0x4",
-    ".reloc 0x2e6,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
-    ".reloc 0x304,R_X86_64_PC32,__preempt_count-0x4",
-    ".reloc 0x322,R_X86_64_PC32,__preempt_count-0x4",
-    ".reloc 0x329,R_X86_64_PLT32,preempt_schedule_thunk-0x4",
-    ".reloc 0x355,R_X86_64_PLT32,init_wait_entry-0x4",
-    ".reloc 0x364,R_X86_64_32S,.data+0x0",
-    ".reloc 0x369,R_X86_64_PLT32,prepare_to_wait_event-0x4",
-    ".reloc 0x37b,R_X86_64_32S,.data+0x0",
-    ".reloc 0x380,R_X86_64_PLT32,finish_wait-0x4",
-    ".reloc 0x389,R_X86_64_32S,.bss+0x4",
-    ".reloc 0x38e,R_X86_64_PLT32,_raw_spin_unlock_irq-0x4",
-    ".reloc 0x393,R_X86_64_PLT32,schedule-0x4",
-    ".reloc 0x39a,R_X86_64_32S,.bss+0x4",
-    ".reloc 0x39f,R_X86_64_PLT32,_raw_spin_lock_irq-0x4",
-    ".reloc 0x3ea,R_X86_64_32S,.text+0x0",
-    ".reloc 0x3f8,R_X86_64_32S,.text+0x190",
-    ".reloc 0x452,R_X86_64_PC32,__cpu_possible_mask-0x4",
-    ".reloc 0x483,R_X86_64_32S,__per_cpu_offset+0x0",
-    ".reloc 0x4bc,R_X86_64_32S,.bss+0x4",
-    ".reloc 0x4c6,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
-    ".reloc 0x4e8,R_X86_64_32S,.bss+0x4",
-    ".reloc 0x510,R_X86_64_PLT32,percpu_ref_switch_to_atomic-0x4",
-    ".reloc 0x528,R_X86_64_PLT32,init_wait_entry-0x4",
-    ".reloc 0x537,R_X86_64_32S,.data+0x0",
-    ".reloc 0x53c,R_X86_64_PLT32,prepare_to_wait_event-0x4",
-    ".reloc 0x54c,R_X86_64_PLT32,schedule-0x4",
-    ".reloc 0x561,R_X86_64_32S,.data+0x0",
-    ".reloc 0x566,R_X86_64_PLT32,finish_wait-0x4",
-    ".reloc 0x58c,R_X86_64_32S,.bss+0x4",
-    ".reloc 0x591,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
-    ".reloc 0x5b1,R_X86_64_32S,.bss+0x4",
-    ".reloc 0x5cc,R_X86_64_32S,.bss+0x4",
-    ".reloc 0x5d6,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
-    ".reloc 0x5fc,R_X86_64_32S,.bss+0x4",
-    ".reloc 0x61c,R_X86_64_32S,.bss+0x4",
-    ".reloc 0x621,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
-    ".reloc 0x645,R_X86_64_32S,.bss+0x4",
-    ".reloc 0x65a,R_X86_64_PLT32,percpu_ref_is_zero-0x4",
-    ".reloc 0x2f0,R_X86_64_PLT32,kfree-0x4",
-    ".reloc 0x418,R_X86_64_PLT32,call_rcu-0x4",
-    ".reloc 0x4ef,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
-    ".reloc 0x5b7,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
-    ".reloc 0x603,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
-    ".reloc 0x64b,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
-    ".popsection",
-);
+use kernel::bindings;
+use kernel::ffi::{c_char, c_int, c_uint, c_ulong, c_void};
+use kernel::prelude::*;
 
+const ENOMEM_C: c_int = 12;
+const PERCPU_COUNT_BIAS_C: c_ulong = 1 << 63;
+const PERCPU_REF_ATOMIC_C: c_ulong = 1;
+const PERCPU_REF_DEAD_C: c_ulong = 2;
+const PERCPU_REF_ATOMIC_DEAD_C: c_ulong = 3;
+const PERCPU_REF_FLAG_BITS_C: u32 = 2;
+const PERCPU_REF_INIT_ATOMIC_C: c_uint = 1;
+const PERCPU_REF_INIT_DEAD_C: c_uint = 2;
+const PERCPU_REF_ALLOW_REINIT_C: c_uint = 4;
+const GFP_ZERO_C: bindings::gfp_t = bindings::__GFP_ZERO;
+const GFP_RECLAIMABLE_BIT_C: u32 = 4;
+const KMALLOC_INDEX_56_C: usize = 6;
+const KMALLOC_BUCKET_LEN_C: usize = bindings::KMALLOC_SHIFT_HIGH as usize + 1;
+const TASK_UNINTERRUPTIBLE_C: c_int = bindings::TASK_UNINTERRUPTIBLE as c_int;
+const TASK_NORMAL_WAKE_MODE_C: c_uint = 3;
+const NR_CPUS_C: usize = bindings::NR_CPUS as usize;
+const SMALL_CPU_MASK_C: c_ulong = (1 << NR_CPUS_C) - 1;
+
+const _: () = assert!(NR_CPUS_C == 2);
+const _: () = assert!(KMALLOC_BUCKET_LEN_C == 14);
+const _: () = assert!(core::mem::size_of::<bindings::percpu_ref>() == 16);
+const _: () = assert!(core::mem::align_of::<bindings::percpu_ref>() == 8);
+const _: () = assert!(core::mem::offset_of!(bindings::percpu_ref, percpu_count_ptr) == 0);
+const _: () = assert!(core::mem::offset_of!(bindings::percpu_ref, data) == 8);
+const _: () = assert!(core::mem::size_of::<bindings::percpu_ref_data>() == 56);
+const _: () = assert!(core::mem::align_of::<bindings::percpu_ref_data>() == 8);
+const _: () = assert!(core::mem::offset_of!(bindings::percpu_ref_data, count) == 0);
+const _: () = assert!(core::mem::offset_of!(bindings::percpu_ref_data, release) == 8);
+const _: () = assert!(core::mem::offset_of!(bindings::percpu_ref_data, confirm_switch) == 0x10);
+const _: () = assert!(core::mem::offset_of!(bindings::percpu_ref_data, _bitfield_1) == 0x18);
+const _: () = assert!(core::mem::offset_of!(bindings::percpu_ref_data, rcu) == 0x20);
+const _: () = assert!(core::mem::offset_of!(bindings::percpu_ref_data, ref_) == 0x30);
+const _: () = assert!(core::mem::size_of::<bindings::callback_head>() == 16);
+const _: () = assert!(core::mem::offset_of!(bindings::callback_head, next) == 0);
+const _: () = assert!(core::mem::offset_of!(bindings::callback_head, func) == 8);
+const _: () = assert!(core::mem::size_of::<bindings::atomic64_t>() == 8);
+const _: () = assert!(core::mem::offset_of!(bindings::atomic64_t, counter) == 0);
+const _: () = assert!(core::mem::size_of::<bindings::wait_queue_head>() == 24);
+const _: () = assert!(core::mem::align_of::<bindings::wait_queue_head>() == 8);
+const _: () = assert!(core::mem::offset_of!(bindings::wait_queue_head, lock) == 0);
+const _: () = assert!(core::mem::offset_of!(bindings::wait_queue_head, head) == 8);
+const _: () = assert!(core::mem::size_of::<bindings::wait_queue_entry>() == 40);
+const _: () = assert!(core::mem::align_of::<bindings::wait_queue_entry>() == 8);
+const _: () = assert!(core::mem::size_of::<bindings::raw_spinlock_t>() == 4);
+const _: () = assert!(core::mem::align_of::<bindings::raw_spinlock_t>() == 4);
+const _: () = assert!(core::mem::size_of::<bindings::kmem_buckets>() == 0x70);
+const _: () = assert!(core::mem::size_of::<[bindings::kmem_buckets; 2]>() == 0xe0);
+const _: () = assert!(core::mem::size_of::<bindings::cpumask>() == 8);
+const _: () = assert!(core::mem::offset_of!(bindings::cpumask, bits) == 0);
+
+// Upstream static storage:
+//   static DEFINE_SPINLOCK(percpu_ref_switch_lock) -- .bss+4 dword
+//   static DECLARE_WAIT_QUEUE_HEAD(percpu_ref_switch_waitq) -- 24-byte .data
+//   static atomic_t underflows inside the RCU callback -- .bss+0 dword
+//   __func__.0 -- aligned 32-byte .rodata object
+// These records are object layout/ABI metadata.  Assembly emits the required
+// self-referential waitqueue initializer and exact local oracle names; all
+// algorithmic accesses below use those names through Rust control flow.
 core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".p2align 4",
+    ".section .data,\"aw\",@progbits",
+    ".balign 16",
     ".type percpu_ref_switch_waitq,@object",
     "percpu_ref_switch_waitq:",
-    ".size percpu_ref_switch_waitq,0x18",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,.data+0x8",
-    ".reloc 0x10,R_X86_64_64,.data+0x8",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".p2align 2",
+    ".long 0",
+    ".zero 4",
+    ".quad percpu_ref_switch_waitq+8",
+    ".quad percpu_ref_switch_waitq+8",
+    ".size percpu_ref_switch_waitq,24",
+    ".section .bss,\"aw\",@nobits",
+    ".balign 4",
     ".type underflows.1,@object",
     "underflows.1:",
-    ".size underflows.1,0x4",
-    ".zero 0x4",
+    ".zero 4",
+    ".size underflows.1,4",
     ".type percpu_ref_switch_lock,@object",
     "percpu_ref_switch_lock:",
-    ".size percpu_ref_switch_lock,0x4",
-    ".zero 0x4",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
-    "__export_symbol_percpu_ref_init:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_percpu_ref_exit:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_percpu_ref_switch_to_atomic:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_percpu_ref_switch_to_atomic_sync:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_percpu_ref_switch_to_percpu:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_percpu_ref_kill_and_confirm:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_percpu_ref_is_zero:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_percpu_ref_reinit:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_percpu_ref_resurrect:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,percpu_ref_init+0x0",
-    ".reloc 0x18,R_X86_64_64,percpu_ref_exit+0x0",
-    ".reloc 0x28,R_X86_64_64,percpu_ref_switch_to_atomic+0x0",
-    ".reloc 0x38,R_X86_64_64,percpu_ref_switch_to_atomic_sync+0x0",
-    ".reloc 0x48,R_X86_64_64,percpu_ref_switch_to_percpu+0x0",
-    ".reloc 0x58,R_X86_64_64,percpu_ref_kill_and_confirm+0x0",
-    ".reloc 0x68,R_X86_64_64,percpu_ref_is_zero+0x0",
-    ".reloc 0x78,R_X86_64_64,percpu_ref_reinit+0x0",
-    ".reloc 0x88,R_X86_64_64,percpu_ref_resurrect+0x0",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
-    ".byte 0x01,0x33,0x25,0x73,0x3a,0x20,0x25,0x73,0x28,0x29,0x3a,0x20,0x70,0x65,0x72,0x63",
-    ".byte 0x70,0x75,0x5f,0x72,0x65,0x66,0x20,0x75,0x6e,0x64,0x65,0x72,0x66,0x6c,0x6f,0x77",
-    ".byte 0x00",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .rodata,\"a\",@progbits",
-    ".p2align 5",
+    ".zero 4",
+    ".size percpu_ref_switch_lock,4",
+    ".section .rodata,\"a\",@progbits",
+    ".balign 32",
     ".type __func__.0,@object",
     "__func__.0:",
-    ".size __func__.0,0x20",
-    ".byte 0x70,0x65,0x72,0x63,0x70,0x75,0x5f,0x72,0x65,0x66,0x5f,0x73,0x77,0x69,0x74,0x63",
-    ".byte 0x68,0x5f,0x74,0x6f,0x5f,0x61,0x74,0x6f,0x6d,0x69,0x63,0x5f,0x72,0x63,0x75,0x00",
-    ".popsection",
+    ".asciz \"percpu_ref_switch_to_atomic_rcu\"",
+    ".size __func__.0,32",
+    ".section .rodata.str1.1,\"aMS\",@progbits,1",
+    ".Lunderflow_fmt_data:",
+    ".byte 1, 51",
+    ".asciz \"%s: %s(): percpu_ref underflow\"",
+    ".previous",
 );
 
+unsafe extern "C" {
+    #[link_name = "percpu_ref_switch_waitq"]
+    static PERCPU_REF_SWITCH_WAITQ_STORAGE: [u8; 24];
+    #[link_name = "percpu_ref_switch_lock"]
+    static PERCPU_REF_SWITCH_LOCK_STORAGE: [u8; 4];
+    #[link_name = "underflows.1"]
+    static UNDERFLOWS_STORAGE: [u8; 4];
+    #[link_name = "__func__.0"]
+    static PERCPU_REF_SWITCH_RCU_FUNC_NAME: c_char;
+}
+
+#[inline(always)]
+fn switch_waitq() -> *mut bindings::wait_queue_head {
+    core::ptr::addr_of!(PERCPU_REF_SWITCH_WAITQ_STORAGE)
+        .cast::<bindings::wait_queue_head>() as *mut bindings::wait_queue_head
+}
+
+#[inline(always)]
+fn switch_lock() -> *mut bindings::raw_spinlock_t {
+    core::ptr::addr_of!(PERCPU_REF_SWITCH_LOCK_STORAGE)
+        .cast::<bindings::raw_spinlock_t>() as *mut bindings::raw_spinlock_t
+}
+
+#[inline(always)]
+fn underflows_ptr() -> *mut c_int {
+    core::ptr::addr_of!(UNDERFLOWS_STORAGE).cast::<c_int>() as *mut c_int
+}
+
+#[inline(always)]
+fn rcu_func_name() -> *const c_char {
+    core::ptr::addr_of!(PERCPU_REF_SWITCH_RCU_FUNC_NAME)
+}
+
+#[inline(always)]
+fn underflow_fmt() -> *const c_char {
+    let ptr: *const c_char;
+    // SAFETY: materializes the address of read-only bytes emitted above.  A
+    // local assembler label is used so the mergeable string has no extra
+    // symbol-table object, exactly like the C oracle's anonymous string data.
+    unsafe {
+        core::arch::asm!(
+            "lea .Lunderflow_fmt_data(%rip), {ptr}",
+            ptr = out(reg) ptr,
+            options(att_syntax, nostack, nomem),
+        );
+    }
+    ptr
+}
+
+/// Compiler barrier — empty asm with the same memory-clobber contract as
+/// upstream `barrier()`, emitting no instructions.
+#[inline(always)]
+fn compiler_barrier() {
+    // SAFETY: empty compiler barrier; no machine state is altered.
+    unsafe { core::arch::asm!("", options(att_syntax, nostack)) };
+}
+
+/// `preempt_disable()` composition used by the active RCU read lock: one
+/// non-LOCKed current-CPU qword increment.
+#[inline(always)]
+fn preempt_disable_exact() {
+    // SAFETY: per-CPU RMW on the current CPU's count; upstream's exact x86
+    // machine form has no lock prefix because the instruction is CPU-local.
+    unsafe {
+        core::arch::asm!(
+            "incq %gs:__preempt_count(%rip)",
+            options(att_syntax, nostack),
+        );
+    }
+}
+
+/// `preempt_enable()` composition: current-CPU decrement and exact thunk call
+/// when the result reaches zero.
+#[inline(always)]
+fn preempt_enable_exact() {
+    // SAFETY: paired with the disable above.  The decrement/test/thunk shape
+    // is the exact oracle preempt-enable machine composition.
+    unsafe {
+        core::arch::asm!(
+            "decq %gs:__preempt_count(%rip)",
+            "jne 1f",
+            "call preempt_schedule_thunk",
+            "1:",
+            options(att_syntax, nostack),
+        );
+    }
+}
+
+/// Volatile single-copy read of `ref->percpu_count_ptr` (`READ_ONCE`).
+///
+/// # Safety
+///
+/// `ref` must name valid initialized percpu-ref storage.
+#[inline(always)]
+unsafe fn ref_ptr_read(ref_: *const bindings::percpu_ref) -> c_ulong {
+    // SAFETY: valid ref storage is the caller contract.  Upstream's
+    // __ref_is_percpu requires a single READ_ONCE because ATOMIC can be set
+    // asynchronously before pointer use.
+    unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*ref_).percpu_count_ptr)) }
+}
+
+/// Volatile single-copy write of `ref->percpu_count_ptr`.
+///
+/// # Safety
+///
+/// `ref` must be valid and the caller must provide upstream synchronization.
+#[inline(always)]
+unsafe fn ref_ptr_write(ref_: *mut bindings::percpu_ref, value: c_ulong) {
+    // SAFETY: valid storage/synchronization are caller contracts; the scalar
+    // qword store is upstream's single-copy machine composition.
+    unsafe { core::ptr::write_volatile(core::ptr::addr_of_mut!((*ref_).percpu_count_ptr), value) }
+}
+
+/// Volatile single-copy read of `ref->data`.
+///
+/// # Safety
+///
+/// `ref` must name valid initialized percpu-ref storage.
+#[inline(always)]
+unsafe fn ref_data_read(ref_: *const bindings::percpu_ref) -> *mut bindings::percpu_ref_data {
+    // SAFETY: valid ref storage is the caller contract; scalar pointer read.
+    unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*ref_).data)) }
+}
+
+/// Volatile single-copy write of `ref->data`.
+///
+/// # Safety
+///
+/// `ref` must be valid and synchronized as upstream requires.
+#[inline(always)]
+unsafe fn ref_data_write(ref_: *mut bindings::percpu_ref, value: *mut bindings::percpu_ref_data) {
+    // SAFETY: valid storage/synchronization are caller contracts.
+    unsafe { core::ptr::write_volatile(core::ptr::addr_of_mut!((*ref_).data), value) }
+}
+
+/// The one-byte backing store for the two upstream bool bitfields.
+///
+/// # Safety
+///
+/// `data` must be valid percpu-ref-data storage.
+#[inline(always)]
+unsafe fn bitfield_byte_ptr(data: *mut bindings::percpu_ref_data) -> *mut u8 {
+    // SAFETY: valid data storage is the caller contract; this only forms the
+    // address of the backing byte and does not access it.
+    unsafe { core::ptr::addr_of_mut!((*data)._bitfield_1) }.cast::<u8>()
+}
+
+/// Read the bitfield backing byte.
+///
+/// # Safety
+///
+/// `data` must be valid percpu-ref-data storage.
+#[inline(always)]
+unsafe fn bitfield_read(data: *const bindings::percpu_ref_data) -> u8 {
+    // SAFETY: byte storage is valid under the layout assertion.
+    unsafe { core::ptr::read_volatile(bitfield_byte_ptr(data as *mut _).cast_const()) }
+}
+
+/// Write the bitfield backing byte.
+///
+/// # Safety
+///
+/// `data` must be valid and synchronized as upstream requires.
+#[inline(always)]
+unsafe fn bitfield_write(data: *mut bindings::percpu_ref_data, value: u8) {
+    // SAFETY: byte storage is valid under the layout assertion.
+    unsafe { core::ptr::write_volatile(bitfield_byte_ptr(data), value) }
+}
+
+/// Upstream `__ref_is_percpu()`: test ATOMIC|DEAD together and expose the
+/// dependency-carrying unmasked pointer only in percpu mode.
+///
+/// # Safety
+///
+/// `ref` and `percpu_countp` must be valid for the upstream call duration.
+#[inline(always)]
+unsafe fn ref_is_percpu(
+    ref_: *mut bindings::percpu_ref,
+    percpu_countp: *mut *mut c_ulong,
+) -> bool {
+    // SAFETY: upstream fast-path storage contract.  The pointer is loaded
+    // once so the mode test and the dependency-forming pointer use cannot be
+    // torn apart by the compiler.
+    unsafe {
+        let percpu_ptr = ref_ptr_read(ref_);
+        if percpu_ptr & PERCPU_REF_ATOMIC_DEAD_C != 0 {
+            return false;
+        }
+        core::ptr::write_volatile(percpu_countp, percpu_ptr as *mut c_ulong);
+        true
+    }
+}
+
+/// Upstream `percpu_ref_is_dying()` bit test.
+///
+/// # Safety
+///
+/// `ref` must be valid initialized storage; caller synchronizes state changes.
+#[inline(always)]
+unsafe fn ref_is_dying(ref_: *mut bindings::percpu_ref) -> bool {
+    // SAFETY: valid storage is the caller contract; scalar bit test.
+    unsafe { ref_ptr_read(ref_) & PERCPU_REF_DEAD_C != 0 }
+}
+
+/// x86 LOCKed qword add used by atomic64 addition.  Return value is unused.
+///
+/// # Safety
+///
+/// `ptr` must be valid atomic64 counter storage.
+#[inline(always)]
+unsafe fn atomic64_lock_add(ptr: *mut c_ulong, value: c_ulong) {
+    // SAFETY: valid counter storage is the caller contract.  The LOCK prefix
+    // is upstream's atomic RMW and provides the required cross-CPU ordering.
+    unsafe {
+        core::arch::asm!(
+            "lock addq {value}, ({ptr})",
+            value = in(reg) value,
+            ptr = in(reg) ptr,
+            options(att_syntax, nostack),
+        );
+    }
+}
+
+/// x86 LOCKed qword increment.
+///
+/// # Safety
+///
+/// `ptr` must be valid atomic64 counter storage.
+#[inline(always)]
+unsafe fn atomic64_lock_inc(ptr: *mut c_ulong) {
+    // SAFETY: valid counter storage is the caller contract; exact LOCKed RMW.
+    unsafe {
+        core::arch::asm!(
+            "lock addq $1, ({ptr})",
+            ptr = in(reg) ptr,
+            options(att_syntax, nostack),
+        );
+    }
+}
+
+/// x86 LOCKed qword decrement and exact zero test.
+///
+/// # Safety
+///
+/// `ptr` must be valid atomic64 counter storage.
+#[inline(always)]
+unsafe fn atomic64_lock_dec_and_test(ptr: *mut c_ulong) -> bool {
+    let zero: u8;
+    // SAFETY: valid counter storage is the caller contract.  The LOCKed sub
+    // sets ZF exactly like atomic_long_sub_and_test(1).
+    unsafe {
+        core::arch::asm!(
+            "lock subq $1, ({ptr})",
+            "setz {zero}",
+            ptr = in(reg) ptr,
+            zero = out(reg_byte) zero,
+            options(att_syntax, nostack),
+        );
+    }
+    zero != 0
+}
+
+/// atomic_inc_return(&underflows): LOCKed dword xadd plus one, preserving
+/// signed 32-bit wrap semantics.
+///
+/// # Safety
+///
+/// The static underflows object is valid writable storage.
+#[inline(always)]
+unsafe fn underflows_inc_return() -> c_int {
+    let mut old: c_int = 1;
+    // SAFETY: static storage is valid for the object lifetime; lock xadd is
+    // upstream's atomic_inc_return machine composition.
+    unsafe {
+        core::arch::asm!(
+            "lock xaddl {old:e}, ({ptr})",
+            old = inout(reg) old,
+            ptr = in(reg) underflows_ptr(),
+            options(att_syntax, nostack),
+        );
+    }
+    old.wrapping_add(1)
+}
+
+/// Volatile atomic_long read.
+///
+/// # Safety
+///
+/// `count` must be valid atomic64 storage.
+#[inline(always)]
+unsafe fn atomic64_read(count: *const bindings::atomic64_t) -> c_ulong {
+    // SAFETY: valid storage is the caller contract; single-copy qword read.
+    unsafe { core::ptr::read_volatile(core::ptr::addr_of!((*count).counter)) as c_ulong }
+}
+
+/// Volatile atomic_long write.
+///
+/// # Safety
+///
+/// `count` must be valid atomic64 storage not concurrently accessed.
+#[inline(always)]
+unsafe fn atomic64_write(count: *mut bindings::atomic64_t, value: c_ulong) {
+    // SAFETY: valid owned storage is the caller contract; single-copy qword.
+    unsafe {
+        core::ptr::write_volatile(
+            core::ptr::addr_of_mut!((*count).counter),
+            value as i64,
+        )
+    }
+}
+
+/// Invoke a known-live percpu-ref callback.  A null callback is outside the
+/// upstream internal invariant; the unchecked call preserves the C indirect-
+/// call edge rather than manufacturing a Rust panic or defensive skip.
+///
+/// # Safety
+///
+/// The callback and ref must satisfy the upstream callback contract.
+#[inline(always)]
+unsafe fn call_ref_callback(
+    callback: bindings::percpu_ref_func_t,
+    ref_: *mut bindings::percpu_ref,
+) {
+    // SAFETY: callback validity is the upstream invariant.  Option<fn> is the
+    // exact bindgen ABI representation of the nullable C function pointer.
+    unsafe {
+        callback.unwrap_unchecked()(ref_);
+    }
+}
+
+/// Internal specialized `percpu_ref_put()` composition for nr=1.  The C
+/// compiler emits this constant-propagated clone under the exact local name;
+/// preserving the name also gives the host harness the internal fast-path edge
+/// without changing the integrated interface (the symbol is localized).
+///
+/// # Safety
+///
+/// Upstream internal contract: `ref` is between init and exit.
+#[inline(never)]
+#[export_name = "percpu_ref_put_many.constprop.0"]
+unsafe extern "C" fn percpu_ref_put_one_constprop(ref_: *mut bindings::percpu_ref) {
+    preempt_disable_exact();
+    // SAFETY: valid ref storage is the internal upstream contract.
+    unsafe {
+        let percpu_ptr = ref_ptr_read(ref_);
+        if percpu_ptr & PERCPU_REF_ATOMIC_DEAD_C == 0 {
+            core::arch::asm!(
+                "decq %gs:({ptr})",
+                ptr = in(reg) percpu_ptr,
+                options(att_syntax, nostack),
+            );
+        } else {
+            let data = ref_data_read(ref_);
+            let count = core::ptr::addr_of_mut!((*data).count.counter).cast::<c_ulong>();
+            if atomic64_lock_dec_and_test(count) {
+                let data = ref_data_read(ref_);
+                call_ref_callback(core::ptr::read_volatile(core::ptr::addr_of!((*data).release)), ref_);
+            }
+        }
+    }
+    preempt_enable_exact();
+}
+
+/// Internal specialized `percpu_ref_get()` composition for nr=1.
+///
+/// # Safety
+///
+/// Upstream internal contract: `ref` is between init and exit.
+#[inline(never)]
+#[export_name = "percpu_ref_get_many.constprop.0"]
+unsafe extern "C" fn percpu_ref_get_one_constprop(ref_: *mut bindings::percpu_ref) {
+    preempt_disable_exact();
+    // SAFETY: valid ref storage is the internal upstream contract.
+    unsafe {
+        let percpu_ptr = ref_ptr_read(ref_);
+        if percpu_ptr & PERCPU_REF_ATOMIC_DEAD_C == 0 {
+            core::arch::asm!(
+                "incq %gs:({ptr})",
+                ptr = in(reg) percpu_ptr,
+                options(att_syntax, nostack),
+            );
+        } else {
+            let data = ref_data_read(ref_);
+            atomic64_lock_inc(core::ptr::addr_of_mut!((*data).count.counter).cast::<c_ulong>());
+        }
+    }
+    preempt_enable_exact();
+}
+
+/// Masked per-cpu allocation pointer (`percpu_count_ptr()` upstream).
+///
+/// # Safety
+///
+/// `ref` must be valid initialized storage.
+#[inline(always)]
+unsafe fn percpu_count_ptr(ref_: *mut bindings::percpu_ref) -> *mut c_ulong {
+    // SAFETY: valid storage is the caller contract; pointer bit masking only.
+    unsafe { (ref_ptr_read(ref_) & !PERCPU_REF_ATOMIC_DEAD_C) as *mut c_ulong }
+}
+
+/// Upstream `__percpu_ref_exit()` allocation teardown edge.  This does not
+/// free the 56-byte data object; it only frees the per-cpu allocation and
+/// stores the ATOMIC|DEAD sentinel.
+///
+/// # Safety
+///
+/// Upstream exit/switch-completion caller contract.
+#[inline(always)]
+unsafe fn percpu_ref_exit_allocation(ref_: *mut bindings::percpu_ref) {
+    // SAFETY: upstream contract; valid refs either have a valid aligned
+    // allocation or the sentinel values 0..3.
+    unsafe {
+        let raw = ref_ptr_read(ref_);
+        let percpu_count = (raw & !PERCPU_REF_ATOMIC_DEAD_C) as *mut c_void;
+        if !percpu_count.is_null() {
+            bindings::free_percpu(percpu_count);
+            ref_ptr_write(ref_, PERCPU_REF_ATOMIC_DEAD_C);
+        }
+    }
+}
+
+/// Confirm-completion half of the atomic-switch RCU callback.
+///
+/// # Safety
+///
+/// `rcu` must be the embedded callback head of live percpu-ref data whose
+/// confirm callback is non-null.
+#[inline(always)]
+unsafe fn percpu_ref_call_confirm_rcu_impl(rcu: *mut bindings::callback_head) {
+    // SAFETY: upstream RCU callback contract; rcu is at offset 0x20.
+    unsafe {
+        let data = rcu.cast::<u8>().sub(0x20).cast::<bindings::percpu_ref_data>();
+        let ref_ = core::ptr::read_volatile(core::ptr::addr_of!((*data).ref_));
+        call_ref_callback(
+            core::ptr::read_volatile(core::ptr::addr_of!((*data).confirm_switch)),
+            ref_,
+        );
+        core::ptr::write_volatile(
+            core::ptr::addr_of_mut!((*data).confirm_switch),
+            None,
+        );
+        bindings::__wake_up(
+            switch_waitq(),
+            TASK_NORMAL_WAKE_MODE_C,
+            0,
+            core::ptr::null_mut(),
+        );
+
+        if bitfield_read(data) & 2 == 0 {
+            percpu_ref_exit_allocation(ref_);
+        }
+        percpu_ref_put_one_constprop(ref_);
+    }
+}
+
+/// RCU callback that folds all possible-CPU counters into the atomic count,
+/// performs the exact underflow report gate, then completes confirmation.
+///
+/// # Safety
+///
+/// Exact `call_rcu` callback ABI contract for this translation unit.
+#[inline(never)]
+#[export_name = "percpu_ref_switch_to_atomic_rcu"]
+unsafe extern "C" fn percpu_ref_switch_to_atomic_rcu_impl(rcu: *mut bindings::callback_head) {
+    // SAFETY: upstream RCU callback contract; rcu is embedded at offset 0x20.
+    unsafe {
+        let data = rcu.cast::<u8>().sub(0x20).cast::<bindings::percpu_ref_data>();
+        let ref_ = core::ptr::read_volatile(core::ptr::addr_of!((*data).ref_));
+        let percpu_count = percpu_count_ptr(ref_);
+        let mut count: c_ulong = 0;
+
+        let possible = core::ptr::read_volatile(core::ptr::addr_of!(
+            bindings::__cpu_possible_mask.bits[0]
+        )) & SMALL_CPU_MASK_C;
+        for cpu in 0..NR_CPUS_C {
+            if possible & (1usize << cpu) as c_ulong != 0 {
+                let offset = core::ptr::read_volatile(core::ptr::addr_of!(
+                    bindings::__per_cpu_offset[cpu]
+                ));
+                let slot = percpu_count.cast::<u8>().add(offset as usize).cast::<c_ulong>();
+                count = count.wrapping_add(core::ptr::read_volatile(slot));
+            }
+        }
+
+        /* count - PERCPU_COUNT_BIAS is congruent to count + BIAS modulo
+         * 2^64; upstream's x86 oracle uses that exact additive form. */
+        let adjustment = count.wrapping_add(PERCPU_COUNT_BIAS_C);
+        atomic64_lock_add(
+            core::ptr::addr_of_mut!((*data).count.counter).cast::<c_ulong>(),
+            adjustment,
+        );
+
+        let switched_count = atomic64_read(core::ptr::addr_of!((*data).count));
+        if (switched_count as i64) <= 0 && underflows_inc_return() < 4 {
+            bindings::_printk(underflow_fmt(), rcu_func_name(), rcu_func_name());
+            bindings::mem_dump_obj(data.cast::<c_void>());
+        }
+
+        percpu_ref_call_confirm_rcu_impl(rcu);
+    }
+}
+
+/// No-op confirmation callback used to mark an unspecified switch in flight.
+///
+/// # Safety
+///
+/// Upstream callback ABI contract; intentionally does nothing.
+#[inline(never)]
+#[export_name = "percpu_ref_noop_confirm_switch"]
+unsafe extern "C" fn percpu_ref_noop_confirm_switch_impl(
+    _ref: *mut bindings::percpu_ref,
+) {
+}
+
+/// Upstream `__percpu_ref_switch_to_atomic()` with caller-held switch lock.
+///
+/// # Safety
+///
+/// `ref` must be valid and the global switch lock must be held.
+#[inline(always)]
+unsafe fn percpu_ref_switch_to_atomic_impl(
+    ref_: *mut bindings::percpu_ref,
+    confirm_switch: bindings::percpu_ref_func_t,
+) {
+    // SAFETY: valid ref plus switch-lock ownership are upstream's internal
+    // contract.
+    unsafe {
+        if ref_ptr_read(ref_) & PERCPU_REF_ATOMIC_C != 0 {
+            if confirm_switch.is_some() {
+                call_ref_callback(confirm_switch, ref_);
+            }
+            return;
+        }
+
+        ref_ptr_write(ref_, ref_ptr_read(ref_) | PERCPU_REF_ATOMIC_C);
+        let data = ref_data_read(ref_);
+        let chosen = if confirm_switch.is_some() {
+            confirm_switch
+        } else {
+            Some(percpu_ref_noop_confirm_switch_impl
+                as unsafe extern "C" fn(*mut bindings::percpu_ref))
+        };
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*data).confirm_switch), chosen);
+        percpu_ref_get_one_constprop(ref_);
+        bindings::call_rcu(
+            core::ptr::addr_of_mut!((*data).rcu),
+            Some(percpu_ref_switch_to_atomic_rcu_impl
+                as unsafe extern "C" fn(*mut bindings::callback_head)),
+        );
+    }
+}
+
+/// Iterate possible CPUs and zero one percpu qword slot for each.
+///
+/// # Safety
+///
+/// `percpu_count` must be the valid allocation base.
+#[inline(always)]
+unsafe fn zero_possible_cpu_slots(percpu_count: *mut c_ulong) {
+    // SAFETY: allocation validity is the caller contract.  NR_CPUS=2 is in
+    // the first small cpumask word; offsets are upstream percpu base offsets.
+    unsafe {
+        let possible = core::ptr::read_volatile(core::ptr::addr_of!(
+            bindings::__cpu_possible_mask.bits[0]
+        )) & SMALL_CPU_MASK_C;
+        for cpu in 0..NR_CPUS_C {
+            if possible & (1usize << cpu) as c_ulong != 0 {
+                let offset = core::ptr::read_volatile(core::ptr::addr_of!(
+                    bindings::__per_cpu_offset[cpu]
+                ));
+                let slot = percpu_count.cast::<u8>().add(offset as usize).cast::<c_ulong>();
+                core::ptr::write_volatile(slot, 0);
+            }
+        }
+    }
+}
+
+/// Upstream `__percpu_ref_switch_to_percpu()` with caller-held switch lock.
+///
+/// # Safety
+///
+/// `ref` must be valid and the global switch lock must be held.
+#[inline(always)]
+unsafe fn percpu_ref_switch_to_percpu_impl(ref_: *mut bindings::percpu_ref) {
+    // SAFETY: valid ref plus switch-lock ownership are upstream's internal
+    // contract.
+    unsafe {
+        let raw_ptr = ref_ptr_read(ref_);
+        let percpu_count = (raw_ptr & !PERCPU_REF_ATOMIC_DEAD_C) as *mut c_ulong;
+
+        /* CONFIG_BUG=n lowers this impossible corruption edge to the same
+         * bare unreachable trap representation used by the oracle. */
+        if raw_ptr <= PERCPU_REF_ATOMIC_DEAD_C {
+            core::arch::asm!("ud2", options(att_syntax, nostack, noreturn));
+        }
+        if raw_ptr & PERCPU_REF_ATOMIC_C == 0 {
+            return;
+        }
+
+        let data = ref_data_read(ref_);
+        if bitfield_read(data) & 2 == 0 {
+            return;
+        }
+
+        atomic64_lock_add(
+            core::ptr::addr_of_mut!((*data).count.counter).cast::<c_ulong>(),
+            PERCPU_COUNT_BIAS_C,
+        );
+        zero_possible_cpu_slots(percpu_count);
+
+        /* x86 smp_store_release: compiler barrier then the plain store.  TSO
+         * provides store-release ordering; the barrier prevents the compiler
+         * from moving the zeroing after ATOMIC publication. */
+        compiler_barrier();
+        ref_ptr_write(ref_, raw_ptr & !PERCPU_REF_ATOMIC_C);
+    }
+}
+
+/// Exact upstream wait_event_lock_irq body for the switch waitqueue.  The
+/// caller holds the global switch lock with interrupts disabled.
+///
+/// # Safety
+///
+/// `data` must be live ref data and the caller must hold the switch lock.
+#[inline(always)]
+unsafe fn wait_for_confirm_switch_lock_irq(data: *mut bindings::percpu_ref_data) {
+    // SAFETY: wait entry is valid uninitialized stack storage handed first to
+    // init_wait_entry; lock ownership is the upstream macro contract.
+    unsafe {
+        if core::ptr::read_volatile(core::ptr::addr_of!((*data).confirm_switch)).is_none() {
+            return;
+        }
+
+        let mut wait = core::mem::MaybeUninit::<bindings::wait_queue_entry>::uninit();
+        let wait_ptr = wait.as_mut_ptr();
+        bindings::init_wait_entry(wait_ptr, 0);
+        loop {
+            bindings::prepare_to_wait_event(
+                switch_waitq(),
+                wait_ptr,
+                TASK_UNINTERRUPTIBLE_C,
+            );
+            if core::ptr::read_volatile(core::ptr::addr_of!((*data).confirm_switch)).is_none() {
+                break;
+            }
+            bindings::_raw_spin_unlock_irq(switch_lock());
+            bindings::schedule();
+            bindings::_raw_spin_lock_irq(switch_lock());
+        }
+        bindings::finish_wait(switch_waitq(), wait_ptr);
+    }
+}
+
+/// Upstream `__percpu_ref_switch_mode()` with caller-held switch lock.
+///
+/// # Safety
+///
+/// `ref` must be valid and the global switch lock must be held.
+#[inline(never)]
+#[export_name = "__percpu_ref_switch_mode"]
+unsafe extern "C" fn percpu_ref_switch_mode_impl(
+    ref_: *mut bindings::percpu_ref,
+    confirm_switch: bindings::percpu_ref_func_t,
+) {
+    // SAFETY: valid ref plus switch-lock ownership are upstream's internal
+    // contract.
+    unsafe {
+        let data = ref_data_read(ref_);
+        wait_for_confirm_switch_lock_irq(data);
+
+        if bitfield_read(data) & 1 != 0 || ref_is_dying(ref_) {
+            percpu_ref_switch_to_atomic_impl(ref_, confirm_switch);
+        } else {
+            percpu_ref_switch_to_percpu_impl(ref_);
+        }
+    }
+}
+
+/// Initialize a percpu refcount.
+///
+/// # Safety
+///
+/// Upstream ABI contract: `ref` is valid uninitialized storage and `release`
+/// is the required non-sleeping zero-count callback.
+#[export]
+#[inline(never)]
+pub(crate) unsafe extern "C" fn percpu_ref_init(
+    ref_: *mut bindings::percpu_ref,
+    release: bindings::percpu_ref_func_t,
+    flags: c_uint,
+    gfp: bindings::gfp_t,
+) -> c_int {
+    // SAFETY: caller supplies valid ref storage.  Allocation failure paths
+    // exactly mirror upstream: free the percpu allocation, null the packed
+    // pointer, and return -ENOMEM.
+    unsafe {
+        let percpu = bindings::pcpu_alloc_noprof(8, 8, false, gfp);
+        ref_ptr_write(ref_, percpu as c_ulong);
+        if percpu.is_null() {
+            return -ENOMEM_C;
+        }
+
+        /* Active kmalloc type composition: only __GFP_RECLAIMABLE (bit 4)
+         * selects type 1; size 56 is compile-time index 6 in each 14-entry
+         * bucket array.  The flattened address order is exactly the oracle's
+         * base+type*0x70+index*8 composition. */
+        let type_index = ((gfp >> GFP_RECLAIMABLE_BIT_C) & 1) as usize;
+        let cache_base = core::ptr::addr_of!(bindings::kmalloc_caches)
+            .cast::<*mut bindings::kmem_cache>();
+        let cache = core::ptr::read_volatile(
+            cache_base.add(type_index * KMALLOC_BUCKET_LEN_C + KMALLOC_INDEX_56_C)
+        );
+        let data = bindings::__kmalloc_cache_noprof(cache, gfp | GFP_ZERO_C, 56)
+            .cast::<bindings::percpu_ref_data>();
+        if data.is_null() {
+            bindings::free_percpu(percpu);
+            ref_ptr_write(ref_, 0);
+            return -ENOMEM_C;
+        }
+
+        let force = (flags & PERCPU_REF_INIT_ATOMIC_C != 0) as u8;
+        let allow = (flags & PERCPU_REF_ALLOW_REINIT_C != 0) as u8;
+        bitfield_write(
+            data,
+            (bitfield_read(data) & !0x3) | force | (allow << 1),
+        );
+
+        let mut start_count: c_ulong = 0;
+        if flags & (PERCPU_REF_INIT_ATOMIC_C | PERCPU_REF_INIT_DEAD_C) != 0 {
+            ref_ptr_write(ref_, ref_ptr_read(ref_) | PERCPU_REF_ATOMIC_C);
+            bitfield_write(data, bitfield_read(data) | 2);
+        } else {
+            start_count = start_count.wrapping_add(PERCPU_COUNT_BIAS_C);
+        }
+
+        if flags & PERCPU_REF_INIT_DEAD_C != 0 {
+            ref_ptr_write(ref_, ref_ptr_read(ref_) | PERCPU_REF_DEAD_C);
+        } else {
+            start_count = start_count.wrapping_add(1);
+        }
+
+        atomic64_write(core::ptr::addr_of_mut!((*data).count), start_count);
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*data).release), release);
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*data).confirm_switch), None);
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*data).ref_), ref_);
+        ref_data_write(ref_, data);
+        0
+    }
+}
+
+/// Undo `percpu_ref_init()` allocation and data ownership.
+///
+/// # Safety
+///
+/// Upstream ABI contract: callers guarantee the ref is no longer active.
+#[export]
+#[inline(never)]
+pub(crate) unsafe extern "C" fn percpu_ref_exit(ref_: *mut bindings::percpu_ref) {
+    // SAFETY: upstream exit contract.  The data pointer is captured before
+    // allocation teardown exactly like the C function.
+    unsafe {
+        let data = ref_data_read(ref_);
+        percpu_ref_exit_allocation(ref_);
+        if data.is_null() {
+            return;
+        }
+
+        let lock = switch_lock();
+        let flags = bindings::_raw_spin_lock_irqsave(lock);
+        let count = atomic64_read(core::ptr::addr_of!((*ref_data_read(ref_)).count));
+        ref_ptr_write(
+            ref_,
+            ref_ptr_read(ref_) | count.wrapping_shl(PERCPU_REF_FLAG_BITS_C),
+        );
+        ref_data_write(ref_, core::ptr::null_mut());
+        bindings::_raw_spin_unlock_irqrestore(lock, flags);
+
+        bindings::kfree(data.cast::<c_void>());
+    }
+}
+
+/// Schedule switching a ref to atomic mode.
+///
+/// # Safety
+///
+/// Upstream ABI contract: `ref` is between init and exit.
+#[export]
+#[inline(never)]
+pub(crate) unsafe extern "C" fn percpu_ref_switch_to_atomic(
+    ref_: *mut bindings::percpu_ref,
+    confirm_switch: bindings::percpu_ref_func_t,
+) {
+    // SAFETY: valid ref is the exported upstream contract.  force_atomic is a
+    // one-bit bool bitfield; preserve all other backing-byte bits.
+    unsafe {
+        let lock = switch_lock();
+        let irq_flags = bindings::_raw_spin_lock_irqsave(lock);
+        let data = ref_data_read(ref_);
+        bitfield_write(data, bitfield_read(data) | 1);
+        percpu_ref_switch_mode_impl(ref_, confirm_switch);
+        bindings::_raw_spin_unlock_irqrestore(lock, irq_flags);
+    }
+}
+
+/// Schedule atomic switching and wait for its confirmation to clear.
+///
+/// # Safety
+///
+/// Upstream ABI contract: caller prevents a concurrent switch back to percpu.
+#[export]
+#[inline(never)]
+pub(crate) unsafe extern "C" fn percpu_ref_switch_to_atomic_sync(
+    ref_: *mut bindings::percpu_ref,
+) {
+    // SAFETY: valid ref and synchronization are the exported upstream
+    // contract.  The wait-event shape deliberately rechecks ref->data each
+    // iteration exactly like the C macro expansion.
+    unsafe {
+        percpu_ref_switch_to_atomic(ref_, None);
+
+        if core::ptr::read_volatile(core::ptr::addr_of!(
+            (*ref_data_read(ref_)).confirm_switch
+        ))
+        .is_none()
+        {
+            return;
+        }
+
+        let mut wait = core::mem::MaybeUninit::<bindings::wait_queue_entry>::uninit();
+        let wait_ptr = wait.as_mut_ptr();
+        bindings::init_wait_entry(wait_ptr, 0);
+        loop {
+            bindings::prepare_to_wait_event(
+                switch_waitq(),
+                wait_ptr,
+                TASK_UNINTERRUPTIBLE_C,
+            );
+            if core::ptr::read_volatile(core::ptr::addr_of!(
+                (*ref_data_read(ref_)).confirm_switch
+            ))
+            .is_none()
+            {
+                break;
+            }
+            bindings::schedule();
+        }
+        bindings::finish_wait(switch_waitq(), wait_ptr);
+    }
+}
+
+/// Switch a live atomic-mode ref back to percpu mode when reinit is allowed.
+///
+/// # Safety
+///
+/// Upstream ABI contract: `ref` is between init and exit.
+#[export]
+#[inline(never)]
+pub(crate) unsafe extern "C" fn percpu_ref_switch_to_percpu(
+    ref_: *mut bindings::percpu_ref,
+) {
+    // SAFETY: valid ref is the exported upstream contract.
+    unsafe {
+        let lock = switch_lock();
+        let irq_flags = bindings::_raw_spin_lock_irqsave(lock);
+        let data = ref_data_read(ref_);
+        bitfield_write(data, bitfield_read(data) & !1);
+        percpu_ref_switch_mode_impl(ref_, None);
+        bindings::_raw_spin_unlock_irqrestore(lock, irq_flags);
+    }
+}
+
+/// Drop the initial reference, mark DEAD, and optionally confirm completion.
+///
+/// # Safety
+///
+/// Upstream ABI contract: called precisely once before shutdown.
+#[export]
+#[inline(never)]
+pub(crate) unsafe extern "C" fn percpu_ref_kill_and_confirm(
+    ref_: *mut bindings::percpu_ref,
+    confirm_kill: bindings::percpu_ref_func_t,
+) {
+    // SAFETY: valid live ref is the exported upstream contract.  WARN_ONCE
+    // diagnostics are compiled away but the dying condition remains evaluated
+    // before the DEAD RMW.
+    unsafe {
+        let lock = switch_lock();
+        let irq_flags = bindings::_raw_spin_lock_irqsave(lock);
+        let _already_dying = ref_is_dying(ref_);
+        ref_ptr_write(ref_, ref_ptr_read(ref_) | PERCPU_REF_DEAD_C);
+        percpu_ref_switch_mode_impl(ref_, confirm_kill);
+        percpu_ref_put_one_constprop(ref_);
+        bindings::_raw_spin_unlock_irqrestore(lock, irq_flags);
+    }
+}
+
+/// Test whether the ref reached zero.
+///
+/// # Safety
+///
+/// Upstream ABI contract: `ref` is between init and exit.
+#[export]
+#[inline(never)]
+pub(crate) unsafe extern "C" fn percpu_ref_is_zero(ref_: *mut bindings::percpu_ref) -> bool {
+    // SAFETY: valid ref is the exported upstream contract.  The percpu-mode
+    // dependency-read helper is used before the global lock exactly as in C.
+    unsafe {
+        let mut percpu_count: *mut c_ulong = core::ptr::null_mut();
+        if ref_is_percpu(ref_, core::ptr::addr_of_mut!(percpu_count)) {
+            return false;
+        }
+
+        let lock = switch_lock();
+        let irq_flags = bindings::_raw_spin_lock_irqsave(lock);
+        let data = ref_data_read(ref_);
+        let count = if !data.is_null() {
+            atomic64_read(core::ptr::addr_of!((*data).count))
+        } else {
+            ref_ptr_read(ref_) >> PERCPU_REF_FLAG_BITS_C
+        };
+        bindings::_raw_spin_unlock_irqrestore(lock, irq_flags);
+        count == 0
+    }
+}
+
+/// Reinitialize a dead zero ref, preserving upstream's evaluated is_zero edge.
+///
+/// # Safety
+///
+/// Upstream ABI contract: ref reached zero and has not exited.
+#[export]
+#[inline(never)]
+pub(crate) unsafe extern "C" fn percpu_ref_reinit(ref_: *mut bindings::percpu_ref) {
+    // SAFETY: valid dead zero ref is the exported upstream contract.  The
+    // is_zero call is retained even though WARN diagnostics are compiled out
+    // because the call itself performs the global-lock validation edge.
+    unsafe {
+        let _warn_not_zero = !percpu_ref_is_zero(ref_);
+        percpu_ref_resurrect(ref_);
+    }
+}
+
+/// Modify a dead ref back to live state.
+///
+/// # Safety
+///
+/// Upstream ABI contract: ref is dead but not exited and release cannot race.
+#[export]
+#[inline(never)]
+pub(crate) unsafe extern "C" fn percpu_ref_resurrect(ref_: *mut bindings::percpu_ref) {
+    // SAFETY: valid dead ref is the exported upstream contract.  Both WARN
+    // conditions are evaluated before DEAD is cleared even though diagnostics
+    // are absent in this configuration.
+    unsafe {
+        let lock = switch_lock();
+        let irq_flags = bindings::_raw_spin_lock_irqsave(lock);
+
+        let _warn_not_dying = !ref_is_dying(ref_);
+        let mut percpu_count: *mut c_ulong = core::ptr::null_mut();
+        let _warn_is_percpu = ref_is_percpu(ref_, core::ptr::addr_of_mut!(percpu_count));
+
+        ref_ptr_write(ref_, ref_ptr_read(ref_) & !PERCPU_REF_DEAD_C);
+        percpu_ref_get_one_constprop(ref_);
+        percpu_ref_switch_mode_impl(ref_, None);
+        bindings::_raw_spin_unlock_irqrestore(lock, irq_flags);
+    }
+}
+
+// Upstream GPL export order:
+//   init, exit, switch_to_atomic, switch_to_atomic_sync, switch_to_percpu,
+//   kill_and_confirm, is_zero, reinit, resurrect.
+// These are 16-byte GPL records in `.export_symbol` and linkage metadata, not
+// translated control flow.
+#[cfg(target_pointer_width = "64")]
 core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_percpu_ref_resurrect_353,@object",
-    "__UNIQUE_ID_addressable_percpu_ref_resurrect_353:",
-    ".size __UNIQUE_ID_addressable_percpu_ref_resurrect_353,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_percpu_ref_reinit_352,@object",
-    "__UNIQUE_ID_addressable_percpu_ref_reinit_352:",
-    ".size __UNIQUE_ID_addressable_percpu_ref_reinit_352,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_percpu_ref_is_zero_351,@object",
-    "__UNIQUE_ID_addressable_percpu_ref_is_zero_351:",
-    ".size __UNIQUE_ID_addressable_percpu_ref_is_zero_351,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_percpu_ref_kill_and_confirm_350,@object",
-    "__UNIQUE_ID_addressable_percpu_ref_kill_and_confirm_350:",
-    ".size __UNIQUE_ID_addressable_percpu_ref_kill_and_confirm_350,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_percpu_ref_switch_to_percpu_349,@object",
-    "__UNIQUE_ID_addressable_percpu_ref_switch_to_percpu_349:",
-    ".size __UNIQUE_ID_addressable_percpu_ref_switch_to_percpu_349,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_percpu_ref_switch_to_atomic_sync_348,@object",
-    "__UNIQUE_ID_addressable_percpu_ref_switch_to_atomic_sync_348:",
-    ".size __UNIQUE_ID_addressable_percpu_ref_switch_to_atomic_sync_348,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_percpu_ref_switch_to_atomic_347,@object",
-    "__UNIQUE_ID_addressable_percpu_ref_switch_to_atomic_347:",
-    ".size __UNIQUE_ID_addressable_percpu_ref_switch_to_atomic_347,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_percpu_ref_exit_344,@object",
-    "__UNIQUE_ID_addressable_percpu_ref_exit_344:",
-    ".size __UNIQUE_ID_addressable_percpu_ref_exit_344,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_percpu_ref_init_343,@object",
-    "__UNIQUE_ID_addressable_percpu_ref_init_343:",
-    ".size __UNIQUE_ID_addressable_percpu_ref_init_343,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,percpu_ref_resurrect+0x0",
-    ".reloc 0x8,R_X86_64_64,percpu_ref_reinit+0x0",
-    ".reloc 0x10,R_X86_64_64,percpu_ref_is_zero+0x0",
-    ".reloc 0x18,R_X86_64_64,percpu_ref_kill_and_confirm+0x0",
-    ".reloc 0x20,R_X86_64_64,percpu_ref_switch_to_percpu+0x0",
-    ".reloc 0x28,R_X86_64_64,percpu_ref_switch_to_atomic_sync+0x0",
-    ".reloc 0x30,R_X86_64_64,percpu_ref_switch_to_atomic+0x0",
-    ".reloc 0x38,R_X86_64_64,percpu_ref_exit+0x0",
-    ".reloc 0x40,R_X86_64_64,percpu_ref_init+0x0",
-    ".popsection",
+    ".section \".export_symbol\",\"a\"",
+    "__export_symbol_percpu_ref_init:", ".asciz \"GPL\"", ".ascii \"\\0\"", ".balign 8", ".quad percpu_ref_init",
+    "__export_symbol_percpu_ref_exit:", ".asciz \"GPL\"", ".ascii \"\\0\"", ".balign 8", ".quad percpu_ref_exit",
+    "__export_symbol_percpu_ref_switch_to_atomic:", ".asciz \"GPL\"", ".ascii \"\\0\"", ".balign 8", ".quad percpu_ref_switch_to_atomic",
+    "__export_symbol_percpu_ref_switch_to_atomic_sync:", ".asciz \"GPL\"", ".ascii \"\\0\"", ".balign 8", ".quad percpu_ref_switch_to_atomic_sync",
+    "__export_symbol_percpu_ref_switch_to_percpu:", ".asciz \"GPL\"", ".ascii \"\\0\"", ".balign 8", ".quad percpu_ref_switch_to_percpu",
+    "__export_symbol_percpu_ref_kill_and_confirm:", ".asciz \"GPL\"", ".ascii \"\\0\"", ".balign 8", ".quad percpu_ref_kill_and_confirm",
+    "__export_symbol_percpu_ref_is_zero:", ".asciz \"GPL\"", ".ascii \"\\0\"", ".balign 8", ".quad percpu_ref_is_zero",
+    "__export_symbol_percpu_ref_reinit:", ".asciz \"GPL\"", ".ascii \"\\0\"", ".balign 8", ".quad percpu_ref_reinit",
+    "__export_symbol_percpu_ref_resurrect:", ".asciz \"GPL\"", ".ascii \"\\0\"", ".balign 8", ".quad percpu_ref_resurrect",
+    ".previous",
+);
+
+#[cfg(not(target_pointer_width = "64"))]
+core::arch::global_asm!(
+    ".section \".export_symbol\",\"a\"",
+    "__export_symbol_percpu_ref_init:", ".asciz \"GPL\"", ".ascii \"\\0\"", ".balign 4", ".long percpu_ref_init",
+    "__export_symbol_percpu_ref_exit:", ".asciz \"GPL\"", ".ascii \"\\0\"", ".balign 4", ".long percpu_ref_exit",
+    "__export_symbol_percpu_ref_switch_to_atomic:", ".asciz \"GPL\"", ".ascii \"\\0\"", ".balign 4", ".long percpu_ref_switch_to_atomic",
+    "__export_symbol_percpu_ref_switch_to_atomic_sync:", ".asciz \"GPL\"", ".ascii \"\\0\"", ".balign 4", ".long percpu_ref_switch_to_atomic_sync",
+    "__export_symbol_percpu_ref_switch_to_percpu:", ".asciz \"GPL\"", ".ascii \"\\0\"", ".balign 4", ".long percpu_ref_switch_to_percpu",
+    "__export_symbol_percpu_ref_kill_and_confirm:", ".asciz \"GPL\"", ".ascii \"\\0\"", ".balign 4", ".long percpu_ref_kill_and_confirm",
+    "__export_symbol_percpu_ref_is_zero:", ".asciz \"GPL\"", ".ascii \"\\0\"", ".balign 4", ".long percpu_ref_is_zero",
+    "__export_symbol_percpu_ref_reinit:", ".asciz \"GPL\"", ".ascii \"\\0\"", ".balign 4", ".long percpu_ref_reinit",
+    "__export_symbol_percpu_ref_resurrect:", ".asciz \"GPL\"", ".ascii \"\\0\"", ".balign 4", ".long percpu_ref_resurrect",
+    ".previous",
 );

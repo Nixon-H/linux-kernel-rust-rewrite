@@ -1,0 +1,30 @@
+wave-13b evidence index — kernel/locking/semaphore.c and lib/percpu-refcount.c source re-upgrade (2026-12-31)
+
+upstream-semaphore.c / upstream-percpu-refcount.c — pristine Linux 7.3.7 upstream sources used for complete translation-unit analysis
+pretranscription-semaphore.c.rs / pretranscription-percpu-refcount.c.rs — pre-conversion byte-exact object-level transcriptions recovered from git HEAD
+oracle-and-pretranscription-hashes.txt — sha256 of oracle objects, pretranscription artifacts, final canonical artifacts, standalone/integrated Rust objects, and final bzImage
+semaphore-oracle.objdump / semaphore-rust.objdump / percpu-refcount-oracle.objdump / percpu-refcount-rust.objdump — relocation-preserving disassembly inventories used for interface/layout/composition analysis
+
+compile-semaphore.log/rc / compile-percpu-refcount.log/rc — warning-free standalone rustc compile logs (tools/compile_genuine_port.py, COMPILE CLEAN)
+interface-{semaphore,percpu-refcount}-standalone.json and interface-{semaphore,percpu-refcount}-integrated.json — standalone and final integrated oracle interface comparisons, MATCH with no missing/extra semantic symbols and no binding mismatches
+export-metadata-compare.json — exact semaphore six-plain-export and percpu-refcount nine-GPL-export order/offset/type/section-byte comparison
+integrated-objects.json — final integrated object hashes, exact undefined extern surfaces, oracle-local binding lines, export counts, and zero rust_helper references
+link-membership-evidence.txt — built-in.a membership, upstream-object replacement, kbuild objcopy localization command/list identity, lowercase binding classes, and zero rust_helper references
+integrate-meta.txt / gen-localize.log / tree-sync-sha256.txt / runtime-meta.txt / kernel-build.meta — shared-lock integration, localization regeneration, byte-identical tree sync, kernel-build and runtime-validation timestamps
+
+semaphore_differential.c / run_semaphore_differential.sh / semaphore_differential.stdout/.stderr/.rc — host oracle-co-linked exact-machine-code differential harness and result: 1,832 checks, zero failures across fast/timeout/signal/corrupt-delete/FIFO/trylock-race matrices
+percpu_refcount_differential.c / run_percpu_refcount_differential.sh / differential-percpu-refcount.log/.rc — host oracle-co-linked exact-machine-code differential harness and result: 522 checks, zero failures across init/allocation/true-CPU-concurrency/mode-switch/kill-reinit/wait/underflow/UD2 matrices
+
+byteverify-input.txt / byteverify.log/json / byteverify-classification.txt — strict byteverify representation classifier output and complete adjudication of dead compiler metadata, internal-call relocation spelling, wait-prepare representation, and compiler instruction-selection differences
+memory-ordering-review-semaphore.txt — synchronization/memory-ordering review for count locking, FIFO publication, wake-q ordering, sleep-loop priority, and task-state/signal accesses
+memory-ordering-review-percpu-refcount.txt — synchronization/memory-ordering review for the bias invariant, READ_ONCE/release publication pair, RCU/preempt composition, LOCKed atomics, switch-lock/waitqueue ordering, exit encoding, and validation limits
+audit-adjudication.txt — active-config composition, export/binding adjudication, harness evidence, representation-only differences, integrated runtime validation, and scope caveats
+
+targeted-build.log/rc — targeted integrated Rust object build rc 0 for semaphore_rust.o and percpu-refcount_rust.o
+kernel-build.log/rc — final localized integrated kernel build rc 0, bzImage ready (#193); only the pre-existing objtool IBT-seal note appears in the warning scan
+bzImage-sha256.txt — final bzImage sha256 c2d20af7103053657b1eeb47640f605069a449a4bdd8193daac93cc8fc3e24cf
+boot-final.log / boot-final.audit / boot-final.rc / boot-driver.log — final localized population boot: both initramfs markers, 88 top-level suites, 651 pass / 0 fail / 7 skip / 658 total, zero kernel-anomaly patterns
+stress-soak-final.log / stress-soak-final.stress.log / stress-soak-final.audit / stress-soak-final.rc / stress-soak-driver.log — mandatory 240-second true-SMP2 soak PASS rc 0 in 268 s end-to-end: two activated CPUs, two tests passed, clean shutdown, zero kernel-anomaly lines, canonical 88/651/0/7/658 KUnit population, 240007 ms mixedsoak with zero errors
+
+manifest-consistency.txt — post-bookkeeping exact artifact rows/hashes, tree-sync identity, integrated object/localization evidence, rollup counts, matrix/log updates, and boundary/deleted-source audit
+evidence-hashes.txt — sha256 of every evidence file in this directory except itself

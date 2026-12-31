@@ -1,0 +1,195 @@
+{
+ "note": "ordered export relocation target sequences, R_X86_64_64 record types, section lengths, GPL marker payload bytes, and non-relocation section bytes match exactly for both units; function-pointer addends are object-relative and intentionally excluded.",
+ "semaphore": {
+  "oracle_relocations": [
+   {
+    "offset": 8,
+    "type": "R_X86_64_64",
+    "symbol": "down"
+   },
+   {
+    "offset": 24,
+    "type": "R_X86_64_64",
+    "symbol": "down_interruptible"
+   },
+   {
+    "offset": 40,
+    "type": "R_X86_64_64",
+    "symbol": "down_killable"
+   },
+   {
+    "offset": 56,
+    "type": "R_X86_64_64",
+    "symbol": "down_trylock"
+   },
+   {
+    "offset": 72,
+    "type": "R_X86_64_64",
+    "symbol": "down_timeout"
+   },
+   {
+    "offset": 88,
+    "type": "R_X86_64_64",
+    "symbol": "up"
+   }
+  ],
+  "rust_relocations": [
+   {
+    "offset": 8,
+    "type": "R_X86_64_64",
+    "symbol": "down"
+   },
+   {
+    "offset": 24,
+    "type": "R_X86_64_64",
+    "symbol": "down_interruptible"
+   },
+   {
+    "offset": 40,
+    "type": "R_X86_64_64",
+    "symbol": "down_killable"
+   },
+   {
+    "offset": 56,
+    "type": "R_X86_64_64",
+    "symbol": "down_trylock"
+   },
+   {
+    "offset": 72,
+    "type": "R_X86_64_64",
+    "symbol": "down_timeout"
+   },
+   {
+    "offset": 88,
+    "type": "R_X86_64_64",
+    "symbol": "up"
+   }
+  ],
+  "relocation_order_match": true,
+  "relocation_type_offset_match": true,
+  "oracle_section": {
+   "present": true,
+   "length": 96,
+   "sha256": "2ea9ab9198d1638007400cd2c3bef1cc745b864b76011a0e1bc52180ac6452d4"
+  },
+  "rust_section": {
+   "present": true,
+   "length": 96,
+   "sha256": "2ea9ab9198d1638007400cd2c3bef1cc745b864b76011a0e1bc52180ac6452d4"
+  },
+  "section_nonrelocation_bytes_match": true,
+  "gpl_marker_count_oracle": 0,
+  "gpl_marker_count_rust": 0
+ },
+ "percpu-refcount": {
+  "oracle_relocations": [
+   {
+    "offset": 8,
+    "type": "R_X86_64_64",
+    "symbol": "percpu_ref_init"
+   },
+   {
+    "offset": 24,
+    "type": "R_X86_64_64",
+    "symbol": "percpu_ref_exit"
+   },
+   {
+    "offset": 40,
+    "type": "R_X86_64_64",
+    "symbol": "percpu_ref_switch_to_atomic"
+   },
+   {
+    "offset": 56,
+    "type": "R_X86_64_64",
+    "symbol": "percpu_ref_switch_to_atomic_sync"
+   },
+   {
+    "offset": 72,
+    "type": "R_X86_64_64",
+    "symbol": "percpu_ref_switch_to_percpu"
+   },
+   {
+    "offset": 88,
+    "type": "R_X86_64_64",
+    "symbol": "percpu_ref_kill_and_confirm"
+   },
+   {
+    "offset": 104,
+    "type": "R_X86_64_64",
+    "symbol": "percpu_ref_is_zero"
+   },
+   {
+    "offset": 120,
+    "type": "R_X86_64_64",
+    "symbol": "percpu_ref_reinit"
+   },
+   {
+    "offset": 136,
+    "type": "R_X86_64_64",
+    "symbol": "percpu_ref_resurrect"
+   }
+  ],
+  "rust_relocations": [
+   {
+    "offset": 8,
+    "type": "R_X86_64_64",
+    "symbol": "percpu_ref_init"
+   },
+   {
+    "offset": 24,
+    "type": "R_X86_64_64",
+    "symbol": "percpu_ref_exit"
+   },
+   {
+    "offset": 40,
+    "type": "R_X86_64_64",
+    "symbol": "percpu_ref_switch_to_atomic"
+   },
+   {
+    "offset": 56,
+    "type": "R_X86_64_64",
+    "symbol": "percpu_ref_switch_to_atomic_sync"
+   },
+   {
+    "offset": 72,
+    "type": "R_X86_64_64",
+    "symbol": "percpu_ref_switch_to_percpu"
+   },
+   {
+    "offset": 88,
+    "type": "R_X86_64_64",
+    "symbol": "percpu_ref_kill_and_confirm"
+   },
+   {
+    "offset": 104,
+    "type": "R_X86_64_64",
+    "symbol": "percpu_ref_is_zero"
+   },
+   {
+    "offset": 120,
+    "type": "R_X86_64_64",
+    "symbol": "percpu_ref_reinit"
+   },
+   {
+    "offset": 136,
+    "type": "R_X86_64_64",
+    "symbol": "percpu_ref_resurrect"
+   }
+  ],
+  "relocation_order_match": true,
+  "relocation_type_offset_match": true,
+  "oracle_section": {
+   "present": true,
+   "length": 144,
+   "sha256": "ab169cba86a363f509e2ef59639f18f4379166fbc688d2641d28e1b2cb61740e"
+  },
+  "rust_section": {
+   "present": true,
+   "length": 144,
+   "sha256": "ab169cba86a363f509e2ef59639f18f4379166fbc688d2641d28e1b2cb61740e"
+  },
+  "section_nonrelocation_bytes_match": true,
+  "gpl_marker_count_oracle": 9,
+  "gpl_marker_count_rust": 9
+ }
+}

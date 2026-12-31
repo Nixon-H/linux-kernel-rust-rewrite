@@ -1,0 +1,191 @@
+Memory-ordering review — lib/percpu-refcount genuine Rust port
+=================================================================
+
+Scope and active configuration
+------------------------------
+Reviewed object: /tmp/wave13b-percpu-compile/percpu-refcount.c.o compiled
+warning-free from kernel-rust/lib/percpu-refcount.c.rs under the exact kernel
+rustc configuration.  Oracle: /home/nixon/kernel-build-env/build/lib/percpu-refcount.o.
+Active configuration: x86-64 SMP with NR_CPUS=2, tree RCU and preempt count
+active, DEBUG_LIST/lockdep/debug spinlocks absent, CONFIG_BUG absent, and the
+kmalloc cache type dimension limited to normal/reclaim.  One small cpumask
+word therefore carries both possible CPUs and kmalloc size 56 is compile-time
+bucket index 6 in each 14-entry type array.
+
+The review covered the upstream C, both disassemblies, the controlled host
+state-machine evidence, and every hand-written inline-assembly/volatile edge
+in the Rust port.
+
+Extern-boundary ordering
+------------------------
+The port deliberately implements no replacement RCU, scheduler, waitqueue,
+spinlock, allocator, or memory-ordering primitive.  Ordering-relevant externs
+remain exactly the oracle externs:
+
+  _raw_spin_lock_irqsave / _raw_spin_unlock_irqrestore
+  _raw_spin_lock_irq     / _raw_spin_unlock_irq
+  call_rcu, prepare_to_wait_event, schedule, finish_wait, __wake_up
+  pcpu_alloc_noprof, free_percpu, __kmalloc_cache_noprof, kfree
+
+No Rust atomic type, fence instruction, rust_helper_* edge, panic path, or
+reimplemented runtime primitive exists in the object.  LOCK prefixes occur
+only where the oracle uses LOCKed atomic64/dword RMWs; they are not used to
+strengthen percpu-local or lock-protected scalar accesses.
+
+RCU/preempt fast-path composition
+---------------------------------
+The active inline get/put read-side critical section lowers to the exact
+preempt-count composition in both objects:
+
+  incq %gs:__preempt_count(%rip)
+  ... refcount RMW ...
+  decq %gs:__preempt_count(%rip); call preempt_schedule_thunk iff zero
+
+These current-CPU qword increments/decrements are intentionally LOCKless:
+they are CPU-local.  The harness linked __preempt_count as an alias for the
+base of a two-CPU contiguous percpu area, gave a pthread a nonzero %gs base,
+and executed the exact get/put machine code simultaneously on CPU0 and CPU1.
+Percpu slots remained distinct and balanced, while atomic-mode LOCKed RMWs
+conserved the shared count.  No preempt edge was replaced by a compiler fence
+or omitted; the thunk edge is preserved exactly.
+
+Mode recognition and dependency ordering
+----------------------------------------
+__ref_is_percpu() uses one volatile single-copy read of
+ref->percpu_count_ptr, tests ATOMIC|DEAD together, and exposes the unmasked
+pointer only in percpu mode.  Testing both bits is required because DEAD may
+become visible before the atomic-mode transition is complete.  The one loaded
+value is also the pointer value, so there is no second compiler fetch that can
+observe a different mode bit.  This is upstream's READ_ONCE/dependency
+composition.  On the publication side, switching back to percpu adds the bias,
+zeroes every possible CPU slot, executes the compiler barrier, and only then
+clears ATOMIC in ref->percpu_count_ptr.  x86 TSO makes the final ordinary
+qword store a store-release; no fence or LOCKed operation is added.  The empty
+inline-asm compiler barrier uses Rust asm's default conservative memory
+assumption (no nomem/pure option) and emits no machine instruction, matching
+upstream barrier()'s compiler-ordering role.
+
+Bias invariant and cross-CPU summation
+--------------------------------------
+The bias invariant is preserved exactly:
+
+  * normal live percpu mode starts at PERCPU_COUNT_BIAS + 1;
+  * switching to atomic queues an RCU callback, because pre-existing readers
+    may still be using their CPU slots;
+  * the callback sums every possible CPU slot using __cpu_possible_mask and
+    __per_cpu_offset, then applies sum - PERCPU_COUNT_BIAS modulo 2^64 to the
+    atomic count.  The Rust expression uses the congruent +BIAS form and the
+    generated x86 instruction toggles bit 63 exactly like the oracle;
+  * switching back to percpu first adds PERCPU_COUNT_BIAS to the atomic count,
+    zeroes all possible CPU slots, and only then publishes percpu mode.
+
+The host harness seeded wrapped per-cpu slots (5 plus -2 modulo 2^64), forced
+the exact summation path, and observed the same folded count 4 and sentinel
+pointer 0x3 in oracle and Rust.  True CPU0/CPU1 execution separately proved
+that slot selection through %gs and __per_cpu_offset is not merely simulated.
+
+Atomic RMWs and release-on-zero
+-------------------------------
+Atomic mode uses the exact LOCKed qword operations:
+
+  lock addq $1,count       for get
+  lock subq $1,count;ZF    for put-and-test
+  lock addq adjustment     for mode-switch count folding/restoration
+
+percpu_ref_put invokes data->release only when the LOCKed decrement's zero
+flag is set.  The callback is an unchecked indirect call because non-null is
+an upstream internal invariant; no defensive branch or Rust panic path is
+manufactured.  Kill/reinit controlled state-machine runs showed release was
+invoked exactly once per death cycle in both implementations and that a
+resurrected object reaches BIAS+1 with the ATOMIC/DEAD bits clear.
+
+Switch lock, confirmation, and waitqueue ordering
+-------------------------------------------------
+All mode transitions are serialized by the static percpu_ref_switch_lock and
+its irqsave/irqrestore extern edges.  The exact transition order is retained:
+
+  set ATOMIC before storing confirm_switch;
+  take the extra switch reference before call_rcu;
+  in the RCU callback, call confirm_switch, clear confirm_switch, wake the
+  static waitqueue, conditionally tear down the percpu allocation when reinit
+  is disallowed, then drop the switch reference.
+
+A second switch waits for a non-null confirm_switch using upstream's unusual
+wait_event_lock_irq shape: prepare, unlock-irq, schedule, lock-irq, recheck,
+finish.  The harness completed the first RCU from inside the controlled
+schedule edge and compared the full extern/event ordering.  Both objects then
+completed a kill confirmation synchronously in the correct order
+(confirm A, confirm B, release).  switch_to_atomic_sync uses the lockless
+wait-event shape and was validated in the same way.
+
+One compiler scheduling representation difference was adjudicated: GCC can
+jump directly to finish_wait when the post-schedule recheck observes
+confirm_switch==NULL, while rustc performs the redundant loop-head
+prepare_to_wait_event before that same observation.  Since finish_wait
+removes that final wait entry without an intervening schedule, the externally
+visible synchronization state is identical.  The harness canonicalizes only
+that exact redundant prepare/finish pair and still compares every other event
+and all state values byte-for-byte.  This is not a memory-ordering weakening:
+the schedule/lock/unlock and wake edges themselves are unchanged.
+
+DEAD, force_atomic, and bitfield ordering
+-----------------------------------------
+force_atomic and allow_reinit remain bits 0/1 in the single backing byte at
+percpu_ref_data+0x18.  Reads/writes preserve the remaining bits and occur
+under the static switch lock at the same upstream edges.  kill_and_confirm
+evaluates the dying predicate, sets DEAD, performs the locked mode switch,
+and drops the initial reference before restoring the lock.  Resurrect clears
+DEAD before taking a new reference and invoking the mode switch.  The fast
+path tests ATOMIC|DEAD together, so the transient visibility ordering of DEAD
+versus ATOMIC cannot cause use of an unmasked percpu pointer.  The host
+differential covered atomic/dead initialization flag combinations, forced
+atomic retention, switch-back clearing, kill, resurrect, and reinit.
+
+Exit and count embedding
+------------------------
+percpu_ref_exit captures data before allocation teardown, frees a masked
+non-null percpu allocation, publishes ATOMIC|DEAD, acquires the static switch
+lock, shifts the final atomic count left by two flag bits, ORs it into the
+packed pointer, publishes data=NULL, unlocks, and only then kfrees the data
+object.  percpu_ref_is_zero uses the lockless percpu-mode negative answer,
+otherwise acquires the same lock and reads either the live atomic count or
+the embedded count after exit.  Harness edge cases covered counts 0, 1, -1,
+and encoded count 5.  The ordering remains lock-based; no extra atomicity was
+introduced around the packed pointer.
+
+Underflow reporting and BUG representation
+------------------------------------------
+The count read following the LOCKed fold is a single-copy volatile qword read,
+exactly like atomic_long_read.  A non-positive signed count passes through
+upstream's first-three LOCKed dword xadd report gate to _printk and
+mem_dump_obj.  Five repeated trials produced exactly three reports in both
+objects.  CONFIG_BUG=n lowers the impossible switch-to-percpu pointer edge to
+bare ud2 in both objects; forked host probes both died with SIGILL
+(status 0x1004).  These diagnostic edges do not strengthen or alter normal
+refcount ordering.
+
+Differential evidence supporting this review
+--------------------------------------------
+percpu_refcount_differential executed exact renamed oracle and Rust machine
+code.  Final result: 522 checks, 0 failures.  Covered classes include the
+complete init flag/gfp/cache-type matrix, allocation-failure unwinding,
+deterministic CPU0/CPU1 fast paths, true pthread CPU0/CPU1 concurrency in
+percpu and atomic modes, wrapped cross-CPU summation, async/sync switching,
+already-atomic synchronous confirmation, kill/confirm/release/reinit reuse,
+blocked mode-switch confirmation, zero/exit encoding, repeated underflow
+reports, and the invalid-percpu BUG edge.  The oracle-interface comparator is
+MATCH with no missing/extra defined or undefined symbols and no binding
+mismatches.  Section inspection also confirmed the exact waitqueue .data
+initializer, .bss lock/underflow layout, 32-byte __func__.0 object, mergeable
+AMS/entsize=1 underflow string section, and nine GPL export records in exact
+upstream order.
+
+Conclusion
+----------
+No memory-ordering strengthening, weakening, or replacement primitive was
+found.  Differences are limited to compiler register allocation/instruction
+scheduling and the adjudicated redundant final wait prepare representation.
+The Rust port preserves the upstream bias invariant, READ_ONCE/release-store
+publication pair, RCU grace-period separation, LOCKed atomic operations,
+switch-lock serialization, waitqueue confirmation order, and extern-boundary
+ordering exactly for the active configuration.

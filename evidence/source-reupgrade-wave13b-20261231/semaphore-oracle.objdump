@@ -1,0 +1,360 @@
+
+/home/nixon/kernel-build-env/build/kernel/locking/semaphore.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <sem_del_waiter>:
+   0:	mov    (%rsi),%rax
+   3:	cmp    %rax,%rsi
+   6:	jne    f <sem_del_waiter+0xf>
+   8:	xor    %eax,%eax
+   a:	mov    %rax,0x8(%rdi)
+   e:	ret
+   f:	push   %rbx
+  10:	mov    %rsi,%rbx
+  13:	cmp    %rsi,0x8(%rdi)
+  17:	jne    20 <sem_del_waiter+0x20>
+  19:	mov    (%rsi),%rax
+  1c:	mov    %rax,0x8(%rdi)
+  20:	mov    %rbx,%rdi
+  23:	call   28 <sem_del_waiter+0x28>
+			24: R_X86_64_PLT32	__list_del_entry_valid_or_report-0x4
+  28:	test   %al,%al
+  2a:	je     3a <sem_del_waiter+0x3a>
+  2c:	mov    (%rbx),%rdx
+  2f:	mov    0x8(%rbx),%rax
+  33:	mov    %rax,0x8(%rdx)
+  37:	mov    %rdx,(%rax)
+  3a:	movabs $0xdead000000000100,%rax
+  44:	mov    %rax,(%rbx)
+  47:	add    $0x22,%rax
+  4b:	mov    %rax,0x8(%rbx)
+  4f:	pop    %rbx
+  50:	ret
+  51:	data16 cs nopw 0x0(%rax,%rax,1)
+  5c:	nopl   0x0(%rax)
+
+0000000000000060 <sem_last_holder>:
+  60:	endbr64
+  64:	xor    %eax,%eax
+  66:	ret
+
+Disassembly of section .sched.text:
+
+0000000000000000 <down_trylock>:
+   0:	endbr64
+   4:	push   %rbx
+   5:	push   %rcx
+   6:	mov    %rdi,(%rsp)
+   a:	call   f <down_trylock+0xf>
+			b: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+   f:	mov    (%rsp),%rdi
+  13:	mov    %rax,%rsi
+  16:	mov    0x4(%rdi),%ebx
+  19:	dec    %ebx
+  1b:	js     20 <down_trylock+0x20>
+  1d:	mov    %ebx,0x4(%rdi)
+  20:	call   25 <down_trylock+0x25>
+			21: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+  25:	mov    %ebx,%eax
+  27:	pop    %rdx
+  28:	pop    %rbx
+  29:	shr    $0x1f,%eax
+  2c:	ret
+  2d:	nopl   (%rax)
+
+0000000000000030 <__up>:
+  30:	push   %rbp
+  31:	push   %rbx
+  32:	mov    0x8(%rdi),%rbp
+  36:	mov    %rsi,%rbx
+  39:	mov    %rbp,%rsi
+  3c:	call   41 <__up+0x11>
+			3d: R_X86_64_PC32	.text-0x4
+  41:	movb   $0x1,0x18(%rbp)
+  45:	mov    0x10(%rbp),%rsi
+  49:	mov    %rbx,%rdi
+  4c:	pop    %rbx
+  4d:	pop    %rbp
+  4e:	jmp    53 <__up+0x23>
+			4f: R_X86_64_PLT32	wake_q_add-0x4
+  53:	data16 cs nopw 0x0(%rax,%rax,1)
+  5e:	xchg   %ax,%ax
+
+0000000000000060 <up>:
+  60:	endbr64
+  64:	push   %r12
+  66:	push   %rbp
+  67:	push   %rbx
+  68:	mov    %rdi,%rbx
+  6b:	sub    $0x10,%rsp
+  6f:	movq   $0x1,(%rsp)
+  77:	mov    %rsp,%rbp
+  7a:	mov    %rsp,0x8(%rsp)
+  7f:	call   84 <up+0x24>
+			80: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+  84:	cmpq   $0x0,0x8(%rbx)
+  89:	mov    %rax,%r12
+  8c:	jne    93 <up+0x33>
+  8e:	incl   0x4(%rbx)
+  91:	jmp    9e <up+0x3e>
+  93:	mov    %rsp,%rsi
+  96:	mov    %rbx,%rdi
+  99:	call   30 <__up>
+  9e:	mov    %r12,%rsi
+  a1:	mov    %rbx,%rdi
+  a4:	call   a9 <up+0x49>
+			a5: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+  a9:	cmpq   $0x1,(%rsp)
+  ae:	je     b8 <up+0x58>
+  b0:	mov    %rbp,%rdi
+  b3:	call   b8 <up+0x58>
+			b4: R_X86_64_PLT32	wake_up_q-0x4
+  b8:	add    $0x10,%rsp
+  bc:	pop    %rbx
+  bd:	pop    %rbp
+  be:	pop    %r12
+  c0:	ret
+  c1:	data16 cs nopw 0x0(%rax,%rax,1)
+  cc:	nopl   0x0(%rax)
+
+00000000000000d0 <___down_common>:
+  d0:	push   %rbp
+  d1:	mov    %rsp,%rbp
+  d4:	push   %r15
+  d6:	push   %r14
+  d8:	mov    %rsi,%r14
+  db:	push   %r13
+  dd:	mov    %rdx,%r13
+  e0:	push   %r12
+  e2:	push   %rbx
+  e3:	mov    %rdi,%rbx
+  e6:	and    $0xfffffffffffffff0,%rsp
+  ea:	sub    $0x30,%rsp
+  ee:	mov    0x8(%rdi),%r15
+  f2:	lea    0x10(%rsp),%r12
+  f7:	test   %r15,%r15
+  fa:	je     12f <___down_common+0x5f>
+  fc:	mov    0x8(%r15),%rcx
+ 100:	mov    %r15,%rdx
+ 103:	mov    %r12,%rdi
+ 106:	mov    %rcx,%rsi
+ 109:	mov    %rcx,0x8(%rsp)
+ 10e:	call   113 <___down_common+0x43>
+			10f: R_X86_64_PLT32	__list_add_valid_or_report-0x4
+ 113:	test   %al,%al
+ 115:	je     13d <___down_common+0x6d>
+ 117:	mov    0x8(%rsp),%rcx
+ 11c:	mov    %r12,0x8(%r15)
+ 120:	mov    %r15,0x10(%rsp)
+ 125:	mov    %rcx,0x18(%rsp)
+ 12a:	mov    %r12,(%rcx)
+ 12d:	jmp    13d <___down_common+0x6d>
+ 12f:	mov    %r12,0x10(%rsp)
+ 134:	mov    %r12,0x8(%rdi)
+ 138:	mov    %r12,0x18(%rsp)
+ 13d:	mov    %gs:0x0(%rip),%r15        # 145 <___down_common+0x75>
+			141: R_X86_64_PC32	const_current_task-0x4
+ 145:	mov    %r14d,%eax
+ 148:	movb   $0x0,0x28(%rsp)
+ 14d:	and    $0x101,%eax
+ 152:	mov    %r15,0x20(%rsp)
+ 157:	mov    %eax,0x8(%rsp)
+ 15b:	cmpl   $0x0,0x8(%rsp)
+ 160:	je     19f <___down_common+0xcf>
+ 162:	mov    (%r15),%rax
+ 165:	test   $0x4,%al
+ 167:	je     173 <___down_common+0xa3>
+ 169:	mov    0x2c(%r15),%eax
+ 16d:	bt     $0x17,%eax
+ 171:	jae    17a <___down_common+0xaa>
+ 173:	mov    (%r15),%rax
+ 176:	test   $0x2,%al
+ 178:	je     19f <___down_common+0xcf>
+ 17a:	test   $0x1,%r14d
+ 181:	jne    18d <___down_common+0xbd>
+ 183:	testb  $0x1,0x609(%r15)
+ 18b:	je     19f <___down_common+0xcf>
+ 18d:	mov    %r12,%rsi
+ 190:	mov    %rbx,%rdi
+ 193:	call   198 <___down_common+0xc8>
+			194: R_X86_64_PC32	.text-0x4
+ 198:	mov    $0xfffffffc,%eax
+ 19d:	jmp    1e2 <___down_common+0x112>
+ 19f:	test   %r13,%r13
+ 1a2:	jg     1b6 <___down_common+0xe6>
+ 1a4:	mov    %r12,%rsi
+ 1a7:	mov    %rbx,%rdi
+ 1aa:	call   1af <___down_common+0xdf>
+			1ab: R_X86_64_PC32	.text-0x4
+ 1af:	mov    $0xffffffc2,%eax
+ 1b4:	jmp    1e2 <___down_common+0x112>
+ 1b6:	mov    %r14d,0x18(%r15)
+ 1ba:	mov    %rbx,%rdi
+ 1bd:	call   1c2 <___down_common+0xf2>
+			1be: R_X86_64_PLT32	_raw_spin_unlock_irq-0x4
+ 1c2:	mov    %r13,%rdi
+ 1c5:	call   1ca <___down_common+0xfa>
+			1c6: R_X86_64_PLT32	schedule_timeout-0x4
+ 1ca:	mov    %rbx,%rdi
+ 1cd:	mov    %rax,%r13
+ 1d0:	call   1d5 <___down_common+0x105>
+			1d1: R_X86_64_PLT32	_raw_spin_lock_irq-0x4
+ 1d5:	cmpb   $0x0,0x28(%rsp)
+ 1da:	je     15b <___down_common+0x8b>
+ 1e0:	xor    %eax,%eax
+ 1e2:	lea    -0x28(%rbp),%rsp
+ 1e6:	pop    %rbx
+ 1e7:	pop    %r12
+ 1e9:	pop    %r13
+ 1eb:	pop    %r14
+ 1ed:	pop    %r15
+ 1ef:	pop    %rbp
+ 1f0:	ret
+ 1f1:	data16 cs nopw 0x0(%rax,%rax,1)
+ 1fc:	nopl   0x0(%rax)
+
+0000000000000200 <__down_interruptible>:
+ 200:	movabs $0x7fffffffffffffff,%rdx
+ 20a:	mov    $0x1,%esi
+ 20f:	jmp    d0 <___down_common>
+ 214:	data16 cs nopw 0x0(%rax,%rax,1)
+ 21f:	nop
+
+0000000000000220 <down_interruptible>:
+ 220:	endbr64
+ 224:	push   %r12
+ 226:	push   %rbx
+ 227:	mov    %rdi,%rbx
+ 22a:	push   %rcx
+ 22b:	call   230 <down_interruptible+0x10>
+			22c: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+ 230:	mov    0x4(%rbx),%edx
+ 233:	mov    %rax,%r12
+ 236:	test   %edx,%edx
+ 238:	je     243 <down_interruptible+0x23>
+ 23a:	dec    %edx
+ 23c:	xor    %eax,%eax
+ 23e:	mov    %edx,0x4(%rbx)
+ 241:	jmp    24b <down_interruptible+0x2b>
+ 243:	mov    %rbx,%rdi
+ 246:	call   200 <__down_interruptible>
+ 24b:	mov    %r12,%rsi
+ 24e:	mov    %rbx,%rdi
+ 251:	mov    %eax,0x4(%rsp)
+ 255:	call   25a <down_interruptible+0x3a>
+			256: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+ 25a:	mov    0x4(%rsp),%eax
+ 25e:	pop    %rdx
+ 25f:	pop    %rbx
+ 260:	pop    %r12
+ 262:	ret
+ 263:	data16 cs nopw 0x0(%rax,%rax,1)
+ 26e:	xchg   %ax,%ax
+
+0000000000000270 <__down_killable>:
+ 270:	movabs $0x7fffffffffffffff,%rdx
+ 27a:	mov    $0x102,%esi
+ 27f:	jmp    d0 <___down_common>
+ 284:	data16 cs nopw 0x0(%rax,%rax,1)
+ 28f:	nop
+
+0000000000000290 <down_killable>:
+ 290:	endbr64
+ 294:	push   %r12
+ 296:	push   %rbx
+ 297:	mov    %rdi,%rbx
+ 29a:	push   %rcx
+ 29b:	call   2a0 <down_killable+0x10>
+			29c: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+ 2a0:	mov    0x4(%rbx),%edx
+ 2a3:	mov    %rax,%r12
+ 2a6:	test   %edx,%edx
+ 2a8:	je     2b3 <down_killable+0x23>
+ 2aa:	dec    %edx
+ 2ac:	xor    %eax,%eax
+ 2ae:	mov    %edx,0x4(%rbx)
+ 2b1:	jmp    2bb <down_killable+0x2b>
+ 2b3:	mov    %rbx,%rdi
+ 2b6:	call   270 <__down_killable>
+ 2bb:	mov    %r12,%rsi
+ 2be:	mov    %rbx,%rdi
+ 2c1:	mov    %eax,0x4(%rsp)
+ 2c5:	call   2ca <down_killable+0x3a>
+			2c6: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+ 2ca:	mov    0x4(%rsp),%eax
+ 2ce:	pop    %rdx
+ 2cf:	pop    %rbx
+ 2d0:	pop    %r12
+ 2d2:	ret
+ 2d3:	data16 cs nopw 0x0(%rax,%rax,1)
+ 2de:	xchg   %ax,%ax
+
+00000000000002e0 <__down_timeout>:
+ 2e0:	mov    %rsi,%rdx
+ 2e3:	mov    $0x2,%esi
+ 2e8:	jmp    d0 <___down_common>
+ 2ed:	nopl   (%rax)
+
+00000000000002f0 <down_timeout>:
+ 2f0:	endbr64
+ 2f4:	push   %r12
+ 2f6:	push   %rbx
+ 2f7:	mov    %rdi,%rbx
+ 2fa:	push   %rcx
+ 2fb:	mov    %rsi,(%rsp)
+ 2ff:	call   304 <down_timeout+0x14>
+			300: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+ 304:	mov    (%rsp),%rsi
+ 308:	mov    %rax,%r12
+ 30b:	mov    0x4(%rbx),%eax
+ 30e:	test   %eax,%eax
+ 310:	je     31b <down_timeout+0x2b>
+ 312:	dec    %eax
+ 314:	mov    %eax,0x4(%rbx)
+ 317:	xor    %eax,%eax
+ 319:	jmp    323 <down_timeout+0x33>
+ 31b:	mov    %rbx,%rdi
+ 31e:	call   2e0 <__down_timeout>
+ 323:	mov    %r12,%rsi
+ 326:	mov    %rbx,%rdi
+ 329:	mov    %eax,(%rsp)
+ 32c:	call   331 <down_timeout+0x41>
+			32d: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+ 331:	mov    (%rsp),%eax
+ 334:	pop    %rdx
+ 335:	pop    %rbx
+ 336:	pop    %r12
+ 338:	ret
+ 339:	nopl   0x0(%rax)
+
+0000000000000340 <__down>:
+ 340:	movabs $0x7fffffffffffffff,%rdx
+ 34a:	mov    $0x2,%esi
+ 34f:	jmp    d0 <___down_common>
+ 354:	data16 cs nopw 0x0(%rax,%rax,1)
+ 35f:	nop
+
+0000000000000360 <down>:
+ 360:	endbr64
+ 364:	push   %rbp
+ 365:	push   %rbx
+ 366:	mov    %rdi,%rbx
+ 369:	call   36e <down+0xe>
+			36a: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+ 36e:	mov    0x4(%rbx),%edx
+ 371:	mov    %rax,%rbp
+ 374:	test   %edx,%edx
+ 376:	je     37f <down+0x1f>
+ 378:	dec    %edx
+ 37a:	mov    %edx,0x4(%rbx)
+ 37d:	jmp    387 <down+0x27>
+ 37f:	mov    %rbx,%rdi
+ 382:	call   340 <__down>
+ 387:	mov    %rbp,%rsi
+ 38a:	mov    %rbx,%rdi
+ 38d:	pop    %rbx
+ 38e:	pop    %rbp
+ 38f:	jmp    394 <down+0x34>
+			390: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4

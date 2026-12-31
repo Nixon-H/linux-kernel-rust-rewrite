@@ -1,0 +1,71 @@
+PASS: manifest paradigm object-level count is 444 — 444
+PASS: manifest paradigm source-level count is 282 — 282
+PASS: manifest byte-exact validation rows are 442 — 442
+PASS: manifest source-level-genuine tier rows are 265 — 265
+PASS: rollup genuine count is 265 — 265
+PASS: rollup object transcription count is 26379 — 26379
+PASS: rollup note names wave13b count
+PASS: semaphore exactly one manifest row — 1
+PASS: semaphore manifest kind c_source — c_source
+PASS: semaphore manifest paradigm source-level-rust — source-level-rust
+PASS: semaphore manifest tier source-level-genuine — source-level-genuine
+PASS: semaphore validation level exact
+PASS: semaphore manifest hash matches canonical artifact — 62f29cbb4b0179117989bc90d23f43fe6b7855b02d396bfced61ef12d57e16ec
+PASS: semaphore migration-tree byte identity — 62f29cbb4b0179117989bc90d23f43fe6b7855b02d396bfced61ef12d57e16ec
+PASS: semaphore pristine source deleted from migration tree
+PASS: semaphore integrated object exists
+PASS: semaphore zero rust_helper references
+PASS: semaphore oracle-local binding lowercase: ___down_common — t
+PASS: semaphore oracle-local binding lowercase: __down — t
+PASS: semaphore oracle-local binding lowercase: __down_interruptible — t
+PASS: semaphore oracle-local binding lowercase: __down_killable — t
+PASS: semaphore oracle-local binding lowercase: __down_timeout — t
+PASS: semaphore oracle-local binding lowercase: __up — t
+PASS: semaphore oracle-local binding lowercase: sem_del_waiter — t
+PASS: semaphore undefined surface has no rust_helper
+PASS: semaphore localization list exists — /home/nixon/kernel-build-env/build/rust-localize/semaphore_rust.list
+PASS: semaphore localization list covers exact locals
+PASS: semaphore build/tree localization lists identical
+PASS: percpu-refcount exactly one manifest row — 1
+PASS: percpu-refcount manifest kind c_source — c_source
+PASS: percpu-refcount manifest paradigm source-level-rust — source-level-rust
+PASS: percpu-refcount manifest tier source-level-genuine — source-level-genuine
+PASS: percpu-refcount validation level exact
+PASS: percpu-refcount manifest hash matches canonical artifact — 1a6ce6c506e22024f107a9899eb86ac08ad0bccf2986a276c88e9ebc6da033ef
+PASS: percpu-refcount migration-tree byte identity — 1a6ce6c506e22024f107a9899eb86ac08ad0bccf2986a276c88e9ebc6da033ef
+PASS: percpu-refcount pristine source deleted from migration tree
+PASS: percpu-refcount integrated object exists
+PASS: percpu-refcount zero rust_helper references
+PASS: percpu-refcount oracle-local binding lowercase: __percpu_ref_switch_mode — t
+PASS: percpu-refcount oracle-local binding lowercase: percpu_ref_get_many.constprop.0 — t
+PASS: percpu-refcount oracle-local binding lowercase: percpu_ref_noop_confirm_switch — t
+PASS: percpu-refcount oracle-local binding lowercase: percpu_ref_put_many.constprop.0 — t
+PASS: percpu-refcount oracle-local binding lowercase: percpu_ref_switch_to_atomic_rcu — t
+PASS: percpu-refcount undefined surface has no rust_helper
+PASS: percpu-refcount localization list exists — /home/nixon/kernel-build-env/build/rust-localize/percpu-refcount_rust.list
+PASS: percpu-refcount localization list covers exact locals
+PASS: percpu-refcount build/tree localization lists identical
+PASS: completion matrix integrated count 265
+PASS: completion matrix transcription count 440
+PASS: completion matrix paradigm split updated
+PASS: completion matrix wave13b evidence sentence
+PASS: completion matrix percpu-refcount row updated
+PASS: implementation log wave13b section
+PASS: evidence file present: audit-adjudication.txt
+PASS: evidence file present: boot-final.audit
+PASS: evidence file present: compile-semaphore.log
+PASS: evidence file present: compile-percpu-refcount.log
+PASS: evidence file present: differential-percpu-refcount.log
+PASS: evidence file present: semaphore_differential.stdout
+PASS: evidence file present: export-metadata-compare.json
+PASS: evidence file present: integrated-objects.json
+PASS: evidence file present: interface-semaphore-integrated.json
+PASS: evidence file present: interface-percpu-refcount-integrated.json
+PASS: evidence file present: link-membership-evidence.txt
+PASS: evidence file present: memory-ordering-review-semaphore.txt
+PASS: evidence file present: memory-ordering-review-percpu-refcount.txt
+PASS: evidence file present: stress-soak-final.audit
+PASS: evidence file present: evidence-index.txt
+
+checks=68 failures=0
+status=PASS

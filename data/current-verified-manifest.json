@@ -1596,11 +1596,13 @@
   {
    "artifact_path": "kernel-rust/lib/percpu-refcount.c.rs",
    "integrated_path": "lib/percpu-refcount_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "4914639221af7755192c0868c076620851c329c2be059a0eca12f4ca50e61f7c",
+   "kind": "c_source",
+   "sha256": "1a6ce6c506e22024f107a9899eb86ac08ad0bccf2986a276c88e9ebc6da033ef",
    "source_path": "lib/percpu-refcount.c",
-   "paradigm": "object-level-transcription",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "validation_level": "interface-oracle-match+differential-functional-verified+memory-ordering-reviewed+population-boot+stress",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-31"
   },
   {
    "artifact_path": "kernel-rust/lib/group_cpus.c.rs",
@@ -3119,11 +3121,13 @@
   {
    "artifact_path": "kernel-rust/kernel/locking/semaphore.c.rs",
    "integrated_path": "kernel/locking/semaphore_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "b2587fbdd1e13049067dc0566e55db4fbce56071c53fdbced343fc20f298b4ed",
+   "kind": "c_source",
+   "sha256": "62f29cbb4b0179117989bc90d23f43fe6b7855b02d396bfced61ef12d57e16ec",
    "source_path": "kernel/locking/semaphore.c",
-   "paradigm": "object-level-transcription",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "validation_level": "interface-oracle-match+differential-functional-verified+memory-ordering-reviewed+population-boot+stress",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-31"
   },
   {
    "artifact_path": "kernel-rust/kernel/irq/matrix.c.rs",
@@ -294350,10 +294354,10 @@
  "summary": {
   "paradigm_rollup": {
    "source-level-rust-unvalidated": 21,
-   "source-level-genuine-validated": 263,
-   "object-level-transcription": 26381,
+   "source-level-genuine-validated": 265,
+   "object-level-transcription": 26379,
    "source-level-rust": 4
   },
-  "rollup_note": "inventory-wide legacy heuristic rollup, not a semantic genuine-port census; object-level transcriptions are byte-exact scaffolding/oracle material, not genuine source-level Rust authorship. source-level-genuine-validated is legacy tier/validation accounting and must not be equated with the pre-pilot 216-artifact semantic genuine-source-level-port census in evidence/semantic-reclassification-20261229; after the 2026-12-29 bsearch/sort pilots plus the llist/hweight/cpumask/list_sort, rbtree/int_pow/int_sqrt/gcd, errseq/timerqueue/interval_tree/plist, find_bit/bitmap, and 2026-12-30 kstrtox/cmdline/glob/base64 plus xarray, wave-7 idr/bcd/check_signature/clz_ctz, and wave-8 lockref/dec_and_lock/ucs2_string/iomap_copy plus wave-9 maple_tree plus wave-10 siphash/refcount/mm-interval_tree, wave-11a hexdump/kfifo/uuid/xxhash, wave-11b rcuref/task_work/irq_work, wave-12a scatterlist/string_helpers, wave-12b once/mincore/percpu_counter, and wave-13a mm/pagewalk+mm/readahead re-upgrade waves the corresponding integrated semantic count is 263, though the census artifact itself remains a historical pre-pilot snapshot; hweight is genuine but platform-config-dead on x86 because GENERIC_HWEIGHT is not selected; the four residual source-level-rust rows are the zero-length coverage-only iio placeholders identified there. The xarray and maple_tree rows are crate roots of single upstream-source artifacts; their machine-readable component_files entries name xarray_encoding.rs/xarray_xas.rs/xarray_api.rs and maple_tree_encoding.rs/maple_tree_core.rs/maple_tree_write.rs/maple_tree_walk.rs/maple_tree_api.rs as sibling component files of those same objects rather than separate manifest artifacts or integration-control files."
+  "rollup_note": "inventory-wide legacy heuristic rollup, not a semantic genuine-port census; object-level transcriptions are byte-exact scaffolding/oracle material, not genuine source-level Rust authorship. source-level-genuine-validated is legacy tier/validation accounting and must not be equated with the pre-pilot 216-artifact semantic genuine-source-level-port census in evidence/semantic-reclassification-20261229; after the 2026-12-29 bsearch/sort pilots plus the llist/hweight/cpumask/list_sort, rbtree/int_pow/int_sqrt/gcd, errseq/timerqueue/interval_tree/plist, find_bit/bitmap, and 2026-12-30 kstrtox/cmdline/glob/base64 plus xarray, wave-7 idr/bcd/check_signature/clz_ctz, and wave-8 lockref/dec_and_lock/ucs2_string/iomap_copy plus wave-9 maple_tree plus wave-10 siphash/refcount/mm-interval_tree, wave-11a hexdump/kfifo/uuid/xxhash, wave-11b rcuref/task_work/irq_work, wave-12a scatterlist/string_helpers, wave-12b once/mincore/percpu_counter, wave-13a mm/pagewalk+mm/readahead, and wave-13b kernel/locking/semaphore+lib/percpu-refcount re-upgrade waves the corresponding integrated semantic count is 265, though the census artifact itself remains a historical pre-pilot snapshot; hweight is genuine but platform-config-dead on x86 because GENERIC_HWEIGHT is not selected; the four residual source-level-rust rows are the zero-length coverage-only iio placeholders identified there. The xarray and maple_tree rows are crate roots of single upstream-source artifacts; their machine-readable component_files entries name xarray_encoding.rs/xarray_xas.rs/xarray_api.rs and maple_tree_encoding.rs/maple_tree_core.rs/maple_tree_write.rs/maple_tree_walk.rs/maple_tree_api.rs as sibling component files of those same objects rather than separate manifest artifacts or integration-control files."
  }
 }

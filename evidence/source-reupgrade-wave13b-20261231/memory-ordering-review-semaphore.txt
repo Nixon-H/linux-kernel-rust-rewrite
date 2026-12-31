@@ -1,0 +1,110 @@
+Memory-ordering review — kernel/locking/semaphore genuine Rust port
+====================================================================
+
+Scope and active configuration
+------------------------------
+Reviewed object: /tmp/wave13b-sem-compile/semaphore.c.o compiled warning-free
+from kernel-rust/kernel/locking/semaphore.c.rs under the exact kernel rustc
+configuration.  Oracle: /home/nixon/kernel-build-env/build/kernel/locking/semaphore.o.
+Active x86-64 SMP configuration: DEBUG_LIST=y, lockdep/debug spinlocks off,
+BUG off, hung-task blocker detection absent, and lock-contention tracepoints
+compiled away.  raw_spinlock_t is therefore the dword architecture lock whose
+ordering semantics are wholly inside the extern _raw_spin_* implementations.
+
+Extern-boundary ordering
+------------------------
+The Rust port deliberately implements no replacement spinlock, scheduler,
+wake-q, or memory-ordering primitive.  Every ordering-relevant lock edge is the
+same oracle extern family:
+
+  _raw_spin_lock_irqsave / _raw_spin_unlock_irqrestore
+  _raw_spin_lock_irq     / _raw_spin_unlock_irq
+
+These extern calls bound all semaphore count/first_waiter/waiter-list
+mutations.  Their kernel implementations provide the required acquire/release
+and interrupt-state composition; the translation neither weakens them to
+compiler atomics nor strengthens them to lock-prefixed operations.
+
+Fast count edges
+----------------
+down(), down_interruptible(), down_killable(), and down_timeout() load count
+after irqsave lock acquisition, decrement only when the loaded unsigned count
+is positive, and release with irqrestore.  down_trylock() reproduces upstream's
+deliberate wrapping pre-decrement into a signed temporary: the decremented
+value is committed only when nonnegative and the return is exactly (count < 0).
+up() increments count only when first_waiter is null.  No extra atomic or LOCK
+prefix is introduced; these dword accesses are protected plain/single-copy
+accesses exactly like upstream.
+
+FIFO publication and deletion
+-----------------------------
+The unusual embedded-circular FIFO composition is preserved.  The first waiter
+is published through sem->first_waiter while holding the semaphore lock.
+Later waiters are appended behind the first waiter's embedded list head with
+the exact validated list-add ordering:
+
+  validate; next->prev = new; new->next = next; new->prev = prev;
+  WRITE_ONCE(prev->next) publication.
+
+sem_del_waiter() first implements the sole-waiter list_empty fast return, then
+transfers first_waiter to list_first_entry(&waiter->list) before validated
+unlink and DEBUG_LIST poison stores.  This ordering matters because timeout
+or signal removal races are excluded by the same lock, while up() consumes the
+oldest waiter without scanning.  The controlled three-thread host probe showed
+both oracle and Rust wake order 1,2,3 and wake-q order 1,2,3.
+
+Wakeup ordering
+---------------
+up() initializes the stack wake queue as first=WAKE_Q_TAIL and lastp=&first.
+Under the semaphore lock, __up() removes the FIFO first waiter, stores
+waiter->up=true, reads waiter->task, and calls wake_q_add().  Only after
+irqrestore unlock does up() test the wake queue and call wake_up_q().  Thus
+the locked state transition (removal plus up flag) is published before the
+waiter can observe it upon reacquiring the semaphore lock, while actual task
+wakeup remains outside the semaphore critical section exactly as upstream.
+
+Sleep-loop ordering
+-------------------
+___down_common() evaluates signal pending and timeout before storing the task
+state, dropping the lock with _raw_spin_unlock_irq, invoking schedule_timeout,
+and reacquiring with _raw_spin_lock_irq.  It then tests waiter->up before
+looping back to signal/timeout checks.  Consequently a wake that completed in
+the schedule window wins over a newly visible signal, matching upstream.  The
+host harness explicitly exercised this edge and also the wake/wake/count edge
+created by a second up().
+
+Task-state and signal accesses
+------------------------------
+__set_current_state(state) is upstream's double-underscore plain single-copy
+store to current->__state.  It is intentionally not the xchg/full-barrier
+composition used by set_current_state() in other units.  signal_pending_state()
+uses the active small-word thread-flag loads, READ_ONCE(task->flags) for
+PF_NO_NOTIFY_SIGNAL, and the unlocked task-private sigset bit test for SIGKILL.
+These are exact data-race-tolerant kernel flag/bitstring accesses and introduce
+no additional ordering guarantee.  `current` is loaded once per slow-path
+enqueue from `%gs:const_current_task` with the same machine addressing form as
+the oracle.
+
+Compiler-ordering audit
+-----------------------
+No Rust atomics, fences, runtime panic paths, memcpy implementations, or
+rust_helper_* symbols occur in the standalone object.  Undefined symbols are
+exactly the oracle semantic extern set plus interface-noise const_current_task;
+the oracle-interface report is MATCH.  Volatile/single-copy scalar accesses are
+used only where upstream uses volatile bitstring, READ_ONCE/WRITE_ONCE, or
+lock-protected plain accesses whose code generation is identical.  The machine
+code inspection shows no lock-prefixed instruction in the port because every
+locking operation remains behind the proper extern boundary.
+
+Differential evidence supporting this review
+--------------------------------------------
+semaphore_differential executed exact oracle and Rust machine code in a
+controlled environment.  Result: 1832 checks, 0 failures.  Covered ordering-
+sensitive classes include fast count edges and unsigned wrap edges, finite and
+nonpositive timeouts, controlled wake in the schedule window, wake-before-
+signal priority, double-up/count interaction, all interruptible/killable/
+uninterruptible signal-bit combinations, forced list-validation failure, exact
+three-waiter FIFO order, and a real four-consumer pthread trylock/up race
+(2000/2000 conserved tokens in both implementations).  Remaining representation
+differences are compiler instruction scheduling/register allocation only; no
+semantic memory-ordering divergence was found.

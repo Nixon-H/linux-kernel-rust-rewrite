@@ -1,0 +1,21 @@
+init-matrix complete
+init-failures complete
+fast-paths complete
+cpu-concurrency complete
+switch-modes complete
+kill-reinit complete
+wait-protocol complete
+zero-exit complete
+underflows complete
+bug-edge complete
+percpu-refcount differential: checks=522 failures=0
+oracle cpu concurrency probe: percpu slots balanced, atomic count conserved
+rust cpu concurrency probe: percpu slots balanced, atomic count conserved
+oracle switch probe: folded-count=4 ptr=0x3
+rust switch probe: folded-count=4 ptr=0x3
+oracle kill/reinit probe: release-count=1 final-count=0x8000000000000001 ptr-flags=0
+rust kill/reinit probe: release-count=1 final-count=0x8000000000000001 ptr-flags=0
+oracle underflow probe: printk=3 memdump=3
+rust underflow probe: printk=3 memdump=3
+oracle invalid-percpu BUG edge probe: status=0x1004
+rust invalid-percpu BUG edge probe: status=0x1004

@@ -1,0 +1,115 @@
+wave13b byteverify/divergence adjudication
+============================================
+
+Strict byteverify remains a representation classifier, not the correctness
+gate for genuine independently compiled Rust. Raw output is in
+`byteverify.log` and machine-readable form in `byteverify.json`. Correctness
+evidence is the clean zero-warning compile, exact semantic interface match,
+exact export/localization metadata, memory-ordering review, controlled host
+machine-code differentials, integrated interface match, population boot, and
+the 240-second SMP2 soak. Every observed class is accounted for below; none
+is an unexplained semantic substitution.
+
+kernel/locking/semaphore
+------------------------
+
+Observed classes:
+
+- `missing:.discard.addressable`
+- `diff:.sched.text(916vs844)`
+- `diff:.text(103vs97)`
+- `reloc:35vs37`
+
+Adjudication:
+
+1. `.discard.addressable` is dead compiler-generated export-addressability
+   metadata discarded before the final link. Genuine ports intentionally do
+   not reproduce it. Its six qword relocations (down, down_interruptible,
+   down_killable, down_trylock, down_timeout, up) exactly account for six
+   oracle-only relocation records. The live `.export_symbol` section is
+   byte-identical in length/content and all six live export relocation
+   offsets/types/names match exactly.
+2. `.sched.text` has 30 Rust relocations versus 22 oracle relocations, a +8
+   local offset. Eleven Rust-only records are PLT32 spellings for internal
+   exact-name local calls that GCC resolves or spells as section-relative
+   `.text` references: ___down_common (4), __down (1),
+   __down_interruptible (1), __down_killable (1), __down_timeout (1),
+   __up (1), and sem_del_waiter (2). Three oracle-only `.text-4` records are
+   the corresponding GCC internal-call spelling. Net +8 exactly.
+3. The 72-byte `.sched.text` and 6-byte `.text` size differences are
+   independent compiler instruction scheduling, register allocation,
+   prologue layout, branch layout, and local-call outlining around the same
+   semaphore state machine. The object disassembly was manually inspected
+   through the FIFO insertion/deletion paths, signal/timeout loop, state
+   stores, -EINTR/-ETIME formation, and wake-q publication edges.
+4. Arithmetic: +8 `.sched.text` relocation offset minus the six dead
+   discard relocations exactly explains the total 35 oracle versus 37 Rust
+   relocation count.
+5. The 1,832-check exact-machine-code differential covers fast/timeout/
+   signal/corrupt-delete/FIFO/trylock-race matrices with zero divergence.
+   Interface comparison is exact and all seven oracle-local helper symbols
+   have correct localized bindings in the integrated object.
+
+lib/percpu-refcount
+-------------------
+
+Observed classes:
+
+- `missing:.discard.addressable`
+- `diff:.text(1637vs1626)`
+- `reloc:89vs94`
+
+Adjudication:
+
+1. `.discard.addressable` is dead compiler-generated export-addressability
+   metadata discarded before the final link. Genuine ports intentionally do
+   not reproduce it. Its nine qword relocations exactly account for nine
+   oracle-only relocation records. The live `.export_symbol` section is
+   byte-identical in length/content, contains nine GPL markers in both
+   objects, and all nine live export relocation offsets/types/names match
+   upstream order exactly.
+2. In `.text`, Rust has 83 relocations versus 69 in the oracle, a +14 local
+   offset. Nine of the net difference are PLT32 spellings for internal
+   exact-name local calls that GCC resolves or spells differently:
+   __percpu_ref_switch_mode (4), percpu_ref_get_many.constprop.0 (2),
+   percpu_ref_put_many.constprop.0 (2), and percpu_ref_resurrect (1).
+   Rust's percpu_ref_noop_confirm_switch/percpu_ref_switch_to_atomic_rcu
+   address relocations replace the oracle's anonymous `.text` and
+   `.text+0x190` spellings and therefore do not contribute to the net count.
+3. Two further net records are the extra prepare_to_wait_event call sites and
+   two associated `.data` waitqueue address records caused by the adjudicated
+   redundant final loop-head prepare representation. GCC jumps directly to
+   finish_wait after the post-schedule recheck observes confirm_switch==NULL;
+   rustc performs the loop-head prepare first. finish_wait removes that wait
+   entry without an intervening schedule, so externally visible synchronization
+   state is identical. The differential harness canonicalizes only this exact
+   prepare/finish pair while comparing all other event order and state exactly.
+4. One further net `.rodata` record is independent compiler materialization
+   of the same function-name pointer twice for the two `%s` printk arguments;
+   the oracle reuses a register for the second argument. This is instruction
+   selection only. The underflow format itself is byte-identical and now lives
+   in the same AMS/entsize=1 mergeable string section. Rust's local assembler
+   label spelling for that anonymous string and the `.bss`/`.bss-4` addend
+   spelling for the same underflow object are target-spelling substitutions
+   with zero net count. Likewise `kmalloc_caches` versus
+   `kmalloc_caches+0x30` is the same active cache-address computation after
+   the type/index arithmetic.
+5. Arithmetic: +14 `.text` relocation offset minus the nine dead discard
+   relocations exactly explains the total 89 oracle versus 94 Rust relocation
+   count. The 11-byte `.text` size difference is independent compiler
+   instruction scheduling, register allocation, branch layout, and
+   synchronization-tail duplication around the same state machine.
+6. The 522-check exact-machine-code differential covers the complete init
+   matrix, allocation failure, true CPU0/CPU1 `%gs` fast paths, simultaneous
+   pthread CPU concurrency, wrapped cross-CPU summation, async/sync switching,
+   kill/confirm/reinit reuse, wait protocol, exit encoding, repeated underflow
+   reports, and the invalid-percpu SIGILL edge with zero divergence. Interface
+   comparison is exact and all five oracle-local helper symbols have correct
+   localized bindings in the integrated object.
+
+Conclusion: strict byteverify failure is fully accounted for by dead compiler
+metadata, internal-call relocation spelling, the adjudicated redundant final
+wait-prepare representation, and independent compiler instruction selection.
+No class indicates a missing upstream operation, substituted helper boundary,
+changed synchronization event, incorrect export/interface surface, or memory-
+ordering strengthening.
