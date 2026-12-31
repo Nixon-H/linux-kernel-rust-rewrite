@@ -1,0 +1,28 @@
+truncate differential-harness sensitivity checks
+
+The final 52-case harness is sensitive to the three concrete defect classes
+found during the inherited-artifact audit.  Each mutant below was compiled
+separately from the final artifact with exactly one semantic regression
+reintroduced; the genuine oracle object was unchanged.  Mutant sources/objects
+were temporary validation artifacts and were not integrated.
+
+1. stale folio->mapping reuse in truncate_inode_partial_folio:
+   cases=52 checks=4559 failures=1
+   failing case: partial_mapping_transition
+   oracle reloads folio->mapping after invalidate/try_to_unmap exactly as the
+   upstream expression truncate_inode_folio(folio->mapping, folio) requires;
+   the mutant reused the earlier mapping-inaccessible test value.
+
+2. AS_EXITING mask written as bit number 4 instead of mask 1<<4:
+   cases=52 checks=5439 failures=2
+   failing cases: truncate_final and truncate_final_empty
+   oracle final mapping flags contained 0x10; mutant contained 0x4.
+
+3. logical instead of arithmetic shift for signed lstart partial indices:
+   cases=52 checks=5431 failures=1
+   failing case: truncate_range_negative_lstart
+   oracle lookup index was -1 (0xffffffffffffffff); mutant used the logical
+   loff_t shift result 0x000fffffffffffff.
+
+Final corrected artifact:
+   cases=52 checks=5480 failures=0

@@ -1,0 +1,132 @@
+wave-14a memory-ordering and synchronization review — mm/folio + mm/truncate
+Linux 7.3.7, x86-64 active migration configuration
+
+SCOPE
+
+This review covers the synchronization and ordering operations owned by the
+two translation units.  It does not reimplement or second-guess the ordering
+inside cross-unit primitives (spinlocks, mutexes, RCU, workqueues, xarray,
+filemap, rmap, writeback); those remain exact extern calls.  The question
+adjudicated here is whether the Rust objects preserve the oracle's lock
+nesting, atomic RMW width/flag use, volatile lockless reads, barrier placement,
+and externally visible operation order.  No ordering was strengthened or
+weakened intentionally.
+
+mm/folio
+
+1. Folio flags and refcounts use the same x86 machine operations as the
+   oracle.  Atomic flag publication/clearing is LOCK BTS/BTR; CF from LOCK BTR
+   is the exact old-bit result for test-and-clear operations.  Owned non-atomic
+   clear paths remain plain BTR.  Refcount acquisition/release is LOCK incl or
+   LOCK subl/decl with ZF selected in the same instruction sequence.  See
+   kernel-rust/mm/folio.c.rs:400-457 and 505-520.  The differential harness
+   compares both final flags/refcounts and ordered final-release events.
+
+2. LRU list mutation is serialized by the target lruvec lock through the exact
+   cross-unit _raw_spin_lock_irqsave/_raw_spin_unlock_irqrestore boundary
+   (folio.c.rs:855-863).  CONFIG_DEBUG_LIST validation functions remain
+   externs, and successful deletion writes the same poison constants before
+   linkage repair (folio.c.rs:702-745).  The move-tail drain path independently
+   uses local_irq_save/local_irq_restore exactly where upstream does
+   (folio.c.rs:1437-1438).  No list operation was moved outside those
+   critical sections.
+
+3. RCU read-side composition is the active x86 preempt-count implementation:
+   increment on entry, decrement on exit, and invocation of the exact
+   register-preserving preempt_schedule_thunk only when the decrement reaches
+   zero.  Per-cpu batch access depends on that upstream exclusion rather than
+   on added locking.  cpu_fbatches is real per-cpu storage and all CPU-specific
+   indexing uses %gs:this_cpu_off or __per_cpu_offset exactly.
+
+4. The drain-all generation protocol preserves the upstream ordering:
+   initial full SMP barrier, volatile generation sample, local drain, mutex
+   acquisition, generation recheck/fast exit, generation increment, second
+   full SMP barrier, has_work reset, CPU scan/work initialization, queue_work,
+   flush_work in bit order, then mutex unlock (folio.c.rs:1574-1626).  The
+   barrier is the oracle's LOCKed stack-memory idiom.  The mutex, workqueue,
+   and flush operations themselves remain extern synchronization boundaries.
+
+5. lru_cache_disable first performs LOCK incl on lru_disable_count, then
+   synchronize_rcu_expedited, then a forced drain-all (folio.c.rs:1737-1745).
+   This order is semantic: the atomic publication precedes the RCU separation
+   and forced drain.  The host harness covers disable/drain state transitions,
+   online-mask selection, null-workqueue behavior, drain-generation fast paths,
+   CPU1 drains, and preempt scheduling edges.
+
+6. release_pages/folios_put_refs preserve encoded-page walking, per-entry
+   refcount subtraction before LRU removal decisions, xarray-value filtering,
+   batch compaction, and the exact free_unref_folios publication point.  The
+   implementation does not add fences around weakly ordered cache state that
+   upstream leaves unordered.  The harness compares ordered extern events and
+   final memory for boundary sizes 31/32, encoded nr_pages payloads, frozen
+   dead folios, predrained batches, and refcount matrices.
+
+mm/truncate
+
+1. Writeback and invalidation order is the central correctness property.
+   truncate_inode_partial_folio waits for writeback before computing/using the
+   invalidation range, zeroing, calling ->invalidate_folio, attempting the
+   no-THP split/unmap residue, rechecking dirty, and finally re-reading
+   folio->mapping for truncate_inode_folio (truncate.c.rs:890-925).  The
+   inherited artifact incorrectly reused the earlier mapping value; the final
+   implementation performs the upstream fresh volatile read.  A mutant
+   sensitivity test proves the harness catches that ordering/state error.
+
+2. folio_invalidate calls the mapping's ->invalidate_folio method with exact
+   offset/length and no added synchronization.  folio_needs_release evaluates
+   the extern folio_mapping() before the private/AS_RELEASE_ALWAYS predicate,
+   matching the oracle's unconditional call order.  truncate_cleanup_folio
+   unmaps mapped folios first, invalidates release-needed state second, and
+   cancels dirty last (truncate.c.rs:340-368).  Harness cases compare this
+   exact event order for private/private2, release-always, dirty, mapped, and
+   large-folio inputs.
+
+3. Shadow-entry removal uses the upstream nesting order host inode i_lock,
+   then xarray irq lock; unlock order is xarray irq unlock, conditional inode
+   LRU publication, host unlock (truncate.c.rs:582-595 and 677-693).  The
+   xarray update callback is installed in xa_state before entering the critical
+   section.  xas_find/xas_store remain extern xarray synchronization users;
+   only the upstream inline xas_next_entry fast path is local.  The harness
+   records exact spin-lock event sequences and shadow store order for both
+   node fast-path and high-index fallback cases.
+
+4. folio_unmap_invalidate preserves the forced-invalidation ordering: unmap
+   before lock acquisition when mapped, launder before filemap_release_folio,
+   mapping recheck, release check, host/xarray lock acquisition, dirty recheck
+   inside the critical section, removal, xarray unlock, conditional inode LRU,
+   free_folio publication after host unlock, then page-cache reference release
+   (truncate.c.rs:1253-1301).  Harness cases cover launder success/failure,
+   dirty introduced by release, release failure, mapping mismatch, mapped
+   folios, free_folio callbacks, and shrinkable head states.
+
+5. truncate_inode_pages_final publishes AS_EXITING with LOCK orb using mask
+   1<<4, then cycles the xarray irq lock only when the xarray head is nonnull,
+   then truncates (truncate.c.rs:1120-1140).  The inherited bit-number/mask
+   defect (0x4 instead of 0x10) was corrected; a mutant sensitivity test shows
+   capture of the final mapping flags catches it.
+
+6. Partial-page zeroing uses the oracle's SPARSEMEM_VMEMMAP/page-offset
+   conversion and inline rep-stosb byte zeroing without inventing a memset or
+   cache-flush extern.  x86 flush_dcache/kunmap operations are compile-time
+   empty in the active configuration.  No additional fence is inserted around
+   user-memory zeroing; ordering relative to invalidate/writeback is enforced
+   by the call order above.  Harness content hashes cover small and order-1/2
+   folios, cross-page ranges, inaccessible mappings, and extension zeroing.
+
+7. Signed/unsigned integer behavior is part of ordering-visible state because
+   it selects lookup order and partial/full classification.  In particular the
+   signed lstart partial-index shifts lower as arithmetic x86 shifts, while
+   the pgoff full-range calculation and uoff_t lend shifts are logical.  The
+   negative-lstart differential case and corresponding mutant check cover this
+   machine-level distinction.
+
+ADJUDICATION
+
+The exact-machine-code host harnesses execute oracle and Rust objects against
+the same controlled environment and compare ordered extern-event streams plus
+final memory.  mm/folio passes 6,207/6,207 checks and mm/truncate passes
+5,480/5,480 checks.  Integrated population boot and SMP2 quick stress also
+pass.  Within that validated scope no memory-ordering or synchronization
+divergence remains.  This is not a formal proof under KCSAN/lockdep, nor a
+claim for alternate configs, PREEMPT_RT, more than two CPUs, or non-x86
+architectures.

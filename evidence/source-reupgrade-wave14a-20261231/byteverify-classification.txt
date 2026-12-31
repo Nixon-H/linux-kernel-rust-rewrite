@@ -1,0 +1,129 @@
+wave-14a byteverify/divergence adjudication
+============================================
+
+Strict byteverify remains a representation classifier, not the correctness
+gate for genuine independently compiled Rust.  Raw output is in
+`byteverify.log` and machine-readable form in `byteverify.json`; the verifier
+itself completed with rc 0 (`byteverify.rc`).  Correctness evidence is the
+warning-free compile, exact semantic interface/binding/export metadata,
+memory-ordering review, controlled exact-machine-code differentials,
+integrated link membership, and final population boot/SMP2 stress validation.
+Every observed byteverify class is accounted for below; none is an unexplained
+semantic substitution.  In both units every allocated non-text payload section
+compared by the verifier either matches exactly or is the dead metadata class
+described here; in particular the live `.export_symbol` section bytes and
+relocation records match exactly.
+
+mm/folio
+--------
+
+Observed classes:
+
+- `missing:.discard.addressable`
+- `diff:.text(5355vs5785)`
+- `reloc:141vs193`
+
+Adjudication:
+
+1. `.discard.addressable` is dead compiler-generated export-addressability
+   metadata discarded before the final link.  Genuine ports intentionally do
+   not reproduce it.  Its six oracle-only relocation records exactly match the
+   six folio export addressability entries.  The live folio export surface is
+   not missing: all six `.export_symbol` relocation records are in upstream
+   order and the full 96-byte section image is byte-identical.
+2. The total relocation arithmetic is exact: `.text` has 129 oracle records
+   versus 187 Rust records (+58), and the six dead discard records account for
+   the other side of the 141-versus-193 total.
+3. Twenty-five of the Rust `.text` records are PLT32 spellings of calls to
+   exact-name oracle-local helpers that LLVM keeps as named relocation sites
+   while GCC resolves or spells them differently: `__folio_batch_add_and_move`
+   (7), `folio_batch_move_lru` (7), `lru_add_and_bh_lrus_drain` (4),
+   `__lru_add_drain_all` (3), `__page_cache_release` (2), and
+   `folio_expected_ref_count` (2).  These are internal-call representation
+   records, not new externs or helper boundaries.
+4. LRU function-address materialization is spelled differently but is almost
+   count-neutral: the oracle has 16 `R_X86_64_32S` records whose target is the
+   `.text` section plus an addend, while Rust has 17 corresponding records
+   naming `lru_add`/`lru_activate`/`lru_deactivate`/`lru_deactivate_file`/
+   `lru_lazyfree`/`lru_move_tail`/`lru_add_drain_per_cpu` directly.  Net +1.
+   The callbacks and batch slots are the same upstream machinery.
+5. Public same-object entry-call representation differs by net -3: the oracle
+   carries three `lru_add_drain` and one `lru_add_drain_all` PLT32 record that
+   Rust resolves/folds without those records, while Rust has one additional
+   `folios_put_refs` call-site record.  This is independent inlining/tail-call
+   layout around the same public entry points.
+6. Per-cpu/static address materialization accounts for net +4: `.data..percpu`
+   has five more Rust references and `this_cpu_off` one fewer; `.bss` and
+   `lru_disable_count` spelling differences are count-neutral.  The per-cpu
+   section layout itself matches the oracle composition documented in
+   `audit-adjudication.txt`.
+7. The remaining +31 records are additional call-site spellings to the same
+   extern interface, caused by independent inlining/outlining and branch
+   duplication: `mod_node_page_state` +13,
+   `__list_del_entry_valid_or_report` +6, `__preempt_count` +6, and
+   `preempt_schedule_thunk` +6.  The undefined semantic symbol sets are exactly
+   equal; these are duplicate/sites of already-present operations, not added
+   dependencies.  Ordered runtime event equality is proved by the 6,207-check
+   differential rather than by relocation-count equality.
+8. Arithmetic check: 25 internal-helper records + 1 net LRU-address spelling
+   - 3 net public-entry folding + 4 net address materialization + 31 duplicate
+   extern call-site records = +58 `.text` records.  The 430-byte `.text` size
+   increase is independent compiler instruction selection, prologue/branch
+   layout, inlining, and failure-path duplication around the same state
+   machines.
+
+mm/truncate
+-----------
+
+Observed classes:
+
+- `missing:.discard.addressable`
+- `diff:.text(3711vs4328)`
+- `reloc:109vs128`
+
+Adjudication:
+
+1. `.discard.addressable` is the same dead link-discarded compiler metadata.
+   Its twelve oracle-only relocation records correspond to the twelve truncate
+   export addressability entries.  The live truncate export surface is exact:
+   twelve relocation records in upstream order, correct GPL/plain marker
+   placement, and a byte-identical 192-byte `.export_symbol` section image.
+2. The total relocation arithmetic is exact: `.text` has 85 oracle records
+   versus 116 Rust records (+31), and the twelve dead discard records account
+   for the remainder of the 109-versus-128 total.
+3. Thirteen Rust `.text` records are PLT32 spellings of internal exact-name
+   helpers that GCC resolves without equivalent named records:
+   `truncate_cleanup_folio` (5), `clear_shadow_entries` (2),
+   `zero_user_segments.constprop.0` (2), `truncate_folio_batch_exceptionals`
+   (2), and `xas_next_entry` (2).  These are compiler representation records
+   for genuine local logic, not a substituted helper boundary.
+4. Public same-object entry-call representation differs by net +2.  Rust has
+   additional relocation sites for `truncate_inode_pages_range` (4),
+   `truncate_pagecache` (1), `mapping_try_invalidate` (1), and
+   `invalidate_inode_pages2_range` (1), while oracle-only sites are
+   `truncate_inode_pages` (1), `truncate_inode_folio` (2), and
+   `folio_invalidate` (2).  This reflects independent wrapper/tail-call and
+   inlining layout around the same public entry points.
+5. The remaining +16 records are additional call-site spellings to the same
+   extern interface: `xas_find` +6, `filemap_remove_folio` +3,
+   `__folio_put` +3, `folio_mapping` +2, `find_get_entries` +1, and
+   `find_lock_entries` +1.  Their semantic undefined symbol sets are exactly
+   equal.  Independent outlining duplicates sites along mutually exclusive or
+   equivalent control-flow paths; the 52-case/5,480-check harness compares the
+   ordered extern-event streams actually executed and detects even single
+   missing/reordered calls.
+6. Arithmetic check: 13 internal-helper records + 2 net public-entry
+   representation + 16 duplicate extern call-site records = +31 `.text`
+   records.  The 617-byte `.text` size increase is independent compiler
+   inlining, branch layout, error-path duplication, and instruction selection.
+   GCC also retains a residual empty x86 dcache-flush loop in
+   `zero_user_segments` that reads metadata but has no externally visible
+   action in the active configuration; Rust omits that empty-operation loop,
+   while preserving the exact lowmem zeroing semantics.
+
+Conclusion: strict byteverify failure is fully accounted for by dead compiler
+metadata, internal-call relocation spelling, public-entry/inlining layout,
+per-cpu/static address materialization, duplicate call-site representation,
+and independent instruction selection.  No class indicates a missing upstream
+operation, substituted helper boundary, changed synchronization event, altered
+export/interface surface, or incorrect localization binding.

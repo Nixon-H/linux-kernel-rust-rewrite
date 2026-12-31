@@ -7758,3 +7758,279 @@ Wave-cost observations:
   failure was not treated as a substitute for that audit.
 
 Full compact evidence is in `evidence/source-reupgrade-wave13b-20261231/`.
+
+## 2026-12-31 — Wave-14a source-level re-upgrade: `mm/folio` + `mm/truncate` (parallel mm lane)
+
+### Scope, inheritance assessment, and census result
+
+`kernel-rust/mm/folio.c.rs` and `kernel-rust/mm/truncate.c.rs` have been
+converted from object-level byte-exact transcriptions into genuine source-level
+Rust implementations of the complete active Linux 7.3.7 x86-64 translation
+units.  This wave resumed incomplete parallel-lane work rather than trusting
+it.  The pre-conversion transcriptions, pristine upstream sources, oracle/Rust
+objdumps, hashes, byteverify adjudication, controlled differentials, runtime
+logs, and representation audit are preserved in
+`evidence/source-reupgrade-wave14a-20261231/`; neither final artifact contains
+a `rust_helper_*` boundary, kernel C fallback, compatibility wrapper, panic
+edge, or object-level transcription blob.
+
+The semantic integrated census is now **267 genuine source-level
+implementation artifacts** (**261** production-only excluding the six KUnit
+framework units), **438 integrated explicit byte-exact transcription
+artifacts**, and unchanged residual classes totaling 726 integrated artifacts
+exactly.  The manifest has **440** remaining `byte-exact-transcription` rows
+because two coverage-only transcriptions are included in that row count; the
+paradigm-bearing split is **442 object-level / 284 source-level**.  Neither
+`mm/folio` nor `mm/truncate` is a historical matrix implementation row, so
+the matrix-local split remains **66 transcription-converted / 105
+source-level**.  Legacy tier accounting is 267 `source-level-genuine` plus
+the separate objpool composition row.
+
+Final canonical artifact hashes are
+`29116e7977af4f506dd46ce4894474eb483c96100d327eda3eb11446c07243d7` for
+`kernel-rust/mm/folio.c.rs` and
+`f16d884cc84894fbdca4c61ea145002672934100df30fef5c3d778f5eea76cd2` for
+`kernel-rust/mm/truncate.c.rs`; byte-identical copies are integrated as
+`mm/folio_rust.rs` and `mm/truncate_rust.rs` (`integrate-meta.txt`).  The
+pre-upgrade byte-transcription hashes were
+`4a1535cf6e97c266892b2033dc398dd32f537fe1cb976e53e91b8c0e3997108b` and
+`986b3eb94c2d160a3f7ee125c22f28b17666927c8d94c361a4096cc7dd37ba0f`
+respectively (`oracle-and-pretranscription-hashes.txt`).
+
+### Inherited-work adjudication
+
+`mm/folio` inherited an advanced 1,918-line implementation plus a host
+differential harness.  Critical review found the implementation semantically
+usable: the LRU algorithms, batch machinery, drain protocol, release/refcount
+composition, per-cpu storage, export surface, and harness design were largely
+correct.  The inherited harness was reviewed and reused.  The finishing work
+was validation plus hardening: compile-time bindgen/layout probes for the
+page/folio bit numbers and ABI-critical field offsets, explicit VM/LRU/encoded
+page constant probes, correction of `.bss` maximum alignment from 8 to the
+oracle's 16 while preserving exact symbol offsets, standalone/integrated
+interface validation, memory-ordering review, build, boot, and stress.  No
+folio algorithmic rewrite was needed.
+
+`mm/truncate` inherited a structurally complete 1,491-line implementation, but
+structural completeness was not correctness.  Audit and the newly written
+oracle-co-linked harness found and fixed four real semantic defects:
+
+1. `truncate_inode_pages_final` wrote bit number 4 with LOCK `orb` instead of
+   mask `1<<AS_EXITING` (`0x10`), so final teardown set the wrong mapping flag.
+2. `folio_needs_release` short-circuited the private test before calling the
+   extern `folio_mapping()`; the oracle evaluates `folio_mapping()` first even
+   when private state determines the result, making that call part of the
+   externally ordered composition.
+3. `truncate_inode_partial_folio` reused a stale mapping value after
+   invalidation/unmap operations.  Upstream evaluates `folio->mapping` again
+   for the final `truncate_inode_folio(folio->mapping, folio)` call because
+   externally visible callbacks may mutate it.
+4. The signed `lstart` partial-index calculation used a logical shift.  The
+   oracle lowers those direct `loff_t` shifts arithmetically while the preceding
+   pgoff full-range calculation remains logical.
+
+The truncate differential harness is new wave-14a work, not inherited.  Its
+one-regression mutant checks are non-vacuous: stale mapping reuse fails exactly
+`partial_mapping_transition`; the AS_EXITING mask defect fails `truncate_final`
+and `truncate_final_empty`; logical rather than arithmetic negative-`lstart`
+shift fails `truncate_range_negative_lstart`
+(`truncate-mutation-sensitivity.txt`).
+
+### `mm/folio.c` conversion and evidence
+
+The final port implements the complete active folio translation unit: folio
+order/nr_pages/mapcount/refcount composition, `folio_expected_ref_count`
+including page-type underflow handling, LRU selection, mlock/unevictable
+composition, VMA `VM_LOCKED`/`VM_SPECIAL` selection, DEBUG_LIST validation and
+poisoning, batch add/move drains, activate/deactivate/lazyfree transitions,
+rotate/move-tail helpers, per-cpu drain and drain-all generation protocol,
+cache disable/drain-for-folio state, encoded-page release walking, batch
+release, exceptional filtering, and all six exports.  The active configuration
+has SMP/MMU/preempt-count/preemption/preempt-lazy/DEBUG_LIST/XARRAY_MULTI
+enabled; MEMCG, NUMA, compaction, THP, LRU_GEN, CONFIG_BUG diagnostics, VM
+event counters, swap, hugetlb, ZONE_DEVICE, HIGHMEM, and DEBUG_VM arms are
+inactive.  Compile-time probes pin the ABI-critical 64-byte `struct page`,
+256-byte/16-aligned `struct folio`, mapping/mapcount/refcount/large-folio
+offsets, batch layout, workqueue/lruvec offsets, page-flag bit numbers, encoded
+page bits, VMA/LRU constants, and `NR_CPUS=2`.  Per-cpu composition is real:
+`lru_add_drain_work` at section offset zero and six 256-byte batch slots at
+0x20 in a 0x620-byte `.data..percpu` section; static BSS layout matches the
+oracle including 16-byte maximum alignment.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-folio.log`);
+- standalone and integrated oracle-interface MATCH
+  (`interface-folio-standalone.json`, `interface-folio-integrated.json`) with
+  the exact 27-symbol semantic undefined extern surface, no missing/extra
+  semantic symbols, no binding mismatches, and zero shim contamination;
+- exact six-record export order `__folio_put`, `folio_mark_accessed`,
+  `folio_add_lru`, `folios_put_refs`, `release_pages`,
+  `__folio_batch_release`; relocation offsets/types and the 96-byte
+  `.export_symbol` image are byte-identical (`export-metadata-compare.json`);
+- eighteen oracle-local exact-name symbols localized, including
+  `__folio_batch_add_and_move`, `folio_batch_move_lru`,
+  `folio_expected_ref_count`, `folio_nr_pages`, `folio_order`, and `list_del`
+  (`localize-meta.txt`, `link-membership-evidence.txt`);
+- host differential PASS: **6,207 checks, zero failures**
+  (`folio-differential.log`), executing exact renamed oracle and Rust machine
+  code across small/large/unevictable LRU addition, full batches,
+  mark-accessed matrices, rotate/move-tail, deactivate/lazyfree variants,
+  drain ordering, refcount matrices, encoded release, large/LRU `__folio_put`,
+  exceptionals, CPU1 drains, cache disable/drain, VMA selection, zone drain,
+  disabled-LRU immediate paths, preempt scheduling, dead-folio freeze,
+  boundary 31/32 batches, drain-generation fast paths, online-mask selection,
+  null workqueue, and drain-state transitions;
+- memory-ordering review documents LOCKed flag/refcount operations, IRQ-save
+  lruvec nesting, RCU/preempt composition, drain-generation barriers, weakly
+  ordered cache state, encoded-page release ordering, and the absence of added
+  or removed synchronization (`memory-ordering-review.txt`).
+
+### `mm/truncate.c` conversion and evidence
+
+The final port implements the complete active truncation/invalidation unit:
+shadow-entry iteration/removal, exceptional batch compaction,
+`folio_invalidate`, cleanup ordering, partial-folio range arithmetic and
+lowmem zeroing, full/partial inode-page truncation, final inode teardown,
+`mapping_try_invalidate`/`invalidate_mapping_pages`, launder/unmap/forced
+invalidation, `invalidate_inode_pages2*`, pagecache extension zeroing, and the
+public truncate wrappers.  Active MMU/XARRAY_MULTI composition includes the
+xarray inline fast path exactly: `xas_find`/`xas_store` remain externs while
+xa-state layout, restart state, node shift/offset/slot encoding, index
+advancement, null scanning, and fallback conditions are oracle-visible inline
+composition.  SHMEM, FS_DAX, THP, HIGHMEM, SWAP, MEMCG, and CONFIG_BUG
+diagnostics are inactive; `folio_split()` is constant `-EINVAL`,
+`cond_resched()` has no visible active-config action, x86 dcache/kunmap actions
+are empty, and remaining BUG sites lower to UD2 rather than recoverable Rust
+behavior.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-truncate.log`);
+- standalone and integrated oracle-interface MATCH
+  (`interface-truncate-standalone.json`, `interface-truncate-integrated.json`)
+  with the exact 33-symbol semantic undefined extern surface, no missing/extra
+  semantic symbols, no binding mismatches, and zero shim contamination;
+- exact twelve-record export order `folio_invalidate`,
+  `generic_error_remove_folio`, `truncate_inode_pages_range`,
+  `truncate_inode_pages`, `truncate_inode_pages_final`,
+  `invalidate_mapping_pages`, `invalidate_inode_pages2_range`,
+  `invalidate_inode_pages2`, `truncate_pagecache`, `truncate_setsize`,
+  `pagecache_isize_extended`, `truncate_pagecache_range`; GPL/plain marker
+  placement, relocation offsets/types, and the 192-byte `.export_symbol` image
+  are byte-identical (`export-metadata-compare.json`);
+- eleven oracle-local exact-name symbols localized: `clear_shadow_entries`,
+  `compound_order`, `folio_mapped`, `folio_needs_release`, `folio_nr_pages`,
+  `folio_put`, `mapping_shrinkable`, `truncate_cleanup_folio`,
+  `truncate_folio_batch_exceptionals`, `xas_next_entry`, and
+  `zero_user_segments.constprop.0` (`localize-meta.txt`,
+  `link-membership-evidence.txt`);
+- host differential PASS: **52 cases, 5,480 checks, zero failures**
+  (`truncate-differential.log`), executing exact machine code against
+  controlled xarray/page-cache/folio/inode/aops/content-memory state and
+  comparing ordered extern events plus final flags, mappings, indices,
+  refcounts, xentries, mapping flags, inode state, and content hashes.  Coverage
+  includes null/ranged invalidation, dirty/private/mapped cleanup ordering,
+  mapping mismatch and memory failure, small/order-1/order-2 partial zeroing,
+  inaccessible mappings, writeback transitions, large unsplit handling,
+  mapping mutation by invalidate, eviction/refcount/private/release matrices,
+  exceptional-low/high/order-1 entries, batch-31, partial boundaries,
+  large/full/partial/EOF/negative-start/final truncation, nonblocking
+  invalidation failure counting, forced unmap invalidation with launder and
+  shrinkable-head states, invalidate_inode_pages2 replacement/busy/writeback
+  paths, extension block-size/dirty/not-cached behavior, and wrapper arithmetic
+  ordering;
+- memory-ordering review documents writeback-before-invalidate order,
+  unmap-before-release/launder order, xarray/host lock nesting, LOCKed
+  AS_EXITING publication, rep-stosb zeroing, signed/unsigned shift behavior,
+  and the absence of ordering strengthening (`memory-ordering-review.txt`).
+
+### Representation and byteverify adjudication
+
+Strict byteverify was run as a representation classifier, not as the
+correctness gate (`byteverify.log`, `byteverify.json`).  Both genuine ports
+FAIL strict byteverify only for independently compiled representation reasons:
+folio `missing:.discard.addressable`, `.text(5355vs5785)`,
+`reloc:141vs193`; truncate `missing:.discard.addressable`,
+`.text(3711vs4328)`, `reloc:109vs128`.  `byteverify-classification.txt`
+accounts for every class exactly.  Dead link-discarded `.discard.addressable`
+metadata is intentionally not reproduced.  Relocation-count differences are
+exactly accounted for by that dead metadata, internal exact-name call
+relocation spelling, public-entry/inlining layout, per-cpu/static address
+materialization, and duplicated call sites to the same extern interface.  The
+live export section bytes/records match exactly, and no unexplained semantic
+divergence class remains.
+
+Compiler-defined symbol counts differ (55/49 folio and 52/40 truncate) because
+GCC and LLVM make different inline/clone/local metadata choices.  That is a
+representation difference only: filtered semantic defined and undefined sets,
+binding classes, localization, export order/license metadata, and zero-helper
+contamination all match.  GCC also retains a residual empty x86 dcache-flush
+loop in `zero_user_segments` with no externally visible action in the active
+configuration; Rust omits that empty-operation loop while preserving exact
+lowmem zeroing behavior.
+
+### Integrated build, boot, and stress validation
+
+The migration tree contains byte-identical copies of both canonical files.
+Localization lists were regenerated for 139 units and the affected objects were
+rebuilt; final integrated objects are
+`mm/folio_rust.o` sha256
+`6ea1b260ac23845acad0450c267c9142e43cb2150ad5687b482ca1dfeca7e57c` and
+`mm/truncate_rust.o` sha256
+`d069d80c7342873bb07c9cdfb671a3d2174d1fee49304fba71184c0b09cb1007`
+(`integrated-objects.json`).  The full localized kernel build completed rc 0
+and produced bzImage sha256
+`5110adb66be13d79172448547fbdb9c5f42868ad7f7d0eaf373594900d31113c`
+(`kernel-build.log/rc`).  The only notable link-scan warning was the
+pre-existing objtool `.ibt_endbr_seal` note; no Rust compile warning or link
+error occurred.  `mm/built-in.a` contains `folio_rust.o` and `truncate_rust.o`
+and not the upstream objects, and vmlinux/System.map contain the expected
+export/public symbols (`link-membership-evidence.txt`).
+
+Population boot validation passed with both initramfs markers, 88 top-level
+KUnit suites, **651 pass / 0 fail / 7 skip / 658 total**, and zero panic,
+BUG, WARNING, Oops, not-ok, Call Trace, RIP, or general-protection patterns
+(`boot-final.audit`).  The raw QEMU timeout marker `qemu_rc=124` is the normal
+harness termination artifact after test completion, not a kernel failure.
+
+Quick two-CPU stress validation passed rc 0 in 32 seconds
+(`stress-quick.audit`, `stress-quick.stress.log`): 11 tests started, 10 unique
+tests passed, 4 baseline environment-dependent skips, zero failures, two
+activated CPUs, cpureport affinity/sysconf both 2, clean shutdown, zero
+kernel-anomaly lines, and the canonical 88/651/0/7/658 KUnit population inside
+the stress boot.  The skips remain the documented minimal-initramfs proc/sysfs
+and unavailable-futex cases.
+
+### Scope caveats and cost observations
+
+Validation is x86-64 active-config plus oracle-co-linked exact-machine-code
+host evidence, population boot, and quick SMP2 stress.  Alternate configs —
+including SHMEM/FS_DAX/THP/HIGHMEM/SWAP/MEMCG/CONFIG_BUG details, NUMA,
+LRU_GEN, VM event counters, hugetlb, ZONE_DEVICE, lockdep/debug-mm,
+PREEMPT_RT, more than two CPUs, and non-x86 architectures — are outside the
+claimed scope.  Formal data-race proof, broad production workloads, device
+fault-injection diversity, long soak coverage, and performance parity are also
+outside scope.
+
+Wave-cost observations:
+
+- inherited work must be audited semantically, not merely compiled.  The folio
+  artifact was largely valid and its harness reusable, while the truncate
+  artifact contained four real state/ordering/integer defects despite being
+  structurally complete;
+- writeback invalidation is high-blast-radius composition.  A missing extern
+  call or stale mapping reload is invisible to symbol-level interface checks;
+  only ordered stateful differential execution exposed those classes;
+- mutation sensitivity is valuable for complex harnesses.  The three targeted
+  truncate mutants failed in the exact expected cases, demonstrating that the
+  zero-failure final run was not vacuous;
+- ABI-critical mm structures deserve compile-time probes.  The final artifacts
+  pin page/folio sizes, offsets, batch layout, flag bit numbers, encoded-page
+  bits, workqueue/lruvec layout, and active `NR_CPUS` instead of inferring them;
+- strict byteverify remains useful as a divergence classifier.  Exact
+  relocation arithmetic distinguished dead metadata, internal-call spelling,
+  inlining/layout, address materialization, and duplicate extern call sites;
+  byte equality was not treated as the correctness gate.
+
+Full compact evidence is in `evidence/source-reupgrade-wave14a-20261231/`.

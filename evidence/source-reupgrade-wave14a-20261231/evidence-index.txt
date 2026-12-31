@@ -1,0 +1,29 @@
+wave-14a evidence index — mm/folio.c and mm/truncate.c source re-upgrade (2026-12-31)
+
+upstream-folio.c / upstream-truncate.c — pristine Linux 7.3.7 upstream sources used for complete translation-unit analysis
+pretranscription-folio.c.rs / pretranscription-truncate.c.rs — pre-conversion byte-exact object-level transcriptions recovered from git HEAD
+oracle-and-pretranscription-hashes.txt — sha256 of final canonical artifacts, pretranscription artifacts, oracle objects, and final standalone Rust objects
+folio-oracle.objdump / folio-rust.objdump / truncate-oracle.objdump / truncate-rust.objdump — relocation-preserving no-raw-byte disassembly inventories used for interface/layout/composition analysis
+
+compile-folio.log/rc / compile-truncate.log/rc — warning-free standalone rustc compile logs (tools/compile_genuine_port.py, COMPILE CLEAN)
+interface-{folio,truncate}-standalone.json and interface-{folio,truncate}-integrated.json — standalone and final integrated oracle interface comparisons, MATCH with no missing/extra semantic symbols, no binding mismatches, and zero shim contamination
+interface-detail.txt — detailed undefined-core counts, export-section lengths, defined-count representation differences, and localized-surface comparison
+export-metadata-compare.json — exact six-record folio and twelve-record truncate export order/offset/type/section-byte comparison, including correct GPL marker placement
+integrated-objects.json — final integrated object hashes/sizes, exact undefined extern surfaces, oracle-local binding lists, and zero rust_helper references
+link-membership-evidence.txt — mm/built-in.a membership, upstream-object absence, and vmlinux export/public symbol presence
+integrate-meta.txt / localize-meta.txt / runtime-meta.txt — shared-lock integration, localization regeneration/rebuild, and runtime-validation timestamps plus hashes
+
+folio_differential.c / run_folio_differential.sh / folio-differential.log/rc — inherited but critically reviewed host oracle-co-linked exact-machine-code differential harness and final result: 6,207 checks, zero failures across LRU/batch/refcount/percpu-drain/cache-disable/encoded-release/preempt matrices
+truncate_differential.c / run_truncate_differential.sh / truncate-differential.log/rc — new host oracle-co-linked exact-machine-code differential harness and final result: 52 cases, 5,480 checks, zero failures across invalidation/writeback/exceptional-entry/partial-zeroing/mapping-transition/final-teardown/hole-punch matrices
+truncate-mutation-sensitivity.txt — one-regression mutant evidence proving the truncate harness catches the inherited stale-mapping, AS_EXITING-mask, and logical-lstart-shift defect classes
+
+byteverify-input.txt / byteverify.log/json/rc / byteverify-classification.txt — strict byteverify representation classifier output and complete adjudication of dead .discard.addressable metadata, internal-call relocation spelling, inlining/layout, address materialization, duplicated extern call sites, and compiler instruction-selection differences
+memory-ordering-review.txt — synchronization/memory-ordering review for folio atomics, LRU list/IRQ/RCU/percpu composition, drain-generation barriers, writeback/invalidate order, xarray/host lock nesting, partial-page zeroing, and validation limits
+audit-adjudication.txt — inherited-work assessment, concrete truncate defect corrections, active-config composition, export/binding adjudication, host differential coverage, representation-only differences, runtime validation, and scope caveats
+
+kernel-build.log/rc — final localized integrated kernel build rc 0, bzImage ready as build #193, including mm/folio_rust.o and mm/truncate_rust.o rebuilt with localization
+boot-final.log / boot-final.audit / boot-final.rc / boot-driver.log — final localized population boot: both initramfs markers, 88 top-level suites, 651 pass / 0 fail / 7 skip / 658 total, zero kernel-anomaly patterns; raw qemu_rc=124 is the normal harness timeout after completion
+stress-quick.log / stress-quick.stress.log / stress-quick-runner.txt / stress-quick.audit / stress-quick.rc — final localized quick SMP2 stress PASS rc 0 in 32 s, 11 tests started, 10 unique tests passed, 4 environment-dependent skips, zero failures, clean shutdown, zero kernel-anomaly lines, canonical 88/651/0/7/658 KUnit population
+
+manifest-consistency.txt — post-bookkeeping exact artifact rows/hashes, tree-sync identity, integrated object checks, localization lists/bindings, rollup counts, matrix/log references, and evidence-file presence audit
+evidence-hashes.txt — sha256 of every evidence file in this directory except itself

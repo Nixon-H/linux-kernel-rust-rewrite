@@ -1,0 +1,87 @@
+wave-14a manifest/consistency audit — mm/folio + mm/truncate
+
+PASS: manifest paradigm object-level count is 442 — 442
+PASS: manifest paradigm source-level count is 284 — 284
+PASS: manifest byte-exact validation rows are 440 — 440
+PASS: manifest source-level-genuine tier rows are 267 — 267
+PASS: rollup genuine count is 267
+PASS: rollup object transcription count is 26377
+PASS: rollup note names wave14a count
+PASS: folio exactly one manifest row — 1
+PASS: folio manifest kind c_source — c_source
+PASS: folio manifest paradigm source-level-rust — source-level-rust
+PASS: folio manifest tier source-level-genuine — source-level-genuine
+PASS: folio validation level exact
+PASS: folio manifest hash matches canonical artifact — 29116e7977af4f506dd46ce4894474eb483c96100d327eda3eb11446c07243d7
+PASS: folio migration-tree byte identity — 29116e7977af4f506dd46ce4894474eb483c96100d327eda3eb11446c07243d7
+PASS: folio pristine source deleted from migration tree
+PASS: folio integrated object exists
+PASS: folio zero rust_helper references
+PASS: folio oracle-local binding lowercase: __folio_batch_add_and_move — t
+PASS: folio oracle-local binding lowercase: __lru_add_drain_all — t
+PASS: folio oracle-local binding lowercase: __page_cache_release — t
+PASS: folio oracle-local binding lowercase: __rcu_read_unlock — t
+PASS: folio oracle-local binding lowercase: folio_batch_move_lru — t
+PASS: folio oracle-local binding lowercase: folio_expected_ref_count — t
+PASS: folio oracle-local binding lowercase: folio_nr_pages — t
+PASS: folio oracle-local binding lowercase: folio_order — t
+PASS: folio oracle-local binding lowercase: list_del — t
+PASS: folio oracle-local binding lowercase: lru_activate — t
+PASS: folio oracle-local binding lowercase: lru_add — t
+PASS: folio oracle-local binding lowercase: lru_add_and_bh_lrus_drain — t
+PASS: folio oracle-local binding lowercase: lru_add_drain_per_cpu — t
+PASS: folio oracle-local binding lowercase: lru_deactivate — t
+PASS: folio oracle-local binding lowercase: lru_deactivate_file — t
+PASS: folio oracle-local binding lowercase: lru_lazyfree — t
+PASS: folio oracle-local binding lowercase: lru_move_tail — t
+PASS: folio oracle-local binding lowercase: mod_lruvec_state — t
+PASS: folio undefined surface has no rust_helper
+PASS: folio localization list exists — /home/nixon/kernel-build-env/build/rust-localize/folio_rust.list
+PASS: folio localization list covers exact locals
+PASS: truncate exactly one manifest row — 1
+PASS: truncate manifest kind c_source — c_source
+PASS: truncate manifest paradigm source-level-rust — source-level-rust
+PASS: truncate manifest tier source-level-genuine — source-level-genuine
+PASS: truncate validation level exact
+PASS: truncate manifest hash matches canonical artifact — f16d884cc84894fbdca4c61ea145002672934100df30fef5c3d778f5eea76cd2
+PASS: truncate migration-tree byte identity — f16d884cc84894fbdca4c61ea145002672934100df30fef5c3d778f5eea76cd2
+PASS: truncate pristine source deleted from migration tree
+PASS: truncate integrated object exists
+PASS: truncate zero rust_helper references
+PASS: truncate oracle-local binding lowercase: clear_shadow_entries — t
+PASS: truncate oracle-local binding lowercase: compound_order — t
+PASS: truncate oracle-local binding lowercase: folio_mapped — t
+PASS: truncate oracle-local binding lowercase: folio_needs_release — t
+PASS: truncate oracle-local binding lowercase: folio_nr_pages — t
+PASS: truncate oracle-local binding lowercase: folio_put — t
+PASS: truncate oracle-local binding lowercase: mapping_shrinkable — t
+PASS: truncate oracle-local binding lowercase: truncate_cleanup_folio — t
+PASS: truncate oracle-local binding lowercase: truncate_folio_batch_exceptionals — t
+PASS: truncate oracle-local binding lowercase: xas_next_entry — t
+PASS: truncate oracle-local binding lowercase: zero_user_segments.constprop.0 — t
+PASS: truncate undefined surface has no rust_helper
+PASS: truncate localization list exists — /home/nixon/kernel-build-env/build/rust-localize/truncate_rust.list
+PASS: truncate localization list covers exact locals
+PASS: completion matrix integrated count 267
+PASS: completion matrix transcription count 438
+PASS: completion matrix paradigm split updated
+PASS: completion matrix wave14a evidence sentence
+PASS: implementation log wave14a section
+PASS: evidence file present: audit-adjudication.txt
+PASS: evidence file present: byteverify-classification.txt
+PASS: evidence file present: boot-final.audit
+PASS: evidence file present: compile-folio.log
+PASS: evidence file present: compile-truncate.log
+PASS: evidence file present: export-metadata-compare.json
+PASS: evidence file present: folio-differential.log
+PASS: evidence file present: integrated-objects.json
+PASS: evidence file present: interface-folio-integrated.json
+PASS: evidence file present: interface-truncate-integrated.json
+PASS: evidence file present: link-membership-evidence.txt
+PASS: evidence file present: memory-ordering-review.txt
+PASS: evidence file present: stress-quick-runner.txt
+PASS: evidence file present: truncate-differential.log
+PASS: evidence file present: truncate-mutation-sensitivity.txt
+PASS: evidence file present: evidence-index.txt
+checks=83 failures=0
+status=PASS

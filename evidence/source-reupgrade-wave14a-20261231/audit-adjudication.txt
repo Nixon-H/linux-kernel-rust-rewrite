@@ -1,0 +1,245 @@
+wave-14a source-level audit and adjudication — mm/folio.c + mm/truncate.c
+Linux 7.3.7, x86-64 active migration configuration
+
+SCOPE, INHERITANCE, AND AUTHENTICITY
+
+This wave resumed incomplete parallel-lane work rather than trusting it.  The
+pre-upgrade byte-exact transcriptions are preserved as
+pretranscription-folio.c.rs and pretranscription-truncate.c.rs; hashes are in
+oracle-and-pretranscription-hashes.txt.  The migration-tree copies at the start
+of the wave were still those December transcriptions and were not mistakenly
+treated as validation artifacts.
+
+mm/folio inherited an advanced 1,918-line implementation plus a host
+differential harness.  Critical review found the implementation semantically
+usable: the LRU algorithms, batch machinery, drain protocol, release/refcount
+composition, per-cpu storage, export surface, and harness design were largely
+correct.  The inherited folio harness was reviewed and reused.  The finishing
+work was validation plus hardening: compile-time bindgen/layout probes for the
+page/folio bit numbers and ABI-critical field offsets, explicit VM/LRU/encoded
+page constant probes, correction of .bss maximum alignment from 8 to the
+oracle's 16 while preserving exact symbol offsets, standalone/integrated
+interface validation, memory-ordering review, build, boot, and stress.  No
+folio algorithmic rewrite was needed.
+
+mm/truncate inherited a structurally complete 1,491-line implementation but it
+was not correct merely because it compiled.  Audit and the newly written
+oracle-co-linked harness found and fixed four real semantic defects:
+
+1. truncate_inode_pages_final wrote the bit number 4 with LOCK orb rather
+   than mask 1<<AS_EXITING (0x10), so it set the wrong mapping flag.
+2. folio_needs_release short-circuited folio_has_private before calling the
+   extern folio_mapping(); the oracle evaluates folio_mapping unconditionally
+   before the predicate, making that call part of the externally ordered
+   composition even when private state determines the result.
+3. truncate_inode_partial_folio reused the mapping value read for the
+   mapping-inaccessible test when performing the final truncate.  Upstream
+   evaluates folio->mapping again after invalidation and the unmap fallback;
+   externally visible callbacks may change it.
+4. The signed lstart partial-index calculation used a logical shift.  The
+   oracle lowers these two direct loff_t shifts as arithmetic x86 shifts,
+   while the preceding pgoff full-range calculation is logical.  A dedicated
+   negative-lstart case covers the distinction.
+
+The final truncate artifact also carries compile-time bindgen probes for page
+and folio sizes/alignment, mapping/index/mapcount/refcount/large-folio offsets,
+page-flag bit numbers, and AS flag bit numbers.  The truncate differential
+harness is new wave-14a work, not inherited.  Neither final artifact contains a
+rust_helper_* boundary, kernel C fallback, compatibility wrapper, panic edge,
+or object-level transcription blob.  Migration-tree mm/folio_rust.rs and
+mm/truncate_rust.rs are byte-identical copies of the canonical artifacts;
+hashes are in integrate-meta.txt.
+
+ACTIVE-CONFIGURATION COMPOSITION — mm/folio
+
+The port implements the complete upstream folio translation unit for the
+active configuration: folio order/nr_pages/mapcount/refcount composition,
+folio_expected_ref_count including page-type underflow handling, LRU selection,
+mlock/unevictable composition, VMA VM_LOCKED/VM_SPECIAL selection, list
+validation and poisoning, batch add/move drains, activate/deactivate/lazyfree
+state transitions, rotate/move-tail helpers, per-cpu drain and drain-all
+generation protocol, cache disable/drain-for-folio state machine, encoded-page
+release walking, batch release, exceptional filtering, and all six exports.
+
+Validated configuration facts include CONFIG_SMP=y, CONFIG_MMU=y,
+CONFIG_PREEMPT_COUNT=y, CONFIG_PREEMPTION=y, CONFIG_PREEMPT_LAZY=y,
+CONFIG_DEBUG_LIST=y, and CONFIG_XARRAY_MULTI=y.  MEMCG, NUMA,
+SHUFFLE_PAGE_ALLOCATOR, COMPACTION, TRANSPARENT_HUGEPAGE, LRU_GEN, CONFIG_BUG,
+VM_EVENT_COUNTERS, swap, hugetlb, ZONE_DEVICE, HIGHMEM, and DEBUG_VM arms are
+inactive.  Compile-time layout probes now cover the most ABI-sensitive facts:
+64-byte struct page, 256-byte/16-aligned struct folio, mapping at 0x18,
+mapcount 0x30, refcount 0x34, large order 0x40, large mapcount 0x50, mlock
+count at absolute 0x10, folio_batch layout, six 256-byte per-cpu batch slots,
+workqueue object layout, lruvec offsets, NR_CPUS=2, and the exact page-flag /
+mapping / VMA / LRU constants used by the machine code.
+
+Percpu composition is genuine rather than simulated: lru_add_drain_work is at
+section offset zero and cpu_fbatches at offset 0x20 in a 0x620-byte
+.data..percpu section with alignment 32.  Static storage composition matches
+the oracle: exported lru_disable_count at BSS offset zero, has_work.0 at 8,
+lock.1 at 0x10, lru_drain_gen.2 at 0x28, total size 0x2c.  The final .bss
+section maximum alignment is 16 exactly as the oracle; this is object layout
+metadata, not a behavioral change.
+
+ACTIVE-CONFIGURATION COMPOSITION — mm/truncate
+
+The port implements the complete upstream truncation/invalidation translation
+unit: shadow-entry iteration and removal, exceptional batch compaction,
+folio_invalidate, cleanup ordering, partial-folio range arithmetic and lowmem
+zeroing, full/partial inode-page truncation, final inode teardown,
+mapping_try_invalidate/invalidate_mapping_pages, launder/unmap/forced
+invalidation, invalidate_inode_pages2*, pagecache extension zeroing, and the
+truncate_pagecache/truncate_setsize/truncate_pagecache_range wrappers.
+
+The active configuration has MMU and XARRAY_MULTI enabled; SHMEM, FS_DAX,
+TRANSPARENT_HUGEPAGE, HIGHMEM, SWAP, MEMCG, and CONFIG_BUG diagnostics are
+absent.  Thus shmem_mapping and dax_mapping are constant false, folio_split is
+constant -EINVAL, cond_resched has no externally visible action in this
+non-dynamic-preemption configuration, DAX exceptional invalidation is absent,
+and x86 dcache/kunmap operations have no runtime action.  The remaining active
+BUG_ON sites lower to UD2 and are not hidden or replaced by recoverable Rust
+behavior.
+
+The implementation models the xarray inline fast path exactly rather than
+replacing xarray: xas_find/xas_store and the underlying tree remain externs,
+while xa_state layout, XAS_RESTART, xa_node shift/offset/slot layout, internal
+encoding, index/offset advancement, null scanning, and fallback conditions are
+oracle-visible inline composition.  zero_user_segments uses the active
+SPARSEMEM_VMEMMAP/page-offset conversion and inline rep-stosb zeroing.
+
+EXPORT METADATA, INTERFACE, AND BINDING CLASSES
+
+Standalone warning-free rustc compiles pass for both artifacts
+(compile-folio.log, compile-truncate.log).  Oracle interface comparison is
+MATCH for both standalone and both final integrated objects: no missing or
+extra semantic defined symbols, no missing or extra semantic undefined
+symbols, no binding mismatches, and zero rust_helper contamination.  See the
+four interface-*.json files and interface-detail.txt.
+
+mm/folio has exactly six .export_symbol relocation records in upstream order:
+__folio_put, folio_mark_accessed, folio_add_lru, folios_put_refs,
+release_pages, __folio_batch_release.  Relocation offsets/types and the full
+96-byte section image match exactly.
+
+mm/truncate has exactly twelve records in upstream order: folio_invalidate,
+generic_error_remove_folio, truncate_inode_pages_range, truncate_inode_pages,
+truncate_inode_pages_final, invalidate_mapping_pages,
+invalidate_inode_pages2_range, invalidate_inode_pages2, truncate_pagecache,
+truncate_setsize, pagecache_isize_extended, truncate_pagecache_range.  GPL
+markers occur in the same records, relocation offsets/types match, and the
+full 192-byte section image is byte-identical.
+
+Oracle-local exact-name helpers are localized in integrated objects.  The
+folio list contains 18 symbols including __folio_batch_add_and_move,
+folio_batch_move_lru, folio_expected_ref_count, folio_nr_pages, folio_order,
+and list_del.  The truncate list contains 11 symbols including
+clear_shadow_entries, compound_order, folio_mapped, folio_needs_release,
+folio_nr_pages, folio_put, xas_next_entry, and
+zero_user_segments.constprop.0.  The final integrated binding classes match
+the oracle exactly; see localize-meta.txt and integrated-objects.json.
+Compiler-generated .discard.addressable uniqueness records in the C oracle
+are dead link-discarded metadata and are intentionally not reproduced.
+
+HOST DIFFERENTIAL COVERAGE
+
+mm/folio: 6,207 comparisons, zero failures.  The inherited but reviewed
+oracle-co-linked harness executes exact machine code from both objects against
+controlled LRU/percpu/workqueue state.  Coverage includes small/large and
+unevictable LRU addition, full batches, mark-accessed matrices,
+rotate/move-tail, deactivate/lazyfree variants, prepopulated drain ordering,
+folios_put_refs matrices, encoded-page release, large/LRU __folio_put,
+exceptional removal, CPU1 drains, cache disable/drain, VMA selection, zone
+drain, batch release, disabled-LRU immediate paths, preempt scheduling,
+expected-refcount matrices, dead-folio freeze, batch boundary 31/32,
+predrained batches, drain-generation fast paths, online-mask selection, null
+workqueue, and drain-state transitions.
+
+mm/truncate: 5,480 comparisons, zero failures across 52 cases.  The new
+oracle-co-linked harness executes exact machine code against controlled
+xarray/page-cache/folio/inode/aops/content-memory state and compares ordered
+extern events plus final flags, mappings, indices, refcounts, xentries,
+mapping flags, inode state, and content hashes.  Coverage includes null and
+ranged folio_invalidate; full cleanup dirty/private/mapped ordering; mapping
+mismatch and memory-failure modes; small/order-1/order-2 partial zeroing and
+cross-page ranges; inaccessible mappings; dirty/writeback transitions; large
+unsplit handling; mapping mutation by invalidate; eviction refcount/private/
+large/dirty/writeback/release-failure matrices; simple, exceptional-low,
+exceptional-high, order-1 exceptional, batch-31, partial-boundary, large-full,
+large-partial, EOF, negative-lstart, and final truncation; nonblocking invalidation
+and failure counting; forced unmap invalidation with launder/release/dirty/
+mapping/shrinkable-head matrices; invalidate_inode_pages2 simple, replacement,
+busy, exceptional, and writeback/launder paths; pagecache extension block-size
+and dirty/mkclean/not-cached/early-return matrices; and the three public
+truncate wrapper arithmetic/order paths.
+
+Harness sensitivity was verified with one-regression mutants.  The stale
+mapping mutant fails exactly partial_mapping_transition; the AS_EXITING mask
+mutant fails truncate_final and truncate_final_empty; the logical-lstart-shift
+mutant fails truncate_range_negative_lstart.  Details are in
+truncate-mutation-sensitivity.txt.  This demonstrates that the zero-failure
+result is not vacuous for the inherited defect classes.
+
+The truncate harness necessarily models cross-unit externs.  It is not a
+replacement for the real xarray/filemap/writeback subsystems; rather, it is a
+controlled co-execution environment for proving that both objects make the
+same extern calls in the same order with the same state.  Integrated boot and
+stress then exercise the composition with the real subsystems.
+
+INTEGRATED VALIDATION
+
+The final localized kernel build completed rc 0 and produced bzImage
+sha256 5110adb66be13d79172448547fbdb9c5f42868ad7f7d0eaf373594900d31113c.
+mm/built-in.a contains mm/folio_rust.o and mm/truncate_rust.o and not the
+upstream objects; System.map contains the expected public/exported symbols
+(link-membership-evidence.txt).  Integrated object interface comparisons are
+MATCH for both units.
+
+Population boot validation passed with both initramfs markers, 88 top-level
+KUnit suites, 651 pass / 0 fail / 7 skip / 658 total, and zero panic, BUG,
+WARNING, Oops, not-ok, Call Trace, RIP, or general-protection patterns
+(boot-final.audit).  Quick SMP2 stress passed rc 0 in 32 seconds
+(stress-quick.audit): 11 tests started, 10 unique tests passed, 4
+environment-dependent skips, zero failures, two activated CPUs, clean
+shutdown, zero kernel-anomaly lines, and the same canonical 88/651/0/7/658
+KUnit population inside the stress boot.
+
+MEMORY ORDERING
+
+memory-ordering-review.txt documents exact atomic widths and flag use,
+lock nesting, RCU/preempt composition, drain-generation barriers, weakly
+ordered cache state, writeback/invalidate ordering, xarray/host lock order,
+and the reasons no ordering was strengthened or weakened.  The principal
+ordering-sensitive defects in inherited truncate were corrected before
+integration.
+
+REPRESENTATION-ONLY DIFFERENCES
+
+GCC and Rust make different instruction scheduling, inlining, clone, local
+symbol metadata, and branch-layout choices.  Defined-symbol counts therefore
+differ (55/49 folio and 52/40 truncate) even though every semantic defined
+and undefined symbol matches after documented compiler-noise filtering.  The
+dead .discard.addressable records are absent by design.  Tail-call spelling
+through a wrapper can differ when the wrapper only supplies a constant; the
+same semantic call and arguments occur.  The residual zero_user_segments
+flush loop in GCC reads metadata but performs no externally visible action in
+this x86 configuration; Rust omits that empty-operation loop.  Strict
+byteverify therefore reports the expected representation classes:
+missing dead `.discard.addressable` metadata, `.text` size differences, and
+relocation-count differences (folio 5,355 versus 5,785 text bytes and 141
+versus 193 relocations; truncate 3,711 versus 4,328 text bytes and 109 versus
+128 relocations).  byteverify-classification.txt accounts for those counts
+exactly as dead metadata, internal-call relocation spelling, inlining/layout,
+address materialization, and duplicated call sites to the same extern surface.
+These are representation adjudications, not semantic exceptions.  Neither unit
+is claimed byte-identical text; both are genuine source-level semantic ports.
+
+LIMITS
+
+Validation is for the active x86-64 Linux 7.3.7 configuration.  Alternate
+configs — including SHMEM/FS_DAX/THP/HIGHMEM/SWAP/MEMCG/CONFIG_BUG details,
+NUMA, LRU_GEN, VM event counters, hugetlb, ZONE_DEVICE, lockdep/debug-mm,
+PREEMPT_RT, more than two CPUs, and non-x86 architectures — are outside the
+claimed scope.  Formal data-race proof, broad production workloads, device
+fault-injection diversity, long soak coverage, and performance parity are
+also outside scope.  Quick SMP2 stress is integrated runtime evidence but not
+a substitute for those missing claims.

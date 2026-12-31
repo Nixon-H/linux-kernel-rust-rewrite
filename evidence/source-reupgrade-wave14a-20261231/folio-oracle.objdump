@@ -1,0 +1,1694 @@
+
+/home/nixon/kernel-build-env/build/mm/folio.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <folio_order>:
+       0:	mov    (%rdi),%rdx
+       3:	xor    %eax,%eax
+       5:	and    $0x40,%dl
+       8:	je     e <folio_order+0xe>
+       a:	movzbl 0x40(%rdi),%eax
+       e:	ret
+       f:	nop
+
+0000000000000010 <folio_nr_pages>:
+      10:	mov    (%rdi),%rdx
+      13:	mov    $0x1,%eax
+      18:	and    $0x40,%dl
+      1b:	je     24 <folio_nr_pages+0x14>
+      1d:	movzbl 0x40(%rdi),%ecx
+      21:	shl    %cl,%rax
+      24:	ret
+      25:	data16 cs nopw 0x0(%rax,%rax,1)
+
+0000000000000030 <__rcu_read_unlock>:
+      30:	decq   %gs:0x0(%rip)        # 38 <__rcu_read_unlock+0x8>
+			34: R_X86_64_PC32	__preempt_count-0x4
+      38:	jne    3f <__rcu_read_unlock+0xf>
+      3a:	call   3f <__rcu_read_unlock+0xf>
+			3b: R_X86_64_PLT32	preempt_schedule_thunk-0x4
+      3f:	ret
+
+0000000000000040 <list_del>:
+      40:	push   %rbx
+      41:	mov    %rdi,%rbx
+      44:	call   49 <list_del+0x9>
+			45: R_X86_64_PLT32	__list_del_entry_valid_or_report-0x4
+      49:	test   %al,%al
+      4b:	je     5b <list_del+0x1b>
+      4d:	mov    (%rbx),%rdx
+      50:	mov    0x8(%rbx),%rax
+      54:	mov    %rax,0x8(%rdx)
+      58:	mov    %rdx,(%rax)
+      5b:	movabs $0xdead000000000100,%rax
+      65:	mov    %rax,(%rbx)
+      68:	add    $0x22,%rax
+      6c:	mov    %rax,0x8(%rbx)
+      70:	pop    %rbx
+      71:	ret
+      72:	data16 cs nopw 0x0(%rax,%rax,1)
+      7d:	nopl   (%rax)
+
+0000000000000080 <mod_lruvec_state>:
+      80:	movslq %edx,%rdx
+      83:	sub    $0xf80,%rdi
+      8a:	jmp    8f <mod_lruvec_state+0xf>
+			8b: R_X86_64_PLT32	mod_node_page_state-0x4
+      8f:	nop
+
+0000000000000090 <lru_add>:
+      90:	endbr64
+      94:	push   %r14
+      96:	push   %r13
+      98:	push   %r12
+      9a:	push   %rbp
+      9b:	mov    %rdi,%rbp
+      9e:	push   %rbx
+      9f:	mov    %rsi,%rbx
+      a2:	lock btrq $0x12,(%rsi)
+      a8:	mov    %rsi,%rdi
+      ab:	call   10 <folio_nr_pages>
+      b0:	incq   %gs:0x0(%rip)        # b8 <lru_add+0x28>
+			b4: R_X86_64_PC32	__preempt_count-0x4
+      b8:	call   bd <lru_add+0x2d>
+			b9: R_X86_64_PLT32	folio_mapping-0x4
+      bd:	test   %rax,%rax
+      c0:	je     ca <lru_add+0x3a>
+      c2:	mov    0x68(%rax),%rax
+      c6:	test   $0x8,%al
+      c8:	jne    d3 <lru_add+0x43>
+      ca:	mov    (%rbx),%rax
+      cd:	bt     $0x14,%eax
+      d1:	jae    e9 <lru_add+0x59>
+      d3:	call   30 <__rcu_read_unlock>
+      d8:	lock andb $0xfe,0x1(%rbx)
+      dd:	lock orb $0x4,0x2(%rbx)
+      e2:	xor    %eax,%eax
+      e4:	mov    %eax,0x10(%rbx)
+      e7:	jmp    ee <lru_add+0x5e>
+      e9:	call   30 <__rcu_read_unlock>
+      ee:	mov    (%rbx),%rax
+      f1:	mov    $0x4,%r12d
+      f7:	bt     $0x12,%eax
+      fb:	jb     11b <lru_add+0x8b>
+      fd:	mov    (%rbx),%rax
+     100:	mov    (%rbx),%rdx
+     103:	shr    $0x11,%rax
+     107:	shr    $0x8,%rdx
+     10b:	and    $0x1,%eax
+     10e:	and    $0x1,%edx
+     111:	xor    $0x1,%eax
+     114:	movzbl %al,%eax
+     117:	lea    (%rdx,%rax,2),%r12d
+     11b:	mov    %rbx,%rdi
+     11e:	mov    %r12d,%esi
+     121:	call   10 <folio_nr_pages>
+     126:	mov    (%rbx),%r13
+     129:	mov    %rbp,%rdi
+     12c:	mov    %rax,%r14
+     12f:	mov    %eax,%edx
+     131:	call   80 <mod_lruvec_state>
+     136:	shr    $0x3e,%r13
+     13a:	lea    0x2(%r12),%esi
+     13f:	mov    %r14,%rdx
+     142:	imul   $0x4c0,%r13,%r13
+     149:	lea    -0xf80(%rbp,%r13,1),%rdi
+     151:	call   156 <lru_add+0xc6>
+			152: R_X86_64_PLT32	__mod_zone_page_state-0x4
+     156:	cmp    $0x4,%r12d
+     15a:	je     18d <lru_add+0xfd>
+     15c:	shl    $0x4,%r12
+     160:	add    %r12,%rbp
+     163:	lea    0x8(%rbx),%r12
+     167:	mov    0x0(%rbp),%r13
+     16b:	mov    %rbp,%rsi
+     16e:	mov    %r12,%rdi
+     171:	mov    %r13,%rdx
+     174:	call   179 <lru_add+0xe9>
+			175: R_X86_64_PLT32	__list_add_valid_or_report-0x4
+     179:	test   %al,%al
+     17b:	je     18d <lru_add+0xfd>
+     17d:	mov    %r12,0x8(%r13)
+     181:	mov    %r13,0x8(%rbx)
+     185:	mov    %rbp,0x10(%rbx)
+     189:	mov    %r12,0x0(%rbp)
+     18d:	pop    %rbx
+     18e:	pop    %rbp
+     18f:	pop    %r12
+     191:	pop    %r13
+     193:	pop    %r14
+     195:	ret
+     196:	cs nopw 0x0(%rax,%rax,1)
+
+00000000000001a0 <lru_move_tail>:
+     1a0:	endbr64
+     1a4:	mov    (%rsi),%rax
+     1a7:	bt     $0x12,%eax
+     1ab:	jb     2e7 <lru_move_tail+0x147>
+     1b1:	push   %r15
+     1b3:	push   %r14
+     1b5:	mov    %rsi,%r14
+     1b8:	push   %r13
+     1ba:	lea    0x8(%rsi),%r13
+     1be:	push   %r12
+     1c0:	mov    $0x4,%r12d
+     1c6:	push   %rbp
+     1c7:	push   %rbx
+     1c8:	mov    %rdi,%rbx
+     1cb:	push   %rdx
+     1cc:	mov    (%rsi),%rax
+     1cf:	bt     $0x12,%eax
+     1d3:	jb     1fb <lru_move_tail+0x5b>
+     1d5:	mov    (%rsi),%rax
+     1d8:	mov    (%rsi),%rdx
+     1db:	mov    %r13,%rdi
+     1de:	shr    $0x11,%rax
+     1e2:	shr    $0x8,%rdx
+     1e6:	and    $0x1,%eax
+     1e9:	and    $0x1,%edx
+     1ec:	xor    $0x1,%eax
+     1ef:	movzbl %al,%eax
+     1f2:	lea    (%rdx,%rax,2),%r12d
+     1f6:	call   40 <list_del>
+     1fb:	mov    %r14,%rdi
+     1fe:	mov    %r12d,%esi
+     201:	call   10 <folio_nr_pages>
+     206:	mov    (%r14),%rbp
+     209:	mov    %rbx,%rdi
+     20c:	neg    %rax
+     20f:	mov    %eax,%edx
+     211:	shr    $0x3e,%rbp
+     215:	mov    %rax,%r15
+     218:	call   80 <mod_lruvec_state>
+     21d:	imul   $0x4c0,%rbp,%rdi
+     224:	lea    0x2(%r12),%esi
+     229:	mov    %r15,%rdx
+     22c:	lea    -0xf80(%rbx),%rax
+     233:	mov    %rax,(%rsp)
+     237:	add    %rax,%rdi
+     23a:	call   23f <lru_move_tail+0x9f>
+			23b: R_X86_64_PLT32	__mod_zone_page_state-0x4
+     23f:	lock andb $0xfe,0x1(%r14)
+     245:	mov    (%r14),%rax
+     248:	mov    $0x4,%ebp
+     24d:	bt     $0x12,%eax
+     251:	jb     270 <lru_move_tail+0xd0>
+     253:	mov    (%r14),%rax
+     256:	mov    (%r14),%rdx
+     259:	shr    $0x11,%rax
+     25d:	shr    $0x8,%rdx
+     261:	and    $0x1,%eax
+     264:	and    $0x1,%edx
+     267:	xor    $0x1,%eax
+     26a:	movzbl %al,%eax
+     26d:	lea    (%rdx,%rax,2),%ebp
+     270:	mov    %r14,%rdi
+     273:	mov    %ebp,%esi
+     275:	call   10 <folio_nr_pages>
+     27a:	mov    (%r14),%r12
+     27d:	mov    %rbx,%rdi
+     280:	mov    %eax,%edx
+     282:	mov    %rax,%r15
+     285:	call   80 <mod_lruvec_state>
+     28a:	shr    $0x3e,%r12
+     28e:	mov    (%rsp),%rdi
+     292:	lea    0x2(%rbp),%esi
+     295:	imul   $0x4c0,%r12,%r12
+     29c:	shl    $0x4,%rbp
+     2a0:	mov    %r15,%rdx
+     2a3:	add    %rbp,%rbx
+     2a6:	add    %r12,%rdi
+     2a9:	call   2ae <lru_move_tail+0x10e>
+			2aa: R_X86_64_PLT32	__mod_zone_page_state-0x4
+     2ae:	mov    0x8(%rbx),%rbp
+     2b2:	mov    %rbx,%rdx
+     2b5:	mov    %r13,%rdi
+     2b8:	mov    %rbp,%rsi
+     2bb:	call   2c0 <lru_move_tail+0x120>
+			2bc: R_X86_64_PLT32	__list_add_valid_or_report-0x4
+     2c0:	test   %al,%al
+     2c2:	je     2d4 <lru_move_tail+0x134>
+     2c4:	mov    %r13,0x8(%rbx)
+     2c8:	mov    %rbx,0x8(%r14)
+     2cc:	mov    %rbp,0x10(%r14)
+     2d0:	mov    %r13,0x0(%rbp)
+     2d4:	pop    %rax
+     2d5:	mov    %r14,%rdi
+     2d8:	pop    %rbx
+     2d9:	pop    %rbp
+     2da:	pop    %r12
+     2dc:	pop    %r13
+     2de:	pop    %r14
+     2e0:	pop    %r15
+     2e2:	jmp    10 <folio_nr_pages>
+     2e7:	ret
+     2e8:	nopl   0x0(%rax,%rax,1)
+
+00000000000002f0 <lru_activate>:
+     2f0:	endbr64
+     2f4:	push   %r15
+     2f6:	push   %r14
+     2f8:	push   %r13
+     2fa:	push   %r12
+     2fc:	push   %rbp
+     2fd:	mov    %rdi,%rbp
+     300:	mov    %rsi,%rdi
+     303:	push   %rbx
+     304:	call   10 <folio_nr_pages>
+     309:	mov    (%rsi),%rax
+     30c:	bt     $0x8,%eax
+     310:	jb     43c <lru_activate+0x14c>
+     316:	mov    (%rsi),%rax
+     319:	mov    %rsi,%rbx
+     31c:	bt     $0x12,%eax
+     320:	jb     43c <lru_activate+0x14c>
+     326:	mov    (%rsi),%rax
+     329:	mov    $0x4,%r15d
+     32f:	bt     $0x12,%eax
+     333:	jb     35c <lru_activate+0x6c>
+     335:	mov    (%rsi),%rax
+     338:	mov    (%rsi),%rdx
+     33b:	lea    0x8(%rsi),%rdi
+     33f:	shr    $0x11,%rax
+     343:	shr    $0x8,%rdx
+     347:	and    $0x1,%eax
+     34a:	and    $0x1,%edx
+     34d:	xor    $0x1,%eax
+     350:	movzbl %al,%eax
+     353:	lea    (%rdx,%rax,2),%r15d
+     357:	call   40 <list_del>
+     35c:	mov    %rbx,%rdi
+     35f:	mov    %r15d,%esi
+     362:	lea    -0xf80(%rbp),%r13
+     369:	call   10 <folio_nr_pages>
+     36e:	mov    (%rbx),%r12
+     371:	mov    %rbp,%rdi
+     374:	neg    %rax
+     377:	mov    %eax,%edx
+     379:	shr    $0x3e,%r12
+     37d:	mov    %rax,%r14
+     380:	call   80 <mod_lruvec_state>
+     385:	imul   $0x4c0,%r12,%rdi
+     38c:	lea    0x2(%r15),%esi
+     390:	mov    %r14,%rdx
+     393:	add    %r13,%rdi
+     396:	call   39b <lru_activate+0xab>
+			397: R_X86_64_PLT32	__mod_zone_page_state-0x4
+     39b:	lock orb $0x1,0x1(%rbx)
+     3a0:	mov    (%rbx),%rax
+     3a3:	mov    $0x4,%r12d
+     3a9:	bt     $0x12,%eax
+     3ad:	jb     3cd <lru_activate+0xdd>
+     3af:	mov    (%rbx),%rax
+     3b2:	mov    (%rbx),%rdx
+     3b5:	shr    $0x11,%rax
+     3b9:	shr    $0x8,%rdx
+     3bd:	and    $0x1,%eax
+     3c0:	and    $0x1,%edx
+     3c3:	xor    $0x1,%eax
+     3c6:	movzbl %al,%eax
+     3c9:	lea    (%rdx,%rax,2),%r12d
+     3cd:	mov    %rbx,%rdi
+     3d0:	mov    %r12d,%esi
+     3d3:	call   10 <folio_nr_pages>
+     3d8:	mov    (%rbx),%r14
+     3db:	mov    %rbp,%rdi
+     3de:	mov    %rax,%r15
+     3e1:	mov    %eax,%edx
+     3e3:	call   80 <mod_lruvec_state>
+     3e8:	shr    $0x3e,%r14
+     3ec:	lea    0x2(%r12),%esi
+     3f1:	mov    %r15,%rdx
+     3f4:	imul   $0x4c0,%r14,%r14
+     3fb:	lea    0x0(%r13,%r14,1),%rdi
+     400:	call   405 <lru_activate+0x115>
+			401: R_X86_64_PLT32	__mod_zone_page_state-0x4
+     405:	cmp    $0x4,%r12d
+     409:	je     43c <lru_activate+0x14c>
+     40b:	shl    $0x4,%r12
+     40f:	add    %r12,%rbp
+     412:	lea    0x8(%rbx),%r12
+     416:	mov    0x0(%rbp),%r13
+     41a:	mov    %rbp,%rsi
+     41d:	mov    %r12,%rdi
+     420:	mov    %r13,%rdx
+     423:	call   428 <lru_activate+0x138>
+			424: R_X86_64_PLT32	__list_add_valid_or_report-0x4
+     428:	test   %al,%al
+     42a:	je     43c <lru_activate+0x14c>
+     42c:	mov    %r12,0x8(%r13)
+     430:	mov    %r13,0x8(%rbx)
+     434:	mov    %rbp,0x10(%rbx)
+     438:	mov    %r12,0x0(%rbp)
+     43c:	pop    %rbx
+     43d:	pop    %rbp
+     43e:	pop    %r12
+     440:	pop    %r13
+     442:	pop    %r14
+     444:	pop    %r15
+     446:	ret
+     447:	nopw   0x0(%rax,%rax,1)
+
+0000000000000450 <lru_lazyfree>:
+     450:	endbr64
+     454:	push   %r15
+     456:	push   %r14
+     458:	push   %r13
+     45a:	push   %r12
+     45c:	push   %rbp
+     45d:	mov    %rdi,%rbp
+     460:	mov    %rsi,%rdi
+     463:	push   %rbx
+     464:	call   10 <folio_nr_pages>
+     469:	testb  $0x1,0x18(%rsi)
+     46d:	je     5af <lru_lazyfree+0x15f>
+     473:	mov    (%rsi),%rax
+     476:	mov    %rsi,%rbx
+     479:	bt     $0x11,%eax
+     47d:	jae    5af <lru_lazyfree+0x15f>
+     483:	mov    (%rsi),%rax
+     486:	bt     $0x12,%eax
+     48a:	jb     5af <lru_lazyfree+0x15f>
+     490:	mov    (%rsi),%rax
+     493:	mov    $0x4,%r15d
+     499:	bt     $0x12,%eax
+     49d:	jb     4c6 <lru_lazyfree+0x76>
+     49f:	mov    (%rsi),%rax
+     4a2:	mov    (%rsi),%rdx
+     4a5:	lea    0x8(%rsi),%rdi
+     4a9:	shr    $0x11,%rax
+     4ad:	shr    $0x8,%rdx
+     4b1:	and    $0x1,%eax
+     4b4:	and    $0x1,%edx
+     4b7:	xor    $0x1,%eax
+     4ba:	movzbl %al,%eax
+     4bd:	lea    (%rdx,%rax,2),%r15d
+     4c1:	call   40 <list_del>
+     4c6:	mov    %rbx,%rdi
+     4c9:	mov    %r15d,%esi
+     4cc:	lea    -0xf80(%rbp),%r13
+     4d3:	call   10 <folio_nr_pages>
+     4d8:	mov    (%rbx),%r12
+     4db:	mov    %rbp,%rdi
+     4de:	neg    %rax
+     4e1:	mov    %eax,%edx
+     4e3:	shr    $0x3e,%r12
+     4e7:	mov    %rax,%r14
+     4ea:	call   80 <mod_lruvec_state>
+     4ef:	imul   $0x4c0,%r12,%rdi
+     4f6:	lea    0x2(%r15),%esi
+     4fa:	mov    %r14,%rdx
+     4fd:	add    %r13,%rdi
+     500:	call   505 <lru_lazyfree+0xb5>
+			501: R_X86_64_PLT32	__mod_zone_page_state-0x4
+     505:	lock andb $0xfe,0x1(%rbx)
+     50a:	lock andb $0xfb,(%rbx)
+     50e:	lock andb $0xfd,0x2(%rbx)
+     513:	mov    (%rbx),%rax
+     516:	mov    $0x4,%r12d
+     51c:	bt     $0x12,%eax
+     520:	jb     540 <lru_lazyfree+0xf0>
+     522:	mov    (%rbx),%rax
+     525:	mov    (%rbx),%rdx
+     528:	shr    $0x11,%rax
+     52c:	shr    $0x8,%rdx
+     530:	and    $0x1,%eax
+     533:	and    $0x1,%edx
+     536:	xor    $0x1,%eax
+     539:	movzbl %al,%eax
+     53c:	lea    (%rdx,%rax,2),%r12d
+     540:	mov    %rbx,%rdi
+     543:	mov    %r12d,%esi
+     546:	call   10 <folio_nr_pages>
+     54b:	mov    (%rbx),%r14
+     54e:	mov    %rbp,%rdi
+     551:	mov    %rax,%r15
+     554:	mov    %eax,%edx
+     556:	call   80 <mod_lruvec_state>
+     55b:	shr    $0x3e,%r14
+     55f:	lea    0x2(%r12),%esi
+     564:	mov    %r15,%rdx
+     567:	imul   $0x4c0,%r14,%r14
+     56e:	lea    0x0(%r13,%r14,1),%rdi
+     573:	call   578 <lru_lazyfree+0x128>
+			574: R_X86_64_PLT32	__mod_zone_page_state-0x4
+     578:	cmp    $0x4,%r12d
+     57c:	je     5af <lru_lazyfree+0x15f>
+     57e:	shl    $0x4,%r12
+     582:	add    %r12,%rbp
+     585:	lea    0x8(%rbx),%r12
+     589:	mov    0x0(%rbp),%r13
+     58d:	mov    %rbp,%rsi
+     590:	mov    %r12,%rdi
+     593:	mov    %r13,%rdx
+     596:	call   59b <lru_lazyfree+0x14b>
+			597: R_X86_64_PLT32	__list_add_valid_or_report-0x4
+     59b:	test   %al,%al
+     59d:	je     5af <lru_lazyfree+0x15f>
+     59f:	mov    %r12,0x8(%r13)
+     5a3:	mov    %r13,0x8(%rbx)
+     5a7:	mov    %rbp,0x10(%rbx)
+     5ab:	mov    %r12,0x0(%rbp)
+     5af:	pop    %rbx
+     5b0:	pop    %rbp
+     5b1:	pop    %r12
+     5b3:	pop    %r13
+     5b5:	pop    %r14
+     5b7:	pop    %r15
+     5b9:	ret
+     5ba:	nopw   0x0(%rax,%rax,1)
+
+00000000000005c0 <lru_deactivate>:
+     5c0:	endbr64
+     5c4:	push   %r15
+     5c6:	push   %r14
+     5c8:	push   %r13
+     5ca:	push   %r12
+     5cc:	push   %rbp
+     5cd:	mov    %rdi,%rbp
+     5d0:	mov    %rsi,%rdi
+     5d3:	push   %rbx
+     5d4:	call   10 <folio_nr_pages>
+     5d9:	mov    (%rsi),%rax
+     5dc:	bt     $0x12,%eax
+     5e0:	jb     710 <lru_deactivate+0x150>
+     5e6:	mov    (%rsi),%rax
+     5e9:	mov    %rsi,%rbx
+     5ec:	bt     $0x8,%eax
+     5f0:	jae    710 <lru_deactivate+0x150>
+     5f6:	mov    (%rsi),%rax
+     5f9:	mov    $0x4,%r15d
+     5ff:	bt     $0x12,%eax
+     603:	jb     62c <lru_deactivate+0x6c>
+     605:	mov    (%rsi),%rax
+     608:	mov    (%rsi),%rdx
+     60b:	lea    0x8(%rsi),%rdi
+     60f:	shr    $0x11,%rax
+     613:	shr    $0x8,%rdx
+     617:	and    $0x1,%eax
+     61a:	and    $0x1,%edx
+     61d:	xor    $0x1,%eax
+     620:	movzbl %al,%eax
+     623:	lea    (%rdx,%rax,2),%r15d
+     627:	call   40 <list_del>
+     62c:	mov    %rbx,%rdi
+     62f:	mov    %r15d,%esi
+     632:	lea    -0xf80(%rbp),%r13
+     639:	call   10 <folio_nr_pages>
+     63e:	mov    (%rbx),%r12
+     641:	mov    %rbp,%rdi
+     644:	neg    %rax
+     647:	mov    %eax,%edx
+     649:	shr    $0x3e,%r12
+     64d:	mov    %rax,%r14
+     650:	call   80 <mod_lruvec_state>
+     655:	imul   $0x4c0,%r12,%rdi
+     65c:	lea    0x2(%r15),%esi
+     660:	mov    %r14,%rdx
+     663:	add    %r13,%rdi
+     666:	call   66b <lru_deactivate+0xab>
+			667: R_X86_64_PLT32	__mod_zone_page_state-0x4
+     66b:	lock andb $0xfe,0x1(%rbx)
+     670:	lock andb $0xfb,(%rbx)
+     674:	mov    (%rbx),%rax
+     677:	mov    $0x4,%r12d
+     67d:	bt     $0x12,%eax
+     681:	jb     6a1 <lru_deactivate+0xe1>
+     683:	mov    (%rbx),%rax
+     686:	mov    (%rbx),%rdx
+     689:	shr    $0x11,%rax
+     68d:	shr    $0x8,%rdx
+     691:	and    $0x1,%eax
+     694:	and    $0x1,%edx
+     697:	xor    $0x1,%eax
+     69a:	movzbl %al,%eax
+     69d:	lea    (%rdx,%rax,2),%r12d
+     6a1:	mov    %rbx,%rdi
+     6a4:	mov    %r12d,%esi
+     6a7:	call   10 <folio_nr_pages>
+     6ac:	mov    (%rbx),%r14
+     6af:	mov    %rbp,%rdi
+     6b2:	mov    %rax,%r15
+     6b5:	mov    %eax,%edx
+     6b7:	call   80 <mod_lruvec_state>
+     6bc:	shr    $0x3e,%r14
+     6c0:	lea    0x2(%r12),%esi
+     6c5:	mov    %r15,%rdx
+     6c8:	imul   $0x4c0,%r14,%r14
+     6cf:	lea    0x0(%r13,%r14,1),%rdi
+     6d4:	call   6d9 <lru_deactivate+0x119>
+			6d5: R_X86_64_PLT32	__mod_zone_page_state-0x4
+     6d9:	cmp    $0x4,%r12d
+     6dd:	je     710 <lru_deactivate+0x150>
+     6df:	shl    $0x4,%r12
+     6e3:	add    %r12,%rbp
+     6e6:	lea    0x8(%rbx),%r12
+     6ea:	mov    0x0(%rbp),%r13
+     6ee:	mov    %rbp,%rsi
+     6f1:	mov    %r12,%rdi
+     6f4:	mov    %r13,%rdx
+     6f7:	call   6fc <lru_deactivate+0x13c>
+			6f8: R_X86_64_PLT32	__list_add_valid_or_report-0x4
+     6fc:	test   %al,%al
+     6fe:	je     710 <lru_deactivate+0x150>
+     700:	mov    %r12,0x8(%r13)
+     704:	mov    %r13,0x8(%rbx)
+     708:	mov    %rbp,0x10(%rbx)
+     70c:	mov    %r12,0x0(%rbp)
+     710:	pop    %rbx
+     711:	pop    %rbp
+     712:	pop    %r12
+     714:	pop    %r13
+     716:	pop    %r14
+     718:	pop    %r15
+     71a:	ret
+     71b:	nopl   0x0(%rax,%rax,1)
+
+0000000000000720 <__page_cache_release>:
+     720:	mov    (%rdi),%rax
+     723:	test   $0x20,%al
+     725:	je     823 <__page_cache_release+0x103>
+     72b:	push   %r14
+     72d:	push   %r13
+     72f:	mov    %rdx,%r13
+     732:	push   %r12
+     734:	mov    %rsi,%r12
+     737:	push   %rbp
+     738:	push   %rbx
+     739:	mov    (%rsi),%rbp
+     73c:	mov    %rdi,%rbx
+     73f:	test   %rbp,%rbp
+     742:	je     75e <__page_cache_release+0x3e>
+     744:	cmp    $0x0,%rbp
+			747: R_X86_64_32S	contig_page_data+0xf80
+     74b:	je     785 <__page_cache_release+0x65>
+     74d:	mov    (%rdx),%rsi
+     750:	lea    0x50(%rbp),%rdi
+     754:	call   759 <__page_cache_release+0x39>
+			755: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+     759:	call   30 <__rcu_read_unlock>
+     75e:	incq   %gs:0x0(%rip)        # 766 <__page_cache_release+0x46>
+			762: R_X86_64_PC32	__preempt_count-0x4
+     766:	mov    $0x0,%rdi
+			769: R_X86_64_32S	contig_page_data+0xfd0
+     76d:	mov    $0x0,%rbp
+			770: R_X86_64_32S	contig_page_data+0xf80
+     774:	call   779 <__page_cache_release+0x59>
+			775: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+     779:	mov    %rax,0x0(%r13)
+     77d:	movq   $0x0,(%r12)
+			781: R_X86_64_32S	contig_page_data+0xf80
+     785:	mov    (%rbx),%rax
+     788:	mov    $0x4,%r12d
+     78e:	bt     $0x12,%eax
+     792:	jb     7bb <__page_cache_release+0x9b>
+     794:	mov    (%rbx),%rax
+     797:	mov    (%rbx),%rdx
+     79a:	lea    0x8(%rbx),%rdi
+     79e:	shr    $0x11,%rax
+     7a2:	shr    $0x8,%rdx
+     7a6:	and    $0x1,%eax
+     7a9:	and    $0x1,%edx
+     7ac:	xor    $0x1,%eax
+     7af:	movzbl %al,%eax
+     7b2:	lea    (%rdx,%rax,2),%r12d
+     7b6:	call   40 <list_del>
+     7bb:	mov    %rbx,%rdi
+     7be:	mov    %r12d,%esi
+     7c1:	call   10 <folio_nr_pages>
+     7c6:	mov    (%rbx),%r13
+     7c9:	mov    %rbp,%rdi
+     7cc:	neg    %rax
+     7cf:	shr    $0x3e,%r13
+     7d3:	mov    %rax,%r14
+     7d6:	mov    %eax,%edx
+     7d8:	call   80 <mod_lruvec_state>
+     7dd:	imul   $0x4c0,%r13,%r13
+     7e4:	lea    0x2(%r12),%esi
+     7e9:	mov    %r14,%rdx
+     7ec:	lea    -0xf80(%rbp,%r13,1),%rdi
+     7f4:	call   7f9 <__page_cache_release+0xd9>
+			7f5: R_X86_64_PLT32	__mod_zone_page_state-0x4
+     7f9:	btrq   $0x5,(%rbx)
+     7fe:	mov    (%rbx),%rax
+     801:	bt     $0x8,%eax
+     805:	jae    810 <__page_cache_release+0xf0>
+     807:	mov    (%rbx),%rax
+     80a:	bt     $0x12,%eax
+     80e:	jb     81a <__page_cache_release+0xfa>
+     810:	btrq   $0x8,(%rbx)
+     815:	btrq   $0x12,(%rbx)
+     81a:	pop    %rbx
+     81b:	pop    %rbp
+     81c:	pop    %r12
+     81e:	pop    %r13
+     820:	pop    %r14
+     822:	ret
+     823:	ret
+     824:	data16 cs nopw 0x0(%rax,%rax,1)
+     82f:	nop
+
+0000000000000830 <__folio_put>:
+     830:	endbr64
+     834:	push   %rbx
+     835:	xor    %esi,%esi
+     837:	mov    %rdi,%rbx
+     83a:	sub    $0x10,%rsp
+     83e:	mov    %rsi,(%rsp)
+     842:	lea    0x8(%rsp),%rdx
+     847:	mov    %rsp,%rsi
+     84a:	call   720 <__page_cache_release>
+     84f:	mov    (%rsp),%rdi
+     853:	test   %rdi,%rdi
+     856:	je     86b <__folio_put+0x3b>
+     858:	mov    0x8(%rsp),%rsi
+     85d:	add    $0x50,%rdi
+     861:	call   866 <__folio_put+0x36>
+			862: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+     866:	call   30 <__rcu_read_unlock>
+     86b:	mov    %rbx,%rdi
+     86e:	call   0 <folio_order>
+     873:	call   0 <folio_order>
+     878:	add    $0x10,%rsp
+     87c:	mov    %eax,%esi
+     87e:	pop    %rbx
+     87f:	jmp    884 <__folio_put+0x54>
+			880: R_X86_64_PLT32	free_frozen_pages-0x4
+     884:	data16 cs nopw 0x0(%rax,%rax,1)
+     88f:	nop
+
+0000000000000890 <folios_put_refs>:
+     890:	endbr64
+     894:	push   %r15
+     896:	xor    %r9d,%r9d
+     899:	push   %r14
+     89b:	mov    %rsi,%r14
+     89e:	push   %r13
+     8a0:	xor    %r13d,%r13d
+     8a3:	push   %r12
+     8a5:	xor    %r12d,%r12d
+     8a8:	push   %rbp
+     8a9:	push   %rbx
+     8aa:	mov    %rdi,%rbx
+     8ad:	sub    $0x10,%rsp
+     8b1:	mov    %r9,(%rsp)
+     8b5:	mov    %r9,0x8(%rsp)
+     8ba:	movzbl (%rbx),%eax
+     8bd:	mov    %r13d,%r15d
+     8c0:	cmp    %r13d,%eax
+     8c3:	jle    910 <folios_put_refs+0x80>
+     8c5:	movslq %r13d,%rax
+     8c8:	mov    0x8(%rbx,%rax,8),%rbp
+     8cd:	mov    $0x1,%eax
+     8d2:	test   %r14,%r14
+     8d5:	je     8db <folios_put_refs+0x4b>
+     8d7:	mov    (%r14,%r13,4),%eax
+     8db:	test   %rbp,%rbp
+     8de:	je     90b <folios_put_refs+0x7b>
+     8e0:	lock sub %eax,0x34(%rbp)
+     8e4:	jne    90b <folios_put_refs+0x7b>
+     8e6:	mov    %rbp,%rdi
+     8e9:	call   0 <folio_order>
+     8ee:	lea    0x8(%rsp),%rdx
+     8f3:	mov    %rsp,%rsi
+     8f6:	call   720 <__page_cache_release>
+     8fb:	cmp    %r15d,%r12d
+     8fe:	je     908 <folios_put_refs+0x78>
+     900:	movslq %r12d,%rax
+     903:	mov    %rbp,0x8(%rbx,%rax,8)
+     908:	inc    %r12d
+     90b:	inc    %r13
+     90e:	jmp    8ba <folios_put_refs+0x2a>
+     910:	mov    (%rsp),%rdi
+     914:	test   %rdi,%rdi
+     917:	je     92c <folios_put_refs+0x9c>
+     919:	mov    0x8(%rsp),%rsi
+     91e:	add    $0x50,%rdi
+     922:	call   927 <folios_put_refs+0x97>
+			923: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+     927:	call   30 <__rcu_read_unlock>
+     92c:	test   %r12d,%r12d
+     92f:	jne    945 <folios_put_refs+0xb5>
+     931:	movw   $0x0,(%rbx)
+     936:	add    $0x10,%rsp
+     93a:	pop    %rbx
+     93b:	pop    %rbp
+     93c:	pop    %r12
+     93e:	pop    %r13
+     940:	pop    %r14
+     942:	pop    %r15
+     944:	ret
+     945:	mov    %r12b,(%rbx)
+     948:	add    $0x10,%rsp
+     94c:	mov    %rbx,%rdi
+     94f:	pop    %rbx
+     950:	pop    %rbp
+     951:	pop    %r12
+     953:	pop    %r13
+     955:	pop    %r14
+     957:	pop    %r15
+     959:	jmp    95e <folios_put_refs+0xce>
+			95a: R_X86_64_PLT32	free_unref_folios-0x4
+     95e:	xchg   %ax,%ax
+
+0000000000000960 <folio_batch_move_lru>:
+     960:	push   %r15
+     962:	push   %r14
+     964:	push   %r13
+     966:	push   %r12
+     968:	mov    %rsi,%r12
+     96b:	push   %rbp
+     96c:	mov    %rdi,%rbp
+     96f:	push   %rbx
+     970:	sub    $0x108,%rsp
+     977:	cmp    $0x0,%rsi
+			97a: R_X86_64_32S	.text+0x90
+     97e:	jne    98c <folio_batch_move_lru+0x2c>
+     980:	movw   $0x0,0x8(%rsp)
+     987:	movb   $0x0,0xa(%rsp)
+     98c:	xor    %edx,%edx
+     98e:	xor    %r13d,%r13d
+     991:	xor    %r14d,%r14d
+     994:	xor    %r15d,%r15d
+     997:	mov    %rdx,(%rsp)
+     99b:	movzbl 0x0(%rbp),%eax
+     99f:	cmp    %eax,%r14d
+     9a2:	jae    a12 <folio_batch_move_lru+0xb2>
+     9a4:	movslq %r14d,%rcx
+     9a7:	mov    0x8(%rbp,%rcx,8),%rbx
+     9ac:	cmp    $0x0,%r12
+			9af: R_X86_64_32S	.text+0x90
+     9b3:	je     a58 <folio_batch_move_lru+0xf8>
+     9b9:	lock btrq $0x5,(%rbx)
+     9bf:	jae    a0d <folio_batch_move_lru+0xad>
+     9c1:	test   %r13,%r13
+     9c4:	je     9e1 <folio_batch_move_lru+0x81>
+     9c6:	cmp    $0x0,%r13
+			9c9: R_X86_64_32S	contig_page_data+0xf80
+     9cd:	je     a00 <folio_batch_move_lru+0xa0>
+     9cf:	mov    (%rsp),%rsi
+     9d3:	lea    0x50(%r13),%rdi
+     9d7:	call   9dc <folio_batch_move_lru+0x7c>
+			9d8: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+     9dc:	call   30 <__rcu_read_unlock>
+     9e1:	incq   %gs:0x0(%rip)        # 9e9 <folio_batch_move_lru+0x89>
+			9e5: R_X86_64_PC32	__preempt_count-0x4
+     9e9:	mov    $0x0,%rdi
+			9ec: R_X86_64_32S	contig_page_data+0xfd0
+     9f0:	mov    $0x0,%r13
+			9f3: R_X86_64_32S	contig_page_data+0xf80
+     9f7:	call   9fc <folio_batch_move_lru+0x9c>
+			9f8: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+     9fc:	mov    %rax,(%rsp)
+     a00:	mov    %rbx,%rsi
+     a03:	mov    %r13,%rdi
+     a06:	call   *%r12
+     a09:	lock orb $0x20,(%rbx)
+     a0d:	inc    %r14d
+     a10:	jmp    99b <folio_batch_move_lru+0x3b>
+     a12:	test   %r13,%r13
+     a15:	je     a29 <folio_batch_move_lru+0xc9>
+     a17:	mov    (%rsp),%rsi
+     a1b:	lea    0x50(%r13),%rdi
+     a1f:	call   a24 <folio_batch_move_lru+0xc4>
+			a20: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+     a24:	call   30 <__rcu_read_unlock>
+     a29:	cmp    $0x0,%r12
+			a2c: R_X86_64_32S	.text+0x90
+     a30:	jne    a3c <folio_batch_move_lru+0xdc>
+     a32:	lea    0x8(%rsp),%rdi
+     a37:	call   a3c <folio_batch_move_lru+0xdc>
+			a38: R_X86_64_PLT32	free_unref_folios-0x4
+     a3c:	mov    %rbp,%rdi
+     a3f:	xor    %esi,%esi
+     a41:	call   a46 <folio_batch_move_lru+0xe6>
+			a42: R_X86_64_PLT32	folios_put_refs-0x4
+     a46:	add    $0x108,%rsp
+     a4d:	pop    %rbx
+     a4e:	pop    %rbp
+     a4f:	pop    %r12
+     a51:	pop    %r13
+     a53:	pop    %r14
+     a55:	pop    %r15
+     a57:	ret
+     a58:	mov    $0x1,%eax
+     a5d:	lock cmpxchg %r15d,0x34(%rbx)
+     a63:	dec    %eax
+     a65:	jne    9c1 <folio_batch_move_lru+0x61>
+     a6b:	btrq   $0x8,(%rbx)
+     a70:	btrq   $0x12,(%rbx)
+     a75:	mov    %rbx,%rdi
+     a78:	call   0 <folio_order>
+     a7d:	xor    %eax,%eax
+     a7f:	mov    %rax,0x8(%rbp,%rcx,8)
+     a84:	movzbl 0x8(%rsp),%eax
+     a89:	lea    0x1(%rax),%ecx
+     a8c:	mov    %rbx,0x10(%rsp,%rax,8)
+     a91:	mov    %cl,0x8(%rsp)
+     a95:	jmp    a0d <folio_batch_move_lru+0xad>
+     a9a:	nopw   0x0(%rax,%rax,1)
+
+0000000000000aa0 <__folio_batch_add_and_move>:
+     aa0:	push   %rbp
+     aa1:	mov    %rsi,%rax
+     aa4:	mov    %rdx,%rsi
+     aa7:	push   %rbx
+     aa8:	mov    %ecx,%ebx
+     aaa:	lock incl 0x34(%rax)
+     aae:	test   %cl,%cl
+     ab0:	je     ab7 <__folio_batch_add_and_move+0x17>
+     ab2:	pushf
+     ab3:	pop    %rbp
+     ab4:	cli
+     ab5:	jmp    abf <__folio_batch_add_and_move+0x1f>
+     ab7:	incq   %gs:0x0(%rip)        # abf <__folio_batch_add_and_move+0x1f>
+			abb: R_X86_64_PC32	__preempt_count-0x4
+     abf:	mov    %gs:0x0(%rip),%rdx        # ac7 <__folio_batch_add_and_move+0x27>
+			ac3: R_X86_64_PC32	this_cpu_off-0x4
+     ac7:	add    %rdi,%rdx
+     aca:	movzbl (%rdx),%ecx
+     acd:	lea    0x1(%rcx),%r8d
+     ad1:	mov    %r8b,(%rdx)
+     ad4:	mov    %rax,0x8(%rdx,%rcx,8)
+     ad9:	cmp    $0x1f,%r8b
+     add:	je     af0 <__folio_batch_add_and_move+0x50>
+     adf:	mov    (%rax),%rax
+     ae2:	test   $0x40,%al
+     ae4:	jne    af0 <__folio_batch_add_and_move+0x50>
+     ae6:	mov    0x0(%rip),%eax        # aec <__folio_batch_add_and_move+0x4c>
+			ae8: R_X86_64_PC32	lru_disable_count-0x4
+     aec:	test   %eax,%eax
+     aee:	je     afd <__folio_batch_add_and_move+0x5d>
+     af0:	add    %gs:0x0(%rip),%rdi        # af8 <__folio_batch_add_and_move+0x58>
+			af4: R_X86_64_PC32	this_cpu_off-0x4
+     af8:	call   960 <folio_batch_move_lru>
+     afd:	test   %bl,%bl
+     aff:	je     b0a <__folio_batch_add_and_move+0x6a>
+     b01:	bt     $0x9,%ebp
+     b05:	jae    b19 <__folio_batch_add_and_move+0x79>
+     b07:	sti
+     b08:	jmp    b19 <__folio_batch_add_and_move+0x79>
+     b0a:	decq   %gs:0x0(%rip)        # b12 <__folio_batch_add_and_move+0x72>
+			b0e: R_X86_64_PC32	__preempt_count-0x4
+     b12:	jne    b19 <__folio_batch_add_and_move+0x79>
+     b14:	call   b19 <__folio_batch_add_and_move+0x79>
+			b15: R_X86_64_PLT32	preempt_schedule_thunk-0x4
+     b19:	pop    %rbx
+     b1a:	pop    %rbp
+     b1b:	ret
+     b1c:	nopl   0x0(%rax)
+
+0000000000000b20 <folio_add_lru>:
+     b20:	endbr64
+     b24:	mov    %rdi,%rsi
+     b27:	xor    %ecx,%ecx
+     b29:	mov    $0x0,%rdx
+			b2c: R_X86_64_32S	.text+0x90
+     b30:	mov    $0x0,%rdi
+			b33: R_X86_64_32S	.data..percpu+0x20
+     b37:	jmp    aa0 <__folio_batch_add_and_move>
+     b3c:	nopl   0x0(%rax)
+
+0000000000000b40 <release_pages>:
+     b40:	endbr64
+     b44:	push   %r13
+     b46:	push   %r12
+     b48:	mov    %esi,%r12d
+     b4b:	push   %rbp
+     b4c:	mov    %rdi,%rbp
+     b4f:	push   %rbx
+     b50:	xor    %ebx,%ebx
+     b52:	sub    $0x180,%rsp
+     b59:	movw   $0x0,0x80(%rsp)
+     b63:	lea    0x4(%rsp),%r13
+     b68:	movb   $0x0,0x82(%rsp)
+     b70:	cmp    %r12d,%ebx
+     b73:	jge    be3 <release_pages+0xa3>
+     b75:	movslq %ebx,%rax
+     b78:	mov    0x0(%rbp,%rax,8),%rsi
+     b7d:	mov    %rsi,%rcx
+     b80:	and    $0xfffffffffffffffc,%rcx
+     b84:	mov    0x8(%rcx),%rax
+     b88:	test   $0x1,%al
+     b8a:	je     b90 <release_pages+0x50>
+     b8c:	lea    -0x1(%rax),%rcx
+     b90:	movzbl 0x80(%rsp),%edx
+     b98:	and    $0x2,%esi
+     b9b:	movl   $0x1,0x4(%rsp,%rdx,4)
+     ba3:	mov    %rdx,%rax
+     ba6:	je     bba <release_pages+0x7a>
+     ba8:	inc    %ebx
+     baa:	movslq %ebx,%rsi
+     bad:	mov    0x0(%rbp,%rsi,8),%rsi
+     bb2:	shr    $0x2,%rsi
+     bb6:	mov    %esi,0x4(%rsp,%rdx,4)
+     bba:	inc    %eax
+     bbc:	mov    %rcx,0x88(%rsp,%rdx,8)
+     bc4:	mov    %al,0x80(%rsp)
+     bcb:	cmp    $0x1f,%al
+     bcd:	jne    bdf <release_pages+0x9f>
+     bcf:	lea    0x80(%rsp),%rdi
+     bd7:	mov    %r13,%rsi
+     bda:	call   bdf <release_pages+0x9f>
+			bdb: R_X86_64_PLT32	folios_put_refs-0x4
+     bdf:	inc    %ebx
+     be1:	jmp    b70 <release_pages+0x30>
+     be3:	cmpb   $0x0,0x80(%rsp)
+     beb:	je     bff <release_pages+0xbf>
+     bed:	lea    0x4(%rsp),%rsi
+     bf2:	lea    0x80(%rsp),%rdi
+     bfa:	call   bff <release_pages+0xbf>
+			bfb: R_X86_64_PLT32	folios_put_refs-0x4
+     bff:	add    $0x180,%rsp
+     c06:	pop    %rbx
+     c07:	pop    %rbp
+     c08:	pop    %r12
+     c0a:	pop    %r13
+     c0c:	ret
+     c0d:	nopl   (%rax)
+
+0000000000000c10 <folio_expected_ref_count>:
+     c10:	call   0 <folio_order>
+     c15:	mov    %eax,%ecx
+     c17:	xor    %eax,%eax
+     c19:	cmpl   $0xff000000,0x30(%rdi)
+     c20:	jl     c62 <folio_expected_ref_count+0x52>
+     c22:	mov    0x18(%rdi),%rax
+     c26:	xor    %edx,%edx
+     c28:	test   $0x1,%al
+     c2a:	jne    c42 <folio_expected_ref_count+0x32>
+     c2c:	mov    (%rdi),%rsi
+     c2f:	xor    %edx,%edx
+     c31:	test   %rax,%rax
+     c34:	setne  %dl
+     c37:	shr    $0xe,%rsi
+     c3b:	shl    %cl,%edx
+     c3d:	and    $0x1,%esi
+     c40:	add    %esi,%edx
+     c42:	mov    (%rdi),%rax
+     c45:	test   $0x40,%al
+     c47:	jne    c5b <folio_expected_ref_count+0x4b>
+     c49:	mov    0x30(%rdi),%ecx
+     c4c:	xor    %eax,%eax
+     c4e:	cmp    $0xff000000,%ecx
+     c54:	jl     c60 <folio_expected_ref_count+0x50>
+     c56:	lea    0x1(%rcx),%eax
+     c59:	jmp    c60 <folio_expected_ref_count+0x50>
+     c5b:	mov    0x50(%rdi),%eax
+     c5e:	inc    %eax
+     c60:	add    %edx,%eax
+     c62:	ret
+     c63:	data16 cs nopw 0x0(%rax,%rax,1)
+     c6e:	xchg   %ax,%ax
+
+0000000000000c70 <lru_deactivate_file>:
+     c70:	endbr64
+     c74:	push   %r15
+     c76:	push   %r14
+     c78:	push   %r13
+     c7a:	push   %r12
+     c7c:	mov    %rdi,%r12
+     c7f:	mov    %rsi,%rdi
+     c82:	push   %rbp
+     c83:	push   %rbx
+     c84:	mov    (%rsi),%rax
+     c87:	call   10 <folio_nr_pages>
+     c8c:	mov    (%rsi),%rax
+     c8f:	bt     $0x12,%eax
+     c93:	jb     e7e <lru_deactivate_file+0x20e>
+     c99:	mov    (%rsi),%rax
+     c9c:	mov    %rsi,%rbx
+     c9f:	test   $0x40,%al
+     ca1:	jne    caf <lru_deactivate_file+0x3f>
+     ca3:	mov    0x30(%rsi),%eax
+     ca6:	cmp    $0xff000000,%eax
+     cab:	jl     cbc <lru_deactivate_file+0x4c>
+     cad:	jmp    cb2 <lru_deactivate_file+0x42>
+     caf:	mov    0x50(%rsi),%eax
+     cb2:	inc    %eax
+     cb4:	test   %eax,%eax
+     cb6:	jg     e7e <lru_deactivate_file+0x20e>
+     cbc:	mov    (%rbx),%rax
+     cbf:	mov    $0x4,%r15d
+     cc5:	bt     $0x12,%eax
+     cc9:	jb     cf2 <lru_deactivate_file+0x82>
+     ccb:	mov    (%rbx),%rax
+     cce:	mov    (%rbx),%rdx
+     cd1:	lea    0x8(%rbx),%rdi
+     cd5:	shr    $0x11,%rax
+     cd9:	shr    $0x8,%rdx
+     cdd:	and    $0x1,%eax
+     ce0:	and    $0x1,%edx
+     ce3:	xor    $0x1,%eax
+     ce6:	movzbl %al,%eax
+     ce9:	lea    (%rdx,%rax,2),%r15d
+     ced:	call   40 <list_del>
+     cf2:	mov    %rbx,%rdi
+     cf5:	mov    %r15d,%esi
+     cf8:	lea    -0xf80(%r12),%r13
+     d00:	call   10 <folio_nr_pages>
+     d05:	mov    (%rbx),%rbp
+     d08:	mov    %r12,%rdi
+     d0b:	neg    %rax
+     d0e:	mov    %eax,%edx
+     d10:	shr    $0x3e,%rbp
+     d14:	mov    %rax,%r14
+     d17:	call   80 <mod_lruvec_state>
+     d1c:	imul   $0x4c0,%rbp,%rdi
+     d23:	lea    0x2(%r15),%esi
+     d27:	mov    %r14,%rdx
+     d2a:	add    %r13,%rdi
+     d2d:	call   d32 <lru_deactivate_file+0xc2>
+			d2e: R_X86_64_PLT32	__mod_zone_page_state-0x4
+     d32:	lock andb $0xfe,0x1(%rbx)
+     d37:	lock andb $0xfb,(%rbx)
+     d3b:	mov    (%rbx),%rax
+     d3e:	test   $0x2,%al
+     d40:	jne    d4d <lru_deactivate_file+0xdd>
+     d42:	mov    (%rbx),%rax
+     d45:	test   $0x10,%al
+     d47:	je     deb <lru_deactivate_file+0x17b>
+     d4d:	mov    (%rbx),%rax
+     d50:	mov    $0x4,%ebp
+     d55:	bt     $0x12,%eax
+     d59:	jb     d78 <lru_deactivate_file+0x108>
+     d5b:	mov    (%rbx),%rax
+     d5e:	mov    (%rbx),%rdx
+     d61:	shr    $0x11,%rax
+     d65:	shr    $0x8,%rdx
+     d69:	and    $0x1,%eax
+     d6c:	and    $0x1,%edx
+     d6f:	xor    $0x1,%eax
+     d72:	movzbl %al,%eax
+     d75:	lea    (%rdx,%rax,2),%ebp
+     d78:	mov    %rbx,%rdi
+     d7b:	mov    %ebp,%esi
+     d7d:	call   10 <folio_nr_pages>
+     d82:	mov    (%rbx),%r14
+     d85:	mov    %r12,%rdi
+     d88:	mov    %eax,%edx
+     d8a:	mov    %rax,%r15
+     d8d:	call   80 <mod_lruvec_state>
+     d92:	shr    $0x3e,%r14
+     d96:	lea    0x2(%rbp),%esi
+     d99:	mov    %r15,%rdx
+     d9c:	imul   $0x4c0,%r14,%rdi
+     da3:	add    %r13,%rdi
+     da6:	call   dab <lru_deactivate_file+0x13b>
+			da7: R_X86_64_PLT32	__mod_zone_page_state-0x4
+     dab:	cmp    $0x4,%ebp
+     dae:	je     de1 <lru_deactivate_file+0x171>
+     db0:	shl    $0x4,%rbp
+     db4:	add    %r12,%rbp
+     db7:	lea    0x8(%rbx),%r12
+     dbb:	mov    0x0(%rbp),%r13
+     dbf:	mov    %rbp,%rsi
+     dc2:	mov    %r12,%rdi
+     dc5:	mov    %r13,%rdx
+     dc8:	call   dcd <lru_deactivate_file+0x15d>
+			dc9: R_X86_64_PLT32	__list_add_valid_or_report-0x4
+     dcd:	test   %al,%al
+     dcf:	je     de1 <lru_deactivate_file+0x171>
+     dd1:	mov    %r12,0x8(%r13)
+     dd5:	mov    %r13,0x8(%rbx)
+     dd9:	mov    %rbp,0x10(%rbx)
+     ddd:	mov    %r12,0x0(%rbp)
+     de1:	lock orb $0x1,0x2(%rbx)
+     de6:	jmp    e7e <lru_deactivate_file+0x20e>
+     deb:	mov    (%rbx),%rax
+     dee:	mov    $0x4,%ebp
+     df3:	bt     $0x12,%eax
+     df7:	jb     e16 <lru_deactivate_file+0x1a6>
+     df9:	mov    (%rbx),%rax
+     dfc:	mov    (%rbx),%rdx
+     dff:	shr    $0x11,%rax
+     e03:	shr    $0x8,%rdx
+     e07:	and    $0x1,%eax
+     e0a:	and    $0x1,%edx
+     e0d:	xor    $0x1,%eax
+     e10:	movzbl %al,%eax
+     e13:	lea    (%rdx,%rax,2),%ebp
+     e16:	mov    %rbx,%rdi
+     e19:	mov    %ebp,%esi
+     e1b:	call   10 <folio_nr_pages>
+     e20:	mov    (%rbx),%r15
+     e23:	mov    %r12,%rdi
+     e26:	mov    %eax,%edx
+     e28:	mov    %rax,%r14
+     e2b:	call   80 <mod_lruvec_state>
+     e30:	shr    $0x3e,%r15
+     e34:	lea    0x2(%rbp),%esi
+     e37:	shl    $0x4,%rbp
+     e3b:	imul   $0x4c0,%r15,%r15
+     e42:	add    %rbp,%r12
+     e45:	mov    %r14,%rdx
+     e48:	lea    0x0(%r13,%r15,1),%rdi
+     e4d:	lea    0x8(%rbx),%r13
+     e51:	call   e56 <lru_deactivate_file+0x1e6>
+			e52: R_X86_64_PLT32	__mod_zone_page_state-0x4
+     e56:	mov    0x8(%r12),%rbp
+     e5b:	mov    %r12,%rdx
+     e5e:	mov    %r13,%rdi
+     e61:	mov    %rbp,%rsi
+     e64:	call   e69 <lru_deactivate_file+0x1f9>
+			e65: R_X86_64_PLT32	__list_add_valid_or_report-0x4
+     e69:	test   %al,%al
+     e6b:	je     e7e <lru_deactivate_file+0x20e>
+     e6d:	mov    %r13,0x8(%r12)
+     e72:	mov    %r12,0x8(%rbx)
+     e76:	mov    %rbp,0x10(%rbx)
+     e7a:	mov    %r13,0x0(%rbp)
+     e7e:	pop    %rbx
+     e7f:	pop    %rbp
+     e80:	pop    %r12
+     e82:	pop    %r13
+     e84:	pop    %r14
+     e86:	pop    %r15
+     e88:	ret
+     e89:	nopl   0x0(%rax)
+
+0000000000000e90 <folio_rotate_reclaimable>:
+     e90:	endbr64
+     e94:	mov    (%rdi),%rax
+     e97:	mov    %rdi,%rsi
+     e9a:	test   $0x1,%al
+     e9c:	jne    ecd <folio_rotate_reclaimable+0x3d>
+     e9e:	mov    (%rdi),%rax
+     ea1:	test   $0x10,%al
+     ea3:	jne    ecd <folio_rotate_reclaimable+0x3d>
+     ea5:	mov    (%rdi),%rax
+     ea8:	bt     $0x12,%eax
+     eac:	jb     ecd <folio_rotate_reclaimable+0x3d>
+     eae:	mov    (%rdi),%rax
+     eb1:	test   $0x20,%al
+     eb3:	je     ecd <folio_rotate_reclaimable+0x3d>
+     eb5:	mov    $0x1,%ecx
+     eba:	mov    $0x0,%rdx
+			ebd: R_X86_64_32S	.text+0x1a0
+     ec1:	mov    $0x0,%rdi
+			ec4: R_X86_64_32S	.data..percpu+0x520
+     ec8:	jmp    aa0 <__folio_batch_add_and_move>
+     ecd:	ret
+     ece:	xchg   %ax,%ax
+
+0000000000000ed0 <folio_activate>:
+     ed0:	endbr64
+     ed4:	mov    (%rdi),%rax
+     ed7:	mov    %rdi,%rsi
+     eda:	bt     $0x8,%eax
+     ede:	jb     f05 <folio_activate+0x35>
+     ee0:	mov    (%rdi),%rax
+     ee3:	bt     $0x12,%eax
+     ee7:	jb     f05 <folio_activate+0x35>
+     ee9:	mov    (%rdi),%rax
+     eec:	test   $0x20,%al
+     eee:	je     f05 <folio_activate+0x35>
+     ef0:	xor    %ecx,%ecx
+     ef2:	mov    $0x0,%rdx
+			ef5: R_X86_64_32S	.text+0x2f0
+     ef9:	mov    $0x0,%rdi
+			efc: R_X86_64_32S	.data..percpu+0x420
+     f00:	jmp    aa0 <__folio_batch_add_and_move>
+     f05:	ret
+     f06:	cs nopw 0x0(%rax,%rax,1)
+
+0000000000000f10 <folio_mark_accessed>:
+     f10:	endbr64
+     f14:	mov    (%rdi),%rax
+     f17:	bt     $0x13,%eax
+     f1b:	jb     fac <folio_mark_accessed+0x9c>
+     f21:	mov    (%rdi),%rax
+     f24:	test   $0x4,%al
+     f26:	jne    f2d <folio_mark_accessed+0x1d>
+     f28:	lock orb $0x4,(%rdi)
+     f2c:	ret
+     f2d:	mov    (%rdi),%rax
+     f30:	bt     $0x12,%eax
+     f34:	jb     fac <folio_mark_accessed+0x9c>
+     f36:	mov    (%rdi),%rax
+     f39:	bt     $0x8,%eax
+     f3d:	jb     fac <folio_mark_accessed+0x9c>
+     f3f:	push   %rdx
+     f40:	mov    (%rdi),%rax
+     f43:	test   $0x20,%al
+     f45:	je     f56 <folio_mark_accessed+0x46>
+     f47:	mov    %rdi,(%rsp)
+     f4b:	call   f50 <folio_mark_accessed+0x40>
+			f4c: R_X86_64_PLT32	folio_activate-0x4
+     f50:	mov    (%rsp),%rdi
+     f54:	jmp    fa2 <folio_mark_accessed+0x92>
+     f56:	incq   %gs:0x0(%rip)        # f5e <folio_mark_accessed+0x4e>
+			f5a: R_X86_64_PC32	__preempt_count-0x4
+     f5e:	mov    %gs:0x0(%rip),%rcx        # f66 <folio_mark_accessed+0x56>
+			f62: R_X86_64_PC32	this_cpu_off-0x4
+     f66:	movzbl 0x0(%rcx),%eax
+			f69: R_X86_64_32S	.data..percpu+0x20
+     f6d:	lea    -0x1(%rax),%edx
+     f70:	movslq %edx,%rdx
+     f73:	lea    0x0(%rcx,%rdx,8),%rdx
+			f77: R_X86_64_32S	.data..percpu+0x20
+     f7b:	test   %eax,%eax
+     f7d:	je     f93 <folio_mark_accessed+0x83>
+     f7f:	mov    0x8(%rdx),%rcx
+     f83:	dec    %eax
+     f85:	sub    $0x8,%rdx
+     f89:	cmp    %rcx,%rdi
+     f8c:	jne    f7b <folio_mark_accessed+0x6b>
+     f8e:	lock orb $0x1,0x1(%rdi)
+     f93:	decq   %gs:0x0(%rip)        # f9b <folio_mark_accessed+0x8b>
+			f97: R_X86_64_PC32	__preempt_count-0x4
+     f9b:	jne    fa2 <folio_mark_accessed+0x92>
+     f9d:	call   fa2 <folio_mark_accessed+0x92>
+			f9e: R_X86_64_PLT32	preempt_schedule_thunk-0x4
+     fa2:	lock andb $0xfb,(%rdi)
+     fa6:	pop    %rax
+     fa7:	jmp    fac <folio_mark_accessed+0x9c>
+			fa8: R_X86_64_PLT32	workingset_activation-0x4
+     fac:	ret
+     fad:	nopl   (%rax)
+
+0000000000000fb0 <folio_add_lru_vma>:
+     fb0:	endbr64
+     fb4:	movabs $0xa00000012,%rax
+     fbe:	sub    $0x18,%rsp
+     fc2:	mov    0x20(%rsi),%rdx
+     fc6:	mov    %rax,0xc(%rsp)
+     fcb:	xor    %eax,%eax
+     fcd:	movl   $0x1c,0x14(%rsp)
+     fd5:	mov    %rax,(%rsp)
+     fd9:	btsq   $0xe,(%rsp)
+     fdf:	movslq 0xc(%rsp),%rax
+     fe4:	bts    %rax,(%rsp)
+     fe9:	movslq 0x10(%rsp),%rax
+     fee:	bts    %rax,(%rsp)
+     ff3:	movslq 0x14(%rsp),%rax
+     ff8:	bts    %rax,(%rsp)
+     ffd:	mov    (%rsp),%rax
+    1001:	or     $0x20,%ah
+    1004:	and    %rdx,%rax
+    1007:	cmp    $0x2000,%rax
+    100d:	jne    1018 <folio_add_lru_vma+0x68>
+    100f:	add    $0x18,%rsp
+    1013:	jmp    1018 <folio_add_lru_vma+0x68>
+			1014: R_X86_64_PLT32	mlock_new_folio-0x4
+    1018:	add    $0x18,%rsp
+    101c:	jmp    b20 <folio_add_lru>
+    1021:	data16 cs nopw 0x0(%rax,%rax,1)
+    102c:	nopl   0x0(%rax)
+
+0000000000001030 <lru_add_drain_cpu>:
+    1030:	endbr64
+    1034:	push   %r12
+    1036:	push   %rbp
+    1037:	movslq %edi,%rbp
+    103a:	push   %rbx
+    103b:	mov    $0x0,%rbx
+			103e: R_X86_64_32S	.data..percpu+0x20
+    1042:	add    0x0(,%rbp,8),%rbx
+			1046: R_X86_64_32S	__per_cpu_offset
+    104a:	cmpb   $0x0,(%rbx)
+    104d:	je     105e <lru_add_drain_cpu+0x2e>
+    104f:	mov    $0x0,%rsi
+			1052: R_X86_64_32S	.text+0x90
+    1056:	mov    %rbx,%rdi
+    1059:	call   960 <folio_batch_move_lru>
+    105e:	cmpb   $0x0,0x500(%rbx)
+    1065:	je     1086 <lru_add_drain_cpu+0x56>
+    1067:	pushf
+    1068:	pop    %r12
+    106a:	cli
+    106b:	mov    $0x0,%rsi
+			106e: R_X86_64_32S	.text+0x1a0
+    1072:	lea    0x500(%rbx),%rdi
+    1079:	call   960 <folio_batch_move_lru>
+    107e:	bt     $0x9,%r12d
+    1083:	jae    1086 <lru_add_drain_cpu+0x56>
+    1085:	sti
+    1086:	cmpb   $0x0,0x100(%rbx)
+    108d:	je     10a2 <lru_add_drain_cpu+0x72>
+    108f:	lea    0x100(%rbx),%rdi
+    1096:	mov    $0x0,%rsi
+			1099: R_X86_64_32S	.text+0xc70
+    109d:	call   960 <folio_batch_move_lru>
+    10a2:	cmpb   $0x0,0x200(%rbx)
+    10a9:	je     10be <lru_add_drain_cpu+0x8e>
+    10ab:	lea    0x200(%rbx),%rdi
+    10b2:	mov    $0x0,%rsi
+			10b5: R_X86_64_32S	.text+0x5c0
+    10b9:	call   960 <folio_batch_move_lru>
+    10be:	cmpb   $0x0,0x300(%rbx)
+    10c5:	je     10da <lru_add_drain_cpu+0xaa>
+    10c7:	lea    0x300(%rbx),%rdi
+    10ce:	mov    $0x0,%rsi
+			10d1: R_X86_64_32S	.text+0x450
+    10d5:	call   960 <folio_batch_move_lru>
+    10da:	mov    $0x0,%rdi
+			10dd: R_X86_64_32S	.data..percpu+0x420
+    10e1:	add    0x0(,%rbp,8),%rdi
+			10e5: R_X86_64_32S	__per_cpu_offset
+    10e9:	cmpb   $0x0,(%rdi)
+    10ec:	je     10fe <lru_add_drain_cpu+0xce>
+    10ee:	pop    %rbx
+    10ef:	mov    $0x0,%rsi
+			10f2: R_X86_64_32S	.text+0x2f0
+    10f6:	pop    %rbp
+    10f7:	pop    %r12
+    10f9:	jmp    960 <folio_batch_move_lru>
+    10fe:	pop    %rbx
+    10ff:	pop    %rbp
+    1100:	pop    %r12
+    1102:	ret
+    1103:	data16 cs nopw 0x0(%rax,%rax,1)
+    110e:	xchg   %ax,%ax
+
+0000000000001110 <deactivate_file_folio>:
+    1110:	endbr64
+    1114:	mov    (%rdi),%rax
+    1117:	mov    %rdi,%rsi
+    111a:	bt     $0x12,%eax
+    111e:	jb     113c <deactivate_file_folio+0x2c>
+    1120:	mov    (%rdi),%rax
+    1123:	test   $0x20,%al
+    1125:	je     113c <deactivate_file_folio+0x2c>
+    1127:	xor    %ecx,%ecx
+    1129:	mov    $0x0,%rdx
+			112c: R_X86_64_32S	.text+0xc70
+    1130:	mov    $0x0,%rdi
+			1133: R_X86_64_32S	.data..percpu+0x120
+    1137:	jmp    aa0 <__folio_batch_add_and_move>
+    113c:	ret
+    113d:	nopl   (%rax)
+
+0000000000001140 <folio_deactivate>:
+    1140:	endbr64
+    1144:	mov    (%rdi),%rax
+    1147:	mov    %rdi,%rsi
+    114a:	bt     $0x12,%eax
+    114e:	jb     1175 <folio_deactivate+0x35>
+    1150:	mov    (%rdi),%rax
+    1153:	test   $0x20,%al
+    1155:	je     1175 <folio_deactivate+0x35>
+    1157:	mov    (%rdi),%rax
+    115a:	bt     $0x8,%eax
+    115e:	jae    1175 <folio_deactivate+0x35>
+    1160:	xor    %ecx,%ecx
+    1162:	mov    $0x0,%rdx
+			1165: R_X86_64_32S	.text+0x5c0
+    1169:	mov    $0x0,%rdi
+			116c: R_X86_64_32S	.data..percpu+0x220
+    1170:	jmp    aa0 <__folio_batch_add_and_move>
+    1175:	ret
+    1176:	cs nopw 0x0(%rax,%rax,1)
+
+0000000000001180 <folio_mark_lazyfree>:
+    1180:	endbr64
+    1184:	mov    %rdi,%rsi
+    1187:	testb  $0x1,0x18(%rdi)
+    118b:	je     11bb <folio_mark_lazyfree+0x3b>
+    118d:	mov    (%rdi),%rax
+    1190:	bt     $0x11,%eax
+    1194:	jae    11bb <folio_mark_lazyfree+0x3b>
+    1196:	mov    (%rdi),%rax
+    1199:	test   $0x20,%al
+    119b:	je     11bb <folio_mark_lazyfree+0x3b>
+    119d:	mov    (%rdi),%rax
+    11a0:	bt     $0x12,%eax
+    11a4:	jb     11bb <folio_mark_lazyfree+0x3b>
+    11a6:	xor    %ecx,%ecx
+    11a8:	mov    $0x0,%rdx
+			11ab: R_X86_64_32S	.text+0x450
+    11af:	mov    $0x0,%rdi
+			11b2: R_X86_64_32S	.data..percpu+0x320
+    11b6:	jmp    aa0 <__folio_batch_add_and_move>
+    11bb:	ret
+    11bc:	nopl   0x0(%rax)
+
+00000000000011c0 <lru_add_drain>:
+    11c0:	endbr64
+    11c4:	incq   %gs:0x0(%rip)        # 11cc <lru_add_drain+0xc>
+			11c8: R_X86_64_PC32	__preempt_count-0x4
+    11cc:	mov    %gs:0x0(%rip),%edi        # 11d3 <lru_add_drain+0x13>
+			11cf: R_X86_64_PC32	cpu_number-0x4
+    11d3:	call   11d8 <lru_add_drain+0x18>
+			11d4: R_X86_64_PLT32	lru_add_drain_cpu-0x4
+    11d8:	decq   %gs:0x0(%rip)        # 11e0 <lru_add_drain+0x20>
+			11dc: R_X86_64_PC32	__preempt_count-0x4
+    11e0:	jne    11e7 <lru_add_drain+0x27>
+    11e2:	call   11e7 <lru_add_drain+0x27>
+			11e3: R_X86_64_PLT32	preempt_schedule_thunk-0x4
+    11e7:	jmp    11ec <lru_add_drain+0x2c>
+			11e8: R_X86_64_PLT32	mlock_drain_local-0x4
+    11ec:	nopl   0x0(%rax)
+
+00000000000011f0 <lru_add_drain_per_cpu>:
+    11f0:	endbr64
+    11f4:	jmp    11c0 <lru_add_drain>
+    11f6:	cs nopw 0x0(%rax,%rax,1)
+
+0000000000001200 <__lru_add_drain_all>:
+    1200:	cmpq   $0x0,0x0(%rip)        # 1208 <__lru_add_drain_all+0x8>
+			1203: R_X86_64_PC32	mm_percpu_wq-0x5
+    1208:	je     1390 <__lru_add_drain_all+0x190>
+    120e:	push   %r14
+    1210:	push   %r13
+    1212:	push   %r12
+    1214:	push   %rbp
+    1215:	push   %rbx
+    1216:	mov    %edi,%ebx
+    1218:	lock addl $0x0,-0x4(%rsp)
+    121e:	mov    0x0(%rip),%ebp        # 1224 <__lru_add_drain_all+0x24>
+			1220: R_X86_64_PC32	.bss+0x24
+    1224:	call   1229 <__lru_add_drain_all+0x29>
+			1225: R_X86_64_PLT32	lru_add_drain-0x4
+    1229:	mov    $0x0,%rdi
+			122c: R_X86_64_32S	.bss+0x10
+    1230:	call   1235 <__lru_add_drain_all+0x35>
+			1231: R_X86_64_PLT32	mutex_lock-0x4
+    1235:	dec    %bl
+    1237:	mov    0x0(%rip),%eax        # 123d <__lru_add_drain_all+0x3d>
+			1239: R_X86_64_PC32	.bss+0x24
+    123d:	je     1257 <__lru_add_drain_all+0x57>
+    123f:	cmp    %ebp,%eax
+    1241:	je     1257 <__lru_add_drain_all+0x57>
+    1243:	pop    %rbx
+    1244:	mov    $0x0,%rdi
+			1247: R_X86_64_32S	.bss+0x10
+    124b:	pop    %rbp
+    124c:	pop    %r12
+    124e:	pop    %r13
+    1250:	pop    %r14
+    1252:	jmp    1257 <__lru_add_drain_all+0x57>
+			1253: R_X86_64_PLT32	mutex_unlock-0x4
+    1257:	inc    %eax
+    1259:	mov    %eax,0x0(%rip)        # 125f <__lru_add_drain_all+0x5f>
+			125b: R_X86_64_PC32	.bss+0x24
+    125f:	lock addl $0x0,-0x4(%rsp)
+    1265:	movabs $0xfffffffe00000,%r12
+    126f:	xor    %eax,%eax
+    1271:	xor    %ecx,%ecx
+    1273:	mov    %rax,0x0(%rip)        # 127a <__lru_add_drain_all+0x7a>
+			1276: R_X86_64_PC32	.bss+0x4
+    127a:	or     $0xffffffffffffffff,%rbx
+    127e:	shl    %cl,%rbx
+    1281:	and    0x0(%rip),%rbx        # 1288 <__lru_add_drain_all+0x88>
+			1284: R_X86_64_PC32	__cpu_online_mask-0x4
+    1288:	and    $0x3,%ebx
+    128b:	jne    1298 <__lru_add_drain_all+0x98>
+    128d:	xor    %ecx,%ecx
+    128f:	or     $0xffffffffffffffff,%rbp
+    1293:	jmp    1378 <__lru_add_drain_all+0x178>
+    1298:	tzcnt  %rbx,%rbx
+    129d:	cmp    $0x1,%ebx
+    12a0:	ja     128d <__lru_add_drain_all+0x8d>
+    12a2:	mov    %ebx,%r14d
+    12a5:	mov    $0x0,%rbp
+			12a8: R_X86_64_32S	.data..percpu
+    12ac:	mov    $0x0,%rdx
+			12af: R_X86_64_32S	.data..percpu+0x20
+    12b3:	mov    %ebx,%r13d
+    12b6:	mov    0x0(,%r14,8),%rax
+			12ba: R_X86_64_32S	__per_cpu_offset
+    12be:	add    %rax,%rbp
+    12c1:	add    %rdx,%rax
+    12c4:	cmpb   $0x0,(%rax)
+    12c7:	je     12fd <__lru_add_drain_all+0xfd>
+    12c9:	lea    0x8(%rbp),%rax
+    12cd:	mov    %r12,0x0(%rbp)
+    12d1:	mov    %rbp,%rdx
+    12d4:	mov    %r13d,%edi
+    12d7:	mov    %rax,0x8(%rbp)
+    12db:	mov    0x0(%rip),%rsi        # 12e2 <__lru_add_drain_all+0xe2>
+			12de: R_X86_64_PC32	mm_percpu_wq-0x4
+    12e2:	mov    %rax,0x10(%rbp)
+    12e6:	movq   $0x0,0x18(%rbp)
+			12ea: R_X86_64_32S	.text+0x11f0
+    12ee:	call   12f3 <__lru_add_drain_all+0xf3>
+			12ef: R_X86_64_PLT32	queue_work_on-0x4
+    12f3:	bts    %r14,0x0(%rip)        # 12fb <__lru_add_drain_all+0xfb>
+			12f7: R_X86_64_PC32	.bss+0x4
+    12fb:	jmp    1335 <__lru_add_drain_all+0x135>
+    12fd:	cmpb   $0x0,0x500(%rax)
+    1304:	jne    12c9 <__lru_add_drain_all+0xc9>
+    1306:	cmpb   $0x0,0x100(%rax)
+    130d:	jne    12c9 <__lru_add_drain_all+0xc9>
+    130f:	cmpb   $0x0,0x200(%rax)
+    1316:	jne    12c9 <__lru_add_drain_all+0xc9>
+    1318:	cmpb   $0x0,0x300(%rax)
+    131f:	jne    12c9 <__lru_add_drain_all+0xc9>
+    1321:	cmpb   $0x0,0x400(%rax)
+    1328:	jne    12c9 <__lru_add_drain_all+0xc9>
+    132a:	mov    %ebx,%edi
+    132c:	call   1331 <__lru_add_drain_all+0x131>
+			132d: R_X86_64_PLT32	need_mlock_drain-0x4
+    1331:	test   %al,%al
+    1333:	jne    12c9 <__lru_add_drain_all+0xc9>
+    1335:	mov    $0x1,%ecx
+    133a:	test   %ebx,%ebx
+    133c:	je     127a <__lru_add_drain_all+0x7a>
+    1342:	jmp    128d <__lru_add_drain_all+0x8d>
+    1347:	tzcnt  %rbx,%rbx
+    134c:	cmp    $0x1,%ebx
+    134f:	ja     1243 <__lru_add_drain_all+0x43>
+    1355:	mov    %ebx,%eax
+    1357:	mov    $0x0,%rdi
+			135a: R_X86_64_32S	.data..percpu
+    135e:	add    0x0(,%rax,8),%rdi
+			1362: R_X86_64_32S	__per_cpu_offset
+    1366:	call   136b <__lru_add_drain_all+0x16b>
+			1367: R_X86_64_PLT32	flush_work-0x4
+    136b:	mov    $0x1,%ecx
+    1370:	test   %ebx,%ebx
+    1372:	jne    1243 <__lru_add_drain_all+0x43>
+    1378:	mov    %rbp,%rbx
+    137b:	shl    %cl,%rbx
+    137e:	and    0x0(%rip),%rbx        # 1385 <__lru_add_drain_all+0x185>
+			1381: R_X86_64_PC32	.bss+0x4
+    1385:	and    $0x3,%ebx
+    1388:	je     1243 <__lru_add_drain_all+0x43>
+    138e:	jmp    1347 <__lru_add_drain_all+0x147>
+    1390:	ret
+    1391:	data16 cs nopw 0x0(%rax,%rax,1)
+    139c:	nopl   0x0(%rax)
+
+00000000000013a0 <__folio_batch_release>:
+    13a0:	endbr64
+    13a4:	xor    %esi,%esi
+    13a6:	cmpb   $0x0,0x2(%rdi)
+    13aa:	jne    13c1 <__folio_batch_release+0x21>
+    13ac:	push   %rax
+    13ad:	mov    %rdi,(%rsp)
+    13b1:	call   13b6 <__folio_batch_release+0x16>
+			13b2: R_X86_64_PLT32	lru_add_drain-0x4
+    13b6:	mov    (%rsp),%rdi
+    13ba:	xor    %esi,%esi
+    13bc:	movb   $0x1,0x2(%rdi)
+    13c0:	pop    %rdx
+    13c1:	jmp    890 <folios_put_refs>
+    13c6:	cs nopw 0x0(%rax,%rax,1)
+
+00000000000013d0 <lru_add_drain_cpu_zone>:
+    13d0:	endbr64
+    13d4:	push   %rbx
+    13d5:	mov    %rdi,%rbx
+    13d8:	incq   %gs:0x0(%rip)        # 13e0 <lru_add_drain_cpu_zone+0x10>
+			13dc: R_X86_64_PC32	__preempt_count-0x4
+    13e0:	mov    %gs:0x0(%rip),%edi        # 13e7 <lru_add_drain_cpu_zone+0x17>
+			13e3: R_X86_64_PC32	cpu_number-0x4
+    13e7:	call   13ec <lru_add_drain_cpu_zone+0x1c>
+			13e8: R_X86_64_PLT32	lru_add_drain_cpu-0x4
+    13ec:	mov    %rbx,%rdi
+    13ef:	call   13f4 <lru_add_drain_cpu_zone+0x24>
+			13f0: R_X86_64_PLT32	drain_local_pages-0x4
+    13f4:	decq   %gs:0x0(%rip)        # 13fc <lru_add_drain_cpu_zone+0x2c>
+			13f8: R_X86_64_PC32	__preempt_count-0x4
+    13fc:	jne    1403 <lru_add_drain_cpu_zone+0x33>
+    13fe:	call   1403 <lru_add_drain_cpu_zone+0x33>
+			13ff: R_X86_64_PLT32	preempt_schedule_thunk-0x4
+    1403:	pop    %rbx
+    1404:	jmp    1409 <lru_add_drain_cpu_zone+0x39>
+			1405: R_X86_64_PLT32	mlock_drain_local-0x4
+    1409:	nopl   0x0(%rax)
+
+0000000000001410 <lru_add_drain_all>:
+    1410:	endbr64
+    1414:	xor    %edi,%edi
+    1416:	jmp    1200 <__lru_add_drain_all>
+    141b:	nopl   0x0(%rax,%rax,1)
+
+0000000000001420 <lru_cache_drain_for_folio>:
+    1420:	endbr64
+    1424:	mov    (%rdi),%rax
+    1427:	test   $0x40,%al
+    1429:	jne    1496 <lru_cache_drain_for_folio+0x76>
+    142b:	push   %r12
+    142d:	mov    %esi,%r12d
+    1430:	push   %rbp
+    1431:	mov    %rdi,%rbp
+    1434:	push   %rbx
+    1435:	mov    %rdx,%rbx
+    1438:	test   %rdx,%rdx
+    143b:	je     1443 <lru_cache_drain_for_folio+0x23>
+    143d:	mov    (%rdx),%eax
+    143f:	test   %eax,%eax
+    1441:	jne    1469 <lru_cache_drain_for_folio+0x49>
+    1443:	mov    %rbp,%rdi
+    1446:	mov    0x34(%rbp),%r8d
+    144a:	call   c10 <folio_expected_ref_count>
+    144f:	add    %r12d,%eax
+    1452:	cmp    %eax,%r8d
+    1455:	je     1491 <lru_cache_drain_for_folio+0x71>
+    1457:	call   145c <lru_cache_drain_for_folio+0x3c>
+			1458: R_X86_64_PLT32	lru_add_drain-0x4
+    145c:	test   %rbx,%rbx
+    145f:	je     146d <lru_cache_drain_for_folio+0x4d>
+    1461:	movl   $0x1,(%rbx)
+    1467:	jmp    146d <lru_cache_drain_for_folio+0x4d>
+    1469:	dec    %eax
+    146b:	jne    1491 <lru_cache_drain_for_folio+0x71>
+    146d:	mov    %rbp,%rdi
+    1470:	mov    0x34(%rbp),%r8d
+    1474:	call   c10 <folio_expected_ref_count>
+    1479:	add    %r12d,%eax
+    147c:	cmp    %eax,%r8d
+    147f:	je     1491 <lru_cache_drain_for_folio+0x71>
+    1481:	call   1486 <lru_cache_drain_for_folio+0x66>
+			1482: R_X86_64_PLT32	lru_add_drain_all-0x4
+    1486:	test   %rbx,%rbx
+    1489:	je     1491 <lru_cache_drain_for_folio+0x71>
+    148b:	movl   $0x2,(%rbx)
+    1491:	pop    %rbx
+    1492:	pop    %rbp
+    1493:	pop    %r12
+    1495:	ret
+    1496:	ret
+    1497:	nopw   0x0(%rax,%rax,1)
+
+00000000000014a0 <lru_cache_disable>:
+    14a0:	endbr64
+    14a4:	lock incl 0x0(%rip)        # 14ab <lru_cache_disable+0xb>
+			14a7: R_X86_64_PC32	lru_disable_count-0x4
+    14ab:	call   14b0 <lru_cache_disable+0x10>
+			14ac: R_X86_64_PLT32	synchronize_rcu_expedited-0x4
+    14b0:	mov    $0x1,%edi
+    14b5:	jmp    1200 <__lru_add_drain_all>
+    14ba:	nopw   0x0(%rax,%rax,1)
+
+00000000000014c0 <folio_batch_remove_exceptionals>:
+    14c0:	endbr64
+    14c4:	movzbl (%rdi),%esi
+    14c7:	xor    %edx,%edx
+    14c9:	xor    %eax,%eax
+    14cb:	cmp    %esi,%edx
+    14cd:	jae    14e8 <folio_batch_remove_exceptionals+0x28>
+    14cf:	mov    0x8(%rdi,%rdx,8),%rcx
+    14d4:	test   $0x1,%cl
+    14d7:	jne    14e3 <folio_batch_remove_exceptionals+0x23>
+    14d9:	mov    %eax,%r8d
+    14dc:	inc    %eax
+    14de:	mov    %rcx,0x8(%rdi,%r8,8)
+    14e3:	inc    %rdx
+    14e6:	jmp    14cb <folio_batch_remove_exceptionals+0xb>
+    14e8:	mov    %al,(%rdi)
+    14ea:	ret
