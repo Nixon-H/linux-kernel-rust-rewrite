@@ -8380,7 +8380,7 @@ similar: `.export_symbol` bytes/license padding match exactly, and all 20
 ordered export records and offsets match exactly
 (`export-order-audit.txt`, `export-metadata-compare.txt`).
 
-The integrated undefined surface is an exact 8/8 MATCH with no extras or
+The integrated undefined surface is an exact MATCH with no extra or
 missing symbols (`interface-timer-integrated.json`).  All eleven affected
 oracle-local text symbols are localized lowercase in the integrated object
 while public/export bindings remain correct.  There are zero rust_helper or
@@ -8388,9 +8388,8 @@ panic/overflow-helper references.  The final localized `kernel/time/timer_rust.o
 kernel has sha256
 `6b6cc45f55703f31a87e89984fb353dfbd5fdf2b9ef10ac68e9105a16e0f3d19`
 (`integrated-object-provenance.txt`).  The separately linked host validation
-object is preserved as `oracle-objects/timer-rust-standalone.o` for harness
-reproduction; its distinct container hash reflects standalone compilation
-metadata, not different timer semantics.
+object is preserved as `oracle-objects/timer-rust-standalone.o`; it is the exact
+standalone object linked into the reproducible differential executables.
 
 ### Differential and memory-ordering evidence
 
