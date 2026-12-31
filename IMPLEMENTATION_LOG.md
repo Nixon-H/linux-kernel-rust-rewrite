@@ -6927,3 +6927,174 @@ and dead unreachable trap padding.  No class is unexplained and no semantic
 composition diverges.
 
 Full compact evidence is in `evidence/source-reupgrade-wave11b-20261229/`.
+## 2026-12-31 — Source re-upgrade wave 12a: scatterlist, string_helpers (parallel lib lane)
+
+Converted two more explicit byte-exact transcription units to genuine
+source-level Rust: `lib/scatterlist.c` and `lib/string_helpers.c` — ranks 16
+and 22 of the wave-10 extended triage inventory.  This wave ran as the lib
+memory/string lane of a parallel program alongside the disjoint wave-12b
+lane sharing the same tree; the shared flock serialized kernel builds, QEMU,
+git operations, and shared bookkeeping edits, while host-side authoring,
+compile/interface analysis, and differential validation ran lock-free.  The
+semantic integrated census is now **258 genuine source-level implementation
+artifacts** (**252** production-only excluding the six KUnit framework
+units), **447 integrated explicit byte-exact transcription artifacts**, and
+unchanged residual classes totaling 726 integrated artifacts exactly.  The
+manifest paradigm-bearing split is 451 object-level / 275 source-level rows;
+449 rows remain labeled `byte-exact-transcription` because that row count
+includes two coverage-only transcriptions.  Both units are historical matrix
+rows, so the matrix-local split is now 69 transcription-converted / 102
+source-level.  Legacy tier accounting is 258 `source-level-genuine` plus the
+separate objpool composition row.
+
+### `lib/scatterlist.c` conversion
+
+The canonical artifact implements the complete active translation unit in
+source-level Rust: sg entry/list marker and chain bit packing, nents scans,
+allocation chaining and failure accounting, append-table construction and
+resume-time merge continuation, sgl allocation/free order arithmetic, page
+and DMA page iterators, mapping-iterator atomic/non-atomic state,
+copy/pcopy/zero operations, and every active `extract_iter_to_sg` iterator
+class.  The implementation carries the exact 32-byte active scatterlist
+layout, CONFIG_NEED_SG_DMA_LENGTH dma_length behavior, direct-map x86
+kmap/virt_to_page/phys composition, x86 preempt-count and current-task
+pagefault-disable manipulation, xarray inline node traversal with xas_find
+fallback, folioq slot/order arithmetic, and upstream allocation merging
+policy directly.  There is no `rust_helper_*` boundary.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-scatterlist.log`);
+- standalone oracle-interface MATCH (`interface-scatterlist-standalone.json`)
+  with externs exactly the oracle surface: page allocation/free, kmalloc/kfree,
+  memory-model statics, preempt machinery, iov extraction/advance, unpin,
+  vmalloc translation, xas_find, const_current_task, and _printk; exact
+  32-record export order and license/padding bytes, with only
+  `extract_iter_to_sg` GPL-only (`export-metadata-compare.json`);
+- oracle-local exact-name objects `__func__.0`, `pages_are_mergeable`,
+  `sg_assign_page`, `sg_kfree`, `sg_kmalloc`, `sg_miter_get_next_page`, and
+  `sg_next` emitted and localized in the integrated object
+  (`scatterlist_rust.list`);
+- host differential PASS: 3,049 checks, zero failures
+  (`scatterlist-differential.log`), covering table topology and allocation
+  failure injection, append/resume merging and segment limits, sgl overflow
+  edges, iterators, miter/copy memory images, bvec/kvec/user/folioq/xarray
+  extraction success and failure paths, unsupported-type diagnostics by
+  string content, and a forked zero-length DMA division probe in which both
+  implementations receive the same SIGFPE machine exception rather than a
+  Rust panic path.
+
+The extraction harness initially fed the oracle a poisoned page frame through
+an incorrect validation-only user-extraction model and the oracle trapped in
+upstream's `BUG_ON` low-bit page-pointer check.  That was corrected as a
+harness input bug before accepting the PASS; it was not a Rust divergence.
+
+### `lib/string_helpers.c` conversion
+
+The canonical artifact implements the complete active translation unit in
+source-level Rust: `string_get_size` Napier reduction/rounding and exact
+unit/flag composition, integer-array kernel/user parsing, all unescape and
+escape state machines including dictionary/append precedence and output-size
+accounting, quotable cmdline/file strings, strarray and devres lifecycle,
+whitespace/sysfs/matching/replacement helpers, and padded copies.  ctype and
+hex table access, constant-size kmalloc cache indexing, saturating allocation
+size arithmetic, x86 rep movsb/stosb memory engines, and upstream's variadic
+snprintf/kasprintf calls are represented directly.  CONFIG_FORTIFY_SOURCE
+members remain cfg-inactive exactly like the oracle.  There is no
+`rust_helper_*` boundary.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-string_helpers.log`);
+- standalone oracle-interface MATCH (`interface-string_helpers-standalone.json`)
+  with externs exactly the oracle surface: ctype/hex tables and conversion,
+  allocation/free, string functions, get_options/get_cmdline/file_path,
+  snprintf/kasprintf/kstrdup/memdup_user_nul, and devres entry points; exact
+  19-record export order and license/padding bytes, with the seven
+  quotable/strarray/devm records GPL-only;
+- oracle-local exact-name objects `CSWTCH.45`, `devm_kfree_strarray`,
+  `divisor.4`, `rounding.3`, `units_10.0`, `units_2.1`, and `units_str.2`
+  emitted and localized in the integrated object (`string_helpers_rust.list`);
+- host differential PASS: 30,843 checks, zero failures
+  (`string_helpers-differential.log`), covering rounding/truncation matrices,
+  malformed/ranged integer arrays and allocation failure, every escape class
+  and output-size boundary, quotable/cmdline/file error paths, strarray
+  partial cleanup/devres registration, whitespace/high-byte ctype behavior,
+  matching/replacement, full caller-buffer images, and deterministic
+  allocation-pool/event comparison;
+- upstream `string_helpers` KUnit suite passes 4/4 in the integrated
+  population boot.
+
+Kernel objects use the no-SSE variadic convention and the oracle does not
+necessarily initialize AL for integer/pointer-only variadic calls.  The host
+harness therefore uses a deterministic validation-only formatter for exactly
+the format families this unit consumes rather than glibc's SSE-aware variadic
+entry.  Both objects share that model, preserving comparison of argument
+placement, output bytes, allocation sizes, and control flow; the model never
+enters the kernel build.
+
+### Integrated validation
+
+The migration tree contains byte-identical copies of both canonical files.
+Full kernel build rc 0, bzImage ready (`kernel-build.log/rc`).  Both
+integrated objects are members of `lib/built-in.a`, have correct lowercase
+oracle-local bindings through objcopy localization, retain exact undefined
+extern surfaces, and contain zero rust_helper references
+(`integrated-objects.json`, `link-membership-evidence.txt`).
+
+Population boot validation passed with both initramfs markers, 88 top-level
+suites, **647 pass / 0 fail / 11 skip / 658 total**, and zero panic, BUG,
+WARNING, Oops, not-ok, Call Trace, RIP, or general-protection patterns
+(`boot-final.audit`).  This is the documented crng-initialization timing
+variant of the canonical 651/0/7 population.  Upstream `string_helpers` KUnit
+passed 4/4, while the wave-control `kfifo` and `uuid` suites remained 10/10
+and 8/8.
+
+The quick two-CPU stress battery passed rc 0 in 33 seconds: 11 tests started,
+10 unique tests passed, four environment-dependent skips, zero stress
+failures, clean shutdown, zero kernel-anomaly lines, and the canonical
+88 suites / 651 pass / 0 fail / 7 skip / 658 total KUnit population inside
+the stress boot (`stress-quick-runner.txt`).
+
+### Bookkeeping closeout
+
+The two manifest rows now carry `kind=c_source`,
+`paradigm=source-level-rust`, `tier=source-level-genuine`, exact final
+artifact hashes, and unit-specific validation-level strings.  The manifest
+rollup is corrected to 258 `source-level-genuine-validated` / 26386
+`object-level-transcription`, incorporating the two wave-12a conversions and
+the wave-11b rollup delta that the parallel lane's row-level update had not
+folded into the legacy rollup counters.  The exact changed-row, tree-sync,
+kbuild-command, localization, control, deleted-source, boundary-file, and
+rollup audit is `manifest-consistency.txt` with status PASS.  Per the wave
+disk constraint no full reconstruction audit was run.
+
+### Scope caveats and cost observations
+
+Validation is x86-64 active-config plus oracle-co-linked host evidence.
+Non-x86 layouts and alternate configurations — including HIGHMEM, DEBUG_SG,
+SG_SPLIT, ARCH_NO_SG_CHAIN, FORTIFY_SOURCE, NUMA, and PREEMPT_RCU — are not
+claimed.  DMA hardware fault injection, lockdep/KCSAN concurrency proof,
+broad production workloads, and performance validation are also not claimed;
+boot/stress supply the integrated runtime evidence for this wave.
+
+Wave-cost observations:
+
+- scatterlist is memory-model work rather than list-surface copying: exact
+  validation requires direct-map/vmemmap arithmetic, page-link low-bit
+  discipline, allocation-chain topology, xarray node entry encoding, folioq
+  displacement state, and iterator class-specific pinning/advance behavior;
+- hardware division semantics matter even at invalid inputs.  The forked
+  SIGFPE probe prevented a hidden Rust panic path from being mistaken for a
+  valid-only-input equivalence;
+- kernel no-SSE variadic facts can crash naive host glibc interposition before
+  either implementation is tested.  Validation harnesses must model the exact
+  consumed format subset or use a realigning trampoline, while keeping that
+  tooling outside the kernel image;
+- oracle-local binding is part of the interface.  The first integrated
+  scatterlist build compiled cleanly but lacked the objcopy localization list;
+  detecting uppercase oracle-local symbols in the integrated object and
+  rebuilding with `scatterlist_rust.list` was required for exact binding-class
+  fidelity.
+
+Full compact evidence is in `evidence/source-reupgrade-wave12a-20261231/`.

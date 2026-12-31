@@ -1,0 +1,19 @@
+wave-12a evidence index — lib/scatterlist.c and lib/string_helpers.c source re-upgrade (2026-12-31)
+
+compile-scatterlist.log / compile-string_helpers.log — warning-free standalone rustc compile logs (tools/compile_genuine_port.py, COMPILE CLEAN)
+interface-{scatterlist,string_helpers}-standalone.json and interface-{scatterlist,string_helpers}-integrated.json — standalone and integrated oracle interface comparisons, match=true with zero shim contamination and no missing/extra interface symbols or binding mismatches
+export-metadata-compare.json — byte-exact .export_symbol order/section-length/license/padding comparison vs oracle objects: 32 scatterlist records (31 plain + extract_iter_to_sg GPL) and 19 string_helpers records (12 plain + 7 GPL)
+integrated-objects.json — sha256 of integrated objects, undefined extern surfaces, and oracle-local symbol bindings after kbuild objcopy localization
+link-membership-evidence.txt — built-in.a membership, kbuild .cmd localization evidence, zero rust_helper references
+scatterlist_rust.list / string_helpers_rust.list — objcopy localization lists consumed by kbuild
+
+scatterlist_differential.c / run_scatterlist_differential.sh / scatterlist-differential.log — host oracle-co-linked differential harness and result: 3,049 checks, zero failures, including allocation/iterator/miter/copy/extraction matrices and SIGFPE zero-divide machine-behavior validation
+string_helpers_differential.c / run_string_helpers_differential.sh / string_helpers-differential.log — host oracle-co-linked differential harness and result: 30,843 checks, zero failures, including formatting/parsing/escape/allocation/devres/helper matrices
+audit-adjudication.txt — active-config composition, hardware-division/variadic/memory-engine adjudications, representation-only differences, harness-contract debugging note, scope caveats
+
+kernel-build.log / kernel-build.rc — full integrated kernel build rc 0, bzImage ready (#193), including lib/scatterlist_rust.o and lib/string_helpers_rust.o
+boot-final.log / boot-final.audit / boot-final.rc / boot-driver.log — population boot: both initramfs markers, 88 top-level suites, 647 pass / 0 fail / 11 skip / 658 total (documented crng-timing variant), zero kernel-anomaly patterns, upstream string_helpers KUnit 4/4 and kfifo/uuid controls 10/10 and 8/8
+stress-quick.log / stress-quick.stress.log / stress-quick-runner.txt / stress-quick.rc — quick smp2 stress PASS rc 0 in 33 s, 11 tests started, 10 unique tests passed, 4 environment-dependent skips, zero failures, clean shutdown, zero kernel-anomaly lines, canonical 88/651/0/7/658 KUnit population inside the stress boot
+
+manifest-consistency.txt — PASS audit: exact artifact rows/hashes, genuine census 258, byte-exact rows 449, paradigm split 451 object-level / 275 source-level, corrected rollup 258/26386, migration-tree byte identity, integrated object hashes, localization lists and lowercase binding classes, boundary/deleted-source checks
+evidence-hashes.txt — sha256 of every evidence file in this directory except itself

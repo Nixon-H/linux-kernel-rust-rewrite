@@ -1,0 +1,40 @@
+manifest-consistency audit wave-12a 2026-12-31 status=PASS
+PASS scatterlist single artifact row
+PASS scatterlist row kind/paradigm/tier
+PASS scatterlist row sha256 matches canonical 0ecef1681f698c7b
+PASS scatterlist migration tree byte-identical 0ecef1681f698c7b
+PASS scatterlist integrated object hash matches evidence
+PASS string_helpers single artifact row
+PASS string_helpers row kind/paradigm/tier
+PASS string_helpers row sha256 matches canonical 87ade1ecf02c6547
+PASS string_helpers migration tree byte-identical 87ade1ecf02c6547
+PASS string_helpers integrated object hash matches evidence
+PASS genuine census 258
+PASS byte-exact rows 449
+PASS paradigm obj 451
+PASS paradigm src 275
+PASS rollup genuine 258
+PASS rollup object-level 26386
+PASS total artifact rows 26666
+PASS scatterlist_rust.list exact ['__func__.0', 'pages_are_mergeable', 'sg_assign_page', 'sg_kfree', 'sg_kmalloc', 'sg_miter_get_next_page', 'sg_next']
+PASS scatterlist __func__.0 localized lowercase 0000000000000000 r __func__.0
+PASS scatterlist pages_are_mergeable localized lowercase 0000000000000b17 t pages_are_mergeable
+PASS scatterlist sg_assign_page localized lowercase 0000000000000f62 t sg_assign_page
+PASS scatterlist sg_kfree localized lowercase 000000000000120f t sg_kfree
+PASS scatterlist sg_kmalloc localized lowercase 0000000000001226 t sg_kmalloc
+PASS scatterlist sg_miter_get_next_page localized lowercase 0000000000001277 t sg_miter_get_next_page
+PASS scatterlist sg_next localized lowercase 00000000000014ea t sg_next
+PASS string_helpers_rust.list exact ['CSWTCH.45', 'devm_kfree_strarray', 'divisor.4', 'rounding.3', 'units_10.0', 'units_2.1', 'units_str.2']
+PASS string_helpers CSWTCH.45 localized lowercase 0000000000000000 r CSWTCH.45
+PASS string_helpers devm_kfree_strarray localized lowercase 00000000000000de t devm_kfree_strarray
+PASS string_helpers divisor.4 localized lowercase 0000000000000010 r divisor.4
+PASS string_helpers rounding.3 localized lowercase 0000000000000018 r rounding.3
+PASS string_helpers units_10.0 localized lowercase 0000000000000028 r units_10.0
+PASS string_helpers units_2.1 localized lowercase 0000000000000070 r units_2.1
+PASS string_helpers units_str.2 localized lowercase 00000000000000b8 r units_str.2
+PASS control_files count unchanged 137
+PASS explicit boundary ctype/cmdline
+PASS scatterlist in deleted_c_sources
+PASS scatterlist pristine C not in tree
+PASS string_helpers in deleted_c_sources
+PASS string_helpers pristine C not in tree
