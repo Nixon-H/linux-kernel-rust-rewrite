@@ -1,0 +1,194 @@
+wave-15a memory-ordering and synchronization review — kernel/time/timer.c
+Linux 7.3.7, x86-64 active migration configuration
+
+SCOPE
+
+This review covers the synchronization and ordering operations owned by the
+translation unit.  It does not reimplement ordering inside cross-unit
+primitives (raw spinlocks, softirq dispatch, hrtimers, irq-work, RCU, process
+accounting, or the scheduler); those remain exact extern calls with the
+oracle's undefined-symbol interface.  The question adjudicated here is whether
+the Rust object preserves the oracle's lock handoff, migration polling,
+volatile lockless reads/writes, non-atomic bit operations, circular jiffies
+arithmetic, per-CPU composition, callback IRQ state, hotplug lock nesting, and
+externally visible operation order.  No ordering was intentionally strengthened
+or weakened.
+
+ACTIVE SHAPE
+
+The active configuration has CONFIG_NR_CPUS=2, HZ=250, periodic tick,
+CONFIG_HOTPLUG_CPU=y, CONFIG_IRQ_WORK=y, and separate preempt need-resched
+bits.  CONFIG_NO_HZ_COMMON, CONFIG_HIGH_RES_TIMERS, CONFIG_POSIX_TIMERS,
+CONFIG_PREEMPT_RT, CONFIG_LOCKDEP, CONFIG_DEBUG_OBJECTS_TIMERS, tracing, jump
+labels, and WARN/BUG diagnostics are inactive.  Therefore NR_BASES is one and
+BASE_LOCAL/BASE_GLOBAL/BASE_DEF all select the same single base; the NOHZ idle
+machinery, timer-migration hierarchy, deferrable-base idle logic, RT expiry
+lock, lockdep map operations, debug-object fixups, timer tracepoints, and
+POSIX-cputimer work initialization are compile-time absent exactly as in the
+oracle.  Deferrable and pinned bits remain real timer flags even though they
+do not select distinct bases in this configuration.
+
+ORDERING AND MACHINE-COMPOSITION FINDINGS
+
+1. timer_bases is real per-CPU wheel storage, not a substituted host-global
+   structure.  The Rust object emits one 4,736-byte, 64-byte-aligned template
+   in .data..percpu (kernel-rust/kernel/time/timer.c.rs:139-190), matching the
+   upstream struct size after ____cacheline_aligned type padding.  Cross-CPU
+   selection composes timer_bases + __per_cpu_offset[cpu]; current-CPU
+   selection composes timer_bases + %gs:this_cpu_off (timer.c.rs:348-419).
+   CPU number and current task are direct %gs:cpu_number and
+   %gs:const_current_task reads.  The SMP differential cases specifically
+   execute initialization, expiry, modification, and hotplug migration on
+   logical CPU1 through an ARCH_SET_GS-controlled per-CPU layout and compare
+   both CPU bases.
+
+2. Circular time comparisons are wrapping unsigned subtraction interpreted as
+   a signed machine long (timer.c.rs:232-261).  All arithmetic that can wrap
+   uses explicit wrapping operations; there are no Rust panic branches or
+   overflow helper references in the integrated object.  This is not merely a
+   semantic detail: boundary deltas at wheel level transitions, negative/past
+   deltas, cutoff clamping, and unsigned-long wrap pairs are part of the
+   differential matrix.
+
+3. Wheel pending-bit mutation deliberately uses the architectural non-LOCKed
+   btsq/btrq forms of x86 __set_bit/__test_and_clear_bit (timer.c.rs:423-466).
+   These operations are correct only under the containing base lock, exactly
+   as upstream.  Disassembly of both objects shows plain bts/btr memory bit
+   operations and no invented LOCK-prefixed atomic wheel operation.  The
+   conversion does not turn upstream's non-atomic bitops into stronger atomic
+   RMWs.
+
+4. Hlist unlink/insert/move preserve upstream's ordering of dependent pointer
+   stores (timer.c.rs:540-623).  The predecessor-link cell and next-node pprev
+   writes that upstream performs through WRITE_ONCE are volatile single-copy
+   writes in Rust.  Plain locked-list stores remain plain machine stores.
+   detach_timer writes LIST_POISON2 into entry.next after unlink and clears
+   entry.pprev only when the caller requests clear_pending, preserving the
+   migration path's reinsertion protocol.  Same-expiry host cases compare the
+   resulting exact reverse insertion/expiry order rather than only checking
+   that all callbacks eventually ran.
+
+5. timer->flags uses the upstream migration protocol.  lock_timer_base first
+   performs a volatile READ_ONCE of flags, skips acquisition while
+   TIMER_MIGRATING is visible, acquires the selected base with the exact extern
+   _raw_spin_lock_irqsave, re-reads flags after lock acquisition, releases and
+   retries with pause on mismatch (timer.c.rs:855-890).  Cross-CPU mod_timer
+   and add_timer_on mark TIMER_MIGRATING under the old lock, unlock the old
+   base, lock the new base, then publish the replacement CPU bits with a
+   volatile WRITE_ONCE (timer.c.rs:1173-1189 and 1321-1364).  The host CPU1
+   migration case compares the exact ordered lock-event stream:
+   old-base irqsave lock/unlock, raw migration unlock/lock, new-base
+   irqrestore, and final CPU/bit/bucket state.
+
+6. enqueue_timer preserves the publication order inside the base critical
+   section: insert hlist node, set the pending bit, write the array index,
+   then publish a lower base->next_expiry with a volatile WRITE_ONCE, set
+   timers_pending, and clear next_expiry_recalc (timer.c.rs:960-991).
+   timer_recalc_next_expiry scans levels using the exact extern _find_next_bit
+   and publishes next_expiry before clearing next_expiry_recalc and updating
+   timers_pending (timer.c.rs:1697-1734).  Lockless run_local_timers and
+   run_timer_base readers use volatile single-copy next_expiry reads pairing
+   with those writes (timer.c.rs:1777-1853).  No fence is added around this
+   upstream lockless optimization.
+
+7. Base-clock advancement and expiry order are upstream's exact state machine.
+   forward_timer_base selects jiffies or next_expiry using the same circular
+   comparisons (timer.c.rs:825-852).  collect_expired_timers assigns clk from
+   next_expiry before bitmap/bucket collection, clears pending bits under the
+   lock, moves whole bucket lists, stops at nonzero low clock bits, and then
+   run_timers increments clk once before recalculating next expiry
+   (timer.c.rs:1632-1670 and 1742-1775).  Heads are expired in reverse
+   collected-level order.  The differential matrix advances controlled clocks
+   through wheel levels 0..8 and through a constructed multi-level collection,
+   comparing clk, next_expiry, pending bitmaps, bucket order, callbacks, and
+   lock events at each step.
+
+8. Timer-callback lock handoff is exact.  base->running_timer is set before
+   detach; the callback pointer is copied under the base lock; TIMER_IRQSAFE
+   callbacks run after _raw_spin_unlock while IRQ state remains disabled and
+   are followed by _raw_spin_lock, while ordinary callbacks run after
+   _raw_spin_unlock_irq and are followed by _raw_spin_lock_irq; running_timer
+   is cleared after reacquisition (timer.c.rs:1573-1630).  The same-expiry
+   matrix contains interleaved IRQSAFE and non-IRQSAFE timers and compares all
+   twenty lock/unlock/callback events byte-for-byte.  A deliberate leaky
+   callback validates preempt-count restoration.  A logical-CPU1 running
+   callback plus CPU0 deleter validates timer_delete_sync_try=-1 discrimination
+   and timer_delete_sync completion.  These are direct concurrency-relevant
+   ordering checks, not just final-state comparisons.
+
+9. preempt-count restoration after a leaky callback uses x86's CPU-local
+   non-LOCKed cmpxchgq loop against %gs:__preempt_count, preserving the high
+   PREEMPT_NEED_RESCHED bit while replacing the low count (timer.c.rs:1510-1541).
+   Integrated disassembly shows cmpxchg without a LOCK prefix, matching the
+   oracle.  Hotplug get_cpu_ptr/put_cpu_ptr composition likewise uses plain
+   per-CPU incq/decq and calls the exact preempt_schedule_thunk only when the
+   decrement reaches zero (timer.c.rs:1940-1998).  No scheduler extern is
+   inlined or replaced.
+
+10. Delete/shutdown synchronization preserves upstream critical-section
+    boundaries.  detach_if_pending clears a singular bucket bit and marks
+    next_expiry_recalc before unlinking (timer.c.rs:918-957).  Shutdown writes
+    timer->function = None inside the same base critical section for both
+    timer_shutdown and timer_shutdown_sync, preventing later rearm exactly as
+    upstream.  timer_delete_sync_try returns -1 without detaching when
+    base->running_timer names the target; the public sync loops use pause in
+    the active non-RT configuration.  The state matrix covers inactive,
+    pending, shutdown, shutdown-rearm rejection, and valid reinitialization.
+
+11. update_process_times preserves upstream extern order: account_process_tick
+    on the exact %gs current task, hrtimer_run_queues inside run_local_timers,
+    lockless wheel next-expiry inspection and softirq/ktimers-thread raise,
+    rcu_sched_clock_irq, conditional irq_work_tick only when the low preempt
+    count has HARDIRQ_MASK bits, then sched_tick (timer.c.rs:1790-1886).  The
+    force_irqthreads_key test is the atomic-count/nonzero form appropriate to
+    disabled jump labels.  Host cases compare all three due/forced/hardirq
+    event sequences.
+
+12. timers_prepare_cpu writes clk, next_expiry, next_expiry_recalc,
+    timers_pending, and is_idle for the target CPU's real per-CPU base in the
+    upstream order (timer.c.rs:1892-1910).  timers_dead_cpu disables
+    preemption, locks the new current CPU base with _raw_spin_lock_irq and then
+    the dead base with the active no-lockdep raw lock, forwards the new base,
+    clears old running_timer, migrates all 576 buckets in ascending index
+    order while preserving entry.pprev until reinsertion, zeroes all nine
+    pending-map words, unlocks in reverse order, then restores preemption
+    (timer.c.rs:1918-1999).  Host hotplug cases cover both CPU0-dead migration
+    initiated on CPU1 and CPU1-dead migration initiated on CPU0.
+
+13. timers_init initializes each possible CPU in ascending order: CPU number,
+    unlocked qspinlock word, clk, and empty next_expiry, then registers
+    run_timer_softirq through the exact open_softirq extern in .init.text
+    (timer.c.rs:2007-2063).  The harness rejects a wrong softirq action
+    pointer.  jiffies_64 is exactly eight initialized bytes in
+    .data..cacheline_aligned at 64-byte alignment; assembly is used only for
+    that object shape because Rust type alignment would otherwise pad the
+    object size.  The symbol has no executable or synchronization logic.
+
+14. Interface metadata is part of the externally visible ordering surface.
+    The integrated object has exact defined/undefined symbol-set equality with
+    the GCC oracle, no rust_helper_* edge, no panic references, correct local
+    binding for the eleven oracle-local symbols, and matching export metadata:
+    20 ordered records, identical offsets, identical ordered symbol sequence,
+    and byte-identical license/padding image (export-metadata-compare.txt).
+
+ADJUDICATION
+
+The exact-machine-code host harness executes the GCC oracle object and the
+genuine Rust object in separate validation executables against the same
+controlled execution environment.  It compares direct wheel arithmetic,
+rounding arithmetic, enqueue/bucket state, modification/deletion/shutdown
+return values and state, expiry ordering across wheel levels, IRQSAFE lock
+handoff, preempt-count leak repair, running-callback delete synchronization,
+logical-CPU1 initialization and expiry, cross-CPU migration, CPU hotplug
+migration, and process-tick extern ordering.  The final outputs are
+byte-identical: 26,986 checks, zero harness failures, zero diff bytes, and
+identical SHA-256 output hash
+b3df4110793c2ca699f3dad0e49224f815e87ec9a9b8acb9cbe5d093f1dee2a5.
+Five repeated harness runs reproduced the same verdict and check count.
+
+Within that validated scope no memory-ordering or synchronization divergence
+remains.  This is not a formal proof under KCSAN/lockdep, nor a claim for
+alternate configs, PREEMPT_RT, NOHZ/hrtimer-enabled configurations, more than
+two CPUs, or non-x86 architectures.  The host harness is a controlled
+execution-environment comparison; integrated population boot and the
+unshortened 240-second SMP2 soak supply the in-kernel concurrency evidence.

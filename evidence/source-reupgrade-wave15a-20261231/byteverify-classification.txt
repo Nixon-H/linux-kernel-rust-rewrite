@@ -1,0 +1,71 @@
+wave-15a strict-byteverify representation adjudication — kernel/time/timer.c
+
+Strict byteverify result (`byteverify.log`, `byteverify.json`):
+
+  kernel/time/timer FAIL missing:.discard.addressable;
+  diff:.init.text(122vs104); diff:.text(3169vs3412); reloc:115vs148
+
+This FAIL is a compiler-representation divergence, not a hidden transcription
+or semantic substitute.  The accounting is exhaustive:
+
+1. `.discard.addressable` (20 R_X86_64_64 relocations) is present only in the
+   GCC oracle.  That section is link-discarded addressability metadata for
+   dead export-addressable bookkeeping.  It is not executable logic, is not in
+   vmlinux, and does not carry timer state.  The live `.export_symbol` section
+   is present in both objects, byte-identical in license/padding shape, and
+   has the same 20 ordered symbol records at the same offsets
+   (`export-metadata-compare.txt`).  Missing dead discard metadata is the same
+   independently compiled Rust representation class accepted in prior waves.
+
+2. `.init.text` differs 122 vs 104 bytes.  Both versions initialize possible
+   CPU bases in ascending order and call open_softirq with the same arguments;
+   GCC/LLVM merely choose different instruction scheduling, branch layout,
+   per-CPU address materialization, and epilogues.  The section remains
+   correctly named `.init.text` in the Rust object.  Runtime boot reaches
+   timer initialization and the full initramfs/KUnit population.
+
+3. `.text` differs 3169 vs 3412 bytes.  This is expected for a genuine Rust
+   implementation independently compiled by LLVM rather than an object-level
+   payload.  The delta is composed of normal instruction-selection and inlining
+   differences: additional endbr64/CFI entries, different register allocation
+   and branch layout in the nested wheel state machine, LLVM's cmpxchg retry
+   shape, different constant materialization, and preservation of exact-name
+   oracle-local helper symbols.  Function sizes are correspondingly close but
+   not identical; for example run_timer_softirq is 617 bytes in GCC and 809 in
+   Rust, __mod_timer 444 vs 479, timers_dead_cpu 225 vs 241, while the public
+   wrappers remain small tail/direct calls.
+
+4. Relocations differ 115 vs 148.  Export relocations are exactly 20/20 in
+   both.  The additional Rust relocations are almost entirely exact-name
+   internal helper calls (`lock_timer_base`, `forward_timer_base`,
+   `calc_wheel_index`, `detach_if_pending`, `enqueue_timer`,
+   `internal_add_timer`, `__mod_timer`, `round_jiffies_common`) plus address
+   materialization of `timer_bases`.  GCC often folds static calls into
+   section-relative internal relocations or inlines selected static call sites;
+   LLVM retains symbolic PLT32 relocations for exact-name helper invocations.
+   Both objects use PC32/32S relocations for the same architectural per-CPU and
+   jiffies externs and PLT32 relocations for the same cross-object spinlock,
+   softirq, bit-scan, scheduler, irq-work, hrtimer, RCU, and accounting
+   interfaces.  There are no extra undefined symbols in the filtered semantic
+   interface (`interface-timer-integrated.json`).
+
+Positive byte/shape facts:
+
+- `.export_symbol` bytes/license padding match exactly;
+- the ordered export symbol sequence and offsets match exactly;
+- `.data..cacheline_aligned` contains exactly eight bytes for jiffies_64 at
+  64-byte alignment in both objects;
+- `.data..percpu` is 0x1280 bytes at 64-byte alignment in both objects;
+- oracle-local binding classes are lowercase after objcopy localization for
+  all eleven affected symbols;
+- there are zero rust_helper references and zero panic/overflow helper
+  references;
+- the filtered semantic defined/undefined interface is an exact MATCH.
+
+The strict byte mismatch therefore does not indicate object-level reuse,
+semantic substitution, or missing interface metadata.  Correctness is
+adjudicated by the exact-interface audit, export metadata comparison,
+memory-ordering review, 26,986-check exact-machine-code differential matrix,
+integrated build, population boot, quick SMP2 stress, and unshortened
+240-second SMP2 soak.  Strict byte equality is not the correctness gate for a
+genuine independently compiled source-level port.

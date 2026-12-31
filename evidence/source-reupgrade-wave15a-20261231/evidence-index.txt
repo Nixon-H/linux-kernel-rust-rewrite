@@ -1,0 +1,32 @@
+wave-15a evidence index — kernel/time/timer.c source re-upgrade (2026-12-31)
+
+upstream-timer.c — pristine Linux 7.3.7 upstream source used for complete translation-unit analysis; byte-identical to the pristine tree copy
+pretranscription-timer.c.rs — pre-conversion byte-exact object-level transcription recovered before replacement
+oracle-and-pretranscription-hashes.txt — sha256 inventory for upstream source, pretranscription artifact, oracle object, and final canonical artifact
+timer-oracle.objdump / timer-rust.objdump — relocation-preserving disassembly inventories used for interface/layout/composition analysis
+
+compile-timer.log/rc — clean standalone rustc compile result for the genuine port
+interface-timer-standalone.json / interface-timer-standalone.stderr — standalone oracle-interface comparison, MATCH with zero contamination
+interface-timer-integrated.json — final integrated oracle-interface comparison, exact semantic undefined/defined surface MATCH
+export-order-audit.txt / export-metadata-compare.txt / export-sections/*.bin — exact twenty-record export order, offsets, license bytes, section-byte equality, and byte proof
+integrated-sections.txt — section size/alignment proof for jiffies_64 cacheline data and the per-cpu timer_bases template
+integrate-source-hashes.txt / gen-localize.log / integrated-object-provenance.txt — canonical-to-migration-tree byte identity, localization generation, final object hashes, bindings, undefined/defined surfaces, and zero panic references
+harness-object-hashes.txt / oracle-objects/ — preserved oracle and standalone Rust objects used by the reproducible host harness
+
+timer_differential.c / timer_padding.c / run_timer_differential.sh — compact oracle-co-linked exact-machine-code differential harness covering wheel arithmetic, rounding, enqueue/modify/delete/shutdown state, cascading expiry, IRQSAFE ordering, preempt repair, running-delete synchronization, logical CPU1, cross-CPU migration, hotplug migration, and process-tick extern ordering
+timer-differential.log/rc / differential-summary.txt — final result and five-repeat stability evidence: DIFFERENTIAL_MATCH=1, 26,986 checks, zero failures
+differential-oracle.out.gz / differential-oracle.out.sha256 / differential-rust.out.sha256 / differential.diff — compressed byte-identical oracle transcript, uncompressed transcript hashes for both sides, and empty diff; run_timer_differential.sh regenerates raw transcripts in host-differential/
+host-differential/README.txt — explanation of the deliberately unretained bulky regenerated executables/transcripts
+memory-ordering-review.txt — detailed synchronization/memory-ordering adjudication for lock ownership, volatile accesses, bit operations, migration polling, running_timer, IRQ handoff, preempt repair, hotplug locking, and scope limits
+audit-adjudication.txt — compact active-config/inheritance/interface/representation/runtime/non-claim adjudication
+
+byteverify-input.txt / byteverify.log/json/rc / byteverify-classification.txt — strict byteverify representation classifier output and exhaustive adjudication of independently compiled LLVM/GCC differences
+kernel-build.log/rc / runtime-bzimage.sha256 — final integrated kernel build rc 0 and runtime image hash d121558d91ad766370d86b37773db7a5e84f193606d6f97cadbfb94403e29e90
+runtime-meta.txt — shared-lock runtime validation timestamps and stress image hash
+
+boot-final.log / boot-final.audit / boot-final.rc / boot-driver.log — final population boot: both initramfs markers, 88 top-level KUnit suites, 647 pass / 0 fail / 11 skip / 658 total, zero kernel failure patterns; the four printf skips are the documented CRNG timing variant and qemu_rc=124 is normal harness termination
+stress-quick.log / stress-quick.stress.log / stress-quick.audit / stress-quick.rc — quick SMP2 stress PASS rc 0 in 33 seconds, two activated CPUs, 10 unique passes / 0 failures / 4 baseline skips, canonical 88/651/0/7/658 KUnit population, clocknanosleep PASS, timerchurn PASS, clean shutdown, zero anomalies
+stress-soak-final.log / stress-soak-final.stress.log / stress-soak-final.audit / stress-soak-final.rc — mandatory unshortened 240-second SMP2 soak PASS rc 0 in 268 seconds end-to-end, zero failures, clean shutdown, zero kernel anomalies, canonical 88/651/0/7/658 KUnit population, mixedsoak elapsed 240005 ms with 10,786,924 mmap / 1,193,123 file / 3,838,848 syscall operations, 56,396 forks, and 2,819 pipe rounds
+
+audit_wave15a_consistency.py / manifest-consistency.txt — reproducible post-bookkeeping audit of manifest counts/row/hash, integrated-copy identity, localization/interface, differential/runtime evidence, matrix/log updates, and evidence presence; 82 checks, zero failures, status PASS
+evidence-hashes.txt — sha256 of evidence files in this directory except itself

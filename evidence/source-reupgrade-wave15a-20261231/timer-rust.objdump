@@ -1,0 +1,1184 @@
+
+/home/nixon/kernel-build-env/build/kernel/time/timer_rust.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <__mod_timer>:
+   0:	endbr64
+   4:	push   %rbp
+   5:	push   %r15
+   7:	push   %r14
+   9:	push   %r13
+   b:	push   %r12
+   d:	push   %rbx
+   e:	sub    $0x18,%rsp
+  12:	mov    %edx,%ebp
+  14:	mov    %rsi,%r14
+  17:	mov    %rdi,%rbx
+  1a:	xor    %r12d,%r12d
+  1d:	mov    %r12,(%rsp)
+  21:	mov    %r12,0x10(%rsp)
+  26:	test   $0x4,%bpl
+  2a:	jne    ea <__mod_timer+0xea>
+  30:	cmpq   $0x0,0x8(%rbx)
+  35:	je     ea <__mod_timer+0xea>
+  3b:	mov    0x10(%rbx),%rcx
+  3f:	mov    $0x1,%eax
+  44:	sub    %r14,%rcx
+  47:	je     1c6 <__mod_timer+0x1c6>
+  4d:	mov    %ebp,%edx
+  4f:	shr    $1,%dl
+  51:	test   %rcx,%rcx
+  54:	setle  %cl
+  57:	test   %cl,%dl
+  59:	jne    1c6 <__mod_timer+0x1c6>
+  5f:	mov    %rsp,%rsi
+  62:	mov    %rbx,%rdi
+  65:	call   6a <__mod_timer+0x6a>
+			66: R_X86_64_PLT32	lock_timer_base-0x4
+  6a:	mov    %rax,%r15
+  6d:	cmpq   $0x0,0x18(%rbx)
+  72:	je     1b7 <__mod_timer+0x1b7>
+  78:	mov    %r15,%rdi
+  7b:	call   80 <__mod_timer+0x80>
+			7c: R_X86_64_PLT32	forward_timer_base-0x4
+  80:	mov    0x8(%rbx),%rax
+  84:	test   $0x2,%bpl
+  88:	je     9f <__mod_timer+0x9f>
+  8a:	test   %rax,%rax
+  8d:	je     9f <__mod_timer+0x9f>
+  8f:	mov    $0x1,%r12d
+  95:	cmp    0x10(%rbx),%r14
+  99:	jns    1b7 <__mod_timer+0x1b7>
+  9f:	mov    0x10(%r15),%r12
+  a3:	lea    0x10(%rsp),%rdx
+  a8:	mov    %r14,%rdi
+  ab:	mov    %r12,%rsi
+  ae:	call   b3 <__mod_timer+0xb3>
+			af: R_X86_64_PLT32	calc_wheel_index-0x4
+  b3:	mov    %eax,%r13d
+  b6:	mov    0x20(%rbx),%eax
+  b9:	shr    $0x16,%eax
+  bc:	cmp    %eax,%r13d
+  bf:	jne    1d5 <__mod_timer+0x1d5>
+  c5:	test   $0x2,%bpl
+  c9:	je     db <__mod_timer+0xdb>
+  cb:	mov    $0x1,%r12d
+  d1:	cmp    0x10(%rbx),%r14
+  d5:	jns    1b7 <__mod_timer+0x1b7>
+  db:	mov    %r14,0x10(%rbx)
+  df:	mov    $0x1,%r12d
+  e5:	jmp    1b7 <__mod_timer+0x1b7>
+  ea:	mov    %rsp,%rsi
+  ed:	mov    %rbx,%rdi
+  f0:	call   f5 <__mod_timer+0xf5>
+			f1: R_X86_64_PLT32	lock_timer_base-0x4
+  f5:	mov    %rax,%r15
+  f8:	cmpq   $0x0,0x18(%rbx)
+  fd:	je     1b7 <__mod_timer+0x1b7>
+ 103:	mov    %r15,%rdi
+ 106:	call   10b <__mod_timer+0x10b>
+			107: R_X86_64_PLT32	forward_timer_base-0x4
+ 10b:	mov    $0xffffffff,%r13d
+ 111:	movq   $0x0,0x8(%rsp)
+ 11a:	mov    %rbx,%rdi
+ 11d:	mov    %r15,%rsi
+ 120:	xor    %edx,%edx
+ 122:	call   127 <__mod_timer+0x127>
+			123: R_X86_64_PLT32	detach_if_pending-0x4
+ 127:	mov    %eax,%r12d
+ 12a:	test   $0x1,%bpl
+ 12e:	sete   %al
+ 131:	or     %r12b,%al
+ 134:	je     1a7 <__mod_timer+0x1a7>
+ 136:	mov    %gs:0x0(%rip),%rax        # 13e <__mod_timer+0x13e>
+			13a: R_X86_64_PC32	this_cpu_off-0x4
+ 13e:	lea    0x0(%rax),%rbp
+			141: R_X86_64_32S	timer_bases
+ 145:	cmp    %rbp,%r15
+ 148:	je     17d <__mod_timer+0x17d>
+ 14a:	cmp    %rbx,0x8(%r15)
+ 14e:	je     17d <__mod_timer+0x17d>
+ 150:	orb    $0x4,0x22(%rbx)
+ 154:	mov    %r15,%rdi
+ 157:	call   15c <__mod_timer+0x15c>
+			158: R_X86_64_PLT32	_raw_spin_unlock-0x4
+ 15c:	mov    %rbp,%rdi
+ 15f:	call   164 <__mod_timer+0x164>
+			160: R_X86_64_PLT32	_raw_spin_lock-0x4
+ 164:	mov    $0xfff80000,%eax
+ 169:	and    0x20(%rbx),%eax
+ 16c:	or     0x20(%rbp),%eax
+ 16f:	mov    %eax,0x20(%rbx)
+ 172:	mov    %rbp,%rdi
+ 175:	call   17a <__mod_timer+0x17a>
+			176: R_X86_64_PLT32	forward_timer_base-0x4
+ 17a:	mov    %rbp,%r15
+ 17d:	mov    %r14,0x10(%rbx)
+ 181:	cmp    $0xffffffff,%r13d
+ 185:	je     1ac <__mod_timer+0x1ac>
+ 187:	mov    0x8(%rsp),%rax
+ 18c:	cmp    0x10(%r15),%rax
+ 190:	jne    1ac <__mod_timer+0x1ac>
+ 192:	mov    0x10(%rsp),%rcx
+ 197:	mov    %r15,%rdi
+ 19a:	mov    %rbx,%rsi
+ 19d:	mov    %r13d,%edx
+ 1a0:	call   1a5 <__mod_timer+0x1a5>
+			1a1: R_X86_64_PLT32	enqueue_timer-0x4
+ 1a5:	jmp    1b7 <__mod_timer+0x1b7>
+ 1a7:	xor    %r12d,%r12d
+ 1aa:	jmp    1b7 <__mod_timer+0x1b7>
+ 1ac:	mov    %r15,%rdi
+ 1af:	mov    %rbx,%rsi
+ 1b2:	call   1b7 <__mod_timer+0x1b7>
+			1b3: R_X86_64_PLT32	internal_add_timer-0x4
+ 1b7:	mov    (%rsp),%rsi
+ 1bb:	mov    %r15,%rdi
+ 1be:	call   1c3 <__mod_timer+0x1c3>
+			1bf: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+ 1c3:	mov    %r12d,%eax
+ 1c6:	add    $0x18,%rsp
+ 1ca:	pop    %rbx
+ 1cb:	pop    %r12
+ 1cd:	pop    %r13
+ 1cf:	pop    %r14
+ 1d1:	pop    %r15
+ 1d3:	pop    %rbp
+ 1d4:	ret
+ 1d5:	mov    %r12,0x8(%rsp)
+ 1da:	jmp    11a <__mod_timer+0x11a>
+
+00000000000001df <__round_jiffies_relative>:
+ 1df:	endbr64
+ 1e3:	push   %rbx
+ 1e4:	mov    0x0(%rip),%rbx        # 1eb <__round_jiffies_relative+0xc>
+			1e7: R_X86_64_PC32	jiffies-0x4
+ 1eb:	add    %rbx,%rdi
+ 1ee:	xor    %edx,%edx
+ 1f0:	call   1f5 <__round_jiffies_relative+0x16>
+			1f1: R_X86_64_PLT32	round_jiffies_common-0x4
+ 1f5:	sub    %rbx,%rax
+ 1f8:	pop    %rbx
+ 1f9:	ret
+
+00000000000001fa <__round_jiffies_up_relative>:
+ 1fa:	endbr64
+ 1fe:	push   %rbx
+ 1ff:	mov    0x0(%rip),%rbx        # 206 <__round_jiffies_up_relative+0xc>
+			202: R_X86_64_PC32	jiffies-0x4
+ 206:	add    %rbx,%rdi
+ 209:	mov    $0x1,%edx
+ 20e:	call   213 <__round_jiffies_up_relative+0x19>
+			20f: R_X86_64_PLT32	round_jiffies_common-0x4
+ 213:	sub    %rbx,%rax
+ 216:	pop    %rbx
+ 217:	ret
+
+0000000000000218 <__try_to_del_timer_sync>:
+ 218:	endbr64
+ 21c:	push   %rbp
+ 21d:	push   %r15
+ 21f:	push   %r14
+ 221:	push   %rbx
+ 222:	push   %rax
+ 223:	mov    %esi,%ebp
+ 225:	mov    %rdi,%r14
+ 228:	mov    %rsp,%rsi
+ 22b:	movq   $0x0,(%rsi)
+ 232:	call   237 <__try_to_del_timer_sync+0x1f>
+			233: R_X86_64_PLT32	lock_timer_base-0x4
+ 237:	mov    %rax,%rbx
+ 23a:	cmp    %r14,0x8(%rax)
+ 23e:	je     262 <__try_to_del_timer_sync+0x4a>
+ 240:	mov    %r14,%rdi
+ 243:	mov    %rbx,%rsi
+ 246:	mov    $0x1,%edx
+ 24b:	call   250 <__try_to_del_timer_sync+0x38>
+			24c: R_X86_64_PLT32	detach_if_pending-0x4
+ 250:	mov    %eax,%r15d
+ 253:	test   %bpl,%bpl
+ 256:	je     268 <__try_to_del_timer_sync+0x50>
+ 258:	movq   $0x0,0x18(%r14)
+ 260:	jmp    268 <__try_to_del_timer_sync+0x50>
+ 262:	mov    $0xffffffff,%r15d
+ 268:	mov    (%rsp),%rsi
+ 26c:	mov    %rbx,%rdi
+ 26f:	call   274 <__try_to_del_timer_sync+0x5c>
+			270: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+ 274:	mov    %r15d,%eax
+ 277:	add    $0x8,%rsp
+ 27b:	pop    %rbx
+ 27c:	pop    %r14
+ 27e:	pop    %r15
+ 280:	pop    %rbp
+ 281:	ret
+
+0000000000000282 <add_timer>:
+ 282:	endbr64
+ 286:	cmpq   $0x0,0x8(%rdi)
+ 28b:	je     28e <add_timer+0xc>
+ 28d:	ret
+ 28e:	mov    0x10(%rdi),%rsi
+ 292:	mov    $0x4,%edx
+ 297:	jmp    29c <add_timer_global>
+			298: R_X86_64_PLT32	__mod_timer-0x4
+
+000000000000029c <add_timer_global>:
+ 29c:	endbr64
+ 2a0:	cmpq   $0x0,0x8(%rdi)
+ 2a5:	je     2a8 <add_timer_global+0xc>
+ 2a7:	ret
+ 2a8:	andb   $0xef,0x22(%rdi)
+ 2ac:	mov    0x10(%rdi),%rsi
+ 2b0:	mov    $0x4,%edx
+ 2b5:	jmp    2ba <add_timer_local>
+			2b6: R_X86_64_PLT32	__mod_timer-0x4
+
+00000000000002ba <add_timer_local>:
+ 2ba:	endbr64
+ 2be:	cmpq   $0x0,0x8(%rdi)
+ 2c3:	je     2c6 <add_timer_local+0xc>
+ 2c5:	ret
+ 2c6:	orb    $0x10,0x22(%rdi)
+ 2ca:	mov    0x10(%rdi),%rsi
+ 2ce:	mov    $0x4,%edx
+ 2d3:	jmp    2d8 <add_timer_on>
+			2d4: R_X86_64_PLT32	__mod_timer-0x4
+
+00000000000002d8 <add_timer_on>:
+ 2d8:	endbr64
+ 2dc:	push   %rbp
+ 2dd:	push   %r15
+ 2df:	push   %r14
+ 2e1:	push   %rbx
+ 2e2:	push   %rax
+ 2e3:	movq   $0x0,(%rsp)
+ 2eb:	cmpq   $0x0,0x8(%rdi)
+ 2f0:	je     2fd <add_timer_on+0x25>
+ 2f2:	add    $0x8,%rsp
+ 2f6:	pop    %rbx
+ 2f7:	pop    %r14
+ 2f9:	pop    %r15
+ 2fb:	pop    %rbp
+ 2fc:	ret
+ 2fd:	mov    %esi,%ebp
+ 2ff:	mov    %rdi,%rbx
+ 302:	orb    $0x10,0x22(%rdi)
+ 306:	mov    %esi,%eax
+ 308:	mov    $0x0,%r14
+			30b: R_X86_64_32S	timer_bases
+ 30f:	add    0x0(,%rax,8),%r14
+			313: R_X86_64_32S	__per_cpu_offset
+ 317:	mov    %rsp,%rsi
+ 31a:	call   31f <add_timer_on+0x47>
+			31b: R_X86_64_PLT32	lock_timer_base-0x4
+ 31f:	mov    %rax,%r15
+ 322:	cmpq   $0x0,0x18(%rbx)
+ 327:	je     365 <add_timer_on+0x8d>
+ 329:	cmp    %r14,%r15
+ 32c:	je     352 <add_timer_on+0x7a>
+ 32e:	orb    $0x4,0x22(%rbx)
+ 332:	mov    %r15,%rdi
+ 335:	call   33a <add_timer_on+0x62>
+			336: R_X86_64_PLT32	_raw_spin_unlock-0x4
+ 33a:	mov    %r14,%rdi
+ 33d:	call   342 <add_timer_on+0x6a>
+			33e: R_X86_64_PLT32	_raw_spin_lock-0x4
+ 342:	mov    $0xfff80000,%eax
+ 347:	and    0x20(%rbx),%eax
+ 34a:	or     %ebp,%eax
+ 34c:	mov    %eax,0x20(%rbx)
+ 34f:	mov    %r14,%r15
+ 352:	mov    %r15,%rdi
+ 355:	call   35a <add_timer_on+0x82>
+			356: R_X86_64_PLT32	forward_timer_base-0x4
+ 35a:	mov    %r15,%rdi
+ 35d:	mov    %rbx,%rsi
+ 360:	call   365 <add_timer_on+0x8d>
+			361: R_X86_64_PLT32	internal_add_timer-0x4
+ 365:	mov    (%rsp),%rsi
+ 369:	mov    %r15,%rdi
+ 36c:	add    $0x8,%rsp
+ 370:	pop    %rbx
+ 371:	pop    %r14
+ 373:	pop    %r15
+ 375:	pop    %rbp
+ 376:	jmp    37b <calc_wheel_index>
+			377: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+
+000000000000037b <calc_wheel_index>:
+ 37b:	endbr64
+ 37f:	mov    %rdi,%rax
+ 382:	mov    %rdi,%rcx
+ 385:	sub    %rsi,%rcx
+ 388:	cmp    $0x3f,%rcx
+ 38c:	jae    398 <calc_wheel_index+0x1d>
+ 38e:	inc    %rax
+ 391:	mov    %rax,(%rdx)
+ 394:	and    $0x3f,%eax
+ 397:	ret
+ 398:	cmp    $0x1f8,%rcx
+ 39f:	jae    3ba <calc_wheel_index+0x3f>
+ 3a1:	shr    $0x3,%rax
+ 3a5:	lea    0x8(,%rax,8),%rcx
+ 3ad:	inc    %rax
+ 3b0:	mov    %rcx,(%rdx)
+ 3b3:	and    $0x3f,%eax
+ 3b6:	or     $0x40,%eax
+ 3b9:	ret
+ 3ba:	cmp    $0xfc0,%rcx
+ 3c1:	jae    3dd <calc_wheel_index+0x62>
+ 3c3:	shr    $0x6,%rax
+ 3c7:	inc    %rax
+ 3ca:	mov    %rax,%rcx
+ 3cd:	shl    $0x6,%rcx
+ 3d1:	mov    %rcx,(%rdx)
+ 3d4:	and    $0x3f,%eax
+ 3d7:	or     $0x80,%eax
+ 3dc:	ret
+ 3dd:	cmp    $0x7e00,%rcx
+ 3e4:	jae    400 <calc_wheel_index+0x85>
+ 3e6:	shr    $0x9,%rax
+ 3ea:	inc    %rax
+ 3ed:	mov    %rax,%rcx
+ 3f0:	shl    $0x9,%rcx
+ 3f4:	mov    %rcx,(%rdx)
+ 3f7:	or     $0xc0,%eax
+ 3fc:	movzbl %al,%eax
+ 3ff:	ret
+ 400:	cmp    $0x3f000,%rcx
+ 407:	jae    423 <calc_wheel_index+0xa8>
+ 409:	shr    $0xc,%rax
+ 40d:	inc    %rax
+ 410:	mov    %rax,%rcx
+ 413:	shl    $0xc,%rcx
+ 417:	mov    %rcx,(%rdx)
+ 41a:	and    $0x3f,%eax
+ 41d:	or     $0x100,%eax
+ 422:	ret
+ 423:	cmp    $0x1f8000,%rcx
+ 42a:	jae    446 <calc_wheel_index+0xcb>
+ 42c:	shr    $0xf,%rax
+ 430:	inc    %rax
+ 433:	mov    %rax,%rcx
+ 436:	shl    $0xf,%rcx
+ 43a:	mov    %rcx,(%rdx)
+ 43d:	and    $0x3f,%eax
+ 440:	or     $0x140,%eax
+ 445:	ret
+ 446:	cmp    $0xfc0000,%rcx
+ 44d:	jae    469 <calc_wheel_index+0xee>
+ 44f:	shr    $0x12,%rax
+ 453:	inc    %rax
+ 456:	mov    %rax,%rcx
+ 459:	shl    $0x12,%rcx
+ 45d:	mov    %rcx,(%rdx)
+ 460:	and    $0x3f,%eax
+ 463:	or     $0x180,%eax
+ 468:	ret
+ 469:	cmp    $0x7e00000,%rcx
+ 470:	jae    48e <calc_wheel_index+0x113>
+ 472:	shr    $0x15,%rax
+ 476:	inc    %rax
+ 479:	mov    %rax,%rcx
+ 47c:	shl    $0x15,%rcx
+ 480:	mov    %rcx,(%rdx)
+ 483:	or     $0x1c0,%eax
+ 488:	and    $0x1ff,%eax
+ 48d:	ret
+ 48e:	test   %rcx,%rcx
+ 491:	js     4bf <calc_wheel_index+0x144>
+ 493:	add    $0x3e000000,%rsi
+ 49a:	cmp    $0x3f000000,%rcx
+ 4a1:	cmovae %rsi,%rax
+ 4a5:	shr    $0x18,%rax
+ 4a9:	inc    %rax
+ 4ac:	mov    %rax,%rcx
+ 4af:	shl    $0x18,%rcx
+ 4b3:	mov    %rcx,(%rdx)
+ 4b6:	and    $0x3f,%eax
+ 4b9:	or     $0x200,%eax
+ 4be:	ret
+ 4bf:	mov    %esi,%eax
+ 4c1:	and    $0x3f,%eax
+ 4c4:	mov    %rsi,(%rdx)
+ 4c7:	ret
+
+00000000000004c8 <detach_if_pending>:
+ 4c8:	endbr64
+ 4cc:	mov    0x20(%rdi),%ecx
+ 4cf:	mov    0x8(%rdi),%rax
+ 4d3:	test   %rax,%rax
+ 4d6:	je     4e9 <detach_if_pending+0x21>
+ 4d8:	mov    (%rdi),%r8
+ 4db:	test   %r8,%r8
+ 4de:	je     4ec <detach_if_pending+0x24>
+ 4e0:	mov    %r8,(%rax)
+ 4e3:	mov    %rax,0x8(%r8)
+ 4e7:	jmp    503 <detach_if_pending+0x3b>
+ 4e9:	xor    %eax,%eax
+ 4eb:	ret
+ 4ec:	shr    $0x16,%ecx
+ 4ef:	lea    (%rsi,%rcx,8),%r8
+ 4f3:	add    $0x70,%r8
+ 4f7:	cmp    %r8,%rax
+ 4fa:	je     522 <detach_if_pending+0x5a>
+ 4fc:	movq   $0x0,(%rax)
+ 503:	test   %dl,%dl
+ 505:	je     50f <detach_if_pending+0x47>
+ 507:	movq   $0x0,0x8(%rdi)
+ 50f:	movabs $0xdead000000000122,%rax
+ 519:	mov    %rax,(%rdi)
+ 51c:	mov    $0x1,%eax
+ 521:	ret
+ 522:	lea    0x28(%rsi),%rax
+ 526:	btr    %rcx,(%rax)
+ 52a:	setb   %r8b
+ 52e:	movb   $0x1,0x24(%rsi)
+ 532:	mov    (%rdi),%r8
+ 535:	mov    0x8(%rdi),%rax
+ 539:	mov    %r8,(%rax)
+ 53c:	test   %r8,%r8
+ 53f:	jne    4e3 <detach_if_pending+0x1b>
+ 541:	jmp    503 <detach_if_pending+0x3b>
+
+0000000000000543 <enqueue_timer>:
+ 543:	endbr64
+ 547:	mov    %edx,%eax
+ 549:	lea    (%rdi,%rax,8),%r8
+ 54d:	add    $0x70,%r8
+ 551:	mov    (%r8),%r9
+ 554:	mov    %r9,(%rsi)
+ 557:	test   %r9,%r9
+ 55a:	je     560 <enqueue_timer+0x1d>
+ 55c:	mov    %rsi,0x8(%r9)
+ 560:	mov    %rsi,0x70(%rdi,%rax,8)
+ 565:	mov    %r8,0x8(%rsi)
+ 569:	lea    0x28(%rdi),%r8
+ 56d:	bts    %rax,(%r8)
+ 571:	mov    $0x3fffff,%eax
+ 576:	and    0x20(%rsi),%eax
+ 579:	shl    $0x16,%edx
+ 57c:	or     %eax,%edx
+ 57e:	mov    %edx,0x20(%rsi)
+ 581:	cmp    0x18(%rdi),%rcx
+ 585:	js     588 <enqueue_timer+0x45>
+ 587:	ret
+ 588:	mov    %rcx,0x18(%rdi)
+ 58c:	movb   $0x1,0x26(%rdi)
+ 590:	movb   $0x0,0x24(%rdi)
+ 594:	ret
+
+0000000000000595 <forward_timer_base>:
+ 595:	endbr64
+ 599:	mov    0x0(%rip),%rax        # 5a0 <forward_timer_base+0xb>
+			59c: R_X86_64_PC32	jiffies-0x4
+ 5a0:	mov    0x10(%rdi),%rcx
+ 5a4:	cmp    %rax,%rcx
+ 5a7:	js     5aa <forward_timer_base+0x15>
+ 5a9:	ret
+ 5aa:	mov    0x18(%rdi),%rdx
+ 5ae:	cmp    %rdx,%rax
+ 5b1:	js     5bb <forward_timer_base+0x26>
+ 5b3:	cmp    %rcx,%rdx
+ 5b6:	mov    %rdx,%rax
+ 5b9:	js     5a9 <forward_timer_base+0x14>
+ 5bb:	mov    %rax,0x10(%rdi)
+ 5bf:	ret
+
+00000000000005c0 <internal_add_timer>:
+ 5c0:	endbr64
+ 5c4:	push   %r15
+ 5c6:	push   %r14
+ 5c8:	push   %rbx
+ 5c9:	sub    $0x10,%rsp
+ 5cd:	mov    %rsi,%rbx
+ 5d0:	mov    %rdi,%r14
+ 5d3:	mov    0x10(%rsi),%rdi
+ 5d7:	mov    0x10(%r14),%rsi
+ 5db:	lea    0x8(%rsp),%r15
+ 5e0:	mov    %r15,%rdx
+ 5e3:	call   5e8 <internal_add_timer+0x28>
+			5e4: R_X86_64_PLT32	calc_wheel_index-0x4
+ 5e8:	mov    (%r15),%rcx
+ 5eb:	mov    %r14,%rdi
+ 5ee:	mov    %rbx,%rsi
+ 5f1:	mov    %eax,%edx
+ 5f3:	add    $0x10,%rsp
+ 5f7:	pop    %rbx
+ 5f8:	pop    %r14
+ 5fa:	pop    %r15
+ 5fc:	jmp    601 <lock_timer_base>
+			5fd: R_X86_64_PLT32	enqueue_timer-0x4
+
+0000000000000601 <lock_timer_base>:
+ 601:	endbr64
+ 605:	push   %r15
+ 607:	push   %r14
+ 609:	push   %r13
+ 60b:	push   %r12
+ 60d:	push   %rbx
+ 60e:	mov    %rsi,%rbx
+ 611:	mov    %rdi,%r14
+ 614:	mov    $0x0,%r12
+			617: R_X86_64_32S	timer_bases
+ 61b:	mov    0x20(%r14),%r13d
+ 61f:	bt     $0x12,%r13d
+ 624:	jb     655 <lock_timer_base+0x54>
+ 626:	mov    %r13d,%eax
+ 629:	and    $0x3ffff,%eax
+ 62e:	mov    0x0(,%rax,8),%r15
+			632: R_X86_64_32S	__per_cpu_offset
+ 636:	add    %r12,%r15
+ 639:	mov    %r15,%rdi
+ 63c:	call   641 <lock_timer_base+0x40>
+			63d: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+ 641:	mov    %rax,(%rbx)
+ 644:	cmp    %r13d,0x20(%r14)
+ 648:	je     659 <lock_timer_base+0x58>
+ 64a:	mov    %r15,%rdi
+ 64d:	mov    %rax,%rsi
+ 650:	call   655 <lock_timer_base+0x54>
+			651: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+ 655:	pause
+ 657:	jmp    61b <lock_timer_base+0x1a>
+ 659:	mov    %r15,%rax
+ 65c:	pop    %rbx
+ 65d:	pop    %r12
+ 65f:	pop    %r13
+ 661:	pop    %r14
+ 663:	pop    %r15
+ 665:	ret
+
+0000000000000666 <mod_timer>:
+ 666:	endbr64
+ 66a:	xor    %edx,%edx
+ 66c:	jmp    671 <mod_timer_pending>
+			66d: R_X86_64_PLT32	__mod_timer-0x4
+
+0000000000000671 <mod_timer_pending>:
+ 671:	endbr64
+ 675:	mov    $0x1,%edx
+ 67a:	jmp    67f <round_jiffies>
+			67b: R_X86_64_PLT32	__mod_timer-0x4
+
+000000000000067f <round_jiffies>:
+ 67f:	endbr64
+ 683:	mov    %gs:0x0(%rip),%esi        # 68a <round_jiffies+0xb>
+			686: R_X86_64_PC32	cpu_number-0x4
+ 68a:	xor    %edx,%edx
+ 68c:	jmp    691 <round_jiffies_common>
+			68d: R_X86_64_PLT32	round_jiffies_common-0x4
+
+0000000000000691 <round_jiffies_common>:
+ 691:	endbr64
+ 695:	mov    %edx,%ecx
+ 697:	lea    (%rsi,%rsi,2),%eax
+ 69a:	movslq %eax,%r8
+ 69d:	lea    (%rdi,%r8,1),%rsi
+ 6a1:	mov    %rsi,%rax
+ 6a4:	shr    $1,%rax
+ 6a7:	movabs $0x20c49ba5e353f7cf,%rdx
+ 6b1:	mul    %rdx
+ 6b4:	shr    $0x4,%rdx
+ 6b8:	imul   $0xfa,%rdx,%rax
+ 6bf:	mov    %rsi,%rdx
+ 6c2:	sub    %rax,%rdx
+ 6c5:	cmp    $0x3e,%rdx
+ 6c9:	lea    0xfa(%rdi,%r8,1),%rax
+ 6d1:	cmovae %rax,%rsi
+ 6d5:	test   %ecx,%ecx
+ 6d7:	cmovne %rax,%rsi
+ 6db:	add    %r8,%rdx
+ 6de:	sub    %rdx,%rsi
+ 6e1:	mov    0x0(%rip),%rax        # 6e8 <round_jiffies_common+0x57>
+			6e4: R_X86_64_PC32	jiffies-0x4
+ 6e8:	cmp    %rsi,%rax
+ 6eb:	cmovns %rdi,%rsi
+ 6ef:	mov    %rsi,%rax
+ 6f2:	ret
+
+00000000000006f3 <round_jiffies_relative>:
+ 6f3:	endbr64
+ 6f7:	push   %rbx
+ 6f8:	mov    %gs:0x0(%rip),%esi        # 6ff <round_jiffies_relative+0xc>
+			6fb: R_X86_64_PC32	cpu_number-0x4
+ 6ff:	mov    0x0(%rip),%rbx        # 706 <round_jiffies_relative+0x13>
+			702: R_X86_64_PC32	jiffies-0x4
+ 706:	add    %rbx,%rdi
+ 709:	xor    %edx,%edx
+ 70b:	call   710 <round_jiffies_relative+0x1d>
+			70c: R_X86_64_PLT32	round_jiffies_common-0x4
+ 710:	sub    %rbx,%rax
+ 713:	pop    %rbx
+ 714:	ret
+
+0000000000000715 <round_jiffies_up>:
+ 715:	endbr64
+ 719:	mov    %gs:0x0(%rip),%esi        # 720 <round_jiffies_up+0xb>
+			71c: R_X86_64_PC32	cpu_number-0x4
+ 720:	mov    $0x1,%edx
+ 725:	jmp    72a <round_jiffies_up_relative>
+			726: R_X86_64_PLT32	round_jiffies_common-0x4
+
+000000000000072a <round_jiffies_up_relative>:
+ 72a:	endbr64
+ 72e:	push   %rbx
+ 72f:	mov    %gs:0x0(%rip),%esi        # 736 <round_jiffies_up_relative+0xc>
+			732: R_X86_64_PC32	cpu_number-0x4
+ 736:	mov    0x0(%rip),%rbx        # 73d <round_jiffies_up_relative+0x13>
+			739: R_X86_64_PC32	jiffies-0x4
+ 73d:	add    %rbx,%rdi
+ 740:	mov    $0x1,%edx
+ 745:	call   74a <round_jiffies_up_relative+0x20>
+			746: R_X86_64_PLT32	round_jiffies_common-0x4
+ 74a:	sub    %rbx,%rax
+ 74d:	pop    %rbx
+ 74e:	ret
+
+000000000000074f <run_timer_softirq>:
+ 74f:	endbr64
+ 753:	mov    %gs:0x0(%rip),%rax        # 75b <run_timer_softirq+0xc>
+			757: R_X86_64_PC32	this_cpu_off-0x4
+ 75b:	mov    0x0(%rip),%rcx        # 762 <run_timer_softirq+0x13>
+			75e: R_X86_64_PC32	jiffies-0x4
+ 762:	cmp    0x0(%rax),%rcx
+			765: R_X86_64_32S	timer_bases+0x18
+ 769:	js     7b4 <run_timer_softirq+0x65>
+ 76b:	push   %rbp
+ 76c:	push   %r15
+ 76e:	push   %r14
+ 770:	push   %r13
+ 772:	push   %r12
+ 774:	push   %rbx
+ 775:	sub    $0x68,%rsp
+ 779:	lea    0x0(%rax),%rbx
+			77c: R_X86_64_32S	timer_bases
+ 780:	mov    %rbx,%rdi
+ 783:	call   788 <run_timer_softirq+0x39>
+			784: R_X86_64_PLT32	_raw_spin_lock_irq-0x4
+ 788:	lea    0x20(%rsp),%rdi
+ 78d:	mov    $0x9,%ecx
+ 792:	xor    %eax,%eax
+ 794:	rep stos %rax,%es:(%rdi)
+ 797:	cmpq   $0x0,0x8(%rbx)
+ 79c:	je     7b5 <run_timer_softirq+0x66>
+ 79e:	mov    %rbx,%rdi
+ 7a1:	call   7a6 <run_timer_softirq+0x57>
+			7a2: R_X86_64_PLT32	_raw_spin_unlock_irq-0x4
+ 7a6:	add    $0x68,%rsp
+ 7aa:	pop    %rbx
+ 7ab:	pop    %r12
+ 7ad:	pop    %r13
+ 7af:	pop    %r14
+ 7b1:	pop    %r15
+ 7b3:	pop    %rbp
+ 7b4:	ret
+ 7b5:	mov    0x0(%rip),%rax        # 7bc <run_timer_softirq+0x6d>
+			7b8: R_X86_64_PC32	jiffies-0x4
+ 7bc:	cmp    0x10(%rbx),%rax
+ 7c0:	js     79e <run_timer_softirq+0x4f>
+ 7c2:	movabs $0x7fffffffffffffff,%r14
+ 7cc:	lea    0x28(%rbx),%r9
+ 7d0:	mov    0x0(%rip),%rcx        # 7d7 <run_timer_softirq+0x88>
+			7d3: R_X86_64_PC32	jiffies-0x4
+ 7d7:	mov    0x18(%rbx),%rax
+ 7db:	cmp    %rax,%rcx
+ 7de:	js     79e <run_timer_softirq+0x4f>
+ 7e0:	mov    %rax,0x10(%rbx)
+ 7e4:	xor    %edx,%edx
+ 7e6:	xor    %ecx,%ecx
+ 7e8:	xor    %r10d,%r10d
+ 7eb:	mov    %eax,%esi
+ 7ed:	and    $0x3f,%esi
+ 7f0:	add    %rcx,%rsi
+ 7f3:	btr    %rsi,(%r9)
+ 7f7:	setb   %dil
+ 7fb:	test   %dil,%dil
+ 7fe:	je     82a <run_timer_softirq+0xdb>
+ 800:	movslq %r10d,%r8
+ 803:	mov    0x70(%rbx,%rsi,8),%rdi
+ 808:	mov    %rdi,0x20(%rsp,%r8,8)
+ 80d:	test   %rdi,%rdi
+ 810:	je     81e <run_timer_softirq+0xcf>
+ 812:	lea    (%rsp,%r8,8),%r8
+ 816:	add    $0x20,%r8
+ 81a:	mov    %r8,0x8(%rdi)
+ 81e:	movq   $0x0,0x70(%rbx,%rsi,8)
+ 827:	inc    %r10d
+ 82a:	test   $0x7,%al
+ 82c:	jne    840 <run_timer_softirq+0xf1>
+ 82e:	shr    $0x3,%rax
+ 832:	add    $0x40,%rcx
+ 836:	cmp    $0x8,%rdx
+ 83a:	lea    0x1(%rdx),%rdx
+ 83e:	jb     7eb <run_timer_softirq+0x9c>
+ 840:	mov    %r10d,(%rsp)
+ 844:	mov    0x10(%rbx),%rax
+ 848:	lea    0x1(%rax),%r12
+ 84c:	mov    %r12,0x10(%rbx)
+ 850:	add    $0x40000000,%rax
+ 856:	mov    %rax,0x8(%rsp)
+ 85b:	xor    %ecx,%ecx
+ 85d:	xor    %edi,%edi
+ 85f:	xor    %r13d,%r13d
+ 862:	mov    %edi,0x4(%rsp)
+ 866:	mov    %rcx,0x18(%rsp)
+ 86b:	mov    %r12d,%r15d
+ 86e:	and    $0x3f,%r15d
+ 872:	lea    0x40(%r13),%rsi
+ 876:	lea    (%r15,%r13,1),%rdx
+ 87a:	lea    0x28(%rbx),%rbp
+ 87e:	mov    %rbp,%rdi
+ 881:	call   886 <run_timer_softirq+0x137>
+			882: R_X86_64_PLT32	_find_next_bit-0x4
+ 886:	lea    0x40(%r13),%rcx
+ 88a:	mov    %rcx,0x10(%rsp)
+ 88f:	lea    0x40(%r13),%rcx
+ 893:	cmp    %rcx,%rax
+ 896:	jb     8b2 <run_timer_softirq+0x163>
+ 898:	mov    %rbp,%rdi
+ 89b:	lea    (%r15,%r13,1),%rbp
+ 89f:	mov    %rbp,%rsi
+ 8a2:	mov    %r13,%rdx
+ 8a5:	call   8aa <run_timer_softirq+0x15b>
+			8a6: R_X86_64_PLT32	_find_next_bit-0x4
+ 8aa:	cmp    %rbp,%rax
+ 8ad:	jae    8f5 <run_timer_softirq+0x1a6>
+ 8af:	add    $0x40,%eax
+ 8b2:	mov    0x4(%rsp),%edi
+ 8b6:	sub    %r15d,%eax
+ 8b9:	add    %edi,%eax
+ 8bb:	js     8ee <run_timer_softirq+0x19f>
+ 8bd:	mov    %eax,%edx
+ 8bf:	add    %r12,%rdx
+ 8c2:	mov    0x18(%rsp),%rcx
+ 8c7:	shl    %cl,%rdx
+ 8ca:	mov    0x8(%rsp),%rsi
+ 8cf:	cmp    %rsi,%rdx
+ 8d2:	cmovs  %rdx,%rsi
+ 8d6:	mov    %rsi,0x8(%rsp)
+ 8db:	mov    %r12d,%edx
+ 8de:	neg    %edx
+ 8e0:	and    $0x7,%edx
+ 8e3:	cmp    %eax,%edx
+ 8e5:	mov    0x10(%rsp),%r13
+ 8ea:	jae    926 <run_timer_softirq+0x1d7>
+ 8ec:	jmp    903 <run_timer_softirq+0x1b4>
+ 8ee:	mov    0x18(%rsp),%rcx
+ 8f3:	jmp    8fe <run_timer_softirq+0x1af>
+ 8f5:	mov    0x18(%rsp),%rcx
+ 8fa:	mov    0x4(%rsp),%edi
+ 8fe:	mov    0x10(%rsp),%r13
+ 903:	mov    %r12d,%eax
+ 906:	and    $0x7,%eax
+ 909:	shr    $0x3,%r12
+ 90d:	cmp    $0x1,%rax
+ 911:	sbb    $0xffffffffffffffff,%r12
+ 915:	add    $0x3,%rcx
+ 919:	add    $0xffffffc0,%edi
+ 91c:	cmp    $0x1b,%rcx
+ 920:	jne    862 <run_timer_softirq+0x113>
+ 926:	mov    0x8(%rsp),%rdx
+ 92b:	mov    %rdx,0x18(%rbx)
+ 92f:	movb   $0x0,0x24(%rbx)
+ 933:	mov    0x10(%rbx),%rax
+ 937:	mov    $0x3fffffff,%ecx
+ 93c:	add    %rcx,%rax
+ 93f:	cmp    %rax,%rdx
+ 942:	setne  0x26(%rbx)
+ 946:	mov    (%rsp),%eax
+ 949:	test   %eax,%eax
+ 94b:	je     a5e <run_timer_softirq+0x30f>
+ 951:	dec    %eax
+ 953:	mov    %eax,(%rsp)
+ 956:	movslq %eax,%r12
+ 959:	mov    0x20(%rsp,%r12,8),%r15
+ 95e:	test   %r15,%r15
+ 961:	je     946 <run_timer_softirq+0x1f7>
+ 963:	mov    %r15,0x8(%rbx)
+ 967:	mov    (%r15),%rax
+ 96a:	mov    0x8(%r15),%rcx
+ 96e:	mov    %rax,(%rcx)
+ 971:	test   %rax,%rax
+ 974:	je     97a <run_timer_softirq+0x22b>
+ 976:	mov    %rcx,0x8(%rax)
+ 97a:	movq   $0x0,0x8(%r15)
+ 982:	movabs $0xdead000000000122,%rax
+ 98c:	mov    %rax,(%r15)
+ 98f:	mov    0x18(%r15),%r13
+ 993:	test   %r13,%r13
+ 996:	je     a51 <run_timer_softirq+0x302>
+ 99c:	testb  $0x20,0x22(%r15)
+ 9a1:	jne    9fb <run_timer_softirq+0x2ac>
+ 9a3:	mov    %rbx,%rdi
+ 9a6:	call   9ab <run_timer_softirq+0x25c>
+			9a7: R_X86_64_PLT32	_raw_spin_unlock_irq-0x4
+ 9ab:	mov    %gs:0x0(%rip),%rbp        # 9b3 <run_timer_softirq+0x264>
+			9af: R_X86_64_PC32	__preempt_count-0x4
+ 9b3:	mov    %r15,%rdi
+ 9b6:	call   *%r13
+ 9b9:	mov    %gs:0x0(%rip),%rax        # 9c1 <run_timer_softirq+0x272>
+			9bd: R_X86_64_PC32	__preempt_count-0x4
+ 9c1:	cmp    %eax,%ebp
+ 9c3:	je     9f1 <run_timer_softirq+0x2a2>
+ 9c5:	movslq %ebp,%rdx
+ 9c8:	mov    %gs:0x0(%rip),%rcx        # 9d0 <run_timer_softirq+0x281>
+			9cc: R_X86_64_PC32	__preempt_count-0x4
+ 9d0:	and    %r14,%rdx
+ 9d3:	lea    0x1(%r14),%rsi
+ 9d7:	and    %rcx,%rsi
+ 9da:	or     %rdx,%rsi
+ 9dd:	mov    %rcx,%rax
+ 9e0:	cmpxchg %rsi,%gs:0x0(%rip)        # 9e9 <run_timer_softirq+0x29a>
+			9e5: R_X86_64_PC32	__preempt_count-0x4
+ 9e9:	cmp    %rcx,%rax
+ 9ec:	mov    %rax,%rcx
+ 9ef:	jne    9d3 <run_timer_softirq+0x284>
+ 9f1:	mov    %rbx,%rdi
+ 9f4:	call   9f9 <run_timer_softirq+0x2aa>
+			9f5: R_X86_64_PLT32	_raw_spin_lock_irq-0x4
+ 9f9:	jmp    a51 <run_timer_softirq+0x302>
+ 9fb:	mov    %rbx,%rdi
+ 9fe:	call   a03 <run_timer_softirq+0x2b4>
+			9ff: R_X86_64_PLT32	_raw_spin_unlock-0x4
+ a03:	mov    %gs:0x0(%rip),%rbp        # a0b <run_timer_softirq+0x2bc>
+			a07: R_X86_64_PC32	__preempt_count-0x4
+ a0b:	mov    %r15,%rdi
+ a0e:	call   *%r13
+ a11:	mov    %gs:0x0(%rip),%rax        # a19 <run_timer_softirq+0x2ca>
+			a15: R_X86_64_PC32	__preempt_count-0x4
+ a19:	cmp    %eax,%ebp
+ a1b:	je     a49 <run_timer_softirq+0x2fa>
+ a1d:	movslq %ebp,%rdx
+ a20:	mov    %gs:0x0(%rip),%rcx        # a28 <run_timer_softirq+0x2d9>
+			a24: R_X86_64_PC32	__preempt_count-0x4
+ a28:	and    %r14,%rdx
+ a2b:	lea    0x1(%r14),%rsi
+ a2f:	and    %rcx,%rsi
+ a32:	or     %rdx,%rsi
+ a35:	mov    %rcx,%rax
+ a38:	cmpxchg %rsi,%gs:0x0(%rip)        # a41 <run_timer_softirq+0x2f2>
+			a3d: R_X86_64_PC32	__preempt_count-0x4
+ a41:	cmp    %rcx,%rax
+ a44:	mov    %rax,%rcx
+ a47:	jne    a2b <run_timer_softirq+0x2dc>
+ a49:	mov    %rbx,%rdi
+ a4c:	call   a51 <run_timer_softirq+0x302>
+			a4d: R_X86_64_PLT32	_raw_spin_lock-0x4
+ a51:	movq   $0x0,0x8(%rbx)
+ a59:	jmp    959 <run_timer_softirq+0x20a>
+ a5e:	mov    0x0(%rip),%rax        # a65 <run_timer_softirq+0x316>
+			a61: R_X86_64_PC32	jiffies-0x4
+ a65:	cmp    0x10(%rbx),%rax
+ a69:	lea    0x28(%rbx),%r9
+ a6d:	js     79e <run_timer_softirq+0x4f>
+ a73:	jmp    7d0 <run_timer_softirq+0x81>
+
+0000000000000a78 <timer_delete>:
+ a78:	endbr64
+ a7c:	cmpq   $0x0,0x8(%rdi)
+ a81:	je     acf <timer_delete+0x57>
+ a83:	push   %r15
+ a85:	push   %r14
+ a87:	push   %rbx
+ a88:	sub    $0x10,%rsp
+ a8c:	mov    %rdi,%rbx
+ a8f:	lea    0x8(%rsp),%r14
+ a94:	movq   $0x0,(%r14)
+ a9b:	mov    %r14,%rsi
+ a9e:	call   aa3 <timer_delete+0x2b>
+			a9f: R_X86_64_PLT32	lock_timer_base-0x4
+ aa3:	mov    %rax,%r15
+ aa6:	mov    %rbx,%rdi
+ aa9:	mov    %rax,%rsi
+ aac:	mov    $0x1,%edx
+ ab1:	call   ab6 <timer_delete+0x3e>
+			ab2: R_X86_64_PLT32	detach_if_pending-0x4
+ ab6:	mov    %eax,%ebx
+ ab8:	mov    (%r14),%rsi
+ abb:	mov    %r15,%rdi
+ abe:	call   ac3 <timer_delete+0x4b>
+			abf: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+ ac3:	mov    %ebx,%eax
+ ac5:	add    $0x10,%rsp
+ ac9:	pop    %rbx
+ aca:	pop    %r14
+ acc:	pop    %r15
+ ace:	ret
+ acf:	xor    %eax,%eax
+ ad1:	ret
+
+0000000000000ad2 <timer_delete_sync>:
+ ad2:	endbr64
+ ad6:	push   %rbx
+ ad7:	mov    %rdi,%rbx
+ ada:	xor    %esi,%esi
+ adc:	call   ae1 <timer_delete_sync+0xf>
+			add: R_X86_64_PLT32	__try_to_del_timer_sync-0x4
+ ae1:	test   %eax,%eax
+ ae3:	jns    aec <timer_delete_sync+0x1a>
+ ae5:	pause
+ ae7:	mov    %rbx,%rdi
+ aea:	jmp    ada <timer_delete_sync+0x8>
+ aec:	pop    %rbx
+ aed:	ret
+
+0000000000000aee <timer_delete_sync_try>:
+ aee:	endbr64
+ af2:	xor    %esi,%esi
+ af4:	jmp    af9 <timer_init_key>
+			af5: R_X86_64_PLT32	__try_to_del_timer_sync-0x4
+
+0000000000000af9 <timer_init_key>:
+ af9:	endbr64
+ afd:	and    $0x380000,%edx
+ b03:	movq   $0x0,0x8(%rdi)
+ b0b:	mov    %rsi,0x18(%rdi)
+ b0f:	mov    %gs:0x0(%rip),%eax        # b16 <timer_init_key+0x1d>
+			b12: R_X86_64_PC32	cpu_number-0x4
+ b16:	or     %edx,%eax
+ b18:	mov    %eax,0x20(%rdi)
+ b1b:	ret
+
+0000000000000b1c <timer_reduce>:
+ b1c:	endbr64
+ b20:	mov    $0x2,%edx
+ b25:	jmp    b2a <timer_shutdown>
+			b26: R_X86_64_PLT32	__mod_timer-0x4
+
+0000000000000b2a <timer_shutdown>:
+ b2a:	endbr64
+ b2e:	push   %rbp
+ b2f:	push   %r15
+ b31:	push   %r14
+ b33:	push   %r12
+ b35:	push   %rbx
+ b36:	sub    $0x10,%rsp
+ b3a:	mov    %rdi,%rbx
+ b3d:	mov    0x8(%rdi),%rax
+ b41:	xor    %r12d,%r12d
+ b44:	lea    0x8(%rsp),%r14
+ b49:	mov    %r12,(%r14)
+ b4c:	mov    %r14,%rsi
+ b4f:	call   b54 <timer_shutdown+0x2a>
+			b50: R_X86_64_PLT32	lock_timer_base-0x4
+ b54:	mov    %rax,%r15
+ b57:	mov    %rbx,%rdi
+ b5a:	mov    %rax,%rsi
+ b5d:	mov    $0x1,%edx
+ b62:	call   b67 <timer_shutdown+0x3d>
+			b63: R_X86_64_PLT32	detach_if_pending-0x4
+ b67:	mov    %eax,%ebp
+ b69:	mov    %r12,0x18(%rbx)
+ b6d:	mov    (%r14),%rsi
+ b70:	mov    %r15,%rdi
+ b73:	call   b78 <timer_shutdown+0x4e>
+			b74: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+ b78:	mov    %ebp,%eax
+ b7a:	add    $0x10,%rsp
+ b7e:	pop    %rbx
+ b7f:	pop    %r12
+ b81:	pop    %r14
+ b83:	pop    %r15
+ b85:	pop    %rbp
+ b86:	ret
+
+0000000000000b87 <timer_shutdown_sync>:
+ b87:	endbr64
+ b8b:	push   %rbx
+ b8c:	mov    %rdi,%rbx
+ b8f:	mov    $0x1,%esi
+ b94:	call   b99 <timer_shutdown_sync+0x12>
+			b95: R_X86_64_PLT32	__try_to_del_timer_sync-0x4
+ b99:	test   %eax,%eax
+ b9b:	jns    ba4 <timer_shutdown_sync+0x1d>
+ b9d:	pause
+ b9f:	mov    %rbx,%rdi
+ ba2:	jmp    b8f <timer_shutdown_sync+0x8>
+ ba4:	pop    %rbx
+ ba5:	ret
+
+0000000000000ba6 <timers_dead_cpu>:
+ ba6:	endbr64
+ baa:	push   %rbp
+ bab:	push   %r15
+ bad:	push   %r14
+ baf:	push   %r13
+ bb1:	push   %r12
+ bb3:	push   %rbx
+ bb4:	push   %rax
+ bb5:	mov    %edi,%eax
+ bb7:	mov    0x0(,%rax,8),%rax
+			bbb: R_X86_64_32S	__per_cpu_offset
+ bbf:	lea    0x0(%rax),%r14
+			bc2: R_X86_64_32S	timer_bases
+ bc6:	incq   %gs:0x0(%rip)        # bce <timers_dead_cpu+0x28>
+			bca: R_X86_64_PC32	__preempt_count-0x4
+ bce:	mov    %gs:0x0(%rip),%rax        # bd6 <timers_dead_cpu+0x30>
+			bd2: R_X86_64_PC32	this_cpu_off-0x4
+ bd6:	lea    0x0(%rax),%rbx
+			bd9: R_X86_64_32S	timer_bases
+ bdd:	mov    %rbx,%rdi
+ be0:	call   be5 <timers_dead_cpu+0x3f>
+			be1: R_X86_64_PLT32	_raw_spin_lock_irq-0x4
+ be5:	mov    %r14,%rdi
+ be8:	call   bed <timers_dead_cpu+0x47>
+			be9: R_X86_64_PLT32	_raw_spin_lock-0x4
+ bed:	mov    %rbx,%rdi
+ bf0:	call   bf5 <timers_dead_cpu+0x4f>
+			bf1: R_X86_64_PLT32	forward_timer_base-0x4
+ bf5:	movq   $0x0,0x8(%r14)
+ bfd:	xor    %r15d,%r15d
+ c00:	movabs $0xdead000000000122,%r12
+ c0a:	mov    $0xfff80000,%ebp
+ c0f:	mov    0x20(%rbx),%r13d
+ c13:	mov    0x70(%r14,%r15,8),%rsi
+ c18:	test   %rsi,%rsi
+ c1b:	je     c48 <timers_dead_cpu+0xa2>
+ c1d:	mov    (%rsi),%rax
+ c20:	mov    0x8(%rsi),%rcx
+ c24:	mov    %rax,(%rcx)
+ c27:	test   %rax,%rax
+ c2a:	je     c30 <timers_dead_cpu+0x8a>
+ c2c:	mov    %rcx,0x8(%rax)
+ c30:	mov    %r12,(%rsi)
+ c33:	mov    0x20(%rsi),%eax
+ c36:	and    %ebp,%eax
+ c38:	or     %r13d,%eax
+ c3b:	mov    %eax,0x20(%rsi)
+ c3e:	mov    %rbx,%rdi
+ c41:	call   c46 <timers_dead_cpu+0xa0>
+			c42: R_X86_64_PLT32	internal_add_timer-0x4
+ c46:	jmp    c13 <timers_dead_cpu+0x6d>
+ c48:	inc    %r15
+ c4b:	cmp    $0x240,%r15
+ c52:	jne    c0f <timers_dead_cpu+0x69>
+ c54:	lea    0x28(%r14),%rdi
+ c58:	mov    $0x9,%ecx
+ c5d:	xor    %eax,%eax
+ c5f:	rep stos %rax,%es:(%rdi)
+ c62:	mov    %r14,%rdi
+ c65:	call   c6a <timers_dead_cpu+0xc4>
+			c66: R_X86_64_PLT32	_raw_spin_unlock-0x4
+ c6a:	mov    %rbx,%rdi
+ c6d:	call   c72 <timers_dead_cpu+0xcc>
+			c6e: R_X86_64_PLT32	_raw_spin_unlock_irq-0x4
+ c72:	decq   %gs:0x0(%rip)        # c7a <timers_dead_cpu+0xd4>
+			c76: R_X86_64_PC32	__preempt_count-0x4
+ c7a:	sete   %al
+ c7d:	test   %al,%al
+ c7f:	je     c86 <timers_dead_cpu+0xe0>
+ c81:	call   c86 <timers_dead_cpu+0xe0>
+			c82: R_X86_64_PLT32	preempt_schedule_thunk-0x4
+ c86:	xor    %eax,%eax
+ c88:	add    $0x8,%rsp
+ c8c:	pop    %rbx
+ c8d:	pop    %r12
+ c8f:	pop    %r13
+ c91:	pop    %r14
+ c93:	pop    %r15
+ c95:	pop    %rbp
+ c96:	ret
+
+0000000000000c97 <timers_prepare_cpu>:
+ c97:	endbr64
+ c9b:	mov    %edi,%eax
+ c9d:	mov    0x0(,%rax,8),%rax
+			ca1: R_X86_64_32S	__per_cpu_offset
+ ca5:	mov    0x0(%rip),%rcx        # cac <timers_prepare_cpu+0x15>
+			ca8: R_X86_64_PC32	jiffies-0x4
+ cac:	mov    %rcx,0x0(%rax)
+			caf: R_X86_64_32S	timer_bases+0x10
+ cb3:	add    $0x3fffffff,%rcx
+ cba:	mov    %rcx,0x0(%rax)
+			cbd: R_X86_64_32S	timer_bases+0x18
+ cc1:	xor    %ecx,%ecx
+ cc3:	mov    %cl,0x0(%rax)
+			cc5: R_X86_64_32S	timer_bases+0x24
+ cc9:	mov    %cl,0x0(%rax)
+			ccb: R_X86_64_32S	timer_bases+0x26
+ ccf:	mov    %cl,0x0(%rax)
+			cd1: R_X86_64_32S	timer_bases+0x25
+ cd5:	xor    %eax,%eax
+ cd7:	ret
+
+0000000000000cd8 <update_process_times>:
+ cd8:	endbr64
+ cdc:	push   %r14
+ cde:	push   %rbx
+ cdf:	push   %rax
+ ce0:	mov    %edi,%ebx
+ ce2:	mov    %gs:0x0(%rip),%rdi        # cea <update_process_times+0x12>
+			ce6: R_X86_64_PC32	const_current_task-0x4
+ cea:	mov    %ebx,%esi
+ cec:	call   cf1 <update_process_times+0x19>
+			ced: R_X86_64_PLT32	account_process_tick-0x4
+ cf1:	mov    %gs:0x0(%rip),%r14        # cf9 <update_process_times+0x21>
+			cf5: R_X86_64_PC32	this_cpu_off-0x4
+ cf9:	call   cfe <update_process_times+0x26>
+			cfa: R_X86_64_PLT32	hrtimer_run_queues-0x4
+ cfe:	mov    0x0(%rip),%rax        # d05 <update_process_times+0x2d>
+			d01: R_X86_64_PC32	jiffies-0x4
+ d05:	cmp    0x0(%r14),%rax
+			d08: R_X86_64_32S	timer_bases+0x18
+ d0c:	js     d2d <update_process_times+0x55>
+ d0e:	cmpl   $0x0,0x0(%rip)        # d15 <update_process_times+0x3d>
+			d10: R_X86_64_PC32	force_irqthreads_key-0x5
+ d15:	jle    d23 <update_process_times+0x4b>
+ d17:	mov    $0x1,%edi
+ d1c:	call   d21 <update_process_times+0x49>
+			d1d: R_X86_64_PLT32	raise_ktimers_thread-0x4
+ d21:	jmp    d2d <update_process_times+0x55>
+ d23:	mov    $0x1,%edi
+ d28:	call   d2d <update_process_times+0x55>
+			d29: R_X86_64_PLT32	__raise_softirq_irqoff-0x4
+ d2d:	mov    %ebx,%edi
+ d2f:	call   d34 <update_process_times+0x5c>
+			d30: R_X86_64_PLT32	rcu_sched_clock_irq-0x4
+ d34:	mov    %gs:0x0(%rip),%rax        # d3c <update_process_times+0x64>
+			d38: R_X86_64_PC32	__preempt_count-0x4
+ d3c:	test   $0xf000000,%eax
+ d41:	je     d48 <update_process_times+0x70>
+ d43:	call   d48 <update_process_times+0x70>
+			d44: R_X86_64_PLT32	irq_work_tick-0x4
+ d48:	add    $0x8,%rsp
+ d4c:	pop    %rbx
+ d4d:	pop    %r14
+ d4f:	jmp    d54 <update_process_times+0x7c>
+			d50: R_X86_64_PLT32	sched_tick-0x4
+
+Disassembly of section .init.text:
+
+0000000000000000 <timers_init>:
+   0:	endbr64
+   4:	mov    $0x1,%al
+   6:	xor    %ecx,%ecx
+   8:	mov    0x0(%rip),%rdx        # f <timers_init+0xf>
+			b: R_X86_64_PC32	__cpu_possible_mask-0x4
+   f:	bt     %rcx,%rdx
+  13:	jae    49 <timers_init+0x49>
+  15:	mov    0x0(,%rcx,8),%rdx
+			19: R_X86_64_32S	__per_cpu_offset
+  1d:	mov    0x0(%rip),%rsi        # 24 <timers_init+0x24>
+			20: R_X86_64_PC32	jiffies-0x4
+  24:	mov    %ecx,0x0(%rdx)
+			26: R_X86_64_32S	timer_bases+0x20
+  2a:	movl   $0x0,0x0(%rdx)
+			2c: R_X86_64_32S	timer_bases
+  34:	mov    %rsi,0x0(%rdx)
+			37: R_X86_64_32S	timer_bases+0x10
+  3b:	add    $0x3fffffff,%rsi
+  42:	mov    %rsi,0x0(%rdx)
+			45: R_X86_64_32S	timer_bases+0x18
+  49:	mov    $0x1,%ecx
+  4e:	test   $0x1,%al
+  50:	mov    $0x0,%eax
+  55:	jne    8 <timers_init+0x8>
+  57:	mov    $0x1,%edi
+  5c:	mov    $0x0,%rsi
+			5f: R_X86_64_32S	run_timer_softirq
+  63:	jmp    68 <__export_symbol_round_jiffies_up_relative+0x8>
+			64: R_X86_64_PLT32	open_softirq-0x4

@@ -8315,3 +8315,205 @@ Wave-cost observations:
   semantic substitution.
 
 Full compact evidence is in `evidence/source-reupgrade-wave14b-20261231/`.
+
+## 2026-12-31 — Wave-15a source-level re-upgrade: `kernel/time/timer` (timer-wheel concurrency lane)
+
+### Scope, inheritance assessment, and census result
+
+`kernel-rust/kernel/time/timer.c.rs` has been converted from the inherited
+object-level byte-exact transcription into a genuine source-level Rust
+implementation of the complete active Linux 7.3.7 x86-64 timer-wheel
+translation unit.  The inherited artifact was not trusted: it was preserved
+byte-for-byte as `pretranscription-timer.c.rs`, the pristine upstream source
+was re-read and copied as `upstream-timer.c`, and both oracle/Rust objects
+were disassembled before implementation.  The finished 2,117-line Rust
+translation implements the timer-base/wheel layout, rounding interfaces,
+enqueue/cascade arithmetic, add/modify/delete/shutdown state machines,
+cross-CPU placement and migration, IRQSAFE locking composition, softirq
+expiry, CPU hotplug folding, timer initialization, and the upstream process
+tick entry point.  It contains no `rust_helper_*` edge, kernel C fallback,
+compatibility wrapper, dummy wheel, bytecode/ELF/machine-code payload,
+panic path, or object-level transcription blob.
+
+The semantic integrated census is now **270 genuine source-level
+implementation artifacts** (**264** production-only excluding the six KUnit
+framework units), **435 integrated explicit byte-exact transcription
+artifacts**, and unchanged residual classes totaling 726 integrated artifacts
+exactly.  The manifest has **437** remaining `byte-exact-transcription` rows
+because two coverage-only transcriptions are included in that row count; the
+paradigm-bearing split is **439 object-level / 287 source-level**.  Legacy
+tier accounting is 270 `source-level-genuine` plus the separate objpool
+composition row.  `kernel/time/timer.c` is outside the historical matrix row
+population, so the matrix-local **66 transcription-converted / 105
+source-level** split is unchanged.
+
+The canonical artifact sha256 is
+`399b2f050256d53fdea7a8b185d2e8f32f93a54c74c6b6014a883b3708af4c18`; the
+pre-upgrade transcription sha256 was
+`9240a652c671a059837c427ea8a9896cb097b428af544bc2da477f7b5e607120`
+(`oracle-and-pretranscription-hashes.txt`).  A byte-identical canonical copy
+is integrated as `kernel/time/timer_rust.rs`
+(`integrate-source-hashes.txt`).
+
+### Implementation and interface closure
+
+The conversion is a line-level semantic translation rather than a surgical
+transcription edit.  It reconstructs the upstream invariant structure in
+Rust: the two timer bases per possible CPU, cacheline-aligned `jiffies_64`,
+nine wheel levels with upstream bucket-count geometry, entry indexes encoded
+with the bucket-array tag, NEXT_BASE deadlock avoidance, pinned/deferred
+placement, shutdown exclusion from cascading, and exact signed tick/wheel
+arithmetic.  Small tail wrappers preserve upstream rounding/update/delete
+entry behavior while nontrivial state machines are implemented directly in
+Rust.  The only assembly is non-algorithmic interface/metadata emission
+(cacheline/percpu/data-section placement, endbr64, export records, and weak
+or externally visible linkage needs); wheel logic is Rust.
+
+Layout and ABI-critical constants were checked against the oracle rather
+than assumed.  Compile probes fixed upstream timer-list offsets, base field
+offsets, per-cpu stride `0x940`, timer-base size `0xa20`, two-base span
+`0x1400`, and the cacheline/percpu alignment obligations.  The final objects
+preserve the oracle's 8-byte `.data..cacheline_aligned` `jiffies_64` payload
+at 64-byte alignment and the 0x1280-byte `.data..percpu` timer-base array at
+64-byte alignment (`integrated-sections.txt`).  Export metadata is not merely
+similar: `.export_symbol` bytes/license padding match exactly, and all 20
+ordered export records and offsets match exactly
+(`export-order-audit.txt`, `export-metadata-compare.txt`).
+
+The integrated undefined surface is an exact 8/8 MATCH with no extras or
+missing symbols (`interface-timer-integrated.json`).  All eleven affected
+oracle-local text symbols are localized lowercase in the integrated object
+while public/export bindings remain correct.  There are zero rust_helper or
+panic/overflow-helper references.  The final localized `kernel/time/timer_rust.o` linked into the migration
+kernel has sha256
+`6b6cc45f55703f31a87e89984fb353dfbd5fdf2b9ef10ac68e9105a16e0f3d19`
+(`integrated-object-provenance.txt`).  The separately linked host validation
+object is preserved as `oracle-objects/timer-rust-standalone.o` for harness
+reproduction; its distinct container hash reflects standalone compilation
+metadata, not different timer semantics.
+
+### Differential and memory-ordering evidence
+
+The host differential harness (`timer_differential.c`,
+`run_timer_differential.sh`) links the genuine Rust object and the GCC oracle
+object separately with the same controlled x86-64 execution environment.  It
+does not simulate the algorithm in Python or compare a few public outputs.
+It reproduces upstream list/entry layout, spinlock state, IRQ-save/restore
+state, per-cpu `%gs` addressing, preempt-count qword layout, CPU0/CPU1 timer
+bases, and the extern scheduler/softirq/bit-scan/accounting interfaces.  The
+matrix covers:
+
+- direct calc-wheel indexes across level boundaries, bucket edges, negative
+  and positive signed deltas, wrap cases, and cascade-triggering indexes;
+- round_jiffies arithmetic at multiple CPUs, levels, wrap states, and
+  relative/absolute/up/non-up variants;
+- enqueue pending maps, bucket addresses, next-expiry propagation, first/last
+  bucket ordering, duplicate-expiry FIFO ordering, pinned/deferred placement,
+  IRQSAFE versus non-IRQSAFE lock/unlock/callback event order, modification,
+  deletion, try-delete, synchronous deletion, shutdown, and shutdown-sync
+  state/return discrimination;
+- cascading expiry across multiple wheel levels, exact callback order,
+  requeued shutdown exclusion, running-timer clearing, clk advancement,
+  preempt-count leak repair, and running-callback `timer_delete_sync_try=-1`
+  plus `timer_delete_sync` completion;
+- logical-CPU1 initialization/expiry, cross-CPU migration, CPU-hotplug dead
+  folding, timer-base forwarding, and process-tick extern ordering.
+
+The final oracle and Rust transcripts are byte-identical with sha256
+`b3df4110793c2ca699f3dad0e49224f815e87ec9a9b8acb9cbe5d093f1dee2a5`:
+**26,986 checks, zero failures, zero diff bytes**.  Five repeated harness runs
+reproduced the same verdict and check count before the final regeneration
+(`differential-summary.txt`, `timer-differential.log`, compressed transcript
+`differential-oracle.out.gz`).  The memory-ordering review
+(`memory-ordering-review.txt`) adjudicates the enqueue release pairing,
+expiry lock/unlock composition, running-timer synchronization, base-migration
+cmpxchg/invalid-flag ordering, IRQSAVE handoff, hotplug migration, preempt-count restoration, and weak/locking instruction classes in the validated
+active configuration.
+
+### Representation and byteverify adjudication
+
+Strict byteverify was run as a representation classifier rather than the
+correctness gate (`byteverify.log`, `byteverify.json`).  The genuine port
+FAILs strict byte equality only for independently compiled representation
+reasons: missing dead `.discard.addressable` metadata, `.init.text` 122 vs
+104 bytes, `.text` 3169 vs 3412 bytes, and 115 vs 148 relocations.
+`byteverify-classification.txt` accounts for every class.  The additional
+relocations are exact-name internal helper calls and address materialization
+that GCC folds into section-relative or inlined forms; the export relocation
+count is exactly 20/20 in both.  Live export bytes, symbol order/license,
+jiffies/timer-base layout, semantic undefined interface, localization
+classes, and zero-helper contamination are the validated interface.  The Rust
+object is genuinely independently compiled machine code, not a copied oracle
+payload.
+
+### Integrated build, boot, and stress validation
+
+The full localized kernel build completed rc 0 and produced bzImage sha256
+`d121558d91ad766370d86b37773db7a5e84f193606d6f97cadbfb94403e29e90`
+(`kernel-build.log`, `kernel-build.rc`, `runtime-bzimage.sha256`).  The
+standalone timer compile is explicitly clean (`compile-timer.log`), there are
+no timer link errors, and the only Rust warnings in the full build are the
+pre-existing unrelated dead-code/unused-import diagnostics in other units.
+
+Population boot validation passed with both initramfs markers, 88 top-level
+KUnit suites, **647 pass / 0 fail / 11 skip / 658 total**, and zero panic,
+BUG, WARNING, Oops, not-ok, Call Trace, RIP, general-protection, RCU-stall,
+hung-task, lockup, OOM, or memory-corruption patterns (`boot-final.audit`).
+The four additional skips relative to the canonical 651/7 population are the
+previously documented CRNG-timing-dependent printf pointer-hash skips; they
+are skips, not failures, and the stress boots below returned to the canonical
+651/0/7 population.  The raw simple boot QEMU timeout marker is the normal
+harness termination artifact after test completion.
+
+Quick two-CPU stress validation passed rc 0 in 33 seconds
+(`stress-quick.audit`, `stress-quick.stress.log`): 11 tests started, 10
+unique tests passed, 4 baseline environment-dependent skips, zero failures,
+two activated CPUs, cpureport affinity/sysconf both 2, clean shutdown, zero
+kernel-anomaly lines, and canonical 88 suites / 651 pass / 0 fail / 7 skip /
+658 total inside the stress boot.  The timer-specific checks passed:
+`clocknanosleep` syscall/negative/abstime/expired-abstime matrix and
+`timerchurn` with 700 iterations at 250000 ns requested sleep, total
+2798407687 ns, maximum single sleep 4151065 ns, and no backward/undersleep/
+oversleep failure.
+
+The mandatory unshortened 240-second two-CPU soak passed rc 0 in 268 seconds
+end-to-end (`stress-soak-final.audit`,
+`stress-soak-final.stress.log`): mode=soak, two activated CPUs, two tests
+started and passed, zero stress failures, clean shutdown, zero kernel-anomaly
+lines, and canonical 88/651/0/7/658 KUnit population.  The mixedsoak workload
+ran exactly 240005 ms with zero errors: 10,786,924 mmap operations,
+1,193,123 file operations, 3,838,848 syscall operations, 1,436,953,120
+scheduler increments, 56,396 forks, and 2,819 pipe rounds.
+
+### Scope caveats and cost observations
+
+Validation is x86-64 active-config plus oracle-co-linked exact-machine-code
+host evidence, population boot, quick SMP2 stress, and the mandatory SMP2
+soak.  The active configuration has SMP enabled but does not enable NO_HZ,
+high-resolution timers, PREEMPT_RT, lockdep, DEBUG_OBJECTS timer debugging,
+or the optional timer statistics/debug paths; those configurations and their
+extra call surfaces are outside the per-file claim.  More than two CPUs,
+non-x86 architectures, formal data-race proof, broad production workload
+diversity, fault injection beyond the controlled matrices, and performance
+parity are also outside scope.  The host concurrency harness validates exact
+ordering and synchronization composition but is not a substitute for a formal
+weak-memory proof.
+
+Wave-cost observations:
+
+- the timer wheel is a core concurrency algorithm, so interface equality
+  alone was insufficient.  The expensive part was reconstructing upstream
+  queue/list/entry encoding, per-cpu layout, lock ownership, expiry/cascade
+  state, and cross-CPU migration in a controlled executable host environment;
+- `%gs` per-cpu execution and the combined preempt-count/need-resched qword
+  had to be real machine addressing in the harness.  A CPU-count-only or
+  final-state-only test would have missed ordering and repair defects;
+- exact export metadata required deliberate assembly emission, but only for
+  ABI/metadata composition.  The algorithmic wheel logic remains handwritten
+  source-level Rust;
+- boot-time CRNG skips can vary independently of timer correctness.  The
+  adjudication relied on zero failures, repeated canonical stress-boot
+  populations, and timer-specific userspace sleep/churn behavior rather than
+  hiding the skip variance.
+
+Full compact evidence is in `evidence/source-reupgrade-wave15a-20261231/`.

@@ -1,0 +1,88 @@
+wave-15a manifest/consistency audit — kernel/time/timer
+
+PASS: manifest paradigm object-level count is 439 — 439
+PASS: manifest paradigm source-level count is 287 — 287
+PASS: manifest byte-exact validation rows are 437 — 437
+PASS: manifest source-level-genuine tier rows are 270 — 270
+PASS: timer exactly one integrated manifest row — 1
+PASS: timer manifest kind c_source — c_source
+PASS: timer manifest paradigm source-level-rust — source-level-rust
+PASS: timer manifest tier source-level-genuine — source-level-genuine
+PASS: timer validation level exact — interface-oracle-match+differential-functional-verified+memory-ordering-reviewed+population-boot+stress
+PASS: timer manifest hash matches canonical artifact — 399b2f050256d53fdea7a8b185d2e8f32f93a54c74c6b6014a883b3708af4c18
+PASS: timer migration-tree byte identity — 399b2f050256d53fdea7a8b185d2e8f32f93a54c74c6b6014a883b3708af4c18
+PASS: timer pristine source deleted from migration tree
+PASS: timer integrated object exists — /home/nixon/kernel-build-env/build/kernel/time/timer_rust.o
+PASS: timer canonical source zero rust_helper code references
+PASS: timer integrated object zero rust_helper references
+PASS: timer integrated object zero panic helper references
+PASS: timer oracle-local binding lowercase: __mod_timer — t
+PASS: timer oracle-local binding lowercase: __try_to_del_timer_sync — t
+PASS: timer oracle-local binding lowercase: calc_wheel_index — t
+PASS: timer oracle-local binding lowercase: detach_if_pending — t
+PASS: timer oracle-local binding lowercase: enqueue_timer — t
+PASS: timer oracle-local binding lowercase: forward_timer_base — t
+PASS: timer oracle-local binding lowercase: internal_add_timer — t
+PASS: timer oracle-local binding lowercase: lock_timer_base — t
+PASS: timer oracle-local binding lowercase: round_jiffies_common — t
+PASS: timer oracle-local binding lowercase: run_timer_softirq — t
+PASS: timer oracle-local binding lowercase: timer_bases — d
+PASS: timer build localization list exists — /home/nixon/kernel-build-env/build/rust-localize/timer_rust.list
+PASS: timer localization list covers exact locals — 11
+PASS: timer integrated interface MATCH — {'match': True, 'shim_contamination': [], 'missing_defined': [], 'extra_defined': [], 'extra_defined_flagged': [], 'missing_undefined': [], 'extra_undefined': [], 'extra_undefined_flagged': [], 'binding_mismatches': [], 'pristine_defined_count': 76, 'rust_defined_count': 55}
+PASS: compressed oracle transcript decompresses to recorded hash — b3df4110793c2ca699f3dad0e49224f815e87ec9a9b8acb9cbe5d093f1dee2a5
+PASS: differential diff is empty
+PASS: differential summary has 26986/0 checks
+PASS: differential final plus five repetitions recorded — 6
+PASS: quick stress PASS with two activated cpus
+PASS: soak stress PASS with two activated cpus
+PASS: soak two tests passed zero failed
+PASS: soak canonical KUnit population
+PASS: quick canonical KUnit population
+PASS: stress zero kernel anomaly lines
+PASS: population boot zero KUnit failures/kernel failure patterns
+PASS: population boot documented crng-skip KUnit population
+PASS: timerchurn PASS present
+PASS: clocknanosleep PASS present
+PASS: unshortened 240-second soak present
+PASS: completion matrix integrated count 270
+PASS: completion matrix transcription count 435
+PASS: completion matrix paradigm split updated
+PASS: completion matrix wave15a evidence sentence
+PASS: implementation log wave15a section
+PASS: implementation log differential result
+PASS: implementation log soak elapsed result
+PASS: evidence file present: audit-adjudication.txt
+PASS: evidence file present: audit_wave15a_consistency.py
+PASS: evidence file present: boot-final.audit
+PASS: evidence file present: byteverify-classification.txt
+PASS: evidence file present: byteverify.json
+PASS: evidence file present: compile-timer.log
+PASS: evidence file present: differential-summary.txt
+PASS: evidence file present: differential-oracle.out.gz
+PASS: evidence file present: differential.diff
+PASS: evidence file present: export-metadata-compare.txt
+PASS: evidence file present: export-order-audit.txt
+PASS: evidence file present: harness-object-hashes.txt
+PASS: evidence file present: integrated-object-provenance.txt
+PASS: evidence file present: integrate-source-hashes.txt
+PASS: evidence file present: interface-timer-integrated.json
+PASS: evidence file present: interface-timer-standalone.json
+PASS: evidence file present: kernel-build.log
+PASS: evidence file present: memory-ordering-review.txt
+PASS: evidence file present: oracle-and-pretranscription-hashes.txt
+PASS: evidence file present: pretranscription-timer.c.rs
+PASS: evidence file present: run_timer_differential.sh
+PASS: evidence file present: stress-quick.audit
+PASS: evidence file present: stress-quick.stress.log
+PASS: evidence file present: stress-soak-final.audit
+PASS: evidence file present: stress-soak-final.stress.log
+PASS: evidence file present: timer_differential.c
+PASS: evidence file present: timer-differential.log
+PASS: evidence file present: upstream-timer.c
+PASS: evidence file present: evidence-index.txt
+PASS: evidence file present: evidence-hashes.txt
+PASS: archived upstream copy matches pristine source
+PASS: recorded runtime bzImage hash matches build image — d121558d91ad766370d86b37773db7a5e84f193606d6f97cadbfb94403e29e90
+checks=84 failures=0
+status=PASS

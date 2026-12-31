@@ -1,0 +1,24 @@
+integrated object provenance
+d4f9bf00ec658adbb6125bc35739f62e36f07ec76b4d7f7eb73fb2c41ae184a6  /home/nixon/kernel-build-env/build/kernel/time/timer.o
+6b6cc45f55703f31a87e89984fb353dfbd5fdf2b9ef10ac68e9105a16e0f3d19  /home/nixon/kernel-build-env/build/kernel/time/timer_rust.o
+d121558d91ad766370d86b37773db7a5e84f193606d6f97cadbfb94403e29e90  /home/nixon/kernel-build-env/build/arch/x86/boot/bzImage
+399b2f050256d53fdea7a8b185d2e8f32f93a54c74c6b6014a883b3708af4c18  /home/nixon/linux-kernel-rust-rewrite/kernel-rust/kernel/time/timer.c.rs
+399b2f050256d53fdea7a8b185d2e8f32f93a54c74c6b6014a883b3708af4c18  /home/nixon/kernel-build-env/tree/kernel/time/timer_rust.rs
+undefined:
+account_process_tick const_current_task cpu_number __cpu_possible_mask _find_next_bit force_irqthreads_key hrtimer_run_queues irq_work_tick jiffies open_softirq __per_cpu_offset __preempt_count preempt_schedule_thunk raise_ktimers_thread __raise_softirq_irqoff _raw_spin_lock _raw_spin_lock_irq _raw_spin_lock_irqsave _raw_spin_unlock _raw_spin_unlock_irq _raw_spin_unlock_irqrestore rcu_sched_clock_irq sched_tick this_cpu_off 
+defined:
+a timer_rust.9e011f3f3abc549f-cgu.0 D jiffies_64 d timer_bases r __export_symbol_add_timer r __export_symbol_add_timer_global r __export_symbol_add_timer_local r __export_symbol_add_timer_on r __export_symbol_jiffies_64 r __export_symbol_mod_timer r __export_symbol_mod_timer_pending r __export_symbol_round_jiffies r __export_symbol___round_jiffies_relative r __export_symbol_round_jiffies_relative r __export_symbol_round_jiffies_up r __export_symbol___round_jiffies_up_relative r __export_symbol_round_jiffies_up_relative r __export_symbol_timer_delete r __export_symbol_timer_delete_sync r __export_symbol_timer_delete_sync_try r __export_symbol_timer_init_key r __export_symbol_timer_reduce r __export_symbol_timer_shutdown r __export_symbol_timer_shutdown_sync T add_timer T add_timer_global T add_timer_local T add_timer_on t calc_wheel_index t detach_if_pending t enqueue_timer t forward_timer_base t internal_add_timer t lock_timer_base t __mod_timer T mod_timer T mod_timer_pending T round_jiffies t round_jiffies_common T __round_jiffies_relative T round_jiffies_relative T round_jiffies_up T __round_jiffies_up_relative T round_jiffies_up_relative t run_timer_softirq T timer_delete T timer_delete_sync T timer_delete_sync_try T timer_init_key T timer_reduce T timers_dead_cpu T timer_shutdown T timer_shutdown_sync T timers_init T timers_prepare_cpu t __try_to_del_timer_sync T update_process_times 
+panic refs:
+none
+timer rust compile lines:
+524-  RUSTC     kernel/module/strict_rwx_rust.o
+525-  RUSTC     mm/page_alloc_rust.o
+526:  RUSTC     kernel/time/timer_rust.o
+527-  RUSTC     kernel/dma_rust.o
+528-  RUSTC     kernel/irq/kexec_rust.o
+529-  RUSTC     fs/kernfs/mount_rust.o
+530-  RUSTC     lib/bcd_rust.o
+531-  RUSTC     kernel/irq/generic-chip_rust.o
+532-  RUSTC     kernel/module/kmod_rust.o
+533-warning: 2 warnings emitted
+534-

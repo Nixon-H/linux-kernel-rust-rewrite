@@ -1,0 +1,25 @@
+export metadata comparison — kernel/time/timer.c
+oracle_record_count=20 rust_record_count=20
+ordered_symbol_sequence_match=True
+ordered_offsets_match=True
+license_padding_image_match=True
+00 offset=0x08 oracle=jiffies_64 rust=jiffies_64 match=True
+01 offset=0x18 oracle=__round_jiffies_relative rust=__round_jiffies_relative match=True
+02 offset=0x28 oracle=round_jiffies rust=round_jiffies match=True
+03 offset=0x38 oracle=round_jiffies_relative rust=round_jiffies_relative match=True
+04 offset=0x48 oracle=__round_jiffies_up_relative rust=__round_jiffies_up_relative match=True
+05 offset=0x58 oracle=round_jiffies_up rust=round_jiffies_up match=True
+06 offset=0x68 oracle=round_jiffies_up_relative rust=round_jiffies_up_relative match=True
+07 offset=0x78 oracle=timer_init_key rust=timer_init_key match=True
+08 offset=0x88 oracle=mod_timer_pending rust=mod_timer_pending match=True
+09 offset=0x98 oracle=mod_timer rust=mod_timer match=True
+10 offset=0xa8 oracle=timer_reduce rust=timer_reduce match=True
+11 offset=0xb8 oracle=add_timer rust=add_timer match=True
+12 offset=0xc8 oracle=add_timer_local rust=add_timer_local match=True
+13 offset=0xd8 oracle=add_timer_global rust=add_timer_global match=True
+14 offset=0xe8 oracle=add_timer_on rust=add_timer_on match=True
+15 offset=0xf8 oracle=timer_delete rust=timer_delete match=True
+16 offset=0x108 oracle=timer_shutdown rust=timer_shutdown match=True
+17 offset=0x118 oracle=timer_delete_sync_try rust=timer_delete_sync_try match=True
+18 offset=0x128 oracle=timer_delete_sync rust=timer_delete_sync match=True
+19 offset=0x138 oracle=timer_shutdown_sync rust=timer_shutdown_sync match=True

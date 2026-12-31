@@ -1,0 +1,86 @@
+wave-15a audit adjudication — kernel/time/timer.c source re-upgrade
+
+ACTIVE CONFIGURATION SCOPE
+
+The validated translation unit is Linux 7.3.7 kernel/time/timer.c as compiled
+in the migration kernel: x86-64, SMP enabled, NR_CPUS=2, HZ=250, periodic
+tick, CPU hotplug enabled, IRQ_WORK enabled, separate preempt/resched bits,
+NO_HZ/high-resolution timers/PREEMPT_RT/lockdep/debug-objects/timer tracing
+inactive.  The conversion implements every live active-config function and
+state machine in the translation unit.  Inactive config edges are compile-time
+absent exactly as in the C oracle; they are not silently substituted.
+
+INHERITED WORK ADJUDICATION
+
+The inherited kernel-rust/kernel/time/timer.c.rs artifact was an object-level
+byte-exact transcription.  It was preserved before replacement
+(pretranscription-timer.c.rs) and was not edited piecemeal.  The final artifact
+is a new 2,117-line source-level Rust implementation.  It has no rust_helper
+edge, kernel-C fallback, compatibility wheel, panic edge, bytecode/ELF/machine
+payload, dummy arithmetic, or behavioral null implementation.  Assembly is
+limited to section/layout/export/ABI metadata and architecture instructions
+whose exact machine composition is part of the interface; wheel logic is Rust.
+
+INTERFACE AND LAYOUT
+
+The integrated semantic interface is an exact MATCH with no extra/missing
+undefined symbols and no shim contamination.  Twenty export records match the
+oracle exactly in order, offsets, license bytes, section bytes, and symbol
+targets.  jiffies_64 is eight initialized bytes at 64-byte alignment in
+.data..cacheline_aligned.  timer_bases is the upstream 0x1280-byte per-cpu
+base template at 64-byte alignment.  Eleven oracle-local helper/data symbols
+are localized lowercase by the consumed objcopy list.  Panic/rust_helper
+symbol scans are empty.
+
+SEMANTIC EVIDENCE
+
+The controlling evidence is not compile success or API similarity.  It is the
+exact-machine-code oracle/Rust differential harness, which compares complete
+ordered state/event transcripts for wheel arithmetic, rounding, insertion,
+modification, deletion/shutdown return discrimination, cascading expiry,
+IRQSAFE/non-IRQSAFE callback handoff, preempt-count leak repair,
+running-callback synchronous deletion, logical CPU1 execution, cross-CPU
+migration, CPU-hotplug migration, and process-tick extern ordering.  Final
+result: 26,986 checks, zero failures, byte-identical transcripts, empty diff.
+Five repeated runs reproduced the verdict; the transcript hash is recorded in
+differential-summary.txt and the oracle transcript is compressed in
+differential-oracle.out.gz.
+
+MEMORY ORDERING
+
+memory-ordering-review.txt adjudicates lock ownership, volatile READ_ONCE /
+WRITE_ONCE sites, non-LOCKed locked-bitmap bit operations, migration polling,
+running_timer publication/clearing, next_expiry publication, IRQSAVE/IRQ
+handoff, preempt-count cmpxchg repair, and hotplug lock ordering.  No fence or
+LOCK strengthening was introduced.  The validated composition matches the
+oracle machine-code behavior in the controlled execution environment.
+
+REPRESENTATION
+
+Strict byteverify fails as expected for a genuinely independent LLVM compile:
+dead .discard.addressable metadata is absent, .init.text/.text bytes differ,
+and relocation counts differ.  byteverify-classification.txt maps all four
+reported classes to compiler representation/inlining/relocation spelling.  It
+is not evidence of payload reuse or semantic substitution.  Live export bytes,
+layout, interface, localization, and execution transcripts are the positive
+interface evidence.
+
+RUNTIME
+
+The integrated kernel built rc 0.  Population boot passed with both initramfs
+markers, 88 suites, 647 pass / 0 fail / 11 skip / 658 total, and zero failure
+patterns.  The four extra printf skips are the documented CRNG-initialization
+timing variant, not timer failures; quick and soak stress boots both had the
+canonical 651/0/7 population.  Quick SMP2 stress passed rc 0 including
+clocknanosleep and timerchurn.  The mandatory 240-second SMP2 soak passed rc 0
+with zero stress failures, zero kernel-anomaly lines, clean shutdown, and
+10,786,924 mmap / 1,193,123 file / 3,838,848 syscall operations plus 56,396
+forks.
+
+NON-CLAIMS
+
+No claim is made for alternate configs, NOHZ/high-resolution timers,
+PREEMPT_RT, lockdep/debug-objects, more than two CPUs, non-x86 architectures,
+formal weak-memory proof, broad production workload diversity, or performance
+parity.  The SMP2 soak supplies integrated runtime confidence but does not
+create those missing claims.
