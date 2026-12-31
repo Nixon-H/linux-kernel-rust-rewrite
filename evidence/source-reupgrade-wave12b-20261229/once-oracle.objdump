@@ -1,0 +1,125 @@
+
+/home/nixon/kernel-build-env/build/lib/once.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <__do_once_start>:
+   0:	endbr64
+   4:	push   %rbp
+   5:	mov    %rsi,%rbp
+   8:	push   %rbx
+   9:	mov    %rdi,%rbx
+   c:	mov    $0x0,%rdi	f: R_X86_64_32S	.bss+0x18
+  13:	call   18 <__do_once_start+0x18>	14: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+  18:	mov    %rax,0x0(%rbp)
+  1c:	cmpb   $0x0,(%rbx)
+  1f:	je     34 <__do_once_start+0x34>
+  21:	mov    %rax,%rsi
+  24:	mov    $0x0,%rdi	27: R_X86_64_32S	.bss+0x18
+  2b:	call   30 <__do_once_start+0x30>	2c: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+  30:	xor    %eax,%eax
+  32:	jmp    36 <__do_once_start+0x36>
+  34:	mov    $0x1,%al
+  36:	pop    %rbx
+  37:	pop    %rbp
+  38:	ret
+  39:	nopl   0x0(%rax)
+
+0000000000000040 <once_deferred>:
+  40:	endbr64
+  44:	mov    0x20(%rdi),%rax
+  48:	mov    (%rax),%edx
+  4a:	test   %edx,%edx
+  4c:	jg     50 <once_deferred+0x10>
+  4e:	ud2
+  50:	mov    (%rax),%edx
+  52:	dec    %edx
+  54:	je     5a <once_deferred+0x1a>
+  56:	mov    (%rax),%eax
+  58:	jmp    5e <once_deferred+0x1e>
+  5a:	xor    %edx,%edx
+  5c:	mov    %edx,(%rax)
+  5e:	jmp    63 <once_deferred+0x23>	5f: R_X86_64_PLT32	kfree-0x4
+  63:	data16 cs nopw 0x0(%rax,%rax,1)
+  6e:	xchg   %ax,%ax
+
+0000000000000070 <__do_once_sleepable_start>:
+  70:	endbr64
+  74:	push   %rbx
+  75:	mov    %rdi,%rbx
+  78:	mov    $0x0,%rdi	7b: R_X86_64_32S	.bss
+  7f:	call   84 <__do_once_sleepable_start+0x14>	80: R_X86_64_PLT32	mutex_lock-0x4
+  84:	cmpb   $0x0,(%rbx)
+  87:	mov    $0x1,%al
+  89:	je     99 <__do_once_sleepable_start+0x29>
+  8b:	mov    $0x0,%rdi	8e: R_X86_64_32S	.bss
+  92:	call   97 <__do_once_sleepable_start+0x27>	93: R_X86_64_PLT32	mutex_unlock-0x4
+  97:	xor    %eax,%eax
+  99:	pop    %rbx
+  9a:	ret
+  9b:	nopl   0x0(%rax,%rax,1)
+
+00000000000000a0 <once_disable_jump>:
+  a0:	push   %rbp
+  a1:	mov    %rdi,%rbp
+  a4:	mov    0x0(%rip),%rdi        # ab <once_disable_jump+0xb>	a7: R_X86_64_PC32	kmalloc_caches+0x2c
+  ab:	mov    $0x30,%edx
+  b0:	push   %rbx
+  b1:	mov    %rsi,%rbx
+  b4:	mov    $0x820,%esi
+  b9:	call   be <once_disable_jump+0x1e>	ba: R_X86_64_PLT32	__kmalloc_cache_noprof-0x4
+  be:	test   %rax,%rax
+  c1:	je     101 <once_disable_jump+0x61>
+  c3:	mov    %rax,%rdx
+  c6:	mov    $0x7fffffff,%eax
+  cb:	mov    0x0(%rip),%rsi        # d2 <once_disable_jump+0x32>	ce: R_X86_64_PC32	system_percpu_wq-0x4
+  d2:	mov    $0x2,%edi
+  d7:	shl    $0x15,%rax
+  db:	movq   $0x0,0x18(%rdx)	df: R_X86_64_32S	.text+0x40
+  e3:	mov    %rax,(%rdx)
+  e6:	lea    0x8(%rdx),%rax
+  ea:	mov    %rax,0x8(%rdx)
+  ee:	mov    %rbp,0x20(%rdx)
+  f2:	mov    %rax,0x10(%rdx)
+  f6:	mov    %rbx,0x28(%rdx)
+  fa:	pop    %rbx
+  fb:	pop    %rbp
+  fc:	jmp    101 <once_disable_jump+0x61>	fd: R_X86_64_PLT32	queue_work_on-0x4
+ 101:	pop    %rbx
+ 102:	pop    %rbp
+ 103:	ret
+ 104:	data16 cs nopw 0x0(%rax,%rax,1)
+ 10f:	nop
+
+0000000000000110 <__do_once_done>:
+ 110:	endbr64
+ 114:	push   %rbp
+ 115:	mov    %rcx,%rbp
+ 118:	push   %rbx
+ 119:	mov    %rsi,%rbx
+ 11c:	movb   $0x1,(%rdi)
+ 11f:	mov    (%rdx),%rsi
+ 122:	mov    $0x0,%rdi	125: R_X86_64_32S	.bss+0x18
+ 129:	call   12e <__do_once_done+0x1e>	12a: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+ 12e:	mov    %rbp,%rsi
+ 131:	mov    %rbx,%rdi
+ 134:	pop    %rbx
+ 135:	pop    %rbp
+ 136:	jmp    a0 <once_disable_jump>
+ 13b:	nopl   0x0(%rax,%rax,1)
+
+0000000000000140 <__do_once_sleepable_done>:
+ 140:	endbr64
+ 144:	push   %rbp
+ 145:	mov    %rdx,%rbp
+ 148:	push   %rbx
+ 149:	mov    %rsi,%rbx
+ 14c:	movb   $0x1,(%rdi)
+ 14f:	mov    $0x0,%rdi	152: R_X86_64_32S	.bss
+ 156:	call   15b <__do_once_sleepable_done+0x1b>	157: R_X86_64_PLT32	mutex_unlock-0x4
+ 15b:	mov    %rbp,%rsi
+ 15e:	mov    %rbx,%rdi
+ 161:	pop    %rbx
+ 162:	pop    %rbp
+ 163:	jmp    a0 <once_disable_jump>

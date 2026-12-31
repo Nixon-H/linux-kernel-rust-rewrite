@@ -1,0 +1,352 @@
+
+/home/nixon/kernel-build-env/build/mm/mincore.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <softleaf_from_pte>:
+   0:	xor    %eax,%eax
+   2:	test   $0x101,%edi
+   8:	jne    30 <softleaf_from_pte+0x30>
+   a:	mov    %rdi,%rax
+   d:	and    $0xffffffffffffff9f,%rax
+  11:	je     30 <softleaf_from_pte+0x30>
+  13:	and    $0xfffffffffffffff7,%rdi
+  17:	mov    %rdi,%rax
+  1a:	shr    $0x3b,%rdi
+  1e:	not    %rax
+  21:	shl    $0x3a,%rdi
+  25:	shl    $0x5,%rax
+  29:	shr    $0xe,%rax
+  2d:	or     %rdi,%rax
+  30:	ret
+  31:	data16 cs nopw 0x0(%rax,%rax,1)
+  3c:	nopl   0x0(%rax)
+
+0000000000000040 <mincore_pud_entry>:
+  40:	endbr64
+  44:	mov    (%rdi),%rax
+  47:	xor    %eax,%eax
+  49:	ret
+  4a:	nopw   0x0(%rax,%rax,1)
+
+0000000000000050 <mincore_hugetlb>:
+  50:	endbr64
+  54:	ud2
+  56:	cs nopw 0x0(%rax,%rax,1)
+
+0000000000000060 <__mincore_unmapped_range>:
+  60:	sub    %rdi,%rsi
+  63:	push   %r15
+  65:	push   %r14
+  67:	shr    $0xc,%rsi
+  6b:	push   %r13
+  6d:	mov    %rcx,%r13
+  70:	push   %r12
+  72:	mov    %rsi,%r12
+  75:	push   %rbp
+  76:	push   %rbx
+  77:	push   %r8
+  79:	cmpq   $0x0,0x58(%rdx)
+  7e:	je     ea <__mincore_unmapped_range+0x8a>
+  80:	mov    %rdi,%rbx
+  83:	sub    (%rdx),%rbx
+  86:	xor    %r15d,%r15d
+  89:	shr    $0xc,%rbx
+  8d:	add    0x50(%rdx),%rbx
+  91:	movslq %r15d,%r14
+  94:	lea    (%r15,%rbx,1),%rsi
+  98:	cmp    %r12,%r14
+  9b:	jae    fe <__mincore_unmapped_range+0x9e>
+  9d:	mov    0x58(%rdx),%rax
+  a1:	mov    %rdx,(%rsp)
+  a5:	add    %r13,%r14
+  a8:	xor    %ebp,%ebp
+  aa:	mov    0x10(%rax),%rdi
+  ae:	call   b3 <__mincore_unmapped_range+0x53>	af: R_X86_64_PLT32	filemap_get_entry-0x4
+  b3:	mov    (%rsp),%rdx
+  b7:	test   %rax,%rax
+  ba:	mov    %rax,%rdi
+  bd:	je     e2 <__mincore_unmapped_range+0x82>
+  bf:	test   $0x1,%al
+  c1:	jne    e2 <__mincore_unmapped_range+0x82>
+  c3:	mov    (%rax),%rbp
+  c6:	shr    $0x3,%rbp
+  ca:	and    $0x1,%ebp
+  cd:	je     cf <__mincore_unmapped_range+0x6f>
+  cf:	lock decl 0x34(%rdi)
+  d3:	jne    e2 <__mincore_unmapped_range+0x82>
+  d5:	mov    %rdx,(%rsp)
+  d9:	call   de <__mincore_unmapped_range+0x7e>	da: R_X86_64_PLT32	__folio_put-0x4
+  de:	mov    (%rsp),%rdx
+  e2:	mov    %bpl,(%r14)
+  e5:	inc    %r15
+  e8:	jmp    91 <__mincore_unmapped_range+0x31>
+  ea:	xor    %eax,%eax
+  ec:	movslq %eax,%rdx
+  ef:	cmp    %r12,%rdx
+  f2:	jae    fe <__mincore_unmapped_range+0x9e>
+  f4:	movb   $0x0,0x0(%r13,%rdx,1)
+  fa:	inc    %eax
+  fc:	jmp    ec <__mincore_unmapped_range+0x8c>
+  fe:	pop    %rdx
+  ff:	mov    %r12d,%eax
+ 102:	pop    %rbx
+ 103:	pop    %rbp
+ 104:	pop    %r12
+ 106:	pop    %r13
+ 108:	pop    %r14
+ 10a:	pop    %r15
+ 10c:	ret
+ 10d:	nopl   (%rax)
+
+0000000000000110 <mincore_unmapped_range>:
+ 110:	endbr64
+ 114:	push   %rbx
+ 115:	mov    %rcx,%rbx
+ 118:	mov    0x28(%rcx),%rcx
+ 11c:	mov    0x18(%rbx),%rdx
+ 120:	call   60 <__mincore_unmapped_range>
+ 125:	cltq
+ 127:	add    %rax,0x28(%rbx)
+ 12b:	xor    %eax,%eax
+ 12d:	pop    %rbx
+ 12e:	ret
+ 12f:	nop
+
+0000000000000130 <__access_ok>:
+ 130:	xor    %eax,%eax
+ 132:	add    %rdi,%rsi
+ 135:	setb   %al
+ 138:	movabs $0x123456789abcdef,%rdx
+ 142:	test   %rax,%rax
+ 145:	sete   %al
+ 148:	cmp    %rsi,%rdx
+ 14b:	setae  %dl
+ 14e:	and    %edx,%eax
+ 150:	ret
+ 151:	data16 cs nopw 0x0(%rax,%rax,1)
+ 15c:	nopl   0x0(%rax)
+
+0000000000000160 <mincore_pte_range>:
+ 160:	endbr64
+ 164:	push   %r15
+ 166:	mov    %rsi,%r15
+ 169:	push   %r14
+ 16b:	push   %r13
+ 16d:	mov    %rdx,%r13
+ 170:	sub    %rsi,%rdx
+ 173:	push   %r12
+ 175:	shr    $0xc,%rdx
+ 179:	push   %rbp
+ 17a:	push   %rbx
+ 17b:	mov    %rcx,%rbx
+ 17e:	sub    $0x18,%rsp
+ 182:	mov    0x18(%rcx),%rax
+ 186:	mov    0x28(%rcx),%r12
+ 18a:	mov    %rdx,0x8(%rsp)
+ 18f:	mov    %rsi,%rdx
+ 192:	mov    %rdi,%rsi
+ 195:	mov    0x8(%rbx),%rdi
+ 199:	mov    %rax,(%rsp)
+ 19d:	lea    0x10(%rsp),%rcx
+ 1a2:	xor    %eax,%eax
+ 1a4:	mov    %rax,0x10(%rsp)
+ 1a9:	call   1ae <mincore_pte_range+0x4e>	1aa: R_X86_64_PLT32	pte_offset_map_lock-0x4
+ 1ae:	mov    %rax,%rbp
+ 1b1:	test   %rax,%rax
+ 1b4:	jne    1f2 <mincore_pte_range+0x92>
+ 1b6:	movl   $0x2,0x20(%rbx)
+ 1bd:	jmp    263 <mincore_pte_range+0x103>
+ 1c2:	mov    0x0(%rbp),%rdx
+ 1c6:	lea    0x1000(%r15),%r14
+ 1cd:	test   $0xffffffffffffff9f,%rdx
+ 1d4:	jne    1f9 <mincore_pte_range+0x99>
+ 1d6:	mov    (%rsp),%rdx
+ 1da:	mov    %r12,%rcx
+ 1dd:	mov    %r14,%rsi
+ 1e0:	mov    %r15,%rdi
+ 1e3:	call   60 <__mincore_unmapped_range>
+ 1e8:	inc    %r12
+ 1eb:	add    $0x8,%rbp
+ 1ef:	mov    %r14,%r15
+ 1f2:	cmp    %r13,%r15
+ 1f5:	jne    1c2 <mincore_pte_range+0x62>
+ 1f7:	jmp    241 <mincore_pte_range+0xe1>
+ 1f9:	mov    %rdx,%rdi
+ 1fc:	call   0 <softleaf_from_pte>
+ 201:	test   %rax,%rax
+ 204:	jne    215 <mincore_pte_range+0xb5>
+ 206:	test   $0x101,%edx
+ 20c:	je     221 <mincore_pte_range+0xc1>
+ 20e:	movb   $0x1,(%r12)
+ 213:	jmp    1e8 <mincore_pte_range+0x88>
+ 215:	shr    $0x3a,%rax
+ 219:	cmp    $0x1f,%rax
+ 21d:	je     1d6 <mincore_pte_range+0x76>
+ 21f:	jmp    206 <mincore_pte_range+0xa6>
+ 221:	mov    %rdx,%rdi
+ 224:	mov    $0x1,%dl
+ 226:	call   0 <softleaf_from_pte>
+ 22b:	test   %rax,%rax
+ 22e:	je     23b <mincore_pte_range+0xdb>
+ 230:	shr    $0x3a,%rax
+ 234:	cmp    $0x1e,%rax
+ 238:	seta   %dl
+ 23b:	mov    %dl,(%r12)
+ 23f:	jmp    1e8 <mincore_pte_range+0x88>
+ 241:	mov    0x10(%rsp),%rdi
+ 246:	call   24b <mincore_pte_range+0xeb>	247: R_X86_64_PLT32	_raw_spin_unlock-0x4
+ 24b:	decq   %gs:0x0(%rip)        # 253 <mincore_pte_range+0xf3>	24f: R_X86_64_PC32	__preempt_count-0x4
+ 253:	jne    25a <mincore_pte_range+0xfa>
+ 255:	call   25a <mincore_pte_range+0xfa>	256: R_X86_64_PLT32	preempt_schedule_thunk-0x4
+ 25a:	movslq 0x8(%rsp),%rax
+ 25f:	add    %rax,0x28(%rbx)
+ 263:	add    $0x18,%rsp
+ 267:	xor    %eax,%eax
+ 269:	pop    %rbx
+ 26a:	pop    %rbp
+ 26b:	pop    %r12
+ 26d:	pop    %r13
+ 26f:	pop    %r14
+ 271:	pop    %r15
+ 273:	ret
+ 274:	data16 cs nopw 0x0(%rax,%rax,1)
+ 27f:	nop
+
+0000000000000280 <__x64_sys_mincore>:
+ 280:	endbr64
+ 284:	push   %r15
+ 286:	push   %r14
+ 288:	push   %r13
+ 28a:	push   %r12
+ 28c:	mov    $0xffffffffffffffea,%r12
+ 293:	push   %rbp
+ 294:	push   %rbx
+ 295:	sub    $0x10,%rsp
+ 299:	mov    0x60(%rdi),%rax
+ 29d:	mov    0x70(%rdi),%rbx
+ 2a1:	mov    0x68(%rdi),%r8
+ 2a5:	mov    %rax,0x8(%rsp)
+ 2aa:	test   $0xfff,%ebx
+ 2b0:	jne    484 <__x64_sys_mincore+0x204>
+ 2b6:	mov    %r8,%rsi
+ 2b9:	mov    %rbx,%rdi
+ 2bc:	mov    $0xfffffffffffffff4,%r12
+ 2c3:	call   130 <__access_ok>
+ 2c8:	test   %al,%al
+ 2ca:	je     484 <__x64_sys_mincore+0x204>
+ 2d0:	mov    %r8,%r13
+ 2d3:	and    $0xfff,%r8d
+ 2da:	mov    0x8(%rsp),%rdi
+ 2df:	mov    $0xfffffffffffffff2,%r12
+ 2e6:	shr    $0xc,%r13
+ 2ea:	cmp    $0x1,%r8
+ 2ee:	sbb    $0xffffffffffffffff,%r13
+ 2f2:	mov    %r13,%rsi
+ 2f5:	call   130 <__access_ok>
+ 2fa:	test   %al,%al
+ 2fc:	je     484 <__x64_sys_mincore+0x204>
+ 302:	mov    0x0(%rip),%rdi        # 309 <__x64_sys_mincore+0x89>	305: R_X86_64_PC32	kmalloc_caches+0x5c
+ 309:	mov    $0x1000,%edx
+ 30e:	mov    $0xcc0,%esi
+ 313:	mov    $0xfffffffffffffff5,%r12
+ 31a:	call   31f <__x64_sys_mincore+0x9f>	31b: R_X86_64_PLT32	__kmalloc_cache_noprof-0x4
+ 31f:	mov    %gs:0x0(%rip),%r15        # 327 <__x64_sys_mincore+0xa7>	323: R_X86_64_PC32	const_current_task-0x4
+ 327:	mov    %rax,(%rsp)
+ 32b:	test   %rax,%rax
+ 32e:	je     484 <__x64_sys_mincore+0x204>
+ 334:	test   %r13,%r13
+ 337:	je     478 <__x64_sys_mincore+0x1f8>
+ 33d:	mov    0x3c8(%r15),%rax
+ 344:	mov    $0x1000,%ebp
+ 349:	mov    $0xfffffffffffffff4,%r12
+ 350:	lea    0x90(%rax),%rdi
+ 357:	call   35c <__x64_sys_mincore+0xdc>	358: R_X86_64_PLT32	down_read-0x4
+ 35c:	mov    0x3c8(%r15),%rax
+ 363:	cmp    %rbp,%r13
+ 366:	mov    %rbx,%rsi
+ 369:	cmovbe %r13,%rbp
+ 36d:	lea    0x40(%rax),%rdi
+ 371:	call   376 <__x64_sys_mincore+0xf6>	372: R_X86_64_PLT32	mtree_load-0x4
+ 376:	mov    %rax,%r14
+ 379:	test   %rax,%rax
+ 37c:	je     421 <__x64_sys_mincore+0x1a1>
+ 382:	shl    $0xc,%rbp
+ 386:	lea    0x0(%rbp,%rbx,1),%rax
+ 38b:	mov    0x8(%r14),%rbp
+ 38f:	cmp    %rbp,%rax
+ 392:	cmovbe %rax,%rbp
+ 396:	cmpq   $0x0,0x48(%r14)
+ 39b:	je     3f4 <__x64_sys_mincore+0x174>
+ 39d:	mov    0x58(%r14),%rax
+ 3a1:	test   %rax,%rax
+ 3a4:	jne    3c1 <__x64_sys_mincore+0x141>
+ 3a6:	sub    %rbx,%rbp
+ 3a9:	mov    (%rsp),%rdi
+ 3ad:	mov    $0x1,%al
+ 3af:	lea    0xfff(%rbp),%rcx
+ 3b6:	shr    $0xc,%rcx
+ 3ba:	mov    %rcx,%r12
+ 3bd:	rep stos %al,%es:(%rdi)
+ 3bf:	jmp    421 <__x64_sys_mincore+0x1a1>
+ 3c1:	mov    0x40(%rax),%rdx
+ 3c5:	mov    0x20(%rax),%rsi
+ 3c9:	mov    0x18(%rdx),%rdi
+ 3cd:	call   3d2 <__x64_sys_mincore+0x152>	3ce: R_X86_64_PLT32	inode_owner_or_capable-0x4
+ 3d2:	test   %al,%al
+ 3d4:	jne    3f4 <__x64_sys_mincore+0x174>
+ 3d6:	mov    0x58(%r14),%rax
+ 3da:	mov    0x40(%rax),%rdx
+ 3de:	mov    0x20(%rax),%rsi
+ 3e2:	mov    0x18(%rdx),%rdi
+ 3e6:	mov    $0x2,%edx
+ 3eb:	call   3f0 <__x64_sys_mincore+0x170>	3ec: R_X86_64_PLT32	inode_permission-0x4
+ 3f0:	test   %eax,%eax
+ 3f2:	jne    3a6 <__x64_sys_mincore+0x126>
+ 3f4:	mov    (%rsp),%r8
+ 3f8:	mov    %rbp,%rdx
+ 3fb:	mov    %rbx,%rsi
+ 3fe:	mov    %r14,%rdi
+ 401:	mov    $0x0,%rcx	404: R_X86_64_32S	.rodata
+ 408:	call   40d <__x64_sys_mincore+0x18d>	409: R_X86_64_PLT32	walk_page_range_vma-0x4
+ 40d:	movslq %eax,%r12
+ 410:	test   %eax,%eax
+ 412:	js     421 <__x64_sys_mincore+0x1a1>
+ 414:	mov    %rbp,%rcx
+ 417:	sub    %rbx,%rcx
+ 41a:	shr    $0xc,%rcx
+ 41e:	mov    %rcx,%r12
+ 421:	mov    0x3c8(%r15),%rax
+ 428:	lea    0x90(%rax),%rdi
+ 42f:	call   434 <__x64_sys_mincore+0x1b4>	430: R_X86_64_PLT32	up_read-0x4
+ 434:	test   %r12,%r12
+ 437:	jle    47b <__x64_sys_mincore+0x1fb>
+ 439:	cmp    $0x1000,%r12
+ 440:	jbe    44b <__x64_sys_mincore+0x1cb>
+ 442:	mov    $0xfffffffffffffff2,%r12
+ 449:	jmp    47b <__x64_sys_mincore+0x1fb>
+ 44b:	mov    (%rsp),%rsi
+ 44f:	mov    0x8(%rsp),%rdi
+ 454:	mov    %r12,%rdx
+ 457:	call   45c <__x64_sys_mincore+0x1dc>	458: R_X86_64_PLT32	_copy_to_user-0x4
+ 45c:	test   %rax,%rax
+ 45f:	jne    442 <__x64_sys_mincore+0x1c2>
+ 461:	mov    %r12,%rcx
+ 464:	add    %r12,0x8(%rsp)
+ 469:	sub    %r12,%r13
+ 46c:	shl    $0xc,%rcx
+ 470:	add    %rcx,%rbx
+ 473:	jmp    334 <__x64_sys_mincore+0xb4>
+ 478:	xor    %r12d,%r12d
+ 47b:	mov    (%rsp),%rdi
+ 47f:	call   484 <__x64_sys_mincore+0x204>	480: R_X86_64_PLT32	kfree-0x4
+ 484:	add    $0x10,%rsp
+ 488:	mov    %r12,%rax
+ 48b:	pop    %rbx
+ 48c:	pop    %rbp
+ 48d:	pop    %r12
+ 48f:	pop    %r13
+ 491:	pop    %r14
+ 493:	pop    %r15
+ 495:	ret

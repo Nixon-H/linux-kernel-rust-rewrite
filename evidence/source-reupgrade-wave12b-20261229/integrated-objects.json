@@ -1,0 +1,140 @@
+{
+ "mincore": {
+  "archive": "/home/nixon/kernel-build-env/build/mm/built-in.a",
+  "archive_member": "mincore_rust.o",
+  "archive_member_present": true,
+  "archive_representation": "thin archive stores absolute object path",
+  "build_localize_list": [
+   "mincore_hugetlb",
+   "mincore_pte_range",
+   "mincore_pud_entry",
+   "__mincore_unmapped_range",
+   "mincore_unmapped_range",
+   "mincore_walk_ops",
+   "softleaf_from_pte"
+  ],
+  "build_tree_lists_identical": true,
+  "cmd_exists": true,
+  "cmd_localize_reference": true,
+  "locals": {
+   "__mincore_unmapped_range": "0000000000000021 t __mincore_unmapped_range",
+   "mincore_hugetlb": "00000000000002ec t mincore_hugetlb",
+   "mincore_pte_range": "00000000000002f5 t mincore_pte_range",
+   "mincore_pud_entry": "0000000000000402 t mincore_pud_entry",
+   "mincore_unmapped_range": "000000000000040c t mincore_unmapped_range",
+   "mincore_walk_ops": "0000000000000000 r mincore_walk_ops",
+   "softleaf_from_pte": "000000000000042b t softleaf_from_pte"
+  },
+  "object": "/home/nixon/kernel-build-env/build/mm/mincore_rust.o",
+  "rust_helper_references": 0,
+  "sha256": "517b07ace4f94732a265e3c7d54e3d91765935b8af22f8b3aaefbf578a540a1f",
+  "tree_localize_list": [
+   "mincore_hugetlb",
+   "mincore_pte_range",
+   "mincore_pud_entry",
+   "__mincore_unmapped_range",
+   "mincore_unmapped_range",
+   "mincore_walk_ops",
+   "softleaf_from_pte"
+  ],
+  "undefined": [
+   "__folio_put",
+   "__kmalloc_cache_noprof",
+   "__preempt_count",
+   "_copy_to_user",
+   "_raw_spin_unlock",
+   "const_current_task",
+   "down_read",
+   "filemap_get_entry",
+   "inode_owner_or_capable",
+   "inode_permission",
+   "kfree",
+   "kmalloc_caches",
+   "mtree_load",
+   "preempt_schedule_thunk",
+   "pte_offset_map_lock",
+   "up_read",
+   "walk_page_range_vma"
+  ]
+ },
+ "once": {
+  "archive": "/home/nixon/kernel-build-env/build/lib/built-in.a",
+  "archive_member": "once_rust.o",
+  "archive_member_present": true,
+  "archive_representation": "thin archive stores absolute object path",
+  "build_localize_list": [
+   "once_deferred",
+   "once_disable_jump"
+  ],
+  "build_tree_lists_identical": true,
+  "cmd_exists": true,
+  "cmd_localize_reference": true,
+  "locals": {
+   "once_deferred": "00000000000000d0 t once_deferred",
+   "once_disable_jump": "00000000000000f9 t once_disable_jump"
+  },
+  "object": "/home/nixon/kernel-build-env/build/lib/once_rust.o",
+  "rust_helper_references": 0,
+  "sha256": "a16d02d4842457141528c9c2b38b6f905bf1f1f410e733552b674c2e4b46f817",
+  "tree_localize_list": [
+   "once_deferred",
+   "once_disable_jump"
+  ],
+  "undefined": [
+   "__kmalloc_cache_noprof",
+   "_raw_spin_lock_irqsave",
+   "_raw_spin_unlock_irqrestore",
+   "kfree",
+   "kmalloc_caches",
+   "mutex_lock",
+   "mutex_unlock",
+   "queue_work_on",
+   "system_percpu_wq"
+  ]
+ },
+ "percpu_counter": {
+  "archive": "/home/nixon/kernel-build-env/build/lib/built-in.a",
+  "archive_member": "percpu_counter_rust.o",
+  "archive_member_present": true,
+  "archive_representation": "thin archive stores absolute object path",
+  "build_localize_list": [
+   "compute_batch_value",
+   "percpu_counter_cpu_dead",
+   "percpu_counter_startup"
+  ],
+  "build_tree_lists_identical": true,
+  "cmd_exists": true,
+  "cmd_localize_reference": true,
+  "locals": {
+   "compute_batch_value": "00000000000002fb t compute_batch_value",
+   "percpu_counter_cpu_dead": "00000000000003b5 t percpu_counter_cpu_dead",
+   "percpu_counter_startup": "0000000000000000 t percpu_counter_startup"
+  },
+  "object": "/home/nixon/kernel-build-env/build/lib/percpu_counter_rust.o",
+  "rust_helper_references": 0,
+  "sha256": "867e5a116c49fc0025d78af160be9fa10505aff604053937f2d3c94cd00301f0",
+  "tree_localize_list": [
+   "compute_batch_value",
+   "percpu_counter_cpu_dead",
+   "percpu_counter_startup"
+  ],
+  "undefined": [
+   "__cpu_dying_mask",
+   "__cpu_online_mask",
+   "__cpu_possible_mask",
+   "__cpuhp_setup_state",
+   "__list_add_valid_or_report",
+   "__list_del_entry_valid_or_report",
+   "__num_online_cpus",
+   "__per_cpu_offset",
+   "_raw_spin_lock",
+   "_raw_spin_lock_irq",
+   "_raw_spin_lock_irqsave",
+   "_raw_spin_unlock",
+   "_raw_spin_unlock_irq",
+   "_raw_spin_unlock_irqrestore",
+   "free_percpu",
+   "pcpu_alloc_noprof"
+  ]
+ }
+}

@@ -1,0 +1,24 @@
+once: .cmd exists, localize-symbols reference: True
+once: build/tree localize list identical: True entries=2
+once_rust.o in lib/built-in.a: True
+once: rust_helper references: 0
+once: once_deferred binding line: 00000000000000d0 t once_deferred
+once: once_disable_jump binding line: 00000000000000f9 t once_disable_jump
+mincore: .cmd exists, localize-symbols reference: True
+mincore: build/tree localize list identical: True entries=7
+mincore_rust.o in mm/built-in.a: True
+mincore: rust_helper references: 0
+mincore: mincore_hugetlb binding line: 00000000000002ec t mincore_hugetlb
+mincore: mincore_pte_range binding line: 00000000000002f5 t mincore_pte_range
+mincore: mincore_pud_entry binding line: 0000000000000402 t mincore_pud_entry
+mincore: __mincore_unmapped_range binding line: 0000000000000021 t __mincore_unmapped_range
+mincore: mincore_unmapped_range binding line: 000000000000040c t mincore_unmapped_range
+mincore: mincore_walk_ops binding line: 0000000000000000 r mincore_walk_ops
+mincore: softleaf_from_pte binding line: 000000000000042b t softleaf_from_pte
+percpu_counter: .cmd exists, localize-symbols reference: True
+percpu_counter: build/tree localize list identical: True entries=3
+percpu_counter_rust.o in lib/built-in.a: True
+percpu_counter: rust_helper references: 0
+percpu_counter: compute_batch_value binding line: 00000000000002fb t compute_batch_value
+percpu_counter: percpu_counter_cpu_dead binding line: 00000000000003b5 t percpu_counter_cpu_dead
+percpu_counter: percpu_counter_startup binding line: 0000000000000000 t percpu_counter_startup

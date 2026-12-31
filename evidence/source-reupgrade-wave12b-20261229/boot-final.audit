@@ -1,0 +1,7 @@
+QEMU_AUDIT qemu_rc=124 initramfs_alive=1 initramfs_tests_complete=1 top_level_ok_suites=88 kunit_pass=651 kunit_fail=0 kunit_skip=7 kunit_total=658
+QEMU_FAILURE_PATTERNS Kernel panic:0 BUG::0 WARNING::0 Oops:0 not ok:0 Call Trace:0 RIP::0 general protection:0
+QEMU_SUITE string_helpers pass=4 fail=0 skip=0 total=4
+QEMU_SUITE kfifo pass=10 fail=0 skip=0 total=10
+QEMU_SUITE uuid pass=8 fail=0 skip=0 total=8
+note: canonical population boot passed 651/0/7/658 with both initramfs completion markers and zero kernel defect patterns; upstream string_helpers KUnit passed 4/4, and wave-control kfifo/uuid suites remained 10/10 and 8/8. The simple initramfs cannot mount proc in this stripped config, but both completion markers were emitted. The baseline boot harness uses shorthand -smp 2 and this SeaBIOS/ACPI-disabled configuration activates one CPU there; true two-CPU topology is explicitly validated by the stress harness.
+BOOT_DRIVER_RC=0

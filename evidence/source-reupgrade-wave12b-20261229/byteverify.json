@@ -1,0 +1,29 @@
+{
+ "lib/once": {
+  "verdict": "FAIL",
+  "issue_count": 3,
+  "issues": [
+   "missing:.discard.addressable",
+   "diff:.text(360vs369)",
+   "reloc:26vs24"
+  ]
+ },
+ "mm/mincore": {
+  "verdict": "FAIL",
+  "issue_count": 2,
+  "issues": [
+   "diff:.text(1174vs1140)",
+   "reloc:23vs28"
+  ]
+ },
+ "lib/percpu_counter": {
+  "verdict": "FAIL",
+  "issue_count": 4,
+  "issues": [
+   "missing:.discard.addressable",
+   "diff:.init.text(73vs75)",
+   "diff:.text(1450vs1480)",
+   "reloc:74vs73"
+  ]
+ }
+}

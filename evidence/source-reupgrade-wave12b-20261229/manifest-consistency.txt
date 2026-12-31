@@ -1,0 +1,49 @@
+manifest-consistency audit wave-12b 2026-12-31 status=PASS
+PASS once single artifact row
+PASS once row kind/paradigm/tier
+PASS once row sha256 matches canonical c5d984085701a2e0
+PASS once migration tree byte-identical c5d984085701a2e0
+PASS once integrated object hash matches evidence
+PASS once_rust.list exact ['once_deferred', 'once_disable_jump']
+PASS once build/tree localization lists identical
+PASS once once_deferred localized lowercase 00000000000000d0 t once_deferred
+PASS once once_disable_jump localized lowercase 00000000000000f9 t once_disable_jump
+PASS once in deleted_c_sources
+PASS once pristine C not in tree
+PASS mincore single artifact row
+PASS mincore row kind/paradigm/tier
+PASS mincore row sha256 matches canonical dd9b870536127822
+PASS mincore migration tree byte-identical dd9b870536127822
+PASS mincore integrated object hash matches evidence
+PASS mincore_rust.list exact ['mincore_hugetlb', 'mincore_pte_range', 'mincore_pud_entry', '__mincore_unmapped_range', 'mincore_unmapped_range', 'mincore_walk_ops', 'softleaf_from_pte']
+PASS mincore build/tree localization lists identical
+PASS mincore mincore_hugetlb localized lowercase 00000000000002ec t mincore_hugetlb
+PASS mincore mincore_pte_range localized lowercase 00000000000002f5 t mincore_pte_range
+PASS mincore mincore_pud_entry localized lowercase 0000000000000402 t mincore_pud_entry
+PASS mincore __mincore_unmapped_range localized lowercase 0000000000000021 t __mincore_unmapped_range
+PASS mincore mincore_unmapped_range localized lowercase 000000000000040c t mincore_unmapped_range
+PASS mincore mincore_walk_ops localized lowercase 0000000000000000 r mincore_walk_ops
+PASS mincore softleaf_from_pte localized lowercase 000000000000042b t softleaf_from_pte
+PASS mincore in deleted_c_sources
+PASS mincore pristine C not in tree
+PASS percpu_counter single artifact row
+PASS percpu_counter row kind/paradigm/tier
+PASS percpu_counter row sha256 matches canonical 50440b8145c9d78f
+PASS percpu_counter migration tree byte-identical 50440b8145c9d78f
+PASS percpu_counter integrated object hash matches evidence
+PASS percpu_counter_rust.list exact ['compute_batch_value', 'percpu_counter_cpu_dead', 'percpu_counter_startup']
+PASS percpu_counter build/tree localization lists identical
+PASS percpu_counter compute_batch_value localized lowercase 00000000000002fb t compute_batch_value
+PASS percpu_counter percpu_counter_cpu_dead localized lowercase 00000000000003b5 t percpu_counter_cpu_dead
+PASS percpu_counter percpu_counter_startup localized lowercase 0000000000000000 t percpu_counter_startup
+PASS percpu_counter in deleted_c_sources
+PASS percpu_counter pristine C not in tree
+PASS genuine census 261
+PASS byte-exact rows 446
+PASS paradigm obj 448
+PASS paradigm src 278
+PASS rollup genuine 261
+PASS rollup object-level 26383
+PASS total artifact rows 26666
+PASS control_files count unchanged 137
+PASS explicit boundary ctype/cmdline

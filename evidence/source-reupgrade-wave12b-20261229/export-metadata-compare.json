@@ -1,0 +1,85 @@
+{
+ "note": "ordered export relocation target sequences, R_X86_64_64 record types, section lengths, and zero namespace payload bytes match exactly for the two exporting units; function-pointer addends are object-relative and intentionally excluded. mm/mincore has no upstream export records in this configuration.",
+ "once": {
+  "oracle_order": [
+   "__do_once_start",
+   "__do_once_done",
+   "__do_once_sleepable_start",
+   "__do_once_sleepable_done"
+  ],
+  "oracle_relocation_types": [
+   "R_X86_64_64",
+   "R_X86_64_64",
+   "R_X86_64_64",
+   "R_X86_64_64"
+  ],
+  "oracle_section_len": 64,
+  "order_match": true,
+  "record_count": 4,
+  "relocation_type_order_match": true,
+  "rust_order": [
+   "__do_once_start",
+   "__do_once_done",
+   "__do_once_sleepable_start",
+   "__do_once_sleepable_done"
+  ],
+  "rust_relocation_types": [
+   "R_X86_64_64",
+   "R_X86_64_64",
+   "R_X86_64_64",
+   "R_X86_64_64"
+  ],
+  "rust_section_len": 64,
+  "section_len_match": true,
+  "zero_namespace_payload_match": true
+ },
+ "percpu_counter": {
+  "oracle_order": [
+   "percpu_counter_set",
+   "percpu_counter_add_batch",
+   "percpu_counter_sync",
+   "__percpu_counter_sum",
+   "__percpu_counter_init_many",
+   "percpu_counter_destroy_many",
+   "percpu_counter_batch",
+   "__percpu_counter_compare"
+  ],
+  "oracle_relocation_types": [
+   "R_X86_64_64",
+   "R_X86_64_64",
+   "R_X86_64_64",
+   "R_X86_64_64",
+   "R_X86_64_64",
+   "R_X86_64_64",
+   "R_X86_64_64",
+   "R_X86_64_64"
+  ],
+  "oracle_section_len": 128,
+  "order_match": true,
+  "record_count": 8,
+  "relocation_type_order_match": true,
+  "rust_order": [
+   "percpu_counter_set",
+   "percpu_counter_add_batch",
+   "percpu_counter_sync",
+   "__percpu_counter_sum",
+   "__percpu_counter_init_many",
+   "percpu_counter_destroy_many",
+   "percpu_counter_batch",
+   "__percpu_counter_compare"
+  ],
+  "rust_relocation_types": [
+   "R_X86_64_64",
+   "R_X86_64_64",
+   "R_X86_64_64",
+   "R_X86_64_64",
+   "R_X86_64_64",
+   "R_X86_64_64",
+   "R_X86_64_64",
+   "R_X86_64_64"
+  ],
+  "rust_section_len": 128,
+  "section_len_match": true,
+  "zero_namespace_payload_match": true
+ }
+}

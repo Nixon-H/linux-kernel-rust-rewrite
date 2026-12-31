@@ -1,0 +1,273 @@
+wave12b memory-ordering and execution-composition review
+=========================================================
+
+Scope: genuine Rust ports of Linux 7.3.7 `lib/once.c`, `mm/mincore.c`, and
+`lib/percpu_counter.c` for the validated x86-64 kernel configuration.  This
+review distinguishes architecturally significant ordering/atomicity from
+compiler representation.  Disassembly snapshots are `*-oracle.objdump` and
+`*-rust.objdump`; machine execution evidence is in the three differential
+logs.  No `rust_helper_*` execution edge exists in any of the three ports.
+
+General x86-64 facts used below
+-------------------------------
+
+1. Naturally aligned dword/qword scalar loads and stores are single-copy
+   atomic on x86-64.  They do not imply cross-processor ordering beyond the
+   architecture's normal store-forwarding/cache-coherence rules.
+2. An instruction with the LOCK prefix is a full architectural RMW barrier
+   for the affected cache line.  In particular the LOCKed folio refcount
+   decrement in mincore is full ordering; the deliberately LOCKless percpu
+   cmpxchg in percpu_counter is not cross-CPU atomic and is correct only
+   because it is a same-CPU/interrupt race primitive.
+3. Extern lock/unlock entry points retain upstream ordering semantics.  The
+   Rust ports do not inline weakened substitutes for those operations.
+4. Rust inline asm without `pure`/`readonly`/`nomem` is a compiler-side
+   memory side effect.  Volatile accesses used for upstream READ_ONCE-like or
+   single-copy accesses prevent unwanted caching while adding no fence.
+
+lib/once
+--------
+
+Hardirq-safe once state machine:
+
+1. `__do_once_start` enters `_raw_spin_lock_irqsave` before reading `done`.
+   The lock extern is the acquire boundary.  If `done` is true it uses the
+   matching irqrestore unlock before returning false.  There is no lock-free
+   fast path in this implementation.
+2. `__do_once_done` stores the true byte to `done` before invoking
+   `_raw_spin_unlock_irqrestore`.  That program-order placement is exact and
+   is what allows a subsequent lock acquisition to observe completion.  The
+   deferred-key work is queued only after the unlock, exactly as upstream.
+3. LLVM encodes the bool test as compare-with-one because Rust bool validity
+   is 0/1.  This is not a memory-ordering difference; upstream callers pass a
+   bool object with the same representation.
+
+Sleepable once state machine:
+
+1. `mutex_lock` precedes the `done` read and `mutex_unlock` follows the true
+   publication in the done function.  The pairing and publication order are
+   exact.
+2. Contended callers block in the harness lock doubles in both versions; the
+   differential proves one winner, seven losers, correct final key state, and
+   blocked-second-caller behavior for 240 rounds in each API.
+
+Deferred static-key work:
+
+1. The 48-byte `once_work` allocation uses the constant 64-byte kmalloc cache
+   and `GFP_ATOMIC=0x820`.  Its fields are initialized before the publishing
+   `queue_work_on` call: data=`0xfffffffe00000` (WORK_STRUCT_NO_POOL), entry
+   self-circular, func=once_deferred, key, module.  Initialization therefore
+   happens-before workqueue consumption through the queue extern, as in
+   upstream.
+2. Allocation failure is silent and exact: no queue publication occurs, but
+   `done` remains true because initialization already completed.
+3. `once_deferred` performs volatile single-copy dword reads of the no-jump
+   label static-key enabled count.  The initial `<=0` edge is the bare `ud2`
+   trap in this no-GENERIC_BUG configuration.  If enabled is exactly one, it
+   performs one single-copy dword store of zero.  If it is not one, the warn
+   condition is still read/evaluated but has no diagnostic side effect and no
+   write occurs.  `module_put`/`__module_get` are compile-time empty because
+   module unload is disabled.  `kfree` remains unconditional on all non-trap
+   paths.
+4. The harness specifically probes enabled=1 and enabled=2 callback states;
+   both implementations agree exactly.  No atomic RMW or fence is required by
+   upstream for this one-to-zero transition.
+
+mm/mincore
+----------
+
+PTE walk and preemption ordering:
+
+1. `pte_offset_map_lock` is the upstream extern that establishes the PTE
+   lock/preempt-disable context.  If it returns null, the callback stores
+   `ACTION_AGAIN=2` in the walk object and performs no unlock/preempt
+   decrement.  This edge is directly validated.
+2. Each PTE qword is a volatile single-copy read.  Classification order is
+   exact: none-or-marker cache lookup, present/protnone residency, otherwise
+   softleaf/swap handling.  THP batching is compiled out and step remains
+   one in this configuration.
+3. The unlock path is `_raw_spin_unlock` followed by decrementing
+   `%gs:__preempt_count`; if the decrement reaches zero it directly calls
+   `preempt_schedule_thunk`.  No preempt-count abstraction or helper is
+   substituted.  The forced zero edge is directly validated.
+4. `walk->private` is advanced after scanning by the truncated/signed int
+   page count exactly as upstream.  x86 `pte_unmap` is empty, so the final
+   `ptep - 1` value is unused.
+
+Page-cache/folio ordering:
+
+1. `filemap_get_entry` is the extern lookup boundary.  Null and xa-value
+   entries are absent because CONFIG_SHMEM is off; no swap interpretation is
+   fabricated for value entries.
+2. Folio uptodate state is bit 3 of the first memdesc flags qword, read as
+   one volatile scalar qword before the refcount drop.
+3. Folio refcount release is exactly one LOCK-prefixed dword decrement at
+   byte offset folio+0x34.  LOCK provides the architectural RMW ordering.
+   `__folio_put` is called iff ZF reports a transition to zero.  Refcount 1
+   and 2 cases are directly validated.
+4. The ordering of uptodate read before refcount release is preserved.  No
+   release ordering is incorrectly attached to the flags read itself.
+
+Softleaf/swap composition:
+
+1. Softleaf conversion is pure bitwise arithmetic: present/protnone and
+   KNL-erratum-none rejection, SWP_EXCLUSIVE clearing, x86 type extraction
+   from bits 59..63, inverted offset normalization, and repacking at type
+   shift 58.  It has no memory-ordering effect.
+2. In this no-SHMEM/no-SWAP configuration, true swap leaves report absent and
+   non-swap leaves report uptodate for non-shmem callers; WARN diagnostics
+   are object-empty.  PTE markers are deliberately routed through the cache
+   lookup path, not the swap result.
+3. The differential executes 654 fixed/typed/xorshift softleaf inputs and
+   the complete PTE classification matrix with zero divergence.
+
+Permission and extern memory-clobber ordering:
+
+1. `inode_owner_or_capable` and `inode_permission` are opaque extern calls.
+   Upstream evaluates `vma->vm_file`, `file_mnt_idmap(file)`, and
+   `file_inode(file)` again for the second expression.  The Rust port was
+   deliberately written to perform those pointee loads after the first
+   extern call rather than caching them.  The compiled artifact now shows the
+   same reload shape as the oracle.
+2. The differential includes a controlled mutation-across-owner-call probe
+   that succeeds only if the second permission call observes the reloaded
+   inode/idmap.  Both implementations pass it.
+
+Syscall/user/memory ordering:
+
+1. `%gs:const_current_task` reads are single-copy current-task reads.  LLVM
+   rereads current in two places where GCC reuses a register; this is only an
+   additional read of a per-task invariant and no ordering difference.
+2. `down_read`/`up_read` remain extern mmap-lock boundaries around every
+   chunk.  `do_mincore` is inside that pair.  The temporary page is allocated
+   before iteration and freed on every return path after allocation success.
+3. Argument validation order is exact: page alignment (-EINVAL), source
+   access (-ENOMEM), vector access (-EFAULT), allocation (-EAGAIN).  The
+   outlined `__access_ok` uses the runtime-constant USER_PTR_MAX movabs and
+   associated runtime patch record.  The harness patches the same immediate
+   in both object copies only because userspace cannot run kernel runtime-const
+   patching.
+4. Copy-back uses upstream's object-size guarded `_copy_to_user` composition:
+   lengths no greater than the 4096-byte tmp page call `_copy_to_user`;
+   impossible larger lengths skip the copy and produce failure through the
+   same logic.  Copy failure becomes -EFAULT and still frees tmp.
+5. The huge-PUD callback is a terminal UD2 in this no-HUGETLB configuration;
+   no memory access or recoverable path exists.
+
+lib/percpu_counter
+------------------
+
+Fast add path:
+
+1. The initial current-CPU dword read is a non-LOCKed `%gs` memory access.
+   It is CPU-local by upstream design, not a cross-CPU atomic.
+2. The retry operation is exactly one LOCKless dword `cmpxchg` to `%gs`
+   memory.  Expected is the low dword of the s64 local variable because the
+   upstream macro type-puns the s64 pointer to the s32 object type.  On
+   failure only that low dword is replaced; high bits survive.  The Rust asm
+   implements this exact in-out protocol and captures ZF immediately with
+   `sete`.
+3. This is not a cross-CPU concurrency primitive.  It is correct against
+   same-CPU interrupts because the interrupt either happens before or after
+   the indivisible instruction boundary on that CPU.  If the value changed,
+   cmpxchg fails and the exact retry loop reevaluates the batch decision.
+   The slow path disables interrupts before folding, closing the race.
+4. No LOCK prefix was added.  Adding one would strengthen and therefore
+   change the oracle machine composition; omitting it would have been a
+   correctness violation.  The port preserves the exact LOCKless form.
+
+Slow add/sync path:
+
+1. When `abs(count + amount) >= batch`, the code enters
+   `_raw_spin_lock_irqsave` on the counter lock, rereads the current CPU slot
+   inside the interrupt-disabled lock context, folds slot+amount into shared
+   count, subtracts the slot value with a non-LOCKed current-CPU add of the
+   negated dword, then uses irqrestore unlock.
+2. `percpu_counter_sync` is the same fold with amount zero.  The reread is
+   semantically required because migration/interruption may have changed the
+   current slot after the initial unlocked read.
+3. Shared `fbc->count` accesses are single-copy qword accesses.  They are
+   ordered with respect to other holders by the extern spinlock; no extra
+   fence is substituted.
+
+Set/sum:
+
+1. `percpu_counter_set` zeroes every possible CPU slot before publishing the
+   exact shared count, all inside irqsave lock scope.  This ordering prevents
+   a lock-observing reader from seeing the new shared value together with
+   stale per-cpu residuals.
+2. `__percpu_counter_sum` snapshots the online-or-dying cpumask after taking
+   the lock and adds sign-extended dword slot values to the shared qword.
+   cpumask words and `__per_cpu_offset` entries are single-copy qword reads.
+   Iteration is exact for the NR_CPUS=2 small-mask configuration.
+
+Initialization/destruction/list ordering:
+
+1. Allocation uses one shared percpu allocation of `nr_counters * 4` bytes,
+   align 4, reserved=false, caller gfp.  Failure nulls only `fbc[0].counters`
+   and returns -ENOMEM.
+2. Each counter lock is zero-initialized, list node self-circularized, count
+   initialized, and percpu slot pointer assigned before any node is published
+   to the global hotplug list.  Publication occurs under the global
+   `percpu_counters_lock` irqsave section.  DEBUG_LIST validation is a live
+   extern call before each insertion.
+3. Insertion order is exact reverse topology because every new node is added
+   immediately after the head.  The differential verifies 1/2/4 counter
+   topology rather than merely counting calls.
+4. Destruction validates/unlinks every node under the same global lock before
+   `free_percpu`.  Poison stores to LIST_POISON1/2 occur even when validation
+   refuses an unlink, exactly matching CONFIG_DEBUG_LIST.  Counter pointers
+   are nulled only after the free.  The corrupted-link probe validates this
+   edge.
+
+Hotplug ordering:
+
+1. `percpu_counter_cpu_dead` first recomputes the global batch, then enters
+   `percpu_counters_lock` with irq locking, then each counter's raw lock.
+   Fold ordering is read dead-CPU slot, add sign-extended value to shared
+   count, zero dead slot, unlock counter.  The global unlock occurs only after
+   list traversal.
+2. `compute_batch_value` reads num_online as a single-copy atomic dword,
+   wraps the signed doubled int exactly as the oracle machine does, applies
+   signed max with floor 32, and performs one single-copy batch dword store.
+   The width matrix includes zero, small, boundary, high unsigned, and
+   negative-interpreted values.
+3. cpuhp registration order/arguments are exact: dynamic online state with
+   invoke=true/startup callback/no teardown, then fixed dead state with
+   invoke=false/no startup/teardown callback.  WARN return conditions are
+   evaluated but object-empty.
+
+Limited add:
+
+1. `local_irq_save` is the exact pushf/pop/cli sequence.  Restore tests bit 9
+   and executes `sti` only when IF was set.  Userspace cannot execute cli/sti,
+   so the validation harness NOPs exactly the same decoded bytes in both
+   copied objects; the composition itself is preserved in the kernel object
+   and reviewed here.
+2. The lockless fast acceptance path checks both the local batch bound and
+   worst-case shared uncertainty before a non-LOCKed current-CPU dword add.
+   It does not take the counter lock precisely because interrupts are already
+   disabled and the uncertainty inequality proves the outcome.
+3. The locked path computes `fbc->count + amount`, uses positive/negative
+   asymmetric uncertainty comparisons, optionally sums online-or-dying slots,
+   and only on acceptance folds current local+amount into shared count and
+   subtracts the old local slot.  Rejection performs no state update.
+4. Exact conservation is validated: accepted operations change the exact
+   summed total by amount; rejected operations leave it unchanged.  Boundary
+   cases cover equality, sign asymmetry, local-batch overflow, uncertainty,
+   and u32-width batch multiplication.
+
+Representation differences explicitly not treated as ordering bugs
+-------------------------------------------------------------------
+
+1. Function ordering, register allocation, branch polarity, tail-call joins,
+   and local-call relocation spelling are compiler representation when the
+   same control-flow and memory operations are preserved.
+2. `.discard.addressable` is dead link-time metadata and intentionally not
+   reproduced.
+3. LLVM's inlining of `compute_batch_value` into the percpu CPU-dead callback
+   duplicates the pure recompute instructions but preserves source ordering.
+4. LLVM's additional `%gs:const_current_task` reads in mincore are additional
+   reads of a value invariant for the running task, not a concurrency error.
+5. The extra unreachable byte/trap padding after terminal UD2 paths is dead
+   code and unreachable.

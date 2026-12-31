@@ -1,0 +1,145 @@
+wave12b byteverify/divergence adjudication
+============================================
+
+Strict byteverify remains a representation classifier, not the correctness
+gate for genuine independently compiled Rust.  Raw output is in
+`byteverify.log` and machine-readable form in `byteverify.json`.  Correctness
+evidence is the clean zero-warning compile, exact exported/undefined interface
+match, instruction-level memory-ordering review, controlled host machine-code
+differentials, and final in-kernel boot/soak validation.  Every observed class
+is accounted for below; none is an unexplained semantic substitution.
+
+lib/once
+--------
+
+Observed classes:
+
+- `missing:.discard.addressable`
+- `diff:.text(360vs369)`
+- `reloc:26vs24`
+
+Adjudication:
+
+1. `.discard.addressable` is dead compiler-generated export-addressability
+   metadata discarded before the final link.  Genuine ports intentionally do
+   not reproduce it.  Its four qword relocations exactly account for the
+   oracle-only total of four extra non-text relocation records.
+2. In `.text`, LLVM emits two PLT32 relocations for the internal tail calls
+   to oracle-local `once_disable_jump`; GCC folds those same-section local
+   tail calls without relocations.  This is +2 in the Rust text relocation
+   count.  The callback-address relocation spelling changes from
+   section-relative `.text+0x40` in the oracle to symbol-relative
+   `once_deferred` in Rust, which is a net-zero target spelling difference.
+   Those two effects plus omission of the four discard relocations exactly
+   explain 26 versus 24 total relocations.
+3. The nine-byte text size/content delta is independent instruction
+   selection and function ordering around the same state machine.  The exact
+   semantic operations are present in both: irqsave/lock/unlock pairing, the
+   done byte test/publication, mutex pairing, constant 48-byte kmalloc through
+   the 64-byte cache, work data `0xfffffffe00000`, self-circular entry,
+   callback/key/module stores, queue-through-`queue_work_on`, volatile static
+   key dword reads, exact one-to-zero disable transition, and terminal `ud2`
+   on the impossible disabled-key edge.  The 4,882-check differential covers
+   allocation failure, key count 1 versus 2, work shape, exactly-once
+   contention in both APIs, and blocked-second-caller behavior with zero
+   divergence.
+
+mm/mincore
+----------
+
+Observed classes:
+
+- `diff:.text(1174vs1140)`
+- `reloc:23vs28`
+
+No `.discard.addressable` exists in either object: mincore has no upstream
+export records, so that class is absent by construction.
+
+Adjudication:
+
+1. GCC resolves the internal calls to `softleaf_from_pte` (one call),
+   `__mincore_unmapped_range` (two calls), and the internal walk-callback
+   references in section-relative/local form without `.text` PLT
+   relocations.  LLVM emits one `softleaf_from_pte` and two
+   `__mincore_unmapped_range` PLT32 relocations, accounting for +3.
+2. LLVM rereads the `%gs:const_current_task` per-cpu word before the VMA
+   lookup and mmap unlock rather than reusing the same current-task register
+   as GCC.  This is +2 `const_current_task` PC32 relocations.  These are
+   ordinary additional single-copy reads of a value that cannot change for
+   the executing task; they introduce no ordering or semantic difference.
+3. The walk-ops address relocation spelling changes from section-relative
+   `.rodata` in the oracle to symbol-relative `mincore_walk_ops` in Rust,
+   net zero.  Thus +3 internal-call spelling plus +2 current reads exactly
+   accounts for 23 versus 28 relocations.
+4. `.text` differs by independent instruction selection.  Important exact
+   machine composition remains present: the outlined `__access_ok` runtime
+   constant movabs/record, softleaf bit algebra, volatile PTE qword reads,
+   the present/protnone `0x101` predicate, the `~0x60` KNL-erratum none mask,
+   marker type-31 handling, page-cache xa-value absence with SHMEM off,
+   folio flags bit-3 read, LOCKed dword refcount decrement at folio+0x34 and
+   conditional `__folio_put`, PTE lock failure `ACTION_AGAIN`, raw unlock +
+   preempt decrement/thunk, mmap read-lock round trip, exact -EINVAL/-ENOMEM/
+   -EFAULT/-EAGAIN validation order, object-size copy_to_user composition,
+   and UD2-only huge callback.
+5. The Rust source deliberately re-evaluates `vma->vm_file`,
+   `file_mnt_idmap(file)`, and `file_inode(file)` for the second permission
+   expression after the first extern permission call.  This matches upstream
+   and the oracle rather than caching pointee values across a memory-clobber
+   extern boundary; the differential includes a mutation-across-extern probe
+   for this exact issue.
+6. The 2,304-check zero-divergence differential directly executes oracle and
+   Rust machine code for a 654-case softleaf matrix, cache/folio/refcount
+   matrix, marker/present/protnone/swap/erratum PTE matrix, lock-failure and
+   preempt-thunk edges, access_ok boundary failures, allocation failure,
+   side-channel suppression, permission reload, walker error propagation,
+   copy failure, and multi-chunk syscall iteration.
+
+lib/percpu_counter
+------------------
+
+Observed classes:
+
+- `missing:.discard.addressable`
+- `diff:.init.text(73vs75)`
+- `diff:.text(1450vs1480)`
+- `reloc:74vs73`
+
+Adjudication:
+
+1. `.discard.addressable` is dead link-discarded export-addressability
+   metadata and intentionally absent from the genuine port.  Its nine qword
+   relocations account for a -9 Rust relocation delta by themselves.
+2. LLVM inlines `compute_batch_value` into `percpu_counter_cpu_dead` even
+   though the outlined local helper remains for cpuhp registration.  That
+   duplicates the `__num_online_cpus` and `percpu_counter_batch` accesses in
+   the CPU-dead path (+2 text relocations).  The source-level call and exact
+   recompute-before-hotplug-lock ordering are unchanged.
+3. LLVM duplicates the irqsave/unlock/free tail for the `nr_counters == 0`
+   destroy path instead of joining all paths exactly as GCC does.  This adds
+   paired `.bss`, `_raw_spin_lock_irqsave`, `_raw_spin_unlock_irqrestore`,
+   and `free_percpu` relocation occurrences and one duplicated list-head
+   comparison materialization.  Together with the batch inlining these are
+   +8 text relocations.  The net +8/-9 exactly explains 74 versus 73 total
+   relocations.  All duplicated operations preserve the same lock ordering
+   and externally visible event sequence, as proven by the differential.
+4. `.init.text` differs only by independent prologue/instruction selection
+   around the same two `__cpuhp_setup_state` calls; both strings, states,
+   invoke booleans, callback slots, multi false values, and the exact local
+   `.initcall6.init` PC32 record are present.  `.initcall6.init`, `.data`,
+   `.bss`, `.data..read_mostly`, `.rodata.str1.1`, and `.export_symbol`
+   payload/relocatable export ordering are byte/metadata exact.
+5. `.text` differs by instruction selection, not substituted synchronization.
+   The LOCKless current-CPU dword cmpxchg fast path, high-bit-preserving
+   s32-pun expected-value update, irqsave slow path, non-LOCKed current-CPU
+   add/sub forms, exact width/wrapping arithmetic, cpumask/percpu-offset slot
+   selection, DEBUG_LIST validation calls and poison stores, hotplug global
+   lock/list iteration, and conditional `sti` irq restore composition are all
+   implemented directly in Rust machine code.  No helper execution edge or
+   lock-free shortcut exists.
+6. The 10,636-check zero-divergence differential covers allocation size and
+   failure, multi-counter reverse list insertion/topology, poison/unlink and
+   corruption validation, zero-count init/destroy, set/sum mask matrices,
+   fast/slow batch boundaries and width edges, approximate/precise compare,
+   limited-add fast/uncertain/precise accept/reject and conservation, batch
+   recompute width cases, cpuhp registration shape/failure tolerance, dead
+   CPU folding, and a two-current-CPU `%gs` segment stress.

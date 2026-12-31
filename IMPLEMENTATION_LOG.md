@@ -7098,3 +7098,279 @@ Wave-cost observations:
   fidelity.
 
 Full compact evidence is in `evidence/source-reupgrade-wave12a-20261231/`.
+
+## 2026-12-31 — Source re-upgrade wave 12b: once, mincore, percpu_counter (parallel lib/mm lane)
+
+Converted three more explicit byte-exact transcription units to genuine
+source-level Rust: `lib/once.c`, `mm/mincore.c`, and
+`lib/percpu_counter.c`.  This wave shared the migration tree with parallel
+lanes; the shared flock serialized kernel builds, QEMU, git operations, and
+shared bookkeeping edits, while host-side authoring, compile/interface
+analysis, and differential validation ran lock-free.  The semantic
+integrated census is now **261 genuine source-level implementation
+artifacts** (**255** production-only excluding the six KUnit framework
+units), **444 integrated explicit byte-exact transcription artifacts**, and
+unchanged residual classes totaling 726 integrated artifacts exactly.  The
+manifest paradigm-bearing split is 448 object-level / 278 source-level rows;
+446 rows remain labeled `byte-exact-transcription` because that row count
+includes two coverage-only transcriptions.  `lib/once` and
+`lib/percpu_counter` are historical matrix rows, while `mm/mincore` is
+outside that historical row population; the matrix-local split is therefore
+67 transcription-converted / 104 source-level.  Legacy tier accounting is
+261 `source-level-genuine` plus the separate objpool composition row.
+
+Final canonical artifact hashes are
+`c5d984085701a2e0e1db63f1548b831d2395a87aa1b8b60103b4b7516831ae9a` for
+`kernel-rust/lib/once.c.rs`,
+`dd9b870536127822b96bb5089e95dbd3c6480769e481ecaa4e4492b276570ad4` for
+`kernel-rust/mm/mincore.c.rs`, and
+`50440b8145c9d78f2fe513b931e054f6f529aabbec8b8c121e16c9caf86f72e2` for
+`kernel-rust/lib/percpu_counter.c.rs`; byte-identical copies are integrated
+as `lib/once_rust.rs`, `mm/mincore_rust.rs`, and
+`lib/percpu_counter_rust.rs` (`tree-sync-sha256.txt`).
+
+### `lib/once.c` conversion
+
+The canonical artifact implements the complete active translation unit in
+source-level Rust: the hardirq-safe once state machine, the sleepable mutex
+state machine, done-byte publication before lock release, deferred
+static-key disable work allocation/initialization/queueing/lifetime,
+allocation-failure behavior, the no-jump-label enabled-count transition, and
+all four exported entry points.  It carries the exact validated x86-64
+configuration semantics: SMP/preemption/hotplug enabled, modules enabled but
+module unload absent, jump labels absent, RT/lockdep/debug-spinlock and
+debug-objects-work absent, and BUG/GENERIC_BUG absent.  The zero-unlocked
+four-byte spinlock word, 24-byte mutex representation, static-key fallback
+count, 48-byte `once_work` allocation through the 64-byte kmalloc cache,
+`WORK_STRUCT_NO_POOL` data value `0xfffffffe00000`, self-circular work entry,
+`WORK_CPU_UNBOUND=2`, unconditional callback free, module refcounting
+compiled away, and the bare `ud2` impossible-edge trap are represented
+directly.  There is no `rust_helper_*` execution edge.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-once.log`);
+- standalone and integrated oracle-interface MATCH
+  (`interface-once-standalone.json`, `interface-once-integrated.json`) with
+  externs exactly the oracle surface: kmalloc cache selection/allocation,
+  kfree, irqsave spinlock primitives, mutex lock/unlock, queue_work_on, and
+  system_percpu_wq;
+- exact four-record plain export order `__do_once_start`,
+  `__do_once_done`, `__do_once_sleepable_start`,
+  `__do_once_sleepable_done`, matching R_X86_64_64 record types, section
+  length, and zero namespace payload bytes (`export-metadata-compare.json`);
+- oracle-local exact-name objects `once_deferred` and `once_disable_jump`
+  emitted and localized in the integrated object (`once_rust.list`,
+  `integrated-objects.json`);
+- host differential PASS: 4,882 checks, zero failures
+  (`differential-once.log`), covering allocation failure, static-key
+  enabled=1 versus enabled=2 deferred-work behavior, exact work-object
+  shape/lifetime, 240 eight-thread exactly-one-winner rounds for each API,
+  and blocked-second-caller behavior in both irqsafe and sleepable modes;
+- memory-ordering review documents lock publication ordering, deferred-work
+  initialization before queue publication, volatile static-key dword access,
+  and the exact one-to-zero transition (`memory-ordering-review.txt`).
+
+### `mm/mincore.c` conversion
+
+The canonical artifact implements the complete active translation unit in
+source-level Rust: syscall argument validation and access_ok composition,
+temporary-page allocation/free discipline, mmap read-lock round trips,
+maple-tree VMA lookup, pagewalk ABI object/callback table use, hole/unmapped
+handling, PTE scanning and pte-offset-map-lock failure retry, volatile PTE
+classification, softleaf/swap decoding, page-cache/folio residency and
+refcount release, copy-back chunking, and exact error propagation.  The
+validated configuration has no transparent hugepages, hugetlb, swap,
+migration, device-private, memory-failure, or shmem support; WARN/BUG
+reporting is object-empty except that the unreachable hugetlb fallback is
+still a real terminal `ud2`.  The implementation models `MmWalk`/`MmWalkOps`
+as exact repr(C) ABI objects and uses direct externs plus x86 `%gs`
+current/preempt-count composition.  There is no `rust_helper_*` execution
+edge.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-mincore.log`);
+- standalone and integrated oracle-interface MATCH
+  (`interface-mincore-standalone.json`, `interface-mincore-integrated.json`)
+  with externs exactly the 17-symbol oracle surface: folio/refcount,
+  allocation/free, preempt machinery, copy_to_user, raw unlock,
+  const_current_task, mmap read lock, filemap lookup, inode permission,
+  maple-tree load, pte lock, scheduler thunk, and walk_page_range_vma;
+- no export records exactly as upstream; seven oracle-local objects
+  (`mincore_hugetlb`, `mincore_pte_range`, `mincore_pud_entry`,
+  `__mincore_unmapped_range`, `mincore_unmapped_range`, `mincore_walk_ops`,
+  `softleaf_from_pte`) emitted and localized in the integrated object
+  (`mincore_rust.list`, `integrated-objects.json`);
+- host differential PASS: 2,304 checks, zero failures
+  (`differential-mincore.log`), covering a 654-input softleaf matrix,
+  present/protnone/none/marker/swap/KNL-erratum PTE classes, cache/folio
+  uptodate and refcount-release matrices, pte-lock failure and preempt-thunk
+  edges, access_ok boundaries, allocation failure, side-channel suppression,
+  permission reload across an opaque extern clobber, walker error
+  propagation, copy failure, and multi-chunk syscall iteration;
+- memory-ordering review documents volatile PTE reads, extern lock ordering,
+  uptodate-read-before-refcount-release, the LOCKed folio refcount
+  decrement, mmap-lock pairing, permission-pointee reload ordering, and the
+  runtime-constant user-access composition (`memory-ordering-review.txt`).
+
+### `lib/percpu_counter.c` conversion
+
+The canonical artifact implements the complete active translation unit in
+source-level Rust: exact 40-byte counter layout, shared count and per-cpu
+slot arithmetic, fast batched add with upstream's LOCKless current-CPU dword
+cmpxchg, irqsave slow-path folding, set/sum over possible/online-or-dying
+CPU masks, multi-counter allocation/init/destroy, DEBUG_LIST validation and
+poison/unlink behavior, compare and limited-add uncertainty logic, batch
+recomputation, cpuhp registration, and dead-CPU folding.  Validated layout
+assertions include lock/count/list/counters offsets 0/8/16/32,
+raw_spinlock_t size/alignment 4, list_head size 16/alignment 8, NR_CPUS=2,
+`CPUHP_PERCPU_CNT_DEAD=28`, and dynamic online-state base 191.  The x86
+`%gs` current-CPU dword reads/adds and high-bit-preserving s32-pun cmpxchg
+protocol are direct inline asm; no helper execution edge or strengthened
+LOCK prefix is introduced.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-percpu_counter.log`);
+- standalone and integrated oracle-interface MATCH
+  (`interface-percpu_counter-standalone.json`,
+  `interface-percpu_counter-integrated.json`) with externs exactly the
+  16-symbol oracle surface: cpumasks and percpu offsets/allocation/free,
+  cpuhp setup, num_online, DEBUG_LIST validators, and raw spinlock variants.
+  The only extra defined item is an unflagged local Rust-mangled
+  CPUHP_NAME_DATA object;
+- exact eight-record plain export order `percpu_counter_set`,
+  `percpu_counter_add_batch`, `percpu_counter_sync`, `__percpu_counter_sum`,
+  `__percpu_counter_init_many`, `percpu_counter_destroy_many`,
+  `percpu_counter_batch`, and `__percpu_counter_compare`, with matching
+  record types, section length, and zero namespace payload bytes
+  (`export-metadata-compare.json`);
+- oracle-local exact-name objects `compute_batch_value`,
+  `percpu_counter_cpu_dead`, and `percpu_counter_startup` emitted and
+  localized in the integrated object (`percpu_counter_rust.list`,
+  `integrated-objects.json`);
+- host differential PASS: 10,636 checks, zero failures
+  (`differential-percpu_counter.log`), covering allocation size/failure,
+  multi-counter reverse list insertion/topology, DEBUG_LIST poison/unlink
+  and corruption validation, zero-count init/destroy, set/sum mask matrices,
+  fast/slow batch boundaries and width edges, approximate/precise compare,
+  limited-add fast/uncertain/precise accept/reject conservation, batch
+  recompute width cases, cpuhp registration shape/failure tolerance,
+  dead-CPU folding, and a two-current-CPU `%gs` segment stress;
+- userspace cannot execute privileged `cli`/`sti`; exactly the same decoded
+  interrupt instructions were NOPed only in copied host objects
+  (`patch_percpu_counter_irq.py`).  The kernel object retains the exact
+  pushf/pop/cli and conditional-sti composition, reviewed in
+  `memory-ordering-review.txt`.
+
+### Representation and byteverify adjudication
+
+Strict byteverify was run as a representation classifier, not as the
+correctness gate (`byteverify.log`, `byteverify.json`).  All three genuine
+ports FAIL strict byteverify for independently compiled representation
+reasons: once `missing:.discard.addressable`,
+`.text(360vs369)`, `reloc:26vs24`; mincore `.text(1174vs1140)`,
+`reloc:23vs28`; percpu_counter `missing:.discard.addressable`,
+`.init.text(73vs75)`, `.text(1450vs1480)`, `reloc:74vs73`.
+`byteverify-classification.txt` accounts for every class.  Dead
+link-discarded `.discard.addressable` metadata is intentionally not
+reproduced.  Relocation-count differences are exactly accounted for by dead
+metadata omission, LLVM internal-call relocation spelling/inlining, extra
+per-task current reads in mincore, and duplicated pure/synchronization-tail
+instruction selection in percpu_counter.  Export metadata records and
+ordering match exactly for once/percpu_counter; mincore has none.  No
+unexplained semantic divergence class remains.
+
+### Integrated validation
+
+The migration tree contains byte-identical copies of all three canonical
+files, and the pristine C files remain absent from the migration tree.
+Targeted Rust object build succeeded (`targeted-build.log/rc`) and the full
+kernel build completed rc 0 with bzImage ready as build #193
+(`kernel-build.log/rc`).  The only warning in the final link scan was the
+pre-existing objtool note `file already has .ibt_endbr_seal, skipping`; no
+Rust compile warning or link error occurred.  `once_rust.o` and
+`percpu_counter_rust.o` are members of `lib/built-in.a`, `mincore_rust.o`
+is a member of `mm/built-in.a`, all three objects have correct lowercase
+oracle-local bindings through objcopy localization, retain exact undefined
+extern surfaces, and contain zero rust_helper references
+(`integrated-objects.json`, `link-membership-evidence.txt`).  Both build-
+and tree-side localization lists are present and identical; the `.cmd` files
+reference the consumed `build/rust-localize` copies.
+
+Population boot validation passed with both initramfs markers, 88 top-level
+suites, **651 pass / 0 fail / 7 skip / 658 total**, and zero panic, BUG,
+WARNING, Oops, not-ok, Call Trace, RIP, or general-protection patterns
+(`boot-final.audit`).  Upstream `string_helpers` KUnit passed 4/4, while the
+wave-control `kfifo` and `uuid` suites remained 10/10 and 8/8.  The simple
+baseline boot harness uses shorthand `-smp 2` and activates one CPU in this
+ACPI-disabled SeaBIOS configuration; true SMP topology is supplied by the
+stress harness.
+
+The mandatory 240-second two-CPU soak passed rc 0 in 268 seconds end-to-end
+(`stress-soak-final.audit`, `stress-soak-final.stress.log`): mode=soak,
+two activated CPUs, cpureport affinity/sysconf CPUs both 2, two tests
+started and passed, zero stress failures, clean shutdown, zero
+kernel-anomaly lines, and the canonical 88 suites / 651 pass / 0 fail / 7
+skip / 658 total KUnit population inside the stress boot.  The mixedsoak
+workload itself ran for exactly 240 seconds with zero errors: 15,790,687
+mmap operations, 1,865,129 file operations, 3,839,552 syscall operations,
+5,153,175 scheduler operations/increments, 57,887 forks, and 2,894 pipe
+operations.
+
+### Bookkeeping closeout
+
+The three manifest rows now carry `kind=c_source`,
+`paradigm=source-level-rust`, `tier=source-level-genuine`,
+`tier_upgrade_date=2026-12-31`, exact final artifact hashes, and
+`interface-oracle-match+differential-functional-verified+memory-ordering-reviewed+population-boot+stress`
+validation-level strings.  The manifest rollup is corrected to 261
+`source-level-genuine-validated` / 26383 `object-level-transcription`; the
+paradigm-bearing row split is 448 object-level / 278 source-level, and 446
+rows remain labeled byte-exact because two coverage-only transcriptions are
+included in that row count.  The exact changed-row, tree-sync,
+kbuild-command, localization, control, deleted-source, boundary-file, and
+rollup audit is `manifest-consistency.txt` with status PASS.  Per the wave
+disk constraint no full reconstruction audit was run.
+
+### Scope caveats and cost observations
+
+Validation is x86-64 active-config plus oracle-co-linked host evidence,
+population boot, and the mandatory SMP2 soak.  Non-x86 layouts and alternate
+configurations — including jump labels, module unload, DEBUG_OBJECTS_WORK,
+PREEMPT_RT, transparent hugepages, hugetlb, swap, migration,
+device-private, memory-failure, shmem, HIGHMEM, DEBUG_OBJECTS_PERCPU_COUNTER,
+lockdep/KCSAN, debug-spinlock, and broader WARN/BUG reporting — are not
+claimed.  Live CPU-hotplug events, more than two CPUs, real multi-process
+page-table diversity, broad production workloads, formal concurrency proof,
+fault-injection beyond the harness matrices, and performance parity are also
+not claimed.  The SMP2 soak supplies integrated runtime evidence but does
+not create those missing configuration or workload claims.
+
+Wave-cost observations:
+
+- oracle-local binding is part of the interface and the consumed localization
+  list path is part of reproducibility.  The first integrated objects had
+  correct symbols but incorrect global binding classes because kbuild reads
+  `$(objtree)/rust-localize`; installing/consuming the three lists under
+  `build/rust-localize` and rebuilding was required even though
+  `tree/rust-localize` already existed;
+- host execution of kernel objects must reproduce the machine environment,
+  not merely link symbols.  mincore's early host crash was a harness
+  stack-alignment/environment defect exposed at a `movaps` in the validation
+  walker, not a Rust divergence; percpu_counter required explicit `%gs`
+  modeling and precise host-only cli/sti patching.  Those host adaptations
+  never enter the kernel image;
+- exact weak-memory behavior can require instructions that look suspicious
+  in isolation.  percpu_counter's LOCKless same-CPU cmpxchg is upstream's
+  intended interrupt-race primitive; adding LOCK would strengthen and
+  therefore change the oracle composition, while omitting the exact retry
+  and irqsave slow path would be incorrect;
+- LLVM representation differences are acceptable only after target-level
+  accounting.  Internal-call relocation spelling, extra current-task reads,
+  duplicated pure computations, function ordering, and dead export-
+  addressability metadata were each mapped to a concrete compiler class;
+  strict byteverify failure was not treated as a substitute for that audit.
+
+Full compact evidence is in `evidence/source-reupgrade-wave12b-20261229/`.

@@ -1,340 +1,895 @@
-// SPDX-License-Identifier: GPL-2.0
-//! fs/percpu_counter — byte-exact object-level Rust transcription.
+// SPDX-License-Identifier: GPL-2.0-only
+//! Genuine source-level Rust port of Linux 7.3.7 `lib/percpu_counter.c`.
 //!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+//! Fast batching per-cpu counters for the validated x86-64 SMP configuration:
+//! `NR_CPUS=2`, `CONFIG_HOTPLUG_CPU=y`, `CONFIG_HAVE_CMPXCHG_LOCAL=y`,
+//! `CONFIG_LIST_HARDENED=y`, `CONFIG_DEBUG_LIST=y`,
+//! `CONFIG_DEBUG_OBJECTS_PERCPU_COUNTER` absent, lockdep/debug-spinlock
+//! instrumentation absent, and `CONFIG_BUG`/generic WARN reporting absent.
+//! Consequently:
+//!
+//! - raw_spinlock_t is the four-byte architecture word whose zero value is
+//!   the unlocked state;
+//! - debug-object activation/deactivation and lockdep class assignment are
+//!   compile-time empty, while DEBUG_LIST validation calls remain live externs;
+//! - the fast add path uses the LOCKless current-CPU dword cmpxchg and the
+//!   slow/limited paths use interrupt-disable plus the counter spinlock in
+//!   exactly upstream's two-part race design;
+//! - percpu_counter objects are 40 bytes with lock/count/list/counters at
+//!   offsets 0/8/16/32;
+//! - WARN_ON/WARN_ON_ONCE conditions are still evaluated where upstream
+//!   evaluates them, but produce no diagnostic side effect.
+//!
+//! The approximate-counter algorithm, exact integer widths and wrap behavior,
+//! cpumask iteration, list insertion/deletion validation, hotplug folding,
+//! allocation sharing across counter arrays, and exported ABI are implemented
+//! in Rust.  Static storage, initcall records, string data, and export records
+//! are section/linkage metadata.  No `rust_helper_*` execution edge is
+//! introduced.  Compiler-generated `.discard.addressable` metadata in the C
+//! oracle is dead link-discarded data and is intentionally not reproduced.
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".type compute_batch_value,@function",
-    "compute_batch_value:",
-    ".size compute_batch_value,0x1f",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x8b,0x05,0x00,0x00,0x00,0x00,0xba,0x20,0x00,0x00,0x00,0x01",
-    ".byte 0xc0,0x39,0xd0,0x0f,0x4c,0xc2,0x89,0x05,0x00,0x00,0x00,0x00,0x31,0xc0,0xc3,0x90",
-    ".type percpu_counter_cpu_dead,@function",
-    "percpu_counter_cpu_dead:",
-    ".size percpu_counter_cpu_dead,0x74",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x89,0xfd,0x53,0x89,0xef,0xe8,0xd1,0xff,0xff,0xff,0x48",
-    ".byte 0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x05,0x00,0x00",
-    ".byte 0x00,0x00,0x48,0x8d,0x58,0xf0,0x48,0x8d,0x43,0x10,0x48,0x3d,0x00,0x00,0x00,0x00",
-    ".byte 0x74,0x31,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x43,0x20,0x48,0x89",
-    ".byte 0xdf,0x48,0x03,0x04,0xed,0x00,0x00,0x00,0x00,0x48,0x63,0x10,0x48,0x01,0x53,0x08",
-    ".byte 0x31,0xd2,0x89,0x10,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x5b,0x10,0x48,0x83,0xeb",
-    ".byte 0x10,0xeb,0xc3,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x31",
-    ".byte 0xc0,0x5b,0x5d,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
-    ".globl percpu_counter_sync",
-    ".type percpu_counter_sync,@function",
-    "percpu_counter_sync:",
-    ".size percpu_counter_sync,0x2f",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x50,0x48,0x89,0x3c,0x24,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b",
-    ".byte 0x3c,0x24,0x48,0x89,0xc6,0x48,0x8b,0x47,0x20,0x65,0x48,0x63,0x08,0x48,0x01,0x4f",
-    ".byte 0x08,0x48,0x89,0xca,0xf7,0xda,0x65,0x01,0x10,0x5a,0xe9,0x00,0x00,0x00,0x00,0x90",
-    ".globl percpu_counter_set",
-    ".type percpu_counter_set,@function",
-    "percpu_counter_set:",
-    ".size percpu_counter_set,0x6a",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x48,0x89,0xf5,0x53,0x48,0x89,0xfb,0xe8,0x00,0x00,0x00",
-    ".byte 0x00,0x31,0xc9,0x48,0x89,0xc6,0x48,0x83,0xc8,0xff,0x48,0x89,0xc2,0x48,0xd3,0xe2",
-    ".byte 0x48,0x8b,0x0d,0x00,0x00,0x00,0x00,0x48,0x21,0xd1,0x83,0xe1,0x03,0x75,0x0e,0x48",
-    ".byte 0x89,0x6b,0x08,0x48,0x89,0xdf,0x5b,0x5d,0xe9,0x00,0x00,0x00,0x00,0xf3,0x48,0x0f",
-    ".byte 0xbc,0xc9,0x83,0xf9,0x01,0x77,0xe8,0x48,0x63,0xf9,0x45,0x31,0xc0,0xff,0xc1,0x48",
-    ".byte 0x8b,0x53,0x20,0x48,0x8b,0x3c,0xfd,0x00,0x00,0x00,0x00,0x44,0x89,0x04,0x17,0x48",
-    ".byte 0x63,0xd1,0x48,0x83,0xfa,0x01,0x76,0xb2,0xeb,0xc5,0x66,0x0f,0x1f,0x44,0x00,0x00",
-    ".globl __percpu_counter_sum",
-    ".type __percpu_counter_sum,@function",
-    "__percpu_counter_sum:",
-    ".size __percpu_counter_sum,0x73",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x53,0x48,0x89,0xfb,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b",
-    ".byte 0x6b,0x08,0x31,0xc9,0x48,0x83,0xcf,0xff,0x48,0x8b,0x15,0x00,0x00,0x00,0x00,0x48",
-    ".byte 0x89,0xc6,0x48,0x0b,0x15,0x00,0x00,0x00,0x00,0x48,0x89,0xf8,0x48,0xd3,0xe0,0x48",
-    ".byte 0x89,0xc1,0x48,0x21,0xd1,0x83,0xe1,0x03,0x74,0x2b,0xf3,0x48,0x0f,0xbc,0xc9,0x83",
-    ".byte 0xf9,0x01,0x77,0x21,0x4c,0x63,0xc1,0x48,0x8b,0x43,0x20,0xff,0xc1,0x4e,0x8b,0x04",
-    ".byte 0xc5,0x00,0x00,0x00,0x00,0x49,0x63,0x04,0x00,0x48,0x01,0xc5,0x48,0x63,0xc1,0x48",
-    ".byte 0x83,0xf8,0x01,0x76,0xc4,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xe8",
-    ".byte 0x5b,0x5d,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x66,0x90",
-    ".globl __percpu_counter_compare",
-    ".type __percpu_counter_compare,@function",
-    "__percpu_counter_compare:",
-    ".size __percpu_counter_compare,0x4d",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x89,0xf3,0x48,0x8b,0x77,0x08,0x8b,0x05,0x00,0x00",
-    ".byte 0x00,0x00,0x48,0x89,0xf1,0x48,0x29,0xd9,0x0f,0xaf,0xd0,0x48,0x89,0xc8,0x48,0xf7",
-    ".byte 0xd8,0x48,0x0f,0x48,0xc1,0x48,0x39,0xc2,0x7d,0x0f,0x83,0xc8,0xff,0x48,0x39,0xf3",
-    ".byte 0x7d,0x19,0xb8,0x01,0x00,0x00,0x00,0xeb,0x12,0xe8,0x00,0x00,0x00,0x00,0x48,0x39",
-    ".byte 0xc3,0x7c,0xef,0x0f,0x9f,0xc0,0x0f,0xb6,0xc0,0xf7,0xd8,0x5b,0xc3,0x0f,0x1f,0x00",
-    ".globl __percpu_counter_init_many",
-    ".type __percpu_counter_init_many,@function",
-    "__percpu_counter_init_many:",
-    ".size __percpu_counter_init_many,0xe0",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x49,0x89,0xf5,0xbe,0x04,0x00,0x00,0x00,0x41,0x54",
-    ".byte 0x55,0x89,0xcd,0x89,0xd1,0x31,0xd2,0x53,0x48,0x89,0xfb,0x48,0x8d,0x3c,0xad,0x00",
-    ".byte 0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x74,0x0a,0x49,0x89,0xec",
-    ".byte 0x48,0x89,0xda,0x31,0xc9,0xeb,0x10,0x31,0xff,0xb8,0xf4,0xff,0xff,0xff,0x48,0x89",
-    ".byte 0x7b,0x20,0xe9,0x92,0x00,0x00,0x00,0x44,0x39,0xe1,0x74,0x24,0x31,0xf6,0x48,0x89",
-    ".byte 0x42,0x20,0xff,0xc1,0x48,0x83,0xc0,0x04,0x89,0x32,0x48,0x8d,0x72,0x10,0x48,0x83",
-    ".byte 0xc2,0x28,0x48,0x89,0x72,0xe8,0x4c,0x89,0x6a,0xe0,0x48,0x89,0x72,0xf0,0xeb,0xd7",
-    ".byte 0x48,0x6b,0xed,0x28,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0x48,0x83,0xc3,0x10,0xe8",
-    ".byte 0x00,0x00,0x00,0x00,0x49,0x89,0xc4,0x48,0x01,0xdd,0x48,0x39,0xeb,0x74,0x39,0x4c",
-    ".byte 0x8b,0x2d,0x00,0x00,0x00,0x00,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x48,0x89,0xdf",
-    ".byte 0x4c,0x89,0xea,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0,0x74,0x16,0x49,0x89,0x5d,0x08",
-    ".byte 0x4c,0x89,0x2b,0x48,0xc7,0x43,0x08,0x00,0x00,0x00,0x00,0x48,0x89,0x1d,0x00,0x00",
-    ".byte 0x00,0x00,0x48,0x83,0xc3,0x28,0xeb,0xc2,0x4c,0x89,0xe6,0x48,0xc7,0xc7,0x00,0x00",
-    ".byte 0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x31,0xc0,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xc3",
-    ".globl percpu_counter_add_batch",
-    ".type percpu_counter_add_batch,@function",
-    "percpu_counter_add_batch:",
-    ".size percpu_counter_add_batch,0x7b",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x48,0x63,0xd2,0x48,0x89,0xf5,0x53,0x48,0x8b,0x47,0x20",
-    ".byte 0x48,0x89,0xfb,0x65,0x48,0x63,0x08,0x48,0x8d,0x34,0x29,0x48,0x89,0xf0,0x48,0xf7",
-    ".byte 0xd8,0x48,0x0f,0x48,0xc6,0x48,0x39,0xc2,0x7f,0x2c,0x48,0x89,0xdf,0xe8,0x00,0x00",
-    ".byte 0x00,0x00,0x48,0x89,0xdf,0x48,0x89,0xc6,0x48,0x8b,0x43,0x20,0x65,0x48,0x63,0x08",
-    ".byte 0x48,0x89,0xca,0x48,0x01,0xe9,0x48,0x01,0x4b,0x08,0xf7,0xda,0x65,0x01,0x10,0x5b",
-    ".byte 0x5d,0xe9,0x00,0x00,0x00,0x00,0x48,0x8b,0x73,0x20,0x8d,0x3c,0x29,0x89,0xc8,0x65",
-    ".byte 0x0f,0xb1,0x3e,0x74,0x13,0xbe,0xff,0xff,0xff,0xff,0x89,0xc0,0x48,0xc1,0xe6,0x20",
-    ".byte 0x48,0x21,0xf1,0x48,0x09,0xc1,0xeb,0x9f,0x5b,0x5d,0xc3,0x0f,0x1f,0x44,0x00,0x00",
-    ".globl percpu_counter_destroy_many",
-    ".type percpu_counter_destroy_many,@function",
-    "percpu_counter_destroy_many:",
-    ".size percpu_counter_destroy_many,0xc4",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x85,0xff,0x0f,0x84,0xb6,0x00,0x00,0x00,0x41,0x57,0x41",
-    ".byte 0x56,0x41,0x55,0x41,0x54,0x55,0x53,0x48,0x83,0x7f,0x20,0x00,0x48,0x89,0xfb,0x0f",
-    ".byte 0x84,0x93,0x00,0x00,0x00,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0x41,0x89,0xf4,0x48",
-    ".byte 0x8d,0x6b,0x10,0x49,0xbf,0x00,0x01,0x00,0x00,0x00,0x00,0xad,0xde,0xe8,0x00,0x00",
-    ".byte 0x00,0x00,0x49,0x89,0xc5,0x44,0x89,0xe0,0x48,0x6b,0xc0,0x28,0x4c,0x8d,0x74,0x03",
-    ".byte 0x10,0x4c,0x39,0xf5,0x74,0x33,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0",
-    ".byte 0x74,0x0f,0x48,0x8b,0x55,0x00,0x48,0x8b,0x45,0x08,0x48,0x89,0x42,0x08,0x48,0x89",
-    ".byte 0x10,0x48,0xb8,0x22,0x01,0x00,0x00,0x00,0x00,0xad,0xde,0x4c,0x89,0x7d,0x00,0x48",
-    ".byte 0x83,0xc5,0x28,0x48,0x89,0x45,0xe0,0xeb,0xc8,0x4c,0x89,0xee,0x48,0xc7,0xc7,0x00",
-    ".byte 0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x7b,0x20,0xe8,0x00,0x00,0x00",
-    ".byte 0x00,0x31,0xc0,0x44,0x39,0xe0,0x73,0x10,0x48,0x6b,0xd0,0x28,0x31,0xc9,0x48,0xff",
-    ".byte 0xc0,0x48,0x89,0x4c,0x13,0x20,0xeb,0xeb,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e",
-    ".byte 0x41,0x5f,0xc3,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
-    ".globl __percpu_counter_limited_add",
-    ".type __percpu_counter_limited_add,@function",
-    "__percpu_counter_limited_add:",
-    ".size __percpu_counter_limited_add,0x16a",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x55,0x53,0x48,0x85",
-    ".byte 0xd2,0x0f,0x84,0x42,0x01,0x00,0x00,0x48,0x89,0xfd,0x49,0x89,0xf4,0x49,0x89,0xd6",
-    ".byte 0x9c,0x5b,0xfa,0x48,0x8b,0x57,0x20,0x44,0x8b,0x2d,0x00,0x00,0x00,0x00,0x65,0x48",
-    ".byte 0x63,0x02,0x44,0x0f,0xaf,0xe9,0x48,0x63,0xc9,0x4c,0x01,0xf0,0x48,0x89,0xc6,0x48",
-    ".byte 0xf7,0xde,0x48,0x0f,0x49,0xc6,0x48,0x39,0xc1,0x7c,0x2f,0x48,0x8b,0x47,0x08,0x4d",
-    ".byte 0x85,0xf6,0x7e,0x0a,0x4c,0x01,0xe8,0x4c,0x39,0xe0,0x7f,0x1e,0xeb,0x08,0x4c,0x29",
-    ".byte 0xe8,0x4c,0x39,0xe0,0x7c,0x14,0x65,0x44,0x01,0x32,0x0f,0xba,0xe3,0x09,0x0f,0x83",
-    ".byte 0xe5,0x00,0x00,0x00,0xfb,0xe9,0xdf,0x00,0x00,0x00,0x48,0x89,0xef,0xe8,0x00,0x00",
-    ".byte 0x00,0x00,0x48,0x8b,0x45,0x08,0x4c,0x01,0xf0,0x4d,0x85,0xf6,0x7e,0x37,0x48,0x89",
-    ".byte 0xc2,0x45,0x31,0xff,0x4c,0x29,0xea,0x4c,0x39,0xe2,0x0f,0x8f,0xa8,0x00,0x00,0x00",
-    ".byte 0x49,0x01,0xc5,0x4d,0x39,0xe5,0x0f,0x8e,0x82,0x00,0x00,0x00,0x48,0x8b,0x3d,0x00",
-    ".byte 0x00,0x00,0x00,0x48,0x89,0xc6,0x31,0xc9,0x49,0x83,0xc8,0xff,0x48,0x0b,0x3d,0x00",
-    ".byte 0x00,0x00,0x00,0xeb,0x44,0x4a,0x8d,0x14,0x28,0x45,0x31,0xff,0x4c,0x39,0xe2,0x7c",
-    ".byte 0x77,0x48,0x89,0xc2,0x4c,0x29,0xea,0x4c,0x39,0xe2,0x7d,0x52,0xeb,0xce,0xf3,0x48",
-    ".byte 0x0f,0xbc,0xc9,0x83,0xf9,0x01,0x77,0x32,0x4c,0x63,0xc9,0x48,0x8b,0x55,0x20,0xff",
-    ".byte 0xc1,0x4e,0x8b,0x0c,0xcd,0x00,0x00,0x00,0x00,0x49,0x63,0x14,0x11,0x48,0x01,0xd6",
-    ".byte 0x48,0x63,0xd1,0x48,0x83,0xfa,0x01,0x77,0x11,0x4c,0x89,0xc2,0x48,0xd3,0xe2,0x48",
-    ".byte 0x89,0xd1,0x48,0x21,0xf9,0x83,0xe1,0x03,0x75,0xc4,0x45,0x31,0xff,0x4d,0x85,0xf6",
-    ".byte 0x7e,0x07,0x49,0x39,0xf4,0x7d,0x07,0xeb,0x1f,0x49,0x39,0xf4,0x7f,0x1a,0x48,0x8b",
-    ".byte 0x4d,0x20,0x41,0xb7,0x01,0x65,0x48,0x63,0x31,0x48,0x89,0xf2,0x48,0x01,0xf0,0x48",
-    ".byte 0x89,0x45,0x08,0xf7,0xda,0x65,0x01,0x11,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00",
-    ".byte 0x0f,0xba,0xe3,0x09,0x73,0x06,0xfb,0xeb,0x03,0x41,0xb7,0x01,0x5b,0x44,0x89,0xf8",
-    ".byte 0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3",
-    ".reloc 0x6,R_X86_64_PC32,__num_online_cpus-0x4",
-    ".reloc 0x18,R_X86_64_PC32,percpu_counter_batch-0x4",
-    ".reloc 0x32,R_X86_64_32S,.bss+0x0",
-    ".reloc 0x37,R_X86_64_PLT32,_raw_spin_lock_irq-0x4",
-    ".reloc 0x3e,R_X86_64_PC32,.data-0x4",
-    ".reloc 0x4c,R_X86_64_32S,.data+0x0",
-    ".reloc 0x56,R_X86_64_PLT32,_raw_spin_lock-0x4",
-    ".reloc 0x65,R_X86_64_32S,__per_cpu_offset+0x0",
-    ".reloc 0x75,R_X86_64_PLT32,_raw_spin_unlock-0x4",
-    ".reloc 0x86,R_X86_64_32S,.bss+0x0",
-    ".reloc 0x8b,R_X86_64_PLT32,_raw_spin_unlock_irq-0x4",
-    ".reloc 0xaa,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
-    ".reloc 0xdd,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
-    ".reloc 0xf3,R_X86_64_PC32,__cpu_possible_mask-0x4",
-    ".reloc 0x127,R_X86_64_32S,__per_cpu_offset+0x0",
-    ".reloc 0x14a,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
-    ".reloc 0x15b,R_X86_64_PC32,__cpu_online_mask-0x4",
-    ".reloc 0x165,R_X86_64_PC32,__cpu_dying_mask-0x4",
-    ".reloc 0x191,R_X86_64_32S,__per_cpu_offset+0x0",
-    ".reloc 0x1a9,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
-    ".reloc 0x1ce,R_X86_64_PC32,__num_online_cpus-0x4",
-    ".reloc 0x1fa,R_X86_64_PLT32,__percpu_counter_sum-0x4",
-    ".reloc 0x234,R_X86_64_PLT32,pcpu_alloc_noprof-0x4",
-    ".reloc 0x287,R_X86_64_32S,.bss+0x0",
-    ".reloc 0x290,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
-    ".reloc 0x2a2,R_X86_64_PC32,.data-0x4",
-    ".reloc 0x2a9,R_X86_64_32S,.data+0x0",
-    ".reloc 0x2b4,R_X86_64_PLT32,__list_add_valid_or_report-0x4",
-    ".reloc 0x2c7,R_X86_64_32S,.data+0x0",
-    ".reloc 0x2ce,R_X86_64_PC32,.data-0x4",
-    ".reloc 0x2de,R_X86_64_32S,.bss+0x0",
-    ".reloc 0x2e3,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
-    ".reloc 0x31e,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
-    ".reloc 0x398,R_X86_64_32S,.bss+0x0",
-    ".reloc 0x3ae,R_X86_64_PLT32,_raw_spin_lock_irqsave-0x4",
-    ".reloc 0x3ca,R_X86_64_PLT32,__list_del_entry_valid_or_report-0x4",
-    ".reloc 0x3ff,R_X86_64_32S,.bss+0x0",
-    ".reloc 0x404,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
-    ".reloc 0x40d,R_X86_64_PLT32,free_percpu-0x4",
-    ".reloc 0x46a,R_X86_64_PC32,__num_online_cpus-0x4",
-    ".reloc 0x4be,R_X86_64_PLT32,_raw_spin_lock-0x4",
-    ".reloc 0x4ef,R_X86_64_PC32,__cpu_online_mask-0x4",
-    ".reloc 0x4ff,R_X86_64_PC32,__cpu_dying_mask-0x4",
-    ".reloc 0x535,R_X86_64_32S,__per_cpu_offset+0x0",
-    ".reloc 0x58c,R_X86_64_PLT32,_raw_spin_unlock-0x4",
-    ".reloc 0xcb,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
-    ".reloc 0x109,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
-    ".reloc 0x342,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
-    ".popsection",
-);
+use kernel::bindings;
+use kernel::ffi::{c_char, c_int, c_uint, c_ulong, c_void};
+use kernel::prelude::*;
 
+const NR_CPUS_C: c_uint = bindings::NR_CPUS as c_uint;
+const ENOMEM_C: c_int = 12;
+const CPUHP_PERCPU_CNT_DEAD_C: c_int = bindings::cpuhp_state_CPUHP_PERCPU_CNT_DEAD;
+const CPUHP_AP_ONLINE_DYN_C: c_int = bindings::cpuhp_state_CPUHP_AP_ONLINE_DYN;
+const LIST_POISON1_C: usize = 0xdead_0000_0000_0100;
+const LIST_POISON2_C: usize = 0xdead_0000_0000_0122;
+
+const _: () = assert!(NR_CPUS_C == 2);
+const _: () = assert!(core::mem::size_of::<bindings::percpu_counter>() == 0x28);
+const _: () = assert!(core::mem::align_of::<bindings::percpu_counter>() == 8);
+const _: () = assert!(core::mem::offset_of!(bindings::percpu_counter, lock) == 0);
+const _: () = assert!(core::mem::offset_of!(bindings::percpu_counter, count) == 8);
+const _: () = assert!(core::mem::offset_of!(bindings::percpu_counter, list) == 0x10);
+const _: () = assert!(core::mem::offset_of!(bindings::percpu_counter, counters) == 0x20);
+const _: () = assert!(core::mem::size_of::<bindings::raw_spinlock_t>() == 4);
+const _: () = assert!(core::mem::align_of::<bindings::raw_spinlock_t>() == 4);
+const _: () = assert!(core::mem::size_of::<bindings::list_head>() == 16);
+const _: () = assert!(core::mem::align_of::<bindings::list_head>() == 8);
+const _: () = assert!(core::mem::offset_of!(bindings::list_head, next) == 0);
+const _: () = assert!(core::mem::offset_of!(bindings::list_head, prev) == 8);
+const _: () = assert!(core::mem::size_of::<bindings::cpumask>() == 8);
+const _: () = assert!(core::mem::align_of::<bindings::cpumask>() == 8);
+const _: () = assert!(core::mem::offset_of!(bindings::cpumask, bits) == 0);
+const _: () = assert!(core::mem::size_of::<bindings::atomic_t>() == 4);
+const _: () = assert!(core::mem::offset_of!(bindings::atomic_t, counter) == 0);
+const _: () = assert!(core::mem::size_of::<[c_ulong; 2]>() == 16);
+
+// Upstream static storage:
+//   static LIST_HEAD(percpu_counters)      -- 16-byte self-circular .data
+//   static DEFINE_SPINLOCK(percpu_counters_lock) -- zeroed four-byte .bss
+//   int percpu_counter_batch __read_mostly = 32 -- global .data..read_mostly
+// These records are object layout/ABI metadata.  The algorithm below accesses
+// them through the same exact oracle names; the local two remain local in
+// assembly and the batch object is global exactly as upstream.
 core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".p2align 4",
+    ".section .data,\"aw\",@progbits",
+    ".balign 16",
     ".type percpu_counters,@object",
     "percpu_counters:",
-    ".size percpu_counters,0x10",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,.data+0x0",
-    ".reloc 0x8,R_X86_64_64,.data+0x0",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".p2align 2",
+    ".quad percpu_counters",
+    ".quad percpu_counters",
+    ".size percpu_counters,16",
+    ".section .bss,\"aw\",@nobits",
+    ".balign 4",
     ".type percpu_counters_lock,@object",
     "percpu_counters_lock:",
-    ".size percpu_counters_lock,0x4",
-    ".zero 0x4",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
-    "__export_symbol_percpu_counter_set:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_percpu_counter_add_batch:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_percpu_counter_sync:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___percpu_counter_sum:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___percpu_counter_init_many:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_percpu_counter_destroy_many:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_percpu_counter_batch:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol___percpu_counter_compare:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,percpu_counter_set+0x0",
-    ".reloc 0x18,R_X86_64_64,percpu_counter_add_batch+0x0",
-    ".reloc 0x28,R_X86_64_64,percpu_counter_sync+0x0",
-    ".reloc 0x38,R_X86_64_64,__percpu_counter_sum+0x0",
-    ".reloc 0x48,R_X86_64_64,__percpu_counter_init_many+0x0",
-    ".reloc 0x58,R_X86_64_64,percpu_counter_destroy_many+0x0",
-    ".reloc 0x68,R_X86_64_64,percpu_counter_batch+0x0",
-    ".reloc 0x78,R_X86_64_64,__percpu_counter_compare+0x0",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .initcall6.init,\"a\",@progbits",
-    "__initcall__kmod_percpu_counter__242_407_percpu_counter_startup6:",
-    ".byte 0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_PC32,.init.text+0x0",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
-    ".byte 0x6c,0x69,0x62,0x2f,0x70,0x65,0x72,0x63,0x70,0x75,0x5f,0x63,0x6e,0x74,0x3a,0x6f",
-    ".byte 0x6e,0x6c,0x69,0x6e,0x65,0x00,0x6c,0x69,0x62,0x2f,0x70,0x65,0x72,0x63,0x70,0x75",
-    ".byte 0x5f,0x63,0x6e,0x74,0x3a,0x64,0x65,0x61,0x64,0x00",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .init.text,\"ax\",@progbits",
-    ".p2align 4",
-    ".type percpu_counter_startup,@function",
-    "percpu_counter_startup:",
-    ".size percpu_counter_startup,0x49",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x45,0x31,0xc9,0x45,0x31,0xc0,0xba,0x01,0x00,0x00,0x00,0xbf",
-    ".byte 0xbf,0x00,0x00,0x00,0x48,0xc7,0xc1,0x00,0x00,0x00,0x00,0x48,0xc7,0xc6,0x00,0x00",
-    ".byte 0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x45,0x31,0xc9,0x31,0xc9,0x31,0xd2,0x49,0xc7",
-    ".byte 0xc0,0x00,0x00,0x00,0x00,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0xbf,0x1c,0x00,0x00",
-    ".byte 0x00,0xe8,0x00,0x00,0x00,0x00,0x31,0xc0,0xc3",
-    ".reloc 0x17,R_X86_64_32S,.text+0x0",
-    ".reloc 0x1e,R_X86_64_32S,.rodata.str1.1+0x0",
-    ".reloc 0x23,R_X86_64_PLT32,__cpuhp_setup_state-0x4",
-    ".reloc 0x31,R_X86_64_32S,.text+0x20",
-    ".reloc 0x38,R_X86_64_32S,.rodata.str1.1+0x16",
-    ".reloc 0x42,R_X86_64_PLT32,__cpuhp_setup_state-0x4",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_percpu_counter_startup_243,@object",
-    "__UNIQUE_ID_addressable_percpu_counter_startup_243:",
-    ".size __UNIQUE_ID_addressable_percpu_counter_startup_243,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___percpu_counter_compare_241,@object",
-    "__UNIQUE_ID_addressable___percpu_counter_compare_241:",
-    ".size __UNIQUE_ID_addressable___percpu_counter_compare_241,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_percpu_counter_batch_237,@object",
-    "__UNIQUE_ID_addressable_percpu_counter_batch_237:",
-    ".size __UNIQUE_ID_addressable_percpu_counter_batch_237,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_percpu_counter_destroy_many_236,@object",
-    "__UNIQUE_ID_addressable_percpu_counter_destroy_many_236:",
-    ".size __UNIQUE_ID_addressable_percpu_counter_destroy_many_236,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___percpu_counter_init_many_235,@object",
-    "__UNIQUE_ID_addressable___percpu_counter_init_many_235:",
-    ".size __UNIQUE_ID_addressable___percpu_counter_init_many_235,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable___percpu_counter_sum_234,@object",
-    "__UNIQUE_ID_addressable___percpu_counter_sum_234:",
-    ".size __UNIQUE_ID_addressable___percpu_counter_sum_234,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_percpu_counter_sync_233,@object",
-    "__UNIQUE_ID_addressable_percpu_counter_sync_233:",
-    ".size __UNIQUE_ID_addressable_percpu_counter_sync_233,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_percpu_counter_add_batch_232,@object",
-    "__UNIQUE_ID_addressable_percpu_counter_add_batch_232:",
-    ".size __UNIQUE_ID_addressable_percpu_counter_add_batch_232,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_percpu_counter_set_231,@object",
-    "__UNIQUE_ID_addressable_percpu_counter_set_231:",
-    ".size __UNIQUE_ID_addressable_percpu_counter_set_231,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,.init.text+0x0",
-    ".reloc 0x8,R_X86_64_64,__percpu_counter_compare+0x0",
-    ".reloc 0x10,R_X86_64_64,percpu_counter_batch+0x0",
-    ".reloc 0x18,R_X86_64_64,percpu_counter_destroy_many+0x0",
-    ".reloc 0x20,R_X86_64_64,__percpu_counter_init_many+0x0",
-    ".reloc 0x28,R_X86_64_64,__percpu_counter_sum+0x0",
-    ".reloc 0x30,R_X86_64_64,percpu_counter_sync+0x0",
-    ".reloc 0x38,R_X86_64_64,percpu_counter_add_batch+0x0",
-    ".reloc 0x40,R_X86_64_64,percpu_counter_set+0x0",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .data..read_mostly,\"wa\",@progbits",
-    ".p2align 2",
+    ".zero 4",
+    ".size percpu_counters_lock,4",
+    ".section .data..read_mostly,\"aw\",@progbits",
+    ".balign 4",
     ".globl percpu_counter_batch",
     ".type percpu_counter_batch,@object",
     "percpu_counter_batch:",
-    ".size percpu_counter_batch,0x4",
-    ".byte 0x20,0x00,0x00,0x00",
-    ".popsection",
+    ".long 32",
+    ".size percpu_counter_batch,4",
+    ".previous",
+);
+
+/// Both upstream cpuhp registration strings in their exact adjacent order.
+/// The first NUL terminator is at offset 0x15 and the second string starts at
+/// offset 0x16, matching `.rodata.str1.1` in the oracle.
+#[link_section = ".rodata.str1.1"]
+static CPUHP_NAME_DATA: [u8; 0x2a] = *b"lib/percpu_cnt:online\0lib/percpu_cnt:dead\0";
+
+unsafe extern "C" {
+    #[link_name = "percpu_counters"]
+    static PERCPU_COUNTERS_STORAGE: [u8; 16];
+    #[link_name = "percpu_counters_lock"]
+    static PERCPU_COUNTERS_LOCK_STORAGE: [u8; 4];
+    #[link_name = "percpu_counter_batch"]
+    static mut PERCPU_COUNTER_BATCH_STORAGE: c_int;
+
+    fn __list_add_valid_or_report(
+        new: *mut bindings::list_head,
+        prev: *mut bindings::list_head,
+        next: *mut bindings::list_head,
+    ) -> bool;
+    fn __list_del_entry_valid_or_report(entry: *mut bindings::list_head) -> bool;
+}
+
+#[inline(always)]
+fn counters_head() -> *mut bindings::list_head {
+    (&raw const PERCPU_COUNTERS_STORAGE).cast::<bindings::list_head>() as *mut bindings::list_head
+}
+
+#[inline(always)]
+fn counters_lock() -> *mut bindings::raw_spinlock_t {
+    (&raw const PERCPU_COUNTERS_LOCK_STORAGE).cast::<bindings::raw_spinlock_t>()
+        as *mut bindings::raw_spinlock_t
+}
+
+#[inline(always)]
+unsafe fn batch_write(value: c_int) {
+    // SAFETY: the batch object is valid writable kernel storage.  Upstream
+    // writes it as one ordinary single-copy dword in hotplug recompute.
+    unsafe { core::ptr::write_volatile(core::ptr::addr_of_mut!(PERCPU_COUNTER_BATCH_STORAGE), value) }
+}
+
+/// Upstream `raw_atomic_read(&__num_online_cpus)` as an unsigned int.
+#[inline(always)]
+unsafe fn num_online_cpus() -> c_uint {
+    // SAFETY: valid atomic_t kernel storage; a volatile scalar dword read is
+    // upstream's single-copy atomic read on x86 and requires no fence.
+    unsafe {
+        core::ptr::read_volatile(core::ptr::addr_of!(
+            bindings::__num_online_cpus.counter
+        )) as c_uint
+    }
+}
+
+/// The first small-cpumask word.  NR_CPUS=2 is within one unsigned long.
+///
+/// # Safety
+///
+/// The named mask must be valid kernel cpumask storage.
+#[inline(always)]
+unsafe fn cpumask_first_word(mask: *const bindings::cpumask) -> c_ulong {
+    // SAFETY: bits[0] is the first and only word in this configuration.
+    unsafe { core::ptr::read_volatile(mask.cast::<c_ulong>()) }
+}
+
+/// Combined upstream `(cpu_online_mask | cpu_dying_mask)` snapshot.
+#[inline(always)]
+unsafe fn online_or_dying_mask() -> c_ulong {
+    unsafe {
+        cpumask_first_word(core::ptr::addr_of!(bindings::__cpu_online_mask))
+            | cpumask_first_word(core::ptr::addr_of!(bindings::__cpu_dying_mask))
+    }
+}
+
+/// `per_cpu_ptr(base, cpu)`: byte-wise addition of this CPU's percpu offset.
+///
+/// # Safety
+///
+/// `base` must be a valid kernel percpu allocation base or interior percpu
+/// pointer, and `cpu` must be smaller than NR_CPUS.
+#[inline(always)]
+unsafe fn per_cpu_ptr_i32(base: *mut i32, cpu: c_uint) -> *mut i32 {
+    // SAFETY: the upstream table has NR_CPUS entries; the caller contract
+    // bounds cpu.  Percpu pointer arithmetic is byte addition in the kernel's
+    // offset-based representation.
+    unsafe {
+        let table = core::ptr::addr_of!(bindings::__per_cpu_offset).cast::<c_ulong>();
+        let offset = core::ptr::read_volatile(table.add(cpu as usize));
+        base.cast::<u8>().wrapping_add(offset as usize).cast::<i32>()
+    }
+}
+
+/// Current-CPU volatile dword read from a percpu pointer (`movslq %gs:` in
+/// upstream when assigned to s64; this helper returns the dword itself).
+///
+/// # Safety
+///
+/// `ptr` must be the current-CPU form of a valid percpu dword allocation.
+#[inline(always)]
+unsafe fn this_cpu_read_i32(ptr: *mut i32) -> i32 {
+    let value: i32;
+    // SAFETY: valid percpu dword storage is the caller contract.  x86 %gs
+    // addressing is upstream's CPU-local access; the instruction is not a
+    // cross-CPU atomic RMW and intentionally has no LOCK prefix.
+    unsafe {
+        core::arch::asm!(
+            "movl %gs:({ptr}), {out:e}",
+            ptr = in(reg) ptr,
+            out = out(reg) value,
+            options(att_syntax, nostack),
+        );
+    }
+    value
+}
+
+/// Current-CPU dword add with no LOCK prefix.
+///
+/// # Safety
+///
+/// `ptr` must be valid current-CPU percpu dword storage and the caller must
+/// uphold upstream's interrupt/migration exclusion contract.
+#[inline(always)]
+unsafe fn this_cpu_add_i32(ptr: *mut i32, amount: i32) {
+    // SAFETY: valid percpu storage and CPU-local exclusion are caller
+    // contracts.  The single non-LOCKed add is the upstream x86 machine op.
+    unsafe {
+        core::arch::asm!(
+            "addl {amount:e}, %gs:({ptr})",
+            amount = in(reg) amount,
+            ptr = in(reg) ptr,
+            options(att_syntax, nostack),
+        );
+    }
+}
+
+/// `__this_cpu_sub` as upstream lowers it: wrap-negate the dword value and
+/// perform one non-LOCKed current-CPU add.
+///
+/// # Safety
+///
+/// Same current-CPU percpu/exclusion contract as [`this_cpu_add_i32`].
+#[inline(always)]
+unsafe fn this_cpu_sub_i32(ptr: *mut i32, amount: i32) {
+    // SAFETY: valid percpu storage and CPU-local exclusion are caller
+    // contracts.  Wrapping negation is exact dword arithmetic; keeping the
+    // negate+add sequence in one asm block preserves upstream's instruction
+    // composition rather than substituting an atomic abstraction.
+    unsafe {
+        core::arch::asm!(
+            "negl {amount:e}",
+            "addl {amount:e}, %gs:({ptr})",
+            amount = inout(reg) amount => _,
+            ptr = in(reg) ptr,
+            options(att_syntax, nostack),
+        );
+    }
+}
+
+/// x86 `this_cpu_try_cmpxchg` for the upstream s32 counter object and an s64
+/// caller variable.  The upstream macro punts the s64 pointer to the 32-bit
+/// object type: only the low dword is used as the expected value, and on
+/// failure only the low dword of the caller's variable is replaced.  High
+/// bits of `old` survive exactly as in the oracle.
+///
+/// # Safety
+///
+/// `ptr` must be valid current-CPU percpu dword storage and `old` must be
+/// valid writable storage.  The operation is LOCKless by design: it is atomic
+/// only with respect to execution on this CPU, not cross-CPU.
+#[inline(always)]
+unsafe fn this_cpu_try_cmpxchg_counter(ptr: *mut i32, old: *mut i64, new: i64) -> bool {
+    let expected = unsafe { (*old) as i32 };
+    let observed: i32;
+    let success: u8;
+    // SAFETY: valid storage contracts are upstream's.  Expected starts in
+    // %eax; cmpxchg writes memory only on equality, leaves the preceding dword
+    // in %eax otherwise, and sete captures ZF immediately after the RMW.
+    unsafe {
+        core::arch::asm!(
+            "cmpxchgl {new:e}, %gs:({ptr})",
+            "sete {success}",
+            inout("eax") expected => observed,
+            new = in(reg) new as i32,
+            ptr = in(reg) ptr,
+            success = out(reg_byte) success,
+            options(att_syntax, nostack),
+        );
+        if success == 0 {
+            let high = (*old as u64) & 0xffff_ffff_0000_0000;
+            *old = (high | (observed as u32 as u64)) as i64;
+        }
+    }
+    success != 0
+}
+
+/// x86 local_irq_save(): push flags, pop them into a scalar, then cli.
+#[inline(always)]
+unsafe fn local_irq_save() -> c_ulong {
+    let flags: c_ulong;
+    // SAFETY: exact x86 native irqsave composition.  The push/pop pair is
+    // balanced inside the assembly block and cli is the architected mask op.
+    unsafe {
+        core::arch::asm!(
+            "pushf",
+            "pop {flags}",
+            "cli",
+            flags = out(reg) flags,
+            options(att_syntax),
+        );
+    }
+    flags
+}
+
+/// x86 local_irq_restore(): sti iff IF (bit 9) was set in the saved flags.
+///
+/// # Safety
+///
+/// `flags` must have come from the matching local_irq_save in the same
+/// upstream control-flow nesting.
+#[inline(always)]
+unsafe fn local_irq_restore(flags: c_ulong) {
+    // SAFETY: matching irqsave state is the caller contract.  Testing the low
+    // dword is exact because IF is bit 9; the conditional sti is upstream's
+    // restore composition.
+    unsafe {
+        core::arch::asm!(
+            "bt $9, {flags:e}",
+            "jae 1f",
+            "sti",
+            "1:",
+            flags = in(reg) flags as u32,
+            options(att_syntax, nostack),
+        );
+    }
+}
+
+/// Type-preserving kernel abs() for s64, including the wrapping MIN result.
+#[inline(always)]
+fn abs_s64(value: i64) -> i64 {
+    if value < 0 { value.wrapping_neg() } else { value }
+}
+
+/// Upstream `batch * num_online_cpus()` width behavior.  num_online_cpus() is
+/// unsigned int, so batch first converts modulo 2^32, multiplication wraps in
+/// u32, and conversion to s64 zero-extends the 32-bit result.
+#[inline(always)]
+unsafe fn batch_times_online_cpus(batch: i32) -> i64 {
+    let online = unsafe { num_online_cpus() };
+    (batch as u32).wrapping_mul(online) as i64
+}
+
+/// Initialize the zero-unlocked raw spinlock word.
+///
+/// # Safety
+///
+/// `lock` must be valid writable lock storage not concurrently accessed.
+#[inline(always)]
+unsafe fn raw_spin_lock_init_zero(lock: *mut bindings::raw_spinlock_t) {
+    // SAFETY: initialization ownership is the caller contract.  In this
+    // configuration raw_spin_lock_init lowers to one zero dword store.
+    unsafe { core::ptr::write_volatile(lock.cast::<u32>(), 0) };
+}
+
+/// Upstream INIT_LIST_HEAD for the active list representation.
+///
+/// # Safety
+///
+/// `list` must be valid writable list storage not concurrently accessed.
+#[inline(always)]
+unsafe fn init_list_head(list: *mut bindings::list_head) {
+    // SAFETY: initialization ownership is the caller contract.  Single-copy
+    // pointer stores are sufficient before publication.
+    unsafe {
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*list).next), list);
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*list).prev), list);
+    }
+}
+
+/// Upstream list_add(new, head) including mandatory DEBUG_LIST validation.
+///
+/// # Safety
+///
+/// `new` must be valid writable list-node storage initialized for insertion
+/// and `head` must be the valid global list head protected by its lock.
+#[inline(always)]
+unsafe fn list_add_validated(new: *mut bindings::list_head, head: *mut bindings::list_head) {
+    // SAFETY: list validity/locking is the caller contract.  head->next is
+    // read for each insertion exactly like the upstream loop iteration.
+    unsafe {
+        let next = core::ptr::read_volatile(core::ptr::addr_of!((*head).next));
+        if __list_add_valid_or_report(new, head, next) {
+            core::ptr::write_volatile(core::ptr::addr_of_mut!((*next).prev), new);
+            core::ptr::write_volatile(core::ptr::addr_of_mut!((*new).next), next);
+            core::ptr::write_volatile(core::ptr::addr_of_mut!((*new).prev), head);
+            core::ptr::write_volatile(core::ptr::addr_of_mut!((*head).next), new);
+        }
+    }
+}
+
+/// Upstream list_del(entry) including DEBUG_LIST validation and both poison
+/// writes.  Poisoning happens even when validation refuses unlinking.
+///
+/// # Safety
+///
+/// `entry` must reference list-node storage protected by the global list lock.
+#[inline(always)]
+unsafe fn list_del_validated(entry: *mut bindings::list_head) {
+    // SAFETY: list validity/locking is the caller contract.  The unlink uses
+    // upstream's exact pointer propagation; WRITE_ONCE(prev->next) is a
+    // volatile single-copy store in this composition.
+    unsafe {
+        if __list_del_entry_valid_or_report(entry) {
+            let prev = core::ptr::read_volatile(core::ptr::addr_of!((*entry).prev));
+            let next = core::ptr::read_volatile(core::ptr::addr_of!((*entry).next));
+            core::ptr::write_volatile(core::ptr::addr_of_mut!((*next).prev), prev);
+            core::ptr::write_volatile(core::ptr::addr_of_mut!((*prev).next), next);
+        }
+        core::ptr::write_volatile(
+            core::ptr::addr_of_mut!((*entry).next),
+            LIST_POISON1_C as *mut bindings::list_head,
+        );
+        core::ptr::write_volatile(
+            core::ptr::addr_of_mut!((*entry).prev),
+            LIST_POISON2_C as *mut bindings::list_head,
+        );
+    }
+}
+
+/// Set a counter to an exact value after zeroing every possible CPU slot.
+///
+/// # Safety
+///
+/// `fbc` must point at a valid initialized percpu_counter.  Upstream callers
+/// provide the required external synchronization for the approximate counter.
+#[export]
+pub(crate) unsafe extern "C" fn percpu_counter_set(
+    fbc: *mut bindings::percpu_counter,
+    amount: i64,
+) {
+    // SAFETY: valid object/locking discipline is the exported upstream contract.
+    unsafe {
+        let lock = core::ptr::addr_of_mut!((*fbc).lock);
+        let flags = bindings::_raw_spin_lock_irqsave(lock);
+        let possible = cpumask_first_word(core::ptr::addr_of!(bindings::__cpu_possible_mask));
+        let counters = (*fbc).counters;
+        let mut cpu = 0u32;
+        while cpu < NR_CPUS_C {
+            if (possible & ((1 as c_ulong) << cpu)) != 0 {
+                core::ptr::write_volatile(per_cpu_ptr_i32(counters, cpu), 0);
+            }
+            cpu = cpu.wrapping_add(1);
+        }
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*fbc).count), amount);
+        bindings::_raw_spin_unlock_irqrestore(lock, flags);
+    }
+}
+
+/// Add to a counter while respecting batch size.
+///
+/// CONFIG_HAVE_CMPXCHG_LOCAL implementation.  The fast path uses a LOCKless
+/// current-CPU cmpxchg; if the batch decision cannot be made safely, the slow
+/// path folds the local count while interrupts are disabled under fbc->lock.
+///
+/// # Safety
+///
+/// `fbc` must point at a valid initialized percpu_counter.
+#[export]
+pub(crate) unsafe extern "C" fn percpu_counter_add_batch(
+    fbc: *mut bindings::percpu_counter,
+    amount: i64,
+    batch: i32,
+) {
+    // SAFETY: valid object/percpu storage is the exported upstream contract.
+    unsafe {
+        let counters = (*fbc).counters;
+        let mut count = this_cpu_read_i32(counters) as i64;
+        loop {
+            if abs_s64(count.wrapping_add(amount)) >= batch as i64 {
+                let lock = core::ptr::addr_of_mut!((*fbc).lock);
+                let flags = bindings::_raw_spin_lock_irqsave(lock);
+                // By now execution might have migrated or the value changed;
+                // upstream deliberately rereads the current CPU slot here.
+                let local = this_cpu_read_i32(counters) as i64;
+                let updated = core::ptr::read_volatile(core::ptr::addr_of!((*fbc).count))
+                    .wrapping_add(local)
+                    .wrapping_add(amount);
+                core::ptr::write_volatile(core::ptr::addr_of_mut!((*fbc).count), updated);
+                this_cpu_sub_i32(counters, local as i32);
+                bindings::_raw_spin_unlock_irqrestore(lock, flags);
+                return;
+            }
+
+            if this_cpu_try_cmpxchg_counter(
+                counters,
+                core::ptr::addr_of_mut!(count),
+                count.wrapping_add(amount),
+            ) {
+                break;
+            }
+        }
+    }
+}
+
+/// Fold the current CPU's local count into the shared count.
+///
+/// # Safety
+///
+/// `fbc` must point at a valid initialized percpu_counter.
+#[export]
+pub(crate) unsafe extern "C" fn percpu_counter_sync(fbc: *mut bindings::percpu_counter) {
+    // SAFETY: valid object/percpu storage is the exported upstream contract.
+    unsafe {
+        let counters = (*fbc).counters;
+        let lock = core::ptr::addr_of_mut!((*fbc).lock);
+        let flags = bindings::_raw_spin_lock_irqsave(lock);
+        let count = this_cpu_read_i32(counters) as i64;
+        let updated = core::ptr::read_volatile(core::ptr::addr_of!((*fbc).count))
+            .wrapping_add(count);
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*fbc).count), updated);
+        this_cpu_sub_i32(counters, count as i32);
+        bindings::_raw_spin_unlock_irqrestore(lock, flags);
+    }
+}
+
+/// Sum the shared count and all online-or-dying CPU slots precisely.
+///
+/// # Safety
+///
+/// `fbc` must point at a valid initialized percpu_counter.
+#[export]
+pub(crate) unsafe extern "C" fn __percpu_counter_sum(
+    fbc: *mut bindings::percpu_counter,
+) -> i64 {
+    // SAFETY: valid object/percpu storage is the exported upstream contract.
+    unsafe {
+        let counters = (*fbc).counters;
+        let lock = core::ptr::addr_of_mut!((*fbc).lock);
+        let flags = bindings::_raw_spin_lock_irqsave(lock);
+        let mut ret = core::ptr::read_volatile(core::ptr::addr_of!((*fbc).count));
+        let mask = online_or_dying_mask();
+        let mut cpu = 0u32;
+        while cpu < NR_CPUS_C {
+            if (mask & ((1 as c_ulong) << cpu)) != 0 {
+                let value = core::ptr::read_volatile(per_cpu_ptr_i32(counters, cpu));
+                ret = ret.wrapping_add(value as i64);
+            }
+            cpu = cpu.wrapping_add(1);
+        }
+        bindings::_raw_spin_unlock_irqrestore(lock, flags);
+        ret
+    }
+}
+
+/// Initialize many counters sharing one percpu allocation.
+///
+/// # Safety
+///
+/// `fbc` must reference writable storage for `nr_counters` objects.  `key` is
+/// accepted for ABI compatibility; lockdep use is compile-time empty here.
+#[export]
+pub(crate) unsafe extern "C" fn __percpu_counter_init_many(
+    fbc: *mut bindings::percpu_counter,
+    amount: i64,
+    gfp: bindings::gfp_t,
+    nr_counters: u32,
+    key: *mut bindings::lock_class_key,
+) -> c_int {
+    let _ = key;
+    // SAFETY: storage count/lifetime is the exported upstream contract.
+    unsafe {
+        let counter_size = core::mem::size_of::<i32>();
+        let counters = bindings::pcpu_alloc_noprof(
+            (nr_counters as usize).wrapping_mul(counter_size),
+            core::mem::align_of::<i32>(),
+            false,
+            gfp,
+        )
+        .cast::<i32>();
+        if counters.is_null() {
+            core::ptr::write_volatile(
+                core::ptr::addr_of_mut!((*fbc).counters),
+                core::ptr::null_mut(),
+            );
+            return -ENOMEM_C;
+        }
+
+        let mut i = 0u32;
+        while i < nr_counters {
+            let slot = fbc.add(i as usize);
+            raw_spin_lock_init_zero(core::ptr::addr_of_mut!((*slot).lock));
+            init_list_head(core::ptr::addr_of_mut!((*slot).list));
+            core::ptr::write_volatile(core::ptr::addr_of_mut!((*slot).count), amount);
+            core::ptr::write_volatile(
+                core::ptr::addr_of_mut!((*slot).counters),
+                counters.cast::<u8>().add(i as usize * counter_size).cast::<i32>(),
+            );
+            // debug_percpu_counter_activate() is compile-time empty.
+            i = i.wrapping_add(1);
+        }
+
+        let flags = bindings::_raw_spin_lock_irqsave(counters_lock());
+        let mut i = 0u32;
+        while i < nr_counters {
+            let slot = fbc.add(i as usize);
+            list_add_validated(core::ptr::addr_of_mut!((*slot).list), counters_head());
+            i = i.wrapping_add(1);
+        }
+        bindings::_raw_spin_unlock_irqrestore(counters_lock(), flags);
+        0
+    }
+}
+
+/// Destroy many counters initialized through one shared percpu allocation.
+///
+/// # Safety
+///
+/// `fbc` must be null or reference counters initialized with the same count.
+#[export]
+pub(crate) unsafe extern "C" fn percpu_counter_destroy_many(
+    fbc: *mut bindings::percpu_counter,
+    nr_counters: u32,
+) {
+    // WARN_ON_ONCE(!fbc) evaluates the null condition but has no diagnostic
+    // side effect in this configuration; the early return remains semantic.
+    if fbc.is_null() {
+        return;
+    }
+
+    // SAFETY: initialization provenance/count is the exported upstream contract.
+    unsafe {
+        if (*fbc).counters.is_null() {
+            return;
+        }
+
+        // debug_percpu_counter_deactivate() is compile-time empty for every slot.
+        let flags = bindings::_raw_spin_lock_irqsave(counters_lock());
+        let mut i = 0u32;
+        while i < nr_counters {
+            let slot = fbc.add(i as usize);
+            list_del_validated(core::ptr::addr_of_mut!((*slot).list));
+            i = i.wrapping_add(1);
+        }
+        bindings::_raw_spin_unlock_irqrestore(counters_lock(), flags);
+
+        bindings::free_percpu((*fbc).counters.cast::<c_void>());
+
+        let mut i = 0u32;
+        while i < nr_counters {
+            let slot = fbc.add(i as usize);
+            core::ptr::write_volatile(
+                core::ptr::addr_of_mut!((*slot).counters),
+                core::ptr::null_mut(),
+            );
+            i = i.wrapping_add(1);
+        }
+    }
+}
+
+/// Recompute the global batch value: signed max(32, num_online_cpus()*2).
+#[export_name = "compute_batch_value"]
+unsafe extern "C" fn compute_batch_value(_cpu: c_uint) -> c_int {
+    // SAFETY: valid global atomic/batch storage; callers are hotplug/init.
+    unsafe {
+        let nr = num_online_cpus() as c_int;
+        let doubled = nr.wrapping_mul(2);
+        batch_write(if doubled < 32 { 32 } else { doubled });
+    }
+    0
+}
+
+/// CPU-dead hotplug callback: recompute batch and fold the dead CPU's slot in
+/// every registered counter under the exact upstream lock nesting.
+#[export_name = "percpu_counter_cpu_dead"]
+unsafe extern "C" fn percpu_counter_cpu_dead(cpu: c_uint) -> c_int {
+    // SAFETY: cpu is supplied by the cpuhp framework and the global list is
+    // protected by percpu_counters_lock in upstream's hotplug design.
+    unsafe {
+        compute_batch_value(cpu);
+
+        bindings::_raw_spin_lock_irq(counters_lock());
+        let head = counters_head();
+        let mut pos = core::ptr::read_volatile(core::ptr::addr_of!((*head).next));
+        while pos != head {
+            let fbc = pos.cast::<u8>().sub(0x10).cast::<bindings::percpu_counter>();
+            let lock = core::ptr::addr_of_mut!((*fbc).lock);
+            bindings::_raw_spin_lock(lock);
+            let pcount = per_cpu_ptr_i32((*fbc).counters, cpu);
+            let value = core::ptr::read_volatile(pcount);
+            let updated = core::ptr::read_volatile(core::ptr::addr_of!((*fbc).count))
+                .wrapping_add(value as i64);
+            core::ptr::write_volatile(core::ptr::addr_of_mut!((*fbc).count), updated);
+            core::ptr::write_volatile(pcount, 0);
+            bindings::_raw_spin_unlock(lock);
+            pos = core::ptr::read_volatile(core::ptr::addr_of!((*pos).next));
+        }
+        bindings::_raw_spin_unlock_irq(counters_lock());
+    }
+    0
+}
+
+/// Compare counter against rhs using the approximate fast decision when the
+/// possible error is small enough, otherwise the precise sum.
+///
+/// # Safety
+///
+/// `fbc` must point at a valid initialized percpu_counter.
+#[export]
+pub(crate) unsafe extern "C" fn __percpu_counter_compare(
+    fbc: *mut bindings::percpu_counter,
+    rhs: i64,
+    batch: i32,
+) -> c_int {
+    // SAFETY: valid object is the exported upstream contract.
+    unsafe {
+        let mut count = core::ptr::read_volatile(core::ptr::addr_of!((*fbc).count));
+        if abs_s64(count.wrapping_sub(rhs)) > batch_times_online_cpus(batch) {
+            return if count > rhs { 1 } else { -1 };
+        }
+
+        count = __percpu_counter_sum(fbc);
+        if count > rhs {
+            1
+        } else if count < rhs {
+            -1
+        } else {
+            0
+        }
+    }
+}
+
+/// Compare counter and add amount when the exact total remains within the
+/// sign-dependent limit.  Not exported through ksymtab, but globally visible
+/// for built-in callers exactly like upstream.
+///
+/// # Safety
+///
+/// `fbc` must point at a valid initialized percpu_counter.
+#[no_mangle]
+pub unsafe extern "C" fn __percpu_counter_limited_add(
+    fbc: *mut bindings::percpu_counter,
+    limit: i64,
+    amount: i64,
+    batch: i32,
+) -> bool {
+    if amount == 0 {
+        return true;
+    }
+
+    // SAFETY: valid object/percpu storage is the upstream caller contract.
+    unsafe {
+        let flags = local_irq_save();
+        let unknown = batch_times_online_cpus(batch);
+        let counters = (*fbc).counters;
+        let local0 = this_cpu_read_i32(counters) as i64;
+
+        // Skip the lock when both the local batch bound and the worst-case
+        // shared-count uncertainty make the outcome unambiguous.
+        if abs_s64(local0.wrapping_add(amount)) <= batch as i64
+            && ((amount > 0
+                && core::ptr::read_volatile(core::ptr::addr_of!((*fbc).count))
+                    .wrapping_add(unknown)
+                    <= limit)
+                || (amount < 0
+                    && core::ptr::read_volatile(core::ptr::addr_of!((*fbc).count))
+                        .wrapping_sub(unknown)
+                        >= limit))
+        {
+            this_cpu_add_i32(counters, amount as i32);
+            local_irq_restore(flags);
+            return true;
+        }
+
+        let lock = core::ptr::addr_of_mut!((*fbc).lock);
+        bindings::_raw_spin_lock(lock);
+        let mut count = core::ptr::read_volatile(core::ptr::addr_of!((*fbc).count))
+            .wrapping_add(amount);
+        let initial_count = count;
+        let mut good = false;
+        let mut reject = false;
+
+        if amount > 0 {
+            if count.wrapping_sub(unknown) > limit {
+                reject = true;
+            } else if count.wrapping_add(unknown) <= limit {
+                good = true;
+            }
+        } else {
+            if count.wrapping_add(unknown) < limit {
+                reject = true;
+            } else if count.wrapping_sub(unknown) >= limit {
+                good = true;
+            }
+        }
+
+        if !reject && !good {
+            let mask = online_or_dying_mask();
+            let mut cpu = 0u32;
+            while cpu < NR_CPUS_C {
+                if (mask & ((1 as c_ulong) << cpu)) != 0 {
+                    let value = core::ptr::read_volatile(per_cpu_ptr_i32(counters, cpu));
+                    count = count.wrapping_add(value as i64);
+                }
+                cpu = cpu.wrapping_add(1);
+            }
+            if amount > 0 {
+                if count > limit {
+                    reject = true;
+                }
+            } else if count < limit {
+                reject = true;
+            }
+            if !reject {
+                good = true;
+            }
+        }
+
+        if good {
+            let local = this_cpu_read_i32(counters) as i64;
+            let updated = initial_count.wrapping_add(local);
+            core::ptr::write_volatile(core::ptr::addr_of_mut!((*fbc).count), updated);
+            this_cpu_sub_i32(counters, local as i32);
+        }
+
+        bindings::_raw_spin_unlock(lock);
+        local_irq_restore(flags);
+        good
+    }
+}
+
+/// Upstream module_init body: register dynamic-online and fixed-dead cpuhp
+/// states.  WARN_ON conditions are evaluated but diagnostics compile away.
+#[inline(never)]
+#[link_section = ".init.text"]
+#[export_name = "percpu_counter_startup"]
+unsafe extern "C" fn percpu_counter_startup() -> c_int {
+    // SAFETY: initcall context; string data is static and callback pointers
+    // have the exact cpuhp ABI signatures.
+    unsafe {
+        let names = core::ptr::addr_of!(CPUHP_NAME_DATA).cast::<c_char>();
+        let ret = bindings::__cpuhp_setup_state(
+            CPUHP_AP_ONLINE_DYN_C,
+            names,
+            true,
+            Some(compute_batch_value),
+            None,
+            false,
+        );
+        let _warn_condition = ret < 0;
+        let ret = bindings::__cpuhp_setup_state(
+            CPUHP_PERCPU_CNT_DEAD_C,
+            names.add(0x16),
+            false,
+            None,
+            Some(percpu_counter_cpu_dead),
+            false,
+        );
+        let _warn_condition = ret < 0;
+    }
+    0
+}
+
+// Upstream module_init(percpu_counter_startup): one 32-bit PC-relative record
+// in .initcall6.init.  The exact local label name is part of oracle metadata.
+core::arch::global_asm!(
+    ".section \".initcall6.init\", \"a\"",
+    "__initcall__kmod_percpu_counter__242_407_percpu_counter_startup6:",
+    ".long 0",
+    ".reloc 0x0,R_X86_64_PC32,.init.text+0x0",
+    ".previous",
+);
+
+// Upstream plain export order:
+//   percpu_counter_set, percpu_counter_add_batch, percpu_counter_sync,
+//   __percpu_counter_sum, __percpu_counter_init_many,
+//   percpu_counter_destroy_many, percpu_counter_batch,
+//   __percpu_counter_compare.
+// A single assembly item preserves record order exactly.  These records are
+// linkage metadata, not translated control flow.
+#[cfg(target_pointer_width = "64")]
+core::arch::global_asm!(
+    ".section \".export_symbol\", \"a\"",
+    "__export_symbol_percpu_counter_set:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad percpu_counter_set",
+    "__export_symbol_percpu_counter_add_batch:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad percpu_counter_add_batch",
+    "__export_symbol_percpu_counter_sync:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad percpu_counter_sync",
+    "__export_symbol___percpu_counter_sum:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad __percpu_counter_sum",
+    "__export_symbol___percpu_counter_init_many:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad __percpu_counter_init_many",
+    "__export_symbol_percpu_counter_destroy_many:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad percpu_counter_destroy_many",
+    "__export_symbol_percpu_counter_batch:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad percpu_counter_batch",
+    "__export_symbol___percpu_counter_compare:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 8", ".quad __percpu_counter_compare",
+    ".previous",
+);
+
+#[cfg(not(target_pointer_width = "64"))]
+core::arch::global_asm!(
+    ".section \".export_symbol\", \"a\"",
+    "__export_symbol_percpu_counter_set:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long percpu_counter_set",
+    "__export_symbol_percpu_counter_add_batch:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long percpu_counter_add_batch",
+    "__export_symbol_percpu_counter_sync:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long percpu_counter_sync",
+    "__export_symbol___percpu_counter_sum:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long __percpu_counter_sum",
+    "__export_symbol___percpu_counter_init_many:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long __percpu_counter_init_many",
+    "__export_symbol_percpu_counter_destroy_many:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long percpu_counter_destroy_many",
+    "__export_symbol_percpu_counter_batch:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long percpu_counter_batch",
+    "__export_symbol___percpu_counter_compare:", ".asciz \"\"", ".ascii \"\\0\"", ".balign 4", ".long __percpu_counter_compare",
+    ".previous",
 );

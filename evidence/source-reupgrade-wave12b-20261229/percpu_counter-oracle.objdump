@@ -1,0 +1,490 @@
+
+/home/nixon/kernel-build-env/build/lib/percpu_counter.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <compute_batch_value>:
+   0:	endbr64
+   4:	mov    0x0(%rip),%eax        # a <compute_batch_value+0xa>	6: R_X86_64_PC32	__num_online_cpus-0x4
+   a:	mov    $0x20,%edx
+   f:	add    %eax,%eax
+  11:	cmp    %edx,%eax
+  13:	cmovl  %edx,%eax
+  16:	mov    %eax,0x0(%rip)        # 1c <compute_batch_value+0x1c>	18: R_X86_64_PC32	percpu_counter_batch-0x4
+  1c:	xor    %eax,%eax
+  1e:	ret
+  1f:	nop
+
+0000000000000020 <percpu_counter_cpu_dead>:
+  20:	endbr64
+  24:	push   %rbp
+  25:	mov    %edi,%ebp
+  27:	push   %rbx
+  28:	mov    %ebp,%edi
+  2a:	call   0 <compute_batch_value>
+  2f:	mov    $0x0,%rdi	32: R_X86_64_32S	.bss
+  36:	call   3b <percpu_counter_cpu_dead+0x1b>	37: R_X86_64_PLT32	_raw_spin_lock_irq-0x4
+  3b:	mov    0x0(%rip),%rax        # 42 <percpu_counter_cpu_dead+0x22>	3e: R_X86_64_PC32	.data-0x4
+  42:	lea    -0x10(%rax),%rbx
+  46:	lea    0x10(%rbx),%rax
+  4a:	cmp    $0x0,%rax	4c: R_X86_64_32S	.data
+  50:	je     83 <percpu_counter_cpu_dead+0x63>
+  52:	mov    %rbx,%rdi
+  55:	call   5a <percpu_counter_cpu_dead+0x3a>	56: R_X86_64_PLT32	_raw_spin_lock-0x4
+  5a:	mov    0x20(%rbx),%rax
+  5e:	mov    %rbx,%rdi
+  61:	add    0x0(,%rbp,8),%rax	65: R_X86_64_32S	__per_cpu_offset
+  69:	movslq (%rax),%rdx
+  6c:	add    %rdx,0x8(%rbx)
+  70:	xor    %edx,%edx
+  72:	mov    %edx,(%rax)
+  74:	call   79 <percpu_counter_cpu_dead+0x59>	75: R_X86_64_PLT32	_raw_spin_unlock-0x4
+  79:	mov    0x10(%rbx),%rbx
+  7d:	sub    $0x10,%rbx
+  81:	jmp    46 <percpu_counter_cpu_dead+0x26>
+  83:	mov    $0x0,%rdi	86: R_X86_64_32S	.bss
+  8a:	call   8f <percpu_counter_cpu_dead+0x6f>	8b: R_X86_64_PLT32	_raw_spin_unlock_irq-0x4
+  8f:	xor    %eax,%eax
+  91:	pop    %rbx
+  92:	pop    %rbp
+  93:	ret
+  94:	data16 cs nopw 0x0(%rax,%rax,1)
+  9f:	nop
+
+00000000000000a0 <percpu_counter_sync>:
+  a0:	endbr64
+  a4:	push   %rax
+  a5:	mov    %rdi,(%rsp)
+  a9:	call   ae <percpu_counter_sync+0xe>	aa: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+  ae:	mov    (%rsp),%rdi
+  b2:	mov    %rax,%rsi
+  b5:	mov    0x20(%rdi),%rax
+  b9:	movslq %gs:(%rax),%rcx
+  bd:	add    %rcx,0x8(%rdi)
+  c1:	mov    %rcx,%rdx
+  c4:	neg    %edx
+  c6:	add    %edx,%gs:(%rax)
+  c9:	pop    %rdx
+  ca:	jmp    cf <percpu_counter_sync+0x2f>	cb: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+  cf:	nop
+
+00000000000000d0 <percpu_counter_set>:
+  d0:	endbr64
+  d4:	push   %rbp
+  d5:	mov    %rsi,%rbp
+  d8:	push   %rbx
+  d9:	mov    %rdi,%rbx
+  dc:	call   e1 <percpu_counter_set+0x11>	dd: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+  e1:	xor    %ecx,%ecx
+  e3:	mov    %rax,%rsi
+  e6:	or     $0xffffffffffffffff,%rax
+  ea:	mov    %rax,%rdx
+  ed:	shl    %cl,%rdx
+  f0:	mov    0x0(%rip),%rcx        # f7 <percpu_counter_set+0x27>	f3: R_X86_64_PC32	__cpu_possible_mask-0x4
+  f7:	and    %rdx,%rcx
+  fa:	and    $0x3,%ecx
+  fd:	jne    10d <percpu_counter_set+0x3d>
+  ff:	mov    %rbp,0x8(%rbx)
+ 103:	mov    %rbx,%rdi
+ 106:	pop    %rbx
+ 107:	pop    %rbp
+ 108:	jmp    10d <percpu_counter_set+0x3d>	109: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+ 10d:	tzcnt  %rcx,%rcx
+ 112:	cmp    $0x1,%ecx
+ 115:	ja     ff <percpu_counter_set+0x2f>
+ 117:	movslq %ecx,%rdi
+ 11a:	xor    %r8d,%r8d
+ 11d:	inc    %ecx
+ 11f:	mov    0x20(%rbx),%rdx
+ 123:	mov    0x0(,%rdi,8),%rdi	127: R_X86_64_32S	__per_cpu_offset
+ 12b:	mov    %r8d,(%rdi,%rdx,1)
+ 12f:	movslq %ecx,%rdx
+ 132:	cmp    $0x1,%rdx
+ 136:	jbe    ea <percpu_counter_set+0x1a>
+ 138:	jmp    ff <percpu_counter_set+0x2f>
+ 13a:	nopw   0x0(%rax,%rax,1)
+
+0000000000000140 <__percpu_counter_sum>:
+ 140:	endbr64
+ 144:	push   %rbp
+ 145:	push   %rbx
+ 146:	mov    %rdi,%rbx
+ 149:	call   14e <__percpu_counter_sum+0xe>	14a: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+ 14e:	mov    0x8(%rbx),%rbp
+ 152:	xor    %ecx,%ecx
+ 154:	or     $0xffffffffffffffff,%rdi
+ 158:	mov    0x0(%rip),%rdx        # 15f <__percpu_counter_sum+0x1f>	15b: R_X86_64_PC32	__cpu_online_mask-0x4
+ 15f:	mov    %rax,%rsi
+ 162:	or     0x0(%rip),%rdx        # 169 <__percpu_counter_sum+0x29>	165: R_X86_64_PC32	__cpu_dying_mask-0x4
+ 169:	mov    %rdi,%rax
+ 16c:	shl    %cl,%rax
+ 16f:	mov    %rax,%rcx
+ 172:	and    %rdx,%rcx
+ 175:	and    $0x3,%ecx
+ 178:	je     1a5 <__percpu_counter_sum+0x65>
+ 17a:	tzcnt  %rcx,%rcx
+ 17f:	cmp    $0x1,%ecx
+ 182:	ja     1a5 <__percpu_counter_sum+0x65>
+ 184:	movslq %ecx,%r8
+ 187:	mov    0x20(%rbx),%rax
+ 18b:	inc    %ecx
+ 18d:	mov    0x0(,%r8,8),%r8	191: R_X86_64_32S	__per_cpu_offset
+ 195:	movslq (%r8,%rax,1),%rax
+ 199:	add    %rax,%rbp
+ 19c:	movslq %ecx,%rax
+ 19f:	cmp    $0x1,%rax
+ 1a3:	jbe    169 <__percpu_counter_sum+0x29>
+ 1a5:	mov    %rbx,%rdi
+ 1a8:	call   1ad <__percpu_counter_sum+0x6d>	1a9: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+ 1ad:	mov    %rbp,%rax
+ 1b0:	pop    %rbx
+ 1b1:	pop    %rbp
+ 1b2:	ret
+ 1b3:	data16 cs nopw 0x0(%rax,%rax,1)
+ 1be:	xchg   %ax,%ax
+
+00000000000001c0 <__percpu_counter_compare>:
+ 1c0:	endbr64
+ 1c4:	push   %rbx
+ 1c5:	mov    %rsi,%rbx
+ 1c8:	mov    0x8(%rdi),%rsi
+ 1cc:	mov    0x0(%rip),%eax        # 1d2 <__percpu_counter_compare+0x12>	1ce: R_X86_64_PC32	__num_online_cpus-0x4
+ 1d2:	mov    %rsi,%rcx
+ 1d5:	sub    %rbx,%rcx
+ 1d8:	imul   %eax,%edx
+ 1db:	mov    %rcx,%rax
+ 1de:	neg    %rax
+ 1e1:	cmovs  %rcx,%rax
+ 1e5:	cmp    %rax,%rdx
+ 1e8:	jge    1f9 <__percpu_counter_compare+0x39>
+ 1ea:	or     $0xffffffff,%eax
+ 1ed:	cmp    %rsi,%rbx
+ 1f0:	jge    20b <__percpu_counter_compare+0x4b>
+ 1f2:	mov    $0x1,%eax
+ 1f7:	jmp    20b <__percpu_counter_compare+0x4b>
+ 1f9:	call   1fe <__percpu_counter_compare+0x3e>	1fa: R_X86_64_PLT32	__percpu_counter_sum-0x4
+ 1fe:	cmp    %rax,%rbx
+ 201:	jl     1f2 <__percpu_counter_compare+0x32>
+ 203:	setg   %al
+ 206:	movzbl %al,%eax
+ 209:	neg    %eax
+ 20b:	pop    %rbx
+ 20c:	ret
+ 20d:	nopl   (%rax)
+
+0000000000000210 <__percpu_counter_init_many>:
+ 210:	endbr64
+ 214:	push   %r13
+ 216:	mov    %rsi,%r13
+ 219:	mov    $0x4,%esi
+ 21e:	push   %r12
+ 220:	push   %rbp
+ 221:	mov    %ecx,%ebp
+ 223:	mov    %edx,%ecx
+ 225:	xor    %edx,%edx
+ 227:	push   %rbx
+ 228:	mov    %rdi,%rbx
+ 22b:	lea    0x0(,%rbp,4),%rdi
+ 233:	call   238 <__percpu_counter_init_many+0x28>	234: R_X86_64_PLT32	pcpu_alloc_noprof-0x4
+ 238:	test   %rax,%rax
+ 23b:	je     247 <__percpu_counter_init_many+0x37>
+ 23d:	mov    %rbp,%r12
+ 240:	mov    %rbx,%rdx
+ 243:	xor    %ecx,%ecx
+ 245:	jmp    257 <__percpu_counter_init_many+0x47>
+ 247:	xor    %edi,%edi
+ 249:	mov    $0xfffffff4,%eax
+ 24e:	mov    %rdi,0x20(%rbx)
+ 252:	jmp    2e9 <__percpu_counter_init_many+0xd9>
+ 257:	cmp    %r12d,%ecx
+ 25a:	je     280 <__percpu_counter_init_many+0x70>
+ 25c:	xor    %esi,%esi
+ 25e:	mov    %rax,0x20(%rdx)
+ 262:	inc    %ecx
+ 264:	add    $0x4,%rax
+ 268:	mov    %esi,(%rdx)
+ 26a:	lea    0x10(%rdx),%rsi
+ 26e:	add    $0x28,%rdx
+ 272:	mov    %rsi,-0x18(%rdx)
+ 276:	mov    %r13,-0x20(%rdx)
+ 27a:	mov    %rsi,-0x10(%rdx)
+ 27e:	jmp    257 <__percpu_counter_init_many+0x47>
+ 280:	imul   $0x28,%rbp,%rbp
+ 284:	mov    $0x0,%rdi	287: R_X86_64_32S	.bss
+ 28b:	add    $0x10,%rbx
+ 28f:	call   294 <__percpu_counter_init_many+0x84>	290: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+ 294:	mov    %rax,%r12
+ 297:	add    %rbx,%rbp
+ 29a:	cmp    %rbp,%rbx
+ 29d:	je     2d8 <__percpu_counter_init_many+0xc8>
+ 29f:	mov    0x0(%rip),%r13        # 2a6 <__percpu_counter_init_many+0x96>	2a2: R_X86_64_PC32	.data-0x4
+ 2a6:	mov    $0x0,%rsi	2a9: R_X86_64_32S	.data
+ 2ad:	mov    %rbx,%rdi
+ 2b0:	mov    %r13,%rdx
+ 2b3:	call   2b8 <__percpu_counter_init_many+0xa8>	2b4: R_X86_64_PLT32	__list_add_valid_or_report-0x4
+ 2b8:	test   %al,%al
+ 2ba:	je     2d2 <__percpu_counter_init_many+0xc2>
+ 2bc:	mov    %rbx,0x8(%r13)
+ 2c0:	mov    %r13,(%rbx)
+ 2c3:	movq   $0x0,0x8(%rbx)	2c7: R_X86_64_32S	.data
+ 2cb:	mov    %rbx,0x0(%rip)        # 2d2 <__percpu_counter_init_many+0xc2>	2ce: R_X86_64_PC32	.data-0x4
+ 2d2:	add    $0x28,%rbx
+ 2d6:	jmp    29a <__percpu_counter_init_many+0x8a>
+ 2d8:	mov    %r12,%rsi
+ 2db:	mov    $0x0,%rdi	2de: R_X86_64_32S	.bss
+ 2e2:	call   2e7 <__percpu_counter_init_many+0xd7>	2e3: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+ 2e7:	xor    %eax,%eax
+ 2e9:	pop    %rbx
+ 2ea:	pop    %rbp
+ 2eb:	pop    %r12
+ 2ed:	pop    %r13
+ 2ef:	ret
+
+00000000000002f0 <percpu_counter_add_batch>:
+ 2f0:	endbr64
+ 2f4:	push   %rbp
+ 2f5:	movslq %edx,%rdx
+ 2f8:	mov    %rsi,%rbp
+ 2fb:	push   %rbx
+ 2fc:	mov    0x20(%rdi),%rax
+ 300:	mov    %rdi,%rbx
+ 303:	movslq %gs:(%rax),%rcx
+ 307:	lea    (%rcx,%rbp,1),%rsi
+ 30b:	mov    %rsi,%rax
+ 30e:	neg    %rax
+ 311:	cmovs  %rsi,%rax
+ 315:	cmp    %rax,%rdx
+ 318:	jg     346 <percpu_counter_add_batch+0x56>
+ 31a:	mov    %rbx,%rdi
+ 31d:	call   322 <percpu_counter_add_batch+0x32>	31e: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+ 322:	mov    %rbx,%rdi
+ 325:	mov    %rax,%rsi
+ 328:	mov    0x20(%rbx),%rax
+ 32c:	movslq %gs:(%rax),%rcx
+ 330:	mov    %rcx,%rdx
+ 333:	add    %rbp,%rcx
+ 336:	add    %rcx,0x8(%rbx)
+ 33a:	neg    %edx
+ 33c:	add    %edx,%gs:(%rax)
+ 33f:	pop    %rbx
+ 340:	pop    %rbp
+ 341:	jmp    346 <percpu_counter_add_batch+0x56>	342: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+ 346:	mov    0x20(%rbx),%rsi
+ 34a:	lea    (%rcx,%rbp,1),%edi
+ 34d:	mov    %ecx,%eax
+ 34f:	cmpxchg %edi,%gs:(%rsi)
+ 353:	je     368 <percpu_counter_add_batch+0x78>
+ 355:	mov    $0xffffffff,%esi
+ 35a:	mov    %eax,%eax
+ 35c:	shl    $0x20,%rsi
+ 360:	and    %rsi,%rcx
+ 363:	or     %rax,%rcx
+ 366:	jmp    307 <percpu_counter_add_batch+0x17>
+ 368:	pop    %rbx
+ 369:	pop    %rbp
+ 36a:	ret
+ 36b:	nopl   0x0(%rax,%rax,1)
+
+0000000000000370 <percpu_counter_destroy_many>:
+ 370:	endbr64
+ 374:	test   %rdi,%rdi
+ 377:	je     433 <percpu_counter_destroy_many+0xc3>
+ 37d:	push   %r15
+ 37f:	push   %r14
+ 381:	push   %r13
+ 383:	push   %r12
+ 385:	push   %rbp
+ 386:	push   %rbx
+ 387:	cmpq   $0x0,0x20(%rdi)
+ 38c:	mov    %rdi,%rbx
+ 38f:	je     428 <percpu_counter_destroy_many+0xb8>
+ 395:	mov    $0x0,%rdi	398: R_X86_64_32S	.bss
+ 39c:	mov    %esi,%r12d
+ 39f:	lea    0x10(%rbx),%rbp
+ 3a3:	movabs $0xdead000000000100,%r15
+ 3ad:	call   3b2 <percpu_counter_destroy_many+0x42>	3ae: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+ 3b2:	mov    %rax,%r13
+ 3b5:	mov    %r12d,%eax
+ 3b8:	imul   $0x28,%rax,%rax
+ 3bc:	lea    0x10(%rbx,%rax,1),%r14
+ 3c1:	cmp    %r14,%rbp
+ 3c4:	je     3f9 <percpu_counter_destroy_many+0x89>
+ 3c6:	mov    %rbp,%rdi
+ 3c9:	call   3ce <percpu_counter_destroy_many+0x5e>	3ca: R_X86_64_PLT32	__list_del_entry_valid_or_report-0x4
+ 3ce:	test   %al,%al
+ 3d0:	je     3e1 <percpu_counter_destroy_many+0x71>
+ 3d2:	mov    0x0(%rbp),%rdx
+ 3d6:	mov    0x8(%rbp),%rax
+ 3da:	mov    %rax,0x8(%rdx)
+ 3de:	mov    %rdx,(%rax)
+ 3e1:	movabs $0xdead000000000122,%rax
+ 3eb:	mov    %r15,0x0(%rbp)
+ 3ef:	add    $0x28,%rbp
+ 3f3:	mov    %rax,-0x20(%rbp)
+ 3f7:	jmp    3c1 <percpu_counter_destroy_many+0x51>
+ 3f9:	mov    %r13,%rsi
+ 3fc:	mov    $0x0,%rdi	3ff: R_X86_64_32S	.bss
+ 403:	call   408 <percpu_counter_destroy_many+0x98>	404: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+ 408:	mov    0x20(%rbx),%rdi
+ 40c:	call   411 <percpu_counter_destroy_many+0xa1>	40d: R_X86_64_PLT32	free_percpu-0x4
+ 411:	xor    %eax,%eax
+ 413:	cmp    %r12d,%eax
+ 416:	jae    428 <percpu_counter_destroy_many+0xb8>
+ 418:	imul   $0x28,%rax,%rdx
+ 41c:	xor    %ecx,%ecx
+ 41e:	inc    %rax
+ 421:	mov    %rcx,0x20(%rbx,%rdx,1)
+ 426:	jmp    413 <percpu_counter_destroy_many+0xa3>
+ 428:	pop    %rbx
+ 429:	pop    %rbp
+ 42a:	pop    %r12
+ 42c:	pop    %r13
+ 42e:	pop    %r14
+ 430:	pop    %r15
+ 432:	ret
+ 433:	ret
+ 434:	data16 cs nopw 0x0(%rax,%rax,1)
+ 43f:	nop
+
+0000000000000440 <__percpu_counter_limited_add>:
+ 440:	endbr64
+ 444:	push   %r15
+ 446:	push   %r14
+ 448:	push   %r13
+ 44a:	push   %r12
+ 44c:	push   %rbp
+ 44d:	push   %rbx
+ 44e:	test   %rdx,%rdx
+ 451:	je     599 <__percpu_counter_limited_add+0x159>
+ 457:	mov    %rdi,%rbp
+ 45a:	mov    %rsi,%r12
+ 45d:	mov    %rdx,%r14
+ 460:	pushf
+ 461:	pop    %rbx
+ 462:	cli
+ 463:	mov    0x20(%rdi),%rdx
+ 467:	mov    0x0(%rip),%r13d        # 46e <__percpu_counter_limited_add+0x2e>	46a: R_X86_64_PC32	__num_online_cpus-0x4
+ 46e:	movslq %gs:(%rdx),%rax
+ 472:	imul   %ecx,%r13d
+ 476:	movslq %ecx,%rcx
+ 479:	add    %r14,%rax
+ 47c:	mov    %rax,%rsi
+ 47f:	neg    %rsi
+ 482:	cmovns %rsi,%rax
+ 486:	cmp    %rax,%rcx
+ 489:	jl     4ba <__percpu_counter_limited_add+0x7a>
+ 48b:	mov    0x8(%rdi),%rax
+ 48f:	test   %r14,%r14
+ 492:	jle    49e <__percpu_counter_limited_add+0x5e>
+ 494:	add    %r13,%rax
+ 497:	cmp    %r12,%rax
+ 49a:	jg     4ba <__percpu_counter_limited_add+0x7a>
+ 49c:	jmp    4a6 <__percpu_counter_limited_add+0x66>
+ 49e:	sub    %r13,%rax
+ 4a1:	cmp    %r12,%rax
+ 4a4:	jl     4ba <__percpu_counter_limited_add+0x7a>
+ 4a6:	add    %r14d,%gs:(%rdx)
+ 4aa:	bt     $0x9,%ebx
+ 4ae:	jae    599 <__percpu_counter_limited_add+0x159>
+ 4b4:	sti
+ 4b5:	jmp    599 <__percpu_counter_limited_add+0x159>
+ 4ba:	mov    %rbp,%rdi
+ 4bd:	call   4c2 <__percpu_counter_limited_add+0x82>	4be: R_X86_64_PLT32	_raw_spin_lock-0x4
+ 4c2:	mov    0x8(%rbp),%rax
+ 4c6:	add    %r14,%rax
+ 4c9:	test   %r14,%r14
+ 4cc:	jle    505 <__percpu_counter_limited_add+0xc5>
+ 4ce:	mov    %rax,%rdx
+ 4d1:	xor    %r15d,%r15d
+ 4d4:	sub    %r13,%rdx
+ 4d7:	cmp    %r12,%rdx
+ 4da:	jg     588 <__percpu_counter_limited_add+0x148>
+ 4e0:	add    %rax,%r13
+ 4e3:	cmp    %r12,%r13
+ 4e6:	jle    56e <__percpu_counter_limited_add+0x12e>
+ 4ec:	mov    0x0(%rip),%rdi        # 4f3 <__percpu_counter_limited_add+0xb3>	4ef: R_X86_64_PC32	__cpu_online_mask-0x4
+ 4f3:	mov    %rax,%rsi
+ 4f6:	xor    %ecx,%ecx
+ 4f8:	or     $0xffffffffffffffff,%r8
+ 4fc:	or     0x0(%rip),%rdi        # 503 <__percpu_counter_limited_add+0xc3>	4ff: R_X86_64_PC32	__cpu_dying_mask-0x4
+ 503:	jmp    549 <__percpu_counter_limited_add+0x109>
+ 505:	lea    (%rax,%r13,1),%rdx
+ 509:	xor    %r15d,%r15d
+ 50c:	cmp    %r12,%rdx
+ 50f:	jl     588 <__percpu_counter_limited_add+0x148>
+ 511:	mov    %rax,%rdx
+ 514:	sub    %r13,%rdx
+ 517:	cmp    %r12,%rdx
+ 51a:	jge    56e <__percpu_counter_limited_add+0x12e>
+ 51c:	jmp    4ec <__percpu_counter_limited_add+0xac>
+ 51e:	tzcnt  %rcx,%rcx
+ 523:	cmp    $0x1,%ecx
+ 526:	ja     55a <__percpu_counter_limited_add+0x11a>
+ 528:	movslq %ecx,%r9
+ 52b:	mov    0x20(%rbp),%rdx
+ 52f:	inc    %ecx
+ 531:	mov    0x0(,%r9,8),%r9	535: R_X86_64_32S	__per_cpu_offset
+ 539:	movslq (%r9,%rdx,1),%rdx
+ 53d:	add    %rdx,%rsi
+ 540:	movslq %ecx,%rdx
+ 543:	cmp    $0x1,%rdx
+ 547:	ja     55a <__percpu_counter_limited_add+0x11a>
+ 549:	mov    %r8,%rdx
+ 54c:	shl    %cl,%rdx
+ 54f:	mov    %rdx,%rcx
+ 552:	and    %rdi,%rcx
+ 555:	and    $0x3,%ecx
+ 558:	jne    51e <__percpu_counter_limited_add+0xde>
+ 55a:	xor    %r15d,%r15d
+ 55d:	test   %r14,%r14
+ 560:	jle    569 <__percpu_counter_limited_add+0x129>
+ 562:	cmp    %rsi,%r12
+ 565:	jge    56e <__percpu_counter_limited_add+0x12e>
+ 567:	jmp    588 <__percpu_counter_limited_add+0x148>
+ 569:	cmp    %rsi,%r12
+ 56c:	jg     588 <__percpu_counter_limited_add+0x148>
+ 56e:	mov    0x20(%rbp),%rcx
+ 572:	mov    $0x1,%r15b
+ 575:	movslq %gs:(%rcx),%rsi
+ 579:	mov    %rsi,%rdx
+ 57c:	add    %rsi,%rax
+ 57f:	mov    %rax,0x8(%rbp)
+ 583:	neg    %edx
+ 585:	add    %edx,%gs:(%rcx)
+ 588:	mov    %rbp,%rdi
+ 58b:	call   590 <__percpu_counter_limited_add+0x150>	58c: R_X86_64_PLT32	_raw_spin_unlock-0x4
+ 590:	bt     $0x9,%ebx
+ 594:	jae    59c <__percpu_counter_limited_add+0x15c>
+ 596:	sti
+ 597:	jmp    59c <__percpu_counter_limited_add+0x15c>
+ 599:	mov    $0x1,%r15b
+ 59c:	pop    %rbx
+ 59d:	mov    %r15d,%eax
+ 5a0:	pop    %rbp
+ 5a1:	pop    %r12
+ 5a3:	pop    %r13
+ 5a5:	pop    %r14
+ 5a7:	pop    %r15
+ 5a9:	ret
+
+Disassembly of section .init.text:
+
+0000000000000000 <percpu_counter_startup>:
+   0:	endbr64
+   4:	xor    %r9d,%r9d
+   7:	xor    %r8d,%r8d
+   a:	mov    $0x1,%edx
+   f:	mov    $0xbf,%edi
+  14:	mov    $0x0,%rcx	17: R_X86_64_32S	.text
+  1b:	mov    $0x0,%rsi	1e: R_X86_64_32S	.rodata.str1.1
+  22:	call   27 <percpu_counter_startup+0x27>	23: R_X86_64_PLT32	__cpuhp_setup_state-0x4
+  27:	xor    %r9d,%r9d
+  2a:	xor    %ecx,%ecx
+  2c:	xor    %edx,%edx
+  2e:	mov    $0x0,%r8	31: R_X86_64_32S	.text+0x20
+  35:	mov    $0x0,%rsi	38: R_X86_64_32S	.rodata.str1.1+0x16
+  3c:	mov    $0x1c,%edi
+  41:	call   46 <percpu_counter_startup+0x46>	42: R_X86_64_PLT32	__cpuhp_setup_state-0x4
+  46:	xor    %eax,%eax
+  48:	ret

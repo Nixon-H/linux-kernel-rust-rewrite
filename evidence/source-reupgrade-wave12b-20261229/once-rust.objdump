@@ -1,0 +1,130 @@
+
+/tmp/wave12b-once-compile/once.c.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <__do_once_done>:
+   0:	endbr64
+   4:	push   %r14
+   6:	push   %rbx
+   7:	push   %rax
+   8:	mov    %rcx,%rbx
+   b:	mov    %rsi,%r14
+   e:	movb   $0x1,(%rdi)
+  11:	mov    (%rdx),%rsi
+  14:	mov    $0x0,%rdi	17: R_X86_64_32S	.bss+0x18
+  1b:	call   20 <__do_once_done+0x20>	1c: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+  20:	mov    %r14,%rdi
+  23:	mov    %rbx,%rsi
+  26:	add    $0x8,%rsp
+  2a:	pop    %rbx
+  2b:	pop    %r14
+  2d:	jmp    32 <__do_once_sleepable_done>	2e: R_X86_64_PLT32	once_disable_jump-0x4
+
+0000000000000032 <__do_once_sleepable_done>:
+  32:	endbr64
+  36:	push   %r14
+  38:	push   %rbx
+  39:	push   %rax
+  3a:	mov    %rdx,%rbx
+  3d:	mov    %rsi,%r14
+  40:	movb   $0x1,(%rdi)
+  43:	mov    $0x0,%rdi	46: R_X86_64_32S	.bss
+  4a:	call   4f <__do_once_sleepable_done+0x1d>	4b: R_X86_64_PLT32	mutex_unlock-0x4
+  4f:	mov    %r14,%rdi
+  52:	mov    %rbx,%rsi
+  55:	add    $0x8,%rsp
+  59:	pop    %rbx
+  5a:	pop    %r14
+  5c:	jmp    61 <__do_once_sleepable_start>	5d: R_X86_64_PLT32	once_disable_jump-0x4
+
+0000000000000061 <__do_once_sleepable_start>:
+  61:	endbr64
+  65:	push   %rbx
+  66:	mov    %rdi,%rbx
+  69:	mov    $0x0,%rdi	6c: R_X86_64_32S	.bss
+  70:	call   75 <__do_once_sleepable_start+0x14>	71: R_X86_64_PLT32	mutex_lock-0x4
+  75:	mov    (%rbx),%bl
+  77:	cmp    $0x1,%bl
+  7a:	jne    88 <__do_once_sleepable_start+0x27>
+  7c:	mov    $0x0,%rdi	7f: R_X86_64_32S	.bss
+  83:	call   88 <__do_once_sleepable_start+0x27>	84: R_X86_64_PLT32	mutex_unlock-0x4
+  88:	xor    $0x1,%bl
+  8b:	mov    %ebx,%eax
+  8d:	pop    %rbx
+  8e:	ret
+
+000000000000008f <__do_once_start>:
+  8f:	endbr64
+  93:	push   %r14
+  95:	push   %rbx
+  96:	push   %rax
+  97:	mov    %rsi,%rbx
+  9a:	mov    %rdi,%r14
+  9d:	mov    $0x0,%rdi	a0: R_X86_64_32S	.bss+0x18
+  a4:	call   a9 <__do_once_start+0x1a>	a5: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+  a9:	mov    %rax,(%rbx)
+  ac:	mov    (%r14),%bl
+  af:	cmp    $0x1,%bl
+  b2:	jne    c3 <__do_once_start+0x34>
+  b4:	mov    $0x0,%rdi	b7: R_X86_64_32S	.bss+0x18
+  bb:	mov    %rax,%rsi
+  be:	call   c3 <__do_once_start+0x34>	bf: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+  c3:	xor    $0x1,%bl
+  c6:	mov    %ebx,%eax
+  c8:	add    $0x8,%rsp
+  cc:	pop    %rbx
+  cd:	pop    %r14
+  cf:	ret
+
+00000000000000d0 <once_deferred>:
+  d0:	endbr64
+  d4:	push   %rax
+  d5:	mov    0x20(%rdi),%rax
+  d9:	cmpl   $0x0,(%rax)
+  dc:	jle    f5 <once_deferred+0x25>
+  de:	mov    (%rax),%ecx
+  e0:	cmp    $0x1,%ecx
+  e3:	jne    ed <once_deferred+0x1d>
+  e5:	movl   $0x0,(%rax)
+  eb:	jmp    ef <once_deferred+0x1f>
+  ed:	mov    (%rax),%eax
+  ef:	pop    %rax
+  f0:	jmp    f5 <once_deferred+0x25>	f1: R_X86_64_PLT32	kfree-0x4
+  f5:	ud2
+  f7:	ud2
+
+00000000000000f9 <once_disable_jump>:
+  f9:	endbr64
+  fd:	push   %r14
+  ff:	push   %rbx
+ 100:	push   %rax
+ 101:	mov    %rsi,%rbx
+ 104:	mov    %rdi,%r14
+ 107:	mov    0x0(%rip),%rdi        # 10e <once_disable_jump+0x15>	10a: R_X86_64_PC32	kmalloc_caches+0x2c
+ 10e:	mov    $0x30,%edx
+ 113:	mov    $0x820,%esi
+ 118:	call   11d <once_disable_jump+0x24>	119: R_X86_64_PLT32	__kmalloc_cache_noprof-0x4
+ 11d:	test   %rax,%rax
+ 120:	je     169 <once_disable_jump+0x70>
+ 122:	movabs $0xfffffffe00000,%rcx
+ 12c:	mov    %rcx,(%rax)
+ 12f:	mov    %rax,%rcx
+ 132:	add    $0x8,%rcx
+ 136:	mov    %rcx,0x8(%rax)
+ 13a:	mov    %rcx,0x10(%rax)
+ 13e:	movq   $0x0,0x18(%rax)	142: R_X86_64_32S	once_deferred
+ 146:	mov    %r14,0x20(%rax)
+ 14a:	mov    %rbx,0x28(%rax)
+ 14e:	mov    0x0(%rip),%rsi        # 155 <once_disable_jump+0x5c>	151: R_X86_64_PC32	system_percpu_wq-0x4
+ 155:	mov    $0x2,%edi
+ 15a:	mov    %rax,%rdx
+ 15d:	add    $0x8,%rsp
+ 161:	pop    %rbx
+ 162:	pop    %r14
+ 164:	jmp    169 <once_disable_jump+0x70>	165: R_X86_64_PLT32	queue_work_on-0x4
+ 169:	add    $0x8,%rsp
+ 16d:	pop    %rbx
+ 16e:	pop    %r14
+ 170:	ret
