@@ -1,0 +1,8 @@
+export metadata comparison: oracle .export_symbol versus integrated Rust .export_symbol
+byte-identical: yes
+relocation-list-identical: yes
+414783c761bbb2c6e83979eb2b8928f3e3a2ba856aea28869bb2041735350409  evidence/source-reupgrade-wave17a-20261231/export-sections/oracle.export_symbol.bin
+414783c761bbb2c6e83979eb2b8928f3e3a2ba856aea28869bb2041735350409  evidence/source-reupgrade-wave17a-20261231/export-sections/rust.export_symbol.bin
+record-count: 32
+section-size: 552 bytes
+special-record: iov_iter_restore uses the 48-byte EXPORT_SYMBOL_FOR_MODULES slot at 0x1f8..0x207, shifting extract_pages/extract_bvecs relocation slots to 0x210/0x220

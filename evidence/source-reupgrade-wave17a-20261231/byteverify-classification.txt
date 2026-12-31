@@ -1,0 +1,74 @@
+wave-17a byteverify representation classification — lib/iov_iter.c
+
+Strict byteverify result: FAIL, as expected for an independently compiled LLVM
+source-level implementation.  The complete machine-readable issue list in
+byteverify.json is:
+
+  diff:.altinstr_replacement(118vs57)
+  diff:.altinstructions(476vs238)
+  missing:.discard.addressable
+  diff:.discard.annotate_data(272vs136)
+  diff:.text(16109vs10506)
+  diff:__ex_table(144vs84)
+  diff:runtime_ptr_USER_PTR_MAX(28vs36)
+  reloc:271vs228
+
+Every class is compiler-representation divergence, not a semantic substitute
+and not reuse/missing reuse of an oracle payload:
+
+1. Iteration inlining shape
+
+GCC compiles the header-defined iterate_and_advance machinery as large
+monolithic expansions inside the exported copy/zero entry points.  The Rust
+implementation uses explicit crate-internal type-specific iteration functions
+and step function pointers because stable Rust cannot reproduce GCC's exact
+always-inline cloning profitability decisions.  This is the dominant .text
+size difference (16,109 oracle bytes versus 10,506 Rust bytes) and also
+changes .text relocation spelling/counts (66 oracle versus 119 Rust).  The
+extra Rust text relocations are exact-name extern/oracle-local calls in shared
+routines that GCC folds into inlined section-relative arithmetic.  Interface
+comparison proves that no extern surface was lost or added.
+
+2. Duplicated usercopy metadata versus shared usercopy routines
+
+Because GCC duplicates the inlined usercopy windows into each monolithic
+caller, the oracle has more alternative records and exception-table records:
+.altinstructions 476 bytes/68 relocations versus 238/34, alt replacement 118
+bytes/8 relocations versus 57/3, and __ex_table 144 bytes (12 x 12-byte
+records) versus 84 bytes (7 records).  The Rust port centralizes the same
+SMAP/LFENCE/rep-copy windows in shared primitive routines.  The instructions
+and EX_TYPE_UACCESS=3 record format are deliberately emitted in the machine
+component; only their caller-duplication multiplicity differs.  Runtime proof
+comes from the byte-identical host transcripts and the 17/17 kernel KUnit
+suite, including all kernel-backed types and ubuf extraction.
+
+3. runtime_const patch-site multiplicity
+
+runtime_ptr_USER_PTR_MAX is 28 bytes/7 patch sites in the oracle and 36
+bytes/9 patch sites in Rust.  This is another consequence of sharing versus
+inlining __access_ok/mask_user_address.  The immediate placeholder, section
+name, and patch-record meaning are the same.  In the host harness both
+validation copies receive the same boot-equivalent immediate patch to
+0x00007ffffffff000 before execution.
+
+4. Dead compiler metadata
+
+.discard.addressable (256 bytes plus 32 relocations) is absent in Rust, and
+.discard.annotate_data is 272 bytes/34 relocations in the oracle versus
+136/17 in Rust.  These sections are discarded by the linker and describe
+GCC/LLVM annotation spellings; they are not live kernel payload.  Their
+absence/size difference does not alter linked behavior.  The live export
+section is the positive metadata evidence and is byte-identical (552 bytes,
+sha256 414783c761bbb2c6e83979eb2b8928f3e3a2ba856aea28869bb2041735350409)
+with the same ordered 32 R_X86_64_64 relocation targets.
+
+5. Export metadata exactness despite strict byteverify failure
+
+The strict verifier correctly does not report .export_symbol as different:
+both sections are exactly 552 bytes.  Independent manual comparison shows the
+section images byte-identical and all 32 relocations identical in order,
+offset, type, and target, including the 48-byte EXPORT_SYMBOL_FOR_MODULES
+record for iov_iter_restore.  Thus the byteverify FAIL is fully accounted for
+by compiler representation/inlining/metadata spelling.  It is not evidence
+of a copied oracle object, a semantic shortcut, a missing export, or a helper
+shim.

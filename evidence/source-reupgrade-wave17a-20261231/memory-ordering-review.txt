@@ -1,0 +1,134 @@
+wave-17a memory-ordering and synchronization review — lib/iov_iter.c
+
+Scope and machine model
+
+This review covers the genuine modular Rust implementation in
+kernel-rust/lib/iov_iter.c.rs and its five components for the active x86-64
+Linux 7.3.7 configuration: SMP, NR_CPUS=2, tree RCU with preempt-disable
+read-side composition, DEBUG_LIST enabled but BUG/WARN diagnostic generation
+inactive, no PREEMPT/PREEMPT_RCU, no highmem, no hugetlb, no zone-device, no
+CONFIG_COMPAT, no usercopy fault injection, and 4 KiB pages.  x86 TSO and the
+exact LOCKed/per-cpu/user-access machine operations are therefore part of the
+required behavior.  This is an implementation ordering review, not a formal
+weak-memory proof.
+
+1. User-memory access windows and speculation ordering
+
+copy_to_user_iter(), copy_from_user_iter(), zero_to_user_iter(), and the two
+iovec-array copy routines are implemented in kernel-rust/lib/iov_iter_copy.rs
+(lines 28-190) and kernel-rust/lib/iov_iter_machine.rs (lines 228-470).  The
+SMAP window is the upstream stac/copy/clac order.  stac and clac are empty
+legacy instruction windows with .altinstructions records for feature
+X86_FEATURE_SMAP (9*32+20, 0x134), exactly as in the oracle composition.  The
+copy_iovec paths additionally contain the LFENCE alternative after stac.  The
+rep movsb/rep stosb bodies carry inverse-FSRM/FSRS alternatives, and each
+protected instruction carries a 12-byte EX_TYPE_UACCESS=3 __ex_table record
+whose fault fixup is the next-order label.  No fence, stac/clac, or exception
+edge was added or removed; only caller inlining multiplicity differs from GCC.
+
+The access range test is wrapping unsigned arithmetic identical to x86
+__access_ok: sum=ptr+size must not wrap and must be <= the runtime-patched
+USER_PTR_MAX.  copy-from-user uses the x86 mask_user_address composition
+because can_do_masked_user_access is constant true.  Fault recovery is real
+kernel exception control flow, not a Rust panic or helper.  Host negative
+vectors cover high-address and wraparound rejection after both validation
+objects receive the same boot-equivalent USER_PTR_MAX patch.  Actual invalid
+user-page fault recovery cannot be executed in ring 3 because host Linux does
+not consume kernel __ex_table records; that is an explicit harness scope
+limit.  In-kernel valid user copies and ubuf extraction are covered by the
+17/17 KUnit suite.
+
+2. RCU and XArray traversal ordering
+
+XArray pagecache iteration in kernel-rust/lib/iov_iter_copy.rs lines 400-463
+uses xas_find/xas_next_entry under the real RCU read-side composition.  In
+this non-PREEMPT_RCU config __rcu_read_lock is one non-LOCKed per-CPU qword
+increment of __preempt_count and __rcu_read_unlock is the matching decrement
+plus the upstream conditional preempt_schedule_thunk edge
+(kernel-rust/lib/iov_iter_machine.rs lines 476-498).  These are the exact
+oracle entry compositions; they are not mutexes or helper shims.
+
+xa_head(), xa_entry(), xas_reload(), and xas_next_entry() in
+kernel-rust/lib/iov_iter_machine.rs lines 1052-1160 perform volatile
+single-copy qword reads of xarray heads and slots.  xas_retry resets the
+xa_node to XAS_RESTART exactly.  Multiorder sibling entries are decoded by a
+second volatile slot load.  On x86 these single-copy volatile loads plus the
+extern xarray implementation's publication discipline are the same ordering
+composition used by the C header inline expansion.  The port does not use an
+opaque byte copy or non-atomic tearing representation for xarray slots.
+
+3. Reference-count atomics
+
+folio_get() in kernel-rust/lib/iov_iter_machine.rs lines 986-997 is one
+`lock incl` on the exact refcount dword at struct page offset 0x34.  The
+slab and large-kmalloc negative gates preserve upstream get_page behavior.
+Extraction and population paths therefore publish no extra or weakened
+reference ordering.  unpin_user_page remains an extern lifetime operation;
+the port does not reimplement pin ownership.  Host transcripts record matched
+reference counts for user, kvec, bvec, folioq-chain, and xarray extraction.
+
+4. pagefault_disable/enable ordering
+
+copy_folio_from_iter_atomic() in kernel-rust/lib/iov_iter_copy.rs lines
+817-849 wraps each atomic copy-from-iter step in pagefault_disable() and
+pagefault_enable(), exactly as upstream.  The machine implementation at lines
+514-543 increments or decrements current->pagefault_disabled at the
+compile-time-verified offset 0x79c.  Disable performs the increment before
+the compiler barrier; enable performs the compiler barrier before the
+decrement.  current itself is read through x86's %gs const_current_task
+composition.  This preserves upstream's ordering of the atomic copy relative
+to page-fault state.  The host final transcript verifies that the controlled
+pagefault-disabled cell returns to zero.
+
+5. Kernel-backed memory copies are data movement, not publication primitives
+
+kvec, bvec, folioq, xarray, and discard iteration use rep movsb/rep stosb or
+extern nocache/flushcache/machine-check copy implementations.  These copies
+are not independently synchronization operations in upstream iov_iter either;
+their ordering relative to unrelated memory is not strengthened here.  Kmap
+is direct-map arithmetic in the no-highmem config and kunmap is empty.  The
+folio/page address conversions use vmemmap/page_offset arithmetic and compound
+head volatile qword composition as in the kernel headers.  No caching or
+copying of page pointers across the iteration step changes lifetime ownership.
+
+6. Folio-queue and bvec traversal
+
+Folio-queue slot/order/next/prev accesses use the exact physical layout asserted
+at compile time in kernel-rust/lib/iov_iter.c.rs lines 43-63.  These are ordinary
+single-copy scalar accesses, matching the upstream client-owned queue contract.
+The implementation does not turn folioq into a lock-free producer/consumer
+structure; none exists upstream.  Bvec page/len/offset fields are likewise read
+as plain scalar fields.  Iterator advance/revert state mutation is confined to
+the caller-owned iov_iter and is not a cross-CPU publication protocol.
+
+7. Allocation and teardown ordering
+
+want_pages_array(), dup_iter(), and import_iovec() allocate through the exact
+extern __kvmalloc_node_noprof/__kmalloc_noprof/kmemdup_array interfaces and
+free through kvfree/kfree.  User iovecs are fully copied and validated before
+the iterator is initialized and before the allocated/fast-array ownership
+result is written back.  get_pages/extraction fills the caller-visible page
+array before advancing the iterator and returning the extracted byte count.
+Failure paths free an internally allocated page array before returning the
+error, matching upstream lifetime order.  No allocation is published before
+its required content/ownership state is written.
+
+8. Positive evidence and scope limits
+
+The ordering-sensitive states are positively exercised by the 131-line
+oracle-co-linked exact-machine-code transcript: xarray copy/extraction over a
+sparse array, folioq traversal across a fully populated 31-slot chain
+boundary, user pinning/extraction, pagefault counter restoration, allocation
+counts, and final preempt-count restoration all match byte-for-byte in five
+repetitions.  The integrated kernel additionally passes the upstream
+kunit_iov_iter 17/17 suite, including xarray/folioq copies, extraction, and
+sg conversion, followed by quick SMP2 stress and the mandatory 240-second
+SMP2 soak with zero anomalies.
+
+The host matrix is deterministic and does not independently create timing
+races.  Ring 3 cannot test real kernel extable fault recovery or SMAP ring-0
+semantics.  No claim is made for PREEMPT_RT, alternate RCU flavors, highmem,
+hugetlb, zone-device pgmap heterogeneity, CONFIG_COMPAT runtime execution,
+non-x86 architectures, formal weak-memory correctness, or performance parity.
+Confidence rests on the preserved machine compositions, exact oracle/Rust
+state transcripts, upstream in-kernel tests, and SMP runtime execution.

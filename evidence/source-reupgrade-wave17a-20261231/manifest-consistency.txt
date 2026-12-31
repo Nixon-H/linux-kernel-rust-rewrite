@@ -1,0 +1,143 @@
+wave-17a manifest/consistency audit — lib/iov_iter
+
+PASS manifest paradigm object-level count is 437
+PASS manifest paradigm source-level count is 289
+PASS manifest byte-exact validation rows are 435
+PASS manifest source-level-genuine tier rows are 272
+PASS iov_iter exactly one integrated manifest row
+PASS iov_iter manifest kind c_source
+PASS iov_iter manifest paradigm source-level-rust
+PASS iov_iter manifest tier source-level-genuine
+PASS iov_iter tier upgrade date
+PASS iov_iter validation level exact
+PASS iov_iter manifest hash matches canonical crate root
+PASS iov_iter manifest has five component file rows
+PASS iov_iter manifest component hash exact: iov_iter_machine.rs
+PASS iov_iter component integrated path exact: iov_iter_machine.rs
+PASS iov_iter migration-tree component byte identity: iov_iter_machine.rs
+PASS iov_iter manifest component hash exact: iov_iter_core.rs
+PASS iov_iter component integrated path exact: iov_iter_core.rs
+PASS iov_iter migration-tree component byte identity: iov_iter_core.rs
+PASS iov_iter manifest component hash exact: iov_iter_copy.rs
+PASS iov_iter component integrated path exact: iov_iter_copy.rs
+PASS iov_iter migration-tree component byte identity: iov_iter_copy.rs
+PASS iov_iter manifest component hash exact: iov_iter_import.rs
+PASS iov_iter component integrated path exact: iov_iter_import.rs
+PASS iov_iter migration-tree component byte identity: iov_iter_import.rs
+PASS iov_iter manifest component hash exact: iov_iter_extract.rs
+PASS iov_iter component integrated path exact: iov_iter_extract.rs
+PASS iov_iter migration-tree component byte identity: iov_iter_extract.rs
+PASS iov_iter migration-tree crate-root byte identity
+PASS iov_iter pristine source deleted from migration tree
+PASS pretranscription artifact hash preserved
+PASS archived upstream copy matches pristine source
+PASS iov_iter integrated object exists
+PASS integrated object hash exact
+PASS iov_iter.c.rs canonical source zero rust_helper code references
+PASS iov_iter.c.rs canonical source zero embedded binary/source payload macros
+PASS iov_iter_machine.rs canonical source zero rust_helper code references
+PASS iov_iter_machine.rs canonical source zero embedded binary/source payload macros
+PASS iov_iter_core.rs canonical source zero rust_helper code references
+PASS iov_iter_core.rs canonical source zero embedded binary/source payload macros
+PASS iov_iter_copy.rs canonical source zero rust_helper code references
+PASS iov_iter_copy.rs canonical source zero embedded binary/source payload macros
+PASS iov_iter_import.rs canonical source zero rust_helper code references
+PASS iov_iter_import.rs canonical source zero embedded binary/source payload macros
+PASS iov_iter_extract.rs canonical source zero rust_helper code references
+PASS iov_iter_extract.rs canonical source zero embedded binary/source payload macros
+PASS iov_iter integrated object zero rust_helper references
+PASS iov_iter integrated object zero panic helper references
+PASS iov_iter oracle-local binding lowercase: __access_ok
+PASS iov_iter oracle-local binding lowercase: __iov_iter_get_pages_alloc
+PASS iov_iter oracle-local binding lowercase: __rcu_read_lock
+PASS iov_iter oracle-local binding lowercase: __rcu_read_unlock
+PASS iov_iter oracle-local binding lowercase: copy_compat_iovec_from_user
+PASS iov_iter oracle-local binding lowercase: copy_iovec_from_user
+PASS iov_iter oracle-local binding lowercase: first_iovec_segment
+PASS iov_iter oracle-local binding lowercase: folio_address
+PASS iov_iter oracle-local binding lowercase: folio_size
+PASS iov_iter oracle-local binding lowercase: kmap_local_page
+PASS iov_iter oracle-local binding lowercase: page_copy_sane
+PASS iov_iter oracle-local binding lowercase: want_pages_array
+PASS iov_iter oracle-local binding lowercase: xas_next
+PASS iov_iter oracle-local binding lowercase: xas_reload
+PASS iov_iter build localization list exists
+PASS iov_iter localization list covers exact locals
+PASS interface-iov_iter-integrated.json exact interface MATCH
+PASS interface-iov_iter-standalone.json exact interface MATCH
+PASS compressed oracle transcript decompresses to recorded hash
+PASS differential transcript is 133 lines
+PASS differential diff is empty
+PASS differential summary has 133-line five-repeat stable verdict
+PASS differential summary covers 31-slot chain-boundary
+PASS differential summary covers xarray hole-boundary
+PASS differential summary covers negative access_ok high/wrap rejection vectors
+PASS differential summary covers order-1 large-folio atomic copy
+PASS five differential repetitions byte-identical
+PASS runtime-const validation-copy patching disclosed
+PASS 32-record export metadata exact including module namespace
+PASS export section shape recorded in integrated sections
+PASS strict byteverify expected representation-only failure classes
+PASS byteverify representation adjudication present
+PASS memory-ordering review covers X86_FEATURE_SMAP
+PASS memory-ordering review covers single-copy volatile loads
+PASS memory-ordering review covers `lock incl`
+PASS memory-ordering review covers pagefault_disable()
+PASS memory-ordering review covers RCU read-side composition
+PASS population boot canonical zero-failure KUnit population
+PASS boot iov_iter upstream KUnit evidence: # Subtest: iov_iter
+PASS boot iov_iter upstream KUnit evidence: # iov_iter: pass:17 fail:0 skip:0 total:17
+PASS boot iov_iter upstream KUnit evidence: ok 9 iov_kunit_extract_pages_kvec
+PASS boot iov_iter upstream KUnit evidence: ok 12 iov_kunit_extract_pages_xarray
+PASS boot iov_iter upstream KUnit evidence: ok 17 iov_kunit_iter_to_sg_ubuf
+PASS quick stress PASS with two activated cpus
+PASS quick ten stress passes zero failures
+PASS quick canonical KUnit population
+PASS quick zero kernel anomaly lines
+PASS soak stress PASS with two activated cpus
+PASS soak two tests passed zero failed
+PASS soak canonical KUnit population
+PASS soak zero kernel anomaly lines
+PASS unshortened 240-second soak present
+PASS mixedsoak zero errors and PASS
+PASS completion matrix integrated count 272
+PASS completion matrix transcription count 433
+PASS completion matrix paradigm split updated
+PASS completion matrix wave17a evidence sentence
+PASS completion matrix historical row split updated
+PASS completion matrix iov_iter row differential result
+PASS implementation log wave17a section
+PASS implementation log differential result
+PASS implementation log soak result
+PASS evidence file present: audit-adjudication.txt
+PASS evidence file present: audit_wave17a_consistency.py
+PASS evidence file present: byteverify-classification.txt
+PASS evidence file present: byteverify.json
+PASS evidence file present: compile-iov_iter.log
+PASS evidence file present: differential-summary.txt
+PASS evidence file present: differential-oracle.out.gz
+PASS evidence file present: differential.diff
+PASS evidence file present: export-metadata-compare.txt
+PASS evidence file present: harness-object-hashes.txt
+PASS evidence file present: integrated-object-provenance.txt
+PASS evidence file present: integrate-meta.txt
+PASS evidence file present: integrated-sections.txt
+PASS evidence file present: interface-iov_iter-integrated.json
+PASS evidence file present: interface-iov_iter-standalone.json
+PASS evidence file present: kernel-build.log
+PASS evidence file present: memory-ordering-review.txt
+PASS evidence file present: oracle-and-pretranscription-hashes.txt
+PASS evidence file present: pretranscription-iov_iter.c.rs
+PASS evidence file present: run_iov_iter_differential.sh
+PASS evidence file present: iov_iter_differential.c
+PASS evidence file present: upstream-iov_iter.c
+PASS evidence file present: runtime/wave17a-boot-final.audit
+PASS evidence file present: runtime/wave17a-boot-final.log
+PASS evidence file present: runtime/wave17a-stress-quick-runner.txt
+PASS evidence file present: runtime/wave17a-stress-quick.stress.log
+PASS evidence file present: runtime/wave17a-stress-soak240-runner.txt
+PASS evidence file present: runtime/wave17a-stress-soak240.stress.log
+PASS evidence file present: evidence-index.txt
+PASS evidence file present: evidence-hashes.txt
+
+wave17a_consistency checks=139 failures=0

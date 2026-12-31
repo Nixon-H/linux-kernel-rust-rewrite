@@ -8711,3 +8711,189 @@ Wave-cost observations:
   teardown work underneath.
 
 Full compact evidence is in `evidence/source-reupgrade-wave16a-20261231/`.
+
+## 2026-12-31 — Wave-17a source-level re-upgrade: `lib/iov_iter` (user/kernel iterator and extraction lane)
+
+### Scope, inheritance assessment, and census result
+
+`kernel-rust/lib/iov_iter.c.rs` has been converted from the inherited
+object-level byte-exact transcription into a genuine modular source-level Rust
+implementation of the complete active Linux 7.3.7 x86-64 `lib/iov_iter.c`
+translation unit.  The inherited artifact was not trusted: it is preserved as
+`pretranscription-iov_iter.c.rs` with sha256
+`76a328ec812394d6cf13a07ea286d9f5d92bff171ab1461c26351d5d9fcba5c4`, and the
+pristine upstream source is archived as `upstream-iov_iter.c`.  The finished
+implementation is 4,073 lines organized as a 107-line crate root plus explicit
+`iov_iter_machine`, `iov_iter_core`, `iov_iter_copy`, `iov_iter_import`, and
+`iov_iter_extract` components.  It implements constructors, fault-in helpers,
+advance/revert, alignment/gap/single-segment/npages queries, duplication and
+restore, all UBUF/IOVEC/KVEC/BVEC/FOLIOQ/XARRAY/DISCARD iteration engines,
+copy/zero/nocache/flushcache/machine-check variants, page/folio copy helpers,
+user iovec/ubuf import, legacy get-pages operations, pinning/extraction, and
+bvec conversion.  It contains no `rust_helper_*` edge, kernel-C fallback,
+compatibility wrapper, dummy iterator, bytecode/ELF/machine-code payload,
+panic path, or object-level transcription blob.
+
+The semantic integrated census is now **272 genuine source-level
+implementation artifacts** (**266** production-only excluding the six KUnit
+framework units), **433 integrated explicit byte-exact transcription
+artifacts**, and unchanged residual classes totaling 726 integrated artifacts
+exactly.  The manifest has **435** remaining `byte-exact-transcription` rows;
+the paradigm-bearing split is **437 object-level / 289 source-level**.  Legacy
+tier accounting is 272 `source-level-genuine` plus the separate objpool
+composition row.  In the historical matrix's 171 non-test implementation rows
+the split is now **64 transcription-converted / 107 source-level** because
+`lib/iov_iter.c` was part of that population.
+
+The canonical crate-root sha256 is
+`63c8191efc65beb8d5eda862ef6863de05bceb72fd6d0a1f35f9b289c641d752`; the five
+sibling component hashes are recorded in `integrated-object-provenance.txt` and
+the manifest `component_files` schema.  All six migration-tree files are
+byte-identical to the canonical artifacts.
+
+### Implementation and interface closure
+
+The machine component explicitly implements the active x86 contracts that
+stable Rust cannot express as ordinary Rust: runtime-const `USER_PTR_MAX`,
+`__access_ok`, masked user addresses, SMAP stac/clac and LFENCE alternatives,
+`rep movsb`/`rep stosb` usercopy engines with 12-byte `EX_TYPE_UACCESS=3`
+records, the two iovec-array copy routines and their exception fixups,
+non-PREEMPT_RCU preempt-count entry points, current-task pagefault disable,
+direct-map/vmemmap arithmetic, folio/compound-page representation, exact
+folio-queue layout access, and XArray volatile slot traversal.  Iterator state
+machines and policy remain Rust in the core/copy/import/extract components.
+Hardware division is explicit where Rust division would introduce panic edges
+absent from C; wrapping arithmetic mirrors unsigned kernel arithmetic.
+
+Standalone and integrated oracle-interface comparisons are exact MATCHes with
+no missing/extra semantic undefined symbols, no binding mismatches, and no
+shim contamination (`interface-iov_iter-standalone.json`,
+`interface-iov_iter-integrated.json`).  The integrated undefined surface is the
+same 29 raw symbols as the oracle — 27 semantic externs plus
+`const_current_task` and `__preempt_count` — and fourteen oracle-local helpers
+are localized lowercase by `rust-localize/iov_iter_rust.list`.  Export
+metadata is exact: the 32-record `.export_symbol` section is 552 bytes and
+byte-identical sha256
+`414783c761bbb2c6e83979eb2b8928f3e3a2ba856aea28869bb2041735350409`, with all
+ordered `R_X86_64_64` relocation targets matching.  Twenty-six records are
+plain, five are GPL, and `iov_iter_restore` uses the exact 48-byte
+`EXPORT_SYMBOL_FOR_MODULES` namespace record for
+`module:vmw_vsock_virtio_transport_common`.  The final integrated object is
+`lib/iov_iter_rust.o` sha256
+`ea87232373f109b092771be26e61c30705d634a04e3c571efbbe88be6c28c375`.
+Panic/rust-helper scans are empty.
+
+### Differential and memory-ordering evidence
+
+The host differential harness (`iov_iter_differential.c`,
+`run_iov_iter_differential.sh`) links the GCC oracle and genuine Rust object
+separately with the same controlled extern environment: deterministic direct
+map/vmemmap/page storage, vmalloc mapping, user memory, allocation/free event
+accounting, GUP/pin/refcount behavior, a sparse shift-zero XArray model, and
+preempt/current-task storage.  The only validation-copy byte patching is the
+same boot-equivalent `USER_PTR_MAX` immediate patch applied to both objects
+(from the upstream placeholder to `0x00007ffffffff000`); no implementation
+control-flow instruction is rewritten, and these objects contain no CLI/STI
+instructions.  SMAP alternatives remain object metadata because ring 3 does
+not kernel-patch them.
+
+The final oracle and Rust transcripts are **byte-identical 133-line
+transcripts, zero diff bytes, both executables rc 0**, sha256
+`83f9c3e6c64795779c5ae403f41f821279fcfd3682b6d33c4ec57758122fe96a`.  Five
+consecutive repetitions reproduced the same hash and verdict
+(`differential-summary.txt`, compressed transcript
+`differential-oracle.out.gz`).  Coverage includes constructors and queries;
+kvec/bvec/fully chained folioq/xarray copies in both directions; ubuf/iovec
+user copies; nocache/flushcache/machine-check variants; user zeroing;
+page/folio helpers including nofault and an order-1 large-folio atomic copy;
+fast and allocated `import_iovec`; `import_ubuf`; `dup_iter`; legacy GUP/pin
+operations; user/kvec/bvec extraction; folioq extraction across a fully
+populated 31-slot chain boundary; xarray extraction at a hole boundary;
+`extract_bvecs`; negative access_ok high-address and wrap vectors;
+advance/revert/save-restore; allocator/extern-call accounting; and final
+preempt/pagefault restoration.
+
+`memory-ordering-review.txt` adjudicates the usercopy SMAP/LFENCE/exception
+windows, runtime-const range behavior, RCU/preempt composition, volatile
+XArray loads, LOCKed folio reference increments, pagefault ordering, data
+movement versus publication, folioq/bvec ownership, allocation initialization,
+and the deterministic-host scope limit.
+
+### Representation and byteverify adjudication
+
+Strict byteverify was run as a representation classifier rather than the
+correctness gate.  It FAILs only for independently compiled representation
+classes: alternative/replacement duplication differences, absent dead
+`.discard.addressable`, `.text` 16,109 versus 10,506 bytes, `__ex_table` 144
+versus 84, runtime-const patch-site multiplicity 28 versus 36 bytes, and 271
+versus 228 relocations.  `byteverify-classification.txt` accounts for all
+eight reported classes as GCC monolithic inlining versus Rust shared-routine
+representation plus dead compiler metadata spelling.  The live export section
+is byte-identical and all 32 export relocations match exactly; byte equality
+of independently compiled GCC/LLVM text is not the semantic gate.
+
+### Integrated build, boot, and stress validation
+
+The full localized kernel build completed rc 0 and produced bzImage sha256
+`ec204fbc8097d1807e1aabbe3d5f36f24cf873277d7e590809197741ec88073e`
+(`kernel-build.log`, `integrated-object-provenance.txt`).  The standalone
+compile is explicitly clean (`compile-iov_iter.log`).  The only visible
+integrated-build diagnostic is the known unrelated objtool `.ibt_endbr_seal`
+message.
+
+Final population boot validation passed with both initramfs markers, 88
+top-level KUnit suites, **651 pass / 0 fail / 7 skip / 658 total**, and zero
+panic, BUG, WARNING, Oops, not-ok, Call Trace, RIP, or general-protection
+patterns (`runtime/wave17a-boot-final.audit`).  The unmodified upstream
+`kunit_iov_iter` suite passed **17/17**: copies to/from kvec, bvec, folioq,
+and xarray; extraction for all four kernel-backed types; and iter-to-sg for
+kvec, bvec, folioq, xarray, and ubuf.  The simple boot `qemu_rc=124` is the
+normal baseline-harness timeout after completion.
+
+Quick two-CPU stress validation passed rc 0 in 33 seconds
+(`runtime/wave17a-stress-quick-runner.txt`): 11 tests started, 10 unique tests
+passed, four baseline environment-dependent skips, zero failures, two
+activated CPUs, canonical 88/651/0/7/658 KUnit population, clean shutdown,
+and zero kernel-anomaly lines.
+
+The mandatory unshortened 240-second two-CPU soak passed rc 0 in 268 seconds
+end-to-end (`runtime/wave17a-stress-soak240-runner.txt`): two tests started
+and passed, zero failures, canonical KUnit population, clean shutdown, zero
+kernel-anomaly lines, `duration_s=240`, `elapsed_ms=240002`, errors=0,
+14,847,851 mmap operations, 1,675,558 file operations, 3,785,344 syscall
+operations, 13,655,640 scheduler increments, 55,379 forks, and 2,768 pipe
+rounds.
+
+### Scope caveats and cost observations
+
+Validation is x86-64 active-config plus oracle-co-linked exact-machine-code
+host evidence, final-image upstream KUnit evidence, quick SMP2 stress, and the
+mandatory SMP2 soak.  The active configuration has SMP, tree RCU, 4 KiB
+pages, no highmem/hugetlb/zone-device/CONFIG_COMPAT/PREEMPT_RT, no usercopy
+fault injection, and built-in TEST_IOV_ITER.  Non-x86 architectures,
+alternate configs, more than two CPUs, formal weak-memory proof, broad
+production workload diversity, compat-runtime execution, and performance
+parity are outside the per-file claim.  Ring 3 negative tests validate access
+range rejection, but cannot consume kernel exception-table fixups for a real
+invalid user page; that limitation is explicit rather than hidden.
+
+Wave-cost observations:
+
+- iov_iter is a central copy/extraction primitive whose correctness depends
+  on architecture usercopy metadata as much as on iterator state machines;
+  source-level conversion had to emit exact alternatives, runtime-const patch
+  records, and exception-table records rather than hide them behind helpers;
+- the GCC oracle monolithically inlines most header iteration machinery while
+  LLVM benefits from explicit shared Rust routines.  Byte-level representation
+  differences are therefore expected and required independent execution
+  evidence rather than cosmetic section comparison;
+- the host harness initially exposed only canonicalization artifacts in raw
+  host pointers/alignment bits, not implementation divergence.  The final
+  matrix canonicalizes logical addresses and separately patches both objects'
+  runtime-constant immediates before comparing behavior;
+- fully populated folioq capacity semantics matter: chain traversal uses the
+  fixed 31-slot capacity rather than the occupancy count, so chain-crossing
+  validation requires a complete first segment exactly as real kernel users
+  construct it.
+
+Full compact evidence is in `evidence/source-reupgrade-wave17a-20261231/`.

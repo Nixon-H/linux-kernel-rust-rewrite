@@ -1,0 +1,40 @@
+integrated lib/iov_iter_rust.o section shape
+/home/nixon/kernel-build-env/build/lib/iov_iter_rust.o  :
+section                     size   addr
+.text                      10506      0
+.note.gnu.property            32      0
+.export_symbol               552      0
+.altinstructions             238      0
+.altinstr_replacement         57      0
+.discard.annotate_data       136      0
+__ex_table                    84      0
+runtime_ptr_USER_PTR_MAX      36      0
+.comment                      46      0
+.note.GNU-stack                0      0
+Total                      11687
+
+
+
+oracle lib/iov_iter.o section shape
+/home/nixon/kernel-build-env/build/lib/iov_iter.o  :
+section                     size   addr
+.text                      16109      0
+.data                          0      0
+.bss                           0      0
+.export_symbol               552      0
+runtime_ptr_USER_PTR_MAX      28      0
+.altinstructions             476      0
+.altinstr_replacement        118      0
+.discard.annotate_data       272      0
+__ex_table                   144      0
+.discard.addressable         256      0
+.comment                      32      0
+.note.GNU-stack                0      0
+.note.gnu.property            32      0
+Total                      18019
+
+
+
+export section sha256 equality
+414783c761bbb2c6e83979eb2b8928f3e3a2ba856aea28869bb2041735350409  evidence/source-reupgrade-wave17a-20261231/export-sections/oracle.export_symbol.bin
+414783c761bbb2c6e83979eb2b8928f3e3a2ba856aea28869bb2041735350409  evidence/source-reupgrade-wave17a-20261231/export-sections/rust.export_symbol.bin

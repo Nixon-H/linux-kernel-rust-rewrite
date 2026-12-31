@@ -1,0 +1,31 @@
+wave-17a evidence index — lib/iov_iter.c source re-upgrade (2026-12-31)
+
+upstream-iov_iter.c — pristine Linux 7.3.7 upstream source used for complete translation-unit analysis; byte-identical to the pristine tree copy
+pretranscription-iov_iter.c.rs — pre-conversion byte-exact object-level transcription preserved before replacement
+oracle-and-pretranscription-hashes.txt — sha256 inventory for upstream source, pretranscription artifact, oracle object, and final canonical artifact
+iov_iter-oracle.objdump / iov_iter-rust.objdump — relocation-preserving disassembly inventories used for interface/layout/machine-composition analysis
+
+compile-iov_iter.log/rc — clean standalone rustc compile result; the final object itself is preserved once in oracle-objects/iov_iter-rust-standalone.o
+interface-iov_iter-standalone.json/.stderr/.rc — standalone oracle-interface comparison, MATCH with zero contamination
+interface-iov_iter-integrated.json/.stderr/.rc — final integrated oracle-interface comparison, exact semantic undefined surface MATCH
+export-metadata-compare.txt / export-sections/*.bin — exact ordered 32-record export metadata proof: section bytes, hex rendering, offsets, relocation types/targets, license/namespace/padding bytes, including the iov_iter_restore EXPORT_SYMBOL_FOR_MODULES record
+integrated-sections.txt — integrated section shape proof including the byte-identical-size live export section
+integrate-meta.txt / integrated-object-provenance.txt / integrated-object-and-image-hashes.txt — canonical-to-migration-tree byte identity, final object/image hashes, bindings, undefined/defined surfaces, zero panic references, and final RUSTC build line
+harness-object-hashes.txt / oracle-objects/ — preserved GCC oracle and standalone Rust objects used by the reproducible host harness
+
+iov_iter_differential.c / run_iov_iter_differential.sh — oracle-co-linked exact-machine-code differential harness covering constructors/queries, kvec/bvec/folioq/xarray copies, user ubuf/iovec copies, nocache/flushcache/machine-check variants, user zeroing, page/folio helpers including nofault and order-1 large-folio atomic copy, import/dup, GUP/pin and extraction matrices, folioq 31-slot chain crossing, xarray holes, bvec conversion, negative access_ok vectors, advance/revert/restore, allocation/extern accounting, and preempt/pagefault restoration
+host-differential/README.txt / differential-summary.txt / differential-repeat.txt — final result and five-repeat stability evidence: DIFFERENTIAL_MATCH=1, byte-identical 133-line transcripts, zero diff; bulky regenerated executables/raw transcripts are intentionally unretained
+differential-oracle.out.gz / differential-oracle.out.sha256 / differential-rust.out.sha256 / differential.diff — compressed byte-identical oracle transcript, uncompressed transcript hashes for both sides, and empty diff; run_iov_iter_differential.sh regenerates raw transcripts and validation-copy executables in host-differential/
+memory-ordering-review.txt — detailed synchronization/memory-ordering adjudication for usercopy SMAP/LFENCE/extable windows, runtime-const USER_PTR_MAX, RCU/preempt and volatile XArray traversal, LOCKed reference increments, pagefault ordering, data movement versus publication, allocation/lifetime ordering, and scope limits
+audit-adjudication.txt — compact active-config/inheritance/interface/representation/runtime/non-claim adjudication
+
+byteverify-input.txt / byteverify.log/json/rc / byteverify-classification.txt — strict byteverify representation classifier output and exhaustive adjudication of independently compiled LLVM/GCC differences
+kernel-build.log/rc — final integrated kernel build rc 0 and runtime image hash ec204fbc8097d1807e1aabbe3d5f36f24cf873277d7e590809197741ec88073e
+runtime/wave17a-runtime-meta.txt — shared-lock runtime validation timestamps, final image hash, and qemu_rc interpretation
+
+runtime/wave17a-boot-final.log / .audit / .rc / wave17a-boot-driver.log — final population boot: both initramfs markers, 88 top-level KUnit suites, 651 pass / 0 fail / 7 skip / 658 total, zero kernel failure patterns, and unmodified upstream kunit_iov_iter pass:17/fail:0; qemu_rc=124 is normal baseline harness timeout after completion
+runtime/wave17a-stress-quick.log / .stress.log / -runner.txt / .rc — quick SMP2 stress PASS rc 0 in 33 seconds, two activated CPUs, 10 unique passes / 0 failures / 4 baseline skips, canonical 88/651/0/7/658 KUnit population, clean shutdown, zero anomalies
+runtime/wave17a-stress-soak240.log / .stress.log / -runner.txt / .rc — mandatory unshortened 240-second SMP2 soak PASS rc 0 in 268 seconds end-to-end, zero failures, clean shutdown, zero kernel anomalies, canonical 88/651/0/7/658 KUnit population, mixedsoak duration_s=240 elapsed_ms=240002 errors=0 with 14,847,851 mmap / 1,675,558 file / 3,785,344 syscall operations, 13,655,640 scheduler increments, 55,379 forks, and 2,768 pipe rounds
+
+audit_wave17a_consistency.py / manifest-consistency.txt — reproducible post-bookkeeping audit of manifest counts/row/component hashes, integrated-copy identity, localization/interface, differential/runtime evidence, matrix/log updates, and evidence presence
+evidence-hashes.txt — sha256 of evidence files in this directory except itself

@@ -1,0 +1,173 @@
+--- oracle undefined
+                 U const_current_task
+                 U copy_mc_to_kernel
+                 U copy_mc_to_user
+                 U copy_to_nontemporal
+                 U copy_to_user_nofault
+                 U copy_user_flushcache
+                 U fault_in_readable
+                 U fault_in_safe_writeable
+                 U get_user_pages_fast
+                 U is_vmalloc_or_module_addr
+                 U kfree
+                 U __kmalloc_noprof
+                 U kmemdup_array
+                 U kvfree
+                 U __kvmalloc_node_noprof
+                 U __memcpy_flushcache
+                 U page_offset_base
+                 U phys_base
+                 U pin_user_pages_fast
+                 U __preempt_count
+                 U preempt_schedule_thunk
+                 U rep_movs_alternative
+                 U rep_stos_alternative
+                 U unpin_user_page
+                 U vmalloc_to_page
+                 U vmemmap_base
+                 U xas_find
+                 U xas_load
+                 U __xas_next
+--- oracle symbols
+0000000000000870 0000000000000021 t __access_ok
+                 U const_current_task
+00000000000008a0 0000000000000063 t copy_compat_iovec_from_user
+00000000000014d0 000000000000049a T copy_folio_from_iter_atomic
+0000000000001020 0000000000000415 T _copy_from_iter
+0000000000002730 0000000000000441 T _copy_from_iter_flushcache
+0000000000003880 0000000000000454 T _copy_from_iter_nocache
+0000000000000910 000000000000005d t copy_iovec_from_user
+0000000000002280 00000000000004aa T _copy_mc_to_iter
+                 U copy_mc_to_kernel
+                 U copy_mc_to_user
+0000000000001440 0000000000000090 T copy_page_from_iter
+0000000000000f80 0000000000000097 T copy_page_to_iter
+0000000000001d90 00000000000004ad T copy_page_to_iter_nofault
+0000000000000b70 0000000000000409 T _copy_to_iter
+                 U copy_to_nontemporal
+                 U copy_to_user_nofault
+                 U copy_user_flushcache
+00000000000006d0 000000000000003a T dup_iter
+00000000000000c0 r __export_symbol_copy_folio_from_iter_atomic
+0000000000000050 r __export_symbol__copy_from_iter
+0000000000000070 r __export_symbol__copy_from_iter_flushcache
+0000000000000060 r __export_symbol__copy_from_iter_nocache
+0000000000000040 r __export_symbol__copy_mc_to_iter
+00000000000000a0 r __export_symbol_copy_page_from_iter
+0000000000000080 r __export_symbol_copy_page_to_iter
+0000000000000090 r __export_symbol_copy_page_to_iter_nofault
+0000000000000030 r __export_symbol__copy_to_iter
+00000000000001a0 r __export_symbol_dup_iter
+0000000000000000 r __export_symbol_fault_in_iov_iter_readable
+0000000000000010 r __export_symbol_fault_in_iov_iter_writeable
+00000000000001b0 r __export_symbol_import_iovec
+00000000000001c0 r __export_symbol_import_ubuf
+00000000000000d0 r __export_symbol_iov_iter_advance
+0000000000000150 r __export_symbol_iov_iter_alignment
+0000000000000110 r __export_symbol_iov_iter_bvec
+0000000000000140 r __export_symbol_iov_iter_discard
+0000000000000218 r __export_symbol_iov_iter_extract_bvecs
+0000000000000208 r __export_symbol_iov_iter_extract_pages
+0000000000000120 r __export_symbol_iov_iter_folio_queue
+0000000000000160 r __export_symbol_iov_iter_gap_alignment
+0000000000000170 r __export_symbol_iov_iter_get_pages2
+0000000000000180 r __export_symbol_iov_iter_get_pages_alloc2
+0000000000000020 r __export_symbol_iov_iter_init
+0000000000000100 r __export_symbol_iov_iter_kvec
+0000000000000190 r __export_symbol_iov_iter_npages
+00000000000001d0 r __export_symbol_iov_iter_restore
+00000000000000e0 r __export_symbol_iov_iter_revert
+00000000000000f0 r __export_symbol_iov_iter_single_seg_count
+0000000000000130 r __export_symbol_iov_iter_xarray
+00000000000000b0 r __export_symbol_iov_iter_zero
+0000000000000710 00000000000000a1 T fault_in_iov_iter_readable
+00000000000007c0 00000000000000a1 T fault_in_iov_iter_writeable
+                 U fault_in_readable
+                 U fault_in_safe_writeable
+00000000000009d0 0000000000000042 t first_iovec_segment
+0000000000000080 000000000000001a t folio_address
+0000000000000060 0000000000000016 t folio_size
+                 U get_user_pages_fast
+0000000000003d90 000000000000014e T __import_iovec
+0000000000003ee0 000000000000000d T import_iovec
+0000000000000970 0000000000000057 T import_ubuf
+0000000000003ce0 00000000000000a1 T iovec_from_user
+00000000000001a0 0000000000000150 T iov_iter_advance
+0000000000000350 00000000000000be T iov_iter_alignment
+0000000000000120 000000000000002b T iov_iter_bvec
+0000000000000660 000000000000001f T iov_iter_discard
+0000000000003640 000000000000023f T iov_iter_extract_bvecs
+0000000000003080 00000000000005b1 T iov_iter_extract_pages
+00000000000005e0 000000000000003d T iov_iter_folio_queue
+0000000000000410 000000000000005b T iov_iter_gap_alignment
+0000000000003010 0000000000000023 T iov_iter_get_pages2
+0000000000002b80 0000000000000487 t __iov_iter_get_pages_alloc
+0000000000003040 0000000000000038 T iov_iter_get_pages_alloc2
+00000000000000c0 0000000000000022 T iov_iter_init
+00000000000000f0 000000000000002b T iov_iter_kvec
+0000000000000470 000000000000010f T iov_iter_npages
+0000000000000150 000000000000003e T iov_iter_restore
+0000000000000a20 00000000000000db T iov_iter_revert
+00000000000002f0 0000000000000060 T iov_iter_single_seg_count
+0000000000000620 0000000000000034 T iov_iter_xarray
+0000000000001970 0000000000000415 T iov_iter_zero
+                 U is_vmalloc_or_module_addr
+                 U kfree
+                 U __kmalloc_noprof
+00000000000000a0 000000000000001a t kmap_local_page
+                 U kmemdup_array
+                 U kvfree
+                 U __kvmalloc_node_noprof
+                 U __memcpy_flushcache
+0000000000000580 0000000000000054 t page_copy_sane
+                 U page_offset_base
+                 U phys_base
+                 U pin_user_pages_fast
+                 U __preempt_count
+                 U preempt_schedule_thunk
+0000000000000000 0000000000000009 t __rcu_read_lock
+0000000000000190 0000000000000010 t __rcu_read_unlock
+                 U rep_movs_alternative
+                 U rep_stos_alternative
+0000000000000098 0000000000000008 d __UNIQUE_ID_addressable_copy_folio_from_iter_atomic_468
+00000000000000d0 0000000000000008 d __UNIQUE_ID_addressable__copy_from_iter_448
+00000000000000c0 0000000000000008 d __UNIQUE_ID_addressable__copy_from_iter_flushcache_450
+00000000000000c8 0000000000000008 d __UNIQUE_ID_addressable__copy_from_iter_nocache_449
+00000000000000d8 0000000000000008 d __UNIQUE_ID_addressable__copy_mc_to_iter_447
+00000000000000a8 0000000000000008 d __UNIQUE_ID_addressable_copy_page_from_iter_465
+00000000000000b8 0000000000000008 d __UNIQUE_ID_addressable_copy_page_to_iter_455
+00000000000000b0 0000000000000008 d __UNIQUE_ID_addressable_copy_page_to_iter_nofault_460
+00000000000000e0 0000000000000008 d __UNIQUE_ID_addressable__copy_to_iter_446
+0000000000000028 0000000000000008 d __UNIQUE_ID_addressable_dup_iter_518
+00000000000000f8 0000000000000008 d __UNIQUE_ID_addressable_fault_in_iov_iter_readable_434
+00000000000000f0 0000000000000008 d __UNIQUE_ID_addressable_fault_in_iov_iter_writeable_444
+0000000000000020 0000000000000008 d __UNIQUE_ID_addressable_import_iovec_519
+0000000000000018 0000000000000008 d __UNIQUE_ID_addressable_import_ubuf_520
+0000000000000090 0000000000000008 d __UNIQUE_ID_addressable_iov_iter_advance_469
+0000000000000050 0000000000000008 d __UNIQUE_ID_addressable_iov_iter_alignment_486
+0000000000000070 0000000000000008 d __UNIQUE_ID_addressable_iov_iter_bvec_482
+0000000000000058 0000000000000008 d __UNIQUE_ID_addressable_iov_iter_discard_485
+0000000000000000 0000000000000008 d __UNIQUE_ID_addressable_iov_iter_extract_bvecs_553
+0000000000000008 0000000000000008 d __UNIQUE_ID_addressable_iov_iter_extract_pages_544
+0000000000000068 0000000000000008 d __UNIQUE_ID_addressable_iov_iter_folio_queue_483
+0000000000000048 0000000000000008 d __UNIQUE_ID_addressable_iov_iter_gap_alignment_487
+0000000000000040 0000000000000008 d __UNIQUE_ID_addressable_iov_iter_get_pages2_500
+0000000000000038 0000000000000008 d __UNIQUE_ID_addressable_iov_iter_get_pages_alloc2_501
+00000000000000e8 0000000000000008 d __UNIQUE_ID_addressable_iov_iter_init_445
+0000000000000078 0000000000000008 d __UNIQUE_ID_addressable_iov_iter_kvec_481
+0000000000000030 0000000000000008 d __UNIQUE_ID_addressable_iov_iter_npages_517
+0000000000000010 0000000000000008 d __UNIQUE_ID_addressable_iov_iter_restore_522
+0000000000000088 0000000000000008 d __UNIQUE_ID_addressable_iov_iter_revert_470
+0000000000000080 0000000000000008 d __UNIQUE_ID_addressable_iov_iter_single_seg_count_480
+0000000000000060 0000000000000008 d __UNIQUE_ID_addressable_iov_iter_xarray_484
+00000000000000a0 0000000000000008 d __UNIQUE_ID_addressable_iov_iter_zero_466
+                 U unpin_user_page
+                 U vmalloc_to_page
+                 U vmemmap_base
+0000000000000680 0000000000000046 t want_pages_array
+                 U xas_find
+                 U xas_load
+                 U __xas_next
+0000000000002240 0000000000000035 t xas_next
+0000000000000b00 000000000000006b t xas_next_entry.constprop.0
+0000000000000010 000000000000004b t xas_reload

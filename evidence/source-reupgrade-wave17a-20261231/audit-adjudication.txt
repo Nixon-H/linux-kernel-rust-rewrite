@@ -1,0 +1,119 @@
+wave-17a audit adjudication — lib/iov_iter.c source re-upgrade
+
+ACTIVE CONFIGURATION SCOPE
+
+The validated translation unit is Linux 7.3.7 lib/iov_iter.c as compiled in
+the migration kernel: x86-64, SMP enabled, NR_CPUS=2, tree RCU with preempt
+read-side composition, 4 KiB pages, no highmem, no hugetlb, no zone-device,
+no usercopy fault injection, no object-size checking in these call paths,
+no PREEMPT/PREEMPT_RCU, no CONFIG_COMPAT, no SLAB_BUCKETS/allocation-token
+surface, and built-in CONFIG_TEST_IOV_ITER=y.  BUG/WARN diagnostic generation
+is inactive while the machine control-flow results of those macros remain
+observable.  The conversion implements this configuration exactly; it does
+not claim alternate-configuration behavior.
+
+PROVENANCE AND INHERITANCE
+
+The pre-existing artifact was an object-level byte-level transcription and
+was not trusted as implementation evidence.  It is preserved byte-for-byte as
+pretranscription-iov_iter.c.rs with sha256
+76a328ec812394d6cf13a07ea286d9f5d92bff171ab1461c26351d5d9fcba5c4.  The
+pristine upstream source is archived as upstream-iov_iter.c with sha256
+fda8b798ba60ed145b09692543c269f0e0058e85bd38f72ddd84e47740c521f8, and the
+oracle object sha256 is 12f1d1c4a99355c60d06450005d50909d6e56c3b02db1e3879562511db71f9c7.
+The replacement is a new modular source-level implementation of 4,073 Rust
+lines: a 107-line crate root plus machine, core, copy, import, and extract
+components.  It has no rust_helper edge, kernel-C fallback, compatibility
+table, panic edge, bytecode/ELF/machine payload, dummy iterator, or behavioral
+null implementation.  Assembly is limited to x86 usercopy/SMAP/exception-table,
+runtime-const, alternatives, RCU/preempt, export metadata, and hardware
+division/composition primitives; iterator logic is Rust.
+
+INTERFACE AND EXPORT METADATA
+
+Standalone and integrated oracle-interface comparisons are MATCH with no
+missing/extra semantic undefined symbols, no binding mismatch, and no shim
+contamination.  The integrated object has the same 29 raw undefined symbols
+as the oracle (27 semantic externs plus the const_current_task and
+__preempt_count machine/percpu names), and the fourteen oracle-local helpers
+are lowercase-localized by the consumed iov_iter_rust list.  The extra _RNv
+mangled crate-internal definitions are accepted compiler-scoped internals.
+The .export_symbol section is byte-identical: 32 records, 552 bytes, sha256
+414783c761bbb2c6e83979eb2b8928f3e3a2ba856aea28869bb2041735350409, with the
+same ordered R_X86_64_64 relocation targets.  Twenty-six records are plain,
+five are GPL, and iov_iter_restore uses the exact 48-byte
+EXPORT_SYMBOL_FOR_MODULES namespace record for
+module:vmw_vsock_virtio_transport_common.
+
+SEMANTIC EVIDENCE
+
+The controlling evidence is exact-machine-code differential execution, not
+compile success or API similarity.  The harness links the GCC oracle and the
+genuine Rust object separately under the same controlled extern environment
+and compares ordered state/event/content transcripts.  Final result: both
+executables exit 0, the 133-line transcripts are byte-identical, sha256
+83f9c3e6c64795779c5ae403f41f821279fcfd3682b6d33c4ec57758122fe96a, and the
+diff is empty in five consecutive repetitions.  Coverage includes constructors,
+alignment/gap/single-segment/npages queries, kvec/bvec/fully chained
+folioq/xarray copies in both directions, ubuf/iovec user copies, nocache,
+flushcache, machine-check-copy variants, user zeroing, page/folio copy helpers
+including nofault and an order-1 large-folio atomic copy, fast and allocated
+import_iovec paths, import_ubuf, dup_iter, GUP/pin legacy extraction,
+user/kvec/bvec extraction, folioq extraction across the 31-slot chain
+boundary, xarray extraction at a hole boundary, extract_bvecs, high/wrap
+negative access_ok vectors, advance/revert/save-restore, allocation/extern
+call accounting, and preempt/pagefault restoration.
+
+MEMORY ORDERING
+
+memory-ordering-review.txt adjudicates usercopy SMAP/LFENCE/exception
+windows, runtime-const USER_PTR_MAX behavior, RCU/preempt composition,
+volatile xarray slot traversal, LOCKed folio reference increments,
+pagefault_disable/enable ordering, plain data-movement copies, folioq/bvec
+ownership, allocation initialization, and scope limits.  No fence or LOCKed
+operation was strengthened or weakened.  Host execution is deterministic and
+is not a formal weak-memory proof; integrated confidence comes from preserved
+machine composition plus real in-kernel execution.
+
+REPRESENTATION
+
+Strict byteverify fails as expected for an independently compiled LLVM port:
+.altinstr_replacement 118 versus 57 bytes, .altinstructions 476 versus 238,
+missing dead .discard.addressable, .discard.annotate_data 272 versus 136,
+.text 16,109 versus 10,506, __ex_table 144 versus 84,
+runtime_ptr_USER_PTR_MAX 28 versus 36, and 271 versus 228 relocations.
+byteverify-classification.txt maps all eight classes to GCC monolithic
+inlining versus Rust shared-routine representation and dead compiler metadata
+spelling.  The live .export_symbol section is exact and is the positive
+metadata evidence.  Byteverify failure is not evidence of payload reuse or a
+semantic substitute.
+
+RUNTIME
+
+The full localized kernel build completed rc 0 and produced bzImage sha256
+ec204fbc8097d1807e1aabbe3d5f36f24cf873277d7e590809197741ec88073e.  The final
+population boot passed both initramfs markers with 88 top-level KUnit suites,
+651 pass / 0 fail / 7 skip / 658 total, zero kernel failure patterns, and
+kunit_iov_iter pass:17/fail:0 covering copy to/from kvec, bvec, folioq, and
+xarray, extraction for all four kernel-backed types, and iter-to-sg for kvec,
+bvec, folioq, xarray, and ubuf.  qemu_rc=124 for the simple boot is the normal
+baseline-harness timeout after completion.
+
+Quick SMP2 stress passed rc 0 in 33 seconds with two activated CPUs, 10 unique
+passes, zero failures, canonical 88/651/0/7/658 KUnit population, clean
+shutdown, and zero anomalies.  The mandatory unshortened 240-second SMP2 soak
+passed rc 0 in 268 seconds end-to-end with two activated CPUs, two passes,
+zero failures, canonical KUnit population, clean shutdown, zero anomalies, and
+an exact duration_s=240 mixed workload.
+
+NON-CLAIMS
+
+No claim is made for CONFIG_COMPAT runtime execution, highmem, hugetlb,
+zone-device pgmap heterogeneity, PREEMPT_RT or alternate RCU flavors,
+non-x86 architectures, more than two CPUs, lockdep/PROVE_LOCKING diagnostic
+paths, formal weak-memory proof, fault-injected user-page extable recovery in
+the host harness, broad production workload diversity, or performance parity.
+The host negative access vectors validate range rejection, but ring 3 cannot
+consume kernel exception-table fixups for a real invalid user page.  The SMP2
+soak supplies integrated runtime confidence but does not create those missing
+claims.
