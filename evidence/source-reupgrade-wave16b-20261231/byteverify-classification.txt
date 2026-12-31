@@ -1,0 +1,101 @@
+wave-16b strict-byteverify representation adjudication — lib/vsprintf.c
+
+Strict byteverify result (`byteverify.log`, `byteverify.json`):
+
+  lib/vsprintf FAIL diff:.data..read_mostly(25vs24);missing:.discard.addressable;
+  diff:.init.text(515vs530);diff:.rodata(1440vs1448);missing:.rodata.cst8;
+  diff:.rodata.str1.1(1162vs1162);diff:.text(15222vs16464);reloc:252vs410
+
+This FAIL is a compiler-representation divergence, not object-level reuse and
+not a semantic substitute.  The accounting is exhaustive; the machine-readable
+section/object facts are in `representation-comparison.txt` and
+`export-metadata-compare.txt`.
+
+1. `.discard.addressable` (120 bytes / 15 R_X86_64_64 relocations) exists only
+   in the GCC oracle.  It is link-discarded compiler export-addressability
+   metadata, not executable vsprintf logic and not part of vmlinux.  The live
+   `.export_symbol` section is 256 bytes and byte-identical in both objects;
+   all 14 export relocations have exactly the same ordered offsets, types, and
+   targets.  The init metadata sections `.init.setup` (72 bytes),
+   `.initcall4.init` (4), `.init.rodata` (52), `.init.data` (4), and
+   `.data..ro_after_init` (5) are also byte-identical.
+
+2. `.data..read_mostly` is 25 versus 24 bytes.  It contains only three
+   independent zero-initialized statics: `kptr_restrict` (4 bytes), `ptr_key`
+   (16), and `filled_random_ptr_key` (1).  GCC orders them kptr/ptr/filled and
+   leaves one trailing alignment byte; LLVM orders filled/kptr/ptr.  These are
+   separate objects with no upstream cross-object layout contract, all initial
+   bytes are zero, and all accesses are direct symbol accesses.  The same
+   independent-object ordering explanation applies to the zero-filled five-byte
+   `.data..ro_after_init` object positions even though that section's bytes are
+   identical.
+
+3. `.rodata` is 1,440 versus 1,448 bytes and `.rodata.cst8` is 24 versus 0.
+   This is object placement, ordering, and alignment, not missing data.  LLVM
+   places the three eight-byte resource specs in `.rodata` rather than a
+   separate `.rodata.cst8` section.  Every explicit upstream constant payload
+   is byte-identical: the 200-byte decimal-pair table, 1,024-byte
+   `format_decode` state lookup table, 17-byte qualifier lookup table, both
+   eight-byte default format spec structs, all three eight-byte resource spec
+   structs, and the 160-byte printf-firmware-format table.  The PFF table has
+   the same ten relocations in both objects; GCC spells spec destinations as
+   section+offset while LLVM uses direct `default_dec_spec` /
+   `default_flag_spec` symbol references, and both refer to the same semantic
+   objects.  There is no compressed, truncated, or substitute lookup table.
+
+4. `.rodata.str1.1` is exactly 1,162 bytes in both objects but differs in byte
+   order.  The section contains exactly 55 non-empty NUL-terminated strings in
+   both objects, and the sorted/multiset string inventories are exactly equal
+   with no missing or extra string.  Only compiler emission order differs.
+
+5. `.text` is 15,222 bytes in the GCC oracle and 16,464 bytes in the
+   independently compiled LLVM/Rust object; `.init.text` is 515 versus 530.
+   This is expected for genuine source-level Rust.  The difference is composed
+   of function ordering, endbr64/CFI entries, register allocation, branch
+   layout, inlining decisions, instruction scheduling, explicit exact-name
+   helper boundaries, and Rust's use of hardware division/wrapping operations
+   in place of panic-producing operators.  Representative function sizes are
+   close but not identical: `vsscanf` 1,843 versus 2,188 bytes,
+   `pointer` 1,269 versus 1,395, `vsnprintf` 935 versus 999, `number` 598
+   versus 647, `format_decode` 557 versus 357, and `resource_string` 636
+   versus 663.  The important machine contracts are present in the Rust
+   object: `%gs` per-CPU/preempt-count access, preempt-count decrement and
+   `preempt_schedule_thunk` edges, reciprocal-multiply decimal decomposition and direct use of the hundred
+   digit-pair table, volatile pointer reads, unaligned integer stores, explicit
+   sign/zero masking, hardware division where upstream uses it, and real extern
+   calls.  There are no panic or
+   rust_helper undefined references.
+
+6. Relocations differ 252 versus 410.  Export metadata remains exactly 14/14,
+   PFF metadata exactly 10/10, init setup exactly 6/6, and initcall exactly
+   1/1.  The additional Rust text relocations are chiefly PLT32 references to
+   exact-name oracle-local helper boundaries that GCC monolithically inlines
+   or emits as anonymous section-relative references.  LLVM also uses direct
+   symbol spelling where GCC uses section+offset spelling.  Both objects have
+   the exact same 38-symbol undefined extern surface and same 17 exported
+   global surface (`integrated-object-provenance.txt`).
+
+Positive interface/shape facts:
+
+- standalone and integrated interface oracle comparisons are MATCH with no
+  missing/extra semantic symbols, no binding mismatch, and no shim
+  contamination;
+- all 70 oracle-local Rust symbols in the integrated object are localized by
+  the consumed `rust-localize/vsprintf_rust.list` and appear lowercase in the
+  final object;
+- `.export_symbol`, `.init.setup`, `.initcall4.init`, `.init.rodata`,
+  `.init.data`, `.data`, and `.data..ro_after_init` section bytes are exact;
+- upstream constant tables/specs listed above are exact byte-for-byte even
+  though strict whole-section equality fails for compiler layout;
+- there are zero `rust_helper*` references and zero panic/overflow helper
+  references in both standalone and integrated objects.
+
+The strict byte mismatch therefore does not indicate transcription payload
+reuse, hidden helper substitution, missing export metadata, lookup-table
+compression, or semantic loss.  Correctness is adjudicated by exact interface
+and metadata evidence, byte-identical upstream constant payloads, the
+3,395-check zero-failure oracle-co-linked host differential matrix, integrated
+build, line-compared pre/post boots including the upstream printf/scanf KUnit
+suites, quick SMP2 stress, and the 240-second SMP2 soak.  Strict byte equality
+is not the correctness gate for a genuine independently compiled source-level
+Rust port.

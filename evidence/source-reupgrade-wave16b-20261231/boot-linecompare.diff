@@ -1,0 +1,150 @@
+--- boot-pre-normalized
++++ boot-post-normalized
+@@ -18,7 +18,7 @@
+ NX (Execute Disable) protection: active
+ APIC: Static calls initialized
+ tsc: Fast TSC calibration using PIT
+-tsc: Detected 2611.054 MHz processor
++tsc: Detected 2611.322 MHz processor
+ last_pfn = 0x<hex> max_arch_pfn = 0x<hex>
+ x86/PAT: PAT support disabled because CONFIG_X86_PAT is disabled in the kernel.
+ x86/PAT: Configuration [0-7]: WB  WT  UC- UC  WB  WT  UC- UC
+@@ -81,8 +81,8 @@
+ Console: colour VGA+ 80x<hex>
+ printk: console [ttyS0] enabled
+ APIC: Switch to symmetric I/O mode setup
+-clocksource: tsc-early: mask: 0x<hex> max_cycles: 0x<hex>, max_idle_ns: 440795239624 ns
+-Calibrating delay loop (skipped), value calculated using timer frequency.. 5222.10 BogoMIPS (lpj=10444216)
++clocksource: tsc-early: mask: 0x<hex> max_cycles: 0x<hex>, max_idle_ns: 440795310466 ns
++Calibrating delay loop (skipped), value calculated using timer frequency.. 5222.64 BogoMIPS (lpj=10445288)
+ Last level iTLB entries: 4KB 0, 2MB 0, 4MB 0
+ Last level dTLB entries: 4KB 0, 2MB 0, 4MB 0, 1GB 0
+ mitigations: Enabled attack vectors: SMT mitigations: off
+@@ -129,8 +129,8 @@
+ rcu: 	Max phase no-delay instances is 1000.
+ smp: Bringing up secondary CPUs ...
+ smp: Brought up 1 node, 1 CPU
+-smpboot: Total of 1 processors activated (5222.10 BogoMIPS)
+-Memory: 1015968K/1048056K available (3155K kernel code, 796K rwdata, 2216K rodata, 740K init, 260K bss, 29816K reserved, 0K cma-reserved)
++smpboot: Total of 1 processors activated (5222.64 BogoMIPS)
++Memory: 1015968K/1048056K available (3150K kernel code, 796K rwdata, 2220K rodata, 740K init, 260K bss, 29816K reserved, 0K cma-reserved)
+ NET: Registered PF_NETLINK/PF_ROUTE protocol family
+ kprobes: kprobe jump-optimization is enabled. All kprobes are optimized if possible.
+ clocksource: Switched to clocksource tsc-early
+@@ -147,27 +147,27 @@
+   Traversal complete: counted=50000, nelems=50000, entries=50000, table-jumps=0
+   Traversal complete: counted=50000, nelems=50000, entries=50000, table-jumps=0
+   Deleting 50000 keys
+-  Duration of test: 30808238 ns
++  Duration of test: 34247292 ns
+ Test 01:
+   Adding 50000 keys
+   Traversal complete: counted=50000, nelems=50000, entries=50000, table-jumps=0
+   Traversal complete: counted=50000, nelems=50000, entries=50000, table-jumps=0
+   Deleting 50000 keys
+-  Duration of test: 18719189 ns
++  Duration of test: 17549983 ns
+ Test 02:
+   Adding 50000 keys
+   Traversal complete: counted=50000, nelems=50000, entries=50000, table-jumps=0
+   Traversal complete: counted=50000, nelems=50000, entries=50000, table-jumps=0
+   Deleting 50000 keys
+-  Duration of test: 19960501 ns
++  Duration of test: 19725918 ns
+ Test 03:
+   Adding 50000 keys
+   Traversal complete: counted=50000, nelems=50000, entries=50000, table-jumps=0
+   Traversal complete: counted=50000, nelems=50000, entries=50000, table-jumps=0
+   Deleting 50000 keys
+-  Duration of test: 20119300 ns
++  Duration of test: 20170280 ns
+ test if its possible to exceed max_size 65536: no, ok
+-Average test time: 22401807
++Average test time: 22923368
+ test inserting duplicates
+ ---- ht: ----
+ bucket[1] -> [[ val 21 (tid=1) ]] -> [[ val 1 (tid=0) ]]
+@@ -186,23 +186,23 @@
+ test 3125 add/delete pairs into rhlist
+ test 3125 random rhlist add/delete operations
+ Started 10 threads, 0 failed, rhltable test returns 0
+-clocksource: tsc: mask: 0x<hex> max_cycles: 0x<hex>, max_idle_ns: 440795239624 ns
++clocksource: tsc: mask: 0x<hex> max_cycles: 0x<hex>, max_idle_ns: 440795310466 ns
+ clocksource: Switched to clocksource tsc
+ test_parman: Priority array check successful
+ rbtree testing
+- -> test 1 (latency of nnodes insert+delete): 4927 cycles
+- -> test 2 (latency of nnodes cached insert+delete): 3925 cycles
+- -> test 3 (latency of inorder traversal): 706 cycles
++ -> test 1 (latency of nnodes insert+delete): 3870 cycles
++ -> test 2 (latency of nnodes cached insert+delete): 3879 cycles
++ -> test 3 (latency of inorder traversal): 661 cycles
+  -> test 4 (latency to fetch first node)
+         non-cached: 13 cycles
+         cached: 0 cycles
+ augmented rbtree testing
+- -> test 1 (latency of nnodes insert+delete): 5329 cycles
+- -> test 2 (latency of nnodes cached insert+delete): 6591 cycles
++ -> test 1 (latency of nnodes insert+delete): 5376 cycles
++ -> test 2 (latency of nnodes cached insert+delete): 6278 cycles
+ interval tree insert/remove
+- -> 5562 cycles
++ -> 5551 cycles
+ interval tree search
+- -> 36630 cycles (2768 results)
++ -> 35832 cycles (2768 results)
+ interval tree iteration
+ interval tree span iteration
+ Serial: 8250/16550 driver, 4 ports, IRQ sharing disabled
+@@ -211,11 +211,11 @@
+ serio: i8042 AUX port at 0x<hex>,0x<hex> irq 12
+ intel_pstate: CPU model not supported
+ IPI shorthand broadcast: enabled
+-sched_clock: Marking stable (1686184490, 35886109)->(1732626783, -10556184)
++sched_clock: Marking stable (1799166800, 36275978)->(1845866366, -10423588)
+ input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input0
+ alg: full crypto tests enabled.  This is intended for developer use only.
++alg: skcipher: skipping comparison tests for xctr-aes-vaes-avx512 because xctr(aes-lib) is unavailable
+ alg: skcipher: skipping comparison tests for xctr-aes-vaes-avx2 because xctr(aes-lib) is unavailable
+-alg: skcipher: skipping comparison tests for xctr-aes-vaes-avx512 because xctr(aes-lib) is unavailable
+ alg: skcipher: skipping comparison tests for xctr-aes-aesni-avx because xctr(aes-lib) is unavailable
+ KTAP version 1
+ 1..88
+@@ -615,8 +615,8 @@
+     1..4
+     # base64_performance_tests: [64B] encode run : 36ns
+     # base64_performance_tests: [64B] decode run : 36ns
+-    # base64_performance_tests: [1KB] encode run : 476ns
+-    # base64_performance_tests: [1KB] decode run : 437ns
++    # base64_performance_tests: [1KB] encode run : 473ns
++    # base64_performance_tests: [1KB] decode run : 25449ns
+     ok 1 base64_performance_tests
+     ok 2 base64_std_encode_tests
+     ok 3 base64_std_decode_tests
+@@ -1466,7 +1466,7 @@
+ class_register: class 'rustcls-invalid' does not have ns_type
+     # register_rejects_incomplete_namespace_configuration.speed: normal
+     ok 2 register_rejects_incomplete_namespace_configuration
+-class_dev_iter_init: class 000000007de67f1b was not registered yet
++class_dev_iter_init: class 00000000867c75ca was not registered yet
+     # null_and_unregistered_arguments_follow_upstream_validation.speed: normal
+     ok 3 null_and_unregistered_arguments_follow_upstream_validation
+     # compat_class_roundtrip_and_sysfs_stub_semantics.speed: normal
+@@ -1837,13 +1837,13 @@
+ ok 88 union_find_rust
+ Freeing unused kernel image (initmem) memory: 740K
+ Write protecting the kernel read-only data: 8192k
+-Freeing unused kernel image (text/rodata gap) memory: 940K
+-Freeing unused kernel image (rodata/data gap) memory: 1880K
+-Run /init as init process
+ INITRAMFS_ALIVE
+ KERNEL_VERSION_BEGIN
+ cat: can't open '/proc/version': No such file or directory
+ KERNEL_VERSION_END
++Freeing unused kernel image (text/rodata gap) memory: 944K
++Freeing unused kernel image (rodata/data gap) memory: 1876K
++Run /init as init process
+ INITRAMFS_TESTS_COMPLETE
+ reboot: Power off not available: System halted instead
+-qemu-system-x86_64: terminating on signal 15 from pid 3099623 (timeout)
++qemu-system-x86_64: terminating on signal 15 from pid 3262263 (timeout)

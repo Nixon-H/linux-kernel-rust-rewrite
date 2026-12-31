@@ -1,0 +1,126 @@
+wave-16b memory-ordering and machine-contract review — lib/vsprintf.c
+
+Scope: active Linux 7.3.7 x86-64 configuration.  This review covers the
+ordering/concurrency-relevant operations in the Rust implementation.  It is a
+machine-contract audit, not a formal weak-memory proof.
+
+1. Pointer-key publication (`kernel-rust/lib/vsprintf.c.rs:368-440`)
+
+Upstream fills `ptr_key` through `get_random_bytes`, performs `smp_wmb()`, and
+then `WRITE_ONCE(filled_random_ptr_key, true)`.  Readers use
+`READ_ONCE(filled_random_ptr_key)` followed by `smp_rmb()` before reading the
+key.  On x86 these barriers do not emit extra hardware fence instructions;
+they are compiler-ordering barriers plus single-copy accesses.
+
+The Rust implementation uses the same active-machine composition:
+
+- `get_random_bytes` writes the complete 16-byte static key object through the
+  real kernel extern;
+- `compiler_fence(SeqCst)` at line 388 prevents compiler reordering of the key
+  writes after publication;
+- `write_once(...filled_random_ptr_key, true)` at line 389 is a volatile
+  single-copy byte store through the helper at lines 254-257;
+- readers use volatile single-copy `read_once` at lines 434 and 242-245, then
+  the same compiler fence at line 437 before calling the real
+  `siphash_1u64` extern with `ptr_key`.
+
+The x86 TSO machine orders these dependent reads/writes as upstream expects.
+The notifier registration itself remains the real `execute_with_initialized_rng`
+extern, so callback timing/registration semantics are not reimplemented.  The
+differential matrix checks both the unpublished `-EBUSY` state and the
+post-publication state; boot/stress exercise the real init notifier path.
+
+2. Policy scalar state
+
+`no_hash_pointers` is exported mutable `.data..ro_after_init` state;
+`kptr_restrict` is exported mutable `.data..read_mostly` policy state.  C reads
+these as single-copy scalar values (and sysctl/capability users own any higher
+level synchronization).  Rust reads them with volatile single-copy loads at
+lines 355-365 rather than forming unsafe long-lived references.  Boot-time
+writes through the exact command-line parsers and init policy functions remain
+plain scalar writes, matching upstream.  These objects have no packed array or
+cross-object layout contract; their independent layout is documented in the
+byteverify adjudication.
+
+`debug_boot_weak_hash`, `hash_pointers_mode`, and `filled_random_ptr_key` are
+likewise independent scalar objects.  The command-line parser/init-policy
+matrix validates the state transitions for auto/always/never/unknown/null,
+slub-debug finalization, and weak-debug boot parameter behavior.
+
+3. Interrupt-context discrimination for `%pK`
+
+`restricted_pointer` (`vsprintf_pointer.rs:215-250`) must distinguish process
+context, serving softirq, hardirq, and NMI exactly as upstream.  Rust performs
+the x86 per-CPU `%gs:__preempt_count` qword load at `vsprintf.c.rs:266-274`
+and masks out the separate need-resched bit in the active configuration.  The
+hardirq, serving-softirq, and NMI masks are applied at lines 283-305.  The
+differential harness manipulates the same exposed count word and validates all
+four discrimination states.  There is no substituted locking or capability
+model: with `CONFIG_MULTIUSER=n` the upstream capability tests compile to
+success, so the remaining cases are exactly policy value and interrupt state.
+
+4. RCU/preempt composition in dentry formatting
+
+The active configuration uses non-PREEMPT_RCU inline read locking, so
+`rcu_read_lock()` is preempt-disable and `rcu_read_unlock()` is
+preempt-enable.  Rust implements this composition explicitly in
+`vsprintf_pointer.rs:1908-1957`:
+
+- an empty compiler barrier before the operation;
+- exact `incq %gs:__preempt_count(%rip)` for entry;
+- exact `decq %gs:__preempt_count(%rip)` for exit;
+- the nonzero/zero-flag conditional edge to the real
+  `preempt_schedule_thunk` extern.
+
+`dentry_name` enters this read-side section at line 1987, reads `d_parent` and
+the dentry name pointer through volatile single-copy `read_once` at lines
+1993-1994, and exits at line 2027 on both normal and error paths.  This
+preserves upstream's object-lifetime contract: traversal cannot be preempted
+in the active non-PREEMPT_RCU configuration while the dentry pointers are
+single-copy stable words.  No dentry storage is copied out of the RCU section;
+only the upstream fixed four-entry pointer array is used inside it.
+
+5. Volatile scalar/object reads elsewhere
+
+The `read_once`/`write_once` helpers are volatile single-copy operations, not
+atomic RMWs.  That is deliberate: upstream uses READ_ONCE/WRITE_ONCE or plain
+naturally aligned scalar accesses here, not LOCKed atomics.  Rust does not
+introduce stronger ordering that would change behavior, nor weaker unsynchronized
+references that would permit tearing or speculative rereading.  Format input
+objects (resources, socket addresses, dentries, fwnodes, bitmap words, flags,
+time structs) remain caller-owned kernel objects accessed through the same
+extern/upstream layouts; the formatter does not publish or mutate them.
+
+6. Output-buffer ordering and aliasing
+
+Formatting writes to the caller-supplied output buffer are ordinary byte/word
+stores after upstream's virtual-end bounds test.  `%pV` uses a temporary 320
+byte buffer and then `memmove` exactly as upstream, so overlapping external
+storage behavior is delegated to the same real extern.  No formatted byte is
+published before the caller-visible return because the caller owns the buffer;
+there is no cross-CPU ordering obligation inside vsprintf itself.  Scanf output
+objects are likewise caller-owned single objects.  The differential harness
+poisons complete output storage and compares all bytes, including bytes beyond
+the NUL terminator, so uninitialized-write differences cannot hide.
+
+7. Hardware arithmetic and lack of hidden control flow
+
+Unsigned formatting uses explicit hardware division or lookup-table decimal
+machinery matching upstream's active x86 dispatch; signed overflow edges are
+handled with explicit wrapping/unsigned magnitude arithmetic.  Rust division or
+indexing panic paths are not allowed to remain as hidden control flow.  The
+final objects have zero panic/overflow-helper undefined references and zero
+`rust_helper*` references.  This matters for ordering because a hidden panic or
+outlined runtime call would be an uncontrolled side effect in interrupt/NMI
+formatting paths; none exists.
+
+8. What is not claimed
+
+The host differential is deterministic and is not a formal concurrent weak
+memory proof.  It cannot model cross-CPU dentry mutation, RCU grace-period
+races, sysfs `kptr_restrict` writes concurrent with formatting, or interrupt
+interleavings beyond the exposed preempt-count states.  Those properties rest
+on preserving the exact upstream machine composition plus real-kernel boot and
+SMP stress evidence.  Non-x86 ordering, PREEMPT_RCU/RT configurations, formal
+memory-model proof, broad production workload diversity, and performance
+parity are outside this per-file validation claim.

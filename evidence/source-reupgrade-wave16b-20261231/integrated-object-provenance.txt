@@ -1,0 +1,32 @@
+wave-16b integrated object provenance — lib/vsprintf.c
+
+rustc_version=rustc 1.100.1 (20ddd0171 2026-11-25)
+oracle_object=/home/nixon/kernel-build-env/build/lib/vsprintf.o sha256=1009ec37a51c4ace2076bc4746684f3717469647a68ef243281e949e53bb334a bytes=34488
+standalone_rust_object=/home/nixon/kernel-build-env/vsprintf-rust-out/vsprintf.c.o sha256=71a1bec4efc1854159f5a66d5c2fc56cdc91fc6525731fcb4bd18b78149ca33c bytes=38104
+integrated_rust_object=/home/nixon/kernel-build-env/build/lib/vsprintf_rust.o sha256=b9f5ed88ac30e9f1c3afc08f9ad6eb1a9b3daab14e3159e6f52fbeda6d8ca394 bytes=38112
+bzImage=/home/nixon/kernel-build-env/build/arch/x86/boot/bzImage sha256=93dd1bbfc2aedc9c7d71f1a54f46f6c43ffa64513ee5c8cfa58762475830afa5 bytes=2147328
+
+oracle_undefined_count=38 integrated_undefined_count=38 exact=True
+oracle_global_count=17 integrated_global_count=17 exact=True
+oracle_local_count=106 integrated_local_count=93
+standalone_undefined_exact=True standalone_global_exact=True
+integrated_missing_undefined=[]
+integrated_extra_undefined=[]
+integrated_missing_global=[]
+integrated_extra_global=[]
+integrated_rust_helper_refs=[]
+integrated_panic_refs=[]
+standalone_rust_helper_refs=[]
+standalone_panic_refs=[]
+
+localization_list=/home/nixon/kernel-build-env/build/rust-localize/vsprintf_rust.list entries=70 sha256=94fd8a57658dfb9d371bf9a2b8b1ee901f056e294e90e7f75c661f062b6a8800
+localization_cmd_present=True
+cmd_references_vsprintf_rust=True
+cmd_references_core=True
+cmd_references_pointer=True
+cmd_references_scan=True
+depinfo_file_absent_after_fixdep=True
+depinfo_consumed_into_cmd=True
+
+exact_global_surface=['hash_pointers_finalize', 'kptr_restrict', 'no_hash_pointers', 'num_to_str', 'ptr_to_hashval', 'scnprintf', 'simple_strtol', 'simple_strtoll', 'simple_strtoul', 'simple_strtoull', 'snprintf', 'sprintf', 'sscanf', 'vscnprintf', 'vsnprintf', 'vsprintf', 'vsscanf']
+exact_undefined_surface=['__bitmap_complement', '__preempt_count', '_ctype', '_find_next_bit', '_find_next_zero_bit', '_parse_integer_fixup_radix', '_parse_integer_limit', '_printk', 'execute_with_initialized_rng', 'fwnode_count_parents', 'fwnode_get_name', 'fwnode_get_name_prefix', 'fwnode_get_nth_parent', 'get_random_bytes', 'gfpflag_names', 'guid_index', 'hex_asc', 'hex_asc_upper', 'memcpy', 'memmove', 'memset', 'pageflag_names', 'preempt_schedule_thunk', 'rust_fmt_argument', 'siphash_1u64', 'skip_spaces', 'sprint_backtrace', 'sprint_backtrace_build_id', 'sprint_symbol', 'sprint_symbol_build_id', 'sprint_symbol_no_offset', 'strcmp', 'strcpy', 'string_escape_mem', 'strlen', 'time64_to_tm', 'uuid_index', 'vmaflag_names']

@@ -1,0 +1,40 @@
+wave-16b evidence index — lib/vsprintf.c source re-upgrade (2026-12-31)
+
+upstream-vsprintf.c — pristine Linux 7.3.7 upstream source used for complete translation-unit analysis; byte-identical to the pristine tree copy
+pretranscription-vsprintf.c.rs — inherited object-level transcription preserved byte-for-byte before replacement; never trusted as implementation evidence
+oracle-and-pretranscription-hashes.txt — sha256 inventory for upstream source, pretranscription artifact, final canonical components, and oracle/Rust objects
+integrate-source-hashes.txt / integrated-object-provenance.txt — canonical-to-migration-tree byte identity, final object/image hashes, exact 38-symbol undefined/17-symbol global surfaces, zero panic/rust-helper references, consumed component depinfo, and the 70-entry localization proof
+oracle-objects/ — preserved GCC oracle object, standalone Rust validation object, and final integrated Rust object
+
+compile-vsprintf.log/.rc/.stderr — clean pinned-rustc standalone compile result
+interface-vsprintf-standalone.json/.rc/.stderr — standalone oracle-interface comparison, MATCH with exact semantic undefined/global surfaces and no contamination
+interface-vsprintf-integrated.json/.rc/.stderr — final integrated oracle-interface comparison, MATCH with exact semantic undefined/global surfaces and no contamination
+export-metadata-compare.txt — exact 256-byte fourteen-record export section, exact ordered fourteen relocation targets, exact init metadata bytes, and function-target spelling adjudication
+representation-comparison.txt — section sizes/hashes, exact upstream constant-payload comparisons, exact 55-string multiset, independent-static layout facts, relocation census, and representative function sizes
+
+vsprintf_differential.c / run_vsprintf_differential.sh — oracle-co-linked exact-machine-code host validation harness covering integer/string/parser/truncation/clamp edges, deterministic printf/scanf fuzz, simple parsers, pointer-key lifecycle/policy, %pK context states, active pointer-extension families, dentry/fwnode traversal, and extern-call accounting
+vsprintf-differential.log/.rc/.stderr — final harness result: 3,395 checks / 0 failures
+differential-matrix.out.gz / differential-matrix.out.sha256 — compressed verbose 3,396-line deterministic matrix transcript and uncompressed sha256 399108c835544cccea26ac2645d1754f607fba1b2a478fdd1efdef3479d0b6e2
+differential-summary.txt / differential-repeat.txt / differential.diff — coverage inventory, transcript record census, five byte-identical repetitions, and empty repeat diff; setarch -R is used only to remove host ASLR transcript variance
+host-differential/README.txt — explanation of the deliberately unretained bulky regenerated executables/object copies
+
+memory-ordering-review.txt — pointer-key publication, mutable policy scalar, %gs preempt-count, interrupt-state discrimination, non-PREEMPT_RCU dentry traversal, output-buffer ordering, no-hidden-panic arithmetic, and scope-limit adjudication
+audit-adjudication.txt — compact active-config/inheritance/interface/representation/runtime/non-claim adjudication
+
+byteverify-input.txt / byteverify.log/json/rc — strict byteverify representation classifier output
+byteverify-classification.txt — exhaustive adjudication of independently compiled LLVM/GCC representation differences, including exact upstream constant payloads and exact positive export/init metadata facts
+
+corrective-rebuild-runner.log / kernel-build.log/.rc — final pinned-rustc corrective integrated build rc 0; the accidental wrong-toolchain attempt was corrected by deleting its 499 objects and rebuilding before any runtime validation
+runtime-meta.txt / runtime-bzimage.sha256 — shared-lock runtime validation timeline and validated bzImage sha256 93dd1bbfc2aedc9c7d71f1a54f46f6c43ffa64513ee5c8cfa58762475830afa5
+validation-runner.log / soak-runner.log / bookkeeping-runner.log / gen-localize.log/.rc — lock-serialization and localization/build bookkeeping traces
+
+boot-pre-baseline.log/.rc/.audit — pre-conversion baseline boot with canonical 88/651/0/7/658 zero-failure population
+boot-post-baseline.log/.rc/.audit/.driver — final population boot with the same canonical population and zero failure patterns; qemu_rc 124 is the normal post-completion baseline timeout
+boot-linecompare.txt / boot-linecompare.diff — line-by-line normalized pre/post comparison: 1,849 lines each, 54 changed entries, zero unclassified deltas; every delta is timing/calibration, benchmark measurement, independent ordering, runtime identity/pid, or independently compiled text/rodata representation
+runtime-format-evidence.txt — raw upstream printf_kunit and scanf_kunit blocks: printf 28/28 subtests and 480 generated tests pass; scanf 10/10 top-level subtests and 22 nested-total tests pass
+
+stress-quick.log/.stress.log/.audit/.rc/.driver — quick SMP2 stress PASS rc 0 in 33 seconds, two activated CPUs, 10 unique passes / 0 failures / 4 baseline skips, canonical KUnit population, clean shutdown, zero anomalies
+stress-soak-final.log/.stress.log/.audit/.rc/.driver — mandatory unshortened 240-second SMP2 soak PASS rc 0 in 268 seconds end-to-end, elapsed_ms=240002, zero failures/anomalies, 15,658,961 mmap operations, 1,864,733 file operations, 3,839,488 syscall operations, 6,658,905 scheduler increments, 57,834 forks, and 2,891 pipe rounds
+
+audit_wave16b_consistency.py / manifest-consistency.txt — reproducible post-bookkeeping audit of manifest counts/rows/hashes, migration-tree identity, interface/localization, differential/runtime evidence, matrix/log updates, and evidence presence; 118 checks, zero failures, status PASS
+evidence-hashes.txt — sha256 inventory of evidence files in this directory except itself

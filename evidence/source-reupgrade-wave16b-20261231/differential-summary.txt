@@ -1,0 +1,24 @@
+wave-16b vsprintf host differential summary
+
+result=VSPRINTF_DIFFERENTIAL checks=3395 failures=0
+matrix_transcript_lines=3396
+matrix_transcript_sha256=399108c835544cccea26ac2645d1754f607fba1b2a478fdd1efdef3479d0b6e2
+matrix_transcript_gzip_sha256=067bed4e7ba21853f9c94772defac2de4dce7c5fdc36f6e825fe0be5fa1d54fc
+five_repeat_stability=byte-identical (differential-repeat.txt)
+repeat_diff_bytes=0 (differential.diff)
+transcript_record_types={'fmt-ret': 926, 'fmt-bytes': 926, 'scalar': 744, 'scan-ret': 390, 'scan-out': 390, 'extern-count': 19}
+
+execution_method: one validation executable contains both the pristine GCC oracle object and independently compiled genuine Rust object with disjoint renamed entry symbols.  Every case executes both implementations against freshly poisoned storage and compares returns plus complete output/conversion storage.  Semantic extern calls are counted separately per implementation and compared at the end.  The transcript records both values (or the full-buffer hash/text after equality) for each of the 3,395 checks.  No implementation instruction bytes are patched or rewritten.
+
+coverage inventory:
+- numeric/string core: signed/unsigned decimal, hex, octal, char, percent, strings, precision/width flags, star width/precision, exact FIELD_WIDTH_MAX/PRECISION_MAX clamp edges, INT_MIN/INT_MAX star arguments, small and zero-size truncation, snprintf/scnprintf/vsnprintf/vscnprintf/sprintf/vsprintf variants;
+- parser edge composition: repeated/unknown/high-bit conversion bytes, qualifiers before pointer/string/char conversions, invalid/trailing percent forms, and long overflowing width/precision literals;
+- integer fuzz: deterministic pseudo-random sign/width/precision/base/qualifier vectors;
+- scanf: whitespace, literal matching, character/string/scanset forms, width, suppression, %n, numeric bases, all integer length qualifiers, signed/unsigned edge cases, list parsing, prefix overflow, deterministic scanf fuzz;
+- simple parsers and num_to_str: whitespace/sign/base/end-position/overflow matrices across strtol/strtoul/strtoll/strtoull and size/length boundaries;
+- pointer policy/key lifecycle: unkeyed %p failure/-EBUSY, deterministic RNG key fill, ptr_to_hashval, no-hash/weak-hash/debug boot policy, hash_pointers_finalize, command-line policy parsers, notifier initialization;
+- pointer formats: NULL/error/invalid/plain/hash/restricted %pK in process/softirq/hardirq/NMI-count states, symbol/backtrace/build-id modes, resources/ranges, hex strings, bitmaps/lists, MAC, IPv4/IPv6/socket forms, escaped strings, %pV nested formatting, UUID/GUID, netdev/fourcc, physical addresses, time/rtc, gfp/vma/page flags, clock/fwnode/error/ustring/kstring fallback forms;
+- kernel object traversal: dentry depth/precision/width cases, file dentry, firmware-node hierarchy/name/prefix/parents with deterministic extern models;
+- extern delegation counts: exact equality for printk, RNG, RNG notifier execution, integer parser helpers, bit-search helpers, symbol/escape/time/fwnode/rust-fmt callbacks, and preempt scheduling.
+
+final_extern_counts=printk=37 rng=2 fill=0 rngexec=1 parse_radix=545 parse_limit=539 find_bit=13 find_zero=13 complement=7 symbol=12 escape=12 time64=4 fwn_name=14 fwn_prefix=13 fwn_parents=5 fwn_nth=8 fwn_put=8 rustfmt=1 preempt_sched=0 (identical oracle/Rust)

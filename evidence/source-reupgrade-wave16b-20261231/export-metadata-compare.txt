@@ -1,0 +1,20 @@
+wave-16b export/init metadata comparison — final integrated object
+
+oracle=/home/nixon/kernel-build-env/build/lib/vsprintf.o sha256=1009ec37a51c4ace2076bc4746684f3717469647a68ef243281e949e53bb334a
+rust=/home/nixon/kernel-build-env/build/lib/vsprintf_rust.o sha256=b9f5ed88ac30e9f1c3afc08f9ad6eb1a9b3daab14e3159e6f52fbeda6d8ca394
+.export_symbol: oracle_len=256 rust_len=256 bytes_exact=True oracle_sha256=20ed6d3f60e69e270f224df45d6604480f6cad6c0091c7a623814b78a9f832bf rust_sha256=20ed6d3f60e69e270f224df45d6604480f6cad6c0091c7a623814b78a9f832bf
+.init.setup: oracle_len=72 rust_len=72 bytes_exact=True oracle_sha256=14ede276178a86423505aab80605cbfd98db8ac544c5a8e69c95b6ca1c9350a6 rust_sha256=14ede276178a86423505aab80605cbfd98db8ac544c5a8e69c95b6ca1c9350a6
+.initcall4.init: oracle_len=4 rust_len=4 bytes_exact=True oracle_sha256=df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119 rust_sha256=df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
+.init.rodata: oracle_len=52 rust_len=52 bytes_exact=True oracle_sha256=8b3e382352946a8da3076364705d1b0f7eed8a1a90c01f3a4f3da106bc42c92e rust_sha256=8b3e382352946a8da3076364705d1b0f7eed8a1a90c01f3a4f3da106bc42c92e
+.data..ro_after_init: oracle_len=5 rust_len=5 bytes_exact=True oracle_sha256=8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4 rust_sha256=8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4
+.init.data: oracle_len=4 rust_len=4 bytes_exact=True oracle_sha256=df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119 rust_sha256=df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
+.export_symbol relocations: oracle_count=14 rust_count=14 exact_tuples=True
+  oracle=[(24, 'R_X86_64_64', 'no_hash_pointers'), (40, 'R_X86_64_64', 'simple_strtoull'), (56, 'R_X86_64_64', 'simple_strtoul'), (72, 'R_X86_64_64', 'simple_strtol'), (88, 'R_X86_64_64', 'simple_strtoll'), (120, 'R_X86_64_64', 'kptr_restrict'), (136, 'R_X86_64_64', 'vsnprintf'), (152, 'R_X86_64_64', 'vscnprintf'), (168, 'R_X86_64_64', 'snprintf'), (184, 'R_X86_64_64', 'scnprintf'), (200, 'R_X86_64_64', 'vsprintf'), (216, 'R_X86_64_64', 'sprintf'), (232, 'R_X86_64_64', 'vsscanf'), (248, 'R_X86_64_64', 'sscanf')]
+  rust  =[(24, 'R_X86_64_64', 'no_hash_pointers'), (40, 'R_X86_64_64', 'simple_strtoull'), (56, 'R_X86_64_64', 'simple_strtoul'), (72, 'R_X86_64_64', 'simple_strtol'), (88, 'R_X86_64_64', 'simple_strtoll'), (120, 'R_X86_64_64', 'kptr_restrict'), (136, 'R_X86_64_64', 'vsnprintf'), (152, 'R_X86_64_64', 'vscnprintf'), (168, 'R_X86_64_64', 'snprintf'), (184, 'R_X86_64_64', 'scnprintf'), (200, 'R_X86_64_64', 'vsprintf'), (216, 'R_X86_64_64', 'sprintf'), (232, 'R_X86_64_64', 'vsscanf'), (248, 'R_X86_64_64', 'sscanf')]
+.init.setup relocations: oracle_count=6 rust_count=6 exact_tuples=False
+  oracle=[(0, 'R_X86_64_64', '.init.rodata'), (8, 'R_X86_64_64', '.init.text'), (24, 'R_X86_64_64', '.init.rodata+0x0000000000000015'), (32, 'R_X86_64_64', '.init.text+0x0000000000000130'), (48, 'R_X86_64_64', '.init.rodata+0x0000000000000023'), (56, 'R_X86_64_64', '.init.text+0x00000000000001f0')]
+  rust  =[(0, 'R_X86_64_64', '.init.rodata'), (8, 'R_X86_64_64', 'debug_boot_weak_hash_enable'), (24, 'R_X86_64_64', '.init.rodata+0x0000000000000015'), (32, 'R_X86_64_64', 'hash_pointers_mode_parse'), (48, 'R_X86_64_64', '.init.rodata+0x0000000000000023'), (56, 'R_X86_64_64', 'no_hash_pointers_enable')]
+.initcall4.init relocations: oracle_count=1 rust_count=1 exact_tuples=False
+  oracle=[(0, 'R_X86_64_PC32', '.init.text+0x0000000000000020')]
+  rust  =[(0, 'R_X86_64_PC32', 'vsprintf_init_hashval')]
+note: .init.setup/.initcall function-target spellings differ as direct symbol vs GCC section+offset relocations, but the exported raw metadata bytes and exported symbol relocation tuples are exact; init function targets are the same semantic functions after symbol resolution.

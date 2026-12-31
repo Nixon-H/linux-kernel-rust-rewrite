@@ -1,0 +1,122 @@
+PASS manifest paradigm object-level count is 436
+PASS manifest paradigm source-level count is 290
+PASS manifest byte-exact validation rows are 434
+PASS manifest source-level-genuine tier rows are 273
+PASS vsprintf exactly one integrated manifest row
+PASS vsprintf manifest kind c_source
+PASS vsprintf manifest paradigm source-level-rust
+PASS vsprintf manifest tier source-level-genuine
+PASS vsprintf validation level exact
+PASS vsprintf manifest root hash matches canonical artifact
+PASS vsprintf manifest has three component files
+PASS component hash matches: kernel-rust/lib/vsprintf_core.rs
+PASS component migration-tree byte identity: lib/vsprintf_core.rs
+PASS component hash matches: kernel-rust/lib/vsprintf_pointer.rs
+PASS component migration-tree byte identity: lib/vsprintf_pointer.rs
+PASS component hash matches: kernel-rust/lib/vsprintf_scan.rs
+PASS component migration-tree byte identity: lib/vsprintf_scan.rs
+PASS manifest rollup genuine count is 273
+PASS manifest rollup note wave16b/count updated
+PASS vsprintf migration-tree root byte identity
+PASS vsprintf pristine C implementation deleted from migration tree
+PASS pretranscription artifact hash preserved
+PASS archived upstream copy matches pristine source
+PASS integrate source hash evidence records byte identity
+PASS standalone compile rc 0
+PASS standalone compile explicitly clean
+PASS interface-vsprintf-standalone.json exact interface MATCH
+PASS interface-vsprintf-standalone.json undefined surface exact
+PASS interface-vsprintf-standalone.json no binding/shim contamination
+PASS interface-vsprintf-integrated.json exact interface MATCH
+PASS interface-vsprintf-integrated.json undefined surface exact
+PASS interface-vsprintf-integrated.json no binding/shim contamination
+PASS oracle object hash exact
+PASS integrated object hash exact
+PASS preserved integrated object matches build object
+PASS preserved standalone object hash exact
+PASS integrated undefined surface count is 38
+PASS integrated object zero rust_helper references
+PASS integrated object zero panic helper references
+PASS oracle-local binding lowercase: format_decode.lookup_state
+PASS oracle-local binding lowercase: spec_flag.spec_flag_array
+PASS oracle-local binding lowercase: default_dec_spec
+PASS oracle-local binding lowercase: resource_string.io_spec
+PASS oracle-local binding lowercase: decpair
+PASS oracle-local binding lowercase: pff
+PASS vsprintf localization list has 70 entries
+PASS integrated build consumed localization objcopy command
+PASS component depinfo consumed into integrated command
+PASS export/init metadata byte and export relocation exactness recorded
+PASS strict byteverify expected representation-only failure classes
+PASS representation fact: format_decode.lookup_state
+PASS representation fact: spec_flag.spec_flag_array
+PASS representation fact: decpair
+PASS representation fact: pff
+PASS representation fact: multiset_exact=True
+PASS byteverify representation adjudication present
+PASS differential rc 0
+PASS differential final 3395/0 verdict
+PASS compressed matrix transcript decompresses to recorded hash
+PASS matrix transcript is 3396 lines
+PASS differential repeat diff is empty
+PASS five differential repetitions byte-identical
+PASS differential summary includes clamp-edge coverage
+PASS pre boot initramfs markers complete
+PASS pre population boot canonical zero-failure KUnit population
+PASS pre boot zero failure patterns
+PASS post boot initramfs markers complete
+PASS post population boot canonical zero-failure KUnit population
+PASS post boot zero failure patterns
+PASS pre/post boot line comparison zero unclassified deltas
+PASS pre/post boot normalized line counts equal
+PASS boot upstream printf KUnit 28/28 and 480 generated tests pass
+PASS boot upstream scanf KUnit 10/10 and 22 nested-total tests pass
+PASS quick stress PASS with two activated cpus
+PASS quick ten stress passes zero failures
+PASS quick canonical KUnit population
+PASS quick zero kernel anomaly lines
+PASS soak stress PASS with two activated cpus
+PASS soak canonical KUnit population
+PASS soak zero kernel anomaly lines
+PASS unshortened 240-second soak present
+PASS mixedsoak final operation counts recorded
+PASS completion matrix integrated count 273
+PASS completion matrix transcription count 432
+PASS completion matrix paradigm split updated
+PASS completion matrix historical row split updated
+PASS completion matrix wave16b evidence sentence
+PASS implementation log wave16b section
+PASS implementation log differential result
+PASS implementation log soak result
+PASS evidence file present: audit-adjudication.txt
+PASS evidence file present: audit_wave16b_consistency.py
+PASS evidence file present: boot-linecompare.txt
+PASS evidence file present: boot-post-baseline.audit
+PASS evidence file present: byteverify-classification.txt
+PASS evidence file present: byteverify.json
+PASS evidence file present: compile-vsprintf.log
+PASS evidence file present: differential-summary.txt
+PASS evidence file present: differential-matrix.out.gz
+PASS evidence file present: differential.diff
+PASS evidence file present: export-metadata-compare.txt
+PASS evidence file present: integrated-object-provenance.txt
+PASS evidence file present: integrate-source-hashes.txt
+PASS evidence file present: interface-vsprintf-integrated.json
+PASS evidence file present: interface-vsprintf-standalone.json
+PASS evidence file present: kernel-build.log
+PASS evidence file present: memory-ordering-review.txt
+PASS evidence file present: oracle-and-pretranscription-hashes.txt
+PASS evidence file present: pretranscription-vsprintf.c.rs
+PASS evidence file present: representation-comparison.txt
+PASS evidence file present: run_vsprintf_differential.sh
+PASS evidence file present: runtime-format-evidence.txt
+PASS evidence file present: stress-quick.audit
+PASS evidence file present: stress-quick.stress.log
+PASS evidence file present: stress-soak-final.audit
+PASS evidence file present: stress-soak-final.stress.log
+PASS evidence file present: upstream-vsprintf.c
+PASS evidence file present: vsprintf_differential.c
+PASS evidence file present: evidence-index.txt
+PASS evidence file present: evidence-hashes.txt
+
+wave16b_consistency checks=120 failures=0

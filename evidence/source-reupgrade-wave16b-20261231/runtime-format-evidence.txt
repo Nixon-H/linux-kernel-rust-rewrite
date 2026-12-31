@@ -1,0 +1,88 @@
+wave-16b runtime format/scanf evidence
+
+post-conversion population boot printf/scanf block (raw serial lines, including timestamps):
+
+ok 41 prandom
+    KTAP version 1
+    # Subtest: printf
+    # module: printf_kunit
+    1..28
+    ok 1 test_basic
+    ok 2 test_number
+    ok 3 test_string
+    ok 4 hash_pointer
+    ok 5 null_pointer
+    ok 6 error_pointer
+    ok 7 invalid_pointer
+    ok 8 symbol_ptr
+    ok 9 kernel_ptr
+    ok 10 struct_resource
+    ok 11 struct_range
+    ok 12 addr
+    ok 13 escaped_str
+    ok 14 hex_string
+    ok 15 mac
+    ok 16 ip4
+    ok 17 ip6
+    ok 18 uuid
+    ok 19 dentry
+    ok 20 struct_va_format
+    ok 21 time_and_date
+    ok 22 struct_clk
+    ok 23 bitmap
+    ok 24 netdev_features
+    ok 25 flags
+    ok 26 errptr
+    ok 27 fwnode_pointer
+    ok 28 fourcc_pointer
+    # printf: ran 480 tests
+# printf: pass:28 fail:0 skip:0 total:28
+# Totals: pass:28 fail:0 skip:0 total:28
+ok 42 printf
+    KTAP version 1
+    # Subtest: scanf
+    # module: scanf_kunit
+    1..10
+    ok 1 numbers_simple
+        KTAP version 1
+        # Subtest: numbers_list
+        ok 1 " "
+        ok 2 ":"
+        ok 3 ","
+        ok 4 "-"
+        ok 5 "/"
+    # numbers_list: pass:5 fail:0 skip:0 total:5
+    ok 2 numbers_list
+        KTAP version 1
+        # Subtest: numbers_list_field_width_typemax
+        ok 1 " "
+        ok 2 ":"
+        ok 3 ","
+        ok 4 "-"
+        ok 5 "/"
+    # numbers_list_field_width_typemax: pass:5 fail:0 skip:0 total:5
+    ok 3 numbers_list_field_width_typemax
+        KTAP version 1
+        # Subtest: numbers_list_field_width_val_width
+        ok 1 " "
+        ok 2 ":"
+        ok 3 ","
+        ok 4 "-"
+        ok 5 "/"
+    # numbers_list_field_width_val_width: pass:5 fail:0 skip:0 total:5
+    ok 4 numbers_list_field_width_val_width
+    ok 5 numbers_slice
+    ok 6 numbers_prefix_overflow
+    ok 7 test_simple_strtoull
+    ok 8 test_simple_strtoll
+    ok 9 test_simple_strtoul
+    ok 10 test_simple_strtol
+# scanf: pass:10 fail:0 skip:0 total:10
+# Totals: pass:22 fail:0 skip:0 total:22
+ok 43 scanf
+
+pre/post audit equality:
+pre  =QEMU_AUDIT qemu_rc=124 initramfs_alive=1 initramfs_tests_complete=1 top_level_ok_suites=88 kunit_pass=651 kunit_fail=0 kunit_skip=7 kunit_total=658 | QEMU_FAILURE_PATTERNS Kernel panic:0 BUG::0 WARNING::0 Oops:0 not ok:0 Call Trace:0 RIP::0 general protection:0
+post =QEMU_AUDIT qemu_rc=124 initramfs_alive=1 initramfs_tests_complete=1 top_level_ok_suites=88 kunit_pass=651 kunit_fail=0 kunit_skip=7 kunit_total=658 | QEMU_FAILURE_PATTERNS Kernel panic:0 BUG::0 WARNING::0 Oops:0 not ok:0 Call Trace:0 RIP::0 general protection:0
+
+interpretation: upstream printf_kunit passed all 28 top-level subtests / 480 generated tests and scanf_kunit passed all 10 top-level subtests / 22 nested-total tests in both pre- and post-conversion boots.  The broader canonical population is identical at 88 top-level KUnit suites, 651 pass / 0 fail / 7 skip / 658 total, with zero scanned kernel failure patterns.

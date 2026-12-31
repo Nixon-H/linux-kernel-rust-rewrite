@@ -1,0 +1,35 @@
+wave-16b pre/post boot line-by-line comparison
+
+normalization: ANSI/control bytes and kernel timestamps stripped; blank lines removed; hexadecimal addresses normalized because KASLR/object identities are runtime variables. No test verdict, failure token, format/scanf output token, or semantic word is masked.
+normalized_line_count pre=1849 post=1849 equal_count=True exact_line_sequence=False
+unified_diff=boot-linecompare.diff changed_entries=54
+
+changed-entry classification:
+clock/frequency calibration: 12
+expected text/rodata size representation: 6
+benchmark timing: 28
+independent diagnostic line ordering: 4
+runtime identifier/pid/pointer: 4
+
+classification rationale:
+- clock/frequency calibration: host TSC calibration, max_idle_ns, lpj/BogoMIPS, and sched_clock stability counters are wall-clock dependent.
+- benchmark timing: rhashtable duration lines, tree latency/cycle lines, and base64 nanosecond performance lines are measurements, not pass/fail semantics; all enclosing tests still pass identically.
+- expected text/rodata size representation: kernel code/rodata and freed-gap sizes shift slightly because the implementation is independently compiled LLVM/Rust rather than a byte-copy of GCC text. Total memory/reserved/init/bss values are unchanged.
+- independent diagnostic line ordering: the xctr-aes-vaes-avx512 skip diagnostic and the init/freeing lines occur in a different local order in equivalent positions; both sets of lines are present exactly once per boot.
+- runtime identifier/pid/pointer: class object identity and host qemu timeout pid vary by execution.
+
+unclassified changed entries: 0
+
+invariant marker/test counts pre/post:
+INITRAMFS_ALIVE: 1/1
+KERNEL_VERSION_BEGIN: 1/1
+KERNEL_VERSION_END: 1/1
+INITRAMFS_TESTS_COMPLETE: 1/1
+test_vsprintf: 0/0
+printf: 7/7
+scanf: 4/4
+pre_audit=QEMU_AUDIT qemu_rc=124 initramfs_alive=1 initramfs_tests_complete=1 top_level_ok_suites=88 kunit_pass=651 kunit_fail=0 kunit_skip=7 kunit_total=658 | QEMU_FAILURE_PATTERNS Kernel panic:0 BUG::0 WARNING::0 Oops:0 not ok:0 Call Trace:0 RIP::0 general protection:0
+post_audit=QEMU_AUDIT qemu_rc=124 initramfs_alive=1 initramfs_tests_complete=1 top_level_ok_suites=88 kunit_pass=651 kunit_fail=0 kunit_skip=7 kunit_total=658 | QEMU_FAILURE_PATTERNS Kernel panic:0 BUG::0 WARNING::0 Oops:0 not ok:0 Call Trace:0 RIP::0 general protection:0
+canonical_kunit_population_equal=True (88 top-level suites, 651 pass / 0 fail / 7 skip / 658 total in both)
+failure_patterns_equal_zero=True
+conclusion: PASS — every changed normalized line is wall-clock timing/benchmark measurement, independent diagnostic ordering, runtime identity, host pid, or the explicitly adjudicated independently compiled text/rodata size representation. No vsprintf/format/scanf output line, KUnit verdict, initramfs marker, or failure pattern changed.

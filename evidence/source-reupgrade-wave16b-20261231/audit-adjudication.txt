@@ -1,0 +1,110 @@
+wave-16b audit adjudication — lib/vsprintf.c source-level re-upgrade
+
+Inheritance and scope
+
+The inherited `kernel-rust/lib/vsprintf.c.rs` object-level transcription was
+not trusted as implementation evidence.  It is preserved byte-for-byte as
+`pretranscription-vsprintf.c.rs` sha256
+`b7638fcb7ba9867516ec021094e94cd6ccefeabd6a7749ba537a12ff099c2c39`.  The
+pristine Linux 7.3.7 source is archived byte-identically as
+`upstream-vsprintf.c`; the conversion is a fresh modular Rust implementation
+of the complete active translation unit, not a patch over embedded machine
+code.
+
+Active x86-64 configuration facts relevant to scope include SMP/preemption,
+tree RCU, separate preempt-resched bits, PRINTK and NET enabled, and
+MULTIUSER/ACPI/OF/BLOCK disabled.  `CONFIG_BINARY_PRINTF` is inactive, so the
+upstream `vbin_printf`/`bstr_printf` region is not part of the oracle object's
+active interface.  No inactive-configuration behavior is claimed.
+
+Implementation adjudication
+
+The four canonical files (`vsprintf.c.rs` crate root, `vsprintf_core.rs`,
+`vsprintf_pointer.rs`, `vsprintf_scan.rs`) implement upstream's state machines
+in Rust: format parsing and exact lookup tables, integer/string formatting,
+field width/precision/repeat flags, all active pointer extension families,
+simple integer parsers, output truncation rules, scanf literal/whitespace/
+conversion/scanset behavior, `%n`, integer width qualifiers, pointer-key
+lifecycle and policy initialization, RCU dentry traversal, interrupt-context
+`%pK` discrimination, and export/init metadata.  They contain no kernel-C
+fallback, compatibility wrapper, dummy implementation, `rust_helper_*` edge,
+ELF/bytecode/machine-code payload, panic path, or object-level transcription
+blob.
+
+Interface adjudication
+
+Standalone and integrated oracle-interface comparisons are MATCH.  The final
+integrated object has exactly the oracle's 38-symbol undefined extern surface
+and 17-symbol global surface, zero missing/extra semantic symbols, zero
+binding mismatches, and zero shim contamination.  Seventy oracle-local helper
+symbols are localized lowercase through the consumed
+`rust-localize/vsprintf_rust.list`.  Panic and rust-helper scans are empty.
+The live `.export_symbol` section is 256 bytes and byte-identical, with all
+14 ordered relocation targets exact.  `.init.setup`, `.initcall4.init`,
+`.init.rodata`, `.init.data`, `.data`, and `.data..ro_after_init` bytes are
+also exact.  The final integrated object hash is
+`b9f5ed88ac30e9f1c3afc08f9ad6eb1a9b3daab14e3159e6f52fbeda6d8ca394`.
+
+Differential adjudication
+
+The host harness co-links the pristine GCC oracle object and independently
+compiled Rust object in one validation executable with disjoint renamed entry
+symbols and deterministic semantic extern models.  It performs 3,395 checks
+with zero failures, comparing returns and complete poisoned output/conversion
+storage rather than only visible strings.  The final matrix transcript is
+3,396 lines including the summary, byte-identical across five repetitions with
+sha256 `399108c835544cccea26ac2645d1754f607fba1b2a478fdd1efdef3479d0b6e2`.
+Extern-call counts match exactly across printk/RNG/parser/bit-scan/symbol/
+escape/time/fwnode/rustfmt/preempt categories.  No implementation instruction
+bytes are patched.  `setarch -R` is used only to remove host ASLR variance so
+repeat transcripts are byte-stable.
+
+This is strong active-config execution evidence, but the host harness is not a
+full kernel: fwnode/dentry/symbol/time/bit-search externs are deterministic
+models, ring 3 cannot exercise real kernel RCU/interrupt concurrency, and host
+execution cannot prove weak-memory behavior.  Those limitations are explicit
+in `memory-ordering-review.txt` and are the reason final-image KUnit/stress
+evidence is also required.
+
+Representation adjudication
+
+Strict byteverify FAILs as expected for independently compiled GCC/LLVM code:
+`.text`, `.init.text`, `.rodata` placement/order, `.rodata.cst8` placement,
+string order, read-mostly independent-static order, dead `.discard.addressable`
+metadata, and relocation spelling/counts differ.  Every reported class is
+accounted for in `byteverify-classification.txt` and
+`representation-comparison.txt`.  Importantly, all explicit upstream constant
+payloads are byte-exact individually: the 1,024-byte format lookup table,
+17-byte qualifier table, 200-byte decimal-pair table, default/resource format
+specs, and 160-byte PFF table.  The 55-string inventory is exact as a multiset.
+Byte equality of the independently compiled text is not the semantic gate and
+was not used as one.
+
+Runtime adjudication
+
+The final pinned-rustc corrective build completed rc 0 and produced bzImage
+sha256 `93dd1bbfc2aedc9c7d71f1a54f46f6c43ffa64513ee5c8cfa58762475830afa5`.
+Pre/post boots both completed initramfs markers with the canonical 88 suites,
+651 pass / 0 fail / 7 skip / 658 total and zero kernel failure patterns.  The
+line-by-line normalized comparison found the same 1,849 lines in each boot;
+all 54 changed entries are clock calibration, benchmark timing, independent
+diagnostic ordering, runtime identity/pid, or expected text/rodata size
+representation.  Upstream `printf_kunit` passed 28/28 subtests and 480/480
+generated tests; upstream `scanf_kunit` passed 10/10 subtests / 22 nested-total
+tests in both boots.  Quick two-CPU stress passed rc 0 in 33 seconds with 10
+unique passes, zero failures, and zero anomalies.  The unshortened 240-second
+two-CPU soak passed rc 0 in 268 seconds end-to-end, elapsed_ms=240002, zero
+failures/anomalies, 15,658,961 mmap operations, 1,864,733 file operations,
+3,839,488 syscall operations, 6,658,905 scheduler increments, 57,834 forks,
+and 2,891 pipe rounds.
+
+Non-claims
+
+This evidence does not claim inactive `CONFIG_BINARY_PRINTF`, non-x86
+architectures, alternate allocator/debug/preemption/RCU configurations, more
+than two CPUs, real multi-CPU dentry mutation races, broad production workload
+diversity, formal weak-memory proof, or performance parity.  The baseline boot
+log activates one CPU in this environment; SMP2 evidence comes from the quick
+and soak stress harnesses, both of which positively report two activated CPUs.
+The conversion claim is exact active-config source-level implementation plus
+the recorded host/kernel validation scope.

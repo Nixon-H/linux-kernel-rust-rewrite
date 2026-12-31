@@ -1,0 +1,52 @@
+wave-16b object representation comparison — byteverify standalone object
+
+oracle=/home/nixon/kernel-build-env/build/lib/vsprintf.o sha256=1009ec37a51c4ace2076bc4746684f3717469647a68ef243281e949e53bb334a
+rust=/tmp/mbv-lib-vsprintf/vsprintf.c.o sha256=71a1bec4efc1854159f5a66d5c2fc56cdc91fc6525731fcb4bd18b78149ca33c
+
+allocated section sizes/hashes:
+.text: oracle=15222 rust=16464 exact=False oracle_sha=bcb1d82fc8387b6d rust_sha=d725ff9b9ce4cb52
+.init.text: oracle=515 rust=530 exact=False oracle_sha=1245508e955d4ec6 rust_sha=9c0329a382dd65ca
+.rodata: oracle=1440 rust=1448 exact=False oracle_sha=6dbb46085cd3ca50 rust_sha=17bbac60f03477b1
+.rodata.cst8: oracle=24 rust=0 exact=False oracle_sha=061830e4b3e615b2 rust_sha=e3b0c44298fc1c14
+.rodata.str1.1: oracle=1162 rust=1162 exact=False oracle_sha=fd548a3c14c3312c rust_sha=117da00c1df79402
+.data: oracle=24 rust=24 exact=True oracle_sha=9d908ecfb6b256de rust_sha=9d908ecfb6b256de
+.data..read_mostly: oracle=25 rust=24 exact=False oracle_sha=61126de1b795b976 rust_sha=9d908ecfb6b256de
+.data..ro_after_init: oracle=5 rust=5 exact=True oracle_sha=8855508aade16ec5 rust_sha=8855508aade16ec5
+.init.data: oracle=4 rust=4 exact=True oracle_sha=df3f619804a92fdb rust_sha=df3f619804a92fdb
+.init.rodata: oracle=52 rust=52 exact=True oracle_sha=8b3e382352946a8d rust_sha=8b3e382352946a8d
+.init.setup: oracle=72 rust=72 exact=True oracle_sha=14ede276178a8642 rust_sha=14ede276178a8642
+.initcall4.init: oracle=4 rust=4 exact=True oracle_sha=df3f619804a92fdb rust_sha=df3f619804a92fdb
+.export_symbol: oracle=256 rust=256 exact=True oracle_sha=20ed6d3f60e69e27 rust_sha=20ed6d3f60e69e27
+.discard.addressable: oracle=120 rust=0 exact=False oracle_sha=6edd9f6f9cc92cde rust_sha=e3b0c44298fc1c14
+
+upstream lookup/spec object byte comparisons:
+decpair: len=200/200 bytes_exact=True sections=.rodata/.rodata bindings=LOCAL/LOCAL sha=3c959a323390bd30
+format_decode.lookup_state: len=1024/1024 bytes_exact=True sections=.rodata/.rodata bindings=LOCAL/LOCAL sha=dcf848dd15dbc77f
+spec_flag.spec_flag_array: len=17/17 bytes_exact=True sections=.rodata/.rodata bindings=LOCAL/LOCAL sha=63eb77bf2737f74d
+default_dec_spec: len=8/8 bytes_exact=True sections=.rodata/.rodata bindings=LOCAL/LOCAL sha=d878867247e21057
+default_flag_spec: len=8/8 bytes_exact=True sections=.rodata/.rodata bindings=LOCAL/LOCAL sha=8c2befcb170eb562
+resource_string.io_spec: len=8/8 bytes_exact=True sections=.rodata.cst8/.rodata bindings=LOCAL/LOCAL sha=87c4c955870cd704
+resource_string.mem_spec: len=8/8 bytes_exact=True sections=.rodata.cst8/.rodata bindings=LOCAL/LOCAL sha=85188d250aaac36d
+resource_string.bus_spec: len=8/8 bytes_exact=True sections=.rodata.cst8/.rodata bindings=LOCAL/LOCAL sha=2902a0676f839607
+pff: len=160/160 bytes_exact=True sections=.rodata/.rodata bindings=LOCAL/LOCAL sha=484713997a0c4a7e
+
+.rodata.str1.1 strings: oracle_count=55 rust_count=55 multiset_exact=True sorted_exact=True byte_order_exact=False
+
+read-mostly object layout (independent statics; all initial bytes zero):
+oracle: kptr_restrict@0x0+0x4, ptr_key@0x8+0x10, filled_random_ptr_key@0x18+0x1
+rust: kptr_restrict@0x4+0x4, ptr_key@0x8+0x10, filled_random_ptr_key@0x0+0x1
+
+oracle relocations total=252 bysec=.data:1,.discard.addressable:15,.export_symbol:14,.init.setup:6,.init.text:60,.initcall4.init:1,.rodata:10,.text:145 bytype={'R_X86_64_PLT32': 66, 'R_X86_64_PC32': 22, 'R_X86_64_32S': 118, 'R_X86_64_64': 46}
+rust relocations total=410 bysec=.data:1,.export_symbol:14,.init.setup:6,.init.text:61,.initcall4.init:1,.rodata:10,.text:317 bytype={'R_X86_64_32S': 124, 'R_X86_64_PLT32': 231, 'R_X86_64_PC32': 24, 'R_X86_64_64': 31}
+
+representative function byte sizes oracle/rust:
+vsscanf: 1843/2188
+pointer: 1269/1395
+vsnprintf: 935/999
+number: 598/647
+format_decode: 557/357
+resource_string: 636/663
+hash_pointers_finalize: 228/266
+put_dec: 148/157
+dentry_name: 320/332
+ip6_compressed_string: 444/556

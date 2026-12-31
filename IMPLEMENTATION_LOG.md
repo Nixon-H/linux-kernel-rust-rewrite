@@ -8712,6 +8712,210 @@ Wave-cost observations:
 
 Full compact evidence is in `evidence/source-reupgrade-wave16a-20261231/`.
 
+## 2026-12-31 — Wave-16b source-level re-upgrade: `lib/vsprintf` (printf/pointer-format/scanf lane)
+
+### Scope, inheritance assessment, and census result
+
+`kernel-rust/lib/vsprintf.c.rs` has been converted from the inherited
+object-level byte-exact transcription into a genuine modular source-level Rust
+implementation of the complete active Linux 7.3.7 x86-64 `lib/vsprintf.c`
+translation unit.  The inherited artifact was not trusted: it is preserved
+byte-for-byte as `pretranscription-vsprintf.c.rs` with sha256
+`b7638fcb7ba9867516ec021094e94cd6ccefeabd6a7749ba537a12ff099c2c39`, and the
+pristine upstream source is archived byte-identically as
+`upstream-vsprintf.c`.  The finished implementation is 4,741 lines organized
+as a 658-line crate root plus explicit `vsprintf_core` (1,438 lines),
+`vsprintf_pointer` (2,263), and `vsprintf_scan` (382) components.  It
+implements simple integer parsers, decimal-pair/reciprocal integer formatting,
+format decoding and width/precision clamping, string/truncation semantics, the
+active pointer-extension families, pointer-key hashing/policy initialization,
+RCU dentry traversal, scanf/scanset/integer conversion state machines, init
+parameters, and export metadata.  It contains no `rust_helper_*` edge, kernel
+C fallback, compatibility wrapper, dummy formatter, bytecode/ELF/machine-code
+payload, panic path, or object-level transcription blob.  `CONFIG_BINARY_PRINTF`
+is inactive in the oracle configuration, so `vbin_printf`/`bstr_printf` are
+correctly absent from the active interface.
+
+The semantic integrated census is now **273 genuine source-level
+implementation artifacts** (**267** production-only excluding the six KUnit
+framework units), **432 integrated explicit byte-exact transcription
+artifacts**, and unchanged residual classes totaling 726 integrated artifacts
+exactly.  The manifest has **434** remaining `byte-exact-transcription` rows;
+the paradigm-bearing split is **436 object-level / 290 source-level**.  Legacy
+tier accounting is 273 `source-level-genuine` plus the separate objpool
+composition row.  In the historical matrix's 171 non-test implementation rows
+the split is now **63 transcription-converted / 108 source-level** because
+`lib/vsprintf.c` was part of that population.
+
+The canonical crate-root sha256 is
+`c87f8a67ddcb99cad1c8dcafd40ce1bd5ca380614006276e114e0e915d87cec3`; the three
+sibling component hashes are recorded in `integrate-source-hashes.txt` and the
+manifest `component_files` schema.  All four migration-tree files are
+byte-identical to the canonical artifacts.
+
+### Implementation and interface closure
+
+The conversion reproduces upstream's exact active state machines rather than
+wrapping copied machine code.  The sparse 256-entry format-state lookup table,
+17-entry printf flag table, 100-entry decimal-pair table, default/resource
+format-spec objects, and five-entry page-frame-format table are explicit Rust
+constant objects.  Their payload bytes compare exactly to the oracle even
+though compiler section placement differs.  Width and precision use upstream
+wrapping decimal accumulation followed by the active `FIELD_WIDTH_MAX` and
+`PRECISION_MAX` clamps.  Numeric conversion preserves sign extension,
+zero/prefix/space/plus ordering, virtual-end truncation, unaligned decimal
+pair stores, hardware division where upstream uses it, and reciprocal-multiply
+decomposition without introducing Rust panic edges.  `%pK` uses the exact
+per-CPU preempt-count word and active hardirq/softirq/NMI masks; dentry output
+uses the active non-PREEMPT_RCU preempt-disable/enable composition with the
+real conditional `preempt_schedule_thunk` edge; pointer-key publication uses
+volatile single-copy flag/key accesses plus compiler fences corresponding to
+the x86 `smp_wmb`/`smp_rmb` composition.
+
+Standalone and integrated oracle-interface comparisons are exact MATCHes with
+no missing/extra semantic undefined symbols, no binding mismatches, and no
+shim contamination (`interface-vsprintf-standalone.json`,
+`interface-vsprintf-integrated.json`).  The integrated object has exactly the
+oracle's 38-symbol undefined extern surface and 17-symbol global surface.
+Seventy oracle-local helpers/data objects are localized lowercase by the
+consumed `rust-localize/vsprintf_rust.list`.  Export metadata is exact: the
+14-record `.export_symbol` section is 256 bytes and byte-identical sha256
+`20ed6d3f60e69e270f224df45d6604480f6cad6c0091c7a623814b78a9f832bf`, with all
+ordered `R_X86_64_64` relocation targets matching, including the two
+printf_kunit module-namespace records for `no_hash_pointers` and
+`kptr_restrict`.  `.init.setup`, `.initcall4.init`, `.init.rodata`,
+`.init.data`, `.data`, and `.data..ro_after_init` bytes are exact as well.
+The final localized `lib/vsprintf_rust.o` has sha256
+`b9f5ed88ac30e9f1c3afc08f9ad6eb1a9b3daab14e3159e6f52fbeda6d8ca394`.
+Panic/rust-helper scans are empty.
+
+### Differential and memory-ordering evidence
+
+The host differential harness (`vsprintf_differential.c`,
+`run_vsprintf_differential.sh`) co-links the pristine GCC oracle object and
+independently compiled genuine Rust object in one validation executable with
+disjoint renamed entry symbols and deterministic semantic extern models.  No
+implementation instruction bytes are patched or rewritten.  Every case executes
+both objects against freshly poisoned storage and compares return values plus
+the complete output/conversion storage, not merely NUL-terminated visible
+strings.  Semantic extern calls are counted separately per implementation.
+
+The final result is **3,395 checks / 0 failures**.  The verbose 3,396-line
+matrix transcript (including the final summary line) is byte-identical across
+five repetitions with sha256
+`399108c835544cccea26ac2645d1754f607fba1b2a478fdd1efdef3479d0b6e2`
+(`differential-summary.txt`, compressed transcript
+`differential-matrix.out.gz`).  Coverage includes integer/string width,
+precision, sign, base, qualifier, truncation, exact clamp-edge and star-argument
+matrices; high-bit/invalid/repeated parser forms; deterministic printf integer
+fuzz; scanf literal/whitespace/string/character/scanset/suppression/`%n` and
+all integer qualifiers; deterministic scanf fuzz; simple parser overflow/end
+positions; `num_to_str` size/width boundaries; pointer-key initialization and
+policy parsers; `%pK` process/softirq/hardirq/NMI discrimination; symbol,
+resource, range, hex, bitmap, MAC, IPv4/IPv6/socket, escape, `%pV`, UUID/GUID,
+netdev, fourcc, physical-address, time/rtc, gfp/vma/page-flag, clock,
+fwnode, dentry, error, user/kernel-string, and fallback pointer formats; and
+exact extern-call totals.  Final matched extern counts include printk=37,
+parse_radix=545, parse_limit=539, find_bit/find_zero=13 each, symbol=12,
+escape=12, fwnode name/prefix/parent/nth/put counts equal, rustfmt=1, and
+preempt_sched=0.
+
+`memory-ordering-review.txt` adjudicates pointer-key publication, mutable
+policy scalar access, `%gs` preempt-count composition, interrupt-context
+discrimination, non-PREEMPT_RCU dentry traversal, volatile single-copy reads,
+output-buffer ordering, hardware arithmetic/no hidden panic control flow, and
+the deterministic-host scope limit.
+
+### Representation and byteverify adjudication
+
+Strict byteverify was run as a representation classifier rather than the
+correctness gate.  It FAILs only for independently compiled representation
+classes: dead `.discard.addressable` metadata absent, `.text` 15,222 versus
+16,464 bytes, `.init.text` 515 versus 530, `.rodata` 1,440 versus 1,448,
+`.rodata.cst8` placement, same-length string-order differences, independent
+read-mostly static ordering, and 252 versus 410 relocations.
+`byteverify-classification.txt` and `representation-comparison.txt` account
+for every class.  Positive byte facts include exact live export/init metadata,
+exact 55-string multiset, and byte-exact upstream lookup/spec payloads: the
+1,024-byte format-state table, 17-byte flag table, 200-byte decimal-pair
+table, both default specs, all three resource specs, and the 160-byte PFF
+table.  Strict byte equality of independently compiled GCC/LLVM text is not
+the semantic gate.
+
+### Integrated build, boot, and stress validation
+
+A first rebuild attempt accidentally omitted the pinned rustup toolchain
+environment and exposed the expected `VaList::next_arg` incompatibility with
+the default older compiler.  Inside the same parallel-build discipline this
+was corrected transparently: the 499 objects written by that wrong-toolchain
+invocation were deleted, the pinned rustc 1.100.1 corrective rebuild completed
+rc 0, and all runtime validation used only the corrective image
+(`corrective-rebuild-runner.log`, `runtime-meta.txt`).  The final bzImage is
+sha256 `93dd1bbfc2aedc9c7d71f1a54f46f6c43ffa64513ee5c8cfa58762475830afa5`.
+The standalone compile is explicitly clean (`compile-vsprintf.log`).
+
+Final population boot validation passed with both initramfs markers, 88
+top-level KUnit suites, **651 pass / 0 fail / 7 skip / 658 total**, and zero
+panic, BUG, WARNING, Oops, not-ok, Call Trace, RIP, or general-protection
+patterns (`boot-post-baseline.audit`).  Upstream `printf_kunit` passed all
+28 top-level subtests / 480 generated tests and upstream `scanf_kunit` passed
+10 top-level subtests / 22 nested-total tests (`runtime-format-evidence.txt`).
+The pre/post normalized boots each contain 1,849 lines; line-by-line comparison
+found zero unclassified deltas.  All 54 changed entries are wall-clock
+calibration, benchmark measurements, independent diagnostic ordering, runtime
+identity/pid, or expected independently compiled text/rodata size
+representation (`boot-linecompare.txt`, `boot-linecompare.diff`).  The simple
+boot `qemu_rc=124` is the normal baseline-harness timeout after completion.
+
+Quick two-CPU stress validation passed rc 0 in 33 seconds
+(`stress-quick.audit`): 11 tests started, 10 unique tests passed, four
+baseline environment-dependent skips, zero failures, two activated CPUs,
+canonical 88/651/0/7/658 KUnit population, clean shutdown, and zero
+kernel-anomaly lines.
+
+The mandatory unshortened 240-second two-CPU soak passed rc 0 in 268 seconds
+end-to-end (`stress-soak-final.audit`): two tests started and passed, zero
+failures, canonical KUnit population, clean shutdown, zero kernel-anomaly
+lines, `duration_s=240`, `elapsed_ms=240002`, 15,658,961 mmap operations,
+1,864,733 file operations, 3,839,488 syscall operations, 6,658,905 scheduler
+increments, 57,834 forks, and 2,891 pipe rounds.
+
+### Scope caveats and cost observations
+
+Validation is x86-64 active-config plus oracle-co-linked exact-machine-code
+host evidence, final-image upstream printf/scanf KUnit evidence, quick SMP2
+stress, and the mandatory SMP2 soak.  The active configuration has SMP,
+preemption, tree RCU, separate preempt-resched bits, PRINTK and NET enabled,
+and MULTIUSER/ACPI/OF/BLOCK/BUG warning diagnostics disabled; inactive
+`CONFIG_BINARY_PRINTF` is outside scope.  The baseline boot log in this
+environment activates one CPU, while both stress harnesses positively report
+two activated CPUs.  Non-x86 architectures, alternate configs, more than two
+CPUs, formal weak-memory proof, real concurrent dentry mutation, broad
+production workload diversity, and performance parity are outside the
+per-file claim.  The host matrix is exact but deterministic; kernel object
+externs are controlled models there rather than the full kernel.
+
+Wave-cost observations:
+
+- vsprintf is a central printk-support primitive whose behavior is a dense
+  collection of exact parser states, integer truncation rules, ABI-sensitive
+  variadic accesses, pointer-policy state, and kernel object layouts.  A small
+  wrapper or libc-like formatter would not reproduce the required edge cases;
+- preserving the upstream lookup/spec tables as explicit Rust constant objects
+  was necessary both for semantic fidelity and for auditable evidence.  The
+  final object proves those payloads byte-exact while still compiling the
+  surrounding logic independently;
+- Rust variadic support is toolchain-sensitive.  The corrective rebuild episode
+  is retained in evidence rather than hidden, and the validated artifacts come
+  exclusively from the pinned rustc 1.100.1 build;
+- the differential matrix initially exposed only evidence instability from host
+  ASLR in hashed pointer text, not implementation divergence.  `setarch -R` is
+  used solely to make repeated validation transcripts byte-stable; no machine
+  instruction is patched.
+
+Full compact evidence is in `evidence/source-reupgrade-wave16b-20261231/`.
+
+
 ## 2026-12-31 — Wave-17a source-level re-upgrade: `lib/iov_iter` (user/kernel iterator and extraction lane)
 
 ### Scope, inheritance assessment, and census result

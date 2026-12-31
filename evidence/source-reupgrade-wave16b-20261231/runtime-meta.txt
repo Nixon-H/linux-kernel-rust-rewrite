@@ -1,0 +1,13 @@
+wave-16b runtime validation timeline (host local +05:30 / UTC noted in runner logs)
+
+corrective_build_lock_acquired=2026-12-31T14:40:33Z
+corrective_build_rc=0
+corrective_build_lock_release=2026-12-31T14:41:15Z
+final_validation_lock_acquired=2026-12-31T14:42:05Z
+boot_post_completed_before=2026-12-31T14:44:09Z
+quick_stress_completed_before=2026-12-31T14:44:09Z
+soak_lock_acquired=2026-12-31T14:50:36Z
+soak_lock_release=2026-12-31T14:55:05Z
+validated_bzimage_sha256=93dd1bbfc2aedc9c7d71f1a54f46f6c43ffa64513ee5c8cfa58762475830afa5
+validated_bzimage_bytes=2147328
+note=baseline boot qemu_rc 124 is the harness timeout after completed initramfs tests; stress runs shut down cleanly with qemu_rc 0.  An earlier accidental no-toolchain make invocation was corrected inside the lock before these runs by deleting the 499 wrong-toolchain objects and rebuilding everything with pinned rustc 1.100.1; the validated objects are from the corrective build.
