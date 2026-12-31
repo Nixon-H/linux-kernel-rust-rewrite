@@ -1,0 +1,27 @@
+wave-13a evidence index — mm/pagewalk.c and mm/readahead.c source re-upgrade (2026-12-31)
+
+upstream-pagewalk.c / upstream-readahead.c — pristine Linux 7.3.7 upstream sources used for the complete translation-unit analysis
+pretranscription-pagewalk.c.rs / pretranscription-readahead.c.rs — pre-conversion byte-exact object-level transcriptions recovered from git HEAD
+oracle-and-pretranscription-hashes.txt — sha256 of oracle objects, standalone Rust objects, pretranscription artifacts, and final canonical artifacts
+pagewalk-oracle.objdump / pagewalk-rust.objdump / readahead-oracle.objdump / readahead-rust.objdump — relocation-preserving disassembly inventories used for interface/layout/composition analysis
+
+compile-pagewalk.log/rc / compile-readahead.log/rc — warning-free standalone rustc compile logs (tools/compile_genuine_port.py, COMPILE CLEAN)
+interface-{pagewalk,readahead}-standalone.json and interface-{pagewalk,readahead}-integrated.json — standalone and final integrated oracle interface comparisons, VERDICT MATCH with no missing/extra semantic symbols and no binding mismatches
+export-metadata-compare.json — exact empty pagewalk export surface and exact five-record readahead export order/offset/type/section-byte comparison (four GPL records plus plain readahead_expand)
+integrated-objects.json — final integrated object hashes/sizes, exact undefined extern surfaces, oracle-local binding lists, and zero rust_helper references
+link-membership-evidence.txt — mm/built-in.a membership, upstream-object absence, kbuild objcopy localization commands, localization list contents, lowercase binding classes, and zero rust_helper references
+integrate-meta.txt / localize-meta.txt / runtime-meta.txt — shared-lock integration, localization regeneration/rebuild, and runtime-validation timestamps
+
+pagewalk_differential.c / run_pagewalk_differential.sh / pagewalk-differential.log/rc — host oracle-co-linked exact-machine-code differential harness and result: 11,359 checks, zero failures across table/VMA/callback/locking/personality/folio-walk matrices
+readahead_differential.c / run_readahead_differential.sh / readahead-differential.log/rc — host oracle-co-linked exact-machine-code differential harness and result: 49,128 checks, zero failures across allocation/xarray/collision/EOF/force/sync/async/syscall/expand/integer-edge/UD2 matrices
+
+byteverify-input.txt / byteverify.log/json / byteverify-classification.txt — strict byteverify representation classifier output and complete adjudication of x86 alternatives metadata, dead compiler metadata, internal-call relocation spelling, and compiler instruction-selection differences
+memory-ordering-review.txt — synchronization/memory-ordering review for VMA/mm/PTE locking, RCU/preempt composition, xarray publication, folio atomics, NOFS nesting, callback ownership, and validation limits
+audit-adjudication.txt — active-config composition, export/binding adjudication, harness-environment debugging note, representation-only differences, runtime validation, and scope caveats
+
+kernel-build.log/rc — final localized integrated kernel build rc 0, bzImage ready (#193), including mm/pagewalk_rust.o and mm/readahead_rust.o rebuilt with localization
+boot-final.log / boot-final.audit / boot-final.rc / boot-driver.log — final localized population boot: both initramfs markers, 88 top-level suites, 651 pass / 0 fail / 7 skip / 658 total, zero kernel-anomaly patterns
+stress-quick.log / stress-quick.stress.log / stress-quick-runner.txt / stress-quick.rc — final localized quick SMP2 stress PASS rc 0 in 33 s, 11 tests started, 10 unique tests passed, 4 environment-dependent skips, zero failures, clean shutdown, zero kernel-anomaly lines, canonical 88/651/0/7/658 KUnit population
+
+manifest-consistency.txt — post-bookkeeping exact artifact rows/hashes, tree-sync identity, integrated object hashes, localization lists/bindings, rollup counts, and boundary/deleted-source audit
+evidence-hashes.txt — sha256 of every evidence file in this directory except itself

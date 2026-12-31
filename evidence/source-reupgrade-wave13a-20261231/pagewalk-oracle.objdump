@@ -1,0 +1,1211 @@
+
+/home/nixon/kernel-build-env/build/mm/pagewalk.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <walk_page_test>:
+   0:	mov    (%rdx),%rcx
+   3:	mov    0x38(%rcx),%rax
+   7:	test   %rax,%rax
+   a:	je     e <walk_page_test+0xe>
+   c:	jmp    *%rax
+   e:	mov    0x18(%rdx),%r8
+  12:	xor    %eax,%eax
+  14:	testb  $0x4,0x21(%r8)
+  19:	je     35 <walk_page_test+0x35>
+  1b:	mov    0x28(%rcx),%rax
+  1f:	test   %rax,%rax
+  22:	je     30 <walk_page_test+0x30>
+  24:	mov    %rdx,%rcx
+  27:	or     $0xffffffff,%edx
+  2a:	call   *%rax
+  2c:	test   %eax,%eax
+  2e:	jne    35 <walk_page_test+0x35>
+  30:	mov    $0x1,%eax
+  35:	ret
+  36:	cs nopw 0x0(%rax,%rax,1)
+
+0000000000000040 <__rcu_read_unlock>:
+  40:	decq   %gs:0x0(%rip)        # 48 <__rcu_read_unlock+0x8>
+			44: R_X86_64_PC32	__preempt_count-0x4
+  48:	jne    4f <__rcu_read_unlock+0xf>
+  4a:	call   4f <__rcu_read_unlock+0xf>
+			4b: R_X86_64_PLT32	preempt_schedule_thunk-0x4
+  4f:	ret
+
+0000000000000050 <process_vma_walk_lock>:
+  50:	cmp    $0x1,%esi
+  53:	je     5b <process_vma_walk_lock+0xb>
+  55:	cmp    $0x3,%esi
+  58:	je     7b <process_vma_walk_lock+0x2b>
+  5a:	ret
+  5b:	mov    0x10(%rdi),%rax
+  5f:	mov    0x90(%rax),%rdx
+  66:	mov    0xc8(%rax),%eax
+  6c:	cmp    %eax,0x28(%rdi)
+  6f:	je     81 <process_vma_walk_lock+0x31>
+  71:	mov    $0x2,%esi
+  76:	jmp    7b <process_vma_walk_lock+0x2b>
+			77: R_X86_64_PLT32	__vma_start_write-0x4
+  7b:	mov    0x80(%rdi),%eax
+  81:	ret
+  82:	data16 cs nopw 0x0(%rax,%rax,1)
+  8d:	nopl   (%rax)
+
+0000000000000090 <pgd_none_or_clear_bad>:
+  90:	mov    (%rdi),%rax
+  93:	jmp    98 <pgd_none_or_clear_bad+0x8>
+			94: R_X86_64_PC32	.altinstr_aux-0x4
+  98:	test   %rax,%rax
+  9b:	je     bc <pgd_none_or_clear_bad+0x2c>
+  9d:	jmp    a2 <pgd_none_or_clear_bad+0x12>
+			9e: R_X86_64_PC32	.altinstr_aux+0xe
+  a2:	movabs $0xfff0000000000ffb,%rdx
+  ac:	and    %rdx,%rax
+  af:	xor    %edx,%edx
+  b1:	cmp    $0x63,%rax
+  b5:	je     c5 <pgd_none_or_clear_bad+0x35>
+  b7:	call   bc <pgd_none_or_clear_bad+0x2c>
+			b8: R_X86_64_PLT32	pgd_clear_bad-0x4
+  bc:	mov    $0x1,%edx
+  c1:	jmp    c5 <pgd_none_or_clear_bad+0x35>
+  c3:	xor    %edx,%edx
+  c5:	mov    %edx,%eax
+  c7:	ret
+  c8:	nopl   0x0(%rax,%rax,1)
+
+00000000000000d0 <test_ti_thread_flag.constprop.0>:
+  d0:	mov    (%rdi),%rax
+  d3:	shr    $0x1b,%rax
+  d7:	and    $0x1,%eax
+  da:	ret
+  db:	nopl   0x0(%rax,%rax,1)
+
+00000000000000e0 <p4d_offset>:
+  e0:	mov    %rdi,%rax
+  e3:	jmp    e8 <p4d_offset+0x8>
+			e4: R_X86_64_PC32	.altinstr_aux+0x20
+  e8:	mov    0x0(%rip),%edx        # ee <p4d_offset+0xe>
+			ea: R_X86_64_PC32	ptrs_per_p4d-0x4
+  ee:	shr    $0x27,%rsi
+  f2:	lea    -0x1(%rdx),%ecx
+  f5:	movabs $0xffffffffff000,%rdx
+  ff:	and    (%rdi),%rdx
+ 102:	add    0x0(%rip),%rdx        # 109 <p4d_offset+0x29>
+			105: R_X86_64_PC32	page_offset_base-0x4
+ 109:	and    %rsi,%rcx
+ 10c:	lea    (%rdx,%rcx,8),%rax
+ 110:	ret
+ 111:	data16 cs nopw 0x0(%rax,%rax,1)
+ 11c:	nopl   0x0(%rax)
+
+0000000000000120 <walk_pte_range_inner>:
+ 120:	push   %r15
+ 122:	mov    %rdi,%r15
+ 125:	push   %r14
+ 127:	push   %r13
+ 129:	mov    %rdx,%r13
+ 12c:	push   %r12
+ 12e:	push   %rbp
+ 12f:	mov    %rcx,%rbp
+ 132:	push   %rbx
+ 133:	mov    %rsi,%rbx
+ 136:	push   %r8
+ 138:	mov    (%rcx),%r14
+ 13b:	mov    0x50(%r14),%rax
+ 13f:	lea    0x1000(%rbx),%r12
+ 146:	mov    %rbp,%rcx
+ 149:	test   %rax,%rax
+ 14c:	je     172 <walk_pte_range_inner+0x52>
+ 14e:	mov    (%r15),%rdx
+ 151:	test   $0xffffffffffffff9f,%rdx
+ 158:	jne    172 <walk_pte_range_inner+0x52>
+ 15a:	mov    %rsp,%rdx
+ 15d:	mov    %r12,%rsi
+ 160:	mov    %rbx,%rdi
+ 163:	call   *%rax
+ 165:	test   %eax,%eax
+ 167:	jne    19a <walk_pte_range_inner+0x7a>
+ 169:	mov    (%rsp),%rax
+ 16d:	mov    %rax,(%r15)
+ 170:	jmp    183 <walk_pte_range_inner+0x63>
+ 172:	mov    %r12,%rdx
+ 175:	mov    %rbx,%rsi
+ 178:	mov    %r15,%rdi
+ 17b:	call   *0x20(%r14)
+ 17f:	test   %eax,%eax
+ 181:	jne    19a <walk_pte_range_inner+0x7a>
+ 183:	lea    -0x1000(%r13),%rax
+ 18a:	cmp    %rax,%rbx
+ 18d:	jae    198 <walk_pte_range_inner+0x78>
+ 18f:	add    $0x8,%r15
+ 193:	mov    %r12,%rbx
+ 196:	jmp    13b <walk_pte_range_inner+0x1b>
+ 198:	xor    %eax,%eax
+ 19a:	pop    %rdx
+ 19b:	pop    %rbx
+ 19c:	pop    %rbp
+ 19d:	pop    %r12
+ 19f:	pop    %r13
+ 1a1:	pop    %r14
+ 1a3:	pop    %r15
+ 1a5:	ret
+ 1a6:	cs nopw 0x0(%rax,%rax,1)
+
+00000000000001b0 <walk_pgd_range>:
+ 1b0:	push   %r15
+ 1b2:	mov    $0x1,%eax
+ 1b7:	push   %r14
+ 1b9:	push   %r13
+ 1bb:	push   %r12
+ 1bd:	push   %rbp
+ 1be:	mov    %rdi,%rbp
+ 1c1:	push   %rbx
+ 1c2:	mov    %rdx,%rbx
+ 1c5:	sub    $0x98,%rsp
+ 1cc:	mov    (%rdx),%r15
+ 1cf:	mov    %rsi,0x50(%rsp)
+ 1d4:	cmpq   $0x0,0x8(%r15)
+ 1d9:	jne    1f3 <walk_pgd_range+0x43>
+ 1db:	cmpq   $0x0,0x10(%r15)
+ 1e0:	jne    1f3 <walk_pgd_range+0x43>
+ 1e2:	cmpq   $0x0,0x18(%r15)
+ 1e7:	jne    1f3 <walk_pgd_range+0x43>
+ 1e9:	xor    %eax,%eax
+ 1eb:	cmpq   $0x0,0x20(%r15)
+ 1f0:	setne  %al
+ 1f3:	and    $0x1,%eax
+ 1f6:	mov    0x0(%rip),%ecx        # 1fc <walk_pgd_range+0x4c>
+			1f8: R_X86_64_PC32	pgdir_shift-0x4
+ 1fc:	mov    0x10(%rbx),%rdx
+ 200:	mov    %al,0x7f(%rsp)
+ 204:	mov    0x50(%r15),%rax
+ 208:	test   %rax,%rax
+ 20b:	mov    %rax,0x58(%rsp)
+ 210:	mov    %rbp,%rax
+ 213:	setne  0x8c(%rsp)
+ 21b:	shr    %cl,%rax
+ 21e:	and    $0x1ff,%eax
+ 223:	shl    $0x3,%rax
+ 227:	test   %rdx,%rdx
+ 22a:	je     231 <walk_pgd_range+0x81>
+ 22c:	add    %rdx,%rax
+ 22f:	jmp    239 <walk_pgd_range+0x89>
+ 231:	mov    0x8(%rbx),%rdx
+ 235:	add    0x68(%rdx),%rax
+ 239:	mov    %rax,0x28(%rsp)
+ 23e:	mov    0x0(%rip),%ecx        # 244 <walk_pgd_range+0x94>
+			240: R_X86_64_PC32	pgdir_shift-0x4
+ 244:	mov    $0x1,%eax
+ 249:	mov    0x28(%rsp),%rdi
+ 24e:	shl    %cl,%rax
+ 251:	lea    (%rax,%rbp,1),%rdx
+ 255:	neg    %rax
+ 258:	and    %rax,%rdx
+ 25b:	mov    0x50(%rsp),%rax
+ 260:	mov    %rdx,0x8(%rsp)
+ 265:	lea    -0x1(%rdx),%rdx
+ 269:	dec    %rax
+ 26c:	cmp    %rax,%rdx
+ 26f:	mov    0x8(%rsp),%rax
+ 274:	cmovae 0x50(%rsp),%rax
+ 27a:	mov    %rax,0x8(%rsp)
+ 27f:	call   90 <pgd_none_or_clear_bad>
+ 284:	test   %eax,%eax
+ 286:	je     2f6 <walk_pgd_range+0x146>
+ 288:	cmpq   $0x0,0x58(%rsp)
+ 28e:	je     2ad <walk_pgd_range+0xfd>
+ 290:	mov    0x8(%rbx),%rdi
+ 294:	mov    0x28(%rsp),%rsi
+ 299:	mov    %rbp,%rdx
+ 29c:	call   2a1 <walk_pgd_range+0xf1>
+			29d: R_X86_64_PLT32	__p4d_alloc-0x4
+ 2a1:	mov    %eax,%r14d
+ 2a4:	test   %eax,%eax
+ 2a6:	je     2f6 <walk_pgd_range+0x146>
+ 2a8:	jmp    915 <walk_pgd_range+0x765>
+ 2ad:	mov    0x28(%r15),%rax
+ 2b1:	test   %rax,%rax
+ 2b4:	jne    2da <walk_pgd_range+0x12a>
+ 2b6:	addq   $0x8,0x28(%rsp)
+ 2bc:	mov    0x50(%rsp),%rsi
+ 2c1:	cmp    %rsi,0x8(%rsp)
+ 2c6:	je     2d2 <walk_pgd_range+0x122>
+ 2c8:	mov    0x8(%rsp),%rbp
+ 2cd:	jmp    23e <walk_pgd_range+0x8e>
+ 2d2:	xor    %r14d,%r14d
+ 2d5:	jmp    915 <walk_pgd_range+0x765>
+ 2da:	mov    0x8(%rsp),%rsi
+ 2df:	mov    %rbx,%rcx
+ 2e2:	xor    %edx,%edx
+ 2e4:	mov    %rbp,%rdi
+ 2e7:	call   *%rax
+ 2e9:	mov    %eax,%r14d
+ 2ec:	test   %eax,%eax
+ 2ee:	jne    915 <walk_pgd_range+0x765>
+ 2f4:	jmp    2b6 <walk_pgd_range+0x106>
+ 2f6:	mov    (%r15),%rax
+ 2f9:	test   %rax,%rax
+ 2fc:	jne    311 <walk_pgd_range+0x161>
+ 2fe:	cmpb   $0x0,0x7f(%rsp)
+ 303:	jne    32f <walk_pgd_range+0x17f>
+ 305:	cmpb   $0x0,0x8c(%rsp)
+ 30d:	je     2b6 <walk_pgd_range+0x106>
+ 30f:	jmp    32f <walk_pgd_range+0x17f>
+ 311:	mov    0x8(%rsp),%rdx
+ 316:	mov    0x28(%rsp),%rdi
+ 31b:	mov    %rbx,%rcx
+ 31e:	mov    %rbp,%rsi
+ 321:	call   *%rax
+ 323:	mov    %eax,%r14d
+ 326:	test   %eax,%eax
+ 328:	je     2fe <walk_pgd_range+0x14e>
+ 32a:	jmp    915 <walk_pgd_range+0x765>
+ 32f:	mov    (%rbx),%rax
+ 332:	mov    %rax,0x30(%rsp)
+ 337:	mov    0x30(%rsp),%rsi
+ 33c:	mov    $0x1,%eax
+ 341:	cmpq   $0x0,0x10(%rsi)
+ 346:	jne    35a <walk_pgd_range+0x1aa>
+ 348:	cmpq   $0x0,0x18(%rsi)
+ 34d:	jne    35a <walk_pgd_range+0x1aa>
+ 34f:	cmpq   $0x0,0x20(%rsi)
+ 354:	setne  %al
+ 357:	movzbl %al,%eax
+ 35a:	and    $0x1,%eax
+ 35d:	mov    0x28(%rsp),%rdi
+ 362:	mov    %rbp,%rsi
+ 365:	mov    %al,0x8d(%rsp)
+ 36c:	mov    0x30(%rsp),%rax
+ 371:	mov    0x50(%rax),%rax
+ 375:	test   %rax,%rax
+ 378:	mov    %rax,0x60(%rsp)
+ 37d:	setne  0x8e(%rsp)
+ 385:	xor    %eax,%eax
+ 387:	cmpl   $0x1,0x0(%rip)        # 38e <walk_pgd_range+0x1de>
+			389: R_X86_64_PC32	ptrs_per_p4d-0x5
+ 38e:	setne  %al
+ 391:	mov    %eax,0x88(%rsp)
+ 398:	call   e0 <p4d_offset>
+ 39d:	mov    %rax,0x38(%rsp)
+ 3a2:	mov    $0x1,%eax
+ 3a7:	shl    $0x27,%rax
+ 3ab:	lea    0x0(%rbp,%rax,1),%rdx
+ 3b0:	mov    $0x1ffffff,%eax
+ 3b5:	shl    $0x27,%rax
+ 3b9:	and    %rax,%rdx
+ 3bc:	mov    0x8(%rsp),%rax
+ 3c1:	mov    %rdx,0x10(%rsp)
+ 3c6:	lea    -0x1(%rdx),%rdx
+ 3ca:	dec    %rax
+ 3cd:	cmp    %rax,%rdx
+ 3d0:	mov    0x10(%rsp),%rax
+ 3d5:	cmovae 0x8(%rsp),%rax
+ 3db:	mov    %rax,0x10(%rsp)
+ 3e0:	mov    0x38(%rsp),%rax
+ 3e5:	mov    (%rax),%rax
+ 3e8:	test   $0xffffffffffffff9f,%rax
+ 3ee:	je     409 <walk_pgd_range+0x259>
+ 3f0:	movabs $0xfff0000000000f98,%rdx
+ 3fa:	test   %rdx,%rax
+ 3fd:	je     47d <walk_pgd_range+0x2cd>
+ 3ff:	mov    0x38(%rsp),%rdi
+ 404:	call   409 <walk_pgd_range+0x259>
+			405: R_X86_64_PLT32	p4d_clear_bad-0x4
+ 409:	cmpq   $0x0,0x60(%rsp)
+ 40f:	je     42e <walk_pgd_range+0x27e>
+ 411:	mov    0x8(%rbx),%rdi
+ 415:	mov    0x38(%rsp),%rsi
+ 41a:	mov    %rbp,%rdx
+ 41d:	call   422 <walk_pgd_range+0x272>
+			41e: R_X86_64_PLT32	__pud_alloc-0x4
+ 422:	mov    %eax,%r14d
+ 425:	test   %eax,%eax
+ 427:	je     47d <walk_pgd_range+0x2cd>
+ 429:	jmp    915 <walk_pgd_range+0x765>
+ 42e:	mov    0x30(%rsp),%rax
+ 433:	mov    0x28(%rax),%rax
+ 437:	test   %rax,%rax
+ 43a:	jne    45c <walk_pgd_range+0x2ac>
+ 43c:	addq   $0x8,0x38(%rsp)
+ 442:	mov    0x10(%rsp),%rsi
+ 447:	cmp    %rsi,0x8(%rsp)
+ 44c:	je     2b6 <walk_pgd_range+0x106>
+ 452:	mov    0x10(%rsp),%rbp
+ 457:	jmp    3a2 <walk_pgd_range+0x1f2>
+ 45c:	mov    0x88(%rsp),%edx
+ 463:	mov    0x10(%rsp),%rsi
+ 468:	mov    %rbx,%rcx
+ 46b:	mov    %rbp,%rdi
+ 46e:	call   *%rax
+ 470:	mov    %eax,%r14d
+ 473:	test   %eax,%eax
+ 475:	jne    915 <walk_pgd_range+0x765>
+ 47b:	jmp    43c <walk_pgd_range+0x28c>
+ 47d:	mov    0x30(%rsp),%rax
+ 482:	mov    0x8(%rax),%rax
+ 486:	test   %rax,%rax
+ 489:	jne    4a1 <walk_pgd_range+0x2f1>
+ 48b:	cmpb   $0x0,0x8d(%rsp)
+ 493:	jne    4bf <walk_pgd_range+0x30f>
+ 495:	cmpb   $0x0,0x8e(%rsp)
+ 49d:	je     43c <walk_pgd_range+0x28c>
+ 49f:	jmp    4bf <walk_pgd_range+0x30f>
+ 4a1:	mov    0x10(%rsp),%rdx
+ 4a6:	mov    0x38(%rsp),%rdi
+ 4ab:	mov    %rbx,%rcx
+ 4ae:	mov    %rbp,%rsi
+ 4b1:	call   *%rax
+ 4b3:	mov    %eax,%r14d
+ 4b6:	test   %eax,%eax
+ 4b8:	je     48b <walk_pgd_range+0x2db>
+ 4ba:	jmp    915 <walk_pgd_range+0x765>
+ 4bf:	mov    (%rbx),%rax
+ 4c2:	mov    $0x1,%edx
+ 4c7:	cmpq   $0x0,0x18(%rax)
+ 4cc:	mov    %rax,0x40(%rsp)
+ 4d1:	jne    4dd <walk_pgd_range+0x32d>
+ 4d3:	xor    %edx,%edx
+ 4d5:	cmpq   $0x0,0x20(%rax)
+ 4da:	setne  %dl
+ 4dd:	mov    0x40(%rsp),%rax
+ 4e2:	mov    0x38(%rsp),%rcx
+ 4e7:	mov    0x50(%rax),%rax
+ 4eb:	mov    %rax,0x68(%rsp)
+ 4f0:	movabs $0xffffffffff000,%rax
+ 4fa:	and    (%rcx),%rax
+ 4fd:	mov    %rbp,%rcx
+ 500:	shr    $0x1b,%rcx
+ 504:	add    0x0(%rip),%rax        # 50b <walk_pgd_range+0x35b>
+			507: R_X86_64_PC32	page_offset_base-0x4
+ 50b:	and    $0xff8,%ecx
+ 511:	add    %rcx,%rax
+ 514:	cmpq   $0x0,0x68(%rsp)
+ 51a:	mov    %rax,0x20(%rsp)
+ 51f:	sete   %al
+ 522:	xor    $0x1,%edx
+ 525:	and    %edx,%eax
+ 527:	mov    %al,0x8f(%rsp)
+ 52e:	mov    0x10(%rsp),%rax
+ 533:	lea    0x40000000(%rbp),%r12
+ 53a:	xor    %edx,%edx
+ 53c:	and    $0xffffffffc0000000,%r12
+ 543:	mov    %edx,0x20(%rbx)
+ 546:	dec    %rax
+ 549:	lea    -0x1(%r12),%rdx
+ 54e:	cmp    %rax,%rdx
+ 551:	mov    0x20(%rsp),%rax
+ 556:	cmovae 0x10(%rsp),%r12
+ 55c:	testq  $0xffffffffffffff9f,(%rax)
+ 563:	jne    5c9 <walk_pgd_range+0x419>
+ 565:	cmpq   $0x0,0x68(%rsp)
+ 56b:	je     588 <walk_pgd_range+0x3d8>
+ 56d:	mov    0x8(%rbx),%rdi
+ 571:	mov    %rbp,%rdx
+ 574:	mov    %rax,%rsi
+ 577:	call   57c <walk_pgd_range+0x3cc>
+			578: R_X86_64_PLT32	__pmd_alloc-0x4
+ 57c:	mov    %eax,%r14d
+ 57f:	test   %eax,%eax
+ 581:	je     5c9 <walk_pgd_range+0x419>
+ 583:	jmp    915 <walk_pgd_range+0x765>
+ 588:	mov    0x40(%rsp),%rax
+ 58d:	mov    0x28(%rax),%rax
+ 591:	test   %rax,%rax
+ 594:	jne    5ac <walk_pgd_range+0x3fc>
+ 596:	addq   $0x8,0x20(%rsp)
+ 59c:	cmp    %r12,0x10(%rsp)
+ 5a1:	je     43c <walk_pgd_range+0x28c>
+ 5a7:	mov    %r12,%rbp
+ 5aa:	jmp    52e <walk_pgd_range+0x37e>
+ 5ac:	mov    %rbx,%rcx
+ 5af:	mov    $0x2,%edx
+ 5b4:	mov    %r12,%rsi
+ 5b7:	mov    %rbp,%rdi
+ 5ba:	call   *%rax
+ 5bc:	mov    %eax,%r14d
+ 5bf:	test   %eax,%eax
+ 5c1:	jne    915 <walk_pgd_range+0x765>
+ 5c7:	jmp    596 <walk_pgd_range+0x3e6>
+ 5c9:	mov    0x40(%rsp),%rax
+ 5ce:	mov    0x10(%rax),%rax
+ 5d2:	test   %rax,%rax
+ 5d5:	jne    5e4 <walk_pgd_range+0x434>
+ 5d7:	mov    0x20(%rbx),%eax
+ 5da:	cmp    $0x2,%eax
+ 5dd:	jne    600 <walk_pgd_range+0x450>
+ 5df:	jmp    90d <walk_pgd_range+0x75d>
+ 5e4:	mov    0x20(%rsp),%rdi
+ 5e9:	mov    %rbx,%rcx
+ 5ec:	mov    %r12,%rdx
+ 5ef:	mov    %rbp,%rsi
+ 5f2:	call   *%rax
+ 5f4:	mov    %eax,%r14d
+ 5f7:	test   %eax,%eax
+ 5f9:	je     5d7 <walk_pgd_range+0x427>
+ 5fb:	jmp    915 <walk_pgd_range+0x765>
+ 600:	dec    %eax
+ 602:	je     596 <walk_pgd_range+0x3e6>
+ 604:	cmpb   $0x0,0x8f(%rsp)
+ 60c:	jne    596 <walk_pgd_range+0x3e6>
+ 60e:	cmpq   $0x0,0x18(%rbx)
+ 613:	jne    62d <walk_pgd_range+0x47d>
+ 615:	mov    0x20(%rsp),%rax
+ 61a:	mov    (%rax),%rax
+ 61d:	test   $0x80,%al
+ 61f:	jne    596 <walk_pgd_range+0x3e6>
+ 625:	test   $0x1,%al
+ 627:	je     596 <walk_pgd_range+0x3e6>
+ 62d:	mov    0x20(%rsp),%rax
+ 632:	mov    (%rax),%rax
+ 635:	test   $0x80,%al
+ 637:	jne    90d <walk_pgd_range+0x75d>
+ 63d:	test   $0x1,%al
+ 63f:	je     90d <walk_pgd_range+0x75d>
+ 645:	mov    0x20(%rsp),%rax
+ 64a:	mov    (%rax),%rdx
+ 64d:	movabs $0xffffffffff000,%rax
+ 657:	test   $0x80,%dl
+ 65a:	je     662 <walk_pgd_range+0x4b2>
+ 65c:	sub    $0x3ffff000,%rax
+ 662:	mov    (%rbx),%rsi
+ 665:	and    %rdx,%rax
+ 668:	mov    %rbp,%rdx
+ 66b:	add    0x0(%rip),%rax        # 672 <walk_pgd_range+0x4c2>
+			66e: R_X86_64_PC32	page_offset_base-0x4
+ 672:	shr    $0x12,%rdx
+ 676:	mov    %rbp,(%rsp)
+ 67a:	mov    %rsi,%rcx
+ 67d:	mov    %rsi,0x48(%rsp)
+ 682:	mov    0x20(%rsi),%rsi
+ 686:	and    $0xff8,%edx
+ 68c:	add    %rdx,%rax
+ 68f:	mov    %rsi,0x80(%rsp)
+ 697:	mov    0x50(%rcx),%rsi
+ 69b:	mov    %rax,0x18(%rsp)
+ 6a0:	mov    %rsi,0x70(%rsp)
+ 6a5:	xor    %eax,%eax
+ 6a7:	mov    %eax,0x20(%rbx)
+ 6aa:	mov    (%rsp),%rax
+ 6ae:	lea    0x200000(%rax),%r13
+ 6b5:	lea    -0x1(%r12),%rax
+ 6ba:	and    $0xffffffffffe00000,%r13
+ 6c1:	lea    -0x1(%r13),%rdx
+ 6c5:	cmp    %rax,%rdx
+ 6c8:	mov    0x18(%rsp),%rax
+ 6cd:	cmovae %r12,%r13
+ 6d1:	testq  $0xffffffffffffff9f,(%rax)
+ 6d8:	jne    73b <walk_pgd_range+0x58b>
+ 6da:	cmpq   $0x0,0x70(%rsp)
+ 6e0:	je     6fa <walk_pgd_range+0x54a>
+ 6e2:	mov    0x8(%rbx),%rdi
+ 6e6:	mov    %rax,%rsi
+ 6e9:	call   6ee <walk_pgd_range+0x53e>
+			6ea: R_X86_64_PLT32	__pte_alloc-0x4
+ 6ee:	mov    %eax,%r14d
+ 6f1:	test   %eax,%eax
+ 6f3:	je     73b <walk_pgd_range+0x58b>
+ 6f5:	jmp    915 <walk_pgd_range+0x765>
+ 6fa:	mov    0x48(%rsp),%rax
+ 6ff:	mov    0x28(%rax),%rax
+ 703:	test   %rax,%rax
+ 706:	jne    71d <walk_pgd_range+0x56d>
+ 708:	addq   $0x8,0x18(%rsp)
+ 70e:	cmp    %r13,%r12
+ 711:	je     903 <walk_pgd_range+0x753>
+ 717:	mov    %r13,(%rsp)
+ 71b:	jmp    6a5 <walk_pgd_range+0x4f5>
+ 71d:	mov    (%rsp),%rdi
+ 721:	mov    %rbx,%rcx
+ 724:	mov    $0x3,%edx
+ 729:	mov    %r13,%rsi
+ 72c:	call   *%rax
+ 72e:	mov    %eax,%r14d
+ 731:	test   %eax,%eax
+ 733:	jne    915 <walk_pgd_range+0x765>
+ 739:	jmp    708 <walk_pgd_range+0x558>
+ 73b:	mov    0x48(%rsp),%rax
+ 740:	mov    0x18(%rax),%rax
+ 744:	test   %rax,%rax
+ 747:	jne    756 <walk_pgd_range+0x5a6>
+ 749:	mov    0x20(%rbx),%eax
+ 74c:	cmp    $0x2,%eax
+ 74f:	jne    773 <walk_pgd_range+0x5c3>
+ 751:	jmp    8fa <walk_pgd_range+0x74a>
+ 756:	mov    (%rsp),%rsi
+ 75a:	mov    0x18(%rsp),%rdi
+ 75f:	mov    %rbx,%rcx
+ 762:	mov    %r13,%rdx
+ 765:	call   *%rax
+ 767:	mov    %eax,%r14d
+ 76a:	test   %eax,%eax
+ 76c:	je     749 <walk_pgd_range+0x599>
+ 76e:	jmp    915 <walk_pgd_range+0x765>
+ 773:	dec    %eax
+ 775:	je     708 <walk_pgd_range+0x558>
+ 777:	mov    0x70(%rsp),%rax
+ 77c:	or     0x80(%rsp),%rax
+ 784:	je     708 <walk_pgd_range+0x558>
+ 786:	cmpq   $0x0,0x18(%rbx)
+ 78b:	jne    7a8 <walk_pgd_range+0x5f8>
+ 78d:	mov    0x18(%rsp),%rax
+ 792:	mov    (%rax),%rax
+ 795:	test   $0x80,%al
+ 797:	jne    708 <walk_pgd_range+0x558>
+ 79d:	test   $0x181,%eax
+ 7a2:	je     708 <walk_pgd_range+0x558>
+ 7a8:	cmpb   $0x0,0x24(%rbx)
+ 7ac:	mov    0x8(%rbx),%rdi
+ 7b0:	je     8a9 <walk_pgd_range+0x6f9>
+ 7b6:	cmp    $0x0,%rdi
+			7b9: R_X86_64_32S	init_mm
+ 7bd:	jne    7ec <walk_pgd_range+0x63c>
+ 7bf:	mov    0x18(%rsp),%rax
+ 7c4:	mov    (%rsp),%rdi
+ 7c8:	mov    (%rax),%rdx
+ 7cb:	shr    $0x9,%rdi
+ 7cf:	movabs $0xffffffffff000,%rax
+ 7d9:	and    $0xff8,%edi
+ 7df:	test   $0x80,%dl
+ 7e2:	je     83b <walk_pgd_range+0x68b>
+ 7e4:	sub    $0x1ff000,%rax
+ 7ea:	jmp    83b <walk_pgd_range+0x68b>
+ 7ec:	mov    %gs:0x0(%rip),%rdx        # 7f4 <walk_pgd_range+0x644>
+			7f0: R_X86_64_PC32	const_current_task-0x4
+ 7f4:	mov    %rdx,%rdi
+ 7f7:	call   d0 <test_ti_thread_flag.constprop.0>
+ 7fc:	test   %eax,%eax
+ 7fe:	je     816 <walk_pgd_range+0x666>
+ 800:	mov    $0xffffe000,%eax
+ 805:	testb  $0x8,0x3fb(%rdx)
+ 80c:	je     820 <walk_pgd_range+0x670>
+ 80e:	sub    $0x3fffe000,%rax
+ 814:	jmp    820 <walk_pgd_range+0x670>
+ 816:	movabs $0x7ffffffff000,%rax
+ 820:	cmp    %rax,(%rsp)
+ 824:	jae    7bf <walk_pgd_range+0x60f>
+ 826:	mov    0x18(%rsp),%rdi
+ 82b:	mov    (%rsp),%rsi
+ 82f:	xor    %edx,%edx
+ 831:	call   836 <walk_pgd_range+0x686>
+			832: R_X86_64_PLT32	__pte_offset_map-0x4
+ 836:	mov    %rax,%rdi
+ 839:	jmp    848 <walk_pgd_range+0x698>
+ 83b:	add    0x0(%rip),%rdi        # 842 <walk_pgd_range+0x692>
+			83e: R_X86_64_PC32	page_offset_base-0x4
+ 842:	and    %rdx,%rax
+ 845:	add    %rax,%rdi
+ 848:	test   %rdi,%rdi
+ 84b:	je     8fa <walk_pgd_range+0x74a>
+ 851:	mov    (%rsp),%rsi
+ 855:	mov    %rbx,%rcx
+ 858:	mov    %r13,%rdx
+ 85b:	call   120 <walk_pte_range_inner>
+ 860:	mov    %eax,%r14d
+ 863:	cmpq   $0x0,0x8(%rbx)
+			867: R_X86_64_32S	init_mm
+ 86b:	je     8eb <walk_pgd_range+0x73b>
+ 86d:	mov    %gs:0x0(%rip),%rcx        # 875 <walk_pgd_range+0x6c5>
+			871: R_X86_64_PC32	const_current_task-0x4
+ 875:	mov    %rcx,%rdi
+ 878:	call   d0 <test_ti_thread_flag.constprop.0>
+ 87d:	test   %eax,%eax
+ 87f:	je     897 <walk_pgd_range+0x6e7>
+ 881:	mov    $0xffffe000,%eax
+ 886:	testb  $0x8,0x3fb(%rcx)
+ 88d:	je     8a1 <walk_pgd_range+0x6f1>
+ 88f:	sub    $0x3fffe000,%rax
+ 895:	jmp    8a1 <walk_pgd_range+0x6f1>
+ 897:	movabs $0x7ffffffff000,%rax
+ 8a1:	cmp    %rax,(%rsp)
+ 8a5:	jae    8eb <walk_pgd_range+0x73b>
+ 8a7:	jmp    8e6 <walk_pgd_range+0x736>
+ 8a9:	mov    (%rsp),%rdx
+ 8ad:	mov    0x18(%rsp),%rsi
+ 8b2:	lea    0x90(%rsp),%rcx
+ 8ba:	call   8bf <walk_pgd_range+0x70f>
+			8bb: R_X86_64_PLT32	pte_offset_map_lock-0x4
+ 8bf:	mov    %rax,%rdi
+ 8c2:	test   %rax,%rax
+ 8c5:	je     8fa <walk_pgd_range+0x74a>
+ 8c7:	mov    (%rsp),%rsi
+ 8cb:	mov    %rbx,%rcx
+ 8ce:	mov    %r13,%rdx
+ 8d1:	call   120 <walk_pte_range_inner>
+ 8d6:	mov    0x90(%rsp),%rdi
+ 8de:	mov    %eax,%r14d
+ 8e1:	call   8e6 <walk_pgd_range+0x736>
+			8e2: R_X86_64_PLT32	_raw_spin_unlock-0x4
+ 8e6:	call   40 <__rcu_read_unlock>
+ 8eb:	test   %r14d,%r14d
+ 8ee:	jne    915 <walk_pgd_range+0x765>
+ 8f0:	cmpl   $0x2,0x20(%rbx)
+ 8f4:	jne    708 <walk_pgd_range+0x558>
+ 8fa:	mov    (%rsp),%r13
+ 8fe:	jmp    717 <walk_pgd_range+0x567>
+ 903:	cmpl   $0x2,0x20(%rbx)
+ 907:	jne    596 <walk_pgd_range+0x3e6>
+ 90d:	mov    %rbp,%r12
+ 910:	jmp    5a7 <walk_pgd_range+0x3f7>
+ 915:	add    $0x98,%rsp
+ 91c:	mov    %r14d,%eax
+ 91f:	pop    %rbx
+ 920:	pop    %rbp
+ 921:	pop    %r12
+ 923:	pop    %r13
+ 925:	pop    %r14
+ 927:	pop    %r15
+ 929:	ret
+ 92a:	nopw   0x0(%rax,%rax,1)
+
+0000000000000930 <__walk_page_range>:
+ 930:	push   %r12
+ 932:	push   %rbx
+ 933:	mov    %rdx,%rbx
+ 936:	sub    $0x10,%rsp
+ 93a:	mov    (%rdx),%r12
+ 93d:	mov    0x40(%r12),%rax
+ 942:	test   %rax,%rax
+ 945:	jne    966 <__walk_page_range+0x36>
+ 947:	mov    %rbx,%rdx
+ 94a:	call   1b0 <walk_pgd_range>
+ 94f:	mov    0x48(%r12),%rdx
+ 954:	test   %rdx,%rdx
+ 957:	je     97e <__walk_page_range+0x4e>
+ 959:	mov    %eax,(%rsp)
+ 95c:	mov    %rbx,%rdi
+ 95f:	call   *%rdx
+ 961:	mov    (%rsp),%eax
+ 964:	jmp    97e <__walk_page_range+0x4e>
+ 966:	mov    %rsi,0x8(%rsp)
+ 96b:	mov    %rdi,(%rsp)
+ 96f:	call   *%rax
+ 971:	mov    (%rsp),%rdi
+ 975:	mov    0x8(%rsp),%rsi
+ 97a:	test   %eax,%eax
+ 97c:	je     947 <__walk_page_range+0x17>
+ 97e:	add    $0x10,%rsp
+ 982:	pop    %rbx
+ 983:	pop    %r12
+ 985:	ret
+ 986:	cs nopw 0x0(%rax,%rax,1)
+
+0000000000000990 <walk_page_range_mm_unsafe>:
+ 990:	endbr64
+ 994:	push   %r15
+ 996:	xor    %eax,%eax
+ 998:	push   %r14
+ 99a:	mov    %rcx,%r14
+ 99d:	mov    $0x6,%ecx
+ 9a2:	push   %r13
+ 9a4:	mov    %rdi,%r13
+ 9a7:	push   %r12
+ 9a9:	push   %rbp
+ 9aa:	push   %rbx
+ 9ab:	sub    $0x30,%rsp
+ 9af:	lea    0x10(%rsp),%rdi
+ 9b4:	mov    %r14,(%rsp)
+ 9b8:	rep stos %eax,%es:(%rdi)
+ 9ba:	mov    %r13,0x8(%rsp)
+ 9bf:	mov    %r8,0x28(%rsp)
+ 9c4:	cmp    %rdx,%rsi
+ 9c7:	jae    abc <walk_page_range_mm_unsafe+0x12c>
+ 9cd:	test   %r13,%r13
+ 9d0:	je     abc <walk_page_range_mm_unsafe+0x12c>
+ 9d6:	cmpl   $0x3,0x58(%r14)
+ 9db:	mov    %rsi,%rbx
+ 9de:	mov    %rdx,%rbp
+ 9e1:	je     9ea <walk_page_range_mm_unsafe+0x5a>
+ 9e3:	mov    0x90(%r13),%rax
+ 9ea:	mov    %rbx,%rsi
+ 9ed:	mov    %r13,%rdi
+ 9f0:	call   9f5 <walk_page_range_mm_unsafe+0x65>
+			9f1: R_X86_64_PLT32	find_vma-0x4
+ 9f5:	mov    %rax,%r15
+ 9f8:	test   %r15,%r15
+ 9fb:	jne    a2c <walk_page_range_mm_unsafe+0x9c>
+ 9fd:	mov    0x28(%r14),%rax
+ a01:	xor    %edx,%edx
+ a03:	mov    %rdx,0x18(%rsp)
+ a08:	test   %rax,%rax
+ a0b:	jne    a14 <walk_page_range_mm_unsafe+0x84>
+ a0d:	xor    %eax,%eax
+ a0f:	jmp    ac1 <walk_page_range_mm_unsafe+0x131>
+ a14:	or     $0xffffffff,%edx
+ a17:	mov    %rsp,%rcx
+ a1a:	mov    %rbp,%rsi
+ a1d:	mov    %rbx,%rdi
+ a20:	call   *%rax
+ a22:	test   %eax,%eax
+ a24:	jne    ac1 <walk_page_range_mm_unsafe+0x131>
+ a2a:	jmp    a0d <walk_page_range_mm_unsafe+0x7d>
+ a2c:	cmp    (%r15),%rbx
+ a2f:	jae    a5b <walk_page_range_mm_unsafe+0xcb>
+ a31:	xor    %eax,%eax
+ a33:	mov    %rax,0x18(%rsp)
+ a38:	mov    (%r15),%r12
+ a3b:	mov    0x28(%r14),%rax
+ a3f:	cmp    %r12,%rbp
+ a42:	cmovbe %rbp,%r12
+ a46:	test   %rax,%rax
+ a49:	je     aab <walk_page_range_mm_unsafe+0x11b>
+ a4b:	mov    %rsp,%rcx
+ a4e:	or     $0xffffffff,%edx
+ a51:	mov    %r12,%rsi
+ a54:	mov    %rbx,%rdi
+ a57:	call   *%rax
+ a59:	jmp    aa7 <walk_page_range_mm_unsafe+0x117>
+ a5b:	mov    0x58(%r14),%esi
+ a5f:	mov    %r15,%rdi
+ a62:	call   50 <process_vma_walk_lock>
+ a67:	mov    %r13,%rdi
+ a6a:	mov    %r15,0x18(%rsp)
+ a6f:	mov    0x8(%r15),%rsi
+ a73:	cmp    %rsi,%rbp
+ a76:	mov    %rsi,%r12
+ a79:	cmovbe %rbp,%r12
+ a7d:	call   a82 <walk_page_range_mm_unsafe+0xf2>
+			a7e: R_X86_64_PLT32	find_vma-0x4
+ a82:	mov    %rbx,%rdi
+ a85:	mov    %rsp,%rdx
+ a88:	mov    %r12,%rsi
+ a8b:	mov    %rax,%r15
+ a8e:	call   0 <walk_page_test>
+ a93:	test   %eax,%eax
+ a95:	jg     aab <walk_page_range_mm_unsafe+0x11b>
+ a97:	jne    ac1 <walk_page_range_mm_unsafe+0x131>
+ a99:	mov    %rsp,%rdx
+ a9c:	mov    %r12,%rsi
+ a9f:	mov    %rbx,%rdi
+ aa2:	call   930 <__walk_page_range>
+ aa7:	test   %eax,%eax
+ aa9:	jne    ac1 <walk_page_range_mm_unsafe+0x131>
+ aab:	cmp    %rbp,%r12
+ aae:	jae    a0d <walk_page_range_mm_unsafe+0x7d>
+ ab4:	mov    %r12,%rbx
+ ab7:	jmp    9f8 <walk_page_range_mm_unsafe+0x68>
+ abc:	mov    $0xffffffea,%eax
+ ac1:	add    $0x30,%rsp
+ ac5:	pop    %rbx
+ ac6:	pop    %rbp
+ ac7:	pop    %r12
+ ac9:	pop    %r13
+ acb:	pop    %r14
+ acd:	pop    %r15
+ acf:	ret
+
+0000000000000ad0 <walk_page_range>:
+ ad0:	endbr64
+ ad4:	cmpq   $0x0,0x50(%rcx)
+ ad9:	jne    ae0 <walk_page_range+0x10>
+ adb:	jmp    990 <walk_page_range_mm_unsafe>
+ ae0:	mov    $0xffffffea,%eax
+ ae5:	ret
+ ae6:	cs nopw 0x0(%rax,%rax,1)
+
+0000000000000af0 <walk_kernel_page_table_range_lockless>:
+ af0:	endbr64
+ af4:	sub    $0x30,%rsp
+ af8:	xor    %eax,%eax
+ afa:	mov    %rax,0x20(%rsp)
+ aff:	mov    %rax,0x18(%rsp)
+ b04:	mov    $0xffffffea,%eax
+ b09:	mov    %rdx,(%rsp)
+ b0d:	movq   $0x0,0x8(%rsp)
+			b12: R_X86_64_32S	init_mm
+ b16:	mov    %rcx,0x10(%rsp)
+ b1b:	movb   $0x1,0x24(%rsp)
+ b20:	mov    %r8,0x28(%rsp)
+ b25:	cmp    %rsi,%rdi
+ b28:	jae    b39 <walk_kernel_page_table_range_lockless+0x49>
+ b2a:	cmpq   $0x0,0x50(%rdx)
+ b2f:	jne    b39 <walk_kernel_page_table_range_lockless+0x49>
+ b31:	mov    %rsp,%rdx
+ b34:	call   1b0 <walk_pgd_range>
+ b39:	add    $0x30,%rsp
+ b3d:	ret
+ b3e:	xchg   %ax,%ax
+
+0000000000000b40 <walk_kernel_page_table_range>:
+ b40:	endbr64
+ b44:	mov    0x0(%rip),%rax        # b4b <walk_kernel_page_table_range+0xb>
+			b47: R_X86_64_PC32	init_mm+0x8c
+ b4b:	jmp    af0 <walk_kernel_page_table_range_lockless>
+ b4d:	nopl   (%rax)
+
+0000000000000b50 <walk_page_range_debug>:
+ b50:	endbr64
+ b54:	sub    $0x30,%rsp
+ b58:	mov    %rdi,%rax
+ b5b:	mov    %rsi,%rdi
+ b5e:	xor    %esi,%esi
+ b60:	mov    %rsi,0x20(%rsp)
+ b65:	mov    %rax,0x8(%rsp)
+ b6a:	mov    0x90(%rax),%rax
+ b71:	mov    %rsi,0x18(%rsp)
+ b76:	mov    0x0(%rip),%rax        # b7d <walk_page_range_debug+0x2d>
+			b79: R_X86_64_PC32	init_mm+0x8c
+ b7d:	mov    $0xffffffea,%eax
+ b82:	mov    %rcx,(%rsp)
+ b86:	mov    %r8,0x10(%rsp)
+ b8b:	movb   $0x1,0x24(%rsp)
+ b90:	mov    %r9,0x28(%rsp)
+ b95:	cmp    %rdx,%rdi
+ b98:	jae    bac <walk_page_range_debug+0x5c>
+ b9a:	cmpq   $0x0,0x50(%rcx)
+ b9f:	jne    bac <walk_page_range_debug+0x5c>
+ ba1:	mov    %rdx,%rsi
+ ba4:	mov    %rsp,%rdx
+ ba7:	call   1b0 <walk_pgd_range>
+ bac:	add    $0x30,%rsp
+ bb0:	ret
+ bb1:	data16 cs nopw 0x0(%rax,%rax,1)
+ bbc:	nopl   0x0(%rax)
+
+0000000000000bc0 <walk_page_range_vma_unsafe>:
+ bc0:	endbr64
+ bc4:	push   %rbp
+ bc5:	mov    %rdi,%r9
+ bc8:	mov    %rdx,%rbp
+ bcb:	xor    %eax,%eax
+ bcd:	push   %rbx
+ bce:	mov    %rsi,%rbx
+ bd1:	mov    %rcx,%rsi
+ bd4:	mov    $0x6,%ecx
+ bd9:	sub    $0x30,%rsp
+ bdd:	mov    0x10(%r9),%rdx
+ be1:	lea    0x10(%rsp),%rdi
+ be6:	mov    %rsi,(%rsp)
+ bea:	rep stos %eax,%es:(%rdi)
+ bec:	mov    %rdx,0x8(%rsp)
+ bf1:	mov    $0xffffffea,%eax
+ bf6:	mov    %r9,0x18(%rsp)
+ bfb:	mov    %r8,0x28(%rsp)
+ c00:	test   %rdx,%rdx
+ c03:	je     c3e <walk_page_range_vma_unsafe+0x7e>
+ c05:	cmp    %rbp,%rbx
+ c08:	jae    c3e <walk_page_range_vma_unsafe+0x7e>
+ c0a:	cmp    (%r9),%rbx
+ c0d:	jb     c3e <walk_page_range_vma_unsafe+0x7e>
+ c0f:	cmp    %rbp,0x8(%r9)
+ c13:	jb     c3e <walk_page_range_vma_unsafe+0x7e>
+ c15:	mov    0x58(%rsi),%esi
+ c18:	test   %esi,%esi
+ c1a:	je     c21 <walk_page_range_vma_unsafe+0x61>
+ c1c:	cmp    $0x3,%esi
+ c1f:	je     c28 <walk_page_range_vma_unsafe+0x68>
+ c21:	mov    0x90(%rdx),%rax
+ c28:	mov    %r9,%rdi
+ c2b:	call   50 <process_vma_walk_lock>
+ c30:	mov    %rbp,%rsi
+ c33:	mov    %rbx,%rdi
+ c36:	mov    %rsp,%rdx
+ c39:	call   930 <__walk_page_range>
+ c3e:	add    $0x30,%rsp
+ c42:	pop    %rbx
+ c43:	pop    %rbp
+ c44:	ret
+ c45:	data16 cs nopw 0x0(%rax,%rax,1)
+
+0000000000000c50 <walk_page_range_vma>:
+ c50:	endbr64
+ c54:	cmpq   $0x0,0x50(%rcx)
+ c59:	jne    c60 <walk_page_range_vma+0x10>
+ c5b:	jmp    bc0 <walk_page_range_vma_unsafe>
+ c60:	mov    $0xffffffea,%eax
+ c65:	ret
+ c66:	cs nopw 0x0(%rax,%rax,1)
+
+0000000000000c70 <walk_page_vma>:
+ c70:	endbr64
+ c74:	push   %rbx
+ c75:	mov    %rdi,%rbx
+ c78:	mov    %rdx,%r8
+ c7b:	xor    %eax,%eax
+ c7d:	mov    $0x6,%ecx
+ c82:	sub    $0x30,%rsp
+ c86:	mov    0x10(%rbx),%rdx
+ c8a:	lea    0x10(%rsp),%rdi
+ c8f:	mov    %rsi,(%rsp)
+ c93:	rep stos %eax,%es:(%rdi)
+ c95:	mov    %rdx,0x8(%rsp)
+ c9a:	mov    $0xffffffea,%eax
+ c9f:	mov    %rbx,0x18(%rsp)
+ ca4:	mov    %r8,0x28(%rsp)
+ ca9:	test   %rdx,%rdx
+ cac:	je     cdf <walk_page_vma+0x6f>
+ cae:	cmpq   $0x0,0x50(%rsi)
+ cb3:	jne    cdf <walk_page_vma+0x6f>
+ cb5:	mov    0x58(%rsi),%esi
+ cb8:	test   %esi,%esi
+ cba:	je     cc1 <walk_page_vma+0x51>
+ cbc:	cmp    $0x3,%esi
+ cbf:	je     cc8 <walk_page_vma+0x58>
+ cc1:	mov    0x90(%rdx),%rax
+ cc8:	mov    %rbx,%rdi
+ ccb:	call   50 <process_vma_walk_lock>
+ cd0:	mov    0x8(%rbx),%rsi
+ cd4:	mov    (%rbx),%rdi
+ cd7:	mov    %rsp,%rdx
+ cda:	call   930 <__walk_page_range>
+ cdf:	add    $0x30,%rsp
+ ce3:	pop    %rbx
+ ce4:	ret
+ ce5:	data16 cs nopw 0x0(%rax,%rax,1)
+
+0000000000000cf0 <walk_page_mapping>:
+ cf0:	endbr64
+ cf4:	push   %r15
+ cf6:	xor    %eax,%eax
+ cf8:	mov    %rdi,%r9
+ cfb:	push   %r14
+ cfd:	push   %r13
+ cff:	mov    %rsi,%r13
+ d02:	mov    %rcx,%rsi
+ d05:	mov    $0x8,%ecx
+ d0a:	push   %r12
+ d0c:	push   %rbp
+ d0d:	push   %rbx
+ d0e:	sub    $0x38,%rsp
+ d12:	cmpq   $0x0,0x50(%rsi)
+ d17:	lea    0x10(%rsp),%rdi
+ d1c:	mov    %rsi,0x8(%rsp)
+ d21:	rep stos %eax,%es:(%rdi)
+ d23:	mov    %r8,0x30(%rsp)
+ d28:	mov    $0xffffffea,%eax
+ d2d:	jne    de8 <walk_page_mapping+0xf8>
+ d33:	lea    0x0(%r13,%rdx,1),%r12
+ d38:	mov    %r13,%rsi
+ d3b:	mov    %r9,%rdi
+ d3e:	lea    -0x1(%r12),%rax
+ d43:	mov    %rax,%rdx
+ d46:	mov    %rax,(%rsp)
+ d4a:	call   d4f <walk_page_mapping+0x5f>
+			d4b: R_X86_64_PLT32	mapping_rmap_tree_iter_first-0x4
+ d4f:	mov    %rax,%r14
+ d52:	lea    0x8(%rsp),%r15
+ d57:	test   %r14,%r14
+ d5a:	je     dd0 <walk_page_mapping+0xe0>
+ d5c:	mov    0x50(%r14),%rax
+ d60:	mov    (%r14),%rdx
+ d63:	mov    0x8(%r14),%rbx
+ d67:	cmp    %rax,%r13
+ d6a:	mov    %rax,%rbp
+ d6d:	cmovae %r13,%rbp
+ d71:	sub    %rdx,%rbx
+ d74:	shr    $0xc,%rbx
+ d78:	sub    %rax,%rbp
+ d7b:	add    %rax,%rbx
+ d7e:	shl    $0xc,%rbp
+ d82:	add    %rdx,%rbp
+ d85:	cmp    %r12,%rbx
+ d88:	cmova  %r12,%rbx
+ d8c:	sub    %rax,%rbx
+ d8f:	shl    $0xc,%rbx
+ d93:	add    %rdx,%rbx
+ d96:	cmp    %rbx,%rbp
+ d99:	jb     daf <walk_page_mapping+0xbf>
+ d9b:	mov    (%rsp),%rdx
+ d9f:	mov    %r14,%rdi
+ da2:	mov    %r13,%rsi
+ da5:	call   daa <walk_page_mapping+0xba>
+			da6: R_X86_64_PLT32	mapping_rmap_tree_iter_next-0x4
+ daa:	mov    %rax,%r14
+ dad:	jmp    d57 <walk_page_mapping+0x67>
+ daf:	mov    %r14,0x20(%rsp)
+ db4:	mov    0x10(%r14),%rax
+ db8:	mov    %r15,%rdx
+ dbb:	mov    %rax,0x10(%rsp)
+ dc0:	mov    0x8(%r14),%rsi
+ dc4:	mov    (%r14),%rdi
+ dc7:	call   0 <walk_page_test>
+ dcc:	test   %eax,%eax
+ dce:	jle    dd4 <walk_page_mapping+0xe4>
+ dd0:	xor    %eax,%eax
+ dd2:	jmp    de8 <walk_page_mapping+0xf8>
+ dd4:	jne    de8 <walk_page_mapping+0xf8>
+ dd6:	mov    %r15,%rdx
+ dd9:	mov    %rbx,%rsi
+ ddc:	mov    %rbp,%rdi
+ ddf:	call   930 <__walk_page_range>
+ de4:	test   %eax,%eax
+ de6:	je     d9b <walk_page_mapping+0xab>
+ de8:	add    $0x38,%rsp
+ dec:	pop    %rbx
+ ded:	pop    %rbp
+ dee:	pop    %r12
+ df0:	pop    %r13
+ df2:	pop    %r14
+ df4:	pop    %r15
+ df6:	ret
+ df7:	nopw   0x0(%rax,%rax,1)
+
+0000000000000e00 <folio_walk_start>:
+ e00:	endbr64
+ e04:	push   %r14
+ e06:	push   %r13
+ e08:	mov    %rdx,%r13
+ e0b:	push   %r12
+ e0d:	mov    %ecx,%r12d
+ e10:	push   %rbp
+ e11:	mov    %rsi,%rbp
+ e14:	push   %rbx
+ e15:	mov    %rdi,%rbx
+ e18:	mov    %rsi,%rdi
+ e1b:	push   %r8
+ e1d:	mov    0x10(%rsi),%rax
+ e21:	mov    0x90(%rax),%rax
+ e28:	call   e2d <folio_walk_start+0x2d>
+			e29: R_X86_64_PLT32	vma_pgtable_walk_begin-0x4
+ e2d:	cmp    0x0(%rbp),%r13
+ e31:	jb     f99 <folio_walk_start+0x199>
+ e37:	cmp    0x8(%rbp),%r13
+ e3b:	jae    f99 <folio_walk_start+0x199>
+ e41:	mov    0x10(%rbp),%rdx
+ e45:	mov    0x0(%rip),%ecx        # e4b <folio_walk_start+0x4b>
+			e47: R_X86_64_PC32	pgdir_shift-0x4
+ e4b:	mov    %r13,%rax
+ e4e:	shr    %cl,%rax
+ e51:	mov    0x68(%rdx),%rdx
+ e55:	and    $0x1ff,%eax
+ e5a:	lea    (%rdx,%rax,8),%r14
+ e5e:	mov    %r14,%rdi
+ e61:	call   90 <pgd_none_or_clear_bad>
+ e66:	test   %eax,%eax
+ e68:	jne    f99 <folio_walk_start+0x199>
+ e6e:	mov    %r14,%rdi
+ e71:	mov    %r13,%rsi
+ e74:	call   e0 <p4d_offset>
+ e79:	mov    (%rax),%rdx
+ e7c:	mov    %rax,%rdi
+ e7f:	test   $0xffffffffffffff9f,%rdx
+ e86:	je     f99 <folio_walk_start+0x199>
+ e8c:	movabs $0xfff0000000000f98,%rax
+ e96:	test   %rax,%rdx
+ e99:	je     ea5 <folio_walk_start+0xa5>
+ e9b:	call   ea0 <folio_walk_start+0xa0>
+			e9c: R_X86_64_PLT32	p4d_clear_bad-0x4
+ ea0:	jmp    f99 <folio_walk_start+0x199>
+ ea5:	mov    0x0(%rip),%rcx        # eac <folio_walk_start+0xac>
+			ea8: R_X86_64_PC32	page_offset_base-0x4
+ eac:	mov    %r13,%rax
+ eaf:	movabs $0xffffffffff000,%rsi
+ eb9:	and    %rsi,%rdx
+ ebc:	shr    $0x1b,%rax
+ ec0:	and    $0xff8,%eax
+ ec5:	add    %rcx,%rdx
+ ec8:	add    %rax,%rdx
+ ecb:	mov    (%rdx),%rax
+ ece:	test   $0xffffffffffffff9f,%rax
+ ed4:	je     f99 <folio_walk_start+0x199>
+ eda:	mov    (%rdx),%rax
+ edd:	test   $0x80,%al
+ edf:	je     ee8 <folio_walk_start+0xe8>
+ ee1:	sub    $0x3ffff000,%rsi
+ ee8:	and    %rax,%rsi
+ eeb:	mov    %r13,%rax
+ eee:	shr    $0x12,%rax
+ ef2:	add    %rcx,%rsi
+ ef5:	and    $0xff8,%eax
+ efa:	add    %rax,%rsi
+ efd:	mov    (%rsi),%rax
+ f00:	test   $0xffffffffffffff9f,%rax
+ f06:	je     f99 <folio_walk_start+0x199>
+ f0c:	mov    0x10(%rbp),%rdi
+ f10:	mov    %rsp,%rcx
+ f13:	mov    %r13,%rdx
+ f16:	call   f1b <folio_walk_start+0x11b>
+			f17: R_X86_64_PLT32	pte_offset_map_lock-0x4
+ f1b:	test   %rax,%rax
+ f1e:	je     f99 <folio_walk_start+0x199>
+ f20:	mov    (%rax),%r14
+ f23:	xor    %ecx,%ecx
+ f25:	mov    %rax,0x10(%rbx)
+ f29:	mov    %ecx,0x8(%rbx)
+ f2c:	mov    %r14,0x18(%rbx)
+ f30:	test   $0x101,%r14d
+ f37:	je     f8b <folio_walk_start+0x18b>
+ f39:	mov    %r14,%rdx
+ f3c:	mov    %r13,%rsi
+ f3f:	mov    %rbp,%rdi
+ f42:	call   f47 <folio_walk_start+0x147>
+			f43: R_X86_64_PLT32	vm_normal_page-0x4
+ f47:	mov    %rax,%rdx
+ f4a:	test   %rax,%rax
+ f4d:	jne    fa5 <folio_walk_start+0x1a5>
+ f4f:	and    $0x1,%r12d
+ f53:	je     f8b <folio_walk_start+0x18b>
+ f55:	movabs $0xffffffffff,%rcx
+ f5f:	mov    %r14,%rdx
+ f62:	not    %rdx
+ f65:	and    $0x1,%edx
+ f68:	neg    %rdx
+ f6b:	xor    %r14,%rdx
+ f6e:	shr    $0xc,%rdx
+ f72:	and    %rcx,%rdx
+ f75:	cmp    %rdx,0x0(%rip)        # f7c <folio_walk_start+0x17c>
+			f78: R_X86_64_PC32	zero_page_pfn-0x4
+ f7c:	jne    f8b <folio_walk_start+0x18b>
+ f7e:	shl    $0x6,%rdx
+ f82:	add    0x0(%rip),%rdx        # f89 <folio_walk_start+0x189>
+			f85: R_X86_64_PC32	vmemmap_base-0x4
+ f89:	jmp    fa5 <folio_walk_start+0x1a5>
+ f8b:	mov    (%rsp),%rdi
+ f8f:	call   f94 <folio_walk_start+0x194>
+			f90: R_X86_64_PLT32	_raw_spin_unlock-0x4
+ f94:	call   40 <__rcu_read_unlock>
+ f99:	mov    %rbp,%rdi
+ f9c:	call   fa1 <folio_walk_start+0x1a1>
+			f9d: R_X86_64_PLT32	vma_pgtable_walk_end-0x4
+ fa1:	xor    %eax,%eax
+ fa3:	jmp    fc0 <folio_walk_start+0x1c0>
+ fa5:	mov    %rax,(%rbx)
+ fa8:	mov    (%rsp),%rax
+ fac:	mov    %rax,0x28(%rbx)
+ fb0:	mov    0x8(%rdx),%rcx
+ fb4:	mov    %rdx,%rax
+ fb7:	test   $0x1,%cl
+ fba:	je     fc0 <folio_walk_start+0x1c0>
+ fbc:	lea    -0x1(%rcx),%rax
+ fc0:	pop    %rdx
+ fc1:	pop    %rbx
+ fc2:	pop    %rbp
+ fc3:	pop    %r12
+ fc5:	pop    %r13
+ fc7:	pop    %r14
+ fc9:	ret
+
+Disassembly of section .altinstr_replacement:
+
+0000000000000000 <.altinstr_replacement>:
+   0:	jmp    5 <.altinstr_replacement+0x5>
+			1: R_X86_64_PC32	.text+0x99
+   5:	jmp    a <.altinstr_replacement+0xa>
+			6: R_X86_64_PC32	.text+0xbf
+   a:	jmp    f <.altinstr_replacement+0xf>
+			b: R_X86_64_PC32	.text+0x10c
+   f:	movabs $0xfffffffffff000,%rax
+  19:	movabs $0xfffffffffff000,%rax
+
+Disassembly of section .altinstr_aux:
+
+0000000000000000 <.altinstr_aux>:
+   0:	testb  $0x1,0x0(%rip)        # 7 <.altinstr_aux+0x7>
+			2: R_X86_64_PC32	boot_cpu_data+0x6d
+   7:	jne    d <.altinstr_aux+0xd>
+			9: R_X86_64_PC32	.text+0x94
+   d:	jmp    12 <.altinstr_aux+0x12>
+			e: R_X86_64_PC32	.text+0x99
+  12:	testb  $0x1,0x0(%rip)        # 19 <.altinstr_aux+0x19>
+			14: R_X86_64_PC32	boot_cpu_data+0x6d
+  19:	jne    1f <.altinstr_aux+0x1f>
+			1b: R_X86_64_PC32	.text+0x9e
+  1f:	jmp    24 <.altinstr_aux+0x24>
+			20: R_X86_64_PC32	.text+0xbf
+  24:	testb  $0x1,0x0(%rip)        # 2b <.altinstr_aux+0x2b>
+			26: R_X86_64_PC32	boot_cpu_data+0x6d
+  2b:	jne    31 <.altinstr_aux+0x31>
+			2d: R_X86_64_PC32	.text+0xe4
+  31:	jmp    36 <walk_page_test+0x36>
+			32: R_X86_64_PC32	.text+0x10c

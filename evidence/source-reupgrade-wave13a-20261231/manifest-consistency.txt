@@ -1,0 +1,71 @@
+wave-13a manifest/consistency audit — mm/pagewalk + mm/readahead
+
+PASS: manifest paradigm object-level count is 446 — 446
+PASS: manifest paradigm source-level count is 280 — 280
+PASS: manifest byte-exact validation rows are 444 — 444
+PASS: manifest source-level-genuine tier rows are 263 — 263
+PASS: rollup genuine count is 263
+PASS: rollup object transcription count is 26381
+PASS: rollup note names wave13a count
+PASS: pagewalk exactly one manifest row — 1
+PASS: pagewalk manifest kind c_source — c_source
+PASS: pagewalk manifest paradigm source-level-rust — source-level-rust
+PASS: pagewalk manifest tier source-level-genuine — source-level-genuine
+PASS: pagewalk validation level exact
+PASS: pagewalk manifest hash matches canonical artifact — 16fb29c1e3d08253b124b84cb31293f6b6d34dc838a989c9a044feba2b757600
+PASS: pagewalk migration-tree byte identity — 16fb29c1e3d08253b124b84cb31293f6b6d34dc838a989c9a044feba2b757600
+PASS: pagewalk pristine source deleted from migration tree
+PASS: pagewalk integrated object exists
+PASS: pagewalk zero rust_helper references
+PASS: pagewalk oracle-local binding lowercase: __rcu_read_unlock — t
+PASS: pagewalk oracle-local binding lowercase: __walk_page_range — t
+PASS: pagewalk oracle-local binding lowercase: p4d_offset — t
+PASS: pagewalk oracle-local binding lowercase: pgd_none_or_clear_bad — t
+PASS: pagewalk oracle-local binding lowercase: process_vma_walk_lock — t
+PASS: pagewalk oracle-local binding lowercase: test_ti_thread_flag.constprop.0 — t
+PASS: pagewalk oracle-local binding lowercase: walk_page_test — t
+PASS: pagewalk oracle-local binding lowercase: walk_pgd_range — t
+PASS: pagewalk oracle-local binding lowercase: walk_pte_range_inner — t
+PASS: pagewalk undefined surface has no rust_helper
+PASS: pagewalk localization list exists — /home/nixon/kernel-build-env/build/rust-localize/pagewalk_rust.list
+PASS: pagewalk localization list covers exact locals
+PASS: readahead exactly one manifest row — 1
+PASS: readahead manifest kind c_source — c_source
+PASS: readahead manifest paradigm source-level-rust — source-level-rust
+PASS: readahead manifest tier source-level-genuine — source-level-genuine
+PASS: readahead validation level exact
+PASS: readahead manifest hash matches canonical artifact — 14e8670e208053268b02ca3361c24ca9b2520a3cc073c40721d659f1635a125b
+PASS: readahead migration-tree byte identity — 14e8670e208053268b02ca3361c24ca9b2520a3cc073c40721d659f1635a125b
+PASS: readahead pristine source deleted from migration tree
+PASS: readahead integrated object exists
+PASS: readahead zero rust_helper references
+PASS: readahead oracle-local binding lowercase: do_page_cache_ra — t
+PASS: readahead oracle-local binding lowercase: folio_put — t
+PASS: readahead oracle-local binding lowercase: ractl_alloc_folio.constprop.0 — t
+PASS: readahead oracle-local binding lowercase: read_pages — t
+PASS: readahead oracle-local binding lowercase: readahead_folio — t
+PASS: readahead undefined surface has no rust_helper
+PASS: readahead localization list exists — /home/nixon/kernel-build-env/build/rust-localize/readahead_rust.list
+PASS: readahead localization list covers exact locals
+PASS: completion matrix integrated count 263
+PASS: completion matrix transcription count 442
+PASS: completion matrix paradigm split updated
+PASS: completion matrix wave13a evidence sentence
+PASS: implementation log wave13a section
+PASS: evidence file present: audit-adjudication.txt
+PASS: evidence file present: boot-final.audit
+PASS: evidence file present: compile-pagewalk.log
+PASS: evidence file present: compile-readahead.log
+PASS: evidence file present: export-metadata-compare.json
+PASS: evidence file present: integrated-objects.json
+PASS: evidence file present: interface-pagewalk-integrated.json
+PASS: evidence file present: interface-readahead-integrated.json
+PASS: evidence file present: link-membership-evidence.txt
+PASS: evidence file present: memory-ordering-review.txt
+PASS: evidence file present: pagewalk-differential.log
+PASS: evidence file present: readahead-differential.log
+PASS: evidence file present: stress-quick-runner.txt
+PASS: evidence file present: evidence-index.txt
+
+checks=66 failures=0
+status=PASS

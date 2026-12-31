@@ -1,0 +1,41 @@
+STRESS_INITRAMFS_ALIVE
+STRESS_SKIP mount_proc reason=procfs_unavailable
+STRESS_SKIP mount_sysfs reason=sysfs_unavailable
+STRESS_INFO mount_tmpfs status=mounted
+STRESS_INFO harness mode=quick requested_smp=2 memory_mb=512 timeout_s=180 soak_seconds=240 fs_backend=tmpfs
+STRESS_BEGIN cpureport
+STRESS_PASS cpureport affinity_cpus=2 sysconf_cpus=2 sysfs_online=unavailable
+STRESS_END cpureport rc=0
+STRESS_BEGIN forkexec
+STRESS_PASS forkexec rounds=500 width=2 children=1000 execs=500 elapsed_ms=144
+STRESS_END forkexec rc=0
+STRESS_BEGIN mmapchurn
+STRESS_PASS mmapchurn iterations=1500 bytes=102256640 remaps=71 elapsed_ms=24
+STRESS_END mmapchurn rc=0
+STRESS_BEGIN pipeping
+STRESS_PASS pipeping rounds=32 bytes=4194304 elapsed_ms=5
+STRESS_END pipeping rc=0
+STRESS_BEGIN signalping
+STRESS_PASS signalping rounds=400 elapsed_ms=3
+STRESS_END signalping rc=0
+STRESS_BEGIN clocknanosleep
+STRESS_PASS clocknanosleep syscall=raw clock=CLOCK_MONOTONIC sleep_ns=1000000 negative_cases=3 abstime=pass expired_abstime=pass
+STRESS_END clocknanosleep rc=0
+STRESS_BEGIN timerchurn
+STRESS_PASS timerchurn iterations=700 requested_ns=250000 total_ns=2798226220 max_ns=4218492 elapsed_ms=2798
+STRESS_END timerchurn rc=0
+STRESS_BEGIN tmpfsio
+STRESS_PASS tmpfsio files=48 empty_files=160 sparse=1 bytes=1492614 elapsed_ms=7
+STRESS_END tmpfsio rc=0
+STRESS_SKIP procscan reason=procfs_unavailable
+STRESS_BEGIN mempressure
+STRESS_PASS mempressure rounds=2 memtotal_bytes=519536640 target_bytes=311721984 touched_bytes=623443968 madvise=enosys elapsed_ms=1344
+STRESS_END mempressure rc=0
+STRESS_BEGIN schedyield
+STRESS_PASS schedyield children=4 iterations=20000 increments=100000 elapsed_ms=17
+STRESS_END schedyield rc=0
+STRESS_BEGIN schedmutex
+STRESS_SKIP schedmutex reason=futex_unavailable
+STRESS_END schedmutex rc=0
+STRESS_INFO final_uptime uptime=
+STRESS_BATTERY_COMPLETE tests=11 failures=0 mode=quick

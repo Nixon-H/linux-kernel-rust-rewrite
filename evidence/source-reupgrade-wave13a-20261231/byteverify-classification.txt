@@ -1,0 +1,117 @@
+wave13a byteverify/divergence adjudication
+============================================
+
+Strict byteverify remains a representation classifier, not the correctness
+gate for genuine independently compiled Rust. Raw output is in
+`byteverify.log` and machine-readable form in `byteverify.json`. Correctness
+evidence is the clean zero-warning compile, exact semantic interface match,
+exact export/localization metadata, memory-ordering review, controlled host
+machine-code differentials, and final in-kernel boot/stress validation. Every
+observed class is accounted for below; none is an unexplained semantic
+substitution.
+
+mm/pagewalk
+-----------
+
+Observed classes:
+
+- `missing:.altinstr_aux`
+- `missing:.altinstr_replacement`
+- `missing:.altinstructions`
+- `missing:.discard.annotate_data`
+- `diff:.text(4042vs4175)`
+- `reloc:83vs72`
+
+Adjudication:
+
+1. The oracle uses x86 alternative-patching scaffolding for the immutable
+   LA57 capability decisions in pgd/p4d folding and task-size selection. Its
+   main text jumps to `.altinstr_aux`, `.altinstructions` describes patch
+   sites, `.altinstr_replacement` carries replacement bytes, and
+   `.discard.annotate_data` carries dead annotation records. The genuine port
+   implements the resulting architectural semantics directly: it reads the
+   immutable LA57 capability bit and combines it with the upstream runtime
+   `pgdir_shift`/`ptrs_per_p4d` variables and the exact four/five-level
+   constants. The capability cannot change after boot-time CPU feature
+   initialization, so the direct semantic composition has the same post-boot
+   branch outcomes without carrying the patching metadata. This is an
+   explicitly adjudicated representation difference, not a missing behavior;
+   the harness exercises both LA57-disabled and LA57-enabled table geometry.
+2. The four missing section classes account for 39 oracle-only relocation
+   records exactly: 9 in `.altinstr_aux`, 3 in `.altinstr_replacement`, 16 in
+   `.altinstructions`, and 11 in `.discard.annotate_data`.
+3. In `.text`, Rust has 72 relocations versus 44 in the oracle, a +28 local
+   offset. LLVM emits 25 PLT32 relocations for internal exact-name local calls
+   that GCC resolves without relocation records: walk_pgd_range (3),
+   pgd_none_or_clear_bad (2), p4d_offset (2), __rcu_read_unlock (2),
+   walk_kernel_page_table_range_lockless (1), walk_page_test (2),
+   __walk_page_range (4), walk_page_range_mm_unsafe (1),
+   process_vma_walk_lock (3), walk_page_range_vma_unsafe (1),
+   test_ti_thread_flag.constprop.0 (2), and walk_pte_range_inner (2).
+4. The remaining text relocation spelling/count differences are direct
+   LA57/capability and address-materialization representations: Rust carries
+   five direct boot_cpu_data capability relocation sites in `.text`, while the
+   oracle's corresponding three are in `.altinstr_aux`; Rust has one extra
+   page_offset_base and one differently spelled ptrs_per_p4d addend due to
+   independent instruction selection. Oracle-only text entries are the three
+   jumps to `.altinstr_aux` plus one ptrs_per_p4d addend spelling. These are
+   representation-only target spellings, not changed memory-ordering or data
+   flow.
+5. Arithmetic: 39 missing metadata/alternative relocations minus the +28
+   `.text` relocation offset exactly explains the total 83 oracle versus 72
+   Rust relocation count. The 133-byte `.text` size difference is independent
+   compiler instruction selection/prologue/branch layout around the same
+   state machine.
+6. The 11,359-check exact-machine-code differential executes both objects
+   across four/five-level synthetic page tables, VMA/callback/error/lock
+   matrices, personality task-size classes, mapping walkers, and folio walkers
+   with zero divergence. Interface comparison is exact and all nine
+   oracle-local helper symbols have correct localized bindings.
+
+mm/readahead
+------------
+
+Observed classes:
+
+- `missing:.discard.addressable`
+- `diff:.text(2420vs2645)`
+- `reloc:42vs54`
+
+Adjudication:
+
+1. `.discard.addressable` is dead compiler-generated export-addressability
+   metadata discarded before the final link. Genuine ports intentionally do
+   not reproduce it. Its five qword relocations exactly account for five
+   oracle-only relocation records. The live `.export_symbol` records are
+   present in the correct order and the 80-byte non-relocation export section
+   is byte-identical.
+2. In `.text`, Rust has 49 relocations versus 32 in the oracle, a +17 local
+   offset. Eleven of the Rust-only records are PLT32 spellings for internal
+   exact-name local calls that GCC resolves without relocation records:
+   ksys_readahead (1), do_page_cache_ra (4), read_pages (2),
+   force_page_cache_ra (1), and readahead_folio (3).
+3. The remaining Rust-only text relocation count comes from independent
+   outlining/failure-path instruction selection: __folio_put has four more
+   relocation sites and __folio_alloc_noprof three more. These are additional
+   call-site spellings around the same externally visible allocation/put
+   event sequences, not helper substitution or changed ownership. The single
+   oracle-only `const_current_task` record is a compiler register-reuse
+   difference in the memalloc restore path; the semantic current-task flags
+   composition is validated in nested and non-nested forms. Net Rust-only
+   text count is therefore 18 minus 1 oracle-only, exactly +17.
+4. Arithmetic: +17 `.text` relocation offset minus the five dead discard
+   relocations exactly explains the total 42 oracle versus 54 Rust relocation
+   count. The 225-byte `.text` size difference is independent compiler
+   inlining, branch layout, and failure-path duplication around the same state
+   machine.
+5. The 49,128-check exact-machine-code differential executes both objects
+   across allocation/xarray/collision/error, EOF, forced/sync/async state,
+   integer-wrap, syscall, expansion, NOFS/RCU, and UD2 edge matrices with zero
+   divergence. Interface comparison is exact and all five oracle-local helper
+   symbols have correct localized bindings.
+
+Conclusion: strict byteverify failure is fully accounted for by architecture
+alternative-patch representation, dead compiler metadata, internal-call
+relocation spelling, and independent compiler instruction selection. No class
+indicates a missing upstream operation, substituted helper boundary, changed
+synchronization event, or incorrect export/interface surface.

@@ -7374,3 +7374,166 @@ Wave-cost observations:
   strict byteverify failure was not treated as a substitute for that audit.
 
 Full compact evidence is in `evidence/source-reupgrade-wave12b-20261229/`.
+
+## 2026-12-31 — Wave-13a source-level re-upgrade: `mm/pagewalk` + `mm/readahead`
+
+### Scope and conversion result
+
+`kernel-rust/mm/pagewalk.c.rs` and `kernel-rust/mm/readahead.c.rs` have been
+converted from object-level byte-exact transcriptions into genuine source-level
+Rust implementations of the complete active Linux 7.3.7 x86-64 translation
+units.  The pre-conversion transcriptions, pristine upstream sources, oracle
+objdumps, and all hashes are preserved in
+`evidence/source-reupgrade-wave13a-20261231/`; neither new artifact contains a
+`rust_helper_*` boundary, kernel C fallback, object transcription blob, or
+compatibility wrapper.
+
+The pagewalk port implements the real walker state machine: validation,
+callback dispatch, VMA splitting/holes, `ACTION_SUBTREE`/`CONTINUE`/`AGAIN`,
+pre/post-VMA error composition, install-PTE behavior, user/kernel/debug/
+mapping walkers, per-VMA lock verification, four/five-level runtime folding,
+and `folio_walk_start()`.  The active configuration has no hugetlb walk body,
+THP split fast path, lockdep diagnostics, or debug-vm pagewalk fast path.
+Runtime LA57 selection is implemented semantically through the immutable CPU
+capability bit plus upstream `pgdir_shift`/`ptrs_per_p4d` state; the oracle's
+x86 alternatives metadata is adjudicated as boot-time patching representation
+rather than distinct post-boot behavior.
+
+The readahead port implements the real allocation and policy state machine:
+`file_ra_state_init`, ractl allocation/dropbehind, batch consumption,
+`read_pages`, contiguous unbounded insertion, EOF clipping, forced windows and
+2 MiB chunking, active fallback-only `page_cache_ra_order`, synchronous initial
+and cached-history windows, asynchronous marker-triggered ramp/alignment,
+`ksys_readahead`, x86 syscall register decode, and `readahead_expand`.  Active
+inactive-configuration truth is explicit: THP/large-folio orders, BLOCK,
+BLK_CGROUP, PSI, TRACING, NUMA, lockdep/VM-debug validation, and COMPAT are
+off; `_workingset` byte behavior remains exact even though psi operations are
+empty.  Integer-width behavior is implemented with the upstream unsigned-wrap,
+truncation, machine-shift, signed-`i_size` bit representation, and syscall
+conversion semantics.
+
+### Compile, interface, metadata, and localization evidence
+
+Both files compile warning-free with `tools/compile_genuine_port.py`
+(`compile-pagewalk.log`, `compile-readahead.log`).  Oracle interface comparison
+is `MATCH` standalone and integrated for both units
+(`interface-*-standalone.json`, `interface-*-integrated.json`): no missing or
+extra semantic defined/undefined symbols and no binding mismatches.  The exact
+undefined surfaces are 26 pagewalk externs and 17 readahead externs, recorded
+in `integrated-objects.json`, with zero `rust_helper` references.
+
+mm/pagewalk has no export records in either object.  mm/readahead has exactly
+five export relocations in upstream order — `file_ra_state_init`,
+`page_cache_ra_unbounded`, `page_cache_sync_ra`, `page_cache_async_ra`, and
+`readahead_expand` — with matching offsets/types and a byte-identical 80-byte
+non-relocation `.export_symbol` image including the four GPL markers and one
+plain final export (`export-metadata-compare.json`).
+
+Oracle-local symbols are exact-name and correctly localized in the final
+integrated objects.  pagewalk localizes `__rcu_read_unlock`,
+`__walk_page_range`, `p4d_offset`, `pgd_none_or_clear_bad`,
+`process_vma_walk_lock`, `test_ti_thread_flag.constprop.0`, `walk_page_test`,
+`walk_pgd_range`, and `walk_pte_range_inner`; readahead localizes
+`do_page_cache_ra`, `folio_put`, `ractl_alloc_folio.constprop.0`, `read_pages`,
+and `readahead_folio`.  The first incremental validation build exposed that
+the kbuild `rust-localize` lists had not yet been regenerated: symbols were
+correct but helper bindings were global.  This was corrected under the shared
+lock, the final objects were rebuilt with `.cmd` references to
+`objcopy --localize-symbols`, interface MATCH was re-established, and the final
+boot/stress evidence below is from the localized bzImage
+(`localize-meta.txt`, `link-membership-evidence.txt`).
+
+### Host oracle-co-linked differentials
+
+pagewalk passes **11,359 / 0** differential checks
+(`pagewalk-differential.log`).  The harness executes exact renamed oracle and
+genuine Rust machine code against synthetic four/five-level page tables and
+controlled VMA/mm/callback/locking state.  It covers helper predicates, KNL
+erratum none/bad classes, table allocation/topology, user/kernel/debug/mapping
+walkers, task-size personality modes, VMA lock modes, pre/post/error
+composition, install-PTE permission, normal/zero/missing pages, and folio-walk
+state.  Events, errors, table images, callback order, and output state match
+exactly.
+
+readahead passes **49,128 / 0** differential checks
+(`readahead-differential.log`).  The harness executes exact machine code in
+both objects against controlled xarray/page-cache, allocation, inode/bdi/file,
+syscall, preempt-count, and address-space-operation models.  It covers
+allocation failure, dropbehind/workingset propagation, batch/large-order
+accounting, readahead/read_folio cleanup ordering, present/xa-value collisions,
+insertion error classes, nested and non-nested NOFS restoration, EOF byte
+boundaries and high `i_size` bit patterns, forced hardware-IO windows and
+512-page chunk splitting, synchronous tiny/oversized/cached/direct/zero-request
+classes, asynchronous expected/interleaved ramp and alignment
+classes, syscall validation/fdput/register decode, expansion collision/failure
+and unsigned-length overflow, and the batch-count BUG UD2 edge as identical
+SIGILL child status.
+
+During harness development a validation-environment defect was isolated: the
+real x86 `preempt_schedule_thunk` preserves every caller-saved register, unlike
+an ordinary C function, and RCU call sites depend on that ABI.  The final
+harness models it with a register-preserving assembly thunk.  This was a
+host-harness correction only; neither kernel port was changed for it.
+
+### Byteverify adjudication
+
+Strict byteverify was run as a representation classifier (`byteverify.log`,
+`byteverify.json`, `byteverify-classification.txt`).  pagewalk differs through
+missing x86 `.altinstr*`/`.discard.annotate_data` scaffolding, internal-call
+relocation spelling, direct LA57 capability reads, and independent instruction
+selection; the 39 missing alternative/annotation relocations and +28 text
+relocation offset exactly account for the 83-versus-72 total.  readahead lacks
+dead `.discard.addressable` metadata and differs through internal-call PLT32
+spelling plus independent allocation/put failure-path outlining; the five dead
+records and +17 text offset exactly account for the 42-versus-54 total.  Live
+export metadata, semantic interface, synchronization events, and differential
+behavior are exact.  No unexplained semantic divergence class remains.
+
+### Memory-ordering review
+
+`memory-ordering-review.txt` documents the exact synchronization composition.
+pagewalk retains upstream mmap/per-VMA/PTE lock protocols, volatile page-table
+entry access, sequence-number checks, extern lifetime operations, and the exact
+per-cpu RCU preempt-count/thunk sequence.  readahead retains invalidate-lock
+brackets, xarray/page-cache extern publication, LOCKed folio flag/refcount
+operations, non-atomic dropbehind bit composition, exact workingset byte
+transitions, newly-set-bit NOFS nesting, RCU miss-scan brackets, and upstream
+callback ownership/cleanup ordering.  The deterministic harness validates
+ordering-sensitive event streams; it is not represented as lockdep/KCSAN proof.
+
+### Integrated runtime validation
+
+The migration-tree `mm/pagewalk_rust.rs` and `mm/readahead_rust.rs` files are
+byte-identical copies of the canonical artifacts.  The final localized kernel
+build completed rc 0 and produced bzImage ready as build #193
+(`kernel-build.log/rc`).  `mm/built-in.a` contains `pagewalk_rust.o` and
+`readahead_rust.o`, not the upstream objects.
+
+Population boot validation passed with both initramfs markers, **88 top-level
+KUnit suites, 651 pass / 0 fail / 7 skip / 658 total**, and zero panic, BUG,
+WARNING, Oops, not-ok, Call Trace, RIP, or general-protection patterns
+(`boot-final.audit`).  Quick SMP2 stress passed rc 0 in 33 seconds
+(`stress-quick-runner.txt`): 11 tests started, 10 unique tests passed, 4
+environment-dependent skips, zero failures, clean shutdown, two activated CPUs,
+zero kernel-anomaly lines, and the same canonical 88/651/0/7/658 KUnit
+population inside the stress boot.
+
+### Scope caveats and cost observations
+
+Validation is x86-64 active-config plus oracle-co-linked host evidence,
+population boot, and quick SMP2 stress.  Alternate configurations — including
+THP/large-folio readahead, BLOCK/BLK_CGROUP/PSI/TRACING/NUMA, hugetlb
+pagewalk, lockdep/debug-mm, COMPAT, PREEMPT_RT, and non-x86 architectures —
+are not claimed.  Formal data-race proof, broad production workloads, device
+fault-injection environments, long soak coverage, and performance parity are
+also outside scope.  The source-auditable unreachable order-aware
+`page_cache_ra_order` body is not part of the validated active-config runtime
+interface because THP is off.
+
+Cost observations: oracle-local binding is interface semantics, so regenerating
+kbuild localization lists and rebuilding was mandatory even after symbol-level
+link success; host co-linked validation must reproduce architecture ABI details
+such as the register-preserving preempt thunk rather than linking ordinary C
+stubs; and x86 alternatives metadata can be representationally significant to
+strict byteverify while the genuine port still correctly implements the
+post-boot semantic capability decision directly.

@@ -1,0 +1,23 @@
+{
+ "mm/pagewalk": {
+  "verdict": "FAIL",
+  "issue_count": 6,
+  "issues": [
+   "missing:.altinstr_aux",
+   "missing:.altinstr_replacement",
+   "missing:.altinstructions",
+   "missing:.discard.annotate_data",
+   "diff:.text(4042vs4175)",
+   "reloc:83vs72"
+  ]
+ },
+ "mm/readahead": {
+  "verdict": "FAIL",
+  "issue_count": 3,
+  "issues": [
+   "missing:.discard.addressable",
+   "diff:.text(2420vs2645)",
+   "reloc:42vs54"
+  ]
+ }
+}

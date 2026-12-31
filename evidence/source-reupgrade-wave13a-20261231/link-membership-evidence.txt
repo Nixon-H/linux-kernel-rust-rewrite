@@ -1,0 +1,49 @@
+wave-13a integrated link/localization evidence — mm/pagewalk + mm/readahead
+
+mm/built-in.a members (thin archive paths):
+/home/nixon/kernel-build-env/build/mm/readahead_rust.o
+/home/nixon/kernel-build-env/build/mm/pagewalk_rust.o
+
+upstream object absence check:
+PASS: neither upstream pagewalk.o nor readahead.o is an mm/built-in.a member
+
+kbuild localization commands:
+pagewalk: objcopy --localize-symbols=./rust-localize/pagewalk_rust.list
+readahead: objcopy --localize-symbols=./rust-localize/readahead_rust.list
+
+localization lists:
+pagewalk_rust.list:
+__rcu_read_unlock
+__walk_page_range
+p4d_offset
+pgd_none_or_clear_bad
+process_vma_walk_lock
+test_ti_thread_flag.constprop.0
+walk_page_test
+walk_pgd_range
+walk_pte_range_inner
+readahead_rust.list:
+do_page_cache_ra
+folio_put
+ractl_alloc_folio.constprop.0
+read_pages
+readahead_folio
+
+rust_helper references:
+PASS: zero rust_helper references in either integrated object
+
+binding classes:
+0000000000000243 t p4d_offset
+000000000000027b t pgd_none_or_clear_bad
+00000000000002cd t process_vma_walk_lock
+0000000000000000 t __rcu_read_unlock
+0000000000000303 t test_ti_thread_flag.constprop.0
+0000000000000010 t __walk_page_range
+00000000000006fd t walk_page_test
+00000000000007b7 t walk_pgd_range
+0000000000000fb7 t walk_pte_range_inner
+0000000000000014 t do_page_cache_ra
+00000000000000b0 t folio_put
+000000000000071f t ractl_alloc_folio.constprop.0
+00000000000009d3 t readahead_folio
+0000000000000746 t read_pages

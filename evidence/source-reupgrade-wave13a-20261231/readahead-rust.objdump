@@ -1,0 +1,887 @@
+
+/tmp/readahead-compile-test/readahead.c.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <__x64_sys_readahead>:
+   0:	endbr64
+   4:	mov    0x60(%rdi),%rdx
+   8:	mov    0x68(%rdi),%rsi
+   c:	mov    0x70(%rdi),%edi
+   f:	jmp    14 <do_page_cache_ra>
+			10: R_X86_64_PLT32	ksys_readahead-0x4
+
+0000000000000014 <do_page_cache_ra>:
+  14:	endbr64
+  18:	push   %r15
+  1a:	push   %r14
+  1c:	push   %r12
+  1e:	push   %rbx
+  1f:	push   %rax
+  20:	mov    0x8(%rdi),%r14
+  24:	mov    0x18(%rdi),%rcx
+  28:	mov    (%r14),%rax
+  2b:	mov    0x38(%rax),%rax
+  2f:	test   %rax,%rax
+  32:	je     40 <do_page_cache_ra+0x2c>
+  34:	dec    %rax
+  37:	sar    $0xc,%rax
+  3b:	sub    %rcx,%rax
+  3e:	jae    4c <do_page_cache_ra+0x38>
+  40:	add    $0x8,%rsp
+  44:	pop    %rbx
+  45:	pop    %r12
+  47:	pop    %r14
+  49:	pop    %r15
+  4b:	ret
+  4c:	mov    %rdx,%rbx
+  4f:	mov    %rdi,%r15
+  52:	lea    0x1(%rax),%r12
+  56:	xor    %ecx,%ecx
+  58:	cmp    %rax,%rsi
+  5b:	cmova  %rcx,%rbx
+  5f:	cmovbe %rsi,%r12
+  63:	add    $0x18,%r14
+  67:	mov    %r14,%rdi
+  6a:	call   6f <do_page_cache_ra+0x5b>
+			6b: R_X86_64_PLT32	down_read-0x4
+  6f:	mov    %r15,%rdi
+  72:	mov    %r12,%rsi
+  75:	mov    %rbx,%rdx
+  78:	call   7d <do_page_cache_ra+0x69>
+			79: R_X86_64_PLT32	page_cache_ra_unbounded-0x4
+  7d:	mov    %r14,%rdi
+  80:	add    $0x8,%rsp
+  84:	pop    %rbx
+  85:	pop    %r12
+  87:	pop    %r14
+  89:	pop    %r15
+  8b:	jmp    90 <file_ra_state_init>
+			8c: R_X86_64_PLT32	up_read-0x4
+
+0000000000000090 <file_ra_state_init>:
+  90:	endbr64
+  94:	push   %rbx
+  95:	mov    %rdi,%rbx
+  98:	mov    (%rsi),%rdi
+  9b:	call   a0 <file_ra_state_init+0x10>
+			9c: R_X86_64_PLT32	inode_to_bdi-0x4
+  a0:	mov    0x30(%rax),%eax
+  a3:	mov    %eax,0x10(%rbx)
+  a6:	movq   $0xffffffffffffffff,0x18(%rbx)
+  ae:	pop    %rbx
+  af:	ret
+
+00000000000000b0 <folio_put>:
+  b0:	endbr64
+  b4:	lock decl 0x34(%rdi)
+  b8:	sete   %al
+  bb:	test   %al,%al
+  bd:	jne    c3 <folio_put+0x13>
+			bf: R_X86_64_PLT32	__folio_put-0x4
+  c3:	ret
+
+00000000000000c4 <force_page_cache_ra>:
+  c4:	endbr64
+  c8:	push   %r15
+  ca:	push   %r14
+  cc:	push   %r12
+  ce:	push   %rbx
+  cf:	push   %rax
+  d0:	mov    %rsi,%r14
+  d3:	mov    %rdi,%rbx
+  d6:	mov    0x8(%rdi),%r12
+  da:	mov    0x10(%rdi),%r15
+  de:	mov    (%r12),%rdi
+  e2:	call   e7 <force_page_cache_ra+0x23>
+			e3: R_X86_64_PLT32	inode_to_bdi-0x4
+  e7:	mov    0x60(%r12),%rcx
+  ec:	cmpq   $0x0,(%rcx)
+  f0:	jne    f9 <force_page_cache_ra+0x35>
+  f2:	cmpq   $0x0,0x18(%rcx)
+  f7:	je     139 <force_page_cache_ra+0x75>
+  f9:	mov    0x38(%rax),%rax
+  fd:	mov    0x10(%r15),%r15d
+ 101:	cmp    %r15,%rax
+ 104:	cmova  %rax,%r15
+ 108:	cmp    %r15,%r14
+ 10b:	cmovb  %r14,%r15
+ 10f:	test   %r15,%r15
+ 112:	je     139 <force_page_cache_ra+0x75>
+ 114:	mov    $0x200,%r12d
+ 11a:	cmp    %r12,%r15
+ 11d:	mov    $0x200,%r14d
+ 123:	cmovb  %r15,%r14
+ 127:	mov    %rbx,%rdi
+ 12a:	mov    %r14,%rsi
+ 12d:	xor    %edx,%edx
+ 12f:	call   134 <force_page_cache_ra+0x70>
+			130: R_X86_64_PLT32	do_page_cache_ra-0x4
+ 134:	sub    %r14,%r15
+ 137:	jne    11a <force_page_cache_ra+0x56>
+ 139:	add    $0x8,%rsp
+ 13d:	pop    %rbx
+ 13e:	pop    %r12
+ 140:	pop    %r14
+ 142:	pop    %r15
+ 144:	ret
+
+0000000000000145 <ksys_readahead>:
+ 145:	endbr64
+ 149:	push   %r15
+ 14b:	push   %r14
+ 14d:	push   %r13
+ 14f:	push   %r12
+ 151:	push   %rbx
+ 152:	mov    %rdx,%r12
+ 155:	mov    %rsi,%r13
+ 158:	call   15d <ksys_readahead+0x18>
+			159: R_X86_64_PLT32	fdget-0x4
+ 15d:	test   %rax,%rax
+ 160:	je     1d9 <ksys_readahead+0x94>
+ 162:	mov    %rax,%r14
+ 165:	mov    %rax,%rbx
+ 168:	and    $0xfffffffffffffffc,%rbx
+ 16c:	mov    $0xfffffffffffffff7,%r15
+ 173:	testb  $0x1,0x4(%rbx)
+ 177:	je     1c9 <ksys_readahead+0x84>
+ 179:	mov    0x10(%rbx),%rax
+ 17d:	mov    $0xffffffffffffffea,%r15
+ 184:	test   %rax,%rax
+ 187:	je     1c9 <ksys_readahead+0x84>
+ 189:	cmpq   $0x0,0x60(%rax)
+ 18e:	je     1c9 <ksys_readahead+0x84>
+ 190:	mov    0x20(%rbx),%rax
+ 194:	movzwl (%rax),%ecx
+ 197:	and    $0xf000,%ecx
+ 19d:	cmp    $0x8000,%ecx
+ 1a3:	je     1ad <ksys_readahead+0x68>
+ 1a5:	cmp    $0x6000,%ecx
+ 1ab:	jne    1c9 <ksys_readahead+0x84>
+ 1ad:	testb  $0x8,0x6(%rax)
+ 1b1:	jne    1c9 <ksys_readahead+0x84>
+ 1b3:	mov    %rbx,%rdi
+ 1b6:	mov    %r13,%rsi
+ 1b9:	mov    %r12,%rdx
+ 1bc:	mov    $0x3,%ecx
+ 1c1:	call   1c6 <ksys_readahead+0x81>
+			1c2: R_X86_64_PLT32	vfs_fadvise-0x4
+ 1c6:	movslq %eax,%r15
+ 1c9:	test   $0x1,%r14b
+ 1cd:	je     1e0 <ksys_readahead+0x9b>
+ 1cf:	mov    %rbx,%rdi
+ 1d2:	call   1d7 <ksys_readahead+0x92>
+			1d3: R_X86_64_PLT32	fput-0x4
+ 1d7:	jmp    1e0 <ksys_readahead+0x9b>
+ 1d9:	mov    $0xfffffffffffffff7,%r15
+ 1e0:	mov    %r15,%rax
+ 1e3:	pop    %rbx
+ 1e4:	pop    %r12
+ 1e6:	pop    %r13
+ 1e8:	pop    %r14
+ 1ea:	pop    %r15
+ 1ec:	ret
+
+00000000000001ed <page_cache_async_ra>:
+ 1ed:	endbr64
+ 1f1:	push   %rbp
+ 1f2:	push   %r15
+ 1f4:	push   %r14
+ 1f6:	push   %r13
+ 1f8:	push   %r12
+ 1fa:	push   %rbx
+ 1fb:	push   %rax
+ 1fc:	mov    0x10(%rdi),%r13
+ 200:	cmpl   $0x0,0x10(%r13)
+ 205:	je     39f <page_cache_async_ra+0x1b2>
+ 20b:	mov    %rsi,%r15
+ 20e:	testq  $0x2,(%rsi)
+ 215:	jne    39f <page_cache_async_ra+0x1b2>
+ 21b:	mov    %rdx,%r12
+ 21e:	mov    %rdi,%rbx
+ 221:	mov    0x18(%rdi),%rbp
+ 225:	lock andb $0xfe,0x2(%r15)
+ 22b:	mov    0x8(%rdi),%rax
+ 22f:	mov    (%rax),%rdi
+ 232:	call   237 <page_cache_async_ra+0x4a>
+			233: R_X86_64_PLT32	inode_to_bdi-0x4
+ 237:	mov    0x10(%rbx),%rcx
+ 23b:	mov    0x10(%rcx),%r14d
+ 23f:	cmp    %r14,%r12
+ 242:	jbe    257 <page_cache_async_ra+0x6a>
+ 244:	mov    0x38(%rax),%rax
+ 248:	cmp    %r14,%rax
+ 24b:	jbe    257 <page_cache_async_ra+0x6a>
+ 24d:	cmp    %rax,%r12
+ 250:	cmovb  %r12,%rax
+ 254:	mov    %rax,%r14
+ 257:	mov    $0xffffffffffffffff,%rax
+ 25e:	testq  $0x40,(%r15)
+ 265:	je     26e <page_cache_async_ra+0x81>
+ 267:	mov    0x40(%r15),%cl
+ 26b:	shl    %cl,%rax
+ 26e:	mov    0x8(%r13),%ecx
+ 272:	mov    0xc(%r13),%edx
+ 276:	mov    0x0(%r13),%r15
+ 27a:	add    %rcx,%r15
+ 27d:	mov    %r15,%rsi
+ 280:	sub    %rdx,%rsi
+ 283:	and    %rax,%rsi
+ 286:	cmp    %rsi,%rbp
+ 289:	jne    2a5 <page_cache_async_ra+0xb8>
+ 28b:	mov    %r15,0x0(%r13)
+ 28f:	mov    %r14,%rax
+ 292:	shr    $0x4,%rax
+ 296:	cmp    %rcx,%rax
+ 299:	jbe    30c <page_cache_async_ra+0x11f>
+ 29b:	lea    0x0(,%rcx,4),%rax
+ 2a3:	jmp    31d <page_cache_async_ra+0x130>
+ 2a5:	incq   %gs:0x0(%rip)        # 2ad <page_cache_async_ra+0xc0>
+			2a9: R_X86_64_PC32	__preempt_count-0x4
+ 2ad:	mov    0x8(%rbx),%rdi
+ 2b1:	lea    0x1(%rbp),%rsi
+ 2b5:	mov    %r14,%rdx
+ 2b8:	call   2bd <page_cache_async_ra+0xd0>
+			2b9: R_X86_64_PLT32	page_cache_next_miss-0x4
+ 2bd:	mov    %rax,%r15
+ 2c0:	decq   %gs:0x0(%rip)        # 2c8 <page_cache_async_ra+0xdb>
+			2c4: R_X86_64_PC32	__preempt_count-0x4
+ 2c8:	sete   %al
+ 2cb:	test   %al,%al
+ 2cd:	je     2d4 <page_cache_async_ra+0xe7>
+ 2cf:	call   2d4 <page_cache_async_ra+0xe7>
+			2d0: R_X86_64_PLT32	preempt_schedule_thunk-0x4
+ 2d4:	test   %r15,%r15
+ 2d7:	je     39f <page_cache_async_ra+0x1b2>
+ 2dd:	mov    %r15,%rcx
+ 2e0:	sub    %rbp,%rcx
+ 2e3:	cmp    %r14,%rcx
+ 2e6:	ja     39f <page_cache_async_ra+0x1b2>
+ 2ec:	mov    %r15,0x0(%r13)
+ 2f0:	add    %r12d,%ecx
+ 2f3:	mov    %r14,%rax
+ 2f6:	shr    $0x4,%rax
+ 2fa:	cmp    %rcx,%rax
+ 2fd:	jbe    3ae <page_cache_async_ra+0x1c1>
+ 303:	shl    $0x2,%rcx
+ 307:	mov    %rcx,%rax
+ 30a:	jmp    324 <page_cache_async_ra+0x137>
+ 30c:	mov    %r14,%rdx
+ 30f:	shr    $1,%rdx
+ 312:	lea    (%rcx,%rcx,1),%rax
+ 316:	cmp    %rcx,%rdx
+ 319:	cmovb  %r14,%rax
+ 31d:	cmp    %rax,%rcx
+ 320:	cmova  %rcx,%rax
+ 324:	mov    %eax,0x8(%r13)
+ 328:	mov    0x14(%r13),%edx
+ 32c:	add    $0x2,%edx
+ 32f:	mov    %dx,0x14(%r13)
+ 334:	mov    $0x40,%ecx
+ 339:	bsf    %r14,%rcx
+ 33d:	movzwl %dx,%edx
+ 340:	cmp    %ecx,%edx
+ 342:	cmovb  %edx,%ecx
+ 345:	mov    %eax,%edx
+ 347:	add    %r15,%rdx
+ 34a:	mov    %rdx,%rsi
+ 34d:	shr    %cl,%rsi
+ 350:	shl    %cl,%rsi
+ 353:	cmp    %r15,%rsi
+ 356:	jbe    362 <page_cache_async_ra+0x175>
+ 358:	sub    %edx,%eax
+ 35a:	add    %eax,%esi
+ 35c:	mov    %esi,0x8(%r13)
+ 360:	mov    %esi,%eax
+ 362:	mov    %eax,0xc(%r13)
+ 366:	mov    %r15,0x18(%rbx)
+ 36a:	mov    0x8(%rbx),%rax
+ 36e:	mov    (%rax),%rax
+ 371:	mov    0x38(%rax),%rax
+ 375:	movw   $0x0,0x14(%r13)
+ 37c:	mov    0x8(%r13),%esi
+ 380:	test   %rsi,%rsi
+ 383:	je     39f <page_cache_async_ra+0x1b2>
+ 385:	mov    0xc(%r13),%edx
+ 389:	mov    %rbx,%rdi
+ 38c:	add    $0x8,%rsp
+ 390:	pop    %rbx
+ 391:	pop    %r12
+ 393:	pop    %r13
+ 395:	pop    %r14
+ 397:	pop    %r15
+ 399:	pop    %rbp
+ 39a:	jmp    39f <page_cache_async_ra+0x1b2>
+			39b: R_X86_64_PLT32	do_page_cache_ra-0x4
+ 39f:	add    $0x8,%rsp
+ 3a3:	pop    %rbx
+ 3a4:	pop    %r12
+ 3a6:	pop    %r13
+ 3a8:	pop    %r14
+ 3aa:	pop    %r15
+ 3ac:	pop    %rbp
+ 3ad:	ret
+ 3ae:	mov    %r14,%rdx
+ 3b1:	shr    $1,%rdx
+ 3b4:	lea    (%rcx,%rcx,1),%rax
+ 3b8:	cmp    %rcx,%rdx
+ 3bb:	cmovb  %r14,%rax
+ 3bf:	jmp    324 <page_cache_async_ra+0x137>
+
+00000000000003c4 <page_cache_ra_order>:
+ 3c4:	endbr64
+ 3c8:	mov    0x8(%rdi),%rax
+ 3cc:	mov    (%rax),%rax
+ 3cf:	mov    0x38(%rax),%rax
+ 3d3:	movw   $0x0,0x14(%rsi)
+ 3d9:	mov    0x8(%rsi),%eax
+ 3dc:	test   %rax,%rax
+ 3df:	je     3ec <page_cache_ra_order+0x28>
+ 3e1:	mov    0xc(%rsi),%edx
+ 3e4:	mov    %rax,%rsi
+ 3e7:	jmp    3ec <page_cache_ra_order+0x28>
+			3e8: R_X86_64_PLT32	do_page_cache_ra-0x4
+ 3ec:	ret
+
+00000000000003ed <page_cache_ra_unbounded>:
+ 3ed:	endbr64
+ 3f1:	push   %rbp
+ 3f2:	push   %r15
+ 3f4:	push   %r14
+ 3f6:	push   %r13
+ 3f8:	push   %r12
+ 3fa:	push   %rbx
+ 3fb:	sub    $0x28,%rsp
+ 3ff:	mov    %rdi,%rbx
+ 402:	mov    0x8(%rdi),%rax
+ 406:	mov    0x18(%rdi),%r15
+ 40a:	mov    $0x12000,%ebp
+ 40f:	mov    %rax,0x8(%rsp)
+ 414:	or     0x38(%rax),%ebp
+ 417:	mov    %gs:0x0(%rip),%rax        # 41f <page_cache_ra_unbounded+0x32>
+			41b: R_X86_64_PC32	const_current_task-0x4
+ 41f:	mov    0x2c(%rax),%ecx
+ 422:	mov    %ecx,0x4(%rsp)
+ 426:	or     $0x40000,%ecx
+ 42c:	mov    %ecx,0x2c(%rax)
+ 42f:	mov    %rsi,%rax
+ 432:	sub    %rdx,%rax
+ 435:	mov    $0xffffffffffffffff,%rcx
+ 43c:	cmovae %rax,%rcx
+ 440:	mov    %rcx,0x10(%rsp)
+ 445:	mov    %r15,0x18(%rdi)
+ 449:	mov    %rsi,0x20(%rsp)
+ 44e:	test   %rsi,%rsi
+ 451:	je     524 <page_cache_ra_unbounded+0x137>
+ 457:	mov    0x8(%rsp),%rax
+ 45c:	add    $0x8,%rax
+ 460:	mov    %rax,0x18(%rsp)
+ 465:	xor    %r14d,%r14d
+ 468:	lea    (%r14,%r15,1),%r12
+ 46c:	mov    0x18(%rsp),%rdi
+ 471:	mov    %r12,%rsi
+ 474:	call   479 <page_cache_ra_unbounded+0x8c>
+			475: R_X86_64_PLT32	xa_load-0x4
+ 479:	test   %rax,%rax
+ 47c:	setne  %cl
+ 47f:	test   $0x1,%al
+ 481:	sete   %al
+ 484:	test   %al,%cl
+ 486:	jne    503 <page_cache_ra_unbounded+0x116>
+ 488:	mov    %ebp,%edi
+ 48a:	xor    %esi,%esi
+ 48c:	xor    %edx,%edx
+ 48e:	xor    %ecx,%ecx
+ 490:	call   495 <page_cache_ra_unbounded+0xa8>
+			491: R_X86_64_PLT32	__folio_alloc_noprof-0x4
+ 495:	test   %rax,%rax
+ 498:	je     524 <page_cache_ra_unbounded+0x137>
+ 49e:	mov    %rax,%r13
+ 4a1:	cmpb   $0x1,0x28(%rbx)
+ 4a5:	jne    4ad <page_cache_ra_unbounded+0xc0>
+ 4a7:	btsq   $0x13,0x0(%r13)
+ 4ad:	mov    0x8(%rsp),%rdi
+ 4b2:	mov    %r13,%rsi
+ 4b5:	mov    %r12,%rdx
+ 4b8:	mov    %ebp,%ecx
+ 4ba:	call   4bf <page_cache_ra_unbounded+0xd2>
+			4bb: R_X86_64_PLT32	filemap_add_folio-0x4
+ 4bf:	test   %eax,%eax
+ 4c1:	js     4e6 <page_cache_ra_unbounded+0xf9>
+ 4c3:	cmp    0x10(%rsp),%r14
+ 4c8:	jne    4d0 <page_cache_ra_unbounded+0xe3>
+ 4ca:	lock orb $0x1,0x2(%r13)
+ 4d0:	mov    0x0(%r13),%rax
+ 4d4:	bt     $0x9,%eax
+ 4d8:	jae    4de <page_cache_ra_unbounded+0xf1>
+ 4da:	movb   $0x1,0x29(%rbx)
+ 4de:	incl   0x20(%rbx)
+ 4e1:	inc    %r14
+ 4e4:	jmp    519 <page_cache_ra_unbounded+0x12c>
+ 4e6:	mov    %eax,%r12d
+ 4e9:	lock decl 0x34(%r13)
+ 4ee:	sete   %al
+ 4f1:	test   %al,%al
+ 4f3:	je     4fd <page_cache_ra_unbounded+0x110>
+ 4f5:	mov    %r13,%rdi
+ 4f8:	call   4fd <page_cache_ra_unbounded+0x110>
+			4f9: R_X86_64_PLT32	__folio_put-0x4
+ 4fd:	cmp    $0xfffffff4,%r12d
+ 501:	je     524 <page_cache_ra_unbounded+0x137>
+ 503:	mov    %rbx,%rdi
+ 506:	call   50b <page_cache_ra_unbounded+0x11e>
+			507: R_X86_64_PLT32	read_pages-0x4
+ 50b:	mov    0x18(%rbx),%r14
+ 50f:	inc    %r14
+ 512:	mov    %r14,0x18(%rbx)
+ 516:	sub    %r15,%r14
+ 519:	cmp    0x20(%rsp),%r14
+ 51e:	jb     468 <page_cache_ra_unbounded+0x7b>
+ 524:	mov    %rbx,%rdi
+ 527:	call   52c <page_cache_ra_unbounded+0x13f>
+			528: R_X86_64_PLT32	read_pages-0x4
+ 52c:	mov    %gs:0x0(%rip),%rax        # 534 <page_cache_ra_unbounded+0x147>
+			530: R_X86_64_PC32	const_current_task-0x4
+ 534:	mov    0x4(%rsp),%ecx
+ 538:	or     $0xfffbffff,%ecx
+ 53e:	and    %ecx,0x2c(%rax)
+ 541:	add    $0x28,%rsp
+ 545:	pop    %rbx
+ 546:	pop    %r12
+ 548:	pop    %r13
+ 54a:	pop    %r14
+ 54c:	pop    %r15
+ 54e:	pop    %rbp
+ 54f:	ret
+
+0000000000000550 <page_cache_sync_ra>:
+ 550:	endbr64
+ 554:	push   %rbp
+ 555:	push   %r15
+ 557:	push   %r14
+ 559:	push   %r13
+ 55b:	push   %r12
+ 55d:	push   %rbx
+ 55e:	push   %rax
+ 55f:	mov    %rsi,%r14
+ 562:	mov    %rdi,%rbx
+ 565:	mov    0x18(%rdi),%rbp
+ 569:	mov    (%rdi),%rax
+ 56c:	mov    0x10(%rdi),%r13
+ 570:	mov    0x10(%r13),%ecx
+ 574:	test   %rax,%rax
+ 577:	je     58c <page_cache_sync_ra+0x3c>
+ 579:	test   %ecx,%ecx
+ 57b:	je     624 <page_cache_sync_ra+0xd4>
+ 581:	testb  $0x10,0x5(%rax)
+ 585:	je     594 <page_cache_sync_ra+0x44>
+ 587:	jmp    62a <page_cache_sync_ra+0xda>
+ 58c:	test   %ecx,%ecx
+ 58e:	je     6a0 <page_cache_sync_ra+0x150>
+ 594:	mov    0x8(%rbx),%rax
+ 598:	mov    (%rax),%rdi
+ 59b:	call   5a0 <page_cache_sync_ra+0x50>
+			59c: R_X86_64_PLT32	inode_to_bdi-0x4
+ 5a0:	mov    0x10(%rbx),%rcx
+ 5a4:	mov    0x10(%rcx),%r15d
+ 5a8:	cmp    %r15,%r14
+ 5ab:	jbe    5c0 <page_cache_sync_ra+0x70>
+ 5ad:	mov    0x38(%rax),%rax
+ 5b1:	cmp    %r15,%rax
+ 5b4:	jbe    5c0 <page_cache_sync_ra+0x70>
+ 5b6:	cmp    %rax,%r14
+ 5b9:	cmovb  %r14,%rax
+ 5bd:	mov    %rax,%r15
+ 5c0:	test   %rbp,%rbp
+ 5c3:	je     5e2 <page_cache_sync_ra+0x92>
+ 5c5:	cmp    %r15,%r14
+ 5c8:	ja     5e2 <page_cache_sync_ra+0x92>
+ 5ca:	mov    0x18(%r13),%rax
+ 5ce:	shr    $0xc,%rax
+ 5d2:	mov    %rbp,%rcx
+ 5d5:	sub    %rax,%rcx
+ 5d8:	cmp    $0x2,%rcx
+ 5dc:	jae    6af <page_cache_sync_ra+0x15f>
+ 5e2:	lea    -0x1(%r14),%rax
+ 5e6:	mov    $0x7f,%ecx
+ 5eb:	bsr    %rax,%rcx
+ 5ef:	inc    %ecx
+ 5f1:	and    $0x3f,%ecx
+ 5f4:	mov    $0x1,%edx
+ 5f9:	shl    %cl,%rdx
+ 5fc:	mov    %rbp,0x0(%r13)
+ 600:	mov    %r15,%rax
+ 603:	shr    $0x5,%rax
+ 607:	cmp    %rax,%rdx
+ 60a:	jbe    643 <page_cache_sync_ra+0xf3>
+ 60c:	mov    %r15,%rsi
+ 60f:	shr    $0x2,%rsi
+ 613:	mov    $0x2,%eax
+ 618:	shl    %cl,%rax
+ 61b:	cmp    %rsi,%rdx
+ 61e:	cmova  %r15,%rax
+ 622:	jmp    64b <page_cache_sync_ra+0xfb>
+ 624:	mov    $0x1,%r14d
+ 62a:	mov    %rbx,%rdi
+ 62d:	mov    %r14,%rsi
+ 630:	add    $0x8,%rsp
+ 634:	pop    %rbx
+ 635:	pop    %r12
+ 637:	pop    %r13
+ 639:	pop    %r14
+ 63b:	pop    %r15
+ 63d:	pop    %rbp
+ 63e:	jmp    643 <page_cache_sync_ra+0xf3>
+			63f: R_X86_64_PLT32	force_page_cache_ra-0x4
+ 643:	mov    $0x4,%eax
+ 648:	shl    %cl,%rax
+ 64b:	mov    %eax,0x8(%r13)
+ 64f:	mov    %eax,%ecx
+ 651:	mov    %eax,%edx
+ 653:	sub    %r14d,%edx
+ 656:	shr    $1,%eax
+ 658:	cmp    %r14,%rcx
+ 65b:	cmova  %edx,%eax
+ 65e:	mov    %eax,0xc(%r13)
+ 662:	xor    %eax,%eax
+ 664:	mov    %ax,0x14(%r13)
+ 669:	mov    %rbp,0x18(%rbx)
+ 66d:	mov    0x8(%rbx),%rcx
+ 671:	mov    (%rcx),%rcx
+ 674:	mov    0x38(%rcx),%rcx
+ 678:	mov    %ax,0x14(%r13)
+ 67d:	mov    0x8(%r13),%esi
+ 681:	test   %rsi,%rsi
+ 684:	je     6a0 <page_cache_sync_ra+0x150>
+ 686:	mov    0xc(%r13),%edx
+ 68a:	mov    %rbx,%rdi
+ 68d:	add    $0x8,%rsp
+ 691:	pop    %rbx
+ 692:	pop    %r12
+ 694:	pop    %r13
+ 696:	pop    %r14
+ 698:	pop    %r15
+ 69a:	pop    %rbp
+ 69b:	jmp    6a0 <page_cache_sync_ra+0x150>
+			69c: R_X86_64_PLT32	do_page_cache_ra-0x4
+ 6a0:	add    $0x8,%rsp
+ 6a4:	pop    %rbx
+ 6a5:	pop    %r12
+ 6a7:	pop    %r13
+ 6a9:	pop    %r14
+ 6ab:	pop    %r15
+ 6ad:	pop    %rbp
+ 6ae:	ret
+ 6af:	incq   %gs:0x0(%rip)        # 6b7 <page_cache_sync_ra+0x167>
+			6b3: R_X86_64_PC32	__preempt_count-0x4
+ 6b7:	mov    0x8(%rbx),%rdi
+ 6bb:	lea    -0x1(%rbp),%rsi
+ 6bf:	mov    %r15,%rdx
+ 6c2:	call   6c7 <page_cache_sync_ra+0x177>
+			6c3: R_X86_64_PLT32	page_cache_prev_miss-0x4
+ 6c7:	mov    %rax,%r12
+ 6ca:	decq   %gs:0x0(%rip)        # 6d2 <page_cache_sync_ra+0x182>
+			6ce: R_X86_64_PC32	__preempt_count-0x4
+ 6d2:	sete   %al
+ 6d5:	test   %al,%al
+ 6d7:	je     6de <page_cache_sync_ra+0x18e>
+ 6d9:	call   6de <page_cache_sync_ra+0x18e>
+			6da: R_X86_64_PLT32	preempt_schedule_thunk-0x4
+ 6de:	mov    %r12,%rax
+ 6e1:	not    %rax
+ 6e4:	add    %rbp,%rax
+ 6e7:	cmp    %r14,%rax
+ 6ea:	jbe    712 <page_cache_sync_ra+0x1c2>
+ 6ec:	cmp    $0xffffffffffffffff,%r12
+ 6f0:	sete   %cl
+ 6f3:	shl    %cl,%rax
+ 6f6:	mov    %rbp,0x0(%r13)
+ 6fa:	add    %r14,%rax
+ 6fd:	cmp    %r15,%rax
+ 700:	cmovae %r15,%rax
+ 704:	mov    %eax,0x8(%r13)
+ 708:	mov    $0x1,%eax
+ 70d:	jmp    65e <page_cache_sync_ra+0x10e>
+ 712:	mov    %rbx,%rdi
+ 715:	mov    %r14,%rsi
+ 718:	xor    %edx,%edx
+ 71a:	jmp    68d <page_cache_sync_ra+0x13d>
+
+000000000000071f <ractl_alloc_folio.constprop.0>:
+ 71f:	endbr64
+ 723:	push   %rbx
+ 724:	mov    %rdi,%rbx
+ 727:	mov    %esi,%edi
+ 729:	xor    %esi,%esi
+ 72b:	xor    %edx,%edx
+ 72d:	xor    %ecx,%ecx
+ 72f:	call   734 <ractl_alloc_folio.constprop.0+0x15>
+			730: R_X86_64_PLT32	__folio_alloc_noprof-0x4
+ 734:	test   %rax,%rax
+ 737:	je     744 <ractl_alloc_folio.constprop.0+0x25>
+ 739:	cmpb   $0x1,0x28(%rbx)
+ 73d:	jne    744 <ractl_alloc_folio.constprop.0+0x25>
+ 73f:	btsq   $0x13,(%rax)
+ 744:	pop    %rbx
+ 745:	ret
+
+0000000000000746 <read_pages>:
+ 746:	endbr64
+ 74a:	push   %r14
+ 74c:	push   %rbx
+ 74d:	push   %rax
+ 74e:	cmpl   $0x0,0x20(%rdi)
+ 752:	je     7d9 <read_pages+0x93>
+ 758:	mov    %rdi,%rbx
+ 75b:	mov    0x8(%rdi),%rax
+ 75f:	mov    0x60(%rax),%r14
+ 763:	mov    0x18(%r14),%rax
+ 767:	test   %rax,%rax
+ 76a:	je     7c5 <read_pages+0x7f>
+ 76c:	call   *%rax
+ 76e:	mov    %rbx,%rdi
+ 771:	call   776 <read_pages+0x30>
+			772: R_X86_64_PLT32	readahead_folio-0x4
+ 776:	test   %rax,%rax
+ 779:	je     7cf <read_pages+0x89>
+ 77b:	mov    %rax,%r14
+ 77e:	lock incl 0x34(%r14)
+ 783:	mov    %r14,%rdi
+ 786:	call   78b <read_pages+0x45>
+			787: R_X86_64_PLT32	filemap_remove_folio-0x4
+ 78b:	mov    %r14,%rdi
+ 78e:	call   793 <read_pages+0x4d>
+			78f: R_X86_64_PLT32	folio_unlock-0x4
+ 793:	lock decl 0x34(%r14)
+ 798:	sete   %al
+ 79b:	test   %al,%al
+ 79d:	je     7a7 <read_pages+0x61>
+ 79f:	mov    %r14,%rdi
+ 7a2:	call   7a7 <read_pages+0x61>
+			7a3: R_X86_64_PLT32	__folio_put-0x4
+ 7a7:	mov    %rbx,%rdi
+ 7aa:	call   7af <read_pages+0x69>
+			7ab: R_X86_64_PLT32	readahead_folio-0x4
+ 7af:	mov    %rax,%r14
+ 7b2:	test   %rax,%rax
+ 7b5:	jne    77e <read_pages+0x38>
+ 7b7:	jmp    7cf <read_pages+0x89>
+ 7b9:	mov    (%rbx),%rdi
+ 7bc:	mov    %rax,%rsi
+ 7bf:	call   *(%r14)
+ 7c2:	mov    %rbx,%rdi
+ 7c5:	call   7ca <read_pages+0x84>
+			7c6: R_X86_64_PLT32	readahead_folio-0x4
+ 7ca:	test   %rax,%rax
+ 7cd:	jne    7b9 <read_pages+0x73>
+ 7cf:	movb   $0x0,0x29(%rbx)
+ 7d3:	cmpl   $0x0,0x20(%rbx)
+ 7d7:	jne    7e1 <read_pages+0x9b>
+ 7d9:	add    $0x8,%rsp
+ 7dd:	pop    %rbx
+ 7de:	pop    %r14
+ 7e0:	ret
+ 7e1:	ud2
+ 7e3:	ud2
+
+00000000000007e5 <readahead_expand>:
+ 7e5:	endbr64
+ 7e9:	push   %rbp
+ 7ea:	push   %r15
+ 7ec:	push   %r14
+ 7ee:	push   %r13
+ 7f0:	push   %r12
+ 7f2:	push   %rbx
+ 7f3:	sub    $0x28,%rsp
+ 7f7:	mov    %rdx,0x10(%rsp)
+ 7fc:	mov    %rsi,%r15
+ 7ff:	mov    %rdi,%r14
+ 802:	mov    0x8(%rdi),%rax
+ 806:	mov    0x10(%rdi),%rcx
+ 80a:	mov    %rcx,0x18(%rsp)
+ 80f:	mov    $0x12000,%ebp
+ 814:	or     0x38(%rax),%ebp
+ 817:	mov    %rsi,%rbx
+ 81a:	shr    $0xc,%rbx
+ 81e:	mov    0x18(%rdi),%r12
+ 822:	cmp    %rbx,%r12
+ 825:	mov    %rax,0x8(%rsp)
+ 82a:	jbe    8cb <readahead_expand+0xe6>
+ 830:	add    $0x8,%rax
+ 834:	mov    %rax,0x20(%rsp)
+ 839:	dec    %r12
+ 83c:	mov    0x20(%rsp),%rdi
+ 841:	mov    %r12,%rsi
+ 844:	call   849 <readahead_expand+0x64>
+			845: R_X86_64_PLT32	xa_load-0x4
+ 849:	test   %rax,%rax
+ 84c:	sete   %cl
+ 84f:	or     %cl,%al
+ 851:	test   $0x1,%al
+ 853:	je     9c4 <readahead_expand+0x1df>
+ 859:	mov    %ebp,%edi
+ 85b:	xor    %esi,%esi
+ 85d:	xor    %edx,%edx
+ 85f:	xor    %ecx,%ecx
+ 861:	call   866 <readahead_expand+0x81>
+			862: R_X86_64_PLT32	__folio_alloc_noprof-0x4
+ 866:	test   %rax,%rax
+ 869:	je     9c4 <readahead_expand+0x1df>
+ 86f:	mov    %rax,%r13
+ 872:	cmpb   $0x1,0x28(%r14)
+ 877:	jne    87f <readahead_expand+0x9a>
+ 879:	btsq   $0x13,0x0(%r13)
+ 87f:	mov    0x8(%rsp),%rdi
+ 884:	mov    %r13,%rsi
+ 887:	mov    %r12,%rdx
+ 88a:	mov    %ebp,%ecx
+ 88c:	call   891 <readahead_expand+0xac>
+			88d: R_X86_64_PLT32	filemap_add_folio-0x4
+ 891:	test   %eax,%eax
+ 893:	js     998 <readahead_expand+0x1b3>
+ 899:	mov    0x0(%r13),%rax
+ 89d:	bt     $0x9,%eax
+ 8a1:	jae    8af <readahead_expand+0xca>
+ 8a3:	cmpb   $0x0,0x29(%r14)
+ 8a8:	jne    8af <readahead_expand+0xca>
+ 8aa:	movb   $0x1,0x29(%r14)
+ 8af:	mov    0x20(%r14),%eax
+ 8b3:	inc    %eax
+ 8b5:	mov    %eax,0x20(%r14)
+ 8b9:	mov    0x20(%r13),%r12
+ 8bd:	mov    %r12,0x18(%r14)
+ 8c1:	cmp    %rbx,%r12
+ 8c4:	jbe    8cf <readahead_expand+0xea>
+ 8c6:	jmp    839 <readahead_expand+0x54>
+ 8cb:	mov    0x20(%r14),%eax
+ 8cf:	add    0x10(%rsp),%r15
+ 8d4:	shl    $0xc,%r12
+ 8d8:	sub    %r12,%r15
+ 8db:	add    $0xfff,%r15
+ 8e2:	shr    $0xc,%r15
+ 8e6:	mov    %eax,%r12d
+ 8e9:	cmp    %r12,%r15
+ 8ec:	jbe    9c4 <readahead_expand+0x1df>
+ 8f2:	mov    0x8(%rsp),%rax
+ 8f7:	lea    0x8(%rax),%rbx
+ 8fb:	add    0x18(%r14),%r12
+ 8ff:	mov    %rbx,%rdi
+ 902:	mov    %r12,%rsi
+ 905:	call   90a <readahead_expand+0x125>
+			906: R_X86_64_PLT32	xa_load-0x4
+ 90a:	test   %rax,%rax
+ 90d:	sete   %cl
+ 910:	or     %cl,%al
+ 912:	test   $0x1,%al
+ 914:	je     9c4 <readahead_expand+0x1df>
+ 91a:	mov    %ebp,%edi
+ 91c:	xor    %esi,%esi
+ 91e:	xor    %edx,%edx
+ 920:	xor    %ecx,%ecx
+ 922:	call   927 <readahead_expand+0x142>
+			923: R_X86_64_PLT32	__folio_alloc_noprof-0x4
+ 927:	test   %rax,%rax
+ 92a:	je     9c4 <readahead_expand+0x1df>
+ 930:	mov    %rax,%r13
+ 933:	cmpb   $0x1,0x28(%r14)
+ 938:	jne    940 <readahead_expand+0x15b>
+ 93a:	btsq   $0x13,0x0(%r13)
+ 940:	mov    0x8(%rsp),%rdi
+ 945:	mov    %r13,%rsi
+ 948:	mov    %r12,%rdx
+ 94b:	mov    %ebp,%ecx
+ 94d:	call   952 <readahead_expand+0x16d>
+			94e: R_X86_64_PLT32	filemap_add_folio-0x4
+ 952:	test   %eax,%eax
+ 954:	js     9a2 <readahead_expand+0x1bd>
+ 956:	mov    0x0(%r13),%rax
+ 95a:	bt     $0x9,%eax
+ 95e:	jae    96c <readahead_expand+0x187>
+ 960:	cmpb   $0x0,0x29(%r14)
+ 965:	jne    96c <readahead_expand+0x187>
+ 967:	movb   $0x1,0x29(%r14)
+ 96c:	mov    0x20(%r14),%eax
+ 970:	inc    %eax
+ 972:	mov    %eax,0x20(%r14)
+ 976:	mov    0x18(%rsp),%rcx
+ 97b:	test   %rcx,%rcx
+ 97e:	je     98a <readahead_expand+0x1a5>
+ 980:	incl   0x8(%rcx)
+ 983:	incl   0xc(%rcx)
+ 986:	mov    0x20(%r14),%eax
+ 98a:	mov    %eax,%r12d
+ 98d:	cmp    %r12,%r15
+ 990:	ja     8fb <readahead_expand+0x116>
+ 996:	jmp    9c4 <readahead_expand+0x1df>
+ 998:	lock decl 0x34(%r13)
+ 99d:	sete   %al
+ 9a0:	jmp    9aa <readahead_expand+0x1c5>
+ 9a2:	lock decl 0x34(%r13)
+ 9a7:	sete   %al
+ 9aa:	test   %al,%al
+ 9ac:	je     9c4 <readahead_expand+0x1df>
+ 9ae:	mov    %r13,%rdi
+ 9b1:	add    $0x28,%rsp
+ 9b5:	pop    %rbx
+ 9b6:	pop    %r12
+ 9b8:	pop    %r13
+ 9ba:	pop    %r14
+ 9bc:	pop    %r15
+ 9be:	pop    %rbp
+ 9bf:	jmp    9c4 <readahead_expand+0x1df>
+			9c0: R_X86_64_PLT32	__folio_put-0x4
+ 9c4:	add    $0x28,%rsp
+ 9c8:	pop    %rbx
+ 9c9:	pop    %r12
+ 9cb:	pop    %r13
+ 9cd:	pop    %r14
+ 9cf:	pop    %r15
+ 9d1:	pop    %rbp
+ 9d2:	ret
+
+00000000000009d3 <readahead_folio>:
+ 9d3:	endbr64
+ 9d7:	mov    0x20(%rdi),%eax
+ 9da:	mov    0x24(%rdi),%esi
+ 9dd:	cmp    %esi,%eax
+ 9df:	jb     a51 <readahead_folio+0x7e>
+ 9e1:	push   %r14
+ 9e3:	push   %rbx
+ 9e4:	push   %rax
+ 9e5:	mov    %rdi,%rbx
+ 9e8:	mov    %esi,%ecx
+ 9ea:	add    0x18(%rdi),%rsi
+ 9ee:	sub    %ecx,%eax
+ 9f0:	mov    %eax,0x20(%rdi)
+ 9f3:	mov    %rsi,0x18(%rdi)
+ 9f7:	jne    a05 <readahead_folio+0x32>
+ 9f9:	movl   $0x0,0x24(%rbx)
+ a00:	xor    %r14d,%r14d
+ a03:	jmp    a46 <readahead_folio+0x73>
+ a05:	mov    0x8(%rbx),%rdi
+ a09:	add    $0x8,%rdi
+ a0d:	call   a12 <readahead_folio+0x3f>
+			a0e: R_X86_64_PLT32	xa_load-0x4
+ a12:	mov    %rax,%r14
+ a15:	mov    $0x1,%eax
+ a1a:	testq  $0x40,(%r14)
+ a21:	je     a2f <readahead_folio+0x5c>
+ a23:	mov    0x40(%r14),%cl
+ a27:	mov    $0x1,%eax
+ a2c:	shl    %cl,%rax
+ a2f:	mov    %eax,0x24(%rbx)
+ a32:	lock decl 0x34(%r14)
+ a37:	sete   %al
+ a3a:	test   %al,%al
+ a3c:	je     a46 <readahead_folio+0x73>
+ a3e:	mov    %r14,%rdi
+ a41:	call   a46 <readahead_folio+0x73>
+			a42: R_X86_64_PLT32	__folio_put-0x4
+ a46:	mov    %r14,%rax
+ a49:	add    $0x8,%rsp
+ a4d:	pop    %rbx
+ a4e:	pop    %r14
+ a50:	ret
+ a51:	ud2
+ a53:	ud2

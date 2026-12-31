@@ -1,0 +1,101 @@
+wave-13a memory-ordering and concurrency review — mm/pagewalk.c + mm/readahead.c
+Linux 7.3.7, active x86-64 configuration
+
+SCOPE
+
+This review covers synchronization and memory-ordering-sensitive compositions in the
+two genuine Rust ports. It is not a claim of lockdep/KCSAN equivalence; those
+facilities are inactive in the validation configuration. The host differential
+harnesses compare exact lock/RCU/preempt extern-event streams and final machine
+state, while the SMP2 quick stress boot exercises real concurrent mmap/fork/IO
+workloads.
+
+mm/pagewalk
+
+1. VMA/mm locking protocol. walk_page_range(), walk_page_range_vma*(), the unsafe
+   internal walkers, process_mm_walk_lock(), and process_vma_walk_lock() preserve
+   upstream's PGWALK_RDLOCK/PGWALK_WRLOCK/PGWALK_VMA_RDLOCK_VERIFY state machine.
+   In the active non-lockdep configuration the lock assertions evaporate except
+   for their volatile lock-word/refcount expression evaluations; those evaluations
+   are retained intentionally. Actual mutual exclusion and sequence publication
+   remain in the same upstream externs as the C object: find_vma(),
+   __vma_start_write(), pte_offset_map_lock(), vma_pgtable_walk_begin/end(), and
+   _raw_spin_unlock().
+
+2. Per-VMA sequence logic. mm_lock_seq.sequence and vm_lock_seq are loaded at the
+   exact upstream offsets and compared before __vma_start_write(). No new Rust
+   locking primitive or fence is introduced; the ordering guarantee is the same
+   upstream mmap-write-lock/per-VMA-lock protocol.
+
+3. RCU composition. The locked PTE walker uses pte_offset_map_lock() and the
+   upstream unlock composition. __rcu_read_unlock is the exact x86 per-cpu
+   decrement plus conditional preempt_schedule_thunk machine sequence. In the
+   oracle-co-linked harness the thunk is register-preserving like the real x86
+   thunk; starting preempt-count zero produces exactly one event and matching
+   post-state in both objects.
+
+4. Page-table entry access. pte/pmd/pud/p4d/pgd predicates and entry copies use
+   volatile 64-bit loads at the architecture object offsets. Allocation and
+   clearing of upper-level entries remain extern __p4d_alloc/__pud_alloc/
+   __pmd_alloc/__pte_alloc and pgd/p4d_clear_bad operations. The port does not
+   replace concurrent page-table lifetime management with ordinary Rust aliasing
+   references.
+
+5. folio_walk_start(). The mmap-lock/VMA lifetime contract is upstream's. On
+   success the page-table lock returned by pte_offset_map_lock() remains held for
+   the caller, exactly as in C. The zero-page/ordinary-page discrimination,
+   migration-entry behavior, and entry level/lock pointer state transitions were
+   compared in four- and five-level synthetic table matrices.
+
+mm/readahead
+
+1. invalidate_lock serialization. do_page_cache_ra() preserves the exact
+   down_read()/page_cache_ra_unbounded()/up_read() bracket around mapping->
+   invalidate_lock. readahead_expand() and page_cache_ra_unbounded() retain the
+   upstream caller contract rather than inventing additional locking.
+
+2. xarray/page-cache publication. folio insertion, lookup, and removal are the
+   upstream externs xa_load(), filemap_add_folio(), and filemap_remove_folio().
+   The port performs no handwritten page-cache insertion or removal. The harness
+   records every xarray/insert/remove event in order and compares folio index,
+   flags, refcount, xarray topology, collision classes, xa-value classes, and
+   insertion-failure paths.
+
+3. Folio flag/refcount atomics. PG_readahead set/clear uses x86 LOCK byte-or/and
+   against byte 2 bit 0; folio_get/folio_put use LOCK incl/decl at the active
+   first-union refcount offset; __folio_set_dropbehind uses the upstream
+   non-atomic bts composition. Workingset is a test of the folio flag word and
+   dropbehind/workingset ractl bytes follow the upstream byte state machine.
+   These distinctions are visible in the oracle disassembly and are represented
+   directly rather than approximated with non-atomic Rust loads/stores.
+
+4. memalloc NOFS nesting. memalloc_nofs_save() returns only the newly-set
+   PF_MEMALLOC_NOFS bit, and restore clears exactly that bit in current->flags.
+   The harness validates both nested (bit already set) and non-nested cases,
+   including preservation of unrelated current-task flag bits. The machine
+   compiler-select representation (full-old-flags mask) is semantically the
+   upstream newly-set-bit composition and matches the oracle.
+
+5. RCU miss scans. page_cache_sync_ra() and page_cache_async_ra() preserve the
+   exact RCU read-lock/unlock brackets around page_cache_prev_miss() and
+   page_cache_next_miss(). As in pagewalk, the x86 preempt thunk ABI is modeled
+   correctly in validation. The count-zero edge produces the same conditional
+   scheduler event and the same subsequent arithmetic in both implementations.
+
+6. Filesystem callback ownership. read_pages() leaves IO ordering to the exact
+   aops->readahead/aops->read_folio callbacks. Callback-consumed folios,
+   partially consumed batches, removal/unlock/put cleanup order, and the terminal
+   BUG_ON(batch_count > nr_pages)/UD2 machine edge are compared exactly. The port
+   does not reorder folio_get(), filemap_remove_folio(), folio_unlock(), and
+   folio_put() in the cleanup path.
+
+CONCURRENCY VALIDATION LIMITS
+
+The differential harnesses are deterministic host models, not data-race model
+checkers. They validate ordering-sensitive extern sequences and machine state on
+single-threaded scripted interleavings. Real concurrency coverage comes from the
+quick two-CPU stress boot: forkexec, mmapchurn, pipeping, signalping,
+clocknanosleep, timerchurn, tmpfsio, mempressure, schedyield, and cpureport
+completed with 10 unique passes, 4 environment-dependent skips, zero failures,
+clean shutdown, and zero kernel-anomaly lines. Lockdep, KCSAN, alternate preempt
+models, and non-x86 memory-ordering validation remain outside scope.
